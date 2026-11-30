@@ -20,8 +20,8 @@ import LeanVM.Guest.LitRef
 `check_opening_terminal` is complete, placed (the honest
 direction of `MeaningTerminal`, its hypotheses in `TermComplete`), with the size at most
 
-  `fs "check_opening_terminal" + 177 + 4·Beqc + (32·K15 + fs "check_opening_terminal_loop0")
-    + (fs "selector_tables" + 512) + 94·Bcs + (fs "ring_switch_weight" + termRswChain + Brs)`
+  `fs fn_idx% «check_opening_terminal» + 177 + 4·Beqc + (32·K15 + fs "check_opening_terminal_loop0")
+    + (fs fn_idx% «selector_tables» + 512) + 94·Bcs + (fs fn_idx% «ring_switch_weight» + termRswChain + Brs)`
 
 (`completeAt_flatDepRBPR`, the callees within `termBs`, `termKids_completeB`). The pure callees'
 words are fs-generic hypotheses, in the forms the words certificates give at `B2C.fs`:
@@ -47,7 +47,7 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The callees within their bounds -/
 
@@ -57,8 +57,8 @@ theorem eqc_kid_completeB (κ : ℕ) (hκ : 6 ≤ κ) {b ba bb : ℕ} {s : E} {a
     {L : Main.Layout} (hn : as.length ≤ 40) (hbs : bs.length = as.length) (hcg : cg = gen ^ as.length)
     (hrd : ∀ rd, LowDef κ rd → MemL rd L → ReadsAt rd (ofK (addressOfIndex ba)) as ∧ ReadsAt rd (ofK (addressOfIndex bb)) bs)
     (hR : ∀ i, (ba ≤ i ∧ i < ba + as.length) ∨ (bb ≤ i ∧ i < bb + as.length) → RegionL L i)
-    {Beqc : ℕ} (hEqc : TotalLe coreProgram fs "eq_prefix_chain" fun _ => Beqc) :
-    CompleteAtB fs cert κ "eq_prefix_chain" ((b, eqChain s as bs) :: L)
+    {Beqc : ℕ} (hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ => Beqc) :
+    CompleteAtB fs cert κ fn_idx% «eq_prefix_chain» ((b, eqChain s as bs) :: L)
       [ofK (addressOfIndex b), s, ofK (addressOfIndex ba), ofK (addressOfIndex bb), cg]
           (Returns []) Beqc := by
   refine (completeAtDTB_of_relIn eqc_pure List.mem_cons_self
@@ -83,20 +83,20 @@ theorem l15_kid_completeB (κ : ℕ) {b bp m : ℕ} {rm glm : E} {ps : List E} {
     (hm2 : 2 ≤ m) (hmo : m < 2 ^ 64 - 1) (hglm : glm = gen ^ m) (hps : m ≤ ps.length)
     (hrd : ∀ rd, LowDef κ rd → MemL rd L → ReadsAt rd (ofK (addressOfIndex bp)) ps)
     (hR : ∀ i, bp ≤ i ∧ i < bp + m → RegionL L i) {K15 : ℕ}
-    (hL15 : TotalLeOn coreProgram fs name% «check_opening_terminal_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * K15 + fs name% «check_opening_terminal_loop0») :
-    CompleteAtB fs cert κ name% «check_opening_terminal_loop0» ((b, piW rm ps m) :: L)
+    (hL15 : TotalLeOn coreProgram fs fn_idx% «check_opening_terminal_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * K15 + fs fn_idx% «check_opening_terminal_loop0») :
+    CompleteAtB fs cert κ fn_idx% «check_opening_terminal_loop0» ((b, piW rm ps m) :: L)
       [word 2 0, glm, ofK (addressOfIndex b), ofK (addressOfIndex bp)] (Returns [])
-      (m * K15 + fs name% «check_opening_terminal_loop0») := by
+      (m * K15 + fs fn_idx% «check_opening_terminal_loop0») := by
   have hpre : LoopPre [word 2 0, glm, ofK (addressOfIndex b), ofK (addressOfIndex bp)] :=
     ⟨1, m, by show word 2 0 = _; rw [word_gen, ← gen_pow_eq_ofK, pow_one],
       by show glm = _; rw [hglm, gen_pow_eq_ofK], by omega, hmo⟩
   have hlog : logG glm = m := by rw [hglm, gen_pow_eq_ofK, logG_spec hmo]
-  refine (completeAtDTB_of_relIn (B := m * K15 + fs name% «check_opening_terminal_loop0») l15_pure
+  refine (completeAtDTB_of_relIn (B := m * K15 + fs fn_idx% «check_opening_terminal_loop0») l15_pure
       List.mem_cons_self
     (fun rd t rets' hn hv hb => le_of_le_of_eq (hL15 rd t _ rets' hn hpre hv hb)
-      (by show logG glm * K15 + fs name% «check_opening_terminal_loop0» = m * K15 + fs
-            name% «check_opening_terminal_loop0»; rw [hlog]))
+      (by show logG glm * K15 + fs fn_idx% «check_opening_terminal_loop0» = m * K15 + fs
+            fn_idx% «check_opening_terminal_loop0»; rw [hlog]))
     fun rd hl hm => ?_).toCompleteAtB
   have hm0 : ReadsAt rd (ofK (addressOfIndex b)) (piW rm ps m) := hm _ List.mem_cons_self
   have hmL : MemL rd L := fun q hq => hm q (List.mem_cons_of_mem _ hq)
@@ -123,14 +123,14 @@ def termRswChain : ℕ := 64 * 35
 `check_opening_terminal_loop0` `32·K15` and its frame (its frame alone when skipped),
 `selector_tables` its frame and buffers, each column selector `Bcs`,
 `ring_switch_weight` its frame, its chain (`64·35`) and `rs_eq_run`'s `Brs`. -/
-def termBs (fs : String → ℕ) (Beqc K15 Bcs Brs : ℕ) : List ℕ :=
-  [Beqc, Beqc, (32 * K15 + fs name% «check_opening_terminal_loop0»), fs "selector_tables" + 512] ++
-    List.replicate Tables.nCommittedCols Bcs ++ [Beqc, fs "ring_switch_weight" + lit% termRswChain + Brs, Beqc]
+def termBs (fs : FnId → ℕ) (Beqc K15 Bcs Brs : ℕ) : List ℕ :=
+  [Beqc, Beqc, (32 * K15 + fs fn_idx% «check_opening_terminal_loop0»), fs fn_idx% «selector_tables» + 512] ++
+    List.replicate Tables.nCommittedCols Bcs ++ [Beqc, fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs, Beqc]
 
-theorem termBs_sum (fs : String → ℕ) (Beqc K15 Bcs Brs : ℕ) :
+theorem termBs_sum (fs : FnId → ℕ) (Beqc K15 Bcs Brs : ℕ) :
     (termBs fs Beqc K15 Bcs Brs).sum = 4 * Beqc + (32 * K15 + fs
-        name% «check_opening_terminal_loop0») +
-      (fs "selector_tables" + 512) + 94 * Bcs + (fs "ring_switch_weight" + lit% termRswChain + Brs) := by
+        fn_idx% «check_opening_terminal_loop0») +
+      (fs fn_idx% «selector_tables» + 512) + 94 * Bcs + (fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs) := by
   simp only [termBs, List.sum_append, List.sum_cons, List.sum_nil, List.sum_replicate,
     smul_eq_mul, Tables.nCommittedCols]
   omega
@@ -151,10 +151,10 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
       ReadsAt rd (ofK (addressOfIndex D.B.pt1)) (p1Of D.x))
     (hodl : D.ood.length ≤ 30) (hgm : D.gm = gen ^ D.ood.length)
     (hrdO : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd (ofK (addressOfIndex D.B.oz)) D.ood)
-    {Beqc K15 Bcs Brs : ℕ} (hEqc : TotalLe coreProgram fs "eq_prefix_chain" fun _ => Beqc)
-    (hL15 : TotalLeOn coreProgram fs name% «check_opening_terminal_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * K15 + fs name% «check_opening_terminal_loop0»)
-    (hCsF : ∀ κ' < 31, fs (Tables.lName "column_selector" κ') ≤ Bcs)
+    {Beqc K15 Bcs Brs : ℕ} (hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ => Beqc)
+    (hL15 : TotalLeOn coreProgram fs fn_idx% «check_opening_terminal_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * K15 + fs fn_idx% «check_opening_terminal_loop0»)
+    (hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs)
     (hrs : RsBound fs Brs) :
     KidsDepB fs cert κ (termKids Lin D b0) (termBs fs Beqc K15 Bcs Brs) := by
   have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
@@ -208,7 +208,7 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
       fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩,
       fun pv => ⟨fun _ => ?_, fun h => by simp at h⟩, trivial⟩
     · have e : D.gtau * word 64 0 = gen ^ D.outPt.length := by rw [hgtau, hw64, ← pow_add, hol]
-      show CompleteAtB fs cert κ "eq_prefix_chain" _
+      show CompleteAtB fs cert κ fn_idx% «eq_prefix_chain» _
         [ofK (addressOfIndex (b0 + 105)), word 1 0, ofK (addressOfIndex D.B.zv), ofK
             (addressOfIndex D.B.pt1),
           D.gtau * word 64 0] (Returns []) _
@@ -219,7 +219,7 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
         39)) := by
         rw [show (549755813888 : ℕ) = 2 ^ 39 by norm_num, word_two_pow (by decide), ofK_gpow_mul_gen]
       have e2 : D.gtau * word 64 0 = gen ^ (D.τ + 6) := by rw [hgtau, hw64, ← pow_add]
-      show CompleteAtB fs cert κ "ring_switch_weight" _
+      show CompleteAtB fs cert κ fn_idx% «ring_switch_weight» _
         [ofK (addressOfIndex D.B.zv) * word 549755813888 0, ofK (addressOfIndex D.B.pt1), ofK
             (addressOfIndex D.B.ct),
           D.gtau * word 64 0] _ _
@@ -233,10 +233,10 @@ theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : 
 /-! ## The terminal -/
 
 /-- The terminal's bound. -/
-def termBound (fs : String → ℕ) (Beqc K15 Bcs Brs : ℕ) : ℕ :=
-  fs "check_opening_terminal" + 177 + 4 * Beqc + (32 * K15 + fs
-      name% «check_opening_terminal_loop0») +
-    (fs "selector_tables" + 512) + 94 * Bcs + (fs "ring_switch_weight" + lit% termRswChain + Brs)
+def termBound (fs : FnId → ℕ) (Beqc K15 Bcs Brs : ℕ) : ℕ :=
+  fs fn_idx% «check_opening_terminal» + 177 + 4 * Beqc + (32 * K15 + fs
+      fn_idx% «check_opening_terminal_loop0») +
+    (fs fn_idx% «selector_tables» + 512) + 94 * Bcs + (fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs)
 
 end
 end LeanVM.Guest.B1.VerifySub

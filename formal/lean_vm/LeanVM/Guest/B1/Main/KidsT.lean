@@ -30,10 +30,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`RelAtIn` by a tree satisfying `T`.** -/
-def RelAtInT (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : String) (args rets : List E)
+def RelAtInT (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : FnId) (args rets : List E)
     (T : Tree → Prop) : Prop :=
   ∃ t : Tree, (t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧
     t.Placed P fs cert (fp, fp + t.block fs P.loop) ∧ t.total fs = n ∧
@@ -41,7 +41,7 @@ def RelAtInT (rd : Reader) (R D : ℕ → Prop) (fp n : ℕ) (f : String) (args 
     ∀ i, D i → t.Data P fs cert (fp, fp + t.block fs P.loop) i) ∧ T t
 
 /-- **`RelAtInC` by a tree satisfying `T`.** -/
-def RelAtInCT (rd : Reader) (R D : ℕ → Prop) (fp c B n : ℕ) (f : String) (args rets : List E)
+def RelAtInCT (rd : Reader) (R D : ℕ → Prop) (fp c B n : ℕ) (f : FnId) (args rets : List E)
     (T : Tree → Prop) : Prop :=
   ∃ t : Tree, (t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧ t.Placed P fs cert (fp, c) ∧
     t.block fs P.loop = B ∧ t.total fs = B + n ∧ t.LoadsIn P fs cert R (fp, c) ∧
@@ -65,20 +65,20 @@ def KidsT : List Call → List (Tree → Prop) → List Tree → Prop
 
 variable {P fs cert}
 
-theorem RelAtInT.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem RelAtInT.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     {T : Tree → Prop} (h : RelAtInT P fs cert rd R D fp n f args rets T) :
     RelAtIn P fs cert rd R D fp n f args rets :=
   let ⟨t, ht, _⟩ := h
   ⟨t, ht⟩
 
-theorem RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn P fs cert rd R D fp n f args rets) :
     RelAtInT P fs cert rd R D fp n f args rets fun _ => True :=
   let ⟨t, ht⟩ := h
   ⟨t, ht, trivial⟩
 
 /-- **A loop entered fresh**, by a tree satisfying `T`. -/
-theorem RelAtInCT.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f : String}
+theorem RelAtInCT.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp B n : ℕ} {f : FnId}
     {args rets : List E} {T : Tree → Prop}
     (h : RelAtInCT P fs cert rd R D fp (fp + B) B n f args rets T) :
     RelAtInT P fs cert rd R D fp (B + n) f args rets T := by
@@ -174,7 +174,7 @@ theorem kids_of_kidsFromInT (R : ℕ → Prop) : ∀ (cs : List Call) (Ts : List
 
 /-- **Composition with regions, the callees' predicates exposed**: `relAtIn_of_walk`, by the node
 at the walk's valuation, its children satisfying `KidsT`. -/
-theorem relAtInWT_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : String}
+theorem relAtInWT_of_walk (hP : P.Wf) {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} (hf : P.find? f = some fn)
     (hl : P.loop f = false ∨ calls es = []) (hp : fn.params.map σ = args)
     (hw : walk σ fn.body = .ret es vs) (hr : vs.map σ = rets) (hes : ∀ e ∈ es, e.Holds rd σ)
@@ -258,7 +258,7 @@ theorem kidsT_snoc {c : Call} {T : Tree → Prop} {k : Tree} : ∀ {cs : List Ca
 valuation, its children satisfying
 `KidsT (calls es) (Ts ++ [Tt])`: the other callees `Ts`, the tail call `Tt`. -/
 theorem relAtInWT_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c Bt m N : ℕ}
-    {f : String} {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} {cs : List Call}
+    {f : FnId} {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} {cs : List Call}
     {ct : Call} {Ts : List (Tree → Prop)} {Tt : Tree → Prop}
     (hf : P.find? f = some fn) (hl : P.loop f = true) (hp : fn.params.map σ = args)
     (hw : walk σ fn.body = .ret es vs) (hr : vs.map σ = rets) (hes : ∀ e ∈ es, e.Holds rd σ)
@@ -357,16 +357,16 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- **`CompleteAtD` by a tree satisfying `T`.** -/
-def CompleteAtDT (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtDT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (T : Tree → Prop) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets T
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem CompleteAtDT.toD {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtDT.toD {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} (h : CompleteAtDT fs cert k f Lin args Out T) :
     CompleteAtD fs cert k f Lin args Out := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
@@ -374,14 +374,14 @@ theorem CompleteAtDT.toD {k : ℕ} {f : String} {Lin : Layout} {args : List E}
 
 /-- **A loop helper complete from an iteration on**, by a tree satisfying `T`: its frames, `B`
 words, at any `fp`, the rest of its subtree, `n` words with `Bd (B + n)`, at any `c` past them. -/
-def CompleteAtL (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtL (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (T : Tree → Prop) (Bd : ℕ → Prop) : Prop :=
   ∃ B, ∀ fp c, fp + B ≤ c → ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout),
     Bd (B + n) ∧ Out rets Lout ∧ Within (Lout ++ Lown) c n ∧ DisjL (Lout ++ Lown) ∧
     ∀ rd, LowDef k rd → MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInCT coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp c B n f args rets T
 
-theorem CompleteAtL.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtL.mono {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T T' : Tree → Prop} {Bd Bd' : ℕ → Prop}
     (h : CompleteAtL fs cert k f Lin args Out T Bd) (hBd : ∀ x, Bd x → Bd' x)
     (hT : ∀ t, T t → T' t) : CompleteAtL fs cert k f Lin args Out T' Bd' :=
@@ -394,7 +394,7 @@ theorem CompleteAtL.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E}
 
 /-- **The rest of a loop**: the next iteration's `CompleteAtL`, or after the last a phantom, its
 tail. -/
-theorem completeAtL_tail {k : ℕ} {f g : String} {Lin : Layout} {args : List E} {T : Tree → Prop}
+theorem completeAtL_tail {k : ℕ} {f g : FnId} {Lin : Layout} {args : List E} {T : Tree → Prop}
     {Bd : ℕ → Prop} {last : Prop} [Decidable last]
     (h : ¬ last → CompleteAtL fs cert k f Lin args (Returns []) T Bd) :
     ∃ Bt, ∀ fp c, fp + Bt ≤ c → ∃ (nt : ℕ) (Lt : Layout),
@@ -415,7 +415,7 @@ theorem completeAtL_tail {k : ℕ} {f g : String} {Lin : Layout} {args : List E}
     exact hR rd hlw (by simpa using hm)
 
 /-- The entered callees are complete by trees satisfying their predicates. -/
-def KidsDT (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) : List Kid → List (Tree → Prop) → Prop
+def KidsDT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) : List Kid → List (Tree → Prop) → Prop
   | k :: ks, Ts => (k.taken = true → CompleteAtDT fs cert κ k.f k.Lin k.args k.Out
       (Ts.headD fun _ => True)) ∧ KidsDT fs cert κ ks Ts.tail
   | [], _ => True

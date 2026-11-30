@@ -108,7 +108,7 @@ theorem exact_of_sites {rd : Reader} {σ : Val} {body : List Stmt} {es : List Ev
   exact_of_pinned_except (p2 := fun a => decide (a ∈ sites)) hpin hw hes fun a ha h2 => h a (of_decide_eq_true h2) ha
 
 /-- A node is exact when its path is. -/
-theorem exactAt_of_walk {P : Core.Program} {rd : Reader} {σ : Val} {f : String} {fn : Fn} {es : List Ev}
+theorem exactAt_of_walk {P : Core.Program} {rd : Reader} {σ : Val} {f : FnId} {fn : Fn} {es : List Ev}
     {vs : List V} (hf : P.find? f = some fn) (hw : walk σ fn.body = .ret es vs) (h : ∀ e ∈ es, e.Exact rd σ) :
     ExactAt P rd f σ := by
   have hev : (Tree.node f σ [] []).events P = es := by simp only [Tree.events, Tree.name, Tree.val, hf, hw]
@@ -125,13 +125,13 @@ noncomputable def exactJ : ℕ → ℕ → Bool
         (Data.calleesJ j).all fun k => k == j || exactJ d k
 
 /-- **The check**: function `j` is named `g`, and every computed hint in its subtree is pinned locally. -/
-noncomputable def exactFree (g : String) (j : ℕ) : Bool :=
-  decide ((coreProgram[j]?).map Fn.name = some g) && exactJ 8 j
+noncomputable def exactFree (g : FnId) (j : ℕ) : Bool :=
+  decide ((coreProgram[j]?).map Fn.id = some g) && exactJ 8 j
 
 /-- The functions passing the check at some depth. -/
-def ExactFreeG (g : String) : Prop := ∃ d j, (coreProgram[j]?).map Fn.name = some g ∧ exactJ d j = true
+def ExactFreeG (g : FnId) : Prop := ∃ d j, (coreProgram[j]?).map Fn.id = some g ∧ exactJ d j = true
 
-theorem exactFreeG_of {g : String} {j : ℕ} (h : exactFree g j = true) : ExactFreeG g := by
+theorem exactFreeG_of {g : FnId} {j : ℕ} (h : exactFree g j = true) : ExactFreeG g := by
   simp only [exactFree, Bool.and_eq_true, decide_eq_true_eq] at h
   exact ⟨8, j, h.1, h.2⟩
 
@@ -155,14 +155,14 @@ theorem coreProgram_exactIn (rd : Reader) :
       rcases hks k (List.mem_of_find?_eq_some hk) with rfl | h
       · exact ⟨d + 1, k, hs, hj⟩
       · exact ⟨d, k, hs, h⟩
-    · have hev : (Tree.node fn.name σ [] []).events coreProgram = es := by
+    · have hev : (Tree.node fn.id σ [] []).events coreProgram = es := by
         simp only [Tree.events, Tree.name, Tree.val, hf, hw]
       rw [hev] at he
       exact exact_of_pinned hb hw hes rd' e he
 
 /-- **A function with no computed hint calling only itself passes the check**, its body's facts given (by pieces,
 for a body too large for one kernel evaluation). -/
-theorem exactFreeG_of_atoms {g : String} {j : ℕ} {fn : Fn} (hget : coreProgram[j]? = some fn) (hn : fn.name = g)
+theorem exactFreeG_of_atoms {g : FnId} {j : ℕ} {fn : Fn} (hget : coreProgram[j]? = some fn) (hn : fn.id = g)
     (hb : Stmt.atomsAll (fun a => !isComputed a) fn.body = true)
     (hc : ∀ g' ∈ Stmt.blockCallees fn.body, (calleeIdx j g').isSome = true)
     (hks : (Data.calleesJ j).all (· == j) = true) : ExactFreeG g := by
@@ -172,19 +172,19 @@ theorem exactFreeG_of_atoms {g : String} {j : ℕ} {fn : Fn} (hget : coreProgram
   exact ⟨⟨blockNextOk_of_atomsAll _ hb, hc⟩, fun k hk => Or.inl (List.all_eq_true.mp hks k hk)⟩
 
 /-- Function `j`'s callee `g` has its subtree's computed hints pinned locally. -/
-noncomputable def exactCallee (j : ℕ) (g : String) : Bool :=
+noncomputable def exactCallee (j : ℕ) (g : FnId) : Bool :=
   match calleeIdx j g with
   | some k => exactJ 8 k
   | none => false
 
-theorem exactFreeG_of_callee {j : ℕ} {g : String} (h : exactCallee j g = true) : ExactFreeG g := by
+theorem exactFreeG_of_callee {j : ℕ} {g : FnId} (h : exactCallee j g = true) : ExactFreeG g := by
   unfold exactCallee at h
   split at h
   · next k hk => exact ⟨8, k, calleeIdx_spec hk, h⟩
   · exact absurd h Bool.false_ne_true
 
 /-- **A valid tree of a function passing the check is exact**, on every reader. -/
-theorem every_exact_of_free {rd : Reader} {g : String} (hg : ExactFreeG g) {t : Tree} {args rets : List E}
+theorem every_exact_of_free {rd : Reader} {g : FnId} (hg : ExactFreeG g) {t : Tree} {args rets : List E}
     (hv : t.Valid coreProgram rd args rets) (hn : t.name = g) (rd' : Reader) :
     t.Every (ExactAt coreProgram rd') :=
   (every_of_everyIn (coreProgram_exactIn rd) t hv (hn ▸ hg)).mono fun _ _ h => h rd'

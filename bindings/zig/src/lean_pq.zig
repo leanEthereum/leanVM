@@ -4,7 +4,8 @@
 //! leanXMSS is stateful: a key signs at `2^32` leaf indices, and must never sign two different
 //! messages at the same leaf index. leanSPHINCS is stateless: a key signs at most `2^30` messages.
 //! Public keys and messages are 32 bytes; signatures are fixed-size byte arrays. Secret keys, VRF
-//! keys and aggregates own native handles: call `deinit` exactly once on each.
+//! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
+//! once, then use none.
 const std = @import("std");
 
 const c = @cImport({
@@ -218,15 +219,24 @@ pub fn sphincsVerify(public_key: PublicKey, message: Message, signature: *const 
     try checkVerification(c.lpq_sphincs_verify(&public_key, public_key.len, &message, message.len, signature, signature.len));
 }
 
-/// A VRF key: a seed and its slots `[start, end)`, which fix the root, so keep both.
+/// A VRF key: a seed and its slots, the whole tree unless pruned.
 pub const VrfKey = struct {
     handle: *c.lpq_vrf_key,
 
-    /// Builds the key, hashing every slot. `error.NativeFailure` if the range is empty or ends
-    /// past `2^31`.
-    pub fn init(seed: Seed, start: u32, end: u32) Error!VrfKey {
+    /// Builds the `pq` specification's key, over the whole tree. It hashes all `2^31` slots, which
+    /// is slow: keep its cache (`cacheToBytes`) to rebuild it with `fromCacheBytes`.
+    pub fn init(seed: Seed) Error!VrfKey {
         var output: ?*c.lpq_vrf_key = null;
-        try checkStatus(c.lpq_vrf_key_new(&seed, seed.len, start, end, &output));
+        try checkStatus(c.lpq_vrf_key_from_seed(&seed, seed.len, &output));
+        return .{ .handle = output orelse return error.InvalidNativeEncoding };
+    }
+
+    /// Builds a key over the slots `[start, end)` only, for testnets: its root is not the `pq`
+    /// specification's, so keep the range with the seed. Hashes every slot of the range.
+    /// `error.NativeFailure` if the range is empty or ends past `2^31`.
+    pub fn initPruned(seed: Seed, start: u32, end: u32) Error!VrfKey {
+        var output: ?*c.lpq_vrf_key = null;
+        try checkStatus(c.lpq_vrf_key_from_seed_pruned(&seed, seed.len, start, end, &output));
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
 

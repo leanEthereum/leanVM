@@ -131,7 +131,7 @@ def _root_.LeanVM.Guest.Core.Fn.Fresh (fn : Fn) : Prop :=
 def _root_.LeanVM.Guest.Core.Program.Fresh (P : Core.Program) : Prop := ∀ fn ∈ P, fn.Fresh
 
 /-- The temporaries of a function of the program. -/
-def _root_.LeanVM.Guest.Core.Program.temps (P : Core.Program) (f : String) : List V :=
+def _root_.LeanVM.Guest.Core.Program.temps (P : Core.Program) (f : FnId) : List V :=
   match P.find? f with
   | some fn => Stmt.tmpsList fn.body
   | none => []
@@ -207,7 +207,7 @@ section Walk
 variable {σ σ' : Val}
 
 theorem pick_congr {x : V} {args rets : List V} (hx : σ' x = σ x) :
-    ∀ (fs : List String) (j : ℕ), pick σ' x args rets j fs = pick σ x args rets j fs
+    ∀ (fs : List FnId) (j : ℕ), pick σ' x args rets j fs = pick σ x args rets j fs
   | [], _ => rfl
   | f :: fs, j => by
       unfold pick
@@ -283,7 +283,7 @@ theorem Out.within_seq {us ts ts' : List V} {k : Out} (hk : k.Within us ts') :
 
 theorem pick_within {x : V} {args rets : List V} {us : List V}
     (ha : ∀ v ∈ args ++ rets, v ∈ us) :
-    ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).Within us []
+    ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).Within us []
   | [], _ => trivial
   | f :: fs, j => by
       unfold pick

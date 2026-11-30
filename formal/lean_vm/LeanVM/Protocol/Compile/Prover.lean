@@ -155,7 +155,7 @@ def shapedI {α : Type} (P : VerifierProgram α) (S : Strategy) (chal : List Ev 
 
 section Prover
 
-variable (H : Bytes → Digest) (F : KeccakState → KeccakState)
+variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
 
 /-- The nonce `n` as a scalar: limb `0` holds the 64-bit word `n` (`F128::new(n, 0)`). -/
 def nonceOf (n : ℕ) : E := E.ofLimbs (K.ofBits n) 0
@@ -183,17 +183,17 @@ def findNonce (bits : ℕ) (outsideK : Bool) (sp : Sponge) (fuel : ℕ) : Option
   ((List.range fuel).find? fun n ↦ nonceOk F bits outsideK sp (nonceOf n)).map nonceOf
 
 /-- The leaf hash: the hash of the leaf's words as little-endian bytes (`hash_words`). -/
-def leafHash (leaf : List K) : Digest := H (leaf.flatMap K.toBytes)
+def leafHash (leaf : List K) : Digest256 := H (leaf.flatMap K.toBytes)
 
 /-- The node hash: the hash of the 64 bytes of the two children, left first (`hash_pair`). -/
-def nodeHash (left right : Digest) : Digest := H (digestBytes left ++ digestBytes right)
+def nodeHash (left right : Digest256) : Digest256 := H (digestBytes left ++ digestBytes right)
 
 /-- The `2^height` rows of a word. -/
 def leavesOf (height : ℕ) (word : Word) : Vector (List K) (2 ^ height) :=
   Vector.ofFn fun i ↦ word i
 
 /-- The Merkle root of the `2^height` rows of a word (`merkle_tree`). -/
-def treeRoot (height : ℕ) (word : Word) : Digest :=
+def treeRoot (height : ℕ) (word : Word) : Digest256 :=
   MerkleTree.root (leafHash H) (nodeHash H) (leavesOf height word)
 
 /-- The opening of a word's tree at position `q`: the position, the row at `q`'s low `height`
@@ -369,11 +369,11 @@ end Strategy
 
 section Merkle
 
-variable (H : Bytes → Digest)
+variable (H : Bytes → Digest256)
 
 /-- The compiled verifier's climb is the generic one at the node hash. -/
 theorem climb_eq_merkleClimb :
-    ∀ (node : Digest) (q : ℕ) (path : List Digest),
+    ∀ (node : Digest256) (q : ℕ) (path : List Digest256),
       climbWithHash (m := Id) H node q path = MerkleTree.climb (nodeHash H) node q path
   | _, _, [] => rfl
   | node, q, s :: ss => by
@@ -457,10 +457,10 @@ end Merkle
 
 section Simulation
 
-variable (H : Bytes → Digest) (F : KeccakState → KeccakState)
+variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
 
 /-- The roots the compiled verifier holds after the commitments of a history. -/
-def rootsOf (cs : List (ℕ × ℕ × Word)) : List (Digest × ℕ × ℕ) :=
+def rootsOf (cs : List (ℕ × ℕ × Word)) : List (Digest256 × ℕ × ℕ) :=
   cs.map fun c ↦ (treeRoot H c.1 c.2.2, c.1, c.2.1)
 
 /-- The proof-of-work search returns a nonce that passes the check `run` makes. -/
@@ -717,7 +717,7 @@ end Simulation
 proofs of work are each followed at once by a challenge, strategy `S`, seed and fuel: if `S` wins
 every interactive run of `P` (whatever the challenges) and commits well-shaped words, then every
 proof the honest prover produces is accepted by the compiled verifier at `H` and `F`. -/
-theorem runProof_prove (H : Bytes → Digest) (F : KeccakState → KeccakState) (P : VerifierProgram Bool) (S : Strategy)
+theorem runProof_prove (H : Bytes → Digest256) (F : KeccakState → KeccakState) (P : VerifierProgram Bool) (S : Strategy)
     (seed : KeccakState) (fuel : ℕ) (hP : GrindThenSample P) {π : Proof}
     (hc : ∀ chal, runI P S chal = some true)
     (hs : ∀ chal, shapedI P S chal)
@@ -749,7 +749,7 @@ theorem findNonce_eq_none_iff (F : KeccakState → KeccakState) (bits : ℕ) (o 
 /-- The honest prover fails only at a failed proof-of-work search: from a history at which the
 program is at `p`, if the search succeeds at every `grind` node the program can reach and every
 sponge, the prover produces a proof. -/
-theorem proveFrom_ne_none (H : Bytes → Digest) (F : KeccakState → KeccakState) (S : Strategy) (fuel : ℕ)
+theorem proveFrom_ne_none (H : Bytes → Digest256) (F : KeccakState → KeccakState) (S : Strategy) (fuel : ℕ)
     {P : VerifierProgram Bool}
     (hg : ∀ h bits k sp o, P.after h = some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     ∀ (p : VerifierProgram Bool) (h : List Ev) (sp : Sponge), P.after h = some p →
@@ -788,7 +788,7 @@ theorem proveFrom_ne_none (H : Bytes → Digest) (F : KeccakState → KeccakStat
 
 /-- The honest prover produces a proof as soon as the proof-of-work search succeeds at every
 `grind` node of the program, at every sponge. -/
-theorem prove_ne_none (H : Bytes → Digest) (F : KeccakState → KeccakState) (P : VerifierProgram Bool) (S : Strategy)
+theorem prove_ne_none (H : Bytes → Digest256) (F : KeccakState → KeccakState) (P : VerifierProgram Bool) (S : Strategy)
     (seed : KeccakState) (fuel : ℕ)
     (hg : ∀ h bits k sp o, P.after h = some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     prove H F P S seed fuel ≠ none := by
@@ -798,7 +798,7 @@ theorem prove_ne_none (H : Bytes → Digest) (F : KeccakState → KeccakState) (
 /-- **Completeness, conditioned on the proof of work.** A strategy that wins every interactive
 run with well-shaped words gives, for every hash function, an accepted proof whenever every
 proof-of-work search finds its nonce below `fuel`. -/
-theorem exists_prove_runProof (H : Bytes → Digest) (F : KeccakState → KeccakState) (P :
+theorem exists_prove_runProof (H : Bytes → Digest256) (F : KeccakState → KeccakState) (P :
     VerifierProgram Bool)
     (S : Strategy) (seed : KeccakState) (fuel : ℕ) (hP : GrindThenSample P)
     (hc : ∀ chal, runI P S chal = some true)

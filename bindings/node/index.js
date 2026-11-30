@@ -715,6 +715,7 @@ module.exports.sphincsSecretKeyFromSeed = nativeBinding.sphincsSecretKeyFromSeed
 module.exports.sphincsVerify = nativeBinding.sphincsVerify
 module.exports.vrfKeyFromCacheBytes = nativeBinding.vrfKeyFromCacheBytes
 module.exports.vrfKeyFromSeed = nativeBinding.vrfKeyFromSeed
+module.exports.vrfKeyFromSeedPruned = nativeBinding.vrfKeyFromSeedPruned
 module.exports.vrfVerify = nativeBinding.vrfVerify
 module.exports.xmssSecretKeyFromBytes = nativeBinding.xmssSecretKeyFromBytes
 module.exports.xmssSecretKeyFromCacheBytes = nativeBinding.xmssSecretKeyFromCacheBytes

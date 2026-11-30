@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.Compiled
 
 /-!
 # The `LIG_*` tables and a size's configuration (TRIAGE G #42)
@@ -37,8 +39,11 @@ namespace LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-/-- Entry `i` of a constant array, its low limb. -/
-def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (a.getD i (0, 0)).1
+/-- Entry `i` of a constant array, its low limb, read by the recursors (`lig_eq`). -/
+def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (elemR a i (0, 0)).1
+
+theorem lig_eq (a : List (Nat × Nat)) (i : Nat) : lig a i = (a.getD i (0, 0)).1 := by
+  rw [lig, elemR_getD]
 
 /-- `LIG_MAX_LEVELS`: the rows of a size in the per-level tables. -/
 abbrev ligMaxLevels : Nat := guest_const% LIG_MAX_LEVELS
@@ -159,23 +164,6 @@ def vanishVal (i : Nat) : Nat := lig Data.arr_VANISH_BY_COLS i
 
 /-- The vanishing inverse `VANISH_INVS_BY_COLS[i]`. -/
 def vanishInv (i : Nat) : Nat := lig Data.arr_VANISH_INVS_BY_COLS i
-
-/-! ## Names -/
-
-/-- A decimal digit's character. -/
-def digitLit : Nat → Char
-  | 0 => '0' | 1 => '1' | 2 => '2' | 3 => '3' | 4 => '4' | 5 => '5' | 6 => '6' | 7 => '7'
-  | 8 => '8' | _ => '9'
-
-/-- The decimal digits of `n`, at most `fuel` of them. -/
-def natStrAux : Nat → Nat → String
-  | 0, _ => ""
-  | f + 1, n => if n < 10 then String.singleton (digitLit n)
-      else natStrAux f (n / 10) ++ String.singleton (digitLit (n % 10))
-
-/-- `toString n`, by a definition the kernel evaluates (`toString` on `Nat` is not exposed to
-importing modules); `natStr_eq` proves them equal. -/
-def natStr (n : Nat) : String := natStrAux (n + 1) n
 
 end
 end LeanVM.Guest.B1.Whir

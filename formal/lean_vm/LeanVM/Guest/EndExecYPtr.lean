@@ -52,7 +52,7 @@ theorem read_pow {r : Ref} {a : K} {v : E} (h : r.img.read a = some v) (hκ : r.
 /-- **A pinned heap pointer is a power below `maxCells`**, at an honest instance of the reference's
 tree. -/
 theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} (hIt : I.t = .node f σ bufs kids) {p : V}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} (hIt : I.t = .node f σ bufs kids) {p : V}
     (hin : p ∈ allocDsts (I.t.events coreProgram) ∨ ∃ d off, Ev.atom (.load d p off) ∈ I.t.events coreProgram)
     (hw : (∃ d, Ev.atom (.load d p 0) ∈ I.t.events coreProgram) ∨
       ∃ a len, Ev.atom a ∈ I.t.events coreProgram ∧ atomHeapDest? a = some (p, 0, len + 1)) :

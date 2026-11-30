@@ -85,7 +85,7 @@ open Classical in
 leaf `v` is the leaf of an opening at position `v` that `openOne` accepts against the root, the
 hash being `answers` (its climb reaches the root through answered queries), if there is one (a
 classical choice), and `width` zeros otherwise. -/
-noncomputable def committedWord (answers : Bytes → Option Digest) (root : Digest)
+noncomputable def committedWord (answers : Bytes → Option Digest256) (root : Digest256)
     (height width : ℕ) : ℕ → List K := fun v ↦
   if h : ∃ o : Opening, openOneWithHash answers root height width v o = some true then h.choose.leaf
   else List.replicate width 0
@@ -93,14 +93,14 @@ noncomputable def committedWord (answers : Bytes → Option Digest) (root : Dige
 /-- **The committed word, computed**, as a function of the position: leaf `v mod 2^height` of
 `committedLeaves`. (Compiled, it would rebuild the leaves at every position; the extractor binds
 `committedLeaves` once and reads it with `leafAt`, which is this by `rfl`.) -/
-def committedWordC (answers : Bytes → Option Digest) (keys : List Bytes) (root : Digest)
+def committedWordC (answers : Bytes → Option Digest256) (keys : List Bytes) (root : Digest256)
     (height width : ℕ) : ℕ → List K :=
   leafAt (committedLeaves answers keys root height width) height width
 
 open Classical in
 /-- The byte strings `answers` answers, when they are finitely many (a classical enumeration);
 `[]` otherwise. The keys the random-oracle model's extractor is given (`LeanVM.extractor`). -/
-noncomputable def supportKeys (answers : Bytes → Option Digest) : List Bytes :=
+noncomputable def supportKeys (answers : Bytes → Option Digest256) : List Bytes :=
   if h : {x | answers x ≠ none}.Finite then h.toFinset.toList else []
 
 /-! ## The halting run -/

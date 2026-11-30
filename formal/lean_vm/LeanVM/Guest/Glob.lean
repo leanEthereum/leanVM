@@ -52,9 +52,9 @@ noncomputable def certOf (j : ℕ) : Cert :=
     ⟨⟨env, fpOne, Data.powTree, arms, scaled, armsT⟩, los, cells, ins, nret, callees, pre, post, mem, sem,
       cuts, ends, entered⟩
 
-/-- What a caller knows of function `j`. -/
+/-- What a caller knows of function `j`, whose index is `j` (`coreOf_id`). -/
 noncomputable def sigOf (j : ℕ) : Sig :=
-  ⟨(coreOf j).name, (fnOf j).entryPc, (coreOf j).params.length, (certOf j).nret,
+  ⟨j, (fnOf j).entryPc, (coreOf j).params.length, (certOf j).nret,
     (certOf j).facts.env, (certOf j).pre, (certOf j).post, (certOf j).mem, (certOf j).sem⟩
 
 /-- The callees: every function but `__jump_tables` and `main`. -/

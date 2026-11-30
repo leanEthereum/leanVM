@@ -40,7 +40,7 @@ def sliceOk {α : Type} (L : List (List α)) (a b : PCut) : Bool :=
 
 /-- **The context from the cells packed ahead**, with whether each cell fits. -/
 noncomputable def AlignCtx.ofPacked (pl : List ℕ) (locOk : Bool) (extra : List (ℕ × ℕ)) (entry : ℕ) (main : Bool)
-    (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (String × ℕ)) (halt len : ℕ) : AlignCtx :=
+    (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) : AlignCtx :=
   ⟨buildT 32 pl, locOk, extra, entry, main, trieOf p.stat, trieOf (p.sites.map fun s ↦ (s.q, s)), trieOf (armsOf p),
     pows, jt, trieOf (ents.map fun e ↦ (e.2, e.1)), halt, len, 1048576, p.nxt⟩
 
@@ -66,10 +66,11 @@ theorem packGo_append : ∀ (l1 l2 : List ℕ) (j acc : ℕ),
     · simp only [Bool.cond_true, List.cons_append]; rw [packGo_append cs l2 0 0]
 
 theorem ofData_eq_ofPacked (locs : List ℕ) (extra : List (ℕ × ℕ)) (entry : ℕ) (main : Bool) (p : B2C.Plumb)
-    (pows : PowTree) (jt : Trie ℕ) (ents : List (String × ℕ)) (halt len : ℕ) :
+    (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) :
     AlignCtx.ofData locs extra entry main p pows jt ents halt len =
       AlignCtx.ofPacked (packGo locs 0 0) (locs.all fun c ↦ Nat.blt c (2 ^ cellBits)) extra entry main p pows jt
-        ents halt len := rfl
+        ents halt len := by
+  rw [AlignCtx.ofData, packGoK_eq, locOkK_eq]; rfl
 
 /-! ## Slices -/
 

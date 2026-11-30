@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
 public import LeanVM.Guest.B1.Whir.OqKey
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `level_queries`, placed
@@ -42,7 +43,7 @@ abbrev lqPreB (q base folds leaf d cd mu nhs hbits fin : ℕ) : List Stmt :=
 
 theorem lqBody_pre (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     lqBody q base folds leaf d cd mu nhs hbits fin =
-      lqPreB q base folds leaf d cd mu nhs hbits fin ++
+      lqPreB q base folds leaf d cd mu nhs hbits fin ⧺
         [.ret [.n 19, .n 20, .n 21, .n (22 + osPowLen q)]] :=
   lqBody_split ..
 
@@ -76,7 +77,7 @@ theorem lqPreB_addrs (q base folds leaf d cd mu nhs hbits fin : ℕ) :
 
 theorem lqPreB_calls (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     (lqPreB q base folds leaf d cd mu nhs hbits fin).filterMap Main.Stmt.callS =
-      [(none, "verify_merkle_cap__L" ++ natStr cd, [.n 7, .n 9], [.n 10, .n 11]),
+      [(none, merkleCapName cd, [.n 7, .n 9], [.n 10, .n 11]),
         (none, oqName base folds leaf (d - cd) mu nhs hbits fin,
           [.n 13, .n 15, .n 1, .n 2, .n 3, .n 4, .n 5, .n 16, .n 17], [.n 18])] := by
   rw [lqPreB, lqBodyA, List.filterMap_append, List.filterMap_append,
@@ -90,7 +91,7 @@ theorem lqPreB_loads (q base folds leaf d cd mu nhs hbits fin : ℕ) :
   rfl
 
 /-- **`level_queries` ends with its returns**: it is no loop helper. -/
-theorem lq_notLoop {q base folds leaf d cd mu nhs hbits fin : ℕ} {name : String} {fn : Fn}
+theorem lq_notLoop {q base folds leaf d cd mu nhs hbits fin : ℕ} {name : FnId} {fn : Fn}
     (hf : coreProgram.find? name = some fn)
     (hb : fn.body = lqBody q base folds leaf d cd mu nhs hbits fin) :
     coreProgram.loop name = false := by
@@ -123,14 +124,14 @@ def LqFacts (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
       some (lqOqN base folds leaf d cd mu nhs hbits fin) ∧
     oqCount (Whir.lqOdd q base) (lqOqS base folds leaf d cd mu nhs hbits fin).base (lqIters q base) = q ∧
     lqIters q base + 1 < ordG ∧ Whir.lqOdd q base ≤ (lqOqS base folds leaf d cd mu nhs hbits fin).base ∧
-    1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf ("verify_merkle_cap__L" ++ natStr cd) = some (.cap cd) ∧
+    1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q
 
 /-- `LqFacts` by numbers: the entry and shape of the numbers `k` (`Whir/OqKey`). -/
 def LqFactsK (k : List ℕ) (q base cd : ℕ) : Prop :=
   (oqEntryK k).isSome ∧ oqCount (Whir.lqOdd q base) (oqShapeK k).oq.base (lqIters q base) = q ∧
     lqIters q base + 1 < ordG ∧ Whir.lqOdd q base ≤ (oqShapeK k).oq.base ∧
-    1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf ("verify_merkle_cap__L" ++ natStr cd) = some (.cap cd) ∧
+    1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
     digitsVal (osPowDigits q) 1 = q
 
 instance (k : List ℕ) (q base cd : ℕ) : Decidable (LqFactsK k q base cd) := by
@@ -149,7 +150,7 @@ theorem lqTable_facts : ∀ e ∈ lqTable,
       e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 := by
   decide +kernel
 
-theorem oq_mem_of_entry {name : String} (h : (oqEntry name).map (·.1) = some name) :
+theorem oq_mem_of_entry {name : FnId} (h : (oqEntry name).map (·.1) = some name) :
     (name, oqLoopOf name, oqShapeOf name) ∈ openingQueriesLoops := by
   obtain ⟨e, hE, he1⟩ : ∃ e, oqEntry name = some e ∧ e.1 = name := by
     rcases hE : oqEntry name with _ | e

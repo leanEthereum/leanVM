@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.ExpTables
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Bits, logs and the exponent: meanings (TRIAGE G #16-21)
@@ -50,7 +51,7 @@ def MeaningExponentTables (rd : Reader) : List E → List E → Prop
 /-- `P`'s relation at `exponent_tables` is its meaning. -/
 def exponent_tables_SpecP (P : Program) : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "exponent_tables" args rets ↔ MeaningExponentTables rd args rets
+    P.Rel rd fn_idx% «exponent_tables» args rets ↔ MeaningExponentTables rd args rets
 
 /-! ## `g_power_of_word` (lean_ethereum.py) -/
 
@@ -63,7 +64,7 @@ def MeaningGPowerOfWord : List E → List E → Prop
 /-- `P`'s relation at `g_power_of_word` is its meaning. -/
 def g_power_of_word_SpecP (P : Program) : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    P.Rel rd "g_power_of_word" args rets ↔ MeaningGPowerOfWord args rets
+    P.Rel rd fn_idx% «g_power_of_word» args rets ↔ MeaningGPowerOfWord args rets
 
 /-! ## `assert_small_g_power` (lean_ethereum.py) -/
 
@@ -77,7 +78,7 @@ def MeaningAssertSmallGPower : List E → List E → Prop
 `6 ≤ κ ≤ 32`, holding the exponent table. -/
 def assert_small_g_power_SpecP (P : Program) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → 6 ≤ κ → ∀ (L : MemoryImage κ) (x q : E), ExpTables L.read q →
-    ∀ rets : List E, P.Rel L.read "assert_small_g_power" [x, q] rets ↔
+    ∀ rets : List E, P.Rel L.read fn_idx% «assert_small_g_power» [x, q] rets ↔
       MeaningAssertSmallGPower [x, q] rets
 
 /-! ## `log2_ceil_in_the_exponent` (lean_ethereum.py) -/
@@ -94,14 +95,14 @@ def MeaningLog2CeilExp (fl : ℕ) : List E → List E → Prop
 
 /-- `P`'s relation at `log2_ceil_in_the_exponent__L{fl}_L34` is its meaning, on a memory image of
 `2^κ` words, `6 ≤ κ ≤ 32`, holding the exponent table. -/
-def log2_ceil_in_the_exponent_SpecP (P : Program) (name : String) (fl : ℕ) : Prop :=
+def log2_ceil_in_the_exponent_SpecP (P : Program) (name : FnId) (fl : ℕ) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → 6 ≤ κ → ∀ (L : MemoryImage κ) (gN q : E), ExpTables L.read q →
     ∀ rets : List E, P.Rel L.read name [gN, q] rets ↔ MeaningLog2CeilExp fl [gN, q] rets
 
 /-- The deployed specializations: floors `0` and `16`, 34 bits. -/
 def log2_SpecP (P : Program) : Prop :=
-  log2_ceil_in_the_exponent_SpecP P "log2_ceil_in_the_exponent__L0_L34" 0 ∧
-    log2_ceil_in_the_exponent_SpecP P "log2_ceil_in_the_exponent__L16_L34" 16
+  log2_ceil_in_the_exponent_SpecP P fn_idx% «log2_ceil_in_the_exponent__L0_L34» 0 ∧
+    log2_ceil_in_the_exponent_SpecP P fn_idx% «log2_ceil_in_the_exponent__L16_L34» 16
 
 /-! ## `grind_check` (TRIAGE #21) -/
 

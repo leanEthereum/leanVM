@@ -10,14 +10,16 @@ public import LeanVM.Guest.Bridge.FrameMap
 public import LeanVM.Guest.Bridge.StepRule
 public import LeanVM.Guest.Bridge.JumpCellsPack
 public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.B2C.CplWalk
+public import LeanVM.Guest.B2C.FnIdx
+public import LeanVM.Guest.B2C.CellsHold
 public import LeanVM.Guest.B2C.Table
-public import LeanVM.Guest.SoundFacts
+public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.Mode.SoundOp
 public import LeanVM.Guest.Mode.Step
 public import LeanVM.Guest.Memory.Discharge
 public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.Bridge.JumpCellsIdx
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The jump cells of the deployed guest
@@ -37,7 +39,7 @@ open LeanVM.Guest.Check (getF getF_eq)
 /-- **The arm a chained `match`'s table jump comes from**: at a state of the track whose top frame
 is at a jump reading a chained `match`'s target cell `od`, the previous selector took an arm whose
 target cell is `od`. -/
-def ChainArm (rd : Reader) (Is : List Inst) (T : Tree) (M : ℕ → E) (A : String → FnAl) : Prop :=
+def ChainArm (rd : Reader) (Is : List Inst) (T : Tree) (M : ℕ → E) (A : FnId → FnAl) : Prop :=
   ∀ pc fp done e st, RefOk coreProgram rd Is T M (entOf A) (alOf A) pc fp (done, e :: st) →
     ∀ j, idxOf e.I.t.name = some j → ∀ off oc od of, pc = entOf A e.I.t.name + off →
       (A e.I.t.name).code[off]? = some (.jump oc od of) → ∀ ch ∈ (plumbOf j).chains, od ∈ ch.2.2.1 →
@@ -52,7 +54,7 @@ public section
 section Ctx
 
 variable {locs : List ℕ} {extra : List (ℕ × ℕ)} {entry : ℕ} {main : Bool} {p : Plumb} {pows : Exec.PowTree}
-  {jt : Exec.Trie ℕ} {ents : List (String × ℕ)} {halt len : ℕ}
+  {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {halt len : ℕ}
 
 theorem statOf_ofData {o : ℕ} {v : PC}
     (h : (AlignCtx.ofData locs extra entry main p pows jt ents halt len).statOf o = some v) : (o, v) ∈ p.stat :=
@@ -186,7 +188,7 @@ theorem next_read {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : 
     have hb := ((Bool.and_eq_true _ _).mp (List.all_eq_true.mp hstat _ hm)).1
     simp only [cellIn, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hb
     simp only [hF.stat _ hm hb.1 hb.2, hkv, PC.word]
-  · have hcf : c.f = (coreOf j).name := loop_last_f hlc hl hw hc hi
+  · have hcf : c.f = (coreOf j).id := loop_last_f hlc hl hw hc hi
     have hsc : p.1 ∈ selfCells c.f := by
       rw [hcf]
       unfold selfCells
@@ -213,10 +215,10 @@ theorem kidsValid_get {P : Core.Program} {rv : Reader} {σ : Val} : ∀ {cs : Li
     exact ⟨k, by simpa using hk, hn, hv⟩
 
 mutual
-/-- An instance of a subtree is its root at its frame, or not named `main`. -/
-theorem insts_main_or {fs : String → ℕ} {lp : String → Bool} {H : Inst → ℕ → E × E} {rv : Reader} :
+/-- An instance of a subtree is its root at its frame, or not `main`'s. -/
+theorem insts_main_or {fs : FnId → ℕ} {lp : FnId → Bool} {H : Inst → ℕ → E × E} {rv : Reader} :
     ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E) {args rets : List E}, t.Valid coreProgram rv args rets →
-      ∀ I ∈ t.insts fs lp H p hdr, (I.fp = p.1 ∧ I.t = t) ∨ I.t.name ≠ "main"
+      ∀ I ∈ t.insts fs lp H p hdr, (I.fp = p.1 ∧ I.t = t) ∨ I.t.name ≠ fn_idx% «main»
   | .node f σ bufs kids, p, hdr, args, rets, hv, I, hI => by
     rw [insts_node, List.mem_cons] at hI
     rcases hI with rfl | hI
@@ -225,10 +227,10 @@ theorem insts_main_or {fs : String → ℕ} {lp : String → Bool} {H : Inst →
       exact Or.inr (instsKids_main kids σ (calls es) _ 0 _ hk (fun c hc ↦ calls_ne_main hf hw hc) I hI)
   | .phantom .., _, _, _, _, hv, _, _ => hv.elim
 
-theorem instsKids_main {fs : String → ℕ} {lp : String → Bool} {H : Inst → ℕ → E × E} {rv : Reader} :
+theorem instsKids_main {fs : FnId → ℕ} {lp : FnId → Bool} {H : Inst → ℕ → E × E} {rv : Reader} :
     ∀ (ks : List Tree) (σ : Val) (cs : List Memory.Call) (I : Inst) (j : ℕ) (ps : List (ℕ × ℕ)),
-      Tree.KidsValid coreProgram rv σ cs ks → (∀ c ∈ cs, c.f ≠ "main") →
-        ∀ J ∈ Tree.instsKids fs lp H I j ps ks, J.t.name ≠ "main"
+      Tree.KidsValid coreProgram rv σ cs ks → (∀ c ∈ cs, c.f ≠ fn_idx% «main») →
+        ∀ J ∈ Tree.instsKids fs lp H I j ps ks, J.t.name ≠ fn_idx% «main»
   | [], _, _, _, _, _, _, _, J, hJ => by rw [instsKids_nil] at hJ; exact (List.not_mem_nil hJ).elim
   | _ :: _, _, _, _, _, [], _, _, J, hJ => by rw [instsKids_nil_left] at hJ; exact (List.not_mem_nil hJ).elim
   | k :: ks, σ, c :: cs, I, j, p :: ps, ⟨hn, hc, hks⟩, hm, J, hJ => by

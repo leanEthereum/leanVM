@@ -66,7 +66,7 @@ def mRecW (W : List Atom) (j gap pc pe : ℕ) (mark : V) : Bool :=
     W.all (fun a => !needsSide a || mSide j gap mark a)
 
 /-- Claims `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
-def mRecsC (A : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=
+noncomputable def mRecsC (A : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=
   (List.range' lo w).all fun j => decide (n ≤ j) ||
     mRecW (monoWin A p0 j) j (g0 + 10 * j) (mCov g0 cov0 j) (mEnt g0 ent0 j) mark
 
@@ -85,18 +85,18 @@ def mOutOk (F : List Atom) (o last w : ℕ) : Bool :=
   | none => false
 
 /-- A frame loop's shape: in order, its block atoms, its stores loads. -/
-def mcHead (fn : Fn) (f : String) : Bool :=
+def mcHead (fn : Fn) (f : FnId) : Bool :=
   loopShapeF fn f && (chk 4 fn.body).isSome && (loopPre fn).all isAtomS &&
     atomsEqbL (atomsIn (loopPre fn)) (loopAtoms fn) && (storesOf 4 fn.body).all isLoadB
 
 /-- A frame loop's next state, the chain's last outputs. -/
-def mOuts (m st0 : ℕ) (A : List Atom) : List V :=
+noncomputable def mOuts (m st0 : ℕ) (A : List Atom) : List V :=
   (List.range 13).map ((monoSpec m st0 A).outV ((monoSpec m st0 A).nb - 1))
 
 /-- **A frame loop's atoms around its claims**: the stores the next record's or marks', the rest
 with a side condition the record's reads and writes; the record at `chain · x^15`, the next
 pointers `cov · g^m`, `ent · g^(4m)`. -/
-def mcEdge (fn : Fn) (m p0 st0 cw ew : ℕ) : Bool :=
+noncomputable def mcEdge (fn : Fn) (m p0 st0 cw ew : ℕ) : Bool :=
   (storesOf 4 fn.body).all (mStoresOk 13 10) &&
     ((loopAtoms fn).take p0).all (fun a => !needsSide a ||
       mRecLd 10 (mOuts m st0 (loopAtoms fn)) (14 + 10 * m) (16 + 10 * m) a) &&
@@ -107,7 +107,7 @@ def mcEdge (fn : Fn) (m p0 st0 cw ew : ℕ) : Bool :=
     mOutOk ((loopAtoms fn).filter pureB) (16 + 10 * m) (mEnt 13 12 m) ew
 
 /-- **A frame loop of `m` claims, evaluated** (`[x, N, chain, mark]`). -/
-def mcOk (fn : Fn) (f : String) (m p0 st0 cw ew : ℕ) : Bool :=
+noncomputable def mcOk (fn : Fn) (f : FnId) (m p0 st0 cw ew : ℕ) : Bool :=
   mcHead fn f && mcEdge fn m p0 st0 cw ew && mRecsC (loopAtoms fn) p0 13 11 12 (.n 3) m 0 m
 
 /-- `child_claim_list_mono_last__L{k}`'s side atoms around its claims: the record's reads, the
@@ -120,7 +120,7 @@ def mlcSide (k : ℕ) (t : Option V) : Atom → Bool
 
 /-- **`child_claim_list_mono_last__L{k}`, evaluated** (`[rec, region, mark, limit]`): in order,
 its claims, around them the record's reads and the bound; the walk's end `cov · g^k`. -/
-def mlcOk (k : ℕ) (f : Fn) : Bool :=
+noncomputable def mlcOk (k : ℕ) (f : Fn) : Bool :=
   (chk 4 f.body).isSome &&
   match splitBody f.body with
   | some (A, _) =>
@@ -143,11 +143,11 @@ theorem mlc_hi : ∀ k < 8, mlcOk (9 + k) (coreProgram.getD (idx% «child_claim_
   decide +kernel
 
 theorem mc17_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop1» default)
-    name% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
+    fn_idx% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
   decide +kernel
 
 theorem mc136_head : mcHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-    name% «child_claim_list_mono_loop0» = true := by
+    fn_idx% «child_claim_list_mono_loop0» = true := by
   decide +kernel
 
 theorem mc136_edge : mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0» default) 136 9 1377

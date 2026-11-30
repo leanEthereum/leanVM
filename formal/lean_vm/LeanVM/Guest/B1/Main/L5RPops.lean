@@ -164,7 +164,7 @@ theorem L5From.mono {ex es : ℕ → ℕ} {Pxs Pss Pvs Qxs Qss Qvs : ℕ → Tre
 end
 
 /-- **A tree predicate implied on the memories the callee serves**, from validity. -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoM {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String}
+theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoM {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
     {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B B' : ℕ} {T T' : Reader → Tree → Prop}
     (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd, LowDef k rd → MemL rd Lin → ∀ t rets, t.Valid coreProgram rd args rets → T rd t → T' rd t) :
@@ -180,7 +180,7 @@ def l5PopsH (px ps pv : ℕ → List Pop) (s : NodeStatement) (w : NodeWitness) 
   (List.range' 0 w.children.length).flatMap fun c =>
     l5Seg (hEx w c) (hEs w c) (px c) (ps c) (hKid s w c).defer (hKid s w c).da (pv c)
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`MainSegs.kids`**, `q` popping `l5PopsH` at the child's slots' pushes and its hints. -/

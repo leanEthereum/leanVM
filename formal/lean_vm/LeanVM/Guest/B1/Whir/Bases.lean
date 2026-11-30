@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.SlowSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The basis rows
@@ -189,7 +190,7 @@ theorem prod_ne_factor {n : ℕ} {X : ℕ → E} (h : ∏ s ∈ Finset.range n, 
 
 /-- **A non-final level's basis row.** -/
 theorem osBasisLv_sound {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k : ℕ} {β : E} {X : ℕ → E}
-    (hiz : ∀ a r, C "is_zero" a r → MeaningIsZero a r) (hpos : 1 ≤ lv.prefixLen + c.yrLog)
+    (hiz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r) (hpos : 1 ≤ lv.prefixLen + c.yrLog)
     (hin : BasisIn rd σ c tch lvl lv β X)
     (hok : AllOk C rd σ (osBasisLv c tch bd ls la lvl lv k).1) :
     BasisOut rd σ c bd ls la lvl lv β X := by
@@ -244,7 +245,7 @@ theorem osBasisLv_sound {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k : �
 
 /-- **Every non-final level's basis row**. -/
 theorem osBases_sound {c : OsCfg} {tch bd ls la : ℕ} (β : ℕ → E) (X : ℕ → ℕ → E)
-    (hiz : ∀ a r, C "is_zero" a r → MeaningIsZero a r)
+    (hiz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r)
     (hpos : ∀ lv : OsLv, 1 ≤ lv.prefixLen + c.yrLog) :
     ∀ (levels : List OsLv) (lvl k : ℕ),
       (∀ i (hi : i < levels.length), BasisIn rd σ c tch (lvl + i) levels[i] (β (lvl + i))

@@ -7,9 +7,9 @@ import Sphincs.Security
 most `q` calls of `π` and `π⁻¹` and at most `1,182,000,000` signing requests forges with probability
 at most `(q + 2^19) · 2^-127`; the honest parties' hashing is not charged to `q`. Its proof passes
 through the random-oracle model at the adversary's own count (FORS's
-`FORS.Lifetimes.h26_layered_adversary`, a step) and FORS's model of the scheme (`FORS.Scheme`,
+`FORS.Lifetimes.h26_layered_adversary`, a step) and FORS's model of the scheme (`FORS.Scheme.RandomOracle`,
 leanVM main `40f877dc`), then the crate's key generation and signer in the model's hash monad
-(`FORS.Crate`, by `Common.SufCma.StaticSwap`), the statement's scheme through the maps of
+(`FORS.Scheme.RandomOracle`, by `Common.SufCma.StaticSwap`), the statement's scheme through the maps of
 `Sphincs/Model.lean` (`Sphincs/AdvRpm.lean`).
 The axioms below pin the end theorem's footprint to Lean's three; `FORS/Axioms.lean` checks every
 declaration of the model. -/

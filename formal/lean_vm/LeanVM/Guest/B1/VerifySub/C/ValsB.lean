@@ -236,6 +236,8 @@ theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (
       ς (.n (val% «verify_sub» "kb[0]")) = 1 ∧ ς (.n (val% «verify_sub» "kb[1]")) = gen ^ logMem ∧
       ∀ t < 6, ς (.n ((val% «verify_sub» "kb[2]") + t)) = rdAt rd (w 71) (1 + t) := by
   have hG := vsSizesT_good (rd := rd) (w := w) hl
+  -- the sizes' six loads are no stores, in one kernel evaluation of the stores
+  have hS6 : ∀ t < 6, Atom.load (.n (86 + t)) (.n 71) (1 + t) ∉ vsSL := by decide +kernel
   have h65w : ς (.n (val% «verify_sub» "rate_sel~1")) = word 2 0 := vsg_const (hG _ (by simp [vsSizesT, vsConst]))
   have h65 : ς (.n (val% «verify_sub» "rate_sel~1")) = gen := by rw [h65w, vs_word_gen1]
   have h66 : ς (.n (val% «verify_sub» "rate_sel")) = ς (.n (val% «verify_sub» "rate_sel~0")) * (ς (.n (val% «verify_sub» "rate_sel~1")))⁻¹ :=
@@ -264,7 +266,7 @@ theorem vs_sizesV (hl : args.length = 6) {rate logMem : ℕ} (hr : 1 ≤ rate) (
   · rw [vsg_rdAt (hG _ (by
       rw [vsSizesT]
       exact List.mem_append_left _ (List.mem_append_right _
-        (List.mem_map.2 ⟨t, List.mem_range.2 ht, rfl⟩)))) (by interval_cases t <;> decide +kernel),
+        (List.mem_map.2 ⟨t, List.mem_range.2 ht, rfl⟩)))) (hS6 t ht),
       vs_w hl (by decide)]
 
 /-- **The stack's log's selector**: `g^(m - 20)` and its bound `g^10`. -/

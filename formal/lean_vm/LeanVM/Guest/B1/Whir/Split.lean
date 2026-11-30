@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Compile.Prog
+public import LeanVM.Guest.B1.Common.Spec
 
 /-!
 # `verifyWhir`, split at its terminal
@@ -27,7 +28,7 @@ last `require`, the terminal's check, which `check_opening_terminal` makes.
 * `rateSel`: the rate's selector, `open_stacked`'s argument;
 * `pointCap`: the length of the point buffers.
 
-Only the Statement is imported, so the split builds apart from the guest's proofs.
+Only the Statement and the specializations' indices (`Common/Spec.lean`) are imported, so the split builds apart from the guest's proofs.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -163,8 +164,7 @@ theorem commitStack_eq {logN logInvRate : ℕ} {level : Whir.Level} {rest : List
 abbrev openArms : ℕ := 11
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
-def openNames : List String :=
-  (List.range openArms).map fun m ↦ "open_stacked__L" ++ toString m
+def openNames : List FnId := (List.range openArms).map openStackedName
 
 /-- The smallest stack log a child's opening takes (`verifier::min_execution_stacked_log` of the
 guest's bytecode). -/
@@ -172,7 +172,7 @@ abbrev minOpenLog : ℕ := 20
 
 /-- The specialization of `open_stacked` for the stack log `μ`: `μ - minOpenLog` in dispatch
 order. -/
-def openName (μ : ℕ) : String := openNames.getD (μ - minOpenLog) ""
+def openName (μ : ℕ) : FnId := openStackedName (μ - minOpenLog)
 
 /-- The rate's selector, an argument of `open_stacked`: `g^(r - 1)`. -/
 def rateSel (r : ℕ) : E := ofK (addressOfIndex (r - 1))

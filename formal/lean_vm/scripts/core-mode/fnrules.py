@@ -38,6 +38,7 @@ Hooks (functions; each answers for its own core names only, else `None`/`False`)
   gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots (`CoreMode.mlGl`, `cmGl`),
                    `{d: (slot, k)}`, `np` its parameters' count
   split(k)         `(x, n)`: its heap certificate split at the top-level selector `x` of `n` arms (`HCert.arms`)
+  own_gen()        its own generated data: `{f: (what, text)}`, the module `CoreMode/Gen/Own/<f>.lean` (`fnreg.py`)
 Count hooks (`scripts/count`; a function's may name its callees, as its counts are made of theirs):
   count_arms(g)    the opening arms, by stack log (`gen.G.os_names`)
   count_static(n, kind, N, certs, OPS, opdef, hcf): `Count/Static.lean`'s text for its `STATIC` entry of another kind
@@ -47,7 +48,7 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
   deployed_value(W, name), deployed_parts(W): its values of `B1.Main.mainWords` and its parts of the
                    `Count/Deployed*` modules (`deployed.py`)
 """
-import os, re, sys, glob, importlib.util
+import copy, os, re, sys, glob, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 FN = os.path.join(HERE, 'fn')
 SOURCE = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Source.lean')
@@ -118,8 +119,14 @@ def table(name):
 
 
 def hooks(name):
-    """The rule files' hooks `name`."""
-    return [getattr(m, name) for m in MODS.values() if callable(getattr(m, name, None))]
+    """The rule files' hooks `name`, listed once."""
+    hs = _HOOKS.get(name)
+    if hs is None:
+        hs = _HOOKS[name] = tuple(getattr(m, name) for m in MODS.values() if callable(getattr(m, name, None)))
+    return list(hs)
+
+
+_HOOKS = {}
 
 
 def first(name, *args):
@@ -153,6 +160,12 @@ def param(f, p):
         if n == p:
             return i
     raise SystemExit('fnrules: %s has no runtime scalar parameter %s up front' % (f, p))
+
+
+def fn_ids(names):
+    """The Lean list of the functions of compiler names `names`, by index (`FnId`, `data.fn_id`)."""
+    from compiled import BD
+    return '[' + ', '.join(str(BD.fn_id(n)) for n in names) + ']'
 
 
 def guest_const(name):
@@ -265,7 +278,7 @@ def _tokens(body, where):
 def lean_def(f, mod, name, *args):
     """The literal of `def name` in `CoreMode/Fn/<f>/<mod>.lean`, read: what a rule file mirrors of its function's
     Lean data, so the two never disagree. Lists, `++`, `l.map fun x ↦ e`, `(List.range n)`, tuples and `⟨…⟩`, natural
-    numerals and `+ - * / % ^` on them (Lean's precedence, `-` truncated), strings, `none`, `some x`, `name% «k»` (`k`),
+    numerals and `+ - * / % ^` on them (Lean's precedence, `-` truncated), strings, `none`, `some x`, `fn_idx% «k»` (`k`),
     `val%`, `valf%`, `pos%`, `param%`, `guest_const%` (resolved as above), `word a b` (`(a, b)`), `.n x` (`x`), an
     atom `.op a ...` (`('op', a, ...)`), the def's explicit parameters (bound to `args`) and another def of the same
     module without parameters. Anything else, or a token left over, fails: the body is read whole or not at all."""
@@ -273,7 +286,22 @@ def lean_def(f, mod, name, *args):
 
 
 def lean_def_at(path, name, *args):
-    """`lean_def` of the module at `path` under `LeanVM/Guest`: a function's data its owner's module holds."""
+    """`lean_def` of the module at `path` under `LeanVM/Guest`: a function's data its owner's module holds, read once
+    for each arguments (a copy of it each time)."""
+    try:
+        key = (path, name, args)
+        hit = _DEFS.get(key)
+    except TypeError:
+        return _lean_def_at(path, name, *args)
+    if hit is None:
+        hit = _DEFS[key] = _lean_def_at(path, name, *args)
+    return copy.deepcopy(hit)
+
+
+_DEFS = {}
+
+
+def _lean_def_at(path, name, *args):
     where = '%s:%s' % (os.path.relpath(os.path.join(GUEST, path), GUEST), name)
     if path not in _LEAN:
         _LEAN[path] = _uncomment(open(os.path.join(GUEST, path), encoding='utf-8').read())
@@ -407,7 +435,7 @@ class _Lean:
             if not isinstance(n, int):
                 self.fail(i, '`List.range` of a non-numeral')
             return list(range(n)), i
-        if x == 'name%':
+        if x in ('name%', 'fn_idx%'):
             return self.ident(i + 1)
         if x == 'guest_const%':
             n, i = self.ident(i + 1)

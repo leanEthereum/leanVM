@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Selectors.SharedTables
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `shared_selector_tables_loop0` and `shared_selector_tables`, loading from a region
@@ -56,10 +57,10 @@ theorem filterMap_callSF {σ : Val} {pre : List Stmt} (h : pre.all noDispB = tru
   List.filterMap_congr fun s hs ↦ callSF_of_noDisp (List.all_eq_true.mp h s hs)
 
 /-- `shared_selector_tables_loop0`'s statements before its `ret`. -/
-def lpPreC : List Stmt := lpPre ++ [.callIf (.n (val% «shared_selector_tables_loop0» "s5#2")) name% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables_loop0» "s5#4"),
+def lpPreC : List Stmt := lpPre ⧺ [.callIf (.n (val% «shared_selector_tables_loop0» "s5#2")) fn_idx% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables_loop0» "s5#4"),
     .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")]]
 
-theorem lpBody_eq : lpBody = lpPreC ++ [.ret []] := by simp [lpBody, lpPreC]
+theorem lpBody_eq : lpBody = lpPreC ⧺ [.ret []] := by simp [lpBody, lpPreC]
 
 theorem lp_flat : lpPreC.all Stmt.flat = true := by decide +kernel
 
@@ -71,7 +72,7 @@ def lpTbl : List (ℕ × ℕ) := [(12, 32), (13, 4), (14, 4), (53, 16), (54, 4)]
 theorem lp_loads : lpPreC.all (loadsViaB lpTbl) = true := by decide +kernel
 
 theorem lp_calls : lpPreC.filterMap Main.Stmt.callS =
-    [(some (.n (val% «shared_selector_tables_loop0» "s5#2")), name% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"),
+    [(some (.n (val% «shared_selector_tables_loop0» "s5#2")), fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"),
         .n (val% «shared_selector_tables_loop0» "gsq_hi")], [])] := by
   decide +kernel
 
@@ -79,9 +80,9 @@ theorem lp_calls : lpPreC.filterMap Main.Stmt.callS =
 theorem loop9_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {eqt z z1 gt gsq : E}
     (he : PtrIn R eqt (32 * K)) (hgt : PtrIn R gt (16 * K)) (hz : PtrIn R z (4 * K))
     (hz1 : PtrIn R z1 (4 * K)) (hgs : PtrIn R gsq (4 * K)) :
-    ∀ d k, k < K → coreProgram.relN rd d name% «shared_selector_tables_loop0» [gen ^ k, gen ^ K,
+    ∀ d k, k < K → coreProgram.relN rd d fn_idx% «shared_selector_tables_loop0» [gen ^ k, gen ^ K,
         eqt, z, z1, gt, gsq] [] →
-      coreProgram.RelIn rd R name% «shared_selector_tables_loop0» [gen ^ k, gen ^ K, eqt, z, z1,
+      coreProgram.RelIn rd R fn_idx% «shared_selector_tables_loop0» [gen ^ k, gen ^ K, eqt, z, z1,
           gt, gsq] [] := by
   intro d
   induction d with
@@ -126,9 +127,9 @@ theorem loop9_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {eqt z z1 gt gsq 
       simp only [List.map_cons, List.map_nil, List.mem_singleton] at hc
       subst hc
       simp only [Main.mkCall, decide_eq_true_eq] at ht ⊢
-      have e76 : σ (.n (val% «shared_selector_tables_loop0» "s5#4")) = gen ^ (k + 1) := by rw [h78, h77, tb_word_gen, p0, pow_succ]
+      have e76 : σ (.n (val% «shared_selector_tables_loop0» "s5#4")) = gen ^ (k + 1) := by rw [h78, h77, word_gen, p0, pow_succ]
       have e74 : σ (.n (val% «shared_selector_tables_loop0» "s5#2")) = gen ^ (k + 1) + gen ^ K := by
-        rw [h76, h75, h74, tb_word_gen, p0, p1, pow_succ]
+        rw [h76, h75, h74, word_gen, p0, p1, pow_succ]
       have hk1 : k + 1 < K := by
         rcases Nat.lt_or_ge (k + 1) K with h' | h'
         · exact h'

@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Sig.SpWotsLayout
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Main.FramesP
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The signature `verify_sig_lean_sphincs` checks
@@ -26,7 +27,7 @@ frame map `V`; it mentions no hash.
   `sForsKid c z`; `SphincsForsT`'s): `is_child`'s bit names the climbed one;
 * layer `l`'s signature (`sLayerOf`): its counter, its four bytes (`sCtrOf l`, hinted most
   significant first and read lowest first, `sp_from_bytes`) reversed, `beWordAt 0`; its
-  chain values, the chain starts of the frame `V "sp_wots" [PK.seed, a0, a1, enc] [leaf]` of the
+  chain values, the chain starts of the frame `V fn_idx% «sp_wots» [PK.seed, a0, a1, enc] [leaf]` of the
   layer's call (`sChainValuesOf`); its path, the sibling of each level of `sp_path` (at
   `sPathKid l j`).
 
@@ -73,7 +74,7 @@ noncomputable def sLayerOf (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
     Sphincs.LayerSignature l where
   counter := BitVec.ofNat 32 (beWordAt 0 (cellNat (σ (sCtrOf l.val))))
   chainValues := sChainValuesOf
-    (V "sp_wots" [σ sPP, σ (sA0Of l.val), σ (sA1Of l.val), σ (sEncOf l.val)] [σ (sLeafOf l.val)])
+    (V fn_idx% «sp_wots» [σ sPP, σ (sA0Of l.val), σ (sA1Of l.val), σ (sEncOf l.val)] [σ (sLeafOf l.val)])
   authenticationPath j :=
     cellVal (siblingOf σ (sLeafBit (sOffOf l.val + j.val)) (sPathKid l.val j.val))
 

@@ -90,14 +90,16 @@ partial def nf (e : Expr) : StateT NfState MetaM Expr := do
   return r
 
 /-- `kernel_lit x : T := e` adds `def x : T := v`, `v` the kernel's normal form of `e` (constructors
-and literals), and `theorem x_eq : e = x`, by `rfl`; the kernel checks both. -/
-syntax (name := kernelLit) (docComment)? "kernel_lit " ident " : " term " := " term : command
+and literals), and `theorem x_eq : e = x`, by `rfl`; the kernel checks both. `kernel_lit compiled x`
+also compiles `x`, for compiled code that reads it. -/
+syntax (name := kernelLit) (docComment)? "kernel_lit " (&"compiled ")? ident " : " term " := " term :
+  command
 
 @[command_elab kernelLit] def elabKernelLit : CommandElab := fun stx => do
-  let name := (← getCurrNamespace) ++ stx[2].getId
+  let name := (← getCurrNamespace) ++ stx[3].getId
   let (ty, e, u, v) ← liftTermElabM do
-    let ty ← Term.elabType stx[4]
-    let e ← Term.elabTermEnsuringType stx[6] ty
+    let ty ← Term.elabType stx[5]
+    let e ← Term.elabTermEnsuringType stx[7] ty
     Term.synthesizeSyntheticMVarsNoPostponing
     let ty ← instantiateMVars ty
     let e ← instantiateMVars e
@@ -108,6 +110,7 @@ syntax (name := kernelLit) (docComment)? "kernel_lit " ident " : " term " := " t
   -- the value is exported: checks in other modules read it
   liftCoreM <| addDecl (forceExpose := true)
     (.defnDecl (mkDefinitionValEx name [] ty v .abbrev .safe []))
+  if !stx[2].isNone then liftCoreM <| compileDecls #[name]
   if let some doc := stx[0].getOptional? then
     liftTermElabM <| addDocString name (mkNullNode #[]) ⟨doc⟩
   let c := mkConst name
@@ -117,23 +120,42 @@ syntax (name := kernelLit) (docComment)? "kernel_lit " ident " : " term " := " t
 
 /-- `kernel_rfl x : a = b` adds `theorem x : a = b` by `rfl` (`private kernel_rfl`, a private one),
 checked by the kernel alone: the elaborator's unifier walks a long list one recursive call per
-element (`coreOf j`, `certOf j` far into the guest's functions), where the kernel does not. -/
-syntax (name := kernelRfl) (docComment)? ("private ")? "kernel_rfl " ident " : " term : command
+element (`coreOf j`, `certOf j` far into the guest's functions), where the kernel does not.
+`kernel_rfl x : a = b using h` proves it as `h rfl` instead, `h` a lemma whose conclusion is the
+statement and whose last hypothesis an equation the kernel checks by `rfl`: `h` reads `a` in a
+faster form (an entry of a list by index, from a trie, `Bridge.fnOf_of_idx`). -/
+syntax (name := kernelRfl) (docComment)? ("private ")? "kernel_rfl " ident " : " term (" using " ident)? : command
+
+/-- `h rfl : ty`, `h`'s arguments but the last found by matching its conclusion with `ty`
+(reducibly: a mismatch fails, never evaluates), the last `Eq.refl` of its equation's left side. -/
+def usingRfl (h : Syntax) (ty : Expr) : Term.TermElabM Expr := do
+  let hc ← Meta.mkConstWithFreshMVarLevels (← realizeGlobalConstNoOverloadWithInfo h)
+  let (xs, _, concl) ← Meta.forallMetaTelescopeReducing (← Meta.inferType hc)
+  unless ← Meta.withReducible (Meta.isDefEq concl ty) do
+    throwError "kernel_rfl: the conclusion of {hc} is not the statement"
+  let some x := xs.back? | throwError "kernel_rfl: {hc} has no hypothesis"
+  let some (β, a, _) := (← instantiateMVars (← Meta.inferType x)).eq? |
+    throwError "kernel_rfl: the last hypothesis of {hc} is not an equation"
+  x.mvarId!.assign (mkApp2 (mkConst ``Eq.refl [← Meta.getLevel β]) β a)
+  let v ← instantiateMVars (mkAppN hc xs)
+  if v.hasMVar then throwError "kernel_rfl: the arguments of {hc} are not all known"
+  return v
 
 @[command_elab kernelRfl] def elabKernelRfl : CommandElab := fun stx => do
   let name := (← getCurrNamespace) ++ stx[3].getId
   let env ← getEnv
   let name := if stx[1].isNone then name else mkPrivateName env name
-  let (ty, u, a) ← liftTermElabM do
+  let (ty, v) : Expr × Expr ← liftTermElabM do
     let ty ← Term.elabType stx[5]
     Term.synthesizeSyntheticMVarsNoPostponing
     let ty ← instantiateMVars ty
     if ty.hasMVar then throwError "kernel_rfl: the statement is not known"
     if ty.hasSorry then throwAbortCommand
     let some (α, a, _) := ty.eq? | throwError "kernel_rfl: not an equality"
-    pure (ty, ← Meta.getLevel α, a)
-  liftCoreM <| addDecl
-    (.thmDecl ⟨⟨name, [], ty⟩, mkApp2 (mkConst ``Eq.refl [u]) (ty.getArg! 0) a, []⟩)
+    match stx[6].getArgs with
+    | #[_, h] => pure (ty, ← usingRfl h ty)
+    | _ => pure (ty, mkApp2 (mkConst ``Eq.refl [← Meta.getLevel α]) α a)
+  liftCoreM <| addDecl (.thmDecl ⟨⟨name, [], ty⟩, v, []⟩)
   if let some doc := stx[0].getOptional? then
     liftTermElabM <| addDocString name (mkNullNode #[]) ⟨doc⟩
 

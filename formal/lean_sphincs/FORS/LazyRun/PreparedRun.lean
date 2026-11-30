@@ -1,7 +1,7 @@
 module
 
-public import FORS.LazyRun.Replay
-public import FORS.CoverPotential.Game
+public import FORS.ScanSigner.Scan
+public import FORS.CoverPotential.GenericWitness
 
 @[expose] public section
 

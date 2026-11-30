@@ -8,15 +8,14 @@
 
 module
 
-public import LeanVM.Guest.Bridge.TrackHonest
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.Budget.ClosedPE
-public import LeanVM.Guest.Executor
-public import LeanVM.Guest.Memory.GuestExtra
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The reference run of a node
 
-`Ref`: a node and the reference run built for it, `Ref.Ok` what is proved of it (`ref_exists`):
+`Ref`: a node and the reference run built for it, `Ref.Ok` what is proved of it (both in `RefDefs.lean`; `ref_exists` here):
 the honest memory of a re-choice of the temporaries of a tree valid on a memory `rd0`, every node of
 that tree exact on `rd0` (`ExactAt`), extended by the words its hints write to the heap
 (`honestX`, read off `rd0`) and by the values only hints read, at their cells (`refExtra`,
@@ -35,65 +34,6 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 open LeanVM.Prover.Exec (Advice)
 
 @[expose] public section
-
-/-- **A node and its reference run**: the seed, statement and witness; the memory `rd0` B1's tree is
-valid on; the honest tree `T`; the words `X` its hints write beyond its frames' cells; the run's
-steps. -/
-structure Ref where
-  seed : Digest
-  s : NodeStatement
-  w : NodeWitness
-  rd0 : Reader
-  T : Tree
-  X : List Write
-  n : ℕ
-
-/-- The header of the node's statement digest. -/
-abbrev Ref.hdr (r : Ref) : E × E := hdrOf (statementDigest r.seed r.s)
-
-/-- The reference memory's log-size. -/
-noncomputable abbrev Ref.κ (r : Ref) : ℕ := logMem (r.T.total B2C.fs)
-
-/-- **The reference memory**: the honest memory of `T` extended by `X`. -/
-noncomputable abbrev Ref.img (r : Ref) : MemoryImage r.κ :=
-  honestX coreProgram B2C.fs B2C.H B2C.C r.hdr r.T r.X
-
-/-- The node's public input. -/
-abbrev Ref.input (r : Ref) : PublicInput := publicInputOf (statementDigest r.seed r.s)
-
-/-- The guest's advice on the node. -/
-abbrev Ref.adv (r : Ref) : Advice := honestAdvice r.seed r.s r.w
-
-/-- **The reference execution.** -/
-noncomputable abbrev Ref.exec (r : Ref) : Execution guestProgram := ⟨r.κ, r.img, r.n⟩
-
-/-- **What is proved of a node's reference run.** -/
-structure Ref.Ok (r : Ref) : Prop where
-  rel : NodeRelation bytecode r.seed r.s r.w
-  lim : GuestLimits r.s r.w
-  kids : ChildrenOk bytecode r.seed r.w
-  /-- `T` re-chooses the temporaries of a tree valid on `rd0`, placed, its loads and heap hints in
-  its data, every node exact on `rd0`. -/
-  tree : ∃ (t : Tree) (ν : ℕ → String → Val → V → E), t.Valid coreProgram r.rd0 [] [] ∧
-    t.BufsOk coreProgram ∧ t.Placed coreProgram B2C.fs B2C.cert (0, t.block B2C.fs coreProgram.loop) ∧
-    t.LoadsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) ∧
-    t.HintsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) ∧
-    t.Every (ExactAt coreProgram r.rd0) ∧
-    r.T = t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)
-  name : r.T.name = "main"
-  honest : ∃ rd, HonestAt coreProgram B2C.fs B2C.H B2C.C r.hdr r.T B2C.cert rd [] [] ∧
-    HonestX coreProgram B2C.fs B2C.H B2C.C r.hdr r.T rd [] [] r.X
-  valid : ValidExecution guestProgram r.input r.exec
-  size : r.exec.committedSize ≤ 2 ^ 30
-  /-- The extension holds each heap word the tree's hints write, as `rd0` does. -/
-  hintWords : ∀ a ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T, ∃ v, r.rd0 a = some v ∧
-    r.img.read a = some v
-  /-- The extension holds each value only hints read, at its hint-only cell. -/
-  extra : ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
-    ∀ v ∈ (I.t.events coreProgram).flatMap Ev.uses, ∀ c, (refExtra f).lookup v.idx = some c →
-      I.fp + c < 2 ^ 30 ∧ r.img.read (Parameters.addressOfIndex (I.fp + c)) = some (σ v)
-  /-- The tree pops the honest pushes, stream by stream. -/
-  pops : SameStreams (r.T.pops coreProgram r.rd0) (Hints.honestPushes bytecode r.seed r.s r.w)
 
 section
 
@@ -145,7 +85,7 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
       tmp := hkf.tmp
       keep := hkf.keep }
   obtain ⟨ν, hν, hX, hsub, hrd⟩ := honestX_retempE hd (extraFresh_guest hdr t) hhint
-  have hname : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).name = "main" := by
+  have hname : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).name = fn_idx% «main» := by
     rw [name_retemp]; exact hn
   have hw : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).total B2C.fs ≤
       (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) := by

@@ -16,7 +16,7 @@ on a reference image, at states on its run where its frames have honest valuatio
 
 * The heap facts (`heapK_sound`): `heapOk` or the check with calls give every event's needs
   written before it (`ReadsOkC`) and the promised cells written by the end.
-* Entry: the frame walk's entry (`atF_entry`), the pairing at the body (`pairAt_zero`), the heap
+* Entry: the frame walk's entry (`atF_entry`), the pairing at the body (`PairSpec.zero`), the heap
   preconditions the signature's, written at entry (`hw_slot`).
 * A step: `frame_step`, its oracle's heap cell written by the pairing (`pair_readC`), a fall-through
   at the pairing's next position (`pair_fallC`), a store's cell written by its `DEREF` (`StoreW`); the
@@ -59,7 +59,6 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
   simp only [shapeOk, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true,
     Option.isNone_iff_eq_none, beq_iff_eq] at hsh
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hbody, hmainO⟩, hself1⟩, hpc0⟩, hrN⟩, htgt⟩, hsout⟩, hfpM⟩, hent⟩, hend⟩, hincr⟩ := hsh
-  have hctrl := bodyC_ctrl hbody
   obtain ⟨henv, harm, hacc⟩ := hok.frame
   have hown := hok.sig
   unfold ownOk at hown
@@ -96,7 +95,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         (atF_entry henv ⟨fun o ho ↦ hw o (hok.fsig ▸ ho), fun o hso ↦ by rw [hok.fsig, hself] at hso; cases hso⟩),
         fun o ho ↦ hw o (hok.fsig ▸ ho), fun σ hσ ↦ ?_⟩
       obtain ⟨es, vs, -, hwk, -⟩ := hσ.path
-      refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, pairAt_zero hok.pair, by simpa using hwk, hwk,
+      refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, hok.spec.zero, by simpa using hwk, hwk,
         by simpa using hσ.holds _ _ hwk, by simp, fun y hy ↦ ?_⟩
       simp only [WrittenC, ownG_zero (hghost hhc), List.append_nil] at hy
       rcases hy with hy | ⟨e, he, -⟩
@@ -127,7 +126,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
       ⟨atF_mono (s := s) (Mem.le_refl _) rfl (atF_entry henv ⟨fun o ho ↦ hw o (hok.fsig ▸ ho),
       fun o hso ↦ by rw [hok.fsig, hself] at hso; cases hso⟩), fun o ho ↦ hw o (hok.fsig ▸ ho), fun σ hσ ↦ ?_⟩
     obtain ⟨es, vs, -, hwk, -⟩ := hσ.path
-    refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, pairAt_zero hok.pair, by simpa using hwk, hwk,
+    refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, hok.spec.zero, by simpa using hwk, hwk,
       by simpa using hσ.holds _ _ hwk, by simp,
       fun y hy ↦ ?_⟩
     have hSE : ∀ {m : Mode.Mono}, monoS K.F.sig np false m = true →
@@ -257,11 +256,11 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         by_cases hj : jtd Cf.X a o c = true
         · have hsm := hok.small i hi
           rw [hci] at hsm
-          exact core_jtd hκ hok.pair hctrl hok.jtd (.inr hok.calls) (by rw [List.getElem?_eq_getElem hi, hci]) hj hsm.1 henvK hm hσ0
+          exact core_jtd hκ hok.spec hok.jtd (.inr hok.calls) (by rw [List.getElem?_eq_getElem hi, hci]) hj hsm.1 henvK hm hσ0
             hpos hb hwp
         have hsm := hok.small i hi
         rw [hci] at hsm
-        exact heapRd_pair hκ hok.pair hpos (by rw [List.getElem?_eq_getElem hi, hci]) (by rw [← has_hasP]; exact hOi)
+        exact heapRd_pair hκ hok.spec hpos (by rw [List.getElem?_eq_getElem hi, hci]) (by rw [← has_hasP]; exact hOi)
           (Bool.eq_false_iff.mpr hj) hsm.1 hσ0 hb hwp (hrwOf σ0 pre es vs rd hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) hM0) hW (hhd i) hs hm e1
       generalize hci : K.code[i] = ins
       cases ins with
@@ -273,7 +272,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
       | _ => trivial
     · -- a table jump's target, one of its arms
       obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, -, -, -⟩ := hheap σ0 hσ0
-      exact core_tgt hok.pair hctrl htgt (dspB_of_callsB (callsB_of' hok.heap)) hσ0 hpos hb hwp
+      exact core_tgt hok.spec htgt (dspB_of_callsB (callsB_of' hok.heap)) hσ0 hpos hb hwp
     · -- falling through
       intro s1 s' e1 hm hmo e' hpc' hfp' hf' hle' hat' hstw hc0
       have hle : s.mem ≤ s'.mem := Mem.le_trans hm.le hle'
@@ -294,13 +293,13 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         obtain ⟨oc, od, of, hci⟩ := hj
         have e1' : ((Cf.d.2.2.lookup (Cf.X.entry + i)).getD []).foldlM (Prover.Exec.runHint C) s = .ok s1 := by
           rw [hhd i]; exact e1
-        obtain ⟨pos', hpos', evs, es', rfl, hwp', hevs, hWr⟩ := core_jfall hκ hok.pair hctrl hci (hsm oc od of hci).1 e1'
+        obtain ⟨pos', hpos', evs, es', rfl, hwp', hevs, hWr⟩ := core_jfall hκ hok.spec hci (hsm oc od of hci).1 e1'
           hs hm (hc0 oc od of hci) hσ hpos hb hwp (hrwOf σ pre _ vs rd hb hh0 (hσ.res hxw) (hrd ▸ hσ.gw.ok) hM0) hW
         exact ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
           by rw [List.append_assoc]; exact hh0, evM_app hM0 hevs, fun y hy ↦ (hWr y hy).mono hle'⟩
       have hnj : ∀ oc od of, K.code[i]? ≠ some (.jump oc od of) := fun oc od of h ↦ hj ⟨oc, od, of, h⟩
       obtain ⟨pos', hpos', as, hpairs, hfallP⟩ := pair_fallC (sigOf := Cf.sigOf) (rd := rd)
-        (ws0 := Cf.fn.params.map σ) hok.pair hpos hnj
+        (ws0 := Cf.fn.params.map σ) hok.spec hpos hnj
       obtain ⟨evs, es', rfl, hwp', hevs, hWr⟩ := hfallP hwp (hrwOf σ pre _ vs rd hb hh0 (hσ.res hxw) (hrd ▸ hσ.gw.ok) hM0)
       refine ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
         by rw [List.append_assoc]; exact hh0, evM_app hM0 hevs, fun y hy ↦ ?_⟩
@@ -343,7 +342,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           have := rd_get hκ hm.fine sod (by rw [hm.fp]; exact hσ0.jc.pcw od _ hif.2) h0
           exact gpow_inj (by omega) (by omega) (pow_of_ofK this)
         obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ0 hσ0
-        rcases core_jtaken hκ hok.pair hctrl hlenX hci hcj hsf hdn soc sod e1' hs hm hv hv0 h0 hpcs' hσ0 hpos hb hwp
+        rcases core_jtaken hκ hok.spec hlenX hci hcj hsf hdn soc sod e1' hs hm hv hv0 h0 hpcs' hσ0 hpos hb hwp
           (hrwOf σ0 pre es vs rd hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) hM0) hW with ⟨hif, -⟩ | ⟨-, o, pos0, hpco, hio, hpos0, -⟩
         · -- `main`'s halt, in its frame `0`
           obtain ⟨hmX, hpcH⟩ := hmret hif
@@ -352,7 +351,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
             exact (gpow_inj (lt_maxCells_63 hf'.fp) (lt_maxCells_63 hs.fp) (pow_of_ofK this)).trans hm.fp.symm
           exact k s1 s' (he1 s1 e1) hm hmo e' hf' hle' (.halt (hok.fmain.trans hmX) (hpcH.trans hok.xhalt)
             (hfpS.trans (hm.fp.trans (hmainS (hok.fmain.trans hmX)))))
-        have hol := pairAt_lt hok.pair hpos0
+        have hol := hok.spec.lt hpos0
         cases hjo with
         | «local» t hnr hfp' hpc' hat' =>
           have hto : t = o := by rw [hok.fentry, ← hok.xentry] at hpc'; omega
@@ -363,7 +362,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               fun o ho ↦ by rw [hfp', hm.fp]; exact written_mono hle (hentw o ho), fun σ hσ ↦ ?_⟩))
           rw [hfp', hm.fp] at hσ
           obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ hσ
-          rcases core_jtaken hκ hok.pair hctrl hlenX hci hcj hsf hdn soc sod e1' hs hm hv hv0 h0 hpcs' hσ hpos hb
+          rcases core_jtaken hκ hok.spec hlenX hci hcj hsf hdn soc sod e1' hs hm hv hv0 h0 hpcs' hσ hpos hb
             hwp (hrwOf σ pre es vs rd hb hh0 (hσ.res hxw) (hrd ▸ hσ.gw.ok) hM0) hW with ⟨hif, -⟩ |
               ⟨-, o', pos', hpco', -, hpos', evs, es', rfl, hwp', hevs, hWr⟩
           · obtain ⟨hmX, hpcH⟩ := hmret hif
@@ -405,7 +404,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         | ret hregs hretw _ =>
           refine k s1 s' (he1 s1 e1) hm hmo e' hf' hle' (.ret oc hci (by omega) h0 h1 ?_)
           obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ0 hσ0
-          obtain ⟨as, hpairs, hevR, hpr⟩ := pair_retC hok.pair hpos hci hz hfw hpc0 hself1 hwp
+          obtain ⟨as, hpairs, hevR, hpr⟩ := pair_retC hok.spec hpos hci hz hfw hpc0 hself1 hwp
             (hrwOf σ0 pre es vs rd hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) hM0)
           obtain ⟨-, -, hposts, hpostRs, hretM, hpostM, hptrs, hqs, hretV, hretE, hpostN⟩ :=
             heapK_sound hok.heap hok.pows hbody hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) (evM_app hM0 hevR)
@@ -418,7 +417,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 (fun q hq ↦ hσ0.ptr _ _ hb a q (List.mem_append_right _ hma) hq) hwa
           have W1' : ∀ x, WrF Cf rd σ0 (pre ++ es) x → WrK s1.mem x := fun x hx ↦
             hx.elim (W1 x) fun ⟨hn, hf⟩ ↦ faw_wrk hok hi hci hAtF hm.le hm.fine hσ0.toHonB hb hn hf
-          have hvl : vs.length = retN Cf.fn.body := retsN_len hrN hb
+          have hvl : vs.length = retN Cf.fn.body := retIs_len hrN hb
           have hxw1 : Cf.hc = false → ExpW img (expCells K.F.sig) s1.fp := fun hc ↦ by
             rw [hm.fp, ← hok.fsig, ← CFun.xc_of hc]; exact hxw
           have hws : ∀ b < np + retN Cf.fn.body, Rd img s1.fp (2 + b) =
@@ -694,7 +693,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         -- every honest valuation of the frame, entered at `t`, its mode signature there `G`
         obtain ⟨f, args, rets, st, t, o, pos', hsite, hfo, hat', as, hpairs, hkC, hpe, hout, ht30, G, hG, hr30,
             hentf, hfit⟩ : ∃ f args rets st t o pos', Cf.X.siteAt of args rets = some st ∧ Cf.X.fwdOff i st.r = some o ∧
-            pairAt Cf.P Cf.fn.body K.code Cf.d o = some pos' ∧ ∃ as : List Atom,
+            Cf.posAt K.code o = some pos' ∧ ∃ as : List Atom,
             List.Forall₂ (Pairs Cf.X) (as.filter flowAtom)
               (((Cf.d.2.2.lookup (Cf.X.entry + i)).getD []).filter isaFlowHint) ∧
             (∀ {σ : Val} {pre es : List Ev} {vs : List V} {rd : Reader}, HonF img Cf s.fp σ →
@@ -712,7 +711,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           cases hpcod : Cf.X.pcAt od with
           | some t =>
             obtain ⟨f, args, rets, st, t', o, pos', hsite, hpt, hentF, hfo, hat', as, hpairs, hkA⟩ :=
-              pair_callAny hok.pair hpos hci hz hfw hr01 hsf'
+              pair_callAny hok.spec hpos hci hz hfw hr01 hsf'
                 (fun t f ht he ↦ jumpCallOk_next hcall ht (entOk_spec he)) (jumpCallOk_tgt hcall hpcod)
             rw [hpcod, Option.some.injEq] at hpt
             subst hpt
@@ -739,7 +738,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           | none =>
             -- a dispatch: the callee its target cell names, by `HonF.tgt` the same for every honest valuation
             obtain ⟨x, fs, args, rets, st, o, pos', hmem, hsite, htg, hfo, hat', as, hpairs, hkD⟩ :=
-              pair_dispatch hok.pair hpos hci hz hfw hr01 hsf' hpcod
+              pair_dispatch hok.spec hpos hci hz hfw hr01 hsf' hpcod
             have hd0 : od ≠ 0 := (jumpCallOk_dsp hcall (siteAt_spec hsite).1 htg).1
             have hds := dspSite_of hpcod hsite htg hd0
             rw [tgtOk, Exec.listSeq_eq] at htgt
@@ -753,7 +752,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               · rw [hds] at h; cases h
             obtain ⟨pcs, -, -, -, -, hr30, -, hpcs, hfs⟩ := dsp_at (dspB_of_callsB (callsB_of' hok.heap)) hdj hmem hsite
             -- the callee a path's dispatch calls: entered at the entry its target cell holds
-            have hpick : ∀ {σ : Val} {pre es : List Ev} {vs : List V} {f : String} {evs es' : List Ev},
+            have hpick : ∀ {σ : Val} {pre es : List Ev} {vs : List V} {f : FnId} {evs es' : List Ev},
                 HonF img Cf s.fp σ → walk σ Cf.fn.body = .ret (pre ++ es) vs →
                 es = evs ++ Ev.call f args rets :: es' → f ∈ fs → ∃ t ∈ pcs, Cf.X.entOk t f = true ∧
                   Rd img s.fp od = some (ofK (g ^ t)) := by
@@ -765,7 +764,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
             obtain ⟨f0, hf0, evs0, cs0, es0, hes0, -⟩ := hkD hwp (hrwOf σ0 pre es vs rd hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) hM0)
             obtain ⟨t, ht, hte, hrdt⟩ := hpick hσ0 hb hes0 hf0
             have hpt := hpcs t ht
-            simp only [dspPc] at hpt
+            simp only [dspPc, Exec.natSeq_eq] at hpt
             split at hpt
             swap
             · cases hpt
@@ -790,7 +789,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 rw [hrdt, Option.some.injEq] at hrdt'
                 have h30 : t' < 2 ^ 30 := by
                   have hp' := hpcs t' ht'
-                  simp only [dspPc] at hp'
+                  simp only [dspPc, Exec.natSeq_eq] at hp'
                   split at hp'
                   · simp only [Bool.and_eq_true, decide_eq_true_eq] at hp'
                     exact hp'.1.2

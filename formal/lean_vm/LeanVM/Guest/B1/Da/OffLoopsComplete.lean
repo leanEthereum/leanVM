@@ -38,7 +38,7 @@ theorem offLoops_body : ∀ b < 7, stmtsEqb (Fn.body (coreProgram.getD
 theorem find_off {b : ℕ} (hb : b < 7) :
     coreProgram.find? (offLoopName b) = some (coreProgram.getD (idx% «da_column_offsets_loop0» + b)
         default) :=
-  find_of_idx (offLoop_idx b hb)
+  offLoop_idx b hb
 
 /-- The words of the block's run: the counter's powers and the region, then each `j`'s source,
 step and sum, then the step to the next counter. -/

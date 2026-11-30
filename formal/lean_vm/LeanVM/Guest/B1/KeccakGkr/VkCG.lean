@@ -89,7 +89,7 @@ namespace VkData
 variable (D : VkData)
 
 /-- Layer `s`'s specialization. -/
-def lname (_D : VkData) (s : ℕ) : String := layerName (firstOf s)
+def lname (_D : VkData) (s : ℕ) : FnId := layerName (firstOf s)
 
 /-- Where layer `s` reads, past the cursor. -/
 def lcur (s : ℕ) : ℕ := 1 + s * (48 + 2 * (D.τ - 3) + 36)

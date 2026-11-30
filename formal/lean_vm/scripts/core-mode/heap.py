@@ -314,7 +314,8 @@ def scope_fns():
     return [k for k, (p, b) in CORE.items() if not calls_or_loops(b)]
 
 
-# ---- Lean output: per pack, the certificates and their checks (`CoreMode/Gen/<pack>/Ok.lean`)
+# ---- Lean output: per pack, the certificates and their checks, by groups of packs (`CoreMode/GenOk/<group>.lean`,
+# `genfiles.group_packs`)
 
 GUEST = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest'))
 HEADER = genfiles.header('core-mode/heap.py --emit')
@@ -364,8 +365,9 @@ def lean_cert(f, pre=None):
 
 
 def emit(out_dir, res, check=False):
-    """Each pack's `Ok.lean` under `out_dir`, a pack with no function left removed (`check`: compared, nothing
-    written; a `Data.lean` an older layout wrote is removed too)."""
+    """Each pack's part under `out_dir` (`CoreMode/GenOk`), in its group's module, a group with no function left
+    removed (`check`: compared, nothing written; what an older layout wrote, `Gen/<pack>/{Data,Ok}.lean`, is removed
+    too)."""
     import glob
     packs = collections.defaultdict(list)
     po = pack_of()
@@ -376,12 +378,11 @@ def emit(out_dir, res, check=False):
             packs[po[k]].append(k)
     files = {}
     for (pack, coremod), ks in sorted(packs.items()):
-        d = os.path.join(out_dir, pack)
-        ok = HEADER(f'LeanVM.Guest.CoreMode.Gen.«{pack}».Ok',
+        ok = HEADER(f'LeanVM.Guest.CoreMode.GenOk.«{pack}»',
                     f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
         ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.Heap\n'
-               f'public import LeanVM.Guest.CoreMode.Pows.«{pack}»\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
-               '\nsection\n\nset_option maxRecDepth 100000\nset_option linter.all false\n')
+               f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
+               '\nsection\n\nset_option maxRecDepth 100000\n')
         data = ''
         oks = ''
         for k in ks:
@@ -389,15 +390,19 @@ def emit(out_dir, res, check=False):
             if k in R:
                 cells = wrap(f'({lean_cell(c)}, {lean_wit(w)})' for c, w in R[k]['post'])
                 post = (f'\n'
-                        f'def hpost : List (CoreMode.CCell × CoreMode.Wit) :=\n  [{cells}]\n')
+                        f'noncomputable def hpost : List (CoreMode.CCell × CoreMode.Wit) :=\n  [{cells}]\n')
             data += (f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n'
-                     f'def hcert : CoreMode.HCert where\n'
+                     f'noncomputable def hcert : CoreMode.HCert where\n'
                      f'{lean_cert(res[k], R[k]["pre"] if k in R else None)}{post}\nend\nend LeanVM.Guest.Fn.«{k}»\n')
             oks += f'theorem Fn.«{k}».heap_ok : CoreMode.heapOk Fn.«{k}».pows (fun _ ↦ .empty) core hcert = true := by decide +kernel\n'
-        ok += (data + '\nend\n\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\n'
+        ok += (data + '\nend\n\nset_option Elab.async false\n\n'
                'namespace LeanVM.Guest\n\npublic section\n\n' + oks + '\nend\n\nend LeanVM.Guest\n')
-        files[os.path.join(d, 'Ok.lean')] = ok
-    have = glob.glob(os.path.join(out_dir, '*', 'Data.lean')) + glob.glob(os.path.join(out_dir, '*', 'Ok.lean'))
+        files[os.path.join(out_dir, pack + '.lean')] = ok
+    files = genfiles.group_packs(files, out_dir, 'CoreMode.GenOk', HEADER,
+                                 'The heap certificates of the functions of the group\'s packs, and the kernel\'s checks of them.')
+    old = os.path.join(os.path.dirname(os.path.normpath(out_dir)), 'Gen')
+    have = (glob.glob(os.path.join(out_dir, '*.lean')) + glob.glob(os.path.join(old, '*', 'Data.lean')) +
+            glob.glob(os.path.join(old, '*', 'Ok.lean')))
     stale = genfiles.sync(files, have, check)
     lines = sum(t.count('\n') for t in files.values())
     if check:
@@ -412,20 +417,20 @@ def hc_fns():
     by the check with calls, not here)."""
     import glob
     out = set()
-    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'Gen', '*', 'DataC.lean')):
+    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenDataC', '*.lean')):
         for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
-            if '\ndef hcFlag : Bool := true\n' in blk:
+            if 'def hcFlag : Bool := true\n' in blk:
                 out.add(blk.split('»', 1)[0])
     return out
 
 
 def callc_fns():
-    """The straight functions whose certificate `callc.py` writes (`DataC.lean`; there, not here)."""
+    """The straight functions whose certificate `callc.py` writes (`GenDataC/`; there, not here)."""
     import glob
     out = set()
-    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'Gen', '*', 'DataC.lean')):
+    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenDataC', '*.lean')):
         for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
-            if '\ndef hcert : CoreMode.HCert' in blk:
+            if 'def hcert : CoreMode.HCert' in blk:
                 out.add(blk.split('»', 1)[0])
     return out
 
@@ -433,7 +438,9 @@ def callc_fns():
 def main():
     only = sys.argv[sys.argv.index('--fn') + 1] if '--fn' in sys.argv else None
     ks = [only] if only else sorted(set(scope_fns()) - hc_fns() - callc_fns())
-    res = {k: Fn(k).run() for k in ks}
+    # each function on its own, in worker processes (`pmap.py`)
+    from pmap import pmap
+    res = dict(zip(ks, pmap(lambda k: Fn(k).run(), ks)))
     if '--emit' in sys.argv:
         emit(sys.argv[sys.argv.index('--emit') + 1], res, '--check' in sys.argv)
     ok = [k for k, f in res.items() if f.fail is None]

@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Tables.FlatLiftT
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+public import LeanVM.Guest.B1.Gkr.VbgBuf
 
 /-!
 # `verify_bus_gkr`'s callees, within their words
@@ -31,20 +32,20 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ}
+variable {fs : FnId → ℕ}
 
 /-- `verify_bus_gkr`'s frames: the dispatch to `gkr_layers__L{o}`, then
 `verify_bus_gkr_loop0`'s. -/
 theorem vbg_flatCalls (σ : Val) : flatCalls vbgPre σ =
-    [⟨[glcLsN 0, glcLsN 1].getD (logG (σ (.n (val% «verify_bus_gkr» "odd_g")))) "", [.n (val% «verify_bus_gkr» "layers"), .n (val% «verify_bus_gkr» "rounds"), .n (val% «verify_bus_gkr» "gkr_pts"), .n (val% «verify_bus_gkr» "n_four"), .n (val% «verify_bus_gkr» "rem_g"),
+    [⟨[glcLsN 0, glcLsN 1].getD (logG (σ (.n (val% «verify_bus_gkr» "odd_g")))) 0, [.n (val% «verify_bus_gkr» "layers"), .n (val% «verify_bus_gkr» "rounds"), .n (val% «verify_bus_gkr» "gkr_pts"), .n (val% «verify_bus_gkr» "n_four"), .n (val% «verify_bus_gkr» "rem_g"),
         .n (val% «verify_bus_gkr» "start_g"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "tabs"), .n (val% «verify_bus_gkr» "stream")], [.n (val% «verify_bus_gkr» "done")], true⟩,
-      ⟨name% «verify_bus_gkr_loop0», [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "final_point_row")], [],
+      ⟨fn_idx% «verify_bus_gkr_loop0», [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "final_point_row")], [],
           decide (σ (.n (val% «verify_bus_gkr» "s36#1")) ≠ 0)⟩] := by
   unfold flatCalls
   rw [vbgPre_eq']
   rfl
 
-variable {cert : String → V → ℕ}
+variable {cert : FnId → V → ℕ}
 
 /-- **`verify_bus_gkr` is complete, placed, within `vbgBound` words**, given the
 words of the radix-four layers' trees (`gkr_layers__L{o}` at `n_four = g^n`, `n ≤ 3`,
@@ -56,9 +57,9 @@ theorem verify_bus_gkr_completeAtTB {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : d
     (hc : ∃ sp, (⟨cap0, []⟩ : Fs).Carries sp) (tabs stream : E) (ec ez : ℕ) {KL K8 : ℕ}
     (hL : ∀ o < 2, TotalLeOn coreProgram fs (glcLsN o)
       (fun a ↦ ∃ n ≤ 3, ∃ r < 4, a.getD 3 0 = gen ^ n ∧ a.getD 4 0 = gen ^ r) (fun _ ↦ KL))
-    (h8 : TotalLeOn coreProgram fs name% «verify_bus_gkr_loop0» LoopPre
-      (fun a ↦ logG (a.getD 1 0) * K8 + fs name% «verify_bus_gkr_loop0»)) :
-    CompleteAtDTB fs cert κ "verify_bus_gkr" [(ec, xs), (ez, r.2.1)]
+    (h8 : TotalLeOn coreProgram fs fn_idx% «verify_bus_gkr_loop0» LoopPre
+      (fun a ↦ logG (a.getD 1 0) * K8 + fs fn_idx% «verify_bus_gkr_loop0»)) :
+    CompleteAtDTB fs cert κ fn_idx% «verify_bus_gkr» [(ec, xs), (ez, r.2.1)]
       (cap0 ++ [ofK (addressOfIndex ec), gen ^ depth, ofK (addressOfIndex ez), tabs, stream])
       (VbgOut cap' (ofK (addressOfIndex ec) * gen ^ xs.length) r.2.2) (fun _ ↦ True)
       (vbgBound fs KL K8 depth) := by
@@ -76,7 +77,7 @@ theorem verify_bus_gkr_completeAtTB {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : d
     (by simp [vbgFlat, hcl]) (vbgSizes depth)
     (fun _ ↦ vbgOwnW depth cap0 xs (ofK (addressOfIndex ec))) hown
     (fun fp ↦ ⟨vbgEV fs depth fp, rfl, by
-      rw [show fp + fs vbgFlat.name = fp + fs "verify_bus_gkr" from rfl, vbg_bufL, ← hvals]
+      rw [show fp + fs vbgFlat.name = fp + fs fn_idx% «verify_bus_gkr» from rfl, vbg_bufL, ← hvals]
       simp⟩)
     (fun fp ↦ vbgW (ofK (addressOfIndex (vbgEL fs fp))) (ofK (addressOfIndex (vbgES fs depth fp)))
       (ofK (addressOfIndex (vbgER fs depth fp))) (ofK (addressOfIndex (vbgEP fs depth fp)))
@@ -86,7 +87,7 @@ theorem verify_bus_gkr_completeAtTB {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : d
     (fun _ ↦ True) [fun _ ↦ True, fun _ ↦ True] (fun _ _ _ _ ↦ trivial)
     (by show (vbgPre.filter callB).length ≤ 2; decide +kernel)
     (fun _ _ _ _ i _ _ _ _ _ _ _ _ ↦ by rcases i with _ | _ | _ <;> trivial)
-    [KL, depth * K8 + fs name% «verify_bus_gkr_loop0»] _
+    [KL, depth * K8 + fs fn_idx% «verify_bus_gkr_loop0»] _
     (fun fp rd hlow hLm i c hci ht rd' hlow' hL' t rr hn hv hb ↦ ?_)
     (fun σ ↦ callsBound_le vbgPre σ _)).mono le_rfl (fun _ _ ↦ trivial)
   obtain ⟨-, hV, -⟩ := hfacts fp rd hlow hLm
@@ -103,7 +104,7 @@ theorem verify_bus_gkr_completeAtTB {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : d
   rcases i with _ | _ | i
   · simp only [List.getElem?_cons_zero, Option.some.injEq] at hc'
     subst hc'
-    have hf : [glcLsN 0, glcLsN 1].getD (logG (gen ^ (depth % 2))) "" = glcLsN (depth % 2) := by
+    have hf : [glcLsN 0, glcLsN 1].getD (logG (gen ^ (depth % 2))) 0 = glcLsN (depth % 2) := by
       rw [gen_pow_eq_ofK, logG_spec (by omega)]
       rcases Nat.mod_two_eq_zero_or_one depth with h0 | h0 <;> simp [h0]
     simp only [v167, hf] at hn

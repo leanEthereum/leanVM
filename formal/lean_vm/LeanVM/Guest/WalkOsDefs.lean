@@ -89,7 +89,7 @@ def osTupOk (C : Cert) (body : List Stmt) (start : ℕ) (w : ℕ × ℕ × ℕ �
         x == .n 0 && y == .n 0 && Nat.ble names.length 4 && Nat.ble arms.length 4 && args.length == 10 &&
           args.getD 8 (.n 0) == .n 10 && args.getD 7 (.n 0) == .n w.2.1 &&
           sqArmOk (arms.getD r []) (args.getD 9 (.n 0)) S &&
-          lpTable.any fun e ↦ e.1 == names.getD r "" && e.2.2.1 == d && e.2.2.2 == cd &&
+          lpTable.any fun e ↦ e.1 == names.getD r 0 && e.2.2.1 == d && e.2.2.2 == cd &&
             lpCovers S n odd base d cd
     | _, _ => false
 

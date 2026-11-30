@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Digest.MonoCLast
 public import LeanVM.Guest.B1.Digest.ChildListAt0
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The walk's last claims, completely
@@ -45,11 +46,11 @@ theorem ml_shape_all : ∀ k < 17, ((mlAtoms k).all (fun a => !Memory.atomAllocB
   decide +kernel
 
 theorem ml_name {k : ℕ} (hk : k < 17) :
-    coreProgram.find? (mlNames.getD k "") = some (coreProgram.getD
+    coreProgram.find? (mlNames.getD k 0) = some (coreProgram.getD
         (idx% «child_claim_list_mono_last__L0» + k) default) :=
-  find_of_idx (ml_idx k hk)
+  ml_idx k hk
 
-theorem ml_loop {k : ℕ} (hk : k < 17) : coreProgram.loop (mlNames.getD k "") = false := by
+theorem ml_loop {k : ℕ} (hk : k < 17) : coreProgram.loop (mlNames.getD k 0) = false := by
   rw [Program.loop_of_find? (ml_name hk)]
   have := ml_shape_all k hk
   simp only [Bool.and_eq_true, beq_iff_eq] at this
@@ -129,7 +130,7 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
     (hend : mStart o (s + k) ≤ L) (hdef : BoundMem rd (L + 1)) :
     ∃ (vs : List V) (σ : Val),
       (coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k) default).body =
-          (mlAtoms k).map Stmt.atom ++ [.ret vs] ∧
+          (mlAtoms k).map Stmt.atom ⧺ [.ret vs] ∧
       (coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k) default).params.map σ =
           [rec, region, mark, limit] ∧
       (∀ a ∈ mlAtoms k, a.Holds rd σ) ∧

@@ -110,7 +110,7 @@ theorem ofScript_outsideK {β : Type} (Hs : Script β) (h : List Ev) :
 
 section Bridge
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- **The runner is the specification's honest prover**: along a history whose walk through the
 script ends at the runner's node, the run from there is the commit-once honest prover of the
@@ -194,13 +194,13 @@ theorem simulateQ_runScript (P : VerifierProgram Bool) {β : Type} (Hs : Script 
   rw [runScript_eq_proveM, runScript_eq_proveM, simulateQ_proveM]
 
 /-- The seed commutes with simulation. -/
-theorem simulateQ_seedWith (bytecode : List K) (publicInput : Digest) :
+theorem simulateQ_seedWith (bytecode : List K) (publicInput : Digest256) :
     simulateQ impl (seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput) =
       seedWithHash (implH impl) (implF impl) bytecode publicInput := by
   rw [← seedRun_leanVmSeed, ← seedRun_leanVmSeed, simulateQ_seedRun]
 
 /-- **The seed, then the runner, commute with simulation.** -/
-theorem simulateQ_seedRunScript (bytecode : List K) (publicInput : Digest) (P :
+theorem simulateQ_seedRunScript (bytecode : List K) (publicInput : Digest256) (P :
     VerifierProgram Bool)
     {β : Type} (Hs : Script β) (fuel : ℕ) :
     simulateQ impl (do

@@ -58,7 +58,7 @@ variable {D : NearDecoder} (W : ValsDecoder D)
 
 /-- The extractor after the replay: the roots' words, the descent over values, level 0's stack
 and its execution, from the replay's value and state. -/
-def finishAS (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest)
+def finishAS (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
     (keys : List Bytes) (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
     Option (Execution prog) :=
   if hμ : laneBits ≤ r.1.2.1.1.stackLog then
@@ -73,7 +73,7 @@ def finishAS (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option
   else none
 
 /-- **The agreement-set extractor, computed.** -/
-def extractASC (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest)
+def extractASC (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
     (keys : List Bytes) (F : KeccakState → Option KeccakState) (π : Proof) :
     Option (Execution prog) :=
   ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run H F).bind fun seed ↦
@@ -81,7 +81,7 @@ def extractASC (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Opti
     (startState π seed)).bind (finishAS W prog input H keys)
 
 /-- **The computed extractor is the extractor over the decoder.** -/
-theorem extractASC_eq (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest)
+theorem extractASC_eq (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
     (keys : List Bytes) (F : KeccakState → Option KeccakState) (π : Proof) :
     extractASC W prog input H keys F π = extractAS D prog input H keys F π := by
   unfold extractASC extractAS finishAS

@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.SphincsBottomComplete
 public import LeanVM.Guest.B1.Sig.SphincsHtComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A layer of an honest signature, complete
@@ -108,7 +109,7 @@ theorem layer_stage_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm :
       (eOfNat (beWordAt 0 (sig.layers ⟨l, hl⟩).counter.toNat)) =
       layerEnc pk (digestIdx pk m sig) sig ⟨l, hl⟩ S := by
     rw [hpp, ha0, ha1, adrsCell1_enc, hsg, layerEnc, et, el]
-  have hcall : C "sp_wots" [σ sPP, a0Val σ (sA0Of l) (sAcOf l), σ (sA1Of l),
+  have hcall : C fn_idx% «sp_wots» [σ sPP, a0Val σ (sA0Of l) (sAcOf l), σ (sA1Of l),
       encDigestCell (σ sPP) (a0Val σ (sA0Of l) (sAcOf l)) (σ (sA1Of l) + lit (7 * 2 ^ 24))
         (σ (sSignedOf l))
         (eOfNat (beWordAt 0 (sig.layers ⟨l, hl⟩).counter.toNat))]

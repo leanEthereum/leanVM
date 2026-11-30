@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.Interface
 import LeanVM.Guest.B1.Digest.StatementLink
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `statement_digest`
@@ -26,7 +27,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 
 /-- **`statement_digest`'s core IR is its meaning.** -/
 theorem statement_digest_iff (rd : Reader) (args rets : List E) :
-    coreProgram.Rel rd "statement_digest" args rets ↔ MeaningStatementDigest rd args rets :=
+    coreProgram.Rel rd fn_idx% «statement_digest» args rets ↔ MeaningStatementDigest rd args rets :=
   (rel_iff_sem find_statement_digest _ _).trans <|
     (Map.check_sem_iff sd_linked _ _).trans (sdRef_sem rd _ _)
 

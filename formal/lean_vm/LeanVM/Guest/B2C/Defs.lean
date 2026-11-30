@@ -16,6 +16,7 @@ public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Frames
 public import LeanVM.Guest.Data.Plumb
 public import LeanVM.Guest.Data.CplArms
+public import LeanVM.Guest.B2C.Tail
 
 /-!
 # The honest memory's frames
@@ -41,16 +42,16 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-! ## Functions by name -/
+/-! ## Functions by index -/
 
-/-- The compiled index of a core function. -/
-noncomputable def idxOf (f : String) : Option ℕ := (coreProgram.indexOf? f).map (· + 1)
+/-- The compiled index of a core function: its own, if it is one. -/
+def idxOf (f : FnId) : Option ℕ := if 1 ≤ f ∧ f < nFns then some f else none
 
 /-- The completeness data of compiled function `j`. -/
 noncomputable def plumbOf (j : ℕ) : Plumb := listElementOrDefault Data.plumbs j {}
 
 /-- **The certificate's cell** of each value of each function. -/
-noncomputable def cert (f : String) (v : V) : ℕ :=
+noncomputable def cert (f : FnId) (v : V) : ℕ :=
   match idxOf f with
   | some j => (certOf j).locs.getD v.idx 0
   | none => 0
@@ -70,17 +71,16 @@ its frame. -/
 noncomputable def tailN (j : ℕ) : ℕ := min (fsN j) (max ((coreOf j).params.length + 3) (envEnd j))
 
 /-- A phantom's frame size, at its tail key (`Memory.tailKey`). -/
-noncomputable def tailFs (f : String) : ℕ :=
-  match coreProgram.findIdx? (fun g => Memory.tailKey g.name == f) with
-  | some i => tailN (i + 1)
+noncomputable def tailFs (f : FnId) : ℕ :=
+  match idxOf (f - 2048) with
+  | some j => tailN j
   | none => 2
 
 /-- **The frame sizes**: the compiler's (`fsAt`), `main`'s holding the jump table, at least the
 header; a phantom's at its tail key. -/
-noncomputable def fs (f : String) : ℕ :=
-  match coreProgram.indexOf? f with
-  | some 0 => mainFrame
-  | some i => max 2 (fsAt (i + 1))
+noncomputable def fs (f : FnId) : ℕ :=
+  match idxOf f with
+  | some j => fsN j
   | none => tailFs f
 
 /-! ## The cells of a frame -/
@@ -91,10 +91,10 @@ def PC.word (fp : ℕ) : PC → E
   | .fpg e => ofK (addressOfIndex (fp + e))
 
 /-- The cells of values. -/
-noncomputable def valE (f : String) (σ : Val) (vs : List V) : List (ℕ × E) := vs.map fun v => (cert f v, σ v)
+noncomputable def valE (f : FnId) (σ : Val) (vs : List V) : List (ℕ × E) := vs.map fun v => (cert f v, σ v)
 
 /-- The cells of the frame runs of a path. -/
-noncomputable def runsE (f : String) (σ : Val) (es : List Ev) : List (ℕ × E) :=
+noncomputable def runsE (f : FnId) (σ : Val) (es : List Ev) : List (ℕ × E) :=
   es.flatMap fun
     | .atom (.frameAddr _ (r :: rs)) => (r :: rs).mapIdx fun k v => (cert f r + k, σ v)
     | _ => []
@@ -115,8 +115,8 @@ noncomputable def pathRets (t : Tree) : List V :=
 noncomputable def siteOf (j : ℕ) (c : Call) : Option Site :=
   (plumbOf j).sites.find? fun s => s.args == c.args.map (·.idx) && s.rets == c.rets.map (·.idx)
 
-/-- The entry pc of a function, by name. -/
-noncomputable def entryOf (f : String) : ℕ :=
+/-- The entry pc of a function. -/
+noncomputable def entryOf (f : FnId) : ℕ :=
   match idxOf f with
   | some j => (fnOf j).entryPc
   | none => 0
@@ -152,7 +152,7 @@ def frameE (n : ℕ) (L : List (ℕ × E)) : List (ℕ × E) :=
   dedupC (L.filter fun q => Nat.ble 2 q.1 && Nat.blt q.1 n)
 
 /-- The candidate cells of an instance of function `j` that runs. -/
-noncomputable def nodeE (j : ℕ) (f : String) (σ : Val) (I : Inst) : List (ℕ × E) :=
+noncomputable def nodeE (j : ℕ) (f : FnId) (σ : Val) (I : Inst) : List (ℕ × E) :=
   valE f σ (coreProgram.temps f) ++ runsE f σ (I.t.events coreProgram) ++
     (plumbOf j).stat.map (fun q => (q.1, q.2.word I.fp)) ++
     valE f σ (namedOf (coreOf j).params (I.t.events coreProgram) (pathRets I.t)) ++
@@ -162,7 +162,7 @@ noncomputable def nodeE (j : ℕ) (f : String) (σ : Val) (I : Inst) : List (ℕ
     (if j = 1 then tableCells else [])
 
 /-- The candidate cells of a phantom of function `j`: what its caller writes. -/
-noncomputable def phantomE (j : ℕ) (f : String) (σ : Val) (I : Inst) : List (ℕ × E) :=
+noncomputable def phantomE (j : ℕ) (f : FnId) (σ : Val) (I : Inst) : List (ℕ × E) :=
   valE f σ (coreOf j).params ++ (certOf j).facts.env.map fun p => (p.1, ofK (addressOfIndex I.fp))
 
 /-- **The cells of each frame of the honest memory.** -/
@@ -199,7 +199,7 @@ def opIdx : Opcode → ℕ
 
 /-- The most instructions of opcode `op` one path through function `f`'s code runs (the
 certificate's, which the completeness check confirms). -/
-noncomputable def pathMax (f : String) (op : Opcode) : ℕ :=
+noncomputable def pathMax (f : FnId) (op : Opcode) : ℕ :=
   match idxOf f with
   | some j => (plumbOf j).pmax.getD (opIdx op) 0
   | none => 0
@@ -239,19 +239,19 @@ noncomputable def pathCount (j : ℕ) (σ : Val) (op : Opcode) : ℕ :=
       j).body op
 
 /-- `pathCount`, by function name. -/
-noncomputable def pathCountN (f : String) (σ : Val) (op : Opcode) : ℕ :=
+noncomputable def pathCountN (f : FnId) (σ : Val) (op : Opcode) : ℕ :=
   match idxOf f with
   | some j => pathCount j σ op
   | none => 0
 
 mutual
 /-- The weight of a call tree, each instance weighing `ω f σ` by its function and valuation. -/
-def weightV (ω : String → Val → ℕ) : Tree → ℕ
+def weightV (ω : FnId → Val → ℕ) : Tree → ℕ
   | .node f σ _ kids => ω f σ + weightVKids ω kids
   | .phantom .. => 0
 
 /-- The weight of a list of call trees. -/
-def weightVKids (ω : String → Val → ℕ) : List Tree → ℕ
+def weightVKids (ω : FnId → Val → ℕ) : List Tree → ℕ
   | [] => 0
   | k :: ks => weightV ω k + weightVKids ω ks
 end
@@ -262,6 +262,9 @@ def jtSets (op : Opcode) : ℕ := if op = .setConstant then Data.jtSlots else 0
 /-- **The instructions of opcode `op` a run on the honest memory of `T` executes at most**: its
 path's count, per instance that runs, and the jump table. -/
 noncomputable def cnt (T : Tree) (op : Opcode) : ℕ := weightV (fun f σ ↦ pathCountN f σ op) T + jtSets op
+
+/-- The next frame's cells where function `j`'s tail call's arguments are computed. -/
+noncomputable def nxOf (j : ℕ) : List ℕ := nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))
 
 end
 end LeanVM.Guest.B2C

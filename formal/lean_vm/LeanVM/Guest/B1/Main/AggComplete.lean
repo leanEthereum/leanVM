@@ -70,7 +70,7 @@ theorem const_good {S : List Atom} {w : ℕ → E} {σ : Val} {atoms : List Atom
   exact this
 
 /-- A guard's words: `1 + N` and the counter's `1`. -/
-theorem guardOk_vals {σ : Val} {P : List Stmt} {gc : V} {f : String} {one N : V} {rest : List V}
+theorem guardOk_vals {σ : Val} {P : List Stmt} {gc : V} {f : FnId} {one N : V} {rest : List V}
     (h : guardOk P gc f one N rest = true) (hat : ∀ a ∈ atomsIn P, a.Holds rd σ) :
     σ gc = 1 + σ N ∧ σ one = 1 := by
   simp only [guardOk, Bool.and_eq_true] at h
@@ -84,8 +84,8 @@ theorem guardOk_vals {σ : Val} {P : List Stmt} {gc : V} {f : String} {one N : V
   · exact absurd ha (by simp)
 
 /-- The claim an accepting batching writes, its proof of work and its final check. -/
-theorem batch_out {cs : List ChildClaims} {h : BatchingHints} {out : DeferredBytecodeClaim}
-    (hb : batch cs h = some out) :
+theorem batch_out {cs : List ChildClaims} {h : BatchingHints} {out : BytecodeClaim}
+    (hb : Batch.batchCore cs h = some out) :
     out = aggOut cs h ∧
       powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) = true ∧
       (aggRun cs h).1.2 = h.finalBytecodeValue *
@@ -106,18 +106,18 @@ theorem agg_pow {cs : List ChildClaims} {n : E}
     ((cellsOfState (aggN cs n) false 1).limb 0).lane.toNat % 2 ^ 2 = 0 :=
   (grindOk_iff (s := aggAbs cs) (bits := 2) (by omega) n).mp (Or.inr h)
 
-theorem find_l25 : coreProgram.find? name% «aggregate_claims_loop0» = some (coreProgram.getD
+theorem find_l25 : coreProgram.find? fn_idx% «aggregate_claims_loop0» = some (coreProgram.getD
     idx% «aggregate_claims_loop0» default) :=
-  find_of_idx l25_idx
-theorem find_l26 : coreProgram.find? name% «aggregate_claims_loop1» = some (coreProgram.getD
+  l25_idx
+theorem find_l26 : coreProgram.find? fn_idx% «aggregate_claims_loop1» = some (coreProgram.getD
     idx% «aggregate_claims_loop1» default) :=
-  find_of_idx l26_idx
-theorem find_l27 : coreProgram.find? name% «aggregate_claims_loop2» = some (coreProgram.getD
+  l26_idx
+theorem find_l27 : coreProgram.find? fn_idx% «aggregate_claims_loop2» = some (coreProgram.getD
     idx% «aggregate_claims_loop2» default) :=
-  find_of_idx l27_idx
+  l27_idx
 
 theorem l25_shape' : loopShapeF (coreProgram.getD idx% «aggregate_claims_loop0» default)
-    name% «aggregate_claims_loop0» = true := by
+    fn_idx% «aggregate_claims_loop0» = true := by
   have hok := l25_ok
   simp only [l25Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩,
@@ -226,7 +226,7 @@ theorem agg_l27 (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh cc
 record's claim. -/
 theorem agg_bs (tabs : E) (hrl : h.sumcheckMessages.length = 23)
     (hmem : AggMem rd cfresh ccarried dst cs h P) :
-    coreProgram.Rel rd "batch_sumcheck__L23"
+    coreProgram.Rel rd fn_idx% «batch_sumcheck__L23»
       (capOf (aggN cs h.lambdaGrindNonce) ++ [P.msgs * gen, claimAt cs h cs.length, P.pt, tabs])
       ((aggRun cs h).2.cap ++ [(aggRun cs h).1.2]) := by
   have hrun : bsRun h.sumcheckMessages (claimAt cs h cs.length)
@@ -299,8 +299,8 @@ hints of an accepting batching and the honest memory at its buffers `P`. -/
 theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
     {cs : List ChildClaims} (hcl : cs.length = m)
     (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c])
-    {h : BatchingHints} {out : DeferredBytecodeClaim} (hrl : h.sumcheckMessages.length = 23)
-    (hb : batch cs h = some out) {P : AggPtrs} (hmem : AggMem rd cfresh ccarried dst cs h P)
+    {h : BatchingHints} {out : BytecodeClaim} (hrl : h.sumcheckMessages.length = 23)
+    (hb : Batch.batchCore cs h = some out) {P : AggPtrs} (hmem : AggMem rd cfresh ccarried dst cs h P)
     (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
     (ht : WinTabs rd tabs) :
@@ -365,10 +365,10 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
   have v107 : σ (.n (val% «aggregate_claims» "bc_point")) = P.pt := by rw [h107]; rfl
   have v116 : σ (.n (val% «aggregate_claims» "bc_point1")) = P.pt1 := by rw [h116]; rfl
   have v188 : σ (.n (val% «aggregate_claims» "bc_wsum")) = P.w := by rw [h188]; rfl
-  have hret : GoodS rd aggStores w σ (.call "batch_sumcheck__L23"
+  have hret : GoodS rd aggStores w σ (.call fn_idx% «batch_sumcheck__L23»
       [.n (val% «aggregate_claims» "fs_perm.nxt[8]"), .n (val% «aggregate_claims» "fs_perm.nxt[9]"), .n (val% «aggregate_claims» "fs_perm.nxt[10]"), .n (val% «aggregate_claims» "fs_perm.nxt[11]"), .n (val% «aggregate_claims» "fs_perm.nxt[12]"), .n (val% «aggregate_claims» "fs0~7"), .n (val% «aggregate_claims» "bc_running@1"), .n (val% «aggregate_claims» "bc_point"), .n (val% «aggregate_claims» "tabs")]
       [.n (val% «aggregate_claims» "fs0"), .n (val% «aggregate_claims» "fs1"), .n (val% «aggregate_claims» "fs2"), .n (val% «aggregate_claims» "fs3"), .n (val% «aggregate_claims» "fs4"), .n (val% «aggregate_claims» "bc_running@2")]) := by
-    obtain ⟨s, hs, he⟩ := List.any_eq_true.mp (hcallsIn (.call "batch_sumcheck__L23"
+    obtain ⟨s, hs, he⟩ := List.any_eq_true.mp (hcallsIn (.call fn_idx% «batch_sumcheck__L23»
       [.n (val% «aggregate_claims» "fs_perm.nxt[8]"), .n (val% «aggregate_claims» "fs_perm.nxt[9]"), .n (val% «aggregate_claims» "fs_perm.nxt[10]"), .n (val% «aggregate_claims» "fs_perm.nxt[11]"), .n (val% «aggregate_claims» "fs_perm.nxt[12]"), .n (val% «aggregate_claims» "fs0~7"), .n (val% «aggregate_claims» "bc_running@1"), .n (val% «aggregate_claims» "bc_point"), .n (val% «aggregate_claims» "tabs")]
       [.n (val% «aggregate_claims» "fs0"), .n (val% «aggregate_claims» "fs1"), .n (val% «aggregate_claims» "fs2"), .n (val% «aggregate_claims» "fs3"), .n (val% «aggregate_claims» "fs4"), .n (val% «aggregate_claims» "bc_running@2")])
       (by simp [aggCalls]))
@@ -493,7 +493,7 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
   have hch0 := hmem.chain 0 (Nat.zero_le _)
   rw [pow_zero, one_pow, mul_one] at hch0
   have hdst := hmem.dst
-  have hdl : (aggOut cs h).cells.length = 24 := by simp [aggOut, DeferredBytecodeClaim.cells, hptl]
+  have hdl : (aggOut cs h).cells.length = 24 := by simp [aggOut, BytecodeClaim.cells, hptl]
   have hstores : ∀ a ∈ aggStores, a.Holds rd σ := by
     intro a haS
     simp only [aggStores, List.mem_append, List.mem_map, List.mem_range, List.mem_flatMap,
@@ -535,7 +535,7 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
       rw [← List.getD_eq_getElem _ 0] at e
       rw [e4, (L196 k hk).1]
       have : (aggOut cs h).cells.getD k 0 = (aggRun cs h).1.1.getD k 0 := by
-        rw [aggOut, DeferredBytecodeClaim.cells, List.getD_append _ _ _ _ (by rw [hptl]; exact hk)]
+        rw [aggOut, BytecodeClaim.cells, List.getD_append _ _ _ _ (by rw [hptl]; exact hk)]
       rw [this] at e
       exact e
     · show LoadHolds rd (σ (.n (val% «aggregate_claims» "defer_stmt"))) 23 (σ (.n (val% «aggregate_claims» "bytecode_star")))
@@ -543,7 +543,7 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
       rw [← List.getD_eq_getElem _ 0] at e
       rw [e4, v7]
       have : (aggOut cs h).cells.getD 23 0 = h.finalBytecodeValue := by
-        rw [aggOut, DeferredBytecodeClaim.cells, List.getD_append_right _ _ _ _ (by rw [hptl]), hptl]
+        rw [aggOut, BytecodeClaim.cells, List.getD_append_right _ _ _ _ (by rw [hptl]), hptl]
         rfl
       rw [this] at e
       exact e

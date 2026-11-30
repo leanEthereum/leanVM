@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Terminal.TermWeight
 
   `check_opening_terminal` complete, placed, within its bound, by a tree within its weights: its
-  callees by name within their words (`completeAt_flatDepRBPR`), each callee's weight by its
+  callees by index within their words (`completeAt_flatDepRBPR`), each callee's weight by its
   certificate or, `check_opening_terminal_loop0`'s and `ring_switch_weight`'s, by its words.
 -/
 
@@ -33,13 +33,13 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The terminal's callees' names**, in call order. -/
-def termNames (D : TermData) : List String :=
-  ["eq_prefix_chain", "eq_prefix_chain", name% «check_opening_terminal_loop0», "selector_tables"] ++
-    (List.range Tables.nCommittedCols).map (fun c => Tables.lName "column_selector" (D.KC.getD c 0)) ++
-    ["eq_prefix_chain", "ring_switch_weight", "eq_prefix_chain"]
+def termNames (D : TermData) : List FnId :=
+  [fn_idx% «eq_prefix_chain», fn_idx% «eq_prefix_chain», fn_idx% «check_opening_terminal_loop0», fn_idx% «selector_tables»] ++
+    (List.range Tables.nCommittedCols).map (fun c => Tables.lName columnSelectorS (D.KC.getD c 0)) ++
+    [fn_idx% «eq_prefix_chain», fn_idx% «ring_switch_weight», fn_idx% «eq_prefix_chain»]
 
 /-- **The terminal's callees' weight bounds**, in call order. -/
 def termWs {ι : Type} (Weqc W15 Wst Wcs Wrsw : ι → ℕ) (i : ι) : List ℕ :=
@@ -55,25 +55,25 @@ theorem termKids_names (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
   · exact .cons (fun _ => rfl) (.cons (fun _ => rfl) (.cons (fun _ => rfl) .nil))
 
 /-- **The terminal's node weighs at most** its frame's weight and `termWs` at each `ω i`. -/
-theorem term_weight_le {ι : Type} (ω : ι → String → ℕ) (Weqc W15 Wst Wcs Wrsw : ι → ℕ)
-    (hEqcW : ∀ i, WeightLe coreProgram (ω i) "eq_prefix_chain" fun _ => Weqc i)
-    (hStW : ∀ i, WeightLe coreProgram (ω i) "selector_tables" fun _ => Wst i)
-    (hCsW : ∀ i, ∀ κ' < 31, WeightLe coreProgram (ω i) (Tables.lName "column_selector" κ')
+theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs Wrsw : ι → ℕ)
+    (hEqcW : ∀ i, WeightLe coreProgram (ω i) fn_idx% «eq_prefix_chain» fun _ => Weqc i)
+    (hStW : ∀ i, WeightLe coreProgram (ω i) fn_idx% «selector_tables» fun _ => Wst i)
+    (hCsW : ∀ i, ∀ κ' < 31, WeightLe coreProgram (ω i) (Tables.lName columnSelectorS κ')
       fun _ => Wcs i)
     {K15 Brs Beqc Bcs : ℕ}
     (h15W : ∀ i (rd : Reader) (t : Tree) (args rets : List E),
-        t.name = name% «check_opening_terminal_loop0» →
+        t.name = fn_idx% «check_opening_terminal_loop0» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-      t.total fs ≤ (32 * K15 + fs name% «check_opening_terminal_loop0») → t.weight (ω i) ≤ W15 i)
-    (hrswW : ∀ i (rd : Reader) (t : Tree) (args rets : List E), t.name = "ring_switch_weight" →
+      t.total fs ≤ (32 * K15 + fs fn_idx% «check_opening_terminal_loop0») → t.weight (ω i) ≤ W15 i)
+    (hrswW : ∀ i (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «ring_switch_weight» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-      t.total fs ≤ fs "ring_switch_weight" + lit% termRswChain + Brs → t.weight (ω i) ≤ Wrsw i)
+      t.total fs ≤ fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs → t.weight (ω i) ≤ Wrsw i)
     {D : TermData} (hKC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31) {t : Tree}
-    (h : Budget.FlatShape coreProgram "check_opening_terminal"
+    (h : Budget.FlatShape coreProgram fn_idx% «check_opening_terminal»
       (List.zipWith (Budget.NamedWithin fs) (termNames D) (termBs fs Beqc K15 Bcs Brs)) t)
     {rd : Reader} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (i : ι) :
-    t.weight (ω i) ≤ ω i "check_opening_terminal" + (termWs Weqc W15 Wst Wcs Wrsw i).sum := by
+    t.weight (ω i) ≤ ω i fn_idx% «check_opening_terminal» + (termWs Weqc W15 Wst Wcs Wrsw i).sum := by
   refine Budget.FlatShape.weight_le (ω i) _ h hv hb
     (by simp [termNames, termBs, termWs, Tables.nCommittedCols]) ?_
   intro j hT hW rd' t' args' rets' hv' hb' hTj
@@ -90,7 +90,7 @@ theorem term_weight_le {ι : Type} (ω : ι → String → ℕ) (Weqc W15 Wst Wc
     · exact hStW i rd' t' args' rets' hn hv' hb'
   by_cases h98 : j < 98
   · have e1 : (termNames D)[j]'(by simp [termNames, Tables.nCommittedCols]; omega) =
-        Tables.lName "column_selector" (D.KC.getD (j - 4) 0) := by
+        Tables.lName columnSelectorS (D.KC.getD (j - 4) 0) := by
       simp only [termNames, List.append_assoc]
       rw [List.getElem_append_right (by simp; omega), List.getElem_append_left
         (by simp [Tables.nCommittedCols]; omega)]

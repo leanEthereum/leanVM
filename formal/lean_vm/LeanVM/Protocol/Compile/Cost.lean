@@ -258,7 +258,7 @@ section Run
 
 /-- A query to the hash, then a continuation of `n` queries, makes `n + 1`. -/
 theorem isTotalQueryBound_queryH_bind {β : Type} (x : Bytes)
-    {f : Digest → OracleComp KeccakCalls β} {n : ℕ} (h : ∀ d, IsTotalQueryBound (f d) n) :
+    {f : Digest256 → OracleComp KeccakCalls β} {n : ℕ} (h : ∀ d, IsTotalQueryBound (f d) n) :
     IsTotalQueryBound (callKeccak256 x >>= f) (n + 1) :=
   isTotalQueryBound_query_bind_iff.mpr ⟨by omega, fun d ↦ by simpa using h d⟩
 
@@ -273,7 +273,7 @@ theorem isTotalQueryBound_pure' {β : Type} (b : β) (n : ℕ) :
 
 /-- A climb up a path makes one query per level. -/
 theorem isTotalQueryBound_climb :
-    ∀ (node : Digest) (q : ℕ) (path : List Digest),
+    ∀ (node : Digest256) (q : ℕ) (path : List Digest256),
       IsTotalQueryBound (climbWithHash callKeccak256 node q path) path.length
   | _, _, [] => trivial
   | node, q, s :: ss => by
@@ -281,7 +281,7 @@ theorem isTotalQueryBound_climb :
     split <;> exact isTotalQueryBound_queryH_bind _ fun p ↦ isTotalQueryBound_climb p _ ss
 
 /-- An opening against a root of height `ht` makes at most `1 + ht` queries. -/
-theorem isTotalQueryBound_openOne (root : Digest) (ht w q : ℕ) (o : Opening) :
+theorem isTotalQueryBound_openOne (root : Digest256) (ht w q : ℕ) (o : Opening) :
     IsTotalQueryBound (openOneWithHash callKeccak256 root ht w q o) (1 + ht) := by
   unfold openOneWithHash
   split
@@ -293,7 +293,7 @@ theorem isTotalQueryBound_openOne (root : Digest) (ht w q : ℕ) (o : Opening) :
   · trivial
 
 /-- Opening `ps` against a root of height `ht` makes at most `|ps| · (1 + ht)` queries. -/
-theorem isTotalQueryBound_openAll (root : Digest) (ht w : ℕ) :
+theorem isTotalQueryBound_openAll (root : Digest256) (ht w : ℕ) :
     ∀ (ps : List ℕ) (os : List Opening),
       IsTotalQueryBound (openAllWithHash callKeccak256 root ht w ps os) (ps.length * (1 + ht))
   | [], _ => trivial
@@ -310,7 +310,7 @@ theorem isTotalQueryBound_openAll (root : Digest) (ht w : ℕ) :
 
 /-- Opening a phase at `ps` against a root of height `ht` makes at most `|ps| · (1 + ht)`
 queries. -/
-theorem isTotalQueryBound_openPhase (root : Digest) (ht w : ℕ) (ps : List ℕ)
+theorem isTotalQueryBound_openPhase (root : Digest256) (ht w : ℕ) (ps : List ℕ)
     (phase : List Opening) :
     IsTotalQueryBound (openPhaseWithHash callKeccak256 root ht w ps phase)
       (ps.length * (1 + ht)) := by
@@ -469,7 +469,7 @@ theorem isTotalQueryBound_runProof {P : VerifierProgram Bool} {height n : ℕ} (
 
 /-- The seeding's hash steps make one query each. -/
 theorem isTotalQueryBound_hsRun :
-    ∀ (fs : List (List Digest → Bytes)) (ds : List Digest),
+    ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
       IsTotalQueryBound (Seed.hsRun callKeccak256 fs ds) fs.length
   | [], ds => trivial
   | f :: fs, ds => by

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.ToClean.ComponentPolynomial
 public import LeanVM.Arithmetization.Statement
+public import LeanVM.Protocol.LeanIsa.Opcode
 public import LeanVM.Protocol.Bus
 public import LeanVM.Protocol.FixedColumns
 public import LeanVM.Protocol.Stack
@@ -114,7 +115,7 @@ The layout, the boundary blocks and the sizes are transcribed from `crates/leanv
 * The output lanes are not Keccak-f[1600] of the input lanes: the reduction's claims are checked
   against the committed middle state at one point, which, without the Keccak predicate on the whole
   region, says nothing of the permutation of the inputs; the predicate is the relation's own clause,
-  which the table sumcheck carries to that point (`Spine/KeccakZero.lean`).
+  which the table sumcheck carries to that point (`Spine/Seams.lean`).
 * Ties in the stacking order are broken by global index, the shared columns first; a
   tables-first order places a table whose height equals `2^logMem` before the memory columns.
 * The memory index column is the verifier's, never a committed column.
@@ -129,29 +130,6 @@ open Air.Flat (Component EnsembleWitness)
 @[expose] public section
 
 namespace LeanIsa
-
-/-! ## The components -/
-
-/-- The six opcode tables, in the ensemble's order. -/
-def opcodeComponent : Fin 6 → Component K
-  | 0 => Arithmetization.opcodeComponent xorTable
-  | 1 => Arithmetization.opcodeComponent mulTable
-  | 2 => Arithmetization.opcodeComponent setTable
-  | 3 => Arithmetization.opcodeComponent derefTable
-  | 4 => Arithmetization.opcodeComponent jumpTable
-  | 5 => Arithmetization.opcodeComponent keccakTable
-
-/-- The channels whose coordinate `1` is a read count: the memory and bytecode pulls (§6.2). -/
-def counted (c : RawChannel K) : Bool := c.name = MemPull.name || c.name = BytecodePull.name
-
-/-- Opcode table `j` as an M3 table. -/
-def opcodeTable (j : Fin 6) : M3Table K Arithmetization.Direction :=
-  (opcodeComponent j).toM3 channelSep channelDir counted
-
-/-- The side of the bus a direction flushes on. -/
-def sideOf : Arithmetization.Direction → Side
-  | .push => .push
-  | .pull => .pull
 
 /-! ## Sizes -/
 
@@ -240,14 +218,14 @@ def counts : (j : Fin 9) → List (Fin (width j))
 
 /-- Every assert expression of an opcode table has syntactic degree at most two. -/
 theorem opcode_constraints_degreeBound :
-    ∀ j : Fin 6, ∀ e ∈ (opcodeComponent j).rowOperations.constraints, e.degreeBound ≤ 2 := by
-  decide +kernel
+    ∀ j : Fin 6, ∀ e ∈ (opcodeComponent j).rowOperations.constraints, e.degreeBound ≤ 2 :=
+  fun j ↦ (opcodeOk j).1
 
 /-- Every message coordinate of an opcode table has syntactic degree at most two. -/
 theorem opcode_flushes_degreeBound :
     ∀ j : Fin 6, ∀ i ∈ (opcodeComponent j).rowOperations.interactions,
-      ∀ e ∈ i.msg.toList, e.degreeBound ≤ 2 := by
-  decide +kernel
+      ∀ e ∈ i.msg.toList, e.degreeBound ≤ 2 :=
+  fun j i hi e he ↦ ((opcodeOk j).2.1 i hi e he).1
 
 /-- Every constraint has total degree at most two. -/
 theorem constraints_degree : ∀ j, ∀ C ∈ constraints j, C.totalDegree ≤ 2
@@ -622,7 +600,7 @@ def Sizes.Admissible (prog : LeanIsaProgram) (s : Sizes) : Prop :=
 instance (prog : LeanIsaProgram) (s : Sizes) : Decidable (s.Admissible prog) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
-/-- The WHIR rate check (`pcs/src/whir_config.rs`): the inverse rate's logarithm is in
+/-- The WHIR rate check (`crates/verifier/src/lib.rs`, `PcsInverseRate`): the inverse rate's logarithm is in
 `[1, 4]`. A parameter of the commitment, read off the same announcement. -/
 def validRate (ρ : ℕ) : Prop := 1 ≤ ρ ∧ ρ ≤ 4
 
@@ -962,15 +940,24 @@ private theorem sum_flatMap_replicate {α : Type} (l : List α) (a : α → ℕ)
     rw [List.flatMap_cons, List.map_append, List.sum_append, ih, List.map_replicate,
       List.sum_replicate, smul_eq_mul, List.map_cons, List.sum_cons]
 
+/-- A table's push flushes, its sides read through `sideOf`. -/
+private theorem length_filter_sideOf {β : Type} (l : List (Arithmetization.Direction × β)) :
+    ((l.map fun f ↦ (sideOf f.1, f.2)).filter fun f ↦ decide (f.1 = Side.push)).length =
+      (l.filter fun f ↦ decide (sideOf f.1 = Side.push)).length := by
+  rw [List.filter_map, List.length_map]
+  rfl
+
 /-- Every table has at most as many count columns as push flushes. -/
 theorem counts_le_pushes : ∀ j : Fin 9,
-    (counts j).length ≤ ((flushes j).filter fun f ↦ decide (f.1 = Side.push)).length := by
-  decide +kernel
+    (counts j).length ≤ ((flushes j).filter fun f ↦ decide (f.1 = Side.push)).length
+  | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ => Nat.zero_le _
+  | ⟨j + 3, _⟩ => (opcodeOk ⟨j, by omega⟩).2.2.1.trans_eq (length_filter_sideOf _).symm
 
 /-- A table with a constraint has a push flush. -/
 theorem constrained_pushes : ∀ j : Fin 9, 0 < (LeanIsa.constraints j).length →
-    0 < ((LeanIsa.flushes j).filter fun f ↦ decide (f.1 = Side.push)).length := by
-  decide +kernel
+    0 < ((LeanIsa.flushes j).filter fun f ↦ decide (f.1 = Side.push)).length
+  | ⟨0, _⟩, h | ⟨1, _⟩, h | ⟨2, _⟩, h => absurd h (Nat.lt_irrefl 0)
+  | ⟨j + 3, _⟩, hc => ((opcodeOk ⟨j, by omega⟩).2.2.2.1 hc).trans_eq (length_filter_sideOf _).symm
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
@@ -981,8 +968,7 @@ private theorem leafCount_push :
       ((List.finRange 9).map fun j ↦
         ((LeanIsa.flushes j).filter fun f ↦ decide (f.1 = Side.push)).length *
           2 ^ height prog s j).sum := by
-  rw [Bus.leafCount_eq]
-  change ((((Bus.sideSources _ .push).map Bus.Source.κ).map (2 ^ ·))).sum = _
+  rw [Bus.leafCount_eq, Bus.sources_zero]
   rw [Bus.sideSources_map_κ, List.map_append, List.sum_append, sum_flatMap_replicate,
     List.map_map]
   rfl
@@ -991,8 +977,7 @@ private theorem leafCount_push :
 boundary blocks pair up. -/
 private theorem leafCount_pull :
     Bus.leafCount (leanIsaInstance prog s) 1 = Bus.leafCount (leanIsaInstance prog s) 0 := by
-  rw [leafCount_push, Bus.leafCount_eq]
-  change ((((Bus.sideSources _ .pull).map Bus.Source.κ).map (2 ^ ·))).sum = _
+  rw [leafCount_push, Bus.leafCount_eq, Bus.sources_one]
   rw [Bus.sideSources_map_κ, List.map_append, List.sum_append, sum_flatMap_replicate,
     List.map_map]
   congr 1
@@ -1000,8 +985,7 @@ private theorem leafCount_pull :
 /-- The count side has at most as many leaves as the push side. -/
 private theorem leafCount_count_le :
     Bus.leafCount (leanIsaInstance prog s) 2 ≤ Bus.leafCount (leanIsaInstance prog s) 0 := by
-  rw [leafCount_push, Bus.leafCount_eq]
-  change ((((Bus.countSources _).map Bus.Source.κ).map (2 ^ ·))).sum ≤ _
+  rw [leafCount_push, Bus.leafCount_eq, Bus.sources_two]
   rw [Bus.countSources_map_κ, sum_flatMap_replicate]
   refine le_add_left (List.sum_le_sum fun j _ ↦ ?_)
   exact Nat.mul_le_mul_right _ (counts_le_pushes j)

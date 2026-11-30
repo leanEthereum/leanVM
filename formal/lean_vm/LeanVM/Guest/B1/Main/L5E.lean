@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Budget.BoundedE
 public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.Exact.FreeMain
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The children loop, every node exact
@@ -28,7 +29,7 @@ open LeanVM.Guest.Core
 
 @[expose] public section
 
-theorem child_claim_list_digest_exactFree : ExactFreeG "child_claim_list_digest" :=
+theorem child_claim_list_digest_exactFree : ExactFreeG fn_idx% «child_claim_list_digest» :=
   exactFreeG_of (j := idx% «child_claim_list_digest») (by decide +kernel)
 
 end
@@ -80,13 +81,13 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     · exact hPv c t hT
     · exact ih (c + 1) t _ _ htv hT
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`MainGoalsRR.l5`, every node exact**, `q` popping `l5PopsH`: each child's `verify_sub` call by a tree also exact
 on the memory. -/
 theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode seed s w)
-    (hl : GuestLimits s w) {SB SK : String → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops}
+    (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop} {q : MainPops}
     (hS : MainStatics fs SB SK) {px ps pv : ℕ → List Pop}
     (hV : VerifySubGoalsTBR fs cert fp seed s w
       (fun rd c t => (Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) ∧ t.Every (ExactAt coreProgram rd)) Bv)
@@ -96,7 +97,7 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
       (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
       (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es))
     (hq : ∀ rd, q.p5 rd = l5PopsH px ps pv s w) : (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop4» (hLmain fs fp seed s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp seed s w)
       [1, gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409, (hm fs fp seed s w).a77,
         (hm fs fp seed s w).a117, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
         (hm fs fp seed s w).a80,

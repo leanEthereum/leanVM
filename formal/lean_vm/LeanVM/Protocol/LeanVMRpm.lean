@@ -31,11 +31,11 @@ permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary 
 
 **Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/LeanVMRpmAS.lean`
 assembles for the agreement-set extractor (`knowledgeSoundnessAS_holds`): the adversary's coins do
-not help (`rpmExperiment_le_det`, `Coins.lean`); a deterministic adversary's experiment is
+not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's experiment is
 `common`'s real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the
 verifier's permutation calls follow the duplex discipline (`duplex_postR`, from `Duplex.lean`), and
 the game makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound_game`, from
-`Cost.lean`); `Common.keccak256_transfer2` moves the event to the two-oracle random-oracle model, at
+`Ram.Lang.lean`); `Common.keccak256_transfer2` moves the event to the two-oracle random-oracle model, at
 a cost of `q² / 2^508`; there, the adversary's cached Keccak-256 answers are the evaluations of its
 transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random-oracle adversary
 `romAdv` makes at most `Q` oracle queries (`isWeightBound_romAdv`). The bound is
@@ -47,10 +47,7 @@ prover of `CompletenessRom` followed by the verifier, both following the duplex 
 (`duplexVm_romHonestComp`, `duplexVm_verifier`), of at most `completenessPermCalls fuel`
 permutation calls (`isWeightBound_romHonest`): the rejection probability is at most
 `completenessError fuel + completenessPermCalls fuel² / 2^508`, below `2^-256` at a fuel of `2^35`
-(`completenessRpm_le`).
-
-Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound` (`LeanVM.lean`).
--/
+(`completenessRpm_le`). -/
 
 namespace LeanVM.Rpm
 
@@ -297,13 +294,13 @@ namespace LeanVM
 /-! ## The statements of `Statement/LeanVm.lean` -/
 
 -- `LeanVM.completeness_holds`, for the statement's prover `LeanVM.Prover.prove`, is proved in
--- `LeanVM/Prover/End.lean` from `completeness_of_spec` (`LeanVM/Prover/Complete.lean`).
+-- `LeanVM/Prover/EndChild.lean` from `completeness_of_spec` (`LeanVM/Prover/EndChild.lean`).
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
 Keccak-256 sponge over it, read on bytes. -/
 theorem keccak256_eq_rpm (data : Protocol.Compile.Bytes) :
     Protocol.KeccakHash.keccak256With (m := Id) Semantics.keccakF1600 data = Protocol.KeccakHash.keccak256 data ∧
-      Protocol.KeccakHash.keccak256 data = Digest.ofRpm (Common.keccak256With (m := Id)
+      Protocol.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
         (fun x ↦ KState.toRpm (Semantics.keccakF1600 (Rpm.KState.ofRpm x))) data) :=
   ⟨Rpm.keccak256With_keccakF data, Rpm.keccak256_eq_rpm data⟩
 

@@ -9,19 +9,22 @@ module
 
 public import LeanVM.Guest.SoundFacts
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Emit.All
+import LeanVM.Guest.Emit.SoundGlue
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # B2 soundness
 
 The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob L j` and
-`Check.Post coreProgram glob L certByName (Check.EnteredAt glob L) j`, on the run from `(g^0, 1)`
+`Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j`, on the run from `(g^0, 1)`
 (`FunSpecLtReached`): each callee's body holds at its frame, its calls located at frames entered
 on that run (`Check.EnteredAt`).
 
 * `b2_step`: a function's contract for runs shorter than `n + 1`, given every contract for runs
-  shorter than `n` (`checkWins_run` on its checked windows, `Checked.all_ok`). Each window after
-  the first takes its memory bounds and semantic tuples from the statements before it, the
+  shorter than `n` (its `Emit.RunSound`, from the verified emitter's checks or its local check,
+  `Emit.runSound_all`). Each window after the first takes its memory bounds and semantic tuples from the statements before it, the
   function's cut obligations (`CutsKnown`, `cutsKnown_of`): none for a `Plain` function; in
   `verify_sub`, whose second window starts at its call of `verify_tables`, the
   bound of entry `0` of `dims_g` from `VsDimsKnown`, and whose third starts at its call of
@@ -86,7 +89,7 @@ def VsDimsKnown : Prop :=
 /-- **`exponent_tables`' relation** (B1's): its returned pointer holds the exponent table and its
 window section. -/
 def ExpTablesSound : Prop :=
-  ∀ (rd : Reader) (q : E), coreProgram.Rel rd "exponent_tables" [] [q] →
+  ∀ (rd : Reader) (q : E), coreProgram.Rel rd fn_idx% «exponent_tables» [] [q] →
     B1.ExpTables rd q ∧ B1.ExpWinTab rd q
 
 /-- **B1's obligations at function `j`'s cuts**: on every memory image, from the semantic tuples
@@ -218,26 +221,26 @@ shorter than `n`. -/
 theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
     ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ n,
       (∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
-        (Check.Post coreProgram glob L certByName (EnteredAt glob L) j)) →
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
       ∀ i, FunSpecLtReached guestProgram L (n + 1) (glob.sig i).entry (Check.Pre glob L i)
-        (Check.Post coreProgram glob L certByName (EnteredAt glob L) i) := by
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) i) := by
   intro κ L h16 h32 n hlt j fp k hk hpre hsafe
   have hpre' := hpre
   obtain ⟨hgood, hjt, henv, hbnd, hmem, hsem⟩ := hpre
   have hj : 2 ≤ j ∧ j < nFns := by simpa [glob, good] using hgood
-  have hc := winOk_of (j := j) (by omega) hj.2
-  have h1 : (j == 1) = false := by simp; omega
-  rw [h1] at hc
-  have hfp := checkWin_fpOne (hc 0 (Nat.zero_le _))
-  obtain ⟨hbody, hpost, hret, hin, -⟩ := checkWins_run (Prog := coreProgram) hc (fnOf_mem hj.2)
+  obtain ⟨hfp1, hrun⟩ := Emit.runSound_all Emit.emit_sound j (by omega) hj.2
+  have hj1 : (j == 1) = false := by rw [beq_eq_false_iff_ne]; omega
+  have hfp : (certOf j).facts.fpOne = false := by rw [hfp1, hj1]
+  obtain ⟨hbody, hpost, hret, hin, -⟩ := hrun L fp k coreProgram certOf (EnteredAt glob L)
     (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by decide))
-    (fun h ↦ by rw [← hfp] at h; cases h)
-    (certByName_coreOf (by omega) hj.2)
+    (fun h ↦ by rw [hfp] at h; cases h)
+    (by rw [coreOf_id (by omega) hj.2])
     (fun i ↦ (hlt i).mono (by omega)) hjt henv hbnd hmem hsem
     (fun i hi h0 hl ↦ hcuts j hj.1 hj.2 L h16 h32 fp hmem hsem i hi h0
       (holdsList_mono (relL_le_rel _) _ id (fun _ h ↦ h) hl))
     hsafe
-  obtain ⟨k', hk', r, hr, hs⟩ := hret rfl
+  obtain ⟨k', hk', r, hr, hs⟩ := hret hj1
+  rw [coreOf_id (by omega) hj.2] at hbody
   exact ⟨k', hk', r, hr, ⟨hbody, ⟨hin, j, rfl, hpre', hsafe.2, rfl, rfl⟩, hpost⟩, hs⟩
 
 /-- **B2 at `main`, located**: a halting run from `main`'s entry at `fp = 1`, the jump table
@@ -246,17 +249,17 @@ valuation, its calls located. -/
 theorem b2_mainL (hexp : ExpTablesSound) :
     ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → JumpTables L → ∀ k,
       (∀ j, FunSpecLtReached guestProgram L k (glob.sig j).entry (Check.Pre glob L j)
-        (Check.Post coreProgram glob L certByName (EnteredAt glob L) j)) →
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
       SafeReached guestProgram L k ⟨addressOfIndex mainEntry, 1⟩ →
-        Stmt.HoldsList (RL coreProgram L certByName (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
+        Stmt.HoldsList (RL coreProgram L certOf (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
           False (fun rs ↦ rs = []) := by
   intro κ L _ h32 hjtab k hlt hsafe
-  have hc := winOk_of (j := 1) le_rfl (by decide)
+  obtain ⟨-, hrun⟩ := Emit.runSound_all Emit.emit_sound 1 le_rfl (by decide)
   obtain ⟨henv, hpre, hmem, hsem, hnret, hparams, hname⟩ := main_facts
-  obtain ⟨-, -, -, -, -, hbody⟩ := checkWins_run (Prog := coreProgram) (fp := 1) hc
-    (fnOf_mem (by decide)) (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)
+  obtain ⟨-, -, -, -, -, hbody⟩ := hrun L 1 k coreProgram certOf (EnteredAt glob L)
+    (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)
     (h32.trans (by decide)) (fun _ ↦ rfl)
-    (certByName_coreOf le_rfl (by decide)) hlt
+    (by rw [coreOf_id le_rfl (by decide)]) hlt
     (jtHolds_of hjtab) (by rw [Facts.entryEnv, henv]; exact EnvHolds.nil)
     (by rw [hpre]; intro _ h; simp at h) (by rw [hmem]; intro _ h; simp at h)
     (by rw [hsem]; intro _ h; simp at h)

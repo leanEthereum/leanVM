@@ -99,7 +99,7 @@ def I : List E × E × Fs := plainRun D.mI D.L.1.value (D.O.2.2.absorb D.word ds
 def S : List E × E × Fs := plainRun D.mS D.I.2.1 D.I.2.2
 
 /-- The committed outputs' point. -/
-def op : List E := D.inst.take 4 ++ D.inst.drop 4 ++ D.O.1
+def op : List E := D.inst ++ D.O.1
 
 /-- The inputs' point. -/
 def point : List E := D.I.1 ++ D.L.1.point.take (D.τ - 4) ++ D.S.1

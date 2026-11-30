@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.B1.Sig.Frame
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Pops, generically
@@ -73,7 +74,7 @@ theorem Atom.pops_congr (a : Atom) (h : ∀ v ∈ a.vals, σ v = σ' v) : a.pops
 abbrev PopsAgree (rd : Reader) (σ σ' : Val) (o : Out) : Prop := ∀ e ∈ o.evList, Ev.pops rd σ e = Ev.pops rd σ' e
 
 theorem pick_congr_pops {x : V} (hx : σ x = σ' x) (args rets : List V) :
-    ∀ (j : Nat) (fs : List String), pick σ x args rets j fs = pick σ' x args rets j fs ∧
+    ∀ (j : Nat) (fs : List FnId), pick σ x args rets j fs = pick σ' x args rets j fs ∧
       PopsAgree rd σ σ' (pick σ x args rets j fs)
   | _, [] => ⟨rfl, fun _ h => by simp [pick, Out.evList] at h⟩
   | j, f :: fs => by
@@ -190,7 +191,7 @@ theorem Out.rename_seq (r : V → V) (k : Out) : ∀ (o : Out), (o.seq k).rename
 
 variable {σ : Val} (r : V → V)
 
-theorem pick_rename (x : V) (args rets : List V) : ∀ (j : Nat) (fs : List String),
+theorem pick_rename (x : V) (args rets : List V) : ∀ (j : Nat) (fs : List FnId),
     pick σ (r x) (args.map r) (rets.map r) j fs = (pick (σ ∘ r) x args rets j fs).rename r
   | _, [] => rfl
   | j, f :: fs => by
@@ -286,7 +287,7 @@ theorem walk_append_fall' {σ : Val} : ∀ {xs : List Stmt} {es : List Ev} (ys :
 /-- **A block returning after a block popping `ps`** pops `ps` and sets up no call. -/
 theorem retPops_of_fallPops {σ : Val} {xs : List Stmt} {vs : List V} {ps : List Pop}
     (h : FallPops rd σ xs ps) :
-    ∃ es, walk σ (xs ++ [.ret vs]) = .ret es vs ∧ calls es = [] ∧ evPops rd σ es = ps := by
+    ∃ es, walk σ (xs ⧺ [.ret vs]) = .ret es vs ∧ calls es = [] ∧ evPops rd σ es = ps := by
   obtain ⟨es, hw, hc, rfl⟩ := h
   exact ⟨es, by rw [walk_append_fall' _ hw]; simp [walk, walk1, Out.seq, Out.pre], hc, rfl⟩
 
@@ -342,7 +343,7 @@ theorem SplicePops.append {xs ys : List Stmt} {ks ks' : List (List Pop)} {p q : 
     by rw [calls_append', List.length_append, List.length_append, hc, hc'], splice_append es es' ks ks' hc⟩
 
 /-- **A call pops its callee's entries.** -/
-theorem SplicePops.call (f : String) (args rets : List V) (k : List Pop) :
+theorem SplicePops.call (f : FnId) (args rets : List V) (k : List Pop) :
     SplicePops rd σ [.call f args rets] [k] k :=
   ⟨[.call f args rets], rfl, rfl, by simp [splice]⟩
 

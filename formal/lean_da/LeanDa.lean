@@ -1,6 +1,5 @@
 import LeanDa.End
-import LeanDa.Code
-import LeanDa.RpmScheme
+import LeanDa.SimWorld
 import LeanDa.Commitment
 import LeanDa.Subspace
 import PqDas
@@ -18,7 +17,7 @@ matrix that satisfy the relation, the matrix not one of codewords, with probabil
 `(Q + 2^10) · 2^-125 + (Q + 2^19)² · 2^-247`. The grind discounts the membership test's soundness
 `(2^13 - 1) / 2^128`: a draw the adversary's call makes is selected and accepting with probability
 at most `2^-10` of that, and the check's own nonce search for the root is one fresh try
-(`LeanDa.StraightBad`).
+(`LeanDa.Straight`).
 
 The proofs build on Benedikt Wagner's framework for erasure code commitments (`PqDas`, ported from
 https://github.com/b-wagn/fv-pq-da; his post:

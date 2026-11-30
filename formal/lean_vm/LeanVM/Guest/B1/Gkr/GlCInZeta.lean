@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Gkr.Loop8
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `verify_bus_gkr_loop0`, loading from a region
@@ -31,7 +32,7 @@ open LeanVM.Protocol.Verifier (gen)
 /-- `verify_bus_gkr_loop0`'s statements before its `ret`. -/
 def vbzPre : List Stmt := l8Body.dropLast
 
-theorem vbzBody_pre_eq : l8Body = vbzPre ++ [.ret []] := by simp [vbzPre, l8Body]
+theorem vbzBody_pre_eq : l8Body = vbzPre ⧺ [.ret []] := by simp [vbzPre, l8Body]
 
 theorem vbz_flat : vbzPre.all Stmt.flat = true := by decide +kernel
 
@@ -40,15 +41,15 @@ theorem vbz_noDisp : vbzPre.all noDispB = true := by decide +kernel
 theorem vbz_loads : vbzPre.all (loadsViaB [(4, 1), (6, 1)]) = true := by decide +kernel
 
 theorem vbz_calls : vbzPre.filterMap Main.Stmt.callS =
-    [(some (.n (val% «verify_bus_gkr_loop0» "s2#2")), name% «verify_bus_gkr_loop0», [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")],
+    [(some (.n (val% «verify_bus_gkr_loop0» "s2#2")), fn_idx% «verify_bus_gkr_loop0», [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")],
         [])] := by decide +kernel
 
 /-- **`verify_bus_gkr_loop0` loads from `R`**, every iteration `k < K`. -/
 theorem vbz_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {zeta row : E}
     (hz : PtrIn R zeta K) (hr : PtrIn R row K) :
-    ∀ d k, k < K → coreProgram.relN rd d name% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta,
+    ∀ d k, k < K → coreProgram.relN rd d fn_idx% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta,
         row] [] →
-      coreProgram.RelIn rd R name% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta, row] [] := by
+      coreProgram.RelIn rd R fn_idx% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta, row] [] := by
   intro d
   induction d with
   | zero => intro k _ h; exact h.elim
@@ -65,7 +66,7 @@ theorem vbz_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {zeta row : E}
     rw [hb] at hh
     simp only [l8Body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hh
     obtain ⟨m4, -, m6, -, c7, m8, a9, c10, m11, ⟨-, hc, -⟩⟩ := hh
-    rw [tb_word_gen] at c7 c10
+    rw [word_gen] at c7 c10
     refine ⟨fun s hs ↦ dispOk_of_noDisp (List.all_eq_true.mp vbz_noDisp s hs),
       loads_via vbz_loads fun pb hpb ↦ ?_, fun c hcm ht ↦ ?_⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hpb

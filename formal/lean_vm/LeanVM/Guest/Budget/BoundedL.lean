@@ -23,16 +23,16 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- **`CompleteAtL` by a tree satisfying a predicate of the memory.** -/
-def CompleteAtLR (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtLR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (T : Reader → Tree → Prop) (Bd : ℕ → Prop) : Prop :=
   ∃ B, ∀ fp c, fp + B ≤ c → ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout),
     Bd (B + n) ∧ Out rets Lout ∧ Within (Lout ++ Lown) c n ∧ DisjL (Lout ++ Lown) ∧
     ∀ rd, LowDef k rd → MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInCT coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp c B n f args rets (T rd)
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem CompleteAtLR.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtLR.mono {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T T' : Reader → Tree → Prop} {Bd Bd' : ℕ → Prop}
     (h : CompleteAtLR fs cert k f Lin args Out T Bd) (hBd : ∀ x, Bd x → Bd' x)
     (hT : ∀ rd t, T rd t → T' rd t) : CompleteAtLR fs cert k f Lin args Out T' Bd' :=
@@ -44,7 +44,7 @@ theorem CompleteAtLR.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E}
       ⟨t, ht, hT rd t hTt⟩⟩⟩
 
 /-- **A loop entered fresh, within `B` words.** -/
-theorem CompleteAtLR.toDTBR {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtLR.toDTBR {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ}
     (h : CompleteAtLR fs cert k f Lin args Out T (· ≤ B)) : CompleteAtDTBR fs cert k f Lin args Out T B :=
   fun fp =>
@@ -54,7 +54,7 @@ theorem CompleteAtLR.toDTBR {k : ℕ} {f : String} {Lin : Layout} {args : List E
       fun rd hl hm => (hr rd hl hm).relAtInT⟩
 
 /-- **The rest of a loop**: `completeAtL_tail`, the trees satisfying a predicate of the memory. -/
-theorem completeAtLR_tail {k : ℕ} {f g : String} {Lin : Layout} {args : List E} {T : Reader → Tree → Prop}
+theorem completeAtLR_tail {k : ℕ} {f g : FnId} {Lin : Layout} {args : List E} {T : Reader → Tree → Prop}
     {Bd : ℕ → Prop} {last : Prop} [Decidable last]
     (h : ¬ last → CompleteAtLR fs cert k f Lin args (Returns []) T Bd) :
     ∃ Bt, ∀ fp c, fp + Bt ≤ c → ∃ (nt : ℕ) (Lt : Layout),

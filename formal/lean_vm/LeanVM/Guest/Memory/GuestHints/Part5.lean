@@ -14,7 +14,7 @@ open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
-theorem hintsRange_1080 : RangeOk chkH 1080 260 := by
+theorem hintsRange_780 : RangeOk chkH 780 140 := by
   unfold RangeOk; decide +kernel
 
 end

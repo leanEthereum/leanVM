@@ -16,6 +16,8 @@ import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop1»
 import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
 import LeanVM.Guest.Data.ValNames.«claim_list_tail»
 import LeanVM.Guest.Data.ValNames.«list_split»
+import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `claim_list_digest`'s pops
@@ -83,7 +85,7 @@ theorem ls_ok : (atomsRet (fn% «list_split»).body).map Prod.snd = some [.n (va
   decide +kernel
 
 /-- **A valid `list_split` pops its returns.** -/
-theorem list_split_pops {t : Tree} {args rets : List E} (hn : t.name = "list_split")
+theorem list_split_pops {t : Tree} {args rets : List E} (hn : t.name = fn_idx% «list_split»)
     (hv : t.Valid coreProgram rd args rets) : t.pops coreProgram rd = [("signers_split", rets)] := by
   obtain ⟨h0, h1, h2, h3, h4⟩ := ls_ok
   obtain ⟨σ, -, hr, hat, hp⟩ := valid_pops_atomsRet find_list_split (atomsRet_of h0) hn hv
@@ -94,14 +96,14 @@ theorem list_split_pops {t : Tree} {args rets : List E} (hn : t.name = "list_spl
 
 /-- **A frame loop of `m` claims** (`grpOk`, its witness hints the claims at `.n ep`) from the counter `g^i` to `g^M`
 pops claims `m i ..< m M` of the table at `g^e`. -/
-theorem grp_pops {f : String} {j m c0 st0 ep : ℕ} (hidx : coreProgram.indexOf? f = some j)
+theorem grp_pops {f : FnId} {j m c0 st0 ep : ℕ} (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : grpOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hw : (loopAtoms (coreProgram.getD j default)).flatMap atomWit =
       (List.range m).map fun k => ("claims", Dest.heap (.n ep) (4 * k) 4)) {M e : ℕ} (hM : M < 2 ^ 34) {chain : E} :
     ∀ d i (t : Tree) (rets : List E), i + 1 + d = M → t.name = f →
       t.Valid coreProgram rd [gen ^ i, gen ^ M, chain, gen ^ e] rets →
       t.pops coreProgram rd = (List.range' (m * i) (m * (M - i))).map (claimPop rd e) := by
-  have hf := find_of_idx hidx
+  have hf := hidx
   simp only [grpOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hshape, hlen4⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hmE⟩ := hok
   have hpar : (coreProgram.getD j default).params = [V.n 0, V.n 1, V.n 2, V.n 3] := by
@@ -159,7 +161,7 @@ theorem grp_wits : (loopAtoms (coreProgram.getD idx% «claim_list_chain_loop1» 
 
 /-- **A frame loop entered at `1`** (`callIf (1 + g^M) f [1, g^M, chain, g^e]`), or skipped when `M = 0`: claims
 `0 ..< m M`. -/
-theorem grp_pops_entry {f : String} {j m c0 st0 ep : ℕ} (hidx : coreProgram.indexOf? f = some j)
+theorem grp_pops_entry {f : FnId} {j m c0 st0 ep : ℕ} (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : grpOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hw : (loopAtoms (coreProgram.getD j default)).flatMap atomWit =
       (List.range m).map fun k => ("claims", Dest.heap (.n ep) (4 * k) 4)) {M e : ℕ} (hM : M < 2 ^ 34) {chain : E}
@@ -187,9 +189,9 @@ theorem clLast_wit_all : ∀ k < 17, clLastWitOk k (coreProgram.getD (idx% «cla
 
 /-- **`claim_list_last__L{k}`** called on `[sp, g^e]` pops claims `0 ..< k` of the table at `g^e`. -/
 theorem clLast_pops {k : ℕ} (hk : k < 17) {t : Tree} {sp : E} {e : ℕ} {rets : List E}
-    (hn : t.name = clNames.getD k "") (hv : t.Valid coreProgram rd [sp, gen ^ e] rets) :
+    (hn : t.name = clNames.getD k 0) (hv : t.Valid coreProgram rd [sp, gen ^ e] rets) :
     t.pops coreProgram rd = (List.range' 0 k).map (claimPop rd e) := by
-  have hf := find_of_idx (cl_idx k hk)
+  have hf := cl_idx k hk
   have hok := clLast_wit_all k hk
   simp only [clLastWitOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨hpar, hw⟩ := hok
@@ -217,12 +219,12 @@ theorem tail_noWit : Stmt.noWitList (Fn.body fn% «claim_list_tail») = true := 
 /-- **`claim_list_tail`** called on `[sp, g^e, g^r]`, `r < 17`, pops claims `0 ..< r` of the table at `g^e`: its
 dispatch's `claim_list_last__L{r}`'s. -/
 theorem tail_pops {r : ℕ} (hr : r < 17) {t : Tree} {sp : E} {e : ℕ} {rets : List E}
-    (hn : t.name = "claim_list_tail") (hv : t.Valid coreProgram rd [sp, gen ^ e, gen ^ r] rets) :
+    (hn : t.name = fn_idx% «claim_list_tail») (hv : t.Valid coreProgram rd [sp, gen ^ e, gen ^ r] rets) :
     t.pops coreProgram rd = (List.range' 0 r).map (claimPop rd e) := by
   cases t with
   | phantom _ _ => exact hv.elim
   | node f σ bufs ks =>
-    obtain rfl : f = "claim_list_tail" := hn
+    obtain rfl : f = fn_idx% «claim_list_tail» := hn
     rw [valid_pops_noWit find_claim_list_tail tail_noWit hv]
     obtain ⟨fn', hf', hp, es, vs, hw, -, -, hk⟩ := hv
     rw [find_claim_list_tail] at hf'
@@ -236,7 +238,7 @@ theorem tail_pops {r : ℕ} (hr : r < 17) {t : Tree} {sp : E} {e : ℕ} {rets : 
     rw [claim_list_tail_shape] at hw
     rw [show [Stmt.dispatch (.n (val% «claim_list_tail» "rest")) clNames [.n (val% «claim_list_tail» "state"), .n (val% «claim_list_tail» "blk")] [.n (val% «claim_list_tail» "d0"), .n (val% «claim_list_tail» "d1")], .atom (.copy (.n (val% «claim_list_tail» "s1#0")) (.n (val% «claim_list_tail» "d0"))),
         .atom (.copy (.n (val% «claim_list_tail» "s1#0[1]")) (.n (val% «claim_list_tail» "d1"))), .ret [.n (val% «claim_list_tail» "s1#0"), .n (val% «claim_list_tail» "s1#0[1]")]] = [] ++ Stmt.dispatch (.n (val% «claim_list_tail» "rest")) clNames [.n (val% «claim_list_tail» "state"), .n (val% «claim_list_tail» "blk")]
-          [.n (val% «claim_list_tail» "d0"), .n (val% «claim_list_tail» "d1")] :: ([.atom (.copy (.n (val% «claim_list_tail» "s1#0")) (.n (val% «claim_list_tail» "d0"))), .atom (.copy (.n (val% «claim_list_tail» "s1#0[1]")) (.n (val% «claim_list_tail» "d1")))] ++ [.ret [.n (val% «claim_list_tail» "s1#0"), .n (val% «claim_list_tail» "s1#0[1]")]])
+          [.n (val% «claim_list_tail» "d0"), .n (val% «claim_list_tail» "d1")] :: ([.atom (.copy (.n (val% «claim_list_tail» "s1#0")) (.n (val% «claim_list_tail» "d0"))), .atom (.copy (.n (val% «claim_list_tail» "s1#0[1]")) (.n (val% «claim_list_tail» "d1")))] ⧺ [.ret [.n (val% «claim_list_tail» "s1#0"), .n (val% «claim_list_tail» "s1#0[1]")]])
         from rfl, hw2] at hw
     obtain ⟨rfl, -⟩ := Out.ret.inj hw
     obtain ⟨k, rfl⟩ : ∃ k, ks = [k] := by
@@ -331,7 +333,7 @@ theorem cl_noWit : Stmt.noWitList (Fn.body fn% «claim_list_digest») = true := 
 claims of the table at `g^eP`. -/
 theorem cl_valid_pops {n eP : ℕ} (hn : n < claimBig * bigFramesCap) {t : Tree} {rets : List E}
     (hv : t.Valid coreProgram rd [gen ^ eP, gen ^ n] rets)
-    (hH : NodeHonest coreProgram "claim_list_digest" (clQ n) (clCalls n) (clBufs n) (clTs n) t) :
+    (hH : NodeHonest coreProgram fn_idx% «claim_list_digest» (clQ n) (clCalls n) (clBufs n) (clTs n) t) :
     t.pops coreProgram rd = (if n = 0 then [] else [("signers_split", [gen ^ (n / 136), gen ^ (n % 136 / 17),
       gen ^ (n % 17)])]) ++ (List.range n).map (claimPop rd eP) := by
   obtain ⟨σ, ks, rfl, hQ, hcs, -, hT⟩ := hH

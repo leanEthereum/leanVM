@@ -1,19 +1,61 @@
-/-
-  LeanVM.Protocol.EndToEnd.Sound.CutXrun
-
-  The cut verifier's extracted run: wherever the ghost verifier's run returns, the cut's run from
-  the same state returns the same value.
--/
-
 module
 
-public import LeanVM.Protocol.EndToEnd.Sound.CutRun
+public import LeanVM.Protocol.EndToEnd.Sound.Assemble
+public import LeanVM.Protocol.Whir.Sound.Cut
 public import LeanVM.Protocol.EndToEnd.Sound.Extractor
 public import LeanVM.Protocol.Compile.Rom.Replay
 public import LeanVM.Protocol.Verifier.Deferred
 import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.EndToEnd.Sound.Runs
+
+-- LeanVM/Protocol/EndToEnd/Sound/CutRun.lean
+section
+
+/-!
+# The verifier, cut at the final polynomial
+
+`leanVmProgramCut` is `leanVmProgramG` with the opening cut at the final polynomial
+(`Whir.Sound.verifyStackedOpeningCut`): the extractor replays the cut, whose runs return the ghost
+verifier's verdict and data (`EndToEnd/Sound/CutXrun.lean`, `xcut_leanVmProgramG`).
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Sound
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  LeanVM.Protocol.Whir.Sound
+
+@[expose] public section
+
+/-- `veBodyG` cut at the final polynomial. -/
+def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
+    (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram WhirTrace := do
+  commitStack layout.stackLog ρ
+  let ood ← readOod layout.stackLog
+  let (claims, keccakPoint, keccakSlices) ← frontProg ev layout publicInput
+  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
+  verifyStackedOpeningCut layout.stackLog ρ
+    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
+
+/-- `verifyExecutionClaimsG` cut at the final polynomial. -/
+def verifyExecutionClaimsCut (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
+    (pd : Digest256) : VerifierProgram ((Verifier.Layout × ℕ) × WhirTrace) :=
+  (readAnnouncedSizes bytecode).bind fun a ↦ (veBodyCut ev pd a.1 a.2).bind fun tr ↦
+    VerifierProgram.ret (a, tr)
+
+/-- **The leanVM verifier cut at the final polynomial**, returning the verdict and the data. -/
+def leanVmProgramCut (bytecode : List K) (pd : Digest256) :
+    VerifierProgram (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) :=
+  (verifyExecutionClaimsCut computedBytecodeValue bytecode pd).bind fun d ↦
+    VerifierProgram.ret (true, d)
+
+end
+end LeanVM.Protocol.EndToEnd.Sound
+
+end
+
+-- LeanVM/Protocol/EndToEnd/Sound/CutXrun.lean
+section
 
 /-!
 # The cut verifier's run
@@ -38,7 +80,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 @[expose] public section
 
-variable (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
 
 /-! ## Programs without commitments -/
 
@@ -445,7 +487,7 @@ theorem xcut_verifyStackedOpeningG (stackLog logInvRate : ℕ) (claims : List St
   rw [whirLevelsG_eq]
   exact (xcut_whirLevelsGF _ _ _ _ _ _).mono fun _ st hst ↦ ⟨config, returns_liftOption hc, hst⟩
 
-theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest)
+theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) :
     XCut H F (fun _ st ↦ FinalShapeOK F layout.stackLog ρ st) (veBodyG ev publicInput layout ρ)
       (veBodyCut ev publicInput layout ρ) := by
@@ -465,7 +507,7 @@ def CutEnd (F : KeccakState → Option KeccakState) (r : Bool × ((Verifier.Layo
 
 /-- **The cut verifier's run** returns where the ghost verifier's does, the final query's proof
 of work hitting after it. -/
-theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest) :
+theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest256) :
     XCut H F (CutEnd F) (leanVmProgramG bytecode pd) (leanVmProgramCut bytecode pd) :=
   (XCut.bind _ fun (a : Verifier.Layout × ℕ) _ ↦ (xcut_veBodyG _ pd a.1 a.2).mapRet
     (fun tr ↦ (a, tr)) (Q' := fun r st ↦ FinalShapeOK F r.1.1.stackLog r.1.2 st)
@@ -474,7 +516,7 @@ theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest) :
 /-! ## The replay of the cut -/
 
 /-- An accepting extracted run of the verifier is one of the ghost verifier, with its data. -/
-theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest} {s : VerifierProgramState}
+theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest256} {s : VerifierProgramState}
     {h : List Ev} {s' : VerifierProgramState} {hist : List Ev}
     (hx : xrun H F (leanVmVerifierProgram bytecode pd) s h = some (true, s', hist)) :
     ∃ d, xrun H F (leanVmProgramG bytecode pd) s h = some ((true, d), s', hist) := by
@@ -488,7 +530,7 @@ theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest} {s : VerifierProgr
 extracted run returns, the cut's returns the same value, and so does the replay of the cut on
 permutation answers agreeing with `F` on its inputs, at the cut run's state; that state's roots
 hold the commitments of the ghost's whole history. -/
-theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K} {pd : Digest}
+theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K} {pd : Digest256}
     {s : VerifierProgramState} {h : List Ev} {a : Bool × ((Verifier.Layout × ℕ) × WhirTrace)}
     {s' : VerifierProgramState} {hist : List Ev}
     (hx : xrun H F (leanVmProgramG bytecode pd) s h = some (a, s', hist))
@@ -507,3 +549,5 @@ theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K
 
 end
 end LeanVM.Protocol.EndToEnd.Sound
+
+end

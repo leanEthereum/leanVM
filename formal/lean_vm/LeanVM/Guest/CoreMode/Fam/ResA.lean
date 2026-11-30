@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 public import LeanVM.Guest.B1.Digest.Range
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Linked callees' table reads
@@ -51,18 +52,18 @@ def LinkQ (M : ℕ → E) (L : Res.Link) (J : Inst) : Prop :=
 
 /-- **The link's checks.** -/
 structure LinkOk (L : Res.Link) : Prop where
-  idx : idxOf L.oName = some L.o
+  idx : idxOf L.o = some L.o
   origin : Res.originB L = true
   fams : ∀ F ∈ L.fams, Res.calleeB F = true
   callers : ∀ fn ∈ coreProgram, Res.callersB L fn = true
-  main : ∀ F ∈ L.fams, F.1 ≠ "main"
+  main : ∀ F ∈ L.fams, F.1 ≠ fn_idx% «main»
 
 section
 
 variable {r : Ref}
 
 /-- An honest node's frame within `2^28` words. -/
-theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : String}
+theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId}
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) :
     I.fp + fsN j ≤ 2 ^ 28 := by
   obtain ⟨rd, hH, -⟩ := hr.honest
@@ -83,7 +84,7 @@ theorem ref_read (hr : r.Ok) {c : ℕ} {v : E} (hc : c < 2 ^ 62) (h : r.img.read
 
 /-- An honest node's frame holds what the completeness check reads. -/
 theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {j : ℕ}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {j : ℕ}
     (hj : idxOf f = some j) {es : List Ev} {vs : List V} (hw : walk σ (coreOf j).body = .ret es vs) :
     FrameHolds r.img j I.fp σ es vs I.kidFps I.hdr := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
@@ -115,7 +116,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hfn')
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hfnI : fnI ∈ coreProgram := List.mem_of_find?_eq_some hfI
-  have hnI : fnI.name = fI := fn_name_of_find hfI
+  have hnI : fnI.id = fI := fn_name_of_find hfI
   have hcall := Res.calls_sites (hL.callers fnI hfnI) hw c hc
   simp only [Bool.or_eq_true, Bool.not_eq_true', List.any_eq_false, beq_iff_eq, Bool.and_eq_true, hnI,
     hcf] at hcall
@@ -130,7 +131,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
     have hO := hL.origin
     simp only [Res.originB, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq,
       Nat.blt_eq] at hO
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨-, hloop⟩, huE⟩, huL⟩, hcE⟩, hcL⟩, h5⟩, hmul⟩, hcst⟩, hsites⟩ := hO
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨hloop, huE⟩, huL⟩, hcE⟩, hcL⟩, h5⟩, hmul⟩, hcst⟩, hsites⟩ := hO
     have hs := Res.calls_sites hsites hw c hc
     simp only [List.all_eq_true] at hs
     have hs' := hs F hF
@@ -182,7 +183,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
     obtain ⟨-, e0, -, hsh, -⟩ := progOk_guest.loop f fn hfn hl
     obtain ⟨p0, prest, c0, i0, es1, hps, hw1, hes, -, -⟩ := Res.loop_path hsh hw hh
     subst hes
-    have hnm : fn.name = f := fn_name_of_find hfn
+    have hnm : fn.id = f := fn_name_of_find hfn
     rw [Res.loop_calls, hnm] at hci
     have hi : i = (calls es1).length := by
       by_contra hne
@@ -229,7 +230,7 @@ end
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

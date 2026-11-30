@@ -13,11 +13,9 @@ public import Statement.Keccak
 /-!
 # The random-permutation model
 
-Read second (`statement.tex` states the model): the model (namespace `Common`): `π` and
-`π⁻¹` lazily sampled, a cost bounded on every path, the oracles of the model and a game's run
-(`RandomPermutationOracles`: coins, `π` and `π⁻¹`, nothing else; `permutationCallCost`,
-`runWithRandomPermutation`; a computation's queries recorded, `loggedOracles`), over the state of
-Keccak-f[1600] (`KeccakState`, `Keccak.lean`).
+The model (namespace `Common`) over the state of
+Keccak-f[1600] (`KeccakState`, `Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
+on every path, the model's oracles and a game's run, and a computation's queries recorded.
 -/
 
 @[expose] public section
@@ -99,9 +97,6 @@ def QueryCostAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type} (oa : 
 section
 
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-
-/-- A 32-byte Keccak-256 digest. -/
-abbrev DigestBytes := Vector UInt8 32
 
 /-- **The oracles of the random-permutation model**: coins, `π` and `π⁻¹` on Keccak states, and
 nothing else. Every party hashes with Keccak-256 over `π` (`keccak256With queryPermutation`). -/

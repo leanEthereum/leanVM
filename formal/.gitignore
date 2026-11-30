@@ -3,15 +3,10 @@
 *.olean
 *.ilean
 
-# The Rust verifier CLI's and the guest exporter's builds, and the exporter's cached signers
+# The Rust helpers' builds (`lean_vm/scripts`, one workspace), and the guest exporter's cached signers
 # (`signers_cache.rs` writes them to `lean_vm/target/signers-cache`)
-/lean_vm/scripts/rust-verifier-cli/target/
-/lean_vm/scripts/wire-diff/target/
-/lean_vm/scripts/guest-export/target/
+/lean_vm/scripts/target/
 /lean_vm/target/
-
-# LaTeX builds of statement.tex (the editor's output directory)
-/.build/
 
 # Python and editors
 __pycache__/
@@ -20,22 +15,18 @@ __pycache__/
 
 # Agents
 .claude/
-/lean_vm/scripts/whir-fold-table/target/
 
 # What `lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /Statement/Data/
-/lean_vm/LeanVM/Cost/DecoderTablesFirewall.lean
-/lean_vm/LeanVM/Cost/Bounds/Decoder/GuestLocs/
-/lean_vm/LeanVM/Cost/Bounds/Decoder/GuestLocs.lean
-/lean_vm/LeanVM/Cost/Bounds/Decoder/GuestTablesFirewall.lean
-/lean_vm/LeanVM/Cost/Decoder/GuestTables.lean
-/lean_vm/LeanVM/Cost/DecoderSize/Locs.lean
-/lean_vm/LeanVM/Cost/DecoderSize/Names[0-9]*.lean
-/lean_vm/LeanVM/Cost/DecoderSize/Rows[0-9]*.lean
+/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
+/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
+/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
 /lean_vm/LeanVM/Guest/Data/
 /lean_vm/LeanVM/Guest/Pack/
 /lean_vm/LeanVM/Guest/Checked/
 /lean_vm/LeanVM/Guest/Checked.lean
+/lean_vm/LeanVM/Guest/Emit/Glue/
+/lean_vm/LeanVM/Guest/Emit/All.lean
 /lean_vm/LeanVM/Guest/VsAt.lean
 /lean_vm/LeanVM/Guest/WalkKnownAll.lean
 /lean_vm/LeanVM/Guest/WalkLq[0-9]*.lean
@@ -75,6 +66,8 @@ __pycache__/
 /lean_vm/LeanVM/Guest/B1/Whir/MatPlan.lean
 /lean_vm/LeanVM/Guest/B2C/Chained/
 /lean_vm/LeanVM/Guest/B2C/Chained.lean
+/lean_vm/LeanVM/Guest/B2C/CplcFn/
+/lean_vm/LeanVM/Guest/B2C/CplcFn.lean
 /lean_vm/LeanVM/Guest/B2C/Cplw/
 /lean_vm/LeanVM/Guest/B2C/Cplw.lean
 /lean_vm/LeanVM/Guest/B2C/Shared/
@@ -96,6 +89,7 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Memory/GuestCalleesOk.lean
 /lean_vm/LeanVM/Guest/Memory/GuestCnt/
 /lean_vm/LeanVM/Guest/Memory/GuestCnt.lean
+/lean_vm/LeanVM/Guest/Memory/GuestLoops/
 /lean_vm/LeanVM/Guest/Memory/GuestMem/
 /lean_vm/LeanVM/Guest/Memory/GuestMem.lean
 /lean_vm/LeanVM/Guest/Memory/GuestWords/
@@ -109,9 +103,9 @@ __pycache__/
 # What the core route's, the hint bridge's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`,
 # `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
-/lean_vm/LeanVM/Guest/CoreNamesMod.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
-/lean_vm/LeanVM/Cost/Decoder/GuestLanes.lean
+/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
+/lean_vm/LeanVM/Guest/Sites/Cells.lean
 /lean_vm/LeanVM/Guest/Bridge/Align/
 /lean_vm/LeanVM/Guest/Bridge/AlignCtx/
 /lean_vm/LeanVM/Guest/Bridge/AllocChk/
@@ -121,8 +115,16 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Bridge/ProgAl/
 /lean_vm/LeanVM/Guest/Bridge/WitChk/
 /lean_vm/LeanVM/Guest/Bridge/ProgAlData.lean
+/lean_vm/LeanVM/Guest/Bridge/IdxData.lean
 /lean_vm/LeanVM/Guest/CoreMode/AlignOk/
 /lean_vm/LeanVM/Guest/CoreMode/Gen/
+/lean_vm/LeanVM/Guest/CoreMode/GenCert/
+/lean_vm/LeanVM/Guest/CoreMode/GenDataC/
+/lean_vm/LeanVM/Guest/CoreMode/GenDataLC/
+/lean_vm/LeanVM/Guest/CoreMode/GenOk/
+/lean_vm/LeanVM/Guest/CoreMode/GenPair/
+/lean_vm/LeanVM/Guest/CoreMode/GenSig/
+/lean_vm/LeanVM/Guest/CoreMode/GenHL/
 /lean_vm/LeanVM/Guest/CoreMode/GenW/
 /lean_vm/LeanVM/Guest/CoreMode/GenWL/
 /lean_vm/LeanVM/Guest/CoreMode/GlueA/

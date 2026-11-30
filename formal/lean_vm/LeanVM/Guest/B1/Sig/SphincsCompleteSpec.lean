@@ -15,6 +15,7 @@ public import LeanVM.Guest.Memory.Regions
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«sp_wots»
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # leanSPHINCS's completeness statements
@@ -86,7 +87,7 @@ def SpWotsCalls (C : CallRel) : Prop :=
   ∀ (publicSeed : PublicParameter) (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex)
     (leaf : Sphincs.TreeLeafIndex) (digest : Digest) (values : Sphincs.ChainIndex → Digest),
     Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits digest) →
-      C "sp_wots" [cellOf128 publicSeed, (keyAdrsCells layer.val tree.val leaf.val).1,
+      C fn_idx% «sp_wots» [cellOf128 publicSeed, (keyAdrsCells layer.val tree.val leaf.val).1,
           (keyAdrsCells layer.val tree.val leaf.val).2, cellOf128 digest]
         [cellOf128 (wotsLeafOf publicSeed layer tree leaf digest values)]
 

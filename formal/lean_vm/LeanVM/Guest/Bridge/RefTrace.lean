@@ -12,7 +12,7 @@ public import LeanVM.Guest.Logic
 /-!
 # The tree track along the reference run
 
-The registers `(g^pc, g^fp)` are `regs pc fp`. A frame is **at** pc `pc` (`AtPc`) when `pc` is its function's entry (`ent`, by name) plus an offset whose aligned body position (`al`, by name and offset: the position a function's alignment check computes there) is the frame's past atoms that pop nothing (those the alignment's normalization skips). `Linked M ent al pc fp st`: the top frame of the stack `st` is the instance at frame `fp`, at pc `pc`; each frame below is at the registers the header of the frame above holds in the reference memory `M` (`M (fp + 0) = g^r`, `M (fp + 1) = g^fp'`); the bottom one is at frame `0`. `RefOk`: `TrackOk` and `Linked`, the track's invariant against the run.
+The registers `(g^pc, g^fp)` are `regs pc fp`. A frame is **at** pc `pc` (`AtPc`) when `pc` is its function's entry (`ent`) plus an offset whose aligned body position (`al`, by name and offset: the position a function's alignment check computes there) is the frame's past atoms that pop nothing (those the alignment's normalization skips). `Linked M ent al pc fp st`: the top frame of the stack `st` is the instance at frame `fp`, at pc `pc`; each frame below is at the registers the header of the frame above holds in the reference memory `M` (`M (fp + 0) = g^r`, `M (fp + 1) = g^fp'`); the bottom one is at frame `0`. `RefOk`: `TrackOk` and `Linked`, the track's invariant against the run.
 
 `StepRule`: from a state of an invariant `Q` at registers `(pc, fp)`, a step of the reference to registers short of the final ones lands at `regs pc' fp'` with a state of `Q` there, reached by moves. `refTrace`: given that rule and a run of `n` steps to the final registers from a state of `Q`, a trace `tr` of states, the `k`-th at the run's registers after `k` steps for every `k < n`, each reached from the one before by moves.
 
@@ -30,13 +30,13 @@ abbrev regs (pc fp : ℕ) : Registers K := ⟨addressOfIndex pc, addressOfIndex 
 
 /-- **Frame `e` at pc `pc`**: an offset of its function past its entry whose aligned position is
 the frame's past atoms that pop nothing. -/
-def AtPc (ent : String → ℕ) (al : String → ℕ → Option (List Stmt)) (e : Ent) (pc : ℕ) : Prop :=
+def AtPc (ent : FnId → ℕ) (al : FnId → ℕ → Option (List Stmt)) (e : Ent) (pc : ℕ) : Prop :=
   ∃ off, pc = ent e.I.t.name + off ∧ ∃ p, al e.I.t.name off = some p ∧ ∃ as : List Atom,
     (∀ a ∈ as, ∀ rd σ, a.pops rd σ = []) ∧ e.pos = as.map Stmt.atom ++ p
 
 /-- **The stack at the registers**: the top frame at `(pc, fp)`, each frame below at the registers
 the header of the frame above holds in `M`, the bottom one at frame `0`. -/
-def Linked (M : ℕ → E) (ent : String → ℕ) (al : String → ℕ → Option (List Stmt)) :
+def Linked (M : ℕ → E) (ent : FnId → ℕ) (al : FnId → ℕ → Option (List Stmt)) :
     ℕ → ℕ → List Ent → Prop
   | _, _, [] => False
   | pc, fp, [e] => e.I.fp = fp ∧ fp = 0 ∧ AtPc ent al e pc
@@ -45,7 +45,7 @@ def Linked (M : ℕ → E) (ent : String → ℕ) (al : String → ℕ → Optio
 
 /-- **The tree track against the run**: on the honest tree, at the registers. -/
 structure RefOk (P : Core.Program) (rd : Reader) (Is : List Inst) (T : Tree) (M : ℕ → E)
-    (ent : String → ℕ) (al : String → ℕ → Option (List Stmt)) (pc fp : ℕ) (s : List Pop × List Ent) :
+    (ent : FnId → ℕ) (al : FnId → ℕ → Option (List Stmt)) (pc fp : ℕ) (s : List Pop × List Ent) :
     Prop where
   track : TrackOk P rd Is T s.1 s.2
   linked : Linked M ent al pc fp s.2
@@ -146,7 +146,7 @@ end Run
 
 section Linked
 
-variable {M : ℕ → E} {ent : String → ℕ} {al : String → ℕ → Option (List Stmt)}
+variable {M : ℕ → E} {ent : FnId → ℕ} {al : FnId → ℕ → Option (List Stmt)}
 
 /-- **The top frame is at the registers**: the instance at frame `fp`, at pc `pc`. -/
 theorem Linked.top {pc fp : ℕ} {e : Ent} {st : List Ent} (h : Linked M ent al pc fp (e :: st)) :
@@ -194,8 +194,8 @@ end Linked
 
 section Ref
 
-variable {P : Core.Program} {rd : Reader} {Is : List Inst} {T : Tree} {M : ℕ → E} {ent : String → ℕ}
-  {al : String → ℕ → Option (List Stmt)}
+variable {P : Core.Program} {rd : Reader} {Is : List Inst} {T : Tree} {M : ℕ → E} {ent : FnId → ℕ}
+  {al : FnId → ℕ → Option (List Stmt)}
 
 /-- **A frame moves past the atoms its position starts with**, popping their entries. -/
 theorem moves_atoms : ∀ (as : List Atom) {done : List Pop} {e : Ent} {st : List Ent} {ps : List Stmt},

@@ -23,6 +23,7 @@ public import LeanVM.Guest.EndExecAExtra
 public import LeanVM.Guest.EndExecCAlign
 public import LeanVM.Guest.Budget.MainExact
 public import LeanVM.Guest.EndExecW
+public import LeanVM.Guest.CoreMode.Fam.ResGaps
 
 @[expose] public section
 
@@ -111,7 +112,7 @@ theorem honestAdvice_complete : AdviceComplete honestAdvice :=
 /-! ## The statement's witness generation -/
 
 /-- **The statement's advice is `honestAdvice`**, on a bytecode of the guest's length. -/
-theorem prover_guestAdvice_eq {bytecode : List K} (h : bytecode.length = 2 ^ 23) (seed : Digest)
+theorem prover_guestAdvice_eq {bytecode : List K} (h : bytecode.length = 2 ^ 23) (seed : Digest256)
     (s : NodeStatement) (w : NodeWitness) :
     guestAdvice bytecode seed s w = honestAdvice seed s w := by
   rw [guestAdvice, honestAdvice, guestStreams, ProverGuest.honestPushes_eq,
@@ -175,11 +176,9 @@ theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : No
     (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t)
     (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hC : LeanVM.Completeness) :
     let input := PublicInput.ofDigest (statementDigest (deployedSeed guest) s)
-    Pr{let accepted ← Common.runWithRandomPermutation (do
-        match ← guestProve Common.queryPermutation guest s w ρ (2 ^ 35) with
-        | none => pure false
-        | some proof => leanVmVerifier Common.queryPermutation guest input proof)}[
-        accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+    Pr{let accepted ← completenessExperiment guest input
+        (guestProve Common.queryPermutation guest s w ρ (2 ^ 35))}[accepted = false] ≤
+      (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   have hp : guestProve Common.queryPermutation guest s w ρ (2 ^ 35) =
       LeanVM.Prover.prove Common.queryPermutation guest
         (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ (2 ^ 35) := by

@@ -36,27 +36,27 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 @[expose] public section
 
 /-- **A loop helper from `g^a` to `g^e` weighs at most `K` per iteration**, on every valid tree. -/
-def LoopWeightLe (ω : String → ℕ) (f : String) (K : ℕ) : Prop :=
+def LoopWeightLe (ω : FnId → ℕ) (f : FnId) (K : ℕ) : Prop :=
   ∀ (rd : Reader) (t : Tree) (args rets : List E) (a e : ℕ), t.name = f →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → args.getD 0 0 = ofK (addressOfIndex a) →
     args.getD 1 0 = ofK (addressOfIndex e) → a < e → e < 2 ^ 64 - 1 → t.weight ω ≤ (e - a) * K
 
 /-- **A loop helper from `g^a` to `g^e` allocates at most `K` words per iteration**, on every
 valid tree. -/
-def LoopTotalLe (fs : String → ℕ) (f : String) (K : ℕ) : Prop :=
+def LoopTotalLe (fs : FnId → ℕ) (f : FnId) (K : ℕ) : Prop :=
   ∀ (rd : Reader) (t : Tree) (args rets : List E) (a e : ℕ), t.name = f →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → args.getD 0 0 = ofK (addressOfIndex a) →
     args.getD 1 0 = ofK (addressOfIndex e) → a < e → e < 2 ^ 64 - 1 → t.total fs ≤ (e - a) * K
 
 /-- **A loop helper's run from `g^a` to `g^e` allocates at most `K` words per iteration and its
 phantom frame**, the last iteration's untaken tail call, on every valid tree. -/
-def LoopRunLe (fs : String → ℕ) (f : String) (K : ℕ) : Prop :=
+def LoopRunLe (fs : FnId → ℕ) (f : FnId) (K : ℕ) : Prop :=
   ∀ (rd : Reader) (t : Tree) (args rets : List E) (a e : ℕ), t.name = f →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → args.getD 0 0 = ofK (addressOfIndex a) →
     args.getD 1 0 = ofK (addressOfIndex e) → a < e → e < 2 ^ 64 - 1 → t.total fs ≤ (e - a) * K + fs f
 
 /-- A run's phantom charged to each iteration: at most `K + fs f` words per iteration. -/
-theorem LoopRunLe.loopTotalLe {fs : String → ℕ} {f : String} {K : ℕ} (h : LoopRunLe fs f K) :
+theorem LoopRunLe.loopTotalLe {fs : FnId → ℕ} {f : FnId} {K : ℕ} (h : LoopRunLe fs f K) :
     LoopTotalLe fs f (K + fs f) := by
   intro rd t args rets a e hn hv hb ha he hae heo
   have := h rd t args rets a e hn hv hb ha he hae heo
@@ -66,7 +66,7 @@ theorem LoopRunLe.loopTotalLe {fs : String → ℕ} {f : String} {K : ℕ} (h : 
 
 /-- A run's words from a start below its end: at most `K` per unit of the end's exponent, and the
 phantom frame. -/
-theorem LoopRunLe.totalLeOn {fs : String → ℕ} {f : String} {K : ℕ} (h : LoopRunLe fs f K) :
+theorem LoopRunLe.totalLeOn {fs : FnId → ℕ} {f : FnId} {K : ℕ} (h : LoopRunLe fs f K) :
     TotalLeOn coreProgram fs f LoopPre fun a => logG (a.getD 1 0) * K + fs f := by
   intro rd t args rets hn ⟨a, e, ha, he, hae, heo⟩ hv hb
   have := h rd t args rets a e hn hv hb ha he hae heo
@@ -75,7 +75,7 @@ theorem LoopRunLe.totalLeOn {fs : String → ℕ} {f : String} {K : ℕ} (h : Lo
   exact this.trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.sub_le _ _)) _)
 
 /-- A loop's words from a start below its end: at most `K` per unit of the end's exponent. -/
-theorem LoopTotalLe.totalLeOn {fs : String → ℕ} {f : String} {K : ℕ} (h : LoopTotalLe fs f K) :
+theorem LoopTotalLe.totalLeOn {fs : FnId → ℕ} {f : FnId} {K : ℕ} (h : LoopTotalLe fs f K) :
     TotalLeOn coreProgram fs f LoopPre fun a => logG (a.getD 1 0) * K := by
   intro rd t args rets hn ⟨a, e, ha, he, hae, heo⟩ hv hb
   have := h rd t args rets a e hn hv hb ha he hae heo
@@ -86,7 +86,7 @@ theorem LoopTotalLe.totalLeOn {fs : String → ℕ} {f : String} {K : ℕ} (h : 
 /-! ## Any certified function, by its certificate -/
 
 /-- The certificates counting `op`'s instructions (`Memory/GuestCnt`). -/
-noncomputable def kcCert (op : Opcode) : String → Cert := cntCert op
+noncomputable def kcCert (op : Opcode) : FnId → Cert := cntCert op
 
 /-- **The certificates counting `op`'s instructions check** at `B2C.ωArm B2C.xmssArmC op`. -/
 theorem kc_checked (op : Opcode) :
@@ -95,14 +95,14 @@ theorem kc_checked (op : Opcode) :
 
 /-- A function with a constant certificate counting `op`'s instructions (read it by
 `cntCert_idx` and `rfl`). -/
-theorem kc_weightLe_of {op : Opcode} {f : String} {B : ℕ} {ks : List (V × ℕ)}
+theorem kc_weightLe_of {op : Opcode} {f : FnId} {B : ℕ} {ks : List (V × ℕ)}
     (hcf : kcCert op f = .stat [] ⟨B, []⟩ ks) :
     WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) f fun _ => B :=
   weightLe_of_stat (kc_checked op) hcf
 
 /-- A loop helper ending at its argument `1`, with a constant certificate per iteration counting
 `op`'s instructions. -/
-theorem kc_loopWeightLe_of {op : Opcode} {f : String} {K : ℕ} {ks : List (V × ℕ)}
+theorem kc_loopWeightLe_of {op : Opcode} {f : FnId} {K : ℕ} {ks : List (V × ℕ)}
     (hcf : kcCert op f = .loop none [] ⟨K, []⟩ ks) :
     LoopWeightLe (B2C.ωArm B2C.xmssArmC op) f K := by
   intro rd t args rets a e hn hv hb ha he hae heo
@@ -112,13 +112,13 @@ theorem kc_loopWeightLe_of {op : Opcode} {f : String} {K : ℕ} {ks : List (V ×
 
 /-- A loop helper ending at its argument `1`, with a constant certificate per iteration counting
 words: its run within `K` words per iteration and its phantom frame. -/
-theorem kw_loopRunLe_of {f : String} {K : ℕ} {ks : List (V × ℕ)}
+theorem kw_loopRunLe_of {f : FnId} {K : ℕ} {ks : List (V × ℕ)}
     (hcf : wcertOf f = .loop none [] ⟨K, []⟩ ks) : LoopRunLe B2C.fs f K := by
   intro rd t args rets a e hn hv hb ha he hae heo
   have := fs_total_le_of_loop hcf hn hv hb ha he hae heo (fun _ h => (List.not_mem_nil h).elim)
   simpa [Aff.eval] using this
 
 /-- The same, its run's phantom charged to each iteration: `K + B2C.fs f` words per iteration. -/
-theorem kw_loopTotalLe_of {f : String} {K : ℕ} {ks : List (V × ℕ)}
+theorem kw_loopTotalLe_of {f : FnId} {K : ℕ} {ks : List (V × ℕ)}
     (hcf : wcertOf f = .loop none [] ⟨K, []⟩ ks) : LoopTotalLe B2C.fs f (K + B2C.fs f) :=
   (kw_loopRunLe_of hcf).loopTotalLe

@@ -18,6 +18,8 @@ public import LeanVM.Guest.Mode.InvDefs
 public import LeanVM.Guest.Bridge.JumpCellsSound
 public import LeanVM.Guest.Bridge.AlignJump
 public import LeanVM.Guest.Mode.HintsCtx
+public import LeanVM.Guest.CoreMode.StmtWalk
+public import LeanVM.Guest.CoreMode.HeapCSpec
 
 /-!
 # The core route's frame interface
@@ -36,7 +38,7 @@ is all of it but those two, the facts its ghost words (`V.n (GB + j)`, never nam
 
 `CoreAt img Cf code i s`: frame `s.fp` at offset `i`: the frame walk's state there holds (`AtF`), the
 entry cells are written, and for every honest valuation of the frame, its path splits at the
-pairing's position at `i` (`pairAt`), every cell written by the events before it (`Written`) being
+pairing's position at `i` (`CFun.posAt`), every cell written by the events before it (`Written`) being
 written in `s.mem` (`WrK`).
 
 `frameSpec_core`: from the kernel's checks (`CoreOk`: `heapOk`, `postOk`, `pairOk`, `frameOk`, the
@@ -48,7 +50,7 @@ its run where each frame of the function has an honest valuation (`CoreHon`), `C
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf zok_stmts)
+open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf zok_stmts HeadIn)
 open LeanVM.Guest.Check (getF)
 open LeanVM.Prover.Exec (Hint St Ctx Fine Moves StepOk HintOk refMem maxCells runOp Mem gpow_inj
   Mem.get_of_written OpModed OnRef Agree)
@@ -70,22 +72,22 @@ structure CFun where
   d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)
   pows : Exec.PowTree
   post : List (CCell × Wit)
-  /-- The callees' heap signatures, by name: their mode signatures', translated. -/
-  cs : List (String × HSig)
+  /-- The callees' heap signatures, by index: their mode signatures', translated. -/
+  cs : List (FnId × HSig)
   /-- Each dispatch's callees, by its call site's callee frame cell. -/
-  dsp : List (ℕ × List String)
+  dsp : List (ℕ × List FnId)
   /-- Its contract is its heap signature's (`heapCtr`), not its mode signature's. -/
   hc : Bool
-  /-- The callees whose contract is their heap signature's (`Cf.sigOf f`), by name, with their numbers of
+  /-- The callees whose contract is their heap signature's (`Cf.sigOf f`), by index, with their numbers of
   arguments and returned words. -/
-  hcs : List (String × ℕ × ℕ)
+  hcs : List (FnId × ℕ × ℕ)
   /-- The caller's frame cells its mode signature names (`.hp 1 d`, through header cell `1`), each linked to a
   slot: `(d, b, k)`, cell `d` of the caller's frame holding slot `b`'s word times `g^k` at every honest frame. -/
   gl : List (ℕ × ℕ × ℕ)
 
-/-- **The heap signatures the heap check reads**: its own at its own name, its callees' (`cs`). -/
-def CFun.sigOf (Cf : CFun) (f : String) : HSig :=
-  bif f == Cf.fn.name then Cf.H.sig else (Cf.cs.lookup f).getD {}
+/-- **The heap signatures the heap check reads**: its own at its own index, its callees' (`cs`). -/
+def CFun.sigOf (Cf : CFun) (f : FnId) : HSig :=
+  bif f == Cf.fn.id then Cf.H.sig else (Cf.cs.lookup f).getD {}
 
 /-- The heap cells the function promises, over slots (parameters, then returned words): `heapOk`'s
 over parameters, the heap signature's. -/
@@ -94,6 +96,10 @@ def CFun.posts (Cf : CFun) : List CCell :=
 
 /-- The pairing's context. -/
 noncomputable def CFun.P (Cf : CFun) : PairCtx := PairCtx.ofH Cf.X Cf.H Cf.frame.O Cf.frame.S
+
+/-- **The body position at each offset of `code`**, the pairing's (`PairSpec`). -/
+noncomputable def CFun.posAt (Cf : CFun) (code : List OffsetInstruction) : ℕ → Option (List Stmt) :=
+  pairAt Cf.P Cf.fn.body code Cf.d
 
 /-- The address `y` is a cell written in `m`. -/
 def WrK (m : Mem) (y : K) : Prop := ∃ x, y = g ^ x ∧ x < maxCells ∧ m.written x = true
@@ -119,10 +125,10 @@ structure JumpF (img : MemoryImage κ) (X : AlignCtx) (body : List Stmt) (fp : �
   cond : ∀ es vs, walk σ body = .ret es vs → ∀ c, Ev.inK c ∈ es → Rd img fp (X.locAt c.idx) = some (σ c)
   arm : ∀ x arms, Stmt.match_ x arms ∈ stmtsOf body → ∀ od a, Check.getF X.arms od = some a → a.1 = x.idx →
     ∀ k t, σ x = ofK (g ^ k) → Check.getF X.jt (a.2 + k) = some t → Rd img fp od = some (ofK (g ^ t))
-  /-- A `match` the path reaches, at a cursor `zs` from which the path's events are its last ones: its selector at
-  its cell. -/
-  sel : ∀ zs x arms ss pre es vs, ZOk body zs → zs.cur = .match_ x arms :: ss → walk σ body = .ret (pre ++ es) vs →
-    walk σ zs.pos = .ret es vs → Rd img fp (X.locAt x.idx) = some (σ x)
+  /-- A `match` of the body the path reaches, `rest` after it, from which the path's events are its last ones:
+  its selector at its cell. -/
+  sel : ∀ x arms rest pre es vs, HeadIn body (.match_ x arms) rest → walk σ body = .ret (pre ++ es) vs →
+    walk σ (.match_ x arms :: rest) = .ret es vs → Rd img fp (X.locAt x.idx) = some (σ x)
   /-- A dispatch's selector at its cell. -/
   dsel : ∀ es vs, walk σ body = .ret es vs → ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf body →
     Rd img fp (X.locAt x.idx) = some (σ x)
@@ -166,10 +172,10 @@ theorem GwR.ok {img : MemoryImage κ} {G : HSig} {σ : Val} (h : GwR img G σ) :
   fun c j hc w hw ↦ by rw [h c j hc, hw]; rfl
 
 /-- No `frameAddr` atom in the body (so no frame run's cell is guaranteed at return, `FAW`). -/
-def noFA (body : List Stmt) : Bool :=
-  (stmtsOf body).all fun s ↦ match s with
+noncomputable def noFA (body : List Stmt) : Bool :=
+  stmtsAll (fun s ↦ match s with
     | .atom (.frameAddr ..) => false
-    | _ => true
+    | _ => true) body
 
 /-- No guarantee at return: no cell, run, pointer fact or pointer run. -/
 def noPost (h : HSig) : Bool :=
@@ -178,7 +184,7 @@ def noPost (h : HSig) : Bool :=
 
 /-- **Frame run cells guaranteed**: a `frameAddr` atom, a guarantee, and frame run cells in the heap certificate
 (`HCert.fas`); then the walk's facts at the returns write them (`faRetOk`). -/
-def faNeed (Cf : CFun) : Bool := !(noFA Cf.fn.body || noPost Cf.H.sig || Cf.H.fas.isEmpty)
+noncomputable def faNeed (Cf : CFun) : Bool := !(noFA Cf.fn.body || noPost Cf.H.sig || Cf.H.fas.isEmpty)
 
 /-- **An honest valuation's path, cells and jumps** of `Cf.fn` in frame `fp` of the reference image (`HonF` but its
 residuals and linked cells: what does not depend on its ghost words). -/
@@ -232,12 +238,12 @@ structure HonF (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop e
 
 /-- **The core route's frame predicate, in a memory**: frame `fp` at offset `i` in memory `m`: the
 frame walk's state there holds (`AtF`), the entry cells are written, and for every honest valuation
-of the frame, its path splits at the pairing's position at `i` (`pairAt`), the calls before it having their
+of the frame, its path splits at the pairing's position at `i` (`CFun.posAt`), the calls before it having their
 callees' returned words (`EvM`), every cell written by the events before it (`WrittenC`, pointer facts read on
 the reference) being written in `m` (`WrK`). -/
 def CoreIn (img : MemoryImage κ) (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (m : Mem) (fp : ℕ) : Prop :=
   AtF img Cf.frame code i (Mode.stOf m fp) ∧ (∀ o ∈ Cf.frame.sig.entry, m.written (fp + o) = true) ∧
-    ∀ σ, HonF img Cf fp σ → ∃ pos pre es vs rd, rd = img.read ∧ pairAt Cf.P Cf.fn.body code Cf.d i = some pos ∧
+    ∀ σ, HonF img Cf fp σ → ∃ pos pre es vs rd, rd = img.read ∧ Cf.posAt code i = some pos ∧
       walk σ Cf.fn.body = .ret (pre ++ es) vs ∧ walk σ pos = .ret es vs ∧ (∀ e ∈ pre ++ es, e.Holds rd σ) ∧
       (∀ e ∈ pre, EvM Cf.sigOf rd σ e) ∧ ∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK m y
 
@@ -610,7 +616,7 @@ noncomputable def idxPowC (Cf : CFun) (args : List V) (i : CIdx) : Bool :=
 
 /-- **A callee's run bound at a call on `args` its ghost slot `b`** (`|args| ≤ b`): the word the certificate names there
 (`gargsOf`) a parameter's whose entry cell's word has an exponent (`xc`). -/
-noncomputable def ghostArg (Cf : CFun) (f : String) (args : List V) : CIdx → Bool
+noncomputable def ghostArg (Cf : CFun) (f : FnId) (args : List V) : CIdx → Bool
   | .val b => decide (args.length ≤ b) && match (gargsOf Cf.H.gargs f args)[b - args.length]? with
     | some c => match c.bases with
       | [(k, 1)] => Nat.beq c.off 0 && decide (k < Cf.fn.params.length) && Cf.xc.contains (2 + k)
@@ -619,7 +625,7 @@ noncomputable def ghostArg (Cf : CFun) (f : String) (args : List V) : CIdx → B
   | _ => false
 
 /-- A callee's run bound at a call of `f` on `args` has an exponent: `idxPowC`, or its ghost slot's (`ghostArg`). -/
-noncomputable def idxPowG (Cf : CFun) (f : String) (args : List V) (i : CIdx) : Bool :=
+noncomputable def idxPowG (Cf : CFun) (f : FnId) (args : List V) (i : CIdx) : Bool :=
   idxPowC Cf args i || ghostArg Cf f args i
 
 /-- **A pointer-based product** `g^k · [[q] · g^d]`: its frame cell `q` and offset `d`. -/
@@ -918,6 +924,17 @@ theorem allAnyPos_all {α β : Type} {p : α → β → Bool} {gs : List α} {hs
       · exact h1
     · exact ih (i + 1) h2 x hx
 
+/-- **A callee's preconditions `ms` over the `na` arguments**: each product's cell (`monoC`) one of `cs` (a heap
+signature's preconditions), else `alt` of it; `cs` read first at the cursor `cur`, the cell after the last one
+found there, as a heap signature lists the cells in its mode signature's order (`fitB`, `fitBL`). -/
+def presIn (G : Mode.Sig) (na : ℕ) (cs : List CCell) (alt : Mode.Mono → Bool) : List CCell → List Mode.Mono → Bool
+  | _, [] => true
+  | cur, m :: ms => match monoC m, cur with
+    | some c, c' :: cur' => bif monoS G na true m && c'.beq c then presIn G na cs alt cur' ms else
+        ((monoS G na true m && cellIn c cs) || alt m) && presIn G na cs alt cur ms
+    | some c, [] => ((monoS G na true m && cellIn c cs) || alt m) && presIn G na cs alt [] ms
+    | none, _ => alt m && presIn G na cs alt cur ms
+
 /-- **A callee's mode signature `G` holds of its heap signature `h`** at a call of `na` arguments
 and `nr` returned words: its self frame pointer cell (a loop's) small, its header cells entry cells;
 each of its preconditions over the arguments' entry cells one of `h`'s (a run `h`'s run or its
@@ -935,10 +952,9 @@ def fitB (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Bool :=
     h.postP.all (fun p ↦ hpAll G (na + nr) G.post p || hpRunIn G (na + nr) p) &&
     (h.postPR.all fun p ↦ (G.postP ++ G.postLP).any fun r ↦ monoS G (na + nr) false (rngM r.1) && prunIs r p) &&
     (h.retM.all (retMIn G na nr) && h.postQ.all (rngQIn G (na + nr))) &&
-    G.pre.all (fun m ↦ (monoS G na true m && match monoC m with
-      | some c => cellIn c h.pre
-      | none => false) || hpIn G na true h.preP h.pre m ||
-      (m.bs.all (baseC1 G na (hpBs G) ·.1) && h.preR.any (ptLIs (glOfs na (hpBs G)) (gpOfs na (hpBs G)) m ·))) &&
+    presIn G na h.pre (fun m ↦ hpIn G na true h.preP h.pre m ||
+      (m.bs.all (baseC1 G na (hpBs G) ·.1) && h.preR.any (ptLIs (glOfs na (hpBs G)) (gpOfs na (hpBs G)) m ·)))
+      h.pre G.pre &&
     (hpBs G).all (fun p ↦ Nat.beq p.1 1 || cellIn ⟨[(p.1 - 2, 1)], p.2⟩ h.pre) &&
     G.preR.all (fun r ↦ (monoS G na true r.q && ((h.preR.any fun q ↦ rngIs r q) ||
       match monoC r.q, runPts ⟨[], 0⟩ r with
@@ -1004,7 +1020,7 @@ noncomputable def ghostW (Cf : CFun) (as : List ℕ) (p : ℕ × ℕ) : Option C
 
 /-- **A callee's ghost words** (`hpBs`): each caller cell `d` an entry cell of a parameter, and each ghost list the
 certificate gives the callee `f` (`HCert.gargs`) the words `ghostW` names. -/
-noncomputable def hpArgOk (Cf : CFun) (G : Mode.Sig) (f : String) : Bool :=
+noncomputable def hpArgOk (Cf : CFun) (G : Mode.Sig) (f : FnId) : Bool :=
   (hpBs G).all (fun p ↦ !Nat.beq p.1 1 || (decide (2 ≤ p.2) && decide (p.2 - 2 < Cf.fn.params.length) &&
     decide (p.2 < 2 ^ 28) && Cf.frame.sig.entry.contains p.2)) &&
   Cf.H.gargs.all fun x ↦ !(x.1 == f) || decide (x.2.2.map some = (hpBs G).map (ghostW Cf x.2.1))
@@ -1012,7 +1028,7 @@ noncomputable def hpArgOk (Cf : CFun) (G : Mode.Sig) (f : String) : Bool :=
 /-- **A call's callee** `f` at a site of `na` arguments and `nr` returned words, of mode signature `G`: a
 callee whose contract is its heap signature's (`hcs`), its counts the site's, its header cells entry cells; or
 its mode signature holding of its heap signature (`fitB`). -/
-noncomputable def callOkC (Cf : CFun) (G : Mode.Sig) (f : String) (na nr : ℕ) : Bool :=
+noncomputable def callOkC (Cf : CFun) (G : Mode.Sig) (f : FnId) (na nr : ℕ) : Bool :=
   match Cf.hcs.lookup f with
   | some p => decide (p = (na, nr)) && G.entry.contains 0 && G.entry.contains 1
   | none => fitB G (Cf.sigOf f) na nr && hpArgOk Cf G f
@@ -1032,7 +1048,8 @@ noncomputable def jumpCallOk (Cf : CFun) : OffsetInstruction → Bool
     | some t => match getF Cf.X.ents t with
       | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) &&
         decide (t < 2 ^ 30) && !Cf.X.selfAt of && !Cf.X.nextAt of && match Cf.frame.sigs.get t, getF Cf.X.sites of with
-        | some G, some s => decide (s.r < 2 ^ 30) && callOkC Cf G f s.args.length s.rets.length
+        | some G, some s => decide (s.r < 2 ^ 30) &&
+            Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦ callOkC Cf G f na nr
         | _, _ => false
       | none => true
     | none => true
@@ -1044,31 +1061,30 @@ def retN (body : List Stmt) : ℕ :=
     | .ret vs => some vs.length
     | _ => none).getD 0
 
-/-- Every `ret` of the body returns `n` values. -/
-def retsN (n : ℕ) (body : List Stmt) : Bool :=
-  body.all fun s ↦ match s with
-    | .ret vs => vs.length == n
-    | _ => true
+/-- A `ret` returns `n` values. -/
+def retIs (n : ℕ) : Stmt → Bool
+  | .ret vs => vs.length == n
+  | _ => true
 
 /-- A call of `g` on `args`: not of `f`, a heap contract's callee's heap signature naming no ghost, and no returned word's
 monomial, word at return or equation unless its contract is its heap signature's (`hcs`: its guarantees then
 give them at the call's resumption), its runs' bounds having exponents at the call (`idxPowC`). -/
-noncomputable def callChk (Cf : CFun) (g : String) (args : List V) : Bool :=
-  !(g == Cf.fn.name) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).retM.isEmpty && (Cf.sigOf g).postV.isEmpty &&
+noncomputable def callChk (Cf : CFun) (g : FnId) (args : List V) : Bool :=
+  !(g == Cf.fn.id) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).retM.isEmpty && (Cf.sigOf g).postV.isEmpty &&
     (Cf.sigOf g).retEq.isEmpty) && ((Cf.hcs.lookup g).isNone || Nat.beq (Cf.sigOf g).ghosts 0) &&
     ((Cf.sigOf g).preR.all fun q ↦ idxPowC Cf args q.lo && idxPowC Cf args q.hi) &&
     (Cf.sigOf g).prePR.all fun p ↦ idxPowC Cf args p.1.lo && idxPowC Cf args p.1.hi
 
 /-- **A call of `g` on `args` in a body checked whole** (`callsB`): `callChk`, a callee on a mode contract
 also naming returned words' monomials (its mode signature's `retV`, `fitB`'s `retMIn`). -/
-noncomputable def callChkM (Cf : CFun) (g : String) (args : List V) : Bool :=
-  !(g == Cf.fn.name) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).postV.isEmpty &&
+noncomputable def callChkM (Cf : CFun) (g : FnId) (args : List V) : Bool :=
+  !(g == Cf.fn.id) && ((Cf.hcs.lookup g).isSome || (Cf.sigOf g).postV.isEmpty &&
     (Cf.sigOf g).retEq.isEmpty) && ((Cf.hcs.lookup g).isNone || Nat.beq (Cf.sigOf g).ghosts 0) &&
     ((Cf.sigOf g).preR.all fun q ↦ idxPowG Cf g args q.lo && idxPowG Cf g args q.hi) &&
     (Cf.sigOf g).prePR.all fun p ↦ idxPowG Cf g args p.1.lo && idxPowG Cf g args p.1.hi
 
 /-- A checked call of a callee on a mode contract gives nothing beyond its writes. -/
-theorem callChk_evM {Cf : CFun} {g : String} {args rets : List V} (h : callChk Cf g args = true)
+theorem callChk_evM {Cf : CFun} {g : FnId} {args rets : List V} (h : callChk Cf g args = true)
     (hl : Cf.hcs.lookup g = none) (rd : Reader) (σ : Val) : EvM Cf.sigOf rd σ (.call g args rets) := by
   simp only [callChk, hl, Option.isSome_none, Bool.false_or, Bool.and_eq_true, List.isEmpty_iff] at h
   obtain ⟨⟨⟨⟨-, ⟨⟨h1, h2⟩, h3⟩⟩, -⟩, -⟩, -⟩ := h
@@ -1080,12 +1096,12 @@ theorem callChk_evM {Cf : CFun} {g : String} {args rets : List V} (h : callChk C
 /-- **Each call of the body** (`call`, `callIf`, each callee of a `dispatch`) checked by `callChk`; a
 dispatch's callees those `dsp` lists at each of its sites. -/
 noncomputable def callsB (Cf : CFun) : Bool :=
-  (stmtsOf Cf.fn.body).all fun s ↦ match s with
+  stmtsAll (fun s ↦ match s with
     | .call g args _ => callChkM Cf g args
     | .callIf _ g args => callChkM Cf g args
     | .dispatch _ fs args rets => fs.all (callChkM Cf · args) &&
         Cf.dsp.all fun p ↦ (Cf.X.siteAt p.1 args rets).isNone || p.2 == fs
-    | _ => true
+    | _ => true) Cf.fn.body
 
 /-- **A dispatch checked as `callsB` does**: its callees by `callChkM`, the ones `dsp` lists at its sites. -/
 noncomputable def dspB (Cf : CFun) : Stmt → Bool
@@ -1093,9 +1109,11 @@ noncomputable def dspB (Cf : CFun) : Stmt → Bool
       Cf.dsp.all fun p ↦ (Cf.X.siteAt p.1 args rets).isNone || p.2 == fs
   | _ => true
 
-theorem dspB_of_callsB {Cf : CFun} (h : callsB Cf = true) : (stmtsOf Cf.fn.body).all (dspB Cf) = true :=
-  List.all_eq_true.mpr fun s hs ↦ by
+theorem dspB_of_callsB {Cf : CFun} (h : callsB Cf = true) : (stmtsOf Cf.fn.body).all (dspB Cf) = true := by
+  rw [callsB, stmtsAll_eq] at h
+  exact List.all_eq_true.mpr fun s hs ↦ by
     have := List.all_eq_true.mp h s hs
+    clear h
     cases s <;> simp_all [dspB]
 
 /-- A returned value at the frame cell `o` whose word is the cell `c`'s. -/
@@ -1147,36 +1165,85 @@ def isDsp : Stmt → Bool
   | .dispatch .. => true
   | _ => false
 
+/-- A `ret`. -/
+def retS : Stmt → Bool
+  | .ret _ => true
+  | _ => false
+
 /-- A top-level statement: a return, a call, or one with no `ret` and no dispatch in it (calls and
-conditional calls may sit in its branches). -/
-def topOk : Stmt → Bool
+conditional calls may sit in its branches), one walk of its nested statements (`noRet_of_topOk`). -/
+noncomputable def topOk : Stmt → Bool
   | .ret _ => true
   | .call .. => true
   | .dispatch .. => true
-  | s => Core.Stmt.noRet s && !(Bridge.stmtsSub s).any isDsp
+  | s => subAll (fun x ↦ !retS x && !isDsp x) s
+
+/-- `Core.Stmt.noRet` by the nested statements. -/
+theorem noRet_sub (s : Stmt) : Core.Stmt.noRet s = (!retS s && (Bridge.stmtsSub s).all fun x ↦ !retS x) :=
+  Stmt.rec (motive_1 := fun s => Core.Stmt.noRet s = (!retS s && (Bridge.stmtsSub s).all fun x ↦ !retS x))
+    (motive_2 := fun ss => Core.Stmt.noRetList ss = (stmtsOf ss).all fun x ↦ !retS x)
+    (motive_3 := fun as => Core.Stmt.noRetArms as = (Bridge.stmtsArms as).all fun x ↦ !retS x)
+    (fun _ => rfl)
+    (fun _ z n hz hn => by
+      rw [Core.Stmt.noRet, hz, hn, Bridge.stmtsSub, List.all_append]; rfl)
+    (fun _ arms ha => by rw [Core.Stmt.noRet, ha, Bridge.stmtsSub]; rfl)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl) rfl
+    (fun s ss hs hss => by
+      rw [Core.Stmt.noRetList, hs, hss, stmtsOf, List.all_cons, List.all_append, Bool.and_assoc])
+    rfl
+    (fun a as ha has => by rw [Core.Stmt.noRetArms, ha, has, Bridge.stmtsArms, List.all_append]) s
+
+/-- A top-level statement other than a `ret` has no `ret` in it. -/
+theorem noRet_of_topOk {s : Stmt} (h : topOk s = true) (hr : ∀ vs, s ≠ .ret vs := by intro _ h; cases h) :
+    Core.Stmt.noRet s = true := by
+  cases s with
+  | ret vs => exact absurd rfl (hr vs)
+  | call => simp [Core.Stmt.noRet]
+  | dispatch => simp [Core.Stmt.noRet]
+  | _ =>
+    simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
+    rw [noRet_sub, Bool.and_eq_true, List.all_eq_true]
+    exact ⟨rfl, fun x hx ↦ by simp [(h x hx).1]⟩
+
+/-- A top-level statement has no `dispatch` nested in it. -/
+theorem noDsp_of_topOk {s : Stmt} (h : topOk s = true) : ∀ x ∈ Bridge.stmtsSub s, isDsp x = false := by
+  cases s with
+  | ret | call | dispatch | atom | callIf => simp [Bridge.stmtsSub]
+  | _ =>
+    simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
+    exact fun x hx ↦ (h x hx).2
 
 /-- **A body the core route takes**: its statements, nested ones included, atoms, branches, `match`es
 and returns, no branch or arm returning. -/
-def bodyCore (body : List Stmt) : Bool :=
-  (stmtsOf body).all ctrlOk && body.all topOk
+noncomputable def bodyCore (body : List Stmt) : Bool :=
+  stmtsAll ctrlOk body && body.all topOk
 
 /-- The `match`es of a body, nested ones included: selector number, number of arms. -/
-def matchLens (body : List Stmt) : List (ℕ × ℕ) :=
-  (stmtsOf body).filterMap fun s ↦ match s with
+noncomputable def matchLens (body : List Stmt) : List (ℕ × ℕ) :=
+  stmtsFM (fun s ↦ match s with
     | .match_ x arms => some (x.idx, arms.length)
-    | _ => none
+    | _ => none) body
 
 /-- The body's `dispatch`es: selector, callee count, arguments' and returned values' indices. -/
-def dspLens (body : List Stmt) : List (V × ℕ × List ℕ × List ℕ) :=
-  (stmtsOf body).filterMap fun s ↦ match s with
+noncomputable def dspLens (body : List Stmt) : List (V × ℕ × List ℕ × List ℕ) :=
+  stmtsFM (fun s ↦ match s with
     | .dispatch x fs args rets => some (x, fs.length, args.map (·.idx), rets.map (·.idx))
-    | _ => none
+    | _ => none) body
+
+/-- Slots `b + j`, `b + j + 1`, … of the jump table at the offsets of `ts` in order past the entry `e`, below `2^30`. -/
+noncomputable def slotsAt (X : AlignCtx) (e b : ℕ) (ts : List ℕ) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun t _ ih j ↦
+    (match Check.getF X.jt (Nat.add b j) with
+      | some t' => Nat.beq t' (Nat.add e t) && Nat.blt (Nat.add e t) (2 ^ 30)
+      | none => false) && Exec.natSeq (Nat.succ j) ih) ts
 
 /-- The slots of table `a` that every `match` of the selector it reads has, at offsets of `ts` past
-the entry `e`. -/
+the entry `e`: the slots at `ts` in order (`slotsAt`), or each looked up among `ts`'s keys (`keysT`). -/
 noncomputable def armsCover (X : AlignCtx) (e : ℕ) (ml : List (ℕ × ℕ)) (a : ℕ × ℕ) (ts : List ℕ) : Bool :=
-  ml.all fun p ↦ !Nat.beq p.1 a.1 || (List.range p.2).all fun j ↦ match Check.getF X.jt (a.2 + j) with
-    | some t => decide (e ≤ t) && decide (t < 2 ^ 30) && ts.contains (t - e)
+  (ml.all (fun p ↦ !Nat.beq p.1 a.1 || Nat.ble p.2 ts.length) && slotsAt X e a.2 ts 0) ||
+  (keysT ts .nil).seq fun T ↦ ml.all fun p ↦ !Nat.beq p.1 a.1 || (List.range p.2).all fun j ↦
+    match Check.getF X.jt (a.2 + j) with
+    | some t => decide (e ≤ t) && decide (t < 2 ^ 30) && (getF T (t - e)).isSome
     | none => false
 
 /-- **A dispatch's `JUMP`**: through a target cell, not `0` and no pc, of a call site at its callee
@@ -1187,12 +1254,13 @@ noncomputable def dspSite (X : AlignCtx) (od of : ℕ) : Bool :=
     | none => false
 
 /-- A dispatch callee's entry `t`: a callee's (`ents`), outside the function, its mode signature there
-holding of its heap signature at the site. -/
+holding of its heap signature at the site (its counts evaluated first: the check is shared by the sites of a
+callee). -/
 noncomputable def dspPc (Cf : CFun) (s : B2C.Site) (t : ℕ) : Bool :=
   match getF Cf.X.ents t with
   | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) && decide (t < 2 ^ 30) &&
       match Cf.frame.sigs.get t with
-      | some G => callOkC Cf G f s.args.length s.rets.length
+      | some G => Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦ callOkC Cf G f na nr
       | none => false
   | none => false
 
@@ -1208,20 +1276,18 @@ noncomputable def dspJ (Cf : CFun) (k od of : ℕ) : Bool :=
 
 /-- From offset `i`: each `JUMP` the frame walk reads a table for (`tgt`) is a table jump through a
 target cell the alignment's context gives a table (`arms`), no pc and not `0`, the walk's table the
-offsets of the slots of every `match` on its selector, no callee's. -/
+offsets of the slots of every `match` on its selector, no callee's; the table read at the `JUMP`s only. -/
 noncomputable def tgtGo (Cf : CFun) (ml : List (ℕ × ℕ)) : ℕ → List OffsetInstruction → Bool
   | _, [] => true
-  | i, ins :: code => (match Cf.frame.tgt.get i with
-      | none => match ins with
-        | .jump _ od of => !dspSite Cf.X od of
-        | _ => true
-      | some k => match ins with
-        | .jump _ od of => bif dspSite Cf.X od of then dspJ Cf k od of else
+  | i, ins :: code => (match ins with
+      | .jump _ od of => match getF Cf.frame.tgt i with
+        | none => !dspSite Cf.X od of
+        | some k => bif dspSite Cf.X od of then dspJ Cf k od of else
             !Nat.beq od 0 && (Cf.X.pcAt od).isNone && (Cf.frame.calls.get k).isNone &&
             match Check.getF Cf.X.arms od, Cf.frame.arms.get k with
             | some a, some ts => armsCover Cf.X Cf.frame.entry ml a ts
             | _, _ => false
-        | _ => true) && tgtGo Cf ml (i + 1) code
+      | _ => true) && tgtGo Cf ml (i + 1) code
 
 /-- **The frame walk's tables are the `match`es' arms.** -/
 noncomputable def tgtOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
@@ -1259,6 +1325,73 @@ noncomputable def jtdGo (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl 
 /-- **The jump table's reads**: `jtdGo` over the code. -/
 noncomputable def jtdOk (Cf : CFun) (E : Mode.Env) (code : List OffsetInstruction) : Bool :=
   Exec.listSeq (matchLens Cf.fn.body) fun ml ↦ Exec.listSeq (dspLens Cf.fn.body) fun dl ↦ jtdGo Cf E ml dl code
+
+/-! ### The jump table's reads, the call sites' targets as a trie
+
+`jtd`'s search of the call sites for a dispatch's target cell (`tgtIn`) walks the whole sites' trie at every `DEREF`
+whose word cell is no table's. The code's walk (`codeOkK`, `CodeK.lean`) collects the sites' target cells into a
+trie once (`tgtT`) and reads each `DEREF`'s word cell there (`tgtInT`); it holds of every jump table read `jtd` takes
+(`jtdT_of`). -/
+
+/-- The target cells of a trie's call sites. -/
+noncomputable def tgtsOf (t : Exec.Trie B2C.Site) : List ℕ :=
+  Exec.Trie.rec (motive := fun _ ↦ List ℕ) [] (fun v _ _ al ar ↦ (match v with
+    | some s => [s.tgt]
+    | none => []) ++ al ++ ar) t
+
+/-- The call sites' target cells below the tries' depth, as a trie. -/
+noncomputable def tgtT (t : Exec.Trie B2C.Site) : Exec.Trie Unit :=
+  keysT ((tgtsOf t).filter fun k ↦ Nat.blt (k + 1) (2 ^ Exec.indexDepth)) .nil
+
+/-- `tgtIn o3 t`, read in `T` (`tgtT t`) where `o3` is below the tries' depth. -/
+noncomputable def tgtInT (T : Exec.Trie Unit) (o3 : ℕ) (t : Exec.Trie B2C.Site) : Bool :=
+  bif Nat.blt (o3 + 1) (2 ^ Exec.indexDepth) then (getF T o3).isSome else tgtIn o3 t
+
+/-- `jtd`, the call sites' target cells read in `T` (`tgtInT`). -/
+noncomputable def jtdT (X : AlignCtx) (T : Exec.Trie Unit) (o1 o2 o3 : ℕ) : Bool :=
+  match getF X.arms o3 with
+  | some a => Nat.beq a.2 o2 && Nat.beq (X.locAt a.1) o1
+  | none => !Nat.beq o3 0 && tgtInT T o3 X.sites
+
+theorem tgtIn_node (o3 : ℕ) (v : Option B2C.Site) (l r : Exec.Trie B2C.Site) :
+    tgtIn o3 (.node v l r) = (siteTgt false o3 v || tgtIn o3 l || tgtIn o3 r) := rfl
+
+theorem tgtsOf_node (v : Option B2C.Site) (l r : Exec.Trie B2C.Site) :
+    tgtsOf (.node v l r) = (match v with
+      | some s => [s.tgt]
+      | none => []) ++ tgtsOf l ++ tgtsOf r := rfl
+
+theorem mem_tgtsOf {o3 : ℕ} : ∀ {t : Exec.Trie B2C.Site}, tgtIn o3 t = true → o3 ∈ tgtsOf t
+  | .nil, h => by cases h
+  | .node v l r, h => by
+    rw [tgtIn_node, Bool.or_eq_true, Bool.or_eq_true] at h
+    rw [tgtsOf_node, List.mem_append, List.mem_append]
+    rcases h with (h | h) | h
+    · left; left
+      cases v with
+      | none => cases h
+      | some s =>
+        have := Nat.eq_of_beq_eq_true h
+        simp [this]
+    · exact .inl (.inr (mem_tgtsOf h))
+    · exact .inr (mem_tgtsOf h)
+
+theorem tgtInT_of {o3 : ℕ} {t : Exec.Trie B2C.Site} (h : tgtIn o3 t = true) : tgtInT (tgtT t) o3 t = true := by
+  unfold tgtInT
+  cases hb : Nat.blt (o3 + 1) (2 ^ Exec.indexDepth)
+  · exact h
+  · refine getF_keysT_of _ _ (fun n hn ↦ ?_) (.inl (List.mem_filter.mpr ⟨mem_tgtsOf h, hb⟩))
+    exact Nat.blt_eq.mp (List.mem_filter.mp hn).2
+
+theorem jtdT_of {X : AlignCtx} {o1 o2 o3 : ℕ} (h : jtd X o1 o2 o3 = true) : jtdT X (tgtT X.sites) o1 o2 o3 = true := by
+  unfold jtd at h
+  unfold jtdT
+  cases ha : getF X.arms o3 with
+  | some a => rw [ha] at h; exact h
+  | none =>
+    rw [ha] at h
+    simp only [Bool.and_eq_true] at h ⊢
+    exact ⟨h.1, tgtInT_of h.2⟩
 
 /-- An empty trie. -/
 def trieNil {α : Type} : Exec.Trie α → Bool
@@ -1310,19 +1443,19 @@ def mainOk (Cf : CFun) : Bool :=
   !Cf.X.main || decide (Cf.frame.entry + Cf.frame.len ≤ Cf.X.halt)
 
 /-- **The shape the core route takes**: a body of atoms, branches, `match`es, calls at its top level
-and returns, one return count (`bodyCore`, `retsN`), `main`'s code before its halting pc (`mainOk`), its frame
+and returns, one return count (`bodyCore`, `retIs`), `main`'s code before its halting pc (`mainOk`), its frame
 walk's `main` its own (`fpOne`), no frame cell `1` its frame pointer's,
 no pc at cell `0`, the walk's tables the `match`es' arms, no callee inside the function,
 small entry cells. -/
 noncomputable def shapeOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
-  bodyCore Cf.fn.body && mainOk Cf && !Cf.X.selfAt 1 && (Cf.X.pcAt 0).isNone && retsN (retN Cf.fn.body) (stmtsOf Cf.fn.body) &&
+  bodyCore Cf.fn.body && mainOk Cf && !Cf.X.selfAt 1 && (Cf.X.pcAt 0).isNone && stmtsAll (retIs (retN Cf.fn.body)) Cf.fn.body &&
     tgtOk Cf code && sigsOut Cf.frame.sigs Cf.frame.entry Cf.frame.len &&
     Cf.frame.F.fpOne == Cf.X.main && Cf.frame.sig.entry.all (fun o ↦ decide (o + 1 < 2 ^ Exec.envDepth)) &&
     decide (Cf.frame.entry + Cf.frame.len ≤ 2 ^ 30) && Mode.pcsIncr Cf.frame.hints
 
 /-- `shapeOk` but for its two longest passes (`bodyCore`, `tgtOk`), which a long body checks apart. -/
 noncomputable def shapeRest (Cf : CFun) : Bool :=
-  mainOk Cf && !Cf.X.selfAt 1 && (Cf.X.pcAt 0).isNone && retsN (retN Cf.fn.body) (stmtsOf Cf.fn.body) &&
+  mainOk Cf && !Cf.X.selfAt 1 && (Cf.X.pcAt 0).isNone && stmtsAll (retIs (retN Cf.fn.body)) Cf.fn.body &&
     sigsOut Cf.frame.sigs Cf.frame.entry Cf.frame.len &&
     Cf.frame.F.fpOne == Cf.X.main && Cf.frame.sig.entry.all (fun o ↦ decide (o + 1 < 2 ^ Exec.envDepth)) &&
     decide (Cf.frame.entry + Cf.frame.len ≤ 2 ^ 30) && Mode.pcsIncr Cf.frame.hints
@@ -1337,10 +1470,10 @@ theorem shapeOk_of {Cf : CFun} {code : List OffsetInstruction} (hb : bodyCore Cf
 /-- **The frame walk's residual divisors** (`FFun.nzr`): at each offset, each a frame cell the walk's state there
 has written and the mode certificate's residuals there (`res`) say nonzero. -/
 noncomputable def nzrOk (Cf : CFun) (res : Exec.Trie (List Mode.Res)) (code : List OffsetInstruction) : Bool :=
-  (List.range code.length).all fun i ↦ match Cf.frame.nzr.get i with
+  (List.range code.length).all fun i ↦ match getF Cf.frame.nzr i with
     | none => true
     | some os => match retSt Cf.frame code i with
-      | some A => os.all fun o ↦ (A.w.get o).isSome && ((res.get i).getD []).contains (.nz o)
+      | some A => os.all fun o ↦ A.hasW o && ((res.get i).getD []).contains (.nz o)
       | none => false
 
 /-- A value an atom of the body defines. -/
@@ -1356,8 +1489,8 @@ noncomputable def faRetAt (X : Bridge.AlignCtx) (body : List Stmt) (fas : List (
   | .atom (.frameAddr p (r :: rs)) => ((List.range (rs.length + 1)).all fun k ↦
       !(match (r :: rs)[k]? with
         | some v => dstIn body v
-        | none => false) || (A.w.get (X.locAt r.idx + k)).isSome) &&
-      fas.all fun q ↦ !(decide (p = V.n q.1) && Nat.ble (rs.length + 1) q.2) || (A.w.get (X.locAt r.idx + q.2)).isSome
+        | none => false) || A.hasW (X.locAt r.idx + k)) &&
+      fas.all fun q ↦ !(decide (p = V.n q.1) && Nat.ble (rs.length + 1) q.2) || A.hasW (X.locAt r.idx + q.2)
   | _ => true
 
 /-- **The frame run cells written at every return** (`faNeed`): at each return offset, the walk's state there
@@ -1365,20 +1498,20 @@ noncomputable def faRetAt (X : Bridge.AlignCtx) (body : List Stmt) (fas : List (
 noncomputable def faRetOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
   !faNeed Cf || (List.range code.length).all fun i ↦ match code[i]? with
     | some (.jump _ 0 1) => match retSt Cf.frame code i with
-      | some A => (stmtsOf Cf.fn.body).all (faRetAt Cf.X Cf.fn.body Cf.H.fas A)
+      | some A => stmtsAll (faRetAt Cf.X Cf.fn.body Cf.H.fas A) Cf.fn.body
       | none => false
     | _ => true
 
 /-- **The heap check of a function on the core route**: the check without calls (`heapOk`, `postOk`, straight
-line, its promised cells over parameters), or the check with calls (`heapOkC`, at its callees'
+line, its promised cells over parameters), or the check with calls (`HeapCSpec`, at its callees'
 signatures `Cf.sigOf`, no termination fact, no callee's returned word's monomial; its residuals hold at
 the honest valuations, `HonF.res`). -/
 inductive HeapK (Cf : CFun) : Prop
   | m1 : heapOk Cf.pows (fun _ ↦ .empty) Cf.fn Cf.H = true → postOk Cf.pows Cf.H Cf.post Cf.fn.body = true →
-      ((stmtsOf Cf.fn.body).all (fun s ↦ !isCall s) && Cf.H.sig.postP.isEmpty && Cf.H.sig.postPR.isEmpty &&
+      (stmtsAll (fun s ↦ !isCall s) Cf.fn.body && Cf.H.sig.postP.isEmpty && Cf.H.sig.postPR.isEmpty &&
         Cf.H.sig.postQ.isEmpty && Cf.H.sig.postN.isEmpty && Cf.H.sig.postRN.isEmpty) = true →
       Cf.H.sig.retM = [] → Cf.H.sig.postV = [] → Cf.H.sig.retEq = [] → HeapK Cf
-  | c : heapOkC Cf.pows Cf.sigOf Cf.fn Cf.H = true → Cf.H.sig.term = [] → callsB Cf = true →
+  | c : HeapCSpec Cf.pows Cf.sigOf Cf.fn Cf.H → Cf.H.sig.term = [] → callsB Cf = true →
       Cf.post = [] → Cf.H.ders = [] → HeapK Cf
 
 /-- **A heap contract's own signature**: no self frame pointer, termination fact, loop run or ghost slot. -/
@@ -1414,11 +1547,11 @@ noncomputable def heapCtr (img : MemoryImage κ) (h : HSig) (G : Mode.Sig) (np n
 
 /-- The contract the core data `Cf` assumes of its callee `f`, of mode signature `G`: its heap contract
 (`hcs`), or its mode signature's. -/
-noncomputable def hcAt (img : MemoryImage κ) (Cf : CFun) (G : Mode.Sig) (f : String) : Option Mode.Ctr :=
+noncomputable def hcAt (img : MemoryImage κ) (Cf : CFun) (G : Mode.Sig) (f : FnId) : Option Mode.Ctr :=
   (Cf.hcs.lookup f).map fun p ↦ heapCtr img (Cf.sigOf f) G p.1 p.2
 
 /-- **The contracts the core data `Cf` of `K` assumes**: its own (its heap contract iff `Cf.hc`), and at each
-callee entry of its environment the one `hcAt` names by the callee's name there. -/
+callee entry of its environment the one `hcAt` names by the callee's index there. -/
 def CtOk (img : MemoryImage κ) (Ct : Mode.Cts) (K : Mode.Cert) (Cf : CFun) : Prop :=
   Ct K.F.entry = (bif Cf.hc then some (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body))
     else none) ∧
@@ -1442,9 +1575,9 @@ theorem postAt_ownH {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf :
       (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body)).post m fp := by
   unfold Mode.PostAt; rw [h.1, hc]; rfl
 
-/-- A callee's contract, by its name at its entry. -/
+/-- A callee's contract, by its index at its entry. -/
 theorem ct_callee {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf : CFun} (h : CtOk img Ct K Cf)
-    {t : ℕ} {G : Mode.Sig} {f : String} (hG : K.E.sigs.get t = some G) (hf : getF Cf.X.ents t = some f) :
+    {t : ℕ} {G : Mode.Sig} {f : FnId} (hG : K.E.sigs.get t = some G) (hf : getF Cf.X.ents t = some f) :
     Ct t = hcAt img Cf G f := by
   rw [h.2 t G hG, hf]; rfl
 
@@ -1486,6 +1619,11 @@ structure CoreOk (K : Mode.Cert) (Cf : CFun) : Prop where
   faret : faRetOk Cf K.code = true
   /-- The frame walk's residual divisors among the mode certificate's nonzero residuals. -/
   nzrc : nzrOk Cf K.F.res K.code = true
+
+/-- **The pairing meets its interface** at the core route's positions. -/
+theorem CoreOk.spec {K : Mode.Cert} {Cf : CFun} (h : CoreOk K Cf) :
+    PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body K.code Cf.d (Cf.posAt K.code) :=
+  pairOk_spec h.pair
 
 end
 

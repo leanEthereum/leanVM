@@ -19,12 +19,12 @@ open LeanVM.Guest.Core LeanVM.Guest
 /-- The step of function `j`'s check in a scalar family (`chkS`). -/
 noncomputable def stepS (α : Bool) (cert : ℕ → Cert) (om : ℕ → ℕ) (j : ℕ) (fn : Fn) :
     Stmt → Env × BEnv → Option (Acc × Option (Env × BEnv)) :=
-  (cert j).guard (stmtR (lookS cert j) (omLookS om j) α (cert j).ks fn.params fn.name)
+  (cert j).guard (stmtR (lookS cert) (omLookS om j) α (cert j).ks fn.params fn.id)
 
 /-- The step of function `j`'s check in a vector family (`chkV`). -/
 noncomputable def stepV (cert : ℕ → CertV) (j : ℕ) (fn : Fn) :
     Stmt → Env × BEnv → Option (AccV × Option (Env × BEnv)) :=
-  (cert j).guard (stmtRV (lookV cert j) (cert j).ks fn.params fn.name)
+  (cert j).guard (stmtRV (lookV cert) (cert j).ks fn.params fn.id)
 
 theorem chkS_of_run {α : Bool} {cert : ℕ → Cert} {om : ℕ → ℕ} {j : ℕ} {fn : Fn} {r : Acc}
     (ht : (cert j).tail fn = true)

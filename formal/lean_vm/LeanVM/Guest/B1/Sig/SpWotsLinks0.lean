@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpWotsLinks0
 
-  `sp_wots`'s link, pieces `0` to `7`.
+  `sp_wots`'s link, pieces `0` to `3`.
 -/
 
 module
@@ -14,14 +14,14 @@ namespace LeanVM.Guest.B1.Sig
 
 public section
 
-theorem sp_piece_0 : spPiece 0 = true := by decide +kernel
-theorem sp_piece_1 : spPiece 1 = true := by decide +kernel
-theorem sp_piece_2 : spPiece 2 = true := by decide +kernel
-theorem sp_piece_3 : spPiece 3 = true := by decide +kernel
-theorem sp_piece_4 : spPiece 4 = true := by decide +kernel
-theorem sp_piece_5 : spPiece 5 = true := by decide +kernel
-theorem sp_piece_6 : spPiece 6 = true := by decide +kernel
-theorem sp_piece_7 : spPiece 7 = true := by decide +kernel
+theorem sp_piece_0 : spPiece 0 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_1 : spPiece 1 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_2 : spPiece 2 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_3 : spPiece 3 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Sig

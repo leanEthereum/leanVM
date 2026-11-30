@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Whir.Flatness
 public import LeanVM.Guest.B1.Whir.Witness
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«open_stacked__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A candidate, soundly
@@ -95,8 +96,8 @@ structure FinStaticS (rd : Reader) (C : CallRel) (c : OsCfg) : Prop where
   nF : lvsFolds c.levels = c.nFolds
   lane : (c.levels.headD default).folds ≤ c.nFolds
   mu40 : c.nFolds + c.yrLog ≤ pointCap
-  ffm : ∀ a r, C ("fold_final_msg__L" ++ natStr c.yrLog) a r → MeaningFoldFinalMsg c.yrLog rd a r
-  iz : ∀ a r, C "is_zero" a r → MeaningIsZero a r
+  ffm : ∀ a r, C (foldFinalMsgName c.yrLog) a r → MeaningFoldFinalMsg c.yrLog rd a r
+  iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
   slow : ∀ i < c.yrLevel, ∀ a r, C (osSlowName c (c.levels.getD i default)) a r →
     SlowRet (c.levels.getD i default).queries (c.levels.getD i default).prefixLen c.yrLog
       (c.levels.getD i default).vanish rd a r
@@ -111,9 +112,8 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (
     (hoff0 : (c.levels.headD default).foldsOff = 0)
     (hlane : (cfg.head?.map (·.fold)).getD 0 = (c.levels.headD default).folds)
     (hLOk : LevelsOk rd C σ c μ 0 c.levels cfg) (hFS : FinStaticS rd C c)
-    (hrate : ∀ i < c.levels.length, LvRate σ c i (c.levels.getD i default))
     {fn : Fn} (hfp : fn.params = osParams 11) (hfb : fn.body = osBody c)
-    {root : Digest} {sel : E} {fs : List E} {target root0 root1 cur tabs : E} {rets : List E}
+    {root : Digest256} {sel : E} {fs : List E} {target root0 root1 cur tabs : E} {rets : List E}
     (hfs : fs.length = 5) (hroot : (root0, root1) = digestHalves root) (hwt : WinTabs rd tabs)
     (hp : fn.params.map σ = sel :: fs ++ [target, root0, root1, cur, tabs])
     (hh : Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets)) :
@@ -161,7 +161,7 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (
   have hFI : FinishIn rd C σ c (osTail c (osLevels c 0 (lv0 :: rest) (osHead c).2).2).2.2 gs T fold
       recs' := by
     refine ⟨hFS.n2, hFS.yr, hFS.ylog, hFS.ylen, by rw [hrl, hy], fun i hi ↦ ?_, hFS.lv,
-      fun i hi ↦ hrate i (by have := hFS.yr; omega), hFS.res, hFS.nlen,
+      hFS.res, hFS.nlen,
       by rw [hgl, ← hFS.nF, hlv], hfch, hTl, hTr, hfm, by rw [hfl]; omega, hFS.lane,
       hFS.mu40, hFS.ffm, hFS.iz, hFS.slow⟩
     have hi' : i < recs'.length := by rw [hrl, ← hy]; exact hi

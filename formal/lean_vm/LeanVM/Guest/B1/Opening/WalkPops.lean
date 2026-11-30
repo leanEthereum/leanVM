@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesComplete3
 public import LeanVM.Guest.B1.Sig.PopsKit
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `walk_path`'s pops
@@ -79,7 +80,7 @@ theorem SplicePops.congr_ks {ss : List Stmt} {ks ks' : List (List Pop)} {p : Lis
     (h : SplicePops rd σ ss ks p) (e : ks = ks') : SplicePops rd σ ss ks' p := e ▸ h
 
 /-- **A conditional call pops its callee's entries**, a phantom's when not taken. -/
-theorem SplicePops.callIf (c : V) (f : String) (args : List V) (k : List Pop) :
+theorem SplicePops.callIf (c : V) (f : FnId) (args : List V) (k : List Pop) :
     SplicePops rd σ [.callIf c f args] [k] k := by
   refine ⟨[.inK c, if σ c = 0 then .skip f args else .call f args []], ?_, ?_, ?_⟩
   · simp [walk, walk1, Out.seq, Out.pre]
@@ -104,7 +105,7 @@ theorem oqWinT_fallPops {s : Oq} {bp : V} {pr kN ch i k : ℕ} (hk : k < 2 ^ oqW
     (hx : σ (.n (oqWk s ch i)) = ofK (addressOfIndex k)) : FallPops rd σ (oqWinT s bp pr kN ch i) [] := by
   have h6 : 2 ^ oqWw s i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by omega) (oqWw_le s i)
   have e : oqWinT s bp pr kN ch i = [.atom (.load (.n (oqWk s ch i)) bp i),
-      .atom (.const (.n (oqWk s ch i + 1)) (word (2 ^ 63) 0))] ++
+      .atom (.const (.n (oqWk s ch i + 1)) (word (2 ^ 63) 0))] ⧺
       [.match_ (.n (oqWk s ch i)) ((List.range (2 ^ oqWw s i)).map (oqArmT s pr kN ch i))] := rfl
   rw [e]
   have hm : FallPops rd σ [.match_ (.n (oqWk s ch i))

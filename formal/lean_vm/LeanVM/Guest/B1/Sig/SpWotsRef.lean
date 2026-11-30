@@ -121,6 +121,10 @@ def spWotsRef : Func SpName where
       67 [.v .leaf]
   rets := [.v .leaf]
 
+/-- The commands' pieces for the link (`B1/Sig/SpWotsLinks.lean`): the first group with what
+precedes it, each other group, the rest. -/
+def spRefCuts : List ℕ := 12 :: List.replicate 21 2
+
 /-! ## The meaning -/
 
 /-- **What `sp_wots` relates**: 64 digits below `4`, of sum `128`, whose encoding (`spX`, each

@@ -6,17 +6,14 @@ public import Statement.Prover.Mle
 /-!
 # Ring switching and the WHIR opening
 
-The honest prover of ring switching (`ringSwitch`: `ring_switch`,
-`crates/verifier/src/ring_switch.rs`) and of the stacked opening (`verifyStackedOpening`:
-`verify_stacked_opening`, `crates/verifier/src/lib.rs`, then `verify_whir`,
-`crates/verifier/src/whir.rs`), the prover's side being `recursive_prover_with_prepared_basis`
-(`crates/pcs/src/whir.rs`), on arrays.
+The honest prover of ring switching (`ringSwitch`) and of the stacked opening
+(`verifyStackedOpening`), on arrays.
 
 The claims are descriptions (`ClaimDesc`) whose denotations are the verifier's stack claims; their
 weights are closures the prover does not evaluate on the cube: the starting weight table is built
 by scatter, a column claim's equality kernel on its block of the stack and the ring claim's `Φ` of
 the equality kernel on `q_keccak`'s block (`basisTableA`). The lanes are tables of novel-basis
-coefficients, coefficient `c` of lane `l` at `c·stride + l` (the Rust's `Dense`): a fold round
+coefficients, coefficient `c` of lane `l` at `c·stride + l`: a fold round
 sends the table of the half `F` and of `X F` against the weight (`mulXA`, `roundTableA`) and folds
 the lanes to `G + α F + β X F`, one coefficient longer, and the weight by the same `α`. A level's
 word is the additive NTT of the folded lane's low part (`levelWordFast`), its query table the
@@ -40,10 +37,8 @@ structure RingOut where
   f : List E
   g : List E
 
-/-- **The honest prover of ring switching** (`ring_switch`,
-`crates/verifier/src/ring_switch.rs`; the prover's `sample_map_challenges`,
-`crates/pcs/src/ring_switch.rs`): it sends nothing; a grind, then the sixteen challenges,
-`f` then `g`; the target with the point and the challenges. -/
+/-- **The honest prover of ring switching** (`ringSwitch`): it sends nothing; a grind, then the
+sixteen challenges, `f` then `g`; the target with the point and the challenges. -/
 def ringFast (point slices : List E) : Script RingOut := do
   Script.grindBits Whir.batchGrindingBits
   let challenges ← Script.sampleN (2 * ringMapWidth)
@@ -51,8 +46,8 @@ def ringFast (point slices : List E) : Script RingOut := do
   let g := challenges.drop ringMapWidth
   return ⟨ringTarget slices f g, point, f, g⟩
 
-/-- `Φ(value) = Σ_p f_p Ψ(value)^(2^(8p))`, `Ψ(v) = Σ_b g_b v^(2^b)`, stage by stage, by squarings
-(`apply_map`, `crates/pcs/src/ring_switch.rs`). -/
+/-- `Φ(value) = Σ_p f_p Ψ(value)^(2^(8p))`, `Ψ(v) = Σ_b g_b v^(2^b)`, stage by stage, by
+squarings. -/
 def ringPhi (f g : List E) (value : E) : E :=
   (f.foldl (fun (acc : E × E) fP ↦
     (acc.1 + fP * acc.2, Nat.repeat (fun v ↦ v * v) ringMapWidth acc.2)) (0, ringPsi value g)).1
@@ -177,13 +172,11 @@ def stackTableA (μ : ℕ) (stack : Array K) : Array E :=
 
 /-! ## Multiplication by `X` in the novel basis -/
 
-/-- `W_t(β_t)`, `t < 64`: the normalizer of `Ŵ_t` (`eval_sk_at_vks`,
-`crates/pcs/src/whir_induce.rs`). -/
+/-- `W_t(β_t)`, `t < 64`: the normalizer of `Ŵ_t`. -/
 def subspaceRoot (t : ℕ) : K := (vanRow t).getD t 0
 
-/-- `A_t = a_0 ⋯ a_(t-1)`, `a_i = W_(i+1)(β_(i+1)) / W_i(β_i)^2`, for `t < 64`: `X_c` times `X` has the
-coefficient `A_t` on the two basis elements it reaches, `t` the trailing zeros of `c`
-(`constants`, `crates/pcs/src/xmul.rs`). -/
+/-- `A_t = a_0 ⋯ a_(t-1)`, `a_i = W_(i+1)(β_(i+1)) / W_i(β_i)^2`, for `t < 64`: `X_c` times `X`
+has the coefficient `A_t` on the two basis elements it reaches, `t` the trailing zeros of `c`. -/
 def xmulConsts : Array K :=
   (List.range 63).foldl (fun a t ↦
     a.push (a.getD t 1 * subspaceRoot (t + 1) * (subspaceRoot t * subspaceRoot t)⁻¹)) #[1]
@@ -194,7 +187,7 @@ def trailingZeros (c : ℕ) : ℕ := Nat.log2 (c ^^^ (c - 1))
 /-- **`X` times every lane** of a table of `stride` lanes, coefficient `c` of lane `l` at
 `c·stride + l`, one coefficient longer: `(X h)[0] = 0`,
 `(X h)[c] = A_t (h[c - 1] + h[c + 2^t - 1])`, `t` the trailing zeros of `c`, zero past `h`
-(`mul_x`, `crates/pcs/src/xmul.rs`; Annex D, Lemma `lem:mulx`). -/
+(Annex D, Lemma `lem:mulx`). -/
 def mulXA (h : Array E) (stride : ℕ) : Array E :=
   Array.ofFn (n := (h.size / stride + 1) * stride) fun i ↦
     let c := i.val / stride
@@ -210,8 +203,8 @@ def mulXA (h : Array E) (stride : ℕ) : Array E :=
 /-- `Σ_i a_i b_i` over the shorter array. -/
 def dotA (a b : Array E) : E := sumRange (min a.size b.size) fun i ↦ a.getD i 0 * b.getD i 0
 
-/-- The half `F` of a table `f` of `s` lanes, coefficient by coefficient (`Dense::table`,
-`crates/pcs/src/whir.rs`): `F`, `G` the lanes `2m`, `2m + 1`. -/
+/-- The half `F` of a table `f` of `s` lanes, coefficient by coefficient: `F`, `G` the lanes
+`2m`, `2m + 1`. -/
 def halfA (f : Array E) (s : ℕ) : Array E :=
   Array.ofFn (n := f.size / s * (s / 2)) fun i ↦
     f.getD (i.val / (s / 2) * s + 2 * (i.val % (s / 2))) 0
@@ -227,16 +220,15 @@ def roundTableA (f w : Array E) (s : ℕ) (H XH : Array E) : List E :=
    sumRange n fun i ↦ w.getD (at_ i) 0 * XH.getD i 0,
    sumRange n fun i ↦ w.getD (at_ i + 1) 0 * XH.getD i 0]
 
-/-- The folded lanes `P = G + α F + β X F`, one coefficient longer (`Dense::fold`,
-`crates/pcs/src/whir.rs`). -/
+/-- The folded lanes `P = G + α F + β X F`, one coefficient longer. -/
 def foldLanesA (f : Array E) (s : ℕ) (H XH : Array E) (α β : E) : Array E :=
   Array.ofFn (n := XH.size) fun i ↦
     let c := i.val / (s / 2)
     let m := i.val % (s / 2)
     f.getD (c * s + 2 * m + 1) 0 + α * H.getD i.val 0 + β * XH.getD i.val 0
 
-/-- **One fold round** (`fold_round`, `crates/pcs/src/whir.rs`): the table, a grind and
-`(α, β)`; the folded lanes and the weight folded by `α`. -/
+/-- **One fold round**: the table, a grind and `(α, β)`; the folded lanes and the weight folded
+by `α`. -/
 def foldRoundA (f w : Array E) (s : ℕ) : Script (Array E × Array E) := do
   let H := halfA f s
   let XH := mulXA H (s / 2)
@@ -268,19 +260,17 @@ def sampleQueriesS (depth : ℕ) : ℕ → ℕ → Script (List ℕ)
       return chunk ++ rest
 
 /-- The tail sumcheck on the final level's low part: per round the constant and quadratic
-coefficients, then the challenge, both tables folded (`tail_sumcheck`,
-`crates/pcs/src/whir.rs`). -/
+coefficients, then the challenge, both tables folded. -/
 def tailA (mu : ℕ) (w g : Array E) : Script Unit :=
   (sumcheckBy (fun st : Array E × Array E ↦ [roundC0A st.1 st.2, 0, roundC2A st.1 st.2])
     (fun st r ↦ (foldPairsA r st.1, foldPairsA r st.2)) (List.replicate mu none) (w, g)).bind
     fun _ ↦ .ret ()
 
-/-- **The WHIR levels** (`recursive_prover_with_prepared_basis`, `crates/pcs/src/whir.rs`)
-from a level whose lanes and weight are the tables `f` and `w`, `mu` the variables before its
-folds: its fold rounds; then on the final level the folded lane, the queries and the tail; on
-another the next level's commitment to the folded lane's low part, its high part, a grind, the
-out-of-domain point and value, a grind, the queries and `λ`, the openings, and the claims glued
-into the weight. -/
+/-- **The WHIR levels** from a level whose lanes and weight are the tables `f` and `w`, `mu` the
+variables before its folds: its fold rounds; then on the final level the folded lane, the queries
+and the tail; on another the next level's commitment to the folded lane's low part, its high part,
+a grind, the out-of-domain point and value, a grind, the queries and `λ`, the openings, and the
+claims glued into the weight. -/
 def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
   | _, [], _, _ => return ()
   | mu, level :: rest, f, w => do
@@ -308,7 +298,7 @@ def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
       let _ ← Script.queryS
       levelsA mu rest low (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
 
-/-- **The honest prover of the stacked opening** (`verify_stacked_opening`, then `verify_whir`):
+/-- **The honest prover of the stacked opening** (`verifyStackedOpening`):
 receive the batching challenge, then run the levels from the stack table and the weight table of
 the claims. -/
 def openingFast (μ R : ℕ) (stack : Array K) (claims : List ClaimDesc) : Script Unit := do

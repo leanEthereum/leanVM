@@ -16,6 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 import LeanVM.Guest.LitRef
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `main`, placed
@@ -58,9 +59,9 @@ noncomputable def mEvs (σ : Val) : List Ev :=
 
 theorem walk_main (σ : Val) : walk σ (Fn.body fn% «main») = .ret (mEvs σ) [] := by
   obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
-  rw [main_shape, show mPre ++ [.ite (.n (val% «main» "s50#1")) mDa mDaZ] ++ mMid ++ [.ite (.n (val% «main» "s63#1")) mLeaf mAgg] ++
-      mPost ++ [.ret []] = mPre ++ (.ite (.n (val% «main» "s50#1")) mDa mDaZ :: (mMid ++ (.ite (.n (val% «main» "s63#1")) mLeaf mAgg ::
-        (mPost ++ [.ret []])))) by simp,
+  rw [main_shape, show mPre ⧺ [.ite (.n (val% «main» "s50#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s63#1")) mLeaf mAgg] ⧺
+      mPost ⧺ [.ret []] = mPre ++ (.ite (.n (val% «main» "s50#1")) mDa mDaZ :: (mMid ++ (.ite (.n (val% «main» "s63#1")) mLeaf mAgg ::
+        (mPost ⧺ [.ret []])))) by simp,
     B1.walk_pre_straight σ _ mPre s1, walk_ite_straight σ _ _ _ _ s2 s2',
     B1.walk_pre_straight σ _ mMid s3, walk_ite_straight σ _ _ _ _ s4 s5,
     Main.walk_straight σ [] mPost s6]
@@ -128,8 +129,6 @@ theorem reads_of_memL' {rd : Reader} {L : B1.Main.Layout} (h : B1.Main.MemL rd L
     {xs : List E} (hq : (b, xs) ∈ L) : ReadsAt rd (gen ^ b) xs := by
   rw [gen_pow_eq_ofK]; exact h _ hq
 
-theorem logG_g {e : ℕ} (he : e < 2 ^ 64 - 1) : logG (gen ^ e) = e := logG_gen_pow he
-
 theorem one_add_ne_iff {a : ℕ} (ha : a < 2 ^ 64 - 1) : ((1 : E) + gen ^ a ≠ 0) ↔ a ≠ 0 := by
   rw [Ne, e_add_eq_zero_iff, eq_comm, gen_pow_eq_one_iff ha]
 
@@ -139,22 +138,22 @@ theorem taken_eq {σ : Val} {c : V} {a : ℕ} (ha : a < 2 ^ 64 - 1) (h : σ c = 
 
 /-- `main`'s frames, in call order. -/
 def mCalls (σ : Val) (m : MainIn) : List Call :=
-  (⟨"exponent_tables", [], [.n (val% «main» "g_squares")], true⟩ : Call) ::
-    ([⟨"claim_list_digest", [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")], true⟩,
-      ⟨"claim_list_digest", [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")], true⟩,
-      ⟨name% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩,
-      ⟨name% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
-      ⟨name% «main_loop2», [.n (val% «main» "s46#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] ++ lxTagsV, [],
+  (⟨fn_idx% «exponent_tables», [], [.n (val% «main» "g_squares")], true⟩ : Call) ::
+    ([⟨fn_idx% «claim_list_digest», [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")], true⟩,
+      ⟨fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")], true⟩,
+      ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩,
+      ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
+      ⟨fn_idx% «main_loop2», [.n (val% «main» "s46#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] ++ lxTagsV, [],
           decide (σ (.n (val% «main» "s46#1")) ≠ 0)⟩,
-      ⟨name% «main_loop3», [.n (val% «main» "s47#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
+      ⟨fn_idx% «main_loop3», [.n (val% «main» "s47#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
         decide (σ (.n (val% «main» "s47#1")) ≠ 0)⟩] ++
-    (if m.nd = 1 then [(⟨"da_verify", [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
+    (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
       else []) ++
-    [⟨name% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"),
+    [⟨fn_idx% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"),
       .n (val% «main» "da_digests"), .n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s56#1")) ≠ 0)⟩] ++
-    (if m.nc = 0 then [] else [(⟨"aggregate_claims", [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [],
+    (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [],
       true⟩ : Call)]) ++
-    [⟨"statement_digest", [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
+    [⟨fn_idx% «statement_digest», [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")], true⟩])
 
 set_option maxRecDepth 40000 in
@@ -162,52 +161,52 @@ set_option maxRecDepth 40000 in
 `exponent_tables`' tables, its callees' layouts and its header holds by a tree placed at `fp`,
 loading outside its own data only its header (words `0`, `1`); the tree is `main`'s node at a
 valuation with `main`'s honest values (`MVals`). -/
-theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (d : MainData)
+theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (d : MainData)
     (own : List (List E)) (hfit : List.Forall₂ (fun c s => c.length ≤ s) own (mSizes d))
     (hb : MainBounds (2 ^ 23) (d.toIn fs fp))
     (Ts : Reader → List (Tree → Prop)) (Nk : ℕ) (Lk : B1.Main.Layout) (outs : List (List E × B1.Main.Layout))
-    (hoo : OutsOk (mKids (d.toIn fs fp) (bufL (fp + fs "main") (mSizes d) own ++ etL d fs fp)) outs)
+    (hoo : OutsOk (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) outs)
     (hW : Within Lk (etB fs (mK0 d fs fp) + lit% B1.expTabN) Nk) (hD : DisjL Lk)
     (hKids : ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop),
-      CallsMatch σ cs (mKids (d.toIn fs fp) (bufL (fp + fs "main") (mSizes d) own ++ etL d fs fp)) outs →
+      CallsMatch σ cs (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) outs →
       LowDef 23 rd → B1.Main.MemL rd Lk →
-      B1.Main.MemL rd (Kid.lins (mKids (d.toIn fs fp) (bufL (fp + fs "main") (mSizes d) own ++ etL d fs fp))) →
-      RegionsOk R Dacc (mKids (d.toIn fs fp) (bufL (fp + fs "main") (mSizes d) own ++ etL d fs fp)) outs →
+      B1.Main.MemL rd (Kid.lins (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp))) →
+      RegionsOk R Dacc (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) outs →
       KidsFromInT coreProgram fs cert rd σ R Dacc cs (Ts rd) (etB fs (mK0 d fs fp) + lit% B1.expTabN) Nk
-        (fun i => Dacc i ∨ outRegion (mKids (d.toIn fs fp) (bufL (fp + fs "main") (mSizes d) own ++
+        (fun i => Dacc i ∨ outRegion (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++
           etL d fs fp)) outs i))
-    (hmm : ∀ rd, B1.Main.MemL rd (bufL (fp + fs "main") (mSizes d) own) →
+    (hmm : ∀ rd, B1.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes d) own) →
       LoadHolds rd 1 0 (digestHalves d.sdg).1 → LoadHolds rd gen 0 (digestHalves d.sdg).2 →
         MainMem rd (d.toIn fs fp)) :
     ∃ (L : B1.Main.Layout),
-      Within L fp (fs "main" + (mSizes d).sum + (fs "exponent_tables" + lit% B1.expTabN + Nk)) ∧ (∀ q ∈ L, fp + fs "main" ≤ q.1) ∧ DisjL L ∧
-      (∀ q ∈ bufL (fp + fs "main") (mSizes d) own ++ etL d fs fp, q ∈ L) ∧
+      Within L fp (fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)) ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
+      (∀ q ∈ bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp, q ∈ L) ∧
       ∀ rd, LowDef 23 rd → B1.Main.MemL rd L → LoadHolds rd 1 0 (digestHalves d.sdg).1 →
         LoadHolds rd gen 0 (digestHalves d.sdg).2 →
-        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp (fs "main" + (mSizes d).sum + (fs "exponent_tables" + lit% B1.expTabN + Nk)) "main"
+        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp (fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)) fn_idx% «main»
           [] []
-          (fun t => ∃ σ bufs ks, t = .node "main" σ bufs ks ∧ MVals rd σ (d.toIn fs fp) ∧
+          (fun t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧ MVals rd σ (d.toIn fs fp) ∧
             KidsT (mCalls σ (d.toIn fs fp)) ((fun _ => True) :: Ts rd) ks ∧
             calls (mEvs σ) = mCalls σ (d.toIn fs fp) ∧ bufs = mSizes d) := by
   set m := d.toIn fs fp with hmd
-  set b0 := fp + fs "main" with hb0
+  set b0 := fp + fs fn_idx% «main» with hb0
   set Lown := bufL b0 (mSizes d) own with hLown
   set Lmain := Lown ++ etL d fs fp with hLmain
-  have he : etB fs (mK0 d fs fp) = b0 + (mSizes d).sum + fs "exponent_tables" := rfl
+  have he : etB fs (mK0 d fs fp) = b0 + (mSizes d).sum + fs fn_idx% «exponent_tables» := rfl
   have hWo : Within Lown b0 (mSizes d).sum := bufL_within _ _ _ hfit
   have hWe : Within (etL d fs fp) (etB fs (mK0 d fs fp)) lit% B1.expTabN := by
     intro q hq
     simp only [etL, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq; simp [length_expTabAllWords]
   have hDe : DisjL (etL d fs fp) := List.pairwise_singleton _ _
-  have hWb : Within (Lmain ++ Lk) b0 ((mSizes d).sum + (fs "exponent_tables" + lit% B1.expTabN + Nk)) := by
+  have hWb : Within (Lmain ++ Lk) b0 ((mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)) := by
     rw [within_append, within_append]
     exact ⟨⟨hWo.mono (by omega) (by omega), hWe.mono (by omega) (by omega)⟩,
       hW.mono (by omega) (by omega)⟩
   refine ⟨Lmain ++ Lk,
     hWb.mono (by omega) (by omega), fun q hq => (hWb q hq).1, ?_,
     fun q hq => List.mem_append_left _ hq, fun rd hlow hL h0 h1 => ?_⟩
-  · have hW1 : Within (Lown ++ etL d fs fp) b0 ((mSizes d).sum + fs "exponent_tables" + lit% B1.expTabN) :=
+  · have hW1 : Within (Lown ++ etL d fs fp) b0 ((mSizes d).sum + fs fn_idx% «exponent_tables» + lit% B1.expTabN) :=
       within_append.mpr ⟨hWo.mono le_rfl (by omega), hWe.mono (by omega) (by omega)⟩
     exact disj_append (disj_append (bufL_disj _ _ _ hfit) hDe hWo hWe (by omega)) hD hW1 hW
       (by omega)
@@ -301,11 +300,11 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
     simp only [List.map_cons, List.map_nil, Sum.elim_inr, Sum.elim_inl, id, List.append_nil,
       List.nil_append, List.cons_append, hv.v51, hv.v54, hv.v42, hv.v384, hv.v415, hv.v421,
       hv.v427, hv.v430,
-      logG_g (show 4 * (m.nlx + m.nxd) < 2 ^ 64 - 1 by omega),
-      logG_g (show 4 * (m.nls + m.nsd) < 2 ^ 64 - 1 by omega),
-      logG_g (show m.total < 2 ^ 64 - 1 by omega), logG_g (show 2 * (m.nc + 1) < 2 ^ 64 - 1 by omega),
-      logG_g (show 2 * m.nc < 2 ^ 64 - 1 by omega),
-      logG_g (show 24 * m.nc < 2 ^ 64 - 1 by omega), logG_g (show m.nc + 1 < 2 ^ 64 - 1 by omega)]
+      logG_gen_pow (show 4 * (m.nlx + m.nxd) < 2 ^ 64 - 1 by omega),
+      logG_gen_pow (show 4 * (m.nls + m.nsd) < 2 ^ 64 - 1 by omega),
+      logG_gen_pow (show m.total < 2 ^ 64 - 1 by omega), logG_gen_pow (show 2 * (m.nc + 1) < 2 ^ 64 - 1 by omega),
+      logG_gen_pow (show 2 * m.nc < 2 ^ 64 - 1 by omega),
+      logG_gen_pow (show 24 * m.nc < 2 ^ 64 - 1 by omega), logG_gen_pow (show m.nc + 1 < 2 ^ 64 - 1 by omega)]
     rfl
   -- the pointers
   have o53 : σ (.n (val% «main» "lx_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 0 0 := by rw [hO (by decide)]; rfl
@@ -329,13 +328,13 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
     rfl
   -- the calls
   have cDa : (if m.nd = 1 then mDa else mDaZ).filterMap Main.Stmt.callS =
-      if m.nd = 1 then [(none, "da_verify", [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])]
+      if m.nd = 1 then [(none, fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])]
       else [] := by
     split
     · exact mDa_calls
     · exact mDaZ_calls
   have cBr : (if m.nc = 0 then mLeaf else mAgg).filterMap Main.Stmt.callS =
-      if m.nc = 0 then [] else [(none, "aggregate_claims", [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [])] := by
+      if m.nc = 0 then [] else [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [])] := by
     split
     · exact mLeaf_calls
     · exact mAgg_calls
@@ -357,7 +356,7 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
         (.inK (.n (val% «main» "s63#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))) with hesd
   have hown : ∀ j < 10, ∀ k < (mSizes d).getD j 0,
-      ownData cert fp b0 "main" (mSizes d) es ((Memory.bases b0 (mSizes d)).getD j 0 + k) :=
+      ownData cert fp b0 fn_idx% «main» (mSizes d) es ((Memory.bases b0 (mSizes d)).getD j 0 + k) :=
     fun j hj k hk => Or.inl ⟨_, hzip j hj, by simp only; omega, by simp only; omega⟩
   -- the callees
   have o49 : σ (.n (val% «main» "g_squares")) = gen ^ etB fs (mK0 d fs fp) := by rw [hO (by decide)]; rfl
@@ -388,22 +387,22 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
   have hrs := hb.rs
   have hxd := hb.xd
   have hsd := hb.sd
-  have hCM : CallsMatch σ ([⟨"claim_list_digest", [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")], true⟩,
-          ⟨"claim_list_digest", [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")], true⟩,
-          ⟨name% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩,
-          ⟨name% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
-          ⟨name% «main_loop2», [.n (val% «main» "s46#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] ++ lxTagsV, [],
+  have hCM : CallsMatch σ ([⟨fn_idx% «claim_list_digest», [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")], true⟩,
+          ⟨fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")], true⟩,
+          ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩,
+          ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
+          ⟨fn_idx% «main_loop2», [.n (val% «main» "s46#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")] ++ lxTagsV, [],
               decide (σ (.n (val% «main» "s46#1")) ≠ 0)⟩,
-          ⟨name% «main_loop3», [.n (val% «main» "s47#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
+          ⟨fn_idx% «main_loop3», [.n (val% «main» "s47#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
             decide (σ (.n (val% «main» "s47#1")) ≠ 0)⟩] ++
-        (if m.nd = 1 then [(⟨"da_verify", [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
+        (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
           else []) ++
-        [⟨name% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
+        [⟨fn_idx% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
             .n (val% «main» "child_carried"),
           .n (val% «main» "da_digests"), .n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s56#1")) ≠ 0)⟩] ++
-        (if m.nc = 0 then [] else [(⟨"aggregate_claims", [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [],
+        (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [],
           true⟩ : Call)]) ++
-        [⟨"statement_digest", [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
+        [⟨fn_idx% «statement_digest», [.n (val% «main» "fs_seed[0]"), .n (val% «main» "fs_seed[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
           [.n (val% «main» "own_0"), .n (val% «main» "own_1")], true⟩])
       (mKids m Lmain) ([a1, a2, a3, a4, a5, a6] ++ oB ++ [c5] ++ oD ++ [e1]) := by
     unfold mKids
@@ -492,7 +491,7 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
       · rw [(r7 rfl).1]; show [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] = _
         rw [hO (by decide), hO (by decide)]; rfl
   -- the placed relation
-  have hbase : fp + fs "main" + (mSizes d).sum + (fs "exponent_tables" + lit% B1.expTabN) =
+  have hbase : fp + fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN) =
       etB fs (mK0 d fs fp) + lit% B1.expTabN := by simp only [etB, mK0]; omega
   have hlins : B1.Main.MemL rd (B1.Kid.lins (mKids m Lmain)) := by
     intro q hq
@@ -502,9 +501,9 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
     · exact hLo q hq
     · exact hLe q hq
   have h := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
-    (R := fun i => i < 2) (D := fun _ => False) (fp := fp) (N := fs "exponent_tables" + lit% B1.expTabN + Nk)
+    (R := fun i => i < 2) (D := fun _ => False) (fp := fp) (N := fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)
     (args := []) (rets := [])
-    (Dk := fun i => ((fun _ => False) i ∨ ((⟨"exponent_tables", [], [.n (val% «main» "g_squares")], true⟩ : Call).taken
+    (Dk := fun i => ((fun _ => False) i ∨ ((⟨fn_idx% «exponent_tables», [], [.n (val% «main» "g_squares")], true⟩ : Call).taken
       = true ∧ (etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% B1.expTabN))) ∨
       outRegion (mKids m Lmain) ([a1, a2, a3, a4, a5, a6] ++ oB ++ [c5] ++ oD ++ [e1]) i)
     coreProgram_wf find_main (Or.inl main_loop) rfl hw rfl hev (by rw [hal]; exact hbuf)
@@ -528,11 +527,11 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
     rw [hcalls] at hkT
     exact ⟨_, ht, σ, _, ks, rfl, hv, hkT, hes ▸ hcalls, rfl⟩
   · rw [hcalls, hal]
-    refine ⟨fs "exponent_tables" + lit% B1.expTabN, Nk, fun _ => False,
+    refine ⟨fs fn_idx% «exponent_tables» + lit% B1.expTabN, Nk, fun _ => False,
       fun i => etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% B1.expTabN, rfl, fun i hi => hi.elim, ?_, ?_⟩
     · show RelAtInT coreProgram fs cert rd (fun _ => False)
         (fun i => etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% B1.expTabN) (mK0 d fs fp)
-        (fs "exponent_tables" + lit% B1.expTabN) "exponent_tables" [] [σ (.n (val% «main» "g_squares"))] fun _ => True
+        (fs fn_idx% «exponent_tables» + lit% B1.expTabN) fn_idx% «exponent_tables» [] [σ (.n (val% «main» "g_squares"))] fun _ => True
       rw [o49]
       exact (et_at fs cert hExp).relAtInT
     · rw [hbase]
@@ -603,8 +602,8 @@ theorem main_relAtInT_core (fs : String → ℕ) (cert : String → V → ℕ) (
 
 /-- **`main`'s words**: its frame, its buffers, `exponent_tables`' frame and tables, its other
 callees' bounds (`kidsBoundL`). -/
-def mainB (fs : String → ℕ) (d : MainData) (ks : List Kid) (Bs : List ℕ) : ℕ :=
-  fs "main" + (mSizes d).sum + (fs "exponent_tables" + lit% B1.expTabN + kidsBoundL fs ks Bs)
+def mainB (fs : FnId → ℕ) (d : MainData) (ks : List Kid) (Bs : List ℕ) : ℕ :=
+  fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + kidsBoundL fs ks Bs)
 
 end
 end LeanVM.Guest.B1.Main

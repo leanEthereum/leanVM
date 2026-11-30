@@ -21,6 +21,7 @@ public import LeanVM.Guest.B1.Ring.CompleteB
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.B1.Bits.GPower
 public import LeanVM.Guest.B1.Fwd.PureIn
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The plain callees, bounded
@@ -40,7 +41,7 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The exponent tables hold the window table.** -/
 theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
@@ -52,13 +53,13 @@ theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)
   have hw := ((expTabAll_iff rd _).2 hr).2
   exact fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 (hw n hn)
 
-theorem vs_gpw_pure : coreProgram.PureIn ["g_power_of_word"] :=
+theorem vs_gpw_pure : coreProgram.PureIn [fn_idx% «g_power_of_word»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
 /-- **`g_power_of_word`, placed, within its words.** -/
 theorem vs_gpw_completeAtB (κ : ℕ) (Lin : Main.Layout) {n : ℕ} (hn : n < 2 ^ 6) {Bg : ℕ}
-    (hg : TotalLe coreProgram fs "g_power_of_word" fun _ ↦ Bg) :
-    CompleteAtB fs cert κ "g_power_of_word" Lin [eOfNat n] (Returns [gen ^ n]) Bg :=
+    (hg : TotalLe coreProgram fs fn_idx% «g_power_of_word» fun _ ↦ Bg) :
+    CompleteAtB fs cert κ fn_idx% «g_power_of_word» Lin [eOfNat n] (Returns [gen ^ n]) Bg :=
   completeAt_of_rel_pureB (B := fun _ ↦ Bg) vs_gpw_pure (List.mem_singleton_self _)
     (fun rd _ ↦ (g_power_of_word_holds rd [eOfNat n] [gen ^ n]).2
       (show ∃ m < 2 ^ 6, eOfNat n = eOfNat m ∧ [gen ^ n] = [gen ^ m] from ⟨n, hn, rfl, rfl⟩)) κ hg
@@ -77,9 +78,9 @@ theorem spf_kidB {n : ℕ} (hn : n ∈ spfDeployed) (κ : ℕ) {B : ℕ}
 
 /-- **`opening_message__L1_L1`**: one value, then the nonce, at the cursor `b + 11`; the value
 stored at `o`. -/
-theorem om_kidB (κ : ℕ) {B : ℕ} (hT : TotalLe coreProgram fs "opening_message__L1_L1" fun _ ↦ B)
+theorem om_kidB (κ : ℕ) {B : ℕ} (hT : TotalLe coreProgram fs fn_idx% «opening_message__L1_L1» fun _ ↦ B)
     (cap : List E) (hcap : cap.length = 5) (v nn : E) (b o : ℕ) :
-    CompleteAtB fs cert κ "opening_message__L1_L1" [(b + 11, [v, nn]), (o, [v])]
+    CompleteAtB fs cert κ fn_idx% «opening_message__L1_L1» [(b + 11, [v, nn]), (o, [v])]
       (cap ++ [ptr b * gen ^ 11, ptr o])
       (Returns ([cellsOfState (omState cap [v] (some nn)) false 0,
         cellsOfState (omState cap [v] (some nn)) false 1] ++ capOf (omState cap [v] (some nn)) ++
@@ -99,12 +100,12 @@ theorem om_kidB (κ : ℕ) {B : ℕ} (hT : TotalLe coreProgram fs "opening_messa
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **`verify_bus_gkr` on an honest child, within `vbgMax`.** -/
 theorem vbg_kidB (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)
     (bs : List ℕ) (sqE : ℕ) :
-    CompleteAtB fs cert κ "verify_bus_gkr" [(cG bs, S.xsG), (vb bs 5, S.rG.2.1)]
+    CompleteAtB fs cert κ fn_idx% «verify_bus_gkr» [(cG bs, S.xsG), (vb bs 5, S.rG.2.1)]
       (S.s3.cap ++ [ptr (cG bs), gen ^ S.d, ptr (vb bs 5), ptr sqE * gen ^ winTabAt,
         ptr (vb bs 1)])
       (Tables.VbgOut S.s4.cap (ptr (cG bs) * gen ^ S.xsG.length) S.rG.2.2)

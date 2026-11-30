@@ -12,6 +12,7 @@ public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.B1.Main.L5R
 public import LeanVM.Guest.B1.Digest.ClaimListsAtMP
 public import LeanVM.Guest.B1.Main.MainPushes
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The children's claim lists, with their pops
@@ -39,7 +40,7 @@ open LeanVM.Guest.B1.Digest (ccBM mStart mStart_succ MRec mGap gapPops idxPops c
 
 @[expose] public section
 
-variable {fs : String → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 theorem increasing_getD : ∀ {l : List ℕ}, Hints.increasing l = true → ∀ j, j + 1 < l.length →
     l.getD j 0 < l.getD (j + 1) 0
@@ -123,10 +124,10 @@ theorem ccPops_any_eq {os : List ℕ} (hinc : Hints.increasing os = false) (hn :
   rw [List.getD_eq_getElem _ _ hj, gen_pow_count (by have := hb j hj; rw [List.getD_eq_getElem _ _ hj] at this; omega)]
 
 /-- **Child `c`'s leanXMSS list is complete**, on the walk the honest prover takes, by a tree popping its slots' pushes. -/
-theorem kidTB_hXP (cert : String → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
-    (hc : c < w.children.length) {SB : String → ℕ}
-    (hLS : TotalLe coreProgram fs "list_split" (fun _ => SB "list_split")) :
-    CompleteAtDTBR fs cert 23 "child_claim_list_digest" (hLmain fs fp seed s w)
+theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
+    (hc : c < w.children.length) {SB : FnId → ℕ}
+    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
+    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a77, (hm fs fp seed s w).a117, (hKid s w c).base,
         gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd), gen ^ (hKid s w c).ex]
       (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2])
@@ -251,10 +252,10 @@ theorem kidTB_hXP (cert : String → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
     exact ccPops_mono_eq (by rw [← hmono]; rfl) hn63 hbnd
 
 /-- **Child `c`'s leanSPHINCS list is complete**, on the walk the honest prover takes, by a tree popping its slots' pushes. -/
-theorem kidTB_hSP (cert : String → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
-    (hc : c < w.children.length) {SB : String → ℕ}
-    (hLS : TotalLe coreProgram fs "list_split" (fun _ => SB "list_split")) :
-    CompleteAtDTBR fs cert 23 "child_claim_list_digest" (hLmain fs fp seed s w)
+theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
+    (hc : c < w.children.length) {SB : FnId → ℕ}
+    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
+    CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a80,
         (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
         (hKid s w c).base * gen ^ (hKid s w c).ex,
@@ -388,9 +389,9 @@ theorem kidTB_hSP (cert : String → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
 
 /-- **The children's claim lists' digests on the honest run, by trees of honest shape popping their slots' pushes,
 within `ccBM`.** -/
-theorem childListGoalsTBR_honest (cert : String → V → ℕ)
-    (hl : GuestLimits s w) {SB : String → ℕ}
-    (hLS : TotalLe coreProgram fs "list_split" (fun _ => SB "list_split")) :
+theorem childListGoalsTBR_honest (cert : FnId → V → ℕ)
+    (hl : GuestLimits s w) {SB : FnId → ℕ}
+    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     ChildListGoalsTBR fs cert fp seed s w
       (fun rd c t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))

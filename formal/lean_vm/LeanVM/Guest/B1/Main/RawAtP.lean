@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Main.CompleteP
 public import LeanVM.Guest.B1.Sig.XmssSigPops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main_loop2`, placed with its pops
@@ -34,7 +35,7 @@ open LeanVM.Guest.B1 (LowDef CompleteAtDP Returns disj_nil)
 def l2Pops {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb Lin) (i : ℕ) : List Pop :=
   ("raw_index", [gen ^ D.slot i]) :: Sig.xSegPops (D.pk i) (D.msg i) (D.sig i)
 
-theorem main_loop2_loop : coreProgram.loop name% «main_loop2» = true := by
+theorem main_loop2_loop : coreProgram.loop fn_idx% «main_loop2» = true := by
   rw [Program.loop_of_find? find_loop2, Fn.loop, Sig.loop2_split, List.reverse_append, List.reverse_append,
     Da.fn_name_of_find find_loop2]
   simp only [Sig.l2Post, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append]
@@ -45,7 +46,7 @@ def l2PostA : List Stmt := Sig.l2Post.take 5
 
 /-- `main_loop2`'s self-call. -/
 def l2Call : Stmt :=
-  .callIf (.n (val% «main_loop2» "s5#2")) name% «main_loop2» (.n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound")))
+  .callIf (.n (val% «main_loop2» "s5#2")) fn_idx% «main_loop2» (.n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound")))
 
 theorem l2_body_split : (fn% «main_loop2»).body = (Sig.l2Pre ++ Sig.xSeg ++ l2PostA) ++ [l2Call, .ret []] := by
   rw [Sig.loop2_split, List.append_assoc, List.append_assoc]
@@ -59,15 +60,15 @@ theorem l2PostA_pops (rd : Reader) (σ : Val) : Sig.atomsPops rd σ l2PostA = []
 
 /-- **One iteration of `main_loop2`, placed, with its pops**: its raw index and its check's, then its tail's `pt`
 (`[]` after the last). -/
-theorem rawX_stepP (fs : String → ℕ) (cert : String → V → ℕ) {nrx X cv tb : ℕ} {Lin : Layout}
+theorem rawX_stepP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
     (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx) {fp c Bt m : ℕ} {pt : List Pop}
     (htail : if i + 1 < nrx then
-        RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) (fp + fs name% «main_loop2») c Bt m
-          name% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) [] pt
-      else Bt = fs (tailKey name% «main_loop2») ∧ m = 0 ∧ pt = []) :
-    RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) fp c (fs name% «main_loop2» + Bt) m
-      name% «main_loop2» (l2ArgsAt i nrx X cv tb) [] (l2Pops D i ++ pt) := by
+        RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) (fp + fs fn_idx% «main_loop2») c Bt m
+          fn_idx% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) [] pt
+      else Bt = fs (tailKey fn_idx% «main_loop2») ∧ m = 0 ∧ pt = []) :
+    RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) fp c (fs fn_idx% «main_loop2» + Bt) m
+      fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb) [] (l2Pops D i ++ pt) := by
   have hs := D.slot_lt i hi
   set T : CallRel := fun _ _ _ => True with hT
   have htag : Sig.LxTagsHold (fun j => l2σ rd i nrx X cv tb (D.slot i) (Sig.sTagParam j)) := by
@@ -122,8 +123,8 @@ theorem rawX_stepP (fs : String → ℕ) (cert : String → V → ℕ) {nrx X cv
     exact ((Sig.fallPops_atoms σ' l2Pre_atoms).append (hpops σ' fun _ _ => rfl).1).append
       (Sig.fallPops_atoms σ' l2PostA_atoms)
   obtain ⟨es1, hw1, hc1, hp1⟩ := hF
-  set ct : Ev := if σ' (.n (val% «main_loop2» "s5#2")) = 0 then .skip name% «main_loop2» (.n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound")))
-    else .call name% «main_loop2» (.n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound"))) [] with hct
+  set ct : Ev := if σ' (.n (val% «main_loop2» "s5#2")) = 0 then .skip fn_idx% «main_loop2» (.n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound")))
+    else .call fn_idx% «main_loop2» (.n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound"))) [] with hct
   have hw : walk σ' (fn% «main_loop2»).body = .ret (es1 ++ [.inK (.n (val% «main_loop2» "s5#2")), ct]) [] := by
     rw [l2_body_split, walk_append_fall' _ hw1]
     simp [walk, walk1, Out.seq, Out.pre, l2Call, hct]
@@ -140,7 +141,7 @@ theorem rawX_stepP (fs : String → ℕ) (cert : String → V → ℕ) {nrx X cv
   have htk : decide (σ' (.n (val% «main_loop2» "s5#2")) ≠ 0) = decide (i + 1 < nrx) := by
     rw [e66, guard_taken hnrx (by omega)]
     exact decide_eq_decide.mpr (by omega)
-  have hcalls : calls es = [] ++ [⟨name% «main_loop2», .n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound")), [],
+  have hcalls : calls es = [] ++ [⟨fn_idx% «main_loop2», .n (val% «main_loop2» "s5#4") :: (List.range 55).map fun j => V.n (j + (val% «main_loop2» "bound")), [],
       decide (i + 1 < nrx)⟩] := by
     rw [hes, calls_append', hc1, ← htk, hct]
     by_cases h0 : σ' (.n (val% «main_loop2» "s5#2")) = 0
@@ -187,33 +188,33 @@ theorem rawX_stepP (fs : String → ℕ) (cert : String → V → ℕ) {nrx X cv
     exact ⟨k, hk, Or.inr (Or.inl hr)⟩
 
 /-- **`main_loop2` from the counter `g^i`, placed, with its pops**: iterations `i ..< nrx`' entries in order. -/
-theorem rawX_loopP (fs : String → ℕ) (cert : String → V → ℕ) {nrx X cv tb : ℕ} {Lin : Layout}
+theorem rawX_loopP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
     (hl : LowDef 23 rd) (hL : MemL rd Lin) :
     ∀ i < nrx, ∀ fp c, RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) fp c
-      ((nrx - i) * fs name% «main_loop2» + fs (tailKey name% «main_loop2»)) 0 name% «main_loop2» (l2ArgsAt i nrx X cv tb) []
+      ((nrx - i) * fs fn_idx% «main_loop2» + fs (tailKey fn_idx% «main_loop2»)) 0 fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb) []
       ((List.range' i (nrx - i)).flatMap (l2Pops D)) := by
   suffices key : ∀ t i, i + 1 + t = nrx → ∀ fp c, RelAtInCP coreProgram fs cert rd (RegionL Lin) (RegionL []) fp c
-      ((nrx - i) * fs name% «main_loop2» + fs (tailKey name% «main_loop2»)) 0 name% «main_loop2» (l2ArgsAt i nrx X cv tb) []
+      ((nrx - i) * fs fn_idx% «main_loop2» + fs (tailKey fn_idx% «main_loop2»)) 0 fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb) []
       ((List.range' i (nrx - i)).flatMap (l2Pops D)) from
     fun i hi => key (nrx - i - 1) i (by omega)
   intro t
   induction t with
   | zero =>
     intro i hi fp c
-    have h := rawX_stepP fs cert D hX hnrx hl hL (i := i) (fp := fp) (c := c) (Bt := fs (tailKey name% «main_loop2»))
+    have h := rawX_stepP fs cert D hX hnrx hl hL (i := i) (fp := fp) (c := c) (Bt := fs (tailKey fn_idx% «main_loop2»))
       (m := 0) (pt := []) (by omega) (by rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega))]; exact ⟨rfl, rfl, rfl⟩)
-    rw [show nrx - i = 1 by omega, List.range'_one, List.flatMap_singleton, show 1 * fs name% «main_loop2» + fs (tailKey name% «main_loop2») =
-      fs name% «main_loop2» + fs (tailKey name% «main_loop2») by ring]
+    rw [show nrx - i = 1 by omega, List.range'_one, List.flatMap_singleton, show 1 * fs fn_idx% «main_loop2» + fs (tailKey fn_idx% «main_loop2») =
+      fs fn_idx% «main_loop2» + fs (tailKey fn_idx% «main_loop2») by ring]
     rw [List.append_nil] at h
     exact h
   | succ t ih =>
     intro i hi fp c
     have h := rawX_stepP fs cert D hX hnrx hl hL (i := i) (fp := fp) (c := c) (by omega)
-      (by rw [ite_eq_left_of_eq_true _ _ (eq_true (by omega))]; exact ih (i + 1) (by omega) (fp + fs name% «main_loop2») c)
+      (by rw [ite_eq_left_of_eq_true _ _ (eq_true (by omega))]; exact ih (i + 1) (by omega) (fp + fs fn_idx% «main_loop2») c)
     rw [show nrx - i = nrx - (i + 1) + 1 by omega, List.range'_succ, List.flatMap_cons,
-      show (nrx - (i + 1) + 1) * fs name% «main_loop2» + fs (tailKey name% «main_loop2») =
-        fs name% «main_loop2» + ((nrx - (i + 1)) * fs name% «main_loop2» + fs (tailKey name% «main_loop2»)) by ring]
+      show (nrx - (i + 1) + 1) * fs fn_idx% «main_loop2» + fs (tailKey fn_idx% «main_loop2») =
+        fs fn_idx% «main_loop2» + ((nrx - (i + 1)) * fs fn_idx% «main_loop2» + fs (tailKey fn_idx% «main_loop2»)) by ring]
     exact h
 
 end

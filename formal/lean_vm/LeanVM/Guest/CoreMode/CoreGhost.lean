@@ -170,19 +170,21 @@ theorem honB_setG {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} {gw :
     exact h.tgt es vs (hrw hw)
   · obtain ⟨hz, hnz, hself, hpc, hcond, harm, hsel, hdsel⟩ := h.jc
     refine ⟨hz, hnz, hself, hpc, fun es vs hw c hc ↦ ?_, fun x arms hm od a ha hax k t hk ht ↦ ?_,
-      fun zs x arms ss pre es vs hz hc hb hp ↦ ?_, fun es vs hw x fs args rets hm ↦ ?_⟩
+      fun x arms rest pre es vs hin hb hp ↦ ?_, fun es vs hw x fs args rets hm ↦ ?_⟩
     · have hw' := hrw hw
       rw [hev hw' _ hc c (by simp [Ev.uses])]
       exact hcond es vs hw' c hc
     · rw [hms x arms hm] at hk
       exact harm x arms hm od a ha hax k t hk ht
-    · have hpos : walk (setG σ gw) zs.pos = walk σ zs.pos := walk_congr _ fun v hv ↦ by
+    · obtain ⟨zs, ss, hz, hc, rfl⟩ := hin
+      rw [← Zip.pos_head hc] at hp
+      have hpos : walk (setG σ gw) zs.pos = walk σ zs.pos := walk_congr _ fun v hv ↦ by
         obtain ⟨t, ht, hv⟩ := usesList_mem hv
         exact setG_eq (hs t (zok_stmts hz ht) v hv)
       have hm : Stmt.match_ x arms ∈ stmtsOf Cf.fn.body :=
         zok_stmts hz (by rw [Zip.pos, hc]; exact List.mem_append_left _ List.mem_cons_self)
       rw [hms x arms hm]
-      exact hsel zs x arms ss pre es vs hz hc (hrw hb) (by rw [← hpos]; exact hp)
+      exact hsel x arms _ pre es vs ⟨zs, ss, hz, hc, rfl⟩ (hrw hb) (by rw [← Zip.pos_head hc, ← hpos]; exact hp)
     · rw [hds x fs args rets hm]
       exact hdsel es vs (hrw hw) x fs args rets hm
   · intro es vs hw e he

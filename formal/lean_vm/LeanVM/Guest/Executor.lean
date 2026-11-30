@@ -16,7 +16,7 @@ public import LeanVM.Facts.Guest
 
 `honestAdvice seed s w` is `main`'s frame size and the compiler's hints by pc, as data
 (`Data.adviceMainFrame`, `Data.adviceHints`, `Statement/Data/AdviceHints*.lean`: the text
-`Data.adviceText` that `guest-export` writes, which `tests/LeanVMTests/Guest/AdviceData.lean` checks
+`Data.adviceText` that `guest-export` writes, which `tests/LeanVMTests/Guest/Vc.lean` checks
 against its parse), with the honest witness streams (`Hints.honestStreams`); `honestExecution seed s
 w` runs the guest on the statement's digest with it (`Exec.execute`). The honest streams read the
 bytecode only through its length, `2^23` words. The proofs are about these; `Statement/`'s
@@ -34,7 +34,7 @@ open LeanVM.Prover LeanVM.Prover.Exec
 def bytecodeShape : List K := List.replicate (2 ^ 23) 0
 
 /-- The guest's advice on a node. -/
-def honestAdvice (seed : Digest) (s : NodeStatement) (w : NodeWitness) : Advice :=
+def honestAdvice (seed : Digest256) (s : NodeStatement) (w : NodeWitness) : Advice :=
   ⟨Data.adviceMainFrame, Data.adviceHints, Hints.honestStreams bytecodeShape seed s w⟩
 
 end LeanVM.Guest

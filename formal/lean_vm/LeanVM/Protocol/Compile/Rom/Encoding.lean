@@ -120,7 +120,7 @@ theorem flatMap_kBytes_inj {ws ws' : List K} (hl : ws.length = ws'.length)
   flatMap_inj_of_length kBytes_length kBytes_injective hl h
 
 /-- The input of a Merkle node: two digests. -/
-theorem pairInput_inj {a b a' b' : Digest}
+theorem pairInput_inj {a b a' b' : Digest256}
     (h : digestBytes a ++ digestBytes b = digestBytes a' ++ digestBytes b') : a = a' ∧ b = b' := by
   obtain ⟨h1, h2⟩ := List.append_inj h (by rw [digestBytes_length, digestBytes_length])
   exact ⟨digestBytes_injective h1, digestBytes_injective h2⟩
@@ -128,11 +128,11 @@ theorem pairInput_inj {a b a' b' : Digest}
 /-- The 32 bytes at offset `o` of an input. -/
 def chunkAt (o : ℕ) (x : Bytes) : Bytes := (x.drop o).take 32
 
-theorem chunkAt_zero_append (c : Digest) (b : Bytes) :
+theorem chunkAt_zero_append (c : Digest256) (b : Bytes) :
     chunkAt 0 (digestBytes c ++ b) = digestBytes c := by
   simp [chunkAt, digestBytes_length]
 
-theorem chunkAt_32_append (c c' : Digest) :
+theorem chunkAt_32_append (c c' : Digest256) :
     chunkAt 32 (digestBytes c ++ digestBytes c') = digestBytes c' := by
   simp [chunkAt, digestBytes_length]
 
@@ -278,15 +278,15 @@ theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv 
   rcases htag ps[i] (List.getElem_mem hi) with h | h <;> ext <;> simp [h]
 
 /-- The first four lanes of a state, as a digest (the IV of the seed's input). -/
-def laneDigest (t : KeccakState) : Digest :=
+def laneDigest (t : KeccakState) : Digest256 :=
   #v[Keccak.lane t 0, Keccak.lane t 1, Keccak.lane t 2, Keccak.lane t 3]
 
-theorem laneDigest_seedInput (iv pd : Digest) : laneDigest (seedInput iv pd) = iv := by
+theorem laneDigest_seedInput (iv pd : Digest256) : laneDigest (seedInput iv pd) = iv := by
   ext i hi
   simp only [laneDigest]
   interval_cases i <;> simp [seedInput, lane_ofFn]
 
-theorem capOf_seedInput (iv pd : Digest) : capOf (seedInput iv pd) = 0 := by
+theorem capOf_seedInput (iv pd : Digest256) : capOf (seedInput iv pd) = 0 := by
   funext i
   rw [capOf, seedInput, lane_ofFn _ _ (by omega)]
   simp only [show ¬ (16 + (i : ℕ) < 4) by omega, show ¬ (16 + (i : ℕ) < 8) by omega,
@@ -320,8 +320,8 @@ theorem card_vec (n : ℕ) (inst : Fintype (Vector UInt64 n)) :
   rw [@Fintype.card_congr _ _ inst _ (vecEquiv n), Fintype.card_fun, Fintype.card_fin,
     card_uint64, ← pow_mul]
 
-/-- `|Digest| = 2^256`. -/
-theorem card_digest : Fintype.card Digest = 2 ^ 256 := card_vec 4 _
+/-- `|Digest256| = 2^256`. -/
+theorem card_digest : Fintype.card Digest256 = 2 ^ 256 := card_vec 4 _
 
 /-- `|KState| = 2^1600`. -/
 theorem card_kstate : Fintype.card KeccakState = 2 ^ 1600 :=

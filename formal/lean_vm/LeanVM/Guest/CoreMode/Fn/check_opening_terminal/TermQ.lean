@@ -14,6 +14,8 @@ public import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.B1.VerifySub.SoundOf
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.B1.Terminal.TermFacts
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `TermFront` at the terminal's instances
@@ -47,7 +49,7 @@ public section
 
 /-- **`verify_sub` calls the terminal only at `termArgsV`.** -/
 theorem vs_term_sites :
-    Res.sitesB (fun f args _ ↦ f != name% «check_opening_terminal» || args == termArgsV) VerifySub.vsT = true := by
+    Res.sitesB (fun f args _ ↦ f != fn_idx% «check_opening_terminal» || args == termArgsV) VerifySub.vsT = true := by
   decide +kernel
 
 theorem term_not_loop' : (fn% «check_opening_terminal»).loop = false := by decide +kernel
@@ -93,7 +95,7 @@ theorem termQ_step (hr : r.Ok) :
   have hnI := Da.fn_name_of_find hfI
   rw [hcf, hf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
-  have hvs : fI = name% «verify_sub» := by
+  have hvs : fI = fn_idx% «verify_sub» := by
     rcases hcal with h | ⟨h, hl⟩
     · rw [← hnI, h]
     · exfalso
@@ -115,7 +117,7 @@ theorem termQ_step (hr : r.Ok) :
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (name% «verify_sub», 4, .tab) (by decide) rfl
+  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin⟩ := hQ
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)

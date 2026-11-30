@@ -19,7 +19,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
 
 set_option maxRecDepth 100000 in
 theorem any136c_head : anycHead (coreProgram.getD idx% «child_claim_list_any_loop0» default)
-    name% «child_claim_list_any_loop0» = true := by
+    fn_idx% «child_claim_list_any_loop0» = true := by
   decide +kernel
 
 set_option maxRecDepth 100000 in

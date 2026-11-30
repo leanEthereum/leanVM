@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `shared_selector_tables`, exact
@@ -74,7 +75,7 @@ theorem sst_pathExact : PathExactFn fn% «shared_selector_tables» := by
       hq4, rg, mul_comm]
   exact bitsExp_exact_of_prod (fun j => σ (.n (6 + j))) rfl hb hv
 
-theorem find_sst : coreProgram.find? "shared_selector_tables" = some fn% «shared_selector_tables» :=
+theorem find_sst : coreProgram.find? fn_idx% «shared_selector_tables» = some fn% «shared_selector_tables» :=
   coreProgram_find?_at (j := idx% «shared_selector_tables») rfl
 
 theorem sst_callees_free : ∀ g ∈ Stmt.blockCallees (fn% «shared_selector_tables»).body, ExactFreeG g := by
@@ -85,7 +86,7 @@ theorem sst_callees_free : ∀ g ∈ Stmt.blockCallees (fn% «shared_selector_ta
   exact exactFreeG_of_callee (List.all_eq_true.mp hall g hg)
 
 /-- **`shared_selector_tables` is exact on every valid tree.** -/
-theorem sst_exactOk : ExactOk "shared_selector_tables" :=
+theorem sst_exactOk : ExactOk fn_idx% «shared_selector_tables» :=
   .node find_sst sst_pathExact fun g hg _ => .free (sst_callees_free g hg)
 
 end

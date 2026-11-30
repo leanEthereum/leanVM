@@ -39,7 +39,7 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public noncomputable section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## Bounded callees, entry by entry -/
 
@@ -71,7 +71,7 @@ theorem kidsGBound_le_sum : ∀ (ks : List KidG) (Bs : List ℕ), (∀ k ∈ ks,
 
 /-- **A copy loop, complete within `m * KC` and its frame**: `loop_complete` with its run's words,
 per iteration and its one phantom frame. -/
-theorem loop_completeB {name : String} {fn : Fn} (hf : coreProgram.find? name = some fn)
+theorem loop_completeB {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n 0, .n 1, .n 2, .n 3])
     (hS : name ∈ vkKidS) {KC : ℕ}
     (hT : TotalLeOn coreProgram fs name LoopPre fun a ↦ logG (a.getD 1 0) * KC + fs name)
@@ -116,19 +116,19 @@ namespace VkData
 /-- **The calls' bounds**, in order: `verify_keccak_loop0`, the twelve layers, the committed
 outputs'
 rounds, `verify_keccak_loop1`, the inputs' rounds, their opening's rounds, `verify_keccak_loop2`. -/
-def kidsB (D : VkData) (fs : String → ℕ) (KC KP KR KO KI : ℕ) : List ℕ :=
-  [(D.τ - 4) * KC + fs name% «verify_keccak_loop0»] ++
+def kidsB (D : VkData) (fs : FnId → ℕ) (KC KP KR KO KI : ℕ) : List ℕ :=
+  [(D.τ - 4) * KC + fs fn_idx% «verify_keccak_loop0»] ++
   (List.range 12).map (fun s ↦ layerWords fs (firstOf s) (D.layer s).y KP KR) ++
-  [KO, (D.τ - 4) * KC + fs name% «verify_keccak_loop1», KI, KO,
-      (D.τ - 4) * KC + fs name% «verify_keccak_loop2»]
+  [KO, (D.τ - 4) * KC + fs fn_idx% «verify_keccak_loop1», KI, KO,
+      (D.τ - 4) * KC + fs fn_idx% «verify_keccak_loop2»]
 
 variable {D : VkData}
 
 /-- The bounds' sum. -/
-theorem kidsB_sum (D : VkData) (fs : String → ℕ) (KC KP KR KO KI : ℕ) :
+theorem kidsB_sum (D : VkData) (fs : FnId → ℕ) (KC KP KR KO KI : ℕ) :
     (D.kidsB fs KC KP KR KO KI).sum = 3 * ((D.τ - 4) * KC) +
-      (fs name% «verify_keccak_loop0» + fs name% «verify_keccak_loop1» + fs
-          name% «verify_keccak_loop2») + 2 * KO + KI +
+      (fs fn_idx% «verify_keccak_loop0» + fs fn_idx% «verify_keccak_loop1» + fs
+          fn_idx% «verify_keccak_loop2») + 2 * KO + KI +
       ((List.range 12).map (fun s ↦ layerWords fs (firstOf s) (D.layer s).y KP KR)).sum := by
   simp only [kidsB, List.sum_append, List.sum_cons, List.sum_nil]
   omega
@@ -148,8 +148,8 @@ loop's run and its one phantom frame), the openings' rounds `KO` (`plainName 0`)
 (`plainName 1`). -/
 theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE zvE slE tbE stE : ℕ)
     {KC KP KR KO KI : ℕ}
-    (hC : ∀ name ∈ [name% «verify_keccak_loop0», name% «verify_keccak_loop1»,
-        name% «verify_keccak_loop2»],
+    (hC : ∀ name ∈ [fn_idx% «verify_keccak_loop0», fn_idx% «verify_keccak_loop1»,
+        fn_idx% «verify_keccak_loop2»],
       TotalLeOn coreProgram fs name LoopPre fun a ↦ logG (a.getD 1 0) * KC + fs name)
     (hP : ∀ first < 2, TotalLeOn coreProgram fs (packLoopName first) LoopPre
       fun a ↦ logG (a.getD 1 0) * KP + fs (packLoopName first))
@@ -176,7 +176,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       (hC _ (by simp)) κ
       (L := [(chiE, D.chis), (B, D.c0.point)]) (dw := D.c0.point) (sw := D.chis)
       (m := D.τ - 4) (by omega) hord (db := B) (dj := 0) (sb := chiE) (sj := 4)
-      (by simp) (by simp) (by rw [c0_point_length h]; omega) (by omega)
+      (by simp) (by simp) (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega) (by omega)
       (fun j hj ↦ by rw [zero_add, c0_point_getD h hj]) (by simp) rfl).toFB
   · -- the layers
     have hy := D.layer_y h (k := s) (by omega)
@@ -195,7 +195,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
     simp only [layKid, List.dropLast_concat, List.getLast?_concat, Option.getD_some]
     exact H
   · -- the committed outputs' rounds
-    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length' (L_ok h).2
+    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length (L_ok h).2
     refine (plain_completeB (k0 := 0) (by norm_num) hO κ (L := D.lin curE chiE olE zvE slE tbE)
       (fun h0 ↦ absurd h0 (by decide)) (fun rd hm ↦ oMeaning h hm) (fun j hj ↦ ?_)
       (fun j hj ↦ ?_)).toFB
@@ -213,12 +213,12 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       (hC _ (by simp)) κ
       (L := [(zvE, D.op), (B, D.c0.point)]) (dw := D.op) (sw := D.c0.point) (m := D.τ - 4)
       (by omega) hord (db := zvE) (dj := 4) (sb := B) (sj := 0)
-      (by simp) (by simp) (by rw [op_length h]; omega) (by rw [c0_point_length h]; omega)
+      (by simp) (by simp) (by rw [op_length h]; omega) (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega)
       (fun j hj ↦ ?_) rfl (by simp)).toFB
-    rw [zero_add, c0_point_getD h hj, op_eq, List.take_append_drop,
+    rw [zero_add, c0_point_getD h hj, op_eq,
       List.getD_append _ _ _ _ (by rw [inst_length h]; omega), inst_getD h (by omega)]
   · -- the inputs' rounds
-    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length' (O_ok h).2
+    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length (O_ok h).2
     refine (plain_completeB (k0 := 1) (by norm_num) hI κ (L := D.lin curE chiE olE zvE slE tbE)
       (fun _ ↦ ⟨D.word, by rw [iArgs, hc]; rfl⟩) (fun rd hm ↦ iMeaning h hm) (fun j hj ↦ ?_)
       (fun j hj ↦ ?_)).toFB
@@ -238,7 +238,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       exact inR_entry (ws := D.point) (hlin (by simp))
         (by rw [point_length h]; simp [plainCount] at hj; omega)
   · -- the inputs' opening's rounds
-    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length' (I_ok h).2
+    obtain ⟨a, b, c, d, e, hc⟩ := five_of_length (I_ok h).2
     refine (plain_completeB (k0 := 0) (by norm_num) hO κ (L := D.lin curE chiE olE zvE slE tbE)
       (fun h0 ↦ absurd h0 (by decide)) (fun rd hm ↦ sMeaning h hm) (fun j hj ↦ ?_)
       (fun j hj ↦ ?_)).toFB

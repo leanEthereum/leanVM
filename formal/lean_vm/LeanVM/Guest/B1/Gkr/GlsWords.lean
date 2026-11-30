@@ -19,6 +19,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
 import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.ToMathlib.List
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The radix-four layers' words
@@ -47,32 +48,32 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- `gkr_layer__L{p}_L{o}`'s words at `x_m = g^m`: its frame, its loop's `m` iterations and its
 phantom frame. -/
-def glWB (fs : String → ℕ) (Kg : ℕ → ℕ → ℕ) (p o m : ℕ) : ℕ :=
+def glWB (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) (p o m : ℕ) : ℕ :=
   fs (glName p o) + (fs (glLoopName p o) + m * Kg p o)
 
 /-- The layers `p < r` at `x_m = g^m`. -/
-def glWs (fs : String → ℕ) (Kg : ℕ → ℕ → ℕ) (o m r : ℕ) : ℕ :=
+def glWs (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) (o m r : ℕ) : ℕ :=
   ((List.range r).map fun p ↦ glWB fs Kg p o m).sum
 
 /-- An iteration of `gkr_layers__L{o}`'s loop at `g^c`: its frame and four layers. -/
-def glsIter (fs : String → ℕ) (Kg : ℕ → ℕ → ℕ) (o c : ℕ) : ℕ :=
+def glsIter (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) (o c : ℕ) : ℕ :=
   fs (glcLsLN o) + glWs fs Kg o c 4
 
 /-- `gkr_last_layers__L{r}_L{o}` at `x_m = g^n`. -/
-def glsLast (fs : String → ℕ) (Kg : ℕ → ℕ → ℕ) (o n r : ℕ) : ℕ :=
+def glsLast (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) (o n r : ℕ) : ℕ :=
   fs (glcLastN r o) + glWs fs Kg o n r
 
 /-- `gkr_layers__L{o}` at `g^n`, `g^r`: its frame, its loop's `n` iterations and phantom frame,
 the last layers. -/
-def glsB (fs : String → ℕ) (Kg : ℕ → ℕ → ℕ) (o n r : ℕ) : ℕ :=
+def glsB (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) (o n r : ℕ) : ℕ :=
   fs (glcLsN o) + (Budget.iterSum (glsIter fs Kg o) 0 n + fs (glcLsLN o)) + glsLast fs Kg o n r
 
 /-- The largest of `glsB` over `o < 2`, `n ≤ 3`, `r < 4`. -/
-def glsKL (fs : String → ℕ) (Kg : ℕ → ℕ → ℕ) : ℕ :=
+def glsKL (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) : ℕ :=
   ((List.range 2).flatMap fun o ↦ (List.range 4).flatMap fun n ↦
     (List.range 4).map fun r ↦ glsB fs Kg o n r).foldl max 0
 
-theorem glsB_le_KL (fs : String → ℕ) (Kg : ℕ → ℕ → ℕ) {o n r : ℕ} (ho : o < 2) (hn : n ≤ 3)
+theorem glsB_le_KL (fs : FnId → ℕ) (Kg : ℕ → ℕ → ℕ) {o n r : ℕ} (ho : o < 2) (hn : n ≤ 3)
     (hr : r < 4) : glsB fs Kg o n r ≤ glsKL fs Kg :=
   (List.foldl_max_ge _ 0).2 _ (List.mem_flatMap.2 ⟨o, List.mem_range.2 ho, List.mem_flatMap.2
     ⟨n, List.mem_range.2 (by omega), List.mem_map.2 ⟨r, List.mem_range.2 hr, rfl⟩⟩⟩)
@@ -104,31 +105,31 @@ theorem gw_dispOk {σ : Val} {l : List Stmt} (h : l.all gwNoDisp = true) : ∀ s
 
 /-- **A body's checks**: `b` is `pre ++ [ret vr]`, `pre` flat, allocating nothing, its static calls
 `cs`, each atom of `as` one of its statements. -/
-noncomputable def gwChk (b : List Stmt) (vr : List V) (cs : List (Option V × String × List V × List V))
+noncomputable def gwChk (b : List Stmt) (vr : List V) (cs : List (Option V × FnId × List V × List V))
     (as : List Atom) : Bool :=
-  tbStmtsEqb b (b.dropLast ++ [.ret vr]) && b.dropLast.all Stmt.flat &&
+  stmtsEqb b (b.dropLast ⧺ [.ret vr]) && b.dropLast.all Stmt.flat &&
     (b.dropLast.filterMap Main.Stmt.allocSz).isEmpty &&
     decide (b.dropLast.filterMap Main.Stmt.callS = cs) &&
-    as.all fun a ↦ b.dropLast.any fun t ↦ tbStmtsEqb [t] [.atom a]
+    as.all fun a ↦ b.dropLast.any fun t ↦ stmtsEqb [t] [.atom a]
 
-theorem gwChk_sound {b : List Stmt} {vr : List V} {cs : List (Option V × String × List V × List V)}
+theorem gwChk_sound {b : List Stmt} {vr : List V} {cs : List (Option V × FnId × List V × List V)}
     {as : List Atom} (h : gwChk b vr cs as = true) :
-    b = b.dropLast ++ [.ret vr] ∧ b.dropLast.all Stmt.flat = true ∧
+    b = b.dropLast ⧺ [.ret vr] ∧ b.dropLast.all Stmt.flat = true ∧
       b.dropLast.filterMap Main.Stmt.allocSz = [] ∧ b.dropLast.filterMap Main.Stmt.callS = cs ∧
       ∀ a ∈ as, Stmt.atom a ∈ b.dropLast := by
   simp only [gwChk, Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  refine ⟨tbStmtsEqb_sound h1, h2, h3, h4, fun a ha ↦ ?_⟩
+  refine ⟨stmtsEqb_sound h1, h2, h3, h4, fun a ha ↦ ?_⟩
   obtain ⟨t, ht, he⟩ := List.any_eq_true.mp (List.all_eq_true.mp h5 a ha)
-  have := tbStmtsEqb_sound he
+  have := stmtsEqb_sound he
   simp only [List.cons.injEq, and_true] at this
   rwa [← this]
 
-variable {fs : String → ℕ}
+variable {fs : FnId → ℕ}
 
 /-- A call's bound: its callee's valid trees within `w` when entered, its tail frame within `w`
 when not. -/
-abbrev CallW (fs : String → ℕ) (rd : Reader) (σ : Val) (c : Call) (w : ℕ) : Prop :=
+abbrev CallW (fs : FnId → ℕ) (rd : Reader) (σ : Val) (c : Call) (w : ℕ) : Prop :=
   (c.taken = true → ∀ (t : Tree) (rets : List E), t.name = c.f →
     t.Valid coreProgram rd (c.args.map σ) rets → t.BufsOk coreProgram → t.total fs ≤ w) ∧
   (c.taken = false → fs (tailKey c.f) ≤ w)
@@ -157,8 +158,8 @@ theorem gw_kids_total {rd : Reader} {σ : Val} : ∀ (cs : List Call) (Ws : List
 /-- **A flat node's words**: on a valid node of `f`, whose body is `pre ++ [ret vr]`, `pre` flat
 allocating nothing, its parameters are its arguments, `pre`'s atoms hold, and it allocates its
 frame and its calls' bounds. -/
-theorem gw_node {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) {pre : List Stmt}
-    {vr : List V} (hbody : fn.body = pre ++ [.ret vr]) (hfl : pre.all Stmt.flat = true)
+theorem gw_node {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {pre : List Stmt}
+    {vr : List V} (hbody : fn.body = pre ⧺ [.ret vr]) (hfl : pre.all Stmt.flat = true)
     (hal : pre.filterMap Main.Stmt.allocSz = []) {rd : Reader} {σ : Val} {bufs : List ℕ}
     {ks : List Tree} {args rets : List E}
     (hv : (Memory.Tree.node f σ bufs ks).Valid coreProgram rd args rets)
@@ -239,7 +240,7 @@ theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
   have e1 := hat _ a1
   have e2 := hat _ a2
   have e3 := hat _ a3
-  simp only [Atom.Holds, tb_word_one] at e1 e2 e3
+  simp only [Atom.Holds, word_one] at e1 e2 e3
   have h3' : σ (.n (valf% «gkr_layer» "x_m")) = gen ^ m := by
     rw [← hpar, hps] at h3
     exact h3
@@ -266,7 +267,7 @@ theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
 /-! ## `gkr_last_layers__L{r}_L{o}` and `gkr_layers__L{o}`'s loop -/
 
 /-- The layer calls `p < r` of `glcChain o hd x0 c0 r`. -/
-def glcCalls (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List (Option V × String × List V × List V) :=
+def glcCalls (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List (Option V × FnId × List V × List V) :=
   (List.range r).map fun p ↦ (none, glName p o, hd ++ [.n (glcXj x0 c0 p), .n 5, .n 6, .n 7, .n 8], [])
 
 /-- `gkr_last_layers__L{r}_L{o}`'s checks. -/
@@ -361,7 +362,7 @@ theorem glsl_total {Kg : ℕ → ℕ → ℕ}
   have e19 := hat _ a19
   have e20 := hat _ a20
   have e21 := hat _ a21
-  simp only [Atom.Holds, tb_word_gen] at e17 e18 e19 e20 e21
+  simp only [Atom.Holds, word_gen] at e17 e18 e19 e20 e21
   have h0' : σ (.n (valf% «gkr_layers» «_loop0» "x_m")) = gen ^ c := by rw [← hpar, hps] at h0; exact h0
   have h1' : σ (.n (valf% «gkr_layers» «_loop0» "bound")) = gen ^ n := by rw [← hpar, hps] at h1; exact h1
   have e21' : σ (.n (valf% «gkr_layers» «_loop0» "s6#4")) = gen ^ (c + 1) := by rw [e21, e20, h0', pow_succ]
@@ -383,7 +384,7 @@ theorem glsl_total {Kg : ℕ → ℕ → ℕ}
 /-! ## `gkr_layers__L{o}` -/
 
 /-- `gkr_layers__L{o}`'s statements before its `ret`. -/
-theorem gls_split (o : ℕ) : glcLsBody o = (glcLsBody o).dropLast ++ [.ret [.n (valf% «gkr_layers» "s3#0")]] := rfl
+theorem gls_split (o : ℕ) : glcLsBody o = (glcLsBody o).dropLast ⧺ [.ret [.n (valf% «gkr_layers» "s3#0")]] := rfl
 
 theorem gls_flat : ∀ o < 2, (glcLsBody o).dropLast.all Stmt.flat = true := by decide +kernel
 
@@ -391,7 +392,7 @@ theorem gls_alloc (o : ℕ) : (glcLsBody o).dropLast.filterMap Main.Stmt.allocSz
 
 theorem gls_calls (o : ℕ) (σ : Val) : flatCalls (glcLsBody o).dropLast σ =
     [⟨glcLsLN o, [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")], [], decide (σ (.n (valf% «gkr_layers» "s0#1")) ≠ 0)⟩,
-      ⟨[glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD (logG (σ (.n (valf% «gkr_layers» "rem_g")))) "",
+      ⟨[glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD (logG (σ (.n (valf% «gkr_layers» "rem_g")))) 0,
         [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")], [.n (valf% «gkr_layers» "done")], true⟩] := rfl
 
 /-- **`gkr_layers__L{o}` within `glsKL` at `n_four = g^n`, `n ≤ 3`, and `rem_g = g^r`, `r < 4`.** -/
@@ -434,9 +435,9 @@ theorem gls_totalLeOn {Kg : ℕ → ℕ → ℕ}
   have e9 := hat (.const (.n (valf% «gkr_layers» "s0#0")) (word 1 0)) (by rw [e]; simp)
   have e10 := hat (.add (.n (valf% «gkr_layers» "s0#1")) (.n (valf% «gkr_layers» "s0#0")) (.n (valf% «gkr_layers» "n_four"))) (by rw [e]; simp)
   have e11 := hat (.const (.n (valf% «gkr_layers» "s0#2")) (word 1 0)) (by rw [e]; simp)
-  simp only [Atom.Holds, tb_word_one] at e9 e10 e11
+  simp only [Atom.Holds, word_one] at e9 e10 e11
   have hlog : logG (σ (.n (valf% «gkr_layers» "rem_g"))) = r := by rw [h4', gen_pow_eq_ofK, logG_spec (by omega)]
-  have hlast : [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD r "" = glcLastN r o := by
+  have hlast : [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD r 0 = glcLastN r o := by
     interval_cases r <;> rfl
   have hB : fs (glcLsN o) + [Budget.iterSum (glsIter fs Kg o) 0 n + fs (glcLsLN o),
       glsLast fs Kg o n r].sum ≤ glsKL fs Kg := by
@@ -457,7 +458,7 @@ theorem gls_totalLeOn {Kg : ℕ → ℕ → ℕ}
       (by simp [e11]) (by simp [h3']) htv htb
   · have htn' : t'.name = glcLastN r o := by
       rw [htn]
-      show [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD (logG (σ (.n (valf% «gkr_layers» "rem_g")))) "" = _
+      show [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD (logG (σ (.n (valf% «gkr_layers» "rem_g")))) 0 = _
       rw [hlog, hlast]
     exact glLast_totalLeOn htk hK hr ho (by omega) rd t' _ rets' htn' (by simp [h3']) htv htb
 

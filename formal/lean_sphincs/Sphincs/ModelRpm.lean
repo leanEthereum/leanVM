@@ -1,6 +1,6 @@
 module
 
-public import FORS.CrateStatic
+public import FORS.LazyRun.PreparedEncodings
 public import Common.StaticSwap
 public import Sphincs.Model
 
@@ -66,7 +66,7 @@ noncomputable def crateScheme :
   win := modelScheme.win
 
 /-- **The crate's signer for the model's**: the same public key and signatures on every answer
-function (`FORS/CrateStatic.lean`). -/
+function (`LazyRun/PreparedEncodings.lean`). -/
 noncomputable def staticSwap : StaticSwap modelScheme crateScheme where
   keep := id
   sample_eq := rfl

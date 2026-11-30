@@ -324,7 +324,7 @@ theorem CRes.holds_congr {σ σ' : Val} : ∀ {r : CRes}, (∀ k ∈ r.vals, σ'
 /-! ## The ghost family -/
 
 /-- A ghost family specialization's `(k, ent, gap, stride, limit, links)` (`FnReg.mlLoops`). -/
-def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.name
+def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.id
 
 /-- **A ghost family specialization's read of claim `jj`'s entry in its caller's table** (`ml`): the cell
 `[ent]·Π_{i ≤ jj}[gap + stride·i]^4·g^(4jj+d)`, `jj < k`, a cell of the run `[ghost₀]·g^(4j+d)`, `j` below the
@@ -340,10 +340,10 @@ def mlSub (fn : Fn) : CRes → Bool
 /-- **The loops reading the proof stream past a cursor** (`st`): `(name, D, v, S)`, a loop whose caller's cell `D`
 holds the stream, whose body loads the cursor `v`, reading at most `S` words past it an iteration; each its function's
 own (`FnReg.stLoops`). -/
-def stLoops : List (String × ℕ × ℕ × ℕ) := FnReg.stLoops
+def stLoops : List (FnId × ℕ × ℕ × ℕ) := FnReg.stLoops
 
 /-- A stream-cursor loop's `(D, v, S)`. -/
-def stK (fn : Fn) : Option (ℕ × ℕ × ℕ) := stLoops.lookup fn.name
+def stK (fn : Fn) : Option (ℕ × ℕ × ℕ) := stLoops.lookup fn.id
 
 /-- **A read past a stream cursor** (`st`): the cell `[v]·g^c`, `c < S`, a cell of the run `[ghost₀]·[0, 8192)` (its
 ghost the caller's stream). -/
@@ -362,7 +362,7 @@ def stGl (Cf : CFun) : Bool :=
 
 /-- **The frame loops over a caller's table** (`cm`): their `(m, ent, gap, stride, cells)`, `m` claims a frame, the
 caller's cells linked (`FnReg.cmLoops`). -/
-def cmK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × List ℕ) := FnReg.cmLoops.lookup fn.name
+def cmK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × List ℕ) := FnReg.cmLoops.lookup fn.id
 
 /-- **A frame loop's read of claim `jj`'s entry in its caller's table** (`cm`): the cell
 `[ent]·Π_{i ≤ jj}[gap + stride·i]^4·g^(4jj+d)`, `jj < m`, a cell of the run `[ghost₀]·g^(4j+d)`, `j` below the
@@ -400,7 +400,7 @@ def loadAt (as : List Atom) (x p : V) (k : ℕ) : Bool :=
 /-- **The exponent fact of a value** (`Res.expFacts`): `x` a listed parameter of `fn` (offset `none`), or the word a
 top-level `load` reads at a listed parameter's `[p]·g^k` (offset `some k`); the fact's bound. -/
 noncomputable def expQ1 (fn : Fn) (x : V) : Option ℕ :=
-  Res.expFacts.findSome? fun c ↦ if c.1 == fn.name then
+  Res.expFacts.findSome? fun c ↦ if c.1 == fn.id then
     match fn.params[c.2.1]?, c.2.2.1 with
     | some p, none => if p = x then some c.2.2.2 else none
     | some p, some k => if loadAt (Res.topAtoms fn.body) x p k then some c.2.2.2 else none
@@ -409,7 +409,7 @@ noncomputable def expQ1 (fn : Fn) (x : V) : Option ℕ :=
 
 /-- **The exponent fact of a listed value** (`FnReg.expVals`, each its function's own): its bound. -/
 def expVal (fn : Fn) (x : V) : Option ℕ :=
-  FnReg.expVals.findSome? fun c ↦ bif c.1 == fn.name && decide (x = V.n c.2.1) then some c.2.2 else none
+  FnReg.expVals.findSome? fun c ↦ bif c.1 == fn.id && decide (x = V.n c.2.1) then some c.2.2 else none
 
 /-- **The exponent fact of a value**: `expQ1`, or a listed value's (`expVal`). -/
 noncomputable def expQ0 (fn : Fn) (x : V) : Option ℕ :=
@@ -434,7 +434,7 @@ noncomputable def expQB (fn : Fn) (x : V) : Option ℕ :=
 /-- **A dimension fact's pair** (`Res.dimFacts`): `x` the word a top-level `load` reads at the base parameter's
 `[kb]·g^j`, `p` the bound parameter, `(j, c)` one of the pairs, `t < c + u`, `u < 2^33`. -/
 noncomputable def dimLt (fn : Fn) (x : V) (t : ℕ) (p : V) (u : ℕ) : Bool :=
-  decide (u < 2 ^ 33) && Res.dimFacts.any fun c ↦ c.1 == fn.name &&
+  decide (u < 2 ^ 33) && Res.dimFacts.any fun c ↦ c.1 == fn.id &&
     match fn.params[c.2.1]?, fn.params[c.2.2.1]? with
     | some kb, some gb => decide (gb = p) &&
         c.2.2.2.any fun q ↦ loadAt (Res.topAtoms fn.body) x kb q.1 && decide (t < q.2 + u)

@@ -18,6 +18,7 @@ import glob
 import json
 import pickle
 import hashlib
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAL = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
@@ -88,9 +89,10 @@ def _digest(rec):
             with open(rec[1], 'rb') as fh:
                 h.update(fh.read())
         elif rec[0] == 'd':
-            h.update('\0'.join(sorted(os.listdir(rec[1]))).encode() if os.path.isdir(rec[1]) else b'none')
+            h.update('\0'.join(sorted(n for n in os.listdir(rec[1]) if not LATE.search(os.path.join(rec[1], n))))
+                     .encode() if os.path.isdir(rec[1]) else b'none')
         else:
-            h.update('\0'.join(sorted(glob.glob(rec[1], recursive=rec[2]))).encode())
+            h.update('\0'.join(sorted(p for p in glob.glob(rec[1], recursive=rec[2]) if not LATE.search(p))).encode())
     except OSError:
         return 'error'
     return h.hexdigest()
@@ -121,13 +123,20 @@ def _relevant(rec):
                 p.endswith('.pyc') or 'site-packages' in p or '/lib/python' in p)
 
 
+# What guest-cert writes into `Pack/` after its first set, while the core route's generators run (regen-guest.sh's part
+# `cert_local`): the verified emitter's modules (`scripts/emit/packs.py`) and the local checks off it
+# (`GuestCert.localFamily`). No computation reads them, nor the core IR's parse (`coreir._inputs`), and a listing (a
+# directory's, a glob's) leaves them out; were they inputs, writing them would make every one stale.
+LATE = re.compile(r'/Pack/(Cols(/.*)?|[^/]+/(Emit\w*|Local|Layout|Cplc\w*)\.lean)$')
+
+
 def _fixed():
-    """The inputs every computation has: the scripts and the guest's exported data (`Pack/`, `Data/`, the statement's;
-    the core IR's parse, `coreir.py`, is keyed by the digest of what it reads)."""
+    """The inputs every computation has: the scripts and the guest's exported data (`Pack/` but `LATE`, `Data/`, the
+    statement's; the core IR's parse, `coreir.py`, is keyed by the digest of what it reads)."""
     lv = os.path.join(FORMAL, 'lean_vm')
     pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'LeanVM', 'Guest', 'Pack', '**', '*.lean'),
             os.path.join(lv, 'LeanVM', 'Guest', 'Data', '**', '*.lean'), os.path.join(FORMAL, 'Statement', 'Data', '*.lean')]
-    recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True))]
+    recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True)) if not LATE.search(p)]
     return recs + [('g', pat, True) for pat in pats]
 
 

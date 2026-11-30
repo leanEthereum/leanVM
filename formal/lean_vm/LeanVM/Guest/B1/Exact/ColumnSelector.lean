@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Terminal.SelComplete
 public import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«column_selector__L»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `column_selector`, exact
@@ -28,7 +29,7 @@ open LeanVM.Guest.Memory
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- `column_selector__L{κ}`'s computed hint: the digits of its offset's exponent. -/
 def csHintA (κ : ℕ) : Atom :=
@@ -37,11 +38,11 @@ def csHintA (κ : ℕ) : Atom :=
 
 theorem cs_sites_all : (List.range 31).all (fun κ => Stmt.blockNextOk
     (fun a => isComputed a && !decide (a ∈ [csHintA κ])) pinsInverse
-    (Tables.csPre κ ++ [.ret [.n (Tables.csRet κ)]])) = true := by
+    (Tables.csPre κ ⧺ [.ret [.n (Tables.csRet κ)]])) = true := by
   decide +kernel
 
 theorem cs_sites {κ : ℕ} (hκ : κ < 31) : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [csHintA κ]))
-    pinsInverse (Tables.csPre κ ++ [.ret [.n (Tables.csRet κ)]]) = true :=
+    pinsInverse (Tables.csPre κ ⧺ [.ret [.n (Tables.csRet κ)]]) = true :=
   List.all_eq_true.mp cs_sites_all κ (List.mem_range.mpr hκ)
 
 /-- **The digits hint is exact** at the honest valuation. -/
@@ -63,16 +64,16 @@ theorem csHint_exact {κ o : ℕ} (hκ : κ < 31) (ho : o < 2 ^ 32) {se sg : E} 
 theorem cs_completeAtDTBRH (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
-    CompleteAtDTBR fs cert k (Tables.lName "column_selector" κ) (csLin ept ept1 ese bg p p1)
+    CompleteAtDTBR fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)
       [gen ^ o, ofK (addressOfIndex ese), ofK (addressOfIndex bg)]
       (Returns [Tables.bitsEq ((List.range (32 - κ)).map fun i ↦ o.testBit (κ + i)) (p.drop κ)
         (p1.drop κ)])
-      (fun rd ↦ Budget.NodeHonest coreProgram (Tables.lName "column_selector" κ)
+      (fun rd ↦ Budget.NodeHonest coreProgram (Tables.lName columnSelectorS κ)
         (fun σ ↦ σ = fun x ↦ Tables.cskVal κ o (ofK (addressOfIndex ese)) (ofK (addressOfIndex bg)) p p1 rd x.idx)
-        (flatCalls (Tables.csPre κ)) (fun _ ↦ []) []) (fs (Tables.lName "column_selector" κ)) := by
+        (flatCalls (Tables.csPre κ)) (fun _ ↦ []) []) (fs (Tables.lName columnSelectorS κ)) := by
   obtain ⟨fn, hf, hp, hb⟩ := Tables.csFound hκ
   obtain ⟨hat, hfl, hnl, haddr, halloc, hld, hloop⟩ := Tables.cs_body hκ
-  set f := Tables.lName "column_selector" κ
+  set f := Tables.lName columnSelectorS κ
   set sel := Tables.bitsEq ((List.range (32 - κ)).map fun i ↦ o.testBit (κ + i)) (p.drop κ)
     (p1.drop κ)
   refine (completeAt_flatOutDTBR (fs := fs) (cert := cert) hf hloop k (csLin ept ept1 ese bg p p1) _
@@ -151,10 +152,10 @@ theorem cs_completeAtDTBRH (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {
 theorem cs_completeAtDTBRE (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
-    CompleteAtDTBR fs cert k (Tables.lName "column_selector" κ) (csLin ept ept1 ese bg p p1)
+    CompleteAtDTBR fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)
       [gen ^ o, ofK (addressOfIndex ese), ofK (addressOfIndex bg)]
       (Returns [Tables.bitsEq ((List.range (32 - κ)).map fun i ↦ o.testBit (κ + i)) (p.drop κ)
-        (p1.drop κ)]) (fun rd t ↦ t.Every (ExactAt coreProgram rd)) (fs (Tables.lName "column_selector" κ)) := by
+        (p1.drop κ)]) (fun rd t ↦ t.Every (ExactAt coreProgram rd)) (fs (Tables.lName columnSelectorS κ)) := by
   refine (cs_completeAtDTBRH (fs := fs) (cert := cert) (ept := ept) (ept1 := ept1) k hk hκ ho hd hl hl1).monoV
     le_rfl fun rd t rets hv hT => ?_
   obtain ⟨σ, ks, rfl, hQ, hc, hlen, hTk⟩ := hT

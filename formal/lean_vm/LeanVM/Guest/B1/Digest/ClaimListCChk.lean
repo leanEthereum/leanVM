@@ -14,6 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_digest»
 import LeanVM.Guest.Data.ValNames.«claim_list_chain»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `claim_list_digest`, evaluated
@@ -72,7 +73,7 @@ def clcOk (k : ℕ) (f : Fn) : Bool :=
 /-- **A frame loop of `m` claims, evaluated** (`grpOk`'s loop): in order, its atoms `loopAtoms`, its
 stores the next state's cells at `.n 9` from offset `13`, its other side conditions the loads of the
 state and the cells (`.n c0 …` through `.n ep`), its offsets and pointers products of pure atoms. -/
-def grpcOk (fn : Fn) (f : String) (m c0 st0 ep : ℕ) : Bool :=
+noncomputable def grpcOk (fn : Fn) (f : FnId) (m c0 st0 ep : ℕ) : Bool :=
   let A := loopAtoms fn
   let S := storesOf 4 fn.body
   let F := A.filter fun a => decide (a ∉ S)
@@ -92,13 +93,13 @@ def clTail : List Stmt := [.atom (.touch (.n (val% «claim_list_digest» "s2#0")
 
 /-- The empty list's run, evaluated. -/
 noncomputable def clZEval : List Stmt :=
-  clHead ++ cl23Zero ++ fillH ((chk 2 (clHead ++ cl23Zero)).getD 0) (val% «claim_list_digest» "s2#0") ++ clTail
+  clHead ⧺ cl23Zero ⧺ fillH ((chk 2 (clHead ++ cl23Zero)).getD 0) (val% «claim_list_digest» "s2#0") ⧺ clTail
 
 /-- `list_split`'s call in `claim_list_digest`. -/
-def clSplitS : Stmt := .call "list_split" [.n (val% «claim_list_digest» "n_g")] [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
+def clSplitS : Stmt := .call fn_idx% «list_split» [.n (val% «claim_list_digest» "n_g")] [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
 
 /-- `claim_list_chain`'s call in `claim_list_digest`. -/
-def clChainS : Stmt := .call "claim_list_chain" [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
+def clChainS : Stmt := .call fn_idx% «claim_list_chain» [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")]
   [.n (val% «claim_list_digest» "d0"), .n (val% «claim_list_digest» "d1")]
 
 /-- **`claim_list_digest`'s branches**: the nonempty one `list_split` then `claim_list_chain`, its digest copied; the
@@ -109,13 +110,13 @@ noncomputable def clBrOk : Bool :=
   (atomsIn clZEval).all (fun a => !needsSide a || atomEqb a (.touch (.n (val% «claim_list_digest» "s2#0")) (.n (val% «claim_list_digest» "n_g")))) && cl23Zero.all isAtomS
 
 /-- The big frames' loop call. -/
-def clBigS : Stmt := .callIf (.n (val% «claim_list_chain» "s2#1")) name% «claim_list_chain_loop0» [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")]
+def clBigS : Stmt := .callIf (.n (val% «claim_list_chain» "s2#1")) fn_idx% «claim_list_chain_loop0» [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")]
 
 /-- The groups' loop call. -/
-def clGrpS : Stmt := .callIf (.n (val% «claim_list_chain» "s5#1")) name% «claim_list_chain_loop1» [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")]
+def clGrpS : Stmt := .callIf (.n (val% «claim_list_chain» "s5#1")) fn_idx% «claim_list_chain_loop1» [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")]
 
 /-- `claim_list_tail` on the rest. -/
-def clDispS : Stmt := .call "claim_list_tail" [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")]
+def clDispS : Stmt := .call fn_idx% «claim_list_tail» [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")]
 
 /-- **`claim_list_chain`, evaluated**: in order, its stores the zero state's, its other side conditions its checks of
 `bigs`, `groups`, `rest`, `n_g` (`DEREF`s) and of `list_split`'s identity. -/
@@ -141,7 +142,7 @@ theorem chain_ok : chainOk = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem grpc_ok : grpcOk (coreProgram.getD idx% «claim_list_chain_loop1» default)
-    name% «claim_list_chain_loop1» 17 18 86 17 = true := by
+    fn_idx% «claim_list_chain_loop1» 17 18 86 17 = true := by
   decide +kernel
 
 set_option maxRecDepth 100000 in

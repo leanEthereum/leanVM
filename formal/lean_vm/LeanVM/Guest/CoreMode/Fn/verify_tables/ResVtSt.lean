@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' index
@@ -27,12 +28,12 @@ open LeanVM.Prover.Exec
 
 public section
 
-theorem vt_idx : idxOf name% «verify_tables» = some (fn_idx% «verify_tables») := by
+theorem vt_idx : idxOf fn_idx% «verify_tables» = some (fn_idx% «verify_tables») := by
   decide +kernel
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

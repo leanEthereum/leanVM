@@ -96,7 +96,7 @@ def keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
 
 /-- **`verify_execution` on the claim list.** -/
 def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
-    (publicInput : Digest) : VerifierProgram Unit := do
+    (publicInput : Digest256) : VerifierProgram Unit := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   commitStack layout.stackLog logInverseRate
   let ood ← readOod layout.stackLog
@@ -227,7 +227,7 @@ theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 158) {c : 
 
 theorem buildLayout_ok {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ} {layout : Layout}
     (h : buildLayout bytecode logMemory tableRows = some layout) : LayoutOk layout := by
-  unfold buildLayout at h
+  unfold buildLayout minLogMem maxLogMem at h
   split at h
   · cases h
   · split_ifs at h with hc
@@ -429,7 +429,7 @@ theorem tablePhaseClaims_eq (layout : Layout) (bus : BusResult) :
 
 /-! ## The public input and the Keccak reduction -/
 
-theorem allRet_publicInputPhase (layout : Layout) (publicInput : Digest) :
+theorem allRet_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     AllRet (publicInputPhase layout publicInput)
       fun claims ↦ ∀ c ∈ claims, c.column ∈ [memory0, memory1] := by
   rw [publicInputPhase_eq]
@@ -609,7 +609,7 @@ end Claims
 open Claims in
 /-- **The two forms are one program.** -/
 theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
-    (publicInput : Digest) :
+    (publicInput : Digest256) :
     verifyExecution ev bytecode publicInput = verifyExecutionClaims ev bytecode publicInput := by
   unfold verifyExecution verifyExecutionClaims
   simp only [VerifierProgram.bind_eq]
@@ -645,7 +645,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
 
 
 /-- The verifier program on the claim-list form. -/
-theorem leanVmProgram_eq (bytecode : List K) (publicInput : Digest) :
+theorem leanVmProgram_eq (bytecode : List K) (publicInput : Digest256) :
     leanVmVerifierProgram bytecode publicInput =
       (verifyExecutionClaims computedBytecodeValue bytecode publicInput).bind fun _ ↦
           VerifierProgram.ret true := by
@@ -654,7 +654,7 @@ theorem leanVmProgram_eq (bytecode : List K) (publicInput : Digest) :
   rfl
 
 /-- The deferring verifier program on the claim-list form. -/
-theorem deferredProgram_eq (c : BytecodeClaim) (bytecode : List K) (publicInput : Digest) :
+theorem deferredProgram_eq (c : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
     deferringVerifierProgram c bytecode publicInput =
       (verifyExecutionClaims (claimedBytecodeValue c) bytecode publicInput).bind fun _ ↦
           VerifierProgram.ret true := by

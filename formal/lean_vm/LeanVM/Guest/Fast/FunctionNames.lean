@@ -1,30 +1,23 @@
 module
 
-public import LeanVM.Guest.NameIndex
-public import LeanVM.Guest.CoreRef
-import Mathlib.Data.List.GetD
+public import LeanVM.Guest.CoreIds
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The functions the decoder reads frames of, numbered
 
 The decoder reads the witness off the frames of the functions that checked it, through a frame
-map keyed by the function's name (`FrameMap`, `B1/Main/Frames.lean`). Its readers, made programs
-of the cost machine, key it by a number instead (`NFrames`): **the function's index**, one past
-its position in `coreProgram` (`main` is `1`), the index `certOf` and the replayed frame map's
-entry table (`Located/ReplayFast.lean`) use, `nameIndex f` for the function named `f` (`nFns` for
-no function, `Guest/NameIndex.lean`).
+map keyed by the function's index (`FrameMap`, `B1/Main/FramesP.lean`), one past its position in
+`coreProgram` (`main` is `1`), the index `certOf` and the replayed frame map's entry table
+(`Located/ReplayFast.lean`) use. Its readers, compiled to the cost machine, read a frame map
+keyed by index too (`NFrames`), but through `canonIndex`: `j` on the indices, `main`'s off them.
 
-* `decoderFunctionName j`: the name of function `j` (`main`'s off the indices `1 ..< nFns`);
-* `nameIndex_decoderFunctionName`: the index of function `j`'s name is `canonIndex j` (`j` on the
-  indices, `1` off them), so a frame map keyed by name `V` and one keyed by index agree when the
-  latter is `V` re-keyed (`fun j ↦ V (decoderFunctionName j)`) and reads its index through
-  `canonIndex`;
-* the readers, their compiled forms (`Cost/Decoder/`) and their costs (`Cost/Bounds/Guest/`) name
+* the readers, their compiled forms (`Ram/Decoder/`) and their prices (`Ram/Price/Decoder/`) name
   a function by its stable name, `fn_idx% s` (`Guest/CoreRef.lean`), which elaborates to its index
-  as a numeral, never by the number itself; `name_*` (`main`'s callees whose witness is read,
-  `da_verify`'s callees) and `openStackedIdx m` (`open_stacked`'s specializations) likewise; the
-  `opening_queries` specializations and their loop helpers are the table `osCallsTab`'s
-  (`Fast/WhirTablesCheck.lean`).
+  as a numeral, never by the number itself; `canon_*` (`main`'s callees whose witness is read,
+  `da_verify`'s callees) say `canonIndex` keeps them, and `openStackedIdx m` names
+  `open_stacked`'s specializations; the `opening_queries` specializations and their loop helpers
+  are the table `osCallsTab`'s (`Fast/WhirTablesCheck.lean`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -39,52 +32,29 @@ abbrev NFrames : Type := ℕ → List E → List E → Val
 /-- Whether `j` is a function's index. -/
 def isFunctionIndex (j : ℕ) : Bool := 1 ≤ j && j ≤ core_count%
 
-/-- **The name of function `j`** (`main`'s off the indices). -/
-noncomputable def decoderFunctionName (j : ℕ) : String :=
-  if isFunctionIndex j then (coreProgram.getD (j - 1) default).name else "main"
-
 /-- The index a frame map keyed by index reads for `j`: `j` itself, `main`'s off the indices. -/
 def canonIndex (j : ℕ) : ℕ := if isFunctionIndex j then j else 1
 
-theorem nameIndex_main : nameIndex "main" = 1 := by
-  unfold nameIndex
-  rw [show "main" = (coreProgram[0]'(by rw [coreProgram_length]; omega)).name by decide +kernel,
-    findIdx_name_of_nodup coreProgram_names_nodup]
-
-/-- **The index of function `j`'s name.** -/
-theorem nameIndex_decoderFunctionName (j : ℕ) :
-    nameIndex (decoderFunctionName j) = canonIndex j := by
-  unfold decoderFunctionName canonIndex
-  split
-  · rename_i h
-    simp only [isFunctionIndex, Bool.and_eq_true, decide_eq_true_eq] at h
-    have hl : j - 1 < coreProgram.length := by rw [coreProgram_length]; omega
-    unfold nameIndex
-    rw [List.getD_eq_getElem _ _ hl, findIdx_name_of_nodup coreProgram_names_nodup hl]
-    omega
-  · exact nameIndex_main
-
 /-! ## The functions the readers name -/
 
-theorem name_verify_sub : decoderFunctionName (fn_idx% verify_sub) = name% verify_sub := by
+theorem canon_verify_sub : canonIndex (fn_idx% verify_sub) = fn_idx% verify_sub := by decide +kernel
+theorem canon_xmss : canonIndex (fn_idx% main_loop2) = fn_idx% main_loop2 := by decide +kernel
+theorem canon_sp_wots : canonIndex (fn_idx% sp_wots) = fn_idx% sp_wots := by decide +kernel
+theorem canon_verify_sig_lean_sphincs :
+    canonIndex (fn_idx% verify_sig_lean_sphincs) = fn_idx% verify_sig_lean_sphincs := by
   decide +kernel
-theorem name_xmss : decoderFunctionName (fn_idx% main_loop2) = name% main_loop2 := by decide +kernel
-theorem name_sp_wots : decoderFunctionName (fn_idx% sp_wots) = name% sp_wots := by decide +kernel
-theorem name_verify_sig_lean_sphincs :
-    decoderFunctionName (fn_idx% verify_sig_lean_sphincs) = name% verify_sig_lean_sphincs := by
+theorem canon_da_verify : canonIndex (fn_idx% da_verify) = fn_idx% da_verify := by decide +kernel
+theorem canon_da_verify_blob : canonIndex (fn_idx% da_verify_blob) = fn_idx% da_verify_blob := by
   decide +kernel
-theorem name_da_verify : decoderFunctionName (fn_idx% da_verify) = name% da_verify := by
+theorem canon_da_verify_loop0 : canonIndex (fn_idx% da_verify_loop0) = fn_idx% da_verify_loop0 := by
   decide +kernel
-theorem name_da_verify_blob :
-    decoderFunctionName (fn_idx% da_verify_blob) = name% da_verify_blob := by decide +kernel
-theorem name_da_verify_loop0 :
-    decoderFunctionName (fn_idx% da_verify_loop0) = name% da_verify_loop0 := by decide +kernel
-theorem name_da_verify_cell : decoderFunctionName (fn_idx% da_verify_cell) = name% da_verify_cell := by
+theorem canon_da_verify_cell : canonIndex (fn_idx% da_verify_cell) = fn_idx% da_verify_cell := by
   decide +kernel
-theorem name_aggregate_claims :
-    decoderFunctionName (fn_idx% aggregate_claims) = name% aggregate_claims := by decide +kernel
-theorem name_da_blob_loop :
-    decoderFunctionName (fn_idx% da_verify_blob_loop0) = name% da_verify_blob_loop0 := by
+theorem canon_aggregate_claims :
+    canonIndex (fn_idx% aggregate_claims) = fn_idx% aggregate_claims := by
+  decide +kernel
+theorem canon_da_blob_loop :
+    canonIndex (fn_idx% da_verify_blob_loop0) = fn_idx% da_verify_blob_loop0 := by
   decide +kernel
 
 /-- `open_stacked__L{m}` is function `fn_idx% open_stacked__L0 + m`. -/

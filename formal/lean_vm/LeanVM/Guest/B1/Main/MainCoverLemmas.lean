@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Reading `main`'s honest words
@@ -49,7 +50,7 @@ theorem idxOf_slot {α : Type} [BEq α] [LawfulBEq α] (D R : List α) (Cs : Lis
     (slotsOf (coveragePlan D R Cs)).idxOf (slotsOf (coveragePlan D R Cs))[k] = k :=
   (plan_nodup D R Cs).idxOf_getElem k hk
 
-variable (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 theorem hMarkX_raw {k : ℕ} (hk : k < (hRawX s w).length) : hMarkX s w k = k := by
   simp [hMarkX, hk]
@@ -151,17 +152,17 @@ theorem length_flatMap_of {α β : Type} {f : α → List β} {w : ℕ} : ∀ (l
 
 /-! ## On `main`'s honest words -/
 
-variable (fs : String → ℕ) (fp : ℕ)
+variable (fs : FnId → ℕ) (fp : ℕ)
 
 /-- `main`'s buffer `i`'s first word. -/
-abbrev hPos (i : ℕ) : ℕ := (mPos (hData seed s w) (fp + fs "main")).getD i 0
+abbrev hPos (i : ℕ) : ℕ := (mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0
 
 theorem hOwn_length : (hOwn seed s w).length = 10 := rfl
 
 theorem hOwn_mem {i : ℕ} (hi : i < 10) :
     (hPos seed s w fs fp i, (hOwn seed s w).getD i []) ∈ hLmain fs fp seed s w := by
   refine List.mem_append_left _ ?_
-  have hb : (bases (fp + fs "main") (mSizes (hData seed s w))).length = 10 := by
+  have hb : (bases (fp + fs fn_idx% «main») (mSizes (hData seed s w))).length = 10 := by
     rw [length_bases]; rfl
   rw [bufL, List.mem_iff_getElem]
   refine ⟨i, by rw [List.length_zip, hb, hOwn_length]; omega, ?_⟩

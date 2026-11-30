@@ -26,7 +26,7 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
 
 /-- The parameters whose nonzero values the core route's residuals are, by function: each function's own
 (`FnReg.nzs`, `CoreMode/Fn/<f>/Data.lean`; nonzero by its `Sound.lean`, `coreNzs_ok` in `NzsOk.lean`). -/
-abbrev coreNzs : List (String × V) := FnReg.nzs
+abbrev coreNzs : List (FnId × V) := FnReg.nzs
 
 end
 

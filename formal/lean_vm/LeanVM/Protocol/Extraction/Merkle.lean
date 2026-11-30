@@ -28,7 +28,7 @@ import LeanVM.Protocol.WithHash
   It replaces the classical choice.
 * `subtreeLeaves_congr`: the computed leaves depend on the pairs only through the lookup.
 
-`AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanVM/Protocol/Compile/Rom/Log.lean`
+`AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanVM/Protocol/Compile/Rom/Extract.lean`
 (`mumbai`, `935b9d40`).
 -/
 
@@ -158,7 +158,7 @@ theorem flatMap_bytesLanes (L : ℕ) (b : Bytes) (hb : 8 * L ≤ b.length) :
     rw [bytesLanes, List.flatMap_cons, ih _ (by simp; omega), ← bytesWord_take,
       wordBytes_bytesWord (by simp; omega), show 8 * (L + 1) = 8 + 8 * L by ring, List.take_add]
 
-theorem length_digestBytes (d : Digest) : (digestBytes d).length = 32 := by
+theorem length_digestBytes (d : Digest256) : (digestBytes d).length = 32 := by
   rw [digestBytes, length_flatMap_wordBytes, Vector.length_toList]
 
 theorem toList_bytesDigest (b : Bytes) : (bytesDigest b).toList = bytesLanes 4 b := by
@@ -168,7 +168,7 @@ theorem toList_bytesDigest (b : Bytes) : (bytesDigest b).toList = bytesLanes 4 b
   rw [List.getElem_ofFn, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
 
 /-- **`bytesDigest` reads back a digest**, whatever follows its bytes. -/
-theorem bytesDigest_digestBytes_append (d : Digest) (rest : Bytes) :
+theorem bytesDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
     bytesDigest (digestBytes d ++ rest) = d := by
   apply Vector.toList_inj.mp
   have key := bytesLanes_flatMap_append d.toList rest
@@ -181,7 +181,7 @@ theorem digestBytes_bytesDigest (b : Bytes) (hb : 32 ≤ b.length) :
   rw [digestBytes, toList_bytesDigest, flatMap_bytesLanes 4 b (by omega)]
 
 /-- `splitNode` inverts the concatenation of two digests. -/
-theorem splitNode_append (c s : Digest) : splitNode (digestBytes c ++ digestBytes s) = (c, s) := by
+theorem splitNode_append (c s : Digest256) : splitNode (digestBytes c ++ digestBytes s) = (c, s) := by
   rw [splitNode, bytesDigest_digestBytes_append, List.drop_left' (length_digestBytes c),
     ← List.append_nil (digestBytes s), bytesDigest_digestBytes_append]
 
@@ -221,16 +221,16 @@ theorem flatMap_kBytes_bytesWords (w : ℕ) (b : Bytes) (hb : b.length = 8 * w) 
 /-! ## The answer table -/
 
 /-- No two byte strings have the same answer (verbatim, leanerVM
-`lean_vm/LeanVM/Protocol/Compile/Rom/Log.lean`). -/
-@[expose] def AnswersInj (H : Bytes → Option Digest) : Prop :=
+`lean_vm/LeanVM/Protocol/Compile/Rom/Extract.lean`). -/
+@[expose] def AnswersInj (H : Bytes → Option Digest256) : Prop :=
   ∀ x y v, H x = some v → H y = some v → x = y
 
 /-- The keys cover the answers' support. -/
-@[expose] def KeysCover (answers : Bytes → Option Digest) (keys : List Bytes) : Prop :=
+@[expose] def KeysCover (answers : Bytes → Option Digest256) (keys : List Bytes) : Prop :=
   ∀ x d, answers x = some d → x ∈ keys
 
-theorem mem_answerPairs {answers : Bytes → Option Digest} {keys : List Bytes} {x : Bytes}
-    {d : Digest} : (x, d) ∈ answerPairs answers keys ↔ x ∈ keys ∧ answers x = some d := by
+theorem mem_answerPairs {answers : Bytes → Option Digest256} {keys : List Bytes} {x : Bytes}
+    {d : Digest256} : (x, d) ∈ answerPairs answers keys ↔ x ∈ keys ∧ answers x = some d := by
   simp only [answerPairs, List.mem_filterMap, Option.map_eq_some_iff, Prod.mk.injEq]
   constructor
   · rintro ⟨a, ha, d', hd', rfl, rfl⟩
@@ -240,15 +240,15 @@ theorem mem_answerPairs {answers : Bytes → Option Digest} {keys : List Bytes} 
 
 /-- **The preimage lookup**: with covering keys, `preimage` returns `x` exactly when `x` is the
 unique byte string of length `len` answered by `d`. -/
-theorem preimage_eq_some_iff {answers : Bytes → Option Digest} {keys : List Bytes}
-    (hc : KeysCover answers keys) {d : Digest} {len : ℕ} {x : Bytes} :
+theorem preimage_eq_some_iff {answers : Bytes → Option Digest256} {keys : List Bytes}
+    (hc : KeysCover answers keys) {d : Digest256} {len : ℕ} {x : Bytes} :
     preimage (answerPairs answers keys) d len = some x ↔
       answers x = some d ∧ x.length = len ∧ ∀ y, answers y = some d → y.length = len → y = x := by
   have hpair : ∀ p ∈ answerPairs answers keys, answers p.1 = some p.2 := fun p hp ↦
     (mem_answerPairs.mp (show (p.1, p.2) ∈ _ from hp)).2
   have hin : ∀ y, answers y = some d → (y, d) ∈ answerPairs answers keys := fun y hy ↦
     mem_answerPairs.mpr ⟨hc y d hy, hy⟩
-  have hhit : ∀ p : Bytes × Digest, (decide (p.2.toList = d.toList) && decide (p.1.length = len))
+  have hhit : ∀ p : Bytes × Digest256, (decide (p.2.toList = d.toList) && decide (p.1.length = len))
       = true ↔ p.2 = d ∧ p.1.length = len := by
     intro p
     simp [Vector.toList_inj]
@@ -293,7 +293,7 @@ theorem preimage_eq_some_iff {answers : Bytes → Option Digest} {keys : List By
         simp [h]
 
 /-- **The lookup does not depend on the keys**, as long as they cover the support. -/
-theorem preimage_keys_congr {answers : Bytes → Option Digest} {keys keys' : List Bytes}
+theorem preimage_keys_congr {answers : Bytes → Option Digest256} {keys keys' : List Bytes}
     (hc : KeysCover answers keys) (hc' : KeysCover answers keys') :
     preimage (answerPairs answers keys) = preimage (answerPairs answers keys') := by
   funext d len
@@ -302,16 +302,16 @@ theorem preimage_keys_congr {answers : Bytes → Option Digest} {keys keys' : Li
   rw [preimage_eq_some_iff hc, preimage_eq_some_iff hc']
 
 /-- Without collisions, an answered byte string is the lookup's preimage. -/
-theorem preimage_of_answer {answers : Bytes → Option Digest} {keys : List Bytes}
-    (hinj : AnswersInj answers) (hc : KeysCover answers keys) {x : Bytes} {d : Digest}
+theorem preimage_of_answer {answers : Bytes → Option Digest256} {keys : List Bytes}
+    (hinj : AnswersInj answers) (hc : KeysCover answers keys) {x : Bytes} {d : Digest256}
     (hx : answers x = some d) : preimage (answerPairs answers keys) d x.length = some x :=
   (preimage_eq_some_iff hc).mpr ⟨hx, rfl, fun y hy _ ↦ hinj y x d hy hx⟩
 
 /-! ## Climbing -/
 
 /-- A climb's last step. -/
-theorem climb_append (H : Bytes → Option Digest) (node : Digest) (q : ℕ) (ss : List Digest)
-    (s : Digest) :
+theorem climb_append (H : Bytes → Option Digest256) (node : Digest256) (q : ℕ) (ss : List Digest256)
+    (s : Digest256) :
     climbWithHash H node q (ss ++ [s]) =
       (climbWithHash H node q ss).bind fun c ↦ climbWithHash H c (q / 2 ^ ss.length) [s] := by
   induction ss generalizing node q with
@@ -327,7 +327,7 @@ theorem climb_append (H : Bytes → Option Digest) (node : Digest) (q : ℕ) (ss
       funext c
       simp only [pow_succ', Nat.div_div_eq_div_mul]
 
-theorem climb_single (H : Bytes → Option Digest) (c : Digest) (q : ℕ) (s : Digest) :
+theorem climb_single (H : Bytes → Option Digest256) (c : Digest256) (q : ℕ) (s : Digest256) :
     climbWithHash H c q [s] =
       if q % 2 = 0 then H (digestBytes c ++ digestBytes s) else H (digestBytes s ++ digestBytes c) := by
   simp only [climbWithHash]
@@ -339,7 +339,7 @@ theorem div_two_pow_mod_two (q h : ℕ) : q / 2 ^ h % 2 = 0 ↔ q.testBit h = fa
   omega
 
 /-- When an opening is accepted. -/
-theorem openOne_eq_some_true (H : Bytes → Option Digest) (root : Digest) (h w q : ℕ)
+theorem openOne_eq_some_true (H : Bytes → Option Digest256) (root : Digest256) (h w q : ℕ)
     (o : Opening) : openOneWithHash H root h w q o = some true ↔
       o.leaf.length = w ∧ o.path.length = h ∧
         ∃ ld, H (o.leaf.flatMap K.toBytes) = some ld ∧ climbWithHash H ld q o.path = some root := by
@@ -362,13 +362,13 @@ theorem openOne_eq_some_true (H : Bytes → Option Digest) (root : Digest) (h w 
 /-! ## Top-down descent -/
 
 /-- The descent to position `v` from `d` at height `h`, following `v`'s bits from bit `h − 1`. -/
-@[expose] def descend (pairs : List (Bytes × Digest)) (w : ℕ) : ℕ → Digest → ℕ → Option (List K)
+@[expose] def descend (pairs : List (Bytes × Digest256)) (w : ℕ) : ℕ → Digest256 → ℕ → Option (List K)
   | 0, d, _ => (preimage pairs d (8 * w)).map (bytesWords w)
   | h + 1, d, v => (preimage pairs d 64).bind fun x ↦
       descend pairs w h (if v.testBit h then (splitNode x).2 else (splitNode x).1) v
 
 /-- The descent reads only the low `h` bits of the position. -/
-theorem descend_congr_bits (pairs : List (Bytes × Digest)) (w : ℕ) {h : ℕ} (d : Digest)
+theorem descend_congr_bits (pairs : List (Bytes × Digest256)) (w : ℕ) {h : ℕ} (d : Digest256)
     {v v' : ℕ} (hv : ∀ i < h, v.testBit i = v'.testBit i) :
     descend pairs w h d v = descend pairs w h d v' := by
   induction h generalizing d with
@@ -380,7 +380,7 @@ theorem descend_congr_bits (pairs : List (Bytes × Digest)) (w : ℕ) {h : ℕ} 
     funext x
     exact ih _ fun i hi ↦ hv i (by omega)
 
-theorem size_subtreeLeaves (pairs : List (Bytes × Digest)) (w h : ℕ) (d : Digest) :
+theorem size_subtreeLeaves (pairs : List (Bytes × Digest256)) (w h : ℕ) (d : Digest256) :
     (subtreeLeaves pairs w h d).size = 2 ^ h := by
   induction h generalizing d with
   | zero => rfl
@@ -391,7 +391,7 @@ theorem size_subtreeLeaves (pairs : List (Bytes × Digest)) (w h : ℕ) (d : Dig
     · simp
 
 /-- **The computed leaves are the descents' results.** -/
-theorem subtreeLeaves_getD (pairs : List (Bytes × Digest)) (w h : ℕ) (d : Digest) {v : ℕ}
+theorem subtreeLeaves_getD (pairs : List (Bytes × Digest256)) (w h : ℕ) (d : Digest256) {v : ℕ}
     (hv : v < 2 ^ h) :
     (subtreeLeaves pairs w h d).getD v (List.replicate w 0) =
       (descend pairs w h d v).getD (List.replicate w 0) := by
@@ -427,8 +427,8 @@ theorem subtreeLeaves_getD (pairs : List (Bytes × Digest)) (w h : ℕ) (d : Dig
 /-! ## Top-down = bottom-up -/
 
 /-- **An accepted opening's leaf is what the descent finds** (no collision, keys covering). -/
-theorem descend_of_openOne {answers : Bytes → Option Digest} {keys : List Bytes}
-    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Digest}
+theorem descend_of_openOne {answers : Bytes → Option Digest256} {keys : List Bytes}
+    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Digest256}
     {o : Opening} (ho : openOneWithHash answers d h w v o = some true) :
     descend (answerPairs answers keys) w h d v = some o.leaf := by
   induction h generalizing d o with
@@ -466,8 +466,8 @@ theorem descend_of_openOne {answers : Bytes → Option Digest} {keys : List Byte
       exact ihc
 
 /-- **What the descent finds is the leaf of an accepted opening** (keys covering). -/
-theorem openOne_of_descend {answers : Bytes → Option Digest} {keys : List Bytes}
-    (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Digest} {l : List K}
+theorem openOne_of_descend {answers : Bytes → Option Digest256} {keys : List Bytes}
+    (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Digest256} {l : List K}
     (hl : descend (answerPairs answers keys) w h d v = some l) :
     ∃ o : Opening, openOneWithHash answers d h w v o = some true ∧ o.leaf = l := by
   induction h generalizing d l with
@@ -503,8 +503,8 @@ theorem openOne_of_descend {answers : Bytes → Option Digest} {keys : List Byte
 
 /-- **The computed committed word is the statement's**: without collisions among the
 answers and with keys covering their support, `committedWordC = committedWord`. -/
-theorem committedWordC_eq {answers : Bytes → Option Digest} {keys : List Bytes}
-    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (root : Digest)
+theorem committedWordC_eq {answers : Bytes → Option Digest256} {keys : List Bytes}
+    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (root : Digest256)
     (height width : ℕ) :
     committedWordC answers keys root height width = committedWord answers root height width := by
   funext v
@@ -526,8 +526,8 @@ theorem committedWordC_eq {answers : Bytes → Option Digest} {keys : List Bytes
       exact absurd ⟨o, ho⟩ h
 
 /-- The computed leaves depend on the pairs only through the lookup. -/
-theorem subtreeLeaves_congr {pairs pairs' : List (Bytes × Digest)}
-    (h : preimage pairs = preimage pairs') (w ht : ℕ) (d : Digest) :
+theorem subtreeLeaves_congr {pairs pairs' : List (Bytes × Digest256)}
+    (h : preimage pairs = preimage pairs') (w ht : ℕ) (d : Digest256) :
     subtreeLeaves pairs w ht d = subtreeLeaves pairs' w ht d := by
   induction ht generalizing d with
   | zero => simp only [subtreeLeaves, leafOf, h]

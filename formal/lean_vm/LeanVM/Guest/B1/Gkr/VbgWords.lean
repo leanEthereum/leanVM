@@ -33,22 +33,22 @@ open LeanVM.Node LeanVM.Guest.Memory
 /-- **`verify_bus_gkr`'s words facts** at the frame sizes `fs`: the radix-four layers' trees (`gkr_layers__L{o}`,
 on its dispatch's arguments) and its loop's words per iteration, its run's one phantom frame charged once by the
 `TotalLeOn … LoopPre` fact. -/
-structure VbgWords (fs : String → ℕ) : Type where
+structure VbgWords (fs : FnId → ℕ) : Type where
   KL : ℕ
   K8 : ℕ
   hL : ∀ o < 2, TotalLeOn coreProgram fs (glcLsN o)
     (fun a ↦ ∃ n ≤ 3, ∃ r < 4, a.getD 3 0 = gen ^ n ∧ a.getD 4 0 = gen ^ r) (fun _ ↦ KL)
-  h8 : TotalLeOn coreProgram fs name% «verify_bus_gkr_loop0» LoopPre (fun a ↦ logG (a.getD 1 0) *
-      K8 + fs name% «verify_bus_gkr_loop0»)
+  h8 : TotalLeOn coreProgram fs fn_idx% «verify_bus_gkr_loop0» LoopPre (fun a ↦ logG (a.getD 1 0) *
+      K8 + fs fn_idx% «verify_bus_gkr_loop0»)
 
 /-- `verify_bus_gkr`'s bound over the depths below `32`, from its words' numbers. -/
-@[irreducible] noncomputable def vbgMaxOf (fs : String → ℕ) (KL K8 : ℕ) : ℕ :=
+@[irreducible] noncomputable def vbgMaxOf (fs : FnId → ℕ) (KL K8 : ℕ) : ℕ :=
   lmax ((List.range 32).map (vbgBound fs KL K8))
 
 /-- **`verify_bus_gkr`'s bound** over the depths below `32`. -/
-noncomputable def vbgMax (fs : String → ℕ) (W : VbgWords fs) : ℕ := vbgMaxOf fs W.KL W.K8
+noncomputable def vbgMax (fs : FnId → ℕ) (W : VbgWords fs) : ℕ := vbgMaxOf fs W.KL W.K8
 
-theorem vbgBound_le_vbgMax {fs : String → ℕ} (W : VbgWords fs) {d : ℕ} (hd : d < 32) :
+theorem vbgBound_le_vbgMax {fs : FnId → ℕ} (W : VbgWords fs) {d : ℕ} (hd : d < 32) :
     vbgBound fs W.KL W.K8 d ≤ vbgMax fs W := by
   unfold vbgMax vbgMaxOf
   exact le_lmax (List.mem_map.2 ⟨d, List.mem_range.2 hd, rfl⟩)

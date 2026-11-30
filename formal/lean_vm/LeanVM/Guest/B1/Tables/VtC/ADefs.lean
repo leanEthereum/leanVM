@@ -9,11 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.AHon
 public import LeanVM.Guest.B1.Tables.VtC.ABuf
-public import LeanVM.Guest.B1.Tables.VtC.BMain
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.B1.Tables.VtC.FData
 public import LeanVM.Guest.B1.Bits.Tables
+public import LeanVM.Guest.B1.Tables.VtC.BAll
 
 /-!
 # The honest memory
@@ -42,7 +40,7 @@ theorem length_expTableWordsW : expTableWordsW.length = 236 + 2 ^ winTabBits := 
   simp [expTableWordsW, expTableWords, length_etWordsN]
 
 /-- **The exponent table holds what `verify_tables` reads of it.** -/
-theorem vt_expTablesAt {rd : Reader} {sq : E} (h : TbReadsAt rd sq expTableWordsW) :
+theorem vt_expTablesAt {rd : Reader} {sq : E} (h : ReadsAt rd sq expTableWordsW) :
     ExpTablesAt rd sq := by
   have hl : expTableWords.length = 236 := by simp [expTableWords, length_etWordsN]
   have hE : ExpTables rd sq := (expTables_iff_words _ _).2 fun o ho ↦ by

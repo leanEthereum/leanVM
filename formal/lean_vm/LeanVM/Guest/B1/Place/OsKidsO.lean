@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Place.HelperAt
 /-!
 # Callees in sequence at an optional bound
 
-`Bd : Option (String → ℕ)`: no bound, or each callee `f` within `Bk f` words. A callee is
+`Bd : Option (FnId → ℕ)`: no bound, or each callee `f` within `Bk f` words. A callee is
 `CompleteAtO … (Bd.map (· f))`, `level_positions` `CompleteAtPO`.
 
 * `os_kids_blockO`: `os_kids_block` / `os_kids_blockB`.
@@ -28,22 +28,22 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
-theorem CompleteAtPO.toP {f : String} {Lin : ℕ → Layout} {args rets : List E} {Lout : ℕ → Layout}
+theorem CompleteAtPO.toP {f : FnId} {Lin : ℕ → Layout} {args rets : List E} {Lout : ℕ → Layout}
     (h : CompleteAtPO fs cert κ f Lin args rets Lout none) :
     OsCompleteAtP fs cert κ f Lin args rets Lout := fun fp ↦
   let ⟨n, Lown, hW, hD, _, hr⟩ := h fp
   ⟨n, Lown, hW, hD, hr⟩
 
-theorem CompleteAtPO.toPB {f : String} {Lin : ℕ → Layout} {args rets : List E} {Lout : ℕ → Layout}
+theorem CompleteAtPO.toPB {f : FnId} {Lin : ℕ → Layout} {args rets : List E} {Lout : ℕ → Layout}
     {B : ℕ} (h : CompleteAtPO fs cert κ f Lin args rets Lout (some B)) :
     OsCompleteAtPB fs cert κ f Lin args rets Lout B := fun fp ↦
   let ⟨n, Lown, hW, hD, hn, hr⟩ := h fp
   ⟨n, Lown, hW, hD, hn B rfl, hr⟩
 
 /-- **Calls complete on fixed words, within their bounds when given**, placed from `b`. -/
-theorem os_kids_blockO (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (String → ℕ))
+theorem os_kids_blockO (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (FnId → ℕ))
     (hc : ∀ c ∈ cs, c.taken = true →
       CompleteAtO fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) (Bd.map (· c.f)))
     (b : ℕ) :
@@ -63,8 +63,8 @@ theorem os_kids_blockO (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (S
     exact ⟨N, L, hW, hD, fun B h ↦ by simp only [Option.mem_def, Option.some.injEq] at h; subst h; exact hN, hK⟩
 
 /-- `OsLvKOk` at an optional bound. -/
-structure OsLvKOkO (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
-    (W S : ℕ → Layout) (Bd : Option (String → ℕ)) (k : OsLvK) : Prop where
+structure OsLvKOkO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
+    (W S : ℕ → Layout) (Bd : Option (FnId → ℕ)) (k : OsLvK) : Prop where
   A : ∀ c ∈ k.A, c.taken = true →
     CompleteAtO fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) (Bd.map (· c.f))
   taken : k.sq.taken = true
@@ -75,7 +75,7 @@ structure OsLvKOkO (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ
       (Bd.map (· c.f))
 
 /-- **The levels' callees in sequence at an optional bound.** -/
-theorem os_levels_kidsO (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bd : Option (String → ℕ))
+theorem os_levels_kidsO (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bd : Option (FnId → ℕ))
     (ks : List OsLvK) (l0 : ℕ)
     (hok : ∀ i (h : i < ks.length), OsLvKOkO fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bd ks[i])
     (b : ℕ) :

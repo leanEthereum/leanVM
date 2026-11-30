@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.CertName
+public import LeanVM.Guest.Glob
+public import LeanVM.Guest.CheckSound
+public import LeanVM.Guest.CoreIds
 
 /-!
 # Frames
 
-A located call (`Check.RL coreProgram L certByName (Check.EnteredAt glob L)`, `RLg L` here) runs
+A located call (`Check.RL coreProgram L certOf (Check.EnteredAt glob L)`, `RLg L` here) runs
 at a frame `g^a` of the memory, `a < 2^κ` (`Check.InMem`), entered on the run from `(g^0, 1)`,
 under its certificate's valuation there (`valAt`). A witness is read off the first frame passing
 a Boolean test (`firstFrame`). The frame of a call (`frameOf`) is the first at which the callee's
@@ -33,11 +35,11 @@ open LeanVM.Protocol.Verifier
 
 /-- **The guest's located call relation** on the memory `L`. -/
 noncomputable abbrev RLg {κ : ℕ} (L : MemoryImage κ) : CallRel :=
-  RL coreProgram L certByName (EnteredAt glob L)
+  RL coreProgram L certOf (EnteredAt glob L)
 
 /-- The valuation of the guest function `f` with the memory's word `a` as its frame. -/
-noncomputable def valAt {κ : ℕ} (L : MemoryImage κ) (f : String) (a : ℕ) : Val :=
-  frameVal L certByName f (addressOfIndex a)
+noncomputable def valAt {κ : ℕ} (L : MemoryImage κ) (f : FnId) (a : ℕ) : Val :=
+  frameVal L certOf f (addressOfIndex a)
 
 /-- The first frame `a < 2^κ` passing the test `t`. -/
 def firstFrame (κ : ℕ) (t : ℕ → Bool) : Option ℕ := (List.range (2 ^ κ)).find? t
@@ -60,7 +62,7 @@ theorem rlg_le_rel {κ : ℕ} (L : MemoryImage κ) : CallRel.Le (RLg L) (corePro
 
 /-- **The guest's code for `f` holds at the memory's frame `a`** on the argument words `args` and
 the return words `rets`: its body, under the frame's valuation, its calls located. -/
-def BodyAt {κ : ℕ} (L : MemoryImage κ) (f : String) (args rets : List E) (a : ℕ) : Prop :=
+def BodyAt {κ : ℕ} (L : MemoryImage κ) (f : FnId) (args rets : List E) (a : ℕ) : Prop :=
   ∃ fn, coreProgram.find? f = some fn ∧ fn.params.map (valAt L f a) = args ∧
     Stmt.HoldsList (RLg L) L.read (valAt L f a) fn.body False (fun rs ↦ rs = rets)
 
@@ -69,13 +71,13 @@ open Classical in
 call's words, decided classically: the test is the guest's own semantics (the callee's core IR
 body under the located relation, its in-circuit checks included); it computes no hash and runs no
 verifier of its own. -/
-noncomputable def frameOf {κ : ℕ} (L : MemoryImage κ) (f : String) (args rets : List E) : ℕ :=
+noncomputable def frameOf {κ : ℕ} (L : MemoryImage κ) (f : FnId) (args rets : List E) : ℕ :=
   match firstFrame κ (fun a ↦ decide (BodyAt L f args rets a)) with
   | some a => a
   | none => 0
 
 /-- A located call's callee holds at the call's frame. -/
-theorem bodyAt_frameOf {κ : ℕ} {L : MemoryImage κ} {f : String} {args rets : List E}
+theorem bodyAt_frameOf {κ : ℕ} {L : MemoryImage κ} {f : FnId} {args rets : List E}
     (h : RLg L f args rets) : BodyAt L f args rets (frameOf L f args rets) := by
   classical
   obtain ⟨fn, fp, hf, ⟨⟨a, ha, rfl⟩, -⟩, hp, hb⟩ := (relL_iff coreProgram f args rets).mp h

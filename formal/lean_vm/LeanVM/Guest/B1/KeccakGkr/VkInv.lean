@@ -60,7 +60,7 @@ theorem vi_pure {α : Type} {a b : α} {st st' : TSt}
 theorem vi_ret {α : Type} {a b : α} {st st' : TSt}
     (h : runT (VerifierProgram.ret a) st = some (b, st')) : b = a ∧ st' = st := vi_pure h
 
-theorem vi_readE {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest × ℕ × ℕ)}
+theorem vi_readE {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)}
     {x : E} {st' : TSt} (h : runT VerifierProgram.readScalar ⟨s, none, zs, os, R⟩ = some (x, st')) :
     ∃ zs', zs = x :: zs' ∧ st' = ⟨s.absorb x dsObserve, none, zs', os, R⟩ := by
   cases zs with
@@ -70,12 +70,12 @@ theorem vi_readE {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Di
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨zs', rfl, rfl⟩
 
-theorem vi_sampleE (s : Fs) (zs : List E) (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) :
+theorem vi_sampleE (s : Fs) (zs : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
     runT VerifierProgram.sampleChallenge ⟨s, none, zs, os, R⟩ =
       some (s.squeeze.1, ⟨s.squeeze.2, none, zs, os, R⟩) :=
   rfl
 
-theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest × ℕ × ℕ)}
+theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)}
     {st' : TSt} {x : E} (h : runT VerifierProgram.sampleChallenge ⟨s, none, zs, os, R⟩ = some (x, st')) :
     x = s.squeeze.1 ∧ st' = ⟨s.squeeze.2, none, zs, os, R⟩ := by
   rw [vi_sampleE] at h
@@ -84,7 +84,7 @@ theorem vi_sampleE' {s : Fs} {zs : List E} {os : List (List Opening)} {R : List 
 
 /-- `n` reads take the next `n` words, absorbed. -/
 theorem vi_readN : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest × ℕ × ℕ)) (xs : List E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (st' : TSt),
     runT (VerifierProgram.readScalars n) ⟨s, none, zs, os, R⟩ = some (xs, st') →
       ∃ rest, xs.length = n ∧ zs = xs ++ rest ∧ st' = ⟨s.absorbAll xs dsObserve, none, rest, os, R⟩
   | 0, s, zs, os, R, xs, st', h => by
@@ -101,7 +101,7 @@ theorem vi_readN : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Opening
 
 /-- `n` samples squeeze `n` challenges. -/
 theorem vi_sampleN : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest × ℕ × ℕ)),
+    (R : List (Digest256 × ℕ × ℕ)),
     runT (VerifierProgram.sampleChallenges n) ⟨s, none, zs, os, R⟩ =
       some ((s.squeezeN n).1, ⟨(s.squeezeN n).2, none, zs, os, R⟩)
   | 0, s, zs, os, R => rfl
@@ -112,7 +112,7 @@ theorem vi_sampleN : ∀ (n : ℕ) (s : Fs) (zs : List E) (os : List (List Openi
     rfl
 
 theorem vi_sampleN' {n : ℕ} {s : Fs} {zs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {st' : TSt} {xs : List E}
+    {R : List (Digest256 × ℕ × ℕ)} {st' : TSt} {xs : List E}
     (h : runT (VerifierProgram.sampleChallenges n) ⟨s, none, zs, os, R⟩ = some (xs, st')) :
     xs = (s.squeezeN n).1 ∧ st' = ⟨(s.squeezeN n).2, none, zs, os, R⟩ := by
   rw [vi_sampleN] at h
@@ -122,7 +122,7 @@ theorem vi_sampleN' {n : ℕ} {s : Fs} {zs : List E} {os : List (List Opening)}
 /-- **A grind of `bits ≠ 0` bits, then a sample, read back**: the nonce read, its proof of work,
 and the sample is the grind's challenge (`grindSqueeze`). -/
 theorem vi_grindSample {β : Type} {bits : ℕ} (hb : bits ≠ 0) {k : E → VerifierProgram β} {s : Fs}
-    {zs : List E} {os : List (List Opening)} {R : List (Digest × ℕ × ℕ)} {b : β} {st' : TSt}
+    {zs : List E} {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {b : β} {st' : TSt}
     (h : runT (VerifierProgram.grindProofOfWork bits >>= fun _ ↦
       VerifierProgram.sampleChallenge >>= k) ⟨s, none, zs, os, R⟩ = some (b, st')) :
     ∃ n zs', zs = n :: zs' ∧ s.GrindOk bits n ∧
@@ -160,7 +160,7 @@ theorem vi_require {c : Prop} [Decidable c] {st st' : TSt} {u : Unit}
 
 /-- **The pack rounds, read back.** -/
 theorem vi_pack : ∀ (rs : List E) (v : E) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest × ℕ × ℕ)) (res : E × List E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ)) (res : E × List E) (st' : TSt),
     runT (keccakPackRounds rs v) ⟨s, none, zs, os, R⟩ = some (res, st') →
       ∃ (ms : List (E × E)) (rest : List E), ms.length = rs.length ∧
         zs = ms.flatMap (fun m ↦ [m.1, m.2]) ++ rest ∧ res = (packRunF rs ms v s).1 ∧
@@ -193,7 +193,7 @@ theorem vi_pack : ∀ (rs : List E) (v : E) (s : Fs) (zs : List E) (os : List (L
 
 /-- **The position rounds, read back.** -/
 theorem vi_local : ∀ (n : ℕ) (v : E) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest × ℕ × ℕ)) (res : List E × E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ)) (res : List E × E) (st' : TSt),
     runT (sumcheck v 4 (List.replicate n none)) ⟨s, none, zs, os, R⟩ = some (res, st') →
       ∃ (ms : List (E × E × E)) (rest : List E), ms.length = n ∧
         zs = ms.flatMap (fun m ↦ [m.1, m.2.1, m.2.2]) ++ rest ∧ res = (localRunF ms v s).1 ∧
@@ -230,7 +230,7 @@ theorem vi_local : ∀ (n : ℕ) (v : E) (s : Fs) (zs : List E) (os : List (List
 
 /-- **The plain rounds, read back.** -/
 theorem vi_plain : ∀ (n : ℕ) (v : E) (s : Fs) (zs : List E) (os : List (List Opening))
-    (R : List (Digest × ℕ × ℕ)) (res : List E × E) (st' : TSt),
+    (R : List (Digest256 × ℕ × ℕ)) (res : List E × E) (st' : TSt),
     runT (sumcheck v 3 (List.replicate n none)) ⟨s, none, zs, os, R⟩ = some (res, st') →
       ∃ (ms : List (E × E)) (rest : List E), ms.length = n ∧
         zs = ms.flatMap (fun m ↦ [m.1, m.2]) ++ rest ∧
@@ -276,7 +276,7 @@ theorem grindPow_two : VerifierProgram.grindProofOfWork (grindingBits 2) = Verif
 /-- **A layer, read back**: its product, the nonce of the grind before `s`, its pack and position
 rounds' messages, `t`, its two checks, the claim it returns and the sponge after it. -/
 theorem vi_layer {L step : ℕ} {c c' : KeccakClaim} {s : Fs} {zs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {st' : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {st' : TSt}
     (h : runT (verifyKeccakLayer L step c) ⟨s, none, zs, os, R⟩ = some (c', st')) :
     ∃ (product : List E) (n : E) (packMsgs : List (E × E)) (localMsgs : List (E × E × E))
       (t : E × E × E) (rest : List E), product.length = productBits ∧
@@ -353,7 +353,7 @@ def ChainOk (L : ℕ) : List ℕ → KeccakClaim → Fs → List LT → Prop
 
 /-- **The layers, read back.** -/
 theorem vi_layers {L : ℕ} : ∀ (steps : List ℕ) (c : KeccakClaim) (s : Fs) (zs : List E)
-    (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) (c' : KeccakClaim) (st' : TSt),
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) (c' : KeccakClaim) (st' : TSt),
     runT (keccakLayers L steps c) ⟨s, none, zs, os, R⟩ = some (c', st') →
       ∃ (Ts : List LT) (rest : List E), ChainOk L steps c s Ts ∧
         zs = Ts.flatMap ltXs ++ rest ∧ c' = (chainEnd steps c s Ts).1 ∧
@@ -395,7 +395,7 @@ theorem vi_vk {τ : ℕ} {inst outs : List E} {f xs op point slices : List E} {w
       S' = S.2.2.absorbAll slices dsObserve ∧
       xs = [committed] ++ Ts.flatMap ltXs ++ mO.flatMap (fun m ↦ [m.1, m.2]) ++ [word] ++
         mI.flatMap (fun m ↦ [m.1, m.2]) ++ mS.flatMap (fun m ↦ [m.1, m.2]) ++ slices ∧
-      op = inst.take 4 ++ inst.drop 4 ++ O.1 ∧
+      op = inst ++ O.1 ∧
       point = I.1 ++ L.1.point.take (τ - 4) ++ S.1 := by
   rw [verifyKeccak_eq] at h
   obtain ⟨seg, sA, a1, a2⟩ := vi_bind h

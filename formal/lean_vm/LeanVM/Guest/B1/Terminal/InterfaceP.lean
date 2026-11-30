@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.B1.Placement.InterfaceP
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `check_opening_terminal`: the interface
@@ -109,7 +110,7 @@ def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List Col
       bus.point.length ≤ 40 ∧ layout.tableLogHeights.length = 6 ∧
       (∀ h ∈ layout.tableLogHeights, h < 33) ∧
       glm = gen ^ layout.logMemory ∧ gtau = gen ^ τ ∧
-      Tables.TbReadsAt rd kb (1 :: gen ^ layout.logMemory :: layout.tableLogHeights.map (gen ^ ·)) ∧
+      LeanVM.Guest.B1.ReadsAt rd kb (1 :: gen ^ layout.logMemory :: layout.tableLogHeights.map (gen ^ ·)) ∧
       Tables.GTabsAt rd (gsq * gen ^ 34) ∧ lamCl = lam ∧
       out.column = qkeccak ∧ out.point.length = τ + qkeccakSlotBits ∧ ReadsAt rd zv out.point ∧
       ringPoint.length = τ + qkeccakSlotBits ∧ ReadsAt rd (zv * gen ^ qkeccakVarsCap) ringPoint ∧
@@ -132,7 +133,7 @@ def MeaningTerminal (rd : Reader) (args rets : List E) : Prop :=
 
 /-- **`check_opening_terminal` is sound**. -/
 def check_opening_terminal_SpecP (P : Program) (rd : Reader) : Prop :=
-  ∀ args rets, P.Rel rd "check_opening_terminal" args rets → MeaningTerminal rd args rets
+  ∀ args rets, P.Rel rd fn_idx% «check_opening_terminal» args rets → MeaningTerminal rd args rets
 
 end
 end LeanVM.Guest.B1.VerifySub

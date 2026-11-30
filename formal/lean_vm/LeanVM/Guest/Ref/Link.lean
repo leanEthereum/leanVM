@@ -131,22 +131,37 @@ theorem Tm.eqbs_sound : ∀ {as bs : List (Tm X)}, Tm.eqbs as bs = true → as =
 /-! ## The check -/
 
 /-- A link's data: the term of each core value, by index, and whether the value is the owner of
-the name its term is (the value that stands for the name). -/
+the name its term is (the value that stands for the name). The entries are in chunks: value `k`'s
+is at `k % 256` in chunk `k / 256`, so that reading it walks its chunk only. -/
 structure Map (X : Type) where
-  ent : List (Tm X × Bool)
+  ch : List (List (Tm X × Bool))
 
-/-- The entry of a core value. -/
-def Map.e (m : Map X) (k : Nat) : Tm X × Bool := (sfx m.ent k).headD (.const 0, false)
+/-- The entries, in order. -/
+def Map.ent (m : Map X) : List (Tm X × Bool) := m.ch.flatten
 
-/-- The rests of the entries from every `128`th value below `n`, evaluated in order, so that a
-check that starts reading at `n` recurses no deeper through `sfx`. Always `true`. It works because
-the kernel reuses the `sfx` terms it has evaluated and evaluates `||` left to right. -/
-def Map.warm (m : Map X) (n : Nat) : Bool :=
-  (List.range (n / 128)).all fun j => (sfx m.ent (128 * j)).isEmpty || true
+/-- The map of the given entries, in chunks of `256`. -/
+def Map.ofList (l : List (Tm X × Bool)) : Map X :=
+  ⟨(List.range ((l.length + 255) / 256)).map fun j => (l.drop (256 * j)).take 256⟩
+
+/-- Chunk `q` of the entries. -/
+def Map.chunk (m : Map X) (q : Nat) : List (Tm X × Bool) := (sfx m.ch q).headD []
+
+/-- The entry of a core value. The chunk's number is evaluated first, so that the reads in a chunk
+walk one term, which the kernel evaluates once. -/
+def Map.e (m : Map X) (k : Nat) : Tm X × Bool :=
+  Nat.rec (motive := fun _ => Tm X × Bool)
+    ((sfx (m.chunk 0) (Nat.mod k 256)).headD (.const 0, false))
+    (fun q _ => (sfx (m.chunk (Nat.succ q)) (Nat.mod k 256)).headD (.const 0, false))
+    (Nat.div k 256)
 
 omit [DecidableEq X] in
-theorem Map.e_eq (m : Map X) (k : Nat) : m.e k = (m.ent.drop k).headD (.const 0, false) := by
-  rw [Map.e, sfx_eq_drop]
+theorem Map.e_eq (m : Map X) (k : Nat) :
+    m.e k = ((m.ch.getD (k / 256) [])[k % 256]?).getD (.const 0, false) := by
+  have : m.e k = (sfx (m.chunk (Nat.div k 256)) (Nat.mod k 256)).headD (.const 0, false) := by
+    unfold Map.e; cases Nat.div k 256 <;> rfl
+  simp only [this, Map.chunk, sfx_eq_drop, List.headD_eq_head?_getD, List.head?_drop,
+    List.getD_eq_getElem?_getD]
+  rfl
 
 /-- The term of a core value. -/
 def Map.h (m : Map X) (d : V) : Tm X := (m.e d.idx).1
@@ -164,14 +179,55 @@ def distinct [Coded X] : List (Tm X × Bool) → Nat → Bool
       | some c => !U.testBit c && distinct l (U ||| 1 <<< c)
       | none => distinct l U
 
+/-- `d` is a plain value, `.n d.idx` (`vEqb`, by the recursor and `Nat.beq`). -/
+def isN (d : V) : Bool := List.rec (Nat.beq d.tag 0) (fun _ _ _ => false) d.path
+
+theorem isN_eq (d : V) : isN d = vEqb d (.n d.idx) := by
+  obtain ⟨p, t, i⟩ := d
+  cases p
+  · rw [Bool.eq_iff_iff]; simp [isN, vEqb]
+  · simp [isN, vEqb]
+
+/-- Bit `i` of `K` (`Nat.testBit`, by the native operations). -/
+def bitK (K i : Nat) : Bool := Nat.beq (Nat.land (Nat.shiftRight K i) 1) 1
+
+theorem bitK_eq (K i : Nat) : bitK K i = K.testBit i := by
+  rw [bitK, Nat.testBit]
+  show Nat.beq (K >>> i &&& 1) 1 = (1 &&& K >>> i != 0)
+  generalize K >>> i = x
+  rw [Nat.land_comm 1 x, Nat.and_one_is_mod]
+  rcases Nat.mod_two_eq_zero_or_one x with h | h
+  · simp [h]; rfl
+  · simp [h]
+
+/-- `Bool.rec`, the kernel's cheapest branch, as an `if`. -/
+theorem brec_if {α : Type} (b : Bool) (x : Option α) : Bool.rec none x b = if b then x else none := by
+  cases b <;> rfl
+
+theorem brec_and {α : Type} (b c : Bool) (x : Option α) :
+    Bool.rec none (Bool.rec none x c) b = if b && c then x else none := by
+  cases b <;> cases c <;> rfl
+
 /-- Read `d`: it is known already (bit `d.idx` of `K`), or the owner of the name its term is. -/
 def Map.use (m : Map X) (K : Nat) (d : V) : Option Nat :=
-  if vEqb d (.n d.idx) then
-    if K.testBit d.idx then some K
-    else match m.e d.idx with
-      | (.v _, true) => some (K ||| 1 <<< d.idx)
-      | _ => none
-  else none
+  Bool.rec none
+    (Bool.rec
+      (match m.e d.idx with
+        | (.v _, true) => some (Nat.lor K (Nat.shiftLeft 1 d.idx))
+        | _ => none)
+      (some K) (bitK K d.idx))
+    (isN d)
+
+omit [DecidableEq X] in
+theorem Map.use_def (m : Map X) (K : Nat) (d : V) : m.use K d =
+    if vEqb d (.n d.idx) then
+      if K.testBit d.idx then some K
+      else match m.e d.idx with
+        | (.v _, true) => some (K ||| 1 <<< d.idx)
+        | _ => none
+    else none := by
+  rw [Map.use, isN_eq, bitK_eq]
+  cases vEqb d (.n d.idx) <;> cases K.testBit d.idx <;> rfl
 
 /-- Read each of `ds`. -/
 def Map.uses (m : Map X) (K : Nat) : List V → Option Nat
@@ -180,7 +236,12 @@ def Map.uses (m : Map X) (K : Nat) : List V → Option Nat
 
 /-- Define `d` as `t`: its term is `t`. -/
 def Map.define (m : Map X) (K : Nat) (d : V) (t : Tm X) : Option Nat :=
-  if vEqb d (.n d.idx) && (m.h d).eqb t then some (K ||| 1 <<< d.idx) else none
+  Bool.rec none (Bool.rec none (some (Nat.lor K (Nat.shiftLeft 1 d.idx))) ((m.h d).eqb t)) (isN d)
+
+theorem Map.define_def (m : Map X) (K : Nat) (d : V) (t : Tm X) : m.define K d t =
+    if vEqb d (.n d.idx) && (m.h d).eqb t then some (K ||| 1 <<< d.idx) else none := by
+  rw [Map.define, isN_eq]
+  cases vEqb d (.n d.idx) <;> cases (m.h d).eqb t <;> rfl
 
 /-- What a `keccak` of 64 bytes reads after its four message cells: the padding's `0x01`, zeros,
 the last rate byte's `0x80`, and the zero capacity. -/
@@ -196,16 +257,29 @@ def Map.assign (m : Map X) (K : Nat) (d : V) (t : Tm X) (rs : List (Cmd X)) :
   match m.define K d t, rs with
   | some K, rs => some (K, rs)
   | none, .eq a t' :: rs => (m.use K d).bind fun K =>
-      if (m.h d).eqb a && t.eqb t' then some (K, rs) else none
+      Bool.rec none (Bool.rec none (some (K, rs)) (t.eqb t')) ((m.h d).eqb a)
   | none, _ => none
+
+theorem Map.assign_def (m : Map X) (K : Nat) (d : V) (t : Tm X) (rs : List (Cmd X)) :
+    m.assign K d t rs = match m.define K d t, rs with
+      | some K, rs => some (K, rs)
+      | none, .eq a t' :: rs => (m.use K d).bind fun K =>
+          if (m.h d).eqb a && t.eqb t' then some (K, rs) else none
+      | none, _ => none := by
+  simp only [Map.assign, brec_and]
 
 /-- Answer a command reading the values `ds` whose terms are `ts`: read each, compare its term. -/
 def Map.answer (m : Map X) (K : Nat) :
     List V → List (Tm X) → List (Cmd X) → Option (Nat × List (Cmd X))
   | [], [], rs => some (K, rs)
   | d :: ds, t :: ts, rs =>
-      (m.use K d).bind fun K => if (m.h d).eqb t then m.answer K ds ts rs else none
+      (m.use K d).bind fun K => Bool.rec none (m.answer K ds ts rs) ((m.h d).eqb t)
   | _, _, _ => none
+
+theorem Map.answer_cons (m : Map X) (K : Nat) (d : V) (ds : List V) (t : Tm X) (ts : List (Tm X))
+    (rs : List (Cmd X)) : m.answer K (d :: ds) (t :: ts) rs =
+      (m.use K d).bind fun K => if (m.h d).eqb t then m.answer K ds ts rs else none := by
+  simp only [Map.answer, brec_if]
 
 /-- An atom against the commands left: the known values after it and the commands after it. -/
 def Map.atom (m : Map X) (K : Nat) : Atom → List (Cmd X) → Option (Nat × List (Cmd X))
@@ -391,7 +465,7 @@ end
 check. -/
 def infer [Coded X] (f : Fn) (r : Func X) : Map X :=
   match ((⟨[], 0, 0⟩ : Acc X).names f.params (r.params.map .v)).stmts f.body r.body with
-  | (⟨rev, _, _⟩, _) => ⟨rev.reverse.map (·.getD (.const 0, false))⟩
+  | (⟨rev, _, _⟩, _) => Map.ofList (rev.reverse.map (·.getD (.const 0, false)))
 
 /-- The core function `f` is the reference function `r`, as the kernel evaluates it. -/
 def Linked [Coded X] (f : Fn) (r : Func X) : Bool := (infer f r).check f r
@@ -488,22 +562,74 @@ theorem distinct_spec [Coded X] : ∀ (l : List (Tm X × Bool)) (U : Nat), disti
       · rcases i with _ | i <;> rcases j with _ | j
         exacts [rfl, absurd hi (by simp [hc]), absurd hj (by simp [hc]), by rw [hb _ _ c hi hj]]
 
+/-- The lengths of the first `a` chunks. -/
+private def chunkStart {α : Type} (ch : List (List α)) (a : Nat) : Nat :=
+  ((ch.take a).map List.length).sum
+
+private theorem chunkStart_succ {α : Type} (ch : List (List α)) (a : Nat) :
+    chunkStart ch (a + 1) = chunkStart ch a + (ch.getD a []).length := by
+  rw [chunkStart, chunkStart, List.take_add_one, List.map_append, List.sum_append,
+    List.getD_eq_getElem?_getD]
+  cases ch[a]? <;> simp
+
+private theorem chunkStart_mono {α : Type} (ch : List (List α)) {a a' : Nat} (h : a ≤ a') :
+    chunkStart ch a ≤ chunkStart ch a' := by
+  induction h with
+  | refl => exact le_rfl
+  | step _ ih => rw [chunkStart_succ]; omega
+
+private theorem getElem?_flatten_at {α : Type} : ∀ (ch : List (List α)) (a b : Nat),
+    b < (ch.getD a []).length → ch.flatten[chunkStart ch a + b]? = (ch.getD a [])[b]?
+  | [], _, _, h => by simp at h
+  | c :: cs, 0, b, h => by
+    simp only [List.getD_cons_zero] at h
+    simp [chunkStart, List.getElem?_append_left h]
+  | c :: cs, a + 1, b, h => by
+    simp only [List.getD_cons_succ] at h
+    simp only [chunkStart, List.take_succ_cons, List.map_cons, List.sum_cons, List.flatten_cons,
+      List.getD_cons_succ, Nat.add_assoc]
+    rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left]
+    exact getElem?_flatten_at cs a b h
+
+private theorem chunk_pos_inj {α : Type} (ch : List (List α)) {a b a' b' : Nat}
+    (hb : b < (ch.getD a []).length) (hb' : b' < (ch.getD a' []).length)
+    (h : chunkStart ch a + b = chunkStart ch a' + b') : a = a' := by
+  rcases Nat.lt_trichotomy a a' with h1 | h1 | h1
+  · have := chunkStart_mono ch (Nat.succ_le_of_lt h1)
+    rw [chunkStart_succ] at this
+    omega
+  · exact h1
+  · have := chunkStart_mono ch (Nat.succ_le_of_lt h1)
+    rw [chunkStart_succ] at this
+    omega
+
 omit [DecidableEq X] in
 /-- Under the check, a name's word is its owner's. -/
 theorem Map.rho_owner [Coded X] (hd : distinct m.ent 0 = true) (σ : Val) {k : Nat} {x : X}
     (hk : m.e k = (.v x, true)) : m.rho σ x = σ (.n k) := by
-  have key : ∀ j, m.e j = (.v x, true) → m.ent[j]?.bind ownerCode = some (Coded.code x) :=
+  have at_ : ∀ j, m.e j = (.v x, true) → (m.ch.getD (j / 256) [])[j % 256]? = some (.v x, true) :=
     fun j hj => by
-      rw [Map.e_eq, List.headD_eq_head?_getD, List.head?_drop] at hj
-      cases he : m.ent[j]? <;> simp_all [ownerCode]
+      rw [Map.e_eq] at hj
+      cases he : (m.ch.getD (j / 256) [])[j % 256]? <;> simp_all
+  have key : ∀ j, m.e j = (.v x, true) →
+      m.ent[chunkStart m.ch (j / 256) + j % 256]?.bind ownerCode = some (Coded.code x) :=
+    fun j hj => by
+      rw [Map.ent, getElem?_flatten_at _ _ _ (List.getElem?_eq_some_iff.mp (at_ j hj)).1,
+        at_ j hj]
+      rfl
   have hex : ∃ k, m.e k = (.v x, true) := ⟨k, hk⟩
-  rw [Map.rho, dite_eq_left hex,
-    (distinct_spec _ _ hd).2 _ _ _ (key _ (Classical.choose_spec hex)) (key _ hk)]
+  have hc := Classical.choose_spec hex
+  have e := (distinct_spec _ _ hd).2 _ _ _ (key _ hc) (key _ hk)
+  have ea := chunk_pos_inj m.ch (List.getElem?_eq_some_iff.mp (at_ _ hc)).1
+    (List.getElem?_eq_some_iff.mp (at_ _ hk)).1 e
+  rw [ea, Nat.add_left_cancel_iff] at e
+  rw [Map.rho, dite_eq_left hex, ← Nat.div_add_mod (Classical.choose hex) 256, ea, e,
+    Nat.div_add_mod]
 
 omit [DecidableEq X] in
 theorem Map.use_fwd {σ : Val} {K K' : Nat} {d : V} (h : m.use K d = some K')
     (hK : m.Known σ K) : m.Known σ K' ∧ σ d = (m.h d).eval (m.rho σ) := by
-  unfold Map.use at h
+  rw [Map.use_def] at h
   split at h <;> [skip; cases h]
   have hd : σ d = σ (.n d.idx) := congrArg σ (vEqb_iff.mp ‹_›)
   split at h
@@ -528,7 +654,7 @@ theorem Map.uses_fwd {σ : Val} : ∀ {ds : List V} {K K' : Nat}, m.uses K ds = 
 
 theorem Map.define_eq {K K' : Nat} {d : V} {t : Tm X} (h : m.define K d t = some K') :
     m.h d = t ∧ d = .n d.idx ∧ K' = K ||| 1 <<< d.idx := by
-  simp only [Map.define, Option.ite_none_right_eq_some, Bool.and_eq_true, Option.some.injEq] at h
+  simp only [Map.define_def, Option.ite_none_right_eq_some, Bool.and_eq_true, Option.some.injEq] at h
   exact ⟨Tm.eqb_sound h.1.2, vEqb_iff.mp h.1.1, h.2.symm⟩
 
 theorem Map.define_fwd {σ : Val} {K K' : Nat} {d : V} {t : Tm X} (h : m.define K d t = some K')
@@ -542,7 +668,7 @@ theorem Map.define_fwd {σ : Val} {K K' : Nat} {d : V} {t : Tm X} (h : m.define 
 private theorem Map.assign_fwd {σ : Val} {K K' : Nat} {d : V} {t : Tm X} {rs rs' : List (Cmd X)}
     (h : m.assign K d t rs = some (K', rs')) (hK : m.Known σ K) (hd : σ d = t.eval (m.rho σ)) :
     m.Known σ K' ∧ (Cmd.SatList rd (m.rho σ) rs' → Cmd.SatList rd (m.rho σ) rs) := by
-  unfold Map.assign at h
+  rw [Map.assign_def] at h
   split at h
   · cases h
     exact ⟨Map.define_fwd (by assumption) hK hd, id⟩
@@ -557,7 +683,7 @@ private theorem Map.assign_fwd {σ : Val} {K K' : Nat} {d : V} {t : Tm X} {rs rs
 private theorem Map.assign_bwd {ρ : X → E} {K K' : Nat} {d : V} {t : Tm X} {rs rs' : List (Cmd X)}
     (h : m.assign K d t rs = some (K', rs')) (hs : Cmd.SatList rd ρ rs) :
     m.sig ρ d = t.eval ρ ∧ Cmd.SatList rd ρ rs' := by
-  unfold Map.assign at h
+  rw [Map.assign_def] at h
   split at h
   · cases h
     exact ⟨congrArg (Tm.eval ρ) (Map.define_eq (by assumption)).1, hs⟩
@@ -585,7 +711,7 @@ private theorem Map.answer_fwd {σ : Val} {c : Cmd X} {rs : List (Cmd X)} :
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨hK, fun hr => Cmd.satList_cons.mpr ⟨hc rfl, hr⟩⟩
   | _, _, d :: ds, t :: ts, _, h, hK, hc => by
-    simp only [Map.answer, Option.bind_eq_some_iff, Option.ite_none_right_eq_some] at h
+    simp only [Map.answer_cons, Option.bind_eq_some_iff, Option.ite_none_right_eq_some] at h
     obtain ⟨K1, h1, he, h2⟩ := h
     obtain ⟨hK1, e⟩ := Map.use_fwd h1 hK
     exact Map.answer_fwd h2 hK1 fun es =>
@@ -603,7 +729,7 @@ private theorem Map.answer_bwd {ρ : X → E} {c : Cmd X} {rs : List (Cmd X)} {P
     obtain ⟨-, rfl⟩ := h
     exact ⟨hc rfl (Cmd.satList_cons.mp hs).1, (Cmd.satList_cons.mp hs).2⟩
   | _, _, d :: ds, t :: ts, _, h, hs, hc => by
-    simp only [Map.answer, Option.bind_eq_some_iff, Option.ite_none_right_eq_some] at h
+    simp only [Map.answer_cons, Option.bind_eq_some_iff, Option.ite_none_right_eq_some] at h
     obtain ⟨K1, -, he, h2⟩ := h
     exact Map.answer_bwd h2 hs fun es =>
       hc (by rw [List.map_cons, List.map_cons, es, ← Tm.eqb_sound he]; rfl)

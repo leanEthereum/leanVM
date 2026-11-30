@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Main.MainGoalsF
 public import LeanVM.Guest.B1.Digest.ClaimListAt
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `claim_list_digest`'s trees of honest shape
@@ -31,7 +32,7 @@ open LeanVM.Guest.Budget (NodeHonest)
 
 /-- **`claim_list_digest`'s honest shape** on `n` claims. -/
 def clHonest (n : ℕ) : Tree → Prop :=
-  NodeHonest coreProgram "claim_list_digest" (clQ n) (clCalls n) (clBufs n) (clTs n)
+  NodeHonest coreProgram fn_idx% «claim_list_digest» (clQ n) (clCalls n) (clBufs n) (clTs n)
 
 end
 end LeanVM.Guest.B1.Main

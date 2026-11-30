@@ -66,7 +66,7 @@ theorem merkleHints_names : ∀ (first : Bool) (qs : List (ℕ × List ℕ)) (ph
   | _, [], _, p, hp => by unfold Hints.merkleHints at hp; simp at hp
   | _, _ :: _, [], p, hp => by unfold Hints.merkleHints at hp; simp at hp
 
-theorem childHints_names (bytecode : List K) (seed : Digest) (c : Child) :
+theorem childHints_names (bytecode : List K) (seed : Digest256) (c : Child) :
     ∀ p ∈ Hints.childHints bytecode seed c, p.1 ∈ childNames := by
   intro p hp
   unfold Hints.childHints at hp
@@ -95,14 +95,14 @@ theorem childSlotPushes_names (offsets : List ℕ) : ∀ p ∈ Hints.childSlotPu
       rcases hp with rfl | ⟨_, _, rfl⟩ <;> simp [childNames]
 
 /-- **The children's segment of `honestPushes`.** -/
-def childSeg (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) : List Pop :=
+def childSeg (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) : List Pop :=
   ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [Hints.count c.statement.claims.xmss.length, Hints.count c.statement.claims.sphincs.length]) ::
       Hints.childSlotPushes xs ++ Hints.childSlotPushes ss ++
-      [("child_defer", c.statement.deferredClaim.cells), ("child_da", Hints.digestCells c.statement.claims.daDigest)] ++
+      [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
       Hints.childHints bytecode seed c)
 
-theorem childSeg_names (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
+theorem childSeg_names (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
     ∀ p ∈ childSeg bytecode seed s w, p.1 ∈ childNames := by
   intro p hp
   obtain ⟨⟨⟨c, xs⟩, ss⟩, -, hp⟩ := List.mem_flatMap.mp hp
@@ -127,7 +127,7 @@ theorem not_da_of_child {x : String} (h : x ∈ childNames) : x ∉ daNames := b
 theorem gen_pow_count {n : ℕ} (h : n < 2 ^ 64) : gen ^ n = Hints.count n :=
   (gen_pow_eq_ofK n).trans (Sig.count_eq h).symm
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-- The batching's or the leaf's segment of `honestPushes`. -/
 def leafSeg (s : NodeStatement) (w : NodeWitness) : List Pop :=
@@ -177,7 +177,7 @@ theorem tail_sameStreams :
 /-- **`main`'s entries are the honest pushes**, stream by stream, its callees' agreeing with their segments: the claim
 lists', the duplicates', the raw signatures', the DA check's, the children's, the batching's; `exponent_tables` and
 `statement_digest` popping nothing. -/
-theorem main_pops_honest (fs : String → ℕ) (fp : ℕ) (hl : GuestLimits s w)
+theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     {pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop} (he : pe = []) (hst : pst = [])
     (hx : SameStreams px (Hints.listPushes "claims"
       (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2)))
@@ -233,7 +233,7 @@ theorem main_pops_honest (fs : String → ℕ) (fp : ℕ) (hl : GuestLimits s w)
       Hints.count (xPlan s w).duplicates.length, Hints.count w.xmssSignatures.length, Hints.count s.claims.sphincs.length,
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
-      ("fs_seed", Hints.digestCells seed)] ++
+      ("fs_seed", digestCells seed)] ++
     Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2) ++
     Hints.listPushes "claims" (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2) ++
     ((xPlan s w).duplicates.map (fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2) ++

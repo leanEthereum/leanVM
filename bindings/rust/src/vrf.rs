@@ -1,4 +1,10 @@
-//! The VRF tree of the consensus `pq` feature, pruned to a range of slots.
+//! The VRF tree of the consensus `pq` feature.
+//!
+//! [`Key::new`] builds the specification's tree, every one of its `2^31` slots: its root is
+//! `compute_vrf_root(seed)`, fixed by the seed alone, so a validator moves to another client with its
+//! seed only. [`Key::pruned`] builds it over a range of slots only, for testnets: each subtree with no
+//! slot of the range is a surrogate, so the root depends on the range too and is not the
+//! specification's.
 //!
 //! A validator registers the root; a block reveals its slot's proof as its RANDAO reveal. The
 //! tree has depth 31, one leaf per slot (`i` and `j` as 8 little-endian bytes, `h` as 1 byte):
@@ -42,22 +48,28 @@ pub type Proof = [[u8; 32]; TREE_DEPTH + 1];
 const _: () = assert!(TREE_DEPTH == VRF_TREE_DEPTH);
 const _: fn(VrfProof) -> Proof = |proof| proof;
 
-/// A seed, its range of slots, and one cached layer of its tree, about `sqrt(R)` nodes for `R`
-/// slots.
-///
-/// The seed and the range fix the root: keep both. Memory is not zeroized on drop.
+/// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and one cached layer of its
+/// tree, about `sqrt(R)` nodes for `R` slots. Memory is not zeroized on drop.
 #[derive(Clone, Debug)]
 pub struct Key(VrfKey);
 
 impl Key {
-    /// Builds the key, hashing every slot of the range.
+    /// The specification's key, over the whole tree. Building it hashes all `2^31` slots, which is
+    /// slow: keep its cache ([`Self::cache_to_bytes`]) to rebuild it with [`Self::from_cache_bytes`].
+    #[must_use]
+    pub fn new(seed: Seed) -> Self {
+        Self(VrfKey::new(seed))
+    }
+
+    /// A key over `slots` only, for testnets: its root is not the specification's, so keep the range with
+    /// the seed. Building it hashes every slot of the range once.
     ///
     /// # Errors
     ///
     /// Fails if the range is empty or ends past `2^31`.
-    pub fn new(seed: Seed, slots: Range<Slot>) -> Result<Self, Error> {
+    pub fn pruned(seed: Seed, slots: Range<Slot>) -> Result<Self, Error> {
         let (start, end) = (slots.start, slots.end);
-        VrfKey::new(seed, slots)
+        VrfKey::pruned(seed, slots)
             .map(Self)
             .ok_or(Error::InvalidVrfRange { start, end })
     }

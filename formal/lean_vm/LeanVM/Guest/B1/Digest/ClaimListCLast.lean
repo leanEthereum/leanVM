@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Digest.PairComplete
 public import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The last claims and a group of claims, completely
@@ -80,9 +81,9 @@ set_option maxRecDepth 20000 in
 theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre : List UInt8}
     (hpre : pre.length = rate * n) (hS : StateAt rd sp 0 (absorbChunks n zeroState pre))
     {cells : List E} (hl : cells.length = 4 * k) (hr : ReadsAt rd blk cells) :
-    coreProgram.Rel rd (clNames.getD k "") [sp, blk]
+    coreProgram.Rel rd (clNames.getD k 0) [sp, blk]
       (digestCells (keccak256 (pre ++ cellsBytes cells))) := by
-  have hf := find_of_idx (cl_idx k hk)
+  have hf := cl_idx k hk
   have hok := cl_all k hk
   have hcok := clc_all hk
   set fn := coreProgram.getD (idx% «claim_list_last__L0» + k) default
@@ -136,7 +137,7 @@ theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre :
         have hv := hr o (by omega)
         rw [← e1] at hv
         exact load_holds_of (by simp) (hg _ ha) hv
-    have hrel : coreProgram.Rel rd (clNames.getD k "") [sp, blk] [σ r0, σ r1] := by
+    have hrel : coreProgram.Rel rd (clNames.getD k 0) [sp, blk] [σ r0, σ r1] := by
       refine (rel_iff_sem hf _ _).mpr ⟨σ, ?_, ?_⟩
       · rw [hpar]
         simp only [List.map_cons, List.map_nil, e0, e1]
@@ -174,7 +175,7 @@ set_option maxRecDepth 20000 in
 /-- **A frame of `m` claims** (a frame loop's block at the counter `x`, `grpOk`, `grpcOk`): the
 state after whole blocks `pre` at `chain · x^13`, the `4m` cells at `entries · x^(4m)`,
 the state after them (`nb` blocks) at `chain · x^13` from offset `13`. -/
-theorem grp_block {j : ℕ} {f : String} {m c0 st0 ep nb : ℕ}
+theorem grp_block {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
     (hok : grpOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hcok : grpcOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hnb : (grpSpec m c0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb) (hep : ep ≠ 9)
@@ -300,12 +301,12 @@ theorem grp_block {j : ℕ} {f : String} {m c0 st0 ep nb : ℕ}
 
 /-- **`claim_list_tail` on `rest = g^k`** returns what `claim_list_last__L{k}` does. -/
 theorem tail_rel_of {k : ℕ} (hk : k < 17) {sp blk d0 d1 : E}
-    (h : coreProgram.Rel rd (clNames.getD k "") [sp, blk] [d0, d1]) :
-    coreProgram.Rel rd "claim_list_tail" [sp, blk, gen ^ k] [d0, d1] :=
+    (h : coreProgram.Rel rd (clNames.getD k 0) [sp, blk] [d0, d1]) :
+    coreProgram.Rel rd fn_idx% «claim_list_tail» [sp, blk, gen ^ k] [d0, d1] :=
   (tail_iff rd _ _).mpr ⟨sp, blk, k, d0, d1, by rw [gen_pow_eq_ofK], hk, rfl, h⟩
 
 /-- `claim_list_tail` and the last groups place nothing and call among themselves. -/
-theorem tail_pure : coreProgram.PureIn ("claim_list_tail" :: clNames) :=
+theorem tail_pure : coreProgram.PureIn (fn_idx% «claim_list_tail» :: clNames) :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
 end

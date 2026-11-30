@@ -9,8 +9,10 @@ module
 
 public import LeanVM.Guest.B1.Main.Cover
 public import LeanVM.Guest.B1.Digest.Statement
+public import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The children's records
@@ -80,7 +82,7 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
     (stmtBytes [σ (.n (val% «main» "fs_seed[0]")), σ (.n (val% «main» "fs_seed[1]")), k.cx0, k.cx1, k.cs0, k.cs1, k.d0, k.d1] k.defer))
   pi0 : LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c) k.p0
   pi1 : LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1) k.p1
-  sub : C "verify_sub"
+  sub : C fn_idx% «verify_sub»
     [k.p0, k.p1, σ (.n (val% «main» "fs_seed[0]")), σ (.n (val% «main» "fs_seed[1]")), σ (.n (val% «main» "g_squares")), σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)] []
 
 theorem loadHolds_gen_pow_iff {rd : Reader} {p : E} {c k : ℕ} {w : E} :

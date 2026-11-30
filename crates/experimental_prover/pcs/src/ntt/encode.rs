@@ -205,7 +205,8 @@ impl AdditiveNttF64 {
     ) -> (Plan, bool) {
         // The buffer is 2^log_d rows of `num_ntts` words, or the layer-`start` blocks of a lane-major message.
         let (num_ntts, log_d) = (win.num_ntts(), src.log_d(win, start));
-        assert!(log_d <= self.log_domain_size());
+        // A table transforms exactly its own domain: a smaller one has other twiddles.
+        assert_eq!(log_d, self.log_domain_size());
         assert!(start <= log_d);
 
         // The plan reads the original message, before a lane-major one is transposed.

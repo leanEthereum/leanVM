@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 @[expose] public section
 
 /-- **The hint-only cells of each function**, its alignment's. -/
-noncomputable def refExtra (f : String) : List (ℕ × ℕ) := Bridge.extraOf ((idxOf f).getD 0)
+noncomputable def refExtra (f : FnId) : List (ℕ × ℕ) := Bridge.extraOf ((idxOf f).getD 0)
 
 /-- An atom that is no frame run. -/
 def noRun : Core.Atom → Bool
@@ -95,7 +95,7 @@ theorem getD_mem {l : List ℕ} {i : ℕ} (h : 2 ≤ l.getD i 0) : l.getD i 0 �
   | some x => exact List.mem_of_getElem? hi
 
 /-- **A frame's cells**, past the header, are certificate cells or its function's plumbing. -/
-theorem cells_static {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
+theorem cells_static {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) (hj1 : j ≠ 1)
     (hrun : ∀ a ∈ lAtoms (coreOf j).body, noRun a = true) {q : ℕ × E} (hq : q ∈ C I) :
     q.1 ∈ (certOf j).locs ∨ q.1 ∈ plumbAll j := by
@@ -179,7 +179,7 @@ theorem extraFresh_guest (hdr : E × E) (T : Tree) : ExtraFresh coreProgram fs c
       exact List.inj_on_of_nodup_map S.nodup hpj hpj' he
 
 /-- A value an instance's path names is one of its function's body. -/
-theorem uses_events {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {v : V}
+theorem uses_events {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {v : V}
     (hv : v ∈ ((Tree.node f σ bufs kids).events coreProgram).flatMap Ev.uses) :
     ∃ j, idxOf f = some j ∧ v ∈ Stmt.usesList (coreOf j).body := by
   obtain ⟨e, he, hve⟩ := List.mem_flatMap.mp hv
@@ -187,7 +187,7 @@ theorem uses_events {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
   simp only [Tree.name, Tree.val] at he
   cases hj : idxOf f with
   | none =>
-    rw [find?_none (by unfold idxOf at hj; exact Option.map_eq_none_iff.mp hj)] at he
+    rw [find?_none hj] at he
     cases he
   | some j =>
     obtain ⟨i, rfl, hi, -, hf, hc, -⟩ := fn_of_idx hj

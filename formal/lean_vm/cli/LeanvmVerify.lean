@@ -1,6 +1,7 @@
 import LeanVM.Protocol.Verifier
 import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
+import LeanVM.Prover.Fast.Verifier
 
 /-!
 # `leanvm-verify`: the deployed verifier on a proof's files
@@ -20,6 +21,9 @@ proofs.
   `Proof.fromBytes` (`LeanVM/Wire/Encoding.lean`) over Keccak-f[1600], a proof that does not
   decode rejected, as the deployed verifier does, then
   `Verifier.verify` on the decoded proof.
+* `lake exe leanvm-verify --batch`: one case per line of standard input, its three or four paths
+  separated by tabs; one line per case, its verdict and its time in milliseconds, so that the
+  fuzz pays the process's start once per batch of cases, not once per case.
 * `lake exe leanvm-verify --events <bytecode> <public input> <stream> <merkle phases>`: run the
   verifier on an honest structured proof and print, as one JSON object, the stream offset where
   each of its phases starts, where each commitment root and proof-of-work nonce is read, and the
@@ -150,7 +154,7 @@ def tracedKeccak (total logSteps : ℕ) (inst output : List E) :
 /-- `verifyExecution computedBytecodeValue`'s sequencing, each phase marked where the fuzz cuts the
 stream (the table sumcheck's end is the public input's start; the stack root and its
 out-of-domain sample are the fuzz's own phase, from the root's offset). -/
-def tracedExecution (total : ℕ) (bytecode : List K) (publicInput : Digest) : Traced Unit := do
+def tracedExecution (total : ℕ) (bytecode : List K) (publicInput : Digest256) : Traced Unit := do
   mark total "sizes"
   let (layout, logInverseRate) ← exec total (readAnnouncedSizes bytecode)
   exec total (commitStack layout.stackLog logInverseRate)
@@ -204,17 +208,47 @@ def events (bytecode publicInput stream : List UInt8) (phases : ByteArray) : Exc
     | _, _ => .error "the honest proof is rejected"
   | _, _, _, _ => .error "a file does not decode"
 
+/-- The verdict on one proof's files, the structured form (four paths) or the wire form (three);
+`none` for another number of paths. -/
+def verdictOf (paths : List String) : IO (Option Bool) := do
+  let read := fun (p : String) => do return (← IO.FS.readBinFile p).toList
+  match paths with
+  | [bytecode, publicInput, stream, phases] =>
+    return some (verifyStructured (← read bytecode) (← read publicInput) (← read stream)
+      (← IO.FS.readBinFile phases))
+  | [bytecode, publicInput, proof] =>
+    return some (verifyWire (← read bytecode) (← read publicInput) (← read proof))
+  | _ => return none
+
+/-- The verdict's line. -/
+def verdictLine (ok : Bool) : String :=
+  if ok then "verification succeeded" else "verification failed"
+
+/-- `--batch`: every line of standard input is one case, its paths separated by tabs; for each, in
+order, one line `<verdict>\t<milliseconds>`, and on standard error a line `case <n>` before the
+case runs, so that what a case prints there (a panic) is told apart. -/
+partial def batch (stdin stdout stderr : IO.FS.Stream) (n : ℕ) : IO Unit := do
+  let line ← stdin.getLine
+  if line.isEmpty then return
+  let line := line.trimAscii.toString
+  if line.isEmpty then return ← batch stdin stdout stderr n
+  stderr.putStrLn s!"case {n}"
+  stderr.flush
+  let start ← IO.monoMsNow
+  let result ← try
+      pure (((← verdictOf (line.splitOn "\t")).map verdictLine).getD "error: not 3 or 4 paths")
+    catch e => pure s!"error: {(toString e).replace "\n" " "}"
+  stdout.putStrLn s!"{result}\t{(← IO.monoMsNow) - start}"
+  stdout.flush
+  batch stdin stdout stderr (n + 1)
+
 /-- The driver. -/
 def main (args : List String) : IO UInt32 := do
   let read := fun (p : String) => do return (← IO.FS.readBinFile p).toList
-  let verdict (ok : Bool) : IO UInt32 := do
-    if ok then
-      IO.println "verification succeeded"
-      return 0
-    else
-      IO.println "verification failed"
-      return 1
   match args with
+  | ["--batch"] =>
+    batch (← IO.getStdin) (← IO.getStdout) (← IO.getStderr) 0
+    return 0
   | ["--events", bytecode, publicInput, stream, phases] =>
     match events (← read bytecode) (← read publicInput) (← read stream)
         (← IO.FS.readBinFile phases) with
@@ -224,15 +258,15 @@ def main (args : List String) : IO UInt32 := do
     | .error message =>
       IO.eprintln s!"leanvm-verify --events: {message}"
       return 1
-  | [bytecode, publicInput, stream, phases] =>
-    verdict (verifyStructured (← read bytecode) (← read publicInput) (← read stream)
-      (← IO.FS.readBinFile phases))
-  | [bytecode, publicInput, proof] =>
-    verdict (verifyWire (← read bytecode) (← read publicInput) (← read proof))
-  | _ =>
-    IO.eprintln "usage: leanvm-verify <bytecode> <public input> (<stream> <merkle phases> | \
-      <proof wire>) | --events <bytecode> <public input> <stream> <merkle phases>"
-    return 2
+  | paths =>
+    match ← verdictOf paths with
+    | some ok =>
+      IO.println (verdictLine ok)
+      return if ok then 0 else 1
+    | none =>
+      IO.eprintln "usage: leanvm-verify <bytecode> <public input> (<stream> <merkle phases> | \
+        <proof wire>) | --events <bytecode> <public input> <stream> <merkle phases> | --batch"
+      return 2
 
 end LeanvmVerify
 

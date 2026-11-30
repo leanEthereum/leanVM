@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Protocol.Keccak.SlotWeights
-import LeanVM.Protocol.Keccak.Rounds
+import LeanVM.Protocol.Keccak.LayerSum
 
 /-!
 # `verify_keccak`'s specification on the carried sponge
@@ -103,7 +103,7 @@ theorem verifyKeccak_eq (τ : ℕ) (inst outs : List E) :
         keccakOpen τ claim 0 2 x.2 >>= fun y ↦ VerifierProgram.readScalars kBits >>= fun slices ↦
         VerifierProgram.require (multilinearEval claim.mu x.1 * dot y.2.1 slices = y.2.2) >>=
             fun _ ↦
-        (pure ([⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ o.1, word⟩], x.1 ++ claim.point.take (τ - 4) ++ y.1,
+        (pure ([⟨qkeccak, inst ++ o.1, word⟩], x.1 ++ claim.point.take (τ - 4) ++ y.1,
           slices) : VerifierProgram (List ColumnClaim × List E × List E))) := rfl
 
 /-- **`verifyKeccak` on the carried sponge**: it ends with the 64 slices absorbed,
@@ -125,7 +125,7 @@ theorem vk_runsTo (τ : ℕ) (inst outs : List E) {s0 s1 s2 s3 s4 s5 s6 : Fs} {s
     RunsTo (verifyKeccak τ inst outs) s0
       ([committed] ++ xsL ++ mO.flatMap (fun m ↦ [m.1, m.2]) ++ [word] ++
         mI.flatMap (fun m ↦ [m.1, m.2]) ++ mS.flatMap (fun m ↦ [m.1, m.2]) ++ slices)
-      ([⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ slotO, word⟩], low ++ claim.point.take (τ - 4) ++
+      ([⟨qkeccak, inst ++ slotO, word⟩], low ++ claim.point.take (τ - 4) ++
         slotI, slices) (s6.absorbAll slices dsObserve) := by
   have r1 := runsTo_sampleN keccakSegmentBits s0
   rw [h1] at r1

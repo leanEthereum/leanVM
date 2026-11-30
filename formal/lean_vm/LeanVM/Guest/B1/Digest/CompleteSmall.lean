@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Digest.Range
 public import LeanVM.Guest.B1.Sig.CwComplete
 import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Small functions, completely
@@ -41,7 +42,7 @@ theorem rc_holds' (hm : Sig.MemOK rd (2 ^ 16)) {k K : ℕ} (hk : k ≤ K) (hK : 
 
 /-- **`list_split` is complete** on a memory defined below `2^20`. -/
 theorem list_split_complete' (rd : Reader) (hm : Sig.MemOK rd (2 ^ 20)) (args rets : List E)
-    (h : MeaningListSplitC args rets) : coreProgram.Rel rd "list_split" args rets := by
+    (h : MeaningListSplitC args rets) : coreProgram.Rel rd fn_idx% «list_split» args rets := by
   revert h
   rw [rel_iff_fnSem find_list_split]
   rcases args with _ | ⟨ng, _ | ⟨_, _⟩⟩ <;> vc [] <;> try exact False.elim

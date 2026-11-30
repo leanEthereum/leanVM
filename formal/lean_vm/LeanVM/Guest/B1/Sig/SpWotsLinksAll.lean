@@ -10,12 +10,15 @@ module
 public import LeanVM.Guest.B1.Sig.SpWotsLinks0
 public import LeanVM.Guest.B1.Sig.SpWotsLinks1
 public import LeanVM.Guest.B1.Sig.SpWotsLinks2
+public import LeanVM.Guest.B1.Sig.SpWotsLinks3
+public import LeanVM.Guest.B1.Sig.SpWotsLinks4
+public import LeanVM.Guest.B1.Sig.SpWotsLinks5
 
 /-!
 # `sp_wots`, linked
 
 `sp_wots_fwd`, `sp_wots_bwd` and `sp_wots_sem_iff` are what the pieces of `SpWotsLinks0` to
-`SpWotsLinks2` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`).
+`SpWotsLinks5` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -35,8 +38,7 @@ private theorem sp_piece {i : ℕ} (hi : i < 22) : spPiece i = true := by
 theorem sp_pieces : spMap.Pieces spKc spWotsRef.rets spK0 (cutAt spCuts Fn.«sp_wots».core.body)
     (cutAt spRefCuts spWotsRef.body) :=
   Map.pieces_of 22 _ _ _ (by rw [length_cutAt]; rfl) (by rw [length_cutAt]; rfl)
-    (fun i hi => ((Bool.and_eq_true _ _).mp (sp_piece hi)).2)
-    ((Bool.and_eq_true _ _).mp sp_piece_last).2
+    (fun _ hi => sp_piece hi) sp_piece_last
 
 /-- **A valuation of `sp_wots`'s body is one of its reference function's names**, the decoder's
 values owning theirs. -/

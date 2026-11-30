@@ -11,10 +11,12 @@ public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
 import LeanVM.Guest.Data.ValNames.«main_loop3»
 import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.B1.Common.Find
 
 /-!
 # `main`'s loops, under a call relation
@@ -51,7 +53,7 @@ theorem unfolds_of_V {rd : Reader} {C : CallRel} {V : FrameMap} (h : UnfoldsV rd
 variable {rd : Reader} {C : CallRel}
 
 /-- `loop_sound` under `C`. -/
-theorem loop_soundC {f : String} {ps : List E} {N : E} {m : ℕ} {B : E → Prop}
+theorem loop_soundC {f : FnId} {ps : List E} {N : E} {m : ℕ} {B : E → Prop}
     (hm : m < ordG) (hN : N = gen ^ m)
     (hstep : ∀ x, C f (x :: ps) [] → B x ∧ (x * gen + N ≠ 0 → C f (x * gen :: ps) []))
     (h : 1 + N ≠ 0 → C f (1 :: ps) []) : ∀ j < m, B (gen ^ j) := by
@@ -78,7 +80,7 @@ theorem loop_soundC {f : String} {ps : List E} {N : E} {m : ℕ} {B : E → Prop
   exact key m 0 (by omega) h1 j (Nat.zero_le j) hj
 
 /-- `guard_sound` under `C`. -/
-theorem guard_soundC {σ : Val} {P : List Stmt} {gc : V} {f : String} {one N : V}
+theorem guard_soundC {σ : Val} {P : List Stmt} {gc : V} {f : FnId} {one N : V}
     {rest : List V} (h : guardOk P gc f one N rest = true)
     (hall : ∀ s ∈ P, Stmt.Holds C rd σ s True (fun rs => rs = [])) :
     1 + σ N ≠ 0 → C f (1 :: σ N :: rest.map σ) [] := by
@@ -98,7 +100,7 @@ theorem guard_soundC {σ : Val} {P : List Stmt} {gc : V} {f : String} {one N : V
 
 /-- **A loop helper's body at a valuation**: its counter and other parameters, its block, and,
 while `x·g ≠ N`, the call at `x·g`. -/
-theorem loop_of_body {f : String} {fn : Fn} (hok : loopShapeF fn f = true) {x : E} {ps : List E}
+theorem loop_of_body {f : FnId} {fn : Fn} (hok : loopShapeF fn f = true) {x : E} {ps : List E}
     {σ : Val} (hp : fn.params.map σ = x :: ps)
     (hb : Stmt.HoldsList C rd σ fn.body False (fun rs => rs = [])) :
     σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧
@@ -150,7 +152,7 @@ theorem loop_of_body {f : String} {fn : Fn} (hok : loopShapeF fn f = true) {x : 
   · exact absurd hok (by simp)
 
 /-- `loop_stepF` under a call relation that unfolds. -/
-theorem loop_stepC (hC : Unfolds rd C) {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem loop_stepC (hC : Unfolds rd C) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hok : loopShapeF fn f = true) {x : E} {ps : List E} (h : C f (x :: ps) []) :
     ∃ σ : Val, σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧
       (∀ s ∈ loopPre fn, Stmt.Holds C rd σ s True (fun rs => rs = [])) ∧
@@ -161,7 +163,7 @@ theorem loop_stepC (hC : Unfolds rd C) {f : String} {fn : Fn} (hf : coreProgram.
   exact ⟨σ, loop_of_body hok hp hb⟩
 
 /-- **`loop_stepF` at the frame map's valuation** `Vm f (x :: ps) []`. -/
-theorem loop_stepV {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {f : String} {fn : Fn}
+theorem loop_stepV {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hok : loopShapeF fn f = true) {x : E} {ps : List E}
     (h : C f (x :: ps) []) :
     Vm f (x :: ps) [] (V.n 0) = x ∧ fn.params.tail.map (Vm f (x :: ps) []) = ps ∧
@@ -173,7 +175,7 @@ theorem loop_stepV {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {f : String} {fn : F
   exact loop_of_body hok hp hb
 
 /-- **The body of a called function at the frame map's valuation.** -/
-theorem body_ofV {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {f : String} {fn : Fn}
+theorem body_ofV {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) {args rets : List E} (h : C f args rets) :
     fn.params.map (Vm f args rets) = args ∧
       Stmt.HoldsList C rd (Vm f args rets) fn.body False (fun rs => rs = rets) := by
@@ -184,8 +186,8 @@ theorem body_ofV {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {f : String} {fn : Fn}
 
 /-! ## The callees' contracts -/
 
-theorem find_loop2 : coreProgram.find? name% «main_loop2» = some fn% «main_loop2» :=
-  Program.find?_of_indexOf? (j := idx% «main_loop2») l3_idx rfl
+theorem find_loop2 : coreProgram.find? fn_idx% «main_loop2» = some fn% «main_loop2» :=
+  coreProgram_find?_at (j := idx% «main_loop2») rfl
 
 /-- **`main_loop2`'s run gives `Loop2Out`**, from the segment's statement: its body is the prelude,
 the segment, the epilogue; the prelude's atoms hold first, the segment hands the epilogue on. -/
@@ -208,28 +210,28 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop2`, the leanXMSS check inline): its body around the
   segment, and the signature `wX args` verifying the claim at its signer (`Loop2Out`). -/
-  xmss : ∀ args, C name% «main_loop2» args [] → Loop2Out C rd args (wX args)
+  xmss : ∀ args, C fn_idx% «main_loop2» args [] → Loop2Out C rd args (wX args)
   /-- A leanSPHINCS check with the byte table `bb0` (`main`'s): the signature `wS p` verifies the
   claim at `p`. -/
-  sphincs : ∀ p, C "verify_sig_lean_sphincs" [p, bb0] [] →
+  sphincs : ∀ p, C fn_idx% «verify_sig_lean_sphincs» [p, bb0] [] →
     Sig.ByteBits rd bb0 → Sig.SphincsOut rd p (wS p)
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge (`Da.MeaningDaVerify`). -/
-  da : ∀ rets, C "da_verify" [bb0] rets → Da.CountWords rd bb0 →
-    ∃ (root : Digest) (z : E), (wD [bb0] rets).Opens root z ∧ rets = digestCells root ++ [z]
+  da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →
+    ∃ (root : Digest256) (z : E), (wD [bb0] rets).Opens root z ∧ rets = digestCells root ++ [z]
   /-- A child proof's check with the exponent table: the proof `wV args`. -/
   sub : ∀ pi0 pi1 s0 s1 gsq out,
-    C "verify_sub" [pi0, pi1, s0, s1, gsq, out] [] → ExpTables rd gsq ∧ ExpWinTab rd gsq →
+    C fn_idx% «verify_sub» [pi0, pi1, s0, s1, gsq, out] [] → ExpTables rd gsq ∧ ExpWinTab rd gsq →
     VerifySubOut bytecode rd [pi0, pi1, s0, s1, gsq, out] (wV [pi0, pi1, s0, s1, gsq, out])
   /-- The batching, for `n_children_g = g^m`, `1 ≤ m ≤ 16`, with the window tables at `tabs`,
   with the hints `wA args`. -/
-  agg : ∀ ncg cpi cfresh ccarried dst tabs, C "aggregate_claims"
+  agg : ∀ ncg cpi cfresh ccarried dst tabs, C fn_idx% «aggregate_claims»
     [ncg, cpi, cfresh, ccarried, dst, tabs] [] → WinTabs rd tabs → ∀ m, 1 ≤ m → m ≤ 16 →
       ncg = gen ^ m →
-      ∃ out : DeferredBytecodeClaim, out.bytecodePoint.length = bytecodeVars ∧ ReadsAt rd dst out.cells ∧
+      ∃ out : BytecodeClaim, out.bytecodePoint.length = bytecodeVars ∧ ReadsAt rd dst out.cells ∧
         ∀ cs : List ChildClaims, cs.length = m →
           (∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c]) →
-          batch cs (wA [ncg, cpi, cfresh, ccarried, dst, tabs]) = some out
+          Batch.batchCore cs (wA [ncg, cpi, cfresh, ccarried, dst, tabs]) = some out
 
 /-! ## The iterations -/
 
@@ -290,10 +292,10 @@ theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : Li
 
 /-- `main_loop2`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
 theorem l3_stepC {rd : Reader} {C : CallRel}
-    (hX : ∀ args, C name% «main_loop2» args [] → ∃ sig, Loop2Out C rd args sig) {x : E} {ps : List
+    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ sig, Loop2Out C rd args sig) {x : E} {ps : List
         E}
-    (h : C name% «main_loop2» (x :: ps) []) :
-    C name% «main_loop2» (x :: ps) [] ∧ (x * gen + ps.headD 0 ≠ 0 → C name% «main_loop2» (x * gen
+    (h : C fn_idx% «main_loop2» (x :: ps) []) :
+    C fn_idx% «main_loop2» (x :: ps) [] ∧ (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop2» (x * gen
         :: ps) []) := by
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -305,16 +307,16 @@ holding the mark `n_raw_x · x` (at `cover · lx_slots · g^s`), and the signatu
 claim at slot `s`. -/
 def RawSStepC (C : CallRel) (rd : Reader) (lss cover lxs nrx lst bb x : E) : Prop :=
   ∃ s, BelowLog lss s ∧ LoadHolds rd (cover * (lxs * gen ^ s)) 0 (nrx * x) ∧
-    C "verify_sig_lean_sphincs" [lst * gen ^ (4 * s), bb] []
+    C fn_idx% «verify_sig_lean_sphincs» [lst * gen ^ (4 * s), bb] []
 
 /-- `main_loop3`'s iteration on `[N, lss, sp_cover, nrx, lst, bb]`, its region
 `sp_cover = cover · lx_slots`. -/
 theorem l4_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd) {x : E} {ps : List E}
-    (h : C name% «main_loop3» (x :: ps) []) :
+    (h : C fn_idx% «main_loop3» (x :: ps) []) :
     (∀ N lss cover lxs nrx lst bb, ps = [N, lss, cover * lxs, nrx, lst, bb] →
       RawSStepC C rd lss cover lxs nrx lst bb x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C name% «main_loop3» (x * gen :: ps) []) := by
-  have hf := find_of_idx l4_idx
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop3» (x * gen :: ps) []) := by
+  have hf := l4_idx
   have hok := l4_ok
   simp only [l4Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hrc⟩, hm13⟩, hm14⟩, hl⟩, hm17⟩, hcall⟩ := hok
@@ -346,25 +348,25 @@ def KidStepC (C : CallRel) (rd : Reader) (written lxt cover lxs lst spc lss carr
     cpi gsq cfresh x : E) : Prop :=
   ∃ (base cx0 cx1 cs0 cs1 d0 d1 p0 p1 : E) (ex es : ℕ),
     LoadHolds rd (written * x) 0 base ∧ ex < 2 ^ 32 ∧ es < 2 ^ 32 ∧
-    coreProgram.Rel rd "child_claim_list_digest" [lxt, cover, base, lxs, gen ^ ex] [cx0, cx1] ∧
-    coreProgram.Rel rd "child_claim_list_digest" [lst, spc, base * gen ^ ex, lss, gen ^ es]
+    coreProgram.Rel rd fn_idx% «child_claim_list_digest» [lxt, cover, base, lxs, gen ^ ex] [cx0, cx1] ∧
+    coreProgram.Rel rd fn_idx% «child_claim_list_digest» [lst, spc, base * gen ^ ex, lss, gen ^ es]
       [cs0, cs1] ∧
     LoadHolds rd (dadig * x ^ 2) 0 d0 ∧ LoadHolds rd (dadig * x ^ 2) 1 d1 ∧
-    coreProgram.Rel rd "statement_digest" [s0, s1, cx0, cx1, cs0, cs1, d0, d1, carried * x ^ 24]
+    coreProgram.Rel rd fn_idx% «statement_digest» [s0, s1, cx0, cx1, cs0, cs1, d0, d1, carried * x ^ 24]
       [p0, p1] ∧
     LoadHolds rd (cpi * x ^ 2) 0 p0 ∧ LoadHolds rd (cpi * x ^ 2) 1 p1 ∧
-    C "verify_sub" [p0, p1, s0, s1, gsq, cfresh * x ^ 24] [] ∧
+    C fn_idx% «verify_sub» [p0, p1, s0, s1, gsq, cfresh * x ^ 24] [] ∧
     LoadHolds rd (written * x) 1 (base * (gen ^ ex * gen ^ es))
 
 theorem l5_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) {x : E} {ps : List E}
-    (h : C name% «main_loop4» (x :: ps) []) :
+    (h : C fn_idx% «main_loop4» (x :: ps) []) :
     (∀ N written lxt cover lxs lst spc lss carried dadig s0 s1 cpi gsq cfresh,
       ps = [N, written, lxt, cover, lxs, lst, spc, lss, carried, dadig, s0, s1, cpi, gsq,
         cfresh] →
       KidStepC C rd written lxt cover lxs lst spc lss carried dadig s0 s1 cpi gsq cfresh x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C name% «main_loop4» (x * gen :: ps) []) := by
-  have hf := find_of_idx l5_idx
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop4» (x * gen :: ps) []) := by
+  have hf := l5_idx
   have hok := l5_ok
   simp only [l5Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm16⟩, hl17⟩, hg18⟩, hg19⟩, hm28⟩, hcx⟩,

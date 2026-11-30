@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `is_zero`, exact
@@ -24,7 +25,7 @@ open LeanVM.Guest.Lift (anyAtom walk_leafOk calls_nil_of_leafOk)
 
 @[expose] public section
 
-theorem find_is_zero : coreProgram.find? "is_zero" = some Fn.«is_zero».core :=
+theorem find_is_zero : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core :=
   coreProgram_find?_at (j := idx% «is_zero») rfl
 
 /-- `is_zero`'s limbs hint. -/
@@ -69,7 +70,7 @@ theorem iz_events_exact {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
   simp [hlo]
 
 /-- **Every valid tree of `is_zero` is exact at every node.** -/
-theorem isZero_every_exact {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = "is_zero")
+theorem isZero_every_exact {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = fn_idx% «is_zero»)
     (hv : t.Valid coreProgram rd args rets) : t.Every (ExactAt coreProgram rd) := by
   cases t with
   | phantom => exact hv.elim

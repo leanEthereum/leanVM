@@ -14,6 +14,7 @@ import LeanDa.Commitment
 public import Common.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanDa.WithHash
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # The guest's deployed definitions are the forms with a hash
@@ -68,11 +69,11 @@ namespace Da
 /-- LeanDA's hash over Keccak-f[1600] is Keccak-256 as LeanDA's hash. -/
 theorem hashOver_keccakF1600 : LeanDa.hashOver keccakF1600 = keccak256Bytes := rfl
 
-/-- The statement's commitment to the matrix of codewords `rows` is the crate's, computed level by
-level (`LeanDa.commitCodewords_eq_commitCells`). -/
+/-- The statement's commitment to the matrix of codewords `rows`, as bytes, is the crate's, computed
+level by level (`LeanDa.commitCodewords_eq_commitCells`). -/
 theorem commitCells_keccakF1600 (rows : List (List E))
     (hrows : ∀ row ∈ rows, row.length = 2 ^ LeanDa.logM) (hle : rows.length ≤ LeanDa.maxRows) :
-    LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows rows) =
+    (LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows rows)).toBytes =
       LeanDa.commitCodewordsWithHash keccak256Bytes rows := by
   rw [LeanDa.commitCells_eq_withHash, hashOver_keccakF1600,
     LeanDa.commitCodewords_eq_commitCells _ rows hrows hle]
@@ -87,7 +88,7 @@ theorem Batch.runBatching_deployed (prog : VerifierProgram Bool) (proof : Proof)
   simp only [Batch.runBatching, Batch.runBatchingWithHash, runProof_eq_withHash,
     keccak256With_keccakF1600]
 
-theorem Limits.climbTo_eq_withHash (node : Digest) (q : ℕ) (path : List Digest) :
+theorem Limits.climbTo_eq_withHash (node : Digest256) (q : ℕ) (path : List Digest256) :
     Limits.climbTo node q path = Id.run (climbWithHash (m := Id) keccak256 node q path) := by
   rw [Limits.climbTo, climb_eq_withHash, keccak256With_keccakF1600]
 

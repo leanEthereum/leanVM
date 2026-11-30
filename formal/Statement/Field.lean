@@ -22,9 +22,8 @@ g = x                                        a generator of K^× (order 2^64 - 1
 
 `K` wraps a `BitVec 64` whose bit `i` is the coefficient of `x^i`; `E` is a `Vector K 2` whose
 limb `i` is the coefficient of `y^i`. Natural-number casts follow characteristic two
-(`2 : K = 0`); wire words go through `K.ofBits`. Then the field encodings of Keccak
-(`crates/verifier/src/field.rs` and `hash.rs`): a lane as a `K` word, a
-`K` word as bytes, and a digest as two `E` elements.
+(`2 : K = 0`); wire words go through `K.ofBits`. Then the field encodings of Keccak: a lane as
+a `K` word, a `K` word as bytes, and a digest as two `E` elements.
 
 `E`'s field instance needs its modulus irreducible (`ePoly_irreducible`), proved in
 `Statement/Lemmas/FieldModulus.lean`.
@@ -48,9 +47,7 @@ free of the dependent transport introduced by the upstream derived instance. -/
 instance instDecidableEqK : DecidableEq K := fun a b ↦
   decidable_of_iff (a.toBitVec = b.toBitVec) BF64.toBitVec_injective.eq_iff
 
-/-- `g = x`, the word `0x2` (`crates/primitives/src/field/gf2_64.rs`, `F64::G = F64(2)`;
-`crates/verifier/src/field.rs`, `GEN = E::new(2, 0)`). Its order `2^64 - 1` is proved
-(`orderOf_g`), not assumed. -/
+/-- `g = x`, the word `0x2`. Its order `2^64 - 1` is proved (`orderOf_g`), not assumed. -/
 def g : K := K.ofBits 0x2
 
 /-! ## `E`'s modulus -/
@@ -109,7 +106,7 @@ abbrev addressOfIndex (i : ℕ) : K := g ^ i
 /-- A `K` word from a 64-bit lane: bit `i` of the lane is the coefficient of `x^i`. -/
 def K.ofLane (w : UInt64) : K := BF64.ofBitVec w.toBitVec
 
-/-- The 64-bit lane of a `K` word (`K`'s word, `field.rs`). -/
+/-- The 64-bit lane of a `K` word: bit `i` is the coefficient of `x^i`. -/
 def K.lane (a : K) : UInt64 := ⟨a.toBitVec⟩
 
 end LeanVM.Parameters
@@ -118,7 +115,7 @@ namespace LeanVM.Protocol.KeccakHash
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-- The eight little-endian bytes of a `K` word (`K::to_bytes`, `field.rs`). -/
+/-- The eight little-endian bytes of a `K` word. -/
 def _root_.LeanVM.Parameters.K.toBytes (a : K) : List UInt8 := wordBytes a.lane
 
 /-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
@@ -126,13 +123,16 @@ def _root_.LeanVM.Parameters.E.toBytes (x : E) : List UInt8 :=
   K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves
-`E(w0, w1)`, `E(w2, w3)` (`Digest::halves`, `hash.rs`). -/
-def digestHalves (digest : Digest) : E × E :=
+`E(w0, w1)`, `E(w2, w3)`. -/
+def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]),
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]))
 
-/-- The digest two field elements encode (`Digest::from_halves`, `hash.rs`). -/
-def digestFromHalves (halves : E × E) : Digest :=
+/-- A digest's two cells, `digestHalves`'s. -/
+def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
+
+/-- The digest two field elements encode, the inverse of `digestHalves`. -/
+def digestFromHalves (halves : E × E) : Digest256 :=
   #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
     (halves.2.limb 1).lane]
 
@@ -142,11 +142,10 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters
 
-/-- `E::new(n, 0)`: the 64-bit word `n` in limb `0` (`field.rs`). -/
+/-- The 64-bit word `n` in limb `0`. -/
 def eOfNat (n : ℕ) : E := ofK (K.ofBits n)
 
-/-- `GEN = E::new(2, 0)`, the generator `x` whose powers index the bytecode and the memory
-(`field.rs`): `g` in limb `0`. -/
+/-- The generator `x` whose powers index the bytecode and the memory: `g` in limb `0`. -/
 def gen : E := eOfNat 2
 
 end LeanVM.Protocol.Verifier

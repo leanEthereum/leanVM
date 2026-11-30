@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable {P : Core.Program} {fs : String → ℕ}
+variable {P : Core.Program} {fs : FnId → ℕ}
 
 mutual
 /-- **Counting words at the frame sizes, the cost bounds the words**, a phantom's tail within its
@@ -52,16 +52,16 @@ theorem totalKids_le_costKids (htl : ∀ f, fs (tailKey f) ≤ fs f) :
       omega
 end
 
-variable {rd : Reader} {cert : String → Cert}
+variable {rd : Reader} {cert : FnId → Cert}
 
 /-- **Hand bounds**: every valid tree of a function of `X` satisfies its certificate, in words. -/
-def HandOk (P : Core.Program) (fs : String → ℕ) (cert : String → Cert) (X : String → Prop) : Prop :=
+def HandOk (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → Cert) (X : FnId → Prop) : Prop :=
   ∀ f, X f → ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = f → t.Valid P rd args rets →
     t.BufsOk P → Bound P true cert fs t args
 
 /-- **A certificate checked counting words bounds the words**, under its preconditions. -/
-theorem total_le_of_stat (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : String → Prop}
-    (hchk : CheckedExcept P true cert fs X) (hX : HandOk P fs cert X) {f : String} {pre : List (ℕ × ℕ)}
+theorem total_le_of_stat (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : FnId → Prop}
+    (hchk : CheckedExcept P true cert fs X) (hX : HandOk P fs cert X) {f : FnId} {pre : List (ℕ × ℕ)}
     {b : Aff} {ks : List (V × ℕ)}
     (hcf : cert f = .stat pre b ks) {t : Tree} {args rets : List E} (hn : t.name = f)
     (hv : t.Valid P rd args rets) (hb : t.BufsOk P) (hpre : ArgsPre pre args) :
@@ -71,8 +71,8 @@ theorem total_le_of_stat (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : String → 
 
 /-- **A loop checked counting words**: from `g^a` to `g^e`, `e - a` times its iteration's
 bound, and its run's phantom frame (its last iteration's untaken tail call). -/
-theorem total_le_of_loop (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : String → Prop}
-    (hchk : CheckedExcept P true cert fs X) (hX : HandOk P fs cert X) {f : String} {endc : Option ℕ}
+theorem total_le_of_loop (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : FnId → Prop}
+    (hchk : CheckedExcept P true cert fs X) (hX : HandOk P fs cert X) {f : FnId} {endc : Option ℕ}
     {pre : List (ℕ × ℕ)} {b : Aff}
     {ks : List (V × ℕ)} (hcf : cert f = .loop endc pre b ks) {t : Tree} {args rets : List E}
     (hn : t.name = f) (hv : t.Valid P rd args rets) (hb : t.BufsOk P) {a e : ℕ}
@@ -83,8 +83,8 @@ theorem total_le_of_loop (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : String → 
   exact (cost_le_of_loop hchk (fun f hf => hX f hf rd) hcf hn hv hb ha he hae heo hpre).trans (by simp)
 
 /-- **A constant certificate checked counting words** is a `TotalLe`. -/
-theorem totalLe_of_stat (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : String → Prop}
-    (hchk : CheckedExcept P true cert fs X) (hX : HandOk P fs cert X) {f : String} {B : ℕ} {ks : List (V × ℕ)}
+theorem totalLe_of_stat (htl : ∀ f, fs (tailKey f) ≤ fs f) {X : FnId → Prop}
+    (hchk : CheckedExcept P true cert fs X) (hX : HandOk P fs cert X) {f : FnId} {B : ℕ} {ks : List (V × ℕ)}
     (hcf : cert f = .stat [] ⟨B, []⟩ ks) : TotalLe P fs f fun _ => B :=
   fun _ _ _ _ hn hv hb => by
     have := total_le_of_stat htl hchk hX hcf hn hv hb (fun _ h => (List.not_mem_nil h).elim)

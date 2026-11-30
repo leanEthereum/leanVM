@@ -55,17 +55,17 @@ section Run
 
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
-theorem climb_eq_withHash (path : List Digest) : ∀ (node : Digest) (q : ℕ),
+theorem climb_eq_withHash (path : List Digest256) : ∀ (node : Digest256) (q : ℕ),
     climb F node q path = climbWithHash (keccak256With F) node q path := by
   induction path with
   | nil => intro node q; rfl
   | cons s ss ih => intro node q; simp only [climb, climbWithHash, ih]
 
-theorem openOne_eq_withHash (root : Digest) (height width q : ℕ) (o : Opening) :
+theorem openOne_eq_withHash (root : Digest256) (height width q : ℕ) (o : Opening) :
     openOne F root height width q o = openOneWithHash (keccak256With F) root height width q o := by
   simp only [openOne, openOneWithHash, climb_eq_withHash]
 
-theorem openAll_eq_withHash (root : Digest) (height width : ℕ) (ps : List ℕ) :
+theorem openAll_eq_withHash (root : Digest256) (height width : ℕ) (ps : List ℕ) :
     ∀ os : List Opening,
       openAll F root height width ps os = openAllWithHash
         (keccak256With F) root height width ps os := by
@@ -77,7 +77,7 @@ theorem openAll_eq_withHash (root : Digest) (height width : ℕ) (ps : List ℕ)
     | nil => rfl
     | cons o os => simp only [openAll, openAllWithHash, openOne_eq_withHash, ih]
 
-theorem openPhase_eq_withHash (root : Digest) (height width : ℕ) (ps : List ℕ)
+theorem openPhase_eq_withHash (root : Digest256) (height width : ℕ) (ps : List ℕ)
     (phase : List Opening) :
     openPhase F root height width ps phase =
       openPhaseWithHash (keccak256With F) root height width ps phase := by
@@ -119,16 +119,16 @@ section Hash
 
 variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 
-theorem seedWith_eq_withHash (bytecode : List K) (publicInput : Digest) :
+theorem seedWith_eq_withHash (bytecode : List K) (publicInput : Digest256) :
     spongeSeedWith F bytecode publicInput = seedWithHash (keccak256With F) F bytecode
         publicInput := rfl
 
-theorem verifyWith_eq_withHash (bytecode : List K) (publicInput : Digest) (π : Proof) :
+theorem verifyWith_eq_withHash (bytecode : List K) (publicInput : Digest256) (π : Proof) :
     verifyWith F bytecode publicInput π =
       verifyWithHash (keccak256With F) F bytecode publicInput π := by
   simp only [verifyWith, verifyWithHash, seedWith_eq_withHash, runProof_eq_withHash]
 
-theorem verifyDeferredWith_eq_withHash (bytecode : List K) (iv publicInput : Digest)
+theorem verifyDeferredWith_eq_withHash (bytecode : List K) (iv publicInput : Digest256)
     (c : BytecodeClaim)
     (π : Proof) :
     verifyDeferredWith F bytecode iv publicInput c π =
@@ -138,7 +138,7 @@ theorem verifyDeferredWith_eq_withHash (bytecode : List K) (iv publicInput : Dig
 end Hash
 
 /-- The deployed deferring verifier is the form with Keccak-256 and Keccak-f[1600]. -/
-theorem verifyDeferred_eq_withHash (bytecode : List K) (iv publicInput : Digest) (c : BytecodeClaim)
+theorem verifyDeferred_eq_withHash (bytecode : List K) (iv publicInput : Digest256) (c : BytecodeClaim)
     (π : Proof) :
     verifyDeferred bytecode iv publicInput c π =
       Id.run (verifyDeferredWithHash (m := Id) keccak256 keccakF1600 bytecode iv publicInput c π) :=
@@ -169,10 +169,10 @@ variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 theorem leafDigestsM_eq_withHash (height : ℕ) (word : Word) :
     leafDigestsM F height word = leafDigestsWithHash (keccak256With F) height word := rfl
 
-theorem parentsM_eq_withHash (level : Array Digest) (n : ℕ) :
+theorem parentsM_eq_withHash (level : Array Digest256) (n : ℕ) :
     parentsM F level n = parentsWithHash (keccak256With F) level n := rfl
 
-theorem levelsM_eq_withHash (k : ℕ) : ∀ level : Array Digest,
+theorem levelsM_eq_withHash (k : ℕ) : ∀ level : Array Digest256,
     levelsM F k level = levelsWithHash (keccak256With F) k level := by
   induction k with
   | zero => intro level; rfl

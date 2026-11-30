@@ -52,8 +52,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Unfolding a function -/
 
-/-- A function's relation is its body's, once it is found by name. -/
-theorem rel_iff_sem {P : Core.Program} {rd : Reader} {f : String} {fn : Fn}
+/-- A function's relation is its body's, once it is found by index. -/
+theorem rel_iff_sem {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn}
     (h : P.find? f = some fn) (args rets : List E) :
     P.Rel rd f args rets ↔
       ∃ σ : Val, fn.params.map σ = args ∧
@@ -62,7 +62,7 @@ theorem rel_iff_sem {P : Core.Program} {rd : Reader} {f : String} {fn : Fn}
   simp only [h, Option.some.injEq, exists_eq_left', Fn.Sem]
 
 /-- The same at a finite depth: the body's calls one level shallower. -/
-theorem relN_succ_iff {P : Core.Program} {rd : Reader} {f : String} {fn : Fn}
+theorem relN_succ_iff {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn}
     (h : P.find? f = some fn) (n : ℕ) (args rets : List E) :
     P.relN rd (n + 1) f args rets ↔
       ∃ σ : Val, fn.params.map σ = args ∧
@@ -225,7 +225,7 @@ theorem gen_pow_add_eq_zero_iff {N : E} (j : ℕ) : gen ^ j * gen + N = 0 ↔ N 
 body at `x`, then calls itself at `x·g` while `x·g ≠ N`): if `f`'s relation at depth `d + 1` is
 its body's meaning `B x` and the conditional call, then `f` holds at `g^k` exactly when the loop
 ends: `N = g^m` for the first `m > k` it reaches, and `B` holds at every `g^j`, `k ≤ j < m`. -/
-theorem loop_iff {P : Core.Program} {rd : Reader} {f : String} {ps : List E} {N : E}
+theorem loop_iff {P : Core.Program} {rd : Reader} {f : FnId} {ps : List E} {N : E}
     {B : E → Prop}
     (hstep : ∀ d x, P.relN rd (d + 1) f (x :: ps) [] ↔
       B x ∧ IsInK (x * gen + N) ∧ (x * gen + N ≠ 0 → P.relN rd d f (x * gen :: ps) []))

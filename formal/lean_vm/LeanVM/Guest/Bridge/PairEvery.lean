@@ -79,7 +79,7 @@ theorem Ev.Exact.congr {e : Ev} (hu : ∀ v ∈ e.uses, σ' v = σ v) (hx : e.Ex
     | _ => trivial
   all_goals trivial
 
-variable {P : Core.Program} {fs : String → ℕ} {ν : ℕ → String → Val → V → E}
+variable {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E}
 
 mutual
 /-- **An exact tree's re-choice is exact.** -/
@@ -116,7 +116,7 @@ theorem everyKids_exact_retemp (hF : P.Fresh) : ∀ (ps : List (ℕ × ℕ)) (ks
     exact ⟨every_exact_retemp hF k p h.1, everyKids_exact_retemp hF ps ks h.2⟩
 end
 
-variable {lp : String → Bool} {H : Inst → ℕ → E × E} {Q : String → Val → Prop}
+variable {lp : FnId → Bool} {H : Inst → ℕ → E × E} {Q : FnId → Val → Prop}
 
 mutual
 /-- **A node predicate of every node holds at each placed instance.** -/

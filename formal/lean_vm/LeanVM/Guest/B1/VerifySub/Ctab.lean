@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.VerifySub.GrindOff
 public import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The ring map's challenges and `c_table`
@@ -313,7 +314,7 @@ theorem vsCtabT_holds {chs : List E} (hl : chs.length = 16)
     (hch : ∀ i < 16, σ (.n (vsCh i)) = chs.getD i 0)
     (h : Stmt.HoldsList C rd σ vsCtabT next kret) :
     ReadsAt rd (σ (.n (val% «verify_sub» "c_table"))) (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) ∧
-      C "ring_switch_target" [σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "map_challenges"))] [σ (.n (val% «verify_sub» "target_in"))] ∧ next := by
+      C fn_idx% «ring_switch_target» [σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "map_challenges"))] [σ (.n (val% «verify_sub» "target_in"))] ∧ next := by
   simp only [vsCtabT, holdsList_append] at h
   obtain ⟨-, h⟩ := h
   obtain ⟨hb, h⟩ := ctab_blocks (List.range 8) h

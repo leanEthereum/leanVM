@@ -25,7 +25,7 @@ the affine-combiner formalization (`LeanVM.Protocol.ToArkLib.Whir.AffineCombiner
 `card_foldBadR_le_nAff'` at admissible
 interpolation parameters `(m, D, B)`, under `(A − 1)² > n d`, `N` any integer above
 `nAff + 2 jl n (A − 1) d |E|` (`ε_aff + 2L/|E|`, times `|E|²`). `foldRoundBound_of_ok`: a round
-that passes the deployed check `foldRoundOK` (the Rust's `check_fold_round`) satisfies it at the
+that passes the deployed check `foldRoundOK` (the Rust's `combiner_within` at the fold budget) satisfies it at the
 level's degree with `N = budget · |E|`.
 -/
 

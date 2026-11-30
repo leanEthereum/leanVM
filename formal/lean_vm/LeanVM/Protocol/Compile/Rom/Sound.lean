@@ -23,7 +23,7 @@ with a doom certificate `C : Cert P`, and `σ : Seeds X` a family of seedings of
 sponge, one per statement `x : X`, each with the root history `σ.root x` at which its seed puts `P`.
 The verifier of a statement and a proof (`verifierFam σ P`, `LeanVM.Protocol.Compile.Rom.Bridge`)
 seeds the sponge by `σ.seed x`, then runs `P` from its root node on the proof, every hash a query
-to a random oracle `Bytes →ₒ Digest` and every permutation of the sponge a query to an
+to a random oracle `Bytes →ₒ Digest256` and every permutation of the sponge a query to an
 independent random oracle `KState →ₒ KState` (`HashSpec`).
 
 In the experiment `romExperiment A (verifierFam σ P)` the adversary `A`, an oracle computation
@@ -90,7 +90,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-- The failure term: `(5 + |σ.offs|) · N / 2^256` bounds the probability that one fresh answer

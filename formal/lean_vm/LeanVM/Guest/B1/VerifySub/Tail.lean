@@ -10,9 +10,10 @@ module
 public import LeanVM.Guest.B1.VerifySub.Front
 public import LeanVM.Guest.B1.VerifySub.Proof
 public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Guest.B1.Whir.Names
+public import LeanVM.Guest.B1.Whir.Split
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The calls and the tail of `verify_sub`
@@ -42,18 +43,18 @@ theorem word_g101 : word 3710851743744 0 = gen ^ 101 := by
 /-- **The three calls**. -/
 theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     σ (.n (val% «verify_sub» "fs0@3~8")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧
-    C "verify_bus_gkr" [σ (.n (val% «verify_sub» "nxt[8]@19")), σ (.n (val% «verify_sub» "nxt[9]@19")), σ (.n (val% «verify_sub» "nxt[10]@19")), σ (.n (val% «verify_sub» "nxt[11]@19")), σ (.n (val% «verify_sub» "nxt[12]@19")), σ (.n (val% «verify_sub» "cursor@1")),
+    C fn_idx% «verify_bus_gkr» [σ (.n (val% «verify_sub» "nxt[8]@19")), σ (.n (val% «verify_sub» "nxt[9]@19")), σ (.n (val% «verify_sub» "nxt[10]@19")), σ (.n (val% «verify_sub» "nxt[11]@19")), σ (.n (val% «verify_sub» "nxt[12]@19")), σ (.n (val% «verify_sub» "cursor@1")),
       σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "fs0@3~8")), σ (.n (val% «verify_sub» "stream"))]
       [σ (.n (val% «verify_sub» "fs0@3")), σ (.n (val% «verify_sub» "fs1@3")), σ (.n (val% «verify_sub» "fs2@3")), σ (.n (val% «verify_sub» "fs3@3")), σ (.n (val% «verify_sub» "fs4@3")), σ (.n (val% «verify_sub» "cursor@2")), σ (.n (val% «verify_sub» "gkr_leaves"))] ∧
     σ (.n (val% «verify_sub» "fs0@4~11")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧
-    C "verify_tables" [σ (.n (val% «verify_sub» "fs0@3")), σ (.n (val% «verify_sub» "fs1@3")), σ (.n (val% «verify_sub» "fs2@3")), σ (.n (val% «verify_sub» "fs3@3")), σ (.n (val% «verify_sub» "fs4@3")), σ (.n (val% «verify_sub» "cursor@2")),
+    C fn_idx% «verify_tables» [σ (.n (val% «verify_sub» "fs0@3")), σ (.n (val% «verify_sub» "fs1@3")), σ (.n (val% «verify_sub» "fs2@3")), σ (.n (val% «verify_sub» "fs3@3")), σ (.n (val% «verify_sub» "fs4@3")), σ (.n (val% «verify_sub» "cursor@2")),
       σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "dims_g")), σ (.n (val% «verify_sub» "table_rows")), σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "fp_w")),
       σ (.n (val% «verify_sub» "nxt[0]@19")), σ (.n (val% «verify_sub» "claim_pool")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "gkr_leaves")), σ (.n (val% «verify_sub» "fs0@4~11")), σ (.n (val% «verify_sub» "bc_point")), σ (.n (val% «verify_sub» "stream"))]
       [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")), σ (.n (val% «verify_sub» "g_zc_n")),
         σ (.n (val% «verify_sub» "bc_value")), σ (.n (val% «verify_sub» "rm")), σ (.n (val% «verify_sub» "col_eval_words"))] ∧
     LoadHolds rd (σ (.n (val% «verify_sub» "dims_g"))) 6 (σ (.n (val% «verify_sub» "tau_keccak_g"))) ∧ σ (.n (val% «verify_sub» "fs0@5~8")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ 101 ∧
     σ (.n (val% «verify_sub» "fs0@5~10")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧
-    C "verify_keccak" [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")),
+    C fn_idx% «verify_keccak» [σ (.n (val% «verify_sub» "fs0@4")), σ (.n (val% «verify_sub» "fs1@4")), σ (.n (val% «verify_sub» "fs2@4")), σ (.n (val% «verify_sub» "fs3@4")), σ (.n (val% «verify_sub» "fs4@4")), σ (.n (val% «verify_sub» "cursor@3")),
       σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "fs0@5~8")), σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "slices")), σ (.n (val% «verify_sub» "fs0@5~10")), σ (.n (val% «verify_sub» "stream"))]
       [σ (.n (val% «verify_sub» "fs0@5")), σ (.n (val% «verify_sub» "fs1@5")), σ (.n (val% «verify_sub» "fs2@5")), σ (.n (val% «verify_sub» "fs3@5")), σ (.n (val% «verify_sub» "fs4@5")), σ (.n (val% «verify_sub» "cursor@4")), σ (.n (val% «verify_sub» "keccak_word"))] ∧
     next := by
@@ -66,13 +67,12 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     by rw [m587, e586, word_g101], by rw [m589, c588, vsWinWord_eq], cK, hn⟩
 
 /-- `vsOpenNames` is `open_stacked`'s specializations in dispatch order. -/
-theorem vsOpenNames_natStr :
-    vsOpenNames = (List.range Whir.openArms).map fun m ↦ "open_stacked__L" ++ Whir.natStr m := by
+theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
   decide +kernel
 
-theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
-  rw [vsOpenNames_natStr, Whir.openNames]
-  simp only [Whir.natStr_eq]
+theorem vsOpenNames_getD {i : ℕ} (h : i < Whir.openArms) : vsOpenNames.getD i 0 = openStackedName i := by
+  rw [vsOpenNames_eq, Whir.openNames, List.getD_eq_getElem _ _ (by simpa using h)]
+  simp
 
 /-- **The tail**: the call of the stack size's `open_stacked` on the rate's selector
 (the dispatch on `size_sel = g^(m - 20)`), the terminal, the deferred claim's words, the return. -/
@@ -81,7 +81,7 @@ theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
     {rets : List E} (h : Stmt.HoldsList C rd σ vsTailT False (fun rs ↦ rs = rets)) :
     rets = [] ∧ σ (.n (val% «verify_sub» "sumcheck_target~2")) = σ (.n (val% «verify_sub» "cursor@4")) * gen ∧
     σ (.n (val% «verify_sub» "sumcheck_target~4")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
-    C "check_opening_terminal" [σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "rm")), σ (.n (val% «verify_sub» "g_bus_mu")),
+    C fn_idx% «check_opening_terminal» [σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "rm")), σ (.n (val% «verify_sub» "g_bus_mu")),
       σ (.n (val% «verify_sub» "g_zc_n")), σ (.n (val% «verify_sub» "g_log_mem")), σ (.n (val% «verify_sub» "tau_keccak_g")), σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "nxt[0]@36")), σ (.n (val% «verify_sub» "col_offsets")), σ (.n (val% «verify_sub» "z_vals")),
       σ (.n (val% «verify_sub» "c_table")), σ (.n (val% «verify_sub» "point")), σ (.n (val% «verify_sub» "point1")), σ (.n (val% «verify_sub» "inner_total")), σ (.n (val% «verify_sub» "yr_at_tail")), σ (.n (val% «verify_sub» "sumcheck_target")), σ (.n (val% «verify_sub» "ood_z")),
       σ (.n (val% «verify_sub» "gmv"))] [] ∧
@@ -105,8 +105,8 @@ theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
     exact (gen_pow_inj (by omega) (by omega) (by rw [hj278, gen_pow_eq_ofK])).symm
   subst hjc
   have hname : vsOpenNames[m - Whir.minOpenLog] = Whir.openName m := by
-    rw [Whir.openName, List.getD_eq_getElem _ _ (by rw [← vsOpenNames_eq]; omega)]
-    simp only [vsOpenNames_eq]
+    show _ = openStackedName (m - Whir.minOpenLog)
+    simp only [vsOpenNames_eq, Whir.openNames, List.getElem_map, List.getElem_range]
   rw [hname] at hc
   refine ⟨hr.symm, by rw [m1919, e1918, word_gen], h1921, hc, cT, fun k hk ↦ ?_,
     fun k hk ↦ ?_, l580⟩

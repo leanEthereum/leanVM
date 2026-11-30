@@ -6,8 +6,8 @@
 written under `LeanVM/Guest/`. `CMD` is one of
 
 * `report`: the coverage, per family, and the bounds of the entry function's callees and its loops';
-* `callees`: `Memory/GuestCallees.lean` and `Memory/GuestCalleesOk.lean`, every function's name
-  and callees' indices, which the families' checks look their call sites up by (`Memory/Family`);
+* `callees`: `Memory/GuestCallees.lean` and `Memory/GuestCalleesOk.lean`, every function's callees'
+  indices, which the families' checks read their call sites' frame weights by (`Memory/Family`);
 * `words`: `Memory/GuestWords/` and `Memory/GuestWords.lean`, the certificates counting words at
   the deployed frame sizes `B2C.fs`, over every function;
 * `cnt`: `Memory/GuestCnt/` and `Memory/GuestCnt.lean`, the certificates counting each opcode's
@@ -19,7 +19,7 @@ written under `LeanVM/Guest/`. `CMD` is one of
 * `vscount`: `Count/<M>CountData.lean`, `Count/<M>CountChk*.lean`, the `V` and `W` families' counts as
   tables (`vscount.py`, used by `Budget/VsCount.lean`, `Budget/L5Count.lean`, `Budget/MvCount.lean`);
 * `static`: `Count/Static.lean`, the bounds of the static roots the families give, per opcode and in words,
-  and `Count/Words.lean`, every function's words by name (`wSB`, `wSK`; `Count/Instances.lean`
+  and `Count/Words.lean`, every function's words by index (`wSB`, `wSK`; `Count/Instances.lean`
   instantiates the budget's hypotheses with them);
 * `deployed`: `Count/Deployed*.lean`, the numbers of `Budget.deployedBudget Bv` (`deployed.py`);
 * `all`: `callees`, `words`, `cnt`, `static`, `ratiov`, `vscount` and `deployed`.
@@ -29,13 +29,19 @@ tables by stable name (`STATIC`: the entry function's statically bounded callees
 `RATIO_WORDS`, `COUNT_OM`) and hooks (`count_arms`, `count_static`, `count_walk`, `count_words_by_name`,
 `count_parts`); this module names none.
 
-The checker is `checker.py`, a mirror of `Memory/Static.lean`; `--cache` keeps the parsed core IR.
+The checker is `checker.py`, a mirror of `Memory/Static.lean`; `--cache` keeps the parsed core IR. The
+functions are named by the compiler's names here and printed into Lean by their index (`Core.FnId`, `G.fid`).
 """
 import sys, os, re, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core, checker, writelean, ratio, deployed, vscount, family
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# the cost of a module of ranges (`family.write_family`'s `MB`), each range its own theorem of cost at most 120: a
+# module's imports cost more than a range
+MODB = 360
 # (Lean opcode, family letter, index in `Opcode`'s order)
 OPS = [('xor', 'X', 0), ('mulNative', 'M', 1), ('setConstant', 'S', 2), ('deref', 'D', 3),
        ('jump', 'J', 4), ('keccak', 'K', 5)]
@@ -85,10 +91,10 @@ class G:
         assert m and [int(x) for x in m.group(1).split(',')] == self.C, \
             'Data.armMax (B2C.xmssArmC) is not %s: rerun guest-cert' % self.C
         # The entry function's frame: its cells, then the jump table `__jump_tables` writes (one `SET` per slot).
-        bc = open(os.path.join(lv, '..', 'Statement', 'Data', 'Bytecode.lean'), encoding='utf-8').read()
+        bc = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
         self.jt_sets = int(re.search(r'⟨"__jump_tables", 0, (\d+),', bc).group(1))
         self.jt_base = self.fsz[1]
-        first = re.search(r'def f0c0 : List OffsetInstruction := \[\s*\.set (\d+) ',
+        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*\.setConstant \(a (\d+)\) ',
                           open(os.path.join(lv, '..', 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'
@@ -98,6 +104,10 @@ class G:
             'abbrev jtSlots : ℕ := %d\n' % self.jt_sets in frames, \
             'Data.mainCells, Data.jtSlots (B2C.mainFrame, B2C.jtSets) are not %d, %d: rerun guest-cert' % (
                 self.jt_base, self.jt_sets)
+
+    def fid(self, n):
+        """The index (`Core.FnId`) of the function of the compiler's name `n`: its core index plus one."""
+        return self.by[n] + 1
 
     def family(self, prefix):
         """The specializations `prefix{k}...` of a function, by name."""
@@ -162,7 +172,7 @@ class G:
 
 
 def write_tpl(path, text):
-    open(path, 'w', encoding='utf-8').write(text)
+    genfiles.write(path, text)
 
 
 def tpl(name):
@@ -192,6 +202,34 @@ def cmd_callees(g):
     print('callees: %d functions' % g.N)
 
 
+def cmd_loops(g):
+    """`Memory/GuestLoops/`: each function's loop flag and end by index (`Data.loopsJ`), the loop helpers' in a tree,
+    checked against `Res.loopFactsF` by ranges, about six modules."""
+    facts = [checker.loop_facts(g.fns[i]) for i in range(g.N)]
+    def lit(f):
+        e = 'none' if f[1] is None else 'some none' if f[1][1] is None else 'some (some %d)' % f[1][1]
+        return '%s, %s' % ('true' if f[0] else 'false', e)
+    assert all(f[0] or f[1] is None for f in facts), 'a function with an end but no loop flag'
+    data = family.header('LeanVM.Guest.Memory.GuestLoops.Data',
+                         'Each function of the guest\'s core IR\'s loop flag and end, by index.',
+                         'public import LeanVM.Guest.Memory.Static\n')
+    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
+    data += family.tree_defs('loopT', 'Bool × Option (Option ℕ)', [(i, f) for i, f in enumerate(facts) if f[0]], lit,
+                             'The loop helpers\' loop flags and ends, by index.') + '\n'
+    data += ('/-- Function `j`\'s loop flag and end (`Res.loopFacts`). -/\n'
+             'noncomputable def loopsJ (j : ℕ) : Bool × Option (Option ℕ) := (loopT.find j).getD (false, none)\n\n'
+             'end\nend LeanVM.Guest.Data\n')
+    # the check's cost: the top-level statements walked to the last two, a loop helper's about four times more to
+    # find the definitions its tail reads
+    costs = [1 + len(g.fns[i]['body']) * (5 if facts[i][0] else 1) for i in range(g.N)]
+    MB = sum(costs) / 6 + 1
+    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', None,
+                        lambda i: costs[i], RB=MB / 3, MB=MB,
+                        doc='Every function of the guest\'s core IR has the loop facts `Data.loopsJ` lists.',
+                        imp='LeanVM.Guest.CoreMode.Fam.LoopFast')
+    print('loops: %d loop helpers' % sum(1 for f in facts if f[0]))
+
+
 def cmd_words(g):
     fs = g.fs_words()
     cert = g.words_certs()
@@ -204,18 +242,18 @@ def cmd_words(g):
                              lit, 'The certificates, by index.') + '\n'
     data += family.tree_defs('womegaT', 'ℕ', [(i, fs[g.fns[i]['name']]) for i in range(g.N)], str,
                              'The frame sizes, by index.') + '\n'
-    data += ('/-- The certificate of function `j`. -/\ndef wcertJ (j : ℕ) : Cert := (wcertT.find j).getD .none\n\n'
-             '/-- The frame size of function `j`. -/\ndef womegaJ (j : ℕ) : ℕ := (womegaT.find j).getD 0\n\n'
+    data += ('/-- The certificate of function `j`. -/\nnoncomputable def wcertJ (j : ℕ) : Cert := (wcertT.find j).getD .none\n\n'
+             '/-- The frame size of function `j`. -/\nnoncomputable def womegaJ (j : ℕ) : ℕ := (womegaT.find j).getD 0\n\n'
              'end\nend LeanVM.Guest.Data\n')
     def ctx(j):
         fn = g.fns[j]; c = cert[fn['name']]
         return checker.Ctx(cert, cert_ks(c), fn['params'], fn['name'], True, fs)
     cut = family.Cut('stepS true Data.wcertJ Data.womegaJ', 'Acc.add', 'Acc.zero', 'Acc.add_assoc', 'Data.wcertJ',
-                     'chkS_of_run', lambda j: walked(g.fns[j], cert[g.fns[j]['name']]),
+                     'chkS_of_run', 'Res.Cert.tail_of_at', lambda j: walked(g.fns[j], cert[g.fns[j]['name']]),
                      lambda j, rho, ss: checker.run_range(checker.stmt_step, checker.add, ctx(j), rho, ss),
                      writelean.lean_acc, 'chkS_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestWords', 'w', data, 'chkS true Data.wcertJ Data.womegaJ',
-                                   lambda i: fam_cost(g.fns, cert, i), RB=40, MB=120,
+                                   'Res.chkS_range', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting words.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestWords.lean'), tpl('GuestWords.lean').replace('NFNS', str(g.N)))
     print('words: certified %d of %d; %d ranges, %d parts' % (len(cert), g.N, len(rs), len(mods)))
@@ -282,22 +320,22 @@ def cmd_cnt(g):
                              lambda n: '%s, %s' % (lean_certv([c[n] for c in certs]), vec([om[n] for om in oms])),
                              'The certificates and frame weights, by index.') + '\n'
     data += ('/-- The certificate of function `j`. -/\n'
-             'def cntJ (j : ℕ) : CertV := ((cntT.find j).map (·.1)).getD .none\n\n'
+             'noncomputable def cntJ (j : ℕ) : CertV := ((cntT.find j).map (·.1)).getD .none\n\n'
              '/-- The frame weights of function `j`. -/\n'
-             'def cntOmJ (j : ℕ) : Vec := ((cntT.find j).map (·.2)).getD []\n\nend\nend LeanVM.Guest.Data\n')
+             'noncomputable def cntOmJ (j : ℕ) : Vec := ((cntT.find j).map (·.2)).getD []\n\nend\nend LeanVM.Guest.Data\n')
     cv = {n: certv([c[n] for c in certs]) for _, n in items}
     def ctx(j):
         fn = g.fns[j]
         return checker.Ctx(cv, cert_ks(cv[fn['name']]), fn['params'], fn['name'])
     cut = family.Cut('stepV Data.cntJ', 'AccV.add', 'AccV.zero', 'AccV.add_assoc', 'Data.cntJ', 'chkV_of_run',
-                     lambda j: walked(g.fns[j], cv[g.fns[j]['name']]),
+                     'Res.CertV.tail_of_at', lambda j: walked(g.fns[j], cv[g.fns[j]['name']]),
                      lambda j, rho, ss: checker.run_range(checker.stmt_stepV, checker.addv, ctx(j), rho, ss),
                      writelean.lean_accv, 'chkV_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestCnt', 'cnt', data, 'chkV Data.cntJ Data.cntOmJ',
-                                   lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=120,
+                                   'Res.chkV_range', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting instructions.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestCnt.lean'),
-              tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', g.xn).replace('@ARMS@', vec(g.C)))
+              tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', str(g.xj + 1)).replace('@ARMS@', vec(g.C)))
     print('cnt: certified %d; %d ranges, %d parts' % (len(S), len(rs), len(mods)))
     return S, fams
 
@@ -316,10 +354,10 @@ def cmd_static(g, wcert=None, fams=None):
     ops = {P: lop for lop, P, _ in OPS}
     def hcf(P, n, c, pre='kw'):
         if pre == 'kw':
-            return ('(by rw [cntCert_idx (op := .%s) (j := %d) (by decide +kernel)]; rfl : cntCert .%s "%s" = %s)'
-                    % (ops[P], g.by[n], ops[P], n, lit(c)))
-        return ('(by rw [%scertOf_of_idx (j := %d) (by decide +kernel)]; rfl : %scertOf "%s" = %s)'
-                % (pre, g.by[n], pre, n, lit(c)))
+            return ('(by rw [cntCert_idx (op := .%s) (j := %d) (by decide +kernel)]; rfl : cntCert .%s %d = %s)'
+                    % (ops[P], g.by[n], ops[P], g.fid(n), lit(c)))
+        return ('(by rw [%scertOf_of_idx (j := %d) (by decide +kernel)]; rfl : %scertOf %d = %s)'
+                % (pre, g.by[n], pre, g.fid(n), lit(c)))
     o = [tpl('Static.lean')]
     roots = static_roots()
     for n, kind, N in roots:
@@ -329,7 +367,7 @@ def cmd_static(g, wcert=None, fams=None):
             c = certs[P][n]; assert c[0] == 'stat' and c[1] == [] and c[2][1] == [], (n, c); vals[k] = c[2][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_weightLe (op : Opcode) :\n'
-             '    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) "%s" fun _ => kc%s op := by\n  cases op\n' % (n, N, n, N))
+             '    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) %d fun _ => kc%s op := by\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += '  · exact cnt_weightLe %s\n' % hcf(P, n, certs[P][n])
         o.append(s)
@@ -341,8 +379,8 @@ def cmd_static(g, wcert=None, fams=None):
             assert c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == [], (n, c); vals[k] = c[3][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions per iteration.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_loop (op : Opcode) :\n'
-             '    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) "%s" (kc%s op) := by\n'
-             '  intro rd t args rets a e hn hv hb ha he hae heo\n  cases op\n' % (n, N, n, N))
+             '    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) %d (kc%s op) := by\n'
+             '  intro rd t args rets a e hn hv hb ha he hae heo\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += ('  · exact cnt_weight_le_of_loop %s hn hv hb ha he hae heo\n'
                   '      (fun _ h => (List.not_mem_nil h).elim)\n' % hcf(P, n, certs[P][n]))
@@ -356,39 +394,29 @@ def cmd_static(g, wcert=None, fams=None):
         c = wcert.get(n)
         if c is None or not (c[0] == 'stat' and c[1] == [] and c[2][1] == []):
             o.append('-- `%s`: no constant words certificate.\n' % n); continue
-        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram B2C.fs "%s" fun _ => %d :=\n'
-                 '  fs_totalLe %s\n' % (n, c[2][0], N, n, c[2][0], hcf(None, n, c, 'w')))
+        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram B2C.fs %d fun _ => %d :=\n'
+                 '  fs_totalLe %s\n' % (n, c[2][0], N, g.fid(n), c[2][0], hcf(None, n, c, 'w')))
     for n, kind, N in roots:
         if kind != 'loop': continue
         c = wcert.get(n)
         if c is None or not (c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == []):
             o.append('-- `%s`: no words certificate per iteration.\n' % n); continue
         o.append('/-- **`%s`**: at most %d words per iteration and its run\'s phantom frame. -/\n'
-                 'theorem kw%s_loopRunLe : LoopRunLe B2C.fs "%s" %d :=\n'
-                 '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, n, c[3][0], hcf(None, n, c, 'w')))
+                 'theorem kw%s_loopRunLe : LoopRunLe B2C.fs %d %d :=\n'
+                 '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, g.fid(n), c[3][0], hcf(None, n, c, 'w')))
     o.append('end\nend LeanVM.Guest.Count\n')
     path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Static.lean')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     write_tpl(path, '\n'.join(o))
     print('static: wrote', path)
-    cmd_words_by_name(g, wcert)
+    cmd_words_by_index(g)
 
 
-def encS(s):
-    """`encS`: the name's UTF-8 bytes as digits in base `2^9`, each shifted by one."""
-    k = 0
-    for b in reversed(s.encode('utf-8')): k = b + 1 + 512 * k
-    return k
-
-
-def cmd_words_by_name(g, wcert):
-    items = sorted((encS(f['name']), i) for i, f in g.fns.items())
-    assert len(set(k for k, _ in items)) == len(items)
-    tab = (family.tree_defs('wNameT', 'ℕ', items, str, 'Every function\'s core index, by its name\'s `encS`.') + '\n'
-           + ''.join(h(g) for h in vscount.fnrules.hooks('count_words_by_name')))
+def cmd_words_by_index(g):
+    tab = ''.join(h(g) for h in vscount.fnrules.hooks('count_words_by_name'))
     path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Words.lean')
     write_tpl(path, tpl('Words.lean').replace('@TABLES@', tab).replace('NFNS', str(g.N)))
-    print('words by name: %d functions' % g.N)
+    print('words by index: %d functions' % g.N)
 
 
 def cmd_deployed(g, fams=None):
@@ -441,7 +469,7 @@ def cmd_report(g):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('lean_vm')
-    ap.add_argument('cmd', choices=['report', 'callees', 'words', 'cnt', 'static', 'ratiov', 'vscount', 'deployed',
+    ap.add_argument('cmd', choices=['report', 'callees', 'loops', 'words', 'cnt', 'static', 'ratiov', 'vscount', 'deployed',
                                     'all'])
     ap.add_argument('--cache', default=None)
     a = ap.parse_args()
@@ -449,6 +477,7 @@ def main():
     if a.cmd == 'report': cmd_report(g)
     elif a.cmd == 'words': cmd_words(g)
     elif a.cmd == 'callees': cmd_callees(g)
+    elif a.cmd == 'loops': cmd_loops(g)
     elif a.cmd == 'cnt': cmd_cnt(g)
     elif a.cmd == 'static': cmd_static(g)
     elif a.cmd == 'ratiov': ratio.write(g, ratiov_roots(), opdef, fam='RatioV', CH=24, W=450, two=True)
@@ -457,6 +486,7 @@ def main():
     elif a.cmd == 'deployed': cmd_deployed(g)
     else:
         cmd_callees(g)
+        cmd_loops(g)
         w = cmd_words(g)
         cmd_cnt(g)
         fams = g.cnt_certs()[1]

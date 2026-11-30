@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.VerifySub.ChildPopsHon
 public import LeanVM.Guest.B1.VerifySub.GroupOrderBlock
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
+public import LeanVM.Guest.B1.Tables.VtC.AWeight
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s pops
@@ -26,7 +28,7 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The callees' entries -/
 
@@ -39,7 +41,7 @@ def vsPvt (lm : ℕ) (rows : List ℕ) (n : ℕ) (rd : Reader) (t : Tree) : Prop
   t.pops coreProgram rd = [("block_group_order", Tables.vtGOrdW lm (Tables.vtHt rows)), ("zc_tau_max", [gen ^ n])]
 
 /-- `open_stacked`'s entries: the child's Merkle hints, stream by stream. -/
-def vsPos (bytecode : List K) (seed : Digest) (c : Child) (rd : Reader) (t : Tree) : Prop :=
+def vsPos (bytecode : List K) (seed : Digest256) (c : Child) (rd : Reader) (t : Tree) : Prop :=
   SameStreams (t.pops coreProgram rd) (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings)
 
 theorem cpσ_136 {lm : ℕ} {hs : List ℕ} {ekb esq e10 e11 e136 e137 e293 : ℕ} {rd : Reader} :
@@ -51,7 +53,7 @@ theorem cpσ_136 {lm : ℕ} {hs : List ℕ} {ekb esq e10 e11 e136 e137 e293 : �
 
 /-- **`certify_placement`'s honest node pops its group order**, which its buffer holds. -/
 theorem cp_honest_pops {lm : ℕ} {hs : List ℕ} {ekb esq : ℕ} {rd : Reader} {t : Tree} {args rets : List E}
-    (ht : Budget.NodeHonest coreProgram "certify_placement" (Tables.cpQn lm hs ekb esq rd) (flatCalls Tables.cpPre)
+    (ht : Budget.NodeHonest coreProgram fn_idx% «certify_placement» (Tables.cpQn lm hs ekb esq rd) (flatCalls Tables.cpPre)
       (fun _ ↦ Tables.cpSizes) [] t) (hv : t.Valid coreProgram rd args rets) : vsPcp lm hs rd t := by
   obtain ⟨σ, ks, rfl, ⟨b, rfl, hB⟩, -⟩ := ht
   have hm : (b + 9 + 9, (Tables.cpGOrd lm hs).map (gen ^ ·)) ∈ bufL b Tables.cpSizes (Tables.cpOwnL lm hs) :=
@@ -61,7 +63,7 @@ theorem cp_honest_pops {lm : ℕ} {hs : List ℕ} {ekb esq : ℕ} {rd : Reader} 
 /-- **`verify_tables`' honest node pops its group order and its round count**, which its buffer and valuation
 hold. -/
 theorem vt_honest_pops {H : Tables.VtHonest} {B : Tables.VtBases} {rd : Reader} {t : Tree} {σ : Val}
-    {ks : List Tree} {args rets : List E} (e : t = .node "verify_tables" σ H.sizes ks) (hq : Tables.vtQn H B rd σ)
+    {ks : List Tree} {args rets : List E} (e : t = .node fn_idx% «verify_tables» σ H.sizes ks) (hq : Tables.vtQn H B rd σ)
     (hv : t.Valid coreProgram rd args rets) :
     t.pops coreProgram rd = [("block_group_order", Tables.vtGOrdW H.lm H.τ), ("zc_tau_max", [gen ^ H.n])] := by
   subst e
@@ -76,7 +78,7 @@ theorem vt_honest_pops {H : Tables.VtHonest} {B : Tables.VtBases} {rd : Reader} 
 
 theorem vt_honest_vsPvt {H : Tables.VtHonest} {B : Tables.VtBases} {rd : Reader} {t : Tree} {σ : Val}
     {ks : List Tree} {args rets : List E} {lm : ℕ} {rows : List ℕ} (hlm : H.lm = lm) (hrows : H.rows = rows)
-    (e : t = .node "verify_tables" σ H.sizes ks) (hq : Tables.vtQn H B rd σ) (hv : t.Valid coreProgram rd args rets) :
+    (e : t = .node fn_idx% «verify_tables» σ H.sizes ks) (hq : Tables.vtQn H B rd σ) (hv : t.Valid coreProgram rd args rets) :
     vsPvt lm rows H.n rd t := by
   subst hlm hrows
   rw [vsPvt, vt_honest_pops e hq hv]
@@ -84,13 +86,13 @@ theorem vt_honest_vsPvt {H : Tables.VtHonest} {B : Tables.VtBases} {rd : Reader}
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **`certify_placement` on the honest child, by a tree popping its group order.** -/
 theorem cp_kidBP (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 14 ≤ κ) (e1 e2 : ℕ) :
-    CompleteAtDTBR fs cert κ "certify_placement" (Tables.cpLin S.logMem S.hs e1 e2)
+    CompleteAtDTBR fs cert κ fn_idx% «certify_placement» (Tables.cpLin S.logMem S.hs e1 e2)
       [ptr e1, ptr e2] (Tables.cpOut S.logMem S.hs) (vsPcp S.logMem S.hs)
-      (fs "certify_placement" + Tables.cpSizes.sum) := by
+      (fs fn_idx% «certify_placement» + Tables.cpSizes.sum) := by
   have hd := S.d_bounds hbl
   obtain ⟨hhs, h5⟩ := S.hs_bounds hbl
   exact (Tables.certify_placement_completeAtBR fs cert hκ (heights_length6 S.rowsN S.hrowsL)

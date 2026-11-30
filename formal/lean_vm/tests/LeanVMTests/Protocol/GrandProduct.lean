@@ -1,9 +1,8 @@
 import LeanVM.Protocol.ToArkLib.GrandProduct
 import LeanVM.Protocol.ToArkLib.Oracles
 import LeanVM.Protocol.Field
-import LeanVM.Protocol.Spine.Errors
 import LeanVM.Protocol.Spine.Slots
-import LeanVM.Protocol.Spine.Toy
+import LeanVMTests.Protocol.Toy
 
 /-!
 # Grand-product tests
@@ -36,7 +35,7 @@ are named as definitions before a guard uses them.
 
 namespace LeanVMTests.Protocol.GrandProduct
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVM.Protocol.Toy CompPoly
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVMTests.Protocol.Toy CompPoly
   CMlPolynomialEval
 open scoped NNReal
 

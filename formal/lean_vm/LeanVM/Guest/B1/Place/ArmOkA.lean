@@ -17,33 +17,39 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
 @[expose] public section
 
 theorem armOk0 :
-    armExactOk ("open_stacked__L" ++ natStr 0) idx% «open_stacked__L0» = true ∧
-      armMuteOk ("open_stacked__L" ++ natStr 0) idx% «open_stacked__L0» = true := by
+    armExactOk (openStackedName 0) idx% «open_stacked__L0» = true ∧
+      armMuteOk (openStackedName 0) idx% «open_stacked__L0» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk1 :
-    armExactOk ("open_stacked__L" ++ natStr 1) idx% «open_stacked__L1» = true ∧
-      armMuteOk ("open_stacked__L" ++ natStr 1) idx% «open_stacked__L1» = true := by
+    armExactOk (openStackedName 1) idx% «open_stacked__L1» = true ∧
+      armMuteOk (openStackedName 1) idx% «open_stacked__L1» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk2 :
-    armExactOk ("open_stacked__L" ++ natStr 2) idx% «open_stacked__L2» = true ∧
-      armMuteOk ("open_stacked__L" ++ natStr 2) idx% «open_stacked__L2» = true := by
+    armExactOk (openStackedName 2) idx% «open_stacked__L2» = true ∧
+      armMuteOk (openStackedName 2) idx% «open_stacked__L2» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk3 :
-    armExactOk ("open_stacked__L" ++ natStr 3) idx% «open_stacked__L3» = true ∧
-      armMuteOk ("open_stacked__L" ++ natStr 3) idx% «open_stacked__L3» = true := by
+    armExactOk (openStackedName 3) idx% «open_stacked__L3» = true ∧
+      armMuteOk (openStackedName 3) idx% «open_stacked__L3» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk4 :
-    armExactOk ("open_stacked__L" ++ natStr 4) idx% «open_stacked__L4» = true ∧
-      armMuteOk ("open_stacked__L" ++ natStr 4) idx% «open_stacked__L4» = true := by
+    armExactOk (openStackedName 4) idx% «open_stacked__L4» = true ∧
+      armMuteOk (openStackedName 4) idx% «open_stacked__L4» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk5 :
-    armExactOk ("open_stacked__L" ++ natStr 5) idx% «open_stacked__L5» = true ∧
-      armMuteOk ("open_stacked__L" ++ natStr 5) idx% «open_stacked__L5» = true := by
+    armExactOk (openStackedName 5) idx% «open_stacked__L5» = true ∧
+      armMuteOk (openStackedName 5) idx% «open_stacked__L5» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 end

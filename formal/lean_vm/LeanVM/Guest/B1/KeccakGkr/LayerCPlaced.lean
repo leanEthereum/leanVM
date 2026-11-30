@@ -101,8 +101,8 @@ noncomputable def layerKids (D : LayerData) (first : ℕ) (CL : ClaimLay) (bcur 
     layerLin D first CL bcur bout tbE b ++ layerBufs D first (ptr bcur) b, Returns []⟩]
 
 /-- The layer's pure callees, directly or not. -/
-def layerKidS : List String := [name% «keccak_layer__L1_loop0», name% «keccak_layer__L1_loop1»,
-    name% «keccak_layer__L0_loop0», name% «keccak_layer__L0_loop1»]
+def layerKidS : List FnId := [fn_idx% «keccak_layer__L1_loop0», fn_idx% «keccak_layer__L1_loop1»,
+    fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L0_loop1»]
 
 theorem layerKidS_pure : coreProgram.PureIn layerKidS :=
   Tables.pureIn_of_pureInB (by decide +kernel)
@@ -159,7 +159,7 @@ theorem tabs_mem {D : LayerData} {first : ℕ} {CL : ClaimLay} {bcur bout tbE b 
     (tbE, winTabWords) ∈ layerLin D first CL bcur bout tbE b := by
   simp [layerLin]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 set_option maxHeartbeats 300000 in
 set_option maxRecDepth 20000 in
@@ -258,7 +258,7 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
   rw [layerT_sections] at hG
   have gP : ∀ s ∈ packSetupT (layOff first) first, GoodS rd (layerSt first) (layerW D first b) σ s :=
     fun s hs ↦ hG s (by simp [hs])
-  obtain ⟨f0, f1, f2, f3, f4, hcapE⟩ := five_of_length' hcl
+  obtain ⟨f0, f1, f2, f3, f4, hcapE⟩ := five_of_length hcl
   rw [hcapE] at hpar
   have a7 : σ (.n (valf% «keccak_layer» "cursor@1")) = ptr bcur := hpar 7 (by norm_num)
   have a8 : σ (.n (valf% «keccak_layer» "y_g")) = gen ^ D.y := hpar 8 (by norm_num)

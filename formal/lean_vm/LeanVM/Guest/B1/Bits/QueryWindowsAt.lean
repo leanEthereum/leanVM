@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Main.RelAtInE
 public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `decode_query_windows`, placed (`guests/lean_ethereum.py`)
@@ -48,12 +49,12 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 /-- The `wins` run of the honest run at `fp`: the positions' windows at the certificate's cell of
 `.n 5`. -/
-def qwRunL (cert : String → V → ℕ) (name : String) (fp d cd : ℕ) (w : E) : Layout :=
+def qwRunL (cert : FnId → V → ℕ) (name : FnId) (fp d cd : ℕ) (w : E) : Layout :=
   [(fp + cert name (.n (valf% «decode_query_windows» "wins[0]")), qwRunList d cd w)]
 
 /-- Position `j`'s window pointer at `fp`: the `wins` run's address, shifted to the position's first
 window. -/
-def qwPtrAt (cert : String → V → ℕ) (name : String) (fp d cd j : ℕ) : E :=
+def qwPtrAt (cert : FnId → V → ℕ) (name : FnId) (fp d cd j : ℕ) : E :=
   ofK (Parameters.addressOfIndex (fp + cert name (.n (valf% «decode_query_windows» "wins[0]")))) * gen ^ (j * qwN d cd)
 
 /-- The loads of `decode_query_windows(word, positions, win_ptrs, tabs)` lie in `R`: `positions`
@@ -64,7 +65,7 @@ def QwRegs (d : ℕ) (args : List E) (R : ℕ → Prop) : Prop :=
     ∃ i, (args.getD p.1 0).limb 0 * Parameters.addressOfIndex t = Parameters.addressOfIndex i ∧ R i
 
 /-- **`decode_query_windows` complete, placed, by a tree popping nothing, every node exact on the memory.** -/
-def QwDecodeAtDE (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (d cd : ℕ) (name : String) :
+def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd : ℕ) (name : FnId) :
     Prop :=
   ∀ (w pos ptrs tabs : E) (Lin : Layout) (fp : ℕ),
     QwRegs d [w, pos, ptrs, tabs] (RegionL Lin) →
@@ -79,7 +80,7 @@ def QwDecodeAtDE (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (
 /-- **Every frame run's cells are consecutive**: value `k` of a `frameAddr` run of a function's
 body sits `k` cells past the run's first. The certificates' fact (`B2C.FnStatic.run`), as
 `Lift.RunsFit` is. -/
-def RunsConsec (cert : String → V → ℕ) : Prop :=
+def RunsConsec (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs,
     Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
     ∀ (k : ℕ) (hk : k < (r :: rs).length), cert f (r :: rs)[k] = cert f r + k
@@ -96,13 +97,13 @@ theorem qw_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss 
 
 /-- The body's statements before its `ret`. -/
 def qwPre (d cd : ℕ) : List Stmt :=
-  [.atom (.frameAddr (.n (valf% «decode_query_windows» "s5#0")) qwRun)] ++ (qwPositions d cd 0 (128 / d) 41 none).1 ++
+  [.atom (.frameAddr (.n (valf% «decode_query_windows» "s5#0")) qwRun)] ⧺ (qwPositions d cd 0 (128 / d) 41 none).1 ⧺
     (qwRest d 0 (qwRestN d) (qwPositions d cd 0 (128 / d) 41 none).2.1
-      (qwPositions d cd 0 (128 / d) 41 none).2.2).1 ++
+      (qwPositions d cd 0 (128 / d) 41 none).2.2).1 ⧺
     [.atom (.assertEq ((qwRest d 0 (qwRestN d) (qwPositions d cd 0 (128 / d) 41 none).2.1
       (qwPositions d cd 0 (128 / d) 41 none).2.2).2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (valf% «decode_query_windows» "squeezed_word")))]
 
-theorem qwBody_eq (d cd : ℕ) : qwBody d cd = qwPre d cd ++ [.ret []] := by
+theorem qwBody_eq (d cd : ℕ) : qwBody d cd = qwPre d cd ⧺ [.ret []] := by
   simp [qwBody, qwPre]
 
 theorem qwPre_atoms (d cd : ℕ) : AllAtoms (qwPre d cd) := by
@@ -123,11 +124,11 @@ theorem qw_ev_mem {σ : Val} {d cd : ℕ} {e : Ev} (he : e ∈ (qwPre d cd).flat
 
 /-! ## The lift -/
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`decode_query_windows__L{d}_L{cd}` placed and exact**, from its template, the certificates' frame runs
 fitting their frames and their cells consecutive. -/
-theorem qwDecodeAtDE_of {name : String} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
+theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
     (hcons : RunsConsec cert) (hs : QwShape d cd) (hq : QwIsP coreProgram name (qwBody d cd)) {k : ℕ}
     (hk : 7 ≤ k) : QwDecodeAtDE fs cert k d cd name := by
   obtain ⟨fn, hfind, hps, hbody⟩ := hq

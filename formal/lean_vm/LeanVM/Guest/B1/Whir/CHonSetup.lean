@@ -40,7 +40,7 @@ noncomputable def hdOf (μ r : ℕ) (Ls : List LvAt) : OsHD :=
       ((Ls.getD l default).qs μ) (Ls.getD l default).phase⟩
 
 /-- **The run's facts** about its honest data. -/
-structure HonRun (μ r : ℕ) (target : E) (S : KeccakState) (root : Digest) (xs : List E)
+structure HonRun (μ r : ℕ) (target : E) (S : KeccakState) (root : Digest256) (xs : List E)
     (os : List (List Opening)) (w : WhirEnd) (cfg : List Whir.Level) (Ls : List LvAt) : Prop where
   m11 : μ - minOpenLog < 11
   r4 : r - 1 < 4

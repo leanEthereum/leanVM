@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Eq.Meaning
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The ring switch: the interface
@@ -52,7 +53,7 @@ def MeaningRingTarget (rd : Reader) : List E → List E → Prop
 /-- `ring_switch_target`'s core IR computes its meaning. -/
 def ring_switch_target_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "ring_switch_target" args rets → MeaningRingTarget rd args rets
+    coreProgram.Rel rd fn_idx% «ring_switch_target» args rets → MeaningRingTarget rd args rets
 
 /-! ## `ring_switch_weight` -/
 
@@ -70,7 +71,7 @@ def MeaningRingWeight (rd : Reader) : List E → List E → Prop
 /-- `ring_switch_weight`'s core IR computes its meaning. -/
 def ring_switch_weight_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "ring_switch_weight" args rets → MeaningRingWeight rd args rets
+    coreProgram.Rel rd fn_idx% «ring_switch_weight» args rets → MeaningRingWeight rd args rets
 
 end
 end LeanVM.Guest.B1.VerifySub

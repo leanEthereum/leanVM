@@ -24,16 +24,16 @@ open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
 
-variable {P : Core.Program} {fs : String → ℕ} {cert : String → V → ℕ} {rd : Reader}
+variable {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
 
-theorem RelAtInT.mono {R D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem RelAtInT.mono {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     {T T' : Tree → Prop} (h : RelAtInT P fs cert rd R D fp n f args rets T) (hT : ∀ t, T t → T' t) :
     RelAtInT P fs cert rd R D fp n f args rets T' :=
   let ⟨t, ht, hT'⟩ := h
   ⟨t, ht, hT t hT'⟩
 
 /-- **The tree a composition builds has its honest shape.** -/
-theorem relAtInT_nodeHonest {σ : Val} {R D : ℕ → Prop} {fp n : ℕ} {f : String}
+theorem relAtInT_nodeHonest {σ : Val} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} {Q : Val → Prop}
     {cs : Val → List Call} {bs : Val → List ℕ} {Ts : List (Tree → Prop)}
     (h : RelAtInT P fs cert rd R D fp n f args rets
@@ -49,14 +49,14 @@ theorem relAtInT_nodeHonest {σ : Val} {R D : ℕ → Prop} {fp n : ℕ} {f : St
   cases hw'
   exact hcs
 
-theorem RelAtInCT.mono {R D : ℕ → Prop} {fp c B n : ℕ} {f : String} {args rets : List E}
+theorem RelAtInCT.mono {R D : ℕ → Prop} {fp c B n : ℕ} {f : FnId} {args rets : List E}
     {T T' : Tree → Prop} (h : RelAtInCT P fs cert rd R D fp c B n f args rets T)
     (hT : ∀ t, T t → T' t) : RelAtInCT P fs cert rd R D fp c B n f args rets T' :=
   let ⟨t, ht, hT'⟩ := h
   ⟨t, ht, hT t hT'⟩
 
 /-- **The tree a loop iteration's composition builds has its honest shape.** -/
-theorem relAtInCT_nodeHonest {σ : Val} {R D : ℕ → Prop} {fp c B n : ℕ} {f : String}
+theorem relAtInCT_nodeHonest {σ : Val} {R D : ℕ → Prop} {fp c B n : ℕ} {f : FnId}
     {args rets : List E} {fn : Fn} {es : List Ev} {vs : List V} {Q : Val → Prop}
     {cs : Val → List Call} {bs : Val → List ℕ} {Ts : List (Tree → Prop)}
     (h : RelAtInCT P fs cert rd R D fp c B n f args rets

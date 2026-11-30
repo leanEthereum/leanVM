@@ -19,7 +19,7 @@ Everything else exists once, leaves first:
 
 | crate | role |
 | ----- | ---- |
-| `verifier` | the native verifier, the fields, `Proof` and its byte encoding |
+| `verifier` | the native verifier, the fields, `Proof` and its byte encoding; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `fiat_shamir_prover` | the prover's transcript, for both trees |
 | `isa` | the instruction set, `Program`, the `Prover` trait |
@@ -36,7 +36,7 @@ Everything else exists once, leaves first:
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - `doc/lean_xmss/`, `doc/lean_sphincs/`: the schemes' specs.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Statement/` holds what is proved, `formal/statement.tex` what it does not compose to, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar, which agents apply with the `.claude/skills/formal-*` skills.
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Statement/` holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar, which agents apply with the `.agents/skills/formal-*` skills.
 
 Rules:
 
@@ -44,7 +44,7 @@ Rules:
 - `aggregation` derives the guest's constants and a child's witness from the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
-- `formal/`'s Rust helpers build against stable, except `whir-fold-table` (only experimental's `pcs` keeps the WHIR security search).
+- `formal/`'s Rust helpers build against stable.
 - `keccak256` is `no_std` without its `std` feature, and so are `lean_xmss` and `lean_sphincs` without their default `std` feature: their `verify` links into a bare-metal program with no allocator (`rust.yml`'s clippy job). Gate on `std` only what holds or builds a `Vec`, a `Mutex` or an `Arc`, or asks the OS for the CPU's features (`keccak256`'s backends, with `lean_xmss`'s `std`).
 
 ## What must change together
@@ -53,7 +53,7 @@ Rules:
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
 - **Rust that `formal/` transcribes** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/lean_vm/LeanVM/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
-- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Data.lean`.
+- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Expand.lean`.
 - **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
@@ -63,7 +63,7 @@ Rules:
 
 ## Versions
 
-- The bindings' package version follows the API: `!` marks a break of a public API or a stored format (keys).
+- The bindings' version (release-please, `bindings/`): before 1.0, every `PROTOCOL_VERSION` bump and every break of a public API or a stored format (keys) moves the minor version (0.19 to 0.20); fixes move the patch. A protocol change is titled `feat(protocol):`, an API or format break takes `!` (`feat!:`, `fix!:`), which `bump-minor-pre-major` turns into a minor bump until 1.0 and a major one after.
 - `PROTOCOL_VERSION` (`crates/aggregation/src/lib.rs`): proofs and signatures interoperate only between builds with the same one. Bump it when proofs or signatures made before stop verifying or aggregating (the protocol, the proof's bytes, a scheme's signatures or keys, the guest's bytecode), and title the PR `feat(protocol):` (`feat(protocol)!:` from 1.0).
 - `protocol_version_pins_the_guest` pins it to the guest's Fiat-Shamir IV, so it fails when the guest moves until both are updated.
 
@@ -147,7 +147,7 @@ The guest:
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts exactly what the native verifier does: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
 - Every verifier rotates the opening's terminal point left by `INITIAL_FOLDING_FACTOR` before evaluating the basis (`whir::commit` documents the layout). Every other read of the point stays in round order.
-- A failed `assert` is a write-once conflict naming the function and line. One that `had 0:0` can be a cell read before it was written.
+- A failed `assert` names the function and line. Equality checks can report a write-once conflict (`had 0:0` can mean a cell was read before it was written); exponent range checks can report an invalid pointer at `DEREF`.
 - Guests are single-file. The compiler skips `from snark_lib import *`.
 
 ## Performance conventions (experimental tree, native verifier)
@@ -170,6 +170,7 @@ The guest:
 - No em-dashes or en-dashes in prose. Never hard-wrap prose in Markdown or LaTeX.
 - Commit only tests useful against future regressions.
 - Never commit what a script can write: gitignore it and generate it before use, as `formal/.gitignore` does. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
+- `formal/`'s Lean build is most of CI's time (a cold build on a 4-core runner, at every push), so build time matters, but never at the price of the proofs' quality: keep proofs readable, structured and maintainable first, and take a speedup only where it keeps them so. A proof or a generator that adds kernel or elaboration work is a cost, reviewed like a regression; a speedup that makes proofs obscure, duplicated or fragile is one too. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/notes/kernel-cost.md`, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
 
 ## Env knobs
 

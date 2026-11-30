@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable (P : Core.Program) (fs : String → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
+variable (P : Core.Program) (fs : FnId → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
   (hdr : E × E) (T : Tree)
 
 /-- The honest memory's writes: the frames, then the paths' equations. -/

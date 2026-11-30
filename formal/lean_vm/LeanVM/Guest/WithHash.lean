@@ -13,6 +13,8 @@ module
 public import Statement.LeanVmGuest
 public import LeanVM.Protocol.WithHash
 public import Statement.LeanVmGuestCompleteness
+public import LeanVM.Guest.Batch.Bounded
+public import Common.DigestBytes
 
 @[expose] public section
 
@@ -22,7 +24,7 @@ namespace LeanVM.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
-/-- Keccak-256 as LeanDA's hash: the digest's 32 bytes (`Digest.toBytes`). -/
+/-- Keccak-256 as LeanDA's hash: the digest's 32 bytes (`Digest256.toBytes`). -/
 def keccak256Bytes (input : List UInt8) : Common.DigestBytes := (keccak256 input).toBytes
 
 end LeanVM.Da
@@ -32,7 +34,7 @@ namespace LeanVM.Node
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- A digest as the schemes' 256-bit hash output: its 32 bytes as a little-endian number. -/
-def digestBits (d : Digest) : BitVec 256 :=
+def digestBits (d : Digest256) : BitVec 256 :=
   BitVec.ofNat 256 ((digestBytes d).foldr (fun b acc ↦ b.toNat + 256 * acc) 0)
 
 /-- Keccak-256 as the schemes' hash. -/
@@ -48,7 +50,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 /-- **The batching transcript run**, for a hash function `H` and a permutation `F` in any monad:
 from the seed `F(H(label) ‖ 0)` (`FiatShamirState::from_label`; the guest program bakes its
 capacity, `AGG_SEED_*`, `crates/aggregation/src/placeholders.rs`), the program on the proof. -/
-noncomputable def runBatchingWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest)
+noncomputable def runBatchingWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
     (F : KeccakState → m KeccakState) (prog : VerifierProgram Bool) (proof : Proof) : m Bool := do
   let seed ← F (seedInput (← H batchingLabel) (Vector.replicate 4 0))
   runProofWithHash H F prog seed proof
@@ -87,11 +89,7 @@ Keccak-f[1600] `π`, accepts it while its stream begins with fewer than `M` chil
 bytecode's shapes one of whose claims is false is at most
 `(QA + QV + 1) · max(2M - 3, 8) · 2^-130 + 5 (QA + QV)² · 2^-256`, for the program's query bound
 `QV = batchingQueryBound bytecode M ≤ 2^96`; the adversary's private coins are free
-(`BatchingSound`'s bound, which says where the factor comes from).
-
-This is the batching run outside the circuit, with Keccak-f[1600] = `π`; it does not compose with
-the guest program's in-circuit statements, whose `KECCAK` instruction computes the deployed
-Keccak-f[1600], so soundness across recursion levels does not follow from it. -/
+(`BatchingStreamSound` with the two calls). -/
 def BatchingSoundWithHash : Prop :=
   ∀ (M : ℕ) (bytecode : List K), bytecode.length = 2 ^ Nat.log2 bytecode.length →
     M ≤ 2 ^ 64 - 1 → ∀ (A : OracleComp Common.RandomPermutationOracles (Unit × Proof)) (QA : ℕ),
@@ -99,7 +97,7 @@ def BatchingSoundWithHash : Prop :=
     batchingQueryBound bytecode M ≤ 2 ^ 96 →
     Pr{let z ← runAdversaryThen A fun z ↦
          runBatchingWithHash callKeccak256 callKeccakF1600 (boundedBatchingProgram M bytecode) z.2}[
-      z.1.2 = true ∧ SomeChildClaimFalse bytecode M z.1.1.2] ≤
+      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
       (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 8 : ℕ) *
           (2 : ℝ≥0∞)⁻¹ ^ 130 +
         5 * ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256

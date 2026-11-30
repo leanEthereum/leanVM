@@ -1,28 +1,26 @@
-"""The kernel's heap check of a function in windows (`CoreMode/HeapCWin.lean` for a loop helper, `HeapCWinF.lean`
-otherwise): the one `decide` of `heapOkC` would run past the default heartbeats or the memory a module may take.
+"""The kernel's heap check of a function in windows (`CoreMode/HeapCWinF.lean`): the one `decide` of `heapOkC` would
+run past the default heartbeats or the memory a module may take. Only `heaploc.HEAPC`'s functions take `heapOkC`, none
+a loop helper.
 
-`callc.py` and `loopcc.py` window every certificate whose check `fn_cost` estimates above `BUDGET` thousand heartbeats
+`callc.py` windows every certificate whose check `fn_cost` estimates above `BUDGET` thousand heartbeats
 (`one`). The statements are cut between top-level statements, each window estimated at most `WIN` and at most `ATOMS`
-atoms; a window that is one `match` and still over `WIN` is checked by windows of its arms (`HeapCWinM.lean`).
+atoms.
 `heapc.py`'s pass (the check in Python, step for step) gives the state at each cut, written as data over the previous
 state (`Lits.lstate`: each trie `insL` of its new entries over the previous state's trie, the pass only adding entries;
 the lists the previous state's plus what is new; values, runs, arms and cells' bases that recur shared as `def`s). The
-windows cover a loop helper's body without its tail (`loopBody`), or a function's body before a last part that holds
-its first top-level `ret`. Per function, in `GenW/<fn>/` (`callc.py`) or `GenWL/<fn>/` (`loopcc.py`):
+windows cover a function's body before a last part that holds its first top-level `ret`. Per function, in
+`GenW/<fn>/`:
 
 * `Cx.lean` (parts `CxD<j>`, equations `CxH<j>` if long): `sigW` (the callees' signatures as `CFun.sigOf` reads
-  them); each trie `cxOf` builds from the certificate as a literal of its shape whose entries are positions of the
-  certificate's lists (`nthO`, `lrefs`: nothing restated), `hcx<field>` its equation (one `decide +kernel`); the
-  context `cxL` and `hcx : cxOf .. = cxL` (`cxOf_lit`), so that no window builds the tries (each window's proof
-  rewrites `withCx` by `withCx_cx hcx`); `S<j>.lean`: the states `st<i>`, in modules of at most `SPART` characters
-  (each importing the last, the first `Cx`);
-* `W<i>.lean`: `win<i> : winOk Fn.«{k}».pows sigW core hcert (((loopBody core).drop a).take (b - a)) st<i> st<i+1> =
-  true` (`winOkF` over `core.body` for a function; one `decide +kernel`: no `ret` (a function's windows: no top-level
-  one), no ghost value, the pass from one state to the next); for a `match` split by arms, `W<i>A<t>.lean` hold
-  `arms<i>_<t> : armsOkW ..` (the arms' summaries `sum<i>_<t>`) and `W<i>` the join (`joinOk`) and `win<i>` by
-  `winOk_of_arms`;
-* `Ok.lean`: `head_ok`, `tail_ok` (a function: `last_ok`, the statements from the last cut on) and
-  `Fn.«fn».heap_okW`, the check at the callees' signatures, by `heapOkC_of_wins` (`heapOkC_of_winsF`), which
+  them, by function index); each trie `cxOf` builds from the certificate as a literal of its shape whose
+  entries are positions of the certificate's lists (`nthO`, `lrefs`: nothing restated), `hcx<field>` its equation
+  (one `decide +kernel`); the context `cxL` and `hcx : cxOf .. = cxL` (`cxOf_lit`), so that no window builds the
+  tries (each window's proof rewrites `withCx` by `withCx_cx hcx`); `S<j>.lean`: the states `st<i>`, in modules of at
+  most `SPART` characters (each importing the last, the first `Cx`);
+* `W<i>.lean`: `win<i> : winOkF Fn.«{k}».pows sigW core hcert ((core.body.drop a).take (b - a)) st<i> st<i+1> =
+  true` (one `decide +kernel`: no top-level `ret`, no ghost value, the pass from one state to the next);
+* `Ok.lean`: `head_ok`, `last_ok` (the statements from the last cut on) and `Fn.«fn».heap_okW`, the check at
+  the callees' signatures, by `heapOkC_of_winsF`, which
   `core.py`'s `heap_okC` takes.
 """
 import sys, os, collections
@@ -38,6 +36,8 @@ import genfiles
 # the windows' sizes (`windows.py`)
 BUDGET, WIN, ATOMS, FIXW = windows.HEAP_BUDGET, windows.HEAP_WIN, windows.HEAP_ATOMS, windows.HEAP_FIXW
 CXPART, CXDEC, SPART = windows.HEAP_CXPART, windows.HEAP_CXDEC, windows.HEAP_SPART
+# the callees' signatures as `CFun.sigOf` reads them (`sigW`), by function index
+SIGW = '(fun f ↦ bif f == core.id then hcert.sig else (csigs.lookup f).getD {})'
 # The kernel's work, in thousands of heartbeats (the heartbeat limit's unit), estimated from `heapc.py`'s pass: per
 # line it executes (`Meter`), per atom (the ghost check), per character of the certificate (the context's tries), per
 # frame run cell and top-level statement (`faOk`), per trie entry or list element of a window's states (comparing the
@@ -81,17 +81,16 @@ def atoms(s):
     return 1
 
 
-def is_loop(H):
-    """A loop helper's certificate (`term = [(.val 0, end)]`); otherwise `term = []`."""
-    return bool(H.sig.term)
+def not_loop(H):
+    """A function's certificate (`term = []`): a loop helper's (`term = [(.val 0, end)]`) takes the lean items."""
+    assert not H.sig.term, 'a loop helper in windows'
 
 
 def region(k, H):
-    """The statements the windows cover: a loop helper's body without the tail (`loopBody`); a function's body up to
-    its first top-level `ret` (the windows end at a cut `N`; `lastOkF` checks the statements from `N` on)."""
+    """The statements the windows cover: the body up to its first top-level `ret` (the windows end at a cut `N`;
+    `lastOkF` checks the statements from `N` on)."""
     body = I.arm_body(k)
-    if is_loop(H):
-        return body[:-2]
+    not_loop(H)
     r = next((i for i, s in enumerate(body) if s[0] == 'ret'), len(body))
     return body[:r]
 
@@ -105,10 +104,7 @@ def states(k, H, sigOf):
     X_ = C.X(dict(I.POWS), H, sigOf, params)
     P = C.Pass(X_, sigOf, body)
     assert list(params) == list(range(m)), 'params'
-    if is_loop(H):
-        assert len(G.term) == 1 and G.term[0][0] == ('val', 0), ('not a loop helper', G.term)
-        assert not (G.retM or G.postV or G.retEq), 'loop with retM/postV/retEq'
-        assert body[-1] == ('ret', []) and body[-2][0] == 'callIf', 'loop shape'
+    not_loop(H)
     assert all(v < C.DB for v in C.values(params, body)), 'noGhost'
     st = C.St()
     for i in range(m):
@@ -129,38 +125,6 @@ def states(k, H, sigOf):
         costs.append(W_LINE * mt.n + W_ATOM * atoms(s))
         out.append(st.copy())
     return out, costs, P
-
-
-def arm_blocks(P, s, st):
-    """The pass over the arms of the `match` `s` from `st` (`Pass.block`'s, `chkArmsC`): per arm `(returns, start,
-    end, estimated heartbeats)`."""
-    out, cur = [], st
-    for j, arm in enumerate(s[2]):
-        with Meter() as mt:
-            s1 = P.under(('arm', s[1], j), lambda: P.block(arm, cur.copy()))
-        out.append((C.endsRet(arm), cur, s1, W_LINE * mt.n + W_ATOM * sum(map(atoms, arm))))
-        cur = st.cnt(s1)
-    return out
-
-
-def rngd(t, lo, n):
-    """`rng t lo n`: the entries at the keys `lo` .. `lo + n - 1`."""
-    return [(k, t[k]) for k in range(lo, lo + n) if k in t and k < KEYMAX]
-
-
-def lblk(b):
-    """A block's `BlkSum` (`blkSum`), as a literal."""
-    ret, s0, s1 = b[:3]
-    dn, dr = max(0, s1.n - s0.n), max(0, s1.nr - s0.nr)
-    pair = lambda l, f: '[' + ', '.join(f'({k}, {f(v)})' for k, v in l) + ']'
-    return (f'⟨{"true" if ret else "false"}, {pair(rngd(s1.sc, s0.n, dn), lcell)}, '
-            f'{pair(rngd(s1.rs, s0.nr, dr), lprun)}, '
-            f'{pair(rngd(s1.pf, s0.n, dn), lambda p: f"({lcell(p[0])}, {lnums(p[1])})")}, '
-            f'{pair(rngd(s1.pr, s0.nr, dr), lambda p: f"({lprun(p[0])}, {lnums(p[1])})")}⟩')
-
-
-def lcnt(s):
-    return f'({s.n}, {s.nr}, {s.nc}, {s.nt})'
 
 
 def fn_cost(k, H, sigOf):
@@ -229,9 +193,14 @@ def lnums(l):
 
 
 def ldef(name, typ, text):
-    """A `def` of a literal, on one line if it fits."""
-    one = f'noncomputable def {name} : {typ} := {text}'
-    return one + '\n' if len(one) <= 120 else f'noncomputable def {name} : {typ} :=\n  {pack(text)}\n'
+    """A `def` of a literal, on one line if it fits, built as a term (`data%`, `Guest/DataLit.lean`)."""
+    one = f'noncomputable def {name} : {typ} := data% {text}'
+    return one + '\n' if len(one) <= 120 else f'noncomputable def {name} : {typ} :=\n  data% {pack(text)}\n'
+
+
+def dlst(text):
+    """A list literal `emitc.Aux.lst` wrote inline, built as a term (`data%`); its parts' names as they are."""
+    return f'(data% {text})' if text.startswith('[') else text
 
 
 def larm(a, lc=None, lr=None):
@@ -384,15 +353,15 @@ class Lits:
     def llist(self, field, items, typ, name, defs, front):
         """A list growing at its end (`front` false: `cd`) or its front (`eqs`), as the previous state's plus what
         is new."""
-        ax = E.Aux()
+        ax = E.Aux(data=True)
         p = self.prev.get(field)
         if p is not None and len(items) >= len(p[0]) and (
                 items[:len(p[0])] == p[0] if not front else items[len(items) - len(p[0]):] == p[0]):
             new = items[len(p[0]):] if not front else items[:len(items) - len(p[0])]
-            nl = ax.lst(f'{name}_', typ, new)
+            nl = dlst(ax.lst(f'{name}_', typ, new))
             text = f'{p[1]} ++ {nl}' if not front else f'{nl} ++ {p[1]}'
         else:
-            text = ax.lst(f'{name}_', typ, items)
+            text = dlst(ax.lst(f'{name}_', typ, items))
         defs += [d.replace('def ', 'noncomputable def ', 1) for d in ax.defs]
         defs.append(f'noncomputable def {name} : List {typ} := {text}\n')
         self.prev[field] = (items, name)
@@ -412,8 +381,8 @@ class Lits:
             return base
         lc = self.lc(defs)
         out = [f'({k}, {self.sh(val(v, lcell), typ, defs, VSHARE, body=lambda v=v: val(v, lc))})' for k, v in items]
-        ax = E.Aux()
-        lst = ax.lst(f'{name}_{field}_', f'(ℕ × {typ})', out)
+        ax = E.Aux(data=True)
+        lst = dlst(ax.lst(f'{name}_{field}_', f'(ℕ × {typ})', out))
         defs += [d.replace('def ', 'noncomputable def ', 1) for d in ax.defs]
         return f'insL {lst} {base}'
 
@@ -435,6 +404,8 @@ class Lits:
 
 
 HEADER = genfiles.header('core-mode/heapwin.py')
+# the import the modules writing their literals `data% …` take (`Guest/DataLit.lean`)
+DATA = 'public meta import LeanVM.Guest.DataLit\n'
 
 
 def repack(text):
@@ -447,30 +418,6 @@ def repack(text):
         else:
             out.append(l)
     return '\n'.join(out)
-
-
-def emit_arms(k, i, a, split, blk, ns, base, imps, sub='HeapW', smod=None):
-    """The arm windows of window `i`, the `match` at statement `a`: `[(name, text)]`, module `W<i>A<t>` holding the
-    summaries `sum<i>_<t>` of its arms and `arms<i>_<t> : armsOkW ..`."""
-    bl, ac = split
-    out = []
-    for t in range(len(ac) - 1):
-        j, j2 = ac[t], ac[t + 1]
-        c0 = f'(cntOf st{i})' if t == 0 else lcnt(bl[j - 1][2])
-        ax = E.Aux()
-        sums = ax.lst(f'sum{i}_{t}_', 'BlkSum', [lblk(b) for b in bl[j:j2]])
-        x = HEADER(f'{base}.W{i}A{t}', what=f'Arms {j} to {j2 - 1} of statement {a} of `{k}`\'s heap check.')
-        x += f'public import {base}.{smod or "S" + str(i)}\npublic import LeanVM.Guest.CoreMode.HeapCWinM\n' + imps
-        x += f'\nset_option maxRecDepth 100000\nset_option linter.all false\nset_option Elab.async false\n\n'
-        x += f'namespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
-        x += ''.join(f'/-- Part of `sum{i}_{t}`. -/\n{d}\n' for d in ax.defs)
-        x += f'/-- What the join reads of arms {j} to {j2 - 1}. -/\ndef sum{i}_{t} : List BlkSum := {sums}\n\n'
-        x += (f'/-- Arms {j} to {j2 - 1}. -/\ntheorem arms{i}_{t} : armsOkW Fn.«{k}».pows sigW core hcert '
-              f'({blk}.drop {a}) '
-              f'{j} ({j2} - {j}) st{i} {c0} sum{i}_{t} {lcnt(bl[j2 - 1][2])} = true := {wprf("armsOkW")}\n\n')
-        x += f'end\nend {ns}.{sub}\n'
-        out.append((f'W{i}A{t}', x))
-    return out
 
 
 def chunks(items):
@@ -554,28 +501,28 @@ def wprf(d):
     return f'by\n  simp only [{d}, withCx_cx hcx]\n  decide +kernel'
 
 
-def emit(k, H, sts, cs, po, splits, gen):
+def emit(k, H, sts, cs, po, gen):
     """The modules of one function: `[(name, text)]`. `gen`, a dict of `root` (the modules' prefix), `sub` (the
-    namespace under the function's), `data` (the certificate's modules), `sigw` (the callees' signatures, as Lean),
+    namespace under the function's), `data` (the certificate's modules), `names` (the callees),
     `final` (the name of the heap check's theorem) and `pre` (its precondition's name, default `sig_pre`); for an arm
     of a split certificate (`HCert.arms`), `ns` and `base` (its namespace, where `core` and `hcert` are the arm's, and
     its modules' prefix), `lpre` (the prefix of its lists' declarations) and `one` (the theorem `heapOkC1`'s)."""
     pack, core_mod = po[k][0], po[k][1]
-    data, sub, sigw = gen['data'], gen['sub'], gen['sigw']
+    data, sub = gen['data'], gen['sub']
     ns = gen.get('ns', f'LeanVM.Guest.Fn.«{k}»')
     base = gen.get('base', f'{gen["root"]}.«{k}»')
     mods = []
-    loop = is_loop(H)
-    nw = len(cs) - 1 if loop else len(cs) - 2      # a function's last chunk is `lastOkF`'s
-    imps = (f'public import LeanVM.Guest.CoreMode.Pows.«{pack}»\npublic import LeanVM.Guest.Pack.«{pack}».{core_mod}\n')
+    not_loop(H)
+    nw = len(cs) - 2      # the last chunk is `lastOkF`'s
+    imps = (f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{core_mod}\n')
     opn = (f'namespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\nopen LeanVM.Guest.Exec (Trie)\n\n'
            f'@[expose] public section\n')
     # the context (`Cx`): the callees' signatures, each trie stated once (`lcx`), their parts in modules of at most
     # `CXPART` characters (`CxD<j>`, each importing the last) if long
     fl = lcx(H, pre=gen.get('pre', 'sig_pre'), lpre=gen.get('lpre', ''))
-    head = (f'public import LeanVM.Guest.CoreMode.HeapCWin{"" if loop else "F"}\n' +
+    head = (f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' +
             ''.join(f'public import {m}\n' for m in data) + imps)
-    sigd = f'/-- The callees\' signatures. -/\nnoncomputable def sigW : String → CoreMode.HSig := {sigw}\n'
+    sigd = f'/-- The callees\' signatures. -/\nnoncomputable def sigW : FnId → CoreMode.HSig := {SIGW}\n'
     # the equations, in groups of at most `CXDEC` characters of the certificate's lists they read (`CxH<j>`, each
     # importing the definitions) if more than one, else in `Cx`
     groups, g = [], []
@@ -587,7 +534,7 @@ def emit(k, H, sts, cs, po, splits, gen):
     groups.append(g)
     parts, cur = [], [sigd]
     for f, lhs, typ, defs, lit in fl:
-        for d in defs + [f'/-- `cxOf`\'s trie `{f}`. -/\nnoncomputable def cx{f} : Trie {typ} :=\n  {lit}\n']:
+        for d in defs + [f'/-- `cxOf`\'s trie `{f}`. -/\nnoncomputable def cx{f} : Trie {typ} :=\n  data% {lit}\n']:
             if cur and sum(map(len, cur)) + len(d) > CXPART:
                 parts.append(cur)
                 cur = []
@@ -598,8 +545,8 @@ def emit(k, H, sts, cs, po, splits, gen):
     prev = None
     for j, ds in enumerate(parts):
         cd = HEADER(f'{base}.CxD{j}', what=f'Part {j} of the tries of `{k}`\'s heap check context.')
-        cd += (f'public import {prev}\n' if prev else head) + '\nset_option maxRecDepth 100000\n'
-        cd += 'set_option linter.all false\n\n' + opn + '\n' + ''.join(ds) + f'\nend\nend {ns}.{sub}\n'
+        cd += (f'public import {prev}\n' if prev else head) + DATA + '\nset_option maxRecDepth 100000\n'
+        cd += '\n' + opn + '\n' + ''.join(ds) + f'\nend\nend {ns}.{sub}\n'
         mods.append((f'CxD{j}', repack(cd)))
         prev = f'{base}.CxD{j}'
     thm = lambda g: ''.join(f'\ntheorem hcx{f} : {lhs} = cx{f} := by\n  decide +kernel\n' for f, lhs, _ in g)
@@ -615,13 +562,15 @@ def emit(k, H, sts, cs, po, splits, gen):
         cx += ''.join(f'public import {base}.CxH{j}\n' for j in range(len(groups)))
     else:
         cx += f'public import {prev}\n' if prev else head
-    cx += '\nset_option maxRecDepth 100000\nset_option linter.all false\nset_option Elab.async false\n\n' + opn
+    cx += DATA
+    cx += '\nset_option maxRecDepth 100000\nset_option Elab.async false\n\n' + opn
     cx += '\n' + ''.join(cur) if cur else ''
     cx += thm(groups[0]) if len(groups) == 1 else ''
-    cx += (f'\n/-- The context, its tries stated. -/\nnoncomputable def cxL : CX := ⟨Fn.«{k}».pows, cxR, cxP, cxC, cxT, '
-           'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders⟩\n')
-    cx += (f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert = cxL :=\n  cxOf_lit hcxR hcxP hcxC hcxT hcxRS hcxDV '
-           'hcxHV hcxEQ\n')
+    cx += (f'\n/-- The context, its tries stated. -/\n'
+           f'noncomputable def cxL : CX := ⟨Fn.«{k}».pows, cxR, cxP, cxC, cxT, '
+           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders⟩\n')
+    lit = 'cxOf_lit hcxR hcxP hcxC hcxT hcxRS hcxDV hcxHV hcxEQ'
+    cx += f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert = cxL :=\n  {lit}\n'
     # the states, in modules of at most `SPART` characters (the first in `Cx`, then `S<j>`, each importing the last),
     # each sharing the previous state's tries (`Lits`); `smod[i]` the module of `st<i>`
     lits = Lits()
@@ -629,7 +578,7 @@ def emit(k, H, sts, cs, po, splits, gen):
     groups, cur, smod = [], [], {}
     for i, a in enumerate(cs[:nw + 1]):
         aux, text = lits.lstate(sts[a], f'st{i}')
-        t = ''.join(aux) + f'/-- The state before statement {a}. -/\nnoncomputable def st{i} : CSt := {text}\n'
+        t = ''.join(aux) + f'/-- The state before statement {a}. -/\nnoncomputable def st{i} : CSt := data% {text}\n'
         if cur and sum(len(x[1]) for x in cur) + len(t) > SPART:
             groups.append(cur)
             cur = []
@@ -642,73 +591,43 @@ def emit(k, H, sts, cs, po, splits, gen):
     for g, grp in enumerate(groups[1:], 1):
         si = HEADER(f'{base}.S{g}', what=f'The states {grp[0][0]} to {grp[-1][0]} of `{k}`\'s '
                            f'windowed heap check.')
-        si += f'public import {base}.{"S" + str(g - 1) if g > 1 else "Cx"}\n\nset_option maxRecDepth 100000\n'
-        si += 'set_option linter.all false\n\n' + opn + '\n' + ''.join(t for _, t in grp)
+        si += f'public import {base}.{"S" + str(g - 1) if g > 1 else "Cx"}\n' + DATA + '\nset_option maxRecDepth 100000\n'
+        si += '\n' + opn + '\n' + ''.join(t for _, t in grp)
         si += f'\nend\nend {ns}.{sub}\n'
         mods.append((f'S{g}', repack(si)))
         for i, _ in grp:
             smod[i] = f'S{g}'
     # an arm's `core` is its own (`CoreMode.selF`): `(core).body` its projection, where `core.body` would name the
     # function's whole body (`Fn.«k».core.body`)
-    blk, wok = ('(Memory.loopBody core)', 'winOk') if loop else ('(core).body' if 'ns' in gen else 'core.body', 'winOkF')
+    blk, wok = ('(core).body' if 'ns' in gen else 'core.body'), 'winOkF'
     for i in range(nw):
         a, b = cs[i], cs[i + 1]
         w = HEADER(f'{base}.W{i}', what=f'Window {i} of `{k}`\'s heap check: statements {a} to {b - 1}.')
         w += f'public import {base}.{smod[i + 1]}\n'
-        if i in splits:
-            amods = emit_arms(k, i, a, splits[i], blk, ns, base, imps, sub, smod[i])
-            mods += amods
-            w += ''.join(f'public import {base}.{nm}\n' for nm, _ in amods)
-            w += f'public import LeanVM.Guest.CoreMode.HeapCWinM\n'
         w += imps + f'\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n'
         w += f'@[expose] public section\n\n'
-        if i in splits:
-            bl, ac = splits[i]
-            m = len(ac) - 1
-            sums = '[' + ', '.join(f'sum{i}_{t}' for t in range(m)) + ']'
-            lst = ', '.join(f'({ac[t + 1]}, {lcnt(bl[ac[t + 1] - 1][2])})' for t in range(m))
-            wins = ''.join(f'arms{i}_{t}, by omega,\n    ' for t in range(m))
-            w += (f'/-- The join of statement {a}\'s arms. -/\ntheorem join{i} : joinOk ({blk}.drop {a}) {len(bl)} '
-                  f'st{i} '
-                  f'{sums}.flatten {lcnt(bl[-1][2])} st{i + 1} = true := by\n  decide +kernel\n\n')
-            if loop:
-                w += (f'/-- No `ret` in statement {a}. -/\ntheorem nr{i} : nrL (({blk}.drop {a}).take 1) = true := by\n'
-                      f'  decide +kernel\n\n')
-            w += (f'/-- Statement {a}, from {m} windows of its arms. -/\ntheorem win{i} : {wok} Fn.«{k}».pows sigW core '
-                  f'hcert (({blk}.drop {a}).take ({b} - {a})) st{i} st{i + 1} = true :=\n'
-                  f'  {wok}_of_arms (a := {a}) (ss := {sums}) (l := [{lst}]) join{i}{f" nr{i}" if loop else ""}\n'
-                  f'    ⟨{wins}trivial⟩ rfl\n\nend\nend {ns}.{sub}\n')
-        else:
-            w += (f'/-- Statements {a} to {b - 1}. -/\ntheorem win{i} : {wok} Fn.«{k}».pows sigW '
-                  f'core hcert (({blk}.drop {a}).take ({b} - {a})) st{i} st{i + 1} = true := {wprf(wok)}\n'
-                  f'\nend\nend {ns}.{sub}\n')
+        w += (f'/-- Statements {a} to {b - 1}. -/\ntheorem win{i} : {wok} Fn.«{k}».pows sigW '
+              f'core hcert (({blk}.drop {a}).take ({b} - {a})) st{i} st{i + 1} = true := {wprf(wok)}\n'
+              f'\nend\nend {ns}.{sub}\n')
         mods.append((f'W{i}', w))
     n = nw
     ok = HEADER(f'{base}.Ok', what=f'`{k}`\'s heap check, from its {n} windows.')
     ok += ''.join(f'public import {base}.W{i}\n' for i in range(n))
-    if not loop:
-        ok += f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' + ('' if n else f'public import {base}.Cx\n')
+    ok += f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' + ('' if n else f'public import {base}.Cx\n')
     ok += f'\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
-    if loop:
-        lei = E.lidx(H.sig.term[0][1])
-        ok += (f'/-- The parameters, the tail\'s shape, the entry state. -/\ntheorem head_ok : headOk Fn.«{k}».pows sigW core '
-               f'hcert {lei} {cs[-1]} st0 = true := {wprf("headOk")}\n\n')
-        ok += (f'/-- The tail call and the guarantees at `ret []`. -/\ntheorem tail_ok : tailOkW Fn.«{k}».pows sigW core hcert '
-               f'{lei} st{n} = true := {wprf("tailOkW")}\n\n')
-    else:
-        ok += (f'/-- The parameters, the entry state. -/\ntheorem head_ok : headOkF Fn.«{k}».pows sigW core hcert st0 = '
-               f'true := {wprf("headOkF")}\n\n')
-        ok += (f'/-- Statements {cs[-2]} to the end. -/\ntheorem last_ok : lastOkF Fn.«{k}».pows sigW core hcert {cs[-2]} '
-               f'st{n} = true := {wprf("lastOkF")}\n\n')
+    ok += (f'/-- The parameters, the entry state. -/\ntheorem head_ok : headOkF Fn.«{k}».pows sigW core hcert st0 = '
+           f'true := {wprf("headOkF")}\n\n')
+    ok += (f'/-- Statements {cs[-2]} to the end. -/\ntheorem last_ok : lastOkF Fn.«{k}».pows sigW core hcert {cs[-2]} '
+           f'st{n} = true := {wprf("lastOkF")}\n\n')
     ok += f'end\nend {ns}.{sub}\n\nnamespace {ns}\n\n@[expose] public section\n\n'
     lst = ', '.join(f'({cs[i]}, {sub}.st{i})' for i in range(1, n + 1))
     wins = ''.join(f'{sub}.win{i}, by omega,\n    ' for i in range(n))
-    thm, last = ('heapOkC_of_wins', 'tail_ok') if loop else ('heapOkC_of_winsF', 'last_ok')
+    thm, last = 'heapOkC_of_winsF', 'last_ok'
     one = '1' if gen.get('one') else ''
     if one:
         thm = thm.replace('heapOkC', 'heapOkC1')
     ok += (f'/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : CoreMode.heapOkC{one} Fn.«{k}».pows\n'
-           f'    {sigw}\n    core hcert = true :=\n'
+           f'    {SIGW}\n    core hcert = true :=\n'
            f'  CoreMode.{thm} (l := [{lst}]) {sub}.head_ok\n    {f"⟨{wins}trivial⟩" if n else "trivial"} rfl '
            f'{sub}.{last}\n')
     ok += f'\nend\nend {ns}\n'
@@ -727,19 +646,10 @@ def one(k, H, sigOf, po, gen, budget=None):
     bud = min(budget or WIN, 1.15 * tot / max(2, -(-tot // (budget or WIN))))
     fixed = min(W_CERT * cert_size(H), FIXW)
     cs = cuts(costs, na, ents, bud - fixed)
-    nw = len(cs) - 1 if is_loop(H) else len(cs) - 2
+    nw = len(cs) - 2
     w = [(sum(costs[cs[i]:cs[i + 1]]) + W_ENT * (ents[cs[i]] + ents[cs[i + 1]]) + fixed,
           sum(na[cs[i]:cs[i + 1]])) for i in range(len(cs) - 1)]
-    # a window of one `match` over the budget: its arms in windows (`HeapCWinM`)
-    splits = {}
-    for i in range(nw):
-        a = cs[i]
-        if cs[i + 1] == a + 1 and pre[a][0] == 'match' and w[i][0] > (budget or WIN):
-            bl = arm_blocks(P, pre[a], sts[a].copy())
-            ac = cuts([b[3] for b in bl], [0] * len(bl), [0] * (len(bl) + 1), (budget or WIN) - fixed)
-            splits[i] = (bl, ac)
-            w[i] = (max(sum(b[3] for b in bl[ac[t]:ac[t + 1]]) + fixed for t in range(len(ac) - 1)), w[i][1])
     print(f'{k}: {len(pre)} statements, {sum(na)} atoms, estimated {sum(costs):.0f}k heartbeats; {nw} windows'
-          f'{f" ({len(splits)} split by arms)" if splits else ""}, the largest {max(w)[0]:.0f}k '
+          f', the largest {max(w)[0]:.0f}k '
           f'({max(x[1] for x in w)} atoms)')
-    return emit(k, H, sts, cs, po, splits, gen)
+    return emit(k, H, sts, cs, po, gen)

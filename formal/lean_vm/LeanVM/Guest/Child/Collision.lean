@@ -7,10 +7,12 @@
 
 module
 
+public import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.Child.Merkle
 public import LeanVM.Guest.Child.Accepted
 public import LeanVM.Guest.Child.Range
 public import LeanVM.Guest.Limits
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # Disagreeing openings give a Keccak-256 collision
@@ -47,7 +49,7 @@ theorem noCommit_verifyBusBalance_claimed (c : BytecodeClaim) (layout : Layout) 
     NoCommit.bind (noCommit_gkrPhase _) fun _ ↦ noCommit_busRest c _ _ _ _ _
 
 /-- **The deferring verifier program opens in range**, from no commitment. -/
-theorem inRange_deferringProgram (c : BytecodeClaim) (bytecode : List K) (publicInput : Digest) :
+theorem inRange_deferringProgram (c : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
     InRange (deferringVerifierProgram c bytecode publicInput) [] fun _ _ ↦ True := by
   rw [deferredProgram_eq]
   exact InRange.bind (Q := fun _ _ ↦ True)
@@ -127,7 +129,7 @@ theorem queryStepsOf_opened {α : Type} {Q : α → List ℕ → Prop} :
             exact ⟨phase', List.mem_cons_of_mem _ hp, h'⟩
 
 /-- An opening the verifier accepts climbs to the root. -/
-theorem climbTo_of_openOne {root : Digest} {height width q : ℕ} {o : Opening}
+theorem climbTo_of_openOne {root : Digest256} {height width q : ℕ} {o : Opening}
     (h : Id.run (openOne (m := Id) keccakF1600 root height width q o) = true) :
     Limits.climbTo (merkleLeafDigest o.leaf) q o.path = root := by
   unfold openOne at h
@@ -137,7 +139,7 @@ theorem climbTo_of_openOne {root : Digest} {height width q : ℕ} {o : Opening}
     exact Vector.toList_inj.mp (of_decide_eq_true h')
   · cases h
 
-theorem openAll_climbs {root : Digest} {height width : ℕ} :
+theorem openAll_climbs {root : Digest256} {height width : ℕ} :
     ∀ (phase : List Opening) {x : List (List K) × List Opening},
       openAll (m := Id) keccakF1600 root height width (phase.map Opening.leafIndex) phase = some x →
       ∀ o ∈ phase, Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex o.path = root
@@ -157,7 +159,7 @@ theorem openAll_climbs {root : Digest} {height width : ℕ} :
 
 /-- **An opened phase**: every path of the tree's height, the positions its openings', each opening
 climbing to the root. -/
-theorem openPhase_climbs {root : Digest} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem openPhase_climbs {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)}
     (h : openPhase (m := Id) keccakF1600 root height width ps phase = some rows) :
     (∀ o ∈ phase, o.path.length = height) ∧ ps = phase.map Opening.leafIndex ∧
@@ -175,7 +177,7 @@ theorem openPhase_climbs {root : Digest} {height width : ℕ} {ps : List ℕ} {p
 /-! ## Climbs -/
 
 /-- The two digests an opening's climb hashes at `level`, the left one first. -/
-def climbPair (o : Opening) (level : ℕ) : Digest × Digest :=
+def climbPair (o : Opening) (level : ℕ) : Digest256 × Digest256 :=
   let node := Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex (o.path.take level)
   let sibling := o.path.getD level default
   if o.leafIndex / 2 ^ level % 2 = 0 then (node, sibling) else (sibling, node)
@@ -191,16 +193,16 @@ theorem climbPair_eq_of_climbInput_eq {a b : Opening} {la lb : ℕ}
   obtain ⟨h1, h2⟩ := List.append_inj h (by rw [digestBytes_length, digestBytes_length])
   exact Prod.ext (digestBytes_injective h1) (digestBytes_injective h2)
 
-theorem climbTo_nil (node : Digest) (q : ℕ) : Limits.climbTo node q [] = node := rfl
+theorem climbTo_nil (node : Digest256) (q : ℕ) : Limits.climbTo node q [] = node := rfl
 
-theorem climbTo_cons (node : Digest) (q : ℕ) (s : Digest) (ss : List Digest) :
+theorem climbTo_cons (node : Digest256) (q : ℕ) (s : Digest256) (ss : List Digest256) :
     Limits.climbTo node q (s :: ss) = Limits.climbTo
       (keccak256 (if q % 2 = 0 then digestBytes node ++ digestBytes s
         else digestBytes s ++ digestBytes node)) (q / 2) ss := by
   by_cases h : q % 2 = 0 <;> (simp only [Limits.climbTo, climb, h, ↓reduceIte]) <;> rfl
 
 /-- A climb's step at `level`. -/
-theorem climbTo_take_succ : ∀ (node : Digest) (q : ℕ) (path : List Digest) (l : ℕ),
+theorem climbTo_take_succ : ∀ (node : Digest256) (q : ℕ) (path : List Digest256) (l : ℕ),
     l < path.length →
     Limits.climbTo node q (path.take (l + 1)) =
       keccak256 (if q / 2 ^ l % 2 = 0 then
@@ -238,7 +240,7 @@ theorem heapIndex_level {D q q' l l' : ℕ} (hq : q < 2 ^ D) (hq' : q' < 2 ^ D) 
 
 /-- **The digest an opening gives a heap node** is the root's, at the root, or one of the two its
 climb hashes at a level below, the left one at an even index. -/
-theorem givesNode_cases {D : ℕ} {o : Opening} (hq : o.leafIndex < 2 ^ D) {N : ℕ} {d : Digest}
+theorem givesNode_cases {D : ℕ} {o : Opening} (hq : o.leafIndex < 2 ^ D) {N : ℕ} {d : Digest256}
     (h : Limits.OpeningGivesNode D (o.leafIndex, o) N d) :
     (N = 1 ∧ d = Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex (o.path.take D)) ∨
       ∃ l < D, N / 2 = Limits.merkleHeapIndex D o.leafIndex (l + 1) ∧
@@ -300,7 +302,7 @@ def ClimbsCollide (phase : List Opening) : Prop :=
 
 section Phase
 
-variable {D : ℕ} {root : Digest} {phase : List Opening}
+variable {D : ℕ} {root : Digest256} {phase : List Opening}
   (hlen : ∀ o ∈ phase, o.path.length = D) (hq : ∀ o ∈ phase, o.leafIndex < 2 ^ D)
   (hroot : ∀ o ∈ phase, Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex o.path = root)
 include hlen hroot
@@ -382,7 +384,7 @@ end Phase
 
 /-- **A query step whose openings disagree exhibits a Keccak-256 collision** in the child proof's
 openings. -/
-theorem openingsCollide_of_step {bytecode : List K} {seed : Digest} {child : Child}
+theorem openingsCollide_of_step {bytecode : List K} {seed : Digest256} {child : Child}
     {step : ℕ × List (ℕ × Opening)}
     (hstep : step ∈ Limits.queryStepsOf
       (deferringVerifierProgram child.freshClaim bytecode (statementDigest seed child.statement))
@@ -394,12 +396,12 @@ theorem openingsCollide_of_step {bytecode : List K} {seed : Digest} {child : Chi
   rw [hstep2, ← List.map_prod_right_eq_zip] at hd
   obtain ⟨a, ha, b, hb, l, hla, hlb, hne, hk⟩ := climbsCollide_of_not_agree hlen
     (fun o ho ↦ hps _ (List.mem_map_of_mem ho)) hroot hd
-  exact ⟨phase, hphase, a, ha, b, hb, l, hla, hlb, hne, hk⟩
+  exact ⟨phase, hphase, a, ha, b, hb, l, hla, hlb, And.intro hne hk⟩
 
 /-- **A child's openings agree in the caps, or its proof exhibits a Keccak-256 collision**: at
 every query step of its deferring verifier's run the step's openings agree wherever they meet, or
 two openings of one phase hash different bytes to one digest. -/
-theorem capsAgree_or_collide (bytecode : List K) (seed : Digest) (child : Child) :
+theorem capsAgree_or_collide (bytecode : List K) (seed : Digest256) (child : Child) :
     (∀ step ∈ Limits.queryStepsOf
       (deferringVerifierProgram child.freshClaim bytecode (statementDigest seed child.statement))
         (Coverage.childVerifierStart seed child),
@@ -412,12 +414,13 @@ theorem capsAgree_or_collide (bytecode : List K) (seed : Digest) (child : Child)
 /-- **The children of a node `NodeRelation` admits are children the guest program accepts, or one
 of their proofs exhibits a Keccak-256 collision**, for a bytecode of `2^23` words. -/
 theorem acceptableChildren_or_collide {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
-    {seed : Digest} {statement : NodeStatement} {witness : NodeWitness}
+    {seed : Digest256} {statement : NodeStatement} {witness : NodeWitness}
     (hrel : NodeRelation bytecode seed statement witness) :
     ChildrenOk bytecode seed witness ∨ ∃ child ∈ witness.children, OpeningsCollide child.proof := by
   refine or_iff_not_imp_right.mpr fun hc child hchild ↦ ?_
+  have hshape := (hrel.child_shapes child hchild).2
   unfold NodeRelation at hrel
-  obtain ⟨hshape, hv⟩ := hrel.2.2.1 child hchild
+  have hv := hrel.2.2.1 child hchild
   exact acceptableChild_of_accepted hbl hshape hv <|
     (capsAgree_or_collide bytecode seed child).resolve_right fun h ↦ hc ⟨child, hchild, h⟩
 

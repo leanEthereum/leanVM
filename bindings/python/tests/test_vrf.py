@@ -8,7 +8,7 @@ ROOT = bytes.fromhex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc
 
 
 def test_reproduces_the_known_root():
-    key = lpq.VrfKey.from_seed(SEED, 100, 200)
+    key = lpq.VrfKey.from_seed_pruned(SEED, 100, 200)
     assert key.root() == ROOT
 
     proof = key.proof(150)
@@ -21,7 +21,7 @@ def test_reproduces_the_known_root():
 
 
 def test_loads_a_key_from_its_cache():
-    cache = lpq.VrfKey.from_seed(SEED, 100, 200).cache_to_bytes()
+    cache = lpq.VrfKey.from_seed_pruned(SEED, 100, 200).cache_to_bytes()
 
     loaded = lpq.VrfKey.from_cache_bytes(SEED, ROOT, cache)
     assert loaded.cache_to_bytes() == cache
@@ -37,13 +37,15 @@ def test_loads_a_key_from_its_cache():
 
 def test_rejects_bad_ranges_slots_and_lengths():
     with pytest.raises(lpq.LeanPqError, match="empty"):
-        lpq.VrfKey.from_seed(SEED, 5, 5)
+        lpq.VrfKey.from_seed_pruned(SEED, 5, 5)
     with pytest.raises(lpq.LeanPqError, match="past 2\\^31"):
-        lpq.VrfKey.from_seed(SEED, 0, 2**31 + 1)
+        lpq.VrfKey.from_seed_pruned(SEED, 0, 2**31 + 1)
+    with pytest.raises(OverflowError):
+        lpq.VrfKey.from_seed_pruned(SEED, 0, 2**32)
     with pytest.raises(ValueError, match="seed must be exactly 32 bytes"):
-        lpq.VrfKey.from_seed(SEED[:31], 100, 200)
+        lpq.VrfKey.from_seed_pruned(SEED[:31], 100, 200)
 
-    key = lpq.VrfKey.from_seed(SEED, 100, 200)
+    key = lpq.VrfKey.from_seed_pruned(SEED, 100, 200)
     for slot in (99, 200):
         with pytest.raises(lpq.LeanPqError, match="outside the key's range"):
             key.proof(slot)

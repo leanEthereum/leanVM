@@ -1,24 +1,26 @@
 /-
   LeanVM.Guest.Bridge.AlignDefs
 
-  The hint bridge's alignment check: a forward pass over a function's code pairing its flow hints, branches, table jumps, call sites and returns with body positions, kept as zippers into the body.
+  What the hint bridge reads of a function beyond its body and code (its alignment context), body positions as zippers into the body, and the parts of the pairing's forward pass over the code that name no heap event.
 -/
 
 module
 
 public import LeanVM.Guest.Bridge.Defs
+public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
+import LeanVM.Guest.StmtsAppend
 
 /-!
-# The alignment check
+# The alignment's context and the pass's parts
 
 A **cursor** `(up, k)` names a body position: index `k` of the innermost block, `up` the enclosing statements' indices with the sub-block taken (an `ite`'s `0` zero side, `1` other side; a `match`'s arm), innermost first. `blockAt body up` is the innermost block.
 
-The pass carries a cursor with its statements, a **zipper** (`Zip`): each enclosing level's index, sub-block and statements after it, and the innermost block's statements from `k`, so a step reads the head and never walks from the body's root. `Zip.pos` is the position. `normZ` pops finished blocks and skips the atoms that pop nothing (neither witness nor computed hints), so two arrivals at one offset agree when their cursors (`Zip.keyEq`) are equal.
+The pairing's pass (`CoreMode.pairOk`) carries a cursor with its statements, a **zipper** (`Zip`): each enclosing level's index, sub-block and statements after it, and the innermost block's statements from `k`, so a step reads the head and never walks from the body's root. `Zip.pos` is the position; two arrivals at one offset agree when their cursors (`Zip.keyEq`) are equal.
 
-`alignGo`: a forward pass over the code's offsets (`stepI`), each reached one with its zipper (by fall-through, or from an earlier jump; arrivals at one offset must have one cursor). The flow hints at an offset consume the head flow hint atoms, each compiling its own (`compiles` under the cell map `AlignCtx.locAt`, the certificate's cells but for the hint-only ones); a non-jump instruction falls through. A `JUMP oc od of` is, by its cells (`stat`: the frame's fixed cells, `sites`: the call sites by callee frame cell, `arms`: the table jumps by target cell, the chained `match`es' among them, `pows`: the powers of `g` the constants name, `jt`: the jump table, `ents`: the callees by entry): a jump never taken (`oc` the constant `0`); a forward jump in the frame (`oc` a nonzero constant, `of` the own frame, `od` a constant pc of the function past this one); else by the head statement: an `ite c` (`oc` the cell of `c`; the zero side falls through, the other at `od`'s pc), a `match x` (its table jump through `od`, of selector `x` and table base `base`; arm `j` at the jump table's target of slot `base + j`), a `call` (its site's callee frame `of`, `od` the callee's entry; the rest at the site's return pc), a `callIf c` (`oc` the cell of `c`: a conditional call at its site returning to the next offset, or a loop's tail call to the next frame `fp·g^S` before the closing `ret []`; the rest falls through), a `dispatch` (its site's callee frame and target cells, the target not cell `0`; the rest at the return pc), a `ret` (`od = 0`, `of = 1`; `main`: the halting jump); the unconditional ones (`match`, `call`, `dispatch`, `ret`) on a nonzero constant `oc`. `alignOk`: the advice's pcs increase from the entry, and the pass reaches the end with no fall-through past it and nothing pending. `alignAt`: the position at each offset reached.
+`AlignCtx` is what the bridge reads of a function's cells (`AlignSpec.lean`, the alignment's interface, by positions): its jumps' cells (`stat`: the frame's fixed cells, `sites`: the call sites by callee frame cell, `arms`: the table jumps by target cell, the chained `match`es' among them, `pows`: the powers of `g` the constants name, `jt`: the jump table, `ents`: the callees by entry) and the cell map its flow hints compile under (`AlignCtx.locAt`, the certificate's cells but for the hint-only ones). `fwdJ`: a forward jump in the frame. The pass's state (`St`), its pending arrivals by offset (`mergeP`, `spanP`), its registered table jumps (`tabReg`, `tabHit`) and its windows' names (`KSt`) are the pairing's. `alignPre`: the advice's pcs increase from the entry, the cells fit.
 
-The kernel evaluates by substitution, sharing nothing between a term's copies, so the pass is written for it: the context's tables are tries (`Check.getF`) built once and handed on evaluated (`AlignCtx.seq`), the certificate's cells packed `2^20`-ary, 64 to a chunk (`packGo`), the chunks a trie built by halves (`buildT`); arrivals pending are kept by offset (`insP`), so an offset takes its own from the front (`spanP`); and each recursive walk is a recursor, its state passed on evaluated.
+The kernel evaluates by substitution, sharing nothing between a term's copies, so the context is written for it: its tables are tries (`Check.getF`) built once and handed on evaluated (`AlignCtx.seq`), the certificate's cells packed `2^20`-ary, 64 to a chunk (`packGo`), the chunks a trie built by halves (`buildT`); arrivals pending are kept by offset, merged in one pass (`mergeP`), so an offset takes its own from the front (`spanP`).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -70,7 +72,7 @@ namespace Zip
 def key (z : Zip) : Cur := (z.up.map fun e ↦ (e.1, e.2.1), z.k)
 
 /-- The statements left. -/
-def pos (z : Zip) : List Stmt := z.cur ++ (z.up.map (·.2.2)).flatten
+def pos (z : Zip) : List Stmt := z.cur ⧺ (z.up.map (·.2.2)).flatten
 
 /-- Into sub-block `c` of the head statement `s`, the statements `ss` after it. -/
 def enter (z : Zip) (s : Stmt) (ss : List Stmt) (c : ℕ) : Zip := ⟨(z.k, c, ss) :: z.up, 0, subBlock s c⟩
@@ -92,19 +94,6 @@ def init (body : List Stmt) : Zip := ⟨[], 0, body⟩
 
 end Zip
 
-/-- One step of the normalization, `r` the rest of it. -/
-def normStep (r : Zip → Option Zip) : Zip → Option Zip
-  | ⟨up, k, s :: ss⟩ => match s with
-    | .atom a => bif flowAtom a then some ⟨up, k, s :: ss⟩ else natSeq (Nat.succ k) fun k ↦ r ⟨up, k, ss⟩
-    | _ => some ⟨up, k, s :: ss⟩
-  | ⟨[], k, []⟩ => some ⟨[], k, []⟩
-  | ⟨(k', _, ss) :: up, _, []⟩ => natSeq (Nat.succ k') fun k ↦ r ⟨up, k, ss⟩
-
-/-- **The zipper normalized**, within `f` steps: finished blocks popped, atoms that pop nothing
-skipped. -/
-def normZ (f : ℕ) : Zip → Option Zip :=
-  Nat.rec (motive := fun _ ↦ Zip → Option Zip) (fun _ ↦ none) (fun _ r ↦ normStep r) f
-
 /-! ## The context -/
 
 /-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
@@ -116,18 +105,6 @@ noncomputable def trieGo {α : Type} : List (ℕ × α) → Trie α → Trie α
 /-- A list's entries as a trie, a later entry winning over an earlier one of its key. -/
 noncomputable def trieOf {α : Type} (l : List (ℕ × α)) : Trie α := trieGo l .nil
 
-/-- The entries at even positions. -/
-def evens {α : Type} : List α → List α
-  | a :: _ :: l => a :: evens l
-  | l => l
-
-/-- **A list as a trie**, entry `i` at key `i`, within `d` levels: built by halves, not by stores,
-and evaluated. -/
-def buildT {α : Type} : ℕ → List α → Trie α
-  | 0, _ => .nil
-  | _ + 1, [] => .nil
-  | d + 1, a :: l => (buildT d (evens l)).seq fun lt ↦ (buildT d (evens l.tail)).seq fun rt ↦ .node (some a) lt rt
-
 /-- The width of a packed cell. -/
 def cellBits : ℕ := 20
 
@@ -138,10 +115,23 @@ def packGo : List ℕ → ℕ → ℕ → List ℕ
   | c :: cs, j, acc => natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
       bif Nat.beq j 63 then a :: packGo cs 0 0 else natSeq (Nat.succ j) fun j ↦ packGo cs j a
 
+/-- `packGo` by the recursor (`packGoK_eq`), for the kernel. -/
+noncomputable def packGoK (l : List ℕ) : ℕ → ℕ → List ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ → List ℕ) (fun _ acc ↦ [acc])
+    (fun c _ r j acc ↦ natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
+      Bool.rec (natSeq (Nat.succ j) fun j ↦ r j a) (a :: r 0 0) (Nat.beq j 63)) l
+
+/-- `b && r`, a definition the kernel unfolds in its loop rather than by a nested call. -/
+def andB (b r : Bool) : Bool := Bool.rec false r b
+
+/-- **Each cell fits** in `cellBits` bits, by the recursor (`locOkK_eq`). -/
+noncomputable def locOkK (l : List ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun c _ r ↦ andB (Nat.blt c 1048576) r) l
+
 /-- Digit `j` of a packed chunk. -/
 def digit (ch j : ℕ) : ℕ := Nat.mod (Nat.shiftRight ch (Nat.mul cellBits j)) (2 ^ cellBits)
 
-/-- What the alignment check reads of a function beyond its body and code: its cells (`loc`, the
+/-- What the alignment reads of a function beyond its body and code: its cells (`loc`, the
 certificate's packed, `locOk` that each fits, and `extra`), entry, whether it is `main`, its fixed
 cells, call sites by callee frame cell, table jumps by target cell (selector and table base), the
 powers of `g` its constants name, the jump table, its callees by entry, the halting pc, its length,
@@ -157,7 +147,7 @@ structure AlignCtx where
   arms : Trie (ℕ × ℕ)
   pows : PowTree
   jt : Trie ℕ
-  ents : Trie String
+  ents : Trie FnId
   halt : ℕ
   len : ℕ
   fuel : ℕ
@@ -172,8 +162,8 @@ def armsOf (p : B2C.Plumb) : List (ℕ × ℕ × ℕ) :=
 it is `main`, plumbing, callees with their entries and length, with the program's powers of `g` and
 jump table. -/
 noncomputable def AlignCtx.ofData (locs : List ℕ) (extra : List (ℕ × ℕ)) (entry : ℕ) (main : Bool)
-    (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (String × ℕ)) (halt len : ℕ) : AlignCtx :=
-  ⟨buildT 32 (packGo locs 0 0), locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)), extra, entry, main, trieOf p.stat,
+    (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) : AlignCtx :=
+  ⟨buildT 32 (packGoK locs 0 0), locOkK locs, extra, entry, main, trieOf p.stat,
     trieOf (p.sites.map fun s ↦ (s.q, s)), trieOf (armsOf p), pows, jt, trieOf (ents.map fun e ↦ (e.2, e.1)),
     halt, len, 1048576, p.nxt⟩
 
@@ -230,8 +220,8 @@ noncomputable def siteAt (q : ℕ) (args rets : List V) : Option B2C.Site := mat
   | none => none
 
 /-- `f` is the callee of entry `t`. -/
-noncomputable def entOk (t : ℕ) (f : String) : Bool := match getF X.ents t with
-  | some f' => f' == f
+noncomputable def entOk (t : ℕ) (f : FnId) : Bool := match getF X.ents t with
+  | some f' => Nat.beq f' f
   | none => false
 
 /-- A pc of the function past offset `i`, as an offset. -/
@@ -240,17 +230,7 @@ def fwdOff (i t : ℕ) : Option ℕ :=
 
 end AlignCtx
 
-/-! ## The pass -/
-
-/-- The zippers of a `match`'s arms from `j` on, at their targets from slot `base + j`. -/
-noncomputable def armZs (X : AlignCtx) (i : ℕ) (z : Zip) (s : Stmt) (ss : List Stmt) (base : ℕ) :
-    ℕ → List (List Stmt) → Option (List (ℕ × Zip))
-  | _, [] => some []
-  | j, _ :: as => match getF X.jt (Nat.add base j), normZ X.fuel (z.enter s ss j) with
-    | some t, some c => match X.fwdOff i t, armZs X i z s ss base (j + 1) as with
-      | some o, some l => some ((o, c) :: l)
-      | _, _ => none
-    | _, _ => none
+/-! ## The pass's parts -/
 
 /-- A forward jump in the frame: `oc` a nonzero constant, `of` the own frame, `od` a constant pc of
 the function past offset `i`. -/
@@ -264,93 +244,17 @@ past offset `i`. -/
 def tabHit (tabs : List (ℕ × Zip × ℕ)) (base : ℕ) (z : Zip) (i : ℕ) : Bool :=
   tabs.any fun t ↦ Nat.beq t.1 base && Zip.keyEq t.2.1 z && Nat.blt i t.2.2
 
-/-- **A jump by the head statement**, at offset `i`, the zipper `z`, the table jumps registered `tabs`
-(a chained `match`'s arms each jump through one table, to one set of arrivals). -/
-noncomputable def headStep (X : AlignCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z : Zip) :
-    Option (Option Zip × List (ℕ × Zip)) :=
-  match z.cur with
-  | s@(.ite c _ _) :: ss =>
-    bif Nat.beq (X.locAt c.idx) oc && X.selfAt of then
-      match X.pcAt od, normZ X.fuel (z.enter s ss 0), normZ X.fuel (z.enter s ss 1) with
-      | some t, some cz, some cn => (X.fwdOff i t).map fun o ↦ (some cz, [(o, cn)])
-      | _, _, _ => none
-    else none
-  | s@(.match_ x arms) :: ss =>
-    bif X.nzAt oc && X.selfAt of then
-      match getF X.arms od with
-      | some a => bif Nat.beq a.1 x.idx then
-          bif tabHit tabs a.2 z i then some (none, []) else (armZs X i z s ss a.2 0 arms).map fun l ↦ (none, l)
-        else none
-      | none => none
-    else none
-  | .call f args rets :: ss =>
-    match X.siteAt of args rets, X.pcAt od, normZ X.fuel (z.next ss) with
-    | some s, some t, some c =>
-      bif X.nzAt oc && X.entOk t f then (X.fwdOff i s.r).map fun o ↦ (none, [(o, c)]) else none
-    | _, _, _ => none
-  | .callIf c f args :: ss =>
-    bif Nat.beq (X.locAt c.idx) oc then
-      match X.pcAt od, normZ X.fuel (z.next ss) with
-      | some t, some ca =>
-        bif X.entOk t f then
-          bif X.nextAt of then
-            bif retNil ca.pos then some (some ca, []) else none
-          else match X.siteAt of args [] with
-            | some s => bif Nat.beq s.r (X.entry + i + 1) then some (some ca, []) else none
-            | none => none
-        else none
-      | _, _ => none
-    else none
-  | .dispatch _ _ args rets :: ss =>
-    match X.siteAt of args rets, normZ X.fuel (z.next ss) with
-    | some s, some c => bif X.nzAt oc && Nat.beq s.tgt od && !Nat.beq od 0 then (X.fwdOff i s.r).map fun o ↦ (none, [(o, c)]) else none
-    | _, _ => none
-  | .ret _ :: _ =>
-    bif X.main then
-      bif X.nzAt oc && X.selfAt of && X.pcAt od == some X.halt then some (none, []) else none
-    else bif X.nzAt oc && Nat.beq od 0 && Nat.beq of 1 then some (none, []) else none
-  | _ => none
-
-/-- **A `JUMP oc od of` at offset `i`**, the zipper `z`: the zipper falling through, and the offsets
-jumped to with theirs. -/
-noncomputable def jumpStep (X : AlignCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z : Zip) :
-    Option (Option Zip × List (ℕ × Zip)) :=
-  bif X.zeroAt oc then some (some z, []) else
-  bif fwdJ X i oc od of then (X.pcAt od).bind fun t ↦ (X.fwdOff i t).map fun o ↦ (none, [(o, z)])
-  else headStep X i oc od of tabs z
-
-/-- One hint at an offset, `r` the rest: a flow hint consumes the zipper's head flow hint atom,
-compiling it. -/
-noncomputable def hintStep (X : AlignCtx) (r : Zip → Option Zip) (h : Prover.Exec.Hint) (z : Zip) : Option Zip :=
-  bif isaFlowHint h then
-    match z.cur with
-    | .atom (.hint hc) :: ss => bif compiles X.locAt hc h then (normZ X.fuel (z.next ss)).bind r else none
-    | _ => none
-  else r z
-
-/-- The flow hints at an offset consume the zipper's head flow hint atoms, each compiling its own. -/
-noncomputable def hintsStep (X : AlignCtx) (hs : List Prover.Exec.Hint) : Zip → Option Zip :=
-  List.rec (motive := fun _ ↦ Zip → Option Zip) some (fun h _ r ↦ hintStep X r h) hs
-
-/-- One instruction at offset `i` from zipper `z`, past its hints. -/
-noncomputable def insStep (X : AlignCtx) (i : ℕ) (ins : OffsetInstruction) (tabs : List (ℕ × Zip × ℕ))
-    (z : Zip) : Option (Option Zip × List (ℕ × Zip)) :=
-  match ins with
-  | .jump oc od of => jumpStep X i oc od of tabs z
-  | _ => some (some z, [])
-
 /-- The hints at pc `pc` and the rest, the advice's list being by increasing pc. -/
 def hintsAt (pc : ℕ) : List (ℕ × List Prover.Exec.Hint) → List Prover.Exec.Hint × List (ℕ × List Prover.Exec.Hint)
   | (p, l) :: hs => bif Nat.beq p pc then (l, hs) else ([], (p, l) :: hs)
   | [] => ([], [])
 
-/-- A pending arrival inserted by offset. -/
-def insP (a : ℕ × Zip) (l : List (ℕ × Zip)) : List (ℕ × Zip) :=
-  List.rec (motive := fun _ ↦ List (ℕ × Zip)) [a] (fun b l r ↦ bif Nat.blt b.1 a.1 then b :: r else a :: b :: l) l
-
-/-- Pending arrivals inserted by offset. -/
-def mergeP (as l : List (ℕ × Zip)) : List (ℕ × Zip) :=
-  List.rec (motive := fun _ ↦ List (ℕ × Zip)) l (fun a _ r ↦ insP a r) as
+/-- **Arrivals `as` merged into the pending ones `l`** by offset in one pass: an arrival before the pending ones at
+its offset or later, the arrivals left once `l` is passed after it. -/
+def mergeP (as : List (ℕ × Zip)) : List (ℕ × Zip) → List (ℕ × Zip) :=
+  List.rec (motive := fun _ ↦ List (ℕ × Zip) → List (ℕ × Zip)) (fun l ↦ l)
+    (fun a as ih l ↦ List.rec (motive := fun _ ↦ List (ℕ × Zip)) (a :: as)
+      (fun b l' r ↦ bif Nat.blt b.1 a.1 then b :: r else a :: ih (b :: l')) l) as
 
 /-- The arrivals at offset `i` in front, and the rest. -/
 def spanP (i : ℕ) (l : List (ℕ × Zip)) : List (ℕ × Zip) × List (ℕ × Zip) :=
@@ -383,57 +287,15 @@ noncomputable def tabReg (X : AlignCtx) (i : ℕ) (ins : OffsetInstruction) (z :
 /-- The arrivals at an offset have the cursor of `c`. -/
 def allKey (here : List (ℕ × Zip)) (c : Zip) : Bool := here.all fun p ↦ Zip.keyEq p.2 c
 
-/-- Offset `i` reached with zipper `c`, normalized before its hints `h1`, to offset `i'` with the
-hints `hs'`, the arrivals `rest` pending; with what it records. -/
-noncomputable def visit (X : AlignCtx) (ins : OffsetInstruction) (i i' : ℕ) (h1 : List Prover.Exec.Hint)
-    (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) (c : Zip) :
-    Option (St × Option (ℕ × Zip)) :=
-  ((normZ X.fuel c).bind (hintsStep X h1)).bind fun z ↦ (insStep X i ins tabs z).map fun r ↦
-    (⟨i', hs', r.1, mergeP r.2 rest, tabReg X i ins z r.2 tabs⟩, some (i, c))
-
-/-- **One offset of the pass**: the zipper falling in, or else the first arrival pending, normalized
-before its hints; the offset with its zipper, where reached. -/
-noncomputable def stepI (X : AlignCtx) (ins : OffsetInstruction) (st : St) : Option (St × Option (ℕ × Zip)) :=
-  natSeq (Nat.succ st.i) fun i' ↦
-  match spanP st.i st.pend, hintsAt (Nat.add X.entry st.i) st.hs with
-  | (here, rest), (h1, hs') =>
-    match st.cur, here with
-    | some c, _ => bif allKey here c then visit X ins st.i i' h1 hs' rest st.tabs c else none
-    | none, [] => some (⟨i', hs', none, rest, st.tabs⟩, none)
-    | none, p :: _ => bif allKey here p.2 then visit X ins st.i i' h1 hs' rest st.tabs p.2 else none
-
-/-- **The forward pass** over the instructions from the state's offset, recording in `acc` each
-offset reached with its zipper. -/
-noncomputable def alignGo (X : AlignCtx) (code : List OffsetInstruction) :
-    St → List (ℕ × Zip) → Option (St × List (ℕ × Zip)) :=
-  List.rec (motive := fun _ ↦ St → List (ℕ × Zip) → Option (St × List (ℕ × Zip))) (fun st acc ↦ some (st, acc))
-    (fun ins _ r st acc ↦ (stepI X ins st).bind fun p ↦ r p.1 (p.2.toList ++ acc)) code
-
 /-- The pass's end: no fall-through past the code and nothing pending. -/
 def alignEnd (st : St) (acc : List (ℕ × Zip)) : Option (List (ℕ × Zip)) :=
   bif st.cur.isNone && st.pend.isEmpty then some acc else none
 
-/-- The zipper at each offset reached, from the body's start at offset `0`. -/
-noncomputable def alignRun (X : AlignCtx) (body : List Stmt) (code : List OffsetInstruction)
-    (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Option (List (ℕ × Zip)) :=
-  (alignGo X code ⟨0, d.2.2, some (Zip.init body), [], []⟩ []).bind fun p ↦ alignEnd p.1 p.2
-
-/-- **The alignment check**, the context evaluated first. -/
-noncomputable def alignOk (X : AlignCtx) (body : List Stmt) (code : List OffsetInstruction)
-    (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
-  X.seq fun X ↦ X.locOk && Nat.beq d.1 X.entry && pcsUp d.2.2 &&
-    d.2.2.all (fun p ↦ Nat.ble X.entry p.1) && (alignRun X body code d).isSome
-
-/-- **The body position at offset `off`**, where the pass reaches it. -/
-noncomputable def alignAt (X : AlignCtx) (body : List Stmt) (code : List OffsetInstruction)
-    (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) (off : ℕ) : Option (List Stmt) :=
-  ((alignRun X body code d).bind fun l ↦ l.lookup off).map Zip.pos
-
 /-! ## Windows
 
-A long function's pass (the pairing's, `CoreMode/PairSlice.lean`) is checked in windows of offsets. A state is
-named by its cursors (`KSt`: the offset, the hints consumed, the cursor falling in, the arrivals pending), each
-zipper rebuilt from the body (`zipOf`). -/
+A long function's pass (the pairing's, `CoreMode/PairSlice.lean`) is checked in windows of offsets, each over the
+hints its offsets consume. A state is named by its cursors (`KSt`: the offset, the cursor falling in, the arrivals
+pending), each zipper rebuilt from the body (`zipOf`), its hints given apart. -/
 
 /-- The enclosing levels of a cursor with their statements after them. -/
 def zUp (body : List Stmt) : List (ℕ × ℕ) → List (ℕ × ℕ × List Stmt)
@@ -443,34 +305,80 @@ def zUp (body : List Stmt) : List (ℕ × ℕ) → List (ℕ × ℕ × List Stmt
 /-- **The zipper of a cursor.** -/
 def zipOf (body : List Stmt) (up : List (ℕ × ℕ)) (k : ℕ) : Zip := ⟨zUp body up, k, (blockAt body up).drop k⟩
 
-/-- **A pass state by its cursors**: the offset, the hints consumed, the cursor falling in, the
-arrivals pending. -/
+/-- `l.drop n`, by the recursor on the count (`dropC_eq`): `dropC l (n + 1)` is the tail of `dropC l n`, a term the
+kernel's cache shares between the counts a check reads (a window's pending arms of one `match`). -/
+def dropC {α : Type} (l : List α) (n : ℕ) : List α :=
+  Nat.rec (motive := fun _ ↦ List α) l (fun _ r ↦ List.rec (motive := fun _ ↦ List α) [] (fun _ t _ ↦ t) r) n
+
+/-- `l.getD n d`, by the recursors (`getR_eq`), through `dropC`. -/
+def getR {α : Type} (l : List α) (n : ℕ) (d : α) : α :=
+  List.rec (motive := fun _ ↦ α) d (fun a _ _ ↦ a) (dropC l n)
+
+/-- `blockAt`, a `match`'s arm read by the recursors (`blockAtR_eq`). -/
+def blockAtR (body : List Stmt) (up : List (ℕ × ℕ)) : List Stmt :=
+  List.rec (motive := fun _ ↦ List Stmt) body (fun e _ r ↦ match r.getD e.1 default with
+    | .ite _ z n => bif Nat.beq e.2 0 then z else n
+    | .match_ _ arms => getR arms e.2 []
+    | _ => []) up
+
+/-- **`zipOf` for the kernel** (`zipOfR_eq`): a window's start names its pending arrivals' zippers by their
+cursors, each `match`'s arm read by the recursors, not by `List.getD`'s compiled recursion. -/
+def zipOfR (body : List Stmt) (up : List (ℕ × ℕ)) (k : ℕ) : Zip :=
+  ⟨List.rec (motive := fun _ ↦ List (ℕ × ℕ × List Stmt)) [] (fun e up r ↦ (e.1, e.2, (blockAtR body up).drop
+    (Nat.succ e.1)) :: r) up, k, (blockAtR body up).drop k⟩
+
+/-- **A pass state by its cursors**: the offset, the cursor falling in, the arrivals pending. -/
 structure KSt where
   i : ℕ
-  nd : ℕ
   cur : Option Cur
   pend : List (ℕ × Cur)
   tabs : List (ℕ × Cur × ℕ)
   deriving DecidableEq
 
-/-- The state a `KSt` names. -/
+/-- The state a `KSt` names, its hints `hs`. -/
 def stOfK (body : List Stmt) (hs : List (ℕ × List Prover.Exec.Hint)) (K : KSt) : St :=
-  ⟨K.i, hs.drop K.nd, K.cur.map (fun c ↦ zipOf body c.1 c.2), K.pend.map (fun p ↦ (p.1, zipOf body p.2.1 p.2.2)),
-    K.tabs.map fun t ↦ (t.1, zipOf body t.2.1.1 t.2.1.2, t.2.2)⟩
+  ⟨K.i, hs, K.cur.map (fun c ↦ zipOfR body c.1 c.2), K.pend.map (fun p ↦ (p.1, zipOfR body p.2.1 p.2.2)),
+    K.tabs.map fun t ↦ (t.1, zipOfR body t.2.1.1 t.2.1.2, t.2.2)⟩
 
 /-- The length of `l` plus `n`, by a tail call the kernel runs in a loop. -/
 def lenTR {α : Type} : List α → ℕ → ℕ
   | [], n => n
   | _ :: l, n => natSeq (Nat.succ n) fun n ↦ lenTR l n
 
-/-- The name of a state, its hints from `hs`. -/
-def keyOfSt (hs : List (ℕ × List Prover.Exec.Hint)) (st : St) : KSt :=
-  ⟨st.i, lenTR hs 0 - lenTR st.hs 0, st.cur.map Zip.key, st.pend.map (fun p ↦ (p.1, p.2.key)),
+/-- The name of a state. -/
+def keyOfSt (st : St) : KSt :=
+  ⟨st.i, st.cur.map Zip.key, st.pend.map (fun p ↦ (p.1, p.2.key)),
     st.tabs.map fun t ↦ (t.1, t.2.1.key, t.2.2)⟩
 
-/-- The checks of `alignOk` but the pass's. -/
+/-- **The checks on a function's context and advice**: its cells fit, its advice starts at its entry, by increasing pcs. -/
 noncomputable def alignPre (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   X.locOk && Nat.beq d.1 X.entry && pcsUp d.2.2 && d.2.2.all (fun p ↦ Nat.ble X.entry p.1)
+
+end
+
+public section
+
+open LeanVM.Guest.Exec (natSeq_eq)
+
+theorem packGoK_cons (c : ℕ) (cs : List ℕ) (j acc : ℕ) : packGoK (c :: cs) j acc =
+    natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
+      Bool.rec (natSeq (Nat.succ j) fun j ↦ packGoK cs j a) (a :: packGoK cs 0 0) (Nat.beq j 63) := rfl
+
+theorem packGoK_eq : ∀ (l : List ℕ) (j acc : ℕ), packGoK l j acc = packGo l j acc
+  | [], _, _ => rfl
+  | c :: cs, j, acc => by
+    rw [packGoK_cons, natSeq_eq]
+    simp only [packGo, natSeq_eq]
+    cases Nat.beq j 63
+    · exact packGoK_eq cs _ _
+    · exact congrArg (_ :: ·) (packGoK_eq cs 0 0)
+
+theorem locOkK_eq : ∀ l : List ℕ, locOkK l = l.all (fun c ↦ Nat.blt c (2 ^ cellBits))
+  | [] => rfl
+  | c :: l => by
+    show andB (Nat.blt c 1048576) (locOkK l) = _
+    rw [locOkK_eq l, List.all_cons, show (2 : ℕ) ^ cellBits = 1048576 from rfl]
+    cases Nat.blt c 1048576 <;> rfl
 
 end
 

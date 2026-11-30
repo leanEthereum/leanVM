@@ -51,7 +51,7 @@ theorem splice_congr {rd : Reader} {σ σ' : Val} :
   | .skip .. :: es, ks, h => by
     rw [splice, splice, splice_congr (rd := rd) ks.tail fun e he ↦ h e (List.mem_cons_of_mem _ he)]
 
-variable {P : Core.Program} {fs : String → ℕ} {ν : ℕ → String → Val → V → E} {rd : Reader}
+variable {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E} {rd : Reader}
 
 mutual
 /-- **A re-chosen tree pops what the tree pops.** -/

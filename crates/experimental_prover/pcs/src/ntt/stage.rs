@@ -79,7 +79,8 @@ pub(super) fn transpose_lane_major(
             }
             // Write the finished tile out as one contiguous run.
             if stream {
-                Stream::new().copy(out_tile, tile);
+                // SAFETY: the region drops at the end of this statement, before anything else accesses what it copies.
+                unsafe { Stream::new() }.copy(out_tile, tile);
             } else {
                 out_tile.write_copy_of_slice(tile);
             }

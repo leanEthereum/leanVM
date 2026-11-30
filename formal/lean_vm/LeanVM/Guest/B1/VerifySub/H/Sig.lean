@@ -7,8 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.Claims
+public import LeanVM.Guest.B1.VerifySub.H.Keccak
 
 /-!
 # The honest values, as the valuation computes them
@@ -34,7 +33,7 @@ theorem kept_columns : (Tables.claimColumns.filter fun x ↦ decide (x ∉ kecca
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **The out-of-domain grind's sponge**: the seed's, the announced words and the root absorbed. -/
 theorem sR_eq : S.sR = (((seedFs seed (Node.statementDigest seed c.statement)).absorbAll

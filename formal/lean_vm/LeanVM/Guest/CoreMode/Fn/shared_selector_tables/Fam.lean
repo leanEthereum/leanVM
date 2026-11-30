@@ -10,6 +10,7 @@ public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
@@ -34,7 +35,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its family**: the residuals its split gives (`splitRes`). -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) := [(name% «shared_selector_tables», fun _ r ↦ splitRes spSst [] r)]
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := [(fn_idx% «shared_selector_tables», fun _ r ↦ splitRes spSst [] r)]
 
 end
 

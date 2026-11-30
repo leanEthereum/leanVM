@@ -48,16 +48,16 @@ abbrev osArms : ℕ := openArms
 
 /-- **The callees' words bounds**: every callee `f` of every arm has its trees within `Bnd f`
 words, on the arguments the arm passes it (`osArgsOk`). -/
-def OsLeafBounds (fs : String → ℕ) (Bnd : String → ℕ) : Prop :=
+def OsLeafBounds (fs : FnId → ℕ) (Bnd : FnId → ℕ) : Prop :=
   ∀ m < osArms, ∀ f ∈ osCalleeNames (osCfg m), TotalLeOn coreProgram fs f (osArgsOk m f) (fun _ ↦ Bnd f)
 
 /-- `open_stacked`'s frame-size bound at the arm of the stack log `μ`: the largest over the rates (the positions'
 buffers are the rate's, `osPosTotal`). -/
-def osBosAt (fs Bnd : String → ℕ) (μ : ℕ) : ℕ :=
+def osBosAt (fs Bnd : FnId → ℕ) (μ : ℕ) : ℕ :=
   ((List.range ligNRates).map fun ri ↦ osBos fs Bnd (openName μ) (osCfgR (μ - minOpenLog) ri)).foldl max 0
 
 /-- **Each rate's bound is within `osBosAt`.** -/
-theorem osBos_le_osBosAt (fs Bnd : String → ℕ) (μ : ℕ) {ri : ℕ} (hri : ri < ligNRates) :
+theorem osBos_le_osBosAt (fs Bnd : FnId → ℕ) (μ : ℕ) {ri : ℕ} (hri : ri < ligNRates) :
     osBos fs Bnd (openName μ) (osCfgR (μ - minOpenLog) ri) ≤ osBosAt fs Bnd μ := by
   unfold osBosAt
   exact le_foldl_max_map (fun ri ↦ osBos fs Bnd (openName μ) (osCfgR (μ - minOpenLog) ri)) (List.mem_range.mpr hri)

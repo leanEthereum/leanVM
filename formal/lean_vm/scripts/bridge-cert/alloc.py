@@ -240,11 +240,11 @@ def fr_stmt(e, env):
     if h == '.match_':
         return ('match', data.val(a[0]), [fr_block(x, env) for x in data.as_list(a[1], env)])
     if h == '.call':
-        return ('call', a[0][1], data.vals(a[1], env), data.vals(a[2], env))
+        return ('call', data.fn_name(a[0]), data.vals(a[1], env), data.vals(a[2], env))
     if h == '.callIf':
-        return ('callIf', data.val(a[0]), a[1][1], data.vals(a[2], env))
+        return ('callIf', data.val(a[0]), data.fn_name(a[1]), data.vals(a[2], env))
     if h == '.dispatch':
-        return ('dispatch', data.val(a[0]), [x[1] for x in data.as_list(a[1], env)], data.vals(a[2], env),
+        return ('dispatch', data.val(a[0]), [data.fn_name(x) for x in data.as_list(a[1], env)], data.vals(a[2], env),
                 data.vals(a[3], env))
     if h == '.ret':
         return ('ret', data.vals(a[0], env))
@@ -492,7 +492,7 @@ def gen():
     passed = {}
     fbs, byname, nps = {}, {}, {}
     for j, (k, _, _) in sorted(lk.items()):
-        name = re.search(r'name := "([^"]*)"', cores[k]).group(1)
+        name = data.fn_name(int(re.search(r'id := (\d+)', cores[k]).group(1)))
         fbs[k] = fr_body(cores[k])
         np_ = len(re.findall(r'\.n \d+', re.search(r'params := ([^\n]*)', cores[k]).group(1)))
         nps[k] = np_
@@ -505,7 +505,7 @@ def gen():
         F = dict(fns[k], main=(j == 1))
         extra = {int(a): int(b) for a, b in re.findall(r'\((\d+), (\d+)\)', ctxs[k][0])}
         ab = align.body_of(cores[k])
-        name = re.search(r'name := "([^"]*)"', cores[k]).group(1)
+        name = data.fn_name(int(re.search(r'id := (\d+)', cores[k]).group(1)))
         cur, why = chk(F, data.body_of(cores[k]), ab, adv[F['entry']], bund[k]['locs'], extra,
                        pows, jt, fss[k], is_loop(ab, name))
         if cur:
@@ -538,27 +538,32 @@ def gen():
             return data.fn_thms(thms)
 
         def body_thm(j, k):
-            return [(k, 'curBodyOk', f'Bridge.curBody alignCtx plumb core.body code.code Fn.«{k}».advice = true', prf)]
+            # its `match` targets over the code's jumps listed once (`Bridge.curBody_of_fast`)
+            return [(k, 'curBodyOk', f'Bridge.curBody alignCtx plumb core.body code.code Fn.«{k}».advice = true',
+                     'rw [alignCtxEq]\napply Bridge.curBody_of_fast\ndecide +kernel')]
 
         def fr_thm(j, k):
             # the callees by their indices as the glue names them (`Fn.«k».idx`), not as numbers
             cs = '[' + ', '.join(f'Fn.«{lk[c][0]}».idx' for c in frd[j][0]) + ']'
-            return [(k, 'frOk', f'Bridge.frChk alignCtx fs {cs} core.params core.body Fn.«{k}».advice = true', prf)]
+            # only a window's frame check is a module of its own; it decides the fast form over the callees' rows
+            # (`Bridge.frChk_of_rows`)
+            return [(k, 'frOk', f'Bridge.frChk alignCtx fs {cs} core.params core.body Fn.«{k}».advice = true',
+                     'rw [alignCtxEq]\napply Bridge.frChk_of_rows\ndecide +kernel')]
 
-        def thm(j, k):
-            pre = [] if win else body_thm(j, k) + fr_thm(j, k)
-            return (shape(k) if not win else []) + pre + [
-                (k, 'allocOk', f'Bridge.allocRest alignCtx fs core.loop plumb core.body code.code Fn.«{k}».advice = true',
-                 prf)]
         def thm1(j, k):
-            # the common case in one command (`Bridge/ChkLit.lean`)
-            if win or prf != 'decide +kernel': return thm(j, k)
+            if win:
+                # a window's shape, body and frame checks are modules of their own (below); the code's check runs
+                # over its jumps listed once (`Bridge.allocRest_of_fast`)
+                return [(k, 'allocOk',
+                         f'Bridge.allocRest alignCtx fs core.loop plumb core.body code.code Fn.«{k}».advice = true',
+                         'rw [alignCtxEq]\napply Bridge.allocRest_of_fast\ndecide +kernel')]
+            # the four checks in one command (`Bridge/ChkLit.lean`)
             return ['alloc_chk%% «%s» [%s]\n' % (k, ', '.join('«%s»' % lk[c][0] for c in frd[j][0]))]
         body = data.fn_thms([t for j, k in jks for t in thm1(j, k)])
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")
-            + 'public import LeanVM.Guest.Bridge.AllocDefs\nimport all Statement.Data.AdviceHints\n'
-            + ('' if win else 'public import LeanVM.Guest.Bridge.AllocFrDefs\npublic import LeanVM.Guest.Bridge.ChkLit\n')
+            + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
+            + ('' if win else 'public import LeanVM.Guest.Bridge.CalRows\npublic import LeanVM.Guest.Bridge.ChkLit\n')
             + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in imps)
             + '\n' + body.rstrip('\n') + '\n')
@@ -568,14 +573,14 @@ def gen():
                 fr_mods[k] = fmod
                 files[os.path.join(OUT, f'F_{k}.lean')] = (
                     HEAD(mod=fmod, what=f"The kernel's check of `{k}`'s frame hints' sizes.")
-                    + 'public import LeanVM.Guest.Bridge.AllocFrDefs\nimport all Statement.Data.AdviceHints\n'
+                    + 'public import LeanVM.Guest.Bridge.CalRows\nimport all Statement.Data.AdviceHints\n'
                     + f'public import {cm}\n' + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, fr_thm(j, k)).rstrip('\n') + '\n')
                 bmod = f'LeanVM.Guest.Bridge.AllocChk.«B_{k}»'
                 body_mods[k] = bmod
                 files[os.path.join(OUT, f'B_{k}.lean')] = (
                     HEAD(mod=bmod, what=f"The kernel's check of `{k}`'s body for the bump pointer.")
-                    + 'public import LeanVM.Guest.Bridge.AllocDefs\nimport all Statement.Data.AdviceHints\n' + f'public import {cm}\n'
+                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n' + f'public import {cm}\n'
                     + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, body_thm(j, k)).rstrip('\n') + '\n')
                 smod = f'LeanVM.Guest.Bridge.AllocChk.«S_{k}»'
@@ -603,7 +608,7 @@ def gen():
             pe = f'Checked.plumbEq{j}' if hp else f'Bridge.ProgAl.plumbEq{j}'
             fe = f'Checked.fsEq{j}'
             if j not in fsq:
-                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs\n')
+                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fe = f'fsEq{j}'
             body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
                         f'Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».frOk\n')
@@ -668,4 +673,4 @@ end
 end LeanVM.Guest.Bridge.AllocChk
 ''')
     print(f'bridge-cert: the allocation hints of {len(passed)} functions over {len(groups)} link modules')
-    return data.quiet(files), set(glob.glob(os.path.join(OUT, '*.lean')))
+    return files, set(glob.glob(os.path.join(OUT, '*.lean')))

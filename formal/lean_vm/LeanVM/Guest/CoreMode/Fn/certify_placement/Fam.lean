@@ -10,6 +10,7 @@ public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
@@ -25,7 +26,7 @@ def cpRanks : List ℕ :=
 /-- **`certify_placement`'s `group_base[0 .. 9)` through its hinted order** (`cpPerm`): the
 cell `[group_base]·g^k`, `k < 9`, one of `[group_base]·[v]` over its ranks' groups (`EndExec.cpPerm_inst`). -/
 def cpPerm (fn : Fn) : CRes → Bool
-  | .subP c cs => fn.name == name% «certify_placement» && decide (c.bases = [(val% «certify_placement» "group_base", 1)]) &&
+  | .subP c cs => fn.id == fn_idx% «certify_placement» && decide (c.bases = [(val% «certify_placement» "group_base", 1)]) &&
       decide (c.off < 9) && decide (cs = cpRanks.map fun v ↦ ⟨[(val% «certify_placement» "group_base", 1), (v, 1)], 0⟩)
   | _ => false
 
@@ -40,7 +41,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its family**: its `group_base` through its hinted order (`cpPerm`). -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) := [(name% «certify_placement», cpPerm)]
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := [(fn_idx% «certify_placement», cpPerm)]
 
 end
 

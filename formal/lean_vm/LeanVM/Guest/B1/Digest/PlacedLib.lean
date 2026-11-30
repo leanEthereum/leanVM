@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.Digest.CompleteSmall
+import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Placed completeness of the claim lists, the shared part
@@ -34,7 +36,7 @@ theorem walk_ite (σ : Val) (post : List Stmt) (hpost : post.all Main.Stmt.strai
     (c : V) (z n : List Stmt) (vs : List V) (esb : List Ev)
     (hb : (if σ c = 0 then walk σ z else walk σ n) = .fall esb) : ∀ pre : List Stmt,
     pre.all Main.Stmt.straight = true →
-    walk σ (pre ++ .ite c z n :: (post ++ [.ret vs])) =
+    walk σ (pre ++ .ite c z n :: (post ⧺ [.ret vs])) =
       .ret (pre.flatMap (Main.slEvs σ) ++ .inK c :: (esb ++ post.flatMap (Main.slEvs σ))) vs
   | [], _ => by
     rw [List.nil_append, walk, walk1, hb, Main.walk_straight σ vs post hpost]
@@ -45,7 +47,7 @@ theorem walk_ite (σ : Val) (post : List Stmt) (hpost : post.all Main.Stmt.strai
       Main.walk1_straight σ s hpre.1, Out.seq, Out.pre, List.flatMap_cons, List.append_assoc]
 
 /-- A function whose body places nothing and calls only itself is pure on its own. -/
-theorem pure_one {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem pure_one {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hb : Stmt.pureList [f] fn.body = true) : coreProgram.PureIn [f] := by
   intro g hg fn' hf'
   rw [List.mem_singleton] at hg
@@ -74,14 +76,14 @@ set_option maxRecDepth 100000 in
 theorem list_split_leafOk : Lift.Stmt.leafOkList noLoad (fn% «list_split»).body = true :=
   by decide +kernel
 
-theorem list_split_pure : coreProgram.PureIn ["list_split"] :=
+theorem list_split_pure : coreProgram.PureIn [fn_idx% «list_split»] :=
   Lift.pureIn_of_leafOk find_list_split list_split_leafOk
 
 /-! ## The events of a body with a dispatch -/
 
 section Es3
 
-variable (σ : Val) (B C : List Ev) (g : String) (a r : List V)
+variable (σ : Val) (B C : List Ev) (g : FnId) (a r : List V)
 
 theorem es3_allocs : allocs σ (B ++ .call g a r :: C) = allocs σ B ++ allocs σ C := by
   simp [allocs, List.filterMap_append, List.filterMap_cons, Ev.alloc?]

@@ -1,3 +1,7 @@
+import LeanVM.Arithmetization.Boundary
+import LeanVM.Arithmetization.Channels
+import LeanVM.Semantics.Lemmas
+import Clean.Air.Balance
 import LeanVM.Arithmetization.Tables.Xor
 import LeanVM.Arithmetization.Tables.MulNative
 import LeanVM.Arithmetization.Tables.SetConstant
@@ -5,6 +9,690 @@ import LeanVM.Arithmetization.Tables.Deref
 import LeanVM.Arithmetization.Tables.Jump
 import LeanVM.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
+
+-- tests/LeanVMTests/Arithmetization/Boundary.lean
+section
+
+/-!
+# Tests: the boundary blocks
+
+A classic test for kernel evaluation: the fixtures decide `E` arithmetic in the kernel. One
+prover data serves the three blocks, a four-word image (`κ = 2`) read through `imageOf` at
+literal indices as in the channel and table tests, beside a two-slot program `bProg` (`logSize =
+1`), a `Program` value: the program is public and no table of the data.
+
+The three components are pinned to the Rust blocks (`layout.rs`) as data: each is a
+push at count `1` and a pull at the finalize count, on its channel pair, the pull Clean's
+direction `.pull` at multiplicity `1`; the verifier of a program is a `Verifier.Program`, whose
+operations are its two interactions and nothing else (no witness), whose constraints hold for
+every public input, and which pulls the program's sentinel as a constant, `g^1` for the
+fixture's two-slot program. The two blocks are preallocated components: the memory block's
+`2^κ` rows with the index column fixed to `g^i` (`memMode_fixedAt`), the bytecode block's
+`2^N` rows with the counter and the entry fixed to the program's (`bytecodeMode_fixedAt`), each
+named so that Clean derives the prover data from its rows (`"mem"`, `"bytecode"`).
+`PublicIO` flattens to the four lanes.
+
+For the two seed blocks: the honest row of a word is bound (`MemSpec`), the honest row of a
+slot decodes (`BytecodeDecodes`, the block's `Spec`) and is the program's (`BytecodeBindings
+bProg`, the per-row reading of `BytecodeRowsAreTheProgram`, unstated by the block), and the row
+`memRowOf`/`bytecodeRowOf` builds from the image or the program alone is the honest row and
+satisfies the constraints `main` emits (`mem_word_complete`, `bytecode_entry_complete`), with
+any finalize count, `0` included, since nothing checks the finalize counts (specification
+§6.2). Rejections use actual rows and the blocks' own theorems: a changed limb, the address `0`
+and an address past the image fail `MemSpec` and hence the constraints in
+every environment over the data (read back through `soundness`); a nonzero spare slot
+fails `BytecodeDecodes` the same way, over any data; a
+changed opcode and a counter past the program are accepted by the block's circuit, whose `Spec`
+names no program, and rejected by `BytecodeBindings bProg`, which the block's fixed columns
+enforce (`bytecodeMode_fixedAt`, tested last).
+-/
+
+namespace LeanVMTests.Arithmetization.Boundary
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+
+/-! ## The fixture: four words, two slots -/
+
+/-- The image: four words, `κ = 2`. -/
+def memWords : Array (Vector K 2) := #[#v[1, K.ofBits 2], #v[K.ofBits 4, K.ofBits 5], #v[K.ofBits 7, K.ofBits 8], #v[0, 0]]
+
+/-- The program: an `XOR` and a `JUMP`, `logSize = 1`, a `Program` value (public, not data). -/
+def bProg : LeanIsaProgram := ⟨1,
+    by decide, ![.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), .jump 1 1 1]⟩
+
+/-- The prover data, its one table matched on arity so that the kernel never compares names
+(as in the channel and table tests). -/
+def bData : ProverData K := fun _ n ↦
+  match n with
+  | 2 => memWords
+  | _ => #[]
+
+theorem bData_logSize : (imageOf bData).1 = 2 := by
+  show min (Nat.log 2 (memRows bData).size) maxLogMem = 2
+  rw [show (memRows bData).size = 4 from rfl, show (4 : ℕ) = 2 ^ 2 by decide,
+    Nat.log_pow (by norm_num)]
+  decide
+
+theorem bData_wellShaped : WellShapedData bData where
+  memRows_size := by rw [bData_logSize]; rfl
+
+/-- The word at `g^k` of the fixture's image, as limbs. -/
+theorem read_at (k : ℕ) (v : Vector K 2) (hk : k < 4 := by decide)
+    (hv : memWords[k]'(by rw [show memWords.size = 4 from rfl]; exact hk) = v :=
+      by decide +kernel) :
+    (imageOf bData).2.read (addressOfIndex k) = some (E.ofLimbs v[0] v[1]) := by
+  have hk' : k < 2 ^ (imageOf bData).1 := by rw [bData_logSize]; omega
+  rw [show addressOfIndex k = addressOfIndex ((⟨k, hk'⟩ : Fin (2 ^ (imageOf bData).1)) : ℕ)
+      from rfl,
+    MemoryImage.read_gpow (by rw [bData_logSize]; decide), imageOf_apply bData_wellShaped _ hv]
+
+/-- The instruction at `g^i` of the fixture's program. -/
+theorem fetch_at (i : ℕ) (ins : LeanIsaInstruction) (hi : i < 2 ^ bProg.logSize := by decide)
+    (hd : bProg.instructions ⟨i, hi⟩ = ins :=
+        by rfl) : bProg.fetch (addressOfIndex i) = some ins := by
+  rw [show addressOfIndex i = addressOfIndex ((⟨i, hi⟩ : Fin (2 ^ bProg.logSize)) : ℕ) from rfl,
+    LeanIsaProgram.fetch_gpow, hd]
+
+/-! ## The three blocks are their flushes (`layout.rs`) -/
+
+/-- The memory block: the seed push at count `1`, the finalize pull at `cntFin`, on the memory
+pair; the row's limbs come first (`⟨m, idx, cntFin⟩`), as the committed columns do. -/
+example (r : Var MemRow K) : (memTable.main r).operations 0 =
+    [.interact ⟨MemPush.toRaw, .push, 1, toElements (⟨r.idx, 1, r.m⟩ : MemMsg (Expression K))⟩,
+     .interact ⟨MemPull.toRaw, .pull, 1, toElements (⟨r.idx, r.cntFin, r.m⟩ : MemMsg (Expression K))⟩] :=
+  rfl
+
+/-- The bytecode block, likewise, on the bytecode pair. -/
+example (r : Var BytecodeRow K) : (bytecodeTable.main r).operations 0 =
+    [.interact ⟨BytecodePush.toRaw, .push, 1,
+       toElements (⟨r.idx, 1, r.opcode, r.op⟩ : BytecodeMsg (Expression K))⟩,
+     .interact ⟨BytecodePull.toRaw, .pull, 1,
+       toElements (⟨r.idx, r.cntFin, r.opcode, r.op⟩ : BytecodeMsg (Expression K))⟩] :=
+  rfl
+
+/-- The verifier of `prog`: push `(1, 1)`, pull `(prog.pcFinal, 1)`, both constants, on the state
+pair (specification §6.1; `layout.rs`). -/
+example (prog : LeanIsaProgram) (pi : Var PublicIO K) :
+    ((leanIsaVerifier prog).main pi).operations.interactions =
+    [⟨StatePush.toRaw, .push, 1, toElements (⟨1, 1⟩ : Registers (Expression K))⟩,
+     ⟨StatePull.toRaw, .pull, 1,
+       toElements (⟨Expression.const prog.pcFinal, 1⟩ : Registers (Expression K))⟩] :=
+  rfl
+
+/-- The seed count is the word `1 = g^0`. -/
+example (env : Environment K) : Expression.eval env (1 : Expression K) = addressOfIndex 0 := by
+  simp only [circuit_norm]; rfl
+
+/-- The verifier has no local witness: its circuit operations, the two interactions, allocate
+no cell. -/
+example (prog : LeanIsaProgram) (pi : Var PublicIO K) :
+    Operations.localLength ((leanIsaVerifier prog).main pi).circuitOperations = 0 := by
+  simp only [circuit_norm, leanIsaVerifier]
+
+/-- The verifier's constraints hold for every program and public input over every data. -/
+example (prog : LeanIsaProgram) (pi : PublicIO K) (data : ProverData K) :
+    ConstraintsHold.Completeness (rowEnv data)
+      ((leanIsaVerifier prog).main (const pi)).circuitOperations := by
+  simp only [circuit_norm, leanIsaVerifier, StatePull, -BitVec.reduceNeg]
+
+/-- The two boundary states are the run's: `(1, 1)`, and `(g^(N_prog - 1), 1)`, which is
+`(g^1, 1)` for the fixture's two-slot program. -/
+example (env : Environment K) : eval env (⟨1, 1⟩ : Registers (Expression K)) = Registers.initial :=
+  verifier_push_eval env
+
+example (env : Environment K) :
+    eval env (⟨Expression.const bProg.pcFinal, 1⟩ : Registers (Expression K)) = ⟨addressOfIndex 1,
+        1⟩ := by
+  rw [verifier_pull_eval]
+  rfl
+
+/-! ## The public input -/
+
+-- The four lanes, and nothing else: the sentinel counter is the verifier's constant.
+#guard (toElements (⟨#v[1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩ : PublicIO K)).toList = [1, K.ofBits 2, K.ofBits 3, K.ofBits 4]
+#guard (toElements (PublicIO.ofInput ⟨![K.ofBits 7, K.ofBits 8, K.ofBits 9, K.ofBits 10]⟩)).toList = [K.ofBits 7, K.ofBits 8, K.ofBits 9, K.ofBits 10]
+
+-- Four coordinates.
+example : size PublicIO = 4 := rfl
+
+/-! ## The memory block -/
+
+/-- The honest seed row of word `1`: `(g^1, g^3, (4, 5))`, read three times. -/
+def memRow1 : MemRow K := ⟨#v[K.ofBits 4, K.ofBits 5], addressOfIndex 1,
+    addressOfIndex 3⟩
+
+/-- The honest row is bound to the image. -/
+theorem memRow1_spec : MemSpec memRow1 bData := ⟨read_at 1 #v[K.ofBits 4, K.ofBits 5]⟩
+
+/-- Nothing checks the finalize count (specification §6.2): the same row with count `0` is
+bound too. -/
+example : MemSpec { memRow1 with cntFin := 0 } bData := ⟨read_at 1 #v[K.ofBits 4, K.ofBits 5]⟩
+
+/-- The row `memRowOf` builds from the image is the honest row. -/
+example : memRowOf (imageOf bData).2 ⟨1,
+    by rw [bData_logSize]; decide⟩ (addressOfIndex 3) = memRow1 := by
+  rw [memRowOf, imageOf_apply bData_wellShaped _ (v := #v[K.ofBits 4, K.ofBits 5]) (by decide +kernel)]
+  simp only [limb_ofLimbs]
+  rfl
+
+/-- Every word of the image has a satisfying seed row from the image alone
+(`mem_word_complete`), with any count: word `1` at `g^3`, word `3` at `0`. -/
+example : ConstraintsHold.Completeness (rowEnv bData)
+    ((memTable.main (const (memRowOf (imageOf bData).2 ⟨1, by rw [bData_logSize]; decide⟩
+      (addressOfIndex 3)))).operations 0) :=
+  mem_word_complete _ _
+
+example : ConstraintsHold.Completeness (rowEnv bData)
+    ((memTable.main (const (memRowOf (imageOf bData).2 ⟨3, by rw [bData_logSize]; decide⟩
+      0))).operations 0) :=
+  mem_word_complete _ _
+
+/-- A changed limb: the row is no word of the image, so it is not bound … -/
+def memRow1' : MemRow K := { memRow1 with m := #v[K.ofBits 4, K.ofBits 7] }
+
+theorem memRow1'_not_spec : ¬ MemSpec memRow1' bData := by
+  rintro ⟨h⟩
+  rw [show memRow1'.idx = addressOfIndex 1 from rfl, read_at 1 #v[K.ofBits 4, K.ofBits 5]] at h
+  exact absurd (Option.some.inj h) (by decide +kernel)
+
+/-- … and the constraints `main` emits on it fail in every environment over the data: its pull
+is no read of the image (`soundness`, read back). -/
+example (get : ℕ → K) :
+    ¬ ConstraintsHold.Soundness ⟨get, bData⟩ ((memTable.main (const memRow1')).operations 0) :=
+  fun h ↦ memRow1'_not_spec
+    (memTable.soundness 0 ⟨get, bData⟩ (const memRow1') memRow1' ProvableType.eval_const
+      trivial h).1
+
+/-- The address `0` is no address: a row there is bound to nothing. -/
+example (cntFin : K) (m : Vector K 2) : ¬ MemSpec ⟨m, 0, cntFin⟩ bData := by
+  rintro ⟨h⟩
+  rw [MemoryImage.read_zero] at h
+  cases h
+
+/-- An address past the image, `g^4` at `κ = 2`, is no address either. -/
+example (cntFin : K) (m : Vector K 2) : ¬ MemSpec ⟨m, addressOfIndex 4, cntFin⟩ bData := by
+  rintro ⟨h⟩
+  rw [MemoryImage.read, gLog?_gpow_eq_none (by rw [bData_logSize]; decide) (by decide),
+    Option.map_none] at h
+  cases h
+
+/-! ## The bytecode block -/
+
+/-- The honest seed row of slot `0`: the `XOR` entry, executed twice. -/
+def bcRow0 : BytecodeRow K :=
+  ⟨addressOfIndex 0, addressOfIndex 2, Opcode.xor.busCode, #v[addressOfIndex 2, addressOfIndex 3,
+      addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩
+
+/-- The honest row decodes: the block's `Spec`, over no data. -/
+theorem bcRow0_decodes : BytecodeDecodes bcRow0 :=
+  ⟨.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
+
+/-- … and is the program's: its entry is the instruction fetched at its counter, the per-row
+reading of `BytecodeRowsAreTheProgram`, which the block does not state. -/
+theorem bcRow0_bindings : BytecodeBindings bProg bcRow0 :=
+  ⟨_, fetch_at 0 (.xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)), by decide +kernel⟩
+
+/-- The two slot indices of the fixture's program. -/
+theorem slot0_lt : 0 < 2 ^ bProg.logSize := by decide
+theorem slot1_lt : 1 < 2 ^ bProg.logSize := by decide
+
+/-- The row `bytecodeRowOf` builds from the program is the honest row, and slot `1` gives the
+`JUMP` entry with its nine spare slots zero: the block's rows are a function of the program,
+the finalize count aside. -/
+example : bytecodeRowOf bProg ⟨0, slot0_lt⟩ (addressOfIndex 2) = bcRow0 := rfl
+
+example : bytecodeRowOf bProg ⟨1, slot1_lt⟩ 1 =
+    ⟨addressOfIndex 1, 1, Opcode.jump.busCode, #v[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩ :=
+  rfl
+
+/-- Every slot of the program has a satisfying seed row from the program alone
+(`bytecode_entry_complete`), with any count, over any data. -/
+example : ConstraintsHold.Completeness (rowEnv bData)
+    ((bytecodeTable.main (const (bytecodeRowOf bProg ⟨0, slot0_lt⟩ (addressOfIndex
+        2)))).operations 0) :=
+  bytecode_entry_complete bProg _ _
+
+example (data : ProverData K) : ConstraintsHold.Completeness (rowEnv data)
+    ((bytecodeTable.main (const (bytecodeRowOf bProg ⟨1, slot1_lt⟩ 0))).operations 0) :=
+  bytecode_entry_complete bProg _ _
+
+/-- A changed opcode: the row still decodes, so the block accepts it, its `Spec` naming no
+program (leanVM's block carries the program as public columns it does not check) … -/
+def bcRow0' : BytecodeRow K := { bcRow0 with opcode := Opcode.mulNative.busCode }
+
+example : BytecodeDecodes bcRow0' :=
+  ⟨.mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), by decide +kernel⟩
+
+/-- … and it is not the program's: `BytecodeBindings bProg` rejects it, as the block's fixed entry
+columns do (below), never its circuit. -/
+theorem bcRow0'_not_bound : ¬ BytecodeBindings bProg bcRow0' := by
+  rintro ⟨ins, hfetch, hdec⟩
+  rw [show bcRow0'.idx = addressOfIndex 0 from rfl, fetch_at 0 (.xor (addressOfIndex 2)
+      (addressOfIndex 3) (addressOfIndex 4))] at hfetch
+  obtain rfl := Option.some.inj hfetch
+  exact absurd hdec (by decide +kernel)
+
+/-- A nonzero spare slot is no instruction: the row decodes to
+nothing, fails the block's `Spec` … -/
+def bcRow0'' : BytecodeRow K := { bcRow0 with op := #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0,
+  1] }
+
+theorem bcRow0''_not_decodes : ¬ BytecodeDecodes bcRow0'' := by
+  rintro ⟨ins, hdec⟩
+  rw [show decode (#v[bcRow0''.opcode] ++ bcRow0''.op) = none by decide +kernel] at hdec
+  cases hdec
+
+/-- … and so the constraints `main` emits on it fail in every environment over any data
+(`soundness`, read back). -/
+example (get : ℕ → K) (data : ProverData K) :
+    ¬ ConstraintsHold.Soundness ⟨get, data⟩
+      ((bytecodeTable.main (const bcRow0'')).operations 0) :=
+  fun h ↦ bcRow0''_not_decodes
+    (bytecodeTable.soundness 0 ⟨get, data⟩ (const bcRow0'') bcRow0'' ProvableType.eval_const
+      trivial h).1
+
+/-- A counter past the program, `g^2` at `logSize = 1`, fetches nothing: the row is no slot of
+the program, whatever its entry, though the block accepts a decodable one. -/
+example (cntFin opcode : K) (op : Vector K 12) :
+    ¬ BytecodeBindings bProg ⟨addressOfIndex 2, cntFin, opcode, op⟩ := by
+  rintro ⟨ins, hfetch, -⟩
+  rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none] at hfetch
+  cases hfetch
+
+/-! ## The blocks as preallocated components -/
+
+/-- The blocks are named for the prover data Clean derives from their rows: the memory block's
+rows are the `"mem"` table that `imageOf` reads. -/
+example : (memComponent 2).circuit.name = memDataName := rfl
+example : (bytecodeComponent bProg).circuit.name = "bytecode" := rfl
+
+/-- The memory block of `κ = 2` has four rows, the bytecode block of the two-slot program two. -/
+example : (memMode 2).height = 4 := rfl
+example : (bytecodeMode bProg).height = 2 := rfl
+
+/-- Row `1` of the memory block is fixed to the address `g^1`: the honest row agrees with it, the
+same row at `g^2` does not. -/
+example : (memMode 2).FixedAt 1 memRow1 := (memMode_fixedAt (by decide) _).mpr rfl
+
+example : ¬ (memMode 2).FixedAt 1 { memRow1 with idx := addressOfIndex 2 } := fun h ↦
+  absurd ((memMode_fixedAt (by decide) _).mp h) (by decide +kernel)
+
+/-- Row `0` of the bytecode block is fixed to the program's slot `0`: the honest row agrees with
+it, the row with a changed opcode does not, which is where the block now rejects it. -/
+example : (bytecodeMode bProg).FixedAt 0 bcRow0 :=
+  (bytecodeMode_fixedAt bProg (by decide) _).mpr rfl
+
+example : ¬ (bytecodeMode bProg).FixedAt 0 bcRow0' := fun h ↦
+  absurd (congrArg BytecodeRow.opcode ((bytecodeMode_fixedAt bProg (by decide) _).mp h))
+    (by decide +kernel)
+
+end LeanVMTests.Arithmetization.Boundary
+
+end
+
+-- tests/LeanVMTests/Arithmetization/Channels.lean
+section
+
+/-!
+# Tests: the bus channels
+
+A classic test for kernel evaluation. The six channels' separators and directions are pinned
+against specification §5.1 and `tables.rs`, the three element orders against §6.1, §6.2,
+§6.4 and the flush builders of `tables.rs`, on literal messages, and the sixteen-slot
+tuples against §5.1. The read gadgets are checked to emit a `pull` then a `push` with the count
+advanced by `g`. `imageOf` is read off a two-row prover data, which is `WellShapedData`, and a
+correct memory read satisfies `MemPull.Guarantees` while a wrong word does not; a three-row
+store and the empty store are shown truncated and not well shaped. The bytecode guarantee is
+decodability alone, program- and data-free: an instruction's entry passes on
+every data, a flag pair that is no store mode and a nonzero spare slot fail at every counter,
+and the guarantee is the same proposition on any two data.
+
+The last section exhibits Clean's bus over `K`: `-1 = 1`, so an interaction's direction is its
+own field; a pull of multiplicity `1` is granted the typed guarantee, a pull's `Requirements`
+hold at the multiplicities `0` and `1`, an active push owes the guarantee, and
+`BalancedInteractions` counts pushes and pulls by direction: a push and a pull of one message
+balance, a pull alone does not.
+-/
+
+namespace LeanVMTests.Arithmetization
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+
+/-! ## Separators and directions (specification §5.1; `tables.rs`) -/
+
+#guard channelSep StatePull.toRaw = addressOfIndex 0
+#guard channelSep StatePush.toRaw = addressOfIndex 0
+#guard channelSep MemPull.toRaw = addressOfIndex 1
+#guard channelSep MemPush.toRaw = addressOfIndex 1
+#guard channelSep BytecodePull.toRaw = addressOfIndex 2
+#guard channelSep BytecodePush.toRaw = addressOfIndex 2
+
+#guard channelDir StatePull.toRaw = .pull
+#guard channelDir MemPull.toRaw = .pull
+#guard channelDir BytecodePull.toRaw = .pull
+#guard channelDir StatePush.toRaw = .push
+#guard channelDir MemPush.toRaw = .push
+#guard channelDir BytecodePush.toRaw = .push
+
+-- The separators are the words `1, 2, 4`: `g^0, g^1, g^2` with `g = 0x2`.
+#guard channelSep StatePull.toRaw = 0x1
+#guard channelSep MemPull.toRaw = K.ofBits 0x2
+#guard channelSep BytecodePull.toRaw = K.ofBits 0x4
+
+/-- Separators and directions decide in the kernel. -/
+example : channelSep MemPull.toRaw = addressOfIndex 1 ∧ channelDir MemPull.toRaw = .pull ∧
+    channelDir MemPush.toRaw = .push := by
+  decide +kernel
+
+/-- The two channels of a pair are distinct raw channels, by name. -/
+example : StatePull.toRaw ≠ StatePush.toRaw :=
+  fun h ↦ absurd (congrArg RawChannel.name h) (by decide)
+
+/-- A channel that is none of the six has separator `0`, which is no separator. -/
+def foreign : RawChannel K where
+  name := "other"
+  arity := 0
+  Guarantees _ _ _ := True
+  Requirements _ _ _ _ := True
+
+#guard channelSep foreign = 0
+#guard channelDir foreign = .push
+example : channelSep foreign ≠ channelSep MemPull.toRaw := by decide +kernel
+
+/-! ## Element orders (specification §6.1, §6.2, §6.4; `tables.rs`) -/
+
+def st : Registers K := ⟨addressOfIndex 3, addressOfIndex 5⟩
+def mm : MemMsg K := ⟨addressOfIndex 3 * addressOfIndex 5, addressOfIndex 2, #v[K.ofBits 7, K.ofBits
+    8]⟩
+def bm : BytecodeMsg K := ⟨addressOfIndex 3, addressOfIndex 4, Opcode.deref.busCode, #v[addressOfIndex 4, 1, addressOfIndex 5, 1, 0, 0, 0, 0, 0, 0, 0, 0]⟩
+
+#guard (toElements st).toList = [addressOfIndex 3, addressOfIndex 5]
+#guard (toElements mm).toList = [addressOfIndex 3 * addressOfIndex 5, addressOfIndex 2, K.ofBits 7,
+    K.ofBits 8]
+#guard (toElements bm).toList =
+  [addressOfIndex 3, addressOfIndex 4, Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5,
+      1, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/-- The orders as theorems, through the three `toElements` lemmas. -/
+example : (toElements st).toList = [addressOfIndex 3, addressOfIndex 5] := regs_toElements st
+example : (toElements mm).toList = [addressOfIndex 3 * addressOfIndex 5, addressOfIndex 2, K.ofBits 7, K.ofBits 8] := by
+  rw [memMsg_toElements]; rfl
+example : (toElements bm).toList =
+    [addressOfIndex 3, addressOfIndex 4, Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex
+        5, 1, 0, 0, 0, 0, 0, 0, 0, 0] := by
+  rw [bytecodeMsg_toElements]; rfl
+
+-- Sizes: two, four, and fifteen coordinates after the separator: the bytecode message fills the
+-- sixteen slots.
+example : size Registers = 2 := rfl
+example : size MemMsg = 4 := rfl
+example : size BytecodeMsg = 15 := rfl
+
+/-- The state message is the machine's register pair: `Registers.initial` is a message. -/
+example : (toElements Registers.initial).toList = [1, 1] := by
+  rw [regs_toElements]
+  rfl
+
+/-! ## The sixteen-slot tuples (specification §5.1) -/
+
+#guard (busTuple StatePull.toRaw (toElements st).toList).toList =
+  [1, addressOfIndex 3, addressOfIndex 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+#guard (busTuple MemPush.toRaw (toElements mm).toList).toList =
+  [g, addressOfIndex 3 * addressOfIndex 5, addressOfIndex 2, K.ofBits 7, K.ofBits 8, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0, 0]
+#guard (busTuple BytecodePull.toRaw (toElements bm).toList).toList =
+  [g ^ 2, addressOfIndex 3, addressOfIndex 4, Opcode.deref.busCode, addressOfIndex 4, 1,
+      addressOfIndex 5, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/-- Slot `0` is the separator, slot `3` the first limb, slot `6` the padding. -/
+example : (busTuple MemPull.toRaw (toElements mm).toList)[0] = g ∧
+    (busTuple MemPull.toRaw (toElements mm).toList)[3] = K.ofBits 7 ∧
+    (busTuple MemPull.toRaw (toElements mm).toList)[5] = 0 := by
+  simp only [busTuple_getElem, memMsg_toElements]
+  decide +kernel
+
+/-! ## The read gadgets (specification §6.2 "Flush rules") -/
+
+/-- `memRead` is a `pull` then a `push`, the count advanced by `g`. -/
+example (a c : Expression K) (v : Vector (Expression K) 2) :
+    (memRead a c v).operations 0 =
+      [.interact ⟨MemPull.toRaw, .pull, 1, toElements (⟨a, c, v⟩ : MemMsg (Expression K))⟩,
+       .interact ⟨MemPush.toRaw, .push, 1,
+         toElements (⟨a, Expression.const g * c, v⟩ : MemMsg (Expression K))⟩] :=
+  rfl
+
+/-- `memReadIf` is a `pullIf` of multiplicity `flag` then a `push` of the gated counter
+`count + g·(flag·count) + flag·count` (`memory_coords_if`, leanVM main `40f877dc`). -/
+example (f a c : Expression K) (v : Vector (Expression K) 2) :
+    (memReadIf f a c v).operations 0 =
+      [.interact ⟨MemPull.toRaw, .pull, f, toElements (⟨a, c, v⟩ : MemMsg (Expression K))⟩,
+       .interact ⟨MemPush.toRaw, .push, 1,
+         toElements (⟨a, c + Expression.const g * (f * c) + f * c, v⟩ : MemMsg (Expression K))⟩] :=
+  rfl
+
+/-- At flag `1` the gated counter is `g·count`, a read; at flag `0` it is the pull's `count`, and
+the push is the pull's own tuple: the pair cancels. -/
+example (c : K) : gatedCount 1 c = g * c ∧ gatedCount 0 c = c :=
+  ⟨gatedCount_one c, gatedCount_zero c⟩
+
+/-- A flag other than `0` and `1` would push a counter that is neither: the gates are bits only
+because the bytecode is the program's (`decode` rejects any other output flag). -/
+example : gatedCount (g : K) 1 ≠ g * 1 ∧ gatedCount (g : K) 1 ≠ 1 := by
+  unfold gatedCount
+  decide +kernel
+
+/-- The gated pull's guarantee is granted at flag `1` (multiplicity `1`) and not at flag `0`. -/
+example (m : MemMsg K) (data : ProverData K) :
+    (MemPull.toRaw.Guarantees 1 (toElements m) data ↔ MemPull.Guarantees m data) ∧
+      MemPull.toRaw.Guarantees 0 (toElements m) data := by
+  refine ⟨?_, fun h ↦ absurd h (by decide)⟩
+  simp [Channel.toRaw, ProvableType.fromElements_toElements]
+
+/-- `bytecodeRead` likewise. -/
+example (pc c o : Expression K) (op : Vector (Expression K) 12) :
+    (bytecodeRead pc c o op).operations 0 =
+      [.interact ⟨BytecodePull.toRaw, .pull, 1,
+         toElements (⟨pc, c, o, op⟩ : BytecodeMsg (Expression K))⟩,
+       .interact ⟨BytecodePush.toRaw, .push, 1,
+         toElements (⟨pc, Expression.const g * c, o, op⟩ : BytecodeMsg (Expression K))⟩] :=
+  rfl
+
+/-- The pull's multiplicity `-1` evaluates to `1`: every interaction has multiplicity `1`. -/
+example (env : Environment K) : Expression.eval env (-1 : Expression K) = 1 := by
+  show (-1 : K) * 1 = 1
+  decide
+
+/-! ## The image in the prover data -/
+
+/-- Two memory words, matched on arity so that the kernel never compares table names. The
+program has no table: it is public. -/
+def sampleData : ProverData K := fun _ n ↦
+  match n with
+  | 2 => #[#v[1, K.ofBits 2], #v[K.ofBits 4, K.ofBits 5]]
+  | _ => #[]
+
+/-- A store whose table is told apart by name: `imageOf` reads `"mem"`. -/
+def namedData : ProverData K := fun name n ↦
+  match name, n with
+  | "mem", 2 => #[#v[K.ofBits 9, K.ofBits 9]]
+  | _, _ => #[]
+
+/-- Three memory words: not a power of two. -/
+def threeRows : ProverData K := fun _ n ↦
+  match n with
+  | 2 => #[#v[1, K.ofBits 2], #v[K.ofBits 4, K.ofBits 5], #v[K.ofBits 7, K.ofBits 8]]
+  | _ => #[]
+
+/-- The empty store. -/
+def emptyData : ProverData K := fun _ _ ↦ #[]
+
+#guard (imageOf sampleData).1 = 1
+#guard (imageOf sampleData).2 0 = E.ofLimbs 1 (K.ofBits 2)
+#guard (imageOf sampleData).2 1 = E.ofLimbs (K.ofBits 4) (K.ofBits 5)
+#guard (imageOf namedData).1 = 0
+#guard (imageOf namedData).2 0 = E.ofLimbs (K.ofBits 9) (K.ofBits 9)
+
+-- The floor logarithm truncates: three rows give a one-bit image without the third word.
+#guard (imageOf threeRows).1 = 1
+#guard (imageOf threeRows).2 1 = E.ofLimbs (K.ofBits 4) (K.ofBits 5)
+-- The empty store: one word `0`.
+#guard (imageOf emptyData).1 = 0
+#guard (imageOf emptyData).2 0 = 0
+
+/-- The log-size of two rows is `1`, through `Nat.log_pow`, under the cap. -/
+theorem sampleData_logSize : (imageOf sampleData).1 = 1 := by
+  show min (Nat.log 2 (#[(#v[1, K.ofBits 2] : Vector K 2), #v[K.ofBits 4, K.ofBits 5]]).size) maxLogMem = 1
+  have h := Nat.log_pow (b := 2) (by norm_num) 1
+  rw [pow_one] at h
+  rw [show (#[(#v[1, K.ofBits 2] : Vector K 2), #v[K.ofBits 4, K.ofBits 5]]).size = 2 from rfl, h]
+  decide
+
+/-- The two-row store is well shaped. -/
+theorem sampleData_wellShaped : WellShapedData sampleData where
+  memRows_size := by rw [sampleData_logSize]; decide +kernel
+
+/-- The same, through the power-of-two reading. -/
+example : WellShapedData sampleData :=
+  (wellShapedData_iff _).mpr ⟨1, by decide, by decide +kernel⟩
+
+/-- The floor logarithm of three rows is `1`, under the cap. -/
+theorem threeRows_logSize : (imageOf threeRows).1 = 1 := by
+  show min (Nat.log 2 (memRows threeRows).size) maxLogMem = 1
+  rw [Nat.log_eq_of_pow_le_of_lt_pow (b := 2) (m := 1) (n := (memRows threeRows).size)
+    (by decide +kernel) (by decide +kernel)]
+  decide
+
+/-- Three rows are not well shaped: the third is dropped. -/
+theorem threeRows_not_wellShaped : ¬ WellShapedData threeRows := by
+  intro h
+  have hsize := h.memRows_size
+  rw [threeRows_logSize] at hsize
+  exact absurd hsize (by decide +kernel)
+
+/-- The empty store is not well shaped: its image still has one word. -/
+example : ¬ WellShapedData emptyData := by
+  intro h
+  have hsize := h.memRows_size
+  rw [show (imageOf emptyData).1 = 0 by
+    show min (Nat.log 2 (memRows emptyData).size) maxLogMem = 0
+    rw [show (memRows emptyData).size = 0 from rfl, Nat.log_zero_right]
+    decide] at hsize
+  exact absurd hsize (by decide)
+
+/-- Index `1` of the sample image. -/
+def one : Fin (2 ^ (imageOf sampleData).1) := ⟨1, by rw [sampleData_logSize]; decide⟩
+
+/-- A correct read satisfies the memory guarantee: word `1` sits at `g^1`. -/
+example : MemPull.Guarantees ⟨addressOfIndex 1, addressOfIndex 0, #v[K.ofBits 4, K.ofBits 5]⟩ sampleData := by
+  show (imageOf sampleData).2.read (addressOfIndex 1) = some (E.ofLimbs (K.ofBits 4) (K.ofBits 5))
+  rw [show addressOfIndex 1 = addressOfIndex (one : ℕ) from rfl,
+    MemoryImage.read_gpow (by rw [sampleData_logSize]; decide),
+    imageOf_apply sampleData_wellShaped one (v := #v[K.ofBits 4, K.ofBits 5]) (by decide +kernel)]
+  rfl
+
+/-- A wrong word does not: the guarantee is a statement about the committed image. -/
+example : ¬ MemPull.Guarantees ⟨addressOfIndex 1, addressOfIndex 0, #v[K.ofBits 4, K.ofBits 7]⟩ sampleData := by
+  show ¬ (imageOf sampleData).2.read (addressOfIndex 1) = some (E.ofLimbs (K.ofBits 4) (K.ofBits 7))
+  rw [show addressOfIndex 1 = addressOfIndex (one : ℕ) from rfl,
+    MemoryImage.read_gpow (by rw [sampleData_logSize]; decide),
+    imageOf_apply sampleData_wellShaped one (v := #v[K.ofBits 4, K.ofBits 5]) (by decide +kernel)]
+  decide +kernel
+
+/-- The bytecode guarantee is decodability alone: an instruction's entry passes, at any counter
+and with any count, over every data (the guarantee reads no data). -/
+example (pc c : K) (data : ProverData K) :
+    BytecodePull.Guarantees ⟨pc, c, Opcode.jump.busCode, #v[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩ data :=
+  ⟨_, decode_entry (.jump 1 1 1)⟩
+
+/-- An entry that decodes to nothing is no bytecode read at any counter: the flag pair `(1, 1)`
+is no store mode. -/
+example (pc c : K) (data : ProverData K) :
+    ¬ BytecodePull.Guarantees ⟨pc, c, Opcode.deref.busCode, #v[1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]⟩ data := by
+  rintro ⟨ins, hdec⟩
+  have h : decode (#v[Opcode.deref.busCode] ++ #v[(1: K), 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]) = none := by
+    decide +kernel
+  exact nomatch h.symm.trans hdec
+
+/-- Nor is a nonzero spare slot. -/
+example (pc c : K) (data : ProverData K) :
+    ¬ BytecodePull.Guarantees ⟨pc, c, Opcode.xor.busCode, #v[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]⟩
+        data := by
+  rintro ⟨ins, hdec⟩
+  have h : decode (#v[Opcode.xor.busCode] ++ #v[(1: K), 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]) = none := by
+    decide +kernel
+  exact nomatch h.symm.trans hdec
+
+/-- The guarantee names no program and reads no data: it is the same proposition on any two
+data, where the memory guarantee reads its image off the data. -/
+example (b : BytecodeMsg K) (data data' : ProverData K) :
+    BytecodePull.Guarantees b data ↔ BytecodePull.Guarantees b data' :=
+  Iff.rfl
+
+/-- The state pull guarantees nothing. -/
+example (s : Registers K) (data : ProverData K) : StatePull.Guarantees s data := trivial
+
+/-! ## Clean's bus over `K` -/
+
+/-- `-1 = 1` in `K`: a multiplicity carries no direction; the interaction's `direction` does. -/
+example : (-1 : K) = 1 := by decide
+
+/-- Clean's `toRaw` grants the typed guarantee to a pull of multiplicity `1`. -/
+example (v : Vector K 4) (data : ProverData K) :
+    MemPull.toRaw.Guarantees 1 v data ↔ MemPull.Guarantees (fromElements v) data := by
+  simp [Channel.toRaw]
+
+/-- Clean's `Requirements` of a pull hold at multiplicity `1` … -/
+example (v : Vector K 4) (data : ProverData K) : MemPull.toRaw.Requirements .pull 1 v data :=
+  .inr rfl
+
+/-- … and at multiplicity `0`. -/
+example (v : Vector K 4) (data : ProverData K) : MemPull.toRaw.Requirements .pull 0 v data :=
+  .inl rfl
+
+/-- An active push owes the typed guarantee of its message. -/
+example (v : Vector K 4) (data : ProverData K) :
+    MemPull.toRaw.Requirements .push 1 v data ↔ MemPull.Guarantees (fromElements v) data := by
+  simp only [Channel.toRaw, Channel.Direction.push_requirements]
+  exact ⟨fun f ↦ f one_ne_zero, fun g _ ↦ g⟩
+
+/-- A `pull` on a push channel is granted nothing: the push channels carry `True`. -/
+example (v : Vector K 4) (data : ProverData K) : MemPush.toRaw.Guarantees 1 v data :=
+  fun _ ↦ trivial
+
+/-- `K` has characteristic `2`, so balance cannot be a field sum of signed multiplicities. -/
+example : ringChar K = 2 := ringChar.eq K 2
+
+/-- An interaction of the message `v` on the memory pull channel, in a direction. -/
+def memInteraction (direction : Channel.Direction) (v : Vector K 4) : Interaction K :=
+  ⟨MemPull.toRaw, direction, 1, v.toArray, v.size_toArray⟩
+
+/-- Clean's balance counts pushes and pulls by direction: a push of a message and a pull of it
+balance, although `ringChar K = 2`. -/
+example (v : Vector K 4) :
+    BalancedInteractions [memInteraction .push v, memInteraction .pull v] := by
+  constructor
+  · intro a ha hpull
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+    rcases ha with rfl | rfl
+    · exact absurd hpull.1 (by simp [memInteraction])
+    · exact ⟨memInteraction .push v, by simp, rfl, by simp [Interaction.Push, memInteraction]⟩
+  · intro msg _
+    by_cases h : v.toArray = msg <;> simp [activeCount, memInteraction, h]
+
+/-- A pull alone does not balance: no push provides its message. -/
+example (v : Vector K 4) : ¬ BalancedInteractions [memInteraction .pull v] := by
+  rintro ⟨h, -⟩
+  obtain ⟨b, hb, -, hpush⟩ := h (memInteraction .pull v) (by simp) ⟨rfl, rfl⟩
+  simp only [List.mem_singleton] at hb
+  subst hb
+  exact absurd rfl (hpush.2 rfl)
+
+end LeanVMTests.Arithmetization
+
+end
+
+-- tests/LeanVMTests/Arithmetization/Tables.lean
+section
 
 /-!
 # Tests: the six opcode tables
@@ -580,9 +1268,10 @@ theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow fal
     fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
 
 /-- The permutation of the input lanes is the executor's, in one kernel evaluation of
-Keccak-f[1600]. -/
+Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF1600 (laneState keccakRow.inLanes)) l = kLout[l] := by
+  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
 /-- The named assumption holds of the honest row. -/
@@ -691,3 +1380,5 @@ example (next : Registers K) : ¬ KeccakSpec keccakRowOne next (dataOf (kMemOf w
     decide +kernel
 
 end LeanVMTests.Arithmetization.Tables
+
+end

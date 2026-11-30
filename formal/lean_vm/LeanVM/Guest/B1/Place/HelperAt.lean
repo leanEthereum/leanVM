@@ -35,7 +35,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree within `Bd` when
 given**: `CompleteAtD` at `none`, `CompleteAtB … B` at `some B`. -/
-def CompleteAtO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd →
@@ -44,7 +44,7 @@ def CompleteAtO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f
 
 /-- **`f` is complete at every frame pointer `fp`, on disjoint layouts, reading `Lin fp` and
 handing back the buffers `Lout fp`**, by a tree within `Bd` when given. -/
-def CompleteAtPO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteAtPO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Lin : ℕ → Layout) (args rets : List E) (Lout : ℕ → Layout) (Bd : Option ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧
     (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
@@ -52,14 +52,14 @@ def CompleteAtPO (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (
 
 /-- **`f` is complete at every frame pointer, on disjoint layouts, by a tree of exactly `n`
 words.** -/
-def CompleteAtE (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (n : ℕ) : Prop :=
   ∀ fp, ∃ (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
 
 theorem CompleteAtE.toB {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {n B : ℕ}
     (h : CompleteAtE fs cert k f Lin args Out n) (hn : n ≤ B) :

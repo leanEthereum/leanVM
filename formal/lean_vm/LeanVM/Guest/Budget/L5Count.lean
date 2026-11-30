@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Main.MainHonestBudget
 public import LeanVM.Guest.Budget.Instrs
 public import LeanVM.Guest.Count.VsMax
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The children loop's instructions
@@ -62,11 +63,11 @@ def ccW (op : Opcode) (n : ℕ) (mono : Bool) : ℕ :=
   (omT op).getD 1 0 + (if n = 0 then 0 else kcLs op + if mono then monoW op n else anyW op n)
 
 theorem cclNames_eq {k : ℕ} (hk : k < 17) :
-    B1.Digest.cclNames[k]! = "child_claim_list_last__L" ++ B1.Whir.natStr k := by
-  interval_cases k <;> decide +kernel
+    B1.Digest.cclNames[k]! = B1.Digest.cclNames.getD k 0 := by
+  interval_cases k <;> rfl
 
 theorem ccl_ne {k : ℕ} (hk : k < 17) :
-    B1.Digest.cclNames[k]! ≠ (name% child_claim_list_any_loop0) ∧ B1.Digest.cclNames[k]! ≠ (name% child_claim_list_any_loop1) := by
+    B1.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop0) ∧ B1.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop1) := by
   interval_cases k <;> decide
 
 /-- **`child_claim_list_any`'s instructions** on a tree of honest shape (`anyHonest n`). -/
@@ -74,8 +75,8 @@ theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : 
     {args rets : List E} (h : B1.Digest.anyHonest n t) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ anyW op n := by
   let W : Call → ℕ := fun c =>
-    if c.f = (name% child_claim_list_any_loop0) then n / 136 * kcL17 op
-    else if c.f = (name% child_claim_list_any_loop1) then n % 136 / 17 * kcL18 op else (kcCclT op).getD (n % 17) 0
+    if c.f = (fn_idx% child_claim_list_any_loop0) then n / 136 * kcL17 op
+    else if c.f = (fn_idx% child_claim_list_any_loop1) then n % 136 / 17 * kcL18 op else (kcCclT op).getD (n % 17) 0
   obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
@@ -90,7 +91,7 @@ theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : 
           (by simp only [List.map_cons, List.getD_cons_succ, List.getD_cons_zero]
               rw [h4, Value.gen_pow_eq_ofK]) (by omega) hn
         simpa using this
-      · simp only [W, String.reduceEq, ↓reduceIte]
+      · simp only [W, Nat.reduceEqDiff, ↓reduceIte]
         have hq : n % 136 / 17 ≠ 0 := by simpa using ht
         have := l18_loop op rd t' _ rets' 0 (n % 136 / 17) hn' hv' hb'
           (by simp only [List.map_cons, List.getD_cons_zero]; rw [h51, one_eq_ofK])
@@ -109,7 +110,7 @@ theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : 
       n / 136 * kcL17 op + n % 136 / 17 * kcL18 op + (kcCclT op).getD (n % 17) 0 := by
     obtain ⟨e1, e2⟩ := ccl_ne (Nat.mod_lt n (show 0 < 17 by norm_num))
     simp only [callsW, B1.Digest.anyCalls, List.map_cons, List.map_nil, List.sum_cons,
-      List.sum_nil, W, String.reduceEq, e1, e2, ↓reduceIte]
+      List.sum_nil, W, Nat.reduceEqDiff, e1, e2, ↓reduceIte]
     clear hle
     generalize n / 136 * kcL17 op = P
     generalize n % 136 / 17 * kcL18 op = Q
@@ -118,11 +119,11 @@ theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : 
   omega
 
 theorem mlNames_eq {k : ℕ} (hk : k < 17) :
-    B1.Digest.mlNames[k]! = "child_claim_list_mono_last__L" ++ B1.Whir.natStr k := by
-  interval_cases k <;> decide +kernel
+    B1.Digest.mlNames[k]! = B1.Digest.mlNames.getD k 0 := by
+  interval_cases k <;> rfl
 
 theorem ml_ne {k : ℕ} (hk : k < 17) :
-    B1.Digest.mlNames[k]! ≠ (name% child_claim_list_mono_loop0) ∧ B1.Digest.mlNames[k]! ≠ (name% child_claim_list_mono_loop1) := by
+    B1.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop0) ∧ B1.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop1) := by
   interval_cases k <;> decide
 
 /-- **`child_claim_list_mono`'s instructions** on a tree of honest shape (`monoHonest n`). -/
@@ -130,8 +131,8 @@ theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd :
     {args rets : List E} (h : B1.Digest.monoHonest n t) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ monoW op n := by
   let W : Call → ℕ := fun c =>
-    if c.f = (name% child_claim_list_mono_loop0) then n / 136 * kcL19 op
-    else if c.f = (name% child_claim_list_mono_loop1) then n % 136 / 17 * kcL20 op
+    if c.f = (fn_idx% child_claim_list_mono_loop0) then n / 136 * kcL19 op
+    else if c.f = (fn_idx% child_claim_list_mono_loop1) then n % 136 / 17 * kcL20 op
     else (kcCcmT op).getD (n % 17) 0
   obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
     (by
@@ -147,7 +148,7 @@ theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd :
           (by simp only [List.map_cons, List.getD_cons_succ, List.getD_cons_zero]
               rw [h4, Value.gen_pow_eq_ofK]) (by omega) hn
         simpa using this
-      · simp only [W, String.reduceEq, ↓reduceIte]
+      · simp only [W, Nat.reduceEqDiff, ↓reduceIte]
         have hq : n % 136 / 17 ≠ 0 := by simpa using ht
         have := l20_loop op rd t' _ rets' 0 (n % 136 / 17) hn' hv' hb'
           (by simp only [List.map_cons, List.getD_cons_zero]; rw [h42, one_eq_ofK])
@@ -166,7 +167,7 @@ theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd :
       n / 136 * kcL19 op + n % 136 / 17 * kcL20 op + (kcCcmT op).getD (n % 17) 0 := by
     obtain ⟨e1, e2⟩ := ml_ne (Nat.mod_lt n (show 0 < 17 by norm_num))
     simp only [callsW, B1.Digest.monoCalls, List.map_cons, List.map_nil, List.sum_cons,
-      List.sum_nil, W, String.reduceEq, e1, e2, ↓reduceIte]
+      List.sum_nil, W, Nat.reduceEqDiff, e1, e2, ↓reduceIte]
     clear hle
     generalize n / 136 * kcL19 op = P
     generalize n % 136 / 17 * kcL20 op = Q
@@ -179,7 +180,7 @@ walk `mono`). -/
 theorem ccl_weight_le (op : Opcode) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {mono : Bool} {rd : Reader}
     {t : Tree} {args rets : List E} (h : ccHonest n mono t) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ ccW op n mono := by
-  let W : Call → ℕ := fun c => if c.f = "list_split" then kcLs op else
+  let W : Call → ℕ := fun c => if c.f = fn_idx% «list_split» then kcLs op else
     if mono then monoW op n else anyW op n
   obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
     (by
@@ -192,9 +193,9 @@ theorem ccl_weight_le (op : Opcode) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {mono :
       · simp only [W, ↓reduceIte]
         exact ls_weightLe op rd t' _ rets' hn' hv' hb'
       · cases mono
-        · simp only [W, B1.Digest.ccWalkCall, Bool.false_eq_true, String.reduceEq, ↓reduceIte] at hT' ⊢
+        · simp only [W, B1.Digest.ccWalkCall, Bool.false_eq_true, Nat.reduceEqDiff, ↓reduceIte] at hT' ⊢
           exact any_weight_le op (by omega) hT' hv' hb'
-        · simp only [W, B1.Digest.ccWalkCall, String.reduceEq, ↓reduceIte] at hT' ⊢
+        · simp only [W, B1.Digest.ccWalkCall, Nat.reduceEqDiff, ↓reduceIte] at hT' ⊢
           exact mono_weight_le op (by omega) hT' hv' hb')
   have hom := om_eq op (i := 1) (by norm_num)
   simp only [omNames, List.getD_cons_succ, List.getD_cons_zero] at hom
@@ -208,7 +209,7 @@ theorem ccl_weight_le (op : Opcode) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {mono :
         if mono then monoW op n else anyW op n := by
       cases mono <;>
       simp only [callsW, B1.Digest.ccCallsM, B1.Digest.ccWalkCall, h0, ↓reduceIte, List.map_cons,
-        List.map_nil, List.sum_cons, List.sum_nil, W, String.reduceEq, Bool.false_eq_true] <;>
+        List.map_nil, List.sum_cons, List.sum_nil, W, Nat.reduceEqDiff, Bool.false_eq_true] <;>
       omega
     simp only [h0, ↓reduceIte]
     omega
@@ -219,7 +220,7 @@ def l5B (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) (V : ℕ → �
   (omT op).getD 2 0 + ccW op (X c) (MX c) + ccW op (S c) (MS c) + kcSd op + V c
 
 theorem l5_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
-    (hf : coreProgram.find? (name% main_loop4) = some fn) (hw : walk σ fn.body = .ret es vs) :
+    (hf : coreProgram.find? (fn_idx% main_loop4) = some fn) (hw : walk σ fn.body = .ret es vs) :
     es = l5Evs σ := by
   rw [find_l5, Option.some.injEq] at hf
   subst hf
@@ -357,7 +358,7 @@ def vsCnt (op : Opcode) (μ _r : ℕ) : ℕ := (vsCountT op).getD (μ - 20) 0
 `Count.vsWordsOs` and `vkBound`, the bus grind's arm at `d`): at most `vsCnt op μ r`. -/
 theorem vs_weight_le_deployed (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
     (hd : d < 14) {rd : Reader} {t : Tree} {args rets : List E}
-    (h : FlatShape coreProgram "verify_sub"
+    (h : FlatShape coreProgram fn_idx% «verify_sub»
       (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ vsCnt op μ r :=

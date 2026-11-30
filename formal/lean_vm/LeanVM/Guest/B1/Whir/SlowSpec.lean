@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.ResQuery
 public import LeanVM.Guest.B1.Whir.IsZeroDef
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The slow residual, as `open_stacked` reads it
@@ -20,14 +21,14 @@ chain_t(x_k))` over its `Q` positions `x_k` (`slowVal`), and `0` on every other 
 
 * `zeroOf a`: `is_zero`'s value, `1` at `a = 0`, else `0` (`MeaningIsZero`, `zeroOf_of_meaning`).
 * `slowQuery vals inv cs n x`: `residual_query_slow`'s product at `x`.
-* `SlowRet Q pre yr vo`: on `[positions, fold_cs, tail_cs, λ, z]`, for the positions and challenges
-  read there, the value `slowVal`.
+* `SlowRet Q pre yr vo`: on `[positions, fold_cs, tail_cs, λ, z, g^(Q / resBatch), g^(Q % resBatch)]`, for the
+  positions and challenges read there, the value `slowVal`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -38,7 +39,7 @@ def zeroOf (a : E) : E := if a = 0 then 1 else 0
 theorem zeroOf_of_meaning {w r : E} (h : MeaningIsZero [w] [r]) : r = zeroOf w := (List.cons.inj h).1
 
 /-- `is_zero` on every word, at the relations `H` admits. -/
-def IsZeroC (H : CallRel → Reader → Prop) : Prop := ∀ C rd, H C rd → ∀ w, C "is_zero" [w] [zeroOf w]
+def IsZeroC (H : CallRel → Reader → Prop) : Prop := ∀ C rd, H C rd → ∀ w, C fn_idx% «is_zero» [w] [zeroOf w]
 
 /-- `residual_query_slow`'s product at the position `x`, over the challenges `cs` and the
 vanishing inverses `inv`. -/
@@ -52,10 +53,11 @@ def slowVal (Q n vo : ℕ) (pos cs : ℕ → E) (lam z : E) : E :=
     lam ^ 2 * ∑ k ∈ Finset.range Q, lam ^ k *
       slowQuery (osVals vo n) (fun t ↦ word (vanishInv (vo + t)) 0) cs n (pos k)
 
-/-- **What `open_stacked` takes of `level_residual_slow__L{Q}_L{pre}_L{yr}_L{vo}`**: on
-`[positions, fold_cs, tail_cs, λ, z]`, the `Q` positions at `positions`, the `pre` fold challenges at
-`fold_cs` and the `yr` tail challenges at `tail_cs` read, it returns `slowVal`. -/
+/-- **What `open_stacked` takes of `level_residual_slow__L{pre}_L{yr}_L{vo}`** at `Q` queries: on
+`[positions, fold_cs, tail_cs, λ, z, g^(Q / resBatch), g^(Q % resBatch)]`, the `Q` positions at `positions`, the
+`pre` fold challenges at `fold_cs` and the `yr` tail challenges at `tail_cs` read, it returns `slowVal`. -/
 def SlowRet (Q pre yr vo : ℕ) (rd : Reader) (args rets : List E) : Prop :=
+  args.getD 5 0 = gen ^ (Q / resBatch) → args.getD 6 0 = gen ^ (Q % resBatch) →
   ∀ (pos cs : ℕ → E), (∀ k < Q, LoadHolds rd (args.getD 0 0) k (pos k)) →
     (∀ t < pre, LoadHolds rd (args.getD 1 0) t (cs t)) →
     (∀ j < yr, LoadHolds rd (args.getD 2 0) j (cs (pre + j))) →

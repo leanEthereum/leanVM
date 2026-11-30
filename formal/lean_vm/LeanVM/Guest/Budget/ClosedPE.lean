@@ -13,12 +13,13 @@ public import LeanVM.Guest.B1.Main.MainLoop3E
 public import LeanVM.Guest.Exact.MainLoop2
 public import LeanVM.Guest.B1.Main.L5E
 public import LeanVM.Guest.B1.Main.VsDeployedE
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` within the deployed budget, every node exact
 
-`MainExactHyp`: at the deployed instance, `main_loop2`, `main_loop3` and the children's loop complete by trees of their predicates
-whose every node is exact (`MainGoalsRE`).
+`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop2`, `main_loop3` and the children's loop complete by
+trees of their predicates whose every node is exact (`MainGoalsRE`).
 `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the children's
 loop's route R form its E form's.
 
@@ -42,15 +43,6 @@ open LeanVM.Guest.B1.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMono
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
-
-/-- **The families still open, every node exact**: at the deployed instance, `main_loop2`, `main_loop3` and the children's loop
-complete by trees of their predicates whose every node is exact on the memory. -/
-def MainExactHyp : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-    B1.Main.MainGoalsRE B2C.fs B2C.cert 0 seed s w Count.wSK
-      (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD seed s w))
-      (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 /-- **`main` is complete within the deployed budget with its pops, every node exact**, given the E forms of
 `main_loop2`, `main_loop3` and the children's loop (`MainExactHyp`). -/
@@ -85,7 +77,7 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
 def MainExactHypL5 : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
     (B1.Main.hm B2C.fs 0 seed s w).nc ≠ 0 →
-    B1.CompleteAtDTBR B2C.fs B2C.cert 23 name% «main_loop4» (B1.Main.hLmain B2C.fs 0 seed s w)
+    B1.CompleteAtDTBR B2C.fs B2C.cert 23 fn_idx% «main_loop4» (B1.Main.hLmain B2C.fs 0 seed s w)
       [1, gen ^ (B1.Main.hm B2C.fs 0 seed s w).nc, (B1.Main.hm B2C.fs 0 seed s w).a409,
         (B1.Main.hm B2C.fs 0 seed s w).a77, (B1.Main.hm B2C.fs 0 seed s w).a117,
         gen ^ ((B1.Main.hm B2C.fs 0 seed s w).nlx + (B1.Main.hm B2C.fs 0 seed s w).nxd),

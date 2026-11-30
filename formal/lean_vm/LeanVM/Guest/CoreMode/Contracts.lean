@@ -29,20 +29,26 @@ def entries : Trie α → List (ℕ × α)
 theorem mem_entries : ∀ {t : Trie α} {n : ℕ} {a : α}, t.get n = some a → (n, a) ∈ t.entries
   | nil, n, a, h => by rw [get_eq_getC] at h; cases h
   | node v l r, n, a, h => by
-    rw [get_eq_getC] at h
-    simp only [getC] at h
     simp only [entries, List.mem_append, List.mem_map]
     by_cases h0 : n = 0
     · subst h0
-      simp only [BEq.rfl, Bool.cond_true] at h
+      have h : v = some a := h
       subst h
       exact Or.inl (Or.inl (by simp))
-    · have hb : (n == 0) = false := by simpa using h0
-      rw [hb, Bool.cond_false] at h
+    · have hb : Nat.beq n 0 = false := by cases n with | zero => exact absurd rfl h0 | succ m => rfl
+      have h : (bif Nat.beq (n % 2) 1 then l.get (n / 2) else r.get (n / 2 - 1)) = some a := by
+        have h : (bif Nat.beq n 0 then v else bif Nat.beq (n % 2) 1 then l.get (n / 2) else r.get (n / 2 - 1)) =
+            some a := by
+          refine Eq.trans ?_ h
+          show _ = Bool.rec (motive := fun _ ↦ Option α) (Bool.rec (motive := fun _ ↦ Option α)
+            (r.get (Nat.sub (Nat.div n 2) 1)) (l.get (Nat.div n 2)) (Nat.beq (Nat.mod n 2) 1)) v (Nat.beq n 0)
+          rw [rec_eq_cond, rec_eq_cond]; rfl
+        rwa [hb, Bool.cond_false] at h
       by_cases h1 : n % 2 = 1
-      · rw [show (n % 2 == 1) = true by simpa using h1, Bool.cond_true, ← get_eq_getC] at h
+      · rw [show Nat.beq (n % 2) 1 = true by rw [Nat.beq_eq]; exact h1, Bool.cond_true] at h
         exact Or.inl (Or.inr ⟨(n / 2, a), mem_entries h, by simp only [Prod.mk.injEq, and_true]; omega⟩)
-      · rw [show (n % 2 == 1) = false by simpa using h1, Bool.cond_false, ← get_eq_getC] at h
+      · rw [show Nat.beq (n % 2) 1 = false from Bool.eq_false_iff.mpr (fun hh ↦ h1 (Nat.eq_of_beq_eq_true hh)),
+          Bool.cond_false] at h
         exact Or.inr ⟨(n / 2 - 1, a), mem_entries h, by simp only [Prod.mk.injEq, and_true]; omega⟩
 
 end

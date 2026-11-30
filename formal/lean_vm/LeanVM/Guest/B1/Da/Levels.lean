@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Da.Padding
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_levels__L»
 
@@ -78,7 +79,7 @@ def off (k lvl : ℕ) : ℕ := 4 * 2 ^ k - 4 * 2 ^ (k - lvl)
 
 /-- **A level loop's body, checked**: the four cells loaded through `tree·g^offA·x^4`, hashed,
 the digest written through `tree·g^offB·x^2`. -/
-def lvlOk (fn : Fn) (f : String) (offA offB : ℕ) : Bool :=
+noncomputable def lvlOk (fn : Fn) (f : FnId) (offA offB : ℕ) : Bool :=
   let A := atomsIn (loopPre fn)
   let pa := if offA = 0 then 5 else 7
   let pb := if offA = 0 then 9 else 11
@@ -99,13 +100,13 @@ def LvlStep (rd : Reader) (tree : E) (offA offB : ℕ) (x : E) : Prop :=
     (nodeCells (memAt rd (tree * gen ^ offA * x ^ 4) 0, memAt rd (tree * gen ^ offA * x ^ 4) 1)
       (memAt rd (tree * gen ^ offA * x ^ 4) 2, memAt rd (tree * gen ^ offA * x ^ 4) 3)).2
 
-theorem lvl_step {f : String} {j offA offB : ℕ} (hidx : coreProgram.indexOf? f = some j)
+theorem lvl_step {f : FnId} {j offA offB : ℕ} (hidx : f = j + 1)
     (hj : j < coreProgram.length) (hok : lvlOk (coreProgram.getD j default) f offA offB = true)
     (hA : offA < 2 ^ 64) (hB : offB < 2 ^ 64) {x : E} {ps : List E}
     (h : coreProgram.Rel rd f (x :: ps) []) :
     (∀ N tree, ps = [N, tree] → LvlStep rd tree offA offB x) ∧
       (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []) := by
-  have hf := find_of_idx hidx hj
+  have hf : coreProgram.find? f = some (coreProgram.getD j default) := by rw [hidx]; exact find_of_idx hj
   simp only [lvlOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
   obtain ⟨⟨⟨⟨⟨hshape, hlen⟩, hld⟩, hpa⟩, hpb⟩, hph⟩ := hok
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepF hf hshape h
@@ -154,14 +155,14 @@ theorem splitRet_eq {b P : List Stmt} {vs : List V} (h : splitRet b = some (P, v
   · exact absurd h (by simp)
 
 /-- **A guarded loop on a constant bound** `g^k`: `callIf (1 + g^k) f [1, g^k, rest…]`. -/
-def guardPowOk (P : List Stmt) (gc : V) (f : String) (one N : V) (rest : List V) (k : ℕ) : Bool :=
+def guardPowOk (P : List Stmt) (gc : V) (f : FnId) (one N : V) (rest : List V) (k : ℕ) : Bool :=
   P.any (stmtEqb · (.callIf gc f (one :: N :: rest))) &&
     (match addOf (atomsIn P) gc with
      | some (p, q) => (atomsIn P).any (isConstAt p 1 0) && (atomsIn P).any (isConstPowAt q k)
      | none => false) &&
     (atomsIn P).any (isConstAt one 1 0) && (atomsIn P).any (isConstPowAt N k)
 
-theorem guardPow_sound {P : List Stmt} {gc : V} {f : String} {one N : V} {rest : List V} {k : ℕ}
+theorem guardPow_sound {P : List Stmt} {gc : V} {f : FnId} {one N : V} {rest : List V} {k : ℕ}
     (h : guardPowOk P gc f one N rest k = true) {kret : List E → Prop}
     (hall : ∀ s ∈ P, Stmt.Holds (coreProgram.Rel rd) rd σ s True kret)
     (hk : k < 2 ^ 64) :
@@ -182,12 +183,12 @@ theorem guardPow_sound {P : List Stmt} {gc : V} {f : String} {one N : V} {rest :
   · exact absurd ha (by simp)
 
 /-- **`da_levels__L{2^k}_L{k}`'s body, checked**, its level loops `loops`. -/
-def dlOk (fn : Fn) (k : ℕ) (loops : List String) : Bool :=
+def dlOk (fn : Fn) (k : ℕ) (loops : List FnId) : Bool :=
   decide (fn.params = [.n (valf% «da_levels» "tree")]) && decide (loops.length = k) &&
   match splitRet fn.body with
   | some (P, vs) =>
     decide (vs = [.n (5 * k + 1), .n (5 * k + 2)]) && P.all Stmt.flat &&
-    (List.range k).all (fun lvl => guardPowOk P (.n (5 * lvl + 3)) (loops.getD lvl "")
+    (List.range k).all (fun lvl => guardPowOk P (.n (5 * lvl + 3)) (loops.getD lvl 0)
       (.n (5 * lvl + 4)) (.n (5 * lvl + 5)) [.n (valf% «da_levels» "tree")] (2 ^ (k - lvl - 1))) &&
     (atomsIn P).any (isLoadAt (.n (5 * k + 1)) (.n (valf% «da_levels» "tree")) (4 * 2 ^ k - 4)) &&
     (atomsIn P).any (isLoadAt (.n (5 * k + 2)) (.n (valf% «da_levels» "tree")) (4 * 2 ^ k - 3))

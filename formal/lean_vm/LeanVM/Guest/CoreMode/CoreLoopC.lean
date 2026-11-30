@@ -11,6 +11,7 @@ public import LeanVM.Guest.CoreMode.LoopBC
 public import LeanVM.Guest.CoreMode.PairLoopC
 public import LeanVM.Guest.CoreMode.LoopPtr
 public import LeanVM.Guest.Mode.InvCert
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The core route for a loop helper
@@ -56,9 +57,7 @@ def fitBL (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Bool :=
     G.entry.contains 0 && G.entry.contains 1 && h.postP.all (hpAll G (na + nr) G.post) &&
     (h.postPR.all fun p ↦ (G.postP ++ G.postLP).any fun r ↦ monoS G (na + nr) false (rngM r.1) && prunIs r p) &&
     (h.retM.isEmpty && h.postQ.isEmpty) &&
-    G.pre.all (fun m ↦ (monoS G na true m && match monoC m with
-      | some c => cellIn c h.pre
-      | none => false) || hpIn G na true h.preP h.pre m) &&
+    presIn G na h.pre (hpIn G na true h.preP h.pre) h.pre G.pre &&
     G.preR.all (fun r ↦ (monoS G na true r.q && ((h.preR.any fun q ↦ rngIs r q) ||
       match monoC r.q, runPts ⟨[], 0⟩ r with
       | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ h.pre
@@ -110,7 +109,7 @@ structure FitBL (G : Mode.Sig) (h : HSig) (na nr : ℕ) : Prop where
 theorem FitBL.of_ok {G : Mode.Sig} {h : HSig} {na nr : ℕ} (hf : fitBL G h na nr = true) : FitBL G h na nr := by
   simp only [fitBL, Bool.and_eq_true] at hf
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, ⟨h7, h8⟩⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩ := hf
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, presIn_all _ _ (fun _ h ↦ h) h9, h10, h11, h12, h13⟩
 
 theorem fitBLpost_of {G : Mode.Sig} {h : HSig} {na nr : ℕ} (hf : fitBL G h na nr = true) :
     fitBLpost G h na nr = true := by
@@ -120,7 +119,7 @@ theorem fitBLpost_of {G : Mode.Sig} {h : HSig} {na nr : ℕ} (hf : fitBL G h na 
 
 /-- **A call's callee in a loop helper**: `fitBL`, or one naming ghosts (the function route's `fitB` at its pointer
 bases, `hpArgOk`) with `fitBL`'s guarantees. -/
-noncomputable def fitBLC (Cf : CFun) (G : Mode.Sig) (f : String) (na nr : ℕ) : Bool :=
+noncomputable def fitBLC (Cf : CFun) (G : Mode.Sig) (f : FnId) (na nr : ℕ) : Bool :=
   fitBL G (Cf.sigOf f) na nr || (fitB G (Cf.sigOf f) na nr && fitBLpost G (Cf.sigOf f) na nr && hpArgOk Cf G f)
 
 /-- **A call's `JUMP`**, `jumpCallOk` at `fitBLC`. -/
@@ -129,18 +128,19 @@ noncomputable def jumpCallOkL (Cf : CFun) : OffsetInstruction → Bool
     | some t => match getF Cf.X.ents t with
       | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) &&
         decide (t < 2 ^ 30) && !Cf.X.selfAt of && match Cf.frame.sigs.get t, getF Cf.X.sites of with
-        | some G, some s => decide (s.r < 2 ^ 30) && fitBLC Cf G f s.args.length s.rets.length
+        | some G, some s => decide (s.r < 2 ^ 30) &&
+            Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦ fitBLC Cf G f na nr
         | _, _ => false
       | none => true
     | none => true
   | _ => true
 
-theorem jumpCallOkL_spec {Cf : CFun} {oc od of t : ℕ} {f : String} (h : jumpCallOkL Cf (.jump oc od of) = true)
+theorem jumpCallOkL_spec {Cf : CFun} {oc od of t : ℕ} {f : FnId} (h : jumpCallOkL Cf (.jump oc od of) = true)
     (hpt : Cf.X.pcAt od = some t) (hent : getF Cf.X.ents t = some f) :
     ¬ (Cf.frame.entry ≤ t ∧ t < Cf.frame.entry + Cf.frame.len) ∧ t < 2 ^ 30 ∧ Cf.X.selfAt of = false ∧
       ∃ G s, Cf.frame.sigs.get t = some G ∧ getF Cf.X.sites of = some s ∧ s.r < 2 ^ 30 ∧
         fitBLC Cf G f s.args.length s.rets.length = true := by
-  simp only [jumpCallOkL, hpt, hent, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
+  simp only [jumpCallOkL, hpt, hent, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, Exec.natSeq_eq] at h
   obtain ⟨⟨⟨hout, ht⟩, hsf⟩, h⟩ := h
   refine ⟨fun ⟨h1, h2⟩ ↦ by simp [h1, h2] at hout, ht, hsf, ?_⟩
   split at h
@@ -153,7 +153,7 @@ theorem jumpCallOkL_spec {Cf : CFun} {oc od of t : ℕ} {f : String} (h : jumpCa
 noncomputable def callIfJ (Cf : CFun) (b : ℕ) : Bool :=
   match Cf.X.pcAt b with
   | some t => match getF Cf.X.ents t with
-    | some f => !(f == Cf.fn.name)
+    | some f => !(f == Cf.fn.id)
     | none => false
   | none => false
 
@@ -178,7 +178,7 @@ noncomputable def loopCodeC (Cf : CFun) (code : List OffsetInstruction) : Bool :
   | .jump oc' od' of' :: .jump oc od of :: pre =>
     Nat.beq od' 0 && Nat.beq of' 1 && !Cf.X.zeroAt oc' && Cf.X.nzAt oc' && !Cf.X.zeroAt oc && !Cf.X.nzAt oc &&
       !Cf.X.selfAt of && Cf.X.nextAt of && !Nat.beq od 0 && decide (Cf.X.pcAt od = some Cf.X.entry) &&
-      Cf.X.entOk Cf.X.entry Cf.fn.name &&
+      Cf.X.entOk Cf.X.entry Cf.fn.id &&
       pre.all (callJ Cf)
   | _ => false
 
@@ -195,9 +195,9 @@ noncomputable def loopShapeOk0 (Cf : CFun) : Bool :=
       | none => true) &&
     Cf.frame.sig.entry.contains 0 && Cf.frame.sig.entry.contains 1 &&
     decide (Cf.frame.entry + Cf.frame.len ≤ 2 ^ 30) && Mode.pcsIncr Cf.frame.hints &&
-    (stmtsOf Cf.fn.body).all fun s ↦ match s with
+    stmtsAll (fun s ↦ match s with
       | .callIf c _ _ => !Cf.X.nzAt (Cf.X.locAt c.idx)
-      | _ => true
+      | _ => true) Cf.fn.body
 
 /-- **`loopShapeOk0`'s conjuncts**, by name. -/
 structure LoopShape0 (Cf : CFun) : Prop where
@@ -215,7 +215,7 @@ structure LoopShape0 (Cf : CFun) : Prop where
   cif : ∀ c f args, Stmt.callIf c f args ∈ stmtsOf Cf.fn.body → Cf.X.nzAt (Cf.X.locAt c.idx) = false
 
 theorem LoopShape0.of_ok {Cf : CFun} (h : loopShapeOk0 Cf = true) : LoopShape0 Cf := by
-  simp only [loopShapeOk0, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true,
+  simp only [loopShapeOk0, stmtsAll_eq, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true,
     Option.isNone_iff_eq_none, List.contains_iff_mem] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩ := h
   refine ⟨h1, h2, h3, h4, h5, h6, fun o ho ↦ ?_, h8, h9, h10, h11, fun c f args hc ↦ by simpa using h12 _ hc⟩
@@ -290,29 +290,19 @@ def rdFree : Stmt → Bool
   | .atom (.rangeCheck ..) | .atom (.touch ..) | .atom (.frameAddr ..) => false
   | _ => true
 
-/-- A loop helper's heap check (`heapOkC`'s loop branch) states no guarantee at a word (`postQ`). -/
-theorem postQ_of_loop {pows : Exec.PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC pows sigOf f H = true) {G : Mode.Sig} {np : ℕ}
+/-- A loop helper's heap check (`HeapCSpec.loop`) states no guarantee at a word (`postQ`). -/
+theorem postQ_of_loop {pows : Exec.PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+    (hok : HeapCSpec pows sigOf f H) {G : Mode.Sig} {np : ℕ}
     (ht : ∃ hi ei, G.term = [(.ex (.fr 2) 0, hi)] ∧ H.sig.term = [(.val 0, ei)] ∧ parCell G np 2 = true ∧
       idxT G np hi = some ei) : H.sig.postQ = [] := by
   obtain ⟨-, ei, -, ht, -⟩ := ht
-  rcases heapOkC_cases hok with ⟨-, hok⟩ | ⟨hok, -⟩
-  swap
-  · rw [(splitOk_spec hok).2.2.2.1] at ht; cases ht
-  unfold heapOkC1 at hok
-  simp only [Bool.and_eq_true, Exec.Trie.seq_eq] at hok
-  obtain ⟨-, hc⟩ := hok
-  split at hc
-  · rw [ht] at hc
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at hc
-    exact hc.1.2
-  · cases hc
+  exact (hok.loop ei ht).2.2.2
 
 /-- A call whose callee guarantees no pointer cell, each of its pointer runs' runs among its runs. -/
 noncomputable def calleePtrOk (Cf : CFun) : Stmt → Bool
   | .call g _ _ => (Cf.sigOf g).postP.isEmpty && (Cf.sigOf g).postQ.isEmpty &&
       (Cf.sigOf g).postPR.all fun p ↦ runIn p.1 (Cf.sigOf g).postR
-  | .callIf _ g _ => g == Cf.fn.name || (Cf.sigOf g).postP.isEmpty && (Cf.sigOf g).postQ.isEmpty &&
+  | .callIf _ g _ => g == Cf.fn.id || (Cf.sigOf g).postP.isEmpty && (Cf.sigOf g).postQ.isEmpty &&
       (Cf.sigOf g).postPR.all fun p ↦ runIn p.1 (Cf.sigOf g).postR
   | _ => true
 
@@ -320,46 +310,49 @@ noncomputable def calleePtrOk (Cf : CFun) : Stmt → Bool
 cells excluded by `calleePtrOk`): the heap facts read the memory through no reader. -/
 noncomputable def noPtrL (Cf : CFun) : Bool :=
   Cf.H.sig.prePR.isEmpty && Cf.H.sig.postPR.isEmpty &&
-    (stmtsOf Cf.fn.body).all fun s ↦ match s with
+    stmtsAll (fun s ↦ match s with
       | .call g _ _ => (Cf.sigOf g).postPR.isEmpty
-      | .callIf _ g _ => g == Cf.fn.name || (Cf.sigOf g).postPR.isEmpty
-      | _ => true
+      | .callIf _ g _ => g == Cf.fn.id || (Cf.sigOf g).postPR.isEmpty
+      | _ => true) Cf.fn.body
 
 /-- **Each call of the body** (a conditional one of another function, not its tail `callIf`) checked by
 `callChk`. -/
 noncomputable def callsBL (Cf : CFun) : Bool :=
-  (stmtsOf Cf.fn.body).all fun s ↦ match s with
+  stmtsAll (fun s ↦ match s with
     | .call g args _ => callChk Cf g args
-    | .callIf _ g args => g == Cf.fn.name || callChk Cf g args
-    | _ => true
+    | .callIf _ g args => g == Cf.fn.id || callChk Cf g args
+    | _ => true) Cf.fn.body
 
 /-- A call statement of the body: a `call`, or a conditional call of another function. -/
-def CallSt (body : List Stmt) (nm : String) (f : String) (args rets : List V) : Prop :=
+def CallSt (body : List Stmt) (nm : FnId) (f : FnId) (args rets : List V) : Prop :=
   Stmt.call f args rets ∈ stmtsOf body ∨ (rets = [] ∧ (∃ c, Stmt.callIf c f args ∈ stmtsOf body) ∧ f ≠ nm)
 
-theorem callsBL_chk {Cf : CFun} (hcb : callsBL Cf = true) {f : String} {args rets : List V}
-    (hs : CallSt Cf.fn.body Cf.fn.name f args rets) : callChk Cf f args = true := by
+theorem callsBL_chk {Cf : CFun} (hcb : callsBL Cf = true) {f : FnId} {args rets : List V}
+    (hs : CallSt Cf.fn.body Cf.fn.id f args rets) : callChk Cf f args = true := by
+  rw [callsBL, stmtsAll_eq] at hcb
   rcases hs with hs | ⟨-, ⟨c, hs⟩, hne⟩
   · exact List.all_eq_true.mp hcb _ hs
   · have := List.all_eq_true.mp hcb _ hs
     simp only [Bool.or_eq_true, beq_iff_eq] at this
     exact this.resolve_left hne
 
-theorem cptr_of {Cf : CFun} (h : (stmtsOf Cf.fn.body).all (calleePtrOk Cf) = true) {f : String}
-    {args rets : List V} (hs : CallSt Cf.fn.body Cf.fn.name f args rets) :
+theorem cptr_of {Cf : CFun} (h : stmtsAll (calleePtrOk Cf) Cf.fn.body = true) {f : FnId}
+    {args rets : List V} (hs : CallSt Cf.fn.body Cf.fn.id f args rets) :
     ((Cf.sigOf f).postP.isEmpty && (Cf.sigOf f).postQ.isEmpty &&
       (Cf.sigOf f).postPR.all fun p ↦ runIn p.1 (Cf.sigOf f).postR) = true := by
+  rw [stmtsAll_eq] at h
   rcases hs with hs | ⟨-, ⟨c, hs⟩, hne⟩
   · exact List.all_eq_true.mp h _ hs
   · have := List.all_eq_true.mp h _ hs
     simp only [calleePtrOk, Bool.or_eq_true, beq_iff_eq] at this
     exact this.resolve_left hne
 
-theorem noPtrL_of {Cf : CFun} (h : ((stmtsOf Cf.fn.body).all fun s ↦ match s with
+theorem noPtrL_of {Cf : CFun} (h : stmtsAll (fun s ↦ match s with
       | .call g _ _ => (Cf.sigOf g).postPR.isEmpty
-      | .callIf _ g _ => g == Cf.fn.name || (Cf.sigOf g).postPR.isEmpty
-      | _ => true) = true) {f : String} {args rets : List V} (hs : CallSt Cf.fn.body Cf.fn.name f args rets) :
+      | .callIf _ g _ => g == Cf.fn.id || (Cf.sigOf g).postPR.isEmpty
+      | _ => true) Cf.fn.body = true) {f : FnId} {args rets : List V} (hs : CallSt Cf.fn.body Cf.fn.id f args rets) :
     (Cf.sigOf f).postPR.isEmpty = true := by
+  rw [stmtsAll_eq] at h
   rcases hs with hs | ⟨-, ⟨c, hs⟩, hne⟩
   · exact List.all_eq_true.mp h _ hs
   · have := List.all_eq_true.mp h _ hs
@@ -367,8 +360,8 @@ theorem noPtrL_of {Cf : CFun} (h : ((stmtsOf Cf.fn.body).all fun s ↦ match s w
     exact this.resolve_left hne
 
 /-- **A call's callee runs' bounds have exponents** (`callsBL`'s `idxPowC`). -/
-theorem callsBL_spec {Cf : CFun} (hcb : callsBL Cf = true) {f : String} {args rets : List V}
-    (hs : CallSt Cf.fn.body Cf.fn.name f args rets) :
+theorem callsBL_spec {Cf : CFun} (hcb : callsBL Cf = true) {f : FnId} {args rets : List V}
+    (hs : CallSt Cf.fn.body Cf.fn.id f args rets) :
     (∀ q ∈ (Cf.sigOf f).preR, (idxPowC Cf args q.lo && idxPowC Cf args q.hi) = true) ∧
     ∀ p ∈ (Cf.sigOf f).prePR,
       (idxPowC Cf args p.1.lo && idxPowC Cf args p.1.hi) = true := by
@@ -379,13 +372,13 @@ theorem callsBL_spec {Cf : CFun} (hcb : callsBL Cf = true) {f : String} {args re
 /-- **The tail call names its own ghosts**: each ghost monomial list the certificate gives a call of the function
 itself the own ghosts' (`ghostMs`). -/
 def tailG (Cf : CFun) : Bool :=
-  Cf.H.gargs.all fun p ↦ !(p.1 == Cf.fn.name) || decide (p.2.2 = ghostMs Cf.H.sig.ghosts)
+  Cf.H.gargs.all fun p ↦ !(p.1 == Cf.fn.id) || decide (p.2.2 = ghostMs Cf.H.sig.ghosts)
 
 /-- **The kernel's checks of a loop helper on the core route**, and its ties to its mode
 certificate `K`, as `CoreOk`'s: its calls' callees' heap signatures (`callsBL`), the frame walk's callee
 signatures the environment's. -/
 structure LoopOkC (K : Mode.Cert) (Cf : CFun) : Prop where
-  heap : heapOkC Cf.pows Cf.sigOf Cf.fn Cf.H = true
+  heap : HeapCSpec Cf.pows Cf.sigOf Cf.fn Cf.H
   body : loopBB Cf.fn = true
   /-- The frame walk's tables the `match`es' arms. -/
   tgt : tgtOk Cf K.code = true
@@ -393,8 +386,8 @@ structure LoopOkC (K : Mode.Cert) (Cf : CFun) : Prop where
   jtd : jtdOk Cf K.E K.code = true
   calls : callsBL Cf = true
   top : Cf.fn.body.all topOk = true
-  rdFree : ((stmtsOf Cf.fn.body).all rdFree || noPtrL Cf) = true
-  cptr : (stmtsOf Cf.fn.body).all (calleePtrOk Cf) = true
+  rdFree : (stmtsAll rdFree Cf.fn.body || noPtrL Cf) = true
+  cptr : stmtsAll (calleePtrOk Cf) Cf.fn.body = true
   ders : Cf.H.ders = []
   gw : Cf.H.sig.gw = []
   nofa : noFA Cf.fn.body = true
@@ -424,6 +417,11 @@ structure LoopOkC (K : Mode.Cert) (Cf : CFun) : Prop where
   /-- Its contract is its mode signature's, and its callees'. -/
   hc : Cf.hc = false
   hcs : Cf.hcs = []
+
+/-- **The pairing meets its interface** at the core route's positions. -/
+theorem LoopOkC.spec {K : Mode.Cert} {Cf : CFun} (h : LoopOkC K Cf) :
+    PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body K.code Cf.d (Cf.posAt K.code) :=
+  pairOk_spec h.pair
 
 /-! ## The code -/
 
@@ -467,7 +465,7 @@ theorem loopCodeC_spec {Cf : CFun} {code : List OffsetInstruction} (h : loopCode
     ∃ pre oc od of oc', code = pre ++ [.jump oc od of, .jump oc' 0 1] ∧ (∀ ins ∈ pre, callJ Cf ins = true) ∧
       Cf.X.zeroAt oc' = false ∧ Cf.X.nzAt oc' = true ∧ Cf.X.zeroAt oc = false ∧ Cf.X.nzAt oc = false ∧
       Cf.X.selfAt of = false ∧ Cf.X.nextAt of = true ∧ od ≠ 0 ∧ Cf.X.pcAt od = some Cf.X.entry ∧
-      Cf.X.entOk Cf.X.entry Cf.fn.name = true := by
+      Cf.X.entOk Cf.X.entry Cf.fn.id = true := by
   unfold loopCodeC at h
   split at h
   · rename_i oc' od' of' oc od of pre hrev
@@ -505,8 +503,8 @@ theorem loopCodeC_jump {Cf : CFun} {code pre : List OffsetInstruction} {oc od of
 
 /-! ## The body and its path -/
 
-theorem loopStmtB_of {nm : String} {pre : List Stmt} (hpre : ∀ s ∈ stmtsOf pre, isBS nm s = true) {c : V} {f : String}
-    {args : List V} : ∀ s ∈ stmtsOf (pre ++ [.callIf c f args, .ret []]), loopStmtC s = true := fun s hs ↦ by
+theorem loopStmtB_of {nm : FnId} {pre : List Stmt} (hpre : ∀ s ∈ stmtsOf pre, isBS nm s = true) {c : V} {f : FnId}
+    {args : List V} : ∀ s ∈ stmtsOf (pre ⧺ [.callIf c f args, .ret []]), loopStmtC s = true := fun s hs ↦ by
   rcases stmts_loopB hs with hs | rfl | rfl
   · have := hpre s hs
     cases s <;> simp_all [isBS, loopStmtC]
@@ -520,7 +518,7 @@ signature. -/
 theorem loopC_evM {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {σ : Val} (rd : Reader) {es : List Ev}
     {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) : ∀ e ∈ es, EvM Cf.sigOf rd σ e := fun e he ↦ by
   have hs := sigLP_of hok.sig
-  have hself : Cf.sigOf Cf.fn.name = Cf.H.sig := by simp [CFun.sigOf]
+  have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
   cases e with
   | call f args rets =>
     rcases loopB_callEv hok.body hw he with hmem | hmem | ⟨rfl, -⟩
@@ -545,9 +543,9 @@ theorem loopC_heap {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {σ : Val} {
     (hP : ParAt K.F.sig Cf.fn.params.length s (Cf.fn.params.map σ)) (hT : ∀ p ∈ K.F.sig.term, LTF s p.1 p.2) :
     ReadsOkC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es ∧ PostOkW Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es vs := by
   have hs := sigLP_of hok.sig
-  have hself : Cf.sigOf Cf.fn.name = Cf.H.sig := by simp [CFun.sigOf]
+  have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
   have hM : ∀ e ∈ es, EvM Cf.sigOf rd σ e := loopC_evM hok rd hw
-  obtain ⟨hr, hp, -⟩ := heapOkC_sound hok.pows hok.heap hself hw hh hM (termAt_entryFP hs hP hT)
+  obtain ⟨hr, hp, -⟩ := hok.heap.sound_all hok.pows hself hw hh hM (termAt_entryFP hs hP hT)
     hR (derOk_nil hok.ders rd σ) (gwOk_nil hok.gw rd σ)
   exact ⟨hr, postOkW_of (noFAW hok.nofa hw) hp⟩
 
@@ -566,11 +564,11 @@ theorem atom_holds_swap {rd rd' : Reader} {σ : Val} {a : Atom} (hf : rdFree (.a
 
 /-- **The path's events hold at a reader agreeing with the reference at the cells written at the tail
 call.** -/
-theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (_hok : LoopOkC K Cf) (hrf : (stmtsOf Cf.fn.body).all rdFree = true)
+theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (_hok : LoopOkC K Cf) (hrf : stmtsAll rdFree Cf.fn.body = true)
     {img : MemoryImage κ} {m : Mem} {rd : Reader}
     {σ0 : Val} {pre es evs : List Ev} {cs : List Atom} {c : V} {args : List V}
     (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds img.read σ0)
-    (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.name args [] :: cs.map Ev.atom)
+    (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.id args [] :: cs.map Ev.atom)
     (hWc : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK m x)
     (hcs : ∀ a ∈ cs, stopL a = false) (hsame : ∀ y, WrK m y → rd y = img.read y) :
     ∀ e ∈ pre ++ es, e.Holds rd σ0 := by
@@ -580,7 +578,7 @@ theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (_hok : LoopOkC K Cf) (hrf : (st
   have h := hh0 e he
   cases e with
   | atom a =>
-    refine atom_holds_swap (List.all_eq_true.mp hrf _ (hatoms a he)) (fun d p off ha ↦ ?_) h
+    refine atom_holds_swap (List.all_eq_true.mp (stmtsAll_eq _ _ ▸ hrf) _ (hatoms a he)) (fun d p off ha ↦ ?_) h
     subst ha
     have hin : Ev.atom (.load d p off) ∈ pre ++ evs := by
       rw [heq, ← List.append_assoc] at he
@@ -603,7 +601,7 @@ theorem holds_memRd {K : Mode.Cert} {Cf : CFun} (_hok : LoopOkC K Cf) (hrf : (st
 /-- **Written at another reader**: the cells the events write, read through a reader agreeing with `rd'`
 at the cells written in `m`, where the pointer runs' cells (preconditions' and callees' guarantees')
 are among the signatures' runs. -/
-theorem writtenC_swap {sigOf : String → HSig} {H : HCert} {rd rd' : Reader} {σ : Val} {ws0 : List E}
+theorem writtenC_swap {sigOf : FnId → HSig} {H : HCert} {rd rd' : Reader} {σ : Val} {ws0 : List E}
     {es : List Ev} {m : Mem} (hW : ∀ x, WrittenC sigOf H rd' σ ws0 es x → WrK m x)
     (hsame : ∀ y, WrK m y → rd y = rd' y) (hpre : H.sig.preP = []) (hpreIn : ∀ p ∈ H.sig.prePR, p.1 ∈ H.sig.preR)
     (hcalls : ∀ f a r, Ev.call f a r ∈ es → ((sigOf f).postP = [] ∧ (sigOf f).postQ = []) ∧
@@ -633,7 +631,7 @@ theorem writtenC_swap {sigOf : String → HSig} {H : HCert} {rd rd' : Reader} {�
 
 /-- **Written, through no reader**: with no pointer fact of the signature's or the calls' callees', the
 cells the events write are the same through any reader. -/
-theorem writtenC_rd {sigOf : String → HSig} {H : HCert} {rd rd' : Reader} {σ : Val} {ws0 : List E}
+theorem writtenC_rd {sigOf : FnId → HSig} {H : HCert} {rd rd' : Reader} {σ : Val} {ws0 : List E}
     {es : List Ev} (hpP : H.sig.preP = []) (hpPR : H.sig.prePR = [])
     (hc : ∀ f a r, Ev.call f a r ∈ es → (sigOf f).postP = [] ∧ (sigOf f).postPR = [] ∧ (sigOf f).postQ = []) {x : K}
     (h : WrittenC sigOf H rd σ ws0 es x) : WrittenC sigOf H rd' σ ws0 es x := by
@@ -654,7 +652,7 @@ theorem writtenC_rd {sigOf : String → HSig} {H : HCert} {rd rd' : Reader} {σ 
     | _ => cases hwe
 
 /-- `PostOkW` through no reader (`writtenC_rd`), no pointer guarantee of the signature's. -/
-theorem postOkW_rd {sigOf : String → HSig} {H : HCert} {rd rd' : Reader} {σ : Val} {ws0 : List E}
+theorem postOkW_rd {sigOf : FnId → HSig} {H : HCert} {rd rd' : Reader} {σ : Val} {ws0 : List E}
     {es : List Ev} {vs : List V} (hpP : H.sig.preP = []) (hpPR : H.sig.prePR = []) (hqP : H.sig.postP = [])
     (hqPR : H.sig.postPR = []) (hqQ : H.sig.postQ = [])
     (hc : ∀ f a r, Ev.call f a r ∈ es → (sigOf f).postP = [] ∧ (sigOf f).postPR = [] ∧ (sigOf f).postQ = [])
@@ -697,7 +695,7 @@ theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
     {s s1 s' : St} (hfp1 : s1.fp = s.fp) (hle : s.mem ≤ s'.mem) (hf' : Fine (refMem img) s')
     (hu' : s'.mem.used ≤ 2 ^ κ) {σ0 : Val} {pre es evs : List Ev} {cs : List Atom} {c : V} {args : List V}
     (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds img.read σ0)
-    (hR0 : ResF Cf.H σ0) (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.name args [] :: cs.map Ev.atom)
+    (hR0 : ResF Cf.H σ0) (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.id args [] :: cs.map Ev.atom)
     (hWc : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x)
     (hPN : ParAt K.F.sig Cf.fn.params.length (stOf s'.mem s'.fp) (args.map σ0))
     (hP0 : ParAt K.F.sig Cf.fn.params.length (stOf s.mem s.fp) (Cf.fn.params.map σ0))
@@ -706,7 +704,7 @@ theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
     Mode.BackM s'.mem K.F.sig s1.fp s'.fp := by
   intro m' hm' _ _ hR
   have hs := sigLP_of hok.sig
-  have hsigf : Cf.sigOf Cf.fn.name = Cf.H.sig := by simp [CFun.sigOf]
+  have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
   have hRdB := rdM_memRd m' img.read
   have hRimg : RdM img.read s'.mem := rdM_img hκ hf'.agree hu'
   have hWimg : RdW img.read s'.mem := rdW_img hκ hf'.agree
@@ -777,7 +775,7 @@ theorem parAt_app {G : Mode.Sig} {np : ℕ} {s : St} {ws gs : List E} (h : ParAt
 
 theorem loopC_params {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) :
     Cf.fn.params = (List.range Cf.fn.params.length).map V.n :=
-  heapOkC_params hok.heap
+  hok.heap.params
 
 /-- **The caller's linked cells at the next iteration**: its header names the same caller's frame, each linked slot
 the same word. -/
@@ -790,9 +788,9 @@ theorem glF_next {img : MemoryImage κ} {gl : List (ℕ × ℕ × ℕ)} {fp fp' 
 
 /-- **The tail call's ghost words are the own ghosts'** (`tailG`), as many as the function has. -/
 theorem gargsW_tail {Cf : CFun} (hg : tailG Cf = true) {σ : Val} {args : List V}
-    (hn : (gargsOf Cf.H.gargs Cf.fn.name args).length = Cf.H.sig.ghosts) :
-    gargsW Cf.H σ Cf.fn.name args = ownG Cf.H.sig σ := by
-  have hms : gargsOf Cf.H.gargs Cf.fn.name args = ghostMs Cf.H.sig.ghosts := by
+    (hn : (gargsOf Cf.H.gargs Cf.fn.id args).length = Cf.H.sig.ghosts) :
+    gargsW Cf.H σ Cf.fn.id args = ownG Cf.H.sig σ := by
+  have hms : gargsOf Cf.H.gargs Cf.fn.id args = ghostMs Cf.H.sig.ghosts := by
     unfold gargsOf at hn ⊢
     split
     · rename_i p hp
@@ -824,7 +822,7 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
     {σ0 : Val} {pre es evs : List Ev} {cs : List Atom} {c : V} {args : List V}
     (hb : walk σ0 Cf.fn.body = .ret (pre ++ es) []) (hh0 : ∀ e ∈ pre ++ es, e.Holds img.read σ0)
     (hR0 : ResF Cf.H σ0) (hgl0 : GlF img Cf.gl s.fp (Cf.fn.params.map σ0 ++ ownG Cf.H.sig σ0))
-    (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.name args [] :: cs.map Ev.atom)
+    (heq : es = evs ++ Ev.inK c :: Ev.call Cf.fn.id args [] :: cs.map Ev.atom)
     (hrw0 : ReadsOkC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ es))
     (hWc : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ evs) x → WrK s'.mem x)
     (hnargs : ∀ k (hk : k < args.length), Rd img (s.fp + S) (2 + k) = some (σ0 args[k]))
@@ -846,7 +844,7 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
       have hba : b < args.length := by rw [hargs]; exact hb'
       rw [hfpS, slotW_get (by simpa using hba)]
       simpa using hnargs b hba
-  have hsigf : Cf.sigOf Cf.fn.name = Cf.H.sig := by simp [CFun.sigOf]
+  have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
   have hb0 : s.fp < 2 ^ 28 := by unfold maxCells at hfp0; omega
   refine ⟨hpc', hwN, fun o ho ↦ ?_, back_nextC hok hκ hfp1 hle hf' hu' hb hh0 hR0 heq hWc hPN hP0 hT hX hcs, ?_⟩
   · -- the header copied
@@ -858,12 +856,12 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
     · exact hdr_copy hκ hf'.agree hr1 (hwo 1 (hok.fsig ▸ hent1)) (hwN 1 (hok.fsig ▸ hent1)) (by omega)
         (by rw [hfpS]; omega)
   · -- the next iteration's entry facts: the tail call's preconditions
-    have hreq := hrw0 (pre ++ evs ++ [Ev.inK c]) (.call Cf.fn.name args []) (cs.map Ev.atom)
+    have hreq := hrw0 (pre ++ evs ++ [Ev.inK c]) (.call Cf.fn.id args []) (cs.map Ev.atom)
       (by rw [heq]; simp)
     have hreq := callReq_pre hok.ders hreq
     have hreqS := hreq.2.1
     have hreqP := hreq.2.2
-    have hga : gargsW Cf.H σ0 Cf.fn.name args = ownG Cf.H.sig σ0 :=
+    have hga : gargsW Cf.H σ0 Cf.fn.id args = ownG Cf.H.sig σ0 :=
       gargsW_tail hok.gtail (by rw [hreq.1, hsigf])
     rw [hsigf, hga] at hreqS hreqP
     have hw1 : s'.mem.written (s'.fp + 1) = true := hwN 1 (hok.fsig ▸ hent1)
@@ -951,7 +949,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
   obtain ⟨pre0, c0, args0, hbody, hargs0, hpre0⟩ := loopBB_spec hok.body
   have hst : ∀ s ∈ stmtsOf Cf.fn.body, loopStmtC s = true := by rw [hbody]; exact loopStmtB_of hpre0
   obtain ⟨henv, harm, hacc⟩ := hok.frame
-  have hpar := heapOkC_params hok.heap
+  have hpar := hok.heap.params
   set np := Cf.fn.params.length with hnp
   have hws0 : ∀ {fp : ℕ} {σ : Val}, HonF img Cf fp σ →
       ∀ b < np, Rd img fp (2 + b) = some (slotW (Cf.fn.params.map σ) b) := by
@@ -975,9 +973,9 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
   obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, -, hW⟩ := hheap σ0 hσ0
   -- the call's pairing: a `call` on a nonzero constant, or a conditional call (`callIfJ`), entered
   obtain ⟨f, args, rets, st, t, o, pos', hcS, hsite, hpt, hentF, hfo, hat', as, hpairs, hkC⟩ :
-      ∃ f args rets st t o pos', CallSt Cf.fn.body Cf.fn.name f args rets ∧ Cf.X.siteAt of args rets = some st ∧
+      ∃ f args rets st t o pos', CallSt Cf.fn.body Cf.fn.id f args rets ∧ Cf.X.siteAt of args rets = some st ∧
         Cf.X.pcAt od = some t ∧ Cf.X.entOk t f = true ∧ Cf.X.fwdOff i st.r = some o ∧
-        pairAt Cf.P Cf.fn.body K.code Cf.d o = some pos' ∧ ∃ as : List Atom,
+        Cf.posAt K.code o = some pos' ∧ ∃ as : List Atom,
         List.Forall₂ (Pairs Cf.X) (as.filter flowAtom)
           (((Cf.d.2.2.lookup (Cf.X.entry + i)).getD []).filter isaFlowHint) ∧
         ∀ {σ : Val} {pre es : List Ev} {vs : List V} {rd : Reader}, HonF img Cf s.fp σ →
@@ -991,11 +989,11 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
               ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x := by
     rcases hkind with hnz | ⟨hnx, hdn, hcj'⟩
     · obtain ⟨f, args, rets, st, t, o, pos', hcS, hsite, hpt, hentF, hfo, hat', as, hpairs, hkC⟩ :=
-        pair_callLC hok.pair hpos hci hz hnz hfw hr01 hsh.main hsf' hst hsh.cif
+        pair_callLC hok.spec hpos hci hz hnz hfw hr01 hsh.main hsf' hst hsh.cif
       exact ⟨f, args, rets, st, t, o, pos', Or.inl hcS, hsite, hpt, hentF, hfo, hat', as, hpairs,
         fun _ _ hwp' hrw ↦ hkC hwp' hrw⟩
     -- a conditional call: its target another function's entry
-    obtain ⟨t0, ht0, hf0⟩ : ∃ t0, Cf.X.pcAt od = some t0 ∧ getF Cf.X.ents t0 ≠ some Cf.fn.name := by
+    obtain ⟨t0, ht0, hf0⟩ : ∃ t0, Cf.X.pcAt od = some t0 ∧ getF Cf.X.ents t0 ≠ some Cf.fn.id := by
       unfold callIfJ at hcj'
       split at hcj'
       · rename_i t0 ht0
@@ -1006,8 +1004,8 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
     have hd : ∀ s, getF Cf.X.sites of = some s → s.tgt ≠ od := fun s hs he ↦ by
       simp [dspNo, hs, he, ht0] at hdn
     obtain ⟨f, args, rets, st, t, o, pos', hsite, hpt, hentF, hfo, hat', as, hpairs, hkA⟩ :=
-      pair_callAny hok.pair hpos hci hz hfw hr01 hsf' (fun _ _ _ _ ↦ hnx) hd
-    have hfn : f ≠ Cf.fn.name := fun h ↦ by
+      pair_callAny hok.spec hpos hci hz hfw hr01 hsf' (fun _ _ _ _ ↦ hnx) hd
+    have hfn : f ≠ Cf.fn.id := fun h ↦ by
       rw [ht0, Option.some.injEq] at hpt
       subst hpt
       exact hf0 (h ▸ entOk_spec hentF)
@@ -1279,7 +1277,6 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
     FrameSpec C (refMem img) Y Ct K (CoreAt img Cf K.code) := by
   obtain ⟨pre0, c0, args0, hbody, hargs, hpre0⟩ := loopBB_spec hok.body
   have hst : ∀ s ∈ stmtsOf Cf.fn.body, loopStmtC s = true := by rw [hbody]; exact loopStmtB_of hpre0
-  have hctrl : ∀ s ∈ stmtsOf Cf.fn.body, ctrlOk s = true := fun s _ ↦ by cases s <;> rfl
   have hnd : ∀ x fs a r, Stmt.dispatch x fs a r ∉ stmtsOf Cf.fn.body := fun _ _ _ _ ↦ loopBB_noDsp hok.body
   have hdspB : (stmtsOf Cf.fn.body).all (dspB Cf) = true := List.all_eq_true.mpr fun s hs ↦ by
     cases s with
@@ -1294,7 +1291,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
   have hent' : ∀ x ∈ K.F.sig.entry, x + 1 < 2 ^ Exec.envDepth := hok.fsig ▸ hsh.ent
   have hso : ∀ o, K.F.sig.self = some o → o + 1 < 2 ^ Exec.envDepth ∧ o < 2 ^ 28 := fun o ho ↦
     hsh.self o (hok.fsig ▸ ho)
-  have hpar := heapOkC_params hok.heap
+  have hpar := hok.heap.params
   set np := Cf.fn.params.length with hnp
   have hws0 : ∀ {fp : ℕ} {σ : Val}, HonF img Cf fp σ →
       ∀ b < np, Rd img fp (2 + b) = some (slotW (Cf.fn.params.map σ) b) := by
@@ -1313,9 +1310,9 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
       fun o hso' ↦ ?_⟩), fun o ho ↦ hw o (hok.fsig ▸ ho), fun σ hσ ↦ ?_⟩
     · rw [hok.fsig] at hso'
       obtain ⟨hwo, hgo⟩ := hself o hso'
-      exact ⟨hwo, rd_of_get hκ hs0.agree hgo (Mode.ofK_gpow_ne_zero _)⟩
+      exact ⟨hwo, rdE_of_get hκ hs0.agree hgo (Mode.ofK_gpow_ne_zero _)⟩
     obtain ⟨es, vs, -, hwk, -⟩ := hσ.path
-    refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, pairAt_zero hok.pair, by simpa using hwk, hwk,
+    refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, hok.spec.zero, by simpa using hwk, hwk,
       by simpa using hσ.holds _ _ hwk, by simp,
       fun y hy ↦ ?_⟩
     have hP := parAt_of (G := K.F.sig) hκ hs0.agree hs0.fp hw (hws0 hσ)
@@ -1357,7 +1354,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
         exact h
     have hselfs : ∀ {σ : Val}, HonF img Cf s.fp σ → ∀ {pre es : List Ev} {vs : List V},
         walk σ Cf.fn.body = .ret (pre ++ es) vs →
-        ∃ E, pre ++ es = E ++ [.inK c0, if σ c0 = 0 then .skip Cf.fn.name args0 else .call Cf.fn.name args0 []] ∧
+        ∃ E, pre ++ es = E ++ [.inK c0, if σ c0 = 0 then .skip Cf.fn.id args0 else .call Cf.fn.id args0 []] ∧
           vs = [] := by
       intro σ _ pre es vs hb
       rw [hbody] at hb
@@ -1377,12 +1374,12 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
         by_cases hj : jtd Cf.X a o c = true
         · have hsm := hok.small i hi
           rw [hci] at hsm
-          exact core_jtd hκ hok.pair hctrl hok.jtd (.inl hnd) (by rw [List.getElem?_eq_getElem hi, hci]) hj hsm.1
+          exact core_jtd hκ hok.spec hok.jtd (.inl hnd) (by rw [List.getElem?_eq_getElem hi, hci]) hj hsm.1
             henvK hm hσ0 hpos hb hwp
         replace hj := Bool.eq_false_iff.mpr hj
         have hsm := hok.small i hi
         rw [hci] at hsm
-        exact heapRd_pair hκ hok.pair hpos (by rw [List.getElem?_eq_getElem hi, hci]) (by rw [← has_hasP]; exact hOi)
+        exact heapRd_pair hκ hok.spec hpos (by rw [List.getElem?_eq_getElem hi, hci]) (by rw [← has_hasP]; exact hOi)
           hj hsm.1 hσ0 hb hwp (hrwOf σ0 pre es vs rd hσ0 hb hh0) hW (hhd i) hs0 hm e1
       generalize hci : K.code[i] = ins
       cases ins with
@@ -1394,7 +1391,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
       | _ => trivial
     · -- a table jump's target, one of its arms
       obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, -, -, -⟩ := hheap σ0 hσ0
-      exact core_tgt hok.pair hctrl hok.tgt hdspB hσ0 hpos hb hwp
+      exact core_tgt hok.spec hok.tgt hdspB hσ0 hpos hb hwp
     · -- falling through
       intro s1 s' e1 hm hmo e' hpc' hfp' hf' hle' hat' hstw hc0
       have hle : s.mem ≤ s'.mem := Mem.le_trans hm.le hle'
@@ -1414,14 +1411,14 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
       · obtain ⟨oc, od, of, hci⟩ := hj
         have e1' : ((Cf.d.2.2.lookup (Cf.X.entry + i)).getD []).foldlM (Prover.Exec.runHint C) s = .ok s1 := by
           rw [hhd i]; exact e1
-        obtain ⟨pos', hpos', evs, es', rfl, hwp', -, hWr⟩ := core_jfall hκ hok.pair hctrl hci (hsm oc od of hci).1 e1'
+        obtain ⟨pos', hpos', evs, es', rfl, hwp', -, hWr⟩ := core_jfall hκ hok.spec hci (hsm oc od of hci).1 e1'
           hs0 hm (hc0 oc od of hci) hσ hpos hb hwp (hrwOf σ pre _ vs rd hσ hb hh0) hW
         exact ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
           by rw [List.append_assoc]; exact hh0, loopC_evM_pre hok _ (by rw [List.append_assoc]; exact hb),
           fun y hy ↦ (hWr y hy).mono hle'⟩
       have hnj : ∀ oc od of, K.code[i]? ≠ some (.jump oc od of) := fun oc od of h ↦ hj ⟨oc, od, of, h⟩
       obtain ⟨pos', hpos', as, hpairs, hfallP⟩ := pair_fallC (sigOf := Cf.sigOf) (rd := rd)
-        (ws0 := Cf.fn.params.map σ) hok.pair hpos hnj
+        (ws0 := Cf.fn.params.map σ) hok.spec hpos hnj
       obtain ⟨evs, es', rfl, hwp', -, hWr⟩ := hfallP hwp (hrwOf σ pre _ vs rd hσ hb hh0)
       refine ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
         by rw [List.append_assoc]; exact hh0, loopC_evM_pre hok _ (by rw [List.append_assoc]; exact hb),
@@ -1461,10 +1458,10 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           simp only [hsh.main, Bool.false_eq_true, ↓reduceIte] at h
           exact hof1 h.2
         obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, -, hW⟩ := hheap σ0 hσ0
-        rcases core_jtaken hκ hok.pair hctrl hlenX hci hcj' hsfc hdn soc sod e1' hs0 hm hv hv0 h0 hpcs' hσ0 hpos hb hwp
+        rcases core_jtaken hκ hok.spec hlenX hci hcj' hsfc hdn soc sod e1' hs0 hm hv hv0 h0 hpcs' hσ0 hpos hb hwp
           (hrwOf σ0 pre es vs rd hσ0 hb hh0) hW with ⟨hif, -⟩ | ⟨-, o, pos0, hpco, hio, hpos0, -⟩
         · exact absurd hif (hnoret (σ := σ0))
-        have hol := pairAt_lt hok.pair hpos0
+        have hol := hok.spec.lt hpos0
         cases hjo with
         | «local» t hnr hfp' hpc' hat' =>
           have hto : t = o := by rw [hok.fentry, ← hok.xentry] at hpc'; omega
@@ -1474,7 +1471,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
               fun o ho ↦ by rw [hfp', hm.fp]; exact written_mono hle (hentw o ho), fun σ hσ ↦ ?_⟩))
           rw [hfp', hm.fp] at hσ
           obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, -, hW⟩ := hheap σ hσ
-          rcases core_jtaken hκ hok.pair hctrl hlenX hci hcj' hsfc hdn soc sod e1' hs0 hm hv hv0 h0 hpcs' hσ hpos hb
+          rcases core_jtaken hκ hok.spec hlenX hci hcj' hsfc hdn soc sod e1' hs0 hm hv hv0 h0 hpcs' hσ hpos hb
             hwp (hrwOf σ pre es vs rd hσ hb hh0) hW with ⟨hif, -⟩ |
               ⟨-, o', pos', hpco', -, hpos', evs, es', rfl, hwp', -, hWr⟩
           · exact absurd hif (hnoret (σ := σ))
@@ -1510,7 +1507,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           rw [Mode.postAt_none hCt.1]
           obtain ⟨pos, pre, es, vs, rd, rfl, hpos, hb, hwp, hh0, -, hW⟩ := hheap σ0 hσ0
           obtain ⟨hreads, hposts⟩ := loopC_heap hok hb hh0 (hσ0.res hxw) (hPs hσ0) hT
-          obtain ⟨as, hpairs, hpr⟩ := pair_retL hok.pair hpos hci hrz hsh.self1 hsh.pc0 hst hwp (readsAt_of_C hreads)
+          obtain ⟨as, hpairs, hpr⟩ := pair_retL hok.spec hpos hci hrz hsh.self1 hsh.pc0 hst hwp (readsAt_of_C hreads)
           rw [hhd i] at hpairs
           have W1 : ∀ x, WrittenC Cf.sigOf Cf.H img.read σ0 (Cf.fn.params.map σ0) (pre ++ es) x → WrK s1.mem x := by
             intro x hx
@@ -1533,12 +1530,12 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
       · -- the tail call
         obtain ⟨pos, pre, es, vs, rd, rfl, hpos, hb, hwp, hh0, -, hW⟩ := hheap σ0 hσ0
         obtain ⟨c, f, args, pos', hcm, hloc, ⟨t0, ht0, hentT⟩, -, hrn, as, hpairs, hsplit⟩ :=
-          pair_tailL hok.pair hpos hci htz htnz htsf htnx htod hst
+          pair_tailL hok.spec hpos hci htz htnz htsf htnx htod hst
         have hrw0 := hrwOf σ0 pre es vs img.read hσ0 hb hh0
         have hrw0C := (loopC_heap hok hb hh0 (hσ0.res hxw) (hPs hσ0) hT).1
         obtain ⟨evs, cs, es', heq, hwp', hcs, -, -, hW'⟩ := hsplit hwp hrw0
         -- the tail `JUMP` enters the loop's own entry, which names it
-        have hfn : f = Cf.fn.name := by
+        have hfn : f = Cf.fn.id := by
           rw [htpc, Option.some.injEq] at ht0
           subst ht0
           have := entOk_spec hentT
@@ -1563,7 +1560,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
           exact hwp'.1.symm
         subst hes'
         -- the next frame, of the honest tree
-        have hcl0 : (calls (pre ++ es))[(calls E0).length]? = some ⟨Cf.fn.name, args, [], true⟩ ∧
+        have hcl0 : (calls (pre ++ es))[(calls E0).length]? = some ⟨Cf.fn.id, args, [], true⟩ ∧
             (calls E0).length + 1 = (calls (pre ++ es)).length := by
           rw [hpe]
           simp [calls, List.filterMap_append, List.filterMap_cons, Ev.call?]

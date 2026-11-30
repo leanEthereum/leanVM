@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Merkle.Meaning
-public import LeanVM.Guest.B1.Whir.TableMem
 public import LeanVM.Guest.B1.Whir.OqKey
 public import LeanVM.Guest.B1.Whir.TableKeys
 public import LeanVM.Guest.B1.Whir.DataSpec
@@ -34,7 +33,6 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open scoped TableMem
 
 @[expose] public section
 
@@ -154,11 +152,9 @@ def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv
   lv'.foldsOff = lv.foldsOff + lv.folds ∧ QshOk c lvl lv 0 ∧
   lv.queries / (1 + if lvl = 0 then 1 else 0) < ordG ∧ lv.queries / (1 + lvBase lvl) < u128Bound ∧
   -- the callees' names
-  (2 + lv.folds, 1) ∈ omDeployed ∧
-  omName (2 + lv.folds, 1) = "opening_message__L" ++ natStr (2 + lv.folds) ++ "_L1" ∧
-  lv.logCols ∈ spfDeployed ∧ spfName lv.logCols = "squeeze_point_from__L" ++ natStr lv.logCols ∧
+  (2 + lv.folds, 1) ∈ omDeployed ∧ lv.logCols ∈ spfDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
-  ("verify_merkle_cap__L" ++ natStr lv.capDepth, lv.capDepth) ∈ merkleCapNames ∧ LrOk lv ∧
+  (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames ∧ LrOk lv ∧
   -- the finish's
   lv.prefixLen + c.yrLog = lv.logCols ∧ lv.resFoldOff = lv.foldsOff + lv.folds ∧
   lv.foldsOff + lv.folds ≤ c.nFolds ∧ c.nFolds - (lv.foldsOff + lv.folds) + c.yrLog = lv.logCols ∧
@@ -186,9 +182,8 @@ def FinOkF (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) : Prop 
   c.yrLog < 64 ∧ c.yrLen + lv.folds ≤ 2 ^ (c.yrLog + 1) ∧ lv.logCols = c.yrLog ∧
   -- the callees' names
   (c.yrLen + lv.folds, 1) ∈ omDeployed ∧
-  omName (c.yrLen + lv.folds, 1) = "opening_message__L" ++ natStr (c.yrLen + lv.folds) ++ "_L1" ∧
   LpOk lv ∧ LqOk c lvl lv ∧
-  ("verify_merkle_cap__L" ++ natStr lv.capDepth, lv.capDepth) ∈ merkleCapNames
+  (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames
 
 instance (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) :
     Decidable (FinOkF c logN lvl lv level) := by
@@ -211,7 +206,7 @@ def CandOk (m ri μ r : ℕ) (cfg : List Whir.Level) : Prop :=
     2 ≤ c.levels.length ∧ c.yrLevel = c.levels.length - 1 ∧ 1 ≤ c.yrLog ∧ 2 ^ c.yrLog = c.yrLen ∧
     lvsFolds c.levels = c.nFolds ∧ (c.levels.headD default).folds ≤ c.nFolds ∧
     c.nFolds + c.yrLog ≤ pointCap ∧
-    ("fold_final_msg__L" ++ natStr c.yrLog, c.yrLog) ∈ foldFinalMsgNames ∧
+    (foldFinalMsgName c.yrLog, c.yrLog) ∈ foldFinalMsgNames ∧
     c.levels.length ≤ 64 ∧ levelsB c μ 0 c.levels cfg = true
 
 instance (m ri μ r : ℕ) (cfg : List Whir.Level) : Decidable (CandOk m ri μ r cfg) := by

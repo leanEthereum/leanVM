@@ -38,12 +38,12 @@ theorem one_add_gen_ne_iff {m : ℕ} (hm : m < ordG) : (1 + gen ^ m ≠ 0) ↔ m
     fun h => one_add_gen_pow_ne_zero (by omega) hm⟩
 
 /-- `da_verify`'s calls. -/
-def dvCallsS : List (Option V × String × List V × List V) :=
-  [(none, "da_padding", [.n (val% «da_verify» "n_blob_g")], [.n (val% «da_verify» "gap_g")]),
-    (none, "da_vector", [.n (val% «da_verify» "z")], [.n (val% «da_verify» "zs"), .n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "offsets")]),
-    (none, "da_weights", [.n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "zs"), .n (val% «da_verify» "offsets")], [.n (val% «da_verify» "weights")]),
-    (some (.n (val% «da_verify» "s6#1")), name% «da_verify_loop0», [.n (val% «da_verify» "s6#2"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")], []),
-    (none, "da_pad", [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")], []),
+def dvCallsS : List (Option V × FnId × List V × List V) :=
+  [(none, fn_idx% «da_padding», [.n (val% «da_verify» "n_blob_g")], [.n (val% «da_verify» "gap_g")]),
+    (none, fn_idx% «da_vector», [.n (val% «da_verify» "z")], [.n (val% «da_verify» "zs"), .n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "offsets")]),
+    (none, fn_idx% «da_weights», [.n (val% «da_verify» "top_leaves"), .n (val% «da_verify» "cell_factors"), .n (val% «da_verify» "zs"), .n (val% «da_verify» "offsets")], [.n (val% «da_verify» "weights")]),
+    (some (.n (val% «da_verify» "s6#1")), fn_idx% «da_verify_loop0», [.n (val% «da_verify» "s6#2"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")], []),
+    (none, fn_idx% «da_pad», [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")], []),
     (none, dlTop, [.n (val% «da_verify» "roots")], [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1")])]
 
 theorem dv_callsSF (σ : Val) : dvP.filterMap (Stmt.callSF σ) = dvCallsS := rfl
@@ -56,7 +56,7 @@ def padQ (d : ℕ) (σ : Val) : Prop := σ (.n (val% «da_pad» "gap_g")) = gen 
 
 /-- **`da_pad`'s honest shape** at the gap `g^d`. -/
 def padNH (d : ℕ) : Tree → Prop :=
-  NodeHonest coreProgram "da_pad" (padQ d) (flatCalls dpadBody.dropLast) (fun _ => []) [fun _ => True]
+  NodeHonest coreProgram fn_idx% «da_pad» (padQ d) (flatCalls dpadBody.dropLast) (fun _ => []) [fun _ => True]
 
 /-- **`da_verify`'s honest valuation**: its counts, the blob loop's guard and start. -/
 def dvQ (r L : ℕ) (σ : Val) : Prop :=
@@ -68,7 +68,7 @@ def dvTs (r L : ℕ) : List (Tree → Prop) :=
 
 /-- **`da_verify`'s honest shape** on `r` blobs padded to `2^L`. -/
 def dvNH (r L : ℕ) : Tree → Prop :=
-  NodeHonest coreProgram "da_verify" (dvQ r L) (flatCalls dvP) (fun _ => dvSizes r L) (dvTs r L)
+  NodeHonest coreProgram fn_idx% «da_verify» (dvQ r L) (flatCalls dvP) (fun _ => dvSizes r L) (dvTs r L)
 
 end
 end LeanVM.Guest.B1.Da

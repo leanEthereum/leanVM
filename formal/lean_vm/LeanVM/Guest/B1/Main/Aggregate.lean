@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.Aggregate
 
-  `aggregate_claims`' soundness: its core IR writes the batching (`Node.batch`) of the children
+  `aggregate_claims`' soundness: its core IR writes the batching (`Batch.batch`) of the children
   whose words the memory holds.
 -/
 
@@ -25,7 +25,7 @@ children whose words the memory holds (`MeaningAggregateClaimsW`), from `batch_s
 `n_children_g = g^m`, the hints are the nonce `bc_sumcheck_msgs[0]`, the rounds after it and
 `bc_star_hint` (`aggHints`), and the claim written at `defer_stmt` is the sumcheck's point and
 the hint. For `m` children whose words the memory holds (`ChildWordsAt`), `batch_fs` reads
-`Node.batch` on the carried sponge:
+`Batch.batch` on the carried sponge:
 
 * the absorbing rows (`aggregate_claims_loop0`, `l25_step`) carry the sponge after the count and the
   first `c` children's words (`absorb_rows`);
@@ -95,8 +95,8 @@ theorem childCells_eq (cc : ChildClaims) (h1 : cc.freshClaim.bytecodePoint.lengt
     (h2 : cc.carriedClaim.bytecodePoint.length = 23) :
     Batch.childCells cc = cc.words ++ [0, 0] := by
   have hl : cc.words.length = 50 := by
-    simp [ChildClaims.words, DeferredBytecodeClaim.cells, h1, h2]
-  rw [Batch.childCells, padToRate, hl]
+    simp [ChildClaims.words, digestCells, BytecodeClaim.cells, h1, h2]
+  rw [Batch.childCells, Batch.padToRate, hl]
   rfl
 
 /-- **A child's words, as the absorbing loop reads them.** -/
@@ -113,53 +113,53 @@ theorem kid_words {cpi cfresh ccarried : E} {c : ℕ} {cc : ChildClaims}
   have b23 : bytecodeVars = 23 := rfl
   rw [b23] at h1 h2
   rw [e24]
-  have hfl : (DeferredBytecodeClaim.cells cc.freshClaim).length = 24 := by simp [DeferredBytecodeClaim.cells, h1]
-  have hcl : cc.carriedClaim.cells.length = 24 := by simp [DeferredBytecodeClaim.cells, h2]
+  have hfl : (BytecodeClaim.cells cc.freshClaim).length = 24 := by simp [BytecodeClaim.cells, h1]
+  have hcl : cc.carriedClaim.cells.length = 24 := by simp [BytecodeClaim.cells, h2]
   have pf := (readsAt_append.mp (show ReadsAt rd _ (cc.freshClaim.bytecodePoint ++
     [cc.freshClaim.bytecodeValue]) from hf)).1
   have pc := (readsAt_append.mp (show ReadsAt rd _ (cc.carriedClaim.bytecodePoint ++
     [cc.carriedClaim.bytecodeValue]) from hc)).1
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [memAt_of_reads hf (by omega)]
-    simp [DeferredBytecodeClaim.cells, List.getD_eq_getElem?_getD, h1]
+    simp [BytecodeClaim.cells, List.getD_eq_getElem?_getD, h1]
   · rw [memAt_of_reads hc (by omega)]
-    simp [DeferredBytecodeClaim.cells, List.getD_eq_getElem?_getD, h2]
+    simp [BytecodeClaim.cells, List.getD_eq_getElem?_getD, h2]
   · rw [readsAt_memRun pf, h1]
   · rw [readsAt_memRun pc, h2]
   · rw [childCells_eq cc h1 h2]
     have hwl : (cc.words ++ [0, 0]).length = 52 := by
-      simp [ChildClaims.words, DeferredBytecodeClaim.cells, h1, h2]
+      simp [ChildClaims.words, digestCells, BytecodeClaim.cells, h1, h2]
     refine list_eq_of_getD (n := 52) (by simp [l25Words]) hwl fun w hw => ?_
     have lhs : (l25Words rd cpi cfresh ccarried (gen ^ c)).getD w 0 =
         l25Word rd cpi cfresh ccarried (gen ^ c) w := by
       simp [l25Words, List.getD_eq_getElem?_getD, hw]
-    rw [lhs, l25Word, ChildClaims.words, e2, e24]
+    rw [lhs, l25Word, ChildClaims.words, digestCells, e2, e24]
     generalize hA2 : ([(digestHalves cc.publicInput).1, (digestHalves cc.publicInput).2] :
       List E) = A2
     have hA : A2.length = 2 := by rw [← hA2]; rfl
-    have hAF : (A2 ++ DeferredBytecodeClaim.cells cc.freshClaim).length = 26 := by simp [hA, hfl]
-    have hAFC : (A2 ++ DeferredBytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells).length = 50 := by
+    have hAF : (A2 ++ BytecodeClaim.cells cc.freshClaim).length = 26 := by simp [hA, hfl]
+    have hAFC : (A2 ++ BytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells).length = 50 := by
       simp [hA, hfl, hcl]
     by_cases ha : w < 50
-    · rw [List.getD_append (A2 ++ DeferredBytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells) [0, 0] 0 w
+    · rw [List.getD_append (A2 ++ BytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells) [0, 0] 0 w
         (by rw [hAFC]; exact ha)]
       by_cases hb : w < 26
-      · rw [List.getD_append (A2 ++ DeferredBytecodeClaim.cells cc.freshClaim) cc.carriedClaim.cells 0 w
+      · rw [List.getD_append (A2 ++ BytecodeClaim.cells cc.freshClaim) cc.carriedClaim.cells 0 w
           (by rw [hAF]; exact hb)]
         by_cases hc2 : w < 2
-        · rw [ite_pos' hc2, List.getD_append A2 (DeferredBytecodeClaim.cells cc.freshClaim) 0 w (by rw [hA]; exact hc2),
+        · rw [ite_pos' hc2, List.getD_append A2 (BytecodeClaim.cells cc.freshClaim) 0 w (by rw [hA]; exact hc2),
             ← hA2]
           rcases (show w = 0 ∨ w = 1 by omega) with rfl | rfl
           · exact memAt_of_load ((loadHolds_mul_gen_pow rd _ _ _ _).mpr hp0)
           · exact memAt_of_load ((loadHolds_mul_gen_pow rd _ _ _ _).mpr hp1)
         · rw [ite_neg' hc2, ite_pos' hb,
-            List.getD_append_right A2 (DeferredBytecodeClaim.cells cc.freshClaim) 0 w (by rw [hA]; omega), hA,
+            List.getD_append_right A2 (BytecodeClaim.cells cc.freshClaim) 0 w (by rw [hA]; omega), hA,
             memAt_of_reads hf (by omega)]
       · rw [ite_neg' (show ¬ w < 2 by omega), ite_neg' hb, ite_pos' ha,
-          List.getD_append_right (A2 ++ DeferredBytecodeClaim.cells cc.freshClaim) cc.carriedClaim.cells 0 w
+          List.getD_append_right (A2 ++ BytecodeClaim.cells cc.freshClaim) cc.carriedClaim.cells 0 w
             (by rw [hAF]; omega), hAF, memAt_of_reads hc (by omega)]
     · rw [ite_neg' (show ¬ w < 2 by omega), ite_neg' (show ¬ w < 26 by omega), ite_neg' ha,
-        List.getD_append_right (A2 ++ DeferredBytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells) [0, 0] 0 w
+        List.getD_append_right (A2 ++ BytecodeClaim.cells cc.freshClaim ++ cc.carriedClaim.cells) [0, 0] 0 w
           (by rw [hAFC]; omega), hAFC]
       rcases (show w = 50 ∨ w = 51 by omega) with rfl | rfl <;> rfl
 
@@ -260,7 +260,7 @@ theorem weight_rows {absorb cpi cfresh lfT ccarried lcT wT chainT pt1 lam : E} {
 theorem headCells_eq (m : ℕ) : Batch.childCountCells m = [gen ^ m, 0, 0, 0] := rfl
 
 theorem absorb_head (m : ℕ) : aggS0.absorbAll (Batch.childCountCells m) dsObserve =
-    ⟨capOf batchSeed, [gen ^ m, 0, 0, 0].map (·, dsObserve)⟩ := by
+    ⟨capOf Batch.batchSeed, [gen ^ m, 0, 0, 0].map (·, dsObserve)⟩ := by
   rw [headCells_eq, absorbAll_short aggS0 _ dsObserve (by simp [aggS0])]
   rfl
 
@@ -309,11 +309,11 @@ relation below `coreProgram.Rel`), the meaning holds with the hints `aggHints rd
 def MeaningAggregateClaimsW (rd : Reader) (h : BatchingHints) : List E → List E → Prop
   | [ncg, cpi, cfresh, ccarried, dst, tabs], rets => WinTabs rd tabs →
       ∀ m, 1 ≤ m → m ≤ 16 → ncg = gen ^ m →
-      rets = [] ∧ ∃ out : DeferredBytecodeClaim,
+      rets = [] ∧ ∃ out : BytecodeClaim,
         out.bytecodePoint.length = bytecodeVars ∧ ReadsAt rd dst out.cells ∧
         ∀ cs : List ChildClaims, cs.length = m →
           (∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c]) →
-          batch cs h = some out
+          Batch.batchCore cs h = some out
   | _, _ => False
 
 /-- The cells of a nonce's permutation: the nonce's two cells, six zeros, the capacity of the
@@ -355,7 +355,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
   -- the absorbing loop
   have L25 : ∀ c < m, L25Step rd (σ (.n (val% «aggregate_claims» "absorb"))) (σ (.n (val% «aggregate_claims» "child_fresh"))) (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "child_carried"))) (σ (.n (val% «aggregate_claims» "carried_row")))
       (σ (.n (val% «aggregate_claims» "child_pi"))) (gen ^ c) :=
-    loop_sound (f := name% «aggregate_claims_loop0»)
+    loop_sound (f := fn_idx% «aggregate_claims_loop0»)
       (ps := [σ (.n (val% «aggregate_claims» "n_children_g")), σ (.n (val% «aggregate_claims» "absorb")), σ (.n (val% «aggregate_claims» "child_fresh")), σ (.n (val% «aggregate_claims» "fresh_row")), σ (.n (val% «aggregate_claims» "child_carried")), σ (.n (val% «aggregate_claims» "carried_row")), σ (.n (val% «aggregate_claims» "child_pi"))])
       (by unfold ordG; omega) hN
       (fun y hy => by
@@ -378,10 +378,10 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
     σ (.n (val% «aggregate_claims» "fs_perm.nxt[11]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[12]"))], []⟩).1.1, σ (.n (val% «aggregate_claims» "bytecode_star"))⟩, hptl, ?_, ?_⟩
   · -- the claim written
     intro k hk
-    simp only [DeferredBytecodeClaim.cells, List.length_append, List.length_cons, List.length_nil,
+    simp only [BytecodeClaim.cells, List.length_append, List.length_cons, List.length_nil,
       hptl] at hk
     by_cases hk23 : k < 23
-    · rw [show (DeferredBytecodeClaim.cells ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
+    · rw [show (BytecodeClaim.cells ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
         σ (.n (val% «aggregate_claims» "fs_perm.nxt[10]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[11]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[12]"))], []⟩).1.1, σ (.n (val% «aggregate_claims» "bytecode_star"))⟩)[k] = _ from
         List.getElem_append_left (by rw [hptl]; exact hk23)]
       obtain ⟨h1, h2⟩ := hout k hk23
@@ -390,14 +390,14 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
       exact load_sound h2 hat
     · have hk' : k = 23 := by omega
       subst hk'
-      rw [show (DeferredBytecodeClaim.cells ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
+      rw [show (BytecodeClaim.cells ⟨(bsRun rounds (σ (.n (val% «aggregate_claims» "bc_running@1"))) ⟨[σ (.n (val% «aggregate_claims» "fs_perm.nxt[8]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[9]")),
         σ (.n (val% «aggregate_claims» "fs_perm.nxt[10]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[11]")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[12]"))], []⟩).1.1, σ (.n (val% «aggregate_claims» "bytecode_star"))⟩)[23] = σ (.n (val% «aggregate_claims» "bytecode_star")) by
-          simp [DeferredBytecodeClaim.cells, List.getElem_append_right, hptl]]
+          simp [BytecodeClaim.cells, List.getElem_append_right, hptl]]
       exact load_sound hl7 hat
   -- the batching
   intro cs hcl hcw
   -- row 0
-  have hcap0 : rowCap rd (σ (.n (val% «aggregate_claims» "absorb"))) = capOf batchSeed := by
+  have hcap0 : rowCap rd (σ (.n (val% «aggregate_claims» "absorb"))) = capOf Batch.batchSeed := by
     refine list_eq_of_getD (n := 5) (by simp [rowCap]) (by simp [capOf]) fun i hi => ?_
     obtain ⟨hcst, hld⟩ := hseed i hi
     rw [← seed_cells i hi, ← const_sound hcst hat, ← memAt_of_load (load_sound hld hat)]
@@ -491,7 +491,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
   -- the records
   have L26 : ∀ c < m, L26Step rd (σ (.n (val% «aggregate_claims» "bc_chain"))) (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "carried_row"))) (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]")) * σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]")))
       (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))) (gen ^ c) := by
-    have h := loop_sound (f := name% «aggregate_claims_loop1»)
+    have h := loop_sound (f := fn_idx% «aggregate_claims_loop1»)
       (ps := [σ (.n (val% «aggregate_claims» "n_children_g")), σ (.n (val% «aggregate_claims» "bc_chain")), σ (.n (val% «aggregate_claims» "fresh_row")), σ (.n (val% «aggregate_claims» "carried_row")), σ (.n (val% «aggregate_claims» "lam_sq")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))])
       (B := fun x => L26Step rd (σ (.n (val% «aggregate_claims» "bc_chain"))) (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "carried_row"))) (σ (.n (val% «aggregate_claims» "lam_sq"))) (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))) x)
       (by unfold ordG; omega) hN
@@ -519,7 +519,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
   -- the weight
   have L27 : ∀ c < m, L27Step rd (σ (.n (val% «aggregate_claims» "fresh_row"))) (σ (.n (val% «aggregate_claims» "carried_row"))) (σ (.n (val% «aggregate_claims» "bc_point1"))) (σ (.n (val% «aggregate_claims» "bc_chain"))) (σ (.n (val% «aggregate_claims» "bc_wsum")))
       (σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))) (gen ^ c) :=
-    loop_sound (f := name% «aggregate_claims_loop2»)
+    loop_sound (f := fn_idx% «aggregate_claims_loop2»)
       (ps := [σ (.n (val% «aggregate_claims» "n_children_g")), σ (.n (val% «aggregate_claims» "fresh_row")), σ (.n (val% «aggregate_claims» "carried_row")), σ (.n (val% «aggregate_claims» "bc_point1")), σ (.n (val% «aggregate_claims» "bc_chain")), σ (.n (val% «aggregate_claims» "bc_wsum")), σ (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))])
       (by unfold ordG; omega) hN
       (fun y hy => by

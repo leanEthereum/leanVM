@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Common.Sponge
 public import LeanVM.Guest.B1.Common.HashPair
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Merkle caps: meanings (TRIAGE G #33, #34)
@@ -52,16 +53,15 @@ def MeaningVerifyMerkleCap (D : ℕ) (rd : Reader) : List E → List E → Prop
         rets = [cell 2, cell 3]
   | _, _ => False
 
-/-- The deployed specializations, cap depths `2 .. 8`, by name (a name built by `++ toString`
-does not reduce in a `module`'s kernel). -/
-def merkleCapNames : List (String × ℕ) :=
-  [("verify_merkle_cap__L2", 2),
-    ("verify_merkle_cap__L3", 3),
-    ("verify_merkle_cap__L4", 4),
-    ("verify_merkle_cap__L5", 5),
-    ("verify_merkle_cap__L6", 6),
-    ("verify_merkle_cap__L7", 7),
-    ("verify_merkle_cap__L8", 8)]
+/-- The deployed specializations, cap depths `2 .. 8`, by index. -/
+def merkleCapNames : List (FnId × ℕ) :=
+  [(fn_idx% «verify_merkle_cap__L2», 2),
+    (fn_idx% «verify_merkle_cap__L3», 3),
+    (fn_idx% «verify_merkle_cap__L4», 4),
+    (fn_idx% «verify_merkle_cap__L5», 5),
+    (fn_idx% «verify_merkle_cap__L6», 6),
+    (fn_idx% «verify_merkle_cap__L7», 7),
+    (fn_idx% «verify_merkle_cap__L8», 8)]
 
 /-- `verify_merkle_cap__L{D}`'s function in the program `P` is its meaning, `2 ≤ D ≤ 8`. -/
 def verify_merkle_cap_SpecP (P : Program) : Prop :=

@@ -194,7 +194,7 @@ pub fn prove(
     public_input: [F128; 2],
     log_inv_rate: usize,
 ) -> Result<(Proof, Stats), ProveError> {
-    if ::pcs::whir::validate_log_inv_rate(log_inv_rate).is_err() {
+    if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
     let (exec, keccak_blocks) = crate::stage!("Execute program", || {

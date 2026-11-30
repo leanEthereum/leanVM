@@ -37,14 +37,14 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
 
 /-- **A dispatch at the selector `g^i`** holds when its `i`-th arm's relation does. -/
-theorem stmtOk_dispatch_of {C : CallRel} {rd : Reader} {σ : Val} {x : V} {fs : List String}
+theorem stmtOk_dispatch_of {C : CallRel} {rd : Reader} {σ : Val} {x : V} {fs : List FnId}
     {args rets : List V} {i : ℕ} (hx : σ x = ofK (addressOfIndex i)) (hi : i < fs.length)
-    (hc : C (fs.getD i "") (args.map σ) (rets.map σ)) :
+    (hc : C (fs.getD i 0) (args.map σ) (rets.map σ)) :
     StmtOk C rd σ (.dispatch x fs args rets) :=
   ⟨i, hi, hx, by rwa [List.getD_eq_getElem _ _ hi] at hc⟩
 
 /-- **A dispatch on the rate's selector at its returns**: the returns listed from `r`. -/
-theorem rateDisp_blk {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {r n : ℕ} (f : OsLv → String)
+theorem rateDisp_blk {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {r n : ℕ} (f : OsLv → FnId)
     {args : List ℕ} (rets : List E) (hl : rets.length = n) (hargs : ∀ i ∈ args, i < r) (h0 : 0 < r)
     (hrate : ∀ C rd, HM M H C rd → LvRate σ c lvl lv)
     (hC : ∀ C rd, HM M H C rd → C (f lv) (args.map fun i ↦ σ (.n i)) rets) :

@@ -75,12 +75,12 @@ def mainSem (C : Cert) (s : Oq) : List (ℕ × List ℕ) :=
 def mainOk (C : Cert) (s : Oq) : Bool :=
   C.sem == mainSem C s && C.cuts.all (mainCutOk C s)
 
-/-- The word `l` is `g^e` for `e < 2^20`, on words in `ℕ` (`Pow.gpowN`). -/
-def isGPow (l e : ℕ) : Bool := Nat.blt e 1048576 && Nat.beq l (Pow.gpowN e)
+/-- The word `l` is `g^e` for `e < 2^20`, on words in `ℕ` (`Pow.gpowM`). -/
+def isGPow (l e : ℕ) : Bool := Nat.blt e 1048576 && Nat.beq l (Pow.gpowM e)
 
 theorem isGPow_sound {l e : ℕ} (h : isGPow l e = true) : K.ofBits l = gpowK e := by
   simp only [isGPow, Bool.and_eq_true, Nat.blt_eq] at h
-  rw [Nat.eq_of_beq_eq_true h.2, Pow.ofBits_gpowN, Pow.gpowW_eq h.1,
+  rw [Nat.eq_of_beq_eq_true h.2, Pow.ofBits_gpowM h.1,
     gpowK_eq (lt_trans h.1 (by unfold u128Bound; norm_num))]
 
 /-- A cut of `level_queries`: no bound, its tuples those of its call of `opening_queries` on the

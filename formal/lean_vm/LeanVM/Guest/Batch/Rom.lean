@@ -12,6 +12,7 @@ public import LeanVM.Guest.Batch.RomSpec
 public import LeanVM.Protocol.EndToEnd.Sound.Statements
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Facts.BytecodeShape
 
 /-!
 # The batching in the random-oracle model
@@ -28,11 +29,11 @@ history; nothing is doomed before. `batch_rom`: an adversary of `QA` queries to 
 together outputs a proof; the probability that the batching program, Keccak-256 and
 Keccak-f[1600] random oracles, accepts while the proof's stream begins with the count and the
 cells of fewer than `M` children of the bytecode's shapes one of whose claims is false
-(`SomeChildClaimFalse`) is at most `(QA + QV) · (batchε M + 5 (QA + QV) / 2^256)`, `QV` the
+(`StreamChildClaimFalse`) is at most `(QA + QV) · (batchε M + 5 (QA + QV) / 2^256)`, `QV` the
 program's query bound (`batchingQueryBound`), `batchε M = max(2M - 3, 8) · 2^-130`.
 `batch_rom_bits`: for `QA + QV ≤ 2^64` that is at most `(QA + QV) · max(2M - 3, 8) · 2^-129`.
 
-With `runProof_batchAny`, the program is `Node.batch` with its final check that the deferred
+With `runProof_batchAny`, the program is `batch` with its final check that the deferred
 claim holds; so the bound is that of the batching itself, Keccak-256 and Keccak-f[1600] modelled
 as random oracles.
 -/
@@ -46,7 +47,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## The seeding -/
@@ -134,7 +135,7 @@ theorem after_readCount {M n : ℕ} (hM : M ≤ 2 ^ 64 - 1) (hn : n < M) :
 theorem after_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K} {cs : List ChildClaims}
     (hn : cs.length < M) (hs : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c) (l : List Ev) :
     (boundedBatchingProgram M bytecode).after ((cellsBeforeChallenge cs).map Ev.read ++ l) =
-      (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode cs).after l := by
+      (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode cs).after l := by
   rw [cellsBeforeChallenge, List.map_append, List.append_assoc]
   exact (VerifierProgram.after_bind_append _ (after_readCount hM hn) _).trans
     (VerifierProgram.after_bind_append _ (after_readChildren hs) l)
@@ -161,10 +162,10 @@ theorem eq_of_flatMap_childCells {bytecode : List K} :
   | [], [], _, _, _ => rfl
   | [], c :: cs', _, _, h => by
     have := congrArg List.length h
-    simp [childCells, padRate_eq, ChildClaims.words] at this
+    simp [childCells, padRate_eq, ChildClaims.words, digestCells] at this
   | c :: cs, [], _, _, h => by
     have := congrArg List.length h
-    simp [childCells, padRate_eq, ChildClaims.words] at this
+    simp [childCells, padRate_eq, ChildClaims.words, digestCells] at this
   | c :: cs, c' :: cs', hs, hs', h => by
     rw [List.flatMap_cons, List.flatMap_cons] at h
     obtain ⟨h1, h2⟩ := List.append_inj h (by
@@ -195,7 +196,7 @@ theorem movesOK_require (q : Prop) (inst : Decidable q) : BMoves (@VerifierProgr
   (Moves.require q).mono (fun _ h ↦ h) id (fun _ _ ↦ trivial) fun _ h ↦ h
 
 theorem movesOK_batchRest (bytecode : List K) (cs : List ChildClaims) :
-    BMoves (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode cs) := by
+    BMoves (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode cs) := by
   unfold batchingAfterChildren
   refine Moves.seq (Moves.grindP fun _ ↦ by decide) (fun _ _ ↦ ?_)
     (fun _ _ _ ↦ Moves.startsSample_sampleChallenge _)
@@ -227,11 +228,11 @@ def hist (p : BatchPre M bytecode) : List Ev := (cellsBeforeChallenge p.cs).map 
 
 /-- The certificate of the batching after a prefix's children: `restSpec`'s. -/
 noncomputable def cert (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
-    (p : BatchPre M bytecode) : Cert (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode p.cs) :=
+    (p : BatchPre M bytecode) : Cert (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode p.cs) :=
   (restSpec hb p.lt p.shaped p.gap).toCertOfLead
 
 theorem after_hist (hM : M ≤ 2 ^ 64 - 1) (p : BatchPre M bytecode) :
-    (boundedBatchingProgram M bytecode).after p.hist = some (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode p.cs) := by
+    (boundedBatchingProgram M bytecode).after p.hist = some (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode p.cs) := by
   rw [hist, ← List.append_nil (List.map _ _), after_batchAny hM p.lt p.shaped]
   simp [VerifierProgram.after]
 
@@ -354,7 +355,7 @@ theorem batchCert_bound (hM : M ≤ 2 ^ 64 - 1) (h : List Ev) :
   · obtain ⟨p, h', rfl⟩ := hx
     show _ * batchCertε hb _ ≤ _
     rw [batchCertε_eq hb hM, p.grindBits_hist]
-    by_cases hr : (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode p.cs).Reachable h'
+    by_cases hr : (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode p.cs).Reachable h'
     · rw [min_eq_left ((movesOK_batchRest bytecode p.cs).grindBits_le hr)]
       exact Spec.toCertOfLead_bound _ le_rfl h'
     · simp only [BatchPre.cert, Spec.toCertOfLead, Spec.toCert_ε, hr, false_and, ↓reduceIte,
@@ -418,7 +419,7 @@ theorem costs_roundsProg : ∀ (k : ℕ) (claim : E), Costs 0 (sumcheckRoundsPro
 /-- The batching after its children costs `5` for the proof of work, `4` for the challenge, `6`
 per round, and the final read. -/
 theorem costs_batchRest (bytecode : List K) (cs : List ChildClaims) :
-    CostLE 0 (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode cs)
+    CostLE 0 (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode cs)
       (5 + 4 + 6 * Nat.log2 bytecode.length + 1) := by
   unfold batchingAfterChildren
   refine Costs.seq (Costs.grindP _) (fun _ _ ↦ ?_) (by omega)
@@ -450,7 +451,7 @@ theorem isTotalQueryBound_batchFam (M : ℕ) (bytecode : List K) (z : Unit × Pr
 
 /-- **An accepted run records the reads of its stream's first scalars**: along scalars the
 program reads, the extracted history extends the start by their reads. -/
-theorem xrun_reads (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState) {α : Type} :
+theorem xrun_reads (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) {α : Type} :
     ∀ (l : List E) (p : VerifierProgram α) {q : VerifierProgram α} (s : VerifierProgramState) (h : List Ev) {r : α × VerifierProgramState × List Ev},
       p.after (l.map Ev.read) = some q → l <+: s.stream → xrun H F p s h = some r →
       h ++ l.map Ev.read <+: r.2.2
@@ -486,13 +487,13 @@ theorem doomed_of_falseChildren (hb : bytecode.length = 2 ^ Nat.log2 bytecode.le
     (hM : M ≤ 2 ^ 64 - 1) {z : Unit × Proof} {c : KeccakCalls.QueryCache}
     (hv : Rom.verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (batchSeeds.seed z.1)
       (nodeAt (boundedBatchingProgram M bytecode) (batchSeeds.root z.1)) z.2 = some true)
-    (hf : SomeChildClaimFalse bytecode M z.2) : Doomed (batchCert hb hM) batchSeeds z c := by
+    (hf : StreamChildClaimFalse bytecode M z.2) : Doomed (batchCert hb hM) batchSeeds z c := by
   obtain ⟨cs, hlt, hs, hpre, hn⟩ := hf
   let p : BatchPre M bytecode := ⟨cs, hlt, hs, someGap_of_false hb hs hn⟩
   refine ⟨p.hist, ?_, Nat.zero_le _, ?_, ?_⟩
   · obtain ⟨seed, s, -, hxr⟩ := xrun_of_verify_from [] hv
     have ha : (boundedBatchingProgram M bytecode).after ((cellsBeforeChallenge cs).map Ev.read) =
-        some (batchingAfterChildren (DeferredBytecodeClaim.HoldsWithShape bytecode) bytecode cs) := p.after_hist hM
+        some (batchingAfterChildren (BytecodeClaim.HoldsWithShape bytecode) bytecode cs) := p.after_hist hM
     have h := xrun_reads _ _ _ _ _ [] ha hpre hxr
     rw [List.nil_append] at h
     exact h
@@ -507,13 +508,13 @@ program's query bound. -/
 theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
     (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
-      z.1.2 = true ∧ SomeChildClaimFalse bytecode M z.1.1.2] ≤
+      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
         (batchε M + failBound batchSeeds (QA + batchingQueryBound bytecode M)) :=
   romSound_of_imp (boundedBatchingProgram M bytecode) (batchCert hb hM) batchSeeds
     (fun _ ↦ rootOk_batch M bytecode) (batchε M) (batchCert_bound hb hM) A QA hA
     (batchingQueryBound bytecode M) (isTotalQueryBound_batchFam M bytecode)
-    (fun z _ ↦ SomeChildClaimFalse bytecode M z.2)
+    (fun z _ ↦ StreamChildClaimFalse bytecode M z.2)
     fun _ _ hv hf ↦ doomed_of_falseChildren hb hM hv hf
 
 /-! ## The bound in bits -/
@@ -529,7 +530,7 @@ theorem batch_rom_explicit (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
     (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
-      z.1.2 = true ∧ SomeChildClaimFalse bytecode M z.1.1.2] ≤
+      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
         ((max (2 * M - 3) 8 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 130 +
           ((5 * (QA + batchingQueryBound bytecode M) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
@@ -561,7 +562,7 @@ theorem batch_rom_bits (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
     (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) (hQ : QA + batchingQueryBound bytecode M ≤ 2 ^ 64) :
     Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
-      z.1.2 = true ∧ SomeChildClaimFalse bytecode M z.1.1.2] ≤
+      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
         ((max (2 * M - 3) 8 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 129) := by
   refine (batch_rom_explicit hb hM A QA hA).trans ?_

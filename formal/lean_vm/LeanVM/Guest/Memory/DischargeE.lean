@@ -29,8 +29,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ) (H : Inst → ℕ → E × E)
-  (C : Inst → List (ℕ × E)) (hdr : E × E) (T : Tree) (ex : String → List (ℕ × ℕ))
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H : Inst → ℕ → E × E)
+  (C : Inst → List (ℕ × E)) (hdr : E × E) (T : Tree) (ex : FnId → List (ℕ × ℕ))
 
 /-- An instance's words at its function's hint-only cells: for each `(i, c)` of `ex f`, the value
 of index `i` at frame cell `c`. -/
@@ -67,7 +67,7 @@ section Proof
 variable (h : DischargeHyps P fs cert H C hdr T R M args rets) (hE : ExtraFresh P fs cert H C hdr T ex)
 include h hE
 
-variable {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+variable {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
   {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {p : ℕ × ℕ} (hp : p ∈ ex f)
 include hI hIt hp
 
@@ -107,7 +107,7 @@ theorem extra_not_buf {K : Inst} (hK : K ∈ honestInsts P fs H hdr T) {i : ℕ}
   · exact (insts_pairwise T _ hdr (Nat.zero_add _).le).forall hK hI hKI _ (Or.inr hb) (Or.inl hF)
 
 /-- **A hint-only cell is no word of an equation** of an atom but a range check. -/
-theorem extra_not_eqn {K : Inst} (hK : K ∈ honestInsts P fs H hdr T) {g : String} {σK : Val} {bK : List ℕ}
+theorem extra_not_eqn {K : Inst} (hK : K ∈ honestInsts P fs H hdr T) {g : FnId} {σK : Val} {bK : List ℕ}
     {kK : List Tree} (hKt : K.t = .node g σK bK kK) {a : Atom} (he : Ev.atom a ∈ K.t.events P)
     (hta : atomTmps a = []) {q : Write} (hq : q ∈ atomEqns σK a) : q.1 ≠ addressOfIndex (I.fp + p.2) := by
   intro hx
@@ -267,7 +267,7 @@ theorem honestX_retempE (hhint : T.HintsIn P fs cert (fun i => i < 2) (0, T.bloc
 
 /-- **The extension holds each hint-only value at its cell**, at each node instance of the re-chosen
 tree, for a value its path names (each such value being the one of its index). -/
-theorem extra_read {ν : ℕ → String → Val → V → E} {rd : Reader} {Xr : List Write}
+theorem extra_read {ν : ℕ → FnId → Val → V → E} {rd : Reader} {Xr : List Write}
     (hX : HonestX P fs H C hdr (T.retemp P fs ν (0, T.block fs P.loop)) rd args rets
       (Xr ++ extraWrites P fs H hdr T ex))
     (hn : ∀ f σ bufs kids, ∀ v ∈ ((Tree.node f σ bufs kids).events P).flatMap Ev.uses, ∀ c,

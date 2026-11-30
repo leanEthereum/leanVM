@@ -116,7 +116,7 @@ read from `σ`), the grinds' words passing. -/
 structure MidC (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv)
     (cap : List E) (cl cur : E) (W : MidW) : Prop where
   rounds : RoundsH rd (σ (.n osFch)) (σ (.n osCoefs)) (σ (.n osTabs)) lv.folds lv.foldsOff cap cl cur W.rw
-  om : C ("opening_message__L" ++ natStr (2 + lv.folds) ++ "_L1")
+  om : C (omName (2 + lv.folds, 1))
     (W.cap1 lv cap cl ++ [MidW.cur1 lv cur, W.pS])
     (omRets (W.cap1 lv cap cl) W.msg (some W.n1) (MidW.cur1 lv cur) (2 + lv.folds + 1))
   g0 : ((cellsOfState (omState (W.cap1 lv cap cl) W.msg (some W.n1)) false 1).limb 0).lane.toNat %
@@ -124,7 +124,7 @@ structure MidC (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (l
   low : WinTabs rd (σ (.n osTabs))
   sent : LoadHolds rd W.pS 0 W.x0 ∧ LoadHolds rd W.pS 1 W.x1 ∧
     LoadHolds rd (σ (.n osRoots)) (2 * lvl + 2) W.x0 ∧ LoadHolds rd (σ (.n osRoots)) (2 * lvl + 3) W.x1
-  spf : C ("squeeze_point_from__L" ++ natStr lv.logCols)
+  spf : C (spfName lv.logCols)
     (capOf (omState (W.cap1 lv cap cl) W.msg (some W.n1)) ++
       [cellsOfState (omState (W.cap1 lv cap cl) W.msg (some W.n1)) false 0,
         σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)])
@@ -627,7 +627,7 @@ agreeing with `rd0` on the grinds' table. -/
 structure FinC (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv)
     (cap : List E) (cl cur : E) (W : FinWD) : Prop where
   rounds : RoundsH rd (σ (.n osFch)) (σ (.n osCoefs)) (σ (.n osTabs)) lv.folds lv.foldsOff cap cl cur W.rw
-  om : C ("opening_message__L" ++ natStr (c.yrLen + lv.folds) ++ "_L1")
+  om : C (omName (c.yrLen + lv.folds, 1))
     (W.cap1 lv cap cl ++ [MidW.cur1 lv cur, σ (.n osFmsg)])
     (omRets (W.cap1 lv cap cl) W.lane (some W.nq) (MidW.cur1 lv cur) (c.yrLen + lv.folds + 1))
   low : WinTabs rd (σ (.n osTabs))

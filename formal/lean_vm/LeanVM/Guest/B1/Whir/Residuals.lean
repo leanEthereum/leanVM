@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Whir.ResLoop
 public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Whir.RateCfg
 public import LeanVM.Guest.B1.Whir.SlowSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The residuals
@@ -18,7 +19,7 @@ A non-final level's residual (`osResidual`): its positions `query_positions·g^p
 part materialized, `λ⁻¹` read from `level_lam_invs`, the call of `level_residual` at the level's
 `g^(n / resBatch)`, `g^(n % resBatch)` (`MeaningLevelResidual`,
 `Whir/LrSound.lean`): the chains over all its positions; its zero flag, `is_zero` of
-`level_after`, and the dispatch on the rate into `level_residual_slow` (`SlowRet`): `0` where the
+`level_after`, and the call of `level_residual_slow` at the same counts (`SlowRet`): `0` where the
 flag is, else its unfactored sum (`osResidual_sound`). The level's sums go into `inner_chain`:
 `ich[2l + 2] = ich[2l] + scale_l·h_l + slow_l` and `ich[2l + 3] = ich[2l + 1] + β_l·after_l·hh_l`.
 -/
@@ -32,20 +33,18 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-/-- What a level's residual reads: the rate's row (the slow dispatch's arm), the level's `level_rate`
-values `rts[lvl]` (`g^posOff`, `g^(n / resBatch)`, `g^(n % resBatch)`), its `level_residual` and
+/-- What a level's residual reads: the level's `level_rate` values `rts[lvl]` (`g^posOff`, `g^(n / resBatch)`, `g^(n % resBatch)`), its `level_residual` and
 `level_residual_slow` calls' meanings and `is_zero`'s, its row and high part, its positions, `μ`,
 its coordinates `Xs` (the fold challenges after its folds, then the tail challenges at `tch`). -/
 structure ResIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (rts : List (List ℕ)) (tch bd lvl : ℕ)
     (lv : OsLv) (D : ℕ → E) (hsv : List E) (Pos : ℕ → E) (mu : E) (Xs : ℕ → E) : Prop where
-  rate : LvRate σ c lvl lv
   rp : σ (.n ((rts.getD lvl []).getD 0 0)) = gen ^ lv.posOff
   rb : σ (.n ((rts.getD lvl []).getD 2 0)) = gen ^ (lv.queries / resBatch)
   rr : σ (.n ((rts.getD lvl []).getD 3 0)) = gen ^ (lv.queries % resBatch)
   call : ∀ a r, a.getD 4 0 = gen ^ (lv.queries / resBatch) → a.getD 5 0 = gen ^ (lv.queries % resBatch) →
     C (osResidualName lv) a r → MeaningLevelResidual lv.queries lv.logCols lv.folds lv.highBits rd a r
   slow : ∀ a r, C (osSlowName c lv) a r → SlowRet lv.queries lv.prefixLen c.yrLog lv.vanish rd a r
-  iz : ∀ a r, C "is_zero" a r → MeaningIsZero a r
+  iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
   van : lv.vanish = lv.logCols * (lv.logCols + 1) / 2
   read : ResRead rd lvl lv (σ (.n bd)) (σ (.n osHs)) D hsv
   rowOff : lvl * ligColsCap < u128Bound
@@ -64,9 +63,8 @@ def resAll (lv : OsLv) (D : ℕ → E) (hsv : List E) (Pos : ℕ → E) (mu : E)
 def resSlow (c : OsCfg) (lv : OsLv) (Pos Xs : ℕ → E) (lam z : E) : E :=
   slowVal lv.queries (lv.prefixLen + c.yrLog) lv.vanish Pos Xs lam z
 
-/-- **A level's residual**: the dispatch on the rate into `level_residual` (the chains over the
-level's positions) and into `level_residual_slow` at the level's zero flag, the inner chain's two
-sums advanced by them. -/
+/-- **A level's residual**: the calls of `level_residual` (the chains over the level's positions) and of
+`level_residual_slow` at the level's zero flag, the inner chain's two sums advanced by them. -/
 theorem osResidual_sound {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls la lvl : ℕ} {lv : OsLv}
     {D : ℕ → E} {hsv : List E} {Pos : ℕ → E} {mu : E} {Xs : ℕ → E}
     (hin : ResIn rd C σ c rts tch bd lvl lv D hsv Pos mu Xs)
@@ -124,7 +122,8 @@ theorem osResidual_sound {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls la l
   -- the zero flag
   have hz' := zeroOf_of_meaning (hin.iz _ _ hz)
   -- the slow sum
-  have hsl := hin.slow _ _ (dispatch_rate hin.rate (osSlowName c) hsd) Pos Xs
+  rw [stmtOk_call] at hsd
+  have hsl := hin.slow _ _ hsd (by simpa using hin.rb) (by simpa using hin.rr) Pos Xs
     (fun i hi ↦ by simp only [List.map_cons, List.getD_cons_zero]
                    rw [ek, loadHolds_mul_gen_pow]; exact hin.pos i hi)
     (fun t ht ↦ by simp only [List.map_cons, List.getD_cons_succ, List.getD_cons_zero]

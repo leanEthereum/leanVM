@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.Replay
-public import LeanVM.Protocol.Compile.Rom.Log
+public import LeanVM.Protocol.Compile.Rom.Extract
 
 /-!
 # The replay's chain of permutations

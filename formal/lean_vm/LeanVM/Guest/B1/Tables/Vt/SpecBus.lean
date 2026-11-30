@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.SpecRun
+public import LeanVM.Guest.B1.Tables.InterfaceP
 
 /-!
 # `busRest` as a run

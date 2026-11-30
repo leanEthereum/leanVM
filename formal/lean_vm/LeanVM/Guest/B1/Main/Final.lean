@@ -38,10 +38,10 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 variable {C : CallRel}
 
-theorem deferOfCells_of {d : DeferredBytecodeClaim} (hl : d.bytecodePoint.length = bytecodeVars) :
+theorem deferOfCells_of {d : BytecodeClaim} (hl : d.bytecodePoint.length = bytecodeVars) :
     deferOfCells d.cells = d := by
   have hb : bytecodeVars = 23 := rfl
-  unfold deferOfCells DeferredBytecodeClaim.cells
+  unfold deferOfCells BytecodeClaim.cells
   rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega),
     List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl]
   simp
@@ -74,7 +74,7 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E
     {c : ℕ}
     (hc : c < lg σ 6) :
     (decKid rd σ wV c).freshClaim.bytecodePoint.length = bytecodeVars ∧
-      ReadsAt rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) (DeferredBytecodeClaim.cells (decKid rd σ wV c).freshClaim) ∧
+      ReadsAt rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) (BytecodeClaim.cells (decKid rd σ wV c).freshClaim) ∧
       verifyDeferred bytecode (decSeed σ) (statementDigest (decSeed σ) (kidStmt rd σ c))
         (decKid rd σ wV c).freshClaim (decKid rd σ wV c).proof = true := by
   have k := hK c hc
@@ -88,8 +88,8 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E
   have hpi : pi = statementDigest (decSeed σ) (kidStmt rd σ c) := by
     apply digestCells_inj
     rw [← kid_digest MF hK hW hc, digestCells, ← hp]
-  have hlen : (DeferredBytecodeClaim.cells fresh).length = 24 := by
-    simp [DeferredBytecodeClaim.cells, hfl, bytecodeVars]
+  have hlen : (BytecodeClaim.cells fresh).length = 24 := by
+    simp [BytecodeClaim.cells, hfl, bytecodeVars]
   have hfresh : (decKid rd σ wV c).freshClaim = fresh := by
     show fixedOfCells (readCells rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) 24) = fresh
     rw [readCells_of_readsAt hfr hlen, fixedOfCells_cells hfl]
@@ -109,7 +109,7 @@ theorem main_sound_C {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     {wX : List E → LeanXmss.Signature} {wS : E → Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) {D : Digest}
+    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) {D : Digest256}
     (hp0 : LoadHolds rd 1 0 (digestHalves D).1) (hp1 : LoadHolds rd 1 1 (digestHalves D).2)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
     statementDigest (decSeed σ) (decStmt σ rd) = D ∧
@@ -137,9 +137,7 @@ theorem main_sound_C {bytecode : List K}
     intro ch hch
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hch
     rw [List.mem_range, nKids_eq] at hc
-    refine ⟨?_, (kid_sub cw MF hK hW hc).2.2⟩
-    show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).bytecodePoint.length = _
-    rw [deferOfCells_point (length_readCells _ _ _), hlog]
+    exact (kid_sub cw MF hK hW hc).2.2
   · -- the DA digest
     obtain ⟨hsome, hnone⟩ := da_rel MF cw
     cases hd : (decWit σ rd wX wS wD wV wA).daMatrix with
@@ -174,31 +172,53 @@ theorem main_sound_C {bytecode : List K}
         MF.kids.1
       have hdef : (decStmt σ rd).deferredClaim = out := by
         show deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24) = out
-        rw [readCells_of_readsAt hor (by simp [DeferredBytecodeClaim.cells, hol, bytecodeVars]),
+        rw [readCells_of_readsAt hor (by simp [BytecodeClaim.cells, hol, bytecodeVars]),
           deferOfCells_of hol]
       have hch : (decWit σ rd wX wS wD wV wA).children = (List.range (lg σ 6)).map (decKid rd σ wV) := by
         show (List.range (nKids σ)).map _ = _
         rw [nKids_eq]
-      rw [hdef, hch]
-      refine hb _ (by simp) fun c hc => ?_
-      simp only [List.length_map, List.length_range] at hc
-      simp only [List.getElem_map, List.getElem_range]
-      obtain ⟨hfl, hfr, -⟩ := kid_sub cw MF hK hW hc
-      have k := hK c hc
-      have hkd := kid_digest MF hK hW hc
-      simp only [digestCells, List.cons.injEq, and_true] at hkd
-      refine ⟨hfl, ?_, ?_, ?_, hfr, ?_⟩
-      · show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).bytecodePoint.length = _
-        exact deferOfCells_point (length_readCells _ _ _)
-      · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c)
-          (digestHalves (statementDigest (decSeed σ) (kidStmt rd σ c))).1
-        rw [← hkd.1]; exact k.pi0
-      · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1)
-          (digestHalves (statementDigest (decSeed σ) (kidStmt rd σ c))).2
-        rw [← hkd.2]; exact k.pi1
-      · show ReadsAt rd _ (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).cells
-        rw [readCells_of_readsAt k.defreads k.deflen, deferOfCells_cells k.deflen]
-        exact k.defreads
+      rw [hdef]
+      have hcs : (decWit σ rd wX wS wD wV wA).childClaims (decSeed σ) =
+          ((List.range (lg σ 6)).map (decKid rd σ wV)).map fun c ↦
+            ⟨statementDigest (decSeed σ) c.statement, c.freshClaim, c.statement.deferredClaim⟩ := by
+        unfold NodeWitness.childClaims
+        rw [hch]
+      have hcore : Batch.batchCore ((decWit σ rd wX wS wD wV wA).childClaims (decSeed σ))
+          (decWit σ rd wX wS wD wV wA).batchingHints = some out := by
+        rw [hcs]
+        refine hb _ (by simp) fun c hc => ?_
+        simp only [List.length_map, List.length_range] at hc
+        simp only [List.getElem_map, List.getElem_range]
+        obtain ⟨hfl, hfr, -⟩ := kid_sub cw MF hK hW hc
+        have k := hK c hc
+        have hkd := kid_digest MF hK hW hc
+        simp only [digestCells, List.cons.injEq, and_true] at hkd
+        refine ⟨hfl, ?_, ?_, ?_, hfr, ?_⟩
+        · show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).bytecodePoint.length = _
+          exact deferOfCells_point (length_readCells _ _ _)
+        · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c)
+            (digestHalves (statementDigest (decSeed σ) (kidStmt rd σ c))).1
+          rw [← hkd.1]; exact k.pi0
+        · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1)
+            (digestHalves (statementDigest (decSeed σ) (kidStmt rd σ c))).2
+          rw [← hkd.2]; exact k.pi1
+        · show ReadsAt rd _ (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).cells
+          rw [readCells_of_readsAt k.defreads k.deflen, deferOfCells_cells k.deflen]
+          exact k.defreads
+      refine ⟨⟨?_, ?_, ?_⟩, hcore⟩
+      · rw [hcs]
+        simp only [List.length_map, List.length_range]
+        exact MF.kids.2
+      · rw [hlog, ← Batch.batch_point_length hcore, hol]
+      · rw [hcs]
+        intro c hc
+        obtain ⟨ch, hch', rfl⟩ := List.mem_map.mp hc
+        obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hch'
+        rw [List.mem_range] at hi
+        have hv := (kid_sub cw MF hK hW hi).2.2
+        refine ⟨verifyDeferred_shaped hv, ?_⟩
+        show (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * i)) 24)).bytecodePoint.length = _
+        rw [deferOfCells_point (length_readCells _ _ _), hlog]
 
 end
 end LeanVM.Guest.B1.Main

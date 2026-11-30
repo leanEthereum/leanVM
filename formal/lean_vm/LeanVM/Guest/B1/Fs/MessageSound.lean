@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Fs.MessageT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«opening_message__L»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `opening_message`: groups and soundness
@@ -29,7 +30,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
 theorem holdsList_atomsRet (as : List Atom) (vs : List V) (next : Prop) (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ (as.map Stmt.atom ++ [.ret vs]) next kret ↔
+    Stmt.HoldsList C rd σ (as.map Stmt.atom ⧺ [.ret vs]) next kret ↔
       (∀ a ∈ as, a.Holds rd σ) ∧ kret (vs.map σ) := by
   induction as with
   | nil => simp [Stmt.HoldsList, Stmt.Holds]
@@ -436,7 +437,7 @@ theorem om_cells_ret {O : ℕ} {S : KeccakState}
   rfl
 
 /-- **`opening_message` is sound.** -/
-theorem om_sound {name : String} {f : Fn} (n nonce : ℕ) (hcase : OmCase n nonce) (hn : 1 ≤ n)
+theorem om_sound {name : FnId} {f : Fn} (n nonce : ℕ) (hcase : OmCase n nonce) (hn : 1 ≤ n)
     (h64 : n + nonce < 64) (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (valf% «opening_message» "fs0"), .n (valf% «opening_message» "fs1"), .n (valf% «opening_message» "fs2"), .n (valf% «opening_message» "fs3"), .n (valf% «opening_message» "fs4"), .n (valf% «opening_message» "cursor"), .n (valf% «opening_message» "out")])
     (hbody : f.body = omBody n nonce) (rd : Reader) (args rets : List E)

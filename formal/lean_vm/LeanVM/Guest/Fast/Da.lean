@@ -4,14 +4,14 @@ public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Da.Verify
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_verify`'s witness reader, its frames numbered
 
-`dvWit σ Vm` (`B1/Da/Verify.lean`) reads the DA matrix off `da_verify`'s callees' frames, which it
-names by string literals (the blob loop, `"da_verify_blob"`, its cell loop, `"da_verify_cell"`). `dvWitN σ Vn`
-reads the same frames by the functions' indices (`fn_idx%`, `Guest/CoreRef.lean`);
-`dvWitN_eq`: at `Vn k = Vm (decoderFunctionName k)` they are equal.
+`dvWit σ Vm` (`B1/Da/Verify.lean`) reads the DA matrix off `da_verify`'s callees' frames (the blob
+loop, `fn_idx% «da_verify_blob»`, its cell loop, `fn_idx% «da_verify_cell»`). `dvWitN σ Vn` reads the same
+frames, restated for the cost machine; `dvWitN_eq`: at `Vn k = Vm (canonIndex k)` they are equal.
 -/
 
 namespace LeanVM.Guest.Fast
@@ -46,9 +46,9 @@ noncomputable def dvWitN (σ : Val) (Vn : NFrames) : LeanVM.Da.MatrixWitness :=
 
 /-- **The readers are equal.** -/
 theorem dvWitN_eq (σ : Val) (Vm : FrameMap) :
-    dvWitN σ (fun k ↦ Vm (decoderFunctionName k)) = dvWit σ Vm := by
+    dvWitN σ (fun k ↦ Vm (canonIndex k)) = dvWit σ Vm := by
   unfold dvWitN dvWit dvSymsPN dvSymsP dvSyms blobSyms blobCellV blobV dvBlobV dvCellVN dvBlobVN dvBlobLVN
-  simp only [name_da_verify_loop0, name_da_verify_blob, name_da_blob_loop, name_da_verify_cell]
+  simp only [canon_da_verify_loop0, canon_da_verify_blob, canon_da_blob_loop, canon_da_verify_cell]
 
 end
 end LeanVM.Guest.Fast

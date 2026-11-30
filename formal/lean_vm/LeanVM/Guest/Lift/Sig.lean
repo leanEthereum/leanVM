@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Lift.XmssLeaf
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The signature verifiers, placed
@@ -41,7 +42,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## `verify_lean_xmss`, inline in `main_loop2` -/
 
@@ -116,7 +117,7 @@ theorem verify_sig_lean_sphincs_relIn (hc : B1.Sig.SphincsCompleteSpecs)
     (hv : Sphincs.verifyWithKeccak pk m sig = true)
     (hreg : ∀ k < 4, ∃ i, p.limb 0 * addressOfIndex k = addressOfIndex i ∧ R i)
     (hregb : ∀ v < 256, ∃ i, bb.limb 0 * addressOfIndex v = addressOfIndex i ∧ R i) :
-    coreProgram.RelIn rd R "verify_sig_lean_sphincs" [p, bb] [] := by
+    coreProgram.RelIn rd R fn_idx% «verify_sig_lean_sphincs» [p, bb] [] := by
   obtain ⟨σ, h0, h1, hb, hloads⟩ := hc.verify (coreProgram.RelIn rd R) rd p bb pk m sig
     (sp_wots_relIn hc.sp_wots R fun i hi => hrd i (by omega)) hrd hbb hat hv
   have hsat := walk_sat (P := coreProgram) (fn% «verify_sig_lean_sphincs»).body

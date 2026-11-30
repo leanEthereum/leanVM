@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Bits.MeaningP
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Pack.P41.Core
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `g_power_of_word` (TRIAGE #17)
@@ -36,7 +37,7 @@ theorem word_gpow_one (j : ℕ) (hj : 2 ^ j < 64) (c : ℕ) (hc : c = 2 ^ 2 ^ j 
   rw [word_eOfNat, gen_pow_eq_eOfNat hj, ← eOfNat_one, ← eOfNat_xor, hc]
 
 /-- **`g_power_of_word`'s core IR is its meaning**, in any program that finds it. -/
-theorem g_power_of_word_holdsP (P : Program) [Finds P "g_power_of_word" Fn.«g_power_of_word».core] :
+theorem g_power_of_word_holdsP (P : Program) [Finds P fn_idx% «g_power_of_word» Fn.«g_power_of_word».core] :
     g_power_of_word_SpecP P := by
   intro rd args rets
   rw [rel_iff_fnSem (Finds.find (P := P) (fn := Fn.«g_power_of_word».core))]

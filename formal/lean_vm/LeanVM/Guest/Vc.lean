@@ -265,15 +265,15 @@ theorem wp_match (x : V) (arms : List (List Stmt)) :
   rw [Stmt.wp]
   simp only [wpArms_eq]
 
-theorem wp_call (f : String) (args rets : List V) :
+theorem wp_call (f : FnId) (args rets : List V) :
     Stmt.wp C rd kret (.call f args rets) ρ Q =
       getvs ρ args fun ρ as => getvs ρ rets fun ρ rs => C f as rs ∧ Q ρ := rfl
 
-theorem wp_callIf (c : V) (f : String) (args : List V) :
+theorem wp_callIf (c : V) (f : FnId) (args : List V) :
     Stmt.wp C rd kret (.callIf c f args) ρ Q = getv ρ c fun ρ x => getvs ρ args fun ρ as =>
       (IsInK x ∧ (x ≠ 0 → C f as [])) ∧ Q ρ := rfl
 
-theorem wp_dispatch (x : V) (fs : List String) (args rets : List V) :
+theorem wp_dispatch (x : V) (fs : List FnId) (args rets : List V) :
     Stmt.wp C rd kret (.dispatch x fs args rets) ρ Q = getv ρ x fun ρ xv =>
       getvs ρ args fun ρ as => getvs ρ rets fun ρ rs =>
         (∃ (j : Nat) (h : j < fs.length), xv = ofK (addressOfIndex j) ∧ C fs[j] as rs) ∧ Q ρ := rfl

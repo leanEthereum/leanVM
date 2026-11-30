@@ -19,7 +19,7 @@
 //!   deeper-level (E-valued) encodes use K-twiddles via the mixed product
 //!   [`F128::mul_base`] (2 PMULL) instead of a full E multiplication.
 //!
-//! Soundness note: [`WhirSecurityConfig`] analyzes the challenge field
+//! Soundness note: the parameter search (`crates/verifier/tests/whir_table`) analyzes the challenge field
 //! `E`; the committed alphabet remains `K = GF(2^64)`.
 
 use crate::merkle;
@@ -31,12 +31,7 @@ use primitives::multilinear::{eq_table, interp};
 use primitives::transcript::ProverState;
 use std::mem::MaybeUninit;
 
-pub use super::whir_config::{
-    LOG_INV_RATE_0, LevelShapes, ProverConfig, SECURITY_BITS, WhirSecurityConfig, validate_log_inv_rate,
-};
-#[cfg(test)]
-pub use super::whir_config::{default_config, udr_queries};
-use verifier::{FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
+use verifier::{FOLD_GRINDING_BITS, INITIAL_FOLDING_FACTOR, OOD_GRINDING_BITS, QUERY_GRINDING_BITS, WhirConfig};
 
 pub use crate::whir_induce::*;
 use crate::whir_lanes;
@@ -59,18 +54,6 @@ pub fn inner_product_base_ext(witness: &[F64], b: &[F128]) -> F128 {
         |i| b[i].mul_base(witness[i]),
         |a, v| a + v,
     )
-}
-
-// ===================================================================
-// Config reuse
-// ===================================================================
-
-/// Derive the shared prover/verifier config for a K-witness of `2^log_n` F64
-/// elements at L0 inverse-rate logarithm `log_inv_rate`, using the production
-/// Johnson/OOD profile at `m = log_n + LOG_PACKING`.
-pub fn config_for_rate(log_n: usize, log_inv_rate: usize) -> Result<ProverConfig, String> {
-    let sec = WhirSecurityConfig::derive_config_with_log_inv_rate(log_n + crate::LOG_PACKING, log_inv_rate)?;
-    sec.to_config()
 }
 
 // ===================================================================
@@ -103,12 +86,11 @@ pub struct ProverData {
 const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 30;
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
-/// leading `n_lanes` lane blocks of `2^(log_n - log_batch_size)` words each, one
+/// leading `n_lanes` lane blocks of `2^(log_n - INITIAL_FOLDING_FACTOR)` words each, one
 /// RS codeword per lane, Merkle-committed one leaf per codeword position, the
-/// leaf being that position across all `2^log_batch_size` lanes
-/// (`2^log_batch_size * 8` bytes).
+/// leaf being that position across all `2^INITIAL_FOLDING_FACTOR` lanes.
 ///
-/// `n_lanes` is read off the message length, and `n_lanes < 2^log_batch_size` is
+/// `n_lanes` is read off the message length, and `n_lanes < 2^INITIAL_FOLDING_FACTOR` is
 /// the padding-free case: the stacked witness's zero tail is whole lanes, so those
 /// lanes are never encoded. Their codeword is zero (the encoding is linear), so the
 /// leaf image is the one a full-width commitment would have hashed, with those
@@ -120,22 +102,25 @@ const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 30;
 /// The encoded row is padded to a whole AVX-512 vector of lanes with zero lanes
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
 /// never rides the proof.
-pub fn commit(message: &[F64], log_n: usize, log_batch_size: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
+pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
     assert!(log_inv_rate >= 1, "log_inv_rate must be >= 1 for a non-trivial RS code");
-    assert!(log_n > log_batch_size, "witness must be wider than the interleaving");
-    let log_rows = log_n - log_batch_size;
+    assert!(
+        log_n > INITIAL_FOLDING_FACTOR,
+        "witness must be wider than the interleaving"
+    );
+    let log_rows = log_n - INITIAL_FOLDING_FACTOR;
     let n_lanes = message.len() >> log_rows;
     assert_eq!(message.len(), n_lanes << log_rows, "message is whole lane blocks");
     assert!(
-        n_lanes >= 1 && n_lanes <= 1usize << log_batch_size,
-        "at most 2^log_batch_size lanes carry data"
+        (1..=1usize << INITIAL_FOLDING_FACTOR).contains(&n_lanes),
+        "at most 2^INITIAL_FOLDING_FACTOR lanes carry data"
     );
     let k_code = log_rows + log_inv_rate;
     let n_positions = 1usize << k_code;
-    let row_words = n_lanes.next_multiple_of(8).min(1usize << log_batch_size);
+    let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
 
     // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::new(n_positions, row_words, 1usize << log_batch_size);
+    let tree = merkle::MerkleBuilder::new(n_positions, row_words, 1usize << INITIAL_FOLDING_FACTOR);
     let ntt = AdditiveNttF64::standard(k_code);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
@@ -399,7 +384,8 @@ fn fold_and_msg_lsb(f: &[F128], b: &[F128], r: F128) -> (Vec<F128>, Vec<F128>, S
             adjacent_dots(fo, bo)
         };
         let (mut sf, mut sb) = ([MaybeUninit::uninit(); FOLD_STAGE], [MaybeUninit::uninit(); FOLD_STAGE]);
-        let st = primitives::stream::Stream::new();
+        // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+        let st = unsafe { primitives::stream::Stream::new() };
         for s in (0..len).step_by(FOLD_STAGE) {
             let k = FOLD_STAGE.min(len - s);
             let at = 2 * (base + s)..2 * (base + s + k);
@@ -725,12 +711,10 @@ fn tail_sumcheck(ps: &mut ProverState, mut f: Vec<F128>, mut w: Vec<F128>, mut c
 }
 
 /// Prove `Σ_x witness(x) · b_initial(x) = target` against the L0 commitment
-/// produced by [`commit`] (with `log_batch_size = config.initial_k` and
-/// `log_inv_rate = config.log_inv_rates[0]`).
+/// produced by [`commit`] at `log_inv_rate = config.log_inv_rates[0]`.
 ///
 /// `witness` is owned: where the L0 open recomputes the codeword rows it reads, it keeps it until then.
-/// Otherwise round 2's table reads it last (the end of the level-0 rounds if `initial_k` is 1), and the large
-/// committed stack is gone before the level-1 commit allocates.
+/// Otherwise round 2's table reads it last, and the large committed stack is gone before the level-1 commit allocates.
 ///
 /// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, zero past them. The level-0 rounds
 /// project only those, while `b_initial` keeps the weight over every lane.
@@ -743,7 +727,7 @@ fn tail_sumcheck(ps: &mut ProverState, mut f: Vec<F128>, mut w: Vec<F128>, mut c
 /// Scalars enter the shared transcript as they are transmitted, and authenticated Merkle openings travel as one
 /// phase per level. The caller has already bound the initial commitment and target.
 pub(crate) fn recursive_prover_with_prepared_basis(
-    config: &ProverConfig,
+    config: &WhirConfig,
     log_n: usize,
     witness: Vec<F64>,
     b_initial: InitialBasis,
@@ -751,13 +735,8 @@ pub(crate) fn recursive_prover_with_prepared_basis(
     prover_data: ProverData,
     ps: &mut ProverState,
 ) {
-    let r = config.level_steps;
-    let initial_k = config.initial_k;
-
-    assert_eq!(config.level_ks.len(), r);
-    assert_eq!(config.log_inv_rates.len(), r + 1);
-    assert!(r >= 1);
-    assert!(initial_k >= 1);
+    let r = config.folds.len() - 1;
+    let initial_k = config.folds[0];
 
     let log_msg_cols_0 = log_n - initial_k;
     let block_len_0 = 1usize << (log_msg_cols_0 + config.log_inv_rates[0]);
@@ -803,14 +782,14 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 
     for level in 0..=r {
         if level > 0 {
-            // The level's message is the previous one's low part, its lanes the low `level_ks[level - 1]` variables.
+            // The level's message is the previous one's low part, its lanes the low `folds[level]` variables.
             let mut dense = Dense {
                 f: p,
                 w,
-                stride: 1 << config.level_ks[level - 1],
+                stride: 1 << config.folds[level],
             };
             rounds.clear();
-            for j in 0..config.level_ks[level - 1] {
+            for j in 0..config.folds[level] {
                 let _span = tracing::info_span!("Fold round", level, round = j).entered();
                 let table = dense.table();
                 let ch = fold_round(ps, &table);
@@ -849,7 +828,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 
         // Commit the folded lane's low part as the next level's message, then send its high part.
         let p_high = p.split_off(1 << mu);
-        let k_next = config.level_ks[level];
+        let k_next = config.folds[level + 1];
         assert!(mu >= k_next);
         let span = tracing::info_span!("Commit", level = level + 1).entered();
         let wtns_next = ligero_commit_ext(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
@@ -944,32 +923,22 @@ pub(crate) fn recursive_prover_with_prepared_basis(
 mod tests {
     use super::*;
     use crate::stack_open::{RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
-    use crate::whir_config::test_config_for;
     use primitives::test_rng::Rng;
-
-    /// Pin the production Johnson/OOD profile rather than the small-
-    /// size test fallback.
-    #[test]
-    fn configs_johnson_profile_shape() {
-        config_for_rate(16, LOG_INV_RATE_0).expect("Johnson profile feasible at log_n = 16");
-        // And log_n = 12 is below the production ladder's feasibility floor, so
-        // the tests there use the default_config fallback.
-        assert!(config_for_rate(12, LOG_INV_RATE_0).is_err());
-    }
+    use verifier::MIN_LOG_INV_RATE;
 
     /// At log_n = 18 the production profile's L0 has log_msg_cols = 12 and
     /// enough queries to trip the sparse transposed-NTT dispatch; the smaller
     /// shape stays on the dense path (cols < 12).
     #[test]
     fn induce_dispatch_follows_the_shape() {
-        let pc = config_for_rate(18, LOG_INV_RATE_0).expect("Johnson profile feasible at log_n = 18");
+        let pc = verifier::derive_config(18, MIN_LOG_INV_RATE).unwrap();
         assert!(
-            induce_use_ntt_heuristic(18 - pc.initial_k, pc.log_inv_rates[0], pc.queries[0]),
+            induce_use_ntt_heuristic(18 - pc.folds[0], pc.log_inv_rates[0], pc.queries[0]),
             "shape must select the sparse transposed-NTT induce at L0"
         );
-        let pc16 = config_for_rate(16, LOG_INV_RATE_0).unwrap();
+        let pc16 = verifier::derive_config(16, MIN_LOG_INV_RATE).unwrap();
         assert!(!induce_use_ntt_heuristic(
-            16 - pc16.initial_k,
+            16 - pc16.folds[0],
             pc16.log_inv_rates[0],
             pc16.queries[0]
         ));
@@ -981,16 +950,16 @@ mod tests {
     /// query value is the folded lane's, and every level keeps the running claim.
     #[test]
     fn truncated_lanes_match_an_explicit_zero_tail() {
-        for (log_n, lanes) in [(13usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
-            let pc = test_config_for(log_n);
-            let lane_block = 1usize << (log_n - pc.initial_k);
-            for &n_lanes in lanes.iter().filter(|&&n| n <= 1 << pc.initial_k) {
+        for (log_n, lanes) in [(16usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
+            let pc = verifier::derive_config(log_n, MIN_LOG_INV_RATE).unwrap();
+            let lane_block = 1usize << (log_n - pc.folds[0]);
+            for &n_lanes in lanes {
                 let mut rng = Rng::new(0x5AFE + n_lanes as u64);
                 let used = n_lanes * lane_block;
                 let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| F64(rng.next_u64())).collect();
                 witness[used..].fill(F64::ZERO);
                 // The first and the last committed lane, and the whole stack, whose weight reaches past them.
-                let lane_vars = log_n - pc.initial_k;
+                let lane_vars = log_n - pc.folds[0];
                 let claims: Vec<_> = [(0, lane_vars), (used - lane_block, lane_vars), (0, log_n)]
                     .into_iter()
                     .map(|(offset, vars)| {
@@ -1012,7 +981,7 @@ mod tests {
                 };
 
                 let prove = |msg: &[F64]| {
-                    let (cm, pd) = commit(msg, log_n, pc.initial_k, pc.log_inv_rates[0]);
+                    let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
                     let mut ps = primitives::transcript::ProverState::from_label(b"whir-test");
                     open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring);
                     (cm.root, ps.into_proof())

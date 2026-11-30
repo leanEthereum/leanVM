@@ -1,11 +1,11 @@
 import LeanVM.Guest.Pow
 import LeanVM.Guest.Memory
 import LeanVM.Guest.Memory.StaticRun
-import LeanVM.Guest.CoreMode.HeapCWinM
+import LeanVM.Guest.CoreMode.HeapCWinF
 
 /-! **Definitions about any program import no program's data.** The powers of `g` (`Pow`, over the
 digit tables `Data.GTab`), the honest memory (`Memory`), the static checkers' walk by ranges
-(`Memory.StaticRun`) and the heap check in windows (`CoreMode.HeapCWin`, `HeapCWinF`, `HeapCWinM`)
+(`Memory.StaticRun`) and the heap check in windows (`CoreMode.HeapCWin`, `HeapCWinF`)
 hold for every program, so that an edit of the guest rebuilds none of them nor the generated checks
 that import only them and one function's data. Their guest-specific parts are apart: the powers
 the guest names and its jump table (`Data.Pows`), `main`'s jump table cells (`Memory.TableCells`),
@@ -22,7 +22,7 @@ open Lean Elab Command in
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
   for root in [`LeanVM.Guest.Pow, `LeanVM.Guest.Memory, `LeanVM.Guest.Memory.StaticRun,
-      `LeanVM.Guest.CoreMode.HeapCWinM] do
+      `LeanVM.Guest.CoreMode.HeapCWinF] do
     let mut seen : NameSet := {}
     let mut todo := #[root]
     while !todo.isEmpty do

@@ -16,6 +16,7 @@ public import LeanVM.Guest.CoreMode.Fam.TermDefs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`'s cursor
@@ -40,7 +41,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **`verify_keccak`'s cursor in its stream**: `cursor = stream·g^p`, `tau_g = g^τ`, `9 ≤ τ ≤ 28`,
 and room for its reads. -/
 def VkQ (J : Inst) : Prop :=
-  ∀ σ bufs kids, J.t = .node "verify_keccak" σ bufs kids →
+  ∀ σ bufs kids, J.t = .node fn_idx% «verify_keccak» σ bufs kids →
     ∃ p τ, σ (.n (val% «verify_keccak» "cursor@1")) = σ (.n (val% «verify_keccak» "stream")) * gen ^ p ∧ σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ ∧ 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkNeed τ ≤ 8192
 
 /-- `verify_keccak`'s call arguments in `verify_sub`. -/
@@ -54,7 +55,7 @@ public section
 
 /-- **`verify_sub` calls `verify_keccak` only at `vkArgsV`.** -/
 theorem vs_vk_sites :
-    Res.sitesB (fun f args _ ↦ f != "verify_keccak" || args == vkArgsV) VerifySub.vsT = true := by
+    Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_keccak» || args == vkArgsV) VerifySub.vsT = true := by
   decide +kernel
 
 theorem vk_params : (fn% «verify_keccak»).params = (List.range 13).map V.n := rfl
@@ -74,15 +75,15 @@ theorem vkQ_step (hr : r.Ok) :
   have hJv := hval hct
   rw [hJt] at hJv
   obtain ⟨fn, hfn, hpar, -⟩ := hJv
-  have hcf : c.f = "verify_keccak" := by rw [← hname, hJt]; rfl
+  have hcf : c.f = fn_idx% «verify_keccak» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   -- the caller is `verify_sub`
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
-    (name% «verify_keccak», name% «verify_sub») (by decide)
+    (fn_idx% «verify_keccak», fn_idx% «verify_sub») (by decide)
   have hnI := Da.fn_name_of_find hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
-  have hvs : fI = name% «verify_sub» := by
+  have hvs : fI = fn_idx% «verify_sub» := by
     rcases hcal with h | ⟨h, hl⟩
     · rw [← hnI, h]
     · exfalso
@@ -108,7 +109,7 @@ theorem vkQ_step (hr : r.Ok) :
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (name% «verify_sub», 4, .tab) (by decide) rfl
+  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin⟩ := hQ
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)

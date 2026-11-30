@@ -104,11 +104,11 @@ inductive SStep : ℕ → Stmt → ℕ → Prop
   | store {w d p off : ℕ} : d < w → p < w → SStep w (.atom (.load (.n d) (.n p) off)) w
   | alloc {w d n : ℕ} : w ≤ d → SStep w (.atom (.hint (.alloc (.n d) n))) (d + 1)
   | allocDyn {w d s : ℕ} : w ≤ d → s < d → SStep w (.atom (.hint (.allocDyn (.n d) (.n s)))) (d + 1)
-  | callIf {w c : ℕ} {f : String} {args : List ℕ} : c < w → (∀ a ∈ args, a < w) →
+  | callIf {w c : ℕ} {f : FnId} {args : List ℕ} : c < w → (∀ a ∈ args, a < w) →
       SStep w (.callIf (.n c) f (args.map V.n)) w
-  | call0 {w : ℕ} {f : String} {args : List ℕ} : (∀ a ∈ args, a < w) →
+  | call0 {w : ℕ} {f : FnId} {args : List ℕ} : (∀ a ∈ args, a < w) →
       SStep w (.call f (args.map V.n) []) w
-  | call1 {w r : ℕ} {f : String} {args : List ℕ} : w ≤ r → (∀ a ∈ args, a < r) →
+  | call1 {w r : ℕ} {f : FnId} {args : List ℕ} : w ≤ r → (∀ a ∈ args, a < r) →
       SStep w (.call f (args.map V.n) [.n r]) (r + 1)
 
 /-- **A block in order**, from the watermark `w` to `w'`. -/

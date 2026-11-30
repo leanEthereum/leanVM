@@ -35,7 +35,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-! ## The buffers -/
 
@@ -419,7 +419,7 @@ theorem os_call_of_allOkAg {C : CallRel} {rd : Reader} {σ σ' : Val} {pre : Lis
 /-- **A named frame of a flat body proved at `osCR` on every memory holding `Lk`** is complete
 placed on `Lk`, given its kind's placed statement at an optional bound. -/
 theorem os_kid_namedX {Lk : Layout} {σ : Val} {pre : List Stmt}
-    {Sp : String → List E → List E → Prop}
+    {Sp : FnId → List E → List E → Prop}
     (hall : ∀ rd, LowDef κ rd → MemL rd Lk → ∃ σ', AllOk (osCR rd Sp (OsXOk κ Lk)) rd σ' pre ∧ CallAg pre σ' σ)
     (hdo : ∀ s ∈ pre, DispOk σ s)
     (hfl : ∀ s ∈ pre, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)
@@ -439,7 +439,7 @@ theorem os_kid_namedX {Lk : Layout} {σ : Val} {pre : List Stmt}
     fun rd hl hm ↦ (hpre rd hl hm).1
 
 theorem os_kid_namedO {Lk : Layout} {σ : Val} {pre : List Stmt}
-    {Sp : String → List E → List E → Prop}
+    {Sp : FnId → List E → List E → Prop}
     (hall : ∀ rd, LowDef κ rd → MemL rd Lk → ∃ σ', AllOk (osCR rd Sp (OsXOk κ Lk)) rd σ' pre ∧ CallAg pre σ' σ)
     (hdo : ∀ s ∈ pre, DispOk σ s)
     (hfl : ∀ s ∈ pre, ∀ x fs a r, s = .dispatch x fs a r → fs.length < 2 ^ 64 - 1)

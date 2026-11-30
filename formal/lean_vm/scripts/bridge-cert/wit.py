@@ -104,4 +104,4 @@ end
 end LeanVM.Guest.Bridge.WitChk
 ''')
     print(f'bridge-cert: the witness hints of {len(lk)} functions over {len(groups)} link modules')
-    return data.quiet(files), set(glob.glob(os.path.join(OUT, '*.lean')))
+    return files, set(glob.glob(os.path.join(OUT, '*.lean')))

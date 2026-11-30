@@ -1,32 +1,23 @@
 /-
   Writes LeanVM/Guest/Fast/WhirTables.lean: `open_stacked`'s template's stream words and
   `level_queries` dispatches at every size and rate (`osQCalls`, `Fast/WhirTemplate.lean`), each
-  function a dispatch names by its index, read off `Data.nameT` (`Memory/GuestCallees.lean`).
+  function a dispatch names by its index (`FnId`).
   `Fast/WhirCalls.lean` checks the tables against the template in the kernel.
 
-  Run from lean_vm after `lake build LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.Memory.GuestCallees`:
+  Run from lean_vm after `lake build LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.B1.Opening.QueriesLoops`:
   `lake env lean --run scripts/whir-tables.lean [--check]`; `--check` writes nothing and fails when
   the file differs (`scripts/regen-guest.sh` runs it).
 -/
 import LeanVM.Guest.Fast.WhirTemplate
 import LeanVM.Guest.B1.Opening.QueriesLoops
-import LeanVM.Guest.Memory.GuestCallees
+import LeanVM.Generated
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
   LeanVM.Guest.Fast
 
 def out : System.FilePath := "LeanVM/Guest/Fast/WhirTables.lean"
 
-/-- The entries of a search tree. -/
-def entries {α : Type} : NTree α → List (ℕ × α)
-  | .leaf => []
-  | .node k v l r => entries l ++ (k, v) :: entries r
-
 def text : String := Id.run do
-  -- a function's index is one past its core index
-  let idx : Std.HashMap String Nat :=
-    (entries Data.nameT).foldl (fun m (k, n) => m.insert n (k + 1)) {}
-  let ix := fun (n : String) => idx.getD n 0
   let words := (List.range (ligNSizes * ligNRates)).map fun j => osWordsLen (osCfgAt j)
   let wl := (List.range ligNRates).map fun ri =>
     ", ".intercalate (((words.drop (ligNSizes * ri)).take ligNSizes).map toString)
@@ -35,8 +26,8 @@ def text : String := Id.run do
     let (lvl, lv, args, rets) := q
     let nm := osOqName c lvl lv
     let sh := openingQueriesLoops.findIdx (·.1 == nm)
-    let e := openingQueriesLoops.getD sh ("", "", oqShapeZero)
-    s!"⟨{sh}, {ix (osQueriesName c lvl lv)}, {ix nm}, {ix e.2.1}, " ++
+    let e := openingQueriesLoops.getD sh (0, 0, oqShapeZero)
+    s!"⟨{sh}, {osQueriesName c lvl lv}, {nm}, {e.2.1}, " ++
       s!"{lv.queries / (1 + lvBase lvl)}, {lv.queries % (1 + lvBase lvl)}, {lv.depth}, {lv.capDepth}, " ++
       s!"{ns args}, {ns rets}⟩"
   let cfgs := (List.range (ligNSizes * ligNRates)).map fun j =>
@@ -97,7 +88,7 @@ end LeanVM.Guest.Fast
 "
 
 def main (args : List String) : IO UInt32 := do
-  let s := text
+  let s := LeanVM.Generated.mark text
   if args.contains "--check" then
     let same ← if ← out.pathExists then pure ((← IO.FS.readFile out) == s) else pure false
     if !same then

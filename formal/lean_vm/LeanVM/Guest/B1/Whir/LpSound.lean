@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Whir.Squeezes
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Whir.RateCfg
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `level_positions`, soundly
@@ -40,27 +41,27 @@ def MeaningLevelPositions (S d cd : ℕ) (rd : Reader) (args rets : List E) : Pr
     rets = ((⟨(args.drop 1).take 5, []⟩ : Fs).squeezeN (S - 1)).2.cap
 
 /-- `level_positions`' body but its return. -/
-def lpBodyA (d cd : ℕ) (loop : String) : List Stmt :=
+def lpBodyA (d cd : ℕ) (loop : FnId) : List Stmt :=
   [osCst 10 (gw 1), osMul 11 9 10, osMul 12 11 11, osMul 13 12 12, osMul 14 13 11,
-    .atom (.hint (.allocDyn (.n 15) (.n 14)))] ++
-    ((List.range 5).map fun i ↦ osLd (1 + i) 15 (5 + i)) ++
-    [.call (dqwName d cd) [.n 0, .n 6, .n 7, .n 8] []] ++
-    osLoopCallR loop 1 9 [15, 6, 7, 8] 16 ++
-    [osMul 19 9 9, osMul 20 19 19, osMul 21 20 9, osMul 22 15 21] ++
-    ((List.range 5).map fun i ↦ osLd (23 + i) 22 i) ++
+    .atom (.hint (.allocDyn (.n 15) (.n 14)))] ⧺
+    ((List.range 5).map fun i ↦ osLd (1 + i) 15 (5 + i)) ⧺
+    [.call (dqwName d cd) [.n 0, .n 6, .n 7, .n 8] []] ⧺
+    osLoopCallR loop 1 9 [15, 6, 7, 8] 16 ⧺
+    [osMul 19 9 9, osMul 20 19 19, osMul 21 20 9, osMul 22 15 21] ⧺
+    ((List.range 5).map fun i ↦ osLd (23 + i) 22 i) ⧺
     ((List.range 5).map fun i ↦ osCp (28 + i) (23 + i))
 
-theorem lpBody_split (d cd : ℕ) (loop : String) :
-    lpBody d cd loop = lpBodyA d cd loop ++ [.ret ((List.range 5).map fun i ↦ .n (28 + i))] := by
+theorem lpBody_split (d cd : ℕ) (loop : FnId) :
+    lpBody d cd loop = lpBodyA d cd loop ⧺ [.ret ((List.range 5).map fun i ↦ .n (28 + i))] := by
   simp only [lpBody, lpBodyA, List.append_assoc]
 
-theorem lpBodyA_flat (d cd : ℕ) (loop : String) : (lpBodyA d cd loop).all Stmt.flat = true := by
+theorem lpBodyA_flat (d cd : ℕ) (loop : FnId) : (lpBodyA d cd loop).all Stmt.flat = true := by
   simp [lpBodyA, osLoopCallR, Stmt.flat, List.range_succ]
 
 /-- **`level_positions`, soundly**: a call of a specialization whose body is `lpBody d cd loop`
 and whose loop is `lpLoopBody d cd loop`, at `g^S` its last argument, on a memory image whose
 window tables are at the argument `tabs`, establishes `MeaningLevelPositions`. -/
-theorem lp_sound {name loop : String} {S d cd : ℕ}
+theorem lp_sound {name loop : FnId} {S d cd : ℕ}
     (hf : FnIsP P name (osParams 10) (lpBody d cd loop))
     (hl : FnIsP P loop (osParams 6) (lpLoopBody d cd loop))
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)

@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«claim_list_chain»
 `13 (a + b + 1)`, `claim_list_chain_loop0`'s `a · iterK fs SK "claim_list_chain_loop0"` and
 `claim_list_chain_loop1`'s `b · iterK fs SK "claim_list_chain_loop1"` and each loop's frame, its run's phantom or,
 when not entered, the untaken call's, `claim_list_tail`'s `SB`. `clB fs SB SK n`: `claim_list_digest`'s, its frame
-and, when `n ≠ 0`, `list_split`'s bound `SB "list_split"` and `chB`. The static bounds `SB`, `SK` are hypotheses
+and, when `n ≠ 0`, `list_split`'s bound `SB fn_idx% «list_split»` and `chB`. The static bounds `SB`, `SK` are hypotheses
 (`TotalLe`, `TotalLeOn` on `LoopPre`). `list_split_completeAtDTB`: `list_split` within its bound.
 -/
 
@@ -50,26 +50,26 @@ open LeanVM.Guest.Budget (NodeHonest)
 `13 (a + b + 1)`, `claim_list_chain_loop0`'s `a · iterK fs SK "claim_list_chain_loop0"` and
 `claim_list_chain_loop1`'s `b · iterK fs SK "claim_list_chain_loop1"` and each loop's frame, its run's phantom or,
 when not entered, the untaken call's tail, `claim_list_tail`'s `SB`. -/
-def chB (fs : String → ℕ) (SB SK : String → ℕ) (n : ℕ) : ℕ :=
-  fs "claim_list_chain" + 13 * (n / 136 + n % 136 / 17 + 1) +
-    ((if n / 136 ≠ 0 then n / 136 * iterK fs SK name% «claim_list_chain_loop0» + fs
-        name% «claim_list_chain_loop0» else fs (tailKey name% «claim_list_chain_loop0»)) +
-      ((if n % 136 / 17 ≠ 0 then n % 136 / 17 * iterK fs SK name% «claim_list_chain_loop1» + fs
-          name% «claim_list_chain_loop1»
-        else fs (tailKey name% «claim_list_chain_loop1»)) +
-        (SB "claim_list_tail" + 0)))
+def chB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (n : ℕ) : ℕ :=
+  fs fn_idx% «claim_list_chain» + 13 * (n / 136 + n % 136 / 17 + 1) +
+    ((if n / 136 ≠ 0 then n / 136 * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
+        fn_idx% «claim_list_chain_loop0» else fs (tailKey fn_idx% «claim_list_chain_loop0»)) +
+      ((if n % 136 / 17 ≠ 0 then n % 136 / 17 * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
+          fn_idx% «claim_list_chain_loop1»
+        else fs (tailKey fn_idx% «claim_list_chain_loop1»)) +
+        (SB fn_idx% «claim_list_tail» + 0)))
 
 /-- **`claim_list_digest`'s words** on `n` claims: its frame; when `n ≠ 0`, `list_split`'s bound and `claim_list_chain`'s
 words. -/
-def clB (fs : String → ℕ) (SB SK : String → ℕ) (n : ℕ) : ℕ :=
-  if n = 0 then fs "claim_list_digest" else
-    fs "claim_list_digest" + (SB "list_split" + (chB fs SB SK n + 0))
+def clB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (n : ℕ) : ℕ :=
+  if n = 0 then fs fn_idx% «claim_list_digest» else
+    fs fn_idx% «claim_list_digest» + (SB fn_idx% «list_split» + (chB fs SB SK n + 0))
 
 /-- `list_split` within its static bound. -/
-theorem list_split_completeAtDTB (fs : String → ℕ) (cert : String → V → ℕ) {κ : ℕ} {a b c : ℕ}
+theorem list_split_completeAtDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {a b c : ℕ}
     (hκ : 20 ≤ κ) (ha : a < bigFramesCap) (hb : b < bigGroups) (hc : c < claimGroup) {Bls : ℕ}
-    (hT : TotalLe coreProgram fs "list_split" (fun _ => Bls)) :
-    CompleteAtDTB fs cert κ "list_split" [] [gen ^ (claimBig * a + claimGroup * b + c)]
+    (hT : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => Bls)) :
+    CompleteAtDTB fs cert κ fn_idx% «list_split» [] [gen ^ (claimBig * a + claimGroup * b + c)]
       (Returns [gen ^ a, gen ^ b, gen ^ c]) (fun _ => True) Bls :=
   completeAtDTB_of_relIn list_split_pure (List.mem_singleton_self _)
     (fun rd t rets' hn hv hb => hT rd t _ rets' hn hv hb) fun rd hl _ =>
@@ -86,17 +86,17 @@ set_option maxRecDepth 20000 in
 /-- **`claim_list_chain` is complete, placed, by a tree of honest shape, within `chB`**: `0 < n < 136 · 2^20`
 claims' cells at `g^eP` among the caller's words, its chain buffer after its frame holding the states after each
 frame; it returns their digest's cells. -/
-theorem claim_list_chain_completeAtTB (fs : String → ℕ) (cert : String → V → ℕ) {Lin : Main.Layout}
+theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.Layout}
     {eP n : ℕ} {cells : List E} (hn : n < 2 ^ 23) (hl : cells.length = 4 * n)
-    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells) {SB SK : String → ℕ}
-    (hL15 : TotalLeOn coreProgram fs name% «claim_list_chain_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK name% «claim_list_chain_loop0» + fs
-          name% «claim_list_chain_loop0»))
-    (hL16 : TotalLeOn coreProgram fs name% «claim_list_chain_loop1» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK name% «claim_list_chain_loop1» + fs
-          name% «claim_list_chain_loop1»))
-    (hCL : TotalLe coreProgram fs "claim_list_tail" (fun _ => SB "claim_list_tail")) :
-    CompleteAtDTB fs cert 23 "claim_list_chain" Lin
+    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells) {SB SK : FnId → ℕ}
+    (hL15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
+          fn_idx% «claim_list_chain_loop0»))
+    (hL16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
+          fn_idx% «claim_list_chain_loop1»))
+    (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
+    CompleteAtDTB fs cert 23 fn_idx% «claim_list_chain» Lin
       [gen ^ eP, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
       (Returns (digestCells (keccak256 (cellsBytes cells)))) (chHonest n) (chB fs SB SK n) := by
   intro fp
@@ -107,7 +107,7 @@ theorem claim_list_chain_completeAtTB (fs : String → ℕ) (cert : String → V
   have ha20 : a < 1048576 := by omega
   have hb8 : b < 8 := by omega
   have hr17 : r < 17 := Nat.mod_lt _ (by norm_num)
-  set b0 := fp + fs "claim_list_chain" with hb0
+  set b0 := fp + fs fn_idx% «claim_list_chain» with hb0
   set chain : E := gen ^ b0 with hchain
   set Own : Main.Layout := [(b0, chainCells cells a b)] with hOwn
   set D := keccak256 (cellsBytes cells) with hD
@@ -119,39 +119,39 @@ theorem claim_list_chain_completeAtTB (fs : String → ℕ) (cert : String → V
     reads_of_memL hm List.mem_cons_self
   -- the callees
   let ks : List Kid :=
-    [⟨name% «claim_list_chain_loop0», decide (a ≠ 0), [1, gen ^ a, chain, gen ^ eP],
+    [⟨fn_idx% «claim_list_chain_loop0», decide (a ≠ 0), [1, gen ^ a, chain, gen ^ eP],
           Lin ++ Own, Returns []⟩,
-      ⟨name% «claim_list_chain_loop1», decide (b ≠ 0), [1, gen ^ b, chain * gen ^ (13 * a),
+      ⟨fn_idx% «claim_list_chain_loop1», decide (b ≠ 0), [1, gen ^ b, chain * gen ^ (13 * a),
           gen ^ eP * gen ^ (544 * a)],
         Lin ++ Own, Returns []⟩,
-      ⟨"claim_list_tail", true, [chain * gen ^ (13 * (a + b)), gen ^ eP * gen ^ (544 * a + 68 * b),
+      ⟨fn_idx% «claim_list_tail», true, [chain * gen ^ (13 * (a + b)), gen ^ eP * gen ^ (544 * a + 68 * b),
           gen ^ r], Lin ++ Own, Returns (digestCells D)⟩]
-  set Bs : List ℕ := [a * iterK fs SK name% «claim_list_chain_loop0» + fs name% «claim_list_chain_loop0»,
-    b * iterK fs SK name% «claim_list_chain_loop1» + fs name% «claim_list_chain_loop1», SB "claim_list_tail"] with hBs
+  set Bs : List ℕ := [a * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs fn_idx% «claim_list_chain_loop0»,
+    b * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs fn_idx% «claim_list_chain_loop1», SB fn_idx% «claim_list_tail»] with hBs
   have hokB : KidsDTB fs cert 20 ks chTs Bs := by
     refine ⟨fun ht => ?_, fun ht => ?_, fun _ => ?_, trivial⟩
     · simp only [decide_eq_true_eq] at ht
       refine (completeAt_of_rel_pureBat big_pure (List.mem_singleton_self _) (fun rd hm => ?_) 20
-        (B := a * iterK fs SK name% «claim_list_chain_loop0» + fs
-            name% «claim_list_chain_loop0») (fun rd t hn hv hb => ?_)).toDTB
+        (B := a * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
+            fn_idx% «claim_list_chain_loop0») (fun rd t hn hv hb => ?_)).toDTB
       · have hr := hLe rd (memL_append.mp hm).1
         have hmem := claimChainMem_of_reads hl hr (hmOwn rd (memL_append.mp hm).2)
-        exact (guard_complete (find_of_idx big_idx)
+        exact (guard_complete (big_idx)
           (grpc_shapeF grpc_big) (cl_bigBlocks hl hr hmem)).2 ((one_add_gen_ne (by omega)).mpr ht)
       · have := hL15 rd t _ _ hn (loopPre_gen (m := a) (by omega) (by omega) _) hv hb
         simpa [logG_gen_pow (show a < 2 ^ 64 - 1 by omega)] using this
     · simp only [decide_eq_true_eq] at ht
       refine (completeAt_of_rel_pureBat grp_pure (List.mem_singleton_self _) (fun rd hm => ?_) 20
-        (B := b * iterK fs SK name% «claim_list_chain_loop1» + fs
-            name% «claim_list_chain_loop1») (fun rd t hn hv hb => ?_)).toDTB
+        (B := b * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
+            fn_idx% «claim_list_chain_loop1») (fun rd t hn hv hb => ?_)).toDTB
       · have hr := hLe rd (memL_append.mp hm).1
         have hmem := claimChainMem_of_reads hl hr (hmOwn rd (memL_append.mp hm).2)
-        exact (guard_complete (find_of_idx grp_idx)
+        exact (guard_complete (grp_idx)
           (grpc_shapeF grpc_ok) (cl_grpBlocks hl hr hmem)).2 ((one_add_gen_ne (by omega)).mpr ht)
       · have := hL16 rd t _ _ hn (loopPre_gen (m := b) (by omega) (by omega) _) hv hb
         simpa [logG_gen_pow (show b < 2 ^ 64 - 1 by omega)] using this
     · refine (completeAt_of_rel_pureB tail_pure List.mem_cons_self (fun rd hm => ?_) 20
-        (B := fun _ => SB "claim_list_tail") hCL).toDTB
+        (B := fun _ => SB fn_idx% «claim_list_tail») hCL).toDTB
       have hr := hLe rd (memL_append.mp hm).1
       have hS := state_of_reads (hmOwn rd (memL_append.mp hm).2) (le_refl (a + b))
       rw [clU_last] at hS
@@ -171,7 +171,7 @@ theorem claim_list_chain_completeAtTB (fs : String → ℕ) (cert : String → V
   obtain ⟨o3, t3, rfl, hl3⟩ := exists_of_length_succ hl2
   obtain rfl := List.eq_nil_of_length_eq_zero hl3
   obtain ⟨h1, h2, h3, -⟩ := hoo
-  refine ⟨fs "claim_list_chain" + 13 * (a + b + 1) + Nk, Own ++ Lk, _, [], ?_, ⟨rfl, rfl⟩, ?_,
+  refine ⟨fs fn_idx% «claim_list_chain» + 13 * (a + b + 1) + Nk, Own ++ Lk, _, [], ?_, ⟨rfl, rfl⟩, ?_,
     by rw [List.nil_append]; exact disj_append hDo hD hWo hW le_rfl, fun rd hlow hm => ?_⟩
   · have hb := hNk
     simp only [kidsBoundL, ks, hBs, List.headD_cons, List.tail_cons, ↓reduceIte,
@@ -192,13 +192,13 @@ theorem claim_list_chain_completeAtTB (fs : String → ℕ) (cert : String → V
   set σ := chσ rd (gen ^ eP) n chain D with hσ
   -- the path
   have hw : walk σ (Fn.body fn% «claim_list_chain») =
-      .ret (chP1.flatMap (Main.slEvs σ) ++ .call "claim_list_tail" [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")] ::
+      .ret (chP1.flatMap (Main.slEvs σ) ++ .call fn_idx% «claim_list_tail» [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")] ::
         chPost.flatMap (Main.slEvs σ)) [.n (val% «claim_list_chain» "s13#0"), .n (val% «claim_list_chain» "s13#0[1]")] := by
     rw [chain_body, ← List.cons_append, ← List.append_assoc, Main.walk_straight σ _ _ (by
       rw [List.all_append, chP1_straight, List.all_cons, chPost_straight]; rfl), List.flatMap_append,
       List.flatMap_cons]
     rfl
-  set es := chP1.flatMap (Main.slEvs σ) ++ .call "claim_list_tail" [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")] ::
+  set es := chP1.flatMap (Main.slEvs σ) ++ .call fn_idx% «claim_list_tail» [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")] [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")] ::
       chPost.flatMap (Main.slEvs σ) with hes
   have hmE : ∀ s ∈ chP1 ++ chPost, ∀ a, s = .atom a → a.Holds rd σ := by
     intro s hs a rfl
@@ -236,14 +236,14 @@ theorem claim_list_chain_completeAtTB (fs : String → ℕ) (cert : String → V
     rw [hV.v49]; exact decide_eq_decide.mpr (one_add_gen_ne (by omega))
   have h69 : decide (σ (.n (val% «claim_list_chain» "s5#1")) ≠ 0) = decide (b ≠ 0) := by
     rw [hV.v69]; exact decide_eq_decide.mpr (one_add_gen_ne (by omega))
-  have hcalls : calls es = [⟨name% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], [], decide (a ≠ 0)⟩,
-      ⟨name% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")], [], decide (b ≠ 0)⟩,
-      ⟨"claim_list_tail", [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")], true⟩] := by
+  have hcalls : calls es = [⟨fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], [], decide (a ≠ 0)⟩,
+      ⟨fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")], [], decide (b ≠ 0)⟩,
+      ⟨fn_idx% «claim_list_tail», [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")], true⟩] := by
     rw [hes, es3_calls, hpc, hqc, chP1_calls, chPost_parts.2.2.1]
     simp only [List.map_cons, List.map_nil, Main.mkCall, h49, h69, List.cons_append,
       List.nil_append]
   have hown : ∀ i, b0 ≤ i → i < b0 + 13 * (a + b + 1) →
-      ownData cert fp (fp + fs "claim_list_chain") "claim_list_chain" [13 * (a + b + 1)] es i :=
+      ownData cert fp (fp + fs fn_idx% «claim_list_chain») fn_idx% «claim_list_chain» [13 * (a + b + 1)] es i :=
     fun i h1 h2 => Or.inl ⟨(13 * (a + b + 1), b0), List.Mem.head _, h1, h2⟩
   have h := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (fp := fp) (N := Nk)
@@ -306,20 +306,20 @@ theorem claim_list_chain_completeAtTB (fs : String → ℕ) (cert : String → V
 set_option maxRecDepth 20000 in
 /-- **`claim_list_digest` is complete, placed, by a tree of honest shape, within `clB`**: `n < 136 · 2^20` claims'
 cells at `g^eP` among the caller's words; it returns their digest's cells. -/
-theorem claim_list_digest_completeAtTB (fs : String → ℕ) (cert : String → V → ℕ) {Lin : Main.Layout}
+theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.Layout}
     {eP n : ℕ} {cells : List E} (hn : n < 2 ^ 23) (hl : cells.length = 4 * n)
-    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells) {SB SK : String → ℕ}
-    (hLS : TotalLe coreProgram fs "list_split" (fun _ => SB "list_split"))
-    (hL15 : TotalLeOn coreProgram fs name% «claim_list_chain_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK name% «claim_list_chain_loop0» + fs
-          name% «claim_list_chain_loop0»))
-    (hL16 : TotalLeOn coreProgram fs name% «claim_list_chain_loop1» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK name% «claim_list_chain_loop1» + fs
-          name% «claim_list_chain_loop1»))
-    (hCL : TotalLe coreProgram fs "claim_list_tail" (fun _ => SB "claim_list_tail")) :
-    CompleteAtDTB fs cert 23 "claim_list_digest" Lin [gen ^ eP, gen ^ n]
+    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells) {SB SK : FnId → ℕ}
+    (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
+    (hL15 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop0» + fs
+          fn_idx% «claim_list_chain_loop0»))
+    (hL16 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «claim_list_chain_loop1» + fs
+          fn_idx% «claim_list_chain_loop1»))
+    (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
+    CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» Lin [gen ^ eP, gen ^ n]
       (Returns (digestCells (keccak256 (cellsBytes cells))))
-      (NodeHonest coreProgram "claim_list_digest" (clQ n) (clCalls n) (clBufs n) (clTs n))
+      (NodeHonest coreProgram fn_idx% «claim_list_digest» (clQ n) (clCalls n) (clBufs n) (clTs n))
       (clB fs SB SK n) := by
   intro fp
   have mH : ∀ s ∈ clHead, isAtomS s = true := by decide
@@ -328,7 +328,7 @@ theorem claim_list_digest_completeAtTB (fs : String → ℕ) (cert : String → 
   · -- the empty list
     have hcl : cells = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
     subst hcl
-    refine ⟨fs "claim_list_digest", [], _, [], by simp [clB], ⟨rfl, rfl⟩, fun q hq => by simp at hq, B1.disj_nil,
+    refine ⟨fs fn_idx% «claim_list_digest», [], _, [], by simp [clB], ⟨rfl, rfl⟩, fun q hq => by simp at hq, B1.disj_nil,
       fun rd hlow hm => ?_⟩
     obtain ⟨hat, e0, e1, h30, h3, hret⟩ := clz_core (rd := rd) (gen ^ eP) (hlow.mono (by norm_num))
     set σ := clzσ rd (gen ^ eP) with hσ
@@ -409,23 +409,23 @@ theorem claim_list_digest_completeAtTB (fs : String → ℕ) (cert : String → 
   · -- a nonempty list
     set D := keccak256 (cellsBytes cells) with hD
     let ks : List Kid :=
-      [⟨"list_split", true, [gen ^ n], [], Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]⟩,
-        ⟨"claim_list_chain", true, [gen ^ eP, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)],
+      [⟨fn_idx% «list_split», true, [gen ^ n], [], Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]⟩,
+        ⟨fn_idx% «claim_list_chain», true, [gen ^ eP, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)],
           Lin, Returns (digestCells D)⟩]
-    have hokB : KidsDTB fs cert 23 ks (clTs n) [SB "list_split", chB fs SB SK n] := by
+    have hokB : KidsDTB fs cert 23 ks (clTs n) [SB fn_idx% «list_split», chB fs SB SK n] := by
       refine ⟨fun _ => ?_, fun _ => claim_list_chain_completeAtTB fs cert hn hl hLe hL15 hL16 hCL, trivial⟩
       have := list_split_completeAtDTB fs cert (κ := 23) (a := n / 136) (b := n % 136 / 17) (c := n % 17)
         (by norm_num) (by simp [bigFramesCap]; omega) (by simp [bigGroups]; omega) (by simp [claimGroup]; omega) hLS
       rwa [show claimBig * (n / 136) + claimGroup * (n % 136 / 17) + n % 17 = n by
         simp [claimBig, claimGroup]; omega] at this
     obtain ⟨Nk, Lk, outs, hNk, hoo, hW, hDj, -, hKids⟩ :=
-      kidsFromInT_of_kidsDTB (fs := fs) (cert := cert) 23 ks (clTs n) _ hokB (fp + fs "claim_list_digest")
+      kidsFromInT_of_kidsDTB (fs := fs) (cert := cert) 23 ks (clTs n) _ hokB (fp + fs fn_idx% «claim_list_digest»)
     have hl0 : outs.length = 2 := hoo.length
     obtain ⟨o1, t1, rfl, hl1⟩ := exists_of_length_succ hl0
     obtain ⟨o2, t2, rfl, hl2⟩ := exists_of_length_succ hl1
     obtain rfl := List.eq_nil_of_length_eq_zero hl2
     obtain ⟨h1, h2, -⟩ := hoo
-    refine ⟨fs "claim_list_digest" + Nk, Lk, _, [], ?_, ⟨rfl, rfl⟩, ?_, by rw [List.nil_append]; exact hDj,
+    refine ⟨fs fn_idx% «claim_list_digest» + Nk, Lk, _, [], ?_, ⟨rfl, rfl⟩, ?_, by rw [List.nil_append]; exact hDj,
       fun rd hlow hm => ?_⟩
     · have hb := hNk
       simp only [kidsBoundL, ks, List.headD_cons, List.tail_cons, ↓reduceIte] at hb

@@ -10,6 +10,7 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 public import LeanVM.Guest.B1.Sumcheck.Run
+public import LeanVM.Guest.B1.Gkr.Spec
 
 /-!
 # The table phase and the public input phase
@@ -100,7 +101,7 @@ theorem vt_tablePhase_run (layout : Layout) (bus : BusResult) (s0 : Fs) {n : ℕ
   exact RunsTo.of_eq (h0.bind (h1.bind h3)) rfl (by simp) rfl rfl
 
 /-- **`publicInputPhase` as a run.** -/
-theorem vt_publicInputPhase_run (layout : Layout) (pi : Digest) (s : Fs) :
+theorem vt_publicInputPhase_run (layout : Layout) (pi : Digest256) (s : Fs) :
     RunsTo (publicInputPhase layout pi) s []
       (List.zipWith (fun column value ↦ ⟨column, s.squeeze.1 ::
         List.replicate ((layout.placement memory0).variableCount - 1) 0, value⟩)

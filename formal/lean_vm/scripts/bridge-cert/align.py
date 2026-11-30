@@ -1,10 +1,11 @@
-"""The hint bridge's alignment contexts (`LeanVM/Guest/Bridge/Align/*.lean`; a long function's, `AlignCtx/*/*.lean`).
+"""The hint bridge's alignment contexts (`LeanVM/Guest/Bridge/Align/*.lean`, by groups of packs; a long function's,
+`AlignCtx/*/*.lean`).
 
 The pass mirrors `Bridge.alignOk` (`LeanVM/Guest/Bridge/AlignDefs.lean`) over the generated data: a forward
 walk over each function's code pairing its flow hints, branches, table jumps, call sites and returns with
 body positions (zippers into the body), finding the cells only hints touch as `gen.py` does. It writes, per
-pack of the bundles, each function's context and the kernel's checks of its hint-only cells; the alignment
-itself follows from the core route's pairing (`core-mode/pair.py`, `CoreMode.alignOk_of_pairOk`). A function
+pack of the bundles, each function's context (its hint-only cells are fresh by `Memory/GuestExtra.lean`'s
+`extraOk_all`); the alignment itself follows from the core route's pairing (`core-mode/pair.py`, `CoreMode.aligned_of_pairOk`). A function
 longer than `WIN` instructions has a context of its own (`AlignCtx/<fn>/`), its checks but the pass
 (`alignPreOk`) apart; one longer than `SLICE` instructions has its cells packed ahead in pieces
 (`Bridge.packSt`), so no module walks its whole cells.
@@ -56,7 +57,7 @@ def functions():
         pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
         if pl:
             pt = pl.group(1)
-            st = re.search(r'^  stat := (.*)$', pt, re.M)
+            st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
             if st:
                 for m in re.finditer(r'\((\d+), \(\.(k|fpg) (\d+)(?: (\d+))?\)\)', st.group(1)):
                     stat[int(m.group(1))] = (m.group(2), int(m.group(3)), int(m.group(4) or 0))
@@ -104,8 +105,11 @@ def jump_table(pows):
     for c in sorted((n for n in ds if re.fullmatch(r'f0c\d+', n)), key=lambda n: int(n[3:])):
         for x in as_list(env(c), env):
             h, a = head(x)
-            if h == '.set' and a[2] == 0 and a[1] in pows:
-                jt[a[0]] = pows[a[1]]
+            if h == '.setConstant':
+                (_, o), (_, (k0, k1)) = head(a[0]), head(a[1])
+                if k1 == 0 and k0 in pows:
+                    jt[o[0]] = pows[k0]
+    assert jt, 'no jump table in the bytecode (f0c*)'
     return jt
 
 
@@ -308,16 +312,26 @@ def align(F, body, A, locs, plumb_cells, pows, jt, ents, cuts=()):
                 tabs.insert(0, (F['arms'][a[1]][1], z, min(min(o for o, _ in tg), 1 << 64)))
         else:
             cur, tg = z, []
-        for t in reversed(tg):
-            n = 0
-            while n < len(pend) and pend[n][0] < t[0]:
-                n += 1
-            pend.insert(n, t)
+        pend = merge_p(tg, pend)
     if cur is not None or pend:
         raise Fail('falls off the end')
     if len(code) in cut_set:
         states[len(code)] = (len(code), nd, None, [], [(b, key(z), m) for b, z, m in tabs])
     return sorted(extra.items()), states
+
+
+def merge_p(tg, pend):
+    """`Bridge.mergeP`: the arrivals `tg` merged into the pending ones by offset in one pass, an arrival before the
+    pending ones at its offset or later, the arrivals left once the pending ones are passed after them."""
+    out, j = [], 0
+    for n, t in enumerate(tg):
+        while j < len(pend) and pend[j][0] < t[0]:
+            out.append(pend[j])
+            j += 1
+        if j == len(pend):
+            return out + tg[n:]
+        out.append(t)
+    return out + pend[j:]
 
 
 def data_flow():
@@ -347,37 +361,28 @@ noncomputable def alignCtx : Bridge.AlignCtx :=
 '''
 
 
-def cells_thm(f, cells):
-    k = f['key']
-    return f'''/-- `{k}`: its hint-only cells are fresh. -/
-theorem alignCellsOk :
-    Bridge.cellsFresh Fn.«{k}».cert.locs (Bridge.plumbCells Fn.«{k}».plumb) {cells} = true := by
-  decide +kernel
-'''
-
-
 def ents_lit(f):
-    """The callees with their entries, each entry by its stable name (`CoreMode/GlueE/<pack>.lean`'s `Fn.«k».entry`, the
-    glue), not as a number."""
-    return '[' + ', '.join(f'("{n}", Fn.«{c}».entry)' for n, c, _ in f['entk']) + ']'
+    """The callees by index (`Core.FnId`, `data.fn_id`) with their entries, each entry by its stable name
+    (`CoreMode/GlueE/`'s `Fn.«k».entry`, the glue), not as a number."""
+    return '[' + ', '.join(f'({data.fn_id(n)}, Fn.«{c}».entry)' for n, c, _ in f['entk']) + ']'
 
 
 def bases(f, pack):
     return ['LeanVM.Guest.Bridge.AlignDefs', 'Statement.Data.AdviceHints', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CoreMode.GlueG',
             f'LeanVM.Guest.Pack.«{pack}».Bundle',
             f'LeanVM.Guest.Pack.«{f["core_pack"]}».Core' if f['core_pack'] else data.core_module(f['key'])] + \
-        [f'LeanVM.Guest.CoreMode.GlueE.«{q}»' for _, _, q in f['entk']]
+        [genfiles.pack_module('CoreMode.GlueE', q) for _, _, q in f['entk']]
 
 
 HOME = {}
 
 
 def glue_a(k):
-    """The glue module naming function `k`'s advice and index (`CoreMode/GlueA/<pack>.lean`, by the pack holding its
+    """The glue module naming function `k`'s advice and index (`CoreMode/GlueA/`, by the pack holding its
     core, as `scripts/core-mode/glue.py` writes it)."""
     if not HOME:
         HOME.update((k, bs[0][0]) for k, bs in data.core_blocks().items())
-    return f'LeanVM.Guest.CoreMode.GlueA.«{HOME[k]}»'
+    return genfiles.pack_module('CoreMode.GlueA', HOME[k])
 
 
 def imports(ms):
@@ -401,19 +406,12 @@ def ctx_line(f):
 
 def render(pack, fns):
     ctxs = [ctx_line(f) for f in fns]
-    thms = []
-    for f, (cells, _) in zip(fns, ctxs):
-        k = f['key']
-        if cells == '[]':
-            thms.append(f'align_chk% «{k}»\n'); continue
-        thms.append((k, 'alignCellsOk', f'Bridge.cellsFresh cert.locs (Bridge.plumbCells plumb) {cells} = true',
-                     'decide +kernel'))
     return (HEAD(mod=f'LeanVM.Guest.Bridge.Align.«{pack}»',
-                        what=f"The alignment contexts of the compiled functions of pack {pack[1:]}, their hint-only cells "
-                             "fresh; their alignment follows from their pairings (`CoreMode/AlignOk/`).")
-            + imports([m for f in fns for m in bases(f, pack)] + [glue_a(f['key']) for f in fns] + ['LeanVM.Guest.Bridge.ChkLit'])
-            + 'set_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
-            + ''.join(c for _, c in ctxs) + '\nend\n\nend LeanVM.Guest\n\n' + data.fn_thms(thms))
+                        what=f"The alignment contexts of the compiled functions of pack {pack[1:]}; their alignment "
+                             "follows from their pairings (`CoreMode/AlignOk/`).")
+            + imports([m for f in fns for m in bases(f, pack)] + [glue_a(f['key']) for f in fns])
+            + '\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
+            + ''.join(c for _, c in ctxs) + '\nend\n\nend LeanVM.Guest\n')
 
 
 def cur_lit(c):
@@ -425,7 +423,7 @@ def render_win(pack, f):
     checked in windows from the core route's pairing states (`CoreMode/AlignOk/<fn>.lean`)."""
     k = f['key']
     base = f'LeanVM.Guest.Bridge.AlignCtx.«{k}»'
-    cells, ctx = ctx_def(f)
+    _, ctx = ctx_def(f)
     files = {}
     files[os.path.join(OUTW, k, 'Ctx.lean')] = (
         HEAD(mod=f'{base}.Ctx', what=f"`{k}`'s alignment check's context.")
@@ -437,7 +435,6 @@ def render_win(pack, f):
         HEAD(mod=f'{base}.Ok', what=f"`{k}`'s alignment check but the pass.")
         + imports([f'{base}.Ctx']) + ns(k, f'''public section
 
-{cells_thm(f, cells)}
 /-- `{k}`: the checks of its alignment but the pass's. -/
 theorem alignPreOk : Bridge.alignPre alignCtx Fn.«{k}».advice = true := by
   decide +kernel
@@ -450,7 +447,7 @@ end
 def cell_wins(key, pack):
     """The certificate's cell lists of a function, by name, with their cells."""
     blk = data.bundle_blocks()[key][1]
-    text = blk + ''.join(open(p, encoding='utf-8').read()
+    text = blk + ''.join(data.read_text(p)
                          for p in sorted(glob.glob(os.path.join(data.ROOT, 'Pack', key, 'Cells*.lean'))))
     ds = defs(text)
     env = lambda n: parse(ds[n])
@@ -526,7 +523,7 @@ theorem alignLoc{m} :
 
 end
 '''))
-    cells, ctx = ctx_def(f)
+    _, ctx = ctx_def(f)
     ctxp = ctx.split('\n', 1)[1].replace('noncomputable def alignCtx', 'noncomputable def alignCtxP').replace(
         f'Bridge.AlignCtx.ofData Fn.«{k}».cert.locs', 'Bridge.AlignCtx.ofPacked alignPacked true')
     files[os.path.join(OUTW, k, 'Ctx.lean')] = (
@@ -546,7 +543,6 @@ end
         + imports([f'{base}.Ctx'] + [f'{base}.Loc{m}' for m in range(len(packs))])
         + ns(k, f'''public section
 
-{cells_thm(f, cells)}
 /-- `{k}`: the checks of its alignment but the pass's. -/
 theorem alignPreOk : Bridge.alignPre alignCtxP Fn.«{k}».advice = true := by
   decide +kernel
@@ -599,7 +595,7 @@ def run(check):
             fails.append((key, str(e)))
             continue
         f = dict(key=key, j=A['j'], extra=extra, main=F['name'] == 'main', ents=sorted(ents.items()),
-                 entk=[(n, key_by_name[n], bundles[key_by_name[n]]['pack']) for n in sorted(ents)],
+                 entk=[(n, key_by_name[n], bundles[key_by_name[n]]['pack']) for n in sorted(ents, key=data.fn_id)],
                  core_pack=core_pack.get(key))
         if cuts:
             f['states'] = [states[c] for c in cuts]
@@ -608,12 +604,14 @@ def run(check):
             packs.setdefault(B['pack'], []).append(f)
     if fails:
         raise SystemExit('align: not aligned: ' + ', '.join(f'{k} ({r})' for k, r in fails))
-    files = {os.path.join(OUT, f'{p}.lean'): render(p, fs) for p, fs in packs.items()}
+    files = genfiles.group_packs({os.path.join(OUT, f'{p}.lean'): render(p, fs) for p, fs in packs.items()}, OUT,
+                                 'Bridge.Align', HEAD, "The alignment contexts of the compiled functions of the packs; their "
+                                 "alignment follows from their pairings (`CoreMode/AlignOk/`).")
     for p, f, n in wins:
         files.update(render_sliced(p, f, n) if n else render_win(p, f))
     existing = set(glob.glob(os.path.join(OUT, '*.lean'))) | set(glob.glob(os.path.join(OUTW, '*', '*.lean'))) | \
         set(glob.glob(os.path.join(OLDW, '*', '*.lean')))
-    stale = genfiles.sync(data.quiet(files), existing, check)
+    stale = genfiles.sync(data.sequential(files), existing, check)
     print(f'bridge-cert: {sum(len(v) for v in packs.values()) + len(wins)} of {len(texts)} functions align, '
           f'{len(wins)} in windows ({sum(1 for w in wins if w[2])} over slices), {len(files)} modules')
     genfiles.fail_if_stale(stale, check, data.LEAN_VM)

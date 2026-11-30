@@ -18,6 +18,7 @@ public import LeanVM.Guest.EndExecLoop
 public import LeanVM.Guest.EndExecChain
 public import LeanVM.Guest.EndExecCoreResAll
 public import LeanVM.Guest.EndExecCoreSt
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The core route's honest frames
@@ -50,7 +51,7 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       CoreMode.cellB j x = true ∧ ∃ a, (a ∈ seen ∨ Ev.atom a ∈ es) ∧ x ∈ Memory.atomUses a
   | _, [], _, _, _, _, _, _, _, hm => absurd hm List.not_mem_nil
   | seen, .atom b :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo] at h
+    simp only [CoreMode.selGo, CoreMode.selGoK] at h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rw [walk_atom_cons] at hw
     obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
@@ -64,7 +65,7 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       · exact Or.inl ha
     · exact Or.inr (by simp [ha])
   | seen, .match_ y arms' :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+    simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
     obtain ⟨⟨⟨hc, ⟨a, ha, hu⟩⟩, -⟩, h⟩ := h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rcases List.mem_cons.mp hm with h' | hm
@@ -76,7 +77,7 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
         exact ⟨hc', a', ha'.imp id (List.mem_append_right _), hu'⟩
       · exact absurd h1 (CoreMode.walk1_noRetP _ (CoreMode.noRet_of_topOk ht.1) _ _)
   | seen, .ite c z n :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo, Bool.and_eq_true] at h
+    simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
     obtain ⟨-, h⟩ := h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rcases List.mem_cons.mp hm with h' | hm
@@ -87,12 +88,12 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
         exact ⟨hc', a', ha'.imp id (List.mem_append_right _), hu'⟩
       · exact absurd h1 (CoreMode.walk1_noRetP _ (CoreMode.noRet_of_topOk ht.1) _ _)
   | seen, .ret vs' :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo, Bool.and_eq_true] at h
+    simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
     rcases List.mem_cons.mp hm with h' | hm
     · cases h'
     · exact (CoreMode.noMatch_mem h.1 (mem_stmtsOf hm)).elim
   | seen, .call f args rets :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo] at h
+    simp only [CoreMode.selGo, CoreMode.selGoK] at h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rw [walk_call_cons] at hw
     obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
@@ -101,7 +102,7 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
     obtain ⟨hc, a, ha, hu⟩ := selGo_selM seen ss h ht.2 hw' x arms hm
     exact ⟨hc, a, ha.imp id (fun h ↦ by simp [h]), hu⟩
   | seen, .callIf c f args :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo] at h
+    simp only [CoreMode.selGo, CoreMode.selGoK] at h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rw [walk_callIf_cons] at hw
     obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
@@ -110,7 +111,7 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
     obtain ⟨hc, a, ha, hu⟩ := selGo_selM seen ss h ht.2 hw' x arms hm
     exact ⟨hc, a, ha.imp id (fun h ↦ by simp [h]), hu⟩
   | seen, .dispatch y fs' args' rets' :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo, Bool.and_eq_true] at h
+    simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rcases List.mem_cons.mp hm with h' | hm
     · cases h'
@@ -134,12 +135,11 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       cases s with
       | ret _ | call _ _ _ | dispatch _ _ _ _ | atom _ | callIf _ _ _ => simp [stmtsSub] at hs
       | _ =>
-        simp only [CoreMode.topOk, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_false] at h1
-        exact absurd rfl (h1.2 _ hs)
+        simpa [CoreMode.isDsp] using CoreMode.noDsp_of_topOk h1 _ hs
     rcases hm with hm | hm | hm
     · -- the head
       subst hm
-      simp only [CoreMode.selGo, Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, decide_eq_true_eq,
+      simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem, decide_eq_true_eq,
         List.any_eq_true] at h
       obtain ⟨⟨hc, hsel⟩, -⟩ := h
       rcases hsel with hp | ⟨a, ha, hu⟩
@@ -149,7 +149,7 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
     · -- the tail
       cases s with
       | atom b =>
-        simp only [CoreMode.selGo] at h
+        simp only [CoreMode.selGo, CoreMode.selGoK] at h
         rw [walk_atom_cons] at hw
         obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
         obtain ⟨hc, hr⟩ := selGo_selD (b :: seen) ss h ht.2 hw' x fs args rets hm
@@ -160,30 +160,30 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
           · exact Or.inl ha
         · exact Or.inr (by simp [ha])
       | ret _ =>
-        simp only [CoreMode.selGo, Bool.and_eq_true] at h
+        simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
         have := List.all_eq_true.mp h.2 _ hm
-        simp at this
+        simp [CoreMode.notDsp] at this
       | match_ _ _ | ite _ _ _ =>
-        simp only [CoreMode.selGo, Bool.and_eq_true] at h
+        simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
         rw [walk] at hw
         rcases seq_eq_ret hw with ⟨es1, es2, -, h2, rfl⟩ | h1
         · obtain ⟨hc, hr⟩ := selGo_selD seen ss h.2 ht.2 h2 x fs args rets hm
           exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (List.mem_append_right _), hu⟩⟩
         · exact absurd h1 (CoreMode.walk1_noRetP _ (CoreMode.noRet_of_topOk ht.1) _ _)
       | call f a r =>
-        simp only [CoreMode.selGo] at h
+        simp only [CoreMode.selGo, CoreMode.selGoK] at h
         rw [walk_call_cons] at hw
         obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
         obtain ⟨hc, hr⟩ := selGo_selD seen ss h ht.2 hw' x fs args rets hm
         exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (fun h ↦ by simp [h]), hu⟩⟩
       | callIf c f a =>
-        simp only [CoreMode.selGo] at h
+        simp only [CoreMode.selGo, CoreMode.selGoK] at h
         rw [walk_callIf_cons] at hw
         obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
         obtain ⟨hc, hr⟩ := selGo_selD seen ss h ht.2 hw' x fs args rets hm
         exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (fun h ↦ by simp [h]), hu⟩⟩
       | dispatch y fs' args' rets' =>
-        simp only [CoreMode.selGo, Bool.and_eq_true] at h
+        simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
         obtain ⟨f, -, es', rfl, hw'⟩ := CoreMode.walk_dispatch_ret hw
         obtain ⟨hc, hr⟩ := selGo_selD seen ss h.2 ht.2 hw' x fs args rets hm
         exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (fun h ↦ by simp [h]), hu⟩⟩
@@ -237,7 +237,7 @@ theorem chain_taken {j : ℕ} {σ : Val} {es : List Ev} {vs : List V} (hj1 : 0 <
     obtain ⟨⟨⟨hx, -⟩, hlen⟩, -⟩ := hm
     subst hx
     obtain ⟨k, hk, hσ⟩ :=
-      EndExec.walk_takes (lastBody (Cplw.cplOk_all _ hj1 hj2) (End.winOk_of (by omega) hj2)) hw hp
+      EndExec.walk_takes (cplOk_all _ hj1 hj2).last hw hp
     have hkt : k < ch.2.2.1.length := hlen ▸ hk
     refine ⟨k, ?_, hσ⟩
     have hone := List.all_eq_true.mp EndExec.chainOneB_true _ (List.mem_range.mpr hj2)
@@ -253,8 +253,8 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     (hlocs : (certOf j).locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true)
     (hF : FrameHolds L j fp σ es vs kfps hdr) (hwc : walk σ (coreOf j).body = .ret es vs)
     (hjt : Check.JTHolds glob L) (htab : End.JumpTables L)
-    (hsel : ∀ zs x arms ss pre es' vs', ZOk (coreOf j).body zs → zs.cur = .match_ x arms :: ss →
-      walk σ (coreOf j).body = .ret (pre ++ es') vs' → walk σ zs.pos = .ret es' vs' →
+    (hsel : ∀ x arms rest pre es' vs', HeadIn (coreOf j).body (.match_ x arms) rest →
+      walk σ (coreOf j).body = .ret (pre ++ es') vs' → walk σ (.match_ x arms :: rest) = .ret es' vs' →
       CoreMode.Rd L fp ((ctxOf j).locAt x.idx) = some (σ x))
     (hdsel : ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf (coreOf j).body →
       CoreMode.Rd L fp ((ctxOf j).locAt x.idx) = some (σ x)) :
@@ -265,7 +265,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
   unfold jcData jcDataD at hd
   simp only [Bool.and_eq_true] at hd
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hstat, harms⟩, -⟩, -⟩, hextra⟩, hblock⟩, -⟩, -⟩, -⟩ := hd
-  have hcont := Check.cont_of (End.winOk_of (by omega) hj2)
+  have hcont := (End.staticOk_of (by omega) hj2).cont
   have hstatB : ∀ {o : ℕ} {w : PC}, (o, w) ∈ (plumbOf j).stat →
       cellAt L fp o = some (w.word fp) ∧ (∀ a b, w = .k a b → a < 2 ^ 64 ∧ b < 2 ^ 64) := by
     intro o w hm
@@ -310,7 +310,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
       have h1 : j = 1 := by simpa [ctxOf, AlignCtx.ofData] using hz
       rw [(hstatB (statOf_ofData hso)).1, hroot h1]
       simp only [PC.word]
-      rw [(Exec.imm_of_ofBits rfl).trans Exec.ofK_one]
+      rw [(Exec.imm_of_ofBits rfl).trans LeanVM.Parameters.ofK_one]
       simp
     · cases hz
   case pcw =>
@@ -390,7 +390,7 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf alignAt alignAt_step)
+open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 
 public section
@@ -412,7 +412,7 @@ theorem ptrOf_uses {a : Atom} {p : V} (h : CoreMode.ptrOf a = some p) : p ∈ Me
   | _ => cases h
 
 /-- **A callee a context names by entry** is a compiled function entered there. -/
-theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = true) :
+theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true) :
     ∃ c, B2C.idxOf g = some c ∧ (Bridge.ctxOf c).entry = t := by
   simp only [Bridge.ctxOf, Bridge.AlignCtx.ofData, Bridge.AlignCtx.entOk] at h
   have hb : ∀ p ∈ (Bridge.entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
@@ -422,7 +422,7 @@ theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = tru
     exact Bridge.entry_key (Bridge.calleesOf_mem hc).2
   split at h
   · rename_i g' hg
-    have hgg : g' = g := by simpa using h
+    have hgg : g' = g := Nat.eq_of_beq_eq_true h
     subst hgg
     have hm := Bridge.trieOf_mem hb hg
     simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
@@ -432,9 +432,9 @@ theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = tru
   · cases h
 
 /-- **The core route's frames are honest**, on the tracks' invariant. -/
-theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : String → FnAl}
+theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
-    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A "main" = End.mainEntry) (hJ : JumpCellsAt A)
+    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
     (hL : AlLayout A) (hAX : ∀ f j, B2C.idxOf f = some j → (A f).X = Bridge.ctxOf j) (hLk : LinkOk Res.anyLink) :
     CoreHonAll Ks (XOf Y) := by
   intro r hr K hK Cf hCf hent s i hon' hi hpc
@@ -458,8 +458,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   have hentK : entryOf e.I.t.name = K.F.entry := by
     obtain ⟨off, hpcoff, p, hal, -⟩ := hat
     obtain ⟨cf, hcf, hcent, hcentry, hlen⟩ := hL _ _ hE.find
-    obtain ⟨ins, -, -, -, -, hins, -⟩ :=
-      alignAt_step (hP.ok _ _ hE.find) (show alignAt _ _ _ _ off = some p from hal)
+    obtain ⟨ins, hins⟩ := hP.code_at hE.find hal
     have hoff : off < cf.instructionCount := lt_of_lt_of_le (List.getElem?_eq_some_iff.mp hins).1 hlen
     rw [hcent] at hpcoff
     have heq : cf.entryPc = f.entryPc := by
@@ -476,7 +475,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   -- the honest valuation
   rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hb0
   obtain ⟨⟨⟨hb0, hres0⟩, hgl0⟩, hfa0⟩ := hb0
-  simp only [CoreMode.honB, Bool.and_eq_true, List.all_eq_true] at hb0
+  simp only [CoreMode.honB, CoreMode.honAt, CoreMode.stmtsAll_eq, Bool.and_eq_true, List.all_eq_true] at hb0
   obtain ⟨⟨⟨⟨⟨⟨⟨hlocs, hbody⟩, hptr⟩, hpar⟩, hcells⟩, hrc⟩, hj1⟩, hselB⟩ := hb0
   have hfpL : e.I.fp = s.fp := hfp
   -- `main`'s instance is the root, in frame `0`
@@ -491,7 +490,8 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     -- a parameter at its cell
     intro k hk
     have hc := hcells k (List.mem_range.mpr hk)
-    simp only [Nat.beq_eq, decide_eq_true_eq] at hc
+    simp only [Nat.beq_eq, CoreMode.FnV.of_fs] at hc
+    have hfs : 2 + k < fsN j := of_decide_eq_true hc.2
     have hpe := CoreMode.paramsN_eq _ 0 hpar
     have hnamed : V.n k ∈ namedOf (coreOf j).params (e.pre ++ e.es) vs := by
       simp only [namedOf, List.mem_append]
@@ -630,7 +630,8 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     obtain ⟨rfl, rfl⟩ := hw0
     have hmem := Bridge.walk_atomS (σ := e.σ) Cf.fn.body (by rw [hfn, hw]; exact hl)
     have hc := hptr _ hmem
-    simp only [CoreMode.ptrCellB, hpa, Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
+    simp only [CoreMode.ptrCellAt, CoreMode.valCell, hpa, Bool.and_eq_true,
+      Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
     obtain ⟨⟨⟨hx, hidx⟩, h2⟩, h3⟩ := hc
     have hloc : Cf.X.locAt p.idx = cellJ j p := by
       rw [← hx0]
@@ -646,7 +647,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0
     obtain ⟨rfl, rfl⟩ := hw0
     have hmem := Bridge.walk_atomS (σ := e.σ) Cf.fn.body (by rw [hfn, hw]; exact hl)
-    simp only [CoreMode.faOkB, hneed, Bool.not_true, Bool.false_or, List.all_eq_true] at hfa0
+    simp only [CoreMode.faOkB, CoreMode.stmtsAll_eq, hneed, Bool.not_true, Bool.false_or, List.all_eq_true] at hfa0
     have hc := hfa0 _ hmem
     simp only [CoreMode.faCellB, Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
     obtain ⟨hx, hidx⟩ := hc
@@ -659,9 +660,9 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0
     obtain ⟨rfl, rfl⟩ := hw0
     have hc := hrc _ (Bridge.walk_retS _ (by rw [hfn]; exact hw))
-    simp only [CoreMode.retCellB, List.all_eq_true] at hc
+    simp only [CoreMode.retCellAt, List.all_eq_true] at hc
     have hc := hc v hv
-    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
+    simp only [CoreMode.valCell, Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
     obtain ⟨⟨⟨hx, hidx⟩, h2⟩, h3⟩ := hc
     have hloc : Cf.X.locAt v.idx = cellJ j v := by
       rw [← hx0]
@@ -680,7 +681,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfe, hw, Memory.Out.ret.injEq] at hw'
     obtain ⟨rfl, rfl⟩ := hw'
     rw [hfe, ← hfn] at hargs
-    have hnm : e.I.t.name = "main" → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((B2C.idx_one_iff hj).mpr hm))
+    have hnm : e.I.t.name = fn_idx% «main» → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((B2C.idx_one_iff hj).mpr hm))
     obtain ⟨-, -, -, -, -, hrr⟩ := B2C.inst_runs B2C.b2Hyps hr.name hH hXh.covers (e.I.t.total B2C.fs + 1) e.I hI
       (Nat.lt_succ_self _) hnm args rets (by rw [hIt]; exact hv)
     subst hargs hrets
@@ -722,7 +723,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         Ev.atom a ∈ e.pre ++ e.es) ∧ x ∈ Memory.atomUses a)) →
         CoreMode.Rd r.img e.I.fp ((Bridge.ctxOf j).locAt x.idx) = some (e.σ x) := by
       rintro x ⟨hc, hsel⟩
-      simp only [CoreMode.cellB, Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
+      simp only [CoreMode.cellB, CoreMode.valCell, Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
       obtain ⟨⟨⟨hx, hidx⟩, h2⟩, h3⟩ := hc
       have hloc : (Bridge.ctxOf j).locAt x.idx = cellJ j x := Bridge.locAt_ofData (List.all_eq_true.mpr hlocs) hx hidx
       have hnamed : x ∈ namedOf (coreOf j).params (e.pre ++ e.es) vs := by
@@ -737,8 +738,10 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       rw [hloc]
       simpa [CoreMode.Rd, addressOfIndex, pow_add] using this
     refine Bridge.jumpF_of hj1 (fun h ↦ hfpL.trans (hroot h)) hj0 (List.all_eq_true.mpr hlocs) hF (by rw [hc0, hfn]; exact hw)
-      (End.jtHolds_of hJT) hJT (fun zs x arms ss pre' es' vs' hz hcur hb' hp' ↦ ?_) (fun x fs args rets hm ↦ ?_)
-    · have hm : Stmt.match_ x arms ∈ Bridge.stmtsOf (coreOf j).body :=
+      (End.jtHolds_of hJT) hJT (fun x arms rest pre' es' vs' hin hb' hp' ↦ ?_) (fun x fs args rets hm ↦ ?_)
+    · obtain ⟨zs, ss, hz, hcur, rfl⟩ := hin
+      rw [← Bridge.Zip.pos_head hcur] at hp'
+      have hm : Stmt.match_ x arms ∈ Bridge.stmtsOf (coreOf j).body :=
         Bridge.zok_stmts hz (by rw [Bridge.Zip.pos, hcur]; exact List.mem_append_left _ List.mem_cons_self)
       have hnl : CoreMode.loopBC Cf.fn = false := by
         cases hl : CoreMode.loopBC Cf.fn

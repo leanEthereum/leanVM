@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Pow
 
-  Powers of `g` for the kernel: `g^e` as the product of five table entries, one per hexadecimal
-  digit of `e`, and the check of a search tree of powers by it.
+  Powers of `g` for the kernel: `g^e` as the product of two table entries, and the check of a
+  search tree of powers by it.
 -/
 
 module
@@ -49,8 +49,9 @@ theorem gpowW_eq {e : ℕ} (h : e < 2 ^ 20) : gpowW e = addressOfIndex e := by
 
 The kernel evaluates a product of `K` bit by bit, through `BitVec` and a well-founded fold.
 `mulN` is the product on the words of `K` as `ℕ`, by the loop of `BF64.mulShift`
-(`FastFields.FieldWords`) on `ℕ` operations the kernel evaluates natively (`ofBits_mulN`), and
-`gpowN` is `gpowW` by it (`ofBits_gpowN`). -/
+(`FastFields.FieldWords`) on `ℕ` operations the kernel evaluates natively (`ofBits_mulN`): `mulShiftN`,
+and for the kernel `mulShiftK`, the same loop by the recursor on the native operations themselves
+(`mulShiftK_eq`). -/
 
 /-- `2^64`. -/
 def w64 : ℕ := 18446744073709551616
@@ -72,8 +73,46 @@ def mulShiftN : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
     else mulShiftN n (a >>> 1) ((bhi <<< 1) % w64 ||| blo >>> 63) ((blo <<< 1) % w64)
       (bif Nat.beq (a % 2) 1 then hi ^^^ bhi else hi) (bif Nat.beq (a % 2) 1 then lo ^^^ blo else lo)
 
+/-- A step of `mulShiftK`, the rest `r`: `mulShiftN`'s, on the kernel's native operations, branched by
+`Bool.rec`. -/
+noncomputable def mulStepK (a bhi blo hi lo : ℕ) (r : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) : ℕ :=
+  Bool.rec (motive := fun _ ↦ ℕ)
+    (r (Nat.shiftRight a 1) (Nat.lor (Nat.mod (Nat.shiftLeft bhi 1) w64) (Nat.shiftRight blo 63))
+      (Nat.mod (Nat.shiftLeft blo 1) w64)
+      (Bool.rec (motive := fun _ ↦ ℕ) hi (Nat.xor hi bhi) (Nat.beq (Nat.mod a 2) 1))
+      (Bool.rec (motive := fun _ ↦ ℕ) lo (Nat.xor lo blo) (Nat.beq (Nat.mod a 2) 1)))
+    (reduceN hi lo) (Nat.beq a 0)
+
+/-- `mulShiftN` for the kernel, by the recursor (`mulShiftK_eq`); compiled code runs `mulShiftN`. -/
+noncomputable def mulShiftK (n : ℕ) : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ :=
+  Nat.rec (motive := fun _ ↦ ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) (fun _ _ _ hi lo ↦ reduceN hi lo)
+    (fun _ r a bhi blo hi lo ↦ mulStepK a bhi blo hi lo r) n
+
+theorem mulStepK_eq (a bhi blo hi lo : ℕ) (r : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) : mulStepK a bhi blo hi lo r =
+    bif Nat.beq a 0 then reduceN hi lo
+    else r (a >>> 1) ((bhi <<< 1) % w64 ||| blo >>> 63) ((blo <<< 1) % w64)
+      (bif Nat.beq (a % 2) 1 then hi ^^^ bhi else hi) (bif Nat.beq (a % 2) 1 then lo ^^^ blo else lo) := by
+  unfold mulStepK
+  cases Nat.beq a 0
+  · show r _ _ _ _ _ = r _ _ _ _ _
+    congr 1 <;> cases Nat.beq (a % 2) 1 <;> rfl
+  · rfl
+
+theorem mulShiftK_eq : ∀ (n a bhi blo hi lo : ℕ), mulShiftK n a bhi blo hi lo = mulShiftN n a bhi blo hi lo
+  | 0, _, _, _, _, _ => rfl
+  | n + 1, a, bhi, blo, hi, lo => by
+    rw [show mulShiftK (n + 1) a bhi blo hi lo = mulStepK a bhi blo hi lo (mulShiftK n) from rfl, mulStepK_eq,
+      mulShiftN]
+    cases Nat.beq a 0
+    · exact mulShiftK_eq n _ _ _ _ _
+    · rfl
+
+@[csimp] theorem mulShiftK_csimp : @mulShiftK = @mulShiftN := by
+  funext n a bhi blo hi lo
+  exact mulShiftK_eq n a bhi blo hi lo
+
 /-- The product of `K.ofBits a` and `K.ofBits b`, on words in `ℕ`. -/
-def mulN (a b : ℕ) : ℕ := mulShiftN 64 (a % w64) 0 (b % w64) 0 0
+def mulN (a b : ℕ) : ℕ := mulShiftK 64 (a % w64) 0 (b % w64) 0 0
 
 theorem reduceWords_toNat (hi lo : UInt64) :
     (BF64.reduceWords hi lo).toNat = reduceN hi.toNat lo.toNat := by
@@ -118,22 +157,17 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
   rw [ha, hb, UInt64.toNat_zero] at h
   rw [BF64.mul_def, BF64.mul_eq_mulShift]
   unfold K.ofBits mulN
+  rw [mulShiftK_eq]
   congr 1
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, ← h, Nat.mod_eq_of_lt (UInt64.toNat_lt _)]
   rfl
 
 /-- `gw` as a word in `ℕ`. -/
-def gwN (w d : ℕ) : ℕ := listElementOrDefault (listElementOrDefault Data.gtab w []) d 0
+def gwN (w d : ℕ) : ℕ := elemR (elemR Data.gtab w []) d 0
 
-/-- `gpowW` on words in `ℕ`. -/
-def gpowN (e : ℕ) : ℕ :=
-  mulN (mulN (mulN (mulN (gwN 0 (e % 16)) (gwN 1 (e / 16 % 16))) (gwN 2 (e / 256 % 16)))
-    (gwN 3 (e / 4096 % 16))) (gwN 4 (e / 65536 % 16))
-
-/-- **`gpowN` is `gpowW`.** -/
-theorem ofBits_gpowN (e : ℕ) : K.ofBits (gpowN e) = gpowW e := by
-  simp only [gpowN, ofBits_mulN]
+theorem ofBits_gwN (w d : ℕ) : K.ofBits (gwN w d) = gw w d := by
+  rw [gwN, elemR_eq, elemR_eq]
   rfl
 
 /-! ## Powers by one product
@@ -141,9 +175,8 @@ theorem ofBits_gpowN (e : ℕ) : K.ofBits (gpowN e) = gpowW e := by
 `gpowM e` is `g^e` for `e < 2^20` by one product, of `g^(e % 1024)` and `g^(1024·(e / 1024))` from
 the tables `Data.gtabLo` and `Data.gtabHi`, each checked once as a chain of products (`tabs_ok`). -/
 
-/-- Entry `d` of a table in rows of 32. -/
-def tabN (t : List (List ℕ)) (d : ℕ) : ℕ :=
-  listElementOrDefault (listElementOrDefault t (d / 32) []) (d % 32) 0
+/-- Entry `d` of a table in rows of 32, read by the recursors. -/
+def tabN (t : List (List ℕ)) (d : ℕ) : ℕ := elemR (elemR t (d / 32) []) (d % 32) 0
 
 /-- Entries `1` to `n` of a table are each the one before times `s` (`s` first: `mulN` loops over its first
 factor's bits). -/
@@ -167,8 +200,9 @@ theorem tabs_ok : (Nat.beq (tabN Data.gtabLo 0) (gwN 0 0) && Nat.beq (tabN Data.
     chainN Data.gtabLo (gwN 0 1) 1023 && chainN Data.gtabHi (tabN Data.gtabHi 1) 1023) = true := by
   decide +kernel
 
-theorem gwN_eq {w d : ℕ} (hw : w < 5) (hd : d < 16) : K.ofBits (gwN w d) = addressOfIndex (d * 16 ^ w) :=
-  gw_eq w hw d hd
+theorem gwN_eq {w d : ℕ} (hw : w < 5) (hd : d < 16) : K.ofBits (gwN w d) = addressOfIndex (d * 16 ^ w) := by
+  rw [ofBits_gwN]
+  exact gw_eq w hw d hd
 
 theorem gLoN_eq {d : ℕ} (hd : d < 1024) : K.ofBits (tabN Data.gtabLo d) = addressOfIndex d := by
   have h := tabs_ok
@@ -191,12 +225,13 @@ theorem gHiN_eq {d : ℕ} (hd : d < 1024) : K.ofBits (tabN Data.gtabHi d) = addr
   congr 1
   omega
 
-/-- `g^e` for `e < 2^20`, one product. -/
-def gpowM (e : ℕ) : ℕ := mulN (tabN Data.gtabLo (e % 1024)) (tabN Data.gtabHi (e / 1024))
+/-- `g^e` for `e < 2^20`, one product, the high entry first: `mulN` loops over its first factor's bits, and the
+high entry of `e < 1024` is `1`. -/
+def gpowM (e : ℕ) : ℕ := mulN (tabN Data.gtabHi (e / 1024)) (tabN Data.gtabLo (e % 1024))
 
 /-- **`gpowM` is `g^e`.** -/
 theorem ofBits_gpowM {e : ℕ} (he : e < 2 ^ 20) : K.ofBits (gpowM e) = addressOfIndex e := by
-  rw [gpowM, ofBits_mulN, gLoN_eq (Nat.mod_lt _ (by decide)), gHiN_eq (by omega)]
+  rw [gpowM, ofBits_mulN, gHiN_eq (by omega), gLoN_eq (Nat.mod_lt _ (by decide))]
   simp only [addressOfIndex, ← pow_add]
   congr 1
   omega
@@ -225,35 +260,24 @@ def PowTree.decOkW : (t : PowTree) → Decidable t.OkW
 
 instance (t : PowTree) : Decidable t.OkW := PowTree.decOkW t
 
-/-- `PowTree.OkW` as a `Bool`, on words in `ℕ` (`gpowN`). -/
-def PowTree.okWB : PowTree → Bool
-  | .leaf => true
-  | .node k e l r => Nat.blt e 1048576 && Nat.beq k (gpowN e) && l.okWB && r.okWB
-
 /-- A pair checked on words is a power of `g` by digits. -/
-theorem gpowW_of_beq {k e : ℕ} (h : Nat.beq k (gpowN e) = true) : K.ofBits k = gpowW e := by
-  rw [Nat.eq_of_beq_eq_true h, ofBits_gpowN]
+theorem gpowW_of_beq {k e : ℕ} (h : Nat.beq k (gpowM e) = true) (he : e < 2 ^ 20 := by decide) :
+    K.ofBits k = gpowW e := by
+  rw [Nat.eq_of_beq_eq_true h, ofBits_gpowM he, gpowW_eq he]
 
-/-- **`PowTree.OkW`, decided on words.** -/
-theorem PowTree.okW_of_okWB : ∀ {t : PowTree}, t.okWB = true → t.OkW
-  | .leaf, _ => trivial
-  | .node _ _ _ _, h => by
-    simp only [okWB, Bool.and_eq_true, Nat.blt_eq] at h
-    obtain ⟨⟨⟨he, hk⟩, hl⟩, hr⟩ := h
-    exact ⟨he, gpowW_of_beq hk, okW_of_okWB hl, okW_of_okWB hr⟩
-
-/-- `PowTree.OkW` as a `Bool`, one product a pair (`gpowM`). -/
-def PowTree.okMB : PowTree → Bool
-  | .leaf => true
-  | .node k e l r => Nat.blt e 1048576 && Nat.beq k (gpowM e) && l.okMB && r.okMB
+/-- `PowTree.OkW` as a `Bool`, one product a pair (`gpowM`), walked by the recursor. -/
+noncomputable def PowTree.okMB (t : PowTree) : Bool :=
+  PowTree.rec (motive := fun _ ↦ Bool) true
+    (fun k e _ _ rl rr ↦ Nat.blt e 1048576 && Nat.beq k (gpowM e) && rl && rr) t
 
 /-- **`PowTree.OkW`, decided by one product a pair.** -/
 theorem PowTree.okW_of_okMB : ∀ {t : PowTree}, t.okMB = true → t.OkW
   | .leaf, _ => trivial
-  | .node _ _ _ _, h => by
-    simp only [okMB, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at h
-    obtain ⟨⟨⟨he, rfl⟩, hl⟩, hr⟩ := h
-    exact ⟨he, (ofBits_gpowM he).trans (gpowW_eq he).symm, okW_of_okMB hl, okW_of_okMB hr⟩
+  | .node k e l r, h => by
+    have h' : (Nat.blt e 1048576 && Nat.beq k (gpowM e) && l.okMB && r.okMB) = true := h
+    simp only [Bool.and_eq_true, Nat.blt_eq] at h'
+    obtain ⟨⟨⟨he, hk⟩, hl⟩, hr⟩ := h'
+    exact ⟨he, gpowW_of_beq hk he, okW_of_okMB hl, okW_of_okMB hr⟩
 
 theorem PowTree.ok_of_okW : ∀ {t : PowTree}, t.OkW → t.Ok
   | .leaf, _ => trivial

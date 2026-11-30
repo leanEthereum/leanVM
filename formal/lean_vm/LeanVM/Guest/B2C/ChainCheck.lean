@@ -7,9 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B2C.CplCheck
-public import LeanVM.Guest.B2C.ShareCheck
+public import LeanVM.Guest.CheckView
+public import LeanVM.Guest.B2C.CLoc
+public import LeanVM.Guest.B2C.Types
+public import LeanVM.Guest.B2C.ShareDefs
 public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Guest.B2C.KernelList
 
 namespace LeanVM.Guest.B2C
 
@@ -23,43 +26,116 @@ open LeanVM.Guest.Check LeanVM.Guest.Exec
 /-- A chain `(p, x, ts, y, b)`. -/
 abbrev Chain := ℕ × ℕ × List ℕ × ℕ × ℕ
 
+/-- The chains from statement `p` on in increasing statement order, each one's targets apart from
+the earlier ones' (their bits `acc`, carried forward). -/
+def chainsPwA : List Chain → ℕ → ℕ → Bool
+  | [], _, _ => true
+  | ch :: rest, p, acc => Nat.ble p ch.1 && ch.2.2.1.all (fun t ↦ !acc.testBit t) &&
+      natSeq (Nat.lor acc (bitsOf ch.2.2.1)) (chainsPwA rest (Nat.succ ch.1))
+
 /-- The chains in increasing statement order, each one's targets apart from the earlier ones'. -/
-def chainsPw : List Chain → Bool
-  | [] => true
-  | ch :: rest => rest.all (fun ch' ↦ Nat.blt ch.1 ch'.1 &&
-      ch'.2.2.1.all (fun t ↦ !(bitsOf ch.2.2.1).testBit t)) && chainsPw rest
+def chainsPw (l : List Chain) : Bool := chainsPwA l 0 0
+
+/-- Value `v` has a cell in `loc`, not in the bits `F`. -/
+def avoidV (loc : CLoc) (F : ℕ) (v : V) : Bool :=
+  match loc.get? v.idx with
+  | some c => !F.testBit c
+  | none => false
 
 /-- The values `vs` have cells in `loc`, none in the bits `F`. -/
-def avoidL (loc : CLoc) (F : ℕ) (vs : List V) : Bool :=
-  vs.all fun v ↦ match loc.get? v.idx with
-    | some c => !F.testBit c
-    | none => false
+def avoidL (loc : CLoc) (F : ℕ) (vs : List V) : Bool := vs.all (avoidV loc F)
 
-/-- The values `vs` of an arm of target `t` have cells in `loc`, none in the bits `F` but among
-the arm's own chain's targets `own`, and none at `t`. -/
-def avoidA (loc : CLoc) (F own t : ℕ) (vs : List V) : Bool :=
-  vs.all fun v ↦ match loc.get? v.idx with
-    | some c => !F.testBit c || (own.testBit c && decide (c ≠ t))
-    | none => false
+/-- Value `v` of an arm of target `t` has a cell in `loc`, not in the bits `F` but among the arm's
+own chain's targets `own`, and not `t`. -/
+def avoidAV (loc : CLoc) (F own t : ℕ) (v : V) : Bool :=
+  match loc.get? v.idx with
+  | some c => !F.testBit c || (own.testBit c && !Nat.beq c t)
+  | none => false
+
+/-! The values a statement names, tested by the recursors: `(Stmt.uses s).all p` without building
+the list (`usesAllR_eq`), an atom's by one dispatch. -/
+
+/-- `(atomUses a).all p`, one dispatch. -/
+noncomputable def atomAllR (p : V → Bool) (a : Core.Atom) : Bool :=
+  Core.Atom.casesOn (motive := fun _ ↦ Bool) a
+    (fun d _ ↦ p d) (fun d x y ↦ p d && (p x && p y)) (fun d x y ↦ p d && (p x && p y))
+    (fun d s ↦ p d && p s) (fun d x _ ↦ p d && p x) (fun x y ↦ p x && p y)
+    (fun x i y ↦ p x && (p i && p y)) (fun x y _ _ k ↦ p x && (p y && p k)) (fun x y ↦ p x && p y)
+    (fun ins outs _ _ ↦ allR p ins && allR p outs) (fun x run ↦ p x && allR p run)
+    (fun h ↦ allR p (hintUses h)) (fun _ x ↦ p x)
+
+/-- `(Stmt.uses s).all p` by the recursors. -/
+noncomputable def usesAllR (p : V → Bool) (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ atomAllR p a) (fun c _ _ rz rn ↦ p c && (rz && rn)) (fun x _ ra ↦ p x && ra)
+    (fun _ args rets ↦ allR p args && allR p rets) (fun c _ args ↦ p c && allR p args)
+    (fun x _ args rets ↦ p x && (allR p args && allR p rets)) (fun vs ↦ allR p vs)
+    true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
+
+@[inherit_doc usesAllR]
+noncomputable def usesAllLR (p : V → Bool) (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ atomAllR p a) (fun c _ _ rz rn ↦ p c && (rz && rn)) (fun x _ ra ↦ p x && ra)
+    (fun _ args rets ↦ allR p args && allR p rets) (fun c _ args ↦ p c && allR p args)
+    (fun x _ args rets ↦ p x && (allR p args && allR p rets)) (fun vs ↦ allR p vs)
+    true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
+
+@[inherit_doc usesAllR]
+noncomputable def usesAllAR (p : V → Bool) (bs : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ atomAllR p a) (fun c _ _ rz rn ↦ p c && (rz && rn)) (fun x _ ra ↦ p x && ra)
+    (fun _ args rets ↦ allR p args && allR p rets) (fun c _ args ↦ p c && allR p args)
+    (fun x _ args rets ↦ p x && (allR p args && allR p rets)) (fun vs ↦ allR p vs)
+    true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
+
+theorem atomAllR_eq (p : V → Bool) (a : Core.Atom) : atomAllR p a = (atomUses a).all p := by
+  cases a <;> simp [atomAllR, atomUses, allR_eq]
+
+mutual
+theorem usesAllR_eq (p : V → Bool) : ∀ s : Stmt, usesAllR p s = (Stmt.uses s).all p
+  | .atom a => by show atomAllR p a = _; rw [atomAllR_eq]; rfl
+  | .ite c z n => by
+    show (p c && (usesAllLR p z && usesAllLR p n)) = _
+    rw [usesAllLR_eq p z, usesAllLR_eq p n]; simp [Stmt.uses]
+  | .match_ x arms => by
+    show (p x && usesAllAR p arms) = _
+    rw [usesAllAR_eq p arms]; simp [Stmt.uses]
+  | .call _ args rets => by show (allR p args && allR p rets) = _; simp [allR_eq, Stmt.uses]
+  | .callIf c _ args => by show (p c && allR p args) = _; simp [allR_eq, Stmt.uses]
+  | .dispatch x _ args rets => by show (p x && (allR p args && allR p rets)) = _; simp [allR_eq, Stmt.uses]
+  | .ret vs => by show allR p vs = _; simp [allR_eq, Stmt.uses]
+
+theorem usesAllLR_eq (p : V → Bool) : ∀ ss : List Stmt, usesAllLR p ss = (Stmt.usesList ss).all p
+  | [] => rfl
+  | s :: ss => by
+    show (usesAllR p s && usesAllLR p ss) = _
+    rw [usesAllR_eq p s, usesAllLR_eq p ss]; simp [Stmt.usesList]
+
+theorem usesAllAR_eq (p : V → Bool) : ∀ bs : List (List Stmt), usesAllAR p bs = (Stmt.usesArms bs).all p
+  | [] => rfl
+  | b :: bs => by
+    show (usesAllLR p b && usesAllAR p bs) = _
+    rw [usesAllLR_eq p b, usesAllAR_eq p bs]; simp [Stmt.usesArms]
+end
 
 /-- Each arm's values apart from its target. -/
-def chainArms (loc : CLoc) (F own : ℕ) : List (List Stmt) → List ℕ → Bool
+noncomputable def chainArms (loc : CLoc) (F own : ℕ) : List (List Stmt) → List ℕ → Bool
   | [], [] => true
-  | a :: as, t :: ts => avoidA loc F own t (Stmt.usesList a) && chainArms loc F own as ts
+  | a :: as, t :: ts => usesAllLR (avoidAV loc F own t) a && chainArms loc F own as ts
   | _, _ => false
 
 /-- Top-level statement `s`'s values: apart from every target (`F`), or, the chained `match` of a
 chain, its selector apart from every target and each arm's values apart from its target. -/
-def chainStmt (chs : List Chain) (loc : CLoc) (F s : ℕ) (st : Stmt) : Bool :=
+noncomputable def chainStmt (chs : List Chain) (loc : CLoc) (F s : ℕ) (st : Stmt) : Bool :=
   match chs.find? (fun ch ↦ Nat.beq ch.1 s) with
-  | none => avoidL loc F (Stmt.uses st)
+  | none => usesAllR (avoidV loc F) st
   | some ch => match st with
     | .match_ x arms => decide (x = V.n ch.2.1) && avoidL loc F [x] &&
         chainArms loc F (bitsOf ch.2.2.1) arms ch.2.2.1
     | _ => false
 
 /-- The statements from `s` on. -/
-def chainStmts (chs : List Chain) (loc : CLoc) (F : ℕ) : ℕ → List Stmt → Bool
+noncomputable def chainStmts (chs : List Chain) (loc : CLoc) (F : ℕ) : ℕ → List Stmt → Bool
   | _, [] => true
   | s, st :: ss => chainStmt chs loc F s st && chainStmts chs loc F (s + 1) ss
 

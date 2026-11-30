@@ -11,7 +11,12 @@ SphincsSecretKey.generate = native.generateSphincsSecretKey
 SphincsSecretKey.fromSeed = native.sphincsSecretKeyFromSeed
 SphincsSecretKey.fromBytes = native.sphincsSecretKeyFromBytes
 
-VrfKey.fromSeed = native.vrfKeyFromSeed
+// JavaScript drops extra arguments, so a range given here would build the whole tree: refuse it.
+VrfKey.fromSeed = async function fromSeed(seed, ...range) {
+  if (range.length > 0) throw new TypeError('fromSeed takes the seed only: a range is fromSeedPruned(seed, start, end)')
+  return native.vrfKeyFromSeed(seed)
+}
+VrfKey.fromSeedPruned = native.vrfKeyFromSeedPruned
 VrfKey.fromCacheBytes = native.vrfKeyFromCacheBytes
 
 // async: an invalid argument rejects the promise rather than throwing.

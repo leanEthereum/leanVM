@@ -97,7 +97,6 @@ def OutT (h : OsHD) (b : ℕ) (tabs cur : E) (xs : List E) (σ' : Val) : Prop :=
     t.F σ' = ⟨(tailRun h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)).2.2, []⟩ ∧
     σ' (.n t.claim) = (tailRun h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)).2.1 ∧
     t.cur σ' = cur * gen ^ (xs.length - (h.xsAt c.levels.length).length + 2 * c.yrLog) ∧
-    (∀ l < c.levels.length, LvRate σ' c l (c.levels.getD l default)) ∧
     (∀ l < c.levels.length, RtVals σ' t.rts t.k l (c.levels.getD l default)) ∧
     cvOf (osTail c s).1 σ' = tailCV tabs h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)
       (cur * gen ^ (xs.length - (h.xsAt c.levels.length).length))
@@ -105,7 +104,7 @@ def OutT (h : OsHD) (b : ℕ) (tabs cur : E) (xs : List E) (σ' : Val) : Prop :=
 /-- **The body, composed.** -/
 theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {own : List (List E)} {D : ℕ → OsLvData} {CVL : ℕ → E → List (List E)}
-    {CVF : E → List (List E)} (hS : BodyStatic h.c) {ri : ℕ}
+    {CVF : List (List E)} (hS : BodyStatic h.c) {ri : ℕ}
     (hsel : args.getD 0 0 = gen ^ ri) (hri : ri < ligNRates) (hpt : h.c.posTotal.getD ri 0 = osPosTotal h.c)
     (ha0 : [args.getD 1 0, args.getD 2 0, args.getD 3 0, args.getD 4 0, args.getD 5 0] = h.capAt 0)
     (ha6 : args.getD 6 0 = h.claimAt 0) (ha9 : args.getD 9 0 = cur) (ha10 : args.getD 10 0 = tabs)
@@ -130,7 +129,6 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
     (hz : ∀ C rd, HM M H C rd → ∀ i < yrLogCap - h.c.yrLog,
       LoadHolds rd (osPtrA h.c b (13 + h.c.yrLevel)) (h.c.yrLog + i) 0)
     (hfin : ∀ σ, (osLvsEnd h.c).Sf → (osFinSt h.c).Ok σ →
-      (∀ l < h.c.levels.length, LvRate σ h.c l (h.c.levels.getD l default)) →
       (∀ l < h.c.levels.length, RtVals σ (osFinSt h.c).rts (osFinSt h.c).k l (h.c.levels.getD l default)) →
       (∀ i < 9, σ (.n (12 + 2 * i)) = osPtrA h.c b i) → σ (.n osQpos) = osPtrA h.c b osIxQposA →
       σ (.n osTabs) = tabs → σ (.n (osFinTch h.c)) = osPtrA h.c b (13 + h.c.yrLevel) →
@@ -152,13 +150,14 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
             ((osSlowCalls h.c).getD l ([], [])).1.map σ' =
               [osPtrA h.c b osIxQposA * gen ^ (osLvA h.c l).posOff,
                 osPtrA h.c b osIxFchA * gen ^ (osLvA h.c l).resFoldOff, osPtrA h.c b (osIxTchA h.c),
-                (D l).lam, osZA h.c own l] ∧
+                (D l).lam, osZA h.c own l, gen ^ ((osLvA h.c l).queries / resBatch),
+                gen ^ ((osLvA h.c l).queries % resBatch)] ∧
             ((osSlowCalls h.c).getD l ([], [])).2.map σ' = [osSlowRetA h.c own l (D l).lam (osZA h.c own l)]) ∧
-          cvOf (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1 σ' = CVF (σ' (.n osRate)))) :
+          cvOf (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1 σ' = CVF)) :
     ∃ kEnd, BlkA M H (Val.ofArgs args) 11 kEnd (osBodyA h.c) (fun σ' ↦ OsOutA h.c b tabs tgt inn res own D σ' ∧
       cvOf (osBodyA h.c) σ' = (List.range h.c.levels.length).flatMap (fun i ↦ CVL i (Val.ofArgs args (.n osRate))) ++
         tailCV tabs h.Lf.fw.pairs (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
-          (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) ++ CVF (Val.ofArgs args (.n osRate))) := by
+          (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) ++ CVF) := by
   set c := h.c with hc
   set n := c.levels.length with hn
   have hS' := hS
@@ -218,14 +217,12 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       rw [hcu] at ecur
       rw [hfs, hcl, hcu, hq.tabs] at ecv
       have k43 := hq.ok.sf.k
-      refine ⟨hstep.ok, hstep.le, fun i hi ↦ ?_, ?_, ?_, e1, ?_, eF, ecl, ?_, fun l hl ↦ ?_, fun l hl ↦ ?_, ecv⟩
+      refine ⟨hstep.ok, hstep.le, fun i hi ↦ ?_, ?_, ?_, e1, ?_, eF, ecl, ?_, fun l hl ↦ ?_, ecv⟩
       · rw [hstep.agree _ (by omega)]; exact hq.ptr i hi
       · rw [hstep.agree _ (by show 36 < _; omega)]; exact hq.qp
       · rw [hstep.agree _ (by show 10 < _; omega)]; exact hq.tabs
       · exact (congrArg (fun k ↦ σ' (.n k)) e0).trans e2
       · exact ecur.trans (by rw [mul_assoc, ← pow_add])
-      · obtain ⟨ri, hri, hx, hlen, hlv⟩ := hq.rate l hl
-        exact ⟨ri, hri, by rw [hstep.agree _ (by show 0 < _; omega)]; exact hx, hlen, hlv⟩
       · have := (hq.rts l hl).agree hstep.le hstep.agree
         rwa [← osTail_rts c (osLevels c 0 c.levels (osHead c).2).2] at this
   have b2 := BlkA.seqK b1 (fun σ' ho ↦ by
@@ -236,8 +233,8 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
     have a' : (osLevels c 0 c.levels (osHead c).2).2.k ≤ (osTail c (osLvsEnd c)).2.1.k := ho.2.2.1
     show 11 ≤ (osTail c (osLvsEnd c)).2.1.k
     omega) (fun σ3 _ ho ↦ BlkA.of_ne (M := M) (H := H) fun ⟨C0, rd0, hH0⟩ ↦ by
-      obtain ⟨hok3, -, hp, hqp, ht, -, htc, -, hcl, -, hrt, hrv, -⟩ := (ho C0 rd0 hH0).2
-      exact hfin σ3 (ho C0 rd0 hH0).1.2.2.1.ok.sf hok3 hrt hrv hp hqp ht htc hcl) (fun σ' ho ↦ by exact ho.1)
+      obtain ⟨hok3, -, hp, hqp, ht, -, htc, -, hcl, -, hrv, -⟩ := (ho C0 rd0 hH0).2
+      exact hfin σ3 (ho C0 rd0 hH0).1.2.2.1.ok.sf hok3 hrv hp hqp ht htc hcl) (fun σ' ho ↦ by exact ho.1)
   refine ⟨_, BlkA.mono b3 fun σ' ⟨⟨⟨⟨_, hv, hag0⟩, _, _, hR⟩, hOT⟩, _, hFA, hFR, hFC, hCF⟩ ↦ ⟨?_, ?_⟩⟩
   have hal : AllocsAt σ' (osBodyA c) = bufsAt c b 0 (osSizesL c).length := by
     show AllocsAt σ' ((osHead c).1 ++ (osLevels c 0 c.levels (osHead c).2).1 ++
@@ -283,7 +280,7 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       · simp only [hy, ↓reduceIte, osLvA]
       · simp only [hy, ↓reduceIte, (dl hy).1, osLvA]
   · have e0 : σ' (.n osRate) = Val.ofArgs args (.n osRate) := hag0 _ (by show 0 < 11; omega)
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hTcv⟩ := hOT
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hTcv⟩ := hOT
     have hL : cvOf (osLevels c 0 c.levels (osHead c).2).1 σ' =
         (List.range n).flatMap (fun i ↦ CVL i (Val.ofArgs args (.n osRate))) := by
       rw [osLevels_split c 0 c.levels (osHead c).2, cvOf_flatten, List.map_map]
@@ -297,7 +294,7 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
     show cvOf ((osHead c).1 ++ (osLevels c 0 c.levels (osHead c).2).1 ++ (osTail c (osLvsEnd c)).1 ++
       (osFinishA c (osFinSt c) (osFinTch c)).1) σ' = _
     rw [cvOf_append, cvOf_append, cvOf_append, cvOf_of_calls (osHead_calls c), List.map_nil, List.nil_append, hL,
-      hTcv, hCF, e0]
+      hTcv, hCF]
 
 end
 end LeanVM.Guest.B1.Whir

@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Digest.ChildListAt
 public import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
+import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A child's claim list, placed
@@ -52,25 +54,25 @@ def ccdTail : List Stmt := [.atom (.copy (.n (val% «child_claim_list_digest» "
 
 /-- The nonempty arm before its branch: `list_split`, the hint `child_mono`, `child_mono + g`. -/
 def ccE4 : List Stmt :=
-  [.call "list_split" [.n (val% «child_claim_list_digest» "n_g")] [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
+  [.call fn_idx% «list_split» [.n (val% «child_claim_list_digest» "n_g")] [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")],
     .atom (.hint (.witness "child_mono" (.stack [.n (val% «child_claim_list_digest» "mono")]))),
     .atom (.const (.n (val% «child_claim_list_digest» "s1.e.s2#0")) (word 2 0)), .atom (.add (.n (val% «child_claim_list_digest» "s1.e.s2#1")) (.n (val% «child_claim_list_digest» "mono")) (.n (val% «child_claim_list_digest» "s1.e.s2#0")))]
 
 /-- The gap walk's arm. -/
 def ccMonoArm : List Stmt :=
-  [.call "child_claim_list_mono" [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")] [.n (val% «child_claim_list_digest» "d0@1"), .n (val% «child_claim_list_digest» "d1@1")],
+  [.call fn_idx% «child_claim_list_mono» [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")] [.n (val% «child_claim_list_digest» "d0@1"), .n (val% «child_claim_list_digest» "d1@1")],
     .atom (.copy (.n (val% «child_claim_list_digest» "digest[0]")) (.n (val% «child_claim_list_digest» "d0@1"))), .atom (.copy (.n (val% «child_claim_list_digest» "digest[1]")) (.n (val% «child_claim_list_digest» "d1@1")))]
 
 /-- The walk by hinted indices' arm. -/
 def ccAnyArm : List Stmt :=
-  [.call "child_claim_list_any" [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")] [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")],
+  [.call fn_idx% «child_claim_list_any» [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")] [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")],
     .atom (.copy (.n (val% «child_claim_list_digest» "digest[0]")) (.n (val% «child_claim_list_digest» "d0@2"))), .atom (.copy (.n (val% «child_claim_list_digest» "digest[1]")) (.n (val% «child_claim_list_digest» "d1@2")))]
 
 /-- The nonempty arm. -/
-def ccElse : List Stmt := ccE4 ++ [.ite (.n (val% «child_claim_list_digest» "s1.e.s2#1")) ccMonoArm ccAnyArm]
+def ccElse : List Stmt := ccE4 ⧺ [.ite (.n (val% «child_claim_list_digest» "s1.e.s2#1")) ccMonoArm ccAnyArm]
 
 theorem ccd_body : Fn.body fn% «child_claim_list_digest» =
-    ccdHead ++ .ite (.n (val% «child_claim_list_digest» "s1#1")) cc25Zero ccElse :: (ccdTail ++ [.ret [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")]]) := by
+    ccdHead ++ .ite (.n (val% «child_claim_list_digest» "s1#1")) cc25Zero ccElse :: (ccdTail ⧺ [.ret [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")]]) := by
   rw [child_claim_list_digest_shape]; rfl
 
 set_option maxRecDepth 100000 in
@@ -82,7 +84,7 @@ theorem cc25Zero_parts : cc25Zero.filterMap Main.Stmt.allocSz = [] ∧
     cc25Zero.filterMap B1.Stmt.loadS = [] ∧ cc25Zero.all isAtomS = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem ccd_loop : coreProgram.loop "child_claim_list_digest" = false := by
+theorem ccd_loop : coreProgram.loop fn_idx% «child_claim_list_digest» = false := by
   rw [Program.loop_of_find? find_child_claim_list_digest]; decide +kernel
 
 theorem ccd_param (σ : Val) : (Fn.params fn% «child_claim_list_digest»).map σ =
@@ -92,7 +94,7 @@ theorem ccd_param (σ : Val) : (Fn.params fn% «child_claim_list_digest»).map �
 theorem walk_pre_ite (σ : Val) (z n : List Stmt) (hz : z.all Main.Stmt.straight = true)
     (hn : n.all Main.Stmt.straight = true) (c : V) : ∀ pre : List Stmt,
     pre.all Main.Stmt.straight = true →
-    walk σ (pre ++ [.ite c z n]) =
+    walk σ (pre ⧺ [.ite c z n]) =
       .fall (pre.flatMap (Main.slEvs σ) ++ .inK c :: (if σ c = 0 then z else n).flatMap (Main.slEvs σ))
   | [], _ => by
     rw [List.nil_append, walk, walk1, walk]
@@ -109,7 +111,7 @@ theorem walk_pre_ite (σ : Val) (z n : List Stmt) (hz : z.all Main.Stmt.straight
 /-! ## The empty list -/
 
 /-- The empty list's run, evaluated. -/
-noncomputable def ccZEval : List Stmt := ccdHead ++ cc25Zero ++ fillH 15 25 ++ ccdTail
+noncomputable def ccZEval : List Stmt := ccdHead ⧺ cc25Zero ⧺ fillH 15 25 ⧺ ccdTail
 
 /-- **The empty list's run, evaluated**: in order, no store, no side condition. -/
 noncomputable def cczOk : Bool :=
@@ -192,8 +194,8 @@ def ccQ (n : ℕ) (σ : Val) : Prop :=
 `child_claim_list_any`. -/
 def ccCalls (n : ℕ) (_ : Val) : List Call :=
   if n = 0 then [] else
-    [⟨"list_split", [.n (val% «child_claim_list_digest» "n_g")], [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], true⟩,
-      ⟨"child_claim_list_any", [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")], true⟩]
+    [⟨fn_idx% «list_split», [.n (val% «child_claim_list_digest» "n_g")], [.n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], true⟩,
+      ⟨fn_idx% «child_claim_list_any», [.n (val% «child_claim_list_digest» "entries_ptr"), .n (val% «child_claim_list_digest» "region"), .n (val% «child_claim_list_digest» "base"), .n (val% «child_claim_list_digest» "limit_g"), .n (val% «child_claim_list_digest» "bigs"), .n (val% «child_claim_list_digest» "groups"), .n (val% «child_claim_list_digest» "rest")], [.n (val% «child_claim_list_digest» "d0@2"), .n (val% «child_claim_list_digest» "d1@2")], true⟩]
 
 /-- No `HeapBuf` of its own: `child_claim_list_any` places the chain buffer. -/
 def ccBufs (_ : ℕ) (_ : Val) : List ℕ := []

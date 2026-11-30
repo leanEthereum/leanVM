@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkIn
 public import LeanVM.Guest.B1.KeccakGkr.VkSlices
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The inputs' opening, completely
@@ -132,7 +133,7 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
     gA (.const (.n (val% «verify_keccak» "fs0@15~10")) (word 549755813888 0)) (by simp [vkInT])
   have m3979 := mulG (by norm_num) (by norm_num)
     (gA (.mul (.n (val% «verify_keccak» "fs0@15~11")) (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "fs0@15~10"))) (by simp [vkInT]))
-  have gc1 := hg (.call "keccak_plain_rounds__L4_L1" [.n (val% «verify_keccak» "fs0@14"), .n (val% «verify_keccak» "fs1@14"), .n (val% «verify_keccak» "fs2@14"), .n (val% «verify_keccak» "fs3@14"), .n (val% «verify_keccak» "fs4@14"),
+  have gc1 := hg (.call fn_idx% «keccak_plain_rounds__L4_L1» [.n (val% «verify_keccak» "fs0@14"), .n (val% «verify_keccak» "fs1@14"), .n (val% «verify_keccak» "fs2@14"), .n (val% «verify_keccak» "fs3@14"), .n (val% «verify_keccak» "fs4@14"),
     .n (val% «verify_keccak» "word_rate[0]"), .n (val% «verify_keccak» "word_rate[1]"), .n (val% «verify_keccak» "fs0@15~8"), .n (val% «verify_keccak» "fs0@15~9"), .n (val% «verify_keccak» "fs0@15~11"), .n (val% «verify_keccak» "tabs")] ((List.range 7).map fun j ↦ .n ((val% «verify_keccak» "fs0@15") + j)))
     (by simp [vkInT])
   have e3980 : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@15") + j)) = w (1198 + j) := fun j hj ↦
@@ -145,7 +146,7 @@ theorem vkIn_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkInT
     (gA (.mul (.n (val% «verify_keccak» "in_slot")) (.n (val% «verify_keccak» "in_slot~1")) (.n (val% «verify_keccak» "tau_g"))) (by simp [vkInT]))
   have c4108 : σ (.n (val% «verify_keccak» "fs0@16~7")) = word 0 0 := gA (.const (.n (val% «verify_keccak» "fs0@16~7")) (word 0 0)) (by simp [vkInT])
   have c4109 : σ (.n (val% «verify_keccak» "fs0@16~8")) = word 0 0 := gA (.const (.n (val% «verify_keccak» "fs0@16~8")) (word 0 0)) (by simp [vkInT])
-  have gc2 := hg (.call "keccak_plain_rounds__L6_L0" [.n (val% «verify_keccak» "fs0@15"), .n (val% «verify_keccak» "fs1@15"), .n (val% «verify_keccak» "fs2@15"), .n (val% «verify_keccak» "fs3@15"), .n (val% «verify_keccak» "fs4@15"),
+  have gc2 := hg (.call fn_idx% «keccak_plain_rounds__L6_L0» [.n (val% «verify_keccak» "fs0@15"), .n (val% «verify_keccak» "fs1@15"), .n (val% «verify_keccak» "fs2@15"), .n (val% «verify_keccak» "fs3@15"), .n (val% «verify_keccak» "fs4@15"),
     .n (val% «verify_keccak» "fs0@16~7"), .n (val% «verify_keccak» "fs0@16~8"), .n (val% «verify_keccak» "cursor@15"), .n (val% «verify_keccak» "low_value"), .n (val% «verify_keccak» "in_slot"), .n (val% «verify_keccak» "tabs")] ((List.range 7).map fun j ↦ .n ((val% «verify_keccak» "fs0@16") + j)))
     (by simp [vkInT])
   have e4110 : ∀ j < 7, σ (.n ((val% «verify_keccak» "fs0@16") + j)) = w (1328 + j) := fun j hj ↦

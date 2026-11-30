@@ -34,7 +34,7 @@ open LeanVM.Guest.Value.Keccak
 theorem kBytes_ofLane (w : UInt64) : K.toBytes (K.ofLane w) = wordBytes w := rfl
 
 /-- A digest's two cells are its 32 bytes. -/
-theorem cellsBytes_digestScalars (d : Digest) :
+theorem cellsBytes_digestScalars (d : Digest256) :
     cellsBytes [(digestHalves d).1, (digestHalves d).2] = digestBytes d := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
@@ -65,16 +65,16 @@ theorem hashesPair_digests {l0 l1 r0 r1 p0 p1 : E} (h : HashesPair l0 l1 r0 r1 p
 
 /-! ## `climb` at the deployed hash -/
 
-theorem climbD_nil (x : Digest) (q : ℕ) : climbD x q [] = x := rfl
+theorem climbD_nil (x : Digest256) (q : ℕ) : climbD x q [] = x := rfl
 
-theorem climbD_cons (x : Digest) (q : ℕ) (s : Digest) (ss : List Digest) :
+theorem climbD_cons (x : Digest256) (q : ℕ) (s : Digest256) (ss : List Digest256) :
     climbD x q (s :: ss) =
       climbD (if q % 2 = 0 then hashPair x s else hashPair s x) (q / 2) ss := by
   unfold climbD
   simp only [Compile.climbWithHash]
   split <;> rfl
 
-theorem climbD_append (ss ts : List Digest) (x : Digest) (q : ℕ) :
+theorem climbD_append (ss ts : List Digest256) (x : Digest256) (q : ℕ) :
     climbD x q (ss ++ ts) = climbD (climbD x q ss) (q / 2 ^ ss.length) ts := by
   induction ss generalizing x q with
   | nil => simp [climbD_nil]
@@ -82,7 +82,7 @@ theorem climbD_append (ss ts : List Digest) (x : Digest) (q : ℕ) :
     rw [List.cons_append, climbD_cons, climbD_cons, ih, List.length_cons, Nat.div_div_eq_div_mul,
       pow_succ, Nat.mul_comm]
 
-theorem climbD_snoc (cs : List Digest) (s x : Digest) (q : ℕ) :
+theorem climbD_snoc (cs : List Digest256) (s x : Digest256) (q : ℕ) :
     climbD x q (cs ++ [s]) =
       if q / 2 ^ cs.length % 2 = 0 then hashPair (climbD x q cs) s
       else hashPair s (climbD x q cs) := by

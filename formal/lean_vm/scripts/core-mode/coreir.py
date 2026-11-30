@@ -22,14 +22,14 @@ sys.setrecursionlimit(1000000)
 
 
 def _inputs():
-    """The digest of what the parse reads: the guest's generated packs and data, the statement's data, and the
-    parsing scripts."""
+    """The digest of what the parse reads: the guest's generated packs (but what guest-cert writes after them,
+    `memo.LATE`) and data, the statement's data, and the parsing scripts."""
     guest = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest')
     pats = [os.path.join(guest, 'Pack', '*', '*.lean'), os.path.join(guest, 'Data', '*.lean'),
             os.path.join(HERE, '..', '..', '..', 'Statement', 'Data', '*.lean'), os.path.join(HERE, 'coreir.py'),
             os.path.join(HERE, 'compiled.py'), os.path.join(HERE, '..', 'bridge-cert', 'data.py')]
     h = hashlib.sha256()
-    for p in sorted(f for pat in pats for f in glob.glob(pat)):
+    for p in sorted(f for pat in pats for f in glob.glob(pat) if not memo.LATE.search(os.path.abspath(f))):
         h.update(os.path.relpath(p, HERE).encode() + b'\0')
         with open(p, 'rb') as fh:
             h.update(hashlib.sha256(fh.read()).digest())
@@ -45,8 +45,9 @@ def load():
             return cached
     texts = BD.core_texts()
     fns, names = {}, {}
-    for k, t in texts.items():
-        params, body, nm = BD.core_fn(t)
+    # each function's text parsed on its own, in worker processes (`pmap.py`)
+    from pmap import pmap
+    for (k, _), (params, body, nm) in zip(texts.items(), pmap(BD.core_fn, list(texts.values()))):
         fns[k] = (params, body)
         names[nm] = k
     md = compiled.load()

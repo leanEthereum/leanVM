@@ -44,7 +44,7 @@ def elabCellMap : TermElab := fun _ _ => do
     (f.params ++ (List.range (guest_const% DA_CELL)).map (V.n <| · + 1))
     (cellRef.params.map .v ++ (List.range (guest_const% DA_CELL)).map (Tm.v <| .sym ·))
   match a.stmts f.body cellRef.body with
-  | (⟨rev, _, _⟩, _) => return Ref.Elab.mapE ⟨rev.reverse.map (·.getD (.const 0, false))⟩
+  | (⟨rev, _, _⟩, _) => return Ref.Elab.mapE (.ofList (rev.reverse.map (·.getD (.const 0, false))))
 
 end
 

@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.EndExec
+public import LeanVM.Guest.EndExecDefs
 
 /-!
 # `RefOk` from the reference step
@@ -91,12 +91,9 @@ theorem step_reads {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (hC : Ctx.of
     obtain ⟨input, hin, -⟩ := h
     rw [List.finRange_succ] at hl
     obtain ⟨k, l', hk, -, rfl⟩ := List.forall₂_cons_left_iff.mp hl
-    unfold readCells at hin
-    rw [List.finRange_succ, List.foldr_cons] at hin
-    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hin
-    obtain ⟨v, hv, -⟩ := hin
+    have hv := (readAllCells_eq_some_iff _ _ _ _).mp hin 0
     rw [← hk] at hv
-    exact ⟨k, hsm.1 k (by simp), v, hv⟩
+    exact ⟨k, hsm.1 k (by simp), _, hv⟩
 
 /-- **`RefOk` from the reference step**, a taken `JUMP`'s frame a power below `2^62`. -/
 theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}

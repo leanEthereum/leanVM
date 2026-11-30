@@ -28,14 +28,13 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir (natStr)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A leaf's trees are exactly its frame.** -/
-theorem total_leaf_eq {f : String} {spec : List (ℕ × ℕ)} (hok : LeafSpecOk f spec) :
+theorem total_leaf_eq {f : FnId} {spec : List (ℕ × ℕ)} (hok : LeafSpecOk f spec) :
     ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = f → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → t.total fs = fs f := by
   obtain ⟨fn, hf, -, hleaf⟩ := hok
@@ -62,7 +61,7 @@ theorem total_leaf_eq {f : String} {spec : List (ℕ × ℕ)} (hok : LeafSpecOk 
 
 /-- **A pure function loading the caller's words, by exactly `B` words**, every valid tree of it
 at `args` taking exactly `B`. -/
-theorem completeAtE_of_relIn {S : List String} (hS : coreProgram.PureIn S) {g : String}
+theorem completeAtE_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E} {B : ℕ}
     (hB : ∀ (rd : Reader) (t : Tree) (rets' : List E), t.name = g →
       t.Valid coreProgram rd args rets' → t.BufsOk coreProgram → t.total fs = B)
@@ -96,7 +95,7 @@ theorem completeAtE_of_relIn {S : List String} (hS : coreProgram.PureIn S) {g : 
     · exact hl i hi
 
 /-- **A leaf callee whose relation is its meaning, placed on its regions, by exactly its frame.** -/
-theorem completeAtE_of_leaf {f : String} {spec : List (ℕ × ℕ)}
+theorem completeAtE_of_leaf {f : FnId} {spec : List (ℕ × ℕ)}
     {Pre : Reader → List E → List E → Prop} (hok : LeafSpecOk f spec)
     (hiff : ∀ rd args rets, coreProgram.Rel rd f args rets ↔ Pre rd args rets) (κ : ℕ)
     {args rets : List E} {Lin : Layout} (hreg : RegPtrs spec args (RegionL Lin))
@@ -123,7 +122,7 @@ theorem completeAtE_of_leaf {f : String} {spec : List (ℕ × ℕ)}
 
 /-- **The deployed `verify_merkle_cap`, by exactly its frame**: on a cap and flags buffer in the
 caller's regions holding a cap that checks to the root, its placed tree is its frame. -/
-theorem verify_merkle_cap_completeAtE {p : String × ℕ} (hp : p ∈ merkleCapNames) (κ : ℕ)
+theorem verify_merkle_cap_completeAtE {p : FnId × ℕ} (hp : p ∈ merkleCapNames) (κ : ℕ)
     {args rets : List E} {Lin : Layout} (hreg : RegPtrs (merkleCapSpec p.2) args (RegionL Lin))
     (hpre : ∀ rd, LowDef κ rd → MemL rd Lin → MeaningVerifyMerkleCap p.2 rd args rets) :
     CompleteAtE fs cert κ p.1 Lin args (Returns rets) (fs p.1) :=
@@ -131,15 +130,15 @@ theorem verify_merkle_cap_completeAtE {p : String × ℕ} (hp : p ∈ merkleCapN
 
 /-- **`verify_merkle_cap__L{cd}`, by exactly its frame**, at a cap depth `osKindOf` names. -/
 theorem verify_merkle_cap_completeAtE_of_kind {cd : ℕ}
-    (hK : osKindOf ("verify_merkle_cap__L" ++ natStr cd) = some (.cap cd)) (κ : ℕ) :
+    (hK : osKindOf (merkleCapName cd) = some (.cap cd)) (κ : ℕ) :
     ∀ (args rets : List E) (Lin : Layout), RegPtrs (merkleCapSpec cd) args (RegionL Lin) →
       (∀ rd, LowDef κ rd → MemL rd Lin → MeaningVerifyMerkleCap cd rd args rets) →
-      CompleteAtE fs cert κ ("verify_merkle_cap__L" ++ natStr cd) Lin args (Returns rets)
-        (fs ("verify_merkle_cap__L" ++ natStr cd)) := by
+      CompleteAtE fs cert κ (merkleCapName cd) Lin args (Returns rets)
+        (fs (merkleCapName cd)) := by
   intro args rets Lin hreg hpre
   have he := osKindEntry_ok hK
   simp only [osKindEntryOk, decide_eq_true_eq] at he
-  exact verify_merkle_cap_completeAtE (p := ("verify_merkle_cap__L" ++ natStr cd, cd)) he κ hreg hpre
+  exact verify_merkle_cap_completeAtE (p := (merkleCapName cd, cd)) he κ hreg hpre
 
 end
 end LeanVM.Guest.B1

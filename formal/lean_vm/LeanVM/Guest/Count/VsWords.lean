@@ -18,6 +18,7 @@ public import LeanVM.Guest.Count.Fn.check_opening_terminal
 public import LeanVM.Guest.B1.Terminal.TermWordsFs
 public import LeanVM.Guest.B1.Selectors.SharedWeight
 public import LeanVM.Guest.Count.RatioV
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
@@ -37,8 +38,8 @@ theorem st_totalLe : ∀ g ∈ B1.VerifySub.vsStaticS, TotalLe coreProgram B2C.f
 
 /-- **`verify_sub`'s callees' words at `B2C.fs`.** -/
 noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
-  Bg := wSB "g_power_of_word"
-  hg := wSB_totalLe (j := wIdx "g_power_of_word") (by decide +kernel)
+  Bg := wSB fn_idx% «g_power_of_word»
+  hg := wSB_totalLe (j := wIdx fn_idx% «g_power_of_word») (by decide +kernel)
   Kst := wSB
   hst := st_totalLe
   vbg := vbgWords
@@ -60,8 +61,8 @@ noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   Wst := termWst
   Wcs := kCsW
   Wrsw := termWrsw
-  hEqcW := fun op => kuSB_weightLe (j := wIdx "eq_prefix_chain") (by cases op <;> decide +kernel)
-  hStW := fun op => kuSB_weightLe (j := wIdx "selector_tables") (by cases op <;> decide +kernel)
+  hEqcW := fun op => kuSB_weightLe (j := wIdx fn_idx% «eq_prefix_chain») (by cases op <;> decide +kernel)
+  hStW := fun op => kuSB_weightLe (j := wIdx fn_idx% «selector_tables») (by cases op <;> decide +kernel)
   hCsW := cs_weightLe
   h15W := fun op rd t args rets hn hv hb ht => ratio_le (krVl15_weight op rd t args rets hn hv hb)
     (ht.trans (by rw [B1.VerifySub.fs_l15]; decide))

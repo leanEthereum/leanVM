@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Main.RawAtSP
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«sp_wots»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `sp_wots`, placed with its pops
@@ -24,11 +25,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 
 /-- **An honest call of `sp_wots`, placed, with its pops**: at every frame pointer, in its frame, popping its digest's
 digit words and its chains' values. -/
-theorem spWots_relAtInP (fs : String → ℕ) (cert : String → V → ℕ) {rd : Reader} (hm : Sig.MemOK rd 64)
+theorem spWots_relAtInP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} (hm : Sig.MemOK rd 64)
     (publicSeed : HashSig.PublicParameter) (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex)
     (leaf : Sphincs.TreeLeafIndex) (digest : HashSig.Digest) (values : Sphincs.ChainIndex → HashSig.Digest)
     (hT : Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits digest)) (R : ℕ → Prop) (fp : ℕ) :
-    RelAtInP coreProgram fs cert rd R (fun _ => False) fp (fs "sp_wots") "sp_wots"
+    RelAtInP coreProgram fs cert rd R (fun _ => False) fp (fs fn_idx% «sp_wots») fn_idx% «sp_wots»
       [Sig.cellOf128 publicSeed, (Sig.keyAdrsCells layer.val tree.val leaf.val).1,
         (Sig.keyAdrsCells layer.val tree.val leaf.val).2, Sig.cellOf128 digest]
       [Sig.cellOf128 (Sig.wotsLeafOf publicSeed layer tree leaf digest values)] (Sig.spWotsPops digest values) := by

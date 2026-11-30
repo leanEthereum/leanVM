@@ -110,7 +110,7 @@ theorem isFrame_notBuf {X : AlignCtx} {h : Prover.Exec.Hint} (hf : isFrame X h =
 
 /-- **The words the hints at an offset reserve**: the next buffers past the ones before it, and the
 next callee's block for each frame hint. -/
-theorem treeSizes_sum (A : String → FnAl) (e : Ent) (off : ℕ) :
+theorem treeSizes_sum (A : FnId → FnAl) (e : Ent) (off : ℕ) :
     (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off)).sum + (treeSizes A e off).sum =
       (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off +
         (hintsAtOff (A e.I.t.name) off).countP (isBuf (A e.I.t.name).X))).sum +
@@ -227,7 +227,7 @@ theorem frJump_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {body 
 
 /-! ## The cursor and the chain by frame -/
 
-theorem cursorAt_congr {A : String → FnAl} {e e' : Ent} (hI : e'.I = e.I) (hnc : e'.nc = e.nc) :
+theorem cursorAt_congr {A : FnId → FnAl} {e e' : Ent} (hI : e'.I = e.I) (hnc : e'.nc = e.nc) :
     cursorAt A e' = cursorAt A e := by
   funext off; unfold cursorAt; rw [hI, hnc]
 
@@ -235,13 +235,13 @@ theorem tailA_congr {e e' : Ent} (hI : e'.I = e.I) (hnc : e'.nc = e.nc) (h : Tai
   unfold TailA at *; rw [hI, hnc]; exact h
 
 /-- The chain with a new top frame of the same instance, `TailA`. -/
-theorem chainA_top {A : String → FnAl} {M : ℕ → E} {e e' : Ent} {st : List Ent} (hI : e'.I = e.I)
+theorem chainA_top {A : FnId → FnAl} {M : ℕ → E} {e e' : Ent} {st : List Ent} (hI : e'.I = e.I)
     (ht : TailA e') (h : ChainA A M (e :: st)) : ChainA A M (e' :: st) := by
   cases st with
   | nil => exact ht
   | cons e2 st2 => exact ⟨ht, hI ▸ h.2.1, h.2.2⟩
 
-theorem chainA_tail {A : String → FnAl} {M : ℕ → E} {e : Ent} {st : List Ent} (h : ChainA A M (e :: st)) :
+theorem chainA_tail {A : FnId → FnAl} {M : ℕ → E} {e : Ent} {st : List Ent} (h : ChainA A M (e :: st)) :
     TailA e := by
   cases st with
   | nil => exact h
@@ -258,14 +258,14 @@ theorem pendAt_zero (X : AlignCtx) (code : List OffsetInstruction) (d : ℕ × �
   unfold pendAt pendIn; simp
 
 /-- **A callee's cursor at its entry** is its instance's. -/
-theorem cursorAt_enter (A : String → FnAl) {P : Core.Program} (J : Inst) (fn : Fn) :
+theorem cursorAt_enter (A : FnId → FnAl) {P : Core.Program} (J : Inst) (fn : Fn) :
     cursorAt A (Ent.enter P J fn) 0 = J.cur := by
   unfold cursorAt
   simp only [Ent.enter, nbAt_zero, pendAt_zero, Inst.curAt, Ent.nc, calls]
   simp
 
 /-- **The cursor moved by the hints at an offset.** -/
-theorem cursor_step (A : String → FnAl) (e : Ent) (off : ℕ) :
+theorem cursor_step (A : FnId → FnAl) (e : Ent) (off : ℕ) :
     cursorAt A e off + (treeSizes A e off).sum =
       e.I.cur + (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off +
         (hintsAtOff (A e.I.t.name) off).countP (isBuf (A e.I.t.name).X))).sum +
@@ -309,22 +309,21 @@ section Frame
 variable {r : Ref}
 
 /-- What the bump pointer check gives of a frame's function. -/
-theorem curFacts_frame {f : String} {j : ℕ} (hj : B2C.idxOf f = some j) :
+theorem curFacts_frame {f : FnId} {j : ℕ} (hj : B2C.idxOf f = some j) :
     CurFacts (alignA f).X (B2C.fsN j) (coreOf j).loop (B2C.plumbOf j) (alignA f).body (alignA f).code (alignA f).d := by
   obtain ⟨i, rfl, -, -, -, -, -, -, h1, h2⟩ := B2C.fn_of_idx hj
   rw [alignA_of hj]
   exact curFacts_of (AllocChk.curJ_all _ h1 (by have : nFns = fn_count% := rfl; omega))
 
 /-- A frame's function's advice by increasing pcs from its entry. -/
-theorem hintsUp_frame {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) :
+theorem hintsUp_frame {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
     HintsUp (alignA f).d (alignA f).X.entry := by
-  have hok := progAl.ok _ _ hf
-  rw [alignOk, AlignCtx.seq_eq] at hok
-  simp only [Bool.and_eq_true, Nat.beq_eq, List.all_eq_true, Nat.ble_eq] at hok
-  exact ⟨hok.1.1.1.2, hok.1.1.2, hok.1.2⟩
+  have hok := (progAl.ok _ _ hf).1
+  simp only [alignPre, Bool.and_eq_true, Nat.beq_eq, List.all_eq_true, Nat.ble_eq] at hok
+  exact ⟨hok.1.1.2, hok.1.2, hok.2⟩
 
 /-- **A jump through a next frame is a loop helper's.** -/
-theorem loop_of_nextAt {f : String} {j : ℕ} (hj : B2C.idxOf f = some j) {off oc od of : ℕ}
+theorem loop_of_nextAt {f : FnId} {j : ℕ} (hj : B2C.idxOf f = some j) {off oc od of : ℕ}
     (hcode : (alignA f).code[off]? = some (.jump oc od of)) (hnx : (alignA f).X.nextAt of = true) :
     coreProgram.loop f = true := by
   obtain ⟨i0, rfl, hi0, -, hfind, hcore, -, -, h1, h2⟩ := B2C.fn_of_idx hj
@@ -334,7 +333,7 @@ theorem loop_of_nextAt {f : String} {j : ℕ} (hj : B2C.idxOf f = some j) {off o
   exact (nextAt_facts hd hcode hnx).1
 
 /-- **A loop helper's call through a call site is not its last.** -/
-theorem notLast_of_site {f : String} {j : ℕ} (hj : B2C.idxOf f = some j) {σ : Val} {es : List Ev} {vs : List V}
+theorem notLast_of_site {f : FnId} {j : ℕ} (hj : B2C.idxOf f = some j) {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (hl : coreProgram.loop f = true) {i : ℕ} {c : Call}
     (hc : (calls es)[i]? = some c) {q : ℕ} {s : B2C.Site} (hs : (alignA f).X.siteAt q c.args c.rets = some s) :
     i + 1 < (calls es).length := by
@@ -404,7 +403,7 @@ theorem siteAt_some {X : AlignCtx} {q : ℕ} {args rets : List V} {s : B2C.Site}
   · rename_i s' hs'; rw [hs']; rfl
   · cases h
 
-theorem phantom_last {fs : String → ℕ} {lp : String → Bool} {kids : List Tree} {nc : ℕ} {f : String} {σ' : Val}
+theorem phantom_last {fs : FnId → ℕ} {lp : FnId → Bool} {kids : List Tree} {nc : ℕ} {f : FnId} {σ' : Val}
     (hk : kids[nc]? = some (.phantom f σ')) (hl : kids.length = nc + 1) (hne : kids ≠ []) :
     (kids.getLast hne).total fs = (kids.getLast hne).block fs lp := by
   rw [List.getLast_eq_getElem]
@@ -416,7 +415,7 @@ theorem phantom_last {fs : String → ℕ} {lp : String → Bool} {kids : List T
 
 /-! ## The step -/
 
-theorem cursorAt_unfold (A : String → FnAl) (e : Ent) (off : ℕ) :
+theorem cursorAt_unfold (A : FnId → FnAl) (e : Ent) (off : ℕ) :
     cursorAt A e off = e.I.cur + (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off)).sum +
       (((e.I.t.kidsC coreProgram.loop).take e.nc).map (Tree.total B2C.fs)).sum +
       (bif pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off then 1 else 0) *
@@ -424,31 +423,31 @@ theorem cursorAt_unfold (A : String → FnAl) (e : Ent) (off : ℕ) :
   unfold cursorAt Inst.curAt
   cases pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off <;> simp
 
-theorem kidsC_length {lp : String → Bool} (t : Tree) :
+theorem kidsC_length {lp : FnId → Bool} (t : Tree) :
     (t.kidsC lp).length = if lp t.name then t.kids.length - 1 else t.kids.length := by
   unfold Tree.kidsC; split <;> simp
 
-theorem ksum_succ {fs : String → ℕ} {lp : String → Bool} {t : Tree} {nc : ℕ} (h : nc < (t.kidsC lp).length) :
+theorem ksum_succ {fs : FnId → ℕ} {lp : FnId → Bool} {t : Tree} {nc : ℕ} (h : nc < (t.kidsC lp).length) :
     (((t.kidsC lp).take (nc + 1)).map (Tree.total fs)).sum =
       (((t.kidsC lp).take nc).map (Tree.total fs)).sum + ((t.kidsC lp)[nc]).total fs := by
   simp only [List.take_add_one, List.getElem?_eq_getElem h, Option.toList_some, List.map_append, List.sum_append,
     List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
 
-theorem kidsC_getElem? {lp : String → Bool} {t : Tree} {nc : ℕ} (h : nc < (t.kidsC lp).length) :
+theorem kidsC_getElem? {lp : FnId → Bool} {t : Tree} {nc : ℕ} (h : nc < (t.kidsC lp).length) :
     (t.kidsC lp)[nc]? = t.kids[nc]? := by
   rw [List.getElem?_eq_getElem h, kidsC_getElem h, List.getElem?_eq_getElem]
 
 /-- `NcTop` past a step within the frame, the same calls made, forward. -/
-theorem ncTop_same {A : String → FnAl} {e e' : Ent} {off off' : ℕ} (hI : e'.I = e.I) (hnc : e'.nc = e.nc)
+theorem ncTop_same {A : FnId → FnAl} {e e' : Ent} {off off' : ℕ} (hI : e'.I = e.I) (hnc : e'.nc = e.nc)
     (h : NcTop A e off) (hle : off ≤ off') : NcTop A e' off' := fun ⟨q, hq, hq'⟩ ↦ by
   rw [hnc]; exact h ⟨q, by rw [← hI]; exact hq, by omega⟩
 
 /-- `NcTop` past every buffer hint. -/
-theorem ncTop_past {A : String → FnAl} {e : Ent} {off : ℕ}
+theorem ncTop_past {A : FnId → FnAl} {e : Ent} {off : ℕ}
     (h : ∀ q ∈ bufsOf (A e.I.t.name).X (A e.I.t.name).d, q.1 < off) : NcTop A e off :=
   fun ⟨q, hq, hq'⟩ ↦ absurd (h q hq) (by omega)
 
-theorem ncTop_enter (A : String → FnAl) {P : Core.Program} (J : Inst) (fn : Fn) (off : ℕ) :
+theorem ncTop_enter (A : FnId → FnAl) {P : Core.Program} (J : Inst) (fn : Fn) (off : ℕ) :
     NcTop A (Ent.enter P J fn) off := fun _ ↦ rfl
 
 /-- **A jump through a call site's frame cell or a next frame is past every buffer hint.** -/
@@ -536,7 +535,7 @@ theorem curArith_alignA : CurArith alignA := by
       · unfold bufJumpOk at h
         simp only [hz0, Bool.false_and, Bool.false_or, Bool.and_eq_true] at h
         obtain ⟨⟨⟨⟨-, -⟩, -⟩, harm⟩, hpc'⟩ := h
-        rcases htgt with ht | ⟨z, x, arms, ss, a, k, hz, hzc, ha, hax, hk, hjt⟩
+        rcases htgt with ht | ⟨x, arms, rest, a, k, hin, ha, hax, hk, hjt⟩
         · rw [ht] at hpc'
           simp only [List.all_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not, not_lt] at hpc'
           refine nb_skip hU hlt' fun q hq ⟨hq1, hq2⟩ ↦ ?_
@@ -546,10 +545,9 @@ theorem curArith_alignA : CurArith alignA := by
         · rw [ha] at harm; cases harm
     have hpt : pendAt (alignA e.I.t.name).X (alignA e.I.t.name).code (alignA e.I.t.name).d
         (pc' - entOf alignA e.I.t.name) = false := by
-      rcases htgt with ht | ⟨z, x, arms, ss, a, k, hz, hzc, ha, hax, hk, hjt⟩
+      rcases htgt with ht | ⟨x, arms, rest, a, k, hin, ha, hax, hk, hjt⟩
       · exact hF.tgt off oc od of hins pc' ht
-      · have hmem : Stmt.match_ x arms ∈ stmtsOf (alignA e.I.t.name).body :=
-          zok_stmts hz (by rw [Zip.pos, hzc]; simp)
+      · have hmem : Stmt.match_ x arms ∈ stmtsOf (alignA e.I.t.name).body := hin.mem
         have ha' : (od, a) ∈ armsOf (B2C.plumbOf j) := by
           rw [alignA_of hj] at ha; exact arms_ofData ha
         exact hF.arm _ hmem x arms rfl od a k pc' ha' hax hk hjt

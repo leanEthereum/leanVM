@@ -1,12 +1,57 @@
-/-
-  LeanVMTests.CoreMode.HeapCTest
-
-  The heap check with calls and loops on hand-written certificates: two loop helpers and a caller
-  as the guest had them (frozen), and small functions for returned words, runs consumed and a dispatch.
--/
-
+import LeanVM.Guest.CoreMode.Core
 import LeanVM.Guest.CoreMode.HeapC
 import LeanVM.Guest.Data.Pows
+
+-- tests/LeanVMTests/CoreMode/FitB.lean
+section
+
+/-!
+# A callee's mode signature against its heap signature, rejected
+
+`fitB G h na nr` (a call's callee on the function route) accepts a mode signature `G` of a callee of heap
+signature `h` only when every mode precondition over the arguments is one of `h`'s, the header cells are
+entry cells, and every heap guarantee is one `G` promises. Each case the kernel must reject sits beside the
+matching accepted one, so the check is not vacuous.
+-/
+
+namespace LeanVM.Guest.CoreMode.Test
+
+open LeanVM.Guest LeanVM.Guest.Core
+
+/-- A callee's mode signature: its header and first argument written at entry, nothing else. -/
+def gNone : Mode.Sig :=
+  { pc := 0, entry := [0, 1, 2], self := none, pre := [], preR := [], term := [], ret := [], post := [],
+    postR := [], postL := [], preP := [], postP := [], postLP := [], retV := [], postT := [], postC := [] }
+
+/-- The cell `p·g^0` over the first argument's word, as a mode product and as a heap cell. -/
+def m0 : Mode.Mono := ⟨0, 0, [(.fr 2, 1)]⟩
+
+def c0 : CCell := ⟨[(0, 1)], 0⟩
+
+example : fitB gNone {} 1 0 = true := by decide +kernel
+
+-- The header cells must be entry cells.
+example : fitB { gNone with entry := [1, 2] } {} 1 0 = false := by decide +kernel
+
+-- A mode precondition over the argument: accepted when the heap signature has it, rejected when not.
+example : fitB { gNone with pre := [m0] } { pre := [c0] } 1 0 = true := by decide +kernel
+
+example : fitB { gNone with pre := [m0] } {} 1 0 = false := by decide +kernel
+
+-- A heap guarantee: accepted when the mode signature promises it, rejected when not.
+example : fitB { gNone with post := [m0] } { post := [c0] } 1 0 = true := by decide +kernel
+
+example : fitB gNone { post := [c0] } 1 0 = false := by decide +kernel
+
+-- A heap signature with ghost slots needs a pointer base per ghost.
+example : fitB gNone { ghosts := 1 } 1 0 = false := by decide +kernel
+
+end LeanVM.Guest.CoreMode.Test
+
+end
+
+-- tests/LeanVMTests/CoreMode/HeapCTest.lean
+section
 
 /-!
 # Tests of `heapOkC`
@@ -53,13 +98,71 @@ namespace LeanVM.Guest.CoreMode.Test
 
 open LeanVM.Guest LeanVM.Guest.Core
 
+set_option linter.style.nameCheck false
+
+namespace Fid
+
+/-! The ids (`FnId`) of the functions a test calls, fixed: no guest edit moves them. A function no test
+calls has the id `0`. -/
+
+abbrev «__loop0_verify_bus_gkr» : FnId := 1
+abbrev «__loop0_da_pad» : FnId := 2
+abbrev grind_check__L7 : FnId := 3
+abbrev opening_round : FnId := 4
+abbrev mk : FnId := 5
+abbrev fill : FnId := 6
+abbrev readAll : FnId := 7
+abbrev nope : FnId := 8
+abbrev off2 : FnId := 9
+abbrev mkp : FnId := 10
+abbrev rdp : FnId := 11
+abbrev rdg : FnId := 12
+abbrev rdl : FnId := 13
+abbrev mkq : FnId := 14
+abbrev wa : FnId := 15
+abbrev wb : FnId := 16
+abbrev ra : FnId := 17
+abbrev rb : FnId := 18
+abbrev fill2 : FnId := 19
+abbrev readAll2 : FnId := 20
+abbrev mkv : FnId := 21
+abbrev fillN : FnId := 22
+abbrev fillE : FnId := 23
+abbrev rd3 : FnId := 24
+abbrev none : FnId := 25
+abbrev fillR : FnId := 26
+abbrev dvd : FnId := 27
+abbrev fillG : FnId := 28
+abbrev need64 : FnId := 29
+abbrev need65 : FnId := 30
+abbrev big : FnId := 31
+abbrev need2k : FnId := 32
+abbrev recs : FnId := 33
+abbrev needR : FnId := 34
+abbrev wc : FnId := 35
+abbrev fa1 : FnId := 36
+abbrev rdd : FnId := 37
+abbrev need4 : FnId := 38
+abbrev readQ : FnId := 39
+abbrev blk0 : FnId := 40
+abbrev blk1 : FnId := 41
+abbrev needX : FnId := 42
+abbrev mv0 : FnId := 43
+abbrev mv1 : FnId := 44
+abbrev needM : FnId := 45
+abbrev fillP : FnId := 46
+abbrev needP : FnId := 47
+abbrev needQ : FnId := 48
+
+end Fid
+
 section
 
 /-! ## Loop helpers of the guest -/
 
 /-- `verify_bus_gkr_loop0` as the guest had it, frozen: no guest edit changes the test. -/
 def loopCopy : Fn where
-  name := "__loop0_verify_bus_gkr"
+  id := Fid.«__loop0_verify_bus_gkr»
   params := [.n 0, .n 1, .n 2, .n 3]
   body := [
     .atom (.mul (.n 4) (.n 3) (.n 0)),
@@ -71,12 +174,12 @@ def loopCopy : Fn where
     .atom (.add (.n 9) (.n 8) (.n 1)),
     .atom (.const (.n 10) (word 2 0)),
     .atom (.mul (.n 11) (.n 0) (.n 10)),
-    .callIf (.n 9) "__loop0_verify_bus_gkr" [.n 11, .n 1, .n 2, .n 3],
+    .callIf (.n 9) Fid.«__loop0_verify_bus_gkr» [.n 11, .n 1, .n 2, .n 3],
     .ret []]
 
 /-- `da_pad_loop0` as the guest had it, frozen: no guest edit changes the test. -/
 def loopPad : Fn where
-  name := "__loop0_da_pad"
+  id := Fid.«__loop0_da_pad»
   params := [.n 0, .n 1, .n 2, .n 3]
   body := [
     .atom (.mul (.n 4) (.n 3) (.n 3)),
@@ -92,12 +195,12 @@ def loopPad : Fn where
     .atom (.add (.n 12) (.n 11) (.n 1)),
     .atom (.const (.n 13) (word 2 0)),
     .atom (.mul (.n 14) (.n 0) (.n 13)),
-    .callIf (.n 12) "__loop0_da_pad" [.n 14, .n 1, .n 2, .n 3],
+    .callIf (.n 12) Fid.«__loop0_da_pad» [.n 14, .n 1, .n 2, .n 3],
     .ret []]
 
 /-- `opening_round` as the guest had it, frozen: no guest edit changes the test. -/
 def openingRound : Fn where
-  name := "opening_round"
+  id := Fid.opening_round
   params := [.n 0, .n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9]
   body := (
     .atom (.copy (.n 10) (.n 0)) ::
@@ -127,7 +230,7 @@ def openingRound : Fn where
     .atom (.const (.n 46) (word 0 0)) ::
     .atom (.const (.n 47) (word 0 0)) ::
     .atom (.keccak [.n 41, .n 42, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 35, .n 36, .n 37, .n 38, .n 39] [.n 48, .n 49, .n 50, .n 51, .n 52, .n 53, .n 54, .n 55, .n 56, .n 57, .n 58, .n 59, .n 60] false false) ::
-    .call "grind_check__L7" [.n 49, .n 7] [] ::
+    .call Fid.grind_check__L7 [.n 49, .n 7] [] ::
     .atom (.copy (.n 61) (.n 48)) ::
     .atom (.keccak [.n 44, .n 44, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 56, .n 57, .n 58, .n 59, .n 60] [.n 62, .n 63, .n 64, .n 65, .n 66, .n 67, .n 68, .n 69, .n 70, .n 71, .n 72, .n 73, .n 74] false false) ::
     .atom (.copy (.n 75) (.n 62)) ::
@@ -201,7 +304,7 @@ def hOR : HCert where
   rets := [[.ev 5, .ev 6, .ev 7]]
 
 theorem openingRound_ok :
-    heapOkC Data.powTree (fun g ↦ if g = "opening_round" then hOR.sig else .empty) openingRound hOR =
+    heapOkC Data.powTree (fun g ↦ if g = Fid.opening_round then hOR.sig else .empty) openingRound hOR =
       true := by
   decide +kernel
 
@@ -209,7 +312,7 @@ theorem openingRound_ok :
 
 /-- Allocates a buffer, stores two words, returns it. -/
 def mk : Fn where
-  name := "mk"
+  id := Fid.mk
   params := [.n 0]
   body := [.atom (.hint (.alloc (.n 1) 2)), .atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 1) 0),
     .atom (.load (.n 2) (.n 1) 1), .ret [.n 1]]
@@ -223,9 +326,9 @@ def hMk : HCert where
 
 /-- Calls `mk` and reads the second word of the buffer it returns. -/
 def useMk : Fn where
-  name := "useMk"
+  id := 0
   params := [.n 0]
-  body := [.call "mk" [.n 0] [.n 1], .atom (.load (.n 2) (.n 1) 1), .ret [.n 2]]
+  body := [.call Fid.mk [.n 0] [.n 1], .atom (.load (.n 2) (.n 1) 1), .ret [.n 2]]
 
 /-- `useMk`'s certificate: the read is the call's second guarantee (point serial `1`). -/
 def hUseMk : HCert where
@@ -236,8 +339,8 @@ def hUseMk : HCert where
   rets := [[]]
 
 /-- The signatures of the synthetic functions. -/
-def sigs (g : String) : HSig :=
-  if g = "mk" then hMk.sig else if g = "fill" then hFill else if g = "readAll" then hReadAll
+def sigs (g : FnId) : HSig :=
+  if g = Fid.mk then hMk.sig else if g = Fid.fill then hFill else if g = Fid.readAll then hReadAll
   else .empty
 where
   hFill : HSig := { postR := [⟨⟨[(2, 1)], 0⟩, 1, .val 0, .val 1⟩], «term» := [(.val 0, .val 1)] }
@@ -253,9 +356,9 @@ theorem useMk_bad : heapOkC Data.powTree sigs useMk { hUseMk with reads := [(2, 
 
 /-- The same read after a dispatch of `mk` and `mk`: what both arms guarantee. -/
 def useMk2 : Fn where
-  name := "useMk2"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.dispatch (.n 1) ["mk", "mk"] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret [.n 3]]
+  body := [.dispatch (.n 1) [Fid.mk, Fid.mk] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret [.n 3]]
 
 theorem useMk2_ok :
     heapOkC Data.powTree sigs useMk2 { hUseMk with reads := [(3, [(2, 1, .ev 1)])] } = true := by
@@ -264,9 +367,9 @@ theorem useMk2_ok :
 /-- A dispatch of `mk` and an arm `nope` that guarantees nothing, ruled out by the residual `e(x) < 1`
 (`skip`): what `mk` guarantees is pushed. -/
 def useMkX : Fn where
-  name := "useMkX"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.dispatch (.n 1) ["mk", "nope"] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret [.n 3]]
+  body := [.dispatch (.n 1) [Fid.mk, Fid.nope] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret [.n 3]]
 
 theorem useMkX_ok :
     heapOkC Data.powTree sigs useMkX
@@ -284,11 +387,11 @@ theorem useMkX_bad :
 
 /-- Stores `0` at `p·i` for the counter `i` from its start to `n`. -/
 def fill : Fn where
-  name := "fill"
+  id := Fid.fill
   params := [.n 0, .n 1, .n 2]
   body := [.atom (.mul (.n 3) (.n 2) (.n 0)), .atom (.const (.n 4) (word 0 0)), .atom (.load (.n 4) (.n 3) 0),
     .atom (.const (.n 5) (word 2 0)), .atom (.mul (.n 6) (.n 0) (.n 5)), .atom (.add (.n 7) (.n 6) (.n 1)),
-    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 0) (.n 8)), .callIf (.n 7) "fill" [.n 9, .n 1, .n 2],
+    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 0) (.n 8)), .callIf (.n 7) Fid.fill [.n 9, .n 1, .n 2],
     .ret []]
 
 /-- `fill`'s certificate: the run `p·g^j`, `j` from the counter to the end, accumulated. -/
@@ -303,11 +406,11 @@ theorem fill_ok : heapOkC Data.powTree sigs fill hFill = true := by decide +kern
 
 /-- Reads `p·i` for the counter `i` from its start to `n`. -/
 def readAll : Fn where
-  name := "readAll"
+  id := Fid.readAll
   params := [.n 0, .n 1, .n 2]
   body := [.atom (.mul (.n 3) (.n 2) (.n 0)), .atom (.load (.n 4) (.n 3) 0),
     .atom (.const (.n 5) (word 2 0)), .atom (.mul (.n 6) (.n 0) (.n 5)), .atom (.add (.n 7) (.n 6) (.n 1)),
-    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 0) (.n 8)), .callIf (.n 7) "readAll" [.n 9, .n 1, .n 2],
+    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 0) (.n 8)), .callIf (.n 7) Fid.readAll [.n 9, .n 1, .n 2],
     .ret []]
 
 /-- `readAll`'s certificate: its read at its counter in its own `preR`, its tail call's one further. -/
@@ -319,15 +422,15 @@ def hReadAll : HCert where
   rets := [[]]
 
 theorem readAll_ok :
-    heapOkC Data.powTree (fun g ↦ if g = "readAll" then hReadAll.sig else .empty) readAll hReadAll = true := by
+    heapOkC Data.powTree (fun g ↦ if g = Fid.readAll then hReadAll.sig else .empty) readAll hReadAll = true := by
   decide +kernel
 
 /-- Fills `p` up to `n` from `g^0`, reads `p[3]`, then reads it all. -/
 def useFill : Fn where
-  name := "useFill"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.atom (.const (.n 2) (word 1 0)), .call "fill" [.n 2, .n 0, .n 1] [], .atom (.load (.n 3) (.n 1) 3),
-    .call "readAll" [.n 2, .n 0, .n 1] [], .ret [.n 3]]
+  body := [.atom (.const (.n 2) (word 1 0)), .call Fid.fill [.n 2, .n 0, .n 1] [], .atom (.load (.n 3) (.n 1) 3),
+    .call Fid.readAll [.n 2, .n 0, .n 1] [], .ret [.n 3]]
 
 /-- `useFill`'s certificate: the read at index `3` in the run `fill` guarantees (run serial `0`), by the
 residual `3 < e(n)`; `readAll`'s `preR` that very run. -/
@@ -368,10 +471,10 @@ theorem useFill_bad : heapOkC Data.powTree sigs useFill { hUseFill with reads :=
 
 /-- Enters `fill` through a `callIf` guarded by `c = g^0 + n`, then reads it all. -/
 def useFillIf : Fn where
-  name := "useFillIf"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.atom (.const (.n 2) (word 1 0)), .atom (.add (.n 3) (.n 2) (.n 0)), .callIf (.n 3) "fill" [.n 2, .n 0, .n 1],
-    .call "readAll" [.n 2, .n 0, .n 1] [], .ret []]
+  body := [.atom (.const (.n 2) (word 1 0)), .atom (.add (.n 3) (.n 2) (.n 0)), .callIf (.n 3) Fid.fill [.n 2, .n 0, .n 1],
+    .call Fid.readAll [.n 2, .n 0, .n 1] [], .ret []]
 
 /-- `useFillIf`'s certificate: the `callIf` pushes `fill`'s run, its bounds the guard's operands (run
 serial `0`), which is `readAll`'s `preR`. -/
@@ -387,15 +490,15 @@ theorem useFillIf_ok : heapOkC Data.powTree sigs useFillIf hUseFillIf = true := 
 /-- A guard that is not the run's bounds' sum pushes nothing. -/
 theorem useFillIf_bad :
     heapOkC Data.powTree sigs { useFillIf with body := [.atom (.const (.n 2) (word 1 0)),
-      .atom (.add (.n 3) (.n 2) (.n 1)), .callIf (.n 3) "fill" [.n 2, .n 0, .n 1], .call "readAll" [.n 2, .n 0, .n 1] [],
+      .atom (.add (.n 3) (.n 2) (.n 1)), .callIf (.n 3) Fid.fill [.n 2, .n 0, .n 1], .call Fid.readAll [.n 2, .n 0, .n 1] [],
       .ret []] } hUseFillIf = false := by
   decide +kernel
 
 /-- Fills `p` up to `n`, then reads `p[x]` and `p[x + 3]`. -/
 def useFillX : Fn where
-  name := "useFillX"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.atom (.const (.n 3) (word 1 0)), .call "fill" [.n 3, .n 0, .n 1] [], .atom (.mul (.n 4) (.n 1) (.n 2)),
+  body := [.atom (.const (.n 3) (word 1 0)), .call Fid.fill [.n 3, .n 0, .n 1] [], .atom (.mul (.n 4) (.n 1) (.n 2)),
     .atom (.load (.n 5) (.n 4) 0), .atom (.load (.n 6) (.n 4) 3), .ret []]
 
 /-- `useFillX`'s certificate: both reads at an index of `fill`'s run (`idx`), by the residuals `e(x) < e(n)`
@@ -420,7 +523,7 @@ theorem useFillX_bad :
 
 /-- Returns `p·g^2`. -/
 def off2 : Fn where
-  name := "off2"
+  id := Fid.off2
   params := [.n 0]
   body := [.atom (.const (.n 1) (word 4 0)), .atom (.mul (.n 2) (.n 0) (.n 1)), .ret [.n 2]]
 
@@ -441,9 +544,9 @@ theorem off2_bad :
 
 /-- Calls `off2` and reads the word after the one it returns, `p·g^3`. -/
 def useOff2 : Fn where
-  name := "useOff2"
+  id := 0
   params := [.n 0]
-  body := [.call "off2" [.n 0] [.n 1], .atom (.load (.n 2) (.n 1) 1), .ret []]
+  body := [.call Fid.off2 [.n 0] [.n 1], .atom (.load (.n 2) (.n 1) 1), .ret []]
 
 /-- `useOff2`'s certificate: the read is its precondition `p·g^3`, the returned word named by `off2`'s
 `retM`. -/
@@ -454,7 +557,7 @@ def hUseOff2 : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem useOff2_ok : heapOkC Data.powTree (fun g ↦ if g = "off2" then hOff2.sig else .empty) useOff2 hUseOff2 = true := by
+theorem useOff2_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.off2 then hOff2.sig else .empty) useOff2 hUseOff2 = true := by
   decide +kernel
 
 /-- Without `off2`'s `retM` the returned word is its own base. -/
@@ -462,18 +565,18 @@ theorem useOff2_bad : heapOkC Data.powTree (fun _ ↦ .empty) useOff2 hUseOff2 =
 
 /-- The same through a `dispatch` of `off2` and `off2`: the monomial both arms give. -/
 def useOff2D : Fn where
-  name := "useOff2D"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.dispatch (.n 1) ["off2", "off2"] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret []]
+  body := [.dispatch (.n 1) [Fid.off2, Fid.off2] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret []]
 
 theorem useOff2D_ok :
-    heapOkC Data.powTree (fun g ↦ if g = "off2" then hOff2.sig else .empty) useOff2D
+    heapOkC Data.powTree (fun g ↦ if g = Fid.off2 then hOff2.sig else .empty) useOff2D
       { hUseOff2 with reads := [(3, [(2, 1, .pre 0)])] } = true := by
   decide +kernel
 
 /-- Stores `p·g` at `p[0]`, reads `p[0]` back, then reads through the word read. -/
 def hvf : Fn where
-  name := "hvf"
+  id := 0
   params := [.n 0]
   body := [.atom (.const (.n 1) (word 2 0)), .atom (.mul (.n 2) (.n 0) (.n 1)), .atom (.load (.n 2) (.n 0) 0),
     .atom (.load (.n 3) (.n 0) 0), .atom (.load (.n 4) (.n 3) 0), .ret []]
@@ -499,7 +602,7 @@ theorem hvf_bad :
 
 /-- Computes `d = p·g^3`, divides it by `g` (`mul d q g`), reads `q[0]`. -/
 def divf : Fn where
-  name := "divf"
+  id := 0
   params := [.n 0]
   body := [.atom (.const (.n 1) (word 8 0)), .atom (.mul (.n 2) (.n 0) (.n 1)), .atom (.const (.n 3) (word 2 0)),
     .atom (.mul (.n 2) (.n 4) (.n 3)), .atom (.load (.n 5) (.n 4) 0), .ret []]
@@ -522,7 +625,7 @@ theorem divf_bad : heapOkC Data.powTree (fun _ ↦ .empty) divf { hDivf with div
 
 /-- Allocates a buffer, writes its two words, stores its pointer at `p[0]`. -/
 def mkp : Fn where
-  name := "mkp"
+  id := Fid.mkp
   params := [.n 0]
   body := [.atom (.hint (.alloc (.n 1) 2)), .atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 1) 0),
     .atom (.load (.n 2) (.n 1) 1), .atom (.load (.n 1) (.n 0) 0), .ret []]
@@ -539,9 +642,9 @@ theorem mkp_ok : heapOkC Data.powTree (fun _ ↦ .empty) mkp hMkp = true := by d
 
 /-- Calls `mkp`, loads `p[0]`, reads the second cell past it. -/
 def usep : Fn where
-  name := "usep"
+  id := 0
   params := [.n 0]
-  body := [.call "mkp" [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 1), .ret []]
+  body := [.call Fid.mkp [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 1), .ret []]
 
 /-- `usep`'s certificate: the call's `post` cell (point serial `0`), then its pointer fact (serial `1`). -/
 def hUsep : HCert where
@@ -551,19 +654,19 @@ def hUsep : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem usep_ok : heapOkC Data.powTree (fun g ↦ if g = "mkp" then hMkp.sig else .empty) usep hUsep = true := by
+theorem usep_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.mkp then hMkp.sig else .empty) usep hUsep = true := by
   decide +kernel
 
 /-- The third cell past the pointer is not in the fact. -/
 theorem usep_bad :
-    heapOkC Data.powTree (fun g ↦ if g = "mkp" then hMkp.sig else .empty)
-      { usep with body := [.call "mkp" [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 2),
+    heapOkC Data.powTree (fun g ↦ if g = Fid.mkp then hMkp.sig else .empty)
+      { usep with body := [.call Fid.mkp [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 2),
         .ret []] } { hUsep with reads := [(1, [(0, 0, .ev 0)]), (2, [(1, 2, .pf 1)])] } = false := by
   decide +kernel
 
 /-- Loads `p[2]` and reads the cell it points to, by its own pointer run `p[0..4)` (`prePR`). -/
 def rdp : Fn where
-  name := "rdp"
+  id := Fid.rdp
   params := [.n 0]
   body := [.atom (.load (.n 1) (.n 0) 2), .atom (.load (.n 2) (.n 1) 0), .ret []]
 
@@ -579,11 +682,11 @@ theorem rdp_ok : heapOkC Data.powTree (fun _ ↦ .empty) rdp hRdp = true := by d
 /-- A caller meeting `rdp`'s pointer run cell by cell (`pts`): each `p[j]` holds a pointer to a written
 cell, the words stored by the caller. -/
 def callRdp : Fn where
-  name := "callRdp"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 1) 0),
     .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 1) (.n 0) 1), .atom (.load (.n 1) (.n 0) 2),
-    .atom (.load (.n 1) (.n 0) 3), .call "rdp" [.n 0] [], .ret []]
+    .atom (.load (.n 1) (.n 0) 3), .call Fid.rdp [.n 0] [], .ret []]
 
 /-- `callRdp`'s certificate: `rdp`'s `preR` by its points, its `prePR` by `pts`, each cell's word `q`
 (`word`) and `q[0]` written (event `0`). -/
@@ -595,14 +698,14 @@ def hCallRdp : HCert where
   rets := [[]]
 
 theorem callRdp_ok :
-    heapOkC Data.powTree (fun g ↦ if g = "rdp" then hRdp.sig else .empty) callRdp hCallRdp = true := by
+    heapOkC Data.powTree (fun g ↦ if g = Fid.rdp then hRdp.sig else .empty) callRdp hCallRdp = true := by
   decide +kernel
 
 /-! ## Ghost words -/
 
 /-- Reads `c[0]` and `c[1]`, `c` a cursor into a caller's object. -/
 def rdg : Fn where
-  name := "rdg"
+  id := Fid.rdg
   params := [.n 0]
   body := [.atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 0) 1), .ret []]
 
@@ -629,9 +732,9 @@ theorem rdg_named :
 
 /-- Calls `rdg` on the cursor `c` into its stream `s`, of bound `L`. -/
 def useG : Fn where
-  name := "useG"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.call "rdg" [.n 1] [], .ret []]
+  body := [.call Fid.rdg [.n 1] [], .ret []]
 
 /-- `useG`'s certificate: its stream `s·g^[0, e(L))` a precondition, named as `rdg`'s ghosts (`gargs`):
 `rdg`'s `preR` is then that very run. -/
@@ -641,35 +744,35 @@ def hUseG : HCert where
   res := []
   calls := [[.run 0 []]]
   rets := [[]]
-  gargs := [("rdg", [1], [⟨[(0, 1)], 0⟩, ⟨[(2, 1)], 0⟩])]
+  gargs := [(Fid.rdg, [1], [⟨[(0, 1)], 0⟩, ⟨[(2, 1)], 0⟩])]
 
-theorem useG_ok : heapOkC Data.powTree (fun g ↦ if g = "rdg" then hRdg.sig else .empty) useG hUseG = true := by
+theorem useG_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG hUseG = true := by
   decide +kernel
 
 /-- Ghost words not named: `rdg`'s two ghosts get none. -/
 theorem useG_none :
-    heapOkC Data.powTree (fun g ↦ if g = "rdg" then hRdg.sig else .empty) useG { hUseG with gargs := [] } = false := by
+    heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG { hUseG with gargs := [] } = false := by
   decide +kernel
 
 /-- Ghost words named for another call (other arguments): none for this one. -/
 theorem useG_key :
-    heapOkC Data.powTree (fun g ↦ if g = "rdg" then hRdg.sig else .empty) useG
-      { hUseG with gargs := [("rdg", [0], [⟨[(0, 1)], 0⟩, ⟨[(2, 1)], 0⟩])] } = false := by
+    heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG
+      { hUseG with gargs := [(Fid.rdg, [0], [⟨[(0, 1)], 0⟩, ⟨[(2, 1)], 0⟩])] } = false := by
   decide +kernel
 
 /-- Another object (`c`'s own run): not a run in scope. -/
 theorem useG_bad :
-    heapOkC Data.powTree (fun g ↦ if g = "rdg" then hRdg.sig else .empty) useG
-      { hUseG with gargs := [("rdg", [1], [⟨[(1, 1)], 0⟩, ⟨[(2, 1)], 0⟩])] } = false := by
+    heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG
+      { hUseG with gargs := [(Fid.rdg, [1], [⟨[(1, 1)], 0⟩, ⟨[(2, 1)], 0⟩])] } = false := by
   decide +kernel
 
 /-- Reads `c·i` for the counter `i` from its start to `n`, `c` a cursor into a caller's object. -/
 def rdl : Fn where
-  name := "rdl"
+  id := Fid.rdl
   params := [.n 0, .n 1, .n 2]
   body := [.atom (.mul (.n 3) (.n 2) (.n 0)), .atom (.load (.n 4) (.n 3) 0),
     .atom (.const (.n 5) (word 2 0)), .atom (.mul (.n 6) (.n 0) (.n 5)), .atom (.add (.n 7) (.n 6) (.n 1)),
-    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 0) (.n 8)), .callIf (.n 7) "rdl" [.n 9, .n 1, .n 2],
+    .atom (.const (.n 8) (word 2 0)), .atom (.mul (.n 9) (.n 0) (.n 8)), .callIf (.n 7) Fid.rdl [.n 9, .n 1, .n 2],
     .ret []]
 
 /-- `rdl`'s certificate: ghosts `G₀`, `G₁` (slots `3`, `4`), the object's run a precondition; the read at
@@ -681,22 +784,22 @@ def hRdl : HCert where
   res := [.subR ⟨⟨[(2, 1)], 0⟩, 1, .val 0, .val 1⟩ ⟨⟨[(1048576, 1)], 0⟩, 1, .num 0, .val 1048577⟩]
   calls := [[.run 0 []]]
   rets := [[]]
-  gargs := [("rdl", [9, 1, 2], [⟨[(1048576, 1)], 0⟩, ⟨[(1048577, 1)], 0⟩])]
+  gargs := [(Fid.rdl, [9, 1, 2], [⟨[(1048576, 1)], 0⟩, ⟨[(1048577, 1)], 0⟩])]
 
-theorem rdl_ok : heapOkC Data.powTree (fun g ↦ if g = "rdl" then hRdl.sig else .empty) rdl hRdl = true := by
+theorem rdl_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.rdl then hRdl.sig else .empty) rdl hRdl = true := by
   decide +kernel
 
 /-- The tail call's ghosts swapped: its precondition is another run. -/
 theorem rdl_bad :
-    heapOkC Data.powTree (fun g ↦ if g = "rdl" then hRdl.sig else .empty) rdl
-      { hRdl with gargs := [("rdl", [9, 1, 2], [⟨[(1048577, 1)], 0⟩, ⟨[(1048576, 1)], 0⟩])] } = false := by
+    heapOkC Data.powTree (fun g ↦ if g = Fid.rdl then hRdl.sig else .empty) rdl
+      { hRdl with gargs := [(Fid.rdl, [9, 1, 2], [⟨[(1048577, 1)], 0⟩, ⟨[(1048576, 1)], 0⟩])] } = false := by
   decide +kernel
 
 /-! ## Joins -/
 
 /-- Stores `p[0]` in both branches of an `if` (and `p[1]` in the second), reads `p[0]` after. -/
 def joinf : Fn where
-  name := "joinf"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 2) (word 0 0)),
     .ite (.n 1) [.atom (.load (.n 2) (.n 0) 0)] [.atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 2) (.n 0) 1)],
@@ -723,7 +826,7 @@ theorem joinf_bad :
 
 /-- A `match` whose last arm returns: what the other two arms both store is written after it. -/
 def joinm : Fn where
-  name := "joinm"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 2) (word 0 0)),
     .match_ (.n 1) [[.atom (.load (.n 2) (.n 0) 0)], [.atom (.load (.n 2) (.n 0) 1), .atom (.load (.n 2) (.n 0) 0)],
@@ -761,9 +864,9 @@ theorem joinr_ok :
 
 /-- `usep` through a `dispatch` of `mkp` and `mkp`: the pointer fact both arms guarantee. -/
 def useDp : Fn where
-  name := "useDp"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.dispatch (.n 1) ["mkp", "mkp"] [.n 0] [], .atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 3) (.n 2) 1),
+  body := [.dispatch (.n 1) [Fid.mkp, Fid.mkp] [.n 0] [], .atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 3) (.n 2) 1),
     .ret []]
 
 /-- `useDp`'s certificate: the meet's `post` cell (point serial `0`), then its pointer fact (serial `1`). -/
@@ -775,30 +878,30 @@ def hUseDp : HCert where
   rets := [[]]
 
 /-- `mkp`'s signature, and `mkq`'s: `p[0]` written, no pointer fact. -/
-def sigsP (g : String) : HSig :=
-  if g = "mkp" then hMkp.sig else if g = "mkq" then { post := [⟨[(0, 1)], 0⟩] } else .empty
+def sigsP (g : FnId) : HSig :=
+  if g = Fid.mkp then hMkp.sig else if g = Fid.mkq then { post := [⟨[(0, 1)], 0⟩] } else .empty
 
 theorem useDp_ok : heapOkC Data.powTree sigsP useDp hUseDp = true := by decide +kernel
 
 /-- An arm without the pointer fact: not in the meet. -/
 theorem useDp_bad :
-    heapOkC Data.powTree sigsP { useDp with body := [.dispatch (.n 1) ["mkp", "mkq"] [.n 0] [],
+    heapOkC Data.powTree sigsP { useDp with body := [.dispatch (.n 1) [Fid.mkp, Fid.mkq] [.n 0] [],
       .atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 3) (.n 2) 1), .ret []] } hUseDp = false := by
   decide +kernel
 
 /-! ## Guarantees under a selector -/
 
 /-- `wa` writes `p[0]`, `wb` `p[1]`; `ra` reads `p[0]`, `rb` `p[1]`. -/
-def sigsC (g : String) : HSig :=
-  if g = "wa" then { post := [⟨[(0, 1)], 0⟩] } else if g = "wb" then { post := [⟨[(0, 1)], 1⟩] }
-  else if g = "ra" then { pre := [⟨[(0, 1)], 0⟩] } else if g = "rb" then { pre := [⟨[(0, 1)], 1⟩] } else .empty
+def sigsC (g : FnId) : HSig :=
+  if g = Fid.wa then { post := [⟨[(0, 1)], 0⟩] } else if g = Fid.wb then { post := [⟨[(0, 1)], 1⟩] }
+  else if g = Fid.ra then { pre := [⟨[(0, 1)], 0⟩] } else if g = Fid.rb then { pre := [⟨[(0, 1)], 1⟩] } else .empty
 
 /-- Dispatches `wa`/`wb` on `x`, then `ra`/`rb` on `x`: arm `j` of the second reads what arm `j` of the first
 wrote, though the arms write nothing in common. -/
 def useCd : Fn where
-  name := "useCd"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.dispatch (.n 1) ["wa", "wb"] [.n 0] [], .dispatch (.n 1) ["ra", "rb"] [.n 0] [], .ret []]
+  body := [.dispatch (.n 1) [Fid.wa, Fid.wb] [.n 0] [], .dispatch (.n 1) [Fid.ra, Fid.rb] [.n 0] [], .ret []]
 
 /-- `useCd`'s certificate: each arm of the second dispatch sees the first's same arm's cell at the next
 point serial (`0`). -/
@@ -813,28 +916,28 @@ theorem useCd_ok : heapOkC Data.powTree sigsC useCd hUseCd = true := by decide +
 
 /-- The arms swapped: arm `0` needs `p[1]`, which arm `0` of the first did not write. -/
 theorem useCd_swap :
-    heapOkC Data.powTree sigsC { useCd with body := [.dispatch (.n 1) ["wa", "wb"] [.n 0] [],
-      .dispatch (.n 1) ["rb", "ra"] [.n 0] [], .ret []] } hUseCd = false := by
+    heapOkC Data.powTree sigsC { useCd with body := [.dispatch (.n 1) [Fid.wa, Fid.wb] [.n 0] [],
+      .dispatch (.n 1) [Fid.rb, Fid.ra] [.n 0] [], .ret []] } hUseCd = false := by
   decide +kernel
 
 /-- Another selector: nothing under it. -/
 theorem useCd_other :
-    heapOkC Data.powTree sigsC { useCd with body := [.dispatch (.n 1) ["wa", "wb"] [.n 0] [],
-      .dispatch (.n 2) ["ra", "rb"] [.n 0] [], .ret []] } hUseCd = false := by
+    heapOkC Data.powTree sigsC { useCd with body := [.dispatch (.n 1) [Fid.wa, Fid.wb] [.n 0] [],
+      .dispatch (.n 2) [Fid.ra, Fid.rb] [.n 0] [], .ret []] } hUseCd = false := by
   decide +kernel
 
 /-! ## Merged residues -/
 
 /-- `fill2` writes the two residues `p·g^(2j)`, `p·g^(2j+1)`, `j < e(n)`; `readAll2` needs `p·g^[0, e(n²))`. -/
-def sigsM (g : String) : HSig :=
-  if g = "fill2" then { postR := [⟨⟨[(0, 1)], 0⟩, 2, .num 0, .val 1⟩, ⟨⟨[(0, 1)], 1⟩, 2, .num 0, .val 1⟩] }
-  else if g = "readAll2" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 2)], 0⟩⟩] } else .empty
+def sigsM (g : FnId) : HSig :=
+  if g = Fid.fill2 then { postR := [⟨⟨[(0, 1)], 0⟩, 2, .num 0, .val 1⟩, ⟨⟨[(0, 1)], 1⟩, 2, .num 0, .val 1⟩] }
+  else if g = Fid.readAll2 then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 2)], 0⟩⟩] } else .empty
 
 /-- Calls `fill2`, then `readAll2`. -/
 def useM : Fn where
-  name := "useM"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.call "fill2" [.n 0, .n 1] [], .call "readAll2" [.n 0, .n 1] [], .ret []]
+  body := [.call Fid.fill2 [.n 0, .n 1] [], .call Fid.readAll2 [.n 0, .n 1] [], .ret []]
 
 /-- `useM`'s certificate: `readAll2`'s run merged from `fill2`'s two residues (run serials `0`, `1`), the
 root `n`'s exponent by the residual `0 < e(n)`. -/
@@ -861,7 +964,7 @@ theorem useM_bad :
 
 /-- Stores `p·g` at `p[0]`. -/
 def mkv : Fn where
-  name := "mkv"
+  id := Fid.mkv
   params := [.n 0]
   body := [.atom (.const (.n 1) (word 2 0)), .atom (.mul (.n 2) (.n 0) (.n 1)), .atom (.load (.n 2) (.n 0) 0),
     .ret []]
@@ -883,9 +986,9 @@ theorem mkv_bad :
 
 /-- Calls `mkv`, reads `p[0]`, reads through the word read. -/
 def useV : Fn where
-  name := "useV"
+  id := 0
   params := [.n 0]
-  body := [.call "mkv" [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 0), .ret []]
+  body := [.call Fid.mkv [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 0), .ret []]
 
 /-- `useV`'s certificate: the read of `p[0]` is the call's `post` cell (serial `0`), whose word `mkv`
 names (`hvs`): `p·g`, the precondition the second read is. -/
@@ -897,19 +1000,19 @@ def hUseV : HCert where
   rets := [[]]
   hvs := [1]
 
-theorem useV_ok : heapOkC Data.powTree (fun g ↦ if g = "mkv" then hMkv.sig else .empty) useV hUseV = true := by
+theorem useV_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.mkv then hMkv.sig else .empty) useV hUseV = true := by
   decide +kernel
 
 /-- Without `mkv`'s `postV`, the word read is its own base. -/
 theorem useV_bad :
-    heapOkC Data.powTree (fun g ↦ if g = "mkv" then { post := [⟨[(0, 1)], 0⟩] } else .empty) useV hUseV = false := by
+    heapOkC Data.powTree (fun g ↦ if g = Fid.mkv then { post := [⟨[(0, 1)], 0⟩] } else .empty) useV hUseV = false := by
   decide +kernel
 
 /-! ## Branch paths (round 4) -/
 
 /-- Reads `p[1]` in arm `2` of a `match` on `x`. -/
 def armRd : Fn where
-  name := "armRd"
+  id := 0
   params := [.n 0, .n 1]
   body := [.match_ (.n 1) [[], [], [.atom (.load (.n 2) (.n 0) 1)]], .ret []]
 
@@ -937,7 +1040,7 @@ theorem armRd_arm1 :
 
 /-- Reads `p[5]` where `c = 0`. -/
 def ifRd : Fn where
-  name := "ifRd"
+  id := 0
   params := [.n 0, .n 1, .n 2]
   body := [.ite (.n 1) [.atom (.load (.n 3) (.n 0) 5)] [], .ret []]
 
@@ -958,15 +1061,15 @@ theorem ifRd_bad :
   decide +kernel
 
 /-- `fillN p n` guarantees `p·g^[0, e(n))`. -/
-def sigsZ (g : String) : HSig :=
-  if g = "fillN" then { postR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .val 1⟩] } else .empty
+def sigsZ (g : FnId) : HSig :=
+  if g = Fid.fillN then { postR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .val 1⟩] } else .empty
 
 /-- Guarantees `p·g^[0, e(n))`: `fillN p n` unless `n = 1`, where the run is empty. -/
 def zDup : Fn where
-  name := "zDup"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 2) (word 1 0)), .atom (.add (.n 3) (.n 1) (.n 2)),
-    .ite (.n 3) [] [.call "fillN" [.n 0, .n 1] []], .ret []]
+    .ite (.n 3) [] [.call Fid.fillN [.n 0, .n 1] []], .ret []]
 
 /-- `zDup`'s certificate: the `ret` checked in each branch, empty where `n + 1 = 0`, `fillN`'s run otherwise. -/
 def hZDup : HCert where
@@ -989,18 +1092,18 @@ theorem zDup_nodup2 : heapOkC Data.powTree sigsZ zDup { hZDup with dups := [], r
 /-- The call in the zero branch: the other branch's run is not empty (no equation there). -/
 theorem zDup_bad : heapOkC Data.powTree sigsZ
     { zDup with body := [.atom (.const (.n 2) (word 1 0)), .atom (.add (.n 3) (.n 1) (.n 2)),
-      .ite (.n 3) [.call "fillN" [.n 0, .n 1] []] [], .ret []] } { hZDup with rets := [[.run 0 []], [.empty]] } = false := by
+      .ite (.n 3) [.call Fid.fillN [.n 0, .n 1] []] [], .ret []] } { hZDup with rets := [[.run 0 []], [.empty]] } = false := by
   decide +kernel
 
 /-- The guard's sum not over the bounds: `n + p = 0` makes no run of `p·g^[0, e(n))` empty. -/
 theorem zDup_bad2 : heapOkC Data.powTree sigsZ
-    { zDup with body := [.atom (.add (.n 3) (.n 1) (.n 0)), .ite (.n 3) [] [.call "fillN" [.n 0, .n 1] []], .ret []] }
+    { zDup with body := [.atom (.add (.n 3) (.n 1) (.n 0)), .ite (.n 3) [] [.call Fid.fillN [.n 0, .n 1] []], .ret []] }
     hZDup = false := by
   decide +kernel
 
 /-- Reads `p·i`, `e(i) ≤ e(n)`: the run `p·g^[0, e(n))` and its next point `p·n`. -/
 def appRd : Fn where
-  name := "appRd"
+  id := 0
   params := [.n 0, .n 1, .n 2]
   body := [.atom (.mul (.n 3) (.n 0) (.n 2)), .atom (.load (.n 4) (.n 3) 0), .ret []]
 
@@ -1025,7 +1128,7 @@ theorem appRd_far : heapOkC Data.powTree (fun _ ↦ .empty) appRd
 
 /-- Guarantees `p·g^[0, e(m))` from the residues `p·g^r·g^(2·[0, e(n)))`, `e(m) ≤ 2·e(n)` by a fact. -/
 def mrgLe : Fn where
-  name := "mrgLe"
+  id := 0
   params := [.n 0, .n 1, .n 2]
   body := [.ret []]
 
@@ -1044,15 +1147,15 @@ theorem mrgLe_bad : heapOkC Data.powTree (fun _ ↦ .empty) mrgLe
   decide +kernel
 
 /-- `fillE p n` guarantees the cell `p·n` (as a run of one cell). -/
-def sigsFE (g : String) : HSig :=
-  if g = "fillE" then { postR := [⟨⟨[(0, 1), (1, 1)], 0⟩, 1, .num 0, .num 1⟩] } else .empty
+def sigsFE (g : FnId) : HSig :=
+  if g = Fid.fillE then { postR := [⟨⟨[(0, 1), (1, 1)], 0⟩, 1, .num 0, .num 1⟩] } else .empty
 
 /-- Stores at `p`, then `fillE p n` unless `n = 1`: the cell `p·n` is written either way. -/
 def keepF : Fn where
-  name := "keepF"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 0) 0), .atom (.const (.n 3) (word 1 0)),
-    .atom (.add (.n 4) (.n 3) (.n 1)), .callIf (.n 4) "fillE" [.n 0, .n 1], .ret []]
+    .atom (.add (.n 4) (.n 3) (.n 1)), .callIf (.n 4) Fid.fillE [.n 0, .n 1], .ret []]
 
 /-- `keepF`'s certificate: `fillE`'s run kept, where it is not entered `p·g^[0, 1)` by the store. -/
 def hKeepF : HCert where
@@ -1074,7 +1177,7 @@ theorem keepF_bad : heapOkC Data.powTree sigsFE keepF
 
 /-- Hints 2048 cells at `p` (a stream) and guarantees them as one run (`hintRun`). -/
 def hintR : Fn where
-  name := "hintR"
+  id := 0
   params := [.n 0]
   body := [.atom (.hint (.witness "stream" (.heap (.n 0) 0 2048))), .ret []]
 
@@ -1092,14 +1195,14 @@ theorem hintR_bad : heapOkC Data.powTree (fun _ ↦ .empty) hintR
   decide +kernel
 
 /-- `rd3` needs `p·g^[0, 3)`. -/
-def sigsB (g : String) : HSig :=
-  if g = "rd3" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 3⟩] } else .empty
+def sigsB (g : FnId) : HSig :=
+  if g = Fid.rd3 then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 3⟩] } else .empty
 
 /-- Dispatches on `x` to `rd3` in arm `1`, and calls `rd3` if `c ≠ 0`. -/
 def armCall : Fn where
-  name := "armCall"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.dispatch (.n 1) ["none", "rd3"] [.n 0] [], .callIf (.n 1) "rd3" [.n 0], .ret []]
+  body := [.dispatch (.n 1) [Fid.none, Fid.rd3] [.n 0] [], .callIf (.n 1) Fid.rd3 [.n 0], .ret []]
 
 /-- `armCall`'s certificate: `rd3`'s precondition inside the own run `p·g^[0, e(n))` by `2 < e(n)`, a
 residual asked in arm `1` (for the dispatch) and where `x ≠ 0` (for the `callIf`). -/
@@ -1130,7 +1233,7 @@ theorem armCall_bad2 :
 
 /-- Stores at `p·a` and `p·b` (hinted indices), reads `p[0]`. -/
 def pm : Fn where
-  name := "pm"
+  id := 0
   params := [.n 0, .n 1, .n 2]
   body := [.atom (.const (.n 3) (word 0 0)), .atom (.mul (.n 4) (.n 0) (.n 1)), .atom (.load (.n 3) (.n 4) 0),
     .atom (.mul (.n 5) (.n 0) (.n 2)), .atom (.load (.n 3) (.n 5) 0), .atom (.load (.n 6) (.n 0) 0), .ret []]
@@ -1156,14 +1259,14 @@ theorem pm_other :
   decide +kernel
 
 /-- `fillR` writes `p·g^(1+j)`, `j < e(n)`. -/
-def sigsR (g : String) : HSig :=
-  if g = "fillR" then { postR := [⟨⟨[(0, 1)], 1⟩, 1, .num 0, .val 1⟩] } else .empty
+def sigsR (g : FnId) : HSig :=
+  if g = Fid.fillR then { postR := [⟨⟨[(0, 1)], 1⟩, 1, .num 0, .val 1⟩] } else .empty
 
 /-- Stores `p[0]`, calls `fillR`, reads `p·n` (row `n` of a table whose row `0` is the point). -/
 def prp : Fn where
-  name := "prp"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 0) 0), .call "fillR" [.n 0, .n 1] [],
+  body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 0) 0), .call Fid.fillR [.n 0, .n 1] [],
     .atom (.mul (.n 3) (.n 0) (.n 1)), .atom (.load (.n 4) (.n 3) 0), .ret []]
 
 /-- `prp`'s certificate: the read in `fillR`'s run extended by the store before it (`prep`), `e(n)` by the
@@ -1185,21 +1288,21 @@ theorem prp_noexp : heapOkC Data.powTree sigsR prp { hPrp with reads := [(4, [(3
 /-- The read one past: `p·n·g`. -/
 theorem prp_past :
     heapOkC Data.powTree sigsR { prp with body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 0) 0),
-      .call "fillR" [.n 0, .n 1] [], .atom (.mul (.n 3) (.n 0) (.n 1)), .atom (.load (.n 4) (.n 3) 1), .ret []] }
+      .call Fid.fillR [.n 0, .n 1] [], .atom (.mul (.n 3) (.n 0) (.n 1)), .atom (.load (.n 4) (.n 3) 1), .ret []] }
       { hPrp with reads := [(4, [(3, 1, .prep 0 (.ev 0) [0])])] } = false := by
   decide +kernel
 
 /-- `ra` returns `p`, `rb` returns `p·g^2`. -/
-def sigsV (g : String) : HSig :=
-  if g = "ra" then { retM := [(0, ⟨[(0, 1)], 0⟩)] }
-  else if g = "rb" then { retM := [(0, ⟨[(0, 1)], 2⟩)] } else .empty
+def sigsV (g : FnId) : HSig :=
+  if g = Fid.ra then { retM := [(0, ⟨[(0, 1)], 0⟩)] }
+  else if g = Fid.rb then { retM := [(0, ⟨[(0, 1)], 2⟩)] } else .empty
 
 /-- Stores `p[0..3]`, dispatches on `x` to `ra`, `rb`, reads `r[0]`, `r[1]`, returns `r`. -/
 def vpd : Fn where
-  name := "vpd"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 1) 0), .atom (.load (.n 2) (.n 1) 1),
-    .atom (.load (.n 2) (.n 1) 2), .atom (.load (.n 2) (.n 1) 3), .dispatch (.n 0) ["ra", "rb"] [.n 1] [.n 3],
+    .atom (.load (.n 2) (.n 1) 2), .atom (.load (.n 2) (.n 1) 3), .dispatch (.n 0) [Fid.ra, Fid.rb] [.n 1] [.n 3],
     .atom (.load (.n 4) (.n 3) 0), .atom (.load (.n 5) (.n 3) 1), .ret [.n 3]]
 
 /-- `vpd`'s certificate: the returned word `r` with its cells `0`, `1` written whichever arm ran (`vp`:
@@ -1229,7 +1332,7 @@ theorem vpd_bad2 :
 
 /-- `gap = g^32 / n`: no monomial for the quotient; returns it. -/
 def dvd : Fn where
-  name := "dvd"
+  id := Fid.dvd
   params := [.n 0]
   body := [.atom (.const (.n 1) (word 4294967296 0)), .atom (.mul (.n 1) (.n 2) (.n 0)), .ret [.n 2]]
 
@@ -1247,17 +1350,17 @@ theorem dvd_ok : heapOkC Data.powTree (fun _ ↦ .empty) dvd hDvd = true := by d
 theorem dvd_bad : heapOkC Data.powTree (fun _ ↦ .empty) dvd { hDvd with eqs := [] } = false := by decide +kernel
 
 /-- `fillG` writes `r·g^j`, `j < e((gap·n)^2)`; `need64` needs `r·g^[0, 64)`. -/
-def sigsE (g : String) : HSig :=
-  if g = "dvd" then hDvd.sig
-  else if g = "fillG" then { postR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 2), (2, 2)], 0⟩⟩] }
-  else if g = "need64" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 64⟩] }
-  else if g = "need65" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 65⟩] } else .empty
+def sigsE (g : FnId) : HSig :=
+  if g = Fid.dvd then hDvd.sig
+  else if g = Fid.fillG then { postR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 2), (2, 2)], 0⟩⟩] }
+  else if g = Fid.need64 then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 64⟩] }
+  else if g = Fid.need65 then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 65⟩] } else .empty
 
 /-- Calls `dvd`, `fillG`, `need64`. -/
 def useDv : Fn where
-  name := "useDv"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.call "dvd" [.n 1] [.n 2], .call "fillG" [.n 0, .n 2, .n 1] [], .call "need64" [.n 0] [], .ret []]
+  body := [.call Fid.dvd [.n 1] [.n 2], .call Fid.fillG [.n 0, .n 2, .n 1] [], .call Fid.need64 [.n 0] [], .ret []]
 
 /-- `useDv`'s certificate: `need64`'s run is `fillG`'s, its bound `(gap·n)^2` renamed to `g^64` by `dvd`'s
 equation. -/
@@ -1272,22 +1375,22 @@ theorem useDv_ok : heapOkC Data.powTree sigsE useDv hUseDv = true := by decide +
 
 /-- `g^65` is not `(gap·n)^2`. -/
 theorem useDv_bad :
-    heapOkC Data.powTree sigsE { useDv with body := [.call "dvd" [.n 1] [.n 2], .call "fillG" [.n 0, .n 2, .n 1] [],
-      .call "need65" [.n 0] [], .ret []] } hUseDv = false := by
+    heapOkC Data.powTree sigsE { useDv with body := [.call Fid.dvd [.n 1] [.n 2], .call Fid.fillG [.n 0, .n 2, .n 1] [],
+      .call Fid.need65 [.n 0] [], .ret []] } hUseDv = false := by
   decide +kernel
 
 /-! ## A long point run (round 4) -/
 
 /-- `big` guarantees the `2048` points `p·g^i`; `need2k` needs the run `p·g^[0, 2048)`. -/
-def sigsL (g : String) : HSig :=
-  if g = "big" then { post := (List.range 2048).map fun i ↦ ⟨[(0, 1)], i⟩ }
-  else if g = "need2k" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 2048⟩] } else .empty
+def sigsL (g : FnId) : HSig :=
+  if g = Fid.big then { post := (List.range 2048).map fun i ↦ ⟨[(0, 1)], i⟩ }
+  else if g = Fid.need2k then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 2048⟩] } else .empty
 
 /-- Calls `big`, then `need2k`. -/
 def useBig : Fn where
-  name := "useBig"
+  id := 0
   params := [.n 0]
-  body := [.call "big" [.n 0] [], .call "need2k" [.n 0] [], .ret []]
+  body := [.call Fid.big [.n 0] [], .call Fid.need2k [.n 0] [], .ret []]
 
 /-- `useBig`'s certificate: the run met by its `2048` points (`pts`). -/
 def hUseBig : HCert where
@@ -1308,7 +1411,7 @@ theorem useBig_bad :
 
 /-- Matches on `x = b·g^2`; arm `3` reads `p[0]`. -/
 def selB : Fn where
-  name := "selB"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.const (.n 2) (word 4 0)), .atom (.mul (.n 3) (.n 1) (.n 2)),
     .match_ (.n 3) [[], [], [], [.atom (.load (.n 4) (.n 0) 0)]], .ret []]
@@ -1333,15 +1436,15 @@ theorem selB_bad :
 words at return (round 4) -/
 
 /-- `recs` writes the records `p·g^(5 + 4j)`, `j < e(h)`; `needR` needs `p·g^[0, e(n·g))`. -/
-def sigsQ (g : String) : HSig :=
-  if g = "recs" then { postR := [⟨⟨[(0, 1)], 5⟩, 4, .num 0, .val 1⟩] }
-  else if g = "needR" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 1)], 1⟩⟩] } else .empty
+def sigsQ (g : FnId) : HSig :=
+  if g = Fid.recs then { postR := [⟨⟨[(0, 1)], 5⟩, 4, .num 0, .val 1⟩] }
+  else if g = Fid.needR then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 1)], 1⟩⟩] } else .empty
 
 /-- Calls `recs`, reads `p·h^4·g`, the last record's cell. -/
 def lastRec : Fn where
-  name := "lastRec"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.call "recs" [.n 0, .n 1] [], .atom (.mul (.n 2) (.n 1) (.n 1)), .atom (.mul (.n 3) (.n 2) (.n 2)),
+  body := [.call Fid.recs [.n 0, .n 1] [], .atom (.mul (.n 2) (.n 1) (.n 1)), .atom (.mul (.n 3) (.n 2) (.n 2)),
     .atom (.mul (.n 4) (.n 0) (.n 3)), .atom (.load (.n 5) (.n 4) 1), .ret []]
 
 /-- `lastRec`'s certificate: the cell one index below `h` (`ptBack`), `e(h) ≥ 1` by a residual. -/
@@ -1361,9 +1464,9 @@ theorem lastRec_bad : heapOkC Data.powTree sigsQ lastRec { hLastRec with reads :
 
 /-- Calls `needR` on `p`, `n`, its own run `p·g^[0, e(m))`. -/
 def hiF : Fn where
-  name := "hiF"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.call "needR" [.n 0, .n 1] [], .ret []]
+  body := [.call Fid.needR [.n 0, .n 1] [], .ret []]
 
 /-- `hiF`'s certificate: `e(n·g) ≤ e(m)` by the residual `e(n) < e(m)`. -/
 def hHiF : HCert where
@@ -1379,7 +1482,7 @@ theorem hiF_bad : heapOkC Data.powTree sigsQ hiF { hHiF with calls := [[.run 0 [
 
 /-- `log2Ceil` of the 4 bits at `p[0..3]`. -/
 def lg : Fn where
-  name := "lg"
+  id := 0
   params := [.n 0]
   body := [.atom (.hint (.log2Ceil (.heap (.n 0) 0 4) 4 0 (.n 1))), .ret []]
 
@@ -1399,15 +1502,15 @@ theorem lg_bad :
   decide +kernel
 
 /-- `wa`, `wb` both store `p·g` at `p[0]`; `wc` stores `p·g^2`. -/
-def sigsDV (g : String) : HSig :=
-  if g = "wa" ∨ g = "wb" then { post := [⟨[(0, 1)], 0⟩], postV := [(0, ⟨[(0, 1)], 1⟩)] }
-  else if g = "wc" then { post := [⟨[(0, 1)], 0⟩], postV := [(0, ⟨[(0, 1)], 2⟩)] } else .empty
+def sigsDV (g : FnId) : HSig :=
+  if g = Fid.wa ∨ g = Fid.wb then { post := [⟨[(0, 1)], 0⟩], postV := [(0, ⟨[(0, 1)], 1⟩)] }
+  else if g = Fid.wc then { post := [⟨[(0, 1)], 0⟩], postV := [(0, ⟨[(0, 1)], 2⟩)] } else .empty
 
 /-- Dispatches on `x` to `wa`, `wb`, reads `p[0]` and through it. -/
 def useDV : Fn where
-  name := "useDV"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.dispatch (.n 0) ["wa", "wb"] [.n 1] [], .atom (.load (.n 2) (.n 1) 0), .atom (.load (.n 3) (.n 2) 0),
+  body := [.dispatch (.n 0) [Fid.wa, Fid.wb] [.n 1] [], .atom (.load (.n 2) (.n 1) 0), .atom (.load (.n 3) (.n 2) 0),
     .ret []]
 
 /-- `useDV`'s certificate: the meet's cell (serial `0`) holds `p·g` (every arm's `postV`), read back
@@ -1424,14 +1527,14 @@ theorem useDV_ok : heapOkC Data.powTree sigsDV useDV hUseDV = true := by decide 
 
 /-- An arm naming another word. -/
 theorem useDV_bad :
-    heapOkC Data.powTree sigsDV { useDV with body := [.dispatch (.n 0) ["wa", "wc"] [.n 1] [],
+    heapOkC Data.powTree sigsDV { useDV with body := [.dispatch (.n 0) [Fid.wa, Fid.wc] [.n 1] [],
       .atom (.load (.n 2) (.n 1) 0), .atom (.load (.n 3) (.n 2) 0), .ret []] } hUseDV = false := by
   decide +kernel
 
 /-- A frame run `p = [v₂, v₃, v₄]` (`frameAddr`), `v₂` by a hint and `v₃` by a constant after it, `v₄` never
 defined; `p` stored at `p₀[0]` (as `decode_query_windows`). -/
 def fa1 : Fn where
-  name := "fa1"
+  id := Fid.fa1
   params := [.n 0]
   body := [.atom (.frameAddr (.n 1) [.n 2, .n 3, .n 4]), .atom (.hint (.witness "s" (.stack [.n 2]))),
     .atom (.const (.n 3) (word 0 0)), .atom (.load (.n 1) (.n 0) 0), .ret []]
@@ -1449,9 +1552,9 @@ theorem fa1_ok : heapOkC Data.powTree (fun _ ↦ .empty) fa1 hFa1 = true := by d
 
 /-- The caller reads through the stored pointer (`usep`'s pattern). -/
 def useFa1 : Fn where
-  name := "useFa1"
+  id := 0
   params := [.n 0]
-  body := [.call "fa1" [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 1), .ret []]
+  body := [.call Fid.fa1 [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 1), .ret []]
 
 def hUseFa1 : HCert where
   sig := {}
@@ -1460,7 +1563,7 @@ def hUseFa1 : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem useFa1_ok : heapOkC Data.powTree (fun g ↦ if g = "fa1" then hFa1.sig else .empty) useFa1 hUseFa1 = true := by
+theorem useFa1_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.fa1 then hFa1.sig else .empty) useFa1 hUseFa1 = true := by
   decide +kernel
 
 /-- Cell `2` of the run: its value `v₄` is defined by no atom. -/
@@ -1497,7 +1600,7 @@ theorem fa1_bad_ret :
 /-- A frame run over values defined before it, its pointer moved by `g` and returned (as `da_expand`): the
 returned word's cell `0` is the run's cell `1`. -/
 def fa2 : Fn where
-  name := "fa2"
+  id := 0
   params := [.n 0]
   body := [.atom (.mul (.n 1) (.n 0) (.n 0)), .atom (.add (.n 2) (.n 0) (.n 0)),
     .atom (.frameAddr (.n 3) [.n 1, .n 2]), .atom (.const (.n 4) (word 2 0)), .atom (.mul (.n 5) (.n 3) (.n 4)),
@@ -1520,7 +1623,7 @@ theorem fa2_bad : heapOkC Data.powTree (fun _ ↦ .empty) fa2 { hFa2 with fas :=
 
 /-- Loads the pointer `x` stored at `q[0]`, reads `x[0]`, `x[1]`. -/
 def rdd : Fn where
-  name := "rdd"
+  id := Fid.rdd
   params := [.n 0]
   body := [.atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 0), .atom (.load (.n 3) (.n 1) 1), .ret []]
 
@@ -1541,13 +1644,13 @@ theorem rdd_named :
   decide +kernel
 
 /-- `mkp` and `rdd`. -/
-def sigsD (g : String) : HSig := if g = "mkp" then hMkp.sig else if g = "rdd" then hRdd.sig else .empty
+def sigsD (g : FnId) : HSig := if g = Fid.mkp then hMkp.sig else if g = Fid.rdd then hRdd.sig else .empty
 
 /-- Calls `mkp` (it stores at `p[0]` a pointer to two written cells), then `rdd` on `p`, never loading `p[0]`. -/
 def useD : Fn where
-  name := "useD"
+  id := 0
   params := [.n 0]
-  body := [.call "mkp" [.n 0] [], .call "rdd" [.n 0] [], .ret []]
+  body := [.call Fid.mkp [.n 0] [], .call Fid.rdd [.n 0] [], .ret []]
 
 /-- `useD`'s certificate: `rdd`'s ghost is the word at `p[0]` (`ders`, the value `DB`): the cell witnessed first
 (`mkp`'s `post`, point serial `0`), then `rdd`'s `pre` (the same cell) and its object's two cells, each past the
@@ -1558,7 +1661,7 @@ def hUseD : HCert where
   res := []
   calls := [[], [.ev 0, .ev 0, .pts, .pf 1, .pf 1]]
   rets := [[]]
-  gargs := [("rdd", [0], [⟨[(524288, 1)], 0⟩])]
+  gargs := [(Fid.rdd, [0], [⟨[(524288, 1)], 0⟩])]
   ders := [⟨[(0, 1)], 0⟩]
 
 theorem useD_ok : heapOkC Data.powTree sigsD useD hUseD = true := by decide +kernel
@@ -1573,7 +1676,7 @@ theorem useD_noders : heapOkC Data.powTree sigsD useD { hUseD with ders := [] } 
 /-- The ghost named by `p` itself: no pointer fact holds `p`'s cells. -/
 theorem useD_self :
     heapOkC Data.powTree sigsD useD
-      { hUseD with calls := [[], [.ev 0, .pts, .pf 1, .pf 1]], gargs := [("rdd", [0], [⟨[(0, 1)], 0⟩])] } = false := by
+      { hUseD with calls := [[], [.ev 0, .pts, .pf 1, .pf 1]], gargs := [(Fid.rdd, [0], [⟨[(0, 1)], 0⟩])] } = false := by
   decide +kernel
 
 /-- A word at a cell over a word at a cell is refused. -/
@@ -1584,13 +1687,13 @@ theorem useD_nested :
 /-! ## A run split at a symbolic index (round 6, E10) -/
 
 /-- `need4` needs `p·g^[0, 4)`. -/
-def sigsK (g : String) : HSig := if g = "need4" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 4⟩] } else .empty
+def sigsK (g : FnId) : HSig := if g = Fid.need4 then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 4⟩] } else .empty
 
 /-- `a·b = g^4` (a `mul` whose product is known), then `need4` on `p`. -/
 def catk : Fn where
-  name := "catk"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.atom (.const (.n 3) (word 16 0)), .atom (.mul (.n 3) (.n 1) (.n 2)), .call "need4" [.n 0] [], .ret []]
+  body := [.atom (.const (.n 3) (word 16 0)), .atom (.mul (.n 3) (.n 1) (.n 2)), .call Fid.need4 [.n 0] [], .ret []]
 
 /-- `catk`'s certificate: `p·g^[0, e(a))` and `p·a·g^[0, e(b))` preconditions, `need4`'s run split at `a`
 (`catM a b`: `a·b = g^4` by the kept equation, the exponents by the residuals). -/
@@ -1622,15 +1725,15 @@ theorem catk_bad :
 /-! ## A merge with a root by an equation (round 6, E9) -/
 
 /-- `fill2` as for `useM`; `readQ` needs `p·g^[0, e(q))`. -/
-def sigsME (g : String) : HSig :=
-  if g = "fill2" then sigsM "fill2"
-  else if g = "readQ" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .val 1⟩] } else .empty
+def sigsME (g : FnId) : HSig :=
+  if g = Fid.fill2 then sigsM Fid.fill2
+  else if g = Fid.readQ then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .val 1⟩] } else .empty
 
 /-- `q = n·n` (kept), calls `fill2` on `p, n`, then `readQ` on `p, q`. -/
 def useME : Fn where
-  name := "useME"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.atom (.mul (.n 2) (.n 1) (.n 1)), .call "fill2" [.n 0, .n 1] [], .call "readQ" [.n 0, .n 2] [], .ret []]
+  body := [.atom (.mul (.n 2) (.n 1) (.n 1)), .call Fid.fill2 [.n 0, .n 1] [], .call Fid.readQ [.n 0, .n 2] [], .ret []]
 
 /-- `useME`'s certificate: `readQ`'s run merged from `fill2`'s two residues, the root `n` given (`mrgE`): `n²` is
 `q` by the kept equation. -/
@@ -1655,16 +1758,16 @@ theorem useME_mrg :
 /-! ## A block growing with the arm (round 6, E8) -/
 
 /-- Arm `j` writes `p·g^[0, j + 1)`; `needX` needs `p·g^[0, e(x·g))`. -/
-def sigsAb (g : String) : HSig :=
-  if g = "blk0" then { post := [⟨[(0, 1)], 0⟩] }
-  else if g = "blk1" then { post := [⟨[(0, 1)], 0⟩, ⟨[(0, 1)], 1⟩] }
-  else if g = "needX" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 1)], 1⟩⟩] } else .empty
+def sigsAb (g : FnId) : HSig :=
+  if g = Fid.blk0 then { post := [⟨[(0, 1)], 0⟩] }
+  else if g = Fid.blk1 then { post := [⟨[(0, 1)], 0⟩, ⟨[(0, 1)], 1⟩] }
+  else if g = Fid.needX then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 1)], 1⟩⟩] } else .empty
 
 /-- A dispatch on `x` over `blk0`, `blk1`, then `needX` on `p, x`. -/
 def useAb : Fn where
-  name := "useAb"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.dispatch (.n 1) ["blk0", "blk1"] [.n 0] [], .call "needX" [.n 0, .n 1] [], .ret []]
+  body := [.dispatch (.n 1) [Fid.blk0, Fid.blk1] [.n 0] [], .call Fid.needX [.n 0, .n 1] [], .ret []]
 
 /-- `useAb`'s certificate: the block `ab p 1 1`, arm `j`'s run `p·g^[0, j + 1)` by its callee's points (`pts`);
 after the dispatch, `p·g^[0, e(x·g))` at run serial `0`. -/
@@ -1692,16 +1795,16 @@ theorem useAb_long :
 /-! ## A block whose base moves with the arm -/
 
 /-- Arm `j` writes `p·g^(2j)`; `needM` needs `p·x^2`. -/
-def sigsAbx (g : String) : HSig :=
-  if g = "mv0" then { post := [⟨[(0, 1)], 0⟩] }
-  else if g = "mv1" then { post := [⟨[(0, 1)], 2⟩] }
-  else if g = "needM" then { pre := [⟨[(0, 1), (1, 2)], 0⟩] } else .empty
+def sigsAbx (g : FnId) : HSig :=
+  if g = Fid.mv0 then { post := [⟨[(0, 1)], 0⟩] }
+  else if g = Fid.mv1 then { post := [⟨[(0, 1)], 2⟩] }
+  else if g = Fid.needM then { pre := [⟨[(0, 1), (1, 2)], 0⟩] } else .empty
 
 /-- A dispatch on `x` over `mv0`, `mv1`, then `needM` on `p, x`. -/
 def useAbx : Fn where
-  name := "useAbx"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.dispatch (.n 1) ["mv0", "mv1"] [.n 0] [], .call "needM" [.n 0, .n 1] [], .ret []]
+  body := [.dispatch (.n 1) [Fid.mv0, Fid.mv1] [.n 0] [], .call Fid.needM [.n 0, .n 1] [], .ret []]
 
 /-- `useAbx`'s certificate: the block `abx p 2 1 g^1 0`, arm `j`'s run `p·g^(2j)·g^[0, 1)` by its callee's point;
 after the dispatch, `p·x^2·g^[0, 1)` at run serial `0`. -/
@@ -1724,7 +1827,7 @@ theorem useAbx_bad :
 
 /-- Reads the public input's cells `g^0[0]`, `g^0[1]` (`main`'s `pub_ptr`). -/
 def pubRd : Fn where
-  name := "pubRd"
+  id := 0
   params := []
   body := [.atom (.const (.n 0) (word 1 0)), .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 0) 1), .ret []]
 
@@ -1744,11 +1847,11 @@ theorem pubRd_bad : heapOkC Data.powTree (fun _ ↦ .empty) pubRd { hPubRd with 
 
 /-- Stores `s·i` at `q·i` for the counter `i` from its start to `n`. -/
 def fillP : Fn where
-  name := "fillP"
+  id := Fid.fillP
   params := [.n 0, .n 1, .n 2, .n 3]
   body := [.atom (.mul (.n 4) (.n 2) (.n 0)), .atom (.mul (.n 5) (.n 3) (.n 0)), .atom (.load (.n 5) (.n 4) 0),
     .atom (.const (.n 6) (word 2 0)), .atom (.mul (.n 7) (.n 0) (.n 6)), .atom (.add (.n 8) (.n 7) (.n 1)),
-    .atom (.const (.n 9) (word 2 0)), .atom (.mul (.n 10) (.n 0) (.n 9)), .callIf (.n 8) "fillP" [.n 10, .n 1, .n 2, .n 3],
+    .atom (.const (.n 9) (word 2 0)), .atom (.mul (.n 10) (.n 0) (.n 9)), .callIf (.n 8) Fid.fillP [.n 10, .n 1, .n 2, .n 3],
     .ret []]
 
 /-- `fillP` writes, from its counter to its end, `q`'s cells each pointing to a written cell (`postPR`, offset `0`),
@@ -1773,15 +1876,15 @@ theorem fillP_bad : heapOkC Data.powTree (fun _ ↦ sigFillP) fillP { hFillP wit
   decide +kernel
 
 /-- `fillP`, and `needP` needing `q`'s cells `[0, e(n))` pointing to written cells at offset `0`. -/
-def sigsP2 (g : String) : HSig :=
-  if g = "fillP" then sigFillP
-  else if g = "needP" then { prePR := [(⟨⟨[(0, 1)], 0⟩, 1, .num 0, .val 1⟩, [0])] } else .empty
+def sigsP2 (g : FnId) : HSig :=
+  if g = Fid.fillP then sigFillP
+  else if g = Fid.needP then { prePR := [(⟨⟨[(0, 1)], 0⟩, 1, .num 0, .val 1⟩, [0])] } else .empty
 
 /-- Fills `q` from `g^0` to `n`, then calls `needP`. -/
 def useFillP : Fn where
-  name := "useFillP"
+  id := 0
   params := [.n 0, .n 1, .n 2]
-  body := [.atom (.const (.n 3) (word 1 0)), .call "fillP" [.n 3, .n 2, .n 0, .n 1] [], .call "needP" [.n 0, .n 2] [],
+  body := [.atom (.const (.n 3) (word 1 0)), .call Fid.fillP [.n 3, .n 2, .n 0, .n 1] [], .call Fid.needP [.n 0, .n 2] [],
     .ret []]
 
 /-- `useFillP`'s certificate: `fillP`'s `preR` its own (run serial `0`), `needP`'s pointer run `fillP`'s guarantee
@@ -1797,7 +1900,7 @@ theorem useFillP_ok : heapOkC Data.powTree sigsP2 useFillP hUseFillP = true := b
 
 /-- Allocates two cells, writes them, stores the buffer's pointer at `o[0]`. -/
 def mkq : Fn where
-  name := "mkq"
+  id := Fid.mkq
   params := [.n 0]
   body := [.atom (.hint (.alloc (.n 1) 2)), .atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 1) 0),
     .atom (.load (.n 2) (.n 1) 1), .atom (.load (.n 1) (.n 0) 0), .ret []]
@@ -1827,9 +1930,9 @@ theorem mkq_bad2 : heapOkC Data.powTree (fun _ ↦ .empty) mkq
 
 /-- Calls `mkq`, loads `o[0]`, reads the second cell past it. -/
 def useq : Fn where
-  name := "useq"
+  id := 0
   params := [.n 0]
-  body := [.call "mkq" [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 1), .ret []]
+  body := [.call Fid.mkq [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 1), .ret []]
 
 /-- `useq`'s certificate: the call's `post` cell (point serial `0`); the load of `o[0]` puts the run at its word
 into scope (run serial `0`). -/
@@ -1840,25 +1943,25 @@ def hUseq : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem useq_ok : heapOkC Data.powTree (fun g ↦ if g = "mkq" then hMkq.sig else .empty) useq hUseq = true := by
+theorem useq_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.mkq then hMkq.sig else .empty) useq hUseq = true := by
   decide +kernel
 
 /-- Without the load of `o[0]`, no run at its word is in scope. -/
-theorem useq_bad : heapOkC Data.powTree (fun g ↦ if g = "mkq" then hMkq.sig else .empty)
-    { useq with body := [.call "mkq" [.n 0] [], .atom (.load (.n 2) (.n 1) 1), .ret []] }
+theorem useq_bad : heapOkC Data.powTree (fun g ↦ if g = Fid.mkq then hMkq.sig else .empty)
+    { useq with body := [.call Fid.mkq [.n 0] [], .atom (.load (.n 2) (.n 1) 1), .ret []] }
     { hUseq with reads := [(2, [(1, 1, .run 0 [])])] } = false := by
   decide +kernel
 
 /-- Needs `p[0..k·g^4)` of `needQ` from its own `p[0..k)`, `p[k..k+2)`, `p[k+2..k+4)`: a `catM` at `k` whose part from
 `k` is a `catM` at `g^2` (nested). -/
 def catq : Fn where
-  name := "catq"
+  id := 0
   params := [.n 0, .n 1]
-  body := [.call "needQ" [.n 0, .n 1] [], .ret []]
+  body := [.call Fid.needQ [.n 0, .n 1] [], .ret []]
 
 /-- `needQ (q, b)` needs `q[0..b·g^4)`. -/
-def sigsCq : String → HSig := fun g ↦
-  if g = "needQ" then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 1)], 4⟩⟩] } else .empty
+def sigsCq : FnId → HSig := fun g ↦
+  if g = Fid.needQ then { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .mono ⟨[(1, 1)], 4⟩⟩] } else .empty
 
 /-- `catq`'s certificate: `catM k g^4`, its part from `k` `catM g^2 g^2`, each part a run in scope. -/
 def hCatq : HCert where
@@ -1880,7 +1983,7 @@ theorem catq_bad : heapOkC Data.powTree sigsCq catq
 
 /-- Reads the word at `p[0]`, then through it. -/
 def rdw : Fn where
-  name := "rdw"
+  id := 0
   params := [.n 0]
   body := [.atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 0), .ret []]
 
@@ -1907,7 +2010,7 @@ theorem rdw_bad : heapOkC Data.powTree (fun _ ↦ .empty) rdw { hRdw with sig :=
 
 /-- Writes `p·g^[0, 3)` then reads `p·i`, `e(i) < 3` by a residual: the run of the three write events (`evs`). -/
 def evsRd : Fn where
-  name := "evsRd"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 3) (.n 0) 1), .atom (.load (.n 4) (.n 0) 2),
     .atom (.mul (.n 5) (.n 0) (.n 1)), .atom (.load (.n 6) (.n 5) 0), .ret []]
@@ -1933,7 +2036,7 @@ theorem evsRd_shift : heapOkC Data.powTree (fun _ ↦ .empty) evsRd
 /-- Writes `p·g^0` and `p·g`, has `p·g·g^[1, e(n))` and reads `p·n`: in the run when `e(n) ≥ 2`, else one of the
 two points (`back`). -/
 def backRd : Fn where
-  name := "backRd"
+  id := 0
   params := [.n 0, .n 1]
   body := [.atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 3) (.n 0) 1),
     .atom (.mul (.n 4) (.n 0) (.n 1)), .atom (.load (.n 5) (.n 4) 0), .ret []]
@@ -1956,7 +2059,7 @@ theorem backRd_swap : heapOkC Data.powTree (fun _ ↦ .empty) backRd
 
 /-- Guarantees `p·g^[0, e(n))` from `p·g^[0, 40)`, `e(n) < 41` by a fact (`hiOk`, the upper bound's next). -/
 def hiLe : Fn where
-  name := "hiLe"
+  id := 0
   params := [.n 0, .n 1]
   body := [.ret []]
 
@@ -1976,3 +2079,5 @@ theorem hiLe_bad : heapOkC Data.powTree (fun _ ↦ .empty) hiLe { hHiLe with res
 end
 
 end LeanVM.Guest.CoreMode.Test
+
+end

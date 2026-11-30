@@ -12,29 +12,31 @@ use napi::bindgen_prelude::{AsyncTask, Buffer, Error, Object, Result, Status, Ta
 use napi::Env;
 use napi_derive::napi;
 
+/// libuv calls `Task::compute` through a C callback, which Rust cannot unwind across.
+fn native_work<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
+    catch_unwind(AssertUnwindSafe(work)).map_err(|panic| {
+        let reason = panic
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic.downcast_ref::<&str>().copied())
+            .unwrap_or("");
+        Error::new(
+            Status::GenericFailure,
+            format!("lean-pq panicked: {reason}"),
+        )
+    })?
+}
+
 /// Runs `task` on a thread of its own and returns its promise.
 ///
 /// Proving holds a thread for seconds, and building a VRF key over a range for up to minutes, while
 /// `AsyncTask`'s threads are libuv's pool, which Node's file, DNS and crypto work share.
 fn on_own_thread<T: Task + 'static>(env: &Env, mut task: T) -> Result<Object<'_>> {
     let (deferred, promise) = env.create_deferred()?;
-    thread::spawn(
-        move || match catch_unwind(AssertUnwindSafe(|| task.compute())) {
-            Ok(Ok(output)) => deferred.resolve(move |env| task.resolve(env, output)),
-            Ok(Err(error)) => deferred.reject(error),
-            Err(panic) => {
-                let reason = panic
-                    .downcast_ref::<String>()
-                    .map(String::as_str)
-                    .or_else(|| panic.downcast_ref::<&str>().copied())
-                    .unwrap_or("");
-                deferred.reject(Error::new(
-                    Status::GenericFailure,
-                    format!("lean-pq panicked: {reason}"),
-                ))
-            }
-        },
-    );
+    thread::spawn(move || match native_work(|| task.compute()) {
+        Ok(output) => deferred.resolve(move |env| task.resolve(env, output)),
+        Err(error) => deferred.reject(error),
+    });
     Ok(promise)
 }
 
@@ -284,7 +286,7 @@ impl Task for XmssKeyTask {
     type JsValue = XmssSecretKey;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        match &self.source {
+        native_work(|| match &self.source {
             XmssKeySource::Random => Ok(xmss::SecretKey::generate()),
             XmssKeySource::Seed(seed) => Ok(xmss::SecretKey::from_seed(bytes32(seed, "seed")?)),
             XmssKeySource::Bytes(bytes) => xmss::SecretKey::from_bytes(bytes).map_err(api_error),
@@ -297,7 +299,7 @@ impl Task for XmssKeyTask {
                 xmss::SecretKey::from_cache_bytes(bytes32(seed, "seed")?, &public_key, cache)
                     .map_err(api_error)
             }
-        }
+        })
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -317,8 +319,10 @@ impl Task for XmssPrepareTask {
     type JsValue = ();
 
     fn compute(&mut self) -> Result<Self::Output> {
-        self.key.prepare(uint32(self.leaf_index, "leaf index")?);
-        Ok(())
+        native_work(|| {
+            self.key.prepare(uint32(self.leaf_index, "leaf index")?);
+            Ok(())
+        })
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -337,10 +341,12 @@ impl Task for XmssSignTask {
     type JsValue = Buffer;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        let message = to_message(&self.message)?;
-        let leaf_index = uint32(self.leaf_index, "leaf index")?;
-        let signature = self.key.sign(&message, leaf_index);
-        Ok(signature.to_bytes().to_vec())
+        native_work(|| {
+            let message = to_message(&self.message)?;
+            let leaf_index = uint32(self.leaf_index, "leaf index")?;
+            let signature = self.key.sign(&message, leaf_index);
+            Ok(signature.to_bytes().to_vec())
+        })
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -363,7 +369,7 @@ impl Task for SphincsKeyTask {
     type JsValue = SphincsSecretKey;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        match &self.source {
+        native_work(|| match &self.source {
             SphincsKeySource::Random => Ok(sphincs::SecretKey::generate()),
             SphincsKeySource::Seed(seed) => {
                 Ok(sphincs::SecretKey::from_seed(bytes32(seed, "seed")?))
@@ -371,7 +377,7 @@ impl Task for SphincsKeyTask {
             SphincsKeySource::Bytes(bytes) => {
                 sphincs::SecretKey::from_bytes(bytes).map_err(api_error)
             }
-        }
+        })
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -391,8 +397,10 @@ impl Task for SphincsSignTask {
     type JsValue = Buffer;
 
     fn compute(&mut self) -> Result<Self::Output> {
-        let signature = self.key.sign(&to_message(&self.message)?);
-        Ok(signature.to_bytes().to_vec())
+        native_work(|| {
+            let signature = self.key.sign(&to_message(&self.message)?);
+            Ok(signature.to_bytes().to_vec())
+        })
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -401,6 +409,7 @@ impl Task for SphincsSignTask {
 }
 
 pub enum VrfKeySource {
+    Whole,
     Range { start: f64, end: f64 },
     Cache { cache: Vec<u8>, root: Vec<u8> },
 }
@@ -417,13 +426,14 @@ impl Task for VrfKeyTask {
     fn compute(&mut self) -> Result<Self::Output> {
         let seed = bytes32(&self.seed, "seed")?;
         match &self.source {
+            VrfKeySource::Whole => Ok(vrf::Key::new(seed)),
             VrfKeySource::Range { start, end } => {
                 let slots = uint32(*start, "start")?..uint32(*end, "end")?;
-                vrf::Key::new(seed, slots).map_err(api_error)
+                vrf::Key::pruned(seed, slots).map_err(api_error)
             }
             VrfKeySource::Cache { cache, root } => {
                 let root = bytes32(root, "root")?;
-                vrf::Key::from_cache_bytes(seed, &root, cache).map_err(api_error)
+                native_work(|| vrf::Key::from_cache_bytes(seed, &root, cache).map_err(api_error))
             }
         }
     }
@@ -645,7 +655,23 @@ pub fn sphincs_verify(public_key: Buffer, message: Buffer, signature: Buffer) ->
 }
 
 #[napi(ts_return_type = "Promise<VrfKey>")]
-pub fn vrf_key_from_seed(env: &Env, seed: Buffer, start: f64, end: f64) -> Result<Object<'_>> {
+pub fn vrf_key_from_seed(env: &Env, seed: Buffer) -> Result<Object<'_>> {
+    on_own_thread(
+        env,
+        VrfKeyTask {
+            seed: seed.to_vec(),
+            source: VrfKeySource::Whole,
+        },
+    )
+}
+
+#[napi(ts_return_type = "Promise<VrfKey>")]
+pub fn vrf_key_from_seed_pruned(
+    env: &Env,
+    seed: Buffer,
+    start: f64,
+    end: f64,
+) -> Result<Object<'_>> {
     on_own_thread(
         env,
         VrfKeyTask {

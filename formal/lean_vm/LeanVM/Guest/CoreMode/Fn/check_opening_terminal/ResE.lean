@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Terminal.HoldsOf
 public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `check_opening_terminal`'s facts and families
@@ -74,7 +75,7 @@ open LeanVM.Prover.Exec
 
 /-- **What `verify_sub` hands `check_opening_terminal`, at its instances.** -/
 def TermQ (r : Ref) (J : Inst) : Prop :=
-  ∀ f σ bufs kids, J.t = .node f σ bufs kids → f = name% «check_opening_terminal» → ∀ fn,
+  ∀ f σ bufs kids, J.t = .node f σ bufs kids → f = fn_idx% «check_opening_terminal» → ∀ fn,
     coreProgram.find? f = some fn → TermFront r.img.read (fn.params.map σ)
 
 end
@@ -83,14 +84,14 @@ public section
 
 /-! ## The facts from `TermFront` -/
 
-theorem term_fn {fn : Fn} (hf : coreProgram.find? name% «check_opening_terminal» = some fn) :
+theorem term_fn {fn : Fn} (hf : coreProgram.find? fn_idx% «check_opening_terminal» = some fn) :
     fn.params = B1.VerifySub.termParams := by
   obtain ⟨fn', hf', hp, -⟩ := B1.VerifySub.termFound
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   exact hp
 
-theorem expFacts_cot {c : String × ℕ × Option ℕ × ℕ} (hc : c ∈ CoreMode.Own.check_opening_terminal.expFacts) :
-    c.1 = name% «check_opening_terminal» ∧ ((c.2.1 = 7 ∧ c.2.2.1 = none ∧ c.2.2.2 = 31) ∨
+theorem expFacts_cot {c : FnId × ℕ × Option ℕ × ℕ} (hc : c ∈ CoreMode.Own.check_opening_terminal.expFacts) :
+    c.1 = fn_idx% «check_opening_terminal» ∧ ((c.2.1 = 7 ∧ c.2.2.1 = none ∧ c.2.2.2 = 31) ∨
       (∃ k < 8, c.2.1 = 8 ∧ c.2.2.1 = some k ∧ c.2.2.2 = if k = 0 then 1 else 31) ∨
       (c.2.1 = 19 ∧ c.2.2.1 = none ∧ c.2.2.2 = 31)) := by
   simp only [CoreMode.Own.check_opening_terminal.expFacts, List.mem_append, List.mem_cons, List.mem_map,
@@ -101,8 +102,8 @@ theorem expFacts_cot {c : String × ℕ × Option ℕ × ℕ} (hc : c ∈ CoreMo
   · exact ⟨rfl, Or.inr (Or.inl ⟨k + 1, by omega, rfl, rfl, by simp⟩)⟩
   · exact ⟨rfl, Or.inr (Or.inr ⟨rfl, rfl, rfl⟩)⟩
 
-theorem dimFacts_cot {c : String × ℕ × ℕ × List (ℕ × ℕ)} (hc : c ∈ CoreMode.Own.check_opening_terminal.dimFacts) :
-    c.1 = name% «check_opening_terminal» ∧ c.2.1 = 8 ∧
+theorem dimFacts_cot {c : FnId × ℕ × ℕ × List (ℕ × ℕ)} (hc : c ∈ CoreMode.Own.check_opening_terminal.dimFacts) :
+    c.1 = fn_idx% «check_opening_terminal» ∧ c.2.1 = 8 ∧
       ((c.2.2.1 = 4 ∧ c.2.2.2 = busPairs) ∨ (c.2.2.1 = 5 ∧ c.2.2.2 = tabPairs)) := by
   simp only [CoreMode.Own.check_opening_terminal.dimFacts, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl
@@ -128,7 +129,7 @@ theorem kb_load {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) {kb : E}
   rwa [B1.VerifySub.kb_words hl hk] at this
 
 /-- **The exponent facts from `TermFront`.** -/
-theorem expH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : String × ℕ × Option ℕ × ℕ}
+theorem expH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : FnId × ℕ × Option ℕ × ℕ}
     (hc : c ∈ CoreMode.Own.check_opening_terminal.expFacts) {v : V}
     (hv : B1.VerifySub.termParams[c.2.1]? = some v) : ExpH rd c.2.2.1 c.2.2.2 (σ v) := by
   simp only [B1.VerifySub.termParams, List.map_cons, List.map_nil, TermFront] at hT
@@ -173,7 +174,7 @@ theorem pair_dim {lm : ℕ} {hs : List ℕ} {layout : Layout} {bus : BusResult} 
   · have := congrArg List.length (htab hb hj); rw [List.length_take] at this; omega
 
 /-- **The dimension facts from `TermFront`.** -/
-theorem dimH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : String × ℕ × ℕ × List (ℕ × ℕ)}
+theorem dimH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : FnId × ℕ × ℕ × List (ℕ × ℕ)}
     (hc : c ∈ CoreMode.Own.check_opening_terminal.dimFacts) {vk vb : V} (hvk : B1.VerifySub.termParams[c.2.1]? = some vk)
     (hvb : B1.VerifySub.termParams[c.2.2.1]? = some vb) : DimH rd (σ vk) (σ vb) c.2.2.2 := by
   simp only [B1.VerifySub.termParams, List.map_cons, List.map_nil, TermFront] at hT
@@ -222,13 +223,13 @@ variable {r : Ref}
 
 section
 
-variable {A : String → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
+variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 
 section
 
-variable {A : String → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
+variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 

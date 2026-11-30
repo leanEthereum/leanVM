@@ -47,7 +47,7 @@ open LeanVM.Protocol.KeccakGkr
 /-- **`keccak_layer`'s words**: its frame, its buffers (`y + 77 + 11 + 25 + 7`), the eight-round
 pack loop's (its frame and `⌊y/8⌋` iterations of at most `KP` words) and the remainder loop's (its
 frame and `y % 8` iterations of at most `KR` words). -/
-def layerWords (fs : String → ℕ) (first y KP KR : ℕ) : ℕ :=
+def layerWords (fs : FnId → ℕ) (first y KP KR : ℕ) : ℕ :=
   fs (layerName first) + (y + 120) + (fs (packLoopName first) + y / 8 * KP) +
     (fs (remLoopName first) + y % 8 * KR)
 
@@ -56,12 +56,12 @@ theorem packLoopName_ne_rem (first : ℕ) : packLoopName first ≠ remLoopName f
 
 /-- The callees' bounds: the pack loop's run (its iterations and its one phantom frame), the
 remainder loop's. -/
-def layerKidBd (fs : String → ℕ) (first y KP KR : ℕ) (k : Kid) : ℕ :=
+def layerKidBd (fs : FnId → ℕ) (first y KP KR : ℕ) (k : Kid) : ℕ :=
   if k.f = packLoopName first then y / 8 * KP + fs (packLoopName first)
   else y % 8 * KR + fs (remLoopName first)
 
 /-- The words of the layer's callees, an entered one's bound, a skipped one's frame. -/
-theorem layerKids_bound (fs : String → ℕ) (D : LayerData) (first : ℕ)
+theorem layerKids_bound (fs : FnId → ℕ) (D : LayerData) (first : ℕ)
     (CL : ClaimLay) (bcur bout tbE b KP KR : ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs f) :
     kidsBound fs (layerKidBd fs first D.y KP KR) (layerKids D first CL bcur bout tbE b) ≤
       fs (packLoopName first) + D.y / 8 * KP +

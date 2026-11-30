@@ -6,7 +6,7 @@ Go bindings for leanXMSS and leanSPHINCS signatures, their recursive aggregation
 
 <!-- x-release-please-start-version -->
 ```sh
-go get leanvm.org/go@v0.19.0
+go get leanvm.org/go@v0.19.2
 ```
 <!-- x-release-please-end -->
 
@@ -68,11 +68,12 @@ func main() {
 - leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.Bytes()` and never sign two different messages at the same index.
 - leanSPHINCS keys are stateless and deterministic, and sign at most 2^30 messages.
 - `CacheBytes()` returns an `XmssSecretKey`'s trees, which are not secret; `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key from them instead of rebuilding them, checking them against the public key.
+- Copies of a key or an `Aggregate` share one native object: `Close` on any closes all.
 
 ## VRF
 
 ```go
-vrfKey, err := leanpq.VrfKeyFromSeed([32]byte{0x03}, 1000, 2000)
+vrfKey, err := leanpq.VrfKeyFromSeedPruned([32]byte{0x03}, 1000, 2000) // a testnet range: VrfKeyFromSeed(seed) is the whole tree
 if err != nil {
     log.Fatal(err)
 }
@@ -90,7 +91,7 @@ if err := leanpq.VrfVerify(root, 1500, proof); err != nil {
 }
 ```
 
-A key is a 32-byte seed and the slots `[start, end)`, with `end <= 2^31`: both fix the root, so keep both. Building it hashes every slot of the range once; a proof then costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range return an error.
+A key is a 32-byte seed. `VrfKeyFromSeed(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKeyFromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range return an error.
 
 `CacheBytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKeyFromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 

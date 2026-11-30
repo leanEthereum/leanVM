@@ -16,6 +16,7 @@ public import LeanVM.Guest.CoreMode.Gen.CarryNzList
 public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.Renumber
 public meta import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Facts carried at listed parameters
@@ -56,17 +57,17 @@ inductive Kd where
   deriving DecidableEq
 
 /-- **The carried parameters**: callee, parameter position, fact. -/
-def carried : List (String × ℕ × Kd) :=
-  [(name% «main_loop0», 2, .inK), (name% «main_loop0», 3, .inK),
-    (name% «main_loop1», 2, .inK), (name% «main_loop1», 3, .inK),
-    (name% «main_loop4», 9, .inK), (name% «main_loop4», 14, .tab), (name% «verify_sub», 4, .tab),
-    (name% «log2_ceil_in_the_exponent__L0_L34», 1, .tab),
-    (name% «log2_ceil_in_the_exponent__L16_L34», 1, .tab), (name% «certify_placement», 1, .tab),
-    (name% «verify_tables», 12, .tab)]
+def carried : List (FnId × ℕ × Kd) :=
+  [(fn_idx% «main_loop0», 2, .inK), (fn_idx% «main_loop0», 3, .inK),
+    (fn_idx% «main_loop1», 2, .inK), (fn_idx% «main_loop1», 3, .inK),
+    (fn_idx% «main_loop4», 9, .inK), (fn_idx% «main_loop4», 14, .tab), (fn_idx% «verify_sub», 4, .tab),
+    (fn_idx% «log2_ceil_in_the_exponent__L0_L34», 1, .tab),
+    (fn_idx% «log2_ceil_in_the_exponent__L16_L34», 1, .tab), (fn_idx% «certify_placement», 1, .tab),
+    (fn_idx% «verify_tables», 12, .tab)]
 
 /-- A function's carried values of a fact, and its loop counter for `K`. -/
 def cvars (fn : Fn) (kd : Kd) : List V :=
-  (carried.filterMap fun c => if c.1 == fn.name && c.2.2 == kd then fn.params[c.2.1]? else none) ++
+  (carried.filterMap fun c => if c.1 == fn.id && c.2.2 == kd then fn.params[c.2.1]? else none) ++
     (if kd == .inK && fn.loop then fn.params.take 1 else [])
 
 /-- An atom puts `v` in `K`: an allocation, a load or touch through it, a range check of it, a
@@ -88,7 +89,7 @@ def kOf (kv : List V) (sp : List Atom) : ℕ → V → Bool
       | _ => false
 
 /-- **A top-level call satisfying `p`**, every statement before it free of `ret`. -/
-def scanCall (p : String → List V → List V → Bool) : List Stmt → Bool
+def scanCall (p : FnId → List V → List V → Bool) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with | .call f args rets => p f args rets | _ => false) ||
       (Memory.Stmt.noRet s && scanCall p ss)
@@ -100,10 +101,10 @@ abbrev kDepth : ℕ := 8
 noncomputable def pin (fn : Fn) : Kd → V → Bool
   | .inK, v => kOf (cvars fn .inK) (spine fn.body) kDepth v
   | .tab, v => (cvars fn .tab).contains v ||
-      scanCall (fun f args rets => f == "exponent_tables" && args.isEmpty && rets == [v]) fn.body
+      scanCall (fun f args rets => f == fn_idx% «exponent_tables» && args.isEmpty && rets == [v]) fn.body
 
 /-- **A call site of `fn` passes the carried facts.** -/
-noncomputable def siteC (fn : Fn) (f : String) (args _rets : List V) : Bool :=
+noncomputable def siteC (fn : Fn) (f : FnId) (args _rets : List V) : Bool :=
   carried.all fun c => c.1 != f || match args[c.2.1]? with
     | some a => pin fn c.2.2 a
     | none => false
@@ -156,7 +157,7 @@ def kIn (kv : List V) (sp : List Ev) : ℕ → V → Bool
 
 /-- A call's word `v` pinned by its callee: the position of `v` among the call's words listed for
 the callee (`nzUp`). -/
-def upAt (g : String) (ws : List V) (v : V) : Bool :=
+def upAt (g : FnId) (ws : List V) (v : V) : Bool :=
   nzUp.any fun c => (match ws[c.2]? with
     | some w => veq w v
     | none => false) && c.1 == g
@@ -248,12 +249,12 @@ noncomputable def ownChk (fn : Fn) (v : V) : Bool := armNzB v fn.body || selTabB
 /-- The values of `fn` carried nonzero in `K`: its listed parameters, its loop counter, and its listed own values
 (`ownNz`, checked by `ownChk`). -/
 def kvNz (fn : Fn) : List V :=
-  (carriedNz.filterMap fun c => if c.1 == fn.name then fn.params[c.2]? else none) ++
+  (carriedNz.filterMap fun c => if c.1 == fn.id then fn.params[c.2]? else none) ++
     (if fn.loop then fn.params.take 1 else []) ++
-    ownNz.filterMap fun c => if c.1 == fn.name then some (V.n c.2) else none
+    ownNz.filterMap fun c => if c.1 == fn.id then some (V.n c.2) else none
 
 /-- **A call site passes its callee's listed values.** -/
-noncomputable def siteNz (kv : List V) (sp : List Ev) (f : String) (args : List V) : Bool :=
+noncomputable def siteNz (kv : List V) (sp : List Ev) (f : FnId) (args : List V) : Bool :=
   carriedNz.all fun c => c.1 != f || match args[c.2]? with
     | some a => nzOf kv sp nzDepth a
     | none => false
@@ -283,8 +284,8 @@ noncomputable def upChk (fn : Fn) (i : ℕ) : Bool :=
 
 /-- **The nonzero facts' check of one function.** -/
 noncomputable def carryNzG (fn : Fn) : Bool :=
-  allB (nzStmt (kvNz fn)) fn.body (spineE fn.body) && nzUp.all (fun c => c.1 != fn.name || upChk fn c.2) &&
-    ownNz.all fun c => c.1 != fn.name || ownChk fn (V.n c.2)
+  allB (nzStmt (kvNz fn)) fn.body (spineE fn.body) && nzUp.all (fun c => c.1 != fn.id || upChk fn c.2) &&
+    ownNz.all fun c => c.1 != fn.id || ownChk fn (V.n c.2)
 
 end
 

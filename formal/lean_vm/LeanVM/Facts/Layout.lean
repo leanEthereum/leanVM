@@ -1,0 +1,137 @@
+/-
+  LeanVM.Facts.Layout
+
+  The verifier's stack, on the specification's side: every column's log-size over the tables'
+  heights, the stacked columns, and the stack's log-size.
+-/
+
+module
+
+public import Statement.Verifier.Layout
+import LeanVM.ToMathlib.List
+
+/-!
+# The stack's layout
+
+* `stackOffsets_snd`: `stackOffsets`' log-size is `log2Ceil` of its blocks' total, whatever their
+  order (the merge sort permutes the blocks); `le_two_pow_log2Ceil`.
+* `columnKappas_eq`: the `158` columns' log-sizes over the heights `[h₀, …, h₅]`: the memory's
+  three, the bytecode's, `q_keccak`'s (`h₅ + 6`), then each table's columns (`tables_shape`).
+* `blockCols_158`: the stacked columns, all but `KECCAK`'s value lanes and its columns with a
+  `q_keccak` slot: global columns `0 … 65`, `80` and `131 … 157`.
+* **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
+  `3·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 13·2^h₀ + 13·2^h₁ + 7·2^h₂ + 14·2^h₃ + 14·2^h₄ + 28·2^h₅`
+  (`stackSum_columnKappas`), at least `2^16`.
+-/
+
+namespace LeanVM.Protocol.Verifier
+
+open LeanVM.Parameters
+
+public section
+
+/-! ## `stackOffsets` -/
+
+theorem placed_snd (size : ℕ → ℕ) : ∀ (order : List ℕ) (acc : List ℕ × ℕ),
+    (order.foldl (fun (a : List ℕ × ℕ) i ↦ (a.1.set i a.2, a.2 + 2 ^ size i)) acc).2 =
+      acc.2 + (order.map (2 ^ size ·)).sum
+  | [], _ => rfl
+  | i :: l, acc => by
+    rw [List.foldl_cons, placed_snd size l, List.map_cons, List.sum_cons]
+    omega
+
+/-- **`stackOffsets`' log-size** is `log2Ceil` of its blocks' total. -/
+theorem stackOffsets_snd (sizes : List ℕ) :
+    (stackOffsets sizes).2 = log2Ceil (sizes.map (2 ^ ·)).sum := by
+  unfold stackOffsets
+  dsimp only
+  rw [placed_snd, zero_add, ((List.mergeSort_perm _ _).map _).sum_eq,
+    List.map_range_getD sizes 0 (2 ^ ·)]
+
+theorem le_two_pow_log2Ceil (n : ℕ) : n ≤ 2 ^ log2Ceil n := by
+  unfold log2Ceil bitLength
+  split
+  · omega
+  · have := Nat.lt_log2_self (n := n - 1)
+    omega
+
+/-! ## The columns' log-sizes -/
+
+theorem tables_shape :
+    tables.map (fun t ↦ (t.width, t.opcode)) =
+      [(13, 0), (13, 1), (7, 2), (14, 3), (14, 4), (92, 5)] := by
+  decide +kernel
+
+theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
+    columnKappas lm lb [h0, h1, h2, h3, h4, h5] = [lm, lm, lm, lb, h5 + 6] ++
+      List.replicate 13 h0 ++ List.replicate 13 h1 ++ List.replicate 7 h2 ++
+      List.replicate 14 h3 ++ List.replicate 14 h4 ++ List.replicate 92 h5 := by
+  have e (hs : List ℕ) : tables.flatMap (fun t ↦ List.replicate t.width (hs.getD t.opcode 0)) =
+      (tables.map fun t ↦ (t.width, t.opcode)).flatMap
+        fun p ↦ List.replicate p.1 (hs.getD p.2 0) := by
+    rw [List.flatMap_map]
+  unfold columnKappas
+  rw [e, tables_shape, show qkeccakSlotBits = 6 by decide +kernel]
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.cons_append,
+    List.nil_append, List.append_assoc]
+  rfl
+
+/-- The stacked columns: all but `KECCAK`'s value lanes and its columns with a `q_keccak`
+slot. -/
+theorem blockCols_158 :
+    (List.range 158).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns) =
+      List.range 66 ++ [80] ++ (List.range 27).map (· + 131) := by
+  decide +kernel
+
+/-! ## The stack's size -/
+
+/-- Column `c`'s log-size is entry `colSrc[c]` of `[ℓ_m, ℓ_b, h₅ + 6, h₀, …, h₅]`. -/
+private def colSrc : List ℕ :=
+  [0, 0, 0, 1, 2] ++ List.replicate 13 3 ++ List.replicate 13 4 ++ List.replicate 7 5 ++
+    List.replicate 14 6 ++ List.replicate 14 7 ++ List.replicate 92 8
+
+/-- The stacked columns' entries of `colSrc`, `9` (out of range) past it. -/
+private theorem stackSrc :
+    (List.range 66 ++ [80] ++ (List.range 27).map (· + 131)).map (colSrc.getD · 9) =
+      [0, 0, 0, 1, 2] ++ List.replicate 13 3 ++ List.replicate 13 4 ++ List.replicate 7 5 ++
+        List.replicate 14 6 ++ List.replicate 14 7 ++ List.replicate 28 8 := by
+  decide +kernel
+
+/-- **The stacked columns' total**: the memory's three columns, the bytecode's, `q_keccak`, and
+`13`, `13`, `7`, `14`, `14`, `28` columns of the tables. -/
+theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
+    ((((List.range 158).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns).map
+        ((columnKappas lm lb [h0, h1, h2, h3, h4, h5]).getD · 0)).map (2 ^ ·)).sum =
+      3 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) + 13 * 2 ^ h0 + 13 * 2 ^ h1 + 7 * 2 ^ h2 +
+        14 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5 := by
+  set val : ℕ → ℕ := ([lm, lb, h5 + 6, h0, h1, h2, h3, h4, h5].getD · 0)
+  have hk : columnKappas lm lb [h0, h1, h2, h3, h4, h5] = colSrc.map val := by
+    rw [columnKappas_eq]
+    simp only [colSrc, List.map_append, List.map_cons, List.map_nil, List.map_replicate]
+    rfl
+  have hg (c : ℕ) : (colSrc.map val).getD c 0 = val (colSrc.getD c 9) :=
+    List.getD_map colSrc 9 val
+  have hm (l : List ℕ) :
+      l.map (fun c ↦ val (colSrc.getD c 9)) = (l.map (colSrc.getD · 9)).map val := by
+    rw [List.map_map]
+    rfl
+  rw [hk, blockCols_158, List.map_congr_left fun c _ ↦ hg c, hm, stackSrc]
+  simp only [val, List.map_append, List.map_cons, List.map_nil, List.map_replicate,
+    List.sum_append, List.sum_cons, List.sum_nil, List.sum_replicate, smul_eq_mul,
+    List.getD_cons_zero, List.getD_cons_succ]
+  ring
+
+/-- **The stack's log-size** over the heights `[h₀, …, h₅]`, at least `2^16`. -/
+theorem stackLog_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
+    (placementsOf (columnKappas lm lb [h0, h1, h2, h3, h4, h5])).2 =
+      max Whir.minLogStack (log2Ceil (3 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) + 13 * 2 ^ h0 +
+        13 * 2 ^ h1 + 7 * 2 ^ h2 + 14 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5)) := by
+  have hl : (columnKappas lm lb [h0, h1, h2, h3, h4, h5]).length = 158 := by
+    rw [columnKappas_eq]
+    simp only [List.length_append, List.length_cons, List.length_nil, List.length_replicate]
+  rw [← stackSum_columnKappas, ← stackOffsets_snd, ← hl]
+  rfl
+
+end
+
+end LeanVM.Protocol.Verifier

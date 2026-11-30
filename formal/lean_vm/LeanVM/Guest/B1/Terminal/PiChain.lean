@@ -40,17 +40,17 @@ def loop15T : List Stmt :=
     .atom (.load (.n (val% «check_opening_terminal_loop0» "s0#4")) (.n (val% «check_opening_terminal_loop0» "s0#5")) 1), .atom (.const (.n (val% «check_opening_terminal_loop0» "s2#0")) (word 2 0)),
     .atom (.mul (.n (val% «check_opening_terminal_loop0» "s2#1")) (.n (val% «check_opening_terminal_loop0» "xk")) (.n (val% «check_opening_terminal_loop0» "s2#0"))), .atom (.add (.n (val% «check_opening_terminal_loop0» "s2#2")) (.n (val% «check_opening_terminal_loop0» "s2#1")) (.n (val% «check_opening_terminal_loop0» "bound"))),
     .atom (.const (.n (val% «check_opening_terminal_loop0» "s2#3")) (word 2 0)), .atom (.mul (.n (val% «check_opening_terminal_loop0» "s2#4")) (.n (val% «check_opening_terminal_loop0» "xk")) (.n (val% «check_opening_terminal_loop0» "s2#3"))),
-    .callIf (.n (val% «check_opening_terminal_loop0» "s2#2")) name% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal_loop0» "s2#4"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")], .ret []]
+    .callIf (.n (val% «check_opening_terminal_loop0» "s2#2")) fn_idx% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal_loop0» "s2#4"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")], .ret []]
 
-/-- `check_opening_terminal_loop0`, found by name, has four parameters and the body `loop15T`. -/
+/-- `check_opening_terminal_loop0`, found by index, has four parameters and the body `loop15T`. -/
 noncomputable def loop15Check : Bool :=
-  match coreProgram.find? name% «check_opening_terminal_loop0» with
+  match coreProgram.find? fn_idx% «check_opening_terminal_loop0» with
   | some fn => decide (fn.params = [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")]) && stmtsEqb fn.body loop15T
   | none => false
 
 theorem loop15Check_eq : loop15Check = true := by decide +kernel
 
-theorem loop15Found : ∃ fn : Fn, coreProgram.find? name% «check_opening_terminal_loop0» = some fn ∧
+theorem loop15Found : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal_loop0» = some fn ∧
     fn.params = [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")] ∧ fn.body = loop15T := by
   have h := loop15Check_eq
   unfold loop15Check at h
@@ -67,9 +67,9 @@ def PiStep (rd : Reader) (chain p1 x : E) : Prop :=
 
 /-- **`check_opening_terminal_loop0`'s step.** -/
 theorem loop15_step (d : ℕ) (x N chain p1 : E)
-    (h : coreProgram.relN rd (d + 1) name% «check_opening_terminal_loop0» [x, N, chain, p1] []) :
+    (h : coreProgram.relN rd (d + 1) fn_idx% «check_opening_terminal_loop0» [x, N, chain, p1] []) :
     PiStep rd chain p1 x ∧
-      (x * gen + N ≠ 0 → coreProgram.relN rd d name% «check_opening_terminal_loop0» [x * gen, N,
+      (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «check_opening_terminal_loop0» [x * gen, N,
           chain, p1] []) := by
   obtain ⟨fn, hf, σ, hpar, hb⟩ := h
   obtain ⟨fn', hf', hp', hb'⟩ := loop15Found

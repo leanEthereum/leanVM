@@ -16,7 +16,7 @@ public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import Mathlib.Algebra.Polynomial.Taylor
 public import Mathlib.Algebra.Polynomial.Expand
 public import Mathlib.RingTheory.MvPolynomial.Tower
-import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerHensel
+import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerChart
 
 /-!
 # One factor of the interpolant

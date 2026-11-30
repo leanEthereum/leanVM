@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B2C.CntWeight
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main_loop2`'s arms, bounded
@@ -230,7 +231,7 @@ theorem costMaxW_xmss (op : Opcode) :
 /-- **`cnt_le_weight_arm`'s `hC` at `xmssArmC`**: `main_loop2`'s arms within `xmssArmC`, on
 every valuation. -/
 theorem xmssArmC_spec : ∀ op σ bufs kids rd args rets,
-    (Memory.Tree.node name% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
+    (Memory.Tree.node fn_idx% «main_loop2» σ bufs kids).Valid coreProgram rd args rets →
       costW (listElementOrDefault Data.cplArms Data.armFn []) σ (coreOf Data.armFn).body op ≤ xmssArmC op :=
   fun op σ _ _ _ _ _ _ => (costW_le_max _ σ op _).trans (costMaxW_xmss op).le
 

@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Basic
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # `KECCAK` chains, checked by evaluation
@@ -255,7 +256,7 @@ def padNat (len i : ℕ) : ℕ × ℕ :=
   (a.1 ^^^ b.1, a.2 ^^^ b.2)
 
 theorem word_xor (a b c d : ℕ) : word (a ^^^ c) (b ^^^ d) = word a b + word c d := by
-  simp only [word, K.ofBits_xor, ofLimbs_add]
+  simp only [word, K.ofBits_xor, add_limbs]
 
 theorem word_byteNat (pos v i : ℕ) :
     word (byteNat pos v i).1 (byteNat pos v i).2 = if i = pos / 16 then byteCell pos v else 0 := by
@@ -323,14 +324,21 @@ variable (s : ChainSpec)
 /-- The number of blocks. -/
 def nb : ℕ := s.blocks.length
 
+/-- Block `k`'s input and output values, read by `dropR`: a window's blocks cost a step each beyond
+the first. -/
+noncomputable def blk (k : ℕ) : List V × List V := (B2C.dropR s.blocks k).headD ([], [])
+
+theorem blk_eq (k : ℕ) : s.blk k = s.blocks.getD k ([], []) := by
+  rw [blk, B2C.dropR_eq, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD, List.head?_drop]
+
 /-- Input value `c` of block `k`. -/
-def inV (k c : ℕ) : V := (s.blocks.getD k ([], [])).1.getD c default
+noncomputable def inV (k c : ℕ) : V := (s.blk k).1.getD c default
 
 /-- Output value `c` of block `k`. -/
-def outV (k c : ℕ) : V := (s.blocks.getD k ([], [])).2.getD c default
+noncomputable def outV (k c : ℕ) : V := (s.blk k).2.getD c default
 
 /-- The previous output's value `c` before block `k` (`none`: the zero state). -/
-def prevV (k c : ℕ) : Option V :=
+noncomputable def prevV (k c : ℕ) : Option V :=
   if k = 0 then s.init.map fun st => st.getD c default else some (s.outV (k - 1) c)
 
 /-- The padding of message cell `i`. -/
@@ -338,20 +346,18 @@ def pad (i : ℕ) : ℕ × ℕ := if s.final then padNat s.len i else (0, 0)
 
 /-- Block `k` is a `KECCAK` of the list in its layouts, writing the thirteen cells of the state,
 or, the last block of a padded chain, the digest's two (`keccak_out`'s `out_cells`). -/
-def blockOk (atoms : List Atom) (k : ℕ) : Bool :=
-  (s.blocks.getD k ([], [])).1.length == 13 &&
-    ((s.blocks.getD k ([], [])).2.length == 13 ||
-      (s.final && k + 1 == s.nb && (s.blocks.getD k ([], [])).2.length == 2)) &&
-    atoms.any (isKeccakAt (s.blocks.getD k ([], [])).1 (s.blocks.getD k ([], [])).2 (inLayout k)
-      (outLayout s.nb k))
+noncomputable def blockOk (atoms : List Atom) (k : ℕ) : Bool :=
+  (s.blk k).1.length == 13 &&
+    ((s.blk k).2.length == 13 || (s.final && k + 1 == s.nb && (s.blk k).2.length == 2)) &&
+    atoms.any (isKeccakAt (s.blk k).1 (s.blk k).2 (inLayout k) (outLayout s.nb k))
 
-/-- Rate cell `c < 9` of block `k`. -/
-def rateAt (atoms : List Atom) (k c : ℕ) : Bool :=
-  rateOk atoms (s.inV k c) (s.prevV k c) (s.msg.getD (17 * k / 2 + c) none)
+/-- Rate cell `c < 9` of block `k`, its message cell read past the block's first by `dropR`. -/
+noncomputable def rateAt (atoms : List Atom) (k c : ℕ) : Bool :=
+  rateOk atoms (s.inV k c) (s.prevV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
     (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2
 
 /-- Capacity cell `c ≥ 9` of block `k`. -/
-def capAt (atoms : List Atom) (k c : ℕ) : Bool :=
+noncomputable def capAt (atoms : List Atom) (k c : ℕ) : Bool :=
   match s.prevV k c with
   | none => atoms.any (isConstAt (s.inV k c) 0 0)
   | some y => decide (s.inV k c = y)
@@ -365,7 +371,7 @@ def shapeOk : Bool :=
   else 16 * s.msg.length == rate * s.nb && decide (0 < s.nb)
 
 /-- **The checker.** -/
-def check (atoms : List Atom) : Bool :=
+noncomputable def check (atoms : List Atom) : Bool :=
   s.shapeOk && (List.range s.nb).all fun k =>
     s.blockOk atoms k && (List.range 9).all (s.rateAt atoms k) &&
       (List.range 4).all fun j => s.capAt atoms k (9 + j)
@@ -425,11 +431,11 @@ namespace ChainSpec
 variable {s : ChainSpec} {atoms : List Atom}
 
 /-- The inputs and outputs of the chain, as `keccak_chain` reads them. -/
-def I (s : ChainSpec) (σ : Val) (k : ℕ) (c : Fin 13) : E := σ (s.inV k c)
+noncomputable def I (s : ChainSpec) (σ : Val) (k : ℕ) (c : Fin 13) : E := σ (s.inV k c)
 
 /-- The state before block `k`: the initial state's cells, then block `k - 1`'s Keccak-f, whose
 first cells its written values are (`out_of_check`). -/
-def O (s : ChainSpec) (σ : Val) (k : ℕ) (c : Fin 13) : E :=
+noncomputable def O (s : ChainSpec) (σ : Val) (k : ℕ) (c : Fin 13) : E :=
   if k = 0 then s.initCell σ c
   else cellsOfState (keccakF1600 (stateOfCells (s.I σ (k - 1)) (inLayout (k - 1))))
     (outLayout s.nb (k - 1)) c
@@ -445,10 +451,11 @@ theorem keccak_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Hol
     KeccakCellsRelation (s.I σ k) (inLayout k) (s.O σ (k + 1)) (outLayout s.nb k) .all := by
   obtain ⟨-, hb⟩ := check_parts h
   obtain ⟨hbk, -, -⟩ := hb k hk
-  simp only [blockOk, Bool.and_eq_true, beq_iff_eq] at hbk
+  simp only [blockOk, blk_eq, Bool.and_eq_true, beq_iff_eq] at hbk
   obtain ⟨⟨h1, -⟩, hk'⟩ := hbk
   obtain ⟨-, -, O', hK, -⟩ := keccak_holds_full (keccak_sound hk' hat)
-  have e1 : cells13 ((s.blocks.getD k ([], [])).1.map σ) = s.I σ k := funext (cells13_map σ _ h1)
+  have e1 : cells13 ((s.blocks.getD k ([], [])).1.map σ) = s.I σ k := funext fun c =>
+    (cells13_map σ _ h1 c).trans (by rw [I, inV, blk_eq])
   rw [e1] at hK
   exact fun c _ => by simp [O]
 
@@ -458,12 +465,13 @@ theorem out_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds 
     σ (s.outV k c) = s.O σ (k + 1) c := by
   obtain ⟨-, hb⟩ := check_parts h
   obtain ⟨hbk, -, -⟩ := hb k hk
-  simp only [blockOk, Bool.and_eq_true, beq_iff_eq] at hbk
+  simp only [blockOk, blk_eq, Bool.and_eq_true, beq_iff_eq] at hbk
   obtain ⟨⟨h1, -⟩, hk'⟩ := hbk
   obtain ⟨-, -, O', hK, hw⟩ := keccak_holds_full (keccak_sound hk' hat)
-  have e1 : cells13 ((s.blocks.getD k ([], [])).1.map σ) = s.I σ k := funext (cells13_map σ _ h1)
+  have e1 : cells13 ((s.blocks.getD k ([], [])).1.map σ) = s.I σ k := funext fun c =>
+    (cells13_map σ _ h1 c).trans (by rw [I, inV, blk_eq])
   rw [e1] at hK
-  rw [outV, List.getD_eq_getElem _ _ hc, hw c hc, hK c c.isLt]
+  rw [outV, blk_eq, List.getD_eq_getElem _ _ hc, hw c hc, hK c c.isLt]
   simp [O]
 
 /-- A block before the last writes the thirteen cells of the state. -/
@@ -471,7 +479,7 @@ theorem outs_13 (h : s.check atoms = true) {k : ℕ} (hk : k + 1 < s.nb) :
     (s.blocks.getD k ([], [])).2.length = 13 := by
   obtain ⟨-, hb⟩ := check_parts h
   obtain ⟨hbk, -, -⟩ := hb k (by omega)
-  simp only [blockOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
+  simp only [blockOk, blk_eq, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
   rcases hbk.1.2 with h13 | ⟨⟨-, hl⟩, -⟩
   · exact h13
   · omega
@@ -481,7 +489,7 @@ theorem outs_last_two (h : s.check atoms = true) (hnb : 0 < s.nb) :
     2 ≤ (s.blocks.getD (s.nb - 1) ([], [])).2.length := by
   obtain ⟨-, hb⟩ := check_parts h
   obtain ⟨hbk, -, -⟩ := hb (s.nb - 1) (by omega)
-  simp only [blockOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
+  simp only [blockOk, blk_eq, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
   rcases hbk.1.2 with h13 | ⟨-, hl⟩ <;> omega
 
 /-- Every block of a chain without padding writes the thirteen cells of the state. -/
@@ -489,7 +497,7 @@ theorem outs_whole (h : s.check atoms = true) (hfin : s.final = false) {k : ℕ}
     (s.blocks.getD k ([], [])).2.length = 13 := by
   obtain ⟨-, hb⟩ := check_parts h
   obtain ⟨hbk, -, -⟩ := hb k hk
-  simp only [blockOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, hfin] at hbk
+  simp only [blockOk, blk_eq, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, hfin] at hbk
   rcases hbk.1.2 with h13 | ⟨⟨h', -⟩, -⟩
   · exact h13
   · exact absurd h' (by decide)
@@ -515,7 +523,7 @@ theorem rate_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds
   obtain ⟨hs, hb⟩ := check_parts h
   obtain ⟨-, hr, -⟩ := hb k hk
   have := rateOk_sound (hr c hc) hat
-  rw [prevV_val h hat hk c c.isLt] at this
+  rw [prevV_val h hat hk c c.isLt, B2C.getD_dropR] at this
   exact this
 
 theorem cap_of_check (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)

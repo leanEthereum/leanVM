@@ -29,10 +29,10 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
 @[expose] public section
 
-variable (fs : String → ℕ) (fp : ℕ) {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable (fs : FnId → ℕ) (fp : ℕ) {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-- The children's claims as `aggregate_claims` batches them. -/
-abbrev hKids (seed : Digest) (w : NodeWitness) : List ChildClaims :=
+abbrev hKids (seed : Digest256) (w : NodeWitness) : List ChildClaims :=
   w.children.map fun c ↦ ⟨statementDigest seed c.statement, c.freshClaim, c.statement.deferredClaim⟩
 
 /-- **`main`'s words hold every child's words** where `aggregate_claims` reads them. -/
@@ -53,14 +53,14 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r6 r7 r8
   have p6 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r6 c hc
   have p7 := readsAt_flatMap_of (w := 24) w.children
-    (fun a ha => by simp [DeferredBytecodeClaim.cells, (hsh a ha).1, hb]) r7 c hc
+    (fun a ha => by simp [BytecodeClaim.cells, (hsh a ha).1, hb]) r7 c hc
   have p8 := readsAt_flatMap_of (w := 24) w.children
-    (fun a ha => by simp [DeferredBytecodeClaim.cells, (hsh a ha).2, hb]) r8 c hc
+    (fun a ha => by simp [BytecodeClaim.cells, (hsh a ha).2, hb]) r8 c hc
   simp only [hKids, List.getElem_map]
   refine ⟨hf, hd, ?_, ?_, p7, p8⟩
-  · have := p6 0 (by simp [B1.Digest.digestCells])
+  · have := p6 0 (by simp [digestCells])
     rwa [loadHolds_mul_gen_pow, Nat.add_zero] at this
-  · have := p6 1 (by simp [B1.Digest.digestCells])
+  · have := p6 1 (by simp [digestCells])
     rwa [loadHolds_mul_gen_pow] at this
 
 set_option maxRecDepth 100000 in

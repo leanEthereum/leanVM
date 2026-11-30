@@ -55,7 +55,7 @@ def memRead (rd : Reader) (p : E) (off : ℕ) : E := (rd (p.limb 0 * Parameters.
 def readN (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (memRead rd p)
 
 /-- The digest of two cells. -/
-def digestOfCells (a b : E) : Digest := digestFromHalves (a, b)
+def digestOfCells (a b : E) : Digest256 := digestFromHalves (a, b)
 
 /-- The exponent `n < 128` of `x = g^n` (`0` for any other word). -/
 def gLog7 (x : E) : ℕ := ((List.range 128).find? fun n ↦ decide (gen ^ n = x)).getD 0
@@ -72,7 +72,7 @@ def winPosOf (rd : Reader) (bp : E) (d cd : ℕ) : ℕ :=
 
 /-- The siblings below the cap, read off the hinted cells `ch ..` (`walk_path`, inline): level `l`'s
 at `ch + 2l`, `ch + 2l + 1`. -/
-def oqSibsOf (pd ch : ℕ) (σ : Val) : List Digest :=
+def oqSibsOf (pd ch : ℕ) (σ : Val) : List Digest256 :=
   (List.range pd).map fun l ↦ digestOfCells (σ (.n (ch + 2 * l))) (σ (.n (ch + 2 * l + 1)))
 
 /-- The query hinted at `b` (window pointer `bp`) of a level of cap depth `cd`, from its frame `σ`:
@@ -94,7 +94,7 @@ def oqLoopArgs (s : Oq) (σ : Val) : List E :=
 
 /-- **The queries of `opening_queries`** of a level of cap depth `cd`, from its frame `σ` (the odd
 first query at level 0 when `odd = 1`) and its `N` iterations' frames. -/
-def oqsOf (s : Oq) (cd odd : ℕ) (loop : String) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
+def oqsOf (s : Oq) (cd odd : ℕ) (loop : FnId) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
     List QW :=
   (if odd = 1 then [oqQueryW s cd rd (σ (.n 16)) 17 true σ] else []) ++
     (List.range N).flatMap fun j ↦ oqIterOf s cd rd (V loop (gen ^ j :: oqLoopArgs s σ) [])
@@ -105,7 +105,7 @@ def oqsOf (s : Oq) (cd odd : ℕ) (loop : String) (N : ℕ) (rd : Reader) (σ : 
 iterations (`args[7] = g^N`), the odd first query `args[8] = g^odd`, `odd ≤ base`, and the positions
 and window pointers naming positions of depth `pd + cd`, its meaning holds with the queries
 `oqsOf sh.oq cd odd loop N rd σ V`. -/
-def opening_queries_sound_w_SpecP (P : Program) (name loop : String) (sh : OqShape) : Prop :=
+def opening_queries_sound_w_SpecP (P : Program) (name loop : FnId) (sh : OqShape) : Prop :=
   ∀ (cd : ℕ), 1 ≤ cd → cd ≤ 8 → ∀ (rd : Reader) (C : CallRel) (V : FrameMap),
     UnfoldsVP P rd C V → CallRel.Le C (P.Rel rd) →
     ∀ (fm : Fn) (σ : Val) (args rets : List E) (N odd : ℕ), P.find? name = some fm →

@@ -9,11 +9,12 @@ module
 
 public import LeanVM.Guest.Memory.StaticCut
 public import LeanVM.Guest.Memory.Family
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The loops' checks
 
-`termChk fn`: a loop helper (`Fn.loop`) is named `__loop…` and has its shape (`loopShape`) at the
+`termChk fn`: a loop helper (`Fn.loop`) is among `isLoop` and has its shape (`loopShape`) at the
 end `endOfFn` finds (a parameter, or a constant `g^e`, `e < 256`); and every call of a loop helper
 in the function, but a loop helper's own tail call, passes as counter a value set to `g^0` or `g^1`
 by a top-level `SET` before it, in its block or an enclosing one (`entL`, checked by ranges of
@@ -27,8 +28,8 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- A loop helper's name. -/
-def isLoopName (f : String) : Bool := f.toList.take 6 == "__loop".toList
+/-- A loop helper's index: its bit of `Data.loopIds` set. -/
+def isLoop (f : FnId) : Bool := Nat.beq ((Data.loopIds >>> f) % 2) 1
 
 /-- The values set to `g^0` or `g^1`, `s` added. -/
 def constsAdd (cs : List V) : Stmt → List V
@@ -36,8 +37,8 @@ def constsAdd (cs : List V) : Stmt → List V
   | _ => cs
 
 /-- A call's counter among `cs`, if the callee is a loop helper. -/
-def argOk (cs : List V) (f : String) (args : List V) : Bool :=
-  !isLoopName f || match args with
+def argOk (cs : List V) (f : FnId) (args : List V) : Bool :=
+  !isLoop f || match args with
     | a :: _ => decide (a ∈ cs)
     | [] => false
 
@@ -54,7 +55,7 @@ def entS (nr : Bool) (cs : List V) : Stmt → Bool
   | .match_ _ arms => entA nr cs arms
   | .call f args _ => argOk cs f args
   | .callIf _ f args => argOk cs f args
-  | .dispatch _ fs _ _ => fs.all fun f => !isLoopName f
+  | .dispatch _ fs _ _ => fs.all fun f => !isLoop f
   | .ret _ => !nr
   | .atom _ => true
 
@@ -137,6 +138,70 @@ theorem entL_drop {nr : Bool} {l : List Stmt} {a n : ℕ} (h : entL nr [] ((l.dr
 theorem entL_end {nr : Bool} {l : List Stmt} {a : ℕ} (h : l.length ≤ a) : entL nr [] (l.drop a) = true := by
   rw [List.drop_eq_nil_of_le h]; rfl
 
+/-- **`entL` by the recursor** (`entLK_eq`): the kernel evaluates it without the structural recursion's `below`
+tuples. -/
+noncomputable def entLK (nr : Bool) : List Stmt → List V → Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ List V → Bool) (motive_2 := fun _ ↦ List V → Bool)
+    (motive_3 := fun _ ↦ List V → Bool)
+    (fun _ _ ↦ true) (fun _ _ _ hz hn cs ↦ hz cs && hn cs) (fun _ _ ha cs ↦ ha cs)
+    (fun f args _ cs ↦ argOk cs f args) (fun _ f args cs ↦ argOk cs f args)
+    (fun _ fs _ _ _ ↦ fs.all fun f => !isLoop f) (fun _ _ ↦ !nr)
+    (fun _ ↦ true) (fun s _ hs hss cs ↦ hs cs && hss (constsAdd cs s)) (fun _ ↦ true)
+    (fun _ _ ha has cs ↦ ha cs && has cs)
+
+section
+
+variable (nr : Bool)
+
+private noncomputable def entSK : Stmt → List V → Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ List V → Bool) (motive_2 := fun _ ↦ List V → Bool)
+    (motive_3 := fun _ ↦ List V → Bool)
+    (fun _ _ ↦ true) (fun _ _ _ hz hn cs ↦ hz cs && hn cs) (fun _ _ ha cs ↦ ha cs)
+    (fun f args _ cs ↦ argOk cs f args) (fun _ f args cs ↦ argOk cs f args)
+    (fun _ fs _ _ _ ↦ fs.all fun f => !isLoop f) (fun _ _ ↦ !nr)
+    (fun _ ↦ true) (fun s _ hs hss cs ↦ hs cs && hss (constsAdd cs s)) (fun _ ↦ true)
+    (fun _ _ ha has cs ↦ ha cs && has cs)
+
+private noncomputable def entAK : List (List Stmt) → List V → Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ List V → Bool) (motive_2 := fun _ ↦ List V → Bool)
+    (motive_3 := fun _ ↦ List V → Bool)
+    (fun _ _ ↦ true) (fun _ _ _ hz hn cs ↦ hz cs && hn cs) (fun _ _ ha cs ↦ ha cs)
+    (fun f args _ cs ↦ argOk cs f args) (fun _ f args cs ↦ argOk cs f args)
+    (fun _ fs _ _ _ ↦ fs.all fun f => !isLoop f) (fun _ _ ↦ !nr)
+    (fun _ ↦ true) (fun s _ hs hss cs ↦ hs cs && hss (constsAdd cs s)) (fun _ ↦ true)
+    (fun _ _ ha has cs ↦ ha cs && has cs)
+
+mutual
+private theorem entSK_eq : ∀ (s : Stmt) (cs : List V), entSK nr s cs = entS nr cs s
+  | .atom _, _ => rfl
+  | .ite _ z n, cs => by
+    change (entLK nr z cs && entLK nr n cs) = _
+    rw [entLK_eq' z, entLK_eq' n, entS]
+  | .match_ _ arms, cs => by
+    change entAK nr arms cs = _
+    rw [entAK_eq arms, entS]
+  | .call .., _ => rfl
+  | .callIf .., _ => rfl
+  | .dispatch .., _ => rfl
+  | .ret _, _ => rfl
+
+private theorem entLK_eq' : ∀ (l : List Stmt) (cs : List V), entLK nr l cs = entL nr cs l
+  | [], _ => rfl
+  | s :: ss, cs => by
+    change (entSK nr s cs && entLK nr ss (constsAdd cs s)) = _
+    rw [entSK_eq s, entLK_eq' ss, entL]
+
+private theorem entAK_eq : ∀ (as : List (List Stmt)) (cs : List V), entAK nr as cs = entA nr cs as
+  | [], _ => rfl
+  | a :: as, cs => by
+    change (entLK nr a cs && entAK nr as cs) = _
+    rw [entLK_eq' a, entAK_eq as, entA]
+end
+
+theorem entLK_eq (l : List Stmt) (cs : List V) : entLK nr l cs = entL nr cs l := entLK_eq' nr l cs
+
+end
+
 /-- A loop helper's end: its parameter (`none`), or the first constant `g^e`, `e < 256`, its tail
 passes at (`loopTail`). -/
 def endOfFn (fn : Fn) : Option (Option ℕ) :=
@@ -146,12 +211,12 @@ def endOfFn (fn : Fn) : Option (Option ℕ) :=
 /-- The block a function's check walks: a loop helper's body without its tail call. -/
 def bodyOf (fn : Fn) : List Stmt := if fn.loop then loopBody fn else fn.body
 
-/-- **A function's check**: a loop helper named and of its tail's shape, its body without `ret`;
+/-- **A function's check**: a loop helper among `isLoop` and of its tail's shape, its body without `ret`;
 every loop entry but a loop helper's tail call starting at `g^0` or `g^1`. -/
 def termChk (fn : Fn) : Bool :=
-  (!fn.loop || isLoopName fn.name && (endOfFn fn).isSome) && entL fn.loop [] (bodyOf fn)
+  (!fn.loop || isLoop fn.id && (endOfFn fn).isSome) && entL fn.loop [] (bodyOf fn)
 
-theorem termChk_of {fn : Fn} (h : fn.loop = true → isLoopName fn.name = true ∧ (endOfFn fn).isSome = true)
+theorem termChk_of {fn : Fn} (h : fn.loop = true → isLoop fn.id = true ∧ (endOfFn fn).isSome = true)
     (he : entL fn.loop [] (bodyOf fn) = true) : termChk fn = true := by
   unfold termChk
   rw [he, Bool.and_true]

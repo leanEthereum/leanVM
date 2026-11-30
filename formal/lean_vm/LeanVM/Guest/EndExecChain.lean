@@ -10,6 +10,7 @@ public import LeanVM.Guest.EndExecXTrace
 public import LeanVM.Guest.Bridge.JumpCellsDeployed
 public import LeanVM.Guest.B2C.B2Final
 import LeanVM.Guest.B2C.ArmsFresh
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # The chained `match`es' arms, one target cell per chain
@@ -45,7 +46,7 @@ theorem walk_takes {σ : Val} {body : List Stmt} {es : List Ev} {vs : List V} {p
     {arms : List (List Stmt)} (hl : lastOkC body = true) (hw : walk σ body = .ret es vs)
     (hp : body[p]? = some (.match_ x arms)) : ∃ k < arms.length, σ x = ofK (addressOfIndex k) := by
   have hnr := lastOkC_take hl hp (fun vs h ↦ by cases h)
-  have htake : body.take (p + 1) = body.take p ++ [.match_ x arms] := by
+  have htake : body.take (p + 1) = body.take p ⧺ [.match_ x arms] := by
     rw [List.take_add_one, hp]; rfl
   rw [← List.take_append_drop (p + 1) body, walk_appendC] at hw
   rcases walk_noRetC _ hnr with ⟨es1, h1⟩ | h1 <;> rw [h1] at hw
@@ -58,7 +59,7 @@ theorem walk_takes {σ : Val} {body : List Stmt} {es : List Ev} {vs : List V} {p
 
 /-- **The chained `match`es' arms**, each chain's arms jumping through one target cell. -/
 theorem chainArm_of_one (h1 : chainOneB = true) {rd : Reader} {Is : List Inst} {T : Tree} {M : ℕ → E}
-    {A : String → FnAl} : ChainArm rd Is T M A := by
+    {A : FnId → FnAl} : ChainArm rd Is T M A := by
   intro pc fp done e st h j hj off oc od of _ _ ch hch hod
   have hE := h.track.ents e List.mem_cons_self
   obtain ⟨i, rfl, hi, hn, hfind, hcore, hfs, hcert, hj1, hjn⟩ := fn_of_idx hj
@@ -76,7 +77,7 @@ theorem chainArm_of_one (h1 : chainOneB = true) {rd : Reader} {Is : List Inst} {
     simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at hm
     obtain ⟨⟨⟨hx, -⟩, hlen⟩, -⟩ := hm
     subst hx
-    obtain ⟨k, hk, hσ⟩ := walk_takes (lastBody (Cplw.cplOk_all _ hj1 hjn) (End.winOk_of hj1 hjn)) hw hp
+    obtain ⟨k, hk, hσ⟩ := walk_takes (cplOk_all _ hj1 hjn).last hw hp
     have hkt : k < ch.2.2.1.length := hlen ▸ hk
     refine ⟨k, ?_, hσ⟩
     have hone := List.all_eq_true.mp h1 _ (List.mem_range.mpr hjn)

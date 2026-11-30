@@ -266,7 +266,7 @@ structure HCert where
   hvs : List ℕ := []
   /-- Callees' ghost words, by call: `(g, args, ms)`, a call of `g` on the values `V.n a`, `a ∈ args`,
   names its callee's ghost `j` by the monomial `ms[j]` over this function's values. -/
-  gargs : List (String × List ℕ × List CCell) := []
+  gargs : List (FnId × List ℕ × List CCell) := []
   /-- Atoms whose equation the pass keeps, by value number: a `mul d a b` by `d` (`d`'s monomial is
   `a`'s times `b`'s), an `assertEq a b` by `a`, a `copy d s` by `d`. -/
   eqs : List ℕ := []

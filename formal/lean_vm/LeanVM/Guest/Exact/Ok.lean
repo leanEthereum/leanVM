@@ -44,9 +44,9 @@ theorem pathExact_of_sites {fn : Fn} {sites : List Atom}
 
 /-- **The functions exact on every valid tree**: those exact for free, and those whose paths are exact calling only
 themselves or functions of the set. -/
-inductive ExactOk : String → Prop
-  | free {g : String} : ExactFreeG g → ExactOk g
-  | node {g : String} {fn : Fn} : coreProgram.find? g = some fn → PathExactFn fn →
+inductive ExactOk : FnId → Prop
+  | free {g : FnId} : ExactFreeG g → ExactOk g
+  | node {g : FnId} {fn : Fn} : coreProgram.find? g = some fn → PathExactFn fn →
       (∀ g' ∈ Stmt.blockCallees fn.body, g' ≠ g → ExactOk g') → ExactOk g
 
 /-- **`ExactOk` is call-closed and its paths that hold are exact.** -/
@@ -66,7 +66,7 @@ theorem coreProgram_exactOkIn (rd : Reader) :
     · exact hcal g hg e
 
 /-- **A valid tree of a function of `ExactOk` is exact** on its memory. -/
-theorem every_exact_of_ok {rd : Reader} {g : String} (hg : ExactOk g) {t : Tree} {args rets : List E}
+theorem every_exact_of_ok {rd : Reader} {g : FnId} (hg : ExactOk g) {t : Tree} {args rets : List E}
     (hv : t.Valid coreProgram rd args rets) (hn : t.name = g) : t.Every (ExactAt coreProgram rd) :=
   every_of_everyIn (coreProgram_exactOkIn rd) t hv (hn ▸ hg)
 

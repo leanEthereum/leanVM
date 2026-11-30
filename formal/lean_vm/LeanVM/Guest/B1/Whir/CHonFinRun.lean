@@ -48,7 +48,7 @@ theorem sqCount_mul {P q : ℕ} (hP : 1 ≤ P) : q ≤ sqCount P q * P := by
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR
@@ -112,8 +112,8 @@ theorem lvFin {i : ℕ} (hi : i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
     exact hsScale_mid hm hn hc
   have e : finLv (osCfgR (μ - minOpenLog) (r - 1)) i = osLvR (μ - minOpenLog) (r - 1) i :=
     (osLvR_eq_getD hn).symm
-  obtain ⟨-, -, -, h1, -, -, -, hqu, -, -, -, -, h2, -, -, -, -, -, -, -, -, h3, -, -, -, -, -, -, -, -, -, -,
-    -, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hR.mid hi
+  obtain ⟨-, -, -, h1, -, -, -, hqu, -, -, -, -, h2, -, -, -, -, -, -, -, -, h3, -, -, -, -, -, -, -, -, -,
+    h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hR.mid hi
   rw [← e] at hv hs
   exact ⟨h4, h5, h6, h7, h3, h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
 
@@ -191,11 +191,11 @@ theorem hfold : (hdOf μ r Ls).c.yrLen ≤ (hdOf μ r Ls).Lf.fw.fold.length := b
   omega
 
 /-- `fold_final_msg`'s kind. -/
-theorem hffm : osKindOf ("fold_final_msg__L" ++ natStr (hdOf μ r Ls).c.yrLog) =
+theorem hffm : osKindOf (foldFinalMsgName (hdOf μ r Ls).c.yrLog) =
     some (.ffm (hdOf μ r Ls).c.yrLog) := by
   have hm := hR.cand.2.2.2.2.2.2.2.2.2.2.2.1
   simp only [foldFinalMsgNames, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
-  show osKindOf ("fold_final_msg__L" ++ natStr (osCfgR (μ - minOpenLog) (r - 1)).yrLog) =
+  show osKindOf (foldFinalMsgName (osCfgR (μ - minOpenLog) (r - 1)).yrLog) =
     some (.ffm (osCfgR (μ - minOpenLog) (r - 1)).yrLog)
   rcases hm with ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ <;> rw [e] <;> decide
 

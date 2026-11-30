@@ -33,16 +33,16 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- **`CompleteAtDT` within `B` words**: at every frame pointer, a size at most `B`, before the
 memory. -/
-def CompleteAtDTB (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (T : Tree → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), n ≤ B ∧ Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets T
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem CompleteAtDTB.toDT {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtDTB.toDT {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
     (h : CompleteAtDTB fs cert k f Lin args Out T B) : CompleteAtDT fs cert k f Lin args Out T :=
   fun fp =>
@@ -50,7 +50,7 @@ theorem CompleteAtDTB.toDT {k : ℕ} {f : String} {Lin : Layout} {args : List E}
     ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩
 
 /-- **A loop entered fresh, within `B` words.** -/
-theorem CompleteAtL.toDTB {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtL.toDTB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
     (h : CompleteAtL fs cert k f Lin args Out T (· ≤ B)) : CompleteAtDTB fs cert k f Lin args Out T B :=
   fun fp =>
@@ -61,7 +61,7 @@ theorem CompleteAtL.toDTB {k : ℕ} {f : String} {Lin : Layout} {args : List E}
 
 /-- A bounded completeness on memories defined below `2^k` holds on those defined below
 `2^k'`, `k ≤ k'`. -/
-theorem CompleteAtDTB.lowMono {k k' : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtDTB.lowMono {k k' : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
     (h : CompleteAtDTB fs cert k f Lin args Out T B) (hk : k ≤ k') :
     CompleteAtDTB fs cert k' f Lin args Out T B := fun fp =>
@@ -69,14 +69,14 @@ theorem CompleteAtDTB.lowMono {k k' : ℕ} {f : String} {Lin : Layout} {args : L
   ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => hr rd (hl.mono hk) hm⟩
 
 /-- A bounded completeness with a tree predicate forgets the predicate (`CompleteAtB`). -/
-theorem CompleteAtDTB.toCompleteAtB {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtDTB.toCompleteAtB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
     (h : CompleteAtDTB fs cert k f Lin args Out T B) : CompleteAtB fs cert k f Lin args Out B :=
   fun fp =>
     let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
     ⟨n, Lown, rets, Lout, ho, hw, hd, hn, fun rd hl hm => (hr rd hl hm).relAtIn⟩
 
-theorem CompleteAtDTB.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtDTB.mono {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T T' : Tree → Prop} {B B' : ℕ}
     (h : CompleteAtDTB fs cert k f Lin args Out T B) (hB : B ≤ B') (hT : ∀ t, T t → T' t) :
     CompleteAtDTB fs cert k f Lin args Out T' B' := fun fp =>
@@ -86,14 +86,14 @@ theorem CompleteAtDTB.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E}
     ⟨t, ht, hT t hTt⟩⟩
 
 /-- **`CompleteAtDTB` by a tree satisfying a predicate of the memory.** -/
-def CompleteAtDTBR (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (T : Reader → Tree → Prop) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), n ≤ B ∧ Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
       MemL rd (Lout ++ Lown ++ Lin) →
       RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL Lout) fp n f args rets (T rd)
 
-theorem CompleteAtDTBR.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+theorem CompleteAtDTBR.mono {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     {T T' : Reader → Tree → Prop} {B B' : ℕ} (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd t, T rd t → T' rd t) : CompleteAtDTBR fs cert k f Lin args Out T' B' := fun fp =>
   let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
@@ -102,7 +102,7 @@ theorem CompleteAtDTBR.mono {k : ℕ} {f : String} {Lin : Layout} {args : List E
     ⟨t, ht, hT rd t hT'⟩⟩
 
 /-- **Forgetting the memory**: a predicate holding on every memory. -/
-theorem CompleteAtDTBR.toDTB {k : ℕ} {f : String} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+theorem CompleteAtDTBR.toDTB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     {T : Reader → Tree → Prop} {T' : Tree → Prop} {B : ℕ} (h : CompleteAtDTBR fs cert k f Lin args Out T B)
     (hT : ∀ rd t, T rd t → T' t) : CompleteAtDTB fs cert k f Lin args Out T' B := fun fp =>
   let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
@@ -111,12 +111,12 @@ theorem CompleteAtDTBR.toDTB {k : ℕ} {f : String} {Lin : Layout} {args : List 
     ⟨t, ht, hT rd t hT'⟩⟩
 
 /-- A predicate of the tree alone is one of the memory. -/
-theorem CompleteAtDTB.toR {k : ℕ} {f : String} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+theorem CompleteAtDTB.toR {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     {T : Tree → Prop} {B : ℕ} (h : CompleteAtDTB fs cert k f Lin args Out T B) :
     CompleteAtDTBR fs cert k f Lin args Out (fun _ ↦ T) B := h
 
 /-- **A node's valid trees satisfy the predicate**, from its validity. -/
-theorem CompleteAtDTBR.monoV {k : ℕ} {f : String} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+theorem CompleteAtDTBR.monoV {k : ℕ} {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
     {T T' : Reader → Tree → Prop} {B B' : ℕ} (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd t rets, t.Valid coreProgram rd args rets → T rd t → T' rd t) :
     CompleteAtDTBR fs cert k f Lin args Out T' B' := fun fp =>
@@ -126,14 +126,14 @@ theorem CompleteAtDTBR.monoV {k : ℕ} {f : String} {Lin : Layout} {args : List 
     ⟨t, ht, hT rd t rets ht.2.1 hT'⟩⟩
 
 /-- Uniform's `CompleteAtB` is `CompleteAtDTB` with no predicate. -/
-theorem CompleteAtB.toDTB {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtB.toDTB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {B : ℕ} (h : CompleteAtB fs cert k f Lin args Out B) :
     CompleteAtDTB fs cert k f Lin args Out (fun _ => True) B := fun fp =>
   let ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => (hr rd hl hm).relAtInT⟩
 
 /-- **Strengthening by a property of every valid tree on the memories it runs on.** -/
-theorem CompleteAtDTB.and_valid_on {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtDTB.and_valid_on {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T Q : Tree → Prop} {B : ℕ}
     (h : CompleteAtDTB fs cert k f Lin args Out T B)
     (hQ : ∀ (rd : Reader), LowDef k rd → MemL rd Lin → ∀ (t : Tree) (rets : List E), t.name = f →
@@ -145,7 +145,7 @@ theorem CompleteAtDTB.and_valid_on {k : ℕ} {f : String} {Lin : Layout} {args :
     ⟨t, ⟨hn', hv, hb, hrest⟩, hT, hQ rd hl (Main.memL_append.mp hm).2 t rets hn' hv hb⟩⟩
 
 /-- **The tree within the bound**: a `CompleteAtDTB` tree's words are its size, at most `B`. -/
-theorem CompleteAtDTB.with_total {k : ℕ} {f : String} {Lin : Layout} {args : List E}
+theorem CompleteAtDTB.with_total {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
     (h : CompleteAtDTB fs cert k f Lin args Out T B) :
     CompleteAtDTB fs cert k f Lin args Out (fun t => T t ∧ t.total fs ≤ B) B := fun fp =>
@@ -157,14 +157,14 @@ theorem CompleteAtDTB.with_total {k : ℕ} {f : String} {Lin : Layout} {args : L
 /-! ## Composition -/
 
 /-- The entered callees are complete within their bounds `Bs`, by trees satisfying `Ts`. -/
-def KidsDTB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) :
+def KidsDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
     List Kid → List (Tree → Prop) → List ℕ → Prop
   | k :: ks, Ts, Bs => (k.taken = true → CompleteAtDTB fs cert κ k.f k.Lin k.args k.Out
       (Ts.headD fun _ => True) (Bs.headD 0)) ∧ KidsDTB fs cert κ ks Ts.tail Bs.tail
   | [], _, _ => True
 
 /-- The callees' words: an entered call's bound, another's tail (its phantom). -/
-def kidsBoundL (fs : String → ℕ) : List Kid → List ℕ → ℕ
+def kidsBoundL (fs : FnId → ℕ) : List Kid → List ℕ → ℕ
   | k :: ks, Bs => (if k.taken then Bs.headD 0 else fs (tailKey k.f)) + kidsBoundL fs ks Bs.tail
   | [], _ => 0
 
@@ -241,7 +241,7 @@ theorem kidsFromInT_of_kidsDTB (κ : ℕ) : ∀ (ks : List Kid) (Ts : List (Tree
 
 /-- **A pure function loading the caller's words, within `B`**: `completeAtD_of_relIn`, its size
 the words of a valid tree of it at `args` (or `0` when no memory holds the caller's words). -/
-theorem completeAtDTB_of_relIn {S : List String} (hS : coreProgram.PureIn S) {g : String}
+theorem completeAtDTB_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : FnId}
     (hg : g ∈ S) {κ : ℕ} {Lin : Layout} {args rets : List E} {B : ℕ}
     (hB : ∀ (rd : Reader) (t : Tree) (rets' : List E), t.name = g →
       t.Valid coreProgram rd args rets' → t.BufsOk coreProgram → t.total fs ≤ B)

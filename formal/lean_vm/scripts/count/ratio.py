@@ -6,6 +6,9 @@ For each function `f`, `kr<N>J` lists the core indices of the functions its path
 their calls by index, and `kr<N>A op` the largest `pathMax g op / fs g` over them in thousandths,
 rounded up; the closure and ratio checks are decided in chunks of the indices."""
 import os
+import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import genfiles  # noqa: E402
 
 # A large function's closure check is split into pieces of at most this many callees.
 PIECE = 1000
@@ -44,7 +47,7 @@ it allocates.
 
 WEIGHT = '''/-- **`%s`'s counts within its ratios of its words.** -/
 theorem kr%s_weight (op : Opcode) : ∀ (rd : Reader) (t : Tree) (args rets : List E),
-    t.name = "%s" → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
+    t.name = %d → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       1000 * t.weight (ωArm xmssArmC op) ≤ kr%sA op * t.total fs :=
   fun _ _ _ _ hn hv _ => kr_weight kr%s_closed kr%s_ratio (x := %d) (by decide +kernel) (by decide +kernel)
     ⟨%d, by decide +kernel, by decide +kernel⟩ op hn hv
@@ -135,7 +138,7 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
                 for q, (a, n, L) in enumerate(pcs):
                     pn = '%sP%d' % (nm, q)
                     chks.append(pn)
-                    open(os.path.join(D, pn + '.lean'), 'w', encoding='utf-8').write(
+                    genfiles.write(os.path.join(D, pn + '.lean'), 
                         HDR % (pn, 'One piece of a large function\'s closure check.',
                                'public import LeanVM.Guest.Count.%sData\n' % fam, '')
                         + wrap('theorem kr%s_piece%d_%d : krPiece kr%sJ %d %d %d [' % (N, c, q, N, j, a, n),
@@ -150,7 +153,7 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
                 ext = ''.join('public import LeanVM.Guest.Count.%sP%d\n' % (nm, q) for q in range(len(pcs)))
             for pn, body in parts:
                 chks.append(pn)
-                open(os.path.join(D, pn + '.lean'), 'w', encoding='utf-8').write(
+                genfiles.write(os.path.join(D, pn + '.lean'), 
                     HDR % (pn, 'The closure and ratio checks of one chunk of a ratio subtree.',
                            'public import LeanVM.Guest.Count.%sData\n' % fam + (ext if pn.endswith('C') else ''), '')
                     + body + 'end\nend LeanVM.Guest.Count\n')
@@ -160,13 +163,13 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
             return acc
         fin.append('theorem kr%s_closed : (kr%sJ).all (krClosedAt kr%sJ kr%sC) = true :=\n  %s\n' % (N, N, N, N, comb('closed')))
         fin.append('theorem kr%s_ratio : (kr%sJ).all (krRatioAt kr%sA) = true :=\n  %s\n' % (N, N, N, comb('ratio')))
-        fin.append(WEIGHT % (r, N, r, N, N, N, g.xj, g.by[r]))
+        fin.append(WEIGHT % (r, N, g.fid(r), N, N, N, g.xj, g.by[r]))
         print('ratio %s: %d functions, %d chunks, A = %s' % (r, len(J), len(chunks), A))
-    open(os.path.join(D, fam + 'Data.lean'), 'w', encoding='utf-8').write(
+    genfiles.write(os.path.join(D, fam + 'Data.lean'), 
         HDR % (fam + 'Data', 'The subtrees of the ratio bounds: their functions by index, their calls, their ratios.',
                'public import LeanVM.Guest.Count.%s\n' % ('RatioSplit' if two else 'RatioBase'), '') + '\n'.join(data) + '\nend\nend LeanVM.Guest.Count\n')
     names = ', '.join('`%s`' % r for _, r in roots)
-    open(os.path.join(D, fam + '.lean'), 'w', encoding='utf-8').write(
+    genfiles.write(os.path.join(D, fam + '.lean'), 
         HDR % (fam, 'The instruction counts of %s\n  within ratios of their words, per opcode.' % names,
                ''.join('public import LeanVM.Guest.Count.%s\n' % n for n in chks), DOC)
         + '\n'.join(fin) + '\nend\nend LeanVM.Guest.Count\n')

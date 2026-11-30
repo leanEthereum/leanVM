@@ -13,6 +13,7 @@ public import LeanVM.Guest.Memory.UniformF
 public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # A layer's placement facts
@@ -34,7 +35,7 @@ open LeanVM.Guest.Memory
 
 /-- The body but its return. -/
 def layerPre (first : ℕ) : List Stmt :=
-  secA1 first ++ (secA2 first ++ (rmfeBlockT (layOff first) ++ (hornerS first ++
+  secA1 first ⧺ (secA2 first ++ (rmfeBlockT (layOff first) ++ (hornerS first ++
     (packSetupT (layOff first) first ++ (lastT (layOff first) ++ (localS (layOff first) ++
       (tReadsT (layOff first) ++ (eqfS (layOff first) ++ (weightT first (layOff first) ++
         tailPre (layOff first) (tW first) (tV first))))))))))
@@ -57,7 +58,7 @@ theorem gcInline_mem_layerT {first : ℕ} (hf : first < 2) :
   unfold layerT
   simp only [List.mem_append, h', true_or, or_true]
 
-theorem layerT_pre (first : ℕ) : layerT first = layerPre first ++ [.ret (layerVs first)] := by
+theorem layerT_pre (first : ℕ) : layerT first = layerPre first ⧺ [.ret (layerVs first)] := by
   rw [layerT_sections, tailT_split]
   simp only [layerPre, layerVs, List.append_assoc]
 
@@ -92,7 +93,7 @@ def grindPtrs (first : ℕ) : List V :=
     (List.range (gcW 3)).map fun i ↦ .n (layOff first + 544 + gcW 3 + 9 * (i + 1) + 4)
 
 /-- The calls of the body: the eight-round loop and the remainder loop. -/
-def layerCalls (first : ℕ) : List (Option V × String × List V × List V) :=
+def layerCalls (first : ℕ) : List (Option V × FnId × List V × List V) :=
   [ (some (.n (layOff first + 787)), packLoopName first,
       [.n (layOff first + 788), .n (valf% «keccak_layer» "step_g"), .n (layOff first + 783), .n (layOff first + 781),
         .n (layOff first + 782), .n (valf% «keccak_layer» "tabs")], []),

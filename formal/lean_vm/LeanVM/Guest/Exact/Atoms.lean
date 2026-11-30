@@ -40,17 +40,22 @@ namespace LeanVM.Guest.Core
 
 @[expose] public section
 
+-- Structural recursion, one function per type of the nest, as `Stmt.blockNextOk`'s.
 mutual
+/-- Every atom of the statement satisfies `p`, in the blocks nested in it too. -/
+def Stmt.atomOk (p : Atom → Bool) : Stmt → Bool
+  | .atom a => p a
+  | .ite _ z n => Stmt.atomsAll p z && Stmt.atomsAll p n
+  | .match_ _ arms => Stmt.armsAtomsAll p arms
+  | .call .. => true
+  | .callIf .. => true
+  | .dispatch .. => true
+  | .ret _ => true
+
 /-- **Every atom of the block satisfies `p`**, in the blocks nested in it too. -/
 def Stmt.atomsAll (p : Atom → Bool) : List Stmt → Bool
   | [] => true
-  | .atom a :: rest => p a && Stmt.atomsAll p rest
-  | .ite _ z n :: rest => (Stmt.atomsAll p z && Stmt.atomsAll p n) && Stmt.atomsAll p rest
-  | .match_ _ arms :: rest => Stmt.armsAtomsAll p arms && Stmt.atomsAll p rest
-  | .call .. :: rest => Stmt.atomsAll p rest
-  | .callIf .. :: rest => Stmt.atomsAll p rest
-  | .dispatch .. :: rest => Stmt.atomsAll p rest
-  | .ret _ :: rest => Stmt.atomsAll p rest
+  | s :: rest => Stmt.atomOk p s && Stmt.atomsAll p rest
 
 /-- `Stmt.atomsAll` of every arm. -/
 def Stmt.armsAtomsAll (p : Atom → Bool) : List (List Stmt) → Bool
@@ -63,9 +68,7 @@ variable {p : Atom → Bool} {q : Atom → Atom → Bool}
 theorem Stmt.atomsAll_append : ∀ (l l' : List Stmt),
     Stmt.atomsAll p (l ++ l') = (Stmt.atomsAll p l && Stmt.atomsAll p l')
   | [], _ => by simp [Stmt.atomsAll]
-  | .atom _ :: l, l' | .ite .. :: l, l' | .match_ .. :: l, l' | .call .. :: l, l' | .callIf .. :: l, l'
-  | .dispatch .. :: l, l' | .ret _ :: l, l' => by
-      simp only [List.cons_append, Stmt.atomsAll, Stmt.atomsAll_append l l', Bool.and_assoc]
+  | _ :: l, l' => by simp only [List.cons_append, Stmt.atomsAll, Stmt.atomsAll_append l l', Bool.and_assoc]
 
 mutual
 /-- **A block none of whose atoms satisfies `p` passes `Stmt.blockNextOk p q`.** -/
@@ -73,26 +76,21 @@ theorem blockNextOk_of_atomsAll : ∀ (ss : List Stmt), Stmt.atomsAll (fun a => 
     Stmt.blockNextOk p q ss = true
   | [], _ => by rw [Stmt.blockNextOk]
   | .atom a :: rest, h => by
-      rw [Stmt.atomsAll, Bool.and_eq_true] at h
+      rw [Stmt.atomsAll, Stmt.atomOk, Bool.and_eq_true] at h
       have hp : p a = false := by simpa using h.1
       have hh : Stmt.headOk p q a rest = true := by
         unfold Stmt.headOk; split <;> simp [hp]
-      rw [Stmt.blockNextOk, hh, blockNextOk_of_atomsAll rest h.2]; rfl
+      rw [Stmt.blockNextOk, Stmt.nextOk, hh, blockNextOk_of_atomsAll rest h.2]; rfl
   | .ite _ z n :: rest, h => by
-      simp only [Stmt.atomsAll, Bool.and_eq_true] at h
-      rw [Stmt.blockNextOk, blockNextOk_of_atomsAll z h.1.1, blockNextOk_of_atomsAll n h.1.2,
+      simp only [Stmt.atomsAll, Stmt.atomOk, Bool.and_eq_true] at h
+      rw [Stmt.blockNextOk, Stmt.nextOk, blockNextOk_of_atomsAll z h.1.1, blockNextOk_of_atomsAll n h.1.2,
         blockNextOk_of_atomsAll rest h.2]; rfl
   | .match_ _ arms :: rest, h => by
-      simp only [Stmt.atomsAll, Bool.and_eq_true] at h
-      rw [Stmt.blockNextOk, armsNextOk_of_atomsAll arms h.1, blockNextOk_of_atomsAll rest h.2]; rfl
-  | .call .. :: rest, h => by
-      rw [Stmt.atomsAll] at h; rw [Stmt.blockNextOk]; exact blockNextOk_of_atomsAll rest h
-  | .callIf .. :: rest, h => by
-      rw [Stmt.atomsAll] at h; rw [Stmt.blockNextOk]; exact blockNextOk_of_atomsAll rest h
-  | .dispatch .. :: rest, h => by
-      rw [Stmt.atomsAll] at h; rw [Stmt.blockNextOk]; exact blockNextOk_of_atomsAll rest h
-  | .ret _ :: rest, h => by
-      rw [Stmt.atomsAll] at h; rw [Stmt.blockNextOk]; exact blockNextOk_of_atomsAll rest h
+      simp only [Stmt.atomsAll, Stmt.atomOk, Bool.and_eq_true] at h
+      rw [Stmt.blockNextOk, Stmt.nextOk, armsNextOk_of_atomsAll arms h.1, blockNextOk_of_atomsAll rest h.2]; rfl
+  | .call .. :: rest, h | .callIf .. :: rest, h | .dispatch .. :: rest, h | .ret _ :: rest, h => by
+      rw [Stmt.atomsAll, Stmt.atomOk, Bool.true_and] at h
+      rw [Stmt.blockNextOk, Stmt.nextOk, Bool.true_and]; exact blockNextOk_of_atomsAll rest h
 
 /-- `blockNextOk_of_atomsAll` for arms. -/
 theorem armsNextOk_of_atomsAll : ∀ (as : List (List Stmt)), Stmt.armsAtomsAll (fun a => !p a) as = true →

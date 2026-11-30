@@ -35,7 +35,7 @@ open LeanVM.Prover.Exec
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 /-- **An honest frame's path, its events holding on the reference memory.** -/
 theorem TopAt.events (t : TopAt A r K i e j) (hr : r.Ok) : ∃ vs, walk e.σ (coreOf j).body = .ret (e.pre ++ e.es) vs ∧
@@ -99,17 +99,17 @@ theorem TopAt.ctr (t : TopAt A r K i e j) (hr : r.Ok) (hl : (coreOf j).loop = tr
 end
 
 /-- **A value nonzero at every honest instance of a function** (B1's). -/
-def NzVal (f : String) (v : V) : Prop :=
+def NzVal (f : FnId) (v : V) : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node f σ bufs kids → σ v ≠ 0
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
+variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 /-- **A nonzero divisor at a parameter at an honest frame**: the loop counter, a power of `g`, or a
 parameter `NzVal` gives. -/
-theorem nzPar_top (t : TopAt A r K i e j) (hr : r.Ok) {nzs : List (String × V)} (hnz : ∀ p ∈ nzs, NzVal p.1 p.2)
+theorem nzPar_top (t : TopAt A r K i e j) (hr : r.Ok) {nzs : List (FnId × V)} (hnz : ∀ p ∈ nzs, NzVal p.1 p.2)
     {o : ℕ} (h : Res.nzB nzs j o = true) : RRes (refMem r.img) e.I.fp (.nz o) := by
   simp only [Res.nzB, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq] at h
   obtain ⟨⟨h2, hlt⟩, ⟨v, hv, rfl, hv'⟩ | ⟨⟨f, v⟩, hp, ⟨hf, rfl⟩, ht⟩⟩ := h

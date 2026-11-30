@@ -79,7 +79,7 @@ theorem ccl_wits (k : ℕ) (hk : k < 17) : (cclAtoms k).flatMap atomWit =
   of_decide_eq_true (ccl_wits_all k hk)
 
 /-- **A frame loop of child claims, its frames, with their pops**: frame `q` popping its claims' indices. -/
-theorem anyLoop_blocksP {j : ℕ} {f : String} {m o0 p0 mk st0 nb : ℕ}
+theorem anyLoop_blocksP {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     (hok : anyOk (coreProgram.getD j default) f m o0 p0 mk st0 = true)
     (hhd : anycHead (coreProgram.getD j default) f = true)
     (hedge : anycEdge (coreProgram.getD j default) m o0 p0 mk st0 = true)
@@ -138,7 +138,7 @@ theorem anyLoop_blocksP {j : ℕ} {f : String} {m o0 p0 mk st0 nb : ℕ}
     simp only [Function.comp_apply, List.map_cons, List.map_nil, w_slot]
 
 /-- **A frame loop of child claims is complete, placed, within its frames, popping its claims' indices.** -/
-theorem anyLoop_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ) {j : ℕ} {f : String}
+theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {j : ℕ} {f : FnId}
     {m o0 p0 mk st0 nb : ℕ} (hf : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : anyOk (coreProgram.getD j default) f m o0 p0 mk st0 = true)
     (hhd : anycHead (coreProgram.getD j default) f = true)
@@ -177,7 +177,7 @@ theorem anyLoop_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ)
 
 /-- **`child_claim_list_last__L{k}` is complete, placed, within its frame**: the state at
 `sp = g^sP`, the records' marks at `region · g^(os j)` and their cells among the caller's words. -/
-theorem ccl_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ) {k : ℕ} (hk : k < 17) {κ : ℕ}
+theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : ℕ} (hk : k < 17) {κ : ℕ}
     {Lin : Main.Layout} {sp entries region marks last : E} {sP eP rg L n : ℕ}
     {pre : List UInt8} {os : ℕ → ℕ} {cells : List E}
     (hsp : sp = gen ^ sP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
@@ -187,11 +187,11 @@ theorem ccl_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ) {k 
       RecMem rd region (gen ^ L) entries marks k os cells)
     (hR1 : ∀ o < 13, RegionL Lin (sP + o)) (hR2 : ∀ j < k, RegionL Lin (rg + os j))
     (hR3 : ∀ j < k, ∀ c < 4, RegionL Lin (eP + 4 * os j + c)) :
-    CompleteAtDTBR fs cert κ (cclNames.getD k "") Lin [sp, entries, region, marks, last]
+    CompleteAtDTBR fs cert κ (cclNames.getD k 0) Lin [sp, entries, region, marks, last]
       (Returns (digestCells (keccak256 (pre ++ cellsBytes cells))))
-      (fun rd t => t.pops coreProgram rd = idxPops os 0 k) (fs (cclNames.getD k "")) := by
+      (fun rd t => t.pops coreProgram rd = idxPops os 0 k) (fs (cclNames.getD k 0)) := by
   intro fp
-  refine ⟨fs (cclNames.getD k ""), [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq,
+  refine ⟨fs (cclNames.getD k 0), [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq,
     B1.disj_nil, fun rd hlow hm => ?_⟩
   simp only [List.append_nil, List.nil_append] at hm
   obtain ⟨hS, hrec⟩ := hmem rd hm

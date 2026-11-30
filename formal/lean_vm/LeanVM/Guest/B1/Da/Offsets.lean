@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Da.Help
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_column_offsets»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop0»
@@ -17,6 +18,7 @@ import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop3»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop4»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop5»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop6»
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # `da_column_offsets`
@@ -75,11 +77,11 @@ def offC (b j : ℕ) : ℕ := (wK j (2 ^ (7 + b))).toBitVec.toNat
 def offN (b : ℕ) : ℕ := [2, 4, 16, 256, 65536, 4294967296, 27].getD b 0
 
 /-- The name of bit `b`'s loop. -/
-def offLoopName (b : ℕ) : String :=
-  [name% «da_column_offsets_loop0», name% «da_column_offsets_loop1»,
-      name% «da_column_offsets_loop2», name% «da_column_offsets_loop3»,
-      name% «da_column_offsets_loop4», name% «da_column_offsets_loop5»,
-      name% «da_column_offsets_loop6»].getD b ""
+def offLoopName (b : ℕ) : FnId :=
+  [fn_idx% «da_column_offsets_loop0», fn_idx% «da_column_offsets_loop1»,
+      fn_idx% «da_column_offsets_loop2», fn_idx% «da_column_offsets_loop3»,
+      fn_idx% «da_column_offsets_loop4», fn_idx% «da_column_offsets_loop5»,
+      fn_idx% «da_column_offsets_loop6»].getD b 0
 
 /-- The zero at `offsets[j]`. -/
 def offZeroA (j : ℕ) : List Atom := [.const (.n (2 + j)) (word 0 0), .load (.n (2 + j)) (.n (val% «da_column_offsets» "offsets")) j]
@@ -92,7 +94,7 @@ def offStepA (b j : ℕ) : List Atom :=
 
 /-- Bit `b`'s statements: its run `steps`, its loop's guard and call. -/
 def offBlockS (b : ℕ) : List Stmt :=
-  (.atom (.hint (.alloc (.n (offB b)) 7)) :: ((List.range 7).flatMap (offStepA b)).map .atom) ++
+  (.atom (.hint (.alloc (.n (offB b)) 7)) :: ((List.range 7).flatMap (offStepA b)).map .atom) ⧺
     [.atom (.const (.n (offB b + 22)) (word 1 0)), .atom (.const (.n (offB b + 23)) (word (offN b) 0)),
       .atom (.add (.n (offB b + 24)) (.n (offB b + 22)) (.n (offB b + 23))),
       .atom (.const (.n (offB b + 25)) (word 1 0)), .atom (.const (.n (offB b + 26)) (word (offN b) 0)),
@@ -100,12 +102,12 @@ def offBlockS (b : ℕ) : List Stmt :=
 
 /-- **`da_column_offsets`' block** (its body but the final `ret`). -/
 def offP : List Stmt :=
-  (.atom (.hint (.alloc (.n (val% «da_column_offsets» "offsets")) 896)) :: ((List.range 7).flatMap offZeroA).map .atom) ++
-    (List.range 7).flatMap offBlockS ++ [.atom (.copy (.n (val% «da_column_offsets» "s3#0")) (.n (val% «da_column_offsets» "offsets")))]
+  (.atom (.hint (.alloc (.n (val% «da_column_offsets» "offsets")) 896)) :: ((List.range 7).flatMap offZeroA).map .atom) ⧺
+    (List.range 7).flatMap offBlockS ⧺ [.atom (.copy (.n (val% «da_column_offsets» "s3#0")) (.n (val% «da_column_offsets» "offsets")))]
 
 /-- **`da_column_offsets`' body, checked.** -/
 def offOk (fn : Fn) : Bool :=
-  decide (fn.params = [.n (val% «da_column_offsets» "zs")]) && stmtsEqb fn.body (offP ++ [.ret [.n (val% «da_column_offsets» "s3#0")]]) && offP.all Stmt.flat &&
+  decide (fn.params = [.n (val% «da_column_offsets» "zs")]) && stmtsEqb fn.body (offP ⧺ [.ret [.n (val% «da_column_offsets» "s3#0")]]) && offP.all Stmt.flat &&
     (List.range 7).all fun b ↦ decide (K.ofBits (offN b) = addressOfIndex (2 ^ b))
 
 /-- Bit `b`'s loop block: `offsets·x^7`, then `dst[j] = src[j] + steps[j]` at `7·2^b` further. -/
@@ -133,7 +135,7 @@ theorem atom_mem_holds {C : CallRel} {P : List Stmt} {kret : List E → Prop}
 `j`'s plus `steps[j]`. -/
 theorem off_loop_step {b : ℕ} (hok : offLoopOk (coreProgram.getD (idx% «da_column_offsets_loop0» +
     b) default) b = true)
-    (hidx : coreProgram.indexOf? (offLoopName b) = some (idx% «da_column_offsets_loop0» + b)) {x :
+    (hidx : coreProgram.find? (offLoopName b) = some (coreProgram.getD (idx% «da_column_offsets_loop0» + b) default)) {x :
         E} {ps : List E}
     (h : coreProgram.Rel rd (offLoopName b) (x :: ps) []) :
     (∀ N off st, ps = [N, off, st] → ∀ j < 7, ∃ a s, LoadHolds rd (off * x ^ 7) j a ∧
@@ -142,7 +144,7 @@ theorem off_loop_step {b : ℕ} (hok : offLoopOk (coreProgram.getD (idx% «da_co
   simp only [offLoopOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨hshape, hlen⟩, hat0⟩ := hok
   obtain ⟨σ, hx, hps, hall, hnext⟩ :=
-    loop_stepF (find_of_idx hidx) hshape h
+    loop_stepF hidx hshape h
   refine ⟨fun N off st hN j hj ↦ ?_, hnext⟩
   have hat := atoms_of_flat hall
   rw [atomsEqb_sound hat0] at hat
@@ -196,8 +198,8 @@ theorem offC_word (b j : ℕ) : word (offC b j) 0 = ofK (wK j (2 ^ (7 + b))) := 
 theorem da_column_offsets_val {fn : Fn} (hok : offOk fn = true)
     (hloop : ∀ b < 7, offLoopOk (coreProgram.getD (idx% «da_column_offsets_loop0» + b) default) b =
         true)
-    (hidx : ∀ b < 7, coreProgram.indexOf? (offLoopName b) = some (idx% «da_column_offsets_loop0» +
-        b))
+    (hidx : ∀ b < 7, coreProgram.find? (offLoopName b) =
+      some (coreProgram.getD (idx% «da_column_offsets_loop0» + b) default))
     {args rets : List E} (hpar : fn.params.map σ = args)
     (hb : Stmt.HoldsList (coreProgram.Rel rd) rd σ fn.body False (fun rs ↦ rs = rets)) :
     MeaningDaColumnOffsets rd args rets := by

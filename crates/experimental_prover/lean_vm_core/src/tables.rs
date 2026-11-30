@@ -256,7 +256,8 @@ impl<'a> FillCtx<'a> {
         // A run of rows is gathered column by column, then streamed out: the
         // stack is read by a later pass, so its lines need not be fetched.
         parallel::for_each_chunk(n.div_ceil(RUN), |first, end| {
-            let stream = primitives::stream::Stream::new();
+            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+            let stream = unsafe { primitives::stream::Stream::new() };
             for b in first..end {
                 let start = b * RUN;
                 let len = RUN.min(n - start);

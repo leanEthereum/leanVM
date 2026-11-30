@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Digest.ChildListAtP
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The walk by hinted indices, placed with its pops
@@ -48,14 +49,14 @@ noncomputable def anyPss (o : ℕ → ℕ) (a b r : ℕ) : List (List Pop) :=
 /-- **`child_claim_list_any` is complete, placed, by a tree of honest shape, within its bound**:
 `n < 136 · 2^20` honest records among the caller's words, its chain buffer after its frame
 holding the states after each frame; it returns their cells' digest. -/
-theorem child_claim_list_any_completeAtTBP (fs : String → ℕ) (cert : String → V → ℕ) {κ : ℕ} (hκ : 20 ≤ κ)
+theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 20 ≤ κ)
     {Lin : Main.Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hn : n < claimBig * bigFramesCap) (hl : cells.length = 4 * n)
     (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ)
     (hrec : ∀ rd, MemL rd Lin → RecMem rd (gen ^ rg) (gen ^ L) (gen ^ eP) base n o cells)
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
     (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) :
-    CompleteAtDTBR fs cert κ "child_claim_list_any" Lin
+    CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_any» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
       (Returns (digestCells (keccak256 (cellsBytes cells))))
       (fun rd t => anyHonest n t ∧ t.pops coreProgram rd = idxPops o 0 n) (anyB fs n) := by
@@ -68,7 +69,7 @@ theorem child_claim_list_any_completeAtTBP (fs : String → ℕ) (cert : String 
   have ha20 : a < 1048576 := by omega
   have hb8 : b < 8 := by omega
   have hr17 : r < 17 := Nat.mod_lt _ (by norm_num)
-  set b0 := fp + fs "child_claim_list_any" with hb0
+  set b0 := fp + fs fn_idx% «child_claim_list_any» with hb0
   set chain : E := gen ^ b0 with hchain
   set Own : Main.Layout := [(b0, chainCells cells a b)] with hOwn
   set D := keccak256 (cellsBytes cells) with hD
@@ -86,21 +87,21 @@ theorem child_claim_list_any_completeAtTBP (fs : String → ℕ) (cert : String 
       (by rw [length_chainCells]; exact hk))
   -- the callees
   let ks : List Kid :=
-    [⟨name% «child_claim_list_any_loop0», decide (a ≠ 0), [1, gen ^ a, chain, gen ^ eP, gen ^ rg,
+    [⟨fn_idx% «child_claim_list_any_loop0», decide (a ≠ 0), [1, gen ^ a, chain, gen ^ eP, gen ^ rg,
         base, last], Lin ++ Own,
         Returns []⟩,
-      ⟨name% «child_claim_list_any_loop1», decide (b ≠ 0), [1, gen ^ b, chain * gen ^ (13 * a),
+      ⟨fn_idx% «child_claim_list_any_loop1», decide (b ≠ 0), [1, gen ^ b, chain * gen ^ (13 * a),
           gen ^ eP, gen ^ rg,
         base * gen ^ (136 * a), last], Lin ++ Own, Returns []⟩,
       ⟨cclNames[r]!, true, [chain * gen ^ (13 * (a + b)), gen ^ eP, gen ^ rg,
         base * gen ^ (136 * a + 17 * b), last], Lin ++ Own, Returns (digestCells D)⟩]
   have hokB : KidsDTBR fs cert κ ks (fun rd => gapTs rd (anyPss o a b r))
-      [a * fs name% «child_claim_list_any_loop0» + fs (tailKey name% «child_claim_list_any_loop0»), b * fs
-          name% «child_claim_list_any_loop1» + fs (tailKey name% «child_claim_list_any_loop1»), fs (cclNames.getD r "")] := by
+      [a * fs fn_idx% «child_claim_list_any_loop0» + fs (tailKey fn_idx% «child_claim_list_any_loop0»), b * fs
+          fn_idx% «child_claim_list_any_loop1» + fs (tailKey fn_idx% «child_claim_list_any_loop1»), fs (cclNames.getD r 0)] := by
     refine ⟨fun ht => ?_, fun ht => ?_, fun _ => ?_, trivial⟩
     · simp only [decide_eq_true_eq] at ht
       refine anyLoop_completeAtBP (hwit := any136_wits) fs cert (j := idx% «child_claim_list_any_loop0»)
-        (find_of_idx any136_idx) any136_ok any136c_head
+        (any136_idx) any136_ok any136c_head
         any136c_edge any136c_recs any136_nb any136_unplaced (by norm_num)
         (chP := b0) (n0 := 0) (pre0 := []) (o := o) (cells := cells) rfl rfl rfl (by simp)
         (by rw [hl]; omega) hlast hL33 hLκ (by omega) (by omega)
@@ -115,7 +116,7 @@ theorem child_claim_list_any_completeAtTBP (fs : String → ℕ) (cert : String 
       · rw [Nat.add_assoc]; exact hOR _ (by omega)
     · simp only [decide_eq_true_eq] at ht
       refine anyLoop_completeAtBP (hwit := any17_wits) fs cert (j := idx% «child_claim_list_any_loop1»)
-        (find_of_idx any17_idx) any17_ok any17c_parts.1
+        (any17_idx) any17_ok any17c_parts.1
         any17c_parts.2.1 any17c_parts.2.2 any17_nb any17_unplaced
         (by norm_num) (chP := b0 + 13 * a) (n0 := 64 * a)
         (pre0 := cellsBytes (cells.take (544 * a))) (o := fun i => o (136 * a + i))
@@ -160,8 +161,8 @@ theorem child_claim_list_any_completeAtTBP (fs : String → ℕ) (cert : String 
       rwa [← cellsBytes_append, List.take_append_drop] at this
   obtain ⟨Nk, Lk, outs, hNk, hoo, hW, hD, -, hKids⟩ :=
     kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) κ ks (fun rd => gapTs rd (anyPss o a b r))
-      [a * fs name% «child_claim_list_any_loop0» + fs (tailKey name% «child_claim_list_any_loop0»), b * fs
-          name% «child_claim_list_any_loop1» + fs (tailKey name% «child_claim_list_any_loop1»), fs (cclNames.getD r "")] hokB
+      [a * fs fn_idx% «child_claim_list_any_loop0» + fs (tailKey fn_idx% «child_claim_list_any_loop0»), b * fs
+          fn_idx% «child_claim_list_any_loop1» + fs (tailKey fn_idx% «child_claim_list_any_loop1»), fs (cclNames.getD r 0)] hokB
       (b0 + 13 * (a + b + 1))
   have hl0 : outs.length = 3 := hoo.length
   obtain ⟨o1, t1, rfl, hl1⟩ := exists_of_length_succ hl0
@@ -169,7 +170,7 @@ theorem child_claim_list_any_completeAtTBP (fs : String → ℕ) (cert : String 
   obtain ⟨o3, t3, rfl, hl3⟩ := exists_of_length_succ hl2
   obtain rfl := List.eq_nil_of_length_eq_zero hl3
   obtain ⟨h1, h2, h3, -⟩ := hoo
-  refine ⟨fs "child_claim_list_any" + 13 * (a + b + 1) + Nk, Own ++ Lk, _, [], ?_, ⟨rfl, rfl⟩, ?_,
+  refine ⟨fs fn_idx% «child_claim_list_any» + 13 * (a + b + 1) + Nk, Own ++ Lk, _, [], ?_, ⟨rfl, rfl⟩, ?_,
     by rw [List.nil_append]; exact disj_append hDo hD hWo hW le_rfl, fun rd hlow hm => ?_⟩
   · have hb := hNk
     simp only [kidsBoundL, ks, List.headD_cons, List.tail_cons, ↓reduceIte, decide_eq_true_eq] at hb
@@ -243,17 +244,17 @@ theorem child_claim_list_any_completeAtTBP (fs : String → ℕ) (cert : String 
     rw [hV.v32]; exact decide_eq_decide.mpr (one_add_gen_ne (by omega))
   have h50 : decide (σ (.n (val% «child_claim_list_any» "s6#1")) ≠ 0) = decide (b ≠ 0) := by
     rw [hV.v50]; exact decide_eq_decide.mpr (one_add_gen_ne (by omega))
-  have hcalls : calls es = [⟨name% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
+  have hcalls : calls es = [⟨fn_idx% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"), .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
       .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g")], [],
         decide (a ≠ 0)⟩,
-      ⟨name% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g")], [],
+      ⟨fn_idx% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"), .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g")], [],
           decide (b ≠ 0)⟩,
       ⟨cclNames[r]!, [.n (val% «child_claim_list_any» "last"), .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "d0~6"), .n (val% «child_claim_list_any» "last_g")], [.n (val% «child_claim_list_any» "d0"), .n (val% «child_claim_list_any» "d1")], true⟩] := by
     rw [hes, es3_calls, hpc, hqc, anyP1_calls, hpostA.2.2.1]
     simp only [List.map_cons, List.map_nil, Main.mkCall, h32, h50, List.cons_append,
       List.nil_append]
   have hown : ∀ i, b0 ≤ i → i < b0 + 13 * (a + b + 1) →
-      ownData cert fp (fp + fs "child_claim_list_any") "child_claim_list_any"
+      ownData cert fp (fp + fs fn_idx% «child_claim_list_any») fn_idx% «child_claim_list_any»
         [13 * (a + b + 1)] es i :=
     fun i h1 h2 => Or.inl ⟨(13 * (a + b + 1), b0), List.Mem.head _, h1, h2⟩
   have h := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)

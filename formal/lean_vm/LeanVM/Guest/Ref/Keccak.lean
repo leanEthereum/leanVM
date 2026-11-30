@@ -50,11 +50,36 @@ def addCell (a P : Tm X) : Tm X :=
   | .const w => bif eEqb w 0 then a else .add a P
   | _ => .add a P
 
-/-- Block `b`'s thirteen read cells over the padded cells `P`, the state before it named `st b`. -/
+/-- Block `b`'s thirteen read cells over the padded cells `P`, the state before it named `st b`
+(`spongeIn_eq`, cell by cell): the first block's are the first nine padded cells and zeros, which
+the kernel reads off `P` at once. -/
 def spongeIn (st : Nat → Nat → Tm X) (P : List (Tm X)) (b : Nat) : List (Tm X) :=
-  (List.range 13).map fun c =>
-    if b = 0 then (if c < 9 then P.getD c (.const 0) else .const 0)
-    else if c < 9 then addCell (st b c) (P.getD (17 * b / 2 + c) (.const 0)) else st b c
+  Bool.rec
+    ((List.range 13).map fun c =>
+      if c < 9 then addCell (st b c) (P.getD (17 * b / 2 + c) (.const 0)) else st b c)
+    ((P ++ List.replicate 9 (Tm.const 0)).take 9 ++ List.replicate 4 (Tm.const 0))
+    (Nat.beq b 0)
+
+theorem spongeIn_eq (st : Nat → Nat → Tm X) (P : List (Tm X)) (b : Nat) :
+    spongeIn st P b = (List.range 13).map fun c =>
+      if b = 0 then (if c < 9 then P.getD c (.const 0) else .const 0)
+      else if c < 9 then addCell (st b c) (P.getD (17 * b / 2 + c) (.const 0)) else st b c := by
+  cases b with
+  | succ b => simp [spongeIn]; rfl
+  | zero =>
+    refine List.ext_getElem (by simp [spongeIn]) fun i h1 h2 => ?_
+    simp only [List.length_map, List.length_range] at h2
+    simp only [spongeIn, Nat.beq_refl, List.getElem_map, List.getElem_range, ite_true,
+      List.getD_eq_getElem?_getD]
+    by_cases h9 : i < 9
+    · simp only [h9, ite_true]
+      rw [List.getElem_append_left (by simp; omega), List.getElem_take]
+      by_cases hP : i < P.length
+      · rw [List.getElem_append_left hP, List.getElem?_eq_getElem hP, Option.getD_some]
+      · rw [List.getElem_append_right (by omega), List.getElem_replicate,
+          List.getElem?_eq_none (by omega), Option.getD_none]
+    · simp only [h9, ite_false]
+      rw [List.getElem_append_right (by simp; omega), List.getElem_replicate]
 
 /-- **`keccak_cells(msg, out)`**, `msg` of `m` cells: one `KECCAK` a block, the last into `out`.
 The padding is a function of `m` alone, so the kernel evaluates it once per length. -/
@@ -126,12 +151,12 @@ private theorem cells13_spongeIn {ρ : X → E} {st : Nat → Nat → Tm X} {P :
     {S : Fin 13 → E} (hS : b = 0 ∧ S = 0 ∨ b ≠ 0 ∧ ∀ c : Fin 13, (st b c).eval ρ = S c) :
     cells13 ((spongeIn st P b).map (Tm.eval ρ)) = blockIn (P.map (Tm.eval ρ)) b S := by
   funext c
-  simp only [cells13, spongeIn, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
+  simp only [cells13, spongeIn_eq, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range c.isLt, Option.map_some, Option.getD_some, Function.comp_apply, blockIn]
   rcases hS with ⟨rfl, rfl⟩ | ⟨hb, hS⟩ <;> split_ifs <;> simp_all [eval_getD, eval_addCell, Tm.eval]
 
 private theorem length_spongeIn (st : Nat → Nat → Tm X) (P : List (Tm X)) (b : Nat) :
-    (spongeIn st P b).length = 13 := by simp [spongeIn]
+    (spongeIn st P b).length = 13 := by simp [spongeIn_eq]
 
 private theorem cells13_map_range {ρ : X → E} (t : Nat → Tm X) (c : Fin 13) :
     cells13 (((List.range 13).map t).map (Tm.eval ρ)) c = (t c).eval ρ := by

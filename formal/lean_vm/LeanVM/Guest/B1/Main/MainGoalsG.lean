@@ -38,7 +38,7 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-! ## Bounds -/
 
@@ -70,7 +70,7 @@ theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
 
 /-! ## The raw leanXMSS signatures -/
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
 
 section
 variable {fs fp}

@@ -2,7 +2,7 @@
 
 ## How a release happens
 
-1. Commits have conventional-commit titles (`feat:`, `fix:`, `chore:`, ...). Every commit counts toward the bindings' version but one touching only `.github/`, `bench/`, `doc/` or `formal/`. `!` marks an API break; a `PROTOCOL_VERSION` bump is titled `feat(protocol):`.
+1. Commits have conventional-commit titles (`feat:`, `fix:`, `chore:`, ...). Every commit counts toward the bindings' version but one touching only `.github/`, `bench/`, `doc/` or `formal/`. `!` marks a break of a public API or a stored format, and a `PROTOCOL_VERSION` bump is titled `feat(protocol):`. Before 1.0 both move the minor version (0.19 to 0.20); a `fix:` moves the patch.
 2. On `main`, release-please keeps a release pull request open. It bumps the version in `bindings/Cargo.toml` and in every file `release-please-config.json` lists (in READMEs, inside `x-release-please` blocks), and writes `bindings/CHANGELOG.md`.
 3. Merging it tags `bindings-vX.Y.Z`, and `bindings-release.yml` runs on the tag and publishes every package below.
 
@@ -12,6 +12,8 @@
 ## PyPI
 
 `py-lean-pq`, by trusted publishing (`publish` job). One-time: on pypi.org, give the project a trusted publisher with repository `leanEthereum/leanVM`, workflow `bindings-release.yml`, environment `pypi`.
+
+For locally distributed wheels and sdists, copy `LICENSE-APACHE` and `LICENSE-MIT` from the repository root to `bindings/python/` before running maturin, as the release workflow does.
 
 ## npm
 
@@ -24,6 +26,7 @@ To check the packaging locally after `npm run build` in `bindings/node` (CI does
 ```sh
 pack=$(mktemp -d)
 cp lean_pq_node.linux-x64-gnu.node npm/linux-x64-gnu/
+for dir in . npm/linux-x64-gnu; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
 npm pack --ignore-scripts --pack-destination "$pack"
 npm pack --ignore-scripts --pack-destination "$pack" ./npm/linux-x64-gnu
 sh scripts/install-check.sh "$pack/kevaundray-lean-pq-0.0.0-dev.tgz" "$pack/kevaundray-lean-pq-linux-x64-gnu-0.0.0-dev.tgz"

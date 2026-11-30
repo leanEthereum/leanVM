@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
 public import LeanVM.Guest.B1.Sig.SphincsSig
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«sp_wots»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `sp_wots` against the statement
@@ -67,7 +68,7 @@ theorem base2bDigits_spX {d : Nat → Nat} (hd : ∀ j, d j < 4) (i : Sphincs.Ch
 /-- **Digits of sum `128` are a codeword.** -/
 theorem valid_spX {d : Nat → Nat} (hd : ∀ j, d j < 4) (hs : ∑ i ∈ Finset.range 64, d i = 128) :
     Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits (cellVal (eOfNat128 (spX d 64)))) := by
-  unfold Sphincs.TargetSum.Valid Sphincs.TargetSum.sum
+  unfold Sphincs.TargetSum.Valid HashSig.digitSum
   simp only [base2bDigits_spX hd]
   exact (Fin.sum_univ_eq_sum_range d 64).trans hs
 
@@ -168,16 +169,16 @@ theorem sp_wots_sound_stmt {σ : Val} {rets : List E}
 /-- **A call of `sp_wots`** under a call relation that unfolds at `V`: at a one-time key's address
 cells, the encoding's digits reach the target sum and the leaf is the one the chain values of its
 frame recover. -/
-theorem wots_call_sound {P : Program} [Finds P "sp_wots" Fn.«sp_wots».core] {V : FrameMap}
+theorem wots_call_sound {P : Program} [Finds P fn_idx% «sp_wots» Fn.«sp_wots».core] {V : FrameMap}
     (hV : UnfoldsVP P rd C V) {pp a0 a1 enc leaf : E}
-    (hc : C "sp_wots" [pp, a0, a1, enc] [leaf]) :
+    (hc : C fn_idx% «sp_wots» [pp, a0, a1, enc] [leaf]) :
     ∀ (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex) (lf : Sphincs.TreeLeafIndex),
       (a0, a1) = keyAdrsCells layer.val tree.val lf.val →
         Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits (cellVal enc)) ∧
         cellVal leaf = wotsLeafOf (cellVal pp) layer tree lf (cellVal enc)
-          (sChainValuesOf (V "sp_wots" [pp, a0, a1, enc] [leaf])) := by
+          (sChainValuesOf (V fn_idx% «sp_wots» [pp, a0, a1, enc] [leaf])) := by
   obtain ⟨fn, hf, hp, hb⟩ := hV _ _ _ hc
-  rw [Finds.find (P := P) (name := "sp_wots") (fn := Fn.«sp_wots».core)] at hf
+  rw [Finds.find (P := P) (f := fn_idx% «sp_wots») (fn := Fn.«sp_wots».core)] at hf
   cases hf
   rw [sp_wots_params] at hp
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp

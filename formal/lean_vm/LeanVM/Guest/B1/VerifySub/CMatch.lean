@@ -10,12 +10,13 @@ public import LeanVM.Guest.B1.VerifySub.Complete
 public import LeanVM.Guest.B1.VerifySub.H.Sig
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The frames
 
 `vs_calls`: the fourteen frames `verify_sub`'s body sets up (by the kernel, the dispatches' names
-read off their selectors). `vs_callsMatch`: on an honest child they match `S.kids`: the names,
+read off their selectors). `vs_callsMatch`: on an honest child they match `S.kids`: the ids,
 the arguments (the honest valuation's values, `C/Vals`, against the child's honest values) and the
 returns (the oracle's).
 -/
@@ -30,8 +31,8 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 /-! ## The frames, by the kernel -/
 
-/-- A frame's shape: a call's name, or a dispatch's selector and names. -/
-def vsCallSk : Stmt → Option (Option V × (String ⊕ (V × List String)) × List V × List V)
+/-- A frame's shape: a call's callee, or a dispatch's selector and callees. -/
+def vsCallSk : Stmt → Option (Option V × (FnId ⊕ (V × List FnId)) × List V × List V)
   | .call f a r => some (none, .inl f, a, r)
   | .callIf c f a => some (some c, .inl f, a, [])
   | .dispatch x fs a r => some (none, .inr (x, fs), a, r)
@@ -39,9 +40,9 @@ def vsCallSk : Stmt → Option (Option V × (String ⊕ (V × List String)) × L
 
 /-- A frame's shape, its dispatch resolved on `σ`. -/
 noncomputable def vsResolve (σ : Val) :
-    Option V × (String ⊕ (V × List String)) × List V × List V → Option V × String × List V × List V
+    Option V × (FnId ⊕ (V × List FnId)) × List V × List V → Option V × FnId × List V × List V
   | (c, .inl f, a, r) => (c, f, a, r)
-  | (c, .inr (x, fs), a, r) => (c, fs.getD (logG (σ x)) "", a, r)
+  | (c, .inr (x, fs), a, r) => (c, fs.getD (logG (σ x)) 0, a, r)
 
 theorem callSF_sk (σ : Val) (s : Stmt) : Stmt.callSF σ s = (vsCallSk s).map (vsResolve σ) := by
   cases s <;> rfl
@@ -50,27 +51,27 @@ theorem callSF_sk (σ : Val) (s : Stmt) : Stmt.callSF σ s = (vsCallSk s).map (v
 def vsNs (l : List ℕ) : List V := l.map V.n
 
 /-- **The fourteen frames' shapes.** -/
-def vsCallSkL : List (Option V × (String ⊕ (V × List String)) × List V × List V) :=
-  [(none, .inl "g_power_of_word", vsNs [61], vsNs [64]),
-    (none, .inl "g_power_of_word", vsNs [27], vsNs [72]),
-    (none, .inl "log2_ceil_in_the_exponent__L0_L34", vsNs [252, 4], vsNs [253]),
-    (none, .inl "certify_placement", vsNs [83, 4], vsNs [274, 275]),
-    (none, .inl "log2_ceil_in_the_exponent__L16_L34", vsNs [274, 4], vsNs [276]),
+def vsCallSkL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List V) :=
+  [(none, .inl fn_idx% «g_power_of_word», vsNs [61], vsNs [64]),
+    (none, .inl fn_idx% «g_power_of_word», vsNs [27], vsNs [72]),
+    (none, .inl fn_idx% «log2_ceil_in_the_exponent__L0_L34», vsNs [252, 4], vsNs [253]),
+    (none, .inl fn_idx% «certify_placement», vsNs [83, 4], vsNs [274, 275]),
+    (none, .inl fn_idx% «log2_ceil_in_the_exponent__L16_L34», vsNs [274, 4], vsNs [276]),
     (none, .inr (.n (val% «verify_sub» "size_sel"), vsSqpNames), vsNs [296, 297, 298, 299, 300, 288, 355],
       vsNs [356, 357, 358, 359, 360]),
-    (none, .inl "opening_message__L1_L1", vsNs [356, 357, 358, 359, 360, 363, 361],
+    (none, .inl fn_idx% «opening_message__L1_L1», vsNs [356, 357, 358, 359, 360, 363, 361],
       vsNs [364, 365, 366, 367, 368, 369, 370, 371]),
     (none, .inr (.n (val% «verify_sub» "bus_grind"), vsBgNames), vsNs [365, 379], vsNs [380]),
-    (none, .inl "verify_bus_gkr", vsNs [590, 591, 592, 593, 594, 371, 253, 254, 596, 25],
+    (none, .inl fn_idx% «verify_bus_gkr», vsNs [590, 591, 592, 593, 594, 371, 253, 254, 596, 25],
       vsNs [597, 598, 599, 600, 601, 602, 603]),
-    (none, .inl "verify_tables", vsNs [597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4,
+    (none, .inl fn_idx% «verify_tables», vsNs [597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4,
       386, 582, 6, 604, 603, 607, 605, 25], vsNs [608, 609, 610, 611, 612, 613, 614, 615, 616, 617]),
-    (none, .inl "verify_keccak", vsNs [608, 609, 610, 611, 612, 613, 618, 604, 622, 619, 620, 624, 25],
+    (none, .inl fn_idx% «verify_keccak», vsNs [608, 609, 610, 611, 612, 613, 618, 604, 622, 619, 620, 624, 25],
       vsNs [625, 626, 627, 628, 629, 630, 631]),
-    (none, .inl "ring_switch_target", vsNs [620, 918], vsNs [1432]),
+    (none, .inl fn_idx% «ring_switch_target», vsNs [620, 918], vsNs [1432]),
     (none, .inr (.n (val% «verify_sub» "size_sel"), vsOpenNames), vsNs [66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271,
       1989, 1991], vsNs [1992, 1993, 1994, 1995, 1996]),
-    (none, .inl "check_opening_terminal", vsNs [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275,
+    (none, .inl fn_idx% «check_opening_terminal», vsNs [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275,
       619, 919, 1993, 1994, 1995, 1996, 1992, 355, 276], [])]
 
 theorem vs_callsSk : vsCPre.filterMap vsCallSk = vsCallSkL := by decide +kernel
@@ -108,7 +109,7 @@ theorem vs_rets {rd : Reader} {args : List E} (hl : args.length = 6) (gw : E × 
 /-! ## The honest valuation's values -/
 
 /-- **What the honest valuation gives the frames' arguments** on an honest child. -/
-structure VsHonVals {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+structure VsHonVals {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
     (bs : List ℕ) (sqE outE : ℕ) (outs : List (List E × Main.Layout)) (σ : Val) : Prop where
   e61 : σ (.n (val% «verify_sub» "x@8")) = eOfNat S.rate
   e27 : σ (.n (val% «verify_sub» "x@1")) = eOfNat S.logMem
@@ -194,7 +195,7 @@ end
 /-! ## The honest valuation's values on an honest child -/
 
 /-- **The honest valuation's values.** -/
-theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b sqE outE : ℕ) {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
     {outs : List (List E × Main.Layout)} (O : VsOuts S (bases b (vsSizes)) sqE outs)
@@ -397,7 +398,7 @@ theorem vs_squeezeN_capLen : ∀ (n : ℕ) (s : Fs), s.cap.length = 5 → (s.squ
   | n + 1, s, _ => vs_squeezeN_capLen n s.squeeze.2 (by simp [Fs.squeeze, capOf])
 
 /-- **The frames match the callees** on an honest child. -/
-theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) {sqE outE : ℕ} {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) : VsCallsMatch S sqE outE Lin := by
   intro b outs O rd hB hL
@@ -444,7 +445,7 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed
   · -- `squeeze_point_from`
     have hl6 : S.sZ.cap.length = 5 := vs_squeezeN_capLen _ _ (by simp [capOf])
     refine ⟨?_, rfl, fun _ ↦ ⟨?_, vs_rets' hl _ bs outs (j := 5) (by norm_num) rfl (by rw [O.o5, hl6]; simp)⟩⟩
-    · show vsSqpNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) "" = squeezeNames.getD (S.μs - 20) ""
+    · show vsSqpNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) 0 = squeezeNames.getD (S.μs - 20) 0
       rw [V.e278, LeanVM.Guest.Memory.logG_gen_pow (by have := S.hmu30; show S.layout.stackLog - 20 < _; omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "nxt[8]@3")), σ (.n (val% «verify_sub» "nxt[9]@3")), σ (.n (val% «verify_sub» "nxt[10]@3")), σ (.n (val% «verify_sub» "nxt[11]@3")), σ (.n (val% «verify_sub» "nxt[12]@3")), σ (.n (val% «verify_sub» "nxt[0]@3")), σ (.n (val% «verify_sub» "ood_z"))] =
@@ -460,7 +461,7 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed
     rw [h6, V.e312, pa (i := 7) (a := 361) (by norm_num) rfl]; rfl
   · -- `bus_grind_check`
     refine ⟨?_, rfl, fun _ ↦ ⟨?_, vs_rets' hl _ bs outs (j := 7) (by norm_num) rfl (by rw [O.o7]; simp)⟩⟩
-    · show vsBgNames.getD (logG (σ (.n (val% «verify_sub» "bus_grind")))) "" = busGrindNames.getD (S.d - 20) ""
+    · show vsBgNames.getD (logG (σ (.n (val% «verify_sub» "bus_grind")))) 0 = busGrindNames.getD (S.d - 20) 0
       rw [V.e322, LeanVM.Guest.Memory.logG_gen_pow (by omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "pow_word")), σ (.n (val% «verify_sub» "done~2"))] = [cellsOfState S.busSt false 1, ptr sqE * gen ^ winTabAt]
@@ -558,10 +559,10 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed
     obtain ⟨b14, b14', hr14, -⟩ := O.o12
     refine ⟨?_, rfl, fun _ ↦ ⟨?_, vs_rets' hl _ bs outs (j := 12) (by norm_num) rfl
       (by rw [hr14]; simp)⟩⟩
-    · show vsOpenNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) "" = Whir.openName S.μs
+    · show vsOpenNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) 0 = Whir.openName S.μs
       have := S.hmu30
       rw [V.e278, LeanVM.Guest.Memory.logG_gen_pow (by
-        show S.layout.stackLog - 20 < _; omega), vsOpenNames_eq]
+        show S.layout.stackLog - 20 < _; omega), vsOpenNames_getD (by show S.layout.stackLog - 20 < 11; omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36")),
         σ (.n (val% «verify_sub» "target@136")), σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4"))] =

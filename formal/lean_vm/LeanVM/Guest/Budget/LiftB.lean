@@ -19,19 +19,19 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- The words bound of every valid tree of `f` at `args`, as `completeAtDTB_of_relIn` takes it
 (`TotalLe` at `args`). -/
-def TotalAt (fs : String → ℕ) (f : String) (args : List E) (B : ℕ) : Prop :=
+def TotalAt (fs : FnId → ℕ) (f : FnId) (args : List E) (B : ℕ) : Prop :=
   ∀ (rd : Reader) (t : Tree) (rets : List E), t.name = f → t.Valid coreProgram rd args rets →
     t.BufsOk coreProgram → t.total fs ≤ B
 
-theorem TotalLe.at {f : String} {B : List E → ℕ} (h : TotalLe coreProgram fs f B) (args : List E) :
+theorem TotalLe.at {f : FnId} {B : List E → ℕ} (h : TotalLe coreProgram fs f B) (args : List E) :
     TotalAt fs f args (B args) := fun rd t rets hn hv hb => h rd t args rets hn hv hb
 
 /-- `CompleteRelRegD` within the words bound `B args`. -/
-def CompleteRelRegDB (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String)
+def CompleteRelRegDB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId)
     (Pre : Reader → List E → List E → Prop) (Reg : List E → (ℕ → Prop) → Prop) (B : List E → ℕ) :
     Prop :=
   ∀ args rets Lin, Reg args (RegionL Lin) → (∀ rd, LowDef k rd → MemL rd Lin → Pre rd args rets) →
@@ -39,7 +39,7 @@ def CompleteRelRegDB (fs : String → ℕ) (cert : String → V → ℕ) (k : �
 
 /-- **A leaf callee whose relation is its meaning, placed on its regions within its words
 bound.** -/
-theorem completeRelRegDB_of_iff {f : String} {spec : List (ℕ × ℕ)}
+theorem completeRelRegDB_of_iff {f : FnId} {spec : List (ℕ × ℕ)}
     {Pre : Reader → List E → List E → Prop} (hok : LeafSpecOk f spec)
     (hiff : ∀ rd args rets, coreProgram.Rel rd f args rets ↔ Pre rd args rets) (k : ℕ)
     {B : List E → ℕ} (hB : TotalLe coreProgram fs f B) :

@@ -190,7 +190,15 @@ struct PyVrfKey {
 #[pymethods]
 impl PyVrfKey {
     #[classmethod]
-    fn from_seed(
+    fn from_seed(_cls: &Bound<'_, PyType>, py: Python<'_>, seed: &[u8]) -> PyResult<Self> {
+        let seed = fixed(seed, "seed")?;
+        Ok(Self {
+            inner: py.detach(move || vrf::Key::new(seed)),
+        })
+    }
+
+    #[classmethod]
+    fn from_seed_pruned(
         _cls: &Bound<'_, PyType>,
         py: Python<'_>,
         seed: &[u8],
@@ -200,7 +208,7 @@ impl PyVrfKey {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
             inner: py
-                .detach(move || vrf::Key::new(seed, start..end))
+                .detach(move || vrf::Key::pruned(seed, start..end))
                 .map_err(api_error)?,
         })
     }

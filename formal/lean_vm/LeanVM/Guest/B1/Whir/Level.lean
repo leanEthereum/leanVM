@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Whir.LpSound
 public import LeanVM.Guest.B1.Whir.LqSound
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Main.Frames
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A non-final level
@@ -71,7 +72,7 @@ theorem osLq_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl : ℕ}
     let A := osQArgs σ c lvl lv st
     let Vq := V (osQueriesName c lvl lv) A ((osQCallOf c lvl lv st).2.map σ)
     (osQCallOf c lvl lv st).1.map σ = A ∧
-      C ("verify_merkle_cap__L" ++ natStr lv.capDepth) [Vq (.n 7), Vq (.n 9)]
+      C (merkleCapName lv.capDepth) [Vq (.n 7), Vq (.n 9)]
         [Vq (.n 10), Vq (.n 11)] ∧
       Vq (.n 13) = Vq (.n 7) * gen ^ 2 ^ (lv.capDepth + 1) ∧
       Vq (.n 15) = Vq (.n 9) * gen ^ 2 ^ (lv.capDepth - 1) ∧
@@ -246,7 +247,7 @@ def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) l
 
 /-- **A level's start**: the guest's state against the Spec's. -/
 structure LvIn (rd : Reader) (σ : Val) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
-    (recs : List OsRec) (R : List (Digest × ℕ × ℕ)) (root : Digest) : Prop where
+    (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ)) (root : Digest256) : Prop where
   fs : st.fs.length = 5
   co : st.co ≤ 2
   pad : PadOk σ st.pad
@@ -287,7 +288,7 @@ structure RecStored (rd : Reader) (σ : Val) (lvl : ℕ) (lv : OsLv) (r : OsRec)
 
 /-- The level's `opening_queries` specialization: its entry and its shape against the row, and the
 row's cap depth in range. -/
-def QShapeOk (c : OsCfg) (lvl : ℕ) (lv : OsLv) (fin : ℕ) (loop : String) (sh : OqShape) : Prop :=
+def QShapeOk (c : OsCfg) (lvl : ℕ) (lv : OsLv) (fin : ℕ) (loop : FnId) (sh : OqShape) : Prop :=
   (osOqName c lvl lv, loop, sh) ∈ openingQueriesLoops ∧
     oqEntry (osOqName c lvl lv) = some (osOqName c lvl lv, loop, sh) ∧
     sh.base = lvBase lvl ∧ sh.folds = lv.folds ∧ sh.pd = lv.depth - lv.capDepth ∧ sh.final = fin ∧
@@ -326,23 +327,23 @@ structure MidFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.L
 structure MidCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
     Prop where
   gc : GcOk C rd σ
-  msg : ∀ a r, C ("opening_message__L" ++ natStr (2 + lv.folds) ++ "_L1") a r →
+  msg : ∀ a r, C (omName (2 + lv.folds, 1)) a r →
     MeaningOpeningMessage (2 + lv.folds) 1 rd a r
-  spf : ∀ a r, C ("squeeze_point_from__L" ++ natStr lv.logCols) a r →
+  spf : ∀ a r, C (spfName lv.logCols) a r →
     MeaningSqueezePointFrom lv.logCols rd a r
   rate : LvRate σ c lvl lv
   lp : ∀ a r, WinTabs rd (a.getD 8 0) → a.getD 9 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
     MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r
   lq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv)
-  cap : ∀ a r, C ("verify_merkle_cap__L" ++ natStr lv.capDepth) a r →
+  cap : ∀ a r, C (merkleCapName lv.capDepth) a r →
     MeaningVerifyMerkleCap lv.capDepth rd a r
-  iz : ∀ a r, C "is_zero" a r → MeaningIsZero a r
+  iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
 
 theorem lanesOf_base (lvl : ℕ) : lanesOf (if lvl = 0 then 1 else 0) = specLanes lvl := by
   funext row
   by_cases h : lvl = 0 <;> simp [lanesOf, specLanes, h]
 
-theorem oqEntry_shape {name loop : String} {sh : OqShape}
+theorem oqEntry_shape {name loop : FnId} {sh : OqShape}
     (h : oqEntry name = some (name, loop, sh)) : oqShapeOf name = sh ∧ oqLoopOf name = loop := by
   simp [oqShapeOf, oqLoopOf, h]
 

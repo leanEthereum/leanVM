@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Terminal.Body
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The head's values
@@ -102,7 +103,7 @@ theorem kappas_getD_eq {lm lb h0 h1 h2 h3 h4 h5 : ℕ} {g : ℕ} :
       ([lm, lm, lm, lb, h5 + 6] ++ List.replicate 13 h0 ++ List.replicate 13 h1 ++
         List.replicate 7 h2 ++ List.replicate 14 h3 ++ List.replicate 14 h4 ++
         List.replicate 92 h5).getD g 0 := by
-  rw [Tables.columnKappas_eq]
+  rw [columnKappas_eq]
 
 theorem six_of_length {hs : List ℕ} (hl : hs.length = 6) :
     ∃ h0 h1 h2 h3 h4 h5, hs = [h0, h1, h2, h3, h4, h5] := by
@@ -124,7 +125,7 @@ theorem kappas_keccak {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = 6) {g : �
 theorem kappas_small {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = 6) :
     (columnKappas lm lb hs).take 5 = [lm, lm, lm, lb, hs.getD 5 0 + 6] := by
   obtain ⟨a0, a1, a2, a3, a4, a5, rfl⟩ := six_of_length hl
-  rw [Tables.columnKappas_eq]
+  rw [columnKappas_eq]
   rfl
 
 theorem committedKappas_small {kappas : List ℕ} (hl : kappas.length = 158) {c : ℕ} (hc : c < 66) :
@@ -155,7 +156,7 @@ theorem sel_value (hcs : Tables.column_selector_Spec) (hst : Tables.selector_tab
     {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
     {σ : Val} {c κ o L : ℕ} {x : List E} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel Lm.read) Lm.read σ (selBlockT c) True kret)
-    (hstc : coreProgram.Rel Lm.read "selector_tables" [σ (.n (val% «check_opening_terminal» "point")), σ (.n (val% «check_opening_terminal» "point1"))] [σ (.n (val% «check_opening_terminal» "sel_eq"))])
+    (hstc : coreProgram.Rel Lm.read fn_idx% «selector_tables» [σ (.n (val% «check_opening_terminal» "point")), σ (.n (val% «check_opening_terminal» "point1"))] [σ (.n (val% «check_opening_terminal» "sel_eq"))])
     (hgt : Tables.GTabsAt Lm.read (σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34))
     (hkap : σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c = gen ^ κ)
     (hoff : LoadHolds Lm.read (σ (.n (val% «check_opening_terminal» "col_offsets"))) c (gen ^ o)) (hdvd : 2 ^ κ ∣ o)

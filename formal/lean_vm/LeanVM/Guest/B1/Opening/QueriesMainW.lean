@@ -93,7 +93,7 @@ theorem oqLoopArgs_one {s : Oq} (hb : s.base = 1) (σ : Val) :
 
 /-- The function's start, its call of its loop and its tail: the call, and the returned words: the
 chain's `N`-th word at a non-final level, `0` at the final level. -/
-theorem oqMain_tail {C : CallRel} {s : Oq} {loop : String} {rets : List E}
+theorem oqMain_tail {C : CallRel} {s : Oq} {loop : FnId} {rets : List E}
     (h : Stmt.HoldsList C rd σ (oqMainT s loop) False (fun rs ↦ rs = rets)) :
     OqStartOk C rd σ s ∧
       (σ (.n (oqMK s + 1)) ≠ 0 → C loop (σ (.n (oqMK s + 2)) :: oqLoopArgs s σ) []) ∧
@@ -124,7 +124,7 @@ theorem oqChain_succ_zero {base : ℕ} (hb : base = 0) (mu : E) (ds : ℕ → E)
     oqChain 0 base mu ds (i + 1) = (oqChain 0 base mu ds i + ds i) * mu := by
   simp [oqChain, hb]
 
-theorem oqsOf_length_zero {s : Oq} (hb0 : s.base = 0) (cd : ℕ) (loop : String) (N : ℕ) (rd : Reader)
+theorem oqsOf_length_zero {s : Oq} (hb0 : s.base = 0) (cd : ℕ) (loop : FnId) (N : ℕ) (rd : Reader)
     (σ : Val) (V : FrameMap) : (oqsOf s cd 0 loop N rd σ V).length = N := by
   unfold oqsOf
   rw [List.length_append, oqLength_flatMap_range _ 1 (fun j => by simp [oqIterOf, hb0])]
@@ -133,7 +133,7 @@ theorem oqsOf_length_zero {s : Oq} (hb0 : s.base = 0) (cd : ℕ) (loop : String)
 /-- **`opening_queries` deeper is sound with its queries named** (`base = 0`, `odd = 0`; the final
 level among them). -/
 theorem oqMain0_sound_w {sh : OqShape} (hs : sh.oq.RowShape) (hfin : sh.oq.FinOk)
-    (hb0 : sh.base = 0) {name loop : String} {fm fl : Fn}
+    (hb0 : sh.base = 0) {name loop : FnId} {fm fl : Fn}
     (hfm : P.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT sh.oq loop)
     (hfl : P.find? loop = some fl) (hpl : fl.params = oqLoopParams)
@@ -286,7 +286,7 @@ theorem oqChain_succ_one {odd base : ℕ} (hb : base = 1) (mu : E) (ds : ℕ →
   simp [oqChain, hb]
 
 theorem oqsOf_length_one {s : Oq} (hb1 : s.base = 1) {odd : ℕ} (hodd : odd ≤ 1) (cd : ℕ)
-    (loop : String) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
+    (loop : FnId) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
     (oqsOf s cd odd loop N rd σ V).length = odd + 2 * N := by
   unfold oqsOf
   rw [List.length_append, oqLength_flatMap_range _ 2 (fun j => by simp [oqIterOf, hb1])]
@@ -319,7 +319,7 @@ theorem oqOdd_w {C : CallRel} {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {cd : 
 /-- **`opening_queries` at level 0 is sound with its queries named** (`base = 1`, a non-final
 level). -/
 theorem oqMain1_sound_w {sh : OqShape} (hs : sh.oq.RowShape) (hfin : sh.oq.FinOk)
-    (hb1 : sh.base = 1) (hnf : sh.final = 0) {name loop : String} {fm fl : Fn}
+    (hb1 : sh.base = 1) (hnf : sh.final = 0) {name loop : FnId} {fm fl : Fn}
     (hfm : P.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT sh.oq loop)
     (hfl : P.find? loop = some fl) (hpl : fl.params = oqLoopParams)

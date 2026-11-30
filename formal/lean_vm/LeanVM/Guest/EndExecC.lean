@@ -13,6 +13,7 @@ public import LeanVM.Guest.Bridge.PairEvery
 public import LeanVM.Guest.Bridge.FrameMap
 public import LeanVM.Guest.Bridge.PairCells
 public import LeanVM.Guest.EndExecYAdv
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The computed hints on the reference
@@ -33,19 +34,19 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- **Each function's alignment reads the advice's hints** at its offsets. -/
-def HintsAl (A : String → FnAl) : Prop :=
+def HintsAl (A : FnId → FnAl) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ off < (A f).code.length,
     Mode.hintsAt Data.adviceHints ((A f).X.entry + off) = (((A f).d.2.2.lookup ((A f).X.entry + off)).getD [])
 
 /-- **Each function's computed hints pass the data check**, its alignment's cell map the
 certificate's but at its hint-only cells. -/
-def PairOk (A : String → FnAl) : Prop :=
+def PairOk (A : FnId → FnAl) : Prop :=
   ∀ f fn j, coreProgram.find? f = some fn → B2C.idxOf f = some j →
     Bridge.pairChk (A f).X.extra (certOf j).locs (B2C.fsN j) fn.body = true ∧
       ∀ i, (A f).X.extra.lookup i = none → i < 2 ^ 30 → (A f).X.locAt i = (certOf j).locs.getD i 0
 
 /-- **The reference holds each hint-only cell's value**, at each honest instance. -/
-def ExtraRef (A : String → FnAl) : Prop :=
+def ExtraRef (A : FnId → FnAl) : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ v ∈ (I.t.events coreProgram).flatMap Ev.uses, ∀ c,
       (A f).X.extra.lookup v.idx = some c → refMem r.img (I.fp + c) = σ v
@@ -107,7 +108,7 @@ theorem words_heap_getD {rd : Reader} {σ : Core.Val} {p : V} {off len k : ℕ} 
 /-- **A buffer allocated and written whole by a heap hint on an honest instance's path**: its
 pointer is `g^b`, `b < maxCells`, and the reference holds `rd0`'s words over it. -/
 theorem buf_ref {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Memory.Tree} (hIt : I.t = .node f σ bufs kids) {p : V}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Memory.Tree} (hIt : I.t = .node f σ bufs kids) {p : V}
     {len : ℕ} (hlen : len < 2 ^ 30) (hlen0 : 0 < len) (hp : p ∈ allocDsts (I.t.events coreProgram)) {a : Atom}
     (ha : Ev.atom a ∈ I.t.events coreProgram) (had : atomHeapDest? a = some (p, 0, len)) :
     ∃ b < maxCells, σ p = ofK (Parameters.g ^ b) ∧ ∀ k < len, b + k < 2 ^ r.κ ∧
@@ -159,8 +160,8 @@ theorem buf_ref {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
 /-- **`ExecGaps.hintComputed` from the tree track**: under the alignment premises, each
 function's alignment reading the advice's hints, its computed hints passing the data check, and the
 reference holding the hint-only cells' values. -/
-theorem hintComputed_X {Y : Ref → St → Prop} {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hH : HintsAl A)
+theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hH : HintsAl A)
     (hPC : PairOk A) (hXR : ExtraRef A) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s h, OnRun (XOf Y) r s →
       h ∈ (C.hints[s.pc]?).getD [] → isAllocHint h = false → isWitnessHint h = false → ∀ s1,

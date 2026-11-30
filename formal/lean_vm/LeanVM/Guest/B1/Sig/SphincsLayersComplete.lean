@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsForsComplete
 public import LeanVM.Guest.B1.Sig.SphincsSoundLayer
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A layer, complete
@@ -39,7 +40,7 @@ def encOf (pp a0 key signed : E) (N : Nat) : E :=
     leBytes N 4))).1
 
 /-- **A call returning one word completes** when the call relation holds of its arguments. -/
-theorem call_complete {f : String} {args : List V} {d : Nat} (σ : Val) (w : E)
+theorem call_complete {f : FnId} {args : List V} {d : Nat} (σ : Val) (w : E)
     (hargs : NumBelow d args) (hC : C f (args.map σ) [w]) :
     Completes C rd d (d + 1) [.call f args [.n d]] σ (fun σ' => σ' (.n d) = w) := by
   refine ⟨Function.update σ (.n d) w, fun v hv => Function.update_of_ne (hv d le_rfl (by omega)) _ _,
@@ -63,7 +64,7 @@ theorem sHtLayer_complete_vals {pad : Nat} {pp a0 : V} {ac : Option E} {key sign
     (hctr : σ ctr = eOfNat N)
     (hbit : ∀ j < height, σ (bit (off + j)) = if e.testBit j then 1 else 0)
     (hval : ∀ j < height, σ (val (off + j)) = eOfNat (e >>> j)) {leaf : E}
-    (hcall : C "sp_wots" [σ pp, a0Val σ a0 ac, σ key,
+    (hcall : C fn_idx% «sp_wots» [σ pp, a0Val σ a0 ac, σ key,
       encOf (σ pp) (a0Val σ a0 ac) (σ key) (σ signed) N] [leaf]) :
     Completes C rd b (sHtLayer pad pp a0 ac key signed ctr bit val off height b).2.1
       (sHtLayer pad pp a0 ac key signed ctr bit val off height b).1 σ
@@ -165,7 +166,7 @@ theorem sHtLayer_complete_vals {pad : Nat} {pp a0 : V} {ac : Option E} {key sign
     have hq : quiet (layerPre pad pp a0 ac key signed ctr b) = true := by
       simp only [layerPre, quiet_append, kMsg_quiet, a0Pre_quiet]; rfl
     have h := (SplicePops.of_fallPops (fallPops_quiet (rd := rd) σ' hq)).append
-      ((SplicePops.call "sp_wots" [pp, a0Cell a0 ac (b + 10 + a0W ac), key, .n (b + 9 + a0W ac)]
+      ((SplicePops.call fn_idx% «sp_wots» [pp, a0Cell a0 ac (b + 10 + a0W ac), key, .n (b + 9 + a0W ac)]
         [.n (b + 10 + 2 * a0W ac)] k).append (SplicePops.of_fallPops hP'))
     simpa only [List.nil_append, List.append_nil] using h
 

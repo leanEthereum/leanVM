@@ -37,7 +37,7 @@ section Walk
 
 variable {σ : Val}
 
-theorem pick_atomS {x : V} {args rets : List V} {a : Atom} : ∀ (fs : List String) (j : ℕ),
+theorem pick_atomS {x : V} {args rets : List V} {a : Atom} : ∀ (fs : List FnId) (j : ℕ),
     Ev.atom a ∉ evsC (pick σ x args rets j fs)
   | [], _ => by simp [pick, evsC]
   | f :: fs, j => by
@@ -135,7 +135,7 @@ theorem walkArms_retS (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {es : Li
     · exact List.mem_append_right _ (walkArms_retS x as (j + 1) h)
 end
 
-theorem pick_callS {x : V} {args rets : List V} {f : String} {a r : List V} : ∀ (fs : List String) (j : ℕ),
+theorem pick_callS {x : V} {args rets : List V} {f : FnId} {a r : List V} : ∀ (fs : List FnId) (j : ℕ),
     Ev.call f a r ∈ evsC (pick σ x args rets j fs) → f ∈ fs ∧ args = a ∧ rets = r
   | [], _, h => by simp [pick, evsC] at h
   | g :: fs, j, h => by
@@ -148,14 +148,14 @@ theorem pick_callS {x : V} {args rets : List V} {f : String} {a r : List V} : �
       exact ⟨List.mem_cons_of_mem _ h1, h2, h3⟩
 
 /-- What made a call event: a `call`, a `callIf` or a `dispatch` naming its callee. -/
-@[expose] def CallS (f : String) (a r : List V) : Stmt → Prop
+@[expose] def CallS (f : FnId) (a r : List V) : Stmt → Prop
   | .call g a' r' => g = f ∧ a' = a ∧ r' = r
   | .callIf _ g a' => g = f ∧ a' = a ∧ r = []
   | .dispatch _ fs a' r' => f ∈ fs ∧ a' = a ∧ r' = r
   | _ => False
 
 mutual
-theorem walk1_callS {f : String} {a r : List V} : ∀ (s : Stmt), Ev.call f a r ∈ evsC (walk1 σ s) →
+theorem walk1_callS {f : FnId} {a r : List V} : ∀ (s : Stmt), Ev.call f a r ∈ evsC (walk1 σ s) →
     ∃ t ∈ s :: stmtsSub s, CallS f a r t
   | .atom b, h => by simp [walk1, evsC] at h
   | .ite c z n, h => by
@@ -184,7 +184,7 @@ theorem walk1_callS {f : String} {a r : List V} : ∀ (s : Stmt), Ev.call f a r 
   | .ret _, h => by simp [walk1, evsC] at h
 
 /-- **A call on a path** comes from a statement of the block, nested ones included. -/
-theorem walk_callS {f : String} {a r : List V} : ∀ (ss : List Stmt), Ev.call f a r ∈ evsC (walk σ ss) →
+theorem walk_callS {f : FnId} {a r : List V} : ∀ (ss : List Stmt), Ev.call f a r ∈ evsC (walk σ ss) →
     ∃ t ∈ stmtsOf ss, CallS f a r t
   | [], h => by simp [walk, evsC] at h
   | s :: ss, h => by
@@ -199,7 +199,7 @@ theorem walk_callS {f : String} {a r : List V} : ∀ (ss : List Stmt), Ev.call f
     · obtain ⟨t, ht, hc⟩ := walk_callS ss h
       exact ⟨t, by simp only [stmtsOf, List.mem_cons, List.mem_append]; exact Or.inr (Or.inr ht), hc⟩
 
-theorem walkArms_callS {f : String} {a r : List V} (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ),
+theorem walkArms_callS {f : FnId} {a r : List V} (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ),
     Ev.call f a r ∈ evsC (walkArms σ x j arms) → ∃ t ∈ stmtsArms arms, CallS f a r t
   | [], _, h => by simp [walkArms, evsC] at h
   | b :: as, j, h => by

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Bridge.RefTrace
 public import LeanVM.Guest.B2C.B2Final
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The frame-to-instance map
@@ -25,9 +26,9 @@ variable {hdr : E × E} {rd rd0 : Reader} {T : Tree} {κ : ℕ} {L : MemoryImage
 
 /-- **The frame-to-instance map**: every frame of a state of the track is an honest instance, a node of
 the function of index `j`, whose frame holds what the completeness check reads on its path. -/
-theorem RefOk.frames (hT : T.name = "main") (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
-    (hL : Covers coreProgram B2C.fs B2C.H B2C.C hdr T L) {M : ℕ → E} {ent : String → ℕ}
-    {al : String → ℕ → Option (List Stmt)} {pc fp : ℕ} {s : List Pop × List Ent}
+theorem RefOk.frames (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
+    (hL : Covers coreProgram B2C.fs B2C.H B2C.C hdr T L) {M : ℕ → E} {ent : FnId → ℕ}
+    {al : FnId → ℕ → Option (List Stmt)} {pc fp : ℕ} {s : List Pop × List Ent}
     (h : RefOk coreProgram rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M ent al pc fp s) :
     ∀ e ∈ s.2, e.I ∈ honestInsts coreProgram B2C.fs B2C.H hdr T ∧ ∃ j bufs kids vs, idxOf e.I.t.name = some j ∧
       e.I.t = .node e.I.t.name e.σ bufs kids ∧ coreOf j = e.fn ∧ walk e.σ e.fn.body = .ret (e.pre ++ e.es) vs ∧

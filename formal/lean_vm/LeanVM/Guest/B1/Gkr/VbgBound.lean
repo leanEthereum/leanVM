@@ -32,9 +32,9 @@ def vbgSizes (depth : ℕ) : List ℕ :=
 /-- `verify_bus_gkr`'s words: its frame, its buffers, the radix-four layers' call tree
 (`gkr_layers__L{o}`, at most `KL` words), `verify_bus_gkr_loop0`'s run (`depth` iterations of at
 most `K8` words and its one phantom frame), and the frames of its two conditional calls. -/
-noncomputable def vbgBound (fs : String → ℕ) (KL K8 depth : ℕ) : ℕ :=
-  fs "verify_bus_gkr" + (vbgSizes depth).sum +
-    ([KL, depth * K8 + fs name% «verify_bus_gkr_loop0»].sum + ifFrames fs vbgPre)
+noncomputable def vbgBound (fs : FnId → ℕ) (KL K8 depth : ℕ) : ℕ :=
+  fs fn_idx% «verify_bus_gkr» + (vbgSizes depth).sum +
+    ([KL, depth * K8 + fs fn_idx% «verify_bus_gkr_loop0»].sum + ifFrames fs vbgPre)
 
 end
 end LeanVM.Guest.B1.Tables

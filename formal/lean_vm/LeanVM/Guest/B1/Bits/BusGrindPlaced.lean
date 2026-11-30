@@ -32,7 +32,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- What `bus_grind_check__L{d}`'s completeness asks of its call: `0` returned, the window tables
 at its second argument, and its first argument's low limb passing the proof of work. -/

@@ -10,14 +10,16 @@ module
 public import LeanVM.Guest.Batch.Sound
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Batch.Bounded
+public import LeanVM.Facts.BytecodeShape
 
 /-!
 # The batching as a verifier program
 
-`Node.batch` runs on the duplex sponge of the verifier language: `observe` is a read's
+`batch` runs on the duplex sponge of the verifier language: `observe` is a read's
 absorption (tag `1`) and `sample` a sample's squeeze. So the batching is a program
-`boundedBatchingProgram M bytecode` (`LeanVM.Protocol.Compile.VerifierProgram`; defined in `Statement/LeanVmGuestCompleteness.lean`,
-with the batching's end statement `BatchingSound`) whose prover sends the count `g^n` and
+`boundedBatchingProgram M bytecode` (`LeanVM.Protocol.Compile.VerifierProgram`; defined in `Bounded.lean`,
+with `BatchingStreamSound`) whose prover sends the count `g^n` and
 three zeros, each child's words and the zeros to a whole rate (`childCells`), the sumcheck's
 messages and the final value, and whose challenges are the lambdas and the sumcheck's challenges.
 It reads the count as the `n < M` with `g^n` the first scalar (`countOf`), checks the padding,
@@ -46,8 +48,7 @@ theorem padRate_eq (ws : List E) : padToRate ws = ws ++ List.replicate (zerosToW
 theorem length_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasBytecodeShape bytecode c) :
     c.words.length = childWordCount (Nat.log2 bytecode.length) := by
   obtain ⟨h1, h2⟩ := hc
-  simp only [DeferredBytecodeClaim.HasBytecodeShape] at h2
-  simp [ChildClaims.words, DeferredBytecodeClaim.cells, childWordCount, h1, h2]
+  simp [ChildClaims.words, digestCells, BytecodeClaim.cells, childWordCount, h1, h2]
   omega
 
 /-- A child of the bytecode's shapes has `childWordCount` words, then the padding. -/
@@ -66,10 +67,9 @@ theorem parseChild_words {bytecode : List K} {c : ChildClaims} (hc : ChildHasByt
     parseChild (Nat.log2 bytecode.length) c.words = c := by
   obtain ⟨pi, ⟨bp, bv⟩, ⟨bp', bv'⟩⟩ := c
   obtain ⟨h1, h2⟩ := hc
-  simp only [DeferredBytecodeClaim.HasBytecodeShape] at h1 h2
   generalize Nat.log2 bytecode.length = nB at *
   subst h1
-  simp [parseChild, ChildClaims.words, DeferredBytecodeClaim.cells,
+  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.cells,
     digestOfScalars_digestScalars, List.getD_eq_getElem?_getD, List.drop_append, h2, List.drop_eq_nil_of_le]
 
 /-- The padded words are read back off. -/
@@ -79,10 +79,9 @@ theorem parseChild_childCells {bytecode : List K} {c : ChildClaims} (hc : ChildH
   rw [childCells_eq hc]
   obtain ⟨pi, ⟨bp, bv⟩, ⟨bp', bv'⟩⟩ := c
   obtain ⟨h1, h2⟩ := hc
-  simp only [DeferredBytecodeClaim.HasBytecodeShape] at h1 h2
   generalize Nat.log2 bytecode.length = nB at *
   subst h1
-  simp [parseChild, ChildClaims.words, DeferredBytecodeClaim.cells,
+  simp [parseChild, ChildClaims.words, digestCells, BytecodeClaim.cells,
     List.getD_eq_getElem?_getD, List.drop_append, h2,
     List.drop_eq_nil_of_le]
 
@@ -118,7 +117,7 @@ abbrev runD {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Op
 checked. -/
 theorem runD_grind {α : Type} (b : ℕ) (k : VerifierProgram α) (st : KeccakState)
     (pe : List (E × ℕ)) (n : E) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     runD (.grind b k) ⟨⟨st, pe, none⟩, n :: xs, os, roots⟩ =
       if powOk b (powStep keccakF1600 ⟨st, pe, none⟩ n).1 then
         runD k ⟨(powStep keccakF1600 ⟨st, pe, none⟩ n).2, xs, os, roots⟩
@@ -174,7 +173,7 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
 whatever follows in the proof. -/
 def RunsTo {α : Type} (p : VerifierProgram α) (sp : Sponge) (xs : List E) (a : α) (sp' : Sponge) :
     Prop :=
-  ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)),
+  ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
     runD p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 theorem runsTo_ret {α : Type} (a : α) (sp : Sponge) : RunsTo (VerifierProgram.ret a) sp [] a sp :=
@@ -201,7 +200,7 @@ theorem runsTo_readE {sp : Sponge} (hg : sp.ground = none) (x : E) :
 /-- A read with no challenge waiting absorbs the stream's first scalar. -/
 theorem runD_read_cons {β : Type} (g : E → VerifierProgram β) {sp : Sponge}
     (hg : sp.ground = none) (x : E) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     runD ((VerifierProgram.read VerifierProgram.ret).bind g) ⟨sp, x :: xs, os, roots⟩ =
       runD (g x) ⟨obs sp x, xs, os, roots⟩ := by
   obtain ⟨st, pe, g⟩ := sp
@@ -210,15 +209,13 @@ theorem runD_read_cons {β : Type} (g : E → VerifierProgram β) {sp : Sponge}
 
 /-- A sample squeezes the sponge. -/
 theorem runD_sample {β : Type} (g : E → VerifierProgram β) (sp : Sponge) (xs : List E)
-    (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)) :
+    (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
     runD ((VerifierProgram.sample VerifierProgram.ret).bind g) ⟨sp, xs, os, roots⟩ =
       runD (g (sq sp).1) ⟨(sq sp).2, xs, os, roots⟩ := rfl
 
-theorem obs_ground (sp : Sponge) (x : E) : (obs sp x).ground = sp.ground := absorbI_ground _ _ _ _
-
 theorem obsAll_ground : ∀ (sp : Sponge) (xs : List E), (obsAll sp xs).ground = sp.ground
   | _, [] => rfl
-  | sp, x :: xs => (obsAll_ground (obs sp x) xs).trans (obs_ground sp x)
+  | sp, x :: xs => (obsAll_ground (obs sp x) xs).trans (obs_ground' sp x)
 
 theorem sq_ground (sp : Sponge) : (sq sp).2.ground = none := squeezeI_ground _ _
 
@@ -234,7 +231,7 @@ theorem rsRun_ground : ∀ (rounds : List (E × E)) (claim : E) {sp : Sponge}, s
 /-- The proof of work on a nonce: the nonce absorbed and permuted, its third lane checked. -/
 theorem runD_grind_bind {β : Type} {bits : ℕ} (hb : bits ≠ 0) (f : Unit → VerifierProgram β)
     {sp : Sponge} (hg : sp.ground = none) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     runD (VerifierProgram.grindProofOfWork bits >>= f) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (powStep keccakF1600 sp n).1 then
         runD (f ()) ⟨(powStep keccakF1600 sp n).2, rest, os, roots⟩
@@ -266,7 +263,7 @@ theorem runsTo_readN {sp : Sponge} (hg : sp.ground = none) :
     have h := (runsTo_readE hg x).bind (f := fun x ↦ do
         let xs ← VerifierProgram.readScalars xs.length
         return x :: xs)
-      ((runsTo_readN ((obs_ground sp x).trans hg) xs).bind (f := fun xs' ↦ (pure (x :: xs') : VerifierProgram
+      ((runsTo_readN ((obs_ground' sp x).trans hg) xs).bind (f := fun xs' ↦ (pure (x :: xs') : VerifierProgram
           (List E)))
         (runsTo_ret _ _))
     exact h.of_eq (by simp)
@@ -336,7 +333,7 @@ theorem runsTo_roundsProg : ∀ (rounds : List (E × E)) (claim : E) {sp : Spong
         let r ← VerifierProgram.sampleChallenge
         let rest ← sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInf) r) rounds.length
         return (r :: rest.1, rest.2))
-      ((runsTo_readE ((obs_ground sp g1).trans hg) gInf).bind
+      ((runsTo_readE ((obs_ground' sp g1).trans hg) gInf).bind
         (f := fun gInf ↦ do
           let r ← VerifierProgram.sampleChallenge
           let rest ← sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInf) r) rounds.length
@@ -348,7 +345,7 @@ theorem runsTo_roundsProg : ∀ (rounds : List (E × E)) (claim : E) {sp : Spong
           ((runsTo_roundsProg rounds _ (sq_ground _) rfl).bind
             (f := fun rest ↦ (pure (_ :: rest.1, rest.2) : VerifierProgram (List E × E)))
             (runsTo_ret _ _))))
-    rw [sq_fst ((obs_ground _ _).trans ((obs_ground _ _).trans hg))] at h
+    rw [sq_fst ((obs_ground' _ _).trans ((obs_ground' _ _).trans hg))] at h
     exact h.of_eq (by simp)
 
 /-- A check followed by acceptance. -/
@@ -362,7 +359,7 @@ theorem runD_require_true (c : Prop) [Decidable c] (s : VerifierProgramState) :
 theorem runD_bind_of_runsTo {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β} {sp sp'
     : Sponge}
     {xs : List E} {a : α} (hp : RunsTo p sp xs a sp') (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     runD (p >>= f) ⟨sp, xs ++ rest, os, roots⟩ = runD (f a) ⟨sp', rest, os, roots⟩ := by
   show runD (p.bind f) _ = _
   rw [runD_bind, hp]
@@ -376,7 +373,7 @@ theorem runProof_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     Id.run (runProofWithHash keccak256 keccakF1600 (boundedBatchingProgram M bytecode) batchSeed
         ⟨batchingStream cs h, []⟩) = true ↔
-      ∃ d, batch cs h = some d ∧ d.HoldsWithShape bytecode := by
+      ∃ d, batchCore cs h = some d ∧ d.HoldsWithShape bytecode := by
   have hstream : batchingStream cs h = childCountCells cs.length ++ (cs.flatMap childCells ++
       (h.lambdaGrindNonce :: (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++
         [h.finalBytecodeValue]))) := by

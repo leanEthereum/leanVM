@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! PCS_LOG_N          number of variables = log2(witness length)   [default 22]
-//! PCS_LOG_INV_RATE   log2 of the inverse RS rate (rate = 1/2^r)    [default: profile]
+//! PCS_LOG_INV_RATE   log2 of the inverse RS rate (rate = 1/2^r)    [default 1]
 //! PCS_POINT_CLAIMS   point claims, each on its own quarter of the witness after the first [default 1]
 //! PCS_RING_CLAIMS    ring-switched claims on the witness's first half [default 0]
 //! BENCH_TRACING      print the final pass's trace tree (`RUST_LOG` adjusts it)
@@ -26,7 +26,7 @@ use bench_harness::{Plan, Timing, env_usize};
 use isa::pretty_integer;
 use pcs::ood::ood_sample;
 use pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
-use pcs::whir::{LOG_INV_RATE_0, commit, config_for_rate, inner_product_base_ext};
+use pcs::whir::{commit, inner_product_base_ext};
 use primitives::{
     field::{F64, F128},
     multilinear::eq_table_serial,
@@ -40,8 +40,9 @@ fn main() {
     bench_harness::init_tracing_from_env();
 
     let log_n = env_usize("PCS_LOG_N", 22);
-    let log_inv_rate = env_usize("PCS_LOG_INV_RATE", LOG_INV_RATE_0);
-    let pc = config_for_rate(log_n, log_inv_rate).expect("WHIR config feasible (try a larger PCS_LOG_N, e.g. >= 16)");
+    let log_inv_rate = env_usize("PCS_LOG_INV_RATE", verifier::MIN_LOG_INV_RATE);
+    let pc = verifier::derive_config(log_n, log_inv_rate)
+        .expect("WHIR config feasible (try a larger PCS_LOG_N, e.g. >= 16)");
     let plan = Plan::from_env();
     let trace_span = tracing::info_span!("PCS throughput", log_n, log_inv_rate).entered();
 
@@ -82,7 +83,7 @@ fn main() {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
 
         let t = Instant::now();
-        let (cm, pd) = tracing::info_span!("Commit").in_scope(|| commit(&witness, log_n, pc.initial_k, log_inv_rate));
+        let (cm, pd) = tracing::info_span!("Commit").in_scope(|| commit(&witness, log_n, log_inv_rate));
         commit_t.push(t.elapsed().as_secs_f64());
 
         let mut ch = primitives::transcript::ProverState::from_label(b"pcs-throughput");

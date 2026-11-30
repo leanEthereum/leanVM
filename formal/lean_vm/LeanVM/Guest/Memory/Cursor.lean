@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Guest.Core
 
 @[expose] public section
 
-variable (fs : String → ℕ) (lp : String → Bool)
+variable (fs : FnId → ℕ) (lp : FnId → Bool)
 
 /-- The callees whose words an instance's cursor passes: a loop helper's tail call apart. -/
 def Tree.kidsC (t : Tree) : List Tree := if lp t.name then t.kids.dropLast else t.kids

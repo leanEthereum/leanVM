@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Bits.SmallGPower
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `log2_ceil_in_the_exponent` (lean_ethereum.py)
@@ -50,13 +51,13 @@ theorem gen_pow_mul_invGen (L : ℕ) : gen ^ (L + 1) * invGenWord = gen ^ L := b
 /-! ## The specializations -/
 
 set_option maxRecDepth 100000 in
-theorem find_lce_L0 : coreProgram.find? "log2_ceil_in_the_exponent__L0_L34" = some
+theorem find_lce_L0 : coreProgram.find? fn_idx% «log2_ceil_in_the_exponent__L0_L34» = some
     fn% «log2_ceil_in_the_exponent__L0_L34» :=
   coreProgram_find?_at (j := idx% «log2_ceil_in_the_exponent__L0_L34») rfl
 
 set_option maxRecDepth 100000 in
 theorem find_lce_L16 :
-    coreProgram.find? "log2_ceil_in_the_exponent__L16_L34" = some
+    coreProgram.find? fn_idx% «log2_ceil_in_the_exponent__L16_L34» = some
         fn% «log2_ceil_in_the_exponent__L16_L34» :=
   coreProgram_find?_at (j := idx% «log2_ceil_in_the_exponent__L16_L34») rfl
 
@@ -68,20 +69,20 @@ def LcCond (fl : ℕ) (rd : Reader) (gN q : E) (rets : List E) : Prop :=
     ∃ t2, LoadHolds rd y1 0 t2 ∧ ∃ gc, gL = gc * word (2 ^ fl) 0 ∧
       ∃ y2 u1, LoadHolds rd gc 0 u1 ∧ word (2 ^ 33) 0 = gc * y2 ∧
         ∃ u2, LoadHolds rd y2 0 u2 ∧ ∃ s, LoadHolds rd (q * gL) 0 s ∧
-          ∃ e, s = e * gN ∧ coreProgram.Rel rd "assert_small_g_power" [e, q] [] ∧
+          ∃ e, s = e * gN ∧ coreProgram.Rel rd fn_idx% «assert_small_g_power» [e, q] [] ∧
             IsInK (gL + word (2 ^ fl) 0) ∧ (gL + word (2 ^ fl) 0 = 0 → [gL] = rets) ∧
             (gL + word (2 ^ fl) 0 ≠ 0 → ∃ s', LoadHolds rd (q * (gL * invGenWord)) 0 s' ∧
               ∃ e', gN * invGenWord = e' * s' ∧
-                coreProgram.Rel rd "assert_small_g_power" [e', q] [] ∧ [gL] = rets)
+                coreProgram.Rel rd fn_idx% «assert_small_g_power» [e', q] [] ∧ [gL] = rets)
 
 theorem lc_L0_iff (rd : Reader) (gN q : E) (rets : List E) :
-    coreProgram.Rel rd "log2_ceil_in_the_exponent__L0_L34" [gN, q] rets ↔ LcCond 0 rd gN q rets := by
+    coreProgram.Rel rd fn_idx% «log2_ceil_in_the_exponent__L0_L34» [gN, q] rets ↔ LcCond 0 rd gN q rets := by
   rw [rel_iff_fnSem find_lce_L0]
   vc
   exact Iff.rfl
 
 theorem lc_L16_iff (rd : Reader) (gN q : E) (rets : List E) :
-    coreProgram.Rel rd "log2_ceil_in_the_exponent__L16_L34" [gN, q] rets ↔ LcCond 16 rd gN q rets := by
+    coreProgram.Rel rd fn_idx% «log2_ceil_in_the_exponent__L16_L34» [gN, q] rets ↔ LcCond 16 rd gN q rets := by
   rw [rel_iff_fnSem find_lce_L16]
   vc
   exact Iff.rfl

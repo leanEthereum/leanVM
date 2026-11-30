@@ -163,7 +163,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     rw [hKC, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
     rfl
   have hsrc8 : ∀ c, Tables.colKappaSrc c < 8 := fun c ↦ by
-    unfold Tables.colKappaSrc; split_ifs <;> omega
+    clear * -; unfold Tables.colKappaSrc; split_ifs <;> omega
   have hkapc : ∀ c < Tables.nCommittedCols,
       σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c = gen ^ KC.getD c 0 :=
     fun c hc ↦ by rw [hkb _ (hsrc8 c), hKCv c hc, pow_add]
@@ -219,10 +219,10 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
       have := gen_pow_inj_le (a := 1) (b := layout.logMemory) (by omega) (by omega)
         (by rw [pow_one]; exact e_add_eq_zero_iff.mp h0)
       omega
-    have hc : coreProgram.Rel Lm.read name% «check_opening_terminal_loop0»
+    have hc : coreProgram.Rel Lm.read fn_idx% «check_opening_terminal_loop0»
         (gen ^ 1 :: [σ (.n (val% «check_opening_terminal» "g_log_mem")), σ (.n (val% «check_opening_terminal» "pi_chain")), σ (.n (val% «check_opening_terminal» "point1"))]) [] := by
       rw [pow_one, ← word_gen, ← e32]; exact hloop hne
-    exact loop_sound (P := coreProgram) (f := name% «check_opening_terminal_loop0») (ps := [σ (.n
+    exact loop_sound (P := coreProgram) (f := fn_idx% «check_opening_terminal_loop0») (ps := [σ (.n
         (val% «check_opening_terminal» "g_log_mem")), σ (.n (val% «check_opening_terminal» "pi_chain")), σ (.n (val% «check_opening_terminal» "point1"))])
       (N := σ (.n (val% «check_opening_terminal» "g_log_mem"))) (B := PiStep Lm.read (σ (.n (val% «check_opening_terminal» "pi_chain"))) (σ (.n (val% «check_opening_terminal» "point1")))) (m := layout.logMemory)
       (fun d y h ↦ loop15_step d y _ _ _ h) hglm (by unfold ordG; omega) 1 hc k hk1 hk2

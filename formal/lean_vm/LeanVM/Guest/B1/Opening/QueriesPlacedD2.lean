@@ -31,12 +31,12 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 /-- The frames fit a specialization's frame runs: its queries place no frame run (the siblings are
 hinted into frame cells), so nothing is asked; kept so the statements reading it stand. -/
-def OqFits (_fs : String → ℕ) (_cert : String → V → ℕ) (_name _loop : String) (_s : Oq) : Prop :=
+def OqFits (_fs : FnId → ℕ) (_cert : FnId → V → ℕ) (_name _loop : FnId) (_s : Oq) : Prop :=
   True
 
 /-- `opening_queries`' tree bound: its frame, its chain buffer (`N + 1` cells), its `N`
 iterations' frames and its last loop call's tail frame. -/
-def oqBound (fs : String → ℕ) (name loop : String) (N : ℕ) : ℕ :=
+def oqBound (fs : FnId → ℕ) (name loop : FnId) (N : ℕ) : ℕ :=
   fs name + (N + 1) + (N * fs loop + fs (tailKey loop))
 
 /-- **`opening_queries`, the specialization `name` of the shape `s`, is `CompleteAtB`**, by a tree
@@ -44,11 +44,11 @@ of at most `oqBound fs name loop N` words: on `[cap, flags, λ⁻¹, coefs, hs, 
 g^odd]`, the caller's buffers at `g^e…`, the rounds' challenges, the final coefficients and the
 queries' witnesses honest (`OqStatic`, `OqLinMem`, in `Lin`'s region by `OqLinReg`), it returns
 the chain of the queries' folds (`oqChain`, the caller scales it), or `0` at the final level. -/
-def OqCompleteDB (fs : String → ℕ) (cert : String → V → ℕ) (name loop : String) (s : Oq) : Prop :=
+def OqCompleteDB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (s : Oq) : Prop :=
   OqFits fs cert name loop s →
     ∀ (κ : ℕ) (Lin : Main.Layout) (N cd odd : ℕ) (ecap eflags ecoefs ehs epos eqp : ℕ) (lamInv : E)
       (rounds : List FoldRound) (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K)
-      (sibs : ℕ → List Digest), 1 ≤ cd → odd ≤ s.base → N + 1 < ordG → rounds.length = s.folds →
+      (sibs : ℕ → List Digest256), 1 ≤ cd → odd ≤ s.base → N + 1 < ordG → rounds.length = s.folds →
       (s.final = 1 → hsv.length = s.nHs) →
       OqStatic s cd rounds hsv qs rows sibs (oqCount odd s.base N) →
       OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs (oqCount odd s.base N) →
@@ -65,26 +65,26 @@ def OqCompleteDB (fs : String → ℕ) (cert : String → V → ℕ) (name loop 
           oqChain odd s.base lamInv (fun k ↦ foldRow (lanesOf s.base (rows k)) (K.ofBits (qs k)) rounds) N])
         (oqBound fs name loop N)
 
-theorem find_name {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.name = f := by
+theorem find_name {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.id = f := by
   unfold Program.find? at h
   have := List.find?_some h
   simpa using this
 
-theorem loop1_true {s : Oq} {loop : String} {fl : Fn}
+theorem loop1_true {s : Oq} {loop : FnId} {fl : Fn}
     (hfl : coreProgram.find? loop = some fl) (hbl : fl.body = oqLoop1T s loop) :
     coreProgram.loop loop = true := by
   rw [Program.loop_of_find? hfl, Fn.loop, hbl, find_name hfl]
   simp [oqLoop1T, oqNextT]
 
-theorem loop0_true {s : Oq} {loop : String} {fl : Fn}
+theorem loop0_true {s : Oq} {loop : FnId} {fl : Fn}
     (hfl : coreProgram.find? loop = some fl) (hbl : fl.body = oqLoop0T s loop) :
     coreProgram.loop loop = true := by
   rw [Program.loop_of_find? hfl, Fn.loop, hbl, find_name hfl]
   simp [oqLoop0T, oqNextT]
 
 /-- **A level-0 specialization is `CompleteAtB`.** -/
-theorem oqCompleteDB1 (fs : String → ℕ) (cert : String → V → ℕ)
-    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb1 : s.base = 1) {name loop : String} {fm fl : Fn}
+theorem oqCompleteDB1 (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb1 : s.base = 1) {name loop : FnId} {fm fl : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s loop)
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)
@@ -97,8 +97,8 @@ theorem oqCompleteDB1 (fs : String → ℕ) (cert : String → V → ℕ)
     (loop1_true hfl hbl) hN hrl hhl hst hreg hmem
 
 /-- **A deeper specialization is `CompleteAtB`.** -/
-theorem oqCompleteDB0 (fs : String → ℕ) (cert : String → V → ℕ)
-    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb0 : s.base = 0) {name loop : String} {fm fl : Fn}
+theorem oqCompleteDB0 (fs : FnId → ℕ) (cert : FnId → V → ℕ)
+    {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) (hb0 : s.base = 0) {name loop : FnId} {fm fl : Fn}
     (hfm : coreProgram.find? name = some fm) (hpm : fm.params = oqMainParams)
     (hbm : fm.body = oqMainT s loop)
     (hfl : coreProgram.find? loop = some fl) (hpl : fl.params = oqLoopParams)

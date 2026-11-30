@@ -14,8 +14,9 @@ public import LeanVM.Guest.Word
 # The core IR
 
 One core function (`Fn`) per function the compiler lowers: an original function, a `Const`
-specialization (`f__L3_L5`) or a `mul_range` helper (`__loopN_f`), with the names the compiler
-gives them. Its values (`V`) are named by their position in the expansion (`Seg`), never by a
+specialization (`f__L3_L5`) or a `mul_range` helper (`__loopN_f`), numbered as the compiled functions
+(`FnId`, `Fn.id`): a call names its callee by that index, never by the compiler's name, which only the front end
+(`Expand`) and the generated data's comments keep. Its values (`V`) are named by their position in the expansion (`Seg`), never by a
 frame offset: a certificate from the compiler maps each to the frame cell holding it, several
 names possibly to one cell (the compiler shares pure results, pooled constants and repeated
 loads, which changes no relation).
@@ -45,6 +46,19 @@ range check in the function, a precondition of the function or a postcondition o
 And `frameAddr p run` says that `p` is in `K` and that every readable word at `p·g^k`,
 `k < run.length`, is the run's cell `k`, which is what the frame being memory gives.
 -/
+
+namespace LeanVM.Guest
+
+@[expose] public section
+
+/-- A function, by its index among the compiled functions (`1` the first core function, `main`; `0` the jump
+tables'): the program's `id`s (`Fn.id`), never its name, which the kernel would compare byte by byte. A notation, not a
+definition, so that every fact about one is a fact about a `Nat` (`omega`, `simp`'s arithmetic). -/
+notation "FnId" => Nat
+
+end
+
+end LeanVM.Guest
 
 namespace LeanVM.Guest.Core
 
@@ -160,6 +174,7 @@ inductive Atom where
   | touch (t p : V)
   deriving DecidableEq, Inhabited
 
+
 /-- A statement. -/
 inductive Stmt where
   | atom (a : Atom)
@@ -168,19 +183,20 @@ inductive Stmt where
   /-- `match`: arm `j` runs, inline, at `x = g^j`; the semantics requires `j < arms.length`. -/
   | match_ (x : V) (arms : List (List Stmt))
   /-- A call: the callee's relation on the argument and return words. -/
-  | call (f : String) (args rets : List V)
+  | call (f : FnId) (args rets : List V)
   /-- The conditional call ending a loop helper (`CallIfNe`): `f` runs at `c ≠ 0`. -/
-  | callIf (c : V) (f : String) (args : List V)
+  | callIf (c : V) (f : FnId) (args : List V)
   /-- A fused `match` of calls: `fs[j]` runs at `x = g^j`, `j < fs.length`, on one shared
   frame. -/
-  | dispatch (x : V) (fs : List String) (args rets : List V)
+  | dispatch (x : V) (fs : List FnId) (args rets : List V)
   /-- Return these words. -/
   | ret (vs : List V)
   deriving Inhabited, BEq
 
 /-- A core function. -/
 structure Fn where
-  name : String
+  /-- Its index (`FnId`). -/
+  id : FnId
   /-- The argument cells, flattened (`V.param k`). -/
   params : List V
   body : List Stmt
@@ -189,8 +205,155 @@ structure Fn where
 /-- A core program: its functions, `main` first. -/
 abbrev Program := List Fn
 
-/-- The function of a name. -/
-def Program.find? (P : Program) (f : String) : Option Fn := List.find? (fun g => g.name == f) P
+/-- The function of an index. -/
+def Program.find? (P : Program) (f : FnId) : Option Fn := List.find? (fun g => g.id == f) P
+
+/-! ## Chunked lists
+
+A long generated body (`lake exe guest-core`) is its chunks joined by `flatR`: the kernel walks it at one recursor step
+per element, where `c₀ ++ c₁ ++ …`, nested to the left, costs a step of `List.append`'s `brecOn` per element and per
+chunk after it. -/
+
+/-- `a ++ b` by the recursor. -/
+noncomputable def appR {α : Type} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
+
+theorem appR_eq {α : Type} (a b : List α) : appR a b = a ++ b := by
+  induction a with
+  | nil => rfl
+  | cons x a ih => exact congrArg (x :: ·) ih
+
+/-- The chunks `cs` joined, by the recursor. -/
+noncomputable def flatR {α : Type} (cs : List (List α)) : List α :=
+  List.rec (motive := fun _ => List α) [] (fun c _ r => appR c r) cs
+
+theorem flatR_eq {α : Type} (cs : List (List α)) : flatR cs = cs.flatten := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => show appR c (flatR cs) = _; rw [appR_eq, ih, List.flatten_cons]
+
+/-- The step of `dropR` at the list `x :: xs`, `r` the drop of `xs`: the list at `0`, else `r` at the count less one.
+The count is cased by `Nat.rec`, which hands the successor case the literal below it, so it stays a literal (a
+chain of `Nat.sub` would be evaluated again at each step, quadratic in the count); a definition, so the kernel
+unfolds it in its loop rather than by a nested call. -/
+noncomputable def dropStep {α : Type} (x : α) (xs : List α) (r : ℕ → List α) (n : ℕ) : List α :=
+  Nat.rec (motive := fun _ => List α) (x :: xs) (fun m _ => r m) n
+
+/-- `l.drop n` by the recursor. -/
+noncomputable def dropR {α : Type} (l : List α) (n : ℕ) : List α :=
+  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x xs r n => dropStep x xs r n) l n
+
+theorem dropR_eq {α : Type} (l : List α) (n : ℕ) : dropR l n = l.drop n := by
+  induction l generalizing n with
+  | nil => cases n <;> rfl
+  | cons x l ih => cases n with
+    | zero => rfl
+    | succ n => show dropR l n = _; rw [ih]; rfl
+
+/-- The step of `takeR` at the list `x :: _`, `r` the take of the rest, the count cased as in `dropStep`. -/
+noncomputable def takeStep {α : Type} (x : α) (r : ℕ → List α) (n : ℕ) : List α :=
+  Nat.rec (motive := fun _ => List α) [] (fun m _ => x :: r m) n
+
+/-- `l.take n` by the recursor. -/
+noncomputable def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
+  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x _ r n => takeStep x r n) l n
+
+theorem takeR_eq {α : Type} (l : List α) (n : ℕ) : takeR l n = l.take n := by
+  induction l generalizing n with
+  | nil => cases n <;> rfl
+  | cons x l ih => cases n with
+    | zero => rfl
+    | succ n => show x :: takeR l n = _; rw [ih]; rfl
+
+/-! A list's last two elements (`last2`) and the list without them (`dropLast2`), each in one pass of the recursor:
+a loop helper's tail and body. -/
+
+/-- A step of `last2`, `x` read after `b`: a definition, which the kernel unfolds in its loop rather than by a
+nested call, so a long list does not exhaust its stack. -/
+def last2Step {α : Type} (r : Option α → Option α → Option (α × α)) (b : Option α) (x : α) : Option (α × α) :=
+  r b (some x)
+
+/-- The last two elements of a list, by the recursor in one pass. -/
+noncomputable def last2 {α : Type} (l : List α) : Option (α × α) :=
+  List.rec (motive := fun _ => Option α → Option α → Option (α × α))
+    (fun a b => match a, b with
+      | some a, some b => some (a, b)
+      | _, _ => none)
+    (fun x _ r _ b => last2Step r b x) l none none
+
+/-- The last two elements of a list, from its reverse. -/
+def last2S {α : Type} (l : List α) : Option (α × α) :=
+  match l.reverse with
+  | b :: a :: _ => some (a, b)
+  | _ => none
+
+theorem last2S_cons {α : Type} (x : α) (l : List α) (h : 2 ≤ l.length) : last2S (x :: l) = last2S l := by
+  unfold last2S
+  rw [List.reverse_cons]
+  match hr : l.reverse with
+  | [] => rw [← List.length_reverse, hr] at h; simp at h
+  | [_] => rw [← List.length_reverse, hr] at h; simp at h
+  | b :: a :: r => rfl
+
+theorem last2_eq {α : Type} (l : List α) : last2 l = last2S l := by
+  have h : ∀ (l : List α) (a b : Option α), (a.isSome → b.isSome) →
+      (List.rec (motive := fun _ => Option α → Option α → Option (α × α))
+        (fun a b => match a, b with
+          | some a, some b => some (a, b)
+          | _, _ => none)
+        (fun x _ r _ b => last2Step r b x) l a b : Option (α × α)) = last2S (a.toList ++ b.toList ++ l) := by
+    intro l
+    induction l with
+    | nil =>
+      intro a b hab
+      rcases a with _ | x <;> rcases b with _ | y
+      · rfl
+      · rfl
+      · simp at hab
+      · rfl
+    | cons z l ih =>
+      intro a b hab
+      refine (ih b (some z) (fun _ ↦ rfl)).trans ?_
+      rcases a with _ | x
+      · simp
+      · rcases b with _ | y
+        · simp at hab
+        · simp only [Option.toList_some, List.cons_append, List.nil_append]
+          exact (last2S_cons x (y :: z :: l) (by simp)).symm
+  exact (h l none none (fun h ↦ h)).trans (by simp)
+
+/-- A list without its last two elements, by the recursor in one pass, each element as it is read. -/
+noncomputable def dropLast2 {α : Type} (l : List α) : List α :=
+  List.rec (motive := fun _ => Option α → Option α → List α) (fun _ _ => [])
+    (fun x _ r a b => match a with
+      | some a => a :: r b (some x)
+      | none => r b (some x)) l none none
+
+theorem dropLast2_eq {α : Type} (l : List α) : dropLast2 l = l.take (l.length - 2) := by
+  have h : ∀ (l : List α) (a b : Option α), (a.isSome → b.isSome) →
+      (List.rec (motive := fun _ => Option α → Option α → List α) (fun _ _ => [])
+        (fun x _ r a b => match a with
+          | some a => a :: r b (some x)
+          | none => r b (some x)) l a b : List α) =
+        (a.toList ++ b.toList ++ l).take ((a.toList ++ b.toList ++ l).length - 2) := by
+    intro l
+    induction l with
+    | nil =>
+      intro a b hab
+      rcases a with _ | x <;> rcases b with _ | y
+      · rfl
+      · rfl
+      · simp at hab
+      · rfl
+    | cons z l ih =>
+      intro a b hab
+      rcases a with _ | x
+      · refine (ih b (some z) (fun _ ↦ rfl)).trans ?_
+        simp
+      · rcases b with _ | y
+        · simp at hab
+        · refine congrArg (x :: ·) ((ih (some y) (some z) (fun _ ↦ rfl)).trans ?_)
+          simp
+  exact (h l none none (fun h ↦ h)).trans (by simp)
 
 /-! ## Semantics -/
 
@@ -201,7 +364,7 @@ abbrev Val := V → E
 abbrev Reader := K → Option E
 
 /-- A call relation: callee, argument words, return words. -/
-abbrev CallRel := String → List E → List E → Prop
+abbrev CallRel := FnId → List E → List E → Prop
 
 /-- A `DEREF` through the pointer word `p`: `p` is in `K` and the word at `p·g^off` is `d`. -/
 def LoadHolds (rd : Reader) (p : E) (off : Nat) (d : E) : Prop :=

@@ -10,8 +10,10 @@ module
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.EndExecAReady
 public import LeanVM.Guest.Memory.Scope
-public import LeanVM.Guest.Checked
+public import LeanVM.Guest.Checked.PowTree
 public import LeanVM.Guest.B1.Placement.Common
+public import LeanVM.Guest.B1.Whir.Finish
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Dynamic sizes are powers of `g`
@@ -50,7 +52,7 @@ def MemNz (rd : Reader) : Prop :=
     ofK (addressOfIndex m) = x * y → LoadHolds rd y 0 t2 → ∃ e ≤ m, x = ofK (addressOfIndex e)
 
 /-- **The listed words of a node** (`Res.nzUp`), among its arguments then its returns, are `NZ`. -/
-def UpOk (f : String) (args rets : List E) : Prop :=
+def UpOk (f : FnId) (args rets : List E) : Prop :=
   ∀ c ∈ nzUp, c.1 = f → ∀ w, (args ++ rets)[c.2]? = some w → NZ w
 
 /-- **The carried parameters of an instance** (`Res.carriedNz`) are `NZ`. -/
@@ -74,9 +76,6 @@ theorem exists_gpow {x : K} (hx : x ≠ 0) : ∃ n, x = addressOfIndex n := by
   obtain ⟨i, hi⟩ := (hf.bijective_of_nat_card_le hc).2 (Units.mk0 x hx)
   exact ⟨i, (congrArg Units.val hi).symm⟩
 
-theorem ofK_ne_zero' {a : K} (h : a ≠ 0) : ofK a ≠ 0 := fun h0 ↦
-  h (ofK_injective (h0.trans (map_zero (algebraMap K E)).symm))
-
 theorem limb_zero : (0 : E).limb 0 = 0 := by
   rw [show (0 : E) = ofK 0 from (map_zero (algebraMap K E)).symm, limb_ofK]
   rfl
@@ -93,10 +92,10 @@ theorem NZ.pow {x : E} (h : NZ x) : ∃ n, x = ofK (addressOfIndex n) := by
   exact ⟨n, by rw [Core.eq_ofK_limb h.1, hn]⟩
 
 theorem nz_gpow (n : ℕ) : NZ (ofK (addressOfIndex n)) :=
-  ⟨B2C.isInK_ofK _, ofK_ne_zero' (gpow_ne_zero n)⟩
+  ⟨B2C.isInK_ofK _, LeanVM.Guest.B1.Whir.ofK_ne_zero (gpow_ne_zero n)⟩
 
 theorem NZ.mul {a b : E} (ha : NZ a) (hb : NZ b) : NZ (a * b) :=
-  ⟨isInK_mul ha.1 hb.1, mul_ne_zero ha.2 hb.2⟩
+  ⟨LeanVM.Guest.B1.isInK_mul ha.1 hb.1, mul_ne_zero ha.2 hb.2⟩
 
 /-- A factor of an `NZ` product by a nonzero value of `K` is `NZ`. -/
 theorem NZ.of_mul {a b : E} (hd : NZ (a * b)) (ha : IsInK a) : NZ b := by
@@ -184,7 +183,7 @@ theorem kIn1_sound {kv : List V} {sp : List Ev} (hkv : ∀ u ∈ kv, IsInK (σ u
       · rename_i d x y
         obtain ⟨⟨hd, hx⟩, hy⟩ := hm
         rw [← veq_eq hd, this]
-        exact isInK_mul (kIn0_sound hkv hh hx) (kIn0_sound hkv hh hy)
+        exact LeanVM.Guest.B1.isInK_mul (kIn0_sound hkv hh hx) (kIn0_sound hkv hh hy)
     | _ => simp at hm
 
 /-- **`kIn` puts its value in `K`.** -/
@@ -208,7 +207,7 @@ theorem kIn_sound {kv : List V} {sp : List Ev} (hkv : ∀ u ∈ kv, IsInK (σ u)
         · rename_i d x y
           obtain ⟨⟨hd, hx⟩, hy⟩ := hm
           rw [← veq_eq hd, this]
-          exact isInK_mul (kIn_sound hkv hh n x hx) (kIn_sound hkv hh n y hy)
+          exact LeanVM.Guest.B1.isInK_mul (kIn_sound hkv hh n x hx) (kIn_sound hkv hh n y hy)
       | _ => simp at hm
 
 /-- The listed words of a context's calls are `NZ`. -/
@@ -295,8 +294,8 @@ theorem tabAt_sound (hm : MemNz rd) {sp : List Ev} (hh : ∀ e ∈ sp, e.Holds r
           have hst := hh _ he3
           simp only [Ev.Holds, Atom.Holds] at hst
           rw [veq_eq hT, ho] at hst
-          rw [hJe, ← Value.gen_pow_eq_ofK, B1.Tables.tb_loadHolds_mul_gen_pow] at hld
-          rw [B1.Tables.tb_loadHolds_unique hld hst]
+          rw [hJe, ← Value.gen_pow_eq_ofK, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hld
+          rw [LeanVM.Guest.B1.loadHolds_unique hld hst]
           exact hnz w hw
         | _ => simp at h3
       · simp at h2
@@ -480,8 +479,8 @@ theorem selTabAt_sound (hM : MemNz rd) {sp : List Ev} (hh : ∀ e ∈ sp, e.Hold
     have hst := hh _ he3
     simp only [Ev.Holds, Atom.Holds] at hst
     rw [veq_eq hT, ho] at hst
-    rw [hJe, ← Value.gen_pow_eq_ofK, B1.Tables.tb_loadHolds_mul_gen_pow] at hld
-    rw [B1.Tables.tb_loadHolds_unique hld hst]
+    rw [hJe, ← Value.gen_pow_eq_ofK, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hld
+    rw [LeanVM.Guest.B1.loadHolds_unique hld hst]
     exact nzOf_sound hM (by simp) hh hup _ _ hw
   | _ => simp at h3
 
@@ -527,10 +526,10 @@ end
 
 /-! ## The listed words of a valid tree -/
 
-theorem call_mem_calls {es : List Ev} {g : String} {args rets : List V} (h : Ev.call g args rets ∈ es) :
+theorem call_mem_calls {es : List Ev} {g : FnId} {args rets : List V} (h : Ev.call g args rets ∈ es) :
     (⟨g, args, rets, true⟩ : Call) ∈ calls es := mem_calls_of_call h
 
-theorem carryNzG_of {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn) : carryNzG fn = true :=
+theorem carryNzG_of {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) : carryNzG fn = true :=
   carryNz_all fn (List.mem_of_find?_eq_some hf)
 
 section
@@ -542,7 +541,7 @@ mutual
 theorem up_valid (hrd : MemNz rd) :
     ∀ (t : Tree) {args rets : List E}, t.Valid coreProgram rd args rets → UpOk t.name args rets
   | .node f σ _ kids, args, rets, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩ => by
-    have hname : fn.name = f := fn_name_of_find hf
+    have hname : fn.id = f := fn_name_of_find hf
     have hG := carryNzG_of hf
     simp only [carryNzG, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq] at hG
     have hupc : ∀ ctx : List Ev, (∀ x ∈ ctx, x ∈ es) → UpCtx σ ctx := fun ctx hctx g a r hg ↦
@@ -614,9 +613,9 @@ theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
 
 /-- The values `kvNz` lists of an honest instance are `NZ`, given its carried parameters. -/
 theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
-  have hname : fn.name = f := fn_name_of_find hf
+  have hname : fn.id = f := fn_name_of_find hf
   intro u hu
   -- what its own body pins
   have hown : ∀ u, ownChk fn u = true → NZ (σ u) := by
@@ -705,13 +704,14 @@ theorem carryNzQ_step (hr : r.Ok) :
   rw [← hav]
   exact hpin a hs'
 
+set_option maxRecDepth 4000 in
 /-- **The carried parameters at every honest instance.** -/
 theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryNzQ J := by
   refine insts_all hr (carryNzQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
   subst hn
-  have : ∀ c ∈ carriedNz, c.1 ≠ "main" := by decide
+  have : ∀ c ∈ carriedNz, c.1 ≠ fn_idx% «main» := by decide
   exact absurd hcf (this c hc)
 
 end

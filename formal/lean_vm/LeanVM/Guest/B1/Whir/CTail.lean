@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CLvCommit
 public import LeanVM.Guest.B1.Whir.TailRun
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The closing rounds, honestly
@@ -45,7 +46,7 @@ theorem tailRets_length (cap : List E) (cur cl : E) (p : E × E) : (tailRets cap
 def TailC (C : CallRel) (rd : Reader) (tch tabs : E) : ℕ → List (E × E) → List E → E → E → Prop
   | _, [], _, _, _ => True
   | j, p :: rest, cap, cl, cur =>
-    C "opening_tail_round" (cap ++ [cur, cl, tabs]) (tailRets cap cur cl p) ∧
+    C fn_idx% «opening_tail_round» (cap ++ [cur, cl, tabs]) (tailRets cap cur cl p) ∧
       LoadHolds rd tch j ((tailRets cap cur cl p).getD 7 0) ∧
       TailC C rd tch tabs (j + 1) rest ((tailRets cap cur cl p).take 5) ((tailRets cap cur cl p).getD 6 0)
         (cur * gen ^ 2)
@@ -85,7 +86,7 @@ theorem osTailRounds_k (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.k ≤ (osTa
 /-- **One closing round, honestly**. -/
 theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf)
     (hok : ∀ C rd, HM M H C rd → st.Ok σ) (htch : tch < st.k) (p : E × E)
-    (hC : ∀ C rd, HM M H C rd → C "opening_tail_round" (st.fsv σ ++ [st.cur σ, σ (.n st.claim), σ (.n osTabs)])
+    (hC : ∀ C rd, HM M H C rd → C fn_idx% «opening_tail_round» (st.fsv σ ++ [st.cur σ, σ (.n st.claim), σ (.n osTabs)])
         (tailRets (st.fsv σ) (st.cur σ) (σ (.n st.claim)) p) ∧
       LoadHolds rd (σ (.n tch)) j ((tailRets (st.fsv σ) (st.cur σ) (σ (.n st.claim)) p).getD 7 0)) :
     BlkA M H σ st.k (osTailRound tch j st).2.k (osTailRound tch j st).1 (fun σ' ↦
@@ -101,7 +102,7 @@ theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf)
   have k1 : st.k ≤ r := osCurS_k st
   have pcu : cu.2.1 < r := osMat_ptr_lt _ _ _ hsf.below.cb
   have hA := osCurS_blkA (M := M) (H := H) σ hsf.below.cb hsf.co
-  have b1 := BlkA.seq k1 (show r ≤ r + 8 by omega) hA (B := [.call "opening_tail_round"
+  have b1 := BlkA.seq k1 (show r ≤ r + 8 by omega) hA (B := [.call fn_idx% «opening_tail_round»
       ((st.fs ++ [cu.2.1, st.claim, osTabs]).map V.n) (osRun r 8)])
     (OutB := fun σ' ↦ ∀ i < 8, σ' (.n (r + i)) = rets.getD i 0) fun σ1 ha1 ho1 ↦ by
     refine call_blk rets (tailRets_length _ _ _ _) (fun i hi ↦ ?_) fun C rd hH ↦ ?_
@@ -148,7 +149,7 @@ theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf)
     rw [e0 5 (by omega)]
     simp [hrets, tailRets, Fs.squeeze, capOf, OsSt.cur]
   · show cvOf (cu.1 ++ _) σ' = _
-    rw [cvOf_append, cvOf_of_calls (osCurS_calls st), cvOf_of_calls (show [Stmt.call "opening_tail_round"
+    rw [cvOf_append, cvOf_of_calls (osCurS_calls st), cvOf_of_calls (show [Stmt.call fn_idx% «opening_tail_round»
       ((st.fs ++ [cu.2.1, st.claim, osTabs]).map V.n) (osRun r 8), osLd (r + 7) tch j].filterMap callVs =
       [(st.fs ++ [cu.2.1, st.claim, osTabs]).map V.n ++ osRun r 8] from rfl)]
     simp only [List.map_nil, List.nil_append, List.map_cons, List.map_append, List.map_map]

@@ -120,10 +120,10 @@ def guardOf (b : Aff) : Option (ℕ × ℕ) :=
     | [(k, 0)] => some (b.c - gT, k)
     | _ => none) else none
 
-/-- A constant word is `g^e`: the word `2^e` below the first reduction, by digits above. -/
+/-- A constant word is `g^e`: the word `2^e` below the first reduction, by one product above. -/
 def constOk (w : E) (e : ℕ) : Bool :=
   decide (e < 2 ^ 20) && decide (w.limb 1 = 0) &&
-    (if e < 64 then decide (w.limb 0 = K.ofBits (2 ^ e)) else decide (w.limb 0 = K.ofBits (Pow.gpowN e)))
+    (if e < 64 then decide (w.limb 0 = K.ofBits (2 ^ e)) else decide (w.limb 0 = K.ofBits (Pow.gpowM e)))
 
 /-- `lookupV`, compiled. -/
 def lookupVC {α : Type} (v : V) : List (V × α) → Option α
@@ -155,10 +155,22 @@ theorem lookupV_mem {α : Type} {v : V} {a : α} : ∀ {l : List (V × α)}, loo
         rw [hq] at h
         exact List.mem_cons_of_mem _ (lookupV_mem h)
 
-/-- A value's position among the parameters from `k`, its index compared first. -/
-def vidx (v : V) : List V → ℕ → Option ℕ
+/-- `vidx`, compiled. -/
+def vidxC (v : V) : List V → ℕ → Option ℕ
   | [], _ => none
-  | p :: ps, k => if v.idx == p.idx && decide (v = p) then some k else vidx v ps (k + 1)
+  | p :: ps, k => bif Nat.beq v.idx p.idx && decide (v = p) then some k else vidxC v ps (k + 1)
+
+/-- A value's position among the parameters from `k`, its index compared first; on the recursor, as
+`lookupV` (`vidxC` where compiled). -/
+noncomputable def vidx (v : V) (ps : List V) (k : ℕ) : Option ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → Option ℕ) (fun _ ↦ none)
+    (fun p _ r k ↦ bif Nat.beq v.idx p.idx && decide (v = p) then some k else r (k + 1)) ps k
+
+@[csimp] theorem vidx_eq_vidxC : @vidx = @vidxC := by
+  funext v ps k
+  induction ps generalizing k with
+  | nil => rfl
+  | cons p ps ih => exact congrArg (cond _ _) (ih (k + 1))
 
 /-- What a value is to the checker. -/
 inductive VCls where
@@ -237,14 +249,14 @@ def transB (ρ : Env) (ps : List V) (args : List V) (pre : List (ℕ × ℕ)) (b
 def Acc.zero : Acc := (⟨0, []⟩, [])
 
 /-- A `callIf`'s phantom, counting words: its callee's frame, by `wl`. -/
-def phB (wl : String → Option ℕ) (α : Bool) (g : String) : Option Acc :=
+def phB (wl : FnId → Option ℕ) (α : Bool) (g : FnId) : Option Acc :=
   if α then (wl g).map fun n => (⟨n, []⟩, []) else some Acc.zero
 
 /-- **A call site's bound**: a callee's certificate at the site's arguments; a loop helper's run,
 its iterations at its certificate's bound and, counting words, its run's one phantom frame (`phB`)
 once. -/
-def siteB (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ρ : Env) (ps : List V)
-    (g : String) (args : List V) : Option Acc :=
+def siteB (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ρ : Env) (ps : List V)
+    (g : FnId) (args : List V) : Option Acc :=
   match cert g with
   | .none => none
   | .stat pre b _ => transB ρ ps args pre b
@@ -292,8 +304,8 @@ def guardB (β : BEnv) (c : V) : Option (ℕ × ℕ) :=
 /-- **A loop entered by a `callIf` on its guard** `g^a0 + end` (`guardB`), its start `g^a0`: taken, the end is not
 the start, so the run's iterations are `e - a0` for an end `g^e`, `a0 ≤ e` (or a caller's parameter at least
 `a0`, the precondition `(k, gT + a0)`); `none` where it does not apply. -/
-def siteBL (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ρ : Env) (ps : List V)
-    (g : String) (args : List V) (a0 k : ℕ) : Option Acc :=
+def siteBL (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ρ : Env) (ps : List V)
+    (g : FnId) (args : List V) (a0 k : ℕ) : Option Acc :=
   match cert g, phB wl α g, args[0]?, args[1]? with
   | .loop none pre b _, some p, some v0, some v1 =>
       match cls ρ ps v0 with
@@ -312,8 +324,8 @@ def siteBL (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ρ
   | _, _, _, _ => none
 
 /-- **A `callIf` site's bound**: on its guard (`guardB`), the loop rule `siteBL` where it applies, else `siteB`. -/
-def siteBC (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ρ : Env × BEnv) (ps : List V)
-    (c : V) (g : String) (args : List V) : Option Acc :=
+def siteBC (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ρ : Env × BEnv) (ps : List V)
+    (c : V) (g : FnId) (args : List V) : Option Acc :=
   match guardB ρ.2 c with
   | some (a0, k) => match siteBL cert wl α ρ.1 ps g args a0 k with
     | some r => some r
@@ -361,8 +373,8 @@ def atomB (α : Bool) (ks : List (V × ℕ)) (ps : List V) (ρ : Env × BEnv) :
 mutual
 /-- **A block's bound**: its call sites' bounds (and, counting words, its `HeapBuf`s) summed, the
 certified constants threaded. -/
-def blockB (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks : List (V × ℕ)) (ps : List V)
-    (self : String) :
+def blockB (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ)) (ps : List V)
+    (self : FnId) :
     Env × BEnv → List Stmt → Option Acc
   | _, [] => some (⟨0, []⟩, [])
   | ρ, .atom a :: ss =>
@@ -384,8 +396,8 @@ def blockB (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks
   | _, .ret _ :: _ => some (⟨0, []⟩, [])
 
 /-- The arms' bounds, summed. -/
-def armsB (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks : List (V × ℕ)) (ps : List V)
-    (self : String) :
+def armsB (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ)) (ps : List V)
+    (self : FnId) :
     Env × BEnv → List (List Stmt) → Option Acc
   | _, [] => some (⟨0, []⟩, [])
   | ρ, a :: as => Option.maxAcc (blockB cert wl α ks ps self ρ a) (armsB cert wl α ks ps self ρ as)
@@ -394,8 +406,8 @@ end
 /-- **`blockB` on the recursor**, for the kernel: each statement gives its bound and the
 constants after it, or stops the block (`ret`) (`stmtR`, `blockR`, `armsR`, equal to `blockB`
 by `blockR_eq`). -/
-noncomputable def stmtR (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks : List (V × ℕ))
-    (ps : List V) (self : String) :
+noncomputable def stmtR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
+    (ps : List V) (self : FnId) :
     Stmt → Env × BEnv → Option (Acc × Option (Env × BEnv)) :=
   @Stmt.rec (fun _ => Env × BEnv → Option (Acc × Option (Env × BEnv))) (fun _ => Env × BEnv → Option Acc)
     (fun _ => Env × BEnv → Option Acc)
@@ -416,8 +428,8 @@ noncomputable def stmtR (cert : String → Cert) (wl : String → Option ℕ) (�
     (fun _ _ ha has ρ => Option.maxAcc (ha ρ) (has ρ))
 
 /-- `stmtR` of a block. -/
-noncomputable def blockR (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks : List (V × ℕ))
-    (ps : List V) (self : String) :
+noncomputable def blockR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
+    (ps : List V) (self : FnId) :
     List Stmt → Env × BEnv → Option Acc :=
   @Stmt.rec_1 (fun _ => Env × BEnv → Option (Acc × Option (Env × BEnv))) (fun _ => Env × BEnv → Option Acc)
     (fun _ => Env × BEnv → Option Acc)
@@ -438,8 +450,8 @@ noncomputable def blockR (cert : String → Cert) (wl : String → Option ℕ) (
     (fun _ _ ha has ρ => Option.maxAcc (ha ρ) (has ρ))
 
 /-- `stmtR` of arms. -/
-noncomputable def armsR (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks : List (V × ℕ))
-    (ps : List V) (self : String) :
+noncomputable def armsR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
+    (ps : List V) (self : FnId) :
     List (List Stmt) → Env × BEnv → Option Acc :=
   @Stmt.rec_2 (fun _ => Env × BEnv → Option (Acc × Option (Env × BEnv))) (fun _ => Env × BEnv → Option Acc)
     (fun _ => Env × BEnv → Option Acc)
@@ -486,17 +498,31 @@ theorem vBeq_iff {a b : V} : vBeq a b = true ↔ a = b := by
   simp only [vBeq, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, V.mk.injEq]
   tauto
 
-/-- The top-level atom of a block defining `d`. -/
-def defAtom (d : V) : List Stmt → Option Atom
+/-- Atom `a` defines `d`: a constant, a sum or a product into `d`. -/
+def dstIs (d : V) : Atom → Bool
+  | .const x _ => vBeq x d
+  | .add x _ _ => vBeq x d
+  | .mul x _ _ => vBeq x d
+  | _ => false
+
+/-- `defAtom`, compiled. -/
+def defAtomC (d : V) : List Stmt → Option Atom
   | [] => none
-  | .atom a :: ss =>
-      let dst? : Option V := match a with
-        | .const x _ => some x
-        | .add x _ _ => some x
-        | .mul x _ _ => some x
-        | _ => none
-      if dst?.any (vBeq · d) then some a else defAtom d ss
-  | _ :: ss => defAtom d ss
+  | .atom a :: ss => bif dstIs d a then some a else defAtomC d ss
+  | _ :: ss => defAtomC d ss
+
+/-- The top-level atom of a block defining `d`, on the recursor (`defAtomC` where compiled). -/
+noncomputable def defAtom (d : V) (l : List Stmt) : Option Atom :=
+  List.rec (motive := fun _ ↦ Option Atom) none
+    (fun s _ r ↦ match s with
+      | .atom a => bif dstIs d a then some a else r
+      | _ => r) l
+
+@[csimp] theorem defAtom_eq_defAtomC : @defAtom = @defAtomC := by
+  funext d l
+  induction l with
+  | nil => rfl
+  | cons s l ih => cases s <;> simp only [defAtom, defAtomC] at ih ⊢ <;> rw [ih]
 
 /-- `d = p · g` by a top-level `mul` with a constant `g`. -/
 def isStep (pre : List Stmt) (p d : V) : Bool :=
@@ -523,7 +549,7 @@ def loopTail (fn : Fn) (endc : Option ℕ) : Option (List Stmt) :=
   match fn.body.reverse, fn.params with
   | .ret [] :: .callIf c g (i' :: rest) :: rpre, p0 :: prest =>
       let pre := rpre.reverse
-      if g = fn.name ∧ rest = prest ∧ isStep pre p0 i' = true ∧
+      if g = fn.id ∧ rest = prest ∧ isStep pre p0 i' = true ∧
           (match defAtom c pre with
             | some (.add _ x y) => (isStep pre p0 x && isEnd pre prest.head? endc y) ||
                 (isStep pre p0 y && isEnd pre prest.head? endc x)
@@ -540,10 +566,18 @@ inductive NTree (α : Type) where
   | leaf
   | node (k : ℕ) (v : α) (l r : NTree α)
 
-/-- The value of an index. -/
-def NTree.find {α : Type} : NTree α → ℕ → Option α
-  | .leaf, _ => none
-  | .node k v l r, i => if Nat.beq i k then some v else if Nat.blt i k then l.find i else r.find i
+/-- **The value of an index**, by the recursor and raw `Nat` tests, for the kernel (`find_leaf`, `find_node`). -/
+noncomputable def NTree.find {α : Type} (t : NTree α) (i : ℕ) : Option α :=
+  @NTree.rec α (fun _ ↦ Option α) none
+    (fun k v _ _ fl fr ↦ Bool.rec (Bool.rec fr fl (Nat.blt i k)) (some v) (Nat.beq i k)) t
+
+@[simp] theorem NTree.find_leaf {α : Type} (i : ℕ) : (NTree.leaf : NTree α).find i = none := rfl
+
+theorem NTree.find_node {α : Type} (k : ℕ) (v : α) (l r : NTree α) (i : ℕ) :
+    (NTree.node k v l r).find i = if Nat.beq i k then some v else if Nat.blt i k then l.find i else r.find i := by
+  change @Bool.rec (fun _ ↦ Option α) (@Bool.rec (fun _ ↦ Option α) (r.find i) (l.find i) (Nat.blt i k)) (some v)
+    (Nat.beq i k) = _
+  cases Nat.beq i k <;> cases Nat.blt i k <;> rfl
 
 /-- Every value of the tree satisfies `p`. -/
 def NTree.all {α : Type} (p : α → Bool) : NTree α → Bool
@@ -552,10 +586,10 @@ def NTree.all {α : Type} (p : α → Bool) : NTree α → Bool
 
 theorem NTree.find_all {α : Type} {p : α → Bool} : ∀ {t : NTree α} {k : ℕ} {v : α}, t.all p = true →
     t.find k = some v → p v = true
-  | .leaf, _, _, _, h => by simp [NTree.find] at h
+  | .leaf, _, _, _, h => by simp at h
   | .node k' v' l r, k, v, ha, h => by
       simp only [NTree.all, Bool.and_eq_true] at ha
-      simp only [NTree.find] at h
+      rw [NTree.find_node] at h
       split_ifs at h
       · cases h; exact ha.1.1
       · exact NTree.find_all ha.1.2 h
@@ -565,43 +599,43 @@ theorem NTree.find_all {α : Type} {p : α → Bool} : ∀ {t : NTree α} {k : �
 def Aff.leB (a b : Aff) : Bool := decide (a.c ≤ b.c) && a.cs == b.cs
 
 /-- A `stat` certificate's check of a body of `fn`. -/
-noncomputable def statB (look : String → Cert) (wl : String → Option ℕ) (α : Bool) (pre : List (ℕ × ℕ)) (b : Aff)
+noncomputable def statB (look : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (pre : List (ℕ × ℕ)) (b : Aff)
     (ks : List (V × ℕ)) (w : ℕ) (fn : Fn) (body : List Stmt) : Bool :=
-  match blockR look wl α ks fn.params fn.name body ([], []) with
+  match blockR look wl α ks fn.params fn.id body ([], []) with
   | some r => Aff.leB ⟨w + r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre)
   | none => false
 
 /-- **The check of a function** against its certificate `own`, its frame weighing `w`, its
 callees' certificates by `look`, counting words if `α`. -/
-noncomputable def chkFn (look : String → Cert) (wl : String → Option ℕ) (α : Bool) (own : Cert) (w : ℕ)
+noncomputable def chkFn (look : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (own : Cert) (w : ℕ)
     (fn : Fn) : Bool :=
   match own with
   | .none => true
   | .stat pre b ks => statB look wl α pre b ks w fn fn.body || selSplit fn.body (statB look wl α pre b ks w fn)
   | .loop endc pre b ks =>
       match loopShape fn endc with
-      | some pre' => match blockR look wl α ks fn.params fn.name pre' ([], []) with
+      | some pre' => match blockR look wl α ks fn.params fn.id pre' ([], []) with
         | some r => Aff.leB ⟨w + r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre) &&
             b.cs.all (·.1 ≠ 0) && pre.all (·.1 ≠ 0)
         | none => false
       | none => false
 
 /-- A lookup agreeing with `cert` wherever it gives a certificate. -/
-def LookOk (look cert : String → Cert) : Prop := ∀ g, look g ≠ .none → look g = cert g
+def LookOk (look cert : FnId → Cert) : Prop := ∀ g, look g ≠ .none → look g = cert g
 
 /-- A weight lookup bounding `ω` wherever it gives a weight. -/
-def WlOk (wl : String → Option ℕ) (ω : String → ℕ) : Prop := ∀ g n, wl g = some n → ω g ≤ n
+def WlOk (wl : FnId → Option ℕ) (ω : FnId → ℕ) : Prop := ∀ g n, wl g = some n → ω g ≤ n
 
 /-- **A program checked but for the functions of `X`**: every other function passes against its
 certificate, by some lookups of its callees' certificates and weights agreeing with `cert` and
 `ω`. -/
-def CheckedExcept (P : Core.Program) (α : Bool) (cert : String → Cert) (ω : String → ℕ)
-    (X : String → Prop) : Prop :=
-  ∀ fn ∈ P, ¬ X fn.name → ∃ look wl, LookOk look cert ∧ WlOk wl ω ∧
-    chkFn look wl α (cert fn.name) (ω fn.name) fn = true
+def CheckedExcept (P : Core.Program) (α : Bool) (cert : FnId → Cert) (ω : FnId → ℕ)
+    (X : FnId → Prop) : Prop :=
+  ∀ fn ∈ P, ¬ X fn.id → ∃ look wl, LookOk look cert ∧ WlOk wl ω ∧
+    chkFn look wl α (cert fn.id) (ω fn.id) fn = true
 
 /-- **A checked program**: every function passes. -/
-def Checked (P : Core.Program) (α : Bool) (cert : String → Cert) (ω : String → ℕ) : Prop :=
+def Checked (P : Core.Program) (α : Bool) (cert : FnId → Cert) (ω : FnId → ℕ) : Prop :=
   CheckedExcept P α cert ω fun _ => False
 
 end

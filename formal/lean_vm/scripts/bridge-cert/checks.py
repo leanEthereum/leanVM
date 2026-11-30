@@ -1,6 +1,7 @@
 """The hint bridge's per-function checks: the jump cells' (`jumpcells.py`), the computed hints' (`pair.py`), the witness
 hints' (`wit.py`) and the allocation hints' (`alloc.py`), each with its link modules and assembly. A hash pack's checks
-of the four are one module (`LeanVM/Guest/Bridge/Chk/<pack>.lean`), and so are a link module's
+of the four are one module with those of the other packs of its group (`LeanVM/Guest/Bridge/Chk/<group>.lean`,
+`genfiles.pack_group`), and so are a link module's
 (`Chk/Link*.lean`), so that each pays its imports once; a long function's and a named pack's stay apart. Run after
 `progal.py`; `--check` writes nothing and fails when a file is stale.
 
@@ -32,14 +33,14 @@ def run(check):
             if os.path.dirname(p) != os.path.join(BR, d):
                 continue
             if name.startswith(pre) and re.fullmatch(r'P\d+', name[len(pre):]):
-                name = name[len(pre):]
-                mod, what = f'LeanVM.Guest.Bridge.Chk.«{name}»', f"The bridge's checks of pack `{name}`'s functions."
+                name = genfiles.pack_group(name[len(pre):])
+                mod, what = f'LeanVM.Guest.Bridge.Chk.«{name}»', f"The bridge's checks of the functions of group `{name}`'s packs."
             elif re.fullmatch(r'Link\d+', name):
                 mod, what = f'LeanVM.Guest.Bridge.Chk.{name}', f"The bridge's checks of the functions of `Checked.{name}`."
             else:
                 continue
             groups.setdefault(os.path.join(OUT, name + '.lean'), (mod, what, []))[2].append(p)
-    files = genfiles.merge(files, groups, genfiles.header('bridge-cert/checks.py'))
+    files = data.sequential(genfiles.merge(files, groups, genfiles.header('bridge-cert/checks.py')))
     stale = genfiles.sync(files, existing, check)
     print(f'bridge-cert: {len(groups)} modules of checks merged')
     genfiles.fail_if_stale(stale, check, data.LEAN_VM)

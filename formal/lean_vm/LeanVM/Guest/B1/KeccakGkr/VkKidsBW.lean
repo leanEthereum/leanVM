@@ -33,8 +33,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakGkr
 @[expose] public section
 
 /-- **The copy loops' runs' words at `B2C.fs`**: at most `17` per iteration and their frame. -/
-theorem copyLoop_totalLeOn_fs : ∀ name ∈ [name% «verify_keccak_loop0», name% «verify_keccak_loop1»,
-    name% «verify_keccak_loop2»],
+theorem copyLoop_totalLeOn_fs : ∀ name ∈ [fn_idx% «verify_keccak_loop0», fn_idx% «verify_keccak_loop1»,
+    fn_idx% «verify_keccak_loop2»],
     TotalLeOn coreProgram LeanVM.Guest.B2C.fs name LoopPre
       fun a ↦ logG (a.getD 1 0) * 17 + LeanVM.Guest.B2C.fs name := by
   intro name hn
@@ -51,8 +51,8 @@ theorem copyLoop_totalLeOn_fs : ∀ name ∈ [name% «verify_keccak_loop0», nam
 theorem plain0_totalLe_fs :
     TotalLe coreProgram LeanVM.Guest.B2C.fs (plainName 0) fun _ ↦ 201 := by
   have h1 := wSB_totalLe (j := idx% «keccak_plain_rounds__L6_L0») (f :=
-      "keccak_plain_rounds__L6_L0") (by decide +kernel)
-  rw [wSB_idx (j := idx% «keccak_plain_rounds__L6_L0») (f := "keccak_plain_rounds__L6_L0")
+      fn_idx% «keccak_plain_rounds__L6_L0») (by decide +kernel)
+  rw [wSB_idx (j := idx% «keccak_plain_rounds__L6_L0») (f := fn_idx% «keccak_plain_rounds__L6_L0»)
       (by decide +kernel)] at h1
   exact fun rd t args rets hn hv hb ↦ (h1 rd t args rets hn hv hb).trans
     (show wSBJ (idx% «keccak_plain_rounds__L6_L0») ≤ 201 by decide +kernel)
@@ -61,15 +61,15 @@ theorem plain0_totalLe_fs :
 theorem plain1_totalLe_fs :
     TotalLe coreProgram LeanVM.Guest.B2C.fs (plainName 1) fun _ ↦ 145 := by
   have h1 := wSB_totalLe (j := idx% «keccak_plain_rounds__L4_L1») (f :=
-      "keccak_plain_rounds__L4_L1") (by decide +kernel)
-  rw [wSB_idx (j := idx% «keccak_plain_rounds__L4_L1») (f := "keccak_plain_rounds__L4_L1")
+      fn_idx% «keccak_plain_rounds__L4_L1») (by decide +kernel)
+  rw [wSB_idx (j := idx% «keccak_plain_rounds__L4_L1») (f := fn_idx% «keccak_plain_rounds__L4_L1»)
       (by decide +kernel)] at h1
   exact fun rd t args rets hn hv hb ↦ (h1 rd t args rets hn hv hb).trans
     (show wSBJ (idx% «keccak_plain_rounds__L4_L1») ≤ 145 by decide +kernel)
 
 namespace VkData
 
-variable {D : VkData} {cert : String → V → ℕ}
+variable {D : VkData} {cert : FnId → V → ℕ}
 
 /-- **`verify_keccak`'s calls, complete where it places them, within their words at `B2C.fs`.** -/
 theorem kids_completeB_fs (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE zvE slE tbE stE : ℕ) :
@@ -102,14 +102,14 @@ theorem kidsB_fs_le (h : D.Ok) :
     rw [D.layer_y h (by omega)]
     exact (layerWords_fs_le_y (first := firstOf s) (by unfold firstOf; split <;> omega) _).trans
       (Nat.le_add_right _ _)
-  have hF : LeanVM.Guest.B2C.fs name% «verify_keccak_loop0» + LeanVM.Guest.B2C.fs
-      name% «verify_keccak_loop1» +
-      LeanVM.Guest.B2C.fs name% «verify_keccak_loop2» ≤ 51 := by
-    rw [fs_idx (j := idx% «verify_keccak_loop0») (f := name% «verify_keccak_loop0»)
+  have hF : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» + LeanVM.Guest.B2C.fs
+      fn_idx% «verify_keccak_loop1» +
+      LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop2» ≤ 51 := by
+    rw [fs_idx (j := idx% «verify_keccak_loop0») (f := fn_idx% «verify_keccak_loop0»)
         (by decide +kernel),
-      fs_idx (j := idx% «verify_keccak_loop1») (f := name% «verify_keccak_loop1»)
+      fs_idx (j := idx% «verify_keccak_loop1») (f := fn_idx% «verify_keccak_loop1»)
           (by decide +kernel),
-      fs_idx (j := idx% «verify_keccak_loop2») (f := name% «verify_keccak_loop2»)
+      fs_idx (j := idx% «verify_keccak_loop2») (f := fn_idx% «verify_keccak_loop2»)
           (by decide +kernel)]
     decide +kernel
   rw [kidsB_sum]

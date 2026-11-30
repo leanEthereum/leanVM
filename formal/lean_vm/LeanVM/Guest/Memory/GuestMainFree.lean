@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Memory.GuestMem
 public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # No function of the guest calls `main`
@@ -25,7 +26,7 @@ open Core Memory
 noncomputable def mainFreeJ (j : ℕ) : Bool :=
   match coreProgram[j]? with
   | none => true
-  | some fn => (Stmt.blockCallees fn.body).all fun g => decide (g ≠ "main")
+  | some fn => (Stmt.blockCallees fn.body).all fun g => decide (g ≠ fn_idx% «main»)
 
 /-- **No function calls `main`**, function by function. -/
 theorem mainFree_all : ∀ j < coreProgram.length, mainFreeJ j = true := by

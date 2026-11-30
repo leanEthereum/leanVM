@@ -57,32 +57,37 @@ def osSizesL (c : OsCfg) : List ℕ :=
   [lane, yrLogCap, pointCap, pointCap, n * ligColsCap, n, n, 2 * n]
 
 /-- The callees of a call statement: a call's, a conditional call's, a dispatch's arms. -/
-def Stmt.calleesS : Stmt → Option (List String)
+def Stmt.calleesS : Stmt → Option (List FnId)
   | .call f _ _ => some [f]
   | .callIf _ f _ => some [f]
   | .dispatch _ fs _ _ => some fs
   | _ => none
 
 /-- The body's call statements' callees, in order. -/
-def osCallees (c : OsCfg) : List (List String) := (osBody c).filterMap Stmt.calleesS
+def osCallees (c : OsCfg) : List (List FnId) := (osBody c).filterMap Stmt.calleesS
 
 /-- Every callee of the body. -/
-def osCalleeNames (c : OsCfg) : List String := (osCallees c).flatten
+def osCalleeNames (c : OsCfg) : List FnId := (osCallees c).flatten
 
 /-! ## The callees' arguments -/
 
 /-- The names of arm `m`'s `level_positions` specializations, at every rate and level. -/
-def osPosNames (m : ℕ) : List String :=
+def osPosNames (m : ℕ) : List FnId :=
   (List.range ligNRates).flatMap fun r ↦ (List.range (osNLevels m)).map fun l ↦ osPositionsName (osLvR m r l)
 
 /-- The names of arm `m`'s `level_residual` specializations, at every level before the final one. -/
-def osResNames (m : ℕ) : List String :=
+def osResNames (m : ℕ) : List FnId :=
   (List.range (osCfg m).yrLevel).map fun l ↦ osResidualName (osLvR m 0 l)
+
+/-- The names of arm `m`'s `level_residual_slow` specializations, at every level before the final one. -/
+def osSlowNames (m : ℕ) : List FnId :=
+  (List.range (osCfg m).yrLevel).map fun l ↦ osSlowName (osCfg m) (osLvR m 0 l)
 
 /-- **What arm `m` passes its callee `f`**: a `level_positions` specialization, the row of some rate `r`'s level
 `l`, gets `g^squeezes` at argument `9`; a `level_residual` one, of a level `l` before the final one, `g^(n / resBatch)`
-and `g^(n % resBatch)` at `4` and `5`, `n` the queries of rate `r`'s row; any other callee anything. -/
-def osArgsOk (m : ℕ) (f : String) (args : List E) : Prop :=
+and `g^(n % resBatch)` at `4` and `5`, `n` the queries of rate `r`'s row, and a `level_residual_slow` one at `5` and
+`6`; any other callee anything. -/
+def osArgsOk (m : ℕ) (f : FnId) (args : List E) : Prop :=
   if f ∈ osPosNames m then
     ∃ r < ligNRates, ∃ l < osNLevels m, f = osPositionsName (osLvR m r l) ∧
       args.getD 9 0 = ofK (addressOfIndex (osLvR m r l).squeezes)
@@ -90,6 +95,10 @@ def osArgsOk (m : ℕ) (f : String) (args : List E) : Prop :=
     ∃ r < ligNRates, ∃ l < (osCfg m).yrLevel, f = osResidualName (osLvR m 0 l) ∧
       args.getD 4 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
       args.getD 5 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))
+  else if f ∈ osSlowNames m then
+    ∃ r < ligNRates, ∃ l < (osCfg m).yrLevel, f = osSlowName (osCfg m) (osLvR m 0 l) ∧
+      args.getD 5 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
+      args.getD 6 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))
   else True
 
 /-- Rate `r`'s level `l` is `osCfgR m r`'s. -/
@@ -107,14 +116,14 @@ theorem osResidualName_rate (m r l : ℕ) : osResidualName (osLvR m r l) = osRes
 
 /-- A call statement: entered within `Bk f` words or skipped (its frame `fs f`), at its costliest
 callee. -/
-def osCallB (fs Bk : String → ℕ) (names : List String) : ℕ :=
+def osCallB (fs Bk : FnId → ℕ) (names : List FnId) : ℕ :=
   (names.map fun f ↦ max (fs f) (Bk f)).foldl max 0
 
 /-- The body's calls' total, one `osCallB` per call statement. -/
-def osKidsB (fs Bk : String → ℕ) (c : OsCfg) : ℕ := ((osCallees c).map (osCallB fs Bk)).sum
+def osKidsB (fs Bk : FnId → ℕ) (c : OsCfg) : ℕ := ((osCallees c).map (osCallB fs Bk)).sum
 
 /-- **`open_stacked`'s frame-size bound** at a configuration. -/
-def osBos (fs Bk : String → ℕ) (name : String) (c : OsCfg) : ℕ :=
+def osBos (fs Bk : FnId → ℕ) (name : FnId) (c : OsCfg) : ℕ :=
   fs name + (osSizesL c).sum + osKidsB fs Bk c
 
 /-- An entry of a mapped list within its `foldl max`. -/
@@ -122,7 +131,7 @@ theorem le_foldl_max_map {α : Type} (F : α → ℕ) {l : List α} {a : α} (h 
   (List.foldl_max_ge _ 0).2 _ (List.mem_map_of_mem h)
 
 /-- **A callee within its statement's bound.** -/
-theorem le_osCallB {fs Bk : String → ℕ} {names : List String} {f : String} (h : f ∈ names) :
+theorem le_osCallB {fs Bk : FnId → ℕ} {names : List FnId} {f : FnId} (h : f ∈ names) :
     max (fs f) (Bk f) ≤ osCallB fs Bk names :=
   (List.foldl_max_ge _ 0).2 _
     (List.mem_map.mpr ⟨f, h, rfl⟩ : max (fs f) (Bk f) ∈ names.map fun f ↦ max (fs f) (Bk f))

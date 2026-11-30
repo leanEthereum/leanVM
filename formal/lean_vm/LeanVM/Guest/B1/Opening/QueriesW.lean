@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Opening.Witness
 public import LeanVM.Guest.B1.Opening.QueriesMain
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # A query and an iteration, their witnesses named
@@ -76,13 +77,13 @@ theorem winPosOf_eq {bp : E} {d cd q : ℕ} (hcd : cd ≤ 8) (hq : q < 2 ^ d)
     exact (Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hq
       (Nat.pow_le_pow_right (by norm_num) (by omega)))).symm
 
-theorem digestOfCells_scalars (d : Digest) :
+theorem digestOfCells_scalars (d : Digest256) :
     digestOfCells (digestHalves d).1 (digestHalves d).2 = d := by
   unfold digestOfCells
   rw [Prod.mk.eta, digestOfScalars_digestScalars]
 
 /-- **Hinted cells holding siblings give them.** -/
-theorem oqSibsOf_eq {pd ch : ℕ} {sibs : List Digest} (hl : sibs.length = pd)
+theorem oqSibsOf_eq {pd ch : ℕ} {sibs : List Digest256} (hl : sibs.length = pd)
     (h : ∀ l < pd, SibAt σ ch l (sibs.getD l default)) : oqSibsOf pd ch σ = sibs := by
   apply List.ext_getElem (by simp [oqSibsOf, hl])
   intro l h1 h2
@@ -278,9 +279,9 @@ theorem oqIter0_sound_w {C : CallRel} {s : Oq} (hs : s.RowShape) (hfin : s.FinOk
 /-- **A guarded loop's iterations hold at their frames**: under a call relation unfolding at `V`,
 when the loop is called at `1` with the bound `N_v = g^N`, its iterations `j < N` hold at the
 frames `V f (g^j :: N_v :: rest) []`. -/
-theorem loopV_frames {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {f : String} {fn : Fn}
+theorem loopV_frames {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn) {A : List Stmt} {c : ℕ} {args : List Core.V}
-    (hb : fn.body = A ++ [.callIf (.n c) f args, .ret []]) (hA : FlatC A) {Nv : E}
+    (hb : fn.body = A ⧺ [.callIf (.n c) f args, .ret []]) (hA : FlatC A) {Nv : E}
     {rest : List E}
     (hc : ∀ (τ : Val) (x : E), fn.params.map τ = x :: Nv :: rest → BlockOkC C rd τ A →
       τ (.n c) = x * gen + Nv ∧ args.map τ = x * gen :: Nv :: rest)

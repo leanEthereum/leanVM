@@ -105,45 +105,54 @@ theorem mem_frameE {n : ℕ} {L : List (ℕ × E)} {q : ℕ × E} (h : q ∈ fra
 
 end Dedup
 
-/-! ## Functions by name -/
+/-! ## Functions by index -/
 
 section Lookup
 
-theorem indexOf?_spec {f : String} {i : ℕ} (h : coreProgram.indexOf? f = some i) :
-    ∃ hi : i < coreProgram.length, coreProgram[i].name = f := by
-  unfold Program.indexOf? at h
-  rw [List.findIdx?_eq_some_iff_getElem] at h
-  obtain ⟨hi, he, -⟩ := h
-  exact ⟨hi, by simpa using he⟩
+theorem coreProgram_length_succ : coreProgram.length + 1 = nFns := by rw [coreProgram_length]; rfl
 
-theorem find?_none {f : String} (h : coreProgram.indexOf? f = none) : coreProgram.find? f = none := by
-  unfold Program.indexOf? at h
+theorem idxOf_eq_some {f : FnId} {j : ℕ} (h : idxOf f = some j) : j = f ∧ 1 ≤ f ∧ f < nFns := by
+  unfold idxOf at h
+  split at h
+  · exact ⟨(Option.some.inj h).symm, ‹_›⟩
+  · cases h
+
+theorem idxOf_eq_none {f : FnId} (h : idxOf f = none) : f = 0 ∨ nFns ≤ f := by
+  unfold idxOf at h
+  split at h
+  · cases h
+  · omega
+
+theorem idxOf_of_lt {f : FnId} (h1 : 1 ≤ f) (h2 : f < nFns) : idxOf f = some f := by
+  simp only [idxOf, h1, h2, and_self, ↓reduceIte]
+
+theorem find?_none {f : FnId} (h : idxOf f = none) : coreProgram.find? f = none := by
   unfold Program.find?
-  rw [List.findIdx?_eq_none_iff] at h
   rw [List.find?_eq_none]
-  exact fun x hx ↦ by simpa using h x hx
+  intro g hg
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hg
+  rw [coreProgram_getElem_id hi]
+  have := coreProgram_length_succ
+  have := idxOf_eq_none h
+  simp only [beq_iff_eq]; omega
 
 /-- The values' cells in compiled function `j`, the certificate's. -/
 noncomputable def cellJ (j : ℕ) (v : V) : ℕ := (certOf j).locs.getD v.idx 0
 
-/-- What the name of core function `i` gives: its compiled function `i + 1`, its frame size, its
+/-- What the index of core function `i` gives: its compiled function `i + 1`, its frame size, its
 cells. -/
-theorem fn_of_idx {f : String} {j : ℕ} (h : idxOf f = some j) :
-    ∃ i, j = i + 1 ∧ ∃ hi : i < coreProgram.length, coreProgram[i].name = f ∧
+theorem fn_of_idx {f : FnId} {j : ℕ} (h : idxOf f = some j) :
+    ∃ i, j = i + 1 ∧ ∃ hi : i < coreProgram.length, coreProgram[i].id = f ∧
       coreProgram.find? f = some coreProgram[i] ∧ coreOf j = coreProgram[i] ∧ fs f = fsN j ∧
       (∀ v, cert f v = (certOf j).locs.getD v.idx 0) ∧ 1 ≤ j ∧ j < nFns := by
-  unfold idxOf at h
-  obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
-  obtain ⟨hlt, hn⟩ := indexOf?_spec hi
-  refine ⟨i, rfl, hlt, hn, by rw [← hn]; exact coreProgram_find_getElem hlt, ?_, ?_, fun v ↦ ?_,
-    by omega, by have : coreProgram.length + 1 = nFns := (by rw [coreProgram_length]; rfl); omega⟩
-  · unfold coreOf; simp only [Nat.add_sub_cancel]; exact nth_eq hlt
-  · unfold fs fsN
-    rw [hi]
-    cases i with
-    | zero => rfl
-    | succ i => simp
-  · unfold cert idxOf; rw [hi]; rfl
+  obtain ⟨hjf, h1, h2⟩ := idxOf_eq_some h
+  rw [hjf] at h ⊢
+  have hlt : f - 1 < coreProgram.length := by have := coreProgram_length_succ; omega
+  have hf : f - 1 + 1 = f := by omega
+  refine ⟨f - 1, hf.symm, hlt, by rw [coreProgram_getElem_id hlt, hf], ?_, ?_, by unfold fs; rw [h],
+    fun v ↦ by unfold cert; rw [h], h1, h2⟩
+  · rw [← coreProgram_find_succ hlt, hf]
+  · unfold coreOf; exact nth_eq hlt
 
 end Lookup
 
@@ -151,45 +160,23 @@ end Lookup
 
 section Cells
 
-/-- Every function's name is shorter than a tail key, in bytes (the kernel reads a string's bytes
-fast, its characters slowly). -/
-theorem coreProgram_names_short : coreProgram.all (fun g ↦ Nat.blt g.name.utf8ByteSize 256) = true := by
-  decide +kernel
+theorem tailKey_sub (f : FnId) : Memory.tailKey f - 2048 = f := by unfold Memory.tailKey; omega
 
-theorem tailKey_size (f : String) : (Memory.tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
-  unfold Memory.tailKey
-  rw [String.utf8ByteSize_append,
-    show (String.ofList (List.replicate 256 '#')).utf8ByteSize = 256 by decide +kernel]
-
-/-- No function is named a tail key. -/
-theorem indexOf_tailKey (f : String) : coreProgram.indexOf? (Memory.tailKey f) = none := by
-  unfold Core.Program.indexOf?
-  rw [List.findIdx?_eq_none_iff]
-  intro g hg
-  have hs := List.all_eq_true.mp coreProgram_names_short g hg
-  rw [Nat.blt_eq] at hs
-  apply beq_false_of_ne
-  intro h
-  rw [h, tailKey_size] at hs
-  omega
-
-theorem tailKey_inj {a b : String} : Memory.tailKey a = Memory.tailKey b ↔ a = b := by
-  unfold Memory.tailKey; exact String.append_right_inj _
-
-theorem tailKey_pred (f : String) :
-    (fun g : Fn ↦ Memory.tailKey g.name == Memory.tailKey f) = (fun g ↦ g.name == f) := by
-  funext g
-  exact Bool.eq_iff_iff.mpr (by rw [beq_iff_eq, beq_iff_eq]; exact tailKey_inj)
+/-- No function's index is a tail key. -/
+theorem idxOf_tailKey (f : FnId) : idxOf (Memory.tailKey f) = none := by
+  have : nFns ≤ 2048 := by decide
+  have : 2048 ≤ Memory.tailKey f := by unfold Memory.tailKey; omega
+  unfold idxOf
+  split
+  · omega
+  · rfl
 
 /-- **A phantom's frame size** is its function's tail. -/
-theorem fs_tailKey {f : String} {j : ℕ} (hj : idxOf f = some j) : fs (Memory.tailKey f) = tailN j := by
+theorem fs_tailKey {f : FnId} {j : ℕ} (hj : idxOf f = some j) : fs (Memory.tailKey f) = tailN j := by
   unfold fs
-  rw [indexOf_tailKey]
+  rw [idxOf_tailKey]
   unfold tailFs
-  rw [tailKey_pred]
-  unfold idxOf Core.Program.indexOf? at hj
-  obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp hj
-  rw [hi]
+  rw [tailKey_sub, hj]
 
 theorem lt_envEnd {j : ℕ} {p : ℕ × Sym} (hp : p ∈ (certOf j).facts.env) : p.1 < envEnd j := by
   unfold envEnd
@@ -237,11 +224,10 @@ theorem fsN_lt (j : ℕ) : fsN j < 2 ^ 30 := by
   · show mainFrame < 2 ^ 30
     unfold mainFrame; decide +kernel
 
-theorem fs_lt (f : String) : fs f < 2 ^ 30 := by
+theorem fs_lt (f : FnId) : fs f < 2 ^ 30 := by
   unfold fs
   split
-  · unfold mainFrame; decide +kernel
-  · exact max_lt (by norm_num) (fsAt_lt _)
+  · exact fsN_lt _
   · unfold tailFs
     split
     · exact lt_of_le_of_lt (min_le_left _ _) (fsN_lt _)
@@ -252,29 +238,24 @@ theorem two_le_tailN (j : ℕ) : 2 ≤ tailN j := by
   have := two_le_fsN j
   omega
 
-theorem two_le_tailFs (f : String) : 2 ≤ tailFs f := by
+theorem two_le_tailFs (f : FnId) : 2 ≤ tailFs f := by
   unfold tailFs
   split
   · exact two_le_tailN _
   · exact le_rfl
 
-theorem two_le_fs (f : String) : 2 ≤ fs f := by
+theorem two_le_fs (f : FnId) : 2 ≤ fs f := by
   unfold fs
   split
-  · decide
-  · omega
+  · exact two_le_fsN _
   · exact two_le_tailFs f
 
 /-- A phantom's frame is at most its function's. -/
-theorem fs_tailKey_le (f : String) : fs (Memory.tailKey f) ≤ fs f := by
+theorem fs_tailKey_le (f : FnId) : fs (Memory.tailKey f) ≤ fs f := by
   rcases hj : idxOf f with _ | j
-  · have hi : coreProgram.indexOf? f = none := by
-      unfold idxOf at hj; exact Option.map_eq_none_iff.mp hj
-    have h2 : fs (Memory.tailKey f) = 2 := by
+  · have h2 : fs (Memory.tailKey f) = 2 := by
       unfold fs tailFs
-      rw [indexOf_tailKey, tailKey_pred]
-      unfold Core.Program.indexOf? at hi
-      rw [hi]
+      rw [idxOf_tailKey, tailKey_sub, hj]
     rw [h2]
     exact two_le_fs f
   · rw [fs_tailKey hj]
@@ -287,13 +268,13 @@ theorem two_le_fsz (t : Tree) : 2 ≤ t.fsz fs := by
   | node f _ _ _ => simp only [Tree.fsz]; exact two_le_fs f
   | phantom f _ => simp only [Tree.fsz]; exact two_le_fs (Memory.tailKey f)
 
-theorem C_node {I : Inst} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
+theorem C_node {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ}
     (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) : C I = frameE (fs f) (nodeE j f σ I) := by
   unfold C
   rw [ht]
   simp only [Tree.name, hj]
 
-theorem C_phantom {I : Inst} {f : String} {σ : Val} {j : ℕ} (ht : I.t = .phantom f σ)
+theorem C_phantom {I : Inst} {f : FnId} {σ : Val} {j : ℕ} (ht : I.t = .phantom f σ)
     (hj : idxOf f = some j) : C I = frameE (fs (Memory.tailKey f)) (phantomE j f σ I) := by
   unfold C
   rw [ht]

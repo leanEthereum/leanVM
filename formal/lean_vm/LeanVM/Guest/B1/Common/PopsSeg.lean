@@ -45,7 +45,7 @@ theorem Out.notRet_seq {o k : Out} (ho : o.NotRet) (hk : k.NotRet) : (o.seq k).N
   | ret e v => exact absurd rfl (ho e v)
   | stuck => intro _ _ h; cases h
 
-theorem pick_notRet {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).NotRet
+theorem pick_notRet {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).NotRet
   | [], _ => by intro _ _ h; cases h
   | f :: fs, j => by
       unfold pick
@@ -145,7 +145,7 @@ def RetKids (P : Core.Program) (rd : Reader) (σ : Val) (xs : List Stmt) (ks : L
     splice rd σ es (Tree.popsKids P rd ks) = ps
 
 /-- **A valid node's body** returns with its callees, popping the node's entries. -/
-theorem Tree.retKids {f : String} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {args rets : List E}
+theorem Tree.retKids {f : FnId} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {args rets : List E}
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) :
     RetKids P rd σ fn.body kids ((Tree.node f σ bufs kids).pops P rd) := by
   obtain ⟨fn', hf', -, es, vs, hw, -, -, hk⟩ := hv
@@ -169,14 +169,14 @@ theorem RetKids.split {xs ys : List Stmt} {ks : List Tree} {ps : List Pop} (h : 
   obtain ⟨k1, k2, rfl, hk1, hk2⟩ := kidsValid_split hk
   exact ⟨k1, k2, _, _, rfl, splice_split hk1, ⟨e1, h1, hk1, rfl⟩, ⟨e2, vs, h2, hk2, rfl⟩⟩
 
-theorem splice_mute_kids {S : String → Bool} (hS : MuteIn P S) {es : List Ev} {ks : List Tree}
+theorem splice_mute_kids {S : FnId → Bool} (hS : MuteIn P S) {es : List Ev} {ks : List Tree}
     (hm : ∀ e ∈ es, Ev.Mute rd σ S e) (hk : Tree.KidsValid P rd σ (calls es) ks) :
     splice rd σ es (Tree.popsKids P rd ks) = [] := by
   rw [splice_mute es _ (fun e he => (hm e he).1) (by rw [length_popsKids, kidsValid_len hk]),
     popsKids_flatten_mute hS hk (calls_mem_of_mute hm)]
 
 /-- **A mute block pops nothing.** -/
-theorem BlockKids.mute {S : String → Bool} (hS : MuteIn P S) {xs : List Stmt} {ks : List Tree} {ps : List Pop}
+theorem BlockKids.mute {S : FnId → Bool} (hS : MuteIn P S) {xs : List Stmt} {ks : List Tree} {ps : List Pop}
     (hm : Stmt.muteList S xs = true) (h : BlockKids P rd σ xs ks ps) : ps = [] := by
   obtain ⟨es, hw, hk, rfl⟩ := h
   have := walk_mute (rd := rd) (σ := σ) xs hm
@@ -184,7 +184,7 @@ theorem BlockKids.mute {S : String → Bool} (hS : MuteIn P S) {xs : List Stmt} 
   exact splice_mute_kids hS this hk
 
 /-- **A mute returning block pops nothing.** -/
-theorem RetKids.mute {S : String → Bool} (hS : MuteIn P S) {xs : List Stmt} {ks : List Tree} {ps : List Pop}
+theorem RetKids.mute {S : FnId → Bool} (hS : MuteIn P S) {xs : List Stmt} {ks : List Tree} {ps : List Pop}
     (hm : Stmt.muteList S xs = true) (h : RetKids P rd σ xs ks ps) : ps = [] := by
   obtain ⟨es, vs, hw, hk, rfl⟩ := h
   have := walk_mute (rd := rd) (σ := σ) xs hm
@@ -201,7 +201,7 @@ theorem BlockKids.atom {a : Atom} {ks : List Tree} {ps : List Pop} (h : BlockKid
   | [], _ => simp [splice]
 
 /-- **A call pops its callee's entries.** -/
-theorem BlockKids.call {f : String} {args rets : List V} {ks : List Tree} {ps : List Pop}
+theorem BlockKids.call {f : FnId} {args rets : List V} {ks : List Tree} {ps : List Pop}
     (h : BlockKids P rd σ [.call f args rets] ks ps) :
     ∃ t : Tree, t.name = f ∧ t.Valid P rd (args.map σ) (rets.map σ) ∧ ps = t.pops P rd ∧ ks = [t] := by
   obtain ⟨es, hw, hk, rfl⟩ := h
@@ -210,7 +210,7 @@ theorem BlockKids.call {f : String} {args rets : List V} {ks : List Tree} {ps : 
   match ks, hk with
   | [t], ⟨hn, hv, _⟩ => exact ⟨t, hn, hv, by simp [splice, Tree.popsKids], rfl⟩
 
-theorem pick_fall {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ) {es : List Ev},
+theorem pick_fall {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev},
     pick σ x args rets j fs = .fall es →
       ∃ i, ∃ hi : i < fs.length, σ x = ofK (addressOfIndex (j + i)) ∧ es = [.call fs[i] args rets]
   | [], _, _, h => by cases h
@@ -223,7 +223,7 @@ theorem pick_fall {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ
         exact ⟨i + 1, by simpa using hi, by rw [hx']; congr 2; omega, rfl⟩
 
 /-- **A dispatch pops its selected callee's entries.** -/
-theorem BlockKids.dispatch {x : V} {fs : List String} {args rets : List V} {ks : List Tree} {ps : List Pop}
+theorem BlockKids.dispatch {x : V} {fs : List FnId} {args rets : List V} {ks : List Tree} {ps : List Pop}
     (h : BlockKids P rd σ [.dispatch x fs args rets] ks ps) :
     ∃ (t : Tree) (i : ℕ), ∃ hi : i < fs.length, σ x = ofK (addressOfIndex i) ∧ t.name = fs[i] ∧
       t.Valid P rd (args.map σ) (rets.map σ) ∧ ps = t.pops P rd ∧ ks = [t] := by
@@ -252,7 +252,7 @@ theorem drop_cons {l : List Stmt} {a : ℕ} {s : Stmt} (h : l[a]? = some s) : l.
   rfl
 
 /-- **A mute block of the body pops nothing**: the walk moves past it. -/
-theorem RetKids.dropMute {S : String → Bool} (hS : MuteIn P S) {a n : ℕ} (h : RetKids P rd σ (l.drop a) ks ps)
+theorem RetKids.dropMute {S : FnId → Bool} (hS : MuteIn P S) {a n : ℕ} (h : RetKids P rd σ (l.drop a) ks ps)
     (hb : (Stmt.noRetList ((l.drop a).take n) && Stmt.muteList S ((l.drop a).take n)) = true) :
     ∃ ks', RetKids P rd σ (l.drop (a + n)) ks' ps ∧ ∀ x ∈ ks', x ∈ ks := by
   simp only [Bool.and_eq_true] at hb
@@ -269,7 +269,7 @@ theorem RetKids.dropAtom {a : ℕ} {w : Atom} (h : RetKids P rd σ (l.drop a) ks
   exact ⟨k2, p2, h2, by rw [h1.atom], fun _ hx => List.mem_append_right _ hx⟩
 
 /-- **A call of the body pops its callee's entries.** -/
-theorem RetKids.dropCall {a : ℕ} {f : String} {args rets : List V} (h : RetKids P rd σ (l.drop a) ks ps)
+theorem RetKids.dropCall {a : ℕ} {f : FnId} {args rets : List V} (h : RetKids P rd σ (l.drop a) ks ps)
     (hs : l[a]? = some (.call f args rets)) :
     ∃ (t : Tree) (ks' : List Tree) (ps' : List Pop), t.name = f ∧ t.Valid P rd (args.map σ) (rets.map σ) ∧ RetKids P rd σ (l.drop (a + 1)) ks' ps' ∧
       ps = t.pops P rd ++ ps' ∧ t ∈ ks ∧ ∀ x ∈ ks', x ∈ ks := by
@@ -279,7 +279,7 @@ theorem RetKids.dropCall {a : ℕ} {f : String} {args rets : List V} (h : RetKid
   exact ⟨t, k2, p2, hn, hv, h2, rfl, List.mem_cons_self, fun _ hx => List.mem_append_right _ hx⟩
 
 /-- **A dispatch of the body pops its selected callee's entries.** -/
-theorem RetKids.dropDispatch {a : ℕ} {x : V} {fs : List String} {args rets : List V}
+theorem RetKids.dropDispatch {a : ℕ} {x : V} {fs : List FnId} {args rets : List V}
     (h : RetKids P rd σ (l.drop a) ks ps) (hs : l[a]? = some (.dispatch x fs args rets)) :
     ∃ (t : Tree) (i : ℕ) (ks' : List Tree) (ps' : List Pop), ∃ hi : i < fs.length, σ x = ofK (addressOfIndex i) ∧ t.name = fs[i] ∧
       t.Valid P rd (args.map σ) (rets.map σ) ∧ RetKids P rd σ (l.drop (a + 1)) ks' ps' ∧ ps = t.pops P rd ++ ps' ∧
@@ -290,7 +290,7 @@ theorem RetKids.dropDispatch {a : ℕ} {x : V} {fs : List String} {args rets : L
   exact ⟨t, i, k2, p2, hi, hx, hn, hv, h2, rfl, List.mem_cons_self, fun _ hx => List.mem_append_right _ hx⟩
 
 /-- **The body's mute end pops nothing.** -/
-theorem RetKids.endMute {S : String → Bool} (hS : MuteIn P S) {a : ℕ} (h : RetKids P rd σ (l.drop a) ks ps)
+theorem RetKids.endMute {S : FnId → Bool} (hS : MuteIn P S) {a : ℕ} (h : RetKids P rd σ (l.drop a) ks ps)
     (hb : Stmt.muteList S (l.drop a) = true) : ps = [] :=
   h.mute hS hb
 

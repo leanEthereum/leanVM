@@ -30,7 +30,7 @@ for a, b in SLICES:
     for k in range(a, b):
         s = top[k]
         if auto(s): continue
-        mi = re.match(r'\.dispatch \(\.n (\d+)\) \("index_mle__L0" :: .*\) \[\.n 8\] \[\.n (\d+)\]$', s)
+        mi = re.match(r'\.dispatch \(\.n (\d+)\) \(fn_idx% «index_mle__L0» :: .*\) \[\.n 8\] \[\.n (\d+)\]$', s)
         if mi:
             s = f'.dispatch (.n {mi.group(1)}) vtImNames [.n 8] [.n {mi.group(2)}]'
             top[k] = s
@@ -52,11 +52,12 @@ for a, b in SLICES:
     hyps = ''.join(f'\n    (h{k} : VSH (coreProgram.Rel rd) rd (vtσ rd wo args) ({top[k]}))' for k in specials)
     restl = ',\n    '.join(rest)
     if rest:
-        body = (f'  refine vt_blockR hl {a} {b - a} [\n    {restl}] (by decide +kernel) ?_\n'
-                f'  intro s hs _\n'
-                f'  simp only [List.mem_cons, List.not_mem_nil, or_false] at hs\n'
-                f'  rcases hs with {" | ".join(["rfl"] * len(rest))}\n' +
-                ''.join(f'  · exact {p}\n' for p in proofs))
+        # each statement's proof in turn (`List.forall_mem_cons`), not a case split on the list's
+        # membership, which `rcases` takes in time quadratic in the list's length
+        t = 'fun _ h ↦ absurd h List.not_mem_nil'
+        for p in reversed(proofs):
+            t = f'List.forall_mem_cons.2 ⟨fun _ ↦ {p},\n    {t}⟩'
+        body = f'  exact vt_blockR hl {a} {b - a} [\n    {restl}] (by decide +kernel)\n    ({t})\n'
     else:
         body = f'  exact vt_blockR hl {a} {b - a} [] (by decide +kernel) (fun _ h ↦ absurd h (by simp))\n'
     H = ''
@@ -78,6 +79,7 @@ print('''/-
 
 module
 
+public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Tables.VtC.BGlue
 public import LeanVM.Guest.B1.Tables.Vt.SelFw
 

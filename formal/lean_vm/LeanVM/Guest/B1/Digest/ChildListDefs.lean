@@ -9,8 +9,11 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Window
+meta import LeanVM.Guest.B1.Digest.AtomsLit
+import LeanVM.Guest.KernelLit
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `child_claim_list_any`: the checks
@@ -19,7 +22,8 @@ What the kernel evaluates for `child_claim_list_any` (`ChildList`): `claimOk` (o
 `recordsOk` (the records at their layout), `cclOk` (`child_claim_list_last__L{k}`), `anyOk` (a
 frame loop of `m` claims), split for the big loop `child_claim_list_any_loop0` into `anyHead` and
 the windows `anyWin i` (four blocks and nine records each, four to a module `ChildListAny{q}`),
-which `anyOk_of_parts` puts back together. Only definitions and the gluing.
+which `anyOk_of_parts` puts back together. Only definitions and the gluing, and `rcOf_sound`, what
+one record's atoms give, which `main`'s proofs read too.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -81,11 +85,16 @@ thirteen for each other. -/
 def ccPos (p0 j : ℕ) : ℕ := if j = 0 then p0 else p0 + 11 + 13 * (j - 1)
 
 /-- Claim `j`'s atoms: a window of thirteen from its hint (the kernel checks a record against its
-window, not the whole body). -/
-def ccWin (atoms : List Atom) (p0 j : ℕ) : List Atom := (atoms.drop (ccPos p0 j)).take 13
+window, not the whole body, reached by `dropR`). -/
+noncomputable def ccWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
+  (B2C.dropR atoms (ccPos p0 j)).take 13
+
+theorem ccWin_eq (atoms : List Atom) (p0 j : ℕ) :
+    ccWin atoms p0 j = (atoms.drop (ccPos p0 j)).take 13 := by
+  rw [ccWin, B2C.dropR_eq]
 
 /-- The records of `n` claims, claim `j`'s atoms from `ccPos p0 j`. -/
-def recordsOk (atoms : List Atom) (P : ClaimVs) (o0 p0 n : ℕ) : Bool :=
+noncomputable def recordsOk (atoms : List Atom) (P : ClaimVs) (o0 p0 n : ℕ) : Bool :=
   (List.range n).all fun j => claimOk (ccWin atoms p0 j) P j (.n (ccOV o0 j)) (ccMark o0 P.marks j)
     (ccMark o0 P.marks (j - 1)) (ccCells o0 j)
 
@@ -94,13 +103,13 @@ def ccMsg (o0 n : ℕ) : List (Option V) :=
   (List.range (4 * n)).map fun i => some (.n (ccCell o0 (i / 4) (i % 4)))
 
 /-- The names of `child_claim_list_last`'s specializations, `k ≤ 16`. -/
-def cclNames : List String :=
-  ["child_claim_list_last__L0", "child_claim_list_last__L1", "child_claim_list_last__L2",
-   "child_claim_list_last__L3", "child_claim_list_last__L4", "child_claim_list_last__L5",
-   "child_claim_list_last__L6", "child_claim_list_last__L7", "child_claim_list_last__L8",
-   "child_claim_list_last__L9", "child_claim_list_last__L10", "child_claim_list_last__L11",
-   "child_claim_list_last__L12", "child_claim_list_last__L13", "child_claim_list_last__L14",
-   "child_claim_list_last__L15", "child_claim_list_last__L16"]
+def cclNames : List FnId :=
+  [fn_idx% «child_claim_list_last__L0», fn_idx% «child_claim_list_last__L1», fn_idx% «child_claim_list_last__L2»,
+   fn_idx% «child_claim_list_last__L3», fn_idx% «child_claim_list_last__L4», fn_idx% «child_claim_list_last__L5»,
+   fn_idx% «child_claim_list_last__L6», fn_idx% «child_claim_list_last__L7», fn_idx% «child_claim_list_last__L8»,
+   fn_idx% «child_claim_list_last__L9», fn_idx% «child_claim_list_last__L10», fn_idx% «child_claim_list_last__L11»,
+   fn_idx% «child_claim_list_last__L12», fn_idx% «child_claim_list_last__L13», fn_idx% «child_claim_list_last__L14»,
+   fn_idx% «child_claim_list_last__L15», fn_idx% «child_claim_list_last__L16»]
 
 /-- The state cells `child_claim_list_last__L{k}` loads. -/
 def cclSt (k : ℕ) : List V :=
@@ -111,12 +120,12 @@ def cclSt (k : ℕ) : List V :=
 def cclP : ClaimVs := ⟨.n (valf% «child_claim_list_last» "region"), .n (valf% «child_claim_list_last» "last_g"), .n (valf% «child_claim_list_last» "entries_ptr"), .n (valf% «child_claim_list_last» "marks")⟩
 
 /-- The chain of `child_claim_list_last__L{k}`. -/
-def cclSpec (k : ℕ) (atoms : List Atom) : ChainSpec :=
+noncomputable def cclSpec (k : ℕ) (atoms : List Atom) : ChainSpec :=
   ⟨ccMsg 5 k, 64 * k, true, some (cclSt k), keccakBlocks atoms⟩
 
 /-- `child_claim_list_last__L{k}`'s body: `k` records, the chain over their cells from the state
 at its first argument. -/
-def cclOk (k : ℕ) (f : Fn) : Bool :=
+noncomputable def cclOk (k : ℕ) (f : Fn) : Bool :=
   decide (f.params = [V.n (valf% «child_claim_list_last» "state"), V.n (valf% «child_claim_list_last» "entries_ptr"), V.n (valf% «child_claim_list_last» "region"), V.n (valf% «child_claim_list_last» "marks"), V.n (valf% «child_claim_list_last» "last_g")]) &&
   match splitBody f.body with
   | some (atoms, [r0, r1]) =>
@@ -132,12 +141,12 @@ at `.n mk`. -/
 def anyP (mk : ℕ) : ClaimVs := ⟨.n 4, .n 6, .n 3, .n mk⟩
 
 /-- The chain of a frame loop of `m` claims. -/
-def anySpec (m o0 st0 : ℕ) (atoms : List Atom) : ChainSpec :=
+noncomputable def anySpec (m o0 st0 : ℕ) (atoms : List Atom) : ChainSpec :=
   ⟨ccMsg o0 m, 0, false, some (anySt st0), keccakBlocks atoms⟩
 
 /-- **A frame loop's body**: `m` records with the marks `base · x^m` (`.n mk`), the state at
 `chain · x^13` (`.n 12`), the next at `chain · x^13 · g^13`. -/
-def anyOk (fn : Fn) (f : String) (m o0 p0 mk st0 : ℕ) : Bool :=
+noncomputable def anyOk (fn : Fn) (f : FnId) (m o0 p0 mk st0 : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 7) &&
     (anySpec m o0 st0 (loopAtoms fn)).check (loopAtoms fn) &&
     stLoadsOk (loopAtoms fn) (V.n 12) (anySt st0) 0 &&
@@ -149,7 +158,7 @@ def anyOk (fn : Fn) (f : String) (m o0 p0 mk st0 : ℕ) : Bool :=
     monoIs (loopAtoms fn) (V.n mk) (V.n 5) (V.n 0) m
 
 /-- Records `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
-def recordsWin (atoms : List Atom) (P : ClaimVs) (o0 p0 n lo w : ℕ) : Bool :=
+noncomputable def recordsWin (atoms : List Atom) (P : ClaimVs) (o0 p0 n lo w : ℕ) : Bool :=
   (List.range' lo w).all fun j => decide (n ≤ j) ||
     claimOk (ccWin atoms p0 j) P j (.n (ccOV o0 j)) (ccMark o0 P.marks j)
       (ccMark o0 P.marks (j - 1)) (ccCells o0 j)
@@ -172,7 +181,7 @@ theorem recordsOk_of_wins {atoms : List Atom} {P : ClaimVs} {o0 p0 n w W : ℕ} 
   · exact h'
 
 /-- `anyOk` but the chain's blocks and the records (`anyOk_of_parts`). -/
-def anyHead (fn : Fn) (f : String) (m o0 mk st0 : ℕ) : Bool :=
+noncomputable def anyHead (fn : Fn) (f : FnId) (m o0 mk st0 : ℕ) : Bool :=
   loopShape fn f && decide (fn.params.length = 7) &&
     (anySpec m o0 st0 (loopAtoms fn)).shapeOk &&
     stLoadsOk (loopAtoms fn) (V.n 12) (anySt st0) 0 &&
@@ -184,7 +193,7 @@ def anyHead (fn : Fn) (f : String) (m o0 mk st0 : ℕ) : Bool :=
 
 /-- **`anyOk` from its parts**: the head, windows of `w` blocks covering the chain, windows of
 `v` records covering the `m`. -/
-theorem anyOk_of_parts {fn : Fn} {f : String} {m o0 p0 mk st0 w W v U : ℕ}
+theorem anyOk_of_parts {fn : Fn} {f : FnId} {m o0 p0 mk st0 w W v U : ℕ}
     (hh : anyHead fn f m o0 mk st0 = true)
     (hnb : (anySpec m o0 st0 (loopAtoms fn)).nb ≤ w * W)
     (hb : ∀ i < W, (anySpec m o0 st0 (loopAtoms fn)).blocksOk (loopAtoms fn) (w * i) w = true)
@@ -199,9 +208,12 @@ theorem anyOk_of_parts {fn : Fn} {f : String} {m o0 p0 mk st0 w W v U : ℕ}
 /-! ## The big frame loop `child_claim_list_any_loop0` (136 claims, 64 blocks), in sixteen windows
 -/
 
-/-- `child_claim_list_any_loop0`'s atoms. -/
-noncomputable def any136Atoms : List Atom := loopAtoms (coreProgram.getD
-    idx% «child_claim_list_any_loop0» default)
+/-- `child_claim_list_any_loop0`'s atoms, a literal (`loop_atoms%`). -/
+noncomputable def any136Atoms : List Atom := loop_atoms% «child_claim_list_any_loop0»
+
+/-- `child_claim_list_any_loop0`'s atoms are the literal. -/
+kernel_rfl any136Atoms_eq :
+    loopAtoms (coreProgram.getD idx% «child_claim_list_any_loop0» default) = any136Atoms
 
 /-- `child_claim_list_any_loop0`'s chain. -/
 noncomputable def any136Spec : ChainSpec := anySpec 136 22 1924 any136Atoms
@@ -210,8 +222,22 @@ noncomputable def any136Spec : ChainSpec := anySpec 136 22 1924 any136Atoms
 records
 `9i … 9i + 8`. -/
 noncomputable def anyWin (i : ℕ) : Bool :=
-  any136Spec.blocksFrom any136Atoms (4 * i) 4 &&
+  any136Spec.blocksFrom any136Atoms (1794 + 40 * i) (4 * i) 4 &&
     recordsWin any136Atoms (anyP 21) 22 15 136 (9 * i) 9
+
+theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
+    (h : rcOf atoms x = some k) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
+    ∃ y t1 t2 : E, LoadHolds rd (σ x) 0 t1 ∧ σ k = σ x * y ∧ LoadHolds rd y 0 t2 := by
+  obtain ⟨a, ha, hs⟩ := List.exists_of_findSome?_eq_some h
+  have := hat a ha
+  cases a <;> simp only [reduceCtorEq] at hs
+  rename_i x' y t1 t2 k'
+  split at hs
+  · rename_i hd
+    obtain rfl := Option.some.inj hs
+    subst hd
+    exact ⟨σ y, σ t1, σ t2, this⟩
+  · exact absurd hs (by simp)
 
 end
 end LeanVM.Guest.B1.Digest

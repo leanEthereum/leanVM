@@ -53,26 +53,27 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 /-- A loop helper: its body ends with a `callIf` to itself, then `ret []`. -/
 def _root_.LeanVM.Guest.Core.Fn.loop (fn : Fn) : Bool :=
   match fn.body.reverse with
-  | .ret [] :: .callIf _ g _ :: _ => g == fn.name
+  | .ret [] :: .callIf _ g _ :: _ => g == fn.id
   | _ => false
 
 /-- The loop helpers of a program. -/
-def _root_.LeanVM.Guest.Core.Program.loop (P : Core.Program) (f : String) : Bool :=
+def _root_.LeanVM.Guest.Core.Program.loop (P : Core.Program) (f : FnId) : Bool :=
   match P.find? f with
   | some fn => fn.loop
   | none => false
 
-theorem _root_.LeanVM.Guest.Core.Program.loop_of_find? {P : Core.Program} {f : String} {fn : Fn}
+theorem _root_.LeanVM.Guest.Core.Program.loop_of_find? {P : Core.Program} {f : FnId} {fn : Fn}
     (h : P.find? f = some fn) : P.loop f = fn.loop := by
   simp only [Program.loop, h]
 
 /-- The size key of `f`'s phantom (`fs (tailKey f)`): the words an untaken call of a loop helper
-reserves, its frame's header, parameters and self cell (`RHint::AllocFrames`' `tail`). Its first
-256 bytes are `#`, more than any function's name has (`B2C.coreProgram_names_short`). -/
-@[irreducible] def tailKey (f : String) : String := String.ofList (List.replicate 256 '#') ++ f
+reserves, its frame's header, parameters and self cell (`RHint::AllocFrames`' `tail`). It is past
+every function's index (`B2C.idxOf_tailKey`, from `nFns ≤ 2048`). The offset stays small: the kernel
+unrolls arithmetic between a variable and a literal one unit at a time. -/
+@[irreducible] def tailKey (f : FnId) : FnId := f + 2048
 
 /-- The words of a call instance's frame: its function's frame, or a phantom's tail. -/
-def Tree.fsz (fs : String → ℕ) : Tree → ℕ
+def Tree.fsz (fs : FnId → ℕ) : Tree → ℕ
   | .node f _ _ _ => fs f
   | .phantom f _ => fs (tailKey f)
 
@@ -91,7 +92,7 @@ structure Inst where
   /-- Its `HeapBuf`s' first words, in allocation order. -/
   bufBases : List ℕ
 
-variable (fs : String → ℕ) (lp : String → Bool)
+variable (fs : FnId → ℕ) (lp : FnId → Bool)
 
 mutual
 /-- The words a subtree allocates: frames and `HeapBuf`s. -/
@@ -136,12 +137,12 @@ def basesC (b : ℕ) : List (ℕ × ℕ) → List (ℕ × ℕ)
 def lastBlock (ns : List (ℕ × ℕ)) : ℕ := (ns.getLast?.map Prod.snd).getD 0
 
 /-- The block of an instance of `f` whose callees' subtrees have the sizes `ns`. -/
-def nodeBlock (f : String) (ns : List (ℕ × ℕ)) : ℕ := fs f + if lp f then lastBlock ns else 0
+def nodeBlock (f : FnId) (ns : List (ℕ × ℕ)) : ℕ := fs f + if lp f then lastBlock ns else 0
 
 /-- The callees' positions of an instance of `f` at `p` with `HeapBuf`s `bufs`, in call order, for
 callee subtrees of sizes `ns`: one after another from the end of its `HeapBuf`s, a loop helper's
 last callee, its tail call, at the next frame `p.1 + fs f` and its callees after the others'. -/
-def kidPos (p : ℕ × ℕ) (f : String) (bufs : List ℕ) (ns : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
+def kidPos (p : ℕ × ℕ) (f : FnId) (bufs : List ℕ) (ns : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
   if lp f then
     basesC (p.2 + bufs.sum) ns.dropLast ++ ns.getLast?.toList.map fun _ =>
       (p.1 + fs f, p.2 + bufs.sum + (ns.dropLast.map Prod.fst).sum)
@@ -241,7 +242,7 @@ theorem totalKids_eq_sum : ∀ ks : List Tree, Tree.totalKids fs ks = (ks.map (T
   | [] => by rw [Tree.totalKids]; rfl
   | k :: ks => by rw [totalKids_cons, totalKids_eq_sum ks, List.map_cons, List.sum_cons]
 
-theorem total_node (f : String) (σ : Val) (bufs : List ℕ) (kids : List Tree) :
+theorem total_node (f : FnId) (σ : Val) (bufs : List ℕ) (kids : List Tree) :
     (Tree.node f σ bufs kids).total fs = fs f + Tree.totalKids fs kids + bufs.sum := by
   rw [Tree.total]
 
@@ -264,11 +265,11 @@ theorem blockLast_eq : ∀ ks : List Tree, Tree.blockLast fs lp ks = lastBlock (
       rw [Tree.blockLast, blockLast_eq (k :: ks)]
       simp [lastBlock, List.getLast?_cons_cons]
 
-theorem block_node (f : String) (σ : Val) (bufs : List ℕ) (kids : List Tree) :
+theorem block_node (f : FnId) (σ : Val) (bufs : List ℕ) (kids : List Tree) :
     (Tree.node f σ bufs kids).block fs lp = nodeBlock fs lp f (kids.map (Tree.sz fs lp)) := by
   rw [Tree.block, blockLast_eq]; rfl
 
-theorem block_phantom (f : String) (σ : Val) : (Tree.phantom f σ).block fs lp = fs (tailKey f) := by
+theorem block_phantom (f : FnId) (σ : Val) : (Tree.phantom f σ).block fs lp = fs (tailKey f) := by
   rw [Tree.block]
 
 theorem le_block (t : Tree) : t.fsz fs ≤ t.block fs lp := by
@@ -308,7 +309,7 @@ theorem lastBlock_le_sum (ns : List (ℕ × ℕ)) (hns : ∀ s ∈ ns, s.2 ≤ s
     simp [lastBlock, List.concat_eq_append, List.sum_append]
     omega
 
-theorem length_kidPos (p : ℕ × ℕ) (f : String) (bufs : List ℕ) (ns : List (ℕ × ℕ)) :
+theorem length_kidPos (p : ℕ × ℕ) (f : FnId) (bufs : List ℕ) (ns : List (ℕ × ℕ)) :
     (kidPos fs lp p f bufs ns).length = ns.length := by
   unfold kidPos
   split
@@ -319,13 +320,13 @@ theorem length_kidPos (p : ℕ × ℕ) (f : String) (bufs : List ℕ) (ns : List
 
 /-- A loop helper's callees: the others from the end of its `HeapBuf`s, its tail call at the next
 frame. -/
-theorem kidPos_loop {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {l : List (ℕ × ℕ)} {b : ℕ × ℕ}
+theorem kidPos_loop {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {l : List (ℕ × ℕ)} {b : ℕ × ℕ}
     (hl : lp f = true) :
     kidPos fs lp p f bufs (l ++ [b]) =
       basesC (p.2 + bufs.sum) l ++ [(p.1 + fs f, p.2 + bufs.sum + (l.map Prod.fst).sum)] := by
   simp [kidPos, hl]
 
-theorem kidPos_not_loop' {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
+theorem kidPos_not_loop' {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
     (hl : lp f = false ∨ ns = []) : kidPos fs lp p f bufs ns = basesC (p.2 + bufs.sum) ns := by
   rcases hl with hl | rfl
   · simp [kidPos, hl]
@@ -333,7 +334,7 @@ theorem kidPos_not_loop' {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {ns : L
 
 /-- **The callees' regions**: within the instance's region, apart from its frame and its
 `HeapBuf`s, each with its block before its cursor. -/
-theorem kidPos_regions {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
+theorem kidPos_regions {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
     (hns : ∀ s ∈ ns, s.2 ≤ s.1) (hp : p.1 + nodeBlock fs lp f ns ≤ p.2) :
     ∀ q ∈ ns.zip (kidPos fs lp p f bufs ns), q.2.1 + q.1.2 ≤ q.2.2 ∧ ∀ i, InReg q.1 q.2 i →
       InReg (fs f + (ns.map Prod.fst).sum + bufs.sum, nodeBlock fs lp f ns) p i ∧
@@ -378,7 +379,7 @@ theorem kidPos_regions {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {ns : Lis
     omega
 
 /-- The callees' regions are pairwise disjoint. -/
-theorem kidPos_pairwise {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
+theorem kidPos_pairwise {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
     (hns : ∀ s ∈ ns, s.2 ≤ s.1) (hp : p.1 + nodeBlock fs lp f ns ≤ p.2) :
     (ns.zip (kidPos fs lp p f bufs ns)).Pairwise DisjR := by
   have hfresh : ∀ {b : ℕ} {ss : List (ℕ × ℕ)}, (∀ s ∈ ss, s.2 ≤ s.1) →
@@ -418,7 +419,7 @@ theorem kidPos_pairwise {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {ns : Li
 
 variable {H : Inst → ℕ → E × E}
 
-theorem insts_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {p : ℕ × ℕ}
+theorem insts_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {p : ℕ × ℕ}
     {hdr : E × E} :
     (Tree.node f σ bufs kids).insts fs lp H p hdr =
       let I : Inst := ⟨.node f σ bufs kids, p.1, p.2, hdr,
@@ -426,7 +427,7 @@ theorem insts_node {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} 
       I :: Tree.instsKids fs lp H I 0 (kidPos fs lp p f bufs (kids.map (Tree.sz fs lp))) kids := by
   rw [Tree.insts]
 
-theorem insts_phantom {f : String} {σ : Val} {p : ℕ × ℕ} {hdr : E × E} :
+theorem insts_phantom {f : FnId} {σ : Val} {p : ℕ × ℕ} {hdr : E × E} :
     (Tree.phantom f σ).insts fs lp H p hdr = [⟨.phantom f σ, p.1, p.2, hdr, [], []⟩] := by
   rw [Tree.insts]
 
@@ -540,7 +541,7 @@ end
 
 /-- An instance placed as the allocator places it: its callees' frames and its `HeapBuf`s where
 `Tree.insts` puts them, its block before its cursor. -/
-def Inst.Placed (fs : String → ℕ) (lp : String → Bool) (I : Inst) : Prop :=
+def Inst.Placed (fs : FnId → ℕ) (lp : FnId → Bool) (I : Inst) : Prop :=
   I.kidFps = (kidPos fs lp (I.fp, I.cur) I.t.name I.t.bufs (I.t.kids.map (Tree.sz fs lp))).map
       Prod.fst ∧
     I.bufBases = bases I.cur I.t.bufs ∧ I.fp + I.t.block fs lp ≤ I.cur
@@ -725,7 +726,7 @@ def frameWrites (C : Inst → List (ℕ × E)) (Is : List Inst) : List Write := 
 
 /-- What the cells of the frames must satisfy: the header fits the frame, every cell is past
 the header and in the frame, and two cells at one offset hold one word. -/
-structure CellsOk (fs : String → ℕ) (C : Inst → List (ℕ × E)) (Is : List Inst) : Prop where
+structure CellsOk (fs : FnId → ℕ) (C : Inst → List (ℕ × E)) (Is : List Inst) : Prop where
   two_le : ∀ I ∈ Is, 2 ≤ I.t.fsz fs
   off : ∀ I ∈ Is, ∀ q ∈ C I, 2 ≤ q.1 ∧ q.1 < I.t.fsz fs
   agree : ∀ I ∈ Is, ∀ q ∈ C I, ∀ q' ∈ C I, q.1 = q'.1 → q.2 = q'.2

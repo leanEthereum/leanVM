@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The children loop on an honest run
@@ -121,12 +122,12 @@ theorem kid_length_flatMap_const {α : Type} {f : α → List E} {k : ℕ} :
 /-! ## `main`'s words -/
 
 /-- Buffer `i`'s first word. -/
-abbrev hP (fs : String → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness) (i : ℕ) :
+abbrev hP (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) (i : ℕ) :
     ℕ :=
-  (mPos (hData seed s w) (fp + fs "main")).getD i 0
+  (mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0
 
 /-- **`main`'s honest buffers**, as the children loop reads them. -/
-theorem reads_buf (fs : String → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s w)) :
     ReadsAt rd (gen ^ hP fs fp seed s w 0)
       ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap fun c => claimCells c.1.root c.1.parameter c.2) ∧
@@ -134,9 +135,9 @@ theorem reads_buf (fs : String → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStat
       ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap fun c => claimCells c.1.publicSeed c.1.root c.2) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 2) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 4)
-      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap B1.Digest.digestCells) ∧
+      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 5)
-      (w.children.flatMap fun c => B1.Digest.digestCells (statementDigest seed c.statement)) ∧
+      (w.children.flatMap fun c => digestCells (statementDigest seed c.statement)) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.cells) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 8)
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
@@ -150,12 +151,12 @@ theorem reads_buf (fs : String → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStat
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r0 r1 r2 r4 r5 r7 r8
   exact ⟨r0, r1, r2, r4, r5, r7, r8⟩
 
-theorem region_buf (fs : String → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
     {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn seed s w).getD i []).length) :
     B1.Main.RegionL (hLmain fs fp seed s w) (hP fs fp seed s w i + k) :=
   B1.Da.regionL_of_mem (mem_hLmain fs fp seed s w hi) hk
 
-variable {fs : String → ℕ} {fp : ℕ} {seed : Digest}
+variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest256}
 
 /-! ## Child `c` -/
 
@@ -172,30 +173,30 @@ theorem cover_bound (hl : GuestLimits s w) :
 
 /-- The children's statement digests' cells, two a child. -/
 theorem length_piCells : (w.children.flatMap fun c =>
-    B1.Digest.digestCells (statementDigest seed c.statement)).length = 2 * w.children.length :=
+    digestCells (statementDigest seed c.statement)).length = 2 * w.children.length :=
   kid_length_flatMap_const _ fun _ _ => rfl
 
 /-- The DA digests' cells, two a slot. -/
 theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap
-    B1.Digest.digestCells).length = 2 * (w.children.length + 1) := by
-  rw [kid_length_flatMap_const (f := B1.Digest.digestCells) (k := 2) _ fun _ _ => rfl]
+    digestCells).length = 2 * (w.children.length + 1) := by
+  rw [kid_length_flatMap_const (f := digestCells) (k := 2) _ fun _ _ => rfl]
   simp
 
 /-- **Child `c` is as `main_loop4` needs it**, at `main`'s honest words. -/
-theorem kidOk (cert : String → V → ℕ) {bytecode : List K}
+theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode seed s w)
     (hl : GuestLimits s w)
-    (hV : ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 "verify_sub" (hLmain fs fp seed s w)
+    (hV : ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp seed s w)
       [(digestHalves (statementDigest seed w.children[c].statement)).1,
         (digestHalves (statementDigest seed w.children[c].statement)).2,
         (digestHalves seed).1, (digestHalves seed).2, (hm fs fp seed s w).et,
         (hm fs fp seed s w).a400 * gen ^ (24 * c)] (Returns []))
     {c : ℕ}
-    (hX : CompleteAtD fs cert 23 "child_claim_list_digest" (hLmain fs fp seed s w)
+    (hX : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a77, (hm fs fp seed s w).a117, (hKid s w c).base,
         gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd), gen ^ (hKid s w c).ex]
       (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2]))
-    (hS : CompleteAtD fs cert 23 "child_claim_list_digest" (hLmain fs fp seed s w)
+    (hS : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a80,
         (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
         (hKid s w c).base * gen ^ (hKid s w c).ex,
@@ -214,7 +215,7 @@ theorem kidOk (cert : String → V → ℕ) {bytecode : List K}
   have hb : bytecodeVars = 23 := rfl
   have hmem := List.getElem_mem hc
   have hdl : w.children[c].statement.deferredClaim.cells.length = 24 := by
-    simp [DeferredBytecodeClaim.cells, (hsh _ hmem).2, hb]
+    simp [BytecodeClaim.cells, (hsh _ hmem).2, hb]
   have hpi := hKid_pi seed (s := s) hc
   have hW1 : hW s w (c + 1) = hW s w c + (hEx w c + hEs w c) := by
     simp only [hW]
@@ -227,7 +228,7 @@ theorem kidOk (cert : String → V → ℕ) {bytecode : List K}
     have p4 := readsAt_flatMap_of (w := 2) _ (fun _ _ => rfl) r4 c (by simp; omega)
     have p5 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r5 c hc
     have p7 := readsAt_flatMap_of (w := 24) w.children
-      (fun a ha => by simp [DeferredBytecodeClaim.cells, (hsh a ha).2, hb]) r7 c hc
+      (fun a ha => by simp [BytecodeClaim.cells, (hsh a ha).2, hb]) r7 c hc
     have e4 : (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w])[c]'(by simp; omega) =
         w.children[c].statement.claims.daDigest := by
       rw [List.getElem_append_left (by simpa using hc), List.getElem_map]
@@ -238,16 +239,16 @@ theorem kidOk (cert : String → V → ℕ) {bytecode : List K}
     · have := loadHolds_getD r8 (k := c + 1) (by simp; omega)
       rw [List.getD_map_range _ (by omega), hW1, pow_add, pow_add] at this
       exact this
-    · have := p4 0 (by simp [B1.Digest.digestCells])
+    · have := p4 0 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
       rw [hKid_da hc]; exact this
-    · have := p4 1 (by simp [B1.Digest.digestCells])
+    · have := p4 1 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow] at this
       rw [hKid_da hc]; exact this
-    · have := p5 0 (by simp [B1.Digest.digestCells])
+    · have := p5 0 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
       rw [hpi]; exact this
-    · have := p5 1 (by simp [B1.Digest.digestCells])
+    · have := p5 1 (by simp [digestCells])
       rw [loadHolds_mul_gen_pow] at this
       rw [hpi]; exact this
     · rw [pow_add, hKid_defer hc]; exact p7

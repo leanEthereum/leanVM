@@ -76,8 +76,8 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
     {sb eqt gt : E} {rets : List E} (hsb : PtrIn R sb (btN n))
     (hd : ∀ k < btN n, ∃ u < 2 ^ btW n k, LoadHolds rd sb k (gen ^ u))
     (he : PtrIn R eqt (8 * n)) (hg : PtrIn R gt (4 * n))
-    (h : coreProgram.Rel rd (lName "block_selector_tab" n) [sb, eqt, gt] rets) :
-    coreProgram.RelIn rd R (lName "block_selector_tab" n) [sb, eqt, gt] rets := by
+    (h : coreProgram.Rel rd (lName blockSelectorTabS n) [sb, eqt, gt] rets) :
+    coreProgram.RelIn rd R (lName blockSelectorTabS n) [sb, eqt, gt] rets := by
   obtain ⟨fn, hf, hp, hb⟩ := btFound hn
   refine relIn_of_flatRel (hnl := bt_noLoadIte n hn) hf hb (bt_flat n hn) h fun σ hpar hh ↦ ?_
   rw [hp] at hpar
@@ -101,7 +101,7 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
       obtain ⟨hld, he', hg'⟩ := btNib_ptr (hpre.1 k hk)
       obtain ⟨u, hu, hdu⟩ := hd k hk
       rw [p0] at hld
-      have hc : σ (.n (btC k)) = gen ^ u := tb_loadHolds_unique hld hdu
+      have hc : σ (.n (btC k)) = gen ^ u := loadHolds_unique hld hdu
       have hw4 := btW_le n k
       have h16 : 2 ^ btW n k ≤ 16 :=
         calc 2 ^ btW n k ≤ 2 ^ 4 := Nat.pow_le_pow_right (by norm_num) hw4

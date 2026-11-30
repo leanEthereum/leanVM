@@ -13,6 +13,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Value.KeccakConst
+public import LeanVM.Guest.B1.Digest.Loops
 
 /-!
 # The padding blobs
@@ -32,16 +33,16 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
 variable {rd : Reader}
 
-theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «da_pad_loop0» (x :: ps) []) :
+theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «da_pad_loop0» (x :: ps) []) :
     (∀ N roots nb, ps = [N, roots, nb] →
       LoadHolds rd (roots * nb ^ 2 * x ^ 2) 0 (digestHalves daPadBlobDigest).1 ∧
       LoadHolds rd (roots * nb ^ 2 * x ^ 2) 1 (digestHalves daPadBlobDigest).2) ∧
-      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd name% «da_pad_loop0» (x * gen :: ps) []) := by
+      (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «da_pad_loop0» (x * gen :: ps) []) := by
   have hok := padL_ok
   simp only [Bool.and_eq_true, decide_eq_true_eq, padLOk] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hshape, hlen⟩, hm4⟩, hm5⟩, hm6⟩, hm7⟩, hc8⟩, hl8⟩, hc9⟩, hl9⟩ := hok
   obtain ⟨σ, hx, hps, hall, hnext⟩ :=
-    loop_stepF (find_of_idx dv_loops_idx.2) hshape h
+    loop_stepF (dv_loops_idx.2) hshape h
   refine ⟨fun N roots nb hN ↦ ?_, hnext⟩
   have hat := atoms_of_flat hall
   have hpar : (coreProgram.getD idx% «da_pad_loop0» default).params = [V.n (val% «da_pad_loop0» "xd"), V.n (val% «da_pad_loop0» "bound"), V.n (val% «da_pad_loop0» "roots"),
@@ -67,14 +68,14 @@ theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd name% «da_pad_l
 
 /-- **`da_pad`'s run** at `gap = g^d`: the padding blobs `j < d`. -/
 theorem pad_sound {roots nb : E} {d : ℕ} (hd : d < ordG)
-    (hrel : coreProgram.Rel rd "da_pad" [roots, nb, gen ^ d] []) :
+    (hrel : coreProgram.Rel rd fn_idx% «da_pad» [roots, nb, gen ^ d] []) :
     ∀ j < d, LoadHolds rd (roots * nb ^ 2 * (gen ^ j) ^ 2) 0 (digestHalves daPadBlobDigest).1 ∧
       LoadHolds rd (roots * nb ^ 2 * (gen ^ j) ^ 2) 1 (digestHalves daPadBlobDigest).2 := by
   revert hrel
   rw [rel_iff_fnSem find_da_pad]
   vc [word_one]
   rintro ⟨-, hcall, -⟩
-  exact loop_sound (f := name% «da_pad_loop0») (ps := [gen ^ d, roots, nb]) hd rfl
+  exact loop_sound (f := fn_idx% «da_pad_loop0») (ps := [gen ^ d, roots, nb]) hd rfl
     (fun y hy => by
       obtain ⟨k1, k2⟩ := padL_step hy
       exact ⟨k1 _ _ _ rfl, k2⟩) hcall

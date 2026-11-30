@@ -1,22 +1,20 @@
 module
 
-public import FORS.CoverBound.HTermOption
-public import FORS.CoverBound.ClassLaw
-public import FORS.CoverBound.IntTables
+public import FORS.SmallBudget.Contact.RevealRate
 
 @[expose] public section
 
 /-! **The option of the split by big indices.** An option fixes the cap `c1`, the Chernoff parameters
 `θ_0, …, θ_m`, the threshold `cthr`, the number `nb` of views above which an index is big (with
 `c2 = κ (nb / A)^k ≥ y` at the other indices, `c2 ≤ c1`), the counts `nx` of views where the per-index
-tables read the class law (`CoverBound/ClassLaw.lean`) with overflow `T`, and the bound `B`. The tables
+tables read the class law (`Contact/RevealRate.lean`) with overflow `T`, and the bound `B`. The tables
 `ḡ ≥ E[(y - c1)^+ | n]`, `ā_j ≥ E[[n > nb] e^{θ_j min(y, c1)} | n]` and
 `h̄_j - 1 ≥ E[e^{θ_j min(y, cap_j)} | n] - 1` (`cap_j = c2` for `j < m`, `c1` for `j = m`) are the best of
 the support bound `y ≤ κ (n / A)^k`, the class law on `nx` and the moment tables elsewhere; they are
 computed in integers (numerators over powers of two, exponentials by `expUpN`), made convex, and
 averaged against the Poisson table. The bound is
 `B ≥ L E[ḡ] + Σ_j C(L, j) E[ā_j]^j E[h̄_j]^L e^{-θ_j cthr} / (e θ_j)` (`hTermO_le_optJ`). With `m = 0` and
-no class law it is the option of `CoverBound/HTermOption.lean` with the support bound added. -/
+no class law it is the option of `Contact/RevealRate.lean` with the support bound added. -/
 
 open ENNReal NNReal
 
@@ -1230,7 +1228,7 @@ theorem optF_B_nonneg {H b k a : ℕ} {t : PoisT} {o : OptF} (ho : checkOptF H b
   refine le_trans ?_ hB
   positivity
 
-/-- An option of either kind: the option of one Chernoff factor (`OptF`, `CoverBound/HTermOption.lean`)
+/-- An option of either kind: the option of one Chernoff factor (`OptF`, `Contact/RevealRate.lean`)
 or of the split by big indices (`OptJ`). -/
 inductive Opt where
   | F (o : OptF)

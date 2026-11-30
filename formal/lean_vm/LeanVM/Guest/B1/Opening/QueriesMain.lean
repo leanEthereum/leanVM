@@ -243,7 +243,7 @@ theorem oqStart1_facts {C : CallRel} {s : Oq} {σ : Val} (hb : s.base = 1) (hA :
 def oqNextArgs (g : ℕ) : List V :=
   [.n (g + 4), .n oqN, .n oqPos, .n oqQp, .n oqCap, .n oqFlags, .n oqCoefs, .n oqHs, .n oqChainP, .n oqLamInv]
 
-theorem oqNextT_eq (g : ℕ) (name : String) :
+theorem oqNextT_eq (g : ℕ) (name : FnId) :
     oqNextT g name = [.callIf (.n (g + 2)) name (oqNextArgs g), .ret []] := rfl
 
 /-- An iteration's parameters, from the loop's parameters. -/

@@ -9,6 +9,9 @@ module
 public import LeanVM.Guest.B1.Digest.MonoCLasts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
+meta import LeanVM.Guest.KernelRfl
+import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The gap walk, the parts
@@ -38,10 +41,10 @@ open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 def monoDispS : Stmt := .dispatch (.n (val% «child_claim_list_mono» "rest")) mlNames [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")] [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")]
 
 /-- `child_claim_list_mono_loop0`'s call: the big frames. -/
-def mono31S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s4#1")) name% «child_claim_list_mono_loop0» [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")]
+def mono31S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s4#1")) fn_idx% «child_claim_list_mono_loop0» [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")]
 
 /-- `child_claim_list_mono_loop1`'s call: the groups. -/
-def mono41S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s6#1")) name% «child_claim_list_mono_loop1» [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")]
+def mono41S : Stmt := .callIf (.n (val% «child_claim_list_mono» "s6#1")) fn_idx% «child_claim_list_mono_loop1» [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")]
 
 /-- The body before its dispatch. -/
 noncomputable def monoP1 : List Stmt := monoFlat.take (pos% «child_claim_list_mono» "d0")
@@ -49,12 +52,12 @@ noncomputable def monoP1 : List Stmt := monoFlat.take (pos% «child_claim_list_m
 /-- The body after its dispatch. -/
 noncomputable def monoPost : List Stmt := monoFlat.drop (pos% «child_claim_list_mono» "s9#0")
 
-theorem monoFlat_split : monoFlat = monoP1 ++ monoDispS :: monoPost :=
-  stmtsEqb_sound (by decide +kernel)
+theorem monoFlat_split : monoFlat = monoP1 ++ monoDispS :: monoPost := by
+  kernel_rfl
 
 theorem monoPost_eq : monoPost = [.atom (.touch (.n (val% «child_claim_list_mono» "s9#0")) (.n (val% «child_claim_list_mono» "bigs"))), .atom (.touch (.n (val% «child_claim_list_mono» "s10#0")) (.n (val% «child_claim_list_mono» "groups"))),
-    .atom (.copy (.n (val% «child_claim_list_mono» "s11#0")) (.n (val% «child_claim_list_mono» "d0"))), .atom (.copy (.n (val% «child_claim_list_mono» "s11#0[1]")) (.n (val% «child_claim_list_mono» "d1")))] :=
-  stmtsEqb_sound (by decide +kernel)
+    .atom (.copy (.n (val% «child_claim_list_mono» "s11#0")) (.n (val% «child_claim_list_mono» "d0"))), .atom (.copy (.n (val% «child_claim_list_mono» "s11#0[1]")) (.n (val% «child_claim_list_mono» "d1")))] := by
+  kernel_rfl
 
 theorem monoPost_straight : monoPost.all Main.Stmt.straight = true := by rw [monoPost_eq]; rfl
 
@@ -66,8 +69,8 @@ theorem monoP1_allocs : monoP1.filterMap Main.Stmt.allocSz = [(.n (val% «child_
 theorem monoP1_addrs : monoP1.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
 theorem monoP1_calls : monoP1.filterMap Main.Stmt.callS =
-    [(some (.n (val% «child_claim_list_mono» "s4#1")), name% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], []),
-      (some (.n (val% «child_claim_list_mono» "s6#1")), name% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [])] := by
+    [(some (.n (val% «child_claim_list_mono» "s4#1")), fn_idx% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")], []),
+      (some (.n (val% «child_claim_list_mono» "s6#1")), fn_idx% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [])] := by
   decide +kernel
 
 theorem monoP1_loads : monoP1.filterMap B1.Stmt.loadS =
@@ -77,17 +80,17 @@ theorem monoP1_loads : monoP1.filterMap B1.Stmt.loadS =
 theorem monoP1_kinds : monoP1.all (fun s => isAtomS s || stmtEqb s mono31S || stmtEqb s mono41S) =
     true := by decide +kernel
 
-theorem mono_loop : coreProgram.loop "child_claim_list_mono" = false := by
+theorem mono_loop : coreProgram.loop fn_idx% «child_claim_list_mono» = false := by
   rw [Program.loop_of_find? find_child_claim_list_mono]; decide +kernel
 
 theorem mono_param (σ : Val) : (Fn.params fn% «child_claim_list_mono»).map σ =
     [σ (.n (val% «child_claim_list_mono» "entries_ptr")), σ (.n (val% «child_claim_list_mono» "region")), σ (.n (val% «child_claim_list_mono» "base")), σ (.n (val% «child_claim_list_mono» "limit_g")), σ (.n (val% «child_claim_list_mono» "bigs")), σ (.n (val% «child_claim_list_mono» "groups")), σ (.n (val% «child_claim_list_mono» "rest"))] := rfl
 
 theorem mono_body : Fn.body fn% «child_claim_list_mono» =
-    monoP1 ++ monoDispS :: (monoPost ++ [.ret [.n (val% «child_claim_list_mono» "s11#0"), .n (val% «child_claim_list_mono» "s11#0[1]")]]) := by
+    monoP1 ++ monoDispS :: (monoPost ⧺ [.ret [.n (val% «child_claim_list_mono» "s11#0"), .n (val% «child_claim_list_mono» "s11#0[1]")]]) := by
   rw [child_claim_list_mono_shape, monoFlat_split]; simp
 
-theorem mlNames_get {r : ℕ} (hr : r < 17) : mlNames[r]! = mlNames.getD r "" := by
+theorem mlNames_get {r : ℕ} (hr : r < 17) : mlNames[r]! = mlNames.getD r 0 := by
   have h : r < mlNames.length := by simp [mlNames]; omega
   rw [getElem!_pos mlNames r h, List.getD_eq_getElem _ _ h]
 
@@ -111,16 +114,16 @@ noncomputable def monoCOk : Bool :=
 theorem monoc_ok : monoCOk = true := by decide +kernel
 
 /-- The oracle of `child_claim_list_mono`'s valuation: the chain buffer, the digest. -/
-noncomputable def monow (chain : E) (D : Digest) (i : ℕ) : E :=
+noncomputable def monow (chain : E) (D : Digest256) (i : ℕ) : E :=
   if i = 16 then chain else if i = 50 then (digestHalves D).1 else if i = 51 then (digestHalves D).2
   else 0
 
 /-- `child_claim_list_mono`'s valuation. -/
-noncomputable def monoσ (rd : Reader) (args : List E) (chain : E) (D : Digest) : Val :=
+noncomputable def monoσ (rd : Reader) (args : List E) (chain : E) (D : Digest256) : Val :=
   B1.Val.ofArgs (ev rd (monow chain D) args monoFlat)
 
 /-- **What `child_claim_list_mono`'s valuation is** (`n = 136a + 17b + c`). -/
-structure MonoVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest) :
+structure MonoVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest256) :
     Prop where
   atoms : ∀ x ∈ atomsIn monoFlat, x.Holds rd σ
   par : [σ (.n (val% «child_claim_list_mono» "entries_ptr")), σ (.n (val% «child_claim_list_mono» "region")), σ (.n (val% «child_claim_list_mono» "base")), σ (.n (val% «child_claim_list_mono» "limit_g")), σ (.n (val% «child_claim_list_mono» "bigs")), σ (.n (val% «child_claim_list_mono» "groups")), σ (.n (val% «child_claim_list_mono» "rest"))] = args
@@ -141,7 +144,7 @@ variable {rd : Reader}
 
 /-- **`child_claim_list_mono`'s valuation**: on a memory holding the first record at the chain
 buffer and defined below `2^20`, where its checks of `g^a` and `g^b` read. -/
-theorem monoBody_core {entries region base limit chain : E} {a b c : ℕ} (D : Digest)
+theorem monoBody_core {entries region base limit chain : E} {a b c : ℕ} (D : Digest256)
     (hR : MonoRecAt rd chain 0 [] region entries 0) (hlow : LowDef 20 rd) (ha : a < 2 ^ 20)
     (hb20 : b < 2 ^ 20) :
     MonoVals rd (monoσ rd [entries, region, base, limit, gen ^ a, gen ^ b, gen ^ c] chain D)

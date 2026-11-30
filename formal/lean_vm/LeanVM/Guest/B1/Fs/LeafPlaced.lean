@@ -27,11 +27,11 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A leaf callee, placed and bounded**: its relation its meaning `M`, on a precondition implying
 `M` and fixing each word the leaf loads. -/
-theorem completeRelB_of_leaf {f : String} {spec : List (ℕ × ℕ)}
+theorem completeRelB_of_leaf {f : FnId} {spec : List (ℕ × ℕ)}
     {M Pre : Reader → List E → List E → Prop} (hok : LeafSpecOk f spec)
     (hiff : ∀ rd args rets, coreProgram.Rel rd f args rets ↔ M rd args rets)
     (hM : ∀ rd args rets, Pre rd args rets → M rd args rets)

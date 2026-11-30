@@ -30,9 +30,9 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem lpN_lt {name loop : String} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (hS : S ≤ 64) :
+theorem lpN_lt {name loop : FnId} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (hS : S ≤ 64) :
     lpN fs name loop S d cd < 2 ^ 40 := by
   unfold lpN sqTot
   have h1 := hfs name
@@ -46,7 +46,7 @@ theorem lpN_lt {name loop : String} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) 
 
 set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_positions`' trees bounds `lpN`**, frames below `2^32`. -/
-theorem lp_bound (κ : ℕ) {name loop : String} {S d cd : ℕ}
+theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
     (hlp : FnIs name (osParams 10) (lpBody d cd loop))
     (hl : FnIs loop (osParams 6) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)

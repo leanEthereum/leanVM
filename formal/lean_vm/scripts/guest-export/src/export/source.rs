@@ -101,7 +101,13 @@ fn stmt(s: &Stmt, indent: usize) -> String {
             block(then, inner),
             block(els, inner)
         ),
-        StmtKind::Match { targets, x, arms } => format!(".match_ {} {} {}", exprs(targets), expr(x), exprs(arms)),
+        // an arm a line: Lean's `.ilean` output finds a reference's position by walking its line from the start,
+        // so a long line of references costs time quadratic in its length
+        StmtKind::Match { targets, x, arms } => {
+            let pad = " ".repeat(inner);
+            let arms: Vec<String> = arms.iter().map(|a| format!("{pad}{}", expr(a))).collect();
+            format!(".match_ {} {} [\n{}]", exprs(targets), expr(x), arms.join(",\n"))
+        }
         StmtKind::Store(a, i, v) => format!(".store {} {} {}", expr(a), expr(i), expr(v)),
         StmtKind::For { var, lo, hi, body } => format!(
             ".for_ {} {lo} {} {}",

@@ -1,9 +1,9 @@
 import LeanVM.Guest.Data.Source
+import LeanVM.Generated
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Renumber
 import LeanVM.Guest.Memory.Fresh
 import LeanVM.Guest.Memory.SizeTotal
-import Std.Data.HashMap
 
 /-!
 # `guest-memory`: the guest's kernel-checked memory-layer facts
@@ -62,21 +62,21 @@ def stmtCountArms : List (List Stmt) → Nat
 end
 
 mutual
-def callIfTargets : Stmt → List String
+def callIfTargets : Stmt → List FnId
   | .ite _ z n => callIfTargetsList z ++ callIfTargetsList n
   | .match_ _ arms => callIfTargetsArms arms
   | .callIf _ f _ => [f]
   | _ => []
-def callIfTargetsList : List Stmt → List String
+def callIfTargetsList : List Stmt → List FnId
   | [] => []
   | s :: ss => callIfTargets s ++ callIfTargetsList ss
-def callIfTargetsArms : List (List Stmt) → List String
+def callIfTargetsArms : List (List Stmt) → List FnId
   | [] => []
   | a :: as => callIfTargetsList a ++ callIfTargetsArms as
 end
 
 /-- The kernel cost of `memB` on statements: their values and statements walked, a callee lookup
-(`calleeIdx`, comparing names) per `callIf`, and a name comparison per callee. -/
+(`calleeIdx`) per `callIf`, and a comparison per callee. -/
 def cost (ss : List Stmt) : Nat :=
   (Stmt.usesList ss).length + stmtCountList ss + 100 * callIfsList ss + 5 * (Stmt.blockCallees ss).length
 
@@ -169,11 +169,12 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
   let gm := memDir / "GuestMem"
   let mut out : Array (System.FilePath × String) := #[]
   -- the data: arities and the big functions' temporaries
-  let idx : Std.HashMap String Nat := P.zipIdx.foldl (fun m (fn, j) => m.insert fn.name j) {}
-  let targets := (P.flatMap fun fn => callIfTargetsList fn.body).filterMap idx.get?
+  -- a callee's core index is its `FnId` less one
+  let targets := (P.flatMap fun fn => callIfTargetsList fn.body).filterMap fun f =>
+    if 1 ≤ f ∧ f ≤ P.length then some (f - 1) else none
   let arities := ((targets.mergeSort (· ≤ ·)).eraseDups.map fun k => (k, P[k]!.params.length)).toArray
   let temps := String.join (big.map fun j =>
-    s!"\nset_option maxRecDepth 100000 in\n/-- The temporaries of `{P[j]!.name}`'s range checks, in order. -/\ndef temps{j} : List ℕ := {natList ((Stmt.tmpsList P[j]!.body).map V.idx)}\n")
+    s!"\nset_option maxRecDepth 100000 in\n/-- The temporaries of function {j}'s range checks, in order. -/\ndef temps{j} : List ℕ := {natList ((Stmt.tmpsList P[j]!.body).map V.idx)}\n")
   out := out.push (gm / "Data.lean", header "LeanVM.Guest.Memory.GuestMem.Data"
     "The arities of the functions `callIf` names, and the large functions' temporaries." ++
     "public import LeanVM.Guest.Memory.MemCheck\n\n" ++ nsOpen ++
@@ -202,7 +203,7 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
       let nm := s!"Big{j}_{k}"
       names := names.push nm
       out := out.push (gm / s!"{nm}.lean",
-        header s!"LeanVM.Guest.Memory.GuestMem.{nm}" s!"Kernel checks of `memF` on ranges of `{fn.name}`'s statements." ++
+        header s!"LeanVM.Guest.Memory.GuestMem.{nm}" s!"Kernel checks of `memF` on ranges of function {j}'s statements." ++
         "public import LeanVM.Guest.Memory.GuestMem.Data\n\n" ++ nsOpen ++ String.join m ++ nsClose)
     let mut steps : Array String :=
       #[s!"  have h{body.size} : memBody Data.takesT {j} temps{j} ({body'}.drop {body.size}) = true :=\n    memBody_end (by decide +kernel)"]
@@ -213,9 +214,9 @@ def files (P : Program) : Array (System.FilePath × String) := Id.run do
     let imps := String.join (names.toList.map fun nm => s!"public import LeanVM.Guest.Memory.GuestMem.{nm}\n")
     imports := imports.push s!"public import LeanVM.Guest.Memory.GuestMem.Fn{j}\n"
     out := out.push (gm / s!"Fn{j}.lean",
-      header s!"LeanVM.Guest.Memory.GuestMem.Fn{j}" s!"`{fn.name}` passes `memF`, by ranges of its statements." ++
+      header s!"LeanVM.Guest.Memory.GuestMem.Fn{j}" s!"Function {j} passes `memF`, by ranges of its statements." ++
       imps ++ "\n" ++ nsOpen ++
-      s!"\nset_option maxRecDepth 100000 in\n/-- `{fn.name}`'s temporaries, by index. -/\ntheorem tmps{j} : (Stmt.tmpsList {body'}).map V.idx = temps{j} := by\n  rw [← tmpsR_eq]; decide +kernel\n" ++
+      s!"\nset_option maxRecDepth 100000 in\n/-- Function {j}'s temporaries, by index. -/\ntheorem tmps{j} : (Stmt.tmpsList {body'}).map V.idx = temps{j} := by\n  rw [← tmpsR_eq]; decide +kernel\n" ++
       s!"\nset_option maxRecDepth 100000 in\ntheorem head{j} : memHead Data.takesT {j} Data.core{j} temps{j} = true := by\n  decide +kernel\n" ++
       s!"\nset_option maxRecDepth 100000 in\ntheorem memRange_{j} : RangeOk {chk} {j} 1 := by\n" ++
       "\n".intercalate steps.toList ++
@@ -274,9 +275,9 @@ def main (args : List String) : IO UInt32 := do
     | .error e => throw (IO.userError s!"expansion: {e}")
   if args.contains "--stats" then
     for (fn, j) in program.zipIdx do
-      IO.println s!"{j} {fn.name} cost {cost fn.body} stmts {fn.body.length}"
+      IO.println s!"{j} {fn.id} cost {cost fn.body} stmts {fn.body.length}"
     return 0
-  let fs := files program
+  let fs := (files program).map fun (p, t) => (p, LeanVM.Generated.mark t)
   let dir := memDir / "GuestMem"
   let mut bad := false
   if check then

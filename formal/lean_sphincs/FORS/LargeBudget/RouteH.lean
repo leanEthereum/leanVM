@@ -1,11 +1,10 @@
 module
 
-public import FORS.LargeBudget.Route
+public import FORS.SmallBudget.SampleEvents
 public import FORS.LargeBudget.RouteStartH
-public import FORS.LargeBudget.WeightedPotentialH
+public import FORS.SmallBudget.Linear.Step
 public import FORS.SmallBudget.Linear.HonestSignerFrom
-public import FORS.CoverPotential.StartValue
-public import FORS.CoverPotential.FairCoin
+public import FORS.CoverPotential.GenericWitness
 
 @[expose] public section
 

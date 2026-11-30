@@ -5,419 +5,211 @@ public import Statement.LeanVm
 /-!
 # The cost machine and the extractor a program computes
 
-**The machine.** A first-order functional language with prices. A program is an array of function
-bodies; a body reads its arguments and the values it binds by position, calls functions by index,
-applies closures, builds and inspects constructors, and runs priced primitive operations on natural
-numbers and arrays. Values are immutable. A program carries its literals, and its size counts them
-in full (`MachineProgram.size`); its only runtime data is its input.
+**The machine.** A random-access machine: memory cells `m[0], m[1], …` hold natural numbers,
+initially `0`. A program is a list of instructions, run from `pc = 0` until `pc` is past the last
+one. It takes its input, a list of numbers preceded by its length, one number at a time
+(`input`), and outputs numbers one at a time (`output`), with no length prefix. `outputWithin`
+runs a program within bounds on its size and its price. The memory is an unbounded array: an
+access through a computed address (`load`, `store`) costs the address's limbs, and the cells an
+instruction names directly are fixed by the program. An idealization: a real machine pays a
+logarithmic factor more for sparse addresses.
 
-`runMachineProgram program fuel input` runs function `0` of `program` on `input`: its value and its
-price, the sum of its steps' prices, or `none` when the run misuses a value (a primitive on the
-wrong kind of value, a missing variable, field, alternative or function) or nests more than `fuel`
-calls. A misuse is a failure, never undefined behavior. `outputWithin program sizeBound budget
-input` is the value if `program`'s size is at most `sizeBound` and the price at most `budget`: a
-program's two resources, in one place. Each call costs at least `1`, so the fuel never fails a run
-of price at most `budget`.
-
-**Why the prices are honest** (trusted, not a hypothesis: they give the budgets of
-`KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning). Each step
-is priced by the algorithm that computes it on a 64-bit machine, at least `1`. The environment is a
-stack frame, read in place: a position costs `1`; a `let` pushes one value, a `case` the fields it
-binds and a closure's application the captured values it puts in front of the arguments, each at `1`
-per value; a call's frame is written by its argument terms, each of price at least `1`. A
-constructor, a closure and a new array cost `1` and their entries; a field and an array's entry cost
-`1`, read in place: values are immutable, so they are shared, not copied (an array's update copies
-it). A natural number is held in limbs of 64 bits (`limbCount`) and knows their count: an operation
-on natural numbers costs the limbs it reads or writes, the larger count (`linearlyPricedResult`),
-and a product, quotient, remainder or carry-less product the product of its operands' limb counts,
-at least the limbs it writes (`quadraticallyPricedResult`, schoolbook). An array's entry is read at
-`1` whatever its index: an array of `2^64` entries or more costs at least `2^64` to build, so a
-two-limb index is a constant factor off at most. The unit is a word operation: on one-limb operands
-each operation is a few instructions of a 64-bit CPU (one, and a comparison for a shift by `64` or
-more, a truncated subtraction or a division by `0`), the carry-less product x86-64's PCLMULQDQ or
-ARMv8's PMULL; on more limbs, a constant number per limb or pair of limbs.
-
-**The extractor a program computes** (`LeanVM.extractorComputedBy P`, at the end): `P` run on the
-encoded statement, transcript and proof within its size bound and budget, its output parsed as an
-execution (`decodeExecution`). The guest decoder is a program of the same machine
-(`LeanVmGuest.lean`). `statement.tex` says what the size bounds and budgets exclude.
+**The prices** are trusted, not a hypothesis: they give the budgets of
+`KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning. A step
+costs what a 64-bit machine pays for it, counted in 64-bit limbs (`limbs`): an operation on numbers
+the most limbs of an operand or its result (for a product, quotient or carry-less product, the
+product of the operands' limb counts if more; for a comparison, the shorter operand's); a `load`
+or `store` its address's limbs; any other step `1`. A program's size is the limbs of the
+numbers it is written with.
 -/
 
-namespace LeanVM.Cost
+namespace LeanVM.CostMachine
 
 @[expose] public section
 
-/-- The machine's values. -/
-inductive MachineValue where
-  /-- A natural number, of any size. -/
-  | nat (n : ℕ)
-  /-- A constructor: its tag and its fields. -/
-  | constructor (tag : ℕ) (fields : List MachineValue)
-  /-- An array. -/
-  | array (entries : Array MachineValue)
-  /-- A closure: function `functionIndex` with its first arguments. -/
-  | closure (functionIndex : ℕ) (capturedArguments : List MachineValue)
-  deriving Inhabited, BEq, Repr
+/-- A number's 64-bit limbs, at least one. -/
+def limbs (n : ℕ) : ℕ := n.log2 / 64 + 1
 
-/-- `false` and `true`: the constructors of tags `0` and `1`. -/
-def MachineValue.ofBool (b : Bool) : MachineValue := .constructor (if b then 1 else 0) []
+/-- The operations on numbers: `+`, truncated `-`, `·`, `/` (by `0`: `0`), `and`, `xor`, the shifts,
+the carry-less product (as polynomials over `GF(2)`), `<` (`1` or `0`). -/
+inductive Op where
+  | add | sub | mul | div | and | xor | shiftLeft | shiftRight | carrylessMultiply | lessThan
 
-/-- A list: `nil` the constructor of tag `0`, `cons` of tag `1`. -/
-def MachineValue.ofList : List MachineValue → MachineValue
-  | [] => .constructor 0 []
-  | x :: xs => .constructor 1 [x, MachineValue.ofList xs]
+/-- An operation's result. -/
+def Op.eval : Op → ℕ → ℕ → ℕ
+  | .add, a, b => a + b
+  | .sub, a, b => a - b
+  | .mul, a, b => a * b
+  | .div, a, b => a / b
+  | .and, a, b => a &&& b
+  | .xor, a, b => a ^^^ b
+  | .shiftLeft, a, b => a <<< b
+  | .shiftRight, a, b => a >>> b
+  | .carrylessMultiply, a, b => Protocol.Verifier.carryless a b
+  | .lessThan, a, b => if a < b then 1 else 0
 
-/-- The elements of a list value. -/
-def MachineValue.toList? : MachineValue → Option (List MachineValue)
-  | .constructor 0 [] => some []
-  | .constructor 1 [x, xs] => (MachineValue.toList? xs).map (x :: ·)
-  | _ => none
+/-- An operation's price: the most limbs of an operand or its result (for a product, quotient or
+carry-less product, the product of the operands' limb counts if more); a comparison's, the limbs of
+its shorter operand. -/
+def Op.price (o : Op) (a b : ℕ) : ℕ :=
+  match o with
+  | .lessThan => min (limbs a) (limbs b)
+  | .mul | .div | .carrylessMultiply => max (limbs (o.eval a b)) (limbs a * limbs b)
+  | _ => max (limbs (o.eval a b)) (max (limbs a) (limbs b))
 
-/-- The limbs of 64 bits of a natural number, at least one. -/
-def limbCount (n : ℕ) : ℕ := n.log2 / 64 + 1
+/-- The instructions. -/
+inductive Instruction where
+  /-- `m[d] := n`. -/
+  | const (d n : ℕ)
+  /-- `m[d] := m[a] o m[b]`. -/
+  | op (o : Op) (d a b : ℕ)
+  /-- `m[d] := m[m[a]]`. -/
+  | load (d a : ℕ)
+  /-- `m[m[a]] := m[v]`. -/
+  | store (a v : ℕ)
+  /-- If `m[c] ≠ 0`, `pc := m[a]`. -/
+  | jumpIf (c a : ℕ)
+  /-- `m[d] :=` the next input number (`0` once the input is exhausted). -/
+  | input (d : ℕ)
+  /-- Output `m[v]`. -/
+  | output (v : ℕ)
 
-/-- The primitive operations, on natural numbers and arrays. None reads a constructor's tag or a
-closure's function index as a number (see the section *Size* below). -/
-inductive PrimitiveOperation where
-  /-- `and`, `or`, `xor`, the shifts, `+`, truncated `−`, `=`, `<`. -/
-  | bitwiseAnd | bitwiseOr | bitwiseXor | shiftLeft | shiftRight | add | truncatedSubtract
-  | equal | lessThan
-  /-- `·`, `/`, `%` (by `0`: `0` and `a`, as Lean's), the carry-less product (the product of
-  `a` and `b` read as polynomials over `GF(2)`: `carryless`, whose loop runs once per
-  bit of `b`, its fuel). -/
-  | multiply | divide | modulo | carrylessMultiply
-  /-- An array's size; its entry `i` or a default. -/
-  | arraySize | arrayGet
-  /-- A copy with entry `i` set (unchanged out of bounds), with one entry appended. -/
-  | arraySet | arrayPush
-  /-- An array from a list; a list from an array; two arrays appended; entries `[i, j)`; `n`
-  copies of a value. -/
-  | arrayOfList | arrayToList | arrayAppend | arrayExtract | arrayReplicate
-  deriving DecidableEq, Repr
+/-- A program: its instructions. -/
+abbrev Program := List Instruction
 
-/-- The result `r` of an operation reading `a` and `b` once: the limbs it reads or writes, the
-larger count. -/
-def linearlyPricedResult (r a b : ℕ) : Option (MachineValue × ℕ) :=
-  some (.nat r, max (limbCount r) (max (limbCount a) (limbCount b)))
+/-- The machine's state: the program counter, the memory, the input left, the output so far, the
+price so far. -/
+structure State where
+  pc : ℕ
+  m : ℕ → ℕ
+  input : List ℕ
+  output : List ℕ
+  cost : ℕ
 
-/-- The result `r` of an operation pairing each limb of `a` with each limb of `b`: the product of
-their counts, at least the limbs it writes. -/
-def quadraticallyPricedResult (r a b : ℕ) : Option (MachineValue × ℕ) :=
-  some (.nat r, max (limbCount r) (limbCount a * limbCount b))
+/-- `m[d] := v` at price `c`, `pc` advanced. -/
+def State.assign (s : State) (d v c : ℕ) : State :=
+  { s with pc := s.pc + 1, m := Function.update s.m d v, cost := s.cost + c }
 
-/-- A primitive's value and price on its arguments, or `none` on a misuse. -/
-def PrimitiveOperation.apply : PrimitiveOperation → List MachineValue → Option (MachineValue × ℕ)
-  | .bitwiseAnd, [.nat a, .nat b] => linearlyPricedResult (a &&& b) a b
-  | .bitwiseOr, [.nat a, .nat b] => linearlyPricedResult (a ||| b) a b
-  | .bitwiseXor, [.nat a, .nat b] => linearlyPricedResult (a ^^^ b) a b
-  | .shiftLeft, [.nat a, .nat k] => linearlyPricedResult (a <<< k) a k
-  | .shiftRight, [.nat a, .nat k] => linearlyPricedResult (a >>> k) a k
-  | .add, [.nat a, .nat b] => linearlyPricedResult (a + b) a b
-  | .truncatedSubtract, [.nat a, .nat b] => linearlyPricedResult (a - b) a b
-  | .equal, [.nat a, .nat b] => some (.ofBool (decide (a = b)), max (limbCount a) (limbCount b))
-  | .lessThan, [.nat a, .nat b] => some (.ofBool (decide (a < b)), max (limbCount a) (limbCount b))
-  | .multiply, [.nat a, .nat b] => quadraticallyPricedResult (a * b) a b
-  | .divide, [.nat a, .nat b] => quadraticallyPricedResult (a / b) a b
-  | .modulo, [.nat a, .nat b] => quadraticallyPricedResult (a % b) a b
-  | .carrylessMultiply, [.nat a, .nat b] =>
-    quadraticallyPricedResult (Protocol.Verifier.carryless a b) a b
-  | .arraySize, [.array xs] => some (.nat xs.size, 1)
-  | .arrayGet, [.array xs, .nat i, d] => some (xs.getD i d, 1)
-  | .arraySet, [.array xs, .nat i, v] => some (.array (xs.setIfInBounds i v), xs.size + 1)
-  | .arrayPush, [.array xs, v] => some (.array (xs.push v), xs.size + 2)
-  | .arrayOfList, [l] => (MachineValue.toList? l).map fun xs ↦ (.array xs.toArray, xs.length + 1)
-  | .arrayToList, [.array xs] => some (.ofList xs.toList, 3 * xs.size + 1)
-  | .arrayAppend, [.array xs, .array ys] => some (.array (xs ++ ys), xs.size + ys.size + 1)
-  | .arrayExtract, [.array xs, .nat i, .nat j] =>
-    some (.array (xs.extract i j), (xs.extract i j).size + 1)
-  | .arrayReplicate, [.nat n, v] => some (.array (Array.replicate n v), n + 1)
-  | _, _ => none
+/-- One step: an instruction's effect and price, `pc` advanced unless it jumps. -/
+def Instruction.step (s : State) : Instruction → State
+  | .const d n => s.assign d n 1
+  | .op o d a b => s.assign d (o.eval (s.m a) (s.m b)) (o.price (s.m a) (s.m b))
+  | .load d a => s.assign d (s.m (s.m a)) (limbs (s.m a))
+  | .store a v => s.assign (s.m a) (s.m v) (limbs (s.m a))
+  | .jumpIf c a => { s with pc := if s.m c ≠ 0 then s.m a else s.pc + 1, cost := s.cost + 1 }
+  | .input d => { s.assign d (s.input.headD 0) 1 with input := s.input.tail }
+  | .output v => { s with pc := s.pc + 1, output := s.output ++ [s.m v], cost := s.cost + 1 }
 
-/-- The language's terms. -/
-inductive Term where
-  /-- The value at position `position` of the environment. -/
-  | position (position : ℕ)
-  /-- A literal value (part of the program). -/
-  | literal (value : MachineValue)
-  /-- A primitive operation on the values of the terms. -/
-  | primitive (operation : PrimitiveOperation) (args : List Term)
-  /-- A constructor of the values of the terms. -/
-  | constructor (tag : ℕ) (args : List Term)
-  /-- Field `fieldIndex` of a constructor. -/
-  | field (fieldIndex : ℕ) (term : Term)
-  /-- On a constructor of tag `k`, alternative `k` with the fields in front of the
-  environment. -/
-  | case (term : Term) (alternatives : List Term)
-  /-- The body with the value of `term` in front of the environment. -/
-  | letIn (term body : Term)
-  /-- A call of function `functionIndex` on the values of the terms. -/
-  | call (functionIndex : ℕ) (args : List Term)
-  /-- A closure of function `functionIndex` with the values of the terms as its first arguments. -/
-  | closure (functionIndex : ℕ) (args : List Term)
-  /-- A closure applied to the values of the terms. -/
-  | applyClosure (term : Term) (args : List Term)
-  deriving Inhabited
+/-- The state where the run stops (`pc` past the last instruction), within `fuel` steps. -/
+def run (program : Program) : (fuel : ℕ) → State → Option State
+  | 0, _ => none
+  | n + 1, s => match program[s.pc]? with
+    | none => some s
+    | some i => run program n (i.step s)
 
-/-- A program: the function bodies; function `0` is the entry. -/
-abbrev MachineProgram := Array Term
+/-- The numbers an instruction is written with. -/
+def Instruction.numbers : Instruction → List ℕ
+  | .const d n => [d, n]
+  | .op _ d a b => [d, a, b]
+  | .load d a | .store d a | .jumpIf d a => [d, a]
+  | .input d | .output d => [d]
 
-mutual
+/-- A program's size: the limbs of the numbers it is written with. -/
+def Program.size (program : Program) : ℕ :=
+  ((program.flatMap Instruction.numbers).map limbs).sum
 
-/-- A term's value and price in an environment, with `fuel` nested calls at most. -/
-def evaluateTerm (program : MachineProgram) :
-    ℕ → List MachineValue → Term → Option (MachineValue × ℕ)
-  | _, env, .position i => env[i]?.map (·, 1)
-  | _, _, .literal v => some (v, 1)
-  | n, env, .primitive o ts => do
-    let (vs, c) ← evaluateTerms program n env ts
-    let (v, d) ← o.apply vs
-    pure (v, c + d)
-  | n, env, .constructor k ts => do
-    let (vs, c) ← evaluateTerms program n env ts
-    pure (.constructor k vs, c + vs.length + 1)
-  | n, env, .field i t => do
-    let (v, c) ← evaluateTerm program n env t
-    match v with
-    | .constructor _ fs => fs[i]?.map (·, c + 1)
-    | _ => none
-  | n, env, .case t alts => do
-    let (v, c) ← evaluateTerm program n env t
-    match v with
-    | .constructor k fs =>
-      match _h : alts[k]? with
-      | some a => do
-        let (w, d) ← evaluateTerm program n (fs ++ env) a
-        pure (w, c + d + fs.length + 1)
-      | none => none
-    | _ => none
-  | n, env, .letIn t b => do
-    let (v, c) ← evaluateTerm program n env t
-    let (w, d) ← evaluateTerm program n (v :: env) b
-    pure (w, c + d + 1)
-  | n, env, .call f ts => do
-    let (vs, c) ← evaluateTerms program n env ts
-    let (w, d) ← evaluateFunctionBody program n f vs
-    pure (w, c + d + 1)
-  | n, env, .closure f ts => do
-    let (vs, c) ← evaluateTerms program n env ts
-    pure (.closure f vs, c + vs.length + 1)
-  | n, env, .applyClosure t ts => do
-    let (g, c) ← evaluateTerm program n env t
-    let (vs, d) ← evaluateTerms program n env ts
-    match g with
-    | .closure f us => do
-      let (w, e) ← evaluateFunctionBody program n f (us ++ vs)
-      pure (w, c + d + e + us.length + 1)
-    | _ => none
-termination_by n _ t => (n, sizeOf t)
-decreasing_by
-  all_goals
-    (try have := List.sizeOf_lt_of_mem (List.mem_of_getElem? ‹_[_]? = some _›))
-    decreasing_tactic
-
-/-- The terms' values, in order, and their total price. -/
-def evaluateTerms (program : MachineProgram) :
-    ℕ → List MachineValue → List Term → Option (List MachineValue × ℕ)
-  | _, _, [] => some ([], 0)
-  | n, env, t :: ts => do
-    let (v, c) ← evaluateTerm program n env t
-    let (vs, d) ← evaluateTerms program n env ts
-    pure (v :: vs, c + d)
-termination_by n _ ts => (n, sizeOf ts)
-
-/-- Function `f`'s body on the arguments `vs`, one call deeper. -/
-def evaluateFunctionBody (program : MachineProgram) :
-    ℕ → ℕ → List MachineValue → Option (MachineValue × ℕ)
-  | 0, _, _ => none
-  | n + 1, f, vs => match program[f]? with
-    | some b => evaluateTerm program n vs b
-    | none => none
-termination_by n _ _ => (n, 0)
-
-end
-
-/-- **A run**: function `0` on the input `input`, with `fuel` nested calls at most below it. -/
-def runMachineProgram (program : MachineProgram) (fuel : ℕ) (input : MachineValue) : Option
-    (MachineValue × ℕ) :=
-  evaluateFunctionBody program (fuel + 1) 0 [input]
-
-/-! ## Size
-
-A constructor's tag and a closure's function index count one with their node, whatever their
-number, and so do a term's positions and function indices (`position`, `field`, `call`, `closure`).
-That is sound because the machine reads them only by bounded lookups, never as data: a tag selects
-one of a `case`'s alternatives, which the program lists, or is compared with a constant (a list's
-`nil` and `cons` in `arrayOfList`, `MachineValue.toList?`); a function index is looked up in the
-program (`P[f]?`); no primitive operation (`PrimitiveOperation.apply`) takes a tag or an index as
-a number. -/
-
-mutual
-
-/-- A value's size: one per constructor, array and closure, and a natural number's limbs (a
-literal counts in full; a tag or a function index counts with its node). -/
-def MachineValue.size : MachineValue → ℕ
-  | .nat n => limbCount n
-  | .constructor _ fs => MachineValue.sizeList fs + 1
-  | .array xs => MachineValue.sizeList xs.toList + 1
-  | .closure _ us => MachineValue.sizeList us + 1
-
-/-- The sizes of the values. -/
-def MachineValue.sizeList : List MachineValue → ℕ
-  | [] => 0
-  | v :: vs => v.size + MachineValue.sizeList vs
-
-end
-
-mutual
-
-/-- A term's size: one per node, literals by their size (a position, a tag or a function index
-counts with its node). -/
-def Term.size : Term → ℕ
-  | .position _ => 1
-  | .literal v => v.size + 1
-  | .primitive _ ts | .constructor _ ts | .call _ ts | .closure _ ts => Term.sizeList ts + 1
-  | .field _ t => t.size + 1
-  | .case t alts => t.size + Term.sizeList alts + 1
-  | .letIn t b => t.size + b.size + 1
-  | .applyClosure t ts => t.size + Term.sizeList ts + 1
-
-/-- The sizes of the terms. -/
-def Term.sizeList : List Term → ℕ
-  | [] => 0
-  | t :: ts => t.size + Term.sizeList ts
-
-end
-
-/-- A program's size: the sizes of its bodies. -/
-def MachineProgram.size (program : MachineProgram) : ℕ := (program.toList.map Term.size).sum
-
-/-- **The output within a size bound and a budget**: `program`'s value on `input` if `program`'s
-size is at most `sizeBound` (`MachineProgram.size`) and its run costs at most `budget`; `none`
-otherwise. -/
-def outputWithin (program : MachineProgram) (sizeBound budget : ℕ) (input : MachineValue) :
-    Option MachineValue :=
-  if MachineProgram.size program ≤ sizeBound then
-    match runMachineProgram program budget input with
-    | some (v, c) => if c ≤ budget then some v else none
-    | none => none
+/-- **The output within a size bound and a budget**: the output of `program` on `input` (preceded
+by its length) if its size is at most `sizeBound` and the run's price, the sum of its steps'
+prices, is at most `budget`; `none` otherwise. Every step costs at least `1`, so `budget + 1` fuel
+never stops a run of price at most `budget`. -/
+def outputWithin (program : Program) (sizeBound budget : ℕ) (input : List ℕ) : Option (List ℕ) :=
+  if program.size ≤ sizeBound then
+    (run program (budget + 1) ⟨0, fun _ ↦ 0, input.length :: input, [], 0⟩).bind fun s ↦
+      if s.cost ≤ budget then some s.output else none
   else none
 
-/-! ## The encoding -/
+/-! ## The encoding: a value as a list of numbers
+
+Four primitive encodings: a number is itself; a pair, its two parts in order; a list, its length
+then its elements; a function on `Fin n`, its values in order (its length is in its type). Every
+other type is encoded as one of these (`Encode.via`): a structure as the tuple of its fields, a
+choice among constructors as the constructor's index and its fields. -/
 
 /-- A machine encoding of `α`. -/
-class MachineEncoding (α : Type) where
-  /-- The value of `a`. -/
-  encodeValue : α → MachineValue
+class Encode (α : Type) where
+  /-- The numbers of `a`. -/
+  encode : α → List ℕ
 
-export MachineEncoding (encodeValue)
+export Encode (encode)
+
+/-- The encoding of `α` as that of `f a`. -/
+abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
 
-instance : MachineEncoding UInt64 := ⟨fun x ↦ .nat x.toNat⟩
-instance : MachineEncoding ℕ := ⟨.nat⟩
-instance {n : ℕ} : MachineEncoding (Fin n) := ⟨fun i ↦ .nat i.val⟩
-instance : MachineEncoding Bool := ⟨MachineValue.ofBool⟩
-/-- A bit vector: its number. -/
-instance {w : ℕ} : MachineEncoding (BitVec w) := ⟨fun v ↦ .nat v.toNat⟩
-instance : MachineEncoding K := ⟨fun a ↦ .nat a.lane.toNat⟩
-instance : MachineEncoding E :=
-  ⟨fun x ↦ .constructor 0 [encodeValue (x.limb 0), encodeValue (x.limb 1)]⟩
+variable {α β : Type} [Encode α] [Encode β]
 
-instance {α : Type} [MachineEncoding α] : MachineEncoding (List α) :=
-  ⟨fun l ↦ .ofList (l.map encodeValue)⟩
+instance : Encode ℕ := ⟨fun n ↦ [n]⟩
+instance : Encode (α × β) := ⟨fun (a, b) ↦ encode a ++ encode b⟩
+instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
+instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
 
-instance {α β : Type} [MachineEncoding α] [MachineEncoding β] : MachineEncoding (α × β) :=
-  ⟨fun p ↦ .constructor 0 [encodeValue p.1, encodeValue p.2]⟩
+instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance : Encode UInt64 := .via (·.toNat)
+instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
+instance : Encode Bool := .via (·.toNat)
+instance : Encode K := .via (·.lane)
+instance : Encode E := .via (·.limb)
+instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
+instance : Encode (Option α) := .via (·.toList)
+instance : Encode DerefMode := .via (·.ctorIdx)
+instance : Encode KeccakOutputCells := .via (·.ctorIdx)
+instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
+  .via fun | .forward x => (0, x) | .inverse y => (1, y)
 
-/-- An option: `none` the constructor of tag `0`, `some a` of tag `1`. -/
-instance {α : Type} [MachineEncoding α] : MachineEncoding (Option α) where
-  encodeValue | none => .constructor 0 [] | some a => .constructor 1 [encodeValue a]
+instance : Encode LeanIsaInstruction where
+  encode
+    | .xor a b c => 0 :: encode (a, b, c)
+    | .mulNative a b c => 1 :: encode (a, b, c)
+    | .setConstant o k => 2 :: encode (o, k)
+    | .deref a b c m => 3 :: encode (a, b, c, m)
+    | .jump c d f => 4 :: encode (c, d, f)
+    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
 
-instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Vector α n) :=
-  ⟨fun v ↦ .array (v.toArray.map encodeValue)⟩
-
-/-- A function of a finite domain, as the array of its values. -/
-def encodeFiniteFunction {α : Type} [MachineEncoding α] {n : ℕ} (f : Fin n → α) : MachineValue :=
-  .array (Array.ofFn fun i ↦ encodeValue (f i))
-
-/-- A function of a finite domain: the array of its values. -/
-instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n → α) :=
-  ⟨encodeFiniteFunction⟩
-
-instance {S : Type} [MachineEncoding S] : MachineEncoding (PermutationQuery S) where
-  encodeValue
-    | .forward x => .constructor 0 [encodeValue x]
-    | .inverse y => .constructor 1 [encodeValue y]
-
-instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
-
-instance : MachineEncoding DerefMode where
-  encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
-
-instance : MachineEncoding KeccakOutputCells where
-  encodeValue | .one => .constructor 0 [] | .two => .constructor 1 [] | .all => .constructor 2 []
-
-instance : MachineEncoding LeanIsaInstruction where
-  encodeValue
-    | .xor a b c => .constructor 0 [encodeValue a, encodeValue b, encodeValue c]
-    | .mulNative a b c => .constructor 1 [encodeValue a, encodeValue b, encodeValue c]
-    | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
-    | .deref a b c m => .constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]
-    | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om t b c o i j n =>
-      .constructor 5 [encodeFiniteFunction om, encodeValue t, encodeValue b, encodeValue c,
-        encodeValue o, encodeValue i, encodeValue j, encodeValue n]
-
-instance : MachineEncoding Semantics.LeanIsaProgram :=
-  ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩
-
-instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o.leafIndex,
-    encodeValue o.leaf, encodeValue o.path]⟩
-
-instance : MachineEncoding Proof :=
-  ⟨fun π ↦ .constructor 0 [encodeValue π.stream, encodeValue π.openings]⟩
-
-instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
-  ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
-    encodeFiniteFunction execution.memory, encodeValue execution.stepCount]⟩
+instance : Encode PublicInput := .via (·.lanes)
+/-- A program: its log-size, then its instructions (their number depends on the log-size). -/
+instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
+instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
+instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
+/-- An execution: its memory's log-size `κ`, its `2^κ` words, its steps. -/
+instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
+  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
 /-- **The extractor's input**: the program, the public input, the transcript's permutation
 queries, the proof. -/
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
-    (transcript : OracleQueryLog) (proof : Proof) : MachineValue :=
-  .constructor 0 [encodeValue program, encodeValue input,
-    encodeValue (permutationQueries transcript), encodeValue proof]
+    (transcript : OracleQueryLog) (proof : Proof) : List ℕ :=
+  encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
 
-/-- A word of `E` from its encoding (each limb modulo `2^64`). -/
-def decodeExtensionElement : MachineValue → Option E
-  | .constructor 0 [.nat a, .nat b] => some (E.ofLimbs (K.ofLane a.toUInt64) (K.ofLane b.toUInt64))
-  | _ => none
-
-/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words, the steps;
-`none` on anything else. -/
-def decodeExecution (program : Semantics.LeanIsaProgram) : MachineValue → Option (Execution program)
-  | .constructor 0 [.nat κ, .array mem, .nat steps] =>
-    match (mem.toList.mapM decodeExtensionElement) with
-    | some words =>
-      if h : words.length = 2 ^ κ then
-        some ⟨κ, fun i ↦ words[i.val]'(by rw [h]; exact i.isLt), steps⟩
-      else none
-    | none => none
-  | _ => none
+/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' limbs (each
+modulo `2^64`), the steps; `none` on any other length. -/
+def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (Execution program)
+  | κ :: rest =>
+    if h : rest.length = 2 * 2 ^ κ + 1 then
+      some ⟨κ, fun i ↦ E.ofLimbs (K.ofLane (rest[2 * i.val]'(by omega)).toUInt64)
+        (K.ofLane (rest[2 * i.val + 1]'(by omega)).toUInt64), rest[2 * 2 ^ κ]'(by omega)⟩
+    else none
+  | [] => none
 
 /-! ## The extractor's budget -/
 
 /-- **The extractor's budget**, for a proof announcing a stack of `2^μ` elements
 (`stackLog = μ`) and a transcript of `N = permutationQueryCount` permutation queries: the most the
-extractor's run may cost, in the machine's price,
-`2^max(58, 2μ + 9) + (N + 2^30)·(D + 2)²·(2^15 + 2D)`, `D = log₂(N + 2) + 1`. `lean_vm` proves the
-compiled extractor's price within it at every shape the replay admits (stack log-size `16` to `30`,
-rate exponent `1` to `4`, memory and program log-sizes at most `30`). A proof announcing no layout
-is given the budget of `μ = 0`. -/
+extractor's run may cost, in the machine's price, `2^35 + μ²·2^(μ + 18) + 2^18·N`. `lean_vm`
+proves the compiled extractor's price within it on a transcript of at most `2^128` permutation
+queries and a proof the verifier can accept. -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
-  2 ^ max 58 (2 * stackLog + 9) +
-    (permutationQueryCount + 2 ^ 30) * (Nat.log2 (permutationQueryCount + 2) + 3) ^ 2 *
-      (2 ^ 15 + 2 * (Nat.log2 (permutationQueryCount + 2) + 1))
+  2 ^ 35 + stackLog ^ 2 * 2 ^ (stackLog + 18) + 2 ^ 18 * permutationQueryCount
 
 /-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
 it announces none. -/
@@ -427,7 +219,7 @@ def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Com
 
 end
 
-end LeanVM.Cost
+end LeanVM.CostMachine
 
 /-! ## The extractor a program computes -/
 
@@ -438,24 +230,24 @@ open Common
 
 @[expose] public section
 
-/-- **The bound on the extractor program's size** (`MachineProgram.size`): the compiled extractor's
-size and a slack of `120`, less than one leanXMSS signature's encoding. -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 25380
+/-- **The bound on the extractor program's size** (`CostMachine.Program.size`): the compiled
+extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
+def leanVmKnowledgeExtractorSizeBound : ℕ := 285600
 
 /-- **The extractor a program computes**: the program, of size at most
 `leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof
 (`encodeLeanVmKnowledgeExtractorInput`) within the budget at the transcript's number of permutation
 queries and the stack size the proof announces (`leanVmKnowledgeExtractorBudget`,
 `announcedStackLog`), its output parsed as an execution (`decodeExecution`);
-`none` if the program is larger, or the run fails, exceeds its budget, or outputs no execution's
-encoding, which an accepted proof makes a break of `KnowledgeSoundness`. -/
-def extractorComputedBy (knowledgeExtractorProgram : Cost.MachineProgram) : StraightLineExtractor :=
+`none` if the program is larger, or the run fails, exceeds its budget, or outputs a list
+`decodeExecution` rejects, which an accepted proof makes a break of `KnowledgeSoundness`. -/
+def extractorComputedBy (knowledgeExtractorProgram : CostMachine.Program) : StraightLineExtractor :=
   fun program input transcript proof ↦
-    (Cost.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
-        (Cost.leanVmKnowledgeExtractorBudget (Cost.announcedStackLog program proof)
+    (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
+        (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog program proof)
           (permutationQueries transcript).length)
-        (Cost.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
-          (Cost.decodeExecution program)
+        (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
+          (CostMachine.decodeExecution program)
 
 end
 

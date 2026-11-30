@@ -8,13 +8,14 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCV
 public import LeanVM.Guest.B1.KeccakGkr.VkKidsBW
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_keccak` within its words
 
 `VkCompleteAtBK fs cert κ Bvk`: `verify_keccak`'s completeness (`VkCV`) by trees of at most `Bvk` words.
 At the deployed frame sizes `B2C.fs` the bound is
-`vkBound = B2C.fs "verify_keccak" + 440 + 52659`: the frame, the seven buffers (`τ + 412`
+`vkBound = B2C.fs fn_idx% «verify_keccak» + 440 + 52659`: the frame, the seven buffers (`τ + 412`
 words, `τ ≤ 28`) and the callees (`kidsB_fs_le`), by `completeAt_flatGB` on the same
 obligations as the unbounded form (`vk_obl`).
 -/
@@ -29,12 +30,12 @@ open LeanVM.Protocol.KeccakGkr
 @[expose] public section
 
 /-- **`verify_keccak`, placed, within `Bvk` words.** -/
-def VkCompleteAtBK (fs : String → ℕ) (cert : String → V → ℕ) (κ Bvk : ℕ) : Prop :=
+def VkCompleteAtBK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ) : Prop :=
   ∀ (τ : ℕ) (f chis outs xs op point slices : List E) (word : E) (s' : Fs)
     (curE chiE olE zvE slE tbE stE : ℕ), 9 ≤ τ → τ ≤ 28 → τ ≤ chis.length → outs.length = 25 →
     f.length = 5 → (∃ sp, (⟨f, []⟩ : Fs).Carries sp) →
     RunsTo (verifyKeccak τ (chis.take τ) outs) ⟨f, []⟩ xs ([⟨qkeccak, op, word⟩], point, slices) s' →
-    CompleteAtB fs cert κ "verify_keccak"
+    CompleteAtB fs cert κ fn_idx% «verify_keccak»
       [(curE, xs), (chiE, chis), (olE, outs), (zvE, op), (zvE + qkeccakVarsCap, point),
         (slE, slices), (tbE, winTabWords)]
       (f ++ [ofK (Parameters.addressOfIndex curE), gen ^ τ, ofK (Parameters.addressOfIndex chiE),
@@ -45,14 +46,14 @@ def VkCompleteAtBK (fs : String → ℕ) (cert : String → V → ℕ) (κ Bvk :
       Bvk
 
 /-- `verify_keccak`'s words at `B2C.fs`. -/
-noncomputable def vkBound : ℕ := LeanVM.Guest.B2C.fs "verify_keccak" + 440 + 52659
+noncomputable def vkBound : ℕ := LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + 440 + 52659
 
 theorem VkData.sizes_sum {D : VkData} (h : D.Ok) : D.sizes.sum = D.τ + 412 := by
   have := h.1
   simp [VkData.sizes]
   omega
 
-variable {cert : String → V → ℕ}
+variable {cert : FnId → V → ℕ}
 
 open VkData in
 set_option maxRecDepth 20000 in

@@ -50,7 +50,7 @@ def gen():
         imps = {'LeanVM.Guest.Bridge.JumpCellsDefs', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CheckView'}
         thms = []
         for j, k, b, c in fns:
-            imps |= {f'LeanVM.Guest.Pack.«{b}».Bundle', f'LeanVM.Guest.Pack.«{c}».Core', f'LeanVM.Guest.CoreMode.GlueA.«{c}»'}
+            imps |= {f'LeanVM.Guest.Pack.«{b}».Bundle', f'LeanVM.Guest.Pack.«{c}».Core', genfiles.pack_module('CoreMode.GlueA', c)}
             # `main` by its index as the glue names it, not as a number
             thms.append((k, 'jcOk', f'Bridge.jcDataD plumb fs (cert.withPows Data.powTree) {ctxs[k][0]} core code.code '
                          f'(Fn.«{k}».idx == 1) = true', 'decide +kernel'))
@@ -71,14 +71,13 @@ def gen():
             imps.add(f'LeanVM.Guest.Bridge.JumpCells.{"H_" + k if size > LONG else "P_" + b}')
             pe, fq = f'Checked.plumbEq{j}', f'Checked.fsEq{j}'
             if not hp:
-                body.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb\n')
+                body.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
                 pe = f'plumbEq{j}'
             if j not in fe:
-                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs\n')
+                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fq = f'fsEq{j}'
-            body.append(f'theorem jc{j} : Bridge.jcData {j} = true := by have hx : Bridge.extraOf {j} = {ctxs[k][0]} := '
-                        f'congrArg Prod.fst ProgAl.tab{j}; rw [Bridge.jcData, Checked.code{j}, Checked.core{j}, '
-                        f'Checked.cert{j}, {pe}, {fq}, hx]; exact Fn.«{k}».jcOk\n')
+            body.append(f'theorem jc{j} : Bridge.jcData {j} = true := Bridge.jcData_of Checked.code{j} Checked.core{j} '
+                        f'Checked.cert{j} {pe} {fq} ProgAl.tab{j} Fn.«{k}».jcOk\n')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.JumpCells.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the jump cells' check by index.")
@@ -120,4 +119,4 @@ end
 end LeanVM.Guest.Bridge.JumpCells
 ''')
     print(f'bridge-cert: the jump cells of {len(lk)} functions over {len(groups)} data modules')
-    return data.quiet(files), set(glob.glob(os.path.join(OUT, '*.lean')))
+    return files, set(glob.glob(os.path.join(OUT, '*.lean')))

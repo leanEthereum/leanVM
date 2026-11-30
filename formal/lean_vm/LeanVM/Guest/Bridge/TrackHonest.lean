@@ -29,7 +29,7 @@ open LeanVM.Guest.B1.Main (KFacts imageOf LConsistent Layout MemL)
 
 public section
 
-variable {fs : String → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : FnId → V → ℕ}
   {cnt : Tree → Opcode → ℕ} {b : Budget}
 
 variable {hdr : E × E} {T : Tree} {rd : Reader}

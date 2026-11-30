@@ -7,7 +7,7 @@ not grow.
 
 `results()` returns `{name: dict(pass, sig, cs)}` for the functions whose certificate is complete, and the reasons of the
 others. Usage: python3 -I scripts/core-mode/callc.py --emit [--check] [--why]"""
-import os, re, sys, collections
+import contextlib, io, os, re, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
@@ -15,9 +15,13 @@ import genfiles  # noqa: E402
 import infer as I  # noqa: E402
 sys.modules.setdefault('infer', I)
 import route  # noqa: E402
+import callcres  # noqa: E402,F401  (its core IR index built before the workers fork)
 from pmap import pmap  # noqa: E402
 
 CORE, STABLE = I.CORE, I.STABLE
+# a callee's index (`FnId`) by its compiler name, as the generated data names it
+from compiled import BD  # noqa: E402
+FID = BD.fn_id
 
 
 def kinds(body, acc):
@@ -167,7 +171,7 @@ def gl_of(k):
     if not _LINKS:
         import re
         t = open(os.path.join(GUEST, 'CoreMode', 'Gen', 'AnyLink.lean'), encoding='utf-8').read()
-        for f, e, b in re.findall(r'\(name% «([^»]+)», (\d+), (\d+)\)', t):
+        for f, e, b in re.findall(r'\(fn_idx% «([^»]+)», (\d+), (\d+)\)', t):
             _LINKS[f] = {2: (int(e), 0), 5: (int(b), 1)}
         _LINKS.setdefault(None, None)
     # a ghost family's or a frame loop's (`CoreMode.mlGl`, `cmGl`): its function's own (its rule file's `gl`)
@@ -607,7 +611,7 @@ def own_sig(G, np, nr, gl=None):
                 v = p[0]
                 m = callcres.expq_bound(k_own, v) if k_own is not None else None
                 if m is None:
-                    m = callcres.rc_bound(callcres.top_atoms(body0), v)
+                    m = callcres.rc_bound_top(body0, v)
                 if m is None:
                     m = dict(top_sels(body0)).get(v)
                 if m is None and k_own is not None:
@@ -724,15 +728,23 @@ def ghost_w(body, ks, p):
 
 def top_sels(body):
     """`Res.topSels`: the top-level selectors (a `match`'s or `dispatch`'s value and arm count) up to the first statement
-    that may return."""
+    that may return; a core IR block's kept by its `id` (`callcres._kept`)."""
     import callcres
+    hit = _SELS.get(id(body))
+    if hit is not None:
+        return list(hit)
     out = []
     for s in body:
         if s[0] in ('match', 'dispatch'):
             out.append((s[1], len(s[2])))
         if callcres.has_ret(s):
             break
+    if id(body) in callcres._kept():
+        _SELS[id(body)] = tuple(out)
     return out
+
+
+_SELS = {}
 
 
 def exp_cells(G):
@@ -762,7 +774,7 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                 B = callcres.expq_bound(k, a) if k is not None and b[1] == 0 else None
                 if B is None and b[1] == 0:
                     B = (callcres.addr_bound(k, a) if k is not None else None) or \
-                        callcres.rc_bound(callcres.top_atoms(body), a)
+                        callcres.rc_bound_top(body, a)
                 import fnrules
                 if B is None and b[1] == 0 and k is not None:
                     B = fnrules.first('arg_bound', k, a)
@@ -776,9 +788,10 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                 acc.add((a, B))
 
 
-def infer_one(k, S, allow=None, hcsig=None):
+def infer_one(k, S, allow=None, hcsig=None, sel=None):
     """`hcsig`: callees whose contract is their own heap signature (`callhc.py`), by stable name: their signature
-    as is (`CFun.hcs`), no translation."""
+    as is (`CFun.hcs`), no translation. `sel = (x, n)`: each arm `r` of the selector `V.n x` solved at the
+    root `arm x r` (`heapc.at_sel`, `HLoc.okArm`), the arms' certificates returned unmerged and unchecked (`certs`)."""
     EM = _em()
     params, body = CORE[k]
     np = len(params)
@@ -842,10 +855,11 @@ def infer_one(k, S, allow=None, hcsig=None):
     if dr:
         raise No('own signature dropped')
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
-    sp = split_of(k)
+    sp = sel or split_of(k)
     certs = []
     for r in (range(sp[1]) if sp else [None]):
-        with I.at_arm(k, (sp[0], r) if sp else None):
+        with I.at_arm(k, (sp[0], r) if sp else None), \
+                (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
             G0 = own.clone()
             I.SIGS[k] = G0
             P = I.Pass(k, G0).run()
@@ -860,6 +874,8 @@ def infer_one(k, S, allow=None, hcsig=None):
                 raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
                          str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
         certs.append(H)
+    if sel:
+        return dict(certs=certs, cs=hs)
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
     # the callees' ghost words, those `hpArgOk` names
     for g, ks, ms in H.gargs:
@@ -1086,12 +1102,14 @@ def _results(verbose=False):
 
 GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
 GEN = os.path.join(GUEST, 'CoreMode', 'Gen')
+GENSIG = os.path.join(GUEST, 'CoreMode', 'GenSig')
+GENDC = os.path.join(GUEST, 'CoreMode', 'GenDataC')
 head = genfiles.header('core-mode/callc.py --emit')
 HEADER = """public import LeanVM.Guest.CoreMode.Defs
 public import LeanVM.Guest.CoreMode.WitOf
+public meta import LeanVM.Guest.DataLit
 
 set_option maxRecDepth 100000
-set_option linter.all false
 """
 
 
@@ -1107,7 +1125,7 @@ def lcsig_aux(h, pre):
 
 
 def hcsig_ref(k):
-    """A function's own heap signature where its callers name it (`Gen/<pack>/Sig.lean`): a heap-contract
+    """A function's own heap signature where its callers name it (`GenSig/`): a heap-contract
     function's, or one its callers' signatures equal (`sig_shared`)."""
     return f'CoreMode.HcSig.«{k}».sig'
 
@@ -1126,7 +1144,7 @@ def self_sig(r):
 
 
 def sig_shared(R):
-    """The callees' signatures stated once (`Gen/<pack>/Sig.lean`) and named by their callers' `csigs`: `(shared,
+    """The callees' signatures stated once (`GenSig/`) and named by their callers' `csigs`: `(shared,
     refs)`, `shared` every function (its certificate names its own signature there), `refs` each callee's name for its
     copy (a callee's copy is the same in every caller): its own signature (`sig`), or for a copy in two callers or
     more, the copy (`csig`)."""
@@ -1155,10 +1173,11 @@ def in_sigs(k, r, shared):
 
 
 def sig_file(pack, ks, R, copies):
-    """`Gen/<pack>/Sig.lean`: the own heap signatures of the pack's functions `ks` that their callers name, each
-    with its auxiliary declarations, and the callees' copies `copies` (`[(callee, text)]`) that callers share."""
+    """`GenSig/<pack>.lean`, before its group's merge: the own heap signatures of the pack's functions `ks` that their
+    callers name, each with its auxiliary declarations, and the callees' copies `copies` (`[(callee, text)]`) that
+    callers share."""
     EM = _em()
-    out = [head(f'LeanVM.Guest.CoreMode.Gen.«{pack}».Sig', SIG_WHAT) + SIG_HEADER]
+    out = [head(f'LeanVM.Guest.CoreMode.GenSig.«{pack}»', SIG_WHAT) + SIG_HEADER]
     names = sorted(set(ks) | {c for c, _ in copies})
     cp = dict(copies)
     for k in names:
@@ -1175,13 +1194,12 @@ def sig_file(pack, ks, R, copies):
     return ''.join(out)
 
 
-SIG_WHAT = ("The heap signatures of the pack's functions that their callers name: `«f».sig`, `f`'s own, its "
+SIG_WHAT = ("The heap signatures of the packs' functions that their callers name: `«f».sig`, `f`'s own, its "
             "contract\n  (`CFun.hc`) or what its callers' copies (`csigs`) equal; `«f».csig`, the copy two callers or "
             "more hold.")
 SIG_HEADER = """public import LeanVM.Guest.CoreMode.Defs
 
 set_option maxRecDepth 100000
-set_option linter.all false
 
 namespace LeanVM.Guest.CoreMode.HcSig
 
@@ -1190,14 +1208,15 @@ namespace LeanVM.Guest.CoreMode.HcSig
 """
 
 
-def ldata(k, r, shared=frozenset(), sigs=None, refs={}):
+def ldata(k, r, shared=frozenset(), sigs=None, refs={}, data=False):
     """A function's certificate and its callees' signatures as Lean, its auxiliary declarations first. `shared`,
-    `refs`: `sig_shared`'s; `sigs` (if given) collects the functions whose signature module the text names."""
+    `refs`: `sig_shared`'s; `sigs` (if given) collects the functions whose signature module the text names; `data`: the
+    long lists written `data% …` (the module imports `LeanVM.Guest.DataLit`)."""
     EM = _em()
-    aux, body = EM.lcert(r['cert'])
+    aux, body = EM.lcert(r['cert'], data=data)
     used = set()
     if in_sigs(k, r, shared):
-        # its own signature the one its callers name (`Gen/<pack>/Sig.lean`)
+        # its own signature the one its callers name (`GenSig/`)
         aux = [d for d in aux if not d.startswith('def sig_')]
         assert body.startswith('  sig := ')
         rest = body[body.index('\n  reads := '):]
@@ -1222,64 +1241,79 @@ def ldata(k, r, shared=frozenset(), sigs=None, refs={}):
             t, ds = lcsig_aux(h, f'cs{i}_')
             cdefs.extend(ds)
         return t
-    cs = ',\n    '.join(f'("{f}", {entry(i, f, h)})' for i, (f, h) in enumerate(sorted(r['cs'].items())))
+    # callees by their index (`FnId`), in the order of their compiler names
+    cs = ',\n    '.join(f'({FID(f)}, {entry(i, f, h)})' for i, (f, h) in enumerate(sorted(r['cs'].items())))
     auxt += ''.join(f'{d}\n' for d in cdefs)
     if sigs is not None:
         sigs |= used
     return (f'{auxt}def hcert : CoreMode.HCert where\n{body}\n'
-            f'def csigs : List (String × CoreMode.HSig) :={" " if len(cs) < 60 and "\n" not in cs else "\n  "}[{cs}]\n' + (
-                'def dsp : List (ℕ × List String) :=\n  [%s]\n' % (', '.join(
-                    '(%d, [%s])' % (q, ', '.join('"%s"' % f for f in fs)) for q, fs in r['dsp'])) if r.get('dsp') else '') +
+            f'def csigs : List (FnId × CoreMode.HSig) :={" " if len(cs) < 60 and "\n" not in cs else "\n  "}[{cs}]\n' + (
+                'def dsp : List (ℕ × List FnId) :=\n  [%s]\n' % (', '.join(
+                    '(%d, [%s])' % (q, ', '.join(str(FID(f)) for f in fs)) for q, fs in r['dsp'])) if r.get('dsp') else '') +
             f'def hcFlag : Bool := {"true" if r.get("hc") else "false"}\n'
-            f'def hcCallees : List (String × ℕ × ℕ) := [{", ".join(f'("{f}", {a}, {b})' for f, a, b in r.get("hcs", []))}]\n')
+            f'def hcCallees : List (FnId × ℕ × ℕ) := [{", ".join(f'({FID(f)}, {a}, {b})' for f, a, b in r.get("hcs", []))}]\n')
 
 
 GENW = os.path.join(GUEST, 'CoreMode', 'GenW')
 
 
 def windows(R, po, shared=frozenset()):
-    """The heap checks estimated past `heapwin.BUDGET` (the heartbeats, or the memory a module may take), in windows
-    (`heapwin.one`): `GenW/<fn>/`, its `Ok.lean` stating `Fn.«fn».heap_okW` at the callees' signatures `csigs` as
-    `CFun.sigOf` reads them, which `core.py`'s `heap_okC` takes, by path."""
-    import heapwin
-    import heap
+    """The heap checks of `heaploc.HEAPC`'s functions estimated past `heapwin.BUDGET` (the heartbeats, or the memory a
+    module may take), in windows (`heapwin.one`): `GenW/<fn>/`, its `Ok.lean` stating `Fn.«fn».heap_okW` at the callees' signatures `csigs` as
+    `CFun.sigOf` reads them, which `core.py`'s `heap_okC` takes, by path. Each function on its own, in worker processes
+    (`pmap.py`), its report printed in order."""
+    import heap, heaploc
     epo = heap.pack_of()
+
+    def one(k):
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            fs = windows_of(k, R[k], po, epo, shared)
+        return fs, log.getvalue()
     files = {}
-    for k in sorted(R):
-        H = R[k]['cert']
-        sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
-        sigOf = lambda g, sigs=sigs: sigs.get(I.callee(g), heapwin.C.EMPTY)
-        if getattr(H, 'arms', None):
-            # a split: each arm one kernel evaluation (`core.heap_proof`), or its windows (`GenW/<fn>/A<r>/`), its
-            # namespace `Fn.«fn».Arm<r>` where `core` and `hcert` are the arm's (`Def.lean`)
-            for r in range(len(H.arms)):
-                with I.at_arm(k, (H.sel, r)):
-                    Hr = arm_cert(H, r)
-                    if heapwin.fn_cost(k, Hr, sigOf) <= heapwin.BUDGET:
-                        continue
-                    base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, r)
-                    ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, r)
-                    gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
-                               lpre='a%d_' % r, one=True,
-                               pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, R[k], shared) else 'sig_pre',
-                               data=['LeanVM.Guest.CoreMode.Gen.«%s».DataC' % po[k][0], base + '.Def'],
-                               sigw='(fun f ↦ bif f == core.name then hcert.sig else (csigs.lookup f).getD {})')
-                    d = os.path.join(GENW, k, 'A%d' % r)
-                    arm = {os.path.join(d, 'Def.lean'): arm_def(k, r, H.sel, po, base, ns)}
-                    arm.update((os.path.join(d, name + '.lean'), text) for name, text in heapwin.one(k, Hr, sigOf, epo, gen))
-                    # the arm's definitions in the first module of its context, which imports them
-                    first = 'CxD0' if os.path.join(d, 'CxD0.lean') in arm else 'Cx'
-                    files.update(genfiles.merge(arm, {os.path.join(d, first + '.lean'): (
-                        f'{base}.{first}', None, [os.path.join(d, 'Def.lean'), os.path.join(d, first + '.lean')])}, None))
-            continue
-        if heapwin.fn_cost(k, H, sigOf) <= heapwin.BUDGET:
-            continue
-        gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW',
-                   pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, R[k], shared) else 'sig_pre',
-                   data=['LeanVM.Guest.CoreMode.Gen.«%s».DataC' % po[k][0]],
-                   sigw='(fun f ↦ bif f == core.name then hcert.sig else (csigs.lookup f).getD {})')
-        for name, text in heapwin.one(k, H, sigOf, epo, gen):
-            files[os.path.join(GENW, k, name + '.lean')] = text
+    for fs, log in pmap(one, sorted(k for k in R if k in heaploc.HEAPC)):
+        sys.stdout.write(log)
+        files.update(fs)
+    return files
+
+
+def windows_of(k, r, po, epo, shared):
+    """`k`'s windows (`windows`), `r` its result."""
+    import heapwin
+    files = {}
+    H = r['cert']
+    sigs = {I.callee(f): h for f, h in r['cs'].items()}
+    sigOf = lambda g, sigs=sigs: sigs.get(I.callee(g), heapwin.C.EMPTY)
+    if getattr(H, 'arms', None):
+        # a split: each arm one kernel evaluation (`core.heap_proof`), or its windows (`GenW/<fn>/A<r>/`), its
+        # namespace `Fn.«fn».Arm<r>` where `core` and `hcert` are the arm's (`Def.lean`)
+        for a in range(len(H.arms)):
+            with I.at_arm(k, (H.sel, a)):
+                Ha = arm_cert(H, a)
+                if heapwin.fn_cost(k, Ha, sigOf) <= heapwin.BUDGET:
+                    continue
+                base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, a)
+                ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, a)
+                gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
+                           lpre='a%d_' % a, one=True,
+                           pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, r, shared) else 'sig_pre',
+                           data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0]), base + '.Def'],
+                           names=sorted(r['cs']))
+                d = os.path.join(GENW, k, 'A%d' % a)
+                arm = {os.path.join(d, 'Def.lean'): arm_def(k, a, H.sel, po, base, ns)}
+                arm.update((os.path.join(d, name + '.lean'), text) for name, text in heapwin.one(k, Ha, sigOf, epo, gen))
+                # the arm's definitions in the first module of its context, which imports them
+                first = 'CxD0' if os.path.join(d, 'CxD0.lean') in arm else 'Cx'
+                files.update(genfiles.merge(arm, {os.path.join(d, first + '.lean'): (
+                    f'{base}.{first}', None, [os.path.join(d, 'Def.lean'), os.path.join(d, first + '.lean')])}, None))
+        return files
+    if heapwin.fn_cost(k, H, sigOf) <= heapwin.BUDGET:
+        return files
+    gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW',
+               pre=f'{hcsig_ref(k)[:-len("sig")]}sig_pre' if in_sigs(k, r, shared) else 'sig_pre',
+               data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0])],
+               names=sorted(r['cs']))
+    for name, text in heapwin.one(k, H, sigOf, epo, gen):
+        files[os.path.join(GENW, k, name + '.lean')] = text
     return files
 
 
@@ -1289,12 +1323,25 @@ def arm_def(k, r, sel, po, base, ns):
     return (head(base + '.Def', f'Arm {r} of `{k}`\'s heap check: the function at the arm, its certificate.') +
             'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapC\n'
             f'public import LeanVM.Guest.Pack.«{po[k][0]}».{po[k][1]}\n'
-            f'public import LeanVM.Guest.CoreMode.Gen.«{po[k][0]}».DataC\n\n'
+            f'public import {genfiles.pack_module('CoreMode.GenDataC', po[k][0])}\n\n'
             f'namespace {ns}\n\n@[expose] public section\n\n'
             f'/-- The function at arm {r} of its selector. -/\nnoncomputable def core : Core.Fn := '
             f'CoreMode.selF {sel} {r} Fn.«{k}».core\n\n'
-            f'/-- Arm {r}\'s certificate. -/\ndef hcert : CoreMode.HCert := Fn.«{k}».hcert.arm Fn.«{k}».arm{r}\n\n'
+            f'/-- Arm {r}\'s certificate. -/\nnoncomputable def hcert : CoreMode.HCert := Fn.«{k}».hcert.arm Fn.«{k}».arm{r}\n\n'
             f'end\n\nend {ns}\n')
+
+
+def noncomputable(t):
+    """`t` with its `def`s `noncomputable`: only the kernel reads them, so they are not compiled."""
+    return re.sub(r'^def ', 'noncomputable def ', t, flags=re.M)
+
+
+def data_lit(t):
+    """A `DataC` file's list literals built as terms (`data%`, `Guest/DataLit.lean`): each declaration's or structure
+    field's value that is a list literal."""
+    t = re.sub(r'(:=\n  |\n  [a-z][A-Za-z0-9]* := )\[', r'\1data% [', t)
+    return t.replace('public import LeanVM.Guest.CoreMode.Defs\n',
+                     'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.DataLit\n', 1)
 
 
 def emit(R, check):
@@ -1306,16 +1353,16 @@ def emit(R, check):
     files = {}
     shared, refs = sig_shared(R)
     for pack, ks in sorted(packs.items()):
-        out = [head(f'LeanVM.Guest.CoreMode.Gen.«{pack}».DataC', f'The heap certificates of `{ks[0]}` and '
+        out = [head(f'LeanVM.Guest.CoreMode.GenDataC.«{pack}»', f'The heap certificates of `{ks[0]}` and '
                     f"{len(ks) - 1} more (bodies with calls), their callees' heap signatures.") + HEADER]
         used = set()
         for k in ks:
-            out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{ldata(k, R[k], shared, used, refs)}'
+            out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{ldata(k, R[k], shared, used, refs, data=True)}'
                        f'\nend\nend LeanVM.Guest.Fn.«{k}»\n')
         imps = sorted({po[c][0] for c in used})
         out[0] = out[0].replace('public import LeanVM.Guest.CoreMode.Defs\n', 'public import LeanVM.Guest.CoreMode.Defs\n' +
-                                ''.join(f'public import LeanVM.Guest.CoreMode.Gen.«{q}».Sig\n' for q in imps))
-        files[os.path.join(GEN, pack, 'DataC.lean')] = ''.join(out)
+                                ''.join(f'public import LeanVM.Guest.CoreMode.GenSig.«{q}»\n' for q in imps))
+        files[os.path.join(GENDC, pack + '.lean')] = noncomputable(data_lit(''.join(out)))
     sigp = collections.defaultdict(lambda: ([], []))
     for k in R:
         if in_sigs(k, R[k], shared):
@@ -1324,14 +1371,21 @@ def emit(R, check):
         if n.endswith('.csig'):
             sigp[po[c][0]][1].append((c, t))
     for pack, (ks, cps) in sorted(sigp.items()):
-        files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R, cps)
+        files[os.path.join(GENSIG, pack + '.lean')] = noncomputable(sig_file(pack, ks, R, cps))
+    # by groups of packs (`genfiles.pack_module`), the `DataC` above importing their groups'
+    files = genfiles.group_packs(files, GENSIG, 'CoreMode.GenSig', head, SIG_WHAT)
+    files = genfiles.group_packs(files, GENDC, 'CoreMode.GenDataC', head,
+                                 "The heap certificates of the packs' functions (bodies with calls), their callees' heap "
+                                 "signatures.")
     wfiles = windows(R, po, shared)
     files.update(wfiles)
     jt_sym(files)
     import glob
-    have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, 'HcSig.lean')) +
+    # `Gen/*/Sig.lean`, `Gen/*/DataC.lean`: the packs' modules before their groups'
+    have = (glob.glob(os.path.join(GENSIG, '*.lean')) + glob.glob(os.path.join(GEN, '*', 'Sig.lean')) +
+            glob.glob(os.path.join(GEN, 'HcSig.lean')) +
             glob.glob(os.path.join(GENW, '*', '*.lean')) + glob.glob(os.path.join(GENW, '*', 'A*', '*.lean')) +
-            glob.glob(os.path.join(GEN, '*', 'DataC.lean')))
+            glob.glob(os.path.join(GENDC, '*.lean')) + glob.glob(os.path.join(GEN, '*', 'DataC.lean')))
     stale = genfiles.sync(files, have, check)
     print('callc: %d functions, %d files, %d lines' % (len(R), len(files), sum(t.count('\n') for t in files.values())) +
           ((', stale: %d' % len(stale)) if check else ''))

@@ -253,11 +253,12 @@ impl FnLower<'_> {
             };
         }
         let (rcells, binds) = self.ret_targets(targets);
+        // The selector runs first, as in an unfused `match`, where the arguments run in the arm.
+        let xo = self.expr(x);
 
         // Shared callee frame: args, retfp, and retpc = the join (so the callee
         // returns straight past the dispatch). Evaluated once.
         let arg_offs: Vec<Off> = rt_args.iter().map(|a| self.expr(a)).collect();
-        let xo = self.expr(x);
         let one = self.one();
 
         let nfp = self.fresh();
@@ -409,7 +410,7 @@ impl FnLower<'_> {
 
     pub(super) fn lower_return(&mut self, exprs: &[Expr]) {
         if self.is_main {
-            return; // a `return` in main is a no-op; main halts in its own frame via the trailing sentinel jump (lower_func).
+            return; // a bare `return` in main (lower_func rejects a value); main halts via the trailing sentinel jump.
         }
         let ret_base = Abi::ret(self.arg_cells, 0);
         if exprs.len() != self.return_shapes.len() {
@@ -593,7 +594,7 @@ impl FnLower<'_> {
             Expr::Lit(n) => Expr::Lit(*n),
             Expr::Gen => Expr::GPow(1),
             Expr::GPow(k) => Expr::GPow(*k),
-            other => Expr::Lit(self.try_const_index(other)? as u128),
+            other => Expr::Lit(self.try_const_int(other)?),
         })
     }
 }

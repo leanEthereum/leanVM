@@ -1,6 +1,9 @@
 //! `guest-export <lean_vm dir> [--check]`: write the guest's Lean data under `<lean_vm dir>`
 //! (paths relative to `lean_vm/`), or with `--check` fail when any file differs from what is
 //! there. Stale `Bytecode*.lean` and `AdviceHints*.lean` modules are removed on write and reported on check.
+//!
+//! `LEANVM_GUEST_DIFF=<dir> [LEANVM_GUEST_EXEC=<dir>] guest-export --guest-diff`: the guest-diff cases instead
+//! (`lean_export::guest_diff`).
 
 use leanvm_guest_export::lean_export;
 use std::collections::BTreeSet;
@@ -8,6 +11,10 @@ use std::path::Path;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--guest-diff") {
+        lean_export::guest_diff::run();
+        return;
+    }
     let check = args.iter().any(|a| a == "--check");
     let root = args.iter().find(|a| !a.starts_with("--")).expect("usage: guest-export <lean_vm dir> [--check]");
     let root = Path::new(root);
@@ -23,27 +30,27 @@ fn main() {
     );
     let files = lean_export::all_files();
 
-    let data = root.join(lean_export::bytecode::DATA);
-    let bytecode_modules = |dir: &Path| -> BTreeSet<String> {
-        std::fs::read_dir(dir)
-            .map(|es| {
-                es.filter_map(|e| e.ok()?.file_name().into_string().ok())
-                    .filter(|n| (n.starts_with("Bytecode") || n.starts_with("AdviceHints")) && n.ends_with(".lean"))
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    let ours: BTreeSet<String> = files
-        .iter()
-        .filter_map(|f| f.path.strip_prefix(&format!("{}/", lean_export::bytecode::DATA)).map(str::to_string))
-        .filter(|n| n.starts_with("Bytecode") || n.starts_with("AdviceHints"))
-        .collect();
+    // The chunk modules of an earlier export that this one does not write (it has fewer chunks).
+    let (offsets_dir, offsets) = lean_export::bytecode::OFFSETS.rsplit_once('/').unwrap();
+    let chunked: [(&str, &[&str]); 2] =
+        [(lean_export::bytecode::DATA, &["Bytecode", "AdviceHints"]), (offsets_dir, &[offsets])];
     let mut stale = Vec::new();
-    for extra in bytecode_modules(&data).difference(&ours) {
-        if check {
-            stale.push(format!("{}/{extra} (not generated)", lean_export::bytecode::DATA));
-        } else {
-            std::fs::remove_file(data.join(extra)).unwrap();
+    for (dir, prefixes) in chunked {
+        let ours = |n: &str| prefixes.iter().any(|p| n.starts_with(p)) && n.ends_with(".lean");
+        let written: BTreeSet<String> = files
+            .iter()
+            .filter_map(|f| f.path.strip_prefix(&format!("{dir}/")).map(str::to_string))
+            .filter(|n| ours(n))
+            .collect();
+        let present: BTreeSet<String> = std::fs::read_dir(root.join(dir))
+            .map(|es| es.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| ours(n)).collect())
+            .unwrap_or_default();
+        for extra in present.difference(&written) {
+            if check {
+                stale.push(format!("{dir}/{extra} (not generated)"));
+            } else {
+                std::fs::remove_file(root.join(dir).join(extra)).unwrap();
+            }
         }
     }
     for f in &files {

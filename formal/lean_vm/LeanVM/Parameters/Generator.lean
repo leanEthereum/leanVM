@@ -28,7 +28,7 @@ The order is certified, not asserted. `|K^×| = 2^64 - 1 = 3·5·17·257·641·6
 arithmetic. Mathlib's `orderOf_eq_of_pow_and_pow_div_prime` turns these into
 `orderOf g = 2^64 - 1`, hence `gpow_injOn`: addresses `g^i` and `g^j` with `i, j < 2^64 - 1`
 collide only when `i = j`. An element of smaller order passes six of
-the seven checks; `tests/LeanVMTests/Parameters/Generator.lean` exhibits `g^3` failing the
+the seven checks; `tests/LeanVMTests/Parameters/Isa.lean` exhibits `g^3` failing the
 seventh.
 
 Memory addresses and operands of later layers are `K` elements `gpow i = g ^ i`; `0` is never an

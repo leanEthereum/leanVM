@@ -46,7 +46,7 @@ def Stmt.noWitArms : List (List Stmt) → Bool
 end
 
 /-- **A call-closed set of functions with no witness hint.** -/
-def _root_.LeanVM.Guest.Core.Program.NoWitIn (P : Core.Program) (S : String → Prop) : Prop :=
+def _root_.LeanVM.Guest.Core.Program.NoWitIn (P : Core.Program) (S : FnId → Prop) : Prop :=
   ∀ f, S f → ∀ fn, P.find? f = some fn → Stmt.noWitList fn.body = true ∧ ∀ g ∈ Stmt.blockCallees fn.body, S g
 
 /-- An event with no witness hint. -/
@@ -59,7 +59,7 @@ section Walk
 variable {σ : Val}
 
 theorem pick_noWit {x : V} {args rets : List V} :
-    ∀ (gs : List String) (j : ℕ), (pick σ x args rets j gs).All Ev.noWit
+    ∀ (gs : List FnId) (j : ℕ), (pick σ x args rets j gs).All Ev.noWit
   | [], _ => trivial
   | g :: gs, j => by
       unfold pick
@@ -122,7 +122,7 @@ end Walk
 
 section Tree
 
-variable {P : Core.Program} {rd rd' : Reader} {S : String → Prop}
+variable {P : Core.Program} {rd rd' : Reader} {S : FnId → Prop}
 
 /-- **Events with no witness hint, their callees popping nothing, pop nothing.** -/
 theorem splice_nil_of {σ : Val} : ∀ (es : List Ev) (ks : List (List Pop)), (∀ e ∈ es, e.noWit) →
@@ -144,7 +144,7 @@ theorem splice_nil_of {σ : Val} : ∀ (es : List Ev) (ks : List (List Pop)), (�
       | nil => rfl
       | cons k ks => rw [List.headD_cons, hk k List.mem_cons_self]; rfl
 
-theorem pops_phantom (f : String) (σ : Val) : (Tree.phantom f σ).pops P rd' = [] := by rw [Tree.pops]
+theorem pops_phantom (f : FnId) (σ : Val) : (Tree.phantom f σ).pops P rd' = [] := by rw [Tree.pops]
 
 mutual
 /-- **A valid tree of a function of a call-closed set with no witness hint pops nothing**, on any memory. -/

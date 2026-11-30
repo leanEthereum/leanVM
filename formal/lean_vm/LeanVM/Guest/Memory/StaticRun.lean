@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.Memory.StaticVec
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Cutting a checker's walk
@@ -218,8 +219,8 @@ theorem AccV.add_assoc (a b c : AccV) : (a.add b).add c = a.add (b.add c) := by
 
 section Scalar
 
-variable (cert : String → Cert) (wl : String → Option ℕ) (α : Bool) (ks : List (V × ℕ))
-  (ps : List V) (self : String)
+variable (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
+  (ps : List V) (self : FnId)
 
 /-- **`blockR` is a walk.** -/
 theorem blockR_run : ∀ (l : List Stmt) (ρ : Env × BEnv),
@@ -255,7 +256,7 @@ end Scalar
 
 section Vector
 
-variable (cert : String → CertV) (ks : List (V × ℕ)) (ps : List V) (self : String)
+variable (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId)
 
 /-- **`blockRV` is a walk.** -/
 theorem blockRV_run : ∀ (l : List Stmt) (ρ : Env × BEnv),
@@ -302,7 +303,7 @@ theorem loopTail_eq {fn : Fn} {endc : Option ℕ} {pre : List Stmt} (h : loopTai
     simp only at h
     split_ifs at h
     cases h
-    have hb : fn.body = rpre.reverse ++ [.callIf c g (i' :: rest), .ret []] := by
+    have hb : fn.body = rpre.reverse ⧺ [.callIf c g (i' :: rest), .ret []] := by
       have := congrArg List.reverse hrev
       rw [List.reverse_reverse] at this
       rw [this]; simp
@@ -346,9 +347,9 @@ noncomputable def Cert.guard {σ A : Type} (step : Stmt → σ → Option (A × 
   | _ => step
 
 /-- **A function's scalar check from its walk.** -/
-theorem chkFn_of_run {look : String → Cert} {wl : String → Option ℕ} {α : Bool} {own : Cert} {w : ℕ}
+theorem chkFn_of_run {look : FnId → Cert} {wl : FnId → Option ℕ} {α : Bool} {own : Cert} {w : ℕ}
     {fn : Fn} {r : Acc} (ht : own.tail fn = true)
-    (hb : runB Acc.add Acc.zero (own.guard (stmtR look wl α own.ks fn.params fn.name)) (own.walk fn)
+    (hb : runB Acc.add Acc.zero (own.guard (stmtR look wl α own.ks fn.params fn.id)) (own.walk fn)
       ([], []) = some r)
     (hc : own.final w r = true) : chkFn look wl α own w fn = true := by
   cases own with
@@ -394,9 +395,9 @@ noncomputable def CertV.guard {σ A : Type} (step : Stmt → σ → Option (A ×
   | _ => step
 
 /-- **A function's vector check from its walk.** -/
-theorem chkFnV_of_run {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn} {r : AccV}
+theorem chkFnV_of_run {look : FnId → CertV} {own : CertV} {w : Vec} {fn : Fn} {r : AccV}
     (ht : own.tail fn = true)
-    (hb : runB AccV.add AccV.zero (own.guard (stmtRV look own.ks fn.params fn.name)) (own.walk fn)
+    (hb : runB AccV.add AccV.zero (own.guard (stmtRV look own.ks fn.params fn.id)) (own.walk fn)
       ([], []) = some r)
     (hc : own.final w r = true) : chkFnV look own w fn = true := by
   cases own with

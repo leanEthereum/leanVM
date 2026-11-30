@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Whir.LastRun
 public import LeanVM.Guest.B1.Fs.TailRound
 public import LeanVM.Guest.B1.Opening.NovelEval
 public import LeanVM.Guest.B1.Whir.DataSpec
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The final level and the closing rounds, soundly
@@ -37,7 +38,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 /-! ## The closing rounds -/
 
 /-- **One `opening_tail_round` call**, its challenge stored at `tch·g^j`. -/
-theorem osTailRound_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r)
+theorem osTailRound_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
     {tch j : ℕ} {s : OsSt} (hfs : s.fs.length = 5) (hco : s.co < u128Bound)
     (hok : AllOk C rd σ (osTailRound tch j s).1) :
     ∃ c0 c2 : E, ReadsAt rd (s.cur σ) [c0, c2] ∧
@@ -74,7 +75,7 @@ theorem osTailRound_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningO
 
 /-- **The closing rounds `j .. j + n - 1`** run `tailRun` over their words from the carried
 capacity and the guest's claim, the challenges stored from `tch·g^j`. -/
-theorem osTailRounds_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r)
+theorem osTailRounds_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
     (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt), s.fs.length = 5 → s.co < u128Bound →
       AllOk C rd σ (osTailRounds tch j n s).1 →
       ∃ pairs : List (E × E), pairs.length = n ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
@@ -128,7 +129,7 @@ theorem osTail_rts (c : OsCfg) (s : OsSt) : (osTail c s).2.1.rts = s.rts :=
   osTailRounds_rts _ 0 c.yrLog _
 
 /-- **The closing rounds** into `tail_challenges` at `tch`. -/
-theorem osTail_sound (hT : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r)
+theorem osTail_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
     {c : OsCfg} {s : OsSt} (hfs : s.fs.length = 5) (hco : s.co < u128Bound)
     (hok : AllOk C rd σ (osTail c s).1) :
     ∃ pairs : List (E × E), pairs.length = c.yrLog ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
@@ -187,15 +188,15 @@ structure FinFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level)
 structure FinCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
     Prop where
   gc : GcOk C rd σ
-  fmsg : ∀ a r, C ("opening_message__L" ++ natStr (c.yrLen + lv.folds) ++ "_L1") a r →
+  fmsg : ∀ a r, C (omName (c.yrLen + lv.folds, 1)) a r →
     MeaningOpeningMessage (c.yrLen + lv.folds) 1 rd a r
   rate : LvRate σ c lvl lv
   lp : ∀ a r, WinTabs rd (a.getD 8 0) → a.getD 9 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
     MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r
   lq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv)
-  cap : ∀ a r, C ("verify_merkle_cap__L" ++ natStr lv.capDepth) a r →
+  cap : ∀ a r, C (merkleCapName lv.capDepth) a r →
     MeaningVerifyMerkleCap lv.capDepth rd a r
-  tail : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r
+  tail : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r
 
 theorem tailWords_length : ∀ pairs : List (E × E), (tailWords pairs).length = 2 * pairs.length
   | [] => rfl
@@ -209,7 +210,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hwt : WinTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv : OsLv} {level : Whir.Level}
     (hF : FinFacts c logN lvl lv level) (hcal : FinCalls rd C σ c lvl lv)
-    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest × ℕ × ℕ)} {root : Digest}
+    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
     (hin : LvIn rd σ lvl lv st ws recs R root)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1)
     (hokT : AllOk C rd σ (osTail c (osLevel c lvl lv st).2).1) (lane : ℕ) :

@@ -72,7 +72,7 @@ theorem keccakF_zero : keccakF1600 zeroState = keccakFZero := by
 /-! ## The batching seed (`AGG_SEED_*`) -/
 
 /-- Keccak-256 of the batching label. -/
-def batchLabelDigest : Digest :=
+def batchLabelDigest : Digest256 :=
   #v[3225554803577962359, 10440387594429029835, 3141269080130101615, 2858618447650156248]
 
 /-- The batching label's bytes. -/
@@ -88,7 +88,7 @@ theorem keccak256_batchLabel : keccak256 Node.batchingLabel = batchLabelDigest :
   rw [batchLabel_eq, keccak256_eq_iff]; decide +kernel
 
 /-- The seed input of two digests, lane by lane. -/
-theorem seedInput_eq (iv pi : Digest) :
+theorem seedInput_eq (iv pi : Digest256) :
     Compile.seedInput iv pi = #v[iv[0], iv[1], iv[2], iv[3], pi[0], pi[1], pi[2], pi[3],
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
   apply Vector.ext
@@ -106,8 +106,8 @@ def batchSeedValue : KeccakState :=
     159208925504336485]
 
 /-- **The batching seed's value.** -/
-theorem batchSeed_eq : Node.batchSeed = batchSeedValue := by
-  rw [Node.batchSeed, keccak256_batchLabel, seedInput_eq, keccakF_eq_iff]; decide +kernel
+theorem batchSeed_eq : Batch.batchSeed = batchSeedValue := by
+  rw [Batch.batchSeed, keccak256_batchLabel, seedInput_eq, keccakF_eq_iff]; decide +kernel
 
 /-- `AGG_SEED_0 .. AGG_SEED_4` as the host bakes them (`dsl_u128` of the capacity cells). -/
 def aggSeed : List ℕ :=
@@ -120,7 +120,7 @@ def aggSeed : List ℕ :=
 capacity a `cap=seed` duplex step reads. -/
 theorem aggSeed_cells (c : Fin 5) :
     LeanVM.Guest.litField (aggSeed.getD c 0) =
-      cellsOfState Node.batchSeed false ⟨8 + c, by omega⟩ := by
+      cellsOfState Batch.batchSeed false ⟨8 + c, by omega⟩ := by
   rw [batchSeed_eq]
   apply E.ext
   intro i
@@ -129,22 +129,22 @@ theorem aggSeed_cells (c : Fin 5) :
 /-! ## LeanDA's padding blob root (`DA_PAD_BLOB_*`) -/
 
 /-- The digest of the zero cell. -/
-def daPadCellDigest : Digest :=
+def daPadCellDigest : Digest256 :=
   #v[15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807]
 
 /-- **LeanDA's padding cell digest.** -/
-theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest.toBytes daPadCellDigest := by
+theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest := by
   rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
-  refine congrArg LeanVM.Protocol.Digest.toBytes ?_
+  refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
   rw [keccak256_eq_iff]; decide +kernel
 
 /-- The zero codeword's blob root, level `7` of its tree. -/
-def daPadBlobDigest : Digest :=
+def daPadBlobDigest : Digest256 :=
   #v[8002054802297438051, 4108169256045952147, 12830724869163462953, 1721925254677230945]
 
 /-- Level `k` of the zero codeword's blob tree, `k < 7`: every node is the digest of two copies
 of the level below; level `0` is the zero cell's digest. -/
-def daPadLevel : ℕ → Digest
+def daPadLevel : ℕ → Digest256
   | 0 => #v[15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807]
   | 1 => #v[14369258901718716213, 1148698013832551171, 11114768001093208614, 4024475884843678426]
   | 2 => #v[16384331582733952155, 4872841518684838795, 4963418389712070825, 5657312520029772919]
@@ -174,7 +174,7 @@ theorem daPadLevel_toBytes_succ {k : ℕ} (hk : k < 7) :
 /-- **LeanDA's padding blob root** (`root_of_padding_blob`, `commit.rs`): the zero codeword's blob
 root is `daPadBlobDigest`. -/
 theorem paddingBlobRoot_eq :
-    LeanDa.paddingBlobRootWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest.toBytes daPadBlobDigest := by
+    LeanDa.paddingBlobRootWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadBlobDigest := by
   have hrep : List.replicate LeanDa.cellsPerRow (LeanDa.paddingCellWithHash Da.keccak256Bytes) =
       (List.range (2 ^ 7)).map fun _ ↦ (daPadLevel 0).toBytes := by
     rw [paddingCell_eq, List.map_const', List.length_range]; rfl

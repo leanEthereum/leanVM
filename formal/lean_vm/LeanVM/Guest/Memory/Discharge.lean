@@ -155,7 +155,7 @@ end Resolve
 
 section Insts
 
-variable {P : Core.Program} {fs : String → ℕ} {ν : ℕ → String → Val → V → E}
+variable {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E}
   {H H' : Inst → ℕ → E × E}
 
 mutual
@@ -203,7 +203,7 @@ end
 
 variable (P fs ν) in
 /-- The local conditions of `Tree.ReadsAs` at a node. -/
-def ReadsAt (rd rd0 : Reader) (fp : ℕ) (f : String) (σ : Val) (es : List Ev) : Prop :=
+def ReadsAt (rd rd0 : Reader) (fp : ℕ) (f : FnId) (σ : Val) (es : List Ev) : Prop :=
   (∀ a, Ev.atom a ∈ es → atomTmps a = [] → ∀ q ∈ atomEqns σ a, rd q.1 = rd0 q.1) ∧
     ∀ a, Ev.atom a ∈ es → ∀ r ∈ tmpReads σ a, rd r.2 = some (ν fp f σ r.1)
 
@@ -233,7 +233,7 @@ theorem readsAsKids_of_insts {rd rd0 : Reader} : ∀ (ks : List Tree) (ps : List
           h I (by rw [instsKids_cons]; exact List.mem_append_right _ hI)⟩
 end
 
-theorem node_of_retemp {pos : ℕ × ℕ} : ∀ {t : Tree} {f : String} {σ' : Val} {bufs : List ℕ}
+theorem node_of_retemp {pos : ℕ × ℕ} : ∀ {t : Tree} {f : FnId} {σ' : Val} {bufs : List ℕ}
     {kids' : List Tree}, t.retemp P fs ν pos = .node f σ' bufs kids' →
       ∃ σ kids, t = .node f σ bufs kids ∧ σ' = retempVal P ν pos.1 f σ
   | .node g σ bs ks, f, σ', bufs, kids', h => by
@@ -293,7 +293,7 @@ end Insts
 
 section Parts
 
-variable {P : Core.Program} {fs : String → ℕ} {lp : String → Bool} {H : Inst → ℕ → E × E}
+variable {P : Core.Program} {fs : FnId → ℕ} {lp : FnId → Bool} {H : Inst → ℕ → E × E}
 
 mutual
 /-- **An atom's equation on a node instance's path is an equation of the tree.** -/
@@ -328,7 +328,7 @@ theorem eqnsKids_of_insts : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (J : I
       · exact Or.inr (eqnsKids_of_insts ks ps J (j + 1) I hI hn a ha q hq)
 end
 
-variable {cert : String → V → ℕ}
+variable {cert : FnId → V → ℕ}
 
 mutual
 /-- **A word of a tree's data is a `HeapBuf` word or a run cell of one of its instances.** -/
@@ -373,13 +373,13 @@ end Parts
 
 section Main
 
-variable {P : Core.Program} {fs : String → ℕ} {cert : String → V → ℕ}
+variable {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- Offset `o` of the instance `t` holds a temporary of its function. -/
-def TmpOff (P : Core.Program) (cert : String → V → ℕ) (t : Tree) (o : ℕ) : Prop :=
+def TmpOff (P : Core.Program) (cert : FnId → V → ℕ) (t : Tree) (o : ℕ) : Prop :=
   ∃ f σ bufs kids, t = .node f σ bufs kids ∧ ∃ v ∈ P.temps f, o = cert f v
 
-theorem temps_of_rcRead {f : String} {σ : Val} {t : V} {A : K} (h : RcRead P f σ t A) :
+theorem temps_of_rcRead {f : FnId} {σ : Val} {t : V} {A : K} (h : RcRead P f σ t A) :
     t ∈ P.temps f := by
   obtain ⟨a, he, hA⟩ := h
   unfold Tree.events at he
@@ -468,10 +468,10 @@ def TempsOn (τ : Inst × V × K) : Prop :=
   τ.1 ∈ honestInsts P fs H hdr T ∧ ∃ f σ bufs kids, τ.1.t = .node f σ bufs kids ∧ RcRead P f σ τ.2.1 τ.2.2
 
 /-- A temporary's cell. -/
-def tempCell (cert : String → V → ℕ) (τ : Inst × V × K) : K := addressOfIndex (τ.1.fp + cert
+def tempCell (cert : FnId → V → ℕ) (τ : Inst × V × K) : K := addressOfIndex (τ.1.fp + cert
     τ.1.t.name τ.2.1)
 
-theorem honestInsts_retemp {ν : ℕ → String → Val → V → E} :
+theorem honestInsts_retemp {ν : ℕ → FnId → Val → V → E} :
     honestInsts P fs H hdr (T.retemp P fs ν (0, T.block fs P.loop)) =
       (T.retemp P fs ν (0, T.block fs P.loop)).insts fs P.loop H (0, T.block fs P.loop) hdr := by
   rw [honestInsts, block_retemp]
@@ -512,7 +512,7 @@ theorem DischargeHyps.eqns_consistent : Consistent (T.eqns P) :=
 /-- **Where a non-range-check equation lies**: a `HeapBuf`, the region, or a run cell whose
 `frameAddr` equation is the tree's. -/
 theorem DischargeHyps.classify {q : Write}
-    {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {a : Atom} (ha : Ev.atom a ∈ I.t.events P)
     (hta : atomTmps a = []) (hq : q ∈ atomEqns σ a) :
     (∃ K ∈ honestInsts P fs H hdr T, ∃ i, K.Buf i ∧ q.1 = addressOfIndex i) ∨ (∃ i, R i ∧ q.1 =
@@ -607,7 +607,7 @@ theorem honest_mem_frameWrites {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) 
 
 /-- **A non-range-check equation agrees with the frames.** -/
 theorem DischargeHyps.cross_fixed {a : Write} (ha : a ∈ frameWrites C (honestInsts P fs H hdr T))
-    {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {at' : Atom} (he : Ev.atom at' ∈ I.t.events P)
     (hta : atomTmps at' = []) {q : Write} (hq : q ∈ atomEqns σ at') (hx : a.1 = q.1) : a.2 = q.2 := by
   obtain ⟨J, hJ, c, hc, rfl⟩ := Memory.mem_frameWrites ha
@@ -735,7 +735,7 @@ theorem DischargeHyps.temp_cell_inj {τ τ' : Inst × V × K} (hτ : TempsOn P f
   exact rcRead_unique h.fresh hr1 hr2
 
 /-- A node instance of the valid tree runs its path. -/
-theorem DischargeHyps.path {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : String} {σ : Val}
+theorem DischargeHyps.path {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ fn es vs, P.find? f = some fn ∧ walk σ fn.body = .ret es vs ∧ I.t.events P = es := by
   rcases insts_good T _ hdr h.valid I hI with ⟨_, _, hv⟩ | ⟨_, _, hph⟩
@@ -767,10 +767,10 @@ theorem honestAt_retempW (Y : K → E → Prop) (hYY : ∀ x w w', Y x w → Y x
   set F := resolveF (fun x w => FixedW P fs cert H C hdr T x w ∨ Y x w) (TempsOn P fs H hdr T)
     (tempCell cert) (fun τ => τ.2.2) with hFdef
   refine ⟨fun fp f _ t => F (addressOfIndex (fp + cert f t)), ?_⟩
-  set ν : ℕ → String → Val → V → E := fun fp f _ t => F (addressOfIndex (fp + cert f t)) with hν
+  set ν : ℕ → FnId → Val → V → E := fun fp f _ t => F (addressOfIndex (fp + cert f t)) with hν
   have hF := h.fresh
   have htot : (T.retemp P fs ν (0, T.block fs P.loop)).total fs = T.total fs := total_retemp T _
-  have hrv : ∀ {fp : ℕ} {f : String} {σ : Val} {t : V}, t ∈ P.temps f →
+  have hrv : ∀ {fp : ℕ} {f : FnId} {σ : Val} {t : V}, t ∈ P.temps f →
       retempVal P ν fp f σ t = F (addressOfIndex (fp + cert f t)) := fun ht => by
     simp only [retempVal, ht, ↓reduceIte, hν]
   -- The frames of the re-chosen tree agree with `F`.

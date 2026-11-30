@@ -142,15 +142,15 @@ structure FinMem (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (tch : ℕ) 
   ls : ReadsAt rd LS (finLsC c G T recs)
   la : ReadsAt rd LA (finLaC c G T recs)
   ich : ReadsAt rd ICH (finIchC c G T recs li cl)
-  ffm : C ("fold_final_msg__L" ++ natStr c.yrLog) [σ (.n osFmsg), σ (.n tch)] [Y]
-  rate : ∀ i < c.yrLevel, LvRate σ c i (finLv c i)
+  ffm : C (foldFinalMsgName c.yrLog) [σ (.n osFmsg), σ (.n tch)] [Y]
   res : ∀ i < c.yrLevel, C (osResidualName (finLv c i))
     [σ (.n osQpos) * gen ^ (finLv c i).posOff, BD * gen ^ (i * ligColsCap),
       σ (.n osHs) * gen ^ (i * hsStride), li i, gen ^ ((finLv c i).queries / resBatch),
       gen ^ ((finLv c i).queries % resBatch)] [(finRes c G T recs li i).1, (finRes c G T recs li i).2]
   slow : ∀ i < c.yrLevel, C (osSlowName c (finLv c i))
     [σ (.n osQpos) * gen ^ (finLv c i).posOff, σ (.n osFch) * gen ^ (finLv c i).resFoldOff,
-      σ (.n tch), (recs.getD i default).lam, finZ c G T recs i] [finSlow c G T recs i]
+      σ (.n tch), (recs.getD i default).lam, finZ c G T recs i, gen ^ ((finLv c i).queries / resBatch),
+      gen ^ ((finLv c i).queries % resBatch)] [finSlow c G T recs i]
 
 /-- The finish's buffers and their sizes, in allocation order. -/
 def finAllocs (c : OsCfg) (PT PT1 BD LS LA ICH : E) : List (E × ℕ) :=

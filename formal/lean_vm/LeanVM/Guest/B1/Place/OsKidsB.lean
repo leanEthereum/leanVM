@@ -27,10 +27,10 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- The callees' bound is at most the calls' larger of frame and bound. -/
-theorem os_kidsBound_le (σ : Val) (Lk : Layout) (Bk : String → ℕ) (cs : List Call) :
+theorem os_kidsBound_le (σ : Val) (Lk : Layout) (Bk : FnId → ℕ) (cs : List Call) :
     kidsBound fs (fun k => Bk k.f) (osKidsOf σ Lk cs) ≤ (cs.map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum := by
   induction cs with
   | nil => simp [kidsBound, osKidsOf]
@@ -43,7 +43,7 @@ theorem os_kidsBound_le (σ : Val) (Lk : Layout) (Bk : String → ℕ) (cs : Lis
 
 /-- A skipped call's tail frame is within its frame, so the calls' bound by tail frames is within
 theirs by frames. -/
-theorem sum_max_tailKey_le (htl : ∀ f, fs (tailKey f) ≤ fs f) (Bk : String → ℕ) (cs : List Call) :
+theorem sum_max_tailKey_le (htl : ∀ f, fs (tailKey f) ≤ fs f) (Bk : FnId → ℕ) (cs : List Call) :
     (cs.map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum ≤ (cs.map fun c => max (fs c.f) (Bk c.f)).sum := by
   induction cs with
   | nil => simp
@@ -52,7 +52,7 @@ theorem sum_max_tailKey_le (htl : ∀ f, fs (tailKey f) ≤ fs f) (Bk : String �
     exact Nat.add_le_add (max_le_max (htl c.f) le_rfl) ih
 
 /-- **Calls complete on fixed words within their bounds**, placed from `b`. -/
-theorem os_kids_blockB (κ : ℕ) (Lk : Layout) (σ : Val) (cs : List Call) (Bk : String → ℕ)
+theorem os_kids_blockB (κ : ℕ) (Lk : Layout) (σ : Val) (cs : List Call) (Bk : FnId → ℕ)
     (hc : ∀ c ∈ cs, c.taken = true →
       CompleteAtB fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) (Bk c.f))
     (b : ℕ) :
@@ -76,14 +76,14 @@ theorem os_kids_blockB (κ : ℕ) (Lk : Layout) (σ : Val) (cs : List Call) (Bk 
     exact hR i hi
 
 /-- **`OsCompleteAtP` within `B` words.** -/
-def OsCompleteAtPB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (f : String) (Lin : ℕ → Layout)
+def OsCompleteAtPB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (f : FnId) (Lin : ℕ → Layout)
     (args rets : List E) (Lout : ℕ → Layout) (B : ℕ) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout), Within (Lout fp ++ Lown) fp n ∧ DisjL (Lout fp ++ Lown) ∧ n ≤ B ∧
     ∀ rd, LowDef κ rd → MemL rd (Lout fp ++ Lown ++ Lin fp) →
       RelAtIn coreProgram fs cert rd (RegionL (Lin fp)) (RegionL (Lout fp)) fp n f args rets
 
 /-- **One such callee within `B`**, placed at `b`, claiming its buffers. -/
-theorem os_kidsFromIn_onePB {κ : ℕ} {f : String} {Lin : ℕ → Layout} {args rets : List E}
+theorem os_kidsFromIn_onePB {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args rets : List E}
     {Lout : ℕ → Layout} {B : ℕ}
     (h : OsCompleteAtPB fs cert κ f Lin args rets Lout B) (σ : Val) (c : Call) (hf : c.f = f) (ht : c.taken = true)
     (ha : c.args.map σ = args) (hr : c.rets.map σ = rets) (b : ℕ) :
@@ -99,8 +99,8 @@ theorem os_kidsFromIn_onePB {κ : ℕ} {f : String} {Lin : ℕ → Layout} {args
   exact hrel rd hlow (Main.memL_append.mpr ⟨hL, hLin⟩)
 
 /-- `OsLvKOk` within the bounds `Bk` by name. -/
-structure OsLvKOkB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
-    (W S : ℕ → Layout) (Bk : String → ℕ) (k : OsLvK) : Prop where
+structure OsLvKOkB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (σ : Val) (Lk : Layout)
+    (W S : ℕ → Layout) (Bk : FnId → ℕ) (k : OsLvK) : Prop where
   A : ∀ c ∈ k.A, c.taken = true →
     CompleteAtB fs cert κ c.f Lk (c.args.map σ) (Returns (c.rets.map σ)) (Bk c.f)
   taken : k.sq.taken = true
@@ -110,7 +110,7 @@ structure OsLvKOkB (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ
     CompleteAtB fs cert κ c.f (Lk ++ W p ++ S p) (c.args.map σ) (Returns (c.rets.map σ)) (Bk c.f)
 
 /-- **`os_levels_kids` within the callees' bounds**: the total at most the calls' `max (fs f) (Bk f)`. -/
-theorem os_levels_kidsB (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bk : String → ℕ) :
+theorem os_levels_kidsB (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ → Layout) (Bk : FnId → ℕ) :
     ∀ (ks : List OsLvK) (l0 : ℕ), (∀ i (h : i < ks.length), OsLvKOkB fs cert κ σ Lk (W (l0 + i)) (S (l0 + i)) Bk ks[i]) →
       ∀ b, ∃ (N : ℕ) (L : Layout) (ps : List ℕ), ps.length = ks.length ∧ Within L b N ∧ DisjL L ∧
         N ≤ ((ks.flatMap OsLvK.calls).map fun c => max (fs (tailKey c.f)) (Bk c.f)).sum ∧

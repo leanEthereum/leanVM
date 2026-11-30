@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Small
-import LeanVM.Protocol.EndToEnd.Complete.BusDepth
+import LeanVM.Protocol.EndToEnd.Complete.Theorem
 public import LeanVM.Protocol.Errors
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanVM.Protocol.Compile.Rom.Complete
@@ -82,7 +82,7 @@ theorem busGrindLE_twentySeven {prog : LeanIsaProgram} {logMemory : ℕ} {rows :
     (hmax : layout.stackLog ≤ Whir.maxLogStack) : Sound.BusGrindLE 27 layout := by
   intro _
   have hc : rows.length = 6 ∧ 1 ≤ logMemory := by
-    unfold buildLayout at h
+    unfold buildLayout minLogMem maxLogMem at h
     split at h
     · cases h
     · split_ifs at h with hc
@@ -106,7 +106,7 @@ theorem busGrindLE_twentySeven {prog : LeanIsaProgram} {logMemory : ℕ} {rows :
 
 /-- **Every proof of work of the leanVM verifier, on the program's bytecode, has at most `27`
 bits.** -/
-theorem moves_leanVm_twentySeven (prog : LeanIsaProgram) (publicInput : Digest) :
+theorem moves_leanVm_twentySeven (prog : LeanIsaProgram) (publicInput : Digest256) :
     Sound.Moves (· ≤ 27) True (fun _ ↦ True) (fun _ ↦ False)
       (leanVmVerifierProgram (bytecodeWords prog) publicInput) :=
   Sound.moves_leanVmProgram_le (by decide) _ _ fun _ _ _ ↦ busGrindLE_twentySeven

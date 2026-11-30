@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Budget.BoundedE
 public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.Exact.FreeMain
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main` on an honest run, every node exact
@@ -66,9 +67,9 @@ theorem kidsT_dropExact {cs : List Call} {m : MainIn} {p : MainPredsR} {rd : Rea
 /-- **A valid node of `main` whose callees' trees satisfy `p.withExact` is exact at every node**, and they satisfy
 `p`. -/
 theorem main_every {m : MainIn} {p : MainPredsR} {rd : Reader} {σ : Val} {bufs : List ℕ} {ks : List Tree}
-    (hval : (Memory.Tree.node "main" σ bufs ks).Valid coreProgram rd [] [])
+    (hval : (Memory.Tree.node fn_idx% «main» σ bufs ks).Valid coreProgram rd [] [])
     (hT : KidsT (mCalls σ m) ((fun _ => True) :: mTsR m p.withExact rd) ks) (hc : calls (mEvs σ) = mCalls σ m) :
-    (Memory.Tree.node "main" σ bufs ks).Every (ExactAt coreProgram rd) := by
+    (Memory.Tree.node fn_idx% «main» σ bufs ks).Every (ExactAt coreProgram rd) := by
   have hval' := hval
   obtain ⟨fn, hf, -, es, vs, hw, -, -, hkv⟩ := hval'
   rw [find_main] at hf
@@ -90,25 +91,25 @@ theorem main_every {m : MainIn} {p : MainPredsR} {rd : Reader} {σ : Val} {bufs 
 
 /-! ## The callees with computed hints -/
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`MainGoalsRR`'s fields still given in E form**: `main_loop2` (free, its whole-body check too heavy),
 `main_loop3` and the children's loop (`aggregate_claims`' is `mainGoalsRR_agE`). -/
-structure MainGoalsRE (SK : String → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
+structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   l3 : (hm fs fp seed s w).nrx ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop2» (hLmain fs fp seed s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp seed s w)
       ([1, gen ^ (hm fs fp seed s w).nrx, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
         (hm fs fp seed s w).a117, (hm fs fp seed s w).a77] ++ lxTagWords) (Returns []) p.withExact.P2
-      ((hm fs fp seed s w).nrx * iterK fs SK name% «main_loop2» + fs name% «main_loop2»)
+      ((hm fs fp seed s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
   l4 : (hm fs fp seed s w).nrs ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop3» (hLmain fs fp seed s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp seed s w)
       [1, gen ^ (hm fs fp seed s w).nrs, gen ^ ((hm fs fp seed s w).nls + (hm fs fp seed s w).nsd),
         (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
         gen ^ (hm fs fp seed s w).nrx, (hm fs fp seed s w).a80, (hm fs fp seed s w).a119] (Returns [])
-      p.withExact.P3 ((hm fs fp seed s w).nrs * iterK fs SK name% «main_loop3» + fs name% «main_loop3»)
+      p.withExact.P3 ((hm fs fp seed s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   l5 : (hm fs fp seed s w).nc ≠ 0 →
-    CompleteAtDTBR fs cert 23 name% «main_loop4» (hLmain fs fp seed s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp seed s w)
       [1, gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409, (hm fs fp seed s w).a77,
         (hm fs fp seed s w).a117, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
         (hm fs fp seed s w).a80,
@@ -121,10 +122,10 @@ structure MainGoalsRE (SK : String → ℕ) (p : MainPredsR) (b : MainBs) : Prop
 variable {fs cert fp seed s w}
 
 /-- **`MainGoalsRR` with every node exact**: the callees with computed hints' E forms, the others exact for free. -/
-theorem MainGoalsRR.withExact {SK : String → ℕ} {p : MainPredsR} {b : MainBs}
+theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
     (h : MainGoalsRR fs cert fp seed s w SK p b) (hE : MainGoalsRE fs cert fp seed s w SK p b)
     (hag : (hm fs fp seed s w).nc ≠ 0 →
-      CompleteAtDTBR fs cert 20 "aggregate_claims" (hLmain fs fp seed s w)
+      CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp seed s w)
         [gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a394, (hm fs fp seed s w).a400,
           (hm fs fp seed s w).a406, (hm fs fp seed s w).a417,
             (hm fs fp seed s w).et * word 133823759239872512 0] (Returns []) p.withExact.Pa b.Ba) :
@@ -141,7 +142,7 @@ variable {bytecode : List K}
 
 /-- **`main`'s callees on the honest run within their bounds, every node exact**: `mainGoalsTBR_honest`, the static
 and route S ones exact for free. -/
-theorem mainGoalsTBR_honestE {SB SK : String → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
+theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
     (hxc : Sig.verify_lean_xmss_complete_Spec) (hsc : Sig.SphincsCompleteSpecs)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp seed s w q)
@@ -161,20 +162,20 @@ theorem mainGoalsTBR_honestE {SB SK : String → ℕ} {Pvs : ℕ → Tree → Pr
 
 /-- **`main`'s completeness on the honest run within its words, every node exact**: `main_honest_budgetBR`, the
 callees' trees satisfying `(mainPredsHP …).withExact`. -/
-theorem main_honest_budgetBRE {SB SK : String → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
+theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
     (hxc : Sig.verify_lean_xmss_complete_Spec) (hsc : Sig.SphincsCompleteSpecs)
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp seed s w q)
     (hR : MainGoalsRR fs cert fp seed s w SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
       (mainBsH fs SB SK Bv s w)) :
     ∃ (n : ℕ) (L : B1.Main.Layout), n ≤ Bmain fs SB SK Bv fp seed s w ∧
-      Within L fp n ∧ (∀ q ∈ L, fp + fs "main" ≤ q.1) ∧ DisjL L ∧
+      Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
       (∀ q ∈ hLmain fs fp seed s w, q ∈ L) ∧
       ∀ rd, LowDef 23 rd → B1.Main.MemL rd L →
         LoadHolds rd 1 0 (digestHalves (statementDigest seed s)).1 →
         LoadHolds rd gen 0 (digestHalves (statementDigest seed s)).2 →
-        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n "main" [] []
-          (fun t => ∃ σ bufs ks, t = .node "main" σ bufs ks ∧ MVals rd σ (hm fs fp seed s w) ∧
+        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n fn_idx% «main» [] []
+          (fun t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧ MVals rd σ (hm fs fp seed s w) ∧
             KidsT (mCalls σ (hm fs fp seed s w))
               ((fun _ => True) :: mTsR (hm fs fp seed s w) (mainPredsHP fs SB SK Bv Pvs s w q).withExact rd) ks ∧
             calls (mEvs σ) = mCalls σ (hm fs fp seed s w) ∧ bufs = mSizes (hData seed s w)) :=

@@ -49,8 +49,8 @@ def count_parts(g, OPS):
                     % (group, lst(g.by[n] for n in ccm)),
                     '/-- The core index of `list_split`. -/\ndef lsJ : ℕ := %d\n' % g.by['list_split'],
                     '/-- The children\'s claim lists\' loops: `child_claim_list_any`\'s per `%d` and per `%d` claims, '
-                    '`child_claim_list_mono`\'s. -/\ndef ccLpNames : List String := [%s]\n'
-                    % (big, group, ', '.join('"%s"' % n for n in lp)),
+                    '`child_claim_list_mono`\'s. -/\ndef ccLpNames : List FnId := %s\n'
+                    % (big, group, fnrules.fn_ids(lp)),
                     '/-- Their core indices. -/\ndef ccLpJ : List ℕ := %s\n' % lst(g.by[n] for n in lp)],
              tables=[opdefl(OPS, 'kcCclT', '`child_claim_list_last__L{k}`\'s instructions, by `k`.',
                             lambda k: [C.stat(k, n) for n in ccl]),
@@ -59,22 +59,16 @@ def count_parts(g, OPS):
                      opdef(OPS, 'kcLs', '`list_split`\'s instructions.', lambda k: C.stat(k, 'list_split')),
                      opdefl(OPS, 'kcCcLpT', 'The instructions of `ccLpNames` per iteration.',
                             lambda k: [C.loop(k, n) for n in lp])],
-             check=['  (List.range %d).all (fun k => kvOkB op (cclJ.getD k 0) ("child_claim_list_last__L" ++ B1.Whir.natStr k) &&\n'
+             check=['  (List.range %d).all (fun k => kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&\n'
                     '    kvSBJ op (cclJ.getD k 0) == (kcCclT op).getD k 0)' % len(ccl),
-                    '  (List.range %d).all (fun k => kvOkB op (ccmJ.getD k 0) ("child_claim_list_mono_last__L" ++ B1.Whir.natStr k) &&\n'
+                    '  (List.range %d).all (fun k => kvOkB op (ccmJ.getD k 0) (B1.Digest.mlNames.getD k 0) &&\n'
                     '    kvSBJ op (ccmJ.getD k 0) == (kcCcmT op).getD k 0)' % len(ccm),
-                    '  kvOkB op lsJ "list_split" && kvSBJ op lsJ == kcLs op',
-                    '  (List.range %d).all (fun i => kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i "") &&\n'
+                    '  kvOkB op lsJ %s && kvSBJ op lsJ == kcLs op' % fnrules.fn_ids(['list_split'])[1:-1],
+                    '  (List.range %d).all (fun i => kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&\n'
                     '    kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0)' % len(lp)])]
 
 
 # ---- its deployed words (`scripts/count/deployed.py`, `B1.Main.mainWords`)
-
-def walk_loops():
-    """Its walks' loops, the two per `CLAIM_BIG` claims then the two per `CLAIM_GROUP`."""
-    lp = _lists()[0]
-    return [lp[0], lp[2], lp[1], lp[3]]
-
 
 def deployed_value(W, name):
     """A child's claim list (`B1.Main.ccC`, `ccS`), on either walk (the honest prover takes the gap walk when the
@@ -100,24 +94,8 @@ def deployed_value(W, name):
 
 
 def deployed_parts(W):
-    """`DeployedA2` (its last digests' frames) and `DeployedC`'s `ccC_eq`."""
-    import fnrules
-    L = W.L
-    group = fnrules.guest_const('CLAIM_GROUP')
-    return [
-        dict(mod='DeployedA2', key=0,
-             head=(1, 'The children\'s claim lists\' last digests\' words over the name lists of `B1.Main.ccC`.',
-                   'public import LeanVM.Guest.Budget.DeployedBudget\n'),
-             items=['/-- The children\'s claim lists\' last digests\' frames. -/\n'
-                    'theorem ccl_sum : nameSum (fun g => B2C.fs g) B1.Digest.cclNames %d = %d := by decide +kernel\n'
-                    % (group, W.v('ccl')),
-                    '/-- The gap walk\'s last digests\' frames. -/\n'
-                    'theorem ccm_sum : nameSum (fun g => B2C.fs g) B1.Digest.mlNames %d = %d := by decide +kernel\n'
-                    % (group, W.v('ccm'))]),
-        dict(mod='DeployedC', key=1, items=[W.thm(
-            'ccC_eq', 'ccC B2C.fs wSB', W.v('ccC'), 'ccC', ['ccl_sum', 'ccm_sum'],
-            fs=[L('child_claim_list_digest'), L('child_claim_list_any'), L('child_claim_list_mono')] + walk_loops(),
-            sb=['list_split'])])]
+    """`DeployedC`'s `ccC_eq`."""
+    return [dict(mod='DeployedC', key=1, items=[W.thm('ccC_eq', 'ccC B2C.fs wSB', W.v('ccC'))])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

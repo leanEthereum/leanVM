@@ -48,7 +48,7 @@ open LeanVM.Prover.Exec
 /-! ## What the track rests on -/
 
 /-- **The alignment's advice is the executor's hints**, at each offset of each function's code. -/
-def AdvAl (A : String → FnAl) : Prop :=
+def AdvAl (A : FnId → FnAl) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ off ins, (A f).code[off]? = some ins →
     (((A f).d.2.2.lookup ((A f).X.entry + off)).getD []) = Mode.hintsAt Data.adviceHints ((A f).X.entry + off)
 
@@ -59,7 +59,7 @@ def WitDest (loc : ℕ → ℕ) (M : ℕ → E) (fp : ℕ) (σ : Val) : Dest →
   | .heap p _ _ => ∃ b < maxCells, σ p = ofK (Parameters.g ^ b) ∧ fp + loc p.idx < maxCells ∧ M (fp + loc p.idx) = σ p
 
 /-- **The witness atoms' destinations in the reference**, at each frame of the tree track. -/
-def WitCells (A : String → FnAl) : Prop :=
+def WitCells (A : FnId → FnAl) : Prop :=
   ∀ r : Ref, r.Ok → ∀ pc fp done e st, RefTrack A r pc fp (done, e :: st) → ∀ es vs,
     walk e.σ e.fn.body = .ret es vs → ∀ S d, Ev.atom (.hint (.witness S d)) ∈ es →
       WitDest (A e.I.t.name).X.locAt (refMem r.img) e.I.fp e.σ d
@@ -76,7 +76,7 @@ def CurOk (s : St) (done : List Pop) : Prop :=
 
 /-- **The witness streams' track**: in the prologue every cursor `0`; past it, on the reference run,
 a state of the tree track at the state's pc and frame whose entries done are the cursor's. -/
-def YCur (A : String → FnAl) (r : Ref) (s : St) : Prop :=
+def YCur (A : FnId → FnAl) (r : Ref) (s : St) : Prop :=
   (s.steps < proLen → ∀ S, s.cursor.getD S 0 = 0) ∧
     (proLen ≤ s.steps → s.steps < r.n → ∃ done st, RefTrack A r s.pc s.fp (done, st) ∧ CurOk s done)
 

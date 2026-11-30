@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.EndExecPro
 public import LeanVM.Guest.CoreMode.Fam.RefOk
-public import LeanVM.Guest.CoreMode.Sig.«P8»
+public import LeanVM.Guest.CoreMode.Sig.«G5»
 
 /-!
 # `ExecGaps` from its parts

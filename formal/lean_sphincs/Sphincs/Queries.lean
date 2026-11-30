@@ -1,6 +1,6 @@
 module
 
-public import FORS.CrateShort
+public import FORS.LazyRun.PreparedEncodings
 public import Common.StaticSwap
 public import Mathlib.Data.Set.Finite.List
 
@@ -13,7 +13,7 @@ The honest part of the random oracle that `Common.SufCma.StaticSwap` samples in 
 inputs of at most `FORS.Security.Short.bound = 2084` bytes (`Honest`, a finite set). Key generation
 and the signer of FORS's model (`FORS.Seeded.keygen`, `FORS.Seeded.sign`) and of the crate
 (`FORS.Crate.keygen`, `FORS.Crate.sign`) only query it (`queriesIn_*`), from FORS's short-input
-facts (`FORS.Security.Short.Only`; the crate's in `FORS/CrateShort.lean`).
+facts (`FORS.Security.Short.Only`; the crate's in `LazyRun/PreparedEncodings.lean`).
 -/
 
 open OracleComp OracleSpec Common.SufCma

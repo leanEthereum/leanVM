@@ -45,14 +45,14 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## Extracted runs -/
 
 section XRun
 
-variable (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
 
 /-- **The extracted run of a sequence** is the extracted run of its first part, then of the
 second from where the first stopped. -/
@@ -231,7 +231,7 @@ theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsem
 
 /-- **The word the specification reads from a prefix of the log is the word extracted from the
 whole log**, without failure and when no hash entry past the prefix answers the root. -/
-theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log} {k : ℕ} {r : Digest}
+theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log} {k : ℕ} {r : Digest256}
     (hf : ¬ Fail σ ℓ) (hr : ∀ x, .inl (x, r) ∉ ℓ.drop k) (ht w : ℕ) :
     Extraction.committedWord (lookH (ℓ.take k)) r ht w = extract (lookH ℓ) r ht w := by
   have hbefore : HEntriesBefore ℓ r k := by

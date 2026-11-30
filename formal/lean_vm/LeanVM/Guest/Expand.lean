@@ -72,6 +72,27 @@ open LeanVM.Guest.Core (V Seg Atom Hint Dest)
 
 @[expose] public section
 
+/-! ## The expansion's output: calls by name -/
+
+/-- A statement of the expansion: a core statement (`NStmt`) calling by the callee's name, which `resolve`
+turns into its index once the program's order is known. -/
+inductive NStmt where
+  | atom (a : Atom)
+  | ite (c : V) (zero nonzero : List NStmt)
+  | match_ (x : V) (arms : List (List NStmt))
+  | call (f : String) (args rets : List V)
+  | callIf (c : V) (f : String) (args : List V)
+  | dispatch (x : V) (fs : List String) (args rets : List V)
+  | ret (vs : List V)
+  deriving Inhabited, BEq
+
+/-- A function of the expansion: its name, its parameters and its body (`Core.Fn`, by name). -/
+structure NFn where
+  name : String
+  params : List V
+  body : List NStmt
+  deriving Inhabited, BEq
+
 /-- The β-immediate cap (`FOLD_MAX`, `1 << MIN_LOG_MEM`). -/
 def foldMax : Nat := 2 ^ 16
 
@@ -139,7 +160,7 @@ structure St where
   heapSizes : List (V × Nat)
   path : List Seg
   tag : Nat
-  out : Array Core.Stmt
+  out : Array NStmt
   /-- A hint emitted since the last instruction. -/
   pending : Bool
   inlineCalls : List String
@@ -193,7 +214,7 @@ def freshRun (n : Nat) : M (List V) := do
   return (List.range n).map fun k => ⟨st.path, st.tag, k⟩
 
 /-- Emit a statement: it carries instructions, so a pending hint fires on it. -/
-def emit (s : Core.Stmt) : M Unit :=
+def emit (s : NStmt) : M Unit :=
   modify fun st => { st with out := st.out.push s, pending := false }
 
 /-- Emit an atom. -/
@@ -218,7 +239,7 @@ def withSeg {α : Type} (seg : Seg) (m : M α) : M α := do
 
 /-- Run `m` emitting into a fresh block, and return the block and whether it ends with a hint
 pending. -/
-def capture {α : Type} (m : M α) : M (α × Bool × List Core.Stmt) := do
+def capture {α : Type} (m : M α) : M (α × Bool × List NStmt) := do
   let st ← get
   let (o, pd) := (st.out, st.pending)
   set { st with out := #[], pending := false }
@@ -228,7 +249,7 @@ def capture {α : Type} (m : M α) : M (α × Bool × List Core.Stmt) := do
   return (r, st.pending, st.out.toList)
 
 /-- Emit captured blocks in order, as if they had run here. -/
-def appendBlocks : List (Bool × List Core.Stmt) → M Unit
+def appendBlocks : List (Bool × List NStmt) → M Unit
   | [] => pure ()
   | (pd, b) :: bs => do
       modify fun st => { st with out := st.out ++ b.toArray,
@@ -649,7 +670,7 @@ def constArg (a : Expr) : M (Option Expr) := do
   | .lit k => return some (.lit k)
   | .gen => return some (.gpow 1)
   | .gpow k => return some (.gpow k)
-  | other => return (← tryConstIndex other).map .lit
+  | other => return (← tryConstInt other).map .lit
 
 /-- The `Const` substitutions of a call (`const_substs`). -/
 def constSubsts (def_ : Func) (args : List Expr) : M (Except String (List (String × Expr))) := do
@@ -1004,6 +1025,7 @@ def expr : Nat → Expr → M V
     | .call "hint_log2_ceil" args => do
         let [a0, a1, a2] := args | fail "hint_log2_ceil takes three arguments"
         let nbits ← constIndex a1
+        if 128 < nbits then fail s!"hint_log2_ceil reads at most 128 bits, got {nbits}"
         let floor ← constIndex a2
         let bits ← bitsDest n a0 nbits
         let dst ← fresh
@@ -1355,7 +1377,7 @@ def lowerReturn : Nat → List Expr → M Unit
     emit (.ret rets)
 
 /-- A branch body, its bindings and its padding run local (`branch`, `scoped`). -/
-def branch : Nat → Seg → List Source.Stmt → M (List Core.Stmt)
+def branch : Nat → Seg → List Source.Stmt → M (List NStmt)
   | 0, _, _ => fail "expansion fuel exhausted"
   | n + 1, seg, body => do
     let saved := (← get).names
@@ -1513,8 +1535,9 @@ def lowerDispatchedCall : Nat → List Expr → Expr → List String → List Ex
       if d.returnShapes.any (· != .scalar) then
         fail s!"`{d.name}`: a multi-cell StackBuf return cannot cross a dispatched join"
     let (rcells, binds) ← retTargets targets
-    let argCells ← rtArgs.mapM (expr n)
+    -- The selector runs first, as in an unfused `match`.
     let xo ← expr n x
+    let argCells ← rtArgs.mapM (expr n)
     emit (.dispatch xo callees argCells rcells)
     bindTargets binds
 
@@ -1569,6 +1592,11 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
     | .runtime _ =>
         stmtKind n line (.callIfNe (.gpow lo) entryBound loopName (capArgs (.gpow lo) entryBound))
 
+/-- The most bits an exponent hint (`hint_decompose_bits_exponent`,
+`hint_decompose_digits_exponent`) takes, which bounds the prover's search (`MAX_EXPONENT_BITS`,
+`lower/builtins.rs`). -/
+def maxExponentBits : Nat := 40
+
 /-- The Keccak builtins, `assert_in_k` and the hints (`lower_builtin`); `false` for another
 callee. -/
 def lowerBuiltin : Nat → String → List Expr → M Bool
@@ -1577,17 +1605,16 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
     match f with
     | "hint_decompose_bits" | "hint_decompose_bits_exponent" => do
         let plain := f == "hint_decompose_bits"
-        if !(args.length == 3 || (plain && args.length == 4)) then
-          fail s!"{f} takes (bits, value, nbits[, start])"
+        if args.length != 3 then
+          fail s!"{f} takes `(bits, value, nbits)`, got {args.length} arguments"
         let nbits ← constIndex args[2]!
+        if !plain && maxExponentBits < nbits then
+          fail s!"{f} writes at most {maxExponentBits} bits, got {nbits}"
         let bits ← bitsDest n args[0]! nbits
         let value ← expr n args[1]!
         if plain then
-          let start ← match args[3]? with
-            | some s => constIndex s
-            | none => pure 0
-          if 128 < start + nbits then fail s!"{f} reads bits {start}..{start + nbits} of a 128-bit word"
-          emitHint (.bits value start nbits bits)
+          if 128 < nbits then fail s!"{f} reads {nbits} bits of a 128-bit word"
+          emitHint (.bits value 0 nbits bits)
         else
           emitHint (.bitsExp value nbits bits)
         return true
@@ -1615,12 +1642,14 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         let nbits ← constIndex a2
         let ndigits ← constIndex a3
         let digitBits ← constIndex a4
-        if 64 < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
-          fail s!"{f}: nbits <= 64 and 1 <= digit_bits <= 16"
+        if maxExponentBits < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
+          fail s!"{f}: nbits <= {maxExponentBits} and 1 <= digit_bits <= 16"
         let dst ← bitsDest n a0 ndigits
         let value ← expr n a1
-        let (start, startCell) ← match ← tryConstIndex a5 with
-          | some k => pure (k, none)
+        -- An integer start is a bit offset, refused past `u32` (`constIndex`); only a start with no
+        -- integer reading is a runtime g-power.
+        let (start, startCell) ← match ← tryConstInt a5 with
+          | some _ => pure (← constIndex a5, none)
           | none => do pure (0, some (← expr n a5))
         emitHint (.digitsExp value nbits ndigits digitBits start startCell dst)
         return true
@@ -1979,15 +2008,15 @@ def lowerFnOwn (p : Program) (f : Func) (queue : Array Func) : Nat → List Stri
 /-- The core function of `f` and the queue after it: `queue` is every function queued before (it
 decides which specializations are new). -/
 def expandFn (p : Program) (f : Func) (queue : Array Func := #[]) :
-    Except String (Core.Fn × Array Func) := do
+    Except String (NFn × Array Func) := do
   if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
     throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
   let st ← lowerFnOwn p f queue (f.params.length + 1) []
   return (⟨f.name, (paramBindings f).2, st.out.toList⟩, st.queue)
 
 /-- The compiler's queue (`compile`), at most `fuel` functions. -/
-def expandQueue (p : Program) : Nat → Nat → Array Func → Array Core.Fn →
-    Except String (Array Core.Fn)
+def expandQueue (p : Program) : Nat → Nat → Array Func → Array NFn →
+    Except String (Array NFn)
   | 0, _, _, _ => throw "too many functions"
   | budget + 1, i, queue, out =>
       match queue[i]? with
@@ -2024,13 +2053,50 @@ def expandProgramBinds (p : Program) : Except String (Array (String × Array (St
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
   expandBinds p 1000000 0 queue #[]
 
-/-- Every function the compiler lowers, in its order: `main` first. -/
-def expandProgram (p : Program) : Except String Core.Program := do
+/-- Every function the compiler lowers, in its order, by name: `main` first. -/
+def expandProgramN (p : Program) : Except String (List NFn) := do
   let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
   if main.hasConstParams then throw "main cannot take Const parameters"
   if main.inline then throw "main cannot be `@inline`"
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
   return (← expandQueue p 1000000 0 queue #[]).toList
+
+/-- The index of the function of name `f` among `ns` (`FnId`: one past its position). -/
+def idOf (ns : List String) (f : String) : Except String FnId :=
+  match ns.idxOf? f with
+  | some i => return i + 1
+  | none => throw s!"no function `{f}`"
+
+mutual
+/-- A statement with its callees by index (`idOf`). -/
+def NStmt.resolve (ns : List String) : NStmt → Except String Core.Stmt
+  | .atom a => return .atom a
+  | .ite c z n => return .ite c (← NStmt.resolveL ns z) (← NStmt.resolveL ns n)
+  | .match_ x arms => return .match_ x (← NStmt.resolveA ns arms)
+  | .call f args rets => return .call (← idOf ns f) args rets
+  | .callIf c f args => return .callIf c (← idOf ns f) args
+  | .dispatch x fs args rets => return .dispatch x (← fs.mapM (idOf ns)) args rets
+  | .ret vs => return .ret vs
+
+/-- A block with its callees by index. -/
+def NStmt.resolveL (ns : List String) : List NStmt → Except String (List Core.Stmt)
+  | [] => return []
+  | s :: ss => return (← NStmt.resolve ns s) :: (← NStmt.resolveL ns ss)
+
+/-- Arms with their callees by index. -/
+def NStmt.resolveA (ns : List String) : List (List NStmt) → Except String (List (List Core.Stmt))
+  | [] => return []
+  | a :: as => return (← NStmt.resolveL ns a) :: (← NStmt.resolveA ns as)
+end
+
+/-- The program with its calls by index: function `i` (from `0`) has the index `i + 1` (`FnId`). -/
+def resolve (P : List NFn) : Except String Core.Program :=
+  let ns := P.map (·.name)
+  P.zipIdx.mapM fun (f, i) => return ⟨i + 1, f.params, ← NStmt.resolveL ns f.body⟩
+
+/-- Every function the compiler lowers, in its order, its calls by index (`resolve`): `main` first. -/
+def expandProgram (p : Program) : Except String Core.Program := do
+  resolve (← expandProgramN p)
 
 end
 end LeanVM.Guest.Expand

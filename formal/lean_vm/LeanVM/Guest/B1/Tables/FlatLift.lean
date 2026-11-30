@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Tables.VtC.Calls
 public import LeanVM.Guest.B1.Tables.VtC.Agree
 public import LeanVM.Guest.B1.Fwd.FlatIte
 public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.StmtsAppend
 
 /-!
 # Flat functions, placed
@@ -44,25 +45,25 @@ open LeanVM.Protocol.Verifier (gen)
 @[expose] public section
 
 /-- A statement's callees are in `kids` and its dispatches are short. -/
-def callOk (kids : List String) : Stmt → Bool
+def callOk (kids : List FnId) : Stmt → Bool
   | .call f _ _ | .callIf _ f _ => kids.contains f
   | .dispatch _ fs _ _ => fs.all kids.contains && decide (fs.length < 2 ^ 64 - 1)
   | _ => true
 
 /-- **A flat function's kernel facts.** -/
 structure FlatFn where
-  name : String
+  name : FnId
   fn : Fn
   k : ℕ
   pre : List Stmt
   rets : List V
   evL : List Stmt
   aux : ℕ → Bool
-  kids : List String
+  kids : List FnId
   hf : coreProgram.find? name = some fn
   hloop : coreProgram.loop name = false
   hp : fn.params = (List.range k).map V.n
-  hb : fn.body = pre ++ [.ret rets]
+  hb : fn.body = pre ⧺ [.ret rets]
   hevL : evL = (flatIte pre).map fixNe
   hchk : ∃ c, chk k evL = some c
   hdead : evL.all (deadS aux) = true
@@ -78,8 +79,8 @@ noncomputable def FlatFn.σ (F : FlatFn) (rd : Reader) (w : ℕ → E) (args : L
   B1.Val.ofArgs (ev rd w args F.evL)
 
 /-- The layout of the caller's words and the buffers at `fp`. -/
-def flatL (f : String) (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E))
-    (fs : String → ℕ) (fp : ℕ) : Layout :=
+def flatL (f : FnId) (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E))
+    (fs : FnId → ℕ) (fp : ℕ) : Layout :=
   Lin ++ bufL (fp + fs f) sizes (own fp)
 
 namespace FlatFn

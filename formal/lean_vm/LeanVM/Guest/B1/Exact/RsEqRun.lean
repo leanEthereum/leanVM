@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Eq.RsEqRun
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«rs_eq_run»
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `rs_eq_run`, exact
@@ -77,18 +78,18 @@ theorem rs_callees_free : ∀ g ∈ Stmt.blockCallees (fn% «rs_eq_run»).body, 
   exact exactFreeG_of_callee (List.all_eq_true.mp hall g hg)
 
 /-- **`rs_eq_run` is exact on every valid tree.** -/
-theorem rs_exactOk : ExactOk "rs_eq_run" :=
+theorem rs_exactOk : ExactOk fn_idx% «rs_eq_run» :=
   .node find_rs_eq_run rs_pathExact fun g hg _ => .free (rs_callees_free g hg)
 
-theorem find_rsw : coreProgram.find? "ring_switch_weight" = some fn% «ring_switch_weight» :=
+theorem find_rsw : coreProgram.find? fn_idx% «ring_switch_weight» = some fn% «ring_switch_weight» :=
   coreProgram_find?_at (j := idx% «ring_switch_weight») rfl
 
 /-- **`ring_switch_weight` is exact on every valid tree**: its body has no computed hint, its callee is
 `rs_eq_run`. -/
-theorem rsw_exactOk : ExactOk "ring_switch_weight" := by
+theorem rsw_exactOk : ExactOk fn_idx% «ring_switch_weight» := by
   refine .node find_rsw (pathExact_of_sites (sites := []) (by decide +kernel) fun _ _ _ _ _ _ _ ha _ => absurd ha
     List.not_mem_nil) fun g hg _ => ?_
-  rw [show Stmt.blockCallees (fn% «ring_switch_weight»).body = ["rs_eq_run"] by decide +kernel,
+  rw [show Stmt.blockCallees (fn% «ring_switch_weight»).body = [fn_idx% «rs_eq_run»] by decide +kernel,
     List.mem_singleton] at hg
   rw [hg]; exact rs_exactOk
 

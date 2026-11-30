@@ -55,7 +55,7 @@ theorem evs_seq {o k : Out} {e : Ev} (h : e ∈ (o.seq k).evs) :
   · simp [Out.seq, Out.evs] at h
 
 theorem pick_evs {x : V} {args rets : List V} {e : Ev} :
-    ∀ (fs : List String) (j : ℕ), e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
+    ∀ (fs : List FnId) (j : ℕ), e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
   | [], _, h => by simp [pick, Out.evs] at h
   | f :: fs, j, h => by
     unfold pick at h

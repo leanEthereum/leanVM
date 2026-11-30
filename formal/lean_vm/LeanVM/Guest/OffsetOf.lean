@@ -1,0 +1,100 @@
+module
+
+public meta import Lean.Elab.Command
+
+/-!
+# The guest's blocks in offset form, read off the statement's
+
+`offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
+statement (`Statement/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
+the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1)`
+becomes `.set o k0 k1`, and so on, with the statement's own argument terms, so that
+`toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
+`Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
+Nothing here is trusted: a wrong block fails that check.
+-/
+
+public meta section
+
+namespace LeanVM.Guest.OffsetOf
+
+open Lean Elab Command
+
+/-- The arguments of `f` applied to `n` arguments, or an error. -/
+def argsOf (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
+  let e := e.consumeMData
+  unless e.isAppOfArity f n do throw s!"not an instruction of the guest's code: {e}"
+  return e.getAppArgs
+
+/-- `i` of an operand `a i`. -/
+def operand (e : Expr) : Except String Expr := return (← argsOf `LeanVM.Guest.Data.a 1 e)[0]!
+
+/-- The four operands of `![a m0, a m1, a m2, a m3]`. -/
+def operands4 (e : Expr) : Except String (Array Expr) := do
+  let mut e := e.consumeMData
+  let mut xs := #[]
+  while e.isAppOfArity `Matrix.vecCons 4 do
+    xs := xs.push (← operand e.appFn!.appArg!)
+    e := e.appArg!.consumeMData
+  unless e.isAppOfArity `Matrix.vecEmpty 1 && xs.size == 4 do
+    throw s!"not four operands: {e}"
+  return xs
+
+/-- The offset form of one instruction of the statement, `.xor (a i) (a j) (a l)` and so on: the
+operands' and limbs' terms. -/
+def toOffset (e : Expr) : Except String Expr := do
+  let e := e.consumeMData
+  let isa := `LeanVM.Semantics.LeanIsaInstruction
+  let off (c : Name) (xs : Array Expr) := mkAppN (mkConst (`LeanVM.Guest.OffsetInstruction ++ c)) xs
+  let .const n _ := e.getAppFn | throw s!"not an instruction of the guest's code: {e}"
+  if n == isa ++ `xor || n == isa ++ `mulNative || n == isa ++ `jump then
+    let c := if n == isa ++ `xor then `xor else if n == isa ++ `mulNative then `mul else `jump
+    return off c (← (← argsOf n 3 e).mapM operand)
+  if n == isa ++ `setConstant then
+    let xs ← argsOf n 2 e
+    let ks ← argsOf `LeanVM.Guest.Data.k 2 xs[1]!
+    return off `set #[← operand xs[0]!, ks[0]!, ks[1]!]
+  if n == isa ++ `deref then
+    let xs ← argsOf n 4 e
+    return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)
+  if n == isa ++ `keccak then
+    let xs ← argsOf n 8 e
+    return off `keccak ((← operands4 xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++ xs[5:8].toArray)
+  throw s!"not an instruction of the guest's code: {e}"
+
+/-- `e` with its leading `have`s substituted: a long list literal elaborates to nested `have`s of
+its segments. -/
+partial def unlet (e : Expr) : Expr := match e.consumeMData with
+  | .letE _ _ v b _ => unlet (b.instantiate1 v)
+  | e => e
+
+/-- The offset form of a block: a list literal of instruction terms. -/
+def blockOf (e : Expr) : Except String Expr := do
+  let ty := mkConst `LeanVM.Guest.OffsetInstruction
+  let mut xs := #[]
+  let mut e := unlet e
+  while e.isAppOfArity ``List.cons 3 do
+    xs := xs.push (← toOffset e.appFn!.appArg!)
+    e := unlet e.appArg!
+  unless e.isAppOfArity ``List.nil 1 do throw s!"not a list literal: {e}"
+  let nil := mkApp (mkConst ``List.nil [0]) ty
+  return xs.foldr (fun x l ↦ mkApp3 (mkConst ``List.cons [0]) ty x l) nil
+
+/-- `offset_blocks b₁ … bₙ`: the offset form of the statement's blocks `LeanVM.Guest.Data.bᵢ`. -/
+syntax (name := offsetBlocks) "offset_blocks " ident+ : command
+
+@[command_elab offsetBlocks] def elabOffsetBlocks : CommandElab := fun stx => do
+  let ty := mkApp (mkConst ``List [0]) (mkConst `LeanVM.Guest.OffsetInstruction)
+  for b in stx[1].getArgs do
+    let src := `LeanVM.Guest.Data ++ b.getId
+    let some (.defnInfo d) := (← getEnv).find? src
+      | throwError "offset_blocks: no definition {src} with its value (an `import all` is missing)"
+    match blockOf d.value with
+    | .error msg => throwError "offset_blocks: {src}: {msg}"
+    | .ok v =>
+      let name := (← getCurrNamespace) ++ b.getId
+      liftCoreM do
+        addDecl (.defnDecl (mkDefinitionValEx name [] ty v (.regular 1) .safe []))
+        compileDecls #[name]
+
+end LeanVM.Guest.OffsetOf

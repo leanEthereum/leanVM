@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«main_loop2»
 **`aggregate_claims`**: from the batching seed (`AGG_SEED_*`), the duplex sponge
 absorbs the children's count and every child's words, checks the proof of work on the hinted
 nonce, squeezes the challenge `λ`, and one sumcheck (`batch_sumcheck`) reduces the children's
-claims on the bytecode to the claim written at `defer_stmt`: `Node.batch` of the children whose
+claims on the bytecode to the claim written at `defer_stmt`: `batch` of the children whose
 words the memory holds (`ChildWordsAt`) returns that claim, for the hints `bc_sumcheck_msgs` (the
 nonce first) and `bc_star_hint` (`Aggregate.lean`'s `MeaningAggregateClaimsW`), given the grind's window tables at
 its last argument (`WinTabs`).
@@ -83,7 +83,7 @@ is read: a word whose `y` limb is nonzero gets the exponent of its low limb. -/
 @[irreducible] noncomputable def gLog (x : E) : ℕ := ((indexSearch 34 (x.limb 0)).map Fin.val).getD 0
 
 /-- The digest of two cells, their limbs its four words (`digestFromHalves`). -/
-def digestOfCells (a b : E) : Digest :=
+def digestOfCells (a b : E) : Digest256 :=
   #v[(a.limb 0).lane, (a.limb 1).lane, (b.limb 0).lane, (b.limb 1).lane]
 
 /-- The word at `p · g^k`, or `0`. -/
@@ -97,7 +97,7 @@ noncomputable def readCells (rd : Reader) (p : E) (n : ℕ) : List E := (List.ra
 abbrev bytecodeVars : ℕ := guest_const% BYTECODE_VARS
 
 /-- A deferred claim of its `24` cells: the point, then the value. -/
-def deferOfCells (cs : List E) : DeferredBytecodeClaim := ⟨cs.take bytecodeVars, cs.getD bytecodeVars 0⟩
+def deferOfCells (cs : List E) : BytecodeClaim := ⟨cs.take bytecodeVars, cs.getD bytecodeVars 0⟩
 
 /-- A proof's claim on the bytecode of its `24` cells (`defer_out`). -/
 def fixedOfCells (cs : List E) : BytecodeClaim := ⟨cs.take bytecodeVars, cs.getD bytecodeVars 0⟩
@@ -111,7 +111,7 @@ def ChildWordsAt (rd : Reader) (cpi cfresh ccarried : E) (c : ℕ) (cc : ChildCl
   cc.freshClaim.bytecodePoint.length = bytecodeVars ∧ cc.carriedClaim.bytecodePoint.length = bytecodeVars ∧
     LoadHolds rd cpi (2 * c) (digestHalves cc.publicInput).1 ∧
     LoadHolds rd cpi (2 * c + 1) (digestHalves cc.publicInput).2 ∧
-    ReadsAt rd (cfresh * gen ^ (24 * c)) (DeferredBytecodeClaim.cells cc.freshClaim) ∧
+    ReadsAt rd (cfresh * gen ^ (24 * c)) (BytecodeClaim.cells cc.freshClaim) ∧
     ReadsAt rd (ccarried * gen ^ (24 * c)) cc.carriedClaim.cells
 
 /-! ## What `main` asks of its callees with a witness -/
@@ -121,9 +121,9 @@ argument the child proof's claim on the bytecode (`23` coordinates, then the val
 deferring verifier accepts `π` for the public input under the seed. -/
 def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) : Prop :=
   ∃ pi0 pi1 s0 s1 gsq out, args = [pi0, pi1, s0, s1, gsq, out] ∧
-    ∃ (seed pi : Digest) (fresh : BytecodeClaim), (s0, s1) = digestHalves seed ∧
+    ∃ (seed pi : Digest256) (fresh : BytecodeClaim), (s0, s1) = digestHalves seed ∧
       (pi0, pi1) = digestHalves pi ∧ fresh.bytecodePoint.length = bytecodeVars ∧
-      ReadsAt rd out (DeferredBytecodeClaim.cells fresh) ∧ verifyDeferred bytecode seed pi fresh π = true
+      ReadsAt rd out (BytecodeClaim.cells fresh) ∧ verifyDeferred bytecode seed pi fresh π = true
 
 /-- **A run of `main_loop2` at `args`, its leanXMSS segment read as its meaning**: a valuation of
 its parameters at which its body without the segment holds (`l2Pre ++ l2Post`, `Sig.loop2_split`),
@@ -181,7 +181,7 @@ noncomputable def lsSlots (σ : Val) : ℕ := gLog (σ (.n (val% «main» "lean_
 
 /-- The DA digest of slot `k` of `da_digests`: its two cells at `g^(2k)` (child `c`'s at `k = c`,
 the node's own at `k = n_children`). -/
-noncomputable def daDigestAt (rd : Reader) (σ : Val) (k : ℕ) : Digest :=
+noncomputable def daDigestAt (rd : Reader) (σ : Val) (k : ℕ) : Digest256 :=
   digestOfCells (cellAt rd (σ (.n (val% «main» "da_digests"))) (2 * k)) (cellAt rd (σ (.n (val% «main» "da_digests"))) (2 * k + 1))
 
 /-- **A child's list's slots** in the region `[lo, lo + len)` of the coverage table, its marks in
@@ -219,7 +219,7 @@ noncomputable def decKid (rd : Reader) (σ : Val) (wV : List E → Proof) (c : �
     wV (subArgs rd σ c)⟩
 
 /-- **The seed**: the cells `fs_seed`. -/
-def decSeed (σ : Val) : Digest := digestOfCells (σ (.n (val% «main» "fs_seed[0]"))) (σ (.n (val% «main» "fs_seed[1]")))
+def decSeed (σ : Val) : Digest256 := digestOfCells (σ (.n (val% «main» "fs_seed[0]"))) (σ (.n (val% «main» "fs_seed[1]")))
 
 /-- **The statement**: the declared claims at the leanXMSS and leanSPHINCS tables, the DA digest
 at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`. -/
@@ -271,10 +271,10 @@ noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → LeanXmss.Sign
 
 /-! ## The functions, found -/
 
-theorem find_main : coreProgram.find? "main" = some fn% «main» :=
+theorem find_main : coreProgram.find? fn_idx% «main» = some fn% «main» :=
   coreProgram_find?_at (j := idx% «main») rfl
 
-theorem find_aggregate_claims : coreProgram.find? "aggregate_claims" = some fn% «aggregate_claims»
+theorem find_aggregate_claims : coreProgram.find? fn_idx% «aggregate_claims» = some fn% «aggregate_claims»
     :=
   coreProgram_find?_at (j := idx% «aggregate_claims») rfl
 

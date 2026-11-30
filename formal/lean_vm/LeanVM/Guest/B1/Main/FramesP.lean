@@ -24,7 +24,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 @[expose] public section
 
 /-- **A frame map**: a valuation for every call, by its callee and words. -/
-abbrev FrameMap : Type := String → List E → List E → Val
+abbrev FrameMap : Type := FnId → List E → List E → Val
 
 /-- **A call relation that unfolds at the frame map `V`**: a call holds only when the callee's
 body holds at the valuation `V f args rets`, its parameters the arguments, its calls in `C`. -/

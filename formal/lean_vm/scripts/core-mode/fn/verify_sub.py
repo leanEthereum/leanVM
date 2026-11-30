@@ -1,4 +1,5 @@
 """`verify_sub`'s rules: its exponent family (`CoreMode.Own.verify_sub.vsExp`, its soundness `vsExp_inst`)."""
+import fnrules
 from fnrules import val, lean_def
 
 CAPE = 2 ** 62
@@ -119,14 +120,14 @@ def count_parts(g, OPS):
         dict(mod='VsCountData', key=0,
              names=['/-- The core indices of `open_stacked__L{c}`, `c < %d`. -/\ndef osJ : List ℕ := %s\n'
                     % (A, lst(g.by[n] for n in osN)),
-                    '/-- `verify_sub`\'s statically bounded callees but its opening arm. -/\ndef vsStNames : List String := [%s]\n'
-                    % ', '.join('"%s"' % n for n in VS_ST),
+                    '/-- `verify_sub`\'s statically bounded callees but its opening arm. -/\ndef vsStNames : List FnId := %s\n'
+                    % fnrules.fn_ids(VS_ST),
                     '/-- Their core indices. -/\ndef vsStJ : List ℕ := %s\n' % lst(g.by[n] for n in VS_ST)],
              tables=[opdefl(OPS, 'kcOsT', '`open_stacked__L{c}`\'s instructions, by `c`.', lambda k: [C.stat(k, n) for n in osN]),
                      opdefl(OPS, 'kcVsStT', 'The instructions of `vsStNames`.', lambda k: [C.stat(k, n) for n in VS_ST])],
-             check=['  (List.range %d).all (fun c => kvOkB op (osJ.getD c 0) ("open_stacked__L" ++ B1.Whir.natStr c) &&\n'
+             check=['  (List.range %d).all (fun c => kvOkB op (osJ.getD c 0) (B1.openStackedName c) &&\n'
                     '    kvSBJ op (osJ.getD c 0) == (kcOsT op).getD c 0)' % A,
-                    '  (List.range %d).all (fun i => kvOkB op (vsStJ.getD i 0) (vsStNames.getD i "") &&\n'
+                    '  (List.range %d).all (fun i => kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&\n'
                     '    kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0)' % len(VS_ST)]),
         dict(mod='VsCountData', key=5, out=out,
              tables=[opdefl(OPS, 'vsCountT', '`verify_sub`\'s instructions at the arm `c`, its two ratio-bounded callees '

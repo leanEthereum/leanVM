@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesPops
 public import LeanVM.Guest.B1.Merkle.HintPath
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # A query's and a level's entries are the generator's
@@ -29,7 +30,7 @@ variable {σ : Val}
 /-! ## The walk -/
 
 /-- **An honest walk's entry is the generator's siblings below the cap**: its siblings the path's first `pd`, its leaf `q` of a depth-`D` tree. -/
-theorem WD.wpPops_eq (w : WD) {D : ℕ} {path : List Digest} (hs : w.sibs = path.take w.pd)
+theorem WD.wpPops_eq (w : WD) {D : ℕ} {path : List Digest256} (hs : w.sibs = path.take w.pd)
     (hl : w.pd ≤ path.length) :
     w.wpPops = [("merkle_children", ((Hints.climbSteps (2 ^ D + w.q) w.leaf path).1.take w.pd).flatMap
       Hints.stepSibling)] := by
@@ -57,13 +58,13 @@ def levelCapPushes (depth count : ℕ) (phase : List Opening) : List (String × 
   let climbs := phase.map fun o ↦
     (o, Hints.climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path)
   let capSteps := climbs.flatMap fun (_, steps, _) ↦ steps.drop pathDepth
-  let nodes := capSteps.foldl (fun (a : Array Digest) step ↦
+  let nodes := capSteps.foldl (fun (a : Array Digest256) step ↦
       (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
     (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 4 0))
-  let nodes := climbs.foldl (fun (a : Array Digest) (_, _, root) ↦ a.set! 1 root) nodes
+  let nodes := climbs.foldl (fun (a : Array Digest256) (_, _, root) ↦ a.set! 1 root) nodes
   let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
     (Array.replicate (2 ^ capDepth) 0)
-  [("merkle_caps", nodes.toList.flatMap Hints.digestCells), ("merkle_cap_active", active.toList)]
+  [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
 theorem levelHints_eq (first : Bool) (depth count : ℕ) (phase : List Opening) :
     Hints.levelHints first depth count phase = levelPushes first depth count phase ++ levelCapPushes depth count phase := by
