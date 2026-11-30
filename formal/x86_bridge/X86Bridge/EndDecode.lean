@@ -92,8 +92,19 @@ theorem openingsW_eq : Decode.openingsW = List.map (List.map pathOf) <$> opening
     rw [pathW_eq, loop_map0]
   rw [hstep, loop_map0]
 
-theorem proofW_eq : Decode.proofW = proofOf <$> proofW := by
-  simp only [Decode.proofW, proofW, itemsR_eq, openingsW_eq, map_bind, map_pure, bind_map_left]
+theorem map_failR {α β : Type} (f : α → β) : f <$> (failR : Rd α) = (failure : Decode.RdW β) := by
+  funext s
+  show StateT.run (f <$> failR) s = StateT.run failure s
+  rw [StateT.run_map, StateT.run_failure]
+  rfl
+
+theorem map_ite_rd {α β : Type} (f : α → β) (c : Prop) [Decidable c] (x y : Rd α) :
+    f <$> (if c then x else y) = if c then f <$> x else f <$> y := by
+  split <;> rfl
+
+theorem proofW_eq (v : Nat) : Decode.proofW v = proofOf <$> proofW v := by
+  simp only [Decode.proofW, proofW, itemsR_eq, openingsW_eq, map_bind, bind_map_left, map_ite_rd, map_pure,
+    map_failR]
   rfl
 
 theorem claimsFromBytesW_eq (bs : List UInt8) :
@@ -116,7 +127,7 @@ theorem claimsFromBytesW_eq (bs : List UInt8) :
   rw [map_bind]
   congr 1
 
-theorem childW_eq : Decode.childW = childOf <$> childW := by
+theorem childW_eq (v : Nat) : Decode.childW v = childOf <$> childW v := by
   unfold Decode.childW childW
   rw [map_bind]
   show (bytesR >>= _) = (bytesR >>= _)
@@ -134,7 +145,7 @@ theorem childW_eq : Decode.childW = childOf <$> childW := by
     simp only [Option.map_some, proofW_eq, map_bind, map_pure, bind_map_left]
     rfl
 
-theorem childrenW_eq : Decode.childrenW = List.map childOf <$> childrenW := by
+theorem childrenW_eq (v : Nat) : Decode.childrenW v = List.map childOf <$> childrenW v := by
   unfold Decode.childrenW childrenW
   rw [map_bind]
   show (lenR >>= _) = (lenR >>= _)
@@ -149,15 +160,15 @@ theorem signersW_eq (k : Nat) : Decode.signersW k = signersW k := by
   funext n
   exact loop_id _ n []
 
-theorem inputW_eq : Decode.inputW = inputOf <$> inputW := by
+theorem inputW_eq (v : Nat) : Decode.inputW v = inputOf <$> inputW v := by
   simp only [Decode.inputW, inputW, childrenW_eq, signersW_eq, map_bind, map_pure, bind_map_left]
   rfl
 
 /-- **`decode`'s model in `FvPModel` is the bridge's.** -/
-theorem decodeW_eq (input : List UInt8) : Decode.decodeW input = (decodeW input).map inputOf := by
+theorem decodeW_eq (v : Nat) (input : List UInt8) : Decode.decodeW v input = (decodeW v input).map inputOf := by
   unfold Decode.decodeW decodeW
   rw [inputW_eq, StateT.run_map]
-  cases inputW.run input with
+  cases (inputW v).run input with
   | none => rfl
   | some p =>
     obtain ⟨i, rest⟩ := p

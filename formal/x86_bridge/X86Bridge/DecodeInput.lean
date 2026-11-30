@@ -5,19 +5,15 @@ public import X86Bridge.DecodeRead
 /-!
 # `fv_entry::decode`: the Rust-shaped model is `formal/`'s `decodeInput`
 
-`decodeW` is `decode` (`crates/fv_entry/src/lib.rs`) step for step over the reader model (`X86Bridge.DecodeRead`):
-the inverse rate's byte, the children (each claims' bytes decoded by `AggregateClaims::from_bytes`, `claimsFromBytesW`,
-its `decode_claims` reading `count * 64` bytes at once under `checked_mul`; then the proof, `proofW`), the leanXMSS and
-the leanSPHINCS signers as raw arrays, and nothing left. Keys, messages, signatures and siblings stay bytes, words
-`BitVec 64`; `InputW.toInput` reads them as `formal/` does.
+`decodeW vars` is `decode(input, &guest)` (`crates/fv_entry/src/lib.rs`) step for step over the reader model
+(`X86Bridge.DecodeRead`), `vars` the guest's `bytecode_vars` (`stacked_bytecode().len().trailing_zeros()`): the
+inverse rate's byte, the children (each claims' bytes decoded by `AggregateClaims::from_bytes`, `claimsFromBytesW`,
+its `decode_claims` reading `count * 64` bytes at once under `checked_mul`; then the proof, `proofW vars`, refusing a
+point not `vars` long), the leanXMSS and the leanSPHINCS signers as raw arrays, and nothing left. Keys, messages,
+signatures and siblings stay bytes, words `BitVec 64`; `InputW.toInput` reads them as `formal/` does.
 
-**Where `formal/` differs from the Rust.** `formal/`'s `readProof` fails on a child whose deferred point is not `vars`
-long, so `decodeInput` answers `none` (`Error::Decode`, `-1`); the Rust's `Reader::proof` checks nothing
-(`AggregateProof::__from_parts`), and `__aggregate_with` refuses such a child as `InvalidChild` (`Error::Prove`, `-2`).
-`decodeInput_eq` states exactly that: `decodeInput` is the model's input where every child's point is `vars` long, and
-`none` otherwise, including where the model decodes. On an input with a child of another point length, the end
-statement's `fvProve` therefore says `-1` where the binary returns `-2`; with the check dropped from `readProof`
-(`aggregate` already refuses the child, `Node.lean`), `decodeInput` is `(decodeW input).map InputW.toInput`.
+`decodeInput_eq`: `formal/`'s `decodeInput vars` is `decodeW vars` read as `formal/`'s, on every input. Both refuse a
+child whose point is not `vars` long (`Error::Decode`), `formal/`'s `readProof` and the Rust's `Reader::proof` alike.
 -/
 
 @[expose] public section
@@ -52,12 +48,12 @@ def pathW : RdW PathW := do
 /-- The phases: a count, then each phase's paths, a count and the paths. -/
 def openingsW : RdW (List (List PathW)) := do loopW (do loopW pathW (← lenW) []) (← lenW) []
 
-/-- **`Reader::proof`**: the point, the stream, the phases. -/
-def proofW : RdW ProofW := do
+/-- **`Reader::proof`**: the point, the stream, the phases; `None` unless the point is `vars` long. -/
+def proofW (vars : ℕ) : RdW ProofW := do
   let point := (← itemsW 16).map scalarW
   let stream := (← itemsW 16).map scalarW
   let openings ← openingsW
-  return ⟨point, stream, openings⟩
+  if point.length = vars then return ⟨point, stream, openings⟩ else failure
 
 /-- Claims (`AggregateClaims`): the leanXMSS and leanSPHINCS key and message bytes, the DA root's bytes. -/
 structure ClaimsW where
@@ -97,12 +93,12 @@ structure InputW where
   sphincs : List (List UInt8 × List UInt8 × List UInt8)
 
 /-- A child: its claims' bytes decoded, then its proof. -/
-def childW : RdW (ClaimsW × ProofW) := do
+def childW (vars : ℕ) : RdW (ClaimsW × ProofW) := do
   let some claims := claimsFromBytesW (← bytesW) | failure
-  return (claims, ← proofW)
+  return (claims, ← proofW vars)
 
 /-- The children: a count, then each child. -/
-def childrenW : RdW (List (ClaimsW × ProofW)) := do loopW childW (← lenW) []
+def childrenW (vars : ℕ) : RdW (List (ClaimsW × ProofW)) := do loopW (childW vars) (← lenW) []
 
 /-- A signer: its 32-byte key, 32-byte message and `sigLen`-byte signature. -/
 def signerW (sigLen : ℕ) : RdW (List UInt8 × List UInt8 × List UInt8) := do
@@ -113,17 +109,17 @@ def signerW (sigLen : ℕ) : RdW (List UInt8 × List UInt8 × List UInt8) := do
 def signersW (sigLen : ℕ) : RdW (List (List UInt8 × List UInt8 × List UInt8)) := do
   loopW (signerW sigLen) (← lenW) []
 
-/-- The reads of `decode`. -/
-def inputW : RdW InputW := do
+/-- The reads of `decode`, children's points `vars` long. -/
+def inputW (vars : ℕ) : RdW InputW := do
   let logInvRate := ((← takeW 1).headD 0).toNat
-  let children ← childrenW
+  let children ← childrenW vars
   let xmss ← signersW 2404
   let sphincs ← signersW 7740
   return ⟨logInvRate, children, xmss, sphincs⟩
 
-/-- **`decode`**: the input, `None` where a read fails or bytes are left. -/
-def decodeW (input : List UInt8) : Option InputW :=
-  match inputW.run input with
+/-- **`decode`**: the input, `None` where a read fails, a child's point is not `vars` long, or bytes are left. -/
+def decodeW (vars : ℕ) (input : List UInt8) : Option InputW :=
+  match (inputW vars).run input with
   | some (decoded, []) => some decoded
   | _ => none
 
@@ -159,9 +155,6 @@ def toSphincs (s : List UInt8 × List UInt8 × List UInt8) : SphincsSigner :=
 /-- The input as `formal/`'s. -/
 def InputW.toInput (i : InputW) : Input :=
   ⟨i.logInvRate, i.children.map toChild, i.xmss.map toXmss, i.sphincs.map toSphincs⟩
-
-/-- A child's point is `vars` long. -/
-def pointOk (vars : ℕ) (c : ClaimsW × ProofW) : Bool := decide (c.2.point.length = vars)
 
 /-! ## `formal/`'s decoder, named by parts -/
 
@@ -254,10 +247,9 @@ theorem readOpenings_run (r : List UInt8) :
       (openingsW.run r).map fun p ↦ (p.1.map fun ph ↦ ph.map PathW.toOpening, p.2) :=
   readCounted_loop_map _ _ _ (readCounted_loop_map readPath pathW PathW.toOpening readPath_run) r
 
-/-- **A child's proof** is the model's, `formal/` refusing a point not `vars` long. -/
+/-- **A child's proof** is the model's, both refusing a point not `vars` long. -/
 theorem readProof_run (vars : ℕ) (r : List UInt8) :
-    (readProof vars).run r =
-      (proofW.run r).bind fun p ↦ if p.1.point.length = vars then some (p.1.toProof, p.2) else none := by
+    (readProof vars).run r = ((proofW vars).run r).map fun p ↦ (p.1.toProof, p.2) := by
   simp only [readProof, proofW, StateT.run_bind, readOpenings_run,
     readCounted_items 16 eOfBytes (fun b ↦ toE (scalarW b)) readScalar readScalar_run eOfBytes_eq]
   cases ((itemsW 16).run r) with
@@ -272,11 +264,9 @@ theorem readProof_run (vars : ℕ) (r : List UInt8) :
       | none => rfl
       | some u =>
         simp only [Option.map_some, Option.bind_some, List.length_map]
-        by_cases h : (p.1.map scalarW).length = vars
-        · rw [List.length_map] at h
-          simp [h, ProofW.toProof, List.map_map]
-        · rw [List.length_map] at h
-          simp [h]
+        by_cases h : p.1.length = vars
+        · simp [h, ProofW.toProof, List.map_map]
+        · simp [h]
 
 /-! ## The claims -/
 
@@ -358,10 +348,9 @@ theorem readU32_lt {r : List UInt8} {n : ℕ} {r' : List UInt8} (h : readU32.run
     exact this
   · simp [h1] at h
 
-/-- **A child** is the model's, `formal/` refusing a point not `vars` long. -/
+/-- **A child** is the model's. -/
 theorem childF_run (vars : ℕ) (r : List UInt8) :
-    (childF vars).run r =
-      (childW.run r).bind fun p ↦ if pointOk vars p.1 then some (toChild p.1, p.2) else none := by
+    (childF vars).run r = ((childW vars).run r).map fun p ↦ (toChild p.1, p.2) := by
   simp only [childF, childW, bytesW, readBytes, lenW_eq, takeW_eq, StateT.run_bind]
   cases h1 : readU32.run r with
   | none => rfl
@@ -373,30 +362,18 @@ theorem childF_run (vars : ℕ) (r : List UInt8) :
     · simp only [h2, ↓reduceIte, Option.bind_some]
       rw [fromBytes_eq _ (by simp; omega)]
       cases claimsFromBytesW (r1.take n) with
-      | none => simp only [Option.map_none, failure_run, Option.bind_none]
+      | none => simp only [Option.map_none, failure_run]
       | some cl =>
-        simp only [Option.map_some, StateT.run_bind, StateT.run_pure, readProof_run, Option.bind_eq_bind,
-          Option.bind_assoc]
-        cases proofW.run (r1.drop n) with
+        simp only [Option.map_some, StateT.run_bind, StateT.run_pure, readProof_run, Option.bind_eq_bind]
+        cases (proofW vars).run (r1.drop n) with
         | none => rfl
-        | some q =>
-          simp only [Option.bind_some, pointOk, decide_eq_true_eq]
-          split <;> simp_all [toChild]
+        | some q => simp [toChild]
     · simp [h2]
 
-theorem readMany_child (vars n : ℕ) (r : List UInt8) :
-    (LeanVM.FvEntry.readMany (childF vars) n []).run r =
-      ((loopW childW n []).run r).bind fun p ↦ if p.1.all (pointOk vars) then some (p.1.map toChild, p.2) else none :=
-  readMany_loop (childF vars) childW toChild (pointOk vars) (childF_run vars) n [] r rfl
-
-/-- **The children** are the model's, `formal/` refusing a point not `vars` long. -/
+/-- **The children** are the model's. -/
 theorem readChildren_run (vars : ℕ) (r : List UInt8) :
-    (readCounted (childF vars)).run r =
-      (childrenW.run r).bind fun p ↦ if p.1.all (pointOk vars) then some (p.1.map toChild, p.2) else none := by
-  simp only [readCounted, childrenW, lenW_eq, StateT.run_bind, Option.bind_eq_bind, Option.bind_assoc]
-  cases readU32.run r with
-  | none => rfl
-  | some p => exact readMany_child vars p.1 p.2
+    (readCounted (childF vars)).run r = ((childrenW vars).run r).map fun p ↦ (p.1.map toChild, p.2) :=
+  readCounted_loop_map (childF vars) (childW vars) toChild (childF_run vars) r
 
 theorem signer_run {S : Type} (sigLen : ℕ) (toS : List UInt8 × List UInt8 × List UInt8 → S) (fF : Read S)
     (hF : fF = (do return toS (← take 32, ← take 32, ← take sigLen))) (r : List UInt8) :
@@ -427,59 +404,41 @@ theorem readSphincs_run (r : List UInt8) :
 
 /-! ## The input -/
 
-/-- **`formal/`'s reads are `decode`'s**, `formal/` refusing a child whose point is not `vars` long. -/
+/-- **`formal/`'s reads are `decode`'s.** -/
 theorem inputF_run (vars : ℕ) (input : List UInt8) :
-    (inputF vars).run input =
-      (inputW.run input).bind fun p ↦
-        if p.1.children.all (pointOk vars) then some (p.1.toInput, p.2) else none := by
+    (inputF vars).run input = ((inputW vars).run input).map fun p ↦ (p.1.toInput, p.2) := by
   simp only [inputF, inputW, takeW_eq, StateT.run_bind, readChildren_run, readXmss_run, readSphincs_run,
-    Option.bind_eq_bind, Option.bind_assoc]
+    Option.bind_eq_bind]
   cases h0 : (take 1).run input with
   | none => rfl
   | some p =>
     obtain ⟨b, r1⟩ := p
     obtain ⟨x, rfl⟩ : ∃ x, b = [x] := List.length_eq_one_iff.mp (take_length h0)
     simp only [Option.bind_some]
-    cases childrenW.run r1 with
+    cases (childrenW vars).run r1 with
     | none => rfl
     | some q =>
       obtain ⟨cs, r2⟩ := q
-      simp only [Option.bind_some]
-      by_cases hc : cs.all (pointOk vars) = true
-      · simp only [hc, ↓reduceIte, Option.bind_some]
-        cases (signersW 2404).run r2 with
+      simp only [Option.map_some, Option.bind_some]
+      cases (signersW 2404).run r2 with
+      | none => rfl
+      | some u =>
+        simp only [Option.map_some, Option.bind_some]
+        cases (signersW 7740).run u.2 with
         | none => rfl
-        | some u =>
-          simp only [Option.map_some, Option.bind_some]
-          cases (signersW 7740).run u.2 with
-          | none => rfl
-          | some w =>
-            simp only [Option.map_some, Option.bind_some, StateT.run_pure, Option.pure_def, hc, ↓reduceIte,
-              InputW.toInput, leNat_eq]
-            simp [Nat.ofBytes]
-      · simp only [hc, Bool.false_eq_true, ↓reduceIte, Option.bind_none]
-        cases (signersW 2404).run r2 with
-        | none => rfl
-        | some u =>
-          simp only [Option.bind_some]
-          cases (signersW 7740).run u.2 with
-          | none => rfl
-          | some w => simp [hc]
+        | some w =>
+          simp only [Option.map_some, Option.bind_some, StateT.run_pure, Option.pure_def, InputW.toInput, leNat_eq]
+          simp [Nat.ofBytes]
 
-/-- **`decode` is `formal/`'s `decodeInput`** where every child's deferred point is `vars` long; `decodeInput` is
-`none` on an input with another point, where `decode` decodes. -/
+/-- **`decode` is `formal/`'s `decodeInput`**, on every input. -/
 theorem decodeInput_eq (vars : ℕ) (input : List UInt8) :
-    decodeInput vars input =
-      (decodeW input).bind fun i ↦ if i.children.all (pointOk vars) then some i.toInput else none := by
+    decodeInput vars input = (decodeW vars input).map InputW.toInput := by
   rw [decodeInput_eq_inputF, readAll, inputF_run, decodeW]
-  cases inputW.run input with
+  cases (inputW vars).run input with
   | none => rfl
   | some p =>
     obtain ⟨i, rest⟩ := p
-    simp only [Option.bind_some]
-    by_cases hc : i.children.all (pointOk vars) = true
-    · cases rest <;> simp [hc]
-    · cases rest <;> simp [hc]
+    cases rest <;> rfl
 
 end X86Bridge.Decode
 

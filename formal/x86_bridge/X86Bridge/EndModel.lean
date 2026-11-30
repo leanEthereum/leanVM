@@ -8,17 +8,18 @@ public import X86Bridge.DecodeGuest
 # `leanvm_fv_prove`'s model is `formal/`'s `fvProve`
 
 `FvPModel.fvModel` (`formal/x86`), the value `leanvm_fv_prove`'s contract states, decodes the guest
-(`compiledOf`), the input (`decodeW`), runs the node (`NodeAggModel.run` over the callees' models `Fns`) and encodes
-its result. `formal/`'s `fvProve` decodes the input (`decodeInput`), aggregates and proves (`formalOut`) and encodes
-(`fvProve_eq`). They agree, errors mapped by `errOf` (`fvModel_eq`), given:
+(`compiledOf`), the input (`decodeW (varsOf c)`, children's points `varsOf c` long), runs the node
+(`NodeAggModel.run` over the callees' models `Fns`) and encodes its result. `formal/`'s `fvProve` decodes the input
+(`decodeInput vars0`), aggregates and proves (`formalOut`) and encodes (`fvProve_eq`). They agree, errors mapped by
+`errOf` (`fvModel_eq`), on every input, given:
 
-* the guest: `compiledOf` of the canonical guest's bytes is some program `c`;
+* the guest: `compiledOf` of the canonical guest's bytes is some program `c`, with `varsOf c = vars0` (both are
+  discharged for the deployed guest in `EndGuest`);
 * the node (`NodeRel`): on every decoded input, the node's run on `c` and `formalOut` both fail or give a result
-  holding `formal/`'s claims and proof (`EndOut.OutRel`);
-* the input: `decodeInput` is the decoded input (`DecodeOk`), which holds where every child's point has the guest's
-  number of variables (`decodeOk_of_points`). On another input `decodeInput` answers `none` (`Error::Decode`) where
-  the binary refuses the child as `Error::Prove`: `formal/`'s `readProof` checks the point's length, the Rust's
-  `Reader::proof` does not (`X86Bridge.Decode.decodeInput_eq`).
+  holding `formal/`'s claims and proof (`EndOut.OutRel`).
+
+The decoders agree on every input (`X86Bridge.Decode.decodeInput_eq`, `EndDecode.decodeW_eq`): `formal/`'s
+`readProof` and the Rust's `Reader::proof` both refuse a point whose length is not the guest's number of variables.
 -/
 
 @[expose] public section
@@ -75,40 +76,28 @@ exactly where `formal/` does (`Error::Prove`), and otherwise holds `formal/`'s c
 the x86 model sees a signer's key and message as their concatenated bytes, `formal/` splits the key at 16 bytes, so
 over every `InputW` (one re-splitting a signer's bytes) no `F` would meet it. -/
 def NodeRel (F : Fns) (c : CompiledV) : Prop :=
-  ∀ (input : List UInt8) (i : InputW), decodeW input = some i →
+  ∀ (input : List UInt8) (i : InputW), decodeW (varsOf c) input = some i →
     match run F (guestOfC c) (nodeIn (progOf c) i), formalOut (inputOf i).toInput with
     | none, none => True
     | some o, some cp => OutRel o cp.1 cp.2
     | _, _ => False
 
-/-- `formal/`'s `decodeInput` is the binary's `decode` on `input`. -/
-def DecodeOk (input : List UInt8) : Prop :=
-  decodeInput vars0 input = (Decode.decodeW input).map Decode.InputW.toInput
-
-/-- **`DecodeOk` where every child's point has `vars0` coordinates.** -/
-theorem decodeOk_of_points {input : List UInt8}
-    (h : ∀ i, Decode.decodeW input = some i → i.children.all (Decode.pointOk vars0) = true) : DecodeOk input := by
-  unfold DecodeOk
-  rw [Decode.decodeInput_eq]
-  cases hd : Decode.decodeW input with
-  | none => rfl
-  | some i =>
-    rw [Option.bind_some, Option.map_some, ite_eq_left (h i hd)]
-
 /-! ## The model -/
 
-/-- **`leanvm_fv_prove`'s model is `formal/`'s `fvProve`** on the canonical guest's bytes, its errors mapped. -/
-theorem fvModel_eq {M : Ms} {c : CompiledV} (hG : compiledOf Decode.guestBytes = some c) (hN : NodeRel M.F c)
-    {input : List UInt8} (hD : DecodeOk input) (cap : Nat) :
+/-- **`leanvm_fv_prove`'s model is `formal/`'s `fvProve`** on the canonical guest's bytes, its errors mapped, on every
+input. -/
+theorem fvModel_eq {M : Ms} {c : CompiledV} (hG : compiledOf Decode.guestBytes = some c) (hV : varsOf c = vars0)
+    (hN : NodeRel M.F c) (input : List UInt8) (cap : Nat) :
     (fvModel M Decode.guestBytes input cap).mapError errOf = fvProve input cap := by
-  rw [fvProve_eq, hD, decodeW_eq]
+  rw [fvProve_eq, Decode.decodeInput_eq, decodeW_eq]
   unfold fvModel
   rw [hG]
   dsimp only
-  cases hdi : decodeW input with
+  rw [hV]
+  cases hdi : decodeW vars0 input with
   | none => rfl
   | some i =>
-    have h := hN input i hdi
+    have h := hN input i (by rw [hV]; exact hdi)
     revert h
     dsimp only [Option.map_some]
     cases run M.F (guestOfC c) (nodeIn (progOf c) i) <;> cases formalOut (inputOf i).toInput <;> intro h
@@ -118,10 +107,10 @@ theorem fvModel_eq {M : Ms} {c : CompiledV} (hG : compiledOf Decode.guestBytes =
     · exact encodeOutput_eq h cap
 
 /-- The model never answers `Error::Prove` where `fvProve` does not. -/
-theorem fvModel_ne_prove {M : Ms} {c : CompiledV} (hG : compiledOf Decode.guestBytes = some c) (hN : NodeRel M.F c)
-    {input : List UInt8} (hD : DecodeOk input) {cap : Nat} (hne : fvProve input cap ≠ .error .prove) :
-    fvModel M Decode.guestBytes input cap ≠ .error .prove := fun h => by
-  rw [← fvModel_eq hG hN hD cap, h] at hne
+theorem fvModel_ne_prove {M : Ms} {c : CompiledV} (hG : compiledOf Decode.guestBytes = some c)
+    (hV : varsOf c = vars0) (hN : NodeRel M.F c) {input : List UInt8} {cap : Nat}
+    (hne : fvProve input cap ≠ .error .prove) : fvModel M Decode.guestBytes input cap ≠ .error .prove := fun h => by
+  rw [← fvModel_eq hG hV hN input cap, h] at hne
   exact hne rfl
 
 end X86Bridge.EndModel

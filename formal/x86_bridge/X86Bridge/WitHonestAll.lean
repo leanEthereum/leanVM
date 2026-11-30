@@ -6,7 +6,8 @@ public import X86Bridge.WitHonestEq
 # The children's pushes, and the node's whole stream as `guestStreams`
 
 `children_eq`: `childrenPs` is `honestPushes`' per-child pushes (`childF` over the children zipped with their slots).
-`pushes_eq`: the node's push list is `honestPushes`. **`allHints_honest`**: `allHints` read as `E` is `guestStreams`.
+`pushes_eq`: the node's push list is `honestPushes`. **`allHints_honest`**: `allHints` read as `E` is `guestStreams`,
+under `Match` and the streams' hypotheses (its docstring: conditional, and not yet tied to `run` or the end theorem).
 -/
 
 @[expose] public section
@@ -95,9 +96,20 @@ theorem pushes_eq : headPs F I rx rs sigPs ++ childrenPs F I rx rs carried das v
 
 end
 
-/-- **The node's hint stream is `formal/`'s witness streams**: `allHints` read as `E` is `guestStreams` on the
-statement and the witness the x86 values match (`Match`), when the raw signers' streams are those of `sigPs`, each
-child's verification streams those of `vps`, and the batching's those of `bps`. -/
+/-- **The node's hint stream is `formal/`'s witness streams, conditionally**: `allHints` read as `E` is `guestStreams`
+on the statement and the witness the x86 values match (`Match`), when the raw signers' streams are those of `sigPs`
+(`hsig`), each child's verification streams those of `vps` (`hv`), and the batching's those of `bps` (`hb`).
+
+What ties it to the binary, and what is missing:
+* `allHints` restates how `NodeAggModel.run` builds the stream it hands to `F.prove` (`headHints`, `childHints`, then
+  `leaf_defer` or `hExt` of the batching's, then `da_pick`). That `run` uses `allHints` holds by inspection only: no
+  theorem states it.
+* `Match` is not built from `aggregate`'s statement and witness. Its fields `count` (`countLt_of`), `iv` (`iv_of`),
+  the region fields (`region_of`, under `PlanOk`), `defer` (`dcells_of`, under `DcellsPin`), `da` (`das_of`, under
+  `DaPin`) and `leaf` (`leaf_of`) have lemmas; `small`, `xLens`/`sLens`, `sigs`, `child`, `batch` and `pick` have
+  none (`daPick_of` needs `hnz`: no child root's DA digest is the zero digest, a Keccak non-preimage assumption).
+* `hv` and `hb` have no lemma; `hsig` has only the per-signer `sigX_of`/`sigS_of`, under `WitPin` and `hex`.
+* Neither `EndModel.NodeRel` nor the end theorems use it. -/
 theorem allHints_honest {F : Fns} {I : In} {rx rs : Region} {sigs : List (List Strm)}
     {sigPs : List (List (String × Entry))} {carried : List Defer} {das : List (List UInt8)}
     {verified : List (List Strm)} {vps : List (List (String × Entry))} {bh : List Strm} {bps : List (String × Entry)}
