@@ -42,8 +42,9 @@ theorem _root_.X86.Pilot.NewCall0Model.FB.keep {d d' : DataMem} {p : BitVec 64} 
 
 variable [XHost]
 
-/-- **A `free(p)` call** of a block fresh since the head, from a walk's leaf. -/
-theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") FreePre FreePost)
+/-- **A `free(p)` call** of a block fresh since the head, from a walk's leaf: `free`'s own frame (the block, the
+registry, the stack below the call). -/
+theorem fc_call' {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {st st1 : MachineState} (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)}
     (hl : xbLim lim = true)
     {p : BitVec 64} {n : Nat} (hFB : FB d0 st.data.dmem p n)
@@ -55,8 +56,8 @@ theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") Fr
     (hpc : Stop.Ok env k st1 (.call "free" ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
-      SameOutside st1.data.dmem st2.data.dmem
-        (fun q => InRange p n q ∨ q.toNat < (R m).toNat + 8 ∨ (R m).toNat + 3392 ≤ q.toNat) →
+      SameOutside st1.data.dmem st2.data.dmem (fun q => InRange p n q ∨ InRange base size q ∨
+        (Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 8) →
       (∀ q, ¬InRange p n q → (st1.data.dmem.get? q).isSome → (st2.data.dmem.get? q).isSome) →
       (∀ q, q ≠ p → live st2.data.dmem q = live st1.data.dmem q) →
       Eventually (stepX) Rr st2) :
@@ -152,10 +153,42 @@ theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") Fr
   refine cont st2 hpc2 hB2 hcs (hfr.mono fun q hq => ?_) hk2 hlv2
   rcases hq with h | h | h
   · exact .inl h
+  · exact .inr (.inl h)
+  · rw [inRange_iff (by omega), hwin] at h
+    exact .inr (.inr ⟨by omega, by omega⟩)
+
+/-- **A `free(p)` call** of a block fresh since the head, from a walk's leaf. -/
+theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") FreePre FreePost)
+    (hpre : Pre m) {st st1 : MachineState} (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)}
+    (hl : xbLim lim = true)
+    {p : BitVec 64} {n : Nat} (hFB : FB d0 st.data.dmem p n)
+    (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
+      (∃ p ∈ lim, (R m).toNat + p.2.1 ≤ q.toNat ∧ q.toNat < (R m).toNat + p.2.2) ∨ InRange p n q)
+    (hk1 : Kept st.data.dmem st1.data.dmem) (hdf1 : st1.data.df = st.data.df)
+    (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8)
+    (hrdi : reg st1.data .rdi = p)
+    (hpc : Stop.Ok env k st1 (.call "free" ret)) {Rr : MachineState → Prop}
+    (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
+      (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
+      SameOutside st1.data.dmem st2.data.dmem
+        (fun q => InRange p n q ∨ q.toNat < (R m).toNat + 8 ∨ (R m).toNat + 3392 ≤ q.toNat) →
+      (∀ q, ¬InRange p n q → (st1.data.dmem.get? q).isSome → (st2.data.dmem.get? q).isSome) →
+      (∀ q, q ≠ p → live st2.data.dmem q = live st1.data.dmem q) →
+      Eventually (stepX) Rr st2) :
+    Eventually (stepX) Rr st1 := by
+  obtain ⟨g0, -, g2, g3, g4, g5, g6⟩ := geo hpre
+  have hK : KS = 65536 := rfl
+  have kG := hpre.kG
+  unfold Apart at kG
+  have hbn := base_nw (self := ‹AllocModel›)
+  unfold NoWrap at hbn
+  refine fc_call' hfree hpre hB hl hFB hf1 hk1 hdf1 hsp1 hrdi hpc fun st2 hpc2 hB2 hcs hfr hs hlv =>
+    cont st2 hpc2 hB2 hcs (hfr.mono fun q hq => ?_) hs hlv
+  rcases hq with h | h | h
+  · exact .inl h
   · rw [inRange_iff hbn] at h
     exact .inr (by omega)
-  · rw [inRange_iff (by omega), hwin] at h
-    exact .inr (by omega)
+  · exact .inr (.inl (by omega))
 
 omit [XHost] in
 /-- A byte of a block fresh since the head: outside the frame. -/

@@ -101,64 +101,57 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       (have := h'.lt; exact nx (.p1678 t) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1678 t, st, h => Eventually.mono (hs.s1678 m hpre hc i d0 t st h0 h) fun _ h' => by
       have := h.lt
-      rcases h' with h' | h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1804 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      rcases h' with h' | h'
+      · exact nx .p1799 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · (have := h'.lt; exact nx (.p1684 t) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1684 t, st, h => Eventually.mono (hs.s1684 m hpre hc i d0 t st h0 h) fun _ h' => by
       have := h.lt
-      rcases h' with h' | h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1804 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      rcases h' with h' | h'
+      · exact nx .p1799 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · (have := h'.lt; exact nx (.p1694 t 0) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1694 t s, st, h => Eventually.mono (hs.s1694 m hpre hc i d0 (t, s) st h0 h) fun _ h' => by
       have := h.lt
       (have := h'.lt; exact nx (.p1697 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1697 t s, st, h => Eventually.mono (hs.s1697 m hpre hc i d0 (t, s) st h0 h) fun _ h' => by
       have := h.lt
-      rcases h' with h' | h' | h' | h' | h' | h'
-      · (have := h'.lt; exact nx (.p1694 t (s + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · (have := h'.lt; exact nx (.p1661 (t + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · exact nx .p1743 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · (have := h'.lt; exact nx (.p1731 t) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · (have := h'.lt; exact nx (.p1717 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+      rcases h' with h' | h'
       · (have := h'.lt; exact nx (.p1703 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+      · (have := h'.lt; exact nx (.p1705 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1703 t s, st, h => Eventually.mono (hs.s1703 m hpre hc i d0 (t, s) st h0 h) fun _ h' => by
       have := h.lt
-      rcases h' with h' | h' | h' | h' | h'
-      · (have := h'.lt; exact nx (.p1694 t (s + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · (have := h'.lt; exact nx (.p1661 (t + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · exact nx .p1743 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · (have := h'.lt; exact nx (.p1731 t) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+      (have := h'.lt; exact nx (.p1705 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+  | .p1705 t s, st, h => Eventually.mono (hs.s1705 m hpre hc i d0 (t, s) st h0 h) fun _ h' => by
+      have := h.lt
+      rcases h' with h' | h'
       · (have := h'.lt; exact nx (.p1717 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+      · (have := h'.lt; exact nx (.p1719 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1717 t s, st, h => Eventually.mono (hs.s1717 m hpre hc i d0 (t, s) st h0 h) fun _ h' => by
       have := h.lt
-      rcases h' with h' | h' | h' | h'
+      (have := h'.lt; exact nx (.p1719 t s) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+  | .p1719 t s, st, h => Eventually.mono (hs.s1719 m hpre hc i d0 (t, s) st h0 h) fun _ h' => by
+      have := h.lt
+      rcases h' with h' | h'
       · (have := h'.lt; exact nx (.p1694 t (s + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · (have := h'.lt; exact nx (.p1661 (t + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · exact nx .p1743 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · (have := h'.lt; exact nx (.p1731 t) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+      · (have := h'.lt; exact nx (.p1727 t) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
+  | .p1727 t, st, h => Eventually.mono (hs.s1727 m hpre hc i d0 t st h0 h) fun _ h' => by
+      have := h.lt
+      (have := h'.lt; exact nx (.p1731 t) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1731 t, st, h => Eventually.mono (hs.s1731 m hpre hc i d0 t st h0 h) fun _ h' => by
       have := h.lt
       rcases h' with h' | h'
       · (have := h'.lt; exact nx (.p1661 (t + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
       · exact nx .p1743 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1743, st, h => Eventually.mono (hs.s1743 m hpre hc i d0 () st h0 h) fun _ h' => by
-      rcases h' with h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      rcases h' with h' | h'
+      · exact nx .p1804 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1754 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1754, st, h => Eventually.mono (hs.s1754 m hpre hc i d0 () st h0 h) fun _ h' => by
-      rcases h' with h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      rcases h' with h' | h'
+      · exact nx .p1804 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1759 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1759, st, h => Eventually.mono (hs.s1759 m hpre hc i d0 () st h0 h) fun _ h' => by
-      rcases h' with h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      rcases h' with h' | h'
+      · exact nx .p1804 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1773 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1773, st, h => Eventually.mono (hs.s1773 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1788 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
@@ -481,12 +474,12 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       exact .inr h'
   | .p1798, st, h => Eventually.mono (hs.s1798 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+  | .p1799, st, h => Eventually.mono (hs.s1799 m hpre hc i d0 () st h0 h) fun _ h' => by
+      exact nx .p1804 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1804, st, h => Eventually.mono (hs.s1804 m hpre hc i d0 () st h0 h) fun _ h' => by
-      rcases h' with h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1809, st, h => Eventually.mono (hs.s1809 m hpre hc i d0 () st h0 h) fun _ h' => by
-      exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1615, st, h => Eventually.mono (hs.s1615 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1617, st, h => Eventually.mono (hs.s1617 m hpre hc i d0 () st h0 h) fun _ h' => by

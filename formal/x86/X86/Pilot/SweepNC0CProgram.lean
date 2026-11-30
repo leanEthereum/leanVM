@@ -11,6 +11,7 @@ public import X86.Pilot.NewCall0CSteps8
 public import X86.Pilot.NewCall0CSteps9
 public import X86.Pilot.NewCall0CSteps11
 public import X86.Pilot.NewCall0CSteps15
+public import X86.Pilot.NewCall0CSteps24
 
 /-!
 # `__aggregate_with`'s witness task in the program, its three arms by steps
@@ -60,16 +61,9 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1652 : NewCall0CComp.S1652 k
-  s1661 : NewCall0CComp.S1661 k
-  s1667 : NewCall0CComp.S1667 k
-  s1678 : NewCall0CComp.S1678 k
-  s1684 : NewCall0CComp.S1684 k
-  s1694 : NewCall0CComp.S1694 k
   s1697 : NewCall0CComp.S1697 k
-  s1703 : NewCall0CComp.S1703 k
-  s1717 : NewCall0CComp.S1717 k
-  s1731 : NewCall0CComp.S1731 k
+  s1705 : NewCall0CComp.S1705 k
+  s1719 : NewCall0CComp.S1719 k
   s1743 : NewCall0CComp.S1743 k
   s1754 : NewCall0CComp.S1754 k
   s1759 : NewCall0CComp.S1759 k
@@ -150,8 +144,6 @@ structure Rest (k : Nat) : Prop where
   s2021 : NewCall0CComp.S2021 k
   s2028 : NewCall0CComp.S2028 k
   s1798 : NewCall0CComp.S1798 k
-  s1804 : NewCall0CComp.S1804 k
-  s1809 : NewCall0CComp.S1809 k
 
 /-- **The child steps**: the proved ones in the program, the rest assumed. -/
 theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest X86.Code.F.New_call.offset) :
@@ -167,6 +159,10 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     (GrindCheck.grindCheck2Img h)
   have hss := Spec.at_entry (X86.Code.F.Skip_samples.placed h) X86.Code.F.Skip_samples.entry_at
     (SkipSamples.skipSamples2Img h)
+  have hsm := Spec.at_entry (X86.Code.F.Sample_2.placed h) X86.Code.F.Sample_2.entry_at
+    (SpongeSample.spongeSampleImg h)
+  have hrs := Spec.at_entry (X86.Code.F.Transcript_replay_sumcheck.placed h)
+    X86.Code.F.Transcript_replay_sumcheck.entry_at (ReplaySc.replaySumcheckRVImg h hlibc)
   exact {
     s42 := hr.s42, s87 := NewCall0CSteps1.s87 hp, s97 := NewCall0CSteps2.s97 hp hns,
     s102 := NewCall0CSteps4.s102 hp hlibc.mallocOk, s1193 := NewCall0CSteps6.s1193 hp hlibc.free,
@@ -174,9 +170,12 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     s1296 := NewCall0CSteps11.s1296 hp hsk, s1323 := NewCall0CSteps12.s1323 hp hgr,
     s1553 := NewCall0CSteps12.s1553 hp hss, s1560 := NewCall0CSteps12.s1560 hp hns,
     s1563 := NewCall0CSteps13.s1563 hp, s1572 := NewCall0CSteps14.s1572 hp hgr,
-    s1612 := NewCall0CSteps15.s1612 hp hss, s1649 := NewCall0CSteps15.s1649 hp hsk, s1652 := hr.s1652,
-    s1661 := hr.s1661, s1667 := hr.s1667, s1678 := hr.s1678,
-    s1684 := hr.s1684, s1694 := hr.s1694, s1697 := hr.s1697, s1703 := hr.s1703, s1717 := hr.s1717, s1731 := hr.s1731,
+    s1612 := NewCall0CSteps15.s1612 hp hss, s1649 := NewCall0CSteps15.s1649 hp hsk, s1652 := NewCall0CSteps16.s1652 hp,
+    s1661 := NewCall0CSteps17.s1661 hp hsm, s1667 := NewCall0CSteps18.s1667 hp hrs,
+    s1678 := NewCall0CSteps19.s1678 hp hsk, s1684 := NewCall0CSteps19.s1684 hp,
+    s1694 := NewCall0CSteps20.s1694 hp hsm, s1697 := hr.s1697,
+    s1703 := NewCall0CSteps22.s1703 hp, s1705 := hr.s1705, s1717 := NewCall0CSteps22.s1717 hp,
+    s1719 := hr.s1719, s1727 := NewCall0CSteps23.s1727 hp hlibc.free, s1731 := NewCall0CSteps24.s1731 hp hsk,
     s1743 := hr.s1743, s1754 := hr.s1754, s1759 := hr.s1759, s1773 := hr.s1773, s1788 := hr.s1788, s1820 := hr.s1820,
     s1825 := hr.s1825, s1833 := hr.s1833, s1840 := hr.s1840, s1846 := hr.s1846, s1852 := hr.s1852, s1854 := hr.s1854,
     s1858 := hr.s1858, s1869 := hr.s1869, s1897 := hr.s1897, s1911 := hr.s1911, s1923 := hr.s1923, s1946 := hr.s1946,
@@ -192,7 +191,8 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     s2665 := hr.s2665, s2691 := hr.s2691, s2696 := hr.s2696, s2700 := hr.s2700, s2714 := hr.s2714, s2719 := hr.s2719,
     s1969 := hr.s1969, s1974 := hr.s1974, s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997,
     s2002 := hr.s2002, s2006 := hr.s2006, s2011 := hr.s2011, s2018 := hr.s2018, s2021 := hr.s2021, s2028 := hr.s2028,
-    s1798 := hr.s1798, s1804 := hr.s1804, s1809 := hr.s1809,
+    s1798 := hr.s1798, s1799 := NewCall0CSteps21.s1799 hp hlibc.free,
+    s1804 := NewCall0CSteps21.s1804 hp hlibc.free, s1809 := NewCall0CSteps21.s1809 hp,
     s1615 := NewCall0CSteps9.s1615 hp hlibc.free, s1617 := NewCall0CSteps5.s1617 hp hlibc.free,
     s1620 := NewCall0CSteps5.s1620 hp }
 
