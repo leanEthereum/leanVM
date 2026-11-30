@@ -10,9 +10,9 @@ public meta import X86.Sym
 
 Region 0 is the frame from `FB - 32` (RSP at offset 32, `PairValuesDefs.FB`), 5664 bytes up to the pushes' aligned
 base; the pushes and the return address are a 56-byte region below the entry RSP (`S0`, `SX`). The cuts are the
-prologue's end (10), the round head (67), `Table`'s inner head (176), the tail (261) and the restore (299). The walk
-after chunk `kq`'s `transpose_bytes` (`w93 kq`) and after half `h`'s `map_sums` (`w135 h`) runs with the counter a
-literal, so the copy loop and the chunk and half tests fold.
+prologue's end (10), the round head (67), past a round's halves (139), `Table`'s inner head (176), the tail (261) and
+the restore (299). The walk after chunk `kq`'s `transpose_bytes` (`w93 kq`) runs with the counter a literal, so the
+copy loop and the chunk test fold; after a `map_sums` (`w135`) the half's flag stays symbolic.
 -/
 
 namespace X86.Pilot.PairValuesWalks
@@ -21,7 +21,7 @@ open X86.Sym X86.Code.F.Table_pair_values
 
 @[expose] public section
 
-def cuts : List Nat := [10, 36, 53, 67, 176, 245, 261, 299]
+def cuts : List Nat := [10, 36, 53, 67, 139, 176, 245, 261, 299]
 
 /-- The entry: the pushes and the return address. -/
 def S0 : SState := init [56] [(.rsp, .ptr 0 48)]
@@ -46,9 +46,10 @@ def S67 : SState := (init [5664] [(.rbx, .ptr 0 480), (.rsp, .ptr 0 32)]).withAl
 /-- Back from chunk `kq`'s `transpose_bytes`. -/
 def S93 (kq : Nat) : SState := (init [5664] [(.rbx, .ptr 0 480), (.rsp, .ptr 0 32), (.r13, .lit (1024 * kq)),
   (.r15, .ptr 0 (1544 + 16 * kq))]).withAlign 0 5
-/-- Back from half `h`'s `map_sums`. -/
-def S135 (h : Nat) : SState :=
-  (init [5664] [(.rbx, .ptr 0 480), (.rsp, .ptr 0 32), (.r15, .lit (1 - h))]).withAlign 0 5
+/-- Back from a `map_sums`: the half's flag left symbolic (`B135.flag`), the second half's test cut at 139. -/
+def S135 : SState := (init [5664] [(.rbx, .ptr 0 480), (.rsp, .ptr 0 32)]).withAlign 0 5
+/-- Past both halves: the next round or the tail. -/
+def S139 : SState := (init [5664] [(.rbx, .ptr 0 480), (.rsp, .ptr 0 32)]).withAlign 0 5
 /-- Back from `memset`. -/
 def S155 : SState := (init [5664] [(.rsp, .ptr 0 32)]).withAlign 0 5
 /-- `Table`'s inner head: the turn's table rows (`l` 25696 below R14 + R15, `h` 96 below). -/
@@ -80,8 +81,8 @@ sym_walk w93a := run code jumps cuts 93 (S93 0)
 sym_walk w93b := run code jumps cuts 93 (S93 1)
 sym_walk w93c := run code jumps cuts 93 (S93 2)
 sym_walk w93d := run code jumps cuts 93 (S93 3)
-sym_walk w135a := run code jumps cuts 135 (S135 0)
-sym_walk w135b := run code jumps cuts 135 (S135 1)
+sym_walk w135 := run code jumps cuts 135 S135
+sym_walk w139 := run code jumps cuts 139 S139
 sym_walk w155 := run code jumps cuts 155 S155
 sym_walk w176 := run code jumps cuts 176 S176
 sym_walk w200 := run code jumps cuts 200 S200
@@ -249,6 +250,123 @@ theorem w200_ok : (w200.S0.reg .rsp == some (.ptr 0 24) &&
     w200.S0.reg .rdi == some (.ptr 0 320) &&
     w200.S0.reg .rsi == some (.ptr 0 1536) && writesWithin w200.S0 [(0, 24, 32)] && w200.S0.regions == [5664]) = true :=
   by decide +kernel
+
+/-! ## A `Table` turn's stores and the loop control (`PairValuesTurn`) -/
+
+/-- The rows' word `x` of a turn: `l`'s spill (`PairValuesDefs.lOff`) plus `reduce`'s output at frame 288. -/
+def rowW (x : Nat) : Sym :=
+  .bin .xor .W64 (.load 0 (32 + [64, 80, 128, 144, 192, 208, 160, 176].getD (x / 2) 0 + 8 * (x % 2)) 8)
+    (.load 0 (320 + 8 * x) 8)
+
+/-- The turn's 16 row words in region 1. -/
+def rowsW (S : SState) : Bool := (List.range 16).all fun x => loadSym S.mem 1 (8 * x) 8 == rowW x
+
+theorem w203a_ok : (w203.S0.reg .rsp == some (.ptr 0 32) && w203.S0.reg .rbp == some (.reg .rbp) &&
+    ([Reg64.r13, .r14].all fun q => w203.S0.reg q == some (.reg q)) &&
+    w203.S0.reg .r12 == some (.ptr 0 1536) && w203.S0.reg .rbx == some (.ptr 0 448) &&
+    w203.S0.reg .r15 == some (.load 0 48 8) && w203.S0.reg .r10 == some (.load 0 88 8) &&
+    writesWithin w203.S0 [(1, 0, 128)] && w203.S0.regions == [5664, 128] && rowsW w203.S0 &&
+    ([32, 40, 56, 64, 72, 80, 88] : List Nat).all (fun o => loadSym w203.S0.mem 0 o 8 == .load 0 o 8)) = true := by
+  decide +kernel
+
+theorem w203b_ok : (w203.S1.reg .rsp == some (.ptr 0 32) && w203.S1.reg .rbp == some (.reg .rbp) &&
+    w203.S1.reg .r13 == some (.bin .add .W64 (.lit 25600) (.reg .r13)) &&
+    w203.S1.reg .r14 == some (.bin .add .W64 (.lit 51200) (.reg .r14)) &&
+    w203.S1.reg .r12 == some (.ptr 0 1536) && w203.S1.reg .rbx == some (.ptr 0 448) &&
+    w203.S1.reg .r15 == some (.lit 0) && w203.S1.reg .r10 == some (.load 0 88 8) &&
+    writesWithin w203.S1 [(0, 80, 88), (1, 0, 128)] && w203.S1.regions == [5664, 128] && rowsW w203.S1 &&
+    loadSym w203.S1.mem 0 80 8 == .bin .add .W64 (.load 0 80 8) (.lit 1) &&
+    ([32, 40, 56, 64, 72, 88] : List Nat).all (fun o => loadSym w203.S1.mem 0 o 8 == .load 0 o 8)) = true := by
+  decide +kernel
+
+theorem w203c_ok : (w203.S2.reg .rsp == some (.ptr 0 24) && w203.S2.reg .rbp == some (.reg .rbp) &&
+    w203.S2.reg .r14 == some (.load 0 40 8) && w203.S2.reg .rdi == some (.ptr 0 128) &&
+    w203.S2.reg .rsi == some (.load 0 56 8) && w203.S2.reg .rdx == some (.load 0 32 8) &&
+    w203.S2.reg .rcx == some (.bin .add .W64 (.load 0 32 8) (.lit 25600)) &&
+    w203.S2.reg .r8 == some (.bin .add .W64 (.lit 18446744073709550016) (.load 0 64 8)) &&
+    writesWithin w203.S2 [(0, 24, 32), (0, 1536, 1568), (1, 0, 128)] && w203.S2.regions == [5664, 128] &&
+    rowsW w203.S2) = true := by
+  decide +kernel
+
+theorem w203d_ok : (w203.S3.reg .rsp == some (.ptr 0 32) && w203.S3.reg .rbp == some (.reg .rbp) &&
+    w203.S3.reg .r14 == some (.load 0 40 8) &&
+    writesWithin w203.S3 [(0, 128, 160), (0, 1536, 1568), (1, 0, 128)] && w203.S3.regions == [5664, 128] &&
+    rowsW w203.S3 && (List.range 4).all (fun x => loadSym w203.S3.mem 0 (128 + 8 * x) 8 == .lit 0)) = true := by
+  decide +kernel
+
+/-! ## A written round (`PairValuesHead`, `PairValuesChunk`, `PairValuesHalf`) -/
+
+/-- Frame words a walk leaves. -/
+def keepF (S : SState) (os : List Nat) : Bool := os.all fun o => loadSym S.mem 0 o 8 == .load 0 o 8
+
+/-- Chunk 0's rows: the block (frame 128) plus `64 jj` positions of 64 bytes. -/
+def tbS : Sym := .bin .add .W64 (.load 0 160 8) (.bin .shl .W64 (.reg .r12) (.lit 6))
+
+theorem w67_ok : (w67.S0.reg .rsp == some (.ptr 0 24) && w67.S0.reg .rbp == some (.reg .rbp) &&
+    w67.S0.reg .r12 == some (.reg .r12) && w67.S0.reg .rbx == some (.ptr 0 480) &&
+    w67.S0.reg .rdi == some (.ptr 0 480) && w67.S0.reg .rsi == some tbS && w67.S0.reg .r13 == some (.lit 0) &&
+    w67.S0.reg .r14 == some tbS && w67.S0.reg .r15 == some (.ptr 0 1544) &&
+    writesWithin w67.S0 [(0, 24, 32), (0, 1536, 5632)] && w67.S0.regions == [5664] &&
+    keepF w67.S0 [32, 40, 48, 56, 64, 96, 160]) = true := by
+  decide +kernel
+
+/-- Chunk `kq`'s copy: `bytes[t]`'s words `2 kq`, `2 kq + 1` from column `t` of `transpose_bytes`' output, the
+`bytes` words before the chunk's kept, the 16 bytes past the output zeroed. -/
+def cpOk (S : SState) (kq : Nat) : Bool :=
+  writesWithin S ((0, 24, 32) :: (0, 96, 104) :: (0, 1504, 1520) :: (List.range 64).map fun t =>
+    (0, 1536 + 16 * kq + 64 * t, 1552 + 16 * kq + 64 * t)) && S.regions == [5664] &&
+  (List.range 128).all (fun x => loadSym S.mem 0 (1536 + 16 * kq + 64 * (x / 2) + 8 * (x % 2)) 8 ==
+    .load 0 (480 + 8 * x) 8) &&
+  (List.range 64).all (fun t => (List.range (2 * kq)).all fun w =>
+    loadSym S.mem 0 (1536 + 64 * t + 8 * w) 8 == .load 0 (1536 + 64 * t + 8 * w) 8)
+
+/-- Back from chunk `kq`'s `transpose_bytes` to chunk `kq + 1`'s. -/
+def tbOk (S : SState) (kq : Nat) : Bool :=
+  S.reg .rsp == some (.ptr 0 24) && S.reg .rbp == some (.reg .rbp) && S.reg .r12 == some (.reg .r12) &&
+  S.reg .r14 == some (.reg .r14) && S.reg .rbx == some (.ptr 0 480) && S.reg .rdi == some (.ptr 0 480) &&
+  S.reg .rsi == some (.bin .add .W64 (.reg .r14) (.lit (1024 * (kq + 1)))) &&
+  S.reg .r13 == some (.lit (1024 * (kq + 1))) && S.reg .r15 == some (.ptr 0 (1560 + 16 * kq)) &&
+  keepF S [32, 40, 48, 56, 64, 96, 160] && cpOk S kq
+
+theorem w93a_ok : tbOk w93a.S0 0 = true := by decide +kernel
+theorem w93b_ok : tbOk w93b.S0 1 = true := by decide +kernel
+theorem w93c_ok : tbOk w93c.S0 2 = true := by decide +kernel
+
+/-- `map_sums`' output for half `h`: the rows (frame 0) plus `16 (64 jj + 1600 h)`. -/
+def msS (h : Nat) : Sym :=
+  .bin .add .W64 (.load 0 32 8) (.bin .shl .W64 (if h = 0 then .reg .r12 else .bin .add .W64 (.reg .r12) (.lit 1600))
+    (.lit 4))
+
+theorem w93d_ok : (w93d.S2.reg .rsp == some (.ptr 0 24) && w93d.S2.reg .rbp == some (.reg .rbp) &&
+    w93d.S2.reg .r12 == some (.reg .r12) && w93d.S2.reg .rbx == some (.ptr 0 480) &&
+    w93d.S2.reg .rdi == some (.load 0 48 8) && w93d.S2.reg .rsi == some (.lit 32) &&
+    w93d.S2.reg .rdx == some (.ptr 0 1536) && w93d.S2.reg .rcx == some (.lit 512) &&
+    w93d.S2.reg .r8 == some (.lit 8) && w93d.S2.reg .r9 == some (msS 0) && w93d.S2.reg .r13 == some (.load 0 64 8) &&
+    w93d.S2.reg .r14 == some (.bin .add .W64 (.reg .r12) (.lit 64)) &&
+    w93d.S2.reg .r15 == some (.bin .merge .W8 (.ptr 0 1608) (.lit 1)) &&
+    keepF w93d.S2 [32, 40, 48, 56, 64, 160] &&
+    loadSym w93d.S2.mem 0 96 8 == .bin .sub .W64 (.load 0 96 8) (.lit 1) && cpOk w93d.S2 3) = true := by
+  decide +kernel
+
+theorem w135_ok : (w135.S2.reg .rsp == some (.ptr 0 24) &&
+    ([Reg64.rbp, .r12, .r13, .r14].all fun q => w135.S2.reg q == some (.reg q)) &&
+    w135.S2.reg .rbx == some (.ptr 0 480) && w135.S2.reg .rdi == some (.load 0 48 8) &&
+    w135.S2.reg .rsi == some (.lit 32) && w135.S2.reg .rdx == some (.ptr 0 3584) &&
+    w135.S2.reg .rcx == some (.lit 256) && w135.S2.reg .r8 == some (.lit 8) && w135.S2.reg .r9 == some (msS 1) &&
+    w135.S2.reg .r15 == some (.lit 0) && writesWithin w135.S2 [(0, 24, 32)] && w135.S2.regions == [5664] &&
+    w135.S3.reg .rsp == some (.ptr 0 32) && w135.S3.reg .rbx == some (.ptr 0 480) &&
+    ([Reg64.rbp, .r12, .r13, .r14].all fun q => w135.S3.reg q == some (.reg q)) && w135.S3.mem == []) = true := by
+  decide +kernel
+
+theorem w139_ok : (w139.S0.reg .rsp == some (.ptr 0 32) && w139.S0.reg .rbp == some (.reg .rbp) &&
+    w139.S0.reg .rbx == some (.ptr 0 480) && w139.S0.reg .r12 == some (.reg .r14) && w139.S0.mem == [] &&
+    w139.S1.reg .rsp == some (.ptr 0 24) && w139.S1.reg .rbp == some (.reg .rbp) &&
+    w139.S1.reg .rdi == some (.ptr 0 128) && w139.S1.reg .rsi == some (.load 0 56 8) &&
+    w139.S1.reg .rdx == some (.load 0 32 8) && w139.S1.reg .rcx == some (.bin .add .W64 (.load 0 32 8) (.lit 25600)) &&
+    w139.S1.reg .r8 == some (.bin .add .W64 (.lit 18446744073709550016) (.reg .r13)) &&
+    w139.S1.reg .r14 == some (.load 0 40 8) && writesWithin w139.S1 [(0, 24, 32)] &&
+    w139.S1.regions == [5664]) = true := by
+  decide +kernel
 
 end
 

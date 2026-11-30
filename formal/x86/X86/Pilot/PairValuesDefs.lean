@@ -77,12 +77,24 @@ structure Base (m : MachineData) (st : MachineState) : Prop where
   c0 : fwd m st.data.dmem 0 = rowsP m
   c32 : fwd m st.data.dmem 32 = m.regs.get64 .r9
 
+/-- What the tail keeps: `Base` but the frame's words 0 and 32 (`Summand::pair`'s contract lets it write the 32
+bytes above its return address). -/
+structure TBase (m : MachineData) (st : MachineState) : Prop where
+  rsp : rspOf st.data = FB m
+  fix : Fix m st
+  frame : SameOutside m.dmem st.data.dmem (Wr m)
+
+omit [XHost] in
+theorem Base.tl {m : MachineData} {st : MachineState} (h : Base m st) : TBase m st := ⟨h.rsp, h.fix, h.frame⟩
+
+instance {m : MachineData} {st : MachineState} : Coe (Base m st) (TBase m st) := ⟨Base.tl⟩
+
 /-! ## The cuts -/
 
 /-- **The tail** (261): R14 the result, the values at frame 96, the rows written. -/
 structure C261 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 261)
-  base : Base m st
+  base : TBase m st
   r14 : st.data.regs.get64 .r14 = outP m
   vals : ∀ j < 2, ∀ c < 2, fwd m st.data.dmem (96 + 16 * j + 8 * c) = V m st.data.dmem j c
   rows : RowsOk m st.data.dmem
