@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.NodeAggModel
+public import X86.Pilot.IsaFromDefs
 
 /-!
 # `leanvm_fv_prove`: the model
@@ -11,7 +12,8 @@ public import X86.Pilot.NodeAggModel
 - the guest: `isa::Program::from_bytes` (`crates/isa/src/bytes.rs`): three words (`main_frame`, the instruction count
   `n`, the hint count), `n` instruction records of twelve words (`opR`), each hint's record of eleven words, its pc
   first, with an `AllocArm`'s sizes or a name after it (`hintsR`), nothing left, `n` a power of two at most `2^30`
-  (`compiledOf`); then `Program::from` (`Ms.prog`, the model of an unproved callee, pinned by its contract);
+  (`compiledOf`); then `Program::from` (`progOf`: the stacked bytecode's length `16 n` and its Fiat-Shamir IV, the
+  words of `IsaFrom.encode` over `g_pow`'s tables `G_LOW` and `G_HIGH`);
 - the input: `decode` over `Reader` (`decodeR`), as `formal/x86_bridge`'s `X86Bridge.Decode.decodeW` states it, word
   for word (each definition here is the bridge's of the same shape);
 - the node: `__aggregate_with` (`NodeAggModel.run` over `Ms.F`) on the input `nodeIn` builds;
@@ -174,6 +176,51 @@ IV's 32 bytes. -/
 structure ProgV where
   nTable : Nat
   iv : List UInt8
+
+/-! ## `Program::from` -/
+
+/-- Word `i` of a table's little-endian bytes. -/
+def tw (t : ByteArray) (i : Nat) : BitVec 64 := BitVec.ofNat 64 (Nat.ofBytes ((t.data.toList.drop (8 * i)).take 8))
+
+/-- `g_pow(e)` (`isa::program::g_pow`): `G_LOW[e]`, or `G_LOW[e & 0xFFFF] * G_HIGH[e >> 16]` in `K`. -/
+def gpI (e : Nat) : BitVec 64 :=
+  if e / 65536 = 0 then tw X86.Tables.gLow e
+  else XmulXAt.mulF64 (tw X86.Tables.gLow (e % 65536)) (tw X86.Tables.gHigh (e / 65536))
+
+/-- The `Op` an instruction's words decode to (`op`; the `SET` immediate's limbs two words each). -/
+def opOfW (w : List Nat) : IsaFrom.Op :=
+  let g := fun i => w.getD i 0
+  match g 0 with
+  | 0 => .xor (g 1) (g 2) (g 3)
+  | 1 => .mul (g 1) (g 2) (g 3)
+  | 2 => .set (g 1) (BitVec.ofNat 64 (g 2 + 2 ^ 32 * g 3)) (BitVec.ofNat 64 (g 4 + 2 ^ 32 * g 5))
+  | 3 => .deref (g 1) (g 2) (g 3) (match g 4 with
+    | 0 => .cell
+    | 1 => .pc
+    | _ => .fp)
+  | 4 => .jump (g 1) (g 2) (g 3)
+  | _ => .keccak (g 1) (g 2) (g 3) (g 4) (g 5) (g 6) (g 7) (g 8) (g 9 = 1) (g 10 = 1) (match g 11 with
+    | 0 => .one
+    | 1 => .two
+    | _ => .all)
+
+/-- `stacked[i]`: slot `i / n` of instruction `i % n`, its tuple (`encode`) from slot 3 to 15, else zero. -/
+def stvM (ops : List (List Nat)) (i : Nat) : BitVec 64 :=
+  if 3 ≤ i / ops.length ∧ i / ops.length < 16 then
+    (IsaFrom.encode gpI (opOfW (ops.getD (i % ops.length) []))).getD (i / ops.length - 3) 0
+  else 0
+
+/-- The stacked bytecode, `16 n` words. -/
+def stackedM (ops : List (List Nat)) : List (BitVec 64) := (List.range (16 * ops.length)).map (stvM ops)
+
+/-- A state's first four lanes' bytes. -/
+def ivBytes (s : X86.Model.Keccak.KeccakState) : List UInt8 :=
+  (List.range 4).flatMap fun j => ByteVecKit.le8 (X86.Model.Keccak.lane s j).toBitVec
+
+/-- **`Program::from`**: the stacked bytecode's length and `fiat_shamir_iv`, Keccak-256 of `TAG` and the words'
+little-endian bytes. -/
+def progOf (c : CompiledV) : ProgV :=
+  ⟨16 * c.ops.length, ivBytes (HasherModel.keccak256L (IsaFrom.tagB ++ (stackedM c.ops).flatMap ByteVecKit.le8))⟩
 
 /-! ## The input (`decode`) -/
 
@@ -344,10 +391,9 @@ def encodeOutput (c p : List UInt8) (cap : Nat) : Except Err (List UInt8) :=
   else if 2 ^ 32 ≤ c.length then .error .outputTooSmall
   else .ok (ToBytes.u32le c.length ++ c ++ p)
 
-/-- The models of the unproved callees the function's value depends on: the node's (`Fns`) and `Program::from`'s. -/
+/-- The models of the unproved callees the function's value depends on: the node's (`Fns`). -/
 structure Ms where
   F : Fns
-  prog : CompiledV → ProgV
 
 /-- **`prove`**: the bytes written, or the error. -/
 def fvModel (M : Ms) (guest input : List UInt8) (cap : Nat) : Except Err (List UInt8) :=
@@ -357,7 +403,7 @@ def fvModel (M : Ms) (guest input : List UInt8) (cap : Nat) : Except Err (List U
     match decodeW input with
     | none => .error .decode
     | some i =>
-      match run M.F (nodeIn (M.prog c) i) with
+      match run M.F (nodeIn (progOf c) i) with
       | none => .error .prove
       | some o => encodeOutput (claimsBytes o) (proofBytesO o) cap
 

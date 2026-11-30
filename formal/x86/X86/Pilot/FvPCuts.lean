@@ -125,42 +125,42 @@ variable (M : Ms)
 
 /-- The guest decoded, the program at 6152. -/
 def IProg (m d : MachineData) : Prop :=
-  ∃ c, compiledOf (guestOf m) = some c ∧ ProgAt d.dmem (fa m 6152) (M.prog c)
+  ∃ c, compiledOf (guestOf m) = some c ∧ ProgAt d.dmem (fa m 6152) (progOf c)
 
 /-- **At 556**: the program; the input's pointer and length at 48 and 88, the output's at 256 and 264. -/
 def IDec (m d : MachineData) : Prop :=
-  IProg M m d ∧ WordsAt d.dmem (G m) [(48, iP m), (88, reg m .rcx), (256, oP m), (264, reg m .r9)]
+  IProg m d ∧ WordsAt d.dmem (G m) [(48, iP m), (88, reg m .rcx), (256, oP m), (264, reg m .r9)]
 
 /-- **At 584**: children `< i` read and in the vector at 120, more to read. -/
 def IChild (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
-  IProg M m d ∧ i < nCh m ∧ Got (chPre i) m fun r _ => VecOf ChildAt 160 d.dmem (fa m 120) r.2
+  IProg m d ∧ i < nCh m ∧ Got (chPre i) m fun r _ => VecOf ChildAt 160 d.dmem (fa m 120) r.2
 
 /-- **At 1133**: the children read, leanXMSS signers `< j` in the vector at 144, more to read. -/
 def IX (m : MachineData) (j : Nat) (d : MachineData) : Prop :=
-  IProg M m d ∧ j < nX m ∧ Got (xPre j) m fun r _ =>
+  IProg m d ∧ j < nX m ∧ Got (xPre j) m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.1 ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.2.2
 
 /-- **At 1262**: the leanXMSS signers read. -/
 def IS0 (m d : MachineData) : Prop :=
-  IProg M m d ∧ Got s0Pre m fun r _ =>
+  IProg m d ∧ Got s0Pre m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.1 ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.2
 
 /-- **At 1279**: leanSPHINCS signers `< j` in the vector at 168, more to read. -/
 def ISp (m : MachineData) (j : Nat) (d : MachineData) : Prop :=
-  IProg M m d ∧ j < nS m ∧ Got (sPre j) m fun r _ =>
+  IProg m d ∧ j < nS m ∧ Got (sPre j) m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.1 ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.2.1 ∧
       VecOf SignerAt 7804 d.dmem (fa m 168) r.2.2.2
 
 /-- **At 1480**: every read done; the trailing bytes' check next. -/
 def IEnd (m d : MachineData) : Prop :=
-  IProg M m d ∧ Got inputW m fun r _ =>
+  IProg m d ∧ Got inputW m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.children ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.xmss ∧
       VecOf SignerAt 7804 d.dmem (fa m 168) r.sphincs
 
 /-- **At 1513**: the node's result at 11792. -/
 def INR (m d : MachineData) : Prop :=
   ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
-    run M.F (nodeIn (M.prog c) i) = some o ∧ NodeAggDefs.OutAt d.dmem (fa m 11792) o
+    run M.F (nodeIn (progOf c) i) = some o ∧ NodeAggDefs.OutAt d.dmem (fa m 11792) o
 
 /-- **At 1102**: the answer is the error `e`, its index in RAX. -/
 def IErr (m : MachineData) (e : Err) (d : MachineData) : Prop :=

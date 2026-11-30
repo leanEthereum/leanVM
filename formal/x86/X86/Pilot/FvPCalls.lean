@@ -14,6 +14,7 @@ public import X86.Code.F.Scheme_path_range
 public import X86.Code.F.To_bytes
 public import X86.Code.F.To_bytes_2
 public import X86.Code.F.Node_aggregate_with
+public import X86.Code.F.From
 
 /-!
 # `leanvm_fv_prove`'s callees
@@ -23,7 +24,7 @@ labels: `Reader::fill`, `Reader::string`, `LayerSignature::read`, `path_range`, 
 `reserve`, `__rust_alloc`, the drops (`AggregateClaims`, `AggregateProof`, `Program`, the children's vector, the
 hints', the Merkle paths'), `memcpy`, libc's `malloc` and `free`; `__aggregate_with` over the node's models `M.F`
 (`Kn` bytes of stack, `Kc` for its callees); `AggregateProof::to_bytes` (in progress elsewhere, `ToBytes`'s committed
-contract). `Program::from` has no contract yet: it enters with the guest's step.
+contract); `Program::from` (`IsaFrom`'s contract).
 -/
 
 namespace X86.Pilot.FvPCalls
@@ -63,6 +64,7 @@ structure Calls [XHost] [AllocModel] (M : Ms) (Kn Kc : Nat) : Prop where
   node : Spec (Labels.label X86.Code.F.Node_aggregate_with.sym) (NodeAggDefs.Pre Kn Kc M.F) (NodeAggDefs.Post Kn M.F)
   tb2 : Spec (Labels.label X86.Code.F.To_bytes_2.sym) ToBytes2.Pre ToBytes2.Post
   tb : Spec (Labels.label X86.Code.F.To_bytes.sym) ToBytes.Pre ToBytes.Post
+  isa : Spec (Labels.label X86.Code.F.From.sym) IsaFrom.Pre IsaFrom.Post
   mc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post
   mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
   fr : Spec (Labels.label "free") FreePre FreePost
