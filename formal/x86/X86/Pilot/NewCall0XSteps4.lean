@@ -31,7 +31,7 @@ variable [AllocModel] [XHost]
 
 /-- **After a chain value's push** (1530 to 1524, 1482 or the store). -/
 theorem s1530 {k : Nat} (hp : Placed code k) : S1530 k := by
-  intro m hpre _ i d0 ⟨l, c⟩ st hX
+  intro m hpre _ i d0 ⟨l, c⟩ st _ hX
   obtain ⟨-, -, -, -, -, g5, -⟩ := geo hpre
   obtain ⟨hmR, -⟩ := mapR hpre hX.xh.xb.cf.kept
   let E := Env.ofMachine st.data [(R m, 3392)] (fun _ => 0) 0

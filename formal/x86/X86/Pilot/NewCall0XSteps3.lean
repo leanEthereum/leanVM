@@ -33,7 +33,7 @@ variable [AllocModel] [XHost]
 
 /-- **To the path's head** (1344 to 1367 at level 1). -/
 theorem s1344 {k : Nat} (hp : Placed code k) : S1344 k := by
-  intro m hpre _ i d0 _ st hX
+  intro m hpre _ i d0 _ st _ hX
   obtain ⟨-, -, -, -, -, g5, -⟩ := geo hpre
   obtain ⟨hmR, -⟩ := mapR hpre hX.xh.xb.cf.kept
   let E := Env.ofMachine st.data [(R m, 3392)] (fun _ => 0) (Host.addrOf (k + 1180)).toBitVec

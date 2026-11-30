@@ -40,7 +40,7 @@ variable [XHost]
 
 /-- **To the chain values' loop** (1522 to 1524). -/
 theorem s1522 {k : Nat} (hp : Placed code k) : S1522 k := by
-  intro m hpre _ i d0 l st hX
+  intro m hpre _ i d0 l st _ hX
   obtain ⟨-, -, -, -, -, g5, -⟩ := geo hpre
   let E := Env.ofMachine st.data [(R m, 3392)] (fun _ => 0) 0
   have hwf : E.WF := env0 hpre hX.xh.xb.cf.kept 0
@@ -65,7 +65,7 @@ theorem s1522 {k : Nat} (hp : Placed code k) : S1522 k := by
 
 /-- **The error's store** (1184 to 1628). -/
 theorem s1184 {k : Nat} (hp : Placed code k) : S1184 k := by
-  intro m hpre _ i d0 _ st hX
+  intro m hpre _ i d0 _ st _ hX
   obtain ⟨-, -, -, -, -, g5, -⟩ := geo hpre
   let E := Env.ofMachine st.data [(R m, 3392)] (fun _ => 0) 0
   have hwf : E.WF := env0 hpre hX.xb.cf.kept 0

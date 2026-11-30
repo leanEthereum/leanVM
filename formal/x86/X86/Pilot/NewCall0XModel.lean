@@ -210,10 +210,18 @@ def BLg (BLc BLs : SlotB) : SlotB := fun m i d ws =>
 
 end
 
+/-- The stream names' labels (`.Lanon...15` to `20`: `lx_index`, `lx_windows`, `randomizer`, `lx_digits`,
+`chain_starts`, `lx_path`). -/
+def anonL : Nat → Label
+  | 15 => ".Lanon.d09385c813c708e36c6709a273464e33.15" | 16 => ".Lanon.d09385c813c708e36c6709a273464e33.16"
+  | 17 => ".Lanon.d09385c813c708e36c6709a273464e33.17" | 18 => ".Lanon.d09385c813c708e36c6709a273464e33.18"
+  | 19 => ".Lanon.d09385c813c708e36c6709a273464e33.19" | _ => ".Lanon.d09385c813c708e36c6709a273464e33.20"
+
 variable [XHost]
 
 /-- **What a leanXMSS slot needs of the inputs**: for each, its raw-order entry and its tuple in range, the tuple
-data memory, not wrapping, apart from the stack window, the outputs and the registry. -/
+data memory, not wrapping, apart from the stack window, the outputs and the registry; the loaded image apart from
+the outputs, the registry and the stack window; the stream names' labels below `2 ^ 32` (`movl` immediates). -/
 structure PX (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   roM : Mapped m.dmem (roX m) 24 ∧ NoWrap (roX m) 24
@@ -225,6 +233,8 @@ structure PX (m : MachineData) : Prop where
   tM : ∀ i, nC m ≤ i → i < nC m + nX m → Mapped m.dmem (xT m i) 2468 ∧ NoWrap (xT m i) 2468 ∧
     Apart (xT m i) 2468 (Z m) (stack + KS + 8) ∧ Apart (xT m i) 2468 base size ∧
     Apart (xT m i) 2468 (outE m (sOf m)) (48 * (eOf m - sOf m))
+  imgA : ImgApart [(outE m (sOf m), 48 * (eOf m - sOf m)), (base, size), (Z m, stack + KS + 8)]
+  lab : ∀ j ∈ [15, 16, 17, 18, 19, 20], (Labels.label (anonL j)).toBitVec.toNat < 2 ^ 32
 
 /-- The extra precondition: the child's (`Pc`), the leanXMSS slots', the leanSPHINCS ones' (`Ps`). -/
 def Pg (Pc Ps : MachineData → Prop) (m : MachineData) : Prop := Pc m ∧ PX m ∧ Ps m

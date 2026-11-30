@@ -39,7 +39,7 @@ variable [XHost]
 
 /-- **The error: freeing the hints' block if any** (1180 to 1184 or 1628). -/
 theorem s1180 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) : S1180 k := by
-  intro m hpre _ i d0 _ st hX
+  intro m hpre _ i d0 _ st _ hX
   obtain ⟨g0, -, g2, g3, g4, g5, g6⟩ := geo hpre
   have hK : KS = 65536 := rfl
   have hr := (rspOf m).isLt

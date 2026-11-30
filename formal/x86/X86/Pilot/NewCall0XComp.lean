@@ -65,10 +65,14 @@ def S42 (k : Nat) : Prop :=
   ∀ m, Pre m → PX m → ∀ i st, nC m ≤ i ∧ i < nC m + nX m → AtH k m i st →
     Eventually (stepX) (X153 k m i st.data.dmem 0) st
 
+/-- What the head's memory `d0` keeps of the entry's, task `i` in range. -/
+def M0 (m : MachineData) (i : Nat) (d0 : DataMem) : Prop := i < eOf m ∧ SameOutside m.dmem d0 (XT m i)
+
 /-- A step from the cut family `A` to the cuts `B`. -/
 def Stp {ι : Type} (A : MachineData → Nat → DataMem → ι → MachineState → Prop)
     (B : MachineData → Nat → DataMem → ι → MachineState → Prop) : Prop :=
-  ∀ m, Pre m → PX m → ∀ i d0 j st, A m i d0 j st → Eventually (stepX) (B m i d0 j) st
+  ∀ m, Pre m → PX m → ∀ i d0 j st, M0 m i d0 → A m i d0 j st →
+    Eventually (stepX) (B m i d0 j) st
 
 /-- The index vector's growth if full (153 to 158 or 168). -/
 def S153 (k : Nat) : Prop :=
@@ -176,88 +180,89 @@ theorem nx {k : Nat} {m : MachineData} {i : Nat} {d0 : DataMem} {p : Pt} (p' : P
   .inl ⟨p', hr, hb, h⟩
 
 /-- **Each step raises the rank**. -/
-theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hx : PX m) {i : Nat} {d0 : DataMem} :
+theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hx : PX m) {i : Nat} {d0 : DataMem}
+    (h0 : M0 m i d0) :
     ∀ (p : Pt) (st : MachineState), XAt k m i d0 p st → Eventually (stepX) (Nx k m i d0 p) st
-  | .p153 s, st, h => Eventually.mono (hs.s153 m hpre hx i d0 s st h) fun _ h' => by
+  | .p153 s, st, h => Eventually.mono (hs.s153 m hpre hx i d0 s st h0 h) fun _ h' => by
       have := h.lt
       exact h'.elim (fun h' => nx (.p158 s) h' (by simp only [rk]; omega) (by simp only [rk]; omega))
         (fun h' => nx (.p168 s) h' (by simp only [rk]; omega) (by simp only [rk]; omega))
-  | .p158 s, st, h => Eventually.mono (hs.s158 m hpre hx i d0 s st h) fun _ h' => by
+  | .p158 s, st, h => Eventually.mono (hs.s158 m hpre hx i d0 s st h0 h) fun _ h' => by
       have := h.lt
       exact nx (.p168 s) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p168 s, st, h => Eventually.mono (hs.s168 m hpre hx i d0 s st h) fun _ h' => by
+  | .p168 s, st, h => Eventually.mono (hs.s168 m hpre hx i d0 s st h0 h) fun _ h' => by
       have := h.lt
       rcases h' with h' | h' | h'
       · exact nx (.p153 (s + 1)) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
       · exact nx (.p174 s) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
       · exact nx .p199 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p174 s, st, h => Eventually.mono (hs.s174 m hpre hx i d0 s st h) fun _ h' => by
+  | .p174 s, st, h => Eventually.mono (hs.s174 m hpre hx i d0 s st h0 h) fun _ h' => by
       have := h.lt
       rcases h' with h' | h'
       · exact nx (.p153 (s + 1)) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
       · exact nx .p199 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p199, st, h => Eventually.mono (hs.s199 m hpre hx i d0 () st h) fun _ h' =>
+  | .p199, st, h => Eventually.mono (hs.s199 m hpre hx i d0 () st h0 h) fun _ h' =>
       nx .p204 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p204, st, h => Eventually.mono (hs.s204 m hpre hx i d0 () st h) fun _ h' =>
+  | .p204, st, h => Eventually.mono (hs.s204 m hpre hx i d0 () st h0 h) fun _ h' =>
       nx .p212 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p212, st, h => Eventually.mono (hs.s212 m hpre hx i d0 () st h) fun _ h' =>
+  | .p212, st, h => Eventually.mono (hs.s212 m hpre hx i d0 () st h0 h) fun _ h' =>
       nx .p217 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p217, st, h => Eventually.mono (hs.s217 m hpre hx i d0 () st h) fun _ h' =>
+  | .p217, st, h => Eventually.mono (hs.s217 m hpre hx i d0 () st h0 h) fun _ h' =>
       h'.elim (fun h' => nx .p1180 h' (by simp only [rk]; omega) (by simp only [rk]; omega))
         (fun h' => nx .p241 h' (by simp only [rk]; omega) (by simp only [rk]; omega))
-  | .p241, st, h => Eventually.mono (hs.sch m hpre hx i d0 () st h) fun _ h' =>
+  | .p241, st, h => Eventually.mono (hs.sch m hpre hx i d0 () st h0 h) fun _ h' =>
       nx .p1334 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1334, st, h => Eventually.mono (hs.s1334 m hpre hx i d0 () st h) fun _ h' =>
+  | .p1334, st, h => Eventually.mono (hs.s1334 m hpre hx i d0 () st h0 h) fun _ h' =>
       nx .p1344 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1344, st, h => Eventually.mono (hs.s1344 m hpre hx i d0 () st h) fun _ h' =>
+  | .p1344, st, h => Eventually.mono (hs.s1344 m hpre hx i d0 () st h0 h) fun _ h' =>
       nx (.p1367 1) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1367 lv, st, h => Eventually.mono (hs.s1367 m hpre hx i d0 lv st h) fun _ h' => by
+  | .p1367 lv, st, h => Eventually.mono (hs.s1367 m hpre hx i d0 lv st h0 h) fun _ h' => by
       have := h.hi
       exact nx (.p1393 lv) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1393 lv, st, h => Eventually.mono (hs.s1393 m hpre hx i d0 lv st h) fun _ h' => by
+  | .p1393 lv, st, h => Eventually.mono (hs.s1393 m hpre hx i d0 lv st h0 h) fun _ h' => by
       have := h.hi
       exact h'.elim (fun h' => nx (.p1367 (lv + 1)) h' (by simp only [rk]; omega) (by simp only [rk]; omega))
         (fun h' => nx .p1438 h' (by simp only [rk]; omega) (by simp only [rk]; omega))
-  | .p1438, st, h => Eventually.mono (hs.s1438 m hpre hx i d0 () st h) fun _ h' =>
+  | .p1438, st, h => Eventually.mono (hs.s1438 m hpre hx i d0 () st h0 h) fun _ h' =>
       nx .p1442 h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1442, st, h => Eventually.mono (hs.s1442 m hpre hx i d0 () st h) fun _ h' =>
+  | .p1442, st, h => Eventually.mono (hs.s1442 m hpre hx i d0 () st h0 h) fun _ h' =>
       h'.elim (fun h' => nx .p1180 h' (by simp only [rk]; omega) (by simp only [rk]; omega))
         (fun h' => nx (.p1482 0) h' (by simp only [rk]; omega) (by simp only [rk]; omega))
-  | .p1482 l, st, h => Eventually.mono (hs.s1482 m hpre hx i d0 l st h) fun _ h' => by
+  | .p1482 l, st, h => Eventually.mono (hs.s1482 m hpre hx i d0 l st h0 h) fun _ h' => by
       have := h.lt
       exact h'.elim (fun h' => nx (.p1496 l 0) h' (by simp only [rk]; omega) (by simp only [rk]; omega)) .inr
-  | .p1496 l k', st, h => Eventually.mono (hs.s1496 m hpre hx i d0 (l, k') st h) fun _ h' => by
+  | .p1496 l k', st, h => Eventually.mono (hs.s1496 m hpre hx i d0 (l, k') st h0 h) fun _ h' => by
       have := h.lt
       have := h.xl.lt
       exact nx (.p1504 l k') h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1504 l k', st, h => Eventually.mono (hs.s1504 m hpre hx i d0 (l, k') st h) fun _ h' => by
+  | .p1504 l k', st, h => Eventually.mono (hs.s1504 m hpre hx i d0 (l, k') st h0 h) fun _ h' => by
       have := h.lt
       have := h.xl.lt
       exact h'.elim (fun h' => nx (.p1496 l (k' + 1)) h' (by simp only [rk]; omega) (by simp only [rk]; omega))
         (fun h' => nx (.p1511 l) h' (by simp only [rk]; omega) (by simp only [rk]; omega))
-  | .p1511 l, st, h => Eventually.mono (hs.s1511 m hpre hx i d0 l st h) fun _ h' => by
+  | .p1511 l, st, h => Eventually.mono (hs.s1511 m hpre hx i d0 l st h0 h) fun _ h' => by
       have := h.xl.lt
       exact nx (.p1517 l) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1517 l, st, h => Eventually.mono (hs.s1517 m hpre hx i d0 l st h) fun _ h' => by
+  | .p1517 l, st, h => Eventually.mono (hs.s1517 m hpre hx i d0 l st h0 h) fun _ h' => by
       have := h.xl.lt
       exact nx (.p1522 l) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1522 l, st, h => Eventually.mono (hs.s1522 m hpre hx i d0 l st h) fun _ h' => by
+  | .p1522 l, st, h => Eventually.mono (hs.s1522 m hpre hx i d0 l st h0 h) fun _ h' => by
       have := h.xl.lt
       exact nx (.p1524 l 0) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1524 l c, st, h => Eventually.mono (hs.s1524 m hpre hx i d0 (l, c) st h) fun _ h' => by
+  | .p1524 l c, st, h => Eventually.mono (hs.s1524 m hpre hx i d0 (l, c) st h0 h) fun _ h' => by
       have := h.lt
       have := h.xl.lt
       exact nx (.p1530 l c) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
-  | .p1530 l c, st, h => Eventually.mono (hs.s1530 m hpre hx i d0 (l, c) st h) fun _ h' => by
+  | .p1530 l c, st, h => Eventually.mono (hs.s1530 m hpre hx i d0 (l, c) st h0 h) fun _ h' => by
       have := h.lt
       have := h.xl.lt
       rcases h' with h' | h' | h'
       · exact nx (.p1524 l (c + 1)) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
       · exact nx (.p1482 (l + 1)) h' (by simp only [rk]; omega) (by simp only [rk]; omega)
       · exact .inr h'
-  | .p1180, st, h => Eventually.mono (hs.s1180 m hpre hx i d0 () st h) fun _ h' =>
+  | .p1180, st, h => Eventually.mono (hs.s1180 m hpre hx i d0 () st h0 h) fun _ h' =>
       h'.elim (fun h' => nx .p1184 h' (by simp only [rk]; omega) (by simp only [rk]; omega)) .inr
-  | .p1184, st, h => Eventually.mono (hs.s1184 m hpre hx i d0 () st h) fun _ h' => .inr h'
+  | .p1184, st, h => Eventually.mono (hs.s1184 m hpre hx i d0 () st h0 h) fun _ h' => .inr h'
 
 /-- **The branch**: from the head, a leanXMSS slot's result at the store. -/
 theorem xbranch {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hx : PX m) {i : Nat}
@@ -268,7 +273,7 @@ theorem xbranch {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hx : 
       (∃ p, n = 2000 - rk p ∧ rk p < 2000 ∧ XAt k m i st.data.dmem p s) →
       Eventually (stepX) (JX k m i st.data.dmem) s :=
     Sym.loop (fun n s => ∃ p, n = 2000 - rk p ∧ rk p < 2000 ∧ XAt k m i st.data.dmem p s)
-      (fun _ s ⟨p, hn, hb, hp⟩ => Eventually.mono (gen hs hpre hx p s hp) fun _ h' =>
+      (fun _ s ⟨p, hn, hb, hp⟩ => Eventually.mono (gen hs hpre hx ⟨hH.hi, hH.frame⟩ p s hp) fun _ h' =>
         h'.elim (fun ⟨p', hr, hb', hp'⟩ => .inr ⟨_, by omega, p', rfl, hb', hp'⟩) .inl)
   exact hl ⟨.p153 0, rfl, by simp only [rk]; omega, h1⟩
 
