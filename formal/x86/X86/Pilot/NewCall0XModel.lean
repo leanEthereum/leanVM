@@ -62,7 +62,7 @@ def sibA (T : BitVec 64) (l k : Nat) : BitVec 64 := T + BitVec.ofNat 64 (lsO l +
 def cvA (T : BitVec 64) (l c : Nat) : BitVec 64 := T + BitVec.ofNat 64 (lsO l + 256 + 16 * c)
 def rdA (T : BitVec 64) (l : Nat) : BitVec 64 := T + BitVec.ofNat 64 (lsO l + 1184)
 /-- The leaf index. -/
-def idxN (d : DataMem) (T : BitVec 64) : Nat := (word d (T + BitVec.ofNat 64 2464)).toNat % 2 ^ 32
+def idxN (d : DataMem) (T : BitVec 64) : Nat := (wordN d (T + BitVec.ofNat 64 2464) 4).toNat % 2 ^ 32
 
 /-! ## `layer_root` and the top digest -/
 
@@ -217,6 +217,12 @@ def anonL : Nat → Label
   | 17 => ".Lanon.d09385c813c708e36c6709a273464e33.17" | 18 => ".Lanon.d09385c813c708e36c6709a273464e33.18"
   | 19 => ".Lanon.d09385c813c708e36c6709a273464e33.19" | _ => ".Lanon.d09385c813c708e36c6709a273464e33.20"
 
+/-- **An input range read in place**: data memory at the entry, not wrapping, apart from the stack window, the registry
+and the outputs. -/
+def RO (m : MachineData) (p : BitVec 64) (n : Nat) : Prop :=
+  Mapped m.dmem p n ∧ NoWrap p n ∧ Apart p n (Z m) (stack + KS + 8) ∧ Apart p n base size ∧
+    Apart p n (outE m (sOf m)) (48 * (eOf m - sOf m))
+
 variable [XHost]
 
 /-- **What a leanXMSS slot needs of the inputs**: for each, its raw-order entry and its tuple in range, the tuple
@@ -238,6 +244,13 @@ structure PX (m : MachineData) : Prop where
   lab : ∀ j ∈ [15, 16, 17, 18, 19, 20], (Labels.label (anonL j)).toBitVec.toNat < 2 ^ 32
   gT : NoWrap GPow.loT 524288 ∧ NoWrap GPow.hiT 524288 ∧ NoWrap GPow.mT 8 ∧ Apart GPow.loT 524288 GPow.hiT 524288
   rcN : NoWrap (KeccakF.tbl KeccakF.rcL) 192
+  c0R : RO m (cw m 0) 8
+  c48R : RO m (cw m 48) 8
+  c64R : RO m (cw m 64) 8
+  roR : RO m (roX m) 24
+  roER : ∀ i, nC m ≤ i → i < nC m + nX m → RO m (ptrAt m.dmem (roX m) + BitVec.ofNat 64 (8 * (i - nC m))) 8
+  rxR : RO m (rxV m) 24
+  nCX : nC m + nX m < 2 ^ 64
 
 /-- The extra precondition: the child's (`Pc`), the leanXMSS slots', the leanSPHINCS ones' (`Ps`). -/
 def Pg (Pc Ps : MachineData → Prop) (m : MachineData) : Prop := Pc m ∧ PX m ∧ Ps m

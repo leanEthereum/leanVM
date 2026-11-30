@@ -79,6 +79,10 @@ def VAt (d0 d : DataMem) (v : BitVec 64) (es : List V) : Prop :=
 def DSep (d : DataMem) (v e : BitVec 64) (hs : List Strm) : Prop :=
   ∀ x ∈ hBlksOf d v hs, x.2 ≠ 0 → capAt d e ≠ 0 → Apart (ptrAt d e) (capAt d e * 16) x.1 x.2
 
+/-- The vectors at `a` and `b`: their blocks apart. -/
+def VSep (d : DataMem) (a b : BitVec 64) : Prop :=
+  capAt d a ≠ 0 → capAt d b ≠ 0 → Apart (ptrAt d a) (capAt d a * 16) (ptrAt d b) (capAt d b * 16)
+
 variable [XHost]
 
 /-- **What every cut keeps**. -/
@@ -121,6 +125,7 @@ structure X153 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (s : Nat) (s
   vw : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 824) ((lxWin m.dmem (xT m i)).take s)
   vfit : capAt st.data.dmem (SP m + BitVec.ofNat 64 848) < 2 ^ 32 ∧
     capAt st.data.dmem (SP m + BitVec.ofNat 64 824) < 2 ^ 32
+  vsep : VSep st.data.dmem (SP m + BitVec.ofNat 64 848) (SP m + BitVec.ofNat 64 824)
 
 /-- **Back from the index vector's growth** (158): as at 153, the vector with room. -/
 structure X158 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (s : Nat) (st : MachineState) : Prop where
@@ -136,6 +141,7 @@ structure X158 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (s : Nat) (s
   vw : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 824) ((lxWin m.dmem (xT m i)).take s)
   vfit : capAt st.data.dmem (SP m + BitVec.ofNat 64 848) < 2 ^ 32 ∧
     capAt st.data.dmem (SP m + BitVec.ofNat 64 824) < 2 ^ 32
+  vsep : VSep st.data.dmem (SP m + BitVec.ofNat 64 848) (SP m + BitVec.ofNat 64 824)
 
 /-- **Back from `g_pow`** (168) at shift `s`: RAX the window's power, `lx_index`'s first `s + 1` entries. -/
 structure X168 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (s : Nat) (st : MachineState) : Prop where
@@ -152,6 +158,7 @@ structure X168 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (s : Nat) (s
   vw : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 824) ((lxWin m.dmem (xT m i)).take s)
   vfit : capAt st.data.dmem (SP m + BitVec.ofNat 64 848) < 2 ^ 32 ∧
     capAt st.data.dmem (SP m + BitVec.ofNat 64 824) < 2 ^ 32
+  vsep : VSep st.data.dmem (SP m + BitVec.ofNat 64 848) (SP m + BitVec.ofNat 64 824)
 
 /-- **Back from the windows vector's growth** (174): as at 168, RBX the power, RBP the windows' length `s`, the
 windows vector with room. -/
@@ -171,6 +178,7 @@ structure X174 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (s : Nat) (s
   room : s < capAt st.data.dmem (SP m + BitVec.ofNat 64 824)
   vfit : capAt st.data.dmem (SP m + BitVec.ofNat 64 848) < 2 ^ 32 ∧
     capAt st.data.dmem (SP m + BitVec.ofNat 64 824) < 2 ^ 32
+  vsep : VSep st.data.dmem (SP m + BitVec.ofNat 64 848) (SP m + BitVec.ofNat 64 824)
 
 /-- **Back from a push** (199, 204, 1522), from the codeword on (217 on), and the error's drop and free: the hints
 `hs` at 176, R14 the tuple, RBX the hints' header. -/
