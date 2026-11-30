@@ -40,11 +40,15 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec
 
 variable [AllocModel]
 
+/-- The stack the callees may use below the frame besides the allocator's `stack`: at least each callee's own
+`Stk` requirement plus its return address. -/
+def cStk : Nat := 4096
+
 /-- The frame: RSP at every cut. -/
 def Fr (m : MachineData) : BitVec 64 := R 1736 m
 /-- The stack window: the callees' stacks, the frame, the return address. -/
-def Wn (m : MachineData) : BitVec 64 := W 1736 m
-def nWn : Nat := stack + 1744
+def Wn (m : MachineData) : BitVec 64 := W (1736 + cStk) m
+def nWn : Nat := stack + cStk + 1744
 
 /-- The caller's words: the pushes and the return address. -/
 def ws (m : MachineData) : List (Nat × BitVec 64) :=
@@ -91,7 +95,7 @@ def DecAt (m : MachineData) (d : DataMem) (x : MemW × S.G × AdvW) (tr : TrW) :
 
 /-- **What every cut holds.** -/
 structure Body (m : MachineData) (st : MachineState) : Prop where
-  stk : Stk 1736 m
+  stk : Stk (1736 + cStk) m
   rsp : rspOf st.data = Fr m
   cf : CallFrame m (Fr m) (ws m) st.data
   keep : ∀ q, ¬InRange (Wn m) nWn q → (m.dmem.get? q).isSome → st.data.dmem.get? q = m.dmem.get? q

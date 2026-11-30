@@ -117,21 +117,29 @@ structure GRep (S : Sem) where
   congr : ∀ d d' g, (∀ i < 88, d'.get? (g + BitVec.ofNat 64 i) = d.get? (g + BitVec.ofNat 64 i)) →
     (∀ b ∈ blk d g, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
     dec d' g = dec d g ∧ (ok d' g ↔ ok d g) ∧ blk d' g = blk d g
+  own : ∀ d g, ok d g → ∀ b ∈ blk d g, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2
 
 variable [AllocModel]
 
 /-- A vector's block, empty when it has none. -/
 def vblk (d : DataMem) (v : BitVec 64) (e : Nat) : BitVec 64 × Nat := (ptrAt d v, blkAt d v e)
 
-/-- **The blocks the loop owns**, with the frame at `F`: the pages and their array, the links' table, `chains`,
-`edges`, `unwritten_reads`, the `GPow`'s, `next`, the trace's seven vectors, the hints table (`16 * B` bytes at frame
-word 0). -/
-def blocks {S : Sem} (GR : GRep S) (d : DataMem) (F : BitVec 64) (nops : Nat) : List (BitVec 64 × Nat) :=
-  let M := at' F 272
+/-- **The `Mem`'s blocks** at `M`: its pages, the page array, the links' table, `chains`, `edges`,
+`unwritten_reads`. -/
+def memBlocks (d : DataMem) (M : BitVec 64) : List (BitVec 64 × Nat) :=
   (List.range (lenAt d M)).map (fun j => (pptr d M j, 1572864)) ++
     [vblk d M 24, (GPowX.mP d (at' M 24), 24 * GPowX.mN d (at' M 24)), vblk d (at' M 56) 8, vblk d (at' M 80) 8,
-      vblk d (at' M 104) 4, vblk d (at' F 912) 8, vblk d (at' F 880) 4, (word d F, 16 * nops)] ++
+      vblk d (at' M 104) 4]
+
+/-- The other blocks the loop owns, with the frame at `F`: `next`, the bytecode counts, the hints table (`16 * B`
+bytes at frame word 0), the trace's six rows, the `GPow`'s. -/
+def othBlocks {S : Sem} (GR : GRep S) (d : DataMem) (F : BitVec 64) (nops : Nat) : List (BitVec 64 × Nat) :=
+  [vblk d (at' F 912) 8, vblk d (at' F 880) 4, (word d F, 16 * nops)] ++
     (List.range 6).map (fun t => vblk d (at' F (736 + 24 * t)) 4) ++ GR.blk d (at' F 640)
+
+/-- **The blocks the loop owns**: the `Mem`'s (at frame offset 272) and the others. -/
+def blocks {S : Sem} (GR : GRep S) (d : DataMem) (F : BitVec 64) (nops : Nat) : List (BitVec 64 × Nat) :=
+  memBlocks d (at' F 272) ++ othBlocks GR d F nops
 
 /-- Blocks apart, empty ones aside. -/
 def apartL (l : List (BitVec 64 × Nat)) : Prop :=
@@ -158,6 +166,7 @@ structure Rep {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : 
   apart : apartL (blocks GR d F nops)
   win : ∀ b ∈ blocks GR d F nops, b.2 ≠ 0 → Apart b.1 b.2 W0 nW
   fresh : ∀ b ∈ blocks GR d F nops, ∀ i < b.2, m0.dmem.get? (b.1 + BitVec.ofNat 64 i) = none
+  own : ∀ b ∈ blocks GR d F nops, b.2 ≠ 0 → Mapped d b.1 b.2 ∧ NoWrap b.1 b.2
 
 end
 
