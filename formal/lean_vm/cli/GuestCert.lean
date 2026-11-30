@@ -1466,6 +1466,10 @@ reference's position by walking its line from the start, so such a list on one l
 length. -/
 def listLines (ind : String) (l : List String) : String := "[" ++ (",\n" ++ ind).intercalate l ++ "]"
 
+/-- A field's list literal, read by `data%` (`Guest/DataLit.lean`) unless empty: the elaborator would
+elaborate each of its entries. -/
+def dataList (t : String) : String := if t == "[]" then t else "data% " ++ t
+
 def pairText (p : ℕ × ℕ) : String := s!"({p.1}, {p.2})"
 
 def tripText (p : ℕ × ℕ × ℕ) : String := s!"({p.1}, {p.2.1}, {p.2.2})"
@@ -1617,18 +1621,18 @@ def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction)
   return (·, sizes, fsz, locs, segs, (wStarts, los, his, insW, obs), wInfo, entW) <| locDefs ++ certMark ++ s!"/-- `{f.name}`. -/
 noncomputable def cert{j} : Check.Cert where
   facts := \{ env := {envT}, fpOne := {main}, arms := {armsT}, scaled := {scaled} }
-  los := {listText (los.toList.map toString)}
-  cells := {listText cellT.toList}
-  ins := {insT}
+  los := {dataList (listText (los.toList.map toString))}
+  cells := {dataList (listText cellT.toList)}
+  ins := {dataList insT}
   nret := {nr}
-  callees := {listText (callees.map toString)}
-  pre := {listText (pre.map pairText)}
-  post := {listText (post.map pairText)}
-  mem := {listText (mem.map tripText)}
-  sem := {listText ((semMap.getD f.name []).map tagText)}
-  cuts := {cutT}
-  ends := {listText (cuts.map (toString ·.b))}
-  entered := {listText (entW.map fun (i, sel, succ) => s!"({i}, {sel}, {armsRef succ})")}
+  callees := {dataList (listText (callees.map toString))}
+  pre := {dataList (listText (pre.map pairText))}
+  post := {dataList (listText (post.map pairText))}
+  mem := {dataList (listText (mem.map tripText))}
+  sem := {dataList (listText ((semMap.getD f.name []).map tagText))}
+  cuts := {dataList cutT}
+  ends := {dataList (listText (cuts.map (toString ·.b)))}
+  entered := {dataList (listText (entW.map fun (i, sel, succ) => s!"({i}, {sel}, {armsRef succ})"))}
 " ++ sigMark ++ s!"⟨{j}, {f.entryPc}, {cf.params.length}, {nr}, {envT}, {listText (pre.map pairText)},
     {listText (post.map pairText)}, {listText (mem.map tripText)}, {listText ((semMap.getD f.name []).map tagText)}⟩
 " ++ sigMark ++ ",".intercalate (callees.map toString)
@@ -2954,14 +2958,14 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
     out.armCosts, out.entered, pd) <|
     s!"/-- `{f.name}`. -/
 noncomputable def plumb{j} : B2C.Plumb where
-  stat := {listLines "    " stat}
-  sites := {listText sites}
-  arms := {listText (arms.map tripText)}
-  tmps := {listText (tmps.map vc)}
-  runs := {listText (runs.map vc)}
-  pmax := {listText (pmax.map toString)}
-" ++ (if chains.isEmpty then "" else s!"  chains := {listText (chains.map chainText)}
-") ++ (if nxt.isEmpty then "" else s!"  nxt := {listText (nxt.map toString)}
+  stat := {dataList (listLines "    " stat)}
+  sites := {dataList (listText sites)}
+  arms := {dataList (listText (arms.map tripText))}
+  tmps := {dataList (listText (tmps.map vc))}
+  runs := {dataList (listText (runs.map vc))}
+  pmax := {dataList (listText (pmax.map toString))}
+" ++ (if chains.isEmpty then "" else s!"  chains := {dataList (listText (chains.map chainText))}
+") ++ (if nxt.isEmpty then "" else s!"  nxt := {dataList (listText (nxt.map toString))}
 ")
 
 end GuestCert

@@ -154,6 +154,28 @@ theorem any_isKeccakAt (ins : List V) (v : V) (vs : List V) (i o : Bool) :
     · rename_i hd; simp [searchKey, hd]
     · simp at h
 
+/-! ## Membership -/
+
+theorem atomEqb_self (a : Atom) : atomEqb a a = true := by
+  cases a <;> simp [atomEqb, vEqb_iff, vsEqb_iff, eEqb]
+
+/-- `a ∈ L`, compared by `atomEqb` with the bucket of `a`'s key in the index `T` of `L`, or with
+`L` for an atom no search reads. -/
+noncomputable def memK (T : Exec.Trie (List Atom)) (L : List Atom) (a : Atom) : Bool :=
+  Option.rec (motive := fun _ => Bool) (L.any (atomEqb a)) (fun k => (cands T k).any (atomEqb a))
+    (searchKey a)
+
+/-- **Membership in a list of atoms, by its index**, whatever the instance deciding atoms' equality. -/
+theorem decide_mem_eq [DecidableEq Atom] (L : List Atom) (a : Atom) :
+    decide (a ∈ L) = memK (atomIdx L) L a := by
+  have e : decide (a ∈ L) = L.any (atomEqb a) := by
+    rw [Bool.eq_iff_iff, decide_eq_true_iff, List.any_eq_true]
+    exact ⟨fun h => ⟨a, h, atomEqb_self a⟩, fun ⟨b, hb, h⟩ => atomEqb_sound h ▸ hb⟩
+  rw [e, memK]
+  rcases h : searchKey a with _ | k
+  · rfl
+  · exact (any_cands fun b hb => (atomEqb_sound hb) ▸ h).symm
+
 /-! ## The chain check on the index -/
 
 /-- `evalP`, searching the index. -/

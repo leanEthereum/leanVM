@@ -223,10 +223,10 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
     exact h
   obtain ⟨e5, e6, e15, e16, e17, e18, e64, e66, e67, e166, e399, e401, e427, eS17, e88, e91⟩ :=
     vbg_ptrs hσ hG hcl hargs hW
-  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((vbgPre.drop n).take 1) = true →
+  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true →
       fixNe (.atom a) = .atom a → Good rd vbgS W σ a :=
     fun n a h hf ↦ vb_good hG n a h hf
-  have mul : ∀ n d x y : ℕ, stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] ((vbgPre.drop n).take 1)
+  have mul : ∀ n d x y : ℕ, stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] ((vbgBody.drop n).take 1)
       = true → x < d → y < d → σ (.n d) = σ (.n x) * σ (.n y) :=
     fun n d x y h hx hy ↦ good_mul (g n _ h rfl) hx hy
   have e7 : σ (.n (val% «verify_bus_gkr» "zeta")) = ofK (addressOfIndex ez) := by
@@ -235,7 +235,7 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
     rw [hσ, ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; omega), hargs]; simp [hcl]
   have e9 : σ (.n (val% «verify_bus_gkr» "stream")) = stream := by
     rw [hσ, ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; omega), hargs]; simp [hcl]
-  have one : ∀ n d : ℕ, stmtsEqb [.atom (.const (.n d) (word 1 0))] ((vbgPre.drop n).take 1) =
+  have one : ∀ n d : ℕ, stmtsEqb [.atom (.const (.n d) (word 1 0))] ((vbgBody.drop n).take 1) =
       true → σ (.n d) = 1 := fun n d h ↦ by rw [← word_one]; exact g n _ h rfl
   have c424 := one 414 (val% «verify_bus_gkr» "s36#0") (by decide +kernel)
   have c426 := one 416 (val% «verify_bus_gkr» "s36#2") (by decide +kernel)

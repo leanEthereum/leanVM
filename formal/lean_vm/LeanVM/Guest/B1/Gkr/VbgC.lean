@@ -169,7 +169,7 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
   have e7 : σ (.n (val% «verify_bus_gkr» "zeta")) = zeta := par 7 (by decide)
   have e8 : σ (.n (val% «verify_bus_gkr» "tabs")) = tabs := par 8 (by decide)
   have e9 : σ (.n (val% «verify_bus_gkr» "stream")) = stream := par 9 (by decide)
-  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((vbgPre.drop n).take 1) = true →
+  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true →
       fixNe (.atom a) = .atom a → Good rd vbgS W σ a :=
     fun n a heq hf => vb_good (rd := rd) (w := W) (σ := σ) hG n a heq hf
   set sh := depth % 2 with hsh

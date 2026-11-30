@@ -40,7 +40,8 @@ def load():
     # selector tests read
     D['certx'] = {}
     for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Bundle.lean')):
-        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
+        t = re.sub(r'^(  \w+ := )data% ', r'\1', open(p).read(), flags=re.M)  # `GuestCert.dataList`
+        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', t, flags=re.M)
         for k, seg in zip(parts[1::2], parts[2::2]):
             m = re.search(r'^  pre := \[(.*)\]$', seg, re.M)
             if m:

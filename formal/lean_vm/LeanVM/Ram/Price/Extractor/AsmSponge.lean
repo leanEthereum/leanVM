@@ -209,7 +209,7 @@ theorem skelOpM_mono {r r' : ℕ} (h : r ≤ r') : skelOpM r ≤ skelOpM r' := b
     have := nth_mono h
     omega
   unfold skelOpM
-  omega
+  gcongr
 
 /-- **The skeleton's replay**, `n` operations, at most `64` roots. -/
 theorem skelReplayM_le (n r : ℕ) (hr : r ≤ 64) :

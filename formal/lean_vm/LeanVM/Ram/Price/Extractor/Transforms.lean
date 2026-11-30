@@ -213,7 +213,8 @@ theorem nttTwiddlesFM_le {N κ : ℕ} (h : κ ≤ N) :
   have := Nat.mul_le_mul_right 1288 (sumTo_pow_le h)
   unfold nttTwiddlesFM ofFnF loopF
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 theorem two_pow_pred (N : ℕ) : 2 * 2 ^ (N - 1) ≤ 2 ^ N + 1 := by
   cases N with
@@ -239,7 +240,8 @@ theorem nttM_le (κ R : ℕ) :
   unfold nttM
   rw [nttGoM_eq]
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- **The forward transform** of `2^m` coefficients on `2^N` points, `N = m + R`. -/
 theorem evalOnM_le (m R : ℕ) : evalOnM m R ≤
@@ -248,7 +250,8 @@ theorem evalOnM_le (m R : ℕ) : evalOnM m R ≤
   have h2 := nttM_le m R
   unfold evalOnM
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-! ## The inverse transform -/
 
@@ -274,7 +277,8 @@ theorem novelTwiddlesM_le {m i : ℕ} (hi : i < m) : novelTwiddlesM m i ≤ 1223
   unfold novelTwiddlesM twE
   rw [subspacePolyM_eq]
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 theorem novelInvStageM_le {m i : ℕ} (hi : i < m) :
     novelInvStageM m i ≤ 2396 * 2 ^ m + 48251 := by
@@ -291,7 +295,8 @@ theorem novelInvM_le (κ : ℕ) : novelInvM κ ≤ κ * (2396 * 2 ^ κ + 49186) 
       omega
   unfold novelInvM
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- **The inverse transform** on `2^m` points, its twiddles' subspace polynomials included. -/
 theorem interpM_le (m : ℕ) : interpM m ≤ m * (2396 * 2 ^ m + 49186) + 662 := by
@@ -314,7 +319,8 @@ theorem mulOnM_le (k : ℕ) :
   simp only [Nat.add_zero] at h2
   unfold mulOnM mulOnB
   price_norm
-  nlinarith
+  ring_nf at *
+  omega
 
 /-- **The derivative** of `2^m` coefficients: at most `m` products a coefficient. -/
 theorem novelDerivM_eq (m : ℕ) : novelDerivM m = (1434 * m + 962) * 2 ^ m + 365 := by

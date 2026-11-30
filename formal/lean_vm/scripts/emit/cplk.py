@@ -45,7 +45,7 @@ def plumbs():
     """Each compiled function's `B2C.Plumb` (`stat`, `sites`, `arms`, `pmax`) and self cells, by its namespace."""
     res = {}
     for f in glob.glob(os.path.join(LEAN_VM, 'LeanVM/Guest/Pack/*/Bundle.lean')):
-        t = open(f).read()
+        t = re.sub(r'^(  \w+ := )data% ', r'\1', open(f).read(), flags=re.M)  # `GuestCert.dataList`
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]*)»\n', t, flags=re.M)
         for i in range(1, len(parts), 2):
             name, body = parts[i], parts[i + 1]

@@ -217,16 +217,54 @@ end LeanVM.Ram.Price.Ext
 /-! ## Tactics -/
 
 /-- `kit_omega [h, …]`: `omega` with the constructs' values at `A = 3` (`kit_atoms`) and the
-facts `h, …`. -/
+equations `h, …` (conjunctions), each equation only where the goal or a hypothesis reads its left
+side. -/
 syntax "kit_omega" (" [" term,* "]")? : tactic
 
-macro_rules
-  | `(tactic| kit_omega) => `(tactic| (have := LeanVM.Ram.Price.Ext.kit_atoms; omega))
-  | `(tactic| kit_omega [$hs,*]) => do
-    let mut t ← `(tactic| omega)
-    for h in hs.getElems.reverse do
-      t ← `(tactic| (have := $h; $t))
-    `(tactic| (have := LeanVM.Ram.Price.Ext.kit_atoms; $t))
+open Lean Meta in
+/-- The conjuncts of `p : t`, with their statements. -/
+meta partial def LeanVM.Ram.Price.Ext.conjuncts (p t : Expr) (acc : Array (Expr × Expr)) :
+    MetaM (Array (Expr × Expr)) := do
+  if t.isAppOfArity ``And 2 then
+    conjuncts (← mkAppM ``And.right #[p]) (t.getArg! 1)
+      (← conjuncts (← mkAppM ``And.left #[p]) (t.getArg! 0) acc)
+  else return acc.push (p, t)
+
+open Lean Meta Elab Tactic in
+/-- `kit_omega`'s run on the facts `hs`. -/
+meta def LeanVM.Ram.Price.Ext.kitOmega (hs : Array Term) : TacticM Unit := withMainContext do
+  let mut facts := #[]
+  for h in #[← `(LeanVM.Ram.Price.Ext.kit_atoms)] ++ hs do
+    let e ← instantiateMVars (← Term.elabTerm h none)
+    facts ← conjuncts e (← instantiateMVars (← inferType e)) facts
+  let heads := facts.filterMap fun (_, t) ↦ t.eq?.bind fun (_, lhs, _) ↦ lhs.getAppFn.constName?
+  -- the terms an equation may name: `ring_nf` may have rewritten their numerals' instances
+  let terms ← IO.mkRef (#[] : Array Expr)
+  let mut read := #[← getMainTarget]
+  for d in ← getLCtx do
+    unless d.isImplementationDetail do read := read.push d.type
+  for r in read do
+    (← instantiateMVars r).forEach fun e ↦ do
+      if let some c := e.getAppFn.constName? then
+        if heads.contains c && !e.hasLooseBVars then terms.modify (·.push e)
+  let terms ← terms.get
+  let mut g ← getMainGoal
+  for (p, t) in facts do
+    let mut used := true
+    if let some (_, lhs, _) := t.eq? then
+      used := terms.contains lhs
+      unless used do
+        used ← terms.anyM fun e ↦ do
+          if e.getAppFn == lhs.getAppFn && e.getAppNumArgs == lhs.getAppNumArgs then
+            withTransparency .instances (isDefEq e lhs)
+          else pure false
+    if used then g := (← (← g.assert `h t p).intro1P).2
+  replaceMainGoal [g]
+  evalTactic (← `(tactic| omega))
+
+elab_rules : tactic
+  | `(tactic| kit_omega) => LeanVM.Ram.Price.Ext.kitOmega #[]
+  | `(tactic| kit_omega [$hs,*]) => LeanVM.Ram.Price.Ext.kitOmega hs.getElems
 
 public section
 

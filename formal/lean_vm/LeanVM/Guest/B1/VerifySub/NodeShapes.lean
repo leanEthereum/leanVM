@@ -1,13 +1,14 @@
 /-
   LeanVM.Guest.B1.VerifySub.NodeShapes
 
-  Where `verify_sub`, `certify_placement` and `verify_tables` pop: their bodies' witness hints and noisy calls by position, every block between them free of witness hints, its callees passing `noWitJ` (kernel evaluation).
+  Where `verify_sub`, `certify_placement` and `verify_tables` pop: their bodies' witness hints and noisy calls by position, every block between them free of witness hints, its callees in the bit set of functions passing `noWitJ` (kernel evaluation).
 -/
 
 module
 
 public import LeanVM.Guest.B1.Common.PopsSeg
 public import LeanVM.Guest.B1.Common.NoWitMute
+public import LeanVM.Guest.B1.Place.NoWitBits
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.ValRef
@@ -19,7 +20,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The bodies' shapes
 
-`segOk j l a n`: the block of `n` statements from position `a` of `l`, a body of function `j`, cannot return and passes `noWitBlock j`. `stmtAt l a s`: statement `a` of `l` is `s`.
+`segOk j G l a n`: the block of `n` statements from position `a` of `l`, a body of function `j`, cannot return and passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
 * `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `55`, `certify_placement` at `243`, `verify_tables` at `355`, the `open_stacked` dispatch at `1588`;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `135`;
@@ -32,9 +33,10 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
 
 @[expose] public section
 
-/-- The block of `n` statements from `a` of function `j`'s body `l` cannot return and has no witness hint in its subtree. -/
-noncomputable def segOk (j : ℕ) (l : List Stmt) (a n : ℕ) : Bool :=
-  noRetLR ((B2C.dropR l a).take n) && noWitBlock j ((B2C.dropR l a).take n)
+/-- The block of `n` statements from `a` of function `j`'s body `l` cannot return and has no witness hint in its subtree,
+its callees in the bit set `G`. -/
+noncomputable def segOk (j G : ℕ) (l : List Stmt) (a n : ℕ) : Bool :=
+  noRetLR ((B2C.dropR l a).take n) && Arm.noWitBlockG j G ((B2C.dropR l a).take n)
 
 /-- Statement `a` of `l` is `s`. -/
 noncomputable def stmtAt (l : List Stmt) (a : ℕ) (s : Stmt) : Bool := stmtsEqb ((B2C.dropR l a).take 1) [s]
@@ -68,13 +70,17 @@ def vsOsS : Stmt :=
   .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 1989, 1991].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
 
+/-- The callees whose pops `verify_sub`'s proof reads: `certify_placement`, `verify_tables`, the arms. -/
+def vsKids : List ℕ := [idx% «certify_placement», idx% «verify_tables»] ++ Arm.armIdxs
+
 /-- `verify_sub`'s shape. -/
 noncomputable def vsShapeOk : Bool :=
   let l := (fn% «verify_sub»).body
   let j := idx% «verify_sub»
-  segOk j l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j l 9 46 && stmtAt l 55 (.atom vsLogsA) &&
-    segOk j l 56 187 && stmtAt l 243 vsCpS && segOk j l 244 111 && stmtAt l 355 vsVtS && segOk j l 356 1232 &&
-    stmtAt l 1588 vsOsS && noWitBlock j (l.drop 1589)
+  let G := Arm.nwBits ((Data.calleesJ j).filter fun k => !vsKids.contains k)
+  segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 46 && stmtAt l 55 (.atom vsLogsA) &&
+    segOk j G l 56 187 && stmtAt l 243 vsCpS && segOk j G l 244 111 && stmtAt l 355 vsVtS && segOk j G l 356 1232 &&
+    stmtAt l 1588 vsOsS && Arm.noWitBlockG j G (l.drop 1589)
 
 theorem vsShape_ok : vsShapeOk = true := by decide +kernel
 
@@ -85,7 +91,8 @@ def cpOrdA : Atom := .hint (.witness "col_group_order" (.heap (.n (val% «certif
 noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
-  segOk j l 0 135 && stmtAt l 135 (.atom cpOrdA) && noWitBlock j (l.drop 136)
+  let G := Arm.nwBits (Data.calleesJ j)
+  segOk j G l 0 135 && stmtAt l 135 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 136)
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 
@@ -99,8 +106,9 @@ def vtZcA : Atom := .hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tabl
 noncomputable def vtShapeOk : Bool :=
   let l := (fn% «verify_tables»).body
   let j := idx% «verify_tables»
-  segOk j l 0 17 && stmtAt l 17 (.atom vtOrdA) && segOk j l 18 2268 && stmtAt l 2286 (.atom vtZcA) &&
-    noWitBlock j (l.drop 2287)
+  let G := Arm.nwBits (Data.calleesJ j)
+  segOk j G l 0 17 && stmtAt l 17 (.atom vtOrdA) && segOk j G l 18 2268 && stmtAt l 2286 (.atom vtZcA) &&
+    Arm.noWitBlockG j G (l.drop 2287)
 
 theorem vtShape_ok : vtShapeOk = true := by decide +kernel
 
