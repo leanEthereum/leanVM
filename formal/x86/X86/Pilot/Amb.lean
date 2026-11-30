@@ -4,6 +4,7 @@ public import X86.Cfg.EndStatement
 public import X86.Cfg.Tac2
 public import X86.Sym.FsBase
 public import X86.Sym
+public import X86.Code.Image
 
 /-!
 # The single-thread ambient state: `Amb`
@@ -13,7 +14,8 @@ public import X86.Sym
 precondition, `Amb K m` at its entry `m`, with `K + 8` bytes of stack window `stackWin K m` (its frames and its
 callees', the return address included): a thread count of at most 1; the thread's `IN_TASK` byte (at its `%fs` base)
 zero; `NUM_THREADS` data memory, not wrapping; both statics apart from each other, from the window, from the
-allocator's registry and from every live block. The end statement's entry gives it (`EndAssume.amb_of_args`), and a
+allocator's registry and from every live block, and `IN_TASK` apart from every image item. The end statement's entry
+gives it (`EndAssume.amb_of_args`), and a
 caller passes it on to a callee (`Amb.sub`, `Amb.frame`): the FS base is kept by every run (`Sym.eventually_fs`,
 `bindFs`, `walkThenFs`, `walk_open_fs`), the statics' bytes outside what the caller wrote, the callee's window inside
 the caller's, and a block live at the call either live at the entry or new (its bytes not data memory at the entry,
@@ -42,6 +44,7 @@ structure Amb (K : Nat) (m : MachineData) : Prop where
   inTaskReg : ¬ InRange base size (inTaskAddr m)
   numLive : ∀ q n, live m.dmem q = some n → ∀ i < 8, ¬ InRange q n (numThreadsAddr + BitVec.ofNat 64 i)
   inTaskLive : ∀ q n, live m.dmem q = some n → ¬ InRange q n (inTaskAddr m)
+  inTaskImg : X86.Code.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (inTaskAddr m) 1
 
 omit [Labels] [AllocModel] in
 /-- A byte of a range is a byte of a longer one from the same start. -/
@@ -65,7 +68,7 @@ theorem Amb.sub {K K' : Nat} {m m' : MachineData} (h : Amb K m) (hfs : m'.regs.f
   refine ⟨by rw [numThreads, word_congr hnum]; exact h.single, by rw [hia, hin]; exact h.inTask,
     fun i hi => by rw [hnum i hi]; exact h.num i hi, h.numNw, by rw [hia]; exact h.numInTask,
     by unfold Apart; omega, ?_, h.numReg, by rw [hia]; exact h.inTaskReg, fun q n hq i hi hr => ?_,
-    fun q n hq hr => ?_⟩
+    fun q n hq hr => ?_, by rw [hia]; exact h.inTaskImg⟩
   · rw [hia]
     intro hr
     apply h.inTaskWin

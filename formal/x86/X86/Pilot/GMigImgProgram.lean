@@ -70,9 +70,9 @@ end
 /-- **`proverGrindN'`, its tables from the image**: `grind` for `0 < bits < 64` under `PreImg'`, given
 `fold_reduce`'s contract, the pool task's label below `2 ^ 32` and the data labels' alignments. -/
 theorem proverGrindNImg' [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K D : Nat}
-    (hD : 144 ≤ D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
+    (hD : 192 ≤ D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
     (hal : ImageFacts2.Aligned)
-    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpecI D),
+    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpecI D), 192 ≤ D →
       Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.offset) (FoldReduce.Pre D) (GFr.FRPost D)) :
     Spec (Host.addrOf X86.Code.F.Grind_ce796b59.offset) (PreImg' K D) (Post K) :=
   (_root_.X86.Pilot.proverGrindN' (hFoldReduceX := hFoldReduceX) h hlibc hD hz).pre fun _ hm => hm.toPre' hal

@@ -234,7 +234,7 @@ theorem inlineEntryA_of_args {T : Target} {S D : Nat} {F : DispatchKit.Family} {
 /-- **The single-thread ambient state at the entry**, over any window `stackWin K m` within the entry's: from
 `Args`' statics (`statics`, `staticsApart`, `staticsLive`, `inTask`) and `PreS`'s thread count. -/
 theorem amb_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (hA : Args T S m)
-    (h1 : numThreads m ≤ 1) (hK : K ≤ S) : Amb K m := by
+    (hT : T.image = X86.Code.image) (h1 : numThreads m ≤ 1) (hK : K ≤ S) : Amb K m := by
   obtain ⟨nM, nN, nW, nG, -⟩ := hA.statics _ _ (.tail _ (.head _))
   obtain ⟨-, iN, iW, iG, -⟩ := hA.statics _ _ (.tail _ (.tail _ (.head _)))
   have hS := hA.stack
@@ -247,7 +247,8 @@ theorem amb_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions
   have htop := topOk ha
   unfold Apart at nW iW iG hna
   unfold NoWrap at nN iN hb
-  refine ⟨h1, hA.inTask, nM, nN, ?_, ?_, ?_, nG, ?_, fun q n hq i hi hr => ?_, fun q n hq hr => ?_⟩
+  refine ⟨h1, hA.inTask, nM, nN, ?_, ?_, ?_, nG, ?_, fun q n hq i hi hr => ?_, fun q n hq hr => ?_,
+    hT ▸ (hA.statics _ _ (.tail _ (.tail _ (.head _)))).2.2.2.2.2.2.2⟩
   · rw [Sym.inRange_iff nN]
     omega
   · unfold Apart

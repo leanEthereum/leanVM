@@ -53,8 +53,8 @@ program theorems at zero bits (`proverGrind0`) and at nonzero bits (`proverGrind
 its `Amb` from `WitPDefs.Pre`'s), given `fold_reduce`'s contract and the pool task's label below `2 ^ 32`. -/
 theorem witnessGrindOk [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)
-    (hD' : 144 ≤ D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpecI D),
+    (hD' : 192 ≤ D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
+    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpecI D), 192 ≤ D →
       Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.offset) (FoldReduce.Pre D) (GFr.FRPost D)) :
     WitPChal.G73Ok C R K X86.Code.F.Prove_a5ef7a26.offset :=
   WitPChal.g73 hKG hD
