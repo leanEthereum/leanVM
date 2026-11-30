@@ -28,6 +28,10 @@ needs `public meta import` of the code and of `X86.Sym`. Often `--local` is not 
 in the pilot's module (`w_ww`, a `writesWithin` conjunct, `S.mem == []`) apply as they are (`written_box`,
 `written_none`), and a walk with a leaf lacking one takes a fresh `allWithin` decision in the new module (`--walks`),
 which needs no `meta import`. A filled `(COV)` or `(WIN)` starts a new line when its line passes 120 characters.
+
+`--x R` lifts to `SpecWX R` (`X86/Cfg/SpecWX.lean`, the machine's step with external functions, `R` the oracle's
+region, e.g. `Alloc.Reg`): `wstepX R (WINDOW)`, `.bindWX/.monoWX`, `walk_thenWX`/`walk_casesWX`, `call_leafWX`,
+`CallFrame.stepWX`, `SpecWX R`.
 """
 import argparse
 import re
@@ -125,7 +129,7 @@ def insert_after(s, token, new, nargs, hole, cov=None):
         i = j
 
 
-def lift(text, names, window, spec=None, cov=None, win=None):
+def lift(text, names, window, spec=None, cov=None, win=None, x=None):
     parts = re.split(r'(/--.*?-/|--[^\n]*)', text, flags=re.S)
     for k in range(0, len(parts), 2):
         for n in names:
@@ -153,6 +157,11 @@ def lift(text, names, window, spec=None, cov=None, win=None):
     text = insert_after(text, 'call_leaf', 'call_leafW', 3, '(WIN)')
     if win:
         text = text.replace('(WIN)', MARK + win)
+    if x:
+        text = text.replace(f'wstep ({window})', f'wstepX {x} ({window})')
+        text = re.sub(r'Eventually\.(bind|mono)W\b', r'Eventually.\1WX', text)
+        text = re.sub(r'\b(walk_thenW|walk_casesW|call_leafW|CallFrame\.stepW)\b', r'\1X', text)
+        text = re.sub(r'\bSpecW \(', f'SpecWX {x} (', text)
     return text
 
 
@@ -219,11 +228,12 @@ def main():
     ap.add_argument('--win')
     ap.add_argument('--walks')
     ap.add_argument('--local', action='store_true')
+    ap.add_argument('--x')
     a = ap.parse_args()
     names = [n for n in a.names.split(',') if n]
     ren = names + [n for n in a.rename.split(',') if n]
     src = open(a.src).read()
-    res = [wrap(lift(text, ren, a.window, a.spec, a.cov, a.win)).rstrip('\n') + '\n'
+    res = [wrap(lift(text, ren, a.window, a.spec, a.cov, a.win, a.x)).rstrip('\n') + '\n'
            for name, text in blocks(src) if name in names]
     out = ''
     if a.walks:
