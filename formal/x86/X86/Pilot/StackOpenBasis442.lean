@@ -41,7 +41,7 @@ section
 variable [XHost] [AllocModel]
 
 /-- **Cut 460**, back from `from_elem`: the terms with every claim's pattern, `A` zero (`TabB .. 0 0`), R12 `n + 1`,
-RBX `128 p`, frame 96 `n`. -/
+RBX `128 p`, frame 96 `n`; the base (the last claim's cut-442 state). -/
 structure At460 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 460)
   fx : FixB C K m lam phi st
@@ -49,6 +49,7 @@ structure At460 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   r12 : reg st.data .r12 = BitVec.ofNat 64 (clN m + 1)
   rbx : reg st.data .rbx = BitVec.ofNat 64 (nPts m * 2 ^ 7)
   w96 : word st.data.dmem (at' (B m) 96) = BitVec.ofNat 64 (clN m)
+  base : ∃ sb, BaseA C K m lam phi sb st
 
 omit [AllocModel] in
 /-- `A` all zero is `aOf .. 0 0`. -/
@@ -277,7 +278,9 @@ theorem h442a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     rw [el, ep]
     exact aOf_zero (by omega) hz
   refine ⟨hpc2, fx2, ⟨t2, own2, aV, ⟨⟨by rw [el, ec, h64]; exact hle, by rw [ec]; exact hc63, fun _ => ?_⟩,
-    fun _ q hq => ?_⟩, ?_⟩, ?_, ?_, ?_⟩
+    fun _ q hq => ?_⟩, ?_⟩, ?_, ?_, ?_, ⟨st, fx, ht, a.f.own, ⟨hfW, hk12, hl, fun o ho h64' _ => ?_,
+      kZ 136 (by decide) (by decide) (by decide), kZ 624 (by decide) (by decide) (by decide), fun q hq => ?_⟩,
+      kR 304 80 (by decide) (by decide) (by decide) (by decide), fun q hq => ?_⟩⟩
   · rw [ep, ec]
     exact ⟨hp0, hlp, hF.2.2.1, hF.1, hF.2.2.2, AllocZeroed.fresh_apart hF hN0 (oM.of_kept hkm1) (by decide) oN⟩
   · rw [ep, ec] at hq
@@ -297,6 +300,16 @@ theorem h442a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     rw [L144]
     exact NewCall0XChKit.shlN _ (by decide)
   · rw [kZ 96 (by decide) (by decide) (by decide)]; exact a.f.w96
+  · have h := keepB_ex ho h64'
+    have h' := keepB_le ho
+    exact kZ o (by omega) (by omega) h.2.2
+  · rcases hq with hq | hq | hq
+    · exact kR 1128 24 (by decide) (by decide) (by decide) (by decide) q hq
+    · exact kR 304 24 (by decide) (by decide) (by decide) (by decide) q hq
+    · exact kR 352 24 (by decide) (by decide) (by decide) (by decide) q hq
+  · unfold InBlk at hq
+    rw [ep, ec] at hq
+    exact WdcKit.none_of_kept hk1 (fresh_none hF hq)
 
 end
 

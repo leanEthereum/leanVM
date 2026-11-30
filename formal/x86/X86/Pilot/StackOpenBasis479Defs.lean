@@ -19,7 +19,8 @@ The asm (claim `c` in RDX at 479; frame 128 the claims' powers, 48 the index's s
   537 to 546: no ring (730 to 732, `At733`) or the rings' loop (`At547 0`).
 
 The writes go to `A`'s block and the stack, so the cuts carry a base `BaseA` (a state before `A`'s allocation: `FixB`
-and the terms there, `Since` it, `A`'s block none there). `aRows m lam c l`: the table with the first `c` claims' rows
+and the terms there, `Since` it, `A`'s block none there); `gamma`'s block is apart from `A`'s (`gA`).
+`aRows m lam c l`: the table with the first `c` claims' rows
 and claim `c`'s first `l` lanes (`aRows_zero`, `aRows_full`, `aRows_succ`).
 -/
 
@@ -123,16 +124,6 @@ variable [XHost] [AllocModel]
 
 /-! ## The base and the cuts -/
 
-/-- **A base of the rows' loop**: a state before `A`'s allocation with `FixB`, the terms (patterns done, no ring) and
-their blocks owned; `Since` it; `A`'s block none there. -/
-structure BaseA (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List V) (sb st : MachineState) :
-    Prop where
-  fx : FixB C K m lam phi sb
-  terms : TermsAt sb.data.dmem (at' (B m) 304) (tAt m (clN m + 1) 0)
-  own : TermsOwn m sb.data.dmem (at' (B m) 304)
-  since : Since K m sb st
-  aF : ∀ q, InBlk st.data.dmem (at' (B m) 560) 16 q → sb.data.dmem.get? q = none
-
 /-- What the rows' cuts keep of the table: the terms (patterns done, no ring), `A` at frame 560 owned holding
 `aRows c l`, `n_terms` at frame 80. -/
 structure TabR (m : MachineData) (lam : V) (c l : Nat) (d : DataMem) : Prop where
@@ -168,6 +159,7 @@ structure At496 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   gO : OwnV m st.data.dmem (at' (B m) 688) 16
   base : ∃ sb, BaseA C K m lam phi sb st ∧
     ∀ q, InBlk st.data.dmem (at' (B m) 688) 16 q → sb.data.dmem.get? q = none
+  gA : ∀ q, InBlk st.data.dmem (at' (B m) 688) 16 q → ¬InBlk st.data.dmem (at' (B m) 560) 16 q
 
 /-- **Cut 508**, lane `l < 64` of claim `c` next: RBP `gamma`'s lane `l`, RBX its end, R12 `2^64 - n_terms + c + l
 n_terms` (mod `2^64`), R13 `&a[c + l n_terms] + 8`; frame 72 and 40 `gamma`'s capacity and pointer. -/
@@ -191,6 +183,7 @@ structure At508 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   r13 : reg st.data .r13 = at' (ptrAt st.data.dmem (at' (B m) 560)) (16 * (c + l * ntOf m) + 8)
   base : ∃ sb, BaseA C K m lam phi sb st ∧
     ∀ q, InBlk st.data.dmem (at' (B m) 688) 16 q → sb.data.dmem.get? q = none
+  gA : ∀ q, InBlk st.data.dmem (at' (B m) 688) 16 q → ¬InBlk st.data.dmem (at' (B m) 560) 16 q
 
 /-- **Cut 525**, claim `c`'s lanes done: `gamma` to free (frame 72 and 40). -/
 structure At525 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (st : MachineState) :
@@ -205,17 +198,13 @@ structure At525 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   w40 : word st.data.dmem (at' (B m) 40) = ptrAt st.data.dmem (at' (B m) 688)
   base : ∃ sb, BaseA C K m lam phi sb st ∧
     ∀ q, InBlk st.data.dmem (at' (B m) 688) 16 q → sb.data.dmem.get? q = none
-
-/-- Cut 479 with a base. -/
-def At479B (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (st : MachineState) :
-    Prop :=
-  At479 C K k m lam phi c st ∧ ∃ sb, BaseA C K m lam phi sb st
+  gA : ∀ q, InBlk st.data.dmem (at' (B m) 688) 16 q → ¬InBlk st.data.dmem (at' (B m) 560) 16 q
 
 /-! ## The steps -/
 
 /-- **`eq_part(point, offset, lane_vars..log_n)`** and `lambda_c`. -/
 def H479 (C : Callees) (K k : Nat) : Prop :=
-  ∀ m, Pre C K m → ∀ lam phi c st, At479B C K k m lam phi c st → Eventually stepX (At496 C K k m lam phi c) st
+  ∀ m, Pre C K m → ∀ lam phi c st, At479 C K k m lam phi c st → Eventually stepX (At496 C K k m lam phi c) st
 
 /-- **Into the lanes' loop** (`gamma`'s length 64). -/
 def H496 (C : Callees) (K k : Nat) : Prop :=
@@ -229,17 +218,15 @@ def H508 (C : Callees) (K k : Nat) : Prop :=
 /-- **`free(gamma)`**, the next claim or the rings or cut 733. -/
 def H525 (C : Callees) (K k : Nat) : Prop :=
   ∀ m, Pre C K m → ∀ lam phi c st, At525 C K k m lam phi c st →
-    Eventually stepX (fun st' => At479B C K k m lam phi (c + 1) st' ∨ At547 C K k m lam phi 0 st' ∨
+    Eventually stepX (fun st' => At479 C K k m lam phi (c + 1) st' ∨ At547 C K k m lam phi 0 st' ∨
       At733 C K k m lam phi st') st
 
 /-! ## The composition -/
 
 /-- **A claim's rows from the steps.** -/
-theorem b479B {C : Callees} {K k : Nat} (h479 : H479 C K k) (h496 : H496 C K k) (h508 : H508 C K k)
-    (h525 : H525 C K k) {m : MachineData} (hpre : Pre C K m) {lam : V} {phi : List V} {c : Nat} {st : MachineState}
-    (a : At479B C K k m lam phi c st) :
-    Eventually stepX (fun st' => At479B C K k m lam phi (c + 1) st' ∨ At547 C K k m lam phi 0 st' ∨
-      At733 C K k m lam phi st') st := by
+theorem b479 {C : Callees} {K k : Nat} (h479 : H479 C K k) (h496 : H496 C K k) (h508 : H508 C K k)
+    (h525 : H525 C K k) : B479 C K k := by
+  intro m hpre lam phi c st a
   refine Eventually.bind (h479 m hpre lam phi c st a) fun st1 a1 => ?_
   refine Eventually.bind (h496 m hpre lam phi c st1 a1) fun st2 a2 => ?_
   have lanes : Eventually stepX (At525 C K k m lam phi c) st2 := by

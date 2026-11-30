@@ -107,7 +107,7 @@ theorem h460 {C : Callees} {K k : Nat} (hp : Placed code k) :
   have ebx : E.regs .rbx = BitVec.ofNat 64 (nPts m * 2 ^ 7) := a.rbx
   refine .done _ ⟨hpc1, fx1, ⟨t1, own1, (vecE_keep a.tb.aO.vec k560 hel).trans a.tb.aV, aO1,
     (kZ 80 (by decide) (by decide) (by decide) (by decide) (by decide)).trans a.tb.w80⟩,
-    Nat.succ_pos _, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    Nat.succ_pos _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · show st1.data.regs.get64 .rdx = _
     rw [reg_of hm1 dx1]; rfl
   · rw [aG hpre, show 32 + 128 = 160 from rfl, hw1 160 (by decide), m160, p1128]
@@ -139,6 +139,28 @@ theorem h460 {C : Callees} {K k : Nat} (hp : Placed code k) :
     show BinOp.apply .shl .W64 (E.load 0 112 8) (BitVec.ofNat 64 4) = _
     rw [L112, NewCall0XChKit.shlN _ (by decide), show ntOf m * 2 ^ 4 = 16 * ntOf m by rw [Nat.mul_comm]]
   · rw [kZ 96 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact a.w96
+  · obtain ⟨sb, hb⟩ := a.base
+    have kb : ∀ q, InRange (at' (B m) 1128) 24 q ∨ InRange (at' (B m) 304) 24 q ∨ InRange (at' (B m) 352) 24 q →
+        st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq => by
+      rcases hq with hq | hq | hq
+      · exact k1128 q hq
+      · exact kR 304 24 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) q hq
+      · exact kR 352 24 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) q hq
+    have kw : ∀ o, KeepB o → o ≠ 64 → o ≠ 96 → word st1.data.dmem (at' (B m) o) = word st.data.dmem (at' (B m) o) :=
+      fun o ho h64 _ => by
+      have h := keepB_ex ho h64
+      have h' := keepB_le ho
+      exact kZ o (by omega) (by omega) (by omega) (by omega) h.2.1
+    have hc : capAt st1.data.dmem (at' (B m) 560) = capAt st.data.dmem (at' (B m) 560) := by
+      unfold capAt; rw [kZ 560 (by decide) (by decide) (by decide) (by decide) (by decide)]
+    refine ⟨sb, hb.fx, hb.terms, hb.own, hb.since.step (hfW.mono fun q h => .inl h) (fun q _ h => hk1 q h)
+      (fun q _ => hl1 q) kw (kZ 136 (by decide) (by decide) (by decide) (by decide) (by decide))
+      (kZ 624 (by decide) (by decide) (by decide) (by decide) (by decide)) kb,
+      fun q hq => (kR 304 80 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) q hq).trans
+        (hb.kt q hq), fun q hq => hb.aF q ?_⟩
+    unfold InBlk at hq ⊢
+    rw [hc, p560] at hq
+    exact hq
 
 /-- **The next claim, or `A` and the rows' loop.** -/
 theorem h442 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)

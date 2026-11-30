@@ -162,6 +162,17 @@ structure BaseB (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List 
   since : Since K m sb st
   pf : PatsFresh sb.data.dmem st.data.dmem (at' (B m) 304)
 
+/-- **A base of the table's loops**: a state before `A`'s allocation with `FixB`, the terms (patterns done, no ring)
+and their blocks owned; `Since` it, the terms' frame bytes kept; `A`'s block (frame 560) none there. -/
+structure BaseA (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List V) (sb st : MachineState) :
+    Prop where
+  fx : FixB C K m lam phi sb
+  terms : TermsAt sb.data.dmem (at' (B m) 304) (tAt m (clN m + 1) 0)
+  own : TermsOwn m sb.data.dmem (at' (B m) 304)
+  since : Since K m sb st
+  kt : ∀ q, InRange (at' (B m) 304) 80 q → st.data.dmem.get? q = sb.data.dmem.get? q
+  aF : ∀ q, InBlk st.data.dmem (at' (B m) 560) 16 q → sb.data.dmem.get? q = none
+
 /-! ## The cuts -/
 
 /-- **Cut 353**, the patterns' loop head, claim `c < n + 1` next: RBP its slot, RBX `c`, R12 the patterns' pointer,
@@ -190,7 +201,8 @@ structure TabB (m : MachineData) (lam : V) (phi : List V) (cd rd : Nat) (d : Dat
   w80 : word d (at' (B m) 80) = BitVec.ofNat 64 (ntOf m)
 
 /-- **Cut 479**, the claims' rows' loop head, claim `c < n + 1` next: RDX `c`; frame 128 the claims' powers, 48 the
-index bound's start `2^64 - n_terms + c`, 64 the slot `a[c]`'s high limb, 24 `A`'s length, 16 `16 n_terms`, 96 `n`. -/
+index bound's start `2^64 - n_terms + c`, 64 the slot `a[c]`'s high limb, 24 `A`'s length, 16 `16 n_terms`, 96 `n`;
+a base before `A`. -/
 structure At479 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (st : MachineState) :
     Prop where
   pc : st.pc = Host.addrOf (k + 479)
@@ -204,6 +216,7 @@ structure At479 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   w24 : word st.data.dmem (at' (B m) 24) = BitVec.ofNat 64 (lenAt st.data.dmem (at' (B m) 560))
   w16 : word st.data.dmem (at' (B m) 16) = BitVec.ofNat 64 (16 * ntOf m)
   w96 : word st.data.dmem (at' (B m) 96) = BitVec.ofNat 64 (clN m)
+  base : ∃ sb, BaseA C K m lam phi sb st
 
 /-- **Cut 547**, the rings' loop head, point `i < p` next: RDX `i`, R13 frame 688, R15 the ring's offset; frame 64
 `A`'s pointer, 48 its length. -/
