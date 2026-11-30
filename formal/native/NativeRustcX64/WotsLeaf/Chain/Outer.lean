@@ -128,28 +128,15 @@ theorem chain_one (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (h
     have := congrArg BitVec.toNat hdx'
     simp only [BitVec.toNat_ofNat, show Width.W64.bits = 64 from rfl] at this
     omega
-  refine frameStep r hp hpre b15_in_code (List.cons_ne_nil _ _) run_b15 (by decide) rfl hK
-    (extra := [(WotsLeafPre.valuesPtr r.m0 + BitVec.ofNat 64 (16 * i), 16)]) ⟨rfl, trivial⟩
-    (r.extraOK_input hpre hK.1.2.2.2 hin (fun l hl => by
-      have hv := (r.pre_values hpre).2.1
-      have haddr :
-          (WotsLeafPre.valuesPtr r.m0 + BitVec.ofNat 64 (16 * i)).toNat =
-            (WotsLeafPre.valuesPtr r.m0).toNat + 16 * i :=
-        Sym.toNat_add_ofNat _ _ (by unfold NoWrap at hv; omega)
-      apply apart_of_sub
-        (((r.got hpre).1 l hl).2.2.2 (WotsLeafPre.valuesPtr r.m0, 16 * 58) (by simp))
-      · dsimp only
-        rw [haddr]
-        omega
-      · dsimp only
-        rw [haddr]
-        omega)) trivial ⟨by
+  refine frameStep_ro r hp hpre b15_in_code (List.cons_ne_nil _ _) run_b15 (by decide) rfl hK
+    (e := (WotsLeafPre.valuesPtr r.m0 + BitVec.ofNat 64 (16 * i), 16)) ⟨rfl, trivial⟩
+    (r.extraRoOK_input hpre hK.1.2.2.2 hin) trivial ⟨by
       show (m.regs.get64 .rdx).toNat < 58
       omega, trivial⟩ ⟨by
-      show BinOp.apply .add .W64 ((r.envR m _ _).load 0 2776 8)
+      show BinOp.apply .add .W64 ((r.envRo m _ _).load 0 2776 8)
         (BinOp.apply .shl .W64 (m.regs.get64 .rdx) (BitVec.ofNat 64 4)) =
           WotsLeafPre.valuesPtr r.m0 + BitVec.ofNat 64 (16 * i) + BitVec.ofInt 64 0
-      rw [r.load_valuesPtr hpre hs, hdx', shl4 (by omega)]
+      rw [r.load_valuesPtr_ro hpre hs, hdx', shl4 (by omega)]
       simp only [BinOp.apply, low_W64, ext_W64]
       simp, trivial⟩ fun st hm hK1 hkb hpc ↦ ?_
   -- The chain's value at `80`, `16 i` at `456`, the digit in R14.
@@ -159,33 +146,33 @@ theorem chain_one (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (h
         rw [BitVec.add_zero, values_getD r hi]
         exact r.input_bytes hpre ((r.frame_iff m).1 hK.1) hin)
   have h456 : BytesAt st.data.dmem (r.off 456) (regBytes (BitVec.ofNat 64 (16 * i))) := by
-    have := frame_covers hm (o := 456) (n := 8) (v := .bin .shl .W64 (.reg .rdx) (.lit 4))
+    have := frame_covers_ro hm (o := 456) (n := 8) (v := .bin .shl .W64 (.reg .rdx) (.lit 4))
       (by decide) (by decide +kernel)
-    rw [show (Sym.bin .shl .W64 (.reg .rdx) (.lit 4)).eval (r.envR m _ _) =
+    rw [show (Sym.bin .shl .W64 (.reg .rdx) (.lit 4)).eval (r.envRo m _ _) =
       BitVec.ofNat 64 (16 * i) by
         show BinOp.apply .shl .W64 (m.regs.get64 .rdx) (BitVec.ofNat 64 4) = _
         rw [hdx', shl4 (by omega)]] at this
     exact this
   have hx14 : (Sym.un (.zext .W8) .W32 (.loadx 0 614 (.reg .rdx) 1)).eval
-      (r.envR m [(WotsLeafPre.valuesPtr r.m0 + BitVec.ofNat 64 (16 * i), 16)]
+      (r.envRo m [(WotsLeafPre.valuesPtr r.m0 + BitVec.ofNat 64 (16 * i), 16)]
         (r.pc (NativeRustcX64.Xmss.WotsLeaf.b15Offset + b15.length)).toBitVec) = BitVec.ofNat 64 (r.digit i) := by
-    show UnOp.apply (.zext .W8) .W32 ((r.envR m _ _).load 0 (614 + (m.regs.get64 .rdx).toNat) 1) = _
-    rw [hti, Env.load_of_bytesAt (env := r.envR m [(WotsLeafPre.valuesPtr r.m0 +
+    show UnOp.apply (.zext .W8) .W32 ((r.envRo m _ _).load 0 (614 + (m.regs.get64 .rdx).toNat) 1) = _
+    rw [hti, Env.load_of_bytesAt (env := r.envRo m [(WotsLeafPre.valuesPtr r.m0 +
       BitVec.ofNat 64 (16 * i), 16)] (r.pc (NativeRustcX64.Xmss.WotsLeaf.b15Offset + b15.length)).toBitVec) (r := 0) (off := 614 + i)
       (n := 1) (bs := [(r.digitsPre 58).getD i 0]) rfl hbyte, ofInt_ofBytes_one,
       zext8 (by have := hd3; unfold Run.digit at this; omega)]
     rfl
-  have h14 : Run.RegIs st.data .r14 (BitVec.ofNat 64 (r.digit i)) := regIs_eval hm rfl hx14
-  have hdx1 : Run.RegIs st.data .rdx (BitVec.ofNat 64 i) := regIs_reg hm rfl hdx
-  have h12' : Run.RegIs st.data .r12 (r.off 112) := regIs_reg hm rfl h12
-  have h13' : Run.RegIs st.data .r13 (Labels.label "memcpy").toBitVec := regIs_reg hm rfl h13
-  have hbx' : Run.RegIs st.data .rbx (Labels.label "memset").toBitVec := regIs_reg hm rfl hbx
+  have h14 : Run.RegIs st.data .r14 (BitVec.ofNat 64 (r.digit i)) := regIs_eval_ro hm rfl hx14
+  have hdx1 : Run.RegIs st.data .rdx (BitVec.ofNat 64 i) := regIs_reg_ro hm rfl hdx
+  have h12' : Run.RegIs st.data .r12 (r.off 112) := regIs_reg_ro hm rfl h12
+  have h13' : Run.RegIs st.data .r13 (Labels.label "memcpy").toBitVec := regIs_reg_ro hm rfl h13
+  have hbx' : Run.RegIs st.data .rbx (Labels.label "memset").toBitVec := regIs_reg_ro hm rfl hbx
   have hK15 : Keep r (r.endSlots i) st.data :=
     hK1.add ⟨⟨length_regBytes _, by norm_num, h456⟩, trivial⟩
   have hcond := pc_cond hpc (b := decide (r.digit i = 3)) (by
     show (!(CmpOp.apply .ult .W64 ((Sym.un (.zext .W8) .W32 (.loadx 0 614 (.reg .rdx) 1)).eval
-      (r.envR m _ _)) (BitVec.ofNat 64 2)) && !(CmpOp.apply .eq .W64
-      ((Sym.un (.zext .W8) .W32 (.loadx 0 614 (.reg .rdx) 1)).eval (r.envR m _ _))
+      (r.envRo m _ _)) (BitVec.ofNat 64 2)) && !(CmpOp.apply .eq .W64
+      ((Sym.un (.zext .W8) .W32 (.loadx 0 614 (.reg .rdx) 1)).eval (r.envRo m _ _))
       (BitVec.ofNat 64 2))) = _
     rw [hx14]
     generalize r.digit i = d at hd3 ⊢

@@ -6,11 +6,10 @@ import Native.Xmss.ModelSpec
 /-!
 # `xmss_verify`'s model, as its machine code computes it
 
-`xmssVerify` of the input words `w` unfolded to the layers' roots (`xmssVerify_eq`): the key's
-bytes (`pkB`, its root and public parameter `root`, `pp`), the message's (`msgB`), the signature's
-(`sigB`), its layers (`bottomL`, `topL`, parsed by `from_bytes`'s closure from cursors `4` and
-`1204`) and the keys' indices (`li`, `li1`). The `u32` of a word's first four bytes
-(`u32Bytes_toUInt32`).
+`xmssVerifyBytes` of the inputs' bytes `w` (the key's, the message's and the signature's) unfolded
+to the layers' roots (`xmssVerify_eq`): the key's root and public parameter (`root`, `pp`), the
+message (`msgB`), the signature's layers (`bottomL`, `topL`, read by `LayerSignature::read` from
+cursors `4` and `1204`) and the keys' indices (`li`, `li1`).
 -/
 
 namespace NativeRustcX64.Xmss.XmssVerify
@@ -19,14 +18,24 @@ open NativeRustc NativeRustc.Xmss LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-variable (w : Nat → UInt64)
+/-- `xmss_verify`'s three inputs: the crate's byte encodings of the key, the message and the
+signature. -/
+structure Inputs where
+  /-- The public key's bytes. -/
+  pk : List UInt8
+  /-- The message's bytes. -/
+  msg : List UInt8
+  /-- The signature's bytes. -/
+  sig : List UInt8
+
+variable (w : Inputs)
 
 /-- The key's bytes. -/
-def pkB : List UInt8 := pkBytes w
+def pkB : List UInt8 := w.pk
 /-- The message's bytes. -/
-def msgB : List UInt8 := messageBytes w
+def msgB : List UInt8 := w.msg
 /-- The signature's bytes. -/
-def sigB : List UInt8 := sigBytes w
+def sigB : List UInt8 := w.sig
 /-- The key's root. -/
 def root : List UInt8 := (pkB w).take 16
 /-- The public parameter. -/
@@ -35,43 +44,32 @@ def pp : List UInt8 := (pkB w).drop 16
 def bottomL : LayerSignature := (takeLayer (sigB w) 4).1
 /-- The top layer's signature. -/
 def topL : LayerSignature := (takeLayer (sigB w) 1204).1
-/-- The bottom layer's key index: the leaf index. -/
-def li : UInt32 := (w 8).toUInt32
+/-- The bottom layer's key index: the leaf index, the signature's first four bytes. -/
+def li : UInt32 := u32Of ((sigB w).take 4)
+/-- The leaf index as the 64-bit word the machine code holds it in (zero-extended). -/
+def w8 : UInt64 := (li w).toUInt64
 /-- The top layer's key index. -/
 def li1 : UInt32 := layerIndex (li w) 1
 
 /-- **`xmss_verify`'s model** layer by layer. -/
-theorem xmssVerify_eq : xmssVerify w =
+theorem xmssVerify_eq : xmssVerifyBytes w.pk w.msg w.sig =
     match layerRoot (pp w) 0 (li w) (msgB w) (bottomL w) with
     | none => false
     | some (_, r0) =>
       match layerRoot (pp w) 1 (li1 w) r0 (topL w) with
       | none => false
       | some (_, r) => r == root w := by
-  have hli : u32Of ((sigBytes w).take 4) = li w := by
-    rw [sigBytes, List.take_left' (length_u32Bytes _), u32Of_u32Bytes]
-    rfl
   have h0 : layerIndex (li w) 0 = li w := by
     unfold layerIndex
     simp
-  unfold xmssVerify verify Signature.fromBytes PublicKey.fromBytes
-  simp only [hli, h0]
+  have hb : (Signature.fromBytes w.sig).bottom = bottomL w := rfl
+  have ht : (Signature.fromBytes w.sig).top = topL w := rfl
+  have hl : (Signature.fromBytes w.sig).leafIndex = li w := rfl
+  have hp : (PublicKey.fromBytes w.pk).publicParam = pp w := rfl
+  have hr : (PublicKey.fromBytes w.pk).merkleRoot = root w := rfl
+  unfold xmssVerifyBytes verify
+  rw [hb, ht, hl, hp, hr, h0]
   rfl
-
-/-- The `u32` of a word's bytes: its first four. -/
-theorem u32Bytes_toUInt32 (x : UInt64) : u32Bytes x.toUInt32 = (wordBytes x).take 4 := by
-  rw [u32Bytes, Native.XmssVerifier.wordBytes_eq_bytes]
-  apply List.ext_getElem (by simp [Native.XmssVerifier.bytes])
-  intro i h1 h2
-  simp only [Native.XmssVerifier.bytes, List.getElem_map, List.getElem_range, List.getElem_take]
-  simp only [Native.XmssVerifier.bytes, List.length_map, List.length_range] at h1
-  apply UInt8.toNat_inj.mp
-  rw [UInt8.toNat_ofNat', UInt8.toNat_ofNat', UInt64.toNat_toUInt32]
-  have h : 256 ^ i * 256 ^ (4 - i) = 2 ^ 32 := by
-    rw [← Nat.pow_add, show i + (4 - i) = 4 by omega]
-    rfl
-  rw [← h, Nat.mod_mul_right_div_self, Nat.mod_mod_of_dvd]
-  exact ⟨256 ^ (4 - i - 1), by rw [← Nat.pow_succ']; congr 1; omega⟩
 
 end
 

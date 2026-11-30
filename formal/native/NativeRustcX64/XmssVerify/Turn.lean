@@ -6,7 +6,7 @@ public import NativeRustcX64.XmssVerify.Bytes
 /-!
 # `xmss_verify`: what its path loops' blocks store (x86-64)
 
-A path turn's blocks run with the frame below the layers (region 0, `3356` bytes),
+A path turn's blocks run with the frame below the layers (region 0, `908` bytes),
 the turn's node of the path (region 1, `16` bytes), and the memset GOT slot (region 2)
 (`nodeR`, `node_wf`). The bytes of a store to the frame (`frameWrite`), a path step's two children stored in the order the bit test
 says (`childrenAt`), a node's address (`addrAt`), and the values the blocks compute
@@ -19,26 +19,26 @@ open NativeRustcX64.Sym LeanVM.Protocol.KeccakHash NativeRustc NativeRustc.Xmss
 
 public section
 
-variable [Labels] {w : Nat → UInt64} {m₀ m m' : MachineData}
+variable [Labels] {w : Inputs} {m₀ m m' : MachineData}
 
 /-- A path turn's regions: the frame below the layers, the path node at the frame offset
 `o`, and the memset GOT slot. -/
 abbrev nodeR (m₀ : MachineData) (o : Nat) : List (BitVec 64 × Nat) :=
-  [(ad m₀ fr, 3356), (ad m₀ (fr + o), 16), (gotAddr "memset", 8)]
+  [(ad m₀ fr, 908), (ad m₀ (fr + o), 16), (gotAddr "memset", 8)]
 
-theorem node_wf (P : Pre w m₀) (hk : Kept m₀.dmem m.dmem) {o : Nat} (ho : 3356 ≤ o)
-    (ho' : o + 16 ≤ 5816) {vs : Nat → BitVec 64} {ret : BitVec 64} :
+theorem node_wf (P : Pre w m₀) (hk : Kept m₀.dmem m.dmem) {o : Nat} (ho : 908 ≤ o)
+    (ho' : o + 16 ≤ 3368) {vs : Nat → BitVec 64} {ret : BitVec 64} :
     (Env.ofMachine m (nodeR m₀ o) vs ret).WF :=
-  Env.wf_of ⟨⟨(P.mapped.sub (i := fr) (k := 3356) (by fro)).kept hk, P.ad_nw (by fro)⟩,
+  Env.wf_of ⟨⟨(P.mapped.sub (i := fr) (k := 908) (by fro)).kept hk, P.ad_nw (by fro)⟩,
       ⟨(P.mapped.sub (i := fr + o) (k := 16) (by fro)).kept hk, P.ad_nw (by fro)⟩,
       ⟨(P.got.mapped (by simp)).kept hk, (P.got.1 "memset" (by simp)).2.1⟩, trivial⟩
-    (pairwise3 (P.apart_ad (s := 3356) (s' := 16) (by omega) (by fro) (by fro)
+    (pairwise3 (P.apart_ad (s := 908) (s' := 16) (by omega) (by fro) (by fro)
       (by decide) (by decide))
       (got_apart P (by simp) (by fro) (by dsimp; decide)).symm
       (got_apart P (by simp) (by fro) (by dsimp; decide)).symm)
 
 theorem match_stN (P : Pre w m₀)
-    (hs : SameOutside m₀.dmem m.dmem (InRange (lo m₀) 9248))
+    (hs : SameOutside m₀.dmem m.dmem (InRange (lo m₀) 6800))
     {o : Nat} {ret : BitVec 64} {known : List (Reg64 × Sym)}
     (hk : AllOf (fun p => reg m p.1 =
       p.2.eval (Env.ofMachine m (nodeR m₀ o) (fun _ => 0) ret))
@@ -108,49 +108,49 @@ theorem eval_ptr1 {O : Nat} {vs : Nat → BitVec 64} {ret : BitVec 64} (q : Nat)
   show ad m₀ (fr + O) + BitVec.ofInt 64 (q : Int) = _
   rw [BitVec.ofInt_natCast, ad_add]
 
-/-- **A hash's first 16 bytes** copied from `184` to `592` by two 8-byte loads and stores. -/
+/-- **A hash's first 16 bytes** copied from `136` to `544` by two 8-byte loads and stores. -/
 theorem copy16 {N : Nat} {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hm : Match (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret) S m')
-    (hN : 608 ≤ N) (h0 : ∀ t < 8, findWrite 0 (592 + t) S.mem = some (.load 0 184 8, t))
-    (h1 : ∀ t < 8, findWrite 0 (600 + t) S.mem = some (.load 0 192 8, t)) {X : List UInt8}
-    (hX : X.length = 32) (hb : BytesAt m.dmem (ad m₀ (fr + 184)) X) :
-    BytesAt m'.dmem (ad m₀ (fr + 592)) (X.take 16) := by
-  have w0 := frameWrite hm (o := 592) (by omega) h0
-  have w1 := frameWrite hm (o := 600) (by omega) h1
+    (hN : 560 ≤ N) (h0 : ∀ t < 8, findWrite 0 (544 + t) S.mem = some (.load 0 136 8, t))
+    (h1 : ∀ t < 8, findWrite 0 (552 + t) S.mem = some (.load 0 144 8, t)) {X : List UInt8}
+    (hX : X.length = 32) (hb : BytesAt m.dmem (ad m₀ (fr + 136)) X) :
+    BytesAt m'.dmem (ad m₀ (fr + 544)) (X.take 16) := by
+  have w0 := frameWrite hm (o := 544) (by omega) h0
+  have w1 := frameWrite hm (o := 552) (by omega) h1
   have hh := halves hb
   have l0 : (X.take 8).length = 8 := by simp [hX]
   have l1 : ((X.drop 8).take 8).length = 8 := by simp [hX]
   have r0 := regBytes_frame (N := N) (rest := rest) (vs := vs) (ret := ret) l0 hh.1
-  have r1 := regBytes_frame (N := N) (rest := rest) (vs := vs) (ret := ret) (o := 192) l1
-    (by rw [show fr + 192 = fr + 184 + 8 by omega]; exact hh.2)
-  change BytesAt _ _ (regBytes (Env.load _ 0 184 8)) at w0
-  change BytesAt _ _ (regBytes (Env.load _ 0 192 8)) at w1
+  have r1 := regBytes_frame (N := N) (rest := rest) (vs := vs) (ret := ret) (o := 144) l1
+    (by rw [show fr + 144 = fr + 136 + 8 by omega]; exact hh.2)
+  change BytesAt _ _ (regBytes (Env.load _ 0 136 8)) at w0
+  change BytesAt _ _ (regBytes (Env.load _ 0 144 8)) at w1
   rw [r0] at w0
   rw [r1] at w1
   rw [show (16 : Nat) = 8 + 8 from rfl, List.take_add]
-  exact BytesAt.append_ad w0 (by rw [l0, show fr + 592 + 8 = fr + 600 by omega]; exact w1)
+  exact BytesAt.append_ad w0 (by rw [l0, show fr + 544 + 8 = fr + 552 by omega]; exact w1)
 
 /-- **A path step's children**, in the order the condition says: the stores of `cur`'s and the
-sibling's 8-byte halves at `88`. -/
+sibling's 8-byte halves at `72`. -/
 theorem childrenAt {N : Nat} {rest : List (BitVec 64 × Nat)} {vs : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState}
-    (hm : Match (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret) S m') (hN : 120 ≤ N) {c : SBool}
+    (hm : Match (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret) S m') (hN : 104 ≤ N) {c : SBool}
     {a0 a1 b0 b1 : Sym}
-    (h0 : ∀ t < 8, findWrite 0 (88 + t) S.mem = some (.ite c a0 b0, t))
-    (h1 : ∀ t < 8, findWrite 0 (96 + t) S.mem = some (.ite c a1 b1, t))
-    (h2 : ∀ t < 8, findWrite 0 (104 + t) S.mem = some (.ite c b0 a0, t))
-    (h3 : ∀ t < 8, findWrite 0 (112 + t) S.mem = some (.ite c b1 a1, t)) {cur sib : List UInt8}
+    (h0 : ∀ t < 8, findWrite 0 (72 + t) S.mem = some (.ite c a0 b0, t))
+    (h1 : ∀ t < 8, findWrite 0 (80 + t) S.mem = some (.ite c a1 b1, t))
+    (h2 : ∀ t < 8, findWrite 0 (88 + t) S.mem = some (.ite c b0 a0, t))
+    (h3 : ∀ t < 8, findWrite 0 (96 + t) S.mem = some (.ite c b1 a1, t)) {cur sib : List UInt8}
     (hcur : regBytes (a0.eval (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret)) ++
       regBytes (a1.eval (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret)) = cur)
     (hsib : regBytes (b0.eval (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret)) ++
       regBytes (b1.eval (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret)) = sib) :
-    BytesAt m'.dmem (ad m₀ (fr + 88))
+    BytesAt m'.dmem (ad m₀ (fr + 72))
       (if c.eval (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret) = true then cur ++ sib
         else sib ++ cur) := by
-  have w0 := frameWrite hm (o := 88) (by omega) h0
-  have w1 := frameWrite hm (o := 96) (by omega) h1
-  have w2 := frameWrite hm (o := 104) (by omega) h2
-  have w3 := frameWrite hm (o := 112) (by omega) h3
+  have w0 := frameWrite hm (o := 72) (by omega) h0
+  have w1 := frameWrite hm (o := 80) (by omega) h1
+  have w2 := frameWrite hm (o := 88) (by omega) h2
+  have w3 := frameWrite hm (o := 96) (by omega) h3
   subst hcur hsib
   have l := length_regBytes
   by_cases hc : c.eval (Env.ofMachine m ((ad m₀ fr, N) :: rest) vs ret) = true <;>

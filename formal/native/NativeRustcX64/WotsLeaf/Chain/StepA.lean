@@ -194,17 +194,16 @@ theorem seg_b18 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b18Offset⟩ := by
   have hin := r.pre_pp hpre
   have h104 := (stepSlots_chain hK.2).2.2.2.2.1.2.2
-  have hm₀ := match_seeded (match_frameS
+  have hm₀ := match_seeded_ro (match_frameS_ro
     (fun _ hl _ hi => r.got_byte hpre hK.1.2.2.1 hl hi) hK.1.1 (sextra := [16])
     (extra := [(reg r.m0 .rsi, 16)]) (ret := (r.pc (NativeRustcX64.Xmss.WotsLeaf.b18Offset + b18.length)).toBitVec) (k := [])
     (bounds := [])
     (aliases := [(.load 0 104 8, (4, 0))]) ⟨rfl, trivial⟩ trivial trivial ⟨by
-      show (r.envR m [(reg r.m0 .rsi, 16)] _).load 0 104 8 = reg r.m0 .rsi + BitVec.ofInt 64 0
-      rw [r.load_word h104]
+      show (r.envRo m [(reg r.m0 .rsi, 16)] _).load 0 104 8 = reg r.m0 .rsi + BitVec.ofInt 64 0
+      rw [r.load_word_ro h104]
       simp, trivial⟩) h448
-  refine frameStepS r hp hpre b18_in_code (List.cons_ne_nil _ _) run_b18 (by decide) rfl hK
-    (r.extraOK_input hpre hK.1.2.2.2 hin
-      (fun l hl => ((r.got hpre).1 l hl).2.2.2 (reg r.m0 .rsi, 16) (by simp))) hm₀ fun st hm hK1 _ hpc ↦ ?_
+  refine frameStepS_ro r hp hpre b18_in_code (List.cons_ne_nil _ _) run_b18 (by decide) rfl hK
+    (r.extraRoOK_input hpre hK.1.2.2.2 hin) hm₀ fun st hm hK1 _ hpc ↦ ?_
   have hpp0 : BytesAt m.dmem (reg r.m0 .rsi + BitVec.ofNat 64 0) r.pp := by
     rw [BitVec.add_zero]
     exact r.input_bytes hpre ((r.frame_iff m).1 hK.1) hin
@@ -212,14 +211,14 @@ theorem seg_b18 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     copy16 hm (k := 0) (b := r.base) (sz := 2784) rfl (o := 312) (k' := 4) (o' := 0) (by decide)
       (by decide +kernel) (by decide +kernel) (length_pp r) hpp0
   have h16 : BytesAt st.data.dmem (r.off 448) (regBytes (BitVec.ofNat 64 16)) :=
-    frame_covers hm (o := 448) (n := 8) (v := .lit 16) (by decide) (by decide +kernel)
+    frame_covers_ro hm (o := 448) (n := 8) (v := .lit 16) (by decide) (by decide +kernel)
   obtain ⟨s672, s112, s472, -⟩ := allOf_right hK1.2
   refine pc_at ((pc_true hpc).trans (Run.label_of_block r hp b21_in_code rfl)) ?_
   exact seg_b21 hp hc hpre hp3 had hP
     (hK1.left.add ⟨s672, s112, ⟨length_pp r, by norm_num, hpp⟩, s472,
       ⟨length_regBytes _, by norm_num, h16⟩, trivial⟩)
-    (regIs_lit hm rfl) (regIs_reg hm rfl h14) (regIs_reg hm rfl h12)
-    (regIs_reg hm rfl h13) cont
+    (regIs_lit hm rfl) (regIs_reg_ro hm rfl h14) (regIs_reg_ro hm rfl h12)
+    (regIs_reg_ro hm rfl h13) cont
 
 /-- **`b17`**: the payload at `672`, the step's address at `472`, `memset` of hasher A; then
 `b18`. -/

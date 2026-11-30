@@ -69,6 +69,24 @@ def ExtraOK [Labels] (r : Run) (m : MachineData) (extra : List (BitVec 64 × Nat
     extra.Pairwise (fun e e' ↦ Apart e.1 e.2 e'.1 e'.2) ∧
     ∀ l ∈ ["memcpy", "memset"], ∀ e ∈ extra, Apart (gotAddr l) 8 e.1 e.2
 
+/-- The frame's environment for a block reading an input through its extra region: the GOT slots
+(regions 2, 3) and the extra region (4) are read-only, so they need not be apart from one
+another. -/
+abbrev Run.envRo [Labels] (r : Run) (m : MachineData) (extra : List (BitVec 64 × Nat))
+    (ret : BitVec 64) : Env :=
+  { r.envR m extra ret with roRegions := [2, 3, 4] }
+
+/-- The known registers of `frameSRo k` hold their values. -/
+def KnownRoOK [Labels] (r : Run) (m : MachineData) (extra : List (BitVec 64 × Nat))
+    (ret : BitVec 64) (k : List (Reg64 × Sym)) : Prop :=
+  AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.envRo m extra ret)) k
+
+/-- A read-only extra region is mapped, does not wrap, and is apart from the frame's two regions.
+Nothing is asked of it against the GOT slots. -/
+def ExtraRoOK (r : Run) (m : MachineData) (e : BitVec 64 × Nat) : Prop :=
+  (Mapped m.dmem e.1 e.2 ∧ NoWrap e.1 e.2) ∧ Apart r.base regionSize e.1 e.2 ∧
+    Apart (r.base - 8#64) 8 e.1 e.2
+
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
   ∀ o (bs : List UInt8), o + bs.length ≤ 2768 → Run.noWriteIn S o bs.length = true →
@@ -376,6 +394,155 @@ theorem kc_of_call (hpre : r.Pre) {m₁ m₂ : MachineData} (hsp : rspOf m₁ = 
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hsp ha hN hout ho hd h
 
+/-! ## Blocks reading an input: the extra region read-only -/
+
+theorem eval_ptr0_ro (m : MachineData) (extra : List (BitVec 64 × Nat)) (ret : BitVec 64) (o : Nat) :
+    (Sym.ptr 0 o).eval (r.envRo m extra ret) = r.off o := by
+  simp only [Sym.eval, Run.off, BitVec.ofInt_natCast]
+  rfl
+
+/-- `regIs_reg` in the frame's environment with read-only extras. -/
+theorem regIs_reg_ro {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {S : SState} (hm : Match (r.envRo m extra ret) S m') {y : Reg64}
+    {v : BitVec 64} (h : S.reg y = some (.reg y)) (hv : Run.RegIs m y v) : Run.RegIs m' y v := by
+  unfold Run.RegIs reg at *
+  rw [hm.regs y _ h]
+  exact hv
+
+/-- `match_frameS` for `frameSRo`, in the frame's environment with read-only extras. -/
+theorem match_frameS_ro {m : MachineData}
+    (hgot : ∀ l ∈ ["memcpy", "memset"], ∀ i < 8,
+      m.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
+        some (byteOf (Labels.label l).toBitVec i))
+    (hsp : reg m .rsp = r.base) {extra : List (BitVec 64 × Nat)}
+    {sextra : List Nat} (hex : RegionsOk sextra extra) {ret : BitVec 64} {k : List (Reg64 × Sym)}
+    (hk : KnownRoOK r m extra ret k) {bounds : List (Sym × Nat)}
+    (hbounds : AllOf (fun p ↦ (p.1.eval (r.envRo m extra ret)).toNat < p.2) bounds)
+    {aliases : List (Sym × Nat × Int)}
+    (haliases : AllOf (fun p ↦ p.1.eval (r.envRo m extra ret) =
+      (r.envRo m extra ret).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases) :
+    Match (r.envRo m extra ret) (frameSRo k sextra bounds aliases) m := by
+  apply Match.withKnownBytes
+  · apply Match.withKnownBytes
+    · apply match_ofMachine_ro
+      · exact ⟨rfl, rfl, rfl, rfl, hex⟩
+      · exact ⟨by simpa [Sym.eval, Run.envRo, Run.envR, Run.env, Env.base] using hsp, hk⟩
+      · exact trivial
+      · exact hbounds
+      · refine ⟨?_, ?_, ?_, haliases⟩
+        · change r.base + BitVec.ofInt 64 (-8) = r.base - 8#64 + BitVec.ofInt 64 0
+          simp [BitVec.sub_eq_add_neg]
+        · simp [Sym.eval, Env.base, gotAddr]
+        · simp [Sym.eval, Env.base, gotAddr]
+    · intro i hi
+      simpa [Sym.eval, Run.envRo, Run.envR, Run.env, Env.base] using
+        hgot "memcpy" (by simp) i hi
+  · intro i hi
+    simpa [Sym.eval, Run.envRo, Run.envR, Run.env, Env.base] using
+      hgot "memset" (by simp) i hi
+
+/-- The frame's environment with one read-only extra region is well formed: the frame's two
+regions are apart from each other, from the GOT slots and from the extra region; the GOT slots
+and the extra region, never written, need not be apart from one another. -/
+theorem envRo_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
+    {e : BitVec 64 × Nat} (hx : ExtraRoOK r m e) (ret : BitVec 64) :
+    (r.envRo m [e] ret).WFRo := by
+  have hc := (r.got hpre).1 "memcpy" (by simp)
+  have hs := (r.got hpre).1 "memset" (by simp)
+  have hw := r.frame_wf hpre hk (fun _ ↦ 0) ret
+  have h01 : Apart r.base regionSize (r.base - 8#64) 8 :=
+    hw.disjoint 0 1 _ _ _ _ (by decide) rfl rfl
+  refine Env.wf_of_ro
+    ⟨⟨hw.mapped 0 _ _ rfl, hw.noWrap 0 _ _ rfl⟩, ⟨hw.mapped 1 _ _ rfl, hw.noWrap 1 _ _ rfl⟩,
+      ⟨fun i hi => hk _ ((r.got hpre).mapped (by simp : "memcpy" ∈ _) i hi), hc.2.1⟩,
+      ⟨fun i hi => hk _ ((r.got hpre).mapped (by simp : "memset" ∈ _) i hi), hs.2.1⟩,
+      hx.1, trivial⟩ ?_
+  intro i j b b' n n' hro hne hi hj
+  change [(r.base, regionSize), (r.base - 8#64, 8), (gotAddr "memcpy", 8),
+    (gotAddr "memset", 8), e][i]? = some (b, n) at hi
+  change [(r.base, regionSize), (r.base - 8#64, 8), (gotAddr "memcpy", 8),
+    (gotAddr "memset", 8), e][j]? = some (b', n') at hj
+  have hj5 : j < 5 := by simpa using (List.getElem?_eq_some_iff.mp hj).1
+  have hi2 : i < 2 := by
+    change i ∉ [2, 3, 4] at hro
+    have hi5 : i < 5 := by simpa using (List.getElem?_eq_some_iff.mp hi).1
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hro
+    omega
+  interval_cases i <;> interval_cases j <;>
+    simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, Option.some.injEq,
+      Prod.mk.injEq] at hi hj <;> obtain ⟨rfl, rfl⟩ := hi
+  · exact absurd rfl hne
+  · obtain ⟨rfl, rfl⟩ := hj
+    exact h01
+  · obtain ⟨rfl, rfl⟩ := hj
+    exact (r.got_apart_regions hpre (by simp)).1
+  · obtain ⟨rfl, rfl⟩ := hj
+    exact (r.got_apart_regions hpre (by simp)).1
+  · obtain rfl : e = (b', n') := hj
+    exact hx.2.1
+  · obtain ⟨rfl, rfl⟩ := hj
+    exact h01.symm
+  · exact absurd rfl hne
+  · obtain ⟨rfl, rfl⟩ := hj
+    exact (r.got_apart_regions hpre (by simp)).2
+  · obtain ⟨rfl, rfl⟩ := hj
+    exact (r.got_apart_regions hpre (by simp)).2
+  · obtain rfl : e = (b', n') := hj
+    exact hx.2.2
+
+/-- `SlotsAt.of_block` in the frame's environment with read-only extras. -/
+theorem SlotsAt.of_block_ro (hpre : r.Pre) {m m' : MachineData} {extra : List (BitVec 64 × Nat)}
+    {ret : BitVec 64} {S : SState} (hm : Match (r.envRo m extra ret) S m')
+    (hwf : (r.envRo m extra ret).WFRo) {L : List Slot} (h : SlotsAt r m L)
+    (hL : slotsKept S L = true) : SlotsAt r m' L :=
+  allOf_imp (fun s hs ⟨hl, ho, hb⟩ ↦ ⟨hl, ho, r.bytesAt_kept_ro hpre rfl rfl (show 0 ∉ [2, 3, 4] by decide) hm hwf
+    (by omega) hb (by rw [hl]; exact slotsKept_spec hL s hs)⟩) h
+
+/-- `frameAt_of_match` in the frame's environment with read-only extras. -/
+theorem frameAt_of_match_ro (hpre : r.Pre) {sp : BitVec 64} {m m' : MachineData}
+    (hF : r.FrameAt sp m) {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+    (hm : Match (r.envRo m extra ret) S m') (hwf : (r.envRo m extra ret).WFRo) {sp' : BitVec 64}
+    (hsp : reg m' .rsp = sp') (hw : Run.frameWrites S = true) : r.FrameAt sp' m' := by
+  have hb := r.base_toNat hpre
+  have hc := r.callSp_toNat hpre
+  refine hF.of_block hsp (hm.sameOutside_ro hwf) ?_ (hm.kept_ro hwf)
+  rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
+  simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
+    decide_eq_true_eq] at hw
+  rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hoff⟩
+  · rw [hw0] at hr
+    cases hr
+    exact r.inRange_off hpre (a := 0) (n := 2712) (by decide) (by
+      have := r.off_toNat hpre (a := 2712) (by decide)
+      rw [Run.off_zero, Sym.inRange_iff (by omega)]
+      omega)
+  · rw [hw1] at hr
+    cases hr
+    have hs := r.off_toNat hpre (a := 2712) (by decide)
+    refine ⟨?_, ?_⟩
+    · rw [r.stackArea_iff hpre]
+      omega
+    · rw [Sym.inRange_iff (by rw [hs]; omega), hs]
+      omega
+
+/-- `Keep.of_block` in the frame's environment with read-only extras. -/
+theorem Keep.of_block_ro (hpre : r.Pre) {L : List Slot} {m m' : MachineData} (hK : Keep r L m)
+    {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
+    (hm : Match (r.envRo m extra ret) S m') (hwf : (r.envRo m extra ret).WFRo)
+    (hok : blockOK S 0 = true) (hL : slotsKept S L = true) : Keep r L m' := by
+  simp only [blockOK, Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨hw, hsp⟩ := hok
+  refine ⟨(r.frame_iff m').2 (frameAt_of_match_ro hpre ((r.frame_iff m).1 hK.1) hm hwf ?_ hw),
+    hK.2.of_block_ro hpre hm hwf hL⟩
+  unfold reg
+  rw [hm.regs .rsp _ hsp, show (0 : Int) = ((0 : Nat) : Int) from rfl, eval_ptr0_ro, Run.off_zero]
+
+/-- `kb_of_block` in the frame's environment with read-only extras. -/
+theorem kb_of_block_ro (hpre : r.Pre) {m m' : MachineData} {extra : List (BitVec 64 × Nat)}
+    {ret : BitVec 64} {S : SState} (hm : Match (r.envRo m extra ret) S m')
+    (hwf : (r.envRo m extra ret).WFRo) : KB r S m m' :=
+  fun _ _ ho hn hb ↦ r.bytesAt_kept_ro hpre rfl rfl (show 0 ∉ [2, 3, 4] by decide) hm hwf ho hb hn
+
 /-! ## The callees from the frame -/
 
 /-- **`memset(a, 0, n)`** from the frame: its precondition, and after it the `n` zeros, what the
@@ -413,7 +580,7 @@ theorem updateFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ca
     (h2 : (reg m₁ .rdx).toNat = n) (ha : a + 344 ≤ 2712) (hb : b + n ≤ 2768)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) (hL : slotsOff L a 344 = true) {x bs : List UInt8}
     (hH : HasherAt r m₁ a x) (hl : bs.length = n) (hbs : BytesAt m₁.dmem (r.off b) bs) :
-    UpdatePre m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → UpdatePost m₁ m₂ →
+    UpdatePreElf m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → UpdatePost m₁ m₂ →
       Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a 344 ∧ HasherAt r m₂ a (x ++ bs) := by
   refine ⟨r.update_pre hpre hK.1 h0 h1 h2 (by omega) hb hd hH.holds_some, fun m₂ hsp hQ ↦ ?_⟩
   obtain ⟨hA, hout, hS⟩ := r.update_out h0 h1 h2 hQ
@@ -427,9 +594,9 @@ theorem updateFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ca
 theorem updateInput (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : CallKeep r L m₁)
     {a n : Nat} {d : BitVec 64} (h0 : Run.RegIs m₁ .rdi (r.off a)) (h1 : Run.RegIs m₁ .rsi d)
     (h2 : (reg m₁ .rdx).toNat = n) (hin : WotsLeafPre.Input r.m0 d n) (ha : a + 344 ≤ 2712)
-    (hL : slotsOff L a 344 = true) (hdgot : Apart (gotAddr "memcpy") 8 d n)
+    (hL : slotsOff L a 344 = true)
     {x : List UInt8} (hH : HasherAt r m₁ a x) :
-    UpdatePre m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → UpdatePost m₁ m₂ →
+    UpdatePreElf m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → UpdatePost m₁ m₂ →
       Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a 344 ∧
       HasherAt r m₂ a (x ++ bytesOf r.m0.dmem d n) := by
   have hA8 := r.input_apart hin
@@ -441,7 +608,7 @@ theorem updateInput (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ca
     simp only [Run.wotsLeafStack_eq'] at *
     omega
   refine ⟨r.update_pre_input hpre hK.1 h0 h1 h2 (by omega)
-    (fun i hi ↦ hK.1.kept _ (hin.1 i hi)) hin.2.1 hA8 hdf hdgot hH.holds_some, fun m₂ hsp hQ ↦ ?_⟩
+    (fun i hi ↦ hK.1.kept _ (hin.1 i hi)) hin.2.1 hA8 hdf hH.holds_some, fun m₂ hsp hQ ↦ ?_⟩
   obtain ⟨hA, hout, hS⟩ := r.update_out h0 h1 h2 hQ
   have hK₂ := Keep.of_call hpre hK hS hsp ha (by decide) hout hL
   have hA' := hA x hH.holds
@@ -499,6 +666,19 @@ theorem blk (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) {ds : List Di
     (fun _ _ ↦ by rw [hret, Run.pc, Nat.add_assoc]) hm fun st h1 h2 ↦
     cont st h1 (by rw [Run.pc, ← Nat.add_assoc]; exact h2)
 
+/-- `blk` for an environment with read-only regions (`Env.WFRo`). -/
+theorem blk_ro (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) {ds : List Directive}
+    {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ []) {env : Env}
+    {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
+    (hret : env.ret = (r.pc (j + ds.length)).toBitVec) {m : MachineData}
+    (hm : Match env S m) {R : MachineState → Prop}
+    (cont : ∀ st, Match env S' st.data → PcOk env x (r.pc (j + ds.length)) st →
+      Eventually (elfStep1 ElfHost.exe) R st) :
+    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ :=
+  exec_then_elf_ro (hb.trans hp.1 hne) hx hwf
+    (fun _ _ ↦ by rw [hret, Run.pc, Nat.add_assoc]) hm fun st h1 h2 ↦
+    cont st h1 (by rw [Run.pc, ← Nat.add_assoc]; exact h2)
+
 /-- A state at a known pc. -/
 theorem pc_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : st.pc = a)
     (k : Eventually (elfStep1 ElfHost.exe) R ⟨st.data, a⟩) :
@@ -551,6 +731,34 @@ theorem frameStep (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre :
   exact blk r hp hb hne hx hwf rfl
     (match_frameS (fun _ hl _ hi => r.got_byte hpre hK.1.2.2.1 hl hi) hK.1.1 hex hk hbounds haliases) fun st hm hpc ↦
     cont st hm (hK.of_block hpre hm hwf hok hL) (kb_of_block hpre hm hwf) hpc
+
+/-- **A block of the frame reading an input** through one read-only extra region: `frameStep`
+from `frameSRo k`, the input apart from the frame only. -/
+theorem frameStep_ro (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+    {ds : List Directive} {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ [])
+    {k : List (Reg64 × Sym)} {sextra : List Nat} {bounds : List (Sym × Nat)}
+    {aliases : List (Sym × Nat × Int)} {S' : SState} {x : Exit}
+    (hx : exec ds (frameSRo k sextra bounds aliases) = some (S', x))
+    (hok : blockOK S' 0 = true) {L : List Slot} (hL : slotsKept S' L = true) {m : MachineData}
+    (hK : Keep r L m) {e : BitVec 64 × Nat} (hex : RegionsOk sextra [e])
+    (hxo : ExtraRoOK r m e)
+    (hk : KnownRoOK r m [e] (r.pc (j + ds.length)).toBitVec k)
+    (hbounds : AllOf (fun p ↦ (p.1.eval (r.envRo m [e] (r.pc (j + ds.length)).toBitVec)).toNat <
+      p.2) bounds)
+    (haliases : AllOf (fun p ↦ p.1.eval (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) =
+      (r.envRo m [e] (r.pc (j + ds.length)).toBitVec).base p.2.1 + BitVec.ofInt 64 p.2.2)
+      aliases)
+    {R : MachineState → Prop}
+    (cont : ∀ st, Match (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) S' st.data →
+      Keep r L st.data → KB r S' m st.data →
+      PcOk (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) x (r.pc (j + ds.length)) st →
+      Eventually (elfStep1 ElfHost.exe) R st) :
+    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ := by
+  have hwf := envRo_wf hpre ((r.frame_iff m).1 hK.1).kept hxo (r.pc (j + ds.length)).toBitVec
+  exact blk_ro r hp hb hne hx hwf rfl
+    (match_frameS_ro (fun _ hl _ hi => r.got_byte hpre hK.1.2.2.1 hl hi) hK.1.1 hex hk hbounds
+      haliases) fun st hm hpc ↦
+    cont st hm (hK.of_block_ro hpre hm hwf hok hL) (kb_of_block_ro hpre hm hwf) hpc
 
 /-- **A block of the frame ending in a call**, then the callee's contract. -/
 theorem frameCall (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)

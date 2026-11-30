@@ -125,7 +125,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
       ⟨length_regBytes _, by norm_num, h104⟩, trivial⟩
   obtain ⟨hpre3, hpost3⟩ := updateInput hpre hK3' (regIs_of_reg hm3 rfl hR2.1)
     (regIs_of_reg hm3 rfl hR2.2.1) (toNat_of_lit hm3 rfl (by decide)) (r.pre_pp hpre) (by decide)
-    rfl (((r.got hpre).1 "memcpy" (by simp)).2.2.2 (reg r.m0 .rsi, 16) (by simp))
+    rfl
     (hH2.keepB hkb3 (by decide) (by decide))
   refine ⟨hpre3, fun m4 hsp4 hQ4 ↦ ?_⟩
   obtain ⟨hK4, hS4, -, hH4⟩ := hpost3 m4 hsp4 hQ4
@@ -147,8 +147,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
   obtain ⟨hpre7, hpost7⟩ := updateInput hpre hK7 (regIs_of_reg hm7 rfl hR6.1)
     (regIs_of_reg hm7 rfl hR6.2.2.2.1)
     (congrArg BitVec.toNat (regIs_of_reg hm7 (y := .rdx) rfl hR6.2.2.1)) (r.pre_msg hpre)
-    (by decide) rfl (((r.got hpre).1 "memcpy" (by simp)).2.2.2
-      (reg r.m0 .r8, (reg r.m0 .r9).toNat) (by simp))
+    (by decide) rfl
     (hH6.keepB hkb7 (by decide) (by decide))
   refine ⟨hpre7, fun m8 hsp8 hQ8 ↦ ?_⟩
   obtain ⟨hK8, hS8, -, hH8⟩ := hpost7 m8 hsp8 hQ8
@@ -159,8 +158,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
   have hR9 := hR8.of_block hm9 rfl rfl rfl rfl rfl
   obtain ⟨hpre9, hpost9⟩ := updateInput hpre hK9 (regIs_of_reg hm9 rfl hR8.1)
     (regIs_of_reg hm9 rfl hR8.2.2.2.2) (toNat_of_lit hm9 rfl (by decide)) (r.pre_rnd hpre)
-    (by decide) rfl (((r.got hpre).1 "memcpy" (by simp)).2.2.2
-      (WotsLeafPre.rndPtr r.m0, 16) (by simp))
+    (by decide) rfl
     (hH8.keepB hkb9 (by decide) (by decide))
   refine ⟨hpre9, fun m10 hsp10 hQ10 ↦ ?_⟩
   obtain ⟨hK10, hS10, -, hH10⟩ := hpost9 m10 hsp10 hQ10

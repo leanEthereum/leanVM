@@ -1,14 +1,16 @@
 module
 
-public import NativeRustcX64.XmssVerify.Copy
+public import NativeRustcX64.XmssVerify.Head
 public import NativeRustcX64.XmssVerify.Model
 
 /-!
-# `xmss_verify`: parsing the signature (x86-64)
+# `xmss_verify`: the prologue and parsing the signature (x86-64)
 
-Block 3 stores the key and a slice descriptor `(signature + 4, 2400)` in the frame, then calls
-`LayerSignature::read` for the bottom layer. Block 4 reads the top layer from the updated slice.
-The leaf index remains in RBP, the public parameter pointer in R15.
+Block 0 from the entry: the callee-saved registers pushed, the frame allocated, the key's 32 bytes
+copied from RDI to the frame at `40`, the leaf index loaded from the signature's first four bytes
+into R13, a slice descriptor `(signature + 4, 2400)` stored at `136`, then `LayerSignature::read`
+called for the bottom layer, reading the caller's signature bytes. Block 1 reads the top layer
+from the updated slice. The message pointer stays in RBX, the public parameter's in RBP.
 -/
 
 namespace NativeRustcX64.Xmss.XmssVerify
@@ -19,65 +21,51 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- At block 5: the key, the message, the leaf index and the layers in the frame. -/
-structure Parsed (w : Nat → UInt64) (m₀ m : MachineData) : Prop where
+/-- At block 2: the key, the leaf index and the layers in the frame; the message still the
+caller's, at RBX. -/
+structure Parsed (w : Inputs) (m₀ m : MachineData) : Prop where
   common : Common m₀ m
   rsp : rspOf m = ad m₀ (fr + 24)
-  r15 : reg m .r15 = ad m₀ (fr + 56)
-  r12 : reg m .r12 = ad m₀ (fr + 3356)
-  r13 : reg m .r13 = (w 8).toBitVec
+  rbp : reg m .rbp = ad m₀ (fr + 56)
+  r12 : reg m .r12 = ad m₀ (fr + 908)
+  r13 : reg m .r13 = (w8 w).toBitVec
+  rbx : reg m .rbx = reg m₀ .rsi
   pk : BytesAt m.dmem (ad m₀ (fr + 40)) (pkB w)
-  msg : BytesAt m.dmem (ad m₀ (fr + 152)) (msgB w)
-  rbp : reg m .rbp = u32W (w 8)
-  bottom : BytesAt m.dmem (ad m₀ (fr + 3356)) (bottomL w).memBytes
-  top : BytesAt m.dmem (ad m₀ (fr + 4556)) (topL w).memBytes
+  bottom : BytesAt m.dmem (ad m₀ (fr + 908)) (bottomL w).memBytes
+  top : BytesAt m.dmem (ad m₀ (fr + 2108)) (topL w).memBytes
 
 end
 
 public section
 
-theorem st3_facts : (after b3 st3).reg .rdi = some (.ptr 0 3356) ∧
-    (after b3 st3).reg .rsi = some (.ptr 0 184) ∧
-    (after b3 st3).reg .rsp = some (.ptr 0 16) ∧ (after b3 st3).reg .rbx = some (.ptr 0 184) ∧
-    (after b3 st3).reg .r15 = some (.ptr 0 56) ∧
-    (after b3 st3).reg .rbp = some (.reg .rbp) ∧
-    (after b3 st3).reg .r12 = some (.ptr 0 3356) ∧ (after b3 st3).reg .r13 = some (.reg .r13) ∧
-    writesBelow (after b3 st3) [(0, 5760)] = true ∧
-    firstOverlap 0 152 32 (after b3 st3).mem = none ∧
-    firstOverlap 0 952 2404 (after b3 st3).mem = none := by decide +kernel
+theorem st0_facts : (after b0 st0).reg .rdi = some (.ptr 0 908) ∧
+    (after b0 st0).reg .rsi = some (.ptr 0 136) ∧
+    (after b0 st0).reg .rsp = some (.ptr 0 16) ∧ (after b0 st0).reg .r15 = some (.ptr 0 136) ∧
+    (after b0 st0).reg .rbp = some (.ptr 0 56) ∧
+    (after b0 st0).reg .r12 = some (.ptr 0 908) ∧ (after b0 st0).reg .r13 = some (.load 2 0 4) ∧
+    (after b0 st0).reg .rbx = some (.reg .rsi) ∧
+    writesBelow (after b0 st0) [(0, 3360)] = true := by decide +kernel
 
-theorem st3_pk : ∀ j < 4, ∀ u < 8, findWrite 0 (40 + 8 * j + u) (after b3 st3).mem =
-    some (.reg ([Reg64.rax, .rcx, .rdx, .rsi].getD j .rax), u) := by decide +kernel
+theorem st0_save : ∀ j < 6, ∀ t < 8,
+    findWrite 0 (3312 + 8 * j + t) (after b0 st0).mem = some (.reg (saveRegs.getD j .rax), t) := by
+  decide +kernel
 
-theorem st3_cursor : ∀ u < 8,
-    findWrite 0 (184 + u) (after b3 st3).mem = some (.ptr 0 956, u) := by decide +kernel
-theorem st3_length : ∀ u < 8,
-    findWrite 0 (192 + u) (after b3 st3).mem = some (.lit 2400, u) := by decide +kernel
+theorem st0_pk : ∀ t < 32,
+    findWrite 0 (40 + t) (after b0 st0).mem = some (.load 1 (8 * (t / 8)) 8, t % 8) := by
+  decide +kernel
 
-theorem st4_facts : (after b4 st4).reg .rdi = some (.ptr 0 4556) ∧
-    (after b4 st4).reg .rsi = some (.ptr 0 184) ∧
-    (after b4 st4).reg .rsp = some (.ptr 0 16) ∧
-    (∀ r ∈ [Reg64.rbp, .r12, .r13, .r15], (after b4 st4).reg r = some (.reg r)) ∧
-    writesBelow (after b4 st4) [(0, 24)] = true := by decide +kernel
+theorem st0_cursor : ∀ u < 8,
+    findWrite 0 (136 + u) (after b0 st0).mem = some (.ptr 2 4, u) := by decide +kernel
+theorem st0_length : ∀ u < 8,
+    findWrite 0 (144 + u) (after b0 st0).mem = some (.lit 2400, u) := by decide +kernel
+
+theorem st1_facts : (after b1 st1).reg .rdi = some (.ptr 0 2108) ∧
+    (after b1 st1).reg .rsi = some (.ptr 0 136) ∧
+    (after b1 st1).reg .rsp = some (.ptr 0 16) ∧
+    (∀ r ∈ [Reg64.rbp, .r12, .r13, .rbx], (after b1 st1).reg r = some (.reg r)) ∧
+    writesBelow (after b1 st1) [(0, 24)] = true := by decide +kernel
 
 /-! ## Bytes -/
-
-theorem wordsBytes_map (f : Nat → UInt64) (n : Nat) :
-    Native.Keccak.wordsBytes ((List.range n).map f) = ((List.range n).map (wordBytes ∘ f)).flatten := by
-  simp [Native.Keccak.wordsBytes, List.flatMap, List.map_map]
-
-theorem length_sigB (w : Nat → UInt64) : (sigB w).length = 2404 := by
-  rw [sigB, sigBytes, List.length_append, NativeRustc.length_u32Bytes,
-    Native.Keccak.Proof.length_wordsBytes]
-  simp
-
-theorem length_msgB (w : Nat → UInt64) : (msgB w).length = 32 := by
-  rw [msgB, messageBytes, Native.Keccak.Proof.length_wordsBytes]
-  simp
-
-theorem length_pkB (w : Nat → UInt64) : (pkB w).length = 32 := by
-  rw [pkB, pkBytes, Native.Keccak.Proof.length_wordsBytes]
-  simp
 
 theorem length_slice {bs : List UInt8} {o : Nat} (h : o + 16 ≤ bs.length) :
     (NativeRustc.slice bs o 16).length = 16 := by
@@ -147,31 +135,11 @@ theorem bytesOf_slice {d : DataMem} {a : BitVec 64} {bs : List UInt8}
   simpa [hl] using hb.bytesOf
 
 section
-variable [Labels] {w : Nat → UInt64} {m₀ m : MachineData}
-
-omit [Labels] in
-/-- The signature's bytes after the copy. -/
-theorem sig_of (h : LoopAt w m₀ m 50) : BytesAt m.dmem (ad m₀ (fr + 952)) (sigB w) := by
-  unfold sigB sigBytes
-  rw [u32Bytes_toUInt32, wordsBytes_map]
-  refine BytesAt.append h.li ?_
-  rw [List.length_take, NativeRustc.length_wordBytes, ad_add]
-  exact bytesAt_flatten 300 (fun _ _ => NativeRustc.length_wordBytes _) fun k hk => by
-    rw [ad_add, show fr + 952 + min 4 8 + 8 * k = fr + 956 + 8 * k by simp]
-    exact h.sig k (by omega)
-
-omit [Labels] in
-/-- The message's bytes after the copy. -/
-theorem msg_of (h : LoopAt w m₀ m 50) : BytesAt m.dmem (ad m₀ (fr + 152)) (msgB w) := by
-  unfold msgB messageBytes
-  rw [wordsBytes_map]
-  exact bytesAt_flatten 4 (fun _ _ => NativeRustc.length_wordBytes _) fun k hk => by
-    rw [ad_add]
-    exact h.msg k hk
+variable [Labels] {w : Inputs} {m₀ m : MachineData}
 
 /-- A byte of the frame region from RSP on is outside a callee's stack. -/
 theorem not_stack (P : Pre w m₀) {q n x : Nat} (h : rspOf m = ad m₀ (fr + q))
-    (hn : n ≤ fr + q) (hq : q ≤ x) (hx : x < 5816) :
+    (hn : n ≤ fr + q) (hq : q ≤ x) (hx : x < 3368) :
     ¬InRange (stackBelow m n) n (ad m₀ (fr + x)) := by
   rw [stackBelow_at h hn]
   exact P.not_inRange_ad (by fro) (by fro) (by omega)

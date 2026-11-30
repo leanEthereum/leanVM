@@ -74,6 +74,12 @@ theorem extraOK_input (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dm
       subst e
       exact hg l hl⟩
 
+/-- **An input as the executor's read-only extra region**: apart from the frame's two regions;
+nothing is asked of it against the GOT slots. -/
+theorem extraRoOK_input (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
+    {b : BitVec 64} {n : Nat} (h : WotsLeafPre.Input r.m0 b n) : ExtraRoOK r m (b, n) :=
+  ⟨⟨fun i hi ↦ hk _ (h.1 i hi), h.2.1⟩, r.apart_regions hpre h⟩
+
 /-- **A word the frame holds as a value's bytes** loads as the value. -/
 theorem load_word {m : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
     {v : BitVec 64} (h : BytesAt m.dmem (r.off o) ((List.range 8).map (byteOf v))) :
@@ -86,6 +92,12 @@ theorem load_word {m : MachineData} {extra : List (BitVec 64 × Nat)} {ret : Bit
   rw [BitVec.toNat_ofNat]
   have := v.isLt
   omega
+
+/-- `load_word` in the frame's environment with read-only extras. -/
+theorem load_word_ro {m : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat}
+    {v : BitVec 64} (h : BytesAt m.dmem (r.off o) ((List.range 8).map (byteOf v))) :
+    (r.envRo m extra ret).load 0 o 8 = v :=
+  r.load_word (extra := extra) (ret := ret) h
 
 /-- The frame's byte `2768`: RSP + 8 at the entry. -/
 theorem off_args (hpre : r.Pre) : r.off 2768 = rspOf r.m0 + 8#64 := by
@@ -128,6 +140,13 @@ theorem load_valuesPtr (hpre : r.Pre) {m : MachineData}
     rfl
   rw [this]
   rfl
+
+/-- `load_valuesPtr` in the frame's environment with read-only extras. -/
+theorem load_valuesPtr_ro (hpre : r.Pre) {m : MachineData}
+    (hs : SameOutside r.m0.dmem m.dmem r.Changed)
+    {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} :
+    (r.envRo m extra ret).load 0 2776 8 = WotsLeafPre.valuesPtr r.m0 :=
+  r.load_valuesPtr hpre hs (extra := extra) (ret := ret)
 
 end Run
 

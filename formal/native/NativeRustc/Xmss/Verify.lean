@@ -200,4 +200,96 @@ theorem verify_decode (w : Nat → UInt64) :
   unfold xmssVerify
   rw [hp, hm, hs]
 
+/-! ## Direct raw-byte verification -/
+
+private theorem littleEndianBytes_ofLeNat (n : Nat) (b : List UInt8) (hb : b.length = n) :
+    HashSig.littleEndianBytes n (BitVec.ofNat (8 * n) (leNat b)) = b := by
+  rw [XmssVerifier.littleEndianBytes_eq_bytes]
+  apply List.ext_getElem (by simp [XmssVerifier.bytes, hb])
+  intro k h1 h2
+  have hk : k < b.length := h2
+  have hlt : leNat b < 2 ^ (8 * n) := by
+    have := leNat_lt b
+    rw [hb, show 256 ^ n = 2 ^ (8 * n) by rw [pow_mul]; rfl] at this
+    exact this
+  apply UInt8.toNat_inj.mp
+  simp only [XmssVerifier.bytes, List.getElem_map, List.getElem_range, UInt8.toNat_ofNat',
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt]
+  exact leNat_div_mod b hk
+
+private theorem le16_ofLeNat (b : List UInt8) (hb : b.length = 16) :
+    le16 (BitVec.ofNat 128 (leNat b)) = b :=
+  littleEndianBytes_ofLeNat 16 b hb
+
+private theorem leNatBytes_eq (b : List UInt8) : SphincsVerifier.leNatBytes b = leNat b := rfl
+private theorem sliceBytes_eq (b : List UInt8) (off len : Nat) :
+    SphincsVerifier.sliceBytes b off len = slice b off len := rfl
+
+private theorem length_slice_le {b : List UInt8} {off len : Nat} (h : off + len ≤ b.length) :
+    (slice b off len).length = len := by
+  simp only [slice, List.length_take, List.length_drop]
+  omega
+
+private theorem pk_fromBytes_raw (pk : List UInt8) (hpk : pk.length = 32) :
+    PublicKey.fromBytes pk =
+      ⟨le16 (XmssVerifier.decodePk pk).root,
+        littleEndianBytes 16 (XmssVerifier.decodePk pk).parameter⟩ := by
+  have hp1 : (pk.take 16).length = 16 := by simp [hpk]
+  have hp2 : (pk.drop 16).length = 16 := by simp [hpk]
+  rw [PublicKey.fromBytes, XmssVerifier.decodePk]
+  dsimp only
+  rw [sliceBytes_eq, sliceBytes_eq, leNatBytes_eq, leNatBytes_eq]
+  have hs1 : slice pk 0 16 = pk.take 16 := by simp [slice]
+  have hs2 : slice pk 16 16 = pk.drop 16 := by
+    rw [slice, List.take_of_length_le (by omega : (pk.drop 16).length ≤ 16)]
+  rw [hs1, hs2, le16_ofLeNat (pk.take 16) hp1, littleEndianBytes_ofLeNat 16 (pk.drop 16) hp2]
+
+private theorem msg_fromBytes_raw (msg : List UInt8) (hmsg : msg.length = 32) :
+    msg = littleEndianBytes 32 (XmssVerifier.decodeMsg msg) := by
+  rw [XmssVerifier.decodeMsg, sliceBytes_eq, leNatBytes_eq]
+  have hs : slice msg 0 32 = msg := by
+    rw [slice, List.drop_zero, List.take_of_length_le (by omega : msg.length ≤ 32)]
+  rw [hs]
+  exact (littleEndianBytes_ofLeNat 32 msg hmsg).symm
+
+private theorem takeLayer_raw (sig : List UInt8) (hsig : sig.length = 2404) (l : LeanXmss.Layer) :
+    (takeLayer sig (4 + 1200 * l.val)).1 = layerBytes ((XmssVerifier.decodeSig sig).layers l) := by
+  have hl : l.val < 2 := l.isLt
+  rw [takeLayer, layerBytes, XmssVerifier.decodeSig]
+  dsimp only
+  rw [LayerSignature.mk.injEq]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [XmssVerifier.sigByteLayerOff, sliceBytes_eq, leNatBytes_eq]
+    exact (le16_ofLeNat _ (length_slice_le (by omega))).symm
+  · apply List.ext_getElem (by simp [chainCount])
+    intro i hi1 _
+    have hi : i < 58 := by simpa using hi1
+    simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn,
+      XmssVerifier.sigByteLayerOff, sliceBytes_eq, leNatBytes_eq]
+    exact (le16_ofLeNat _ (length_slice_le (by omega))).symm
+  · apply List.ext_getElem (by simp [layerHeight])
+    intro j hj1 _
+    have hj : j < 16 := by simpa using hj1
+    simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn,
+      XmssVerifier.sigByteLayerOff, sliceBytes_eq, leNatBytes_eq]
+    exact (le16_ofLeNat _ (length_slice_le (by omega))).symm
+
+private theorem leafIndex_raw (sig : List UInt8) :
+    (u32Of (sig.take 4)).toNat = (XmssVerifier.decodeSig sig).leafIndex.val := by
+  simp only [u32Of, XmssVerifier.decodeSig, UInt32.toNat_ofNat', sliceBytes_eq, leNatBytes_eq,
+    slice, List.drop_zero, List.take_take, Nat.min_self]
+
+/-- **Raw-byte `xmss_verify` is leanXMSS verification** against
+`decodePk`/`decodeMsg`/`decodeSig`. -/
+theorem verify_decode_bytes (pk msg sig : List UInt8)
+    (hpk : pk.length = 32) (hmsg : msg.length = 32) (hsig : sig.length = 2404) :
+    xmssVerifyBytes pk msg sig =
+      verifyWithKeccak (XmssVerifier.decodePk pk) (XmssVerifier.decodeMsg msg)
+        (XmssVerifier.decodeSig sig) := by
+  have h := verify_spec (XmssVerifier.decodePk pk) (XmssVerifier.decodeMsg msg)
+    (XmssVerifier.decodeSig sig) (leafIndex_raw sig)
+  rw [← pk_fromBytes_raw pk hpk, ← msg_fromBytes_raw msg hmsg,
+    ← takeLayer_raw sig hsig bottomLayer, ← takeLayer_raw sig hsig topLayer] at h
+  exact h
+
 end NativeRustc.Xmss

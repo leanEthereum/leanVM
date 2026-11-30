@@ -6,9 +6,9 @@ public import NativeRustcArm.XmssVerify.Epilogue
 /-!
 # `xmss_verify`: the comparison with the key's root, the layers composed
 
-Block 25 (`final`): the top root in `x9`, `x8` compared with the key's root at `2448`, `1` in X0
-if equal else `0`, then the epilogue. `layers`: from `Parsed` at block 5, the bottom layer, the top
-layer and the comparison, or the rejection where a layer has no root; X0 is `xmssVerify`'s
+Block 22 (`final`): the top root in `x9`, `x8` compared with the key's root at `0`, `1` in X0
+if equal else `0`, then the epilogue. `layers`: from `Parsed` at block 2, the bottom layer, the top
+layer and the comparison, or the rejection where a layer has no root; X0 is `xmssVerifyBytes`'s
 result (`xmssVerify_eq`).
 -/
 
@@ -20,7 +20,7 @@ set_option Elab.async false
 
 public section
 
-variable [ElfHost] {w : Nat → UInt64} {m₀ : MachineData}
+variable [ElfHost] {w : XmssInput} {m₀ : MachineData}
 
 omit [ElfHost] in
 /-- `cmp a, c; ccmp b, d, #0, eq; cset w0, eq`. -/
@@ -35,7 +35,7 @@ theorem eval_cmp2 [Labels] (env : Env) (a b c d : Sym) :
 
 /-- **The comparison** of the top root with the key's root, and the return. -/
 theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b25Offset)) {r : List UInt8} (h : TopAt w m₀ st.data 16 r) :
+    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b22Offset)) {r : List UInt8} (h : TopAt w m₀ st.data 16 r) :
     Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧
       st'.data.regs.X0 = (if r == root w then 1 else 0) ∧
       SameOutside m₀.dmem st'.data.dmem (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
@@ -43,29 +43,29 @@ theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : Ma
   have C := h.common
   have hwf := frame_wf P C
   have hm := match_stF0 P C (known := []) trivial
-  obtain ⟨gsp, g29, gmem, gk, g0⟩ := st25_facts
-  refine exec_at_elf (b25_in_code.trans hp.1 (List.cons_ne_nil _ _)) b25_exec' hwf hpc hm
+  obtain ⟨gsp, g29, gmem, gk, g0⟩ := st22_facts
+  refine exec_at_elf (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) b22_exec' hwf hpc hm
     fun st' hm' hpc' => ?_
   have C' := Common.block P C hwf hm hm' (by rw [gsp]; rfl) rfl g29 (by simp [writesIn, gmem])
     (fun x _ _ => by rw [gmem]; rfl)
-  have hpc'' : st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b27Offset) :=
-    hpc'.trans (hp.label NativeRustcArm.Xmss.XmssVerify.label_10_at)
+  have hpc'' : st'.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b24Offset) :=
+    hpc'.trans (hp.label NativeRustcArm.Xmss.XmssVerify.label_8_at)
   refine NativeRustcArm.Eventually.mono_elf (epilogue hp P hpc'' C')
     fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, ?_, h3, h4⟩
   rw [h2]
   -- The key's root and the top root.
   have hpk := h.pk
-  have hr0 : regBytes ((Env.ofMachine st.data [(ad m₀ fb, 5872)]).load 0 2448 8) = (pkB w).take 8 :=
+  have hr0 : regBytes ((Env.ofMachine st.data [(ad m₀ fb, 3424)]).load 0 0 8) = (pkB w).take 8 :=
     regBytes_frame (by rw [List.length_take, length_pkB]; rfl) (hpk.take 8)
-  have hr1 : regBytes ((Env.ofMachine st.data [(ad m₀ fb, 5872)]).load 0 2456 8) =
+  have hr1 : regBytes ((Env.ofMachine st.data [(ad m₀ fb, 3424)]).load 0 8 8) =
       ((pkB w).drop 8).take 8 :=
     regBytes_frame (by rw [List.length_take, List.length_drop, length_pkB]; rfl)
       (by have := (hpk.drop (n := 8) (by rw [length_pkB]; decide)).take 8; rwa [ad_add] at this)
   have hkey : (r == root w) = decide ((st.data.regs.getXReg .X9).toBitVec =
-      (Env.ofMachine st.data [(ad m₀ fb, 5872)]).load 0 2448 8 ∧
-      (st.data.regs.getXReg .X8).toBitVec = (Env.ofMachine st.data [(ad m₀ fb, 5872)]).load 0 2456 8) := by
-    generalize (Env.ofMachine st.data [(ad m₀ fb, 5872)]).load 0 2448 8 = L0 at hr0 ⊢
-    generalize (Env.ofMachine st.data [(ad m₀ fb, 5872)]).load 0 2456 8 = L1 at hr1 ⊢
+      (Env.ofMachine st.data [(ad m₀ fb, 3424)]).load 0 0 8 ∧
+      (st.data.regs.getXReg .X8).toBitVec = (Env.ofMachine st.data [(ad m₀ fb, 3424)]).load 0 8 8) := by
+    generalize (Env.ofMachine st.data [(ad m₀ fb, 3424)]).load 0 0 8 = L0 at hr0 ⊢
+    generalize (Env.ofMachine st.data [(ad m₀ fb, 3424)]).load 0 8 8 = L1 at hr1 ⊢
     have hroot : root w = regBytes L0 ++ regBytes L1 := by
       rw [hr0, hr1, root, ← List.take_add]
     rw [← h.node, hroot]
@@ -82,12 +82,12 @@ theorem final {sec k : Nat} (hp : PlacedIn code sec k) (P : Pre w m₀) {st : Ma
     hm'.regs .X0 _ g0, eval_cmp2, hkey]
   rfl
 
-/-- **The layers**: from block 5 with the parsed signature, the return with `xmssVerify`'s result
-in X0. -/
+/-- **The layers**: from block 2 with the parsed signature, the return with
+`xmssVerifyBytes`'s result in X0. -/
 theorem layers {sec k : Nat} (hp : PlacedIn code sec k) (Cs : Callees) (P : Pre w m₀) {st : MachineState}
-    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b5Offset)) (h : Parsed w m₀ st.data) :
+    (hpc : st.pc = ElfHost.addrOf sec (k + NativeRustcArm.Xmss.XmssVerify.b2Offset)) (h : Parsed w m₀ st.data) :
     Eventually (elfStep1 ElfHost.exe) (fun st' => st'.pc = retOf m₀ ∧
-      st'.data.regs.X0 = (if Xmss.xmssVerify w then 1 else 0) ∧
+      st'.data.regs.X0 = (if Xmss.xmssVerifyBytes w.pk w.msg w.sig then 1 else 0) ∧
       SameOutside m₀.dmem st'.data.dmem (InRange (stackBelow m₀ xmssVerifyStack) xmssVerifyStack) ∧
       Saved m₀ st'.data) st := by
   rw [xmssVerify_eq]

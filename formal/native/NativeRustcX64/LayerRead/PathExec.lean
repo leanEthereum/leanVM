@@ -12,8 +12,10 @@ open NativeRustcX64.Sym
 
 set_option Elab.async false
 
+/-- Region 2 (the input bytes, possibly the caller's memory) and region 3 (the `memcpy` GOT slot)
+are read-only: neither is written, and they need not be apart from one another. -/
 @[expose] public def stP0 : SState :=
-  (init [1944, 16, 1200, 8]
+  (initRo [2, 3] [1944, 16, 1200, 8]
     [(.rsp, .ptr 0 8), (.r14, .ptr 1 0), (.r13, .ptr 2 912), (.r15, .ptr 2 944)] [] []
     [(.gotSlot "memcpy", 3, 0)]).withKnownBytes 3 0 8 (.label "memcpy")
 

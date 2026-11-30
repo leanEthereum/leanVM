@@ -114,8 +114,8 @@ theorem memcpy_pre (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {a b n 
 theorem update_pre (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {a b n : Nat}
     (h0 : RegIs m .rdi (r.off a)) (h1 : RegIs m .rsi (r.off b)) (h2 : (reg m .rdx).toNat = n)
     (ha : a + 344 ≤ 2768) (hb : b + n ≤ 2768) (hd : a + 344 ≤ b ∨ b + n ≤ a)
-    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
-  simp only [UpdatePre]
+    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePreElf m := by
+  simp only [UpdatePreElf]
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = r.off b from h1]
   have hN : updateStack ≤ finalizeStack := by decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := a) (n := 344) (by omega)
@@ -127,20 +127,19 @@ theorem update_pre (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {a b n 
   have hl' : l ∈ ["memcpy", "memset"] := by
     simp only [List.mem_singleton] at hl
     simp [hl]
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl
-  · exact r.got_apart_off hpre hl' ha
-  · exact r.got_apart_off hpre hl' hb
+  simp only [List.mem_singleton] at hp
+  subst hp
+  exact r.got_apart_off hpre hl' ha
 
 /-- **`Hasher::update(a, d, n)`**'s precondition, the hasher at `a`, the data `d` an input apart
-from the stack area. -/
+from the stack area (read only: it need not be apart from the GOT slot). -/
 theorem update_pre_input (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {a n : Nat}
     {d : BitVec 64} (h0 : RegIs m .rdi (r.off a)) (h1 : RegIs m .rsi d)
     (h2 : (reg m .rdx).toNat = n) (ha : a + 344 ≤ 2768) (hdm : Mapped m.dmem d n)
     (hdw : NoWrap d n) (hda : Apart d n (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8))
-    (hdf : Apart (r.off a) 344 d n) (hdgot : Apart (gotAddr "memcpy") 8 d n)
-    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
-  simp only [UpdatePre]
+    (hdf : Apart (r.off a) 344 d n)
+    (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePreElf m := by
+  simp only [UpdatePreElf]
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = d from h1]
   have hN : updateStack ≤ finalizeStack := by decide
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hF (a := a) (n := 344) (by omega)
@@ -150,10 +149,9 @@ theorem update_pre_input (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {
   intro l hl p hp
   simp only [List.mem_singleton] at hl
   subst l
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with rfl | rfl
-  · exact r.got_apart_off hpre (by simp) ha
-  · exact hdgot
+  simp only [List.mem_singleton] at hp
+  subst hp
+  exact r.got_apart_off hpre (by simp) ha
 
 /-- **`Hasher::finalize(o, a)`**'s precondition, the hasher at `a`, the output at `o`. -/
 theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {o a : Nat}

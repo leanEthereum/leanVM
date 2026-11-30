@@ -27,9 +27,9 @@ entry RSP may change. -/
 
 public section
 
-variable [Labels] {w : Nat → UInt64} {m₀ m m' : MachineData}
+variable [Labels] {w : Inputs} {m₀ m m' : MachineData}
 
-theorem Common.mapped (P : Pre w m₀) (C : Common m₀ m) {o s : Nat} (h : o + s ≤ 9256) :
+theorem Common.mapped (P : Pre w m₀) (C : Common m₀ m) {o s : Nat} (h : o + s ≤ 6808) :
     Mapped m.dmem (ad m₀ o) s :=
   (P.mapped.sub h).kept C.kept
 
@@ -42,13 +42,13 @@ theorem stackBelow_at {q n : Nat} (h : rspOf m = ad m₀ (fr + q)) (hn : n ≤ f
   unfold stackBelow
   rw [h, ad, ad, e, ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
-theorem rsp_toNat (P : Pre w m₀) {q : Nat} (h : rspOf m = ad m₀ (fr + q)) (hq : q < 5816) :
+theorem rsp_toNat (P : Pre w m₀) {q : Nat} (h : rspOf m = ad m₀ (fr + q)) (hq : q < 3368) :
     (rspOf m).toNat = (lo m₀).toNat + fr + q := by
   rw [h, P.ad_toNat (by fro)]
   omega
 
 theorem stackOk_at (P : Pre w m₀) (C : Common m₀ m) {q n : Nat} (h : rspOf m = ad m₀ (fr + q))
-    (hq : q + 8 ≤ 5816) (hn : n ≤ fr + q) : StackOk m n := by
+    (hq : q + 8 ≤ 3368) (hn : n ≤ fr + q) : StackOk m n := by
   have hr := rsp_toNat P h (by omega)
   refine ⟨by omega, ?_, ?_⟩
   · rw [hr]
@@ -59,7 +59,7 @@ theorem stackOk_at (P : Pre w m₀) (C : Common m₀ m) {q n : Nat} (h : rspOf m
     exact C.mapped P (by fro)
 
 theorem apart_at (P : Pre w m₀) {q n o s : Nat} (h : rspOf m = ad m₀ (fr + q))
-    (hn : n ≤ fr + q) (hk : fr + q + 8 ≤ 9256) (ho : fr + q + 8 ≤ o) (hs : o + s ≤ 9256)
+    (hn : n ≤ fr + q) (hk : fr + q + 8 ≤ 6808) (ho : fr + q + 8 ≤ o) (hs : o + s ≤ 6808)
     (hs0 : 0 < s) : Apart (ad m₀ o) s (stackBelow m n) (n + 8) := by
   rw [stackBelow_at h hn]
   exact P.apart_ad (by omega) hs (by omega) hs0 (by omega)
@@ -71,7 +71,7 @@ theorem rcBytes_length : rcBytes.length = 192 := by
   rfl
 
 theorem rcAt_at (P : Pre w m₀) (C : Common m₀ m) {q n : Nat} (h : rspOf m = ad m₀ (fr + q))
-    (hq : q + 8 ≤ 5816) (hn : n ≤ fr + q) : RcAt m n := by
+    (hq : q + 8 ≤ 3368) (hn : n ≤ fr + q) : RcAt m n := by
   refine ⟨fun i hi => ?_, P.rcNW, ?_⟩
   · rw [rcBytes_length] at hi
     rw [C.same _ fun h' => P.rc_not_lo hi (P.lo_mono h')]
@@ -81,13 +81,13 @@ theorem rcAt_at (P : Pre w m₀) (C : Common m₀ m) {q n : Nat} (h : rspOf m = 
 
 /-- GOT slots remain outside every frame slice. -/
 theorem got_apart (P : Pre w m₀) {l : Label} (hl : l ∈ ["memcpy", "memset"])
-    {o s : Nat} (ho : o + s ≤ 9256) (hs : 0 < s) :
+    {o s : Nat} (ho : o + s ≤ 6808) (hs : 0 < s) :
     Apart (gotAddr l) 8 (ad m₀ o) s :=
   (P.got.1 l hl).2.2.1.sub_right P.loNW ho hs
 
 /-- Calls read the entry's GOT bytes, which the frame invariant preserves. -/
 theorem gotAt_at (P : Pre w m₀) (C : Common m₀ m) {q n : Nat}
-    (h : rspOf m = ad m₀ (fr + q)) (hq : q + 8 ≤ 5816) (hn : n ≤ fr + q)
+    (h : rspOf m = ad m₀ (fr + q)) (hq : q + 8 ≤ 3368) (hn : n ≤ fr + q)
     {areas : List (BitVec 64 × Nat)} {symbols : List Label}
     (hl : symbols.Sublist ["memcpy", "memset"])
     (ha : ∀ l ∈ symbols, ∀ a ∈ areas, Apart (gotAddr l) 8 a.1 a.2) :
@@ -108,8 +108,8 @@ theorem gotAt_at (P : Pre w m₀) (C : Common m₀ m) {q n : Nat}
 /-! ## Preconditions -/
 
 theorem memsetPre (P : Pre w m₀) (C : Common m₀ m) {q o n : Nat} (h : rspOf m = ad m₀ (fr + q))
-    (hq : q + 8 ≤ 5816) (h0 : reg m .rdi = ad m₀ o) (h2 : (reg m .rdx).toNat = n)
-    (ho : fr + q + 8 ≤ o) (h : o + n ≤ 9256) (hn : 0 < n) : MemsetPre m := by
+    (hq : q + 8 ≤ 3368) (h0 : reg m .rdi = ad m₀ o) (h2 : (reg m .rdx).toNat = n)
+    (ho : fr + q + 8 ≤ o) (h : o + n ≤ 6808) (hn : 0 < n) : MemsetPre m := by
   unfold MemsetPre
   rw [h0, h2]
   refine ⟨stackOk_at P C ‹_› hq (by omega), C.mapped P h, P.ad_nw h, ?_⟩
@@ -117,9 +117,9 @@ theorem memsetPre (P : Pre w m₀) (C : Common m₀ m) {q o n : Nat} (h : rspOf 
   exact P.apart_ad (by omega) h (by fro) hn (by omega)
 
 theorem memcpyPre (P : Pre w m₀) (C : Common m₀ m) {q o o' n : Nat}
-    (h : rspOf m = ad m₀ (fr + q)) (hq : q + 8 ≤ 5816) (h0 : reg m .rdi = ad m₀ o)
+    (h : rspOf m = ad m₀ (fr + q)) (hq : q + 8 ≤ 3368) (h0 : reg m .rdi = ad m₀ o)
     (h1 : reg m .rsi = ad m₀ o') (h2 : (reg m .rdx).toNat = n) (ho : fr + q + 8 ≤ o)
-    (hb : o + n ≤ 9256) (hb' : o' + n ≤ 9256) (hd : o + n ≤ o' ∨ o' + n ≤ o) (hn : 0 < n) :
+    (hb : o + n ≤ 6808) (hb' : o' + n ≤ 6808) (hd : o + n ≤ o' ∨ o' + n ≤ o) (hn : 0 < n) :
     MemcpyPre m := by
   unfold MemcpyPre
   rw [h0, h1, h2]
@@ -134,8 +134,8 @@ omit [Labels] in
 /-- **A call keeps `Common`** when it keeps the callee-saved registers and changes only bytes of
 the stack outside the pushed registers. -/
 theorem Common.call (C : Common m₀ m) (hs : Saved m m') {R : BitVec 64 → Prop}
-    (hsame : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → InRange (lo m₀) 9248 p)
-    (hsave : ∀ x, fr + 5760 ≤ x → x < fr + 5808 → ¬R (ad m₀ x)) : Common m₀ m' where
+    (hsame : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → InRange (lo m₀) 6800 p)
+    (hsave : ∀ x, fr + 3312 ≤ x → x < fr + 3360 → ¬R (ad m₀ x)) : Common m₀ m' where
   save j hj := (C.save j hj).sameOutside hsame fun t ht => by
     rw [ad_add]
     rw [length_regBytes] at ht
@@ -151,7 +151,7 @@ theorem keep_ad {d d' : DataMem} {R : BitVec 64 → Prop} (hsame : SameOutside d
   h.sameOutside hsame fun t ht => by rw [ad_add]; exact hR t ht
 
 theorem not_callR (P : Pre w m₀) {q a n s x : Nat} (hrsp : rspOf m = ad m₀ (fr + q))
-    (hs : s ≤ fr + q) (ha : a + n ≤ 5816) (hx : x < 5816) (hq : q ≤ x) (h : x < a ∨ a + n ≤ x) :
+    (hs : s ≤ fr + q) (ha : a + n ≤ 3368) (hx : x < 3368) (hq : q ≤ x) (h : x < a ∨ a + n ≤ x) :
     ¬CallR m₀ m a n s (ad m₀ (fr + x)) := by
   rintro (hp | hp)
   · exact P.not_inRange_ad (by fro) (by fro) (by omega) hp
@@ -160,9 +160,9 @@ theorem not_callR (P : Pre w m₀) {q a n s x : Nat} (hrsp : rspOf m = ad m₀ (
 
 /-- **The frame's bytes a call keeps**: those from its entry RSP apart from its output. -/
 theorem keep_callR (P : Pre w m₀) {q a n s : Nat} (hrsp : rspOf m = ad m₀ (fr + q))
-    (hs : s ≤ fr + q) (ha : a + n ≤ 5816) {d d' : DataMem}
+    (hs : s ≤ fr + q) (ha : a + n ≤ 3368) {d d' : DataMem}
     (hsame : SameOutside d d' (CallR m₀ m a n s)) {x : Nat} {bs : List UInt8}
-    (h : BytesAt d (ad m₀ (fr + x)) bs) (hx : x + bs.length ≤ 5816) (hq : q ≤ x)
+    (h : BytesAt d (ad m₀ (fr + x)) bs) (hx : x + bs.length ≤ 3368) (hq : q ≤ x)
     (h1 : x + bs.length ≤ a ∨ a + n ≤ x) : BytesAt d' (ad m₀ (fr + x)) bs :=
   keep_ad hsame h fun t ht => by
     rw [Nat.add_assoc]
@@ -170,7 +170,7 @@ theorem keep_callR (P : Pre w m₀) {q a n s : Nat} (hrsp : rspOf m = ad m₀ (f
 
 /-- **`Common` after a call** with its output in the frame below the pushed registers. -/
 theorem Common.callR (P : Pre w m₀) (C : Common m₀ m) (hs : Saved m m') {q a n s : Nat}
-    (hrsp : rspOf m = ad m₀ (fr + q)) (hsq : s ≤ fr + q) (hq : q ≤ 5760) (ha : a + n ≤ 5760)
+    (hrsp : rspOf m = ad m₀ (fr + q)) (hsq : s ≤ fr + q) (hq : q ≤ 3312) (ha : a + n ≤ 3312)
     (hsame : SameOutside m.dmem m'.dmem (CallR m₀ m a n s)) : Common m₀ m' :=
   C.call hs hsame
     (fun p hp => by

@@ -2424,80 +2424,46 @@ xmss_verify:
 	.cfi_def_cfa_offset 48
 	pushq	%rbx
 	.cfi_def_cfa_offset 56
-	subq	$4096, %rsp
-	.cfi_adjust_cfa_offset 4096
-	movq	$0, (%rsp)
-	subq	$1640, %rsp
-	.cfi_def_cfa_offset 5792
+	subq	$3288, %rsp
+	.cfi_def_cfa_offset 3344
 	.cfi_offset %rbx, -56
 	.cfi_offset %r12, -48
 	.cfi_offset %r13, -40
 	.cfi_offset %r14, -32
 	.cfi_offset %r15, -24
 	.cfi_offset %rbp, -16
-	movq	%rdi, %r14
-	leaq	932(%rsp), %rbx
-	xorl	%r15d, %r15d
-	movl	$2400, %edx
-	movq	%rbx, %rdi
-	xorl	%esi, %esi
-	callq	*memset@GOTPCREL(%rip)
-	movq	1024(%r14), %rax
-	movq	1032(%r14), %rcx
-	movq	1040(%r14), %rdx
-	movq	1048(%r14), %rsi
-	movq	1056(%r14), %rdi
-	movq	%rdi, 128(%rsp)
-	movq	1064(%r14), %rdi
-	movq	%rdi, 136(%rsp)
-	movq	1072(%r14), %rdi
-	movq	%rdi, 144(%rsp)
-	movq	1080(%r14), %rdi
-	movq	%rdi, 152(%rsp)
-	movq	1088(%r14), %r13
-	movl	%r13d, %ebp
-	movl	%r13d, 928(%rsp)
-	.p2align	4
-.LBB4_1:
-	movq	1096(%r14,%r15,8), %rdi
-	movq	%rdi, 932(%rsp,%r15,8)
-	movq	1104(%r14,%r15,8), %rdi
-	movq	%rdi, 940(%rsp,%r15,8)
-	movq	1112(%r14,%r15,8), %rdi
-	movq	%rdi, 948(%rsp,%r15,8)
-	movq	1120(%r14,%r15,8), %rdi
-	movq	%rdi, 956(%rsp,%r15,8)
-	movq	1128(%r14,%r15,8), %rdi
-	movq	%rdi, 964(%rsp,%r15,8)
-	movq	1136(%r14,%r15,8), %rdi
-	movq	%rdi, 972(%rsp,%r15,8)
-	addq	$6, %r15
-	cmpq	$300, %r15
-	jne	.LBB4_1
-	leaq	32(%rsp), %r15
-	movq	%rdx, 32(%rsp)
-	movq	%rsi, 40(%rsp)
+	movq	%rsi, %rbx
+	leaq	32(%rsp), %rbp
+	movq	16(%rdi), %rax
+	movq	24(%rdi), %rcx
+	movq	%rcx, 40(%rsp)
+	movq	%rax, 32(%rsp)
+	movq	(%rdi), %rax
+	movq	8(%rdi), %rcx
 	movq	%rax, 16(%rsp)
 	movq	%rcx, 24(%rsp)
-	movq	%rbx, 160(%rsp)
-	movq	$2400, 168(%rsp)
-	leaq	3332(%rsp), %r12
-	leaq	160(%rsp), %rbx
+	leaq	4(%rdx), %rax
+	movq	%rax, 112(%rsp)
+	movq	$2400, 120(%rsp)
+	movl	(%rdx), %r13d
+	leaq	884(%rsp), %r12
+	leaq	112(%rsp), %r15
 	movq	%r12, %rdi
-	movq	%rbx, %rsi
-	callq	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
-	leaq	4532(%rsp), %rdi
-	movq	%rbx, %rsi
-	callq	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
-	movl	%r13d, 5732(%rsp)
-	leaq	4516(%rsp), %rax
-	leaq	3588(%rsp), %r10
-	leaq	160(%rsp), %rdi
-	leaq	128(%rsp), %r8
-	movl	$32, %r9d
 	movq	%r15, %rsi
+	callq	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
+	leaq	2084(%rsp), %rdi
+	movq	%r15, %rsi
+	callq	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
+	movl	%r13d, 3284(%rsp)
+	leaq	2068(%rsp), %rax
+	leaq	1140(%rsp), %r10
+	leaq	112(%rsp), %rdi
+	movl	$32, %r9d
+	movq	%rbp, %rsi
 	xorl	%edx, %edx
+	movq	%r13, %r15
 	movl	%r13d, %ecx
+	movq	%rbx, %r8
 	pushq	%r10
 	.cfi_adjust_cfa_offset 8
 	pushq	%rax
@@ -2505,41 +2471,39 @@ xmss_verify:
 	callq	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
-	cmpb	$1, 160(%rsp)
-	jne	.LBB4_10
-	movq	%r13, 56(%rsp)
-	leaq	161(%rsp), %rsi
-	leaq	510(%rsp), %rdi
+	cmpb	$1, 112(%rsp)
+	jne	.LBB4_8
+	leaq	113(%rsp), %rsi
+	leaq	462(%rsp), %rdi
 	movl	$74, %edx
 	callq	*memcpy@GOTPCREL(%rip)
-	movq	%rbp, %rbx
 	xorl	%ebp, %ebp
-	leaq	160(%rsp), %r15
+	leaq	112(%rsp), %rbx
 	.p2align	4
-.LBB4_4:
-	leaq	568(%rsp), %r14
+.LBB4_2:
+	leaq	520(%rsp), %r14
 	movq	(%r14), %rax
 	movq	8(%r14), %rcx
-	movq	%rcx, 104(%rsp)
-	movq	%rax, 96(%rsp)
+	movq	%rcx, 88(%rsp)
+	movq	%rax, 80(%rsp)
 	movl	$1, %eax
 	movl	%ebp, %ecx
 	shlq	%cl, %rax
-	testl	%ebx, %eax
+	testl	%r15d, %eax
 	movq	%r12, %rax
-	leaq	96(%rsp), %rcx
+	leaq	80(%rsp), %rcx
 	cmoveq	%rcx, %rax
 	cmoveq	%r12, %rcx
 	movq	(%rax), %rdx
 	movq	8(%rax), %rax
-	movq	%rax, 72(%rsp)
-	movq	%rdx, 64(%rsp)
+	movq	%rax, 56(%rsp)
+	movq	%rdx, 48(%rsp)
 	movq	(%rcx), %rax
 	movq	8(%rcx), %rcx
-	leaq	80(%rsp), %rsi
+	leaq	64(%rsp), %rsi
 	movq	%rcx, 8(%rsi)
 	incq	%rbp
-	movq	%rbx, %rdx
+	movq	%r15, %rdx
 	movl	%ebp, %ecx
 	shrq	%cl, %rdx
 	movq	%rax, (%rsi)
@@ -2551,47 +2515,46 @@ xmss_verify:
 	movb	$3, 7(%rsp)
 	movq	$0, 8(%rsp)
 	movl	$344, %edx
-	movq	%r15, %rdi
+	movq	%rbx, %rdi
 	xorl	%esi, %esi
 	callq	*memset@GOTPCREL(%rip)
 	movl	$16, %edx
-	movq	%r15, %rdi
+	movq	%rbx, %rdi
 	leaq	32(%rsp), %rsi
 	callq	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
 	movl	$16, %edx
-	movq	%r15, %rdi
+	movq	%rbx, %rdi
 	movq	%rsp, %rsi
 	callq	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
 	movl	$344, %edx
-	leaq	584(%rsp), %r13
+	leaq	536(%rsp), %r13
 	movq	%r13, %rdi
-	movq	%r15, %rsi
+	movq	%rbx, %rsi
 	callq	*memcpy@GOTPCREL(%rip)
 	movl	$32, %edx
 	movq	%r13, %rdi
-	leaq	64(%rsp), %rsi
+	leaq	48(%rsp), %rsi
 	callq	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	movq	%r15, %rdi
+	movq	%rbx, %rdi
 	movq	%r13, %rsi
 	callq	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	movq	160(%rsp), %rax
-	movq	168(%rsp), %rcx
+	movq	112(%rsp), %rax
+	movq	120(%rsp), %rcx
 	movq	%rcx, 8(%r14)
 	movq	%rax, (%r14)
 	addq	$16, %r12
 	cmpq	$16, %rbp
-	jne	.LBB4_4
-	movq	56(%rsp), %rbx
-	shrl	$16, %ebx
-	leaq	5716(%rsp), %rax
-	leaq	4788(%rsp), %r10
-	leaq	160(%rsp), %rdi
+	jne	.LBB4_2
+	shrl	$16, %r15d
+	leaq	3268(%rsp), %rax
+	leaq	2340(%rsp), %r10
+	leaq	112(%rsp), %rdi
 	movl	$1, %r12d
 	movl	$1, %edx
 	movl	$16, %r9d
 	leaq	32(%rsp), %rsi
-	leaq	568(%rsp), %r8
-	movl	%ebx, %ecx
+	leaq	520(%rsp), %r8
+	movl	%r15d, %ecx
 	pushq	%r10
 	.cfi_adjust_cfa_offset 8
 	pushq	%rax
@@ -2599,37 +2562,37 @@ xmss_verify:
 	callq	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf
 	addq	$16, %rsp
 	.cfi_adjust_cfa_offset -16
-	cmpb	$1, 160(%rsp)
-	jne	.LBB4_10
-	movq	219(%rsp), %rcx
-	movq	227(%rsp), %rdx
-	movl	%ebx, %ebx
-	leaq	160(%rsp), %r15
-	leaq	584(%rsp), %rbp
-	leaq	96(%rsp), %r13
-	leaq	4532(%rsp), %r14
+	cmpb	$1, 112(%rsp)
+	jne	.LBB4_8
+	movq	171(%rsp), %rcx
+	movq	179(%rsp), %rdx
+	movl	%r15d, %r13d
+	leaq	112(%rsp), %r15
+	leaq	536(%rsp), %rbx
+	leaq	80(%rsp), %rbp
+	leaq	2084(%rsp), %r14
 	.p2align	4
-.LBB4_7:
-	movq	%rcx, 96(%rsp)
-	movq	%rdx, 104(%rsp)
+.LBB4_5:
+	movq	%rcx, 80(%rsp)
+	movq	%rdx, 88(%rsp)
 	leal	-1(%r12), %ecx
 	movl	$1, %eax
 	shlq	%cl, %rax
-	testl	%ebx, %eax
+	testl	%r13d, %eax
 	movq	%r14, %rax
-	cmoveq	%r13, %rax
-	movq	%r13, %rcx
+	cmoveq	%rbp, %rax
+	movq	%rbp, %rcx
 	cmoveq	%r14, %rcx
 	movq	(%rax), %rdx
 	movq	8(%rax), %rax
-	movq	%rax, 72(%rsp)
-	movq	%rdx, 64(%rsp)
+	movq	%rax, 56(%rsp)
+	movq	%rdx, 48(%rsp)
 	movq	(%rcx), %rax
 	movq	8(%rcx), %rcx
-	leaq	80(%rsp), %rdx
+	leaq	64(%rsp), %rdx
 	movq	%rcx, 8(%rdx)
 	movq	%rax, (%rdx)
-	movq	%rbx, %rax
+	movq	%r13, %rax
 	movl	%r12d, %ecx
 	shrq	%cl, %rax
 	movl	%r12d, %ecx
@@ -2653,32 +2616,32 @@ xmss_verify:
 	movq	%rsp, %rsi
 	callq	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
 	movl	$344, %edx
-	movq	%rbp, %rdi
+	movq	%rbx, %rdi
 	movq	%r15, %rsi
 	callq	*memcpy@GOTPCREL(%rip)
 	movl	$32, %edx
-	movq	%rbp, %rdi
-	leaq	64(%rsp), %rsi
+	movq	%rbx, %rdi
+	leaq	48(%rsp), %rsi
 	callq	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
 	movq	%r15, %rdi
-	movq	%rbp, %rsi
+	movq	%rbx, %rsi
 	callq	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	movq	160(%rsp), %rcx
-	movq	168(%rsp), %rdx
+	movq	112(%rsp), %rcx
+	movq	120(%rsp), %rdx
 	incq	%r12
 	addq	$16, %r14
 	cmpq	$17, %r12
-	jne	.LBB4_7
+	jne	.LBB4_5
 	xorq	16(%rsp), %rcx
 	xorq	24(%rsp), %rdx
 	xorl	%eax, %eax
 	orq	%rcx, %rdx
 	sete	%al
-	jmp	.LBB4_9
-.LBB4_10:
+	jmp	.LBB4_7
+.LBB4_8:
 	xorl	%eax, %eax
-.LBB4_9:
-	addq	$5736, %rsp
+.LBB4_7:
+	addq	$3288, %rsp
 	.cfi_def_cfa_offset 56
 	popq	%rbx
 	.cfi_def_cfa_offset 48

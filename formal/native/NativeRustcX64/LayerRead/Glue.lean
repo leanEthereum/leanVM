@@ -379,6 +379,25 @@ theorem Sym.Match.sameOutside_below (hm : Sym.Match env S m) (hwf : env.WF)
     Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
   omega
 
+/-- `Sym.Match.sameOutside_below` for an environment with read-only regions (`Env.WFRo`). -/
+theorem Sym.Match.sameOutside_below_ro (hm : Sym.Match env S m) (hwf : env.WFRo)
+    {rs : List (Nat × Nat)} (hc : writesBelow S rs = true) :
+    SameOutside env.mem0 m.dmem (fun p => ∃ rb ∈ rs, ∃ b sz, env.regions[rb.1]? = some (b, sz) ∧
+      InRange b rb.2 p) := by
+  refine (hm.sameOutside_ro hwf).mono fun p ⟨w, hw, b, sz, hb, h1, h2⟩ => ?_
+  have := List.all_eq_true.mp hc w hw
+  obtain ⟨rb, hrb, h⟩ := List.any_eq_true.mp this
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  obtain ⟨hr, hB⟩ := h
+  refine ⟨rb, hrb, b, sz, hr ▸ hb, ?_⟩
+  unfold InRange
+  rw [BitVec.toNat_sub]
+  have := p.isLt
+  have := b.isLt
+  rw [show 2 ^ 64 - b.toNat + p.toNat = (p.toNat - b.toNat) + 2 ^ 64 by omega,
+    Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+  omega
+
 omit [Labels] in
 /-- An address apart from every region is outside them. -/
 theorem Sym.Env.outside_of {p : BitVec 64}
@@ -495,6 +514,61 @@ theorem call_step_elf {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState
       Eventually (elfStep1 ElfHost.exe) R st') :
     Eventually (elfStep1 ElfHost.exe) R st :=
   exec_at_elf hk hx hwf (fun _ _ => hret) hpc hm fun st' hm' hpc' =>
+    cont st' hpc' (by rw [hx]; exact hm')
+
+open NativeRustcX64.Sym in
+/-- `exec_at_elf` for an environment with read-only regions (`Env.WFRo`). -/
+theorem exec_at_elf_ro {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit}
+    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt (ElfHost.sectionProg sec) k)
+    (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
+    (hret : ∀ l, x = .call l → env.ret = (ElfHost.addrOf sec (k + ds.length)).toBitVec)
+    (hpc : st.pc = ElfHost.addrOf sec k) (hm : Match env S st.data)
+    (cont : ∀ st', Match env S' st'.data → PcOk env x (ElfHost.addrOf sec (k + ds.length)) st' →
+      Eventually (elfStep1 ElfHost.exe) R st') :
+    Eventually (elfStep1 ElfHost.exe) R st := by
+  obtain ⟨m, pc⟩ := st
+  cases hpc
+  exact exec_then_elf_ro hk hx hwf hret hm cont
+
+open NativeRustcX64.Sym in
+/-- `cond_step_elf` for an environment with read-only regions (`Env.WFRo`). -/
+theorem cond_step_elf_ro {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState} {c : SBool}
+    {l : Label} {st : MachineState} {R : MachineState → Prop}
+    (hk : ds.IsInfixAt (ElfHost.sectionProg sec) k)
+    (hx : exec ds S = some (S', .cond c l)) (hwf : env.WFRo) (hpc : st.pc = ElfHost.addrOf sec k)
+    (hm : Match env S st.data) (hc : c.eval env = false)
+    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + ds.length) →
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data →
+      Eventually (elfStep1 ElfHost.exe) R st') :
+    Eventually (elfStep1 ElfHost.exe) R st :=
+  exec_at_elf_ro hk hx hwf (fun _ h => nomatch h) hpc hm fun st' hm' hpc' => cont st'
+    (by simpa only [PcOk, hc, Bool.false_eq_true, ite_false] using hpc') (by rw [hx]; exact hm')
+
+open NativeRustcX64.Sym in
+/-- `fall_step_elf` for an environment with read-only regions (`Env.WFRo`). -/
+theorem fall_step_elf_ro {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState}
+    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt (ElfHost.sectionProg sec) k)
+    (hx : exec ds S = some (S', .fall)) (hwf : env.WFRo) (hpc : st.pc = ElfHost.addrOf sec k)
+    (hm : Match env S st.data)
+    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + ds.length) →
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data →
+      Eventually (elfStep1 ElfHost.exe) R st') :
+    Eventually (elfStep1 ElfHost.exe) R st :=
+  exec_at_elf_ro hk hx hwf (fun _ h => nomatch h) hpc hm fun st' hm' hpc' =>
+    cont st' hpc' (by rw [hx]; exact hm')
+
+open NativeRustcX64.Sym in
+/-- `call_step_elf` for an environment with read-only regions (`Env.WFRo`). -/
+theorem call_step_elf_ro {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState} {l : Label}
+    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt (ElfHost.sectionProg sec) k)
+    (hx : exec ds S = some (S', .call l)) (hwf : env.WFRo)
+    (hret : env.ret = (ElfHost.addrOf sec (k + ds.length)).toBitVec)
+    (hpc : st.pc = ElfHost.addrOf sec k) (hm : Match env S st.data)
+    (cont : ∀ st' : MachineState, PcOk env (.call l) (ElfHost.addrOf sec (k + ds.length)) st' →
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data →
+      Eventually (elfStep1 ElfHost.exe) R st') :
+    Eventually (elfStep1 ElfHost.exe) R st :=
+  exec_at_elf_ro hk hx hwf (fun _ _ => hret) hpc hm fun st' hm' hpc' =>
     cont st' hpc' (by rw [hx]; exact hm')
 
 end

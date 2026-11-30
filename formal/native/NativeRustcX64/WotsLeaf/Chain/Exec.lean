@@ -29,14 +29,19 @@ def seeded (k : List (Reg64 × Sym)) (ws : List Write) (extra : List Nat := [])
     (aliases : List (Sym × Nat × Int) := []) : SState :=
   { frameS k extra [] aliases with mem := ws }
 
+/-- `seeded` on `frameSRo`: the extra region a read-only input. -/
+def seededRo (k : List (Reg64 × Sym)) (ws : List Write) (extra : List Nat := [])
+    (aliases : List (Sym × Nat × Int) := []) : SState :=
+  { frameSRo k extra [] aliases with mem := ws }
+
 /-- A literal word at the frame's byte `o`. -/
 def litW (o v : Nat) : Write := ⟨0, o, 8, .lit v⟩
 
 /-- The address of chain `i`'s value: `values + (i << 4)`. -/
 def valueKey : Sym := .bin .add .W64 (.load 0 2776 8) (.bin .shl .W64 (.reg .rdx) (.lit 4))
 
-/-- At `b15`: chain `i`'s value as region 4, RDX below 58. -/
-def s15 : SState := frameS [] [16] [(.reg .rdx, 58)] [(valueKey, (4, 0))]
+/-- At `b15`: chain `i`'s value as region 4 (read-only: the caller's values), RDX below 58. -/
+def s15 : SState := frameSRo [] [16] [(.reg .rdx, 58)] [(valueKey, (4, 0))]
 
 /-- At `b14`: the frame's bytes `0 .. 96` (region 0), the call's return slot (region 1), `16 i`
 at `456` (region 2), the chain's end slot (region 3). -/
@@ -44,8 +49,8 @@ def s14 : SState :=
   init [96, 8, 8, 16] [(.rsp, .ptr 0 0)] [] []
     [(.ptr 0 456, (2, 0)), (.bin .add .W64 (.ptr 0 0) (.load 2 0 8), (3, -1080))]
 
-/-- At `b18`: `P` as region 4, `buf_len` `0`. -/
-def s18 : SState := seeded [] [litW 448 0] [16] [(.load 0 104 8, (4, 0))]
+/-- At `b18`: `P` as region 4 (read-only: the caller's public parameter), `buf_len` `0`. -/
+def s18 : SState := seededRo [] [litW 448 0] [16] [(.load 0 104 8, (4, 0))]
 
 end
 

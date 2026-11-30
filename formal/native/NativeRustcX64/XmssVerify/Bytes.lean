@@ -6,7 +6,7 @@ public import NativeRustcX64.XmssVerify.Calls
 /-!
 # `xmss_verify`: the values its path loops compute (x86-64)
 
-The test of bit `z` of the key index in RBX (`bitC`, `bitC_eval`), a node address's low field
+The test of bit `z` of the key index in the register `I` (`bitC`, `bitC_eval`), a node address's low field
 (`loW`, `loW_toNat`), the bytes of a 32-bit store (`u32Bytes_byteOf`) and of a 64-bit load
 (`regBytes_load`).
 -/
@@ -17,12 +17,13 @@ open NativeRustcX64.Sym NativeRustc
 
 @[expose] public section
 
-/-- `(1 << z) & EBX == 0`, `z` the low 32 bits of `zs`. -/
-def bitC (zs : Sym) : SBool :=
-  .cmp .eq .W32 (.bin .and .W32 (.bin .shl .W64 (.lit 1) (.un .trunc .W32 zs)) (.reg .rbx)) (.lit 0)
+/-- `(1 << z) & I == 0` on the low 32 bits of the key-index register `I`, `z` the low 32 bits of
+`zs`. -/
+def bitC (I : Reg64) (zs : Sym) : SBool :=
+  .cmp .eq .W32 (.bin .and .W32 (.bin .shl .W64 (.lit 1) (.un .trunc .W32 zs)) (.reg I)) (.lit 0)
 
-/-- `RBX >> z`'s low 32 bits, `z` the low 32 bits of `zs`. -/
-def loW (zs : Sym) : Sym := .un .trunc .W32 (.bin .shr .W64 (.reg .rbx) (.un .trunc .W32 zs))
+/-- `I >> z`'s low 32 bits, `I` the key-index register, `z` the low 32 bits of `zs`. -/
+def loW (I : Reg64) (zs : Sym) : Sym := .un .trunc .W32 (.bin .shr .W64 (.reg I) (.un .trunc .W32 zs))
 
 end
 
@@ -73,10 +74,10 @@ theorem beq_zero (X : BitVec 32) : (X == low .W32 (BitVec.ofNat 64 0)) = decide 
     exact h (by rw [h']; rfl)
 
 set_option linter.unusedSimpArgs false in
-/-- **The test of bit `z`** of the key index `e` in RBX. -/
-theorem bitC_eval {zs : Sym} {z e : Nat} (hz : zs.eval env = BitVec.ofNat 64 z) (hz32 : z < 32)
-    (hbx : env.regs .rbx = BitVec.ofNat 64 e) (he : e < 2 ^ 32) :
-    (bitC zs).eval env = decide (e >>> z &&& 1 = 0) := by
+/-- **The test of bit `z`** of the key index `e` in the register `I`. -/
+theorem bitC_eval {I : Reg64} {zs : Sym} {z e : Nat} (hz : zs.eval env = BitVec.ofNat 64 z)
+    (hz32 : z < 32) (hbx : env.regs I = BitVec.ofNat 64 e) (he : e < 2 ^ 32) :
+    (bitC I zs).eval env = decide (e >>> z &&& 1 = 0) := by
   have hs : shiftCount .W64 (UnOp.apply .trunc .W32 (zs.eval env)) = z :=
     shiftCount_trunc hz hz32 .W64
   simp only [bitC, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply]
@@ -97,10 +98,10 @@ theorem bitC_eval {zs : Sym} {z e : Nat} (hz : zs.eval env = BitVec.ofNat 64 z) 
     Nat.shiftLeft_eq, Nat.one_mul, f1, f2, f3, f4, f5, f6, f7]
 
 set_option linter.unusedSimpArgs false in
-/-- **A node address's low field**: the key index `e` in RBX shifted by `z`. -/
-theorem loW_toNat {zs : Sym} {z e : Nat} (hz : zs.eval env = BitVec.ofNat 64 z) (hz32 : z < 32)
-    (hbx : env.regs .rbx = BitVec.ofNat 64 e) (he : e < 2 ^ 32) :
-    ((loW zs).eval env).toNat = e >>> z := by
+/-- **A node address's low field**: the key index `e` in the register `I` shifted by `z`. -/
+theorem loW_toNat {I : Reg64} {zs : Sym} {z e : Nat} (hz : zs.eval env = BitVec.ofNat 64 z)
+    (hz32 : z < 32) (hbx : env.regs I = BitVec.ofNat 64 e) (he : e < 2 ^ 32) :
+    ((loW I zs).eval env).toNat = e >>> z := by
   have hs : shiftCount .W64 (UnOp.apply .trunc .W32 (zs.eval env)) = z :=
     shiftCount_trunc hz hz32 .W64
   have hs' : shiftCount .W64 (ext .W32 (low .W32 (zs.eval env))) = z := hs

@@ -2795,265 +2795,199 @@ xmss_verify:
 	.cfi_offset w28, -80
 	.cfi_offset w30, -88
 	.cfi_offset w29, -96
-	sub	sp, sp, #1, lsl #12
+	sub	sp, sp, #3328
 	ldr	xzr, [sp]
-	sub	sp, sp, #1680
-	add	x22, sp, #44
-	ldr	xzr, [sp]
-	mov	x20, x0
-	add	x21, sp, #1, lsl #12
-	add	x0, x22, #4
-	mov	w1, wzr
-	mov	w2, #2400
-	add	x21, x21, #1296
-	add	x19, x22, #4
-	bl	memset
-	ldr	x8, [x20, #1056]
-	ldr	x9, [x20, #1064]
-	add	x12, x22, #20
-	ldr	x10, [x20, #1072]
-	ldr	x13, [x20, #1080]
-	mov	w14, #300
-	ldr	x24, [x20, #1088]
-	stp	x8, x9, [sp, #8]
-	ldr	x8, [x20, #1024]
-	ldr	x9, [x20, #1032]
-	stp	x10, x13, [sp, #24]
-	add	x13, x20, #1120
-	ldr	x10, [x20, #1040]
-	mov	w23, w24
-	ldr	x11, [x20, #1048]
-	str	w24, [sp, #44]
-.LBB4_1:
-	ldp	x15, x16, [x13, #-24]
-	subs	x14, x14, #4
-	stp	x15, x16, [x12, #-16]
-	ldp	x15, x17, [x13, #-8]
-	add	x13, x13, #32
-	stp	x15, x17, [x12], #32
-	b.ne	.LBB4_1
-	add	x1, sp, #1, lsl #12
-	str	x8, [sp, #2448]
+	ldp	x8, x9, [x0]
+	mov	x20, x1
+	add	x1, sp, #2960
+	mov	x21, sp
+	ldr	w19, [x2], #4
+	str	x2, [sp, #2960]
+	stp	x8, x9, [sp]
+	ldp	x8, x10, [x0, #16]
+	add	x0, sp, #44
+	add	x23, sp, #44
+	stp	x8, x10, [sp, #16]
 	mov	w8, #2400
-	add	x0, sp, #2492
-	add	x1, x1, #1312
-	str	x9, [sp, #2456]
-	str	x10, [sp, #2464]
-	add	x20, sp, #2448
-	str	x11, [sp, #2472]
-	str	x19, [sp, #5408]
-	add	x19, sp, #2492
-	str	x8, [sp, #5416]
+	str	x8, [sp, #2968]
 	bl	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
-	add	x1, sp, #1, lsl #12
-	add	x0, x19, #1200
-	add	x22, x19, #1200
-	add	x1, x1, #1312
+	add	x0, x23, #1200
+	add	x1, sp, #2960
+	add	x22, x23, #1200
 	bl	_RNvMs_NtCs7Pyp4CbMBld_9lean_xmss6schemeNtB4_14LayerSignature4read
-	add	x0, sp, #1, lsl #12
-	add	x1, x20, #16
-	add	x4, sp, #8
-	add	x0, x0, #1312
-	add	x6, x19, #1184
-	add	x7, x19, #256
+	add	x0, sp, #2960
+	add	x1, x21, #16
+	add	x6, x23, #1184
+	add	x7, x23, #256
 	mov	x2, xzr
-	mov	w3, w24
+	mov	w3, w19
+	mov	x4, x20
 	mov	w5, #32
-	str	w24, [sp, #4892]
+	str	w19, [sp, #2444]
 	bl	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf
-	ldrb	w8, [x21, #16]
-	cbz	w8, .LBB4_9
-	ldur	x8, [x21, #81]
-	ldurh	w9, [x21, #89]
-	add	x25, sp, #1, lsl #12
-	ldur	x10, [x21, #49]
-	add	x26, sp, #1, lsl #12
-	add	x19, sp, #1, lsl #12
-	str	x8, [sp, #4960]
-	ldur	x8, [x21, #57]
-	add	x25, x25, #800
-	strh	w9, [sp, #4968]
-	ldur	x9, [x21, #65]
-	add	x26, x26, #920
-	str	x8, [sp, #4936]
-	ldur	x8, [x21, #73]
-	add	x27, sp, #2492
-	str	x10, [sp, #4928]
-	ldur	x10, [x21, #17]
-	mov	w28, #1
-	str	x8, [sp, #4952]
-	ldur	x8, [x21, #25]
-	add	x19, x19, #880
-	str	x9, [sp, #4944]
-	ldur	x9, [x21, #33]
+	ldrb	w8, [sp, #2960]
+	cbz	w8, .LBB4_7
+	add	x11, sp, #2960
+	mov	x23, xzr
+	add	x24, sp, #2448
+	ldur	x8, [x11, #65]
+	ldurh	w9, [x11, #73]
+	ldur	x10, [x11, #33]
+	add	x25, sp, #2568
+	add	x26, sp, #44
+	mov	w27, #1
+	str	x8, [sp, #2512]
+	ldur	x8, [x11, #41]
+	add	x28, sp, #2528
+	strh	w9, [sp, #2520]
+	ldur	x9, [x11, #49]
 	mov	w20, #3
-	str	x8, [sp, #4904]
-	ldur	x8, [x21, #41]
-	str	x24, [sp]
-	mov	x24, xzr
-	str	x10, [sp, #4896]
-	str	x9, [sp, #4912]
-	str	x8, [sp, #4920]
-.LBB4_4:
-	lsl	x9, x28, x24
-	ldur	x8, [x25, #58]
-	ldur	x10, [x25, #66]
-	add	x24, x24, #1
-	add	x0, sp, #1, lsl #12
+	str	x8, [sp, #2488]
+	ldur	x8, [x11, #57]
+	str	x10, [sp, #2480]
+	ldur	x10, [x11, #1]
+	str	x8, [sp, #2504]
+	ldur	x8, [x11, #9]
+	str	x9, [sp, #2496]
+	ldur	x9, [x11, #17]
+	str	x8, [sp, #2456]
+	ldur	x8, [x11, #25]
+	str	x10, [sp, #2448]
+	str	x9, [sp, #2464]
+	str	x8, [sp, #2472]
+.LBB4_2:
+	lsl	x9, x27, x23
+	ldur	x8, [x24, #58]
+	ldur	x10, [x24, #66]
+	add	x23, x23, #1
+	add	x0, sp, #2960
 	mov	w1, wzr
-	tst	x9, x23
-	str	x8, [sp, #4976]
-	lsr	x8, x23, x24
-	str	x10, [sp, #4984]
-	csel	x9, x19, x27, eq
-	add	x0, x0, #1312
+	tst	x9, x19
+	str	x8, [sp, #2528]
+	lsr	x8, x19, x23
+	str	x10, [sp, #2536]
+	csel	x9, x28, x26, eq
+	mov	w2, #344
 	ldp	x10, x9, [x9]
-	str	w8, [sp, #5392]
-	csel	x8, x27, x19, eq
-	mov	w2, #344
-	strh	w24, [sp, #5396]
-	strb	w20, [x21, #7]
-	str	x10, [sp, #5016]
+	str	w8, [sp, #2944]
+	csel	x8, x26, x28, eq
+	strh	w23, [sp, #2948]
+	strb	w20, [sp, #2951]
+	str	x10, [sp, #2568]
 	ldp	x10, x8, [x8]
-	str	x9, [sp, #5024]
-	lsr	w9, w24, #16
-	str	xzr, [sp, #5400]
-	stp	x10, x8, [x26, #16]
-	strb	w9, [x21, #6]
+	str	x9, [sp, #2576]
+	lsr	w9, w23, #16
+	str	xzr, [sp, #2952]
+	stp	x10, x8, [x25, #16]
+	strb	w9, [sp, #2950]
 	bl	memset
-	add	x0, sp, #1, lsl #12
-	add	x8, sp, #2448
+	add	x0, sp, #2960
+	add	x1, x21, #16
 	mov	w2, #16
-	add	x0, x0, #1312
-	add	x1, x8, #16
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
+	add	x0, sp, #2960
+	add	x1, sp, #2944
 	mov	w2, #16
-	add	x0, x0, #1312
-	add	x1, x1, #1296
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
+	add	x0, sp, #2600
+	add	x1, sp, #2960
 	mov	w2, #344
-	add	x0, x0, #952
-	add	x1, x1, #1312
 	bl	memcpy
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
+	add	x0, sp, #2600
+	add	x1, sp, #2568
 	mov	w2, #32
-	add	x0, x0, #952
-	add	x1, x1, #920
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
-	add	x0, x0, #1312
-	add	x1, x1, #952
+	add	x0, sp, #2960
+	add	x1, sp, #2600
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	ldr	x8, [sp, #5408]
-	ldr	x9, [sp, #5416]
-	cmp	x24, #16
-	add	x27, x27, #16
-	stur	x8, [x25, #58]
-	stur	x9, [x25, #66]
-	b.ne	.LBB4_4
-	ldr	x8, [sp]
-	add	x0, sp, #1, lsl #12
-	add	x9, sp, #2448
-	add	x0, x0, #1312
-	add	x1, x9, #16
-	add	x4, x25, #58
-	lsr	w19, w8, #16
-	add	x8, sp, #2492
-	mov	w2, #1
+	ldr	x8, [sp, #2960]
+	ldr	x9, [sp, #2968]
+	cmp	x23, #16
+	add	x26, x26, #16
+	stur	x8, [x24, #58]
+	stur	x9, [x24, #66]
+	b.ne	.LBB4_2
+	lsr	w19, w19, #16
+	add	x8, sp, #44
+	add	x0, sp, #2960
+	add	x1, x21, #16
+	add	x4, x24, #58
 	add	x6, x8, #2384
 	add	x7, x8, #1456
-	mov	w5, #16
+	mov	w2, #1
 	mov	w3, w19
+	mov	w5, #16
 	bl	_RNvNtCs7Pyp4CbMBld_9lean_xmss4wots9wots_leaf
-	ldrb	w8, [x21, #16]
-	add	x27, sp, #2448
-	cbz	w8, .LBB4_9
-	ldur	x8, [x21, #83]
-	ldur	x9, [x21, #75]
-	add	x23, sp, #1, lsl #12
-	add	x25, sp, #1, lsl #12
-	add	x23, x23, #920
-	mov	w24, #1
-	add	x25, x25, #880
-	mov	w26, #3
-	mov	w20, #1
-.LBB4_7:
-	sub	x10, x20, #1
-	str	x9, [sp, #4976]
-	lsr	x11, x19, x20
-	lsl	x10, x24, x10
-	str	x8, [sp, #4984]
-	add	x0, sp, #1, lsl #12
-	add	x0, x0, #1312
+	ldrb	w8, [sp, #2960]
+	cbz	w8, .LBB4_7
+	add	x9, sp, #2960
+	mov	w19, w19
+	add	x20, sp, #2568
+	ldur	x8, [x9, #67]
+	ldur	x9, [x9, #59]
+	mov	w23, #1
+	add	x24, sp, #2528
+	mov	w25, #3
+	mov	w26, #1
+.LBB4_5:
+	sub	x10, x26, #1
+	str	x9, [sp, #2528]
+	lsr	x11, x19, x26
+	lsl	x10, x23, x10
+	str	x8, [sp, #2536]
+	add	x0, sp, #2960
 	mov	w1, wzr
 	mov	w2, #344
+	str	w11, [sp, #2944]
 	tst	x10, x19
-	orr	w10, w20, #0x800000
-	str	w11, [sp, #5392]
-	csel	x9, x25, x22, eq
+	orr	w10, w26, #0x800000
+	strh	w26, [sp, #2948]
+	csel	x9, x24, x22, eq
 	lsr	w8, w10, #16
-	strh	w20, [sp, #5396]
+	strb	w25, [sp, #2951]
 	ldp	x10, x9, [x9]
-	strb	w26, [x21, #7]
-	strb	w8, [x21, #6]
-	csel	x8, x22, x25, eq
-	str	xzr, [sp, #5400]
-	str	x10, [sp, #5016]
+	str	xzr, [sp, #2952]
+	strb	w8, [sp, #2950]
+	csel	x8, x22, x24, eq
+	str	x10, [sp, #2568]
 	ldp	x10, x8, [x8]
-	str	x9, [sp, #5024]
-	stp	x10, x8, [x23, #16]
+	str	x9, [sp, #2576]
+	stp	x10, x8, [x20, #16]
 	bl	memset
-	add	x0, sp, #1, lsl #12
-	add	x1, x27, #16
+	add	x0, sp, #2960
+	add	x1, x21, #16
 	mov	w2, #16
-	add	x0, x0, #1312
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
+	add	x0, sp, #2960
+	add	x1, sp, #2944
 	mov	w2, #16
-	add	x0, x0, #1312
-	add	x1, x1, #1296
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
+	add	x0, sp, #2600
+	add	x1, sp, #2960
 	mov	w2, #344
-	add	x0, x0, #952
-	add	x1, x1, #1312
 	bl	memcpy
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
+	add	x0, sp, #2600
+	add	x1, sp, #2568
 	mov	w2, #32
-	add	x0, x0, #952
-	add	x1, x1, #920
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update
-	add	x0, sp, #1, lsl #12
-	add	x1, sp, #1, lsl #12
-	add	x0, x0, #1312
-	add	x1, x1, #952
+	add	x0, sp, #2960
+	add	x1, sp, #2600
 	bl	_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize
-	add	x20, x20, #1
-	ldr	x8, [sp, #5416]
-	ldr	x9, [sp, #5408]
-	cmp	x20, #17
+	add	x26, x26, #1
+	ldr	x8, [sp, #2968]
+	ldr	x9, [sp, #2960]
+	cmp	x26, #17
 	add	x22, x22, #16
-	b.ne	.LBB4_7
-	ldr	x10, [sp, #2448]
-	ldr	x11, [sp, #2456]
+	b.ne	.LBB4_5
+	ldp	x10, x11, [sp]
 	cmp	x9, x10
 	ccmp	x8, x11, #0, eq
 	cset	w0, eq
-	b	.LBB4_10
-.LBB4_9:
+	b	.LBB4_8
+.LBB4_7:
 	mov	x0, xzr
-.LBB4_10:
-	add	sp, sp, #1, lsl #12
-	add	sp, sp, #1680
+.LBB4_8:
+	add	sp, sp, #3328
 	.cfi_def_cfa wsp, 96
 	ldp	x20, x19, [sp, #80]
 	ldp	x22, x21, [sp, #64]

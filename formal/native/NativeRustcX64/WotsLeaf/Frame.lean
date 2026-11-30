@@ -351,10 +351,7 @@ theorem rcAt (hpre : r.Pre) {m : MachineData} (hF : r.CallFrame m) {n : Nat}
 
 /-- The loader's slots at the function entry. -/
 theorem got (hpre : r.Pre) :
-    GotAt r.m0 wotsLeafStack
-      [(r.out, 75), (reg r.m0 .rsi, 16), (reg r.m0 .r8, (reg r.m0 .r9).toNat),
-        (WotsLeafPre.rndPtr r.m0, 16), (WotsLeafPre.valuesPtr r.m0, 16 * 58),
-        (rspOf r.m0 + 8#64, 16)] ["memcpy", "memset"] :=
+    GotAt r.m0 wotsLeafStack [(r.out, 75), (rspOf r.m0 + 8#64, 16)] ["memcpy", "memset"] :=
   hpre.2.2.2.2.2.2.2.2.2
 
 /-- GOT slots are apart from the frame and its return address. -/
@@ -592,6 +589,38 @@ theorem bytesAt_kept (hpre : r.Pre) {m m' : MachineData} {extra : List (BitVec 6
         cases hr
         exact hw
     have hd := hwf.disjoint 0 w.r r.base b regionSize sz (Ne.symm hw1) rfl hr
+    unfold regionSize at hd
+    omega
+
+/-- `bytesAt_kept` for an environment with read-only regions, its region 0 the frame's and
+writable. -/
+theorem bytesAt_kept_ro (hpre : r.Pre) {m m' : MachineData} {env : Sym.Env}
+    (hmem : env.mem0 = m.dmem) (h0 : env.regions[0]? = some (r.base, regionSize))
+    (hro : 0 ∉ env.roRegions) {S : Sym.SState}
+    (hm : Sym.Match env S m') (hwf : env.WFRo) {o : Nat}
+    {bs : List UInt8} (ho : o + bs.length ≤ 2768) (h : BytesAt m.dmem (r.off o) bs)
+    (hn : noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
+  refine bytesAt_of_sameOutside h (hmem ▸ hm.sameOutside_ro hwf)
+    fun i hi ⟨w, hwm, b, sz, hr, h1, h2⟩ ↦ ?_
+  simp only [noWriteIn, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
+    bne_iff_ne, ne_eq, decide_eq_true_eq] at hn
+  rw [off_add, r.off_toNat hpre (by omega)] at h1 h2
+  rcases hn w hwm with ⟨hw0, hw⟩ | ⟨hw1, hw⟩
+  · rw [hw0, h0] at hr
+    cases hr
+    omega
+  · have hsz : w.off + w.n ≤ sz := by
+      cases hS : S.regions[w.r]? with
+      | none =>
+        rw [List.getD_eq_getElem?_getD, hS, Option.getD_none] at hw
+        omega
+      | some n =>
+        rw [List.getD_eq_getElem?_getD, hS, Option.getD_some] at hw
+        obtain ⟨b', hb'⟩ := hm.regions _ _ hS
+        rw [hb'] at hr
+        cases hr
+        exact hw
+    have hd := hwf.disjointOf 0 w.r r.base b regionSize sz hro (Ne.symm hw1) h0 hr
     unfold regionSize at hd
     omega
 

@@ -26,6 +26,16 @@ def frameS (k : List (Reg64 × Sym)) (extra : List Nat := []) (bounds : List (Sy
       (.gotSlot "memset", 3, 0) :: aliases)).withKnownBytes 2 0 8 (.label "memcpy")).withKnownBytes
     3 0 8 (.label "memset")
 
+/-- `frameS` for a block reading an input through its extra region 4: the GOT slots (regions 2/3)
+and the extra region are read-only. No store targets them, so they need not be apart from one
+another (`Sym.Env.WFRo`). -/
+def frameSRo (k : List (Reg64 × Sym)) (extra : List Nat := []) (bounds : List (Sym × Nat) := [])
+    (aliases : List (Sym × Nat × Int) := []) : SState :=
+  ((initRo [2, 3, 4] (2784 :: 8 :: 8 :: 8 :: extra) ((.rsp, .ptr 0 0) :: k) [] bounds
+    ((.ptr 0 (-8), (1, 0)) :: (.gotSlot "memcpy", 2, 0) ::
+      (.gotSlot "memset", 3, 0) :: aliases)).withKnownBytes 2 0 8 (.label "memcpy")).withKnownBytes
+    3 0 8 (.label "memset")
+
 /-- The state `exec ds S` ends in (`S` where it fails). -/
 def after (ds : List Directive) (S : SState) : SState :=
   match exec ds S with

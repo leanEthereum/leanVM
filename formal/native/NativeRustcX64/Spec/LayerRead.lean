@@ -39,14 +39,16 @@ def LayerReadPre.bytes (m : MachineData) : List UInt8 :=
 def LayerReadPre.Buf (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧ Apart a n (stackBelow m layerReadStack) (layerReadStack + 8)
 
-/-- The slice has enough bytes for one layer; the three buffers and GOT slot are disjoint. -/
+/-- The slice has enough bytes for one layer; the three buffers are disjoint, and the `memcpy`
+GOT slot is apart from the stack and the two buffers written (the output and the descriptor). The
+input bytes are only read: they may be caller memory, and need not be apart from the GOT slot. -/
 def LayerReadPre [Labels] (m : MachineData) : Prop :=
   let o := reg m .rdi; let c := reg m .rsi; let b := LayerReadPre.input m
   StackOk m layerReadStack ∧ 1200 ≤ LayerReadPre.remaining m ∧
     LayerReadPre.remaining m < 2 ^ 64 ∧
     LayerReadPre.Buf m o 1200 ∧ LayerReadPre.Buf m c 16 ∧ LayerReadPre.Buf m b 1200 ∧
     Apart o 1200 c 16 ∧ Apart o 1200 b 1200 ∧ Apart c 16 b 1200 ∧
-    GotAt m layerReadStack [(o, 1200), (c, 16), (b, 1200)] ["memcpy"]
+    GotAt m layerReadStack [(o, 1200), (c, 16)] ["memcpy"]
 
 /-- The parsed layer, advanced slice descriptor, and frame condition. -/
 def LayerReadPost (m m' : MachineData) : Prop :=

@@ -150,6 +150,13 @@ theorem frame_covers {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (r.envR m extra ret)))) :=
   bytesAt_write_val hm (b := r.base) (sz := 2784) rfl ho hc
 
+/-- `frame_covers` in the frame's environment with read-only extras. -/
+theorem frame_covers_ro {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {S : SState} (hm : Match (r.envRo m extra ret) S m') {o n : Nat} (ho : o + n ≤ 2784) {v : Sym}
+    (hc : covers S.mem 0 o n v = true) :
+    BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (r.envRo m extra ret)))) :=
+  bytesAt_write_val hm (b := r.base) (sz := 2784) rfl ho hc
+
 /-- **The saved registers' bytes** a block wrote. -/
 theorem saved_of_covers {m₀ m : MachineData} {ret : BitVec 64} {S : SState}
     (hm : Match (r.envR m₀ [] ret) S m) (h : savedOK S = true) (hm₀ : ∀ x, reg m₀ x = reg r.m0 x) :

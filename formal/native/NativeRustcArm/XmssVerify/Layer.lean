@@ -16,7 +16,7 @@ open NativeRustc NativeRustc.Xmss
 
 public section
 
-variable {w : Nat → UInt64} {c z : Nat} {d : DataMem} {a : BitVec 64}
+variable {w : XmssInput} {c z : Nat} {d : DataMem} {a : BitVec 64}
 
 theorem length_path_flatten (hc : c + 1200 ≤ 2404) :
     (takeLayer (sigB w) c).1.path.flatten.length = 256 :=
@@ -28,7 +28,7 @@ theorem length_values_flatten (hc : c + 1200 ≤ 2404) :
   length_flatten_range 58 (f := fun j => slice (sigB w) (c + 16 + 16 * j) 16) (s := 16)
     fun _ _ => length_slice (by rw [length_sigB]; omega)
 
-theorem length_path (w : Nat → UInt64) (c : Nat) : (takeLayer (sigB w) c).1.path.length = 16 := by
+theorem length_path (w : XmssInput) (c : Nat) : (takeLayer (sigB w) c).1.path.length = 16 := by
   simp [takeLayer]
 
 theorem path_getD (hz : z < 16) :

@@ -8,7 +8,7 @@ public import NativeRustcArm.XmssVerify.Model
 `pathFold` of a layer as `n` steps (`fold`, `fold_succ`), each `pathStep`: the node above the
 current one and its sibling. A layer's root (`layerRoot_eq`). The lengths of a hash, a node, a
 `wots_leaf` result. The bottom address's `hi` bytes as the machine code stores them
-(`hiBytes_bottom`), and the key indices (`li_toNat`, `li1_toNat`).
+(`hiBytes_bottom`), and the top layer's key index (`li1_toNat`).
 -/
 
 namespace NativeRustcArm.Xmss.XmssVerify
@@ -115,15 +115,11 @@ theorem hiBytes_bottom : ∀ z < 16,
       (u32Bytes (layerHi 0 (z + 1).toUInt32)).take 3 := by
   decide +kernel
 
-/-- The bottom layer's key index. -/
-theorem li_toNat (w : Nat → UInt64) : (li w).toNat = (w 8).toNat % 2 ^ 32 := by
-  rw [li, UInt64.toNat_toUInt32]
-
-/-- The top layer's key index. -/
-theorem li1_toNat (w : Nat → UInt64) : (li1 w).toNat = (w 8).toNat % 2 ^ 32 / 2 ^ 16 := by
+/-- The top layer's key index: the leaf index shifted by 16. -/
+theorem li1_toNat (w : XmssInput) : (li1 w).toNat = (li w).toNat / 2 ^ 16 := by
+  have := (li w).toNat_lt
   rw [li1, layerIndex, UInt64.toNat_toUInt32, UInt64.toNat_shiftRight, UInt32.toNat_toUInt64,
-    li_toNat, Nat.shiftRight_eq_div_pow]
-  have : (w 8).toNat % 2 ^ 32 / 2 ^ 16 < 2 ^ 32 := by omega
+    Nat.shiftRight_eq_div_pow]
   simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat']
   norm_num
   omega

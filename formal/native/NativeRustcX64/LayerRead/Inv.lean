@@ -35,7 +35,7 @@ def pathBytes (m : MachineData) : List UInt8 := ((List.range 16).map (pathSlot m
 def Scratch (m : MachineData) (p : BitVec 64) : Prop :=
   InRange (base m) layerReadStack p ∨ InRange (cur m) 16 p
 abbrev ParserGot [Labels] (m : MachineData) : Prop :=
-  GotAt m layerReadStack [(out m, 1200), (cur m, 16), (sig m, 1200)] ["memcpy"]
+  GotAt m layerReadStack [(out m, 1200), (cur m, 16)] ["memcpy"]
 
 structure CommonAt (m₀ m : MachineData) (o : Nat) : Prop where
   rsp : reg m .rsp = base m₀ + BitVec.ofNat 64 o

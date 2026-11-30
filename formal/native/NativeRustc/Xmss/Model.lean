@@ -223,4 +223,9 @@ parsed from their bytes. -/
 def xmssVerify (w : Nat → UInt64) : Bool :=
   verify (PublicKey.fromBytes (pkBytes w)) (messageBytes w) (Signature.fromBytes (sigBytes w))
 
+/-- **`xmss_verify`** on the crate's byte encodings (`pk`: 32, `msg`: 32, `sig`: 2404): `verify`
+of the key and the signature parsed from their bytes, and the message. -/
+def xmssVerifyBytes (pk msg sig : List UInt8) : Bool :=
+  verify (PublicKey.fromBytes pk) msg (Signature.fromBytes sig)
+
 end NativeRustc.Xmss

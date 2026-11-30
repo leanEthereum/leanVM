@@ -76,6 +76,30 @@ theorem regIs_eval {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret :
   unfold Run.RegIs reg
   rw [hm.regs y _ h, hx]
 
+/-- `match_seeded` on `frameSRo`, in the frame's environment with read-only extras. -/
+theorem match_seeded_ro {m : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {k : List (Reg64 × Sym)} {sextra : List Nat} {aliases : List (Sym × Nat × Int)}
+    (hm : Match (r.envRo m extra ret) (frameSRo k sextra [] aliases) m) {o v : Nat}
+    (h : BytesAt m.dmem (r.off o) (regBytes (BitVec.ofNat 64 v))) :
+    Match (r.envRo m extra ret) (seededRo k [litW o v] sextra aliases) m := by
+  refine Match.withWrites hm rfl fun w hw b sz hb i hi ↦ ?_
+  simp only [List.mem_singleton] at hw
+  subst hw
+  cases hb
+  have := h i (by simp [regBytes]; exact hi)
+  rw [Run.off, addr_add_add] at this
+  show m.dmem.get? (r.base + BitVec.ofNat 64 (o + i)) = some (byteOf (BitVec.ofNat 64 v) i)
+  rw [this]
+  simp [regBytes]
+
+/-- `regIs_eval` in the frame's environment with read-only extras. -/
+theorem regIs_eval_ro {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
+    {S : SState} (hm : Match (r.envRo m extra ret) S m') {y : Reg64} {v : Sym}
+    (h : S.reg y = some v) {x : BitVec 64} (hx : v.eval (r.envRo m extra ret) = x) :
+    Run.RegIs m' y x := by
+  unfold Run.RegIs reg
+  rw [hm.regs y _ h, hx]
+
 /-- The frame's bytes a block's newest writes of a value cover. -/
 theorem covers_bytes {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S : SState} (hm : Match (r.envR m extra ret) S m') {o n : Nat} (ho : o + n ≤ 2784) {v : Sym}
@@ -145,6 +169,22 @@ theorem frameStepS (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre 
   have hwf := envR_wf hpre ((r.frame_iff m).1 hK.1).kept hxo (r.pc (j + ds.length)).toBitVec
   exact blk r hp hb hne hx hwf rfl hm₀ fun st hm hpc ↦
     cont st hm (hK.of_block hpre hm hwf hok hL) (kb_of_block hpre hm hwf) hpc
+
+/-- `frameStepS` for a block reading an input through one read-only extra region. -/
+theorem frameStepS_ro (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
+    {ds : List Directive} {j : Nat} (hb : ds.IsInfixAt Xmss.WotsLeaf.code j) (hne : ds ≠ [])
+    {S₀ S' : SState} {x : Exit} (hx : exec ds S₀ = some (S', x)) (hok : blockOK S' 0 = true)
+    {L : List Slot} (hL : slotsKept S' L = true) {m : MachineData} (hK : Keep r L m)
+    {e : BitVec 64 × Nat} (hxo : ExtraRoOK r m e)
+    (hm₀ : Match (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) S₀ m) {R : MachineState → Prop}
+    (cont : ∀ st, Match (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) S' st.data →
+      Keep r L st.data → KB r S' m st.data →
+      PcOk (r.envRo m [e] (r.pc (j + ds.length)).toBitVec) x (r.pc (j + ds.length)) st →
+      Eventually (elfStep1 ElfHost.exe) R st) :
+    Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc j⟩ := by
+  have hwf := envRo_wf hpre ((r.frame_iff m).1 hK.1).kept hxo (r.pc (j + ds.length)).toBitVec
+  exact blk_ro r hp hb hne hx hwf rfl hm₀ fun st hm hpc ↦
+    cont st hm (hK.of_block_ro hpre hm hwf hok hL) (kb_of_block_ro hpre hm hwf) hpc
 
 end
 

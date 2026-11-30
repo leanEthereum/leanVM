@@ -54,7 +54,7 @@ end
 
 public section
 
-variable [Labels] {w : Nat → UInt64} {m₀ m : MachineData}
+variable [Labels] {w : Inputs} {m₀ m : MachineData}
 
 omit [Labels] in
 theorem rsp_ret {m m' : MachineData} (hrsp : rspOf m = ad m₀ (fr + 16))
@@ -63,8 +63,8 @@ theorem rsp_ret {m m' : MachineData} (hrsp : rspOf m = ad m₀ (fr + 16))
 
 theorem updatePre (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m₀ (fr + 16))
     {h d n : Nat} (h0 : reg m .rdi = ad m₀ (fr + h)) (h1 : reg m .rsi = ad m₀ (fr + d))
-    (h2 : (reg m .rdx).toNat = n) (hh : 24 ≤ h) (hhr : h + 344 ≤ 5816) (hd : 24 ≤ d)
-    (hdr : d + n ≤ 5816) (hdis : h + 344 ≤ d ∨ d + n ≤ h) (hn : 0 < n)
+    (h2 : (reg m .rdx).toNat = n) (hh : 24 ≤ h) (hhr : h + 344 ≤ 3368) (hd : 24 ≤ d)
+    (hdr : d + n ≤ 3368) (hdis : h + 344 ≤ d ∨ d + n ≤ h) (hn : 0 < n)
     (ha : ∃ a, Keccak.HasherHolds (bytesOf m.dmem (ad m₀ (fr + h)) 344) a) : UpdatePre m := by
   unfold UpdatePre
   rw [h0, h1, h2]
@@ -86,7 +86,7 @@ theorem updatePre (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m₀
 
 theorem finalizePre (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m₀ (fr + 16))
     {o h : Nat} (h0 : reg m .rdi = ad m₀ (fr + o)) (h1 : reg m .rsi = ad m₀ (fr + h))
-    (ho : 24 ≤ o) (hor : o + 32 ≤ 5816) (hh : 24 ≤ h) (hhr : h + 344 ≤ 5816)
+    (ho : 24 ≤ o) (hor : o + 32 ≤ 3368) (hh : 24 ≤ h) (hhr : h + 344 ≤ 3368)
     (hdis : o + 32 ≤ h ∨ h + 344 ≤ o)
     (ha : ∃ a, Keccak.HasherHolds (bytesOf m.dmem (ad m₀ (fr + h)) 344) a) : FinalizePre m := by
   unfold FinalizePre
@@ -108,7 +108,7 @@ end
 
 public section
 
-variable [ElfHost] {w : Nat → UInt64} {m₀ : MachineData}
+variable [ElfHost] {w : Inputs} {m₀ : MachineData}
 
 /-- **A block from RSP `24` ending in a call** that writes only its return address: at the
 callee's entry RSP `16`, `Common`, the callee-saved registers but `X` kept, the frame's bytes from `24`
@@ -125,7 +125,7 @@ theorem callBlock {sec : Nat} (P : Pre w m₀) {X : Reg64} {ds : List Directive}
     (cont : ∀ st' : MachineState, PcOk (Env.ofMachine st.data (frameRs m₀) (fun _ => 0)
         (ElfHost.addrOf sec (j + ds.length)).toBitVec) (.call l) (ElfHost.addrOf sec (j + ds.length)) st' →
       rspOf st'.data = ad m₀ (fr + 16) → Common m₀ st'.data → SavedBut X st.data st'.data →
-      (∀ {x : Nat} {bs : List UInt8}, 24 ≤ x → x + bs.length ≤ 5816 →
+      (∀ {x : Nat} {bs : List UInt8}, 24 ≤ x → x + bs.length ≤ 3368 →
         BytesAt st.data.dmem (ad m₀ (fr + x)) bs → BytesAt st'.data.dmem (ad m₀ (fr + x)) bs) →
       (∀ r v, S'.reg r = some v → reg st'.data r = v.eval (Env.ofMachine st.data (frameRs m₀)
         (fun _ => 0) (ElfHost.addrOf sec (j + ds.length)).toBitVec)) →
@@ -148,7 +148,7 @@ theorem memsetCall (hset : ElfSpec (label NativeRustcX64.Common.Memset.entryLabe
     {env : Env} {st : MachineState} {next : Int64} (hpc : PcOk env (.call NativeRustcX64.Common.Memset.entryLabel) next st)
     (C : Common m₀ st.data) (hrsp : rspOf st.data = ad m₀ (fr + 16)) {dst n : Nat}
     (h0 : reg st.data .rdi = ad m₀ (fr + dst)) (h2 : (reg st.data .rdx).toNat = n)
-    (hd : 24 ≤ dst) (hdr : dst + n ≤ 5760) (hn : 0 < n) {R : MachineState → Prop}
+    (hd : 24 ≤ dst) (hdr : dst + n ≤ 3312) (hn : 0 < n) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → rspOf st'.data = ad m₀ (fr + 24) →
       Common m₀ st'.data → Saved st.data st'.data →
       BytesAt st'.data.dmem (ad m₀ (fr + dst))
@@ -170,8 +170,8 @@ theorem memcpyCall (hcpy : ElfSpec (label NativeRustcX64.Common.Memcpy.entryLabe
     {env : Env} {st : MachineState} {next : Int64} (hpc : PcOk env (.call NativeRustcX64.Common.Memcpy.entryLabel) next st)
     (C : Common m₀ st.data) (hrsp : rspOf st.data = ad m₀ (fr + 16)) {dst src n : Nat}
     (h0 : reg st.data .rdi = ad m₀ (fr + dst)) (h1 : reg st.data .rsi = ad m₀ (fr + src))
-    (h2 : (reg st.data .rdx).toNat = n) (hd : 24 ≤ dst) (hdr : dst + n ≤ 5760)
-    (hsr : src + n ≤ 5816) (hdis : dst + n ≤ src ∨ src + n ≤ dst) (hn : 0 < n)
+    (h2 : (reg st.data .rdx).toNat = n) (hd : 24 ≤ dst) (hdr : dst + n ≤ 3312)
+    (hsr : src + n ≤ 3368) (hdis : dst + n ≤ src ∨ src + n ≤ dst) (hn : 0 < n)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → rspOf st'.data = ad m₀ (fr + 24) →
       Common m₀ st'.data → Saved st.data st'.data →
@@ -197,8 +197,8 @@ theorem updateCall (hupd : ElfSpec (label NativeRustcX64.Common.Update.entryLabe
     {a data : List UInt8} (h0 : reg st.data .rdi = ad m₀ (fr + h))
     (h1 : reg st.data .rsi = ad m₀ (fr + d)) (h2 : (reg st.data .rdx).toNat = data.length)
     (hh : Keccak.HasherHolds (bytesOf st.data.dmem (ad m₀ (fr + h)) 344) a)
-    (hdat : BytesAt st.data.dmem (ad m₀ (fr + d)) data) (hhl : 24 ≤ h) (hhr : h + 344 ≤ 5760)
-    (hdl : 24 ≤ d) (hdr : d + data.length ≤ 5816)
+    (hdat : BytesAt st.data.dmem (ad m₀ (fr + d)) data) (hhl : 24 ≤ h) (hhr : h + 344 ≤ 3312)
+    (hdl : 24 ≤ d) (hdr : d + data.length ≤ 3368)
     (hdis : h + 344 ≤ d ∨ d + data.length ≤ h) (hn : 0 < data.length) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → rspOf st'.data = ad m₀ (fr + 24) →
       Common m₀ st'.data → Saved st.data st'.data →
@@ -223,7 +223,7 @@ theorem finalizeCall (hfin : ElfSpec (label NativeRustcX64.Common.Finalize.entry
     (hrsp : rspOf st.data = ad m₀ (fr + 16)) {o h : Nat} {a : List UInt8}
     (h0 : reg st.data .rdi = ad m₀ (fr + o)) (h1 : reg st.data .rsi = ad m₀ (fr + h))
     (hh : Keccak.HasherHolds (bytesOf st.data.dmem (ad m₀ (fr + h)) 344) a) (hol : 24 ≤ o)
-    (hor : o + 32 ≤ 5760) (hhl : 24 ≤ h) (hhr : h + 344 ≤ 5816)
+    (hor : o + 32 ≤ 3312) (hhl : 24 ≤ h) (hhr : h + 344 ≤ 3368)
     (hdis : o + 32 ≤ h ∨ h + 344 ≤ o) {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = next → rspOf st'.data = ad m₀ (fr + 24) →
       Common m₀ st'.data → Saved st.data st'.data →
