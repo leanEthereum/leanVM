@@ -1,0 +1,103 @@
+module
+
+public import X86.Pilot.NodeAggCuts
+public import X86.Code.Placed
+
+/-!
+# Sweep Node in the program
+
+`Node::__aggregate_with::<StableProver>` (`Node_aggregate_with`) by `NodeAggCuts.spec`: its proved callees discharged
+by their program theorems, libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the
+contracts `NodeAggCallees` states over the models `F` (`Region::plan`, `bytecode_sums`, `from_sums`, `cells`,
+`statement_digest`, `da::digest`, `Hints::push`, `push_count`, `extend`, the pool's task, `aggregate_deferred_claims`,
+`prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), and the function's steps
+(`NodeAggCuts.Steps`, the interface's fourteen parts, not yet proved).
+-/
+
+namespace X86.Pilot
+
+open X86.Pilot.ADCallees X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees
+
+@[expose] public section
+
+/-- The unproved callees' contracts at their addresses, over the models `F` with `Kc` bytes of stack each. -/
+structure NodeHyps [XHost] [AllocModel] (F : Fns) (Kc : Nat) : Prop where
+  plan : Spec (Host.addrOf X86.Code.F.Plan.offset) (PlanH.Pre F Kc) (PlanH.Post F Kc)
+  bsums : Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BSumsH.Pre Kc) (BSumsH.Post F Kc)
+  fsums : Spec (Host.addrOf X86.Code.F.From_sums.offset) (FromSumsH.Pre Kc) (FromSumsH.Post F Kc)
+  cells : Spec (Host.addrOf X86.Code.F.Cells.offset) (CellsH.Pre Kc) (CellsH.Post F Kc)
+  sd : Spec (Host.addrOf X86.Code.F.Statement_statement_digest.offset) (SdH.Pre Kc) (SdH.Post F Kc)
+  da : Spec (Host.addrOf X86.Code.F.Da_digest.offset) (DaH.Pre Kc) (DaH.Post F Kc)
+  push : ∀ hs, Spec (Host.addrOf X86.Code.F.Push.offset) (HPush.Pre Kc hs) (HPush.Post Kc hs)
+  pushCount : ∀ hs, Spec (Host.addrOf X86.Code.F.Push_count.offset) (PushCountH.Pre Kc hs) (PushCountH.Post F Kc hs)
+  extend : ∀ hs os, Spec (Host.addrOf X86.Code.F.Extend.offset) (ExtendH.Pre Kc hs os) (ExtendH.Post Kc hs os)
+  task : Spec (Host.addrOf X86.Code.F.New_call.offset) (TaskH.Pre Kc) (TaskH.Post F Kc)
+  batch : Spec (Host.addrOf X86.Code.F.Deferred_aggregate_deferred_claims.offset) (BatchH.Pre F Kc) (BatchH.Post F Kc)
+  prove : Spec (Host.addrOf X86.Code.F.Prove_2.offset) (ProveH.Pre F Kc) (ProveH.Post F Kc)
+
+/-- The callees' contracts in the program, given the unproved ones and `dispatch`'s. -/
+theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {F : Fns} {Kc D : Nat}
+    (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps F Kc) : NodeAggCuts.Calls F Kc D where
+  plan := Spec.at_entry (X86.Code.F.Plan.placed h) X86.Code.F.Plan.entry_at hy.plan
+  bsums := Spec.at_entry (X86.Code.F.Deferred_bytecode_sums.placed h) X86.Code.F.Deferred_bytecode_sums.entry_at
+    hy.bsums
+  fsums := Spec.at_entry (X86.Code.F.From_sums.placed h) X86.Code.F.From_sums.entry_at hy.fsums
+  cells := Spec.at_entry (X86.Code.F.Cells.placed h) X86.Code.F.Cells.entry_at hy.cells
+  sd := Spec.at_entry (X86.Code.F.Statement_statement_digest.placed h)
+    X86.Code.F.Statement_statement_digest.entry_at hy.sd
+  da := Spec.at_entry (X86.Code.F.Da_digest.placed h) X86.Code.F.Da_digest.entry_at hy.da
+  push hs := Spec.at_entry (X86.Code.F.Push.placed h) X86.Code.F.Push.entry_at (hy.push hs)
+  pushCount hs := Spec.at_entry (X86.Code.F.Push_count.placed h) X86.Code.F.Push_count.entry_at (hy.pushCount hs)
+  extend hs os := Spec.at_entry (X86.Code.F.Extend.placed h) X86.Code.F.Extend.entry_at (hy.extend hs os)
+  task := Spec.at_entry (X86.Code.F.New_call.placed h) X86.Code.F.New_call.entry_at hy.task
+  batch := Spec.at_entry (X86.Code.F.Deferred_aggregate_deferred_claims.placed h)
+    X86.Code.F.Deferred_aggregate_deferred_claims.entry_at hy.batch
+  prove := Spec.at_entry (X86.Code.F.Prove_2.placed h) X86.Code.F.Prove_2.entry_at hy.prove
+  dsp := hd
+  clists := Spec.at_entry (X86.Code.F.Statement_claim_lists.placed h) X86.Code.F.Statement_claim_lists.entry_at
+    (claimLists h hlibc)
+  ccells := Spec.at_entry (X86.Code.F.Statement_claim_cells.placed h) X86.Code.F.Statement_claim_cells.entry_at
+    (claimCells h hlibc)
+  split := Spec.at_entry (X86.Code.F.Statement_list_split.placed h) X86.Code.F.Statement_list_split.entry_at
+    (listSplit h hlibc)
+  h2s := Spec.at_entry (X86.Code.F.Merkle_hash_to_scalars.placed h) X86.Code.F.Merkle_hash_to_scalars.entry_at
+    (hashToScalars h)
+  gp := Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h)
+  tv := Spec.at_entry (X86.Code.F.To_vec.placed h) X86.Code.F.To_vec.entry_at (toVec h hlibc)
+  cl := Spec.at_entry (X86.Code.F.Clone.placed h) X86.Code.F.Clone.entry_at (vecClone h hlibc)
+  ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    (rustAllocNN h hlibc)
+  rs1 := Spec.at_entry (X86.Code.F.Reserve.placed h) X86.Code.F.Reserve.entry_at (GrowNN.reserve h hlibc)
+  rs2 := Spec.at_entry (X86.Code.F.Reserve_2.placed h) X86.Code.F.Reserve_2.entry_at (GrowNN.reserve_2 h hlibc)
+  g5 := Spec.at_entry (X86.Code.F.Grow_one_5.placed h) X86.Code.F.Grow_one_5.entry_at (GrowNN.growOne_5 h hlibc)
+  g6 := Spec.at_entry (X86.Code.F.Grow_one_6.placed h) X86.Code.F.Grow_one_6.entry_at (GrowNN.growOne_6 h hlibc)
+  sew := Spec.at_entry (X86.Code.F.Spec_extend_with.placed h) X86.Code.F.Spec_extend_with.entry_at
+    (specExtendWith h hlibc)
+  fe := Spec.at_entry (X86.Code.F.From_elem_2.placed h) X86.Code.F.From_elem_2.entry_at (fromElemF128 h hlibc)
+  fi := Spec.at_entry (X86.Code.F.From_iter_2.placed h) X86.Code.F.From_iter_2.entry_at (fromIter2 h hlibc)
+  me := Spec.at_entry (X86.Code.F.Map_err.placed h) X86.Code.F.Map_err.entry_at (mapErr h hlibc)
+  d3 := Spec.at_entry (X86.Code.F.Ptr_drop_glue_3.placed h) X86.Code.F.Ptr_drop_glue_3.entry_at
+    (dropLoop_claims h hlibc)
+  d4 := Spec.at_entry (X86.Code.F.Ptr_drop_glue_4.placed h) X86.Code.F.Ptr_drop_glue_4.entry_at (dropFields_5 h hlibc)
+  d5 := Spec.at_entry (X86.Code.F.Ptr_drop_glue_5.placed h) X86.Code.F.Ptr_drop_glue_5.entry_at
+    (dropCall_vecPairs h hlibc)
+  d6 := Spec.at_entry (X86.Code.F.Ptr_drop_glue_6.placed h) X86.Code.F.Ptr_drop_glue_6.entry_at (drop_glue7 h hlibc)
+  dmem := Spec.at_entry (X86.Code.F.Mem_drop.placed h) X86.Code.F.Mem_drop.entry_at (drop_mem h hlibc)
+  dv := Spec.at_entry (X86.Code.F.Drop.placed h) X86.Code.F.Drop.entry_at (dropLoop_pairs h hlibc)
+  dv5 := Spec.at_entry (X86.Code.F.Drop_5.placed h) X86.Code.F.Drop_5.entry_at (drop_d5 h hlibc)
+  mc := memcpy h
+  mal := hlibc.mallocOk
+  fr := hlibc.free
+
+/-- `aggregation::node::__aggregate_with::<StableProver>`: its contract at its address in the program, its proved
+callees discharged, libc's allocator succeeding; given `dispatch`'s contract, the unproved callees' (`NodeHyps`) and
+the interface's steps (`NodeAggCuts.Steps`). -/
+theorem nodeAggregateWith [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {F : Fns}
+    {K Kc D : Nat} (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps F Kc)
+    (hs : NodeAggCuts.Steps F X86.Code.F.Node_aggregate_with.offset K Kc D) :
+    Spec (Host.addrOf X86.Code.F.Node_aggregate_with.offset) (NodeAggDefs.Pre K Kc F) (NodeAggDefs.Post K F) :=
+  NodeAggCuts.spec (X86.Code.F.Node_aggregate_with.placed h) (nodeCalls h hlibc hd hy) hs
+
+end
+
+end X86.Pilot

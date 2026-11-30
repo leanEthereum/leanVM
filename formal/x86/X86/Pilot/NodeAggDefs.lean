@@ -1,0 +1,149 @@
+module
+
+public import X86.Pilot.NodeAggCallees
+public import X86.Pilot.GPow
+
+/-!
+# `Node::__aggregate_with`: the contract
+
+`aggregation::node::__aggregate_with::<StableProver>` as `fv_entry::prove` calls it (`Node_aggregate_with`, blobs
+`None` and `OutputClaims::All` folded in by LTO). Arguments: RDI the result's slot (232 bytes), RSI the guest
+(`Program`: the stacked bytecode's pointer at 112 and length at 120, the Fiat-Shamir IV's 32 bytes at 128), RDX:RCX
+the children (160 bytes each: the claims' leanXMSS vector at 0 and leanSPHINCS vector at 24, of 64-byte claims, the
+DA commitment's tag at 48 and root at 49; the proof at 88, its point's vector at 88), R8 and R9 the raw leanXMSS and
+leanSPHINCS vectors' headers (moved in: 2468- and 7804-byte signers, each the key's 32 bytes then the message's),
+`log_inv_rate` at `RSP + 8`.
+
+The result (`Ok`): the claims at 0 (the two vectors of 64-byte claims, the commitment's tag at 48 and root at 49),
+the `AggregateProof` at 88 (the point's vector, then the `verifier::Proof` at 112), the prover's statistics at 160.
+These are the layouts `ToBytes2` and `ToBytes` read (`self` the slot, and the slot plus 88), so the bridge's
+`claimsOf` and `aggProofOf` of the machine with RSI at those addresses read `OutAt`'s values.
+
+`inOf m` reads the model's input; `Pre` assumes the Rust's success (`run F (inOf m)` is a value, the caller's
+`fvProve ≠ .error .prove`), so every error exit is refuted. `F` is the callees' models: `count` pinned to `g_pow`
+here (`FnsOk`), the others by their contracts (`NodeAggCallees`, hypotheses of the proof). `K` is the stack below
+the return address, `Kc` the callees'.
+-/
+
+namespace X86.Pilot.NodeAggDefs
+
+open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ADCallees
+open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees
+
+@[expose] public section
+
+section
+variable [XHost] [AllocModel]
+
+/-! ## The entry's values -/
+
+def outOf (m : MachineData) : BitVec 64 := reg m .rdi
+def gP (m : MachineData) : BitVec 64 := reg m .rsi
+def chP (m : MachineData) : BitVec 64 := reg m .rdx
+def nCh (m : MachineData) : Nat := (reg m .rcx).toNat
+def rxH (m : MachineData) : BitVec 64 := reg m .r8
+def rsH (m : MachineData) : BitVec 64 := reg m .r9
+def rate (m : MachineData) : Nat := (word m.dmem (rspOf m + 8#64)).toNat
+
+/-- The stacked bytecode's pointer and length. -/
+def tblP (m : MachineData) : BitVec 64 := word m.dmem (gP m + 112#64)
+def nTbl (m : MachineData) : Nat := (word m.dmem (gP m + 120#64)).toNat
+
+/-- Child `i`. -/
+def chA (m : MachineData) (i : Nat) : BitVec 64 := chP m + BitVec.ofNat 64 (160 * i)
+
+def childOf (m : MachineData) (i : Nat) : ChildV where
+  xmss := claimsV m.dmem (chA m i)
+  sphincs := claimsV m.dmem (chA m i + 24#64)
+  da := daAt m.dmem (chA m i + 48#64)
+  point := vecV m.dmem (chA m i + 88#64)
+
+/-- Raw signer `j`'s claim: the first 64 bytes of its element. -/
+def rawClaims (d : DataMem) (v : BitVec 64) (e : Nat) : List Claim :=
+  (List.range (lenAt d v)).map fun j => bytesAt d (ptrAt d v + BitVec.ofNat 64 (e * j)) 64
+
+/-- **The model's input** at the entry. -/
+def inOf (m : MachineData) : In where
+  rate := rate m
+  nTable := nTbl m
+  iv := bytesAt m.dmem (gP m + 128#64) 32
+  children := (List.range (nCh m)).map (childOf m)
+  xmss := rawClaims m.dmem (rxH m) 2468
+  sphincs := rawClaims m.dmem (rsH m) 7804
+
+/-- `g_pow(n)`, as its contract states it on the entry's memory. -/
+def gpowAt (m : MachineData) (n : Nat) : BitVec 64 :=
+  GPow.gpowM { m with regs := m.regs.set64 .rdi (BitVec.ofNat 64 n) }
+
+/-- The models pinned here: `count` is `g_pow`'s word. -/
+structure FnsOk (m : MachineData) (F : Fns) : Prop where
+  count : ∀ n < 2 ^ 32, F.count n = ADModel.ofW (gpowAt m n)
+
+/-- The streams' names and their labels (`.Lanon.7a49…` items): `meta` (4), `fs_seed` (5), `signers_split` (17),
+`claims` (22), `dup_claims` (21), `raw_index` and `sp_raw_index` (through the table at 6 and 7), `child_meta` (13),
+`child_mono` (18), `child_claim_gap` (20), `child_claim_index` (19), `child_defer` (14), `child_da` (15),
+`leaf_defer` (8), `da_pick` (12). -/
+def nameLabels : List (String × String) :=
+  [("meta", "4"), ("fs_seed", "5"), ("signers_split", "17"), ("claims", "22"), ("dup_claims", "21"),
+    ("child_meta", "13"), ("child_mono", "18"), ("child_claim_gap", "20"), ("child_claim_index", "19"),
+    ("child_defer", "14"), ("child_da", "15"), ("leaf_defer", "8"), ("da_pick", "12")]
+
+def labA (k : String) : BitVec 64 := (Labels.label (".Lanon.7a49f8768d5dc29dab6eac5d93ba9ced." ++ k)).toBitVec
+
+/-- The names' bytes at their labels (the image's). -/
+def NamesAt (d : DataMem) : Prop := ∀ p ∈ nameLabels, bytesAt d (labA p.2) (nm p.1).length = nm p.1
+
+/-- The raw vectors' blocks, freed by the function. -/
+def rawBlks (m : MachineData) : List (BitVec 64 × Nat) := [blkR m.dmem (rxH m) 2468, blkR m.dmem (rsH m) 7804]
+
+/-- The read-only ranges: the guest, the table, the children, each child's vectors' blocks, the raw headers. -/
+def roL (m : MachineData) : List (BitVec 64 × Nat) :=
+  [(gP m, 160), (tblP m, 8 * nTbl m), (chP m, 160 * nCh m), (rxH m, 24), (rsH m, 24)] ++
+    (List.range (nCh m)).flatMap fun i =>
+      [blkR m.dmem (chA m i) 64, blkR m.dmem (chA m i + 24#64) 64, blkR m.dmem (chA m i + 88#64) 16]
+
+/-- The ranges the function may write: the slot, the stack below the return address, the stack argument, the raw
+blocks, the registry. -/
+def wrL (K : Nat) (m : MachineData) : List (BitVec 64 × Nat) :=
+  [(outOf m, 232), (W K m, stack + K + 8), (rspOf m + 8#64, 16)] ++ rawBlks m ++ [(base, size)]
+
+/-! ## The contract -/
+
+/-- **The precondition.** -/
+structure Pre (K Kc : Nat) (F : Fns) (m : MachineData) : Prop where
+  stk : Stk K m
+  al : (rspOf m).toNat % 16 = 8
+  kLo : 1424 + Kc ≤ K
+  aMap : Mapped m.dmem (rspOf m + 8#64) 16 ∧ NoWrap (rspOf m + 8#64) 16
+  oMap : Mapped m.dmem (outOf m) 232 ∧ NoWrap (outOf m) 232
+  wSep : Sep (wrL K m)
+  roMap : ∀ r ∈ roL m, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
+  roSep : ∀ r ∈ roL m, ∀ w ∈ wrL K m, r.2 ≠ 0 → w.2 ≠ 0 → Apart r.1 r.2 w.1 w.2
+  vecs : VecAt m.dmem (rxH m) 2468 ∧ VecAt m.dmem (rsH m) 7804 ∧ ∀ i < nCh m, VecAt m.dmem (chA m i) 64 ∧
+    VecAt m.dmem (chA m i + 24#64) 64 ∧ VecAt m.dmem (chA m i + 88#64) 16
+  names : NamesAt m.dmem
+  df : m.df = false
+  /-- The table: `2^vars` words (`bytecode_vars` is its length's trailing zeros). -/
+  pow2 : nTbl m = 2 ^ vars (inOf m)
+  fok : FnsOk m F
+  /-- The Rust's success. -/
+  ok : (run F (inOf m)).isSome
+
+/-- **The result at `o`** holds `r`: the claims, the DA commitment, the point, the proof. -/
+def OutAt (d : DataMem) (o : BitVec 64) (r : Out) : Prop :=
+  VecAt d o 64 ∧ claimsV d o = r.xmss ∧ VecAt d (o + 24#64) 64 ∧ claimsV d (o + 24#64) = r.sphincs ∧
+    daAt d (o + 48#64) = r.da ∧ VecAt d (o + 88#64) 16 ∧ vecV d (o + 88#64) = r.point ∧
+    ProofAt d (o + 112#64) r.proof
+
+/-- **The postcondition**: the result is the model's; every byte outside the writable ranges and bytes not data
+memory as it was; data memory outside the raw blocks kept, the callee-saved registers kept. -/
+def Post (K : Nat) (F : Fns) (m m' : MachineData) : Prop :=
+  (∃ o, run F (inOf m) = some o ∧ OutAt m'.dmem (outOf m) o) ∧
+    SameOutside m.dmem m'.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) ∧
+    SavedOut m m' (InAny (rawBlks m))
+
+end
+
+end
+
+end X86.Pilot.NodeAggDefs
