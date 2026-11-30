@@ -13,9 +13,10 @@ is proved; the statement is a `Prop` (`EndStatement`), and the theorem that prov
 that imports both this project and `formal/lean_vm` (see `end-design.md`).
 
 **The statement.** Run from `leanvm_fv_prove`'s entry, with the canonical guest's bytes as its guest argument, any
-input bytes and any output capacity, on every input where the specification does not answer `Error::Prove` (which
-covers every input it proves), the machine returns, or an allocation request failed (Abort, `X86.Contract.aborts`: the
-binary's immediate-abort handling ends the process), and on return:
+input bytes and any output capacity, `stackBytes` of stack below the return address, and the program's data loaded at
+its addresses in the binary, on every input where the specification does not answer `Error::Prove` (which covers every
+input it proves), the machine returns, or an allocation request failed (Abort, `X86.Contract.aborts`: the binary's
+immediate-abort handling ends the process), and on return:
 
 * if the specification writes `out`, RAX is `out`'s length and the output buffer starts with `out`;
 * if it answers another error (`Decode`, `OutputTooSmall`, `Guest`), RAX is that error's code;
@@ -32,9 +33,14 @@ cannot express.
 
 **The assumptions** (`Assumptions`), hypotheses and never axioms, as `formal/AGENTS.md` asks of code outside the
 binary: the host's external functions are libc's allocator (`Alloc.Libc`: an allocation returns on success or aborts),
-and the two functions of `stable_parallel` that `reach.py` and `ingest` leave out, `dispatch` (`PoolContract`) and
-`num_threads` (`NumThreadsContract`). These two are still `Spec` hypotheses at labels the host gives no external
-contract, so they hold only once the machine gives them one (`dispatch` calls back into the program).
+and `stable_parallel::dispatch`, which `reach.py` and `ingest` leave out (`PoolContract`, with `poolStackBytes` of
+stack). It is still a `Spec` hypothesis at a label the host gives no external contract, so it holds only once the
+machine gives it one (`dispatch` calls back into the program). `dispatch` reads the thread count (`NUM_THREADS`) and
+the pool (`POOL`) itself: no function of the program reads them, and they are not in the image.
+
+**Sizes.** The stack sizes are constants, not existentials (a size of `2^64` would make `Pre` empty and the statement
+vacuous). The gate `X86.Pilot.EndGate.args_satisfiable` builds a state of `Args` with the image loaded, for any guest,
+input and capacity up to `2^32`, in a host of the program with libc's allocator.
 -/
 
 namespace X86.End
@@ -66,6 +72,13 @@ structure Target where
 
 /-! ## The arguments (`leanvm_fv_prove(guest, guest_len, input, input_len, out, out_cap)`) -/
 
+/-- **The stack the entry may use** below its return address: 4 MiB, half of Linux's default main-thread stack. -/
+def stackBytes : Nat := 2 ^ 22
+
+/-- **The stack `dispatch` and a task may use together** below `dispatch`'s return address: 1 MiB, half of a pool
+worker's stack (`stable_parallel`'s `STACK`, 2 MiB). -/
+def poolStackBytes : Nat := 2 ^ 20
+
 /-- The input bytes: `input_len` (RCX) bytes from `input` (RDX). -/
 def inputOf (m : MachineData) : List UInt8 := bytesOf m.dmem (reg m .rdx) (reg m .rcx).toNat
 
@@ -95,8 +108,12 @@ def Changes (S : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
 /-- **The entry's arguments**: the guest's bytes the canonical ones, the input and output buffers data memory, none
 wrapping, the output apart from the inputs, all three apart from the stack window and the allocator's registry, the
 stack (`S` bytes below the return address) data memory and apart from the registry, RSP as the ABI has it at an
-entry, DF clear, and the program's image loaded: every data item's bytes at its label (`X86.Code.ImageLoaded` for
-`T.image := X86.Code.image`). -/
+entry, DF clear, and the program's image loaded: every data item at its address in the binary (`AtBinary`, which
+the loader gives and `link_check.py` checks), its bytes there (`X86.Code.ImageLoaded` for
+`T.image := X86.Code.image`), and apart from the stack window, the allocator's registry and the output buffer, the
+bytes the binary writes; every label of the program below `2^32` (the binary is linked to load below 4 GiB, which
+`link_check.py` checks of its symbols, so a label fits a `movl` immediate); each buffer's length below `2^63`, as a
+Rust slice's (`slice::from_raw_parts`). -/
 structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   guest : BytesAt m.dmem (reg m .rdi) T.guestBytes
   guestLen : (reg m .rsi).toNat = T.guestBytes.length
@@ -118,6 +135,14 @@ structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   align : (rspOf m).toNat % 16 = 8
   df : m.df = false
   image : Loaded T.image m.dmem
+  atBinary : T.image.AtBinary
+  stackImage : T.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (stackWin S m) (S + 8)
+  gImage : T.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) base size
+  outImage : T.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (outOf m) (capOf m)
+  labelsLow : ∀ (l : Label) (k : Nat), Host.prog[k]? = some (.label l) → (Labels.label l).toBitVec.toNat < 2 ^ 32
+  guestLt : T.guestBytes.length < 2 ^ 63
+  inputLt : (reg m .rcx).toNat < 2 ^ 63
+  outLt : capOf m < 2 ^ 63
 
 /-- **The precondition**: the arguments, on an input where the specification does not answer `Error::Prove`. -/
 def Pre [Host] (T : Target) (S : Nat) (m : MachineData) : Prop :=
@@ -144,9 +169,6 @@ variable [XHost] [AllocModel]
 
 /-- `stable_parallel::dispatch`'s label. -/
 def dispatchLabel : Label := "_RNvCs48I2BCgYXOC_15stable_parallel8dispatch"
-
-/-- `stable_parallel::num_threads`' label. -/
-def numThreadsLabel : Label := "_RNvCs48I2BCgYXOC_15stable_parallel11num_threads"
 
 /-- **The task's entry**: `m1` enters the task that `dispatch(n_tasks, call, data)` got in `m` (RDI `n_tasks`, RSI
 `call`, RDX `data`, as the binary passes the erased `Task`) the way `Task::run(0, n_tasks)` does: `call(data, 0,
@@ -179,25 +201,18 @@ def PoolContract (D : Nat) : Prop :=
         ∀ p, ¬ InRange (stackWin D m) D p → m'.dmem.get? p = m2.dmem.get? p) ∧
       (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df)
 
-/-- **`num_threads`' contract**: some positive count in RAX, nothing changed outside its stack window but RAX and the
-caller-saved registers. Every caller's contract holds whatever the count. -/
-def NumThreadsContract (D : Nat) : Prop :=
-  Spec (Labels.label numThreadsLabel) (fun m ↦ StackOk m D ∧ m.df = false) (fun m m' ↦
-    1 ≤ (reg m' .rax).toNat ∧ Saved m m' ∧ SameOutside m.dmem m'.dmem (InRange (stackWin D m) D))
-
-/-- **Everything the end statement assumes**, with `D` bytes of stack for the pool's functions. -/
-structure Assumptions (D : Nat) : Prop where
+/-- **Everything the end statement assumes**: libc's allocator, and the pool with `poolStackBytes` of stack. -/
+structure Assumptions : Prop where
   libc : Alloc.Libc
-  pool : PoolContract D
-  numThreads : NumThreadsContract D
+  pool : PoolContract poolStackBytes
 
 /-! ## The end statement -/
 
-/-- **The end statement**: under the assumptions, for some stack size, `leanvm_fv_prove` at `entry` returns with
-the specification's result. The bridge project proves it at `entry := Host.addrOf
+/-- **The end statement**: under the assumptions, `leanvm_fv_prove` at `entry`, with `stackBytes` of stack, returns
+with the specification's result. The bridge project proves it at `entry := Host.addrOf
 X86.Code.F.Leanvm_fv_prove.offset` under `Host.prog = X86.Code.prog`, for the target of `formal/`'s definitions. -/
 def EndStatement (T : Target) (entry : Int64) : Prop :=
-  ∀ D, Assumptions D → ∃ S, Spec entry (Pre T S) (Post T S)
+  Assumptions → Spec entry (Pre T stackBytes) (Post T stackBytes)
 
 end
 
