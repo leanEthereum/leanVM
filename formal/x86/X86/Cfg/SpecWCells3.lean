@@ -36,17 +36,17 @@ theorem col2W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
   have e2 := eF hpre hv (k := 2) (by decide)
   have cB : Apart (B m) 192 (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 0) (b := 12) (by decide) (by decide)
   have gB : Apart (B m) 192 (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 0) (b := 13) (by decide) (by decide)
-  have cb0 : Apart (baseK m 0) (8 * (lenK m 0).toNat) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 9) (b :=
+  have cb0 : Apart (spA m 0) (spN m 0) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 9) (b :=
     12) (by decide) (by decide)
-  have cb1 : Apart (baseK m 1) (8 * (lenK m 1).toNat) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 10) (b :=
+  have cb1 : Apart (spA m 1) (spN m 1) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 10) (b :=
     12) (by decide) (by decide)
-  have cb2 : Apart (baseK m 2) (8 * (lenK m 2).toNat) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 11) (b :=
+  have cb2 : Apart (spA m 2) (spN m 2) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 11) (b :=
     12) (by decide) (by decide)
-  have gb0 : Apart (baseK m 0) (8 * (lenK m 0).toNat) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 9) (b :=
+  have gb0 : Apart (spA m 0) (spN m 0) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 9) (b :=
     13) (by decide) (by decide)
-  have gb1 : Apart (baseK m 1) (8 * (lenK m 1).toNat) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 10) (b :=
+  have gb1 : Apart (spA m 1) (spN m 1) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 10) (b :=
     13) (by decide) (by decide)
-  have gb2 : Apart (baseK m 2) (8 * (lenK m 2).toNat) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 11) (b :=
+  have gb2 : Apart (spA m 2) (spN m 2) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 11) (b :=
     13) (by decide) (by decide)
   have cP : Apart (gpOf m) 24 (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 8) (b := 12) (by decide) (by
     decide)
@@ -54,11 +54,11 @@ theorem col2W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
     decide)
   have cG : Apart (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a :=
     12) (b := 13) (by decide) (by decide)
-  have pb0 : Apart (gpOf m) 24 (baseK m 0) (8 * (lenK m 0).toNat) := fixAp hpre (i := 8) (j := 9) (by decide) (by
+  have pb0 : Apart (gpOf m) 24 (spA m 0) (spN m 0) := fixAp hpre (i := 8) (j := 9) (by decide) (by
     decide)
-  have pb1 : Apart (gpOf m) 24 (baseK m 1) (8 * (lenK m 1).toNat) := fixAp hpre (i := 8) (j := 10) (by decide) (by
+  have pb1 : Apart (gpOf m) 24 (spA m 1) (spN m 1) := fixAp hpre (i := 8) (j := 10) (by decide) (by
     decide)
-  have pb2 : Apart (gpOf m) 24 (baseK m 2) (8 * (lenK m 2).toNat) := fixAp hpre (i := 8) (j := 11) (by decide) (by
+  have pb2 : Apart (gpOf m) 24 (spA m 2) (spN m 2) := fixAp hpre (i := 8) (j := 11) (by decide) (by
     decide)
   let E := Env.ofMachine st.data [(cellA m (idxOf (BitVec.ofNat 64 c) j), 24), (gpOf m, 24),
     (gElemA m (idxOf (BitVec.ofNat 64 c) j), 8), ((cptr m 0 (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)),

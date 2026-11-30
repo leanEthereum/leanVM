@@ -201,6 +201,11 @@ def mlen (m : MachineData) (c : BitVec 64) : BitVec 64 :=
 /-- Task `i`'s chunks (`block`). -/
 def loOf (m : MachineData) (i : Nat) : BitVec 64 := nOf m * BitVec.ofNat 64 i / nbOf m
 def hiOf (m : MachineData) (i : Nat) : BitVec 64 := nOf m * (BitVec.ofNat 64 i + 1) / nbOf m
+/-- Buffer `k`'s first word of task `i`'s block, at most its length. -/
+def wLo (m : MachineData) (i k : Nat) : Nat := min (lenK m k).toNat ((widthK m k).toNat * (loOf m i).toNat)
+/-- Buffer `k`'s words the range `s..e` writes: from task `s`'s block to task `e`'s. -/
+def spA (m : MachineData) (k : Nat) : BitVec 64 := baseK m k + BitVec.ofNat 64 (8 * wLo m (sOf m) k)
+def spN (m : MachineData) (k : Nat) : Nat := 8 * (wLo m (eOf m) k - wLo m (sOf m) k)
 /-- Column `j` of chunk `c`'s cell index, `c * CHUNK + j`. -/
 def idxOf (c : BitVec 64) (j : Nat) : BitVec 64 := (c <<< 12) + BitVec.ofNat 64 j
 /-- `Mem::cell`: the pages, page `x >> 16`, cell `x & 0xffff`. -/
@@ -231,8 +236,7 @@ def val (m : MachineData) (k : Nat) (x : BitVec 64) : BitVec 64 :=
 /-- The regions every step reads or writes. -/
 def fixL (m : MachineData) : List (BitVec 64 × Nat) :=
   [(B m, 192), (clOf m, 32), (nPOf m, 8), (bPOf m, 8), (pOf m, 16), (dBOf m, 96), (capOf m, 16), (memOf m, 24),
-    (gpOf m, 24), (baseK m 0, 8 * (lenK m 0).toNat), (baseK m 1, 8 * (lenK m 1).toNat),
-    (baseK m 2, 8 * (lenK m 2).toNat)]
+    (gpOf m, 24), (spA m 0, spN m 0), (spA m 1, spN m 1), (spA m 2, spN m 2)]
 /-- A column's reads: the cell, `gpow`'s element. -/
 def rdL (m : MachineData) (x : BitVec 64) : List (BitVec 64 × Nat) := [(cellA m x, 24), (gElemA m x, 8)]
 
@@ -249,10 +253,12 @@ structure RdOk (m : MachineData) (x : BitVec 64) : Prop where
 def Vld (m : MachineData) (i c j : Nat) : Prop :=
   sOf m ≤ i ∧ i < eOf m ∧ (loOf m i).toNat ≤ c ∧ c < (hiOf m i).toNat ∧ j < (mlen m (BitVec.ofNat 64 c)).toNat
 
-/-- The precondition: `blocks` nonzero; the views' chunks inside their buffers; every column's reads in bounds
-(the Rust panics otherwise); the regions memory, apart, not wrapping; RSP as at a call. -/
+/-- The precondition: `blocks` nonzero, `n * e` not wrapping (`block`'s product); the views' chunks inside their
+buffers; every column's reads in bounds (the Rust panics otherwise); the regions (each buffer's words of the range)
+memory, apart, not wrapping; RSP as at a call. -/
 structure Pre (m : MachineData) : Prop where
   nb0 : nbOf m ≠ 0
+  ov : (nOf m).toNat * eOf m < 2 ^ 64
   kLo : 184 ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
   fix : (fixL m).Pairwise Ap
@@ -264,13 +270,13 @@ structure Pre (m : MachineData) : Prop where
 def W (m : MachineData) (d : DataMem) (c j : Nat) : Prop :=
   ∀ k < 3, word d (cptr m k (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) = val m k (idxOf (BitVec.ofNat 64 c) j)
 
-/-- What the task writes: the three buffers, the frame below the return address. -/
+/-- What the task writes: the three buffers' words of the range, the frame below the return address. -/
 def Frm (m : MachineData) (p : BitVec 64) : Prop :=
-  InRange (baseK m 0) (8 * (lenK m 0).toNat) p ∨ InRange (baseK m 1) (8 * (lenK m 1).toNat) p ∨
-    InRange (baseK m 2) (8 * (lenK m 2).toNat) p ∨ InRange (B m) 184 p
+  InRange (spA m 0) (spN m 0) p ∨ InRange (spA m 1) (spN m 1) p ∨
+    InRange (spA m 2) (spN m 2) p ∨ InRange (B m) 184 p
 
-/-- The postcondition: every column of the range written; nothing else but the buffers and the frame; the
-callee-saved registers kept. -/
+/-- The postcondition: every column of the range written; nothing else but the range's words and the frame;
+the callee-saved registers kept. -/
 def Post (m m' : MachineData) : Prop :=
   (∀ i c j, Vld m i c j → W m m'.dmem c j) ∧ SameOutside m.dmem m'.dmem (Frm m) ∧ Saved m m'
 
@@ -512,12 +518,38 @@ theorem clen_pos {m : MachineData} {k : Nat} {x : BitVec 64}
   · simp only [hc, ↓reduceIte] at h
     exact absurd h (by decide)
 
-/-- Column `j` of chunk `c` of buffer `k`, in the buffer. -/
+omit [XHost] in
+theorem lo_nat {m : MachineData} (hov : (nOf m).toNat * eOf m < 2 ^ 64) {i : Nat} (hi : i ≤ eOf m) :
+    (loOf m i).toNat = (nOf m).toNat * i / (nbOf m).toNat := by
+  have he : eOf m < 2 ^ 64 := (m.regs.get64 .rdx).isLt
+  have hni : (nOf m).toNat * i ≤ (nOf m).toNat * eOf m := Nat.mul_le_mul_left _ hi
+  unfold loOf
+  rw [BitVec.toNat_udiv, BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : i < 2 ^ 64),
+    Nat.mod_eq_of_lt (by omega)]
+
+omit [XHost] in
+theorem hi_lo (m : MachineData) (i : Nat) : hiOf m i = loOf m (i + 1) := by
+  unfold hiOf loOf
+  rw [BitVec.ofNat_add]
+  rfl
+
+omit [XHost] in
+/-- Task `i`'s first word, monotone in `i` up to `e`. -/
+theorem wLo_mono {m : MachineData} (hov : (nOf m).toNat * eOf m < 2 ^ 64) {i i' k : Nat} (h : i ≤ i')
+    (h' : i' ≤ eOf m) : wLo m i k ≤ wLo m i' k := by
+  unfold wLo
+  rw [lo_nat hov (by omega), lo_nat hov h']
+  have := Nat.mul_le_mul_left (widthK m k).toNat
+    (Nat.div_le_div_right (c := (nbOf m).toNat) (Nat.mul_le_mul_left (nOf m).toNat h))
+  omega
+
+/-- Column `j` of chunk `c` of buffer `k`, in the range's words. -/
 theorem geoW {m : MachineData} (hpre : Pre m) {i c j k : Nat} (hv : Vld m i c j) (hk : k < 3) :
     (cptr m k (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) =
-        baseK m k + BitVec.ofNat 64 (8 * ((widthK m k).toNat * c + j)) ∧
-      (widthK m k).toNat * c + j < (lenK m k).toNat ∧ j < (widthK m k).toNat := by
-  obtain ⟨-, -, -, hc, hj⟩ := hv
+        spA m k + BitVec.ofNat 64 (8 * ((widthK m k).toNat * c + j - wLo m (sOf m) k)) ∧
+      8 * ((widthK m k).toNat * c + j - wLo m (sOf m) k) + 8 ≤ spN m k ∧
+      wLo m (sOf m) k ≤ (widthK m k).toNat * c + j ∧ j < (widthK m k).toNat := by
+  obtain ⟨hs, he, hlo, hc, hj⟩ := hv
   have hc64 : c < 2 ^ 64 := Nat.lt_trans hc (hiOf m i).isLt
   have hcn : (BitVec.ofNat 64 c).toNat = c := by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc64]
   have hml := mlen_le m (BitVec.ofNat 64 c)
@@ -529,23 +561,37 @@ theorem geoW {m : MachineData} (hpre : Pre m) {i c j k : Nat} (hv : Vld m i c j)
   have hpos : 0 < (clen m k (BitVec.ofNat 64 c)).toNat := by omega
   obtain ⟨hlt, hle, hwle⟩ := clen_pos (hpre.geo k hk _) hpos
   rw [hcn] at hle
-  have hbuf : (baseK m k).toNat + 8 * (lenK m k).toNat ≤ 2 ^ 64 := by
-    have h := (fixMN hpre (i := 9 + k) (by omega)).2
-    rcases (show k = 0 ∨ k = 1 ∨ k = 2 by omega) with rfl | rfl | rfl <;> exact h
-  refine ⟨?_, by omega, by omega⟩
-  unfold cptr startK
-  simp only [hlt, ↓reduceIte]
-  apply BitVec.eq_of_toNat_eq
-  have hlen := (lenK m k).isLt
-  simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, hcn]
-  rw [show (8 : BitVec 64).toNat = 8 from rfl]
-  generalize (widthK m k).toNat * c = P at *
+  have hlo' : wLo m (sOf m) k ≤ wLo m i k := wLo_mono hpre.ov hs (by omega)
+  have hhi : wLo m (i + 1) k ≤ wLo m (eOf m) k := wLo_mono hpre.ov he (Nat.le_refl _)
+  rw [hi_lo] at hc
+  have hA : wLo m i k ≤ (widthK m k).toNat * c := by
+    unfold wLo
+    have := Nat.mul_le_mul_left (widthK m k).toNat hlo
+    omega
+  have hB : (widthK m k).toNat * c + j + 1 ≤ wLo m (i + 1) k := by
+    unfold wLo
+    have := Nat.mul_le_mul_left (widthK m k).toNat (show c + 1 ≤ (loOf m (i + 1)).toNat by omega)
+    rw [Nat.mul_add, Nat.mul_one] at this
+    omega
+  have hx : (cptr m k (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) =
+      baseK m k + BitVec.ofNat 64 (8 * ((widthK m k).toNat * c + j)) := by
+    unfold cptr startK
+    simp only [hlt, ↓reduceIte]
+    apply BitVec.eq_of_toNat_eq
+    have hlen := (lenK m k).isLt
+    simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, hcn]
+    rw [show (8 : BitVec 64).toNat = 8 from rfl]
+    generalize (widthK m k).toNat * c = P at *
+    omega
+  refine ⟨?_, by unfold spN; omega, by omega, by omega⟩
+  rw [hx, spA, BitVec.add_assoc, ← BitVec.ofNat_add]
+  congr 2
   omega
 
 /-- A buffer's apartness and map, from the precondition. -/
 theorem bufF {m : MachineData} (hpre : Pre m) {k : Nat} (hk : k < 3) :
-    Apart (B m) 192 (baseK m k) (8 * (lenK m k).toNat) ∧ NoWrap (baseK m k) (8 * (lenK m k).toNat) ∧
-      Mapped m.dmem (baseK m k) (8 * (lenK m k).toNat) := by
+    Apart (B m) 192 (spA m k) (spN m k) ∧ NoWrap (spA m k) (spN m k) ∧
+      Mapped m.dmem (spA m k) (spN m k) := by
   have ha := fixAp hpre (i := 0) (j := 9 + k) (by omega) (by omega)
   have hm := fixMN hpre (i := 9 + k) (by omega)
   rcases (show k = 0 ∨ k = 1 ∨ k = 2 by omega) with rfl | rfl | rfl <;> exact ⟨ha, hm.2, hm.1⟩
@@ -554,13 +600,13 @@ theorem bufF {m : MachineData} (hpre : Pre m) {k : Nat} (hk : k < 3) :
 theorem w_sw {m : MachineData} (hpre : Pre m) {d d' : DataMem} (h : SameOutside d d' (SW m)) {c j : Nat}
     (hv : ∃ i, Vld m i c j) (hw : W m d c j) : W m d' c j := fun k hk => by
   obtain ⟨i, hv'⟩ := hv
-  obtain ⟨he, -, -⟩ := geoW hpre hv' hk
+  obtain ⟨he, -, -, -⟩ := geoW hpre hv' hk
   obtain ⟨hap, hnw, -⟩ := bufF hpre hk
   have hkB := (fixMN hpre (i := 0) (by decide)).2
   change NoWrap (B m) 192 at hkB
   rw [← hw k hk, he]
   exact h.word fun t ht hq => (Apart.notIn hap hkB hnw (n := 184) (by decide)
-    (by obtain ⟨-, h2, -⟩ := geoW hpre hv' hk; omega) ht) (sw_frm hkB hq)
+    (by obtain ⟨-, h2, -, -⟩ := geoW hpre hv' hk; omega) ht) (sw_frm hkB hq)
 
 /-- The fixed regions' facts the steps use. -/
 structure FF (m : MachineData) : Prop where
@@ -596,8 +642,8 @@ theorem ff {m : MachineData} (hpre : Pre m) : FF m :=
 
 /-- A word of a region apart from the frame and the buffers keeps its value. -/
 theorem keepW {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Frm m)) {a : BitVec 64}
-    {n o : Nat} (hB : Apart (B m) 192 a n) (h0 : Apart (baseK m 0) (8 * (lenK m 0).toNat) a n)
-    (h1 : Apart (baseK m 1) (8 * (lenK m 1).toNat) a n) (h2 : Apart (baseK m 2) (8 * (lenK m 2).toNat) a n)
+    {n o : Nat} (hB : Apart (B m) 192 a n) (h0 : Apart (spA m 0) (spN m 0) a n)
+    (h1 : Apart (spA m 1) (spN m 1) a n) (h2 : Apart (spA m 2) (spN m 2) a n)
     (ha : NoWrap a n) (ho : o + 8 ≤ n) : word d (a + BitVec.ofNat 64 o) = word m.dmem (a + BitVec.ofNat 64 o) := by
   obtain ⟨-, n0, -⟩ := bufF hpre (k := 0) (by decide)
   obtain ⟨-, n1, -⟩ := bufF hpre (k := 1) (by decide)
@@ -606,9 +652,9 @@ theorem keepW {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m
   change NoWrap (B m) 192 at nB
   exact hf.word fun j hj => by
     rintro (h | h | h | h)
-    · exact Apart.notIn h0 n0 ha (n := 8 * (lenK m 0).toNat) (Nat.le_refl _) ho hj h
-    · exact Apart.notIn h1 n1 ha (n := 8 * (lenK m 1).toNat) (Nat.le_refl _) ho hj h
-    · exact Apart.notIn h2 n2 ha (n := 8 * (lenK m 2).toNat) (Nat.le_refl _) ho hj h
+    · exact Apart.notIn h0 n0 ha (n := spN m 0) (Nat.le_refl _) ho hj h
+    · exact Apart.notIn h1 n1 ha (n := spN m 1) (Nat.le_refl _) ho hj h
+    · exact Apart.notIn h2 n2 ha (n := spN m 2) (Nat.le_refl _) ho hj h
     · exact Apart.notIn hB nB ha (n := 184) (by decide) ho hj h
 
 /-! ## The entry -/
@@ -1430,7 +1476,7 @@ theorem uniq {w c j c' j' : Nat} (hj : j < w) (hj' : j' < w) (h : w * c' + j' = 
   · omega
 
 theorem bufAp {m : MachineData} (hpre : Pre m) {k1 k2 : Nat} (h1 : k1 < 3) (h2 : k2 < 3) (hne : k1 ≠ k2) :
-    Apart (baseK m k1) (8 * (lenK m k1).toNat) (baseK m k2) (8 * (lenK m k2).toNat) := by
+    Apart (spA m k1) (spN m k1) (spA m k2) (spN m k2) := by
   rcases (show k1 = 0 ∨ k1 = 1 ∨ k1 = 2 by omega) with rfl | rfl | rfl <;>
     rcases (show k2 = 0 ∨ k2 = 1 ∨ k2 = 2 by omega) with rfl | rfl | rfl
   all_goals first
@@ -1446,9 +1492,9 @@ theorem bufAp {m : MachineData} (hpre : Pre m) {k1 k2 : Nat} (h1 : k1 < 3) (h2 :
 theorem colMiss {m : MachineData} (hpre : Pre m) {i c j i' c' j' : Nat} (hv : Vld m i c j) (hv' : Vld m i' c' j')
     (he : ¬(c' = c ∧ j' = j)) {k k2 : Nat} (hk : k < 3) (hk2 : k2 < 3) {t : Nat} (ht : t < 8) :
     ¬InRange (cptr m k2 (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) 8
-      (baseK m k + BitVec.ofNat 64 (8 * ((widthK m k).toNat * c' + j')) + BitVec.ofNat 64 t) := by
-  obtain ⟨hA2, hx2, hjw2⟩ := geoW hpre hv hk2
-  obtain ⟨-, hx, hjw⟩ := geoW hpre hv' hk
+      (spA m k + BitVec.ofNat 64 (8 * ((widthK m k).toNat * c' + j' - wLo m (sOf m) k)) + BitVec.ofNat 64 t) := by
+  obtain ⟨hA2, hx2, hl2, hjw2⟩ := geoW hpre hv hk2
+  obtain ⟨-, hx, hl, hjw⟩ := geoW hpre hv' hk
   rw [hA2]
   obtain ⟨-, hn1, -⟩ := bufF hpre hk
   obtain ⟨-, hn2, -⟩ := bufF hpre hk2
@@ -1458,11 +1504,12 @@ theorem colMiss {m : MachineData} (hpre : Pre m) {i c j i' c' j' : Nat} (hv : Vl
     unfold NoWrap at hn1
     generalize (widthK m k2).toNat * c' + j' = x at *
     generalize (widthK m k2).toNat * c + j = x2 at *
+    generalize wLo m (sOf m) k2 = L at *
     range_omega
-  · have h' := (bufAp hpre hk2 hk hkk).shift hn2 hn1 (o := 8 * ((widthK m k2).toNat * c + j)) (m := 8) (o' := 0)
-      (m' := 8 * (lenK m k).toNat) (by omega) (by omega) (by decide) (by omega)
+  · have h' := (bufAp hpre hk2 hk hkk).shift hn2 hn1 (o := 8 * ((widthK m k2).toNat * c + j - wLo m (sOf m) k2))
+      (m := 8) (o' := 0) (m' := spN m k) hx2 (by omega) (by decide) (by omega)
     rw [BitVec.add_zero] at h'
-    exact Apart.notIn h' (hn2.shift (by omega) (by decide)) hn1 (n := 8) (Nat.le_refl _) (by omega) ht
+    exact Apart.notIn h' (hn2.shift hx2 (by decide)) hn1 (n := 8) (Nat.le_refl _) (by omega) ht
 
 /-- **The writes keep every other column**. -/
 theorem w_step {m : MachineData} (hpre : Pre m) {d d' : DataMem} {i c j : Nat} (hv : Vld m i c j)
@@ -1475,7 +1522,7 @@ theorem w_step {m : MachineData} (hpre : Pre m) {d d' : DataMem} {i c j : Nat} (
   · obtain ⟨rfl, rfl⟩ := he
     exact hnew k hk
   · rw [← hold k hk]
-    obtain ⟨hA, -, -⟩ := geoW hpre hv' hk
+    obtain ⟨hA, -, -, -⟩ := geoW hpre hv' hk
     rw [hA]
     refine hf.word fun t ht hq => ?_
     rcases hq with h | h | h
@@ -1514,16 +1561,16 @@ theorem done_end {m : MachineData} {d : DataMem} {i c : Nat} (hD : Done m d i c 
 theorem eF {m : MachineData} (hpre : Pre m) {i c j k : Nat} (hv : Vld m i c j) (hk : k < 3) :
     Mapped m.dmem (cptr m k (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) 8 ∧
       NoWrap (cptr m k (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) 8 := by
-  obtain ⟨hA, hx, -⟩ := geoW hpre hv hk
+  obtain ⟨hA, hx, -, -⟩ := geoW hpre hv hk
   obtain ⟨-, hn, hmp⟩ := bufF hpre hk
   rw [hA]
   exact ⟨hmp.shift (by omega), hn.shift (by omega) (by decide)⟩
 
 /-- A region apart from the buffers' column words misses them. -/
 theorem eAp {m : MachineData} (hpre : Pre m) {i c j k : Nat} (hv : Vld m i c j) (hk : k < 3) {a : BitVec 64} {n : Nat}
-    (h : Apart a n (baseK m k) (8 * (lenK m k).toNat)) (ha : NoWrap a n) (hn0 : 0 < n) :
+    (h : Apart a n (spA m k) (spN m k)) (ha : NoWrap a n) (hn0 : 0 < n) :
     Apart a n (cptr m k (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) 8 := by
-  obtain ⟨hA, hx, -⟩ := geoW hpre hv hk
+  obtain ⟨hA, hx, -, -⟩ := geoW hpre hv hk
   obtain ⟨-, hn, -⟩ := bufF hpre hk
   rw [hA]
   exact Apart.part h ha hn (by omega) hn0 (by decide)
@@ -1532,8 +1579,8 @@ theorem eAp {m : MachineData} (hpre : Pre m) {i c j k : Nat} (hv : Vld m i c j) 
 theorem eAp2 {m : MachineData} (hpre : Pre m) {i c j k1 k2 : Nat} (hv : Vld m i c j) (h1 : k1 < 3) (h2 : k2 < 3)
     (hne : k1 ≠ k2) : Apart (cptr m k1 (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) 8
       (cptr m k2 (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) 8 := by
-  obtain ⟨hA1, hx1, -⟩ := geoW hpre hv h1
-  obtain ⟨hA2, hx2, -⟩ := geoW hpre hv h2
+  obtain ⟨hA1, hx1, -, -⟩ := geoW hpre hv h1
+  obtain ⟨hA2, hx2, -, -⟩ := geoW hpre hv h2
   obtain ⟨-, hn1, -⟩ := bufF hpre h1
   obtain ⟨-, hn2, -⟩ := bufF hpre h2
   rw [hA1, hA2]
@@ -1563,8 +1610,8 @@ theorem c3B {m : MachineData} (hpre : Pre m) {i c j : Nat} (hv : Vld m i c j) {o
 
 theorem eIn {m : MachineData} (hpre : Pre m) {i c j k : Nat} (hv : Vld m i c j) (hk : k < 3) {q : BitVec 64}
     (h : InRange (cptr m k (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)) 8 q) :
-    InRange (baseK m k) (8 * (lenK m k).toNat) q := by
-  obtain ⟨hA, hx, -⟩ := geoW hpre hv hk
+    InRange (spA m k) (spN m k) q := by
+  obtain ⟨hA, hx, -, -⟩ := geoW hpre hv hk
   obtain ⟨-, hn, -⟩ := bufF hpre hk
   rw [hA] at h
   exact h.widen (by omega) hn (by decide)
@@ -1608,8 +1655,8 @@ theorem jrMove {m : MachineData} {c j : Nat} {d d' : MachineData} (hJ : JR m c j
 
 /-- A region apart from the frame and the buffers misses what the task writes. -/
 theorem frmMiss {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (hB : Apart (B m) 192 a n)
-    (h0 : Apart (baseK m 0) (8 * (lenK m 0).toNat) a n) (h1 : Apart (baseK m 1) (8 * (lenK m 1).toNat) a n)
-    (h2 : Apart (baseK m 2) (8 * (lenK m 2).toNat) a n) (ha : NoWrap a n) {o w : Nat} (ho : o + w ≤ n) {t : Nat}
+    (h0 : Apart (spA m 0) (spN m 0) a n) (h1 : Apart (spA m 1) (spN m 1) a n)
+    (h2 : Apart (spA m 2) (spN m 2) a n) (ha : NoWrap a n) {o w : Nat} (ho : o + w ≤ n) {t : Nat}
     (ht : t < w) : ¬Frm m (a + BitVec.ofNat 64 o + BitVec.ofNat 64 t) := by
   obtain ⟨-, n0, -⟩ := bufF hpre (k := 0) (by decide)
   obtain ⟨-, n1, -⟩ := bufF hpre (k := 1) (by decide)
@@ -1642,18 +1689,27 @@ theorem col2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i 
   have e2 := eF hpre hv (k := 2) (by decide)
   have cB : Apart (B m) 192 (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 0) (b := 12) (by decide) (by decide)
   have gB : Apart (B m) 192 (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 0) (b := 13) (by decide) (by decide)
-  have cb0 : Apart (baseK m 0) (8 * (lenK m 0).toNat) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 9) (b := 12) (by decide) (by decide)
-  have cb1 : Apart (baseK m 1) (8 * (lenK m 1).toNat) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 10) (b := 12) (by decide) (by decide)
-  have cb2 : Apart (baseK m 2) (8 * (lenK m 2).toNat) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 11) (b := 12) (by decide) (by decide)
-  have gb0 : Apart (baseK m 0) (8 * (lenK m 0).toNat) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 9) (b := 13) (by decide) (by decide)
-  have gb1 : Apart (baseK m 1) (8 * (lenK m 1).toNat) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 10) (b := 13) (by decide) (by decide)
-  have gb2 : Apart (baseK m 2) (8 * (lenK m 2).toNat) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 11) (b := 13) (by decide) (by decide)
-  have cP : Apart (gpOf m) 24 (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 := hq (a := 8) (b := 12) (by decide) (by decide)
-  have gP : Apart (gpOf m) 24 (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 8) (b := 13) (by decide) (by decide)
-  have cG : Apart (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 := hq (a := 12) (b := 13) (by decide) (by decide)
-  have pb0 : Apart (gpOf m) 24 (baseK m 0) (8 * (lenK m 0).toNat) := fixAp hpre (i := 8) (j := 9) (by decide) (by decide)
-  have pb1 : Apart (gpOf m) 24 (baseK m 1) (8 * (lenK m 1).toNat) := fixAp hpre (i := 8) (j := 10) (by decide) (by decide)
-  have pb2 : Apart (gpOf m) 24 (baseK m 2) (8 * (lenK m 2).toNat) := fixAp hpre (i := 8) (j := 11) (by decide) (by decide)
+  have cb0 : Apart (spA m 0) (spN m 0) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 :=
+    hq (a := 9) (b := 12) (by decide) (by decide)
+  have cb1 : Apart (spA m 1) (spN m 1) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 :=
+    hq (a := 10) (b := 12) (by decide) (by decide)
+  have cb2 : Apart (spA m 2) (spN m 2) (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 :=
+    hq (a := 11) (b := 12) (by decide) (by decide)
+  have gb0 : Apart (spA m 0) (spN m 0) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 :=
+    hq (a := 9) (b := 13) (by decide) (by decide)
+  have gb1 : Apart (spA m 1) (spN m 1) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 :=
+    hq (a := 10) (b := 13) (by decide) (by decide)
+  have gb2 : Apart (spA m 2) (spN m 2) (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 :=
+    hq (a := 11) (b := 13) (by decide) (by decide)
+  have cP : Apart (gpOf m) 24 (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 :=
+    hq (a := 8) (b := 12) (by decide) (by decide)
+  have gP : Apart (gpOf m) 24 (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 :=
+    hq (a := 8) (b := 13) (by decide) (by decide)
+  have cG : Apart (cellA m (idxOf (BitVec.ofNat 64 c) j)) 24 (gElemA m (idxOf (BitVec.ofNat 64 c) j)) 8 :=
+    hq (a := 12) (b := 13) (by decide) (by decide)
+  have pb0 : Apart (gpOf m) 24 (spA m 0) (spN m 0) := fixAp hpre (i := 8) (j := 9) (by decide) (by decide)
+  have pb1 : Apart (gpOf m) 24 (spA m 1) (spN m 1) := fixAp hpre (i := 8) (j := 10) (by decide) (by decide)
+  have pb2 : Apart (gpOf m) 24 (spA m 2) (spN m 2) := fixAp hpre (i := 8) (j := 11) (by decide) (by decide)
   let E := Env.ofMachine st.data [(cellA m (idxOf (BitVec.ofNat 64 c) j), 24), (gpOf m, 24), (gElemA m (idxOf (BitVec.ofNat 64 c) j), 8), ((cptr m 0 (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)), 8), ((cptr m 1 (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)), 8), ((cptr m 2 (BitVec.ofNat 64 c) + BitVec.ofNat 64 (8 * j)), 8)]
     (fun _ => 0) 0
   have hwf : E.WF := by
