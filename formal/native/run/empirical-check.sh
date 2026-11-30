@@ -31,7 +31,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+go_staged_lib=""
+cleanup() {
+  rm -rf "$tmp"
+  if [[ -n "$go_staged_lib" ]]; then
+    rm -f "$go_staged_lib"
+  fi
+}
+trap cleanup EXIT
+
+rust_llvm_bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin"
+llvm_objcopy="${LLVM_OBJCOPY:-$(command -v llvm-objcopy || echo "$rust_llvm_bin/llvm-objcopy")}"
+llvm_strip="${LLVM_STRIP:-$(command -v llvm-strip || echo "$rust_llvm_bin/llvm-strip")}"
 
 echo "=== 1. Build Lean empirical executables ==="
 (cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm)
@@ -107,6 +118,16 @@ fi
 
 if has_caller go; then
   echo "=== 3b. Live runtime snapshot Lean kernel witness (Go cgo) ==="
+  go_lib=$bindings/go/internal/native/linux_amd64/liblean_pq_native.a
+  if [[ ! -f "$go_lib" ]]; then
+    native_a=$bindings/target/release/liblean_pq_native.a
+    if [[ ! -f "$native_a" ]]; then
+      (cd "$bindings" && cargo build --release -p lean-pq-native)
+    fi
+    mkdir -p "$(dirname "$go_lib")"
+    cp "$native_a" "$go_lib"
+    go_staged_lib=$go_lib
+  fi
   (cd "$bindings/go" && go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o "$tmp/go_sphincs.test" .)
   python3 "$here/capture_live_snapshot.py" \
     --elf "$tmp/go_sphincs.test" --out "$tmp/snap_go.json" --expected 1 \
@@ -159,10 +180,10 @@ fi
 
 echo "=== 4. AArch64 valid-KAT + edge-layout Lean kernel witness ==="
 clang --target=aarch64-unknown-linux-musl -c "$native/rustc/asm/signatures-aarch64.s" -o "$tmp/sig_arm.o"
-llvm-objcopy --keep-global-symbol=sphincs_verify --set-symbol-visibility=sphincs_verify=hidden "$tmp/sig_arm.o"
+"$llvm_objcopy" --keep-global-symbol=sphincs_verify --set-symbol-visibility=sphincs_verify=hidden "$tmp/sig_arm.o"
 printf 'int sphincs_verify(void*,void*,void*); int _start(void){return sphincs_verify(0,0,0);}\n' \
   | clang --target=aarch64-unknown-linux-musl -x c -c - -o "$tmp/main_arm.o"
-rust_lld="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin/rust-lld"
+rust_lld="$rust_llvm_bin/rust-lld"
 "$rust_lld" -flavor gnu --no-relax -o "$tmp/arm_test" "$tmp/main_arm.o" "$tmp/sig_arm.o"
 python3 "$here/elf_witness.py" --arch aarch64 \
   --elf "$tmp/arm_test" --kat-hex "$kat" --edge-layouts \
