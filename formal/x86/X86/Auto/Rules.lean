@@ -451,24 +451,24 @@ theorem Fixed.frame (h : Fixed m0 fsz g) : g 17 = rspOf m0 - BitVec.ofNat 64 fsz
 
 /-! ## Carving an element -/
 
-/-- `B`'s alias `q` modulo affine forms: at offset 0 of a region whose base ghost `σ` gives. -/
+/-- `B`'s alias `q` modulo affine forms: at offset `q.2.2` of a region whose base ghost `σ` gives (an address the code
+forms with a displacement, `-16(%r12,%r15)` through `base + 16 j`). -/
 def aliasOkL (σ : List (Nat × Sym)) (A B : Cut) (q : Sym × Nat × Int) : Bool :=
-  q.2.2 == 0 && match B.rs[q.2.1]?, tsub σ [] A B q.1 with
-    | some (j, _), some t => linEq t (sv σ j)
-    | _, _ => false
+  match B.rs[q.2.1]?, tsub σ [] A B q.1 with
+  | some (j, _), some t => linEq t (.bin .add .W64 (sv σ j) (.lit (BitVec.ofInt 64 q.2.2).toNat))
+  | _, _ => false
 
 omit [XHost] in
 theorem aliasL_of [Labels] {σ : List (Nat × Sym)} {A B : Cut} {g g' : Nat → BitVec 64} {d d' : MachineData}
     {ret ret' : BitVec 64} (hv : GOk σ [] (A.env g d ret) g') {q : Sym × Nat × Int} (h : aliasOkL σ A B q = true) :
     q.1.eval (B.env g' d' ret') = (B.env g' d' ret').base q.2.1 + BitVec.ofInt 64 q.2.2 := by
-  simp only [aliasOkL, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨h0, h⟩ := h
+  unfold aliasOkL at h
   split at h
   · rename_i j n t hj ht
     have hb : (B.regions g')[q.2.1]? = some (g' j, n) := by rw [Cut.regions_get, hj]; rfl
-    rw [h0, tsub_eval hv ht, linEq_eval _ h, Env.base_eq (env := B.env g' d' ret') hb,
-      show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-    exact (hv j (by simp)).symm
+    rw [tsub_eval hv ht, linEq_eval _ h, eval_add_lit, Env.base_eq (env := B.env g' d' ret') hb,
+      BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    exact congrArg (· + _) (hv j (by simp)).symm
   · cases h
 
 /-- The ghosts a carve gives: region `j`'s base the address `x` over the named values. -/

@@ -59,8 +59,12 @@ def solveOne (σ : List (Nat × Sym)) (A B : Cut) (S : SState) (j : Nat) (p : Re
   let c ← (T.ts.find? fun q => q.1 == .var j).map (·.2)
   let r ← tsub σ [] A B (ofLin ⟨T.c, T.ts.filter fun q => q.1 != .var j⟩)
   let D := (lin v).add ((lin r).scale (M - 1))
-  if c != 0 && D.c % c == 0 && D.ts.all (fun q => q.2 % c == 0) then
-    some (ofLin ⟨D.c / c, D.ts.map fun q => (q.1, q.2 / c)⟩)
+  -- residues as signed numbers: `16 j' = 16 j - 16` gives `j' = j - 1`, not `j + (2^60 - 1)`
+  let neg := fun (r : Nat) => decide (M / 2 ≤ r)
+  let dvd := fun (r : Nat) => if neg r then (M - r) % c == 0 else r % c == 0
+  let div := fun (r : Nat) => if neg r then (M - (M - r) / c) % M else r / c
+  if c != 0 && !neg c && dvd D.c && D.ts.all (fun q => dvd q.2) then
+    some (ofLin ⟨div D.c, D.ts.map fun q => (q.1, div q.2)⟩)
   else none
 
 /-- **The edge's substitution**: `σ0`, then each ghost `B` names only inside an affine form of a register (a pointer

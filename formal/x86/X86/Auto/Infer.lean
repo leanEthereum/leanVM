@@ -60,15 +60,18 @@ def inferRegsT (named : List (Nat × Sym)) (S : SState) (only : List Reg64 := re
       | _ => none)
     else (nameLin named (keptOf named) v).map (r, ·)
 
-/-- The frame's words a leaf knows whole, over the named values. -/
+/-- The frame's words a leaf knows whole, over the named values: 8-byte words, and 4-byte ones no 8-byte word holds
+(a `u32` spilled or a stack array of `u32`s). -/
 def inferWordsT (named : List (Nat × Sym)) (S : SState) : List Write :=
   let ws := S.mem ++ S.known
-  let offs := ((ws.filter fun w => w.r == 0 && w.n == 8).map (·.off)).eraseDups
-  offs.filterMap fun o => match findWrite 0 o ws with
+  let offs := fun (n : Nat) => ((ws.filter fun w => w.r == 0 && w.n == n).map (·.off)).eraseDups
+  let whole := fun (o n : Nat) => match findWrite 0 o ws with
     | some (v, 0) =>
-      if (List.range 8).all (fun i => findWrite 0 (o + i) ws == some (v, i)) then
-        (nameLin named (keptOf named) v).map fun t => ⟨0, o, 8, t⟩ else none
+      if (List.range n).all (fun i => findWrite 0 (o + i) ws == some (v, i)) then
+        (nameLin named (keptOf named) v).map fun t => (⟨0, o, n, t⟩ : Write) else none
     | _ => none
+  let w8 := (offs 8).filterMap fun o => whole o 8
+  w8 ++ ((offs 4).filter fun o => !w8.any fun w => w.off ≤ o + 3 && o < w.off + 8).filterMap fun o => whole o 4
 
 /-- A cut at directive `i` from a leaf `S`: the frame (`fsz` bytes below the return address, all dirty), extra
 regions, heap ranges, element regions, aliases. -/

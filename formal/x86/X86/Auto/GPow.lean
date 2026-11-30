@@ -2,6 +2,7 @@ module
 
 public import X86.Auto.GPowCuts
 public import X86.Auto.Leaf
+public import X86.Auto.StdCall
 public import X86.Pilot.GPowersTask
 public meta import X86.Auto.GPowCuts
 public meta import X86.Sym
@@ -51,15 +52,20 @@ theorem slot_within (hpre : Pre m) {t : Nat} (h1 : sOf m ≤ t) (h2 : t < eOf m)
   rw [slot_eq h1, toNat_add_ofNat _ _ (by omega)]
   omega
 
-/-- `g_pow`'s precondition from the caller's footprint and its window inside the stack. -/
-theorem gpreW (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) (hf : SameOutside m.dmem d.dmem
-    (Xr m (8 * (eOf m - sOf m)))) (h1 : 104 ≤ (rspOf d).toNat) (hw : Within (rspOf d - BitVec.ofNat 64 104) 112
-    (F m) 160) (hal : (rspOf d).toNat % 16 = (rspOf m).toNat % 16) : GPow.Pre d :=
-  ⟨h1, hal.trans hpre.al, mapped_within hw hpre.kNw (hpre.kMap.of_kept hk), nowrap_within hw hpre.kNw,
-    hpre.lMap.of_kept hk, hpre.lNw, hpre.hMap.of_kept hk, hpre.hNw,
-    hpre.mAt.of_sameOutside hf fun _ hj => notX hpre hpre.mNw hpre.oM.symm hpre.mF (Nat.le_refl _) hj, hpre.mNw,
-    (apart_within hw hpre.lk.symm).symm, (apart_within hw hpre.hk.symm).symm, (apart_within hw hpre.mF.symm).symm,
-    hpre.lh⟩
+/-- **`g_pow`'s precondition over its window** (the callee's adapter, stated once per callee): the window in a
+range apart from the tables. -/
+theorem gpowPre {W : BitVec 64} {N : Nat} {d : MachineData} (h : CallWin W N 104 d)
+    (hal : (rspOf d).toNat % 16 = 8) (hl : Mapped d.dmem GPow.loT 524288) (hh : Mapped d.dmem GPow.hiT 524288)
+    (hm : BytesAt d.dmem GPow.mT GPow.mBytes) (ln : NoWrap GPow.loT 524288) (hn : NoWrap GPow.hiT 524288)
+    (mn : NoWrap GPow.mT 8) (lh : Apart GPow.loT 524288 GPow.hiT 524288) (lW : Apart GPow.loT 524288 W N)
+    (hW : Apart GPow.hiT 524288 W N) (mW : Apart GPow.mT 8 W N) : GPow.Pre d :=
+  ⟨h.k, hal, h.wmap, h.wnw, hl, ln, hh, hn, hm, mn, h.apart lW, h.apart hW, h.apart mW, lh⟩
+
+/-- The task's stack range at its entry. -/
+theorem win (hpre : Pre m) : CallWin (F m) 160 152 m := by
+  have := hpre.kLo
+  have e : (F m).toNat = (rspOf m).toNat - 152 := toNat_below hpre.kLo
+  exact ⟨hpre.kMap, hpre.kNw, by omega, by omega⟩
 
 /-- The footprint at a cut of the loop is the contract's. -/
 theorem foot_xr {c : Cut2H} (hc : c.heap = [(.var 22, .var 23)]) {g : Nat → BitVec 64} {d0 : MachineData}
@@ -126,7 +132,10 @@ theorem callStep (hp : Placed code k) (hg : Spec (Labels.label gpowL) GPow.Pre G
   refine hA.walk hp wH (by walk_ret) ?_
   auto_leaves (fail "no return") (fail "no cut")
     (refine fun st1 hl => (At2H.callStack hA (gpowS hg) (res := [(.rax, 21)]) (B := cC) (P' := InvC m)
-       (by decide +kernel) rfl (fun _ _ hk hf _ h1 hw hal => gpreW hpre hk (hX hf) h1 hw hal)
+       (by decide +kernel) rfl (fun _ _ hk hf _ h1 hw hal => gpowPre ((win hpre).ofStack (by decide) hk h1 hw)
+         (hal.trans hpre.al) (hpre.lMap.of_kept hk) (hpre.hMap.of_kept hk) (hpre.mAt.of_sameOutside (hX hf)
+         fun _ hj => notX hpre hpre.mNw hpre.oM.symm hpre.mF (Nat.le_refl _) hj) hpre.lNw hpre.hNw hpre.mNw hpre.lh
+         hpre.lk hpre.hk hpre.mF)
        (fun st1 st2 hm hf hq hk => ?_) st1 hl).mono fun st2 h => ⟨_, h, ?_⟩
      · obtain ⟨t1, t2⟩ := tbl hpre (Nat.le_refl _) (hX hf)
        auto_vc [InvC, Inv, iN]

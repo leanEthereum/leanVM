@@ -28,8 +28,24 @@ inductive CutKind where
   feasible (the first defines it; `[]`: every walked cut). -/
   | head (k : Nat) (heap : Option (List (Sym × Sym)) := none) (init : List (Nat × Sym) := [])
       (elems : List (Nat × Nat × Nat) := []) (forms : List Sym := []) (srcs : List Nat := [])
-  /-- Back from the call the walk from cut `src` reaches, its results `res`, its heap ranges (`none`: `src`'s). -/
+  /-- Back from the call the walk from cut `src` reaches, its results `res`, its heap ranges (`none`: `src`'s), the
+  named values born at the call `born` (ghost, term over `src`'s environment: a value loaded before the call and
+  kept in a callee-saved register, e.g. `.un .trunc .W32 (.load 1 72 4)`; the rule's `σ0`), and words the callee
+  wrote as results `resM` (region, offset, ghost: a `Vec` header's new pointer after `grow_one`). -/
   | call (src : Nat) (res : List (Reg64 × Nat)) (heap : Option (List (Sym × Sym)) := none)
+      (born : List (Nat × Sym) := []) (resM : List (Nat × Nat × Nat) := [])
+  /-- Back from the call returning to directive `i` (`callAt`: a call by its callee and source line), from the first
+  walked cut whose walk reaches it; results and heap ranges as `.call`. -/
+  | callRet (i : Nat) (res : List (Reg64 × Nat)) (heap : Option (List (Sym × Sym)) := none)
+      (born : List (Nat × Sym) := []) (resM : List (Nat × Nat × Nat) := [])
+  /-- A cut at directive `i` (`lineAt`, `labelAt`), walks stopping there (inside a walk: a join after a store, the
+  instruction after a pointer is loaded); inferred as a head is, its fields as `.head`'s. -/
+  | stop (i : Nat) (heap : Option (List (Sym × Sym)) := none) (init : List (Nat × Sym) := [])
+      (elems : List (Nat × Nat × Nat) := []) (forms : List Sym := []) (srcs : List Nat := [])
+  /-- Cut `src` with one more heap range `e` (`At2H.outToHeap`, `At2H.addHeap`), no instruction; walks start here. -/
+  | heapAdd (src : Nat) (e : Sym × Sym)
+  /-- Cut `src` without its last heap range (`At2H.heapToOut`), no instruction; walks start here. -/
+  | heapDrop (src : Nat)
   /-- Cut `src` with an element region of `sz` bytes carved from heap range `h`, its base ghost `g` at address `x`
   (over the named values); walks start here, not at `src`. -/
   | carve (src : Nat) (g : Nat) (x : Sym) (sz : Nat) (h : Nat)
@@ -45,6 +61,13 @@ structure Skel where
   heap : List (Sym × Sym) := []
   /-- Regions every cut after the entry keeps, by base ghost (a caller's buffer), reached by their ghost's value. -/
   regions : List (Nat × Nat) := []
+  /-- Ranges `(region, lo, hi)` of those regions every cut after the entry has dirty: what the function or a callee
+  writes (a `&mut` header a callee changes, `clim`). -/
+  dirty : List (Nat × Nat × Nat) := []
+  /-- The named values loops step (`some l`): on an edge from a cut after the entry into a head, every other named
+  value is kept as it is (`keepσ`), instead of solved from the leaf (`solveσ` may rebind a loop-invariant value
+  located only inside a pointer). `none`: solved. -/
+  stepped : Option (List Nat) := none
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -60,6 +83,16 @@ def trapAt (code : List Directive) (t : Nat) : Bool := match code[t + 1]? with
 /-- The loop heads: back edges' targets that are not traps, by address. -/
 def heads (code : List Directive) (jumps : List (Nat × Nat)) : List Nat :=
   (jumps.filter fun p => p.2 ≤ p.1 && !trapAt code p.2).foldr (fun p acc => insertN p.2 acc) []
+
+/-- The directives walks stop at: the loop heads and the skeleton's `.stop` cuts `extra`. -/
+def stopsOf (code : List Directive) (jumps : List (Nat × Nat)) (extra : List Nat) : List Nat :=
+  extra.foldr insertN (heads code jumps)
+
+/-- The directive of a label (`".LFoo_3"`); `0` if none. -/
+def labelAt (code : List Directive) (l : String) : Nat :=
+  (code.findIdx? fun d => match d with
+    | .label l' => l' == l
+    | _ => false).getD 0
 
 /-- The named values kept as they are. -/
 def keepNamed (named : List (Nat × Sym)) : List (Nat × Sym) := named.map fun p => (p.1, .var p.1)
@@ -100,16 +133,54 @@ def headAt (code : List Directive) (jumps : List (Nat × Nat)) (files : List Str
     | some (f, l) => f.endsWith file && l == line
     | none => false).getD 0
 
+/-- The label a `call` directive calls. -/
+def callLabel? : Directive → Option Label
+  | .instr (.regular _ _ (.call (.rel (.sub (.label l) _)))) => some l
+  | _ => none
+
+/-- **A call by its callee and source line**: the return directive (for `.callRet`) of the `nth` call, in code order,
+to `callee` (a symbol, `X86.Code.F.<Fn>.sym`, or `"malloc"`; `""`: any) whose source line is `file:line` (`line = 0`:
+any); `0` if none (the edges then fail to decide). -/
+def callAt (code : List Directive) (files : List String) (locs : List (Nat × Nat × Nat × Nat)) (callee : String)
+    (file : String := "") (line : Nat := 0) (nth : Nat := 0) : Nat :=
+  let hits := (List.range code.length).filter fun i => match code[i]?.bind callLabel? with
+    | some l => (callee.isEmpty || l == callee) && (line == 0 || match locAt files locs i with
+      | some (f, ln) => f.endsWith file && ln == line
+      | none => false)
+    | none => false
+  (hits[nth]?.map (· + 1)).getD 0
+
+/-- **The entry cut**: the frame (`fsz` bytes from the lowest return-address slot a call pushes, i.e. RSP after the
+prologue minus 8 when the function calls, to the caller's return address), the caller's regions `rs` by register
+ghost, the return its walk's call (if any) comes back to. -/
+def entryCut (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (rs : List (Nat × Nat))
+    (extra : List Nat := []) : Cut2H :=
+  { toCut2 := Cut2.entry fsz rs [] []
+      (retOf code jumps (stopsOf code jumps extra) { toCut2 := Cut2.entry fsz rs [] [] }) }
+
+/-- A carve's template: `A` with region `(g, sz)` at `x` from heap range `h`, its aliases the register forms of
+`x + o` at offset `o`, `o = 0, 8, …, sz` (an element read through `base + 16 (j + 1)` with displacement `-16`). -/
+def carveTemplate (A : Cut2H) (g : Nat) (x : Sym) (sz h : Nat) : Cut2H :=
+  let r := A.rs.length
+  let al : List (Sym × Nat × Int) := (List.range (sz / 8 + 1)).flatMap fun i =>
+    (aliasCands A.toCut2.S (if i == 0 then x else .bin .add .W64 x (.lit (8 * i)))).map
+      fun t => (t, r, ((8 * i : Nat) : Int))
+  { A with rs := A.rs ++ [(g, sz)], hregs := [(r, h)], aliases := al.eraseDups }
+
 namespace Skel
 
 variable (sk : Skel)
 
 /-- The directives walks stop at. -/
-def stops : List Nat := heads sk.code sk.jumps
+def stops : List Nat := stopsOf sk.code sk.jumps (sk.cuts.filterMap fun c => match c with
+  | .stop i .. => some i
+  | _ => none)
 
-/-- Cut `j`'s walk is run (not the source of a carve). -/
+/-- Cut `j`'s walk is run (not the source of a carve or a heap change). -/
 def walked (j : Nat) : Bool := !(sk.cuts.any fun c => match c with
   | .carve src _ _ _ _ => src == j
+  | .heapAdd src _ => src == j
+  | .heapDrop src => src == j
   | _ => false)
 
 /-- The leaves of the walk from a cut. -/
@@ -118,7 +189,10 @@ def leaves (c : Cut2H) : List Leaf := (run sk.code sk.jumps sk.stops c.i c.toCut
 /-- Every heap range the skeleton names. -/
 def heaps : List (Sym × Sym) := sk.heap ++ sk.cuts.flatMap fun c => match c with
   | .head _ (some h) _ _ _ _ => h
-  | .call _ _ (some h) => h
+  | .stop _ (some h) _ _ _ _ => h
+  | .heapAdd _ e => [e]
+  | .call _ _ (some h) _ _ => h
+  | .callRet _ _ (some h) _ _ => h
   | _ => []
 
 /-- The named values that are locations' candidates: not a heap range's ghost whose entry value is a compound
@@ -129,8 +203,12 @@ def live : List (Nat × Sym) := sk.named.filter fun p =>
 /-- Every named value a cut after the entry keeps: the live entry ones, those born at a head, the results. -/
 def kept : List (Nat × Sym) := keepNamed (sk.live ++ sk.cuts.flatMap fun c => match c with
   | .head _ _ init _ _ _ => init
-  | .call _ res _ => res.map fun q => (q.2, Sym.var q.2)
-  | .carve _ g x _ _ => [(g, x)])
+  | .stop _ _ init _ _ _ => init
+  | .call _ res _ born resM => res.map (fun q => (q.2, Sym.var q.2)) ++ born ++ resM.map fun q => (q.2.2, .var q.2.2)
+  | .callRet _ res _ born resM =>
+    res.map (fun q => (q.2, Sym.var q.2)) ++ born ++ resM.map fun q => (q.2.2, .var q.2.2)
+  | .carve _ g x _ _ => [(g, x)]
+  | _ => [])
 
 /-- The regions every cut keeps and element regions, each reached through its base ghost. -/
 def withRegions (c : Cut2H) (elems : List (Nat × Nat × Nat)) : Cut2H :=
@@ -139,10 +217,22 @@ def withRegions (c : Cut2H) (elems : List (Nat × Nat × Nat)) : Cut2H :=
   let hregs := elems.zipIdx.map fun q => (r0 + q.2, q.1.2.2)
   let al : List (Sym × Nat × Int) :=
     (sk.regions ++ elems.map fun e => (e.1, e.2.1)).zipIdx.map fun q => (.var q.1.1, c.rs.length + q.2, 0)
-  { c with rs, hregs, aliases := al }
+  { c with rs, hregs, aliases := al, dirty := c.dirty ++ sk.dirty.filter fun d => !c.dirty.contains d }
+
+/-- The identity substitution of the named values `l`. -/
+def idσ (l : List Nat) : List (Nat × Sym) := l.map fun v => (v, .var v)
+
+/-- Cut `j` is the entry, or made from it with no instruction run (`.heapAdd`, `.carve`, `.heapDrop`): its edges
+give the named values their entry terms (an entry region made a heap element: `.heapAdd 0`, then `.carve 1`). -/
+def isEntry : Nat → Bool
+  | 0 => true
+  | j + 1 => match sk.cuts[j]? with
+    | some (.heapAdd src _) | some (.heapDrop src) | some (.carve src _ _ _ _) =>
+      if _h : src < j + 1 then isEntry src else false
+    | _ => false
 
 /-- The named values at an edge from cut `j`: their values at the entry, else kept. -/
-def σE (j : Nat) : List (Nat × Sym) := if j == 0 then sk.named else []
+def σE (j : Nat) : List (Nat × Sym) := if sk.isEntry j then sk.named else []
 
 /-- `t` with the named values `σ` gives replaced. -/
 def substV (σ : List (Nat × Sym)) : Sym → Sym
@@ -160,12 +250,12 @@ def withForms (nm : List (Nat × Sym)) (forms : List Sym) (S : SState) (c : Cut2
 
 /-- Registers and frame words a leaf of a walk from `A` holds as pointers into a region `c` keeps (by base ghost), as
 `c`'s. -/
-def fixPtrs (A : Cut2H) (S : SState) (c : Cut2H) : Cut2H :=
+def fixPtrs (A : Cut2H) (S : SState) (c : Cut2H) (only : List Reg64 := regOrder) : Cut2H :=
   let tr : Sym → Option Sym := fun v => match v with
     | .ptr ra o => if ra == 0 then none else (A.rs[ra]?).bind fun q =>
         (c.rs.findIdx? (·.1 == q.1)).map fun rb => Sym.ptr rb o
     | _ => none
-  let extra := regOrder.filterMap fun r =>
+  let extra := only.filterMap fun r =>
     if c.regs.any (·.1 == r) then none else (S.reg r).bind fun v => (tr v).map (r, ·)
   let ws := S.mem ++ S.known
   let offs := ((ws.filter fun w => w.r == 0 && w.n == 8).map (·.off)).eraseDups
@@ -175,22 +265,39 @@ def fixPtrs (A : Cut2H) (S : SState) (c : Cut2H) : Cut2H :=
     | _ => none
   { c with regs := c.regs ++ extra, words := c.words ++ words }
 
-/-- The named values born at the loop head at `i`. -/
-def initOf (i : Nat) : List (Nat × Sym) := (sk.cuts.findSome? fun c => match c with
-  | .head k _ init _ _ _ => if (heads sk.code sk.jumps)[k]? == some i then some init else none
-  | _ => none).getD []
+/-- Registers a leaf of a walk from `A` holds as pointers into a region `c` does not keep (an entry region the loop
+reaches again as a heap element): the region's base ghost plus the offset, over the named values. -/
+def unPtrs (nm : List (Nat × Sym)) (forms : List Sym) (A : Cut2H) (S : SState) (c : Cut2H) : Cut2H :=
+  let extra := regOrder.filterMap fun r => if r == .rsp || c.regs.any (·.1 == r) then none else
+    match S.reg r with
+    | some (.ptr ra o) => if ra == 0 then none else (A.rs[ra]?).bind fun q =>
+        if c.rs.any (·.1 == q.1) then none else
+        let t := if o == 0 then .var q.1 else .bin .add .W64 (.var q.1) (.lit o.toNat)
+        match forms.find? fun f => linEq (substV nm f) (substV nm t) with
+        | some f => some (r, f)
+        | none => (nameLin nm (keptOf nm) t).map (r, ·)
+    | _ => none
+  { c with regs := c.regs ++ extra }
 
-/-- The cuts whose edges into the loop head at `i` are feasible (`[]`: all). -/
-def srcsOf (i : Nat) : List Nat := (sk.cuts.findSome? fun c => match c with
-  | .head k _ _ _ _ srcs => if (heads sk.code sk.jumps)[k]? == some i then some srcs else none
-  | _ => none).getD []
+/-- The named values born at the skeleton's head `j` (its own, so two heads at one directive, a loop unrolled, each
+have theirs). -/
+def initOf (j : Nat) : List (Nat × Sym) := match sk.cuts[j]? with
+  | some (.head _ _ init _ _ _) => init
+  | some (.stop _ _ init _ _ _) => init
+  | _ => []
 
-/-- An edge from cut `s` into the loop head at `i` is one the proof takes. -/
-def feasible (i s : Nat) : Bool := sk.walked s && ((sk.srcsOf i).isEmpty || (sk.srcsOf i).contains s)
+/-- The cuts whose edges into the skeleton's head `j` are feasible (`[]`: all). -/
+def srcsOf (j : Nat) : List Nat := match sk.cuts[j]? with
+  | some (.head _ _ _ _ _ srcs) => srcs
+  | some (.stop _ _ _ _ _ srcs) => srcs
+  | _ => []
+
+/-- An edge from cut `s` into the skeleton's head `j` is one the proof takes. -/
+def feasible (j s : Nat) : Bool := sk.walked s && ((sk.srcsOf j).isEmpty || (sk.srcsOf j).contains s)
 
 /-- The walked cuts before `j + 1` whose walks reach directive `i`. -/
-def reaching (cs : List Cut2H) (j i : Nat) : List Nat := (sk.srcsOf i ++ List.range (j + 1)).filter fun s =>
-  sk.feasible i s && ((cs[s]?.map fun c => (sk.leaves c).any (·.stop == .at i)).getD false)
+def reaching (cs : List Cut2H) (j i : Nat) : List Nat := (sk.srcsOf j ++ List.range (j + 1)).filter fun s =>
+  sk.feasible j s && ((cs[s]?.map fun c => (sk.leaves c).any (·.stop == .at i)).getD false)
 
 /-- A head's defining edge: the reaching cut whose edge locates the most named values in `B`'s inference (`B`
 itself was inferred from it), the first among equals. -/
@@ -198,60 +305,99 @@ def defSrc (cs : List Cut2H) (j i : Nat) : Option Nat :=
   let rs := sk.reaching cs j i
   let score : Nat → Nat := fun s => match cs[s]? with
     | some c => (((sk.leaves c).find? fun lf : Leaf => lf.stop == Stop.at i).map fun lf : Leaf =>
-        (locN (inferAt i sk.fsz (sk.initOf i ++ if s == 0 then sk.live else sk.kept) lf.S)).length).getD 0
+        (locN (inferAt i sk.fsz (sk.initOf j ++ if sk.isEntry s then sk.live else sk.kept) lf.S)).length).getD 0
     | none => 0
   rs.foldl (fun (b : Option Nat) (s : Nat) => match b with
     | some p => if score p < score s then some s else b
     | none => some s) none
 
+/-- Back from the call leaf `lf` of the walk from cut `src` (template `A`). -/
+def inferRet (src : Nat) (A : Cut2H) (lf : Leaf) (res : List (Reg64 × Nat)) (heap : Option (List (Sym × Sym)))
+    (born : List (Nat × Sym)) (resM : List (Nat × Nat × Nat)) : Option Cut2H := do
+  let i ← match lf.stop with
+    | .call _ i => some i
+    | _ => none
+  let nm := born ++ if sk.isEntry src then sk.live else sk.kept
+  -- a call keeps only the callee-saved registers
+  let c := fixPtrs A lf.S (sk.withRegions (inferCall i sk.fsz nm lf.S res (heap.getD A.heap)) [])
+    [.rbx, .rbp, .r12, .r13, .r14, .r15]
+  let σ0 := born ++ if sk.isEntry src then sk.named else []
+  let S' := relinE σ0 A.toCut c.toCut lf.S
+  let σ := infer σ0 (exOf res resM) A.toCut c.toCut S'
+  let isRes := fun (w : Write) => resM.any fun q => q.1 == w.r && q.2.1 == w.off
+  let c := { c with words := (c.words.filter fun w => !isRes w && wordOk σ (exOf res resM) A.toCut c.toCut S' w) ++
+    (resM.map fun (q : Nat × Nat × Nat) => (⟨q.1, q.2.1, 8, .var q.2.2⟩ : Write)) }
+  some { c with ret := retOf sk.code sk.jumps sk.stops c }
+
+/-- A head's (or `.stop`'s) template at directive `hd`, from its defining edge. -/
+def inferHead (cs : List Cut2H) (j hd : Nat) (heap : Option (List (Sym × Sym))) (init : List (Nat × Sym))
+    (elems : List (Nat × Nat × Nat)) (forms : List Sym) (srcs : List Nat) : Option Cut2H := do
+  let cand := (srcs ++ List.range (j + 1)).filterMap fun s =>
+    if !sk.walked s || !(srcs.isEmpty || srcs.contains s) then none else
+    (cs[s]?.bind fun c => (sk.leaves c).find? (·.stop == .at hd)).map fun lf =>
+      let nm := init ++ (if sk.isEntry s then sk.live else sk.kept)
+      let c := sk.withRegions (inferAt hd sk.fsz nm lf.S (heap := heap.getD sk.heap)) elems
+      let c := match cs[s]? with
+        | some A => unPtrs nm forms A lf.S (fixPtrs A lf.S c)
+        | none => c
+      let c := withForms nm forms lf.S c
+      (s, { c with ret := retOf sk.code sk.jumps sk.stops c })
+  -- the defining edge (`defSrc`): the one locating the most named values (an infeasible edge, e.g. one
+  -- skipping an allocation, locates fewer), the first among equals
+  let d ← sk.defSrc cs j hd
+  (cand.find? (·.1 == d)).map (·.2)
+
 /-- Cut `j + 1`'s template from the current ones `cs` (entry first). -/
 def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
   | .head k heap init elems forms srcs => do
     let hd ← (heads sk.code sk.jumps)[k]?
-    let cand := (srcs ++ List.range (j + 1)).filterMap fun s =>
-      if !sk.walked s || !(srcs.isEmpty || srcs.contains s) then none else
-      (cs[s]?.bind fun c => (sk.leaves c).find? (·.stop == .at hd)).map fun lf =>
-        let nm := init ++ (if s == 0 then sk.live else sk.kept)
-        let c := sk.withRegions (inferAt hd sk.fsz nm lf.S (heap := heap.getD sk.heap)) elems
-        let c := match cs[s]? with
-          | some A => fixPtrs A lf.S c
-          | none => c
-        let c := withForms nm forms lf.S c
-        (s, { c with ret := retOf sk.code sk.jumps sk.stops c })
-    -- the defining edge (`defSrc`): the one locating the most named values (an infeasible edge, e.g. one
-    -- skipping an allocation, locates fewer), the first among equals
-    let d ← sk.defSrc cs j hd
-    (cand.find? (·.1 == d)).map (·.2)
-  | .call src res heap => do
+    sk.inferHead cs j hd heap init elems forms srcs
+  | .stop i heap init elems forms srcs => sk.inferHead cs j i heap init elems forms srcs
+  | .call src res heap born resM => do
     let A ← cs[src]?
     let lf ← (sk.leaves A).find? fun lf => match lf.stop with
       | .call _ _ => true
       | _ => false
-    let i ← match lf.stop with
-      | .call _ i => some i
-      | _ => none
-    let nm := if src == 0 then sk.live else sk.kept
-    let c := fixPtrs A lf.S (sk.withRegions (inferCall i sk.fsz nm lf.S res (heap.getD A.heap)) [])
-    let S' := relinE (if src == 0 then sk.named else []) A.toCut c.toCut lf.S
-    let σ := infer (if src == 0 then sk.named else []) (exOf res []) A.toCut c.toCut S'
-    let c := { c with words := c.words.filter (wordOk σ (exOf res []) A.toCut c.toCut S') }
-    some { c with ret := retOf sk.code sk.jumps sk.stops c }
+    sk.inferRet src A lf res heap born resM
+  | .callRet i res heap born resM => do
+    let src ← (List.range (j + 1)).find? fun s => sk.walked s &&
+      ((cs[s]?.map fun c => (sk.leaves c).any fun lf => match lf.stop with
+        | .call _ i' => i' == i
+        | _ => false).getD false)
+    let A ← cs[src]?
+    let lf ← (sk.leaves A).find? fun lf => match lf.stop with
+      | .call _ i' => i' == i
+      | _ => false
+    sk.inferRet src A lf res heap born resM
+  | .heapAdd src e => do
+    let A ← cs[src]?
+    some { A with heap := A.heap ++ [e], hregs := [] }
+  | .heapDrop src => do
+    let A ← cs[src]?
+    some { A with heap := A.heap.dropLast, hregs := [] }
   | .carve src g x sz h => do
     let A ← cs[src]?
-    let r := A.rs.length
-    let al : List (Sym × Nat × Int) := (aliasCands A.toCut2.S x).map fun t => (t, r, 0)
-    some { A with rs := A.rs ++ [(g, sz)], hregs := [(r, h)], aliases := al }
+    let c := carveTemplate A g x sz h
+    some { c with ret := retOf sk.code sk.jumps sk.stops c }
+
+/-- On an edge from cut `s` (after the entry) into the skeleton's head `j`: the named values kept as they are (every
+kept one `A` locates but the stepped and the born, `Skel.stepped`). The proof's edge decision takes the same `σ0`
+(`idσ [..]`). -/
+def keepσ (j s : Nat) (A : Cut2H) : List (Nat × Sym) := match sk.stepped with
+  | some st => if sk.isEntry s then [] else
+    idσ ((sk.kept.map (·.1)).filter fun v => !st.contains v && !(sk.initOf j).any (·.1 == v) && (locN A).contains v)
+  | none => []
 
 /-- A loop head pruned by every edge into it from a walked cut. -/
 def prune1 (cs : List Cut2H) (j : Nat) (B : Cut2H) : Cut2H :=
   let d := sk.defSrc cs j B.i
   (List.range cs.length).foldl (fun B s =>
-    if !sk.feasible B.i s then B else match cs[s]? with
+    if !sk.feasible j s then B else match cs[s]? with
       | some A => (sk.leaves A).foldl (fun B lf =>
         if lf.stop == .at B.i then
-          let B' := prune (sk.σE s ++ if d == some s then sk.initOf B.i else []) A B lf.S
+          let B' := prune (sk.σE s ++ (if d == some s then sk.initOf j else []) ++ sk.keepσ j s A) A B lf.S
           -- an edge whose leaf leaves a named value nowhere is infeasible (the proof refutes it): skipped
-          if (sk.srcsOf B.i).isEmpty && !locKeeps B B' then B else B' else B) B
+          if (sk.srcsOf j).isEmpty && !locKeeps B B' then B else B' else B) B
       | none => B) B
 
 /-- Two templates agree. -/
@@ -264,10 +410,10 @@ inferred again from the pruned heads. -/
 def round (cs : List Cut2H) : List Cut2H :=
   let cs1 := sk.cuts.zipIdx.foldl (fun acc q => acc.set (q.2 + 1) ((sk.infer1 acc q.2 q.1).getD sk.entry)) cs
   let cs2 := sk.cuts.zipIdx.foldl (fun acc q => match q.1 with
-    | .head .. => acc.set (q.2 + 1) (sk.prune1 cs1 q.2 (acc[q.2 + 1]?.getD sk.entry))
+    | .head .. | .stop .. => acc.set (q.2 + 1) (sk.prune1 cs1 q.2 (acc[q.2 + 1]?.getD sk.entry))
     | _ => acc) cs1
   sk.cuts.zipIdx.foldl (fun acc q => match q.1 with
-    | .head .. => acc
+    | .head .. | .stop .. => acc
     | _ => acc.set (q.2 + 1) ((sk.infer1 acc q.2 q.1).getD sk.entry)) cs2
 
 /-- Rounds until nothing changes. -/
