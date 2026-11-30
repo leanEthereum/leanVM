@@ -181,7 +181,7 @@ and its reduction, $27$). In a program's size, a constructor's tag and a functio
 the machine reads them only by bounded lookups.
 
 \texttt{lean\_vm} proves it for \lean{LeanVM.Cost.compiledKnowledgeExtractor}, the compiled form of
-\lean{transcriptExtractor} (\lean{snark/Snark/Extraction/AS/Lite.lean}), and proves
+\lean{transcriptExtractor} (\lean{snark/Snark/Extraction/AgreementSet/Lite.lean}), and proves
 that the program computes it within the budget. \lean{transcriptExtractor} is straight-line: it reads the proof and
 the adversary's transcript and nothing else; it neither queries $\pi$, nor rewinds the adversary,
 nor sees the verifier's queries. From the transcript's permutation queries (its coins left out,

@@ -7,7 +7,7 @@
 module
 
 public import Guest.Bridge.PairChk.All
-public import Guest.B2C.FnIdx
+public import Guest.BytecodeLevel.FnIdx
 public import Guest.Mode.Hints
 import all Guest.Data.Functions
 import all Guest.Statement.Data.AdviceHints

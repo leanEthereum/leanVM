@@ -7,7 +7,7 @@
 
 module
 
-public import Guest.B1.Whir.Calls
+public import Guest.Functions.Whir.Calls
 
 /-!
 # `open_stacked`'s dispatches

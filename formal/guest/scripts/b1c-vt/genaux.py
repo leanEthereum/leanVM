@@ -1,4 +1,4 @@
-# usage: python3 -I genaux.py > ../../Guest/B1/Tables/VtC/RcReads.lean
+# usage: python3 -I genaux.py > ../../Guest/Functions/Tables/VerifyTablesComplete/RcReads.lean
 # Writes vtAuxMask: the bit mask of the indices verify_tables' range checks read the memory into.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,7 +10,7 @@ for k, s in flat:
     if m: aux += [int(m.group(3)), int(m.group(4))]
 mask = sum(1 << i for i in set(aux))
 print(f'''/-
-  Guest.B1.Tables.VtC.RcReads
+  Guest.Functions.Tables.VerifyTablesComplete.RcReads
 
   The indices `verify_tables`' range checks read the memory into, as a bit mask (generated:
   scripts/b1c-vt/genaux.py), and the kernel's checks that nothing else uses them.
@@ -18,8 +18,8 @@ print(f'''/-
 
 module
 
-public import Guest.B1.Tables.VtC.Agree
-public import Guest.B1.Tables.VtC.Flat
+public import Guest.Functions.Tables.VerifyTablesComplete.Agree
+public import Guest.Functions.Tables.VerifyTablesComplete.Flat
 
 namespace LeanVM.Guest.B1.Tables
 

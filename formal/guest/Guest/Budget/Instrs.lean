@@ -8,7 +8,7 @@
 module
 
 public import Guest.Budget.MainCount
-public import Guest.B1.Main.MainWords
+public import Guest.Functions.Main.MainWords
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 

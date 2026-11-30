@@ -11,8 +11,8 @@ module
 public import Guest.CoreRef
 public import Guest.Count.StaticW
 public import Guest.Count.RatioV
-public import Guest.B1.Lmax
-public import Guest.B1.Terminal.TermWeight
+public import Guest.Functions.Lmax
+public import Guest.Functions.Terminal.TermWeight
 import Guest.LitRef
 public import Guest.Data.NameStrings
 

@@ -17,7 +17,7 @@ public import Snark.Cost.Prices
   **`getList_cost`**;
 * the first answers' map: **`firstAnswers_cost`**.
 
-The committed leaves themselves are bounded in `AS/Bounds/StepUp.lean` (`leavesInC_cost`, a
+The committed leaves themselves are bounded in `AgreementSet/Bounds/StepUp.lean` (`leavesInC_cost`, a
 lookup in the transcript's index `preimageLookup_cost`).
 -/
 
@@ -358,7 +358,7 @@ theorem preimageIndex_cost (hP : Includes P preimageIndexC.costDeps) (D L W : â„
 
 Five maps key on lists compared by `compareLex` with a closure `cmp` comparing their elements: the
 first answers (byte strings, `searchBytesC.lam0`), the replay's `fwd` and `inv` (no value) and
-`caps` (a path), and the agreement-set extractor's first forward answers (`AS/Bounds/Replay.lean`)
+`caps` (a path), and the agreement-set extractor's first forward answers (`AgreementSet/Bounds/Replay.lean`)
 (word lists, `searchPreC.lam0`). The compiler builds their functions once per key and value type,
 the same code at other indices, so the bounds here take each function's index and its recurrence
 (its `costEq`, or `costEq_nil` and `costEq_cons`), and the comparison's price. -/

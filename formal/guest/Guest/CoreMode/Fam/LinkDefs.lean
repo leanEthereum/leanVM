@@ -8,7 +8,7 @@
 module
 
 public import Guest.CoreMode.Fam.Down
-public import Guest.B1.Digest.Chain
+public import Guest.Functions.Digest.Chain
 public import Guest.Memory.StaticCut
 public import Guest.Memory.Family
 

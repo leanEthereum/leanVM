@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.AS.End
+public import Snark.Cost.AgreementSet.End
 public import Snark.EndToEnd.KnowledgeSoundness
 
 /-!
@@ -8,12 +8,12 @@ public import Snark.EndToEnd.KnowledgeSoundness
 
 `compiledKnowledgeExtractor`, the cost-machine program `Snark.theorems_hold` (`snark/Snark.lean`) names as the end
 statement's extractor (`LeanVM.extractorComputedBy`, `Snark/Statement/CostMachine.lean`): the compiled
-agreement-set extractor behind its entry (`Cost/AS/Program.lean`).
+agreement-set extractor behind its entry (`Cost/AgreementSet/Program.lean`).
 
 * `extractorProgram_size_le`: its size is within `leanVmKnowledgeExtractorSizeBound`
-  (`asProgram_size_le`, `Cost/AS/ProgramSize.lean`);
+  (`asProgram_size_le`, `Cost/AgreementSet/ProgramSize.lean`);
 * the compiled extractor's price is proved within `asBudget` wherever it extracts (`asPrice_within`,
-  `Cost/AS/End.lean`), within the statement's budget (`asBudget_le_statement`);
+  `Cost/AgreementSet/End.lean`), within the statement's budget (`asBudget_le_statement`);
 * **`extractorOf_extractorProgram`**: the extractor it computes is `transcriptExtractor`
   (`asExtractor_output`).
 -/

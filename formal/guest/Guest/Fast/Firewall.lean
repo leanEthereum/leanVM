@@ -8,8 +8,8 @@ import Guest.Fast.PreTable
 of `Fast/*TablesCheck.lean` evaluate the template generators in the kernel (`WhirTablesCheck` most
 of a minute), and a module is rebuilt whenever what a module it imports exports changes. So they
 import the literal tables, the numbers they are checked against (`Fast/Numbers.lean`), the
-templates (`B1/Sig/XmssT`, `B1/Sig/SpWotsT` with its layout `SpWotsLayout`, which reads the arms'
-starts off the shared codeword's `WotsSound`, `B1/Whir/InterfaceW`), the functions' indices
+templates (`Functions/Sig/XmssT`, `Functions/Sig/SpWotsT` with its layout `SpWotsLayout`, which reads the arms'
+starts off the shared codeword's `WotsSound`, `Functions/Whir/InterfaceW`), the functions' indices
 (`Fast/FunctionNames`) and their preconditions (`Fast/PreTable`, over
 `Fast/PreSig` and the certificates' data), not the readers (`Fast/Xmss`, `Sphincs`, `Whir`) or the
 precondition's test (`Fast/PreTest`), the lemmas proving the numbers equal to the generators
@@ -23,9 +23,9 @@ open Lean Elab Command in
   let forbidden := [`Guest.Fast.Xmss, `Guest.Fast.Sphincs, `Guest.Fast.Whir,
     `Guest.Fast.Wots, `Guest.Fast.SpWots, `Guest.Fast.LogG,
     `Guest.Fast.Common, `Guest.Fast.PreTest, `Guest.CheckSound,
-    `Guest.Located, `Guest.B1.Sig.XmssSegSound, `Guest.B1.Sig.XmssLoop2,
-    `Guest.B1.Sig.SphincsSound,
-    `Guest.B1.VerifySub, `Guest.B1.Main.SoundV, `Guest.B1.Main.Interface,
+    `Guest.Located, `Guest.Functions.Sig.XmssSegSound, `Guest.Functions.Sig.XmssLoop2,
+    `Guest.Functions.Sig.SphincsSound,
+    `Guest.Functions.VerifySub, `Guest.Functions.Main.SoundV, `Guest.Functions.Main.Interface,
     `Snark.Cost, `Guest.Cost, `Guest.End, `Guest.EndFinal, `Guest.Statement.Theorems,
     `Guest.Statement.Corollaries,
     `Snark.Statement.Theorems, `Pcs.Statement.Theorems,

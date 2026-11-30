@@ -12,8 +12,8 @@ module
 public import Guest.CoreRef
 public import Guest.Count.StaticW
 public import Guest.Count.Fast
-public import Guest.B1.Tables.VtWords
-public import Guest.B1.Selectors.SharedWeight
+public import Guest.Functions.Tables.VtWords
+public import Guest.Functions.Selectors.SharedWeight
 public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count

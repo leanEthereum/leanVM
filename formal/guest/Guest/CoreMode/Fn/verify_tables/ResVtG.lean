@@ -11,8 +11,8 @@ module
 public import Guest.CoreMode.Fn.verify_tables.ExpQv
 public import Guest.CoreMode.Fn.verify_tables.ResVtSt
 public import Guest.CoreMode.Fam.ResExp
-public import Guest.B1.Tables.Vt.Sort
-public import Guest.B1.Tables.Vt.Pads
+public import Guest.Functions.Tables.VerifyTables.Sort
+public import Guest.Functions.Tables.VerifyTables.Pads
 public import Guest.CoreMode.Fn.verify_tables.ResVtL
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»

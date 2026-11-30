@@ -4,12 +4,12 @@
   function a dispatch names by its index (`FnId`).
   `Fast/WhirCalls.lean` checks the tables against the template in the kernel.
 
-  Run from guest after `lake build Guest.Fast.WhirTemplate Guest.B1.Opening.QueriesLoops`:
+  Run from guest after `lake build Guest.Fast.WhirTemplate Guest.Functions.Opening.QueriesLoops`:
   `lake env lean --run scripts/whir-tables.lean [--check]`; `--check` writes nothing and fails when
   the file differs (`scripts/regen-guest.sh` runs it).
 -/
 import Guest.Fast.WhirTemplate
-import Guest.B1.Opening.QueriesLoops
+import Guest.Functions.Opening.QueriesLoops
 import Isa.Generated
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
@@ -45,7 +45,7 @@ module
 /-!
 # `open_stacked`'s positions, as literal tables
 
-What `verify_sub`'s child proof reader takes from `open_stacked`'s template (`B1/Whir/Template.lean`
+What `verify_sub`'s child proof reader takes from `open_stacked`'s template (`Functions/Whir/Template.lean`
 at the configurations `osCfgR m ri` of the `LIG_*` tables), precomputed and checked equal to it by
 kernel evaluation (`Fast/WhirTablesCheck.lean`): each size and rate's stream words, and its
 levels' `level_queries` dispatches (`osQCalls`), each as an `OsCall` of numbers. Entry

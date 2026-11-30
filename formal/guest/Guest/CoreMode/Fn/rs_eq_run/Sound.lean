@@ -8,7 +8,7 @@ module
 
 public import Guest.EndExecCoreRes
 public import Guest.EndExecCoreSplit
-public import Guest.B1.Exact.RsEqRun
+public import Guest.Functions.Exact.RsEqRun
 public import Guest.CoreMode.Fn.rs_eq_run.Fam
 import Guest.ValRef
 import Guest.Data.ValNames.«rs_eq_run»

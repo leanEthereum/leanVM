@@ -8,7 +8,7 @@
 module
 
 public import Guest.Memory.Size
-public import Guest.B1.Main.KidsT
+public import Guest.Functions.Main.KidsT
 
 /-!
 # The callees' weights and words

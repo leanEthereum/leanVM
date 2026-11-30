@@ -7,9 +7,9 @@
 
 module
 
-public import Guest.B1.VerifySub.SoundOf
+public import Guest.Functions.VerifySub.SoundOf
 public import Guest.Child.Reads
-public import Guest.B1.Common.Run
+public import Guest.Functions.Common.Run
 public import Guest.CoreMode.Fam.ResF
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»

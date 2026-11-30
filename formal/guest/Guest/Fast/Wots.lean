@@ -3,7 +3,7 @@ module
 public import Guest.Fast.LogG
 public import Guest.Fast.Numbers
 public import Guest.Fast.Common
-public import Guest.B1.Sig.CodewordComplete
+public import Guest.Functions.Sig.CodewordComplete
 import Pcs.ToMathlib.List
 
 /-!

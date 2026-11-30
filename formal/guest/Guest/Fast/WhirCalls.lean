@@ -3,7 +3,7 @@ module
 public import Guest.Fast.WhirTables
 public import Guest.Fast.WhirTemplate
 public import Guest.Fast.FunctionNames
-public import Guest.B1.Whir.Witness
+public import Guest.Functions.Whir.Witness
 public import Guest.CoreIds
 
 /-!

@@ -10,7 +10,7 @@ module
 public import Guest.Exact.Every
 public import Guest.Exact.Atoms
 public import Guest.Memory.CalleeIdx
-public import Guest.B1.Common.Find
+public import Guest.Functions.Common.Find
 
 /-!
 # Exact for free

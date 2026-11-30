@@ -34,7 +34,7 @@ A = {k: arr(k) for k in ['LIG_N_LEVELS', 'LIG_YR_LEN', 'LIG_TOTAL_FOLDS', 'LIG_Y
 lig = lambda a, i: A[a][i] if i < len(A[a]) else 0
 # `B1.Whir`'s buffer caps, read off its sources so a change there reaches the mirror.
 def _whir(f):
-    return open(os.path.join(LV, 'Guest', 'B1', 'Whir', f), encoding='utf-8').read()
+    return open(os.path.join(LV, 'Guest', 'Functions', 'Whir', f), encoding='utf-8').read()
 def _abbrev(src, name):
     return int(re.search(r'abbrev %s : (?:Nat|ℕ) := (\d+)' % name, src).group(1))
 # `Whir/Config.lean`'s caps read the guest's constants (`guest_const%`), exported to `Data/Consts.lean`.

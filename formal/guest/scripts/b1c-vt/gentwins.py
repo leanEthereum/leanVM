@@ -1,13 +1,13 @@
-# usage: python3 -I gentwins.py  (from this directory; writes ../../Guest/B1/Tables/VtC/F{Forms0..5,Forms5a,Forms5b,Air}.lean)
-# Twins of the soundness forms and air lemmas (Vt/FormsT*.lean, Vt/Air.lean) over the window `VtF`
-# (VtC/FBase.lean) instead of `VtH`: the same proofs, theorem names suffixed `F`; the air total
+# usage: python3 -I gentwins.py  (from this directory; writes ../../Guest/Functions/Tables/VerifyTablesComplete/F{Forms0..5,Forms5a,Forms5b,Air}.lean)
+# Twins of the soundness forms and air lemmas (VerifyTables/FormsT*.lean, VerifyTables/Air.lean) over the window `VtF`
+# (VerifyTablesComplete/FBase.lean) instead of `VtH`: the same proofs, theorem names suffixed `F`; the air total
 # stops before the final check (it gives the guest's `air_acc`, the final check's left side); the
-# pull sides take the pull blocks' selectors' copies (`Vt/PullSels.lean`, outside the window) as a
+# pull sides take the pull blocks' selectors' copies (`VerifyTables/PullSels.lean`, outside the window) as a
 # hypothesis `hq`.
 import re, os
 here = os.path.dirname(os.path.abspath(__file__))
-vt = os.path.join(here, '../../Guest/B1/Tables/Vt')
-out = os.path.join(here, '../../Guest/B1/Tables/VtC')
+vt = os.path.join(here, '../../Guest/Functions/Tables/VerifyTables')
+out = os.path.join(here, '../../Guest/Functions/Tables/VerifyTablesComplete')
 files = [('FormsT0', 'FForms0'), ('FormsT1', 'FForms1'), ('FormsT2', 'FForms2'),
          ('FormsT3', 'FForms3'), ('FormsT4', 'FForms4'), ('FormsT5a', 'FForms5a'),
          ('FormsT5b', 'FForms5b'), ('FormsT5', 'FForms5'), ('Air', 'FAir')]
@@ -43,12 +43,12 @@ for a, b in files:
         assert head in body
         body = body.replace(head, head + f'\n    (hq : {stmt})')
         body = body.replace(f'rw [vtPullSels{t} h]', 'rw [hq]')
-    imps = ['Guest.B1.Tables.VtC.FEvals', 'Guest.B1.Tables.Vt.' + a]
-    imps += ['Guest.B1.Tables.VtC.' + d for d in deps.get(b, [])]
+    imps = ['Guest.Functions.Tables.VerifyTablesComplete.FEvals', 'Guest.Functions.Tables.VerifyTables.' + a]
+    imps += ['Guest.Functions.Tables.VerifyTablesComplete.' + d for d in deps.get(b, [])]
     head = f'''/-
-  Guest.B1.Tables.VtC.{b}
+  Guest.Functions.Tables.VerifyTablesComplete.{b}
 
-  `Vt/{a}.lean` on the window `VtF` (generated: scripts/b1c-vt/gentwins.py).
+  `VerifyTables/{a}.lean` on the window `VtF` (generated: scripts/b1c-vt/gentwins.py).
 -/
 
 module

@@ -12,7 +12,7 @@ public import Guest.CoreRef
 public import Guest.Budget.VsCount
 public import Guest.Budget.Chain
 public import Guest.Budget.Static
-public import Guest.B1.Main.MainHonestBudget
+public import Guest.Functions.Main.MainHonestBudget
 public import Guest.Budget.Instrs
 public import Guest.Count.VsMax
 public import Guest.AcceptableChild

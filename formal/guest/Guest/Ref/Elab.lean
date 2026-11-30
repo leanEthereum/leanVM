@@ -22,7 +22,7 @@ computes it here, at elaboration, and writes it into a definition as literal dat
   generated packs' constructors, lists, appends and the definitions they name);
 * `mapE`: the term of a map, its entries in chunks (`Map.e`);
 * `cmdE`: the term of a reference function's command, so that a large one's pieces are literals
-  checked equal to it once each (`B1/Sig/SpWotsLinks.lean`).
+  checked equal to it once each (`Functions/Sig/SpWotsLinks.lean`).
 
 Nothing here is trusted: the kernel checks the map written, and a wrong entry can only make a
 check fail.

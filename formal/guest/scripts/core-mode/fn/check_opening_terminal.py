@@ -43,7 +43,7 @@ def count_parts(g, OPS):
         OPS, 'kcTermW', 'The terminal\'s instructions (`B1.VerifySub.termWB Count.vsWords`).',
         lambda k: C.weight(k, vscount.L('check_opening_terminal')))])]
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
     'Guest/CoreMode/Fam/TermDefs.lean',

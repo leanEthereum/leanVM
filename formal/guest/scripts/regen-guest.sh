@@ -81,7 +81,7 @@ parts_memory=(memory) targets_memory=(guest-memory)
 parts_res=(res) targets_res=()
 parts_whir=(whir_data whir_mat_plan walk_known whir_queries) targets_whir=(guest-core)
 parts_count=(count_gen count_vsos count_loops) targets_count=()
-parts_tables=(tables) targets_tables=(Guest.Fast.WhirTemplate Guest.B1.Opening.QueriesT
+parts_tables=(tables) targets_tables=(Guest.Fast.WhirTemplate Guest.Functions.Opening.QueriesT
   Guest.Memory.GuestCallees Isa.Generated)
 parts_decoder=(decoder) targets_decoder=(Guest.Glob Guest.Cost.Decoder.GuestTables)
 

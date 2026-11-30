@@ -7,14 +7,14 @@
 
 module
 
-public import Snark.Extraction.AS.Lite
+public import Snark.Extraction.AgreementSet.Lite
 import Snark.EndToEnd.LeanVMRpmASC
 
 /-!
 # The knowledge extractor and its knowledge soundness
 
 `transcriptExtractor`: the agreement-set extractor on the lite layout
-(`Extraction.AS.transcriptExtractorL`, `Extraction/AS/Lite.lean`) on the adversary's transcript:
+(`Extraction.AS.transcriptExtractorL`, `Extraction/AgreementSet/Lite.lean`) on the adversary's transcript:
 it replays the verifier's transcript operations over the transcript's first forward answers,
 inverts every committed root's Merkle tree through the transcript's Keccak-256 evaluations, and
 descends from the final polynomial to level 0's stack, each fold round decoding the previous

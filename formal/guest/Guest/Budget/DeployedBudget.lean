@@ -11,14 +11,14 @@ module
 
 public import Guest.CoreRef
 public import Guest.Budget.Final
-public import Guest.B2C.B2Final
-public import Guest.B2C.RunsFit
-public import Guest.B2C.CntWeight
-public import Guest.B1.Sig.XmssSegComplete
-public import Guest.B1.Sig.SphincsCompleteHolds
+public import Guest.BytecodeLevel.CompleteDeployed
+public import Guest.BytecodeLevel.RunsFit
+public import Guest.BytecodeLevel.CntWeight
+public import Guest.Functions.Sig.XmssSegComplete
+public import Guest.Functions.Sig.SphincsCompleteHolds
 public import Guest.Count.Instances
 public import Guest.Budget.MvCount
-public import Guest.B2C.ArmBound
+public import Guest.BytecodeLevel.ArmBound
 public import Guest.Budget.L5Count
 public import Guest.AcceptableChild
 

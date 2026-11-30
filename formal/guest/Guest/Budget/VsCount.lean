@@ -18,8 +18,8 @@ public import Guest.Count.VsCountChkJ
 public import Guest.Count.VsCountChkK
 public import Guest.Count.RatioV
 public import Guest.Budget.FlatShape
-public import Guest.B1.Whir.Interface
-public import Guest.B1.VerifySub.BoundsB
+public import Guest.Functions.Whir.Interface
+public import Guest.Functions.VerifySub.BoundsB
 public import Guest.Count.VsWB
 public import Guest.Count.VsWordsOs
 public import Guest.Data.NameStrings

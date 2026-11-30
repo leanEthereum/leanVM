@@ -10,7 +10,7 @@ module
 
 public import Guest.EndExecX
 public import Guest.Mode.ResFam
-public import Guest.B2C.CplSpec
+public import Guest.BytecodeLevel.CplSpec
 public import Guest.Bridge.FrameMap
 public import Guest.Data.NameStrings
 

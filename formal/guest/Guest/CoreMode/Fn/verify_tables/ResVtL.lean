@@ -9,7 +9,7 @@ module
 
 public import Guest.CoreMode.Fn.verify_tables.ResVt
 public import Guest.CoreMode.Fam.LoopCtr
-public import Guest.B1.Tables.Vt.Loop10
+public import Guest.Functions.Tables.VerifyTables.Loop10
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
 import Guest.Data.ValNames.«verify_tables_loop0»

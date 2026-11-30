@@ -10,7 +10,7 @@ module
 
 public import Guest.CoreRef
 public import Guest.Count.Fast
-public import Guest.B1.Tables.VtWords
+public import Guest.Functions.Tables.VtWords
 public import Guest.KernelLit
 public import Guest.Data.NameStrings
 

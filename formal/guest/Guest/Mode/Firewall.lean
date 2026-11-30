@@ -7,14 +7,14 @@ walks) imports `Guest.ExecCore`, `Mode.Bucket` and `Isa.Statement.Execute` (whos
 reads), and no proof. This module imports `Mode.Abs` and, separately, `Data.Pows` (the powers of `g` and the
 jump table), and fails to build if either reaches the rest of `Mode/` (the step rules' soundness proofs),
 the honest prover's proofs (`LeanVM.Prover`), B1's, the protocol's, the schemes' or the honest prover beyond
-its executor, as `B2C/CertFirewall.lean` does for its certificates, or if what an importer of `Mode.Abs`
+its executor, as `BytecodeLevel/CertFirewall.lean` does for its certificates, or if what an importer of `Mode.Abs`
 sees reaches the guest's data, as `ViewFirewall.lean` does. It checks what these two modules import, not
 each generated frame walk, whose imports (its pack's data among them) are its own. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`Snark.Prover, `Isa.Execute, `Guest.Prover, `Guest.B1, `Snark.Piop, `Snark.PcsBridge, `Pcs,
+  let forbidden := [`Snark.Prover, `Isa.Execute, `Guest.Prover, `Guest.Functions, `Snark.Piop, `Snark.PcsBridge, `Pcs,
     `Pcs.Statement.Prover, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges,
     `Snark.Facts.Verifier, `Guest.Logic, `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
     `Common, `Snark.Statement.LeanVm, `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs,

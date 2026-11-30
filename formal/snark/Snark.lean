@@ -7,9 +7,9 @@ public import Snark.EndToEnd.LeanVMRpm
 public import Snark.EndToEnd.LeanVMSoundAS
 public import Snark.Prover.Complete
 public import Snark.Prover.ExecuteCompleteX
-public import Snark.Cost.AS.Bounds.Top
-public import Snark.Cost.AS.Within
-public import Snark.Cost.AS.End
+public import Snark.Cost.AgreementSet.Bounds.Top
+public import Snark.Cost.AgreementSet.Within
+public import Snark.Cost.AgreementSet.End
 public import Snark.Cost.KnowledgeExtractor
 public import Snark.Verifier.Defers
 public import Snark.Wire.OneEncoding
@@ -36,12 +36,12 @@ for the compiled extractor `LeanVM.Cost.compiledKnowledgeExtractor`, with no hyp
 **The extractor.** `Snark.Statement.Theorems` takes the extractor as a cost-machine program
 (`Snark/Statement/CostMachine.lean`): `compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`), the
 knowledge extractor `transcriptExtractor` (the agreement-set extractor of
-`Snark/Extraction/AS/Lite.lean`) compiled (`Cost/AS/Top.lean`) behind an entry
-(`Cost/AS/Program.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
-(`Cost/AS/ProgramSize.lean`), and the extractor it computes within its budget is
+`Snark/Extraction/AgreementSet/Lite.lean`) compiled (`Cost/AgreementSet/Top.lean`) behind an entry
+(`Cost/AgreementSet/Program.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
+(`Cost/AgreementSet/ProgramSize.lean`), and the extractor it computes within its budget is
 `transcriptExtractor` (`LeanVM.Cost.extractorOf_extractorProgram`); its price is within
 `leanVmKnowledgeExtractorBudget` wherever it extracts (`LeanVM.Cost.AS.asPrice_within`,
-`Cost/AS/End.lean`).
+`Cost/AgreementSet/End.lean`).
 
 The other theorems pinned below are steps: the bounds' numbers (the soundness and completeness
 errors, and the compiled extractor's price, `LeanVM.Cost.Bounds.AS.extractL_cost`,

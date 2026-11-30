@@ -8,7 +8,7 @@
 module
 
 public import Guest.Count.VsOsDefs
-import Guest.B1.Whir.RateFree
+import Guest.Functions.Whir.RateFree
 
 namespace LeanVM.Guest.Count
 

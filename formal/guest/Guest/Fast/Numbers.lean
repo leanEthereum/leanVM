@@ -1,6 +1,6 @@
 module
 
-public import Guest.B1.Sig.WotsT
+public import Guest.Functions.Sig.WotsT
 
 /-!
 # Template positions, as numbers

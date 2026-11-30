@@ -346,7 +346,7 @@ class Packs:
         return (header('Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
                        'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
                 'public import Guest.Emit.Glue\npublic import Guest.Emit.EmitStatic\n'
-                'import Guest.Checked.LocalPass\nimport Guest.Checked.Static\nimport Guest.B2C.CplcFn\n' +
+                'import Guest.Checked.LocalPass\nimport Guest.Checked.Static\nimport Guest.BytecodeLevel.CplcFn\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n'
@@ -365,7 +365,7 @@ class Packs:
                 'theorem staticOk_all : ∀ j, 1 ≤ j → j < nFns → StaticAt j := fun j h1 h2 ↦\n' +
                 tt + '\n\n' + cb +
                 '/-- **Every compiled function is complete**: by the emitter\'s check where it passes '
-                '(`cplOk_of_emitOkK2C`), by its completeness certificate elsewhere (`B2C/CplcFn`). -/\n'
+                '(`cplOk_of_emitOkK2C`), by its completeness certificate elsewhere (`BytecodeLevel/CplcFn`). -/\n'
                 'theorem cplOk_all : ∀ j, 1 ≤ j → j < nFns → B2C.CplOk j := fun j h1 h2 ↦\n' +
                 ct + '\n\nend\nend LeanVM.Guest.Emit\n')
 

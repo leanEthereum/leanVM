@@ -10,7 +10,7 @@ module
 
 public import Guest.CoreMode.Fam.ResS
 public import Guest.CoreMode.Fam.LinkDefs
-public import Guest.B1.Digest.Range
+public import Guest.Functions.Digest.Range
 public import Guest.Data.NameStrings
 
 /-!

@@ -1,14 +1,14 @@
 module
 
 public import Guest.Fast.XmssTables
-public import Guest.B1.Sig.XmssSegT
-public import Guest.B1.Sig.WotsSound
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.WotsSound
 
 /-!
 # leanXMSS's tables, checked
 
 The literal tables of `Fast/XmssTables.lean` are the template's numbers, by kernel evaluation.
-The arms of a codeword group (`armM`, `B1/Sig/XmssSegT.lean`) take a number of values that
+The arms of a codeword group (`armM`, `Functions/Sig/XmssSegT.lean`) take a number of values that
 depends on the step's size, the group's digits and whether it folds the encoding alone, so their
 bases from the group's (`lxArmOff`, one pass over the `256` arms: `lxRowAux`) and the chain starts
 in them (`lxStartRel`, `armStart`'s cell) are numbers relative to the group's base: the tables are

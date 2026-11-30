@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write `Guest/VsAt.lean`: where `verify_sub`'s obligations (`Guest/Sound.lean`) sit in its body,
+"""Write `Guest/VsAt.lean`: where `verify_sub`'s obligations (`Guest/BytecodeLevel/Sound.lean`) sit in its body,
 its statements' indices and values' numbers, read off the core IR (`scripts/coredata.py`) and the callees'
 parameters (`Data/Source.lean`). Run from `guest` after `guest-core` (`scripts/regen-guest.sh` does):
 

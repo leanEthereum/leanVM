@@ -9,13 +9,13 @@ public import Mathlib.Order.Basic
 # Programs from lists of bodies
 
 A program is an entry at `0` and the bodies its spec needs (`MachineProgram.ofList`; the compiler
-allocates indices from `1`): the knowledge extractor's (`Snark/Cost/AS/Program.lean`) and the guest
+allocates indices from `1`): the knowledge extractor's (`Snark/Cost/AgreementSet/Program.lean`) and the guest
 decoder's (`Guest/Cost/DecoderProgram.lean`).
 
 * `includes_ofList`: a program built by `MachineProgram.ofList` holds its bodies if their indices are
   distinct; `nodup_of_increasing`: they are if they increase (a linear check, by evaluation);
 * `size_ofList_le`, `size_ofList_add_length`: its size from its bodies' sizes and two per index
-  without a body, a sum to evaluate, not an array to build (`Snark/Cost/AS/ProgramSize.lean`, a
+  without a body, a sum to evaluate, not an array to build (`Snark/Cost/AgreementSet/ProgramSize.lean`, a
   module of its own: it is slow).
 -/
 

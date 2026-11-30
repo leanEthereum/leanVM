@@ -8,15 +8,15 @@
 module
 
 public import Guest.CoreMode.Fn.verify_tables.ResVtG
-public import Guest.B1.Tables.Vt.ZcCert
-public import Guest.B1.Tables.Vt.SelsAll
+public import Guest.Functions.Tables.VerifyTables.ZcCert
+public import Guest.Functions.Tables.VerifyTables.SelsAll
 public import Guest.CoreMode.CoreRes
 public import Guest.CoreMode.Fn.verify_tables.Fam
 public import Guest.EndExecCoreFn
 public import Guest.CoreMode.HeapCSound
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
-public import Guest.B1.Lmax
+public import Guest.Functions.Lmax
 public import Guest.Data.NameStrings
 
 /-!

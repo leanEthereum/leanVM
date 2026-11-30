@@ -17,7 +17,7 @@ then its children's, into a slot of its scheme's region of the coverage table: t
 claims' slots, then duplicate slots. An honest run takes, for each claim in order, its declared
 slot if free, else the next duplicate slot (`takeSlot`, `coveragePlan`); the table's slots are
 `planSlots`, under `SignatureClaimsHeld` the number of claims made (`coverageSlots`,
-`B1/Main/Plan.lean`'s `planSlots_eq`), as each declared claim's count is at most its count among
+`Functions/Main/Plan.lean`'s `planSlots_eq`), as each declared claim's count is at most its count among
 the claims made (`SignatureClaimsHeld.xmss_count_le`, `sphincs_count_le`, of the sub-multiset).
 Every child's lists below `2^23` is `GuestLimits.childClaimListsBelow2Pow23` (`Limits.lean`), under
 the coverage table's bound.
@@ -85,7 +85,7 @@ def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List 
 
 /-- **The coverage table's slots as an honest run lays them out** (`n_total`): each
 region's declared claims and its duplicates, as `coveragePlan` assigns them. Under
-`SignatureClaimsHeld`, `coverageSlots` (`B1/Main/Plan.lean`'s `planSlots_eq`). -/
+`SignatureClaimsHeld`, `coverageSlots` (`Functions/Main/Plan.lean`'s `planSlots_eq`). -/
 def planSlots (statement : NodeStatement) (witness : NodeWitness) : ℕ :=
   let claims := statement.claims
   let children := witness.children

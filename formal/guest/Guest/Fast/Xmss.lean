@@ -3,16 +3,16 @@ module
 public import Guest.Fast.XmssTables
 public import Guest.Fast.LogG
 public import Guest.Fast.Common
-public import Guest.B1.Sig.XmssSegT
-public import Guest.B1.Sig.XmssScheme
+public import Guest.Functions.Sig.XmssSegT
+public import Guest.Functions.Sig.XmssScheme
 public import Guest.Fast.XmssTablesCheck
-public import Guest.B1.Sig.XmssSegSound
+public import Guest.Functions.Sig.XmssSegSound
 
 /-!
 # leanXMSS's signature reader, computable
 
 The leanXMSS check is inline in `main`'s raw-signature loop `main_loop2` (main 40f877dc,
-`B1/Sig/XmssSegT.lean`: `xSeg`, statements `9` to `321` of its body), so a signature is read off
+`Functions/Sig/XmssSegT.lean`: `xSeg`, statements `9` to `321` of its body), so a signature is read off
 an iteration's frame `σ`, at the cells the template gives:
 
 * the leaf index from the four windows' dispatches: window `w`'s word `σ (.n (71 + w)) = g^k`,
@@ -27,7 +27,7 @@ an iteration's frame `σ`, at the cells the template gives:
 chain-start tables), built once by the caller (`xmssTabs`); each dispatch's exponent is read once
 off the lanes (`logGTWith`).
 
-**`xmssSigOfN_eq`**: the reader is `xmssSigOf` (`B1/Sig/XmssSegSound.lean`), the signature the
+**`xmssSigOfN_eq`**: the reader is `xmssSigOf` (`Functions/Sig/XmssSegSound.lean`), the signature the
 check's soundness reads: the arms' bases are numbers relative to their group's (`armBaseM_eq`,
 `lxArmOff_add`), the groups' bases `lxGroupBase` (`sSt_vb`), the chain starts the tables'
 (`sStart_eq`, the tables checked in `Fast/XmssTablesCheck.lean`), the path's arms one size apart
@@ -323,7 +323,7 @@ theorem xPartA_eq (σ : Val) {layer b : ℕ} (hL : layer < 2) (hρ : sRho layer 
     rw [sSibAt_eq σ hL hl h0 h1, kw_getD σ (by omega)]
 
 /-- **The reader is `xmssSigOf`**: off the tables built, the leanXMSS signature `main_loop2`'s
-iteration checks is the one its soundness reads (`B1/Sig/XmssSegSound.lean`). -/
+iteration checks is the one its soundness reads (`Functions/Sig/XmssSegSound.lean`). -/
 theorem xmssSigOfN_eq (σ : Val) : xmssSigOfN σ = xmssSigOf σ := by
   unfold xmssSigOfN xmssSigOfA xmssSigOf
   dsimp only

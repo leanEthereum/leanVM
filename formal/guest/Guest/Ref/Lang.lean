@@ -8,7 +8,7 @@
 module
 
 public import Guest.Core
-public import Guest.B1.Common.HashPair
+public import Guest.Functions.Common.HashPair
 public import Guest.Ref.Attr
 
 /-!

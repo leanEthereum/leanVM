@@ -9,7 +9,7 @@ module
 
 public import Pcs.Verifier.WhirTarget
 public import Snark.Verifier.Claims
-public import Guest.B1.VerifySub.AcceptRun
+public import Guest.Functions.VerifySub.AcceptRun
 public import Snark.Verifier.Deferred
 public import Guest.Child.Reads
 public import Snark.FiatShamir.WithHashBridge

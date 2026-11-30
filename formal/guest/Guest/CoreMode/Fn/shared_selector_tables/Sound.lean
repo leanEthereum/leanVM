@@ -8,7 +8,7 @@ module
 
 public import Guest.EndExecCoreRes
 public import Guest.EndExecCoreSplit
-public import Guest.B1.Exact.SharedTables
+public import Guest.Functions.Exact.SharedTables
 public import Guest.CoreMode.Fn.shared_selector_tables.Fam
 import Guest.ValRef
 import Guest.Data.ValNames.«shared_selector_tables»

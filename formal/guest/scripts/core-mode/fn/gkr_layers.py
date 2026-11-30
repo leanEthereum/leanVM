@@ -50,6 +50,6 @@ for _o in range(2):
     CONTRACTS['gkr_layers__L%d' % _o] = _layers(_o)
     CONTRACTS['gkr_layers__L%d_loop0' % _o] = _layers_loop(_o)
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

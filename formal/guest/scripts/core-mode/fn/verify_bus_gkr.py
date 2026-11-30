@@ -22,11 +22,11 @@ CONTRACTS = {'verify_bus_gkr_loop0': sig(
 RATIO_WORDS = {'verify_bus_gkr': 39767}
 RATIOV = {'verify_bus_gkr': (0, 'Vbg')}
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
     'Guest/Count/Fn/verify_bus_gkr.lean',
     'Guest/Count/VbgMax.lean',
-    'Guest/B1/Gkr/**',
-    'Guest/B1/Sumcheck/Gkr.lean',
+    'Guest/Functions/Gkr/**',
+    'Guest/Functions/Sumcheck/Gkr.lean',
 ]

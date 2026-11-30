@@ -9,10 +9,10 @@
 module
 
 public import Guest.Glob
-public import Guest.B1.Whir.HelperAll
-public import Guest.B1.Whir.Loops
-public import Guest.B1.Bits.QueryWindowsT
-public import Guest.B1.Opening.Interface
+public import Guest.Functions.Whir.HelperAll
+public import Guest.Functions.Whir.Loops
+public import Guest.Functions.Bits.QueryWindowsT
+public import Guest.Functions.Opening.Interface
 
 /-!
 # `open_stacked`'s cuts, checked

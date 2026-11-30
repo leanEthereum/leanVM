@@ -8,7 +8,7 @@ module
 
 public import Guest.Bridge.StepRule
 public import Guest.Bridge.ProgAlData
-public import Guest.B2C.Defs
+public import Guest.BytecodeLevel.Defs
 public import Guest.CoreMode.GlueG
 
 /-!

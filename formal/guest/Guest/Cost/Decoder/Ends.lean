@@ -1,7 +1,7 @@
 module
 
 public import Guest.Cost.Decoder.Replay
-import all Guest.B1.Main.Interface
+import all Guest.Functions.Main.Interface
 
 /-!
 # The guest decoder's compiled chain: the top's two ends

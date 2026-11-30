@@ -2,7 +2,7 @@
   Guest.ExpTables
 
   The exponent table `exponent_tables` fills (`B1.ExpTables`), for the guest's shared check
-  context (`Glob`) and B1's meaning of `exponent_tables` (`B1/Bits/Meaning.lean`).
+  context (`Glob`) and B1's meaning of `exponent_tables` (`Functions/Bits/Meaning.lean`).
 -/
 
 module

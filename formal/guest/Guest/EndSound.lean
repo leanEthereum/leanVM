@@ -8,10 +8,10 @@
 module
 
 public import Guest.EndKnow
-public import Guest.Sound
-public import Guest.B1.Bits.Tables
-public import Guest.B1.VerifySub.Sound
-public import Guest.B1.VerifySub.KnownAll
+public import Guest.BytecodeLevel.Sound
+public import Guest.Functions.Bits.Tables
+public import Guest.Functions.VerifySub.Sound
+public import Guest.Functions.VerifySub.KnownAll
 public import Guest.VsTabs
 public import Guest.WalkKnownAll
 public import Guest.Data.NameStrings

@@ -1,7 +1,7 @@
 module
 
 public import Guest.EndFinal
-public import Guest.B1.Main.Facts
+public import Guest.Functions.Main.Facts
 public import Guest.Cost.Decoder.Equations
 public import Guest.Cost.Decoder.TopEq
 public import Guest.Child.Reads

@@ -86,6 +86,6 @@ def deployed_parts(W):
     return [dict(mod='DeployedC', key=0, items=[W.thm('clC_eq', 'clC B2C.fs wSB', W.v('clC'))]),
             dict(mod='DeployedC', key=3, items=[W.thm('clS_eq', 'clS B2C.fs wSK', W.v('clS'))])]
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

@@ -9,7 +9,7 @@ module
 
 public import Guest.Bridge.ListTrie
 public import Guest.Bridge.IdxData
-public import Guest.B2C.Defs
+public import Guest.BytecodeLevel.Defs
 public meta import Guest.KernelLit
 import all Guest.Data.Functions
 

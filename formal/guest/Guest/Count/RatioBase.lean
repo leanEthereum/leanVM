@@ -8,9 +8,9 @@
 module
 
 public import Guest.CoreRef
-public import Guest.B2C.Cells
+public import Guest.BytecodeLevel.Cells
 public import Guest.Memory.WeightRatio
-public import Guest.B2C.ArmBound
+public import Guest.BytecodeLevel.ArmBound
 public import Guest.Memory.GuestIdx
 public import Guest.Data.NameStrings
 

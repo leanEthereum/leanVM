@@ -9,9 +9,9 @@ module
 
 public import Guest.CoreMode.Core
 public import Guest.CoreMode.Fam.FamDefs
-public import Guest.B1.Selectors.ColumnSelector
+public import Guest.Functions.Selectors.ColumnSelector
 public import Guest.CoreMode.Gen.AnyLink
-public import Guest.B1.Digest.MonoDefs
+public import Guest.Functions.Digest.MonoDefs
 public import Guest.CoreMode.CoreGhost
 public import Guest.CoreMode.LoopLink
 public import Guest.CoreMode.Fam.SelDefs

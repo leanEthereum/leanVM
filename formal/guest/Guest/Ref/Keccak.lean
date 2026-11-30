@@ -9,7 +9,7 @@ module
 
 public import Guest.Ref.Lang
 public import Guest.Value.KeccakSponge
-public import Guest.B1.Common.Basic
+public import Guest.Functions.Common.Basic
 
 /-!
 # The sponge, as commands

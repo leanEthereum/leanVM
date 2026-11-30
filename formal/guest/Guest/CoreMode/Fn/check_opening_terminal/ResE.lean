@@ -11,7 +11,7 @@ module
 public import Guest.CoreMode.Fam.ResF
 public import Guest.EndExecCoreFn
 public import Guest.CoreMode.Fam.TermDefs
-public import Guest.B1.Terminal.HoldsOf
+public import Guest.Functions.Terminal.HoldsOf
 public import Guest.CoreMode.Fn.check_opening_terminal.Data
 import Guest.ValRef
 import Guest.Data.ValNames.«check_opening_terminal»

@@ -366,15 +366,15 @@ def count_parts(g, OPS):
         OPS, 'kcVtW', '`verify_tables`\' instructions (`B1.VerifySub.vtWB Count.vsWords`).',
         lambda k: C.weight(k, vscount.L('verify_tables')))])]
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
-    'Guest/B1/Tables/VtWords*.lean',
+    'Guest/Functions/Tables/VtWords*.lean',
     'Guest/Count/Fn/verify_tables.lean',
     'Guest/Count/VtMax.lean',
-    'Guest/B1/Tables/Vt/**',
-    'Guest/B1/Tables/VtC/**',
-    'Guest/B1/Tables/Kids/**',
-    'Guest/B1/Exact/VerifyTables.lean',
-    'Guest/B1/Exact/VtOwn.lean',
+    'Guest/Functions/Tables/VerifyTables/**',
+    'Guest/Functions/Tables/VerifyTablesComplete/**',
+    'Guest/Functions/Tables/Kids/**',
+    'Guest/Functions/Exact/VerifyTables.lean',
+    'Guest/Functions/Exact/VtOwn.lean',
 ]

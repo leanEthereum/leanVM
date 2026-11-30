@@ -10,8 +10,8 @@ module
 public import Guest.CoreMode.Fam.FamDefs
 public import Guest.CoreMode.Fam.ParamRef
 public import Guest.CoreMode.Gen.FnData
-public import Guest.B1.Terminal.InterfaceP
-public import Guest.B1.Selectors.ColumnSelector
+public import Guest.Functions.Terminal.InterfaceP
+public import Guest.Functions.Selectors.ColumnSelector
 import Guest.Data.Consts
 
 /-!

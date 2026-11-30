@@ -12,8 +12,8 @@ public import Guest.Emit.Check
 public import Guest.Glob
 public import Guest.SoundBase
 public import Guest.Local.FnSound
-public import Guest.B2C.CplOk
-public import Guest.B2C.ShareOk
+public import Guest.BytecodeLevel.CplOk
+public import Guest.BytecodeLevel.ShareOk
 public import Guest.CheckStatic
 
 /-!
@@ -38,10 +38,10 @@ functions the program checks, with contracts the emitter's calls establish (`cal
   under its hypotheses, at function `j` (`Sound.lean`'s `b2_step` and `b2_mainL` read exactly
   that, today from `Checked.localOk_of`); `runSound_of_localPass` derives it from today's local
   check, so the glue can take either per function.
-* `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`B2C/CplAll.lean`'s `cplOk_all`).
-* `EmitShare`: `EmitAt j X A → FreshAt j X A → B2C.ShareOk j` (`B2C/KFacts.lean`'s `shareOk_of`).
+* `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`BytecodeLevel/CplAll.lean`'s `cplOk_all`).
+* `EmitShare`: `EmitAt j X A → FreshAt j X A → B2C.ShareOk j` (`BytecodeLevel/KFacts.lean`'s `shareOk_of`).
 * `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)` (`SoundFacts.staticOk_of`, read by
-  `B2C/Frame*`, `B2C/Chain`), from `EmitAt`'s `staticFast` (`Emit/EmitStatic.lean`).
+  `BytecodeLevel/Frame*`, `BytecodeLevel/Chain`), from `EmitAt`'s `staticFast` (`Emit/EmitStatic.lean`).
 
 The plan (`notes/emit-plan.md`) says which track proves which, the side conditions a track may
 add to `EmitAt` (the selectors' bounds at a `match`, the callees' contracts at a call), and the
@@ -119,7 +119,7 @@ theorem runSound_of_localPass {j : ℕ} (hj : j < nFns)
 def EmitSound : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → RunSound j
 
 /-- **Target (track B, with the cuts kept)**: the emitter's checks give the windows' static
-checks, which `B2C/Frame*` and `B2C/Chain` read. -/
+checks, which `BytecodeLevel/Frame*` and `BytecodeLevel/Chain` read. -/
 def EmitStatic : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → StaticOk (coreOf j) (certOf j)
 
 /-! ## Completeness and sharing -/

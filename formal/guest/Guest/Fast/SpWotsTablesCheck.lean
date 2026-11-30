@@ -9,7 +9,7 @@ import Mathlib.Tactic.IntervalCases
 # `sp_wots`' chain starts are the literal tables', by evaluation
 
 * `spState_eq`: group `p`'s running product's and encoding's cells and its base (`spState`,
-  `B1/Sig/SpWotsLayout.lean`) are the recorded `spStates`, the kernel evaluating one group's arms
+  `Functions/Sig/SpWotsLayout.lean`) are the recorded `spStates`, the kernel evaluating one group's arms
   at a time (`spState (p + 1)` from `spStates`' entry `p`);
 * `spGroupStarts`: group `p`'s arms' starts (`spArmsStarts`, `Fast/SpWotsStarts.lean`, one pass
   over its arms), in the guest's numbering (`spRen`), are its selector cell plus the literal

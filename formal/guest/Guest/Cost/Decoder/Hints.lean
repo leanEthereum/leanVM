@@ -1,8 +1,8 @@
 module
 
 public import Guest.Cost.Decoder.Readers
-public import Guest.B1.Main.Aggregate
-import all Guest.B1.Main.Aggregate
+public import Guest.Functions.Main.Aggregate
+import all Guest.Functions.Main.Aggregate
 
 /-!
 # The guest decoder's compiled chain: the batching's hints

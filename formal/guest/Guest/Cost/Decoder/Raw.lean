@@ -1,7 +1,7 @@
 module
 
 public import Guest.Cost.Decoder.Xmss
-import all Guest.B1.Main.Interface
+import all Guest.Functions.Main.Interface
 import Guest.ValRef
 import Guest.Data.ValNames.«main»
 

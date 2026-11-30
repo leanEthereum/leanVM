@@ -7,7 +7,7 @@
 module
 
 public import Guest.Budget.Bounded
-public import Guest.B1.Main.CompleteP
+public import Guest.Functions.Main.CompleteP
 
 /-!
 # Bounded completeness with predicates of the memory

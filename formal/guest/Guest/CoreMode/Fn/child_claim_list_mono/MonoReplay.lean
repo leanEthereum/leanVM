@@ -8,7 +8,7 @@
 module
 
 public import Guest.CoreMode.Fam.MonoChain
-public import Guest.B1.Digest.ChildMono
+public import Guest.Functions.Digest.ChildMono
 public import Guest.CoreMode.Fam.ResT
 public import Guest.CoreMode.Fam.RefAll
 import Guest.ValRef

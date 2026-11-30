@@ -32,6 +32,6 @@ def gl(k, np):
     """`CFun.gl` (`CoreMode.mlGl`): its caller's cells linked, `{d: (slot, k)}`, or None."""
     return {d: (b, c) for d, b, c in GL} if ml_k(k) is not None else None
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

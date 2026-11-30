@@ -8,7 +8,7 @@
 module
 
 public import Guest.Budget.Kids
-public import Guest.B1.Main.MainAt
+public import Guest.Functions.Main.MainAt
 public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Budget

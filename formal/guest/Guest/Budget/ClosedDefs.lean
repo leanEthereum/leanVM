@@ -9,15 +9,15 @@ module
 
 public import Guest.Count.VsWordsOs
 public import Guest.Count.Words
-public import Guest.B1.VerifySub.BoundsB
-public import Guest.B1.KeccakGkr.VkCW
-public import Guest.B1.Whir.Split
-public import Guest.B1.Main.Plan
-public import Guest.B1.Main.L5RPops
-public import Guest.B1.Main.MainPopsSR
-public import Guest.B1.Main.MainWords
-public import Guest.B1.Main.MainHonestBudgetBR
-public import Guest.B1.Main.MainHonestE
+public import Guest.Functions.VerifySub.BoundsB
+public import Guest.Functions.KeccakGkr.VkCW
+public import Guest.Functions.Whir.Split
+public import Guest.Functions.Main.Plan
+public import Guest.Functions.Main.L5RPops
+public import Guest.Functions.Main.MainPopsSR
+public import Guest.Functions.Main.MainWords
+public import Guest.Functions.Main.MainHonestBudgetBR
+public import Guest.Functions.Main.MainHonestE
 
 namespace LeanVM.Guest.Budget
 

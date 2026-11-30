@@ -9,10 +9,10 @@ module
 
 public import Guest.Budget.ClosedP
 public import Guest.Budget.FinalPE
-public import Guest.B1.Main.MainLoop3E
+public import Guest.Functions.Main.MainLoop3E
 public import Guest.Exact.MainLoop2
-public import Guest.B1.Main.L5E
-public import Guest.B1.Main.VsDeployedE
+public import Guest.Functions.Main.L5E
+public import Guest.Functions.Main.VsDeployedE
 public import Guest.Data.NameStrings
 
 /-!

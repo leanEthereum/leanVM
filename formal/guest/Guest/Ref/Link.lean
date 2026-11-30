@@ -8,7 +8,7 @@
 module
 
 public import Guest.Ref.Lang
-public import Guest.B1.Common.Basic
+public import Guest.Functions.Common.Basic
 public import Guest.CoreLemmas
 public import Guest.Value.KeccakSponge
 public import Guest.Renumber

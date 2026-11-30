@@ -16,6 +16,6 @@ CONTRACTS = {'rs_eq_run': sig(range(5), None, [5], preR=[run(cell(0, [(c, 1)]), 
 # as its Lean data says (`CoreMode.spRs`)
 SPLITS = {'rs_eq_run': _tup(lean_def('rs_eq_run', 'Fam', 'spRs'))}
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

@@ -8,7 +8,7 @@ module
 
 public import Guest.CoreMode.Fn.check_opening_terminal.TermQ
 public import Guest.CoreMode.Fn.column_selector.ResCs
-public import Guest.B1.Terminal.TermFacts
+public import Guest.Functions.Terminal.TermFacts
 public import Guest.CoreMode.Fam.RefAll
 import Guest.ValRef
 import Guest.Data.ValNames.«check_opening_terminal»

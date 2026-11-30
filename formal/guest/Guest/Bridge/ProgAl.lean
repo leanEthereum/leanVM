@@ -8,9 +8,9 @@ module
 
 public import Guest.Bridge.ProgAl.All
 public import Guest.Bridge.ProgAlKeys
-public import Guest.B2C.FrameAll
-public import Guest.B2C.FnIdx
-public import Guest.B2C.Cells
+public import Guest.BytecodeLevel.FrameAll
+public import Guest.BytecodeLevel.FnIdx
+public import Guest.BytecodeLevel.Cells
 public import Guest.CheckSplit
 public import Guest.Exec
 public import Guest.JumpTable

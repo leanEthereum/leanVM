@@ -7,7 +7,7 @@
 module
 
 public import Guest.Budget.FinalP
-public import Guest.B1.Main.MainHonestE
+public import Guest.Functions.Main.MainHonestE
 public import Guest.Budget.Final
 public import Guest.Data.NameStrings
 

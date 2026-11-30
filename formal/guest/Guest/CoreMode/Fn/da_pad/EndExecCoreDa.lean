@@ -12,14 +12,14 @@ public import Guest.CoreMode.Fam.MonoChain
 public import Guest.CoreMode.Fam.ResA
 public import Guest.CoreMode.Fam.RefAll
 public import Guest.CoreMode.Gen.TermCallers
-public import Guest.B1.Da.Interface
-public import Guest.B1.Da.Padding
-public import Guest.B1.Da.PadAt
-public import Guest.B1.Da.AtBase
-public import Guest.B1.Da.VerifyChk
-public import Guest.B1.Da.VerifyDefs
-public import Guest.B1.Digest.Steps
-public import Guest.B1.Main.Loops
+public import Guest.Functions.Da.Interface
+public import Guest.Functions.Da.Padding
+public import Guest.Functions.Da.PadAt
+public import Guest.Functions.Da.AtBase
+public import Guest.Functions.Da.VerifyChk
+public import Guest.Functions.Da.VerifyDefs
+public import Guest.Functions.Digest.Steps
+public import Guest.Functions.Main.Loops
 import Guest.ValRef
 import Guest.Data.ValNames.«da_pad»
 import Guest.Data.ValNames.«da_verify»

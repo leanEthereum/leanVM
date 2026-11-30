@@ -4,7 +4,7 @@ public import Guest.Cost.Decoder.Ends
 public import Guest.Fast.Decode
 public import Guest.Cost.Decoder.GuestTablesCheck
 public import Guest.Cost.Decoder.LanesCheck
-import all Guest.B1.Main.Interface
+import all Guest.Functions.Main.Interface
 
 /-!
 # The guest decoder's compiled chain: the staged functions are the decoder's

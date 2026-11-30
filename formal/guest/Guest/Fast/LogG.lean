@@ -1,12 +1,12 @@
 module
 
 public import Guest.Fast.GLanesCheck
-public import Guest.B1.Sig.Codeword
+public import Guest.Functions.Sig.Codeword
 
 /-!
 # The exponent searches, computable
 
-`logG x bound` (`B1/Sig/Codeword.lean`), the first `k < bound` with `x = g^k`, decides equality
+`logG x bound` (`Functions/Sig/Codeword.lean`), the first `k < bound` with `x = g^k`, decides equality
 classically and computes `g^k` for each candidate. `logGT x bound` reads the lanes of `g^k` off the
 literal table `gLanes` instead and compares `x`'s low lane with them, its other limb zero:
 `logG_eq_logGT` for `bound ≤ 256`.

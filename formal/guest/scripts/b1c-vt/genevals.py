@@ -1,4 +1,4 @@
-# usage: python3 -I genevals.py  — rewrites the data of Tables/Vt/EvalsT.lean (verify_tables' 153
+# usage: python3 -I genevals.py  — rewrites the data of Tables/VerifyTables/EvalsT.lean (verify_tables' 153
 # table evaluations: `fs_next` at the cursor, copied into `col_evals`; the
 # permutations between them) from vt_ir.txt (dump.py).
 import os, sys, re

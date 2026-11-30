@@ -1,4 +1,4 @@
-# usage: python3 -I genstores.py > ../../Guest/B1/Tables/VtC/Stores.lean
+# usage: python3 -I genstores.py > ../../Guest/Functions/Tables/VerifyTablesComplete/Stores.lean
 # Writes vtSL, the stores (loads into older values) of verify_tables' evaluation list, in order.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,14 +12,14 @@ for (k, s), c in zip(flat, ctr):
     if m and int(m.group(1)) < c: st.append(m.groups())
 items = ',\n'.join(f'  .load (.n {d}) (.n {p}) {o}' for d, p, o in st)
 print(f'''/-
-  Guest.B1.Tables.VtC.Stores
+  Guest.Functions.Tables.VerifyTablesComplete.Stores
 
   The stores of `verify_tables`' evaluation list (generated: scripts/b1c-vt/genstores.py).
 -/
 
 module
 
-public import Guest.B1.Tables.VtC.Flat
+public import Guest.Functions.Tables.VerifyTablesComplete.Flat
 
 namespace LeanVM.Guest.B1.Tables
 

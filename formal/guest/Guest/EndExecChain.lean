@@ -8,8 +8,8 @@ module
 
 public import Guest.EndExecXTrace
 public import Guest.Bridge.JumpCellsDeployed
-public import Guest.B2C.B2Final
-import Guest.B2C.ArmsFresh
+public import Guest.BytecodeLevel.CompleteDeployed
+import Guest.BytecodeLevel.ArmsFresh
 import Guest.StmtsAppend
 
 /-!

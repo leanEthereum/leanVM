@@ -1,5 +1,5 @@
 import os, sys
-# usage: python3 -I genair.py  writes Tables/Vt/Air.lean (each table's weight and form value; the final claim).
+# usage: python3 -I genair.py  writes Tables/VerifyTables/Air.lean (each table's weight and form value; the final claim).
 # First run: python3 -I dump.py ../../Guest/Data/Core00.lean vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
@@ -77,4 +77,4 @@ for q in poss: L.append(at(q))
 L.append('  simp only [Atom.Holds] at '+' '.join(f'a{q}' for q in poss))
 L.append(f'  rw [eq_neg_of_add_eq_zero_right a{pe_[0]}, CharTwo.neg_eq, '+', '.join(f'a{q}' for q in chainp)+']')
 out.append('\n'.join(L))
-write('Air',"`verify_tables`' air check: each table's weight and form value, and their sum the table\n  sumcheck's final claim.",'Guest.B1.Tables.Vt.FormsVal\npublic import Guest.B1.Tables.Vt.Pi','\n\n'.join('set_option maxRecDepth 10000 in\n'+x for x in out))
+write('Air',"`verify_tables`' air check: each table's weight and form value, and their sum the table\n  sumcheck's final claim.",'Guest.Functions.Tables.VerifyTables.FormsVal\npublic import Guest.Functions.Tables.VerifyTables.Pi','\n\n'.join('set_option maxRecDepth 10000 in\n'+x for x in out))

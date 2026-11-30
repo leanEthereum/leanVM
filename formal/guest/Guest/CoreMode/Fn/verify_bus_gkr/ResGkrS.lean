@@ -10,9 +10,9 @@ module
 
 public import Guest.CoreMode.Fam.Down
 public import Guest.CoreMode.Fam.LoopDefs
-public import Guest.B1.Gkr.Holds
-public import Guest.B1.Gkr.GlCurs
-public import Guest.B1.Da.AtBase
+public import Guest.Functions.Gkr.Holds
+public import Guest.Functions.Gkr.GlCurs
+public import Guest.Functions.Da.AtBase
 public import Guest.CoreMode.Gen.GlCallers
 import Guest.ValRef
 import Guest.Data.ValNames.«gkr_last_layers__L»

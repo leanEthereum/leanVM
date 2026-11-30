@@ -8,12 +8,12 @@ public import Guest.Cost.Decoder.LanesCheck
 /-!
 # The guest decoder's program: its indices and its size, by evaluation
 
-A firewall (`AGENTS.md`), as `Cost/AS/ProgramSize.lean` is the extractor's: the kernel evaluations
+A firewall (`AGENTS.md`), as `Cost/AgreementSet/ProgramSize.lean` is the extractor's: the kernel evaluations
 over the decoder program's bodies, in a module of their own that imports only the program's
 definition with its facts, the compiled top and the frame cells' check, none of the proofs that use these
 evaluations, so that no edit of those proofs rebuilds them. Through the program's definition and the
 compiled top it imports what the compiled chain imports (`Guest/Located/Replay.lean`,
-`Guest/B1/Main/Interface.lean`, the extractor's `Cost/Extractor/Top.lean`), not the proofs that use
+`Guest/Functions/Main/Interface.lean`, the extractor's `Cost/Extractor/Top.lean`), not the proofs that use
 them. For the program `decoderProgramOf j deps` (`Cost/DecoderProgram.lean`) of a compiled top `j`
 with its bodies `deps`:
 

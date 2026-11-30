@@ -162,7 +162,7 @@ def cplc(lines, ctx):
     if w and len(w) >= 4:
         pc, jn, b, lane = w[:4]
         out.append(f'offset {pc} (block {b}, jump ordinal {jn}): its lane {decode(lane, PC_LANE)}'
-                   ' (`Local.PcLane`; the rules by tag in `B2C/Cplc/Check.lean`, `instrOk`, `jumpOk`)')
+                   ' (`Local.PcLane`; the rules by tag in `BytecodeLevel/CompletenessCerts/Check.lean`, `instrOk`, `jumpOk`)')
     for l in lines:
         if l.strip().startswith('ELEM'):
             e = l.split()

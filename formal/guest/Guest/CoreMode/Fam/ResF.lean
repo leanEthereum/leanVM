@@ -9,11 +9,11 @@ module
 
 public import Guest.CoreMode.Fam.ResS
 public import Guest.CoreMode.Fam.FamDefs
-public import Guest.B1.Placement.Common
+public import Guest.Functions.Placement.Common
 public import Guest.EndExecYPtr
 public import Guest.CoreMode.Fam.ResA
 public import Guest.EndExecW
-public import Guest.B1.Tables.Basic
+public import Guest.Functions.Tables.Basic
 
 /-!
 # The families' shared checks, sound

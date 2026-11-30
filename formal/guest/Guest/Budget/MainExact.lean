@@ -7,7 +7,7 @@
 module
 
 public import Guest.Budget.ClosedPE
-public import Guest.B1.KeccakGkr.VkCWE
+public import Guest.Functions.KeccakGkr.VkCWE
 
 /-!
 # `main` exact

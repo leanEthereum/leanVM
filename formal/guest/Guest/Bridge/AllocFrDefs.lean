@@ -9,7 +9,7 @@ module
 
 public import Guest.Bridge.AllocDefs
 public import Guest.Bridge.PairDefs
-public import Guest.B2C.Defs
+public import Guest.BytecodeLevel.Defs
 public import Guest.Memory.Static
 public import Guest.CoreMode.Fam.LoopDefs
 

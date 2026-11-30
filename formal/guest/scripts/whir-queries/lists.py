@@ -1,5 +1,5 @@
 """Rewrite the deployed specializations' lists the WHIR queries' proofs read, from the guest data:
-`openingQueriesLoops` (`B1/Opening/QueriesLoops.lean`) and `queryWindowsShapes` (`B1/Bits/QueryWindowsT.lean`),
+`openingQueriesLoops` (`Functions/Opening/QueriesLoops.lean`) and `queryWindowsShapes` (`Functions/Bits/QueryWindowsT.lean`),
 each in the core IR's order, each marked generated.
 
     python3 -I scripts/whir-queries/lists.py LEAN_VM
@@ -8,7 +8,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
 
-B1 = os.path.join(sys.argv[1], 'Guest', 'B1')
+B1 = os.path.join(sys.argv[1], 'Guest', 'Functions')
 
 
 def replace_list(path, name, items):

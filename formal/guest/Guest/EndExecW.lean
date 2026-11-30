@@ -10,8 +10,8 @@ module
 public import Guest.EndExecYPtr
 public import Guest.CoreMode.Fam.ResS
 public import Guest.CoreMode.Gen.CarryOk
-public import Guest.B1.Bits.Log2
-public import Guest.B1.Bits.Tables
+public import Guest.Functions.Bits.Log2
+public import Guest.Functions.Bits.Tables
 public import Guest.Data.NameStrings
 
 /-!

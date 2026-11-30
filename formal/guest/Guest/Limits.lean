@@ -40,7 +40,7 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
 
 The coverage table's size (`coverageSlots`) is the number of claims made; an honest run lays it out
 by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld`:
-`B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^23` (`GuestLimits`, every count of `meta` and
+`Functions/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^23` (`GuestLimits`, every count of `meta` and
 of a child's lists at most it), so below the guest's memory, which is at least `2^23` words
 (`Memory.logMem`); the deployed limits' caps give it (`Budget/Fits.lean`'s `GuestLimits.of_limits`).
 -/

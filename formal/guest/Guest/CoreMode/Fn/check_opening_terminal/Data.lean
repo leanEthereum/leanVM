@@ -11,7 +11,7 @@ public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
 public import Guest.Renumber
 public import Guest.CoreMode.Fam.ParamRef
-public import Guest.B1.Tables.InterfaceP
+public import Guest.Functions.Tables.InterfaceP
 import Guest.Data.Source
 
 namespace LeanVM.Guest.Res

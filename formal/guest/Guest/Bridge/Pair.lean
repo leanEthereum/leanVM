@@ -8,7 +8,7 @@ module
 
 public import Guest.Bridge.PairDefs
 public import Guest.Bridge.StepRule
-public import Guest.B2C.ShareFacts
+public import Guest.BytecodeLevel.ShareFacts
 
 /-!
 # The pairing at a pc

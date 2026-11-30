@@ -6,7 +6,7 @@
 
 module
 
-public import Guest.B2C.B2Final
+public import Guest.BytecodeLevel.CompleteDeployed
 public import Guest.EndExecW
 public import Guest.Data.NameStrings
 

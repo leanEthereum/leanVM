@@ -25,8 +25,8 @@ obligations are: `WinsP` (a pointer's path windows), `WinWalkP` (a deeper loop's
 specialization's on its window pointers `t`, `n_iters_g` and `odd_g`).
 
 They are defined here so that the check context (`Glob`), and with it the kernel-checked
-certificates and the decoder's table checks, do not import B1 (`B1/Bits/QueryWindowsT.lean`,
-`B1/Opening/WalkDefs.lean` re-export them; their facts are `B1/Opening/QueriesWalk.lean`'s).
+certificates and the decoder's table checks, do not import B1 (`Functions/Bits/QueryWindowsT.lean`,
+`Functions/Opening/WalkDefs.lean` re-export them; their facts are `Functions/Opening/QueriesWalk.lean`'s).
 -/
 
 namespace LeanVM.Guest.B1

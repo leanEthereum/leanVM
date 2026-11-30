@@ -8,7 +8,7 @@ module
 
 public import Guest.Bridge.JumpCellsDefs
 public import Guest.Bridge.ProgAlDefs
-public import Guest.B2C.Defs
+public import Guest.BytecodeLevel.Defs
 
 /-!
 # The jump cells' check by index

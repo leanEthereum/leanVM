@@ -8,10 +8,10 @@ module
 
 public import Guest.CoreRef
 public import Guest.EndComplete
-public import Guest.B1.Main.KidsT
+public import Guest.Functions.Main.KidsT
 public import Guest.Budget.Static
 public import Guest.Budget.MainCount
-public import Guest.B1.Main.MainHonestBudgetB
+public import Guest.Functions.Main.MainHonestBudgetB
 public import Guest.Budget.Instrs
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings

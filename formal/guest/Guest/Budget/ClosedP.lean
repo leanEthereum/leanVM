@@ -11,15 +11,15 @@ module
 public import Guest.Budget.ClosedDefs
 public import Guest.Budget.DeployedBudget
 public import Guest.Count.VsWordsOs
-public import Guest.B1.Main.VerifySubGoals
-public import Guest.B2C.RunsConsec
-public import Guest.B1.Whir.CRecHos
-public import Guest.B1.Place.ArmPops
-public import Guest.B1.Place.OsFinal
-public import Guest.B1.Main.L5RPops
-public import Guest.B1.Main.MainPopsSR
-public import Guest.B1.Main.MainGoalsClR
-public import Guest.B1.Main.MainGoalsHClTBP
+public import Guest.Functions.Main.VerifySubGoals
+public import Guest.BytecodeLevel.RunsConsec
+public import Guest.Functions.Whir.CRecHos
+public import Guest.Functions.Place.ArmPops
+public import Guest.Functions.Place.OsFinal
+public import Guest.Functions.Main.L5RPops
+public import Guest.Functions.Main.MainPopsSR
+public import Guest.Functions.Main.MainGoalsClR
+public import Guest.Functions.Main.MainGoalsHClTBP
 
 /-!
 # `main` within the deployed budget, with its pops

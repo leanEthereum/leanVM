@@ -9,8 +9,8 @@ module
 
 public import Guest.Emit.EmitKH
 public import Guest.Emit.EmitK2
-public import Guest.B2C.Types
-public import Guest.B2C.Tail
+public import Guest.BytecodeLevel.Types
+public import Guest.BytecodeLevel.Tail
 public import Guest.Memory.Fresh
 public import Guest.Memory.Alloc
 

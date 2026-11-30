@@ -9,7 +9,7 @@ module
 public import Guest.CheckSound
 public import Guest.TrieFacts
 public import Guest.CheckSplit
-public import Guest.B2C.KernelList
+public import Guest.BytecodeLevel.KernelList
 
 /-!
 # The windows' static checks

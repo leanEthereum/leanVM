@@ -10,9 +10,9 @@ public import Guest.Bridge.FrameMap
 public import Guest.Bridge.StepRule
 public import Guest.Bridge.JumpCellsPack
 public import Guest.Bridge.JumpCellsSound
-public import Guest.B2C.FnIdx
-public import Guest.B2C.CellsHold
-public import Guest.B2C.Table
+public import Guest.BytecodeLevel.FnIdx
+public import Guest.BytecodeLevel.CellsHold
+public import Guest.BytecodeLevel.Table
 public import Guest.SoundBase
 public import Guest.Mode.SoundOp
 public import Guest.Mode.Step

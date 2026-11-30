@@ -7,7 +7,7 @@ import Guest.Expand
 import Guest.Data.Source
 import Guest.Data.Functions
 import Guest.Code
-import Guest.B1.Da.DualMath
+import Guest.Functions.Da.DualMath
 import Snark.Cli.Common
 import Guest.Cli.GuestCase
 

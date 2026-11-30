@@ -7,8 +7,8 @@
 
 module
 
-public import Guest.Emit.Cpl.Final
-public import Guest.B2C.FnIdx
+public import Guest.Emit.Complete.Final
+public import Guest.BytecodeLevel.FnIdx
 
 /-!
 # The callees' self cells

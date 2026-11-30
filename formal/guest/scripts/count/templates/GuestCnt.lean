@@ -12,7 +12,7 @@ module
 
 public import Guest.Memory.GuestCnt.All
 public import Guest.Memory.FamilySound
-public import Guest.B2C.ArmBound
+public import Guest.BytecodeLevel.ArmBound
 public import Guest.Frames
 
 namespace LeanVM.Guest

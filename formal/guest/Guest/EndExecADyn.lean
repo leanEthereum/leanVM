@@ -11,8 +11,8 @@ public import Guest.EndExecW
 public import Guest.EndExecAReady
 public import Guest.Memory.Scope
 public import Guest.Checked.PowTree
-public import Guest.B1.Placement.Common
-public import Guest.B1.Whir.Finish
+public import Guest.Functions.Placement.Common
+public import Guest.Functions.Whir.Finish
 public import Guest.Data.NameStrings
 
 /-!

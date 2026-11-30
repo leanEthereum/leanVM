@@ -10,6 +10,6 @@ CONTRACTS = {'claim_list_chain': sig(range(7), None, [7, 8], postR=[run(cell(0, 
 COUNT_SHAPE = {'claim_list_chain': 'V'}
 COUNT_OM = {'claim_list_chain': ('MvCountData', 3)}
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

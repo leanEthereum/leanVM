@@ -22,7 +22,7 @@ blocks and frame cells in 16.
 * **Offsets** (`PcLane`, 64 bits, a chunked vector in code order, `Packed.Chunks`): the offset's
   block `bid` (its run's `b`, which a check streaming offsets compares with the current run), and
   the completeness walk's justification of the instruction: a rule `tag` and two references `r1`,
-  `r2` (`B2C/Cplc/Check.lean`'s rules, written by `guest-cert`'s `CplcGen`).
+  `r2` (`BytecodeLevel/CompletenessCerts/Check.lean`'s rules, written by `guest-cert`'s `CplcGen`).
 * **Segments** (`SegRec`, a `PTree` by index in code order): offsets `[start, stop)` without a
   jump, the exit at `stop` (`exitKind`: `exFall`, …), its target, the segment's block, its
   counts of each of the six opcodes, the exit's `JUMP` included, and whether a table jump is its

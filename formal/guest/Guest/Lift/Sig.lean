@@ -9,8 +9,8 @@
 module
 
 public import Guest.Lift.SpWotsLeaf
-public import Guest.B1.Sig.Interface
-public import Guest.B1.Sig.XmssSegData
+public import Guest.Functions.Sig.Interface
+public import Guest.Functions.Sig.XmssSegData
 public import Guest.Lift.XmssLeaf
 import Guest.ValRef
 import Guest.Data.ValNames.«main_loop2»

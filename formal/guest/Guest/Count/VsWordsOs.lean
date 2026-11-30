@@ -11,7 +11,7 @@ module
 public import Guest.Count.VsWords
 public import Guest.Count.VsBoundBase
 public import Guest.Count.VsOsAll
-public import Guest.B1.VerifySub.BoundsB
+public import Guest.Functions.VerifySub.BoundsB
 
 namespace LeanVM.Guest.Count
 

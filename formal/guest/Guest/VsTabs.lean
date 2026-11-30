@@ -6,8 +6,8 @@
 
 module
 
-public import Guest.Sound
-public import Guest.B1.VerifySub.Front
+public import Guest.BytecodeLevel.Sound
+public import Guest.Functions.VerifySub.Front
 public import Guest.Data.NameStrings
 
 /-!

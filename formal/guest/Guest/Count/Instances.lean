@@ -12,7 +12,7 @@ module
 public import Guest.CoreRef
 public import Guest.Count.Words
 public import Guest.Budget.MainCount
-public import Guest.B1.Main.MainHonestBudgetB
+public import Guest.Functions.Main.MainHonestBudgetB
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts

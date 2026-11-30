@@ -1,8 +1,8 @@
 import Guest.CheckView
-import Guest.B2C.Cplc.Check
-import Guest.B2C.Cplc.Skel
-import Guest.B2C.ShareL
-import Guest.B2C.ChainCheck
+import Guest.BytecodeLevel.CompletenessCerts.Check
+import Guest.BytecodeLevel.CompletenessCerts.Skel
+import Guest.BytecodeLevel.ShareL
+import Guest.BytecodeLevel.ChainCheck
 
 /-! **A function's checks over its view import no other function's data.** The checks of a
 function's windows (`Pack/*/Checked*`, `Pack/*/Cplc*`) import its own code, core IR and
@@ -18,9 +18,9 @@ open Lean Elab Command in
     `Guest.CoreData, `Guest.FunctionTable, `Guest.Bytecode]
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
-  for root in [`Guest.CheckView, `Guest.B2C.Cplc.Check, `Guest.B2C.Cplc.Skel,
-      `Guest.B2C.ShareL,
-      `Guest.B2C.ChainCheck] do
+  for root in [`Guest.CheckView, `Guest.BytecodeLevel.CompletenessCerts.Check, `Guest.BytecodeLevel.CompletenessCerts.Skel,
+      `Guest.BytecodeLevel.ShareL,
+      `Guest.BytecodeLevel.ChainCheck] do
     let mut seen : NameSet := {}
     let mut todo := #[root]
     while !todo.isEmpty do

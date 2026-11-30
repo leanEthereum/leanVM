@@ -1,10 +1,10 @@
 module
 
 public import Guest.Cost.Decoder.Log
-public import Guest.B1.Sig.Bytes
+public import Guest.Functions.Sig.Bytes
 public import Guest.Statement.LeanVmGuest
-import all Guest.B1.Sig.Interface
-import all Guest.B1.Main.Interface
+import all Guest.Functions.Sig.Interface
+import all Guest.Functions.Main.Interface
 import Guest.ValRef
 import Guest.Data.ValNames.«main»
 

@@ -8,9 +8,9 @@ module
 
 public import Guest.Bridge.RetempPops
 public import Guest.EndComplete
-public import Guest.B2C.B2Final
+public import Guest.BytecodeLevel.CompleteDeployed
 public import Guest.Memory.DischargeX
-public import Guest.B1.Main.HintsX
+public import Guest.Functions.Main.HintsX
 public import Guest.Budget.FinalP
 
 /-!

@@ -8,7 +8,7 @@
 module
 
 public import Guest.Budget.BoundedL
-public import Guest.B1.Main.CompleteE
+public import Guest.Functions.Main.CompleteE
 
 /-!
 # Tree-predicate forms with `Every`

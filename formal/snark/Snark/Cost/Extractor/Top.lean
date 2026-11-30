@@ -9,7 +9,7 @@ import all Isa.Statement.LeanIsa
 /-!
 # The extractor's shared functions, compiled
 
-The end of the compiled chain the agreement-set extractor (`Cost/AS/`) and the guest decoder
+The end of the compiled chain the agreement-set extractor (`Cost/AgreementSet/`) and the guest decoder
 (`Cost/Decoder/`) build on (the transcript side, the candidate runner, the replay; each module
 reusing the earlier ones' functions): the bytecode's words (`bytecodeWordsC`) and a root's
 committed leaves through a preimage index (`leavesInC`).

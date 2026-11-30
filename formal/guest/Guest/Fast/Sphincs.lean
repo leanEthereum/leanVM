@@ -3,9 +3,9 @@ module
 public import Guest.Fast.SpWots
 public import Guest.Fast.Common
 public import Guest.Fast.FunctionNames
-public import Guest.B1.Sig.Interface
-public import Guest.B1.Sig.SphincsSig
-public import Guest.B1.Sig.Bytes
+public import Guest.Functions.Sig.Interface
+public import Guest.Functions.Sig.SphincsSig
+public import Guest.Functions.Sig.Bytes
 public import Cost.Rules
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sig_lean_sphincs»
@@ -15,7 +15,7 @@ public import Guest.Data.NameStrings
 # leanSPHINCS's signature reader, computable
 
 `verify_sig_lean_sphincs` (its template
-`B1/Sig/SphincsT.lean`, at leanVM main 40f877dc) hints the randomizer, each FORS tree's secret and the
+`Functions/Sig/SphincsT.lean`, at leanVM main 40f877dc) hints the randomizer, each FORS tree's secret and the
 ordered children on its climb, each layer's counter and the ordered children on its path into its
 own frame, at cells its body fixes, and calls `sp_wots` once a
 layer, whose frame holds the layer's chain starts at cells its digit words select (`spStartAt`,
@@ -33,7 +33,7 @@ layer, whose frame holds the layer's chain starts at cells its digit words selec
   (`PK.seed`, the key's two address cells, the encoding's first cell; the leaf), by which the
   frame map finds its frame;
 * **`sphincsSigOfN_eq`**: off the frame map re-keyed by index, the reader is B1's witness
-  `sphincsSigOf` (`B1/Sig/SphincsSig.lean`): the template's positions checked by the kernel
+  `sphincsSigOf` (`Functions/Sig/SphincsSig.lean`): the template's positions checked by the kernel
   (`sForsPositions`, `sPathPositions`, `sLayerPositions`), the chain starts by
   `spStartAt_eq_cwCell`.
 
@@ -269,7 +269,7 @@ theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
     rfl
 
 /-- **The readers are equal**: off the frame map read through `canonIndex`, the reader is the witness
-`sphincsSigOf` (`B1/Sig/SphincsSig.lean`). -/
+`sphincsSigOf` (`Functions/Sig/SphincsSig.lean`). -/
 theorem sphincsSigOfN_eq (σ : Val) (V : FrameMap) :
     sphincsSigOfN σ (fun k ↦ V (canonIndex k)) = sphincsSigOf σ V := by
   apply signature_ext

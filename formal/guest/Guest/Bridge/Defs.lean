@@ -8,7 +8,7 @@ module
 
 public import Guest.Memory.PopsNil
 public import Guest.Code
-public import Guest.B2C.Types
+public import Guest.BytecodeLevel.Types
 public import Isa.Statement.Execute
 
 /-!

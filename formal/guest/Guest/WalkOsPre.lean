@@ -9,9 +9,9 @@
 module
 
 public import Guest.WalkOsDefs
-public import Guest.B1.Whir.LpSound
-public import Guest.B1.Opening.QueriesWalk
-public import Guest.B1.Bits.QueryWindowsAll
+public import Guest.Functions.Whir.LpSound
+public import Guest.Functions.Opening.QueriesWalk
+public import Guest.Functions.Bits.QueryWindowsAll
 
 /-!
 # `level_positions`' windows

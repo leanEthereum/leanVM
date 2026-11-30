@@ -12,7 +12,7 @@ module
 public import Guest.Memory.GuestWords.All
 public import Guest.Memory.FamilySound
 public import Guest.Memory.StaticWords
-public import Guest.B2C.Cells
+public import Guest.BytecodeLevel.Cells
 
 namespace LeanVM.Guest
 

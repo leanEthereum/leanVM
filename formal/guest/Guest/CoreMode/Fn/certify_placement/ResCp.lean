@@ -12,7 +12,7 @@ public import Guest.CoreMode.Fam.ResA
 public import Guest.CoreMode.Fam.MonoChain
 public import Guest.CoreMode.Fam.ResT
 public import Guest.CoreMode.Fam.RefAll
-public import Guest.B1.Placement.Certify
+public import Guest.Functions.Placement.Certify
 import Guest.ValRef
 import Guest.Data.ValNames.«certify_placement»
 public import Guest.Data.NameStrings

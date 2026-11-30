@@ -4,7 +4,7 @@
   Layouts of buffers in memory, and the uniform placed form of a function's completeness
   (`CompleteAt`, `CompleteAtD`, `CompleteAtB`), its composition along a caller's calls, and its
   lift from the `Rel`-level completeness of pure functions. Ported from leanVM `3f7dc219`'s
-  `B1/Main/Restrict.lean` and `B1/Uniform.lean`.
+  `Functions/Main/Restrict.lean` and `B1/Uniform.lean`.
 -/
 
 module
@@ -14,7 +14,7 @@ public import Guest.Memory.Straight
 public import Guest.Memory.Retemp
 public import Guest.Memory.GuestFresh
 public import Guest.Memory.GuestWf
-public import Guest.B1.Common.Basic
+public import Guest.Functions.Common.Basic
 public import Guest.CoreData
 public import Guest.Memory.LowDef
 

@@ -1,9 +1,9 @@
 import os, sys
-# usage: python3 -I mk.py <t>  (t = 0..4) writes Tables/Vt/FormsT<t>.lean; `import mk; mk.gen_t5()` writes FormsT5a/T5b/T5.
+# usage: python3 -I mk.py <t>  (t = 0..4) writes Tables/VerifyTables/FormsT<t>.lean; `import mk; mk.gen_t5()` writes FormsT5a/T5b/T5.
 # First run: python3 -I dump.py ../../Guest/Data vt_ir.txt (from this directory).
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
-IMP='Guest.B1.Tables.Vt.FormsDiff\npublic import Guest.B1.Tables.Vt.PullSels\npublic import Guest.B1.Tables.Vt.Pi'
+IMP='Guest.Functions.Tables.VerifyTables.FormsDiff\npublic import Guest.Functions.Tables.VerifyTables.PullSels\npublic import Guest.Functions.Tables.VerifyTables.Pi'
 def write(mod,doc,imp,body):
     open(os.path.join(VT_LEAN, f'{mod}.lean'),'w').write(HDR%dict(mod=mod,doc=doc,imp=imp)+body+'\n'+FTR)
 if __name__=='__main__':
@@ -24,4 +24,4 @@ def gen_t5():
         bn=[f'vtB{sd}5_{bi}' for bi in range(len(ch))]
         n,txt=side_lemma(5,sd,data,ch,bn); out.append('set_option maxRecDepth 10000 in\n'+txt)
     write('FormsT5',"Table 5's forms on the three sides: the blocks' selectors times their values.",
-      'Guest.B1.Tables.Vt.FormsT5a\npublic import Guest.B1.Tables.Vt.FormsT5b','\n\n'.join(out))
+      'Guest.Functions.Tables.VerifyTables.FormsT5a\npublic import Guest.Functions.Tables.VerifyTables.FormsT5b','\n\n'.join(out))

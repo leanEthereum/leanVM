@@ -14,9 +14,9 @@ public import Guest.CoreMode.Fam.RefAll
 public import Guest.CoreMode.Fam.ResF
 public import Guest.EndExecCoreFn
 public import Guest.CoreMode.Fam.TermDefs
-public import Guest.B1.Tables.Vt.Pi
-public import Guest.B1.Tables.Vt.BcShare
-public import Guest.B1.VerifySub.NodePops
+public import Guest.Functions.Tables.VerifyTables.Pi
+public import Guest.Functions.Tables.VerifyTables.BcShare
+public import Guest.Functions.VerifySub.NodePops
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»
 import Guest.Data.ValNames.«verify_tables»

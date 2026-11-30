@@ -10,7 +10,7 @@ module
 
 public import Guest.Bridge.AlignDefs
 public import Guest.Bridge.ProgAlDefs
-public import Guest.B2C.FnIdx
+public import Guest.BytecodeLevel.FnIdx
 public import Guest.CheckSplit
 public import Guest.Bytecode
 

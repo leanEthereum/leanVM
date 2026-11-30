@@ -10,7 +10,7 @@ module
 
 public import Guest.Memory.DischargeE
 public import Guest.Bridge.ProgAlDefs
-public import Guest.B2C.KFacts
+public import Guest.BytecodeLevel.KFacts
 
 /-!
 # The guest's hint-only cells

@@ -13,7 +13,7 @@ public import Guest.CoreMode.Fam.MonoChain
 public import Guest.CoreMode.Gen.TermCallers
 public import Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
 public import Guest.CoreMode.Fam.RefAll
-public import Guest.B1.VerifySub.SoundFront
+public import Guest.Functions.VerifySub.SoundFront
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»
 import Guest.Data.ValNames.«gkr_last_layers__L»

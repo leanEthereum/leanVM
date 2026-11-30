@@ -6,7 +6,7 @@ alone.** Each `Bridge/Align/*` module imports the definitions (`Bridge.Defs`, `B
 (`Statement.Data.AdviceHints`), its pack's code and certificates (`Bundle`) and its functions' core IR (`Core`). This
 module fails to build if the definitions reach the bridge's proofs, B1's, the protocol's, the schemes' or
 the honest prover beyond its executor (`Isa.Statement.Execute`, whose `Hint` the bridge reads), as
-`B2C/CertFirewall.lean` does for the other certificates, or if what an importer of the definitions sees
+`BytecodeLevel/CertFirewall.lean` does for the other certificates, or if what an importer of the definitions sees
 reaches the guest's data, as `ViewFirewall.lean` does. -/
 
 open Lean Elab Command in
@@ -15,7 +15,7 @@ open Lean Elab Command in
   let forbidden := [`Guest.Bridge.Prefix, `Guest.Bridge.Cells, `Guest.Bridge.Track,
     `Guest.Bridge.RefTrace,
     `Guest.Bridge.RefHonest, `Guest.Bridge.TrackHonest, `Guest.Mode,
-    `Guest.B1, `Snark.Piop, `Snark.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Snark.FiatShamir, `Snark.EndToEnd,
+    `Guest.Functions, `Snark.Piop, `Snark.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Snark.FiatShamir, `Snark.EndToEnd,
     `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Guest.Logic,
     `Guest.Bytecode, `Snark.Prover, `Isa.Execute, `Guest.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
     `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write every module `scripts/b1c-vt` generates from `verify_tables`' core IR and the guest's
-constants: `Guest/B1/Tables/Vt/*` (the templates `FormsT*`, `SortT`, `SharedT`, the totals,
-the selectors, the forms' data) and their completeness twins in `Tables/VtC/`. Run from `guest`
+constants: `Guest/Functions/Tables/VerifyTables/*` (the templates `FormsT*`, `SortT`, `SharedT`, the totals,
+the selectors, the forms' data) and their completeness twins in `Tables/VerifyTablesComplete/`. Run from `guest`
 after `guest-core` (`regen-guest.sh`, step `vt`):
 
     python3 -I scripts/b1c-vt/all.py [--check]
@@ -9,7 +9,7 @@ after `guest-core` (`regen-guest.sh`, step `vt`):
 The generators run in a scratch mirror of `Tables/` (the body dumped by `dump.py` there, nothing
 left in this directory), in dependency order; `--check` writes nothing and fails naming each stale
 module. A module written whole gets a "do not edit" line in its header and is marked generated (`genfiles.mark`); three modules are partly
-written (the data definitions of `Vt/FormsData`, `Vt/FormsPad` and `Vt/EvalsT`).
+written (the data definitions of `VerifyTables/FormsData`, `VerifyTables/FormsPad` and `VerifyTables/EvalsT`).
 The generators read the body at fixed statement positions, so a change to `verify_tables` itself
 is a change to them.
 """
@@ -18,34 +18,34 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-TABLES = Path('Guest/B1/Tables')
+TABLES = Path('Guest/Functions/Tables')
 sys.path.insert(0, str(HERE.parent))
 import genfiles  # noqa: E402
 NOTE = '  Do not edit: `scripts/b1c-vt/all.py` writes it (`regen-guest.sh`, step `vt`).\n'
 
 # (generator and its arguments, the modules it writes whole, the module its stdout is)
 JOBS = [
-    (['gendiff.py'], ['Vt/FormsDiff'], None),
+    (['gendiff.py'], ['VerifyTables/FormsDiff'], None),
     (['genbterms.py'], [], None),
     (['genevals.py'], [], None),
-    (['genfdata.py'], ['VtC/FDataD'], None),
-    (['gensel.py'], ['Vt/SelBlocks'], None),
-    (['genshared.py'], ['Vt/SharedT'], None),
-    (['gensort.py'], ['Vt/SortT'], None),
-    (['gentotal.py'], ['Vt/PushPad', 'Vt/PushFw', 'Vt/PullTotal', 'Vt/CountTotal'], None),
-    (['genpull.py'], ['Vt/PullSels'], None),
-] + [(['mk.py', str(t)], [f'Vt/FormsT{t}'], None) for t in range(5)] + [
-    (['-c', 'import mk; mk.gen_t5()'], ['Vt/FormsT5a', 'Vt/FormsT5b', 'Vt/FormsT5'], None),
-    (['genair.py'], ['Vt/Air'], None),
-    (['gencsort.py'], ['VtC/SGrpT'], None),
-    (['gentwins.py'], [f'VtC/F{b}' for b in
+    (['genfdata.py'], ['VerifyTablesComplete/FDataD'], None),
+    (['gensel.py'], ['VerifyTables/SelBlocks'], None),
+    (['genshared.py'], ['VerifyTables/SharedT'], None),
+    (['gensort.py'], ['VerifyTables/SortT'], None),
+    (['gentotal.py'], ['VerifyTables/PushPad', 'VerifyTables/PushFw', 'VerifyTables/PullTotal', 'VerifyTables/CountTotal'], None),
+    (['genpull.py'], ['VerifyTables/PullSels'], None),
+] + [(['mk.py', str(t)], [f'VerifyTables/FormsT{t}'], None) for t in range(5)] + [
+    (['-c', 'import mk; mk.gen_t5()'], ['VerifyTables/FormsT5a', 'VerifyTables/FormsT5b', 'VerifyTables/FormsT5'], None),
+    (['genair.py'], ['VerifyTables/Air'], None),
+    (['gencsort.py'], ['VerifyTablesComplete/SGrpT'], None),
+    (['gentwins.py'], [f'VerifyTablesComplete/F{b}' for b in
                        ['Forms0', 'Forms1', 'Forms2', 'Forms3', 'Forms4', 'Forms5', 'Forms5a', 'Forms5b', 'Air']], None),
-    (['genbtwin.py'], [], 'VtC/BTwin'),
-    (['genaux.py'], [], 'VtC/RcReads'),
-    (['genbglue.py'], [], 'VtC/BGlueGen'),
-    (['genstores.py'], [], 'VtC/Stores'),
+    (['genbtwin.py'], [], 'VerifyTablesComplete/BTwin'),
+    (['genaux.py'], [], 'VerifyTablesComplete/RcReads'),
+    (['genbglue.py'], [], 'VerifyTablesComplete/BGlueGen'),
+    (['genstores.py'], [], 'VerifyTablesComplete/Stores'),
 ]
-PARTLY = ['Vt/FormsData', 'Vt/FormsPad', 'Vt/EvalsT']
+PARTLY = ['VerifyTables/FormsData', 'VerifyTables/FormsPad', 'VerifyTables/EvalsT']
 
 
 def noted(text):

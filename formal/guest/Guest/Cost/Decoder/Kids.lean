@@ -2,7 +2,7 @@ module
 
 public import Guest.Cost.Decoder.Da
 public import Guest.Fast.Search
-import all Guest.B1.Main.Interface
+import all Guest.Functions.Main.Interface
 import all Snark.Extraction.Fast.SortedMap
 import Guest.ValRef
 import Guest.Data.ValNames.«main»

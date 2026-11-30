@@ -9,7 +9,7 @@ module
 
 public import Guest.AcceptableChild
 public import Guest.Child.Reads
-public import Guest.B1.VerifySub.Sizes
+public import Guest.Functions.VerifySub.Sizes
 public import Snark.Verifier.Phases
 public import Snark.Verifier.Claims
 public import Guest.Facts.BytecodeShape

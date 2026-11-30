@@ -8,12 +8,12 @@
 module
 
 public import Guest.Lift.RegD
-public import Guest.B1.Fs.MessageComplete
-public import Guest.B1.Fs.SqueezePoint
-public import Guest.B1.Fs.TailRound
-public import Guest.B1.Merkle.CapLinksAll
-public import Guest.B1.Eq.FoldFinal
-public import Guest.B1.Whir.IsZero
+public import Guest.Functions.FiatShamir.MessageComplete
+public import Guest.Functions.FiatShamir.SqueezePoint
+public import Guest.Functions.FiatShamir.TailRound
+public import Guest.Functions.Merkle.CapLinksAll
+public import Guest.Functions.Eq.FoldFinal
+public import Guest.Functions.Whir.IsZero
 public import Guest.Data.NameStrings
 
 /-!
@@ -26,7 +26,7 @@ The form `CompleteRelRegD` and its lift `completeRelRegD_of_iff` are in `Lift/Re
 `verify_merkle_cap__L{D}`, `fold_final_msg__L{n}`, `is_zero`, with their meanings (B1's `*_holds`) and the
 loads a kernel check of each body bounds (`*Spec`). The grinds and the fold rounds are inline in
 `open_stacked`'s body. `decode_query_windows`, which writes its own frame run, has its own form
-(`QwDecodeAtDE`, `B1/Bits/QueryWindowsAt.lean`).
+(`QwDecodeAtDE`, `Functions/Bits/QueryWindowsAt.lean`).
 -/
 
 namespace LeanVM.Guest.B1

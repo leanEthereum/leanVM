@@ -10,7 +10,7 @@ module
 
 public import Guest.Count.Fast
 public import Guest.Count.VsOsTab
-public import Guest.B1.Place.OsSpec
+public import Guest.Functions.Place.OsSpec
 
 /-!
 # `open_stacked`'s callees' words bounds

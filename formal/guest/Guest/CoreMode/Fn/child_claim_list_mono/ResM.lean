@@ -11,7 +11,7 @@ module
 public import Guest.CoreMode.Fam.ResA
 public import Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
 public import Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
-public import Guest.B1.Digest.ChildDigest
+public import Guest.Functions.Digest.ChildDigest
 import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_digest»
 import Guest.Data.ValNames.«child_claim_list_mono»

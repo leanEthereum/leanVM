@@ -11,7 +11,7 @@ public import Guest.Budget.ClosedN
 public import Guest.Count.Deployed
 public import Guest.Statement.Corollaries
 public import Guest.AcceptableChild
-public import Guest.B1.Main.Plan
+public import Guest.Functions.Main.Plan
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts

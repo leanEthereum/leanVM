@@ -11,12 +11,12 @@ module
 
 public import Guest.CoreRef
 public import Guest.Count.StaticW
-public import Guest.B1.VerifySub.WordsB
+public import Guest.Functions.VerifySub.WordsB
 public import Guest.Count.Fn.verify_tables
 public import Guest.Count.Fn.verify_bus_gkr
 public import Guest.Count.Fn.check_opening_terminal
-public import Guest.B1.Terminal.TermWordsFs
-public import Guest.B1.Selectors.SharedWeight
+public import Guest.Functions.Terminal.TermWordsFs
+public import Guest.Functions.Selectors.SharedWeight
 public import Guest.Count.RatioV
 public import Guest.Data.NameStrings
 

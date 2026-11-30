@@ -11,10 +11,10 @@ public import Guest.CoreMode.Fn.check_opening_terminal.ResE
 public import Guest.CoreMode.Fam.MonoChain
 public import Guest.CoreMode.Fam.RefAll
 public import Guest.CoreMode.Gen.TermCallers
-public import Guest.B1.VerifySub.SoundOf
+public import Guest.Functions.VerifySub.SoundOf
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»
-public import Guest.B1.Terminal.TermFacts
+public import Guest.Functions.Terminal.TermFacts
 public import Guest.Data.NameStrings
 
 /-!

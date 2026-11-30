@@ -6,9 +6,9 @@
 
 module
 
-public import Guest.B1.Main.MainPushes
+public import Guest.Functions.Main.MainPushes
 public import Guest.EndComplete
-public import Guest.B1.Main.MainHonestBR
+public import Guest.Functions.Main.MainHonestBR
 public import Guest.Data.NameStrings
 
 /-!

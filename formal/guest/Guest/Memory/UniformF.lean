@@ -19,7 +19,7 @@ its buffers into its caller's record) reads caller's words that depend on where 
 pointer (a caller ties its record's words to the callee's buffers there). `CompleteAtD` is the
 constant case.
 
-`kidsFromIn_of_kidsGB` (`B1/KeccakGkr/FlatGB.lean`) composes such callees along a caller's calls as
+`kidsFromIn_of_kidsGB` (`Functions/KeccakGkr/FlatGB.lean`) composes such callees along a caller's calls as
 `kidsFromIn_of_kidsD` does, their frame pointers `fps` chosen before the memory, so the caller can
 build its own words (the record) from them. A `KidF` is a callee read at its frame pointer
 (`KidF.at`).

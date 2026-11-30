@@ -8,7 +8,7 @@
 module
 
 public import Guest.Memory.LiftPure
-public import Guest.B1.Sig.SphincsCompleteSpec
+public import Guest.Functions.Sig.SphincsCompleteSpec
 import Guest.ValRef
 import Guest.Data.ValNames.«sp_wots»
 

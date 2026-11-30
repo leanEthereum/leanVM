@@ -18,9 +18,9 @@ public import Guest.Count.MvCountChkK
 public import Guest.Budget.VsCount
 public import Guest.Budget.MainCount
 public import Guest.Count.Static
-public import Guest.B1.Da.DvShape
+public import Guest.Functions.Da.DvShape
 public import Guest.GuestConst
-public import Guest.B1.Main.MainGoalsClT
+public import Guest.Functions.Main.MainGoalsClT
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 import Guest.ValRef

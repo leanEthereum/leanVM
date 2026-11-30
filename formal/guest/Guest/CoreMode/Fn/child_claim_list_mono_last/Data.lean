@@ -10,7 +10,7 @@ module
 public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
 public import Guest.Renumber
-public import Guest.B1.Digest.MonoDefs
+public import Guest.Functions.Digest.MonoDefs
 import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import Guest.Data.ValNames.«child_claim_list_mono_last__L1»

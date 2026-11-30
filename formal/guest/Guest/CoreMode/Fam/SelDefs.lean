@@ -8,7 +8,7 @@
 module
 
 public import Guest.Memory.StaticSound
-public import Guest.B2C.Cells
+public import Guest.BytecodeLevel.Cells
 public import Guest.Mode.Step
 public import Guest.CoreMode.Fam.ParamRef
 public import Guest.CoreMode.Gen.FnData

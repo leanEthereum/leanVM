@@ -9,7 +9,7 @@ module
 
 public import Snark.Extraction.Fast.DiscreteLog
 public import Guest.Located.ReplayFast
-public import Guest.B1.VerifySub.Proof
+public import Guest.Functions.VerifySub.Proof
 
 /-!
 # The decoder's logarithms, computable

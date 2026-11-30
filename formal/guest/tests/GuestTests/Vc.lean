@@ -18,9 +18,9 @@ import Guest.Logic
 import Guest.Packed.NatLit
 import Guest.Packed.PTree
 import Guest.Packed.Chunks
-import Guest.B1.Merkle.CapLinks
-import Guest.B1.Sig.SpWotsRef
-import Guest.B1.Sig.SpWotsCompleteStmt
+import Guest.Functions.Merkle.CapLinks
+import Guest.Functions.Sig.SpWotsRef
+import Guest.Functions.Sig.SpWotsCompleteStmt
 import Guest.VcTactic
 import Guest.Renumber
 

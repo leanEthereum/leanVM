@@ -18,16 +18,16 @@ public import Guest.CoreMode.Fam.Kid
 public import Guest.CoreMode.Fam.LoopCtr
 public import Guest.EndExecW
 public import Guest.CoreMode.Fam.ResA
-public import Guest.B1.Digest.ClaimList
+public import Guest.Functions.Digest.ClaimList
 public import Guest.CoreMode.Fam.ResF
 public import Guest.CoreMode.Fam.ResS
-public import Guest.B1.Exact.RsEqRun
-public import Guest.B1.Exact.SharedTables
+public import Guest.Functions.Exact.RsEqRun
+public import Guest.Functions.Exact.SharedTables
 public import Guest.CoreMode.Fam.FamDefs
 public import Guest.CoreMode.Fam.ResExp
-public import Guest.B1.VerifySub.Lanes
-public import Guest.B1.KeccakGkr.VkHolds
-public import Guest.B1.Bits.Grind
+public import Guest.Functions.VerifySub.Lanes
+public import Guest.Functions.KeccakGkr.VkHolds
+public import Guest.Functions.Bits.Grind
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»
 public import Guest.Data.NameStrings

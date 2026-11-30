@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutation tests of the completeness family's checker (`Guest/B2C/Cplc/`): every mutant of a function's
+"""Mutation tests of the completeness family's checker (`Guest/BytecodeLevel/CompletenessCerts/`): every mutant of a function's
 certificate the checks accept is either declared soundness-neutral (`rule`, `TRIAGED`) or a gap in the checker.
 
 For each function, from its generated certificate (`Guest/Pack/*/Cplc.lean`, its layout, value table and arms' ends,
@@ -401,7 +401,7 @@ class Fn:
         self.sxText = sxs.pop()
         lean = lambda *p: os.path.join(ROOT, 'Guest', *p)
         self.sx = dict(zip(SX_ARGS, split_args(self.sxText[len(SX_HEAD):-1], ' ')))
-        cd = dict(zip(struct_fields(lean('B2C', 'Cplc', 'Check.lean'), 'CD'), defs('cplc')))
+        cd = dict(zip(struct_fields(lean('BytecodeLevel', 'CompletenessCerts', 'Check.lean'), 'CD'), defs('cplc')))
         L = dict(zip(struct_fields(lean('Local', 'Layout.lean'), 'Layout'), defs('layout')))
         T = dict(zip(struct_fields(lean('Local', 'Tables.lean'), 'Tables'), defs('tables')))
         trees = {**cd, **{f'L.{k}': v for k, v in L.items()}, **{f'T.{k}': v for k, v in T.items()}}

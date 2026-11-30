@@ -6,10 +6,10 @@ public import Cost.Rules
 # The extractor's exact prices
 
 The closed-form prices `snark` proves of the compiled extractor's parts (`Cost/Bounds/`,
-`Cost/AS/Bounds/`), natural-number formulas only. The statement's budget
+`Cost/AgreementSet/Bounds/`), natural-number formulas only. The statement's budget
 `leanVmKnowledgeExtractorBudget` (`Snark/Statement/CostMachine.lean`) is a short upper bound on
 them, above the agreement-set extractor's price wherever it extracts, at the stack size the proof
-announces (`asPrice_within`, `Cost/AS/End.lean`). The guest decoder's price is
+announces (`asPrice_within`, `Cost/AgreementSet/End.lean`). The guest decoder's price is
 `Guest/Cost/Prices.lean`'s; the limbs of a natural below a power of two (`limbsBelowTwoPow`)
 are `Cost/Rules.lean`'s.
 -/
@@ -18,7 +18,7 @@ are `Cost/Rules.lean`'s.
 
 The transcript's index and the committed leaves (`Cost/Bounds/Leaves.lean`), the runner's step and
 the bytecode's words; the agreement-set extractor's price is assembled from them in
-`Cost/AS/Bounds/Top.lean` and bounded by the budget in `Cost/AS/Within.lean`. -/
+`Cost/AgreementSet/Bounds/Top.lean` and bounded by the budget in `Cost/AgreementSet/Within.lean`. -/
 
 namespace LeanVM.Cost
 

@@ -688,7 +688,7 @@ def candidates(p, src, vals, cnames):
         if n in cnames: ev.setdefault(cnames[n], set()).add("quoted name")
     for g in vals:
         if len(g) > 4 and re.search(r'\b' + re.escape(g) + r'\b', code): ev.setdefault(g, set()).add("identifier")
-    for imp in re.findall(r'^(?:public\s+)?import\s+(Guest\.B1\.\S+)', src, re.M):
+    for imp in re.findall(r'^(?:public\s+)?import\s+(Guest\.Functions\.\S+)', src, re.M):
         q = imp.replace(".", "/") + ".lean"
         if os.path.exists(q):
             for g in functions(mask_comments(open(q, encoding="utf-8").read())[0], cnames):

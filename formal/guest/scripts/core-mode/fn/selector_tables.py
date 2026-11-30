@@ -13,6 +13,6 @@ CONTRACTS = {'selector_tables': sig(
     postR=[run(cell(0, [(4, 1)]), num(0), num(2 ** (w + 1)), 2 ** (3 - w), SEL_EQ_STRIDE * j + SEL_EQ_OFF[w])
            for j in range(SEL_NIBBLES) for w in range(4)])}
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

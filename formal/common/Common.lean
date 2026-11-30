@@ -1,5 +1,5 @@
 import Common.Sponge
-import Common.Indiff.Main
+import Common.Indifferentiability.Main
 import Common.Transfer
 import Common.Keccak
 import Common.Signature

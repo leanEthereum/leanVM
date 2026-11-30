@@ -41,7 +41,7 @@ for _k, (_p, _y, _) in fnrules.shapes('level_residual_sum').items():
     CONTRACTS[_k + '_loop0'] = _loop0(_p, _y)
     CONTRACTS[_k + '_loop1'] = _loop1(_p, _y)
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []
 

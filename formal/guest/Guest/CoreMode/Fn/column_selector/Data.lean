@@ -9,7 +9,7 @@ module
 public meta import Guest.CoreRef
 public import Guest.Data.NameStrings
 public import Guest.Renumber
-public import Guest.B1.Selectors.InterfaceP
+public import Guest.Functions.Selectors.InterfaceP
 
 namespace LeanVM.Guest.CoreMode.Own.column_selector
 

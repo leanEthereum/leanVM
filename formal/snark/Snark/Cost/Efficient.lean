@@ -17,7 +17,7 @@ which no execution decodes from; `some t` to `t`'s encoding), at most `14` more 
 (`runsBody_entry`: two `case`s and their five fields, four variables, the call).
 `decodeExecution_unwrap` decodes the unwrapped option, and `runsBody_of_outputWithin`
 (`Cost/Spec.lean`) reads a run off an output within a budget. The agreement-set extractor's glue
-is `Cost/AS/Glue.lean`.
+is `Cost/AgreementSet/Glue.lean`.
 -/
 
 namespace LeanVM.Cost

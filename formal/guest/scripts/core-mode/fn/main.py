@@ -44,8 +44,8 @@ def count_parts(g, OPS):
     return [
         dict(mod='VsCountData', key=2,
              head=(0, 'The instruction counts of `verify_sub`\'s and `child_claim_list_digest`\'s static callees, per opcode.',
-                   'public import Guest.Count.StaticV\npublic import Guest.B1.Common.Spec\n'
-                   'public import Guest.B1.Digest.ChildListDefs\npublic import Guest.B1.Digest.MonoDefs\n'),
+                   'public import Guest.Count.StaticV\npublic import Guest.Functions.Common.Spec\n'
+                   'public import Guest.Functions.Digest.ChildListDefs\npublic import Guest.Functions.Digest.MonoDefs\n'),
              names=['/-- The core indices of %s. -/\ndef omJ : List ℕ := %s\n'
                     % (', '.join('`%s`' % n for n in vs), lst(g.by[n] for n in vsJ)),
                     '/-- Their indices. -/\ndef omNames : List FnId := %s\n' % fnrules.fn_ids(vsJ)],
@@ -54,8 +54,8 @@ def count_parts(g, OPS):
                     '    (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
         dict(mod='MvCountData', key=2, out=out,
              head=(1, 'The instruction counts of `main`\'s `da_verify`\'s and `claim_list_digest`\'s callees, per opcode.',
-                   'public import Guest.Count.StaticV\npublic import Guest.B1.Da.VerifyDefs\n'
-                   'public import Guest.B1.Digest.ClaimList\n'),
+                   'public import Guest.Count.StaticV\npublic import Guest.Functions.Da.VerifyDefs\n'
+                   'public import Guest.Functions.Digest.ClaimList\n'),
              names=['/-- The functions whose frames the counts weigh. -/\ndef mvOmNames : List FnId := %s\n'
                     % fnrules.fn_ids(mvJ),
                     '/-- Their core indices. -/\ndef mvOmJ : List ℕ := %s\n' % lst(g.by[n] for n in mvJ)],
@@ -101,7 +101,7 @@ def _deployed(W):
     lp = [L('main_loop%d' % i) for i in range(5)]
     # `main`'s frame and buffers (`283` words), `exponent_tables`' (its table's size its own, `B1.expTabN`) and each
     # callee's frame and bound
-    base = (fs('main') + 283 + fs('exponent_tables') + fnrules.lean_def_at('B1/Bits/Tables.lean', 'expTabN')
+    base = (fs('main') + 283 + fs('exponent_tables') + fnrules.lean_def_at('Functions/Bits/Tables.lean', 'expTabN')
             + 2 * (v('clC') + fs('claim_list_digest')) + fs(lp[0]) + fs(lp[1]) + fs(lp[2]) + fs(lp[3])
             + (v('l5A0') + fs(lp[4])) + (v('agA0') + fs('aggregate_claims'))
             + SB('statement_digest') + fs('statement_digest'))
@@ -169,7 +169,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     return [
         dict(mod='DeployedC', key=2,
              head=(3, 'The claim lists\', the children\'s loop\'s and `aggregate_claims`\' words.',
-                   'public import Guest.Count.Fast\npublic import Guest.B1.Main.WordsDefs\n'),
+                   'public import Guest.Count.Fast\npublic import Guest.Functions.Main.WordsDefs\n'),
              items=['theorem l5A0_eq : l5A0 B2C.fs = %d := by\n  unfold l5A0\n'
                     '  rw [B2C.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
                     % (W.v('l5A0'), g.by[l4] + 1, fnrules.fn_ids([l4])[1:-1])]),
@@ -181,10 +181,10 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
                    'public import Guest.Count.DeployedC\n'),
              items=[body])]
 
-# its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
-    'Guest/B1/Main/**',
+    'Guest/Functions/Main/**',
     'Guest/Budget/Main.lean',
     'Guest/Budget/MainCount.lean',
     'Guest/Budget/MainExact.lean',

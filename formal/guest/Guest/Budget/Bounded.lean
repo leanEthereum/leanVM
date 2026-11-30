@@ -8,7 +8,7 @@
 
 module
 
-public import Guest.B1.Main.KidsT
+public import Guest.Functions.Main.KidsT
 public import Guest.Memory.LiftPure
 
 /-!

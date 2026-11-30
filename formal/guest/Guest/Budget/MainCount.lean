@@ -10,9 +10,9 @@ module
 public import Guest.CoreRef
 public import Guest.Budget.Main
 public import Guest.Budget.Static
-public import Guest.B1.Main.MainHonestB
-public import Guest.B1.Main.MainGoalsClT
-public import Guest.B1.Da.DvShape
+public import Guest.Functions.Main.MainHonestB
+public import Guest.Functions.Main.MainGoalsClT
+public import Guest.Functions.Da.DvShape
 import Guest.ValRef
 import Guest.Data.ValNames.«main»
 public import Guest.Data.NameStrings

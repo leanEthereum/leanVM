@@ -7,13 +7,13 @@
 module
 
 public import Guest.CoreMode.Fn.verify_keccak.ResSt
-public import Guest.B1.KeccakGkr.LayerHolds
-public import Guest.B1.KeccakGkr.VkChain
+public import Guest.Functions.KeccakGkr.LayerHolds
+public import Guest.Functions.KeccakGkr.VkChain
 import Guest.ValRef
 import Guest.Data.ValNames.«keccak_layer__L»
 import Guest.Data.ValNames.«verify_keccak»
 import Guest.StmtsAppend
-public import Guest.B1.KeccakGkr.LayerCLift1
+public import Guest.Functions.KeccakGkr.LayerCLift1
 public import Guest.Data.NameStrings
 
 /-!

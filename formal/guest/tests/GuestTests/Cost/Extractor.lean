@@ -192,7 +192,7 @@ section
   extractor's) and the entry: its size bounded by evaluating its bodies' sizes (`size_ofList_le`,
   decided by the kernel);
 * the extractor's program (`compiledKnowledgeExtractor`): `515` bodies, the entry's and the compiled
-  agreement-set extractor's, the largest index `544`, its size `25260` (`Cost/AS/ProgramSize.lean`
+  agreement-set extractor's, the largest index `544`, its size `25260` (`Cost/AgreementSet/ProgramSize.lean`
   proves it, by evaluating the program itself);
 * the axioms of `extractorOf_extractorProgram`, `extractorComputedBy compiledKnowledgeExtractor =
   transcriptExtractor`.

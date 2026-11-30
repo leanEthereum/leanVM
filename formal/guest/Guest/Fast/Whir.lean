@@ -1,11 +1,11 @@
 module
 
 public import Guest.Fast.WhirTablesCheck
-public import Guest.B1.Common.Spec
+public import Guest.Functions.Common.Spec
 public import Guest.Fast.LogG
 public import Guest.Fast.Common
 public import Guest.Fast.FunctionNames
-public import Guest.B1.VerifySub.Proof
+public import Guest.Functions.VerifySub.Proof
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»
 import Pcs.ToMathlib.List
@@ -13,7 +13,7 @@ import Pcs.ToMathlib.List
 /-!
 # `verify_sub`'s child proof reader, computable
 
-`vsPiOf rd σ V` (`B1/VerifySub/Proof.lean`) reads the child proof off `verify_sub`'s valuation,
+`vsPiOf rd σ V` (`Functions/VerifySub/Proof.lean`) reads the child proof off `verify_sub`'s valuation,
 the memory and the frame map `V : FnId → …`, through `open_stacked`'s template at the size `m`
 and rate `r` (`osCfgR m (r - 1)`: `osQCalls`, `osWordsLen`) and classical exponent searches
 (`dispatchIdx`, `rateOf`). `vsPiOfN rd σ Vn cl` reads the same words off the literal tables of

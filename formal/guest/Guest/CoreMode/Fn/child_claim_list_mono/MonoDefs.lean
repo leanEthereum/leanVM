@@ -8,7 +8,7 @@
 module
 
 public import Guest.CoreMode.Fam.LinkDefs
-public import Guest.B1.Digest.MonoDefs
+public import Guest.Functions.Digest.MonoDefs
 import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_mono»
 public import Guest.Data.NameStrings

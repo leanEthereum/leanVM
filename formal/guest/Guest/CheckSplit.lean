@@ -8,7 +8,7 @@
 module
 
 public import Guest.CheckWinC
-public import Guest.B2C.SplitPre
+public import Guest.BytecodeLevel.SplitPre
 public import Guest.CheckSound
 public import Guest.TrieFacts
 

@@ -9,8 +9,8 @@
 module
 
 public import Guest.Located.Basic
-public import Guest.B1.Main.Interface
-public import Guest.B1.Main.Frames
+public import Guest.Functions.Main.Interface
+public import Guest.Functions.Main.Frames
 
 /-!
 # The located interface
@@ -23,7 +23,7 @@ included, holding at the frame), the witness read there (`Guest/Statement/LeanVm
 deployed decoder `LeanVM.Guest.End.decode` replays the run instead (`Located/Replay.lean`).
 
 The convention B1 states its witnesses in (agreed between B1-b, B1-d, B1-f and this assembly;
-`B1.FrameMap`, `B1.UnfoldsV` in `B1/Main/Frames.lean`):
+`B1.FrameMap`, `B1.UnfoldsV` in `Functions/Main/Frames.lean`):
 
 * a **frame map** `V : FrameMap` gives, for each call `f args rets`, a valuation of `f`'s values;
 * a call relation `C` **unfolds along `V`** (`UnfoldsV rd C V`): every call of `C` is its

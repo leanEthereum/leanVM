@@ -8,9 +8,9 @@
 
 module
 
-public import Guest.Sound
+public import Guest.BytecodeLevel.Sound
 public import Guest.WalkKnownDefs
-public import Guest.B1.Opening.QueriesWalk
+public import Guest.Functions.Opening.QueriesWalk
 
 /-!
 # The walks' obligations, from the templates

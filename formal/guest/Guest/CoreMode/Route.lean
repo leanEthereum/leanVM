@@ -11,7 +11,7 @@ public import Guest.CoreMode.Core
 public import Guest.CoreMode.CoreResG
 public import Guest.CoreMode.LoopBC
 public import Guest.Bridge.ProgAlDefs
-public import Guest.B2C.Cells
+public import Guest.BytecodeLevel.Cells
 public import Guest.Bridge.JumpCellsPack
 
 /-!

@@ -10,7 +10,7 @@ import Guest.Interp
 import Guest.WalkTags
 import Guest.PackHash
 import Guest.Local.Tables
-import Guest.B2C.ShareL
+import Guest.BytecodeLevel.ShareL
 import Guest.Local.Check
 
 /-!
@@ -27,7 +27,7 @@ hash's pack.
 names; the completeness data (`Data/Plumb`, `CplArms`), lists of references to the packs' (each
 function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's sharing certificate
 (`ShareX`, in its pack's `Shared*`); and the modules the kernel decides the checks in (the packs'
-`Shared*` over each function's data (`B2CPack`), and `Checked/`, `B2C/Shared/`, which link them or
+`Shared*` over each function's data (`B2CPack`), and `Checked/`, `BytecodeLevel/Shared/`, which link them or
 check what is not in the packs); each function's layout along its core blocks (`Local.Layout`)
 and the kernel's check of it in its hash pack's `Layout.lean`; its completeness
 certificate (`B2C.Cplc.CD`: its shared tables
@@ -5434,7 +5434,7 @@ partial def okSplit (doc thm hyps P intro args : String) (leaf : ℕ → String)
     s!"have h2 : j < {n + 1} := h2\n  " ++ tree 0 nb
 
 /-- The functions per module of the links to the program (`Checked/Fn*.lean`) and of what reads them by blocks
-(`Checked/LocalPass*`, `B2C/Shared/Fn*`, `B2C/CplcFn/Fn*`): a module's imports cost more than a function's part. -/
+(`Checked/LocalPass*`, `BytecodeLevel/Shared/Fn*`, `BytecodeLevel/CplcFn/Fn*`): a module's imports cost more than a function's part. -/
 def fnBlock : ℕ := 200
 
 /-- The functions per module of the windows' static checks (`Checked/Static*.lean`): a few functions' checks take
@@ -5512,7 +5512,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let packFiles := packs.flatMap fun (dir, js) =>
     let bundle := packHeader dir "Bundle"
         s!"The code, certificates and completeness and sharing data of compiled functions {names js}." ++
-      "public import Guest.Check\npublic import Guest.B2C.Types\nmeta import Guest.DataLit\n" ++
+      "public import Guest.Check\npublic import Guest.BytecodeLevel.Types\nmeta import Guest.DataLit\n" ++
       String.join (js.flatMap fun j => I[j]!.cellMods.map fun m => s!"public import {m}\n") ++ "\n" ++
       String.join (js.map fun j =>
         let k := I[j]!.key
@@ -5554,7 +5554,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   let sigFiles := (chunksOf linkBlock ((List.range (fns.size - 1)).map (· + 1))).map fun (js, c) =>
     let n := s!"Link{c / linkBlock}"
     (n, checkedHeader n "Compiled functions as their packs have them, and their signatures as `glob` has them." ++
-      "public import Guest.CheckWinC\npublic import Guest.B2C.Defs\npublic import Guest.Bridge.Idx\n" ++
+      "public import Guest.CheckWinC\npublic import Guest.BytecodeLevel.Defs\npublic import Guest.Bridge.Idx\n" ++
       "meta import Guest.KernelLit\nimport all Guest.Data.Functions\n" ++
       String.join ((js.map fun j => [bundleMod j, sigMod j, I[j]!.coreMod]).flatten.eraseDups.map
         fun m => s!"public import {m}\n") ++
@@ -5576,8 +5576,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       "end\nend LeanVM.Guest.Checked\n")
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
     ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· < fns.size))
-  -- each function's view of the program linked to `glob` (`Check.Link`, `link{j}`, public: `B2C/CplcFn/Fn*`,
-  -- `B2C/Shared/Fn*`, `Checked/LocalPass*` read them), in modules of `fnBlock` consecutive functions
+  -- each function's view of the program linked to `glob` (`Check.Link`, `link{j}`, public: `BytecodeLevel/CplcFn/Fn*`,
+  -- `BytecodeLevel/Shared/Fn*`, `Checked/LocalPass*` read them), in modules of `fnBlock` consecutive functions
   let okFiles := blocks.zipIdx.map fun (js, b) =>
     -- what the links' statements name
     let linked := (js.flatMap fun j =>
@@ -5631,15 +5631,15 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   return (powFiles ++ [powTree] ++ sigFiles ++ okFiles).map
     (fun (n, t) => (checkedDir / (n ++ ".lean"), t)) ++ packFiles ++ sigPacks
 
-def sharedDir : System.FilePath := "Guest/B2C/Shared"
+def sharedDir : System.FilePath := "Guest/BytecodeLevel/Shared"
 
-/-- The completeness glue, each function's `CplOk` from its pack's checks (`B2C/CplcFn/Fn{b}`). -/
-def cplcFnDir : System.FilePath := "Guest/B2C/CplcFn"
+/-- The completeness glue, each function's `CplOk` from its pack's checks (`BytecodeLevel/CplcFn/Fn{b}`). -/
+def cplcFnDir : System.FilePath := "Guest/BytecodeLevel/CplcFn"
 
-/-- The index of the sharing checks, `B2C/Shared.lean`: every function's `ShareChecked` from the glue
-modules `glue` (`B2C/Shared/Fn*`, `B2CPack`). -/
+/-- The index of the sharing checks, `BytecodeLevel/Shared.lean`: every function's `ShareChecked` from the glue
+modules `glue` (`BytecodeLevel/Shared/Fn*`, `B2CPack`). -/
 def sharedIndex (n : ℕ) (glue : List String) : System.FilePath × String :=
-  (("Guest/B2C" : System.FilePath) / "Shared.lean", checkedHeader "B2C.Shared" "Every compiled function's sharing check." "Guest" ++
+  (("Guest/BytecodeLevel" : System.FilePath) / "Shared.lean", checkedHeader "BytecodeLevel.Shared" "Every compiled function's sharing check." "Guest" ++
     "public import Mathlib.Tactic.IntervalCases\n" ++ String.join (glue.map fun m => s!"public import {m}\n") ++
     "\nnamespace LeanVM.Guest.B2C.Shared\n\n@[expose] public section\n\n" ++
     okSplit "Every function but `__jump_tables` passes the sharing check." "all" "" "ShareChecked" "" ""
@@ -5714,12 +5714,12 @@ def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) :
 
 /-! ## The chained `match`es' checks
 
-`B2C.chainFn j` and `B2C.chainWin j i` (`B2C/Chain.lean`) of each function with chains, by the
-kernel, `chainedPer` windows a module (`B2C/Chained/K_<key>_{n}`, by the function's stable name), each
+`B2C.chainFn j` and `B2C.chainWin j i` (`BytecodeLevel/Chain.lean`) of each function with chains, by the
+kernel, `chainedPer` windows a module (`BytecodeLevel/Chained/K_<key>_{n}`, by the function's stable name), each
 window at the chains' targets `chainF{j}`, which the first module computes once (`kernel_lit`,
-`B2C.chainWin_of`); `B2C/Chained.lean` gives `ChainOk j` of every function, the others having no chains. -/
+`B2C.chainWin_of`); `BytecodeLevel/Chained.lean` gives `ChainOk j` of every function, the others having no chains. -/
 
-def chainedDir : System.FilePath := "Guest/B2C/Chained"
+def chainedDir : System.FilePath := "Guest/BytecodeLevel/Chained"
 
 /-- Windows per module. -/
 def chainedPer : ℕ := 6
@@ -5733,10 +5733,10 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
       ((List.range nw).drop (g * chainedPer)).take chainedPer
     for (ws, g) in groups.zipIdx do
       let m := s!"K_{key j}_{g}"
-      files := files.push (chainedDir / (m ++ ".lean"), header ("B2C.Chained." ++ m)
+      files := files.push (chainedDir / (m ++ ".lean"), header ("BytecodeLevel.Chained." ++ m)
         "The kernel's checks of the chained `match`es' targets, window by window." ++
-        "public import Guest.B2C.ChainDefs\n" ++
-        (if g == 0 then "public import Guest.KernelLit\n\n" else s!"public import Guest.B2C.Chained.K_{key j}_0\n\n") ++
+        "public import Guest.BytecodeLevel.ChainDefs\n" ++
+        (if g == 0 then "public import Guest.KernelLit\n\n" else s!"public import Guest.BytecodeLevel.Chained.K_{key j}_0\n\n") ++
         asyncOff ++
         "namespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++
         (if g == 0 then s!"/-- `{name}`: its chains. -/\ntheorem fn{j} : chainFn {j} = true := by decide +kernel\n\n" ++
@@ -5752,9 +5752,9 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
 " ++ String.join ((List.range nw).map fun w => s!"  · exact cw{j}_{w}\n") ++ "\n"
   let js := fns.map (·.1)
   let jsText := listText (js.map toString)
-  let index := header "B2C.Chained" "Every compiled function passes the chained `match`es' check." ++
-    "public import Guest.B2C.ChainDefs\npublic import Mathlib.Tactic.IntervalCases\n" ++
-    String.join (files.toList.map fun (p, _) => s!"public import Guest.B2C.Chained.{(p.fileStem.getD "")}\n") ++
+  let index := header "BytecodeLevel.Chained" "Every compiled function passes the chained `match`es' check." ++
+    "public import Guest.BytecodeLevel.ChainDefs\npublic import Mathlib.Tactic.IntervalCases\n" ++
+    String.join (files.toList.map fun (p, _) => s!"public import Guest.BytecodeLevel.Chained.{(p.fileStem.getD "")}\n") ++
     "\nnamespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++ oks ++
     s!"/-- The functions with chains are `{jsText}`, read off `Data.plumbs` in one pass (indexing it by `plumbOf`
 for each function is quadratic in the kernel). -/
@@ -5780,7 +5780,7 @@ theorem chainOk_all : ∀ j, 1 ≤ j → j < nFns → ChainOk j := fun j _ hj �
     s!"    rcases h with {" | ".intercalate (js.map fun _ => "rfl")}\n" ++
     String.join (js.map fun j => s!"    · exact ok{j}\n")) ++
     "\nend\nend LeanVM.Guest.B2C.Chained\n"
-  return files.toList ++ [(("Guest/B2C" : System.FilePath) / "Chained.lean", index)]
+  return files.toList ++ [(("Guest/BytecodeLevel" : System.FilePath) / "Chained.lean", index)]
 
 end CplK
 
@@ -5788,7 +5788,7 @@ end CplK
 
 Every function has its sharing certificate and check (`B2C.ShareL.shareCheckL`) in its pack
 (`Pack/<dir>/Shared{g}`), a large one's walk in pieces (`ShareX.Piece`), with `shareL` in its last
-module. The glue (`B2C/Shared/Fn{b}`) gives `ShareChecked j` from them by the links of
+module. The glue (`BytecodeLevel/Shared/Fn{b}`) gives `ShareChecked j` from them by the links of
 `Checked/Fn{b}` and `Checked/Link{b}`. -/
 
 namespace B2CPack
@@ -5863,7 +5863,7 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
         return t
       out := out.push (packPath dir m, packHeader dir m
           "The sharing certificates and the kernel's sharing checks of compiled functions, over their data." ++
-        "public import Guest.B2C.ShareLSeg\npublic import Guest.Data.Pows\n" ++
+        "public import Guest.BytecodeLevel.ShareLSeg\npublic import Guest.Data.Pows\n" ++
         String.join ((gjs.map fun j => I[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
         s!"public import {packMod dir "Bundle"}\n" ++
         String.join (earlier.map fun m' => s!"public import {packMod dir m'}\n") ++
@@ -5877,15 +5877,15 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
   let glue (dir fam P what : String) (home : Std.HashMap ℕ String) (proof : ℕ → String) :
       List (System.FilePath × String) × List String :=
     let fs := blocks.filterMap fun (js, b) => if js.isEmpty then none else
-      some (("Guest/B2C" : System.FilePath) / dir / s!"Fn{b}.lean",
-        s!"/-\n  Guest.B2C.{dir}.Fn{b}\n\n  Generated by `lake exe guest-cert` (guest/cli/GuestCert.lean); do not edit.\n" ++
-        s!"  {what}\n-/\n\nmodule\n\npublic import Guest.B2C.{fam}\n" ++
+      some (("Guest/BytecodeLevel" : System.FilePath) / dir / s!"Fn{b}.lean",
+        s!"/-\n  Guest.BytecodeLevel.{dir}.Fn{b}\n\n  Generated by `lake exe guest-cert` (guest/cli/GuestCert.lean); do not edit.\n" ++
+        s!"  {what}\n-/\n\nmodule\n\npublic import Guest.BytecodeLevel.{fam}\n" ++
         s!"import Guest.Checked.Fn{b}\nimport Guest.Checked.Link{b / (linkBlock / fnBlock)}\n" ++
         String.join ((js.filterMap home.get?).eraseDups.map fun m => s!"import {m}\n") ++
         s!"\nnamespace LeanVM.Guest.B2C.{dir}\n\nopen LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
         String.join (js.map fun j => s!"theorem ok{j} : {P} {j} :=\n  {proof j}\n\n") ++
         s!"end\nend LeanVM.Guest.B2C.{dir}\n")
-    (fs, fs.map fun (p, _) => s!"Guest.B2C.{dir}.{p.fileStem.getD ""}")
+    (fs, fs.map fun (p, _) => s!"Guest.BytecodeLevel.{dir}.{p.fileStem.getD ""}")
   let (sg, smods) := glue "Shared" "ShareChecked" "ShareChecked" "Compiled functions pass the sharing check, from their packs' checks."
     shareHome fun j => s!"shareChecked_of_link link{j} plumbEq{j} fsEq{j} rfl " ++
       (if j == 1 then "(fun _ ↦ rfl)" else "(fun h ↦ nomatch h)") ++ s!" Fn.«{I[j]!.key}».shareL"
@@ -5894,7 +5894,7 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
 end B2CPack
 
 
-/-! ## The completeness walk's local certificates (`B2C/Cplc/Check.lean`)
+/-! ## The completeness walk's local certificates (`BytecodeLevel/CompletenessCerts/Check.lean`)
 
 Each instruction a path runs is justified by one static fact of the statements of its block and
 its ancestors (the layout's walk records them in pre-order), named in its lane: a rule tag and two
@@ -6220,7 +6220,7 @@ partial def armEndsS (p : ℕ) : Core.Stmt → Array ℕ → Array ℕ
   | _, acc => acc
 end
 
-/-! ### The skeleton's walk, compiled (`B2C/Cplc/Skel.lean`): where it fails, and its states at the
+/-! ### The skeleton's walk, compiled (`BytecodeLevel/CompletenessCerts/Skel.lean`): where it fails, and its states at the
 top-level statements, where a large body's check is cut -/
 
 namespace Sim
@@ -7138,16 +7138,16 @@ noncomputable def certs : List Check.Cert :=
     let okHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
       s!"public import {packMod dir "Cplc"}\n" ++
       String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
-      "public import Guest.Data.Pows\npublic import Guest.B2C.Cplc.Seg\n\n" ++ asyncOff
+      "public import Guest.Data.Pows\npublic import Guest.BytecodeLevel.CompletenessCerts.Seg\n\n" ++ asyncOff
     let skHeader (m what : String) (js' : List ℕ) : String := packHeader dir m what ++
-      s!"public import {packMod dir "Cplc"}\npublic import Guest.B2C.Cplc.Skel\npublic import Guest.Data.CplArms\n" ++
+      s!"public import {packMod dir "Cplc"}\npublic import Guest.BytecodeLevel.CompletenessCerts.Skel\npublic import Guest.Data.CplArms\n" ++
       "public import Guest.Data.Pows\n" ++
       String.join ((js'.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
       String.join ((js'.flatMap fun j => infos[j]!.callees.map fun c => packMod (hashDir infos[c]!.key) "Sig").eraseDups.map
         fun m => s!"public import {m}\n") ++
       String.join ((js'.map fun j => coreAt (keys.getD j "")).eraseDups.map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff
     some <| [(packPath dir "Cplc", packHeader dir "Cplc" s!"The completeness certificates of compiled functions {lnames js} (`B2C.Cplc.CD`)." ++
-        s!"public import {packMod dir "Layout"}\npublic import Guest.B2C.Cplc.Check\nmeta import Guest.Packed.NatLit\nmeta import Guest.DataLit\n\n" ++
+        s!"public import {packMod dir "Layout"}\npublic import Guest.BytecodeLevel.CompletenessCerts.Check\nmeta import Guest.Packed.NatLit\nmeta import Guest.DataLit\n\n" ++
         dataOptions ++
         String.join (js.map fun j =>
           let (ds, tt, ct) := cplcs[j - 1]!
@@ -7177,7 +7177,7 @@ noncomputable def certs : List Check.Cert :=
             s!"/-- `{fns[j]!.name}`: its fixed cells', next frame's and callees' tables. -/\ntheorem tabs_ok : B2C.Cplc.tabsOk {sxOf j} = true := by decide +kernel\n\n")))] ++
       -- the function-wide checks that read no table but the value table, apart from the skeletons'
       [(packPath dir "CplcSkFn", packHeader dir "CplcSkFn" s!"The kernel's checks of the bodies, value tables and next frames of compiled functions {lnames js}." ++
-        s!"public import {packMod dir "Cplc"}\npublic import Guest.B2C.Cplc.Skel\n" ++
+        s!"public import {packMod dir "Cplc"}\npublic import Guest.BytecodeLevel.CompletenessCerts.Skel\n" ++
         String.join ((js.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
         String.join ((js.map fun j => coreAt (keys.getD j "")).eraseDups.map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff ++
         String.join (js.map fun j => okNs j (
@@ -7207,7 +7207,7 @@ noncomputable def certs : List Check.Cert :=
               s!"/-- `{fns[j]!.name}`: its segments against its offsets from {a}. -/\ntheorem seg_ok_{k} :\n    " ++
               s!"B2C.Cplc.segRange cplc Data.powTree fs code {(segCutsOf.getD (j - 1) []).getD k ""} = true := by decide +kernel\n\n"))).flatten
   -- each function's completeness from its pack's checks and the links (`Cplc.cplcOk_mk`), in blocks of
-  -- `fnBlock` functions as `Checked/Fn{b}` (`B2C/CplcFn/Fn{b}`), and their index (`B2C/CplcFn`)
+  -- `fnBlock` functions as `Checked/Fn{b}` (`BytecodeLevel/CplcFn/Fn{b}`), and their index (`BytecodeLevel/CplcFn`)
   let piecesOf (j : ℕ) (k : String) (count : ℕ → ℕ) : List String :=
     let js := ((List.range (n + 1)).drop 1).filter fun j' =>
       packOf packCount (keys.getD j' "") == packOf packCount (keys.getD j "") && keepC j'
@@ -7249,18 +7249,18 @@ noncomputable def certs : List Check.Cert :=
         piecesOf j "CplcSk" (fun j' => if skSmall j' then 0 else (cplcSkParts.getD (j' - 1) []).length) ++
         piecesOf j "CplcOk" (fun j' => (cplcCuts.getD (j' - 1) []).length)
     (cplcFnDir / s!"Fn{b}.lean",
-      s!"/-\n  Guest.B2C.CplcFn.Fn{b}\n\n  Generated by `lake exe guest-cert` (guest/cli/GuestCert.lean); do not edit.\n" ++
+      s!"/-\n  Guest.BytecodeLevel.CplcFn.Fn{b}\n\n  Generated by `lake exe guest-cert` (guest/cli/GuestCert.lean); do not edit.\n" ++
       "  Compiled functions are complete, from their packs' local checks and the links.\n-/\n\nmodule\n\n" ++
-      "public import Guest.B2C.CplOk\nimport Guest.B2C.Cplc.Ok\n" ++
+      "public import Guest.BytecodeLevel.CplOk\nimport Guest.BytecodeLevel.CompletenessCerts.Ok\n" ++
       s!"import Guest.Checked.Fn{b}\nimport Guest.Checked.Link{b / (linkBlock / fnBlock)}\n" ++
       String.join (mods.eraseDups.map fun m => s!"import {m}\n") ++
       "\nnamespace LeanVM.Guest.B2C.CplcFn\n\nopen LeanVM.Guest.Checked LeanVM.Guest.B2C.Cplc\n\n@[expose] public section\n\n" ++
       String.join (js.map cplcGlue) ++ "end\nend LeanVM.Guest.B2C.CplcFn\n")
-  let glueIndex := if kOnly then [] else [(("Guest/B2C" : System.FilePath) / "CplcFn.lean",
-    "/-\n  Guest.B2C.CplcFn\n\n  Generated by `lake exe guest-cert` (guest/cli/GuestCert.lean); do not edit.\n" ++
+  let glueIndex := if kOnly then [] else [(("Guest/BytecodeLevel" : System.FilePath) / "CplcFn.lean",
+    "/-\n  Guest.BytecodeLevel.CplcFn\n\n  Generated by `lake exe guest-cert` (guest/cli/GuestCert.lean); do not edit.\n" ++
       "  The compiled functions whose completeness is not the verified emitter's (`Emit/All.lean`'s `onCpl`) are\n" ++
       "  complete, from their packs' local checks.\n-/\n\nmodule\n\n" ++
-      String.join (cplcBlocks.map fun (_, b) => s!"public import Guest.B2C.CplcFn.Fn{b}\n"))]
+      String.join (cplcBlocks.map fun (_, b) => s!"public import Guest.BytecodeLevel.CplcFn.Fn{b}\n"))]
   -- the local soundness certificates, by hash pack (`Local`)
   let localFiles := ((List.range packCount).filterMap fun k =>
     let js := ((List.range (n + 1)).drop 1).filter fun j => packOf packCount (keys.getD j "") == k && keep j
@@ -7520,7 +7520,7 @@ noncomputable def certs : List Check.Cert :=
     cache)
 
 /-- A module of the checks the verified emitter replaces (the second set): a pack's `Local.lean`, `Layout.lean` and
-`Cplc*`, `Pack/Cols/`, `Checked/LocalPass*`, `Checked/Static*`, `B2C/CplcFn*`. -/
+`Cplc*`, `Pack/Cols/`, `Checked/LocalPass*`, `Checked/Static*`, `BytecodeLevel/CplcFn*`. -/
 def localFamily (p : System.FilePath) : Bool :=
   let n := p.fileName.getD ""
   n == "Local.lean" || n == "Layout.lean" || (n.startsWith "Cplc" && p.toString.startsWith packRoot.toString) ||

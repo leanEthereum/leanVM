@@ -9,7 +9,7 @@
 module
 
 public import Guest.Glob
-public import Guest.B1.Opening.QueriesT
+public import Guest.Functions.Opening.QueriesT
 public import Guest.Pow
 
 /-!

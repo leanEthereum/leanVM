@@ -4,7 +4,7 @@ import os, sys
 import re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The B1-c verify_tables modules, and verify_tables' body as `dump.py` writes it.
-VT_LEAN = os.path.join(HERE, '..', '..', 'Guest', 'B1', 'Tables', 'Vt')
+VT_LEAN = os.path.join(HERE, '..', '..', 'Guest', 'Functions', 'Tables', 'VerifyTables')
 IRF = os.environ.get('VT_IR', os.path.join(HERE, 'vt_ir.txt'))
 NAMES=[('block_selector_tab','vtBstNames'),('block_selector','vtBsNames'),('index_mle','vtImNames'),('padding_weight','vtPadNames'),('plus_one_run','plusOneRunNames')]
 def load_ir():
