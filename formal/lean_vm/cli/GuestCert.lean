@@ -27,7 +27,8 @@ function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's
 (`ShareX`, in its pack's `Shared*`); and the modules the kernel decides the checks in (the packs'
 `Shared*` over each function's data (`B2CPack`), and `Checked/`, `B2C/Shared/`, which link them or
 check what is not in the packs). Then it runs `scripts/emit/packs.py`, which writes the verified emitter's
-modules from these files. `--check` writes nothing and fails when the files differ. Run it from `lean_vm`.
+modules from these files, and last the local sharing checks of the functions whose sharing facts are not the
+emitter's (`Emit.onShare`). `--check` writes nothing and fails when the files differ. Run it from `lean_vm`.
 
 Nothing here is trusted: the checker (`Check.chkL`) validates every certificate, so a wrong
 cell here makes a check fail, never a false theorem. The cells are inferred by walking the core
@@ -3541,12 +3542,15 @@ def cplcFnDir : System.FilePath := "LeanVM/Guest/B2C/CplcFn"
 
 /-- The index of the sharing checks, `B2C/Shared.lean`: every function's `ShareChecked` from the glue
 modules `glue` (`B2C/Shared/Fn*`, `B2CPack`). -/
-def sharedIndex (n : ℕ) (glue : List String) : System.FilePath × String :=
-  (("LeanVM/Guest/B2C" : System.FilePath) / "Shared.lean", checkedHeader "B2C.Shared" "Every compiled function's sharing check." "LeanVM.Guest" ++
-    "public import Mathlib.Tactic.IntervalCases\n" ++ String.join (glue.map fun m => s!"public import {m}\n") ++
-    "\nnamespace LeanVM.Guest.B2C.Shared\n\n@[expose] public section\n\n" ++
-    okSplit "Every function but `__jump_tables` passes the sharing check." "all" "" "ShareChecked" "" ""
-      (fun k => s!"ok{k}") n ++ "\n\nend\nend LeanVM.Guest.B2C.Shared\n")
+def sharedIndex (glue : List String) : System.FilePath × String :=
+  (("LeanVM/Guest/B2C" : System.FilePath) / "Shared.lean", checkedHeader "B2C.Shared"
+    "The sharing checks of the functions whose sharing facts are not the verified emitter's (`Emit.onShare`)." "LeanVM.Guest" ++
+    String.join (glue.map fun m => s!"public import {m}\n"))
+
+/-- A module of the local sharing checks: a pack's `Shared*`, `B2C/Shared/`, `B2C/Shared.lean`. -/
+def shareFamily (p : System.FilePath) : Bool :=
+  ((p.fileName.getD "").startsWith "Shared" && p.toString.startsWith packRoot.toString) ||
+    p.toString.startsWith (sharedDir.toString ++ "/") || p.toString == sharedDir.toString ++ ".lean"
 
 namespace CplK
 
@@ -3718,6 +3722,7 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
       | none => []
       | some o => if o.pieces.isEmpty then [(j, 0, o.cost + o.statCost)]
         else (j, 0, o.statCost) :: o.pieces.zipIdx.map fun (pc, k) => (j, k + 1, pc.cost)
+    if items.isEmpty then continue
     let mut groups : Array (Array (ℕ × ℕ)) := #[#[]]
     let mut size := 0
     for (j, k, c) in items do
@@ -3776,7 +3781,7 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
         if (modsOf j).getLast? == some m then shareHome := shareHome.insert j (packMod dir m)
   -- the glue, in blocks of `fnBlock` functions as `Checked/Fn{b}`
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
-    ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· < fns.size)).zipIdx
+    ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (fun j => j < fns.size && shareOf.contains j)).zipIdx
   let glue (dir fam P what : String) (home : Std.HashMap ℕ String) (proof : ℕ → String) :
       List (System.FilePath × String) × List String :=
     let fs := blocks.filterMap fun (js, b) => if js.isEmpty then none else
@@ -3799,9 +3804,10 @@ end B2CPack
 
 
 set_option maxHeartbeats 400000 in
-/-- The files. -/
+/-- The files, and the local sharing checks' given the functions whose sharing facts are the emitter's. -/
 def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
-    (kOnly : Bool := false) : Except String (List (System.FilePath × String)) := do
+    (kOnly : Bool := false) :
+    Except String (List (System.FilePath × String) × (List ℕ → List (System.FilePath × String))) := do
   let fns := Data.functions.toArray
   let T := tables Data.functions
   let semMap := semTab P
@@ -3931,15 +3937,17 @@ noncomputable def certs : List Check.Cert :=
   let kFiles := (([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index)]).map fun (n, t) => (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked
-  if kOnly then return kFiles
+  if kOnly then return (kFiles, fun _ => [])
   let armsText ← CplK.armsFile P armRows.toList
-  let (packed, shareGlue) := B2CPack.files infos packs shares frames[1]!
+  -- the local sharing checks, of the functions whose sharing facts are not the emitter's (`onShare`)
+  let sharedOf (onShare : List ℕ) : List (System.FilePath × String) :=
+    let (packed, shareGlue) := B2CPack.files infos packs (shares.filter fun (j, _) => !onShare.contains j) frames[1]!
+    sharedIndex shareGlue :: packed
   return ((([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index), ("Plumb", plumbIndex)]).map fun (n, t) =>
     (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked ++
-    [sharedIndex P.length shareGlue] ++
-    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed)
+    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key), sharedOf)
 
 /-! ## Packs by groups
 
@@ -4150,44 +4158,56 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"{armedKeys} not all in {dataDir / "NameStrings.lean"}"
     return 1
   -- The files, written or checked (`--check`)
-  let (fs : List (System.FilePath × String)) ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly with
+  let (fs, sharedOf) ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly with
     | .ok r => pure r
     | .error e => do IO.eprintln s!"certificate failed: {e}"; return 1
-  let fs ← match mergePacks fs with
-    | .ok fs => pure fs
-    | .error e => do IO.eprintln s!"merging packs failed: {e}"; return 1
-  let fs := fs.map fun (p, t) => (p, LeanVM.Generated.mark t)
   unless check do
     IO.FS.createDirAll checkedDir
     IO.FS.createDirAll sharedDir
     IO.FS.createDirAll CplK.chainedDir
-  let paths := fs.map (·.1)
-  let stale := (← existing).filter fun p => !paths.contains p &&
-    (!kOnly || p.toString.startsWith checkedDir.toString || p.toString.startsWith fnRoot.toString ||
-      ((p.fileName.getD "").startsWith "Cert"))
-  let mut bad := false
-  for (path, text) in fs do
-    if check then
-      let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-      if old != text then
-        IO.eprintln s!"{path} is stale"
-        bad := true
-    else
-      if let some d := path.parent then IO.FS.createDirAll d
-      IO.FS.writeFile path text
-  for path in stale do
-    if check then
-      IO.eprintln s!"{path} is not generated"
-      bad := true
-    else
-      IO.FS.removeFile path
-  if bad then
-    IO.eprintln "regenerate with `lake exe guest-cert`"
+  -- files `fs`, packs merged, written or checked; the generated files on disk that `owns` and `fs` lacks removed
+  let write (fs : List (System.FilePath × String)) (owns : System.FilePath → Bool) : IO Bool := do
+    let fs ← match mergePacks fs with
+      | .ok fs => pure fs
+      | .error e => do IO.eprintln s!"merging packs failed: {e}"; return false
+    let fs := fs.map fun (p, t) => (p, LeanVM.Generated.mark t)
+    let paths := fs.map (·.1)
+    let stale := (← existing).filter fun p => owns p && !paths.contains p
+    let mut ok := true
+    for (path, text) in fs do
+      if check then
+        let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
+        if old != text then
+          IO.eprintln s!"{path} is stale"
+          ok := false
+      else
+        if let some d := path.parent then IO.FS.createDirAll d
+        IO.FS.writeFile path text
+    for path in stale do
+      if check then
+        IO.eprintln s!"{path} is not generated"
+        ok := false
+      else
+        IO.FS.removeFile path
+    unless ok do IO.eprintln "regenerate with `lake exe guest-cert`"
+    unless check do IO.println s!"{fs.length} files"
+    return ok
+  unless ← write fs fun p => !shareFamily p &&
+      (!kOnly || p.toString.startsWith checkedDir.toString || p.toString.startsWith fnRoot.toString ||
+        ((p.fileName.getD "").startsWith "Cert")) do
     return 1
   unless check do
-    IO.println s!"{P.length} certificates in {fs.length} files"
+    IO.println s!"{P.length} certificates"
   if kOnly then return 0
   if let some f := firstDone then IO.FS.writeFile f ""
   -- the verified emitter's modules, from the files just written (`scripts/emit/packs.py`)
-  (← IO.Process.spawn { cmd := "python3", args := #["-I", "scripts/emit/packs.py"] ++
+  let packs ← (← IO.Process.spawn { cmd := "python3", args := #["-I", "scripts/emit/packs.py"] ++
     (if check then #["--check"] else #[]) }).wait
+  if packs != 0 then return packs
+  -- the local sharing checks, of the functions whose sharing facts the emitter's modules do not give
+  let all ← IO.FS.readFile ("LeanVM/Guest/Emit/All.lean" : System.FilePath)
+  let pre := "def onShare : List ℕ := ["
+  let some l := (all.splitOn "\n").find? (·.startsWith pre)
+    | do IO.eprintln "no `onShare` in LeanVM/Guest/Emit/All.lean"; return 1
+  let onShare := ((l.drop pre.length).takeWhile (· != ']')).toString.splitOn "," |>.filterMap (·.trimAscii.toString.toNat?)
+  return if ← write (sharedOf onShare) shareFamily then 0 else 1

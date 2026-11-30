@@ -740,21 +740,6 @@ theorem locsW_spec {T : Tabs} {cells : List (List ℕ)} (h : locsW T cells = tru
 noncomputable def freeOk (T : Tabs) (cs : List ℕ) : Bool :=
   allR (fun c ↦ Nat.ble 2 c && Nat.beq (T.oLane c) 0) cs
 
-/-- The cells apart: the fixed cells, the temporaries' and runs', the call sites' and the table
-targets', each once; the values' cells are kept apart from the call sites' and the table targets'
-by `freeOk`. -/
-noncomputable def apartOkL (C : Cert) (P : Plumb) (main : Bool) (mc : ℕ) : Bool :=
-  natSeq (Nat.lor (tmpCells P) (bitsOf (P.runs.map Prod.snd))) fun tr ↦
-  natSeq (bitsOf (P.stat.map Prod.fst)) fun st ↦
-  natSeq (Nat.lor tr st) fun trs ↦
-  natSeq (bitsOf (siteCells P)) fun sc ↦
-  natSeq (bitsOf (P.arms.map fun a ↦ a.2.1)) fun ac ↦
-  apart st (tmpCells P) && apart sc trs && apart ac (Nat.lor trs sc) &&
-    bitsNodup (P.stat.map Prod.fst) 0 && bitsNodup (siteCells P) 0 &&
-    bitsNodup (P.arms.map fun a ↦ a.2.1) 0 &&
-    C.facts.env.all (fun p ↦ P.stat.any fun q ↦ Nat.beq q.1 p.1 && q.2 == .fpg 0) &&
-    (bif main then Nat.blt (Nat.lor trs (Nat.lor sc ac)) (2 ^ mc) else true)
-
 /-- `nextCells` over the table's cells (`vCell`), the values numbered below `T.nv`: equal to it
 when the table's cells are the certificate's (`ShareLStatic`'s `nextCellsT_eq`), without reading
 the certificate's cells. -/

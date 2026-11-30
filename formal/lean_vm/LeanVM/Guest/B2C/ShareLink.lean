@@ -32,7 +32,7 @@ theorem apart_of_static {j : ℕ} {cf : Core.Fn} {fs : ℕ} {main : Bool} {mc : 
     (hm : Nat.beq j 1 = main) (hmc : main = true → Data.mainCells = mc)
     (hS : ShareL.StaticD cf (certOf j) (plumbOf j) fs main mc) : Apart j := by
   have h := hS.apartL
-  unfold ShareL.apartOkL at h
+  unfold apartOkL at h
   simp only [natSeq_eq, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨ha, hb⟩, hc⟩, h4⟩, h5⟩, h6⟩, h8⟩, h7⟩ := h
   have tc : ∀ p ∈ (plumbOf j).tmps, (tmpCells (plumbOf j)).testBit p.2 = true := fun p hp ↦

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Config
 public import LeanVM.Parameters.Whir
+import LeanVM.Guest.Pow
 
 /-!
 # The subspace roots, certified
@@ -160,15 +161,46 @@ theorem layerK_zero : layerK 0 = (List.range 26).map fun i ↦ K.ofBits (2 ^ (i 
 
 theorem rootK_length : rootK.length = 26 := by decide +kernel
 
+/-! The checks on words, the products by `Pow.mulN`. -/
+
+private theorem getD_ofBits (l : List ℕ) (i : ℕ) : (l.map K.ofBits).getD i 0 = K.ofBits (l.getD i 0) := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD]
+  cases l[i]? <;> rfl
+
+/-- `invOk` on words. -/
+private def invOkN (t : ℕ) : Bool := Nat.beq (Pow.mulN (invsLit.getD t 0) (rootsLit.getD t 0)) 1
+
+private theorem invOk_of_N {t : ℕ} (h : invOkN t = true) : invOk t = true := by
+  rw [invOk, invK, rootK, getD_ofBits, getD_ofBits, ← Pow.ofBits_mulN, Nat.eq_of_beq_eq_true h]
+  rfl
+
+/-- `stepOk` on words. -/
+private def stepOkN (k : ℕ) : Bool :=
+  (layersLit.getD k []).map (fun v ↦ Pow.mulN v v ^^^ Pow.mulN (if k = 0 then 1 else rootsLit.getD (k - 1) 0) v) ==
+    rootsLit.getD k 0 :: layersLit.getD (k + 1) []
+
+private theorem stepOk_of_N {k : ℕ} (h : stepOkN k = true) : stepOk k = true := by
+  have hl : lastOf k = K.ofBits (if k = 0 then 1 else rootsLit.getD (k - 1) 0) := by
+    unfold lastOf rootK
+    split
+    · exact K.ofBits_one.symm
+    · exact getD_ofBits _ _
+  rw [stepOkN, beq_iff_eq] at h
+  rw [stepOk, beq_iff_eq, layerK, layerK, rootK, getD_ofBits, hl, ← List.map_cons, ← h, List.map_map,
+    List.map_map]
+  congr 1
+  funext v
+  simp [K.ofBits_xor, Pow.ofBits_mulN]
+
 /-- Each inverse times its root is one (a kernel check per root). -/
 theorem inv_all : ∀ t < 26, invOk t = true := by
   intro t ht
-  interval_cases t <;> decide +kernel
+  interval_cases t <;> exact invOk_of_N (by decide +kernel)
 
 /-- Each layer's step (a kernel check per layer). -/
 theorem step_all : ∀ k < 26, stepOk k = true := by
   intro k hk
-  interval_cases k <;> decide +kernel
+  interval_cases k <;> exact stepOk_of_N (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Whir

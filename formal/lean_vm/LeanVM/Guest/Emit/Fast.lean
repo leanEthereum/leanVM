@@ -7,16 +7,17 @@
 module
 
 public import LeanVM.Guest.Emit.WinC
+public import LeanVM.Guest.Emit.ShareK
 meta import LeanVM.Guest.KernelCopy
 
 /-!
 # The emitter's checks, for the kernel
 
-The packs decide the emitter's checks (`emitOkK2CL`, `emitOkK2L`, a window's walk `walkP`, or `walkPH` with the
-completeness hooks `CplK.hooks`) by the kernel's evaluation. `kernel_copy` copies every definition of the emitter
-they reach without the kernel's detours (matchers, `cond`, `&&`, projection functions, structure updates; see
-`LeanVM.Guest.KernelCopy`), and states each check's copy equal to it (`emitOkK2CL.kc_eq`, …), which the kernel
-checks: a pack rewrites its check to the copy and decides that.
+The packs decide the emitter's checks (`emitOkK2CL`, `emitOkK2CLS` with sharing's, `emitOkK2L`, a window's walk
+`walkP`, or `walkPH` with the completeness hooks `CplK.hooks`) by the kernel's evaluation. `kernel_copy` copies
+every definition of the emitter they reach without the kernel's detours (matchers, `cond`, `&&`, projection
+functions, structure updates; see `LeanVM.Guest.KernelCopy`), and states each check's copy equal to it
+(`emitOkK2CL.kc_eq`, …), which the kernel checks: a pack rewrites its check to the copy and decides that.
 
 Two passes over the body, `B2C.lastOkC` and `CplK.selsL` (in `CplK.qOf`), are replaced by their forms on the
 recursor (`lastOkCK`, `selsLK`): the copies that reach them are equal to their originals by these equations
@@ -150,7 +151,7 @@ theorem selsLK_eq : @selsLK = @CplK.selsL := funext fun b ↦ funext (selsLK_eq'
 
 end
 
-kernel_copy emitOkK2CL emitOkK2L walkP walkPH CplK.hooks within LeanVM.Guest.Emit LeanVM.Guest.Check.setF
+kernel_copy emitOkK2CL emitOkK2CLS emitOkK2L walkP walkPH CplK.hooks within LeanVM.Guest.Emit LeanVM.Guest.Check.setF
   keep LocT.locOk
   unfold List.isEmpty Option.getD Exec.Trie.seq
   matches_kept sIte sIteH sMatch sMatchH sCall sCallIf sDispatch sRet pop plumb1 matchHead aCons aConsH semCallOk
