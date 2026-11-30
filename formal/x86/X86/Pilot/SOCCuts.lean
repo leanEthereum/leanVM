@@ -40,10 +40,10 @@ def sumOf (m : MachineData) (z : List V) : V := (eqSumsV z [stackOf m]).headD 0
 section
 variable [XHost] [AllocModel]
 
-/-- A vector of `16`-byte elements at `v`, its block fresh since the entry. -/
+/-- A vector of `16`-byte elements at `v`, its block new since the entry. -/
 structure NewV (m : MachineData) (d : DataMem) (v : BitVec 64) : Prop where
   vec : VecAt d v 16
-  fresh : Fresh m.dmem d (ptrAt d v) (blkAt d v 16)
+  fresh : FreshO m d (ptrAt d v) (blkAt d v 16)
 
 /-- **What every cut after `commit_words` keeps**: the caller's words and what is still data memory, what is
 written, the registry's entries of the entry's data, the image, the registers of the arguments, the stack's pointer at
@@ -137,6 +137,7 @@ structure A60 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   run : RunZ m (vecE st.data.dmem (at' (B m) 40)) (psOf st.data.dmem (psA m))
   ln : lenAt st.data.dmem (strV m) = lenAt m.dmem (strV m) + 3
   ptS : ∀ q, VBlk m st.data.dmem 40 q → ¬SBlk m st.data.dmem q
+  n0 : (psOf st.data.dmem (psA m)).t.n = 0
 
 /-- **Cut 70**, back from `eq_sums`: the sums at frame 64 (R13), their block apart from the stream's, the point's and
 the `ProverData`'s. -/
@@ -152,6 +153,7 @@ structure A70 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   run : RunZ m (vecE st.data.dmem (at' (B m) 40)) (psOf st.data.dmem (psA m))
   ln : lenAt st.data.dmem (strV m) = lenAt m.dmem (strV m) + 3
   ptS : ∀ q, VBlk m st.data.dmem 40 q → ¬SBlk m st.data.dmem q
+  n0 : (psOf st.data.dmem (psA m)).t.n = 0
   sm : NewV m st.data.dmem (at' (B m) 64)
   smV : vecE st.data.dmem (at' (B m) 64) = eqSumsV (vecE st.data.dmem (at' (B m) 40)) [stackOf m]
   smS : ∀ q, VBlk m st.data.dmem 64 q → ¬SBlk m st.data.dmem q
@@ -168,6 +170,7 @@ structure A77 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pt : NewV m st.data.dmem (at' (B m) 40)
   ptN : lenAt st.data.dmem (at' (B m) 40) = lnOf m
   sm : NewV m st.data.dmem (at' (B m) 64)
+  smN : lenAt st.data.dmem (at' (B m) 64) = 1
   smS : ∀ q, VBlk m st.data.dmem 64 q → ¬SBlk m st.data.dmem q
   smP : ∀ q, VBlk m st.data.dmem 64 q → ¬VBlk m st.data.dmem 40 q
   smD : ∀ q, VBlk m st.data.dmem 64 q → ¬PDB (argsOf m) st.data.dmem (at' (B m) 96) q

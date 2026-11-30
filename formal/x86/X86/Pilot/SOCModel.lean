@@ -98,6 +98,12 @@ def PDB (a : WhirCommit.Args) (d : DataMem) (o q : BitVec 64) : Prop :=
   InRange (word d (at' o 8)) (8 * a.cwCap) q ∨ InRange (word d (at' o 32)) (24 * (word d (at' o 24)).toNat) q ∨
     ∃ k ≤ a.ld, InRange (word d (at' (word d (at' o 32)) (24 * k + 8))) (32 * 2 ^ (a.ld - k)) q
 
+/-- **A block new since the entry**: its bytes not data memory at the entry or in the stream's block there (which a
+push may have freed), data memory at `d`, not wrapping, apart from the registry. -/
+def FreshO (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop :=
+  NoWrap p n ∧ (∀ i < n, m.dmem.get? (p + BitVec.ofNat 64 i) = none ∨ PsBlk m (p + BitVec.ofNat 64 i)) ∧
+    Mapped d p n ∧ Apart p n base size
+
 /-! ## The contract -/
 
 /-- The stack the body and its callees use: `K` bytes below the frame, the frame, the return address. -/
@@ -190,15 +196,15 @@ def Wr (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **The postcondition**: the transcript after the call is `commitM`'s run from the one before, its result the OOD
 point at 64; the prover state's vectors well formed; the `ProverData` at 0 (`PDAt`); the point a vector of `log_n`
-elements in a fresh block; the offset 0, `log_n`, `log_inv_rate`; the registry's entries of the entry's data bytes
-outside the stream's block kept; every byte outside `Wr` as it was; the callee-saved registers, DF and every data byte
-outside the stream's old block kept. -/
+elements in a block new since the entry (`FreshO`); the offset 0, `log_n`, `log_inv_rate`; the registry's entries of
+the entry's data bytes outside the stream's block kept; every byte outside `Wr` as it was; the callee-saved
+registers, DF and every data byte outside the stream's old block kept. -/
 def Post (K : Nat) (m m' : MachineData) : Prop :=
   Runs (commitM (rootOf (argsOf m)) (lnOf m) (stackOf m)) (psOf m.dmem (psA m)) (vecE m'.dmem (at' (outP m) 64))
       (psOf m'.dmem (psA m)) ∧
     PSOk m'.dmem (psA m) ∧ PDAt (argsOf m) m.dmem m'.dmem (outP m) ∧
     VecAt m'.dmem (at' (outP m) 64) 16 ∧ lenAt m'.dmem (at' (outP m) 64) = lnOf m ∧
-    Fresh m.dmem m'.dmem (ptrAt m'.dmem (at' (outP m) 64)) (blkAt m'.dmem (at' (outP m) 64) 16) ∧
+    FreshO m m'.dmem (ptrAt m'.dmem (at' (outP m) 64)) (blkAt m'.dmem (at' (outP m) 64) 16) ∧
     word m'.dmem (at' (outP m) 88) = 0 ∧ word m'.dmem (at' (outP m) 96) = reg m .r8 ∧
     word m'.dmem (at' (outP m) 104) = reg m .r9 ∧
     (∀ q, (m.dmem.get? q).isSome → ¬PsBlk m q → live m'.dmem q = live m.dmem q) ∧
