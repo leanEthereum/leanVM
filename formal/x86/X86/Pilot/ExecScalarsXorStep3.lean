@@ -27,8 +27,8 @@ variable [AllocModel] [XHost]
 
 theorem x3 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hput : PutSpec) {m : MachineData}
     {s : StW S.G} {st : MachineState} {ca cb cc : Nat} {m2 mw : MemW} {va vb : W2}
-    (hX : XB GR k m s ca cb cc m2 va vb st) (hpt : m2.putS cc (xorW va vb) = .ok mw) :
-    Eventually stepX (XC GR k m s ca cb cc mw) st := by
+    (hX : XB GR k m s ca cb cc 0 m2 va vb st) (hpt : m2.putS cc (xorW va vb) = .ok mw) :
+    Eventually stepX (XC GR k m s ca cb cc 0 mw) st := by
   have bd := hX.bd
   have hs := bd.stk
   have hc' : cc < 268435456 := hX.kp.c28

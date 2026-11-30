@@ -7,8 +7,9 @@ public import X86.Pilot.ExecScalarsCuts
 # `cpu::execute::execute_scalars`: the jump table from the loaded image
 
 `.LJTI171_0`'s six words are the arms' labels and its 48 bytes data memory, from `ImageLoaded` (`jt_words`,
-`jt_map`); `jtOk_of` gives `JtOk` with the facts the image does not fix (the table not wrapping, apart from the stack
-window, the registry and the program's bytes) taken from the caller.
+`jt_map`); `field::mul`'s table is `G_SPILL` (`ImageFacts.fieldMul_table`). `jtOk_of` gives `JtOk` with the facts the
+image does not fix (the tables not wrapping, apart from the stack window, the registry and the program's bytes, the
+alignment) taken from the caller.
 -/
 
 namespace X86.Pilot.ExecScalarsJt
@@ -51,10 +52,12 @@ theorem jt_map (h : ImageLoaded m) : Mapped m.dmem jtT 48 := by
   simpa [jtT] using this
 
 variable [AllocModel] in
-/-- **`JtOk` from the image**, the table's placement facts given. -/
+/-- **`JtOk` from the image**, the tables' placement facts given. -/
 theorem jtOk_of (h : ImageLoaded m) (nw : NoWrap jtT 48) (w : Apart jtT 48 (Wn m) nWn) (g : Apart jtT 48 base size)
-    (hdr : Apart jtT 48 (progP m) 24) (recs : ∀ pc < (ctx m).nops, Apart jtT 48 (opA m pc) 40) : JtOk m :=
-  ⟨jt_words h, jt_map h, nw, w, g, hdr, recs⟩
+    (hdr : Apart jtT 48 (progP m) 24) (recs : ∀ pc < (ctx m).nops, Apart jtT 48 (opA m pc) 40)
+    (mnw : NoWrap mulT 16) (mal : mulT.toNat % 16 = 0) (mw : Apart mulT 16 (Wn m) nWn) (mg : Apart mulT 16 base size) :
+    JtOk m :=
+  ⟨jt_words h, jt_map h, nw, w, g, hdr, recs, (fieldMul_table h).1, mnw, mal, mw, mg, (fieldMul_table h).2⟩
 
 end
 

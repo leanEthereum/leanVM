@@ -140,8 +140,15 @@ def armLab : Nat → Label
   | 0 => ".LExecute_execute_scalars_49" | 1 => ".LExecute_execute_scalars_49" | 2 => ".LExecute_execute_scalars_71"
   | 3 => ".LExecute_execute_scalars_60" | 4 => ".LExecute_execute_scalars_96" | _ => ".LExecute_execute_scalars_74"
 
-/-- The jump table: its six words the arms, data memory at the entry outside the window and the registry, apart from
-the program's bytes the fetch reads. -/
+/-- `field::mul`'s table `G_SPILL` (`FieldMul.tableAddr`). -/
+def mulT : BitVec 64 := (Labels.label ".LCPI301_0").toBitVec
+
+/-- `G_SPILL`'s value, `G1` then `G0`. -/
+def gSpillW : BitVec 128 := BitVec.ofNat 64 14112292170975327407 ++ BitVec.ofNat 64 7815787534036572928
+
+/-- The read-only data the loop reads: the jump table, its six words the arms, data memory at the entry outside the
+window and the registry, apart from the program's bytes the fetch reads; `field::mul`'s table, `G_SPILL`, data memory
+at the entry outside the window and the registry, 16-byte aligned. -/
 structure JtOk (m : MachineData) : Prop where
   jt : ∀ t < 6, word m.dmem (jtT + BitVec.ofNat 64 (8 * t)) = (Labels.label (armLab t)).toBitVec
   map : Mapped m.dmem jtT 48
@@ -150,6 +157,12 @@ structure JtOk (m : MachineData) : Prop where
   g : Apart jtT 48 base size
   hdr : Apart jtT 48 (progP m) 24
   recs : ∀ pc < (ctx m).nops, Apart jtT 48 (opA m pc) 40
+  mul : Mapped m.dmem mulT 16
+  mulNw : NoWrap mulT 16
+  mulAl : mulT.toNat % 16 = 0
+  mulW : Apart mulT 16 (Wn m) nWn
+  mulG : Apart mulT 16 base size
+  mulB : word128 m.dmem mulT = gSpillW
 
 /-- **The loop head** (261) at state `s`, which does not halt. -/
 structure Head (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
@@ -219,6 +232,7 @@ structure ArmAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : 
   dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) (trCounted s)
   ok : OkW s
   r10 : low .W8 (reg st.data .r10) = low .W8 (BitVec.ofNat 64 (wordN m.dmem (opA m s.pc) 1).toNat)
+  jt : JtOk m
 
 /-- Table `t`'s access counts a row: `SET` one, `KECCAK` 26, the others three. -/
 def rowW (t : Nat) : Nat := if t = 2 then 1 else if t = 5 then 26 else 3

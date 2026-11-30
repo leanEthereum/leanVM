@@ -82,6 +82,21 @@ theorem wX5_f0 : (wX5.S0.reg .rsp == some (.ptr 0 8) && wX5.S0.regions == [1752]
 
 theorem wX5_f1 : writesWithin wX5.S0 [] = true := by decide +kernel
 
+/-- The back-solve (355): the cells at frame words 16 and 8 and in R12, the bytecode read at 48, the tag in R15. -/
+theorem wX1_f4 : (wX1.S4.reg .rsp == some (.ptr 0 8) && wX1.S4.regions == [1752] &&
+    writesWithin wX1.S4 [(0, 16, 32), (0, 56, 64)] && loadSym wX1.S4.mem 0 56 8 == .reg .r11 &&
+    loadSym wX1.S4.mem 0 24 8 == cA && loadSym wX1.S4.mem 0 16 8 == cC &&
+    wX1.S4.reg .r12 == some cB && wX1.S4.reg .r15 == some (.un .trunc .W32 (.reg .r10)) &&
+    ([Reg64.r14].all fun q => wX1.S4.reg q == some (.reg q))) = true := by
+  decide +kernel
+
+/-- The product's operands (435): the second cell at frame word 416, the second word's high half in RCX. -/
+theorem wX3_f1 : (wX3.S1.reg .rsp == some (.ptr 0 8) && wX3.S1.regions == [1752] &&
+    writesWithin wX3.S1 [(0, 424, 432)] && loadSym wX3.S1.mem 0 424 8 == .reg .r12 &&
+    wX3.S1.reg .rcx == some (.reg .rdx) &&
+    ([Reg64.rax, .rbp, .r12, .r13, .r14, .r15].all fun q => wX3.S1.reg q == some (.reg q))) = true := by
+  decide +kernel
+
 end
 
 end X86.Pilot.ExecScalarsXor

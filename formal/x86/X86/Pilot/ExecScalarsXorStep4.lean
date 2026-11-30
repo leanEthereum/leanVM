@@ -30,8 +30,8 @@ theorem u32s_three (d : DataMem) (F : BitVec 64) (o : Nat) :
 variable [AllocModel] [XHost]
 
 theorem x4 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hbump : BumpSpec) {m : MachineData}
-    {s : StW S.G} {st : MachineState} {ca cb cc : Nat} {mw : MemW} (hX : XC GR k m s ca cb cc mw st) :
-    Eventually stepX (XD GR k m s ca cb cc mw) st := by
+    {s : StW S.G} {st : MachineState} {ca cb cc t : Nat} {mw : MemW} (hX : XC GR k m s ca cb cc t mw st)
+    (ht : t ≤ 1) : Eventually stepX (XD GR k m s ca cb cc t mw) st := by
   have bd := hX.bd
   have hs := bd.stk
   have kp := hX.kp
@@ -143,10 +143,6 @@ theorem x4 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hbump : BumpS
       rcases h with h | h
       · exact winM_fr hs h0 hi h
       · exact fr_apart hs h0 (by decide) h3 hi h)
-  have h15 : CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (st.data.regs.get64 .r15) (st.data.regs.get64 .r15))
-      (BitVec.ofNat 64 0) = true := by
-    rw [tst8 _ _ hX.r15]
-    rfl
   refine ⟨hpc2, b2, d2, ⟨?_, ?_, ?_, ⟨?_, ?_⟩, kp.ok, kp.a28, kp.b28, kp.c28, kp.pc1⟩, ?_, hu⟩
   · rw [reg, hcs .r14 rfl, hkp .r14 (by simp)]
     exact kp.r14
@@ -160,9 +156,9 @@ theorem x4 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hbump : BumpS
   · rw [reg, hcs .rbx rfl, reg_of hm1 g11]
     show BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if !(CmpOp.apply .eq .W8 (BinOp.apply .and .W8
       (st.data.regs.get64 .r15) (st.data.regs.get64 .r15)) (BitVec.ofNat 64 0)) then BitVec.ofNat 64 1
-      else BitVec.ofNat 64 0) = 0
-    rw [h15]
-    rfl
+      else BitVec.ofNat 64 0) = BitVec.ofNat 64 t
+    rw [tst8 _ _ hX.r15]
+    rcases (by omega : t = 0 ∨ t = 1) with rfl | rfl <;> rfl
 
 end
 

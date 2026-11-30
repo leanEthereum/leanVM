@@ -7,10 +7,8 @@ public import X86.Pilot.ExecScalarsXorStep4
 /-!
 # `cpu::execute::execute_scalars`: the `XOR` arm
 
-`x5`: from `bump_access_counts`' return to the row (869). `xorOk`: the arm from the four call steps, given
-`BodyFit` (every cut's reads vector within `Mem::read`'s growth bound, `ReadPre`'s third part). `BodyFit` is not yet
-derivable: `ReadPost` and the `MemEff` of `put` and `bump_access_counts` say nothing of the reads vector's capacity,
-so no invariant on it survives a call (see the notes).
+`x5`: from `bump_access_counts`' return to the row (869). `xorOk`: the arm from the four call steps; each read's
+growth bound (`ReadPre`'s third part) from the model's bound on the reads (`ufit_of`).
 -/
 
 namespace X86.Pilot.ExecScalarsXorOk
@@ -28,8 +26,8 @@ open X86.Code.F.Execute_execute_scalars
 variable [AllocModel] [XHost]
 
 theorem x5 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : MachineData} {s : StW S.G}
-    {st : MachineState} {ca cb cc : Nat} {mw : MemW} (hX : XD GR k m s ca cb cc mw st) :
-    Eventually stepX (RowAt GR k m s (0, (MemW.bump [ca, cb, cc] mw).1, (MemW.bump [ca, cb, cc] mw).2, s.g,
+    {st : MachineState} {ca cb cc t : Nat} {mw : MemW} (hX : XD GR k m s ca cb cc t mw st) (ht : t ≤ 1) :
+    Eventually stepX (RowAt GR k m s (t, (MemW.bump [ca, cb, cc] mw).1, (MemW.bump [ca, cb, cc] mw).2, s.g,
       s.pc + 1, s.fp)) st := by
   have bd := hX.bd
   have hs := bd.stk
@@ -55,7 +53,7 @@ theorem x5 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : MachineDa
   have hr := hX.row
   rw [u32s_three] at hr
   refine .done _ ⟨hpc1, b1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_⟩, d1, kp.ok, ⟨kp.pc1, hfp⟩, kp.ok.fpc,
-    by show 0 < 6; decide, by rw [hlen]; rfl⟩
+    by show t < 6; omega, by rw [hlen]; rcases (by omega : t = 0 ∨ t = 1) with rfl | rfl <;> rfl⟩
   · rw [reg, hkp .rbx (by simp)]
     exact hX.rbx
   · rw [hlen]
@@ -85,18 +83,15 @@ theorem x5 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : MachineDa
   · exact ((hag _ 8).wd (Nat.le_refl 8)).trans kp.sv.1
   · exact ((hag _ 8).wd (Nat.le_refl 8)).trans kp.sv.2
 
-/-- Every cut's reads vector within `Mem::read`'s growth bound: the invariant `xorOk` assumes (see the module doc). -/
-def BodyFit {S : Sem} (GR : GRep S) : Prop := ∀ m st, Body GR m st → UFit st.data.dmem (Fr m)
-
-/-- **The `XOR` arm**, from the callees' contracts and `BodyFit`. -/
+/-- **The `XOR` arm**, from the callees' contracts. -/
 theorem xorOk {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hrd : ReadSpec) (hput : PutSpec)
-    (hbump : BumpSpec) (hfit : BodyFit GR) : XorOk GR k := by
+    (hbump : BumpSpec) : XorOk GR k := by
   intro m s r st ⟨a, b, c, hop⟩ hA hok
   rw [hop] at hok
-  obtain ⟨ha, hb, hc, mw, hpt, rfl⟩ := xor_ok hok
-  exact (x1 GR hp hrd hop hA ha hb hc (hfit _ _ hA.bd)).bind fun _ h1 =>
-    (x2 GR hp hrd h1 (hfit _ _ h1.bd)).bind fun _ h2 => (x3 GR hp hput h2 hpt).bind fun _ h3 =>
-      (x4 GR hp hbump h3).bind fun _ h4 => x5 GR hp h4
+  obtain ⟨ha, hb, hc, hu1, hu2, mw, hpt, rfl⟩ := xor_ok hok
+  exact (x1 GR hp hrd hop hA ha hb hc (ufit_of hA.dec.1 hu1)).bind fun _ h1 =>
+    (x2 GR hp hrd h1 (ufit_of h1.dec.1 hu2)).bind fun _ h2 => (x3 GR hp hput h2 hpt).bind fun _ h3 =>
+      (x4 GR hp hbump h3 (by decide)).bind fun _ h4 => x5 GR hp h4 (by decide)
 
 end
 

@@ -22,9 +22,10 @@ open X86.Code.F.Execute_execute_scalars
 variable [AllocModel] [XHost]
 
 theorem x2 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hrd : ReadSpec) {m : MachineData}
-    {s : StW S.G} {st : MachineState} {ca cb cc : Nat} {m1 : MemW} {va : W2} (hX : XA GR k m s ca cb cc m1 va st)
+    {s : StW S.G} {st : MachineState} {ca cb cc t : Nat} {m1 : MemW} {va : W2}
+    (hX : XA GR k m s ca cb cc t m1 va st)
     (hfit : UFit st.data.dmem (Fr m)) :
-    Eventually stepX (XB GR k m s ca cb cc (m1.read cb).2 va (m1.read cb).1) st := by
+    Eventually stepX (XB GR k m s ca cb cc t (m1.read cb).2 va (m1.read cb).1) st := by
   have bd := hX.bd
   have hs := bd.stk
   have hb' : cb < 268435456 := hX.kp.b28

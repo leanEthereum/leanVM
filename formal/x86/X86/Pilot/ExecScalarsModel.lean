@@ -76,7 +76,8 @@ inductive FaultW where
   | outOfMemory
   | haltOutsideMain (fp : Nat)
   | stepLimit
-  /-- Not a `Fault`: an index out of range or a propagation that does not end, where the binary traps or loops. -/
+  /-- Not a `Fault`: an index out of range or a propagation that does not end, where the binary traps or loops; the
+  model's bound on the unwritten reads (`MemW.readS`). -/
   | panic
 
 /-- `WordMap::get`: none on an empty table. -/
@@ -108,6 +109,11 @@ def read (m : MemW) (c : Nat) : W2 × MemW :=
   let m := m.ensure c
   let x := m.cell c
   if x.st = 2 then (x.w, m) else (x.w, { m.setCell c { x with st := 2 } with unread := m.unread ++ [c] })
+
+/-- `read` within the model's bound on the unwritten reads, `2^32` (so `Mem::read`'s growth stays within its layout
+bound); past it `panic`. An honest run records a cell at most once. -/
+def readS (m : MemW) (c : Nat) : Except FaultW (W2 × MemW) :=
+  if m.unread.length < 2 ^ 32 then .ok (m.read c) else .error .panic
 
 /-- `Mem::store`: whether the cell was linked. -/
 def store (m : MemW) (c : Nat) (v : W2) : Except FaultW (Bool × MemW) :=
@@ -321,8 +327,8 @@ def opStep (C : Ctx) (pc fp : Nat) (m : MemW) (g : S.G) : OpW → Except FaultW 
     let ca ← cellAt fp a
     let cb ← cellAt fp b
     let cc ← cellAt fp c
-    let (va, m) := m.read ca
-    let (vb, m) := m.read cb
+    let (va, m) ← m.readS ca
+    let (vb, m) ← m.readS cb
     let m ← m.putS cc (va.1 ^^^ vb.1, va.2 ^^^ vb.2)
     let (r, m) := MemW.bump [ca, cb, cc] m
     return (0, r, m, g, pc + 1, fp)
@@ -331,8 +337,8 @@ def opStep (C : Ctx) (pc fp : Nat) (m : MemW) (g : S.G) : OpW → Except FaultW 
     let cb ← cellAt fp b
     let cc ← cellAt fp c
     let m ← backSolve S ca cb cc m
-    let (va, m) := m.read ca
-    let (vb, m) := m.read cb
+    let (va, m) ← m.readS ca
+    let (vb, m) ← m.readS cb
     let m ← m.putS cc (S.mulE va vb)
     let (r, m) := MemW.bump [ca, cb, cc] m
     return (1, r, m, g, pc + 1, fp)
@@ -343,7 +349,7 @@ def opStep (C : Ctx) (pc fp : Nat) (m : MemW) (g : S.G) : OpW → Except FaultW 
     return (2, r, m, g, pc + 1, fp)
   | .deref o1 o2 o3 mode => do
     let a1 ← cellAt fp o1
-    let (p, m) := m.read a1
+    let (p, m) ← m.readS a1
     let some pa := inK p | throw (.wildPointer p)
     let (a2, g) ← derefAddr S g pa o2 p
     let a3 ← cellAt fp o3
@@ -354,11 +360,11 @@ def opStep (C : Ctx) (pc fp : Nat) (m : MemW) (g : S.G) : OpW → Except FaultW 
     let ac ← cellAt fp oc
     let ad ← cellAt fp od
     let af ← cellAt fp ofs
-    let (vc, m) := m.read ac
+    let (vc, m) ← m.readS ac
     let some c := inK vc | throw (.notInK 0 vc)
-    let (vd, m) := m.read ad
+    let (vd, m) ← m.readS ad
     let some d := inK vd | throw (.notInK 1 vd)
-    let (vf, m) := m.read af
+    let (vf, m) ← m.readS af
     let some f := inK vf | throw (.notInK 2 vf)
     let (r, m) := MemW.bump [ac, ad, af] m
     if c = 0 then return (4, r, m, g, pc + 1, fp)

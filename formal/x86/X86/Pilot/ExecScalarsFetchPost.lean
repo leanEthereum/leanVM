@@ -183,7 +183,7 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
   refine ⟨hpc1.trans (by
       show Host.addrOf (k + armD t) = Host.addrOf (k + armDir (opOf m.dmem (opA m s.pc)))
       rw [armDir_op htag ht]), b1, hlt, ?_, ?_, ?_, ?_, ?_, ?_, by show s.tr.bc s.pc < 2 ^ 32; omega, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc, hF.ok.rl⟩, ?_⟩
+    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc, hF.ok.rl⟩, ?_, hj⟩
   · refine (reg_of hm1 g7).trans ?_
     show (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 4 4 = _
     rw [hld 4 4 (by decide) (by decide)]

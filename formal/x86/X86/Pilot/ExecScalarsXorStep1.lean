@@ -55,7 +55,7 @@ theorem x1 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hrd : ReadSpe
     {s : StW S.G} {st : MachineState} {a b c : Nat} (hop : (ctx m).op s.pc = .xor a b c)
     (hA : ArmAt GR k m s st) (ha : s.fp + a < maxCells) (hb : s.fp + b < maxCells) (hc : s.fp + c < maxCells)
     (hfit : UFit st.data.dmem (Fr m)) :
-    Eventually stepX (XA GR k m s (s.fp + a) (s.fp + b) (s.fp + c) (s.mem.read (s.fp + a)).2
+    Eventually stepX (XA GR k m s (s.fp + a) (s.fp + b) (s.fp + c) 0 (s.mem.read (s.fp + a)).2
       (s.mem.read (s.fp + a)).1) st := by
   have bd := hA.bd
   have hs := bd.stk
