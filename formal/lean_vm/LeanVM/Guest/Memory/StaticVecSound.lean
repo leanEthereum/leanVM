@@ -259,7 +259,7 @@ theorem atomB_false (ks : List (V × ℕ)) (ρ : Env × BEnv) (a : Atom) :
   cases a with
   | const v w =>
       simp only [atomB, envAtom]
-      rcases lookupV v ks with _ | e
+      rcases lookupK v ks with _ | e
       · rfl
       · dsimp only
         split_ifs <;> rfl

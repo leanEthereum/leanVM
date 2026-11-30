@@ -172,6 +172,48 @@ noncomputable def vidx (v : V) (ps : List V) (k : ℕ) : Option ℕ :=
   | nil => rfl
   | cons p ps ih => exact congrArg (cond _ _) (ih (k + 1))
 
+/-- The indices of a certificate's constants, as the bits of a number. -/
+noncomputable def ksMask (ks : List (V × ℕ)) : ℕ :=
+  ks.rec 0 fun q _ m => Nat.lor m (Nat.shiftLeft 1 q.1.idx)
+
+/-- `lookupK`, compiled. -/
+def lookupKC (v : V) (ks : List (V × ℕ)) : Option ℕ := lookupVC v ks
+
+/-- **A value among a certificate's constants** (`lookupV`, `lookupK_eq`): most values are not, and the bit of
+their index in `ksMask`, which a kernel check computes once, says so without a walk of the constants (`lookupKC`
+where compiled). -/
+noncomputable def lookupK (v : V) (ks : List (V × ℕ)) : Option ℕ :=
+  Bool.rec none (lookupV v ks) (Nat.beq (Nat.land (Nat.shiftRight (ksMask ks) v.idx) 1) 1)
+
+theorem testBit_ksMask {v : V} {e : ℕ} : ∀ {ks : List (V × ℕ)}, (v, e) ∈ ks → (ksMask ks).testBit v.idx = true
+  | q :: ks, h => by
+      change (ksMask ks ||| 1 <<< q.1.idx).testBit v.idx = true
+      rw [Nat.testBit_or, Bool.or_eq_true]
+      rcases List.mem_cons.mp h with rfl | h
+      · right; rw [Nat.one_shiftLeft, Nat.testBit_two_pow_self]
+      · exact Or.inl (testBit_ksMask h)
+
+theorem lookupK_eq (v : V) (ks : List (V × ℕ)) : lookupK v ks = lookupV v ks := by
+  have hb : Nat.beq (Nat.land (Nat.shiftRight (ksMask ks) v.idx) 1) 1 = (ksMask ks).testBit v.idx := by
+    have h1 : Nat.land (Nat.shiftRight (ksMask ks) v.idx) 1 = (ksMask ks >>> v.idx) % 2 := Nat.and_one_is_mod _
+    rw [h1, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
+    rcases Nat.mod_two_eq_zero_or_one (ksMask ks / 2 ^ v.idx) with h | h
+    · simp [h]; rfl
+    · simp [h]
+  unfold lookupK
+  rw [hb]
+  cases ht : (ksMask ks).testBit v.idx with
+  | true => rfl
+  | false =>
+      cases hl : lookupV v ks with
+      | none => rfl
+      | some e => rw [testBit_ksMask (lookupV_mem hl)] at ht; cases ht
+
+@[csimp] theorem lookupK_eq_lookupKC : @lookupK = @lookupKC := by
+  funext v ks
+  rw [lookupK_eq, lookupV_eq_lookupVC]
+  rfl
+
 /-- What a value is to the checker. -/
 inductive VCls where
   | pow (e : ℕ)
@@ -289,7 +331,7 @@ def siteB (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ρ : En
 /-- **A loop's guard `d = x + y`** marked in the certificate's constants (`guardE`), `x` a known constant `g^a`
 and `y` a value `V.n k`: kept as the tagged bound `⟨gT + a, [(k, 0)]⟩`. -/
 def guardAtom (ks : List (V × ℕ)) (ρ : Env × BEnv) (d x y : V) : Env × BEnv :=
-  if lookupV d ks == some guardE then
+  if lookupK d ks == some guardE then
     match lookupV x ρ.1 with
     | some a => bif selIs y.idx y then (ρ.1, (d, ⟨gT + a, [(y.idx, 0)]⟩) :: ρ.2) else ρ
     | none => ρ
@@ -342,14 +384,14 @@ bounds where the arguments `x`'s names are powers (`powPre`), a `HeapBuf(n)` add
 exponent bound (`bnd`), or fails. -/
 def atomB (α : Bool) (ks : List (V × ℕ)) (ps : List V) (ρ : Env × BEnv) :
     Atom → Option (Acc × (Env × BEnv))
-  | .const v w => match lookupV v ks with
+  | .const v w => match lookupK v ks with
       | some e => if constOk w e then some (Acc.zero, ((v, e) :: ρ.1, ρ.2)) else some (Acc.zero, ρ)
       | none => some (Acc.zero, ρ)
   | .copy d s => match cls ρ.1 ps s with
       | .pow e => some (Acc.zero, ((d, e) :: ρ.1, ρ.2))
       | _ => some (Acc.zero, ρ)
   | .mul d x y =>
-      if α && lookupV d ks == some trackE then
+      if α && lookupK d ks == some trackE then
         match bnd ρ ps x, cls ρ.1 ps y with
         | some b, .pow c => bif (guardOf (b.add ⟨c, []⟩)).isSome then none
             else some (Acc.zero, (ρ.1, (d, b.add ⟨c, []⟩) :: ρ.2))

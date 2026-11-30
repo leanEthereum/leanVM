@@ -158,7 +158,7 @@ def siteBV (cert : FnId → CertV) (ρ : Env) (ps : List V) (g : FnId) (args : L
 
 /-- The constants after an atom, not counting words (`atomB false`). -/
 def envAtom (ks : List (V × ℕ)) (ρ : Env × BEnv) : Atom → Env × BEnv
-  | .const v w => match lookupV v ks with
+  | .const v w => match lookupK v ks with
       | some e => if constOk w e then ((v, e) :: ρ.1, ρ.2) else ρ
       | none => ρ
   | .copy d s => match lookupV s ρ.1 with
