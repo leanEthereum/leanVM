@@ -14,6 +14,7 @@ public import X86.Pilot.SweepDProgram
 public import X86.Pilot.SweepRProgram
 public import X86.Pilot.DropLoop2Program
 public import X86.Pilot.LeafBalanceCuts
+public import X86.Pilot.LeafBalanceLayerOk
 public import X86.Code.Placed
 
 /-!
@@ -95,6 +96,26 @@ theorem leafProveBalance [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (h
     (hs : LeafBalanceCuts.Steps C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
     Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
   LeafBalanceCuts.spec (X86.Code.F.Leaf_prove_balance.placed h) (lbalCalls h hlibc hd hgf hfn het hes hpsc) hs
+
+/-- `leaf::prove_balance` with a layer's start proved (`LeafBalanceLayer.layerOkOf`, for `656 ≤ K`): as
+`leafProveBalance`, the steps left the other six. -/
+theorem leafProveBalanceL [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hK : 656 ≤ K)
+    (hd : DispatchKit.DispatchSpec D)
+    (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre Kg) (GrindN.GFPost Kg))
+    (hfn : ∀ b, Spec (Host.addrOf X86.Code.F.New.offset) (FormulaNew.Pre Kc b) (FormulaNew.Post Kc b))
+    (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D))
+    (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
+    (hpsc : Spec (Host.addrOf X86.Code.F.Sumcheck_product_sumcheck.offset) (ProductSumcheck.Pre C Kc)
+      (ProductSumcheck.Post C Kc))
+    (hen : LeafBalanceCuts.EntryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (htr : LeafBalanceCuts.TreeOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hlv : LeafBalanceCuts.LevelOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hro : LeafBalanceCuts.RootOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hrd : LeafBalanceCuts.RoundOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
+    Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
+  leafProveBalance h hlibc hd hgf hfn het hes hpsc ⟨hen, htr, hlv, hro, LeafBalanceLayer.layerOkOf hK, hrd, hbd⟩
 
 end
 

@@ -161,7 +161,8 @@ def fixW (m : MachineData) : List (Nat × BitVec 64) :=
 
 /-- **What every cut keeps**: RSP and RBP, the caller's words, the frame's fixed words, DF; every byte outside the
 writable ranges and bytes not data memory as at the entry; data memory outside the prover state's old blocks kept;
-the prover state's vectors well formed, nothing held. -/
+the prover state's vectors well formed, nothing held; the bytes `psOf` reads data memory, outside the stack and the
+registry, the stream's and the hints' outside the state's first 232. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = B m
   rbp : reg st.data .rbp = rspOf m - 8#64
@@ -172,6 +173,10 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   ko : ∀ q, ¬PsBlk m q → (m.dmem.get? q).isSome → (st.data.dmem.get? q).isSome
   psOk : PSOk st.data.dmem (psR m)
   ground : word st.data.dmem (psR m) = 0
+  psS : ∀ q, PsBytes st.data.dmem (psR m) q → (st.data.dmem.get? q).isSome ∧
+    ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q
+  psV : ∀ q, (StackOpenHead.MkBytes st.data.dmem (psR m) q ∨ StackOpenHead.StBytes st.data.dmem (psR m) q) →
+    ¬InRange (psR m) 232 q
 
 /-- The vectors' blocks a cut owns: live, data memory, new since the entry (or in the prover state's old blocks, which
 an allocation may reuse once freed), pairwise apart and apart from the slot, the stack, the registry, the prover state
@@ -271,7 +276,8 @@ structure CR (m : MachineData) (al : List V) (be : V) (t : Nat) (st : MachineSta
 def PtAt (d : DataMem) (m : MachineData) (cap : BitVec 64) (len : Nat) (point : List V) : Prop :=
   len = point.length ∧ esAt d (word d (fa m 16)) len = point ∧ len ≤ cap.toNat ∧ 16 * cap.toNat < 2 ^ 63
 
-/-- **A GKR layer** (779) from `point`, the levels left `ls` (as many for each tree, push's nonempty). -/
+/-- **A GKR layer** (779) from `point`, the levels left `ls` (as many for each tree, push's nonempty); RSI frame 672
+(the tops' copy). -/
 structure CG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : List (List (List V × Ones)))
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 779)
@@ -280,6 +286,7 @@ structure CG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
   n3 : ls.length = 3
   eqn : ∀ t < 3, (ls.getD t []).length = (ls.getD 0 []).length
   pt : PtAt st.data.dmem m (reg st.data .r13) (reg st.data .r12).toNat point
+  rsi : reg st.data .rsi = fa m 672
   ws : WordsAt st.data.dmem (B m) [(80, BitVec.ofNat 64 (muP I al be)), (96, BitVec.ofNat 64 (2 ^ 59 - 128))]
   tr : TreesAt st.data.dmem m I al be
   lvs : ∀ t < 3, LevelsAt st.data.dmem (fa m (1728 + 24 * t)) (ls.getD t [])

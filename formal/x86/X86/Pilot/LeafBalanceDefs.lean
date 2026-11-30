@@ -1,6 +1,8 @@
 module
 
 public import X86.Pilot.LeafBalanceCallees
+public import X86.Pilot.KeccakF
+public import X86.Pilot.StackOpenCuts
 public import X86.Spec.CallFrame
 public import X86.Code.Image
 public import X86.Code.F.New_call_13
@@ -105,8 +107,9 @@ structure InAt (K : Nat) (m : MachineData) (I : In) : Prop where
 
 /-- **The precondition**, for `K` bytes of stack below the frame for the callees: the stack, aligned as at a call;
 the image loaded (the tables); the result's slot; the prover state as `stack_open::open` asks for it (nothing held,
-at most four scalars pending, its bytes apart from the rest, its vectors well formed); the input; the shapes; the
-model has a run (every assertion holds, every grind finds its nonce); the pool tasks' labels below `2^32`. -/
+at most four scalars pending, its bytes and its vectors' blocks apart from the rest, its vectors well formed); the
+input; the shapes; the model has a run (every assertion holds, every grind finds its nonce); the pool tasks' labels
+below `2^32`; the tables the callees read, read only. -/
 structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -122,6 +125,12 @@ structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData
   psG : Apart (psR m) 280 base size
   psB : ∀ q, PsBytes m.dmem (psR m) q → (m.dmem.get? q).isSome ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧
     ¬InRange base size q ∧ ¬InRange (outOf m) 312 q
+  /-- The prover state's vectors' blocks, whole, apart from the stack, the slot and the state. -/
+  pbS : ∀ q, PsBlk m q → ¬InRange (Stack K m).1 (Stack K m).2 q
+  pbX : ∀ q, PsBlk m q → ¬InRange (outOf m) 312 q ∧ ¬InRange (psR m) 280 q
+  /-- The stream's and the hints' bytes outside the state's first 232. -/
+  psV : ∀ q, (StackOpenHead.MkBytes m.dmem (psR m) q ∨ StackOpenHead.StBytes m.dmem (psR m) q) →
+    ¬InRange (psR m) 232 q
   psOk : PSOk m.dmem (psR m)
   ground : word m.dmem (psR m) = 0
   n4 : (ProverTr.tOf m.dmem (psR m)).n ≤ 4
@@ -129,6 +138,8 @@ structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData
   lab32 : ∀ l ∈ [X86.Code.F.New_call_18.sym, X86.Code.F.New_call_17.sym, X86.Code.F.New_call_22.sym,
     X86.Code.F.New_call_13.sym], (Labels.label l).toBitVec.toNat < 2 ^ 32
   inp : InAt K m I
+  /-- Keccak's round constants (`sample`'s), read only. -/
+  rc : RdR K m (KeccakF.tbl KeccakF.rcL) 192
   sh : Shape I
   run : ∃ r s', Runs (proveBalance C I) (psOf m.dmem (psR m)) r s'
 

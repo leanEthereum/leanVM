@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.LeafBalanceCuts
 public import X86.Pilot.StackOpenHeadKit3
+public import X86.Pilot.LeafBalancePsKit
 
 /-!
 # `prove_balance`'s steps: what every cut keeps, through writes
@@ -15,7 +16,7 @@ namespace X86.Pilot.LeafBalanceStepKit
 
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.StackOpenModel
 open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceCuts
-open X86.Pilot.StackOpenDefs (at' PSOk)
+open X86.Pilot.StackOpenDefs (at' PSOk PsBytes)
 
 @[expose] public section
 
@@ -39,9 +40,13 @@ theorem Body.keep {K : Nat} {m : MachineData} {st st' : MachineState} (h : Body 
     (hsv : ∀ p ∈ svWs m, ∀ i < 8, ¬X (SA m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i))
     (hws : ∀ p ∈ fixW m, ∀ i < 8, ¬X (B m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i))
     (hps : PSOk st'.data.dmem (psR m)) (hg : word st'.data.dmem (psR m) = 0) (hrsp : rspOf st'.data = B m)
-    (hrbp : reg st'.data .rbp = rspOf m - 8#64) (hdf : st'.data.df = m.df) : Body K m st' :=
+    (hrbp : reg st'.data .rbp = rspOf m - 8#64) (hdf : st'.data.df = m.df)
+    (hpsS : ∀ q, PsBytes st'.data.dmem (psR m) q → (st'.data.dmem.get? q).isSome ∧
+      ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q)
+    (hpsV : ∀ q, (StackOpenHead.MkBytes st'.data.dmem (psR m) q ∨ StackOpenHead.StBytes st'.data.dmem (psR m) q) →
+      ¬InRange (psR m) 232 q) : Body K m st' :=
   ⟨hrsp, hrbp, h.saves.keep hf hsv, h.ws.keep hf hws, hdf, (h.fr.trans hf).mono fun q hq => hq.elim id (hX q),
-    fun q hq hs => hko q hq (h.ko q hq hs), hps, hg⟩
+    fun q hq hs => hko q hq (h.ko q hq hs), hps, hg, hpsS, hpsV⟩
 
 /-- The stack does not wrap and is apart from the registry. -/
 theorem stack_ok {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m) :
@@ -75,11 +80,24 @@ theorem Body.stackOnly {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : Ma
     fun q hq => hf q fun hx => stack_notPs hpre (hX q hx) hq
   have hlv : ∀ q, live st'.data.dmem q = live st.data.dmem q :=
     live_eq hf fun i hi hx => stack_notBase hpre (hX _ hx) (inRange_add base_nw hi)
+  have hag : ∀ q, PsBytes st.data.dmem (psR m) q → st'.data.dmem.get? q = st.data.dmem.get? q :=
+    fun q hq => hf q fun hx => (h.psS q hq).2.1 (hX q hx)
+  have hpb : ∀ q, PsBytes st'.data.dmem (psR m) q ↔ PsBytes st.data.dmem (psR m) q :=
+    ConstraintsProvePs.psBytes_congr hag
+  have hmk : ∀ q, StackOpenHead.MkBytes st'.data.dmem (psR m) q ↔ StackOpenHead.MkBytes st.data.dmem (psR m) q :=
+    LeafBalancePsKit.mk_congr fun q hq => hag q ((LeafBalancePsKit.psBytes_split _ _ _).mpr (.inr (.inr hq)))
+  have hst : ∀ q, StackOpenHead.StBytes st'.data.dmem (psR m) q ↔ StackOpenHead.StBytes st.data.dmem (psR m) q :=
+    LeafBalancePsKit.st_congr fun q hq => hag q ((LeafBalancePsKit.psBytes_split _ _ _).mpr
+      (.inr (.inl (.inl hq))))
   refine Body.keep h (fun q hq => .inr (.inl (hX q hq))) hf (fun q _ hs => hk q hs) hsv hws ?_ ?_ hrsp hrbp hdf
+    (fun q hq => ?_) fun q hq => h.psV q (hq.elim (fun h => .inl ((hmk q).mp h)) fun h => .inr ((hst q).mp h))
   · refine StackOpenHead.psOk_keep2 h.psOk (fun q hq => hps q ?_) hk fun q _ => hlv q
     exact StackOpenPs.inR_shift (o := 232) (m := 48) hq (by decide)
   · rw [← h.ground]
     exact word_congr fun i hi => hps _ (inRange_add hpre.psN (by omega))
+  · have hq' := (hpb q).mp hq
+    obtain ⟨h1, h2, h3⟩ := h.psS q hq'
+    exact ⟨by rw [hf q fun hx => h2 (hX q hx)]; exact h1, h2, h3⟩
 
 end
 
