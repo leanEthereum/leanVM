@@ -89,4 +89,4 @@ A security issue, in leanVM or upstream, is never reported in a public issue or 
 
 ## Formal verification
 
-`formal/` holds the Lean 4 proofs. Its trusted statement, `formal/Statement/`, is what a reviewer reads: a change to it changes what is proved. Read [`formal/AGENTS.md`](formal/AGENTS.md) before contributing there.
+`formal/` holds the Lean 4 proofs. Its trusted statement, `formal/Statement/`, and [`formal/LIMITATIONS.md`](formal/LIMITATIONS.md), what that statement does not prove, are what a reviewer reads. A change to the statement changes what is proved. Read [`formal/AGENTS.md`](formal/AGENTS.md) before contributing there.
