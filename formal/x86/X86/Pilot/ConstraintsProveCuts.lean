@@ -536,18 +536,20 @@ def nextOf (m : MachineData) (j : Nat) (s : RS) (r : V) : RS :=
   ⟨p.2.1.map (bindStep mm zm r), shrink s.eqr, s.chi.set mm r, PolyEval.polyEval StackOpenModel.gS h r, mulE p.2.2 r⟩
 
 /-- **The binds at table `t`** (656), round `j`'s challenge `r`: the cursor in R13, `72 (nA - t)` in RBX, the
-variable in R15, `r`'s high limb in RCX, its low at 16, `1 + zeta_m + r` at 64 and 24, `splat(r)` at 736; tables
-`< t` bound, the rest messaged; the next round's claim and `u` written; the rest from the next round. -/
+variable in R15, `r`'s high limb in RCX, its low in RDX and at 16, `1 + zeta_m + r` at 64 and 24, `splat(r)` at 736;
+tables `< t` bound, the rest messaged; the next round's claim and `u` written; the rest from the next round. -/
 structure C656 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (r : V) (t : Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 656)
   bd : Body K m st
   lt : j < nOf m
   tl : t < nA m
+  sl : s.tabs.length = nA m
   r13 : reg st.data .r13 = tabA tp t
   rbx : reg st.data .rbx = BitVec.ofNat 64 (72 * (nA m - t))
   r15 : reg st.data .r15 = BitVec.ofNat 64 (mOf m j)
   rcx : reg st.data .rcx = FieldPowers.hi r
+  rdx : reg st.data .rdx = FieldPowers.lo r
   ws : WordsAt st.data.dmem (G m) (wsN m tp ++ [(192, BitVec.ofNat 64 (mOf m j)), (16, FieldPowers.lo r)] ++
     eW 64 24 (oneE ^^^ (zetaOf m).getD (mOf m j) 0 ^^^ r) ++ eW 736 744 r ++ eW 752 760 r ++
     eW 96 128 (nextOf m j s r).claim ++ eW 40 32 (nextOf m j s r).u)

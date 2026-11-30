@@ -8,6 +8,7 @@ public import X86.Pilot.ConstraintsProveAlloc
 public import X86.Pilot.ConstraintsProveSetup
 public import X86.Pilot.ConstraintsProveFree
 public import X86.Pilot.ConstraintsProveAccum3
+public import X86.Pilot.ConstraintsProveBind1
 
 /-!
 # `constraints::prove`: the steps left
@@ -16,8 +17,9 @@ public import X86.Pilot.ConstraintsProveAccum3
 (`ConstraintsProveAlloc.allocOk`), `InitOk` (`ConstraintsProveInit.initOk`), `SetupOk`
 (`ConstraintsProveSetup.setupOk`), `RoundHeadOk` (`ConstraintsProveRoundHead.roundHeadOk`), `CombineOk`
 (`ConstraintsProveCombine.combineOk`), `AccumOk` (`ConstraintsProveAccum3.accumOk`), `ShrinkOk`
-(`ConstraintsProveShrink.shrinkOk`) and `FreeOk` (`ConstraintsProveFree.freeOk`) proved: the four steps not yet
-proved, and the whole from them.
+(`ConstraintsProveShrink.shrinkOk`), `PolyOk` (`ConstraintsProvePoly7.polyOk`) and `FreeOk`
+(`ConstraintsProveFree.freeOk`) proved, `BindOk` from `FoldOk` and `TailOk` (`ConstraintsProveBind1.bindOk_of`, a
+table not joined proved): the steps not yet proved, and the whole from them.
 -/
 
 namespace X86.Pilot.ConstraintsProveSteps
@@ -26,6 +28,9 @@ open X86.Pilot.ConstraintsProveMax X86.Pilot.ConstraintsProveInit X86.Pilot.Cons
 open X86.Pilot.ConstraintsProveRoundHead X86.Pilot.ConstraintsProveShrink X86.Pilot.ConstraintsProveCombine
 open X86.Pilot.ConstraintsProveAlloc X86.Pilot.ConstraintsProveSetup X86.Pilot.ConstraintsProveFree
 open X86.Pilot.ConstraintsProveAccum3 (accumOk)
+open X86.Pilot.ConstraintsProvePoly7 (polyOk)
+open X86.Pilot.ConstraintsProveBindDefs (FoldOk TailOk)
+open X86.Pilot.ConstraintsProveBind1 (bindOk_of)
 
 @[expose] public section
 
@@ -35,14 +40,14 @@ variable [XHost] [AllocModel]
 /-- **The steps not yet proved.** -/
 structure StepsLeft (k K Kc D : Nat) : Prop where
   table : TableOk k K Kc D
-  poly : PolyOk k K Kc D
-  bind : BindOk k K Kc D
+  fold : FoldOk k K Kc D
+  tail : TailOk k K Kc D
   eval : EvalOk k K Kc D
 
 /-- The steps, the proved ones added. -/
 theorem StepsLeft.steps {k K Kc D : Nat} (h : StepsLeft k K Kc D) : Steps k K Kc D :=
-  ⟨entryOk, maxOk, allocOk, initOk, setupOk, roundHeadOk, h.table, combineOk, accumOk, shrinkOk, h.poly, h.bind,
-    h.eval, freeOk⟩
+  ⟨entryOk, maxOk, allocOk, initOk, setupOk, roundHeadOk, h.table, combineOk, accumOk, shrinkOk, polyOk,
+    bindOk_of h.fold h.tail, h.eval, freeOk⟩
 
 end
 
