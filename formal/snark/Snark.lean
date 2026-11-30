@@ -14,6 +14,8 @@ public import Snark.Cost.KnowledgeExtractor
 public import Snark.Verifier.Defers
 public import Snark.Wire.OneEncoding
 public import Snark.Wire.Honest
+public import Snark.Compiler.Sound
+public import Snark.Compiler.Complete
 
 public section
 
@@ -31,7 +33,13 @@ for the compiled extractor `LeanVM.Cost.compiledKnowledgeExtractor`, with no hyp
   Fiat-Shamir runner, is complete;
 * `LeanVM.Prover.executableScript_isHonest` and `LeanVM.Prover.proveRunsExecutableScript_holds`
   (`Snark/Prover/Complete.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
-  its script making the specification's honest moves at the execution's witness.
+  its script making the specification's honest moves at the execution's witness;
+* `LeanVM.Protocol.Compiler.compiledKnowledgeSound_holds` (`Snark/Compiler/Sound.lean`) and
+  `LeanVM.Protocol.Compiler.compiledComplete_holds` (`Snark/Compiler/Complete.lean`): a polynomial
+  IOP on one stack compiles with any sound (complete) polynomial commitment scheme to a verifier
+  knowledge sound from the root (complete); leanVM's verifier after its announced sizes is the
+  compilation of its reduction with stacked WHIR (`Snark/EndToEnd/Sound/Assemble.lean`,
+  `veBody_eq_compile`, `Snark/PcsBridge/StackedWhir.lean`).
 
 **The extractor.** `Snark.Statement.Theorems` takes the extractor as a cost-machine program
 (`Snark/Statement/CostMachine.lean`): `compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`), the
@@ -161,6 +169,8 @@ theorem Snark.theorems_hold :
   leanVmCompleteness := LeanVM.completeness_holds
   executableProverHonest := LeanVM.Prover.executableScript_isHonest
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
+  compiledKnowledgeSound := LeanVM.Protocol.Compiler.compiledKnowledgeSound_holds
+  compiledComplete := LeanVM.Protocol.Compiler.compiledComplete_holds
 
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

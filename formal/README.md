@@ -8,11 +8,11 @@ One Lake project per component, each with its statement (`Statement/`: definitio
 
 | project | what |
 |---|---|
-| `common` | Keccak-256, the random-permutation model, the fields, the Fiat-Shamir transcript, the SUF-CMA game |
+| `common` | Keccak-256, the random-permutation model, the fields, the Fiat-Shamir transcript, the round-by-round language and calculus of verifier programs, the SUF-CMA game |
 | `cost` | the cost machine, a first-order language with prices, and the compiler of Lean definitions to its programs |
 | `isa` | the leanISA machine and its executor: nothing about proofs |
-| `pcs` | the polynomial commitment scheme: the stacked WHIR opening with ring switching, its completeness and round-by-round knowledge soundness, and the round-by-round language it is stated in |
-| `snark` | the proof system on the commitment scheme: the PIOP, the verifier, the honest prover, knowledge soundness and completeness |
+| `pcs` | the polynomial commitment scheme: the stacked WHIR opening with ring switching, its completeness and round-by-round knowledge soundness |
+| `snark` | the proof system on the commitment scheme: the polynomial IOP compiler over any polynomial commitment scheme, stacked WHIR as one, the PIOP, the verifier, the honest prover, knowledge soundness and completeness |
 | `lean_xmss`, `lean_sphincs`, `lean_da` | the signature schemes and LeanDA |
 | `guest` | the guest program, one leanISA program, proved with `snark` |
 | `fast_fields` | proved `@[csimp]` lemmas that compile the fields on machine words |

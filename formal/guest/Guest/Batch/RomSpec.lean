@@ -10,7 +10,7 @@ module
 
 public import Guest.Batch.Prog
 public import Snark.FiatShamir.Compile.SpecRules.Cert
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Common.RoundByRound.SpecRules.Leaves
 public import Pcs.Bridges.ToCompPoly.PowerBatching
 public import Guest.AcceptableChild
 public import Guest.Facts.BytecodeShape
@@ -20,7 +20,7 @@ public import Snark.Piop.Field
 # The batching's doom specification
 
 For children `cs` of the bytecode's shapes with some nonzero gap (`SomeGap`), `restSpec` is a
-specification (`Pcs.Statement.RoundByRound`) of `batchingAfterChildren bytecode cs` from the empty history,
+specification (`Common.Statement.Verifier.RoundByRound`) of `batchingAfterChildren bytecode cs` from the empty history,
 with doom at the start, rejection at the end, and every challenge escaping doom with
 probability at most `batchε M = max(2M - 3, 8) · 2^-130`, for `n < M` children, discounted by the
 proof of work before it:

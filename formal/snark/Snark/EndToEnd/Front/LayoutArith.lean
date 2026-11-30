@@ -11,7 +11,7 @@ module
 
 public import Snark.EndToEnd.Claims
 public import Pcs.Bridges.ToCompPoly.Multilinear
-public import Pcs.Piop.Ood
+public import Snark.Compiler.Ood
 
 /-!
 # The verifier's arithmetic as multilinear algebra
@@ -24,7 +24,7 @@ module proves the two agree where the verifier calls them:
 * `multilinearEval_eq_evalMle`: `multilinear_eval(mle, point)` is `evalMle` of the table at the
   point, the first coordinate the lowest bit (both fold adjacent entries first);
 * `selectorPoint_eq_boolPoint`: `selector_point(n, len)` is the cube point of `n`; at it,
-  `eq_eval(point, ·)` is the Lagrange basis of `point` (`eqEval_boolPoint`, `Pcs/Piop/Ood.lean`);
+  `eq_eval(point, ·)` is the Lagrange basis of `point` (`eqEval_boolPoint`, `Snark/Compiler/Ood.lean`);
 * `stackClaim_holds_eqEval_iff`: the stack claim `(eq_eval(point, ·), v)` holds of a stack exactly
   when the stack's extension at `point` is `v`.
 -/

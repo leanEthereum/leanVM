@@ -1,17 +1,17 @@
 /-
-  Pcs.Piop.Complete
+  Snark.Compiler.Complete
 
-  Completeness of the compiled polynomial IOP (`Pcs.Piop.CompiledComplete`): the honest root, the
-  OOD answer, the reduction's script beside the reduction, then the scheme's completeness after a
-  history whose only commitment is the honest root.
+  Completeness of the compiled polynomial IOP (`Compiler.CompiledComplete`), for any complete
+  polynomial commitment scheme: the honest root, the OOD answer, the reduction's script beside the
+  reduction, then the scheme's completeness after a history whose only commitment is the honest
+  root.
 -/
 
 module
 
-public import Pcs.Statement.Piop
-public import Pcs.FiatShamir.Compile.Prog
+public import Snark.Statement.Compiler.Iop
+public import Common.RoundByRound.SpecRules.Leaves
 import Pcs.Whir.Complete.Opening
-import Pcs.Prover.Ntt
 
 /-!
 # Completeness of the compiled IOP
@@ -21,19 +21,18 @@ import Pcs.Prover.Ntt
 after them. Where it returns, a sequence of `p` and a sequence of `H` run on as their second parts
 from that history (`interact_bind_of_runBoth`, `runBoth_bind`).
 
-* `runBoth_commitStack`: the honest root, a well-shaped word of level 0's shape, is read as one
-  commitment;
-* `runBoth_readOod`: the honest OOD answer (`honestOod`) meets `readOod`, both returning the OOD
-  claim at the point drawn, the stack's extension there, and commits nothing;
+* `runBoth_readCommitment`: the honest root, a well-shaped word, is read as one commitment;
+* `runBoth_oodSample`: the honest OOD answer (`honestOod`) meets `oodSample`, both returning the
+  OOD claim at the point drawn, the stack's extension there, and commits nothing;
 * `runBoth_alongside`: a scalar-only program whose interactive run against a script returns runs
   beside it to the same value (`Script.alongside`), and commits nothing.
 
 `compiledComplete_holds`: after the three, the only commitment is the honest root, and the
-scheme's completeness (`StackedOpeningComplete`) runs the opening of the reduction's claims, which
-hold of the stack, with the OOD claim, which holds of it by definition.
+scheme's completeness (`PolyCommitment.Complete`) runs the opening of the reduction's claims,
+which hold of the stack, with the OOD claim, which holds of it by definition.
 -/
 
-namespace LeanVM.Protocol.Pcs.Piop
+namespace LeanVM.Protocol.Compiler
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front (stackAt oodClaim)
@@ -181,15 +180,11 @@ theorem runBoth_bind {f : α → VerifierProgram γ} {g : β → Script δ} :
       · cases hr
     | _ => simp [runBoth] at hr
 
-/-- **The honest root**: a well-shaped word of level 0's shape is read as the stack's root. -/
-theorem runBoth_commitStack {μ R : ℕ} (hadm : Whir.Admissible μ R) {W : Word}
-    (hW : WellShaped (2 ^ laneBits) W) (h : List Ev) :
-    runBoth chal (commitStack μ R) (Script.commitS W) h =
-      some ((), (), h ++ [Ev.commit (μ - laneBits + R) (2 ^ laneBits) W]) := by
-  obtain ⟨q₀, rest, hc, -⟩ := Whir.Complete.exists_ladder hadm
-  simp only [commitStack, hc, Verifier.liftOption, VerifierProgram.bind_eq,
-    VerifierProgram.ret_bind, levelShape, VerifierProgram.readCommitment, Script.commitS, runBoth,
-    hW, ↓reduceIte]
+/-- **The honest root**: a well-shaped word is read as the commitment. -/
+theorem runBoth_readCommitment {ht w : ℕ} {W : Word} (hW : WellShaped w W) (h : List Ev) :
+    runBoth chal (VerifierProgram.readCommitment ht w) (Script.commitS W) h =
+      some ((), (), h ++ [Ev.commit ht w W]) := by
+  simp only [VerifierProgram.readCommitment, Script.commitS, runBoth, hW, ↓reduceIte]
 
 /-- **The challenges' draw**: `n` challenges beside `n` received ones, the same, no commitment. -/
 theorem runBoth_sampleN : ∀ (n : ℕ) (h : List Ev), ∃ zs h', zs.length = n ∧
@@ -203,21 +198,28 @@ theorem runBoth_sampleN : ∀ (n : ℕ) (h : List Ev), ∃ zs h', zs.length = n 
       (g := fun xs ↦ Script.ret (chal h :: xs)) _ _ _ _ _ _ hr
     exact this
 
-/-- **The honest OOD answer** meets `readOod`: both return the OOD claim at the point drawn, the
-stack's extension there; no commitment. -/
-theorem runBoth_readOod {μ : ℕ} (q : Column μ) (h : List Ev) : ∃ z h', z.length = μ ∧
-    commits h' = commits h ∧
-    runBoth chal (readOod μ) (honestOod μ q) h =
-      some (oodClaim z (stackAt q z), oodClaim z (stackAt q z), h') := by
-  obtain ⟨z, h', hl, hc, hr⟩ := runBoth_sampleN chal μ (h ++ [Ev.grind Whir.oodGrindingBits])
-  refine ⟨z, h' ++ [Ev.read (stackAt q z)], hl, by
-    rw [commits_append, hc, commits_append]; simp [commits], ?_⟩
-  have h1 : runBoth chal (VerifierProgram.grindProofOfWork Whir.oodGrindingBits)
-      (Script.grindBits Whir.oodGrindingBits) h =
-      some ((), (), h ++ [Ev.grind Whir.oodGrindingBits]) := by
-    simp [VerifierProgram.grindProofOfWork, Script.grindBits, Script.grindS, Whir.oodGrindingBits,
+/-- **The honest proof of work** meets the verifier's. -/
+theorem runBoth_grind (bits : ℕ) (h : List Ev) :
+    runBoth chal (VerifierProgram.grindProofOfWork bits) (Script.grindBits bits) h =
+      some ((), (), h ++ Spec.grindEvs bits) := by
+  by_cases hb : bits = 0
+  · simp [VerifierProgram.grindProofOfWork, Script.grindBits, Spec.grindEvs, hb, runBoth]
+  · simp [VerifierProgram.grindProofOfWork, Script.grindBits, Script.grindS, Spec.grindEvs, hb,
       runBoth]
-  simp only [readOod, honestOod, VerifierProgram.bind_eq, Script.bind_eq]
+
+/-- **The honest OOD answer** meets `oodSample`: both return the OOD claim at the point drawn, the
+stack's extension there; no commitment. -/
+theorem runBoth_oodSample (bits : ℕ) {μ : ℕ} (q : Column μ) (h : List Ev) : ∃ z h', z.length = μ ∧
+    commits h' = commits h ∧
+    runBoth chal (oodSample bits μ) (honestOod bits μ q) h =
+      some (oodClaim z (stackAt q z), oodClaim z (stackAt q z), h') := by
+  obtain ⟨z, h', hl, hc, hr⟩ := runBoth_sampleN chal μ (h ++ Spec.grindEvs bits)
+  refine ⟨z, h' ++ [Ev.read (stackAt q z)], hl, by
+    rw [commits_append, hc, commits_append]
+    unfold Spec.grindEvs
+    split_ifs <;> simp [commits], ?_⟩
+  have h1 := runBoth_grind chal bits h
+  simp only [oodSample, honestOod, VerifierProgram.bind_eq, Script.bind_eq]
   rw [runBoth_bind chal _ _ _ _ _ _ h1, runBoth_bind chal _ _ _ _ _ _ hr]
   rfl
 
@@ -261,29 +263,27 @@ theorem runBoth_alongside [Inhabited α] {p : VerifierProgram α} (hp : ScalarOn
         simpa only [Script.alongside, runBoth] using hr⟩
     | _ => simp [VerifierProgram.interact] at ha
 
-/-- **The compiled IOP is complete**: `Pcs.Piop.CompiledComplete`. -/
+/-- **The compiled IOP is complete**: `Compiler.CompiledComplete`. -/
 theorem compiledComplete_holds : CompiledComplete := by
-  intro hc μ R hadm P q S hP chal
-  have hW : WellShaped (2 ^ laneBits) (stackWordFast μ R q.values.toArray) := by
-    rw [Enc.stackWordFast_eq (hadm.2.1.trans (by decide)) R q]
-    exact Whir.Complete.wellShaped_stackWord μ R q
-  have hcomp : compile μ R P = (commitStack μ R).bind fun _ ↦ (readOod μ).bind fun ood ↦
-      P.prog.bind fun cs ↦ verifyStackedOpening μ R (cs ++ [ood]) := by
+  intro C hc μ R hadm P q S hP chal
+  have hW := hc.word_wellShaped hadm q
+  have hcomp : compile C P μ R = (C.commit μ R).bind fun _ ↦ (oodSample C.oodGrind μ).bind
+      fun ood ↦ P.prog.bind fun cs ↦ C.opening μ R (cs ++ [ood]) := by
     simp only [compile, openingClaims, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
       VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
-  have hprov : compiledProver μ R P q S =
-      (Script.commitS (stackWordFast μ R q.values.toArray)).bind fun _ ↦
-        (honestOod μ q).bind fun ood ↦ (Script.alongside P.prog S).bind fun cs ↦
-          openingByWeights μ R q.values.toArray (cs ++ [ood]) := rfl
-  rw [hcomp, hprov,
-    interact_bind_of_runBoth chal _ _ _ _ _ _ (runBoth_commitStack chal hadm hW [])]
-  obtain ⟨z, h₂, hz, hc₂, hr₂⟩ := runBoth_readOod chal q
-    ([] ++ [Ev.commit (μ - laneBits + R) (2 ^ laneBits) (stackWordFast μ R q.values.toArray)])
+  have hprov : compiledProver C P μ R q S =
+      (Script.commitS (C.word μ R q)).bind fun _ ↦
+        (honestOod C.oodGrind μ q).bind fun ood ↦ (Script.alongside P.prog S).bind fun cs ↦
+          C.honestOpening μ R q (cs ++ [ood]) := rfl
+  rw [hcomp, hprov, hc.commit_eq hadm,
+    interact_bind_of_runBoth chal _ _ _ _ _ _ (runBoth_readCommitment chal hW [])]
+  obtain ⟨z, h₂, hz, hc₂, hr₂⟩ := runBoth_oodSample chal C.oodGrind q
+    ([] ++ [Ev.commit (C.rootShape μ R).1 (C.rootShape μ R).2 (C.word μ R q)])
   rw [interact_bind_of_runBoth chal _ _ _ _ _ _ hr₂]
   obtain ⟨cs, hcs, hlen, hgood⟩ := hP chal h₂
   obtain ⟨h₃, hc₃, hr₃⟩ := runBoth_alongside chal P.scalarOnly S h₂ cs hcs
   rw [interact_bind_of_runBoth chal _ _ _ _ _ _ hr₃]
-  refine (hc hadm q (cs ++ [oodClaim z (stackAt q z)]) ?_ ?_ ?_ chal).2 h₃ ?_
+  refine hc.opening hadm q (cs ++ [oodClaim z (stackAt q z)]) ?_ ?_ ?_ chal h₃ ?_
   · rw [List.length_append, List.length_singleton]
     omega
   · intro c hc'
@@ -302,4 +302,4 @@ theorem compiledComplete_holds : CompiledComplete := by
     rfl
 
 end
-end LeanVM.Protocol.Pcs.Piop
+end LeanVM.Protocol.Compiler

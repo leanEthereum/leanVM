@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Verifier.Phases
-import Pcs.FiatShamir.Compile.Prog
+import Common.RoundByRound.Prog
 public import Snark.Statement.Verifier.Lib
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic

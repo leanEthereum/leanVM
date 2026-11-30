@@ -14,8 +14,8 @@ import Snark.Facts.Verifier
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-public import Pcs.FiatShamir.Compile.Prog
-public import Pcs.FiatShamir.Compile.Strategy
+public import Common.RoundByRound.Prog
+public import Common.RoundByRound.Strategy
 public import Snark.Statement.Prover.Run
 public import Snark.FiatShamir.KeccakHash
 import Common.FieldBits

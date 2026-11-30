@@ -1,7 +1,7 @@
 module
 
 public import Snark.Statement.Prover.Prove
-public import Pcs.Statement.RoundByRound
+public import Common.Statement.Verifier.RoundByRound
 public import Snark.Statement.Limits
 public import Common.Statement.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation

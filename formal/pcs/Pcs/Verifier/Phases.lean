@@ -7,7 +7,7 @@
 
 module
 
-import Pcs.FiatShamir.Compile.Prog
+import Common.RoundByRound.Prog
 public import Pcs.Statement.Whir
 public import Pcs.Statement.RingSwitch
 

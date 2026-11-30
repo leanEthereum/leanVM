@@ -1,5 +1,5 @@
 /-
-  Pcs.FiatShamir.Compile.Strategy
+  Common.RoundByRound.Strategy
 
   Interactive provers of verifier programs: the strategy's moves as functions of the history, the
   interactive run against challenges given as a function of the history, and its shapes.
@@ -7,7 +7,7 @@
 
 module
 
-public import Pcs.Statement.RoundByRound
+public import Common.Statement.Verifier.RoundByRound
 
 /-!
 # Interactive strategies

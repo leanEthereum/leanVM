@@ -14,7 +14,7 @@ public import Pcs.Whir.NovelBasis
 public import Common.FieldBits
 public import Pcs.Statement.Multilinear
 public import Pcs.Statement.Prover.Script
-public import Pcs.Statement.RoundByRound
+public import Common.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Scheme
 public import Pcs.Statement.Whir
 import Pcs.Whir.SubspaceAt

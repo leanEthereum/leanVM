@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Gkr.InterfaceP
-public import Pcs.FiatShamir.Compile.Prog
+public import Common.RoundByRound.Prog
 public import Guest.Functions.Sumcheck.MeaningP
 import Guest.Functions.Common.Run
 public import Snark.Piop.Field

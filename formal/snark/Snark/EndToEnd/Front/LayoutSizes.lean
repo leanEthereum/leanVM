@@ -7,7 +7,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Basic
+public import Common.RoundByRound.SpecRules.Basic
 public import Snark.EndToEnd.Front.LayoutInstance
 import Snark.Verifier.Phases
 

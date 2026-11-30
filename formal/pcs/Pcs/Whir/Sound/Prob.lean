@@ -9,7 +9,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Common.RoundByRound.SpecRules.Leaves
 import Pcs.Proximity.Ood
 
 /-!

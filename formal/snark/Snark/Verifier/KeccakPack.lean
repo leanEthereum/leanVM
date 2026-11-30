@@ -6,7 +6,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.Prog
+public import Common.RoundByRound.Prog
 public import Snark.Statement.Verifier.Lib
 public import Snark.Piop.Field
 

@@ -22,7 +22,7 @@ open Lean Elab Command in
   let forbidden := [`Guest.Functions, `Snark.Piop, `Snark.PcsBridge, `Pcs, `Snark.FiatShamir, `Snark.EndToEnd,
     `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Guest.Logic,
     `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
-    `Guest.Statement.LeanVmGuest, `Snark.Statement.Prover, `Pcs.Statement.Prover,
+    `Guest.Statement.LeanVmGuest, `Snark.Statement.Prover, `Pcs.Statement.Prover, `Common.Statement.Verifier.Script,
     `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Snark.Statement.CostMachine, `Cost,
     `Guest.Statement.Theorems, `Guest.Statement.Corollaries,
     `Snark.Statement.Theorems, `Pcs.Statement.Theorems]

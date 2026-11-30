@@ -7,8 +7,9 @@
 
 module
 
-import Pcs.FiatShamir.Compile.SpecRules.Basic
-public import Pcs.Statement.RoundByRound
+import Common.RoundByRound.SpecRules.Basic
+public import Common.Statement.Verifier.RoundByRound
+public import Pcs.Statement.Security
 public import Common.FieldBits
 import Common.Field
 public import Pcs.Statement.Parameters
@@ -39,7 +40,7 @@ variable {α : Type}
 
 /-! ## The per-message target -/
 
--- `εmsg = 2^-securityBits` is the statement's (`Pcs/Statement/RoundByRound.lean`).
+-- `εmsg = 2^-securityBits` is the statement's (`Pcs/Statement/Security.lean`).
 
 /-- A message whose error is `N / |E|` grinds enough bits: `N ≤ 2^(grindingBits N + 3)`. -/
 theorem le_two_pow_grindingBits (N : ℕ) : N ≤ 2 ^ (grindingBits N + (128 - securityBits)) := by

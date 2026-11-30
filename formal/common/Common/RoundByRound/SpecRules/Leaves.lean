@@ -1,5 +1,5 @@
 /-
-  Pcs.FiatShamir.Compile.SpecRules.Leaves
+  Common.RoundByRound.SpecRules.Leaves
 
   The leaves of the specification calculus: a return, a rejection, a scalar read, a challenge,
   a proof of work, a commitment, an opening, a `require`, and a joint bound for a sub-program
@@ -8,7 +8,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Bind
+public import Common.RoundByRound.SpecRules.Bind
 
 /-!
 # Leaf specifications

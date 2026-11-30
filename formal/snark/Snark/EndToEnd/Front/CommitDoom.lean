@@ -8,11 +8,11 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Common.RoundByRound.SpecRules.Leaves
 public import Pcs.Whir.NovelBasis
 public import Snark.Piop.Field
 public import Snark.EndToEnd.Front.LayoutInstance
-public import Pcs.Piop.Ood
+public import Snark.Compiler.Ood
 
 /-!
 # The commitment's doom
@@ -32,7 +32,7 @@ public input `input`.
   `readSizesSpec.bind fun a ↦ (commitStackSpec a).bind fun _ ↦ …`.
 
 Right after the root comes the commitment's OOD sample (`readOod`, `commitOodSpec`,
-`Pcs/Piop/Ood.lean`): the grind, the point `z₀`, the answer `y₀`. Its doom keeps `CommitDoom` and
+`Snark/Compiler/Ood.lean`): the grind, the point `z₀`, the answer `y₀`. Its doom keeps `CommitDoom` and
 adds that the root's candidates are separated at `z₀`, so that the phases after it face the one
 candidate `oodCands` leaves.
 

@@ -3,11 +3,11 @@ module
 public import Pcs.Statement.Scheme
 public import Common.Field
 public import Common.FieldBits
-public import Pcs.FiatShamir.Compile.Prog
+public import Common.RoundByRound.Prog
 public import Pcs.Statement.Multilinear
 public import Pcs.Statement.Parameters
 public import Pcs.Statement.Prover.Script
-public import Pcs.Statement.RoundByRound
+public import Common.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Sumcheck
 public import Pcs.Statement.Whir
 public import Pcs.Verifier.Phases
@@ -18,7 +18,7 @@ public import Pcs.Whir.Sound.FoldRound
 public import Pcs.Whir.Sound.Weights
 public import Pcs.Whir.Sound.Tuple
 import Pcs.ToMathlib.List
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Common.RoundByRound.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Mathlib.Tactic

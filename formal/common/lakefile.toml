@@ -35,8 +35,8 @@ git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 
 # The statement's shared base: Keccak-256, the random-permutation model, the fields, the duplex
-# sponge and transcript, the SUF-CMA game, what the hash-based signatures share. Definitions only,
-# importing no proof.
+# sponge and transcript, the round-by-round language and the prover's scripts, the SUF-CMA game,
+# what the hash-based signatures share. Definitions only, importing no proof.
 [[lean_lib]]
 name = "CommonStatement"
 globs = ["Common.Statement.+"]

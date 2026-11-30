@@ -8,7 +8,8 @@
 
 module
 
-public import Pcs.Statement.RoundByRound
+public import Common.Statement.Verifier.RoundByRound
+public import Pcs.Statement.Security
 public import Pcs.Statement.Prover.Whir
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.Polynomial.BigOperators
@@ -49,7 +50,7 @@ columns. Candidates are `K`-valued stacks by type, with `K`-polynomial high part
 ## Soundness by list decoding
 
 `StackedOpeningSound` is the opening's knowledge soundness, round by round (`Spec`,
-`Pcs/Statement/RoundByRound.lean`): there are a level-0 agreement threshold `thr μ R`, a list
+`Common.Statement.Verifier.RoundByRound`): there are a level-0 agreement threshold `thr μ R`, a list
 bound `listMax μ R` and an extractor reading the opening's transcript such that
 
 * at most `listMax μ R` stacks are candidates of any word at the threshold, few enough that the
@@ -72,10 +73,10 @@ with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
 (`honestStackedProver`: the statement prover's word `stackWordFast`, then `openingByWeights`,
 `Pcs/Statement/Prover/Whir.lean`) makes `commitStack μ R` followed by
 `verifyStackedOpening μ R claims` accept in the interactive run (`VerifierProgram.interact`,
-`Pcs/Statement/RoundByRound.lean`) for every choice of the challenges; and the honest opening makes
+`Common.Statement.Verifier.RoundByRound`) for every choice of the challenges; and the honest opening makes
 `verifyStackedOpening μ R claims` accept after any history whose only commitment is the honest root
-(`honestRoot`), which is how the opening follows a polynomial IOP's phases
-(`Pcs/Statement/Piop.lean`).
+(`honestRoot`), which is how the opening follows a polynomial IOP's phases (the compiler of
+`snark`, `Snark/Statement/Compiler/Iop.lean`, of which the scheme is an instance).
 
 ## Knowledge soundness as a game
 
@@ -142,7 +143,7 @@ end LeanVM.Protocol.Whir
 
 /-! ## Claims -/
 
-namespace LeanVM.Protocol.Whir.Sound
+namespace LeanVM.Protocol
 
 open LeanVM.Parameters
 
@@ -151,7 +152,7 @@ def IsMultiaffine (n : ℕ) (Φ : List E → E) : Prop :=
   ∀ l : List E, l.length = n → ∀ k < n, ∀ X : E,
     Φ (l.set k X) = (1 - X) * Φ (l.set k 0) + X * Φ (l.set k 1)
 
-end LeanVM.Protocol.Whir.Sound
+end LeanVM.Protocol
 
 namespace LeanVM.Protocol.EndToEnd
 
@@ -247,7 +248,7 @@ end LeanVM.Protocol.EndToEnd.Sound
 namespace LeanVM.Protocol.Pcs
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir.Sound (IsMultiaffine ShapeOK₀)
+open LeanVM.Protocol.Whir.Sound (ShapeOK₀)
 open LeanVM.Protocol.EndToEnd.Front (firstWordC)
 open LeanVM.Protocol.EndToEnd.Sound (eBatchOf)
 

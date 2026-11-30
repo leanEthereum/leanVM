@@ -11,7 +11,7 @@ module
 public import Guest.Functions.Whir.Split
 public import Guest.ExpTables
 public import Guest.Functions.Common.Sponge
-import Pcs.FiatShamir.Compile.Prog
+import Common.RoundByRound.Prog
 import Snark.Piop.Field
 
 /-!

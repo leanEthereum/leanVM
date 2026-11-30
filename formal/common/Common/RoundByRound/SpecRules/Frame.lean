@@ -1,21 +1,14 @@
 /-
-  Pcs.FiatShamir.Compile.SpecRules.Frame
+  Common.RoundByRound.SpecRules.Frame
 
   Rules of the specification calculus beyond the core ones: an invariant carried along a
   sub-program without commitments (a frame rule), a return invariant added to a postcondition,
-  the stack's commitment with any postcondition and the shape of its runs, and facts on returns
-  of sequenced programs.
+  and facts on returns of sequenced programs.
 -/
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
-public import Pcs.Statement.Whir
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
+public import Common.RoundByRound.SpecRules.Leaves
 
 /-!
 # Frame rules
@@ -26,9 +19,6 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
   `1` where `J h₀` fails.
 * `Spec.retInv`: a property of every value the program can return is added to the
   postcondition.
-* `commitSpec`: the stack's commitment (`commitStack`), from no doom to any postcondition `Post`
-  created at the root, and `commitSpec_D`, its doom right after the root;
-  `commitStack_after_ret`: its runs that return are one commitment of level 0's shape.
 * `retSplit_eq_none_of_after`, `after_bind_ret`: where a program is defined and not returned it
   has not returned before, and a return of a sequence splits at a return of its first part.
 -/
@@ -146,70 +136,6 @@ theorem eq_of_after_ret {p : VerifierProgram α} {l l' : List Ev} {a : α}
   cases l' with
   | nil => rfl
   | cons e es => cases e <;> simp [VerifierProgram.after] at h'
-
-/-! ## The stack's commitment with any postcondition -/
-
-/-- **The stack's root with any postcondition**: from no doom, the doom after the root is
-`Post ()`, created by the commitment (the same specification as `commitStackSpec`, with the
-postcondition a parameter). The boundary after the root carries the follower's lead `T`. -/
-noncomputable def commitSpec (Post : Unit → List Ev → Prop) (logN logInvRate : ℕ)
-    (hT : T ≤ εmax) : Spec (commitStack logN logInvRate) (fun _ ↦ False) Post εmax 0 T :=
-  Spec.bind (Spec.dead : Spec _ _ (fun _ _ ↦ False) εmax 0 0) fun config ↦ by
-    cases config with
-    | nil => exact Spec.fail
-    | cons level _ =>
-      exact Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT
-
-/-- The doom of the stack's root, right after it: the postcondition. -/
-theorem commitSpec_D (Post : Unit → List Ev → Prop) {logN logInvRate : ℕ} (hT : T ≤ εmax)
-    {level : Whir.Level} {rest : List Whir.Level}
-    (hc : Whir.ladder logN logInvRate = some (level :: rest)) (h₀ : List Ev) (e : Ev) :
-    (commitSpec Post logN logInvRate hT).D h₀ [e] ↔ Post () (h₀ ++ [e]) := by
-  have hs : (liftOption (Whir.ladder logN logInvRate)).retSplit [e] =
-      some (level :: rest, [], [e]) := by
-    rw [hc]
-    exact VerifierProgram.retSplit_of_after (VerifierProgram.ret (level :: rest)) [] [e] rfl
-  rw [commitSpec, Spec.bind_D, Spec.bindD_after hs (List.cons_ne_nil _ _)]
-  simp only [List.append_nil]
-  rfl
-
-/-- **The stack's root returns after exactly one commitment**, of the shape of the ladder's first
-level. -/
-theorem commitStack_after_ret {logN logInvRate : ℕ} {m : List Ev}
-    (h : (commitStack logN logInvRate).after m = some (.ret ())) :
-    ∃ level rest W, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      m = [Ev.commit (levelShape logN level (2 ^ level.fold)).1
-        (levelShape logN level (2 ^ level.fold)).2 W] := by
-  obtain ⟨cfg, l₁, l₂, rfl, h1, h2⟩ := after_bind_ret h
-  rcases hc : Whir.ladder logN logInvRate with _ | c
-  · rw [hc] at h1
-    cases l₁ with
-    | nil => simp [Verifier.liftOption, VerifierProgram.after] at h1
-    | cons e es => cases e <;> simp [Verifier.liftOption, VerifierProgram.after] at h1
-  · rw [hc] at h1
-    obtain rfl : l₁ = [] := by
-      cases l₁ with
-      | nil => rfl
-      | cons e es => cases e <;> simp [Verifier.liftOption, VerifierProgram.after] at h1
-    simp only [Verifier.liftOption, VerifierProgram.after, Option.some.injEq,
-        VerifierProgram.ret.injEq] at h1
-    subst h1
-    rcases c with _ | ⟨level, rest⟩
-    · cases l₂ with
-      | nil => simp [VerifierProgram.after] at h2
-      | cons e es => cases e <;> simp [VerifierProgram.after] at h2
-    · refine ⟨level, rest, ?_⟩
-      cases l₂ with
-      | nil => simp [VerifierProgram.after, VerifierProgram.readCommitment] at h2
-      | cons e es =>
-        cases e with
-        | commit ht w W =>
-          simp only [VerifierProgram.readCommitment, VerifierProgram.after] at h2
-          split_ifs at h2 with hs
-          · cases es with
-            | nil => exact ⟨W, rfl, by simp [hs.1, hs.2]⟩
-            | cons e' es' => cases e' <;> simp [VerifierProgram.after] at h2
-        | _ => simp [VerifierProgram.after, VerifierProgram.readCommitment] at h2
 
 /-- `ret` reaches only itself. -/
 theorem after_ret_eq {α : Type} {a b : α} {l : List Ev}

@@ -15,7 +15,7 @@ open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
   let forbidden := [`Snark.Prover, `Isa.Execute, `Guest.Prover, `Guest.Functions, `Snark.Piop, `Snark.PcsBridge, `Pcs,
-    `Pcs.Statement.Prover, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges,
+    `Pcs.Statement.Prover, `Common.Statement.Verifier.Script, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges,
     `Snark.Facts.Verifier, `Guest.Logic, `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
     `Common, `Snark.Statement.LeanVm, `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs,
     `LeanDa.Statement.LeanDa, `Snark.Statement.CostMachine, `Cost, `Guest.Statement.Theorems,

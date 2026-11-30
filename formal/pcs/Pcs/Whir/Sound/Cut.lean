@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Whir.Sound.Spec
-import Pcs.FiatShamir.Compile.SpecRules.Frame
+import Pcs.FiatShamir.Compile.SpecRules.CommitStack
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core

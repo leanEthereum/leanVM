@@ -1,18 +1,16 @@
 /-
-  Pcs.Piop.Sound
+  Snark.Compiler.Sound
 
-  Knowledge soundness of the compiled polynomial IOP (`Pcs.Piop.CompiledKnowledgeSound`): the
-  stack's root, its OOD sample and the reduction to the opening's pooled relation, then the
-  stacked opening's contract, every group of challenges charged once.
+  Knowledge soundness of the compiled polynomial IOP (`Compiler.CompiledKnowledgeSound`), for any
+  sound polynomial commitment scheme: the root, its OOD sample and the reduction to the opening's
+  pooled relation, then the scheme's opening contract, every group of challenges charged once.
 -/
 
 module
 
-public import Pcs.Piop.Ood
-public import Pcs.FiatShamir.Compile.SpecRules.Frame
+public import Snark.Compiler.Ood
 public import Pcs.Whir.Sound.Sumcheck
 public import Pcs.Whir.Sound.Weights
-import Pcs.Whir.Params.Opening
 
 /-!
 # Knowledge soundness of the compiled IOP
@@ -20,81 +18,43 @@ import Pcs.Whir.Params.Opening
 The compiled verifier's run up to the opening (`openingClaims`) is specified from no doom to the
 opening's pooled relation (`prefixSpec`), and the opening is sequenced after it (`appendOpening`):
 
-1. the stack's root (`commitSpec`) creates the doom `RootDoom`: the commitments have level 0's
-   shape;
+1. the root (`rootSpec`, the scheme's commitment, one commitment of the root's shape) creates the
+   doom `RootDoom`: the commitments are the root alone;
 2. the OOD sample (`commitOodSpec`), its point's group charged `C(L, 2)·μ/|E|` after its grind,
-   within `εmsg` by the scheme's OOD row; then at most one candidate answers the OOD claim
+   within the scheme's error by its OOD row; then at most one candidate answers the OOD claim
    (`oodCands`);
 3. the reduction (`Reduction.Sound`) on the invalid candidate left (`invalidLeft`, at most one),
    with the root's word and shape carried along (`RootIs`; a scalar-only program commits nothing,
    `ScalarOnly.reach_commits`), refutes it; the OOD claim refutes every other candidate
    (`exists_violated_of_ood`), which is the pooled relation (`OpenPre`). The reduction's lead is
-   charged at the OOD answer's boundary, and its last group carries the opening's batching lead
-   `(J − 1)·L/|E|`, at most `eBatchOf maxStackedClaims L`;
-4. `appendOpening`: any opening specified from the pooled relation, with error `εmsg` and lead
-   `eBatchOf J L` for `J` claims, follows.
+   charged at the OOD answer's boundary, and its last group carries the opening's lead for at most
+   `maxClaims` claims;
+4. `appendOpening`: any opening specified from the pooled relation, with the scheme's error and
+   lead `C.lead μ R J` for `J` claims, follows.
 
 `Spec.anchor` restricts a specification from no doom to runs from the empty history, past it, so
 that where the compiled verifier returns in doom the history is the whole run: the split where the
 opening starts is the one where `openingClaims` returned (`ret_prefix_unique`), and the composed
 extractor (`compiledExtractor`) reads it. `compiledKnowledgeSound_holds` assembles the statement.
 
-The error arithmetic (`discount_le`), the multiaffine weights (`isMultiaffine_eqEval_any`,
-`isMultiaffine_of_multilinear`) and the root's word (`firstWordC_of_shape`) are the soundness
-assembly's, shared with leanVM's (`Snark/EndToEnd/Sound/Assemble.lean`).
+The multiaffine weights (`isMultiaffine_eqEval_any`, `isMultiaffine_of_multilinear`) are shared
+with leanVM's soundness assembly (`Snark/EndToEnd/Sound/Assemble.lean`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Sound (IsMultiaffine)
 open scoped ENNReal
 
 @[expose] public section
 
-/-! ## The error arithmetic -/
-
-/-- **A message of error `N/|E|`, `N ≤ 2^(b+3)`, ground by `b` bits, is at most `2^-125`.** -/
-theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ (b + 3)) :
-    (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / Fintype.card E) ≤ εmsg := by
-  have hN' : (N : ℝ≥0∞) ≤ 2 ^ (b + 3) := by exact_mod_cast hN
-  rw [Protocol.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
-  have h2 : (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b = 1 := by
-    rw [← mul_pow, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_pow]
-  calc (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / 2 ^ 128)
-      ≤ (2 : ℝ≥0∞)⁻¹ ^ b * (2 ^ (b + 3) / 2 ^ 128) := by gcongr
-    _ = (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b * (2 ^ 3 / 2 ^ 128) := by
-        rw [pow_add, mul_div_assoc, mul_assoc]
-    _ = 2 ^ 3 / 2 ^ 128 := by rw [h2, one_mul]
-    _ = (2 : ℝ≥0∞)⁻¹ ^ 125 := by
-        rw [show (2 : ℝ≥0∞) ^ 128 = 2 ^ 3 * 2 ^ 125 by rw [← pow_add],
-          ENNReal.div_eq_inv_mul, ENNReal.mul_inv (by simp) (by simp),
-          mul_comm ((2 : ℝ≥0∞) ^ 3)⁻¹, mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp),
-          mul_one, ENNReal.inv_pow]
-
-/-- An error `N/|E|` with `N ≤ 2^127` is below `1`. -/
-theorem div_card_lt_one {N : ℕ} (hN : N ≤ 2 ^ 127) : (N : ℝ≥0∞) / Fintype.card E < 1 := by
-  rw [Protocol.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]
-  exact_mod_cast lt_of_le_of_lt hN (by norm_num)
-
-/-- The batching lead grows with the number of claims. -/
-theorem eBatchOf_mono {J J' : ℕ} (L : ℕ) (h : J ≤ J') : eBatchOf J L ≤ eBatchOf J' L := by
-  unfold eBatchOf
-  gcongr
-
-/-! ## The root and the weights -/
-
-/-- The root of level 0's shape has a word. -/
-theorem firstWordC_of_shape {μ R : ℕ} {cs : List (ℕ × ℕ × Word)}
-    (h : Whir.Sound.ShapeOK₀ μ R cs) : ∃ W, firstWordC cs = some W := by
-  obtain ⟨-, W, hW, -⟩ := h
-  exact ⟨W, by rw [firstWordC, List.head?_eq_getElem?, hW]; rfl⟩
+/-! ## The weights -/
 
 /-- A weight that is the multilinear extension of its values is multiaffine. -/
 theorem isMultiaffine_of_multilinear {μ : ℕ} {w : List E → E} (hw : IsMultilinearFn μ w) :
     IsMultiaffine μ w := by
   have hS : IsMultiaffine μ fun p ↦ ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) p :=
-    Whir.Sound.IsMultiaffine.sum _ _ fun x _ ↦ by
+    IsMultiaffine.sum _ _ fun x _ ↦ by
       have h := Whir.Sound.isMultiaffine_eqEval (boolPoint μ x)
       rw [show (boolPoint μ x).length = μ by simp [boolPoint]] at h
       exact h.const_mul _
@@ -155,11 +115,10 @@ theorem ret_prefix_unique {α : Type} {p : VerifierProgram α} {l l' hist : List
 end
 end LeanVM.Protocol.EndToEnd.Sound
 
-namespace LeanVM.Protocol.Pcs.Piop
+namespace LeanVM.Protocol.Compiler
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Sound
-open LeanVM.Protocol.Whir.Sound (IsMultiaffine ShapeOK₀)
 open scoped ENNReal
 
 @[expose] public section
@@ -272,125 +231,147 @@ theorem _root_.LeanVM.Protocol.Compile.Spec.anchor_D {p : VerifierProgram α}
     (S : Spec p (fun _ ↦ False) Post εmax L T) (h₀ l : List Ev) :
     S.anchor.D h₀ l ↔ S.D h₀ l ∧ h₀ = [] ∧ l ≠ [] := Iff.rfl
 
+/-! ## The root -/
+
+/-- The root alone has a word. -/
+theorem OnlyRoot.firstWord {ht w : ℕ} {cs : List (ℕ × ℕ × Word)} (h : OnlyRoot ht w cs) :
+    ∃ W, firstWordC cs = some W := by
+  obtain ⟨-, W, hW, -⟩ := h
+  exact ⟨W, by rw [firstWordC, List.head?_eq_getElem?, hW]; rfl⟩
+
+/-- **A well-shaped commitment is the root alone.** -/
+theorem onlyRoot_readCommitment {ht w : ℕ} {e : Ev}
+    (hw : ∀ ht' w' W, e = Ev.commit ht' w' W → WellShaped w' W)
+    (ha : (VerifierProgram.readCommitment ht w).after [e] = some (.ret ())) :
+    OnlyRoot ht w (commits [e]) := by
+  cases e with
+  | commit ht' w' W =>
+    simp only [VerifierProgram.readCommitment, VerifierProgram.after] at ha
+    split_ifs at ha with hs
+    obtain ⟨rfl, rfl⟩ := hs
+    exact ⟨rfl, W, rfl, hw _ _ _ rfl⟩
+  | _ => simp [VerifierProgram.readCommitment, VerifierProgram.after] at ha
+
+namespace PolyCommitment
+
+variable {C : PolyCommitment}
+
+/-- **The root with any postcondition**: from no doom, the doom after the root is `Post ()`,
+created by the commitment. The boundary after the root carries the follower's lead `T`. -/
+noncomputable def rootSpec (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
+    (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) :
+    Spec (C.commit μ R) (fun _ ↦ False) Post εmax 0 T :=
+  Spec.congr (hC.commit_eq hadm).symm (Spec.commitP _ _ (fun _ _ h _ ↦ h.elim) hT)
+
+/-- The doom of the root, right after it: the postcondition. -/
+theorem rootSpec_D (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
+    (Post : Unit → List Ev → Prop) {εmax T : ℝ≥0∞} (hT : T ≤ εmax) (h₀ : List Ev) (e : Ev) :
+    (rootSpec hC hadm Post hT).D h₀ [e] ↔ Post () (h₀ ++ [e]) := by
+  rw [rootSpec, Spec.congr_D]
+  exact Iff.rfl
+
+end PolyCommitment
+
+open PolyCommitment
+
 /-! ## The opening's start -/
 
-/-- **The claims fit the opening**: at most `maxStackedClaims`, with multiaffine weights. -/
-def Fit (μ : ℕ) (cs : List StackClaim) : Prop :=
-  cs.length ≤ maxStackedClaims ∧ ∀ c ∈ cs, IsMultiaffine μ c.1
+/-- **The claims fit the opening**: at most `C.maxClaims`, with multiaffine weights. -/
+def Fit (C : PolyCommitment) (μ : ℕ) (cs : List StackClaim) : Prop :=
+  cs.length ≤ C.maxClaims ∧ ∀ c ∈ cs, IsMultiaffine μ c.1
 
-/-- **The opening's precondition**: the claims fit, and the pooled relation at the threshold
-`thr μ R` from the stacks not satisfying `Valid`. -/
-def OpenPre (thr : ℕ → ℕ → ℕ) (μ R : ℕ) (Valid : Column μ → Prop) (cs : List StackClaim)
+/-- **The opening's precondition**: the claims fit, and the pooled relation from the stacks not
+satisfying `Valid`. -/
+def OpenPre (C : PolyCommitment) (μ R : ℕ) (Valid : Column μ → Prop) (cs : List StackClaim)
     (h : List Ev) : Prop :=
-  Fit μ cs ∧ Pooled μ R (thr μ R) cs (fun q ↦ ¬ Valid q) (commits h)
+  Fit C μ cs ∧ C.Pooled μ R cs (fun q ↦ ¬ Valid q) (commits h)
 
 open Classical in
 /-- **The opening after the claims**: a program `p` returning claims, specified to the opening's
-precondition with an invariant `X` and the follower's lead `eBatchOf maxStackedClaims Lmax`, then
-an opening `op` specified from the pooled relation with error `εmsg` and lead `eBatchOf J Lmax`
-for `J` claims. -/
-noncomputable def appendOpening {thr : ℕ → ℕ → ℕ} {μ R : ℕ} {Valid : Column μ → Prop}
-    {p : VerifierProgram (List StackClaim)} {Pre : List Ev → Prop}
-    {X : List StackClaim → List Ev → Prop} {Q : β → List Ev → Prop} {ε Lp : ℝ≥0∞} {Lmax : ℕ}
+precondition with an invariant `X` and the follower's lead the opening's for `C.maxClaims`
+claims, then an opening `op` specified from the pooled relation with the scheme's error and lead
+`C.lead μ R J` for `J` claims. -/
+noncomputable def appendOpening {C : PolyCommitment} (hC : C.Sound) {μ R : ℕ}
+    {Valid : Column μ → Prop} {p : VerifierProgram (List StackClaim)} {Pre : List Ev → Prop}
+    {X : List StackClaim → List Ev → Prop} {Q : β → List Ev → Prop} {ε Lp : ℝ≥0∞}
     (op : List StackClaim → VerifierProgram β)
-    (S : Spec p Pre (fun cs h ↦ OpenPre thr μ R Valid cs h ∧ X cs h) ε Lp
-      (eBatchOf maxStackedClaims Lmax))
-    (F : ∀ cs, Fit μ cs → Spec (op cs)
-      (fun h ↦ Pooled μ R (thr μ R) cs (fun q ↦ ¬ Valid q) (commits h) ∧ X cs h) Q εmsg
-      (eBatchOf cs.length Lmax) 0)
-    (hε : εmsg ≤ ε) : Spec (p >>= op) Pre Q ε Lp 0 :=
+    (S : Spec p Pre (fun cs h ↦ OpenPre C μ R Valid cs h ∧ X cs h) ε Lp
+      (C.lead μ R C.maxClaims))
+    (F : ∀ cs, Fit C μ cs → Spec (op cs)
+      (fun h ↦ C.Pooled μ R cs (fun q ↦ ¬ Valid q) (commits h) ∧ X cs h) Q C.err
+      (C.lead μ R cs.length) 0)
+    (hε : C.err ≤ ε) : Spec (p >>= op) Pre Q ε Lp 0 :=
   S.bind' fun cs ↦
-    if hf : Fit μ cs then
+    if hf : Fit C μ cs then
       (F cs hf).mono (fun _ hp ↦ ⟨hp.1.2, hp.2⟩) (fun _ _ h ↦ h) hε
-        (eBatchOf_mono Lmax hf.1) le_rfl
+        (hC.lead_mono hf.1) le_rfl
     else Spec.dead.mono (fun _ hp ↦ hf hp.1.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-! ## The compiled run up to the opening -/
 
 /-- `openingClaims` as a chain of `bind`s. -/
-theorem openingClaims_eq (μ R : ℕ) (P : Reduction) :
-    openingClaims μ R P = (commitStack μ R).bind fun _ ↦ (readOod μ).bind fun ood ↦
+theorem openingClaims_eq (C : PolyCommitment) (P : Reduction) (μ R : ℕ) :
+    openingClaims C P μ R = (C.commit μ R).bind fun _ ↦ (oodSample C.oodGrind μ).bind fun ood ↦
       P.prog.bind fun cs ↦ .ret (cs ++ [ood]) := rfl
 
-/-- **The doom the root creates**: the commitments have level 0's shape and a word. -/
-def RootDoom (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
-  ShapeOK₀ μ R cs ∧ ∃ W, firstWordC cs = some W
+/-- **The doom the root creates**: the commitments are the root alone, with a word. -/
+def RootDoom (C : PolyCommitment) (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
+  OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2 cs ∧ ∃ W, firstWordC cs = some W
 
-/-- The root is the commitment of the word `W`, of level 0's shape. -/
-def RootIs (μ R : ℕ) (W : Word) (h : List Ev) : Prop :=
-  firstWordC (commits h) = some W ∧ ShapeOK₀ μ R (commits h)
+/-- The root is the commitment of the word `W`, alone. -/
+def RootIs (C : PolyCommitment) (μ R : ℕ) (W : Word) (h : List Ev) : Prop :=
+  firstWordC (commits h) = some W ∧ OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2 (commits h)
 
 /-- The invalid candidate of the root's word `W` left by the OOD sample at `z` answered by `y`. -/
-abbrev invalidLeft (thr : ℕ → ℕ → ℕ) (μ R : ℕ) (Valid : Column μ → Prop) (W : Word) (z : List E)
-    (y : E) : Set (Column μ) :=
-  oodCands (Candidates μ R (thr μ R) W) z y ∩ {q | ¬ Valid q}
+abbrev invalidLeft (C : PolyCommitment) (μ R : ℕ) (Valid : Column μ → Prop) (W : Word)
+    (z : List E) (y : E) : Set (Column μ) :=
+  oodCands (C.cands μ R W) z y ∩ {q | ¬ Valid q}
 
 section Prefix
 
-variable {thr listMax : ℕ → ℕ → ℕ} {ext : OpeningExtractor}
-  (hs : StackedOpeningSoundWith thr listMax ext) {μ R : ℕ} (hadm : Whir.Admissible μ R)
+variable {C : PolyCommitment} (hC : C.Sound) {μ R : ℕ} (hadm : C.Admissible μ R)
 
-include hs hadm in
+include hC hadm in
 theorem invalidLeft_finite (Valid : Column μ → Prop) (W : Word) (z : List E) (y : E) :
-    (invalidLeft thr μ R Valid W z y).Finite :=
-  ((hs.candidates_finite W hadm).subset (oodCands_subset _ z y)).subset Set.inter_subset_left
+    (invalidLeft C μ R Valid W z y).Finite :=
+  ((hC.cands_finite W hadm).subset (oodCands_subset _ z y)).subset Set.inter_subset_left
 
-include hs hadm in
+include hC hadm in
 theorem invalidLeft_ncard_le (Valid : Column μ → Prop) (W : Word) (z : List E) (y : E) :
-    (invalidLeft thr μ R Valid W z y).ncard ≤ 1 :=
+    (invalidLeft C μ R Valid W z y).ncard ≤ 1 :=
   (Set.ncard_le_ncard Set.inter_subset_left
-    ((hs.candidates_finite W hadm).subset (oodCands_subset _ z y))).trans (oodCands_ncard_le _ z y)
-
-include hadm in
-/-- The stack has at least one variable. -/
-theorem ne_zero_of_admissible : μ ≠ 0 := by
-  have := hadm.1
-  simp only [Whir.minLogStack] at this
-  omega
-
-include hs hadm in
-/-- The OOD error is below `1`. -/
-theorem oodError_lt_one : oodError (listMax μ R) μ < 1 := by
-  unfold oodError
-  exact div_card_lt_one ((hs.ood_row hadm).trans (Nat.pow_le_pow_right (by norm_num) (by decide)))
-
-include hs hadm in
-/-- The OOD point's group, after its grind, is within `εmsg`. -/
-theorem ood_le_εmsg :
-    (2 : ℝ≥0∞)⁻¹ ^ Whir.oodGrindingBits * (oodError (listMax μ R) μ + 0) ≤ εmsg := by
-  rw [add_zero]
-  unfold oodError
-  exact discount_le Whir.oodGrindingBits _ (hs.ood_row hadm)
+    ((hC.cands_finite W hadm).subset (oodCands_subset _ z y))).trans (oodCands_ncard_le _ z y)
 
 variable (P : Reduction) {Valid : Column μ → Prop} {ε L : ℝ≥0∞}
-  (hP : P.Sound μ Valid ε L (eBatchOf maxStackedClaims (listMax μ R)))
+  (hP : P.Sound C.maxClaims μ Valid ε L (C.lead μ R C.maxClaims))
 
-include hs hadm hP in
+include hC hadm hP in
 open Classical in
 /-- **The reduction after the OOD sample**, on the invalid candidate it leaves: from `OodPost`
 to the opening's precondition on the reduction's claims with the OOD claim `ood` last. -/
 noncomputable def afterOodSpec (ood : StackClaim) :
     Spec (P.prog.bind fun cs ↦ .ret (cs ++ [ood]))
-      (OodPost (firstCands μ R (thr μ R)) (RootDoom μ R) ood) (OpenPre thr μ R Valid) ε L
-      (eBatchOf maxStackedClaims (listMax μ R)) :=
+      (OodPost (firstCands (C.cands μ R)) (RootDoom C μ R) ood) (OpenPre C μ R Valid) ε L
+      (C.lead μ R C.maxClaims) :=
   (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ ood = oodClaim i.2.1 i.2.2 ∧
-      OodSep (Candidates μ R (thr μ R) i.1) i.2.1 ∧ RootIs μ R i.1 h) fun i ↦
-    if hc : ood = oodClaim i.2.1 i.2.2 ∧ OodSep (Candidates μ R (thr μ R) i.1) i.2.1 then
-      ((Spec.frame (Classical.choice (hP (invalidLeft thr μ R Valid i.1 i.2.1 i.2.2)
-          (invalidLeft_finite hs hadm Valid i.1 i.2.1 i.2.2)
-          (invalidLeft_ncard_le hs hadm Valid i.1 i.2.1 i.2.2) (fun _ hq ↦ hq.2) _ le_rfl))
-        (RootIs μ R i.1) fun h₀ l hl hJ ↦
+      OodSep (C.cands μ R i.1) i.2.1 ∧ RootIs C μ R i.1 h) fun i ↦
+    if hc : ood = oodClaim i.2.1 i.2.2 ∧ OodSep (C.cands μ R i.1) i.2.1 then
+      ((Spec.frame (Classical.choice (hP (invalidLeft C μ R Valid i.1 i.2.1 i.2.2)
+          (invalidLeft_finite hC hadm Valid i.1 i.2.1 i.2.2)
+          (invalidLeft_ncard_le hC hadm Valid i.1 i.2.1 i.2.2) (fun _ hq ↦ hq.2) _ le_rfl))
+        (RootIs C μ R i.1) fun h₀ l hl hJ ↦
           ⟨P.scalarOnly.keep (fun cs ↦ firstWordC cs = some i.1) h₀ l hl hJ.1,
-            P.scalarOnly.keep (ShapeOK₀ μ R) h₀ l hl hJ.2⟩).mono
+            P.scalarOnly.keep (OnlyRoot (C.rootShape μ R).1 (C.rootShape μ R).2) h₀ l hl
+              hJ.2⟩).mono
         (Pre' := fun h ↦ ood = oodClaim i.2.1 i.2.2 ∧
-          OodSep (Candidates μ R (thr μ R) i.1) i.2.1 ∧ RootIs μ R i.1 h)
+          OodSep (C.cands μ R i.1) i.2.1 ∧ RootIs C μ R i.1 h)
         (fun h hp ↦ ⟨fun hn ↦ by
           have hw := hp.2.2.1
           rw [hn] at hw
           simp [firstWordC] at hw, hp.2.2⟩)
         (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun cs ↦
-      (Spec.ret (Post := OpenPre thr μ R Valid) (εmax := ε)
-        (T := eBatchOf maxStackedClaims (listMax μ R)) (cs ++ [ood])).mono
+      (Spec.ret (Post := OpenPre C μ R Valid) (εmax := ε)
+        (T := C.lead μ R C.maxClaims) (cs ++ [ood])).mono
         (fun h hp ↦ by
           obtain ⟨⟨hlen, hma, href⟩, hW, hshape⟩ := hp
           refine ⟨⟨by rw [List.length_append, List.length_singleton]; omega, fun c hc' ↦ ?_⟩,
@@ -403,7 +384,7 @@ noncomputable def afterOodSpec (ood : StackClaim) :
             rw [hc.1]
             refine exists_violated_of_ood (hc.2.mono Set.inter_subset_left) cs
               (fun q' hq' hall ↦ ?_) q
-              (show q ∈ Candidates μ R (thr μ R) i.1 ∩ {q | ¬ Valid q} from ⟨hq, hbad⟩)
+              (show q ∈ C.cands μ R i.1 ∩ {q | ¬ Valid q} from ⟨hq, hbad⟩)
             obtain ⟨c, hcm, hn⟩ := href q'
               ⟨mem_oodCands_of_sep hc.2 hq'.1.1 hq'.2.1, hq'.1.2⟩
             exact hn (hall c hcm))
@@ -415,76 +396,83 @@ noncomputable def afterOodSpec (ood : StackClaim) :
       exact ⟨(W, z, y), hood, hsep, hW, hshape⟩)
     (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
-include hs hadm hP in
+include hC hadm in
+/-- The OOD point's group, after its grind, is within any bound the scheme's error is. -/
+theorem ood_le (hε : C.err ≤ ε) :
+    (2 : ℝ≥0∞)⁻¹ ^ C.oodGrind * (oodError (C.listMax μ R) μ + 0) ≤ ε := by
+  rw [add_zero]
+  exact (hC.ood_row hadm).trans hε
+
+include hC hadm hP in
 /-- **The compiled run up to the opening**: from no doom, the root creating `RootDoom`, the OOD
 sample, then the reduction on the invalid candidate left, to the opening's precondition; lead `0`,
-the follower's lead the opening's batching lead. -/
-noncomputable def prefixSpec (hL : L ≤ ε) (hε : εmsg ≤ ε) :
-    Spec (openingClaims μ R P) (fun _ ↦ False) (OpenPre thr μ R Valid) ε 0
-      (eBatchOf maxStackedClaims (listMax μ R)) :=
-  Spec.congr (openingClaims_eq μ R P).symm <|
-    (commitSpec (fun _ h ↦ RootDoom μ R (commits h)) μ R (zero_le (a := ε))).bind fun _ ↦
-      (commitOodSpec (A := thr) (ne_zero_of_admissible hadm)
-        (fun W ↦ ⟨hs.candidates_finite W hadm, hs.card_candidates_le W hadm⟩) (RootDoom μ R)
-        (oodError_lt_one hs hadm) ((ood_le_εmsg hs hadm).trans hε) hL).bind fun ood ↦
-      afterOodSpec hs hadm P hP ood
+the follower's lead the opening's for `C.maxClaims` claims. -/
+noncomputable def prefixSpec (hL : L ≤ ε) (hε : C.err ≤ ε) :
+    Spec (openingClaims C P μ R) (fun _ ↦ False) (OpenPre C μ R Valid) ε 0
+      (C.lead μ R C.maxClaims) :=
+  Spec.congr (openingClaims_eq C P μ R).symm <|
+    (rootSpec hC hadm (fun _ h ↦ RootDoom C μ R (commits h))
+      (oodLead_le (ood_le hC hadm hε))).bind fun _ ↦
+      (commitOodSpec C.oodGrind (C.cands μ R)
+        (fun W ↦ ⟨hC.cands_finite W hadm, hC.card_cands_le W hadm⟩) (RootDoom C μ R)
+        (hC.ood_lt_one hadm) (ood_le hC hadm hε) hL).bind fun ood ↦
+      afterOodSpec hC hadm P hP ood
 
 /-- After the root, `openingClaims` is at the OOD sample: it has not returned. -/
-theorem openingClaims_retSplit_root {e : Ev} (hce : (commitStack μ R).after [e] = some (.ret ())) :
-    (openingClaims μ R P).retSplit [e] = none := by
-  refine retSplit_eq_none_of_after (q := (readOod μ).bind fun ood ↦
+theorem openingClaims_retSplit_root {e : Ev} (hce : (C.commit μ R).after [e] = some (.ret ())) :
+    (openingClaims C P μ R).retSplit [e] = none := by
+  refine retSplit_eq_none_of_after (q := (oodSample C.oodGrind μ).bind fun ood ↦
     P.prog.bind fun cs ↦ .ret (cs ++ [ood])) ?_ fun a ha ↦ ?_
   · rw [openingClaims_eq, show [e] = [e] ++ [] from rfl, VerifierProgram.after_bind_append _ hce]
-    rfl
+    generalize (oodSample C.oodGrind μ).bind (fun ood ↦ P.prog.bind fun cs ↦ .ret (cs ++ [ood])) = q
+    cases q <;> rfl
   · obtain ⟨c, hc, -⟩ := bind_eq_ret_iff ha
-    simp [readOod, VerifierProgram.grindProofOfWork, Whir.oodGrindingBits,
-      VerifierProgram.bind] at hc
+    exact oodSample_ne_ret _ _ _ hc
 
-include hs hadm hP in
+include hC hadm hP in
 /-- **The doom right after the root** is the root's: wherever the root's commitment `e` leaves
-the commitments of level 0's shape. -/
-theorem prefixSpec_D (hL : L ≤ ε) (hε : εmsg ≤ ε) {h₀ : List Ev} {e : Ev}
-    (hce : (commitStack μ R).after [e] = some (.ret ()))
-    (hpost : RootDoom μ R (commits (h₀ ++ [e]))) :
-    (prefixSpec hs hadm P hP hL hε).D h₀ [e] := by
+the root alone. -/
+theorem prefixSpec_D (hL : L ≤ ε) (hε : C.err ≤ ε) {h₀ : List Ev} {e : Ev}
+    (hce : (C.commit μ R).after [e] = some (.ret ()))
+    (hpost : RootDoom C μ R (commits (h₀ ++ [e]))) :
+    (prefixSpec hC hadm P hP hL hε).D h₀ [e] := by
   rw [prefixSpec, Spec.congr_D]
   refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
     ⟨fun _ ↦ ?_, Spec.start_D _ _ hpost⟩
-  obtain ⟨level, rest, W, hc, -⟩ := commitStack_after_ret hce
-  exact (commitSpec_D _ _ hc h₀ e).2 hpost
+  exact (rootSpec_D hC hadm _ _ h₀ e).2 hpost
 
 end Prefix
 
 /-! ## The compiled IOP -/
 
 open Classical in
-/-- **The compiled IOP is knowledge sound**: `Pcs.Piop.CompiledKnowledgeSound`. -/
+/-- **The compiled IOP is knowledge sound**: `Compiler.CompiledKnowledgeSound`. -/
 theorem compiledKnowledgeSound_holds : CompiledKnowledgeSound := by
-  intro thr listMax ext hs μ R hadm P Valid ε L hP hL hε
+  intro C hC μ R hadm P Valid ε L hP hL hε
   -- The opening from each start history where `openingClaims` returned its claims.
-  let F : ∀ cs, Fit μ cs → Spec (verifyStackedOpening μ R cs)
-      (fun h ↦ Pooled μ R (thr μ R) cs (fun q ↦ ¬ Valid q) (commits h) ∧
-        (openingClaims μ R P).after h = some (.ret cs))
-      (fun _ h ↦ ∃ cs h₀, (openingClaims μ R P).after h₀ = some (.ret cs) ∧
-        ExtractsGood ext μ R (thr μ R) cs (fun q ↦ ¬ Valid q) h₀ h)
-      εmsg (eBatchOf cs.length (listMax μ R)) 0 := fun cs hf ↦
+  let F : ∀ cs, Fit C μ cs → Spec (C.opening μ R cs)
+      (fun h ↦ C.Pooled μ R cs (fun q ↦ ¬ Valid q) (commits h) ∧
+        (openingClaims C P μ R).after h = some (.ret cs))
+      (fun _ h ↦ ∃ cs h₀, (openingClaims C P μ R).after h₀ = some (.ret cs) ∧
+        C.ExtractsGood μ R cs (fun q ↦ ¬ Valid q) h₀ h)
+      C.err (C.lead μ R cs.length) 0 := fun cs hf ↦
     (Spec.exPre (ι := List Ev) (Pre := fun h₀ h ↦ h = h₀ ∧
-        Pooled μ R (thr μ R) cs (fun q ↦ ¬ Valid q) (commits h) ∧
-        (openingClaims μ R P).after h₀ = some (.ret cs)) fun h₀ ↦
-      if hh : (openingClaims μ R P).after h₀ = some (.ret cs) then
-        (Classical.choice (hs.opening hadm cs hf.1 hf.2 (fun q ↦ ¬ Valid q) h₀)).mono
+        C.Pooled μ R cs (fun q ↦ ¬ Valid q) (commits h) ∧
+        (openingClaims C P μ R).after h₀ = some (.ret cs)) fun h₀ ↦
+      if hh : (openingClaims C P μ R).after h₀ = some (.ret cs) then
+        (Classical.choice (hC.opening hadm cs hf.1 hf.2 (fun q ↦ ¬ Valid q) h₀)).mono
           (fun h hp ↦ ⟨hp.1, hp.2.1⟩) (fun _ h hg ↦ ⟨cs, h₀, hh, hg⟩) le_rfl le_rfl le_rfl
       else Spec.dead.mono (fun h hp ↦ hh hp.2.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
       (fun h hp ↦ ⟨h, rfl, hp.1, hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  let S := (appendOpening (X := fun cs h ↦ (openingClaims μ R P).after h = some (.ret cs))
-    (verifyStackedOpening μ R) (prefixSpec hs hadm P hP hL hε).anchor F hε).anchor
+  let S := (appendOpening hC (X := fun cs h ↦ (openingClaims C P μ R).after h = some (.ret cs))
+    (C.opening μ R) (prefixSpec hC hadm P hP hL hε).anchor F hε).anchor
   refine ⟨S.mono (fun _ h ↦ h) (fun _ h hp ↦ ⟨hp.2, ?_⟩) le_rfl le_rfl le_rfl,
     fun hD ↦ hD.2.2 rfl, fun e hce hw ↦ ⟨?_, rfl, List.cons_ne_nil _ _⟩⟩
   · -- The composed extractor reads the split where the opening started.
     obtain ⟨cs, h₀, hh, l, rfl, W, hW, q, hq, hc, hv⟩ := hp.1
     refine ⟨W, hW, q, ?_, hc, not_not.1 hv⟩
     have hex : ∃ s : List StackClaim × List Ev × List Ev,
-        h₀ ++ l = s.2.1 ++ s.2.2 ∧ (openingClaims μ R P).after s.2.1 = some (.ret s.1) :=
+        h₀ ++ l = s.2.1 ++ s.2.2 ∧ (openingClaims C P μ R).after s.2.1 = some (.ret s.1) :=
       ⟨(cs, h₀, l), rfl, hh⟩
     rw [compiledExtractor, dite_eq_left hex]
     obtain ⟨he, hs'⟩ := hex.choose_spec
@@ -497,10 +485,10 @@ theorem compiledKnowledgeSound_holds : CompiledKnowledgeSound := by
     subst hs'
     exact hq
   · -- Right after a well-shaped root, the doom is the root's.
-    have hshape := Whir.Params.shape_commitStack hadm hw hce
+    have hshape := onlyRoot_readCommitment hw (by rwa [hC.commit_eq hadm] at hce)
     refine (Spec.bindD_none (openingClaims_retSplit_root P hce)).2 ?_
-    exact ⟨prefixSpec_D hs hadm P hP hL hε hce ⟨hshape, firstWordC_of_shape hshape⟩, rfl,
+    exact ⟨prefixSpec_D hC hadm P hP hL hε hce ⟨hshape, hshape.firstWord⟩, rfl,
       List.cons_ne_nil _ _⟩
 
 end
-end LeanVM.Protocol.Pcs.Piop
+end LeanVM.Protocol.Compiler

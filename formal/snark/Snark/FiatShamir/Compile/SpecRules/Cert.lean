@@ -6,7 +6,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Bind
+public import Common.RoundByRound.SpecRules.Bind
 public import Snark.Piop.Field
 
 /-!

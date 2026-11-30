@@ -9,17 +9,18 @@ module
 
 public import Pcs.Whir.Params.DescentCheck
 public import Pcs.Whir.Sound.Descent
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Common.RoundByRound.SpecRules.Leaves
 import Common.Field
 import Common.FieldBits
-import Pcs.FiatShamir.Compile.Prog
-import Pcs.FiatShamir.Compile.SpecRules.Basic
-import Pcs.FiatShamir.Compile.SpecRules.Bind
-import Pcs.FiatShamir.Compile.SpecRules.Frame
+import Common.RoundByRound.Prog
+import Common.RoundByRound.SpecRules.Basic
+import Common.RoundByRound.SpecRules.Bind
+import Pcs.FiatShamir.Compile.SpecRules.CommitStack
 import Pcs.Statement.Multilinear
 import Pcs.Statement.Parameters
 import Pcs.Statement.Prover.Script
-import Pcs.Statement.RoundByRound
+import Common.Statement.Verifier.RoundByRound
+import Pcs.Statement.Security
 import Pcs.Statement.Scheme
 import Pcs.Statement.Sumcheck
 import Pcs.Statement.Whir

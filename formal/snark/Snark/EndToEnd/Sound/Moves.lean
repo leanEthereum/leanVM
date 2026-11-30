@@ -12,10 +12,10 @@ module
 public import Pcs.FiatShamir.Compile.SpecRules.Grind
 import Snark.Verifier.Phases
 public import Snark.Verifier.KeccakPack
-public import Pcs.FiatShamir.Compile.Prog
+public import Common.RoundByRound.Prog
 import Pcs.ToMathlib.List
 public import Snark.Piop.Field
-public import Pcs.Statement.Piop
+public import Snark.Statement.Compiler.Iop
 
 /-!
 # The prover moves of the leanVM verifier
@@ -29,10 +29,10 @@ the follower of a return right after a proof of work must start with a challenge
 
 * `Moves.grindThenSample`: a whole program whose returns need no follower (`G := False`) has
   `GrindThenSample`, the property the random-oracle theorem's grind step reads
-  (`Pcs.FiatShamir.Compile.Prog`): the challenge after a proof of work is drawn by the grind's own
+  (`Common.RoundByRound.Prog`): the challenge after a proof of work is drawn by the grind's own
   permutation;
 * `Moves.reach_commits`, `Moves.scalarOnly`: a sub-program that touches no commitment
-  (`c := False`) adds none to a run, and is a scalar-only program (`Pcs.Piop.ScalarOnly`);
+  (`c := False`) adds none to a run, and is a scalar-only program (`Compiler.ScalarOnly`);
 * `Moves.grindBits_le`: on a program whose proofs of work have at most `B` bits, every reachable
   history ends with a proof of work of at most `B` bits.
 
@@ -275,8 +275,8 @@ theorem reach_commits {p : VerifierProgram α} (hp : Moves g False Q G p) {h₀ 
   | query _ _ _ ih => simp [commits_snoc, ih, commits]
 
 /-- **A program that touches no commitment is scalar-only**: it commits nothing and opens
-nothing (`Pcs.Piop.ScalarOnly`). -/
-theorem scalarOnly {p : VerifierProgram α} (hp : Moves g False Q G p) : Pcs.Piop.ScalarOnly p := by
+nothing (`Compiler.ScalarOnly`). -/
+theorem scalarOnly {p : VerifierProgram α} (hp : Moves g False Q G p) : Compiler.ScalarOnly p := by
   induction p with
   | ret a => exact .ret a
   | fail => exact .fail

@@ -1,5 +1,5 @@
 /-
-  Pcs.Statement.RoundByRound
+  Common.Statement.Verifier.RoundByRound
 
   The round-by-round vocabulary of the verifier language: interactive histories, local runs of a
   sub-program, and the doom/potential specification its soundness contracts are written in.
@@ -7,8 +7,7 @@
 
 module
 
-public import Pcs.Statement.Parameters
-public import Pcs.Statement.Prover.Script
+public import Common.Statement.Verifier.Script
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Basic.ENNReal.Operations
 
@@ -29,7 +28,7 @@ round-by-round soundness contract on it.
   history `h₀`, every opening answered from the words committed so far and every committed word
   well shaped (`WellShaped`).
 * `VerifierProgram.interact chal p S h`: the interactive run of `p` against a prover's script `S`
-  (`Pcs/Statement/Prover/Script.lean`) after the history `h`, the challenge drawn after a history
+  (`Script.lean`) after the history `h`, the challenge drawn after a history
   `h'` being `chal h'`; completeness statements quantify over every `chal`, and
   `VerifierProgram.AlwaysAccepts p S` says `S` makes `p` accept for every `chal`.
 * `Spec p Pre Post εmax L T`: a specification of the sub-program `p` run after any history `h₀`.
@@ -46,7 +45,8 @@ round-by-round soundness contract on it.
   doom.
 
 This is round-by-round soundness ([CCHLRR19]) with the challenges between two prover messages
-taken together. `εmsg = 2^-securityBits` is the error every verifier message is held to.
+taken together. The error a protocol holds its messages to is its own (leanVM's, `εmsg`, is
+`Pcs.Statement.Parameters`').
 -/
 
 namespace LeanVM.Protocol.Compile
@@ -206,10 +206,6 @@ structure Spec (p : VerifierProgram α) (Pre : List Ev → Prop) (Post : α → 
   /-- At a boundary in doom, the discounted potential is at most `εmax`. -/
   bound : ∀ {h₀ l}, p.Reach h₀ l → l ≠ [] → EndsMove l → D h₀ l →
     (2 : ENNReal)⁻¹ ^ grindBits l * V h₀ l ≤ εmax
-
-/-- The round-by-round error every verifier message is held to after its grind,
-`2^-securityBits = 2^-125`. -/
-noncomputable def εmsg : ENNReal := 2⁻¹ ^ securityBits
 
 end
 end LeanVM.Protocol.Compile

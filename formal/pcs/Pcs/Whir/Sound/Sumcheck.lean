@@ -75,7 +75,14 @@ def bitsL {n : ℕ} (p : Fin n → Bool) : List E := List.ofFn fun i ↦ bitE (p
 
 -- `IsMultiaffine` is the statement's (`Pcs/Statement/Scheme.lean`).
 
-namespace IsMultiaffine
+end
+end LeanVM.Protocol.Whir.Sound
+
+namespace LeanVM.Protocol.IsMultiaffine
+
+open LeanVM.Parameters
+
+@[expose] public section
 
 variable {n : ℕ} {Φ Ψ : List E → E}
 
@@ -123,7 +130,14 @@ theorem sum {ι : Type*} (s : Finset ι) (Φs : ι → List E → E)
     simp only [Finset.sum_insert ha]
     exact (h a (Finset.mem_insert_self a s)).add (ih fun i hi ↦ h i (Finset.mem_insert_of_mem hi))
 
-end IsMultiaffine
+end
+end LeanVM.Protocol.IsMultiaffine
+
+namespace LeanVM.Protocol.Whir.Sound
+
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset
+
+@[expose] public section
 
 /-! ## Claims -/
 

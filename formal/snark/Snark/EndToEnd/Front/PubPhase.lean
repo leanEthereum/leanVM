@@ -12,7 +12,7 @@ import Pcs.Whir.NovelBasis
 import Snark.Piop.Field
 public import Snark.EndToEnd.Claims
 public import Snark.EndToEnd.Front.PubEscape
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Common.RoundByRound.SpecRules.Leaves
 public import Snark.Piop.PublicInput
 public import Snark.Piop.LeanIsa
 public import Snark.EndToEnd.Front.InstanceWith

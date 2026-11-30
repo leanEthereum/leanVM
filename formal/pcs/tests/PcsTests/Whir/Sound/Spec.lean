@@ -33,6 +33,7 @@ namespace LeanVMTests.Protocol.Whir.Sound
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound ReedSolomon.HiddenDerivative
+open LeanVM.Protocol (IsMultiaffine)
 
 /-! ## A concrete level code -/
 

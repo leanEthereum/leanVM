@@ -1,5 +1,5 @@
 /-
-  Pcs.FiatShamir.Compile.SpecRules.Bind
+  Common.RoundByRound.SpecRules.Bind
 
   The structural rules of the specification calculus: consequence, sequencing (`Spec.bind`),
   and case splits on values.
@@ -7,7 +7,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Basic
+public import Common.RoundByRound.SpecRules.Basic
 
 /-!
 # Structural rules for specifications

@@ -12,9 +12,9 @@ public import Snark.PcsBridge.Game.Statement
 public import Snark.EndToEnd.Sound.Statements
 public import Snark.EndToEnd.Sound.Assemble
 public import Snark.EndToEnd.Sound.Moves
-public import Pcs.FiatShamir.Compile.SpecRules.Frame
+public import Pcs.FiatShamir.Compile.SpecRules.CommitStack
 public import Snark.FiatShamir.Compile.SpecRules.Cert
-public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Common.RoundByRound.SpecRules.Leaves
 public import Snark.Verifier.Cost
 import Snark.EndToEnd.Sound.Runs
 import Pcs.Whir.Params.Opening
@@ -61,7 +61,7 @@ open LeanVM.Protocol.EndToEnd.Sound (eBatchOf wordE kNat limb_wordE kNat_ofBits 
   after_drop esc_drop boundary_drop boundary_map_read grindBits_map_read commits_map_read
   boundary_append_of reachable_of_after_reads extractedFrom_eq after_bind_ret
   retSplit_eq_none_of_after)
-open LeanVM.Protocol.Whir.Sound (IsMultiaffine ShapeOK₀)
+open LeanVM.Protocol.Whir.Sound (ShapeOK₀)
 open LeanVM.Protocol.Rom (romExperiment)
 open OracleComp OracleSpec
 open scoped ENNReal

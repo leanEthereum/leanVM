@@ -15,7 +15,7 @@ import Snark.EndToEnd.Front.BusTable
 public import Snark.EndToEnd.Front.LayoutBridgeB
 public import Snark.EndToEnd.Front.KeccakLayout
 public import Snark.EndToEnd.Sound.Returns
-public import Pcs.FiatShamir.Compile.SpecRules.Frame
+public import Pcs.FiatShamir.Compile.SpecRules.CommitStack
 public import Snark.Piop.Keccak.Gkr
 import Snark.Piop.LeanIsa.Read
 

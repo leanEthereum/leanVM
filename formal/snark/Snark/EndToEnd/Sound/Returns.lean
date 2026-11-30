@@ -9,7 +9,7 @@
 module
 
 public import Snark.Verifier.Claims
-import Pcs.FiatShamir.Compile.SpecRules.Basic
+import Common.RoundByRound.SpecRules.Basic
 import Snark.Piop.Field
 
 /-!

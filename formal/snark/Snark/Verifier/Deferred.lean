@@ -10,7 +10,7 @@ module
 
 public import Snark.Facts.Verifier
 public import Snark.Verifier.Claims
-import Pcs.FiatShamir.Compile.Prog
+import Common.RoundByRound.Prog
 import Snark.FiatShamir.WithHash
 import Snark.FiatShamir.WithHashBridge
 public import CompPoly.Univariate.Basic

@@ -13,7 +13,7 @@ import Snark.Facts.Verifier
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-public import Pcs.FiatShamir.Compile.Prog
+public import Common.RoundByRound.Prog
 import Snark.FiatShamir.KeccakHash
 public import Common.FieldBits
 import Snark.Piop.Field

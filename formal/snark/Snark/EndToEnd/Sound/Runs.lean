@@ -9,7 +9,7 @@
 module
 
 public import Snark.Verifier.Claims
-import Pcs.FiatShamir.Compile.SpecRules.Frame
+import Pcs.FiatShamir.Compile.SpecRules.CommitStack
 public import Snark.FiatShamir.Compile.Rom.History
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
@@ -23,7 +23,7 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
   program that returns `a`, and every commitment in it holds a well-shaped word;
   `after_extractedHistory`: hence for an accepted proof.
 * `readSizes_ne_ret`: the announced sizes are read (the stack's root's runs are
-  `commitStack_after_ret`, `Pcs/FiatShamir/Compile/SpecRules/Frame.lean`).
+  `commitStack_after_ret`, `Pcs/FiatShamir/Compile/SpecRules/CommitStack.lean`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound

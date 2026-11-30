@@ -379,7 +379,7 @@ built (`frontIface`).
   specification of what is extracted, not an algorithm).
 * `doomed_of_not_extracted`: a proof accepted while the extractor finds no good candidate has a
   doomed boundary prefix: right after the stack's root the certificate's doom is
-  `Pcs.Piop.RootDoom` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
+  `Compiler.RootDoom` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
   (`Whir.Params.shape_commitStack`), on the run's well-shaped commitment.
 -/
 
@@ -461,12 +461,12 @@ root's postcondition. -/
 theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : Pcs.Piop.RootDoom (μs prog s) ρ (commits (h₀ ++ [e]))) :
+    (hpost : Compiler.RootDoom O.pcs (μs prog s) ρ (commits (h₀ ++ [e]))) :
     (realSpec O (frontIface prog input) moves_computedBytecodeValue hs hadm).D h₀ [e] := by
   rw [realSpec, Spec.congr_D]
-  refine (Spec.bindD_none (Pcs.Piop.openingClaims_retSplit_root _ hce)).2 ?_
+  refine (Spec.bindD_none (Compiler.openingClaims_retSplit_root (C := O.pcs) _ hce)).2 ?_
   rw [Spec.mono_D]
-  exact Pcs.Piop.prefixSpec_D O.sound hadm _ _ le_rfl le_rfl hce hpost
+  exact Compiler.prefixSpec_D O.pcs_sound hadm _ _ le_rfl le_rfl hce hpost
 
 /-- **After the stack's root, the certificate's doom is the root's**: along a history where
 `readAnnouncedSizes` returned the layout of admissible sizes `s` and the root was committed by `e`,
@@ -476,7 +476,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : Pcs.Piop.RootDoom (μs prog s) ρ (commits (l₁ ++ [e]))) :
+    (hpost : Compiler.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
   set pd := publicInputDigest input
@@ -672,7 +672,7 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     simp
   have hshape : Whir.Sound.ShapeOK₀ (μs prog s) ρ (commits (l₁ ++ [e])) := by
     rw [hcomm]; exact Whir.Params.shape_commitStack hadm hwell hce'
-  have hdoom : Pcs.Piop.RootDoom (μs prog s) ρ (commits (l₁ ++ [e])) :=
+  have hdoom : Compiler.RootDoom O.pcs (μs prog s) ρ (commits (l₁ ++ [e])) :=
     ⟨hshape, firstWordC_of_shape hshape⟩
   exact ⟨l₁ ++ [e], hpre, by rw [he]; exact boundary_append_commit _ _ _ _,
     leanVmSpec_D_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hdoom⟩

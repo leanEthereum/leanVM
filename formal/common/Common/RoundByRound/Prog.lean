@@ -1,5 +1,5 @@
 /-
-  Pcs.FiatShamir.Compile.Prog
+  Common.RoundByRound.Prog
 
   The interactive-oracle reading of the verifier language of `Common.Statement.Verifier.Transcript`: histories
   of prover messages, challenges and committed words, and the round-by-round certificate whose
@@ -8,15 +8,14 @@
 
 module
 
-public import Pcs.Statement.Prover.Script
-public import Pcs.Statement.RoundByRound
+public import Common.Statement.Verifier.Script
+public import Common.Statement.Verifier.RoundByRound
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Basic.ENNReal.Operations
 public import Common.FieldBits
-public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 
@@ -115,7 +114,7 @@ noncomputable instance instFintypeKState : Fintype LeanVM.Semantics.KeccakState 
 /-! ## The interactive reading -/
 
 -- `Word`, the histories (`Ev`, `commits`, `answer`) and `VerifierProgram.after` are the
--- statement's (`Pcs/Statement/RoundByRound.lean`).
+-- statement's (`common/Common/Statement/Verifier/RoundByRound.lean`).
 
 namespace VerifierProgram
 

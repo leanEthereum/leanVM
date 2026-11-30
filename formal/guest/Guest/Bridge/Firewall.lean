@@ -15,7 +15,7 @@ open Lean Elab Command in
   let forbidden := [`Guest.Bridge.Prefix, `Guest.Bridge.Cells, `Guest.Bridge.Track,
     `Guest.Bridge.RefTrace,
     `Guest.Bridge.RefHonest, `Guest.Bridge.TrackHonest, `Guest.Mode,
-    `Guest.Functions, `Snark.Piop, `Snark.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Snark.FiatShamir, `Snark.EndToEnd,
+    `Guest.Functions, `Snark.Piop, `Snark.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Common.Statement.Verifier.Script, `Snark.FiatShamir, `Snark.EndToEnd,
     `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Guest.Logic,
     `Guest.Bytecode, `Snark.Prover, `Isa.Execute, `Guest.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
     `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,

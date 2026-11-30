@@ -8,9 +8,9 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.Prog
-public import Pcs.FiatShamir.Compile.Strategy
-public import Pcs.Statement.RoundByRound
+public import Common.RoundByRound.Prog
+public import Common.RoundByRound.Strategy
+public import Common.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Prover.Script
 
 /-!
@@ -39,7 +39,7 @@ verifier reads them, carrying whatever state it needs in ordinary bindings.
   that agrees with the replay of `H` after `h` runs `P` from `h` to a result related by `R`, for
   every challenge function, and commits well-shaped words on the way.
 * `interact_of_follows`: if `H` follows `P` from the commitments of `h`, the interactive run
-  `P.interact chal H h` (`Pcs/Statement/RoundByRound.lean`) returns, for every `chal`, a result
+  `P.interact chal H h` (`common/Common/Statement/Verifier/RoundByRound.lean`) returns, for every `chal`, a result
   related by `R`.
 * `runFrom_of_interact`, `wins_of_alwaysAccepts`: conversely, a script whose interactive run
   returns has a replay that runs to the same result with well-shaped words; one that always wins

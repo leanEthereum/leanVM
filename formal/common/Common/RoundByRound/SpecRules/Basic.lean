@@ -1,5 +1,5 @@
 /-
-  Pcs.FiatShamir.Compile.SpecRules.Basic
+  Common.RoundByRound.SpecRules.Basic
 
   Runs of a sequenced verifier program: where a run of `p.bind f` leaves `p`, the program and the
   local runs of a `bind` in terms of those of its parts, and the local runs from the empty
@@ -8,7 +8,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.Prog
+public import Common.RoundByRound.Prog
 
 /-!
 # Runs of a sequenced program
