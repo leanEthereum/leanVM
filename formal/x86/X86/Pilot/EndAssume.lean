@@ -16,6 +16,12 @@ From `End.Assumptions`: the allocator model's top bounds (`Sd.TopOk`, `ToBytes.L
 `End.Args` with the assumptions: a function's stack `MallocKit.Stk K` for every frame `K` with
 `K + allocStackBytes ≤ S` (`stk_of_args`), the stack window's apartness at that frame (`apart_win`), and the
 registry's `Reg0` at the entry (`reg0_of_args`: no entry at a byte that is not data memory, from `Alloc.RegInv`).
+
+From the null page (`Args.stackLo`, `Args.nullPage`, `Assumptions.baseLo`): a range `(p, k)` within the first 4096
+addresses, such as an empty vector's dangling pointer (its alignment, `1` to `4095`), is apart from the registry
+(`null_apart_reg`), the entry's stack window and every frame in it (`null_apart_stack`, `null_apart_win`), and
+every range of data memory at the entry (`null_apart_mapped`, `null_apart_mapped0` for `k = 0`); hence
+`FvPDefs.Pre.wLo` (`wLo_of_args`) and the contracts' `e8` (`e8_of`).
 -/
 
 namespace X86.Pilot.EndAssume
@@ -90,6 +96,63 @@ theorem stk_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions
 theorem reg0_of_args {T : Target} {S : Nat} {m : MachineData} (h : Args T S m) :
     ∀ q, m.dmem.get? q = none → live m.dmem q = none :=
   reg0_of_regInv h.reg
+
+/-! ## The null page -/
+
+/-- **The registry is apart from the null page.** -/
+theorem null_apart_reg (ha : Assumptions) {p : BitVec 64} {k : Nat} (hp : p.toNat + k ≤ 4096) :
+    Apart p k base size :=
+  .inl (by have := ha.baseLo; omega)
+
+/-- **Address 8 is off the registry** (the contracts' `e8`: `FvPDefs.Pre`, `StackOpenDefs.Pre`). -/
+theorem e8_of (ha : Assumptions) : Apart 8#64 0 base size := null_apart_reg ha (by decide)
+
+/-- **The entry's stack window is apart from the null page.** -/
+theorem null_apart_stack {T : Target} {S : Nat} {m : MachineData} (h : Args T S m) {p : BitVec 64} {k : Nat}
+    (hp : p.toNat + k ≤ 4096) : Apart p k (stackWin S m) (S + 8) :=
+  .inl (by have := h.stackLo; omega)
+
+/-- A frame of `K` bytes and an allocator call below it start at or above the entry's stack window. -/
+theorem win_ge {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)
+    (hK : K + allocStackBytes ≤ S) : (stackWin S m).toNat ≤ (MallocKit.W K m).toNat := by
+  have hs := ha.allocStack
+  have hS := h.stack.1
+  unfold stackWin MallocKit.W
+  rw [toNat_below hS, toNat_below (x := rspOf m) (c := stack + K) (by omega)]
+  omega
+
+/-- **A frame of `K` bytes and an allocator call below it are apart from the null page.** -/
+theorem null_apart_win {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)
+    (hK : K + allocStackBytes ≤ S) {p : BitVec 64} {k : Nat} (hp : p.toNat + k ≤ 4096) :
+    Apart p k (MallocKit.W K m) (stack + K + 8) :=
+  .inl (by have := h.stackLo; have := win_ge ha h hK; omega)
+
+/-- **`FvPDefs.Pre.wLo`**: the frame starts above the first 16 addresses. -/
+theorem wLo_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)
+    (hK : K + allocStackBytes ≤ S) : 16 ≤ (MallocKit.W K m).toNat := by
+  have := h.stackLo
+  have := win_ge ha h hK
+  omega
+
+/-- **Data memory at the entry lies above the null page.** -/
+theorem data_ge {T : Target} {S : Nat} {m : MachineData} (h : Args T S m) {q : BitVec 64}
+    (hq : (m.dmem.get? q).isSome) : 4096 ≤ q.toNat :=
+  Nat.le_of_not_lt fun hlt => by rw [h.nullPage q hlt] at hq; exact nomatch hq
+
+/-- **A nonempty range of data memory at the entry is apart from the null page.** -/
+theorem null_apart_mapped {T : Target} {S : Nat} {m : MachineData} (h : Args T S m) {p x : BitVec 64} {k n : Nat}
+    (hp : p.toNat + k ≤ 4096) (hm : Mapped m.dmem x n) (hn : 0 < n) : Apart p k x n := by
+  have h0 := hm 0 hn
+  rw [BitVec.add_zero] at h0
+  exact .inl (by have := data_ge h h0; omega)
+
+/-- **An empty range in the null page is apart from every range of data memory at the entry.** -/
+theorem null_apart_mapped0 {T : Target} {S : Nat} {m : MachineData} (h : Args T S m) {p x : BitVec 64} {n : Nat}
+    (hp : p.toNat ≤ 4096) (hm : Mapped m.dmem x n) : Apart p 0 x n := by
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · unfold Apart
+    omega
+  · exact null_apart_mapped h (by omega) hm hn
 
 /-- The image apart from a frame of `K` bytes and an allocator call below it (`FvPDefs.Pre.imgW`). -/
 theorem imgW_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)

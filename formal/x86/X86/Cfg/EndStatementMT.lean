@@ -9,7 +9,7 @@ public import X86.Pilot.DispatchAlloc
 
 `X86.End.EndStatement` with its pool assumption replaced: `PoolContractMT` states `stable_parallel::dispatch` on any
 number of threads, where `PoolContractK` states only its single-thread path. Nothing else changes: the target, the
-arguments, the precondition, the postcondition and the other four assumptions are `EndStatement`'s.
+arguments, the precondition, the postcondition and the other assumptions are `EndStatement`'s.
 
 **What `dispatch(n_tasks, call, data)` does on `threads` threads.** With `threads <= 1` or `n_tasks <= 1` it runs
 `call(data, 0, n_tasks)` inline (none with no task). Otherwise the dispatcher publishes the job to the pool's workers
@@ -88,6 +88,7 @@ structure AssumptionsMT : Prop where
   allocStack : AllocModel.stack ≤ X86.End.allocStackBytes
   liveLow : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 47
   regSize : 0 < AllocModel.size
+  baseLo : 4096 ≤ AllocModel.base.toNat
   pool : PoolContractMT X86.End.poolStackBytes
 
 /-- **The end statement over the multithreaded binary**: `X86.End.EndStatement` under `AssumptionsMT`. -/

@@ -16,7 +16,8 @@ satisfies `X86.End.Args` with `stackBytes` of stack, with the image loaded, that
 
 The state: the image's data pieces written at their addresses (`imgW`, from `0x200CE0`, below `2^22`), the stack
 window below RSP `2^40 + 8`, the guest at `2^41`, the input at `2^42`, the output buffer at `2^43`, the allocator's
-registry `NonVacuity.pool`'s byte at `0x20000`.
+registry `NonVacuity.pool`'s byte at `0x20000`; nothing below the image is data memory (`gate_low`), so the null page
+is free.
 -/
 
 namespace X86.Pilot.EndGate
@@ -158,30 +159,35 @@ noncomputable def gateState (gb input : List UInt8) (cap : Nat) : MachineData wh
 theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-/-- The registry's byte is not data memory in the gate's state: no block is live. -/
-theorem gate_live (gb input : List UInt8) (cap : Nat) (hg : gb.length ≤ 4294967296) (hi : input.length ≤ 4294967296)
-    (hc : cap ≤ 4294967296) (p : BitVec 64) : AllocModel.live (gateState gb input cap).dmem p = none := by
+/-- No byte below the image's is data memory in the gate's state. -/
+theorem gate_low (gb input : List UInt8) (cap : Nat) (hg : gb.length ≤ 4294967296) (hi : input.length ≤ 4294967296)
+    (hc : cap ≤ 4294967296) (q : BitVec 64) (hq : q.toNat < 2100448) : (gateState gb input cap).dmem.get? q = none := by
   have hl := imgW_len
   have hb := base_toNat
-  have e1 : (imgW (mem0 gb input cap)).get? 0x20000#64 = (mem0 gb input cap).get? 0x20000#64 := by
+  have e1 : (imgW (mem0 gb input cap)).get? q = (mem0 gb input cap).get? q := by
     unfold imgW
     refine writeBytes_out _ _ _ _ (by omega) ?_
     unfold InRange
     bv_omega
-  have e2 : (mem0 gb input cap).get? 0x20000#64 = (memB gb cap).get? 0x20000#64 :=
+  have e2 : (mem0 gb input cap).get? q = (memB gb cap).get? q :=
     writeBytes_out input _ _ _ (by omega) (by unfold InRange; bv_omega)
-  have e3 : (memB gb cap).get? 0x20000#64 = (memA cap).get? 0x20000#64 :=
+  have e3 : (memB gb cap).get? q = (memA cap).get? q :=
     writeBytes_out gb _ _ _ (by omega) (by unfold InRange; bv_omega)
-  have n1 : ¬ InRange (BitVec.ofNat 64 8796093022208) cap 0x20000#64 := by unfold InRange; bv_omega
-  have n2 : ¬ InRange (BitVec.ofNat 64 stkA) 4194312 0x20000#64 := by
-    show ¬ InRange (BitVec.ofNat 64 1099507433480) 4194312 0x20000#64
+  have n1 : ¬ InRange (BitVec.ofNat 64 8796093022208) cap q := by unfold InRange; bv_omega
+  have n2 : ¬ InRange (BitVec.ofNat 64 stkA) 4194312 q := by
+    show ¬ InRange (BitVec.ofNat 64 1099507433480) 4194312 q
     unfold InRange
     bv_omega
-  have e4 : (memA cap).get? 0x20000#64 = none := by
+  have e4 : (memA cap).get? q = none := by
     unfold memA
     rw [fill_get _ _ _ cap (by omega), ite_eq_right n1, fill_get _ _ _ 4194312 (by omega), ite_eq_right n2]
     simp
-  have hr : (gateState gb input cap).dmem.get? regB = none := e1.trans (e2.trans (e3.trans e4))
+  exact e1.trans (e2.trans (e3.trans e4))
+
+/-- The registry's byte is not data memory in the gate's state: no block is live. -/
+theorem gate_live (gb input : List UInt8) (cap : Nat) (hg : gb.length ≤ 4294967296) (hi : input.length ≤ 4294967296)
+    (hc : cap ≤ 4294967296) (p : BitVec 64) : AllocModel.live (gateState gb input cap).dmem p = none := by
+  have hr : (gateState gb input cap).dmem.get? regB = none := gate_low gb input cap hg hi hc _ (by decide)
   show (if _ then _ else _) = _
   exact ite_eq_right fun h => by rw [hr] at h; exact nomatch h.1
 
@@ -235,7 +241,8 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
     fun h => h
   refine ⟨⟨?_, hrsi, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_,
     labels_low, by simp only [Nat.reducePow]; omega, by rw [hrcx]; simp only [Nat.reducePow]; omega,
-    by rw [hr9]; simp only [Nat.reducePow]; omega, ?_⟩, ?_, hr9⟩
+    by rw [hr9]; simp only [Nat.reducePow]; omega, ?_, by rw [hwin, tS]; omega,
+    fun q hq => gate_low _ _ _ hg hi hc q (by omega)⟩, ?_, hr9⟩
   · rw [hrdi]; exact hgu
   · rw [hrdx, hrcx]; exact Mapped.of_bytesAt hin
   · rw [hr8, hr9]; exact hout
