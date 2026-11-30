@@ -5,11 +5,12 @@ public import X86.Pilot.FvPCallees
 /-!
 # `leanvm_fv_prove`: the steps and their composition
 
-The cut at 1547 (`ITB`, both encodings returned) with what the tail of drops needs: the encodings' vectors (`EncAt`),
-the frame's words (the children's vector, the output), the pending drops (`dropsT`). The steps (`GuestOk` to
-`RetOk`) each run from one cut to the next ones; `spec` composes them, by `loopTo` over each loop's count, into the
-contract. The cuts' registers and frame words beyond `Body` are to be added as the steps are proved; the callees'
-contracts enter each step's proof as hypotheses (`SweepFVProgram` lists the ones in the program).
+The cuts at 1480 (`IEndO`: `IEnd` with what the node and the trailing check's error need), 1513 (`INRO`: the node's
+`Post` passed on) and 1547 (`ITB`, both encodings returned) with what the tail of drops needs: the encodings'
+vectors (`EncAt`), the frame's words (the children's vector, the output), the pending drops (`dropsT`). The steps
+(`GuestOk` to `RetOk`) each run from one cut to the next ones; `spec` composes them, by `loopTo` over each loop's
+count, into the contract. The cuts' registers and frame words beyond `Body` are to be added as the steps are proved;
+the callees' contracts enter each step's proof as hypotheses (`SweepFVProgram` lists the ones in the program).
 -/
 
 namespace X86.Pilot.FvPCuts
@@ -67,6 +68,56 @@ def ITB (K : Nat) (m d : MachineData) : Prop :=
       reg d .rbx = fa m 6384 ∧ reg d .r12 = fa m 456 ∧
       Own K m d ([frP (word d.dmem (fa m 464)), frP (word d.dmem (fa m 6392))] ++ dropsT m a n (reg d .rbp))
 
+/-- `Own` with each pending drop's bytes data memory and each of its blocks' start one of its bytes (what a callee
+whose frame holds the bytes that were not data memory keeps). -/
+structure OwnX (K : Nat) (m d : MachineData) (ps : List Pd) : Prop where
+  own : Own K m d ps
+  fm : ∀ p ∈ ps, ∀ x ∈ p.C.foot (vm m d p), ∀ i < x.2, (d.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome
+  bf : ∀ p ∈ ps, ∀ b ∈ p.C.blk (vm m d p), ∃ x ∈ p.C.foot (vm m d p), ∃ i < x.2, x.1 + BitVec.ofNat 64 i = b.1
+
+/-- The heap blocks the node reads or frees (`NodeAggDefs.roL`, `rawBlks`): the stacked bytecode's (its vector at
+6256), the children's buffer, each child's three vectors', the raw signers' vectors'. -/
+def hpL (m : MachineData) (d : DataMem) : List (BitVec 64 × Nat) :=
+  [blkR d (fa m 6256) 8, blkR d (fa m 120) 160] ++
+    ((List.range (lenAt d (fa m 120))).flatMap fun i =>
+      [blkR d (ptrAt d (fa m 120) + BitVec.ofNat 64 (160 * i)) 64,
+        blkR d (ptrAt d (fa m 120) + BitVec.ofNat 64 (160 * i) + 24#64) 64,
+        blkR d (ptrAt d (fa m 120) + BitVec.ofNat 64 (160 * i) + 88#64) 16]) ++
+    [blkR d (fa m 144) 2468, blkR d (fa m 168) 7804]
+
+/-- **The heap blocks at 1480**: apart, none data memory at the entry. -/
+structure NF (m : MachineData) (d : DataMem) : Prop where
+  sep : Sep (hpL m d)
+  fresh : ∀ b ∈ hpL m d, ∀ t < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 t) = none
+
+/-- The drops pending at 1480, in the trailing check's error's order: the leanSPHINCS and leanXMSS vectors' buffers
+(capacities `cs`, `cx`), the children (`n` at `a`) and their buffer (capacity `c`), the program. -/
+def dropsE (m : MachineData) (cs ps cx px a n c : BitVec 64) : List Pd :=
+  optF cs ps ++ optF cx px ++ chP a n :: optF c a ++ [pgP m]
+
+/-- **At 1480**, all the node and the trailing check need: the reads (`inputW`, bytes `rest` left, their count in
+R13, the rate a byte), the program, the three vectors, the heap blocks (`NF`); the frame's words (the children's
+pointer and length
+copied at 24 and 40, the rate at 80, the vectors' headers, the output); the pending drops (`dropsE`, `OwnX`). -/
+def IEndO (K : Nat) (m d : MachineData) : Prop :=
+  ∃ r rest, inputW.run (inputOf m) = some (r, rest) ∧ r.logInvRate < 256 ∧ IProg m d ∧
+    VecOf ChildAt 160 d.dmem (fa m 120) r.children ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.xmss ∧
+    VecOf SignerAt 7804 d.dmem (fa m 168) r.sphincs ∧ NF m d.dmem ∧ (reg d .r13).toNat = rest.length ∧
+    ∃ cs ps cx px a n c, WordsAt d.dmem (G m) [(24, a), (40, n), (80, BitVec.ofNat 64 r.logInvRate), (120, c),
+      (128, a), (136, n), (144, cx), (152, px), (168, cs), (176, ps), (256, oP m), (264, reg m .r9)] ∧
+      OwnX K m d (dropsE m cs ps cx px a n c)
+
+/-- **At 1513**: the node returned (`NodeAggDefs.Post` from its entry `mn`, whose input is the model's and whose raw
+blocks were not data memory at the entry); RBX the result's slot, RBP the children's capacity; the frame's words; the
+children, their buffer and the program pending (`OwnX`). -/
+def INRO (K Kn : Nat) (m d : MachineData) : Prop :=
+  ∃ c i mn, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
+    NodeAggDefs.inOf mn = nodeIn (progOf c) i ∧ NodeAggDefs.outOf mn = fa m 11792 ∧ rspOf mn = G m - 8#64 ∧
+    Kept m.dmem mn.dmem ∧ NodeAggDefs.Post Kn M.F mn d ∧
+    (∀ b ∈ NodeAggDefs.rawBlks mn, ∀ t < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 t) = none) ∧
+    ∃ a n c, WordsAt d.dmem (G m) [(24, a), (40, n), (256, oP m), (264, reg m .r9)] ∧ reg d .rbx = fa m 11792 ∧
+      reg d .rbp = c ∧ OwnX K m d (chP a n :: optF c a ++ [pgP m])
+
 /-! ## The steps -/
 
 variable (k K Kn Kc : Nat)
@@ -100,21 +151,21 @@ def XOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 1133 (IX m j) st 
 
 /-- **The leanSPHINCS count** (1262). -/
 def S0Ok : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1262 (IS0 m) st →
-  Eventually stepX (fun st' => At k K m 1279 (ISp m 0) st' ∨ At k K m 1480 (IEnd m) st' ∨
+  Eventually stepX (fun st' => At k K m 1279 (ISp m 0) st' ∨ At k K m 1480 (IEndO K m) st' ∨
     Err' M k K m .decode st') st
 
 /-- **A leanSPHINCS signer** (1279): the key, the message, the signature (FORS, `path_range`, the layers through
 `memcpy`), the push. -/
 def SpOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 1279 (ISp m j) st →
-  Eventually stepX (fun st' => At k K m 1279 (ISp m (j + 1)) st' ∨ At k K m 1480 (IEnd m) st' ∨
+  Eventually stepX (fun st' => At k K m 1279 (ISp m (j + 1)) st' ∨ At k K m 1480 (IEndO K m) st' ∨
     Err' M k K m .decode st') st
 
 /-- **The node** (1480): the trailing bytes' check, `__aggregate_with` (its error refuted by `Pre.ok`). -/
-def NodeOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1480 (IEnd m) st →
-  Eventually stepX (fun st' => At k K m 1513 (INR M m) st' ∨ Err' M k K m .decode st') st
+def NodeOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1480 (IEndO K m) st →
+  Eventually stepX (fun st' => At k K m 1513 (INRO M K Kn m) st' ∨ Err' M k K m .decode st') st
 
 /-- **The encodings** (1513): the result split (`memcpy`), `AggregateClaims::to_bytes`, `AggregateProof::to_bytes`. -/
-def TBOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1513 (INR M m) st →
+def TBOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1513 (INRO M K Kn m) st →
   Eventually stepX (At k K m 1547 (ITB M K m)) st
 
 /-- **The output** (1547): the checks, the writes (`memcpy` twice), the frees and drops; or `OutputTooSmall`. -/
@@ -160,14 +211,14 @@ theorem fromErr {e : Err} {st : MachineState} (h : Err' M k K m e st) : Eventual
 theorem fromTB {st : MachineState} (h : At k K m 1547 (ITB M K m) st) : Eventually stepX (Done M K m) st :=
   Eventually.bind (hs.out hp hc m hpre st h) fun _ h => h.elim (fromRet hs hp hc hpre) (fromErr hs hp hc hpre)
 
-theorem fromNR {st : MachineState} (h : At k K m 1513 (INR M m) st) : Eventually stepX (Done M K m) st :=
+theorem fromNR {st : MachineState} (h : At k K m 1513 (INRO M K Kn m) st) : Eventually stepX (Done M K m) st :=
   Eventually.bind (hs.tb hp hc m hpre st h) fun _ h => fromTB hs hp hc hpre h
 
-theorem fromEnd {st : MachineState} (h : At k K m 1480 (IEnd m) st) : Eventually stepX (Done M K m) st :=
+theorem fromEnd {st : MachineState} (h : At k K m 1480 (IEndO K m) st) : Eventually stepX (Done M K m) st :=
   Eventually.bind (hs.node hp hc m hpre st h) fun _ h => h.elim (fromNR hs hp hc hpre) (fromErr hs hp hc hpre)
 
 theorem fromSp {j : Nat} {st : MachineState} (h : At k K m 1279 (ISp m j) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1480 (IEnd m) st ∨ Err' M k K m .decode st) (nS m)
+  Eventually.bind (loopTo (Q := fun st => At k K m 1480 (IEndO K m) st ∨ Err' M k K m .decode st) (nS m)
     (fun _ _ h => Nat.le_of_lt h.inv.2.1)
     (fun j st h => Eventually.mono (hs.sp hp hc m hpre j st h) fun _ h' => h'.elim .inl .inr) h)
     fun _ h => h.elim (fromEnd hs hp hc hpre) (fromErr hs hp hc hpre)

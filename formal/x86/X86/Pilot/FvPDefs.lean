@@ -9,7 +9,7 @@ public import X86.Code.Image
 
 `leanvm_fv_prove(guest, guest_len, input, input_len, out, out_cap)` (`Leanvm_fv_prove`): RDI:RSI the guest's bytes,
 RDX:RCX the input's, R8:R9 the output buffer. `K` is the stack below the return address (the function's frame of
-19656 bytes, its pushes included, and `Kn` for the deepest callee, the node).
+19656 bytes, its pushes included, a callee's return address, and `Kn` for the deepest callee, the node).
 
 **Pre**: the stack (`Stk`), RSP as at a call; the three buffers data memory, not wrapping, each length below
 `2 ^ 63` (a Rust slice's), the output apart from the inputs; all three apart from the stack window and the registry;
@@ -63,7 +63,7 @@ def ImgApart (a : BitVec 64) (n : Nat) : Prop :=
 structure Pre (K Kn : Nat) (M : Ms) (m : MachineData) : Prop where
   stk : Stk K m
   al : (rspOf m).toNat % 16 = 8
-  kLo : frame + Kn ≤ K
+  kLo : frame + 8 + Kn ≤ K
   kN : 1424 ≤ Kn
   gMap : Mapped m.dmem (gP m) (gN m)
   gNw : NoWrap (gP m) (gN m)

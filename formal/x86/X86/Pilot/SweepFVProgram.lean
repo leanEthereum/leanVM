@@ -3,6 +3,7 @@ module
 public import X86.Pilot.FvPRet
 public import X86.Pilot.FvPOut
 public import X86.Pilot.FvPGuestCuts
+public import X86.Pilot.FvPNodeOk
 public import X86.Pilot.SweepFTProgram
 
 /-!
@@ -10,11 +11,11 @@ public import X86.Pilot.SweepFTProgram
 
 `fv_entry::leanvm_fv_prove` (`Leanvm_fv_prove`) by `FvPCuts.spec`: its proved callees discharged by their program
 theorems, libc's allocator succeeding; `__aggregate_with` by `SweepNodeProgram.nodeAggregateWith` (given its own
-hypotheses: `dispatch`'s contract, the node's unproved callees, its steps); `Program::from` by
-`isaFrom` (no live block ending at the top of the address space, `Sd.TopOk`); left as hypotheses:
-`AggregateProof::to_bytes`'s contract (`ToBytes`, in progress elsewhere) and the function's steps
-(`FvLeft`: the interface's steps but `OutOk`, `RetOk` and `ErrOk`, which `FvPOut` and `FvPRet` prove, the guest's
-as `FvPGuestCuts.GSteps`).
+hypotheses: `dispatch`'s contract, the node's unproved callees, its steps); `Program::from` by `isaFrom` and both
+`to_bytes` by `toBytes2Lv` and `toBytesLv` (no live block ending at the top of the address space, `Sd.TopOk`); left
+as hypotheses: the function's steps (`FvLeft`: the interface's steps but `NodeOk`, `OutOk`, `RetOk` and `ErrOk`,
+which `FvPNodeOk`, `FvPOut` and `FvPRet` prove, the guest's as `FvPGuestCuts.GSteps`) and the node's stack covering
+its callees' (`1424 + Kc ≤ Kn`).
 -/
 
 namespace X86.Pilot
@@ -27,8 +28,8 @@ open X86.Pilot.DropCall X86.Pilot.DropCallSeq X86.Pilot.FvPModel
 theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk) {M : Ms}
     {Kn Kc D : Nat}
     (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps M.F Kc)
-    (hsz : 0 < AllocModel.size) (hK : 328 ≤ Kc) (hns : NodeSteps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D)
-    (htb : Spec (Host.addrOf X86.Code.F.To_bytes.offset) ToBytes.Pre ToBytes.Post) : FvPCalls.Calls M Kn Kc where
+    (hsz : 0 < AllocModel.size) (hK : 328 ≤ Kc) (hns : NodeSteps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D) :
+    FvPCalls.Calls M Kn Kc where
   fill := Spec.at_entry (X86.Code.F.Fill.placed h) X86.Code.F.Fill.entry_at (readerFill h)
   str := Spec.at_entry (X86.Code.F.String.placed h) X86.Code.F.String.entry_at (readerString h hlibc)
   layer := Spec.at_entry (X86.Code.F.Read.placed h) X86.Code.F.Read.entry_at (layerRead h)
@@ -63,14 +64,14 @@ theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
   dPhases := Spec.at_entry (X86.Code.F.Drop_8.placed h) X86.Code.F.Drop_8.entry_at (dropCall_merkles h hlibc)
   node := Spec.at_entry (X86.Code.F.Node_aggregate_with.placed h) X86.Code.F.Node_aggregate_with.entry_at
     (nodeAggregateWith h hlibc hsz hK hd hy hns)
-  tb2 := Spec.at_entry (X86.Code.F.To_bytes_2.placed h) X86.Code.F.To_bytes_2.entry_at (toBytes2 h hlibc)
-  tb := Spec.at_entry (X86.Code.F.To_bytes.placed h) X86.Code.F.To_bytes.entry_at htb
+  tb2 := Spec.at_entry (X86.Code.F.To_bytes_2.placed h) X86.Code.F.To_bytes_2.entry_at (toBytes2Lv h hlibc)
+  tb := Spec.at_entry (X86.Code.F.To_bytes.placed h) X86.Code.F.To_bytes.entry_at (toBytesLv h hlibc htop)
   isa := Spec.at_entry (X86.Code.F.From.placed h) X86.Code.F.From.entry_at (isaFrom h hlibc htop)
   mc := memcpy h
   mal := hlibc.mallocOk
   fr := hlibc.free
 
-/-- The interface's steps not yet proved (`FvPCuts.Steps` but the output's and the exit's two). -/
+/-- The interface's steps not yet proved (`FvPCuts.Steps` but the node's, the output's and the exit's two). -/
 structure FvLeft [XHost] [AllocModel] (M : Ms) (k K Kn Kc : Nat) : Prop where
   guest : FvPCuts.GSteps M k K Kn Kc
   dec : FvPCuts.DecOk M k K Kn Kc
@@ -78,21 +79,19 @@ structure FvLeft [XHost] [AllocModel] (M : Ms) (k K Kn Kc : Nat) : Prop where
   x : FvPCuts.XOk M k K Kn Kc
   s0 : FvPCuts.S0Ok M k K Kn Kc
   sp : FvPCuts.SpOk M k K Kn Kc
-  node : FvPCuts.NodeOk M k K Kn Kc
   tb : FvPCuts.TBOk M k K Kn Kc
 
 /-- **`fv_entry::leanvm_fv_prove`**: its contract at its address in the program, its proved callees discharged,
-libc's allocator succeeding; given the node's hypotheses (`dispatch`'s contract, its unproved callees, its steps),
-`AggregateProof::to_bytes`'s contract and the interface's unproved steps. -/
+libc's allocator succeeding; given the node's hypotheses (`dispatch`'s contract, its unproved callees, its steps)
+and the interface's unproved steps. -/
 theorem leanvmFvProveOfParts [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (htop : Sd.TopOk) {M : Ms} {K Kn Kc D : Nat} (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps M.F Kc)
     (hsz : 0 < AllocModel.size) (hK : 328 ≤ Kc) (hns : NodeSteps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D)
-    (htb : Spec (Host.addrOf X86.Code.F.To_bytes.offset) ToBytes.Pre ToBytes.Post)
-    (hs : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc) :
+    (hKc : 1424 + Kc ≤ Kn) (hs : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc) :
     Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (FvPDefs.Pre K Kn M) (FvPDefs.Post K M) :=
-  FvPCuts.spec (X86.Code.F.Leanvm_fv_prove.placed h) (fvCalls h hlibc htop hd hy hsz hK hns htb)
-    ⟨FvPCuts.guestOk hs.guest, hs.dec, hs.child, hs.x, hs.s0, hs.sp, hs.node, hs.tb, FvPOut.outOk, FvPRet.errOk,
-      FvPRet.retOk⟩
+  FvPCuts.spec (X86.Code.F.Leanvm_fv_prove.placed h) (fvCalls h hlibc htop hd hy hsz hK hns)
+    ⟨FvPCuts.guestOk hs.guest, hs.dec, hs.child, hs.x, hs.s0, hs.sp, FvPNode.nodeOk hKc, hs.tb, FvPOut.outOk,
+      FvPRet.errOk, FvPRet.retOk⟩
 
 end
 

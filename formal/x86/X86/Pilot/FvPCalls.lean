@@ -2,6 +2,8 @@ module
 
 public import X86.Pilot.FvPDefs
 public import X86.Pilot.SweepNodeProgram
+public import X86.Pilot.SweepTBProgram
+public import X86.Pilot.SweepTB2LvProgram
 public import X86.Pilot.SweepPS3Program
 public import X86.Pilot.SweepJProgram
 public import X86.Pilot.DropCall2Program
@@ -23,8 +25,8 @@ public import X86.Code.F.From
 labels: `Reader::fill`, `Reader::string`, `LayerSignature::read`, `path_range`, the vectors' `grow_one` and
 `reserve`, `__rust_alloc`, the drops (`AggregateClaims`, `AggregateProof`, `Program`, the children's vector, the
 hints', the Merkle paths'), `memcpy`, libc's `malloc` and `free`; `__aggregate_with` over the node's models `M.F`
-(`Kn` bytes of stack, `Kc` for its callees); `AggregateProof::to_bytes` (in progress elsewhere, `ToBytes`'s committed
-contract); `Program::from` (`IsaFrom`'s contract).
+(`Kn` bytes of stack, `Kc` for its callees); `AggregateClaims::to_bytes` and `AggregateProof::to_bytes`, each keeping
+every registry entry at a byte of data memory at its entry; `Program::from` (`IsaFrom`'s contract).
 -/
 
 namespace X86.Pilot.FvPCalls
@@ -62,8 +64,10 @@ structure Calls [XHost] [AllocModel] (M : Ms) (Kn Kc : Nat) : Prop where
   dPhases : Spec (Labels.label X86.Code.F.Drop_8.sym) (DropCallLoop.Pre DropCallLoop.merkles merklesC)
     (DropCallLoop.Post DropCallLoop.merkles merklesC)
   node : Spec (Labels.label X86.Code.F.Node_aggregate_with.sym) (NodeAggDefs.Pre Kn Kc M.F) (NodeAggDefs.Post Kn M.F)
-  tb2 : Spec (Labels.label X86.Code.F.To_bytes_2.sym) ToBytes2.Pre ToBytes2.Post
-  tb : Spec (Labels.label X86.Code.F.To_bytes.sym) ToBytes.Pre ToBytes.Post
+  tb2 : Spec (Labels.label X86.Code.F.To_bytes_2.sym) ToBytes2.Pre
+    (fun m m' => ToBytes2.Post m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q)
+  tb : Spec (Labels.label X86.Code.F.To_bytes.sym) ToBytes.Pre
+    (fun m m' => ToBytes.Post m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q)
   isa : Spec (Labels.label X86.Code.F.From.sym) IsaFrom.Pre IsaFrom.Post
   mc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post
   mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
