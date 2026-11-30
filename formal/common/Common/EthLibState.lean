@@ -7,28 +7,18 @@ public import EthLib.Cryptography.Proofs.LazyPermutation
 # The Keccak state and the permutation's oracles, as leanVM and EthLib hold them
 
 leanVM holds a Keccak state as a vector of its `25` lanes, EthLib as a structure of `25` fields,
-lane `x + 5y` in both at the number `x + 5y`: the statement's two maps (`stateToEthLib`,
-`stateOfEthLib`, `Statement/Keccak.lean`) are inverse, one bijection (`stateEquiv`). EthLib's
-oracles (coins, `π` and `π⁻¹`) are leanVM's at the same lanes (`ethLibOracles`).
+lane `x + 5y` in both at the number `x + 5y`: the statement's two maps
+(`LeanVM.Semantics.stateToEthLib`, `LeanVM.Semantics.stateOfEthLib`) are inverse, one bijection
+(`stateEquiv`). EthLib's oracles (coins, `π` and `π⁻¹`) are leanVM's at the same lanes
+(`ethLibOracles`).
 -/
 
 @[expose] public section
 
 namespace Common
 
-open LeanVM.Semantics (KeccakState stateToEthLib stateOfEthLib)
-
-/-- leanVM's layout, carried to EthLib's and back, is unchanged. -/
-theorem stateOfEthLib_stateToEthLib (s : KeccakState) : stateOfEthLib (stateToEthLib s) = s := by
-  apply Vector.ext
-  intro i hi
-  interval_cases i <;> rfl
-
-/-- EthLib's layout, carried to leanVM's and back, is unchanged. -/
-theorem stateToEthLib_stateOfEthLib (s : EthLib.Cryptography.Hash.Keccak.State) :
-    stateToEthLib (stateOfEthLib s) = s := by
-  cases s
-  rfl
+open LeanVM.Semantics (KeccakState stateToEthLib stateOfEthLib stateOfEthLib_stateToEthLib
+  stateToEthLib_stateOfEthLib)
 
 /-- **The two layouts of the Keccak state**: leanVM's as EthLib's. -/
 def stateEquiv : KeccakState ≃ EthLib.Cryptography.Hash.Keccak.State :=

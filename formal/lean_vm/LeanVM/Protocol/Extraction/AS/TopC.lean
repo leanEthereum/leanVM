@@ -1,5 +1,6 @@
 module
 
+public import Common.KeccakSponge
 public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Rpm.ExtractF
 import LeanVM.Protocol.Rpm.Paths
@@ -348,7 +349,8 @@ theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState ×
   rw [← hpad, Rpm.length_padded] at hs
   rw [show 136 * (m'.length / 136 + 1) / rate = m'.length / rate + 1 by
     simp only [rate]; omega] at hs
-  unfold KeccakHash.keccak256With
+  rw [KeccakHash.keccak256With_eq_byBlocks]
+  unfold KeccakHash.keccak256ByBlocks
   simp only [bind, Option.bind]
   rw [absorbWith_eq_blocks _ _ _ _ rfl, hs]
   simp only [pure, Keccak.lane]

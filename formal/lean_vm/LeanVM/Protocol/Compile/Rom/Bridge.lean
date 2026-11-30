@@ -12,7 +12,7 @@ import LeanVM.Protocol.Compile.Rom.Potential
 public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
 import Statement.LeanVm
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.WithHash

@@ -60,139 +60,6 @@ namespace LeanVM.Rpm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
-/-! ## A lane and its bytes -/
-
-theorem or_mul_two_pow {a n : ℕ} (b : ℕ) (ha : a < 2 ^ n) : a ||| b * 2 ^ n = a + b * 2 ^ n := by
-  rw [Nat.or_comm, Nat.mul_comm, ← Nat.two_pow_add_eq_or_of_lt ha]; ring
-
-theorem bytes8_or {x0 x1 x2 x3 x4 x5 x6 x7 : ℕ} (h0 : x0 < 256) (h1 : x1 < 256) (h2 : x2 < 256)
-    (h3 : x3 < 256) (h4 : x4 < 256) (h5 : x5 < 256) (h6 : x6 < 256) (h7 : x7 < 256) :
-    (x0 % 18446744073709551616 ||| x1 * 256 % 18446744073709551616 |||
-      x2 * 65536 % 18446744073709551616 ||| x3 * 16777216 % 18446744073709551616 |||
-      x4 * 4294967296 % 18446744073709551616 ||| x5 * 1099511627776 % 18446744073709551616 |||
-      x6 * 281474976710656 % 18446744073709551616 |||
-      x7 * 72057594037927936 % 18446744073709551616) =
-    (x0 + 256 * (x1 + 256 * (x2 + 256 * (x3 + 256 * (x4 + 256 * (x5 + 256 * (x6 + 256 * x7))))))) %
-      18446744073709551616 := by
-  rw [Nat.mod_eq_of_lt (by omega : x0 < _), Nat.mod_eq_of_lt (by omega : x1 * 256 < _),
-    Nat.mod_eq_of_lt (by omega : x2 * 65536 < _), Nat.mod_eq_of_lt (by omega : x3 * 16777216 < _),
-    Nat.mod_eq_of_lt (by omega : x4 * 4294967296 < _),
-    Nat.mod_eq_of_lt (by omega : x5 * 1099511627776 < _),
-    Nat.mod_eq_of_lt (by omega : x6 * 281474976710656 < _),
-    Nat.mod_eq_of_lt (by omega : x7 * 72057594037927936 < _), Nat.mod_eq_of_lt (by omega)]
-  rw [show (256 : ℕ) = 2 ^ 8 by rfl, or_mul_two_pow _ (by omega)]
-  rw [show (65536 : ℕ) = 2 ^ 16 by rfl, or_mul_two_pow _ (by omega)]
-  rw [show (16777216 : ℕ) = 2 ^ 24 by rfl, or_mul_two_pow _ (by omega)]
-  rw [show (4294967296 : ℕ) = 2 ^ 32 by rfl, or_mul_two_pow _ (by omega)]
-  rw [show (1099511627776 : ℕ) = 2 ^ 40 by rfl, or_mul_two_pow _ (by omega)]
-  rw [show (281474976710656 : ℕ) = 2 ^ 48 by rfl, or_mul_two_pow _ (by omega)]
-  rw [show (72057594037927936 : ℕ) = 2 ^ 56 by rfl, or_mul_two_pow _ (by omega)]
-  ring
-
-/-- The 64-bit word of eight little-endian bytes. -/
-def bytesLane (b : List UInt8) : UInt64 :=
-  UInt64.ofNat ((List.range 8).foldr (fun i acc ↦ (b.getD i 0).toNat + 256 * acc) 0)
-
-theorem wordBytes_len (w : UInt64) : (wordBytes w).length = 8 := rfl
-
-/-- A lane is read back from the head of its eight bytes. -/
-theorem bytesLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
-    bytesLane (wordBytes w ++ rest) = w := by
-  apply UInt64.toNat_inj.mp
-  have hw := w.toNat_lt
-  simp only [bytesLane, wordBytes, List.range_succ, List.range_zero, List.nil_append,
-    List.map_cons, List.map_nil, List.cons_append, List.foldr_cons,
-    List.foldr_nil, List.getD_eq_getElem?_getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
-    Option.getD_some, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
-    Nat.shiftRight_eq_div_pow]
-  norm_num
-  omega
-
-/-- `littleEndianLane` reads the eight bytes from `8i` as `bytesLane` does. -/
-theorem leLane_eq_bytesLane (bs : List UInt8) (i : ℕ) :
-    littleEndianLane bs i = bytesLane (bs.drop (8 * i)) := by
-  apply UInt64.toNat_inj.mp
-  have hb : ∀ k, (bs[8 * i + k]?.getD 0).toNat < 256 := fun k ↦ UInt8.toNat_lt _
-  have e : ∀ k, (bs.drop (8 * i)).getD k 0 = bs.getD (8 * i + k) 0 := fun k ↦ by
-    simp [List.getD_eq_getElem?_getD]
-  simp only [littleEndianLane, bytesLane, e, List.range_succ, List.range_zero, List.nil_append,
-    List.foldl_append, List.foldr_append, List.foldl_cons, List.foldl_nil, List.foldr_cons,
-    List.foldr_nil, UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64,
-    List.getD_eq_getElem?_getD, UInt64.zero_or]
-  have h0 := hb 0
-  simp only [Nat.add_zero] at h0
-  have h1 := hb 1; have h2 := hb 2; have h3 := hb 3; have h4 := hb 4; have h5 := hb 5
-  have h6 := hb 6; have h7 := hb 7
-  generalize (bs[8 * i]?.getD 0).toNat = x0 at *
-  generalize (bs[8 * i + 1]?.getD 0).toNat = x1 at *
-  generalize (bs[8 * i + 2]?.getD 0).toNat = x2 at *
-  generalize (bs[8 * i + 3]?.getD 0).toNat = x3 at *
-  generalize (bs[8 * i + 4]?.getD 0).toNat = x4 at *
-  generalize (bs[8 * i + 5]?.getD 0).toNat = x5 at *
-  generalize (bs[8 * i + 6]?.getD 0).toNat = x6 at *
-  generalize (bs[8 * i + 7]?.getD 0).toNat = x7 at *
-  simp only [Nat.shiftLeft_eq, Nat.mul_zero, Nat.add_zero]
-  norm_num
-  exact bytes8_or h0 h1 h2 h3 h4 h5 h6 h7
-
-/-- The bytes of `bytesLane b` are the first eight of `b`, missing ones `0`. -/
-theorem wordBytes_bytesLane (b : List UInt8) :
-    wordBytes (bytesLane b) = (List.range 8).map fun k ↦ b.getD k 0 := by
-  have hb : ∀ k, (b.getD k 0).toNat < 256 := fun k ↦ UInt8.toNat_lt _
-  have h0 := hb 0; have h1 := hb 1; have h2 := hb 2; have h3 := hb 3; have h4 := hb 4
-  have h5 := hb 5; have h6 := hb 6; have h7 := hb 7
-  simp only [wordBytes, bytesLane, List.range_succ, List.range_zero, List.nil_append,
-    List.map_cons, List.map_nil, List.foldr_cons, List.foldr_nil, List.cons_append, List.nil_append, List.cons.injEq, and_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
-    simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] <;>
-    generalize (b.getD 0 0).toNat = x0 at * <;>
-    generalize (b.getD 1 0).toNat = x1 at * <;>
-    generalize (b.getD 2 0).toNat = x2 at * <;>
-    generalize (b.getD 3 0).toNat = x3 at * <;>
-    generalize (b.getD 4 0).toNat = x4 at * <;>
-    generalize (b.getD 5 0).toNat = x5 at * <;>
-    generalize (b.getD 6 0).toNat = x6 at * <;>
-    generalize (b.getD 7 0).toNat = x7 at * <;>
-    norm_num <;> omega
-
-/-- The bytes of `littleEndianLane bs i` are bytes `8i` to `8i + 7` of `bs`, missing ones `0`. -/
-theorem wordBytes_leLane (bs : List UInt8) (i : ℕ) :
-    wordBytes (littleEndianLane bs i) = (List.range 8).map fun k ↦ bs.getD (8 * i + k) 0 := by
-  rw [leLane_eq_bytesLane, wordBytes_bytesLane]
-  refine List.map_congr_left fun k _ ↦ ?_
-  simp [List.getD_eq_getElem?_getD]
-
-/-! ## Lists of lanes and their bytes -/
-
-/-- The bytes of a list of lanes, each little-endian. -/
-def lanesBytes (l : List UInt64) : List UInt8 := l.flatMap wordBytes
-
-@[simp] theorem lanesBytes_nil : lanesBytes [] = [] := rfl
-
-@[simp] theorem lanesBytes_cons (a : UInt64) (l : List UInt64) :
-    lanesBytes (a :: l) = wordBytes a ++ lanesBytes l := rfl
-
-@[simp] theorem length_lanesBytes (l : List UInt64) : (lanesBytes l).length = 8 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons a l ih => simp [ih, wordBytes_len]; ring
-
-theorem drop_lanesBytes (l : List UInt64) (i : ℕ) :
-    (lanesBytes l).drop (8 * i) = lanesBytes (l.drop i) := by
-  induction l generalizing i with
-  | nil => simp
-  | cons a l ih =>
-    cases i with
-    | zero => simp
-    | succ i =>
-      rw [lanesBytes_cons, show 8 * (i + 1) = 8 + 8 * i by ring, ← List.drop_drop,
-        List.drop_left' (wordBytes_len a), ih, List.drop_succ_cons]
-
-theorem leLane_lanesBytes (l : List UInt64) (i : ℕ) (hi : i < l.length) :
-    littleEndianLane (lanesBytes l) i = l[i] := by
-  rw [leLane_eq_bytesLane, drop_lanesBytes, List.drop_eq_getElem_cons hi, lanesBytes_cons,
-    bytesLane_wordBytes_append]
-
 theorem getD_lanesBytes (l : List UInt64) (j : ℕ) (hj : j < 8 * l.length) :
     (lanesBytes l).getD j 0 = (wordBytes (l[j / 8]'(by omega))).getD (j % 8) 0 := by
   have hj' : j / 8 < l.length := by omega
@@ -536,7 +403,7 @@ monad: the sponge of rate 136 bytes and capacity 512 bits, with the Keccak paddi
 state, its first 32 bytes read as four little-endian lanes. -/
 theorem keccak256With_rpm (data : List UInt8) :
     keccak256With (lanePerm π) data = Digest256.ofRpm <$> Common.keccak256With π data := by
-  rw [keccak256With, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
+  rw [keccak256With_eq_byBlocks, keccak256ByBlocks, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
     Common.spongeWith, bind_map_left, Functor.map_map, map_eq_bind_pure_comp]
   refine bind_congr fun y ↦ ?_
   have e : ∀ i (hi : i < 4), Keccak.lane (KState.ofRpm y) i = littleEndianLane y.1.1.toList i := by

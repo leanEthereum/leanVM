@@ -1,7 +1,7 @@
 module
 
 public import Statement.SufCma
-public import Statement.Fast.Keccak
+public import Statement.Keccak
 
 /-!
 # Hash-based signatures

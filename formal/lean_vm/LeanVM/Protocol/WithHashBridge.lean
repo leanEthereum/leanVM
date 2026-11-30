@@ -7,6 +7,7 @@
 
 module
 
+public import Common.KeccakSponge
 public import LeanVM.Protocol.WithHash
 
 /-!
@@ -40,6 +41,7 @@ theorem keccak256With_default (data : List UInt8) :
     induction n with
     | zero => intro s d; rfl
     | succ n ih => intro s d; exact ih _ _
+  rw [keccak256With_eq_byBlocks]
   show (do
       let state ← absorbWith (m := Id) (fun _ ↦ default) (data.length / rate)
         (Vector.replicate 25 0)

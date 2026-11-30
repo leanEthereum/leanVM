@@ -7,6 +7,7 @@
 
 module
 
+public import Common.KeccakSponge
 public import LeanVM.Guest.Value.KeccakLayout
 public import Statement.Verifier.Transcript
 public import LeanVM.Guest.Word

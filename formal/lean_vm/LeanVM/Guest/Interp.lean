@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Core
-public import Statement.Fast.Keccak
+public import Statement.Keccak
 public import Std.Data.HashMap
 
 /-!
@@ -19,8 +19,7 @@ public import Std.Data.HashMap
 is the witness generation of `lean_vm_core::cpu::execute` on the core IR: an atom whose inputs are
 known computes its output, and one whose output is known back-solves its single unknown input
 (`a / b` as `mul a q b`, the range check's complement, `a + b` with the sum known), and a
-`KECCAK` computes Keccak-f[1600] of its input cells (`Statement/Fast/Keccak`'s `@[csimp]`
-lemmas make it fast); a word read
+`KECCAK` computes Keccak-f[1600] of its input cells (EthLib's, its rounds unrolled); a word read
 through a pointer and the memory cell it names are unified, so a load before the store sees the
 stored word. A second write of a value or a cell is the write-once check.
 

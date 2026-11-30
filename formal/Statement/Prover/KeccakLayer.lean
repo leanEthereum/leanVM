@@ -27,17 +27,10 @@ def inStateOf (col : ℕ → K) (h m x : ℕ) : KeccakState :=
 def roundsOf (start e : ℕ) (a : KeccakState) : KeccakState :=
   ((keccakRC.drop start).take e).foldl Keccak.round a
 
-/-- The linear map of a round on lanes: θ, then ρ and π. -/
+/-- The linear map of a round: EthLib's θ, then ρ and π. -/
 def linearOf (a : KeccakState) : KeccakState :=
-  let c : Vector UInt64 5 := Vector.ofFn fun x ↦
-    Keccak.lane a x ^^^ Keccak.lane a (x + 5) ^^^ Keccak.lane a (x + 10) ^^^
-      Keccak.lane a (x + 15) ^^^ Keccak.lane a (x + 20)
-  let t : KeccakState := Vector.ofFn fun i ↦
-    Keccak.lane a i ^^^ c.toArray.getD ((i.val + 4) % 5) 0 ^^^
-      Keccak.rot (c.toArray.getD ((i.val + 1) % 5) 0) 1
-  (List.range 25).foldl
-    (fun b i ↦ b.setIfInBounds (keccakPi i) (Keccak.rot (Keccak.lane t i) (keccakRho.getD i 0)))
-    (Vector.replicate 25 0)
+  stateOfEthLib (EthLib.Cryptography.Hash.Keccak.pi (EthLib.Cryptography.Hash.Keccak.rho
+    (EthLib.Cryptography.Hash.Keccak.theta (stateToEthLib a))))
 
 /-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
 def bitOf (a : KeccakState) (j : ℕ) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)

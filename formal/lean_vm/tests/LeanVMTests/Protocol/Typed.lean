@@ -1,3 +1,4 @@
+import Common.KeccakSponge
 import LeanVM.Protocol.ToArkLib.Typed.Batch
 import LeanVM.Protocol.ToArkLib.Oracles
 import LeanVM.Protocol.Field
@@ -5,7 +6,7 @@ import Mathlib.Data.ZMod.Defs
 import LeanVM.Protocol.ToClean.ComponentPolynomial
 import LeanVM.Arithmetization.Statement
 import LeanVM.Protocol.KeccakHash
-import Statement.Fast.Keccak
+import Statement.Keccak
 import Statement.LeanVmGuest
 import LeanVM.Guest.AcceptableChild
 import LeanVM.Facts.MerkleLeaf
@@ -265,7 +266,7 @@ inputs; a 64-byte message as one permutation of its padded block; a hash chain
 (eight `hash_pair(d, d)` steps from the zero digest); and
 the digest encoding's round trip.
 
-`Statement.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
+The hash runs compiled here (EthLib's Keccak-256); the `"abc"` vector and the zero
 state's permutation are also decided in the kernel, on the definitions themselves.
 -/
 

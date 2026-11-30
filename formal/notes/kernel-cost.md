@@ -69,7 +69,7 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
 
 * **Compare lists, not arrays.** The kernel decides `DecidableEq (Array α)` several times slower than `DecidableEq (List α)`; a permutation or an equality of messages held as arrays is decided on their `toList`s (`perm_as_lists` in the arithmetization tests, by `List.map_perm_map_iff`). A decision that fails early can stay on arrays.
 * **Build a Clean component's expressions once.** The kernel builds a component's rows of expressions through Clean's vectors (`varFromOffset`, `componentsFromElements`, `Vector.take`, `drop`, `mapRange`), at a large cost per field read; every decision about its constraints or messages pays it again. Decide all of them in one declaration and read the facts off it (`LeanIsa.opcodeOk`).
-* **Rewrite to the fast form first.** A definition with a proved `@[csimp]` form is decided faster on that form: `rw [keccakF_eq_keccakFScalar]` before deciding Keccak-f[1600] of a test state. `K`'s product is a 64-step carry-less loop (`BF64.mul`), about as costly as tens of list steps per product; a power `g ^ i` is `i` of them.
+* **Rewrite to a structural form first.** A definition by well-founded recursion does not reduce well in the kernel: `rw [keccakF1600_eq_foldl]` before deciding Keccak-f[1600] of a test state, so that the kernel folds the rounds over a list. `K`'s product is a 64-step carry-less loop (`BF64.mul`), about as costly as tens of list steps per product; a power `g ^ i` is `i` of them.
 
 ### Elaboration and the build
 

@@ -12,7 +12,7 @@ public import Statement.LeanVm
 public import LeanVM.Protocol.Errors
 import LeanVM.Facts.Verifier
 import LeanVM.Protocol.Extraction.Defs
-import Statement.Fast.Keccak
+import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic

@@ -12,7 +12,7 @@ import LeanVM.Protocol.LeanVM
 import Statement.LeanVm
 import Common.Transfer
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Prob

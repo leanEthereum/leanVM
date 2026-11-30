@@ -6,10 +6,10 @@ public import Statement.Verifier.Bus
 # Keccak, by GKR over its rounds
 
 The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; the round constants, rotations and lane
-permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. A claim is a weighted sum of
-the bits of one state per segment, the weight of bit `j` of instance `i` of pack `y` (sixteen
-consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
-a claim on the states after a round into one on the states before it.
+permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`, EthLib's (FIPS 202). A claim
+is a weighted sum of the bits of one state per segment, the weight of bit `j` of instance `i` of
+pack `y` (sixteen consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`;
+each layer turns a claim on the states after a round into one on the states before it.
 -/
 
 @[expose] public section
