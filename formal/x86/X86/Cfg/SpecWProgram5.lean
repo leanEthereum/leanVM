@@ -1,0 +1,172 @@
+module
+
+public import X86.Cfg.SpecWProgram4
+public import X86.Cfg.SpecWNC33Spec
+public import X86.Cfg.SpecWNC4BodyS3
+public import X86.Cfg.SpecWCommitStates2
+public import X86.Cfg.SpecWDotRows2
+public import X86.Cfg.SpecWWrittenTask2
+public import X86.Cfg.SpecWFoldState2
+public import X86.Cfg.SpecWNC28E
+public import X86.Cfg.SpecWExpandC
+public import X86.Cfg.SpecWFieldMul
+
+/-!
+# Eight more pool tasks, every step's writes confined
+
+`whir_lanes::Lanes::fold`'s pool task with its callees' confined contracts (`row` both, `x_at` both,
+`mul_unreduced`, `mul_base_unreduced` with its frame, `reduce`); `skip::sums`' with `Layer::state`'s, `memset`'s,
+`embed_run`'s, `block`'s and `memcpy`'s; the pool tasks of `commit_states`, `dot_rows`, the written rows,
+`fold_state`, `Dense::table` and the expansion (with `partial::<F64>`); each with the concurrency layer's contract.
+-/
+
+namespace X86.Pilot.ProgramW
+
+open X86.Pilot
+
+@[expose] public section
+
+/-- **`Lanes::fold`'s pool task** (`New_call_33`), confined to the task's chunks and its stack, its callees'
+confined contracts discharged. -/
+theorem foldTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_33.offset) NC33Model.Pre NC33Model.Wt NC33Model.Post :=
+  NC33Model.specW (X86.Code.F.New_call_33.placed h)
+    ⟨SpecW.at_entry (X86.Code.F.Whir_lanes_row.placed h) X86.Code.F.Whir_lanes_row.entry_at (whirRowW h),
+      SpecW.at_entry (X86.Code.F.Whir_lanes_row_2.placed h) X86.Code.F.Whir_lanes_row_2.entry_at (whirRow8W h),
+      SpecW.at_entry (X86.Code.F.Xmul_x_at.placed h) X86.Code.F.Xmul_x_at.entry_at (xmulXAtF128W h),
+      SpecW.at_entry (X86.Code.F.Xmul_x_at_2.placed h) X86.Code.F.Xmul_x_at_2.entry_at (xmulXAtW h),
+      SpecW.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreducedW h),
+      SpecW.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
+        (mulBaseUnreducedSW h),
+      SpecW.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduceW h)⟩
+
+theorem foldTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_33.offset) NC33Model.Pre NC33Model.Wt
+      NC33Model.Post :=
+  (foldTaskW h).specG
+
+/-- `keccak_gkr::Layer::state`, writing nothing. -/
+theorem layerStateW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.State.offset) LayerState.Pre LayerState.Wt LayerState.Post :=
+  LayerState.specW (X86.Code.F.State.placed h)
+
+/-- `kernels::embed_run`, confined to its output and its stack, `memcpy`'s confined contract discharged. -/
+theorem embedRunW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.Kernels_embed_run.offset) EmbedRun.Pre EmbedRun.Wt EmbedRun.Post :=
+  EmbedRun.specW (X86.Code.F.Kernels_embed_run.placed h) (memcpyW h)
+
+/-- **`skip::sums`' pool task** (`New_call_4`), confined to the range's slots and its stack, its callees' confined
+contracts discharged. -/
+theorem skipSumsTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_4.offset) (fun m => NC4Model.Pre m ∧ NC4BodyStage3.BPF m) NC4Model.Wt
+      (NC4Model.Post NC4BodyModel6.cF) :=
+  NC4BodyStage3.specW (X86.Code.F.New_call_4.placed h)
+    (SpecW.at_entry (X86.Code.F.State.placed h) X86.Code.F.State.entry_at (layerStateW h))
+    (memsetW h)
+    (SpecW.at_entry (X86.Code.F.Kernels_embed_run.placed h) X86.Code.F.Kernels_embed_run.entry_at (embedRunW h))
+    (SpecW.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (blockW h))
+    (memcpyW h)
+
+theorem skipSumsTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_4.offset)
+      (fun m => NC4Model.Pre m ∧ NC4BodyStage3.BPF m) NC4Model.Wt (NC4Model.Post NC4BodyModel6.cF) :=
+  (skipSumsTaskW h).specG
+
+
+/-- **`commit_states`' pool task** (`New_call_8`), confined to the range's columns and its frame. -/
+theorem commitStatesTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_8.offset) CommitStatesTask.Pre CommitStatesTask.Wt CommitStatesTask.Post :=
+  CommitStatesTask.specW (X86.Code.F.New_call_8.placed h) (memcpyW h)
+
+theorem commitStatesTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_8.offset) CommitStatesTask.Pre CommitStatesTask.Wt
+      CommitStatesTask.Post :=
+  (commitStatesTaskW h).specG
+
+/-- **`dot_rows`' pool task** (`New_call_20`), confined to the range's slots and its frame. -/
+theorem dotRowsTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_20.offset) DotRowsTask.Pre DotRowsTask.Wt DotRowsTask.Post :=
+  DotRowsTask.specW (X86.Code.F.New_call_20.placed h)
+    (SpecW.at_entry (X86.Code.F.Try_map_2.placed h) X86.Code.F.Try_map_2.entry_at (reduceMapW h))
+
+theorem dotRowsTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_20.offset) DotRowsTask.Pre DotRowsTask.Wt
+      DotRowsTask.Post :=
+  (dotRowsTaskW h).specG
+
+/-- **The written rows' pool task** (`New_call_30`), confined to the range's slots and its frame. -/
+theorem writtenTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_30.offset) WrittenTask.Pre WrittenTask.Wt WrittenTask.Post :=
+  WrittenTask.specW (X86.Code.F.New_call_30.placed h) (memsetW h) (memcpyW h)
+
+theorem writtenTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_30.offset) WrittenTask.Pre WrittenTask.Wt
+      WrittenTask.Post :=
+  (writtenTaskW h).specG
+
+/-- **`fold_state`'s pool task** (`New_call_12`), confined to the chunks' `lo` elements and its stack. -/
+theorem foldStateTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_12.offset) FoldStateTask.Pre FoldStateTask.Wt FoldStateTask.Post :=
+  FoldStateTask.specW (X86.Code.F.New_call_12.placed h)
+    (SpecW.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreducedW h))
+    (SpecW.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduceW h))
+
+theorem foldStateTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_12.offset) FoldStateTask.Pre FoldStateTask.Wt
+      FoldStateTask.Post :=
+  (foldStateTaskW h).specG
+
+
+/-- **`Dense::table`'s pool task** (`New_call_28`), confined to the range's slots and its stack, its callees' confined
+contracts discharged. -/
+theorem denseTableTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_28.offset) NC28Model.Pre NC28Model.Wt NC28Model.Post :=
+  NC28Spec.specW (X86.Code.F.New_call_28.placed h)
+    (SpecW.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (blockW h))
+    (SpecW.at_entry (X86.Code.F.Whir_lanes_row.placed h) X86.Code.F.Whir_lanes_row.entry_at (whirRowW h))
+    (memsetW h)
+    (SpecW.at_entry (X86.Code.F.Xmul_x_at.placed h) X86.Code.F.Xmul_x_at.entry_at (xmulXAtF128W h))
+    (SpecW.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreducedW h))
+    (memcpyW h)
+
+theorem denseTableTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_28.offset) NC28Model.Pre NC28Model.Wt
+      NC28Model.Post :=
+  (denseTableTaskW h).specG
+
+
+/-- `multilinear::partial::<F64>`, confined to its output and its red zone. -/
+theorem partialF64W [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.Multilinear_partial.offset) Partial.Pre Partial.Wt Partial.Post :=
+  Partial.specW (X86.Code.F.Multilinear_partial.placed h)
+
+/-- **The expansion's pool task** (`New_call_23`), confined to the range's items and its stack, `partial`'s,
+`mul_base_unreduced`'s and `reduce`'s confined contracts discharged. -/
+theorem expandTaskW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.New_call_23.offset) ExpandModel.Pre ExpandModel.Wt ExpandModel.Post :=
+  ExpandSpec.specW (X86.Code.F.New_call_23.placed h)
+    (SpecW.at_entry (X86.Code.F.Multilinear_partial.placed h) X86.Code.F.Multilinear_partial.entry_at
+      (partialF64W h))
+    (SpecW.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
+      (mulBaseUnreducedSW h))
+    (SpecW.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduceW h))
+
+theorem expandTaskG [XHost] (h : Host.prog = X86.Code.prog) :
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_23.offset) ExpandModel.Pre ExpandModel.Wt
+      ExpandModel.Post :=
+  (expandTaskW h).specG
+
+
+/-- `field::mul`, writing nothing. -/
+theorem fieldMulW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.Field_mul.offset) FieldMul.Pre FieldMul.Wt FieldMul.Post :=
+  FieldMul.specW (X86.Code.F.Field_mul.placed h)
+
+/-- `field::axpy`, confined to `y` and its stack, calling `field::mul`. -/
+theorem fieldAxpyW [XHost] (h : Host.prog = X86.Code.prog) :
+    SpecW (Host.addrOf X86.Code.F.Field_axpy.offset) FieldAxpy.Pre FieldAxpy.Wt FieldAxpy.Post :=
+  FieldAxpy.specW (X86.Code.F.Field_axpy.placed h) (X86.Code.F.Field_mul.placed h)
+
+end
+
+end X86.Pilot.ProgramW

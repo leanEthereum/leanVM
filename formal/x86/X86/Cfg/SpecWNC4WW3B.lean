@@ -1,0 +1,20 @@
+module
+
+public import X86.Pilot.NC4BodyWalks3
+public import X86.Cfg.SpecWKit
+
+/-!
+# `skip::sums`' fold body: the writes of `wW 3`, last four
+-/
+
+namespace X86.Pilot.NC4BodyWalks3
+
+open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel2
+
+@[expose] public section
+
+theorem wW_w3B : ∀ z < 4, allWithin (wW 3 (z + 4)) [(0, 0, 92032)] = true := by decide +kernel
+
+end
+
+end X86.Pilot.NC4BodyWalks3

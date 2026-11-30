@@ -9,6 +9,7 @@ prints the theorems `a`, `b`, `c` of SRC (each with its docstring), renamed `aW`
 - `Sym.loop` over `wstep (WINDOW)`;
 - `walk_then`/`walk_cases` -> `walk_thenW`/`walk_casesW`, a `(COV)` hole after the return argument (the leaves'
   write cover: `⟨written_box ..., ..., trivial⟩`, one per leaf);
+- `walk_leaves` -> `walk_leavesW` (`X86/Cfg/SpecWTac.lean`), a `(COV)` hole after the environment's `WF`;
 - `div_ok` -> `div_okW`, a `(COV)` hole for the state's writes; `run_reaches` -> `run_reachesW`, a `(COV)` hole;
 - `rep_movsb_ok`/`rep_stosb_ok` -> `..._okW`, a `(WIN)` hole for the destination inside the window;
 - `CallFrame.step`/`call_leaf` -> `CallFrame.stepW`/`call_leafW`, a `(WIN)` hole for the callee's window inside
@@ -143,6 +144,7 @@ def lift(text, names, window, spec=None, cov=None, win=None):
         text = re.sub(ent + r'Pre Post', lambda mm: f'SpecW ({mm.group(1)}) Pre {spec} Post', text)
     text = insert_after(text, 'walk_then', 'walk_thenW', 4, '(COV)', cov)
     text = insert_after(text, 'walk_cases', 'walk_casesW', 4, '(COV)', cov)
+    text = insert_after(text, 'walk_leaves', 'walk_leavesW', 3, '(COV)', cov)
     text = insert_after(text, 'div_ok', 'div_okW', 7, '(COV)')
     text = insert_after(text, 'run_reaches', 'run_reachesW', 4, '(COV)')
     text = insert_after(text, 'rep_movsb_ok', 'rep_movsb_okW', 11, '(WIN)')
