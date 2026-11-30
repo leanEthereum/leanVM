@@ -25,7 +25,7 @@ variable [XHost] [AllocModel]
 
 /-- **To the combine loop**: walk `w142`. -/
 theorem s142Ok {D k : Nat} (hp : Placed code k) : S142 D k := by
-  intro m hpre lo hi a s ps st hA
+  intro m hpre _ lo hi a s ps st hA
   have hs := hpre.stk
   obtain ⟨hsp, hW, hB, hr8⟩ := geo hs
   have hBm := frameM hs hA.fm.cf.kept

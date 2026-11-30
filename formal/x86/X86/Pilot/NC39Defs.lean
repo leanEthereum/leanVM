@@ -170,7 +170,8 @@ structure Ro (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
 outputs of the range apart from it and the registry; the closures, the cells they point to, `columns`, each column,
 `lo`'s and `hi`'s elements and `field::mul`'s table read-only, those a walk reads together apart; DF clear. The Rust's
 invariants the binary's checks need: `blocks` nonzero (`block`'s division), `16 columns.len()` within `isize::MAX`
-(`vec!`). The slices' own bounds keep every other read in range. -/
+(`vec!`). The slices' own bounds keep every other read in range. An empty range's facts (the column headers for no
+column, an empty column) are not asked: the task reads none of its bytes. -/
 structure Pre (m : MachineData) : Prop where
   sp : stack + 400 ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
@@ -192,8 +193,8 @@ structure Pre (m : MachineData) : Prop where
   lbC : Ro m (lbP m) 1
   cC : Ro m (cP m) 16
   lC : Ro m (lP m) 24
-  colC : Ro m (colP m) (16 * colL m)
-  colsC : ∀ t < colL m, Ro m (cpt m t) (8 * clt m t)
+  colC : 0 < colL m → Ro m (colP m) (16 * colL m)
+  colsC : ∀ t < colL m, 0 < clt m t → Ro m (cpt m t) (8 * clt m t)
   loC : Ro m (loP m) (16 * loL m)
   hiC : Ro m (hiP m) (16 * hiL m)
   tC : Ro m FieldMul.tableAddr 16
@@ -205,15 +206,15 @@ structure Pre (m : MachineData) : Prop where
   lbc : Apart (lbP m) 1 (cP m) 16
   coll : Apart (colP m) (16 * colL m) (lP m) 24
   colh : Apart (colP m) (16 * colL m) (hP m) 24
-  colhi : Apart (colP m) (16 * colL m) (hiP m) (16 * hiL m)
+  colhi : 0 < colL m → Apart (colP m) (16 * colL m) (hiP m) (16 * hiL m)
   lh : Apart (lP m) 24 (hP m) 24
   lhi : Apart (lP m) 24 (hiP m) (16 * hiL m)
   hhi : Apart (hP m) 24 (hiP m) (16 * hiL m)
-  loc : ∀ t < colL m, Apart (loP m) (16 * loL m) (cpt m t) (8 * clt m t)
+  loc : ∀ t < colL m, 0 < clt m t → Apart (loP m) (16 * loL m) (cpt m t) (8 * clt m t)
   loh : Apart (loP m) (16 * loL m) (hP m) 24
   lohi : Apart (loP m) (16 * loL m) (hiP m) (16 * hiL m)
   ch : ∀ t < colL m, Apart (cpt m t) (8 * clt m t) (hP m) 24
-  chi : ∀ t < colL m, Apart (cpt m t) (8 * clt m t) (hiP m) (16 * hiL m)
+  chi : ∀ t < colL m, 0 < clt m t → Apart (cpt m t) (8 * clt m t) (hiP m) (16 * hiL m)
   bk : bkW m ≠ 0
   n16 : 16 * nA m ≤ 9223372036854775800
 

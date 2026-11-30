@@ -129,8 +129,8 @@ theorem esPre {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {D : Nat} (
   refine ⟨⟨by rw [hr1, EqSums.fr_eq]; omega_only [g1], wM.of_kept h.k1, wN, wG,
     by rw [h.df, bd.cf.df]; exact hpre.stk.df⟩, by rw [hr1]; omega_only [hga], by rw [hdx]; omega_only [hst, hs5],
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    fun t ht => ?_, fun t ht => ?_, fun t ht => ?_, fun t ht => ?_, fun t ht => ?_, by rw [hr8]; exact hcp,
-    by rw [hr8]; omega_only [hcl], tbl _ (by simp), tbl _ (by simp), tbl _ (by simp), tbl _ (by simp), hz32, hz39⟩
+    fun t ht => ?_, fun t ht => ?_, fun t ht => ?_, fun t ht => ?_, by rw [hr8]; omega_only [hcl],
+    tbl _ (by simp), tbl _ (by simp), tbl _ (by simp), tbl _ (by simp), hz32, hz39⟩
   · rw [hsi, hdx]; exact fun i hi => kp _ (iB i hi) (iM i hi)
   · rw [hsi, hdx]; exact iN
   · rw [hsi, hdx]; exact sub iS
@@ -158,8 +158,6 @@ theorem esPre {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {D : Nat} (
   · rw [hr8] at ht
     rw [hcP t ht, hcL t ht]
     exact apIn cN0 (col t ht) hnv8 cG0
-  · rw [hr8] at ht
-    rw [hcL t ht]; exact hb3
 
 /-- **The columns at the call**: chunk `t`'s address and `2 ^ n_log`. -/
 theorem colAt {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)

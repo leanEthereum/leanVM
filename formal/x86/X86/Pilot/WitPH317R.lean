@@ -115,7 +115,8 @@ theorem post317 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {D : Nat}
   have hc := ecnt hcl
   have hS := esX hq hdi h.sp
   have hW := esWords hK hpre a h hsi hdx hcx hr8
-  obtain ⟨q0, q16, ⟨qne, -, qF, qlv⟩, qlvO, qT, -, qsv⟩ := hq
+  obtain ⟨q0, q16, qB, qlvO, qT, -, qsv⟩ := hq
+  obtain ⟨qne, -, qF, qlv⟩ := qB (by rw [hr8]; exact hcp)
   rw [hdi, hr8] at q0 q16
   rw [hr8] at qF qlv qT
   have hx : CXOk K 8256 24 (stack + D + 944) := ⟨by decide, by decide, by omega⟩

@@ -155,8 +155,8 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
   lbC := h.lbC
   cC := h.cC
   lC := h.lC
-  colC := h.colC
-  colsC := h.colsC
+  colC := fun _ => h.colC
+  colsC := fun t ht _ => h.colsC t ht
   loC := h.loC
   hiC := h.hiC
   tC := h.tC
@@ -168,15 +168,15 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
   lbc := h.lbc
   coll := h.coll
   colh := h.colh
-  colhi := h.colhi
+  colhi := fun _ => h.colhi
   lh := h.lh
   lhi := h.lhi
   hhi := h.hhi
-  loc := h.loc
+  loc := fun t ht _ => h.loc t ht
   loh := h.loh
   lohi := h.lohi
   ch := h.ch
-  chi := h.chi
+  chi := fun t ht _ => h.chi t ht
   bk := h.bk
   n16 := h.n16
 

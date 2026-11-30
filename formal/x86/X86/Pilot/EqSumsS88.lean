@@ -171,7 +171,7 @@ theorem s88Ok {D k : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
     ⟨ht1.lB.keep hk2 (lv ht1.lB (hpos _)), ht1.hB.keep hk2 (lv ht1.hB (hpos _)), ht1.lh,
       tbl_keep hso' (nX ht1.lB (hpos _) hab1.apLo.symm) ht1.lT,
       tbl_keep hso' (nX ht1.hB (hpos _) hab1.apHi.symm) ht1.hT⟩,
-    ⟨hab1.blk.keep hk2 (lv hab1.blk hbk0), hab1.apLo, hab1.apHi⟩, slotsE hpre hAt hj⟩
+    ⟨hab1.blk.keep hk2 (lv hab1.blk hbk0), hab1.apLo, hab1.apHi⟩, (slotsE hpre hAt hj).1, (slotsE hpre hAt hj).2⟩
   rcases h with h | h | h | h | h
   · exact h
   · exact .inr (.inr (EqTab.fresh_none hab1.blk.fresh h))

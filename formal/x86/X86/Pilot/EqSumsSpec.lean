@@ -2,13 +2,15 @@ module
 
 public import X86.Pilot.EqSumsS189
 public import X86.Pilot.EqSumsS204
+public import X86.Pilot.EqSumsZero
 
 /-!
 # `multilinear::eq_sums`: the contract
 
 `spec`: `EqSumsIface.spec_of` over the steps: the entry and both calls of `eq_table`, `rows`, the `DIV`s, the slots'
 `malloc`, `dispatch` over `New_call_39`, the sums' `malloc` and `memset`, the combine loop (a block's header, the XOR
-loop's turn with `free(ps b)`, the next block), the three frees, the output and the return.
+loop's turn with `free(ps b)`, the next block), or with no column the skip loop, the three frees, the output and the
+return.
 -/
 
 namespace X86.Pilot.EqSums
@@ -38,6 +40,9 @@ theorem spec {D k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) (Eq
       s84 := s84Ok hp
       s88 := s88Ok hp hd h39
       s102 := s102Ok hp hmal
+      z134 := z134Ok hp
+      z181 := z181Ok hp
+      z221 := z221Ok hp
       s122 := s122Ok hp
       s134 := s134Ok hp hms
       s142 := s142Ok hp

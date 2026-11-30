@@ -56,7 +56,8 @@ theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
     omega
   have hcnt : cnt m h t < 2 ^ 64 :=
     Nat.lt_of_le_of_lt (Nat.min_le_left _ _) (word m.dmem (lP m + BitVec.ofNat 64 16)).isLt
-  have hRc := hpre.colsC t htL
+  have hcP : 0 < clt m t := by omega
+  have hRc := hpre.colsC t htL hcP
   have hRl := hpre.loC
   have hlo : 16 * j + 16 ≤ 16 * loL m := by omega
   have hco : 8 * (z0 m h + j) + 8 ≤ 8 * clt m t := by omega
@@ -71,7 +72,7 @@ theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
   have aGC : Apart (G m) 336 (cpt m t + BitVec.ofNat 64 (8 * (z0 m h + j))) 8 :=
     (ro_apartG hpre hRc).part hnG hRc.nw hco (by decide) (by decide)
   have aLC : Apart (loP m + BitVec.ofNat 64 (16 * j)) 16 (cpt m t + BitVec.ofNat 64 (8 * (z0 m h + j))) 8 :=
-    (hpre.loc t htL).shift hRl.nw hRc.nw hlo hco (by decide) (by decide)
+    (hpre.loc t htL hcP).shift hRl.nw hRc.nw hlo hco (by decide) (by decide)
   let E := Env.ofMachine st.data [(G m, 336), (loP m + BitVec.ofNat 64 (16 * j), 16),
     (cpt m t + BitVec.ofNat 64 (8 * (z0 m h + j)), 8)] (fun _ => 0) 0
   have hwf : E.WF :=

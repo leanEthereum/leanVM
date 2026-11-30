@@ -33,7 +33,6 @@ theorem s189Ok {D k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "fre
   have hBm := frameM hs hk
   have hal := hpre.al
   have e := fr_eq D
-  have hc0 := hpre.c0
   have oM := hpre.oM.of_kept hk
   have oN := hpre.oN
   have aOB : Apart (outOf m) 24 (B m) 336 :=
@@ -86,9 +85,9 @@ theorem s189Ok {D k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "fre
         ∀ i < n, ¬(InRange (outOf m) 24 (q + BitVec.ofNat 64 i) ∨ Lw D m (q + BitVec.ofNat 64 i)) :=
       fun hq i hi h => h.elim (hq.notMapped hpre.oM i hi) fun h => hq.notCh hs hi (.inl h)
     have ht1 := hF.tabs.keepX hfo hkm1 (fun q _ => hlv1 q) (hx hF.tabs.lB) (hx hF.tabs.hB)
-    have hsb1 : Bk m st1.data.dmem s (16 * cN m) := hF.sblk.keep hkm1 (hlv1 s)
+    have hsb1 : 0 < cN m → Bk m st1.data.dmem s (16 * cN m) := fun h => (hF.sblk h).keep hkm1 (hlv1 s)
     have hsum1 : ∀ t < cN m, word128 st1.data.dmem (s + n64 (16 * t)) = sumV m t := fun t ht =>
-      (w128_keep hfo (hx hF.sblk) (by omega)).trans (hF.sum t ht)
+      (w128_keep hfo (hx (hF.sblk (by omega))) (by omega)).trans (hF.sum t ht)
     have hW1 : ∀ o, o + 8 ≤ 24 → word st1.data.dmem (outOf m + BitVec.ofNat 64 o) =
         (loadSym w189.S1.mem 1 o 8).eval E := fun o ho =>
       hm1.word hwf (r := 1) (sz := 24) (by rw [hrg1]; rfl) rfl ho
@@ -118,9 +117,9 @@ theorem s189Ok {D k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "fre
       frame_keep3 hs hcf1.kept (X := InRange hi (16 * 2 ^ nh m)) hc.fr (by simp)
         (fresh_offL hhB1.fresh (frameM hs (Kept.refl _)).1 (by simp)) hw1,
       ht1.lB.keepC (by have := Nat.two_pow_pos (lb m); omega) hn ht1.lh hN hc,
-      hsb1.keepC (by omega) hn hF.sHi hN hc, hF.sLo,
-      fun t ht => (w128_keep hc.fr (a := s) (n := 16 * cN m) (o := 16 * t) (hsb1.notAp hs hF.sHi hN)
-        (by omega)).trans (hsum1 t ht),
+      fun h => (hsb1 h).keepC (by omega) hn (hF.sHi h) hN hc, hF.sLo,
+      fun t ht => (w128_keep hc.fr (a := s) (n := 16 * cN m) (o := 16 * t)
+        ((hsb1 (by omega)).notAp hs (hF.sHi (by omega)) hN) (by omega)).trans (hsum1 t ht),
       hout1.keep hc.fr fun j hj h => h.elim (mapped_notIn hhB1 hpre.oM j hj) (out_notLG hpre j hj)⟩
     rcases h with (h | h | h) | h | h | h
     · exact .inr h

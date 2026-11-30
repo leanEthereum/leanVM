@@ -202,14 +202,13 @@ section
 variable [XHost]
 
 /-- **What the combine loop keeps through the XOR walk.** -/
-theorem xor_keep {D : Nat} {m : MachineData} (hpre : Pre D m) {lo hi a s : BitVec 64} {ps : Nat → BitVec 64}
-    {b : Nat} {d d' : MachineData} (hL : Lp D m lo hi a s ps b d)
+theorem xor_keep {D : Nat} {m : MachineData} (hpre : Pre D m) (hc0 : 0 < cN m) {lo hi a s : BitVec 64}
+    {ps : Nat → BitVec 64} {b : Nat} {d d' : MachineData} (hL : Lp D m lo hi a s ps b d)
     (hf : SameOutside d.dmem d'.dmem (fun q => InRange s (16 * cN m) q ∨ Lw D m q)) (hk : Kept d.dmem d'.dmem)
     (hdf : d'.df = d.df) :
     Fm D m d' ∧ WordsAt d'.dmem (B m) (L88 m lo hi a ++ L134 m a) ∧ Tabs m d'.dmem lo hi ∧ Ab m d'.dmem lo hi a ∧
       Slots m d'.dmem lo hi a ps b ∧ Sb m d'.dmem lo hi a s ps b ∧ ∀ q, live d'.dmem q = live d.dmem q := by
   have hs := hpre.stk
-  have hc0 := hpre.c0
   have hS := hL.sb.blk
   have hsN := hS.fresh.1
   have hl := live_sl hs hS hf

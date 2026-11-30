@@ -45,14 +45,13 @@ variable [XHost] [AllocModel]
 /-- **The XOR loop's turn**: walk `w162`, then the next slot or `free(ps b)`. -/
 theorem s162Ok {D k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     S162 D k := by
-  intro m hpre lo hi a s ps b u st hH
+  intro m hpre hc0 lo hi a s ps b u st hH
   have hL := hH.lp
   have hs := hpre.stk
   obtain ⟨hsp, hW, hB, hr8⟩ := geo hs
   have hBm := frameM hs hL.fm.cf.kept
   have hal := hpre.al
   have e := fr_eq D
-  have hc0 := hpre.c0
   have hc16 := hpre.c16
   have hu := hH.ul
   have hb := hL.lt
@@ -120,7 +119,7 @@ theorem s162Ok {D k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "fre
     have hfx := xor_fr hs hm1 hwf hww1 (by decide) hsN
     have hk1' := hm1.kept hwf
     obtain ⟨hfm1, hw1, ht1, hab1, hsl1, hsb1, -⟩ :=
-      xor_keep hpre hL (hfx.mono fun q h => h.elim (.inl ∘ slot_in hu hsBN) .inr) hk1' hm1.df
+      xor_keep hpre hc0 hL (hfx.mono fun q h => h.elim (.inl ∘ slot_in hu hsBN) .inr) hk1' hm1.df
     have wlo : word st1.data.dmem (s + n64 (16 * u)) =
         word st.data.dmem (s + n64 (16 * u)) ^^^ word st.data.dmem (ps b + n64 (16 * u)) := by
       have := hm1.word hwf (r := 2) (sz := 16) (by rw [hrg1]; rfl) rfl (o := 0) (by decide)
@@ -170,7 +169,7 @@ theorem s162Ok {D k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "fre
     have hfx := xor_fr hs hm1 hwf hww2 (by decide) hsN
     have hk1' := hm1.kept hwf
     obtain ⟨hfm1, hw1, ht1, hab1, hsl1, hsb1, -⟩ :=
-      xor_keep hpre hL (hfx.mono fun q h => h.elim (.inl ∘ slot_in hu hsBN) .inr) hk1' hm1.df
+      xor_keep hpre hc0 hL (hfx.mono fun q h => h.elim (.inl ∘ slot_in hu hsBN) .inr) hk1' hm1.df
     have wlo : word st1.data.dmem (s + n64 (16 * u)) =
         word st.data.dmem (s + n64 (16 * u)) ^^^ word st.data.dmem (ps b + n64 (16 * u)) := by
       have := hm1.word hwf (r := 2) (sz := 16) (by rw [hrg2]; rfl) rfl (o := 0) (by decide)

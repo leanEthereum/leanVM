@@ -26,13 +26,12 @@ variable [XHost] [AllocModel]
 /-- **`memset`**: walk `w134` and the call. -/
 theorem s134Ok {D k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) :
     S134 D k := by
-  intro m hpre lo hi a s ps st hA
+  intro m hpre hc0 lo hi a s ps st hA
   have hs := hpre.stk
   obtain ⟨hsp, hW, hB, hr8⟩ := geo hs
   have hBm := frameM hs hA.fm.cf.kept
   have hal := hpre.al
   have e := fr_eq D
-  have hc0 := hpre.c0
   have hc16 := hpre.c16
   let E := Env.ofMachine st.data [(B m, 336)] (fun _ => 0) (Host.addrOf (k + 142)).toBitVec
   have hwf : E.WF := by env_with [hBm] [hB, hW, hsp, hr8, e]

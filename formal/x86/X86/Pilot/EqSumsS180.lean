@@ -40,7 +40,7 @@ variable [XHost] [AllocModel]
 
 /-- **The next block**: walk `w180`. -/
 theorem s180Ok {D k : Nat} (hp : Placed code k) : S180 D k := by
-  intro m hpre lo hi a s ps b st hA
+  intro m hpre _ lo hi a s ps b st hA
   have hs := hpre.stk
   obtain ⟨hsp, hW, hB, hr8⟩ := geo hs
   have hBm := frameM hs hA.fm.cf.kept
@@ -72,8 +72,9 @@ theorem s180Ok {D k : Nat} (hp : Placed code k) : S180 D k := by
     have kr : ∀ q ∈ [Reg64.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15],
         reg st1.data q = reg st.data q := fun q hq => reg_all hm1 hk0 hq
     refine .done _ (.inr ⟨hpc1, (reg_of hm1 hsp0).trans (eval_ptr rfl 16), ⟨hA.fm.same hd hm1.df,
-      (kr .r13 (by simp)).trans hA.r13, (kr .r15 (by simp)).trans hA.r15, hd ▸ hA.tabs, hd ▸ hA.sb.blk,
-      hA.sb.apLo, hA.sb.apHi, fun t ht => ?_⟩, hd ▸ hA.w, hd ▸ hA.ab, hA.sb.apA⟩)
+      (kr .r13 (by simp)).trans hA.r13, (kr .r15 (by simp)).trans hA.r15, hd ▸ hA.tabs,
+      fun _ => hd ▸ hA.sb.blk, fun _ => hA.sb.apLo, fun _ => hA.sb.apHi, fun t ht => ?_⟩, hd ▸ hA.w, hd ▸ hA.ab,
+      fun _ => hA.sb.apA⟩)
     rw [hd, hA.sum t ht]
     simp only [sumAt, Nat.not_lt_zero, ↓reduceIte, sumV, h1]
   · have h1 : b + 1 ≠ bk m := fun h => by

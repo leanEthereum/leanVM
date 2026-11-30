@@ -39,14 +39,13 @@ theorem hdr_ok {D : Nat} {m : MachineData} (hpre : Pre D m) {d : DataMem} {lo hi
 
 /-- **A block's header**: walk `w152` to slot 0. -/
 theorem s152Ok {D k : Nat} (hp : Placed code k) : S152 D k := by
-  intro m hpre lo hi a s ps b st hH
+  intro m hpre hc0 lo hi a s ps b st hH
   have hL := hH.lp
   have hs := hpre.stk
   obtain ⟨hsp, hW, hB, hr8⟩ := geo hs
   have hBm := frameM hs hL.fm.cf.kept
   have hal := hpre.al
   have e := fr_eq D
-  have hc0 := hpre.c0
   have hc16 := hpre.c16
   obtain ⟨hM, hN, hsn, hsB⟩ := hdr_ok hpre hL.ab hL.lt
   let E := Env.ofMachine st.data [(B m, 336), (sa a b, 24)] (fun _ => 0) (Host.addrOf (k + 180)).toBitVec

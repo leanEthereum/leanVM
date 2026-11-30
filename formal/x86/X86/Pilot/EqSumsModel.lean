@@ -15,16 +15,17 @@ point[..lo_bits])`, `hi = eq_table(point[lo_bits..])`, `lo_bits = min(n, 10)`), 
 else 1, then `parallel::fold_reduce(hi.len() / rows, ..)` inlined: `blocks = min(n_tasks, 128)` output slots
 (`malloc(24 blocks)`), `dispatch(blocks, New_call_39, ..)` (each block's sums in a fresh vector), then the sum
 vector (`malloc(16 cols)`, zeroed by `memset`), each block's vector XORed in and freed, the slots, `hi` and `lo`
-freed.
+freed. With no column the sums' vector is dangling (8, no `malloc`) and the blocks' empty vectors are skipped,
+not freed.
 
 The model `sumV m t` is the XOR over the blocks of the task's sums (`Ins.slotV`) over the entry's inputs (`insE`):
 `lo`, `hi` as `EqTab.eqTab` gives them, the columns' words.
 
 The precondition fixes the stack (`Stk (fr D)`: the frame, `eq_table`'s window for 48 variables with `D` for
-`dispatch`'s frames, which also covers `dispatch`'s window over the task's stack), `n ≤ 58`, at least one column and
-every column nonempty (an empty range's apartness from a worker's stack is not stated by `dispatch`'s view), the
-inputs mapped and apart from the stack and the registry, the output's 24 bytes apart from those, the reduction tables
-(`eq_table`'s three, `field::mul`'s), the labels the binary loads by `movl` below `2 ^ 32`.
+`dispatch`'s frames, which also covers `dispatch`'s window over the task's stack), `n ≤ 58`, the inputs mapped and
+apart from the stack and the registry, the output's 24 bytes apart from those, the reduction tables (`eq_table`'s
+three, `field::mul`'s), the labels the binary loads by `movl` below `2 ^ 32`. Any number of columns, any of them
+empty.
 -/
 
 namespace X86.Pilot.EqSums
@@ -157,8 +158,6 @@ structure Pre (D : Nat) (m : MachineData) : Prop where
   cNw : ∀ t < cN m, NoWrap (colP m t) (8 * colL m t)
   cW : ∀ t < cN m, Apart (colP m t) (8 * colL m t) (W (fr D) m) (stack + fr D + 8)
   cG : ∀ t < cN m, Apart (colP m t) (8 * colL m t) base size
-  cpos : ∀ t < cN m, 0 < colL m t
-  c0 : 0 < cN m
   c16 : 16 * cN m ≤ 9223372036854775800
   t1 : Tb D m EqTab.T1
   t2 : Tb D m EqTab.T2
@@ -170,13 +169,13 @@ structure Pre (D : Nat) (m : MachineData) : Prop where
 /-- The sums' block in the output. -/
 def sP (m m' : MachineData) : BitVec 64 := word m'.dmem (outOf m + BitVec.ofNat 64 8)
 
-/-- **The postcondition**: the output is `Vec { cap: cols, ptr, len: cols }`, `ptr` a fresh 16-byte aligned live block
-of `16 cols` bytes holding `sumV`; every other entry of the registry at an address that was data memory kept; every
-byte outside the output, the stack, the registry and what was not data memory as it was; `Saved`. -/
+/-- **The postcondition**: the output is `Vec { cap: cols, ptr, len: cols }`, for `cols > 0` `ptr` a fresh 16-byte
+aligned live block of `16 cols` bytes, holding `sumV`; every other entry of the registry at an address that was data
+memory kept; every byte outside the output, the stack, the registry and what was not data memory as it was; `Saved`. -/
 def Post (D : Nat) (m m' : MachineData) : Prop :=
   word m'.dmem (outOf m) = BitVec.ofNat 64 (cN m) ∧
     word m'.dmem (outOf m + BitVec.ofNat 64 16) = BitVec.ofNat 64 (cN m) ∧
-    Bk m m'.dmem (sP m m') (16 * cN m) ∧
+    (0 < cN m → Bk m m'.dmem (sP m m') (16 * cN m)) ∧
     (∀ q, q ≠ sP m m' → (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q) ∧
     (∀ t < cN m, word128 m'.dmem (sP m m' + BitVec.ofNat 64 (16 * t)) = sumV m t) ∧
     SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 24 q ∨ Fx D m q) ∧ Saved m m'

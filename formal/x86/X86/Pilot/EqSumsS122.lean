@@ -27,7 +27,7 @@ variable [XHost] [AllocModel]
 
 /-- **The null check, the sums' capacity**: walk `w122` to 134. -/
 theorem s122Ok {D k : Nat} (hp : Placed code k) : S122 D k := by
-  intro m hpre lo hi a s ps st hA
+  intro m hpre hc0 lo hi a s ps st hA
   have hs := hpre.stk
   obtain ⟨hsp, hW, hB, hr8⟩ := geo hs
   have hBm := frameM hs hA.fm.cf.kept
@@ -50,7 +50,6 @@ theorem s122Ok {D k : Nat} (hp : Placed code k) : S122 D k := by
   · have hfm1 := fm_walk hs hA.fm hm1 hwf hww1 rfl (by simp [wordsAvoid, ws]) (by decide) (by decide)
     obtain ⟨hf1, hlv1⟩ := walk_fr hs hm1 hwf hww1 rfl (by decide) (by decide)
     have hkm1 := hm1.kept hwf
-    have hc0 := hpre.c0
     have hL0 := WordsAt.walk1 hA.w hm1 hwf hww1 (r := 0) (sz := 336) rfl
       (by simp [wordsAvoid, L88, L0, L28, L66, Lcl]) (by decide)
     have h24 : word st1.data.dmem (B m + BitVec.ofNat 64 24) = reg m .r8 := by

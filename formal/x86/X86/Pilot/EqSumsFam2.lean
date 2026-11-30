@@ -63,16 +63,15 @@ theorem pre39 (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) (hti : TaskInA (famE m
   have hpos : ∀ j, 0 < 16 * 2 ^ j := fun j => by have := Nat.two_pow_pos j; omega
   have hn58 := hpre.n58
   have hbk := bk_le m0
-  have hc0 := hpre.c0
   have roF : ∀ o n, 56 ≤ o → o + n ≤ 280 → 0 < n → NC39Model.Ro m1 (B m0 + n64 o) n := fun o n h1 h2 hn => by
     obtain ⟨r, mm, nw, g⟩ := atd_frame_ro hpre hA h1 h2 hn
     exact ro_mk hpre hA hti hS hs he hn r mm nw g
   have fp0 : ∀ o n, o + n ≤ 336 → 0 < n → Mapped m0.dmem (B m0 + n64 o) n ∧ NoWrap (B m0 + n64 o) n :=
     fun o n h hn => frame_part hF0.1 hF0.2 (Kept.refl _) h hn
-  have roH : NC39Model.Ro m1 (cP m0) (16 * cN m0) :=
+  have roH : 0 < cN m0 → NC39Model.Ro m1 (cP m0) (16 * cN m0) := fun h =>
     ro_mk hpre hA hti hS hs he (by omega) (fun p hp => .inr (.inl hp)) (hpre.hM.of_kept hk) hpre.hN hpre.hG
-  have roC : ∀ t < cN m0, NC39Model.Ro m1 (colP m0 t) (8 * colL m0 t) := fun t ht' =>
-    ro_mk hpre hA hti hS hs he (by have := hpre.cpos t ht'; omega) (fun p hp => .inr (.inr (.inl ⟨t, ht', hp⟩)))
+  have roC : ∀ t < cN m0, 0 < colL m0 t → NC39Model.Ro m1 (colP m0 t) (8 * colL m0 t) := fun t ht' h =>
+    ro_mk hpre hA hti hS hs he (by omega) (fun p hp => .inr (.inr (.inl ⟨t, ht', hp⟩)))
       ((hpre.cM t ht').of_kept hk) (hpre.cNw t ht') (hpre.cG t ht')
   have roLo : NC39Model.Ro m1 lo (16 * 2 ^ lb m0) :=
     ro_mk hpre hA hti hS hs he (hpos _) (fun p hp => .inr (.inr (.inr (.inl hp)))) ht.lB.fresh.2.2.1 ht.lB.fresh.1
@@ -126,9 +125,10 @@ theorem pre39 (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) (hti : TaskInA (famE m
     exact mapped_of_agree oM oN fun p hp => hti.toIn.shared p (.inr (oSub p hp))
   have hoN : NoWrap (NC39Model.outE m1 (NC39Model.sOf m1)) (24 * (NC39Model.eOf m1 - NC39Model.sOf m1)) := by
     rw [hO, hE]; exact oN
-  have hchi : Apart (NC39Model.colP m1) (16 * NC39Model.colL m1) (NC39Model.hiP m1) (16 * NC39Model.hiL m1) := by
+  have hchi : 0 < NC39Model.colL m1 →
+      Apart (NC39Model.colP m1) (16 * NC39Model.colL m1) (NC39Model.hiP m1) (16 * NC39Model.hiL m1) := by
     rw [hS.qcolP, hcolL, hS.qhiP, hhiL]
-    exact (AllocZeroed.fresh_apart ht.hB.fresh (hpos _) hpre.hM (by omega) hpre.hN).symm
+    exact fun h => (AllocZeroed.fresh_apart ht.hB.fresh (hpos _) hpre.hM (by omega) hpre.hN).symm
   have hloh : Apart (NC39Model.loP m1) (16 * NC39Model.loL m1) (NC39Model.hP m1) 24 := by
     rw [hS.qloP, hS.qloL, hS.qhP]
     exact AllocZeroed.fresh_apart ht.lB.fresh (hpos _) (fp0 192 24 (by decide) (by decide)).1 (by decide)
@@ -189,8 +189,7 @@ theorem pre39 (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) (hti : TaskInA (famE m
   · rw [hcolL] at ht'
     obtain ⟨h1, h2⟩ := hcol t ht'
     rw [h1, h2, hS.qloP, hS.qloL]
-    exact AllocZeroed.fresh_apart ht.lB.fresh (hpos _) (hpre.cM t ht') (by have := hpre.cpos t ht'; omega)
-      (hpre.cNw t ht')
+    exact fun h => AllocZeroed.fresh_apart ht.lB.fresh (hpos _) (hpre.cM t ht') (by omega) (hpre.cNw t ht')
   · rw [hcolL] at ht'
     obtain ⟨h1, h2⟩ := hcol t ht'
     rw [h1, h2, hS.qhP]
@@ -198,8 +197,7 @@ theorem pre39 (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) (hti : TaskInA (famE m
   · rw [hcolL] at ht'
     obtain ⟨h1, h2⟩ := hcol t ht'
     rw [h1, h2, hS.qhiP, hhiL]
-    exact (AllocZeroed.fresh_apart ht.hB.fresh (hpos _) (hpre.cM t ht') (by have := hpre.cpos t ht'; omega)
-      (hpre.cNw t ht')).symm
+    exact fun h => (AllocZeroed.fresh_apart ht.hB.fresh (hpos _) (hpre.cM t ht') (by omega) (hpre.cNw t ht')).symm
 
 end
 

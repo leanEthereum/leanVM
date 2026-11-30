@@ -56,6 +56,11 @@ theorem Slots.keepX {lo hi a : BitVec 64} {ps : Nat → BitVec 64} {b0 : Nat} (h
   rw [n64, add0] at this
   exact this.trans (h.cap b hb)
 
+omit [XHost] [AllocModel] in
+theorem Caps.keepX {a : BitVec 64} (h : Caps m d a) (hf : SameOutside d d' X)
+    (hxa : ∀ i < 24 * bk m, ¬X (a + BitVec.ofNat 64 i)) : Caps m d' a := fun b hb =>
+  (word_keep hf hxa (o := 24 * b) (by omega)).trans (h b hb)
+
 omit [XHost] in
 theorem Sb.keepX {lo hi a s : BitVec 64} {ps : Nat → BitVec 64} {b0 : Nat} (h : Sb m d lo hi a s ps b0)
     (hk : Kept d d') (hl : ∀ q, (d.get? q).isSome → live d' q = live d q) (hc0 : 0 < cN m) :

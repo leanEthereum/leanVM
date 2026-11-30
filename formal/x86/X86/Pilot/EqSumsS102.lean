@@ -7,8 +7,8 @@ public meta import X86.Sym
 /-!
 # `multilinear::eq_sums`: the sums' block
 
-`s102Ok`: walk `w102` (the size check passes and `16 cols` is not zero: both other paths refuted) to
-`malloc(16 cols)`, then `A122`. `s122Ok`: walk `w122`, the null trap refuted, the sums' capacity stored, to 134.
+`s102Ok`: walk `w102` (the size check passes: its trap refuted) to `malloc(16 cols)`, then `A122`, or with no
+column to 134 (`Z134`). `s122Ok`: walk `w122`, the null trap refuted, the sums' capacity stored, to 134.
 -/
 
 namespace X86.Pilot.EqSums
@@ -53,23 +53,55 @@ theorem s102Ok {D k : Nat} (hp : Placed code k)
   have hrsp : rspOf st.data = B m + BitVec.ofNat 64 16 := hA.rsp
   have hm : Match E EqSumsWalks.S102 st.data := by match_with using [EqSumsWalks.S102] [hrsp] [hB, hal, hsp, e]
   have hc16 := hpre.c16
-  have hc0 := hpre.c0
   have hl88 : E.load 0 88 8 = BitVec.ofNat 64 (cN m) :=
     (load_eq (r := 0) rfl hBm.1 (by decide)).trans ((hA.w (88, reg m .r8) (by simp [L88, L66])).trans (ofN _))
   have hsh : BinOp.apply .shl .W64 (E.load 0 88 8) (BitVec.ofNat 64 4) = n64 (16 * cN m) := by rw [hl88, shl4N]; rfl
   ok_split w102_ok with hk0 hax0 hcx0 hdx0 hbp0 hsp0 h130 h150 hl24 hl16 hl32 hww0 hrg0 hk1 hax1 hcx1 hdx1 hdi1 hbp1
     hsp1 hl8 hl16' hl32' hww1 hrg1 hk2 hax2 hcx2 hdx2 hbp2 hsp2 hmem2 hrg2
+  have l88 : E.load 0 88 8 = reg m .r8 :=
+    (load_eq (r := 0) rfl hBm.1 (by decide)).trans (hA.w (88, reg m .r8) (by simp [L88, L66]))
   walk_open hp w102 hwf hA.pc hm [] [] as st1 hm1 hc1 hpc1
-  · exfalso
-    have h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .shl .W64 (E.load 0 88 8) (BitVec.ofNat 64 4))
-      (BinOp.apply .shl .W64 (E.load 0 88 8) (BitVec.ofNat 64 4))) (BitVec.ofNat 64 0) = true := hc1.1
-    rw [hsh] at h
-    simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq, n64] at h
-    have := congrArg BitVec.toNat h
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
-    change 16 * cN m = 0 at this
-    omega
-  · have hfm1 := fm_walk hs hA.fm hm1 hwf hww1 rfl (by simp [wordsAvoid, ws]) (by decide) (by decide)
+  · -- No column: no `malloc`, the dangling vector, to 134.
+    have hz : cN m = 0 := by
+      have h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .shl .W64 (E.load 0 88 8)
+        (BitVec.ofNat 64 4)) (BinOp.apply .shl .W64 (E.load 0 88 8) (BitVec.ofNat 64 4))) (BitVec.ofNat 64 0) = true :=
+        hc1.1
+      rw [hsh] at h
+      simp only [CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self, beq_iff_eq, n64] at h
+      have := congrArg BitVec.toNat h
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
+      change 16 * cN m = 0 at this
+      omega
+    have hr8z : reg m .r8 = BitVec.ofNat 64 0 := (ofN _).trans (congrArg (BitVec.ofNat 64) hz)
+    have hfm1 := fm_walk hs hA.fm hm1 hwf hww0 rfl (by simp [wordsAvoid, ws]) (by decide) (by decide)
+    obtain ⟨hf1, hlv1⟩ := walk_fr hs hm1 hwf hww0 rfl (by decide) (by decide)
+    have hkm1 := hm1.kept hwf
+    have wd : ∀ o, o + 8 ≤ 336 → word st1.data.dmem (B m + BitVec.ofNat 64 o) =
+        (loadSym w102.S0.mem 0 o 8).eval E := fun o ho => hm1.word hwf (r := 0) (sz := 336) (by rw [hrg0]; rfl) rfl ho
+    have hL : WordsAt st1.data.dmem (B m) (L88 m lo hi a ++ L134 m a) := by
+      refine WordsAt.append (WordsAt.walk1 hA.w hm1 hwf hww0 (r := 0) (sz := 336) rfl
+        (by simp [wordsAvoid, L88, L0, L28, L66, Lcl]) (by decide)) fun p hp' => ?_
+      simp only [L134, List.mem_cons, List.not_mem_nil, or_false] at hp'
+      rcases hp' with rfl | rfl | rfl
+      · exact (wd 16 (by decide)).trans (by rw [hl16]; exact hA.r15)
+      · exact (wd 24 (by decide)).trans (by rw [hl24]; exact hr8z.symm)
+      · exact (wd 32 (by decide)).trans (by rw [hl32]; exact l88)
+    have kr : ∀ q ∈ [Reg64.rbx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r14], reg st1.data q = reg st.data q :=
+      fun q hq => reg_all hm1 hk0 hq
+    exact .done _ (.inr ⟨hpc1, hz, (reg_of hm1 hsp0).trans (eval_ptr rfl 16), hfm1, hL,
+      (reg_of hm1 hax0).trans hA.r15, (kr .rbx (by simp)).trans hA.rbx, (kr .r12 (by simp)).trans hA.r12,
+      (reg_of hm1 h130).trans rfl, (kr .r14 (by simp)).trans hA.r14, (reg_of hm1 h150).trans l88,
+      hA.tabs.keepX hf1 hkm1 (fun q _ => hlv1 q) (fun i hi => hA.tabs.lB.notW hs hi)
+        (fun i hi => hA.tabs.hB.notW hs hi),
+      hA.ab.keepX hkm1 (fun q _ => hlv1 q), hA.caps.keepX hf1 (fun i hi => hA.ab.blk.notW hs hi)⟩)
+  · have hc0 : 0 < cN m := by
+      refine Nat.pos_of_ne_zero fun hz => ?_
+      have h : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .shl .W64 (E.load 0 88 8)
+        (BitVec.ofNat 64 4)) (BinOp.apply .shl .W64 (E.load 0 88 8) (BitVec.ofNat 64 4))) (BitVec.ofNat 64 0) = false :=
+        hc1.1
+      rw [hsh, hz] at h
+      exact absurd h (by decide)
+    have hfm1 := fm_walk hs hA.fm hm1 hwf hww1 rfl (by simp [wordsAvoid, ws]) (by decide) (by decide)
     obtain ⟨hf1, hlv1⟩ := walk_fr hs hm1 hwf hww1 rfl (by decide) (by decide)
     have hkm1 := hm1.kept hwf
     have hk1m := hfm1.cf.kept
@@ -92,14 +124,14 @@ theorem s102Ok {D k : Nat} (hp : Placed code k)
     have ht1 := hA.tabs.keepX hf1 hkm1 (fun q _ => hlv1 q) (fun i hi => hA.tabs.lB.notW hs hi)
       (fun i hi => hA.tabs.hB.notW hs hi)
     have hab1 := hA.ab.keepX hkm1 (fun q _ => hlv1 q)
-    have hsl1 := hA.slots.keepX hf1 hkm1 (fun q _ => hlv1 q) (fun i hi => hA.ab.blk.notW hs hi)
-      (fun b _ hb i hi => (hA.slots.blk b (Nat.zero_le _) hb).notW hs hi) hc0
+    have hsl1 := (hA.slots hc0).keepX hf1 hkm1 (fun q _ => hlv1 q) (fun i hi => hA.ab.blk.notW hs hi)
+      (fun b _ hb i hi => ((hA.slots hc0).blk b (Nat.zero_le _) hb).notW hs hi) hc0
     have hn : 0 < 16 * cN m := by omega
     refine mallocCall hmal hpre hpc1 hfm1 ((reg_of hm1 hsp1).trans (eval_ptr rfl 8)) hdi hn
       fun st2 s hpc2 hsp2 hfm2 hcs2 hrax hs0 hal2 hF hX hlv hlvo hk2 => ?_
     have hl' : ∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q :=
       fun q hq => hlvo q (ne_of_fresh hF hn hq)
-    refine .done _ ⟨s, hpc2, hsp2, hfm2, frame_keep3 hs hk1m hX
+    refine .done _ (.inl ⟨hc0, s, hpc2, hsp2, hfm2, frame_keep3 hs hk1m hX
       (by simp [L88, L0, L28, L66, Lcl]) (fresh_offL hF (frameM hs hk1m).1 (by simp [L88, L0, L28, L66, Lcl])) hL,
       hrax, ?_, ?_, ?_, ?_, ht1.keepX hX hk2 hl' (ht1.lB.notNew hs hF) (ht1.hB.notNew hs hF),
       hab1.keepX hk2 hl', hsl1.keepX hX hk2 hl' (hab1.blk.notNew hs hF)
@@ -108,7 +140,7 @@ theorem s102Ok {D k : Nat} (hp : Placed code k)
         Bk.apart hF hn ht1.lB (by have := Nat.two_pow_pos (lb m); omega),
         Bk.apart hF hn ht1.hB (by have := Nat.two_pow_pos (nh m); omega),
         Bk.apart hF hn hab1.blk (by have := bk_pos m; omega),
-        fun b _ hb => Bk.apart hF hn (hsl1.blk b (Nat.zero_le _) hb) hn⟩⟩
+        fun b _ hb => Bk.apart hF hn (hsl1.blk b (Nat.zero_le _) hb) hn⟩⟩)
     · exact (hcs2 .rbx rfl).trans ((reg_all hm1 hk1 (q := .rbx) (by simp)).trans hA.rbx)
     · exact (hcs2 .rbp rfl).trans ((reg_of hm1 hbp1).trans hsh)
     · exact (hcs2 .r12 rfl).trans ((reg_all hm1 hk1 (q := .r12) (by simp)).trans hA.r12)

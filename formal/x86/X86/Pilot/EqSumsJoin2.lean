@@ -27,7 +27,7 @@ def psJ (d' : MachineData) (a : BitVec 64) (b : Nat) : BitVec 64 := word d'.dmem
 structure SRun (m0 d d' : MachineData) (a : BitVec 64) (r : MachineData × MachineData) (b : Nat) : Prop where
   cap : word d'.dmem (sa a b) = reg m0 .r8
   len : word d'.dmem (sa a b + n64 16) = reg m0 .r8
-  blk : Bk m0 d'.dmem (psJ d' a b) (16 * cN m0)
+  blk : 0 < cN m0 → Bk m0 d'.dmem (psJ d' a b) (16 * cN m0)
   val : ∀ t < cN m0, word128 d'.dmem (psJ d' a b + n64 (16 * t)) = (insE m0).slotV b t
   new : ∀ i < 16 * cN m0, NewIn r.1 r.2 (psJ d' a b + BitVec.ofNat 64 i)
   ptr : psJ d' a b = NC39Model.slotP r.1 r.2.dmem b
@@ -60,23 +60,26 @@ theorem slotRun (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) {t : Nat × Nat} {r 
     unfold psJ NC39Model.slotP
     rw [hout 8 (by decide), hO]
     rfl
-  have hc0 : NC39Model.nA r.1 ≠ 0 := by rw [hnA]; have := hpre.c0; omega
-  have Bl := hsl.blk hc0
-  rw [hnA, ← hptr] at Bl
-  have hnew : ∀ i < 16 * cN m0, NewIn r.1 r.2 (psJ d' a b + BitVec.ofNat 64 i) :=
-    newIn_of_block Bl.nw Bl.rg Bl.fresh Bl.map
+  have hBl : 0 < cN m0 → NC39Model.Blk r.1 r.2.dmem (psJ d' a b) (16 * cN m0) := fun hc0 => by
+    have Bl := hsl.blk (by rw [hnA]; omega)
+    rw [hnA, ← hptr] at Bl
+    exact Bl
+  have hnew : ∀ i < 16 * cN m0, NewIn r.1 r.2 (psJ d' a b + BitVec.ofNat 64 i) := fun i hi =>
+    have Bl := hBl (by omega)
+    newIn_of_block Bl.nw Bl.rg Bl.fresh Bl.map i hi
   have hnone : ∀ i < 16 * cN m0, d.dmem.get? (psJ d' a b + BitVec.ofNat 64 i) = none := fun i hi =>
     h.fresh _ (hnew i hi)
-  have hpos : 0 < 16 * cN m0 := by have := hpre.c0; omega
-  have hn0 := hnew 0 hpos
-  rw [add0] at hn0
-  refine ⟨?_, ?_, ⟨Bl.ne, Bl.al, ⟨Bl.nw, fun i hi => none_of_kept hA.fm.cf.kept (hnone i hi), fun i hi => ?_,
-    Bl.rg⟩, by rw [h.reg _ hn0]; exact Bl.lv⟩, fun t' ht' => ?_, hnew, hptr, hnone⟩
+  refine ⟨?_, ?_, fun hc0 => ?_, fun t' ht' => ?_, hnew, hptr, hnone⟩
   · have e0 := hout 0 (by decide)
     rw [n64, add0] at e0
     rw [e0, ← hO, hsl.cap, hS.qnW]
   · rw [hout 16 (by decide), ← hO, n64, hsl.len, hS.qnW]
-  · rw [h.new _ (hnew i hi)]
+  · have Bl := hBl hc0
+    have hn0 := hnew 0 (by omega)
+    rw [add0] at hn0
+    refine ⟨Bl.ne, Bl.al, ⟨Bl.nw, fun i hi => none_of_kept hA.fm.cf.kept (hnone i hi), fun i hi => ?_, Bl.rg⟩,
+      by rw [h.reg _ hn0]; exact Bl.lv⟩
+    rw [h.new _ (hnew i hi)]
     exact Bl.map i hi
   · have hv := hsl.val t' (by rw [hnA]; exact ht')
     rw [← hptr, slotV_ins, (agree39 hpre hA hti hs he).slotV_eq] at hv
@@ -85,9 +88,9 @@ theorem slotRun (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) {t : Nat × Nat} {r 
       rw [n64, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact h.new _ (hnew _ (by omega))
 
-/-- **Every slot** over the join. -/
+/-- **Every slot** over the join: the capacities; with a column, the vectors. -/
 theorem slotsE (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) (hj : AJoined (famE m0 lo hi a) d d') :
-    Slots m0 d'.dmem lo hi a (psJ d' a) 0 := by
+    Caps m0 d'.dmem a ∧ (0 < cN m0 → Slots m0 d'.dmem lo hi a (psJ d' a) 0) := by
   have hn : DispatchKit.nOf d = bk m0 := by
     unfold DispatchKit.nOf
     rw [hA.rdi, n64, BitVec.toNat_ofNat]
@@ -95,13 +98,14 @@ theorem slotsE (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) (hj : AJoined (famE m
   have each : ∀ b, b < bk m0 → ∃ r, SRun m0 d d' a r b := fun b hb =>
     hj.each (Res := fun b => ∃ r, SRun m0 d d' a r b)
       (fun t r hs he h i h1 h2 => ⟨r, slotRun hpre hA h hs (hn ▸ he) h1 h2⟩) b (hn ▸ hb)
-  have hpos : 0 < 16 * cN m0 := by have := hpre.c0; omega
+  refine ⟨fun b hb => (each b hb).choose_spec.cap, fun hc0 => ?_⟩
+  have hpos : 0 < 16 * cN m0 := by omega
   have hpos2 : ∀ j, 0 < 16 * 2 ^ j := fun j => by have := Nat.two_pow_pos j; omega
   have fr : ∀ b, b < bk m0 → Fresh d.dmem d'.dmem (psJ d' a b) (16 * cN m0) := fun b hb => by
     obtain ⟨r, S⟩ := each b hb
-    exact ⟨S.blk.fresh.1, S.none, S.blk.fresh.2.2.1, S.blk.fresh.2.2.2⟩
+    exact ⟨(S.blk hc0).fresh.1, S.none, (S.blk hc0).fresh.2.2.1, (S.blk hc0).fresh.2.2.2⟩
   refine ⟨fun b hb => (each b hb).choose_spec.cap, fun b hb => rfl, fun b hb => (each b hb).choose_spec.len,
-    fun b _ hb => (each b hb).choose_spec.blk, fun b _ hb => (each b hb).choose_spec.val,
+    fun b _ hb => (each b hb).choose_spec.blk hc0, fun b _ hb => (each b hb).choose_spec.val,
     fun b1 b2 _ h12 hb2 => ?_, fun b _ hb => AllocZeroed.fresh_apart (fr b hb) hpos hA.tabs.lB.fresh.2.2.1
       (hpos2 _) hA.tabs.lB.fresh.1, fun b _ hb => AllocZeroed.fresh_apart (fr b hb) hpos hA.tabs.hB.fresh.2.2.1
       (hpos2 _) hA.tabs.hB.fresh.1, fun b _ hb => AllocZeroed.fresh_apart (fr b hb) hpos hA.ab.blk.fresh.2.2.1
@@ -117,7 +121,7 @@ theorem slotsE (hpre : Pre D m0) (hA : AtD D m0 lo hi a d) (hj : AJoined (famE m
     have hS := same39 hpre hA hti (by omega) he
     have hnA : NC39Model.nA r.1 = cN m0 := by unfold NC39Model.nA; rw [hS.qnW]; rfl
     have := hq.1.ap b1 b2 (by rw [hS.qsOf]; exact h1) h12 (by rw [hS.qeOf]; exact h2') (by
-      rw [hnA]; have := hpre.c0; omega)
+      rw [hnA]; omega)
     rw [hnA, ← S1.ptr, ← S2.ptr] at this
     exact this
   · exact apart_of_newIn hd hpos hpos S1.new S2.new

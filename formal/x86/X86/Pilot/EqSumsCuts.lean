@@ -98,6 +98,9 @@ structure Slots (m : MachineData) (d : DataMem) (lo hi a : BitVec 64) (ps : Nat 
   apHi : ∀ b, b0 ≤ b → b < bk m → Apart (ps b) (16 * cN m) hi (16 * 2 ^ nh m)
   apA : ∀ b, b0 ≤ b → b < bk m → Apart (ps b) (16 * cN m) a (24 * bk m)
 
+/-- The slots' capacities, each `cols`. -/
+def Caps (m : MachineData) (d : DataMem) (a : BitVec 64) : Prop := ∀ b < bk m, word d (sa a b) = reg m .r8
+
 /-- The slots' block: a block of `24 blocks` bytes, apart from `lo` and `hi`. -/
 structure Ab (m : MachineData) (d : DataMem) (lo hi a : BitVec 64) : Prop where
   blk : Bk m d a (24 * bk m)
@@ -215,7 +218,8 @@ structure A102 (D k : Nat) (m : MachineData) (lo hi a : BitVec 64) (ps : Nat →
   r15 : reg st.data .r15 = a
   tabs : Tabs m st.data.dmem lo hi
   ab : Ab m st.data.dmem lo hi a
-  slots : Slots m st.data.dmem lo hi a ps 0
+  caps : Caps m st.data.dmem a
+  slots : 0 < cN m → Slots m st.data.dmem lo hi a ps 0
 
 /-- **Back from the sums' `malloc`** (122): the block `s`. -/
 structure A122 (D k : Nat) (m : MachineData) (lo hi a s : BitVec 64) (ps : Nat → BitVec 64) (st : MachineState) :
@@ -329,15 +333,15 @@ structure A180 (D k : Nat) (m : MachineData) (lo hi a s : BitVec 64) (ps : Nat �
   sb : Sb m st.data.dmem lo hi a s ps (b + 1)
   sum : ∀ t < cN m, word128 st.data.dmem (s + n64 (16 * t)) = sumAt m (b + 1) 0 t
 
-/-- The sums done, the slots freed. -/
+/-- The sums done, the slots freed; with no column `s` is dangling. -/
 structure Fin (D : Nat) (m : MachineData) (lo hi s : BitVec 64) (d : MachineData) : Prop where
   fm : Fm D m d
   r13 : reg d .r13 = s
   r15 : reg d .r15 = reg m .r8
   tabs : Tabs m d.dmem lo hi
-  sblk : Bk m d.dmem s (16 * cN m)
-  sLo : Apart s (16 * cN m) lo (16 * 2 ^ lb m)
-  sHi : Apart s (16 * cN m) hi (16 * 2 ^ nh m)
+  sblk : 0 < cN m → Bk m d.dmem s (16 * cN m)
+  sLo : 0 < cN m → Apart s (16 * cN m) lo (16 * 2 ^ lb m)
+  sHi : 0 < cN m → Apart s (16 * cN m) hi (16 * 2 ^ nh m)
   sum : ∀ t < cN m, word128 d.dmem (s + n64 (16 * t)) = sumV m t
 
 /-- **Past the combine loop** (184). -/
@@ -347,7 +351,7 @@ structure A184 (D k : Nat) (m : MachineData) (lo hi a s : BitVec 64) (st : Machi
   fin : Fin D m lo hi s st.data
   w : WordsAt st.data.dmem (B m) (L88 m lo hi a ++ L134 m a)
   ab : Ab m st.data.dmem lo hi a
-  sA : Apart s (16 * cN m) a (24 * bk m)
+  sA : 0 < cN m → Apart s (16 * cN m) a (24 * bk m)
 
 /-- **Back from `free(slots)`** (189). -/
 structure A189 (D k : Nat) (m : MachineData) (lo hi s : BitVec 64) (st : MachineState) : Prop where
@@ -369,8 +373,8 @@ structure A199 (D k : Nat) (m : MachineData) (lo s : BitVec 64) (st : MachineSta
   lvo : ∀ q, (m.dmem.get? q).isSome → live st.data.dmem q = live m.dmem q
   w : WordsAt st.data.dmem (B m) [(160, n64 (2 ^ lb m)), (168, lo)]
   lB : Bk m st.data.dmem lo (16 * 2 ^ lb m)
-  sblk : Bk m st.data.dmem s (16 * cN m)
-  sLo : Apart s (16 * cN m) lo (16 * 2 ^ lb m)
+  sblk : 0 < cN m → Bk m st.data.dmem s (16 * cN m)
+  sLo : 0 < cN m → Apart s (16 * cN m) lo (16 * 2 ^ lb m)
   sum : ∀ t < cN m, word128 st.data.dmem (s + n64 (16 * t)) = sumV m t
   out : Out m st.data.dmem s
 
@@ -381,9 +385,61 @@ structure A204 (D k : Nat) (m : MachineData) (s : BitVec 64) (st : MachineState)
   cf : CallFrame m (B m) (ws m) st.data
   fr : SameOutside m.dmem st.data.dmem (fun q => InRange (outOf m) 24 q ∨ Fx D m q)
   lvo : ∀ q, (m.dmem.get? q).isSome → live st.data.dmem q = live m.dmem q
-  sblk : Bk m st.data.dmem s (16 * cN m)
+  sblk : 0 < cN m → Bk m st.data.dmem s (16 * cN m)
   sum : ∀ t < cN m, word128 st.data.dmem (s + n64 (16 * t)) = sumV m t
   out : Out m st.data.dmem s
+
+
+/-! ## The path with no column -/
+
+/-- **No column, at 134**: no sums' block (`r13` dangling), `16 cols` zero. -/
+structure Z134 (D k : Nat) (m : MachineData) (lo hi a : BitVec 64) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 134)
+  z : cN m = 0
+  rsp : rspOf st.data = B m + n64 16
+  fm : Fm D m st.data
+  w : WordsAt st.data.dmem (B m) (L88 m lo hi a ++ L134 m a)
+  rax : reg st.data .rax = a
+  rbx : reg st.data .rbx = n64 (rows m)
+  r12 : reg st.data .r12 = n64 (2 ^ nh m)
+  r13 : reg st.data .r13 = n64 8
+  r14 : reg st.data .r14 = n64 (24 * bk m)
+  r15 : reg st.data .r15 = reg m .r8
+  tabs : Tabs m st.data.dmem lo hi
+  ab : Ab m st.data.dmem lo hi a
+  caps : Caps m st.data.dmem a
+
+/-- **No column, at 181**: the slots' end in R14. -/
+structure Z181 (D k : Nat) (m : MachineData) (lo hi a : BitVec 64) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 181)
+  z : cN m = 0
+  rsp : rspOf st.data = B m + n64 16
+  fm : Fm D m st.data
+  w : WordsAt st.data.dmem (B m) (L88 m lo hi a ++ L134 m a)
+  rbx : reg st.data .rbx = n64 (rows m)
+  r12 : reg st.data .r12 = n64 (2 ^ nh m)
+  r13 : reg st.data .r13 = n64 8
+  r14 : reg st.data .r14 = a + n64 (24 * bk m)
+  r15 : reg st.data .r15 = reg m .r8
+  tabs : Tabs m st.data.dmem lo hi
+  ab : Ab m st.data.dmem lo hi a
+  caps : Caps m st.data.dmem a
+
+/-- **No column, the skip loop's head** (221), slot `b` next: its capacity zero, nothing to free. -/
+structure Z221 (D k : Nat) (m : MachineData) (lo hi a : BitVec 64) (b : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 221)
+  z : cN m = 0
+  lt : b < bk m
+  rsp : rspOf st.data = B m + n64 16
+  fm : Fm D m st.data
+  w : WordsAt st.data.dmem (B m) (L88 m lo hi a ++ L134 m a)
+  rbx : reg st.data .rbx = sa a b
+  r13 : reg st.data .r13 = n64 8
+  r14 : reg st.data .r14 = a + n64 (24 * bk m)
+  r15 : reg st.data .r15 = reg m .r8
+  tabs : Tabs m st.data.dmem lo hi
+  ab : Ab m st.data.dmem lo hi a
+  caps : Caps m st.data.dmem a
 
 end
 
