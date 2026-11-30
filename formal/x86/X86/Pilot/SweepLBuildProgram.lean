@@ -26,6 +26,8 @@ public import X86.Pilot.LayoutBuildFnPre
 public import X86.Pilot.LayoutBuildCeStep
 public import X86.Code.F.Padding
 public import X86.Code.F.Keccak256_keccak_f
+public import X86.Pilot.LayoutBuildN7Step
+public import X86.Pilot.LayoutBuildN7Tasks
 
 /-!
 # Sweep LBuild in the program
@@ -387,6 +389,46 @@ theorem layoutBuildOfParts17 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog
     Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
   layoutBuildOfParts16 h hlibc hd hdA htp hlab hlab10 hlab16 hlab7 hki hko htt hcn hft
     (LayoutBuild.cellsOk (X86.Code.F.Layout_build.placed h) hd hct) hn7 hfq
+
+
+/-- **`layout::build` from its parts**, `run_blocks`' dispatch discharged by `nc7Ok` given its tasks' contract
+(`Nc7Tasks`). -/
+theorem layoutBuildOfParts18 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (hdA : DispatchAllocRg.ADispatchSpecRg D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hlab10 : (Labels.label X86.Code.F.New_call_10.sym).toBitVec.toNat < 2 ^ 32)
+    (hlab16 : (Labels.label X86.Code.F.New_call_16.sym).toBitVec.toNat < 2 ^ 32)
+    (hlab7 : (Labels.label X86.Code.F.New_call_7.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (htt : ∀ m, TP m → LayoutBuild.TT D m) (hcn : ∀ m, TP m → LayoutBuild.CnTab D m)
+    (hft : LayoutBuild.FillTasks D TP V) (hct : LayoutBuild.CellsTasks D TP V) (hn7 : LayoutBuild.Nc7Tasks D TP V)
+    (hfq : LayoutBuild.FinPostOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts17 h hlibc hd hdA htp hlab hlab10 hlab16 hlab7 hki hko htt hcn hft hct
+    (LayoutBuild.nc7Ok (X86.Code.F.Layout_build.placed h) hdA hn7) hfq
+
+
+/-- **`layout::build` from its parts**, `run_blocks`' tasks' contract discharged by `newCall7D` (`nc7Tasks`), given
+the `TP` item `N7Tab`. -/
+theorem layoutBuildOfParts19 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (hdA : DispatchAllocRg.ADispatchSpecRg D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hlab10 : (Labels.label X86.Code.F.New_call_10.sym).toBitVec.toNat < 2 ^ 32)
+    (hlab16 : (Labels.label X86.Code.F.New_call_16.sym).toBitVec.toNat < 2 ^ 32)
+    (hlab7 : (Labels.label X86.Code.F.New_call_7.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (htt : ∀ m, TP m → LayoutBuild.TT D m) (hcn : ∀ m, TP m → LayoutBuild.CnTab D m)
+    (hn7 : ∀ m, TP m → LayoutBuild.N7Tab D m)
+    (hft : LayoutBuild.FillTasks D TP V) (hct : LayoutBuild.CellsTasks D TP V)
+    (hfq : LayoutBuild.FinPostOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts18 h hlibc hd hdA htp hlab hlab10 hlab16 hlab7 hki hko htt hcn hft hct
+    (LayoutBuild.nc7Tasks
+      (Spec.at_entry (X86.Code.F.New_call_7.placed h) X86.Code.F.New_call_7.entry_at (newCall7D h hlibc)) hn7) hfq
 
 end
 
