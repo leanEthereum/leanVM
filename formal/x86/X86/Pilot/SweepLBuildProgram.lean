@@ -17,6 +17,7 @@ public import X86.Pilot.LayoutBuildPadRet
 public import X86.Pilot.RegVPad
 public import X86.Pilot.LayoutBuildVecTail
 public import X86.Pilot.LayoutBuildColTask
+public import X86.Pilot.LayoutBuildFreeEnd
 public import X86.Code.F.Padding
 public import X86.Code.F.Keccak256_keccak_f
 
@@ -258,6 +259,21 @@ theorem layoutBuildOfParts11 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog
     Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
   layoutBuildOfParts10 h hlibc hd htp hlab hki hko htt (LayoutBuild.colOk (X86.Code.F.Layout_build.placed h)) hf hfr
     h7 h8
+
+/-- **`cpu::layout::build`, a turn's frees discharged**: `layoutBuildOfParts11` with `LayoutBuild.freeOk` (the tasks'
+vectors, their vector and the padding row freed, on to the next table or past the last). -/
+theorem layoutBuildOfParts12 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (htt : ∀ m, TP m → LayoutBuild.TT D m)
+    (hf : LayoutBuild.FillOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts11 h hlibc hd htp hlab hki hko htt hf
+    (LayoutBuild.freeOk (X86.Code.F.Layout_build.placed h) hlibc) h7 h8
 
 end
 

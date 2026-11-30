@@ -162,12 +162,13 @@ structure AtC (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : N
       (536, BitVec.ofNat 64 (nT m t))]) (DoneB t) st.data
   tasks : TasksAt m B t T vp c st.data.dmem
 
-/-- **The table filled** (directive 529): R12 the tasks' vector; its words. -/
+/-- **The table filled** (directive 529): R12 the tasks' vector, R13 the layout; its words. -/
 structure At529 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : Nat) (Pd : BitVec 64) (pcap : Nat)
     (T : BitVec 64) (vp : Nat → BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 529)
   rsp : rspOf st.data = F m
   r12 : reg st.data .r12 = T
+  r13 : reg st.data .r13 = layP m
   ts : TS D V m B t Pd pcap ((T, 24 * nT m t) :: vecs vp (nT m t) (tw t))
     [(16, BitVec.ofNat 64 (nT m t))] (DoneT t) st.data
   tasks : ∀ i < nT m t, word st.data.dmem (T + BitVec.ofNat 64 (24 * i)) = BitVec.ofNat 64 (tw t) ∧
