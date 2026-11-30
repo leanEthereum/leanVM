@@ -2,7 +2,7 @@
   Rv64mc.Proof.Bus.BusBalW.Defs
 
   The statement of `verify_bus_balance`'s (index 48) functional total contract, as a corrected second contract
-  beside `VerifyBusBalance.specR` (groundwork: not proved). `specR` is false of the binary in two ways, each a
+  beside `VerifyBusBalance.specR` (proved: `Total.totalF`). `specR` is false of the binary in two ways, each a
   `usize` the code reads as a word where the mirror reads a natural:
 
   * the bytecode's length (`BytecodeAt.len` is `BitVec.ofNat 64 bc.len`, unbounded): a ghost `bc'` with
@@ -52,7 +52,7 @@ def PostF (env : Env) (l : Model.LayoutRust) (bc : Model.BytecodeRust) (t : Mode
     (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
   BusBalT.PostT env regs m r' m' ∧ VerifyBusBalance.Post env l bc t regs m r' m'
 
-/-- **The corrected functional total contract of `verify_bus_balance`** (stated, not proved). -/
+/-- **The corrected functional total contract of `verify_bus_balance`** (proved by `Total.totalF`). -/
 def FnTB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ l bc t, HoldsT env p i need (PreB env l bc t) (PostF env l bc t) BusBalT.Out AbortStop
 
