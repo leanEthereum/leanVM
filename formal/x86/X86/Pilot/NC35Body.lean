@@ -492,6 +492,8 @@ structure Body (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (st : Machin
   lv : ∀ q, (d0.get? q).isSome → live st.data.dmem q = live d0 q
   /-- `d0` keeps the entry's memory, so fresh blocks lie outside the frame. -/
   k0 : Kept m.dmem d0
+  /-- `d0` holds the read-only objects' entry bytes. -/
+  h0 : SameOutside m.dmem d0 (XT m t)
 
 /-- **The `h` loop's head** (134) at block `h` of task `t`'s range: R12 `h`; R8's bit 0 and frame word 168 whether a
 block was fed (`last` is `Some`); frame word 592 (`last`'s tag in the `Projection`) zero; the model's state after the

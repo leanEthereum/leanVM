@@ -103,7 +103,7 @@ theorem step121 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
   have hr12 : st1.data.regs.get64 .r12 = BitVec.ofNat 64 (bS m t) :=
     (reg_all hm1 hkp (q := .r12) (.tail _ (.tail _ (.head _)))).trans hA.r12
   refine .done _ ⟨hpc1, ⟨hF1.lo, hF1.hi, hF1.r15, hF1.rsp, hF1.rbp, hF1.cf, hF1.cst, fun p hp => ?_, hh1, hF1.fr,
-    hF1.kp, hF1.lv, hF1.k0⟩, Nat.le_refl _, hne, hr12, ?_, ?_, ?_, ?_, ?_⟩
+    hF1.kp, hF1.lv, hF1.k0, hF1.h0⟩, Nat.le_refl _, hne, hr12, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [tbl, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl
