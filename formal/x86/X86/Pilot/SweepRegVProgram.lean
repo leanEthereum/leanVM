@@ -1,0 +1,61 @@
+module
+
+public import X86.Pilot.Program
+public import X86.Pilot.SweepMProgram
+public import X86.Pilot.FromElemF64LvProgram
+public import X86.Pilot.RegVPad
+public import X86.Pilot.RegVFI3
+public import X86.Pilot.RegVCoord
+public import X86.Pilot.LayoutOfTurnDefs
+public import X86.Pilot.LayoutOfTurnFI
+public import X86.Code.F.Padding
+public import X86.Code.F.From_iter_3
+public import X86.Code.F.Coord
+public import X86.Code.F.From_elem_3
+public import X86.Code.F.Keccak256_keccak_f
+public import X86.Code.F.Rustc_rust_alloc
+public import X86.Code.Placed
+
+/-!
+# Contracts with the registry kept, in the program
+
+`tables::C::coord` (`Coord`) by `Coord.specV`, `Vec<Coord>::from_iter` (`From_iter_3`) by `FI3.specV` and
+`Table::padding` (`Padding`) by `Padding.specV` (with `from_elem`'s `PostLv`): each keeps every registry entry at a
+byte of the entry's data memory, but `padding`'s result buffer. The last two in the forms `layout_of`'s turn takes
+(`LayoutOf.FI3PostS`, `LayoutOf.PadPostS`), libc's allocator succeeding.
+-/
+
+namespace X86.Pilot
+
+@[expose] public section
+
+/-- `tables::C::coord`, recursive: `coord` with every registry entry at a data byte kept, libc's allocator
+succeeding. -/
+theorem coordV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.Coord.offset) Coord.Pre Coord.PostV :=
+  Coord.specV (X86.Code.F.Coord.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hlibc))
+
+/-- `Vec<leaf::Coord>::from_iter` over `cs.iter().map(|c| c.coord(*base))`: `fromIterCoord` with every registry
+entry at a data byte kept (`LayoutOf.FI3PostS`), libc's allocator succeeding. -/
+theorem fromIterCoordV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.From_iter_3.offset) FI3.Pre LayoutOf.FI3PostS :=
+  FI3.specV (X86.Code.F.From_iter_3.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hlibc))
+    (Spec.at_entry (X86.Code.F.Coord.placed h) X86.Code.F.Coord.entry_at (coordV h hlibc))
+
+/-- `tables::Table::padding`: `tablePadding` with every registry entry at a data byte kept but the result buffer's
+(`LayoutOf.PadPostS`), libc's allocator succeeding. -/
+theorem tablePaddingV [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.Padding.offset) Padding.Pre LayoutOf.PadPostS :=
+  Padding.specV (X86.Code.F.Padding.placed h)
+    (Spec.at_entry (X86.Code.F.From_elem_3.placed h) X86.Code.F.From_elem_3.entry_at (fromElemF64Lv h hlibc))
+    (Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+      (keccak256KeccakF h))
+    (memcpy h)
+
+end
+
+end X86.Pilot
