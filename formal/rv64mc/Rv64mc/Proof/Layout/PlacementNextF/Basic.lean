@@ -6,10 +6,11 @@
   (`a1`: the cursor `cur`, the slice's `end`, the count `n`, the closure's environment, the residual `r`) and the
   result's slot `s` (`a0`):
 
-  * at the end (`cur = end`), tag `2` at `s` and the count kept;
+  * at the end (`cur = end`), tag `2` at `s`, the count and the word at `r` kept;
   * otherwise the count `n + 1`, and by `Model.placementRust offsets (kappa, n)`, `kappa = *cur`: the error (`none`)
     stores tag `2` at `s` and `28` at `r`; a placement or `None` (`some o`) is the `Option<Placement>` `o` at `s`
-    (`OptPlacementAt`), whose layout is the one `next` writes (tag, then `variables`, then `index`).
+    (`OptPlacementAt`), whose layout is the one `next` writes (tag, then `variables`, then `index`), and the word at
+    `r` kept.
 
   Besides `PreT`, the precondition (`ExtraF`) asks the vector `offsets` to hold the offsets (`VecAt` of 16-byte
   `Option<u64>`s, `StackF.OptU64At`, as `stack`'s post gives it), the slice to lie below `NEXT` (so apart from the
@@ -24,7 +25,8 @@
   ## Main results
 
   * `fin_end`, `fin_ok`, `fin_none`, `fin_err`: the post at each kind of exit
-  * `stk_get`, `next_stk`, `heap1`, `heap2`: reads of the heap through the saves and the calls
+  * `stk_get`, `next_stk`, `heap1`, `heap2`, `stack1`, `stack2`: reads of the heap and of the caller's stack
+    through the saves and the calls
   * `vec_len`, `vec_ptr`, `buf_bound`, `elem_get`, `shl4`: the offsets' elements
   * `pl_qk`, `pl_qk_err`, `pl_lane`, `pl_off`, `pl_off_err`: `Model.placementRust` on each path
 -/
@@ -65,15 +67,19 @@ def PreF (offs : List (Option (BitVec 64))) (env : Env) (regs : Reg → Word) (m
   | none => m'.getMem s = 2#64 ∧ m'.getMem r = 28#64
   | some o => OptPlacementAt m' s o
 
-/-- The functional part of the post, sealed: at the end, tag `2` and the count kept; else the count advanced and
-    `ResF` at `kappa = *cur`. -/
+/-- The functional part of the post, sealed: at the end, tag `2`, the count and the residual kept; else the count
+    advanced, `ResF` at `kappa = *cur`, and the residual kept unless `Model.placementRust` gives the error. -/
 @[irreducible] def FunF (offs : List (Option (BitVec 64))) (regs : Reg → Word) (m m' : MachineState) : Prop :=
   (m.getMem (regs .x11) = m.getMem (regs .x11 + 8#64) → m'.getMem (regs .x10) = 2#64 ∧
-      m'.getMem (regs .x11 + 16#64) = m.getMem (regs .x11 + 16#64)) ∧
+      m'.getMem (regs .x11 + 16#64) = m.getMem (regs .x11 + 16#64) ∧
+      m'.getMem (m.getMem (regs .x11 + 32#64)) = m.getMem (m.getMem (regs .x11 + 32#64))) ∧
     (m.getMem (regs .x11) ≠ m.getMem (regs .x11 + 8#64) →
       m'.getMem (regs .x11 + 16#64) = m.getMem (regs .x11 + 16#64) + 1#64 ∧
         ResF offs (m.getMem (m.getMem (regs .x11))) (m.getMem (regs .x11 + 16#64)) m' (regs .x10)
-          (m.getMem (regs .x11 + 32#64)))
+          (m.getMem (regs .x11 + 32#64)) ∧
+        (Model.placementRust offs ((m.getMem (m.getMem (regs .x11))).toNat, (m.getMem (regs .x11 + 16#64)).toNat) ≠
+            none →
+          m'.getMem (m.getMem (regs .x11 + 32#64)) = m.getMem (m.getMem (regs .x11 + 32#64))))
 
 /-- **The functional postcondition**: `PostT`, and `FunF`. -/
 def PostF (offs : List (Option (BitVec 64))) (env : Env) (regs : Reg → Word) (m : MachineState)
@@ -139,6 +145,29 @@ theorem heap2 {env : Env} {m m1 m2 : MachineState} {P : Word → Prop}
     (keep : ∀ a : Word, a.toNat < (env.next m1).toNat ∨ P a → m2.getMem a = m1.getMem a) :
     ∀ a : Word, a.toNat < (env.next m).toNat → m2.getMem a = m.getMem a := fun a ha => by
   rw [keep a (.inl (by omega)), h1 a ha]
+
+/-- **The caller's stack at or above the stack top is kept** through the saves, the cursor's store (elsewhere) and
+    the first call. -/
+theorem stack1 {env : Env} {m m1 : MachineState} {top ret v8 v9 v18 v19 v20 it v : Word} (hlim : 48 ≤ top.toNat)
+    (keep : ∀ a : Word, a.toNat < (env.next (((((((m.setMem (top + 18446744073709551608#64) ret).setMem
+      (top + 18446744073709551600#64) v8).setMem (top + 18446744073709551592#64) v9).setMem
+      (top + 18446744073709551584#64) v18).setMem (top + 18446744073709551576#64) v19).setMem
+      (top + 18446744073709551568#64) v20).setMem it v)).toNat ∨ (top + 18446744073709551568#64).toNat ≤ a.toNat →
+      m1.getMem a = (((((((m.setMem (top + 18446744073709551608#64) ret).setMem
+      (top + 18446744073709551600#64) v8).setMem (top + 18446744073709551592#64) v9).setMem
+      (top + 18446744073709551584#64) v18).setMem (top + 18446744073709551576#64) v19).setMem
+      (top + 18446744073709551568#64) v20).setMem it v).getMem a) :
+    ∀ a : Word, top.toNat ≤ a.toNat → a.toNat ≠ it.toNat → m1.getMem a = m.getMem a := by
+  intro a ha hne
+  have e48 := sub_toNat (top := top) (c := 18446744073709551568#64) (k := 48) rfl hlim
+  rw [keep a (.inr (by omega)), gne hne, stk_get hlim (.inr ha)]
+
+/-- **The caller's stack at or above the stack top is kept** through a second call. -/
+theorem stack2 {m1 m2 : MachineState} {top : Word} {P : Word → Prop} (hlim : 48 ≤ top.toNat)
+    (keep : ∀ a : Word, P a ∨ (top + 18446744073709551568#64).toNat ≤ a.toNat → m2.getMem a = m1.getMem a) :
+    ∀ a : Word, top.toNat ≤ a.toNat → m2.getMem a = m1.getMem a := fun a ha => by
+  have e48 := sub_toNat (top := top) (c := 18446744073709551568#64) (k := 48) rfl hlim
+  exact keep a (.inr (by omega))
 
 /-! ## The offsets -/
 
@@ -258,14 +287,18 @@ theorem and63 (x : Word) : (x &&& 63#64).toNat = x.toNat % 64 := by
 section
 variable {offs : List (Option (BitVec 64))} {regs : Reg → Word} {m : MachineState}
 
-/-- **At the end**: tag `2`, the count kept. -/
+/-- **At the end**: tag `2`, the count and the residual kept. -/
 theorem fin_end {S : MachineState} (hc : m.getMem (regs .x11) = m.getMem (regs .x11 + 8#64))
     (hS : S.getMem (regs .x11 + 16#64) = m.getMem (regs .x11 + 16#64))
-    (hi : (regs .x11).toNat + 40 ≤ 3221225472) (hd : (regs .x11).toNat + 24 ≤ (regs .x10).toNat) :
+    (hR : S.getMem (m.getMem (regs .x11 + 32#64)) = m.getMem (m.getMem (regs .x11 + 32#64)))
+    (hi : (regs .x11).toNat + 40 ≤ 3221225472) (hd : (regs .x11).toNat + 24 ≤ (regs .x10).toNat)
+    (hr2 : (m.getMem (regs .x11 + 32#64)).toNat + 8 ≤ (regs .x10).toNat ∨
+      (regs .x10).toNat + 24 ≤ (m.getMem (regs .x11 + 32#64)).toNat) :
     FunF offs regs m (S.setMem (regs .x10) 2#64) := by
   have e16 : (regs .x11 + 16#64).toNat = (regs .x11).toNat + 16 := toNat_add_ofNat (by omega)
   unfold FunF
-  exact ⟨fun _ => ⟨MachineState.getMem_setMem_eq, by rw [gne (by omega), hS]⟩, fun h => absurd hc h⟩
+  exact ⟨fun _ => ⟨MachineState.getMem_setMem_eq, by rw [gne (by omega), hS], by rw [gne (by omega), hR]⟩,
+    fun h => absurd hc h⟩
 
 /-- **A placement**: the count advanced, tag `1`, the placement's `variables` and `index`. -/
 theorem fin_ok {M : MachineState} {K V : Word} {o : Model.PlacementRust}
@@ -273,15 +306,21 @@ theorem fin_ok {M : MachineState} {K V : Word} {o : Model.PlacementRust}
     (hpl : Model.placementRust offs ((m.getMem (m.getMem (regs .x11))).toNat, (m.getMem (regs .x11 + 16#64)).toNat) =
       some (some o))
     (hK : K = BitVec.ofNat 64 o.variableCount) (hV : V = o.index)
+    (hR : M.getMem (m.getMem (regs .x11 + 32#64)) = m.getMem (m.getMem (regs .x11 + 32#64)))
     (hi : (regs .x11).toNat + 40 ≤ 3221225472) (hd : (regs .x11).toNat + 24 ≤ (regs .x10).toNat)
-    (hs : (regs .x10).toNat + 24 ≤ 3221225472) :
+    (hs : (regs .x10).toNat + 24 ≤ 3221225472)
+    (hr1 : (m.getMem (regs .x11 + 32#64)).toNat + 8 ≤ (regs .x11).toNat + 16 ∨
+      (regs .x11).toNat + 24 ≤ (m.getMem (regs .x11 + 32#64)).toNat)
+    (hr2 : (m.getMem (regs .x11 + 32#64)).toNat + 8 ≤ (regs .x10).toNat ∨
+      (regs .x10).toNat + 24 ≤ (m.getMem (regs .x11 + 32#64)).toNat) :
     FunF offs regs m ((((M.setMem (regs .x11 + 16#64) (m.getMem (regs .x11 + 16#64) + 1#64)).setMem (regs .x10)
       1#64).setMem (regs .x10 + 8#64) K).setMem (regs .x10 + 16#64) V) := by
   have e16 : (regs .x11 + 16#64).toNat = (regs .x11).toNat + 16 := toNat_add_ofNat (by omega)
   have s8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
   have s16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
   unfold FunF ResF
-  refine ⟨fun h => absurd h hc, fun _ => ⟨?_, ?_⟩⟩
+  refine ⟨fun h => absurd h hc, fun _ => ⟨?_, ?_, fun _ => by
+    rw [gne (by omega), gne (by omega), gne (by omega), gne (by omega), hR]⟩⟩
   · rw [gne (by omega), gne (by omega), gne (by omega), MachineState.getMem_setMem_eq]
   · rw [hpl]
     have a0 : regs .x10 + BitVec.ofNat 64 Layouts.OptionPlacement.tagOffset = regs .x10 := BitVec.add_zero _
@@ -301,15 +340,21 @@ theorem fin_ok {M : MachineState} {K V : Word} {o : Model.PlacementRust}
 theorem fin_none {M : MachineState} {K V : Word} (hc : ¬ m.getMem (regs .x11) = m.getMem (regs .x11 + 8#64))
     (hpl : Model.placementRust offs ((m.getMem (m.getMem (regs .x11))).toNat, (m.getMem (regs .x11 + 16#64)).toNat) =
       some none)
+    (hR : M.getMem (m.getMem (regs .x11 + 32#64)) = m.getMem (m.getMem (regs .x11 + 32#64)))
     (hi : (regs .x11).toNat + 40 ≤ 3221225472) (hd : (regs .x11).toNat + 24 ≤ (regs .x10).toNat)
-    (hs : (regs .x10).toNat + 24 ≤ 3221225472) :
+    (hs : (regs .x10).toNat + 24 ≤ 3221225472)
+    (hr1 : (m.getMem (regs .x11 + 32#64)).toNat + 8 ≤ (regs .x11).toNat + 16 ∨
+      (regs .x11).toNat + 24 ≤ (m.getMem (regs .x11 + 32#64)).toNat)
+    (hr2 : (m.getMem (regs .x11 + 32#64)).toNat + 8 ≤ (regs .x10).toNat ∨
+      (regs .x10).toNat + 24 ≤ (m.getMem (regs .x11 + 32#64)).toNat) :
     FunF offs regs m ((((M.setMem (regs .x11 + 16#64) (m.getMem (regs .x11 + 16#64) + 1#64)).setMem (regs .x10)
       0#64).setMem (regs .x10 + 8#64) K).setMem (regs .x10 + 16#64) V) := by
   have e16 : (regs .x11 + 16#64).toNat = (regs .x11).toNat + 16 := toNat_add_ofNat (by omega)
   have s8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
   have s16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
   unfold FunF ResF
-  refine ⟨fun h => absurd h hc, fun _ => ⟨?_, ?_⟩⟩
+  refine ⟨fun h => absurd h hc, fun _ => ⟨?_, ?_, fun _ => by
+    rw [gne (by omega), gne (by omega), gne (by omega), gne (by omega), hR]⟩⟩
   · rw [gne (by omega), gne (by omega), gne (by omega), MachineState.getMem_setMem_eq]
   · rw [hpl]
     have a0 : regs .x10 + BitVec.ofNat 64 Layouts.OptionPlacement.tagOffset = regs .x10 := BitVec.add_zero _
@@ -330,7 +375,7 @@ theorem fin_err {M : MachineState} (hc : ¬ m.getMem (regs .x11) = m.getMem (reg
       (m.getMem (regs .x11 + 16#64) + 1#64)).setMem (regs .x10) 2#64) := by
   have e16 : (regs .x11 + 16#64).toNat = (regs .x11).toNat + 16 := toNat_add_ofNat (by omega)
   unfold FunF ResF
-  refine ⟨fun h => absurd h hc, fun _ => ⟨?_, ?_⟩⟩
+  refine ⟨fun h => absurd h hc, fun _ => ⟨?_, ?_, fun h => absurd hpl h⟩⟩
   · rw [gne (by omega), MachineState.getMem_setMem_eq]
   · rw [hpl]
     exact ⟨MachineState.getMem_setMem_eq, by rw [gne (by omega), gne (by omega), MachineState.getMem_setMem_eq]⟩

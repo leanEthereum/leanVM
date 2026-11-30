@@ -99,8 +99,8 @@ theorem nxv_of {offs : List (Option (BitVec 64))} {r : Reg → Word} {M M' : Mac
   unfold RKeep at hK
   rw [h10, h11] at hF
   rw [h11] at hK
-  exact ⟨fun hc => ⟨(hF.1 hc).1, (hF.1 hc).2, hK (.inl hc)⟩,
-    fun hc => ⟨(hF.2 hc).1, (hF.2 hc).2, fun hn => hK (.inr hn)⟩⟩
+  exact ⟨fun hc => ⟨(hF.1 hc).1, (hF.1 hc).2.1, hK (.inl hc)⟩,
+    fun hc => ⟨(hF.2 hc).1, (hF.2 hc).2.1, fun hn => hK (.inr hn)⟩⟩
 
 /-! ## The kappas and the offsets at label 338 -/
 

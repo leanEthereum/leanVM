@@ -42,7 +42,7 @@ theorem ofF {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SpecF env p
   fun offs => (h offs).holds_abort_code
 
 -- One executor run over every exit, with the functional closers, passes the default limit.
-set_option maxHeartbeats 580000 in
+set_option maxHeartbeats 610000 in
 set_option rv_sym.heap true in
 /-- **`GenericShunt::next` over `build_layout`'s placements computes `Model.placementRust`**, with 48 bytes of stack
     beyond its callees'. -/
@@ -74,12 +74,16 @@ theorem totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     have hlim : env.stackLimit.toNat + 48 ≤ top.toNat := by omega
     have hit : top.toNat ≤ (regs .x11).toNat := hpre_2 ▸ hpre_9
     have hlen := vec_len hv
+    have hrt : top.toNat ≤ (m.getMem (regs .x11 + 32#64)).toNat := hpre_2 ▸ hpre_27
+    have hrit : (m.getMem (regs .x11 + 32#64)).toNat ≠ (regs .x11).toNat := by omega
     first
-      | exact fin_end hc (stk_get (by omega) (.inr (by rw [toNat_add_ofNat (by omega)]; omega))) hpre_10 hd
+      | exact fin_end hc (stk_get (by omega) (.inr (by rw [toNat_add_ofNat (by omega)]; omega)))
+          (stk_get (by omega) (.inr hrt)) hpre_10 hd hr2
       | have hcur : (m.getMem (regs .x11)).toNat + 48 < top.toNat := by
           have := Nat.lt_of_le_of_ne hpre_13 fun h => hc_1 (BitVec.eq_of_toNat_eq h)
           omega
         have hM1 := heap1 hpre_5 hlim hit keep1_2
+        have hR1 := stack1 (by omega) keep1_2 _ hrt hrit
         first
           | obtain ⟨v, hv1, hv2⟩ := qk_some hret1_16 hc_2
             have h4 : 4 < offs.length := by
@@ -92,10 +96,11 @@ theorem totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
             first
               | exact fin_err hc_1 (pl_qk_err hv1 (hel.1 hc)) hpre_10 hd hr1 hr2
               | exact fin_ok hc_1 (pl_qk hv1 (hel.2 hc)) (by rw [stk_get (by omega) (.inl hcur)]; simp)
-                  (by rw [hv2, stk_get (by omega) (.inl hcur), and63]) hpre_10 hd hpre_7
+                  (by rw [hv2, stk_get (by omega) (.inl hcur), and63]) hR1 hpre_10 hd hpre_7 hr1 hr2
           | have hq0 := qk_none hret1_16 hc_2
+            have hR2 := (stack2 (by omega) keep2_2 _ hrt).trans hR1
             first
-              | exact fin_none hc_1 (pl_lane hq0 (ofBool_true hc)) hpre_10 hd hpre_7
+              | exact fin_none hc_1 (pl_lane hq0 (ofBool_true hc)) hR2 hpre_10 hd hpre_7 hr1 hr2
               | have hM := heap2 hM1 (by have := hret1_14.1; rwa [next_stk hlim hit] at this) keep2_2
                 have hn : (m.getMem (regs .x11 + 16#64)).toNat < offs.length := by
                   have := BitVec.lt_def.1 hc_4
@@ -110,7 +115,7 @@ theorem totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
                 first
                   | exact fin_err hc_1 (pl_off_err hq0 (ofBool_false hc_3) (hel.1 hc)) hpre_10 hd hr1 hr2
                   | exact fin_ok hc_1 (pl_off hq0 (ofBool_false hc_3) (hel.2 hc))
-                      (by rw [stk_get (by omega) (.inl hcur)]; simp) rfl hpre_10 hd hpre_7
+                      (by rw [stk_get (by omega) (.inl hcur)]; simp) rfl hR2 hpre_10 hd hpre_7 hr1 hr2
   · exact (cur_ok hpre_33 hpre_13 hpre_14 hpre_15 hc).1
   · exact (cur_ok hpre_33 hpre_13 hpre_14 hpre_15 hc).2
   all_goals try
