@@ -46,13 +46,13 @@ theorem notMem_reg {d : DataMem} {M q : BitVec 64} (hi : MemInv d M) (h : InRang
     rw [e, h] at this
     exact absurd this (by decide)
 
-/-- **The `Mem` through such a callee**: see the module doc. -/
-theorem MemAt.chg {n : Nat} {m : MachineData} {M : BitVec 64} (h : MemAt n m M) {d : DataMem}
+/-- **The `Mem` through such a callee**, its blocks kept too. -/
+theorem MemAt.chgB {n : Nat} {m : MachineData} {M : BitVec 64} (h : MemAt n m M) {d : DataMem}
     {G : BitVec 64 → Prop} (hG : ∀ q, G q → ¬InRange M 144 q ∧ ¬InMem m.dmem M q)
     (hf : SameOutside m.dmem d (fun q => WinN n m q ∨ G q ∨ InRange base size q ∨ m.dmem.get? q = none))
     (hl : ∀ q, (m.dmem.get? q).isSome → live d q = live m.dmem q) (hk : Kept m.dmem d) :
     MemAt n (withMem m d) M ∧ memOf d M = memOf m.dmem M ∧
-      MemEff m.dmem d M (fun q => WinN n m q ∨ G q) (memOf m.dmem M) := by
+      MemEff m.dmem d M (fun q => WinN n m q ∨ G q) (memOf m.dmem M) ∧ memBlocks d M = memBlocks m.dmem M := by
   have hY : ∀ q, (WinN n m q ∨ G q ∨ InRange base size q ∨ m.dmem.get? q = none) →
       ¬InRange M 144 q ∧ ¬InMem m.dmem M q := fun q hq => by
     rcases hq with hq | hq | hq
@@ -80,7 +80,7 @@ theorem MemAt.chg {n : Nat} {m : MachineData} {M : BitVec 64} (h : MemAt n m M) 
   obtain ⟨hA, hO⟩ := AHx.MemAt.foreign h (d := withMem m d) rfl rfl hf hY hlb hkb hwm (h.hMap.of_kept hk)
   obtain ⟨hi, eB, -⟩ := Put.inv_reg h.inv h.hNw hf hY hlb hkb
   refine ⟨hA, hO, ⟨hO, hi, hf.mono fun q hq => ?_, fun b hb i hi' => ?_, fun q k hk0 hlq hmq _ => ?_,
-    KeptOut.of_kept hk _⟩⟩
+    KeptOut.of_kept hk _⟩, eB⟩
   · rcases hq with hq | hq | hq | hq
     · exact .inr (.inr (.inl (.inl hq)))
     · exact .inr (.inr (.inl (.inr hq)))
@@ -90,6 +90,16 @@ theorem MemAt.chg {n : Nat} {m : MachineData} {M : BitVec 64} (h : MemAt n m M) 
     exact .inl (Put.inMem_of h.inv hb hi')
   · have := hl q (by have := hmq 0 hk0; rwa [BitVec.add_zero] at this)
     rw [this, hlq]
+
+/-- **The `Mem` through such a callee**: see the module doc. -/
+theorem MemAt.chg {n : Nat} {m : MachineData} {M : BitVec 64} (h : MemAt n m M) {d : DataMem}
+    {G : BitVec 64 → Prop} (hG : ∀ q, G q → ¬InRange M 144 q ∧ ¬InMem m.dmem M q)
+    (hf : SameOutside m.dmem d (fun q => WinN n m q ∨ G q ∨ InRange base size q ∨ m.dmem.get? q = none))
+    (hl : ∀ q, (m.dmem.get? q).isSome → live d q = live m.dmem q) (hk : Kept m.dmem d) :
+    MemAt n (withMem m d) M ∧ memOf d M = memOf m.dmem M ∧
+      MemEff m.dmem d M (fun q => WinN n m q ∨ G q) (memOf m.dmem M) :=
+  let h' := MemAt.chgB h hG hf hl hk
+  ⟨h'.1, h'.2.1, h'.2.2.1⟩
 
 end
 
