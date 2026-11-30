@@ -123,10 +123,11 @@ structure Ro (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   ob : Apart a n (oP m) (16 * oLen m)
 
 /-- **The precondition**: the stack (12528 bytes below the return address, and it), the range's slots (from the
-slots' start not wrapping), `out` not wrapping, apart; the closures, the cells, the view, the captures and `eq`
+slots' start not wrapping), `out` not wrapping, apart (the range's
+chunks from the stack); the closures, the cells, the view, the captures and `eq`
 read-only, those a walk reads together apart; DF clear. The Rust's invariants the binary's checks need: `blocks`
-nonzero (`block`'s division), `out`'s end an address, the products `n b` not wrapping, the pairs within the view's
-count and `eq` (`eq[i]`), each chunk's start within `out`. Each pair's call (`pv`), its rows' property local to its
+nonzero (`block`'s division), the products `n b` not wrapping, the pairs within the view's count and `eq`
+(`eq[i]`), each chunk's start inside `out`. Each pair's call (`pv`), its rows' property local to its
 chunk (`rst`). -/
 structure Pre (P : PV) (m : MachineData) : Prop where
   sp : 12528 ≤ (rspOf m).toNat
@@ -138,8 +139,8 @@ structure Pre (P : PV) (m : MachineData) : Prop where
   sLt : (slP m).toNat + 64 * eOf m ≤ 2 ^ 64
   sK : Apart (slotA m (sOf m)) (64 * (eOf m - sOf m)) (K m) 12536
   oNw : NoWrap (oP m) (16 * oLen m)
-  oLt : (oP m).toNat + 16 * oLen m < 2 ^ 64
-  oK : Apart (oP m) (16 * oLen m) (K m) 12536
+  oK : ∀ i, lo m (sOf m) ≤ i → i < lo m (eOf m) → ∀ q, InRange (rowsA m i) (16 * rowsL m i) q →
+    ¬InRange (K m) 12536 q
   oS : Apart (oP m) (16 * oLen m) (slotA m (sOf m)) (64 * (eOf m - sOf m))
   cl : Ro m (clOf m) 40
   nC : Ro m (nP m) 8
@@ -159,7 +160,7 @@ structure Pre (P : PV) (m : MachineData) : Prop where
   ov : nN m * eOf m < 2 ^ 64
   hiC : lo m (eOf m) ≤ cnt m
   hiE : lo m (eOf m) ≤ eqN m
-  rw : ∀ i, i < lo m (eOf m) → wd m * i ≤ oLen m
+  rw : ∀ i, i < lo m (eOf m) → wd m * i < oLen m
   pv : ∀ i, lo m (sOf m) ≤ i → i < lo m (eOf m) → PVOk P m i
   rst : ∀ i, lo m (sOf m) ≤ i → i < lo m (eOf m) → ∀ d d' : DataMem,
     (∀ q, InRange (rowsA m i) (16 * rowsL m i) q → d'.get? q = d.get? q) → P.rows i d → P.rows i d'

@@ -78,7 +78,8 @@ theorem stackW {m d : MachineData} (hpre : Pre P m) {R : List (BitVec 64 × Nat)
 theorem chunk_sub {m : MachineData} (hpre : Pre P m) {i : Nat} (hi : i < lo m (eOf m)) {q : BitVec 64}
     (h : InRange (rowsA m i) (16 * rowsL m i) q) : InRange (oP m) (16 * oLen m) q := by
   have hw := hpre.rw i hi
-  have hn := hpre.oLt
+  have hn := hpre.oNw
+  unfold NoWrap at hn
   have hl : rowsL m i ≤ oLen m - wd m * i := Nat.min_le_right _ _
   have ha : (rowsA m i).toNat = (oP m).toNat + 16 * (wd m * i) := toNat_add_ofNat _ _ (by omega)
   rw [inRange_iff (by rw [ha]; omega), ha] at h
@@ -89,7 +90,8 @@ theorem chunk_sub {m : MachineData} (hpre : Pre P m) {i : Nat} (hi : i < lo m (e
 theorem chunk_disj {m : MachineData} (hpre : Pre P m) {i i' : Nat} (hii : i < i') (hi : i' < lo m (eOf m))
     {q : BitVec 64} (h : InRange (rowsA m i) (16 * rowsL m i) q) : ¬InRange (rowsA m i') (16 * rowsL m i') q := by
   have hw := hpre.rw i' hi
-  have hn := hpre.oLt
+  have hn := hpre.oNw
+  unfold NoWrap at hn
   have hl : rowsL m i ≤ wd m := Nat.min_le_left _ _
   have hl' : rowsL m i' ≤ oLen m - wd m * i' := Nat.min_le_right _ _
   have hm : wd m * (i + 1) ≤ wd m * i' := Nat.mul_le_mul_left _ hii
@@ -148,11 +150,19 @@ theorem K_shrink {m : MachineData} {a : BitVec 64} {n : Nat} (h : Apart a n (K m
   unfold Apart at h ⊢
   omega
 
-/-- A byte of the stack is in no slot and no chunk. -/
+/-- A byte of the stack is in no slot. -/
 theorem inK_not {m : MachineData} (hpre : Pre P m) {q : BitVec 64} (h : InRange (K m) 12528 q) :
-    ¬InRange (slotA m (sOf m)) (64 * (eOf m - sOf m)) q ∧ ¬InRange (oP m) (16 * oLen m) q :=
-  ⟨out_of_apart (K_shrink hpre.sK).symm (K12528 hpre) hpre.sNw h,
-    out_of_apart (K_shrink hpre.oK).symm (K12528 hpre) hpre.oNw h⟩
+    ¬InRange (slotA m (sOf m)) (64 * (eOf m - sOf m)) q :=
+  out_of_apart (K_shrink hpre.sK).symm (K12528 hpre) hpre.sNw h
+
+/-- A byte of the range's chunks is not the stack's. -/
+theorem chunk_notK {m : MachineData} (hpre : Pre P m) {i : Nat} (h1 : lo m (sOf m) ≤ i) (h2 : i < lo m (eOf m))
+    {q : BitVec 64} (hc : InRange (rowsA m i) (16 * rowsL m i) q) : ¬InRange (K m) 12528 q := fun hk =>
+  hpre.oK i h1 h2 q hc (by
+    have hn := hpre.kNw
+    rw [inRange_iff (K12528 hpre)] at hk
+    rw [inRange_iff hn]
+    omega)
 
 /-- A slot byte is in no chunk. -/
 theorem slot_not_out {m : MachineData} (hpre : Pre P m) {q : BitVec 64}
@@ -193,8 +203,8 @@ theorem Done.keep {m : MachineData} (hpre : Pre P m) {d d' : DataMem} {b i : Nat
 /-- Through writes to the stack alone. -/
 theorem Done.keepK {m : MachineData} (hpre : Pre P m) {d d' : DataMem} {b i : Nat} (hd : Done P m d b i)
     (hb : b ≤ eOf m) (hi : i ≤ lo m (eOf m)) (hf : SameOutside d d' (InRange (K m) 12528)) : Done P m d' b i :=
-  hd.keep hpre hb hi hf (fun b' h1 h2 q hq hs => (inK_not hpre hq).1 (slot_sub hpre h1 (by omega) hs))
-    fun i' h1 h2 q hq hc => (inK_not hpre hq).2 (chunk_sub hpre (by omega) hc)
+  hd.keep hpre hb hi hf (fun b' h1 h2 q hq hs => inK_not hpre hq (slot_sub hpre h1 (by omega) hs))
+    fun i' h1 h2 q hq hc => chunk_notK hpre h1 (by omega) hc hq
 
 omit [XHost] in
 /-- The frame through writes to the stack alone (`XT` grows by nothing). -/

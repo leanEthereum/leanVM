@@ -144,7 +144,7 @@ theorem callStep {k : Nat} (hp : Placed code k)
   have hl4 : ∀ o, o + 8 ≤ 16 → E.load 4 o 8 = word m.dmem (eqP m + BitVec.ofNat 64 (16 * i + o)) := fun o ho => by
     rw [load_eq (r := 4) rfl em ho, ← add_ofNat_add]
     exact hpre.eC.word hpre hB.fr (by omega)
-  have hw8 : wd m * i ≤ oLen m := hpre.rw i hiE
+  have hw8 : wd m * i ≤ oLen m := Nat.le_of_lt (hpre.rw i hiE)
   have hsh : Shape m i st1.data := by
     refine ⟨hsp1, (hm1.regs .rdi _ di3).trans (eval_ptr rfl 184), (hm1.regs .rsi _ si3).trans (hl3 0 (by decide)),
       (hm1.regs .rdx _ dx3).trans (hl3 8 (by decide)), (reg_all hm1 k3 (q := .rcx) (by simp)).trans hcx,
@@ -162,14 +162,14 @@ theorem callStep {k : Nat} (hp : Placed code k)
     have ho : p.1 + 8 ≤ 184 ∨ 256 ≤ p.1 ∧ p.1 + 8 ≤ 312 := by
       simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-    refine notWr hpre hiE hsh ?_ ?_ ?_ <;> rw [← add_ofNat_add, toNat_add_ofNat _ _ (by omega)] <;> omega
+    refine notWr hpre hiS hiE hsh ?_ ?_ ?_ <;> rw [← add_ofNat_add, toNat_add_ofNat _ _ (by omega)] <;> omega
   refine CallFrame.step hcf1 hpc1 hpv hPre (X := PairValuesModel.Wr st1.data) (fun _ hq => ⟨hq.2.2.1, hq.2.2.2⟩) hX
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
   obtain ⟨hval, hrows⟩ := hPost st2.data hq
   have hf2 : SameOutside st1.data.dmem st2.data.dmem (PairValuesModel.Wr st1.data) := hq.2.2.1
   have hwp : ∀ o, o + 8 ≤ 312 → (o + 8 ≤ 184 ∨ 248 ≤ o) →
       word st2.data.dmem (B m + BitVec.ofNat 64 o) = (loadSym w77.S3.mem 0 o 8).eval E := fun o ho ho' =>
-    (word_pv hpre hiE hsh hf2 ho ho').trans (hW o ho)
+    (word_pv hpre hiS hiE hsh hf2 ho ho').trans (hW o ho)
   have hkp := List.all_eq_true.mp w77_keep
   have l0 : ∀ o, o + 8 ≤ 312 → E.load 0 o 8 = word st.data.dmem (B m + BitVec.ofNat 64 o) :=
     fun o ho => load_eq (r := 0) rfl fm ho

@@ -101,9 +101,9 @@ theorem slotStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre P 
       SameOutside d d' (fun q => InRange (K m) 12528 q ∨ InRange (slotA m b) 64 q) →
       Done P m d' b (lo m (b + 1)) := fun hd hf =>
     hd.keep hpre (Nat.le_of_lt hH.lt) hle' hf
-      (fun b' h1 h2 q hq hs => hq.elim (fun hq => (inK_not hpre hq).1 (slot_sub hpre h1 (by omega) hs))
+      (fun b' h1 h2 q hq hs => hq.elim (fun hq => inK_not hpre hq (slot_sub hpre h1 (by omega) hs))
         fun hq => slot_disj hpre h2 hH.lt hs hq)
-      fun i' h1 h2 q hq hc => hq.elim (fun hq => (inK_not hpre hq).2 (chunk_sub hpre (by omega) hc))
+      fun i' h1 h2 q hq hc => hq.elim (fun hq => chunk_notK hpre h1 (by omega) hc hq)
         fun hq => slot_not_out hpre (slot_sub hpre hH.ge hH.lt hq) (chunk_sub hpre (by omega) hc)
   have hval : ∀ {S : SState} {d : MachineData}, Match E S d → S.regions = [312, 64] →
       loadSym S.mem 1 0 8 = .reg .r10 → loadSym S.mem 1 8 8 = .reg .r11 → loadSym S.mem 1 16 8 = .load 0 40 8 →

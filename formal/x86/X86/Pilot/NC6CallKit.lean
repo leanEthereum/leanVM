@@ -70,7 +70,8 @@ theorem wr_sub {m c : MachineData} (hpre : Pre P m) {i : Nat} (hs : Shape m i c)
     omega
 
 /-- **The frame `pair_values` keeps**: below its result and from its result's end. -/
-theorem notWr {m c : MachineData} (hpre : Pre P m) {i : Nat} (hi : i < lo m (eOf m)) (hs : Shape m i c)
+theorem notWr {m c : MachineData} (hpre : Pre P m) {i : Nat} (hi1 : lo m (sOf m) ≤ i) (hi : i < lo m (eOf m))
+    (hs : Shape m i c)
     {q : BitVec 64} (h1 : (B m).toNat ≤ q.toNat) (h2 : q.toNat < (B m).toNat + 312)
     (h3 : q.toNat < (B m).toNat + 184 ∨ (B m).toNat + 248 ≤ q.toNat) : ¬PairValuesModel.Wr c q := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
@@ -84,18 +85,18 @@ theorem notWr {m c : MachineData} (hpre : Pre P m) {i : Nat} (hi : i < lo m (eOf
     omega
   · unfold PairValuesModel.rowsP at h
     rw [hs.r8, h9] at h
-    have hk : InRange (K m) 12536 q := by rw [inRange_iff hpre.kNw]; omega
-    exact out_of_apart hpre.oK.symm hpre.kNw hpre.oNw hk (chunk_sub hpre hi h)
+    exact hpre.oK i hi1 hi q h (by rw [inRange_iff hpre.kNw]; omega)
   · unfold PairValuesModel.Wb at h
     rw [hs.rsp, inRange_iff (by rw [toNat_below (by omega)]; omega), toNat_below (by omega)] at h
     omega
 
 /-- A frame word through `pair_values`. -/
-theorem word_pv {m c : MachineData} (hpre : Pre P m) {i : Nat} (hi : i < lo m (eOf m)) (hs : Shape m i c)
+theorem word_pv {m c : MachineData} (hpre : Pre P m) {i : Nat} (hi1 : lo m (sOf m) ≤ i) (hi : i < lo m (eOf m))
+    (hs : Shape m i c)
     {d d' : DataMem} (hf : SameOutside d d' (PairValuesModel.Wr c)) {o : Nat} (ho : o + 8 ≤ 312)
     (ho' : o + 8 ≤ 184 ∨ 248 ≤ o) : word d' (B m + BitVec.ofNat 64 o) = word d (B m + BitVec.ofNat 64 o) := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
-  refine hf.word fun j hj => notWr hpre hi hs ?_ ?_ ?_ <;>
+  refine hf.word fun j hj => notWr hpre hi1 hi hs ?_ ?_ ?_ <;>
     rw [← add_ofNat_add, toNat_add_ofNat _ _ (by omega)] <;> omega
 
 /-- **Done slots and rows** through `pair_values` for pair `i`, with pair `i`'s rows. -/
@@ -104,9 +105,9 @@ theorem done_pv {m c : MachineData} (hpre : Pre P m) {b i : Nat} (hb : b ≤ eOf
     (hf : SameOutside d d' (PairValuesModel.Wr c)) (hr : P.rows i d') : Done P m d' b (i + 1) := by
   have hd' := hd.keep hpre hb (Nat.le_of_lt hi) hf
     (fun b' h1 h2 q hq hsl => (wr_sub hpre hs hq).elim
-      (fun hk => (inK_not hpre hk).1 (slot_sub hpre h1 (by omega) hsl))
+      (fun hk => inK_not hpre hk (slot_sub hpre h1 (by omega) hsl))
       fun hc => slot_not_out hpre (slot_sub hpre h1 (by omega) hsl) (chunk_sub hpre hi hc))
-    fun i' h1' h2' q hq hc => (wr_sub hpre hs hq).elim (fun hk => (inK_not hpre hk).2 (chunk_sub hpre (by omega) hc))
+    fun i' h1' h2' q hq hc => (wr_sub hpre hs hq).elim (fun hk => chunk_notK hpre h1' (by omega) hc hk)
       fun hc' => chunk_disj hpre h2' hi hc hc'
   exact ⟨hd'.slot, fun i' h1' h2' => (Nat.lt_succ_iff_lt_or_eq.mp h2').elim (hd'.rows i' h1') fun h => h ▸ hr⟩
 
