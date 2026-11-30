@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.NewCall0CBt
+public import X86.Pilot.NewCall0CTq
 
 /-!
 # `New_call`: a child slot's cuts, the replay's
@@ -502,7 +502,10 @@ structure X1820 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (w : Nat) (
   cb : CB m i d0 st
   lt : w < 18446744073709551616
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  w8 : 2 ≤ w ∧ w < 8
+  r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 w
+  tq : ∃ r v x, TQ m i d0 r v st ∧ tqW m i v (w - 2) = some x ∧ TM m i x st.data.dmem
+  tw : ∀ k < 6, word st.data.dmem (R m + BitVec.ofNat 64 (608 + 8 * k)) = BitVec.ofNat 64 (tableW.getD k 0)
 
 /-- Back from `skip_scalars`, at `w` (1825). -/
 structure X1825 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (w : Nat) (st : MachineState) : Prop where
@@ -510,7 +513,12 @@ structure X1825 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (w : Nat) (
   cb : CB m i d0 st
   lt : w < 18446744073709551616
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  w8 : 2 ≤ w ∧ w < 8
+  r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 w
+  tq : ∃ r v, TQ m i d0 r v st ∧ (∀ y, tqW m i v (w - 1) = some y → st.data.regs.get64 .rax = BitVec.ofNat 64
+    18446744073709551615 ∧ TM m i y st.data.dmem) ∧ (tqW m i v (w - 1) = none → st.data.regs.get64 .rax ≠ BitVec.ofNat
+    64 18446744073709551615)
+  tw : ∀ k < 6, word st.data.dmem (R m + BitVec.ofNat 64 (608 + 8 * k)) = BitVec.ofNat 64 (tableW.getD k 0)
 
 /-- Back from `Sponge::sample` (1833). -/
 structure X1833 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -518,7 +526,7 @@ structure X1833 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   cb : CB m i d0 st
   r12 : st.data.regs.get64 .r12 = R m + BitVec.ofNat 64 1232
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  tq : ∃ r v x, TQ m i d0 r v st ∧ tq1 m i v = some x ∧ TM m i x st.data.dmem
 
 /-- Back from `replay_keccak` (1840). -/
 structure X1840 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -526,35 +534,59 @@ structure X1840 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   cb : CB m i d0 st
   r12 : st.data.regs.get64 .r12 = R m + BitVec.ofNat 64 1232
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  tq : ∃ r v x, TQ m i d0 r v st ∧ tq1 m i v = some x ∧ st.data.regs.get64 .r15 = BitVec.ofNat 64 x.2.1 ∧ (∀ y, tq2 m
+    i v = some y → st.data.regs.get64 .rax = BitVec.ofNat 64 18446744073709551615 ∧ TM m i y st.data.dmem) ∧ (tq2 m i
+    v = none → st.data.regs.get64 .rax ≠ BitVec.ofNat 64 18446744073709551615)
 
 /-- Back from `grind_check` (1846). -/
 structure X1846 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1846)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  tq : ∃ r v x y, TQ m i d0 r v st ∧ tq1 m i v = some x ∧ tq2 m i v = some y ∧ st.data.regs.get64 .r15 = BitVec.ofNat
+    64 x.2.1 ∧ st.data.regs.get64 .r12 = BitVec.ofNat 64 y.2.1 ∧ (∀ z, tq3 m i v = some z → st.data.regs.get64 .rax =
+    BitVec.ofNat 64 18446744073709551615 ∧ TG m i z st.data.dmem) ∧ (tq3 m i v = none → st.data.regs.get64 .rax ≠
+    BitVec.ofNat 64 18446744073709551615)
 
 /-- Back from `skip_samples` (1852). -/
 structure X1852 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1852)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  tq : ∃ r v x y z, TQ m i d0 r v st ∧ tq1 m i v = some x ∧ tq2 m i v = some y ∧ st.data.regs.get64 .r15 =
+    BitVec.ofNat 64 x.2.1 ∧ st.data.regs.get64 .r12 = BitVec.ofNat 64 y.2.1 ∧ tq4 m i v = some z ∧ TM m i z
+    st.data.dmem
 
 /-- Back from `Sponge::sample` (1854). -/
 structure X1854 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1854)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  tq : ∃ r v x y z, TQ m i d0 r v st ∧ tq1 m i v = some x ∧ tq2 m i v = some y ∧ st.data.regs.get64 .r15 =
+    BitVec.ofNat 64 x.2.1 ∧ st.data.regs.get64 .r12 = BitVec.ofNat 64 y.2.1 ∧ tq5 m i v = some z ∧ TM m i z
+    st.data.dmem
 
 /-- Back from `replay_whir` (1858). -/
 structure X1858 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1858)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  tq : ∃ r v x y, TQ m i d0 r v st ∧ tq1 m i v = some x ∧ tq2 m i v = some y ∧ st.data.regs.get64 .r15 = BitVec.ofNat
+    64 x.2.1 ∧ st.data.regs.get64 .r12 = BitVec.ofNat 64 y.2.1 ∧ (∀ z, tq6 m i v = some z → st.data.regs.get64 .rax =
+    BitVec.ofNat 64 18446744073709551615 ∧ TM m i z st.data.dmem) ∧ (tq6 m i v = none → st.data.regs.get64 .rax ≠
+    BitVec.ofNat 64 18446744073709551615)
+
+/-- An error past the bus (1790). -/
+structure X1790 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 1790)
+  cb : CB m i d0 st
+  nr : chRes m i = none
+  blk : FB d0 st.data.dmem (st.data.regs.get64 .rbx) 48
+  hb : FB d0 st.data.dmem (word st.data.dmem (R m + BitVec.ofNat 64 32)) 48
+  ap : Apart (st.data.regs.get64 .rbx) 48 (word st.data.dmem (R m + BitVec.ofNat 64 32)) 48
+  v1 : ∃ n, VH m d0 480 n st
+  r14 : st.data.regs.get64 .r14 = word st.data.dmem (R m + BitVec.ofNat 64 480)
+  w56 : word st.data.dmem (R m + BitVec.ofNat 64 56) = word st.data.dmem (R m + BitVec.ofNat 64 488)
 
 /-- Back from `free` (1798). -/
 structure X1798 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

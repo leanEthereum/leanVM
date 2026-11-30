@@ -129,6 +129,7 @@ inductive Pt where
   | p2018
   | p2021
   | p2028
+  | p1790
   | p1798
   | p1799
   | p1804
@@ -138,7 +139,7 @@ inductive Pt where
   | p1620
 
 /-- The rank's bound. -/
-def bnd : Nat := 37662610412320084590160666244585706229935295233210045169722
+def bnd : Nat := 37662610412320084590160666244585706229935295233210045169723
 
 /-- A cut's rank. -/
 def rk : Pt → Nat
@@ -268,13 +269,14 @@ def rk : Pt → Nat
   | .p2018 => 37662610412320084590160666244585706229935295233210045169712
   | .p2021 => 37662610412320084590160666244585706229935295233210045169713
   | .p2028 => 37662610412320084590160666244585706229935295233210045169714
-  | .p1798 => 37662610412320084590160666244585706229935295233210045169715
-  | .p1799 => 37662610412320084590160666244585706229935295233210045169716
-  | .p1804 => 37662610412320084590160666244585706229935295233210045169717
-  | .p1809 => 37662610412320084590160666244585706229935295233210045169718
-  | .p1615 => 37662610412320084590160666244585706229935295233210045169719
-  | .p1617 => 37662610412320084590160666244585706229935295233210045169720
-  | .p1620 => 37662610412320084590160666244585706229935295233210045169721
+  | .p1790 => 37662610412320084590160666244585706229935295233210045169715
+  | .p1798 => 37662610412320084590160666244585706229935295233210045169716
+  | .p1799 => 37662610412320084590160666244585706229935295233210045169717
+  | .p1804 => 37662610412320084590160666244585706229935295233210045169718
+  | .p1809 => 37662610412320084590160666244585706229935295233210045169719
+  | .p1615 => 37662610412320084590160666244585706229935295233210045169720
+  | .p1617 => 37662610412320084590160666244585706229935295233210045169721
+  | .p1620 => 37662610412320084590160666244585706229935295233210045169722
 
 section
 variable [AllocModel] [XHost]
@@ -391,6 +393,7 @@ def XAt (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) : Pt → MachineSta
   | .p2018 => X2018 k m i d0
   | .p2021 => X2021 k m i d0
   | .p2028 => X2028 k m i d0
+  | .p1790 => X1790 k m i d0
   | .p1798 => X1798 k m i d0
   | .p1799 => X1799 k m i d0
   | .p1804 => X1804 k m i d0
@@ -500,27 +503,27 @@ def S1759 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1759 k m i d0) fun 
 def S1773 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1773 k m i d0) fun m i d0 _ st => X1788 k m i d0 st
 /-- From 1788. -/
 def S1788 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1788 k m i d0) fun m i d0 _ st => X1820 k m i d0 2 st ∨
-    X1615 k m i d0 st ∨ X1798 k m i d0 st
+    X1790 k m i d0 st
 /-- From 1820. -/
 def S1820 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1820 k m i d0 j) fun m i d0 j st => X1825 k m i d0 j st
 /-- From 1825. -/
-def S1825 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1825 k m i d0 j) fun m i d0 j st => X1615 k m i d0 st ∨
-    X1798 k m i d0 st ∨ X1820 k m i d0 (j + 1) st ∨ X1833 k m i d0 st
+def S1825 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1825 k m i d0 j) fun m i d0 j st => X1790 k m i d0 st ∨
+    X1820 k m i d0 (j + 1) st ∨ X1833 k m i d0 st
 /-- From 1833. -/
 def S1833 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1833 k m i d0) fun m i d0 _ st => X1840 k m i d0 st
 /-- From 1840. -/
-def S1840 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1840 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
-    X1798 k m i d0 st ∨ X1846 k m i d0 st
+def S1840 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1840 k m i d0) fun m i d0 _ st => X1790 k m i d0 st ∨
+    X1846 k m i d0 st
 /-- From 1846. -/
-def S1846 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1846 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
-    X1798 k m i d0 st ∨ X1852 k m i d0 st
+def S1846 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1846 k m i d0) fun m i d0 _ st => X1790 k m i d0 st ∨
+    X1852 k m i d0 st
 /-- From 1852. -/
 def S1852 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1852 k m i d0) fun m i d0 _ st => X1854 k m i d0 st
 /-- From 1854. -/
 def S1854 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1854 k m i d0) fun m i d0 _ st => X1858 k m i d0 st
 /-- From 1858. -/
-def S1858 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1858 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
-    X1798 k m i d0 st ∨ X1869 k m i d0 st
+def S1858 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1858 k m i d0) fun m i d0 _ st => X1790 k m i d0 st ∨
+    X1869 k m i d0 st
 /-- From 1869. -/
 def S1869 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1869 k m i d0) fun m i d0 _ st => X1911 k m i d0 st ∨
     X1897 k m i d0 st
@@ -709,6 +712,9 @@ def S2018 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X2018 k m i d0) fun 
 def S2021 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X2021 k m i d0) fun m i d0 _ st => JC k m i d0 st
 /-- From 2028. -/
 def S2028 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X2028 k m i d0) fun m i d0 _ st => JC k m i d0 st
+/-- From 1790. -/
+def S1790 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1790 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
+    X1798 k m i d0 st
 /-- From 1798. -/
 def S1798 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1798 k m i d0) fun m i d0 _ st => X1615 k m i d0 st
 /-- From 1799. -/
@@ -837,6 +843,7 @@ structure Steps (k : Nat) : Prop where
   s2018 : S2018 k
   s2021 : S2021 k
   s2028 : S2028 k
+  s1790 : S1790 k
   s1798 : S1798 k
   s1799 : S1799 k
   s1804 : S1804 k

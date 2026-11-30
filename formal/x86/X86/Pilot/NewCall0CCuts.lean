@@ -8,9 +8,10 @@ public import X86.Pilot.NewCall0CModel
 `PC`: what a child slot needs of the inputs, for every child: `i` below `public_inputs.len()` and `children.len()`
 (the bounds checks' `ud2`s), the inputs it reads (`public_inputs[i]`, `children[i]`, the guest, `kbc`, the proof's
 stream scalars and Merkle openings: header, paths, leaves, siblings; Keccak-f's tables, the size computation's `fL`,
-`swL`, the bus's `pbL`) data memory, not wrapping, apart from the stack window, the registry and the outputs (`RC`),
-the stream's scalars apart from the proof record; the loaded image apart from those; `group_order`'s assertion (each
-group one run) at the child's layout. `CB`: what every cut keeps, as `NewCall0XCuts.XB` for a child.
+`swL`, the bus's `pbL`, the tables' widths `twL`) data memory, not wrapping, apart from the stack window, the registry
+and the outputs (`RC`), the stream's scalars apart from the proof record; the loaded image apart from those;
+`group_order`'s assertion (each group one run) at the child's layout. `CB`: what every cut keeps, as
+`NewCall0XCuts.XB` for a child.
 -/
 
 namespace X86.Pilot.NewCall0CCuts
@@ -44,6 +45,8 @@ def fL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.127"
 def swL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.128"
 /-- The bus's push blocks per row, `replay_bus`' row count's table. -/
 def pbL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.13"
+/-- The tables' widths, the replay's columns per table. -/
+def twL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.9"
 
 variable [XHost]
 
@@ -71,6 +74,7 @@ structure PC (m : MachineData) : Prop where
   fl : RC m (KeccakF.tbl fL) 48
   sw : RC m (KeccakF.tbl swL) 48
   pb : RC m (KeccakF.tbl pbL) 48
+  tw : RC m (KeccakF.tbl twL) 48
   oH : ∀ i < nC m, ∀ l < oc (cIn m i), RC m (ob (cIn m i) + BitVec.ofNat 64 (24 * l)) 24
   oP : ∀ i < nC m, ∀ l < oc (cIn m i), ∀ j < pl (cIn m i) l, RC m (pA (cIn m i) l j) 56 ∧
     RC m (word m.dmem (pA (cIn m i) l j + BitVec.ofNat 64 8))
