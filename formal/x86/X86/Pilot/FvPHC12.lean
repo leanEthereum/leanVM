@@ -127,7 +127,11 @@ theorem post296 (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (Lis
     ((wkN 56 4 (by decide) (by decide)).trans (K1.wk 56 4 (by decide))).trans hA.s56,
     ((wkN 80 4 (by decide) (by decide)).trans (K1.wk 80 4 (by decide))).trans hA.s80, hA.pc32, hA.t16, hA.nw,
     ⟨cap, ptr, by rw [hvb, e14]; exact hS2, by rw [e14]; exact htg2, by rw [e14, hvb]; exact hrb2⟩,
-    (hsv.1 .rbp rfl).trans c.rbp, (hsv.1 .r15 rfl).trans c.r15⟩
+    (hsv.1 .rbp rfl).trans c.rbp, (hsv.1 .r15 rfl).trans c.r15, ?_⟩
+  rw [e14]
+  refine rdec_shift K1.dec (fun i hi => hsb _ hRm i hi) fun b hb => ?_
+  rw [hrb1] at hb
+  exact ⟨hsb b (hvbm b hb), hlv b (hvbm b hb)⟩
 
 end
 

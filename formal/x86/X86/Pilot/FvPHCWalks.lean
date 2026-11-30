@@ -54,6 +54,15 @@ def recW (S : SState) : Bool :=
     loadSym S.mem 1 24 8 == .load 0 32 8 && loadSym S.mem 1 32 4 == .un .trunc .W32 (.load 0 56 8) &&
     loadSym S.mem 1 36 4 == .load 0 88 4
 
+/-- The record's word at 24 as two `u32`s. -/
+def recW2 (S : SState) : Bool :=
+  loadSym S.mem 1 24 4 == .un (.bytes 0 4) .W64 (.load 0 32 8) &&
+    loadSym S.mem 1 28 4 == .un (.bytes 4 4) .W64 (.load 0 32 8)
+
+theorem f274b : recW2 w274.S1 = true := by decide +kernel
+
+theorem f274cb : recW2 w274.S2 = true := by decide +kernel
+
 theorem f274 : (w274.S1.reg .rsp == some (.ptr 0 16) && w274.S1.regions == [19680, 40] &&
     keepR w274.S1 [.rbp, .r15] && writesWithin w274.S1 [(1, 0, 40)] && recW w274.S1 &&
     w274.S1.reg .r14 == some (.reg .rax)) = true := by decide +kernel

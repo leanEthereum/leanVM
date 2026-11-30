@@ -66,7 +66,11 @@ theorem blks_push {d d' : DataMem} {p : BitVec 64} {n' : Nat} {E : BitVec 64 × 
     blks d' p (n' + 1) = blks d p n' ++ ins d (eAt p n') (lenOf d (vv (eAt p n'))) ++
       rblk d' (rAt d (eAt p n') (lenOf d (vv (eAt p n')))) ++ bufB d (vv (eAt p n')) ∧
     SameB d d' p (32 * n' + 24) ∧
-    (∀ j < lenOf d (vv (eAt p n')), SameB d d' (rAt d (eAt p n') j) 40) ∧ Drop4.Good d' p n' := by
+    (∀ j < lenOf d (vv (eAt p n')), SameB d d' (rAt d (eAt p n') j) 40) ∧ Drop4.Good d' p n' ∧
+    (∀ b ∈ blks d p n' ++ ins d (eAt p n') (lenOf d (vv (eAt p n'))), SameB d d' b.1 b.2) ∧
+    ∀ b : BitVec 64 × Nat, OwnF m d b →
+      FvPPg.DistR b (ptrOf d (vv (eAt p n')), szOf d (ptrOf d (vv (eAt p n')))) → FvPPg.DistR b E →
+      SameB d d' b.1 b.2 := by
   generalize hL : lenOf d (vv (eAt p n')) = L at hsz hW hlen ⊢
   have hQ : (ptrOf d (vv (eAt p n')), szOf d (ptrOf d (vv (eAt p n')))) ∈ blks d p (n' + 1) :=
     Drop4.mem_blks (Nat.lt_succ_self n') (List.mem_append_right _ (mem_buf hc))
@@ -105,6 +109,14 @@ theorem blks_push {d d' : DataMem} {p : BitVec 64} {n' : Nat} {E : BitVec 64 × 
       (fun i hi => off_out ho.2.2.2.1 nE (o := 0) (k := b.2) (by omega) (by omega) (.inl (hED b hb').2) i hi)
     rw [BitVec.add_zero] at h0
     exact h0
+  have sAny : ∀ b : BitVec 64 × Nat, OwnF m d b →
+      FvPPg.DistR b (ptrOf d (vv (eAt p n')), szOf d (ptrOf d (vv (eAt p n')))) → FvPPg.DistR b E →
+      SameB d d' b.1 b.2 := fun b ho hq he => by
+    have h0 := pw_same hW ho (o := 0) (k := b.2) (by omega)
+      (fun i hi => off_out ho.2.2.2.1 nQ (o := 0) (k := b.2) (by omega) hsz (.inl hq.2) i hi)
+      (fun i hi => off_out ho.2.2.2.1 nE (o := 0) (k := b.2) (by omega) (by omega) (.inl he.2) i hi)
+    rw [BitVec.add_zero] at h0
+    exact h0
   obtain ⟨hg', hfirst⟩ := Drop4.congr (fun i hi => hg i (by omega)) sEl fun b hb =>
       ⟨sB b (List.mem_append_left _ hb), hlv _⟩
   have sR : ∀ j < L, SameB d d' (rAt d (eAt p n') j) 40 := fun j hj =>
@@ -122,7 +134,7 @@ theorem blks_push {d d' : DataMem} {p : BitVec 64} {n' : Nat} {E : BitVec 64 × 
     rw [hrA]
     exact Drop4.congrR (sR j hj') fun b hb => hlv _
   have hbuf : bufB d' (vv (eAt p n')) = bufB d (vv (eAt p n')) := bufB_congr hcap hptr fun _ => hlv _
-  refine ⟨?_, sAll, sR, hg'⟩
+  refine ⟨?_, sAll, sR, hg', sB, sAny⟩
   rw [Drop4.blks_succ, hfirst]
   unfold eblk
   rw [hlen, Drop4.ins_succ, hins, hrA, hbuf, hs]

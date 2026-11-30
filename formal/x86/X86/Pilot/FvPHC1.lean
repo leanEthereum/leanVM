@@ -67,7 +67,14 @@ theorem a264_of {j : Nat} {hd : List Nat} {ops : List (List Nat)} {l : Nat}
     by rw [hd1]; exact hP.rd, by rw [hd1]; exact hP.p24, by rw [kr .rdi (.tail _ (.head _))]; exact hP.edi,
     by rw [hd1]; exact hP.s56, by rw [hd1]; exact hP.s96, hP.t16,
     ⟨cap, ptr, VR.congr (kr .r9 (by simp [stRs])) (kr .r10 (by simp [stRs])) (kr .r11 (by simp [stRs]))
-      (kr .r13 (by simp [stRs])) (kr .rbx (.head _)) hvr, by rw [hd1]; exact hHS⟩⟩, hnw, ?_, ?_⟩
+      (kr .r13 (by simp [stRs])) (kr .rbx (.head _)) hvr, by rw [hd1]; exact hHS⟩, ?_⟩, hnw, ?_, ?_⟩
+  · have e : rvOf m st.data.dmem st1.data (h.w.getD 0 0) = rvOf m st.data.dmem st.data (h.w.getD 0 0) :=
+      rvOf_congr rfl rfl (congrArg lo32 (kr .r8 (by simp [stRs]))) (congrArg lo32 (kr .r9 (by simp [stRs])))
+        (congrArg lo32 (kr .r10 (by simp [stRs]))) (congrArg lo32 (kr .r11 (by simp [stRs])))
+        (congrArg lo32 (kr .r13 (by simp [stRs]))) (kr .rbx (.head _))
+    show RecOk st1.data.dmem (rvOf m st1.data.dmem st1.data (h.w.getD 0 0)) h
+    rw [hd1, e]
+    exact hP.rcd
   · exact (hm1.regs .rbp _ bp).trans hld
   · rw [show reg st1.data .r15 = _ from hm1.regs .r15 _ r15]
     show BinOp.apply .shl .W64 ((Sym.Env.ofMachine st.data ((G m - 16#64, 19680) :: rs) (fun _ => 0) ret).load

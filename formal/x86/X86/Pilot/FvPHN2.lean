@@ -14,7 +14,7 @@ namespace X86.Pilot.FvPH
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.PushKit
 open X86.Pilot.DropCoord (bufB szOf capOf ptrOf lenOf SameB same_off mem_buf)
-open X86.Pilot.Drop5 (same_word bufB_congr)
+open X86.Pilot.Drop5 (same_word same_ptr bufB_congr)
 open X86.Pilot.Drop4 (eAt vv rAt blks eblk ins rblk)
 open X86.Pilot.NodeAggModel X86.Pilot.FvPModel X86.Pilot.FvPCuts
 
@@ -63,7 +63,7 @@ theorem hs_new {d d' : DataMem} {hs : List (Nat × List HintV)} {cap ptr R : Bit
     (w6384 : word d' (fa m 6384) = word d (fa m 6384)) (w6392 : word d' (fa m 6392) = word d (fa m 6392))
     (w6400 : word d' (fa m 6400) = BitVec.ofNat 64 (hs.length + 1))
     (w480 : word d' (fa m 480) = word d (fa m 480)) (w488 : word d' (fa m 488) = word d (fa m 488))
-    (hlv : ∀ q, live d' q = live d q) (hkp : Kept d d') (hpc32 : pc < 2 ^ 32) (h : HintV) :
+    (hlv : ∀ q, live d' q = live d q) (hkp : Kept d d') (hpc32 : pc < 2 ^ 32) (h : HintV) (hdn : RDec d R h) :
     HS m d' [] ∧ HintsAt d' (fa m 6384) (hs ++ [(pc, [h])]) := by
   have hcapOk := hh.vec.capOk
   have hcap0 : capAt d (fa m 6384) ≠ 0 := by omega
@@ -95,7 +95,7 @@ theorem hs_new {d d' : DataMem} {hs : List (Nat × List HintV)} {cap ptr R : Bit
     distR_symm (hdA.2.2 _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))) _
       (List.mem_append_right _ (List.mem_singleton_self _)))
   have hg : Drop4.Good d P hs.length := by have := hh.good; rw [hP] at this; exact this
-  obtain ⟨heq, sEl, hg', sR⟩ := blks_new hg hB hE rfl (by dsimp only; omega) hED hR hRE hW hc1 hp hl1 hlv
+  obtain ⟨heq, sEl, hg', sR, sB, sAny⟩ := blks_new hg hB hE rfl (by dsimp only; omega) hED hR hRE hW hc1 hp hl1 hlv
   rw [hrb] at heq
   have hperm : (hbl m d' ++ []).Perm (blks d P hs.length ++ [(P, capAt d (fa m 6384) * 32)] ++ bufB d (fa m 480) ++
       (vb d cap ptr ++ [(R, 40)])) := by
@@ -123,7 +123,7 @@ theorem hs_new {d d' : DataMem} {hs : List (Nat × List HintV)} {cap ptr R : Bit
   have hr0 : rAt d' (eAt P hs.length) 0 = R := by
     unfold rAt; rw [ep, show BitVec.ofNat 64 (40 * 0) = 0#64 from rfl, BitVec.add_zero]
   refine ⟨⟨by rw [hld, hcd]; omega, by rw [hcd]; exact hcapOk, fun h0 => ?_⟩, by rw [hld, hlen'],
-    fun g hg => ?_, ?_, fun b hb => ?_, fun h0 => absurd (hcd ▸ h0) hcap0, fun g hg => ?_, fun g hg => ?_⟩
+    fun g hg => ?_, ?_, fun b hb => ?_, fun h0 => absurd (hcd ▸ h0) hcap0, fun g hg => ?_, fun g hg => ?_, ?_⟩
   · rw [hcd] at h0 ⊢
     rw [hpd]
     obtain ⟨o1, o2, o3, o4, o5, o6⟩ := hh.vec.own h0
@@ -197,6 +197,25 @@ theorem hs_new {d d' : DataMem} {hs : List (Nat × List HintV)} {cap ptr R : Bit
       subst e
       rw [hgetL]
       exact hpc32
+  · -- every `RHint` decodes: the earlier ones kept, the new one at `R`
+    rw [hpd]
+    have hdec := hh.dec
+    rw [hP] at hdec
+    refine hdec_new (fun g hgl j hj => ?_) ?_
+    · refine hdec_same hdec hg (fun g hg => ?_) (fun g hg => ?_) (fun b hb => ⟨sB b hb, hlv _⟩) g hgl j hj
+      · have := (hh.inner g hg).2
+        rw [hP] at this
+        exact this
+      · have hs24 : SameB d d' (vv (eAt P g)) 24 := by
+          have := same_off sEl (o := 32 * g + 8) (w := 24) (by omega)
+          rwa [show vv (eAt P g) = P + BitVec.ofNat 64 (32 * g + 8) by unfold vv eAt; rw [← add_ofNat_add]]
+        exact same_ptr hs24 (by omega)
+    · rw [hr0]
+      refine rdec_shift hdn (fun i hi => sR i hi) fun b hb => ⟨?_, hlv _⟩
+      rw [hrb] at hb
+      exact sAny b (hown b (List.mem_append_right _ (List.mem_append_left _ hb)))
+        (distR_symm (hdA.2.2 _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))) b
+          (List.mem_append_left _ hb)))
 
 end
 

@@ -75,6 +75,13 @@ def VR (d : MachineData) (t : Nat) (cap ptr : BitVec 64) : Prop :=
   | some _ => cap.toNat = lo32 (reg d .r10) + 2 ^ 32 * lo32 (reg d .r13) ∧
       ptr.toNat = lo32 (reg d .r9) + 2 ^ 32 * lo32 (reg d .r11)
 
+/-- **The record the push stores**: its ten `u32`s as the store writes them, the tag `t`, the frame's `u32`s at 64
+and 72 in `dm`, the registers of `d`. -/
+def rvOf (m : MachineData) (dm : DataMem) (d : MachineData) (t : Nat) : List Nat :=
+  [t, (wordN dm (fa m 64) 4).toNat % 2 ^ 32, lo32 (reg d .r10), lo32 (reg d .r13), lo32 (reg d .r9),
+    lo32 (reg d .r11), lo32 (reg d .rbx), (reg d .rbx).toNat / 2 ^ 32, lo32 (reg d .r8),
+    (wordN dm (fa m 72) 4).toNat % 2 ^ 32]
+
 section
 variable [XHost] (k K : Nat) (m : MachineData)
 
@@ -97,7 +104,7 @@ structure A178 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs :
 
 /-- **The push** at 213: the record read (`hStep`: the pc `pc`, the hint `h`), the reader past it; EDI the pc; the
 record's index at 56 and the tag at 96 (`u32`s); the hint's vector's capacity and pointer (`VR`), its block owned
-(`HS` with it pending). -/
+(`HS` with it pending); the record it stores means `h` (`RecOk`). -/
 structure P213 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs : List (Nat × List HintV))
     (rest : List UInt8) (pc : Nat) (h : HintV) (rest2 : List UInt8) (st : MachineState) : Prop where
   pc' : st.pc = Host.addrOf (k + 213)
@@ -111,6 +118,7 @@ structure P213 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs :
   s96 : wordN st.data.dmem (fa m 96) 4 = BitVec.ofNat 64 (h.w.getD 0 0)
   t16 : h.w.getD 0 0 < 16
   vec : ∃ cap ptr, VR st.data (h.w.getD 0 0) cap ptr ∧ HS m st.data.dmem (vb st.data.dmem cap ptr)
+  rcd : RecOk st.data.dmem (rvOf m st.data.dmem st.data (h.w.getD 0 0)) h
 
 /-- A size: one word. -/
 def szR : Rd Nat := do return (← wordsR 1).getD 0 0

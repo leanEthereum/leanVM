@@ -76,6 +76,7 @@ structure A274 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs :
   rbp : reg st.data .rbp = BitVec.ofNat 64 hs.length
   r15 : reg st.data .r15 = BitVec.ofNat 64 (32 * hs.length)
   pc32 : pc < 2 ^ 32
+  rcd : RecOk st.data.dmem (rvOf m st.data.dmem d0 (h.w.getD 0 0)) h
 
 end
 

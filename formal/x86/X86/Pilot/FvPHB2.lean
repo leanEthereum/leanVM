@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.FvPHB1
+public import X86.Pilot.FvPHMvF
 
 /-!
 # `leanvm_fv_prove`'s guest: back from `grow_one` on the last group's full vector (to 239)
@@ -12,7 +13,7 @@ saved). `post239`: `grow_one`'s contract (`growPost`, `Mv`, `hs_move`, `ops_move
 namespace X86.Pilot.FvPH
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.ADCallees
-open X86.Pilot.DropCoord (bufB szOf capOf ptrOf lenOf)
+open X86.Pilot.DropCoord (bufB szOf capOf ptrOf lenOf SameB)
 open X86.Pilot.Drop4 (eAt vv rAt)
 open X86.Pilot.NodeAggModel X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvPCuts X86.Pilot.FvPOwn
 open X86.Pilot.FvPG (FW)
@@ -135,7 +136,24 @@ theorem post239 (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (Lis
     (wk 16 (by decide)).trans c.w16, (wk 40 (by decide)).trans c.w40, (wkN 80 4 (by decide)).trans c.w80,
     by rw [hsv.1 .rbx rfl]; exact c.rbx, by rw [hsv.1 .rbp rfl]; exact c.rbp,
     by rw [hsv.1 .r12 rfl]; exact c.r12, by rw [hsv.1 .r13 rfl]; exact c.r13,
-    by rw [hsv.1 .r14 rfl, c.r14, hlv2, hlen2], by rw [hsv.1 .r15 rfl, c.r15, hp6384]⟩
+    by rw [hsv.1 .r14 rfl, c.r14, hlv2, hlen2], by rw [hsv.1 .r15 rfl, c.r15, hp6384], ?_⟩
+  -- the record: the frame's `u32`s and the vector's block kept
+  have hK : KeepF m st.data.dmem d1.dmem := keepF_fw hpre c.fw (by decide) c.kp
+  have hF : ∀ b ∈ vb st.data.dmem cap ptr, SameB st.data.dmem st2.data.dmem b.1 b.2 ∧
+      live st2.data.dmem b.1 = live st.data.dmem b.1 := fun b hb => by
+    have ho := hS1.own b (List.mem_append_right _ hb)
+    obtain ⟨s2, l2⟩ := mv_F hS1 hh1 hn hM b hb
+    exact ⟨fun i hi => (s2 i hi).trans (hK.fr _ (ho.2.2.2.2.2.2 i hi)), l2.trans (hK.lv _)⟩
+  have f64 : wordN st2.data.dmem (fa m 64) 4 = wordN st.data.dmem (fa m 64) 4 :=
+    (wkN 64 4 (by decide)).trans (FvPG.fw_wordN hpre c.fw (ps := [(80, 92)]) (by decide)
+      (List.mem_singleton_self _) (o := 64) (by decide) (by decide) (by decide))
+  have f72 : wordN st2.data.dmem (fa m 72) 4 = wordN st.data.dmem (fa m 72) 4 :=
+    (wkN 72 4 (by decide)).trans (FvPG.fw_wordN hpre c.fw (ps := [(80, 92)]) (by decide)
+      (List.mem_singleton_self _) (o := 72) (by decide) (by decide) (by decide))
+  have e : rvOf m st2.data.dmem st.data (h.w.getD 0 0) = rvOf m st.data.dmem st.data (h.w.getD 0 0) :=
+    rvOf_congr f64 f72 rfl rfl rfl rfl rfl rfl
+  rw [e]
+  exact rec_keep hP.rcd (hb_of_vb hvr hF)
 
 end
 

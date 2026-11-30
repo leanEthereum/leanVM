@@ -112,7 +112,7 @@ theorem s296 (hp : Placed code k) (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat
     (fun q hq hne => hX q fun hx => hne (xn_fresh hpre hq hx)) hpcW (by rw [ew 8 (by decide), l8]; rfl)
     (by rw [ew 16 (by decide), l16]; rfl) (by rw [ew 24 (by decide), l24]; rfl)
     (fw 6384 (by decide) (by decide)) (fw 6392 (by decide) (by decide)) w6400 (fw 480 (by decide) (by decide))
-    (fw 488 (by decide) (by decide)) hlv hk1 hA.pc32 h
+    (fw 488 (by decide) (by decide)) hlv hk1 hA.pc32 h hA.dec
   rw [← push_new hA.nw h] at hHi
   -- the loop's facts
   have hops1 : OpsAt st1.data.dmem (fa m 480) ops := by

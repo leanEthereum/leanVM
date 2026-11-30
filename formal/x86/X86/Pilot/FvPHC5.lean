@@ -13,7 +13,7 @@ pending; `HS.keepX`, `hs_add`) gives `A274`. `s264`: `w264` and `malloc`.
 namespace X86.Pilot.FvPH
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
-open X86.Pilot.DropCoord (bufB szOf)
+open X86.Pilot.DropCoord (bufB szOf SameB)
 open X86.Pilot.NodeAggModel X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvPCuts X86.Pilot.FvPOwn
 open X86.Pilot.FvPG (FW)
 open X86.Pilot.FvPHCWalks
@@ -158,7 +158,29 @@ theorem post274 (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (Lis
     (wk 16 (by decide)).trans c.w16, (wk 24 (by decide)).trans c.w24, (wk 40 (by decide)).trans c.w40,
     (wkN 80 4 (by decide)).trans c.w80, (hsv.1 .rbx rfl).trans c.rbx, (hsv.1 .r12 rfl).trans c.r12,
     by show lo32 (st2.data.regs.get64 .r13) = _; rw [hsv.1 .r13 rfl]; exact c.r13, (hsv.1 .rbp rfl).trans c.rbp,
-    (hsv.1 .r15 rfl).trans c.r15, by have := hP.edi; unfold lo32 at this; omega⟩
+    (hsv.1 .r15 rfl).trans c.r15, by have := hP.edi; unfold lo32 at this; omega, ?_⟩
+  -- the record: the frame's `u32`s and the vector's block kept
+  have hfr1 : ∀ q, m.dmem.get? q = none → d1.dmem.get? q = st.data.dmem.get? q := fun q hq => c.fw q fun h1 => by
+    have := (FvPG.fw_data hpre h1 hl264).1
+    rw [hq] at this
+    cases this
+  have hlv1 : ∀ q, live d1.dmem q = live st.data.dmem q := congrFun (live_congr fun j hj =>
+    c.fw (base + BitVec.ofNat 64 j) fun hq => (FvPG.fw_data hpre hq hl264).2 j hj rfl)
+  have hF : ∀ b ∈ vb st.data.dmem cap ptr, SameB st.data.dmem st2.data.dmem b.1 b.2 ∧
+      live st2.data.dmem b.1 = live st.data.dmem b.1 := fun b hb => by
+    have hb' : b ∈ hbl m d1.dmem ++ vb st.data.dmem cap ptr := List.mem_append_right _ hb
+    have ho := hS1.own b hb'
+    exact ⟨fun i hi => (hfr' _ (hX b hb' i hi)).trans (hfr1 _ (ho.2.2.2.2.2.2 i hi)), (hlv b hb').trans (hlv1 _)⟩
+  have f64 : wordN st2.data.dmem (fa m 64) 4 = wordN st.data.dmem (fa m 64) 4 :=
+    (wkN 64 4 (by decide)).trans (FvPG.fw_wordN hpre c.fw (ps := [(80, 92)]) (by decide)
+      (List.mem_singleton_self _) (o := 64) (by decide) (by decide) (by decide))
+  have f72 : wordN st2.data.dmem (fa m 72) 4 = wordN st.data.dmem (fa m 72) 4 :=
+    (wkN 72 4 (by decide)).trans (FvPG.fw_wordN hpre c.fw (ps := [(80, 92)]) (by decide)
+      (List.mem_singleton_self _) (o := 72) (by decide) (by decide) (by decide))
+  have e : rvOf m st2.data.dmem st.data (h.w.getD 0 0) = rvOf m st.data.dmem st.data (h.w.getD 0 0) :=
+    rvOf_congr f64 f72 rfl rfl rfl rfl rfl rfl
+  rw [e]
+  exact rec_keep hP.rcd (hb_of_vb hvr hF)
 
 /-- **A new group's block** (264 to 274). -/
 theorem s264 (hp : Placed code k) (hc : FvPCalls.Calls M Kn Kc) (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat}

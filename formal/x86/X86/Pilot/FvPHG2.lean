@@ -60,6 +60,7 @@ structure G239 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs :
   r13 : reg st.data .r13 = reg d0 .r11
   r14 : reg st.data .r14 = BitVec.ofNat 64 (lenAt st.data.dmem (lastV m st.data.dmem n'))
   r15 : reg st.data .r15 = eAt (ptrAt st.data.dmem (fa m 6384)) n' + BitVec.ofNat 64 32
+  rcd : RecOk st.data.dmem (rvOf m st.data.dmem d0 (h.w.getD 0 0)) h
 
 end
 
@@ -119,7 +120,7 @@ theorem s239 (hp : Placed code k) (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat
   refine .done _ ⟨hpc1, FvPG.body_same hB st1.pc hd1 hsp1 hm1.df, by rw [hd1]; exact hG.hl, hG.step,
     by rw [hd1]; exact hG.rd, by rw [hd1]; exact hG.p24, ?_, by rw [hd1]; exact hG.s56, hG.t16,
     ⟨cap, ptr, VR.congr32 (by rw [e9]) e10 (by rw [e11]) (by rw [e13]) ebx hvr, by rw [hd1]; exact hS⟩, hn,
-    hG.hpc, by rw [hd1]; exact hG.room, ?_, ?_, ?_, ?_, ?_⟩
+    hG.hpc, by rw [hd1]; exact hG.room, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [show reg st1.data .rdi = _ from hm1.regs .rdi _ di, ln 80 (by decide), hG.s80]
     unfold lo32
     rw [BitVec.toNat_ofNat]
@@ -143,6 +144,11 @@ theorem s239 (hp : Placed code k) (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat
   · rw [kr .r15 (.tail _ (.head _)), hd1]; exact hG.r15
   · rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ dx]
     exact (ln 96 (by decide)).trans hG.s96
+  · have e8 : reg st1.data .r8 = reg d0 .r8 := (hm1.regs .r8 _ r8).trans hG.r12
+    have e : rvOf m st1.data.dmem st1.data (h.w.getD 0 0) = rvOf m st.data.dmem d0 (h.w.getD 0 0) :=
+      rvOf_congr (by rw [hd1]) (by rw [hd1]) (by rw [e8]) (by rw [e9]) e10 (by rw [e11]) (by rw [e13]) ebx
+    rw [e, hd1]
+    exact hG.rcd
 
 end
 

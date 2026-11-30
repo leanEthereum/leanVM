@@ -117,7 +117,7 @@ theorem s213A (hp : Placed code k) (hpre : Pre K Kn M m) {j : Nat} {hd : List Na
       by rw [kr .rdi (.tail _ (.head _))]; exact hP.edi, by rw [hd1]; exact hP.s56, hP.t16,
       ⟨cap, ptr, VR.congr (kr .r9 (by simp [stRs])) (kr .r10 (by simp [stRs])) (kr .r11 (by simp [stRs]))
         (kr .r13 (by simp [stRs])) (kr .rbx (.head _)) hvr, by rw [hd1]; exact hS⟩, hn, hpc,
-      by rw [hd1]; exact hroom, ?_, ?_, ?_, ?_, ?_⟩
+      by rw [hd1]; exact hroom, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [show reg st1.data .rax = _ from hm1.regs .rax _ ax, hd1]
       show (E213 m st.data n' (Host.addrOf (k + 239)).toBitVec).load 1 16 8 = _
       rw [L8 16 (by decide)]
@@ -143,6 +143,12 @@ theorem s213A (hp : Placed code k) (hpre : Pre K Kn M m) {j : Nat} {hd : List Na
     · rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ dx]
       show (E213 m st.data n' (Host.addrOf (k + 239)).toBitVec).load 0 112 4 = _
       exact (ldN hpre hk _ _ (o := 96) (w := 4) (by decide)).trans hP.s96
+    · have e : rvOf m st.data.dmem st1.data (h.w.getD 0 0) = rvOf m st.data.dmem st.data (h.w.getD 0 0) :=
+        rvOf_congr rfl rfl (congrArg lo32 (kr .r8 (by simp [stRs]))) (congrArg lo32 (kr .r9 (by simp [stRs])))
+          (congrArg lo32 (kr .r10 (by simp [stRs]))) (congrArg lo32 (kr .r11 (by simp [stRs])))
+          (congrArg lo32 (kr .r13 (by simp [stRs]))) (kr .rbx (.head _))
+      rw [hd1, e]
+      exact hP.rcd
   · -- the last group full: refuted by the room
     have hc : c3.eval (E213 m st.data n' (Host.addrOf (k + 239)).toBitVec) = false := hh1.2.1.1
     rw [c3_eval, Bool.not_eq_false', beq_iff_eq, L8 24 (by decide), L8 8 (by decide), hlenW] at hc

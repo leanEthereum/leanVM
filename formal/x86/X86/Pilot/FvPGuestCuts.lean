@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.FvPSteps
 public import X86.Pilot.FvPGuestKit
+public import X86.Pilot.FvPHDec
 
 /-!
 # `leanvm_fv_prove`'s guest: the cuts and their composition
@@ -97,7 +98,8 @@ structure OpsAt (d : DataMem) (v : BitVec 64) (ops : List (List Nat)) : Prop whe
 
 /-- **The hints' vector at `v`** holds the groups `hs`: their pcs (`u32`s at 0), each group's `Vec<RHint>` within
 its buffer and its tags below 16 (`Drop4.Good`), the groups' blocks nonempty; with no buffer, the dangling 8; each
-group's `Vec<RHint>` a vector of 40-byte elements holding the group's hints; the pcs `u32`s. -/
+group's `Vec<RHint>` a vector of 40-byte elements holding the group's hints; the pcs `u32`s; every `RHint` decodes to
+its hint (`HDec`). -/
 structure HintsAt (d : DataMem) (v : BitVec 64) (hs : List (Nat × List HintV)) : Prop where
   vec : VecAt d v 32
   len : lenAt d v = hs.length
@@ -108,6 +110,7 @@ structure HintsAt (d : DataMem) (v : BitVec 64) (hs : List (Nat × List HintV)) 
   inner : ∀ g (h : g < hs.length), VecAt d (Drop4.vv (Drop4.eAt (ptrAt d v) g)) 40 ∧
     lenAt d (Drop4.vv (Drop4.eAt (ptrAt d v) g)) = hs[g].2.length
   pcLt : ∀ g (h : g < hs.length), hs[g].1 < 2 ^ 32
+  dec : FvPH.HDec d (ptrAt d v) hs
 
 variable [XHost]
 

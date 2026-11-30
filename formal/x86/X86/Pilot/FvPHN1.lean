@@ -30,7 +30,8 @@ theorem blks_new {d d' : DataMem} {p R : BitVec 64} {n : Nat} {E : BitVec 64 × 
     (hc1 : word d' (eAt p n + BitVec.ofNat 64 8) = 1#64) (hp : word d' (eAt p n + BitVec.ofNat 64 16) = R)
     (hl1 : word d' (eAt p n + BitVec.ofNat 64 24) = 1#64) (hlv : ∀ q, live d' q = live d q) :
     blks d' p (n + 1) = blks d p n ++ (rblk d R ++ [(R, 40)]) ∧ SameB d d' p (32 * n) ∧ Drop4.Good d' p n ∧
-      SameB d d' R 40 := by
+      SameB d d' R 40 ∧ (∀ b ∈ blks d p n, SameB d d' b.1 b.2) ∧
+      ∀ b : BitVec 64 × Nat, OwnF m d b → FvPPg.DistR b E → SameB d d' b.1 b.2 := by
   have nE := hE.2.2.2.1
   have hel : eAt p n = E.1 + BitVec.ofNat 64 (32 * n) := by unfold eAt; rw [hEp]
   have sm : ∀ b : BitVec 64 × Nat, OwnF m d b → ∀ k, k ≤ b.2 →
@@ -60,7 +61,8 @@ theorem blks_new {d d' : DataMem} {p R : BitVec 64} {n : Nat} {E : BitVec 64 × 
   have hlen : lenOf d' (vv (eAt p n)) = 1 := by unfold lenOf; rw [hvv, hl1]; rfl
   have hrb : rblk d' R = rblk d R := Drop4.congrR sR fun b _ => hlv _
   have hsz : szOf d' R = 40 := by unfold szOf; rw [hlv, hR.2.1]; rfl
-  refine ⟨?_, sEl, hg', sR⟩
+  refine ⟨?_, sEl, hg', sR, sB, fun b hb he =>
+    sm b hb b.2 (Nat.le_refl _) (off_out hb.2.2.2.1 nE (by omega) (by omega) (.inl he.2))⟩
   rw [Drop4.blks_succ, hfirst]
   unfold eblk
   rw [hlen, show ins d' (eAt p n) 1 = rblk d' R by

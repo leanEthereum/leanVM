@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FvPHC7
+public import X86.Pilot.FvPHC7d
 
 /-!
 # `leanvm_fv_prove`'s guest: what a walk from 274 keeps
@@ -48,13 +48,15 @@ structure K274 (m : MachineData) (j : Nat) (hd : List Nat) (ops : List (List Nat
   wk8 : ∀ o, o + 8 ≤ 19608 → word d1.dmem (fa m o) = word d.dmem (fa m o)
   vec : ∃ cap ptr, HS m d1.dmem (vb d1.dmem cap ptr ++ [(reg d .rax, 40)]) ∧
     Drop4.tg d1.dmem (reg d .rax) = h.w.getD 0 0 ∧ Drop4.rblk d1.dmem (reg d .rax) = vb d1.dmem cap ptr
+  dec : RDec d1.dmem (reg d .rax) h
 
 /-- **A leaf of `w274`**: what it keeps. -/
 theorem k274 (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (List Nat)} {l : Nat}
     {hs : List (Nat × List HintV)} {rest : List UInt8} {pc : Nat} {h : HintV} {rest2 : List UInt8}
     {d0 : MachineData} {st : MachineState} (hA : A274 k K m j hd ops l hs rest pc h rest2 d0 st) {ret : BitVec 64}
-    (hwf : (E274 m st.data ret).WF) {S : SState} (hr : recW S = true) (hrg : S.regions = [19680, 40])
-    {lim : List (Nat × Nat × Nat)} (hww : writesWithin S (lim ++ [(1, 0, 40)]) = true) (hl0 : ∀ p ∈ lim, p.1 = 0)
+    (hwf : (E274 m st.data ret).WF) {S : SState} (hr : recW S = true) (hr2 : recW2 S = true)
+    (hrg : S.regions = [19680, 40]) {lim : List (Nat × Nat × Nat)}
+    (hww : writesWithin S (lim ++ [(1, 0, 40)]) = true) (hl0 : ∀ p ∈ lim, p.1 = 0)
     (hl : ∀ p ∈ lim, 8 ≤ p.2.1 ∧ p.2.2 ≤ 16) {d1 : MachineData} (hm1 : Match (E274 m st.data ret) S d1) :
     K274 m j hd ops l hs rest h rest2 lim st.data d1 := by
   have hk := hA.bd.kept
@@ -115,7 +117,9 @@ theorem k274 (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (List N
     exact ops_keepX hops hso (fun i hi hq => mF (480 + i) (by omega) (by rw [← FvPNode.fa_add]; exact hq))
       (fun h0 i hi => hX _ (hmem h0) i hi) fun h0 => hlv _
   exact ⟨hso, hk1, hlv, ⟨hA.hl.run, hA.hl.lt, hd2, hops2, hh1⟩, hrd, wkN, wk,
-    ⟨cap, ptr, by rw [hvb]; exact hS1, htg, by rw [hvb]; exact hrb⟩⟩
+    ⟨cap, ptr, by rw [hvb]; exact hS1, htg, by rw [hvb]; exact hrb⟩,
+    rdec_of hA.rcd (rv_lt m _ _ (Nat.lt_trans hA.t16 (by decide))) (st274 hpre hA hwf hr hr2 hm1)
+      (hb_of_vb hvr fun b hb => ⟨fun i hi => hso _ (hX b (List.mem_append_right _ hb) i hi), hlv _⟩)⟩
 
 end
 

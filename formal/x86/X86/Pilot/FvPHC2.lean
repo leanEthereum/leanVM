@@ -77,7 +77,8 @@ theorem HS.keepX {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat 
     unfold hbl
     rw [b1, b2, w6392, w6400, ← hpg, ← hng, hbl']
   refine ⟨⟨fun b hb => ?_, ?_⟩, ⟨vk hh.vec hE w6384 hp hl, by rw [hl]; exact hh.len, fun g hg0 => ?_,
-    by rw [hp]; exact hg', fun b hb => ?_, fun h0 => ?_, fun g hg0 => ?_, hh.pcLt⟩, hhb⟩
+    by rw [hp]; exact hg', fun b hb => ?_, fun h0 => ?_, fun g hg0 => ?_, hh.pcLt,
+    dec_keep hh hp hel hblk⟩, hhb⟩
   · rw [hhb] at hb
     obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hown b hb
     exact ⟨h1, by rw [hlv b hb]; exact h2, fun i hi => by rw [same b hb i hi]; exact h3 i hi, h4, h5, h6, h7⟩

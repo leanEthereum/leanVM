@@ -3,6 +3,7 @@ module
 public import X86.Pilot.FvPHStore
 public import X86.Pilot.FvPHPush2
 public import X86.Pilot.FvPHSWalks
+public import X86.Pilot.FvPHRv
 
 /-!
 # `leanvm_fv_prove`'s guest: the store into the last group, its cut and environments
@@ -76,7 +77,7 @@ section
 variable [XHost] [AllocModel] (k K : Nat) (m : MachineData)
 
 /-- **At the store** (250) into the last group (`n' + 1` groups) with room: the push point's facts, RAX the last
-group's buffer, RCX five times its length, R14 the length, R15 the element's end, RDX the tag. -/
+group's buffer, RCX five times its length, R14 the length, R15 the element's end, RDX the tag; the record. -/
 structure A250 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs : List (Nat × List HintV))
     (rest : List UInt8) (pc : Nat) (h : HintV) (rest2 : List UInt8) (n' : Nat) (st : MachineState) : Prop where
   pc' : st.pc = Host.addrOf (k + 250)
@@ -97,6 +98,7 @@ structure A250 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs :
   r14 : reg st.data .r14 = BitVec.ofNat 64 (lenAt st.data.dmem (lastV m st.data.dmem n'))
   r15 : reg st.data .r15 = eAt (ptrAt st.data.dmem (fa m 6384)) n' + BitVec.ofNat 64 32
   rdx : reg st.data .rdx = BitVec.ofNat 64 (h.w.getD 0 0)
+  rcd : RecOk st.data.dmem (rvOf m st.data.dmem st.data (h.w.getD 0 0)) h
 
 end
 

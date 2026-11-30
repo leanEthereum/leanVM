@@ -27,7 +27,7 @@ theorem hs_move {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat �
     (hS : HS m d F) (hh : HintsAt d (fa m 6384) hs) (hn : hs.length = n' + 1) (hM : Mv m d d' n') :
     HS m d' F ∧ HintsAt d' (fa m 6384) hs := by
   obtain ⟨hR, hoR, -, hRy, hlv, -, hout⟩ := rest_of hS hh hn hM
-  obtain ⟨hg', hb', hins, hB1, hB2, hB3⟩ := mv_blks hS hh hn hM
+  obtain ⟨hg', hb', hins, hB1, hB2, hB3, hsm⟩ := mv_blks hS hh hn hM
   have hEb := mv_bytes hS hh hn hM
   have hle := hh.vec.le
   rw [hh.len, hn] at hle
@@ -95,7 +95,7 @@ theorem hs_move {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat �
   refine ⟨vec_keep hh.vec hM.w6384 hP' hL' (fun _ => hlv _ hEm) (fun _ => (hown' _ hEmd).2.2.1),
     by rw [hL']; exact hh.len,
     fun g hg => by rw [hP', hpc4 g (by omega)]; exact hh.pc g hg, ?_, fun b hb => ?_,
-    fun h0 => absurd (hC' ▸ h0) hcap0, fun g hg => ?_, hh.pcLt⟩
+    fun h0 => absurd (hC' ▸ h0) hcap0, fun g hg => ?_, hh.pcLt, ?_⟩
   · -- `Good`
     rw [hP', hn]
     intro i hi
@@ -169,6 +169,35 @@ theorem hs_move {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat �
     · have : g = n' := by omega
       subst this
       exact ⟨hM.vec', hM.len'.trans (hh.inner g hg).2⟩
+  · -- each `RHint` decodes: the earlier groups' kept, the last group's copied
+    rw [hP']
+    intro g hg j hj
+    rcases Nat.lt_or_ge g n' with hg' | hg'
+    · exact hdec_pre (n := n') (by omega) hh.dec (fun i hi => hh.good i (by omega)) (fun g hg => (hh.inner g hg).2)
+        (fun g hg => by
+          unfold ptrOf vv eAt
+          refine PushKit.word_shift fun i hi => ?_
+          simp only [← add_ofNat_add]
+          exact hEb _ (by omega) (.inl (by omega)))
+        (fun b hb => hsm b (List.mem_append_left _ hb)) g hg' j hj
+    · have e : g = n' := by omega
+      subst e
+      have hmv := hM.mv
+      have hfull := hM.full
+      have hgt := hM.gt
+      have hjl : j < lenAt d (lastV m d g) := by
+        show j < lenAt d (vv (eAt (ptrAt d (fa m 6384)) g))
+        rw [(hh.inner g hg).2]
+        exact hj
+      have hc : capAt d (lastV m d g) ≠ 0 := by omega
+      have hblk : blkAt d (lastV m d g) 40 = capAt d (lastV m d g) * 40 := by
+        unfold blkAt; rw [ite_eq_right_of_eq_false _ _ (eq_false hc)]
+      refine rdec_shift (hh.dec g hg j hj) (fun i hi => ?_) fun b hb => hsm b (List.mem_append_right _
+        (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨j, List.mem_range.mpr hjl, rfl⟩, hb⟩))
+      have := hmv.2.2.2.2.2.1 (40 * j + i) (by rw [hblk]; omega)
+      unfold rAt
+      rw [← add_ofNat_add, ← add_ofNat_add]
+      exact this
 
 end
 

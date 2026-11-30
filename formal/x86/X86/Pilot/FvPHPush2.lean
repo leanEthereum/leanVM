@@ -62,11 +62,13 @@ theorem hs_push {d d' : DataMem} {hs : List (Nat × List HintV)} {F : List (BitV
     (hlv : ∀ q, live d' q = live d q) (hkp : Kept d d')
     (htg : tg d' (rAt d (eAt (ptrAt d (fa m 6384)) n') (lenOf d (vv (eAt (ptrAt d (fa m 6384)) n')))) < 16)
     (hrb : rblk d' (rAt d (eAt (ptrAt d (fa m 6384)) n') (lenOf d (vv (eAt (ptrAt d (fa m 6384)) n')))) = F)
-    {pc : Nat} (hpc : (hs.getLast (List.ne_nil_of_length_eq_add_one hn)).1 = pc) (h : HintV) :
+    {pc : Nat} (hpc : (hs.getLast (List.ne_nil_of_length_eq_add_one hn)).1 = pc) {h : HintV}
+    (hdn : (∀ b ∈ F, SameB d d' b.1 b.2) →
+      RDec d' (rAt d (eAt (ptrAt d (fa m 6384)) n') (lenOf d (vv (eAt (ptrAt d (fa m 6384)) n')))) h) :
     HS m d' [] ∧ HintsAt d' (fa m 6384) (pushHint hs pc h) := by
   have hne := List.ne_nil_of_length_eq_add_one hn
-  generalize hP : ptrAt d (fa m 6384) = P at hroom hW hlen htg hrb
-  generalize hL : lenOf d (vv (eAt P n')) = L at hroom hW hlen htg hrb
+  generalize hP : ptrAt d (fa m 6384) = P at hroom hW hlen htg hrb hdn
+  generalize hL : lenOf d (vv (eAt P n')) = L at hroom hW hlen htg hrb hdn
   have hcap0 : capAt d (fa m 6384) ≠ 0 := by have := hh.vec.le; rw [hh.len, hn] at this; omega
   obtain ⟨hHb, hE⟩ := hints_own hS hh hcap0
   rw [hP] at hHb hE
@@ -103,7 +105,8 @@ theorem hs_push {d d' : DataMem} {hs : List (Nat × List HintV)} {F : List (BitV
     rw [hlvq]; show 40 * (L + 1) ≤ capAt d (vv (eAt P n')) * 40; omega
   have hE32 : 32 * (n' + 1) ≤ capAt d (fa m 6384) * 32 := by
     have := hh.vec.le; rw [hh.len, hn] at this; omega
-  obtain ⟨heq, sAll, sR, hg'⟩ := blks_push (E := (P, capAt d (fa m 6384) * 32)) hg hB hD hE rfl hE32 hED hc
+  obtain ⟨heq, sAll, sR, hg', sB, sAny⟩ :=
+    blks_push (E := (P, capAt d (fa m 6384) * 32)) hg hB hD hE rfl hE32 hED hc
     (by rw [hL]; exact hsz) (by rw [hL]; exact hW) (by rw [hL]; exact hlen) hlv
   rw [hL, hrb] at heq
   rw [hL] at sR
@@ -143,7 +146,7 @@ theorem hs_push {d d' : DataMem} {hs : List (Nat × List HintV)} {F : List (BitV
   have hrA : ∀ j, rAt d' (eAt P n') j = rAt d (eAt P n') j := fun j => by unfold rAt; rw [hpv]
   have hlenL : lenOf d' (vv (eAt P n')) = L + 1 := hlen
   refine ⟨VecAt.keep hh.vec w6384 (by rw [hpd, hP]) hld hlv hkp, by rw [hld, hh.len, hlen', hn],
-    fun g hg => ?_, ?_, fun b hb => ?_, fun h0 => absurd (hcd ▸ h0) hcap0, fun g hg => ?_, fun g hg => ?_⟩
+    fun g hg => ?_, ?_, fun b hb => ?_, fun h0 => absurd (hcd ▸ h0) hcap0, fun g hg => ?_, fun g hg => ?_, ?_⟩
   · rw [hpd]
     rw [hlen'] at hg
     have hs4 := same_off sAll (o := 32 * g) (w := 4) (by omega)
@@ -222,7 +225,43 @@ theorem hs_push {d d' : DataMem} {hs : List (Nat × List HintV)} {F : List (BitV
       subst this
       rw [hgetL, ← hpc, ← hlast]
       exact hh.pcLt g (by omega)
-
+  · -- every `RHint` decodes: the earlier ones kept, the new one `hdn`
+    rw [hpd]
+    have hdec := hh.dec
+    rw [hP] at hdec
+    have hgL : (hs.getLast hne).2.length = L := by
+      rw [← hlast, ← hivL, ← hL]
+      rfl
+    have hQ : (ptrOf d (vv (eAt P n')), szOf d (ptrOf d (vv (eAt P n')))) ∈ blks d P (n' + 1) :=
+      Drop4.mem_blks (Nat.lt_succ_self n') (List.mem_append_right _ (mem_buf hc))
+    have hX := (List.pairwise_append.mp hdist).2.2
+    have hF : ∀ b ∈ F, SameB d d' b.1 b.2 := fun b hb =>
+      sAny b (hown b (List.mem_append_right _ hb))
+        (distR_symm (hX _ (List.mem_append_left _ (List.mem_append_left _ hQ)) b hb))
+        (distR_symm (hX _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))) b hb))
+    refine hdec_last hn (fun g hgl j hj => ?_) (by rw [hrA, hgL]; exact hdn hF)
+    rcases Nat.lt_or_ge g n' with hg' | hg'
+    · refine hdec_pre (n := n') (by omega) hdec (fun i hi => hg i (by omega)) (fun g hg => ?_) (fun g hg => ?_)
+        (fun b hb => ⟨sB b (List.mem_append_left _ hb), hlv _⟩) g hg' j hj
+      · have := (hh.inner g hg).2
+        rw [hP] at this
+        exact this
+      · have hs24 : SameB d d' (Drop4.vv (Drop4.eAt P g)) 24 := by
+          have := same_off sAll (o := 32 * g + 8) (w := 24) (by omega)
+          rwa [show Drop4.vv (Drop4.eAt P g) = P + BitVec.ofNat 64 (32 * g + 8) by
+            unfold Drop4.vv Drop4.eAt; rw [← add_ofNat_add]]
+        exact same_ptr hs24 (by omega)
+    · have e : g = n' := by omega
+      subst e
+      have hj' : j < L := by
+        rw [← hL]
+        show j < lenAt d _
+        rw [hivL]
+        exact hj
+      rw [hrA]
+      have hjr : j ∈ List.range (lenOf d (vv (eAt P g))) := List.mem_range.mpr (by rw [hL]; exact hj')
+      exact rdec_shift (hdec _ hgl j hj) (fun i hi => sR j hj' i hi) fun b hb =>
+        ⟨sB b (List.mem_append_right _ (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨j, hjr, rfl⟩, hb⟩)), hlv _⟩
 
 end
 

@@ -94,7 +94,7 @@ theorem a296_room (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (L
     A296 k K m j hd ops l hs rest pc h rest2 st1 := by
   have hk := hA.bd.kept
   ok_split f274 with sp rg kp ww rc r14
-  have K1 := k274 hpre hA hwf rc rg (lim := []) ww (by simp) (by simp) hm1
+  have K1 := k274 hpre hA hwf rc f274b rg (lim := []) ww (by simp) (by simp) hm1
   obtain ⟨cap, ptr, -, hS⟩ := hA.vec
   have hR := (hS.own (reg st.data .rax, 40)
     (List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _)))).2.2.2.2.2.2
@@ -124,7 +124,7 @@ theorem a296_room (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (L
   refine ⟨hpc1, hB1, K1.hl, ?_, hA.step, K1.rd, (K1.wk 56 4 (by decide)).trans hA.s56,
     (K1.wk 80 4 (by decide)).trans hA.s80, hA.pc32, hA.t16, hA.nw, ⟨cap1, ptr1, by rw [e14]; exact hS1,
     by rw [e14]; exact htg, by rw [e14]; exact hrb⟩, (kr .rbp (.head _)).trans hA.rbp,
-    (kr .r15 (.tail _ (.head _))).trans hA.r15⟩
+    (kr .r15 (.tail _ (.head _))).trans hA.r15, by rw [e14]; exact K1.dec⟩
   unfold capAt
   rw [K1.wk8 6384 (by decide)]
   unfold capAt at hne hle
@@ -150,7 +150,7 @@ theorem c296_of (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (Lis
     (hc : cF.eval (E274 m st.data ret) = false) : C296 m j hd ops l hs rest h rest2 st.data d1 := by
   have hk := hA.bd.kept
   ok_split f274c with sp rg di kp ww rc r14
-  have K1 := k274 hpre hA hwf rc rg (lim := [(0, 8, 16)]) ww (by simp) (by simp) hm1
+  have K1 := k274 hpre hA hwf rc f274cb rg (lim := [(0, 8, 16)]) ww (by simp) (by simp) hm1
   have kr : ∀ r ∈ [Reg64.rbp, .r15], reg d1 r = reg st.data r := fun r hr => FvPG.keepR_reg hm1 kp hr
   have hcap := hA.hl.hints.vec.capOk
   have hle := hA.hl.hints.vec.le

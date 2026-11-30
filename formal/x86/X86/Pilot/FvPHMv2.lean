@@ -60,7 +60,9 @@ theorem mv_blks {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat �
       ins d' (eAt (ptrAt d (fa m 6384)) n') (lenAt d (lastV m d n')) =
         ins d (eAt (ptrAt d (fa m 6384)) n') (lenAt d (lastV m d n')) ∧
       bufB d' (fa m 6384) = bufB d (fa m 6384) ∧ bufB d' (fa m 480) = bufB d (fa m 480) ∧
-      bufB d' (lastV m d n') = [yB m d' d n'] := by
+      bufB d' (lastV m d n') = [yB m d' d n'] ∧
+      ∀ b ∈ blks d (ptrAt d (fa m 6384)) n' ++ ins d (eAt (ptrAt d (fa m 6384)) n') (lenAt d (lastV m d n')),
+        SameB d d' b.1 b.2 ∧ live d' b.1 = live d b.1 := by
   obtain ⟨hR, hoR, -, -, hlv, hby, -⟩ := rest_of hS hh hn hM
   have hEb := mv_bytes hS hh hn hM
   have hle := hh.vec.le
@@ -96,7 +98,7 @@ theorem mv_blks {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat �
     (fun i hi => hh.good i (by omega))
     (fun i hi => hEb i (by omega) (.inl (by omega)))
     (fun b hb => ⟨hsame b (List.mem_append_left _ hb), hlv b (hA b (List.mem_append_left _ hb)).1⟩)
-  refine ⟨hg', hb', ?_, ?_, ?_, ?_⟩
+  refine ⟨hg', hb', ?_, ?_, ?_, ?_, fun b hb => ⟨hsame b hb, hlv b (hA b hb).1⟩⟩
   · -- the last group's `RHint`s, copied
     have hmv := hM.mv
     have hfull := hM.full

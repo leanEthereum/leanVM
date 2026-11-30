@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.FvPHOwn3
+public import X86.Pilot.FvPHDecH
 
 /-!
 # `leanvm_fv_prove`'s guest: the hints' loop's blocks through a change off them
@@ -90,7 +91,8 @@ theorem HS.keep {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat �
     unfold hbl
     rw [b1, b2, hK.w6392, hK.w6400, ← hpg, ← hng, hbl']
   refine ⟨⟨fun b hb => ?_, ?_⟩, ⟨?_, by rw [hl]; exact hh.len, fun g hg0 => ?_, by rw [hp]; exact hg',
-    fun b hb => ?_, fun h0 => by rw [hp]; exact hh.p8 (hc ▸ h0), fun g hg0 => ?_, hh.pcLt⟩, hhb⟩
+    fun b hb => ?_, fun h0 => by rw [hp]; exact hh.p8 (hc ▸ h0), fun g hg0 => ?_, hh.pcLt,
+    dec_keep hh hp hel hblk⟩, hhb⟩
   · rw [hhb] at hb; exact own_keep hK (hown b hb)
   · rw [hhb]; exact hS.dist
   · exact VecAt.keep hh.vec hK.w6384 hp hl hK.lv hK.kp

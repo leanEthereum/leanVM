@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FvPHS250c
+public import X86.Pilot.FvPHS250d
 
 /-!
 # `leanvm_fv_prove`'s guest: the store into the last group (250 to 307)
@@ -81,7 +81,9 @@ theorem s250 (hp : Placed code k) (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat
   obtain ⟨hHS, hHi⟩ := hs_push (m := m) (d := st.data.dmem) (d' := st1.data.dmem) hS hh hA.hn hA.room
     (fun q _ h1 h2 => hX q fun hq => hq.elim h2 h1) (len250 hpre hA hS hm1) (fw 6384 (by decide))
     (fw 6392 (by decide)) (fw 6400 (by decide)) (fw 480 (by decide)) (fw 488 (by decide)) hlv hk1
-    (lt_of_eq_of_lt (tg250 hpre hA hS hm1) hA.t16) (rblk250 hpre hA hS hm1 hvr hlv) hA.hpc h
+    (lt_of_eq_of_lt (tg250 hpre hA hS hm1) hA.t16) (rblk250 hpre hA hS hm1 hvr hlv) hA.hpc
+    fun hF => rdec_of hA.rcd (rv_lt m _ _ (Nat.lt_trans hA.t16 (by decide))) (st250 hpre hA hS hm1)
+      (hb_of_vb hvr fun b hb => ⟨hF b hb, hlv _⟩)
   have hops1 : OpsAt st1.data.dmem (fa m 480) ops :=
     FvPG.OpsAt.keep hA.hl.ops hX (fun i hi => nX 480 i (by omega))
       (fun hc0 i hi => xs_ops hS hh hA.hl.ops hA.hn hA.room hc0 i hi) hlv hk1

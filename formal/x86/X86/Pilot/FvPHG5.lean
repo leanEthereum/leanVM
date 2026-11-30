@@ -84,7 +84,7 @@ theorem hs_moveG {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat 
     (List.Perm.pairwise_iff distR_symm hperm).mpr (List.pairwise_append.mpr ⟨hR, List.pairwise_singleton _ _,
       fun a ha b hb => by rw [List.mem_singleton.mp hb]; exact hRy a ha⟩)
   refine ⟨⟨hown', hdist'⟩, hM.vec', by rw [hM.len']; exact hh.len, fun g hg => ?_, hg', fun b hb => ?_,
-    fun h0 => absurd h0 (by omega), fun g hg => ?_, hh.pcLt⟩
+    fun h0 => absurd h0 (by omega), fun g hg => ?_, hh.pcLt, ?_⟩
   · rw [FvPHd.wordN_shift (d := d) (a := ptrAt d (fa m 6384) + BitVec.ofNat 64 (32 * g)) fun t ht => by
       rw [← add_ofNat_add, ← add_ofNat_add]; exact hcopy _ (by omega)]
     exact hh.pc g hg
@@ -119,6 +119,12 @@ theorem hs_moveG {d d' : DataMem} {F : List (BitVec 64 × Nat)} {hs : List (Nat 
           unfold vv eAt; rw [← add_ofNat_add]]
         exact this)
     exact ⟨vA, vL.trans iL⟩
+  · refine hdec_same hh.dec hh.good (fun g hg => (hh.inner g hg).2) (fun g hg => ?_)
+      fun b hb => ⟨hsb b (inR b hb), hlv b (inR b hb)⟩
+    unfold ptrOf vv eAt
+    refine PushKit.word_shift fun i hi => ?_
+    simp only [← add_ofNat_add]
+    exact hcopy _ (by omega)
 
 end
 

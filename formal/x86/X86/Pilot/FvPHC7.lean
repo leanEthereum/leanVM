@@ -42,7 +42,7 @@ section
 variable [XHost] [AllocModel] (k K : Nat) (m : MachineData)
 
 /-- **At 296**: the record stored in the pending block at R14 (its tag, its owned vector the pending one), the
-groups' vector with room for a group more; RBP the groups' count, R15 its element offset. -/
+groups' vector with room for a group more; RBP the groups' count, R15 its element offset; the record decodes. -/
 structure A296 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs : List (Nat × List HintV))
     (rest : List UInt8) (pc : Nat) (h : HintV) (rest2 : List UInt8) (st : MachineState) : Prop where
   pc' : st.pc = Host.addrOf (k + 296)
@@ -61,6 +61,7 @@ structure A296 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs :
     Drop4.rblk st.data.dmem (reg st.data .r14) = vb st.data.dmem cap ptr
   rbp : reg st.data .rbp = BitVec.ofNat 64 hs.length
   r15 : reg st.data .r15 = BitVec.ofNat 64 (32 * hs.length)
+  dec : RDec st.data.dmem (reg st.data .r14) h
 
 end
 
