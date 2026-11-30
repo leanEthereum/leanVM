@@ -141,7 +141,7 @@ coordinates of `zeta` at least; nothing held and at most four scalars pending; t
 transcript's bytes and the prover state's 280 bytes data memory, apart from the stack and the registry, its vectors
 well formed, their blocks apart from the other ranges; the read-only ranges data memory, apart from the writable
 ones; those pairwise apart; `eq_table`'s reduction tables and task label; `zeta` apart from the stack and the
-registry. -/
+registry; `field::mul`'s table aligned. -/
 structure Pre (K Kc D : Nat) (m : MachineData) : Prop where
   stk : Stk K m
   al : (rspOf m).toNat % 16 = 8
@@ -172,6 +172,8 @@ structure Pre (K Kc D : Nat) (m : MachineData) : Prop where
   zS : Apart (zP m) (16 * zN m) (W K m) (stack + K + 8) ∧ Apart (zP m) (16 * zN m) base size
   /-- `eq_table`'s task label below `2 ^ 32` (`movl`). -/
   z32 : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32
+  /-- `field::mul`'s table 16-byte aligned. -/
+  tAl : FieldMul.tableAddr.toNat % 16 = 0
 
 /-- **The postcondition**: the transcript after the call is a run of the model from the one before, its result the
 claims at the slot; the prover state's vectors well formed; every byte outside `Wr` as it was; the callee-saved

@@ -32,14 +32,14 @@ theorem heap_perm {d : DataMem} {l l' : List (BitVec 64 × Nat)} (h : Heap K m d
   ⟨(hp.append_right (wrL K m)).pairwise h.sep fun hab ha hb => (hab hb ha).symm,
     fun r hr => h.new r (hp.mem_iff.mpr hr), fun r hr => h.map r (hp.mem_iff.mpr hr),
     fun r hr => h.live r (hp.mem_iff.mpr hr), fun r hr => h.ps r (hp.mem_iff.mpr hr),
-    fun r hr => h.pc r (hp.mem_iff.mpr hr)⟩
+    fun r hr => h.pc r (hp.mem_iff.mpr hr), fun r hr => h.rg r (hp.mem_iff.mpr hr)⟩
 
 omit [XHost] in
 /-- **An empty block added to the owned ones.** -/
 theorem heap_cons0 {d : DataMem} {bs : List (BitVec 64 × Nat)} (h : Heap K m d bs) (p : BitVec 64) :
     Heap K m d ((p, 0) :: bs) := by
   refine ⟨List.Pairwise.cons (fun _ _ h0 => absurd rfl h0) h.sep, fun r hr i hi => ?_, fun r hr => ?_,
-    fun r hr hn => ?_, fun r hr q hq => ?_, fun r hr q hq => ?_⟩
+    fun r hr hn => ?_, fun r hr q hq => ?_, fun r hr q hq => ?_, fun r hr hn => ?_⟩
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact absurd hi (Nat.not_lt_zero _)
     · exact h.new r hr i hi
@@ -55,6 +55,9 @@ theorem heap_cons0 {d : DataMem} {bs : List (BitVec 64 × Nat)} (h : Heap K m d 
   · rcases List.mem_cons.mp hr with rfl | hr
     · intro hin; unfold InRange at hin; omega
     · exact h.pc r hr q hq
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact absurd rfl hn
+    · exact h.rg r hr hn
 
 /-- **An owned block, through a call** (`CallX`). -/
 theorem keepB_call (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs)

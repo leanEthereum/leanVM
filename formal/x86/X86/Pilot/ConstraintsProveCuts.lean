@@ -108,7 +108,7 @@ structure Calls (Kc D : Nat) : Prop where
   smp : Spec (Labels.label smpL) Sample.Pre Sample.Post
   pe : Spec (Labels.label peL) PolyEval.Pre PolyEvalFrame.PostS
   fs : Spec (Labels.label X86.Code.F.New_call_12.sym) FoldStateTask.Pre FoldStateTask.Post
-  eqs : Spec (Labels.label eqsL) (EqSums.Pre Kc) (EqSums.Post Kc)
+  eqs : Spec (Labels.label eqsL) (ConstraintsProveCallees.EqSums.Pre Kc) (ConstraintsProveCallees.EqSums.Post Kc)
   ads : Spec (Labels.label asL) AddScalars.Pre AddScalars.Post
   se : Spec (Labels.label seL) SpecExtend2.Pre SpecExtend2.Post
 
@@ -161,6 +161,8 @@ structure Heap (K : Nat) (m : MachineData) (d : DataMem) (bs : List (BitVec 64 �
   ps : ∀ r ∈ bs, ∀ q, PsBytes d (psP m) q → ¬InRange r.1 r.2 q
   /-- So do its vectors' blocks. -/
   pc : ∀ r ∈ bs, ∀ q, PsCap d (psP m) q → ¬InRange r.1 r.2 q
+  /-- The nonempty ones miss the registry, even when it is empty. -/
+  rg : ∀ r ∈ bs, r.2 ≠ 0 → Apart r.1 r.2 base size
 
 /-! ## Values in the frame -/
 
@@ -404,6 +406,15 @@ def trips (d : DataMem) (buf : BitVec 64) (b : Nat) : V × V × V :=
   (List.range b).foldl (fun a i => (a.1 ^^^ word128 d (at' buf (48 * i)), a.2.1 ^^^ word128 d (at' buf (48 * i + 16)),
     a.2.2 ^^^ word128 d (at' buf (48 * i + 32)))) (0, 0, 0)
 
+/-- The words table `t`'s accumulation reads: the next table's address, the vectors, `zeta_m`, the form's constant,
+`zeta_m`'s limbs or'ed (zero iff `zeta_m = 0`). -/
+def wsM (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (t : Nat) : List (Nat × BitVec 64) :=
+  [(656, tabA tp (t + 1)), (288, BitVec.ofNat 64 (vecsOf (mOf m j))),
+    (144, FieldPowers.lo ((zetaOf m).getD (mOf m j) 0)), (136, FieldPowers.hi ((zetaOf m).getD (mOf m j) 0)),
+    (112, FieldPowers.lo (s.tabs.getD t tab0).air.form.constant),
+    (104, FieldPowers.hi (s.tabs.getD t tab0).air.form.constant),
+    (648, FieldPowers.lo ((zetaOf m).getD (mOf m j) 0) ||| FieldPowers.hi ((zetaOf m).getD (mOf m j) 0))]
+
 /-- **Table `t`'s tasks' sums, combined up to block `b`** (366, a draft): the buffer at `buf` (its `blocksOf m`
 triples, which XOR to `sumsOf`), also in RDI, the cursor in RCX, its end in RAX, the six partial sums in R14, RBX,
 R15, R13, RSI, RDX, frame 368 in R8; the table at R12, joined. -/
@@ -431,6 +442,9 @@ structure C366 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS)
     (fun i => if i ≤ t then mOf m j else nOf m - j) (fun _ => 2 ^ (nOf m - j)) s.eqr s.chi
   bufH : Heap K m st.data.dmem ((buf, 48 * blocksOf (mOf m j)) :: blks m st.data.dmem tp)
   cont : Cont (whole m) (s0 m) (restR (zetaOf m) (nOf m - j) s) (psAt m st.data.dmem)
+  wm : WordsAt st.data.dmem (G m) (wsM m tp j s t)
+  /-- Frame 80 holds the table's word 0 before its message: `-1` iff it had no state. -/
+  first : word st.data.dmem (fa m 80) = BitVec.allOnes 64 ↔ (s.tabs.getD t tab0).state = none
 
 /-- **Table `t`'s sums combined** (406, a draft): the three sums in R14, RBX, R15, R13, RSI, RDX; the buffer (to free
 when its word at 56 is nonzero) in RDI; the table at R12, joined. -/
@@ -453,6 +467,8 @@ structure C406 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS)
   rd : InRounds K m tp st.data.dmem (tabsMsg m j s t)
     (fun i => if i ≤ t then mOf m j else nOf m - j) (fun _ => 2 ^ (nOf m - j)) s.eqr s.chi
   cont : Cont (whole m) (s0 m) (restR (zetaOf m) (nOf m - j) s) (psAt m st.data.dmem)
+  wm : WordsAt st.data.dmem (G m) (wsM m tp j s t)
+  first : word st.data.dmem (fa m 80) = BitVec.allOnes 64 ↔ (s.tabs.getD t tab0).state = none
 
 /-- What the end of a round's messages keeps: the words, the tables messaged. -/
 def EndMsgs (K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (d : DataMem) (eqr : List V) : Prop :=
@@ -533,7 +549,8 @@ structure C766 (k K : Nat) (m : MachineData) (tp : BitVec 64) (s : RS) (t : Nat)
   cont : Cont (whole m) (s0 m) (restE s.chi (s.tabs.drop t) acc) (psAt m st.data.dmem)
 
 /-- **The states freed up to table `t`** (819): the offset `72 t` in R14, `72 nA` in RBX, the tables in R13, the airs'
-count in R15; the result at the slot, the run done. -/
+count in R15; the result at the slot, the run done; the owned blocks the tables, the result's two vectors' and the
+states' from table `t`. -/
 structure C819 (k K : Nat) (m : MachineData) (tp : BitVec 64) (t : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 819)
   bd : Body K m st
@@ -544,7 +561,8 @@ structure C819 (k K : Nat) (m : MachineData) (tp : BitVec 64) (t : Nat) (st : Ma
   r15 : reg st.data .r15 = BitVec.ofNat 64 (nA m)
   out : ∃ chi evals, Runs (whole m) (s0 m) (chi, evals) (psAt m st.data.dmem) ∧
     OutAt m st.data.dmem (outP m) chi evals
-  hp : Heap K m st.data.dmem ((tp, 72 * nA m) :: stBlksIn st.data.dmem tp t (nA m))
+  hp : Heap K m st.data.dmem ((tp, 72 * nA m) :: blkR st.data.dmem (outP m) 16 ::
+    blkR st.data.dmem (at' (outP m) 24) 16 :: stBlksIn st.data.dmem tp t (nA m))
 
 /-- The contract's goal. -/
 def Done (K : Nat) (m : MachineData) (st : MachineState) : Prop :=

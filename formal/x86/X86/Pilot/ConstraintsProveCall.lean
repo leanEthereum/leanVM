@@ -170,7 +170,7 @@ theorem heap_call {st : MachineState} (hB : Body K m st) {bs : List (BitVec 64 �
   have hps := ps_call hB hf hX
   refine ⟨hH.sep, hH.new, fun r hr => ⟨(hH.map r hr).1.of_kept hk, (hH.map r hr).2⟩, fun r hr hn => ?_,
     fun r hr q hq => hH.ps r hr q ((psBytes_congr hps q).mp hq),
-    fun r hr q hq => hH.pc r hr q ((psCap_congr hps q).mp hq)⟩
+    fun r hr q hq => hH.pc r hr q ((psCap_congr hps q).mp hq), hH.rg⟩
   have hd := (hH.map r hr).1 0 (Nat.pos_of_ne_zero hn)
   rw [add_ofNat_zero] at hd
   exact (hlv _ hd).trans (hH.live r hr hn)
@@ -214,7 +214,7 @@ theorem heap_add (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {b
     rw [fresh_none hF hin] at hq
     exact absurd hq (by simp)
   refine ⟨List.Pairwise.cons (fun r hr hn0 hr0 => ?_) hH.sep, fun r hr => ?_, fun r hr => ?_, fun r hr hn0 => ?_,
-    fun r hr q hq => ?_, fun r hr q hq => ?_⟩
+    fun r hr q hq => ?_, fun r hr q hq => ?_, fun r hr hn0 => ?_⟩
   · rcases List.mem_append.mp hr with hr | hr
     · exact apart_new hnb hF.1 (hH0.map r hr).1 hn0 hr0
     · simp only [wrL, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -243,6 +243,9 @@ theorem heap_add (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {b
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact hout q (psCap_data hB ((psCap_congr hps q).mp hq))
     · exact hH.pc r hr q hq
+  · rcases List.mem_cons.mp hr with rfl | hr
+    · exact hF.2.2.2
+    · exact hH.rg r hr hn0
 
 end
 

@@ -139,7 +139,8 @@ theorem combineOk {k : Nat} : CombineOk k K Kc D := by
         (fun _ => 2 ^ (nOf m - j)) s.eqr s.chi ∧
       Heap K m d1.dmem ((buf, 48 * blocksOf (mOf m j)) :: blks m d1.dmem tp) ∧
       (∀ c, c ≤ blocksOf (mOf m j) → trips d1.dmem buf c = trips st.data.dmem buf c) ∧
-      psAt m d1.dmem = psAt m st.data.dmem := by
+      psAt m d1.dmem = psAt m st.data.dmem ∧ WordsAt d1.dmem (G m) (wsM m tp j s t) ∧
+      (word d1.dmem (fa m 80) = BitVec.allOnes 64 ↔ (s.tabs.getD t tab0).state = none) := by
     intro d1 hm1
     have hf1 : SameOutside st.data.dmem d1.dmem (Xof m limC) := frR hm1 hwf ww hr0 (by decide)
     have hX : ∀ q, Xof m limC q → Lo K m q ∧ ¬InP m q := fun q hq => lo_avoid hpre limC_avoid hq
@@ -154,8 +155,12 @@ theorem combineOk {k : Nat} : CombineOk k K Kc D := by
     refine ⟨fun pc => body_lo hpre hB hf1 hL hk1 hm1.df hsp1 ((hkp .rbp (by simp) d1 hm1).trans hB.rbp),
       wordsAt_miss hpre h.ws hf1 (os := [160, 624, 24, 64, 88, 120, 192, 272, 632, 664, 672, 680, 16, 736, 296, 304,
         40, 32, 96, 128]) rfl (by decide), hrd, hH1,
-      trips_keep hmB.2 (blk_keep hpre hH hf1 hL hbm), ?_⟩
-    exact StackOpenPs.psOf_congr fun q hq => hf1 q fun hx => hB.psSt q hq (hL q hx)
+      trips_keep hmB.2 (blk_keep hpre hH hf1 hL hbm), StackOpenPs.psOf_congr fun q hq => hf1 q fun hx =>
+        hB.psSt q hq (hL q hx), wordsAt_miss hpre h.wm hf1 (os := [656, 288, 144, 136, 112, 104, 648]) rfl
+        (by decide), ?_⟩
+    rw [show word d1.dmem (fa m 80) = word st.data.dmem (fa m 80) from
+      word_congr fun _ hi => hf1 _ (miss_word hpre (o := 80) (by decide) (by decide) hi)]
+    exact h.first
   have hrcx : BinOp.apply .add .W64 (BitVec.ofNat 64 48) (reg st.data .rcx) = at' buf (48 * (b + 1)) := by
     rw [h.rcx, addB, at', at', BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact congrArg (buf + BitVec.ofNat 64 ·) (by omega)
@@ -190,7 +195,7 @@ theorem combineOk {k : Nat} : CombineOk k K Kc D := by
   refine walk_then hp w366 hwf (by walk_ret) h.pc hm ⟨fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_,
     fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_, trivial⟩
   · simp only [Stop.Ok] at hpc1
-    obtain ⟨b1, ws1, rd1, hH1, htr, hps⟩ := common d1 hm1
+    obtain ⟨b1, ws1, rd1, hH1, htr, hps, wm1, fi1⟩ := common d1 hm1
     have hc : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 48) (reg st.data .rcx))
         (reg st.data .rax))) = true := hc1.1
     rw [hrcx, hcmp] at hc
@@ -198,11 +203,12 @@ theorem combineOk {k : Nat} : CombineOk k K Kc D := by
     refine .done _ (.inl ⟨hpc1, b1 pc1, h.lt, h.tl, h2, h.joins, (hm1.regs .rcx _ rcxf).trans hrcx,
       (hkp .rax (by simp) d1 hm1).trans h.rax, (hkp .rdi (by simp) d1 hm1).trans h.rdi,
       (hm1.regs .r8 _ _r8f).trans ((eval_ptr hr0 400).trans (r0_add m 368)),
-      (hkp .r12 (by simp) d1 hm1).trans h.r12, hacc1 d1 hm1 htr, ?_, ws1, rd1, hH1, by rw [hps]; exact h.cont⟩)
+      (hkp .r12 (by simp) d1 hm1).trans h.r12, hacc1 d1 hm1 htr, ?_, ws1, rd1, hH1, by rw [hps]; exact h.cont,
+      wm1, fi1⟩)
     rw [htr _ (Nat.le_refl _)]
     exact h.sums
   · simp only [Stop.Ok] at hpc1
-    obtain ⟨b1, ws1, rd1, hH1, htr, hps⟩ := common d1 hm1
+    obtain ⟨b1, ws1, rd1, hH1, htr, hps, wm1, fi1⟩ := common d1 hm1
     have hc : (!(CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 48) (reg st.data .rcx))
         (reg st.data .rax))) = false := hc1.1
     rw [hrcx, hcmp] at hc
@@ -211,7 +217,7 @@ theorem combineOk {k : Nat} : CombineOk k K Kc D := by
     rw [htr _ (by omega), h2, h.sums] at hac
     have hdi : reg d1 .rdi = buf := (hkp .rdi (by simp) d1 hm1).trans h.rdi
     refine .done _ (.inr ⟨hpc1, b1 pc1, h.lt, h.tl, h.joins, (hkp .r12 (by simp) d1 hm1).trans h.r12, hac, ws1,
-      fun _ => by rw [hdi]; exact hH1, rd1, by rw [hps]; exact h.cont⟩)
+      fun _ => by rw [hdi]; exact hH1, rd1, by rw [hps]; exact h.cont, wm1, fi1⟩)
 
 end
 

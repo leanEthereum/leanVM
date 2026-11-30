@@ -37,13 +37,14 @@ variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
 /-- A dangling empty block. -/
 theorem heap_zero (hpre : Pre K Kc D m) (d : DataMem) (p : BitVec 64) : Heap K m d [(p, 0)] := by
   refine ⟨List.Pairwise.cons (fun _ _ h => absurd rfl h) hpre.wSep, fun r hr i hi => ?_, fun r hr => ?_,
-    fun r hr h => ?_, fun r hr q _ hq => ?_, fun r hr q _ hq => ?_⟩
+    fun r hr h => ?_, fun r hr q _ hq => ?_, fun r hr q _ hq => ?_, fun r hr h => ?_⟩
   · rw [List.mem_singleton] at hr; subst hr; exact absurd hi (Nat.not_lt_zero _)
   · rw [List.mem_singleton] at hr; subst hr
     exact ⟨fun i hi => absurd hi (Nat.not_lt_zero _), by unfold NoWrap; have := p.isLt; omega⟩
   · rw [List.mem_singleton] at hr; subst hr; exact absurd rfl h
   · rw [List.mem_singleton] at hr; subst hr; unfold InRange at hq; omega
   · rw [List.mem_singleton] at hr; subst hr; unfold InRange at hq; omega
+  · rw [List.mem_singleton] at hr; subst hr; exact absurd rfl h
 
 /-- **A leaf of `w10` or `w10z`**: the arguments stored at 168, 280, 312, 616; nothing else written. -/
 theorem after10 (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {R : List (BitVec 64 × Nat)}

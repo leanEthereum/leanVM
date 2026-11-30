@@ -53,7 +53,7 @@ variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
 theorem heap_nil (hpre : Pre K Kc D m) (d : DataMem) : Heap K m d [] :=
   ⟨by rw [List.nil_append]; exact hpre.wSep, fun _ h => absurd h List.not_mem_nil,
     fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil,
-    fun _ h => absurd h List.not_mem_nil⟩
+    fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩
 
 /-- **What every cut keeps, from the entry through writes among the saves.** -/
 theorem body_stk (hpre : Pre K Kc D m) {d' : MachineData} {pc : Int64} {X : BitVec 64 → Prop}

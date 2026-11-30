@@ -164,7 +164,8 @@ theorem heap_free {st : MachineState} (hB : Body K m st) {r : BitVec 64 × Nat} 
     omega
   refine ⟨(List.pairwise_cons.mp hH.sep).2, fun r' hr' => hH.new r' (List.mem_cons_of_mem _ hr'), fun r' hr' => ?_,
     fun r' hr' hn => ?_, fun r' hr' q hq => hH.ps r' (List.mem_cons_of_mem _ hr') q ((psBytes_congr hps q).mp hq),
-    fun r' hr' q hq => hH.pc r' (List.mem_cons_of_mem _ hr') q ((psCap_congr hps q).mp hq)⟩
+    fun r' hr' q hq => hH.pc r' (List.mem_cons_of_mem _ hr') q ((psCap_congr hps q).mp hq),
+    fun r' hr' => hH.rg r' (List.mem_cons_of_mem _ hr')⟩
   · obtain ⟨hm, hnw⟩ := hH.map r' (List.mem_cons_of_mem _ hr')
     refine ⟨fun i hi => hk _ (hmiss r' hr' _ ?_) (hm i hi), hnw⟩
     unfold NoWrap at hnw

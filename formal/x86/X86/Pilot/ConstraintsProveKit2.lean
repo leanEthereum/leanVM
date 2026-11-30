@@ -198,7 +198,7 @@ theorem heap_blk {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m 
   have hps : ∀ q, PsBytes d (psP m) q → d'.get? q = d.get? q := fun q hq => hf q fun hx => hH.ps r hr q hq (hX q hx)
   exact ⟨hH.sep, hH.new, fun r hr => ⟨(hH.map r hr).1.of_kept hk, (hH.map r hr).2⟩,
     fun r hr hn => (hlv _).trans (hH.live r hr hn), fun r' hr' q hq => hH.ps r' hr' q ((psBytes_congr hps q).mp hq),
-    fun r' hr' q hq => hH.pc r' hr' q ((psCap_congr hps q).mp hq)⟩
+    fun r' hr' q hq => hH.pc r' hr' q ((psCap_congr hps q).mp hq), hH.rg⟩
 
 end
 

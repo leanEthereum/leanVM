@@ -195,7 +195,7 @@ theorem heap_lo (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 × 
   have hps : ∀ q, PsBytes d (psP m) q → d'.get? q = d.get? q := fun q hq => hf q fun hx => hp q hq (hX q hx)
   exact ⟨hH.sep, hH.new, fun r hr => ⟨(hH.map r hr).1.of_kept hk, (hH.map r hr).2⟩,
     fun r hr hn => (hlv _).trans (hH.live r hr hn), fun r hr q hq => hH.ps r hr q ((psBytes_congr hps q).mp hq),
-    fun r hr q hq => hH.pc r hr q ((psCap_congr hps q).mp hq)⟩
+    fun r hr q hq => hH.pc r hr q ((psCap_congr hps q).mp hq), hH.rg⟩
 
 /-- **A read-only byte keeps the entry's value** at a cut. -/
 theorem ro_keep (hpre : Pre K Kc D m) {d : DataMem} (hfr : SameOutside m.dmem d (Wr K m)) {r : BitVec 64 × Nat}
