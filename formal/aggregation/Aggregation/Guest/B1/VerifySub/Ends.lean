@@ -8,7 +8,7 @@
 module
 
 public import Aggregation.Guest.B1.VerifySub.AcceptRun
-public import Snark.Verifier.WhirTarget
+public import Pcs.Verifier.WhirTarget
 
 /-!
 # Runs ending with no ground challenge

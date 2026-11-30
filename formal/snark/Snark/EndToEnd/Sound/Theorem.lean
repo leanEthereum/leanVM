@@ -9,11 +9,13 @@ public import Snark.EndToEnd.Front.PubPhase
 public import Snark.EndToEnd.Complete.Public
 import Snark.Verifier.Claims
 import Snark.EndToEnd.Sound.Runs
-import Snark.Pcs.Whir.Params.Opening
+import Pcs.Whir.Params.Opening
 public import Snark.EndToEnd.Front.LayoutSizes
-import Snark.Pcs.Whir.Complete.Opening
+import Pcs.Whir.Complete.Opening
 public import Snark.Verifier.Cost
 public import Snark.FiatShamir.WithHash
+import Snark.Extraction.Defs
+import Snark.FiatShamir.Compile.Prover
 
 -- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
 section

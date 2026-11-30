@@ -1,7 +1,7 @@
 module
 
-public import Isa.Parameters.Field
-meta import Isa.Parameters.Field
+public import Common.FieldBits
+meta import Common.FieldBits
 meta import CompPoly.Fields.Binary.BF64
 public import Isa.Parameters.Generator
 meta import Isa.Parameters.Generator

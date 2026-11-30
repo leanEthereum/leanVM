@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.Bridges.ToCompPoly.Multilinear
+public import Pcs.Bridges.ToCompPoly.Multilinear
 import Mathlib.Tactic.LinearCombination
 
 /-!

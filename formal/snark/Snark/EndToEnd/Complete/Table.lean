@@ -14,8 +14,8 @@ public import Snark.EndToEnd.Complete.Facts
 import Snark.EndToEnd.Complete.Flushes
 import Snark.Verifier
 import Snark.EndToEnd.Front.LayoutArith
-import Snark.ToMathlib.List
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.List
+import Pcs.ToMathlib.Finset
 
 /-!
 # The table phase

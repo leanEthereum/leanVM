@@ -1,8 +1,8 @@
 module
 
-public import Snark.Statement.Verifier.Multilinear
+public import Pcs.Statement.Multilinear
 public import Isa.Statement.LeanIsa
-public import Snark.Statement.LeanVmVerifier
+public import Pcs.Statement.Whir
 
 /-!
 # The verifier's layout (`multilinear.rs`, `layout.rs`, `bus.rs`)
@@ -508,10 +508,6 @@ structure ColumnClaim where
   /-- The claimed value. -/
   value : E
   deriving Inhabited
-
-/-- A claim on the stack: the weight it puts on the stack, and the value it claims for it
-(`StackClaim`, `lib.rs`). -/
-abbrev StackClaim : Type := (List E → E) × E
 
 /-! ### `build_layout` (`layout.rs`) -/
 

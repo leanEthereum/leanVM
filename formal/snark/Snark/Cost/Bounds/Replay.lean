@@ -2,18 +2,18 @@ module
 
 public import Snark.Cost.Bounds.ListLib
 public import Snark.Cost.Extractor.Replay
-import all Snark.Statement.LeanVmVerifier
+import all Pcs.Statement.Parameters
 import all Common.Statement.Verifier.Transcript
-import all Snark.Statement.Verifier.Multilinear
+import all Pcs.Statement.Multilinear
 import all Snark.Statement.Verifier.Layout
 import all Snark.Statement.Verifier.Bus
-import all Snark.Statement.Verifier.Whir
+import all Pcs.Statement.Whir
 import all Snark.Statement.Verifier.Keccak
-import all Snark.Statement.Verifier.RingSwitch
+import all Pcs.Statement.RingSwitch
 import all Snark.Statement.Verifier.Lib
 import all Common.Statement.Field
 import all Snark.Extraction.Fast.AfterRoot
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # Bounds: the layout the verifier's replay builds

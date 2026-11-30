@@ -8,7 +8,7 @@ import all Common.Statement.Field
 import all Common.Statement.Verifier.Transcript
 import Snark.Extraction.AS.TraceShape
 public meta import Lean.Elab.Tactic
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # Bounds: the agreement-set extractor's replay

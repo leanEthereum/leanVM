@@ -12,7 +12,7 @@ public import Snark.Piop.Arithmetization.Statement
 public import Snark.Piop.LeanIsa.Opcode
 public import Snark.Piop.Bus
 public import Snark.Piop.FixedColumns
-public import Snark.Pcs.Stack
+public import Pcs.Stack
 public import Snark.Statement.Verifier.Lib
 
 /-!

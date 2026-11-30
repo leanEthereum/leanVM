@@ -8,7 +8,7 @@
 module
 
 public import Aggregation.Guest.B1.Da.VectorDefs
-public import Isa.Parameters.Field
+public import Common.FieldBits
 public import Aggregation.Guest.Value.Tower
 
 /-!

@@ -6,7 +6,9 @@
 
 module
 
-public import Snark.FiatShamir.Compile.Prog
+public import Pcs.FiatShamir.Compile.Prog
+public import Snark.Statement.Verifier.Lib
+public import Snark.Piop.Field
 
 /-!
 # A Keccak layer's pack rounds

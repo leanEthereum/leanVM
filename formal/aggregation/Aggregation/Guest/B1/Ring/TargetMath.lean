@@ -7,7 +7,8 @@
 
 module
 
-public import Snark.Pcs.RingVerifier
+public import Pcs.RingVerifier
+public import Snark.Statement.Verifier.Lib
 
 /-!
 # `ring_switch_target`'s algebra

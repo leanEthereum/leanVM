@@ -11,8 +11,8 @@ module
 public import Snark.EndToEnd.Complete.BusFramework
 public import Snark.EndToEnd.Complete.Flushes
 public import Snark.EndToEnd.Complete.BusSide
-import Snark.ToMathlib.List
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.List
+import Pcs.ToMathlib.Finset
 
 /-!
 # The table blocks

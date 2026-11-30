@@ -3,7 +3,7 @@ module
 public import Snark.Cost.Bounds.Leaves
 public import Snark.Cost.Bounds.Layout
 public import Snark.Cost.AS.Top
-import all Snark.Pcs.Whir.Sound.NewtonK
+import all Pcs.Whir.Sound.NewtonK
 
 /-!
 # Bounds: one-error Newton decoding

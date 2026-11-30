@@ -10,7 +10,8 @@ module
 public import Aggregation.Guest.B1.KeccakGkr.VkSpec
 public import Aggregation.Guest.B1.KeccakGkr.KFormMath
 public import Aggregation.Guest.B1.KeccakGkr.FormT
-public import Snark.Pcs.Whir.Complete.Tables
+public import Pcs.Whir.Complete.Tables
+public import Snark.EndToEnd.Claims
 
 namespace LeanVM.Guest.B1.VerifySub
 

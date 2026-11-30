@@ -12,7 +12,7 @@ module
 public import Aggregation.Guest.B1.Da.VerifyMath
 public import Aggregation.Guest.B1.Da.PaddingComplete
 public import Snark.FiatShamir.KeccakHash
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # A witness, cell by cell

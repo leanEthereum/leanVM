@@ -10,9 +10,10 @@ module
 
 public import Snark.EndToEnd.Complete.Sumcheck
 import Snark.Verifier
-public import Snark.Pcs.Whir.Complete.Tables
-import Snark.ToMathlib.Finset
-import Snark.ToMathlib.List
+public import Pcs.Whir.Complete.Tables
+import Pcs.ToMathlib.Finset
+import Pcs.ToMathlib.List
+public import Snark.EndToEnd.Claims
 
 /-!
 # Completeness of the batched GKR

@@ -12,9 +12,9 @@ import Snark.EndToEnd.Complete.BusSide
 import Snark.EndToEnd.Front.LayoutInstance
 public import Snark.Piop.LeanIsa.Bus
 public import Snark.EndToEnd.Complete.Claims
-public import Snark.Pcs.Whir.Complete.Tables
+public import Pcs.Whir.Complete.Tables
 public import Snark.EndToEnd.Front.LayoutArith
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # The framework blocks

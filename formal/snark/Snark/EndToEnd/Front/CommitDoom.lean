@@ -8,8 +8,8 @@
 
 module
 
-public import Snark.FiatShamir.Compile.SpecRules.Leaves
-public import Snark.Pcs.Whir.NovelBasis
+public import Pcs.FiatShamir.Compile.SpecRules.Leaves
+public import Pcs.Whir.NovelBasis
 public import Snark.Piop.Field
 public import Snark.EndToEnd.Front.LayoutInstance
 public import Snark.EndToEnd.Front.OodBind

@@ -13,7 +13,7 @@ public import Snark.EndToEnd.Front.BusSpec
 public import Snark.Bridges.ToArkLib.GrandProductSecurity
 import Snark.EndToEnd.Front.LayoutArith
 import Snark.Verifier
-import Snark.FiatShamir.Compile.SpecRules.Grind
+import Pcs.FiatShamir.Compile.SpecRules.Grind
 
 /-!
 # The grand-product walk on doom

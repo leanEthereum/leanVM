@@ -9,7 +9,8 @@ module
 
 public import Aggregation.Guest.B1.Opening.NovelSum
 public import Aggregation.Guest.B1.Opening.Residual
-public import Snark.Pcs.Whir.Sound.Novel
+public import Pcs.Whir.Sound.Novel
+public import Snark.EndToEnd.Claims
 
 /-!
 # `novel_eval` against the verifier's `novelEval`

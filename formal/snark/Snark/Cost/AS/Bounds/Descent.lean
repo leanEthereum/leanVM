@@ -1,8 +1,8 @@
 module
 
 public import Snark.Cost.AS.Bounds.Newton
-import all Snark.Pcs.Whir.Sound.DescentC
-import all Snark.Pcs.Whir.Sound.DescentT
+import all Pcs.Whir.Sound.DescentC
+import all Pcs.Whir.Sound.DescentT
 
 /-!
 # Bounds: the descent's folds, agreement sets and one-error decoding over arrays

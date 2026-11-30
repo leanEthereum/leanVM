@@ -10,7 +10,7 @@ module
 public import Aggregation.Guest.B1.Common.Atoms
 public import Aggregation.Guest.B1.Common.Basic
 import Aggregation.Guest.StmtsAppend
-public import Snark.Verifier.EqKernel
+public import Pcs.Verifier.EqKernel
 
 /-!
 # `eqtree` (TRIAGE #23)

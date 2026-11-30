@@ -2,7 +2,7 @@ module
 
 public import Isa.Execute.Hint
 public import Isa.Semantics.KeccakCells
-public import Isa.Parameters.Field
+public import Common.FieldBits
 
 /-!
 # The executor's instructions are steps

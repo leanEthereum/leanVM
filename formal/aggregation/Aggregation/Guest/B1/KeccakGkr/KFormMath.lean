@@ -8,7 +8,7 @@
 module
 
 public import Aggregation.Guest.B1.KeccakGkr.Algebra
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # `keccak_form` as math

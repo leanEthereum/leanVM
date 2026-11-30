@@ -7,8 +7,9 @@
 
 module
 
-public import Snark.FiatShamir.Compile.Prog
+public import Pcs.FiatShamir.Compile.Prog
 public import Snark.Verifier.Phases
+public import Snark.Piop.Field
 
 /-!
 # The claim-list form of `verify_execution`

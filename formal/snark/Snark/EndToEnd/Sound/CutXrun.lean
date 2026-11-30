@@ -1,7 +1,7 @@
 module
 
 public import Snark.EndToEnd.Sound.Assemble
-public import Snark.Pcs.Whir.Sound.Cut
+public import Pcs.Whir.Sound.Cut
 public import Snark.EndToEnd.Sound.Extractor
 public import Snark.FiatShamir.Compile.Rom.Replay
 public import Snark.Verifier.Deferred

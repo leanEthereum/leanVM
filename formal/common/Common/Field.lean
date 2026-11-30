@@ -29,7 +29,7 @@ E = K[y]/(y^2 + x·y + 1),  |E| = 2^128       eParams_poly, ePoly_irreducible (S
 (`crates/primitives/src/field/gf2_64.rs`, `F64`); `E` is a `Vector K 2` whose limb `i` is
 the coefficient of `y^i` (`crates/primitives/src/field/gf2_64x2.rs`, `F128`). The definitions are
 in `Common.Statement.Field`; this module proves lemmas about them (the words of `K` as bits are
-`Isa.Parameters.Field`'s). The limb arithmetic under "Load-bearing lemmas" (`add_limbs`,
+`Common.FieldBits`'s). The limb arithmetic under "Load-bearing lemmas" (`add_limbs`,
 `mul_limbs`) is what the opcode tables and the cost machine's compiled field code read their
 result coordinates with: a sum is bitwise `XOR` limb by limb, a product is the four limb products
 folded by `y^2 = x·y + 1`.
@@ -201,3 +201,15 @@ theorem mul_limbs (a0 a1 b0 b1 : K) :
 
 end
 end LeanVM.Parameters
+
+namespace LeanVM.Protocol
+
+open LeanVM.Parameters
+
+/-- `|E| = 2^128`: the size of the challenge space in every error bound. -/
+public theorem card_E : Fintype.card E = 2 ^ 128 := by
+  rw [← Nat.card_eq_fintype_card, CompPoly.Extension.Ext.nat_card_ext]
+  show (2 ^ 64) ^ 2 = 2 ^ 128
+  norm_num
+
+end LeanVM.Protocol

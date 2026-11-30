@@ -2,7 +2,7 @@ module
 
 public import Snark.Statement.Prover.Run
 public import Snark.Statement.Prover.Columns
-public import Snark.Statement.Prover.Ntt
+public import Pcs.Statement.Prover.Ntt
 public import Snark.Statement.Prover.Bus
 public import Snark.Statement.Prover.Table
 public import Snark.Statement.Prover.Keccak

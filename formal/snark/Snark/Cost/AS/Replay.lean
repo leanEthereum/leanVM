@@ -7,14 +7,14 @@ import all Snark.EndToEnd.Sound.SkelDecode
 import all Common.Statement.Field
 import all Common.Statement.Keccak
 import all Snark.FiatShamir.RunWithHash
-import all Snark.Statement.LeanVmVerifier
+import all Pcs.Statement.Parameters
 import all Common.Statement.Verifier.Transcript
-import all Snark.Statement.Verifier.Multilinear
+import all Pcs.Statement.Multilinear
 import all Snark.Statement.Verifier.Layout
 import all Snark.Statement.Verifier.Bus
-import all Snark.Statement.Verifier.Whir
+import all Pcs.Statement.Whir
 import all Snark.Statement.Verifier.Keccak
-import all Snark.Statement.Verifier.RingSwitch
+import all Pcs.Statement.RingSwitch
 import all Snark.Statement.Verifier.Lib
 
 /-!

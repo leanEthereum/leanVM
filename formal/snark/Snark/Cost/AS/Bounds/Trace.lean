@@ -2,9 +2,9 @@ module
 
 public import Snark.Cost.AS.Bounds.StepUp
 public import Snark.Cost.AS.Bounds.Descent
-import all Snark.Pcs.Whir.Sound.DescentC
-import all Snark.Pcs.Whir.Params.Deployed
-import all Snark.Pcs.Proximity.AffineCombinerDeployedTable
+import all Pcs.Whir.Sound.DescentC
+import all Pcs.Whir.Params.Deployed
+import all Pcs.Proximity.AffineCombinerDeployedTable
 
 /-!
 # Bounds: the descent across levels

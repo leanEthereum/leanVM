@@ -16,7 +16,7 @@ public import Snark.Piop.Arithmetization.Channels
 
 Nothing here is transcribed. What the tables share beyond this file lives where it belongs: the limb
 arithmetic (`add_limbs`, `mul_limbs`, `ofK_eq_ofLimbs`, `isInK_ofLimbs`, `ofLimbs_of_isInK`,
-`ofLimbs_eq_zero_iff`) is `Isa.Parameters.Field`'s, and reading a
+`ofLimbs_eq_zero_iff`) is `Common.FieldBits`'s, and reading a
 word of the image back as a row's limbs (`MemoryImage.limbsAt`) is
 `LeanVM.Semantics`'s. A row's two-limb column `v` is the word
 `E.ofLimbs v[0] v[1]`, spelled as `MemPull.Guarantees` spells it.

@@ -10,7 +10,7 @@ module
 
 public import Snark.Verifier.Claims
 public import Snark.EndToEnd.Front.LayoutInstance
-import Snark.Pcs.Whir.Complete.Tables
+import Pcs.Whir.Complete.Tables
 
 /-!
 # True column claims

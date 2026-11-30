@@ -7,10 +7,11 @@
 
 module
 
-public import Snark.Pcs.Whir.Complete.Tables
+public import Pcs.Whir.Complete.Tables
 import Snark.Bridges.ToCompPoly.Fingerprint
 public import Mathlib.Algebra.MvPolynomial.CommRing
-public import Snark.Verifier.EqKernel
+public import Pcs.Verifier.EqKernel
+public import Snark.EndToEnd.Claims
 
 /-!
 # The equality kernel

@@ -9,8 +9,8 @@ module
 
 import Snark.Piop.Keccak.Linear
 public import Snark.EndToEnd.Complete.Sumcheck
-import Snark.ToMathlib.Finset
-public import Snark.Verifier.EqKernel
+import Pcs.ToMathlib.Finset
+public import Pcs.Verifier.EqKernel
 
 /-!
 # Multilinear sums

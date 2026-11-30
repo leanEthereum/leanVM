@@ -8,9 +8,10 @@
 module
 
 public import Aggregation.Guest.B1.Gkr.InterfaceP
-public import Snark.FiatShamir.Compile.Prog
+public import Pcs.FiatShamir.Compile.Prog
 public import Aggregation.Guest.B1.Sumcheck.MeaningP
 import Aggregation.Guest.B1.Common.Run
+public import Snark.Piop.Field
 
 /-!
 # The GKR walk on the carried sponge

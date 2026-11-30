@@ -7,7 +7,7 @@
 module
 
 public import Common.Statement.Field
-import Isa.Parameters.Field
+import Common.FieldBits
 
 /-!
 # Field words as bits

@@ -7,7 +7,7 @@
 
 module
 
-import Snark.Bridges.ToCompPoly.Multilinear
+import Pcs.Bridges.ToCompPoly.Multilinear
 public import CompPoly.Multilinear.Basic
 
 /-!

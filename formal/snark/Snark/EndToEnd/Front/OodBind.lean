@@ -8,13 +8,13 @@
 
 module
 
-import Snark.Pcs.Whir.NovelBasis
+import Pcs.Whir.NovelBasis
 import Snark.Piop.Field
 import Snark.EndToEnd.Front.LayoutArith
-import Snark.Pcs.Proximity.Ood
-import Snark.Pcs.Whir.Sound.Prob
+import Pcs.Proximity.Ood
+import Pcs.Whir.Sound.Prob
 public import Snark.EndToEnd.Claims
-public import Snark.FiatShamir.Compile.SpecRules.Leaves
+public import Pcs.FiatShamir.Compile.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!

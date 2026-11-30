@@ -18,7 +18,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # The embedding

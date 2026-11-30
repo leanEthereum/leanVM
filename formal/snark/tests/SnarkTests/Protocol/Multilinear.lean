@@ -1,12 +1,12 @@
 module
 
 public import Snark.Bridges.ToCompPoly.BitProductTable
-public import Isa.Parameters.Field
+public import Common.FieldBits
 meta import Snark.Bridges.ToCompPoly.BitProductTable
-meta import Isa.Parameters.Field
+meta import Common.FieldBits
 meta import CompPoly.Multilinear.Basic
 public import Snark.Piop.Field
-public import Snark.Bridges.ToCompPoly.Multilinear
+public import Pcs.Bridges.ToCompPoly.Multilinear
 meta import Snark.Piop.Field
 public import Snark.Bridges.ToCompPoly.Fingerprint
 import Mathlib.Algebra.Field.ZMod
@@ -14,7 +14,7 @@ import Mathlib.Tactic.NormNum
 public import Snark.Piop.FixedColumns
 meta import Snark.Piop.FixedColumns
 public import Snark.Bridges.ToArkLib.GrandProductPoly
-meta import Snark.Bridges.ToCompPoly.Multilinear
+meta import Pcs.Bridges.ToCompPoly.Multilinear
 
 -- tests/LeanVMTests/Protocol/BitProductTable.lean
 section

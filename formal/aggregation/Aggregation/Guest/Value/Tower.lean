@@ -8,7 +8,7 @@
 
 module
 
-public import Isa.Parameters.Field
+public import Common.FieldBits
 import Aggregation.Guest.Value.FieldBits
 public import Snark.Statement.Verifier.Lib
 public import Common.Statement.Fast.Keccak

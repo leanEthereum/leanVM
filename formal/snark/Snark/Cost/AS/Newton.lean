@@ -1,9 +1,9 @@
 module
 
 public import Snark.Cost.Extractor.Top
-public import Snark.Pcs.Whir.Sound.NewtonK
-import all Snark.Pcs.Whir.Sound.NewtonK
-import all Snark.Pcs.Whir.Sound.Newton
+public import Pcs.Whir.Sound.NewtonK
+import all Pcs.Whir.Sound.NewtonK
+import all Pcs.Whir.Sound.Newton
 
 /-!
 # One-error Newton decoding, compiled

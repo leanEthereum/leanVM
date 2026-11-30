@@ -9,11 +9,12 @@
 
 module
 
-public import Snark.FiatShamir.Compile.SpecRules.Grind
+public import Pcs.FiatShamir.Compile.SpecRules.Grind
 import Snark.Verifier.Phases
 public import Snark.Verifier.KeccakPack
-public import Snark.FiatShamir.Compile.Prog
-import Snark.ToMathlib.List
+public import Pcs.FiatShamir.Compile.Prog
+import Pcs.ToMathlib.List
+public import Snark.Piop.Field
 
 /-!
 # The prover moves of the leanVM verifier
@@ -27,7 +28,7 @@ the follower of a return right after a proof of work must start with a challenge
 
 * `Moves.grindThenSample`: a whole program whose returns need no follower (`G := False`) has
   `GrindThenSample`, the property the random-oracle theorem's grind step reads
-  (`Snark.FiatShamir.Compile.Prog`): the challenge after a proof of work is drawn by the grind's own
+  (`Pcs.FiatShamir.Compile.Prog`): the challenge after a proof of work is drawn by the grind's own
   permutation;
 * `Moves.reach_commits`: a sub-program that reads no commitment (`c := False`) adds none to a run,
   so the words its openings answer from are the ones committed before it;

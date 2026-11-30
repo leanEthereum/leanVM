@@ -1,12 +1,12 @@
 import Snark.Prover.Fast.Copy
 import Snark.Statement.Verifier.Lib
-import Snark.Statement.LeanVmVerifier
+import Pcs.Statement.Parameters
 import Snark.Facts.Verifier
 
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
 
-The verifier's definitions (`Snark/Statement/LeanVmVerifier.lean`, `Snark/Statement/Verifier/`) that multiply
+The verifier's definitions (`Pcs/Statement/Parameters.lean`, `Snark/Statement/Verifier/`) that multiply
 in `E`, or call one that does, copied (`Copy.lean`), callee-first; the prover's copies
 (`Prover.lean`) call them. Two are written by hand first, so that the copies call them:
 `verifyKeccakLayer.fast`, the layer with its kernel `eq` read from an array (the statement reads

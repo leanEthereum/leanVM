@@ -1,12 +1,14 @@
 module
 
 public import Snark.Cost.AS.Newton
-public import Snark.Pcs.Whir.Sound.DescentC
-import all Snark.Pcs.Whir.Sound.DescentC
-import all Snark.Pcs.Whir.Sound.DescentT
-import all Snark.Pcs.Whir.Sound.StackA
-import all Snark.Pcs.Whir.Sound.DescentV
-import all Snark.Statement.Prover.Ntt
+public import Pcs.Whir.Sound.DescentC
+import all Pcs.Whir.Sound.DescentC
+import all Pcs.Whir.Sound.DescentT
+import all Pcs.Whir.Sound.StackA
+import all Pcs.Whir.Sound.DescentV
+import all Pcs.Statement.Prover.Ntt
+public import Snark.EndToEnd.Sound.ExtractorC
+public import Snark.FiatShamir.Compile.Prover
 
 /-!
 # The agreement-set extractor's descent, compiled

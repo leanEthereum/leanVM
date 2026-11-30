@@ -1,7 +1,8 @@
 module
 
-public import Snark.Statement.Prover.Script
-public import Snark.Statement.Prover.Mle
+public import Pcs.Statement.Prover.Script
+public import Pcs.Statement.Prover.Mle
+public import Snark.Statement.Verifier.Lib
 
 /-!
 # The table sumcheck, executable

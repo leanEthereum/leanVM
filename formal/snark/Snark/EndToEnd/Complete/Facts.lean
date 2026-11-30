@@ -8,7 +8,7 @@
 module
 
 public import Snark.EndToEnd.Complete.Claims
-import Snark.Pcs.Whir.Complete.Tables
+import Pcs.Whir.Complete.Tables
 
 /-!
 # The facts an honest run threads

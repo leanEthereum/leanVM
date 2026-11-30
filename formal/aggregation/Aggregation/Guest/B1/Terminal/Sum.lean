@@ -10,7 +10,7 @@ module
 
 public import Snark.Verifier.Claims
 public import Aggregation.Guest.B1.Terminal.InterfaceP
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The batched weight, as a sum

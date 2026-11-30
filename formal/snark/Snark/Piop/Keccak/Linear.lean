@@ -8,12 +8,12 @@
 module
 
 public import Snark.Piop.Keccak.Bits
-import Isa.Parameters.Field
+import Common.FieldBits
 public import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Tactic.Ring
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # The linear map over `E` and its transpose

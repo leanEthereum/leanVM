@@ -39,7 +39,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 @[expose] public section
 
 -- `boolPoint`, `StackClaim.Holds` and `IsMultilinearFn` are the statement's
--- (`Snark/Statement/Pcs.lean`).
+-- (`Pcs/Statement/Scheme.lean`).
 
 /-- Every column claim of a list holds of the stack, each placed on the stack by the layout. -/
 def ColumnClaimsHold (layout : Layout) (cs : List ColumnClaim) (q : Column layout.stackLog) :

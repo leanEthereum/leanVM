@@ -10,7 +10,7 @@
 module
 
 public import Snark.Piop.Spine.Slots
-import Snark.Bridges.ToCompPoly.Multilinear
+import Pcs.Bridges.ToCompPoly.Multilinear
 import Snark.Bridges.ToVCVio.UniformSample
 import Mathlib.Algebra.CharP.Two
 

@@ -10,7 +10,7 @@ module
 
 public import Snark.EndToEnd.Complete.BusFramework
 public import Snark.Piop.Keccak.Multilinear
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # The bytecode's share

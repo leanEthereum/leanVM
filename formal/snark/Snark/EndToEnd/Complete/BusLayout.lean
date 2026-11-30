@@ -10,7 +10,7 @@ module
 import Snark.EndToEnd.Complete.BusTables
 public import Snark.EndToEnd.Complete.Flushes
 public import Snark.EndToEnd.Complete.BusSide
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The verifier's bus blocks

@@ -7,9 +7,9 @@
 
 module
 
-public import Snark.Pcs.RingVerifier
+public import Pcs.RingVerifier
 public import Snark.EndToEnd.Front.OodBind
-import Snark.Pcs.Whir.Sound.Prob
+import Pcs.Whir.Sound.Prob
 
 /-!
 # Ring switching as a specification

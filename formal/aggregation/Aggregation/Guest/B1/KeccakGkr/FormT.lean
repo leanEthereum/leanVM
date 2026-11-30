@@ -8,7 +8,7 @@ module
 
 public import Aggregation.Guest.B1.KeccakGkr.LayerT
 public import Aggregation.Guest.B1.KeccakGkr.KFormMath
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # `keccak_form`

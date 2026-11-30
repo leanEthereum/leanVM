@@ -8,12 +8,14 @@
 
 module
 
-public import Snark.Pcs.Whir.Complete.Script
-import Snark.Pcs.Whir.Complete.Tables
+public import Pcs.Whir.Complete.Script
+import Pcs.Whir.Complete.Tables
 import Snark.Verifier
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.BigOperators
+public import Snark.EndToEnd.Claims
+public import Snark.FiatShamir.Compile.Prover
 
 /-!
 # Honest sumcheck rounds on the wire

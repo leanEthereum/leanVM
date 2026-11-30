@@ -1,7 +1,8 @@
 import Snark.Statement.Prover.Keccak
 import SnarkTests.Runs
 import Snark.Statement.Prover.Whir
-import Snark.Pcs.Whir.Complete.Encoding
+import Pcs.Whir.Complete.Encoding
+import Snark.EndToEnd.Claims
 
 -- tests/LeanVMTests/Prover/Keccak.lean
 section

@@ -27,6 +27,12 @@ path = "../common"
 name = "cost"
 path = "../cost"
 
+# The polynomial commitment scheme the verifier opens (`Pcs/Statement/Scheme.lean`), the verifier
+# language's round-by-round calculus, and their proofs.
+[[require]]
+name = "pcs"
+path = "../pcs"
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"

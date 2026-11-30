@@ -11,8 +11,9 @@ module
 
 public import Snark.EndToEnd.Complete.Sumcheck
 import Snark.Verifier
-public import Snark.Pcs.Whir.Complete.Tables
-import Snark.ToMathlib.Finset
+public import Pcs.Whir.Complete.Tables
+import Pcs.ToMathlib.Finset
+public import Snark.EndToEnd.Claims
 
 /-!
 # Multilinear facts for the table sumcheck

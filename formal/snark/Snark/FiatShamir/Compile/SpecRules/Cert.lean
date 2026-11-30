@@ -6,7 +6,8 @@
 
 module
 
-public import Snark.FiatShamir.Compile.SpecRules.Bind
+public import Pcs.FiatShamir.Compile.SpecRules.Bind
+public import Snark.Piop.Field
 
 /-!
 # From a specification to a doom certificate

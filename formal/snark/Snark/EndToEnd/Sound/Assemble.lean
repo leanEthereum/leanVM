@@ -9,15 +9,15 @@
 module
 
 public import Snark.Verifier.Claims
-public import Snark.EndToEnd.Sound.Frame
+public import Pcs.FiatShamir.Compile.SpecRules.Frame
 public import Snark.EndToEnd.Sound.Moves
 import Snark.EndToEnd.Sound.Runs
 public import Snark.EndToEnd.Front.CommitDoom
 public import Snark.EndToEnd.Front.RingFidelity
 import Snark.EndToEnd.Front.RingMultilinear
 public import Snark.EndToEnd.Front.LayoutBridgeB
-public import Snark.Pcs.Whir.Sound.Sumcheck
-public import Snark.Pcs.Whir.Sound.Spec
+public import Pcs.Whir.Sound.Sumcheck
+public import Pcs.Whir.Sound.Spec
 public import Snark.FiatShamir.Compile.SpecRules.Cert
 import Snark.Extraction.Extractor
 

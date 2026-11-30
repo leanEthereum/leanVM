@@ -9,7 +9,8 @@
 module
 
 public import Snark.Verifier.Claims
-import Snark.FiatShamir.Compile.SpecRules.Basic
+import Pcs.FiatShamir.Compile.SpecRules.Basic
+import Snark.Piop.Field
 
 /-!
 # The returns of the leanVM verifier

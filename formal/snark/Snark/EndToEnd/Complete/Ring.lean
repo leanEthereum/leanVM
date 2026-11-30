@@ -10,9 +10,10 @@ module
 
 import Snark.EndToEnd.Front.RingMultilinear
 public import Snark.EndToEnd.Front.RingFidelity
-import Snark.Pcs.RingVerifier
-public import Snark.Pcs.Whir.Complete.Script
+import Pcs.RingVerifier
+public import Pcs.Whir.Complete.Script
 public import Snark.Piop.Keccak.Candidate
+public import Snark.FiatShamir.Compile.Prover
 
 /-!
 # Completeness of ring switching

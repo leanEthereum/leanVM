@@ -10,7 +10,7 @@ module
 public import Snark.Verifier.Claims
 public import Aggregation.Guest.B1.Terminal.EqMath
 public import Aggregation.Guest.B1.Terminal.Sum
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The claims' weights, factored

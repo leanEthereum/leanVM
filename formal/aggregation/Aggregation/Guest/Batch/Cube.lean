@@ -7,10 +7,11 @@
 
 module
 
-public import Snark.Pcs.Whir.Complete.Tables
+public import Pcs.Whir.Complete.Tables
 public import Snark.EndToEnd.Complete.TableMath
 public import Mathlib.Algebra.Polynomial.Roots
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
+public import Snark.EndToEnd.Claims
 
 /-!
 # The Boolean cube

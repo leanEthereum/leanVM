@@ -9,7 +9,7 @@ module
 
 public import Aggregation.Guest.B1.Terminal.InterfaceP
 public import Aggregation.Guest.B1.Eq.MeaningP
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # Equality weights, factored

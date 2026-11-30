@@ -13,7 +13,7 @@ public import Aggregation.Statement.LeanVmGuest
 public import Snark.FiatShamir.WithHash
 public import Snark.FiatShamir.WithHashBridge
 public import Aggregation.Guest.AcceptableChild
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The stream an accepted proof carries

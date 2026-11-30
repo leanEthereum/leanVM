@@ -8,13 +8,13 @@
 
 module
 
-import Snark.Verifier.WhirTarget
+import Pcs.Verifier.WhirTarget
 public import Snark.Verifier.Claims
 public import Snark.FiatShamir.Compile.Cost
 import Snark.Verifier
 public import Snark.FiatShamir.WithHash
 public import Snark.Verifier.KeccakPack
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The query cost of the leanVM verifier

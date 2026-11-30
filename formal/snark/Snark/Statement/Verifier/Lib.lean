@@ -1,12 +1,37 @@
 module
 
 public import Snark.Statement.Verifier.Bus
-public import Snark.Statement.Verifier.Whir
+public import Pcs.Statement.Whir
 public import Snark.Statement.Verifier.Keccak
-public import Snark.Statement.Verifier.RingSwitch
+public import Pcs.Statement.RingSwitch
 
 /-!
 # The leanVM verifier (`lib.rs`; `layout.rs`; `transcript.rs`)
+
+The leanVM verifier is the readable reference of the deployed Rust verifier (`crates/verifier`),
+which the differential tests compare it with. Every citation names an item of the Rust in this tree
+and its file, with its path at its first citation. The Lean is the Rust's checked walk,
+`verify_execution`; `replay_unchecked`, the same walk with the checks left out, is not
+transcribed. It is split as `crates/verifier/src` is, in reading order:
+
+* `Pcs/Statement/Parameters.lean`: the WHIR parameters, the security target and the grinding
+  rule, the stacked claims' cap (`whir.rs`, `transcript.rs`, `lib.rs`);
+* `Common/Statement/Verifier/Transcript.lean`: the duplex sponge, and a program `VerifierProgram`
+  of a small language, which `runProof` reads on a proof over a permutation
+  `π : KeccakState → m KeccakState` in any monad `m`, Keccak-256 the sponge over `π`,
+  `keccak256With π` (`transcript.rs`, `merkle.rs`);
+* `Pcs/Statement/Multilinear.lean`, `Verifier/Layout.lean`, `Pcs/Statement/Sumcheck.lean`,
+  `Verifier/Bus.lean`, `Pcs/Statement/Whir.lean`, `Verifier/Keccak.lean`,
+  `Pcs/Statement/RingSwitch.lean`: the arithmetic, the layout, the sumchecks, the bus, the WHIR
+  opening, Keccak by GKR, ring switching;
+* this file: the verifier, ending with `verifyWith π bytecode publicInput proof`.
+
+The proof claims one value of the polynomial the statement fixes (the bytecode's multilinear
+extension) at a point the bus phase derives; the verifier checks that claim with a parameter
+`bytecodeValue : List K → List E → E → VerifierProgram Unit`. The deployed verifier evaluates the
+polynomial (`computedBytecodeValue`). The deferring verifier (`verifyDeferred`), which the Rust
+verifier does not have, instead holds the point and the value to a claim it hands on, as an
+aggregate's in-circuit verifier of its children does (`guests/lean_ethereum.py`, `verify_sub`).
 
 `leanVmVerifierProgram bytecode publicInput` is `verify_execution` in the verifier language, one
 `VerifierProgram` function per numbered step of the Rust's `walk` (the steps of `verifyExecution`).

@@ -19,8 +19,8 @@ public import Snark.EndToEnd.Front.InstanceWith
 public import Snark.Piop.TableSumcheck
 public import Snark.EndToEnd.Front.TablePhase
 public import Snark.EndToEnd.Complete.BusTables
-import Snark.ToMathlib.List
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.List
+import Pcs.ToMathlib.Finset
 
 /-!
 # The bus phase's forms and totals are the protocol's

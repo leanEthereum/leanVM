@@ -2,7 +2,7 @@ import Snark.FiatShamir.Compile.Prover
 import Snark.FiatShamir.WithHash
 import Snark.FiatShamir.Compile.Rom.Sound
 import Snark.FiatShamir.Compile.Cost
-import Snark.FiatShamir.Compile.SpecRules.Leaves
+import Pcs.FiatShamir.Compile.SpecRules.Leaves
 import Snark.FiatShamir.Compile.SpecRules.Cert
 
 -- tests/LeanVMTests/Protocol/Compile/Prover.lean

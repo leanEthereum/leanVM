@@ -8,9 +8,9 @@
 
 module
 
-public import Isa.Parameters.Field
-public import Snark.Statement.Pcs
-public import Snark.Bridges.ToArkLib.InnerProduct
+public import Common.FieldBits
+public import Pcs.Statement.Scheme
+public import Pcs.Bridges.ToArkLib.InnerProduct
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 
@@ -18,7 +18,8 @@ public import VCVio.OracleComp.Constructions.SampleableType
 # Fields for the proof system
 
 leanVM's columns take values in `K` and its challenges in `E`, the quadratic extension of `K`
-(`Isa.Parameters.Field`). Three things are supplied.
+(`Common.Field`). Two things are supplied (`card_E`, `Fintype.card E = 2^128`, is
+`Common.Field`'s).
 
 * `SampleableType E`: the uniform sampler ArkLib requires of every challenge type. `E` is
   sampled as two independent limbs through `Ext.ofVector`; the `K` sampler it is built from
@@ -26,7 +27,6 @@ leanVM's columns take values in `K` and its challenges in `E`, the quadratic ext
   Neither enumerates its field: `Fintype K` is proof-only, and a sampler built from it would
   enumerate `2^64` elements at initialization. The shape follows ArkLib's own
   `KoalaBear.Ext6.sampleableType`.
-* `card_E`: `Fintype.card E = 2^128`, the one cardinality fact every error bound rewrites with.
 * `innerProductOracle`: the interface of the one committed oracle, the stack, on `Column n`,
   the value table of a `K`-multilinear on `n` variables. A query is a weight `W : Weight E n`
   (specification Definition 3.13, `def:ipcs`, `doc/leanvm/body/03-proving-primitives.tex`
@@ -53,7 +53,7 @@ open LeanVM.Parameters CompPoly OracleComp
 
 @[expose] public section
 
--- `Column`, the committed stack, is the statement's (`Snark/Statement/Pcs.lean`).
+-- `Column`, the committed stack, is the statement's (`Pcs/Statement/Scheme.lean`).
 
 /-! ## Sampling -/
 
@@ -79,12 +79,6 @@ def limbsEquiv : Vector K 2 ≃ E where
 
 /-- Uniform sampling of `E`: two independent uniform limbs. -/
 instance instSampleableTypeE : SampleableType E := SampleableType.ofEquiv limbsEquiv
-
-/-- `|E| = 2^128`: the size of the challenge space in every error bound. -/
-theorem card_E : Fintype.card E = 2 ^ 128 := by
-  rw [← Nat.card_eq_fintype_card, CompPoly.Extension.Ext.nat_card_ext]
-  show (2 ^ 64) ^ 2 = 2 ^ 128
-  norm_num
 
 /-! ## The inner-product oracle -/
 

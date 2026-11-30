@@ -10,7 +10,7 @@
 module
 
 import Snark.EndToEnd.Front.LayoutStack
-public import Snark.Bridges.ToCompPoly.AmbientStacking
+public import Pcs.Bridges.ToCompPoly.AmbientStacking
 public import Snark.Statement.Verifier.Lib
 import Snark.EndToEnd.Front.LayoutArith
 public import ArkLib.OracleReduction.OracleInterface

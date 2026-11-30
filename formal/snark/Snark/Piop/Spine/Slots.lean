@@ -1,6 +1,6 @@
 module
 
-public import Isa.Parameters.Field
+public import Common.FieldBits
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Multivariate.Basic

@@ -2,7 +2,7 @@ module
 
 public import Snark.Piop.Keccak.Rmfe
 public import Snark.Piop.Keccak.Multilinear
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 public import Snark.EndToEnd.Front.FlockMech
 public import Snark.Verifier.KeccakPack
 public import Snark.EndToEnd.Complete.Sumcheck

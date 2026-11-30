@@ -11,7 +11,7 @@ public import Aggregation.Guest.B1.Da.Tree
 public import Aggregation.Guest.B1.Da.DualMath
 public import Aggregation.Guest.WithHashBridge
 public import Aggregation.Guest.Value.KeccakConst
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 import LeanDa.WithHashBridge
 
 /-!

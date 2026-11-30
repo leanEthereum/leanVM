@@ -1,7 +1,7 @@
 module
 
 public import Snark.Piop.Spine.Instance
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 -- LeanVM/Protocol/Spine/KeccakZero.lean
 section

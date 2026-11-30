@@ -8,7 +8,7 @@
 module
 
 public import Aggregation.Guest.B1.Opening.FoldAlg
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # `novel_eval` in closed form

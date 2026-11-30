@@ -10,9 +10,10 @@
 module
 
 import Snark.EndToEnd.Front.LayoutStack
-public import Snark.Pcs.Whir.Complete.Tables
+public import Pcs.Whir.Complete.Tables
 import Snark.EndToEnd.Front.LayoutArith
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
+public import Snark.Statement.Prover.Whir
 
 /-!
 # Stacked leaves

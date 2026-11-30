@@ -7,11 +7,12 @@ public import Snark.EndToEnd.Sound.Extractor
 import Snark.FiatShamir.Compile.Rom.Step
 import Snark.Extraction.Halting
 import Snark.Extraction.Extract
-import Snark.Pcs.Whir.Params.DescentCheck
-public import Snark.Pcs.Whir.Params.Iface
+import Pcs.Whir.Params.DescentCheck
+public import Snark.PcsBridge.OpeningIface
 public import Snark.Extraction.Merkle
 public import Snark.EndToEnd.Sound.Theorem
 import Snark.EndToEnd.Sound.Runs
+import Snark.FiatShamir.Compile.Prover
 
 -- LeanVM/Protocol/EndToEnd/Sound/Avail.lean
 section
@@ -659,7 +660,7 @@ section
 4. the descent from the final polynomial (`descendTrace`), each round's near tuple decoded by `D`
    on the agreement set;
 5. the stack whose blocks are level 0's tuple's low parts (`tupleStack`,
-   `Snark/Pcs/Whir/Params/Opening.lean`), run as the list decoder's candidates are
+   `Pcs/Whir/Params/Opening.lean`), run as the list decoder's candidates are
    (`candidateExecution`).
 
 `extractAS_valid`: without failure, on an accepted proof whose extracted history is a good run

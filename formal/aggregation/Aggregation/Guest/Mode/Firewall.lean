@@ -14,14 +14,16 @@ each generated frame walk, whose imports (its pack's data among them) are its ow
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let forbidden := [`Snark.Prover, `Isa.Execute, `Aggregation.Prover, `Aggregation.Guest.B1, `Snark.Piop, `Snark.Pcs, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges,
+  let forbidden := [`Snark.Prover, `Isa.Execute, `Aggregation.Prover, `Aggregation.Guest.B1, `Snark.Piop, `Snark.PcsBridge, `Pcs,
+    `Pcs.Statement.Prover, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges,
     `Snark.Facts.Verifier, `Aggregation.Guest.Logic, `Aggregation.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
     `Common, `Snark.Statement.LeanVm, `Aggregation.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs,
     `LeanDa.Statement.LeanDa, `Snark.Statement.CostMachine, `Cost, `Aggregation.Statement.Theorems,
     `Aggregation.Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
-      m == `Common.Field || m == `Common.GetElemDecide))) ||
+      m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide)) &&
+      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m)) ||
       ((`Aggregation.Guest.Mode).isPrefixOf m && m != `Aggregation.Guest.Mode.Abs && m != `Aggregation.Guest.Mode.Bucket) ||
       ((`Snark.Statement.Prover).isPrefixOf m && m != `Isa.Statement.Execute)
   unless reached.isEmpty do

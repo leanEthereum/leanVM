@@ -8,7 +8,7 @@ module
 
 public import Aggregation.Guest.B1.Main.MainGoalsHKid
 public import Aggregation.Guest.AcceptableChild
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 public import Aggregation.Guest.Data.NameStrings
 
 /-!

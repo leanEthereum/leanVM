@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Verifier.WhirTarget
+public import Pcs.Verifier.WhirTarget
 public import Aggregation.Guest.B1.Whir.Interface
 public import Snark.FiatShamir.WithHash
 public import Aggregation.Guest.AcceptableChild

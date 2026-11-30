@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.FiatShamir.Compile.SpecRules.Leaves
+public import Pcs.FiatShamir.Compile.SpecRules.Leaves
 public import Snark.EndToEnd.Front.BusDoom
 public import Snark.EndToEnd.Front.CommitDoom
 public import Snark.Bridges.ToArkLib.SumcheckRound
@@ -21,7 +21,7 @@ import Snark.Verifier
 The doom of the front phases is `HDoom cands R x h`: the history's first commitment is a word
 `W`, and no oracle of `cands W` puts the statement `x` in the relation `R` (`RelDoom`). It is
 stable under later events (`HDoom.append`), so prover moves that leave the statement unchanged
-keep it. This module specifies, in the calculus of `Snark.Statement.RoundByRound`:
+keep it. This module specifies, in the calculus of `Pcs.Statement.RoundByRound`:
 
 * `readNSpec`: reading `n` scalars keeps any property stable under reads;
 * `wireSumcheckSpec`: the verifier program's `sumcheck`

@@ -1,18 +1,18 @@
 module
 
 public import Snark.Cost.AS.Bounds.Finish
-import all Snark.Pcs.Whir.Sound.DescentC
-import all Snark.Pcs.Whir.Params.Deployed
-import all Snark.Pcs.Proximity.AffineCombinerDeployedTable
+import all Pcs.Whir.Sound.DescentC
+import all Pcs.Whir.Params.Deployed
+import all Pcs.Proximity.AffineCombinerDeployedTable
 import all Snark.Extraction.AS.TraceShape
-import all Snark.Statement.LeanVmVerifier
+import all Pcs.Statement.Parameters
 import all Common.Statement.Verifier.Transcript
-import all Snark.Statement.Verifier.Multilinear
+import all Pcs.Statement.Multilinear
 import all Snark.Statement.Verifier.Layout
 import all Snark.Statement.Verifier.Bus
-import all Snark.Statement.Verifier.Whir
+import all Pcs.Statement.Whir
 import all Snark.Statement.Verifier.Keccak
-import all Snark.Statement.Verifier.RingSwitch
+import all Pcs.Statement.RingSwitch
 import all Snark.Statement.Verifier.Lib
 
 /-!

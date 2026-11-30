@@ -12,7 +12,7 @@ public import Aggregation.Guest.B1.Whir.OodW
 public import Aggregation.Guest.B1.Whir.Bases
 public import Aggregation.Guest.B1.Whir.Level
 public import Aggregation.Guest.B1.Opening.NovelEval
-public import Snark.Pcs.Whir.SubspaceAt
+public import Pcs.Whir.SubspaceAt
 
 /-!
 # The glued weights, algebraically

@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Bridges.ToCompPoly.Multilinear
+public import Pcs.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Partial sums over the cube

@@ -9,9 +9,10 @@
 module
 
 public import Snark.EndToEnd.Front.LayoutSizes
-import Snark.Pcs.Whir.Complete.Opening
-public import Snark.Pcs.Whir.Complete.Script
+import Pcs.Whir.Complete.Opening
+public import Pcs.Whir.Complete.Script
 public import ArkLib.Data.CodingTheory.ReedSolomon
+public import Snark.FiatShamir.Compile.Prover
 
 /-!
 # The announced sizes and the commitment

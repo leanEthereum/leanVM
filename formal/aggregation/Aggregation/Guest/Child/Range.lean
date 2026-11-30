@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Verifier.WhirTarget
+public import Pcs.Verifier.WhirTarget
 public import Snark.Verifier.Claims
 public import Aggregation.Guest.B1.VerifySub.AcceptRun
 public import Snark.Verifier.Deferred

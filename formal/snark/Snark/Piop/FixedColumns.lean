@@ -10,7 +10,7 @@ public import Snark.Piop.Field
 public import Snark.Statement.Encoding
 public import Snark.Bridges.ToCompPoly.BitProductTable
 import Snark.Piop.Arithmetization.Bytecode
-public import Snark.Bridges.ToCompPoly.Multilinear
+public import Pcs.Bridges.ToCompPoly.Multilinear
 public import Isa.Statement.LeanIsa
 
 /-!

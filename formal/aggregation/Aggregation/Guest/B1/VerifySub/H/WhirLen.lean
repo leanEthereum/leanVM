@@ -9,7 +9,7 @@ module
 
 public import Aggregation.Guest.B1.VerifySub.H.KidsB
 public import Snark.Verifier.DeferredShape
-public import Snark.Verifier.WhirTarget
+public import Pcs.Verifier.WhirTarget
 
 /-!
 # The opening

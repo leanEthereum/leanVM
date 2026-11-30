@@ -2,7 +2,7 @@ module
 
 public import Cost.Encoding
 public import Snark.Statement.CostMachine
-public import Isa.Parameters.Field
+public import Common.FieldBits
 
 /-!
 # Decoding the extractor's output

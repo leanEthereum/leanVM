@@ -1,12 +1,13 @@
 module
 
 public import Snark.Prover.Sumcheck
-public import Snark.Prover.Mle
+public import Pcs.Prover.Mle
 public import Snark.Statement.Prover.Keccak
 public import Snark.Piop.Keccak.Complete
-import Snark.ToMathlib.Finset
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.Finset
+import Pcs.ToMathlib.List
 import Snark.Piop.Keccak.Gkr
+public import Snark.EndToEnd.Claims
 
 -- LeanVM/Prover/Keccak/Tables.lean
 section

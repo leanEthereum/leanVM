@@ -8,11 +8,11 @@
 module
 
 import Snark.Verifier
-import Snark.Pcs.Whir.NovelBasis
+import Pcs.Whir.NovelBasis
 import Snark.Piop.Field
 public import Snark.EndToEnd.Claims
 public import Snark.EndToEnd.Front.PubEscape
-public import Snark.FiatShamir.Compile.SpecRules.Leaves
+public import Pcs.FiatShamir.Compile.SpecRules.Leaves
 public import Snark.Piop.PublicInput
 public import Snark.Piop.LeanIsa
 public import Snark.EndToEnd.Front.InstanceWith

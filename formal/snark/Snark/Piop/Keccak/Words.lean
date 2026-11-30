@@ -8,7 +8,7 @@
 module
 
 public import Snark.Piop.Keccak.Linear
-import Isa.Parameters.Field
+import Common.FieldBits
 
 /-!
 # Words and their bits

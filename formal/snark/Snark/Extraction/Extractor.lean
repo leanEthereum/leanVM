@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.FieldTheory.Finite.Basic
 public import Common.Statement.RandomPermutation
 public import Snark.Statement.Prover.Witness
+public import Pcs.Extraction.NovelInv
 
 /-!
 # The knowledge extractor's pieces
@@ -26,10 +27,9 @@ deterministic.
    through the evaluations, top down: a node's children are the two digests its unique answered
    64-byte preimage holds, a leaf the words of its unique answered preimage; an unanswered node
    gives zero leaves.
-3. **The subspace polynomials** (`subspacePoly`).
-4. **Novel-basis coefficients from evaluations** (`novelInv`): the inverse additive NTT of
-   Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ` words of `64`
-   lanes' low parts.
+3. **The subspace polynomials** and 4. **novel-basis coefficients from evaluations**
+   (`subspacePoly`, `novelInv`): the inverse additive NTT of Annex D
+   (`Pcs/Extraction/NovelInv.lean`); `stackOf`, the stack of `2^μ` words of `64` lanes' low parts.
 5. **The execution** (`candidateExecutionIn`): a stack's memory image run from the initial state
    for at most as many steps as the announced tables have rows (`stepCap`; a halting run never
    repeats a state and each of its steps takes a row of its own, so a valid execution a stack
@@ -44,11 +44,7 @@ indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
 `Snark/Statement/Prover/Witness.lean`) are the statement's, for the honest prover.
 
 **Credits.** `K` is CompPoly's `BF64` (github.com/Verified-zkEVM/CompPoly at
-`572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher). The inverse
-novel-basis transform is the inverse additive NTT of Lin, Chung and Han (FOCS 2014), as in
-Diamond and Posen, *Polylogarithmic proofs for multilinears over binary towers* (2024),
-Algorithm 2, in the point order of CompPoly's `AdditiveNTT` (Chung Thai Nguyen and Quang Dao); no
-code of it is copied.
+`572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher).
 -/
 
 @[expose] public section
@@ -131,39 +127,6 @@ def committedLeaves (answers : Bytes → Option Digest) (keys : List Bytes) (roo
 /-- Position `v` of the committed word: leaf `v mod 2^height` (`width` zeros if absent). -/
 def leafAt (leaves : Array (List K)) (height width v : ℕ) : List K :=
   leaves.getD (v % 2 ^ height) (List.replicate width 0)
-
-/-! ### 3. The subspace polynomials -/
-
-/-- The subspace polynomial `W_i(a) = ∏_{v < 2^i} (a + x_v)`, `x_v = K.ofBits v`: it vanishes
-exactly on `U_i = {x_v | v < 2^i}`. -/
-def subspacePoly (i : ℕ) (a : K) : K := ∏ v ∈ Finset.range (2 ^ i), (a + K.ofBits v)
-
-/-! ### 4. Novel-basis coefficients from evaluations
-
-The inverse additive NTT in the novel basis `X_j(a) = ∏_{i < 64, bit i of j} Ŵ_i(a)`, `Ŵ_i` the
-normalized subspace polynomial `W_i(a) / W_i(x_{2^i})`, on the points `x_v`. Stage `i` pairs the
-positions `p` and `p + 2^i` (bit `i` of `p` clear) with the twiddle
-`t = Ŵ_i(x_{⌊p/2^(i+1)⌋·2^(i+1)})` and maps `(lo, hi)` to `(lo + t·(lo + hi), lo + hi)`. -/
-
-/-- Stage `i`'s twiddles over a buffer of `2^m`: entry `w` is `Ŵ_i(x_{w·2^(i+1)})`. -/
-def novelTwiddles (m i : ℕ) : Array K :=
-  let nrm := (subspacePoly i (K.ofBits (2 ^ i)))⁻¹
-  Array.ofFn fun w : Fin (2 ^ (m - (i + 1))) ↦ subspacePoly i (K.ofBits (w.val * 2 ^ (i + 1))) * nrm
-
-/-- The inverse butterfly stage `i` over a buffer of `2^m`. -/
-def novelInvStage (m i : ℕ) (b : Array K) : Array K :=
-  let tw := novelTwiddles m i
-  Array.ofFn fun p : Fin (2 ^ m) ↦
-    let t := tw.getD (p.val / 2 ^ (i + 1)) 0
-    if p.val.testBit i then
-      b.getD (p.val - 2 ^ i) 0 + b.getD p.val 0
-    else
-      b.getD p.val 0 + t * (b.getD p.val 0 + b.getD (p.val + 2 ^ i) 0)
-
-/-- **The inverse transform** on `U_κ`: the evaluations `y_v`, `v < 2^κ`, through stages
-`0, …, κ − 1`, give the novel-basis coefficients. -/
-def novelInv (κ : ℕ) (y : Array K) : Array K :=
-  (List.range κ).foldl (fun b i ↦ novelInvStage κ i b) y
 
 end LeanVM.Extraction
 

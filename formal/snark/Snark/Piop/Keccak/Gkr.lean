@@ -4,8 +4,8 @@ public import Snark.Piop.Keccak.SlotWeights
 public import Snark.Piop.Keccak.Candidate
 public import Snark.Piop.Keccak.Layer
 import Snark.Piop.Keccak.Words
-import Snark.ToMathlib.Finset
-import Snark.FiatShamir.Compile.SpecRules.Grind
+import Pcs.ToMathlib.Finset
+import Pcs.FiatShamir.Compile.SpecRules.Grind
 
 -- LeanVM/Protocol/Keccak/Start.lean
 section

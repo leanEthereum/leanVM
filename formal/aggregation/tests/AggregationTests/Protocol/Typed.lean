@@ -18,7 +18,7 @@ import Snark.EndToEnd.LeanVMSound
 import Snark.EndToEnd.ErrorBounds
 import Snark.EndToEnd.LeanVMSoundAS
 import Snark.FiatShamir.WithHash
-import Snark.Bridges.ToCompPoly.PowerBatching
+import Pcs.Bridges.ToCompPoly.PowerBatching
 import Snark.Piop.Spine.Seams
 import Snark.Bridges.ToCompPoly.ProductTree
 import Snark.Bridges.ToCompPoly.PartialSum

@@ -31,9 +31,9 @@ adversary's part first (`experiment_eq`, `expVerifier_eq`), and the bound on lev
 completeness, and `Snark.EndToEnd.LeanVMRpm` moves both to the random-permutation model.
 
 * The stacked opening enters as the statement's contract `Pcs.StackedOpeningSoundWith`
-  (`Snark/Statement/Pcs.lean`), through the interface `Sound.OpeningIface`
+  (`Pcs/Statement/Scheme.lean`), through the interface `Sound.OpeningIface`
   (`EndToEnd/Sound/Assemble.lean`), filled by the deployed WHIR opening and its descent
-  extractor (`Whir.Params.openingIface`, `Snark/Pcs/Whir/Params/Iface.lean`).
+  extractor (`Whir.Params.openingIface`, `Snark/PcsBridge/OpeningIface.lean`).
 * That `verifier` is the Rust verifier is test evidence, not proof.
 * Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound`.
 -/

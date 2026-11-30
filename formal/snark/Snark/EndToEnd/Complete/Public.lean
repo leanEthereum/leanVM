@@ -9,7 +9,7 @@
 module
 
 public import Snark.EndToEnd.Complete.Claims
-public import Snark.Pcs.Whir.Complete.Script
+public import Pcs.Whir.Complete.Script
 public import Snark.Piop.PublicInput
 import Snark.FiatShamir.KeccakHash
 import Snark.Statement.LeanVm
@@ -18,6 +18,7 @@ import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Isa.Semantics.Lemmas
+public import Snark.FiatShamir.Compile.Prover
 
 /-!
 # The public input

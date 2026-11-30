@@ -8,7 +8,7 @@ public import Snark.Cost.AS.Top
 public import Snark.Extraction.AS.TraceShape
 import all Snark.Extraction.AS.Lite
 import all Snark.Extraction.AS.TraceShape
-import all Snark.Pcs.Whir.Sound.DescentC
+import all Pcs.Whir.Sound.DescentC
 
 /-!
 # Bounds: the finish

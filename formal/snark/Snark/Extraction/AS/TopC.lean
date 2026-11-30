@@ -10,11 +10,11 @@ public import Snark.Extraction.Fast.Transcript
 import Snark.Extraction.Fast.RunVec
 import Snark.Extraction.Fast.AfterRoot
 public import Snark.EndToEnd.LeanVMRpmASC
-public import Snark.Pcs.Whir.Sound.StackA
-public import Snark.Pcs.Whir.Sound.DescentT
-import Snark.Prover.Ntt
-import Snark.ToMathlib.Array
-public import Snark.Pcs.Whir.Sound.DescentC
+public import Pcs.Whir.Sound.StackA
+public import Pcs.Whir.Sound.DescentT
+import Pcs.Prover.Ntt
+import Pcs.ToMathlib.Array
+public import Pcs.Whir.Sound.DescentC
 public import Snark.EndToEnd.Sound.SkelPairs
 
 -- LeanVM/Protocol/Extraction/AS/Forward.lean

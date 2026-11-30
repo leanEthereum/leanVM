@@ -13,8 +13,8 @@ public import Snark.EndToEnd.Complete.BusShare
 public import Snark.EndToEnd.Complete.Gkr
 import Snark.EndToEnd.Front.BusPadding
 public import Snark.EndToEnd.Complete.BusTables
-import Snark.ToMathlib.Finset
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.Finset
+import Pcs.ToMathlib.List
 
 /-!
 # The bus phase

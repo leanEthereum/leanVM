@@ -10,14 +10,14 @@ module
 
 public import Snark.Piop.Fingerprint
 import Snark.Piop.Spine.Slots
-public import Snark.Pcs.Stack
+public import Pcs.Stack
 public import Snark.Bridges.ToArkLib.GrandProduct
 public import Snark.Bridges.ToArkLib.Typed.SendChecked
 public import Snark.Bridges.ToArkLib.Typed.SampleChallenge
 public import Snark.Piop.Spine.Slots
 import CompPoly.Multivariate.Operations
 import CompPoly.Multivariate.MvPolyEquiv.Eval
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The bus phase

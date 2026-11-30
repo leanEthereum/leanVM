@@ -8,7 +8,7 @@ module
 
 public import Aggregation.Guest.B1.Whir.CCaps
 public import Aggregation.Guest.B1.Merkle.QueryPops
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The honest cap is the generator's

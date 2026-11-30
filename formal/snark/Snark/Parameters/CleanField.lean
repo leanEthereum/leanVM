@@ -6,7 +6,7 @@
 
 module
 
-public import Isa.Parameters.Field
+public import Common.FieldBits
 public import Clean.Utils.FiniteField
 
 @[expose] public section
@@ -25,7 +25,7 @@ Clean's `FiniteField.toField` is an instance, so
 lands on CompPoly's.
 
 Clean's current source uses Lean's module system, as does this bridge. The field carrier stays
-separate in `Isa.Parameters.Field` for the Semantics layer.
+separate in `Common.FieldBits` for the Semantics layer.
 -/
 
 namespace LeanVM.Parameters

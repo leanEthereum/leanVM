@@ -5,7 +5,7 @@ public import Snark.Wire.Spec
 public import Snark.Wire.ReadWrite
 import Mathlib.Data.List.GetD
 import Mathlib.Data.Nat.Bitwise
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 -- LeanVM/Wire/PruneList.lean
 section

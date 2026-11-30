@@ -9,7 +9,7 @@ module
 
 public import Aggregation.Guest.B1.VerifySub.NoCommit
 public import Aggregation.Guest.B1.VerifySub.RunId
-public import Snark.Verifier.WhirTarget
+public import Pcs.Verifier.WhirTarget
 public import Snark.Verifier.Claims
 public import Snark.FiatShamir.WithHash
 public import Aggregation.Guest.B1.Whir.Split

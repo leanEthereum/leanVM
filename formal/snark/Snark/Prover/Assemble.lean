@@ -1,34 +1,34 @@
 module
 
 public import Snark.Statement.Prover.Bus
-public import Snark.Prover.Mle
+public import Pcs.Prover.Mle
 public import Snark.EndToEnd.Complete.Bus
 public import Snark.Statement.Prover.Whir
 public import Snark.Prover.Corr
 public import Snark.EndToEnd.Complete.Ring
-public import Snark.Pcs.RingVerifier
+public import Pcs.RingVerifier
 public import Snark.Statement.Prover.Gkr
 public import Snark.Prover.Sumcheck
 public import Snark.EndToEnd.Complete.Gkr
-import Snark.ToMathlib.Array
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Array
+import Pcs.ToMathlib.Finset
 public import Snark.Statement.Prover.Table
-public import Snark.Statement.Prover.Mle
+public import Pcs.Statement.Prover.Mle
 public import Snark.EndToEnd.Complete.Table
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 public import Snark.Verifier.Claims
-public import Snark.Prover.WhirTables
+public import Pcs.Prover.WhirTables
 public import Snark.EndToEnd.Front.RingFidelity
 import Snark.EndToEnd.Front.LayoutStack
 import Snark.EndToEnd.Front.LayoutArith
 import Snark.Facts.Verifier
-public import Snark.Verifier.WhirTarget
+public import Pcs.Verifier.WhirTarget
 public import Snark.Prover.Keccak.Reduction
 public import Snark.EndToEnd.Complete.KeccakPhase
 public import Snark.Statement.Prover.Prove
 public import Snark.Prover.Refine
 public import Snark.Prover.Witness
-public import Snark.Prover.Ntt
+public import Pcs.Prover.Ntt
 public import Snark.FiatShamir.WithHash
 
 -- LeanVM/Prover/BusLeaves.lean

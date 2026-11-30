@@ -1,5 +1,6 @@
 import Snark.Parameters.CleanField
-import Snark.Parameters.Whir
+import Pcs.Parameters.Whir
+import Snark.Facts.Verifier
 
 -- tests/LeanVMTests/Parameters/CleanField.lean
 section

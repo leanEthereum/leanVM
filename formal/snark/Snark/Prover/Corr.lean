@@ -8,9 +8,11 @@
 module
 
 public import Snark.Statement.Prover.Run
-public import Snark.Pcs.Whir.Complete.Script
+public import Pcs.Whir.Complete.Script
 public import Snark.EndToEnd.Complete.Sumcheck
 public import Snark.FiatShamir.WithHash
+public import Snark.FiatShamir.Compile.Prover
+public import Snark.Piop.Field
 
 /-!
 # Scripts that make the same moves

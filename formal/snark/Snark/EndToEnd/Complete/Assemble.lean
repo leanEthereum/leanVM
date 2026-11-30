@@ -14,8 +14,9 @@ public import Snark.EndToEnd.Complete.Sizes
 public import Snark.EndToEnd.Complete.Public
 public import Snark.EndToEnd.Complete.Facts
 public import Snark.EndToEnd.Complete.KeccakPhase
-import Snark.Pcs.Whir.Complete.OpeningProof
-public import Snark.Pcs.Whir.Complete.Opening
+import Pcs.Whir.Complete.OpeningProof
+public import Pcs.Whir.Complete.Opening
+public import Snark.FiatShamir.Compile.Prover
 
 /-!
 # Assembling the honest run

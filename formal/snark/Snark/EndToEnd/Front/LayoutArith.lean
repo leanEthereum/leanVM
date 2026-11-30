@@ -10,7 +10,7 @@
 module
 
 public import Snark.EndToEnd.Claims
-public import Snark.Bridges.ToCompPoly.Multilinear
+public import Pcs.Bridges.ToCompPoly.Multilinear
 
 /-!
 # The verifier's arithmetic as multilinear algebra

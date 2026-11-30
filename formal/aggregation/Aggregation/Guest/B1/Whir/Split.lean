@@ -7,15 +7,17 @@
 
 module
 
-public import Snark.Verifier.WhirTarget
-public import Snark.FiatShamir.Compile.Prog
+public import Pcs.Verifier.WhirTarget
+public import Pcs.FiatShamir.Compile.Prog
 public import Aggregation.Guest.B1.Common.Spec
+public import Snark.Facts.Verifier
+public import Snark.Piop.Field
 
 /-!
 # `verifyWhir`, split at its terminal
 
 `open_stacked` (`guests/lean_ethereum.py`, G below) runs
-`verifyWhir` (`Snark/Statement/Verifier/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
+`verifyWhir` (`Pcs/Statement/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
 last `require`, the terminal's check, which `check_opening_terminal` makes.
 
 * `WhirEnd`, `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final

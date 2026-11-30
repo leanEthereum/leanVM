@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.FiatShamir.Compile.SpecRules.Leaves
+public import Pcs.FiatShamir.Compile.SpecRules.Leaves
 public import Snark.EndToEnd.Front.PubEscape
 
 /-!

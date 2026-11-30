@@ -10,7 +10,7 @@ module
 
 public import Snark.Facts.Verifier
 public import Snark.Verifier.Claims
-import Snark.FiatShamir.Compile.Prog
+import Pcs.FiatShamir.Compile.Prog
 import Snark.FiatShamir.WithHash
 import Snark.FiatShamir.WithHashBridge
 public import CompPoly.Univariate.Basic
@@ -18,6 +18,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
+import Snark.Piop.Field
 
 /-!
 # The deferring verifier, its claims true

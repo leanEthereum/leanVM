@@ -12,7 +12,7 @@ public import Snark.FiatShamir.Compile.Prover
 public import Snark.FiatShamir.Compile.Cost
 public import Snark.Statement.Prover.Run
 public import Snark.FiatShamir.WithHash
-import Snark.ToMathlib.List
+import Pcs.ToMathlib.List
 
 /-!
 # The honest prover against the random oracles

@@ -15,13 +15,15 @@ open Lean Elab Command in
   let forbidden := [`Aggregation.Guest.Bridge.Prefix, `Aggregation.Guest.Bridge.Cells, `Aggregation.Guest.Bridge.Track,
     `Aggregation.Guest.Bridge.RefTrace,
     `Aggregation.Guest.Bridge.RefHonest, `Aggregation.Guest.Bridge.TrackHonest, `Aggregation.Guest.Mode,
-    `Aggregation.Guest.B1, `Snark.Piop, `Snark.Pcs, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Aggregation.Guest.Logic,
+    `Aggregation.Guest.B1, `Snark.Piop, `Snark.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Snark.FiatShamir, `Snark.EndToEnd,
+    `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Aggregation.Guest.Logic,
     `Aggregation.Guest.Bytecode, `Snark.Prover, `Isa.Execute, `Aggregation.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
     `Aggregation.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
     `Snark.Statement.CostMachine, `Cost, `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
-      m == `Common.Field || m == `Common.GetElemDecide))) ||
+      m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide)) &&
+      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m)) ||
       ((`Snark.Statement.Prover).isPrefixOf m && m != `Isa.Statement.Execute)
   unless reached.isEmpty do
     throwError m!"the hint bridge's certificates import {reached.toList}: keep the definitions in \

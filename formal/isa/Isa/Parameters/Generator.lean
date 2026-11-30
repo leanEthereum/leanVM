@@ -7,7 +7,7 @@
 
 module
 
-public import Isa.Parameters.Field
+public import Common.FieldBits
 public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
 

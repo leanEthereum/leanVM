@@ -11,7 +11,7 @@ module
 import Snark.Piop.Keccak.Words
 import Snark.Piop.Keccak.Layer
 public import Snark.Piop.Keccak.LayerSum
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # Candidates

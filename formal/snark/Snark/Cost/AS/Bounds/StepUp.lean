@@ -1,23 +1,23 @@
 module
 
 public import Snark.Cost.AS.Bounds.Newton
-import all Snark.Pcs.Whir.Sound.DescentT
-import all Snark.Pcs.Whir.Sound.DescentV
-import all Snark.Pcs.Whir.Sound.StackA
-import all Snark.Statement.Prover.Ntt
-import all Snark.Statement.LeanVmVerifier
+import all Pcs.Whir.Sound.DescentT
+import all Pcs.Whir.Sound.DescentV
+import all Pcs.Whir.Sound.StackA
+import all Pcs.Statement.Prover.Ntt
+import all Pcs.Statement.Parameters
 import all Common.Statement.Verifier.Transcript
-import all Snark.Statement.Verifier.Multilinear
+import all Pcs.Statement.Multilinear
 import all Snark.Statement.Verifier.Layout
 import all Snark.Statement.Verifier.Bus
-import all Snark.Statement.Verifier.Whir
+import all Pcs.Statement.Whir
 import all Snark.Statement.Verifier.Keccak
-import all Snark.Statement.Verifier.RingSwitch
+import all Pcs.Statement.RingSwitch
 import all Snark.Statement.Verifier.Lib
-import all Snark.Pcs.Whir.Sound.Spec
-import all Snark.Pcs.Whir.Sound.DescentC
-import all Snark.Pcs.Whir.Params.Deployed
-import all Snark.Pcs.Proximity.AffineCombinerDeployedTable
+import all Pcs.Whir.Sound.Spec
+import all Pcs.Whir.Sound.DescentC
+import all Pcs.Whir.Params.Deployed
+import all Pcs.Proximity.AffineCombinerDeployedTable
 import all Snark.Extraction.Extractor
 import all Snark.Extraction.Fast.Lookup
 import all Snark.Extraction.Fast.Transcript

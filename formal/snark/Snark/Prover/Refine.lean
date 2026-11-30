@@ -10,7 +10,7 @@
 module
 
 public import Snark.Statement.Prover.Run
-public import Snark.Pcs.Whir.Complete.Script
+public import Pcs.Whir.Complete.Script
 public import Snark.FiatShamir.Compile.Rom.Complete
 public import Snark.Verifier.Cost
 public import Snark.FiatShamir.WithHash

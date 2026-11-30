@@ -10,7 +10,7 @@ module
 
 public import Aggregation.Guest.B1.KeccakGkr.InterfaceP
 public import Snark.Piop.Keccak.LayerSum
-import Snark.ToMathlib.Finset
+import Pcs.ToMathlib.Finset
 
 /-!
 # The weights' algebra

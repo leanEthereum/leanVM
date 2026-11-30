@@ -9,7 +9,7 @@
 module
 
 public import Snark.Verifier.Claims
-import Snark.EndToEnd.Sound.Frame
+import Pcs.FiatShamir.Compile.SpecRules.Frame
 public import Snark.FiatShamir.Compile.Rom.History
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
@@ -22,7 +22,8 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
 * `xrun_after`: the extracted history of a compiled run that returns `a` is a history of the
   program that returns `a`, and every commitment in it holds a well-shaped word;
   `after_extractedHistory`: hence for an accepted proof.
-* `commitStack_after_ret`, `readSizes_ne_ret`: the shapes of the first phases' runs.
+* `readSizes_ne_ret`: the announced sizes are read (the stack's root's runs are
+  `commitStack_after_ret`, `Pcs/FiatShamir/Compile/SpecRules/Frame.lean`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -138,44 +139,6 @@ theorem readSizes_ne_ret (bytecode : List K) (a : Layout × ℕ) : readAnnounced
   obtain ⟨x, hx, -⟩ := bind_eq_ret_iff h
   rw [show 2 + tables.length = 7 + 1 from rfl] at hx
   simp [VerifierProgram.readScalars, VerifierProgram.readScalar, VerifierProgram.bind] at hx
-
-/-- **The stack's root returns after exactly one commitment**, of the shape of the ladder's first
-level. -/
-theorem commitStack_after_ret {logN logInvRate : ℕ} {m : List Ev}
-    (h : (commitStack logN logInvRate).after m = some (.ret ())) :
-    ∃ level rest W, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      m = [Ev.commit (levelShape logN level (2 ^ level.fold)).1
-        (levelShape logN level (2 ^ level.fold)).2 W] := by
-  obtain ⟨cfg, l₁, l₂, rfl, h1, h2⟩ := after_bind_ret h
-  rcases hc : Whir.ladder logN logInvRate with _ | c
-  · rw [hc] at h1
-    cases l₁ with
-    | nil => simp [Verifier.liftOption, VerifierProgram.after] at h1
-    | cons e es => cases e <;> simp [Verifier.liftOption, VerifierProgram.after] at h1
-  · rw [hc] at h1
-    obtain rfl : l₁ = [] := by
-      cases l₁ with
-      | nil => rfl
-      | cons e es => cases e <;> simp [Verifier.liftOption, VerifierProgram.after] at h1
-    simp only [Verifier.liftOption, VerifierProgram.after, Option.some.injEq,
-        VerifierProgram.ret.injEq] at h1
-    subst h1
-    rcases c with _ | ⟨level, rest⟩
-    · cases l₂ with
-      | nil => simp [VerifierProgram.after] at h2
-      | cons e es => cases e <;> simp [VerifierProgram.after] at h2
-    · refine ⟨level, rest, ?_⟩
-      cases l₂ with
-      | nil => simp [VerifierProgram.after, VerifierProgram.readCommitment] at h2
-      | cons e es =>
-        cases e with
-        | commit ht w W =>
-          simp only [VerifierProgram.readCommitment, VerifierProgram.after] at h2
-          split_ifs at h2 with hs
-          · cases es with
-            | nil => exact ⟨W, rfl, by simp [hs.1, hs.2]⟩
-            | cons e' es' => cases e' <;> simp [VerifierProgram.after] at h2
-        | _ => simp [VerifierProgram.after, VerifierProgram.readCommitment] at h2
 
 end
 end LeanVM.Protocol.EndToEnd.Sound

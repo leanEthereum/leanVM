@@ -11,14 +11,15 @@ module
 public import Aggregation.Guest.B1.Whir.Split
 public import Aggregation.Guest.ExpTables
 public import Aggregation.Guest.B1.Common.Sponge
-import Snark.FiatShamir.Compile.Prog
+import Pcs.FiatShamir.Compile.Prog
+import Snark.Piop.Field
 
 /-!
 # `open_stacked` (TRIAGE G #42): the interface
 
 `open_stacked(m_idx, rate_sel, fs0..fs4, target, commit_root_0, commit_root_1, cursor, tabs)`
 (`guests/lean_ethereum.py`, `open_stacked`) runs
-the stacked WHIR opening of one child's proof, `verifyWhir` (`Snark/Statement/Verifier/Whir.lean`;
+the stacked WHIR opening of one child's proof, `verifyWhir` (`Pcs/Statement/Whir.lean`;
 `crates/verifier/src/whir.rs`) from `verifyStackedOpening`, up to its terminal: the
 fold rounds of CWYZ26's affine combiner (`foldRound`), each non-final level's commitment, high
 part, out-of-domain points and values, query grind, batching grind and `λ`, the final level's
