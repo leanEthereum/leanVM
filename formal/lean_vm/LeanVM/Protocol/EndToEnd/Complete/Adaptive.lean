@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.AdaptiveStatement
+public import Statement.LeanVm
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Rpm.Generic
 import Common.Linear
@@ -13,7 +13,7 @@ import LeanVM.Protocol.LeanIsa.Complete
 /-!
 # Adaptive completeness
 
-`LeanVM.adaptiveCompleteness_holds : AdaptiveCompleteness` (`AdaptiveStatement.lean`): an
+`LeanVM.adaptiveCompleteness_holds : AdaptiveCompleteness` (`Statement/LeanVm.lean`): an
 adversary querying `π` and `π⁻¹` chooses the statement, the execution and the rate. The proof is
 that of `completeness_holds` with the adversary in front:
 

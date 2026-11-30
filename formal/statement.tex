@@ -26,6 +26,7 @@
 Field & End statement & Section\\\midrule
 \lean{leanVmKnowledgeSoundness} & \texttt{LeanVM.KnowledgeSoundness (extractorComputedBy P)} & \ref{sec:zkvm}\\
 \lean{leanVmCompleteness} & \lean{LeanVM.Completeness} & \ref{sec:zkvm}\\
+\lean{leanVmAdaptiveCompleteness} & \lean{LeanVM.AdaptiveCompleteness} & \ref{sec:zkvm}\\
 \lean{guestKnowledgeSoundness} & \texttt{LeanVM.Node.GuestKnowledgeSoundness D} & \ref{sec:guest}\\
 \lean{statementDigestBinds} & \lean{LeanVM.Node.StatementDigestBinds} & \ref{sec:guest}\\
 \lean{guestExecutionComplete} & \lean{LeanVM.Guest.Completeness.GuestExecutionComplete} & \ref{sec:guest}\\
@@ -54,7 +55,7 @@ The last file, \lean{Statement/Corollaries.lean}, is optional reading: it states
 \item \lean{LeanVmVerifier.lean}: the verifier's constants: the WHIR parameters, the security target and the grinding rule, the stacked claims' cap.
 \item \lean{Verifier/Multilinear.lean}, \lean{Verifier/Layout.lean}, \lean{Verifier/Bus.lean}, \lean{Verifier/Whir.lean}, \lean{Verifier/Keccak.lean}, \lean{Verifier/RingSwitch.lean}: the verifier's arithmetic, layout, sumchecks and bus, WHIR opening, Keccak by GKR and ring switching, each beside its file of \lean{crates/verifier/src}.
 \item \lean{Verifier/Lib.lean}: the verifier, the readable reference of \lean{crates/verifier}.
-\item \lean{LeanVm.lean}: statements, \lean{KnowledgeSoundness} and \lean{Completeness}.
+\item \lean{LeanVm.lean}: statements, \lean{KnowledgeSoundness}, \lean{Completeness} and \lean{AdaptiveCompleteness}.
 \item \lean{CostMachine.lean}: the cost machine, the extractor's encodings, size bound and budget.
 \item \lean{LeanVmGuestBatching.lean}: the batching, over any permutation (\lean{batchWith}).
 \item \lean{LeanVmGuest.lean}: a node's statement, relation and digest, the guest program, the batching's soundness (\lean{BatchingSound}), the decoder.
@@ -117,6 +118,15 @@ For every program $\mathit{prog}$, public input $x$ and valid execution of $\mat
 Q_f = 13710 + 54825\,(2^{29} + 2f + 2)
 \]
 (\lean{LeanVM.Rpm.completenessRpm}, \lean{lean_vm}). The \emph{committed size} (\lean{Execution.committedSize}) of an execution is $3\cdot 2^{\kappa} + 2^{\ell} + 13h_{\mathrm{xor}} + 13h_{\mathrm{mul}} + 7h_{\mathrm{set}} + 14h_{\mathrm{deref}} + 14h_{\mathrm{jump}} + 28k + 2^6 k$, where $2^\kappa$ is the memory size, $2^\ell$ the bytecode size, $h_{op}$ the least power of two at least the number of executed instructions of opcode $op$, and $k$ the same for \texttt{KECCAK}, at least $2^9$.
+
+\paragraph{Adaptive completeness} (\lean{LeanVM.AdaptiveCompleteness}). \lean{Completeness} fixes the statement, the execution and the rate before $\pi$ is sampled. Here an adversary chooses them after querying $\pi$, so possibly correlated with it. In the experiment (\lean{adaptiveCompletenessExperiment}), an adversary $\mathcal{A}$ with private coins and oracle access to $\pi$ and $\pi^{-1}$ (\lean{CompletenessAdversary}) outputs a program $\mathit{prog}$, a public input $x$, an execution of $\mathit{prog}$ and a rate exponent $\rho$ (\lean{CompletenessChoice}); the honest prover \lean{LeanVM.Prover.prove}, trying $2^{35}$ nonces per proof of work, proves that execution at inverse rate $2^\rho$, and the verifier checks the proof on $(\mathit{prog}, x)$, the adversary, the prover and the verifier all over the same $\pi$; no proof counts as a rejection. For every adversary making at most $Q$ queries to $\pi$ and $\pi^{-1}$ on every path,
+\[
+\boxed{\ \Pr\left[\begin{array}{l}\text{the execution is a valid execution of } \mathit{prog} \text{ on } x\text{,}\\
+\text{of committed size at most } 2^{30}\text{, } 1 \le \rho \le 4\text{,}\\
+\text{and the verifier rejects the honest proof}\end{array}\right]
+\le (Q+2^{52})\cdot 2^{-320} + (Q+2^{82})^2\cdot 2^{-508}\ }
+\]
+(\lean{adaptiveCompletenessBound}; \lean{LeanVM.adaptiveCompleteness_holds}). The probability is of the whole event, not conditioned on the choice: a choice that is not a valid execution within the cap at a valid rate is never a win. The first term charges $2^{-320}$ for each query of the adversary and each of the at most $2^{52}$ calls of the honest prover and the verifier to Keccak-256 and Keccak-f[1600], each of which may complete a proof of work whose $2^{35}$ nonces all failed; the second $2^{-508}$ for each ordered pair among the adversary's queries and the at most $2^{82}$ permutation calls of the honest prover and the verifier (Keccak-256 and Keccak-f[1600] built from one permutation). The bound is at most $2^{-256}$ at $Q = 0$ (\lean{LeanVM.Rpm.adaptiveCompletenessBound_zero_le}), below $1$ for every $Q \le 2^{252}$ (\lean{LeanVM.Rpm.adaptiveCompletenessBound_lt_one}), and at least $1$ for every $Q \ge 2^{254}$, so no cap on $Q$ is stated. It implies \lean{Completeness}: take the adversary that outputs a fixed choice without a query, at $Q = 0$ (\lean{LeanVM.completeness_of_adaptiveCompleteness}). It does not follow from \lean{Completeness}'s bound alone: that bounds the rejection of each statement fixed in advance, while the adversary may pick, among many statements, one whose honest proof fails under the $\pi$ it has queried.
 
 \paragraph{The proof on the wire.} The end statements are about the structured proof. On the wire a proof travels as bytes, its one encoding (\lean{crates/verifier/src/wire.rs}), each phase's paths pruned to their positions, their sizes, the distinct leaves and the siblings no other path gives; the pruning idea and its first formalization, on leanerVM's \texttt{main} branch, are Nicolas Schleicher's (\url{https://github.com/scaraven}). The encoding is a compression layer, outside \lean{Statement/}: \lean{lean_vm} transcribes the encoding and the decoding (\lean{lean_vm/LeanVM/Wire/Encoding.lean}) and proves, as theorems of its own pinned with the end theorems, that it is lossless on honest proofs (the round trip, \lean{LeanVM.Wire.roundTrip}, with \lean{LeanVM.Wire.proveWithHash_wireDecodable}: the honest prover's proofs decode from their encoding) and the only encoding of its proof (bytes that decode to a proof are its encoding, \lean{LeanVM.Wire.oneEncoding}). That the transcription is the Rust's \texttt{from\_bytes} and \texttt{to\_bytes} is test evidence (the wire differential: honest wire proofs, their mutations and the Rust test's vector).
 

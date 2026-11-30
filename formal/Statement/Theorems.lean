@@ -27,6 +27,9 @@ structure Theorems
       (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
   /-- leanVM is complete for its honest prover, `LeanVM.Prover.prove` (`LeanVm.lean`). -/
   leanVmCompleteness : LeanVM.Completeness
+  /-- leanVM is complete for its honest prover even on a statement, execution and rate an adversary
+  querying `π` and `π⁻¹` chooses (`LeanVm.lean`). -/
+  leanVmAdaptiveCompleteness : LeanVM.AdaptiveCompleteness
 
   /-- Every valid execution of the guest program decodes, by the decoder program, to a seed, a
   statement whose digest is the public input, and a witness holding it (`LeanVmGuest.lean`). -/

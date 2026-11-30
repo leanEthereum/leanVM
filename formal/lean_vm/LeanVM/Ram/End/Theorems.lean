@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Prover.EndChild
+public import LeanVM.Protocol.EndToEnd.Complete.Adaptive
 public import LeanVM.Guest.Binding
 public import LeanVM.Guest.EndExecFinal
 public import LeanVM.Guest.Batch.Transcript
@@ -30,6 +31,7 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
       (guestWitnessDecoder := compile PD) where
   leanVmKnowledgeSoundness := knowledgeSoundness_of_facts FE hS
   leanVmCompleteness := LeanVM.completeness_holds
+  leanVmAdaptiveCompleteness := LeanVM.adaptiveCompleteness_holds
   guestKnowledgeSoundness := guestKnowledge_of_decode FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
