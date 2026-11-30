@@ -217,7 +217,7 @@ structure X974 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (s
   lk : LK m i l st.data
   lf : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 1280) 16 = lfB m i l
 
-/-- The pushes' common facts: the leaf at 144, the digits at 1216; RBP 1, R12 1216, R13 1231. -/
+/-- The pushes' common facts: the leaf at 144, the digits at 1216; RBP 1, R12 1216. -/
 structure PK (m : MachineData) (i l : Nat) (d : MachineData) : Prop where
   lf : LF m i l d.dmem
   kf : KF m i l d.dmem
@@ -227,13 +227,19 @@ structure PK (m : MachineData) (i l : Nat) (d : MachineData) : Prop where
   dg : DgAt d.dmem (SP m + BitVec.ofNat 64 1216) (enL m i l)
   rbp : d.regs.get64 .rbp = 1
   r12 : d.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
+
+/-- The registers before the digits' pushes: R13 1231, R14 2240, R15 176. -/
+structure PR (m : MachineData) (d : MachineData) : Prop where
   r13 : d.regs.get64 .r13 = SP m + BitVec.ofNat 64 1231
+  r14 : d.regs.get64 .r14 = SP m + BitVec.ofNat 64 2240
+  r15 : d.regs.get64 .r15 = SP m + BitVec.ofNat 64 176
 
 /-- **Back from `exponent_bytes(counter)`** (1019): its vector at 2240; RBX 2240. -/
 structure X1019 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1019)
   sh : SH m i d0 (hsOf m i l) st
   pk : PK m i l st.data
+  pr : PR m st.data
   v : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 2240) (expB m.dmem (be32 (ctS m i l)))
   rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
@@ -242,14 +248,17 @@ structure X1024 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (
   pc : st.pc = Host.addrOf (k + 1024)
   sh : SH m i d0 (hsDig m.dmem (sT m i) l (enL m i l) 0 (hsOf m i l)) st
   pk : PK m i l st.data
+  pr : PR m st.data
   rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
-/-- **Back from `digit_hints`** (1029): its vector at 2240. -/
+/-- **Back from `digit_hints`** (1029): its vector at 2240; RBX 2240. -/
 structure X1029 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1029)
   sh : SH m i d0 (hsDig m.dmem (sT m i) l (enL m i l) 0 (hsOf m i l)) st
   pk : PK m i l st.data
+  pr : PR m st.data
   v : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 2240) (digS m.dmem (enL m i l))
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
 /-- The digits' pushes' common facts at hint `g`: the hints' vector's words at 24 (its capacity, at least 22), R13
 (its pointer), R14 (its end), its block fresh; RBX entry `g`. -/
@@ -320,7 +329,7 @@ structure TK (m : MachineData) (i l : Nat) (d : MachineData) : Prop where
   r14 : d.regs.get64 .r14 = 1
   rbx : d.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
-/-- **Back from `path_range(l)`** (1079): RAX and RDX the range's ends. -/
+/-- **Back from `path_range(l)`** (1079): RAX and RDX the range's ends, R15 96. -/
 structure X1079 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1079)
   sh : SH m i d0 (hsC m i l 64) st
@@ -332,6 +341,7 @@ structure X1079 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (
   rax : st.data.regs.get64 .rax = BitVec.ofNat 64 (sL l)
   rdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 (sL l + hL l)
   r14 : st.data.regs.get64 .r14 = 1
+  r15 : st.data.regs.get64 .r15 = SP m + BitVec.ofNat 64 96
 
 /-- The streams through layer `l`'s first `z` sibling pushes. -/
 def hsT (m : MachineData) (i l z : Nat) : List Strm :=

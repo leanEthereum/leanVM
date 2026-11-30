@@ -31,7 +31,7 @@ theorem newCall0C [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
   newCall0XS h (NewCall0CComp.childOk_of hc) hx hs
 
 /-- `newCall0C` with the leanSPHINCS steps proved so far discharged (`NewCall0SProgram.Rest` the rest). -/
-theorem newCall0CR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
+theorem newCall0CR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hc : NewCall0CComp.Steps X86.Code.F.New_call.offset)
     (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
     (hr : NewCall0SProgram.Rest X86.Code.F.New_call.offset) :
@@ -39,7 +39,7 @@ theorem newCall0CR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
       (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
       (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
         (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
-  newCall0XSR h (NewCall0CComp.childOk_of hc) hx hr
+  newCall0XSR h hlibc (NewCall0CComp.childOk_of hc) hx hr
 
 end
 
@@ -193,7 +193,7 @@ end NewCall0CProgram
 
 /-- `newCall0CR` with the child steps proved so far discharged: given the child steps not yet proved
 (`NewCall0CProgram.Rest`), the leanXMSS steps and the leanSPHINCS steps not yet proved. -/
-theorem newCall0CRR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
+theorem newCall0CRR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hc : NewCall0CProgram.Rest X86.Code.F.New_call.offset)
     (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
     (hr : NewCall0SProgram.Rest X86.Code.F.New_call.offset) :
@@ -201,7 +201,7 @@ theorem newCall0CRR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
       (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
       (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
         (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
-  newCall0CR h (NewCall0CProgram.steps_of h hc) hx hr
+  newCall0CR h hlibc (NewCall0CProgram.steps_of h hc) hx hr
 
 end
 
