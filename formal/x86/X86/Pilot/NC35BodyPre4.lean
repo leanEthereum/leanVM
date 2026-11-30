@@ -77,7 +77,7 @@ theorem step61 {k : Nat} (hp : Placed code k)
     refine .done _ (.inr ⟨hpc1, hF1, WordsAt.append (ws_keep hpre hA.ws hf1 _ hw [64, 72, 80, 336, 368, 1112, 1120,
       1128] rfl (by decide)) fun p hp => ?_, hq1, (reg_of hm1 a1bx).trans hrg0, ?_,
       ⟨hq1.qcap, hq1.q63, hq1.qb, fun h => absurd h0 h, show (32 : BitVec 64).toNat % 32 = 0 by decide,
-        fun _ h => absurd h0 h⟩,
+        fun _ h => absurd h0 h, fun _ => rfl⟩,
       fun r hr => absurd (h0 ▸ hr) (Nat.not_lt_zero _)⟩)
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl

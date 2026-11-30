@@ -237,7 +237,7 @@ theorem lturn {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
       by rw [hd3]; exact hq2, (hr .rbx rfl (.head _)).trans hL.rbx,
       ⟨hq2.qcap, hq2.q63, by rw [hd3]; exact hq2.qb,
         fun h => nb_keep (hL.heap.rb h) hk3 (by rw [hd3]; exact hlv2 _),
-        hL.heap.ral, hL.heap.qr⟩, fun r' hr' => ?_⟩
+        hL.heap.ral, hL.heap.qr, hL.heap.rp0⟩, fun r' hr' => ?_⟩
     · exact (hr .r15 rfl (.tail _ (.tail _ (.tail _ (.head _))))).trans hF.r15
     by_cases hrr : r' < r
     · obtain ⟨h1, h2⟩ := hL.init r' hrr

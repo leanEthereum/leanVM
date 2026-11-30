@@ -60,7 +60,7 @@ theorem qh_stk {t : Nat} {d0 : DataMem} (hk0 : Kept m.dmem d0) {qc qp : BitVec 6
 theorem heap_stk {t : Nat} {d0 : DataMem} {A : Alc} (hH : Heap m t d0 d A) (hk : Kept d d') :
     Heap m t d0 d' A :=
   ⟨hH.qcap, hH.q63, fun h => nb_keep (hH.qb h) hk (live_stk hpre hf hX _),
-    fun h => nb_keep (hH.rb h) hk (live_stk hpre hf hX _), hH.ral, hH.qr⟩
+    fun h => nb_keep (hH.rb h) hk (live_stk hpre hf hX _), hH.ral, hH.qr, hH.rp0⟩
 
 theorem init_stk {t : Nat} {d0 : DataMem} (hk0 : Kept m.dmem d0) {A : Alc} (hH : Heap m t d0 d A) {n : Nat}
     (hn : n ≤ rgN m) (hI : RunsInit d A.rp n) : RunsInit d' A.rp n := by

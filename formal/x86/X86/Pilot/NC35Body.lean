@@ -457,6 +457,8 @@ structure Heap (m : MachineData) (t : Nat) (d0 d : DataMem) (A : Alc) : Prop whe
   rb : rgN m ≠ 0 → NB d0 d A.rp (3136 * rgN m)
   ral : A.rp.toNat % 32 = 0
   qr : A.qc ≠ 0 → rgN m ≠ 0 → Apart A.qp (16 * A.qc.toNat) A.rp (3136 * rgN m)
+  /-- No rings: the runs' pointer is the dangling 32. -/
+  rp0 : rgN m = 0 → A.rp = 32
 
 end
 

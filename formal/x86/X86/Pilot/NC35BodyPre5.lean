@@ -98,7 +98,8 @@ theorem step73 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (WordsAt.sub hA.ws fun p hp => List.mem_append_left _ hp) hf1 _
       hw [64, 72, 80, 336, 368, 1112, 1120, 1128] rfl (by decide)) fun p hp => ?_, hq1, hbx1,
       (reg_of hm1 a3r12).trans (hA.rbx.trans (toN _)), ?_, Nat.pos_of_ne_zero hrg0,
-      ⟨hq1.qcap, hq1.q63, hq1.qb, fun _ => nb_keep hA.rb hk1 (hlv _), hA.ral, fun h _ => hA.qr h⟩,
+      ⟨hq1.qcap, hq1.q63, hq1.qb, fun _ => nb_keep hA.rb hk1 (hlv _), hA.ral, fun h _ => hA.qr h,
+        fun h => absurd h hrg0⟩,
       fun r hr => absurd hr (Nat.not_lt_zero _)⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl
