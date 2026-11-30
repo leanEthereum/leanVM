@@ -73,6 +73,7 @@ theorem sumArr3 (hd : FieldT.ClmulTable env) :
 - **A kernel "unknown constant `..._proof_N`" error after `try rv_closeT` or a failed `rv_symT` closure** (tracks P2j and B2b): `rv_closeT` caches helper lemmas, and a rolled-back attempt leaves the cache naming a lemma that no longer exists. It is a build failure, never a proof: the kernel rejects the declaration. Do not wrap `rv_closeT` in `try`, and pass a conjunct the executor cannot close to the continuation as a separate argument.
 
 - **Closed `Nat` sums of budget constants make the kernel or `omega` hit maximum recursion depth** (track B1e): `rw` with a closed `def`'s equation, or `omega` with closed budget atoms such as `ccBudget` or `asBudget` of concrete `Form`s, unfolds them fully. The declaration then fails to elaborate (a build failure, never a proof), and the executor's own `omega` fails silently and leaves its routine goals open. Write budgets as functions of their atoms, close each arithmetic step with a lemma over variables (`generalize` before `omega`), and keep closed-atom facts as `True → …` during executor runs.
+- **`omega` can hit maximum recursion depth on trivial goals** (track P5, `flushes_keccak`), such as `top - 1248 ≤ x` from `top - 1152 ≤ x`; close them with a small lemma or `Nat.sub_le_sub_left`. The error escapes `first | …`, so a closer that tries several alternatives uses `rw`, not `exact`, on goals that might not match.
 
 ## Iterating
 
