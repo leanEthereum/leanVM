@@ -2,6 +2,9 @@ module
 
 public import X86.Pilot.WitPSpec
 public import X86.Pilot.WitPChalCuts
+public import X86.Pilot.WitPChalS2
+public import X86.Pilot.WitPGrind10S
+public import X86.Pilot.SampleVecProgram
 public import X86.Code.F.Prove
 public import X86.Code.Placed
 
@@ -46,6 +49,21 @@ theorem witnessProveOfChal [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) 
     (ho : WitPCuts.OutOk C R K X86.Code.F.Prove.offset) (hi : WitPCuts.InOk C R K X86.Code.F.Prove.offset) :
     Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
   WitPSpec.spec ⟨WitPChal.chalOk_of C R (X86.Code.F.Prove.placed h) hK hg h1 h2, hh, hl, ho, hi⟩
+
+/-- **`Witness::prove`** at its address in the program, the prologue, the probe and the assertions (`grindOk_of`)
+and both `sample_vec` calls (`smp1`, `smp2`, `sample_vec` by its program theorem) proved: given the grind's step
+(`G73Ok`) and the four later steps. -/
+theorem witnessProveOfGrind [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K : Nat} (hK : 400 ≤ K)
+    (hg : WitPChal.G73Ok C R K X86.Code.F.Prove.offset) (hh : WitPCuts.HeadOk C R K X86.Code.F.Prove.offset)
+    (hl : WitPCuts.LayerOk C R K X86.Code.F.Prove.offset) (ho : WitPCuts.OutOk C R K X86.Code.F.Prove.offset)
+    (hi : WitPCuts.InOk C R K X86.Code.F.Prove.offset) :
+    Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
+  have hp := X86.Code.F.Prove.placed h
+  have hsv : Spec (Labels.label WitPChal.svL) SampleVec.Pre SampleVec.Post :=
+    Spec.at_entry (X86.Code.F.Sample_vec.placed h) X86.Code.F.Sample_vec.entry_at (sampleVec h hlibc)
+  witnessProveOfChal h (by omega) (WitPChal.grindOk_of hp hK hg) (WitPChal.smp1 hp hK hsv) (WitPChal.smp2 hp hK hsv)
+    hh hl ho hi
 
 end
 

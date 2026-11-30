@@ -153,6 +153,34 @@ theorem w10_ok9 : (loadSym w10.S4.mem 0 55136 8 == .lit 0 && loadSym w10.S4.mem 
     87912)] && w10.S4.regions == [87936, 24, 48]) = true := by
   decide +kernel
 
+/-- `segments` (region 2's word 40), `25 segments` as the binary computes it (two `lea`s), `x - 1` saturating. -/
+def s10Seg : Sym := .load 2 40 8
+def s10X25 : Sym := .bin .add .W64 (.bin .add .W64 s10Seg (.bin .mul .W64 s10Seg (.lit 4)))
+  (.bin .mul .W64 (.bin .add .W64 s10Seg (.bin .mul .W64 s10Seg (.lit 4))) (.lit 4))
+def s10Dec (x : Sym) : Sym := .ite (.not (.cmp .ult .W64 x (.lit 1))) (.bin .sub .W64 x (.lit 1)) (.lit 0)
+/-- `grinding_bits(seg_log + LANE_BITS)`: `seg_log + 5 - 1` as a `u128` (halves `s10Hi`, `s10Lo`), its leading
+zeros, `125` less them, saturating. -/
+def s10A : Sym := .bin .sub .W64 (.lit 69) (.un .lzcnt .W64 (s10Dec s10Seg))
+def s10Hi : Sym := .bin .add .W64 (.lit 18446744073709551615)
+  (.ite (.cmp .addC .W64 (.lit 18446744073709551615) s10A) (.lit 1) (.lit 0))
+def s10Lo : Sym := .bin .add .W64 (.lit 18446744073709551615) s10A
+def s10Lz : Sym := .ite (.not (.cmp .eq .W64 (.bin .and .W64 s10Hi s10Hi) (.lit 0)))
+  (.un .trunc .W32 (.un .lzcnt .W64 s10Hi)) (.bin .add .W32 (.lit 64) (.un .lzcnt .W64 s10Lo))
+def s10Bits : Sym := .ite (.cmp .ult .W32 (.lit 125) s10Lz) (.lit 0) (.bin .sub .W32 (.lit 125) s10Lz)
+
+/-- `w10`'s call leaf, the facts its step reads. -/
+theorem w10_ok10 : (keeps w10.S4 [.rbp, .r8] && w10.S4.reg .rbx == some (.reg .rdi) &&
+    w10.S4.reg .rdi == some (.reg .rdx) && w10.S4.reg .rsp == some (.ptr 0 24) &&
+    w10.S4.reg .r13 == some (.load 1 16 8) && w10.S4.reg .r14 == some (.reg .rdx) &&
+    w10.S4.reg .r15 == some (.bin .sub .W64 (.lit 64) (.un .lzcnt .W64 (s10Dec s10Seg))) &&
+    w10.S4.reg .rsi == some s10Bits && loadSym w10.S4.mem 0 24 8 == .retAddr &&
+    loadSym w10.S4.mem 0 216 8 == .load 2 32 8 && loadSym w10.S4.mem 0 368 8 == .reg .rsi &&
+    loadSym w10.S4.mem 0 224 8 == .reg .r8 && loadSym w10.S4.mem 0 168 8 == s10Seg &&
+    loadSym w10.S4.mem 0 240 8 == .reg .rcx && loadSym w10.S4.mem 0 192 8 == .reg .r9 &&
+    loadSym w10.S4.mem 0 584 8 == .un .lzcnt .W64 (s10Dec s10X25) && writesWithin w10.S4 [(0, 24, 87912)] &&
+    w10.S4.regions == [87936, 24, 48]) = true := by
+  decide +kernel
+
 /-- Walk `w74` from directive 74, `leaq 784(%rsp), %rdi`. -/
 def S74 : SState := (init [87936] [(.rsp, .ptr 0 32)]).withAlign 0 5
 sym_walk w74 := run code jumps [10, 162, 250, 308, 357, 423, 509, 520, 525, 549, 579, 663, 672, 737, 816, 824, 903,

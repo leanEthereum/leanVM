@@ -101,10 +101,10 @@ def PsBlocks (m : MachineData) (q : BitVec 64) : Prop :=
 the image loaded; the shape one `Shape::new` builds; the run of the model ends (no panic, every grind finds its
 nonce); the result's 48 bytes and the prover state's 280 data memory, apart from each other, the stack and the
 registry, the prover state's vectors well formed, nothing held (its tag word zero), at most four scalars pending, and
-the bytes it reads off the stack and the registry; the witness's
-56 bytes, the stack argument, `committed`, `output.instance` and `keccak_f`'s round constants (outside the prover
-state's blocks) read-only; every byte the witness's blocks are read
-through data memory, off the stack, the registry, the result and the prover state. -/
+the bytes it reads off the stack and the registry; the witness's 56 bytes (apart from the stack argument), the stack
+argument (not wrapping), `committed`, `output.instance` and `keccak_f`'s round constants (outside the prover state's
+blocks) read-only; every byte the witness's blocks are read through data memory, off the stack, the registry, the
+result and the prover state. -/
 structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -127,6 +127,8 @@ structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
     (m.dmem.get? q).isSome ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q
   self : RO K m (selfP m) 56
   arg : RO K m (at' (rspOf m) 8) 8
+  sa : Apart (selfP m) 56 (at' (rspOf m) 8) 8
+  argN : (rspOf m).toNat + 16 ≤ 2 ^ 64
   cm : RO K m (cmP m) (8 * cmN m)
   inst : RO K m (instP m) (16 * instN m)
   rc : RO K m (KeccakF.tbl KeccakF.rcL) 192
