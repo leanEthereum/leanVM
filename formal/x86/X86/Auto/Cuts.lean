@@ -64,6 +64,42 @@ def heads (code : List Directive) (jumps : List (Nat × Nat)) : List Nat :=
 /-- The named values kept as they are. -/
 def keepNamed (named : List (Nat × Sym)) : List (Nat × Sym) := named.map fun p => (p.1, .var p.1)
 
+/-- The named values (ghosts 18 and up) a term reads. -/
+def ghostsOf : Sym → List Nat
+  | .var j => if 18 ≤ j then [j] else []
+  | .bin _ _ a b => ghostsOf a ++ ghostsOf b
+  | .un _ _ a => ghostsOf a
+  | _ => []
+
+/-- The named values a template locates (in a register or a frame word). -/
+def locN (c : Cut2H) : List Nat :=
+  ((c.regs.map (·.2) ++ c.words.map (·.v)).flatMap ghostsOf).eraseDups
+
+/-- `b` locates every named value `a` does. -/
+def locKeeps (a b : Cut2H) : Bool := (locN a).all (locN b).contains
+
+/-! ## Anchors by source location
+
+`X86.Code.Loc.<Fn>` gives `locFiles` and `locs` (`(directive, file, line, column)` where the location changes). A
+cut anchored by a source line survives a recompilation that reorders blocks (loop heads by address) as long as the
+Rust line stays. -/
+
+/-- The source line of directive `i` (the last location change at or before it), with its file's name. -/
+def locAt (files : List String) (locs : List (Nat × Nat × Nat × Nat)) (i : Nat) : Option (String × Nat) :=
+  (locs.filter (·.1 ≤ i)).getLast?.map fun q => (files.getD q.2.1 "", q.2.2.1)
+
+/-- The first directive at or after `i` with a nonzero line (a label or line-0 directive has none of its own). -/
+def lineAfter (files : List String) (locs : List (Nat × Nat × Nat × Nat)) (i : Nat) : Option (String × Nat) :=
+  (locs.find? fun q => i ≤ q.1 && q.2.2.1 != 0).map fun q => (files.getD q.2.1 "", q.2.2.1)
+
+/-- **The loop head at a source line**: the index `k` (for `.head k`) of the first loop head whose first located
+instruction is in a file ending with `file`, at `line`; `0` if none (the edges then fail to decide). -/
+def headAt (code : List Directive) (jumps : List (Nat × Nat)) (files : List String)
+    (locs : List (Nat × Nat × Nat × Nat)) (file : String) (line : Nat) : Nat :=
+  ((heads code jumps).findIdx? fun h => match lineAfter files locs h with
+    | some (f, l) => f.endsWith file && l == line
+    | none => false).getD 0
+
 namespace Skel
 
 variable (sk : Skel)
@@ -139,20 +175,53 @@ def fixPtrs (A : Cut2H) (S : SState) (c : Cut2H) : Cut2H :=
     | _ => none
   { c with regs := c.regs ++ extra, words := c.words ++ words }
 
+/-- The named values born at the loop head at `i`. -/
+def initOf (i : Nat) : List (Nat × Sym) := (sk.cuts.findSome? fun c => match c with
+  | .head k _ init _ _ _ => if (heads sk.code sk.jumps)[k]? == some i then some init else none
+  | _ => none).getD []
+
+/-- The cuts whose edges into the loop head at `i` are feasible (`[]`: all). -/
+def srcsOf (i : Nat) : List Nat := (sk.cuts.findSome? fun c => match c with
+  | .head k _ _ _ _ srcs => if (heads sk.code sk.jumps)[k]? == some i then some srcs else none
+  | _ => none).getD []
+
+/-- An edge from cut `s` into the loop head at `i` is one the proof takes. -/
+def feasible (i s : Nat) : Bool := sk.walked s && ((sk.srcsOf i).isEmpty || (sk.srcsOf i).contains s)
+
+/-- The walked cuts before `j + 1` whose walks reach directive `i`. -/
+def reaching (cs : List Cut2H) (j i : Nat) : List Nat := (sk.srcsOf i ++ List.range (j + 1)).filter fun s =>
+  sk.feasible i s && ((cs[s]?.map fun c => (sk.leaves c).any (·.stop == .at i)).getD false)
+
+/-- A head's defining edge: the reaching cut whose edge locates the most named values in `B`'s inference (`B`
+itself was inferred from it), the first among equals. -/
+def defSrc (cs : List Cut2H) (j i : Nat) : Option Nat :=
+  let rs := sk.reaching cs j i
+  let score : Nat → Nat := fun s => match cs[s]? with
+    | some c => (((sk.leaves c).find? fun lf : Leaf => lf.stop == Stop.at i).map fun lf : Leaf =>
+        (locN (inferAt i sk.fsz (sk.initOf i ++ if s == 0 then sk.live else sk.kept) lf.S)).length).getD 0
+    | none => 0
+  rs.foldl (fun (b : Option Nat) (s : Nat) => match b with
+    | some p => if score p < score s then some s else b
+    | none => some s) none
+
 /-- Cut `j + 1`'s template from the current ones `cs` (entry first). -/
 def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
   | .head k heap init elems forms srcs => do
     let hd ← (heads sk.code sk.jumps)[k]?
-    let (src, S) ← (srcs ++ List.range (j + 1)).findSome? fun s =>
+    let cand := (srcs ++ List.range (j + 1)).filterMap fun s =>
       if !sk.walked s || !(srcs.isEmpty || srcs.contains s) then none else
-      (cs[s]?.bind fun c => (sk.leaves c).find? (·.stop == .at hd)).map fun lf => (s, lf.S)
-    let nm := init ++ (if src == 0 then sk.live else sk.kept)
-    let c := sk.withRegions (inferAt hd sk.fsz nm S (heap := heap.getD sk.heap)) elems
-    let c := match cs[src]? with
-      | some A => fixPtrs A S c
-      | none => c
-    let c := withForms nm forms S c
-    some { c with ret := retOf sk.code sk.jumps sk.stops c }
+      (cs[s]?.bind fun c => (sk.leaves c).find? (·.stop == .at hd)).map fun lf =>
+        let nm := init ++ (if s == 0 then sk.live else sk.kept)
+        let c := sk.withRegions (inferAt hd sk.fsz nm lf.S (heap := heap.getD sk.heap)) elems
+        let c := match cs[s]? with
+          | some A => fixPtrs A lf.S c
+          | none => c
+        let c := withForms nm forms lf.S c
+        (s, { c with ret := retOf sk.code sk.jumps sk.stops c })
+    -- the defining edge (`defSrc`): the one locating the most named values (an infeasible edge, e.g. one
+    -- skipping an allocation, locates fewer), the first among equals
+    let d ← sk.defSrc cs j hd
+    (cand.find? (·.1 == d)).map (·.2)
   | .call src res heap => do
     let A ← cs[src]?
     let lf ← (sk.leaves A).find? fun lf => match lf.stop with
@@ -173,23 +242,6 @@ def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
     let al : List (Sym × Nat × Int) := (aliasCands A.toCut2.S x).map fun t => (t, r, 0)
     some { A with rs := A.rs ++ [(g, sz)], hregs := [(r, h)], aliases := al }
 
-/-- The named values born at the loop head at `i`. -/
-def initOf (i : Nat) : List (Nat × Sym) := (sk.cuts.findSome? fun c => match c with
-  | .head k _ init _ _ _ => if (heads sk.code sk.jumps)[k]? == some i then some init else none
-  | _ => none).getD []
-
-/-- The cuts whose edges into the loop head at `i` are feasible (`[]`: all). -/
-def srcsOf (i : Nat) : List Nat := (sk.cuts.findSome? fun c => match c with
-  | .head k _ _ _ _ srcs => if (heads sk.code sk.jumps)[k]? == some i then some srcs else none
-  | _ => none).getD []
-
-/-- An edge from cut `s` into the loop head at `i` is one the proof takes. -/
-def feasible (i s : Nat) : Bool := sk.walked s && ((sk.srcsOf i).isEmpty || (sk.srcsOf i).contains s)
-
-/-- The first walked cut before `j + 1` whose walk reaches directive `i`: a head's defining edge. -/
-def defSrc (cs : List Cut2H) (j i : Nat) : Option Nat := (sk.srcsOf i ++ List.range (j + 1)).find? fun s =>
-  sk.feasible i s && ((cs[s]?.map fun c => (sk.leaves c).any (·.stop == .at i)).getD false)
-
 /-- A loop head pruned by every edge into it from a walked cut. -/
 def prune1 (cs : List Cut2H) (j : Nat) (B : Cut2H) : Cut2H :=
   let d := sk.defSrc cs j B.i
@@ -197,7 +249,9 @@ def prune1 (cs : List Cut2H) (j : Nat) (B : Cut2H) : Cut2H :=
     if !sk.feasible B.i s then B else match cs[s]? with
       | some A => (sk.leaves A).foldl (fun B lf =>
         if lf.stop == .at B.i then
-          prune (sk.σE s ++ if d == some s then sk.initOf B.i else []) A B lf.S else B) B
+          let B' := prune (sk.σE s ++ if d == some s then sk.initOf B.i else []) A B lf.S
+          -- an edge whose leaf leaves a named value nowhere is infeasible (the proof refutes it): skipped
+          if (sk.srcsOf B.i).isEmpty && !locKeeps B B' then B else B' else B) B
       | none => B) B
 
 /-- Two templates agree. -/

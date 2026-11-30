@@ -1,7 +1,7 @@
 module
 
 public import X86.Auto.GPowCuts
-public import X86.Auto.Vc
+public import X86.Auto.Leaf
 public import X86.Pilot.GPowersTask
 public meta import X86.Auto.GPowCuts
 public meta import X86.Sym
@@ -100,21 +100,16 @@ theorem entry (hp : Placed code k) (hpre : Pre m) :
       from BitVec.add_zero]
     rfl
   refine hE.walk hp wE (by walk_ret) ?_
+  have h8 := slots_lt hpre
   auto_leaves
-    (refine leafRet hE (by decide +kernel) fun st' _ hc h1 h2 h3 h4 => .inl ⟨h1, h2, fun t ht1 ht2 => ?_,
-       h4.mono fun _ h => .inr (foot_nil h), h3⟩
-     auto_vc [sOf, eOf])
-    (refine leafAdd hE (σ0 := named) (B := cH) (P' := Inv m) (by decide +kernel) fun st' hm hc x l hxl => ?_
-     rw [H_vars rfl, List.getLast?_singleton, Option.some.injEq, Prod.mk.injEq] at hxl
-     obtain ⟨rfl, rfl⟩ := hxl
-     have h8 := slots_lt hpre
-     auto_vc [Inv, iN, hb, sOf, eOf, outOf, slot_val]
+    (auto_ret hE
+     exact .inl ⟨h1, h2, fun t ht1 ht2 => by auto_vc [sOf, eOf], h4.mono fun _ h => .inr (foot_nil h), h3⟩)
+    (auto_add hE cH (Inv m) [Inv, iN, hb, sOf, eOf, outOf, slot_val] with named
      all_goals try rw [show ((m.regs.get64 .rdx - m.regs.get64 .rsi) * 8#64).toNat = 8 * (eOf m - sOf m) by
        unfold eOf sOf at *; auto_bv]
      · exact hpre.oNw
      · exact hpre.oMap.of_kept (hm.kept hE.wf)
-     · exact sep_frame rfl (by auto_vc; exact hpre.oK)
-     · exact fun hB => .inr ⟨_, hB, by auto_vc [iN]⟩)
+     · exact sep_frame rfl (by auto_vc; exact hpre.oK))
     (fail "no call")
 
 /-- `g_pow` on the stack. -/
@@ -169,15 +164,12 @@ theorem slotStep (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st
       auto_ghosts)
   refine hA.walk hp wS (by walk_ret) ?_
   auto_leaves
-    (refine leafRet hA (by decide +kernel) fun st' hm hc h1 h2 h3 h4 => .inl ⟨h1, h2, fun t ht1 ht2 => ?_,
-       h4.mono fun _ h => foot_xr rfl hI.1.1 h, h3⟩
+    (auto_ret hA
+     refine .inl ⟨h1, h2, fun t ht1 ht2 => ?_, h4.mono fun _ h => foot_xr rfl hI.1.1 h, h3⟩
      have := slots hm (by decide +kernel) (by decide +kernel) t ht1
      auto_vc [iN, eOf]
      exact this (by auto_bv))
-    (refine leafTo hA (σ0 := []) (B := cH) (P' := Inv m) (by decide +kernel) fun st' hm hc => ⟨?_, fun hB =>
-       .inr ⟨_, hB, by auto_vc [iN, eOf]⟩⟩
-     have := slots hm (by decide +kernel) (by decide +kernel)
-     auto_vc [Inv, iN, sOf, eOf]
+    (auto_to hA cH (Inv m) [Inv, iN, sOf, eOf] pre (have := slots hm (by decide +kernel) (by decide +kernel))
      rwa [show (g 18 + 1#64).toNat = (g 18).toNat + 1 by auto_bv])
     (fail "no call")
 

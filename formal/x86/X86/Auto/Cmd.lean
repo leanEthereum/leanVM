@@ -35,9 +35,10 @@ public meta def addCut (name : Name) (c : Cut2H) : CommandElabM Unit := do
   let regs := ", ".intercalate (c.regs.map fun p => s!"{reprStr p.1} ↦ {reprStr p.2}")
   logInfo m!"{declName} at {c.i}: {regs}; {c.words.length} words; regions {c.rs}"
 
-/-- `sym_walk` with the leaves named: `name.lv` the literal leaves (each distinct state `name.S0`, ...) and
-`name : t = some name.lv`, checked by the kernel; a decision over every leaf of the walk is then stated on `name.lv`,
-whatever their order or number. -/
+/-- `sym_walk` with the leaves named and exported: each distinct state `name.S0`, ..., `name.lv` the literal leaves,
+and `name : t = some [leaves]`, checked by the kernel. Everything is exported, so the walk, its states and every
+decision over them can live in one module (`FooWalks`) and be used by the step modules importing it; a decision over
+every leaf of the walk is stated on `name.lv`, whatever their order or number. -/
 public meta def addWalkLv (name : Name) (src : String) (v : Option (List Leaf)) : CommandElabM Unit := do
   let declName := (← getCurrNamespace) ++ name
   let some lv := v | throwError "auto_walk {declName}: the walk fails"
@@ -61,11 +62,11 @@ public meta def addWalkLv (name : Name) (src : String) (v : Option (List Leaf)) 
       name := lvName, levelParams := [], type := mkApp (mkConst ``List [0]) (mkConst ``Leaf), value := lvVal,
       hints := .abbrev, safety := .safe })
     let lhs ← instantiateMVars (← Term.elabTermAndSynthesize stx (toTypeExpr (Option (List Leaf))))
-    let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) (mkConst ``Leaf)) (mkConst lvName)
+    let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) (mkConst ``Leaf)) lvVal
     addDecl (.thmDecl { name := declName, levelParams := [], type := ← mkEq lhs rhs, value := ← mkEqRefl rhs })
   logInfo m!"{declName}: {describeLeaves lv}"
 
-/-- `auto_walk name := t`: `sym_walk` with the leaves a definition, `name.lv`. -/
+/-- `auto_walk name := t`: `sym_walk` with its states exported (usable across modules) and the leaves `name.lv`. -/
 syntax (name := autoWalk) "auto_walk " ident " := " term : command
 
 macro_rules

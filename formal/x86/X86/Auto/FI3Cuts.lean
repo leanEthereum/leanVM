@@ -2,7 +2,9 @@ module
 
 public import X86.Auto.Cuts
 public import X86.Pilot.FI3Walks
+public import X86.Code.Loc.From_iter_1798d114
 public meta import X86.Pilot.FI3Walks
+public meta import X86.Code.Loc.From_iter_1798d114
 public meta import X86.Sym
 public meta import X86.Auto.Cuts
 
@@ -39,7 +41,8 @@ def cE : Cut2H :=
   { toCut2 := Cut2.entry 128 [(4, 24), (5, 24)] [] [] (retOf code jumps (heads code jumps)
       { toCut2 := Cut2.entry 128 [(4, 24), (5, 24)] [] [] }) }
 
-/-- Back from `__rust_alloc`, the loop's head (`j = 0` first, `base`'s word read), back from `coord`, slot `j`. -/
+/-- Back from `__rust_alloc`, the loop's head (anchored at its Rust line, `tables.rs:363`, the `map` closure; `j = 0`
+first, `base`'s word read), back from `coord`, slot `j`. -/
 def sk : Skel where
   code := code
   jumps := jumps
@@ -48,8 +51,8 @@ def sk : Skel where
   named := named
   regions := [(4, 24), (5, 24)]
   cuts := [.call 0 [(.rax, 22)] (some [buf]),
-    .head 0 (some [buf, cpw]) [(18, .lit 0), (21, .load 1 16 8)] [(21, 8, 1)]
-      [elemX, itemX] [1, 4], .call 2 [],
+    .head (headAt code jumps locFiles locs "lean_vm_core/src/tables.rs" 363) (some [buf, cpw])
+      [(18, .lit 0), (21, .load 1 16 8)] [(21, 8, 1)] [elemX, itemX], .call 2 [],
     .carve 3 23 elemX 32 0]
 
 auto_cuts [cA, cH, cC, cS] := sk

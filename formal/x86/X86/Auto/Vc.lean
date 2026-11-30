@@ -1,8 +1,10 @@
 module
 
 public import X86.Auto.Tac
+public import X86.Auto.Flags
 public meta import Lean.Elab.Tactic
 public meta import X86.Auto.Tac
+public meta import X86.Auto.Flags
 
 /-!
 # `auto_vc`: a step's verification condition over the named values
@@ -114,6 +116,7 @@ elab_rules : tactic
       try simp only [$defs,*] at *
       try simp only [Width.bits] at *
       try auto_ev
+      try auto_flags
       try simp only [$facts,*]
       try split_ands
       all_goals try first | assumption | rfl | auto_nil | exact Elems.nil | omega | auto_bv))

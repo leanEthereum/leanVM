@@ -1,10 +1,10 @@
 module
 
-public import X86.Auto.FI3Cuts
+public import X86.Auto.FI3Edges
 public import X86.Auto.Frame
-public import X86.Auto.Vc
+public import X86.Auto.Leaf
 public import X86.Pilot.FI3
-public meta import X86.Auto.FI3Cuts
+public meta import X86.Auto.FI3Edges
 public meta import X86.Sym
 
 /-!
@@ -23,7 +23,6 @@ open X86 X86.Sym X86.Cfg X86.Code.F.From_iter_1798d114 X86.Pilot.FI3 X86.Pilot.C
 
 @[expose] public section
 
-sym_walk wE := run code jumps (heads code jumps) 0 cE.toCut2.S
 
 variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 
@@ -129,7 +128,8 @@ theorem entry (hp : Placed code k)
          have hb' : some (outOf m, 24) = some (b, n) := hb
          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb')
          exact .inl h)
-    (exact leafNo fun hc => absurd ((eC_iff hl hc.1).mpr ((zC_iff hl hpre.n32 hc.2.1).mp rfl)) (by decide))
+    (have := hpre.n32
+     auto_no [lenS, s32, nS])
     (refine fun st1 ⟨hm, hc, hpc⟩ => Eventually.mono (At2H.rustAlloc hE (win hpre) (by unfold cw; omega)
        (relinE_match named cE.toCut cA.toCut hm) hpc hra (σ0 := named) (res := [(.rax, 22)]) (resM := [])
        (lim := limOf wE.S2) rfl (by decide +kernel) (by decide +kernel) ?_ fun st2 hq => ?_) fun st2 h => .inr ⟨_, h⟩
@@ -166,7 +166,8 @@ theorem entry (hp : Placed code k)
          · have := hpre.n32
            show (_ + BitVec.ofNat 64 i - _).toNat < _
            auto_bv)
-    (exact leafNo fun hc => absurd (hc.1.symm.trans (ovf_true hl hpre.n32)) (by decide))
+    (have := hpre.n32
+     auto_no [lenS, s32, nS])
 
 end
 
