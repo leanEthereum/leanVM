@@ -30,7 +30,8 @@ open X86.Pilot.ConstraintsProveCallees
 /-- `constraints::prove`'s callees' contracts in the program, given the unproved one (`eq_sums`) and `dispatch`'s. -/
 theorem cpCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {Kc D : Nat}
     (hd : DispatchKit.DispatchSpec D)
-    (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc)) :
+    (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (ConstraintsProveCallees.EqSums.Pre Kc)
+      (ConstraintsProveCallees.EqSums.Post Kc)) :
     ConstraintsProveCuts.Calls Kc D where
   ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
     (rustAllocNN h hlibc)
@@ -68,7 +69,8 @@ allocator succeeding; given `dispatch`'s contract, the unproved callee's (`eq_su
 yet proved (`ConstraintsProveSteps.StepsLeft`). -/
 theorem constraintsProve [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K Kc D : Nat}
     (hd : DispatchKit.DispatchSpec D)
-    (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
+    (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (ConstraintsProveCallees.EqSums.Pre Kc)
+      (ConstraintsProveCallees.EqSums.Post Kc))
     (hs : ConstraintsProveSteps.StepsLeft X86.Code.F.Constraints_prove.offset K Kc D) :
     Spec (Host.addrOf X86.Code.F.Constraints_prove.offset) (ConstraintsProveDefs.Pre K Kc D)
       (ConstraintsProveDefs.Post K) :=
