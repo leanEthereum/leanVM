@@ -5,7 +5,8 @@
   environment facts that do not read the heap's end, with its `within` corollary:
 
   * `readOodB`, `readOodW`: `read_ood` with no abort from no ground challenge waiting, the stream `Placed` and
-    `vars ≠ 0`, budget `roBudget`; unless it returns `Err`, no ground challenge left waiting.
+    `vars ≠ 0`, budget `roBudget`; unless it returns `Err`, the point of `vars` elements and no ground challenge left
+    waiting.
 
   ## Main results
 

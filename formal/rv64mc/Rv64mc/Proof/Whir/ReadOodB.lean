@@ -4,7 +4,8 @@
   `read_ood(transcript, vars)` never aborts (`specB`) from `PreB`: `ReadOodT.PreT`, no ground challenge waiting
   (`grind_check`'s `PreBP`), the proof's stream `Placed`, the heap at entry holding `roBudget` (`samples(vars)`'s
   `64 vars + 160`; `grind_check` and `next_scalar` do not allocate), and `vars ≠ 0`. It returns `ReadOodT.PostT` and,
-  unless `grind_check` failed, no ground challenge waiting: `grind_check(15)` may leave one, `samples(vars)` takes it
+  unless the slot holds `Err`, the point of `vars` elements (`samples`' length, copied into the slot) and no ground
+  challenge waiting: `grind_check(15)` may leave one, `samples(vars)` takes it
   (it samples, `vars ≠ 0`), so `next_scalar`'s `absorb` finds none and leaves none, and the slot's stores miss the
   sponge. With `vars = 0` a challenge `grind_check` may leave waiting would reach `next_scalar`'s `absorb`, which
   asserts there is none: hence the conjunct.
@@ -48,18 +49,21 @@ def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   PreT env regs m ∧ Ground m (regs .x11) false ∧ StreamPlaced env m (regs .x11) ∧ Fits env roBudget regs m ∧
     regs .x12 ≠ 0#64
 
-/-- The postcondition with no abort: `PostT`, and unless the slot holds `Err` no ground challenge waiting. -/
+/-- The postcondition with no abort: `PostT`, and unless the slot holds `Err` no ground challenge waiting and the
+    point of `vars` elements. -/
 def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
-  PostT env regs m r' m' ∧ (m'.getMem (regs .x10) ≠ 18446744073709551615#64 → Ground m' (regs .x11) false)
+  PostT env regs m r' m' ∧ (m'.getMem (regs .x10) ≠ 18446744073709551615#64 → Ground m' (regs .x11) false) ∧
+    (m'.getMem (regs .x10) ≠ 18446744073709551615#64 → vecLen m' (regs .x10) = regs .x12)
 
 /-- **`read_ood` with no abort**: `PreB` to `PostB`, writing at most the slot, the sponge and the stream offset. -/
 def specB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsT env p i need (PreB env) (PostB env) (Spec.Whir.Transcript.TOut Layouts.ResultVecEE.byteSize)
 
-/-- What the run gives: `PostK`, unless the slot holds `Err` the ground tag `none`. -/
+/-- What the run gives: `PostK`, unless the slot holds `Err` the ground tag `none` and the point's length `vars`. -/
 def PostKB (env : Env) (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
   SpongeT env m' (regs .x11) ∧ OkVec env regs m' ∧
-    (m'.getMem (regs .x10) ≠ 18446744073709551615#64 → m'.getMem (regs .x11) = 0#64)
+    (m'.getMem (regs .x10) ≠ 18446744073709551615#64 → m'.getMem (regs .x11) = 0#64) ∧
+    (m'.getMem (regs .x10) ≠ 18446744073709551615#64 → vecLen m' (regs .x10) = regs .x12)
 
 /-- `next_scalar` with no abort, `NEXT` kept (`BoolB1c.nextScalarW`). -/
 def NsW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -119,6 +123,8 @@ theorem ground_st0 {env : Env} {M : MachineState} {a T v : Word} (hw : InWin env
   have h := ground_st (k := 0) (v := v) hw (by omega) hap hg
   simpa using h
 
+-- One executor run through `next_scalar` and both arms' stores, closing the tag and the length in each.
+set_option maxHeartbeats 420000 in
 set_option rv_sym.heap true in
 /-- From `next_scalar`'s call: `tail_ok`, `next_scalar` with no abort, the tag `none` after it and kept by the slot's
     stores. -/
@@ -131,9 +137,10 @@ theorem tailB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hnx : (env.next m).toNat ≤ env.heapEnd.toNat)
     (hal : top.toNat % 16 = 0) (hW : Windows env top m) (hC : Ctx env top regs m)
     (hsp0 : StreamPlaced env m (regs .x11)) :
-    ∀ R M, CInv env ret top regs m R M ∧ Ground M (regs .x11) false →
+    ∀ R M, CInv env ret top regs m R M ∧ Ground M (regs .x11) false ∧
+        vecLen M (top + 18446744073709551536#64) = regs .x12 →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 46, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M ⟨hinv, hg⟩
+  intro R M ⟨hinv, hg, hlen⟩
   have hBM := hinv.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hV := hinv.2.2.2.2.2.2.2.2.2.2.2.2.2
   have hsp := sp_of_base hC hsp0 hBM hnx (by omega)
@@ -178,7 +185,7 @@ theorem tailB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have n0 : regs .x10 ≠ env.nextAddr := hwS.ne_next (Nat.le_refl _) (by omega)
   -- `Ok`: the point and the value
   · simp only [Tactic.rf]; rw [hk _ (by tn) (by tn) (by tn)]; exact hinv_16
-  · refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
     all_goals try simp only [Tactic.rf]
     · rw [hk _ (by tn) (by tn) (by tn)]; exact hinv_17
     · rw [hk _ (by tn) (by tn) (by tn)]; exact hinv_18
@@ -208,9 +215,19 @@ theorem tailB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     · intro _
       exact ground_st hwS (by omega) hC.apST (ground_st hwS (by omega) hC.apST (ground_st hwS (by omega) hC.apST
         (ground_st hwS (by omega) hC.apST (ground_st0 hwS hC.apST hg1))))
+    · intro _
+      have e16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
+      have e24 : (regs .x10 + 24#64).toNat = (regs .x10).toNat + 24 := toNat_add_ofNat (by omega)
+      have e32 : (regs .x10 + 32#64).toNat = (regs .x10).toNat + 32 := toNat_add_ofNat (by omega)
+      have hl' : M.getMem (top + 18446744073709551552#64) = regs .x12 := by
+        rw [← hlen, Runtime.VecHdrT.vecLen_eq, BitVec.add_assoc]; rfl
+      rw [Runtime.VecHdrT.vecLen_eq, MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e16, e32]; omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e16, e24]; omega)), MachineState.getMem_setMem_eq,
+        hk _ (by tn) (by tn) (by tn)]
+      exact hl'
   -- `Err`
   · simp only [Tactic.rf]; rw [hk _ (by tn) (by tn) (by tn)]; exact hinv_16
-  · refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
     all_goals try simp only [Tactic.rf]
     · rw [hk _ (by tn) (by tn) (by tn)]; exact hinv_17
     · rw [hk _ (by tn) (by tn) (by tn)]; exact hinv_18
@@ -228,6 +245,13 @@ theorem tailB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
         MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e8]; omega)), MachineState.getMem_setMem_eq]
     · intro _
       exact ground_st hwS (by omega) hC.apST (ground_st hwS (by omega) hC.apST (ground_st0 hwS hC.apST hg1))
+    · intro h
+      exfalso
+      apply h
+      have e8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_ofNat (by omega)
+      have e16 : (regs .x10 + 16#64).toNat = (regs .x10).toNat + 16 := toNat_add_ofNat (by omega)
+      rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e16]; omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e8]; omega)), MachineState.getMem_setMem_eq]
 
 set_option rv_sym.heap true in
 /-- On `grind_check`'s error: `err_ok`, the tag's conjunct vacuous (`-1` at the slot's head). -/
@@ -337,7 +361,7 @@ theorem midB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
         (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]; tn)
         (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, Layouts.Vec.byteSize]; tn)
         (by simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte]),
-      ⟨hret1_16, ⟨hret1_17, hret1_18, hret1_19, hret1_20⟩, hret1_21⟩⟩, hg2⟩
+      ⟨hret1_16, ⟨hret1_17, hret1_18, hret1_19, hret1_20⟩, hret1_21⟩⟩, hg2, hret1_22⟩
     iterate 12 · rv_closeT
   -- `Err`: the error into the slot
   · have hO0 : OwnedT env m1 top (regs .x11) := OwnedT.of_next hBM.2.2.2.2.2.2.2.2.1 hF1.1 hP1
@@ -382,9 +406,9 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hsa : SamplesW env p L.samples.idx needS) (hns : NsW env p L.nextScalar.idx needN) :
     specB env p i need :=
   Isa.TContract.mono (keptB env p i L hp hL hnG hnS hnN hgc hsa hns) (fun _ _ _ _ h => h)
-    (fun _ top regs m _ _ ⟨⟨he, hs, _, hn, hP, _⟩, _⟩ ⟨⟨ha, hf, hst', hK, hV, hg⟩, hc⟩ => by
+    (fun _ top regs m _ _ ⟨⟨he, hs, _, hn, hP, _⟩, _⟩ ⟨⟨ha, hf, hst', hK, hV, hg, hl⟩, hc⟩ => by
       have hT := hP.1.1.frameS hK (he.2 ▸ hP.1.2.1) hf hn (by omega) (out_miss hP.1).1 (out_miss hP.1).2
-      exact ⟨⟨ha, hf, hst', ⟨hT.1, he.2 ▸ hT.2.1, hT.2.2, hV⟩, hg⟩, hc⟩)
+      exact ⟨⟨ha, hf, hst', ⟨hT.1, he.2 ▸ hT.2.1, hT.2.2, hV⟩, hg, hl⟩, hc⟩)
     fun _ _ _ _ _ _ _ h => h
 
 variable {env : Env}

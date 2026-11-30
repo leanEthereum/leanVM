@@ -21,8 +21,9 @@
   **The glued claims.** `GOk` per claim (`GluedClaim`, 80 bytes: the weight at `0`, `fold_start` at `72`): its
   `fold_start` at most the alphas drawn (`A`); an `Ood` claim's point (`+ 16`, `+ 24`) of `log_n - fold_start`
   elements, what `eq_eval` asserts; a `Queries` claim's two slices `PlacedS` and its `message_log` (`+ 48`)
-  `log_n - fold_start`. With `point.len() = log_n` (`alphas ++ tail`) this is `GluedWeightEvaluateB.PreB` at
-  `point[fold_start..]` but for its `Fits`, which `gSum` (the claims' `gwBudget`s) accounts. `GluedB` is `GluedT` and
+  `log_n - fold_start`. With `point.len() = log_n` (`alphas ++ tail`) it gives `GluedWeightEvaluateB.PreB` at
+  `point[fold_start..]` but for its `Fits`, which `gSum` (the claims' `gwBudget`s) accounts; it says more than that
+  precondition (`GOk`'s docstring). `GluedB` is `GluedT` and
   `GOk` of every claim; it is kept by a push (`gluedB_push`), a grow (`gluedB_grown`) and any memory agreeing on the
   claims (`gOk_of_words`).
 
@@ -221,7 +222,9 @@ theorem grow_le {R : Reg → Word} {M : MachineState} {L : Nat} :
 
 /-- **A glued claim fits the terminal point** of `L` coordinates, `A` alphas drawn: its `fold_start` at most `A`; an
     `Ood` claim's point of `L - fold_start` elements; a `Queries` claim's slices `PlacedS`, its `message_log`
-    `L - fold_start`. -/
+    `L - fold_start`. Two of these go beyond `GluedWeightEvaluateB.PreB`: `fold_start ≤ A`, for the slice
+    `point[fold_start..]` itself, and the `Queries` claim's `message_log + fold_start = L`, for `iwN`'s bound in
+    `gSum` (and `induced_weight`'s dimension check). -/
 def GOk (env : Env) (M : MachineState) (L A : Nat) (g : Word) : Prop :=
   (M.getMem (g + 72#64)).toNat ≤ A ∧
     (M.getMem g = 18446744073709551615#64 → (M.getMem (g + 24#64)).toNat + (M.getMem (g + 72#64)).toNat = L) ∧
