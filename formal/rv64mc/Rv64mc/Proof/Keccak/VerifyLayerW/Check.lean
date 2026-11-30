@@ -145,7 +145,7 @@ def S266W (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
 
 -- One load of the claim's words, its window found by `omega` over the claim's disjunctive window (see
 -- `VerifyLayerT.p264`): above the default budget.
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 330000 in
 set_option rv_sym.heap true in
 /-- **`claim.mu`'s pointer with values** (instruction 132). -/
 theorem p264W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
@@ -321,7 +321,7 @@ theorem value_at {env : Env} {ret top : Word} {regs : Reg → Word} {m M : Machi
 
 -- One load of the claim's words, its window found by `omega` over the claim's disjunctive window (see
 -- `VerifyLayerT.p264`): above the default budget.
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 430000 in
 set_option rv_sym.heap true in
 /-- **The product check's first limb with values** (instructions 143 to 146): where it differs the run fails and
     the result is `Err` (274), else on (147). -/
@@ -365,7 +365,7 @@ theorem p286W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
 
 -- One load of the claim's words, its window found by `omega` over the claim's disjunctive window (see
 -- `VerifyLayerT.p264`): above the default budget.
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 440000 in
 set_option rv_sym.heap true in
 /-- **The product check's second limb with values** (instructions 147 to 150): where it differs the run fails and
     the result is `Err` (274); else the check holds, and with the result and the transcript back from the frame the
