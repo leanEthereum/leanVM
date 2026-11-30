@@ -75,7 +75,7 @@ structure Pre (D : Nat) (m : MachineData) : Prop where
   lh : Apart GPow.loT 524288 GPow.hiT 524288
 
 /-- **The return**: the `Vec` of `n` words, word `i` `g_pow(i as u32)`. -/
-abbrev Post (D : Nat) : MachineData → MachineData → Prop := MCPost 8 8 32 (D + 152) R
+abbrev Post (D : Nat) : MachineData → MachineData → Prop := MCPostL 8 8 32 (D + 152) R
 
 omit [AllocModel] in
 theorem tab_mem : (GPow.loT, 524288) ∈ tabs ∧ (GPow.hiT, 524288) ∈ tabs ∧ (GPow.mT, 8) ∈ tabs := by
@@ -149,12 +149,6 @@ theorem spec {k : Nat} (hp : Placed code k) (hx : ExtFs) {X : Family → Machine
     (hmal : Spec (Labels.label "malloc") MallocPre (Success MallocPost)) : Spec (Host.addrOf k) Pw (Post D) :=
   MCW.spec (W := W) (Q := Q) hp hx ok laws hd (fun m h => (hP m h).toMC) (fun m h => qOk (hP m h) ht) hX
     (fun _ => hmal) (fun h => nomatch h)
-
-/-- **The multithreaded side**: `DispatchSpec D`, no entry condition. -/
-theorem specMT {k : Nat} (hp : Placed code k) (hx : ExtFs) (hd : DispatchSpec D)
-    (ht : Spec (Labels.label X86.Code.F.New_call_390ccfe5.sym) GPowersTask.Pre GPowersTask.Post)
-    (hmal : Spec (Labels.label "malloc") MallocPre (Success MallocPost)) : Spec (Host.addrOf k) (Pre D) (Post D) :=
-  spec hp hx (DispSpecX.ofMT hd) (fun _ h => h) (fun _ _ _ _ _ => trivial) ht hmal
 
 /-- **On one thread**: `MCPreI` and the family's extra facts. -/
 structure PreI (D : Nat) (m : MachineData) : Prop where

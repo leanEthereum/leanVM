@@ -4,9 +4,10 @@ public import X86.Auto.Leaf
 public import X86.Auto.Frame
 public import X86.Sym.Div
 public import X86.Auto.Outer
+public import X86.Auto.Jump
 
 /-!
-# Rules `multilinear::fold` needs beyond X86/Auto (generic, candidates for X86/Auto)
+# More leaf and call rules (first written for `multilinear::fold`)
 
 - `addOkH`/`leafAddH`: a leaf at a cut with one more heap range, the cut keeping aliases (a caller region's base
   ghost): `leafAdd` through `leafToH` (`addOk` asks `nextOk`, which refuses aliases).
@@ -39,41 +40,9 @@ def callOkP (σ0 : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut2H) 
   callOk2H σ0 res [] A B (relinE σ0 A.toCut B.toCut S) (limOf S) [] && decide (B.heap.length ≤ A.heap.length) &&
     aliasVarOk B && offHeap A (limOf S)
 
-/-- Every leaf of the walk from `A` passes `f`, and its calls return where `A`'s do (`PoolWrap.walkAll`'s check,
-without the FS base). -/
-def walkOk (code : List Directive) (jumps : List (Nat × Nat)) (stops : List Nat) (A : Cut2H) (f : Leaf → Bool) :
-    Bool :=
-  match run code jumps stops A.i A.toCut2.S with
-  | some lv => lv.all fun lf => (match lf.stop with
-    | .call _ i => i == A.ret
-    | _ => true) && f lf
-  | none => false
-
 section
 variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
-
-/-- **A walk whose leaves pass a decided check**, each passing leaf continued. -/
-theorem At2H.walkOk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
-    (hA : At2H k m0 fsz O A P g st) {f : Leaf → Bool} (hw : walkOk code jt cuts A f = true)
-    {R : MachineState → Prop}
-    (cont : ∀ lf, f lf = true → ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (stepX) R st') :
-    Eventually (stepX) R st := by
-  unfold X86.Auto.walkOk at hw
-  split at hw
-  · rename_i lv hr
-    have hall := List.all_eq_true.mp hw
-    refine At2H.walk hp hA hr (allOf_of_forall fun lf hl => ?_) (allOf_of_forall fun lf hl => ?_)
-    · have h1 := (Bool.and_eq_true _ _ ▸ hall lf hl).1
-      obtain ⟨cs, S, s⟩ := lf
-      cases s with
-      | call l i =>
-        simp only [beq_iff_eq] at h1
-        subst h1
-        rfl
-      | _ => trivial
-    · exact cont lf (Bool.and_eq_true _ _ ▸ hall lf hl).2
-  · cases hw
 
 /-- **A leaf at a cut with aliases and one more heap range** `e`: `leafAdd`'s facts. -/
 theorem leafAddH (hA : At2H k m0 fsz O A P g st) {σ0 : List (Nat × Sym)} {cs : List (SBool × Bool)}

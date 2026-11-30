@@ -17,7 +17,7 @@ back from `dispatch` `cD`, the `n = 0` path `cZ`); `MCW.ok` decides every leaf o
 (`walkAll`), so an instance is its skeleton, `decide +kernel` of `W.ok es cb task` (the family's element size,
 closure bytes and task: code facts only), and its `SlotsFam` (`PoolFam.lean`).
 
-`MCW.spec` proves `Spec (Host.addrOf k) Pw (MCPost …)` from `MCPre`, the family's obligations `Q.Ok`, the
+`MCW.spec` proves `Spec (Host.addrOf k) Pw (MCPostL …)` from `MCPre`, the family's obligations `Q.Ok`, the
 allocator's contract and `dispatch`'s (`DispSpecX D X`, `X` given at the call: `MCW.specI` on one thread, from `Amb`).
 -/
 
@@ -92,6 +92,8 @@ structure MCW where
   cA : Cut2H
   cD : Cut2H
   cZ : Cut2H
+  /-- The code tests `n = 0` (else `n > 0` is the caller's, `MCPre.npos`, and `cZ` is unused). -/
+  zt : Bool := true
 
 namespace MCW
 
@@ -119,12 +121,13 @@ variable (W : MCW) (es cb : Nat) (task : Label)
 
 /-- **The entry's leaves**: to `cZ` (`n = 0`), or the allocator (`n > 0`, its size `es n`, `cA`'s result the
 buffer). -/
-def eLeaf (lf : Leaf) : Bool := match lf.stop with
-  | .at i => i == W.cZ.i && nextOkH named (W.cE cb) W.cZ lf.S && lf.conds.contains (zC (.var 4), true) &&
+def eLeaf (lf : Leaf) : Bool := (limOf lf.S).all (fun q => decide (q.1 < 2 ∧ q.2.2 ≤ sizeAt (W.cE cb).toCut q.1)) &&
+  match lf.stop with
+  | .at i => W.zt && i == W.cZ.i && nextOkH named (W.cE cb) W.cZ lf.S && lf.conds.contains (zC (.var 4), true) &&
       W.cZ.hregs.isEmpty && linEq (sv (infer (solveσ named (W.cE cb).toCut W.cZ.toCut lf.S) []
         (W.cE cb).toCut W.cZ.toCut (relinE (solveσ named (W.cE cb).toCut W.cZ.toCut lf.S) (W.cE cb).toCut
           W.cZ.toCut lf.S)) 18) (.var 4)
-  | .call l i => l == W.alloc && i == W.cA.i && lf.conds.contains (zC (.var 4), false) &&
+  | .call l i => l == W.alloc && i == W.cA.i && (!W.zt || lf.conds.contains (zC (.var 4), false)) &&
       callOk2H named [(.rax, 19)] [] (W.cE cb) W.cA (relinE named (W.cE cb).toCut W.cA.toCut lf.S) (limOf lf.S)
         [] &&
       frameCall (W.cE cb).toCut (relinE named (W.cE cb).toCut W.cA.toCut lf.S) W.fsz &&
@@ -161,11 +164,12 @@ def ok : Bool :=
   W.cA.rs == (17, W.fsz + 8) :: rest cb && W.cA.hregs.isEmpty && W.cA.heap == [blk es] &&
     W.cA.rs.all (fun q => decide (0 < q.2)) &&
     W.cD.rs == (17, W.fsz + 8) :: rest cb && W.cD.heap.isEmpty && W.cD.hregs.isEmpty &&
-    W.cZ.rs == (17, W.fsz + 8) :: rest cb && W.cZ.heap.isEmpty &&
-    decide (cb + 16 ≤ W.fsz + 8) && decide (W.fsz % 16 = 0) && (W.rust || W.alloc == "malloc") &&
+    (!W.zt || W.cZ.rs == (17, W.fsz + 8) :: rest cb && W.cZ.heap.isEmpty) &&
+    decide (cb + 16 ≤ W.fsz + 8) && decide (W.fsz % 16 = 0) && decide (0 < es) && (W.rust || W.alloc == "malloc") &&
     walkAll W.code W.jumps W.stops (W.cE cb) (eLeaf W es cb) &&
     walkAll W.code W.jumps W.stops W.cB (dLeaf W cb task W.cB [] (.var 19) (.var 18) true) &&
-    walkAll W.code W.jumps W.stops W.cZ (dLeaf W cb task W.cZ [(19, .lit W.al)] (.lit W.al) (.lit 0) false) &&
+    (!W.zt || walkAll W.code W.jumps W.stops W.cZ
+      (dLeaf W cb task W.cZ [(19, .lit W.al)] (.lit W.al) (.lit 0) false)) &&
     walkAll W.code W.jumps W.stops W.cD (rLeaf W)
 
 end MCW
@@ -182,22 +186,23 @@ structure MCW.Facts (W : MCW) (Q : SlotsFam) : Prop where
   rsD : W.cD.rs = (17, W.fsz + 8) :: MCW.rest Q.cb
   hpD : W.cD.heap = []
   hrD : W.cD.hregs = []
-  rsZ : W.cZ.rs = (17, W.fsz + 8) :: MCW.rest Q.cb
-  hpZ : W.cZ.heap = []
+  rsZ : W.zt = true → W.cZ.rs = (17, W.fsz + 8) :: MCW.rest Q.cb ∧ W.cZ.heap = []
   cbf : Q.cb + 16 ≤ W.fsz + 8
   f16 : W.fsz % 16 = 0
+  esPos : 0 < Q.es
   mal : W.rust = true ∨ W.alloc = "malloc"
   wE : walkAll W.code W.jumps W.stops (W.cE Q.cb) (MCW.eLeaf W Q.es Q.cb) = true
   wB : walkAll W.code W.jumps W.stops W.cB (MCW.dLeaf W Q.cb Q.task W.cB [] (.var 19) (.var 18) true) = true
-  wZ : walkAll W.code W.jumps W.stops W.cZ
+  wZ : W.zt = true → walkAll W.code W.jumps W.stops W.cZ
     (MCW.dLeaf W Q.cb Q.task W.cZ [(19, .lit W.al)] (.lit W.al) (.lit 0) false) = true
   wD : walkAll W.code W.jumps W.stops W.cD (MCW.rLeaf W) = true
 
 theorem MCW.facts {W : MCW} {Q : SlotsFam} (h : W.ok Q.es Q.cb Q.task = true) : W.Facts Q := by
   simp only [MCW.ok, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff, Bool.or_eq_true,
-    and_assoc] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16⟩
+    Bool.not_eq_true', and_assoc] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h10, h11, h9, h12, h13, h14, h15, h16⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, fun hz => h8.resolve_left (by rw [hz]; decide), h10, h11, h9, h12, h13, h14,
+    fun hz => h15.resolve_left (by rw [hz]; decide), h16⟩
 
 /-! ## Evaluation helpers -/
 
@@ -240,6 +245,65 @@ theorem At2H.nIn_of (hA : At2H k m fsz O A P g st) {cs : List (SBool × Bool)}
 
 end
 
+/-- **The registry after the allocation of `n` bytes at `p`** (none for `n = 0`): `p`'s entry `n` bytes, every other
+entry as at `m`; every byte not data memory at `m` outside the block and the registry still not. -/
+def RegB [AllocModel] (m : MachineData) (p : BitVec 64) (n : Nat) (d : DataMem) : Prop :=
+  (0 < n → live d p = some n) ∧ (∀ q, (0 < n → q ≠ p) → live d q = live m.dmem q) ∧
+    ∀ q, m.dmem.get? q = none → ¬ InRange p n q → ¬ InRange base size q → d.get? q = none
+
+/-! ## The registry kept -/
+
+section
+variable [AllocModel] {fsz c : Nat} {m : MachineData}
+
+/-- The registry's bytes outside a range apart from it. -/
+theorem regOut {x : BitVec 64} {n : Nat} (hnw : NoWrap x n) (hg : Apart x n base size) {i : Nat} (hi : i < size) :
+    ¬ InRange x n (base + BitVec.ofNat 64 i) :=
+  fun h => not_in_apart hnw base_nw hg h (DispatchKit.inRange_self base_nw hi)
+
+/-- **A leaf of a cut whose regions 0 and 1 are the frame and the header keeps the registry** (its writes inside
+them, decided). -/
+theorem leafReg [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
+    {d' : MachineData} (hW : MCWin fsz c m) (hA : At2H k m fsz O A P g st) (hr0 : A.rs[0]? = some (17, fsz + 8))
+    (hr1 : A.rs[1]? = some (5, 24))
+    (hlim : (limOf S).all (fun q => decide (q.1 < 2 ∧ q.2.2 ≤ sizeAt A.toCut q.1)) = true)
+    (hm : Match (A.envAt k g st.data) S d') : live d'.dmem = live st.data.dmem :=
+  live_congr fun _ hi => hm.sameOutside_within hA.wf (writesWithin_limOf S) _ fun h =>
+    (inLim_mc hA hW.win hr0 hr1 hlim h).elim (regOut hW.win.nw hW.win.g hi) (regOut hW.oNw hW.oG hi)
+
+/-- **`dispatch` keeps the registry**: its outputs miss it, its window lies in the stack window. -/
+theorem post_reg {d d' : MachineData} (hW : MCWin fsz c m) (hE : DispEntry fsz c m d) {D : Nat} {F : Family}
+    (hK : D + F.S ≤ stack + c) (hof : ∀ p, F.out d 0 (nOf d) p → ¬ InRange base size p) (hq : Post D F d d') :
+    live d'.dmem = live d.dmem := by
+  have hsp := hW.win.sp
+  have hnw := hW.win.nw
+  unfold NoWrap at hnw
+  have hr : (rspOf d).toNat = (rspOf m).toNat - fsz := by rw [hE.rsp, toNat_below (by omega)]
+  have : (winBase m fsz c).toNat = (rspOf m).toNat - (stack + c + fsz) := toNat_below (by omega)
+  refine live_congr fun i hi => hq.2.1 _ fun h => h.elim (fun h => hof _ h (DispatchKit.inRange_self base_nw hi))
+    fun h => regOut hW.win.nw hW.win.g hi ?_
+  have h' : InRange (rspOf d - BitVec.ofNat 64 (D + F.S)) (D + F.S) (base + BitVec.ofNat 64 i) := h
+  rw [inRange_iff (by rw [toNat_below (by omega)]; omega), toNat_below (by omega)] at h'
+  exact (inRange_iff (by omega)).mpr (by omega)
+
+/-- **A range below a wrapper's frame inside its stack window misses what was not data memory at the entry.** -/
+theorem below_frame {d : MachineData} (hW : MCWin fsz c m) (hr : rspOf d = rspOf m - BitVec.ofNat 64 fsz) {K : Nat}
+    (hK : K ≤ stack + c) {q : BitVec 64} (hq : m.dmem.get? q = none) :
+    ¬ InRange (rspOf d - BitVec.ofNat 64 K) K q := by
+  intro h
+  have hsp := hW.win.sp
+  have hnw := hW.win.nw
+  unfold NoWrap at hnw
+  have hb : (winBase m fsz c).toNat = (rspOf m).toNat - (stack + c + fsz) := toNat_below (by omega)
+  have hd : (rspOf d).toNat = (rspOf m).toNat - fsz := by rw [hr, toNat_below (by omega)]
+  rw [inRange_iff (by rw [toNat_below (by omega)]; omega), toNat_below (by omega)] at h
+  have := hW.mapped (a := q) (.inl ((inRange_iff (by omega)).mpr (by omega)))
+  rw [hq] at this
+  cases this
+
+end
+
 /-! ## The contract -/
 
 section
@@ -255,14 +319,27 @@ structure MCPre (W : MCW) (Q : SlotsFam) (D : Nat) (m : MachineData) : Prop wher
   nes : Q.es * nIn m < 2 ^ 64
   lab : (Labels.label Q.task).toBitVec.toNat < 2 ^ 32
   c32 : 32 ≤ D + Q.S
+  npos : W.zt = false → 0 < nIn m
 
 /-- Back from the allocator: `n`, the buffer fresh at the entry. -/
 def MCW.InvA (es : Nat) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 18 = reg m .rsi ∧ 0 < nIn m ∧ g 19 ≠ 0 ∧ NoWrap (g 19) (es * nIn m) ∧ Mapped d.dmem (g 19) (es * nIn m) ∧
-    Apart (g 19) (es * nIn m) base size ∧ ∀ i < es * nIn m, m.dmem.get? (g 19 + BitVec.ofNat 64 i) = none
+    Apart (g 19) (es * nIn m) base size ∧ (∀ i < es * nIn m, m.dmem.get? (g 19 + BitVec.ofNat 64 i) = none) ∧
+    RegB m (g 19) (es * nIn m) d.dmem
 
-/-- The `n = 0` path. -/
-def MCW.InvZ (m : MachineData) (g : Nat → BitVec 64) (_ : MachineData) : Prop := g 18 = reg m .rsi ∧ nIn m = 0
+/-- The `n = 0` path: the registry kept. -/
+def MCW.InvZ (W : MCW) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  g 18 = reg m .rsi ∧ nIn m = 0 ∧ W.zt = true ∧ RegB m (BitVec.ofNat 64 W.al) 0 d.dmem
+
+/-- Back from `dispatch`: `InvDQ` and the registry. -/
+def InvDL (Q : SlotsFam) (al : Nat) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+  InvDQ Q al m g d ∧ RegB m (ptrOf m d.dmem) (Q.es * nIn m) d.dmem
+
+/-- **`map_collect`'s return**: `MCPost` and the registry (the buffer's entry, the others kept, no other byte made data
+memory). -/
+def MCPostL (es al fsz c : Nat) (R : MachineData → Nat → DataMem → BitVec 64 → Prop) (m m' : MachineData) :
+    Prop :=
+  MCPost es al fsz c R m m' ∧ RegB m (ptrOf m m'.dmem) (es * nIn m) m'.dmem
 
 end
 
@@ -336,30 +413,38 @@ theorem MCW.entryAt (hpre : MCPre W Q D m) :
     exact mcEntryC hpre.w (hpre.ro.map _ hx) (hpre.ro.nw _ hx) (hpre.ro.out _ hx) (hpre.ro.win _ hx)
       (hpre.ro.reg _ hx)
 
-/-- **The entry**: the allocator's call back at `cA` (`n > 0`), or the `n = 0` path at `cZ`. -/
+/-- **The entry**: the allocator's call back at `cA` (`n > 0`), or the `n = 0` path at `cZ`; the registry tracked. -/
 theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : MCPre W Q D m)
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
     (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
     Eventually (stepX) (fun st =>
       (∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cA (MCW.InvA Q.es m) g st) ∨
-      ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cZ (MCW.InvZ m) g st) ⟨m, Host.addrOf k⟩ := by
+      ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cZ (MCW.InvZ W m) g st) ⟨m, Host.addrOf k⟩ := by
   have hE := MCW.entryAt (k := k) hpre
+  have hr0 : (W.cE Q.cb).rs[0]? = some (17, W.fsz + 8) := rfl
+  have hr1 : (W.cE Q.cb).rs[1]? = some (5, 24) := by
+    unfold MCW.cE MCW.rest
+    split <;> rfl
   refine At2H.walkAll hx hp hE hF.wE fun ⟨cs, S, s⟩ hf st1 hl _ => ?_
   cases s with
   | «at» i =>
     simp only [MCW.eLeaf, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, and_assoc] at hf
-    obtain ⟨rfl, hnx, hz, hzr, h18⟩ := hf
-    exact leafToH hE (σ0 := MCW.named) (B := W.cZ) (P' := MCW.InvZ m) hnx (fun st' _ hc =>
+    obtain ⟨hlim, hzt, rfl, hnx, hz, hzr, h18⟩ := hf
+    exact leafToH hE (σ0 := MCW.named) (B := W.cZ) (P' := MCW.InvZ W m) hnx (fun st' hm hc =>
       ⟨fun q hq => absurd (hzr ▸ hq) List.not_mem_nil,
-        ⟨(g'_lin h18).trans (At2H.ev_rsi hE), (At2H.nIn_of hE hc hz).mpr rfl⟩,
+        ⟨(g'_lin h18).trans (At2H.ev_rsi hE), (At2H.nIn_of hE hc hz).mpr rfl, hzt,
+          fun h => absurd h (Nat.lt_irrefl 0), fun q _ => by rw [leafReg hpre.w hE hr0 hr1 hlim hm],
+          fun q h0 _ _ => by rw [leaf_fresh hpre.w hE hr0 hr1 hlim hm h0]; exact h0⟩,
         fun hB => .inr ⟨_, hB⟩⟩) st1 hl
   | call l i =>
     simp only [MCW.eLeaf, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true', and_assoc] at hf
-    obtain ⟨rfl, rfl, hz, hc2, hfc, hdi, hsi, hav, h18⟩ := hf
+    obtain ⟨hlim, rfl, rfl, hz, hc2, hfc, hdi, hsi, hav, h18⟩ := hf
     have hn0 : 0 < nIn m := by
-      have := At2H.nIn_of hE hl.2.1 hz
-      simp only [Bool.false_eq_true, iff_false] at this
-      omega
+      cases hzt : W.zt
+      · exact hpre.npos hzt
+      · have := At2H.nIn_of hE hl.2.1 (hz.resolve_left (by rw [hzt]; decide))
+        simp only [Bool.false_eq_true, iff_false] at this
+        omega
     have hm := relinE_match MCW.named (W.cE Q.cb).toCut W.cA.toCut hl.1
     have hk1 := hE.kept.trans (hl.1.kept hE.wf)
     have hes : Q.es < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.le_mul_of_pos_right _ hn0) hpre.nes
@@ -368,9 +453,14 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     have hsz : (reg st1.data .rdi).toNat = Q.es * nIn m := by
       rw [hdiv, BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hes, Nat.mul_comm]
       exact Nat.mod_eq_of_lt hpre.nes
+    have hreg1 : live st1.data.dmem = live m.dmem := leafReg hpre.w hE hr0 hr1 hlim hl.1
+    have hrsp := hE.rsp_call hm hfc
     -- what both allocators give back
     have hB : ∀ st2 : MachineState, reg st2.data .rax ≠ 0 →
         Fresh st1.data.dmem st2.data.dmem (reg st2.data .rax) (reg st1.data .rdi).toNat →
+        Adds st1.data.dmem st2.data.dmem (reg st2.data .rax) (reg st1.data .rdi).toNat →
+        (∀ q, m.dmem.get? q = none → ¬ InRange (reg st2.data .rax) (reg st1.data .rdi).toNat q →
+          ¬ InRange base size q → st2.data.dmem.get? q = st1.data.dmem.get? q) →
         heapOf (W.cA.heap.drop (W.cE Q.cb).heap.length) (W.cA.envAt k (gCH MCW.named [(.rax, 19)] [] (W.cE Q.cb) W.cA
           (relinE MCW.named (W.cE Q.cb).toCut W.cA.toCut S) ((W.cE Q.cb).envAt k (entryG m W.fsz []) m)
           st2.data) st2.data) = [(reg st2.data .rax, (reg st1.data .rdi).toNat)] ∧
@@ -382,15 +472,16 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
         MCW.InvA Q.es m (gCH MCW.named [(.rax, 19)] [] (W.cE Q.cb) W.cA
           (relinE MCW.named (W.cE Q.cb).toCut W.cA.toCut S) ((W.cE Q.cb).envAt k (entryG m W.fsz []) m)
           st2.data) st2.data := by
-      intro st2 hax hfr
+      intro st2 hax hfr had hfrm
       have g19 : gCH MCW.named [(.rax, 19)] [] (W.cE Q.cb) W.cA (relinE MCW.named (W.cE Q.cb).toCut W.cA.toCut S)
           ((W.cE Q.cb).envAt k (entryG m W.fsz []) m) st2.data 19 = reg st2.data .rax := gCH_res
       have g18 : gCH MCW.named [(.rax, 19)] [] (W.cE Q.cb) W.cA (relinE MCW.named (W.cE Q.cb).toCut W.cA.toCut S)
           ((W.cE Q.cb).envAt k (entryG m W.fsz []) m) st2.data 18 = reg m .rsi :=
         (gCH_lin (t := .var 4) (by decide) (by decide) h18).trans (At2H.ev_rsi hE)
       obtain ⟨hnw, hnone, hmap, hreg⟩ := hfr
-      rw [hsz] at hnw hnone hmap hreg
-      refine ⟨?_, aliases_var hav _ _ _, g18, hn0, ?_, ?_, ?_, ?_, fun i hi => ?_⟩
+      rw [hsz] at hnw hnone hmap hreg had
+      refine ⟨?_, aliases_var hav _ _ _, g18, hn0, ?_, ?_, ?_, ?_, fun i hi => ?_, fun _ => ?_, fun q hq => ?_,
+        fun q hq h1 h2 => ?_⟩
       · rw [hF.hpA]
         show heapOf [MCW.blk Q.es] _ = _
         simp only [heapOf, MCW.blk, List.map_cons, List.map_nil, ev_var, ev_bin, ev_lit, vars_envAt, ap_mul, g18,
@@ -406,6 +497,12 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
           have := hk1 _ (by rw [h]; rfl)
           rw [hnone i hi] at this
           cases this
+      · rw [g19]; exact had.new
+      · rw [g19] at hq
+        rw [had.keep q (hq (Nat.mul_pos hF.esPos hn0)), hreg1]
+      · rw [g19] at h1
+        rw [hfrm q hq (by rw [hsz]; exact h1) h2, leaf_fresh hpre.w hE hr0 hr1 hlim hl.1 hq]
+        exact hq
     cases hr : W.rust
     · have hal : W.alloc = "malloc" := hF.mal.resolve_left (by rw [hr]; decide)
       have hpc := hl.2.2
@@ -413,7 +510,9 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
       refine (At2H.mallocH hE hpre.w.win (by have := hpre.c32; omega) (fun o ho => by cases ho) hm hpc (hmal hr) rfl
         (σ0 := MCW.named) (res := [(.rax, 19)]) (resM := []) (lim := limOf S) hc2 hfc fun st2 hq => ?_).mono
         fun _ h => .inl ⟨_, h⟩
-      exact hB st2 hq.2 (hq.1.2.1 hq.2).1
+      obtain ⟨hfr, -, had, hf⟩ := hq.1.2.1 hq.2
+      exact hB st2 hq.2 hfr had fun q h0 h1 h2 => hf q fun h => h.elim h1 fun h => h.elim h2 fun h =>
+        below_frame hpre.w hrsp (K := stack) (by omega) h0 h
     · have hsi' := hsi.resolve_left (by rw [hr]; decide)
       have hE' := hE
       rw [List.append_nil] at hE'
@@ -424,7 +523,9 @@ theorem MCW.entry (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
       refine (At2H.rustAlloc hE' hpre.w.win hpre.c32 hm hl.2.2 (hra hr) rfl (σ0 := MCW.named) (res := [(.rax, 19)])
         (resM := []) (lim := limOf S) hc2 hfc hal2 fun st2 hq => ?_).mono fun _ h => .inl ⟨_, by
           rw [List.append_nil]; exact h⟩
-      exact hB st2 hq.2 (hq.1.2.1 hq.2).1
+      obtain ⟨hfr, -, had, hf⟩ := hq.1.2.1 hq.2
+      exact hB st2 hq.2 hfr had fun q h0 h1 h2 => hf q fun h => h.elim h1 fun h => h.elim h2 fun h =>
+        below_frame hpre.w hrsp (K := stack + 32) (by have := hpre.c32; omega) h0 h
   | ret a => simp [MCW.eLeaf] at hf
   | out l => simp [MCW.eLeaf] at hf
   | stuck i => simp [MCW.eLeaf] at hf
@@ -467,10 +568,12 @@ theorem At2H.keptOut {J : List (BitVec 64 × Nat)} {A : Cut2H} {P : (Nat → Bit
       cases this
   · simp [Cut2H.H, heapOf, hH] at ho'
 
-/-- **A leaf calling `dispatch`** from a cut `A` of the wrapper (`cB` or `cZ`): `SD` from the leaf's decided facts,
-`dispatch`'s precondition from the family (`preF_of`), back at `cD` with `InvDQ` (`afterDispQ`). -/
-theorem MCW.dispLeaf (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws) (hQ : Q.Ok W.fsz (D + Q.S) m)
-    {X : Family → MachineData → Prop} (hd : DispSpecX D X) (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
+/-- **A leaf calling `dispatch`**, the registry carried: `MCW.dispLeaf`'s steps, the registry at the cut kept by the
+leaf (`leafReg`) and by `dispatch` (`post_reg`). -/
+theorem MCW.dispLeaf (hcbf : Q.cb + 16 ≤ W.fsz + 8) (hf16 : W.fsz % 16 = 0) (hpre : MCPre W Q D m) (hL : Q.Laws)
+    (hQ : Q.Ok W.fsz (D + Q.S) m)
+    {X : Family → MachineData → Prop} (hd : DispSpecX D X)
+    (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
     {J : List (BitVec 64 × Nat)} {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) A P g st) (hJ : J1 m J)
     (hrs : A.rs = (17, W.fsz + 8) :: MCW.rest Q.cb) (hH : A.heap = []) {σ0 : List (Nat × Sym)} {S : SState}
@@ -479,10 +582,11 @@ theorem MCW.dispLeaf (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws) (hQ :
     (hGv : Gt.eval (A.envAt k g st.data) = G) (hcapv : capt.eval (A.envAt k g st.data) = reg m .rsi)
     (h18g : g 18 = reg m .rsi) (hb : ∀ d : MachineData, Kept st.data.dmem d.dmem → BufE Q.es m d G)
     (h0 : nIn m = 0 → G = BitVec.ofNat 64 W.al) (hJout : ∀ a, InRange G (Q.es * nIn m) a → InOuter J a)
+    (hreg : RegB m G (Q.es * nIn m) st.data.dmem)
     {st1 : MachineState} (hl : Leaf.Holds (A.envAt k g st.data) k ⟨cs, S, .call dispatchLabel W.cD.i⟩ st1)
     (hfs : st1.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (fun st2 => ∃ J', J1 m J' ∧ ∃ g', At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J') W.cD
-      (InvDQ Q W.al m) g' st2) st1 := by
+      (InvDL Q W.al m) g' st2) st1 := by
   simp only [MCW.dLeaf, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, true_and, and_assoc] at hf
   obtain ⟨hok, hlim, hsi, hdx, hS0, hS1, hdi, hG, hcap, hptr, hcopy, h18⟩ := hf
   have hm := hl.1
@@ -497,7 +601,10 @@ theorem MCW.dispLeaf (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws) (hQ :
     have := hlim
     rw [List.all_append, Bool.and_eq_true] at this
     exact this.1
-  have hcbf := hF.cbf
+  have hlimS : (limOf S).all (fun q => decide (q.1 < 2 ∧ q.2.2 ≤ sizeAt A.toCut q.1)) = true := by
+    have := hlim
+    rw [List.all_append, Bool.and_eq_true] at this
+    exact this.2
   have hK : D + Q.S ≤ stack + (D + Q.S) := by omega
   obtain ⟨hsiv, hdxv⟩ := dispArgs hA hr0 hm hr hsi hdx hpre.lab
   have hn : reg st1.data .rdi = reg m .rsi := by
@@ -539,47 +646,61 @@ theorem MCW.dispLeaf (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws) (hQ :
   have h18' : ∀ d2, gCH σ0 [] [] A W.cD (relinE σ0 A.toCut W.cD.toCut S) (A.envAt k g st.data) d2 18 =
       reg m .rsi := fun _ => by
     rw [gCH_lin (t := .var 18) (by decide) (by decide) h18, ev_var, vars_envAt, h18g]
-  exact (At2H.callDispatch hd (Q.F m) hA hJ hpre.w.win hok rfl (by rw [hL.S]; exact hK) hpre.w.al hF.f16 hl
+  have hK' : D + (Q.F m).S ≤ stack + (D + Q.S) := by rw [hL.S]; exact hK
+  have hof : ∀ p, (Q.F m).out st1.data 0 (nOf st1.data) p → m.dmem.get? p = none := fun p h =>
+    (hD.bf.none ((hD.out0 hL).mp h)).1
+  have hreg1 : live st1.data.dmem = live st.data.dmem := leafReg hpre.w hA hr0 hr1 hlimS hm
+  exact (At2H.callDispatch hd (Q.F m) hA hJ hpre.w.win hok rfl (by rw [hL.S]; exact hK) hpre.w.al hf16 hl
     (fun _ _ _ hwin => ⟨preF_of hL hQ hpre.w hpre.ro hD hcbf hK hwin, hX _ _ hD⟩)
     (fun a ha => .inr (hJout a ((hD.out0 hL).mp ha)))
-    (fun st2 _ hq => afterDispQ hL hQ hpre.w hD h0 hcapw hptrw hK hq (h18' _))).mono
+    (fun st2 _ hq => ⟨afterDispQ hL hQ hpre.w hD h0 hcapw hptrw hK hq (h18' _), by
+      have hP : ptrOf m st2.data.dmem = G := by
+        rw [← hptrw]
+        exact word_congr fun i hi => post_header hpre.w hE hK' hof hq (inRange_off hpre.w.oNw (o := 8) (by omega))
+      have hlv : live st2.data.dmem = live st.data.dmem :=
+        (post_reg hpre.w hE hK' (fun p h => (hD.bf.none ((hD.out0 hL).mp h)).2) hq).trans hreg1
+      rw [hP]
+      refine ⟨by rw [hlv]; exact hreg.1, fun q hq => by rw [hlv]; exact hreg.2.1 q hq, fun q h0 h1 h2 => ?_⟩
+      rw [hq.2.1 q fun h => h.elim (fun h => h1 ((hD.out0 hL).mp h)) fun h => below_frame hpre.w hE.rsp hK' h0 h,
+        leaf_fresh hpre.w hA hr0 hr1 hlimS hm h0]
+      exact hreg.2.2 q h0 h1 h2⟩)).mono
     fun _ ⟨J', hJ', h⟩ => ⟨J', hJ', _, h⟩
 
 /-- **The `n = 0` path**: `dispatch` over no tasks, back at `cD`. -/
 theorem MCW.zStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws)
     (hQ : Q.Ok W.fsz (D + Q.S) m) {X : Family → MachineData → Prop} (hd : DispSpecX D X)
     (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cZ (MCW.InvZ m) g st)
+    (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cZ (MCW.InvZ W m) g st)
     (hfs : st.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (fun st2 => ∃ J, J1 m J ∧ ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) W.cD
-      (InvDQ Q W.al m) g st2) st := by
-  obtain ⟨h18, hn0⟩ := hA.p
-  refine At2H.walkAll hx hp hA hF.wZ fun ⟨cs, S, s⟩ hf st1 hl hfs1 => ?_
+      (InvDL Q W.al m) g st2) st := by
+  obtain ⟨h18, hn0, hzt, hRB⟩ := hA.p
+  refine At2H.walkAll hx hp hA (hF.wZ hzt) fun ⟨cs, S, s⟩ hf st1 hl hfs1 => ?_
   cases s with
   | call l i =>
     have hf' := hf
     simp only [MCW.dLeaf, Bool.and_eq_true, beq_iff_eq, and_assoc] at hf'
     obtain ⟨rfl, rfl, -⟩ := hf'
-    exact MCW.dispLeaf hF hpre hL hQ hd hX hA J1.nil hF.rsZ hF.hpZ hf (G := BitVec.ofNat 64 W.al) (ev_lit _ _)
+    exact MCW.dispLeaf hF.cbf hF.f16 hpre hL hQ hd hX hA J1.nil (hF.rsZ hzt).1 (hF.rsZ hzt).2 hf
+      (G := BitVec.ofNat 64 W.al) (ev_lit _ _)
       (by rw [ev_lit]; apply BitVec.eq_of_toNat_eq; rw [show (reg m .rsi).toNat = nIn m from rfl, hn0]; rfl) h18
       (fun _ _ => .inl hn0) (fun _ => rfl)
       (fun a ha => absurd (show InRange _ (Q.es * nIn m) a from ha) (by rw [hn0, Nat.mul_zero]; exact not_inRange_zero))
-      hl (hfs1.trans hfs)
+      (by rw [hn0, Nat.mul_zero]; exact hRB) hl (hfs1.trans hfs)
   | stuck i => simp [MCW.dLeaf] at hf
   | «at» i => simp [MCW.dLeaf] at hf
   | ret a => simp [MCW.dLeaf] at hf
   | out l => simp [MCW.dLeaf] at hf
 
-/-- **Back from the allocator**: the buffer given back to the outer bytes, the null check's trap refuted,
-`dispatch` over the `n` slots, back at `cD`. -/
+/-- **Back from the allocator**: `MCW.bStep`, the registry carried. -/
 theorem MCW.bStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws)
     (hQ : Q.Ok W.fsz (D + Q.S) m) {X : Family → MachineData → Prop} (hd : DispSpecX D X)
     (hX : ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ []) W.cA (MCW.InvA Q.es m) g st)
     (hfs : st.data.regs.fsBase = m.regs.fsBase) :
     Eventually (stepX) (fun st2 => ∃ J, J1 m J ∧ ∃ g, At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) W.cD
-      (InvDQ Q W.al m) g st2) st := by
-  obtain ⟨h18, hn0, h19, hnw, hmap, hreg, hfr0⟩ := hA.p
+      (InvDL Q W.al m) g st2) st := by
+  obtain ⟨h18, hn0, h19, hnw, hmap, hreg, hfr0, hRB⟩ := hA.p
   have hes := hpre.nes
   have hB0 := At2H.heapToOut hA hF.hrA (T := []) (e := MCW.blk Q.es) hF.hpA (x := g 19) (l := Q.es * nIn m) (by
     simp only [MCW.blk, ev_var, ev_bin, ev_lit, vars_envAt, ap_mul, h18, Prod.mk.injEq, true_and]
@@ -598,9 +719,9 @@ theorem MCW.bStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
     have hf' := hf
     simp only [MCW.dLeaf, Bool.and_eq_true, beq_iff_eq, and_assoc] at hf'
     obtain ⟨rfl, rfl, -⟩ := hf'
-    exact MCW.dispLeaf hF hpre hL hQ hd hX hB (J1.bytes hfr0) hF.rsA rfl hf h19' h18' h18
+    exact MCW.dispLeaf hF.cbf hF.f16 hpre hL hQ hd hX hB (J1.bytes hfr0) hF.rsA rfl hf h19' h18' h18
       (fun _ hk => .inr ⟨hnw, hmap.of_kept hk, hreg, hfr0⟩) (fun h => absurd h (by omega))
-      (fun a ha => inOuter_bytesJ hnw ha) hl (hfs1.trans hfs)
+      (fun a ha => inOuter_bytesJ hnw ha) hRB hl (hfs1.trans hfs)
   | stuck i =>
     simp only [MCW.dLeaf, Bool.true_and, Bool.or_eq_true] at hf
     refine leafNo (fun hc => ?_) st1 hl
@@ -616,13 +737,13 @@ theorem MCW.bStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : M
   | ret a => simp [MCW.dLeaf] at hf
   | out l => simp [MCW.dLeaf] at hf
 
-/-- **Back from `dispatch`**: the length set, the return. -/
+/-- **Back from `dispatch`**: `MCW.retStep`, the registry carried to `MCPostL`. -/
 theorem MCW.retStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre : MCPre W Q D m) (hL : Q.Laws)
     {J : List (BitVec 64 × Nat)} (hJ : J1 m J) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) W.cD (InvDQ Q W.al m) g st) :
+    (hA : At2H k m W.fsz (allocO m W.fsz (D + Q.S) ++ J) W.cD (InvDL Q W.al m) g st) :
     Eventually (stepX) (fun st' => st'.pc = X86.retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
-      MCPost Q.es W.al W.fsz (D + Q.S) Q.R m st'.data) st := by
-  obtain ⟨h18, hcap, hz, hfr, hit⟩ := hA.p
+      MCPostL Q.es W.al W.fsz (D + Q.S) Q.R m st'.data) st := by
+  obtain ⟨⟨h18, hcap, hz, hfr, hit⟩, hRB⟩ := hA.p
   have hr0 : W.cD.rs[0]? = some (17, W.fsz + 8) := by rw [hF.rsD]; rfl
   have hr1 : W.cD.rs[1]? = some (5, 24) := by rw [hF.rsD]; rfl
   refine At2H.walkAll hx hp hA hF.wD fun ⟨cs, S, s⟩ hf st1 hl _ => ?_
@@ -635,8 +756,9 @@ theorem MCW.retStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre :
     have hkeep : ∀ a, m.dmem.get? a = none → st'.data.dmem.get? a = st.data.dmem.get? a :=
       fun a ha => leaf_fresh hpre.w hA hr0 hr1 hlim hm ha
     have hH : W.cD.H k g st.data = [] := by simp [Cut2H.H, heapOf, hF.hpD]
-    refine ⟨?_, ?_, fun hn => hP.trans (hz hn), fun hn => ?_, fun i hi => ?_, h4.mono fun a h =>
-      mc_frame hpre.w hJ hr1 hA.fixed (by rwa [hH] at h), h3⟩
+    have hlv : live st'.data.dmem = live st.data.dmem := leafReg hpre.w hA hr0 hr1 hlim hm
+    refine ⟨⟨?_, ?_, fun hn => hP.trans (hz hn), fun hn => ?_, fun i hi => ?_, h4.mono fun a h =>
+      mc_frame hpre.w hJ hr1 hA.fixed (by rwa [hH] at h), h3⟩, ?_⟩
     · rw [← hcap, ← BitVec.add_zero (outOf m), show (0#64 : BitVec 64) = BitVec.ofNat 64 0 from rfl]
       exact hdrKeep hA hr1 hm hS1 (by omega) hl0
     · rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, hdrWord hA hr1 hm hS1 (by omega),
@@ -654,6 +776,10 @@ theorem MCW.retStep (hp : Placed W.code k) (hx : ExtFs) (hF : W.Facts Q) (hpre :
         have := Nat.mul_le_mul_left Q.es this
         rw [Nat.mul_add, Nat.mul_one] at this
         omega)
+    · rw [hP]
+      refine ⟨by rw [hlv]; exact hRB.1, fun q hq => by rw [hlv]; exact hRB.2.1 q hq, fun q h0 h1 h2 => ?_⟩
+      rw [hkeep q h0]
+      exact hRB.2.2 q h0 h1 h2
   | «at» i => simp [MCW.rLeaf] at hf
   | call l i => simp [MCW.rLeaf] at hf
   | out l => simp [MCW.rLeaf] at hf
@@ -668,7 +794,7 @@ theorem MCW.spec (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.tas
     (hX : ∀ m, Pw m → ∀ d G, SD Q W.fsz (D + Q.S) m d G → X (Q.F m) d)
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
     (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
-    Spec (Host.addrOf k) Pw (MCPost Q.es W.al W.fsz (D + Q.S) Q.R) :=
+    Spec (Host.addrOf k) Pw (MCPostL Q.es W.al W.fsz (D + Q.S) Q.R) :=
   fun m hw => have hpre := hP m hw
   have hF := MCW.facts hok
   bindFs hx (MCW.entry hp hx hF hpre hmal hra) fun _ h hfs => h.elim
@@ -693,7 +819,7 @@ theorem MCW.specI (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok Q.es Q.cb Q.ta
     (hQ : ∀ m, Pw m → Q.Ok W.fsz (D + Q.S) m)
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
     (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
-    Spec (Host.addrOf k) Pw (MCPost Q.es W.al W.fsz (D + Q.S) Q.R) :=
+    Spec (Host.addrOf k) Pw (MCPostL Q.es W.al W.fsz (D + Q.S) Q.R) :=
   MCW.spec hp hx hok hL (DispSpecX.ofI hd) (fun m h => (hP m h).toPre) hQ
     (fun m h d G hD => inline_ofQ hL (hQ m h) (hP m h).toPre.w (hP m h).amb (hP m h).no (hP m h).io (hP m h).it hD
       (MCW.facts hok).cbf (by omega))
@@ -727,7 +853,7 @@ theorem MCW.specStdI (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok es cb task 
     (hd : DispatchKit.DispatchSpecI D) (hF : W.StdFam es cb task D S ro Rd R)
     (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
     (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
-    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S es cb task ro Rd R) D) (MCPost es W.al W.fsz (D + S) R) :=
+    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S es cb task ro Rd R) D) (MCPostL es W.al W.fsz (D + S) R) :=
   MCW.specI (Q := SlotsFam.std S es cb task ro Rd R) hp hx hok (SlotsFam.std_laws hF.hR) hd (fun _ h => h)
     (fun m h => SlotsFam.std_ok (hF.hT m h) hF.hloc (hF.hRd m h)) hmal hra
 

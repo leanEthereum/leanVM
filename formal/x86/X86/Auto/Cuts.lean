@@ -86,6 +86,18 @@ structure Skel where
   these terms, replacing what the defining edge inferred there (values coinciding at the first edge: counters and
   accumulators all zero, `len` equal to `i`). Untrusted like every location: an edge that breaks one prunes it. -/
   locs : List (Nat × List (Reg64 × Sym) × List Write) := []
+  /-- Registers forgotten at the skeleton's head or `.stop` `j` (`(j, regs)`): a scratch register holding a named
+  value's first value by coincidence (`movl $25, %eax` before the counter's store), which the inference would take as
+  its location and then solve the value from on back edges. -/
+  unlocs : List (Nat × List Reg64) := []
+  /-- On a call edge from a cut after the entry, the named values the source locates are kept as they are (the
+  rule's `σ0` then `born ++ Skel.callσ src A`), so a callee-saved register or frame word holding an affine form of one
+  (`rounds - 1` after a `decq`) stays in the template. `false`: only `born`. -/
+  keepCalls : Bool := false
+  /-- Words compared modulo affine forms and ghosts solved from affine words in the inference (`relinEI`,
+  `solveσ … words`; the edge decisions always compare them so). `false` keeps the templates of skeletons inferred
+  before. -/
+  wordsLin : Bool := false
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -304,7 +316,9 @@ def withLocs (j : Nat) (c : Cut2H) : Cut2H :=
   let ws := sk.locs.flatMap fun q => if q.1 == j then q.2.2 else []
   let clash := fun (w : Write) => ws.any fun w' => w'.r == w.r && decide (w'.off < w.off + w.n) &&
     decide (w.off < w'.off + w'.n)
-  { c with regs := c.regs.filter (fun p => !rs.any (·.1 == p.1)) ++ rs, words := c.words.filter (!clash ·) ++ ws }
+  let un : List Reg64 := sk.unlocs.flatMap fun q => if q.1 == j then q.2 else []
+  let keep := fun (p : Reg64 × Sym) => !(rs.any fun q => q.1 == p.1) && !(un.contains p.1)
+  { c with regs := c.regs.filter keep ++ rs, words := c.words.filter (!clash ·) ++ ws }
 
 /-- The named values born at the skeleton's head `j` (its own, so two heads at one directive, a loop unrolled, each
 have theirs). -/
@@ -340,6 +354,10 @@ def defSrc (cs : List Cut2H) (j i : Nat) : Option Nat := match sk.defAt with
     | some p => if score p < score s then some s else b
     | none => some s) none
 
+/-- The named values kept on a call edge from cut `src` (template `A`) after the entry (`Skel.keepCalls`). -/
+def callσ (src : Nat) (A : Cut2H) : List (Nat × Sym) :=
+  if sk.keepCalls && !sk.isEntry src then idσ ((sk.kept.map (·.1)).filter (locN A).contains) else []
+
 /-- Back from the call leaf `lf` of the walk from cut `src` (template `A`). -/
 def inferRet (src : Nat) (A : Cut2H) (lf : Leaf) (res : List (Reg64 × Nat)) (heap : Option (List (Sym × Sym)))
     (born : List (Nat × Sym)) (resM : List (Nat × Nat × Nat)) : Option Cut2H := do
@@ -350,8 +368,8 @@ def inferRet (src : Nat) (A : Cut2H) (lf : Leaf) (res : List (Reg64 × Nat)) (he
   -- a call keeps only the callee-saved registers
   let c := fixPtrs A lf.S (sk.withRegions (inferCall i sk.fsz nm lf.S res (heap.getD A.heap)) [])
     [.rbx, .rbp, .r12, .r13, .r14, .r15]
-  let σ0 := born ++ if sk.isEntry src then sk.named else []
-  let S' := relinE σ0 A.toCut c.toCut lf.S
+  let σ0 := born ++ if sk.isEntry src then sk.named else sk.callσ src A
+  let S' := relinEI sk.wordsLin σ0 A.toCut c.toCut lf.S
   let σ := infer σ0 (exOf res resM) A.toCut c.toCut S'
   let isRes := fun (w : Write) => resM.any fun q => q.1 == w.r && q.2.1 == w.off
   let c := { c with words := (c.words.filter fun w => !isRes w && wordOk σ (exOf res resM) A.toCut c.toCut S' w) ++
@@ -432,7 +450,7 @@ def prune1 (cs : List Cut2H) (j : Nat) (B : Cut2H) : Cut2H :=
     if !sk.feasible j s then B else match cs[s]? with
       | some A => (sk.leaves A).foldl (fun B lf =>
         if lf.stop == .at B.i then
-          let B' := prune (sk.σE s ++ (if d == some s then sk.initOf j else []) ++ sk.keepσ j s A) A B lf.S
+          let B' := prune (sk.σE s ++ (if d == some s then sk.initOf j else []) ++ sk.keepσ j s A) A B lf.S sk.wordsLin
           -- an edge whose leaf leaves a named value nowhere is infeasible (the proof refutes it): skipped
           if (sk.srcsOf j).isEmpty && !locKeeps B B' then B else B' else B) B
       | none => B) B
@@ -460,6 +478,35 @@ def fix : Nat → List Cut2H → List Cut2H
 
 end Skel
 
+/-- The skeleton's `.call` and `.callRet` cuts (numbered from the entry's `0`) whose source walk reaches their call
+by leaves whose templates differ (a callee-saved register or a word set differently on two paths): `inferRet` takes
+the first such leaf. `cs` the templates, the entry's first. -/
+def Skel.ambiguous (sk : Skel) (cs : List Cut2H) : List Nat :=
+  let check := fun (src : Nat) (sel : Nat → Bool) (res : List (Reg64 × Nat)) (heap : Option (List (Sym × Sym)))
+      (born : List (Nat × Sym)) (resM : List (Nat × Nat × Nat)) => match cs[src]? with
+    | some A =>
+      let lvs := (sk.leaves A).filter fun lf => match lf.stop with
+        | .call _ i => sel i
+        | _ => false
+      let ts := lvs.filterMap fun lf => sk.inferRet src A lf res heap born resM
+      match ts with
+      | t :: rest => !(rest.all fun t' => Skel.cutEq t t')
+      | [] => false
+    | none => false
+  (sk.cuts.zipIdx.filter fun q => match q.1 with
+    | .call src res heap born resM =>
+      let i0 := (cs[src]?.bind fun A => (sk.leaves A).findSome? fun lf => match lf.stop with
+        | .call _ i => some i
+        | _ => none).getD 0
+      check src (· == i0) res heap born resM
+    | .callRet i res heap born resM => match (List.range (q.2 + 1)).find? (fun s => sk.walked s &&
+        ((cs[s]?.map fun c => (sk.leaves c).any fun lf => match lf.stop with
+          | .call _ i' => i' == i
+          | _ => false).getD false)) with
+      | some src => check src (· == i) res heap born resM
+      | none => false
+    | _ => false).map (·.2 + 1)
+
 /-- **The cuts of a skeleton**, the entry's excluded. -/
 def autoCuts (sk : Skel) : List Cut2H :=
   (sk.fix 8 (sk.entry :: sk.cuts.map fun _ => sk.entry)).drop 1
@@ -485,9 +532,20 @@ macro_rules
 /-- `auto_cuts [c₁, …, cₙ] := sk`: the templates of the skeleton `sk`'s cuts, as the definitions `c₁ … cₙ`. -/
 syntax (name := autoCutsCmd) "auto_cuts " "[" ident,* "]" " := " term : command
 
+/-- Adds the templates `cs`, after checking no call cut is ambiguous (`amb`, `Skel.ambiguous`). -/
+public meta def addAutoCuts (names : List Name) (cs : List Cut2H) (amb : List Nat) : CommandElabM Unit := do
+  unless amb.isEmpty do
+    throwError "auto_cuts: call cuts {amb} are reached by leaves whose templates differ (a callee-saved register or \
+      word set differently on two paths); split the paths (`.callRet` by source line, a `.stop` before the call) or \
+      name the value (`born`)"
+  addCuts names cs
+
 macro_rules
   | `(auto_cuts [$ns,*] := $t) => do
     let names := ns.getElems.toList.map (·.getId)
-    `(#eval show Lean.Elab.Command.CommandElabM Unit from X86.Auto.addCuts $(quote names) (X86.Auto.autoCuts $t))
+    `(#eval show Lean.Elab.Command.CommandElabM Unit from
+      let sk := $t
+      let cs := X86.Auto.autoCuts sk
+      X86.Auto.addAutoCuts $(quote names) cs (sk.ambiguous (sk.entry :: cs)))
 
 end X86.Auto

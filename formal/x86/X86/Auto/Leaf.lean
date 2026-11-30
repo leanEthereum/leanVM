@@ -64,7 +64,8 @@ end
 open Lean
 
 /-- `auto_close h [l…]`: a continuation `At2H … B P' g' st' → Q st'` given `h : At2H …`: `Q` one of the shapes a step
-states (`At2H`, `∃ g, At2H ∧ facts`, `Ret ∨ …`, `∃ J, Unm ∧ At2H …`), its facts by `auto_vc [l…]`. -/
+states (`At2H`, `∃ g, At2H ∧ facts`, `Ret ∨ …`, `∃ J, Unm ∧ At2H …`, and any nesting of `∨`, `∃` and those, e.g.
+`Ret ∨ ∃ g, (inner ∧ …) ∨ (outer ∧ …)`), its facts by `auto_vc [l…]`. -/
 syntax "auto_close " term:max " [" term,* "]" : tactic
 
 macro_rules
@@ -78,7 +79,12 @@ macro_rules
       | exact ⟨_, by assumption, $h⟩
       | exact .inr ⟨_, by assumption, $h⟩
       | exact ⟨_, by assumption, $h, by auto_vc [$ls,*]⟩
-      | exact .inr ⟨_, by assumption, $h, by auto_vc [$ls,*]⟩)
+      | exact .inr ⟨_, by assumption, $h, by auto_vc [$ls,*]⟩
+      | (refine .inl ?_; auto_close $h [$ls,*])
+      | (refine .inr ?_; auto_close $h [$ls,*])
+      | (apply Exists.intro; auto_close $h [$ls,*])
+      | (refine ⟨$h, ?_⟩; auto_vc [$ls,*]; done)
+      | (refine ⟨by assumption, ?_⟩; auto_close $h [$ls,*]))
 
 /-- `auto_to hA B P' [l…] (with σ)?`: a leaf at cut `B` (`leafTo`, `σ` the edge's substitution, `[]` by default,
 `named` from the entry). -/

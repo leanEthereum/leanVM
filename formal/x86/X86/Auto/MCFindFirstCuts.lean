@@ -10,9 +10,9 @@ public meta import X86.Sym
 public meta import X86.Auto.Cuts
 public meta import X86.Auto.PoolWrap
 
-/-! # `map_collect` for `find_first` (`Stable_parallel_map_collect_0e1715cd`): the skeleton (no `n = 0` path) -/
+/-! # `map_collect` (`Stable_parallel_map_collect_0e1715cd`): the skeleton (`PoolWrap.lean`'s shape) -/
 
-namespace X86.Auto.FRMC
+namespace X86.Auto.MCFindFirst
 
 open X86 X86.Sym X86.Cfg X86.Code.F.Stable_parallel_map_collect_0e1715cd
 
@@ -35,4 +35,4 @@ auto_cuts [cA, cB, cD] := sk
 
 end
 
-end X86.Auto.FRMC
+end X86.Auto.MCFindFirst

@@ -1,9 +1,9 @@
 module
 
 public import X86.Auto.MlFCuts
-public import X86.Auto.MlFRules
+public import X86.Auto.RulesH
 public meta import X86.Auto.MlFCuts
-public meta import X86.Auto.MlFRules
+public meta import X86.Auto.RulesH
 public meta import X86.Sym
 
 /-!

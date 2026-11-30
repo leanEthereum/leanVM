@@ -43,7 +43,7 @@ theorem specI [XHost] [AllocModel] {k D S : Nat} {ro : MachineData → List (Bit
     {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop} (hp : Placed code k) (hx : ExtFs)
     (hd : DispatchKit.DispatchSpecI D) (hF : W.StdFam 24 32 task D S ro Rd R)
     (hmal : Spec (Labels.label "malloc") MallocPre (Success MallocPost)) :
-    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S 24 32 task ro Rd R) D) (MCPost 24 8 80 (D + S) R) :=
+    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S 24 32 task ro Rd R) D) (MCPostL 24 8 80 (D + S) R) :=
   MCW.specStdI hp hx ok hd hF (fun _ => hmal) (fun h => nomatch h)
 
 end

@@ -209,7 +209,7 @@ theorem leafNext (hA : At2H k m0 fsz O A P g st) {σ0 : List (Nat × Sym)} {p : 
     ∀ st', Leaf.Holds (A.envAt k g st.data) k ⟨cs, S, .at B.i⟩ st' → Eventually (stepX) Q st' := by
   intro st' ⟨hm, hc, hpc⟩
   obtain ⟨hP, hq⟩ := hQ st' hm hc
-  refine .done _ (hq (hA.next (relin_match _ hm) hpc hok (fun q hq => by rw [hh] at hq; cases hq)
+  refine .done _ (hq (hA.next (relinE_match σ0 A.toCut B.toCut hm) hpc hok (fun q hq => by rw [hh] at hq; cases hq)
     (fun r1 _ _ _ _ _ h1 _ _ hb1 _ => ?_) (fun q hq => by rw [hal] at hq; cases hq) hP))
   have := lt_of_region hb1
   omega

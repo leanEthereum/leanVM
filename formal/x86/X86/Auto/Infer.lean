@@ -90,9 +90,9 @@ def inferCall (i fsz : Nat) (named : List (Nat × Sym)) (S : SState) (res : List
       res.map fun q => (q.1, .var q.2), words := inferWordsT named S, dirty := [(0, 0, fsz)], heap }
 
 /-- `B` with only the registers and words an edge from `A` with leaf `S` satisfies. -/
-def prune (σ0 : List (Nat × Sym)) (A B : Cut2H) (S : SState) : Cut2H :=
-  let σ1 := solveσ σ0 A.toCut B.toCut S
-  let S' := relinE σ1 A.toCut B.toCut S
+def prune (σ0 : List (Nat × Sym)) (A B : Cut2H) (S : SState) (w : Bool := false) : Cut2H :=
+  let σ1 := solveσ σ0 A.toCut B.toCut S w
+  let S' := relinEI w σ1 A.toCut B.toCut S
   let σ := infer σ1 [] A.toCut B.toCut S'
   let rs := B.regs.filter (regOk σ [] A.toCut B.toCut S')
   let ws := B.words.filter (wordOk σ [] A.toCut B.toCut S')

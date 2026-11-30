@@ -1,6 +1,7 @@
 module
 
 public import X86.Auto.MCDenseCuts
+public import X86.Auto.PoolTask
 public meta import X86.Auto.MCDenseCuts
 public meta import X86.Auto.PoolWrap
 
@@ -43,8 +44,19 @@ theorem specI [XHost] [AllocModel] {k D S : Nat} {ro : MachineData → List (Bit
     {Rd R : MachineData → Nat → DataMem → BitVec 64 → Prop} (hp : Placed code k) (hx : ExtFs)
     (hd : DispatchKit.DispatchSpecI D) (hF : W.StdFam 64 32 task D S ro Rd R)
     (hra : Spec (Labels.label W.alloc) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post)) :
-    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S 64 32 task ro Rd R) D) (MCPost 64 8 80 (D + S) R) :=
+    Spec (Host.addrOf k) (MCPreI W (SlotsFam.std S 64 32 task ro Rd R) D) (MCPostL 64 8 80 (D + S) R) :=
   MCW.specStdI hp hx ok hd hF (fun h => nomatch h) (fun _ => hra)
+
+/-- **`map_collect`** on one thread over the task's own contract (`TP`, `TQ`): from the task's program theorem. -/
+theorem specT [XHost] [AllocModel] {k D S : Nat} {ro : MachineData → List (BitVec 64 × Nat)}
+    {TP : MachineData → Prop} {TQ : MachineData → MachineData → Prop}
+    {R : MachineData → Nat → DataMem → BitVec 64 → Prop} (hp : Placed code k) (hx : ExtFs)
+    (hd : DispatchKit.DispatchSpecI D) (ht : Spec (Labels.label task) TP TQ)
+    (hR : ∀ m i (d d' : DataMem) a, (∀ j < 64, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) →
+      R m i d a → R m i d' a)
+    (hra : Spec (Labels.label W.alloc) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post)) :
+    Spec (Host.addrOf k) (MCPreT W S 64 32 task ro TP TQ R D) (MCPostL 64 8 80 (D + S) R) :=
+  MCW.specT hp hx ok hd ht hR (fun h => nomatch h) (fun _ => hra)
 
 end
 

@@ -159,7 +159,6 @@ theorem store (hp : Placed code k) (hpre : Pre m) (hK0 : At2H k m 96 [] cK (InvK
   · rw [show (g 29 + 1#64).toNat = tN g + 1 by unfold nOf at ht; simp only [tN] at ht ⊢; auto_bv]
     exact acc_store hpre hC hm (by decide +kernel) st0 ht hit hG (by auto_ghosts; exact h31)
       (by auto_ghosts; exact h32) hacc
-  · exact .inr ⟨_, .inl ⟨hB, by auto_vc [iN], by unfold nOf at ht; simp only [tN] at ht ⊢; auto_vc []⟩⟩
   · exact wr_leaf hC rfl hW hm (r := 1) (by decide +kernel) (elemIn hpre hit hG)
   · have hnA := hpre.aLt
     have hs := acc_store hpre hC hm (by decide +kernel) st1 ht hit hG (by auto_ghosts; exact h31)
@@ -169,9 +168,6 @@ theorem store (hp : Placed code k) (hpre : Pre m) (hK0 : At2H k m 96 [] cK (InvK
     intro j hj
     rw [← LayerMulAdd.acc_next m hj, ← et]
     exact hs j hj
-  · refine .inr ⟨_, .inr ⟨hB, ?_⟩⟩
-    have hnA := hpre.aLt
-    auto_vc [iN]
 
 end
 
