@@ -172,7 +172,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hlog : Spec (Labels.label logL) Exe
       ((hcs .rbp rfl).trans (hlen hbp1 hm1)) hw2 ((hks0.walk hm1 hk31).call hcs)
       (hpost.2.2.2.2.2.trans hm1.df) hWm2 hOm2)
       fun st' ⟨hpc', hsp', hfin, hcs', hdf'⟩ => ⟨hpc', hsp', fun h => absurd hh h, fun h => absurd hh h,
-        fun _ => ⟨st1.data, st2.data, hat, hpost, hfin⟩, hcs', hdf'⟩
+        fun _ => ⟨st1.data, st2.data, hat, ⟨hpost, hOd⟩, hfin⟩, hcs', hdf'⟩
 
 end
 

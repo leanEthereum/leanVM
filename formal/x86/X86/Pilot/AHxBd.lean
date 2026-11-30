@@ -1,14 +1,15 @@
 module
 
 public import X86.Pilot.AHxBdTail
+public import X86.Pilot.AHxBhTail2
 public import X86.Pilot.AHxInvKit
 
 /-!
 # `cpu::execute::apply_hint`, arm 9 (`BitDecompose`)
 
 `stepW` (`word_at`), `step287` (`w287`: `word_at`'s box returned, or `.L_50` with the word, `nbits`, `bits`' tag and
-offset set, `H564`), then the shared `tail` (`bits_base` on the stack destination, `put_bits`). `body`: the arm's
-`BodyOk`, given its callees' contracts.
+offset set, `H564`), then the shared `tail` (`bits_base` on the stack destination, `put_bits`) or, for the heap,
+`AHxBh.tailH1` and `AHxBh.tailH2`. `body`: the arm's `BodyOk`, given its callees' contracts.
 -/
 
 namespace X86.Pilot.AHxBd
@@ -26,7 +27,9 @@ variable [AllocModel] [XHost]
 theorem step287 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHint.Pre m) (hb : BP m)
     {st : MachineState} (hA : A287 k m st) :
     Eventually (stepX) (fun s => Ret m s ∨ (c1 m < 2 ^ 28 ∧
-      H564 k m m (vE m).1 (vE m).2 (nbW m) (offW m) (tagW m) s)) st := by
+      H564 k m m (vE m).1 (vE m).2 (nbW m) (offW m) (tagW m) s ∧
+      reg s.data .rsi = word m.dmem (MOf m + BitVec.ofNat 64 8) ∧
+      reg s.data .rdx = word m.dmem (MOf m + BitVec.ofNat 64 16) ∧ reg s.data .rcx = reg m .rcx)) st := by
   have hs := hpre.stk
   have hra : rspOf m = rspOf m := rfl
   obtain ⟨g1, g2, g3, g4, hc⟩ := g240 hb.mem hra
@@ -62,8 +65,9 @@ theorem step287 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHi
     exact .done _ (.inl ⟨exit_ret (r := 0) rfl hF.1 (o := 240) (by decide) (hcf32.word_at (by simp [ws32])) hpc1,
       exit_rsp hm1 rfl sp0 (k := 248) (by rw [← r_add 240 m, BitVec.add_assoc, ← BitVec.ofNat_add]),
       ⟨fun _ => by rw [hax]; exact BoxW.toN hb.mem (AHxInv.BoxW.keep hbox hfw (hm1.kept hwf)),
-        fun h => absurd h (Nat.not_lt.mpr hge), fun h => absurd h (Nat.not_lt.mpr hge),
-        exit_saved hm1 rfl hF.1 pop0 hpops hkeep, hm1.df.trans hA.cf.df⟩⟩)
+        fun _ h => absurd h (Nat.not_lt.mpr hge), fun _ h => absurd h (Nat.not_lt.mpr hge),
+        fun _ h => absurd h (Nat.not_lt.mpr hge), exit_saved hm1 rfl hF.1 pop0 hpops hkeep,
+        hm1.df.trans hA.cf.df⟩⟩)
   have hlt : c1 m < 2 ^ 28 := by
     refine Nat.lt_of_not_le fun hge => ?_
     have t1 := GrowAmortized.wordN4 hm72 (v := 1) (by decide) (hA.err hge).1
@@ -86,7 +90,7 @@ theorem step287 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHi
     unfold fpOf
     omega
   have hst1 : st1.pc = Host.addrOf (k + 564) := hpc1
-  refine .done _ (.inr ⟨hlt, hst1, (hm1.regs .rsp _ sp1).trans (eval_ptr rfl 24),
+  refine .done _ (.inr ⟨hlt, ⟨hst1, (hm1.regs .rsp _ sp1).trans (eval_ptr rfl 24),
     (hm1.regs .rdi _ di1).trans (eval_ptr rfl 104), (hm1.regs .r15 _ r151).trans (eval_ptr rfl 104),
     (hm1.regs .r8 _ r81).trans hfp,
     (hm1.regs .r9 _ r91).trans ((load_eqN (r := 0) rfl hF.1 (by decide)).trans
@@ -100,20 +104,26 @@ theorem step287 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl <;> exact absurd rfl hne,
     hb.mem, rfl, (hfo.trans hfw).mono fun q h => h.elim (win_n hb.mem) id, hA.cf.kept.trans (hm1.kept hwf),
-    hs.df⟩)
+    hs.df⟩, (hm1.regs .rsi _ si1).trans hA.r13, (hm1.regs .rdx _ dx1).trans hA.r12,
+    (hm1.regs .rcx _ cx1).trans hA.rbx⟩)
 
-/-- **Arm 9**: `BitDecompose` puts the bits of the cell's word into `nbits` cells from `fp + off`. -/
+/-- **Arm 9**: `BitDecompose` puts the bits of the cell's word into `nbits` cells from its base. -/
 theorem body {k : Nat} (hp : Placed code k) (hwa : Spec (Labels.label KWordAt.waL) WordAt.Pre WordAt.Post)
     (hbb : Spec (Labels.label bbL) BitsBase.Pre BitsBase.Post) (hpb : Spec (Labels.label pbL) PBits.Pre PBits.Post) :
     BodyOk k 9 BP Q := fun m hpre hb _ ha => (stepW hp hwa hpre hb ha).bind fun _ hA =>
-  (step287 hp hpre hb hA).bind fun _ h => h.elim (fun h => .done _ h) fun ⟨hlt, hH⟩ => by
+  (step287 hp hpre hb hA).bind fun _ h => h.elim (fun h => .done _ h) fun ⟨hlt, hH, hsi, hdx, hcx⟩ => by
     have hnb : (nbW m).toNat < 2 ^ 32 := Print.wordN4_lt (hb.hMap.shift (o := 8) (n' := 4) (by decide))
     have hoff : (offW m).toNat < 2 ^ 32 := Print.wordN4_lt (hb.hMap.shift (o := 16) (n' := 4) (by decide))
     have htg : (tagW m).toNat < 2 ^ 32 := Print.wordN4_lt (hb.hMap.shift (o := 12) (n' := 4) (by decide))
-    refine (tail hp hbb hpb hH (by rw [Nat.mod_eq_of_lt htg]; exact hb.stack) hnb hoff
-      (fun hle => hb.fit hlt hle)).mono fun s ⟨h1, h2, h3, h4, h5⟩ =>
-        ⟨h1, h2, fun h => absurd hlt (Nat.not_lt.mpr h),
-        fun _ => h3, fun _ => h4, h5⟩
+    by_cases ht : (tagW m).toNat = 1
+    · have hP := hb.heap ht hlt
+      refine ((AHxBh.tailH1 hp hbb hH (by rw [Nat.mod_eq_of_lt htg]; exact ht) hnb hoff rfl hsi hdx hcx hP.lp
+        hP.sep).bind fun _ h1 => AHxBh.tailH2 hp hpb h1 rfl hH.df0 hnb rfl fun K hK => hP.fit K hK).mono
+        fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, fun h => absurd hlt (Nat.not_lt.mpr h), fun h => absurd ht h,
+          fun h => absurd ht h, fun _ _ => h3, h4⟩
+    · refine (tail hp hbb hpb hH (by rw [Nat.mod_eq_of_lt htg]; exact ht) hnb hoff
+        (fun hle => hb.fit ht hlt hle)).mono fun s ⟨h1, h2, h3, h4, h5⟩ =>
+          ⟨h1, h2, fun h => absurd hlt (Nat.not_lt.mpr h), fun _ _ => h3, fun _ _ => h4, fun h => absurd h ht, h5⟩
 
 end
 

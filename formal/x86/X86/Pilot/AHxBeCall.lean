@@ -35,6 +35,9 @@ structure A548 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   w48 : wordN st.data.dmem (R 240 m + BitVec.ofNat 64 48) 4 = tagW m
   w56 : word st.data.dmem (R 240 m + BitVec.ofNat 64 56) = offW m
   w88 : word st.data.dmem (R 240 m + BitVec.ofNat 64 88) = nbW m
+  r13 : reg st.data .r13 = word m.dmem (MOf m + BitVec.ofNat 64 8)
+  r12 : reg st.data .r12 = word m.dmem (MOf m + BitVec.ofNat 64 16)
+  rbx : reg st.data .rbx = reg m .rcx
   call : ∃ d, DCall m d ∧ ExecDlogAt.Post d st.data
 
 theorem stepD {k : Nat} (hp : Placed code k) (hdl : Spec (Labels.label dlL) ExecDlogAt.Pre ExecDlogAt.Post)
@@ -67,7 +70,7 @@ theorem stepD {k : Nat} (hp : Placed code k) (hdl : Spec (Labels.label dlL) Exec
   have hm : Match E S527 st.data := match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
     ⟨(ha.rsp.trans (r32 m 8).symm).trans (eval_ptr rfl 40).symm, ha.r13.trans (ptr0 rfl).symm,
       ha.rbp.trans (ptr0 rfl).symm, trivial⟩ trivial trivial trivial
-  ok_split w527_ok with bx1 cx1 dx1 si1 di1 sp1 r81 r91 r141 r151 bp1 ra1 m8 m48 m56 m88 ww1 rg1
+  ok_split w527_ok with bx1 cx1 dx1 si1 di1 sp1 r81 r91 r141 r151 bp1 ra1 m8 m48 m56 m88 ww1 rg1 r131 r121
   have inF : ∀ q, InRange (R 208 m + BitVec.ofNat 64 160) 48 q → InRange (R 240 m) 248 q := fun q hq => by
     have e : (R 208 m + BitVec.ofNat 64 160).toNat = (rspOf m).toNat - 48 := by
       rw [← r32 m 160, X86.Sym.toNat_add_ofNat _ _ (by omega), g1]; omega
@@ -164,7 +167,7 @@ theorem stepD {k : Nat} (hp : Placed code k) (hdl : Spec (Labels.label dlL) Exec
       st2.data.dmem.get? (R 240 m + BitVec.ofNat 64 t + BitVec.ofNat 64 i) =
       st1.data.dmem.get? (R 240 m + BitVec.ofNat 64 t + BitVec.ofNat 64 i) := fun t h1 h2 i hi =>
     hso _ (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact nChg (t + i) (by omega) (by omega) (.inl (by omega)))
-  refine ⟨hpc2, hsp2.trans (by rw [hD.rsp]), ?_, ?_, ?_, hcf2, ?_, ?_, ?_, ⟨_, hD, hq2⟩⟩
+  refine ⟨hpc2, hsp2.trans (by rw [hD.rsp]), ?_, ?_, ?_, hcf2, ?_, ?_, ?_, ?_, ?_, ?_, ⟨_, hD, hq2⟩⟩
   · show st2.data.regs.get64 _ = _; rw [hcs2 .r15 rfl]; exact (hm1.regs .r15 _ r151).trans (eval_ptr rfl 104)
   · show st2.data.regs.get64 _ = _; rw [hcs2 .r14 rfl]; exact (hm1.regs .r14 _ r141).trans ha.r14
   · show st2.data.regs.get64 _ = _; rw [hcs2 .rbp rfl]; exact (hm1.regs .rbp _ bp1).trans (ptr0 rfl)
@@ -175,6 +178,10 @@ theorem stepD {k : Nat} (hp : Placed code k) (hdl : Spec (Labels.label dlL) Exec
     exact (hw1 56 (by decide)).trans (by rw [m56]; exact hl4 16 (by decide))
   · rw [word_congr fun i hi => hkw 88 (by decide) (by decide) i hi]
     exact (hw1 88 (by decide)).trans (by rw [m88]; exact hl4 8 (by decide))
+  · show st2.data.regs.get64 _ = _; rw [hcs2 .r13 rfl]; exact (hm1.regs .r13 _ r131).trans (hMst 8 (by decide))
+  · show st2.data.regs.get64 _ = _; rw [hcs2 .r12 rfl]; exact (hm1.regs .r12 _ r121).trans (hMst 16 (by decide))
+  · show st2.data.regs.get64 _ = _; rw [hcs2 .rbx rfl]
+    exact (hm1.regs .rbx _ bx1).trans (ha.kept .rcx (by simp [keptE]))
 
 end
 

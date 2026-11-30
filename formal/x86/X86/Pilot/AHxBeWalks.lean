@@ -32,7 +32,8 @@ theorem w527_ok : (w527.S0.reg .rbx == some (.reg .rcx) && w527.S0.reg .rcx == s
     loadSym w527.S0.mem 0 0 8 == .retAddr && loadSym w527.S0.mem 0 8 8 == .load 1 8 4 &&
     loadSym w527.S0.mem 0 48 4 == .load 1 12 4 && loadSym w527.S0.mem 0 56 8 == .load 1 16 4 &&
     loadSym w527.S0.mem 0 88 8 == .load 1 8 4 &&
-    writesWithin w527.S0 [(0, 0, 32), (0, 48, 64), (0, 88, 96)] && w527.S0.regions == [248, 20, 24]) = true := by
+    writesWithin w527.S0 [(0, 0, 32), (0, 48, 64), (0, 88, 96)] && w527.S0.regions == [248, 20, 24] &&
+    w527.S0.reg .r13 == some (.load 2 8 8) && w527.S0.reg .r12 == some (.load 2 16 8)) = true := by
   decide +kernel
 
 theorem w548_ok : (w548.S0.reg .rax == some (.load 0 112 8) && w548.S0.reg .rsp == some (.ptr 0 248) &&
@@ -42,7 +43,9 @@ theorem w548_ok : (w548.S0.reg .rax == some (.load 0 112 8) && w548.S0.reg .rsp 
     w548.S1.reg .r15 == some (.ptr 0 104) && w548.S1.reg .rbp == some (.reg .rbp) &&
     loadSym w548.S1.mem 0 64 8 == .load 0 128 8 && loadSym w548.S1.mem 0 72 8 == .load 0 120 8 &&
     loadSym w548.S1.mem 0 56 8 == .load 0 56 8 && loadSym w548.S1.mem 0 88 8 == .load 0 88 8 &&
-    writesWithin w548.S1 [(0, 24, 40), (0, 64, 80)] && w548.S1.regions == [248]) = true := by
+    writesWithin w548.S1 [(0, 24, 40), (0, 64, 80)] && w548.S1.regions == [248] &&
+    w548.S1.reg .rsi == some (.reg .r13) && w548.S1.reg .rdx == some (.reg .r12) &&
+    w548.S1.reg .rcx == some (.reg .rbx)) = true := by
   decide +kernel
 
 end

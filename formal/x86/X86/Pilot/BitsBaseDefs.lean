@@ -121,11 +121,11 @@ def HFin (m : MachineData) (d e : DataMem) : Prop :=
   (wordN d (R 80 m) 4 = 1 → ErrOut m d e)
 
 /-- The postcondition: for `Stack`, `run_at(fp, offset, len)`; for `Heap`, `log_at`'s call `d` and return `d'` with
-its contract, then `HFin`; the callee-saved registers and DF kept. -/
+its contract (its result slot still data memory, `PostM`), then `HFin`; the callee-saved registers and DF kept. -/
 def Post [XHost] (m m' : MachineData) : Prop :=
   (¬heap m → fpOf m + offOf m + lenOf m ≤ 2 ^ 28 → OkOut m m.dmem m'.dmem (fpOf m + offOf m)) ∧
   (¬heap m → 2 ^ 28 < fpOf m + offOf m + lenOf m → OomOut m m.dmem m'.dmem) ∧
-  (heap m → ∃ d d' : MachineData, AtLog m d ∧ ExecLogAt.Post d d' ∧ HFin m d'.dmem m'.dmem) ∧
+  (heap m → ∃ d d' : MachineData, AtLog m d ∧ ExecLogAt.PostM d d' ∧ HFin m d'.dmem m'.dmem) ∧
   (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧ m'.df = m.df
 
 end

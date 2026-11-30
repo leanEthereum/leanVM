@@ -14,9 +14,9 @@ public import X86.Code.F.Execute_dlog_at
 /-!
 # Sweep Hint 9 in the program
 
-`applyHintBits`: `apply_hint`'s arm 9 (`BitDecompose`, stack destination) by `AHxBd.body`, `word_at`, `bits_base`
-and `put_bits` discharged. `applyHintBitsExp`: arm 10 (`BitDecomposeExp`, stack destination) by `AHxBe.body`, `dlog_at`,
-`bits_base` and `put_bits` discharged.
+`applyHintBits`: `apply_hint`'s arm 9 (`BitDecompose`, stack and heap destinations) by `AHxBd.body`, `word_at`,
+`bits_base` and `put_bits` discharged. `applyHintBitsExp`: arm 10 (`BitDecomposeExp`, both destinations) by
+`AHxBe.body`, `dlog_at`, `bits_base` and `put_bits` discharged.
 -/
 
 namespace X86.Pilot

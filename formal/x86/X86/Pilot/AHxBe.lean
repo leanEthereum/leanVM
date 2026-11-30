@@ -1,14 +1,15 @@
 module
 
 public import X86.Pilot.AHxBeKit
+public import X86.Pilot.AHxBhTail2
 public import X86.Pilot.AHxInvKit
 
 /-!
 # `cpu::execute::apply_hint`, arm 10 (`BitDecomposeExp`)
 
 `stepD` (`dlog_at`), `step548` (`w548`: `dlog_at`'s box returned, or `.L_50` with its `u128`, `nbits`, `bits`' tag and
-offset set, `H564` at the machine with `dlog_at`'s memory, `MemAt.chg`), then the shared `AHxBd.tail`. `body`: the
-arm's `BodyOk`, given its callees' contracts.
+offset set, `H564` at the machine with `dlog_at`'s memory, `MemAt.chg`), then the shared `AHxBd.tail` or, for the
+heap, `AHxBh.tailH1` and `AHxBh.tailH2`. `body`: the arm's `BodyOk`, given its callees' contracts.
 -/
 
 namespace X86.Pilot.AHxBe
@@ -33,7 +34,9 @@ theorem step548 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHi
     {st : MachineState} (hA : A548 k m st) :
     Eventually (stepX) (fun s => Ret m s ∨ ∃ a j, ∃ d e : MachineData, c1 m < 2 ^ 28 ∧ (vE m).2 = 0 ∧
       Dlog.dlogM (vE m).1 (nbOf m) = some (a, j) ∧ DCall m d ∧ ExecDlogAt.Post d e ∧
-      H564 k m (withMem m e.dmem) (loN a j) (hiN a) (nbW m) (offW m) (tagW m) s) st := by
+      H564 k m (withMem m e.dmem) (loN a j) (hiN a) (nbW m) (offW m) (tagW m) s ∧
+      reg s.data .rsi = word m.dmem (MOf m + BitVec.ofNat 64 8) ∧
+      reg s.data .rdx = word m.dmem (MOf m + BitVec.ofNat 64 16) ∧ reg s.data .rcx = reg m .rcx) st := by
   obtain ⟨d, hD, hq⟩ := hA.call
   have hra : rspOf m = rspOf m := rfl
   have hF := fr240 hb.mem hra (hD.kp.trans hq.2.2.2.2.2.1)
@@ -43,7 +46,7 @@ theorem step548 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHi
   have hwf : E.WF := Env.wf_of ⟨hF, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match E S548 st.data := match_ofMachine ⟨rfl, trivial⟩
     ⟨hA.rsp.trans (eval_ptr rfl 8).symm, hA.r15.trans (eval_ptr rfl 104).symm, trivial⟩ trivial trivial trivial
-  ok_split w548_ok with a0 sp0 pop0 ww0 rg0 di1 sp1 r81 r91 r151 bp1 m64 m72 m56 m88 ww1 rg1
+  ok_split w548_ok with a0 sp0 pop0 ww0 rg0 di1 sp1 r81 r91 r151 bp1 m64 m72 m56 m88 ww1 rg1 si1 dx1 cx1
   have hout : ExecDlogAt.outOf d = R 240 m + BitVec.ofNat 64 104 := hD.rdi
   have hm104 : Mapped st.data.dmem (R 240 m + BitVec.ofNat 64 104) 8 :=
     (frame_part hF.1 hF.2 (Kept.refl _) (o := 104) (n := 8) (by decide) (by decide)).1
@@ -128,7 +131,7 @@ theorem step548 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHi
     unfold fpOf
     omega
   have hst1 : st1.pc = Host.addrOf (k + 564) := hpc1
-  refine .done _ (.inr ⟨a, j, d, st.data, hlt, hhi, hdl, hD, hq, hst1, (hm1.regs .rsp _ sp1).trans (eval_ptr rfl 24),
+  refine .done _ (.inr ⟨a, j, d, st.data, hlt, hhi, hdl, hD, hq, ⟨hst1, (hm1.regs .rsp _ sp1).trans (eval_ptr rfl 24),
     (hm1.regs .rdi _ di1).trans (eval_ptr rfl 104), (hm1.regs .r15 _ r151).trans (eval_ptr rfl 104),
     (hm1.regs .r8 _ r81).trans hfp, (hm1.regs .r9 _ r91).trans ((load_eqN (r := 0) rfl hF.1 (by decide)).trans hA.w48),
     (hm1.regs .rbp _ bp1).trans hA.rbp,
@@ -146,7 +149,8 @@ theorem step548 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : ApplyHi
       have e : (q - R 240 m).toNat = q.toNat - (R 240 m).toNat :=
         BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by rcases hp with rfl | rfl <;> cases hb' <;> omega))
       rcases hp with rfl | rfl <;> cases hb' <;> dsimp only at h1 h2 <;> omega,
-    hm1.kept hwf, hpre.stk.df⟩)
+    hm1.kept hwf, hpre.stk.df⟩, (hm1.regs .rsi _ si1).trans hA.r13, (hm1.regs .rdx _ dx1).trans hA.r12,
+    (hm1.regs .rcx _ cx1).trans hA.rbx⟩)
 
 /-- **Arm 10**: `BitDecomposeExp` puts the bits of the discrete log of the cell's word into `nbits` cells from
 `fp + off`. -/
@@ -154,20 +158,32 @@ theorem body {k : Nat} (hp : Placed code k) (hdl : Spec (Labels.label dlL) ExecD
     (hbb : Spec (Labels.label bbL) BitsBase.Pre BitsBase.Post) (hpb : Spec (Labels.label pbL) PBits.Pre PBits.Post) :
     BodyOk k 10 BP Q := fun m hpre hb _ ha => (stepD hp hdl hpre hb ha).bind fun _ hA =>
   (step548 hp hpre hb hA).bind fun _ h => h.elim (fun h => .done _ h)
-    fun ⟨a, j, d, e, hlt, hhi, hdl', hD, hq, hH⟩ => by
+    fun ⟨a, j, d, e, hlt, hhi, hdl', hD, hq, hH, hsi, hdx, hcx⟩ => by
     have hnb : (nbW m).toNat < 2 ^ 32 := Print.wordN4_lt (hb.hMap.shift (o := 8) (n' := 4) (by decide))
     have hoff : (offW m).toNat < 2 ^ 32 := Print.wordN4_lt (hb.hMap.shift (o := 16) (n' := 4) (by decide))
     have htg : (tagW m).toNat < 2 ^ 32 := Print.wordN4_lt (hb.hMap.shift (o := 12) (n' := 4) (by decide))
     obtain ⟨hso, hlv, hke⟩ := after hb hD hq
     obtain ⟨-, hO, hE⟩ := MemAt.chg hb.mem (G := GW m) hb.gw hso hlv hke
-    refine (tail hp hbb hpb hH (by rw [Nat.mod_eq_of_lt htg]; exact hb.stack) hnb hoff
-      (fun hle => by show (putsF _ (memOf e.dmem (MOf m)) _).isSome; rw [hO]; exact hb.fit hlt hhi a j hdl' hle)).mono
+    by_cases ht : (tagW m).toNat = 1
+    · have hP := hb.heap ht hlt hhi
+      refine ((AHxBh.tailH1 hp hbb hH (by rw [Nat.mod_eq_of_lt htg]; exact ht) hnb hoff rfl hsi hdx hcx
+        (hP.lp d e hD hq) fun q h => hP.sep d e hD hq q h).bind fun _ h1 => AHxBh.tailH2 hp hpb h1 rfl hH.df0 hnb hO
+          fun K hK => by show (putsF _ (memOf e.dmem (MOf m)) _).isSome; rw [hO]; exact hP.fit a j hdl' K hK).mono
+        fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, fun h => absurd hlt (Nat.not_lt.mpr h), fun _ h => absurd hhi h,
+          fun _ _ h => by rw [hdl'] at h; exact absurd h (by simp), fun _ _ a' j' h' => ?_, h4⟩
+      have e' := h'.symm.trans hdl'
+      simp only [Option.some.injEq, Prod.mk.injEq] at e'
+      obtain ⟨rfl, rfl⟩ := e'
+      exact ⟨fun h => absurd ht h, fun _ => ⟨d, e, hD, hq, hO, h3⟩⟩
+    refine (tail hp hbb hpb hH (by rw [Nat.mod_eq_of_lt htg]; exact ht) hnb hoff
+      (fun hle => by
+        show (putsF _ (memOf e.dmem (MOf m)) _).isSome; rw [hO]; exact hb.fit ht hlt hhi a j hdl' hle)).mono
       fun s ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, fun h => absurd hlt (Nat.not_lt.mpr h), fun _ h => absurd hhi h,
         fun _ _ h => by rw [hdl'] at h; exact absurd h (by simp), fun _ _ a' j' h' => ?_, h5⟩
     have e' := h'.symm.trans hdl'
     simp only [Option.some.injEq, Prod.mk.injEq] at e'
     obtain ⟨rfl, rfl⟩ := e'
-    refine ⟨fun h => boxG_ofM hb hD hq (h3 h), fun hle mw hmw => ?_⟩
+    refine ⟨fun _ => ⟨fun h => boxG_ofM hb hD hq (h3 h), fun hle mw hmw => ?_⟩, fun h => absurd h ht⟩
     obtain ⟨hax, he⟩ := h4 hle mw (by show putsF _ (memOf e.dmem (MOf m)) _ = _; rw [hO]; exact hmw)
     exact ⟨hax, memEff_trans hE he fun q h => .inl h⟩
 
