@@ -15,7 +15,7 @@ the tables loop's second turn (388). Frame offsets are from `B m`; `inst`, `sh` 
 - `H162 j`, `H175 j`: the weights' loop (block at frame 24, `j` written), before and after `field::mul`.
 - `H209`: the claim at 1440, `lanes` freed. `H219`: `slot_weights` at 8224. `H265`: the word weights (block at 128,
   `2 ^ slot_log` of them), `slot_weights` freed. `H324`: `eq_sums`' words at 8224, the chunks' slices (R13, R12 of
-  them). `H328`: the slices freed. `H336`: `dot`'s value in RDX:RAX.
+  them), the blocks it owns. `H328`: the slices freed. `H336`: `dot`'s value in RDX:RAX.
 - `H343`: past `add_scalar` (`TrB`), the words by their frame copies (408, 400, 528). `H388 i`: table `i` filled
   (R13, R14 and frame 24), its header to be stored at R15.
 - `H414`: the claim copied to 880, the tables' words as cut 423 reads them.
@@ -30,6 +30,21 @@ open X86.Pilot.StackOpenDefs (at' esAt eAt vecE)
 @[expose] public section
 
 variable (C : Callees) (R : Rep C)
+
+section
+variable [AllocModel]
+
+/-- **A block of `n` bytes at `p` the call allocated**: nonzero, live, data memory, not wrapping, apart from the
+registry. -/
+structure NB (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop where
+  ne : p ≠ 0
+  lv : live d p = some n
+  map : Mapped d p n
+  nw : NoWrap p n
+  g : Apart p n base size
+  fr : FreshB m p n
+
+end
 
 section
 variable [XHost] [AllocModel]
@@ -190,8 +205,16 @@ structure H324 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
   kp : K324 m seg rl st
   words : OwnV m st.data.dmem (ab m 8224) (eqSumsM (shapeOf m) (cmOf m) (instOf m))
   r12 : reg st.data .r12 = cnt m
-  sl : live st.data.dmem (reg st.data .r13) = some ((cnt m).toNat * 16) ∧
-    FreshB m (reg st.data .r13) ((cnt m).toNat * 16)
+  r15 : reg st.data .r15 = ab m 8224
+  sl : NB m st.data.dmem (reg st.data .r13) ((cnt m).toNat * 16)
+  ob : OwnB m st.data.dmem (old m st.data.dmem)
+    [(reg st.data .r13, (cnt m).toNat * 16), vb st.data.dmem (ab m 8224),
+      (fw m st.data.dmem 128, (fw m st.data.dmem 416).toNat * 16), vb st.data.dmem (ab m 1440),
+      vb st.data.dmem (ab m 1464)]
+
+/-- The blocks the cuts from 328 own: the words', the word weights', the claim's. -/
+def ob328 (m : MachineData) (d : DataMem) : List (BitVec 64 × Nat) :=
+  [vb d (ab m 8224), (fw m d 128, (fw m d 416).toNat * 16), vb d (ab m 1440), vb d (ab m 1464)]
 
 /-- **Cut 328**, the slices freed. -/
 structure H328 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
@@ -200,6 +223,8 @@ structure H328 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
   tr : TrA C R m seg rl st
   kp : K324 m seg rl st
   words : OwnV m st.data.dmem (ab m 8224) (eqSumsM (shapeOf m) (cmOf m) (instOf m))
+  r15 : reg st.data .r15 = ab m 8224
+  ob : OwnB m st.data.dmem (old m st.data.dmem) (ob328 m st.data.dmem)
 
 /-- **Cut 336**, back from `dot`: the words' pointer and length copied to 400 and 528, the value in RDX:RAX. -/
 structure H336 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
@@ -214,6 +239,8 @@ structure H336 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
     (wordWeightsM (shapeOf m) (firstM (instOf m) seg rl))).extractLsb' 0 64
   rdx : reg st.data .rdx = (dotM (eqSumsM (shapeOf m) (cmOf m) (instOf m))
     (wordWeightsM (shapeOf m) (firstM (instOf m) seg rl))).extractLsb' 64 64
+  r15 : reg st.data .r15 = ab m 8224
+  ob : OwnB m st.data.dmem (old m st.data.dmem) (ob328 m st.data.dmem)
 
 /-- What the cuts past `add_scalar` keep: `K324`, the words by their frame words (408, 400, 528). -/
 structure K343 (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where

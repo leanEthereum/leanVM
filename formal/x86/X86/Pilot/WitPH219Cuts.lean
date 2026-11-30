@@ -44,21 +44,6 @@ theorem wwL_getD {m : MachineData} {seg rl : List V} {i : Nat} (hi : i < cn m) :
     List.getElem?_range (show 64 * i < 64 * 2 ^ (shapeOf m).slotLog by omega), Option.map_some, Option.getD_some]
 
 section
-variable [AllocModel]
-
-/-- **A block of `n` bytes at `p` the call allocated**: nonzero, live, data memory, not wrapping, apart from the
-registry. -/
-structure NB (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop where
-  ne : p ≠ 0
-  lv : live d p = some n
-  map : Mapped d p n
-  nw : NoWrap p n
-  g : Apart p n base size
-  fr : FreshB m p n
-
-end
-
-section
 variable (C : Callees) (R : Rep C) [XHost] [AllocModel]
 
 /-- **What the copy's cuts keep**, the new block at `p`. -/
