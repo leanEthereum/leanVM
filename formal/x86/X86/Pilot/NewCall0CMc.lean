@@ -6,8 +6,8 @@ public import X86.Pilot.NewCall0CTr
 # `New_call`: a child slot's `malloc` call
 
 `mc_call`: from a walk's call to `malloc(n)` (the walk writing the frame away from `CB`'s words): back at the return
-with `CB`, the callee-saved registers, a block of `n` bytes fresh since the head and owned (`FB`), and every frame
-byte above the return address's slot as at the call.
+with `CB`, the callee-saved registers, a block of `n` bytes fresh since the head and owned (`FB`), not null, and
+every frame byte above the return address's slot as at the call.
 -/
 
 namespace X86.Pilot.NewCall0CCuts
@@ -37,7 +37,7 @@ theorem mc_call {k ret : Nat} {env : Env} (hmal : Spec (Labels.label "malloc") M
     (hpc : Stop.Ok env k st1 (.call "malloc" ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
-      FB d0 st2.data.dmem (reg st2.data .rax) n →
+      FB d0 st2.data.dmem (reg st2.data .rax) n → reg st2.data .rax ≠ 0 →
       SameOutside st1.data.dmem st2.data.dmem (fun q => q.toNat < (R m).toNat + 8 ∨ (R m).toNat + 3392 ≤ q.toNat) →
       Eventually (stepX) Rr st2) :
     Eventually (stepX) Rr st1 := by
@@ -130,7 +130,7 @@ theorem mc_call {k ret : Nat} {env : Env} (hmal : Spec (Labels.label "malloc") M
         have := (hwalk _ hw)
         rw [toNat_add_ofNat _ _ (by omega)] at this
         omega) q
-  refine cont st2 hpc2 hB2 hsv.1 ⟨hn, fN, fM, fG, fd0, hadd.1⟩ (hfr.mono fun q hq => ?_)
+  refine cont st2 hpc2 hB2 hsv.1 ⟨hn, fN, fM, fG, fd0, hadd.1⟩ h0 (hfr.mono fun q hq => ?_)
   rcases hq with h | h | h
   · have := hnf q (hblk q h)
     omega

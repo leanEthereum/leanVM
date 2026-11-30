@@ -5,6 +5,9 @@ public import X86.Pilot.NewCall0CComp
 public import X86.Pilot.NewCall0CSteps1
 public import X86.Pilot.NewCall0CSteps2
 public import X86.Pilot.NewCall0CSteps4
+public import X86.Pilot.NewCall0CSteps5
+public import X86.Pilot.NewCall0CSteps6
+public import X86.Pilot.NewCall0CSteps8
 
 /-!
 # `__aggregate_with`'s witness task in the program, its three arms by steps
@@ -54,8 +57,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1193 : NewCall0CComp.S1193 k
-  s1218 : NewCall0CComp.S1218 k
   s1267 : NewCall0CComp.S1267 k
   s1296 : NewCall0CComp.S1296 k
   s1323 : NewCall0CComp.S1323 k
@@ -157,8 +158,6 @@ structure Rest (k : Nat) : Prop where
   s1798 : NewCall0CComp.S1798 k
   s1804 : NewCall0CComp.S1804 k
   s1809 : NewCall0CComp.S1809 k
-  s1617 : NewCall0CComp.S1617 k
-  s1620 : NewCall0CComp.S1620 k
 
 /-- **The child steps**: the proved ones in the program, the rest assumed. -/
 theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest X86.Code.F.New_call.offset) :
@@ -166,9 +165,12 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
   have hp := X86.Code.F.New_call.placed h
   have hns := Spec.at_entry (X86.Code.F.Next_scalar.placed h) X86.Code.F.Next_scalar.entry_at
     (NextScalar.nextScalarImg h)
+  have hra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    (rustAllocNN h hlibc)
   exact {
     s42 := hr.s42, s87 := NewCall0CSteps1.s87 hp, s97 := NewCall0CSteps2.s97 hp hns,
-    s102 := NewCall0CSteps4.s102 hp hlibc.mallocOk, s1193 := hr.s1193, s1218 := hr.s1218, s1267 := hr.s1267,
+    s102 := NewCall0CSteps4.s102 hp hlibc.mallocOk, s1193 := NewCall0CSteps6.s1193 hp hlibc.free,
+    s1218 := NewCall0CSteps8.s1218 hp hlibc.free hra, s1267 := hr.s1267,
     s1296 := hr.s1296, s1323 := hr.s1323, s1553 := hr.s1553, s1560 := hr.s1560, s1563 := hr.s1563, s1572 := hr.s1572,
     s1612 := hr.s1612, s1649 := hr.s1649, s1652 := hr.s1652, s1661 := hr.s1661, s1667 := hr.s1667, s1678 := hr.s1678,
     s1684 := hr.s1684, s1694 := hr.s1694, s1697 := hr.s1697, s1703 := hr.s1703, s1717 := hr.s1717, s1731 := hr.s1731,
@@ -187,7 +189,8 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     s2665 := hr.s2665, s2691 := hr.s2691, s2696 := hr.s2696, s2700 := hr.s2700, s2714 := hr.s2714, s2719 := hr.s2719,
     s1969 := hr.s1969, s1974 := hr.s1974, s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997,
     s2002 := hr.s2002, s2006 := hr.s2006, s2011 := hr.s2011, s2018 := hr.s2018, s2021 := hr.s2021, s2028 := hr.s2028,
-    s1798 := hr.s1798, s1804 := hr.s1804, s1809 := hr.s1809, s1617 := hr.s1617, s1620 := hr.s1620 }
+    s1798 := hr.s1798, s1804 := hr.s1804, s1809 := hr.s1809,
+    s1617 := NewCall0CSteps5.s1617 hp hlibc.free, s1620 := NewCall0CSteps5.s1620 hp }
 
 end
 

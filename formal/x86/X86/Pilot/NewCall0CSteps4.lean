@@ -141,7 +141,7 @@ theorem s102_7 {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc
         exact (hX.an 0 (by decide)).1
       refine mc_call hmal hpre hX.cb (lim := [(0, 8, 16), (0, 2368, 2384)]) (by decide) hf1 (hm1.kept hwf) hm1.df
         ((reg_of hm1 sp1).trans (eval_ptr rfl 8)) (n := 48) (by decide) (by decide) ((reg_of hm1 di1).trans (by rfl))
-        hpc1 fun st2 hpc2 hB2 hcs hFB hf2 => .done _ (.inr (.inr ⟨hpc2, hB2,
+        hpc1 fun st2 hpc2 hB2 hcs hFB hnz hf2 => .done _ (.inr (.inr ⟨hpc2, hB2,
           (hcs .r12 rfl).trans ((reg_of hm1 r121).trans (eval_ptr rfl 1232)),
           (hcs .r13 rfl).trans ((reg_of hm1 r131).trans (eval_ptr rfl 1247)),
           (hcs .rbp rfl).trans ((reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp),
@@ -151,7 +151,7 @@ theorem s102_7 {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc
             show _ = 0
             rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 by omega) with
               rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption),
-          (hcs .r15 rfl).trans hr15, hFB⟩))
+          (hcs .r15 rfl).trans hr15, hFB, hnz⟩))
     · -- the high limb 7 nonzero
       have hne : (RVKc.c1 (cIn m i).z 7).toNat ≠ 0 := by leaf_only hc1 [hbE, tag0, hl0, hl1, hl2, hl3, hl4, hl5,
           hl6, hl7] [b0, b1, b2, b3, b4, b5, b6, b7]

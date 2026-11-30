@@ -49,7 +49,8 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       · (have := h'.lt; exact nx (.p1218 0) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1218 c, st, h => Eventually.mono (hs.s1218 m hpre hc i d0 c st h0 h) fun _ h' => by
       have := h.lt
-      rcases h' with h' | h' | h'
+      rcases h' with h' | h' | h' | h'
+      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1620 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1267 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · (have := h'.lt; exact nx (.p1218 (c + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
