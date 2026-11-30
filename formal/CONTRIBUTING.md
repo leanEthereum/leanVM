@@ -19,13 +19,15 @@ The trusted base is what a reviewer must trust: `Statement/` and every library d
 
 Ask the maintainers first. The pull request must:
 
-- Show that each new hypothesis can be true at the deployed parameters.
+- Give one witness that satisfies all the hypotheses together, at the deployed parameters: two hypotheses can each be true and still exclude each other.
 - Update `LIMITATIONS.md` if a limitation changes.
 - Show the old and the new statement in the description.
 
+A change only to docstrings or comments needs none of these.
+
 Do not change the statement to make a proof easier: no stronger hypothesis, weaker conclusion, fewer parameters, verifier check turned into an assumption, side condition that avoids an edge case, redefined object, or injective hash where only collision resistance holds. Prove it, or remove it and add the gap to `LIMITATIONS.md`.
 
-Each hypothesis must have a reason: the mathematics needs it (tell which instance fails without it), or the caller must supply it.
+Each hypothesis must have a reason: the mathematics needs it (tell which instance fails without it), or the caller must supply it. For a new hypothesis, the description says what a caller that cannot satisfy it loses.
 
 A definition states a meaning, not a mechanism: the constraint-shaped or loop-shaped form is a lemma about it. Never add a definition only to make a proof work: it trades a proof gap for permanent API. Each end statement has a docstring that says what it means, with its hypotheses, in words.
 
@@ -75,4 +77,4 @@ A proof need not follow the Rust: choose the best argument from first principles
 - Give each check you did with its result. Tell which checks you did not do.
 - For a change to proofs or generators, give its build cost: the instructions of the changed modules, before and after (`lake-build.py` counts them on Linux).
 - Tell the reviewer what to examine: a changed statement, a new hypothesis, a disagreement with the Rust.
-- Keep the description simple and concise. Be staightforward and use simple english.
+- Keep the description simple and concise. Be straightforward and use simple English.
