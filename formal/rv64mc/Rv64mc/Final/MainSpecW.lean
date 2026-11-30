@@ -5,8 +5,10 @@
   2.4): `MainSpec` with `Windows` at the stack pointer added to the precondition, which `_start` gives `main` at
   `stackTop` on a loaded image (`Final/StartW.lean`). It lets `main`'s partial proof use its callees' total contracts
   (`HoldsT.holds_abort_code`, `HoldsT.holds_and`). The postcondition is `MainPost`: a return with `a0 = 0` read an
-  input that decodes to an accepted proof. No input length bound beyond `MainPre`'s `inputCapacity`: `Sound` covers
-  every input that fits, and no total contract of a callee assumes one.
+  input that decodes to an accepted proof, on every input up to `MainPre`'s `inputCapacity`. `main`'s functional proof
+  establishes it only for inputs of fewer than `maxInputWords` words (`walk`'s functional contract asks the heap
+  budget `CtxB`, which `main` provides only there), as `MainSpecWR` (`Final/MainSpecWR.lean`), which the headline
+  theorems need.
 
   ## Main definitions
 
