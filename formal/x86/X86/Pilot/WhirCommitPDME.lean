@@ -9,11 +9,11 @@ public meta import X86.Sym
 /-!
 # `stable_pcs::whir::commit_words`: the return
 
-`pdMExit` (`MExitOk`): at the loop head with `log_domain + 1` levels, the last level's one node ends the loop
-(`y538`'s leaf 0; the `from_elem` leaf refuted): `ProverData` written to `out` (the codeword's capacity
-`items << 12`, pointer and length, the levels' `Vec`, `row_words`, `leaf_words`), the pushes popped, the return with
-the postcondition. `LevelAt.keep`: a level through a change off its header and block; `freshOut`: a block of this
-run misses `out`.
+`pdMExitL` (`MExitOkL`; `pdMExit`, `MExitOk`, without the registry): at the loop head with `log_domain + 1` levels, the
+last level's one node ends the loop (`y538`'s leaf 0; the `from_elem` leaf refuted): `ProverData` written to `out` (the
+codeword's capacity `items << 12`, pointer and length, the levels' `Vec`, `row_words`, `leaf_words`), the pushes popped,
+the return with the postcondition. `LevelAt.keep`: a level through a change off its header and block; `freshOut`: a
+block of this run misses `out`.
 -/
 
 namespace X86.Pilot.WhirCommit
@@ -74,9 +74,9 @@ theorem cfPush {m d : MachineData} (h : CallFrame m (G m) (ws m) d) :
     w (1096, reg m .r13) (by simp [ws]), w (1104, reg m .r14) (by simp [ws]), w (1112, reg m .r15) (by simp [ws]),
     w (1120, reg m .rbp) (by simp [ws]), w (1128, word m.dmem (rspOf m)) (by simp [ws])⟩
 
-/-- **The return**: `y538`'s leaf 0 with `log_domain + 1` levels. -/
-theorem pdMExit {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : MachineData} (hpre : Pre SX m)
-    {st : MachineState} (hM : M538 SX k m ((argsOf m).ld + 1) st) : Eventually stepX (Ret SX m) st := by
+/-- **The return**: `y538`'s leaf 0 with `log_domain + 1` levels, the registry's entries kept. -/
+theorem pdMExitL {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : MachineData} (hpre : Pre SX m)
+    {st : MachineState} (hM : M538 SX k m ((argsOf m).ld + 1) st) : Eventually stepX (RetL SX m) st := by
   have g := geo hpre (by omega)
   have hfx := hM.fx
   have hk := hfx.cf.kept
@@ -174,8 +174,8 @@ theorem pdMExit {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : Machin
         have hl := hM.lv kk (by omega)
         refine hl.keep hfX hk1 hlvq (fun i hi => freshOut hpre hlb (by omega) (24 * kk + i) (by omega))
           fun i hi => freshOut hpre hl.blk (by omega) i hi
-    refine .done _ ⟨exit_ret (r := 0) (o := 1144) rfl hBm (by decide) ?_ hpc1, exit_rsp hm1 rfl rsp0 ?_, hres, ?_,
-      ?_, hk.trans hk1, hm1.df.trans hfx.cf.df⟩
+    refine .done _ ⟨exit_ret (r := 0) (o := 1144) rfl hBm (by decide) ?_ hpc1, exit_rsp hm1 rfl rsp0 ?_, ⟨hres, ?_,
+      ?_, hk.trans hk1, hm1.df.trans hfx.cf.df⟩, fun q hq => (hlvq q).trans (hfx.lv q hq)⟩
     · rw [show (1144 : Nat) = 1128 + 16 from rfl, ← G_off]
       exact (cfPush hfx.cf).2.2.2.2.2.2
     · unfold B0; bv_omega
@@ -206,6 +206,11 @@ theorem pdMExit {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : Machin
       exact this
     simp only [SBool.eval, Sym.eval, hl1, CmpOp.apply, low_W64, BitVec.ult] at h
     exact absurd h (by decide)
+
+/-- **The return**: `y538`'s leaf 0 with `log_domain + 1` levels. -/
+theorem pdMExit {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : MachineData} (hpre : Pre SX m)
+    {st : MachineState} (hM : M538 SX k m ((argsOf m).ld + 1) st) : Eventually stepX (Ret SX m) st :=
+  (pdMExitL hp hSX hpre hM).mono fun _ h => h.ret
 
 end
 

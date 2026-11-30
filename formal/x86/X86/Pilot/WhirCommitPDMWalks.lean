@@ -38,6 +38,16 @@ theorem y538_ok : (popsOk y538.S0 0 popsW && y538.S0.reg .rsp == some (.ptr 0 11
     y538.S0.regions == [1168, 8, 64]) = true := by
   decide +kernel
 
+/-- Leaf 1: `from_elem(&mut G[112], &G[336], len / 2)`, the element 32 zero bytes. -/
+theorem y538_ok1 : (y538.S1.reg .rbx == some (.reg .rbx) && y538.S1.reg .rbp == some (.reg .rbp) &&
+    y538.S1.reg .r14 == some (.reg .r14) && y538.S1.reg .r15 == some (.reg .r15) &&
+    y538.S1.reg .rdx == some (.bin .shr .W64 (.load 1 0 8) (.lit 1)) && y538.S1.reg .rsi == some (.ptr 0 352) &&
+    y538.S1.reg .rdi == some (.ptr 0 128) && y538.S1.reg .rsp == some (.ptr 0 8) &&
+    y538.S1.reg .r12 == some (.ptr 0 128) && y538.S1.reg .r13 == some (.ptr 0 352) &&
+    loadSym y538.S1.mem 0 8 8 == .retAddr && writesWithin y538.S1 [(0, 8, 16), (0, 352, 384)] &&
+    y538.S1.regions == [1168, 8, 64]) = true := by
+  decide +kernel
+
 end
 
 end X86.Pilot.WhirCommitPDMWalks

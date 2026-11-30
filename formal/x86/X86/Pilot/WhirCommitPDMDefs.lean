@@ -5,16 +5,17 @@ public import X86.Pilot.WhirCommitPDSDefs
 /-!
 # `stable_pcs::whir::commit_words`: the cuts of the tree
 
-`MerkleTree::from_leaves` inlined, after the blocks: the levels' `Vec` at `G + 16` (capacity, pointer, length), level
-0 the leaves, the loop at `.LWhir_commit_words_84` (directive 538) pushing level `n` while level `n - 1` has two
-nodes or more. `M538 n`: its head with `n` levels (`LevelAt`), the codeword (`cwM`) at `G + 40` with its items at
-`G + 96` and length at `G + 88`. From `.LWhir_commit_words_69` on, the frame words of `log_domain` (`G + 8`) and of
-the message (`G + 56`, `G + 72`) are reused, so the cuts keep `Fx2`: `Fx` with only `row_words` (`G + 192`) and
-`out` (`G + 280`) of the stored arguments.
+`MerkleTree::from_leaves` inlined, after the blocks: the levels' `Vec` at `G + 16` (capacity, pointer, length), level 0
+the leaves, the loop at `.LWhir_commit_words_84` (directive 538) pushing level `n` while level `n - 1` has two nodes or
+more. `M538 n`: its head with `n` levels (`LevelAt`), the codeword (`cwM`) at `G + 40` with its items at `G + 96` and
+length at `G + 88`; each level's block ends below `2^64` (`hash_many` reads a level as children). From
+`.LWhir_commit_words_69` on, the frame words of `log_domain` (`G + 8`) and of the message (`G + 56`, `G + 72`) are
+reused, so the cuts keep `Fx2`: `Fx` with only `row_words` (`G + 192`) and `out` (`G + 280`) of the stored arguments.
 
 The steps: `BlkOk` (`L421` to `M538 1`: the blocks' `Vec`, `New_call_27`'s dispatch, the frees, the levels' `Vec`),
-`MTurnOk` (a turn of the loop: `from_elem`, `New_call_24`'s dispatch, `grow_one`, the push), `MExitOk` (the last
-level: the result written, the return). `restL_of`: `RestLOk` from them, the loop by the levels left.
+`MTurnOk` (a turn of the loop: `from_elem`, `New_call_24`'s dispatch, `grow_one`, the push), `MExitOk` (the last level:
+the result written, the return). `restL_of`: `RestLOk` from them, the loop by the levels left. `PostL`, `RetL`,
+`MExitOkL`, `restLL_of`: the same with the registry's entries at the entry's data bytes kept.
 -/
 
 namespace X86.Pilot.WhirCommit
@@ -59,6 +60,7 @@ structure M538 (SX k : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Pr
     (lvP st.data.dmem (fw m st.data.dmem 24) t) (32 * 2 ^ ((argsOf m).ld - t))
   apP : ∀ t u, t < u → u < n → Apart (lvP st.data.dmem (fw m st.data.dmem 24) t) (32 * 2 ^ ((argsOf m).ld - t))
     (lvP st.data.dmem (fw m st.data.dmem 24) u) (32 * 2 ^ ((argsOf m).ld - u))
+  lt : ∀ t < n, (lvP st.data.dmem (fw m st.data.dmem 24) t).toNat + 32 * 2 ^ ((argsOf m).ld - t) < 2 ^ 64
   ci : fw m st.data.dmem 96 = BitVec.ofNat 64 (argsOf m).items
   cl : fw m st.data.dmem 88 = BitVec.ofNat 64 (argsOf m).cwLen
   cB : Blk m.dmem st.data.dmem (fw m st.data.dmem 40) (8 * (argsOf m).cwCap)
@@ -84,6 +86,41 @@ def MTurnOk (SX k : Nat) : Prop :=
 
 def MExitOk (SX k : Nat) : Prop :=
   ∀ m, Pre SX m → ∀ st, M538 SX k m ((argsOf m).ld + 1) st → Eventually stepX (Ret SX m) st
+
+/-- **`Post` with the registry's entries at the entry's data bytes kept.** -/
+def PostL (SX : Nat) (m m' : MachineData) : Prop :=
+  Post SX m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q
+
+/-- At the return, with `PostL`. -/
+def RetL (SX : Nat) (m : MachineData) (st : MachineState) : Prop :=
+  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostL SX m st.data
+
+omit [XHost] in
+theorem RetL.ret {SX : Nat} {m : MachineData} {st : MachineState} (h : RetL SX m st) : Ret SX m st :=
+  ⟨h.1, h.2.1, h.2.2.1⟩
+
+def MExitOkL (SX k : Nat) : Prop :=
+  ∀ m, Pre SX m → ∀ st, M538 SX k m ((argsOf m).ld + 1) st → Eventually stepX (RetL SX m) st
+
+def RestLOkL (SX k : Nat) : Prop :=
+  ∀ m, Pre SX m → ∀ st, L421 SX k m st → Eventually stepX (RetL SX m) st
+
+/-- The tree's loop to the return with `PostL`. -/
+theorem loopML {SX k : Nat} (ht : MTurnOk SX k) (he : MExitOkL SX k) {m : MachineData} (hpre : Pre SX m) :
+    ∀ c n st, (argsOf m).ld + 1 - n = c → M538 SX k m n st → Eventually stepX (RetL SX m) st := by
+  intro c
+  induction c with
+  | zero =>
+    intro n st hc hM
+    have : n = (argsOf m).ld + 1 := by have := hM.nle; omega
+    subst this
+    exact he m hpre st hM
+  | succ c ih =>
+    intro n st hc hM
+    exact (ht m hpre n st hM (by omega)).bind fun s1 h1 => ih (n + 1) s1 (by omega) h1
+
+theorem restLL_of {SX k : Nat} (hb : BlkOk SX k) (ht : MTurnOk SX k) (he : MExitOkL SX k) : RestLOkL SX k :=
+  fun m hpre st hL => (hb m hpre st hL).bind fun s1 h1 => loopML ht he hpre _ 1 s1 rfl h1
 
 /-- The tree's loop: from `n` levels, to the return. -/
 theorem loopM {SX k : Nat} (ht : MTurnOk SX k) (he : MExitOk SX k) {m : MachineData} (hpre : Pre SX m) :
