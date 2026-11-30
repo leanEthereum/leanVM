@@ -118,6 +118,8 @@ callee-first. -/
 def modulesDecls (ps : Array Name) : MetaM (Array Name) := do
   let env ← getEnv
   let mods := env.header.moduleNames
+  for p in ps do
+    unless mods.any (p.isPrefixOf ·) do throwError "fast copies: no module is named {p} or below it"
   let mut cands : NameSet := {}
   for (c, _) in env.constants.map₁.toList do
     if let some idx := env.getModuleIdxFor? c then
