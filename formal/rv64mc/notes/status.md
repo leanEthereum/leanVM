@@ -147,12 +147,12 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 161 | `<verifier::bytecode::Bytecode>::evaluate` | 72 | C | Spec/Bytecode/Evaluate | - |
-| 215 | `<verifier::bytecode::Bytecode>::new` | 147 | C | Spec/Bytecode/New | - |
+| 215 | `<verifier::bytecode::Bytecode>::new` | 147 | A | Table/BytecodeP8P3o2 `bytecodeNewW` (windowed; `BytecodeNewW.PreF`: `BytecodeNewT.PreT` and the slot at or above the stack pointer; post `BytecodeNewT.PostT` and `Spec.Bytecode.New.ResultBytecodeAt (Model.newRust ws)`, both paths; from the functional total `bytecodeNewF`, `Proof/Bytecode/BytecodeNewW`, over `blockMembersFE` and `keccakHashS`); `New.spec` itself (windows-free) is not proved | env; keccak tables |
 | 216 | `verifier::bytecode::is_valid_encoding_of_a_leanisa_program` | 287 | A | Table/Bytecode `isValidEncoding` | none |
-| 217 | `verifier::bytecode::block_members` | 123 | D | - | - |
-| 218 | `verifier::bytecode::group_by_word` | 193 | D | - | - |
-| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | C | Spec/Bytecode/CountingSortUsize; partial proof: two loops (Proof/Bytecode/CountingSortUsize); use CountingSortUsize.specR (Spec/Bytecode/CountingSortUsizeR): slot in the frame | - |
-| 220 | `verifier::bytecode::counting_sort::<(u64, u16), verifier::bytecode:...` | 105 | D | - | - |
+| 217 | `verifier::bytecode::block_members` | 123 | A | Table/BytecodeP8P3o `blockMembersW` (and `blockMembersFE`, with the empty result's pointer, which `Bytecode::new` uses) (windowed, `BlockMembersW.PreF`: `group_by_word`'s `PreF`; post `PostT`, the result holding `Model.blockMembersRust block` (`GroupByWordW.MembersF`) and each member's positions none or fresh since the entry (`BlockMembersB.PosFresh`); from the functional total `blockMembersF`, `Proof/Bytecode/BlockMembersW/`, over `groupByWordF` and `countingSortUsizeF`) | env |
+| 218 | `verifier::bytecode::group_by_word` | 193 | A | Table/BytecodeP8P3o `groupByWordW` (windowed, `GroupByWordW.PreF`: `GroupByWordT.PreT`, the slot at or above the stack pointer, the block's words (`WordsAt`); post `PostT`, the result holding `Model.groupByWordRust block` (`MembersF`: words, counts, positions' halfwords) and every group's positions' buffer fresh and apart (`InnerT`); from the functional total `groupByWordF`, `Proof/Bytecode/GroupByWordW/`) | env |
+| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | A | Table/BytecodeP8P3n `countingSortUsizeW` (windowed, `CountingSortUsizeW.PreF`: `CountingSortUsizeT.PreT`, the slot at or above the stack pointer, `CountingSortUsizeB.ItemsOk`, the items (`WordsAt`) and the members' position counts (`LensAt`); post `ClonePostT` and the buffer holding `Model.countingSortRust items keys (key lens)`; from the functional total `countingSortUsizeF`, `Proof/Bytecode/CountingSortUsizeW`); the first partial `CountingSortUsize.spec` stays unproved | env |
+| 220 | `verifier::bytecode::counting_sort::<(u64, u16), verifier::bytecode:...` | 105 | A | Table/BytecodeP8P3n `countingSortPairsW` (windowed, `CountingSortPairsW.PreF`: `CountingSortPairsT.PreT`, the slot at or above the stack pointer, the items `ps` (`ArrayAt 16 PairAt`); post `ClonePostT` and the buffer holding `Model.countingSortRust ps 256 (byteKey a3)`; from the functional total `countingSortPairsF`, `Proof/Bytecode/CountingSortPairsW`) | env |
 
 ### Verifier.Field (A 11/933, C 3/345, D 10/557)
 
@@ -163,7 +163,7 @@ Family totals are `class count/instructions`.
 | 20 | `verifier::field::clmul` | 156 | A | Table/Field `clmul` | clmul table |
 | 21 | `verifier::field::reduce` | 14 | A | Table/Field `reduce` | none |
 | 22 | `verifier::field::clmul_low` | 72 | A | Table/Field `clmulLow` | clmul table |
-| 23 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 67 | D | - | - |
+| 23 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 67 | A | Table/FieldP8P3o `eSumBlocksW` (windowed, `ESumBlocksW.PreF`: `ESumBlocksT.SumPreT` and `ZipData` (the remaining blocks' `BlockData` and lengths, the high weights' and the low weights' `EListAt`); post `a0`, `a1` the limbs of `Model.eSum` of weight times `ESumBlockW`'s block value; from the functional total `eSumBlocksF`, `Proof/Field/ESumBlocksW`); owed by its caller `Bytecode::evaluate`: `ZipData` from `BytecodeAt` and `eq_kernel`'s values | clmul table |
 | 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | A | Table/FieldP8P3 `eSumBlockW` (windowed, from `eSumBlockF`, `Proof/Field/ESumBlockW`; the inner sum through `eSumU16F`) | clmul table |
 | 25 | `<verifier::field::E as core::ops::arith::Mul>::mul` | 61 | A | Table/Field `eMul` | clmul table |
 | 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | A | Table/FieldP8P3 `eSumU16W` (windowed, from the functional total `eSumU16F`, `Proof/Field/ESumU16W`) | none |
