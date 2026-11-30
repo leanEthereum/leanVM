@@ -102,6 +102,17 @@ theorem hDa_of {F : X86.Pilot.NodeAggModel.Fns} (hF : F.daDigest = daDigestM) {d
       some ((List.range 4).flatMap fun j => le8 (dw j)) :=
   fun _ hda => hF ▸ daDigestM_ok hM hda
 
+/-- **The node model's DA digest pinned**: `da::digest` of the commitment's bytes is `formal/`'s `daDigest` of the
+root they decode to. A choice of the model, as `CountOk` is. -/
+def DaPin (F : X86.Pilot.NodeAggModel.Fns) : Prop := F.daDigest = daDigestM
+
+/-- **`statement_digest`'s relation under `DaPin`**: `sdR_of` with its `hDa` discharged by `Sd.Pre`'s commitment. -/
+theorem sdR_pin {hX : XHost} {hA : X86.AllocModel} {F : X86.Pilot.NodeAggModel.Fns} {m m' : MachineData}
+    (hp : DaPin F) (hpre : X86.Pilot.Sd.Pre m) (hq : X86.Pilot.Sd.Post m m') (hF : F.digest = sdV F.daDigest) :
+    X86.Pilot.NodeAggCallees.SdH.R F m m' :=
+  sdR_of hpre hq hF (hDa_of hp fun _ =>
+    X86Bridge.Wit.mapped_off (N := 33) (o := 1) (n := 32) hpre.rMap (by omega))
+
 end X86Bridge.Digest
 
 end

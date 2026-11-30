@@ -11,7 +11,7 @@ their first push. The x86 model pushes the node's own entries one by one (`hPush
 streams into the node's (`Hints::extend`, `NodeAggModel.hExt`). Here, over `E` (`strmE`):
 
 * `pushStrm_group`: the streams of pushes made in order from none are `group`'s, the names as their bytes (`nm`
-  injective);
+  is injective, `nm_injective`);
 * `extE_pushStrm`: extending streams `H` by the streams of pushes `ps` is pushing `ps` onto `H` in order;
 * `strmE_hExt`: the x86 `hExt` read as `E` is `extE`, so `strmE_hExt_pushStrm`: extending by a signer's streams
   that are `pushStrm ps` (`lxHs_formal`, `lsHs_formal`) is pushing `ps`.
@@ -272,6 +272,36 @@ theorem nodup_gN (ps : List (String × Entry)) : (gN ps).Nodup := by
         rw [← hb, ← e]
         exact ha)⟩
 
+/-! ## `nm` is injective -/
+
+theorem toList_loop (bs : ByteArray) (i : ℕ) (r : List UInt8) :
+    ByteArray.toList.loop bs i r = r.reverse ++ bs.data.toList.drop i := by
+  rw [ByteArray.toList.loop]
+  split
+  · rename_i h
+    rw [toList_loop bs (i + 1)]
+    have hi : i < bs.data.toList.length := by simpa using h
+    rw [List.drop_eq_getElem_cons hi]
+    simp [ByteArray.get!, h]
+  · rename_i h
+    rw [List.drop_of_length_le (by simp; simpa using h), List.append_nil]
+termination_by bs.size - i
+
+theorem byteArray_toList (bs : ByteArray) : bs.toList = bs.data.toList := by
+  rw [ByteArray.toList, toList_loop]
+  simp
+
+/-- **A stream's name determines it**: `nm` (a string's UTF-8 bytes) is injective. -/
+theorem nm_injective : Function.Injective nm := fun a b h => by
+  unfold nm at h
+  rw [byteArray_toList, byteArray_toList] at h
+  have e : a.toUTF8 = b.toUTF8 := ByteArray.ext (Array.toList_inj.mp h)
+  simp only [String.toUTF8_eq_toByteArray] at e
+  exact String.toByteArray_inj.mp e
+
+/-- The node model's stream names are the signer models'. -/
+theorem nm_node : X86.Pilot.NodeAggModel.nm = nm := rfl
+
 section
 variable (hnm : Function.Injective nm)
 include hnm
@@ -297,7 +327,7 @@ theorem appR_build (f : String → List Entry) (q : String) (e : Entry) :
       by_cases hqN : q ∈ N <;> simp [appR, hq, ih, hqa, ha, hqN]
 
 /-- **The streams of pushes made in order are `group`'s**, the names as their bytes. -/
-theorem pushStrm_group (ps : List (String × Entry)) : pushStrm ps = (group ps).map fun p => (nm p.1, p.2) := by
+theorem pushStrm_group' (ps : List (String × Entry)) : pushStrm ps = (group ps).map fun p => (nm p.1, p.2) := by
   induction ps using List.reverseRecOn with
   | nil => rfl
   | append_singleton ps p ih =>
@@ -321,6 +351,10 @@ theorem pushStrm_group (ps : List (String × Entry)) : pushStrm ps = (group ps).
       · simp [hn', Ne.symm hn']
 
 end
+
+/-- **The streams of pushes made in order are `group`'s**, the names as their bytes. -/
+theorem pushStrm_group (ps : List (String × Entry)) : pushStrm ps = (group ps).map fun p => (nm p.1, p.2) :=
+  pushStrm_group' nm_injective ps
 
 end X86Bridge.Wit
 
