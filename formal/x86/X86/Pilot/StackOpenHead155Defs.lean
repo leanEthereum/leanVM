@@ -161,7 +161,8 @@ structure At209 (C : Callees) (K k : Nat) (m : MachineData) (ch : List V) (w s j
 
 /-- **To the turns' loop.** -/
 def H155a (C : Callees) (K k : Nat) : Prop :=
-  ∀ m, Pre C K m → ∀ st, At155 C K k m st → Eventually stepX (At159 C K k m (esAt st.data.dmem (at' (B m) 304) 16) 0) st
+  ∀ m, Pre C K m → ∀ st, At155 C K k m st →
+    Eventually stepX (At159 C K k m (esAt st.data.dmem (at' (B m) 304) 16) 0) st
 
 /-- **A turn's head**: the basis element, the descriptors, to the first stage. -/
 def H159 (C : Callees) (K k : Nat) : Prop :=
@@ -182,7 +183,8 @@ def Next209 (C : Callees) (K k : Nat) (m : MachineData) (ch : List V) (w s j i :
 
 /-- **A squaring** (`try_map(reduce)`), then on. -/
 def H209 (C : Callees) (K k : Nat) : Prop :=
-  ∀ m, Pre C K m → ∀ ch w s j i st, At209 C K k m ch w s j i st → Eventually stepX (Next209 C K k m ch w s j i) st
+  ∀ m, Pre C K m → ∀ ch w s j i st, At209 C K k m ch w s j i st →
+    Eventually stepX (Next209 C K k m ch w s j i) st
 
 end
 

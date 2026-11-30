@@ -8,6 +8,15 @@ public import X86.Pilot.StackOpenHead56
 public import X86.Pilot.StackOpenHead62e
 public import X86.Pilot.StackOpenHead95
 public import X86.Pilot.StackOpenHead118p
+public import X86.Pilot.StackOpenHead155a
+public import X86.Pilot.StackOpenHead159
+public import X86.Pilot.StackOpenHead179
+public import X86.Pilot.StackOpenHead195
+public import X86.Pilot.StackOpenHead209
+public import X86.Pilot.StackOpenHead238
+public import X86.Pilot.StackOpenHead268
+public import X86.Pilot.ImageFacts2
+public import X86.Pilot.StackOpenHeadGX
 public import X86.Pilot.SweepGF2Program
 public import X86.Pilot.Program
 public import X86.Pilot.WdcLvProgram
@@ -17,9 +26,11 @@ public import X86.Code.F.Stack_open_open
 # `stack_open::open`'s head in the program
 
 The head's steps at `Stack_open_open`'s address: `derive_config` discharged by `whirDeriveConfigLv`, `__rust_alloc`
-by `rustAllocNN`, `sample` and `memcpy` by theirs, `grind` by `proverGrindN'` (given `dispatch`'s contract, what
-`GrindN.Pre'` adds at the call assumed: `GrindX`), libc's allocator succeeding, for a callee stack of at least 368
-bytes. -/
+by `rustAllocNN`, `sample`, `memcpy`, `field::mul` and `try_map(reduce)` by theirs, `grind` by `proverGrindN'` (given
+`dispatch`'s contract), libc's allocator succeeding, for a callee stack of at least 368 bytes. `stackOpenHead`: the
+whole head (`HeadOk`), `GrindN.Pre'`'s extras discharged (`grindX`) but the registry's `Reg0` at `grind(13)`'s call
+(`R0At`).
+-/
 
 namespace X86.Pilot
 
@@ -91,6 +102,30 @@ theorem stackOpenH47 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc
     StackOpenHead.H47 C K X86.Code.F.Stack_open_open.offset :=
   StackOpenHead.h47 (stackOpenH47a h) (stackOpenH56 h) (stackOpenH62 h) (stackOpenH95 h)
     (stackOpenH118 h hlibc hKG hK hd hz hx)
+
+/-- **`coordinate_weights` and the images' copy** (155 to 281), in the program: `field::mul`, `try_map(reduce)` and
+`memcpy` by theirs, `field::mul`'s table aligned as in the binary. -/
+theorem stackOpenH155 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned)
+    {C : StackOpenModel.Callees} {K : Nat} : StackOpenHead.H155 C K X86.Code.F.Stack_open_open.offset := by
+  have hp := X86.Code.F.Stack_open_open.placed h
+  have hfm := Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h)
+  have htm := Spec.at_entry (X86.Code.F.Try_map_2.placed h) X86.Code.F.Try_map_2.entry_at (reduceMap h)
+  exact StackOpenHead.h155 (StackOpenHead.h155a hp) (StackOpenHead.h159 hp) (StackOpenHead.h179 hp)
+    (StackOpenHead.h195 hp hal.fieldMul hfm)
+    (StackOpenHead.h209 (StackOpenHead.h209a hp htm) (StackOpenHead.h238 hp) (StackOpenHead.h242 hp)
+      (StackOpenHead.h256 hp) (StackOpenHead.h268 hp (memcpy h)))
+
+/-- **`stack_open::open`'s head** (the entry to cut 281), in the program: `grind`'s `KG` bytes of stack holding
+`dispatch`'s `D` and within the precondition's `K`; the registry's `Reg0` at `grind(13)`'s call assumed (`R0At`). -/
+theorem stackOpenHead [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    (hal : ImageFacts2.Aligned) {C : StackOpenModel.Callees} {K KG D : Nat} (hK : 368 ≤ K) (hKG : 216 ≤ KG)
+    (hKK : KG ≤ K + 8) (hD : D + 3696 ≤ KG) (hd : DispatchKit.DispatchSpec D)
+    (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
+    (hr : StackOpenHead.R0At C K X86.Code.F.Stack_open_open.offset) :
+    StackOpenCuts.HeadOk C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenHead.headOk (stackOpenH0 h hlibc hK) (stackOpenH26 h hlibc)
+    (stackOpenH47 h hlibc hKG hKK hd hz (StackOpenHead.grindX hD hKK hal hr)) (stackOpenH142 h) (stackOpenH143 h hK)
+    (stackOpenH155 h hal)
 
 end
 

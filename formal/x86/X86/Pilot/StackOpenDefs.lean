@@ -5,6 +5,7 @@ public import X86.Pilot.PushKit
 public import X86.Pilot.MallocKit
 public import X86.Pilot.New3Model
 public import X86.Pilot.KeccakF
+public import X86.Pilot.PermuteAvx2Walks
 public import X86.Pilot.FieldMul
 public import X86.Spec.CallFrame
 public import X86.Code.Image
@@ -344,6 +345,19 @@ structure Pre (C : Callees) (K : Nat) (m : MachineData) : Prop where
   /-- The first push's growth fits (`grind`'s `fit`). -/
   fit : lenAt m.dmem (at' (psP m) 232) = capAt m.dmem (at' (psP m) 232) →
     ncap 16 (capAt m.dmem (at' (psP m) 232)) * 16 ≤ 2 ^ 63 - 8
+  /-- `grind(13)`'s passing nonce below `2 ^ 64 - 1` (`grind_from` never tries the last). -/
+  exG : ∃ n, n + 1 < 2 ^ 64 ∧ GrindN.passes (psOf m.dmem (psP m)).t 13 n
+  /-- No registry entry at a byte that is not data memory (`grind`'s `reg0`). -/
+  reg0 : ∀ q, m.dmem.get? q = none → live m.dmem q = none
+  /-- `first_nonce`'s mask tables (image data): read-only, in no freed or reallocated block, apart from the round
+  constants and each other. -/
+  m0 : RO K m (KeccakF.tbl PermuteAvx2.m0L) 32
+  m1 : RO K m (KeccakF.tbl PermuteAvx2.m1L) 32
+  mB : ∀ q, InRange (KeccakF.tbl PermuteAvx2.m0L) 32 q ∨ InRange (KeccakF.tbl PermuteAvx2.m1L) 32 q →
+    ¬PsBlocks m q ∧ ¬Freed m q
+  rcM0 : Apart (KeccakF.tbl KeccakF.rcL) 192 (KeccakF.tbl PermuteAvx2.m0L) 32
+  rcM1 : Apart (KeccakF.tbl KeccakF.rcL) 192 (KeccakF.tbl PermuteAvx2.m1L) 32
+  m0M1 : Apart (KeccakF.tbl PermuteAvx2.m0L) 32 (KeccakF.tbl PermuteAvx2.m1L) 32
 
 /-- What the call may write: the prover state, the stack, the registry, bytes not data memory at the entry, the freed
 blocks and the prover state's old blocks. -/
