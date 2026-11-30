@@ -234,19 +234,51 @@ structure Pre (m : MachineData) : Prop where
 def Wr (m : MachineData) (a : BitVec 64) : Prop :=
   InRange (outOf m) 208 a ∨ InRange (W m) wN a ∨ InRange base size a ∨ m.dmem.get? a = none
 
-/-- The postcondition: `push`, `pull`, `count`, `placements`, `shape`, `taus`, `rows` the model's; every byte
-outside `Wr` as it was; the registry's entries at the entry's data bytes kept; the callee-saved registers, data
-memory and DF kept. -/
+/-- The result's three `Vec<Block>` headers. -/
+def oH (m : MachineData) : List (BitVec 64) := [outOf m, outOf m + 24#64, outOf m + 48#64]
+
+/-- A `Vec` of `e`-byte elements at `v` owning its buffer: dangling for no capacity, else nonnull, live with its size,
+data memory, not wrapping, off the registry, not data memory at the entry `m`. -/
+def VOwn (m : MachineData) (d : DataMem) (v : BitVec 64) (e : Nat) : Prop :=
+  lenAt d v ≤ capAt d v ∧ capAt d v * e < 2 ^ 63 ∧ (capAt d v = 0 → ptrAt d v = 8#64) ∧
+    (capAt d v ≠ 0 → ptrAt d v ≠ 0 ∧ live d (ptrAt d v) = some (capAt d v * e) ∧
+      Mapped d (ptrAt d v) (capAt d v * e) ∧ NoWrap (ptrAt d v) (capAt d v * e) ∧
+      Apart (ptrAt d v) (capAt d v * e) base size ∧
+      ∀ i < capAt d v * e, m.dmem.get? (ptrAt d v + BitVec.ofNat 64 i) = none)
+
+/-- A byte of the returned blocks' arrays: not data memory at the entry, data memory, off the registry and the
+`Vec<Block>` buffers. -/
+def YR (m m' : MachineData) (a : BitVec 64) : Prop :=
+  m.dmem.get? a = none ∧ (m'.dmem.get? a).isSome ∧ ¬InRange base size a ∧
+    ∀ v ∈ oH m, capAt m'.dmem v ≠ 0 → ¬InRange (ptrAt m'.dmem v) (capAt m'.dmem v * 80) a
+
+/-- **The returned buffers owned**: each `Vec<Block>`'s (`VOwn`, 80-byte elements), pairwise apart; the
+placements' 158 entries (2528 bytes) nonnull, live, data memory, not wrapping, off the registry, not data memory at the
+entry, apart from the `Vec<Block>` buffers. -/
+def Own (m m' : MachineData) : Prop :=
+  (∀ v ∈ oH m, VOwn m m'.dmem v 80) ∧
+    (∀ v ∈ oH m, ∀ v' ∈ oH m, v ≠ v' → capAt m'.dmem v ≠ 0 → capAt m'.dmem v' ≠ 0 →
+      Apart (ptrAt m'.dmem v) (capAt m'.dmem v * 80) (ptrAt m'.dmem v') (capAt m'.dmem v' * 80)) ∧
+    (ptrAt m'.dmem (outOf m + 72#64) ≠ 0 ∧ live m'.dmem (ptrAt m'.dmem (outOf m + 72#64)) = some 2528 ∧
+      Mapped m'.dmem (ptrAt m'.dmem (outOf m + 72#64)) 2528 ∧ NoWrap (ptrAt m'.dmem (outOf m + 72#64)) 2528 ∧
+      Apart (ptrAt m'.dmem (outOf m + 72#64)) 2528 base size ∧
+      (∀ i < 2528, m.dmem.get? (ptrAt m'.dmem (outOf m + 72#64) + BitVec.ofNat 64 i) = none) ∧
+      ∀ v ∈ oH m, capAt m'.dmem v ≠ 0 →
+        Apart (ptrAt m'.dmem (outOf m + 72#64)) 2528 (ptrAt m'.dmem v) (capAt m'.dmem v * 80))
+
+/-- The postcondition: `push`, `pull`, `count` the model's, their arrays' bytes in `YR`; `placements`, `shape`,
+`taus`, `rows` the model's; the returned buffers owned (`Own`); every byte outside `Wr` as it was; the registry's
+entries at the entry's data bytes kept; the callee-saved registers, data memory and DF kept. -/
 noncomputable def Post (m m' : MachineData) : Prop :=
-  BlocksAt m'.dmem (fun _ => True) (outOf m) (pushOf m 6) ∧
-    BlocksAt m'.dmem (fun _ => True) (outOf m + 24#64) (pullOf m 6) ∧
-    BlocksAt m'.dmem (fun _ => True) (outOf m + 48#64) (countOf m 6) ∧
+  BlocksAt m'.dmem (YR m m') (outOf m) (pushOf m 6) ∧
+    BlocksAt m'.dmem (YR m m') (outOf m + 24#64) (pullOf m 6) ∧
+    BlocksAt m'.dmem (YR m m') (outOf m + 48#64) (countOf m 6) ∧
     PlacementsAt m'.dmem (outOf m + 72#64) (placements (ksOf m)) ∧
     word m'.dmem (outOf m + 96#64) = BitVec.ofNat 64 (mu (ksOf m)) ∧
     word m'.dmem (outOf m + 104#64) = BitVec.ofNat 64 (nLanes (ksOf m)) ∧
     (∀ t < 6, word m'.dmem (outOf m + BitVec.ofNat 64 (112 + 8 * t)) = BitVec.ofNat 64 (tauOf m t)) ∧
     (∀ t < 6, word m'.dmem (outOf m + BitVec.ofNat 64 (160 + 8 * t)) = rowW m t) ∧
-    SameOutside m.dmem m'.dmem (Wr m) ∧
+    Own m m' ∧ SameOutside m.dmem m'.dmem (Wr m) ∧
     (∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q) ∧ Saved m m'
 
 noncomputable def Ret (m : MachineData) (st : MachineState) : Prop :=
