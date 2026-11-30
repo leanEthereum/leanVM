@@ -109,6 +109,7 @@ structure P213 (j : Nat) (hd : List Nat) (ops : List (List Nat)) (l : Nat) (hs :
   edi : lo32 (reg st.data .rdi) = pc
   s56 : wordN st.data.dmem (fa m 56) 4 = BitVec.ofNat 64 j
   s96 : wordN st.data.dmem (fa m 96) 4 = BitVec.ofNat 64 (h.w.getD 0 0)
+  t16 : h.w.getD 0 0 < 16
   vec : ∃ cap ptr, VR st.data (h.w.getD 0 0) cap ptr ∧ HS m st.data.dmem (vb st.data.dmem cap ptr)
 
 /-- A size: one word. -/
