@@ -7,6 +7,7 @@
 
 module
 
+public import Common.KeccakSponge
 public import Common.Lanes
 import Statement.LeanVm
 public import LeanVM.Protocol.WithHash

@@ -2,6 +2,7 @@ module
 
 public import Statement.RandomPermutation
 public import Common.DigestBytes
+public import Common.KeccakSponge
 
 @[expose] public section
 

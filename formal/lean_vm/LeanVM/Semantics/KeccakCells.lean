@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Semantics.Lemmas
+public import LeanVM.Semantics.KeccakRounds
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
 public import FastFields.QuadExt
@@ -131,7 +132,8 @@ def keccakSegment (m : ℕ) (a : KeccakState) : KeccakState :=
 
 /-- **Keccak-f[1600] is its two segments.** -/
 theorem keccakF_eq_segments (a : KeccakState) : keccakF1600 a = keccakSegment 1 (keccakSegment 0 a) := by
-  unfold keccakF1600 keccakSegment
+  rw [keccakF1600_eq_foldl]
+  unfold keccakSegment
   rw [← List.foldl_append]
   rfl
 

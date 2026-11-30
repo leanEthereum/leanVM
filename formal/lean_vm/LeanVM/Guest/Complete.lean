@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.ChildShape
 public import LeanVM.Semantics.KeccakCells
 public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
+public import Statement.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Statement.LeanVmGuest

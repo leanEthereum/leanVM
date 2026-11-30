@@ -10,7 +10,7 @@ module
 
 public import Statement.Verifier.Lib
 public import Statement.Prover.Script
-import Statement.Fast.Keccak
+import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.Field

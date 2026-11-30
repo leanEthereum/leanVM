@@ -1,5 +1,6 @@
 module
 
+public import Common.KeccakSponge
 import Statement.LeanVm
 public import CompPoly.Univariate.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic

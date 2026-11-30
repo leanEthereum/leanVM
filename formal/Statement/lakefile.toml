@@ -45,10 +45,9 @@ git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.36.0"
 
 # The statement files are `Statement/*.lean` (modules `Statement.<Name>`) and the verifier's pieces
-# `Statement/Verifier/*.lean`, the generated guest data `Statement/Data/*.lean`, the proved `@[csimp]` lemmas `Statement/Fast/*.lean` that make the
-# compiled Keccak-f fast, and the proofs of the laws the definitions need
-# `Statement/Lemmas/*.lean`; the package directory is `Statement/`, so the sources are found from
-# its parent.
+# `Statement/Verifier/*.lean`, the generated guest data `Statement/Data/*.lean`, and the proofs of
+# the laws the definitions need `Statement/Lemmas/*.lean`; the package directory is `Statement/`,
+# so the sources are found from its parent.
 [[lean_lib]]
 name = "Statement"
 srcDir = ".."
@@ -58,4 +57,4 @@ globs = ["Statement.Keccak", "Statement.RandomPermutation", "Statement.SufCma", 
   "Statement.LeanVmGuestProver", "Statement.LeanVmGuestCompleteness", "Statement.CostMachine",
   "Statement.Theorems",
   "Statement.Corollaries",
-  "Statement.Verifier.+", "Statement.Data.+", "Statement.Fast.+", "Statement.Lemmas.+", "Statement.Prover.+"]
+  "Statement.Verifier.+", "Statement.Data.+", "Statement.Lemmas.+", "Statement.Prover.+"]

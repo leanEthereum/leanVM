@@ -1,5 +1,5 @@
 import Statement.LeanXmss
-import Statement.Fast.Keccak
+import Statement.Keccak
 import LeanVM.Cli.Common
 
 /-!

@@ -54,7 +54,7 @@ theorem simulateQ_keccak256With (impl : QueryImpl spec m) (π : LState → Oracl
     (d : List UInt8) :
     simulateQ impl (KeccakHash.keccak256With π d) =
       KeccakHash.keccak256With (fun x ↦ simulateQ impl (π x)) d := by
-  simp only [KeccakHash.keccak256With, simulateQ_bind, simulateQ_pure, simulateQ_absorbWith]
+  simp only [KeccakHash.keccak256With_eq_byBlocks, KeccakHash.keccak256ByBlocks, simulateQ_bind, simulateQ_pure, simulateQ_absorbWith]
 
 end Absorb
 
@@ -80,7 +80,7 @@ theorem digestOf_digestState (d : DigestBytes) : digestOf (digestState d) = d :=
 theorem keccakK_bind {β : Type} (m : List UInt8) (f : DigestBytes → OracleComp RandomPermutationOracles β) :
     keccak256OverPermutation m >>= f = KeccakHash.absorbWith queryPermutation (m.length / KeccakHash.rate)
       (Vector.replicate 25 0) m >>= fun s ↦ f (digestOf s) := by
-  simp [keccak256OverPermutation, KeccakHash.keccak256With, digestOf]
+  simp [keccak256OverPermutation, KeccakHash.keccak256With_eq_byBlocks, KeccakHash.keccak256ByBlocks, digestOf]
 
 /-- **Keccak-256 over `π` makes `⌊n / 136⌋ + 1` permutation calls.** -/
 theorem isWeightBound_keccakK_bind {β : Type} (m : List UInt8) {f : DigestBytes → OracleComp RandomPermutationOracles β}

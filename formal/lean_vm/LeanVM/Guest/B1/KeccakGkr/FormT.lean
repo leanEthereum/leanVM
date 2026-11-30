@@ -87,8 +87,11 @@ theorem formEnts_isSome {lp : V} {sh f : ℕ → ℕ} {x : ℕ} :
       (formEnts lp sh f x ys b st).2.2.accn.isSome = true ∧
       (formEnts lp sh f x ys b st).2.2.facc.isSome = true
   | [], _, _, h => absurd rfl h
-  | [y], b, st, _ => by simp [formEnts, formEnt]
-  | y :: y' :: ys, b, st, _ => formEnts_isSome (y' :: ys) _ _ (by simp)
+  | [y], b, st, _ => by
+    simp only [formEnts, formEnt, List.append_nil, Option.isSome_some, and_self]
+  | y :: y' :: ys, b, st, _ => by
+    simp only [formEnts]
+    exact formEnts_isSome (y' :: ys) _ _ (by simp)
 
 /-- **A column's lanes.** -/
 theorem formEnts_holds {lp : V} {sh f : ℕ → ℕ} {x : ℕ} {lanes : List E}

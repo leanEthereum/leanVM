@@ -1,7 +1,7 @@
 import Statement.LeanVmGuest
 import Statement.LeanSphincs
 import LeanDa.Scheme
-import Statement.Fast.Keccak
+import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Facts.Verifier

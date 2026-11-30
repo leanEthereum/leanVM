@@ -531,6 +531,7 @@ theorem inStateOf_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' co
 
 theorem bitOf_linearOf (a : KeccakState) {j : ℕ} (hj : j < 1600) :
     bitOf (linearOf a) j = Lb (sbit a) j := by
+  rw [linearOf, Keccak.linear_eq_loops]
   show sbit (Stage.rhoPi (Stage.theta a)) j = _
   rw [Stage.sbit_rhoPi _ hj, Stage.sbit_theta _ rhoPiSrc_lt]
   rfl

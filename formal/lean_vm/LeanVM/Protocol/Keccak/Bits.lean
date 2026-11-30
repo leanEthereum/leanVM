@@ -10,7 +10,8 @@ module
 
 public import Statement.Verifier.Lib
 import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
+import Statement.Keccak
+public import LeanVM.Semantics.KeccakRounds
 import FastFields.QuadExt
 import FastFields.FieldWords
 
@@ -209,7 +210,8 @@ def iota (a : KeccakState) (rc : UInt64) : KeccakState := a.setIfInBounds 0 (Kec
 
 /-- `Keccak.round` is the composition of its stages. -/
 theorem round_eq (a : KeccakState) (rc : UInt64) :
-    Keccak.round a rc = iota (chi (rhoPi (theta a))) rc := rfl
+    Keccak.round a rc = iota (chi (rhoPi (theta a))) rc :=
+  (Keccak.round_eq_loops a rc).trans rfl
 
 theorem colV_bit (a : KeccakState) {x z : ℕ} (hx : x < 5) (hz : z < 64) :
     ((colV a).toArray.getD x 0).toBitVec.getLsbD z = colB (sbit a) x z := by
