@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.NewCall0CBus
+public import X86.Pilot.NewCall0CBd
 
 /-!
 # `New_call`: a child slot's cuts, the replay's
@@ -237,6 +237,13 @@ structure X1612 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  ok : ∀ y, rp5 m i = some y → st.data.regs.get64 .rax = BitVec.ofNat 64 18446744073709551615 ∧ TG m i y st.data.dmem
+  er : rp5 m i = none → st.data.regs.get64 .rax ≠ BitVec.ofNat 64 18446744073709551615
+  y4 : ∃ y, rp4 m i = some y
+  dp : busDepth (szOf m i) < 64
+  r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (bsum (cIn m i) 6)
+  w80 : word st.data.dmem (R m + BitVec.ofNat 64 80) = BitVec.ofNat 64 (busDepth (szOf m i))
+  hs : HB m i d0 st
 
 /-- Back from `skip_samples` (1649). -/
 structure X1649 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -245,6 +252,12 @@ structure X1649 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  y6 : ∃ y, rp6 m i = some y ∧ TM m i y st.data.dmem
+  y4 : ∃ y, rp4 m i = some y
+  dp : busDepth (szOf m i) < 64
+  r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (bsum (cIn m i) 6)
+  w80 : word st.data.dmem (R m + BitVec.ofNat 64 80) = BitVec.ofNat 64 (busDepth (szOf m i))
+  hs : HB m i d0 st
 
 /-- Back from `skip_scalars` (1652). -/
 structure X1652 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -253,6 +266,13 @@ structure X1652 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  ok : ∀ y, rp7 m i = some y → st.data.regs.get64 .rax = BitVec.ofNat 64 18446744073709551615 ∧ TM m i y st.data.dmem
+  er : rp7 m i = none → st.data.regs.get64 .rax = BitVec.ofNat 64 2
+  y4 : ∃ y, rp4 m i = some y
+  dp : busDepth (szOf m i) < 64
+  r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (bsum (cIn m i) 6)
+  w80 : word st.data.dmem (R m + BitVec.ofNat 64 80) = BitVec.ofNat 64 (busDepth (szOf m i))
+  hs : HB m i d0 st
 
 /-- A loop's head, at `t` (1661). -/
 structure X1661 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (t : Nat) (st : MachineState) : Prop where

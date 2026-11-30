@@ -10,7 +10,7 @@ public import X86.Pilot.NewCall0CSteps6
 public import X86.Pilot.NewCall0CSteps8
 public import X86.Pilot.NewCall0CSteps9
 public import X86.Pilot.NewCall0CSteps11
-public import X86.Pilot.NewCall0CSteps13
+public import X86.Pilot.NewCall0CSteps15
 
 /-!
 # `__aggregate_with`'s witness task in the program, its three arms by steps
@@ -60,9 +60,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1572 : NewCall0CComp.S1572 k
-  s1612 : NewCall0CComp.S1612 k
-  s1649 : NewCall0CComp.S1649 k
   s1652 : NewCall0CComp.S1652 k
   s1661 : NewCall0CComp.S1661 k
   s1667 : NewCall0CComp.S1667 k
@@ -176,8 +173,9 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     s1218 := NewCall0CSteps8.s1218 hp hlibc.free hra, s1267 := NewCall0CSteps9.s1267 hp,
     s1296 := NewCall0CSteps11.s1296 hp hsk, s1323 := NewCall0CSteps12.s1323 hp hgr,
     s1553 := NewCall0CSteps12.s1553 hp hss, s1560 := NewCall0CSteps12.s1560 hp hns,
-    s1563 := NewCall0CSteps13.s1563 hp, s1572 := hr.s1572,
-    s1612 := hr.s1612, s1649 := hr.s1649, s1652 := hr.s1652, s1661 := hr.s1661, s1667 := hr.s1667, s1678 := hr.s1678,
+    s1563 := NewCall0CSteps13.s1563 hp, s1572 := NewCall0CSteps14.s1572 hp hgr,
+    s1612 := NewCall0CSteps15.s1612 hp hss, s1649 := NewCall0CSteps15.s1649 hp hsk, s1652 := hr.s1652,
+    s1661 := hr.s1661, s1667 := hr.s1667, s1678 := hr.s1678,
     s1684 := hr.s1684, s1694 := hr.s1694, s1697 := hr.s1697, s1703 := hr.s1703, s1717 := hr.s1717, s1731 := hr.s1731,
     s1743 := hr.s1743, s1754 := hr.s1754, s1759 := hr.s1759, s1773 := hr.s1773, s1788 := hr.s1788, s1820 := hr.s1820,
     s1825 := hr.s1825, s1833 := hr.s1833, s1840 := hr.s1840, s1846 := hr.s1846, s1852 := hr.s1852, s1854 := hr.s1854,

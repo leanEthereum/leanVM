@@ -436,11 +436,11 @@ def S1572 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1572 k m i d0 j) fun
     st ∨ X1615 k m i d0 st ∨ X1612 k m i d0 st
 /-- From 1612. -/
 def S1612 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1612 k m i d0) fun m i d0 _ st => X1649 k m i d0 st ∨
-    X1617 k m i d0 st
+    X1615 k m i d0 st
 /-- From 1649. -/
 def S1649 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1649 k m i d0) fun m i d0 _ st => X1652 k m i d0 st
 /-- From 1652. -/
-def S1652 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1652 k m i d0) fun m i d0 _ st => X1617 k m i d0 st ∨
+def S1652 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1652 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
     X1743 k m i d0 st ∨ X1661 k m i d0 0 st
 /-- From 1661. -/
 def S1661 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1661 k m i d0 j) fun m i d0 j st => X1667 k m i d0 j st
