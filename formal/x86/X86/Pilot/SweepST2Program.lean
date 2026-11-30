@@ -1,0 +1,47 @@
+module
+
+public import X86.Pilot.Program
+public import X86.Pilot.SweepSTProgram
+public import X86.Pilot.STPackedRun
+public import X86.Code.F.Push_packed
+public import X86.Pilot.STCountEntry
+public import X86.Code.F.Push_count
+public import X86.Code.F.Field_g_pow
+public import X86.Pilot.STHPre3
+public import X86.Cfg.Rec
+
+/-!
+# Sweep ST, part 2, in the program
+
+`Hints::push_packed` (`Push_packed`) by `STPacked.spec`, `malloc`'s and `Hints::push`'s contracts discharged;
+`Hints::push_count` (`Push_count`) by `STCount.spec`, with `g_pow`'s (`fieldGPow`) too; `Hints::push` from
+`ADCallees.HPush.Pre` (`STHPush.pre_of`), its register-level postcondition.
+-/
+
+namespace X86.Pilot
+
+@[expose] public section
+
+/-- `Hints::push_packed`: its contract at its address in the program, libc's allocator succeeding. -/
+theorem hintsPushPacked [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.Push_packed.offset) STPacked.Pre STPacked.Post :=
+  STPacked.spec (X86.Code.F.Push_packed.placed h) hlibc.mallocOk
+    (Spec.at_entry (X86.Code.F.Push.placed h) X86.Code.F.Push.entry_at (hintsPush h hlibc))
+
+/-- `Hints::push_count`: its contract at its address in the program, libc's allocator succeeding. -/
+theorem hintsPushCount [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.Push_count.offset) STCount.Pre STCount.Post :=
+  STCount.spec (X86.Code.F.Push_count.placed h) hlibc.mallocOk
+    (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
+    (Spec.at_entry (X86.Code.F.Push.placed h) X86.Code.F.Push.entry_at (hintsPush h hlibc))
+
+/-- `Hints::push` from `HPush.Pre` (a window of at least 328 bytes, a nonempty registry), with its register-level
+postcondition: what remains of `HPush`'s contract is the postcondition's bridge. -/
+theorem hintsPushHPre [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    (hsz : 0 < AllocModel.size) {K : Nat} (hK : 328 ≤ K) (hs : List ADCallees.Strm) :
+    Spec (Host.addrOf X86.Code.F.Push.offset) (ADCallees.HPush.Pre K hs) STPush.PostF :=
+  (hintsPush h hlibc).pre fun _ hm => STHPush.pre_of hsz hK hm
+
+end
+
+end X86.Pilot
