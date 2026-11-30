@@ -13,6 +13,9 @@ public import X86.Pilot.ADHigh9
 public import X86.Pilot.ADWt8
 public import X86.Pilot.ADLR7
 public import X86.Pilot.ADRows24
+public import X86.Pilot.ADX14
+public import X86.Pilot.SweepSTLvProgram
+public import X86.Pilot.SdTail
 public import X86.Pilot.SweepST2Program
 public import X86.Pilot.FromElemLvProgram
 public import X86.Pilot.SweepDRdProgram
@@ -29,8 +32,8 @@ public import X86.Code.Placed
 discharged by their program theorems (`eq_table_serial` as `ADCallees.EqT` by `eqT48`), libc's allocator succeeding;
 `Hints::push` by `hintsPushH`, `round` by `deferredRound'`; the steps (`ADCuts.Steps`) by `ADEntry.entryOk`,
 `ADChild.childOk`, `ADGrind.grindOk`, `ADLow.lowOk`, `ADLR.lowRoundOk` with `ADRows.rowsOk`, `ADWt.weightOk`,
-`ADHigh.highRoundOk`; left as hypotheses: `dispatch`'s contract (the pool), `ADRows.EndBelow` and the exit
-(`ADCuts.ExitOk`).
+`ADHigh.highRoundOk`, `ADX.exitOk` (with `Hints::push`'s liveness, `hintsPushLv`); the low `eq` table's block below
+`2^64` (`ADRows.EndBelow`) by `ADX.endBelow` from `Sd.TopOk`; left as a hypothesis: `dispatch`'s contract (the pool).
 -/
 
 namespace X86.Pilot
@@ -78,19 +81,17 @@ theorem rdZ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.
 
 /-- `aggregation::deferred::aggregate_deferred_claims::<StableProver>`: its contract at its address in the program,
 its proved callees discharged (`Hints::push` with a window of at least 328 bytes, a nonempty registry, `round` with
-480 bytes of stack), libc's allocator succeeding; given `dispatch`'s contract (its frames `D + 200 ≤ Kc`), the low
-`eq` table's block ending below `2^64` (`ADRows.EndBelow`, `from_iter`'s slice end) and the exit (`ADCuts.ExitOk`). -/
+480 bytes of stack), libc's allocator succeeding, no live block ending at the top of the address space (`Sd.TopOk`);
+given `dispatch`'s contract (its frames `D + 200 ≤ Kc`). -/
 theorem aggregateDeferredClaims [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    {K Kc D : Nat} (hd : DispatchKit.DispatchSpec D)
-    (hsz : 0 < AllocModel.size) (hKc : 328 ≤ Kc) (hK480 : 480 ≤ Kc)
-    (hD : D + 200 ≤ Kc) (hEB : ADRows.EndBelow X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc)
-    (hx : ADCuts.ExitOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D) :
+    (htop : Sd.TopOk) {K Kc D : Nat} (hd : DispatchKit.DispatchSpec D)
+    (hsz : 0 < AllocModel.size) (hKc : 328 ≤ Kc) (hK480 : 480 ≤ Kc) (hD : D + 200 ≤ Kc) :
     Spec (Host.addrOf X86.Code.F.Deferred_aggregate_deferred_claims.offset) (ADDefs.Pre K Kc) (ADDefs.Post K) :=
   ADCuts.spec (X86.Code.F.Deferred_aggregate_deferred_claims.placed h)
     (adCalls h hlibc hd fun hs => hintsPushH h hlibc hsz hKc hs)
     ⟨ADEntry.entryOk, ADChild.childOk, ADGrind.grindOk, ADLow.lowOk,
-      ADLR.lowRoundOk (rdZ h hlibc) hK480 (ADRows.rowsOk hEB hD),
-      ADWt.weightOk, ADHigh.highRoundOk (rdZ h hlibc) hK480, hx⟩
+      ADLR.lowRoundOk (rdZ h hlibc) hK480 (ADRows.rowsOk (ADX.endBelow htop) hD),
+      ADWt.weightOk, ADHigh.highRoundOk (rdZ h hlibc) hK480, ADX.exitOk (hintsPushLv h hlibc hsz hKc)⟩
 
 end
 
