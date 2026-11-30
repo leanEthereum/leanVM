@@ -40,6 +40,8 @@ def test_rejects_bad_ranges_slots_and_lengths():
         lpq.VrfKey.from_seed_pruned(SEED, 5, 5)
     with pytest.raises(lpq.LeanPqError, match="past 2\\^31"):
         lpq.VrfKey.from_seed_pruned(SEED, 0, 2**31 + 1)
+    with pytest.raises(OverflowError):
+        lpq.VrfKey.from_seed_pruned(SEED, 0, 2**32)
     with pytest.raises(ValueError, match="seed must be exactly 32 bytes"):
         lpq.VrfKey.from_seed_pruned(SEED[:31], 100, 200)
 

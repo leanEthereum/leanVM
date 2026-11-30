@@ -24,7 +24,8 @@ public final class VrfKey implements AutoCloseable {
     /**
      * Builds a key over the slots {@code [start, end)} only, for testnets: its root is not the {@code pq}
      * specification's, so keep the range with the seed. Hashes every slot of the range, which must be
-     * nonempty and end by 2^31.
+     * nonempty and end by 2^31. Endpoints that do not fit an unsigned 32-bit integer throw
+     * {@link IllegalArgumentException}.
      */
     public static VrfKey fromSeedPruned(byte[] seed, long start, long end) {
         return new VrfKey(Native.vrfKeyFromSeedPruned(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), start, end));
