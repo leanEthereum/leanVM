@@ -137,6 +137,26 @@ structure Body (m : MachineData) (st : MachineState) : Prop where
       (word st.data.dmem (at' (word st.data.dmem (Fr m)) (16 * pc + 8))).toNat = (ctx m).hints pc
   al : (rspOf m).toNat % 16 = 8
 
+/-- **What the end's cuts hold**: `Body` with the hints table at `tp` (RBP at the end), its frame word 0 and `B` at
+496 not read (`B = 1` leaves the loop before storing them). -/
+structure EBody (m : MachineData) (st : MachineState) (tp : BitVec 64) : Prop where
+  stk : Stk (1736 + cStk) m
+  rsp : rspOf st.data = Fr m
+  cf : CallFrame m (Fr m) (ws m) st.data
+  keep : ∀ q, ¬InRange (Wn m) nWn q → ¬InRange base size q → (m.dmem.get? q).isSome →
+    st.data.dmem.get? q = m.dmem.get? q
+  rep : RepT GR m (Wn m) nWn st.data.dmem (Fr m) tp (ctx m).nops (nStreams m)
+  pos : 0 < (ctx m).nops
+  w24 : word st.data.dmem (at' (Fr m) 24) = progP m
+  w32 : word st.data.dmem (at' (Fr m) 32) = outP m
+  w40 : u32 st.data.dmem (at' (Fr m) 40) = (ctx m).nops - 1
+  prog : ProgOk m
+  al : (rspOf m).toNat % 16 = 8
+
+theorem Body.toE {S : Sem} {GR : GRep S} {m : MachineData} {st : MachineState} (h : Body GR m st) :
+    EBody GR m st (word st.data.dmem (Fr m)) :=
+  ⟨h.stk, h.rsp, h.cf, h.keep, h.rep.toT, h.pos, h.w24, h.w32, h.w40, h.prog, h.al⟩
+
 variable [XHost]
 
 /-- `.LJTI171_0`, the arms by the instruction's tag. -/
@@ -332,15 +352,14 @@ def afterRow (s : StW S.G) (r : ArmR S) : StW S.G :=
   ⟨m, g, s.adv, ⟨upd s.tr.rows t (s.tr.rows t ++ ([s.pc, s.fp] ++ cs ++ [s.tr.bc s.pc])), (trCounted s).bc⟩,
     pc', fp', s.steps + 1⟩
 
-/-- **The end** (1058): the loop left at `s`, RBP the hints table's pointer. -/
+/-- **The end** (1058): the loop left at `s`, RBP the hints table's pointer (`EBody`'s). -/
 structure DoneAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1058)
-  bd : Body GR m st
+  bd : EBody GR m st (reg st.data .rbp)
   rbx : reg st.data .rbx = BitVec.ofNat 64 (ctx m).nops
   r12 : reg st.data .r12 = BitVec.ofNat 64 s.steps
   dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) s.tr
   ok : OkW s
-  rbp : reg st.data .rbp = word st.data.dmem (Fr m)
 
 /-- The head, or the end if `s` halts. -/
 def HeadOrDone (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop :=

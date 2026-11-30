@@ -36,10 +36,10 @@ theorem pw_at {α : Type} {R : α → α → Prop} (hs : ∀ {x y}, R x y → R 
   · exact hs (h3 b hb a List.mem_cons_self)
   · exact (List.pairwise_cons.mp h2).1 b hb
 
-variable {S : Sem} (GR : GRep S) (d : DataMem) (F : BitVec 64) (n : Nat)
+variable {S : Sem} (GR : GRep S) (d : DataMem) (F tp : BitVec 64) (n : Nat)
 
 /-- The hints table. -/
-def tB : BitVec 64 × Nat := (word d F, 16 * n)
+def tB : BitVec 64 × Nat := (tp, 16 * n)
 /-- `next`. -/
 def nB : BitVec 64 × Nat := vblk d (at' F 912) 8
 /-- The links' slots. -/
@@ -50,7 +50,7 @@ def cB : BitVec 64 × Nat := vblk d (at' (at' F 272) 56) 8
 def eB : BitVec 64 × Nat := vblk d (at' (at' F 272) 80) 8
 
 /-- The blocks freed: the five in `blocks`' order, then the `GPow`'s. -/
-def fgL : List (BitVec 64 × Nat) := lB d F :: cB d F :: eB d F :: nB d F :: tB d F n :: GR.blk d (at' F 640)
+def fgL : List (BitVec 64 × Nat) := lB d F :: cB d F :: eB d F :: nB d F :: tB tp n :: GR.blk d (at' F 640)
 
 /-- The pages. -/
 def pgL : List (BitVec 64 × Nat) := (List.range (lenAt d (at' F 272))).map fun j => (pptr d (at' F 272) j, 1572864)
@@ -61,24 +61,24 @@ def rwL : List (BitVec 64 × Nat) := (List.range 6).map fun t => vblk d (at' F (
 def ob0 : List (BitVec 64 × Nat) :=
   vblk d (at' F 272) 24 :: pgL d F ++ vblk d (at' (at' F 272) 104) 4 :: rwL d F ++ [vblk d (at' F 880) 4]
 
-theorem blocks_eq : blocks GR d F n = pgL d F ++ (vblk d (at' F 272) 24 :: lB d F :: cB d F :: eB d F ::
-    vblk d (at' (at' F 272) 104) 4 :: nB d F :: vblk d (at' F 880) 4 :: tB d F n :: (rwL d F ++ GR.blk d (at' F
+theorem blocks_eq : blocksT GR d F tp n = pgL d F ++ (vblk d (at' F 272) 24 :: lB d F :: cB d F :: eB d F ::
+    vblk d (at' (at' F 272) 104) 4 :: nB d F :: vblk d (at' F 880) 4 :: tB tp n :: (rwL d F ++ GR.blk d (at' F
       640))) := by
-  simp only [blocks, memBlocks, othBlocks, pgL, rwL, lB, cB, eB, nB, tB, List.append_assoc, List.cons_append,
+  simp only [blocksT, memBlocks, othBlocksT, pgL, rwL, lB, cB, eB, nB, tB, List.append_assoc, List.cons_append,
     List.nil_append]
 
-theorem fg_sub : List.Sublist (fgL GR d F n) (blocks GR d F n) := by
+theorem fg_sub : List.Sublist (fgL GR d F tp n) (blocksT GR d F tp n) := by
   rw [blocks_eq]
   exact (((((((((List.sublist_append_right (rwL d F) _).cons_cons _).cons _).cons_cons _).cons _).cons_cons
     _).cons_cons _).cons_cons
     _).cons _).trans (List.sublist_append_right _ _)
 
-theorem rr_pw (h : apartL (blocks GR d F n)) : List.Pairwise RR (fgL GR d F n) :=
-  (h.sublist (fg_sub GR d F n)).imp fun h' => rr_of h'
+theorem rr_pw (h : apartL (blocksT GR d F tp n)) : List.Pairwise RR (fgL GR d F tp n) :=
+  (h.sublist (fg_sub GR d F tp n)).imp fun h' => rr_of h'
 
 /-- Each block freed apart from each block the `Execution` takes. -/
-theorem rr_ob (h : apartL (blocks GR d F n)) : ∀ x ∈ fgL GR d F n, ∀ c ∈ ob0 d F, RR x c := by
-  have h' : List.Pairwise RR (blocks GR d F n) := h.imp fun h' => rr_of h'
+theorem rr_ob (h : apartL (blocksT GR d F tp n)) : ∀ x ∈ fgL GR d F tp n, ∀ c ∈ ob0 d F, RR x c := by
+  have h' : List.Pairwise RR (blocksT GR d F tp n) := h.imp fun h' => rr_of h'
   have hs : ∀ {x y}, RR x y → RR y x := fun h => h.symm
   intro x hx c hc
   simp only [fgL, List.mem_cons] at hx
@@ -94,7 +94,7 @@ theorem rr_ob (h : apartL (blocks GR d F n)) : ∀ x ∈ fgL GR d F n, ∀ c ∈
   generalize cB d F = cc at h' hx
   generalize eB d F = e at h' hx
   generalize nB d F = nn at h' hx
-  generalize tB d F n = t at h' hx
+  generalize tB tp n = t at h' hx
   rcases hx with rfl | rfl | rfl | rfl | rfl | hx
   · rw [show P ++ A :: x :: cc :: e :: U :: nn :: Bc :: t :: (Rw ++ G) =
       (P ++ [A]) ++ x :: (cc :: e :: U :: nn :: Bc :: t :: (Rw ++ G)) by simp] at h'

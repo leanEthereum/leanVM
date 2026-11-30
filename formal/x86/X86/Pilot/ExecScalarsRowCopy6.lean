@@ -188,7 +188,7 @@ theorem r4_leaf {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
   · rw [hc0e] at hc0
     rw [hc1e] at hc1
     simp only [decide_eq_false_iff_not, Decidable.not_not] at hc0 hc1
-    refine .inl ⟨⟨show pc' = (ctx m).nops - 1 by omega, hc0⟩, hpc1, b1, ?_, hr12, d1, hok, hrbp⟩
+    refine .inl ⟨⟨show pc' = (ctx m).nops - 1 by omega, hc0⟩, hpc1, hrbp ▸ b1.toE, ?_, hr12, d1, hok⟩
     rw [reg, reg_of hm1 hbx]
     show (Env.ofMachine st.data [(F8 m, 1752)] (fun _ => 0) 0).load 0 (8 + 896) 8 = _
     rw [eL 896 (by decide) (.inr (by omega))]

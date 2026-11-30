@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.Ma
 open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsLoop
 open X86.Pilot.ExecScalarsKeep X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsMemAt X86.Pilot.DropKit
 open X86.Pilot.ExecScalarsFinCopy X86.Pilot.ExecScalarsLiveKit X86.Pilot.ExecScalarsFetch
-open X86.Code.F.Execute_execute_scalars
+open X86.Pilot.ExecScalarsFinMax X86.Code.F.Execute_execute_scalars
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ variable {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData}
 /-- **The first walk and the hints table's `free`**: from the copy (1111) to 1118, the base at the call. -/
 theorem first (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) {s : StW S.G}
     {st0 st : MachineState} (hX : CpAt GR k m s st0 st) (ho : OutOk m) :
-    Eventually stepX (fun st' => ∃ d0, RB GR m s d0 ∧ RPt k 1118 m d0 [tB d0.dmem (Fr m) (ctx m).nops] st') st := by
+    Eventually stepX (fun st' => ∃ d0, RB GR m s d0 ∧ RPt k 1118 m d0 [tB (reg d0 .rdi) (ctx m).nops] st') st := by
   have bd := hX.mx.bd
   have hs := bd.stk
   have hr := bd.rep
@@ -47,9 +47,9 @@ theorem first (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre F
   obtain ⟨hWn, -⟩ := win_facts hs
   unfold NoWrap nWn at hWn
   have hF8 : Mapped st.data.dmem (F8 m) 1752 ∧ NoWrap (F8 m) 1752 :=
-    ⟨(f8_map hs bd).1.of_kept hX.kept, (f8_map hs bd).2⟩
+    ⟨(f8_mapE bd).1.of_kept hX.kept, (f8_mapE bd).2⟩
   have hOm : Mapped st.data.dmem (outP m) 248 :=
-    (Agree.mapped (agree_m bd ho.map ho.nw ho.w ho.g) ho.map).of_kept hX.kept
+    (Agree.mapped (agree_mE bd ho.map ho.nw ho.w ho.g) ho.map).of_kept hX.kept
   have hOw := ho.w
   have hOn := ho.nw
   unfold Apart nWn at hOw
@@ -105,7 +105,7 @@ theorem first (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre F
       ((hwO 232 (by decide)).trans (by rw [o232]; exact hX.r12))
       ((hwO 240 (by decide)).trans (by rw [o240]; exact hX.rbx))
     exact Eventually.mono (vfree hs hfree (L := []) (fun _ h => absurd h List.not_mem_nil) hB.df
-      (hB.own _ (by simp [fgL]) hB.t0) (fun _ h => absurd h List.not_mem_nil) hB.wmap (eff_refl hs _) hr1 hB.rdi
+      (hB.own _ (by simp [fgL]) hB.t0) (fun _ h => absurd h List.not_mem_nil) hB.wmap (eff_refl hs _) hr1 rfl
       hpc1) fun st' h' => ⟨st1.data, hB, h'⟩
 
 end

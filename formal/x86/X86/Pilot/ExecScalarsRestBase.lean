@@ -17,6 +17,7 @@ namespace X86.Pilot.ExecScalarsRest
 open X86 X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ExecPages X86.Pilot.ExecScalarsModel
 open X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsLoop X86.Pilot.ExecScalarsKeep
 open X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsFinCopy X86.Pilot.ExecScalarsLiveKit
+open X86.Pilot.ExecScalarsEKeep
 
 @[expose] public section
 
@@ -28,8 +29,8 @@ def PostX (m : MachineData) (q : BitVec 64) : Prop :=
 
 omit [AllocModel] in
 /-- The blocks the `Execution` takes are blocks of the representation. -/
-theorem ob_sub {S : Sem} (GR : GRep S) (d : DataMem) (F : BitVec 64) (n : Nat) :
-    ∀ c ∈ ob0 d F, c ∈ blocks GR d F n := fun c hc => by
+theorem ob_sub {S : Sem} (GR : GRep S) (d : DataMem) (F tp : BitVec 64) (n : Nat) :
+    ∀ c ∈ ob0 d F, c ∈ blocksT GR d F tp n := fun c hc => by
   rw [blocks_eq]
   simp only [ob0, List.mem_append, List.mem_cons] at hc
   rcases hc with ((rfl | hc) | rfl | hc) | rfl | hc
@@ -41,8 +42,8 @@ theorem ob_sub {S : Sem} (GR : GRep S) (d : DataMem) (F : BitVec 64) (n : Nat) :
   · simp at hc
 
 /-- A block freed, nonempty, is live at its size. -/
-theorem fg_live {S : Sem} {GR : GRep S} {m : MachineData} {d : DataMem} {F : BitVec 64} {n ns : Nat}
-    (hr : Rep GR m (Wn m) nWn d F n ns) : ∀ b ∈ fgL GR d F n, b.2 ≠ 0 → live d b.1 = some b.2 := by
+theorem fg_live {S : Sem} {GR : GRep S} {m : MachineData} {d : DataMem} {F tp : BitVec 64} {n ns : Nat}
+    (hr : RepT GR m (Wn m) nWn d F tp n ns) : ∀ b ∈ fgL GR d F tp n, b.2 ≠ 0 → live d b.1 = some b.2 := by
   have vl : ∀ {v : BitVec 64} {e : Nat}, 0 < e → VecAt d v e → (vblk d v e).2 ≠ 0 →
       live d (vblk d v e).1 = some (vblk d v e).2 := fun {v} {e} he hv h0 => by
     have hc : capAt d v ≠ 0 := fun hc => h0 (by show blkAt _ _ _ = 0; unfold blkAt; simp [hc])
@@ -80,13 +81,13 @@ structure RB {S : Sem} (GR : GRep S) (m : MachineData) (sF : StW S.G) (d0 : Mach
   oeq : outBlocks d0.dmem (outP m) = ob0 d0.dmem (Fr m)
   ofresh : ∀ c ∈ ob0 d0.dmem (Fr m), ∀ i < c.2, m.dmem.get? (c.1 + BitVec.ofNat 64 i) = none
   oown : ∀ c ∈ ob0 d0.dmem (Fr m), c.2 ≠ 0 → NoWrap c.1 c.2 ∧ Apart c.1 c.2 (Wn m) nWn ∧ Apart c.1 c.2 base size
-  own : ∀ b ∈ fgL GR d0.dmem (Fr m) (ctx m).nops, b.2 ≠ 0 → OwnR m d0.dmem b
-  ffresh : ∀ b ∈ fgL GR d0.dmem (Fr m) (ctx m).nops, ∀ i < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 i) = none
-  pw : List.Pairwise RR (fgL GR d0.dmem (Fr m) (ctx m).nops)
-  ob : ∀ x ∈ fgL GR d0.dmem (Fr m) (ctx m).nops, ∀ c ∈ ob0 d0.dmem (Fr m), RR x c
-  ofl : ∀ x ∈ fgL GR d0.dmem (Fr m) (ctx m).nops, x.2 ≠ 0 → Apart x.1 x.2 (outP m) 248
-  t0 : (tB d0.dmem (Fr m) (ctx m).nops).2 ≠ 0
-  rdi : reg d0 .rdi = (tB d0.dmem (Fr m) (ctx m).nops).1
+  own : ∀ b ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops, b.2 ≠ 0 → OwnR m d0.dmem b
+  ffresh : ∀ b ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops, ∀ i < b.2,
+    m.dmem.get? (b.1 + BitVec.ofNat 64 i) = none
+  pw : List.Pairwise RR (fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops)
+  ob : ∀ x ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops, ∀ c ∈ ob0 d0.dmem (Fr m), RR x c
+  ofl : ∀ x ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops, x.2 ≠ 0 → Apart x.1 x.2 (outP m) 248
+  t0 : (tB (reg d0 .rdi) (ctx m).nops).2 ≠ 0
   lcap : word d0.dmem (at' (Fr m) 296) = 0 ↔ (lB d0.dmem (Fr m)).2 = 0
   gok : GR.ok d0.dmem (at' (Fr m) 640)
   glive : ∀ b ∈ GR.blk d0.dmem (at' (Fr m) 640), b.2 ≠ 0 → live d0.dmem b.1 = some b.2
@@ -99,13 +100,14 @@ theorem rb_of (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : MachineData}
     (hf1 : SameOutside st.data.dmem d0.dmem fun q => WinM m q ∨ InRange (at' (outP m) 24) 8 q ∨
       InRange (at' (outP m) 232) 16 q)
     (hk1 : Kept st.data.dmem d0.dmem) (hdf1 : d0.df = st.data.df) (hr1 : rspOf d0 = F8 m)
-    (hrdi : reg d0 .rdi = word st0.data.dmem (Fr m))
+    (hrdi : reg d0 .rdi = reg st0.data .rbp)
     (hw24 : word d0.dmem (at' (outP m) 24) = BitVec.ofNat 64 (npow2 s.mem.used))
     (hw232 : word d0.dmem (at' (outP m) 232) = BitVec.ofNat 64 s.steps)
     (hw240 : word d0.dmem (at' (outP m) 240) = BitVec.ofNat 64 s.mem.used) : RB GR m s d0 := by
   have bd := hX.mx.bd
   have hs := bd.stk
   have hr := bd.rep
+  rw [← hrdi] at hr
   have hOn := ho.nw
   unfold NoWrap at hOn
   have hS0 : SameOutside st0.data.dmem st.data.dmem (X0 m) := hX.same
@@ -130,17 +132,15 @@ theorem rb_of (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : MachineData}
   have eO := ob0_eq hs ho hD hr
   have eG := GR.congr st0.data.dmem d0.dmem (at' (Fr m) 640)
     (fr_ag hs ho hD (o := 640) (n := 96) (by decide) (by decide))
-    fun b hb => blk_ag hs ho hD hr (mem_g GR _ (Fr m) _ hb)
-  have e0 : word d0.dmem (Fr m) = word st0.data.dmem (Fr m) := by
-    have := fw0 hs ho hD (o := 0) (by decide) (by decide)
-    rwa [at0] at this
+    fun b hb => blk_ag hs ho hD hr (mem_gT GR _ (Fr m) _ _ hb)
   have hkm : Kept m.dmem d0.dmem := fun q h => hk1 q (hX.kept q (bd.cf.kept q h))
   have hfl := fg_live hr
-  have hfb : ∀ b ∈ fgL GR st0.data.dmem (Fr m) (ctx m).nops, b ∈ blocks GR st0.data.dmem (Fr m) (ctx m).nops :=
-    fun b hb => (fg_sub GR _ _ _).subset hb
+  have hfb : ∀ b ∈ fgL GR st0.data.dmem (Fr m) (reg d0 .rdi) (ctx m).nops,
+      b ∈ blocksT GR st0.data.dmem (Fr m) (reg d0 .rdi) (ctx m).nops :=
+    fun b hb => (fg_sub GR _ _ _ _).subset hb
   refine ⟨hs, ho, hr1, by rw [hdf1, hX.df, bd.cf.df]; exact hs.df, hs.wMap.of_kept hkm, fun q hq => ?_, hkm,
     bd.cf.words.keep hD fun p hp i hi => ?_, hex, by rw [hoe, eO], ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    by show 16 * _ ≠ 0; have := bd.pos; omega, by rw [hrdi]; exact e0.symm, ?_, by rw [eG.2.1]; exact hr.g, ?_⟩
+    by show 16 * _ ≠ 0; have := bd.pos; omega, ?_, by rw [eG.2.1]; exact hr.g, ?_⟩
   · -- the caller's bytes
     have h1 : ¬InRange (Wn m) nWn q := fun h => hq (.inl h)
     have h2 : ¬InRange base size q := fun h => hq (.inr (.inr (.inl h)))
@@ -168,10 +168,10 @@ theorem rb_of (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : MachineData}
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact x0_fr hs ho (by simp) (by simp) hi
   · rw [eO]
-    exact fun c hc => hr.fresh c (ob_sub GR _ _ _ c hc)
+    exact fun c hc => hr.fresh c (ob_sub GR _ _ _ _ c hc)
   · rw [eO]
-    exact fun c hc h0 => ⟨(hr.own c (ob_sub GR _ _ _ c hc) h0).2, hr.win c (ob_sub GR _ _ _ c hc) h0,
-      hr.gh c (ob_sub GR _ _ _ c hc) h0⟩
+    exact fun c hc h0 => ⟨(hr.own c (ob_sub GR _ _ _ _ c hc) h0).2, hr.win c (ob_sub GR _ _ _ _ c hc) h0,
+      hr.gh c (ob_sub GR _ _ _ _ c hc) h0⟩
   · rw [eF]
     intro b hb h0
     have hb' := hfb b hb
@@ -183,9 +183,9 @@ theorem rb_of (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : MachineData}
   · rw [eF]
     exact fun b hb => hr.fresh b (hfb b hb)
   · rw [eF]
-    exact rr_pw GR _ _ _ hr.apart
+    exact rr_pw GR _ _ _ _ hr.apart
   · rw [eF, eO]
-    exact rr_ob GR _ _ _ hr.apart
+    exact rr_ob GR _ _ _ _ hr.apart
   · rw [eF]
     intro x hx h0
     have := apart_out ho (hr.fresh x (hfb x hx)) (hr.own x (hfb x hx) h0).2 h0 (x := 0) (k := 248) (by decide)

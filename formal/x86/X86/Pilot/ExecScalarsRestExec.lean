@@ -17,7 +17,7 @@ namespace X86.Pilot.ExecScalarsRest
 open X86 X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ExecPages X86.Pilot.ExecScalarsModel
 open X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsLoop X86.Pilot.ExecScalarsKeep
 open X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsFinCopy X86.Pilot.ExecScalarsFinMax
-open X86.Pilot.ExecScalarsHeadStep
+open X86.Pilot.ExecScalarsHeadStep X86.Pilot.ExecScalarsEKeep
 
 @[expose] public section
 
@@ -65,6 +65,7 @@ theorem exec0 (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : DataMem}
   have bd := hX.mx.bd
   have hs := bd.stk
   have hr := bd.rep
+  generalize reg st0.data .rbp = tp at hr
   have dec := hX.mx.dec
   have hOn := ho.nw
   unfold NoWrap at hOn
@@ -147,27 +148,27 @@ theorem exec0 (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : DataMem}
     rwa [at_add, at_add] at this
   -- blocks: kept, fresh, apart from the result
   have hl := live0 hs ho hD
-  have ag : ∀ b ∈ blocks GR st0.data.dmem (Fr m) (ctx m).nops, Agree st0.data.dmem d0 b.1 b.2 :=
+  have ag : ∀ b ∈ blocksT GR st0.data.dmem (Fr m) tp (ctx m).nops, Agree st0.data.dmem d0 b.1 b.2 :=
     fun b hb => blk_ag hs ho hD hr hb
-  have apO : ∀ b ∈ blocks GR st0.data.dmem (Fr m) (ctx m).nops, b.2 ≠ 0 → ∀ x k, x + k ≤ 248 → k ≠ 0 →
+  have apO : ∀ b ∈ blocksT GR st0.data.dmem (Fr m) tp (ctx m).nops, b.2 ≠ 0 → ∀ x k, x + k ≤ 248 → k ≠ 0 →
       Apart b.1 b.2 (at' (outP m) x) k := fun b hb hb0 x k hx hk =>
     apart_out ho (hr.fresh b hb) (hr.own b hb hb0).2 hb0 hx hk
-  have hM : vblk st0.data.dmem (at' (Fr m) 272) 24 ∈ blocks GR st0.data.dmem (Fr m) (ctx m).nops :=
-    mem_M GR _ _ _ (by simp)
+  have hM : vblk st0.data.dmem (at' (Fr m) 272) 24 ∈ blocksT GR st0.data.dmem (Fr m) tp (ctx m).nops :=
+    mem_MT GR _ _ _ _ (by simp)
   have hpg := hr.pages
   have capM : capAt st0.data.dmem (at' (Fr m) 272) ≠ 0 → (vblk st0.data.dmem (at' (Fr m) 272) 24).2 =
       capAt st0.data.dmem (at' (Fr m) 272) * 24 := fun h0 => by
     show blkAt _ _ _ = _; unfold blkAt; simp only [h0, ↓reduceIte]
   obtain ⟨pg, hlen, hpp⟩ := pagesAt_move hpg hMv (vblk_agree (ag _ hM)) (fun _ => hl _)
-    (fun j hj => ⟨ag _ (mem_page GR _ _ _ hj), hl _⟩)
+    (fun j hj => ⟨ag _ (mem_pageT GR _ _ _ _ hj), hl _⟩)
     (fun h0 => by
       have := apO _ hM (by rw [capM h0]; exact Nat.mul_ne_zero h0 (by decide)) 0 144 (by decide) (by decide)
       rw [at0] at this; rwa [capM h0] at this)
     fun j hj => by
-      have := apO _ (mem_page GR _ _ _ hj) (Nat.succ_ne_zero _) 0 144 (by decide) (by decide)
+      have := apO _ (mem_pageT GR _ _ _ _ hj) (Nat.succ_ne_zero _) 0 144 (by decide) (by decide)
       rwa [at0] at this
   have vk : ∀ {v : BitVec 64} {e x : Nat}, 0 < e → x + 24 ≤ 248 → VecAt st0.data.dmem v e →
-      vblk st0.data.dmem v e ∈ blocks GR st0.data.dmem (Fr m) (ctx m).nops →
+      vblk st0.data.dmem v e ∈ blocksT GR st0.data.dmem (Fr m) tp (ctx m).nops →
       HdrMv st0.data.dmem d0 v (at' (outP m) x) 24 → VecAt d0 (at' (outP m) x) e :=
     fun {v} {e} {x} he hx hv hm hw =>
     vecAt_move hv hw (fun _ => vblk_agree (ag _ hm)) (fun _ => hl _) fun h0 => by
@@ -175,11 +176,11 @@ theorem exec0 (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : DataMem}
         show blkAt _ _ _ = _; unfold blkAt; simp only [h0, ↓reduceIte]
       have := apO _ hm (by rw [hb0]; exact Nat.mul_ne_zero h0 (by omega)) x 24 hx (by decide)
       rwa [hb0] at this
-  have hU : vblk st0.data.dmem (at' (Fr m) 376) 4 ∈ blocks GR st0.data.dmem (Fr m) (ctx m).nops :=
-    mem_M GR _ _ _ (by simp [at_add])
-  have hBc : vblk st0.data.dmem (at' (Fr m) 880) 4 ∈ blocks GR st0.data.dmem (Fr m) (ctx m).nops :=
-    mem_O GR _ _ _ (by simp)
-  have hcells := cell_move hlen hpp fun j hj => ag _ (mem_page GR _ _ _ hj)
+  have hU : vblk st0.data.dmem (at' (Fr m) 376) 4 ∈ blocksT GR st0.data.dmem (Fr m) tp (ctx m).nops :=
+    mem_MT GR _ _ _ _ (by simp [at_add])
+  have hBc : vblk st0.data.dmem (at' (Fr m) 880) 4 ∈ blocksT GR st0.data.dmem (Fr m) tp (ctx m).nops :=
+    mem_OT GR _ _ _ _ (by simp)
+  have hcells := cell_move hlen hpp fun j hj => ag _ (mem_pageT GR _ _ _ _ hj)
   have hused : s.mem.used < 2 ^ 62 := by
     have h1 := hr.used
     have h2 := hr.pages.len
@@ -196,7 +197,7 @@ theorem exec0 (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : DataMem}
   have hbc := maxBc_lt hX.mx.ok (ctx m).nops
   refine ⟨⟨?_, pg, fun c => by rw [hcells c]; exact congrArg (fun mw => mw.cell c) dec.1, ?_,
     vk (by decide) (by decide) hr.unread hU hUv,
-    ?_, fun t ht => vk (by decide) (by omega) (hr.rows t ht) (mem_row GR _ _ _ ht) (hRv t ht),
+    ?_, fun t ht => vk (by decide) (by omega) (hr.rows t ht) (mem_rowT GR _ _ _ _ ht) (hRv t ht),
     vk (by decide) (by decide) hr.bc hBc hBv, ?_, ?_, ?_, ?_⟩, ?_⟩
   · intro e
     have h0 := hMv 0 (by decide)
@@ -212,7 +213,7 @@ theorem exec0 (hX : CpAt GR k m s st0 st) (ho : OutOk m) {d0 : DataMem}
     rw [← hu]
     show _ = u32s _ (ptrAt _ (at' (at' (Fr m) 272) 104)) (lenAt _ (at' (at' (Fr m) 272) 104))
     rw [at_add]
-  · rw [trOf_move hTv (fun t ht => by rw [at_add]; exact agree_elems (hr.rows t ht) (ag _ (mem_row GR _ _ _ ht)))
+  · rw [trOf_move hTv (fun t ht => by rw [at_add]; exact agree_elems (hr.rows t ht) (ag _ (mem_rowT GR _ _ _ _ ht)))
       (by rw [at_add]; exact agree_elems hr.bc (ag _ hBc)), dec.2.2.2]
   · rw [e224, BitVec.toNat_ofNat]
     unfold countsOf

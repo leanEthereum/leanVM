@@ -39,7 +39,7 @@ variable {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData}
 /-- **The return**: the pops, the return address, the postcondition. -/
 theorem estep (hp : Placed code k) {sF : StW S.G} {d0 : MachineData} (hB : RB GR m sF d0)
     (hrun : runW S (ctx m) (piOf m) = .ok sF) {L : List (BitVec 64 × Nat)}
-    (hLf : ∀ b ∈ L, b ∈ fgL GR d0.dmem (Fr m) (ctx m).nops ∧ b.2 ≠ 0) {st : MachineState}
+    (hLf : ∀ b ∈ L, b ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops ∧ b.2 ≠ 0) {st : MachineState}
     (hP : RPt k 1263 m d0 L st) :
     Eventually stepX (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post S m st'.data) st := by
   have hs := hB.hs
@@ -113,10 +113,11 @@ theorem restOk (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hlaw : GDro
   obtain ⟨hn, hpw⟩ := List.pairwise_cons.mp hpw
   obtain ⟨ht, -⟩ := List.pairwise_cons.mp hpw
   have hs := hB.hs
-  have ow : ∀ b, b ∈ fgL GR d0.dmem (Fr m) (ctx m).nops → b.2 ≠ 0 → OwnR m d0.dmem b := hB.own
+  have ow : ∀ b, b ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops → b.2 ≠ 0 → OwnR m d0.dmem b := hB.own
   -- the blocks freed so far: each in `fgL`, nonempty, apart from the `GPow`'s
-  have five : ∀ b ∈ [tB d0.dmem (Fr m) (ctx m).nops] ++ nzL (nB d0.dmem (Fr m)) ++ nzL (lB d0.dmem (Fr m)) ++
-      nzL (cB d0.dmem (Fr m)) ++ nzL (eB d0.dmem (Fr m)), (b ∈ fgL GR d0.dmem (Fr m) (ctx m).nops ∧ b.2 ≠ 0) ∧
+  have five : ∀ b ∈ [tB (reg d0 .rdi) (ctx m).nops] ++ nzL (nB d0.dmem (Fr m)) ++ nzL (lB d0.dmem (Fr m)) ++
+      nzL (cB d0.dmem (Fr m)) ++ nzL (eB d0.dmem (Fr m)),
+      (b ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops ∧ b.2 ≠ 0) ∧
       ∀ g ∈ GR.blk d0.dmem (at' (Fr m) 640), RR b g := by
     intro b hb
     simp only [List.mem_append, List.mem_singleton] at hb
@@ -131,7 +132,7 @@ theorem restOk (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hlaw : GDro
     · obtain ⟨rfl, h0⟩ := mem_nzL hb
       exact ⟨⟨by simp [fgL], h0⟩, fun g hg => he g (by simp [hg])⟩
   have own5 : ∀ {L : List (BitVec 64 × Nat)}, (∀ b ∈ L,
-    b ∈ [tB d0.dmem (Fr m) (ctx m).nops] ++ nzL (nB d0.dmem (Fr m)) ++
+    b ∈ [tB (reg d0 .rdi) (ctx m).nops] ++ nzL (nB d0.dmem (Fr m)) ++
       nzL (lB d0.dmem (Fr m)) ++ nzL (cB d0.dmem (Fr m)) ++ nzL (eB d0.dmem (Fr m))) → ∀ b ∈ L, OwnR m d0.dmem b :=
     fun hsub b hb => ow b (five b (hsub b hb)).1.1 (five b (hsub b hb)).1.2
   refine Eventually.bind (v0 hp hfree hB (own5 fun b hb => List.mem_append_left _ (List.mem_append_left _

@@ -30,7 +30,7 @@ variable {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData}
 theorem dstep (hp : Placed code k)
     (hdrop : Spec (Labels.label X86.Code.F.Ptr_drop_glue_15.sym) DropGPow.Pre DropGPow.Post) (hlaw : GDropLaw GR)
     {sF : StW S.G} {d0 : MachineData} (hB : RB GR m sF d0) {L : List (BitVec 64 × Nat)}
-    (hLf : ∀ b ∈ L, b ∈ fgL GR d0.dmem (Fr m) (ctx m).nops ∧ b.2 ≠ 0)
+    (hLf : ∀ b ∈ L, b ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops ∧ b.2 ≠ 0)
     (hLG : ∀ b ∈ L, ∀ g ∈ GR.blk d0.dmem (at' (Fr m) 640), RR b g) {st : MachineState}
     (hP : RPt k 1259 m d0 L st) :
     Eventually stepX (fun st' => ∃ L', RPt k 1263 m d0 (L ++ L') st' ∧

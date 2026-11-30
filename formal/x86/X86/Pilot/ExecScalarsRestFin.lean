@@ -101,7 +101,8 @@ theorem outBlocks_keep {d d' : DataMem} {o : BitVec 64} (ho : Agree d d' o 248)
 `Execution`, its blocks fresh. -/
 theorem fin_post {S : Sem} {GR : GRep S} {m : MachineData} {sF : StW S.G} {d0 dF : MachineData}
     (hB : RB GR m sF d0) {L : List (BitVec 64 × Nat)}
-    (hLf : ∀ b ∈ L, b ∈ fgL GR d0.dmem (Fr m) (ctx m).nops ∧ b.2 ≠ 0) (he : Eff d0 dF L (Wn m) (stack + cStk)) :
+    (hLf : ∀ b ∈ L, b ∈ fgL GR d0.dmem (Fr m) (reg d0 .rdi) (ctx m).nops ∧ b.2 ≠ 0)
+    (he : Eff d0 dF L (Wn m) (stack + cStk)) :
     Kept m.dmem dF.dmem ∧ SameOutside m.dmem dF.dmem (PostX m) ∧ ExecAt (ctx m) sF dF.dmem (outP m) ∧
       ∀ b ∈ outBlocks dF.dmem (outP m), ∀ i < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 i) = none := by
   have hs := hB.hs

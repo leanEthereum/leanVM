@@ -76,7 +76,7 @@ structure CpAt (k : Nat) (m : MachineData) (s : StW S.G) (st0 st : MachineState)
   kept : Kept st0.data.dmem st.data.dmem
   df : st.data.df = st0.data.df
   rsp : rspOf st.data = Fr m
-  rbp : reg st.data .rbp = word st0.data.dmem (Fr m)
+  rbp : reg st.data .rbp = reg st0.data .rbp
   r12 : reg st.data .r12 = BitVec.ofNat 64 s.steps
   r14 : reg st.data .r14 = BitVec.ofNat 64 (npow2 s.mem.used)
   rbx : reg st.data .rbx = BitVec.ofNat 64 s.mem.used

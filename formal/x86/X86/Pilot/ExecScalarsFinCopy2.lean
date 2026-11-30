@@ -60,7 +60,7 @@ theorem copyOk {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hmc : Exe
   have hs := bd.stk
   have hr := bd.rep
   have hok := hX.ok
-  have hF8 := f8_map hs bd
+  have hF8 := f8_mapE bd
   have e1 := fr_nat hs
   have e2 := wn_nat hs
   have e3 := f8_nat hs
@@ -70,7 +70,7 @@ theorem copyOk {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hmc : Exe
   obtain ⟨hWn, -⟩ := win_facts hs
   unfold NoWrap nWn at hWn
   -- the result's bytes
-  have aO := agree_m bd ho.map ho.nw ho.w ho.g
+  have aO := agree_mE bd ho.map ho.nw ho.w ho.g
   have hOm : Mapped st.data.dmem (outP m) 248 := Agree.mapped aO ho.map
   have hOw := ho.w
   have hOn := ho.nw
@@ -245,7 +245,7 @@ theorem copyOk {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hmc : Exe
       unfold WinM
       rw [X86.Sym.inRange_iff (by omega_only [hWn, hcs])]
       omega_only [h, e2, e3, hsp, hcs]
-  · rw [reg, hcs2 .rbp rfl]; exact (reg_of hm1 g18).trans hX.rbp
+  · rw [reg, hcs2 .rbp rfl]; exact reg_of hm1 g18
   · rw [reg, hcs2 .r12 rfl]; exact (reg_of hm1 g19).trans hX.r12
   · rw [reg, hcs2 .r14 rfl, reg_of hm1 g14]; exact npot_eval hulen hL408
   · rw [reg, hcs2 .rbx rfl, reg_of hm1 g15]; exact hL408

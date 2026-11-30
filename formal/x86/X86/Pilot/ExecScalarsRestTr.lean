@@ -16,7 +16,7 @@ namespace X86.Pilot.ExecScalarsRest
 
 open X86 X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ExecPages X86.Pilot.ExecScalarsModel
 open X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsLoop X86.Pilot.ExecScalarsKeep
-open X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsFinCopy
+open X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsFinCopy X86.Pilot.ExecScalarsEKeep
 
 @[expose] public section
 
@@ -84,9 +84,9 @@ theorem live0 : ∀ q, live d' q = live d q := live_eq hf fun i hi h => by
   · exact not_inRange_of_apart ho.g.symm base_nw ho.nw hi h
 
 /-- A block of the representation: not written. -/
-theorem x0_blk {S : Sem} {GR : GRep S} {n ns : Nat} (hr : Rep GR m (Wn m) nWn d (Fr m) n ns)
-    {b : BitVec 64 × Nat} (hb : b ∈ blocks GR d (Fr m) n) {i : Nat} (hi : i < b.2) : ¬X0 m (b.1 + BitVec.ofNat 64
-      i) := by
+theorem x0_blk {S : Sem} {GR : GRep S} {tp : BitVec 64} {n ns : Nat} (hr : RepT GR m (Wn m) nWn d (Fr m) tp n ns)
+    {b : BitVec 64 × Nat} (hb : b ∈ blocksT GR d (Fr m) tp n) {i : Nat} (hi : i < b.2) :
+    ¬X0 m (b.1 + BitVec.ofNat 64 i) := by
   have hb0 : b.2 ≠ 0 := by omega
   have hA := hr.win b hb hb0
   have hnw := (hr.own b hb hb0).2
@@ -109,8 +109,8 @@ theorem x0_blk {S : Sem} {GR : GRep S} {n ns : Nat} (hr : Rep GR m (Wn m) nWn d 
     exact absurd hm (by decide)
 
 include hf in
-theorem blk_ag {S : Sem} {GR : GRep S} {n ns : Nat} (hr : Rep GR m (Wn m) nWn d (Fr m) n ns)
-    {b : BitVec 64 × Nat} (hb : b ∈ blocks GR d (Fr m) n) : Agree d d' b.1 b.2 :=
+theorem blk_ag {S : Sem} {GR : GRep S} {tp : BitVec 64} {n ns : Nat} (hr : RepT GR m (Wn m) nWn d (Fr m) tp n ns)
+    {b : BitVec 64 × Nat} (hb : b ∈ blocksT GR d (Fr m) tp n) : Agree d d' b.1 b.2 :=
   fun _ hi => hf _ (x0_blk hs ho hr hb hi)
 
 include hf in
@@ -122,28 +122,25 @@ theorem vblk_eq0 {o e : Nat} (hon : o + 24 ≤ 1744) (h9 : o + 24 ≤ 904 ∨ 91
 
 include hf in
 /-- **The blocks freed** as they were. -/
-theorem fgL_eq {S : Sem} {GR : GRep S} {n ns : Nat} (hr : Rep GR m (Wn m) nWn d (Fr m) n ns) :
-    fgL GR d' (Fr m) n = fgL GR d (Fr m) n := by
+theorem fgL_eq {S : Sem} {GR : GRep S} {tp : BitVec 64} {n ns : Nat} (hr : RepT GR m (Wn m) nWn d (Fr m) tp n ns) :
+    fgL GR d' (Fr m) tp n = fgL GR d (Fr m) tp n := by
   have hl := fr_ag hs ho hf (o := 296) (n := 24) (by decide) (by decide)
   have eP : GPowX.mP d' (at' (Fr m) 296) = GPowX.mP d (at' (Fr m) 296) := hl.atR (o := 8) (by decide)
   have eN : GPowX.mN d' (at' (Fr m) 296) = GPowX.mN d (at' (Fr m) 296) := by
     unfold GPowX.mN; rw [hl.atR (o := 16) (by decide)]
   have eG := GR.congr d d' (at' (Fr m) 640) (fr_ag hs ho hf (o := 640) (n := 96) (by decide) (by decide))
-    fun b hb => blk_ag hs ho hf hr (mem_g GR d (Fr m) n hb)
-  have e0 : word d' (Fr m) = word d (Fr m) := by
-    have := fw0 hs ho hf (o := 0) (by decide) (by decide)
-    rwa [at0] at this
+    fun b hb => blk_ag hs ho hf hr (mem_gT GR d (Fr m) tp n hb)
   unfold fgL lB cB eB nB tB
-  rw [e296, eP, eN, eG.2.2, e0, at_add, at_add, vblk_eq0 hs ho hf (o := 328) (by decide) (by decide),
+  rw [e296, eP, eN, eG.2.2, at_add, at_add, vblk_eq0 hs ho hf (o := 328) (by decide) (by decide),
     vblk_eq0 hs ho hf (o := 352) (by decide) (by decide), vblk_eq0 hs ho hf (o := 912) (by decide) (by decide)]
 
 include hf in
 /-- **The blocks the `Execution` takes** as they were. -/
-theorem ob0_eq {S : Sem} {GR : GRep S} {n ns : Nat} (hr : Rep GR m (Wn m) nWn d (Fr m) n ns) :
+theorem ob0_eq {S : Sem} {GR : GRep S} {tp : BitVec 64} {n ns : Nat} (hr : RepT GR m (Wn m) nWn d (Fr m) tp n ns) :
     ob0 d' (Fr m) = ob0 d (Fr m) := by
   have ha := fr_ag hs ho hf (o := 272) (n := 24) (by decide) (by decide)
   obtain ⟨-, hp, hl⟩ := vec_hdr ha
-  have harr := blk_ag hs ho hf hr (mem_M GR d (Fr m) n (b := vblk d (at' (Fr m) 272) 24) (by simp))
+  have harr := blk_ag hs ho hf hr (mem_MT GR d (Fr m) tp n (b := vblk d (at' (Fr m) 272) 24) (by simp))
   have hle := hr.pages.vec.le
   have hpp : ∀ j < lenAt d (at' (Fr m) 272), pptr d' (at' (Fr m) 272) j = pptr d (at' (Fr m) 272) j := fun j hj => by
     unfold pptr

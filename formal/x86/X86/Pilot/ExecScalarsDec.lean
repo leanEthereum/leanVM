@@ -180,6 +180,51 @@ structure Rep {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : 
   glive : ∀ b ∈ GR.blk d (at' F 640), b.2 ≠ 0 → live d b.1 = some b.2
   rcap : ∀ t < 6, capAt d (at' F (736 + 24 * t)) ≤ 2 * lenAt d (at' F (736 + 24 * t)) + 58
 
+/-- `othBlocks` with the hints table at `tp`. -/
+def othBlocksT {S : Sem} (GR : GRep S) (d : DataMem) (F tp : BitVec 64) (nops : Nat) : List (BitVec 64 × Nat) :=
+  [vblk d (at' F 912) 8, vblk d (at' F 880) 4, (tp, 16 * nops)] ++
+    (List.range 6).map (fun t => vblk d (at' F (736 + 24 * t)) 4) ++ GR.blk d (at' F 640)
+
+/-- `blocks` with the hints table at `tp`. -/
+def blocksT {S : Sem} (GR : GRep S) (d : DataMem) (F tp : BitVec 64) (nops : Nat) : List (BitVec 64 × Nat) :=
+  memBlocks d (at' F 272) ++ othBlocksT GR d F tp nops
+
+/-- **`Rep` with the hints table at `tp`** rather than at frame word 0 (the end, which `B = 1` reaches before the
+table's pointer is stored). -/
+structure RepT {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : Nat) (d : DataMem) (F tp : BitVec 64)
+    (nops ns : Nat) : Prop where
+  pages : PagesAt d (at' F 272)
+  used : UsedOk d (at' F 272)
+  links : GPowX.MapOk d (at' F 296)
+  chains : VecAt d (at' F 328) 8
+  edges : VecAt d (at' F 352) 8
+  unread : VecAt d (at' F 376) 4
+  g : GR.ok d (at' F 640)
+  next : VecAt d (at' F 912) 8
+  nextLen : lenAt d (at' F 912) = ns
+  rows : ∀ t < 6, VecAt d (at' F (736 + 24 * t)) 4
+  bc : VecAt d (at' F 880) 4
+  bcLen : lenAt d (at' F 880) = nops
+  hints : word d (at' F 440) ≠ 0 ∧ live d tp = some (16 * nops) ∧ Mapped d tp (16 * nops) ∧ NoWrap tp (16 * nops)
+  apart : apartL (blocksT GR d F tp nops)
+  win : ∀ b ∈ blocksT GR d F tp nops, b.2 ≠ 0 → Apart b.1 b.2 W0 nW
+  fresh : ∀ b ∈ blocksT GR d F tp nops, ∀ i < b.2, m0.dmem.get? (b.1 + BitVec.ofNat 64 i) = none
+  own : ∀ b ∈ blocksT GR d F tp nops, b.2 ≠ 0 → Mapped d b.1 b.2 ∧ NoWrap b.1 b.2
+  half : GPowX.mN d (at' F 296) ≠ 0 →
+    2 ≤ GPowX.mN d (at' F 296) ∧ GPowX.mL d (at' F 296) < GPowX.mN d (at' F 296)
+  gh : ∀ b ∈ blocksT GR d F tp nops, b.2 ≠ 0 → Apart b.1 b.2 base size
+  glive : ∀ b ∈ GR.blk d (at' F 640), b.2 ≠ 0 → live d b.1 = some b.2
+  rcap : ∀ t < 6, capAt d (at' F (736 + 24 * t)) ≤ 2 * lenAt d (at' F (736 + 24 * t)) + 58
+
+omit [AllocModel] in
+theorem blocks_T {S : Sem} (GR : GRep S) (d : DataMem) (F : BitVec 64) (n : Nat) :
+    blocks GR d F n = blocksT GR d F (word d F) n := rfl
+
+theorem Rep.toT {S : Sem} {GR : GRep S} {m0 : MachineData} {W0 : BitVec 64} {nW : Nat} {d : DataMem}
+    {F : BitVec 64} {n ns : Nat} (h : Rep GR m0 W0 nW d F n ns) : RepT GR m0 W0 nW d F (word d F) n ns :=
+  ⟨h.pages, h.used, h.links, h.chains, h.edges, h.unread, h.g, h.next, h.nextLen, h.rows, h.bc, h.bcLen, h.hints,
+    h.apart, h.win, h.fresh, h.own, h.half, h.gh, h.glive, h.rcap⟩
+
 end
 
 end X86.Pilot.ExecScalarsDec

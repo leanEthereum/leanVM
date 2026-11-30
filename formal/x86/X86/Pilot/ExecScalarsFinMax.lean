@@ -3,6 +3,7 @@ module
 public import X86.Pilot.ExecScalarsFetchEnv
 public import X86.Pilot.ExecScalarsHead
 public import X86.Pilot.ExecScalarsFinWalks
+public import X86.Pilot.ExecScalarsEKeep
 public import X86.Cfg.Tac2
 public meta import X86.Code.F.Execute_execute_scalars
 public meta import X86.Sym
@@ -12,7 +13,7 @@ public meta import X86.Sym
 
 From the end (`DoneAt`, 1058) to 1080 (`MxDone`: RAX the largest of the `B` bytecode counts, `maxBc`), through the
 loop at 1069 (`MxAt i`: RAX the largest of the first `i + 1`), by `Sym.loop` over the counts left. No walk writes
-memory, so `Body` and the structures carry over (`keep_scr`).
+memory, so `EBody` and the structures carry over (`keep_scrE`).
 -/
 
 namespace X86.Pilot.ExecScalarsFinMax
@@ -20,7 +21,7 @@ namespace X86.Pilot.ExecScalarsFinMax
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExecPages X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsKeep
 open X86.Pilot.ExecScalarsFin X86.Pilot.ExecScalarsFetch X86.Pilot.ExecScalarsHeadStep X86.Pilot.ExecScalarsCongr
-open X86.Pilot.ExecScalarsMemCall
+open X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsEKeep
 open X86.Code.F.Execute_execute_scalars
 
 @[expose] public section
@@ -83,10 +84,9 @@ variable {S : Sem} (GR : GRep S)
 /-- **The maximum's loop** (1069) after the first `i + 1` counts. -/
 structure MxAt (k : Nat) (m : MachineData) (s : StW S.G) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1069)
-  bd : Body GR m st
+  bd : EBody GR m st (reg st.data .rbp)
   dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) s.tr
   ok : OkW s
-  rbp : reg st.data .rbp = word st.data.dmem (Fr m)
   r12 : reg st.data .r12 = BitVec.ofNat 64 s.steps
   rcx : reg st.data .rcx = word st.data.dmem (at' (Fr m) 888)
   rdx : reg st.data .rdx = BitVec.ofNat 64 ((ctx m).nops - 1)
@@ -97,10 +97,9 @@ structure MxAt (k : Nat) (m : MachineData) (s : StW S.G) (i : Nat) (st : Machine
 /-- **The maximum done** (1080): RAX the largest of the `B` bytecode counts. -/
 structure MxDone (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1080)
-  bd : Body GR m st
+  bd : EBody GR m st (reg st.data .rbp)
   dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) s.tr
   ok : OkW s
-  rbp : reg st.data .rbp = word st.data.dmem (Fr m)
   r12 : reg st.data .r12 = BitVec.ofNat 64 s.steps
   rax : reg st.data .rax = BitVec.ofNat 64 (maxBc s.tr.bc (ctx m).nops)
 
@@ -113,8 +112,36 @@ section
 variable {S : Sem} {GR : GRep S} {m : MachineData} {st : MachineState}
 
 omit [XHost] in
+open X86.Pilot.ExecScalarsMemAt in
+/-- `f8_map` where `EBody` holds. -/
+theorem f8_mapE {tp : BitVec 64} (bd : EBody GR m st tp) :
+    Mapped st.data.dmem (F8 m) 1752 ∧ NoWrap (F8 m) 1752 := by
+  have hs := bd.stk
+  have e1 := f8_nat hs
+  have e2 := wn_nat hs
+  have hsp := hs.sp
+  have hc : cStk = 4096 := rfl
+  have hW := hs.wNw
+  unfold NoWrap at hW
+  change (Wn m).toNat + _ ≤ _ at hW
+  have e : Wn m + BitVec.ofNat 64 (stack + cStk - 8) = F8 m := by
+    apply BitVec.eq_of_toNat_eq
+    rw [X86.Sym.toNat_add_ofNat _ _ (by omega_only [hW, hc])]
+    omega_only [e1, e2, hsp, hc]
+  refine ⟨?_, by unfold NoWrap; omega_only [e1, e2, hsp, hc, hW]⟩
+  rw [← e]
+  exact (hs.wMap.shift (by omega_only [hc])).of_kept bd.cf.kept
+
+omit [XHost] in
+/-- `agree_m` where `EBody` holds. -/
+theorem agree_mE {tp : BitVec 64} (bd : EBody GR m st tp) {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n)
+    (hnw : NoWrap a n) (hW : Apart a n (Wn m) nWn) (hG : Apart a n base size) : Agree m.dmem st.data.dmem a n :=
+  fun i hi => bd.keep _ (not_inRange_of_apart hW hnw (win_facts bd.stk).1 hi) (not_inRange_of_apart hG hnw base_nw hi)
+    (hm i hi)
+
+omit [XHost] in
 /-- Count `j`: data memory, not wrapping, apart from the frame. -/
-theorem elem_ok (bd : Body GR m st) {j : Nat} (hj : j < (ctx m).nops) :
+theorem elem_ok {tp : BitVec 64} (bd : EBody GR m st tp) {j : Nat} (hj : j < (ctx m).nops) :
     (Mapped st.data.dmem (bcA st.data.dmem m j) 4 ∧ NoWrap (bcA st.data.dmem m j) 4) ∧
       Apart (Fr m) 1744 (bcA st.data.dmem m j) 4 := by
   have hs := bd.stk
@@ -125,8 +152,8 @@ theorem elem_ok (bd : Body GR m st) {j : Nat} (hj : j < (ctx m).nops) :
   have hc : cStk = 4096 := rfl
   have hFr : Mapped st.data.dmem (Fr m) 1744 ∧ NoWrap (Fr m) 1744 :=
     ⟨(fr_map hs).1.of_kept bd.cf.kept, (fr_map hs).2⟩
-  have hbB : vblk st.data.dmem (at' (Fr m) 880) 4 ∈ blocks GR st.data.dmem (Fr m) (ctx m).nops :=
-    mem_O GR _ _ _ (by simp)
+  have hbB : vblk st.data.dmem (at' (Fr m) 880) 4 ∈ blocksT GR st.data.dmem (Fr m) tp (ctx m).nops :=
+    mem_OT GR _ _ _ _ (by simp)
   have hle := hr.bc.le
   have hbl := hr.bcLen
   have hcap : capAt st.data.dmem (at' (Fr m) 880) ≠ 0 := by omega
@@ -151,7 +178,7 @@ theorem elem_ok (bd : Body GR m st) {j : Nat} (hj : j < (ctx m).nops) :
 
 omit [XHost] in
 /-- The frame and count `j`: the walks' environment. -/
-theorem envM (bd : Body GR m st) {j : Nat} (hj : j < (ctx m).nops) :
+theorem envM {tp : BitVec 64} (bd : EBody GR m st tp) {j : Nat} (hj : j < (ctx m).nops) :
     (Env.ofMachine st.data [(Fr m, 1744), (bcA st.data.dmem m j, 4)] (fun _ => 0) 0).WF := by
   have hs := bd.stk
   have hFr : Mapped st.data.dmem (Fr m) 1744 ∧ NoWrap (Fr m) 1744 :=
@@ -166,8 +193,9 @@ theorem envM (bd : Body GR m st) {j : Nat} (hj : j < (ctx m).nops) :
 
 omit [XHost] in
 /-- Count `j`'s word is the trace's. -/
-theorem elem_val (bd : Body GR m st) {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.dmem x tr) {j : Nat}
-    (hj : j < (ctx m).nops) : wordN st.data.dmem (bcA st.data.dmem m j) 4 = BitVec.ofNat 64 (tr.bc j) := by
+theorem elem_val {tp : BitVec 64} (bd : EBody GR m st tp) {x : MemW × S.G × AdvW} {tr : TrW}
+    (hd : DecAt GR m st.data.dmem x tr) {j : Nat} (hj : j < (ctx m).nops) :
+    wordN st.data.dmem (bcA st.data.dmem m j) 4 = BitVec.ofNat 64 (tr.bc j) := by
   have hl : j < lenAt st.data.dmem (at' (Fr m) (736 + 144)) := by rw [bd.rep.bcLen]; exact hj
   rw [← hd.2.2.2]
   simp only [trOf, at_add]
@@ -189,12 +217,13 @@ theorem maxBc_lt {s : StW S.G} (hok : OkW s) (n : Nat) : maxBc s.tr.bc n < 2 ^ 3
   unfold maxSteps at *
   omega
 
-/-- A leaf that writes nothing: `Body`, the structures, RBP's and R12's facts and the frame's words kept. -/
-theorem post_m (bd : Body GR m st) {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.dmem x tr)
+/-- A leaf that writes nothing: `EBody`, the structures, RBP's and R12's facts and the frame's words kept. -/
+theorem post_m {tp : BitVec 64} (bd : EBody GR m st tp) {x : MemW × S.G × AdvW} {tr : TrW}
+    (hd : DecAt GR m st.data.dmem x tr)
     {R : List (BitVec 64 × Nat)} (hR0 : R[0]? = some (Fr m, 1744)) (hwf : (Env.ofMachine st.data R (fun _ => 0) 0).WF)
     {S' : SState} {st1 : MachineState} (hm1 : Match (Env.ofMachine st.data R (fun _ => 0) 0) S' st1.data)
     (hok : okM S' = true) :
-    Body GR m st1 ∧ DecAt GR m st1.data.dmem x tr ∧ reg st1.data .rbp = reg st.data .rbp ∧
+    EBody GR m st1 tp ∧ DecAt GR m st1.data.dmem x tr ∧ reg st1.data .rbp = reg st.data .rbp ∧
       reg st1.data .r12 = reg st.data .r12 ∧ word st1.data.dmem (Fr m) = word st.data.dmem (Fr m) ∧
       word st1.data.dmem (at' (Fr m) 888) = word st.data.dmem (at' (Fr m) 888) := by
   simp only [okM, keepR, Bool.and_eq_true, beq_iff_eq, List.all_cons, List.all_nil, Bool.and_true] at hok
@@ -204,7 +233,7 @@ theorem post_m (bd : Body GR m st) {x : MemW × S.G × AdvW} {tr : TrW} (hd : De
     (frR hm1 hwf g3 (r := 0) hR0 (by decide)).mono fun q hq => scr_of hs (by decide) hq
   have hrsp : rspOf st1.data = rspOf st.data :=
     ((reg_of hm1 g1).trans ((eval_ptr hR0 0).trans (BitVec.add_zero _))).trans bd.rsp.symm
-  obtain ⟨b1, d1⟩ := keep_scr bd hd hf (hm1.kept hwf) hm1.df hrsp
+  obtain ⟨b1, d1⟩ := keep_scrE bd hd hf (hm1.kept hwf) hm1.df hrsp
   exact ⟨b1, d1, reg_of hm1 g4, reg_of hm1 g5, w0_eq hs hf, fw hs hf (by decide) (by decide)⟩
 
 end
@@ -249,8 +278,8 @@ theorem mx0 {k : Nat} (hp : Placed code k) {m : MachineData} {s : StW S.G} {st :
       simp only [BitVec.toNat_ofNat] at this
       omega
     ok_split wM0_f1 with g1 g2
-    obtain ⟨b1, d1, r1, r2, w1, -⟩ := post_m bd hD.dec rfl hwf hm1 g1
-    refine .done _ (.inr ⟨hpc1, b1, d1, hok, r1.trans (hD.rbp.trans w1.symm), r2.trans hD.r12, ?_⟩)
+    obtain ⟨b1, d1, r1, r2, -, -⟩ := post_m bd hD.dec rfl hwf hm1 g1
+    refine .done _ (.inr ⟨hpc1, r1 ▸ b1, d1, hok, r2.trans hD.r12, ?_⟩)
     rw [reg, reg_of hm1 g2, h1]
     exact hL
   · have h := hc1.1
@@ -259,8 +288,8 @@ theorem mx0 {k : Nat} (hp : Placed code k) {m : MachineData} {s : StW S.G} {st :
     rw [hrbx] at h'
     have h1 : (ctx m).nops ≠ 1 := fun e => h' (by rw [e])
     ok_split wM0_f2 with g1 g2 g3 g4 g5
-    obtain ⟨b1, d1, r1, r2, w1, w888⟩ := post_m bd hD.dec rfl hwf hm1 g1
-    refine .done _ (.inl ⟨hpc1, b1, d1, hok, r1.trans (hD.rbp.trans w1.symm), r2.trans hD.r12, ?_, ?_, ?_, ?_,
+    obtain ⟨b1, d1, r1, r2, -, w888⟩ := post_m bd hD.dec rfl hwf hm1 g1
+    refine .done _ (.inl ⟨hpc1, r1 ▸ b1, d1, hok, r2.trans hD.r12, ?_, ?_, ?_, ?_,
       by omega⟩)
     · rw [reg, reg_of hm1 g3, w888]
       exact load_eq (r := 0) rfl hFr.1 (by decide)
@@ -326,8 +355,8 @@ theorem mx1 {k : Nat} (hp : Placed code k) {m : MachineData} {s : StW S.G} {i : 
     have h' : ¬st.data.regs.get64 .rdx = BinOp.apply .add .W64 (st.data.regs.get64 .rsi) (BitVec.ofNat 64 1) := h
     rw [hrdx, hrsi, hsi] at h'
     have hne : i + 1 ≠ (ctx m).nops - 1 := fun e => h' (by rw [e])
-    obtain ⟨b1, d1, r1, r2, w1, w888⟩ := post_m bd hA.dec rfl hwf hm1 g1
-    refine .done _ (.inl ⟨hpc1, b1, d1, hok, r1.trans (hA.rbp.trans w1.symm), r2.trans hA.r12, ?_, ?_, ?_, ?_,
+    obtain ⟨b1, d1, r1, r2, -, w888⟩ := post_m bd hA.dec rfl hwf hm1 g1
+    refine .done _ (.inl ⟨hpc1, r1 ▸ b1, d1, hok, r2.trans hA.r12, ?_, ?_, ?_, ?_,
       by omega⟩)
     · rw [reg, reg_of hm1 g4, w888]
       exact hrcx
@@ -347,8 +376,8 @@ theorem mx1 {k : Nat} (hp : Placed code k) {m : MachineData} {s : StW S.G} {i : 
       have := congrArg BitVec.toNat h'
       simp only [BitVec.toNat_ofNat] at this
       omega
-    obtain ⟨b1, d1, r1, r2, w1, -⟩ := post_m bd hA.dec rfl hwf hm1 g1
-    refine .done _ (.inr ⟨hpc1, b1, d1, hok, r1.trans (hA.rbp.trans w1.symm), r2.trans hA.r12, ?_⟩)
+    obtain ⟨b1, d1, r1, r2, -, -⟩ := post_m bd hA.dec rfl hwf hm1 g1
+    refine .done _ (.inr ⟨hpc1, r1 ▸ b1, d1, hok, r2.trans hA.r12, ?_⟩)
     rw [reg, reg_of hm1 g2, hmx, show i + 2 = (ctx m).nops by omega]
 
 /-- **The maximum** (`MaxOk`). -/
