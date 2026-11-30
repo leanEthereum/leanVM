@@ -257,3 +257,7 @@ end Run
 end LeanVM.Prover
 
 fast_copy_modules_complete Pcs.Statement.Prover Snark.Statement.Prover
+
+/-- The prover's entry point has its copy, so `leanvm-prove` runs on machine words: fails here if
+the prefixes above stop reaching it. -/
+example : @LeanVM.Prover.prove = @LeanVM.Prover.prove.fast := LeanVM.Prover.prove.fast_eq

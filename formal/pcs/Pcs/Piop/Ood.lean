@@ -1,5 +1,5 @@
 /-
-  Snark.EndToEnd.Front.OodBind
+  Pcs.Piop.Ood
 
   The commitment's out-of-domain sample binds it: after the grind and the point `z₀`, the stack
   word's candidates are separated at `z₀` except with probability `C(L, 2)·μ/|E|`, and then at
@@ -9,11 +9,11 @@
 module
 
 import Pcs.Whir.NovelBasis
-import Snark.Piop.Field
-import Snark.EndToEnd.Front.LayoutArith
 import Pcs.Proximity.Ood
 import Pcs.Whir.Sound.Prob
-public import Snark.EndToEnd.Claims
+import Common.Field
+public import Pcs.Statement.Piop
+public import Pcs.Bridges.ToCompPoly.Multilinear
 public import Pcs.FiatShamir.Compile.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
@@ -28,8 +28,9 @@ pairwise distinct at `z_0` except with probability at most `C(L_0, 2)·ν/|E|` (
 `b_ood` grinds. Then at most one member answers the OOD claim, so the commitment is binding, and
 every challenge drawn after it and before the opening faces a single candidate."
 
-* `stackAt q z`: the stack's multilinear extension at `z`, what the OOD claim reads;
-  `stackAt_eq_evalMle`: CompPoly's `evalMle` of the stack's table in `E`.
+* `eqEval_boolPoint`: `eq_eval(z, x)` at the cube point of index `x` is the Lagrange basis of `z`
+  at `x`; `stackAt_eq_evalMle`: the stack's extension at `z` (`stackAt`, what the OOD claim reads)
+  is CompPoly's `evalMle` of the stack's table in `E`.
 * `OodSep S z`: distinct members of `S` have distinct extensions at `z`;
   `card_not_oodSep_le`: for a finite `S` of at most `L` stacks, at most `C(L, 2)·μ·|E|^(μ-1)` of the
   `|E|^μ` points are not separating (`card_ood_collision_image_le`, Schwartz-Zippel for
@@ -44,6 +45,8 @@ every challenge drawn after it and before the opening faces a single candidate."
   finite candidate set of at most `L` stacks, to `OodPost`: the returned claim is
   `oodClaim z₀ y₀`, `D` still holds, and the candidates are separated at `z₀`. Its one group, the
   point, is charged `C(L, 2)·μ/|E|`, discounted by the grind before it.
+* `commitOodSpec`: `oodSpec` on the candidates of the first commitment at a threshold
+  (`firstCands`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -54,10 +57,39 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-! ## The claim -/
+/-! ## The cube and the equality kernel -/
 
-/-- The claim of the commitment's OOD sample: weight `eq(z, ·)`, value `y` (`readOod`). -/
-def oodClaim (z : List E) (y : E) : StackClaim := (fun x ↦ eqEval z x, y)
+/-- The cube point of `n` has `len` coordinates. -/
+@[simp] theorem length_boolPoint (len n : ℕ) : (boolPoint len n).length = len := by
+  simp [boolPoint]
+
+/-- Coordinate `i` of the cube point of `n` is bit `i` of `n`. -/
+theorem getElem_boolPoint (len n i : ℕ) (h : i < (boolPoint len n).length) :
+    (boolPoint len n)[i] = if n.testBit i then 1 else 0 := by
+  simp [boolPoint]
+
+/-- `eq_eval` is a product over the zipped coordinates. -/
+theorem eqEval_eq_list_prod (left right : List E) :
+    eqEval left right = (List.zipWith (fun x z ↦ 1 + x + z) left right).prod := by
+  rw [eqEval, List.prod_eq_foldl]
+
+/-- **`eq_eval` at a cube point is the Lagrange basis**: `eq_eval(z, x)`, `x` the cube point of
+index `x`, is the Lagrange basis of `z` at `x`. -/
+theorem eqEval_boolPoint {n : ℕ} (z : Vector E n) (x : Fin (2 ^ n)) :
+    eqEval z.toList (boolPoint n x) = (lagrangeBasis z)[x] := by
+  rw [eqEval_eq_list_prod, Fin.getElem_fin, LeanVM.Protocol.lagrangeBasis_getElem_nat]
+  have hl : List.zipWith (fun x z ↦ 1 + x + z) z.toList (boolPoint n x) =
+      List.ofFn fun b : Fin n ↦ if x.val.testBit b then z[b] else 1 - z[b] := by
+    apply List.ext_getElem (by simp)
+    intro i h1 h2
+    simp only [List.getElem_zipWith, Vector.getElem_toList, getElem_boolPoint, List.getElem_ofFn]
+    simp only [Fin.getElem_fin]
+    split_ifs
+    · linear_combination CharTwo.add_self_eq_zero (1 : E)
+    · rw [add_zero, CharTwo.sub_eq_add, add_comm]
+  rw [hl, List.prod_ofFn]
+
+/-! ## The claim -/
 
 /-- `readOod` is the grind, the point, the answer and the claim. -/
 theorem readOod_eq (μ : ℕ) :
@@ -65,10 +97,6 @@ theorem readOod_eq (μ : ℕ) :
       (sampleChallenges μ).bind fun z ↦ readScalar.bind fun y ↦ ret (oodClaim z y) := rfl
 
 variable {μ : ℕ}
-
-/-- The stack's multilinear extension at `z`, with the verifier's `eq_eval`. -/
-def stackAt (q : Column μ) (z : List E) : E :=
-  ∑ x : Fin (2 ^ μ), eqEval z (boolPoint μ x) * ofK (q.values.getD x 0)
 
 /-- A stack's table in `E`. -/
 def tableE (q : Column μ) : CMlPolynomialEval E μ := Vector.map ofK q.values
@@ -309,6 +337,57 @@ noncomputable def oodSpec (hμ : μ ≠ 0) {L : ℕ}
       fun y ↦ Spec.ret (Post := OodPost cands D) (oodClaim z y)
 
 end Spec
+
+/-! ## The OOD sample after the root -/
+
+/-- The word of the first commitment of a history. -/
+def firstWord (h : List Ev) : Option Word := (commits h).head?.map (·.2.2)
+
+/-- The commitments of a concatenation. -/
+theorem commits_append_hist (h l : List Ev) : commits (h ++ l) = commits h ++ commits l := by
+  induction h with
+  | nil => rfl
+  | cons e h ih => cases e <;> simp [commits, ih]
+
+/-- The first commitment of a history extended past it is unchanged. -/
+theorem firstWord_append {h : List Ev} {W : Word} (hW : firstWord h = some W) (l : List Ev) :
+    firstWord (h ++ l) = some W := by
+  unfold firstWord at hW ⊢
+  rw [commits_append_hist]
+  rcases hc : commits h with _ | ⟨c, cs⟩
+  · simp [hc] at hW
+  · simpa [hc] using hW
+
+/-- The candidates of the first commitment of a list, on `μ` variables at threshold `A`. -/
+def firstCands (μ R A : ℕ) (cs : List (ℕ × ℕ × Word)) : Set (Column μ) :=
+  {q | ∃ W, firstWordC cs = some W ∧ q ∈ Candidates μ R A W}
+
+theorem firstCands_eq {μ R A : ℕ} {cs : List (ℕ × ℕ × Word)} {W : Word}
+    (hW : firstWordC cs = some W) : firstCands μ R A cs = Candidates μ R A W := by
+  ext q
+  simp only [firstCands, hW, Option.some.injEq, exists_eq_left', Set.mem_ofPred_eq]
+
+theorem firstCands_bound {μ R A L : ℕ}
+    (hL : ∀ W, (Candidates μ R A W).Finite ∧ (Candidates μ R A W).ncard ≤ L)
+    (cs : List (ℕ × ℕ × Word)) : (firstCands μ R A cs).Finite ∧ (firstCands μ R A cs).ncard ≤ L := by
+  rcases hW : firstWordC cs with _ | W
+  · have : firstCands μ R A cs = ∅ := by ext q; simp [firstCands, hW]
+    rw [this]
+    exact ⟨Set.finite_empty, by simp⟩
+  · rw [firstCands_eq hW]
+    exact hL W
+
+/-- **The commitment's OOD sample**, from any doom `J` on the commitments: `readOod` at the
+stack's variable count `μ`, with the root's candidates at the threshold `A μ R`, of which there
+are at most `L` (`hL`, the level-0 list bound of the shape). Its group is charged
+`C(L, 2)·μ/|E|`, discounted by the `15`-bit grind (`hε`). -/
+noncomputable def commitOodSpec {εmax T : ENNReal} {μ R L : ℕ} (A : ℕ → ℕ → ℕ) (hμ : μ ≠ 0)
+    (hL : ∀ W, (Candidates μ R (A μ R) W).Finite ∧ (Candidates μ R (A μ R) W).ncard ≤ L)
+    (J : List (ℕ × ℕ × Word) → Prop) (he : oodError L μ < 1)
+    (hε : (2 : ENNReal)⁻¹ ^ Whir.oodGrindingBits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
+    Spec (readOod μ) (fun h ↦ J (commits h)) (OodPost (firstCands μ R (A μ R)) J) εmax 0 T :=
+  oodSpec (firstCands μ R (A μ R)) J hμ (fun cs _ ↦ (firstCands_bound hL cs).1)
+    (fun cs _ ↦ (firstCands_bound hL cs).2) he hε hT
 
 end
 end LeanVM.Protocol.EndToEnd.Front

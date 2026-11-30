@@ -15,14 +15,15 @@ public import Snark.Verifier.KeccakPack
 public import Pcs.FiatShamir.Compile.Prog
 import Pcs.ToMathlib.List
 public import Snark.Piop.Field
+public import Pcs.Statement.Piop
 
 /-!
 # The prover moves of the leanVM verifier
 
 `Moves g c Q G p` says that every proof of work `p` checks has its bits in `g` and is followed at
 once by a challenge, inside `p` or, where `p` returns right after it a value satisfying `G`, by
-the follower; that `p` reads a commitment only if `c` holds; and that every value `p` returns
-satisfies `Q`. It is structural, with no arithmetic, and composes through `bind` (`Moves.seq`):
+the follower; that `p` reads a commitment or opens rows only if `c` holds; and that every value
+`p` returns satisfies `Q`. It is structural, with no arithmetic, and composes through `bind` (`Moves.seq`):
 the follower of a return right after a proof of work must start with a challenge
 (`VerifierProgram.StartsSample`). It survives along histories (`Moves.after`). Its uses:
 
@@ -30,8 +31,8 @@ the follower of a return right after a proof of work must start with a challenge
   `GrindThenSample`, the property the random-oracle theorem's grind step reads
   (`Pcs.FiatShamir.Compile.Prog`): the challenge after a proof of work is drawn by the grind's own
   permutation;
-* `Moves.reach_commits`: a sub-program that reads no commitment (`c := False`) adds none to a run,
-  so the words its openings answer from are the ones committed before it;
+* `Moves.reach_commits`, `Moves.scalarOnly`: a sub-program that touches no commitment
+  (`c := False`) adds none to a run, and is a scalar-only program (`Pcs.Piop.ScalarOnly`);
 * `Moves.grindBits_le`: on a program whose proofs of work have at most `B` bits, every reachable
   history ends with a proof of work of at most `B` bits.
 
@@ -70,7 +71,7 @@ def Moves (g : ℕ → Prop) (c : Prop) (Q G : α → Prop) : VerifierProgram α
   | .sample k => ∀ x, Moves g c Q G (k x)
   | .grind b k => g b ∧ k.StartsSample G ∧ Moves g c Q G k
   | .commit _ _ k => c ∧ Moves g c Q G k
-  | .query _ _ k => ∀ rows, Moves g c Q G (k rows)
+  | .query _ _ k => c ∧ ∀ rows, Moves g c Q G (k rows)
 
 /-- The moves of a phase that returns anything and may end on a proof of work. -/
 abbrev MovesOK (g : ℕ → Prop) (c : Prop) (p : VerifierProgram α) : Prop :=
@@ -90,7 +91,7 @@ theorem mono {g' : ℕ → Prop} {c' : Prop} {Q' G' : α → Prop} (hg : ∀ b, 
   | .sample _, h => fun x ↦ mono hg hc hQ hG (h x)
   | .grind b _, h => ⟨hg b h.1, h.2.1.mono hG, mono hg hc hQ hG h.2.2⟩
   | .commit _ _ _, h => ⟨hc h.1, mono hg hc hQ hG h.2⟩
-  | .query _ _ _, h => fun rows ↦ mono hg hc hQ hG (h rows)
+  | .query _ _ _, h => ⟨hc h.1, fun rows ↦ mono hg hc hQ hG (h.2 rows)⟩
 
 /-- **Sequencing**: the follower runs on every value `p` returns, and starts with a challenge
 where `p` returns right after a proof of work. -/
@@ -110,7 +111,7 @@ theorem bind {Q' G' : β → Prop} {p : VerifierProgram α} {f : α → Verifier
     | ret a => exact hs a hm hk
     | _ => exact hk.elim
   | commit ht w k ih => exact ⟨hp.1, ih hp.2⟩
-  | query i ps k ih => exact fun rows ↦ ih rows (hp rows)
+  | query i ps k ih => exact ⟨hp.1, fun rows ↦ ih rows (hp.2 rows)⟩
 
 /-- Sequencing in `do` notation. -/
 theorem seq {Q' G' : β → Prop} {p : VerifierProgram α} {f : α → VerifierProgram β}
@@ -180,8 +181,8 @@ theorem commitP (hc : c) (ht w : ℕ) :
     Moves g c (fun _ ↦ True) (fun _ ↦ False) (readCommitment ht w) := ⟨hc, trivial⟩
 
 /-- An opening. -/
-theorem queryP (i : ℕ) (ps : List ℕ) :
-    Moves g c (fun _ ↦ True) (fun _ ↦ False) (queryOpenings i ps) := fun _ ↦ trivial
+theorem queryP (hc : c) (i : ℕ) (ps : List ℕ) :
+    Moves g c (fun _ ↦ True) (fun _ ↦ False) (queryOpenings i ps) := ⟨hc, fun _ ↦ trivial⟩
 
 /-- A conditional. -/
 theorem ite {q : Prop} [Decidable q] {p p' : VerifierProgram α} (hp : q → Moves g c Q G p)
@@ -212,13 +213,20 @@ theorem after {p : VerifierProgram α} (hp : Moves g c Q G p) :
     · simp only [VerifierProgram.after, Option.some.injEq] at h
       exact h ▸ hp
     · cases e <;> simp [VerifierProgram.after] at h
-  | read k ih | sample k ih | query i ps k ih =>
+  | read k ih | sample k ih =>
     intro l q h
     rcases l with _ | ⟨e, l⟩
     · simp only [VerifierProgram.after, Option.some.injEq] at h
       exact h ▸ hp
     · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
       exact ih _ (hp _) h
+  | query i ps k ih =>
+    intro l q h
+    rcases l with _ | ⟨e, l⟩
+    · simp only [VerifierProgram.after, Option.some.injEq] at h
+      exact h ▸ hp
+    · cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
+      exact ih _ (hp.2 _) h
   | grind b k ih =>
     intro l q h
     rcases l with _ | ⟨e, l⟩
@@ -265,6 +273,18 @@ theorem reach_commits {p : VerifierProgram α} (hp : Moves g False Q G p) {h₀ 
   | grind _ _ ih => simp [commits_snoc, ih, commits]
   | commit word _ ha _ _ => exact ((hp.after ha).1).elim
   | query _ _ _ ih => simp [commits_snoc, ih, commits]
+
+/-- **A program that touches no commitment is scalar-only**: it commits nothing and opens
+nothing (`Pcs.Piop.ScalarOnly`). -/
+theorem scalarOnly {p : VerifierProgram α} (hp : Moves g False Q G p) : Pcs.Piop.ScalarOnly p := by
+  induction p with
+  | ret a => exact .ret a
+  | fail => exact .fail
+  | read k ih => exact .read fun x ↦ ih x (hp x)
+  | sample k ih => exact .sample fun x ↦ ih x (hp x)
+  | grind b k ih => exact .grind b (ih hp.2.2)
+  | commit _ _ _ _ => exact hp.1.elim
+  | query _ _ _ _ => exact hp.1.elim
 
 /-- Along a reachable history, the last proof of work's bits are at most `B`. -/
 theorem grindBits_le {B : ℕ} {P : VerifierProgram α} (hP : Moves (· ≤ B) c Q G P) {h : List Ev}
@@ -659,7 +679,7 @@ theorem moves_whirLevels_le (hB : grindCap ≤ B) (logN laneFolds : ℕ) (evalua
       exact Moves.seq' (Moves.readN _) fun _ _ ↦
         Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB (by decide))
           (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux_le _ _ _)) fun _ _ ↦
-            Moves.seq' (Moves.queryP _ _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
+            Moves.seq' (Moves.queryP trivial _ _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
               Moves.seq' (Moves.liftTrue (moves_sumcheck_le (le_two_pow_of_le hB (by norm_num))
                 _ _)) fun r _ ↦ by
                 obtain ⟨tail, claim⟩ := r
@@ -675,7 +695,7 @@ theorem moves_whirLevels_le (hB : grindCap ≤ B) (logN laneFolds : ℕ) (evalua
               Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB (by decide))
                 (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux_le _ _ _))
                   fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
-                    Moves.seq' (Moves.queryP _ _) fun _ _ ↦
+                    Moves.seq' (Moves.queryP trivial _ _) fun _ _ ↦
                       moves_whirLevels_le hB logN laneFolds evaluateBasis (index + 1)
                         (next :: rest')
                         (fun l hl ↦ hq l (List.mem_cons_of_mem _ hl)) _ hpos.2 _

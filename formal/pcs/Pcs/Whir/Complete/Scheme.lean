@@ -45,16 +45,23 @@ theorem openingByWeights_eq {μ : ℕ} (R : ℕ) (q : Column μ) (claims : List 
 /-- **The stacked opening is complete.** -/
 theorem stackedOpeningComplete_holds : LeanVM.Protocol.Pcs.StackedOpeningComplete := by
   intro μ R hadm q claims hlen hholds hml chal
-  have hF : Follows (fun _ _ _ ↦ True)
-      (Script.commitS (stackWord μ R q) >>= fun _ ↦ honestOpening μ R q claims)
-      (commitStack μ R >>= fun _ ↦ verifyStackedOpening μ R claims) [] :=
-    Follows.bind_of (follows_commitStack hadm q []) fun cs _ _ hcs ↦ by
-      rw [hcs, List.nil_append]
-      exact openingComplete hadm q claims hlen hholds hml
-  obtain ⟨⟨⟩, hb, -⟩ := interact_of_follows chal _ _ [] hF
-  rw [LeanVM.Protocol.Pcs.honestStackedProver,
-    Enc.stackWordFast_eq (hadm.2.1.trans (by decide)), openingByWeights_eq]
-  exact hb
+  have hfast := Enc.stackWordFast_eq (hadm.2.1.trans (by decide)) R q
+  refine ⟨?_, fun h hh ↦ ?_⟩
+  · have hF : Follows (fun _ _ _ ↦ True)
+        (Script.commitS (stackWord μ R q) >>= fun _ ↦ honestOpening μ R q claims)
+        (commitStack μ R >>= fun _ ↦ verifyStackedOpening μ R claims) [] :=
+      Follows.bind_of (follows_commitStack hadm q []) fun cs _ _ hcs ↦ by
+        rw [hcs, List.nil_append]
+        exact openingComplete hadm q claims hlen hholds hml
+    obtain ⟨⟨⟩, hb, -⟩ := interact_of_follows chal _ _ [] hF
+    rw [LeanVM.Protocol.Pcs.honestStackedProver, hfast, openingByWeights_eq]
+    exact hb
+  · have hc : commits h = [stackCommit μ R q] := by
+      rw [hh, LeanVM.Protocol.Pcs.honestRoot, hfast]; rfl
+    obtain ⟨⟨⟩, hb, -⟩ := interact_of_follows chal _ _ h
+      (hc ▸ openingComplete hadm q claims hlen hholds hml)
+    rw [openingByWeights_eq]
+    exact hb
 
 end
 end LeanVM.Protocol.Whir.Complete

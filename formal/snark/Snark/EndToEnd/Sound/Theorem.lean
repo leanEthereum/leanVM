@@ -378,8 +378,8 @@ built (`frontIface`).
   `M3Holds (leanIsaInstance prog s) input`, if one exists (a classical choice; the extractor is a
   specification of what is extracted, not an algorithm).
 * `doomed_of_not_extracted`: a proof accepted while the extractor finds no good candidate has a
-  doomed boundary prefix: right after the stack's root the certificate's doom is `RootDoom`
-  (`leanVmSpec_D_commit`), "level 0's shape and no good candidate"; the shape is the root's
+  doomed boundary prefix: right after the stack's root the certificate's doom is
+  `Pcs.Piop.RootDoom` (`leanVmSpec_D_commit`), "level 0's shape"; the shape is the root's
   (`Whir.Params.shape_commitStack`), on the run's well-shaped commitment.
 -/
 
@@ -461,12 +461,12 @@ root's postcondition. -/
 theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : RootDoom prog s ρ (commits (h₀ ++ [e]))) :
+    (hpost : Pcs.Piop.RootDoom (μs prog s) ρ (commits (h₀ ++ [e]))) :
     (realSpec O (frontIface prog input) moves_computedBytecodeValue hs hadm).D h₀ [e] := by
-  refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
-    ⟨fun _ ↦ ?_, Spec.start_D _ _ hpost⟩
-  obtain ⟨q₀, rest, hc, -⟩ := Whir.Complete.exists_ladder hadm
-  exact (commitSpec_D _ _ hc h₀ e).2 hpost
+  rw [realSpec, Spec.congr_D]
+  refine (Spec.bindD_none (Pcs.Piop.openingClaims_retSplit_root _ hce)).2 ?_
+  rw [Spec.mono_D]
+  exact Pcs.Piop.prefixSpec_D O.sound hadm _ _ le_rfl le_rfl hce hpost
 
 /-- **After the stack's root, the certificate's doom is the root's**: along a history where
 `readAnnouncedSizes` returned the layout of admissible sizes `s` and the root was committed by `e`,
@@ -476,7 +476,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : RootDoom prog s ρ (commits (l₁ ++ [e]))) :
+    (hpost : Pcs.Piop.RootDoom (μs prog s) ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
   set pd := publicInputDigest input
@@ -508,7 +508,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
   have hs₂ := retSplit_eq_none_of_after hq₂ hne₂
   rw [leanVmSpec]
   erw [Spec.congr_D]
-  refine (Spec.bindD_none hs₀).2 ⟨?_, rfl⟩
+  refine (Spec.bindD_none hs₀).2 ⟨?_, rfl, by simp⟩
   refine (Spec.bindD_none hs₁).2 ?_
   rw [veSpec]
   refine (Spec.bindD_after (VerifierProgram.retSplit_of_after _ l₁ [e] hl₁)
@@ -532,18 +532,6 @@ noncomputable def announced (hist : List Ev) : Option (Sizes × ℕ) :=
           p.2)) then
     some h.choose
   else none
-
-/-- A program returns along at most one prefix of a history. -/
-theorem ret_prefix_unique {α : Type} {p : VerifierProgram α} {l l' hist : List Ev} {a a' : α}
-    (h1 : l <+: hist) (h2 : l' <+: hist) (ha : p.after l = some (.ret a))
-    (ha' : p.after l' = some (.ret a')) : l = l' := by
-  rcases le_total l.length l'.length with hlen | hlen
-  · obtain ⟨t, rfl⟩ := List.prefix_of_prefix_length_le h1 h2 hlen
-    have ht : t = [] := eq_of_after_ret ha (by rw [ha']; rfl)
-    rw [ht, List.append_nil]
-  · obtain ⟨t, rfl⟩ := List.prefix_of_prefix_length_le h2 h1 hlen
-    have ht : t = [] := eq_of_after_ret ha' (by rw [ha]; rfl)
-    rw [ht, List.append_nil]
 
 /-- **The announced sizes are the sizes the run announced.** -/
 theorem announced_eq {hist l₁ : List Ev} {a : Verifier.Layout × ℕ} {s : Sizes}
@@ -684,7 +672,8 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     simp
   have hshape : Whir.Sound.ShapeOK₀ (μs prog s) ρ (commits (l₁ ++ [e])) := by
     rw [hcomm]; exact Whir.Params.shape_commitStack hadm hwell hce'
-  have hdoom : RootDoom prog s ρ (commits (l₁ ++ [e])) := ⟨hshape, firstWordC_of_shape hshape⟩
+  have hdoom : Pcs.Piop.RootDoom (μs prog s) ρ (commits (l₁ ++ [e])) :=
+    ⟨hshape, firstWordC_of_shape hshape⟩
   exact ⟨l₁ ++ [e], hpre, by rw [he]; exact boundary_append_commit _ _ _ _,
     leanVmSpec_D_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hdoom⟩
 

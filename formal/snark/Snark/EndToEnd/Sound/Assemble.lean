@@ -10,6 +10,7 @@ module
 
 public import Snark.Verifier.Claims
 public import Pcs.FiatShamir.Compile.SpecRules.Frame
+public import Pcs.Piop.Sound
 public import Snark.EndToEnd.Sound.Moves
 import Snark.EndToEnd.Sound.Runs
 public import Snark.EndToEnd.Front.CommitDoom
@@ -27,24 +28,34 @@ import Snark.Extraction.Extractor
 `veSpec` is a specification of `verifyExecutionClaims ev bytecode publicInput`
 (`Snark.Verifier.Claims`, the claim-list form of `Snark/Statement/Verifier/Lib.lean`'s
 `verifyExecution`, equal to it by `verifyExecution_claims`) from no doom, rejecting where it returns
-in doom, every group of challenges at most `εmsg = 2^-125` after the grind before it. It composes:
+in doom, every group of challenges at most `εmsg = 2^-125` after the grind before it.
 
-1. the announced sizes (dead): no doom. Unless the announced value is the verifier's layout at
-   admissible sizes `s` with an admissible WHIR shape (`Good`), the rest is dead;
-2. the stack's root (`commitSpec`), creating `RootDoom`: the commitments have level 0's shape and no
-   candidate of the root's word at level 0's threshold satisfies `M3Holds` of the leanISA instance;
-3. the commitment's OOD sample (`commitOodSpec`): after its grind, the point separates the
+After the announced sizes (dead: no doom; unless the announced value is the verifier's layout at
+admissible sizes `s` with an admissible WHIR shape, the rest is dead), `verify_execution` is the
+polynomial IOP compiler's verifier (`Pcs.Piop.compile`, `veBody_eq_compile`) for leanVM's
+reduction (`leanVmReduction`): the front phases, the bus, the table sumcheck, the public input and
+the Keccak reduction (`frontProg`), then ring switching, returning the ring claim and the column
+claims on the stack. Its specification (`realSpec`) is the compiler's (`Pcs/Piop/Sound.lean`):
+
+1. the stack's root (`commitSpec`), creating `Pcs.Piop.RootDoom`: the commitments have level 0's
+   shape;
+2. the commitment's OOD sample (`commitOodSpec`): after its grind, the point separates the
    candidates except with probability `C(L₀, 2)·μ/|E|` (`Pcs.StackedOpeningSoundWith.ood_row`),
    and then at most one candidate answers `y₀` (`oodCands`);
-4. the front phases, the bus, the table sumcheck, the public input and the Keccak reduction
-   (`FrontIface.frontSpec`, W3's), on that one candidate (`L₀ = 1`), ending in "it does not meet the
-   column claims with true slices";
-5. ring switching (`ringSpec`), its sixteen challenges and the opening's `λ` one group under the
-   batching grind: `2/|E|` for the candidate and `(J − 1)·L₀/|E|` for `λ`, at most
-   `(maxStackedClaims + 1)·L₀/|E|` (`Pcs.StackedOpeningSoundWith.lambda_row`);
-6. the stacked opening (`OpeningIface.stackedSpec`, the statement's contract), from `Pcs.Pooled`:
-   every member of the level-0 list violates one of `ring :: claims ++ [ood]`, the one left by the
-   OOD sample a front claim or the ring claim, every other the OOD claim (`exists_violated_of_ood`).
+3. leanVM's reduction on the invalid candidate left (`leanVmReduction_sound`): the front phases
+   (`FrontIface.frontSpec`, W3's) on that one candidate (`L₀ = 1`), ending in "it does not meet
+   the column claims with true slices", then ring switching (`ringSpec`), its sixteen challenges
+   and the opening's `λ` one group under the batching grind: `2/|E|` for the candidate and at most
+   `(maxStackedClaims − 1)·L₀/|E|` for `λ`, within `2^-125` by
+   `Pcs.StackedOpeningSoundWith.lambda_row` (`ring_eps`); the reduction's claims refute the
+   candidate;
+4. the stacked opening (`OpeningIface.stackedSpec`, the statement's contract, on the ghost program
+   returning its trace), from `Pcs.Pooled`: every member of the level-0 list violates one of
+   `ring :: claims ++ [ood]`, the one left by the OOD sample a front claim or the ring claim, every
+   other the OOD claim (`exists_violated_of_ood`), sequenced by `Pcs.Piop.appendOpening`.
+
+The same composition, read through the compiler's statement, is `veBody_rootedKnowledgeSound`:
+leanVM's verifier after the announced sizes is an instance of `Pcs.Piop.CompiledKnowledgeSound`.
 
 The opening is taken at the boundary as the structure `OpeningIface`, the statement's contract
 `Pcs.StackedOpeningSoundWith` with its threshold, list bound and extractor, and the front phases'
@@ -59,31 +70,6 @@ open LeanVM.Protocol.Whir.Sound (IsMultiaffine)
 open scoped ENNReal
 
 @[expose] public section
-
-/-! ## The error arithmetic -/
-
-/-- **A message of error `N/|E|`, `N ≤ 2^(b+3)`, ground by `b` bits, is at most `2^-125`.** -/
-theorem discount_le (b N : ℕ) (hN : N ≤ 2 ^ (b + 3)) :
-    (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / Fintype.card E) ≤ εmsg := by
-  have hN' : (N : ℝ≥0∞) ≤ 2 ^ (b + 3) := by exact_mod_cast hN
-  rw [Protocol.card_E, εmsg, securityBits, Nat.cast_pow, Nat.cast_ofNat]
-  have h2 : (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b = 1 := by
-    rw [← mul_pow, ENNReal.inv_mul_cancel (by norm_num) (by norm_num), one_pow]
-  calc (2 : ℝ≥0∞)⁻¹ ^ b * ((N : ℝ≥0∞) / 2 ^ 128)
-      ≤ (2 : ℝ≥0∞)⁻¹ ^ b * (2 ^ (b + 3) / 2 ^ 128) := by gcongr
-    _ = (2 : ℝ≥0∞)⁻¹ ^ b * 2 ^ b * (2 ^ 3 / 2 ^ 128) := by
-        rw [pow_add, mul_div_assoc, mul_assoc]
-    _ = 2 ^ 3 / 2 ^ 128 := by rw [h2, one_mul]
-    _ = (2 : ℝ≥0∞)⁻¹ ^ 125 := by
-        rw [show (2 : ℝ≥0∞) ^ 128 = 2 ^ 3 * 2 ^ 125 by rw [← pow_add],
-          ENNReal.div_eq_inv_mul, ENNReal.mul_inv (by simp) (by simp),
-          mul_comm ((2 : ℝ≥0∞) ^ 3)⁻¹, mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp),
-          mul_one, ENNReal.inv_pow]
-
-/-- An error `N/|E|` with `N ≤ 2^127` is below `1`. -/
-theorem div_card_lt_one {N : ℕ} (hN : N ≤ 2 ^ 127) : (N : ℝ≥0∞) / Fintype.card E < 1 := by
-  rw [Protocol.card_E, ENNReal.div_lt_iff (by simp) (by simp), one_mul]
-  exact_mod_cast lt_of_le_of_lt hN (by norm_num)
 
 /-! ## The opening's interface -/
 
@@ -147,62 +133,6 @@ noncomputable def OpeningIface.stackedSpec (O : OpeningIface) {μ R : ℕ}
         obtain rfl := List.append_cancel_left hl'
         exact ⟨claims, h₀, l, rfl, ha, W, hW, q, hq, hc, hb⟩) le_rfl le_rfl le_rfl).mono
     (fun h hp ↦ ⟨h, rfl, hp⟩) (fun _ _ hp ↦ hp) le_rfl le_rfl le_rfl
-
-/-- The root of level 0's shape has a word. -/
-theorem firstWordC_of_shape {μ R : ℕ} {cs : List (ℕ × ℕ × Word)}
-    (h : Whir.Sound.ShapeOK₀ μ R cs) : ∃ W, firstWordC cs = some W := by
-  obtain ⟨-, W, hW, -⟩ := h
-  exact ⟨W, by rw [firstWordC, List.head?_eq_getElem?, hW]; rfl⟩
-
-/-- A weight that is the multilinear extension of its values is multiaffine. -/
-theorem isMultiaffine_of_multilinear {μ : ℕ} {w : List E → E} (hw : IsMultilinearFn μ w) :
-    IsMultiaffine μ w := by
-  have hS : IsMultiaffine μ fun p ↦ ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) p :=
-    Whir.Sound.IsMultiaffine.sum _ _ fun x _ ↦ by
-      have h := Whir.Sound.isMultiaffine_eqEval (boolPoint μ x)
-      rw [show (boolPoint μ x).length = μ by simp [boolPoint]] at h
-      exact h.const_mul _
-  intro l hl k hk X
-  rw [hw (l.set k X) (by simp [hl]), hw (l.set k 0) (by simp [hl]), hw (l.set k 1) (by simp [hl])]
-  exact hS l hl k hk X
-
-/-! ## Multiaffine claims -/
-
-/-- `zipWith` reads only as much of its right list as its left list is long. -/
-theorem zipWith_take_right (f : E → E → E) :
-    ∀ (z m : List E), List.zipWith f z m = List.zipWith f z (m.take z.length)
-  | [], _ => by simp
-  | _ :: _, [] => by simp
-  | a :: z, b :: m => by simp [List.zipWith_cons_cons, zipWith_take_right f z m]
-
-/-- `zipWith` reads only as much of its left list as its right list is long. -/
-theorem zipWith_take_left (f : E → E → E) :
-    ∀ (z m : List E), List.zipWith f z m = List.zipWith f (z.take m.length) m
-  | [], _ => by simp
-  | _ :: _, [] => by simp
-  | a :: z, b :: m => by simp [List.zipWith_cons_cons, zipWith_take_left f z m]
-
-/-- `eq_eval(z, ·)` is multiaffine in any number of variables. -/
-theorem isMultiaffine_eqEval_any (z : List E) (n : ℕ) :
-    IsMultiaffine n (eqEval z) := by
-  intro l hl k hk X
-  rcases le_or_gt z.length n with hz | hz
-  · have hcut : ∀ m : List E, eqEval z m = eqEval z (m.take z.length) := fun m ↦ by
-      unfold eqEval; rw [zipWith_take_right]
-    rw [hcut, hcut (l.set k 0), hcut (l.set k 1)]
-    rcases lt_or_ge k z.length with hkz | hkz
-    · simp only [List.take_set]
-      exact Whir.Sound.isMultiaffine_eqEval z _ (by simp [hl, hz]) k hkz X
-    · have hset : ∀ Y, (l.set k Y).take z.length = l.take z.length := fun Y ↦
-        List.take_set_of_le hkz
-      rw [hset, hset, hset]
-      ring
-  · have hcut : ∀ m : List E, m.length = n → eqEval z m = eqEval (z.take n) m := fun m hm ↦ by
-      unfold eqEval; rw [zipWith_take_left, hm]
-    rw [hcut _ (by simp [hl]), hcut _ (by simp [hl]), hcut _ (by simp [hl])]
-    have := Whir.Sound.isMultiaffine_eqEval (z.take n)
-    rw [List.length_take_of_le hz.le] at this
-    exact this l hl k hk X
 
 /-! ## The front phases' interface -/
 
@@ -346,14 +276,7 @@ theorem moves_frontProg {ev : List K → List E → E → VerifierProgram Unit}
     Moves.seq' (moves_tablePhaseClaims _ _) fun _ _ ↦
       Moves.seq' (moves_publicInputPhase _ _) fun _ _ ↦ moves_keccakPhaseClaims _ _
 
-/-- A sub-program without commitments keeps any property of the commitments. -/
-theorem keep_commits {α : Type} {p : VerifierProgram α} {Q G : α → Prop}
-    (hp : Moves G64 False Q G p) (J : List (ℕ × ℕ × Word) → Prop) :
-    ∀ h₀ l, p.Reach h₀ l → J (commits h₀) → J (commits (h₀ ++ l)) := by
-  intro h₀ l hl hJ
-  rwa [commits_append, hp.reach_commits hl, List.append_nil]
-
-/-! ## The phases at sizes `s` and rate `ρ` -/
+/-! ## leanVM's polynomial IOP and its compilation -/
 
 section Phases
 
@@ -364,105 +287,46 @@ variable (O : OpeningIface) {ev : List K → List E → E → VerifierProgram Un
 /-- The stack's variable count. -/
 abbrev μs (prog : LeanIsaProgram) (s : Sizes) : ℕ := (verifierLayout prog s).stackLog
 
-/-- The root's candidates at level 0's threshold. -/
-abbrev cands₀ (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (W : Word) :
-    Set (Column (μs prog s)) :=
-  Candidates (μs prog s) ρ (O.thr₀ (μs prog s) ρ) W
+/-- **The valid stacks**: those satisfying the leanISA relation at sizes `s`. -/
+abbrev validOf (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes)
+    (q : Column (μs prog s)) : Prop :=
+  M3Holds (leanIsaInstance prog s) input (toI prog s q)
 
 /-- **The bad stacks**: those not satisfying the leanISA relation. -/
 def badOf (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (q : Column (μs prog s)) :
     Prop :=
   ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q)
 
-/-- **The doom the stack's root creates**, on the commitments: level 0's shape and the stack's
-word. What is at stake from here on is that the descent of an accepting run ends on a bad stack. -/
-def RootDoom (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
-  Whir.Sound.ShapeOK₀ (μs prog s) ρ cs ∧ ∃ W, firstWordC cs = some W
+/-- **leanVM's polynomial IOP, as a reduction**: the front phases (`frontProg`) and ring
+switching, returning the ring claim and the column claims on the stack. -/
+def leanVmReduce (ev : List K → List E → E → VerifierProgram Unit) (layout : Verifier.Layout)
+    (publicInput : Digest) : VerifierProgram (List StackClaim) :=
+  (frontProg ev layout publicInput).bind fun r ↦ (ringSwitch r.2.1 r.2.2).bind fun y ↦
+    .ret (ringSwitchClaim layout y.1 y.2 :: r.1.map (·.stackClaim layout))
 
-/-- The invariant the phases after the OOD sample carry: the stack's word and shape. -/
-def WordShape (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (W : Word) (h : List Ev) : Prop :=
-  firstWordC (commits h) = some W ∧ Whir.Sound.ShapeOK₀ (μs prog s) ρ (commits h)
+theorem moves_leanVmReduce
+    (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (layout : Verifier.Layout) (publicInput : Digest) :
+    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (leanVmReduce ev layout publicInput) :=
+  Moves.bind (moves_frontProg hev layout publicInput)
+    (fun r _ ↦ Moves.bind (moves_ringSwitch r.2.1 r.2.2) (fun _ _ ↦ Moves.ret trivial)
+      fun _ _ h ↦ h.elim) fun _ _ h ↦ h.elim
 
-/-- The candidate left by the OOD sample. -/
-abbrev left (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (W : Word) (z : List E) (y : E) :
-    Set (Column (μs prog s)) :=
-  oodCands (cands₀ O prog s ρ W) z y
-
-/-- The candidate left by the OOD sample, if it is bad. -/
-abbrev leftBad (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (ρ : ℕ) (W : Word)
-    (z : List E) (y : E) : Set (Column (μs prog s)) :=
-  left O prog s ρ W z y ∩ {q | badOf prog input s q}
-
-theorem leftBad_finite (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E) :
-    (leftBad O prog input s ρ W z y).Finite :=
-  ((O.sound.candidates_finite W hadm).subset (oodCands_subset _ z y)).subset Set.inter_subset_left
-
-theorem leftBad_ncard_le (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E) :
-    (leftBad O prog input s ρ W z y).ncard ≤ 1 :=
-  (Set.ncard_le_ncard Set.inter_subset_left
-    ((O.sound.candidates_finite W hadm).subset (oodCands_subset _ z y))).trans (oodCands_ncard_le _ z y)
+/-- **leanVM's reduction**, scalar-only as it touches no commitment (`Moves.scalarOnly`). -/
+def leanVmReduction (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (layout : Verifier.Layout) (publicInput : Digest) : Pcs.Piop.Reduction where
+  prog := leanVmReduce ev layout publicInput
+  scalarOnly := (moves_leanVmReduce hev layout publicInput).scalarOnly
 
 /-- The ring claim's reading on a candidate. -/
 def ringRC (prog : LeanIsaProgram) (s : Sizes) (r : E × (List E → E)) (q : Column (μs prog s)) :
     Prop :=
   StackClaim.Holds (μs prog s) (ringSwitchClaim (verifierLayout prog s) r.1 r.2) q
 
-/-- The opening's claims. -/
-def openClaims (layout : Verifier.Layout) (cl : List Verifier.ColumnClaim) (y : E × (List E → E)) (ood : StackClaim) :
-    List StackClaim :=
-  ringSwitchClaim layout y.1 y.2 :: cl.map (·.stackClaim layout) ++ [ood]
-
-theorem length_openClaims (layout : Verifier.Layout) (cl : List Verifier.ColumnClaim)
-    (y : E × (List E → E)) (ood : StackClaim) :
-    (openClaims layout cl y ood).length = cl.length + 2 := by
-  simp only [openClaims, List.cons_append, List.length_cons, List.length_append, List.length_map,
-    List.length_nil]
-
 /-- An accepting opening's trace is good from the bad stacks. -/
 abbrev goodTr (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (ρ : ℕ)
     (tr : Whir.Sound.WhirTrace) (h : List Ev) : Prop :=
   O.TraceGood (μs prog s) ρ (badOf prog input s) tr h
-
-open Classical in
-/-- **The stacked opening**, from ring switching's postcondition on the bad candidate left, the
-separation of the candidates and the stack's word and shape. -/
-noncomputable def openingPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E)
-    (y : E) (hsep : OodSep (cands₀ O prog s ρ W) z) (cl : List Verifier.ColumnClaim)
-    (hcl : cl.length ≤ maxStackedClaims - 2) (r : E × (List E → E)) :
-    Spec (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
-        (openClaims (verifierLayout prog s) cl r (oodClaim z y)))
-      (fun h ↦ (RingPost (leftBad O prog input s ρ W z y)
-          (fun q ↦ ColumnClaimsHold (verifierLayout prog s) cl q) (ringRC prog s) r h ∧
-          IsMultilinearFn (μs prog s) (ringSwitchClaim (verifierLayout prog s) r.1 r.2).1) ∧
-        WordShape prog s ρ W h)
-      (goodTr O prog input s ρ) εmsg (eBatchOf (cl.length + 2) (O.listMax₀ (μs prog s) ρ)) 0 :=
-  if hq : IsMultilinearFn (μs prog s) (ringSwitchClaim (verifierLayout prog s) r.1 r.2).1 then
-    (O.stackedSpec hadm (openClaims (verifierLayout prog s) cl r (oodClaim z y))
-      (by rw [length_openClaims]; simp only [maxStackedClaims] at hcl ⊢; omega)
-      (by
-        intro c hc
-        simp only [openClaims, List.cons_append, List.mem_cons, List.mem_append, List.mem_map,
-          List.not_mem_nil, or_false] at hc
-        rcases hc with rfl | ⟨c', -, rfl⟩ | rfl
-        · exact isMultiaffine_of_multilinear hq
-        · exact isMultiaffine_eqEval_any _ _
-        · exact isMultiaffine_eqEval_any _ _) (badOf prog input s)).mono
-      (fun h hp ↦ by
-        obtain ⟨⟨hring, -⟩, hW, hshape⟩ := hp
-        refine ⟨hshape, fun W' hW' q hq' hbad ↦ ?_⟩
-        obtain rfl : W' = W := Option.some.inj (hW'.symm.trans hW)
-        have hv := exists_violated_of_ood
-          (hsep.mono (Set.inter_subset_left (t := {q | badOf prog input s q})))
-          (ringSwitchClaim (verifierLayout prog s) r.1 r.2 ::
-            cl.map (·.stackClaim (verifierLayout prog s)))
-          (fun q hq hall ↦ hring q
-            ⟨mem_oodCands_of_sep hsep hq.1.1 hq.2.1, hq.1.2⟩
-            ⟨fun c hc ↦ hall _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hc)),
-              hall _ List.mem_cons_self⟩) q ⟨hq', hbad⟩
-        simpa only [openClaims, List.cons_append] using hv)
-      (fun _ _ h ↦ h) le_rfl
-      (by rw [length_openClaims]) le_rfl
-  else Spec.dead.mono (fun _ hp ↦ hq hp.1.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-- The ring switch's returned claim is multilinear. -/
 theorem ringSwitch_multilinear (layout : Verifier.Layout) (point sv : List E) :
@@ -505,115 +369,137 @@ theorem ring_eps (hadm : Whir.Admissible (μs prog s) ρ) {J : ℕ} (hJ : J ≤ 
     omega
 
 open Classical in
-/-- **Ring switching, then the stacked opening**, for the front phases' result `r`. -/
-noncomputable def ringPart (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E)
-    (hsep : OodSep (cands₀ O prog s ρ W) z) (r : List Verifier.ColumnClaim × List E × List E) :
-    Spec ((ringSwitch r.2.1 r.2.2).bind fun y' ↦
-        Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
-          (openClaims (verifierLayout prog s) r.1 y' (oodClaim z y)))
-      (fun h ↦ FrontPost prog s (leftBad O prog input s ρ W z y) r h ∧ WordShape prog s ρ W h)
-      (goodTr O prog input s ρ) εmsg 0 0 :=
+/-- **Ring switching after the front phases' result `r`**, on a set `S` of at most one stack:
+from `FrontPost` to the reduction's claims, the ring claim first, some of which is false of every
+stack of `S`. The ring's sixteen challenges and the opening's `λ` are one group, the follower's
+lead `T` at most `λ`'s for `maxStackedClaims` claims. -/
+noncomputable def ringClaimsPart (hadm : Whir.Admissible (μs prog s) ρ)
+    (S : Set (Column (μs prog s))) (hS : S.Finite) (hS1 : S.ncard ≤ 1) {T : ℝ≥0∞}
+    (hT : T ≤ eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ))
+    (r : List Verifier.ColumnClaim × List E × List E) :
+    Spec ((ringSwitch r.2.1 r.2.2).bind fun y ↦
+        .ret (ringSwitchClaim (verifierLayout prog s) y.1 y.2 ::
+          r.1.map (·.stackClaim (verifierLayout prog s))))
+      (FrontPost prog s S r)
+      (fun cs _ ↦ cs.length < maxStackedClaims ∧ (∀ c ∈ cs, IsMultiaffine (μs prog s) c.1) ∧
+        Pcs.Piop.Refutes (μs prog s) S cs) εmsg 0 T :=
   if hr : r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64 ∧ r.1.length ≤ maxStackedClaims - 2 then
     have hsv : List.ofFn (fun i : Fin 64 ↦ r.2.2.getD i 0) = r.2.2 := by
       apply List.ext_getElem (by simp [hr.2.1])
       intro i h1 h2
       rw [List.getElem_ofFn]
       simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
-    (Spec.frame (Spec.retInv
-      ((ringSpec (leftBad O prog input s ρ W z y)
-        (fun q ↦ ColumnClaimsHold (verifierLayout prog s) r.1 q)
+    ((Spec.retInv
+      ((ringSpec S (fun q ↦ ColumnClaimsHold (verifierLayout prog s) r.1 q)
         (fun q i ↦ sliceExt (s.τ 5) (qkAt (qkOff prog s) q) r.2.1 i) (fun i ↦ r.2.2.getD i 0)
-        (ringRC prog s) (ringClaimBad_stack (ringLayoutHyp_verifierLayout prog s) hr.1 _)
-        (leftBad_finite O hadm W z y)
-        (leftBad_ncard_le O hadm W z y) (by simpa using div_card_lt_one (N := 2) (by norm_num))
-        (ring_eps O hadm (J := r.1.length + 2)
-          (by have := hr.2.2; simp only [maxStackedClaims] at this ⊢; omega))).congr (by rw [hsv]))
-      _ (ringSwitch_multilinear (verifierLayout prog s) r.2.1 r.2.2))
-      (WordShape prog s ρ W) (fun h₀ l hl hJ ↦
-        ⟨keep_commits (moves_ringSwitch r.2.1 r.2.2) (fun cs ↦ firstWordC cs = some W) h₀ l hl hJ.1,
-          keep_commits (moves_ringSwitch r.2.1 r.2.2) (Whir.Sound.ShapeOK₀ (μs prog s) ρ) h₀ l hl hJ.2⟩)
-      ).mono (Pre' := fun h ↦ FrontPost prog s (leftBad O prog input s ρ W z y) r h ∧
-        WordShape prog s ρ W h)
-      (fun h hp ↦ ⟨fun q hq hG ↦ hp.1.2.2.2 q hq ⟨hG.1, fun i ↦ congrFun hG.2 i⟩, hp.2⟩)
-      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl |>.bind' fun y' ↦
-      openingPart O hadm W z y hsep r.1 hr.2.2 y'
-  else Spec.dead.mono (fun _ hp ↦ hr ⟨hp.1.1, hp.1.2.1, hp.1.2.2.1⟩) (fun _ _ h ↦ h) le_rfl
+        (ringRC prog s) (ringClaimBad_stack (ringLayoutHyp_verifierLayout prog s) hr.1 _) hS hS1
+        (by simpa using div_card_lt_one (N := 2) (by norm_num))
+        (le_trans (by gcongr) (ring_eps O hadm (J := maxStackedClaims) le_rfl))).congr
+          (by rw [hsv]))
+      _ (ringSwitch_multilinear (verifierLayout prog s) r.2.1 r.2.2)).mono
+      (Pre' := FrontPost prog s S r)
+      (fun _ hp q hq hG ↦ hp.2.2.2 q hq ⟨hG.1, fun i ↦ congrFun hG.2 i⟩)
+      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun y ↦
+      (Spec.ret (Post := fun cs _ ↦ cs.length < maxStackedClaims ∧
+          (∀ c ∈ cs, IsMultiaffine (μs prog s) c.1) ∧ Pcs.Piop.Refutes (μs prog s) S cs)
+        (εmax := εmsg) (T := T) _).mono
+        (fun _ hp ↦ by
+          obtain ⟨hring, hml⟩ := hp
+          refine ⟨by
+              have := hr.2.2
+              simp only [List.length_cons, List.length_map, maxStackedClaims] at this ⊢
+              omega,
+            fun c hc ↦ ?_, fun q hq ↦ ?_⟩
+          · rcases List.mem_cons.1 hc with rfl | hc
+            · exact isMultiaffine_of_multilinear hml
+            · obtain ⟨c', -, rfl⟩ := List.mem_map.1 hc
+              exact isMultiaffine_eqEval_any _ _
+          · by_contra hn
+            push Not at hn
+            exact hring q hq ⟨fun c hc ↦ hn _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hc)),
+              hn _ List.mem_cons_self⟩)
+        (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+  else Spec.dead.mono (fun _ hp ↦ hr ⟨hp.1, hp.2.1, hp.2.2.1⟩) (fun _ _ h ↦ h) le_rfl
     le_rfl le_rfl
 
-open Classical in
-/-- **The front phases, ring switching and the opening**, on the bad candidate the OOD sample
-left. -/
-noncomputable def afterOodPart (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
-    (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) (W : Word) (z : List E) (y : E)
-    (hsep : OodSep (cands₀ O prog s ρ W) z) :
-    Spec (frontProg ev (verifierLayout prog s) pd >>= fun r ↦ match r with
-        | (claims, keccakPoint, keccakSlices) => ringSwitch keccakPoint keccakSlices >>= fun y' ↦
-          match y' with
-          | (ringTarget, ringWeight) => Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
-            (ringSwitchClaim (verifierLayout prog s) ringTarget ringWeight ::
-              claims.map (·.stackClaim (verifierLayout prog s)) ++ [oodClaim z y]))
-      (WordShape prog s ρ W) (goodTr O prog input s ρ) εmsg εmsg 0 :=
-  (Spec.frame (F.frontSpec s ρ hs hadm (leftBad O prog input s ρ W z y)
-      (leftBad_finite O hadm W z y) (leftBad_ncard_le O hadm W z y) 0 zero_le)
-    (WordShape prog s ρ W) (fun h₀ l hl hJ ↦
-      ⟨keep_commits (moves_frontProg hev _ pd) (fun cs ↦ firstWordC cs = some W) h₀ l hl hJ.1,
-        keep_commits (moves_frontProg hev _ pd) (Whir.Sound.ShapeOK₀ (μs prog s) ρ) h₀ l hl hJ.2⟩)).mono
-    (Pre' := WordShape prog s ρ W)
-    (fun _ hp ↦ ⟨⟨⟨W, hp.1⟩, fun q hq ↦ hq.2⟩, hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl |>.bind'
-    fun r ↦ by
-      obtain ⟨claims, keccakPoint, keccakSlices⟩ := r
-      exact (ringPart O hadm W z y hsep (claims, keccakPoint, keccakSlices)).congr
-        (by congr 1)
+/-- **leanVM's reduction on a set `S` of at most one invalid stack**: the front phases
+(`FrontIface.frontSpec`), then ring switching, from any history after a commitment to claims some
+of which is false of every stack of `S`. -/
+noncomputable def leanVmReduceSpec (hs : s.Admissible prog)
+    (hadm : Whir.Admissible (μs prog s) ρ) (S : Set (Column (μs prog s))) (hS : S.Finite)
+    (hS1 : S.ncard ≤ 1) (hbad : ∀ q ∈ S, ¬ validOf prog input s q) {T : ℝ≥0∞}
+    (hT : T ≤ eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :
+    Spec (leanVmReduce ev (verifierLayout prog s) pd) (fun h ↦ commits h ≠ [])
+      (fun cs _ ↦ cs.length < maxStackedClaims ∧ (∀ c ∈ cs, IsMultiaffine (μs prog s) c.1) ∧
+        Pcs.Piop.Refutes (μs prog s) S cs) εmsg εmsg T :=
+  ((F.frontSpec s ρ hs hadm S hS hS1 0 zero_le).mono (Pre' := fun h ↦ commits h ≠ [])
+      (fun h hp ↦ ⟨by
+        rcases hc : commits h with _ | ⟨c, cs⟩
+        · exact absurd hc hp
+        · exact ⟨c.2.2, by simp [firstWord, hc]⟩, hbad⟩)
+      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind fun r ↦
+    ringClaimsPart O hadm S hS hS1 hT r
 
-open Classical in
-/-- **After the OOD sample**: the claim it returned, the separation of the candidates at its point,
-and the root's doom. -/
-noncomputable def oodThen (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
-    (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) (ood : StackClaim) :
-    Spec (frontProg ev (verifierLayout prog s) pd >>= fun r ↦ match r with
-        | (claims, keccakPoint, keccakSlices) => ringSwitch keccakPoint keccakSlices >>= fun y' ↦
-          match y' with
-          | (ringTarget, ringWeight) => Whir.Sound.verifyStackedOpeningG (μs prog s) ρ
-            (ringSwitchClaim (verifierLayout prog s) ringTarget ringWeight ::
-              claims.map (·.stackClaim (verifierLayout prog s)) ++ [ood]))
-      (OodPost (firstCands (μs prog s) ρ (O.thr₀ (μs prog s) ρ)) (RootDoom prog s ρ) ood)
-      (goodTr O prog input s ρ) εmsg εmsg 0 :=
-  (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ ood = oodClaim i.2.1 i.2.2 ∧
-      OodSep (cands₀ O prog s ρ i.1) i.2.1 ∧ WordShape prog s ρ i.1 h) fun i ↦
-    if hc : ood = oodClaim i.2.1 i.2.2 ∧ OodSep (cands₀ O prog s ρ i.1) i.2.1 then
-      (afterOodPart O F hev hs hadm i.1 i.2.1 i.2.2 hc.2).congr (by rw [hc.1]) |>.mono
-        (fun _ hp ↦ hp.2.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-    else Spec.dead.mono (fun _ hp ↦ hc ⟨hp.1, hp.2.1⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
-    (fun h hp ↦ by
-      obtain ⟨z, y, hood, -, ⟨hshape, W, hW⟩, hsep⟩ := hp
-      have hc : firstCands (μs prog s) ρ (O.thr₀ (μs prog s) ρ) (commits h) = cands₀ O prog s ρ W :=
-        firstCands_eq hW
-      rw [hc] at hsep
-      exact ⟨(W, z, y), hood, hsep, hW, hshape⟩)
-    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+include F in
+/-- **leanVM's reduction is knowledge sound** for the leanISA relation: every group within
+`εmsg`, lead `εmsg`, the follower's budget the opening's batching lead. -/
+theorem leanVmReduction_sound
+    (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
+    (leanVmReduction hev (verifierLayout prog s) pd).Sound (μs prog s) (validOf prog input s)
+      εmsg εmsg (eBatchOf maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :=
+  fun S hS hS1 hbad _ hT ↦ ⟨leanVmReduceSpec O F hs hadm S hS hS1 hbad hT⟩
 
-/-- The stack has at least one variable. -/
-theorem μs_ne_zero (hadm : Whir.Admissible (μs prog s) ρ) : μs prog s ≠ 0 := by
-  have := hadm.1
-  simp only [Whir.minLogStack] at this
-  omega
+/-- **The ghost body is the compiled run up to the opening, then the ghost opening.** -/
+theorem veBodyG_eq (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (layout : Verifier.Layout) (ρ : ℕ) :
+    veBodyG ev pd layout ρ = Pcs.Piop.openingClaims layout.stackLog ρ
+      (leanVmReduction hev layout pd) >>= Whir.Sound.verifyStackedOpeningG layout.stackLog ρ := by
+  simp only [veBodyG, Pcs.Piop.openingClaims, leanVmReduction, leanVmReduce,
+    VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
+    VerifierProgram.ret_bind]
 
-/-- **`verify_execution` after the announced sizes, at admissible sizes**: the stack's root, its OOD
-sample, then `oodThen`. -/
-noncomputable def realSpec (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+/-- **The body after the announced sizes is the compiled IOP** of leanVM's reduction
+(`Pcs.Piop.compile`). -/
+theorem veBody_eq_compile
+    (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (layout : Verifier.Layout) (ρ : ℕ) :
+    veBody ev pd layout ρ = Pcs.Piop.compile layout.stackLog ρ (leanVmReduction hev layout pd) := by
+  rw [← veBodyG_unit, veBodyG_eq hev]
+  simp only [Pcs.Piop.compile, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
+  exact congrArg (VerifierProgram.bind _)
+    (funext fun _ ↦ Whir.Sound.verifyStackedOpeningG_unit _ _ _)
+
+/-- **`verify_execution` after the announced sizes, at admissible sizes**: the compiled run up to
+the opening (`Pcs.Piop.prefixSpec`: the root, its OOD sample, leanVM's reduction on the invalid
+candidate left), then the ghost opening (`Pcs.Piop.appendOpening`). -/
+noncomputable def realSpec
+    (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
     (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
     Spec (veBodyG ev pd (verifierLayout prog s) ρ) (fun _ ↦ False) (goodTr O prog input s ρ) εmsg
       0 0 :=
-  (commitSpec (fun _ h ↦ RootDoom prog s ρ (commits h)) (μs prog s) ρ
-      (zero_le (a := εmsg))).bind' fun _ ↦
-    (commitOodSpec (A := O.thr₀) (μs_ne_zero hadm)
-        (fun W ↦ ⟨O.sound.candidates_finite W hadm, O.sound.card_candidates_le W hadm⟩)
-        (RootDoom prog s ρ)
-        (by unfold oodError
-            exact div_card_lt_one ((O.sound.ood_row hadm).trans (Nat.pow_le_pow_right (by norm_num) (by decide))))
-        (by rw [add_zero]; unfold oodError; exact discount_le Whir.oodGrindingBits _ (O.sound.ood_row hadm))
-        (le_refl εmsg)).bind' fun ood ↦
-      oodThen O F hev hs hadm ood
+  (Pcs.Piop.appendOpening (X := fun _ _ ↦ True)
+    (Whir.Sound.verifyStackedOpeningG (μs prog s) ρ)
+    ((Pcs.Piop.prefixSpec O.sound hadm (leanVmReduction hev (verifierLayout prog s) pd)
+      (leanVmReduction_sound O F hev hs hadm) le_rfl le_rfl).mono (fun _ h ↦ h)
+      (fun _ _ h ↦ ⟨h, trivial⟩) le_rfl le_rfl le_rfl)
+    (fun cs hf ↦ (O.stackedSpec hadm cs hf.1 hf.2 (badOf prog input s)).mono (fun _ hp ↦ hp.1)
+      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl) le_rfl).congr (veBodyG_eq hev _ ρ).symm
+
+include F in
+/-- **leanVM instantiates the polynomial IOP compiler**: at admissible sizes, `verify_execution`
+after the announced sizes is the compiled IOP of leanVM's reduction, knowledge sound from the
+root with every group within `2^-125`, the composed extractor returning a candidate of the root's
+word satisfying the leanISA relation (`Pcs.Piop.compiledKnowledgeSound_holds`). -/
+theorem veBody_rootedKnowledgeSound
+    (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v))
+    (hs : s.Admissible prog) (hadm : Whir.Admissible (μs prog s) ρ) :
+    Pcs.Piop.RootedKnowledgeSound (veBody ev pd (verifierLayout prog s) ρ) (μs prog s) ρ
+      (Pcs.Piop.ExtractsValid O.ext O.thr₀ (μs prog s) ρ
+        (leanVmReduction hev (verifierLayout prog s) pd) (validOf prog input s)) εmsg := by
+  rw [veBody_eq_compile hev]
+  exact Pcs.Piop.compiledKnowledgeSound_holds O.sound hadm _ _ εmsg εmsg
+    (leanVmReduction_sound O F hev hs hadm) le_rfl le_rfl
 
 end Phases
 
@@ -684,56 +570,6 @@ noncomputable def veSpec (bytecode : List K) :
 
 end Whole
 
-/-! ## Accepting at the root -/
-
-section AtRoot
-
-variable {α : Type} {p : VerifierProgram α} {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞}
-
-open Classical in
-/-- **A specification of a whole program run from the empty history** also gives, where it
-returns in doom, that the history is a run of the program to that value. -/
-noncomputable def Spec.atRoot (S : Spec p (fun _ ↦ False) Post εmax L T) :
-    Spec p (fun _ ↦ False) (fun a h ↦ Post a h ∧ p.after h = some (.ret a)) εmax L T where
-  D h₀ l := S.D h₀ l ∧ h₀ = []
-  V h₀ l := if h₀ = [] then S.V h₀ l else 1
-  le_one h₀ l := by split_ifs; exacts [S.le_one h₀ l, le_rfl]
-  start_D _ h := h.elim
-  start_V _ h := h.elim
-  read x hl ha hD := ⟨S.read x hl ha hD.1, hD.2⟩
-  grind hl ha hD := ⟨S.grind hl ha hD.1, hD.2⟩
-  commit word hl ha hw hD := ⟨S.commit word hl ha hw hD.1, hD.2⟩
-  sample {h₀ l k} hl ha := by
-    by_cases h0 : h₀ = []
-    · simp only [h0, ↓reduceIte]; exact S.sample (h0 ▸ hl) ha
-    · simp only [h0, ↓reduceIte, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
-      rw [ENNReal.inv_mul_cancel (by simp) (ENNReal.natCast_ne_top _)]
-  query {h₀ l i ps k rows} hl ha hans := by
-    by_cases h0 : h₀ = []
-    · simp only [h0, ↓reduceIte]; exact S.query (h0 ▸ hl) ha (by simpa [h0] using hans)
-    · simp [h0]
-  moveEnd {h₀ l q} hl ha hm hD := by
-    by_cases h0 : h₀ = []
-    · simp only [h0, ↓reduceIte]
-      exact S.moveEnd (h0 ▸ hl) ha hm fun hd ↦ hD ⟨h0 ▸ hd, h0⟩
-    · simp [h0]
-  retEnd {h₀ l a} hl ha hD := by
-    by_cases h0 : h₀ = []
-    · simp only [h0, ↓reduceIte]
-      exact S.retEnd (h0 ▸ hl) ha fun hd ↦ hD ⟨h0 ▸ hd, h0⟩
-    · simp [h0]
-  retDoom {h₀ l a} hl ha hD := by
-    simp only [hD.2, ↓reduceIte]
-    exact S.retDoom (hD.2 ▸ hl) ha (hD.2 ▸ hD.1)
-  post {h₀ l a} hl ha hD := by
-    obtain ⟨hd, rfl⟩ := hD
-    exact ⟨S.post hl ha hd, by simpa using ha⟩
-  bound {h₀ l} hl hne hm hD := by
-    simp only [hD.2, ↓reduceIte]
-    exact S.bound (hD.2 ▸ hl) hne hm (hD.2 ▸ hD.1)
-
-end AtRoot
-
 /-! ## The leanVM verifier and its certificate -/
 
 section Program
@@ -763,7 +599,7 @@ def GoodRun (bytecode : List K) (pd : Digest) (h : List Ev) : Prop :=
 @[irreducible] noncomputable def leanVmSpec (bytecode : List K) :
     Spec (leanVmVerifierProgram bytecode pd) (fun _ ↦ False)
       (fun b h ↦ b = false ∨ GoodRun O (prog := prog) (input := input) bytecode pd h) εmsg 0 0 :=
-  (Spec.atRoot ((veSpec O F moves_computedBytecodeValue bytecode).bind' fun d ↦
+  (Spec.anchor ((veSpec O F moves_computedBytecodeValue bytecode).bind' fun d ↦
     Spec.ret (Post := fun r h ↦ GoodAt O prog input r.2.1 r.2.2 h) (T := 0)
       (true, d)) |>.bind' fun r ↦
     (Spec.ret (Post := fun b h ↦ b = false ∨ GoodRun O (prog := prog) (input := input) bytecode pd h)
@@ -795,12 +631,8 @@ theorem leanVmSpec_D_nil (bytecode : List K) : ¬ (leanVmSpec O F bytecode).D []
   intro hD
   rw [leanVmSpec] at hD
   erw [Spec.congr_D] at hD
-  have h1 := (Spec.bindD_none
-    (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode pd))).1 hD
-  have h2 := (Spec.bindD_none
-    (retSplit_eq_none_of_after rfl (verifyExecutionClaimsG_ne_ret bytecode pd))).1 h1.1
-  rw [veSpec] at h2
-  exact (Spec.bindD_none (retSplit_eq_none_of_after rfl (readSizes_ne_ret _))).1 h2
+  exact ((Spec.bindD_none
+    (retSplit_eq_none_of_after rfl (leanVmProgramG_ne_ret bytecode pd))).1 hD).2.2 rfl
 
 /-- **The doom certificate of the leanVM verifier**, accepting from doom only good runs. -/
 noncomputable def leanVmCert (bytecode : List K) :

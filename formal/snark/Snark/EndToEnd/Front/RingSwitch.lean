@@ -8,7 +8,8 @@
 module
 
 public import Pcs.RingVerifier
-public import Snark.EndToEnd.Front.OodBind
+public import Pcs.Piop.Ood
+public import Snark.EndToEnd.Claims
 import Pcs.Whir.Sound.Prob
 
 /-!

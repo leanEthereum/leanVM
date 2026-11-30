@@ -11,6 +11,7 @@ module
 
 public import Snark.EndToEnd.Claims
 public import Pcs.Bridges.ToCompPoly.Multilinear
+public import Pcs.Piop.Ood
 
 /-!
 # The verifier's arithmetic as multilinear algebra
@@ -22,9 +23,8 @@ module proves the two agree where the verifier calls them:
 
 * `multilinearEval_eq_evalMle`: `multilinear_eval(mle, point)` is `evalMle` of the table at the
   point, the first coordinate the lowest bit (both fold adjacent entries first);
-* `eqEval_boolPoint`: `eq_eval(point, x)` at the cube point of index `x` is the Lagrange basis of
-  `point` at `x` (characteristic two: `1 + z = 1 - z`);
-* `selectorPoint_eq_boolPoint`: `selector_point(n, len)` is the cube point of `n`;
+* `selectorPoint_eq_boolPoint`: `selector_point(n, len)` is the cube point of `n`; at it,
+  `eq_eval(point, ·)` is the Lagrange basis of `point` (`eqEval_boolPoint`, `Pcs/Piop/Ood.lean`);
 * `stackClaim_holds_eqEval_iff`: the stack claim `(eq_eval(point, ·), v)` holds of a stack exactly
   when the stack's extension at `point` is `v`.
 -/
@@ -58,15 +58,6 @@ theorem eOfNat_bit (n i : ℕ) : eOfNat ((n >>> i) % 2) = if n.testBit i then 1 
 /-- `selector_point(n, len)` is the cube point of `n` on `len` coordinates. -/
 theorem selectorPoint_eq_boolPoint (n len : ℕ) : selectorPoint n len = boolPoint len n := by
   simp only [selectorPoint, boolPoint, eOfNat_bit]
-
-/-- The cube point of `n` has `len` coordinates. -/
-@[simp] theorem length_boolPoint (len n : ℕ) : (boolPoint len n).length = len := by
-  simp [boolPoint]
-
-/-- Coordinate `i` of the cube point of `n` is bit `i` of `n`. -/
-theorem getElem_boolPoint (len n i : ℕ) (h : i < (boolPoint len n).length) :
-    (boolPoint len n)[i] = if n.testBit i then 1 else 0 := by
-  simp [boolPoint]
 
 /-- The cube point of a table index is `boolVec`. -/
 theorem boolPoint_eq_toList_boolVec {m : ℕ} (x : Fin (2 ^ m)) :
@@ -151,29 +142,6 @@ theorem multilinearEval_eq_evalMle {n : ℕ} (v : Vector E (2 ^ n)) (x : Vector 
     rfl
   | succ n ih =>
     rw [Vector.toList_eq_head_cons x, multilinearEval_cons, foldPairs_toList, ih, evalMle_succ]
-
-/-! ## The equality kernel -/
-
-/-- `eq_eval` is a product over the zipped coordinates. -/
-theorem eqEval_eq_list_prod (left right : List E) :
-    eqEval left right = (List.zipWith (fun x z ↦ 1 + x + z) left right).prod := by
-  rw [eqEval, List.prod_eq_foldl]
-
-/-- **`eq_eval` at a cube point is the Lagrange basis**: `eq_eval(z, x)`, `x` the cube point of
-index `x`, is the Lagrange basis of `z` at `x`. -/
-theorem eqEval_boolPoint {n : ℕ} (z : Vector E n) (x : Fin (2 ^ n)) :
-    eqEval z.toList (boolPoint n x) = (lagrangeBasis z)[x] := by
-  rw [eqEval_eq_list_prod, Fin.getElem_fin, lagrangeBasis_getElem_nat]
-  have hl : List.zipWith (fun x z ↦ 1 + x + z) z.toList (boolPoint n x) =
-      List.ofFn fun b : Fin n ↦ if x.val.testBit b then z[b] else 1 - z[b] := by
-    apply List.ext_getElem (by simp)
-    intro i h1 h2
-    simp only [List.getElem_zipWith, Vector.getElem_toList, getElem_boolPoint, List.getElem_ofFn]
-    simp only [Fin.getElem_fin]
-    split_ifs
-    · linear_combination CharTwo.add_self_eq_zero (1 : E)
-    · rw [add_zero, CharTwo.sub_eq_add, add_comm]
-  rw [hl, List.prod_ofFn]
 
 /-! ## Equality claims on the stack -/
 

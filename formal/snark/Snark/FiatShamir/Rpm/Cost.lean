@@ -174,9 +174,13 @@ theorem of_moves {g : ℕ → Prop} {Q G : α → Prop} {p : VerifierProgram α}
   | sample k ih => exact fun x ↦ ih x (h x)
   | grind b k ih => exact ih h.2.2
   | commit ht w k ih => exact h.1.elim
-  | query i ps k ih => exact fun rows ↦ ih rows (h rows)
+  | query i ps k ih => exact h.1.elim
 
 theorem fail : WidthsLE W (VerifierProgram.fail : VerifierProgram α) := trivial
+
+/-- An opening commits nothing. -/
+theorem queryP (i : ℕ) (ps : List ℕ) : WidthsLE W (VerifierProgram.queryOpenings i ps) :=
+  fun _ ↦ trivial
 
 theorem commitP {ht w : ℕ} (hw : w ≤ W) : WidthsLE W (VerifierProgram.readCommitment ht w) := ⟨hw,
     trivial⟩
@@ -233,8 +237,7 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
       WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
         (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True)
-        (G := fun _ ↦ False) (Moves.queryP _ _)) fun _ ↦
+      WidthsLE.seq (WidthsLE.queryP _ _) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         (Moves.require _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (moves_sumcheck (by norm_num) _ _)) fun r ↦ by
@@ -259,8 +262,7 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
       WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun queries ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         Moves.sampleE) fun lam ↦
-      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True)
-        (G := fun _ ↦ False) (Moves.queryP index queries)) fun words ↦
+      WidthsLE.seq (WidthsLE.queryP index queries) fun words ↦
         widthsLE_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _
           fun l hl ↦ hf l (List.mem_cons_of_mem _ hl)
 

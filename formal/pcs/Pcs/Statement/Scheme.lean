@@ -72,7 +72,10 @@ with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
 (`honestStackedProver`: the statement prover's word `stackWordFast`, then `openingByWeights`,
 `Pcs/Statement/Prover/Whir.lean`) makes `commitStack μ R` followed by
 `verifyStackedOpening μ R claims` accept in the interactive run (`VerifierProgram.interact`,
-`Pcs/Statement/RoundByRound.lean`) for every choice of the challenges.
+`Pcs/Statement/RoundByRound.lean`) for every choice of the challenges; and the honest opening makes
+`verifyStackedOpening μ R claims` accept after any history whose only commitment is the honest root
+(`honestRoot`), which is how the opening follows a polynomial IOP's phases
+(`Pcs/Statement/Piop.lean`).
 
 ## Knowledge soundness as a game
 
@@ -321,16 +324,27 @@ def honestStackedProver (μ R : ℕ) (q : Column μ) (claims : List StackClaim) 
   Script.commitS (stackWordFast μ R q.values.toArray)
   openingByWeights μ R q.values.toArray claims
 
+/-- **The honest root** of the stack `q`, as `commits` lists it: level 0's shape, `2^(μ−6+R)`
+leaves of `2^6` words, and the word `stackWordFast`. -/
+def honestRoot (μ R : ℕ) (q : Column μ) : ℕ × ℕ × Word :=
+  (μ - laneBits + R, 2 ^ laneBits, stackWordFast μ R q.values.toArray)
+
 /-- **The stacked opening is complete**: for admissible sizes `μ R`, a stack `q` and at most
-`maxStackedClaims` claims with multilinear weights that all hold of `q`, the honest prover makes
-the commitment (`commitStack μ R`) followed by the opening (`verifyStackedOpening μ R claims`)
-accept in the interactive run, every committed word well shaped, whatever the challenges. -/
+`maxStackedClaims` claims with multilinear weights that all hold of `q`, whatever the challenges,
+the honest prover makes the commitment (`commitStack μ R`) followed by the opening
+(`verifyStackedOpening μ R claims`) accept in the interactive run, every committed word well
+shaped; and the honest opening (`openingByWeights`) makes the opening accept after any history
+whose only commitment is the honest root (`honestRoot`), so that the opening can follow other
+phases. -/
 def StackedOpeningComplete : Prop :=
   ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (q : Column μ) (claims : List StackClaim),
     claims.length ≤ maxStackedClaims → (∀ c ∈ claims, StackClaim.Holds μ c q) →
     (∀ c ∈ claims, IsMultilinearFn μ c.1) → ∀ chal : List Ev → E,
     (commitStack μ R >>= fun _ ↦ verifyStackedOpening μ R claims).interact chal
-      (honestStackedProver μ R q claims) [] = some ()
+      (honestStackedProver μ R q claims) [] = some () ∧
+    ∀ h : List Ev, commits h = [honestRoot μ R q] →
+      (verifyStackedOpening μ R claims).interact chal
+        (openingByWeights μ R q.values.toArray claims) h = some ()
 
 end LeanVM.Protocol.Pcs
 

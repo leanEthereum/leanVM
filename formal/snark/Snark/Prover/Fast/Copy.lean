@@ -6,7 +6,8 @@ import Snark.Prover.Fast.Sponge
 # Copies of definitions, compiled with `E`'s word-level arithmetic
 
 A `@[csimp]` lemma acts where code is compiled. The statement's prover (`Pcs/Statement/Prover/`, `Snark/Statement/Prover/`) and
-the verifier's functions it calls (`Pcs/Statement/`, `Snark/Statement/Verifier/`) were compiled with `E`'s
+the verifier's functions it calls (`Pcs/Statement/`'s parameters and verifier programs,
+`Snark/Statement/Verifier/`; `Verifier.lean` lists the modules) were compiled with `E`'s
 generic product, and their compiled functions call one another, so a lemma here would change
 nothing in them. This module recompiles them. For a definition `f`, `f.fast` is the definition
 whose value is `f`'s with every product `x * y` and power `x ^ n` in `E` replaced by `mulE x y` and
