@@ -1,14 +1,14 @@
 module
 
-public import X86.Pilot.EqSumsS152
+public import X86.Pilot.EqSumsS189
+public import X86.Pilot.EqSumsS204
 
 /-!
 # `multilinear::eq_sums`: the contract
 
-`spec`: `EqSumsIface.spec_of` over the proved steps (the entry and both calls of `eq_table`, `rows`, the `DIV`s, the
-slots' `malloc`, `dispatch` over `New_call_39`, the sums' `malloc` and `memset`, the combine loop's entry and a
-block's header), given the steps not yet proved (`Rest`: the XOR loop's turn with `free(ps b)`, the combine loop's
-next block, the three frees, the exit).
+`spec`: `EqSumsIface.spec_of` over the steps: the entry and both calls of `eq_table`, `rows`, the `DIV`s, the slots'
+`malloc`, `dispatch` over `New_call_39`, the sums' `malloc` and `memset`, the combine loop (a block's header, the XOR
+loop's turn with `free(ps b)`, the next block), the three frees, the output and the return.
 -/
 
 namespace X86.Pilot.EqSums
@@ -20,21 +20,13 @@ open X86.Code.F.Multilinear_eq_sums
 
 variable [XHost] [AllocModel]
 
-/-- **The steps not yet proved.** -/
-structure Rest (D k : Nat) : Prop where
-  s162 : S162 D k
-  s180 : S180 D k
-  s184 : S184 D k
-  s189 : S189 D k
-  s199 : S199 D k
-  s204 : S204 D k
-
-/-- **`eq_sums`' contract**, given `eq_table`'s, `malloc`'s, `dispatch`'s (allocating families), `New_call_39`'s with
-the registry's effect, `memset`'s and the steps not yet proved. -/
+/-- **`eq_sums`' contract**, given `eq_table`'s, `malloc`'s, `free`'s, `dispatch`'s (allocating families),
+`New_call_39`'s with the registry's effect and `memset`'s. -/
 theorem spec {D k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) (EqTab.Pre D) (EqTab.Post D))
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) (hd : ADispatchSpec D)
     (h39 : Spec (Labels.label EqSumsWalks.taskL) NC39Model.Pre PostR39)
-    (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) (hr : Rest D k) :
+    (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
+    (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) (Pre D) (Post D) :=
   spec_of
     { entry := entryOk hp heq
@@ -50,12 +42,12 @@ theorem spec {D k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) (Eq
       s134 := s134Ok hp hms
       s142 := s142Ok hp
       s152 := s152Ok hp
-      s162 := hr.s162
-      s180 := hr.s180
-      s184 := hr.s184
-      s189 := hr.s189
-      s199 := hr.s199
-      s204 := hr.s204 }
+      s162 := s162Ok hp hfree
+      s180 := s180Ok hp
+      s184 := s184Ok hp hfree
+      s189 := s189Ok hp hfree
+      s199 := s199Ok hp hfree
+      s204 := s204Ok hp }
 
 end
 
