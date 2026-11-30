@@ -1,6 +1,7 @@
 module
 
 public import X86.Spec.Kit
+public import X86.Spec.CallFrame
 public import X86.Code.F.New_call_37
 public import X86.Pilot.NC37Lanes
 public meta import X86.Code.F.New_call_37
@@ -486,6 +487,11 @@ theorem w245_ok : (keeps w245.S0 [.rbx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, 
     loadSym w245.S1.mem 1 40 8 == .load 0 280 8 && loadSym w245.S1.mem 1 8 8 == .load 0 248 8 &&
     loadSym w245.S1.mem 1 0 8 == .load 0 240 8 && loadSym w245.S1.mem 1 32 8 == .load 0 272 8 &&
     writesWithin w245.S1 [(1, 0, 48)] && w245.S1.regions == [384, 48]) = true := by
+  decide +kernel
+
+/-- The return's pops. -/
+theorem w245_pops : popsOk w245.S1 0 [(.rbx, 328), (.r12, 336), (.r13, 344), (.r14, 352), (.r15, 360),
+    (.rbp, 368)] = true := by
   decide +kernel
 
 /-- The loop's values the walk leaves: the next `w` and `what[t]`. -/

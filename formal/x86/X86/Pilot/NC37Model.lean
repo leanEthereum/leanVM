@@ -69,8 +69,8 @@ def lowL (m : MachineData) (i : Nat) : List (BitVec 64) :=
 /-- `high`'s length `2^(mu - lo)`; the tensor of `what[lo..mu]`. -/
 def nH (m : MachineData) : Nat := 2 ^ (mu m - lo m)
 def highT (m : MachineData) (i : Nat) : List (BitVec 64) := tens (((whatL m i (mu m)).drop (lo m)))
-/-- `high[j]`'s word `h`: `weights[i].mul_base(t[j])`. -/
-def hiW (m : MachineData) (i j h : Nat) : BitVec 64 := mulF64 ((highT m i).getD j 0) (wv m i h)
+/-- `high[j]`'s word `h`: `weights[i].mul_base(t[j])`, `reduce(mul_wide(weights[i][h], t[j]))`. -/
+def hiW (m : MachineData) (i j h : Nat) : BitVec 64 := mulF64 (wv m i h) ((highT m i).getD j 0)
 
 end
 
