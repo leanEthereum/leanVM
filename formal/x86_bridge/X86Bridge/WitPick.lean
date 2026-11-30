@@ -9,6 +9,11 @@ The binary pushes the index of the first child with a DA root (`da_pick`, the ch
 `formal/`'s `daPick` (no DA matrix) is the children's count if the statement's DA digest is zeros, else the first
 child whose DA digest is the statement's. They agree (`daPick_of`) where the published root is the first child's and
 no root's DA digest is zeros (`hnz`: a Keccak-256 output of zeros; `formal/` and the binary differ there).
+
+**`hnz` is an open assumption.** It is a Keccak-256 non-preimage fact (no decodable child root's digest is the zero
+digest) that no theorem proves, and neither `NodeRel` nor `fvEndStatementG` states it. A model of the node faithful to
+the binary (`X86Open`) satisfies `NodeRel` only where it holds, so `X86Open` and `NodeRel` are jointly dischargeable
+only under it, or once `formal/`'s `daPick` follows the binary (the first child with a root).
 -/
 
 @[expose] public section

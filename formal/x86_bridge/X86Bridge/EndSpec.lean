@@ -34,7 +34,8 @@ whose path reaches the ingested `stable_parallel::dispatch`), so its proof (`lea
 most 1, the `IN_TASK` byte clear, the statics apart from the stack, the registry and every live block), which
 `fvPre_of` derives from `End.PreS` (`EndAssume.amb_of_args`). The bridge's own obligations: the node (`NodeRel`), the
 model's `count` (`CountOk`), the guest's decoding (`compiledOf`, with `varsOf c = vars0`; both discharged in
-`EndGuest`), the node's stack within the frame.
+`EndGuest`), the node's stack within the frame. Open and stated by no hypothesis: the Keccak non-preimage fact behind
+`NodeRel` (`Wit.daPick_of`'s `hnz`, in `WitPick`: no decodable child root's DA digest is zeros).
 -/
 
 @[expose] public section
@@ -220,7 +221,7 @@ theorem fvPre_of {M : Ms} {Kn : Nat} {m : MachineData} (ha : Assumptions)
     ok := hok
     wLo := EndAssume.wLo_of_args ha hA hK
     e8 := EndAssume.e8_of ha
-    amb := EndAssume.amb_of_args ha hA h1 hle }
+    amb := EndAssume.amb_of_args ha hA rfl h1 hle }
 
 /-- **`End.Post` from `FvPDefs.Post`**, the model's answer being `fvProve`'s. -/
 theorem endPost_of {M : Ms} {m m' : MachineData} (hp : End.Pre (fvTarget Decode.guestBytes) stackBytes m)
