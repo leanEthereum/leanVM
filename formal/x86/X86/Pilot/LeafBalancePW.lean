@@ -76,6 +76,9 @@ def envC (S : SState) : Bool := loadSym S.mem 0 1120 8 == .ptr 0 1600 && loadSym
 /-- The frame ranges the setup writes, from 979 to the call. -/
 def limX : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 40, 48), (0, 72, 80), (0, 192, 240), (0, 688, 800),
   (0, 1120, 1136), (0, 1600, 1696), (0, 1720, 1760), (0, 1904, 1968)]
+/-- `limX` without frame 8 and 40, which the path with tasks writes after `__rust_alloc`. -/
+def limX1 : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 192, 240), (0, 688, 800), (0, 1120, 1136), (0, 1600, 1696),
+  (0, 1720, 1760), (0, 1904, 1968)]
 
 sym_walk wV := run code jumps
     [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
@@ -161,7 +164,8 @@ theorem wX3_S1 : (
     loadSym wX3.S1.mem 0 688 8 == mxS && loadSym wX3.S1.mem 0 696 8 == bkS && wX3.S1.regions == [2400] &&
     wX3.S1.reg .r15 == some mxS && wX3.S1.reg .rbx == some b192S && writesWithin wX3.S1 limX &&
     wX3.S1.reg .rsp == some (.ptr 0 24) && loadSym wX3.S1.mem 0 24 8 == .retAddr &&
-    wX3.S1.reg .r12 == some bkS && wX3.S1.reg .rdi == some b192S && wX3.S1.reg .rsi == some (.lit 8)) = true := by
+    wX3.S1.reg .r12 == some bkS && wX3.S1.reg .rdi == some b192S && wX3.S1.reg .rsi == some (.lit 8) &&
+    writesWithin wX3.S1 limX1) = true := by
   decide +kernel
 
 theorem wY_ok : (

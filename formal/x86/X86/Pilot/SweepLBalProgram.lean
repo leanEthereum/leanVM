@@ -26,6 +26,8 @@ public import X86.Pilot.LeafBalanceTail2
 public import X86.Pilot.LeafBalanceR872
 public import X86.Pilot.LeafBalanceSpLoop
 public import X86.Pilot.LeafBalancePass952
+public import X86.Pilot.LeafBalancePass979S
+public import X86.Pilot.LeafBalanceDisp1095
 public import X86.Code.Placed
 
 /-!
@@ -178,6 +180,41 @@ theorem leafProveBalanceS [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (
     (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
     Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
   leafProveBalanceRd h hlibc hK hKe hd hz hKg hes hen htr hlv (LeafBalanceRound.r952 (by omega) hs979 hr1095) hbd
+
+/-- `leafProveBalanceS` with the pass's setup (979 to 1095) discharged. -/
+theorem leafProveBalanceP [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hK : 656 ≤ K) (hKe : D + 640 ≤ K)
+    (hd : DispatchKit.DispatchSpec D)
+    (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32) (hKg : D + 3696 ≤ Kg)
+    (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (LeafBalanceCallees.EqSums.Pre Kc)
+      (LeafBalanceCallees.EqSums.Post Kc))
+    (hen : LeafBalanceCuts.EntryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (htr : LeafBalanceCuts.TreeOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hlv : LeafBalanceCuts.LevelOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hr1095 : LeafBalanceRound.R1095 C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
+    Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
+  leafProveBalanceS h hlibc hK hKe hd hz hKg hes hen htr hlv (LeafBalanceRound.s979 (by omega)) hr1095 hbd
+
+/-- `leafProveBalanceP` with the round's rest after the pass's setup split at the pass's `dispatch` and after it
+(`R1096`); the call proved but for the window's and outputs' separation (`PassSep`) and the tasks' contracts
+(`PassTasks`), with `D + 8200 ≤ K` for the tasks' stack. -/
+theorem leafProveBalanceQ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hK : 656 ≤ K) (hKe : D + 640 ≤ K)
+    (hd : DispatchKit.DispatchSpec D)
+    (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32) (hKg : D + 3696 ≤ Kg)
+    (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (LeafBalanceCallees.EqSums.Pre Kc)
+      (LeafBalanceCallees.EqSums.Post Kc))
+    (hen : LeafBalanceCuts.EntryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (htr : LeafBalanceCuts.TreeOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hlv : LeafBalanceCuts.LevelOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hKp : D + 8200 ≤ K) (hsep : LeafBalanceRound.PassSep C I X86.Code.F.Leaf_prove_balance.offset K D)
+    (htk : LeafBalanceRound.PassTasks C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hr1096 : LeafBalanceRound.R1096 C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
+    Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
+  leafProveBalanceP h hlibc hK hKe hd hz hKg hes hen htr hlv (LeafBalanceRound.r1095 _ _ _ _ _ _ _
+    (LeafBalanceRound.d1095 hKp hsep htk) hr1096) hbd
 
 end
 
