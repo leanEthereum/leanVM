@@ -9,10 +9,11 @@
 
   ## Main results
 
-  * `heapKept_chain`, `zip_ok`, `res_ok`, `post_okF`, `tailF`
+  * `heapKept_chain`, `zip_ok`, `post_okF`, `tailF`
 -/
 
 import Rv64mc.Proof.Bytecode.EvaluateW.Base
+import Rv64mc.Proof.Field.ResultEOk
 
 namespace Rv64mc.Proof.Bytecode.EvaluateW
 
@@ -63,24 +64,6 @@ theorem zip_ok {env : Env} {top it bp hp lh : Word} {MS : MachineState} {blocks 
   · rw [hptr]
     unfold Env.Live at hlv
     exact ⟨.inl hlv, by have := (env.next MS).isLt; omega⟩
-
-/-- **`Ok` of `v` at the slot `a`**: the tag `0`, then `v`'s limbs. -/
-theorem res_ok {m : MachineState} {a x y : Word} {v : E} (ha : a.toNat + 24 < 2 ^ 64) (hv : Model.limbs v = (x, y)) :
-    ResultEAt (((m.setMem a 0#64).setMem (a + 8#64) x).setMem (a + 16#64) y) a (some v) := by
-  have e8 : (a + 8#64).toNat = a.toNat + 8 := toNat_add_ofNat (k := 8) (by omega)
-  have e16 : (a + 16#64).toNat = a.toNat + 16 := toNat_add_ofNat (k := 16) (by omega)
-  have n8 : a ≠ a + 8#64 := Tactic.ne_of_toNat (by omega)
-  have n16 : a ≠ a + 16#64 := Tactic.ne_of_toNat (by omega)
-  have n816 : a + 8#64 ≠ a + 16#64 := Tactic.ne_of_toNat (by omega)
-  have a0 : a + BitVec.ofNat 64 Layouts.ResultE.tagOffset = a := BitVec.add_zero a
-  have a8 : a + BitVec.ofNat 64 Layouts.ResultE.Ok.f0 + BitVec.ofNat 64 Layouts.E.c0 = a + 8#64 :=
-    BitVec.add_zero _
-  have a16 : a + BitVec.ofNat 64 Layouts.ResultE.Ok.f0 + BitVec.ofNat 64 Layouts.E.c1 = a + 16#64 := by
-    rw [BitVec.add_assoc]; rfl
-  refine ⟨?_, ?_, ?_⟩
-  · rw [a0, rd_ne n16, rd_ne n8, rd_eq rfl]
-  · rw [a8, rd_ne n816, rd_eq rfl, hv]
-  · rw [a16, rd_eq rfl, hv]
 
 /-- **The return with a postcondition**: `EvaluateT.post_ok`'s, `Post` of the final memory given. -/
 theorem post_okF {env : Env} {ret top v0 v1 v2 v3 v4 v5 v6 v7 a b : Word} {regs R : Reg → Word}
@@ -274,7 +257,7 @@ theorem tailF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
           exact ⟨trivial, s2, s3, s4, s5, s6, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) ?_
     show ResultEAt _ _ _
     rw [hev]
-    exact res_ok hwS.lt (by rw [← hval])
+    exact Field.res_ok hwS.lt (by rw [← hval])
   -- the weights shorter: the zip's length is theirs
   · simp only [Env.Owned, ch_next hlim]
     by_cases hz : (M.getMem (top + 18446744073709551496#64)).toNat = 0
@@ -298,6 +281,6 @@ theorem tailF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
           exact ⟨trivial, s2, s3, s4, s5, s6, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩) ?_
     show ResultEAt _ _ _
     rw [hev]
-    exact res_ok hwS.lt (by rw [← hval])
+    exact Field.res_ok hwS.lt (by rw [← hval])
 
 end Rv64mc.Proof.Bytecode.EvaluateW
