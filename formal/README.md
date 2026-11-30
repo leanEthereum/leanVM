@@ -2,7 +2,7 @@
 
 Lean 4 proofs, all in the random-permutation model, that leanVM is knowledge sound and complete; that its aggregation program is sound and complete as one aggregation step, for one node (soundness across recursion levels is not proved), and that its executable prover, run from a node's statement and witness, makes a proof the verifier accepts; that leanXMSS and leanSPHINCS are strongly unforgeable; and that LeanDA's commitments are position binding and its membership test is sound, a committed matrix that passes it being a matrix of codewords (over the model's permutation, not the guest's in-circuit DA check). What is proved, and what is not, is [statement.tex](./statement.tex).
 
-Key files: each project's end theorems, one structure in its `Statement/Theorems.lean`, proved in its top file: [pcs](./pcs/Pcs/Statement/Theorems.lean) ([Pcs.lean](./pcs/Pcs.lean)), [snark](./snark/Snark/Statement/Theorems.lean) ([Snark.lean](./snark/Snark.lean)), [lean_xmss](./lean_xmss/LeanXmss/Statement/Theorems.lean) ([XmssSecurity.lean](./lean_xmss/XmssSecurity.lean)), [lean_sphincs](./lean_sphincs/Sphincs/Statement/Theorems.lean) ([Sphincs.lean](./lean_sphincs/Sphincs.lean)), [lean_da](./lean_da/LeanDa/Statement/Theorems.lean) ([LeanDa.lean](./lean_da/LeanDa.lean)) and [aggregation](./aggregation/Aggregation/Statement/Theorems.lean) ([Aggregation.lean](./aggregation/Aggregation.lean)), which also composes snark's and its own into [Corollaries.lean](./aggregation/Aggregation/Statement/Corollaries.lean).
+Key files: each project's end theorems, one structure in its `Statement/Theorems.lean`, proved in its top file: [pcs](./pcs/Pcs/Statement/Theorems.lean) ([Pcs.lean](./pcs/Pcs.lean)), [snark](./snark/Snark/Statement/Theorems.lean) ([Snark.lean](./snark/Snark.lean)), [lean_xmss](./lean_xmss/LeanXmss/Statement/Theorems.lean) ([XmssSecurity.lean](./lean_xmss/XmssSecurity.lean)), [lean_sphincs](./lean_sphincs/Sphincs/Statement/Theorems.lean) ([Sphincs.lean](./lean_sphincs/Sphincs.lean)), [lean_da](./lean_da/LeanDa/Statement/Theorems.lean) ([LeanDa.lean](./lean_da/LeanDa.lean)) and [guest](./guest/Guest/Statement/Theorems.lean) ([Guest.lean](./guest/Guest.lean)), which also composes snark's and its own into [Corollaries.lean](./guest/Guest/Statement/Corollaries.lean).
 
 One Lake project per component, each with its statement (`Statement/`: definitions and end statements only) beside its proofs:
 
@@ -14,7 +14,7 @@ One Lake project per component, each with its statement (`Statement/`: definitio
 | `pcs` | the polynomial commitment scheme: the stacked WHIR opening with ring switching, its completeness and round-by-round knowledge soundness, and the round-by-round language it is stated in |
 | `snark` | the proof system on the commitment scheme: the PIOP, the verifier, the honest prover, knowledge soundness and completeness |
 | `lean_xmss`, `lean_sphincs`, `lean_da` | the signature schemes and LeanDA |
-| `aggregation` | the guest program, one leanISA program, proved with `snark` |
+| `guest` | the guest program, one leanISA program, proved with `snark` |
 | `fast_fields` | proved `@[csimp]` lemmas that compile the fields on machine words |
 
 ```sh

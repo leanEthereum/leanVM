@@ -7,7 +7,7 @@ public meta import Lean.Elab.Tactic
 # Bounds on prices: word-sized limbs
 
 `limbs_one` adds `limbCount t = 1` for every `limbCount t` of the goal that `omega` shows
-word-sized. The guest decoder's bounds (`aggregation`'s `Aggregation/Cost/Bounds/Guest/`) use it;
+word-sized. The guest decoder's bounds (`guest`'s `Guest/Cost/Bounds/Guest/`) use it;
 its namespace is theirs.
 -/
 

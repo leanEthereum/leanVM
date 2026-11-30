@@ -3,7 +3,7 @@ open Lake DSL
 
 /-!
 The root is no Lean project: `fast_fields`, `common`, `cost`, `pcs`, `isa`, `snark`, `lean_xmss`,
-`lean_sphincs`, `lean_da` and `aggregation` are ten, each built in its own directory. `lake build` here runs `check-all.sh`, which builds and checks them
+`lean_sphincs`, `lean_da` and `guest` are ten, each built in its own directory. `lake build` here runs `check-all.sh`, which builds and checks them
 one after another as `.github/workflows/lean.yml` does.
 -/
 

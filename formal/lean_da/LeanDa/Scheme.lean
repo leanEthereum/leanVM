@@ -82,7 +82,7 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   security game models it as one random oracle on the root.
 * **The deployed algorithms** (`commit.rs`, `vhat` in `aggregation`'s `placeholders.rs`,
   `verifier/src/da.rs`, `verifier/src/transcript.rs`). The crate's computations,
-  transcribed computably on lists, for `aggregation` to state the aggregation node's DA claim with:
+  transcribed computably on lists, for `guest` to state the guest node's DA claim with:
   `commitCodewords`, the tree of blob trees level by level, which is `commitCells` of the matrix
   (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`); the challenge's sponge (`Sponge`,
   `LeanDa.WithHash`); the table of the subspace polynomials at the basis (`subspaceRow`, the

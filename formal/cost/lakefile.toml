@@ -1,6 +1,6 @@
 # The cost machine: a first-order functional language with prices, its run semantics, and the
 # compiler (`cost_compile`) of Lean definitions to its programs with their price recurrences. The
-# knowledge extractor (`snark`) and the guest decoder (`aggregation`) are programs of it.
+# knowledge extractor (`snark`) and the guest decoder (`guest`) are programs of it.
 name = "cost"
 version = "0.1.0"
 defaultTargets = ["CostStatement", "CostProofs"]

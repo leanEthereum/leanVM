@@ -50,7 +50,7 @@ proof the verifier accepts, the deferring verifier accepts with exactly one clai
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), which the guest's completeness uses. The two-oracle
 random-oracle model the proofs pass through (`Snark/FiatShamir/Rom/Statement.lean`:
 `LeanVM.knowledgeSoundnessRomAS`, `LeanVM.completenessRom_holds`) is a proof step: its theorems
-are not pinned here (`aggregation/tests/AggregationTests/Protocol/Typed.lean` checks
+are not pinned here (`guest/tests/GuestTests/Protocol/Typed.lean` checks
 `completenessRom_holds`'s footprint). The build fails if their axiom footprint ever grows beyond
 Lean's three standard axioms. -/
 

@@ -14,7 +14,7 @@ public import Isa.Statement.Execute
 `parseAdvice` reads the advice the Rust writes (`CompiledProgram::export_hints`,
 `crates/isa/src/export_hints.rs`): whitespace-separated tokens, `leanvm-advice 1`, `main_frame n`, `hints` and per pc its hints (a tag and
 its fields, a field element as two hexadecimal limbs), `streams` and per stream its entries. The guest's
-own (`Aggregation/Guest/Data/Advice.lean`) has no stream. Nothing is proved about it: the executor trusts no
+own (`Guest/Data/Advice.lean`) has no stream. Nothing is proved about it: the executor trusts no
 advice.
 -/
 

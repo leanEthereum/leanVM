@@ -150,7 +150,7 @@ specification's moves, `corr_honestScript`, `Snark/Prover/Assemble.lean`, and th
 honest script follows the verifier program to acceptance), and `prove` is that script compiled
 (`proveRunsExecutableScript_holds`). With the oracle calls, `proveWithHash` is the specification's
 honest prover at the execution's witness (`prove_eq_honestComp`), which the guest's
-`GuestChildComplete` reads (`aggregation/Aggregation/Prover/EndChild.lean`).
+`GuestChildComplete` reads (`guest/Guest/Prover/EndChild.lean`).
 -/
 
 namespace LeanVM.Prover

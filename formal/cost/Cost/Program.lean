@@ -10,7 +10,7 @@ public import Mathlib.Order.Basic
 
 A program is an entry at `0` and the bodies its spec needs (`MachineProgram.ofList`; the compiler
 allocates indices from `1`): the knowledge extractor's (`Snark/Cost/AS/Program.lean`) and the guest
-decoder's (`Aggregation/Cost/DecoderProgram.lean`).
+decoder's (`Guest/Cost/DecoderProgram.lean`).
 
 * `includes_ofList`: a program built by `MachineProgram.ofList` holds its bodies if their indices are
   distinct; `nodup_of_increasing`: they are if they increase (a linear check, by evaluation);

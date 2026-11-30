@@ -38,7 +38,7 @@ more, a truncated subtraction or a division by `0`), the carry-less product x86-
 ARMv8's PMULL; on more limbs, a constant number per limb or pair of limbs.
 
 Values are encoded by `Cost/Statement/Encoding.lean`; the knowledge extractor a program computes
-is `Snark/Statement/CostMachine.lean`'s, the guest decoder `Aggregation/Statement/LeanVmGuest.lean`'s.
+is `Snark/Statement/CostMachine.lean`'s, the guest decoder `Guest/Statement/LeanVmGuest.lean`'s.
 `statement.tex` says what their size bounds and budgets exclude.
 -/
 

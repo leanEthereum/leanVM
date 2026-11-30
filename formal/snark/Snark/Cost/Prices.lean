@@ -10,7 +10,7 @@ The closed-form prices `snark` proves of the compiled extractor's parts (`Cost/B
 `leanVmKnowledgeExtractorBudget` (`Snark/Statement/CostMachine.lean`) is a short upper bound on
 them, above the agreement-set extractor's price wherever it extracts, at the stack size the proof
 announces (`asPrice_within`, `Cost/AS/End.lean`). The guest decoder's price is
-`Aggregation/Cost/Prices.lean`'s; the limbs of a natural below a power of two (`limbsBelowTwoPow`)
+`Guest/Cost/Prices.lean`'s; the limbs of a natural below a power of two (`limbsBelowTwoPow`)
 are `Cost/Rules.lean`'s.
 -/
 

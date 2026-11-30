@@ -133,8 +133,8 @@ def rules : List (Name × Name) := [
   (``BitVec.toNat, ``Rule.bvToNat),
   (``BitVec.toFin, ``Rule.bvToFin),
   (``BitVec.ofNat, ``Rule.bvOfNat),
-  -- the guest decoder's tables (`aggregation`'s `Aggregation/Cost/Decoder/GuestTables.lean`), as
-  -- literals: names only, unresolved here, so `cost` imports nothing of `aggregation`
+  -- the guest decoder's tables (`guest`'s `Guest/Cost/Decoder/GuestTables.lean`), as
+  -- literals: names only, unresolved here, so `cost` imports nothing of `guest`
   (`LeanVM.Cost.Decoder.guestEntries, ``Rule.literalNats),
   (`LeanVM.Cost.Decoder.guestArgCounts, ``Rule.literalNats),
   (`LeanVM.Cost.Decoder.guestRetCounts, ``Rule.literalNats),

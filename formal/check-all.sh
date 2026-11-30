@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Builds and checks the ten Lean projects (`fast_fields`, `common`, `cost`, `pcs`, `isa`, `snark`,
-# `lean_xmss`, `lean_sphincs`, `lean_da`, `aggregation`), each with its statement libraries, as
-# .github/workflows/lean.yml does, each in its own directory with its own manifest, then aggregation
+# `lean_xmss`, `lean_sphincs`, `lean_da`, `guest`), each with its statement libraries, as
+# .github/workflows/lean.yml does, each in its own directory with its own manifest, then guest
 # against this repository's Rust (`leanvm`). The files derived from the guest are not committed: the
-# first build that reads them writes them (`regen-guest.sh`), so `statement`, `aggregation`, `leanvm`
+# first build that reads them writes them (`regen-guest.sh`), so `statement`, `guest`, `leanvm`
 # and `lean` need cargo. `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [cost] [pcs] [isa] [snark] [lean_xmss] [lean_sphincs] [lean_da] [aggregation] [leanvm]
+#   ./check-all.sh [lean] [vectors] [statement] [common] [cost] [pcs] [isa] [snark] [lean_xmss] [lean_sphincs] [lean_da] [guest] [leanvm]
 #   (default: all; `lean` is every Lean project, built together first, `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
@@ -107,10 +107,10 @@ regen() {
   once regen || return 0
   once export || true
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
-  cache_get aggregation
-  step "aggregation: every file derived from the guest (regen-guest.sh)"
+  cache_get guest
+  step "guest: every file derived from the guest (regen-guest.sh)"
   # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
-  aggregation/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
+  guest/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
   local pid=$!
   until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
   if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
@@ -118,16 +118,16 @@ regen() {
     : > "$log/early.out"
     marked early early >> "$log/early.out" 2>&1 &
   fi
-  wait "$pid" || fail "aggregation: the files derived from the guest (regen-guest.sh)"
-  rescan aggregation
+  wait "$pid" || fail "guest: the files derived from the guest (regen-guest.sh)"
+  rescan guest
 }
 export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-export)"
-  cargo build --release --manifest-path aggregation/scripts/guest-export/Cargo.toml
-  capped aggregation/scripts/target/release/guest-export aggregation
-  rescan aggregation
+  cargo build --release --manifest-path guest/scripts/guest-export/Cargo.toml
+  capped guest/scripts/target/release/guest-export guest
+  rescan guest
 }
 rescan() {
   local p
@@ -138,13 +138,13 @@ rescan() {
 }
 
 # The early build: the modules and executables of `early_of`'s targets that import none of the files the
-# regeneration writes after the export (`tools/early.py`), from aggregation, below the regeneration's
+# regeneration writes after the export (`tools/early.py`), from guest, below the regeneration's
 # priority. With them, the executables the checks run (`exes`), if they are early.
 early_of=()
 early() {
   local targets
   targets=$(python3 -I tools/early.py "${early_of[@]}")
-  [ -z "$targets" ] || nice -n 10 python3 -I lake-build.py aggregation $targets
+  [ -z "$targets" ] || nice -n 10 python3 -I lake-build.py guest $targets
   if ! printf '%s\n' "${RUNS[@]}" | grep -vxFf <(printf '%s\n' $targets) > /dev/null; then
     touch "$log/exes.ok"
   fi
@@ -170,22 +170,22 @@ build() {
   fi
 }
 
-# Check the listed declarations in the workspace that built them: aggregation's after `together`, and for
-# the projects aggregation's build of leanVM's libraries built (`leanvm_built`) once it has.
+# Check the listed declarations in the workspace that built them: guest's after `together`, and for
+# the projects guest's build of leanVM's libraries built (`leanvm_built`) once it has.
 axioms_in="" leanvm_built=" "
 axioms() { bg "$1: axiom footprint" axioms_of "$@"; }
 axioms_of() {
   local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh" at; shift 2
   at=${axioms_in:-$dir}
-  case $leanvm_built in *" $dir "*) at=aggregation ;; esac
+  case $leanvm_built in *" $dir "*) at=guest ;; esac
   (cd "$at" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
 # The statements: every project's `Statement/`, definitions and end statements only, importing Mathlib,
 # VCVio, CompPoly, `fast_fields` and statements, and `import all` only of the guest's generated data
-# (`Aggregation.Statement.Data`). Its generated guest data is heavy, so its modules are admitted by memory.
-STATEMENT_DIRS=(common/Common/Statement cost/Cost/Statement pcs/Pcs/Statement isa/Isa/Statement snark/Snark/Statement lean_xmss/LeanXmss/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement aggregation/Aggregation/Statement)
-STATEMENT_LIBS=(AggregationStatement @snark/SnarkStatement @isa/IsaStatement @pcs/PcsStatement @cost/CostStatement
+# (`Guest.Statement.Data`). Its generated guest data is heavy, so its modules are admitted by memory.
+STATEMENT_DIRS=(common/Common/Statement cost/Cost/Statement pcs/Pcs/Statement isa/Isa/Statement snark/Snark/Statement lean_xmss/LeanXmss/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement guest/Guest/Statement)
+STATEMENT_LIBS=(GuestStatement @snark/SnarkStatement @isa/IsaStatement @pcs/PcsStatement @cost/CostStatement
   @common/CommonStatement @lean-xmss-security/LeanXmssStatement @lean-sphincs-security/SphincsStatement
   @lean-da-security/DaStatement)
 lakefiles() {
@@ -201,18 +201,18 @@ statement() {
   lakefiles
   step "statements: import only Mathlib, VCVio, CompPoly, fast_fields and statements"
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake "${STATEMENT_DIRS[@]}" \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Cost|Pcs|Isa|Snark|Aggregation|Sphincs|LeanDa|LeanXmss)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)'; then
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Cost|Pcs|Isa|Snark|Guest|Sphincs|LeanDa|LeanXmss)\.Statement\.|all[[:space:]]+Guest\.Statement\.Data\.)'; then
     fail "a statement imports more than Mathlib, VCVio, CompPoly, fast_fields and statements, or \`import all\` beyond Statement.Data"
   fi
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
       | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'; then
     fail "fast_fields imports more than Mathlib, CompPoly and itself"
   fi
-  cache_get aggregation
+  cache_get guest
   export_guest
   if once "build:statement"; then
     step "statements: build, their modules admitted by memory"
-    python3 -I lake-build.py aggregation "${STATEMENT_LIBS[@]}"
+    python3 -I lake-build.py guest "${STATEMENT_LIBS[@]}"
   fi
 }
 
@@ -227,15 +227,15 @@ common() {
 }
 
 # The cost machine and its compiler: no end theorem of its own (its theorems are pinned where they are used,
-# `snark/Snark.lean`, `aggregation/Aggregation.lean`).
+# `snark/Snark.lean`, `guest/Guest.lean`).
 cost() {
   no_escapes cost
   cache_get cost
   build cost 'Cost'
 }
 
-# The polynomial commitment scheme: its end theorems (`Pcs.lean`). Built by aggregation's build of leanVM's
-# libraries instead when that ran first (`aggregation pcs`, as CI runs it).
+# The polynomial commitment scheme: its end theorems (`Pcs.lean`). Built by guest's build of leanVM's
+# libraries instead when that ran first (`guest pcs`, as CI runs it).
 pcs() {
   no_escapes pcs
   cache_get pcs
@@ -250,8 +250,8 @@ isa() {
   build isa 'Isa'
 }
 
-# The proof system: its end theorems and the wire encoding's (`Snark.lean`). Built by aggregation's build of
-# leanVM's libraries instead when that ran first (`aggregation snark`, as CI runs it).
+# The proof system: its end theorems and the wire encoding's (`Snark.lean`). Built by guest's build of
+# leanVM's libraries instead when that ran first (`guest snark`, as CI runs it).
 snark() {
   no_escapes snark
   cache_get snark
@@ -287,16 +287,16 @@ lean_da() {
     LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells
 }
 
-# Every executable, in one build from aggregation (snark's by `@snark/`); those the checks run without the build's
-# other outputs (`exes`). Snark's are written to `snark/.lake/build/bin`, aggregation's to `aggregation/.lake/build/bin`.
+# Every executable, in one build from guest (snark's by `@snark/`); those the checks run without the build's
+# other outputs (`exes`). Snark's are written to `snark/.lake/build/bin`, guest's to `guest/.lake/build/bin`.
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff @snark/leanvm-verify @snark/wire-diff
   @snark/leanvm-prove @snark/leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff @snark/leanvm-verify @snark/wire-diff @snark/leanvm-prove @snark/leanvm-execute guest-run)
 
-# Every project's targets and the executables in one build from aggregation, whose workspace holds the other nine,
-# so that their modules build beside aggregation's instead of one project after another. The projects' own builds
+# Every project's targets and the executables in one build from guest, whose workspace holds the other nine,
+# so that their modules build beside guest's instead of one project after another. The projects' own builds
 # below are then skipped.
-TOGETHER=(AggregationProofs AggregationTests "${EXES[@]}" "${STATEMENT_LIBS[@]}"
+TOGETHER=(GuestProofs GuestTests "${EXES[@]}" "${STATEMENT_LIBS[@]}"
   @snark/SnarkProofs @snark/SnarkTests @isa/IsaProofs @isa/IsaTests @pcs/PcsProofs @pcs/PcsTests @cost/CostProofs
   @cost/CostTests @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
@@ -304,79 +304,79 @@ TOGETHER=(AggregationProofs AggregationTests "${EXES[@]}" "${STATEMENT_LIBS[@]}"
 together() {
   local p
   lakefiles
-  for p in fast_fields common cost pcs isa snark lean_xmss lean_sphincs lean_da aggregation; do
+  for p in fast_fields common cost pcs isa snark lean_xmss lean_sphincs lean_da guest; do
     no_escapes "$p"
   done
-  # Mathlib's cache in aggregation's workspace alone: the other projects build in it, from its packages, and their
+  # Mathlib's cache in guest's workspace alone: the other projects build in it, from its packages, and their
   # axioms are asked there, so their own packages are never read.
   for p in common cost pcs isa snark lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
-  cache_get aggregation
+  cache_get guest
   # the checks that need no build but their executables, during the regeneration
-  if wants aggregation; then aggregation_runs; fi
+  if wants guest; then guest_runs; fi
   if wants leanvm; then vectors; fi
   regen
   early_wait
   step "every project: one build, its modules admitted by memory"
-  python3 -I lake-build.py aggregation "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
+  python3 -I lake-build.py guest "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
   if grep -E "^warning: (Common|Cost|Pcs|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
-  for p in statement common cost pcs isa snark lean_xmss lean_sphincs lean_da aggregation; do once "build:$p"; done
-  axioms_in=aggregation
+  for p in statement common cost pcs isa snark lean_xmss lean_sphincs lean_da guest; do once "build:$p"; done
+  axioms_in=guest
 }
 
 executables() {
   once executables || return 0
   step "the executables"
-  python3 -I lake-build.py aggregation "${EXES[@]}"
+  python3 -I lake-build.py guest "${EXES[@]}"
   touch "$log/exes.ok"
 }
 
-# leanVM's libraries, from aggregation's workspace: the guest's, the proof system's, the machine's, the commitment
+# leanVM's libraries, from guest's workspace: the guest's, the proof system's, the machine's, the commitment
 # scheme's and the cost machine's, tests included.
-LEANVM=(AggregationStatement AggregationProofs AggregationTests @snark/SnarkStatement @snark/SnarkProofs @snark/SnarkTests
+LEANVM=(GuestStatement GuestProofs GuestTests @snark/SnarkStatement @snark/SnarkProofs @snark/SnarkTests
   @isa/IsaStatement @isa/IsaProofs @isa/IsaTests @pcs/PcsStatement @pcs/PcsProofs @pcs/PcsTests @cost/CostStatement
   @cost/CostProofs @cost/CostTests)
-aggregation() {
+guest() {
   local p
-  no_escapes aggregation
-  cache_get aggregation
+  no_escapes guest
+  cache_get guest
   # the checks that need no build but their executables, during the regeneration
-  aggregation_runs
+  guest_runs
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  # Fails on any warning and on an axiom footprint beyond Lean's three (`Aggregation.lean`, `Snark.lean`,
+  # Fails on any warning and on an axiom footprint beyond Lean's three (`Guest.lean`, `Snark.lean`,
   # `Pcs.lean`, `Isa.lean`). The projects it builds are not built again, and their axioms are asked in its
   # workspace (`leanvm_built`).
-  if once "build:aggregation"; then
-    step "aggregation: build leanVM's libraries, their modules admitted by memory"
-    python3 -I lake-build.py aggregation "${LEANVM[@]}"
+  if once "build:guest"; then
+    step "guest: build leanVM's libraries, their modules admitted by memory"
+    python3 -I lake-build.py guest "${LEANVM[@]}"
     for p in cost pcs isa snark; do
       once "build:$p" || true
       once "cache:$p" || true
       leanvm_built+="$p "
     done
   fi
-  axioms aggregation Aggregation Aggregation.theorems_hold Aggregation.corollaries_hold
+  axioms guest Guest Guest.theorems_hold Guest.corollaries_hold
   executables
-  # `CHECK_ALL_BUILT`: a file touched once aggregation's build is complete, for CI's cache, which keeps it whatever
+  # `CHECK_ALL_BUILT`: a file touched once guest's build is complete, for CI's cache, which keeps it whatever
   # the checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
-  bg "aggregation: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
-  bg "aggregation: the completeness checks reject their certificates' mutants (cplc-mut)" \
-    in_aggregation python3 -I scripts/cplc-mut/run.py --set fixed --no-build
+  bg "guest: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
+  bg "guest: the completeness checks reject their certificates' mutants (cplc-mut)" \
+    in_guest python3 -I scripts/cplc-mut/run.py --set fixed --no-build
   # The tests' runs too slow for the interpreter (`tests/SnarkTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
-  bg "aggregation: the tests' runs (test-runs)" in_aggregation lake env .lake/build/bin/test-runs
+  bg "guest: the tests' runs (test-runs)" in_guest lake env .lake/build/bin/test-runs
 }
-in_aggregation() { (cd aggregation && capped "$@"); }
+in_guest() { (cd guest && capped "$@"); }
 in_snark() { (cd snark && capped "$@"); }
-# aggregation's checks that read no build but their executable, once it is built (`exes`)
-aggregation_runs() {
-  once aggregation_runs || return 0
-  bg "aggregation: the Rust vectors' costly checks (node-vectors)" after exes in_aggregation .lake/build/bin/node-vectors
+# guest's checks that read no build but their executable, once it is built (`exes`)
+guest_runs() {
+  once guest_runs || return 0
+  bg "guest: the Rust vectors' costly checks (node-vectors)" after exes in_guest .lake/build/bin/node-vectors
 }
 # A private import stops a rebuild, as `tools/deps.py` assumes (`notes/per-function-cone.md`).
 
@@ -394,14 +394,14 @@ vectors() {
   once vectors || return 0
   command -v cargo > /dev/null || fail "leanvm: needs cargo; name the other projects to skip it"
   bg "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)" \
-    marked fixtures aggregation/scripts/export-verifier-fixtures-rust.sh snark/tests/fixtures/verifier
+    marked fixtures guest/scripts/export-verifier-fixtures-rust.sh snark/tests/fixtures/verifier
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
   # lean_sphincs' `lake exe signature-kat`)
   bg "leanvm: EthLib's vectors on the statement's verifiers, compiled (scheme-vectors)" \
-    after exes in_aggregation .lake/build/bin/scheme-vectors
+    after exes in_guest .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   # Every fixture's wire proof (`proof.wire`, `Proof::to_bytes`) and the Rust test's vector, and their
   # mutations: the same verdicts and decoded proofs, and the round trip through `Proof.toBytes`.
@@ -413,34 +413,34 @@ guest_diff() {
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd aggregation && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+  (cd guest && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
-  in_aggregation .lake/build/bin/guest-diff "$gd"/diff/*.txt
+  in_guest .lake/build/bin/guest-diff "$gd"/diff/*.txt
   in_snark .lake/build/bin/leanvm-execute "$gd"/exec/*/
-  in_aggregation .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
+  in_guest .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
   rm -rf "$gd"
 }
 fuzz_verifier() {
-  cargo build --release --manifest-path aggregation/scripts/rust-verifier-cli/Cargo.toml
+  cargo build --release --manifest-path guest/scripts/rust-verifier-cli/Cargo.toml
   await fixtures
   await exes
-  (cd aggregation && python3 -I scripts/fuzz-verifier.py ../snark/tests/fixtures/verifier --jobs "$par")
+  (cd guest && python3 -I scripts/fuzz-verifier.py ../snark/tests/fixtures/verifier --jobs "$par")
 }
 wire_diff() {
-  cargo build --release --manifest-path aggregation/scripts/wire-diff/Cargo.toml
+  cargo build --release --manifest-path guest/scripts/wire-diff/Cargo.toml
   await fixtures
   await exes
-  (cd aggregation && python3 -I scripts/wire-diff.py ../snark/tests/fixtures/verifier --jobs "$par")
+  (cd guest && python3 -I scripts/wire-diff.py ../snark/tests/fixtures/verifier --jobs "$par")
 }
 prover_diff() {
   local pd
   pd=$(mktemp -d)
-  aggregation/scripts/export-prover-traces-rust.sh "$pd" > /dev/null
+  guest/scripts/export-prover-traces-rust.sh "$pd" > /dev/null
   await exes
   in_snark .lake/build/bin/leanvm-execute "$pd"/*/
   await fixtures
-  (cd aggregation && python3 -I scripts/prover-diff.py "$pd" --mutations 40 --jobs "$par" --identical \
+  (cd guest && python3 -I scripts/prover-diff.py "$pd" --mutations 40 --jobs "$par" --identical \
     --expected ../snark/tests/fixtures/verifier)
   rm -rf "$pd"
 }
@@ -449,23 +449,23 @@ prover_diff() {
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common cost pcs isa snark lean_xmss lean_sphincs lean_da aggregation) ;;
+    lean) projects+=(together statement common cost pcs isa snark lean_xmss lean_sphincs lean_da guest) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common cost pcs isa snark lean_xmss lean_sphincs lean_da aggregation leanvm)
-# what the early build takes the early part of: the aggregation builds and executables to come
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common cost pcs isa snark lean_xmss lean_sphincs lean_da guest leanvm)
+# what the early build takes the early part of: the guest builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
     together) early_of+=("${TOGETHER[@]}") ;;
-    aggregation) early_of+=("${LEANVM[@]}" "${EXES[@]}") ;;
+    guest) early_of+=("${LEANVM[@]}" "${EXES[@]}") ;;
     leanvm) early_of+=("${EXES[@]}") ;;
   esac
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | cost | pcs | isa | snark | lean_xmss | lean_sphincs | lean_da | aggregation | leanvm) "$p" ;;
+    together | statement | common | cost | pcs | isa | snark | lean_xmss | lean_sphincs | lean_da | guest | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done
