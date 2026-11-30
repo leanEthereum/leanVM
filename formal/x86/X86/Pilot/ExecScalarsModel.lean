@@ -511,8 +511,11 @@ def loopW (C : Ctx) : Nat → StW S.G → Except (Nat × FaultW) (StW S.G)
       | 0 => .error (s.pc, .stepLimit)
       | n + 1 => do loopW C n (← iter S C s)
 
-/-- The state the loop starts from: the public input in cells 0 and 1, `GPow::new(max(B + 2, main_frame))`. -/
-def initW (C : Ctx) (pi : W2 × W2) : Except (Nat × FaultW) (StW S.G) := do
+/-- The state the loop starts from: the public input in cells 0 and 1, `GPow::new(max(B + 2, main_frame))`. A main
+frame of `MAX_CELLS` cells or more is `OutOfMemory` at `pc` 0; an empty program panics (the hints table's index at the
+first step). -/
+def initW (C : Ctx) (pi : W2 × W2) : Except (Nat × FaultW) (StW S.G) :=
+  if maxCells ≤ C.mainFrame then .error (0, .outOfMemory) else if C.nops = 0 then .error (0, .panic) else do
   let m := MemW.empty.ensure (max C.mainFrame 2 - 1)
   let m ← (m.putS 0 pi.1).mapError (0, ·)
   let m ← (m.putS 1 pi.2).mapError (0, ·)

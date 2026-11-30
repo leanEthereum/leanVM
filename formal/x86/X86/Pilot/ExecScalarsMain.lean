@@ -6,16 +6,16 @@ public import X86.Pilot.ExecScalarsHead
 public import X86.Pilot.ExecScalarsFetchOk
 public import X86.Pilot.ExecScalarsImg
 public import X86.Pilot.ExecScalarsFinOk
+public import X86.Pilot.ExecScalarsRestOk
 
 /-!
 # `cpu::execute::execute_scalars` in the program
 
 The contract (`ExecScalarsLoop.Post`) at the function's address, from its steps: the head, the fetch, the six arms
 and the row with their callees discharged (`ExecScalarsProgram`), the read-only tables from the image
-(`ExecScalarsImg.jtOk_img`), the end's maximum and copy (`maxOk`, `copyOk`). Left as hypotheses: the entry
-(`SetupOk`), the hints' step (`HintOk`), the end's frees, drop and return (`RestOk`), the `GPow`'s callees in the
-model's terms (`GrowSpec`, `GrowSkip`, `LogSpec`, `NoteSpec`) and the model's laws (the `Sem`'s and `GRep`'s
-instantiation).
+(`ExecScalarsImg.jtOk_img`), the end (`maxOk`, `copyOk`, `ExecScalarsRest.restOk`). Left as hypotheses: the entry
+(`SetupOk`), the hints' step (`HintOk`), the `GPow`'s callees in the model's terms (`GrowSpec`, `GrowSkip`,
+`LogSpec`, `NoteSpec`) and the model's laws (the `Sem`'s and `GRep`'s instantiation, `GDropLaw` for the drop).
 -/
 
 namespace X86.Pilot.ExecScalarsMain
@@ -34,7 +34,7 @@ theorem execScalarsP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hl
     (hs : SetupOk (GR := GR) X86.Code.F.Execute_execute_scalars.offset BP)
     (hi : HintOk GR X86.Code.F.Execute_execute_scalars.offset)
     (hout : ∀ m, BP m → ExecScalarsFinCopy.OutOk m)
-    (hrest : ExecScalarsFinOk.RestOk GR X86.Code.F.Execute_execute_scalars.offset BP)
+    (hdl : ExecScalarsRest.GDropLaw GR)
     (hgrow : ExecScalarsGSpec.GrowSpec GR) (hskip : ExecScalarsGSpec.GrowSkip GR)
     (hlog : ExecScalarsJumpDefs.LogSpec GR) (hnote : ExecScalarsDerefM.NoteSpec GR)
     (hll : ExecScalarsJumpDefs.LogLaw S) (hgl : ExecScalarsDerefA.GPowLaw S) (hml : ExecScalarsDerefA.MulKLaw S)
@@ -49,7 +49,7 @@ theorem execScalarsP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hl
       derefOkP GR h hlibc hlog hll hgl hml hnote hnl hpl, jumpOkP GR h hlibc hlog hll, keccakOkP GR h hlibc⟩
     (rowOkP GR h hlibc)
     (ExecScalarsFinOk.finOk GR (ExecScalarsFinMax.maxOk GR hp)
-      (ExecScalarsFinCopy.copyOk GR hp (X86.Pilot.memcpy h)) hout hrest)
+      (ExecScalarsFinCopy.copyOk GR hp (X86.Pilot.memcpy h)) hout (ExecScalarsRest.restOk h hlibc hdl))
 
 end
 

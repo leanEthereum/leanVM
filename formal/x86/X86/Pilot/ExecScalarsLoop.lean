@@ -218,6 +218,11 @@ def FinOk (k : Nat) (BP : MachineData → Prop) : Prop :=
 
 omit [AllocModel] [XHost] in
 theorem initW_steps {C : Ctx} {pi : W2 × W2} {s0 : StW S.G} (h : initW S C pi = .ok s0) : s0.steps = 0 := by
+  unfold initW at h
+  split at h
+  · cases h
+  split at h
+  · cases h
   obtain ⟨m1, -, h1⟩ := bind_ok h
   obtain ⟨m2, -, h2⟩ := bind_ok h1
   cases h2

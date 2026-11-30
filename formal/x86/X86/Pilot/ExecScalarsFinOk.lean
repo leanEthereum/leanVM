@@ -21,14 +21,14 @@ variable [AllocModel] [XHost] {S : Sem} (GR : GRep S)
 
 /-- **The rest of the end**: from the copy done (1111) to the return, the `Execution` the model's final state. -/
 def RestOk (k : Nat) (BP : MachineData → Prop) : Prop :=
-  ∀ m, BP m → ∀ sF st0 st, runW S (ctx m) (piOf m) = .ok sF → CpAt GR k m sF st0 st →
+  ∀ m, BP m → ∀ sF st0 st, runW S (ctx m) (piOf m) = .ok sF → OutOk m → CpAt GR k m sF st0 st →
     Eventually stepX (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post S m st'.data) st
 
 /-- **The end** from its pieces. -/
 theorem finOk {k : Nat} {BP : MachineData → Prop} (hmax : MaxOk GR k) (hcopy : CopyOk GR k)
     (hout : ∀ m, BP m → OutOk m) (hrest : RestOk GR k BP) : FinOk (GR := GR) k BP :=
   fun m hbp sF st hrun hD => Eventually.bind (hmax m sF st hD) fun st1 h1 =>
-    Eventually.bind (hcopy m sF st1 (hout m hbp) h1) fun _ h2 => hrest m hbp sF st1 _ hrun h2
+    Eventually.bind (hcopy m sF st1 (hout m hbp) h1) fun _ h2 => hrest m hbp sF st1 _ hrun (hout m hbp) h2
 
 end
 
