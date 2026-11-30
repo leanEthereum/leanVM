@@ -71,6 +71,24 @@ structure Reg380 (m : MachineData) (c : Nat) (d : MachineData) : Prop where
   r13 : reg d .r13 = BitVec.ofNat 64 (1048 * patL m c)
   rax : reg d .rax = at' (word d.dmem (at' (B m) 336)) (1048 * patL m c)
 
+/-- **Claim `c`'s state `s0` at cut 353 and what the steps since keep**: `Fix353` and the terms at `s0`; written only
+the stack, the registry and bytes not data memory at `s0` (`pi`'s block among them); data memory and its registry
+entries kept; the frame words but 688 to 712 and 1264 to 2288, and the terms' header and the powers' kept. -/
+structure Prev353 (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (s0 st : MachineState) :
+    Prop where
+  f : Fix353 C K m lam phi c s0
+  terms : TermsAt s0.data.dmem (at' (B m) 304) (tAt m c 0)
+  fr : SameOutside s0.data.dmem st.data.dmem fun q =>
+    ((rspOf m).toNat - (stack + 5464 + K) ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 8) ∨ InRange base size q ∨
+      s0.data.dmem.get? q = none
+  kp : Kept s0.data.dmem st.data.dmem
+  lv : ∀ q, (s0.data.dmem.get? q).isSome → live st.data.dmem q = live s0.data.dmem q
+  kw : ∀ o, o + 8 ≤ 5424 → (o + 8 ≤ 688 ∨ 712 ≤ o) → (o + 8 ≤ 1264 ∨ 2288 ≤ o) →
+    word st.data.dmem (at' (B m) o) = word s0.data.dmem (at' (B m) o)
+  kb : ∀ q, InRange (at' (B m) 304) 80 q ∨ InRange (at' (B m) 1128) 24 q → st.data.dmem.get? q = s0.data.dmem.get? q
+  blk : ∀ q, InRange (ptrAt st.data.dmem (at' (B m) 688)) (capAt st.data.dmem (at' (B m) 688) * 16) q →
+    s0.data.dmem.get? q = none
+
 /-- **Cut 362**, back from `eq_part`: RBX `c`, RBP its slot, R12 the patterns' pointer; `pi` at frame 688 in an owned
 block of 64 elements; the terms with the first `c` claims' patterns. -/
 structure At362 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (st : MachineState) :
@@ -84,6 +102,7 @@ structure At362 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   gLen : lenAt st.data.dmem (at' (B m) 688) = 64
   gam : vecE st.data.dmem (at' (B m) 688) = piOf m c
   gO : OwnV m st.data.dmem (at' (B m) 688) 16
+  prev : ∃ s0, Prev353 C K m lam phi c s0 st
 
 /-- **Cut 369**, back from `memcpy`: as 362, R15 `pi`'s block, `pi` also at frame 1264. -/
 structure At369 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (st : MachineState) :
@@ -97,6 +116,7 @@ structure At369 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   r15 : reg st.data .r15 = ptrAt st.data.dmem (at' (B m) 688)
   gO : OwnV m st.data.dmem (at' (B m) 688) 16
   pi : esAt st.data.dmem (at' (B m) 1264) 64 = piOf m c
+  prev : ∃ s0, Prev353 C K m lam phi c s0 st
 
 /-- **Cut 373**, `pi`'s block freed: `pi` at frame 1264. -/
 structure At373 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (st : MachineState) :

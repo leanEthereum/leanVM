@@ -189,7 +189,7 @@ theorem h362 {C : Callees} {K k : Nat} (hp : Placed code k)
   have e296 := kZ 296 (by decide) (by decide)
   have e336 := kZ 336 (by decide) (by decide)
   have e696 := kZ 696 (by decide) (by decide)
-  refine ⟨hpc2, f2, t2, ?_, ?_, ?_, ?_, gO2, hpi⟩
+  refine ⟨hpc2, f2, t2, ?_, ?_, ?_, ?_, gO2, hpi, ?_⟩
   · exact (hcs2 .rbx rfl).trans ((reg_all hm1 kp (q := .rbx) (by simp)).trans a.rbx)
   · refine (hcs2 .rbp rfl).trans ((reg_all hm1 kp (q := .rbp) (by simp)).trans (a.rbp.trans ?_))
     unfold slotP; rw [e296]
@@ -202,6 +202,21 @@ theorem h362 {C : Callees} {K k : Nat} (hp : Placed code k)
     unfold ptrAt
     rw [atAdd]
     exact e696.symm
+  · obtain ⟨s0, p⟩ := a.prev
+    refine ⟨s0, p.f, p.terms, (p.fr.trans hfS).mono fun q h => ?_, p.kp.trans hk12,
+      fun q hq => (hl2 q).trans (p.lv q hq), fun o h1 h2 h3 => (kZ o h1 h3).trans (p.kw o h1 h2 h3),
+      fun q h => ?_, fun q hq => p.blk q ?_⟩
+    · rcases h with h | h
+      · exact h
+      · exact .inl h
+    · rcases h with h | h
+      · exact (kR 304 80 (by decide) q h).trans (p.kb q (.inl h))
+      · exact (kR 1128 24 (by decide) q h).trans (p.kb q (.inr h))
+    · have ep : ptrAt st2.data.dmem (at' (B m) 688) = ptrAt st.data.dmem (at' (B m) 688) := by
+        unfold ptrAt; rw [atAdd]; exact e696
+      have ec : capAt st2.data.dmem (at' (B m) 688) = capAt st.data.dmem (at' (B m) 688) := by
+        unfold capAt; rw [kZ 688 (by decide) (by decide)]
+      rwa [ep, ec] at hq
 
 end
 

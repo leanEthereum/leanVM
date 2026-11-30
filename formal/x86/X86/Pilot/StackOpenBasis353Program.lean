@@ -2,6 +2,9 @@ module
 
 public import X86.Pilot.StackOpenBasis362
 public import X86.Pilot.StackOpenBasis385
+public import X86.Pilot.StackOpenBasis369
+public import X86.Pilot.StackOpenBasis460
+public import X86.Pilot.BasisEqRgProgram
 public import X86.Pilot.Program
 public import X86.Code.F.Stack_open_open
 
@@ -41,6 +44,25 @@ theorem stackOpenSearch [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {C 
       (∃ j, StackOpenBasis.At400 C K X86.Code.F.Stack_open_open.offset m lam phi c j st') ∨
       StackOpenBasis.At415 C K X86.Code.F.Stack_open_open.offset m lam phi c st') st :=
   StackOpenBasis.search (stackOpenH380 h) (stackOpenH385 h) hpre a
+
+/-- **Claim `c`'s `eq_part(point, offset, 0..6)`** (cut 353 to 362) in the program. -/
+theorem stackOpenH353 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : StackOpenModel.Callees} {K : Nat} (hK : 368 ≤ K) :
+    StackOpenBasis.H353 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenBasis.h353 (X86.Code.F.Stack_open_open.placed h) hK
+    (Spec.at_entry (X86.Code.F.Basis_eq_part.placed h) X86.Code.F.Basis_eq_part.entry_at (basisEqPartRg h hlibc))
+
+/-- **`free(gamma.ptr)`** (cut 369 to 373) in the program. -/
+theorem stackOpenH369 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : StackOpenModel.Callees} {K : Nat} : StackOpenBasis.H369 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenBasis.h369 (X86.Code.F.Stack_open_open.placed h) hlibc.free
+
+/-- **The next claim, or `A`'s `from_elem` and the rows' loop's frame words** (cut 442 to 353 or 479) in the
+program. -/
+theorem stackOpenH442 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : StackOpenModel.Callees} {K : Nat} (hK : 368 ≤ K) :
+    StackOpenBasis.H442 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenBasis.h442 (X86.Code.F.Stack_open_open.placed h) hK (fromElemF128Rg h hlibc)
 
 end
 

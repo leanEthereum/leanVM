@@ -39,6 +39,29 @@ sym_walk w373 := run code jumps [353, 362, 369, 373, 380, 385, 400, 407, 415, 41
 sym_walk w380 := run code jumps [353, 362, 369, 373, 380, 385, 400, 407, 415, 419, 427, 438, 442, 479] 380 SF
 sym_walk w385 := run code jumps [353, 362, 369, 373, 380, 385, 400, 407, 415, 419, 427, 438, 442, 479] 385 S385
 
+theorem w353c_ok : (keeps w353c.S0 [.rbx, .rbp, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w353c.S0.reg .rdi == some (.ptr 0 720) && w353c.S0.reg .rsi == some (.load 2 8 8) &&
+    w353c.S0.reg .rdx == some (.load 2 16 8) && w353c.S0.reg .rcx == some (.load 2 24 8) &&
+    w353c.S0.reg .r8 == some (.lit 0) && w353c.S0.reg .r9 == some (.lit 6) &&
+    w353c.S0.reg .rsp == some (.ptr 0 24) && loadSym w353c.S0.mem 0 24 8 == .retAddr &&
+    writesWithin w353c.S0 [(0, 24, 32)]) = true := by
+  decide +kernel
+
+theorem w353o_ok : (keeps w353o.S0 [.rbx, .rbp, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w353o.S0.reg .rdi == some (.ptr 0 720) && w353o.S0.reg .rsi == some (.load 0 1096 8) &&
+    w353o.S0.reg .rdx == some (.load 0 1104 8) && w353o.S0.reg .rcx == some (.load 0 1112 8) &&
+    w353o.S0.reg .r8 == some (.lit 0) && w353o.S0.reg .r9 == some (.lit 6) &&
+    w353o.S0.reg .rsp == some (.ptr 0 24) && loadSym w353o.S0.mem 0 24 8 == .retAddr &&
+    writesWithin w353o.S0 [(0, 24, 32)]) = true := by
+  decide +kernel
+
+theorem w369_ok : (keeps w369.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
+      .r15] && w369.S0.reg .rsp == some (.ptr 0 32) && w369.S0.mem == [] &&
+    keeps w369.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] && w369.S1.reg .rdi == some (.reg .r15) &&
+    w369.S1.reg .rsp == some (.ptr 0 24) && loadSym w369.S1.mem 0 24 8 == .retAddr &&
+    writesWithin w369.S1 [(0, 24, 32)]) = true := by
+  decide +kernel
+
 theorem w373_ok : (keeps w373.S0 [.rbx, .rdx, .rsi, .r8, .r9, .r10, .r11, .r12, .r15] &&
     w373.S0.reg .rax == some (.bin .add .W64 (.reg .r12) (.bin .mul .W64 (.load 0 376 8) (.lit 1048))) &&
     w373.S0.reg .rcx == some (.reg .r12) && w373.S0.reg .rdi == some (.bin .add .W64 (.reg .rbx) (.lit 1)) &&
