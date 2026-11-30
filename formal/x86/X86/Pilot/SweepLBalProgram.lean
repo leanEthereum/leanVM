@@ -7,7 +7,8 @@ public import X86.Pilot.SampleVecProgram
 public import X86.Pilot.SweepGProgram
 public import X86.Pilot.SweepNProgram
 public import X86.Pilot.SweepRPProgram
-public import X86.Pilot.SweepRP2Program
+public import X86.Pilot.SweepNProgram
+public import X86.Pilot.GrindNStore
 public import X86.Pilot.SweepGF2Program
 public import X86.Pilot.SweepPSumProgram
 public import X86.Pilot.SweepEQProgram

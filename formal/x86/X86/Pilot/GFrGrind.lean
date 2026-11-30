@@ -11,7 +11,7 @@ public meta import X86.Sym
 `grind` calls `grind_from(self, bits, 0)`; `GFr.Pre` asks more than `GFPre`: a passing nonce below `2 ^ 64 - 1`
 (from `0`, as `grind` calls it), no registry entry at an address that is not data memory, `dispatch`'s stack, the
 round constants apart from the registry, `first_nonce`'s mask tables. `Pre'` adds them to `Pre` at `grind`'s entry;
-`gfPre'` carries them through the frame's writes to the call; `entry'` (a copy of `entry`) and `spec'` compose.
+`gfPre'` carries them through the frame's writes to the call; `entry'` and `spec'` compose.
 -/
 
 namespace X86.Pilot.GrindN

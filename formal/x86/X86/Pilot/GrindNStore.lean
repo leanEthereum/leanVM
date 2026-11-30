@@ -306,15 +306,6 @@ theorem store {K n k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre K
     exit_rsp (d := st.data) (R := [(B m, 40), (vOf m, 24), (sl st.data.dmem m, 16)]) (b := B m) (sz := 40) hm'
       (r := 0) rfl hsp (k := 40) (b40 m), stPost hpre hn hS hm'⟩, trivial⟩
 
-/-- **The contract** for `0 < bits < 64`: placed anywhere, with `grind_from`'s and `grow_one`'s contracts at their
-labels, `grind` finds the least passing nonce, leaves the state the grind leaves and pushes the nonce. -/
-theorem spec {K k : Nat} (hp : Placed code k) (hgf : Spec (Labels.label gfL) (GFPre K) (GFPost K))
-    (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16)) :
-    Spec (Host.addrOf k) (Pre K) (Post K) := by
-  intro m hpre
-  refine Eventually.bind (entry hp hgf hpre) fun st0 ⟨hpc0, n, hn, hH0⟩ => ?_
-  exact Eventually.bind (full hp hg hpre hpc0 hH0) fun st1 ⟨hpc1, hS⟩ => store hp hpre hn hpc1 hS
-
 end
 
 end X86.Pilot.GrindN

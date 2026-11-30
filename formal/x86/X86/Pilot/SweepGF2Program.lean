@@ -2,7 +2,8 @@ module
 
 public import X86.Pilot.SweepGFProgram
 public import X86.Pilot.SweepDisp4Program
-public import X86.Pilot.SweepRP2Program
+public import X86.Pilot.SweepNProgram
+public import X86.Pilot.GrindNStore
 public import X86.Pilot.FRxSpec
 public import X86.Pilot.GFrGrind
 
