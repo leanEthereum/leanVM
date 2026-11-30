@@ -1,6 +1,7 @@
 module
 
 public import X86.Spec.Kit
+public import X86.Spec.CallFrame
 public import X86.Code.F.Statement_statement_digest
 public meta import X86.Code.F.Statement_statement_digest
 public meta import X86.Sym
@@ -8,11 +9,11 @@ public meta import X86.Sym
 /-!
 # The walks of `statement::statement_digest`
 
-Drafted by `scripts/walkgen.py Statement_statement_digest`, the loop's walk split in two. Walk `wI` starts at directive
-`I`; the loop's head (64) is the cut. Region 0 is the stack: 288 bytes up to the return address's end, RSP at its
-offset in each walk (`Z`, 280 bytes below the entry's RSP; the body's RSP at 16). From the head: `wH` while the
-header's cursor (R14) is a stack address (region 0 then the 104 bytes below the header, region 2 the cell at R14),
-`wC` once it is zero; region 1 the cell at R12 (the cells' cursor).
+Drafted by `scripts/walkgen.py Statement_statement_digest --cuts 77,86,91`. Walk `wI` starts at directive `I`; the
+loop's head (64) is a cut, and so are the copy (77), the exit (86) and the final hash (91), so that each walk's calls
+return to one place. Region 0 is the stack: 288 bytes up to the return address's end, RSP at its offset in each walk
+(`Z`, 280 bytes below the entry's RSP; the body's RSP at 16). `w77`: region 0 the 104 bytes below the header (the
+header itself may be the pair read), region 1 the pair at R14.
 -/
 
 namespace X86.Pilot.SdWalks
@@ -49,12 +50,12 @@ def S46 : SState := (init [288] [(.r12, .ptr 0 72), (.r14, .ptr 0 104), (.rbx, .
 /-- Walk `w52` from directive 52, `movq (%r15), %rax`. -/
 def S52 : SState := (init [288] [(.r12, .ptr 0 72), (.r14, .ptr 0 104), (.r15, .ptr 0 72), (.rbx, .ptr 0 72), (.rsp,
     .ptr 0 16), (.rbp, .ptr 0 72)]).withAlign 0 4
-/-- Walk `wH` from the head, the header's cursor in R14 (its end in R13); regions 1 at `.reg .r12`, 2 at `.reg .r14`. -/
-def SH : SState := (((init [104, 16, 16] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48), (.r13, .ptr 0 232)]).withAlign 0
-    4).withAlias (.reg .r12) 1 0).withAlias (.reg .r14) 2 0
-/-- Walk `wC` from the head, the header done (R14 zero); region 1 at `.reg .r12`. -/
-def SC : SState := ((init [288, 16] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48), (.r14, .lit 0)]).withAlign 0 4).withAlias
-    (.reg .r12) 1 0
+/-- Walk `w64` from the head: registers only. -/
+def S64 : SState := (init [288] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
+/-- Walk `w77` from directive 77, the copy: region 0 the frame below the header, region 1 the pair at R14. -/
+def S77 : SState := ((init [104, 16] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4).withAlias (.reg .r14) 1 0
+/-- Walk `w86` from directive 86, `.LStatement_statement_digest_7:`. -/
+def S86 : SState := (init [288] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
 /-- Walk `w84` from directive 84, `movq %r15, %r14`. -/
 def S84 : SState := (init [288] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
 /-- Walk `w91` from directive 91, `.LStatement_statement_digest_9:`. -/
@@ -75,8 +76,9 @@ sym_walk w39 := run code jumps [64] 39 S39
 sym_walk w43 := run code jumps [64] 43 S43
 sym_walk w46 := run code jumps [64] 46 S46
 sym_walk w52 := run code jumps [64] 52 S52
-sym_walk wH := run code jumps [64] 64 SH
-sym_walk wC := run code jumps [64] 64 SC
+sym_walk w64 := run code jumps [64, 77, 86, 91] 64 S64
+sym_walk w77 := run code jumps [64, 77, 86, 91] 77 S77
+sym_walk w86 := run code jumps [64, 77, 86, 91] 86 S86
 sym_walk w84 := run code jumps [64] 84 S84
 sym_walk w91 := run code jumps [64] 91 S91
 sym_walk w100 := run code jumps [64] 100 S100
@@ -167,51 +169,33 @@ theorem w52_ok : (keeps w52.S0 [.rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r
     writesWithin w52.S0 [(0, 24, 40), (0, 72, 96)] && w52.S0.regions == [288]) = true := by
   decide +kernel
 
-theorem wH_ok : (keeps wH.S0 [.rax, .r8, .r9, .r10, .r11, .r12] && wH.S0.reg .rbx == some (.ptr 0 72) &&
-    wH.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.d12256a0162cfca439d7922472b72cd2.1")) &&
-    wH.S0.reg .rdx == some (.load 0 88 8) && wH.S0.reg .rsi == some (.load 0 80 8) &&
-    wH.S0.reg .rdi == some (.ptr 0 72) && wH.S0.reg .rbp == some (.ptr 0 48) &&
-    wH.S0.reg .rsp == some (.ptr 0 8) && wH.S0.reg .r13 == some (.ptr 0 232) &&
-    wH.S0.reg .r14 == some (.load 0 80 8) && wH.S0.reg .r15 == some (.load 0 72 8) &&
-    loadSym wH.S0.mem 0 8 8 == .retAddr && writesWithin wH.S0 [(0, 8, 16)] && wH.S0.regions == [104, 16, 16] &&
-    keeps wH.S1 [.rax, .rbx, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .r12, .r14, .r15] &&
-    wH.S1.reg .rdi == some (.load 0 32 8) && wH.S1.reg .rbp == some (.ptr 0 48) &&
-    wH.S1.reg .rsp == some (.ptr 0 8) && wH.S1.reg .r13 == some (.ptr 0 232) &&
-    loadSym wH.S1.mem 0 8 8 == .retAddr && writesWithin wH.S1 [(0, 8, 16)] && wH.S1.regions == [104, 16, 16] &&
-    keeps wH.S2 [.rax, .rbx, .rcx, .r8, .r9, .r10, .r11] && wH.S2.reg .rdx == some (.ptr 0 64) &&
-    wH.S2.reg .rsi == some (.ptr 0 48) && wH.S2.reg .rdi == some (.ptr 0 72) && wH.S2.reg .rbp == some (.ptr 0 48) &&
-    wH.S2.reg .rsp == some (.ptr 0 8) && wH.S2.reg .r12 == some (.bin .add .W64 (.lit 16) (.reg .r12)) &&
-    wH.S2.reg .r13 == some (.ptr 0 232) && wH.S2.reg .r14 == some (.reg .r12) && wH.S2.reg .r15 == some (.lit 0) &&
-    loadSym wH.S2.mem 0 8 8 == .retAddr && loadSym wH.S2.mem 0 56 8 == .load 1 8 8 &&
-    loadSym wH.S2.mem 0 48 8 == .load 1 0 8 && writesWithin wH.S2 [(0, 8, 16), (0, 48, 64)] &&
-    wH.S2.regions == [104, 16, 16] &&
-    keeps wH.S3 [.rax, .rbx, .rcx, .r8, .r9, .r10, .r11, .r12, .r14] && wH.S3.reg .rdx == some (.ptr 0 64) &&
-    wH.S3.reg .rsi == some (.ptr 0 48) && wH.S3.reg .rdi == some (.ptr 0 72) && wH.S3.reg .rbp == some (.ptr 0 48) &&
-    wH.S3.reg .rsp == some (.ptr 0 8) && wH.S3.reg .r13 == some (.ptr 0 232) &&
-    wH.S3.reg .r15 == some (.bin .add .W64 (.reg .r14) (.lit 16)) &&
-    loadSym wH.S3.mem 0 8 8 == .retAddr && loadSym wH.S3.mem 0 56 8 == .load 2 8 8 &&
-    loadSym wH.S3.mem 0 48 8 == .load 2 0 8 && writesWithin wH.S3 [(0, 8, 16), (0, 48, 64)] &&
-    wH.S3.regions == [104, 16, 16]) = true := by
+theorem w64_ok : (keeps w64.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w64.S0.reg .rbp == some (.ptr 0 48) && w64.S0.reg .rsp == some (.ptr 0 16) && w64.S0.mem == [] &&
+    w64.S0.regions == [288] && keeps w64.S1 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r13] &&
+    w64.S1.reg .rbp == some (.ptr 0 48) && w64.S1.reg .rsp == some (.ptr 0 16) &&
+    w64.S1.reg .r12 == some (.bin .add .W64 (.lit 16) (.reg .r12)) && w64.S1.reg .r14 == some (.reg .r12) &&
+    w64.S1.reg .r15 == some (.lit 0) && w64.S1.mem == [] && w64.S1.regions == [288] &&
+    keeps w64.S2 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r13, .r14] &&
+    w64.S2.reg .rbp == some (.ptr 0 48) && w64.S2.reg .rsp == some (.ptr 0 16) &&
+    w64.S2.reg .r15 == some (.bin .add .W64 (.reg .r14) (.lit 16)) && w64.S2.mem == [] &&
+    w64.S2.regions == [288]) = true := by
   decide +kernel
 
-theorem wC_ok : (keeps wC.S0 [.rax, .r8, .r9, .r10, .r11, .r12, .r13] && wC.S0.reg .rbx == some (.ptr 0 72) &&
-    wC.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.d12256a0162cfca439d7922472b72cd2.1")) &&
-    wC.S0.reg .rdx == some (.load 0 88 8) && wC.S0.reg .rsi == some (.load 0 80 8) &&
-    wC.S0.reg .rdi == some (.ptr 0 72) && wC.S0.reg .rbp == some (.ptr 0 48) &&
-    wC.S0.reg .rsp == some (.ptr 0 8) && wC.S0.reg .r14 == some (.load 0 80 8) &&
-    wC.S0.reg .r15 == some (.load 0 72 8) && loadSym wC.S0.mem 0 8 8 == .retAddr &&
-    writesWithin wC.S0 [(0, 8, 16)] && wC.S0.regions == [288, 16] &&
-    keeps wC.S1 [.rax, .rbx, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
-    wC.S1.reg .rdi == some (.load 0 32 8) && wC.S1.reg .rbp == some (.ptr 0 48) &&
-    wC.S1.reg .rsp == some (.ptr 0 8) && wC.S1.reg .r14 == some (.lit 0) &&
-    loadSym wC.S1.mem 0 8 8 == .retAddr && writesWithin wC.S1 [(0, 8, 16)] && wC.S1.regions == [288, 16] &&
-    keeps wC.S2 [.rax, .rbx, .rcx, .r8, .r9, .r10, .r11, .r13] && wC.S2.reg .rdx == some (.ptr 0 64) &&
-    wC.S2.reg .rsi == some (.ptr 0 48) && wC.S2.reg .rdi == some (.ptr 0 72) && wC.S2.reg .rbp == some (.ptr 0 48) &&
-    wC.S2.reg .rsp == some (.ptr 0 8) && wC.S2.reg .r12 == some (.bin .add .W64 (.lit 16) (.reg .r12)) &&
-    wC.S2.reg .r14 == some (.reg .r12) && wC.S2.reg .r15 == some (.lit 0) &&
-    loadSym wC.S2.mem 0 8 8 == .retAddr && loadSym wC.S2.mem 0 56 8 == .load 1 8 8 &&
-    loadSym wC.S2.mem 0 48 8 == .load 1 0 8 && writesWithin wC.S2 [(0, 8, 16), (0, 48, 64)] &&
-    wC.S2.regions == [288, 16]) = true := by
+theorem w77_ok : (keeps w77.S0 [.rax, .rbx, .rcx, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w77.S0.reg .rdx == some (.ptr 0 64) && w77.S0.reg .rsi == some (.ptr 0 48) &&
+    w77.S0.reg .rdi == some (.ptr 0 72) && w77.S0.reg .rbp == some (.ptr 0 48) &&
+    w77.S0.reg .rsp == some (.ptr 0 8) && loadSym w77.S0.mem 0 8 8 == .retAddr &&
+    loadSym w77.S0.mem 0 56 8 == .load 1 8 8 && loadSym w77.S0.mem 0 48 8 == .load 1 0 8 &&
+    writesWithin w77.S0 [(0, 8, 16), (0, 48, 64)] && w77.S0.regions == [104, 16]) = true := by
+  decide +kernel
+
+theorem w86_ok : (keeps w86.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w86.S0.reg .rbp == some (.ptr 0 48) && w86.S0.reg .rsp == some (.ptr 0 16) && w86.S0.mem == [] &&
+    w86.S0.regions == [288] &&
+    keeps w86.S1 [.rax, .rbx, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w86.S1.reg .rdi == some (.load 0 32 8) && w86.S1.reg .rbp == some (.ptr 0 48) &&
+    w86.S1.reg .rsp == some (.ptr 0 8) && loadSym w86.S1.mem 0 8 8 == .retAddr && writesWithin w86.S1 [(0, 8, 16)] &&
+    w86.S1.regions == [288]) = true := by
   decide +kernel
 
 theorem w84_ok : (keeps w84.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
@@ -252,6 +236,11 @@ theorem w107_ok : (keeps w107.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, 
     w107.S0.reg .rsp == some (.ptr 0 288) && w107.S0.reg .r12 == some (.load 0 240 8) &&
     w107.S0.reg .r13 == some (.load 0 248 8) && w107.S0.reg .r14 == some (.load 0 256 8) &&
     w107.S0.reg .r15 == some (.load 0 264 8) && w107.S0.mem == [] && w107.S0.regions == [288]) = true := by
+  decide +kernel
+
+/-- The exit's pops. -/
+theorem w107_pops : popsOk w107.S0 0 [(.rbx, 232), (.r12, 240), (.r13, 248), (.r14, 256), (.r15, 264), (.rbp, 272)] =
+    true := by
   decide +kernel
 
 end

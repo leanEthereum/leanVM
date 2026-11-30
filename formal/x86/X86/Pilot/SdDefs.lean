@@ -91,9 +91,9 @@ variable [XHost]
 
 /-- The precondition: the program's image loaded; the stack `K` data memory, not wrapping, apart from the registry,
 aligned as at a call; DF clear; `out`, the seed, the lists, their claims, the zero state, the tables, the label and
-the commitment that `da::digest` reads, `defer` and its cells data memory, not wrapping, apart from the stack, those
-read after an allocation apart from the registry; the immediates below `2 ^ 32`; with a root, a passing nonce (the
-search would not end otherwise); the cells' clone and the bytes' vector within `isize::MAX`. -/
+the commitment that `da::digest` reads, `defer` and its cells data memory, not wrapping, apart from the stack, `out`
+and those read after an allocation apart from the registry; the immediates below `2 ^ 32`; with a root, a passing
+nonce (the search would not end otherwise); the cells' clone and the bytes' vector within `isize::MAX`. -/
 structure Pre (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   sp : stack + 2424 ≤ (rspOf m).toNat
@@ -105,6 +105,7 @@ structure Pre (m : MachineData) : Prop where
   oMap : Mapped m.dmem (outOf m) 32
   oNw : NoWrap (outOf m) 32
   oK : Apart (outOf m) 32 (K m) (stack + 2432)
+  oG : Apart (outOf m) 32 base size
   gMap : Mapped m.dmem (gOf m + BitVec.ofNat 64 128) 32
   gNw : NoWrap (gOf m + BitVec.ofNat 64 128) 32
   gK : Apart (gOf m + BitVec.ofNat 64 128) 32 (K m) (stack + 2432)
