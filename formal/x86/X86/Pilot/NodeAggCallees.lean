@@ -239,7 +239,8 @@ def rd (m : MachineData) : List (BitVec 64 × Nat) :=
 def wr (m : MachineData) : List (BitVec 64 × Nat) := [(a1 m, 40)]
 def A (m : MachineData) : Prop := VecAt m.dmem (a2 m) 16 ∧ (F.value (pt m) (sums m)).isSome
 def R (m m' : MachineData) : Prop := ∃ v, F.value (pt m) (sums m) = some v ∧
-  DeferAt m'.dmem (a1 m) (pt m, v) ∧ ptrAt m'.dmem (a1 m) = ptrAt m.dmem (a2 m)
+  DeferAt m'.dmem (a1 m) (pt m, v) ∧ ptrAt m'.dmem (a1 m) = ptrAt m.dmem (a2 m) ∧
+  capAt m'.dmem (a1 m) = capAt m.dmem (a2 m)
 abbrev Pre := CPre K (A F) rd wr
 abbrev Post := CPost K wr (fun _ => []) (R F)
 end FromSumsH
@@ -385,6 +386,18 @@ structure TaskP (m : MachineData) : Prop where
   ix : ∀ i, sOf m ≤ i → i < eOf m → IdxOk m i
   rd : ∀ i, sOf m ≤ i → i < eOf m → ∀ r ∈ rdI m i, RdOk m r.1 r.2
   ok : ∀ i, sOf m ≤ i → i < eOf m → (resW F m i).isSome
+  /-- The raw orders' headers and blocks and the signers' headers readable, whatever the range (the signer arms read
+  them at the entry). -/
+  raw : RdOk m (NewCall0XModel.roX m) 24 ∧ RdOk m (NewCall0XModel.rxV m) 24 ∧ RdOk m (NewCall0SModel.roS m) 24 ∧
+    RdOk m (NewCall0SModel.rsV m) 24 ∧
+    RdOk m (ptrAt m.dmem (NewCall0XModel.roX m)) (8 * lenAt m.dmem (NewCall0XModel.roX m)) ∧
+    RdOk m (ptrAt m.dmem (NewCall0SModel.roS m)) (8 * lenAt m.dmem (NewCall0SModel.roS m))
+  nCX : nC m + nX m < 2 ^ 64
+  /-- Every leanXMSS slot and every leanSPHINCS slot below the range's end, not only the range's (the signer arms'
+  preconditions quantify over these): its indices in range, its inputs readable. -/
+  sig : ∀ i, nC m ≤ i → (i < nC m + nX m ∨ i < eOf m) → IdxOk m i ∧ ∀ r ∈ rdI m i, RdOk m r.1 r.2
+  /-- A leanSPHINCS slot's element ends below `2 ^ 64`. -/
+  sEnd : ∀ i, nC m + nX m ≤ i → i < eOf m → (NewCall0SModel.sT m i).toNat + 7804 < 2 ^ 64
 
 abbrev Pre : MachineData → Prop := fun m => NewCall0Model.Pre m ∧ TaskP F m
 abbrev Post := NewCall0Model.Post (RV F) (BL F)
