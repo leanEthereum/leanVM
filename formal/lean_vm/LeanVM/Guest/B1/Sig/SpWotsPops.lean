@@ -190,28 +190,33 @@ theorem sp_wots_complete_cells_pops {pp a0 a1 : E} {d : Nat → Nat} (hd : ∀ i
 
 /-! ## Against the statement -/
 
-/-- **`sp_wots`'s entries** for a digest and chain values: each group's word of the digest's `base_2b` digits, then its chains' values. -/
-def spWotsPops (digest : HashSig.Digest) (values : Sphincs.ChainIndex → HashSig.Digest) : List Pop :=
+/-- **`sp_wots`'s entries** for a digest and chain values: each group's word of the digest's digits,
+then its chains' values. -/
+def spWotsPops (digest : EthLib.Cryptography.Sphincs.Digest)
+    (values : Vector EthLib.Cryptography.Sphincs.Digest EthLib.Cryptography.Sphincs.Constants.V) :
+    List Pop :=
   spPopsT (spDigitsOf digest) (spValsOf values)
 
-/-- **`sp_wots` is complete, popping its entries**: `sp_wots_complete_Spec`, and on the completing valuation its path returns setting up no call and popping `spWotsPops digest values`. -/
-theorem sp_wots_complete_pops (C : CallRel) (rd : Reader) (publicSeed : HashSig.PublicParameter)
-    (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex) (leaf : Sphincs.TreeLeafIndex) (digest : HashSig.Digest)
-    (values : Sphincs.ChainIndex → HashSig.Digest) (hm : MemOK rd 64)
-    (hT : Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits digest)) :
-    ∃ σ : Val, σ (.n (val% «sp_wots» "pp")) = cellOf128 publicSeed ∧
-      (σ (.n (val% «sp_wots» "a0")), σ (.n (val% «sp_wots» "a1"))) = keyAdrsCells layer.val tree.val leaf.val ∧
-      σ (.n (val% «sp_wots» "encoding")) = cellOf128 digest ∧
+/-- **`sp_wots` is complete, popping its entries**: `sp_wots_complete_Spec`, and on the completing
+valuation its path returns setting up no call and popping `spWotsPops digest values`. -/
+theorem sp_wots_complete_pops (C : CallRel) (rd : Reader)
+    (pkSeed : EthLib.Cryptography.Sphincs.PkSeed) (key : EthLib.Cryptography.Sphincs.OtsKey)
+    (digest : EthLib.Cryptography.Sphincs.Digest)
+    (values : Vector EthLib.Cryptography.Sphincs.Digest EthLib.Cryptography.Sphincs.Constants.V)
+    (hm : MemOK rd 64) (hT : CodewordDigest digest) :
+    ∃ σ : Val, σ (.n (val% «sp_wots» "pp")) = dc pkSeed ∧
+      (σ (.n (val% «sp_wots» "a0")), σ (.n (val% «sp_wots» "a1"))) =
+        keyAdrsCells key.layer.toNat key.tree key.leaf ∧
+      σ (.n (val% «sp_wots» "encoding")) = dc digest ∧
       Stmt.HoldsList C rd σ (Fn.«sp_wots».core).body False
-        (fun rs => rs = [cellOf128 (wotsLeafOf publicSeed layer tree leaf digest values)]) ∧
+        (fun rs => rs = [dc (wotsLeafOf pkSeed key digest values)]) ∧
       ∃ es vs, walk σ (Fn.«sp_wots».core).body = .ret es vs ∧ calls es = [] ∧
         evPops rd σ es = spWotsPops digest values := by
-  have hpk : keyAdrsCells layer.val tree.val leaf.val =
-      (adrsCell0 layer.val tree.val, adrsCell1 0 leaf.val 0 0) := rfl
   obtain ⟨σ, h0, h1, h2, h3, hh, hp⟩ := sp_wots_complete_cells_pops (C := C) (rd := rd)
-    (pp := cellOf128 publicSeed) (a0 := adrsCell0 layer.val tree.val) (a1 := adrsCell1 0 leaf.val 0 0)
-    (vals := spValsOf values) (spDigitsOf_lt digest) (spDigitsOf_sum hT) hm
-  refine ⟨σ, h0, by rw [hpk, h1, h2], by rw [h3, spX_digest]; exact (cellOf128_eq_eOfNat128' digest).symm,
+    (pp := dc pkSeed) (a0 := adrsCell0 key.layer.toNat key.tree)
+    (a1 := adrsCell1 0 key.leaf 0 0) (vals := spValsOf values) (spDigitsOf_lt digest)
+    (spDigitsOf_sum hT) hm
+  refine ⟨σ, h0, by rw [h1, h2]; rfl, by rw [h3, encoding_digest],
     by rw [← spLeafCell_digest]; exact hh, hp⟩
 
 end

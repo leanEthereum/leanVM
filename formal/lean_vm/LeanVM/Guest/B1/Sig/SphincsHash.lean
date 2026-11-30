@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsHash
 
-  leanSPHINCS's addressed hash (the statement's, over Keccak-f[1600] in `Id`) as a function of the
-  guest's cells (`crates/lean_sphincs/src/hash.rs`,
-  `lean_ethereum.py`).
+  EthLib's leanSPHINCS tweakable hash (`Th`, over Keccak-f[1600] in `Id`) as a function of the
+  guest's cells (`lean_ethereum.py`).
 -/
 
 module
@@ -11,53 +10,64 @@ module
 public import LeanVM.Guest.B1.Sig.XmssScheme
 public import LeanVM.Guest.B1.Sig.WotsSound
 public import LeanVM.Guest.B1.Sig.SphincsAdrs
+public import EthLib.Cryptography.Proofs.Sphincs.TweakableHash
+public import EthLib.Cryptography.Proofs.Sphincs.Address
+public import EthLib.Base.Proofs.ByteOrder
+public import EthLib.Cryptography.Proofs.HashSig.Bytes
 
 /-!
 # leanSPHINCS's hash over cells
 
-The statement's addressed hash (`Sphincs.Verification.addressedHash`) is
-`Trunc_16(H(PK.seed ‖ ADRS ‖ M))` (`th`, `hash.rs`), the address 32 bytes of big-endian
-words (`Address.toBytes`, `as_bytes`, `hash.rs`). The guest hashes cells, 16 little-endian
-bytes each, and holds the address as two (`adrsCell0`, `adrsCell1`, `lean_ethereum.py`):
+EthLib's tweakable hash `Th(PK.seed, ADRS, M)` is `Trunc_16(H(PK.seed ‖ ADRS ‖ M))`, the address 32
+bytes of big-endian words (`encodeAdrs`). The guest hashes cells, 16 little-endian bytes each, and
+holds the address as two (`adrsCell0`, `adrsCell1`, `lean_ethereum.py`):
 
-* `bigEndianBytes_four`, `bigEndianBytes_eight`: a big-endian word's bytes are the little-endian
-  bytes of its byte reversal, `beWordAt 0`;
-* `adrs_toBytes_cells`: the address's bytes are its two cells' (no bound on the fields: both sides
-  read them modulo `2^32`, the tree modulo `2^64`);
-* `addressedHash_of_cells`: the hash of the bytes of cells is the first cell of the `hcell` of
-  `PK.seed`, the two address cells and the cells; `digest_cells`, `nodePayload_cellVal`,
-  `digestsPayload_cells`: a payload of one, two, or a vector of digests that are cells' values;
-* `addressedHash_encoding`: the encoding's 68 bytes, `PK.seed ‖ ADRS ‖ M ‖ BE_32(c)` (`encoder`,
-  `wots.rs`), are the first 68 bytes of the cells `[P, A0, A1] ++ M ++ [counter]`, the
-  counter cell holding `BE_32(c)` in its low four bytes: the number `beWordAt 0 c`, `c`'s bytes
-  reversed. The guest builds that number from four hinted bytes, the first lowest
-  (`sp_from_bytes`, `lean_ethereum.py`; `sp_layer`, `lean_ethereum.py`), so
-  the hinted bytes are `BE_32(c)` in order;
+* `sF`, `sF_bytes`: the hash over Keccak-f[1600] is the guest's Keccak-256 of the bytes;
+* `toBE_four`: a big-endian word's bytes are the little-endian bytes of its byte reversal,
+  `beWordAt 0`;
+* `toList_adrs_cells`, `toList_keyAdrs_cells`: an address's bytes are its two cells' (no bound on
+  the fields: both sides read them modulo `2^32`, the tree modulo `2^64`);
+* `th_cells`: the hash of the bytes of cells is the cell of the first cell of the `hcell` of
+  `PK.seed`, the two address cells and the cells; `data_sd`, `data_pair`, `data_packDigests`: a
+  payload of one, two, or a vector of digests that are cells;
+* `th_encoding`: the encoding's 68 bytes, `PK.seed ‖ ADRS ‖ M ‖ BE_32(c)` (`encode`), are the first
+  68 bytes of the cells `[P, A0, A1, M, counter]`, the counter cell holding `BE_32(c)` in its low
+  four bytes: the number `beWordAt 0 c`, `c`'s bytes reversed. The guest builds that number from
+  four hinted bytes, the first lowest (`sp_from_bytes`, `sp_layer`, `lean_ethereum.py`), so the
+  hinted bytes are `BE_32(c)` in order;
 * `adrsCell1_add_words23`, `adrsCell1_add_word0`, `adrsCell1_add_step`, `adrsCell1_add_type`: the
   guest's constants added to an `A1` cell (field addition is XOR, the bits disjoint) set its words:
-  a chain step's `i·2^88 + s·2^120` (`walk`, `lean_ethereum.py`), a type's `t·2^24`;
-* `hashDomainCells`, `hashDomain_cells`, `tweakableHash_sphincsCells`: each hash domain's two
-  address cells (`hashDomainFields`, `wots.rs`, `scheme.rs`, `fors.rs`).
+  a chain step's `i·2^88 + s·2^120` (`walk`, `lean_ethereum.py`), a type's `t·2^24`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open HashSig HashSig.OverPermutation
+open EthLib.Cryptography.Sphincs (Adrs AdrsType OtsKey th thInput packDigests toByte keyAdrs)
 
 @[expose] public section
 
+/-! ## The hash -/
+
+theorem sphincsHash_eq_pureHash :
+    LeanSphincs.sphincsHash (m := Id) keccakF1600 = EthLib.Cryptography.Sphincs.pureHash sF := rfl
+
+/-- **The hash of bytes is the guest's Keccak-256 of them.** -/
+theorem sF_bytes (l : List UInt8) : sF ⟨l.toArray⟩ = (keccak256 l).toBytes :=
+  (KeccakEthLib.keccak256With_eq_ethLib (m := Id) keccakF1600 l).symm
+
+theorem byteArray_eq_mk {b : ByteArray} {l : List UInt8} (h : b.data.toList = l) :
+    b = ⟨l.toArray⟩ := by
+  rcases b with ⟨d⟩
+  subst h
+  simp
+
 /-! ## Big-endian words as little-endian bytes -/
 
-@[simp] theorem length_bigEndianBytes (k : Nat) (v : BitVec (8 * k)) :
-    (Sphincs.bigEndianBytes k v).length = k := by
-  simp [Sphincs.bigEndianBytes]
-
-theorem toNat_getElem_bigEndianBytes (k : Nat) (v : BitVec (8 * k)) (i : Nat)
-    (h : i < (Sphincs.bigEndianBytes k v).length) :
-    (Sphincs.bigEndianBytes k v)[i].toNat = v.toNat / 2 ^ (8 * (k - 1 - i)) % 256 := by
-  simp [Sphincs.bigEndianBytes, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
+theorem toNat_getElem_toByte (k x i : Nat) (hi : i < k) :
+    (toByte k x)[i].toNat = x / 256 ^ (k - 1 - i) % 256 := by
+  rw [toByte, EthLib.Base.ByteOrder.getElem_toBE hi, UInt8.toNat_ofNat', Nat.mod_mod]
 
 theorem beWordAt_eq (k w : Nat) : beWordAt k w = 2 ^ (32 * k) * beWordAt 0 w := by
   simp [beWordAt]
@@ -91,37 +101,24 @@ theorem beDigit (w i : Nat) (hi : i < 4) :
     omega
 
 /-- **A big-endian 32-bit word's bytes** are the little-endian bytes of its byte reversal. -/
-theorem bigEndianBytes_four (w : Nat) :
-    Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 w) = leBytes (beWordAt 0 w) 4 := by
+theorem toBE_four (w : Nat) :
+    (EthLib.Base.ByteOrder.toBE 4 w).toList = leBytes (beWordAt 0 w) 4 := by
   apply List.ext_getElem (by simp)
   intro i h1 h2
   simp only [length_leBytes] at h2
+  rw [Vector.getElem_toList, EthLib.Base.ByteOrder.getElem_toBE h2, getElem_leBytes]
   apply UInt8.toNat_inj.mp
-  rw [toNat_getElem_bigEndianBytes, getElem_leBytes, toNat_uint8_ofNat]
-  simp only [BitVec.toNat_ofNat]
-  rw [modDiv w 32 (4 - 1 - i) (by omega), beDigit w i h2]
+  rw [UInt8.toNat_ofNat', UInt8.toNat_ofNat', Nat.mod_mod, ← beDigit w i h2,
+    show (256 : Nat) ^ (4 - 1 - i) = 2 ^ (8 * (4 - 1 - i)) by rw [pow_mul]; norm_num]
 
-/-- **A big-endian 64-bit word's bytes**: its high word's, then its low word's. -/
-theorem bigEndianBytes_eight (w : Nat) :
-    Sphincs.bigEndianBytes 8 (BitVec.ofNat 64 w) =
-      Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 (w / 2 ^ 32)) ++
-        Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 w) := by
-  apply List.ext_getElem (by simp)
-  intro i h1 h2
-  simp only [List.length_append, length_bigEndianBytes] at h2
-  apply UInt8.toNat_inj.mp
-  rw [toNat_getElem_bigEndianBytes]
-  by_cases hi : i < 4
-  · rw [List.getElem_append_left (by simpa using hi), toNat_getElem_bigEndianBytes]
-    simp only [BitVec.toNat_ofNat]
-    rw [modDiv w 64 (8 - 1 - i) (by omega), modDiv (w / 2 ^ 32) 32 (4 - 1 - i) (by omega),
-      Nat.div_div_eq_div_mul, ← pow_add, show 32 + 8 * (4 - 1 - i) = 8 * (8 - 1 - i) by omega]
-  · rw [List.getElem_append_right (by simpa using hi), toNat_getElem_bigEndianBytes]
-    simp only [BitVec.toNat_ofNat, length_bigEndianBytes]
-    rw [modDiv w 64 (8 - 1 - i) (by omega), modDiv w 32 (4 - 1 - (i - 4)) (by omega),
-      show 8 * (4 - 1 - (i - 4)) = 8 * (8 - 1 - i) by omega]
+theorem beWordAt_zero_mod (w : Nat) : beWordAt 0 (w % 2 ^ 32) = beWordAt 0 w := by
+  have h3 := modDiv w 32 3 (by norm_num)
+  have h2 := modDiv w 32 2 (by norm_num)
+  have h1 := modDiv w 32 1 (by norm_num)
+  have h0 := modDiv w 32 0 (by norm_num)
+  simp only [beWordAt, Nat.reduceMul, pow_zero, Nat.div_one, one_mul] at h0 h1 h2 h3 ⊢
+  rw [h0, h1, h2, h3]
 
-/-- Four words in the four slots of a cell: their byte reversals, in order. -/
 theorem leBytes_beWords (a b c d : Nat) :
     leBytes (beWordAt 0 a + beWordAt 1 b + beWordAt 2 c + beWordAt 3 d) 16 =
       leBytes (beWordAt 0 a) 4 ++ leBytes (beWordAt 0 b) 4 ++ leBytes (beWordAt 0 c) 4 ++
@@ -150,72 +147,98 @@ theorem cellBytes_beWords (a b c d : Nat) :
 
 /-! ## The address as two cells -/
 
-/-- **The address's bytes are its two cells'.** -/
-theorem adrs_toBytes_cells (layer tree : Nat) (ty : Sphincs.AddressType) (kp w2 w3 : Nat) :
-    (Sphincs.makeAddress layer tree ty kp w2 w3).toBytes =
-      cellBytes (adrsCell0 layer tree) ++ cellBytes (adrsCell1 ty.word kp w2 w3) := by
-  have e0 : adrsCell0 layer tree = cellOf128 (BitVec.ofNat 128 (beWordAt 0 layer + beWordAt 1 0 +
-      beWordAt 2 (tree / 2 ^ 32) + beWordAt 3 tree)) := by
+/-- **An address's bytes are its two cells'.** -/
+theorem toList_adrs_cells (type : AdrsType) (layer : EthLib.Cryptography.Sphincs.Layer)
+    (tree kp w2 w3 : Nat) :
+    (EthLib.Cryptography.Sphincs.adrs type layer tree kp w2 w3).toList =
+      cellBytes (adrsCell0 layer.toNat tree) ++ cellBytes (adrsCell1 type.code.toNat kp w2 w3) := by
+  have e0 : adrsCell0 layer.toNat tree = cellOf128 (BitVec.ofNat 128 (beWordAt 0 layer.toNat +
+      beWordAt 1 0 + beWordAt 2 (tree / 2 ^ 32) + beWordAt 3 tree)) := by
     simp [adrsCell0, beWordAt]
-  rw [e0, adrsCell1, cellBytes_beWords, cellBytes_beWords]
-  simp only [Sphincs.Address.toBytes, Sphincs.makeAddress]
-  rw [bigEndianBytes_eight, show (0 : BitVec 32) = BitVec.ofNat 32 0 from rfl]
-  simp only [bigEndianBytes_four]
+  have h12 : (EthLib.Base.ByteOrder.toBE 12 (tree % 2 ^ 64)).toList =
+      leBytes (beWordAt 0 0) 4 ++ leBytes (beWordAt 0 (tree / 2 ^ 32)) 4 ++
+        leBytes (beWordAt 0 tree) 4 := by
+    rw [show 12 = 4 + (4 + 4) from rfl, EthLib.Base.ByteOrder.toList_toBE_add,
+      EthLib.Base.ByteOrder.toList_toBE_add, toBE_four, toBE_four, toBE_four, List.append_assoc]
+    have a : tree % 2 ^ 64 / 256 ^ (4 + 4) = 0 := Nat.div_eq_of_lt (by
+      have := Nat.mod_lt tree (show 2 ^ 64 > 0 by norm_num); norm_num at this ⊢; omega)
+    have b : beWordAt 0 (tree % 2 ^ 64 / 256 ^ 4) = beWordAt 0 (tree / 2 ^ 32) := by
+      rw [show (256 : Nat) ^ 4 = 2 ^ 32 by norm_num, show (2 : Nat) ^ 64 = 2 ^ 32 * 2 ^ 32 by norm_num,
+        Nat.mod_mul_right_div_self, beWordAt_zero_mod]
+    have c : beWordAt 0 (tree % 2 ^ 64) = beWordAt 0 tree := by
+      rw [← beWordAt_zero_mod, Nat.mod_mod_of_dvd _ (by norm_num), beWordAt_zero_mod]
+    rw [a, b, c]
+  rw [e0, adrsCell1, cellBytes_beWords, cellBytes_beWords, EthLib.Cryptography.Sphincs.toList_adrs,
+    h12, toBE_four, toBE_four, toBE_four, toBE_four, toBE_four]
   simp only [List.append_assoc]
 
-/-! ## The addressed hash of cells -/
+/-- **A one-time key's address bytes are its two cells'.** -/
+theorem toList_keyAdrs_cells (type : AdrsType) (key : OtsKey) (w2 w3 : Nat) :
+    (keyAdrs type key w2 w3).toList =
+      cellBytes (adrsCell0 key.layer.toNat key.tree) ++
+        cellBytes (adrsCell1 type.code.toNat key.leaf w2 w3) :=
+  toList_adrs_cells _ _ _ _ _ _
 
-/-- **An addressed hash of cells**: at an address whose bytes are the cells `a0`, `a1`, the hash
+/-! ## The tweakable hash of cells -/
+
+theorem digestBytes_take16 (d : LeanVM.Protocol.Digest256) :
+    (LeanVM.Protocol.Digest256.toBytes d).toList.take 16 = cellBytes (digestHalves d).1 := by
+  rw [toBytes_toList, digestBytes_eq, List.take_left' (length_cellBytes _)]
+
+/-- **The tweakable hash of bytes**: the cell of the first half of the guest's Keccak-256 of
+`PK.seed ‖ ADRS ‖ M`. -/
+theorem thS_bytes (pp : E) (adr : Adrs) (payload : ByteArray) :
+    (th (EthLib.Cryptography.Sphincs.pureHash sF) (sd pp) adr payload).run =
+      sd (digestHalves (keccak256 (cellBytes pp ++ adr.toList ++ payload.data.toList))).1 := by
+  apply Vector.toList_inj.mp
+  rw [EthLib.Cryptography.Sphincs.th_run, EthLib.Cryptography.Sphincs.toList_trunc, toList_sd,
+    byteArray_eq_mk (EthLib.Cryptography.Sphincs.toList_data_thInput (sd pp) adr payload),
+    sF_bytes, toList_sd]
+  exact digestBytes_take16 _
+
+/-- **The tweakable hash of cells**: at an address whose bytes are the cells `a0`, `a1`, the hash
 of the bytes of cells is the first cell of the `hcell` of `PK.seed`, the address and the cells. -/
-theorem addressedHash_of_cells {pp a0 a1 : E} {address : Sphincs.Address}
-    (ha : address.toBytes = cellBytes a0 ++ cellBytes a1) (vs : List E) :
-    Sphincs.Verification.addressedHash (m := Id) keccakF1600 (cellVal pp) address
-        (vs.flatMap cellBytes) = cellVal (hcell ([pp, a0, a1] ++ vs)).1 := by
-  show truncateHash (keccakHash (m := Id) keccakF1600
-    (Sphincs.addressedHashInput (cellVal pp) address (vs.flatMap cellBytes))) = _
-  rw [keccakHash_keccakF1600, truncateHash_keccakBits, Sphincs.addressedHashInput, hasherInput,
-    bytesLE_cellVal, ha]
-  simp only [hcell, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+theorem thS_cells {pp a0 a1 : E} {adr : Adrs} (ha : adr.toList = cellBytes a0 ++ cellBytes a1)
+    {payload : ByteArray} {vs : List E} (hp : payload.data.toList = vs.flatMap cellBytes) :
+    (th (EthLib.Cryptography.Sphincs.pureHash sF) (sd pp) adr payload).run =
+      sd (hcell ([pp, a0, a1] ++ vs)).1 := by
+  rw [thS_bytes, ha, hp, hcell]
+  simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.append_assoc]
-  rfl
 
 /-! ## Payloads of digests -/
 
-/-- One digest that is a cell's value. -/
-theorem digest_cells (x : E) : littleEndianBytes 16 (cellVal x) = [x].flatMap cellBytes := by
-  simp [bytesLE_cellVal]
+/-- One digest that is a cell. -/
+theorem data_sd (x : E) : (EthLib.Base.packBytes (sd x)).data.toList = [x].flatMap cellBytes := by
+  simp only [EthLib.Cryptography.HashSig.toList_data_packBytes, toList_sd, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil]
 
-/-- Two digests that are cells' values, a node's children. -/
-theorem nodePayload_cellVal (l r : E) :
-    nodePayload (cellVal l) (cellVal r) = [l, r].flatMap cellBytes := by
-  simp [nodePayload, bytesLE_cellVal]
+/-- Two digests that are cells, a node's children. -/
+theorem data_pair (l r : E) :
+    (EthLib.Base.packBytes (sd l) ++ EthLib.Base.packBytes (sd r)).data.toList =
+      [l, r].flatMap cellBytes := by
+  simp only [ByteArray.data_append, Array.toList_append,
+    EthLib.Cryptography.HashSig.toList_data_packBytes, toList_sd, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil]
 
-/-- The bytes of digests that are cells' values. -/
-theorem flatMap_bytes_cellVal (l : List E) :
-    (l.map cellVal).flatMap (littleEndianBytes 16) = l.flatMap cellBytes := by
-  induction l with
-  | nil => rfl
-  | cons x l ih => simp only [List.map_cons, List.flatMap_cons, bytesLE_cellVal, ih]
+/-- A vector of digests that are cells. -/
+theorem data_packDigests {n : Nat} (c : Fin n → E) :
+    (packDigests (Vector.ofFn fun i => sd (c i))).data.toList = (List.ofFn c).flatMap cellBytes := by
+  rw [EthLib.Cryptography.Sphincs.toList_data_packDigests, Vector.toList_ofFn]
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      rw [List.ofFn_succ, List.ofFn_succ, List.flatMap_cons, List.flatMap_cons, toList_sd,
+        ih (fun i => c i.succ)]
 
-/-- A vector of digests that are cells' values. -/
-theorem digestsPayload_cells {n : Nat} (c : Fin n → E) :
-    digestsPayload (fun i => cellVal (c i)) = (List.ofFn c).flatMap cellBytes := by
-  have e : (List.ofFn fun i => (cellVal (c i) : HashSig.Digest)) = (List.ofFn c).map cellVal :=
-    (List.map_ofFn (f := c) (g := cellVal)).symm
-  exact (congrArg (fun l => List.flatMap (littleEndianBytes 16) l) e).trans (flatMap_bytes_cellVal _)
-
-/-! ## The encoding: digests and a counter -/
+/-! ## The encoding: a digest and a counter -/
 
 /-- **The counter's bytes**: `BE_32(c)` is the first four bytes of the cell of `c`'s byte
 reversal. -/
-theorem bigEndianBytes_counter (ctr : Sphincs.EncodingCounter) :
-    Sphincs.bigEndianBytes 4 ctr = (cellBytes (eOfNat (beWordAt 0 ctr.toNat))).take 4 := by
-  have e : ctr = BitVec.ofNat 32 ctr.toNat :=
-    BitVec.eq_of_toNat_eq (Nat.mod_eq_of_lt ctr.isLt).symm
+theorem toByte_counter (ctr : UInt32) :
+    (toByte 4 ctr.toNat).toList = (cellBytes (eOfNat (beWordAt 0 ctr.toNat))).take 4 := by
   rw [cellBytes_eOfNat (lt_of_lt_of_le (beWordAt_zero_lt _) (by norm_num)),
-    ← leBytes_append _ 4 12, List.take_left' (by simp)]
-  conv_lhs => rw [e]
-  exact bigEndianBytes_four _
+    ← leBytes_append _ 4 12, List.take_left' (by simp), toByte, toBE_four]
 
 theorem length_flatMap_cellBytes : ∀ cs : List E, (cs.flatMap cellBytes).length = 16 * cs.length
   | [] => rfl
@@ -233,44 +256,25 @@ theorem take_cellsBytes_append (cs : List E) (x : E) (k : Nat) (hk : k ≤ 16) :
     List.take_of_length_le (by omega), hl, show 16 * cs.length + k - 16 * cs.length = k by omega]
   simp
 
-/-- **The encoding's hash over cells**: `PK.seed ‖ ADRS ‖ M ‖ BE_32(c)`, `M` the bytes of the cells
-`vs`, is the hash of the first `16 (|vs| + 3) + 4` bytes of `PK.seed`, the address cells, `vs` and
-the counter's cell, which holds `c`'s byte reversal. -/
-theorem addressedHash_encoding (pp : E) (layer tree : Nat) (ty : Sphincs.AddressType)
-    (kp w2 w3 : Nat) (vs : List E) (ctr : Sphincs.EncodingCounter) :
-    Sphincs.Verification.addressedHash (m := Id) keccakF1600 (cellVal pp)
-        (Sphincs.makeAddress layer tree ty kp w2 w3)
-        (vs.flatMap cellBytes ++ Sphincs.bigEndianBytes 4 ctr) =
-      cellVal (digestHalves (keccak256 ((cellsBytes ([pp, adrsCell0 layer tree,
-        adrsCell1 ty.word kp w2 w3] ++ vs ++ [eOfNat (beWordAt 0 ctr.toNat)])).take
-          (16 * (vs.length + 3) + 4)))).1 := by
-  show truncateHash (keccakHash (m := Id) keccakF1600 (Sphincs.addressedHashInput (cellVal pp)
-    (Sphincs.makeAddress layer tree ty kp w2 w3) (vs.flatMap cellBytes ++
-      Sphincs.bigEndianBytes 4 ctr))) = _
-  rw [keccakHash_keccakF1600, truncateHash_keccakBits,
-    show 16 * (vs.length + 3) + 4 =
-      16 * ([pp, adrsCell0 layer tree, adrsCell1 ty.word kp w2 w3] ++ vs).length + 4 by
-      simp only [List.length_append, List.length_cons, List.length_nil]; ring,
-    take_cellsBytes_append _ _ 4 (by norm_num), Sphincs.addressedHashInput, hasherInput,
-    bytesLE_cellVal, adrs_toBytes_cells, bigEndianBytes_counter]
-  simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-    List.append_assoc]
-  rfl
+/-- **The encoding's hash over cells**: `PK.seed ‖ ADRS ‖ M ‖ BE_32(c)`, `M` a digest that is a
+cell, is the hash of the first 68 bytes of `PK.seed`, the address cells, `M` and the counter's cell,
+which holds `c`'s byte reversal. -/
+theorem thS_encoding {pp a0 a1 : E} {adr : Adrs} (ha : adr.toList = cellBytes a0 ++ cellBytes a1)
+    (m : E) (ctr : UInt32) :
+    (th (EthLib.Cryptography.Sphincs.pureHash sF) (sd pp) adr
+        (EthLib.Base.packBytes (sd m) ++ EthLib.Base.packBytes (toByte 4 ctr.toNat))).run =
+      sd (digestHalves (keccak256 ((cellsBytes [pp, a0, a1, m,
+        eOfNat (beWordAt 0 ctr.toNat)]).take 68))).1 := by
+  rw [thS_bytes, ha]
+  congr 4
+  rw [show (68 : Nat) = 16 * [pp, a0, a1, m].length + 4 from rfl,
+    show [pp, a0, a1, m, eOfNat (beWordAt 0 ctr.toNat)] =
+      [pp, a0, a1, m] ++ [eOfNat (beWordAt 0 ctr.toNat)] from rfl,
+    take_cellsBytes_append _ _ 4 (by norm_num), ← toByte_counter]
+  simp only [ByteArray.data_append, Array.toList_append,
+    EthLib.Cryptography.HashSig.toList_data_packBytes, toList_sd, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil, List.append_assoc]
 
-/-- The encoding's hash of one digest, the message a layer signs, and the counter: the guest's
-`KECCAK` of `[P, A0, A1 + WOTS_ENC, M, counter]` cut at 68 bytes. -/
-theorem addressedHash_encodingDigest (pp m : E) (layer tree : Nat) (ty : Sphincs.AddressType)
-    (kp w2 w3 : Nat) (ctr : Sphincs.EncodingCounter) :
-    Sphincs.Verification.addressedHash (m := Id) keccakF1600 (cellVal pp)
-        (Sphincs.makeAddress layer tree ty kp w2 w3)
-        (littleEndianBytes 16 (cellVal m) ++ Sphincs.bigEndianBytes 4 ctr) =
-      cellVal (digestHalves (keccak256 ((cellsBytes [pp, adrsCell0 layer tree,
-        adrsCell1 ty.word kp w2 w3, m, eOfNat (beWordAt 0 ctr.toNat)]).take 68))).1 := by
-  rw [digest_cells, addressedHash_encoding]
-  rfl
-
-/-- The bytes of cells ending in the counter's cell are zero past its four bytes (what the guest's
-`KECCAK` of `len = 16 |cs| + 4` needs, `kMsg_sound`). -/
 theorem cellsBytes_counterCell_zero (cs : List E) (ctr : Nat) :
     ∀ j, 16 * cs.length + 4 ≤ j → (cellsBytes (cs ++ [eOfNat (beWordAt 0 ctr)])).getD j 0 = 0 := by
   intro j hj
@@ -400,43 +404,6 @@ theorem adrsCell1_add_type {t keyPair word2 word3 : Nat} (ht : t < 256) :
     adrsCell1 0 keyPair word2 word3 + word (t * 2 ^ 24) 0 = adrsCell1 t keyPair word2 word3 := by
   rw [← lit_of_lt (c := t * 2 ^ 24) (by omega), ← beWordAt_zero_of_lt ht]
   exact adrsCell1_add_word0 t keyPair word2 word3
-
-/-! ## The hash domains' address cells -/
-
-/-- **Each hash domain's two address cells** (`hashDomainFields`): a chain step type `WOTS_HASH`
-(`0`), the leaf `WOTS_PK` (`1`), a node `TREE` (`2`, key pair `0`), the encoding `WOTS_ENC` (`7`),
-FORS leaves and nodes `FORS_TREE` (`3`) at the bottom key `K_0(idx)`, their height and
-`forsTreeIndex`, the FORS roots `FORS_ROOTS` (`4`). -/
-def hashDomainCells : Sphincs.HashDomain → E × E
-  | .chain layer tree leaf chainIndex step =>
-      (adrsCell0 layer.val tree.val, adrsCell1 0 leaf.val chainIndex.val step.val)
-  | .leaf layer tree leaf => (adrsCell0 layer.val tree.val, adrsCell1 1 leaf.val 0 0)
-  | .node layer tree height nodeIndex =>
-      (adrsCell0 layer.val tree.val, adrsCell1 2 0 height nodeIndex)
-  | .encoding layer tree leaf => (adrsCell0 layer.val tree.val, adrsCell1 7 leaf.val 0 0)
-  | .forsLeaf index forsTree forsLeaf =>
-      (adrsCell0 0 (Sphincs.treeOfIndex 0 index).val,
-        adrsCell1 3 (Sphincs.leafOfIndex 0 index).val 0
-          (Sphincs.forsTreeIndex forsTree 0 forsLeaf.val))
-  | .forsNode index forsTree height node =>
-      (adrsCell0 0 (Sphincs.treeOfIndex 0 index).val,
-        adrsCell1 3 (Sphincs.leafOfIndex 0 index).val height
-          (Sphincs.forsTreeIndex forsTree height node))
-  | .forsRoots index =>
-      (adrsCell0 0 (Sphincs.treeOfIndex 0 index).val,
-        adrsCell1 4 (Sphincs.leafOfIndex 0 index).val 0 0)
-
-/-- **A hash domain's address bytes are its two cells'.** -/
-theorem hashDomain_cells (d : Sphincs.HashDomain) :
-    (Sphincs.hashDomainFields d).toBytes =
-      cellBytes (hashDomainCells d).1 ++ cellBytes (hashDomainCells d).2 := by
-  cases d <;> exact adrs_toBytes_cells _ _ _ _ _ _
-
-/-- **The tweakable hash of cells at a hash domain.** -/
-theorem tweakableHash_sphincsCells (pp : E) (d : Sphincs.HashDomain) (vs : List E) :
-    Sphincs.Verification.tweakableHash (m := Id) keccakF1600 (cellVal pp) d (vs.flatMap cellBytes) =
-      cellVal (hcell ([pp, (hashDomainCells d).1, (hashDomainCells d).2] ++ vs)).1 :=
-  addressedHash_of_cells (hashDomain_cells d) vs
 
 end
 end LeanVM.Guest.B1.Sig

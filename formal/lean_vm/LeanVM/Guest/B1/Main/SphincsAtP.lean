@@ -48,35 +48,39 @@ theorem verify_sig_lean_sphincs_not_loop : coreProgram.loop fn_idx% «verify_sig
 
 /-- **Layer `L`'s call of `sp_wots`, placed, with its pops**, when it is the honest one. -/
 theorem layer_relAtInP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} (hm : Sig.MemOK rd 64)
-    {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature} {σ : Val} {L : Sphincs.Layer} {S : E}
-    (hT : Sphincs.TargetSum.Valid
-      (Sphincs.TargetSum.base2bDigits (Sig.cellVal (Sig.layerEnc pk (Sig.digestIdx pk m sig) sig L S))))
+    {pk : EthLib.Cryptography.Sphincs.PublicKey} {m : HashSig.Message}
+    {sig : EthLib.Cryptography.Sphincs.Signature} {σ : Val} {L : EthLib.Cryptography.Sphincs.Layer}
+    {S : E}
+    (hT : Sig.CodewordDigest
+      (Sig.sd (Sig.layerEnc pk (Sig.digestIdx pk m sig) (Sig.sigLayer sig L) S)))
     (h : Sig.LayerCallAt pk m sig σ L S) (R : ℕ → Prop) (fp : ℕ) :
-    RelAtInP coreProgram fs cert rd R (fun _ => False) fp (fs fn_idx% «sp_wots») fn_idx% «sp_wots» ((Sig.sCallArgs L.val).map σ)
-      ([Sig.sLeafOf L.val].map σ) (Sig.spKid pk m sig L S) := by
-  have hr := spWots_relAtInP fs cert hm pk.publicSeed L (Sphincs.treeOfIndex L (Sig.digestIdx pk m sig))
-    (Sphincs.leafOfIndex L (Sig.digestIdx pk m sig)) (Sig.cellVal (Sig.layerEnc pk (Sig.digestIdx pk m sig) sig L S))
-    (sig.layers L).chainValues hT R fp
-  rw [Sig.cellOf128_cellVal] at hr
+    RelAtInP coreProgram fs cert rd R (fun _ => False) fp (fs fn_idx% «sp_wots») fn_idx% «sp_wots»
+      ((Sig.sCallArgs L.toNat).map σ) ([Sig.sLeafOf L.toNat].map σ) (Sig.spKid pk m sig L S) := by
+  have hr := spWots_relAtInP fs cert hm pk.pkSeed
+    (EthLib.Cryptography.Sphincs.OtsKey.ofIndex L (Sig.digestIdx pk m sig))
+    (Sig.sd (Sig.layerEnc pk (Sig.digestIdx pk m sig) (Sig.sigLayer sig L) S))
+    (Sig.sigLayer sig L).chainValues hT R fp
+  rw [Sig.dc_sd] at hr
   rw [h.1, List.map_cons, List.map_nil, h.2]
   exact hr
 
-/-- **The three layers' encodings reach the target sum**, for a signature that verifies. -/
-theorem sp_layers_valid {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
-    Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits
-        (Sig.cellVal (Sig.layerEnc pk (Sig.digestIdx pk m sig) sig ⟨0, by decide⟩ (Sig.forsKeyCell pk m sig)))) ∧
-      Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits
-        (Sig.cellVal (Sig.layerEnc pk (Sig.digestIdx pk m sig) sig ⟨1, by decide⟩ (Sig.sRoot0 pk m sig)))) ∧
-      Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits
-        (Sig.cellVal (Sig.layerEnc pk (Sig.digestIdx pk m sig) sig ⟨2, by decide⟩ (Sig.sRoot1 pk m sig)))) := by
+/-- **The three layers' encodings are codewords**, for a signature that verifies. -/
+theorem sp_layers_valid {pk : EthLib.Cryptography.Sphincs.PublicKey} {m : HashSig.Message}
+    {sig : EthLib.Cryptography.Sphincs.Signature}
+    (hv : LeanSphincs.verifyWithKeccak pk m sig = true) :
+    Sig.CodewordDigest (Sig.sd (Sig.layerEnc pk (Sig.digestIdx pk m sig) (Sig.sigLayer sig .bottom)
+        (Sig.forsKeyCell pk m sig))) ∧
+      Sig.CodewordDigest (Sig.sd (Sig.layerEnc pk (Sig.digestIdx pk m sig)
+        (Sig.sigLayer sig .middle) (Sig.sRoot0 pk m sig))) ∧
+      Sig.CodewordDigest (Sig.sd (Sig.layerEnc pk (Sig.digestIdx pk m sig) (Sig.sigLayer sig .top)
+        (Sig.sRoot1 pk m sig))) := by
   obtain ⟨r0, r1, h0, h1, h2⟩ := (Sig.verifyWithKeccak_iff_stages pk m sig).mp hv
   rw [Sig.sForsKeyOf_eq] at h0
-  obtain ⟨hV0, hr0⟩ := Sig.layer_cells h0
+  obtain ⟨hV0, hr0⟩ := Sig.layer_cells (ls := Sig.sigLayer sig .bottom) h0
   rw [hr0] at h1
-  obtain ⟨hV1, hr1⟩ := Sig.layer_cells h1
+  obtain ⟨hV1, hr1⟩ := Sig.layer_cells (ls := Sig.sigLayer sig .middle) h1
   rw [hr1] at h2
-  exact ⟨hV0, hV1, (Sig.layer_cells h2).1⟩
+  exact ⟨hV0, hV1, (Sig.layer_cells (ls := Sig.sigLayer sig .top) h2).1⟩
 
 /-- **`verify_sig_lean_sphincs` placed with its pops, every node exact**, in its frame and its three calls of
 `sp_wots`. -/
@@ -84,7 +88,7 @@ theorem verifySigPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) :
     VerifySigPQ fs cert (fs fn_idx% «verify_sig_lean_sphincs» + 3 * fs fn_idx% «sp_wots») fun rd => ExactAt coreProgram rd := by
   intro rd R p bb pk m sig hm hbb hat hv hreg hregb fp
   obtain ⟨σ, h0, h1, hb, hwk, -, hcs, hS⟩ := Sig.verify_sig_lean_sphincs_complete_vals (fun _ _ _ => True) rd p bb pk m sig
-    (fun _ _ _ _ _ _ _ => trivial) hm hbb hat hv
+    (fun _ _ _ _ _ => trivial) hm hbb hat hv
   have hw := walk_straight σ [] sPreR sStraight
   set es := sPreR.flatMap (slEvs σ) with hes
   have hwf := coreProgram_wf _ (List.mem_of_find?_eq_some Sig.find_verify_sig_lean_sphincs)

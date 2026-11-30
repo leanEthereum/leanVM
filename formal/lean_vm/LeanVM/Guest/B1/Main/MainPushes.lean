@@ -182,11 +182,11 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     (hx : SameStreams px (Hints.listPushes "claims"
       (s.claims.xmss.map fun c ↦ Hints.claimCells (xmssRoot c) (xmssParam c) c.2)))
     (hs : SameStreams ps (Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2)))
+      (s.claims.sphincs.map fun c ↦ Hints.claimCells (sphincsSeed c) (sphincsRoot c) c.2)))
     (h0 : SameStreams p0 ((xPlan s w).duplicates.map fun c ↦ ("dup_claims",
         Hints.claimCells (xmssRoot c) (xmssParam c) c.2)))
     (h1 : SameStreams p1
-      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.claimCells c.1.publicSeed c.1.root c.2)))
+      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", Hints.claimCells (sphincsSeed c) (sphincsRoot c) c.2)))
     (h2 : SameStreams p2 ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2)))
     (h3 : SameStreams p3 ((w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
@@ -237,9 +237,9 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
       ("fs_seed", digestCells seed)] ++
     Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells (xmssRoot c) (xmssParam c)
         c.2) ++
-    Hints.listPushes "claims" (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2) ++
+    Hints.listPushes "claims" (s.claims.sphincs.map fun c ↦ Hints.claimCells (sphincsSeed c) (sphincsRoot c) c.2) ++
     ((xPlan s w).duplicates.map (fun c ↦ Hints.claimCells (xmssRoot c) (xmssParam c) c.2) ++
-      (sPlan s w).duplicates.map (fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2)).map ("dup_claims", ·) ++
+      (sPlan s w).duplicates.map (fun c ↦ Hints.claimCells (sphincsSeed c) (sphincsRoot c) c.2)).map ("dup_claims", ·) ++
     (w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2) ++
     (w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap

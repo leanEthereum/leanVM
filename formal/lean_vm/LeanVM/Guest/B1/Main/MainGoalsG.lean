@@ -145,9 +145,9 @@ theorem ss_lt {j : ℕ} (hj : j < (hRawS s w).length) : (slotsOf (sPlan s w)).ge
   rw [List.getD_eq_getElem _ _ hk]
   exact slotS_lt s w hk
 
-theorem ss_verify (hn : NodeRelation bytecode seed s w) (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ}
+theorem ss_verify (hn : NodeRelation bytecode seed s w) (d0 : LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) {j : ℕ}
     (hj : j < (hRawS s w).length) :
-    Sphincs.verifyWithKeccak ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2 ((hRawS s w).getD j d0).2 =
+    LeanSphincs.verifyWithKeccak ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2 ((hRawS s w).getD j d0).2 =
       true := by
   rw [List.getD_eq_getElem _ _ hj]
   exact hn.1.2.1 _ (List.getElem_mem hj)
@@ -163,10 +163,10 @@ theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w)) {j : ℕ}
   exact this
 
 theorem ss_claim {rd : Reader} (hL : MemL rd (hLmain fs fp seed s w))
-    (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ} (hj : j < (hRawS s w).length) :
+    (d0 : LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) {j : ℕ} (hj : j < (hRawS s w).length) :
     Sig.ClaimAt rd (gen ^ (hPos seed s w fs fp 1 + 4 * (slotsOf (sPlan s w)).getD j 0))
-      (Sig.cellOf128 ((hRawS s w).getD j d0).1.1.publicSeed)
-      (Sig.cellOf128 ((hRawS s w).getD j d0).1.1.root)
+      (Sig.dc ((hRawS s w).getD j d0).1.1.pkSeed)
+      (Sig.dc ((hRawS s w).getD j d0).1.1.root)
       (Sig.cellOf128 (((hRawS s w).getD j d0).1.2.extractLsb' 0 128))
       (Sig.cellOf128 (((hRawS s w).getD j d0).1.2.extractLsb' 128 128)) := by
   obtain ⟨hk, hc⟩ := sslot hj
@@ -185,7 +185,7 @@ theorem ss_regClaim {j : ℕ} (hj : j < (hRawS s w).length) {k : ℕ} (hk : k < 
 end
 
 /-- **The raw leanSPHINCS signatures' honest data.** -/
-def rawSD (hn : NodeRelation bytecode seed s w) (d0 : LeanSphincsClaim × Sphincs.Signature) :
+def rawSD (hn : NodeRelation bytecode seed s w) (d0 : LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) :
     RawSData (hRawS s w).length (rY s w) (rX s w) (hRawX s w).length (hPos seed s w fs fp 2)
       (hPos seed s w fs fp 1) (hPos seed s w fs fp 3) (hLmain fs fp seed s w) where
   slot j := (slotsOf (sPlan s w)).getD j 0

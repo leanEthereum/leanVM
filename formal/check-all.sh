@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package (with `fast_fields`, which it requires) and the five proof
+# Builds and checks the statement package (with `fast_fields`, which it requires) and the four proof
 # projects as .github/workflows/lean.yml does, one after another, each in its own directory with its
 # own manifest, then lean_vm against this repository's Rust (`leanvm`). The files derived from the
 # guest are not committed: the first build that reads them writes them (`regen-guest.sh`), so
 # `statement`, `lean_vm`, `leanvm` and `lean` need cargo. `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [leanvm]
-#   (default: all seven; `lean` is the first six, built together first, `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_da] [lean_vm] [leanvm]
+#   (default: all six; `lean` is the first five, built together first, `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -217,7 +217,7 @@ common() {
   build common 'Common'
   axioms common Common Common.indifferentiability Common.transfer Common.transfer2 \
     Common.keccak256_transfer Common.keccak256_transfer2 \
-    Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
+    Common.SufCma.rpm_le_romB Common.EthLibGame.stronglyUnforgeable_of_ethLib \
     Common.SeedDuplex.duplex_le
 }
 
@@ -227,14 +227,6 @@ lean_xmss() {
   build lean_xmss 'XmssSecurity'
   axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rpm_security \
     XmssSecurity.verifyWithKeccak_of_signWith
-}
-
-lean_sphincs() {
-  no_escapes lean_sphincs
-  cache_get lean_sphincs
-  # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
-  build lean_sphincs '(Sphincs|FORS)/'
-  axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -252,33 +244,32 @@ EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff 
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run)
 
 # The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
-# lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
+# lean_vm, whose workspace holds the other five, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
-  @lean-xmss-security/XmssSecurity
-  @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
+  @lean-xmss-security/XmssSecurity @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
-  for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
+  for p in Statement fast_fields common lean_xmss lean_da lean_vm; do
     no_escapes "$p"
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
   # are asked there, so their own packages are never read.
-  for p in Statement common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  for p in Statement common lean_xmss lean_da; do once "cache:$p" || true; done
   cache_get lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  step "all seven projects: one build, its modules admitted by memory"
+  step "all six projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: (Common|XmssSecurity|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
-  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do once "build:$p"; done
+  for p in Statement common lean_xmss lean_da lean_vm; do once "build:$p"; done
   axioms_in=lean_vm
 }
 
@@ -344,9 +335,8 @@ vectors() {
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
-  # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
-  # lean_sphincs' `lake exe signature-kat`)
-  bg "leanvm: EthLib's vectors on the statement's verifiers, compiled (scheme-vectors)" \
+  # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`)
+  bg "leanvm: EthLib's leanXMSS vectors on the statement's verifier, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   # Every fixture's wire proof (`proof.wire`, `Proof::to_bytes`) and the Rust test's vector, and their
@@ -391,16 +381,16 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the seven Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the six Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm) ;;
+    lean) projects+=(together statement common lean_xmss lean_da lean_vm) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_da lean_vm leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -411,7 +401,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | leanvm) "$p" ;;
+    together | statement | common | lean_xmss | lean_da | lean_vm | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

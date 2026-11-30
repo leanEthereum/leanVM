@@ -81,8 +81,8 @@ def cellOfBytes (b : List UInt8) : E :=
 def cellsOfBytes (b : List UInt8) : List E :=
   (List.range (b.length / 16)).map fun i ↦ cellOfBytes (b.drop (16 * i))
 
-/-- A 128-bit value as its cell. -/
-def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
+/-- A leanSPHINCS digest, `PK.seed` or randomizer as its cell: its `16` bytes. -/
+def cellOfDigest (v : Vector UInt8 16) : E := cellOfBytes v.toList
 
 /-- Bytes, each in the exponent. -/
 def exponentBytes (bytes : List UInt8) : Entry :=
@@ -109,8 +109,9 @@ def digitGroups (digits : List ℕ) : List (String × Entry) :=
   (digitHints digitGroup digits).map ("digits", ·)
 
 /-- The ordered children of a node and its sibling: the sibling first when `right`. -/
-def ordered (right : Bool) (node sibling : BitVec 128) : Entry :=
-  if right then [cell128 sibling, cell128 node] else [cell128 node, cell128 sibling]
+def ordered (right : Bool) (node sibling : Vector UInt8 16) : Entry :=
+  if right then [cellOfDigest sibling, cellOfDigest node]
+  else [cellOfDigest node, cellOfDigest sibling]
 
 /-! ## Coverage -/
 
@@ -203,79 +204,82 @@ def xmssHints (pk : EthLib.Cryptography.Xmss.PublicKey) (message : HashSig.Messa
   ("lx_index", shifts.map fun x ↦ E.ofLimbs (K.ofBits x) (K.ofBits 0)) ::
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)) :: bottom ++ top
 
-/-! ## A leanSPHINCS signature -/
+/-! ## A leanSPHINCS signature
+
+Every hash is EthLib's leanSPHINCS hash over Keccak-f[1600] (`LeanSphincs.sphincsHash`), and every
+value the hints carry is one that EthLib's verification computes (`verifyWith`).
+-/
+
+section Sphincs
+
+open EthLib.Cryptography.Sphincs (PkSeed TreeOpening Layer LayerSignature OtsKey PublicKey Signature
+  forsLeafHash forsNodeHash encode otsLeaf nodeHash hMsgCalls hMsg digestIndex digestLeaves
+  forsRecover toByte)
+open EthLib.Cryptography.Sphincs.Constants (DIGEST_CALLS FORS_TREES FORS_HEIGHT V)
 
 /-- The bytes of `H_msg`'s two calls past its `34` (the second call's bytes `2` to `7`), each in the
 exponent, one entry (`sp_unused`). -/
-def sphincsUnusedEntry (outputs : Sphincs.DigestCall → HashSig.HashOutput) : Entry :=
-  (List.range 6).map fun k ↦ count (Sphincs.digestValue outputs / 2 ^ (8 * (34 + k)) % 256)
+def sphincsUnusedEntry (calls : Vector (Vector UInt8 32) DIGEST_CALLS) : Entry :=
+  (List.range 6).map fun k ↦ count ((calls.toList.flatMap Vector.toList).getD (34 + k) 0).toNat
 
 /-- A counter's four bytes, most significant first, each in the exponent, one entry
 (`sp_counter`). -/
-def sphincsCounterEntry (counter : Sphincs.EncodingCounter) : Entry :=
-  exponentBytes (Sphincs.bigEndianBytes 4 counter)
+def sphincsCounterEntry (counter : UInt32) : Entry :=
+  exponentBytes (toByte 4 counter.toNat).toList
 
 /-- One FORS tree's hints: the ordered children of every node on its climb, from the leaf up
 (`sp_fors_nodes`). -/
-def sphincsForsNodes (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
-    (tree : Sphincs.ForsTreeIndex) (leaf : Sphincs.ForsLeafIndex)
-    (opening : Sphincs.ForsTreeOpening) : List (String × Entry) :=
-  let path := fun level ↦
-    if h : level < Sphincs.forsTreeHeight then opening.path ⟨level, h⟩ else 0
-  let value := Id.run (Sphincs.Verification.forsLeafHash (m := Id) keccakF1600 publicSeed index
-    tree leaf opening.secret)
-  let fold := fun levels ↦ Id.run (HashSig.OverPermutation.foldPath (m := Id)
-    (fun level node ↦ Sphincs.Verification.tweakableHash keccakF1600 publicSeed
-      (.forsNode index tree (level + 1) node))
-    leaf.val path levels value)
-  (List.range Sphincs.forsTreeHeight).map fun l ↦
-    ("sp_fors_nodes", ordered (leaf.val.testBit l) (fold l) (path l))
+def sphincsForsNodes (pkSeed : PkSeed) (idx : ℕ) (tree : Fin FORS_TREES)
+    (leaf : Fin (2 ^ FORS_HEIGHT)) (opening : TreeOpening) : List (String × Entry) :=
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let value := Id.run (forsLeafHash hash pkSeed idx tree leaf.val opening.secret)
+  let fold := fun levels ↦ Id.run (EthLib.Cryptography.Merkle.climb
+    (forsNodeHash hash pkSeed idx tree) ⟨0, leaf.val⟩ value (opening.path.toList.take levels))
+  (List.range FORS_HEIGHT).map fun l ↦
+    ("sp_fors_nodes", ordered (leaf.val.testBit l) (fold l) (opening.path.toList.getD l default))
 
-/-- One layer's hints: the counter's bytes, the codeword's digits, the chain values
-(`chain_starts`) and the ordered children of every node on the key's path (`siblings`); and the
-root the layer reaches, which the layer above signs. -/
-def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
-    (σ : Sphincs.Signature) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
-    List (String × Entry) × HashSig.Digest :=
-  let tree := Sphincs.treeOfIndex layer index
-  let leaf := Sphincs.leafOfIndex layer index
-  let part := σ.layers layer
-  let encoding := Id.run (Sphincs.Verification.encode (m := Id) keccakF1600 publicSeed layer tree
-    leaf signed part.counter)
-  let digits := (List.finRange Sphincs.chainCount).map fun i ↦ (encoding.map (· i |>.val)).getD 0
-  let starts := (List.finRange Sphincs.chainCount).map fun i ↦
-    ("chain_starts", [cell128 (part.chainValues i)])
-  let value := (Id.run (Sphincs.Verification.otsLeaf (m := Id) keccakF1600 publicSeed layer tree
-    leaf signed part.counter part.chainValues)).getD 0
-  let fold := fun levels ↦ Id.run (Sphincs.Verification.treeFold (m := Id) keccakF1600 publicSeed
-    layer tree leaf (Sphincs.Verification.layerPath σ layer) levels value)
-  let siblings := (List.range (Sphincs.layerHeight layer)).map fun l ↦
-    ("siblings", ordered (leaf.val.testBit l) (fold l) (Sphincs.Verification.layerPath σ layer l))
+/-- One layer's hints, the one-time key of index `idx` on `layer` signing `signed`: the counter's
+bytes, the codeword's digits, the chain values (`chain_starts`) and the ordered children of every
+node on the key's path (`siblings`); and the root the layer reaches, which the layer above signs. -/
+def sphincsLayer (pkSeed : PkSeed) (idx : ℕ) (layer : Layer) (part : LayerSignature layer)
+    (signed : EthLib.Cryptography.Sphincs.Digest) :
+    List (String × Entry) × EthLib.Cryptography.Sphincs.Digest :=
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let key := OtsKey.ofIndex layer idx
+  let codeword := Id.run (encode hash pkSeed key signed part.counter)
+  let digits := (List.range V).map fun i ↦
+    (codeword.bind fun x ↦ x.toList[i]?.map Fin.val).getD 0
+  let starts := part.chainValues.toList.map fun value ↦ ("chain_starts", [cellOfDigest value])
+  let value := (Id.run (otsLeaf hash pkSeed key signed part.counter part.chainValues)).getD default
+  let fold := fun levels ↦ Id.run (EthLib.Cryptography.Merkle.climb
+    (nodeHash hash pkSeed layer key.tree) ⟨0, key.leaf⟩ value (part.path.toList.take levels))
+  let siblings := (List.range layer.height).map fun l ↦
+    ("siblings", ordered (key.leaf.testBit l) (fold l) (part.path.toList.getD l default))
   ([("sp_counter", sphincsCounterEntry part.counter)] ++ digitGroups digits ++ starts ++ siblings,
-    fold (Sphincs.layerHeight layer))
+    fold layer.height)
 
 /-- A leanSPHINCS signature's hints: the randomizer (`sp_rand`), `H_msg`'s bytes past its `34`,
 every FORS tree's secret (`sp_fors_secrets`), every tree's climb, then each layer's, bottom first,
 the bottom one-time key signing the FORS key and each above the root below. -/
-def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
+def sphincsHints (pk : PublicKey) (message : HashSig.Message) (σ : Signature) :
     List (String × Entry) :=
-  let publicSeed := pk.publicSeed
-  let outputs := fun call ↦ Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600
-    σ.randomizer publicSeed pk.root message call)
-  let digest := Sphincs.truncateMessageDigest outputs
-  let index := Sphincs.digestIndex digest
-  let leaves := Sphincs.digestForsLeaves digest
-  let trees := List.finRange Sphincs.forsTreeCount
-  let secrets := trees.map fun c ↦ ("sp_fors_secrets", [cell128 (σ.forsOpening c).secret])
-  let climbs := trees.flatMap fun c ↦
-    sphincsForsNodes publicSeed index c (leaves c) (σ.forsOpening c)
-  let forsKey := Id.run (Sphincs.Verification.forsRecover (m := Id) keccakF1600 publicSeed index
-    leaves σ.forsOpening)
-  let (bottom, rootB) := sphincsLayer publicSeed index σ 0 forsKey
-  let (middle, rootM) := sphincsLayer publicSeed index σ 1 rootB
-  let (top, _) := sphincsLayer publicSeed index σ 2 rootM
-  [("sp_rand", [cell128 σ.randomizer]), ("sp_unused", sphincsUnusedEntry outputs)] ++ secrets ++
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let msg := LeanSphincs.bytesOfBits 32 message
+  let calls := Id.run (hMsgCalls hash σ.randomizer pk.pkSeed pk.root msg)
+  let digest := Id.run (hMsg hash σ.randomizer pk.pkSeed pk.root msg)
+  let idx := digestIndex digest
+  let leaves := digestLeaves digest
+  let trees := List.finRange FORS_TREES
+  let secrets := trees.map fun c ↦ ("sp_fors_secrets", [cellOfDigest σ.fors[c].secret])
+  let climbs := trees.flatMap fun c ↦ sphincsForsNodes pk.pkSeed idx c leaves[c] σ.fors[c]
+  let forsKey := Id.run (forsRecover hash pk.pkSeed idx leaves σ.fors)
+  let (bottom, rootB) := sphincsLayer pk.pkSeed idx .bottom σ.bottom forsKey
+  let (middle, rootM) := sphincsLayer pk.pkSeed idx .middle σ.middle rootB
+  let (top, _) := sphincsLayer pk.pkSeed idx .top σ.top rootM
+  [("sp_rand", [cellOfDigest σ.randomizer]), ("sp_unused", sphincsUnusedEntry calls)] ++ secrets ++
     climbs ++ bottom ++ middle ++ top
+
+end Sphincs
 
 /-! ## LeanDA -/
 
@@ -487,7 +491,7 @@ def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w :
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes xmssPublicKeyBytes c)
-  let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes Sphincs.PublicKey.toBytes c)
+  let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes sphincsPublicKeyBytes c)
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),

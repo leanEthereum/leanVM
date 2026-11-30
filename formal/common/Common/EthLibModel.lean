@@ -1,6 +1,6 @@
 module
 
-public import XmssSecurity.State
+public import Common.EthLibState
 public import EthLib.Cryptography.Proofs.Hash.Keccak.OneBlock
 public import EthLib.Cryptography.Proofs.SufCma.Permutation
 
@@ -16,9 +16,9 @@ in leanVM's model with the law it has in EthLib's
 
 @[expose] public section
 
-namespace XmssSecurity
+namespace Common
 
-open OracleComp OracleSpec Common
+open OracleComp OracleSpec
 open EthLib.Cryptography.LazyPermutation (PermSpec PermCache)
 open EthLib.Cryptography.Hash.Keccak (State)
 
@@ -407,6 +407,6 @@ theorem runWithRandomPermutation_simulateQ_ethLibOracles {α : Type} [Measurable
   rw [EthLib.Cryptography.SufCma.runIn_randomPermutationModel]
   exact EvalDistEq.evalDist_eq h
 
-end XmssSecurity
+end Common
 
 end

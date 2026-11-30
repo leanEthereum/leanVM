@@ -6,9 +6,8 @@ import LeanVM.Ram.Lang.Flat.Encode
 /-!
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
-`Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
-leanSPHINCS signature's layers read through `layerAt` and the decoder's memory vector, both
-compiled by hand (`ram_given`, `Ram/Rules/Flat.lean`).
+`Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names,
+and the decoder's memory vector, compiled by hand (`ram_given`, `Ram/Rules/Flat.lean`).
 -/
 
 namespace LeanVMTests.Ram.Chains
@@ -24,14 +23,11 @@ ram_compile readExecutionC := readExecution
 
 /-! ## The encoders -/
 
-ram_given layerAtC := LeanVM.Ram.layerAt_ramRuns
-ram_rewrite layers_eq_layerAt
-ram_compile flatBitsFromC measure fun _ n _ i _ ↦ n - i := @flatBitsFrom
+ram_compile flatBytesFromC measure fun _ n _ i _ ↦ n - i := @flatBytesFrom
 ram_compile flatMemoryFromC measure fun n _ i _ ↦ n - i := @flatMemoryFrom
 ram_compile flatExecutionC := @flatExecution
-ram_compile flatForsFromC measure fun _ i _ ↦ Sphincs.forsTreeCount - i := flatForsFrom
-ram_compile flatSphincsLayersFromC measure fun _ i _ ↦ Sphincs.layerCount - i :=
-  flatSphincsLayersFrom
+ram_compile flatForsFromC measure fun n _ i _ ↦ n - i := @flatForsFrom
+ram_enc EthLib.Cryptography.Sphincs.Layer
 ram_compile flatSphincsSignatureC := flatSphincsSignature
 
 /-! ## The memory vector -/
@@ -76,24 +72,21 @@ info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i :
 #guard_msgs (whitespace := lax) in
 #check @readExecutionC.price_eq
 /--
-info: layerAtC.costSpec : ∀ (P : MachineProgram),
-  Includes P layerAtC.costDeps →
-    ∀ (σ : Sphincs.Signature) (i : Sphincs.Layer),
-      LeanVM.Ram.RunsBody P layerAtC.costIdx [encodeValue σ, encodeValue i] (encodeValue (layerAt σ
-        i))
-        (layerAtC.price σ i)
--/
-#guard_msgs (whitespace := lax) in
-#check @layerAtC.costSpec
-/--
-info: flatSphincsSignatureC.price_eq : ∀ (σ : Sphincs.Signature) (tail : List ℕ),
+info: flatSphincsSignatureC.price_eq : ∀ (σ : EthLib.Cryptography.Sphincs.Signature) (tail : List ℕ),
   flatSphincsSignatureC.price σ tail =
-    LeanVM.Ram.Price.field + LeanVM.Ram.Price.closure 1 + flatSphincsLayersFromC.price σ 0 tail +
+    LeanVM.Ram.Price.field + LeanVM.Ram.Price.field + LeanVM.Ram.Price.field + LeanVM.Ram.Price.field +
+                          LeanVM.Ram.Price.field +
+                        LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.flatSphincsLayer.c0.price σ.top tail +
+                      LeanVM.Ram.Price.call 3 +
+                    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.flatSphincsLayer.c0.price σ.middle
+                      (flatSphincsLayer σ.top tail) +
+                  LeanVM.Ram.Price.call 3 +
+                LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.flatSphincsLayer.c0.price σ.bottom
+                  (flatSphincsLayer σ.middle (flatSphincsLayer σ.top tail)) +
               LeanVM.Ram.Price.call 3 +
-            flatForsFromC.price σ.forsOpening
-              (fun a ↦ flatSphincsSignatureC.lam0.price σ a + LeanVM.Ram.Price.capture 1) 0
-              (flatSphincsLayersFrom σ 0 tail) +
-          LeanVM.Ram.Price.call 3 +
+            flatForsFromC.price σ.fors 0
+              (flatSphincsLayer σ.bottom (flatSphincsLayer σ.middle (flatSphincsLayer σ.top tail))) +
+          LeanVM.Ram.Price.call 4 +
         LeanVM.Ram.Price.ctor 2 +
       LeanVM.Ram.Price.body
 -/

@@ -240,6 +240,19 @@ instance : Parse EthLib.Cryptography.Hash.Keccak.Lanes2 where
     simp only [parseLanes2, nat_at (n := w.lo.toNat + 2 ^ 64 * w.hi.toNat) h, bindP_some, e]
     rfl
 
+/-- Bytes: their number, modulo `2^(8 n)`, least significant byte first. -/
+def parseBytes (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Vector UInt8 n × ℕ) :=
+  bindP (nat a i) fun k j ↦
+    some (bytesOfFin ⟨k % 2 ^ (8 * n), Nat.mod_lt _ (Nat.two_pow_pos _)⟩, j)
+
+instance (priority := high) {n : ℕ} : Parse (Vector UInt8 n) where
+  parse := parseBytes n
+  parse_encode := ofAt fun v _ _ h ↦ by
+    have e : (⟨bytesNat v % 2 ^ (8 * n), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2 ^ (8 * n))) =
+        ⟨bytesNat v, bytesNat_lt v⟩ := Fin.ext (Nat.mod_eq_of_lt (bytesNat_lt v))
+    simp only [parseBytes, nat_at (n := bytesNat v) h, bindP_some, e, bytesOfFin_bytesNat]
+    rfl
+
 /-- A `Fin n`: its number, below `n`. -/
 def parseFin (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Fin n × ℕ) :=
   bindP (nat a i) fun k j ↦ if h : k < n then some (⟨k, h⟩, j) else none
@@ -417,10 +430,11 @@ instance : Parse EthLib.Cryptography.Xmss.PublicKey where
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A leanSPHINCS public key: the public seed, the root. -/
-def parseSphincsPublicKey : Array ℕ → ℕ → Option (Sphincs.PublicKey × ℕ) :=
-  via (fun k : Sphincs.PublicKey ↦ (k.publicSeed, k.root)) fun y ↦ ⟨y.1, y.2⟩
+def parseSphincsPublicKey :
+    Array ℕ → ℕ → Option (EthLib.Cryptography.Sphincs.PublicKey × ℕ) :=
+  via (fun k : EthLib.Cryptography.Sphincs.PublicKey ↦ (k.pkSeed, k.root)) fun y ↦ ⟨y.1, y.2⟩
 
-instance : Parse Sphincs.PublicKey where
+instance : Parse EthLib.Cryptography.Sphincs.PublicKey where
   parse := parseSphincsPublicKey
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
@@ -445,48 +459,36 @@ instance : Parse EthLib.Cryptography.Xmss.Signature where
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A FORS tree's opening: the secret, the path. -/
-def parseForsTreeOpening : Array ℕ → ℕ → Option (Sphincs.ForsTreeOpening × ℕ) :=
-  via (fun o : Sphincs.ForsTreeOpening ↦ (o.secret, o.path)) fun y ↦ ⟨y.1, y.2⟩
+def parseForsTreeOpening :
+    Array ℕ → ℕ → Option (EthLib.Cryptography.Sphincs.TreeOpening × ℕ) :=
+  via (fun o : EthLib.Cryptography.Sphincs.TreeOpening ↦ (o.secret, o.path)) fun y ↦ ⟨y.1, y.2⟩
 
-instance : Parse Sphincs.ForsTreeOpening where
+instance : Parse EthLib.Cryptography.Sphincs.TreeOpening where
   parse := parseForsTreeOpening
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A leanSPHINCS layer's signature: the counter, the chain values, the path. -/
-def parseSphincsLayerSignature (layer : Sphincs.Layer) :
-    Array ℕ → ℕ → Option (Sphincs.LayerSignature layer × ℕ) :=
-  via (fun σ : Sphincs.LayerSignature layer ↦
-      ((σ.counter, σ.chainValues), σ.authenticationPath)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
+def parseSphincsLayerSignature (layer : EthLib.Cryptography.Sphincs.Layer) :
+    Array ℕ → ℕ → Option (EthLib.Cryptography.Sphincs.LayerSignature layer × ℕ) :=
+  via (fun σ : EthLib.Cryptography.Sphincs.LayerSignature layer ↦
+      (σ.counter, σ.chainValues, σ.path)) fun y ↦ ⟨y.1, y.2.1, y.2.2⟩
 
-instance (layer : Sphincs.Layer) : Parse (Sphincs.LayerSignature layer) where
+instance (layer : EthLib.Cryptography.Sphincs.Layer) :
+    Parse (EthLib.Cryptography.Sphincs.LayerSignature layer) where
   parse := parseSphincsLayerSignature layer
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
-    simp only [CostMachine.encode_sphincsLayerSignature, CostMachine.encode_prod, List.append_assoc]
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A leanSPHINCS signature: the randomizer, the FORS openings, the three layers bottom first. -/
-def parseSphincsSignature : Array ℕ → ℕ → Option (Sphincs.Signature × ℕ) :=
-  via (fun σ : Sphincs.Signature ↦
-      ((((σ.randomizer, σ.forsOpening), σ.layers 0), σ.layers 1), σ.layers 2))
-    fun y ↦ ⟨y.1.1.1.1, y.1.1.1.2, Ram.Lang.depFin3 (β := Sphincs.LayerSignature) y.1.1.2 y.1.2 y.2⟩
+/-- A leanSPHINCS signature: the randomizer, the FORS openings, the bottom, middle and top layers'
+signatures. -/
+def parseSphincsSignature :
+    Array ℕ → ℕ → Option (EthLib.Cryptography.Sphincs.Signature × ℕ) :=
+  via (fun σ : EthLib.Cryptography.Sphincs.Signature ↦
+      (σ.randomizer, σ.fors, σ.bottom, σ.middle, σ.top))
+    fun y ↦ ⟨y.1, y.2.1, y.2.2.1, y.2.2.2.1, y.2.2.2.2⟩
 
-instance : Parse Sphincs.Signature where
+instance : Parse EthLib.Cryptography.Sphincs.Signature where
   parse := parseSphincsSignature
-  parse_encode := via_encode _ _
-    (fun σ ↦ by
-      obtain ⟨r, f, l⟩ := σ
-      congr 1
-      funext i
-      match i with
-      | ⟨0, _⟩ => rfl
-      | ⟨1, _⟩ => rfl
-      | ⟨2, _⟩ => rfl)
-    fun σ ↦ by
-      show _ ++ _ ++ (List.ofFn fun layer ↦ CostMachine.encode (σ.layers layer)).flatten =
-        CostMachine.encode σ.randomizer ++ CostMachine.encode σ.forsOpening ++
-          CostMachine.encode (σ.layers 0) ++ CostMachine.encode (σ.layers 1) ++ CostMachine.encode (σ.layers 2)
-      rw [List.ofFn_eq_map, show List.finRange Sphincs.layerCount = [0, 1, 2] by decide]
-      simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
-        List.append_nil, List.append_assoc]
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A bytecode claim: the point, the value. -/
 def parseBytecodeClaim : Array ℕ → ℕ → Option (BytecodeClaim × ℕ) :=

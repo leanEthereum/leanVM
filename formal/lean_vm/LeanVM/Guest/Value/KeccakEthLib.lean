@@ -20,7 +20,7 @@ is the one place where the two definitions of Keccak-256 meet.
 namespace LeanVM.Guest.KeccakEthLib
 
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanXmss (stateToEthLib stateOfEthLib xmssHash)
+open LeanXmss (xmssHash)
 
 open EthLib.Cryptography.Hash.Keccak (Internal.laneAt Internal.absorbBlock Internal.absorbBlocks
   Internal.blockLane pad)

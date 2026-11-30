@@ -242,8 +242,7 @@ def uInt8EquivFin : UInt8 ≃ Fin 256 where
 namespace SufCma
 
 /-- **The digest bytes as a bit vector**, little endian: byte `i` is bits `8 i … 8 i + 7`;
-the statement's schemes read Keccak-256's digest so
-(`HashSig.OverPermutation.keccakHash`, `digestBytesEquivBitVec_apply`). -/
+Keccak-256's digest read as a little-endian number (`digestBytesEquivBitVec_apply`). -/
 def digestBytesEquivBitVec : DigestBytes ≃ BitVec 256 :=
   (arrayVectorEquivFin UInt8 32).trans <|
     (Equiv.arrowCongr (Equiv.refl _) uInt8EquivFin).trans <|
@@ -264,8 +263,7 @@ theorem foldr_bytes_eq_sum : ∀ l : List UInt8,
     refine Finset.sum_congr rfl fun i _ ↦ ?_
     ring
 
-/-- **`digestBytesEquivBitVec` is the bytes' little-endian number**, the fold the statement's
-`keccakHash` reads. -/
+/-- **`digestBytesEquivBitVec` is the bytes' little-endian number**. -/
 theorem digestBytesEquivBitVec_apply (d : DigestBytes) :
     digestBytesEquivBitVec d =
       BitVec.ofNat 256 (d.toList.foldr (fun b acc ↦ b.toNat + 256 * acc) 0) := by

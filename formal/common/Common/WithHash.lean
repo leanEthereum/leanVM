@@ -10,8 +10,7 @@ The statement's SUF-CMA game is over the permutation `π` alone (`Statement/Rand
 every hash is Keccak-256 over `π`. The proofs reason with the hash a query of its own (the game's
 `SufCma.SchemeHashSpec`), which a random oracle answers in the random-oracle steps and Keccak-256
 over `π` in the random-permutation model (`SufCma.schemeHashOverPermutation`): the game with a hash
-query (`SufCma.SchemeWithHash`, `forgeryGameWithHash`). `Common.AdvBudget` proves the
-statement's game the hash-query one with the hash Keccak-256 over `π`.
+query (`SufCma.SchemeWithHash`, `forgeryGameWithHash`).
 -/
 
 @[expose] public section
@@ -55,8 +54,7 @@ variable {Seed PK SK Req Resp F : Type}
 /-- **A kept-key form of a scheme**: key generation derives `D` from the seed (`derive`, hash
 queries only) and continues (`rest`), but the secret key keeps `keep seed d` (the seed and part of what it derived, as the
 leanXMSS crate's key keeps the seed and the public parameter), from which the signer derives the
-rest again (`rederive`) and signs as `signWith` of the derived value. (`Common.StaticSwap` shows the
-two have the same success when `rederive` reruns queries of `derive`.) -/
+rest again (`rederive`) and signs as `signWith` of the derived value. -/
 structure KeptKey (S : SchemeWithHash Seed PK SK Req Resp F) (D SK' : Type) where
   /-- What the signer needs, derived from the seed. -/
   derive : Seed → OracleComp SchemeHashSpec D

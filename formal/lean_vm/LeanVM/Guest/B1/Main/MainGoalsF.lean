@@ -148,12 +148,12 @@ theorem mf_xmss_digest (l : List LeanXmssClaim) :
 
 /-- **The leanSPHINCS list's digest is its cells'.** -/
 theorem mf_sphincs_digest (l : List LeanSphincsClaim) :
-    claimListDigest Sphincs.PublicKey.toBytes l =
-      keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.publicSeed c.1.root c.2)) := by
+    claimListDigest sphincsPublicKeyBytes l =
+      keccak256 (cellsBytes (l.flatMap fun c => claimCells (sphincsSeed c) (sphincsRoot c) c.2)) := by
   rw [claimListDigest, claimListPreimage, mf_cellsBytes_flatMap]
   congr 2
   funext c
-  exact (mf_claimCells_bytes _ _ _).symm
+  exact (claimBytes_sphincs c).trans (mf_claimCells_bytes _ _ _).symm
 
 /-! ## `main`'s buffers -/
 

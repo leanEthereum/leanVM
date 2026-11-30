@@ -6,8 +6,7 @@ public import LeanVM.Ram.Lang.FieldMul
 /-!
 # The compiler's rewrites and encoding lemmas
 
-* the encodings of Lean's data (`enc_some`, `enc_cons`, …), a dependent function of `Fin n` as the
-  array of its values (`depFinEncoding`, `depFin3`);
+* the encodings of Lean's data (`enc_some`, `enc_cons`, …);
 * `Rewrite`: library functions compiled through equal forms, the compiler's rewrites
   (`Ram/Compiler.lean`).
 -/
@@ -47,26 +46,6 @@ variable {α β : Type} [MachineEncoding α] [MachineEncoding β]
 theorem enc_bool (b : Bool) : encodeValue b = MachineValue.ofBool b := rfl
 
 end MachineEncoding
-
-/-! ## Dependent functions of `Fin 3`
-
-The leanSPHINCS signature's layers are a function of the layer whose values' types depend on it
-(`(layer : Sphincs.Layer) → Sphincs.LayerSignature layer`); the statement encodes it as the array of
-its values (`Statement/LeanVmGuest.lean`). A compiled reader builds it from its three values by
-`depFin3`, whose run is the array of their runs (`Rule.depFin3`). -/
-
-/-- A dependent function of `Fin 3`, from its values at `0`, `1` and `2`. -/
-def depFin3 {β : Fin 3 → Type} (a : β 0) (b : β 1) (c : β 2) : (i : Fin 3) → β i
-  | ⟨0, _⟩ => a
-  | ⟨1, _⟩ => b
-  | ⟨2, _⟩ => c
-
-/-- A dependent function of a finite domain: the array of its values, as the statement encodes the
-leanSPHINCS signature's layers (low priority: a function whose values' type does not depend on the
-argument is the statement's `Fin n → α`, the same array). -/
-instance (priority := low) depFinEncoding {n : ℕ} {β : Fin n → Type} [∀ i, MachineEncoding (β i)] :
-    MachineEncoding ((i : Fin n) → β i) :=
-  ⟨fun f ↦ .array (Array.ofFn fun i ↦ encodeValue (f i))⟩
 
 /-! ## Rewrites: library functions compiled through equal forms -/
 

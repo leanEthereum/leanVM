@@ -1,7 +1,9 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsSigPops
 
-  The witness-stream entries `verify_sig_lean_sphincs` (`lean_ethereum.py:4143-4244`) pops, its three `sp_wots` calls' spliced in, are the honest hint generator's pushes for the signature (`Hints.sphincsHints`), stream by stream.
+  The witness-stream entries `verify_sig_lean_sphincs` (`lean_ethereum.py`) pops, its three
+  `sp_wots` calls' spliced in, are the honest hint generator's pushes for the signature
+  (`Hints.sphincsHints`), stream by stream.
 -/
 
 module
@@ -18,11 +20,19 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # A leanSPHINCS signature's pops are its hints
 
-* `sphincsHints_eq`, `unusedEntry_eq`: the hint generator's digest is the statement's, its unused bytes `spUnusedN`'s;
-* `forsPops_sameStreams`: FORS's entries are the secrets' then the climbs' pushes, stream by stream;
-* `layerPops_sameStreams`: a layer's entries, its `sp_wots` call's spliced in, are `sphincsLayer`'s pushes, stream by stream;
+The hint generator runs EthLib's verification over Keccak-f[1600] (`sH`); its values are the bytes
+of the cells the guest's completeness computes (`sd`), and a digest's cell is `dc`
+(`spCellOfDigest_eq`).
+
+* `unusedEntry_eq`: the unused bytes of `H_msg`'s calls are `spUnusedN`'s;
+* `forsClimb_eq`, `forsPops_sameStreams`: FORS's entries are the secrets' then the climbs' pushes,
+  stream by stream;
+* `layerPops_sameStreams`: a layer's entries, its `sp_wots` call's spliced in, are `sphincsLayer`'s
+  pushes, stream by stream;
 * `spSegPops`, `spSegPops_sameStreams`: the body's entries are `sphincsHints`';
-* `verify_sig_lean_sphincs_complete_vals`: the body completes, its walk loading the claim and the byte table and popping `spSegPops` with `spKids` spliced in, its calls of `sp_wots` the honest ones (`SpCallsAt`).
+* `verify_sig_lean_sphincs_complete_vals`: the body completes, its walk loading the claim and the
+  byte table and popping `spSegPops` with `spKids` spliced in, its calls of `sp_wots` the honest
+  ones (`SpCallsAt`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -31,7 +41,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (eOfNat kToNat)
-open HashSig HashSig.OverPermutation
+open EthLib.Cryptography.Sphincs (PublicKey Signature LayerSignature Layer OtsKey TreeOpening
+  hMsgCalls hMsgInput digestIndex digestLeaves forsLeafHash forsNodeHash nodeHash encode otsLeaf
+  digits codeword?)
+open EthLib.Cryptography.Sphincs.Constants (FORS_TREES FORS_HEIGHT)
 
 @[expose] public section
 
@@ -44,194 +57,159 @@ theorem spCellOfBytes_cellBytes (x : E) : Hints.cellOfBytes (cellBytes x) = x :=
   rw [Hints.cellOfBytes, cellBytes, LeanVM.Protocol.Verifier.kOfBytes_kBytes_append, List.drop_left' (hl _),
     ← List.append_nil (K.toBytes (x.limb 1)), LeanVM.Protocol.Verifier.kOfBytes_kBytes_append]
 
-/-- The hint generator's cell of a 128-bit value is the guest's. -/
-theorem spCell128_eq (v : BitVec 128) : Hints.cell128 v = cellOf128 v := by
-  conv_lhs => rw [← cellVal_cellOf128 v]
-  rw [Hints.cell128, bytesLE_cellVal, spCellOfBytes_cellBytes]
+/-- The hint generator's cell of a cell's bytes is the cell. -/
+theorem spCellOfDigest_sd (x : E) : Hints.cellOfDigest (sd x) = x := by
+  show Hints.cellOfBytes (sd x).toList = x
+  rw [toList_sd, spCellOfBytes_cellBytes]
+
+/-- **The hint generator's cell of a digest is the guest's.** -/
+theorem spCellOfDigest_eq (v : EthLib.Cryptography.Sphincs.Digest) : Hints.cellOfDigest v = dc v := by
+  conv_lhs => rw [← sd_dc v]
+  exact spCellOfDigest_sd _
 
 theorem spCount_eq {n : Nat} (_h : n < 2 ^ 64) : Hints.count n = ofK (addressOfIndex n) := by
   rw [Hints.count, LeanVM.Protocol.Verifier.gpow, gen_pow_eq_ofK]
 
+/-- A pair's entry is the hint generator's ordered children of their bytes. -/
+theorem pairPop_ordered (name : String) {b b' : Bool} (v w : E)
+    {x y : EthLib.Cryptography.Sphincs.Digest} (hb : b = b') (hx : sd v = x) (hy : sd w = y) :
+    pairPop name b v w = (name, Hints.ordered b' x y) := by
+  subst hb hx hy
+  cases b <;> simp [pairPop, mPair, Hints.ordered, spCellOfDigest_sd]
+
+/-- A prefix of the list of a function's values is the list of the prefix. -/
+theorem take_ofFn_val {α : Type} {n j : Nat} (hj : j ≤ n) (g : Nat → α) :
+    (List.ofFn fun k : Fin n => g k.val).take j = List.ofFn fun k : Fin j => g k.val :=
+  List.ext_getElem (by simp; omega) fun i h1 h2 => by simp
+
+theorem getD_ofFn_val {α : Type} {n l : Nat} (hl : l < n) (g : Nat → α) (d : α) :
+    (List.ofFn fun k : Fin n => g k.val).getD l d = g l := by
+  simp [hl]
+
 /-! ## The digest -/
 
-/-- The hint generator's `H_msg` outputs. -/
-abbrev spOutputs (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
-    Sphincs.DigestCall → HashSig.HashOutput :=
-  fun call => Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600 sig.randomizer
-    pk.publicSeed pk.root m call)
+/-- `H_msg`'s input on a key, a randomizer and a message is `hmsgBytes` of their cells. -/
+theorem hMsgInput_dc (pk : PublicKey) (m : HashSig.Message)
+    (R : EthLib.Cryptography.Sphincs.Randomizer) {i : Nat} (hi : i < 256) :
+    (hMsgInput R pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m) i).data.toList =
+      hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat i := by
+  have h := hmsgBytes_eq (dc R) (dc pk.pkSeed) (dc pk.root) m hi
+  have hR : sd (dc R) = R := sd_dc _
+  rw [sd_dc, sd_dc] at h
+  exact (congrArg (fun R' => (hMsgInput R' pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m)
+    i).data.toList) hR).symm.trans h
 
-theorem sDigestOf_eq_outputs (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
-    sDigestOf pk m sig = Sphincs.truncateMessageDigest (spOutputs pk m sig) := by
-  simp only [sDigestOf, Sphincs.Verification.messageDigest, Id.run, bind, pure, sequenceFin_id]
+/-- The bytes of `H_msg`'s two calls, in order. -/
+theorem hMsgCalls_bytes (pk : PublicKey) (m : HashSig.Message)
+    (R : EthLib.Cryptography.Sphincs.Randomizer) :
+    (Id.run (hMsgCalls sH R pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m))).toList.flatMap
+        Vector.toList =
+      digestBytes (keccak256 (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 0)) ++
+        digestBytes (keccak256 (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 1)) := by
+  have hc : ∀ i, i < 2 → sF (hMsgInput R pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m) i) =
+      (keccak256 (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat i)).toBytes :=
+    fun i hi => by rw [byteArray_eq_mk (hMsgInput_dc pk m R (by omega)), sF_bytes]
+  show (hMsgCalls sH R pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m)).run.toList.flatMap
+    Vector.toList = _
+  refine (congrArg (fun v => v.toList.flatMap Vector.toList)
+    (EthLib.Cryptography.Sphincs.hMsgCalls_run sF R pk.pkSeed pk.root
+      (LeanSphincs.bytesOfBits 32 m))).trans ?_
+  rw [Vector.toList_ofFn, ofFn_two (n := EthLib.Cryptography.Sphincs.Constants.DIGEST_CALLS) rfl]
+  dsimp only
+  rw [hc 0 (by norm_num), hc 1 (by norm_num)]
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
   rfl
 
-theorem messageDigestCall_toNat (R seed root : E) (msg : HashSig.Message) (c : Sphincs.DigestCall) :
-    (Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600 (cellVal R) (cellVal seed)
-        (cellVal root) msg c)).toNat =
-      cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).1 +
-        2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).2 := by
-  simp only [Sphincs.Verification.messageDigestCall, keccakHash_keccakF1600, Id.run]
-  rw [hmsgBytes_eq, keccakBits_toNat]
-
 /-- **The unused bytes' entry** is `spUnusedN`'s bytes, each in the exponent. -/
-theorem unusedEntry_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
-    Hints.sphincsUnusedEntry (spOutputs pk m sig) =
-      (List.range 6).map fun j => ofK (addressOfIndex (spUnusedN pk m sig.randomizer / 256 ^ j % 256)) := by
-  have hc : ∀ c : Sphincs.DigestCall, (spOutputs pk m sig c).toNat =
-      cellNat (digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed)
-        (cellOf128 pk.root) m.toNat c.val))).1 +
-      2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer)
-        (cellOf128 pk.publicSeed) (cellOf128 pk.root) m.toNat c.val))).2 := fun c => by
-    have := messageDigestCall_toNat (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed) (cellOf128 pk.root) m c
-    have e1 : cellVal (cellOf128 sig.randomizer) = sig.randomizer := cellVal_cellOf128 _
-    have e2 : cellVal (cellOf128 pk.publicSeed) = pk.publicSeed := cellVal_cellOf128 _
-    have e3 : cellVal (cellOf128 pk.root) = pk.root := cellVal_cellOf128 _
-    rw [e1, e2, e3] at this
-    exact this
-  generalize spOutputs pk m sig = O at hc ⊢
-  have hv : Sphincs.digestValue O = (O 0).toNat * 2 ^ (256 * 0) + (O 1).toNat * 2 ^ (256 * 1) := by
-    unfold Sphincs.digestValue
-    exact Fin.sum_univ_two (f := fun c : Fin 2 => (O c).toNat * 2 ^ (256 * c.val))
-  have h0 := hc 0
-  have h1 := hc 1
-  rw [show (0 : Sphincs.DigestCall).val = 0 from rfl] at h0
-  rw [show (1 : Sphincs.DigestCall).val = 1 from rfl] at h1
+theorem unusedEntry_eq (pk : PublicKey) (m : HashSig.Message) (sig : Signature) :
+    Hints.sphincsUnusedEntry
+        (Id.run (hMsgCalls sH sig.randomizer pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m))) =
+      (List.range 6).map fun j =>
+        ofK (addressOfIndex (spUnusedN pk m sig.randomizer / 256 ^ j % 256)) := by
   unfold Hints.sphincsUnusedEntry
+  rw [hMsgCalls_bytes, spUnusedN, unusedOf]
+  generalize keccak256 (hmsgBytes (dc sig.randomizer) (dc pk.pkSeed) (dc pk.root) m.toNat 0) = k0
+  generalize keccak256 (hmsgBytes (dc sig.randomizer) (dc pk.pkSeed) (dc pk.root) m.toNat 1) = k1
   refine List.map_congr_left fun j hj => ?_
   have hj6 := List.mem_range.mp hj
-  rw [spCount_eq (lt_of_lt_of_le (Nat.mod_lt _ (by norm_num)) (by norm_num))]
-  suffices h : Sphincs.digestValue O / 2 ^ (8 * (34 + j)) % 256 = spUnusedN pk m sig.randomizer / 256 ^ j % 256 by
-    rw [h]
-  rw [hv, spUnusedN, unusedOf]
-  generalize digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed)
-    (cellOf128 pk.root) m.toNat 1)) = d1 at h1 ⊢
-  generalize digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed)
-    (cellOf128 pk.root) m.toNat 0)) = d0 at h0 ⊢
-  have a0 := cellNat_lt d0.1
-  have b0 := cellNat_lt d0.2
-  have b1 := cellNat_lt d1.2
-  have l0 := kToNat_lt (d1.1.limb 0)
-  have l1 := kToNat_lt (d1.1.limb 1)
-  have e1 : cellNat d1.1 = kToNat (d1.1.limb 0) + 2 ^ 64 * kToNat (d1.1.limb 1) := rfl
-  rw [h0, h1, e1]
-  have hX : ∀ x y : Nat, x < 2 ^ 256 → (x * 2 ^ (256 * 0) + y * 2 ^ (256 * 1)) / 2 ^ (8 * (34 + j)) =
-      y / 2 ^ (16 + 8 * j) := by
-    intro x y hx
-    rw [show 8 * (34 + j) = 256 + (16 + 8 * j) by omega, pow_add, ← Nat.div_div_eq_div_mul, Nat.mul_zero,
-      pow_zero, Nat.mul_one, Nat.mul_one, Nat.add_mul_div_right _ _ (by positivity), Nat.div_eq_of_lt hx,
-      Nat.zero_add]
-  rw [hX _ _ (by
-    have : cellNat d0.1 + 2 ^ 128 * cellNat d0.2 < 2 ^ 128 + 2 ^ 128 * (2 ^ 128 - 1) := by omega
-    calc cellNat d0.1 + 2 ^ 128 * cellNat d0.2 < 2 ^ 128 + 2 ^ 128 * (2 ^ 128 - 1) := this
-      _ = 2 ^ 256 := by norm_num)]
-  generalize cellNat d0.1 = A0 at *
-  generalize cellNat d0.2 = B0 at *
-  generalize cellNat d1.2 = B1 at *
-  generalize kToNat (d1.1.limb 0) = L0 at *
-  generalize kToNat (d1.1.limb 1) = L1 at *
-  interval_cases j <;> norm_num <;> omega
+  have hl0 : (digestBytes k0).length = 32 := by
+    rw [digestBytes_eq, List.length_append, cellBytes_eq_leBytes, cellBytes_eq_leBytes]; simp
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl0,
+    show 34 + j - 32 = 2 + j by omega, digestBytes_eq, List.getElem?_append_left (by
+      rw [cellBytes_eq_leBytes]; simp; omega), cellBytes_eq_leBytes]
+  rw [List.getElem?_eq_getElem (by simp; omega), Option.getD_some, getElem_leBytes,
+    toNat_uint8_ofNat, spCount_eq (Nat.lt_of_lt_of_le (Nat.mod_lt _ (by norm_num)) (by norm_num))]
+  generalize (digestHalves k1).1 = y
+  have e1 : cellNat y = kToNat (y.limb 0) + 2 ^ 64 * kToNat (y.limb 1) := rfl
+  have l0 := kToNat_lt (y.limb 0)
+  rw [e1]
+  generalize kToNat (y.limb 0) = L0 at *
+  generalize kToNat (y.limb 1) = L1 at *
+  congr 2
+  interval_cases j <;> omega
 
 /-! ## FORS -/
 
-theorem pairPop_ordered (name : String) (b : Bool) (v w : BitVec 128) :
-    pairPop name b (cellOf128 v) (cellOf128 w) = (name, Hints.ordered b v w) := by
-  cases b <;> simp [pairPop, mPair, Hints.ordered, spCell128_eq]
+/-- A FORS leaf's guest cell is the bridge's, at the key pair's `A1 + FORS_TREE`. -/
+theorem fLeafE_eqC (pp a0 secret : E) {kp c s : Nat} (hc : c < 24) (hs : s < 2 ^ 10) :
+    fLeafE pp a0 (adrsCell1 3 kp 0 0) c s secret = forsLeafCell pp a0 kp c s secret := by
+  rw [fLeafE, forsLeafCell, fAdrE_eq hc (by norm_num) hs]
 
-/-- **A FORS tree's fold over cells**, `j ≤ 10` levels: the value of `pFold` of `fNodeE` from `fLeafE`. -/
-theorem forsFold_cells (pp : E) (idx : Sphincs.Index) (c : Sphincs.ForsTreeIndex) (s : Sphincs.ForsLeafIndex)
-    (op : Sphincs.ForsTreeOpening) {secret : E} {sib : Nat → E} (hsec : cellVal secret = op.secret)
-    (hsib : ∀ z (hz : z < 10), cellVal (sib z) = op.path ⟨z, hz⟩) {j : Nat} (hj : j ≤ 10) :
-    Id.run (foldPath (m := Id) (fun level node => Sphincs.Verification.tweakableHash (m := Id) keccakF1600
-        (cellVal pp) (.forsNode idx c (level + 1) node)) s.val
-      (fun level => if h : level < Sphincs.forsTreeHeight then op.path ⟨level, h⟩ else 0) j
-      (Id.run (Sphincs.Verification.forsLeafHash (m := Id) keccakF1600 (cellVal pp) idx c s op.secret))) =
-    cellVal (pFold (fNodeE pp (adrsCell0 0 (Sphincs.treeOfIndex 0 idx).val)
-        (adrsCell1 3 (Sphincs.leafOfIndex 0 idx).val 0 0) c.val s.val sib) j
-      (fLeafE pp (adrsCell0 0 (Sphincs.treeOfIndex 0 idx).val) (adrsCell1 3 (Sphincs.leafOfIndex 0 idx).val 0 0)
-        c.val s.val secret)) := by
-  have hc : c.val < 24 := c.isLt
-  have hs : s.val < 2 ^ 10 := s.isLt
-  have hleaf : Id.run (Sphincs.Verification.forsLeafHash (m := Id) keccakF1600 (cellVal pp) idx c s
-      op.secret) = cellVal (fLeafE pp (adrsCell0 0 (Sphincs.treeOfIndex 0 idx).val)
-        (adrsCell1 3 (Sphincs.leafOfIndex 0 idx).val 0 0) c.val s.val secret) := by
-    rw [fLeafE, fAdrE_eqC hc (by norm_num) hs, ← hsec]
-    show Sphincs.Verification.tweakableHash (m := Id) keccakF1600 (cellVal pp)
-      (.forsLeaf idx c s) (littleEndianBytes 16 (cellVal secret)) = _
-    rw [digest_cells, tweakableHash_sphincsCells]
-    simp only [forsAdrCell, hashDomainCells, Sphincs.forsTreeIndex, Sphincs.forsTreeHeight,
-      Nat.shiftRight_zero]
-    rfl
-  rw [hleaf]
-  refine (foldPath_cells pp (adrsCell0 0 (Sphincs.treeOfIndex 0 idx).val)
-    (fun level q => .forsNode idx c (level + 1) q)
-    (fun l => forsAdrCell (Sphincs.leafOfIndex 0 idx).val c.val (l + 1) s.val) s.val j
-    (fun l _ => by
-      simp only [hashDomainCells, forsAdrCell, Sphincs.forsTreeIndex, Sphincs.forsTreeHeight,
-        Nat.shiftRight_eq_div_pow])
-    (fun l hl => by
-      show cellVal (sib l) = if h : l < 10 then op.path ⟨l, h⟩ else 0
-      simp only [show l < 10 by omega, ↓reduceDIte]; exact hsib l (by omega)) _).trans ?_
-  refine congrArg cellVal (pFold_congr_lt _ _ j _ fun z hz => funext fun v => ?_)
-  rw [fNodeE, fAdrE_eqC hc (by omega) hs]
+/-- A FORS node's guest cell is the bridge's, below height `10`. -/
+theorem fNodeE_eqC (pp a0 : E) {kp c s : Nat} (hc : c < 24) (hs : s < 2 ^ 10) (sib : Nat → E)
+    {z : Nat} (hz : z < 10) :
+    fNodeE pp a0 (adrsCell1 3 kp 0 0) c s sib z = forsNodeCell pp a0 kp c s sib z := by
+  funext v
+  rw [fNodeE, forsNodeCell, fAdrE_eq hc (by omega) hs]
 
-/-- The hint generator's digest. -/
-abbrev spDigest (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : Sphincs.MessageDigest :=
-  Sphincs.truncateMessageDigest (spOutputs pk m sig)
-
-theorem forsSecretCell_val (sig : Sphincs.Signature) (c : Sphincs.ForsTreeIndex) :
-    forsSecretCell sig c.val = cellOf128 (sig.forsOpening c).secret := by
-  have hc : c.val < 24 := c.isLt
-  simp only [forsSecretCell, hc, ↓reduceDIte]
-
-theorem forsSibCell_val (sig : Sphincs.Signature) (c : Sphincs.ForsTreeIndex) (z : Nat) :
-    forsSibCell sig c.val z = cellOf128 (if h : z < Sphincs.forsTreeHeight then (sig.forsOpening c).path ⟨z, h⟩
-      else 0) := by
-  have hc : c.val < 24 := c.isLt
-  simp only [forsSibCell, hc, ↓reduceDIte]
-  rfl
+/-- **A FORS tree's climb over cells**, `j ≤ 10` levels from its leaf. -/
+theorem forsClimb_cellsS (pp secret : E) (idx : Nat) (c : Fin FORS_TREES)
+    (s : Fin (2 ^ FORS_HEIGHT)) (sib : Nat → E) {j : Nat} (hj : j ≤ FORS_HEIGHT) :
+    (EthLib.Cryptography.Merkle.climb (forsNodeHash sH (sd pp) idx c) ⟨0, s.val⟩
+        (forsLeafHash sH (sd pp) idx c s.val (sd secret)).run
+        ((Vector.ofFn fun k : Fin FORS_HEIGHT => sd (sib k.val)).toList.take j)).run =
+      sd (pFold (forsNodeCell pp (adrsCell0 0 (OtsKey.ofIndex .bottom idx).tree)
+          (OtsKey.ofIndex .bottom idx).leaf c.val s.val sib) j
+        (forsLeafCell pp (adrsCell0 0 (OtsKey.ofIndex .bottom idx).tree)
+          (OtsKey.ofIndex .bottom idx).leaf c.val s.val secret)) := by
+  rw [forsLeafHash_cellsS, Vector.toList_ofFn, take_ofFn_val hj (fun i => sd (sib i))]
+  exact climb_cellsS _ sib j (fun l _ v => forsNodeHash_cellsS pp _ _ idx c l s.val) _
 
 /-- **A FORS tree's climb** is the hint generator's. -/
-theorem forsClimb_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
-    (c : Sphincs.ForsTreeIndex) :
-    climbPops "sp_fors_nodes" (fNodeE (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
+theorem forsClimb_eq (pk : PublicKey) (m : HashSig.Message) (sig : Signature) (c : Fin FORS_TREES) :
+    climbPops "sp_fors_nodes" (fNodeE (dc pk.pkSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
         (adrsCell1 3 (layerLeafN (digestT pk m sig) 0) 0 0) c.val (forsLeafN (digestT pk m sig) c.val)
         (forsSibCell sig c.val)) (forsLeafN (digestT pk m sig) c.val).testBit (forsSibCell sig c.val) 10 0
-      (fLeafE (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
+      (fLeafE (dc pk.pkSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
         (adrsCell1 3 (layerLeafN (digestT pk m sig) 0) 0 0) c.val (forsLeafN (digestT pk m sig) c.val)
         (forsSecretCell sig c.val)) =
-    Hints.sphincsForsNodes pk.publicSeed (Sphincs.digestIndex (spDigest pk m sig)) c
-      (Sphincs.digestForsLeaves (spDigest pk m sig) c) (sig.forsOpening c) := by
-  have hT := digestT_lt pk m sig
-  have hD : spDigest pk m sig = digestOf (digestT pk m sig) := by
-    show Sphincs.truncateMessageDigest (spOutputs pk m sig) = _
-    rw [← sDigestOf_eq_outputs, sDigestOf_eq]
-  have hl : (Sphincs.digestForsLeaves (spDigest pk m sig) c).val = forsLeafN (digestT pk m sig) c.val := by
-    rw [hD]; exact digestForsLeaves_val hT c
-  have hi : Sphincs.digestIndex (spDigest pk m sig) = digestIdx pk m sig := by
-    show _ = Sphincs.digestIndex (sDigestOf pk m sig)
-    rw [sDigestOf_eq_outputs]
-  have e0 : (Sphincs.treeOfIndex 0 (Sphincs.digestIndex (spDigest pk m sig))).val = layerTreeN (digestT pk m sig) 0 := by
-    rw [hi]; exact treeOf_idx pk m sig 0
-  have e1 : (Sphincs.leafOfIndex 0 (Sphincs.digestIndex (spDigest pk m sig))).val = layerLeafN (digestT pk m sig) 0 := by
-    rw [hi]; exact leafOf_idx pk m sig 0
-  have hsec : cellVal (forsSecretCell sig c.val) = (sig.forsOpening c).secret := by
-    rw [forsSecretCell_val]; exact cellVal_cellOf128 _
-  have hsib : ∀ z (hz : z < 10), cellVal (forsSibCell sig c.val z) = (sig.forsOpening c).path ⟨z, hz⟩ := by
-    intro z hz
-    rw [forsSibCell_val]
-    simp only [show z < Sphincs.forsTreeHeight from hz, ↓reduceDIte]
-    exact cellVal_cellOf128 _
+    Hints.sphincsForsNodes pk.pkSeed (digestIdx pk m sig) c
+      (digestLeaves (sDigestOf pk m sig))[c] sig.fors[c] := by
+  have hsv : ((digestLeaves (sDigestOf pk m sig))[c]).val = forsLeafN (digestT pk m sig) c.val := by
+    rw [sDigestOf_eq, digestLeaves_digestOf]
+  have hs := forsLeafN_lt (digestT pk m sig) c.val
+  have e0 : (OtsKey.ofIndex .bottom (digestIdx pk m sig)).tree = layerTreeN (digestT pk m sig) 0 :=
+    treeOf_idx pk m sig .bottom
+  have e1 : (OtsKey.ofIndex .bottom (digestIdx pk m sig)).leaf = layerLeafN (digestT pk m sig) 0 :=
+    leafOf_idx pk m sig .bottom
   rw [climbPops_eq]
   unfold Hints.sphincsForsNodes
+  rw [forsOpening_cells sig c]
   refine List.map_congr_left fun j hj => ?_
+  have hj10 : j < 10 := List.mem_range.mp hj
   dsimp only
-  have hj10 := List.mem_range.mp hj
-  have hf := forsFold_cells (cellOf128 pk.publicSeed) (Sphincs.digestIndex (spDigest pk m sig)) c
-    (Sphincs.digestForsLeaves (spDigest pk m sig) c) (sig.forsOpening c) hsec hsib (j := j) (by omega)
-  have ep : cellVal (cellOf128 pk.publicSeed) = pk.publicSeed := cellVal_cellOf128 _
-  rw [ep, hl, e0, e1] at hf
-  rw [Nat.zero_add, nIter_zero, ← cellOf128_cellVal (pFold _ _ _), ← hf, forsSibCell_val, hl]
-  exact pairPop_ordered _ _ _ _
+  rw [Nat.zero_add, nIter_zero]
+  refine pairPop_ordered _ _ _ (by rw [hsv]) ?_ ?_
+  · have h := forsClimb_cellsS (dc pk.pkSeed) (forsSecretCell sig c.val) (digestIdx pk m sig) c
+      (digestLeaves (sDigestOf pk m sig))[c] (forsSibCell sig c.val) (j := j)
+      (by simp only [FORS_HEIGHT]; omega)
+    rw [sd_dc, hsv, e0, e1] at h
+    rw [sphincsHash_eq_pureHash, hsv]
+    refine Eq.trans ?_ h.symm
+    rw [fLeafE_eqC _ _ _ c.isLt hs]
+    exact congrArg sd (pFold_congr_lt _ _ j _ fun z hz => fNodeE_eqC _ _ c.isLt hs _ (by omega))
+  · rw [Vector.toList_ofFn, getD_ofFn_val (by simp only [FORS_HEIGHT]; omega)
+      (fun i => sd (forsSibCell sig c.val i))]
 
 /-! ## Lists -/
 
@@ -250,35 +228,42 @@ theorem append_eq_append_left {α : Type} {a b c : List α} (h : b = c) : a ++ b
 theorem flatMap_singleton' {α β : Type} (l : List α) (f : α → β) : l.flatMap (fun x => [f x]) = l.map f := by
   induction l <;> simp_all
 
+/-- FORS tree `c`'s secret cell is its opening's. -/
+theorem forsSecretCell_val (sig : Signature) (c : Fin FORS_TREES) :
+    forsSecretCell sig c.val = dc sig.fors[c].secret := by
+  simp only [forsSecretCell, c.isLt, ↓reduceDIte, Fin.getElem_fin]
+
 /-- **FORS's entries are the secrets' then the climbs' pushes**, stream by stream. -/
-theorem forsPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
-    SameStreams (forsPops (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
-        (layerLeafN (digestT pk m sig) 0) (forsLeafN (digestT pk m sig)) (forsSecretCell sig) (forsSibCell sig))
-      ((List.finRange Sphincs.forsTreeCount).map (fun c => ("sp_fors_secrets", [Hints.cell128 (sig.forsOpening c).secret])) ++
-        (List.finRange Sphincs.forsTreeCount).flatMap fun c => Hints.sphincsForsNodes pk.publicSeed
-          (Sphincs.digestIndex (spDigest pk m sig)) c (Sphincs.digestForsLeaves (spDigest pk m sig) c)
-          (sig.forsOpening c)) := by
+theorem forsPops_sameStreams (pk : PublicKey) (m : HashSig.Message) (sig : Signature) :
+    SameStreams (forsPops (dc pk.pkSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
+        (layerLeafN (digestT pk m sig) 0) (forsLeafN (digestT pk m sig)) (forsSecretCell sig)
+        (forsSibCell sig))
+      ((List.finRange FORS_TREES).map (fun c =>
+          ("sp_fors_secrets", [Hints.cellOfDigest sig.fors[c].secret])) ++
+        (List.finRange FORS_TREES).flatMap fun c => Hints.sphincsForsNodes pk.pkSeed
+          (digestIdx pk m sig) c (digestLeaves (sDigestOf pk m sig))[c] sig.fors[c]) := by
   have hs := sameStreams_flatMap_split
     (fun c => [(("sp_fors_secrets" : String), [forsSecretCell sig c])])
-    (fun c => climbPops "sp_fors_nodes" (fNodeE (cellOf128 pk.publicSeed)
+    (fun c => climbPops "sp_fors_nodes" (fNodeE (dc pk.pkSeed)
         (adrsCell0 0 (layerTreeN (digestT pk m sig) 0)) (adrsCell1 3 (layerLeafN (digestT pk m sig) 0) 0 0) c
         (forsLeafN (digestT pk m sig) c) (forsSibCell sig c)) (forsLeafN (digestT pk m sig) c).testBit
-      (forsSibCell sig c) 10 0 (fLeafE (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
+      (forsSibCell sig c) 10 0 (fLeafE (dc pk.pkSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
         (adrsCell1 3 (layerLeafN (digestT pk m sig) 0) 0 0) c (forsLeafN (digestT pk m sig) c) (forsSecretCell sig c)))
     (fun x y p hp q hq => by
       rw [List.mem_singleton] at hp
       rw [hp, mem_climbPops hq]
-      exact (by decide : ("sp_fors_secrets" : String) ≠ "sp_fors_nodes")) (List.range 24)
-  have e1 : ((List.range 24).flatMap fun c => [(("sp_fors_secrets" : String), [forsSecretCell sig c])]) =
-      (List.finRange Sphincs.forsTreeCount).map
-        (fun c => ("sp_fors_secrets", [Hints.cell128 (sig.forsOpening c).secret])) := by
+      exact (by decide : ("sp_fors_secrets" : String) ≠ "sp_fors_nodes")) (List.range FORS_TREES)
+  have e1 : ((List.range FORS_TREES).flatMap fun c =>
+      [(("sp_fors_secrets" : String), [forsSecretCell sig c])]) =
+      (List.finRange FORS_TREES).map
+        (fun c => ("sp_fors_secrets", [Hints.cellOfDigest sig.fors[c].secret])) := by
     rw [flatMap_range_finRange, flatMap_singleton']
-    exact List.map_congr_left fun c _ =>
-      congrArg (fun x => (("sp_fors_secrets" : String), [x])) ((forsSecretCell_val sig c).trans (spCell128_eq _).symm)
-  have e2 := flatMap_range_finRange 24 (fun c => climbPops "sp_fors_nodes" (fNodeE (cellOf128 pk.publicSeed)
+    exact List.map_congr_left fun c _ => congrArg (fun x => (("sp_fors_secrets" : String), [x]))
+      ((forsSecretCell_val sig c).trans (spCellOfDigest_eq _).symm)
+  have e2 := flatMap_range_finRange FORS_TREES (fun c => climbPops "sp_fors_nodes" (fNodeE (dc pk.pkSeed)
         (adrsCell0 0 (layerTreeN (digestT pk m sig) 0)) (adrsCell1 3 (layerLeafN (digestT pk m sig) 0) 0 0) c
         (forsLeafN (digestT pk m sig) c) (forsSibCell sig c)) (forsLeafN (digestT pk m sig) c).testBit
-      (forsSibCell sig c) 10 0 (fLeafE (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
+      (forsSibCell sig c) 10 0 (fLeafE (dc pk.pkSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
         (adrsCell1 3 (layerLeafN (digestT pk m sig) 0) 0 0) c (forsLeafN (digestT pk m sig) c) (forsSecretCell sig c)))
   rw [e1, e2] at hs
   refine hs.trans (SameStreams.of_eq (append_eq_append_left ?_))
@@ -286,17 +271,15 @@ theorem forsPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig
 
 /-! ## A layer -/
 
-theorem counterPop_eq (ctr : Sphincs.EncodingCounter) :
+theorem counterPop_eq (ctr : UInt32) :
     counterPop ctr.toNat = ("sp_counter", Hints.sphincsCounterEntry ctr) := by
-  have hl : (Sphincs.bigEndianBytes 4 ctr).length = 4 := length_bigEndianBytes 4 ctr
   unfold counterPop Hints.sphincsCounterEntry Hints.exponentBytes
-  refine congrArg (fun x => (("sp_counter" : String), x)) (List.ext_getElem
-    (by rw [List.length_map, List.length_map, List.length_range, hl]) fun k h1 h2 => ?_)
+  rw [show EthLib.Cryptography.Sphincs.toByte 4 ctr.toNat =
+    EthLib.Base.ByteOrder.toBE 4 ctr.toNat from rfl, toBE_four]
+  refine congrArg (fun x => (("sp_counter" : String), x)) (List.ext_getElem (by simp) fun k h1 h2 => ?_)
   have hk : k < 4 := by simpa using h1
-  simp only [List.getElem_map, List.getElem_range]
-  have hb := toNat_getElem_bigEndianBytes 4 ctr k (by rw [hl]; exact hk)
-  rw [spCount_eq (lt_of_lt_of_le (UInt8.toNat_lt _) (by norm_num)), hb, beDigit _ _ hk]
-  rfl
+  simp only [List.getElem_map, List.getElem_range, getElem_leBytes, toNat_uint8_ofNat]
+  rw [spCount_eq (lt_of_lt_of_le (Nat.mod_lt _ (by norm_num)) (by norm_num))]
 
 theorem sp_take_drop_map_range {α : Type} (d : Nat → α) (a j n : Nat) :
     (((List.range n).map d).drop a).take j = (List.range' a (min j (n - a))).map d := by
@@ -338,7 +321,8 @@ theorem chainIdx_flatMap {α : Type} (F : Nat → α) :
   simp only [List.map_map, Function.comp_def]
 
 /-- **`sp_wots`'s entries are its digit words' pushes, then its starts'**, stream by stream. -/
-theorem spWotsPops_sameStreams (digest : HashSig.Digest) (values : Sphincs.ChainIndex → HashSig.Digest) :
+theorem spWotsPops_sameStreams (digest : EthLib.Cryptography.Sphincs.Digest)
+    (values : Vector EthLib.Cryptography.Sphincs.Digest EthLib.Cryptography.Sphincs.Constants.V) :
     SameStreams (spWotsPops digest values)
       (Hints.digitGroups ((List.range 64).map (spDigitsOf digest)) ++
         (List.range 64).map fun i => startPop (spValsOf values i)) := by
@@ -354,197 +338,181 @@ theorem spWotsPops_sameStreams (digest : HashSig.Digest) (values : Sphincs.Chain
     ← digitGroups_eq (spDigitsOf_lt digest)] at hs
   exact hs
 
-theorem finRange_map_val {α : Type} (n : Nat) (f : Nat → α) :
-    (List.finRange n).map (fun i => f i.val) = (List.range n).map f := by
-  rw [← List.map_coe_finRange_eq_range, List.map_map]
-  rfl
+/-- A layer's path is the bytes of its cells. -/
+theorem layerPath_cells {l : Layer} (ls : LayerSignature l) :
+    ls.path = Vector.ofFn fun k : Fin l.height => sd (layerSibCell ls k.val) := by
+  ext k hk
+  simp only [layerSibCell, hk, ↓reduceDIte, Vector.getElem_ofFn, sd_dc]
 
-/-- The hint generator's layer, its parts named. -/
-theorem sphincsLayer_eq (pp : HashSig.PublicParameter) (idx : Sphincs.Index) (sig : Sphincs.Signature)
-    (L : Sphincs.Layer) (signed : HashSig.Digest) :
-    Hints.sphincsLayer pp idx sig L signed =
-      ([("sp_counter", Hints.sphincsCounterEntry (sig.layers L).counter)] ++
-        Hints.digitGroups ((List.finRange Sphincs.chainCount).map fun i =>
-          ((Id.run (Sphincs.Verification.encode (m := Id) keccakF1600 pp L (Sphincs.treeOfIndex L idx)
-            (Sphincs.leafOfIndex L idx) signed (sig.layers L).counter)).map (· i |>.val)).getD 0) ++
-        (List.finRange Sphincs.chainCount).map (fun i => ("chain_starts", [Hints.cell128 ((sig.layers L).chainValues i)])) ++
-        (List.range (Sphincs.layerHeight L)).map (fun l => ("siblings", Hints.ordered
-          ((Sphincs.leafOfIndex L idx).val.testBit l)
-          (Id.run (Sphincs.Verification.treeFold (m := Id) keccakF1600 pp L (Sphincs.treeOfIndex L idx)
-            (Sphincs.leafOfIndex L idx) (Sphincs.Verification.layerPath sig L) l
-            ((Id.run (Sphincs.Verification.otsLeaf (m := Id) keccakF1600 pp L (Sphincs.treeOfIndex L idx)
-              (Sphincs.leafOfIndex L idx) signed (sig.layers L).counter (sig.layers L).chainValues)).getD 0)))
-          (Sphincs.Verification.layerPath sig L l))),
-        Id.run (Sphincs.Verification.treeFold (m := Id) keccakF1600 pp L (Sphincs.treeOfIndex L idx)
-          (Sphincs.leafOfIndex L idx) (Sphincs.Verification.layerPath sig L) (Sphincs.layerHeight L)
-          ((Id.run (Sphincs.Verification.otsLeaf (m := Id) keccakF1600 pp L (Sphincs.treeOfIndex L idx)
-            (Sphincs.leafOfIndex L idx) signed (sig.layers L).counter (sig.layers L).chainValues)).getD 0))) :=
-  rfl
+/-- **A layer's climb over cells**, `j` levels of its tree from the leaf `e`. -/
+theorem layerClimb_cellsS (pp x : E) (layer : Layer) (tree : Nat) {e : Nat} (he : e < 2 ^ 10)
+    (sib : Nat → E) {j : Nat} (hj : j ≤ layer.height) :
+    (EthLib.Cryptography.Merkle.climb (nodeHash sH (sd pp) layer tree) ⟨0, e⟩ (sd x)
+        ((Vector.ofFn fun k : Fin layer.height => sd (sib k.val)).toList.take j)).run =
+      sd (pFold (pNodeE pp (adrsCell0 layer.toNat tree) e sib) j x) := by
+  rw [Vector.toList_ofFn, take_ofFn_val hj (fun i => sd (sib i))]
+  have h10 := EthLib.Cryptography.Sphincs.Layer.height_le layer
+  simp only [EthLib.Cryptography.Sphincs.Constants.TOP_HEIGHT] at h10
+  refine climb_cellsS _ sib j (fun l hl v => ?_) x
+  have hi : e >>> (l + 1) < 2 ^ 16 := by
+    rw [Nat.shiftRight_eq_div_pow]
+    exact lt_of_le_of_lt (Nat.div_le_self _ _) (lt_of_lt_of_le he (by norm_num))
+  rw [nodeHash_cellsS, pNodeE, pathAdr_eqC (by omega) hi, Nat.shiftRight_eq_div_pow]
 
-theorem sHeightOf_val (L : Sphincs.Layer) : sHeightOf L.val = Sphincs.layerHeight L := sHeightOf_eq L.isLt
+/-- The chain values' pushes are the starts' entries. -/
+theorem startsPops_eq (vals : Vector (Vector UInt8 16) 64) :
+    (vals.toList.map fun v : Vector UInt8 16 => (("chain_starts" : String), [Hints.cellOfDigest v])) =
+      (List.range 64).map fun i => startPop (spValsOf vals i) := by
+  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
+  have hi : i < 64 := by simpa using h2
+  simp only [List.getElem_map, List.getElem_range, Vector.getElem_toList, spValsOf,
+    show i < EthLib.Cryptography.Sphincs.Constants.V from hi, ↓reduceDIte, startPop]
+  exact congrArg (fun x => (("chain_starts" : String), [x])) (spCellOfDigest_eq _)
 
-/-- **A layer's entries, its `sp_wots` call's spliced in, are `sphincsLayer`'s pushes**, stream by stream, and the root it passes up is its root cell's value. -/
-theorem layerPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
-    (L : Sphincs.Layer) (S : E)
-    (hV : Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits
-      (cellVal (layerEnc pk (digestIdx pk m sig) sig L S)))) :
-    SameStreams (layerPops pk m sig L S (spWotsPops (cellVal (layerEnc pk (digestIdx pk m sig) sig L S))
-        (sig.layers L).chainValues))
-      (Hints.sphincsLayer pk.publicSeed (digestIdx pk m sig) sig L (cellVal S)).1 ∧
-    (Hints.sphincsLayer pk.publicSeed (digestIdx pk m sig) sig L (cellVal S)).2 =
-      cellVal (layerRootCell pk (digestIdx pk m sig) sig L S) := by
-  have ep : cellVal (cellOf128 pk.publicSeed) = pk.publicSeed := cellVal_cellOf128 _
-  -- the encoding and the leaf
-  have he := encode_cells (cellOf128 pk.publicSeed) S L (Sphincs.treeOfIndex L (digestIdx pk m sig))
-    (Sphincs.leafOfIndex L (digestIdx pk m sig)) (sig.layers L).counter
-  have ho := otsLeaf_cells (cellOf128 pk.publicSeed) S L (Sphincs.treeOfIndex L (digestIdx pk m sig))
-    (Sphincs.leafOfIndex L (digestIdx pk m sig)) (sig.layers L).counter (sig.layers L).chainValues
-  rw [ep] at he ho
-  have hE : layerEnc pk (digestIdx pk m sig) sig L S = encDigestCell (cellOf128 pk.publicSeed)
-      (adrsCell0 L.val (Sphincs.treeOfIndex L (digestIdx pk m sig)).val)
-      (adrsCell1 7 (Sphincs.leafOfIndex L (digestIdx pk m sig)).val 0 0) S
-      (eOfNat (beWordAt 0 (sig.layers L).counter.toNat)) := rfl
-  rw [← hE] at he ho
-  unfold Sphincs.TargetSum.decodeDigest at he
-  rw [ite_eq_left hV] at he ho
-  have hleaf : wotsLeafOf pk.publicSeed L (Sphincs.treeOfIndex L (digestIdx pk m sig))
-      (Sphincs.leafOfIndex L (digestIdx pk m sig)) (cellVal (layerEnc pk (digestIdx pk m sig) sig L S))
-      (sig.layers L).chainValues = layerLeaf pk (digestIdx pk m sig) sig L S := rfl
-  rw [hleaf] at ho
-  -- the folds
-  have hfold : ∀ j ≤ 10, Id.run (Sphincs.Verification.treeFold (m := Id) keccakF1600 pk.publicSeed L
-      (Sphincs.treeOfIndex L (digestIdx pk m sig)) (Sphincs.leafOfIndex L (digestIdx pk m sig))
-      (Sphincs.Verification.layerPath sig L) j (layerLeaf pk (digestIdx pk m sig) sig L S)) =
-      cellVal (pFold (pNodeE (cellOf128 pk.publicSeed)
-        (adrsCell0 L.val (Sphincs.treeOfIndex L (digestIdx pk m sig)).val)
-        (Sphincs.leafOfIndex L (digestIdx pk m sig)).val (layerSibCell sig L)) j
-        (cellOf128 (layerLeaf pk (digestIdx pk m sig) sig L S))) := fun j hj => by
-    have h := htFold_cells (cellOf128 pk.publicSeed) L (Sphincs.treeOfIndex L (digestIdx pk m sig))
-      (Sphincs.leafOfIndex L (digestIdx pk m sig)) (sib := layerSibCell sig L)
-      (path := Sphincs.Verification.layerPath sig L) hj (fun z _ => cellVal_cellOf128 _)
-      (cellOf128 (layerLeaf pk (digestIdx pk m sig) sig L S))
-    have ev : cellVal (cellOf128 (layerLeaf pk (digestIdx pk m sig) sig L S)) =
-      layerLeaf pk (digestIdx pk m sig) sig L S := cellVal_cellOf128 _
-    rw [ep, ev] at h
+/-- **A layer's entries, its `sp_wots` call's spliced in, are `sphincsLayer`'s pushes**, stream by
+stream, and the root it passes up is the bytes of its root cell. -/
+theorem layerPops_sameStreams (pk : PublicKey) (m : HashSig.Message) (sig : Signature) (L : Layer)
+    (S : E) (hV : CodewordDigest (sd (layerEnc pk (digestIdx pk m sig) (sigLayer sig L) S))) :
+    SameStreams (layerPops pk m sig L S (spWotsPops (sd (layerEnc pk (digestIdx pk m sig)
+        (sigLayer sig L) S)) (sigLayer sig L).chainValues))
+      (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) L (sigLayer sig L) (sd S)).1 ∧
+    (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) L (sigLayer sig L) (sd S)).2 =
+      sd (layerRootCell pk (digestIdx pk m sig) (sigLayer sig L) S) := by
+  set ls := sigLayer sig L with hls
+  set idx := digestIdx pk m sig with hidx
+  have et : (OtsKey.ofIndex L idx).tree = layerTreeN (digestT pk m sig) L.toNat := treeOf_idx pk m sig L
+  have el : (OtsKey.ofIndex L idx).leaf = layerLeafN (digestT pk m sig) L.toNat := leafOf_idx pk m sig L
+  -- the encoding, the leaf and the climbs
+  have hcw : (encode sH pk.pkSeed (OtsKey.ofIndex L idx) (sd S) ls.counter).run =
+      some (digits (sd (layerEnc pk idx ls S))) := by
+    have h := encode_cellsS (dc pk.pkSeed) S (OtsKey.ofIndex L idx) ls.counter
+    rw [sd_dc, ofIndex_layer] at h
+    rw [h]
+    unfold codeword?
+    unfold CodewordDigest at hV
+    simp only [layerEnc] at hV ⊢
+    simp [hV]
+  have hleaf : (otsLeaf sH pk.pkSeed (OtsKey.ofIndex L idx) (sd S) ls.counter ls.chainValues).run =
+      some (layerLeaf pk idx ls S) := by
+    have h := otsLeaf_cellsS (dc pk.pkSeed) S (OtsKey.ofIndex L idx) ls.counter ls.chainValues
+    rw [ofIndex_layer] at h
+    rw [← sd_dc pk.pkSeed, h]
+    split_ifs with hc
+    · rw [sd_dc]; rfl
+    · exact absurd hV hc
+  have he : (OtsKey.ofIndex L idx).leaf < 2 ^ 10 :=
+    lt_of_lt_of_le (EthLib.Cryptography.Sphincs.OtsKey.ofIndex_leaf_lt L idx)
+      (Nat.pow_le_pow_right (by norm_num) (EthLib.Cryptography.Sphincs.Layer.height_le L))
+  have hfold : ∀ j ≤ L.height, (EthLib.Cryptography.Merkle.climb
+      (nodeHash sH pk.pkSeed L (OtsKey.ofIndex L idx).tree) ⟨0, (OtsKey.ofIndex L idx).leaf⟩
+      (layerLeaf pk idx ls S) (ls.path.toList.take j)).run =
+      sd (pFold (pNodeE (dc pk.pkSeed) (adrsCell0 L.toNat (OtsKey.ofIndex L idx).tree)
+        (OtsKey.ofIndex L idx).leaf (layerSibCell ls)) j (dc (layerLeaf pk idx ls S))) := by
+    intro j hj
+    have h := layerClimb_cellsS (dc pk.pkSeed) (dc (layerLeaf pk idx ls S)) L
+      (OtsKey.ofIndex L idx).tree he (layerSibCell ls) hj
+    rw [sd_dc, sd_dc, ← layerPath_cells] at h
     exact h
-  have et := treeOf_idx pk m sig L
-  have el := leafOf_idx pk m sig L
-  rw [sphincsLayer_eq pk.publicSeed (digestIdx pk m sig) sig L (cellVal S), he, ho]
-  simp only [Option.getD_some, Option.map_some]
+  unfold Hints.sphincsLayer
+  dsimp only
+  rw [sphincsHash_eq_pureHash]
+  rw [hcw, hleaf]
   refine ⟨?_, ?_⟩
   · -- the entries
-    have hd : ((List.finRange Sphincs.chainCount).map fun i =>
-        (Sphincs.TargetSum.base2bDigits (cellVal (layerEnc pk (digestIdx pk m sig) sig L S)) i).val) =
-        (List.range 64).map (spDigitsOf (cellVal (layerEnc pk (digestIdx pk m sig) sig L S))) := by
-      rw [← finRange_map_val]
-      exact List.map_congr_left fun i _ => spDigitsOf_eq _ i
-    have hst : ((List.finRange Sphincs.chainCount).map fun i =>
-        (("chain_starts" : String), [Hints.cell128 ((sig.layers L).chainValues i)])) =
-        (List.range 64).map fun i => startPop (spValsOf (sig.layers L).chainValues i) := by
-      rw [← finRange_map_val]
-      refine List.map_congr_left fun i _ => ?_
-      have hi : i.val < 64 := i.isLt
-      simp only [spValsOf, hi, ↓reduceDIte, startPop]
-      exact congrArg (fun x => (("chain_starts" : String), [x])) (spCell128_eq _)
-    have hsib : climbPops "siblings" (pNodeE (cellOf128 pk.publicSeed)
-        (adrsCell0 L.val (layerTreeN (digestT pk m sig) L.val)) (layerLeafN (digestT pk m sig) L.val)
-        (layerSibCell sig L)) (layerLeafN (digestT pk m sig) L.val).testBit (layerSibCell sig L) (sHeightOf L.val) 0
-        (cellOf128 (layerLeaf pk (digestIdx pk m sig) sig L S)) =
-        (List.range (Sphincs.layerHeight L)).map (fun l => ("siblings", Hints.ordered
-          ((Sphincs.leafOfIndex L (digestIdx pk m sig)).val.testBit l)
-          (Id.run (Sphincs.Verification.treeFold (m := Id) keccakF1600 pk.publicSeed L
-            (Sphincs.treeOfIndex L (digestIdx pk m sig)) (Sphincs.leafOfIndex L (digestIdx pk m sig))
-            (Sphincs.Verification.layerPath sig L) l (layerLeaf pk (digestIdx pk m sig) sig L S)))
-          (Sphincs.Verification.layerPath sig L l))) := by
-      rw [climbPops_eq, sHeightOf_val]
+    have hd : ((List.range EthLib.Cryptography.Sphincs.Constants.V).map fun i =>
+        ((some (digits (sd (layerEnc pk idx ls S)))).bind fun x => x.toList[i]?.map Fin.val).getD 0) =
+        (List.range 64).map (spDigitsOf (sd (layerEnc pk idx ls S))) := by
+      refine List.map_congr_left fun i hi => ?_
+      have hi' : i < EthLib.Cryptography.Sphincs.Constants.V := List.mem_range.mp hi
+      simp [spDigitsOf, hi']
+    have hst : (ls.chainValues.toList.map fun v => (("chain_starts" : String), [Hints.cellOfDigest v])) =
+        (List.range 64).map fun i => startPop (spValsOf ls.chainValues i) := by
+      exact startsPops_eq ls.chainValues
+    have hsib : climbPops "siblings" (pNodeE (dc pk.pkSeed)
+        (adrsCell0 L.toNat (layerTreeN (digestT pk m sig) L.toNat)) (layerLeafN (digestT pk m sig) L.toNat)
+        (layerSibCell ls)) (layerLeafN (digestT pk m sig) L.toNat).testBit (layerSibCell ls)
+        (sHeightOf L.toNat) 0 (dc (layerLeaf pk idx ls S)) =
+        (List.range L.height).map fun l => ("siblings", Hints.ordered
+          ((OtsKey.ofIndex L idx).leaf.testBit l)
+          (Id.run (EthLib.Cryptography.Merkle.climb (nodeHash sH pk.pkSeed L (OtsKey.ofIndex L idx).tree)
+            ⟨0, (OtsKey.ofIndex L idx).leaf⟩ (layerLeaf pk idx ls S) (ls.path.toList.take l)))
+          (ls.path.toList.getD l default)) := by
+      rw [climbPops_eq, ← height_eq_sHeightOf]
       refine List.map_congr_left fun j hj => ?_
-      have hj' : j < Sphincs.layerHeight L := List.mem_range.mp hj
-      have hj10 : j ≤ 10 := by have := layerHeight_le L; omega
-      rw [Nat.zero_add, nIter_zero, ← et, ← el, ← cellOf128_cellVal (pFold _ _ _), ← hfold j hj10]
-      exact pairPop_ordered _ _ _ _
+      have hj' : j < L.height := List.mem_range.mp hj
+      rw [Nat.zero_add, nIter_zero]
+      refine pairPop_ordered _ _ _ (by rw [el]) ?_ ?_
+      · refine Eq.trans ?_ (hfold j hj'.le).symm
+        rw [et, el]
+      · rw [layerPath_cells, Vector.toList_ofFn, getD_ofFn_val hj' (fun i => sd (layerSibCell ls i))]
     unfold layerPops
     rw [counterPop_eq, hd, hst, hsib]
     rw [show ∀ (a : Pop) (D St Sib : List Pop), [a] ++ D ++ St ++ Sib = [a] ++ ((D ++ St) ++ Sib) from
       fun _ _ _ _ => by simp only [List.append_assoc]]
     exact (SameStreams.refl [_]).append ((spWotsPops_sameStreams _ _).append (SameStreams.refl _))
-  · rw [hfold _ (layerHeight_le L)]
-    rfl
+  · exact hfold _ le_rfl
 
 /-! ## The signature -/
 
-/-- **`sp_wots`'s entries in layer `L`**, signing the value of `S`: its encoding's digit words and the layer's chain values. -/
-def spKid (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (L : Sphincs.Layer) (S : E) :
-    List Pop :=
-  spWotsPops (cellVal (layerEnc pk (digestIdx pk m sig) sig L S)) (sig.layers L).chainValues
+/-- **`sp_wots`'s entries in layer `L`**, signing the bytes of `S`: its encoding's digit words and
+the layer's chain values. -/
+def spKid (pk : PublicKey) (m : HashSig.Message) (sig : Signature) (L : Layer) (S : E) : List Pop :=
+  spWotsPops (sd (layerEnc pk (digestIdx pk m sig) (sigLayer sig L) S)) (sigLayer sig L).chainValues
 
-/-- **The three `sp_wots` calls' entries**, bottom layer first, each signing the value below. -/
-def spKids (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : List (List Pop) :=
-  [spKid pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig), spKid pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig),
-    spKid pk m sig ⟨2, by decide⟩ (sRoot1 pk m sig)]
+/-- **The three `sp_wots` calls' entries**, bottom layer first, each signing the root below. -/
+def spKids (pk : PublicKey) (m : HashSig.Message) (sig : Signature) : List (List Pop) :=
+  [spKid pk m sig .bottom (forsKeyCell pk m sig), spKid pk m sig .middle (sRoot0 pk m sig),
+    spKid pk m sig .top (sRoot1 pk m sig)]
 
-/-- **The check's entries** for the signature `sig` of `m` under `pk`, its `sp_wots` calls' spliced in: the randomizer, the unused bytes, FORS's, then each layer's. -/
-def spSegPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : List Pop :=
-  prePops pk m sig (spKid pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig))
-    (spKid pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig)) (spKid pk m sig ⟨2, by decide⟩ (sRoot1 pk m sig))
+/-- **The check's entries** for the signature `sig` of `m` under `pk`, its `sp_wots` calls'
+spliced in: the randomizer, the unused bytes, FORS's, then each layer's. -/
+def spSegPops (pk : PublicKey) (m : HashSig.Message) (sig : Signature) : List Pop :=
+  prePops pk m sig (spKid pk m sig .bottom (forsKeyCell pk m sig))
+    (spKid pk m sig .middle (sRoot0 pk m sig)) (spKid pk m sig .top (sRoot1 pk m sig))
 
-/-- The hint generator's FORS key. -/
-abbrev spForsKey (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : HashSig.Digest :=
-  Id.run (Sphincs.Verification.forsRecover (m := Id) keccakF1600 pk.publicSeed
-    (Sphincs.digestIndex (spDigest pk m sig)) (Sphincs.digestForsLeaves (spDigest pk m sig)) sig.forsOpening)
-
-theorem sphincsHints_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+theorem sphincsHints_eq (pk : PublicKey) (m : HashSig.Message) (sig : Signature) :
     Hints.sphincsHints pk m sig =
-      [("sp_rand", [Hints.cell128 sig.randomizer]), ("sp_unused", Hints.sphincsUnusedEntry (spOutputs pk m sig))] ++
-        (List.finRange Sphincs.forsTreeCount).map (fun c =>
-          ("sp_fors_secrets", [Hints.cell128 (sig.forsOpening c).secret])) ++
-        (List.finRange Sphincs.forsTreeCount).flatMap (fun c => Hints.sphincsForsNodes pk.publicSeed
-          (Sphincs.digestIndex (spDigest pk m sig)) c (Sphincs.digestForsLeaves (spDigest pk m sig) c)
-          (sig.forsOpening c)) ++
-        (Hints.sphincsLayer pk.publicSeed (Sphincs.digestIndex (spDigest pk m sig)) sig ⟨0, by decide⟩ (spForsKey pk m sig)).1 ++
-        (Hints.sphincsLayer pk.publicSeed (Sphincs.digestIndex (spDigest pk m sig)) sig ⟨1, by decide⟩
-          (Hints.sphincsLayer pk.publicSeed (Sphincs.digestIndex (spDigest pk m sig)) sig ⟨0, by decide⟩
-            (spForsKey pk m sig)).2).1 ++
-        (Hints.sphincsLayer pk.publicSeed (Sphincs.digestIndex (spDigest pk m sig)) sig ⟨2, by decide⟩
-          (Hints.sphincsLayer pk.publicSeed (Sphincs.digestIndex (spDigest pk m sig)) sig ⟨1, by decide⟩
-            (Hints.sphincsLayer pk.publicSeed (Sphincs.digestIndex (spDigest pk m sig)) sig ⟨0, by decide⟩
-              (spForsKey pk m sig)).2).2).1 :=
+      [("sp_rand", [Hints.cellOfDigest sig.randomizer]), ("sp_unused", Hints.sphincsUnusedEntry
+          (Id.run (hMsgCalls sH sig.randomizer pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m))))] ++
+        (List.finRange FORS_TREES).map (fun c =>
+          ("sp_fors_secrets", [Hints.cellOfDigest sig.fors[c].secret])) ++
+        (List.finRange FORS_TREES).flatMap (fun c => Hints.sphincsForsNodes pk.pkSeed
+          (digestIdx pk m sig) c (digestLeaves (sDigestOf pk m sig))[c] sig.fors[c]) ++
+        (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) .bottom (sigLayer sig .bottom)
+          (sForsKeyOf pk m sig)).1 ++
+        (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) .middle (sigLayer sig .middle)
+          (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) .bottom (sigLayer sig .bottom)
+            (sForsKeyOf pk m sig)).2).1 ++
+        (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) .top (sigLayer sig .top)
+          (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) .middle (sigLayer sig .middle)
+            (Hints.sphincsLayer pk.pkSeed (digestIdx pk m sig) .bottom (sigLayer sig .bottom)
+              (sForsKeyOf pk m sig)).2).2).1 :=
   rfl
 
 /-- **The check's entries are `sphincsHints`'**, stream by stream. -/
-theorem spSegPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
+theorem spSegPops_sameStreams (pk : PublicKey) (m : HashSig.Message) (sig : Signature)
+    (hv : LeanSphincs.verifyWithKeccak pk m sig = true) :
     SameStreams (spSegPops pk m sig) (Hints.sphincsHints pk m sig) := by
   obtain ⟨r0, r1, h0, h1, h2⟩ := (verifyWithKeccak_iff_stages pk m sig).mp hv
-  rw [sForsKeyOf_eq] at h0
-  obtain ⟨hV0, hr0⟩ := layer_cells h0
+  have hk := sForsKeyOf_eq pk m sig
+  rw [hk] at h0
+  obtain ⟨hV0, hr0⟩ := layer_cells (ls := sigLayer sig .bottom) h0
   rw [hr0] at h1
-  obtain ⟨hV1, hr1⟩ := layer_cells h1
+  obtain ⟨hV1, hr1⟩ := layer_cells (ls := sigLayer sig .middle) h1
   rw [hr1] at h2
-  obtain ⟨hV2, -⟩ := layer_cells h2
-  have L0 := layerPops_sameStreams pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig) hV0
-  have L1 := layerPops_sameStreams pk m sig ⟨1, by decide⟩
-    (layerRootCell pk (digestIdx pk m sig) sig ⟨0, by decide⟩ (forsKeyCell pk m sig)) hV1
-  have L2 := layerPops_sameStreams pk m sig ⟨2, by decide⟩
-    (layerRootCell pk (digestIdx pk m sig) sig ⟨1, by decide⟩
-      (layerRootCell pk (digestIdx pk m sig) sig ⟨0, by decide⟩ (forsKeyCell pk m sig))) hV2
-  have hi : Sphincs.digestIndex (spDigest pk m sig) = digestIdx pk m sig := by
-    show _ = Sphincs.digestIndex (sDigestOf pk m sig)
-    rw [sDigestOf_eq_outputs]
-  have hk : spForsKey pk m sig = cellVal (forsKeyCell pk m sig) := by
-    rw [← sForsKeyOf_eq]
-    show Id.run (Sphincs.Verification.forsRecover (m := Id) keccakF1600 pk.publicSeed
-        (Sphincs.digestIndex (spDigest pk m sig)) (Sphincs.digestForsLeaves (spDigest pk m sig)) sig.forsOpening) =
-      Id.run (Sphincs.Verification.forsRecover (m := Id) keccakF1600 pk.publicSeed
-        (Sphincs.digestIndex (sDigestOf pk m sig)) (Sphincs.digestForsLeaves (sDigestOf pk m sig)) sig.forsOpening)
-    rw [sDigestOf_eq_outputs]
-  have hRU : [(("sp_rand" : String), [cellOf128 sig.randomizer]), ("sp_unused", (List.range 6).map fun j =>
+  obtain ⟨hV2, -⟩ := layer_cells (ls := sigLayer sig .top) h2
+  have L0 := layerPops_sameStreams pk m sig .bottom (forsKeyCell pk m sig) hV0
+  have L1 := layerPops_sameStreams pk m sig .middle (sRoot0 pk m sig) hV1
+  have L2 := layerPops_sameStreams pk m sig .top (sRoot1 pk m sig) hV2
+  have hRU : [(("sp_rand" : String), [dc sig.randomizer]), ("sp_unused", (List.range 6).map fun j =>
       ofK (addressOfIndex (spUnusedN pk m sig.randomizer / 256 ^ j % 256)))] =
-      [("sp_rand", [Hints.cell128 sig.randomizer]), ("sp_unused", Hints.sphincsUnusedEntry (spOutputs pk m sig))] := by
-    rw [unusedEntry_eq, spCell128_eq sig.randomizer]
+      [("sp_rand", [Hints.cellOfDigest sig.randomizer]), ("sp_unused", Hints.sphincsUnusedEntry
+        (Id.run (hMsgCalls sH sig.randomizer pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m))))] := by
+    rw [unusedEntry_eq, spCellOfDigest_eq sig.randomizer]
   have h := ((SameStreams.of_eq hRU).append (forsPops_sameStreams pk m sig)).append
     (L0.1.append (L1.1.append L2.1))
   refine h.trans (SameStreams.of_eq ?_)
-  rw [sphincsHints_eq, hk, hi, L0.2, L1.2]
+  rw [sphincsHints_eq, hk, L0.2, L1.2]
   simp only [List.append_assoc]
 
 /-! ## The check, complete -/
@@ -553,12 +521,12 @@ theorem spSegPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (si
 holds, every walk of it loading the claim and the byte table only and popping `spSegPops` with `spKids` spliced in,
 which are `sphincsHints pk m sig`, stream by stream, its three calls of `sp_wots` the honest ones, its bit run the
 bits of `H_msg`'s cells (`SBits`). -/
-theorem verify_sig_lean_sphincs_complete_vals (C : CallRel) (rd : Reader) (p bb : E) (pk : Sphincs.PublicKey)
-    (m : HashSig.Message) (sig : Sphincs.Signature) (hC : SpWotsCalls C) (hm : MemOK rd 256)
+theorem verify_sig_lean_sphincs_complete_vals (C : CallRel) (rd : Reader) (p bb : E) (pk : PublicKey)
+    (m : HashSig.Message) (sig : Signature) (hC : SpWotsCalls C) (hm : MemOK rd 256)
     (hbb : ByteBits rd bb)
-    (hat : ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (cellOf128 (m.extractLsb' 0 128))
+    (hat : ClaimAt rd p (dc pk.pkSeed) (dc pk.root) (cellOf128 (m.extractLsb' 0 128))
       (cellOf128 (m.extractLsb' 128 128)))
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
+    (hv : LeanSphincs.verifyWithKeccak pk m sig = true) :
     ∃ σ : Val, σ (.n (val% «verify_sig_lean_sphincs» "signer")) = p ∧ σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb ∧
       Stmt.HoldsList C rd σ (Fn.«verify_sig_lean_sphincs».core).body False (fun rs => rs = []) ∧
       (∀ es vs, walk σ (Fn.«verify_sig_lean_sphincs».core).body = .ret es vs →
@@ -587,8 +555,8 @@ theorem verify_sig_lean_sphincs_complete_vals (C : CallRel) (rd : Reader) (p bb 
   · have hb : (Fn.«verify_sig_lean_sphincs».core).body = sPre ⧺ [.atom (.assertEq sLayerT.2.2 sRoot), .ret []] := by
       rw [sBody_eq, sBody_splitC]
     have hx : SplicePops rd σf sPre (spKids pk m sig) (spSegPops pk m sig) :=
-      hsp (spKid pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig))
-        (spKid pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig)) (spKid pk m sig ⟨2, by decide⟩ (sRoot1 pk m sig))
+      hsp (spKid pk m sig .bottom (forsKeyCell pk m sig))
+        (spKid pk m sig .middle (sRoot0 pk m sig)) (spKid pk m sig .top (sRoot1 pk m sig))
     obtain ⟨es0, hw0, hc0, hs0⟩ := hx
     have hy : walk σf [.atom (.assertEq sLayerT.2.2 sRoot), .ret []] =
         .ret [.atom (.assertEq sLayerT.2.2 sRoot)] [] := by simp [walk, walk1, Out.seq, Out.pre]

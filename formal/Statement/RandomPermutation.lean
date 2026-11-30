@@ -100,7 +100,8 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- **The oracles of the random-permutation model**: coins, `π` and `π⁻¹` on Keccak states, and
 nothing else. Every party hashes with Keccak-256 over `π`: `keccak256With queryPermutation`, or
-for leanXMSS EthLib's sponge over `π` (`LeanXmss.xmssHash`). -/
+for leanXMSS and leanSPHINCS EthLib's sponge over `π` (`LeanXmss.xmssHash`,
+`LeanSphincs.sphincsHash`). -/
 abbrev RandomPermutationOracles := unifSpec + permutationOracleSpec KeccakState
 
 /-- **The cost that counts permutation calls**: a call of `π` or `π⁻¹` costs one, a coin nothing. -/

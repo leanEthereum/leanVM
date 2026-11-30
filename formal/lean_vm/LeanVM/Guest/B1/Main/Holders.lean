@@ -126,7 +126,7 @@ theorem mark_kid {m : ℕ} (h0 : (segsOf σ Kr).a 0 ≤ m) (hm : m < LXS σ + LS
   rwa [segsOf_NC] at this
 
 variable {bytecode : List K} {wX : List E → EthLib.Cryptography.Xmss.Signature} {wS : E →
-    Sphincs.Signature}
+    EthLib.Cryptography.Sphincs.Signature}
   {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof}
   {wA : List E → BatchingHints}
 
@@ -156,7 +156,7 @@ theorem xmss_raw_verify (hm : MemOk rd) (cw : CalleesWC bytecode C rd (σ (.n (v
 /-- **Every raw leanSPHINCS signature verifies its claim.** -/
 theorem sphincs_raw_verify (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).sphincsSignatures,
-      Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
+      LeanSphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
   have hT := MF.total.2
   have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
   have eS : LSS σ = lg σ 3 + lg σ 4 := rfl
@@ -296,7 +296,7 @@ omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the
 decoded matrix opens; without it, zeros or a child's. -/
 theorem da_rel {bytecode : List K} {wX : List E → EthLib.Cryptography.Xmss.Signature} {wS : E →
-    Sphincs.Signature}
+    EthLib.Cryptography.Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
     (∀ c m, (decWit σ rd wX wS wD wV wA).daMatrix = some (c, m) →

@@ -6,12 +6,9 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures
 
-Read before leanSPHINCS: the sizes and types of a hash-based signature, its tweakable hash's input
-and truncation (`hasherInput`, `truncateHash`), the scheme laying out its own address; and, over a
-permutation `π` in any monad (namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`) and
-the hash chains and Merkle paths every chain and path of the scheme instantiates (`walkChain`,
-`foldPath`). leanXMSS is EthLib's (`LeanXmss.lean`) and takes only the seed sampler and the 256-bit
-message from here.
+What leanXMSS and leanSPHINCS, both EthLib's (`LeanXmss.lean`, `LeanSphincs.lean`), share in the
+statement: a claim's 256-bit message, a bit vector's little-endian bytes, and the uniform 256-bit
+seed their key seeds are read from.
 -/
 
 @[expose] public section
@@ -20,114 +17,19 @@ open OracleComp OracleSpec ENNReal
 
 namespace HashSig
 
-/-! ## The sizes and types of a hash-based signature -/
-
-/-- `n`: a digest's bits (`128`, `16` bytes). -/
-def digestBits : Nat := 128
-/-- `w`: the bits of a Winternitz digit (`2`). -/
-def winternitzBits : Nat := 2
-/-- A hash chain's positions, `2^w` (`4`): a digit's values. -/
-def chainLength : Nat := 2 ^ winternitzBits
 /-- The key's secret seed `S_0`, `256` bits. -/
 abbrev MasterSeed := BitVec 256
-/-- A digest: a tweakable hash's output, `n` bits (a chain value, a Merkle node, a root). -/
-abbrev Digest := BitVec digestBits
-/-- The hash `H`'s output, `256` bits, before truncation to a digest. -/
-abbrev HashOutput := BitVec 256
 /-- A message to sign, `256` bits. -/
 abbrev Message := BitVec 256
-/-- The public parameter `P`, `128` bits, prefixed to every addressed (tweakable) hash call. -/
-abbrev PublicParameter := BitVec 128
-/-- A signature's randomizer, one digest. -/
-abbrev Randomizer := Digest
-/-- A Winternitz digit, a chain's position: `0` to `chainLength - 1`. -/
-abbrev WinternitzDigit := Fin chainLength
-/-- A step along a chain, from position `t` to `t + 1`: `0` to `chainLength - 2`. -/
-abbrev ChainStep := Fin (chainLength - 1)
-/-- A hash call's input bytes. -/
-abbrev HashInput := List UInt8
-
-/-- `Truncate_16`: keep the first 16 bytes of a hash output, the low 128 bits of the
-little-endian bit vector. -/
-def truncateHash (output : HashOutput) : Digest :=
-  output.extractLsb' 0 digestBits
 
 /-- Serialize a bit vector into a fixed number of bytes, least significant byte first. -/
 def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
-/-- `d_0 || ... || d_{n-1}`, 16 bytes each: a one-time key's chain ends, which its leaf hashes. -/
-def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
-  (List.ofFn digests).flatMap (littleEndianBytes 16)
-
-/-- The sum of a word's digits. -/
-def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
-
-/-- `prefix || address || payload`: the input of leanSPHINCS's tweakable hash
-`Truncate_16(H(prefix || address || payload))`. The prefix is the scheme's 16-byte public value
-(leanSPHINCS's public seed), the address its own. -/
-def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
-  littleEndianBytes 16 hashPrefix ++ address ++ payload
-
 /-- **The key's seed `S_0`**, sampled uniformly. -/
 noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
   letI := SampleableType.ofFintype MasterSeed
   $ᵗ MasterSeed
-
-namespace OverPermutation
-
-open LeanVM.Semantics (KeccakState)
-open LeanVM.Protocol.KeccakHash (digestBytes keccak256With)
-
-/-! ## Chains, Merkle paths and trees, and the hash, over a permutation `π` -/
-
-/-- Run the `n` computations in index order and collect their results. Index `i` reads the first
-result or the rest's at `i - 1` directly, as `Fin.cases` would, whose compiled form evaluates
-every index below `i`. -/
-def sequenceFin {m : Type → Type} [Monad m] {α : Type} {n : Nat}
-    (computation : Fin n → m α) : m (Fin n → α) :=
-  match n with
-  | 0 => pure Fin.elim0
-  | n + 1 => do
-      let head ← computation 0
-      let tail ← sequenceFin fun index : Fin n => computation index.succ
-      return fun i => if h : i.val = 0 then head else tail ⟨i.val - 1, by omega⟩
-
-/-- `steps` steps of a hash chain from position `start`: the step leaving position
-`t < stepFunctionCount` is `step t`, and a walk past position `stepFunctionCount` gives `0`. -/
-def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
-    (step : Fin stepFunctionCount → Digest → m Digest) :
-    Nat → Nat → Digest → m Digest
-  | _, 0, value => pure value
-  | start, steps + 1, value => do
-      let previous ← walkChain step start steps value
-      if h : start + steps < stepFunctionCount then step ⟨start + steps, h⟩ previous else pure 0
-
-/-- The two children of a Merkle node. -/
-def nodePayload (left right : Digest) : HashInput :=
-  littleEndianBytes 16 left ++ littleEndianBytes 16 right
-
-/-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
-`siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
-`node l (leafIndex / 2^(l + 1))` of its children in index order. -/
-def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest)
-    (leafIndex : Nat) (siblingAtLevel : Nat → Digest) : Nat → Digest → m Digest
-  | 0, value => pure value
-  | l + 1, value => do
-      let current ← foldPath node leafIndex siblingAtLevel l value
-      node l (leafIndex / 2 ^ (l + 1))
-        (if leafIndex.testBit l then nodePayload (siblingAtLevel l) current
-          else nodePayload current (siblingAtLevel l))
-
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-
-/-- **The hash `H`**: Keccak-256 over the permutation `π` (`keccak256With`), its digest's 32 bytes
-(`digestBytes`) read as a little-endian number. -/
-def keccakHash (input : HashInput) : m HashOutput :=
-  (fun digest ↦ BitVec.ofNat 256 ((digestBytes digest).foldr (fun b acc ↦ b.toNat + 256 * acc) 0))
-    <$> keccak256With π input
-
-end OverPermutation
 
 end HashSig

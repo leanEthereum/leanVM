@@ -71,7 +71,7 @@ noncomputable def mainPopsD (seed : Digest256) (s : NodeStatement) (w : NodeWitn
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells (xmssRoot c)
         (xmssParam c) c.2))
     (fun _ => Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2))
+      (s.claims.sphincs.map fun c ↦ Hints.claimCells (sphincsSeed c) (sphincsRoot c) c.2))
     (fun _ => B1.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) (pvH bytecode seed w) s w) s w
 

@@ -53,10 +53,10 @@ fn le_nat(bytes: &[u8]) -> String {
     hex
 }
 
-/// A leanSPHINCS claim: the key's halves and the message as `128` and `256`-bit numbers.
+/// A leanSPHINCS claim: the key's halves as EthLib's bytes (`bytes16`, in the file's header).
 fn sphincs_claim(pk: &[u8; 32], message: &[u8; 32]) -> String {
     format!(
-        "(⟨BitVec.ofNat 128 {}, BitVec.ofNat 128 {}⟩, BitVec.ofNat 256 {})",
+        "(⟨bytes16 {}, bytes16 {}⟩, BitVec.ofNat 256 {})",
         le_nat(&pk[..16]),
         le_nat(&pk[16..]),
         le_nat(message)
@@ -160,7 +160,9 @@ pub fn file() -> File {
          /-- A field element from its limbs. -/\n\
          def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)\n\n\
          /-- A `128`-bit number as EthLib's two lanes. -/\n\
-         def lanes (n : ℕ) : EthLib.Cryptography.Hash.Keccak.Lanes2 := ⟨n.toUInt64, (n / 2 ^ 64).toUInt64⟩\n\n"
+         def lanes (n : ℕ) : EthLib.Cryptography.Hash.Keccak.Lanes2 := ⟨n.toUInt64, (n / 2 ^ 64).toUInt64⟩\n\n\
+         /-- A `128`-bit number as EthLib's `16` little-endian bytes. -/\n\
+         def bytes16 (n : ℕ) : EthLib.Cryptography.Sphincs.Digest := LeanSphincs.bytesOfBits 16 (BitVec.ofNat 128 n)\n\n"
     );
     let list = |items: Vec<String>| format!("[{}]", items.join(",\n  "));
     writeln!(out, "/-- The deployed seed (`fs_seed`). -/\ndef seed : Digest256 := {}\n", cells_digest(&seed)).unwrap();

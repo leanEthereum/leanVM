@@ -14,13 +14,13 @@ public import Common.WithHash
 # Signature games in the random-permutation model
 
 The SUF-CMA game of a hash-based signature scheme whose hash `H : List UInt8 → BitVec 256` is
-Keccak-256 read through a bijection with its 32 bytes (`e : DigestBytes ≃ BitVec 256`; the statement's,
-in leanXMSS and leanSPHINCS, is `digestBytesEquivBitVec`, the bytes read little endian).
+Keccak-256 read through a bijection with its 32 bytes (`e : DigestBytes ≃ BitVec 256`; the statement's
+is `digestBytesEquivBitVec`, the bytes read little endian).
 
 * **The ROM game** (`romGame`, `romExperiment`): a seed sampled, keys generated from it, the
   adversary run with the hash and a signing oracle that logs its requests, the forgery verified,
   all hashing through one random oracle; the experiment counts every hash call, cache hits
-  included. These are the games of `lean_xmss` and `lean_sphincs`, written for any scheme.
+  included, written for any scheme.
 * **The RPM game** (`rpmGameH`, `rpmExperimentH`, `Common.HashOracle`): the same game where `H` is
   Keccak-256, the sponge over the random permutation `π` read through `e`, and the adversary also
   queries `π` and `π⁻¹` and Keccak-256 itself. The statement's game, whose adversary queries `π`
@@ -33,8 +33,7 @@ with probability at least `A`'s RPM probability minus `Q² / 2^509`, where `Q` b
 calls of the RPM game (`permCallsH`: a hash of `n` bytes costs `⌊n / 136⌋ + 1`, a call of `π` or
 `π⁻¹` one), and its experiment makes at most `q` hash calls whenever the RPM game makes at most `q`
 calls of `H`, `π` and `π⁻¹` in all (`oracleCalls`). Both budgets bound every path of the game,
-whatever the answers (`QueryCostAtMost`). `Common.AdvBudget` builds the end bound on it, at the
-adversary's own count (`stronglyUnforgeable_of_romBoundAdv`).
+whatever the answers (`QueryCostAtMost`).
 
 The signing oracle runs inside the adversary's phase: the transfer (`keccak256_transfer`) takes as
 its adversary the RPM adversary together with the signer, whose secret key comes from the honest

@@ -48,7 +48,7 @@ run has one). -/
 def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim ×
     EthLib.Cryptography.Xmss.Signature) :=
   w.xmssSignatures
-def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphincs.Signature) :=
+def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) :=
   w.sphincsSignatures
 
 /-- Child `c`'s claims' counts. -/
@@ -118,7 +118,7 @@ def hData : MainData where
   pick := daPick s w
   seed := seed
   xd := claimListDigest xmssPublicKeyBytes s.claims.xmss
-  sd := claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs
+  sd := claimListDigest sphincsPublicKeyBytes s.claims.sphincs
   sdg := statementDigest seed s
   daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
   dap := s.claims.daDigest
@@ -128,7 +128,7 @@ def hData : MainData where
 def hOwn : List (List E) :=
   [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap (fun c => claimCells (xmssRoot c) (xmssParam c)
       c.2),
-    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2),
+    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (fun c => claimCells (sphincsSeed c) (sphincsRoot c) c.2),
     hCover s w,
     (List.range 256).map fun v => word v 0,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,

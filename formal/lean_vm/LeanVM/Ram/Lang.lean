@@ -359,19 +359,23 @@ open LeanVM.Node Common
 @[expose] public section
 
 /-! ### The encodings of a decoding: a constructor of tag `0` for each structure, its fields in
-order, except two lanes and a 32-bit word, each one number -/
+order, except two lanes, bytes and a 32-bit word, each one number -/
 
 /-- Two lanes (a leanXMSS digest, parameter or randomizer): the number `lo + 2^64 · hi`. -/
 instance : MachineEncoding EthLib.Cryptography.Hash.Keccak.Lanes2 := ⟨fun w ↦ .nat (lanes2Nat w)⟩
 
-/-- A 32-bit word (a leanXMSS leaf index): its number. -/
+/-- Bytes (a leanSPHINCS digest, `PK.seed` or randomizer): the number they encode, least significant
+first. -/
+instance (priority := high) {n : ℕ} : MachineEncoding (Vector UInt8 n) := ⟨fun v ↦ .nat (bytesNat v)⟩
+
+/-- A 32-bit word (a leanXMSS leaf index, a leanSPHINCS counter): its number. -/
 instance : MachineEncoding UInt32 := ⟨fun x ↦ .nat x.toNat⟩
 
 instance : MachineEncoding EthLib.Cryptography.Xmss.PublicKey :=
   ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.publicParam]⟩
 
-instance : MachineEncoding Sphincs.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.publicSeed, encodeValue k.root]⟩
+instance : MachineEncoding EthLib.Cryptography.Sphincs.PublicKey :=
+  ⟨fun k ↦ .constructor 0 [encodeValue k.pkSeed, encodeValue k.root]⟩
 
 instance : MachineEncoding EthLib.Cryptography.Xmss.LayerSignature :=
   ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
@@ -380,18 +384,16 @@ instance : MachineEncoding EthLib.Cryptography.Xmss.LayerSignature :=
 instance : MachineEncoding EthLib.Cryptography.Xmss.Signature :=
   ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.bottom, encodeValue σ.top]⟩
 
-instance : MachineEncoding Sphincs.ForsTreeOpening :=
+instance : MachineEncoding EthLib.Cryptography.Sphincs.TreeOpening :=
   ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩
 
-instance (layer : Sphincs.Layer) : MachineEncoding (Sphincs.LayerSignature layer) :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.counter, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
+instance (layer : EthLib.Cryptography.Sphincs.Layer) :
+    MachineEncoding (EthLib.Cryptography.Sphincs.LayerSignature layer) :=
+  ⟨fun σ ↦ .constructor 0 [encodeValue σ.counter, encodeValue σ.chainValues, encodeValue σ.path]⟩
 
-/-- A signature; its layers, a dependent function of the layer, as the array of their values,
-bottom first. -/
-instance : MachineEncoding Sphincs.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.forsOpening,
-    .array (Array.ofFn fun layer ↦ encodeValue (σ.layers layer))]⟩
+instance : MachineEncoding EthLib.Cryptography.Sphincs.Signature :=
+  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.fors, encodeValue σ.bottom,
+    encodeValue σ.middle, encodeValue σ.top]⟩
 
 instance : MachineEncoding BytecodeClaim :=
   ⟨fun c ↦ .constructor 0 [encodeValue c.bytecodePoint, encodeValue c.bytecodeValue]⟩

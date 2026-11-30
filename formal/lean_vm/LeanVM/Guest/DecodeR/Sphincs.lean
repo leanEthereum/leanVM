@@ -115,16 +115,16 @@ theorem sibsFrom_getD (d : Dict) (L : MemoryImage κ) (fo : Option K) (bits kids
     getD_toArray_map_range _ _ hj, getD_toArray_map_range _ _ hj]
 
 /-- FORS tree `c`'s opening: its secret (`sec`), its path's siblings (`fs`). -/
-def forsR (sec fs : Array E) (c : ℕ) : Sphincs.ForsTreeOpening :=
-  ⟨cellVal (sec.getD c 0), fun z ↦ cellVal (fs.getD (10 * c + z.val) 0)⟩
+def forsR (sec fs : Array E) (c : ℕ) : EthLib.Cryptography.Sphincs.TreeOpening :=
+  ⟨sd (sec.getD c 0), Vector.ofFn fun z ↦ sd (fs.getD (10 * c + z.val) 0)⟩
 
 /-- Layer `l`'s signature: its counter's word (`ws`, `verify_sig_lean_sphincs`' words), its chain
 starts `cs`, its path's siblings (`ps`). -/
-def spLayerR (ws ps cs : Array E) (l : ℕ) (layer : Sphincs.Layer) :
-    Sphincs.LayerSignature layer :=
-  ⟨BitVec.ofNat 32 (beWordAt 0 (cellNat (ws.getD (2 + 5 * l) 0))),
-    fun i ↦ cellVal (cs.getD i.val 0),
-    fun j ↦ cellVal (ps.getD (10 * l + j.val) 0)⟩
+def spLayerR (ws ps cs : Array E) (l : ℕ) (layer : EthLib.Cryptography.Sphincs.Layer) :
+    EthLib.Cryptography.Sphincs.LayerSignature layer :=
+  ⟨UInt32.ofNat (beWordAt 0 (cellNat (ws.getD (2 + 5 * l) 0))),
+    Vector.ofFn fun i ↦ sd (cs.getD i.val 0),
+    Vector.ofFn fun j ↦ sd (ps.getD (10 * l + j.val) 0)⟩
 
 /-- Layer `l`'s `sp_wots` call: its arguments and its return, off the words `ws`. -/
 def wotsArgsR (ws : Array E) (l : ℕ) : List E :=
@@ -133,7 +133,7 @@ def wotsRetsR (ws : Array E) (l : ℕ) : List E := [ws.getD (6 + 5 * l) 0]
 
 /-- **leanSPHINCS's signature, off `verify_sig_lean_sphincs`' frame `fo`** (`sphincsSigOfN`). -/
 def sphincsSigR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
-    Sphincs.Signature :=
+    EthLib.Cryptography.Sphincs.Signature :=
   let ws := (fwSitesFrom d L fo T.sphincsWords 0 17).toArray
   let sec := (fwSitesFrom d L fo T.forsSecrets 0 24).toArray
   let fs := (sibsFrom d L fo T.forsBits T.forsKids T.forsKids1 0 240).toArray
@@ -141,8 +141,8 @@ def sphincsSigR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
   let c0 := wotsChainsR T d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 0) (wotsRetsR ws 0))
   let c1 := wotsChainsR T d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 1) (wotsRetsR ws 1))
   let c2 := wotsChainsR T d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 2) (wotsRetsR ws 2))
-  ⟨cellVal (ws.getD 0 0), fun c ↦ forsR sec fs c.val,
-    LeanVM.Ram.Lang.depFin3 (spLayerR ws ps c0 0 0) (spLayerR ws ps c1 1 1) (spLayerR ws ps c2 2 2)⟩
+  ⟨sd (ws.getD 0 0), Vector.ofFn fun c ↦ forsR sec fs c.val, spLayerR ws ps c0 0 .bottom,
+    spLayerR ws ps c1 1 .middle, spLayerR ws ps c2 2 .top⟩
 
 /-! ## The reader is `sphincsSigOfN` -/
 
@@ -209,60 +209,53 @@ theorem sphincsSigR_eq {d : Dict} (hd : Lanes256 d) (L : MemoryImage κ) (args :
       hws _ (show 5 + 5 * l < 17 by omega), hws _ (show 6 + 5 * l < 17 by omega), spWords_pp,
       h3, h4, h5, h6]
     exact ⟨trivial, trivial⟩
-  have hlayer : ∀ (l : Sphincs.Layer),
+  have hlayer : ∀ ly : EthLib.Cryptography.Sphincs.Layer,
       spLayerR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray
         (sibsFrom d L fo cellTabs.pathBits cellTabs.pathKids cellTabs.pathKids1 0 30).toArray
         (wotsChainsR cellTabs d L (frR d (fn_idx% sp_wots)
-          (wotsArgsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray l.val)
-          (wotsRetsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray l.val))) l.val l =
-        layerA spTabs σ (framesR d L (fn_idx% sp_wots) (spWotsArgs σ l.val) (spWotsRets σ l.val))
-          l.val l := by
-    intro l
-    have hl := l.isLt
-    obtain ⟨ha, hr⟩ := hargs l.val hl
+          (wotsArgsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray ly.toNat)
+          (wotsRetsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray ly.toNat)))
+          ly.toNat ly =
+        layerA spTabs σ (framesR d L (fn_idx% sp_wots) (spWotsArgs σ ly.toNat)
+          (spWotsRets σ ly.toNat)) ly := by
+    intro ly
+    have hl : ly.toNat < 3 := by cases ly <;> decide
+    have hh : ly.height ≤ 10 := by cases ly <;> decide
+    obtain ⟨ha, hr⟩ := hargs ly.toNat hl
     rw [ha, hr]
-    apply layerSignature_ext
-    · simp only [spLayerR, layerA]
-      rw [hws _ (by unfold Sphincs.layerCount at hl; omega), (spWords_layer hl).1]
-    · funext i
-      exact congrArg cellVal (wotsChainsR_eq hd L _ _ i.isLt)
-    · funext j
-      have hj := j.isLt
-      unfold Sphincs.layerHeight at hj
-      simp only [spLayerR, layerA]
+    unfold spLayerR layerA
+    rw [EthLib.Cryptography.Sphincs.LayerSignature.mk.injEq]
+    refine ⟨?_, Vector.ext fun i hi ↦ ?_, Vector.ext fun j hj ↦ ?_⟩
+    · rw [hws _ (by omega), (spWords_layer hl).1]
+    · simp only [Vector.getElem_ofFn]
+      exact congrArg sd (wotsChainsR_eq hd L _ _ hi)
+    · have hj' : j < 10 := by omega
+      simp only [Vector.getElem_ofFn]
       congr 1
-      rw [sibsFrom_getD _ _ _ _ _ _ (by unfold Sphincs.layerCount at hl; split at hj <;> omega)]
-      refine hsib _ _ _ _ _ 30 _ _ (by unfold Sphincs.layerCount at hl; split at hj <;> omega)
-        (by split at hj <;> omega) ?_ ?_ ?_ <;> intro k hk
+      rw [sibsFrom_getD _ _ _ _ _ _ (by omega)]
+      refine hsib _ _ _ _ _ 30 _ _ (by omega) hj' ?_ ?_ ?_ <;> intro k hk
       · rw [pathBits_list]; exact hread _ 30 k hk
       · rw [pathKids_list]; exact hread _ 30 k hk
       · rw [pathKids1_list]; exact hread _ 30 k hk
   unfold sphincsSigR sphincsSigOfN sphincsSigOfA
   dsimp only
   simp only [fwSitesFrom_zero]
-  apply signature_ext
+  refine (EthLib.Cryptography.Sphincs.Signature.mk.injEq ..).mpr
+    ⟨?_, Vector.ext fun c hc ↦ ?_, hlayer .bottom, hlayer .middle, hlayer .top⟩
   · rw [hws 0 (by omega), spWords_rho]
-  · funext c
-    have hc := c.isLt
-    unfold Sphincs.forsTreeCount at hc
-    apply forsTreeOpening_ext
-    · simp only [forsR, forsOpeningA]
-      rw [forsSecrets_list, hread _ 24 _ hc]
-    · funext z
-      have hz := z.isLt
-      unfold Sphincs.forsTreeHeight at hz
-      simp only [forsR, forsOpeningA]
+  · have hc : c < 24 := hc
+    simp only [Vector.getElem_ofFn, forsR, forsOpeningA]
+    rw [EthLib.Cryptography.Sphincs.TreeOpening.mk.injEq]
+    refine ⟨?_, Vector.ext fun z hz ↦ ?_⟩
+    · rw [forsSecrets_list, hread _ 24 _ hc]
+    · have hz : z < 10 := hz
+      simp only [Vector.getElem_ofFn]
       congr 1
       rw [sibsFrom_getD _ _ _ _ _ _ (by omega)]
       refine hsib _ _ _ _ _ 240 _ _ (by omega) hz ?_ ?_ ?_ <;> intro k hk
       · rw [forsBits_list]; exact hread _ 240 k hk
       · rw [forsKids_list]; exact hread _ 240 k hk
       · rw [forsKids1_list]; exact hread _ 240 k hk
-  · funext l
-    match l with
-    | ⟨0, _⟩ => exact hlayer 0
-    | ⟨1, _⟩ => exact hlayer 1
-    | ⟨2, _⟩ => exact hlayer 2
 
 end
 

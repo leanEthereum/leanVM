@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Data.Nat.Notation
+public import EthLib.Cryptography.Hash.Keccak
 
 /-!
 # Keccak
@@ -46,6 +47,16 @@ open LeanVM.Parameters
 
 /-- A Keccak state: `25` lanes of `64` bits, lane `x + 5y` at index `x + 5y`. -/
 abbrev KeccakState := Vector UInt64 25
+
+/-- leanVM's Keccak state as EthLib's: lane `x + 5y`, at index `x + 5y`, in the field `a(x+5y)`. -/
+def stateToEthLib (s : KeccakState) : EthLib.Cryptography.Hash.Keccak.State :=
+  ⟨s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11], s[12], s[13], s[14],
+    s[15], s[16], s[17], s[18], s[19], s[20], s[21], s[22], s[23], s[24]⟩
+
+/-- EthLib's Keccak state as leanVM's. -/
+def stateOfEthLib (s : EthLib.Cryptography.Hash.Keccak.State) : KeccakState :=
+  #v[s.a0, s.a1, s.a2, s.a3, s.a4, s.a5, s.a6, s.a7, s.a8, s.a9, s.a10, s.a11, s.a12, s.a13, s.a14,
+    s.a15, s.a16, s.a17, s.a18, s.a19, s.a20, s.a21, s.a22, s.a23, s.a24]
 
 namespace Keccak
 

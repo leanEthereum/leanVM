@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Sig.Bytes
 
 /-!
 # The address as two cells
@@ -31,6 +32,13 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Parameters LeanVM.Guest
 
 @[expose] public section
+
+/-- leanSPHINCS's hash over Keccak-f[1600], as a function. -/
+def sF (b : ByteArray) : Vector UInt8 32 :=
+  Id.run (LeanSphincs.sphincsHash (m := Id) LeanVM.Semantics.keccakF1600 b)
+
+/-- leanSPHINCS's hash over Keccak-f[1600], in `Id`. -/
+abbrev sH : ByteArray → Id (Vector UInt8 32) := EthLib.Cryptography.Sphincs.pureHash sF
 
 /-- The address types (`hash.rs`). -/
 def adrsWotsHash : Nat := 0

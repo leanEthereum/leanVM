@@ -29,19 +29,6 @@ def keccak256Bytes (input : List UInt8) : Common.DigestBytes := (keccak256 input
 
 end LeanVM.Da
 
-namespace LeanVM.Node
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-
-/-- A digest as the schemes' 256-bit hash output: its 32 bytes as a little-endian number. -/
-def digestBits (d : Digest256) : BitVec 256 :=
-  BitVec.ofNat 256 ((digestBytes d).foldr (fun b acc ↦ b.toNat + 256 * acc) 0)
-
-/-- Keccak-256 as the schemes' hash. -/
-def keccakBits (input : List UInt8) : BitVec 256 := digestBits (keccak256 input)
-
-end LeanVM.Node
-
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

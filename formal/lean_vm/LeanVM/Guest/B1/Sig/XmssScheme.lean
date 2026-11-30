@@ -22,7 +22,6 @@ public import EthLib.Cryptography.Proofs.Merkle.Completeness
 public import Common.WithHash
 public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.WithHash
-import Common.SequenceFin
 
 /-!
 # leanXMSS over cells
@@ -54,16 +53,6 @@ open EthLib.Cryptography.Hash.Keccak (Lanes2 Lanes4 lanesBytes)
 def hcell (cs : List E) : E × E := digestHalves (keccak256 (cs.flatMap cellBytes))
 
 theorem cellsBytes_eq_flatMap (cs : List E) : cellsBytes cs = cs.flatMap cellBytes := rfl
-
-theorem sequenceFin_id {α : Type} : ∀ {n : Nat} (f : Fin n → Id α),
-    _root_.HashSig.OverPermutation.sequenceFin f = f
-  | 0, f => funext fun i => i.elim0
-  | n + 1, f => by
-      simp only [Common.sequenceFin_succ]
-      have := sequenceFin_id (fun i : Fin n => f i.succ)
-      rw [this]
-      funext i
-      refine Fin.cases rfl (fun j => rfl) i
 
 /-- A cell as a 128-bit value. -/
 def xv (x : E) : BitVec 128 := cellVal x

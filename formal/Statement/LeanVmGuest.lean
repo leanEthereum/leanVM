@@ -24,7 +24,7 @@ relation: the binding of the statement's digest (`StatementDigestBinds`), the ba
 `LeanVmGuestBatching.lean`'s; the completeness side is `LeanVmGuestCompleteness.lean`.
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
-are `LeanXmss.lean`'s (EthLib's) and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
+are `LeanXmss.lean`'s and `LeanSphincs.lean`'s (both EthLib's) with Keccak-256 as their hash; LeanDA is
 `LeanDa.lean`'s.
 -/
 
@@ -41,7 +41,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 abbrev LeanXmssClaim : Type := EthLib.Cryptography.Xmss.PublicKey × HashSig.Message
 
 /-- A leanSPHINCS key and a message it signed. -/
-abbrev LeanSphincsClaim : Type := Sphincs.PublicKey × HashSig.Message
+abbrev LeanSphincsClaim : Type := EthLib.Cryptography.Sphincs.PublicKey × HashSig.Message
 
 /-- **A DA claim**: a blob matrix's commitment and the membership challenge whose dual codeword
 its rows are orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
@@ -76,10 +76,14 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A leanXMSS key's `32` bytes, its root then its parameter; a leanSPHINCS key's are
-`PK.seed ‖ PK.root` (`Sphincs.PublicKey.toBytes`). -/
+/-- A leanXMSS key's `32` bytes, its root then its parameter. -/
 def xmssPublicKeyBytes (publicKey : EthLib.Cryptography.Xmss.PublicKey) : List UInt8 :=
   publicKey.root.bytes.toList ++ publicKey.publicParam.bytes.toList
+
+/-- A leanSPHINCS key's `32` bytes, `PK.seed ‖ PK.root`, as EthLib serializes it
+(`encodePublicKey`). -/
+def sphincsPublicKeyBytes (publicKey : EthLib.Cryptography.Sphincs.PublicKey) : List UInt8 :=
+  (EthLib.Cryptography.Sphincs.encodePublicKey publicKey).toList
 
 /-- A claim as the `64` bytes its list hashes: the key's bytes (`publicKeyBytes`), then the
 message. -/
@@ -94,7 +98,7 @@ def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → List UI
   claims.flatMap (claimBytes publicKeyBytes)
 
 /-- The digest of a list of leanXMSS claims (`publicKeyBytes = xmssPublicKeyBytes`) or of
-leanSPHINCS claims (`Sphincs.PublicKey.toBytes`) (the guest program's `claim_list_digest`,
+leanSPHINCS claims (`sphincsPublicKeyBytes`) (the guest program's `claim_list_digest`,
 `lean_ethereum.py`). -/
 def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
     (claims : List (PublicKey × HashSig.Message)) : Digest256 :=
@@ -116,7 +120,7 @@ digest binds its length through Keccak's padding. -/
 def statementPreimage (seed : Digest256) (statement : NodeStatement) : List UInt8 :=
   digestBytes seed ++
     digestBytes (claimListDigest xmssPublicKeyBytes statement.claims.xmss) ++
-    digestBytes (claimListDigest Sphincs.PublicKey.toBytes statement.claims.sphincs) ++
+    digestBytes (claimListDigest sphincsPublicKeyBytes statement.claims.sphincs) ++
     digestBytes statement.claims.daDigest ++
     statement.deferredClaim.cells.flatMap E.toBytes
 
@@ -164,7 +168,7 @@ structure NodeWitness where
   /-- The raw leanXMSS signatures, each with the claim it signs. -/
   xmssSignatures : List (LeanXmssClaim × EthLib.Cryptography.Xmss.Signature)
   /-- The raw leanSPHINCS signatures, each with the claim it signs. -/
-  sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
+  sphincsSignatures : List (LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature)
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   /-- The prover's part of the batching of the children's deferred claims. -/
@@ -204,7 +208,7 @@ once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures,
     LeanXmss.verifyWithKeccak raw.1.1 (LeanXmss.lanesOfBits raw.1.2) raw.2 = true) ∧
-  (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
+  (∀ raw ∈ witness.sphincsSignatures, LeanSphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   statement.claims.xmss.Subperm (witness.xmssSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.xmss)).flatten) ∧
   statement.claims.sphincs.Subperm (witness.sphincsSignatures.map (·.1) ++
@@ -281,8 +285,8 @@ def collisionCandidates (seed : Digest256) (statement : NodeStatement) (seed' : 
   [(statementPreimage seed statement, statementPreimage seed' statement'),
     (claimListPreimage xmssPublicKeyBytes statement.claims.xmss,
       claimListPreimage xmssPublicKeyBytes statement'.claims.xmss),
-    (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs,
-      claimListPreimage Sphincs.PublicKey.toBytes statement'.claims.sphincs)]
+    (claimListPreimage sphincsPublicKeyBytes statement.claims.sphincs,
+      claimListPreimage sphincsPublicKeyBytes statement'.claims.sphincs)]
 
 /-- **A Keccak-256 collision**: two different inputs with one digest. -/
 def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak256 input = keccak256 input'
@@ -366,24 +370,30 @@ namespace LeanVM.CostMachine
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
-/-! ### The encodings of a decoding: each structure the tuple of its fields, two lanes one number -/
+/-! ### The encodings of a decoding: each structure the tuple of its fields, two lanes and a byte
+vector each one number -/
 
 /-- Two lanes (a leanXMSS digest, parameter or randomizer): the number `lo + 2^64 · hi`, which their
 `16` little-endian bytes encode. -/
 instance : Encode EthLib.Cryptography.Hash.Keccak.Lanes2 :=
   .via fun w ↦ w.lo.toNat + 2 ^ 64 * w.hi.toNat
+/-- Bytes (a leanSPHINCS digest, `PK.seed` or randomizer): the number their little-endian bytes
+encode. -/
+instance (priority := high) {n : ℕ} : Encode (Vector UInt8 n) :=
+  .via fun v ↦ v.toList.foldr (fun b acc ↦ b.toNat + 256 * acc) 0
 instance : Encode EthLib.Cryptography.Xmss.PublicKey := .via fun k ↦ (k.root, k.publicParam)
-instance : Encode Sphincs.PublicKey := .via fun k ↦ (k.publicSeed, k.root)
+instance : Encode EthLib.Cryptography.Sphincs.PublicKey := .via fun k ↦ (k.pkSeed, k.root)
 instance : Encode EthLib.Cryptography.Xmss.LayerSignature :=
   .via fun σ ↦ (σ.randomizer, σ.chainValues, σ.path)
 /-- A signature: its leaf index, then its layers' signatures, bottom first. -/
 instance : Encode EthLib.Cryptography.Xmss.Signature := .via fun σ ↦ (σ.leafIndex, σ.bottom, σ.top)
-instance : Encode Sphincs.ForsTreeOpening := .via fun o ↦ (o.secret, o.path)
-instance (layer : Sphincs.Layer) : Encode (Sphincs.LayerSignature layer) :=
-  .via fun σ ↦ (σ.counter, σ.chainValues, σ.authenticationPath)
-/-- A signature; its layers, a dependent function of the layer, bottom first. -/
-instance : Encode Sphincs.Signature :=
-  ⟨fun σ ↦ encode (σ.randomizer, σ.forsOpening) ++ (List.ofFn fun l ↦ encode (σ.layers l)).flatten⟩
+instance : Encode EthLib.Cryptography.Sphincs.TreeOpening := .via fun o ↦ (o.secret, o.path)
+instance (layer : EthLib.Cryptography.Sphincs.Layer) :
+    Encode (EthLib.Cryptography.Sphincs.LayerSignature layer) :=
+  .via fun σ ↦ (σ.counter, σ.chainValues, σ.path)
+/-- A signature: its randomizer, its FORS openings, then its layers' signatures, bottom first. -/
+instance : Encode EthLib.Cryptography.Sphincs.Signature :=
+  .via fun σ ↦ (σ.randomizer, σ.fors, σ.bottom, σ.middle, σ.top)
 instance : Encode BytecodeClaim := .via fun c ↦ (c.bytecodePoint, c.bytecodeValue)
 instance : Encode DaClaim := .via fun c ↦ (c.daRoot, c.membershipChallenge)
 instance : Encode Da.MatrixWitness := .via (·.rows)
@@ -412,7 +422,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): the compiled
 decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/
-def guestWitnessDecoderSizeBound : ℕ := 166675
+def guestWitnessDecoderSizeBound : ℕ := 165890
 
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's

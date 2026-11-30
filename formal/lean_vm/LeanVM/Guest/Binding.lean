@@ -118,12 +118,18 @@ theorem xmssPreimage_inj {l l' : List LeanXmssClaim}
       rfl) h
 
 theorem sphincsPreimage_inj {l l' : List LeanSphincsClaim}
-    (h : claimListPreimage Sphincs.PublicKey.toBytes l =
-      claimListPreimage Sphincs.PublicKey.toBytes l') : l = l' := by
+    (h : claimListPreimage sphincsPublicKeyBytes l =
+      claimListPreimage sphincsPublicKeyBytes l') : l = l' := by
   rw [claimListPreimage_sphincs, claimListPreimage_sphincs] at h
   exact flatMap_inj (n := 64) (by decide) (fun _ ↦ length_claimBytes _ _ _)
-    (fun ⟨⟨_, _⟩, _⟩ ⟨⟨_, _⟩, _⟩ h ↦ by
-      obtain ⟨rfl, rfl, rfl⟩ := claimBytes_inj h
+    (fun ⟨⟨s, r⟩, _⟩ ⟨⟨s', r'⟩, _⟩ h ↦ by
+      obtain ⟨h1, h2, rfl⟩ := claimBytes_inj h
+      have bits_inj {v w : EthLib.Cryptography.Sphincs.Digest} (h : bits128 v = bits128 w) :
+          v = w :=
+        Vector.toList_inj.mp (by rw [← littleEndianBytes_bits128, h, littleEndianBytes_bits128])
+      have e1 : s = s' := bits_inj h1
+      have e2 : r = r' := bits_inj h2
+      subst e1 e2
       rfl) h
 
 /-- Two deferred claims with the same cells and points of the same length are equal. -/
@@ -145,8 +151,8 @@ theorem statementPreimage_inj {seed seed' : Digest256} {s s' : NodeStatement}
     seed = seed' ∧
       claimListDigest xmssPublicKeyBytes s.claims.xmss =
         claimListDigest xmssPublicKeyBytes s'.claims.xmss ∧
-      claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs =
-        claimListDigest Sphincs.PublicKey.toBytes s'.claims.sphincs ∧
+      claimListDigest sphincsPublicKeyBytes s.claims.sphincs =
+        claimListDigest sphincsPublicKeyBytes s'.claims.sphincs ∧
       s.claims.daDigest = s'.claims.daDigest ∧ s.deferredClaim = s'.deferredClaim := by
   unfold statementPreimage at h
   obtain ⟨h1234, h5⟩ := List.append_inj h (by simp [digestBytes_length])
@@ -175,11 +181,11 @@ theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeSta
   swap
   · exact Or.inr ⟨(claimListPreimage xmssPublicKeyBytes s.claims.xmss,
       claimListPreimage xmssPublicKeyBytes s'.claims.xmss), by simp [collisionCandidates], And.intro h2 hx⟩
-  by_cases h3 : claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs =
-      claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs
+  by_cases h3 : claimListPreimage sphincsPublicKeyBytes s.claims.sphincs =
+      claimListPreimage sphincsPublicKeyBytes s'.claims.sphincs
   swap
-  · exact Or.inr ⟨(claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs,
-      claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs),
+  · exact Or.inr ⟨(claimListPreimage sphincsPublicKeyBytes s.claims.sphincs,
+      claimListPreimage sphincsPublicKeyBytes s'.claims.sphincs),
       by simp [collisionCandidates], And.intro h3 hp⟩
   left
   refine ⟨hseed, ?_⟩

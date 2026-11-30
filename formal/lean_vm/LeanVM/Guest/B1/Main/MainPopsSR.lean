@@ -44,7 +44,7 @@ def dupXPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
 
 /-- The duplicate leanSPHINCS claims' cells. -/
 def dupSPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
-  (sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.publicSeed c.1.root c.2)
+  (sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells (sphincsSeed c) (sphincsRoot c) c.2)
 
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
 def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim ×
@@ -53,7 +53,7 @@ def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim ×
     Sig.xSegPops ((hRawX s w).getD i d0).1.1 ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2
 
 /-- Raw leanSPHINCS signature `j`'s entries, `d0` past the end. -/
-def sRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanSphincsClaim × Sphincs.Signature) (j : ℕ) : List Pop :=
+def sRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) (j : ℕ) : List Pop :=
   ("sp_raw_index", [gen ^ (slotsOf (sPlan s w)).getD j 0]) ::
     Sig.spSegPops ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2 ((hRawS s w).getD j d0).2
 
@@ -91,7 +91,7 @@ theorem xRawPops_eq (d0 : LeanXmssClaim × EthLib.Cryptography.Xmss.Signature) :
     have hi : i < (hRawX s w).length := by simp at hi; omega
     simp only [xRawPop, List.getD_eq_getElem _ _ hi]
 
-theorem sRawPops_eq (d0 : LeanSphincsClaim × Sphincs.Signature) :
+theorem sRawPops_eq (d0 : LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) :
     sRawPops s w = (List.range' 0 (hRawS s w).length).flatMap (sRawPop s w d0) := by
   unfold sRawPops
   split
@@ -194,7 +194,7 @@ theorem mainSegs_d0 {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : R
 
 theorem mainSegs_d1 {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 seed s w).nsd = 0 then [] else q.p1 rd)
-      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.publicSeed c.1.root c.2)) := by
+      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells (sphincsSeed c) (sphincsRoot c) c.2)) := by
   rw [hq]
   split
   · next h => rw [List.eq_nil_of_length_eq_zero (show (sPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _

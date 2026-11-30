@@ -117,7 +117,7 @@ def ForsBlockCompletes : Prop :=
     (∀ c < 24, ∀ z < 10, σ (sVals (10 * c + z)) = eOfNat (fIdx c z (s c))) →
       Completes C rd 1382 5249 sForsB.1 σ (fun σ' => σ' sForsPk =
         (hcell ([σ sPP, adrsCell0 0 tree, adrsCell1 4 kp 0 0] ++
-          List.ofFn fun c : Sphincs.ForsTreeIndex =>
+          List.ofFn fun c : Fin EthLib.Cryptography.Sphincs.Constants.FORS_TREES =>
             forsRootCell (σ sPP) (adrsCell0 0 tree) kp c.val (s c.val) (secret c.val)
               (sib c.val))).1 ∧
         FallPops rd σ' sForsB.1 (forsPops (σ sPP) (adrsCell0 0 tree) kp s secret sib))

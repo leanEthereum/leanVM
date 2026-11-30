@@ -87,12 +87,18 @@ theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : Sl
   rfl
 
 theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells) :
-    claimListDigest Sphincs.PublicKey.toBytes ((List.range n).map fun j => sphincsAt rd p (o j)) =
+    claimListDigest sphincsPublicKeyBytes ((List.range n).map fun j => sphincsAt rd p (o j)) =
       keccak256 (cellsBytes cells) := by
   unfold claimListDigest claimListPreimage
   rw [← claims_digest Sig.sphincsClaimOf
-    (fun c : LeanSphincsClaim => claimBytesOf c.1.publicSeed c.1.root c.2)
-    (fun a b c d => claimBytes_cells a b c d) h]
+    (fun c : LeanSphincsClaim => claimBytesOf (sphincsSeed c) (sphincsRoot c) c.2)
+    (fun a b c d => by
+      show claimBytesOf (bits128 (Sig.sd a)) (bits128 (Sig.sd b)) (Sig.cellPairVal c d) = _
+      rw [Sig.bits128_sd, Sig.bits128_sd]
+      exact claimBytes_cells a b c d) h]
+  rw [show claimBytes sphincsPublicKeyBytes =
+    fun c : LeanSphincsClaim => claimBytesOf (sphincsSeed c) (sphincsRoot c) c.2 from funext
+        claimBytes_sphincs]
   rfl
 
 theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
@@ -100,7 +106,7 @@ theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id
   xmss_digest h
 
 theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
-    claimListDigest Sphincs.PublicKey.toBytes ((List.range n).map (sphincsAt rd p)) = keccak256 (cellsBytes cells) :=
+    claimListDigest sphincsPublicKeyBytes ((List.range n).map (sphincsAt rd p)) = keccak256 (cellsBytes cells) :=
   sphincs_digest h
 
 /-! ## DA digests -/
@@ -138,7 +144,7 @@ theorem cellsBytes_eight (a b c d e f g h : E) :
 theorem statementDigest_parts {seed : Digest256} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
     {defer : List E} (hseed : digestBytes seed = cellsBytes [s0, s1])
     (hx : digestBytes (claimListDigest xmssPublicKeyBytes s.claims.xmss) = cellsBytes [x0, x1])
-    (hs : digestBytes (claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs) = cellsBytes [y0, y1])
+    (hs : digestBytes (claimListDigest sphincsPublicKeyBytes s.claims.sphincs) = cellsBytes [y0, y1])
     (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.cells = defer) :
     statementDigest seed s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by

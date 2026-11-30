@@ -28,13 +28,12 @@ the middle layer's addresses, counter and encoding (`sBlockB`); the middle path 
 
 `verify_sig_lean_sphincs_sound_holdsP` reads the stages off them (`verifyWithKeccak_iff_stages`):
 
-* the digest block (`sDigestBlock_sound_stmt`, spdig's): the claim at the pointer, and the
-  statement's `H_msg` of it and the randomizer `sphincsSigOf` reads is the number `T` the block
+* the digest block (`sDigestBlock_sound_stmt`, spdig's): the claim at the pointer, and EthLib's
+  `hMsg` of it and the randomizer `sphincsSigOf` reads is `digestOf T`, `T` the number the block
   holds the bits and fields of;
 * the addresses (`sForsAddrs_sound`, `sMidAddrs_sound`, `sTopAddrs_sound`): each layer's key
-  `K_l(idx)`, `idx` the digest's index;
-* the FORS key (`forsKey_sound`, over spfors's `sForsBlock_sound`): `fors_pkFromSig` of the
-  openings;
+  `OtsKey.ofIndex l idx`, `idx` the digest's `digestIndex`;
+* the FORS key (`forsKey_sound`, over spfors's `sForsBlock_sound`): `forsRecover` of the openings;
 * each layer (`layer_sound`, over spwots's `sp_wots_sound_cells`): from the FORS key, then from the
   root below, it reaches the root its path computes;
 * the top root is the claim's `PK.root`.
@@ -44,8 +43,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
-open HashSig HashSig.OverPermutation
-open Sphincs Sphincs.Verification
+open EthLib.Cryptography.Sphincs (Layer digestIndex)
 
 @[expose] public section
 
@@ -77,7 +75,6 @@ theorem verify_sig_lean_sphincs_sound_holdsP (P : Program) [Finds P fn_idx% «sp
       [.atom (.assertEq sLayerT.2.2 sRoot)]) := hD
   -- the digest, the addresses, the FORS key, the root's check
   obtain ⟨hp, c, d, hclaim, T, hDig, hmd⟩ := sDigestBlock_sound_stmt hκ hbb hA'.left.left.left
-  have hT := hDig.1
   obtain ⟨hA0, hK0⟩ := sForsAddrs_sound hDig hA'.left.left.right
   obtain ⟨hA1, hK1⟩ := sMidAddrs_sound hDig hB'.left.right
   obtain ⟨hA2, hK2⟩ := sTopAddrs_sound hDig hC'.left.right
@@ -89,33 +86,33 @@ theorem verify_sig_lean_sphincs_sound_holdsP (P : Program) [Finds P fn_idx% «sp
   have hdig : sDigestOf (sphincsClaimOf (σ sPP) (σ sRoot) c d).1 (sphincsClaimOf (σ sPP) (σ sRoot) c d).2
       (sphincsSigOf σ Vm) = digestOf T := hmd
   have hfors : sForsKeyOf (sphincsClaimOf (σ sPP) (σ sRoot) c d).1
-      (sphincsClaimOf (σ sPP) (σ sRoot) c d).2 (sphincsSigOf σ Vm) = cellVal (σ sForsPk) := by
+      (sphincsClaimOf (σ sPP) (σ sRoot) c d).2 (sphincsSigOf σ Vm) = sd (σ sForsPk) := by
     unfold sForsKeyOf
     rw [hdig, hfk]
     rfl
   rw [hfors, hdig]
   -- the layers
-  have l0 := layer_sound (C := C) hκ hV hbb hp hDig 0 (signed := sForsPk)
+  have l0 := layer_sound (C := C) hκ hV hbb hp hDig .bottom (signed := sForsPk)
     (idx := digestIndex (digestOf T)) hA'.right c0 hB'.left.left
-    (by rw [treeOfIndex_digest hT]; exact hA0) (by rw [leafOfIndex_digest hT]; exact hK0)
-    (leafOfIndex_digest hT 0)
-  have l1 := layer_sound (C := C) hκ hV hbb hp hDig 1 (signed := sLayerB.2.2)
+    (by rw [ofIndex_tree_digest]; exact hA0) (by rw [ofIndex_leaf_digest]; exact hK0)
+    (ofIndex_leaf_digest T _)
+  have l1 := layer_sound (C := C) hκ hV hbb hp hDig .middle (signed := sLayerB.2.2)
     (idx := digestIndex (digestOf T)) hB'.right c1 hC'.left.left
-    (by rw [treeOfIndex_digest hT]; exact hA1) (by rw [leafOfIndex_digest hT]; exact hK1)
-    (leafOfIndex_digest hT 1)
-  have l2 := layer_sound (C := C) hκ hV hbb hp hDig 2 (signed := sLayerM.2.2)
+    (by rw [ofIndex_tree_digest]; exact hA1) (by rw [ofIndex_leaf_digest]; exact hK1)
+    (ofIndex_leaf_digest T _)
+  have l2 := layer_sound (C := C) hκ hV hbb hp hDig .top (signed := sLayerM.2.2)
     (idx := digestIndex (digestOf T)) hC'.right c2 hD'.left
-    (by rw [treeOfIndex_digest hT]; exact hA2) (by rw [leafOfIndex_digest hT]; exact hK2)
-    (leafOfIndex_digest hT 2)
-  refine ⟨_, cellVal (σ sLayerM.2.2), l0, ?_, ?_⟩
-  · have e0 : (sLayerPath (0 : Layer).val (sA0Of (0 : Layer).val) sForsPk).2.2 = sLayerB.2.2 :=
-      sLayerB_root.symm
-    have e1 : (sLayerPath (1 : Layer).val (sA0Of (1 : Layer).val) sLayerB.2.2).2.2 = sLayerM.2.2 :=
-      sLayerM_root.symm
+    (by rw [ofIndex_tree_digest]; exact hA2) (by rw [ofIndex_leaf_digest]; exact hK2)
+    (ofIndex_leaf_digest T _)
+  refine ⟨_, sd (σ sLayerM.2.2), l0, ?_, ?_⟩
+  · have e0 : (sLayerPath Layer.bottom.toNat (sA0Of Layer.bottom.toNat) sForsPk).2.2 =
+        sLayerB.2.2 := sLayerB_root.symm
+    have e1 : (sLayerPath Layer.middle.toNat (sA0Of Layer.middle.toNat) sLayerB.2.2).2.2 =
+        sLayerM.2.2 := sLayerM_root.symm
     rw [e0]
     rw [e1] at l1
     exact l1
-  · have e : (sLayerPath (2 : Layer).val (sA0Of (2 : Layer).val) sLayerM.2.2).2.2 = sLayerT.2.2 :=
+  · have e : (sLayerPath Layer.top.toNat (sA0Of Layer.top.toNat) sLayerM.2.2).2.2 = sLayerT.2.2 :=
       sLayerT_root.symm
     rw [e, hroot] at l2
     exact l2

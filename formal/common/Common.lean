@@ -7,12 +7,9 @@ import Common.Lanes
 import Common.PiOnly
 import Common.Duplex.Calls
 import Common.Linear
-import Common.StaticSwap
-import Common.AdvBudget
 import Common.CostCombinators
-import Common.SequenceFin
-import Common.SphincsCost
 import Common.ByteArray
+import Common.EthLibSufCma
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of
@@ -27,10 +24,10 @@ main theorems ever grows beyond Lean's three standard axioms. -/
 #guard_msgs (whitespace := lax) in
 #print axioms Common.indifferentiability
 
-/-- info: 'Common.SufCma.stronglyUnforgeable_of_romBoundAdv' depends on axioms:
+/-- info: 'Common.EthLibGame.stronglyUnforgeable_of_ethLib' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms Common.SufCma.stronglyUnforgeable_of_romBoundAdv
+#print axioms Common.EthLibGame.stronglyUnforgeable_of_ethLib
 
 /-- info: 'Common.transfer' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

@@ -21,7 +21,7 @@ import LeanVM.Guest.StmtsAppend
 `G` is `lean_ethereum.py`. The body (`sBody_splitC`) is the statements before the root's check
 (`sPre`): the digest and FORS (`sBottom_complete`), the bottom layer, the middle layer's address
 (`sMidAddrs_vals`), the middle layer, the top layer's address (`sTopAddrs_vals`) and the top layer
-(`layer_stage_vals`); then `root[0] == pk_root` and the return. The statement's verification
+(`layer_stage_vals`); then `root[0] == pk_root` and the return. EthLib's verification
 by stages (`verifyWithKeccak_iff_stages`) gives each layer's root from the one below, the FORS key
 at the bottom (`sForsKeyOf_eq`), the key's root at the top. The loads are the claim's and the byte
 table's (`listLoadsB` of `loadPtrs sPre`, `sBody_loads`). `sPre_complete_vals` also gives the three calls of
@@ -71,41 +71,41 @@ theorem sBody_loads : listLoadsB (loadPtrs sPre) (Fn.«verify_sig_lean_sphincs»
 
 /-! ## The stages, complete -/
 
-/-- The root layer `0` reaches, signing the FORS key, as a cell. -/
-abbrev sRoot0 (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : E :=
-  layerRootCell pk (digestIdx pk m sig) sig ⟨0, by decide⟩ (forsKeyCell pk m sig)
+/-- The root the bottom layer reaches, signing the FORS key, as a cell. -/
+abbrev sRoot0 (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature) : E :=
+  layerRootCell pk (digestIdx pk m sig) (sigLayer sig .bottom) (forsKeyCell pk m sig)
 
-/-- The root layer `1` reaches, signing layer `0`'s root, as a cell. -/
-abbrev sRoot1 (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : E :=
-  layerRootCell pk (digestIdx pk m sig) sig ⟨1, by decide⟩ (sRoot0 pk m sig)
+/-- The root the middle layer reaches, signing the bottom one's root, as a cell. -/
+abbrev sRoot1 (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature) : E :=
+  layerRootCell pk (digestIdx pk m sig) (sigLayer sig .middle) (sRoot0 pk m sig)
 
 /-- **The entries of the statements before the root's check**, the three `sp_wots` calls' `k0`, `k1`, `k2`
 spliced in: the digest's and FORS's, then each layer's. -/
-def prePops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (k0 k1 k2 : List Pop) :
+def prePops (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature) (k0 k1 k2 : List Pop) :
     List Pop :=
-  bottomPops pk m sig ++ (layerPops pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig) k0 ++
-    (layerPops pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig) k1 ++
-      layerPops pk m sig ⟨2, by decide⟩ (sRoot1 pk m sig) k2))
+  bottomPops pk m sig ++ (layerPops pk m sig .bottom (forsKeyCell pk m sig) k0 ++
+    (layerPops pk m sig .middle (sRoot0 pk m sig) k1 ++
+      layerPops pk m sig .top (sRoot1 pk m sig) k2))
 
 theorem sMidAddrs_quiet : quiet sMidAddrs = true := rfl
 theorem sTopAddrs_quiet : quiet sTopAddrs = true := rfl
 
 /-- **The three layers' calls of `sp_wots` under `σ`** are the honest ones, each signing the value below. -/
-def SpCallsAt (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (σ : Val) : Prop :=
-  LayerCallAt pk m sig σ ⟨0, by decide⟩ (forsKeyCell pk m sig) ∧
-    LayerCallAt pk m sig σ ⟨1, by decide⟩ (sRoot0 pk m sig) ∧ LayerCallAt pk m sig σ ⟨2, by decide⟩ (sRoot1 pk m sig)
+def SpCallsAt (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature) (σ : Val) : Prop :=
+  LayerCallAt pk m sig σ .bottom (forsKeyCell pk m sig) ∧
+    LayerCallAt pk m sig σ .middle (sRoot0 pk m sig) ∧ LayerCallAt pk m sig σ .top (sRoot1 pk m sig)
 
 /-- **The statements before the root's check complete**, for a claim of `pk` and `m` at `n0`
 signed by `sig`, the byte table at `n1`: the top layer reaches the key's root, and the byte reads
 are the table's, and the three calls of `sp_wots` are the honest ones, and the bit run holds the bits of
 `H_msg`'s cells (`SBits`). -/
 theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm : MemOK rd 256)
-    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey) (m : HashSig.Message)
-    (sig : Sphincs.Signature) (hv : Sphincs.verifyWithKeccak pk m sig = true) (σ : Val)
+    {bb : E} (hbb : ByteBits rd bb) (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message)
+    (sig : EthLib.Cryptography.Sphincs.Signature) (hv : LeanSphincs.verifyWithKeccak pk m sig = true) (σ : Val)
     (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
-    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
-    Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = cellOf128 pk.root ∧
-      σ' sRoot = cellOf128 pk.root ∧ TablePtrs bb σ' sPre ∧
+    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (dc pk.pkSeed) (dc pk.root) (msgLo m) (msgHi m)) :
+    Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = dc pk.root ∧
+      σ' sRoot = dc pk.root ∧ TablePtrs bb σ' sPre ∧
       (∀ k0 k1 k2, SplicePops rd σ' sPre [k0, k1, k2] (prePops pk m sig k0 k1 k2)) ∧ SpCallsAt pk m sig σ' ∧
       SBits σ') := by
   obtain ⟨r0, r1, h0, h1', h2⟩ := (verifyWithKeccak_iff_stages pk m sig).mp hv
@@ -116,9 +116,9 @@ theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm
     (sBottom_complete hB hm hbb pk m sig σ h1 hat) (fun σA heA ⟨hA, hAP, hAS⟩ => ?_)
   have hA1 : σA (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb := by rw [heA.apply (Or.inl (by norm_num))]; exact h1
   -- the bottom layer
-  obtain ⟨hr0, hL0⟩ := layer_stage_vals hB hC hm hbb (l := 0) (by norm_num) h0
+  obtain ⟨hr0, hL0⟩ := layer_stage_vals hB hC hm hbb .bottom h0
     σA hA1 hA hA.2.2.2.2.2.1 hA.2.2.2.2.2.2.1 hA.2.2.2.2.2.2.2
-  set R0 := layerRootCell pk (digestIdx pk m sig) sig ⟨0, by decide⟩ (forsKeyCell pk m sig)
+  set R0 := layerRootCell pk (digestIdx pk m sig) (sigLayer sig .bottom) (forsKeyCell pk m sig)
     with hR0d
   refine Completes.append (m := (val% «verify_sig_lean_sphincs» "a0_m~0")) (by norm_num) (by omega) sLayerB_nb hL0
     (fun σB heB ⟨hB0, hBp, hBs, hBc⟩ => ?_)
@@ -135,9 +135,9 @@ theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm
     rw [ek, tC k hk, ← ek]; exact hB0
   -- the middle layer
   rw [hr0] at h1'
-  obtain ⟨hr1, hL1⟩ := layer_stage_vals hB hC hm hbb (l := 1) (by norm_num) h1'
+  obtain ⟨hr1, hL1⟩ := layer_stage_vals hB hC hm hbb .middle h1'
     σC (by rw [tCA 1 (by norm_num)]; exact hA1) hAC ha0C ha1C hsC
-  set R1 := layerRootCell pk (digestIdx pk m sig) sig ⟨1, by decide⟩ R0 with hR1d
+  set R1 := layerRootCell pk (digestIdx pk m sig) (sigLayer sig .middle) R0 with hR1d
   refine Completes.append (m := (val% «verify_sig_lean_sphincs» "key_t~0")) (by norm_num) (by omega) sLayerM_nb hL1
     (fun σD heD ⟨hD1, hDp, hDs, hDc⟩ => ?_)
   have tD : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@2"), σD (.n k) = σC (.n k) := fun k hk => heD.apply (Or.inl hk)
@@ -154,10 +154,10 @@ theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm
     rw [ek, tE k hk, ← ek]; exact hD1
   -- the top layer
   rw [hr1] at h2
-  obtain ⟨hr2, hL2⟩ := layer_stage_vals hB hC hm hbb (l := 2) (by norm_num) h2
+  obtain ⟨hr2, hL2⟩ := layer_stage_vals hB hC hm hbb .top h2
     σE (by rw [tEA 1 (by norm_num)]; exact hA1) hAE ha0E ha1E hsE
-  have hR2 : layerRootCell pk (digestIdx pk m sig) sig ⟨2, by decide⟩ R1 = cellOf128 pk.root := by
-    rw [hr2, cellOf128_cellVal]
+  have hR2 : layerRootCell pk (digestIdx pk m sig) (sigLayer sig .top) R1 = dc pk.root := by
+    rw [hr2, dc_sd]
   obtain ⟨σF, heF, ⟨hF2, hFp, hFs, hFc⟩, hhF⟩ := hL2
   have tF : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@3"), σF (.n k) = σE (.n k) := fun k hk => heF.apply (Or.inl hk)
   have tFA : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@1"), σF (.n k) = σA (.n k) := fun k hk => by rw [tF k (by omega), tEA k hk]
@@ -184,12 +184,12 @@ theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm
 
 /-- **The statements before the root's check complete** (`sPre_complete_vals` without the calls). -/
 theorem sPre_complete (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm : MemOK rd 256)
-    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey) (m : HashSig.Message)
-    (sig : Sphincs.Signature) (hv : Sphincs.verifyWithKeccak pk m sig = true) (σ : Val)
+    {bb : E} (hbb : ByteBits rd bb) (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message)
+    (sig : EthLib.Cryptography.Sphincs.Signature) (hv : LeanSphincs.verifyWithKeccak pk m sig = true) (σ : Val)
     (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
-    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
-    Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = cellOf128 pk.root ∧
-      σ' sRoot = cellOf128 pk.root ∧ TablePtrs bb σ' sPre ∧
+    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (dc pk.pkSeed) (dc pk.root) (msgLo m) (msgHi m)) :
+    Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = dc pk.root ∧
+      σ' sRoot = dc pk.root ∧ TablePtrs bb σ' sPre ∧
       ∀ k0 k1 k2, SplicePops rd σ' sPre [k0, k1, k2] (prePops pk m sig k0 k1 k2)) :=
   (sPre_complete_vals hB hC hm hbb pk m sig hv σ h1 hat).mono le_rfl le_rfl
     fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩

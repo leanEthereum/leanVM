@@ -13,6 +13,11 @@ relaxedAutoImplicit = false
 name = "statement"
 path = "../Statement"
 
+# The proofs shared by the projects: leanVM's random-permutation model and SUF-CMA game as EthLib's.
+[[require]]
+name = "common"
+path = "../common"
+
 # Pinned as the statement pins it, ahead of VCVio's inherited one.
 [[require]]
 name = "CompPoly"
