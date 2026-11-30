@@ -19,7 +19,8 @@ import LeanVM.Cli.Common
 runs `LeanVM.Prover.prove` with Keccak-256 and Keccak-f[1600] (the deployed hashes, `Id`),
 compiled as its copy with `E`'s arithmetic on machine words (`LeanVM.Prover.Fast.Prover`), at
 `fuel` nonces per proof of work (default `2^64 - 1`, every nonce `grind_from` tries), and writes the
-proof in the case directory in the forms of the Rust prover's fixtures, which `leanvm-verify` and the Rust verifier read:
+proof in the case directory in the forms of the Rust prover's fixtures, which `leanvm-verify` and the Rust verifier
+read:
 
 * `lean_stream.bin`: the scalars, two little-endian `u64` limbs each;
 * `lean_merkle_phases.bin`: the structured unpruned openings, the Rust `Vec<Vec<MerklePath>>`, all
