@@ -1,0 +1,65 @@
+name: Writing
+
+# Suggestions on the prose that a pull request changes (Markdown, and the comments of Lean files) and on its
+# description, from PolyFun's writing checker through `scripts/check-writing.py`, against `WRITING.md`. A suggestion
+# is a warning and never fails the job. A failure of the settings' self-test, or of the checker itself, does.
+#
+# `pull_request`, with a read-only token and no secrets. The description reaches the checker through an environment
+# variable, never through an expression in a command.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: writing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  writing:
+    name: Writing (suggestions only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The pull request's head, not the merge commit, so that an annotation's line is the line on "Files changed".
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the PolyFun pin
+        id: pin
+        run: echo "rev=$(cat scripts/polyfun-rev)" >> "$GITHUB_OUTPUT"
+
+      # Where `scripts/check-writing.py` looks for the checker, so it fetches nothing.
+      - name: Check out PolyFun's scripts at the pin
+        uses: actions/checkout@v4
+        with:
+          repository: Verified-zkEVM/PolyFun
+          ref: ${{ steps.pin.outputs.rev }}
+          path: target/polyfun
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Test the settings
+        run: python3 -I scripts/test-check-writing.py
+
+      # The event's base commit can be missing from the branch histories if the base branch was rewritten.
+      - name: Fetch the base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || git fetch --no-tags origin "$BASE_SHA"
+
+      - name: The changed prose
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I scripts/check-writing.py --base "$BASE_SHA" --github
+
+      - name: The description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s\n' "$PR_BODY" | python3 -I scripts/check-writing.py --stdin description --github

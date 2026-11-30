@@ -1,0 +1,30 @@
+# Settings for PolyFun's writing checker, which `scripts/check-writing.py` runs. The checker's docstring
+# (`target/polyfun/scripts/check-writing.py`, `configure`) explains each key.
+
+# The "Words to avoid" table of the writing guide.
+vocabulary = "WRITING.md"
+
+# Text that is not maintained here: build output, a generated changelog, the npm packages' generated
+# READMEs, and the test vectors' format notes that `ethlib/sync.sh` copies from EthLib.
+excluded_prefixes = [
+  "target/",
+  "bindings/node/npm/",
+  "crates/lean_xmss/tests/lean_xmss/ethlib/",
+  "crates/lean_sphincs/tests/lean_sphincs/ethlib/",
+]
+
+# Committed files that a generator writes (`formal/AGENTS.md` lists the generators).
+excluded_files = [
+  "bindings/CHANGELOG.md",
+  "formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean",
+  "formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable.lean",
+]
+
+# History words count in reference text: the documents and the Lean sources. Working notes under
+# `formal/notes/` describe plans, so history is in place there.
+history_scope = '^(?!formal/notes/).*\.(?:md|lean)$'
+
+# The skills are procedures, and so is an ordered list or a checklist anywhere.
+procedural_paths = [".agents/skills/*/SKILL.md", ".agents/skills/*/references/*.md"]
+procedural_ordered_items = true
+procedural_checkbox_items = true
