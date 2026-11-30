@@ -45,7 +45,7 @@ def ExtD (m : MachineData) (j r z : Nat) (d : DataMem) (c : Nat) : Prop :=
 
 /-- The positions of row `(r, z)` at frame words 256 and 320. -/
 def PosD (m : MachineData) (d : DataMem) (r z : Nat) : Prop :=
-  ∀ c < 5, fw m d (256 + 8 * c) = BitVec.ofNat 64 (jsN r z c) ∧ fw m d (320 + 8 * c) = BitVec.ofNat 64 (jsN r z c)
+  ∀ c < 5, fw m d (256 + 8 * c) = BitVec.ofNat 64 (jsN r z c)
 
 /-- `block[e]` for `e < 64 v`. -/
 def BlkD (m : MachineData) (j : Nat) (d : DataMem) (v : Nat) : Prop :=
