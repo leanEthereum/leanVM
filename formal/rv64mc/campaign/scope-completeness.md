@@ -1,3 +1,5 @@
+> **Decision (user, 2026-11-30): option (a).** `CompleteVerdict` quantifies over compiled programs: `decodeInput words = some (bytecodeWords program, publicInput, proof)` and `verify (bytecodeWords program) publicInput proof = true` imply a halt with `0` (Section 1). It is added beside `SafeVerdict`/`BoolVerdict` in `EndStatement.lean`, no existing definition changes, and the proof work starts only after `rv64_safeVerdict_w` and `rv64_boolVerdict_w` are closed.
+
 # Scoping completeness (`CompleteVerdict`, `v = 0 ↔ verify`) for rv64mc
 
 Branch `formal/rv64mc-safety` at `0a06d5e53`. Read-only: no file in the repository edited, no build run. Paths are relative to `formal/rv64mc/` (`Rv64mc/…` is the Lean tree).
