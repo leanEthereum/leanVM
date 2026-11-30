@@ -66,7 +66,7 @@ variable [AllocModel]
 /-- **Frame bytes a `GPow` callee keeps**: outside the `GPow`'s header and its window. -/
 theorem fr_callG {S : Sem} {GR : GRep S} {m : MachineData} {st st2 : MachineState} {gw : S.G}
     (bd : Body GR m st) (he : GEff GR st.data.dmem st2.data.dmem (at' (Fr m) 640) (WinM m) gw)
-    {o n : Nat} (hon : o + n ≤ 1744) (hh : o + n ≤ 640 ∨ 728 ≤ o) : Agree st.data.dmem st2.data.dmem (at' (Fr m) o) n :=
+    {o n : Nat} (hon : o + n ≤ 1744) (hh : o + n ≤ 640 ∨ 736 ≤ o) : Agree st.data.dmem st2.data.dmem (at' (Fr m) o) n :=
   fun i hi => by
   have hs := bd.stk
   have hq := fr_win hs hon hi

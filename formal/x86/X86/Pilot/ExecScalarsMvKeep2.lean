@@ -86,7 +86,7 @@ theorem memB_mv : memBlocks st'.data.dmem (at' (Fr m) 272) = memBlocks st.data.d
 theorem g_mv : GR.dec st'.data.dmem (at' (Fr m) 640) = GR.dec st.data.dmem (at' (Fr m) 640) ∧
     (GR.ok st'.data.dmem (at' (Fr m) 640) ↔ GR.ok st.data.dmem (at' (Fr m) 640)) ∧
       GR.blk st'.data.dmem (at' (Fr m) 640) = GR.blk st.data.dmem (at' (Fr m) 640) :=
-  GR.congr _ _ _ (fr_agreeM bd ht he (o := 640) (n := 88) (by decide) (by decide) (.inl (by omega)))
+  GR.congr _ _ _ (fr_agreeM bd ht he (o := 640) (n := 96) (by decide) (by decide) (.inl (by omega)))
     fun b hb => oth_agreeM bd ht he (.g hb)
 
 /-- Another row's header. -/

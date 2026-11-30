@@ -280,7 +280,7 @@ omit hk in
 theorem g_keep : GR.dec d' (at' (Fr m) 640) = GR.dec d (at' (Fr m) 640) ∧
     (GR.ok d' (at' (Fr m) 640) ↔ GR.ok d (at' (Fr m) 640)) ∧
       GR.blk d' (at' (Fr m) 640) = GR.blk d (at' (Fr m) 640) :=
-  GR.congr d d' _ (fr_agree hs hf (o := 640) (n := 88) (by decide) (by decide))
+  GR.congr d d' _ (fr_agree hs hf (o := 640) (n := 96) (by decide) (by decide))
     fun b hb => blk_agree hs hf hr (mem_g GR d (Fr m) n hb)
 
 omit hr hk in

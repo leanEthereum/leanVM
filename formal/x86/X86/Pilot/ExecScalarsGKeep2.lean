@@ -15,9 +15,9 @@ open X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsGSpec X86.Pilot.ExecScalars
 
 @[expose] public section
 
-theorem ws_ge728 (m : MachineData) : ∀ p ∈ ws m, 728 ≤ p.1 := by
-  have h : ∀ o ∈ (ws m).map Prod.fst, 728 ≤ o := by
-    show ∀ o ∈ [1688, 1696, 1704, 1712, 1720, 1728, 1736], 728 ≤ o
+theorem ws_ge736 (m : MachineData) : ∀ p ∈ ws m, 736 ≤ p.1 := by
+  have h : ∀ o ∈ (ws m).map Prod.fst, 736 ≤ o := by
+    show ∀ o ∈ [1688, 1696, 1704, 1712, 1720, 1728, 1736], 736 ≤ o
     decide
   exact fun p hp => h p.1 (List.mem_map_of_mem hp)
 
@@ -41,7 +41,7 @@ theorem rep_g : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStreams 
   have eB : blocks GR st'.data.dmem (Fr m) (ctx m).nops =
       nonG st.data.dmem (Fr m) (ctx m).nops ++ GR.blk st'.data.dmem (at' (Fr m) 640) := by
     rw [blocks_split, nonG_eq bd he]
-  have v := fun (o : Nat) (h1 : o + 24 ≤ 1744) (h2 : avoid o 24 = true) (h3 : o + 24 ≤ 640 ∨ 728 ≤ o) =>
+  have v := fun (o : Nat) (h1 : o + 24 ≤ 1744) (h2 : avoid o 24 = true) (h3 : o + 24 ≤ 640 ∨ 736 ≤ o) =>
     fr_agreeG bd he h1 h2 h3
   have hh := fr_agreeG bd he (o := 296) (n := 32) (by decide) (by decide) (by decide)
   have eN : GPowX.mN st'.data.dmem (at' (Fr m) 296) = GPowX.mN st.data.dmem (at' (Fr m) 296) := by
@@ -134,7 +134,7 @@ theorem keep_g {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.dme
     Body GR m st' ∧ DecAt GR m st'.data.dmem (x.1, gw, x.2.2) tr := by
   have hs := bd.stk
   have hr := bd.rep
-  have fw' := fun (o : Nat) (h1 : o + 8 ≤ 1744) (h2 : avoid o 8 = true) (h3 : o + 8 ≤ 640 ∨ 728 ≤ o) =>
+  have fw' := fun (o : Nat) (h1 : o + 8 ≤ 1744) (h2 : avoid o 8 = true) (h3 : o + 8 ≤ 640 ∨ 736 ≤ o) =>
     (fr_agreeG bd he h1 h2 h3).wd (Nat.le_refl 8)
   have hnot : ∀ q, (m.dmem.get? q).isSome → ¬InG GR st.data.dmem (at' (Fr m) 640) q := fun q hq h => by
     rw [inG_fresh bd h] at hq
@@ -144,7 +144,7 @@ theorem keep_g {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.dme
     rwa [at0] at e
   have hT := non_agree bd he (ng_O _ _ _ (b := (word st.data.dmem (Fr m), 16 * (ctx m).nops)) (by simp))
   refine ⟨⟨hs, hrsp.trans bd.rsp, ⟨fun p hp => (fw' p.1 (ws_ok m p hp).1 (ws_ok m p hp).2
-      (.inr (ws_ge728 m p hp))).trans (bd.cf.words p hp), hdf.trans bd.cf.df,
+      (.inr (ws_ge736 m p hp))).trans (bd.cf.words p hp), hdf.trans bd.cf.df,
       fun q hq => he.kept q (hnot q hq) (bd.cf.kept q hq)⟩,
     fun q hq hb hq' => (he.same q fun h => ?_).trans (bd.keep q hq hb hq'), rep_g bd he, bd.pos, bd.hlen,
     by rw [fw' 24 (by decide) (by decide) (.inl (by decide))]; exact bd.w24,
@@ -236,7 +236,7 @@ theorem gCallAt_of {S : Sem} {GR : GRep S} {m : MachineData} {st : MachineState}
     intro b hb h0
     refine apart_of_out (hrep.own b (hgB b hb) h0).2 (Nat.pos_of_ne_zero h0) (by decide) fun i hi hin => ?_
     obtain ⟨hj, hq⟩ := inRange_eq hin
-    have h1 := win_some bd (fr_win hs (o := 640) (n := 88) (by decide) hi)
+    have h1 := win_some bd (fr_win hs (o := 640) (n := 96) (by decide) hi)
     rw [← hq, hrep.fresh b (hgB b hb) _ hj] at h1
     exact absurd h1 (by decide)
   · rw [hd]; exact hrep.glive

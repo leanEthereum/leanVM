@@ -170,6 +170,9 @@ theorem loop {k : Nat} (hh : HeadOk GR k) (hi : HintOk GR k) (hf : FetchOk GR k)
 
 /-! ## The contract -/
 
+/-- `usize::next_power_of_two`: `1` up to `1`, else `2^(log2(n - 1) + 1)`. -/
+def npow2 (n : Nat) : Nat := if n ≤ 1 then 1 else 2 ^ ((n - 1).log2 + 1)
+
 /-- **The `Execution` at `o`** is the model's final state `s`: its pages' cells, the image's length (`used`'s next
 power of two), `unwritten_reads`, the trace (its counts one more than every access count), the cycles, `used`; the
 pages and vectors owned. `Result`'s `Err` has `-1` in the word at 0. -/
@@ -177,7 +180,7 @@ structure ExecAt (C : Ctx) (s : StW S.G) (d : DataMem) (o : BitVec 64) : Prop wh
   ok : word d o ≠ BitVec.ofNat 64 (2 ^ 64 - 1)
   pages : PagesAt d o
   cells : ∀ c, (if c / 65536 < lenAt d o then cellOf d (cellAddr d o c) else .unw) = s.mem.cell c
-  len : (word d (at' o 24)).toNat = s.mem.used.nextPowerOfTwo
+  len : (word d (at' o 24)).toNat = npow2 s.mem.used
   unreadV : VecAt d (at' o 32) 4
   unread : u32s d (ptrAt d (at' o 32)) (lenAt d (at' o 32)) = s.mem.unread
   rowsV : ∀ t < 6, VecAt d (at' o (56 + 24 * t)) 4
@@ -195,11 +198,12 @@ def outBlocks (d : DataMem) (o : BitVec 64) : List (BitVec 64 × Nat) :=
 
 variable (S) in
 /-- **The postcondition**: callee-saved registers and data memory kept, memory changed only in the stack window, the
-result's 248 bytes and bytes that were not data memory; the `Execution` the model's final state, its blocks bytes
-that were not data memory at the entry (so outside the caller's stack and blocks). -/
+result's 248 bytes, the allocator's registry and bytes that were not data memory; the `Execution` the model's final
+state, its blocks bytes that were not data memory at the entry (so outside the caller's stack and blocks). -/
 def Post (m m' : MachineData) : Prop :=
   Saved m m' ∧ SameOutside m.dmem m'.dmem (fun q => InRange (Wn m) nWn q ∨ InRange (outP m) 248 q ∨
-    m.dmem.get? q = none) ∧ ∃ sF, runW S (ctx m) (piOf m) = .ok sF ∧ ExecAt (ctx m) sF m'.dmem (outP m) ∧
+    InRange base size q ∨ m.dmem.get? q = none) ∧ ∃ sF, runW S (ctx m) (piOf m) = .ok sF ∧
+    ExecAt (ctx m) sF m'.dmem (outP m) ∧
     ∀ b ∈ outBlocks m'.dmem (outP m), ∀ i < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 i) = none
 
 /-- **The entry**: under the precondition `BP`, to the first head, or the end if the first state halts. -/

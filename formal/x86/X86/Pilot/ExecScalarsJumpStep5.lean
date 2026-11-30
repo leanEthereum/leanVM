@@ -159,7 +159,7 @@ theorem j5 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hlog : LogSpe
     rw [win_eq hs hrsp1] at he
     have hrsp2 : rspOf st2.data = Fr m := hsp2.trans (by rw [hrsp1]; exact f8_add hs)
     obtain ⟨b2, d2⟩ := keep_g bF (gEff_mono he fun _ h => .inr h) dF hdf2 (hrsp2.trans bd.rsp.symm)
-    have both : ∀ o n, o + n ≤ 1744 → (o + n ≤ 640 ∨ 728 ≤ o) → offL [(0, 0, 8)] o n = true →
+    have both : ∀ o n, o + n ≤ 1744 → (o + n ≤ 640 ∨ 736 ≤ o) → offL [(0, 0, 8)] o n = true →
         Agree st.data.dmem st2.data.dmem (at' (Fr m) o) n := fun o n h0 h1 h2 =>
       agree_trans (walk_agree hs hf1 h0 h2) (fr_callG bF he h0 h1)
     have hkp : ∀ q ∈ [Reg64.r14], st1.data.regs.get64 q = st.data.regs.get64 q :=

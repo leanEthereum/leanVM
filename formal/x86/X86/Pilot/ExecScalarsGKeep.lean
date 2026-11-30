@@ -68,7 +68,7 @@ end
 
 /-- The bytes a `GPow` callee may change: its header, its blocks, the scratch, fresh bytes, the registry. -/
 def XG {S : Sem} (GR : GRep S) (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
-  InRange (at' (Fr m) 640) 88 q ∨ InG GR d (at' (Fr m) 640) q ∨ Scr m q ∨ d.get? q = none ∨ InRange base size q
+  InRange (at' (Fr m) 640) 96 q ∨ InG GR d (at' (Fr m) 640) q ∨ Scr m q ∨ d.get? q = none ∨ InRange base size q
 
 section
 variable {S : Sem} {GR : GRep S} {m : MachineData} {st st' : MachineState} {gw : S.G}
@@ -82,7 +82,7 @@ theorem inG_fresh {q : BitVec 64} (h : InG GR st.data.dmem (at' (Fr m) 640) q) :
   rw [← he]
   exact bd.rep.fresh b (mem_g GR _ _ _ hb) _ hk
 
-theorem ghdr_win {q : BitVec 64} (h : InRange (at' (Fr m) 640) 88 q) : InRange (Wn m) nWn q := by
+theorem ghdr_win {q : BitVec 64} (h : InRange (at' (Fr m) 640) 96 q) : InRange (Wn m) nWn q := by
   have hs := bd.stk
   have hF := fr_nw hs
   have e1 := fr_nat hs
@@ -97,7 +97,7 @@ theorem ghdr_win {q : BitVec 64} (h : InRange (at' (Fr m) 640) 88 q) : InRange (
   omega
 
 /-- A frame byte outside the `GPow`'s header and the scratch is no byte the callee may change. -/
-theorem fr_notX {o n i : Nat} (hon : o + n ≤ 1744) (hav : avoid o n = true) (hh : o + n ≤ 640 ∨ 728 ≤ o)
+theorem fr_notX {o n i : Nat} (hon : o + n ≤ 1744) (hav : avoid o n = true) (hh : o + n ≤ 640 ∨ 736 ≤ o)
     (hi : i < n) : ¬XG GR m st.data.dmem (at' (Fr m) o + BitVec.ofNat 64 i) := by
   have hs := bd.stk
   have hq := fr_win hs hon hi
@@ -140,7 +140,7 @@ theorem non_notX {o : BitVec 64 × Nat} (ho : o ∈ nonG st.data.dmem (Fr m) (ct
 
 include he
 
-theorem fr_agreeG {o n : Nat} (hon : o + n ≤ 1744) (hav : avoid o n = true) (hh : o + n ≤ 640 ∨ 728 ≤ o) :
+theorem fr_agreeG {o n : Nat} (hon : o + n ≤ 1744) (hav : avoid o n = true) (hh : o + n ≤ 640 ∨ 736 ≤ o) :
     Agree st.data.dmem st'.data.dmem (at' (Fr m) o) n := fun _ hi => he.same _ (fr_notX bd hon hav hh hi)
 
 theorem non_agree {o : BitVec 64 × Nat} (ho : o ∈ nonG st.data.dmem (Fr m) (ctx m).nops) :

@@ -29,7 +29,7 @@ theorem oa_mem {b : BitVec 64 × Nat} (hb : b ∈ memBlocks st.data.dmem (at' (F
 theorem g_vec : GR.dec st'.data.dmem (at' (Fr m) 640) = GR.dec st.data.dmem (at' (Fr m) 640) ∧
     (GR.ok st'.data.dmem (at' (Fr m) 640) ↔ GR.ok st.data.dmem (at' (Fr m) 640)) ∧
       GR.blk st'.data.dmem (at' (Fr m) 640) = GR.blk st.data.dmem (at' (Fr m) 640) :=
-  GR.congr _ _ _ (fa bd ht hf (o := 640) (n := 88) (by decide) (by decide) (.inl (by omega)))
+  GR.congr _ _ _ (fa bd ht hf (o := 640) (n := 96) (by decide) (by decide) (.inl (by omega)))
     fun b hb => oa bd ht hf (.g hb)
 
 include hk

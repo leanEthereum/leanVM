@@ -8,7 +8,7 @@ public import X86.Pilot.ExecScalarsMemSpec
 The loop's `grow_to(max(pc + 2, fp))` calls `GPow::extend(&mut g = RDI, upto = RSI)` when `upto` is not below the
 powers' length (the word at `g + 16`). Its effect (`GEff`), as `MemEff` for the `Mem`: the decoded `GPow` the model's
 `S.grow`, its invariant, its blocks apart from each other, from the registry and live, data memory kept outside its
-88 header bytes, its blocks, the callee's window, fresh bytes and the registry; its new blocks made of its old blocks'
+96 bytes, its blocks, the callee's window, fresh bytes and the registry; its new blocks made of its old blocks'
 bytes and fresh ones; every other live block still live. `GrowSpec` (the call) and `GrowSkip` (`grow` is the
 identity below the length) are hypotheses of the fetch, to be discharged from `GPow::extend`'s register-level contract
 (`GPowX.spec`) once the `GPow`'s representation is instantiated.
@@ -35,7 +35,7 @@ structure GInv (GR : GRep S) (d : DataMem) (g : BitVec 64) : Prop where
   ok : GR.ok d g
   apart : apartL (GR.blk d g)
   gh : ∀ b ∈ GR.blk d g, b.2 ≠ 0 → Apart b.1 b.2 base size
-  hdr : ∀ b ∈ GR.blk d g, b.2 ≠ 0 → Apart b.1 b.2 g 88
+  hdr : ∀ b ∈ GR.blk d g, b.2 ≠ 0 → Apart b.1 b.2 g 96
   live : ∀ b ∈ GR.blk d g, b.2 ≠ 0 → live d b.1 = some b.2
 
 /-- What a `GPow` callee may assume at its entry with the `GPow` at `g`: its window, the invariant, the header mapped,
@@ -44,10 +44,10 @@ not wrapping, apart from the window and the registry, the blocks apart from the 
 structure GCallAt (GR : GRep S) (m : MachineData) (g : BitVec 64) : Prop where
   stk : Stk (cStk - 8) m
   inv : GInv GR m.dmem g
-  hMap : Mapped m.dmem g 88
-  hNw : NoWrap g 88
-  hW : Apart g 88 (W (cStk - 8) m) (stack + cStk)
-  hG : Apart g 88 base size
+  hMap : Mapped m.dmem g 96
+  hNw : NoWrap g 96
+  hW : Apart g 96 (W (cStk - 8) m) (stack + cStk)
+  hG : Apart g 96 base size
   win : ∀ b ∈ GR.blk m.dmem g, b.2 ≠ 0 → Apart b.1 b.2 (W (cStk - 8) m) (stack + cStk)
   al : (rspOf m).toNat % 16 = 8
 
@@ -55,7 +55,7 @@ structure GCallAt (GR : GRep S) (m : MachineData) (g : BitVec 64) : Prop where
 structure GEff (GR : GRep S) (d d' : DataMem) (g : BitVec 64) (X : BitVec 64 → Prop) (gw : S.G) : Prop where
   dec : GR.dec d' g = gw
   inv : GInv GR d' g
-  same : SameOutside d d' fun q => InRange g 88 q ∨ InG GR d g q ∨ X q ∨ d.get? q = none ∨ InRange base size q
+  same : SameOutside d d' fun q => InRange g 96 q ∨ InG GR d g q ∨ X q ∨ d.get? q = none ∨ InRange base size q
   new : ∀ b ∈ GR.blk d' g, ∀ i < b.2, InG GR d g (b.1 + BitVec.ofNat 64 i) ∨ d.get? (b.1 + BitVec.ofNat 64 i) = none
   live : ∀ q n, 0 < n → live d q = some n → Mapped d q n → (∀ i < n, ¬InG GR d g (q + BitVec.ofNat 64 i)) →
     live d' q = some n

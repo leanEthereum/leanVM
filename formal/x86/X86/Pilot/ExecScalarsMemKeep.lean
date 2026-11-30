@@ -55,7 +55,7 @@ theorem oth_eq : othBlocks GR st'.data.dmem (Fr m) (ctx m).nops = othBlocks GR s
   have hw0 : word st'.data.dmem (Fr m) = word st.data.dmem (Fr m) := by
     have e := (fr_agree' bd he (o := 0) (n := 8) (by decide) (by decide) (.inl (by decide))).wd (Nat.le_refl 8)
     rwa [at0] at e
-  have hg := GR.congr _ _ (at' (Fr m) 640) (fr_agree' bd he (o := 640) (n := 88) (by decide) (by decide)
+  have hg := GR.congr _ _ (at' (Fr m) 640) (fr_agree' bd he (o := 640) (n := 96) (by decide) (by decide)
     (.inr (by decide))) fun b hb => oth_agree bd he (oth_g GR _ (Fr m) _ hb)
   unfold othBlocks
   rw [hR, hw0, hg.2.2, vblk_eq (fr_agree' bd he (o := 912) (n := 24) (by decide) (by decide) (.inr (by decide))),
@@ -87,7 +87,7 @@ theorem w0_mem : word st'.data.dmem (Fr m) = word st.data.dmem (Fr m) := by
 theorem g_mem : GR.dec st'.data.dmem (at' (Fr m) 640) = GR.dec st.data.dmem (at' (Fr m) 640) ∧
     (GR.ok st'.data.dmem (at' (Fr m) 640) ↔ GR.ok st.data.dmem (at' (Fr m) 640)) ∧
       GR.blk st'.data.dmem (at' (Fr m) 640) = GR.blk st.data.dmem (at' (Fr m) 640) :=
-  GR.congr _ _ (at' (Fr m) 640) (fr_agree' bd he (o := 640) (n := 88) (by decide) (by decide) (.inr (by decide)))
+  GR.congr _ _ (at' (Fr m) 640) (fr_agree' bd he (o := 640) (n := 96) (by decide) (by decide) (.inr (by decide)))
     fun b hb => oth_agree bd he (oth_g GR _ (Fr m) _ hb)
 
 /-- **`Rep` through a `Mem` callee.** -/

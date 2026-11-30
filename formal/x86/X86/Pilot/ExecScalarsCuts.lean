@@ -332,7 +332,7 @@ def afterRow (s : StW S.G) (r : ArmR S) : StW S.G :=
   ⟨m, g, s.adv, ⟨upd s.tr.rows t (s.tr.rows t ++ ([s.pc, s.fp] ++ cs ++ [s.tr.bc s.pc])), (trCounted s).bc⟩,
     pc', fp', s.steps + 1⟩
 
-/-- **The end** (1058): the loop left at `s`. -/
+/-- **The end** (1058): the loop left at `s`, RBP the hints table's pointer. -/
 structure DoneAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1058)
   bd : Body GR m st
@@ -340,6 +340,7 @@ structure DoneAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) :
   r12 : reg st.data .r12 = BitVec.ofNat 64 s.steps
   dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) s.tr
   ok : OkW s
+  rbp : reg st.data .rbp = word st.data.dmem (Fr m)
 
 /-- The head, or the end if `s` halts. -/
 def HeadOrDone (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop :=

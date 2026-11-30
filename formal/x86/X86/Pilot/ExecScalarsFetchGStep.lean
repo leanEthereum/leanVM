@@ -101,7 +101,7 @@ theorem fetchG {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hgrow : G
     obtain ⟨b2, d2⟩ := keep_g bF (gEff_mono he fun _ h => .inr h) dF hdf2 (hrsp2.trans bd.rsp.symm)
     have hrbx1 := List.all_eq_true.mp g7 .rbx (by simp)
     have hr141 := List.all_eq_true.mp g7 .r14 (by simp)
-    have both : ∀ o, o + 8 ≤ 1744 → (o + 8 ≤ 640 ∨ 728 ≤ o) → offL [(0, 0, 8)] o 8 = true →
+    have both : ∀ o, o + 8 ≤ 1744 → (o + 8 ≤ 640 ∨ 736 ≤ o) → offL [(0, 0, 8)] o 8 = true →
         word st2.data.dmem (at' (Fr m) o) = word st.data.dmem (at' (Fr m) o) := fun o h0 h1 h2 =>
       (agree_trans (walk_agree hs hf1 h0 h2) (fr_callG bF he h0 h1)).wd (Nat.le_refl 8)
     refine ⟨hpc2, b2, ?_, ?_, ?_, ⟨?_, ?_⟩, d2, hA.ok⟩

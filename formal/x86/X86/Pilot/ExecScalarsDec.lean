@@ -114,12 +114,12 @@ def ctxOf (d : DataMem) (P : BitVec 64) : Ctx where
   mainFrame := u32 d (at' P 96)
 
 /-- The `GPow`'s representation, from its contracts: its decoder, its invariant, its blocks, each read only from its
-88 header bytes and its blocks (`congr`). -/
+96 bytes (the struct, `baby` at 88 too) and its blocks (`congr`). -/
 structure GRep (S : Sem) where
   dec : DataMem → BitVec 64 → S.G
   ok : DataMem → BitVec 64 → Prop
   blk : DataMem → BitVec 64 → List (BitVec 64 × Nat)
-  congr : ∀ d d' g, (∀ i < 88, d'.get? (g + BitVec.ofNat 64 i) = d.get? (g + BitVec.ofNat 64 i)) →
+  congr : ∀ d d' g, (∀ i < 96, d'.get? (g + BitVec.ofNat 64 i) = d.get? (g + BitVec.ofNat 64 i)) →
     (∀ b ∈ blk d g, ∀ i < b.2, d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i)) →
     dec d' g = dec d g ∧ (ok d' g ↔ ok d g) ∧ blk d' g = blk d g
   own : ∀ d g, ok d g → ∀ b ∈ blk d g, Mapped d b.1 b.2 ∧ NoWrap b.1 b.2
