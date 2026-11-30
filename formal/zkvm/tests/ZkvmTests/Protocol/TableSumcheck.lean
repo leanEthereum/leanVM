@@ -2,8 +2,8 @@ import Snark.M3.PublicInput
 import SnarkTests.Protocol.Toy
 import Snark.Bridges.ToArkLib.Refinement
 import Snark.Bridges.ToArkLib.Typed.PassThrough
-import Common.Stack
-import PcsTests.Stacking
+import Iop.Stack
+import IopTests.Stacking
 import Snark.Bridges.ToArkLib.Sumcheck
 import Snark.Bridges.ToArkLib.Oracles
 import Snark.Piop.Field
@@ -858,7 +858,7 @@ section
 /-!
 # Stack of columns controls
 
-The fixture is the three blocks of heights 4, 2, 1 of `PcsTests.Stacking`. The
+The fixture is the three blocks of heights 4, 2, 1 of `IopTests.Stacking`. The
 reading law is checked on a column no honest prover would commit and at a point outside `K`; a
 selector with its bits reversed breaks it; a placement with the small block first has no
 selector at all. Three blocks of height 2, renamed to the columns of the toy instance, take the

@@ -11,7 +11,8 @@ module
 public import Zkvm.Facts.Verifier
 public import Zkvm.Verifier.ClaimHolds
 public import Zkvm.Verifier.Claims
-import Common.RoundByRound.Prog
+public import Iop.RoundByRound.Returns
+import Iop.RoundByRound.Prog
 import Zkvm.FiatShamir.WithHash
 import Zkvm.FiatShamir.WithHashBridge
 public import CompPoly.Univariate.Basic
@@ -68,24 +69,6 @@ inductive Le : VerifierProgram α → VerifierProgram α → Prop where
   | query (i : ℕ) (positions : List ℕ) {k k' : List (List K) → VerifierProgram α} :
       (∀ rows, Le (k rows) (k' rows)) → Le (query i positions k) (query i positions k')
 
-/-- **`p` may return `a`**, along some run. -/
-inductive Returns : VerifierProgram α → α → Prop where
-  /-- A return. -/
-  | ret (a : α) : Returns (ret a) a
-  /-- After reading a scalar. -/
-  | read {k : E → VerifierProgram α} {a : α} (x : E) : Returns (k x) a → Returns (read k) a
-  /-- After sampling a challenge. -/
-  | sample {k : E → VerifierProgram α} {a : α} (x : E) : Returns (k x) a → Returns (sample k) a
-  /-- After a proof of work. -/
-  | grind (bits : ℕ) {k : VerifierProgram α} {a : α} : Returns k a → Returns (grind bits k) a
-  /-- After a commitment. -/
-  | commit (height width : ℕ) {k : VerifierProgram α} {a : α} : Returns k a → Returns (commit height
-      width k) a
-  /-- After an opening. -/
-  | query (i : ℕ) (positions : List ℕ) {k : List (List K) → VerifierProgram α} {a : α} (rows : List
-      (List K)) :
-      Returns (k rows) a → Returns (query i positions k) a
-
 theorem Le.refl : ∀ p : VerifierProgram α, Le p p
   | .ret a => .ret a
   | .fail => .fail _
@@ -111,31 +94,6 @@ theorem Le.bind {p p' : VerifierProgram α} {f g : α → VerifierProgram β} (h
     Le (f a) (g a)) :
     Le (p >>= f) (p' >>= g) :=
   hp.bind_of fun a _ ↦ hf a
-
-theorem returns_bind {p : VerifierProgram α} {f : α → VerifierProgram β} {b : β} (h : Returns (p >>=
-    f) b) :
-    ∃ a, Returns p a ∧ Returns (f a) b := by
-  induction p with
-  | ret a => exact ⟨a, .ret a, h⟩
-  | fail => cases h
-  | read k ih =>
-    cases h with
-    | read x h => obtain ⟨a, ha, hb⟩ := ih x h; exact ⟨a, .read x ha, hb⟩
-  | sample k ih =>
-    cases h with
-    | sample x h => obtain ⟨a, ha, hb⟩ := ih x h; exact ⟨a, .sample x ha, hb⟩
-  | grind b k ih =>
-    cases h with
-    | grind _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .grind _ ha, hb⟩
-  | commit hh w k ih =>
-    cases h with
-    | commit _ _ h => obtain ⟨a, ha, hb⟩ := ih h; exact ⟨a, .commit _ _ ha, hb⟩
-  | query i ps k ih =>
-    cases h with
-    | query _ _ r h => obtain ⟨a, ha, hb⟩ := ih r h; exact ⟨a, .query _ _ r ha, hb⟩
-
-theorem returns_ret {a b : α} (h : Returns (ret a : VerifierProgram α) b) : b = a := by
-  cases h; rfl
 
 end VerifierProgram
 
@@ -210,15 +168,6 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
 @[expose] public section
-
-/-- A lifted option that may return `a` is `some a`. -/
-theorem returns_liftOption {α : Type} {o : Option α} {a : α} (h : VerifierProgram.Returns
-    (liftOption o) a) :
-    o = some a := by
-  unfold liftOption at h
-  split at h
-  · cases h
-  · rw [VerifierProgram.returns_ret h]
 
 /-- **`ev` refines `ev'` on the bytecode `bytecode`**: at every point and value, `ev`'s check
 passes only where `ev'`'s does. -/

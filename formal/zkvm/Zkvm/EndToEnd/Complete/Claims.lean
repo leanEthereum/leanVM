@@ -10,7 +10,7 @@ module
 
 public import Zkvm.Verifier.Claims
 public import Zkvm.EndToEnd.Front.LayoutInstance
-import Common.Verifier.Tables
+import Iop.Verifier.Tables
 public import Pcs.Whir.NovelBasis
 
 /-!

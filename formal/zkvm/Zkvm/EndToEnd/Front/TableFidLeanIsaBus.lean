@@ -18,8 +18,8 @@ import Snark.Gadgets.EqKernel
 public import Zkvm.EndToEnd.Front.InstanceWith
 public import Snark.M3.TableSumcheck
 public import Zkvm.EndToEnd.Complete.BusTables
-import Common.ToMathlib.List
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.List
+import Iop.ToMathlib.Finset
 public import Zkvm.EndToEnd.Front.CommitDoom
 
 /-!

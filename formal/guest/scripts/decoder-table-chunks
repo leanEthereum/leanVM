@@ -136,8 +136,8 @@ open Lean Elab Command in
     `Snark.Bridges, `Zkvm.Bridges, `Zkvm.EndToEnd, `Snark.Gadgets, `Snark.Extraction, `Zkvm.Extraction,
     `Snark.FiatShamir, `Zkvm.FiatShamir, `Zkvm.PcsBridge, `Snark.M3, `Snark.Piop.Field, `Snark.Piop.Fingerprint,
     `Zkvm.Piop.FixedColumns, `Zkvm.Piop.Keccak, `Zkvm.Piop.LeanIsa, `Zkvm.Verifier,
-    `Common.Bridges, `Common.Proximity, `Common.Stack, `Common.Verifier, `Common.RoundByRound.Script,
-    `Common.RoundByRound.Prob]
+    `Iop.Bridges, `Iop.Proximity, `Iop.Stack, `Iop.Verifier, `Iop.RoundByRound.Script,
+    `Iop.RoundByRound.Prob, `Iop.RoundByRound.Returns]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
     (((`Zkvm.Cost).isPrefixOf m || (`Guest.Cost).isPrefixOf m ||
         ((`Cost).isPrefixOf m && !(`Cost.Statement).isPrefixOf m)) && m != `Cost.Lang) ||

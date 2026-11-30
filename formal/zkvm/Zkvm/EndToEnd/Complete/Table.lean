@@ -14,8 +14,8 @@ public import Zkvm.EndToEnd.Complete.Facts
 import Zkvm.EndToEnd.Complete.Flushes
 import Zkvm.Verifier
 import Snark.Gadgets.LayoutArith
-import Common.ToMathlib.List
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.List
+import Iop.ToMathlib.Finset
 public import Pcs.Whir.NovelBasis
 public import Zkvm.FiatShamir.RunWithHash
 

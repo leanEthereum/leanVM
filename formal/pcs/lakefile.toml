@@ -1,7 +1,8 @@
 # The polynomial commitment scheme leanVM's verifier opens: the stacked WHIR opening with ring
 # switching, its completeness and its round-by-round knowledge soundness by list decoding, stated in
-# `common`'s round-by-round language. It requires neither `isa`, `snark` nor `zkvm`: the polynomial IOP
-# compiler (`snark`), leanVM's PIOP and the end-to-end proof (`zkvm`) are built on it.
+# `iop`'s round-by-round language, and stacked WHIR as `iop`'s polynomial commitment interface. It
+# requires neither `isa`, `snark` nor `zkvm`: leanVM's PIOP and the end-to-end proof (`zkvm`) are
+# built on it.
 name = "pcs"
 version = "0.1.0"
 defaultTargets = ["PcsStatement", "PcsProofs"]
@@ -14,10 +15,15 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The shared base: the fields `K` and `E` and their lemmas, the verifier language and its sponge.
+# The shared base: the fields `K` and `E` and their lemmas, the sponge and the Merkle openings.
 [[require]]
 name = "common"
 path = "../common"
+
+# The verifier language, its round-by-round calculus and the polynomial commitment interface.
+[[require]]
+name = "iop"
+path = "../iop"
 
 [[require]]
 name = "mathlib"

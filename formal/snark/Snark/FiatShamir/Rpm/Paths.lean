@@ -7,7 +7,7 @@
 
 module
 
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 public import Snark.Statement.Compiler.Transcript
 public import Common.Lanes
 public import Snark.FiatShamir.WithHash

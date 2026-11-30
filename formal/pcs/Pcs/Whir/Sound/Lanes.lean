@@ -13,9 +13,9 @@ public import Pcs.Whir.Sound.Sumcheck
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Mathlib.Tactic
-import Common.ToMathlib.Finset
-import Common.ToMathlib.List
-public import Common.Verifier.EqKernel
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
+public import Iop.Verifier.EqKernel
 
 /-!
 # Lanes and folds

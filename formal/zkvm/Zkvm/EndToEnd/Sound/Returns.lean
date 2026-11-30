@@ -9,7 +9,7 @@
 module
 
 public import Zkvm.Verifier.Claims
-import Common.RoundByRound.SpecRules.Basic
+import Iop.RoundByRound.SpecRules.Basic
 import Snark.Piop.Field
 public import Pcs.Statement.Scheme
 

@@ -8,10 +8,10 @@
 
 module
 
-public import Common.Statement.Multilinear
+public import Iop.Statement.Multilinear
 import Pcs.Proximity.Counting
 public import Common.FieldBits
-public import Common.Verifier.Multiaffine
+public import Iop.Verifier.Multiaffine
 public import Pcs.Statement.Scheme
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
@@ -74,8 +74,8 @@ def bitsL {n : ℕ} (p : Fin n → Bool) : List E := List.ofFn fun i ↦ bitE (p
 
 /-! ## Multiaffine weights -/
 
--- `IsMultiaffine` is the statement's (`Common/Statement/Stack.lean`), its closure lemmas
--- `Common/Verifier/Multiaffine.lean`'s.
+-- `IsMultiaffine` is the statement's (`Iop/Statement/Stack.lean`), its closure lemmas
+-- `Iop/Verifier/Multiaffine.lean`'s.
 
 end
 end LeanVM.Protocol.Whir.Sound

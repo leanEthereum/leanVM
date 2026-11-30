@@ -9,7 +9,7 @@
 
 module
 
-public import Common.Bridges.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 public import Snark.Compiler.Ood
 
 /-!

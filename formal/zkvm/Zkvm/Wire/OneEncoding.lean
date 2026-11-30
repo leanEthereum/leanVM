@@ -2,13 +2,13 @@ module
 
 public import Common.Statement.Field
 public import Common.Statement.Keccak
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 public import Zkvm.Wire.Encoding
 public import Zkvm.Wire.Spec
 public import Zkvm.Wire.ReadWrite
 import Mathlib.Data.List.GetD
 import Mathlib.Data.Nat.Bitwise
-import Common.ToMathlib.List
+import Iop.ToMathlib.List
 
 -- LeanVM/Wire/PruneList.lean
 section

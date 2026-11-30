@@ -12,7 +12,7 @@ public import Zkvm.Piop.Arithmetization.Statement
 public import Zkvm.Piop.LeanIsa.Opcode
 public import Snark.M3.Bus
 public import Zkvm.Piop.FixedColumns
-public import Common.Stack
+public import Iop.Stack
 public import Zkvm.Statement.Verifier.Lib
 public import Pcs.Statement.Scheme
 

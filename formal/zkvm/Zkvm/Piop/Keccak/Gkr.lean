@@ -4,7 +4,7 @@ public import Zkvm.Piop.Keccak.SlotWeights
 public import Zkvm.Piop.Keccak.Candidate
 public import Zkvm.Piop.Keccak.Layer
 import Zkvm.Piop.Keccak.Words
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 import Pcs.FiatShamir.Compile.SpecRules.Grind
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme

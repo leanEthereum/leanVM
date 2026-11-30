@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.Multilinear
+public import Iop.Statement.Multilinear
 public import Zkvm.Statement.Limits
 public import Pcs.Statement.Whir
 

@@ -13,8 +13,8 @@ public import Zkvm.EndToEnd.Complete.BusShare
 public import Zkvm.EndToEnd.Complete.Gkr
 import Snark.Gadgets.BusPadding
 public import Zkvm.EndToEnd.Complete.BusTables
-import Common.ToMathlib.Finset
-import Common.ToMathlib.List
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
 public import Pcs.Whir.NovelBasis
 public import Zkvm.FiatShamir.RunWithHash
 

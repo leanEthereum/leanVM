@@ -8,7 +8,7 @@
 
 module
 
-import Common.Bridges.ToCompPoly.PowerBatching
+import Iop.Bridges.ToCompPoly.PowerBatching
 public import Mathlib.Data.Fintype.Pi
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.Polynomial.Roots
@@ -26,7 +26,7 @@ specification (leanVM `127510d1`, `doc/leanvm/body/b-polynomial-commitment-schem
   challenges with one bad set per list member.
 * `card_powerBatch_eq_zero_le`: the batching step. A discrepancy vector `d : Fin J → F` that is
   not identically zero has `Σ_t λ^t d_t = 0` at at most `J - 1` values `λ`, from
-  `card_false_batch_le` of `Common.Bridges.ToCompPoly.PowerBatching`.
+  `card_false_batch_le` of `Iop.Bridges.ToCompPoly.PowerBatching`.
 * `card_polyEval_eq_le`, `card_quadratic_eq_le`: the fold step's sumcheck part. Two distinct
   coefficient vectors of length `d + 1` agree as polynomials at at most `d` points; for degree
   `2` in Horner form `c₀ + x (c₁ + x c₂)`, at at most `2` points. The sumcheck round's message

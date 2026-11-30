@@ -22,16 +22,16 @@ open Lean Elab Command in
   let forbidden := [`Guest.Functions, `Snark.Piop, `Zkvm.Piop, `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Snark.FiatShamir,
     `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
     `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier, `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic,
-    `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Zkvm.Statement.LeanVm,
+    `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop, `Zkvm.Statement.LeanVm,
     `Guest.Statement.LeanVmGuest, `Snark.Statement.Prover, `Zkvm.Statement.Prover, `Pcs.Statement.Prover,
-    `Common.Statement.Prover, `Common.Statement.Verifier.Script,
+    `Iop.Statement.Prover, `Iop.Statement.Verifier.Script,
     `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Zkvm.Statement.CostMachine, `Cost,
     `Guest.Statement.Theorems, `Guest.Statement.Corollaries,
     `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Pcs.Statement.Theorems]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
       m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)) &&
-      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m))
+      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m) && !(f == `Iop && (`Iop.Statement).isPrefixOf m))
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the functions they \
       evaluate in modules that do not (see `Guest/BytecodeLevel/CertFirewall.lean`)"

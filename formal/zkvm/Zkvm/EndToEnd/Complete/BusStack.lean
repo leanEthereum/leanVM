@@ -10,9 +10,9 @@
 module
 
 import Zkvm.EndToEnd.Front.LayoutStack
-public import Common.Verifier.Tables
+public import Iop.Verifier.Tables
 import Snark.Gadgets.LayoutArith
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Zkvm.Statement.Prover.Whir
 public import Pcs.Whir.NovelBasis
 

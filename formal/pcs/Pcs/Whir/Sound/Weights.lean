@@ -8,14 +8,14 @@ public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Pcs.Whir.ColumnWeight
 public import Common.FieldBits
-public import Common.Statement.Multilinear
+public import Iop.Statement.Multilinear
 public import Pcs.Statement.Scheme
 public import Pcs.Statement.Whir
 import Pcs.Whir.SubspaceAt
 public import Pcs.Whir.Sound.Sumcheck
-public import Common.Verifier.Multiaffine
+public import Iop.Verifier.Multiaffine
 public import Mathlib.Tactic
-import Common.ToMathlib.List
+import Iop.ToMathlib.List
 
 -- LeanVM/Protocol/Whir/Sound/Code.lean
 section

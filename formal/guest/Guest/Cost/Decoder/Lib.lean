@@ -7,7 +7,7 @@ public import Guest.Fast.DiscreteLog
 public import Guest.Cost.Rules.Flat
 public import Zkvm.Cost.Lang.Flat.Read
 public import Guest.Cost.Lang.Flat.Encode
-import Common.ToMathlib.List
+import Iop.ToMathlib.List
 
 /-!
 # The fast decoder's library, for `ram_compile`

@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Verifier.WhirTarget
-public import Common.RoundByRound.Prog
+public import Iop.RoundByRound.Prog
 public import Guest.Functions.Common.Spec
 public import Zkvm.Facts.Verifier
 public import Snark.Piop.Field

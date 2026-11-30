@@ -8,7 +8,7 @@
 module
 
 public import Snark.Prover.Corr
-public import Common.Statement.Prover.Script
+public import Iop.Statement.Prover.Script
 public import Snark.Gadgets.SumcheckComplete
 public import Snark.Piop.Field
 import Mathlib.Algebra.Polynomial.Roots

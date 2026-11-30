@@ -4,8 +4,8 @@ public import Snark.Prover.Sumcheck
 public import Pcs.Prover.Mle
 public import Zkvm.Statement.Prover.Keccak
 public import Zkvm.Piop.Keccak.Complete
-import Common.ToMathlib.Finset
-import Common.ToMathlib.List
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
 import Zkvm.Piop.Keccak.Gkr
 public import Zkvm.EndToEnd.Claims
 public import Isa.Semantics.Lemmas

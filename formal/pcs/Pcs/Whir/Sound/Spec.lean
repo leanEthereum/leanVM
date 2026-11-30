@@ -3,22 +3,22 @@ module
 public import Pcs.Statement.Scheme
 public import Common.Field
 public import Common.FieldBits
-public import Common.RoundByRound.Prog
-public import Common.Statement.Multilinear
+public import Iop.RoundByRound.Prog
+public import Iop.Statement.Multilinear
 public import Pcs.Statement.Parameters
-public import Common.Statement.Prover.Script
-public import Common.Statement.Verifier.RoundByRound
-public import Common.Statement.Sumcheck
+public import Iop.Statement.Prover.Script
+public import Iop.Statement.Verifier.RoundByRound
+public import Iop.Statement.Sumcheck
 public import Pcs.Statement.Whir
 public import Pcs.Verifier.Phases
 import Pcs.Proximity.Interleaved
-public import Common.RoundByRound.Prob
+public import Iop.RoundByRound.Prob
 import Pcs.Proximity.Counting
 public import Pcs.Whir.Sound.FoldRound
 public import Pcs.Whir.Sound.Weights
 public import Pcs.Whir.Sound.Tuple
-import Common.ToMathlib.List
-public import Common.RoundByRound.SpecRules.Leaves
+import Iop.ToMathlib.List
+public import Iop.RoundByRound.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Mathlib.Tactic

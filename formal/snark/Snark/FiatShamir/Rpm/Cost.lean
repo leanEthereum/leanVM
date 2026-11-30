@@ -7,13 +7,13 @@
 
 module
 
-public import Common.RoundByRound.Prog
-public import Common.RoundByRound.Strategy
+public import Iop.RoundByRound.Prog
+public import Iop.RoundByRound.Strategy
 public import Common.Statement.Field
-public import Common.Statement.Sumcheck
-public import Common.Statement.Verifier.RoundByRound
-public import Common.Statement.Verifier.Script
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Sumcheck
+public import Iop.Statement.Verifier.RoundByRound
+public import Iop.Statement.Verifier.Script
+public import Iop.Statement.Verifier.Program
 public import Snark.FiatShamir.Compile.Rom.Extract
 public import Snark.FiatShamir.Compile.Rom.Prover
 public import Snark.FiatShamir.KeccakHash

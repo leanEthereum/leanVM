@@ -8,7 +8,7 @@
 
 module
 
-public import Common.RoundByRound.SpecRules.Leaves
+public import Iop.RoundByRound.SpecRules.Leaves
 public import Snark.Gadgets.PubEscape
 
 /-!

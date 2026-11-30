@@ -10,7 +10,7 @@
 module
 
 public import Common.Statement.RandomPermutation
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 
 /-!
 # Reading a transcript

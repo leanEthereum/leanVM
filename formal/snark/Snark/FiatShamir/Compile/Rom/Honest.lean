@@ -1,8 +1,8 @@
 module
 
-public import Common.RoundByRound.Strategy
+public import Iop.RoundByRound.Strategy
 public import Common.Statement.Keccak
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 public import Snark.FiatShamir.Compile.Rom.Extract
 public import Snark.FiatShamir.Compile.Rom.Prover
 public import Snark.FiatShamir.WithHash

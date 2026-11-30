@@ -8,7 +8,7 @@ public import Mathlib.Basic.ENNReal.Operations
 
 The error every verifier message of leanVM's protocol is held to after its grind, the security
 target `securityBits` as a probability: the bound the round-by-round specifications
-(`Common.Statement.Verifier.RoundByRound`) of the scheme and of leanVM's verifier are stated with.
+(`Iop.Statement.Verifier.RoundByRound`) of the scheme and of leanVM's verifier are stated with.
 -/
 
 @[expose] public section

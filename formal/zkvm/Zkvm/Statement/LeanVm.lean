@@ -1,7 +1,7 @@
 module
 
 public import Zkvm.Statement.Prover.Prove
-public import Common.Statement.Verifier.RoundByRound
+public import Iop.Statement.Verifier.RoundByRound
 public import Zkvm.Statement.Limits
 public import Common.Statement.RandomPermutation
 public import Snark.Statement.Compiler.Transcript

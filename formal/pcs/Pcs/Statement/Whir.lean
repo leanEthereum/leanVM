@@ -1,7 +1,7 @@
 module
 
-public import Common.Statement.Sumcheck
-public import Common.Statement.Stack
+public import Iop.Statement.Sumcheck
+public import Iop.Statement.Stack
 public import Pcs.Statement.Parameters
 
 /-!

@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Whir.Complete.Rounds
-public import Common.RoundByRound.Script
+public import Iop.RoundByRound.Script
 public import Pcs.Whir.Complete.Encoding
 public import Pcs.Prover.WhirTables
 import Pcs.Whir.SubspaceAt

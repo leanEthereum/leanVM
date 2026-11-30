@@ -5,7 +5,7 @@ public import Pcs.Whir.Sound.Newton
 public import Pcs.Whir.Sound.DescentV
 import Pcs.Prover.Ntt
 public import Pcs.Statement.Prover.Ntt
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 import Pcs.ToMathlib.Array
 
 -- LeanVM/Protocol/Whir/Sound/NewtonDecoder.lean

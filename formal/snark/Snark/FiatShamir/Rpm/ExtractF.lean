@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 public import Snark.Statement.Compiler.Transcript
 public import Snark.FiatShamir.Rpm.Game
 import Common.Keccak

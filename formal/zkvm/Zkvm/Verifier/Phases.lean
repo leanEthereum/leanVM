@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Verifier.Phases
-import Common.RoundByRound.Prog
+import Iop.RoundByRound.Prog
 public import Zkvm.Statement.Verifier.Lib
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic

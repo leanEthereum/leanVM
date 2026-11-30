@@ -10,9 +10,9 @@ module
 
 public import Snark.Gadgets.SumcheckComplete
 import Zkvm.Verifier
-public import Common.Verifier.Tables
-import Common.ToMathlib.Finset
-import Common.ToMathlib.List
+public import Iop.Verifier.Tables
+import Iop.ToMathlib.Finset
+import Iop.ToMathlib.List
 public import Zkvm.EndToEnd.Claims
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme

@@ -2,7 +2,7 @@ module
 
 public import Zkvm.Piop.Keccak.Rmfe
 public import Zkvm.Piop.Keccak.Multilinear
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Snark.Gadgets.FlockMech
 public import Zkvm.Verifier.KeccakPack
 public import Snark.Gadgets.SumcheckComplete

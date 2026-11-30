@@ -16,7 +16,7 @@ fails to build if their imports reach the verifier or `Value.Tower`. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let forbidden := [`Pcs.Statement.Parameters, `Common.Statement.Grinding, `Zkvm.Statement.Verifier,
-    `Common.Statement.Verifier, `Guest.Value.Tower]
+    `Common.Statement.Verifier, `Iop.Statement.Verifier, `Guest.Value.Tower]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the \

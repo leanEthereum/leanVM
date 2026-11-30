@@ -10,7 +10,7 @@ module
 public import Guest.Functions.KeccakGkr.VkSpec
 public import Guest.Functions.KeccakGkr.KFormMath
 public import Guest.Functions.KeccakGkr.FormT
-public import Common.Verifier.Tables
+public import Iop.Verifier.Tables
 public import Zkvm.EndToEnd.Claims
 
 namespace LeanVM.Guest.Functions.VerifySub

@@ -8,7 +8,7 @@
 module
 
 public import Zkvm.Piop.Keccak.Multilinear
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Zkvm.FiatShamir.RunWithHash
 
 /-!

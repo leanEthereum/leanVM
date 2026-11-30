@@ -8,13 +8,13 @@
 
 module
 
-public import Common.Verifier.Tables
+public import Iop.Verifier.Tables
 import Pcs.Whir.ColumnWeight
 public import Pcs.Whir.NovelBasis
 public import Common.FieldBits
-public import Common.Statement.Multilinear
-public import Common.Statement.Prover.Script
-public import Common.Statement.Verifier.RoundByRound
+public import Iop.Statement.Multilinear
+public import Iop.Statement.Prover.Script
+public import Iop.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Scheme
 public import Pcs.Statement.Whir
 import Pcs.Whir.SubspaceAt

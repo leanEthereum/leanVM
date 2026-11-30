@@ -32,6 +32,12 @@ path = "../isa"
 name = "common"
 path = "../common"
 
+# The verifier language, its round-by-round calculus and the interfaces of a polynomial IOP and a
+# polynomial commitment scheme.
+[[require]]
+name = "iop"
+path = "../iop"
+
 # The cost machine and its compiler (`Cost/Statement/Machine.lean`, `Cost/Compiler.lean`).
 [[require]]
 name = "cost"

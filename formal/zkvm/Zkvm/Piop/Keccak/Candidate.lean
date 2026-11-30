@@ -11,7 +11,7 @@ module
 import Zkvm.Piop.Keccak.Words
 import Zkvm.Piop.Keccak.Layer
 public import Zkvm.Piop.Keccak.LayerSum
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme
 public import Zkvm.EndToEnd.Claims

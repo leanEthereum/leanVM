@@ -11,8 +11,8 @@ module
 public import Zkvm.EndToEnd.Complete.BusFramework
 public import Zkvm.EndToEnd.Complete.Flushes
 public import Zkvm.EndToEnd.Complete.BusSide
-import Common.ToMathlib.List
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.List
+import Iop.ToMathlib.Finset
 public import Pcs.Whir.NovelBasis
 
 /-!

@@ -13,11 +13,16 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The shared base: Keccak-256, the random-permutation model, the fields, the duplex sponge, the
-# verifier language and its round-by-round calculus.
+# The shared base: Keccak-256, the random-permutation model, the fields, the duplex sponge.
 [[require]]
 name = "common"
 path = "../common"
+
+# The verifier language, its round-by-round calculus, and the interfaces the compiler takes: a
+# polynomial IOP (`Reduction`) and a polynomial commitment scheme (`PolyCommitment`).
+[[require]]
+name = "iop"
+path = "../iop"
 
 [[require]]
 name = "mathlib"

@@ -6,7 +6,7 @@
 
 module
 
-public import Common.RoundByRound.Prog
+public import Iop.RoundByRound.Prog
 public import Zkvm.Statement.Verifier.Lib
 public import Snark.Piop.Field
 public import Pcs.Statement.Scheme

@@ -7,7 +7,7 @@
 
 module
 
-public import Common.RoundByRound.SpecRules.Frame
+public import Iop.RoundByRound.SpecRules.Frame
 public import Pcs.Statement.Whir
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure

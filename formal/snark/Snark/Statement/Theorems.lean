@@ -7,7 +7,7 @@ public import Snark.Statement.Compiler.Paper
 # The theorems of `snark`
 
 The polynomial IOP compiler's end statements, one field of `Theorems` each, generic over the
-polynomial commitment scheme (`Compiler/Iop.lean`, `Compiler/PolyCommitment.lean`), also in WHIR's
+polynomial commitment scheme (`Compiler/Iop.lean`, `Iop.Statement.Interface.PolyCommitment`), also in WHIR's
 round-by-round terms (`Compiler/Paper.lean`); and the Fiat-Shamir SNARK's, generic over the
 polynomial IOP and the scheme (`Compiler/Snark.lean`). leanVM's end theorems are an instance.
 `snark/Snark.lean` proves `Theorems`

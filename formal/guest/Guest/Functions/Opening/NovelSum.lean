@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Opening.FoldAlg
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 
 /-!
 # `novel_eval` in closed form

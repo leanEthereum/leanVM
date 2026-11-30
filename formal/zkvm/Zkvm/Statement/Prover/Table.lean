@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.Prover.Script
+public import Iop.Statement.Prover.Script
 public import Pcs.Statement.Prover.Mle
 public import Zkvm.Statement.Verifier.Lib
 

@@ -9,7 +9,7 @@
 module
 
 public import Snark.Compiler.Ood
-public import Common.Verifier.Multiaffine
+public import Iop.Verifier.Multiaffine
 
 /-!
 # Knowledge soundness of the compiled IOP

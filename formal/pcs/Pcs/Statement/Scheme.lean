@@ -8,8 +8,8 @@
 
 module
 
-public import Common.Statement.Verifier.RoundByRound
-public import Common.Statement.Stack
+public import Iop.Statement.Verifier.RoundByRound
+public import Iop.Statement.Stack
 public import Pcs.Statement.Security
 public import Pcs.Statement.Prover.Whir
 public import CompPoly.Multilinear.Basic
@@ -51,7 +51,7 @@ columns. Candidates are `K`-valued stacks by type, with `K`-polynomial high part
 ## Soundness by list decoding
 
 `StackedOpeningSound` is the opening's knowledge soundness, round by round (`Spec`,
-`Common.Statement.Verifier.RoundByRound`): there are a level-0 agreement threshold `thr μ R`, a list
+`Iop.Statement.Verifier.RoundByRound`): there are a level-0 agreement threshold `thr μ R`, a list
 bound `listMax μ R` and an extractor reading the opening's transcript such that
 
 * at most `listMax μ R` stacks are candidates of any word at the threshold, few enough that the
@@ -74,7 +74,7 @@ with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
 (`honestStackedProver`: the statement prover's word `stackWordFast`, then `openingByWeights`,
 `Pcs/Statement/Prover/Whir.lean`) makes `commitStack μ R` followed by
 `verifyStackedOpening μ R claims` accept in the interactive run (`VerifierProgram.interact`,
-`Common.Statement.Verifier.RoundByRound`) for every choice of the challenges; and the honest opening makes
+`Iop.Statement.Verifier.RoundByRound`) for every choice of the challenges; and the honest opening makes
 `verifyStackedOpening μ R claims` accept after any history whose only commitment is the honest root
 (`honestRoot`), which is how the opening follows a polynomial IOP's phases (the compiler of
 `snark`, `Snark/Statement/Compiler/Iop.lean`, of which the scheme is an instance).

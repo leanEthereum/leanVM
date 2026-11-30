@@ -1,5 +1,5 @@
 import Common.Statement.Field
-import Common.Statement.Verifier.Transcript
+import Iop.Statement.Verifier.Program
 import Zkvm.Wire.Spec
 import Common.Statement.Fast.Keccak
 

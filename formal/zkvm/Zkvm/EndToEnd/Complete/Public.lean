@@ -9,7 +9,7 @@
 module
 
 public import Zkvm.EndToEnd.Complete.Claims
-public import Common.RoundByRound.Script
+public import Iop.RoundByRound.Script
 public import Snark.M3.PublicInput
 import Snark.FiatShamir.KeccakHash
 import Zkvm.Statement.LeanVm

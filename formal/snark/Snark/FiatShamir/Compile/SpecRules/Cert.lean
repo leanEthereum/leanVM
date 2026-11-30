@@ -6,7 +6,7 @@
 
 module
 
-public import Common.RoundByRound.SpecRules.Bind
+public import Iop.RoundByRound.SpecRules.Bind
 public import Snark.Piop.Field
 
 /-!

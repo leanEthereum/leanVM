@@ -11,11 +11,11 @@ public import Zkvm.Statement.Prover.Gkr
 public import Snark.Prover.Sumcheck
 public import Zkvm.EndToEnd.Complete.Gkr
 import Pcs.ToMathlib.Array
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Zkvm.Statement.Prover.Table
 public import Pcs.Statement.Prover.Mle
 public import Zkvm.EndToEnd.Complete.Table
-import Common.ToMathlib.List
+import Iop.ToMathlib.List
 public import Zkvm.Verifier.Claims
 public import Pcs.Prover.WhirTables
 public import Zkvm.EndToEnd.Front.RingFidelity

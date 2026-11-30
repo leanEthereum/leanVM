@@ -8,9 +8,9 @@
 
 module
 
-public import Common.Statement.Sumcheck
-public import Common.RoundByRound.Script
-import Common.Verifier.Tables
+public import Iop.Statement.Sumcheck
+public import Iop.RoundByRound.Script
+import Iop.Verifier.Tables
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.BigOperators

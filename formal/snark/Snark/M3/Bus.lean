@@ -10,13 +10,13 @@ module
 
 public import Snark.Piop.Fingerprint
 public import Snark.M3.Slots
-public import Common.Stack
+public import Iop.Stack
 public import Snark.Bridges.ToArkLib.GrandProduct
 public import Snark.Bridges.ToArkLib.Typed.SendChecked
 public import Snark.Bridges.ToArkLib.Typed.SampleChallenge
 import CompPoly.Multivariate.Operations
 import CompPoly.Multivariate.MvPolyEquiv.Eval
-import Common.ToMathlib.List
+import Iop.ToMathlib.List
 
 /-!
 # The bus phase

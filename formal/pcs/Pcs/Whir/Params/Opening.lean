@@ -9,20 +9,20 @@ module
 
 public import Pcs.Whir.Params.DescentCheck
 public import Pcs.Whir.Sound.Descent
-public import Common.RoundByRound.SpecRules.Leaves
+public import Iop.RoundByRound.SpecRules.Leaves
 import Common.Field
 import Common.FieldBits
-import Common.RoundByRound.Prog
-import Common.RoundByRound.SpecRules.Basic
-import Common.RoundByRound.SpecRules.Bind
+import Iop.RoundByRound.Prog
+import Iop.RoundByRound.SpecRules.Basic
+import Iop.RoundByRound.SpecRules.Bind
 import Pcs.FiatShamir.Compile.SpecRules.CommitStack
-import Common.Statement.Multilinear
+import Iop.Statement.Multilinear
 import Pcs.Statement.Parameters
-import Common.Statement.Prover.Script
-import Common.Statement.Verifier.RoundByRound
+import Iop.Statement.Prover.Script
+import Iop.Statement.Verifier.RoundByRound
 import Pcs.Statement.Security
 import Pcs.Statement.Scheme
-import Common.Statement.Sumcheck
+import Iop.Statement.Sumcheck
 import Pcs.Statement.Whir
 import Pcs.Verifier.Phases
 import Pcs.Whir.Sound.DescentT

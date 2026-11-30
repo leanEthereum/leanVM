@@ -15,17 +15,17 @@ open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
   let forbidden := [`Snark.Prover, `Zkvm.Prover, `Isa.Execute, `Guest.Prover, `Guest.Functions, `Snark.Piop, `Zkvm.Piop,
-    `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Common.Statement.Prover, `Common.Statement.Verifier.Script,
+    `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Iop.Statement.Prover, `Iop.Statement.Verifier.Script,
     `Snark.FiatShamir, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets, `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier,
     `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic, `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
-    `Common, `Zkvm.Statement.LeanVm, `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs,
+    `Common, `Iop, `Zkvm.Statement.LeanVm, `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs,
     `LeanDa.Statement.LeanDa, `Zkvm.Statement.CostMachine, `Cost, `Guest.Statement.Theorems,
     `Guest.Statement.Corollaries,
     `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Pcs.Statement.Theorems]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
       m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)) &&
-      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m)) ||
+      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m) && !(f == `Iop && (`Iop.Statement).isPrefixOf m)) ||
       ((`Guest.Mode).isPrefixOf m && m != `Guest.Mode.Abs && m != `Guest.Mode.Bucket) ||
       ([`Snark.Statement.Prover, `Zkvm.Statement.Prover].any (·.isPrefixOf m) && m != `Isa.Statement.Execute)
   unless reached.isEmpty do

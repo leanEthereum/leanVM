@@ -11,7 +11,8 @@ import all Zkvm.Extraction.Fast.AfterRoot
 import all Zkvm.Statement.CostMachine
 import all Pcs.Statement.Parameters
 import all Common.Statement.Verifier.Transcript
-import all Common.Statement.Multilinear
+import all Iop.Statement.Verifier.Program
+import all Iop.Statement.Multilinear
 import all Zkvm.Statement.Verifier.Layout
 import all Zkvm.Statement.Verifier.Bus
 import all Pcs.Statement.Whir

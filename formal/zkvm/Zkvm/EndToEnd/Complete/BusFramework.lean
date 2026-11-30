@@ -12,9 +12,9 @@ import Zkvm.EndToEnd.Complete.BusSide
 import Zkvm.EndToEnd.Front.LayoutInstance
 public import Zkvm.Piop.LeanIsa.Bus
 public import Zkvm.EndToEnd.Complete.Claims
-public import Common.Verifier.Tables
+public import Iop.Verifier.Tables
 public import Snark.Gadgets.LayoutArith
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Pcs.Whir.NovelBasis
 
 /-!

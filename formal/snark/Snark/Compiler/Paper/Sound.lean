@@ -1,14 +1,13 @@
 /-
   Snark.Compiler.Paper.Sound
 
-  The polynomial IOP compiler in WHIR's terms (`Compiler.PaperCompiledKnowledgeSound`), the
-  agreement of the two extractors on good runs (`Compiler.ExtractorsAgree`), and a sound scheme
-  as a scheme in WHIR's sense (`PolyCommitment.paperSound_of_sound`).
+  The polynomial IOP compiler in WHIR's terms (`Compiler.PaperCompiledKnowledgeSound`) and the
+  agreement of the two extractors on good runs (`Compiler.ExtractorsAgree`).
 -/
 
 module
 
-public import Snark.Compiler.Paper.Flip
+public import Iop.Interface.PaperSound
 public import Snark.Compiler.Sound
 public import Snark.Statement.Compiler.Paper
 
@@ -75,16 +74,6 @@ theorem readScalar_after_ret {y : E} {o : List Ev} (h : readScalar.after o = som
       obtain ⟨rfl, rfl⟩ := after_ret_eq (by simpa [readScalar, VerifierProgram.after] using h)
       rfl
     | _ => simp [readScalar, VerifierProgram.after] at h
-
-theorem sampleChallenge_after_ret {c : E} {o : List Ev}
-    (h : sampleChallenge.after o = some (.ret c)) : o = [Ev.sample c] := by
-  rcases o with _ | ⟨e, es⟩
-  · simp [sampleChallenge, VerifierProgram.after] at h
-  · cases e with
-    | sample x =>
-      obtain ⟨rfl, rfl⟩ := after_ret_eq (by simpa [sampleChallenge, VerifierProgram.after] using h)
-      rfl
-    | _ => simp [sampleChallenge, VerifierProgram.after] at h
 
 theorem readCommitment_after_ret {ht w : ℕ} {a : List Ev}
     (h : (readCommitment ht w).after a = some (.ret ())) : ∃ W, a = [Ev.commit ht w W] := by
@@ -642,30 +631,6 @@ theorem extractorsAgree_holds : ExtractorsAgree := by
   rw [hfw, Option.bind_some]
   exact (oodDecode_eq hd hadm hqc (not_not.1 hqh)
     fun q' hq' hh' ↦ huniq _ (hfw _ _ _ _) q' hq' q hqc hh' (not_not.1 hqh)).symm
-
-/-! ## A sound scheme in WHIR's sense -/
-
-/-- **A sound scheme is a scheme in WHIR's sense**, with any list decoder of its words, where the
-opening draws a challenge before it accepts and grinds at most `64` bits: the opening's knowledge
-contract, for every candidate bad, is round-by-round soundness for the proximity claim. -/
-theorem PolyCommitment.paperSound_of_sound {C : PolyCommitment} (hC : C.Sound) {dec : ListDecoder}
-    (hd : C.ListDecodes dec)
-    (hs : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (claims : List StackClaim) (l : List Ev),
-      (C.opening μ R claims).after l = some (.ret ()) → ∃ c, Ev.sample c ∈ l)
-    (hg : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (claims : List StackClaim) l b k,
-      (C.opening μ R claims).after l = some (.grind b k) → b ≤ 64) :
-    C.PaperSound dec where
-  commit_eq := hC.commit_eq
-  decodes := hd
-  card_cands_le := hC.card_cands_le
-  lead_mono := hC.lead_mono
-  opening_samples := hs
-  opening {μ R} hadm claims hcl hma h₀ hroot :=
-    rbrSound_of_spec (Classical.choice (hC.opening hadm claims hcl hma (fun _ ↦ True) h₀))
-      (fun hn ↦ ⟨hroot, fun W hW q hq _ ↦ by
-        by_contra hne
-        exact hn ⟨W, hW, q, hq, fun c hc ↦ by_contra fun h ↦ hne ⟨c, hc, h⟩⟩⟩)
-      (fun _ _ ⟨_, _, _, _, _, _, _, hb⟩ ↦ hb trivial) (hg hadm claims)
 
 end
 end LeanVM.Protocol.Compiler

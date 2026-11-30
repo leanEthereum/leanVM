@@ -9,8 +9,8 @@ module
 
 import Zkvm.Piop.Keccak.Linear
 public import Snark.Gadgets.SumcheckComplete
-import Common.ToMathlib.Finset
-public import Common.Verifier.EqKernel
+import Iop.ToMathlib.Finset
+public import Iop.Verifier.EqKernel
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme
 public import Zkvm.EndToEnd.Claims

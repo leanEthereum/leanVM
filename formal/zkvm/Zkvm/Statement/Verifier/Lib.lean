@@ -16,7 +16,7 @@ The leanVM verifier, in reading order:
 * `Common/Statement/Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
   `π : KeccakState → m KeccakState` in any monad `m`;
-* `Common/Statement/Multilinear.lean`, `Verifier/Layout.lean`, `Common/Statement/Sumcheck.lean`,
+* `Iop/Statement/Multilinear.lean`, `Verifier/Layout.lean`, `Iop/Statement/Sumcheck.lean`,
   `Verifier/Bus.lean`, `Pcs/Statement/Whir.lean`, `Verifier/Keccak.lean`,
   `Pcs/Statement/RingSwitch.lean`: the arithmetic, the layout, the sumchecks and the bus, the WHIR
   opening, Keccak by GKR, ring switching;

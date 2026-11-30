@@ -7,7 +7,7 @@
 
 module
 
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 
 /-!
 # The query cost of a verifier program

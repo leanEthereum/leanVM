@@ -7,8 +7,8 @@
 
 module
 
-import Common.RoundByRound.SpecRules.Basic
-public import Common.Statement.Verifier.RoundByRound
+import Iop.RoundByRound.SpecRules.Basic
+public import Iop.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Security
 public import Common.FieldBits
 import Common.Field

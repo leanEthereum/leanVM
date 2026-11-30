@@ -10,7 +10,7 @@
 module
 
 import Zkvm.EndToEnd.Front.LayoutStack
-public import Common.Bridges.ToCompPoly.AmbientStacking
+public import Iop.Bridges.ToCompPoly.AmbientStacking
 public import Zkvm.Statement.Verifier.Lib
 import Snark.Gadgets.LayoutArith
 public import ArkLib.OracleReduction.OracleInterface

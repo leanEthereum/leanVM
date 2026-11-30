@@ -11,7 +11,7 @@ module
 
 public import Zkvm.EndToEnd.Argument
 public import Snark.Compiler.FiatShamir.Transform
-public import Zkvm.PcsBridge.StackedWhirCut
+public import Pcs.Bridge.StackedWhirCut
 public import Zkvm.EndToEnd.LeanVMRpmAS
 public import Zkvm.Prover.Complete
 public import Zkvm.Extraction.Halting

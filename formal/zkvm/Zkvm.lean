@@ -11,7 +11,7 @@ public import Zkvm.Cost.End.ExtractorFacts
 public import Zkvm.Verifier.Defers
 public import Zkvm.Wire.OneEncoding
 public import Zkvm.Wire.Honest
-public import Zkvm.PcsBridge.StackedWhirPaper
+public import Pcs.Bridge.StackedWhirPaper
 
 public section
 
@@ -32,8 +32,8 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   its script making the specification's honest moves at the execution's witness.
 
 leanVM's verifier after its announced sizes is the compilation of its reduction with stacked WHIR
-(`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Zkvm/PcsBridge/StackedWhir.lean`; in
-WHIR's terms `Zkvm/PcsBridge/StackedWhirPaper.lean`), and its knowledge soundness and completeness
+(`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Pcs/Bridge/StackedWhir.lean`; in
+WHIR's terms `Pcs/Bridge/StackedWhirPaper.lean`), and its knowledge soundness and completeness
 are instances of the generic SNARK's (`snark/Snark.lean`, `Snark.theorems_hold`:
 `Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`).
 

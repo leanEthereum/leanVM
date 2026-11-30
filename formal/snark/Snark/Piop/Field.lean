@@ -9,8 +9,8 @@
 module
 
 public import Common.FieldBits
-public import Common.Statement.Stack
-public import Common.Bridges.ToArkLib.InnerProduct
+public import Iop.Statement.Stack
+public import Iop.Bridges.ToArkLib.InnerProduct
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType

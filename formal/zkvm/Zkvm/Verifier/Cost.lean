@@ -14,7 +14,7 @@ public import Snark.FiatShamir.Compile.Cost
 import Zkvm.Verifier
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.Verifier.KeccakPack
-import Common.ToMathlib.List
+import Iop.ToMathlib.List
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme
 

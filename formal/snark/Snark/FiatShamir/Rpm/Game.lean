@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 import Common.Prob
 public import Snark.FiatShamir.WithHash
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds

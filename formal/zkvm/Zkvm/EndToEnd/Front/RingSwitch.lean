@@ -10,7 +10,7 @@ module
 public import Pcs.RingVerifier
 public import Snark.Compiler.Ood
 public import Zkvm.EndToEnd.Claims
-import Common.RoundByRound.Prob
+import Iop.RoundByRound.Prob
 public import Pcs.Whir.NovelBasis
 
 /-!

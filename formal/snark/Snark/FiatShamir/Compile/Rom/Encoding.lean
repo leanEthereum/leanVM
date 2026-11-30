@@ -11,7 +11,7 @@ module
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-public import Common.RoundByRound.Prog
+public import Iop.RoundByRound.Prog
 import Snark.FiatShamir.KeccakHash
 public import Common.FieldBits
 import Snark.Piop.Field

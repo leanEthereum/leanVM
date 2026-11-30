@@ -18,7 +18,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme
 public import Zkvm.EndToEnd.Claims

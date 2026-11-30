@@ -9,14 +9,14 @@ module
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-import Common.RoundByRound.Prog
+import Iop.RoundByRound.Prog
 import Snark.FiatShamir.KeccakHash
 import Common.FieldBits
 public import Snark.Piop.Field
 public import Common.KeccakLanes
 public import Snark.Bridges.ToArkLib.Oracles
-public import Common.Bridges.ToCompPoly.Multilinear
-public import Common.Stack
+public import Iop.Bridges.ToCompPoly.Multilinear
+public import Iop.Stack
 public import CompPoly.Multivariate.Basic
 
 /-!

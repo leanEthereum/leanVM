@@ -2,7 +2,7 @@ module
 
 public import Common.Statement.Field
 public import Common.Statement.Keccak
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Program
 public import Snark.FiatShamir.RunWithHash
 
 /-!

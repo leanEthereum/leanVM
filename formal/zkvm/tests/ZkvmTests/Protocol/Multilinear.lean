@@ -4,7 +4,7 @@ public import Snark.Bridges.ToCompPoly.BitProductTable
 public import Common.FieldBits
 meta import CompPoly.Multilinear.Basic
 public import Snark.Piop.Field
-public import Common.Bridges.ToCompPoly.Multilinear
+public import Iop.Bridges.ToCompPoly.Multilinear
 public import Snark.Bridges.ToCompPoly.Fingerprint
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Tactic.NormNum
@@ -14,7 +14,7 @@ meta import Snark.Bridges.ToCompPoly.BitProductTable
 meta import Common.FieldBits
 meta import Snark.Piop.Field
 meta import Zkvm.Piop.FixedColumns
-meta import Common.Bridges.ToCompPoly.Multilinear
+meta import Iop.Bridges.ToCompPoly.Multilinear
 public import Pcs.Statement.Scheme
 
 -- tests/LeanVMTests/Protocol/BitProductTable.lean

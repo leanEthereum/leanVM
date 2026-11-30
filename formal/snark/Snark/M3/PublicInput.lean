@@ -10,7 +10,7 @@
 module
 
 public import Snark.M3.Slots
-import Common.Bridges.ToCompPoly.Multilinear
+import Iop.Bridges.ToCompPoly.Multilinear
 import Snark.Bridges.ToVCVio.UniformSample
 import Mathlib.Algebra.CharP.Two
 

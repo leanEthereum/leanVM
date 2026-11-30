@@ -9,7 +9,7 @@
 module
 
 public import Pcs.RingMap
-public import Common.Statement.Multilinear
+public import Iop.Statement.Multilinear
 public import Pcs.Statement.Parameters
 public import Pcs.Statement.RingSwitch
 

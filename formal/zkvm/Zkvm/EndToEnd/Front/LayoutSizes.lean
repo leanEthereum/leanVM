@@ -7,7 +7,7 @@
 
 module
 
-public import Common.RoundByRound.SpecRules.Basic
+public import Iop.RoundByRound.SpecRules.Basic
 public import Zkvm.EndToEnd.Front.LayoutInstance
 import Zkvm.Verifier.Phases
 public import Pcs.Whir.NovelBasis

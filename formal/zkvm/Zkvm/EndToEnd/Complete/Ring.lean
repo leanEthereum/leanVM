@@ -11,7 +11,7 @@ module
 import Zkvm.EndToEnd.Front.RingMultilinear
 public import Zkvm.EndToEnd.Front.RingFidelity
 import Pcs.RingVerifier
-public import Common.RoundByRound.Script
+public import Iop.RoundByRound.Script
 public import Zkvm.Piop.Keccak.Candidate
 public import Snark.FiatShamir.Compile.Prover
 public import Pcs.Whir.NovelBasis

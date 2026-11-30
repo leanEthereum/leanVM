@@ -7,10 +7,10 @@
 
 module
 
-public import Common.Verifier.Tables
+public import Iop.Verifier.Tables
 public import Zkvm.EndToEnd.Complete.TableMath
 public import Mathlib.Algebra.Polynomial.Roots
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 public import Zkvm.EndToEnd.Claims
 public import Zkvm.FiatShamir.RunWithHash
 

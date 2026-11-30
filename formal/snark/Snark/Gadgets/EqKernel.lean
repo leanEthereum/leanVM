@@ -8,10 +8,10 @@
 module
 
 public import Common.Field
-public import Common.Verifier.Tables
+public import Iop.Verifier.Tables
 import Snark.Bridges.ToCompPoly.Fingerprint
 public import Mathlib.Algebra.MvPolynomial.CommRing
-public import Common.Verifier.EqKernel
+public import Iop.Verifier.EqKernel
 
 /-!
 # The equality kernel

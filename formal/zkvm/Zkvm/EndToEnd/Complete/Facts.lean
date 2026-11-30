@@ -8,7 +8,7 @@
 module
 
 public import Zkvm.EndToEnd.Complete.Claims
-import Common.Verifier.Tables
+import Iop.Verifier.Tables
 public import Pcs.Whir.NovelBasis
 
 /-!

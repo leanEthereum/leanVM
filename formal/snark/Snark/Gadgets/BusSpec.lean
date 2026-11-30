@@ -9,9 +9,9 @@
 module
 
 public import Common.Statement.Grinding
-public import Common.Statement.Sumcheck
+public import Iop.Statement.Sumcheck
 public import Snark.Compiler.Ood
-public import Common.RoundByRound.SpecRules.Leaves
+public import Iop.RoundByRound.SpecRules.Leaves
 public import Snark.Gadgets.BusDoom
 public import Snark.Bridges.ToArkLib.SumcheckRound
 public import Snark.M3.Instance
@@ -22,7 +22,7 @@ public import Snark.M3.Instance
 The doom of the front phases is `HDoom cands R x h`: the history's first commitment is a word
 `W`, and no oracle of `cands W` puts the statement `x` in the relation `R` (`RelDoom`). It is
 stable under later events (`HDoom.append`), so prover moves that leave the statement unchanged
-keep it. This module specifies, in the calculus of `Common.Statement.Verifier.RoundByRound`:
+keep it. This module specifies, in the calculus of `Iop.Statement.Verifier.RoundByRound`:
 
 * `readNSpec`: reading `n` scalars keeps any property stable under reads;
 * `wireSumcheckSpec`: the verifier program's `sumcheck`

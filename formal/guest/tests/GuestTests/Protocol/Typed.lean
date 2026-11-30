@@ -19,7 +19,7 @@ import Zkvm.EndToEnd.LeanVMSound
 import Zkvm.EndToEnd.ErrorBounds
 import Zkvm.EndToEnd.LeanVMSoundAS
 import Zkvm.FiatShamir.WithHash
-import Common.Bridges.ToCompPoly.PowerBatching
+import Iop.Bridges.ToCompPoly.PowerBatching
 import Snark.M3.Seams
 import Snark.Bridges.ToCompPoly.ProductTree
 import Snark.Bridges.ToCompPoly.PartialSum

@@ -7,7 +7,7 @@
 
 module
 
-import Common.RoundByRound.Prog
+import Iop.RoundByRound.Prog
 public import Pcs.Statement.Whir
 public import Pcs.Statement.RingSwitch
 

@@ -8,14 +8,14 @@
 
 module
 
-import Common.RoundByRound.Prog
+import Iop.RoundByRound.Prog
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import Snark.Piop.Field
 
 /-!
 # Escape averages of front phases
 
-The calculus of verifier programs (`Common.Statement.Verifier.RoundByRound`) states the probability of an
+The calculus of verifier programs (`Iop.Statement.Verifier.RoundByRound`) states the probability of an
 event over one challenge as an average, `|E|⁻¹ · Σ_c [p c]` (`avgE`, `indE`). A front phase's
 security on ArkLib's typed framework states it as `Pr{let c ← $ᵗ E}[p c] ≤ ε` for one statement
 and one stack, at every verifier prefix (`IsLocallyBounded`). The front phases' doom

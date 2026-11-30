@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.Multilinear
+public import Iop.Statement.Multilinear
 
 /-!
 # Tables as arrays

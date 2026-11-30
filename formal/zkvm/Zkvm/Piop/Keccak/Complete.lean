@@ -205,7 +205,7 @@ prover `hKeccak` sends
 * the inputs' instance and slot rounds (`hSumcheck` on `Fl`, `Fs`) and the `64` slices.
 
 `follows_keccak`: it follows `verifyKeccak`, and the verifier's result is a list of true column
-claims and `64` true slice claims (`Follows`, `Common.RoundByRound.Script`).
+claims and `64` true slice claims (`Follows`, `Iop.RoundByRound.Script`).
 -/
 
 namespace LeanVM.Protocol.KeccakGkr

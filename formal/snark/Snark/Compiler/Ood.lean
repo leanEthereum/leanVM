@@ -8,12 +8,12 @@
 
 module
 
-import Common.Proximity.Ood
-import Common.RoundByRound.Prob
+import Iop.Proximity.Ood
+import Iop.RoundByRound.Prob
 import Common.Field
 public import Snark.Statement.Compiler.Iop
-public import Common.Bridges.ToCompPoly.Multilinear
-public import Common.RoundByRound.SpecRules.Frame
+public import Iop.Bridges.ToCompPoly.Multilinear
+public import Iop.RoundByRound.SpecRules.Frame
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
 /-!

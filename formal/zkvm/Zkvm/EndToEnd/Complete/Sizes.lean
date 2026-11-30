@@ -10,7 +10,7 @@ module
 
 public import Zkvm.EndToEnd.Front.LayoutSizes
 import Pcs.Whir.Complete.Opening
-public import Common.RoundByRound.Script
+public import Iop.RoundByRound.Script
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Snark.FiatShamir.Compile.Prover
 public import Zkvm.FiatShamir.RunWithHash

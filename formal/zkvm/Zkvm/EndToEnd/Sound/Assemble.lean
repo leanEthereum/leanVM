@@ -11,7 +11,8 @@ module
 public import Zkvm.Verifier.Claims
 public import Pcs.FiatShamir.Compile.SpecRules.CommitStack
 public import Snark.Compiler.Sound
-public import Zkvm.PcsBridge.StackedWhir
+public import Pcs.Bridge.StackedWhir
+public import Zkvm.PcsBridge.ReadOod
 public import Zkvm.EndToEnd.Sound.Moves
 import Zkvm.EndToEnd.Sound.Runs
 public import Zkvm.EndToEnd.Front.CommitDoom
@@ -36,7 +37,7 @@ in doom, every group of challenges at most `εmsg = 2^-125` after the grind befo
 After the announced sizes (dead: no doom; unless the announced value is the verifier's layout at
 admissible sizes `s` with an admissible WHIR shape, the rest is dead), `verify_execution` is the
 polynomial IOP compiler's verifier (`Compiler.compile`, `veBody_eq_compile`) for stacked WHIR as
-a polynomial commitment scheme (`Pcs.stackedWhir`, `Zkvm/PcsBridge/StackedWhir.lean`) and
+a polynomial commitment scheme (`Pcs.stackedWhir`, `Pcs/Bridge/StackedWhir.lean`) and
 leanVM's reduction (`leanVmReduction`): the front phases, the bus, the table sumcheck, the public
 input and the Keccak reduction (`frontProg`), then ring switching, returning the ring claim and the
 column claims on the stack. Its specification (`realSpec`) is the compiler's

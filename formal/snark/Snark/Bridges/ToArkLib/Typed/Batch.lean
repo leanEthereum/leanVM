@@ -9,7 +9,7 @@
 module
 
 public import Snark.Bridges.ToArkLib.Typed.SampleChallenge
-public import Common.Bridges.ToCompPoly.PowerBatching
+public import Iop.Bridges.ToCompPoly.PowerBatching
 
 /-!
 # Batching by powers

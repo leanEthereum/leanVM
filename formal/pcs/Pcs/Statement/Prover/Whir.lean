@@ -2,7 +2,7 @@ module
 
 public import Pcs.Statement.Prover.Ntt
 public import Pcs.Statement.Prover.Mle
-public import Common.Statement.Prover.Script
+public import Iop.Statement.Prover.Script
 public import Pcs.Statement.Whir
 public import Pcs.Statement.RingSwitch
 

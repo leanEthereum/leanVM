@@ -8,7 +8,7 @@
 
 module
 
-public import Common.RoundByRound.SpecRules.Leaves
+public import Iop.RoundByRound.SpecRules.Leaves
 public import Pcs.Whir.NovelBasis
 public import Snark.Piop.Field
 public import Zkvm.EndToEnd.Front.LayoutInstance

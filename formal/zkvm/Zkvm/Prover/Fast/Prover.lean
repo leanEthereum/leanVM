@@ -18,7 +18,7 @@ equal by induction and marked `@[csimp]`; the last round fails if a recursive de
 
 open LeanVM.Parameters LeanVM.Prover.Fast
 
-fast_copy_modules Pcs.Statement.Prover Common.Statement.Prover Snark.Statement.Prover
+fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
   Zkvm.Statement.Prover
 
 namespace LeanVM.Prover
@@ -128,7 +128,7 @@ end KeccakGkr
 
 end LeanVM.Prover
 
-fast_copy_modules Pcs.Statement.Prover Common.Statement.Prover Snark.Statement.Prover
+fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
   Zkvm.Statement.Prover
 
 namespace LeanVM.Prover
@@ -166,7 +166,7 @@ def gkrLayersA.fast (A₀ A₁ A₂ : List (Array E)) : ℕ → GkrState → Scr
 
 end LeanVM.Prover
 
-fast_copy_modules Pcs.Statement.Prover Common.Statement.Prover Snark.Statement.Prover
+fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
   Zkvm.Statement.Prover
 
 namespace LeanVM.Prover
@@ -195,7 +195,7 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules Pcs.Statement.Prover Common.Statement.Prover Snark.Statement.Prover
+fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
   Zkvm.Statement.Prover
 
 namespace LeanVM.Prover
@@ -260,7 +260,7 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules_complete Pcs.Statement.Prover Common.Statement.Prover Snark.Statement.Prover
+fast_copy_modules_complete Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
   Zkvm.Statement.Prover
 
 /-- The prover's entry point has its copy, so `leanvm-prove` runs on machine words: fails here if

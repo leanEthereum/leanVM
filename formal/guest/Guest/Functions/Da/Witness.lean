@@ -12,7 +12,7 @@ module
 public import Guest.Functions.Da.VerifyMath
 public import Guest.Functions.Da.PaddingComplete
 public import Snark.FiatShamir.KeccakHash
-import Common.ToMathlib.Finset
+import Iop.ToMathlib.Finset
 
 /-!
 # A witness, cell by cell

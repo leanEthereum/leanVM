@@ -6,7 +6,7 @@
 
 module
 
-public import Common.Statement.Multilinear
+public import Iop.Statement.Multilinear
 public import Pcs.Statement.Prover.Mle
 public import Pcs.Statement.Prover.Ntt
 public import Pcs.Statement.Prover.Whir

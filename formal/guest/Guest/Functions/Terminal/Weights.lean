@@ -10,7 +10,7 @@ module
 public import Zkvm.Verifier.Claims
 public import Guest.Functions.Terminal.EqMath
 public import Guest.Functions.Terminal.Sum
-import Common.ToMathlib.List
+import Iop.ToMathlib.List
 
 /-!
 # The claims' weights, factored

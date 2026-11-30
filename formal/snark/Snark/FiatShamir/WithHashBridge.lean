@@ -9,8 +9,8 @@ module
 
 public import Common.Statement.Field
 public import Common.Statement.Keccak
-public import Common.Statement.Verifier.Script
-public import Common.Statement.Verifier.Transcript
+public import Iop.Statement.Verifier.Script
+public import Iop.Statement.Verifier.Program
 public import Snark.Statement.Prover.Run
 public import Snark.FiatShamir.WithHash
 
