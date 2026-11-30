@@ -7,7 +7,7 @@ public import LeanVM.Guest.Binding
 public import LeanVM.Guest.EndExecFinal
 public import LeanVM.Guest.Batch.Transcript
 public import XmssSecurity.Rpm
-public import Sphincs.Security
+public import LeanVM.SphincsRpm
 public import LeanDa.End
 public import Statement.Theorems
 
@@ -35,7 +35,7 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
   batchingSound := LeanVM.Guest.Batch.batch_sound_holds
   leanXmssStronglyUnforgeable := XmssSecurity.leanXmss_rpm_security
-  leanSphincsStronglyUnforgeable := Sphincs.leanSphincsStronglyUnforgeable
+  leanSphincsStronglyUnforgeable := LeanVM.leanSphincs_rpm_security
   leanDaComplete := LeanDa.leanDa_complete
   leanDaPositionBinding := LeanDa.leanDa_positionBinding_rpm
   leanDaMembershipSound := LeanDa.leanDa_membershipSound_rpm

@@ -38,11 +38,11 @@ open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 
 /-- **`verify_sig_lean_sphincs` placed with its pops**: on `Lift.verify_sig_lean_sphincs_relIn`'s hypotheses, at every frame pointer, in `nV` words, by a tree popping `Sig.spSegPops`. -/
 def VerifySigP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (nV : ℕ) : Prop :=
-  ∀ (rd : Reader) (R : ℕ → Prop) (p bb : E) (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature),
+  ∀ (rd : Reader) (R : ℕ → Prop) (p bb : E) (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature),
     Sig.MemOK rd 256 → Sig.ByteBits rd bb →
-    Sig.ClaimAt rd p (Sig.cellOf128 pk.publicSeed) (Sig.cellOf128 pk.root) (Sig.cellOf128 (m.extractLsb' 0 128))
+    Sig.ClaimAt rd p (Sig.dc pk.pkSeed) (Sig.dc pk.root) (Sig.cellOf128 (m.extractLsb' 0 128))
       (Sig.cellOf128 (m.extractLsb' 128 128)) →
-    Sphincs.verifyWithKeccak pk m sig = true →
+    LeanSphincs.verifyWithKeccak pk m sig = true →
     (∀ k < 4, ∃ i, p.limb 0 * addressOfIndex k = addressOfIndex i ∧ R i) →
     (∀ v < 256, ∃ i, bb.limb 0 * addressOfIndex v = addressOfIndex i ∧ R i) →
     ∀ fp, RelAtInP coreProgram fs cert rd R (fun _ => False) fp nV fn_idx% «verify_sig_lean_sphincs» [p, bb] []
@@ -50,11 +50,11 @@ def VerifySigP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (nV : ℕ) : Prop
 
 /-- **`VerifySigP` by a tree whose every node satisfies `Q rd`.** -/
 def VerifySigPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (nV : ℕ) (Q : Reader → FnId → Val → Prop) : Prop :=
-  ∀ (rd : Reader) (R : ℕ → Prop) (p bb : E) (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature),
+  ∀ (rd : Reader) (R : ℕ → Prop) (p bb : E) (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature),
     Sig.MemOK rd 256 → Sig.ByteBits rd bb →
-    Sig.ClaimAt rd p (Sig.cellOf128 pk.publicSeed) (Sig.cellOf128 pk.root) (Sig.cellOf128 (m.extractLsb' 0 128))
+    Sig.ClaimAt rd p (Sig.dc pk.pkSeed) (Sig.dc pk.root) (Sig.cellOf128 (m.extractLsb' 0 128))
       (Sig.cellOf128 (m.extractLsb' 128 128)) →
-    Sphincs.verifyWithKeccak pk m sig = true →
+    LeanSphincs.verifyWithKeccak pk m sig = true →
     (∀ k < 4, ∃ i, p.limb 0 * addressOfIndex k = addressOfIndex i ∧ R i) →
     (∀ v < 256, ∃ i, bb.limb 0 * addressOfIndex v = addressOfIndex i ∧ R i) →
     ∀ fp, RelAtInPE coreProgram fs cert rd (Q rd) R (fun _ => False) fp nV fn_idx% «verify_sig_lean_sphincs» [p, bb] []

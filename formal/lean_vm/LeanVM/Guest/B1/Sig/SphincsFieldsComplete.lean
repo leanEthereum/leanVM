@@ -19,8 +19,8 @@ import LeanVM.Guest.StmtsAppend
 
 * `sFieldsCheck_complete`: from `H_msg`'s cells, the block after the calls completes
   with `DigestAt σ' T`, `T` the digest's number;
-* `sDigestBlock_complete`: the whole block on a claim, `T` the statement's `H_msg` of the claim and
-  the randomizer.
+* `sDigestBlock_complete`: the whole block on a claim, `T` the number `hmsgT` of `H_msg`'s two calls
+  on the claim and the randomizer (EthLib's `hMsg`, by `hmsgDigest_cells`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -286,20 +286,26 @@ theorem sDigests_nb : NumBelow 28 (Stmt.valsList sDigests) := numBelow_of_all (b
 /-- The byte pointers of the message block: the second call's six unused bytes. -/
 def DigestPtrs (σ : Val) (bb : E) : Prop := ∀ k ≤ 5, BytePtr bb (σ (.n (fbPtr 1312 k)))
 
+/-- The digest's number of `H_msg` on the cells of a randomizer, a key and a message: the number
+`hmsgNat` of its two calls. -/
+def hmsgT (R seed root : E) (M : Nat) : Nat :=
+  hmsgNat (digestHalves (keccak256 (hmsgBytes R seed root M 0)))
+    (digestHalves (keccak256 (hmsgBytes R seed root M 1)))
+
 /-- **The message digest's block completes** on a claim: the keys and message loaded, the
-randomizer `R` hinted, and the block's fields those of the statement's `H_msg` of the claim and
-`R`. -/
-theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey)
-    (msg : HashSig.Message) (R : HashSig.Randomizer)
-    (hcl : ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (cellOf128 (msg.extractLsb' 0 128))
+randomizer `R` hinted, and the block's fields those of the digest's number `hmsgT` of the claim
+and `R`. -/
+theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd bb)
+    (pk : EthLib.Cryptography.Sphincs.PublicKey) (msg : HashSig.Message)
+    (R : EthLib.Cryptography.Sphincs.Randomizer)
+    (hcl : ClaimAt rd p (dc pk.pkSeed) (dc pk.root) (cellOf128 (msg.extractLsb' 0 128))
       (cellOf128 (msg.extractLsb' 128 128)))
     (σ : Val) (h0 : σ (.n (val% «verify_sig_lean_sphincs» "signer")) = p) (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb) :
-    Completes C rd (val% «verify_sig_lean_sphincs» "pp") (val% «verify_sig_lean_sphincs» "a0_b~0") sDigestBlock σ (fun σ' => σ' sPP = cellOf128 pk.publicSeed ∧
-      σ' sRoot = cellOf128 pk.root ∧ σ' sRand = cellOf128 R ∧ PadOK σ' sPad ∧
-      DigestAt σ' (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R
-        msg)).toNat ∧ DigestPtrs σ' bb ∧
+    Completes C rd (val% «verify_sig_lean_sphincs» "pp") (val% «verify_sig_lean_sphincs» "a0_b~0") sDigestBlock σ (fun σ' => σ' sPP = dc pk.pkSeed ∧
+      σ' sRoot = dc pk.root ∧ σ' sRand = dc R ∧ PadOK σ' sPad ∧
+      DigestAt σ' (hmsgT (dc R) (dc pk.pkSeed) (dc pk.root) msg.toNat) ∧ DigestPtrs σ' bb ∧
       (∀ j < 6, σ' (.n ((val% «verify_sig_lean_sphincs» "unused_bytes[0]") + j)) = ofK (addressOfIndex (unusedOf (digestHalves (keccak256
-        (hmsgBytes (cellOf128 R) (cellOf128 pk.publicSeed) (cellOf128 pk.root) msg.toNat 1))).1 / 256 ^ j % 256))) ∧
+        (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) msg.toNat 1))).1 / 256 ^ j % 256))) ∧
       SBits σ') := by
   set M := msg.toNat with hMdef
   have hM : M < 2 ^ 256 := msg.isLt
@@ -312,10 +318,10 @@ theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd 
   refine Completes.append (m := (val% «verify_sig_lean_sphincs» "rho")) (by norm_num) (by norm_num) sMsg_nb
     (sMsg_complete hcl σ h0) (fun σ1 he1 ⟨pP, pR, m0, m1⟩ => ?_)
   refine Completes.append (m := (val% «verify_sig_lean_sphincs» "bits0[0]")) (by norm_num) (by norm_num) sDigests_nb
-    (sDigests_complete (C := C) (rd := rd) (Rho := cellOf128 R) σ1)
+    (sDigests_complete (C := C) (rd := rd) (Rho := dc R) σ1)
     (fun σ2 he2 ⟨rR, hpad, d0, d1⟩ => ?_)
   have t21 : ∀ k < (val% «verify_sig_lean_sphincs» "rho"), σ2 (.n k) = σ1 (.n k) := fun k hk => he2.apply (Or.inl hk)
-  have hcells : ∀ i, hmsgCells σ2 i = [cellOf128 R, cellOf128 pk.publicSeed, cellOf128 pk.root,
+  have hcells : ∀ i, hmsgCells σ2 i = [dc R, dc pk.pkSeed, dc pk.root,
       eOfNat128 (M % 2 ^ 128), eOfNat128 (M / 2 ^ 128), word (i * 2 ^ 24) 0] := by
     intro i
     simp only [hmsgCells]
@@ -330,21 +336,16 @@ theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd 
   rw [hcells, hcellLen, hmsg_take (by norm_num), hmn] at d0
   rw [hcells, hcellLen, hmsg_take (by norm_num), hmn] at d1
   have hT : digestNatOf (σ2 sHm0) (σ2 sHm0b) (σ2 sHm1) =
-      (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R msg)).toNat := by
-    have hpk : (⟨cellVal (cellOf128 pk.publicSeed), cellVal (cellOf128 pk.root)⟩ : Sphincs.PublicKey) = pk := by
-      have e1 : cellVal (cellOf128 pk.publicSeed) = pk.publicSeed := cellVal_cellOf128 _
-      have e2 : cellVal (cellOf128 pk.root) = pk.root := cellVal_cellOf128 _
-      rw [e1, e2]
-    have hR : R = cellVal (cellOf128 R) := (cellVal_cellOf128 R).symm
-    rw [← hpk, hR, hmsgDigest_cells, ← hMdef, ← d0, d1, digestOf_toNat (hmsgNat_lt _ _)]
+      hmsgT (dc R) (dc pk.pkSeed) (dc pk.root) M := by
+    rw [hmsgT, ← d0, d1]
     rfl
   have h12 : σ2 (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb := by
     rw [he2.apply (Or.inl (by norm_num)), he1.apply (Or.inl (by norm_num))]; exact h1
   refine ((sFieldsCheck_complete hm hbb σ2 h12).keep
-    (Q := fun σ' => σ' sPP = cellOf128 pk.publicSeed ∧ σ' sRoot = cellOf128 pk.root ∧
-      σ' sRand = cellOf128 R ∧ PadOK σ' sPad)
-    (Q' := fun σ' => σ' sPP = cellOf128 pk.publicSeed ∧ σ' sRoot = cellOf128 pk.root ∧
-      σ' sRand = cellOf128 R ∧ PadOK σ' sPad)
+    (Q := fun σ' => σ' sPP = dc pk.pkSeed ∧ σ' sRoot = dc pk.root ∧
+      σ' sRand = dc R ∧ PadOK σ' sPad)
+    (Q' := fun σ' => σ' sPP = dc pk.pkSeed ∧ σ' sRoot = dc pk.root ∧
+      σ' sRand = dc R ∧ PadOK σ' sPad)
     ⟨by rw [show sPP = .n (val% «verify_sig_lean_sphincs» "pp") from rfl, t21 2 (by norm_num)]; exact pP,
       by rw [show sRoot = .n (val% «verify_sig_lean_sphincs» "pk_root") from rfl, t21 3 (by norm_num)]; exact pR, rR, hpad⟩
     (fun σ' he ⟨q1, q2, q3, q4⟩ => ⟨by rw [show sPP = .n (val% «verify_sig_lean_sphincs» "pp") from rfl, he.apply (Or.inl (by norm_num))]; exact q1,

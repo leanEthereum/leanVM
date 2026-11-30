@@ -6,7 +6,6 @@ public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Sig.Interface
 public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Ram.Lang.Rewrite
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 public import LeanVM.Guest.Data.NameStrings
@@ -25,11 +24,11 @@ layer, whose frame holds the layer's chain starts at cells its digit words selec
 * `forsOpeningA T σ c`: FORS tree `c`'s opening, its secret at `spForsBase c`, at each height
   `z` the hinted child the bit does not name (`sibN`), the pair's and the bit's cells off the
   tables `T.forsKid`, `T.forsBit` (row `c`, entry `z`);
-* `layerA T σ w l layer`: layer `l`'s counter (the cell `sp_from_bytes` folds), its chain
+* `layerA T σ w L`: layer `L`'s counter (the cell `sp_from_bytes` folds), its chain
   starts off `sp_wots`' frame `w` (`cwCellA` over `sp_wots`' tables), its path (the pairs' and
-  bits' cells off `T.pathKid`, `T.pathBit`, row `l`);
-* `sphincsSigOfA T σ w0 w1 w2`, its layers by `depFin3` (the compiler's dependent function of
-  `Fin 3`); `spWotsArgs σ l`, `spWotsRets σ l`: the words of layer `l`'s call of `sp_wots`
+  bits' cells off `T.pathKid`, `T.pathBit`, row `L.toNat`);
+* `sphincsSigOfA T σ w0 w1 w2`, EthLib's signature, each cell as its 16 bytes (`sd`);
+  `spWotsArgs σ l`, `spWotsRets σ l`: the words of layer `l`'s call of `sp_wots`
   (`PK.seed`, the key's two address cells, the encoding's first cell; the leaf), by which the
   frame map finds its frame;
 * **`sphincsSigOfN_eq`**: off the frame map re-keyed by index, the reader is B1's witness
@@ -43,6 +42,8 @@ layer, whose frame holds the layer's chain starts at cells its digit words selec
 namespace LeanVM.Guest.Fast
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Sig
+open EthLib.Cryptography.Sphincs (Layer LayerSignature TreeOpening Signature)
+open EthLib.Cryptography.Sphincs.Constants (FORS_TREES FORS_HEIGHT LOWER_HEIGHT TOP_HEIGHT)
 
 @[expose] public section
 
@@ -141,9 +142,9 @@ def spForsBase (c : ℕ) : ℕ :=
   else 3896 + 161 * (c - 16)
 
 /-- **FORS tree `c`'s opening**, off `verify_sig_lean_sphincs`' valuation. -/
-def forsOpeningA (T : SpTabs) (σ : Val) (c : ℕ) : Sphincs.ForsTreeOpening :=
-  ⟨cellVal (σ (.n (spForsBase c))),
-    fun z ↦ cellVal (sibN σ (offAtA T.forsBit c z.val) (offAtA T.forsKid c z.val))⟩
+def forsOpeningA (T : SpTabs) (σ : Val) (c : ℕ) : TreeOpening :=
+  ⟨sd (σ (.n (spForsBase c))),
+    Vector.ofFn fun z ↦ sd (sibN σ (offAtA T.forsBit c z.val) (offAtA T.forsKid c z.val))⟩
 
 /-- Layer `l`'s base (`sLayerBase`): its counter at `+ 36`, its encoding at `+ 46`, its leaf at
 `+ 47`, the top layer's (`l / 2 = 1`) one and two further (its `A0` set before its encoding and
@@ -157,13 +158,12 @@ def spLeaf (l : ℕ) : ℕ := spLayerBase l + 47 + l / 2 + l / 2
 def spA0 (l : ℕ) : ℕ := if l = 0 then 1379 else if l = 1 then 5404 else 5609
 def spA1 (l : ℕ) : ℕ := if l = 0 then 1381 else if l = 1 then 5406 else 5560
 
-/-- **Layer `l`'s signature**: its counter's cell, its `sp_wots` frame `w`, its path's pairs and
-bits (row `l` of the tables). -/
-def layerA (T : SpTabs) (σ w : Val) (l : ℕ) (layer : Sphincs.Layer) :
-    Sphincs.LayerSignature layer :=
-  ⟨BitVec.ofNat 32 (beWordAt 0 (cellNat (σ (.n (spCtr l))))),
-    fun i ↦ cellVal (w (.n (cwCellA T.lanes 21 T.sel T.first T.rest T.last w i.val))),
-    fun j ↦ cellVal (sibN σ (offAtA T.pathBit l j.val) (offAtA T.pathKid l j.val))⟩
+/-- **Layer `L`'s signature**: its counter's cell, its `sp_wots` frame `w`, its path's pairs and
+bits (row `L.toNat` of the tables). -/
+def layerA (T : SpTabs) (σ w : Val) (L : Layer) : LayerSignature L :=
+  ⟨UInt32.ofNat (beWordAt 0 (cellNat (σ (.n (spCtr L.toNat))))),
+    Vector.ofFn fun i ↦ sd (w (.n (cwCellA T.lanes 21 T.sel T.first T.rest T.last w i.val))),
+    Vector.ofFn fun j ↦ sd (sibN σ (offAtA T.pathBit L.toNat j.val) (offAtA T.pathKid L.toNat j.val))⟩
 
 /-- Layer `l`'s call of `sp_wots`: its arguments (`PK.seed`, the key's two address cells, the
 encoding's first cell) and its return (the leaf). -/
@@ -171,25 +171,14 @@ def spWotsArgs (σ : Val) (l : ℕ) : List E :=
   [σ (.n (val% «verify_sig_lean_sphincs» "pp")), σ (.n (spA0 l)), σ (.n (spA1 l)), σ (.n (spEnc l))]
 def spWotsRets (σ : Val) (l : ℕ) : List E := [σ (.n (spLeaf l))]
 
-/-- **The layers as the reader builds them** (`LeanVM.Ram.Lang.depFin3`, a dependent function of
-`Fin 3`), encoded as the statement encodes a signature's layers: the array of their values
-(`depFinEncoding`). Stated here, at `Fin 3`: `depFin3`'s domain is `Fin 3`, which instance search
-does not unify with `Sphincs.Layer = Fin layerCount` (`layerCount` is not reducible), so neither
-`depFinEncoding` nor the statement's encoding of a layer's signature is found for it; and
-`Ram/Lang/Rewrite.lean`, where `depFin3` is, does not see the statement's schemes. -/
-instance layersEncodingFin3 :
-    LeanVM.Ram.Lang.MachineEncoding ((i : Fin 3) → Sphincs.LayerSignature i) :=
-  @LeanVM.Ram.Lang.depFinEncoding 3 (fun i ↦ Sphincs.LayerSignature i)
-    fun i ↦ LeanVM.Ram.Lang.instMachineEncodingLayerSignature_1 i
-
 /-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, off its valuation `σ` and its
 three `sp_wots` frames. -/
-def sphincsSigOfA (T : SpTabs) (σ w0 w1 w2 : Val) : Sphincs.Signature :=
-  ⟨cellVal (σ (.n (val% «verify_sig_lean_sphincs» "rho"))), fun c ↦ forsOpeningA T σ c.val,
-    LeanVM.Ram.Lang.depFin3 (layerA T σ w0 0 0) (layerA T σ w1 1 1) (layerA T σ w2 2 2)⟩
+def sphincsSigOfA (T : SpTabs) (σ w0 w1 w2 : Val) : Signature :=
+  ⟨sd (σ (.n (val% «verify_sig_lean_sphincs» "rho"))), Vector.ofFn fun c ↦ forsOpeningA T σ c.val,
+    layerA T σ w0 .bottom, layerA T σ w1 .middle, layerA T σ w2 .top⟩
 
 /-- **The signature off the frame map keyed by index**: `sp_wots` is function `fn_idx% sp_wots`. -/
-def sphincsSigOfN (σ : Val) (Vn : NFrames) : Sphincs.Signature :=
+def sphincsSigOfN (σ : Val) (Vn : NFrames) : Signature :=
   sphincsSigOfA spTabs σ (Vn (fn_idx% sp_wots) (spWotsArgs σ 0) (spWotsRets σ 0))
     (Vn (fn_idx% sp_wots) (spWotsArgs σ 1) (spWotsRets σ 1)) (Vn (fn_idx% sp_wots) (spWotsArgs σ 2) (spWotsRets σ 2))
 
@@ -211,75 +200,65 @@ theorem sLayerPositions : ∀ l < 3, sA0Of l = .n (spA0 l) ∧ sA1Of l = .n (spA
     sEncOf l = .n (spEnc l) ∧ sLeafOf l = .n (spLeaf l) ∧ sCtrOf l = .n (spCtr l) := by
   decide +kernel
 
-theorem forsTreeOpening_ext {a b : Sphincs.ForsTreeOpening} (h1 : a.secret = b.secret)
-    (h2 : a.path = b.path) : a = b := by
-  cases a; cases b; cases h1; cases h2; rfl
-
 theorem forsOpeningA_eq (σ : Val) {c : ℕ} (hc : c < 24) :
     forsOpeningA spTabs σ c = sForsOpeningOf σ c := by
   obtain ⟨hb, hz⟩ := sForsPositions c hc
   have e1 : spTabs.forsBit = tabA spForsBits := rfl
   have e2 : spTabs.forsKid = tabA spForsKids := rfl
-  apply forsTreeOpening_ext
-  · show cellVal (σ (.n (spForsBase c))) = cellVal (σ (.n (sForsBase c)))
-    rw [hb]
-  funext z
-  show cellVal (sibN σ (offAtA spTabs.forsBit c z.val) (offAtA spTabs.forsKid c z.val)) =
-    cellVal (siblingOf σ (sForsBit (10 * c + z.val)) (sForsKid c z.val))
-  rw [e1, e2]
-  obtain ⟨hk, hbit⟩ := hz z.val (by have := z.isLt; simpa [Sphincs.forsTreeHeight] using this)
-  rw [offAtA_tabA, offAtA_tabA, hk, hbit]
+  simp only [forsOpeningA, sForsOpeningOf, hb, TreeOpening.mk.injEq, true_and]
+  refine Vector.ext fun z hz' ↦ ?_
+  simp only [Vector.getElem_ofFn, e1, e2, offAtA_tabA]
+  obtain ⟨hk, hbit⟩ := hz z (by simpa [FORS_HEIGHT] using hz')
+  rw [hk, hbit]
   rfl
 
 /-- `sp_wots`' tables off arrays read the chain starts `sChainValuesOf` reads. -/
-theorem layerChains_eq (w : Val) (i : Sphincs.ChainIndex) :
-    cellVal (w (.n (cwCellA spTabs.lanes 21 spTabs.sel spTabs.first spTabs.rest spTabs.last w
-      i.val))) = sChainValuesOf w i := by
-  show _ = cellVal (w (spRen (spStartAt (spK w) i.val)))
-  rw [spStartAt_eq_cwCell w i.isLt]
-  exact congrArg (fun k ↦ cellVal (w (.n k))) (cwCellA_eq 21 spSel spFirst spRest spLast w i.val)
+theorem layerChains_eq (w : Val) (i : ℕ) (hi : i < EthLib.Cryptography.Sphincs.Constants.V) :
+    sd (w (.n (cwCellA spTabs.lanes 21 spTabs.sel spTabs.first spTabs.rest spTabs.last w i))) =
+      (sChainValuesOf w)[i] := by
+  simp only [sChainValuesOf, Vector.getElem_ofFn]
+  change _ = sd (w (spRen (spStartAt (spK w) i)))
+  rw [spStartAt_eq_cwCell w (by simpa [EthLib.Cryptography.Sphincs.Constants.V] using hi)]
+  exact congrArg (fun k ↦ sd (w (.n k))) (cwCellA_eq 21 spSel spFirst spRest spLast w i)
 
-theorem layerSignature_ext {l : Sphincs.Layer} {a b : Sphincs.LayerSignature l}
-    (h1 : a.counter = b.counter) (h2 : a.chainValues = b.chainValues)
-    (h3 : a.authenticationPath = b.authenticationPath) : a = b := by
-  cases a; cases b; cases h1; cases h2; cases h3; rfl
-
-theorem signature_ext {a b : Sphincs.Signature} (h1 : a.randomizer = b.randomizer)
-    (h2 : a.forsOpening = b.forsOpening) (h3 : a.layers = b.layers) : a = b := by
-  cases a; cases b; cases h1; cases h2; cases h3; rfl
-
-theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
-    layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ l.val) (spWotsRets σ l.val)) l.val l =
-      sLayerOf σ V l := by
-  obtain ⟨ha, hb, he, hf, hc⟩ := sLayerPositions l.val l.isLt
-  apply layerSignature_ext
-  · simp only [layerA, sLayerOf, hc]
-    rfl
-  · funext i
-    simp only [layerA, sLayerOf, spWotsArgs, spWotsRets, layerChains_eq, ha, hb, he, hf, sPP]
-  · funext j
-    have hj := j.isLt
-    unfold Sphincs.layerHeight at hj
-    obtain ⟨hk, hbit⟩ := sPathPositions l.val l.isLt j.val (by split at hj <;> omega)
-      (by split at hj <;> omega)
-    have e1 : spTabs.pathBit = tabA spPathBits := rfl
-    have e2 : spTabs.pathKid = tabA spPathKids := rfl
-    simp only [layerA, sLayerOf, e1, e2, offAtA_tabA, hk, hbit, siblingOf, sibN]
-    rfl
+theorem layerA_eq (σ : Val) (V : FrameMap) (L : Layer) :
+    layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ L.toNat) (spWotsRets σ L.toNat)) L =
+      sLayerOf σ V L := by
+  have hl : L.toNat < 3 := by cases L <;> decide
+  obtain ⟨ha, hb, he, hf, hc⟩ := sLayerPositions L.toNat hl
+  have e1 : spTabs.pathBit = tabA spPathBits := rfl
+  have e2 : spTabs.pathKid = tabA spPathKids := rfl
+  simp only [layerA, sLayerOf, LayerSignature.mk.injEq]
+  refine ⟨by rw [hc], ?_, ?_⟩
+  · refine Vector.ext fun i hi ↦ ?_
+    simp only [Vector.getElem_ofFn, spWotsArgs, spWotsRets, layerChains_eq _ i hi, ha, hb, he,
+      hf, sPP]
+  · refine Vector.ext fun j hj ↦ ?_
+    have hj' : L.toNat = 2 ∨ j < 8 := by
+      cases L <;> simp_all [Layer.height, Layer.toNat, LOWER_HEIGHT, TOP_HEIGHT]
+    have hj10 : j < 10 := by
+      cases L <;> simp_all [Layer.height, Layer.toNat, LOWER_HEIGHT, TOP_HEIGHT] <;> omega
+    obtain ⟨hk, hbit⟩ := sPathPositions L.toNat hl j hj10 hj'
+    simp only [Vector.getElem_ofFn, e1, e2, offAtA_tabA, hk, hbit, siblingOf, sibN]
 
 /-- **The readers are equal**: off the frame map read through `canonIndex`, the reader is the witness
 `sphincsSigOf` (`B1/Sig/SphincsSig.lean`). -/
 theorem sphincsSigOfN_eq (σ : Val) (V : FrameMap) :
     sphincsSigOfN σ (fun k ↦ V (canonIndex k)) = sphincsSigOf σ V := by
-  apply signature_ext
-  · rfl
-  · exact funext fun c ↦ forsOpeningA_eq σ c.isLt
-  · funext l
-    simp only [sphincsSigOfN, sphincsSigOfA, sphincsSigOf, canon_sp_wots]
-    match l with
-    | ⟨0, _⟩ => exact layerA_eq σ V 0
-    | ⟨1, _⟩ => exact layerA_eq σ V 1
-    | ⟨2, _⟩ => exact layerA_eq σ V 2
+  simp only [sphincsSigOfN, sphincsSigOfA, sphincsSigOf, canon_sp_wots]
+  have hb : layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ 0) (spWotsRets σ 0)) .bottom =
+      sLayerOf σ V .bottom := layerA_eq σ V .bottom
+  have hm : layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ 1) (spWotsRets σ 1)) .middle =
+      sLayerOf σ V .middle := layerA_eq σ V .middle
+  have ht : layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ 2) (spWotsRets σ 2)) .top =
+      sLayerOf σ V .top := layerA_eq σ V .top
+  have hf : (Vector.ofFn fun c : Fin FORS_TREES ↦ forsOpeningA spTabs σ c.val) =
+      Vector.ofFn fun c ↦ sForsOpeningOf σ c.val :=
+    Vector.ext fun c hc ↦ by
+      simp only [Vector.getElem_ofFn]
+      exact forsOpeningA_eq σ (by simpa [FORS_TREES] using hc)
+  rw [hb, hm, ht, hf]
+  rfl
 
 end
 end LeanVM.Guest.Fast

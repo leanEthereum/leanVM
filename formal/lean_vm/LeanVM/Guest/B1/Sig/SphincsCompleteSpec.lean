@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.Pack.sp_wots.Core
 public import LeanVM.Guest.B1.Sig.SphincsAdrs
+public import EthLib.Cryptography.Proofs.Sphincs.Verify
 public import LeanVM.Guest.Memory.Regions
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«sp_wots»
@@ -27,9 +28,9 @@ layer. So `verify_sig_lean_sphincs`'s body holds only under a call relation that
 calls, and its completeness is stated under any call relation holding of every honest call of
 `sp_wots` (`SpWotsCalls`).
 
-* `wotsLeafOf publicSeed layer tree leaf digest values`: the leaf the chain values `values` recover
-  at the digits of `digest` (`Sphincs.Verification.otsLeaf` past its encoding);
-* `sp_wots_complete_Spec`: for a digest of digit sum `T` (`TargetSum.Valid`), on a memory of at
+* `wotsLeafOf pkSeed key digest values`: the leaf the chain values `values` recover at the digits
+  of `digest` (EthLib's `otsLeaf` past its encoding: `otsLeafHash` of the `chainEnd`s);
+* `sp_wots_complete_Spec`: for a digest of digit sum `T` (`CodewordDigest`), on a memory of at
   least `64` words, the body holds of some valuation whose arguments are `PK.seed`'s cell, the
   key's address cells (`keyAdrsCells`) and the digest's cell, under any call relation, returning
   the leaf's cell, for any chain values (they are hinted);
@@ -43,22 +44,23 @@ calls, and its completeness is stated under any call relation holding of every h
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open HashSig HashSig.OverPermutation
+open EthLib.Cryptography.Sphincs (PkSeed OtsKey Digest otsLeafHash chainEnd digits)
+open EthLib.Cryptography.Sphincs.Constants (V TARGET_SUM)
 
 @[expose] public section
 
 /-! ## The one-time key's leaf -/
 
 /-- **The leaf `values` recover at the digits of `digest`**: every chain walked from its digit
-(`base_2b`) to its end, the ends hashed (`otsLeaf` past its encoding, over Keccak-f[1600]). -/
-def wotsLeafOf (publicSeed : PublicParameter) (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex)
-    (leaf : Sphincs.TreeLeafIndex) (digest : Digest) (values : Sphincs.ChainIndex → Digest) :
+(`base_2b`) to its end, the ends hashed (EthLib's `otsLeaf` past its encoding, over
+Keccak-f[1600]). -/
+def wotsLeafOf (pkSeed : PkSeed) (key : OtsKey) (digest : Digest) (values : Vector Digest V) :
     Digest :=
-  Id.run do
-    let ends ← sequenceFin fun chainIndex =>
-      Sphincs.Verification.recoverChain (m := Id) keccakF1600 publicSeed layer tree leaf chainIndex
-        (Sphincs.TargetSum.base2bDigits digest chainIndex) (values chainIndex)
-    Sphincs.Verification.leafHash (m := Id) keccakF1600 publicSeed layer tree leaf ends
+  (otsLeafHash sH pkSeed key (Vector.ofFn (chainEnd sF pkSeed key (digits digest) values))).run
+
+/-- **A digest is a codeword**: its digits reach the target sum `T`. -/
+def CodewordDigest (digest : Digest) : Prop :=
+  EthLib.Cryptography.Sphincs.Internal.digitSum (digits digest) = TARGET_SUM
 
 /-! ## The functions, found -/
 
@@ -71,25 +73,23 @@ on a memory of at least `64` words (its digit groups' range checks), its body ho
 relation (it calls nothing), of some valuation whose arguments are `PK.seed`'s cell, the key's
 address cells and the digest's cell, returning the cell of the leaf the values recover. -/
 def sp_wots_complete_Spec : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (publicSeed : PublicParameter) (layer : Sphincs.Layer)
-    (tree : Sphincs.TreeIndex) (leaf : Sphincs.TreeLeafIndex) (digest : Digest)
-    (values : Sphincs.ChainIndex → Digest), MemOK rd 64 →
-    Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits digest) →
-      ∃ σ : Val, σ (.n (val% «sp_wots» "pp")) = cellOf128 publicSeed ∧
-        (σ (.n (val% «sp_wots» "a0")), σ (.n (val% «sp_wots» "a1"))) = keyAdrsCells layer.val tree.val leaf.val ∧
-        σ (.n (val% «sp_wots» "encoding")) = cellOf128 digest ∧
+  ∀ (C : CallRel) (rd : Reader) (pkSeed : PkSeed) (key : OtsKey) (digest : Digest)
+    (values : Vector Digest V), MemOK rd 64 → CodewordDigest digest →
+      ∃ σ : Val, σ (.n (val% «sp_wots» "pp")) = dc pkSeed ∧
+        (σ (.n (val% «sp_wots» "a0")), σ (.n (val% «sp_wots» "a1"))) =
+          keyAdrsCells key.layer.toNat key.tree key.leaf ∧
+        σ (.n (val% «sp_wots» "encoding")) = dc digest ∧
         Stmt.HoldsList C rd σ (Fn.«sp_wots».core).body False
-          (fun rs => rs = [cellOf128 (wotsLeafOf publicSeed layer tree leaf digest values)])
+          (fun rs => rs = [dc (wotsLeafOf pkSeed key digest values)])
 
 /-- **The call relation holds of every honest call of `sp_wots`**: on `PK.seed`'s cell, a key's
 address cells and the cell of a digest of digit sum `T`, returning the leaf of any chain values. -/
 def SpWotsCalls (C : CallRel) : Prop :=
-  ∀ (publicSeed : PublicParameter) (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex)
-    (leaf : Sphincs.TreeLeafIndex) (digest : Digest) (values : Sphincs.ChainIndex → Digest),
-    Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits digest) →
-      C fn_idx% «sp_wots» [cellOf128 publicSeed, (keyAdrsCells layer.val tree.val leaf.val).1,
-          (keyAdrsCells layer.val tree.val leaf.val).2, cellOf128 digest]
-        [cellOf128 (wotsLeafOf publicSeed layer tree leaf digest values)]
+  ∀ (pkSeed : PkSeed) (key : OtsKey) (digest : Digest) (values : Vector Digest V),
+    CodewordDigest digest →
+      C fn_idx% «sp_wots» [dc pkSeed, (keyAdrsCells key.layer.toNat key.tree key.leaf).1,
+          (keyAdrsCells key.layer.toNat key.tree key.leaf).2, dc digest]
+        [dc (wotsLeafOf pkSeed key digest values)]
 
 /-- **`verify_sig_lean_sphincs` is complete, loading the claim and the byte table**: for a claim held
 at `p` in its cells and a signature that verifies it, on a memory of at least `256` words
@@ -97,12 +97,12 @@ with the byte table at `bb`, under any call relation holding of every honest `sp
 body holds of some valuation whose arguments are `p` and `bb`, and whose path loads only from
 `p·g^k`, `k < 4` (the claim), or `bb·g^v`, `v < 256` (the byte table). -/
 def verify_sig_lean_sphincs_complete_loads_Spec : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (p bb : E) (pk : Sphincs.PublicKey)
-    (m : HashSig.Message) (sig : Sphincs.Signature),
+  ∀ (C : CallRel) (rd : Reader) (p bb : E) (pk : EthLib.Cryptography.Sphincs.PublicKey)
+    (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature),
     SpWotsCalls C → MemOK rd 256 → ByteBits rd bb →
-    ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (cellOf128 (m.extractLsb' 0 128))
+    ClaimAt rd p (dc pk.pkSeed) (dc pk.root) (cellOf128 (m.extractLsb' 0 128))
       (cellOf128 (m.extractLsb' 128 128)) →
-    Sphincs.verifyWithKeccak pk m sig = true →
+    LeanSphincs.verifyWithKeccak pk m sig = true →
       ∃ σ : Val, σ (.n (val% «verify_sig_lean_sphincs» "signer")) = p ∧ σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb ∧
         Stmt.HoldsList C rd σ (Fn.«verify_sig_lean_sphincs».core).body False (fun rs => rs = []) ∧
         ∀ es vs, walk σ (Fn.«verify_sig_lean_sphincs».core).body = .ret es vs → ∀ A ∈ loadAddrs σ es,

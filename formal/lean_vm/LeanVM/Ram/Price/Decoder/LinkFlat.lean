@@ -160,20 +160,19 @@ theorem flatRows_c0_le : ∀ (l : List (List E)) (tail : List ℕ),
 
 /-! ## Walks over a function's values -/
 
-/-- **A function's bit vectors from `i` on**, each value's closure at most `118`. -/
-theorem flatBitsFrom_c0_le {w n : ℕ} (f : Fin n → BitVec w) (pf : Fin n → ℕ)
-    (hpf : ∀ j, pf j ≤ 118) (hn : n < 2 ^ 64) (tail : List ℕ) : ∀ k i, n - i = k → i ≤ n →
-      flatBitsFrom.c0.price f pf i tail + 200 * (n - i) + 600 * tail.length ≤
-        600 * (flatBitsFrom f i tail).length + 76
+/-- **Bytes' numbers from `i` on**: a vector's entries read in place. -/
+theorem flatBytesFrom_c0_le {m n : ℕ} (v : Vector (Vector UInt8 m) n) (hn : n < 2 ^ 64)
+    (tail : List ℕ) : ∀ k i, n - i = k → i ≤ n →
+      flatBytesFrom.c0.price v i tail + 200 * (n - i) + 600 * tail.length ≤
+        600 * (flatBytesFrom v i tail).length + 76
   | 0, i, hk, hi => by
     obtain rfl : i = n := by omega
-    rw [flatBitsFrom.c0.price_eq, flatBitsFrom]
+    rw [flatBytesFrom.c0.price_eq, flatBytesFrom]
     simp only [lt_irrefl, ↓reduceDIte]
     dl_ops; dl_omega
   | k + 1, i, hk, hi => by
-    have ih := flatBitsFrom_c0_le f pf hpf hn tail k (i + 1) (by omega) (by omega)
-    have := hpf ⟨i, by omega⟩
-    rw [flatBitsFrom.c0.price_eq, flatBitsFrom]
+    have ih := flatBytesFrom_c0_le v hn tail k (i + 1) (by omega) (by omega)
+    rw [flatBytesFrom.c0.price_eq, flatBytesFrom]
     simp only [show i < n by omega, ↓reduceDIte, show n - (i + 1) < n - i by omega, ↓reduceIte,
       List.length_cons]
     dl_ops; dl_omega
@@ -359,91 +358,54 @@ theorem flatXmssRaws_c0_le :
       ↓reduceIte] at h4 ⊢
     constructor <;> dl_omega
 
-theorem flatSphincsLayer_c0_le {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer)
-    (tail : List ℕ) :
+theorem flatSphincsLayer_c0_le {layer : EthLib.Cryptography.Sphincs.Layer}
+    (s : EthLib.Cryptography.Sphincs.LayerSignature layer) (tail : List ℕ) :
     flatSphincsLayer.c0.price s tail + 700 + 600 * tail.length ≤
       600 * (flatSphincsLayer s tail).length := by
-  have hc : 8 ≤ Sphincs.chainCount ∧ Sphincs.chainCount < 2 ^ 64 := by decide
-  have hlh : ∀ l : Sphincs.Layer, Sphincs.layerHeight l ≤ 10 := by decide
-  have := hlh layer
-  have hl := layer.isLt
-  have hlc : Sphincs.layerCount = 3 := rfl
-  have hh : LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price layer ≤ 76 := by
-    rw [LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price_eq]
-    simp only [ite_self]
-    dl_ops; dl_omega
-  have b1 := flatBitsFrom_c0_le s.authenticationPath
-    (fun a ↦ flatSphincsLayer.c0.lam1.price s a + capture 2)
-    (fun j ↦ by rw [flatSphincsLayer.c0.lam1.price_eq]; link_norm; omega)
-    (by omega) tail _ 0 rfl (by omega)
-  have b2 := flatBitsFrom_c0_le s.chainValues
-    (fun a : Sphincs.ChainIndex ↦ flatSphincsLayer.c0.lam0.price s a + capture 2)
-    (fun j ↦ by rw [flatSphincsLayer.c0.lam0.price_eq]; link_norm; omega) (by omega)
-    (flatBitsFrom s.authenticationPath 0 tail) _ 0 rfl (by omega)
+  have hc : EthLib.Cryptography.Sphincs.Constants.V = 64 := rfl
+  have hh : layer.height ≤ 10 := by cases layer <;> decide
+  have b1 := flatBytesFrom_c0_le s.path (by omega) tail _ 0 rfl (by omega)
+  have b2 := flatBytesFrom_c0_le s.chainValues (by rw [hc]; omega)
+    (flatBytesFrom s.path 0 tail) _ 0 rfl (by omega)
   rw [flatSphincsLayer.c0.price_eq]
   simp only [flatSphincsLayer, List.length_cons, Nat.sub_zero] at b1 b2 ⊢
-  dl_omega
+  cases layer <;> dl_omega
 
-theorem flatSphincsLayersFrom_c0_le (σ : Sphincs.Signature) (tail : List ℕ) :
-    ∀ k i, Sphincs.layerCount - i = k → i ≤ Sphincs.layerCount →
-      flatSphincsLayersFrom.c0.price σ i tail + 600 * tail.length ≤
-        600 * (flatSphincsLayersFrom σ i tail).length + 76
+/-- **The FORS openings from `i` on**. -/
+theorem flatForsFrom_c0_le {n : ℕ} (v : Vector EthLib.Cryptography.Sphincs.TreeOpening n)
+    (hn : n < 2 ^ 64) (tail : List ℕ) : ∀ k i, n - i = k → i ≤ n →
+      flatForsFrom.c0.price v i tail + 200 * (n - i) + 600 * tail.length ≤
+        600 * (flatForsFrom v i tail).length + 76
   | 0, i, hk, hi => by
-    have : Sphincs.layerCount = 3 := rfl
-    rw [flatSphincsLayersFrom, flatSphincsLayersFrom.c0.price_eq]
-    simp only [show ¬ i < Sphincs.layerCount by omega, ↓reduceDIte]
+    obtain rfl : i = n := by omega
+    rw [flatForsFrom, flatForsFrom.c0.price_eq]
+    simp only [lt_irrefl, ↓reduceDIte]
     dl_ops; dl_omega
   | k + 1, i, hk, hi => by
-    have : Sphincs.layerCount = 3 := rfl
-    have ih := flatSphincsLayersFrom_c0_le σ tail k (i + 1) (by omega) (by omega)
-    have hl := flatSphincsLayer_c0_le (σ.layers ⟨i, by omega⟩)
-      (flatSphincsLayersFrom σ (i + 1) tail)
-    rw [flatSphincsLayersFrom, flatSphincsLayersFrom.c0.price_eq]
-    simp only [show i < Sphincs.layerCount by omega, ↓reduceDIte,
-      show Sphincs.layerCount - (i + 1) < Sphincs.layerCount - i by omega, ↓reduceIte,
-      layerAtC.price_eq]
-    dl_ops; dl_omega
-
-/-- **The FORS openings from `i` on**, each opening's closure at most `118`. -/
-theorem flatForsFrom_c0_le (f : Sphincs.ForsTreeIndex → Sphincs.ForsTreeOpening)
-    (pf : Sphincs.ForsTreeIndex → ℕ) (hpf : ∀ j, pf j ≤ 118) (tail : List ℕ) :
-    ∀ k i, Sphincs.forsTreeCount - i = k → i ≤ Sphincs.forsTreeCount →
-      flatForsFrom.c0.price f pf i tail + 200 * (Sphincs.forsTreeCount - i) +
-          600 * tail.length ≤ 600 * (flatForsFrom f i tail).length + 76
-  | 0, i, hk, hi => by
-    have : Sphincs.forsTreeCount = 24 := rfl
+    have hh : EthLib.Cryptography.Sphincs.Constants.FORS_HEIGHT = 10 := rfl
+    have ih := flatForsFrom_c0_le v hn tail k (i + 1) (by omega) (by omega)
+    have b := flatBytesFrom_c0_le (v[i]'(by omega)).path (by rw [hh]; omega)
+      (flatForsFrom v (i + 1) tail) _ 0 rfl (by omega)
     rw [flatForsFrom, flatForsFrom.c0.price_eq]
-    simp only [show ¬ i < Sphincs.forsTreeCount by omega, ↓reduceDIte]
-    dl_ops; dl_omega
-  | k + 1, i, hk, hi => by
-    have : Sphincs.forsTreeCount = 24 := rfl
-    have : Sphincs.forsTreeHeight = 10 := rfl
-    have ih := flatForsFrom_c0_le f pf hpf tail k (i + 1) (by omega) (by omega)
-    have hp := hpf ⟨i, by omega⟩
-    have b := flatBitsFrom_c0_le (f ⟨i, by omega⟩).path
-      (fun a ↦ flatForsFrom.c0.lam0.price (f ⟨i, by omega⟩) a + capture 1)
-      (fun j ↦ by rw [flatForsFrom.c0.lam0.price_eq]; link_norm; omega) (by omega)
-      (flatForsFrom f (i + 1) tail) _ 0 rfl (by omega)
-    rw [flatForsFrom, flatForsFrom.c0.price_eq]
-    simp only [show i < Sphincs.forsTreeCount by omega, ↓reduceDIte,
-      show Sphincs.forsTreeCount - (i + 1) < Sphincs.forsTreeCount - i by omega, ↓reduceIte,
+    simp only [show i < n by omega, ↓reduceDIte, show n - (i + 1) < n - i by omega, ↓reduceIte,
       flatForsOpening, List.length_cons, Nat.sub_zero] at b ⊢
     dl_ops; dl_omega
 
-theorem flatSphincsSignature_c0_le (σ : Sphincs.Signature) (tail : List ℕ) :
+theorem flatSphincsSignature_c0_le (σ : EthLib.Cryptography.Sphincs.Signature) (tail : List ℕ) :
     flatSphincsSignature.c0.price σ tail + 500 + 600 * tail.length ≤
       600 * (flatSphincsSignature σ tail).length := by
-  have hl := flatSphincsLayersFrom_c0_le σ tail _ 0 rfl (by decide)
-  have hf := flatForsFrom_c0_le σ.forsOpening
-    (fun a ↦ flatSphincsSignature.c0.lam0.price σ a + capture 1)
-    (fun j ↦ by rw [flatSphincsSignature.c0.lam0.price_eq]; link_norm; omega)
-    (flatSphincsLayersFrom σ 0 tail) _ 0 rfl (by decide)
-  have : Sphincs.forsTreeCount = 24 := rfl
+  have ht := flatSphincsLayer_c0_le σ.top tail
+  have hm := flatSphincsLayer_c0_le σ.middle (flatSphincsLayer σ.top tail)
+  have hb := flatSphincsLayer_c0_le σ.bottom (flatSphincsLayer σ.middle (flatSphincsLayer σ.top tail))
+  have hf := flatForsFrom_c0_le σ.fors (by decide)
+    (flatSphincsLayer σ.bottom (flatSphincsLayer σ.middle (flatSphincsLayer σ.top tail))) _ 0 rfl
+    (by decide)
   rw [flatSphincsSignature.c0.price_eq]
   simp only [flatSphincsSignature, List.length_cons, Nat.sub_zero] at hf ⊢
   dl_omega
 
-theorem flatSphincsRaws_c0_le : ∀ (l : List (LeanSphincsClaim × Sphincs.Signature))
+theorem flatSphincsRaws_c0_le :
+    ∀ (l : List (LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature))
     (tail : List ℕ),
     flatSphincsRaws.c0.price l tail + 150 * l.length + 600 * tail.length ≤
         600 * (flatSphincsRaws l tail).length + 54 ∧

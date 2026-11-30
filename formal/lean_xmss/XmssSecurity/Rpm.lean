@@ -1,6 +1,6 @@
 module
 
-public import XmssSecurity.Model
+public import Common.EthLibModel
 public import XmssSecurity.Game
 import EthLib.Cryptography.Proofs.Xmss.Correctness
 

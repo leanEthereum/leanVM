@@ -318,7 +318,7 @@ slot holding its mark (`ts`), with the signature `verify_sig_lean_sphincs` check
 address (`g^(4s)` computed once). -/
 def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (ts : Array ℕ × Array ℕ) (ls bb : E) (m : ℕ) :
-    ℕ → ℕ → List (LeanSphincsClaim × Sphincs.Signature)
+    ℕ → ℕ → List (LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature)
   | 0, _ => []
   | n + 1, j =>
     let s := slotIn ts.1 ts.2 (m + j)

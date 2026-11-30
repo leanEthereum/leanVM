@@ -57,12 +57,12 @@ theorem beWordAt_le {w : ℕ} (hw : w < 2 ^ 128) :
 /-- FORS tree `c < 24`'s opening: its secret, `10` siblings. -/
 theorem forsR_le (sec fs : Array E) {c : ℕ} (hc : c < 24) :
     forsR.c0.price sec fs c ≤ 12745 := by
-  have e10 : Sphincs.forsTreeHeight = 10 := rfl
+  have e10 : EthLib.Cryptography.Sphincs.Constants.FORS_HEIGHT = 10 := rfl
   have := cellNat_le (sec.getD c 0)
-  have hf : ∀ {α : Type} (f : Fin Sphincs.forsTreeHeight → α),
+  have hf : ∀ {α : Type} (f : Fin EthLib.Cryptography.Sphincs.Constants.FORS_HEIGHT → α),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun z ↦ forsR.c0.lam0.price fs c z + capture 2) 0 ≤
-          Sphincs.forsTreeHeight * (757 + Ext.step) + last := fun f ↦
+          EthLib.Cryptography.Sphincs.Constants.FORS_HEIGHT * (757 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun z ↦ by
       have := z.isLt
       have := cellNat_le (fs.getD (10 * c + z.val) 0)
@@ -76,38 +76,30 @@ theorem forsR_le (sec fs : Array E) {c : ℕ} (hc : c < 24) :
   omega
 
 /-- Layer `l < 3`'s signature: its counter, `64` chains' starts, its path. -/
-theorem spLayerR_le (ws ps cs : Array E) {l : ℕ} (hl : l < 3) (layer : Sphincs.Layer) :
+theorem spLayerR_le (ws ps cs : Array E) {l : ℕ} (hl : l < 3)
+    (layer : EthLib.Cryptography.Sphincs.Layer) :
     spLayerR.c0.price ws ps cs l layer ≤ 50997 := by
-  have e64 : Sphincs.chainCount = 64 := rfl
-  have hh : Sphincs.layerHeight layer ≤ 10 := by
-    unfold Sphincs.layerHeight
-    split <;> decide
-  have e3 : Sphincs.layerCount = 3 := rfl
-  have := layer.isLt
-  have hlh : LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price layer ≤ 76 := by
-    have := Ext.op_le_word (o := .equal) (a := layer.val) (b := 2) (by omega) (by omega) (by decide)
-    rw [LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price_eq]
-    link_norm
-    split <;> omega
+  have e64 : EthLib.Cryptography.Sphincs.Constants.V = 64 := rfl
+  have hh : layer.height ≤ 10 := by cases layer <;> decide
   have hc := Guest.B1.Sig.cellNat_lt (ws.getD (2 + 5 * l) 0)
   have := cellNat_le (ws.getD (2 + 5 * l) 0)
   have := beWordAt_le hc
   have hb : LeanVM.Guest.B1.Sig.beWordAt 0 (LeanVM.Guest.B1.Sig.cellNat (ws.getD (2 + 5 * l) 0)) <
       2 ^ 32 := by
     unfold LeanVM.Guest.B1.Sig.beWordAt; omega
-  have h64 : ∀ {α : Type} (f : Sphincs.ChainIndex → α),
+  have h64 : ∀ {α : Type} (f : Fin EthLib.Cryptography.Sphincs.Constants.V → α),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun i ↦ spLayerR.c0.lam0.price cs i + capture 1) 0 ≤
-          Sphincs.chainCount * (113 + Ext.step) + last := fun f ↦
+          EthLib.Cryptography.Sphincs.Constants.V * (113 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun i ↦ by
       have := cellNat_le (cs.getD i.val 0)
       rw [spLayerR.c0.lam0.price_eq]
       link_norm
       omega
-  have hp : ∀ {α : Type} (f : Fin (Sphincs.layerHeight layer) → α),
+  have hp : ∀ {α : Type} (f : Fin layer.height → α),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun j ↦ spLayerR.c0.lam1.price ps l layer j + capture 3) 0 ≤
-          Sphincs.layerHeight layer * (791 + Ext.step) + last := fun f ↦
+          layer.height * (791 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by omega) f _ fun j ↦ by
       have := j.isLt
       have := cellNat_le (ps.getD (10 * l + j.val) 0)
@@ -117,9 +109,7 @@ theorem spLayerR_le (ws ps cs : Array E) {l : ℕ} (hl : l < 3) (layer : Sphincs
       omega
   rw [spLayerR.c0.price_eq, length_ofFnFrom, length_ofFnFrom]
   bound_by [h64, hp]
-  bound_ops
-  link_norm
-  omega
+  cases layer <;> bound_ops <;> link_norm <;> omega
 
 /-- **A path's siblings off a frame** (`sibsFrom`), `n` of them: a bit's word and one pair's
 child's a sibling. -/
@@ -242,30 +232,26 @@ theorem wotsLayer_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsS
 three layers' `sp_wots` frames. -/
 theorem sphincsSig_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) (fo : Option K) : sphincsSigRC.price T d L fo ≤ 3114000 := by
-  have e24 : Sphincs.forsTreeCount = 24 := rfl
-  have e3 : Sphincs.layerCount = 3 := rfl
-  have hfors : ∀ {α : Type} (f : Sphincs.ForsTreeIndex → α) (c0 c1 : Array E),
+  have e24 : EthLib.Cryptography.Sphincs.Constants.FORS_TREES = 24 := rfl
+  have hfors : ∀ {α : Type} (f : Fin EthLib.Cryptography.Sphincs.Constants.FORS_TREES → α)
+      (c0 c1 : Array E),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun c ↦ sphincsSigRC.lam0.price c0 c1 c + capture 2) 0 ≤
-          Sphincs.forsTreeCount * (12735 + Ext.step) + last := fun f c0 c1 ↦
+          EthLib.Cryptography.Sphincs.Constants.FORS_TREES * (12735 + Ext.step) + last :=
+        fun f c0 c1 ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun c ↦ by
       have := c.isLt
       have := forsR_le c1 c0 (c := c.val) (by omega)
       rw [sphincsSigRC.lam0.price_eq]
       link_norm
       omega
-  have hon : ∀ a, a < 3 → LeanVM.Ram.Auto.Fin.ofNat.c2.price a ≤ 47 := fun a ha ↦ by
-    rw [LeanVM.Ram.Auto.Fin.ofNat.c2.price_eq]
-    bound_ops
-    link_norm
-    omega
   have := fwSitesFrom_le (h L) fo hT.sphincsWords 17 0 (by omega)
   have := fwSitesFrom_le (h L) fo hT.forsSecrets 24 0 (by omega)
   have := sibsFrom_le (h L) fo hT.forsBits hT.forsKids hT.forsKids1 240 0 (by omega)
   have := sibsFrom_le (h L) fo hT.pathBits hT.pathKids hT.pathKids1 30 0 (by omega)
   have hws := fun l ↦ wotsLayer_le h hT L (fwSitesFrom d L fo T.sphincsWords 0 17).toArray l
   rw [sphincsSigRC.price_eq, length_ofFnFrom]
-  bound_by [hfors, hon, wotsArgsR_le, wotsRetsR_le, spLayerR_le, cellNat_le]
+  bound_by [hfors, wotsArgsR_le, wotsRetsR_le, spLayerR_le, cellNat_le]
   have := hws 0
   have := hws 1
   have := hws 2

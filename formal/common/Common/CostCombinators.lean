@@ -1,95 +1,20 @@
 module
 
 public import Common.QueryCost
-public import Statement.HashSignatures
+public import Statement.RandomPermutation
 
 @[expose] public section
 
 /-!
-# Worst-case permutation calls of the hash-based combinators
+# Worst-case permutation calls of the sponge's absorption
 
-Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Statement/HashSignatures.lean`
-(`sequenceFin`, `walkChain`, `foldPath`) from bounds on their steps, and the cost of a
-Keccak-256 hash over `π` in permutation calls: `⌊n / 136⌋ + 1` for `n` bytes. leanSPHINCS's key
-generation, signer and verifier are bounded with them (`Common.SphincsCost`).
+Bounds on every path (`QueryCostAtMost`) of absorbing blocks over `π`: one permutation call per
+block (`isWeightBound_absorbWith`, and its converse `isWeightBound_absorbWith_inv`).
 -/
 
 open OracleComp OracleSpec
 
 namespace Common
-
-section Combinators
-
-variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → ℕ}
-
-theorem sequenceFin_cost {α : Type} (b : ℕ) :
-    ∀ {n : ℕ} (c : Fin n → OracleComp spec α), (∀ i, QueryCostAtMost (c i) w b) →
-      QueryCostAtMost (HashSig.OverPermutation.sequenceFin c) w (n * b)
-  | 0, c, _ => by
-    simp only [HashSig.OverPermutation.sequenceFin]
-    exact isWeightBound_pure _ _ _
-  | n + 1, c, h => by
-    simp only [HashSig.OverPermutation.sequenceFin]
-    refine ((h 0).bind fun _ ↦ (sequenceFin_cost b (fun i : Fin n ↦ c i.succ)
-      (fun i ↦ h i.succ)).bind fun _ ↦ isWeightBound_pure _ w 0).mono ?_
-    rw [Nat.succ_mul]
-    omega
-
-theorem walkChain_cost {S : ℕ} (step : Fin S → HashSig.Digest → OracleComp spec HashSig.Digest)
-    (b : ℕ) (h : ∀ t v, QueryCostAtMost (step t v) w b) :
-    ∀ start steps v, QueryCostAtMost (HashSig.OverPermutation.walkChain step start steps v) w (steps * b)
-  | _, 0, v => by
-    simp only [HashSig.OverPermutation.walkChain]
-    exact isWeightBound_pure _ _ _
-  | start, steps + 1, v => by
-    simp only [HashSig.OverPermutation.walkChain]
-    refine ((walkChain_cost step b h start steps v).bind fun prev ↦ ?_).mono
-      (Q := steps * b + b) (by rw [Nat.succ_mul])
-    split
-    · exact h _ _
-    · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le _)
-
-theorem foldPath_cost (node : ℕ → ℕ → HashSig.HashInput → OracleComp spec HashSig.Digest)
-    (b : ℕ) (h : ∀ l j left right, QueryCostAtMost (node l j (HashSig.OverPermutation.nodePayload left right)) w b)
-    (leafIndex : ℕ) (sibling : ℕ → HashSig.Digest) :
-    ∀ levels v, QueryCostAtMost (HashSig.OverPermutation.foldPath node leafIndex sibling levels v) w (levels * b)
-  | 0, v => by
-    simp only [HashSig.OverPermutation.foldPath]
-    exact isWeightBound_pure _ _ _
-  | l + 1, v => by
-    simp only [HashSig.OverPermutation.foldPath]
-    refine ((foldPath_cost node b h leafIndex sibling l v).bind fun _ ↦ ?_).mono
-      (by rw [Nat.succ_mul])
-    split
-    · exact h _ _ _ _
-    · exact h _ _ _ _
-
-/-- Weight bounds add along a bind whose continuation is bounded on the support. -/
-theorem QueryCostAtMost.bind_of_support {α β : Type} {oa : OracleComp spec α}
-    {ob : α → OracleComp spec β} {a b : ℕ} (ha : QueryCostAtMost oa w a)
-    (hb : ∀ x ∈ support oa, QueryCostAtMost (ob x) w b) : QueryCostAtMost (oa >>= ob) w (a + b) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x =>
-    simpa using (hb x (by simp)).mono (Nat.le_add_left b a)
-  | query_bind t k ih =>
-    rw [bind_assoc, isWeightBound_query_bind_iff]
-    rw [isWeightBound_query_bind_iff] at ha
-    refine ⟨ha.1.trans (Nat.le_add_right _ _), fun u ↦ ?_⟩
-    refine (ih u (ha.2 u) fun x hx ↦ hb x ?_).mono (by omega)
-    simp only [mem_support_bind_iff]
-    exact ⟨u, by simp, hx⟩
-
-/-- `mapM` makes the calls of its steps. -/
-theorem mapM_cost {α β : Type} (f : α → OracleComp spec β) (b : ℕ) (h : ∀ x, QueryCostAtMost (f x) w b) :
-    ∀ l : List α, QueryCostAtMost (l.mapM f) w (l.length * b)
-  | [] => by
-    rw [List.mapM_nil]
-    exact isWeightBound_pure _ _ _
-  | x :: l => by
-    rw [List.mapM_cons, List.length_cons, Nat.succ_mul, Nat.add_comm]
-    exact (h x).bind fun _ ↦ ((mapM_cost f b h l).bind fun _ ↦ isWeightBound_pure _ w 0).mono le_rfl
-
-end Combinators
 
 section Hash
 
@@ -136,31 +61,6 @@ theorem isWeightBound_absorbWith_inv {β : Type} {g : LState → OracleComp Rand
     refine ⟨by simp [permutationCallCost] at h1; omega, fun s' ↦ ?_⟩
     have := h2 s'
     simpa [permutationCallCost, show Q - 1 - (n + 1) = Q - (n + 1 + 1) by omega] using this
-
-/-- **Keccak-256 over `π` of `n` bytes makes `⌊n / 136⌋ + 1` permutation calls.** -/
-theorem keccak256With_cost (d : List UInt8) :
-    QueryCostAtMost (KeccakHash.keccak256With queryPermutation d) permutationCallCost
-      (d.length / 136 + 1) := by
-  have h := isWeightBound_absorbWith (g := fun state ↦
-      (pure #v[LeanVM.Semantics.Keccak.lane state 0, LeanVM.Semantics.Keccak.lane state 1,
-        LeanVM.Semantics.Keccak.lane state 2, LeanVM.Semantics.Keccak.lane state 3] :
-        OracleComp RandomPermutationOracles _))
-    (fun _ ↦ isWeightBound_pure _ _ 0) (d.length / KeccakHash.rate) (Vector.replicate 25 0) d
-  simpa [KeccakHash.keccak256With, KeccakHash.rate] using h
-
-/-- **The hash `H` of `n` bytes makes `⌊n / 136⌋ + 1` permutation calls.** -/
-theorem keccakHash_cost (d : HashSig.HashInput) :
-    QueryCostAtMost (HashSig.OverPermutation.keccakHash queryPermutation d) permutationCallCost
-      (d.length / 136 + 1) :=
-  isWeightBound_map _ (keccak256With_cost d)
-
-/-- The hash of at most `136 · k + 135` bytes makes at most `k + 1` permutation calls. -/
-theorem keccakHash_cost_le (d : HashSig.HashInput) {k : ℕ} (h : d.length < 136 * (k + 1)) :
-    QueryCostAtMost (HashSig.OverPermutation.keccakHash queryPermutation d) permutationCallCost
-      (k + 1) :=
-  (keccakHash_cost d).mono (by
-    have : d.length / 136 < k + 1 := Nat.div_lt_of_lt_mul (by omega)
-    omega)
 
 end Hash
 

@@ -24,9 +24,7 @@ the proofs' forms take Keccak-256 as a function of its own. With Keccak-f[1600] 
 is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
 
 * the batching's run and the openings' climb (`runBatching_deployed`, `climbTo_eq_withHash`);
-* LeanDA's commitment (`commitCells_keccakF1600`);
-* the schemes' hash (`keccakHash_keccakF1600`): a digest read as the little-endian number of its 32
-  bytes, the guest's reading.
+* LeanDA's commitment (`commitCells_keccakF1600`).
 -/
 
 @[expose] public section
@@ -35,13 +33,6 @@ namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
-/-- Keccak-256 over Keccak-f[1600], read as the schemes' hash output, is `keccakBits`. -/
-theorem keccakHash_keccakF1600 :
-    HashSig.OverPermutation.keccakHash (m := Id) keccakF1600 = Node.keccakBits := by
-  funext input
-  rw [HashSig.OverPermutation.keccakHash, keccak256With_keccakF1600]
-  rfl
 
 namespace Da
 

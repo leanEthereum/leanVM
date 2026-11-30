@@ -208,7 +208,7 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp seed s w).nsd ≠ 0) {r
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp seed s w).nsd, (hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls] rets) :
     t.pops coreProgram rd =
-      (sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.publicSeed c.1.root c.2) := by
+      (sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells (sphincsSeed c) (sphincsRoot c) c.2) := by
   have hb := regions_lt hl
   have ed : (hm fs fp seed s w).nsd = (sPlan s w).duplicates.length := rfl
   have hY : rY s w = s.claims.sphincs.length + (sPlan s w).duplicates.length := rfl
@@ -221,7 +221,7 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp seed s w).nsd ≠ 0) {r
   have hR := mf_reads fs fp seed s w hL (i := 1) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_succ, List.getD_cons_zero] at hR
-  have hc : ∀ c : LeanSphincsClaim, (claimCells c.1.publicSeed c.1.root c.2).length = 4 := fun c =>
+  have hc : ∀ c : LeanSphincsClaim, (claimCells (sphincsSeed c) (sphincsRoot c) c.2).length = 4 := fun c =>
     mf_claimCells_length _ _ _
   exact mfPops_table hc hR
 

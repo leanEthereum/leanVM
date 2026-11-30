@@ -114,27 +114,28 @@ theorem length_encode_xmssSignature (σ : EthLib.Cryptography.Xmss.Signature) :
   rw [List.length_append, List.length_append, length_encode_xmssLayer, length_encode_xmssLayer]
   rfl
 
-theorem length_encode_fors (o : Sphincs.ForsTreeOpening) : (encode o).length = 11 := by
-  show (encode o.secret ++ encode o.path).length = 11
+theorem length_encode_fors (o : EthLib.Cryptography.Sphincs.TreeOpening) :
+    (encode o).length = 11 := by
+  show (encode o.secret ++ encode o.path.get).length = 11
   rw [List.length_append, length_encode_fin _ 1 (fun _ ↦ rfl)]
   rfl
 
-theorem length_encode_sphincsLayer {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer) :
-    (encode s).length = 65 + Sphincs.layerHeight layer := by
-  show (encode s.counter ++ encode s.chainValues ++ encode s.authenticationPath).length = _
+theorem length_encode_sphincsLayer {layer : EthLib.Cryptography.Sphincs.Layer}
+    (s : EthLib.Cryptography.Sphincs.LayerSignature layer) :
+    (encode s).length = 65 + layer.height := by
+  show (encode s.counter ++ (encode s.chainValues.get ++ encode s.path.get)).length = _
   rw [List.length_append, List.length_append, length_encode_fin _ 1 (fun _ ↦ rfl),
     length_encode_fin _ 1 (fun _ ↦ rfl)]
-  show 1 + 64 * 1 + _ = _
+  show 1 + (64 * 1 + _) = _
   omega
 
-theorem length_encode_sphincsSignature (σ : Sphincs.Signature) : (encode σ).length = 486 := by
-  show (encode σ.randomizer ++ encode σ.forsOpening ++
-    (List.ofFn fun layer ↦ encode (σ.layers layer)).flatten).length = 486
-  rw [List.length_append, List.length_append, length_encode_fin _ 11 (fun _ ↦ length_encode_fors _),
-    List.length_flatten, List.map_ofFn]
-  have : ((fun l : List ℕ ↦ l.length) ∘ fun layer ↦ encode (σ.layers layer)) =
-      fun layer ↦ 65 + Sphincs.layerHeight layer := funext fun _ ↦ length_encode_sphincsLayer _
-  rw [this]
+theorem length_encode_sphincsSignature (σ : EthLib.Cryptography.Sphincs.Signature) :
+    (encode σ).length = 486 := by
+  show (encode σ.randomizer ++ (encode σ.fors.get ++ (encode σ.bottom ++
+    (encode σ.middle ++ encode σ.top)))).length = 486
+  rw [List.length_append, List.length_append, List.length_append, List.length_append,
+    length_encode_fin _ 11 (fun _ ↦ length_encode_fors _), length_encode_sphincsLayer,
+    length_encode_sphincsLayer, length_encode_sphincsLayer]
   rfl
 
 theorem length_encode_xmssRaw (p : LeanXmssClaim × EthLib.Cryptography.Xmss.Signature) :
@@ -143,7 +144,8 @@ theorem length_encode_xmssRaw (p : LeanXmssClaim × EthLib.Cryptography.Xmss.Sig
   rw [List.length_append, length_encode_xmssSignature]
   rfl
 
-theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
+theorem length_encode_sphincsRaw
+    (p : LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) :
     (encode p).length = 489 := by
   show (encode p.1 ++ encode p.2).length = 489
   rw [List.length_append, length_encode_sphincsSignature]

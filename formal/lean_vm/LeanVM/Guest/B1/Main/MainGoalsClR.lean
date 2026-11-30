@@ -96,7 +96,7 @@ popping `q.ps`, the list's honest pushes. -/
 theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.ps rd = Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) :
+      (s.claims.sphincs.map fun c ↦ claimCells (sphincsSeed c) (sphincsRoot c) c.2)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
       (Returns (digestCells (hm fs fp seed s w).sd)) (mainPredsHP fs SB SK Bv Pvs s w q).Ps
@@ -105,8 +105,8 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
   refine CompleteAtDTB.withPops (mainGoalClSTB fs cert fp seed s w hL hS.ls hS.l15 hS.l16 hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have e : (hOwn seed s w).getD 1 [] =
-      s.claims.sphincs.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) ++
-        (sPlan s w).duplicates.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) := by
+      s.claims.sphincs.flatMap (fun c => claimCells (sphincsSeed c) (sphincsRoot c) c.2) ++
+        (sPlan s w).duplicates.flatMap (fun c => claimCells (sphincsSeed c) (sphincsRoot c) c.2) := by
     rw [← List.flatMap_append]; rfl
   have hr := mf_reads fs fp seed s w hM (i := 1) (by omega)
   rw [e] at hr
@@ -125,9 +125,9 @@ theorem mainSegs_cx {q : MainPops}
 /-- `MainSegs.cs` for `q.ps` the leanSPHINCS list's pushes. -/
 theorem mainSegs_cs {q : MainPops}
     (hq : ∀ rd, q.ps rd = Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) (rd : Reader) :
+      (s.claims.sphincs.map fun c ↦ claimCells (sphincsSeed c) (sphincsRoot c) c.2)) (rd : Reader) :
     SameStreams (q.ps rd) (Hints.listPushes "claims"
-      (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) :=
+      (s.claims.sphincs.map fun c ↦ claimCells (sphincsSeed c) (sphincsRoot c) c.2)) :=
   SameStreams.of_eq (hq rd)
 
 end

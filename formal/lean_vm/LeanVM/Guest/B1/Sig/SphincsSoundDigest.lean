@@ -11,6 +11,8 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsFields
 public import LeanVM.Guest.B1.Sig.SphincsBytes
 public import LeanVM.Guest.WithHashBridge
+public import LeanVM.Guest.B1.Sig.SphincsHash
+public import EthLib.Cryptography.Proofs.Sphincs.Digest
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 import LeanVM.Guest.StmtsAppend
@@ -25,7 +27,11 @@ import LeanVM.Guest.StmtsAppend
 * `sDigests_sound`: the padding run, and `H_msg`'s two calls;
 * `sCheck_sound`: the bits' number is the digest's: the first call's cells and the second call's low
   two bytes;
-* `sDigestBlock_sound`: the whole block.
+* `sDigestBlock_sound`: the whole block;
+* `hmsgDigest_cells`, `sDigestBlock_sound_stmt`: EthLib's `hMsg` of the cells is `digestOf` the
+  block's number, its 34 bytes little endian; `msbBit_digestOf`, `digestLeaves_digestOf`,
+  `digestIndex_digestOf`, `ofIndex_leaf_digest`, `ofIndex_tree_digest`: EthLib's fields of it and
+  the keys `OtsKey.ofIndex` of its index.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -498,90 +504,128 @@ theorem sDigestBlock_sound {κ : Nat} (hκ : κ ≤ 32) {L : MemoryImage κ}
     c2]
   omega
 
-/-! ## The statement's message digest -/
+/-! ## EthLib's message digest -/
+
+open EthLib.Cryptography.Sphincs (MessageDigest hMsg hMsgInput digestIndex digestLeaves msbBit
+  msbField OtsKey)
+open EthLib.Cryptography.Sphincs.Constants (DIGEST_BYTES FORS_HEIGHT FORS_TREES)
+
+/-- A 256-bit message's 32 bytes are its number's, little endian. -/
+theorem toList_bytesOfBits32 (m : BitVec 256) :
+    (LeanSphincs.bytesOfBits 32 m).toList = leBytes m.toNat 32 := by
+  rw [← bytesLE_eq 32 m]
+  simp only [LeanSphincs.bytesOfBits, HashSig.littleEndianBytes, Vector.toList_ofFn]
+
+theorem toBE_four_small {i : Nat} (hi : i < 256) :
+    (EthLib.Base.ByteOrder.toBE 4 i).toList = [0, 0, 0, UInt8.ofNat i] := by
+  rw [toBE_four, beWordAt_zero_of_lt hi]
+  apply List.ext_getElem (by simp)
+  intro n h1 h2
+  rw [getElem_leBytes]
+  have hn : n < 4 := by simpa using h1
+  apply UInt8.toNat_inj.mp
+  interval_cases n <;> simp <;> omega
 
 /-- **`H_msg`'s input is `hmsgBytes`**: `R | PK.seed | PK.root | M | BE_32(i)` of cells and a
 message. -/
-theorem hmsgBytes_eq (R seed root : E) (msg : HashSig.Message) (call : Sphincs.DigestCall) :
-    HashSig.littleEndianBytes 16 (cellVal R) ++ HashSig.littleEndianBytes 16 (cellVal seed) ++
-        HashSig.littleEndianBytes 16 (cellVal root) ++ HashSig.littleEndianBytes 32 msg ++
-        Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 call.val) =
-      hmsgBytes R seed root msg.toNat call.val := by
-  have hbe : Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 call.val) = [0, 0, 0, UInt8.ofNat call.val] := by
-    fin_cases call <;> decide
-  rw [bytesLE_cellVal, bytesLE_cellVal, bytesLE_cellVal, hmsgBytes, hbe, bytesLE_eq]
+theorem hmsgBytes_eq (R seed root : E) (msg : BitVec 256) {i : Nat} (hi : i < 256) :
+    (hMsgInput (sd R) (sd seed) (sd root) (LeanSphincs.bytesOfBits 32 msg) i).data.toList =
+      hmsgBytes R seed root msg.toNat i := by
+  refine (EthLib.Cryptography.Sphincs.toList_data_hMsgInput (sd R) (sd seed) (sd root)
+    (LeanSphincs.bytesOfBits 32 msg) i).trans ?_
+  have hR : Vector.toList (n := EthLib.Cryptography.Sphincs.Constants.RANDOMIZER_LEN) (sd R) =
+    cellBytes R := toList_sd R
+  have hM : Vector.toList (n := EthLib.Cryptography.Sphincs.Constants.MESSAGE_LEN)
+    (LeanSphincs.bytesOfBits 32 msg) = leBytes msg.toNat 32 := toList_bytesOfBits32 msg
+  rw [hR, toList_sd, toList_sd, hM, toBE_four_small hi, hmsgBytes]
 
-/-- **The statement's message digest, from cells**: `H_msg` of the randomizer, the key and the
-message is the number `hmsgNat` of `H_msg`'s two calls on `hmsgBytes`. -/
-theorem hmsgDigest_cells (R seed root : E) (msg : HashSig.Message) :
-    Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600
-        ⟨cellVal seed, cellVal root⟩ (cellVal R) msg) =
-      BitVec.ofNat (8 * Sphincs.digestByteCount)
-        (hmsgNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0)))
-          (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1)))) := by
-  simp only [Sphincs.Verification.messageDigest, Sphincs.Verification.messageDigestCall,
-    keccakHash_keccakF1600, Id.run, bind, pure, sequenceFin_id]
-  rw [Sphincs.truncateMessageDigest]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_ofNat, Sphincs.digestValue]
-  have k : ∀ c : Sphincs.DigestCall, (Node.keccakBits
-      (HashSig.littleEndianBytes 16 (cellVal R) ++ HashSig.littleEndianBytes 16 (cellVal seed) ++
-        HashSig.littleEndianBytes 16 (cellVal root) ++ HashSig.littleEndianBytes 32 msg ++
-        Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 c.val))).toNat =
-      cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).1 +
-        2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).2 :=
-    fun c => by rw [hmsgBytes_eq, keccakBits_toNat]
-  simp only [k]
-  rw [Fin.sum_univ_eq_sum_range (fun c => (cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c))).1 +
-      2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c))).2) * 2 ^ (256 * c))
-      Sphincs.digestCallCount, show Sphincs.digestCallCount = 2 from rfl, Finset.sum_range_succ,
-    Finset.sum_range_succ, Finset.sum_range_zero, hmsgNat]
-  generalize hN : 8 * Sphincs.digestByteCount = N
-  have h2N : 2 ^ N = 2 ^ 256 * 2 ^ 16 := by
-    rw [← hN, ← pow_add]
-    exact congrArg (fun x => 2 ^ x) (show 8 * Sphincs.digestByteCount = 256 + 16 from rfl)
-  rw [h2N]
-  have a0 := cellNat_lt (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).1
-  have b0 := cellNat_lt (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).2
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).1 = A0 at *
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).2 = B0 at *
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1))).1 = A1
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1))).2 = B1
-  simp only [Nat.mul_zero, pow_zero, mul_one, zero_add]
-  omega
+/-- The message digest of the number `T`: its 34 bytes, little endian. -/
+def digestOf (T : Nat) : MessageDigest := Vector.ofFn fun i => UInt8.ofNat (T / 256 ^ i.val)
+
+theorem toList_digestOf (T : Nat) : (digestOf T).toList = leBytes T 34 := by
+  rw [digestOf, Vector.toList_ofFn]
+  rfl
+
+/-- The first 34 bytes of two hashes are the number `hmsgNat` of their halves. -/
+theorem take_hmsg (k0 k1 : LeanVM.Protocol.Digest256) :
+    (digestBytes k0 ++ digestBytes k1).take 34 =
+      leBytes (hmsgNat (digestHalves k0) (digestHalves k1)) 34 := by
+  rw [digestBytes_eq, digestBytes_eq, hmsgNat]
+  have a := cellNat_lt (digestHalves k0).1
+  have b := cellNat_lt (digestHalves k0).2
+  generalize (digestHalves k0).1 = A at *
+  generalize (digestHalves k0).2 = B at *
+  generalize (digestHalves k1).1 = C
+  generalize (digestHalves k1).2 = D
+  rw [cellBytes_eq_leBytes, cellBytes_eq_leBytes, cellBytes_eq_leBytes, cellBytes_eq_leBytes,
+    show cellNat A + 2 ^ 128 * cellNat B + 2 ^ 256 * (cellNat C % 2 ^ 16) =
+      cellNat A + 256 ^ 16 * (cellNat B + 256 ^ 16 * (cellNat C % 256 ^ 2)) by ring_nf,
+    show 34 = 16 + (16 + 2) from rfl, leBytes_add_mul _ _ _ _ (by norm_num at a ⊢; omega),
+    leBytes_add_mul _ _ _ _ (by norm_num at b ⊢; omega), leBytes_mod,
+    ← leBytes_append (cellNat C) 2 14,
+    show 16 + (16 + 2) = (leBytes (cellNat A) 16).length + ((leBytes (cellNat B) 16).length +
+      (leBytes (cellNat C) 2).length) by simp]
+  simp only [List.append_assoc, List.take_length_add_append]
+  rw [List.take_left' rfl]
+
+theorem ofFn_two {α : Type} {n : Nat} (hn : n = 2) (f : Fin n → α) :
+    List.ofFn f = [f ⟨0, by omega⟩, f ⟨1, by omega⟩] := by
+  subst hn
+  rw [List.ofFn_succ, List.ofFn_succ, List.ofFn_zero]
+  rfl
+
+/-- `H_msg` over Keccak-256 is the first 34 bytes of the hashes of its two inputs. -/
+theorem toList_hMsg (rho : EthLib.Cryptography.Sphincs.Randomizer)
+    (pkSeed pkRoot : EthLib.Cryptography.Sphincs.Digest) (mv : EthLib.Cryptography.Sphincs.Message)
+    (b : Nat → List UInt8) (h : ∀ i, i < 2 → (hMsgInput rho pkSeed pkRoot mv i).data.toList = b i) :
+    (hMsg sH rho pkSeed pkRoot mv).run.toList =
+      (digestBytes (keccak256 (b 0)) ++ digestBytes (keccak256 (b 1))).take 34 := by
+  rw [EthLib.Cryptography.Sphincs.hMsg_run, EthLib.Cryptography.Sphincs.toList_trunc]
+  have hc : ∀ i, i < 2 → sF (hMsgInput rho pkSeed pkRoot mv i) = (keccak256 (b i)).toBytes :=
+    fun i hi => by rw [byteArray_eq_mk (h i hi), sF_bytes]
+  simp only [Vector.toList, Vector.flatten, Array.toList_flatten, Array.toList_map,
+    Vector.toArray_ofFn, Array.toList_ofFn]
+  rw [ofFn_two (n := EthLib.Cryptography.Sphincs.Constants.DIGEST_CALLS) rfl]
+  dsimp only
+  rw [hc 0 (by norm_num), hc 1 (by norm_num)]
+  simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil]
+  rfl
+
+/-- **EthLib's message digest, from cells**: `H_msg` of the randomizer, the key and the message
+is the number `hmsgNat` of `H_msg`'s two calls on `hmsgBytes`. -/
+theorem hmsgDigest_cells (R seed root : E) (msg : BitVec 256) :
+    (hMsg sH (sd R) (sd seed) (sd root) (LeanSphincs.bytesOfBits 32 msg)).run =
+      digestOf (hmsgNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0)))
+        (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1)))) :=
+  Vector.toList_inj.mp ((toList_hMsg _ _ _ _ _ fun _ hi => hmsgBytes_eq R seed root msg
+    (by omega)).trans (by rw [toList_digestOf, take_hmsg]))
 
 /-! ## Algorithm 19: the digest's fields -/
 
-/-- The statement's message digest of the number `T`. -/
-abbrev digestOf (T : Nat) : Sphincs.MessageDigest := BitVec.ofNat (8 * Sphincs.digestByteCount) T
+/-- **EthLib's byte `p` is `T`'s.** -/
+theorem toNat_getElem_digestOf (T : Nat) {p : Nat} (hp : p < DIGEST_BYTES) :
+    ((digestOf T)[p]'hp).toNat = byteN T p := by
+  rw [digestOf, Vector.getElem_ofFn, toNat_uint8_ofNat, byteN, pow_mul]
+  norm_num
 
-theorem two_pow_digestBits : 2 ^ (8 * Sphincs.digestByteCount) = 2 ^ 272 :=
-  congrArg (fun x => 2 ^ x) (show 8 * Sphincs.digestByteCount = 272 from rfl)
-
-theorem digestOf_toNat {T : Nat} (hT : T < 2 ^ 272) : (digestOf T).toNat = T := by
-  rw [BitVec.toNat_ofNat, two_pow_digestBits, Nat.mod_eq_of_lt hT]
-
-/-- **The statement's byte `p` is `T`'s.** -/
-theorem messageDigestByte_eq {T p : Nat} (hT : T < 2 ^ 272) :
-    Sphincs.messageDigestByte (digestOf T) p = byteN T p := by
-  rw [Sphincs.messageDigestByte, BitVec.extractLsb'_toNat, digestOf_toNat hT, Nat.shiftRight_eq_div_pow,
-    byteN]
-
-/-- **The statement's bit `p`, most significant first, is `T`'s bit `mdPos p`.** -/
-theorem messageDigestBit_eq {T p : Nat} (hT : T < 2 ^ 272) :
-    Sphincs.messageDigestBit (digestOf T) p = (T.testBit (mdPos p)).toNat := by
-  rw [Sphincs.messageDigestBit, messageDigestByte_eq hT, ← Nat.toNat_testBit, mdPos, testBit_byteN]
+/-- **EthLib's bit `p`, most significant first, is `T`'s bit `mdPos p`.** -/
+theorem msbBit_digestOf (T : Nat) {p : Nat} (hp : p < 272) :
+    msbBit (digestOf T) p = (T.testBit (mdPos p)).toNat := by
+  have h8 : p / 8 < DIGEST_BYTES := by show p / 8 < 34; omega
+  rw [msbBit, Vector.getElem?_eq_getElem h8, Option.getD_some, toNat_getElem_digestOf T h8,
+    Nat.shiftRight_eq_div_pow, ← Nat.toNat_testBit, mdPos, testBit_byteN]
   simp [show 7 - p % 8 < 8 by omega]
 
-/-- **The statement's FORS leaves are `forsLeafN`** (`base_2b`, Algorithm 19). -/
-theorem digestForsLeaves_val {T : Nat} (hT : T < 2 ^ 272) (c : Sphincs.ForsTreeIndex) :
-    (Sphincs.digestForsLeaves (digestOf T) c).val = forsLeafN T c.val := by
-  have hc := c.isLt
-  have hb : ∀ j < 10, Sphincs.messageDigestBit (digestOf T) (10 * c.val + j) =
-      (T.testBit (mdPos (10 * c.val + j))).toNat := fun j _ => messageDigestBit_eq hT
+/-- **EthLib's FORS leaves are `forsLeafN`** (`base_2b`, Algorithm 19). -/
+theorem digestLeaves_digestOf (T : Nat) (c : Fin FORS_TREES) :
+    ((digestLeaves (digestOf T))[c]).val = forsLeafN T c.val := by
+  have hc : c.val < 24 := c.isLt
+  have hb : ∀ j < 10, msbBit (digestOf T) (10 * c.val + j) =
+      (T.testBit (mdPos (10 * c.val + j))).toNat := fun j _ => msbBit_digestOf T (by omega)
   have hl := forsLeafN_lt T c.val
-  simp only [Sphincs.digestForsLeaves, Sphincs.forsLeafOfNat, Sphincs.forsTreeHeight]
-  simp only [List.range_succ, List.range_zero, List.nil_append, List.foldl_append, List.foldl_cons,
+  simp only [digestLeaves, Fin.getElem_fin, Vector.getElem_ofFn]
+  show msbField (digestOf T) (10 * c.val) 10 = _
+  simp only [msbField, List.range_succ, List.range_zero, List.nil_append, List.foldl_append, List.foldl_cons,
     List.foldl_nil]
   rw [hb 0 (by norm_num), hb 1 (by norm_num), hb 2 (by norm_num), hb 3 (by norm_num), hb 4 (by norm_num),
     hb 5 (by norm_num), hb 6 (by norm_num), hb 7 (by norm_num), hb 8 (by norm_num), hb 9 (by norm_num)]
@@ -613,18 +657,40 @@ theorem layerLeafN_bytes {T : Nat} :
   · rw [byteN, show 8 * 32 = 256 by norm_num]; omega
   · omega
 
-/-- **The statement's index is `indexN`** (Algorithm 19: the tree index cut to 18 bits, then the
+/-- The tree and leaf fields of a 34-byte list. -/
+theorem drop_take_fields (l : List UInt8) (h : l.length = 34) :
+    (l.drop 30).take 3 = [l[30], l[31], l[32]] ∧ (l.drop (30 + 3)).take 1 = [l[33]] := by
+  constructor
+  · apply List.ext_getElem (by simp [h])
+    intro i h1 h2
+    simp only [List.length_take, List.length_drop, h] at h1
+    have : i < 3 := by omega
+    interval_cases i <;> simp
+  · apply List.ext_getElem (by simp [h])
+    intro i h1 h2
+    simp only [List.length_take, List.length_drop, h] at h1
+    have : i = 0 := by omega
+    subst this
+    simp
+
+/-- **EthLib's index is `indexN`** (Algorithm 19: the tree index cut to 18 bits, then the
 bottom leaf). -/
-theorem digestIndex_val {T : Nat} (hT : T < 2 ^ 272) : (Sphincs.digestIndex (digestOf T)).val = indexN T := by
+theorem digestIndex_digestOf (T : Nat) : digestIndex (digestOf T) = indexN T := by
   obtain ⟨e0, e1, e2⟩ := layerLeafN_bytes (T := T)
   have b30 := byteN_lt T 30
   have b31 := byteN_lt T 31
   have b32 := byteN_lt T 32
   have b33 := byteN_lt T 33
-  simp only [Sphincs.digestIndex, Sphincs.messageDigestBigEndian, Sphincs.forsMessageByteCount,
-    Sphincs.treeIndexByteCount, Sphincs.leafIndexByteCount, List.range_succ, List.range_zero,
-    List.nil_append, List.foldl_append, List.foldl_cons, List.foldl_nil, messageDigestByte_eq hT, indexN,
-    e0, e1, e2]
+  have hl : (digestOf T).toList.length = 34 := by rw [Vector.length_toList]; rfl
+  obtain ⟨ht, hf⟩ := drop_take_fields _ hl
+  have g : ∀ p (hp : p < 34), ((digestOf T).toList[p]'(by rw [hl]; exact hp)).toNat = byteN T p :=
+    fun p hp => by rw [Vector.getElem_toList]; exact toNat_getElem_digestOf T (by exact hp)
+  show EthLib.Base.ByteOrder.ofBE (((digestOf T).toList.drop 30).take 3) % 2 ^ 18 * 2 ^ 8 +
+    EthLib.Base.ByteOrder.ofBE (((digestOf T).toList.drop (30 + 3)).take 1) % 2 ^ 8 = indexN T
+  rw [ht, hf]
+  simp only [EthLib.Base.ByteOrder.ofBE_cons, EthLib.Base.ByteOrder.ofBE_nil, List.length_cons,
+    List.length_nil, g 30 (by norm_num), g 31 (by norm_num), g 32 (by norm_num),
+    g 33 (by norm_num), indexN, e0, e1, e2]
   norm_num at b30 b31 b32 b33 ⊢
   omega
 
@@ -636,21 +702,25 @@ theorem layerLeafN_lt' (T : Nat) : layerLeafN T 0 < 2 ^ 8 ∧ layerLeafN T 1 < 2
   ⟨by simpa [sLeafLen] using layerLeafN_lt T 0, by simpa [sLeafLen] using layerLeafN_lt T 1,
     by simpa [sLeafLen] using layerLeafN_lt T 2⟩
 
-/-- **Each layer's leaf of the digest's index** is the layer's leaf the digest holds. -/
-theorem leafOfIndex_digest {T : Nat} (hT : T < 2 ^ 272) (l : Sphincs.Layer) :
-    (Sphincs.leafOfIndex l (Sphincs.digestIndex (digestOf T))).val = layerLeafN T l.val := by
+/-- **Each layer's key of the digest's index**: its leaf is the layer's leaf the digest holds. -/
+theorem ofIndex_leaf_digest (T : Nat) (l : EthLib.Cryptography.Sphincs.Layer) :
+    (OtsKey.ofIndex l (digestIndex (digestOf T))).leaf = layerLeafN T l.toNat := by
   obtain ⟨h0, h1, h2⟩ := layerLeafN_lt' T
-  rw [Sphincs.leafOfIndex]
-  simp only [digestIndex_val hT, indexN, Sphincs.bitsBelowLayer, Sphincs.layerHeight]
-  fin_cases l <;> simp <;> omega
+  rw [digestIndex_digestOf]
+  cases l <;> simp [OtsKey.ofIndex, EthLib.Cryptography.Sphincs.Layer.below,
+    EthLib.Cryptography.Sphincs.Layer.height, EthLib.Cryptography.Sphincs.Layer.toNat,
+    EthLib.Cryptography.Sphincs.Constants.LOWER_HEIGHT,
+    EthLib.Cryptography.Sphincs.Constants.TOP_HEIGHT, indexN] <;> omega
 
-/-- **Each layer's tree of the digest's index.** -/
-theorem treeOfIndex_digest {T : Nat} (hT : T < 2 ^ 272) (l : Sphincs.Layer) :
-    (Sphincs.treeOfIndex l (Sphincs.digestIndex (digestOf T))).val = layerTreeN T l.val := by
+/-- **Each layer's key of the digest's index**: its tree. -/
+theorem ofIndex_tree_digest (T : Nat) (l : EthLib.Cryptography.Sphincs.Layer) :
+    (OtsKey.ofIndex l (digestIndex (digestOf T))).tree = layerTreeN T l.toNat := by
   obtain ⟨h0, h1, h2⟩ := layerLeafN_lt' T
-  rw [Sphincs.treeOfIndex]
-  simp only [digestIndex_val hT, indexN, Sphincs.bitsBelowLayer, Sphincs.layerHeight, layerTreeN]
-  fin_cases l <;> simp <;> omega
+  rw [digestIndex_digestOf]
+  cases l <;> simp [OtsKey.ofIndex, EthLib.Cryptography.Sphincs.Layer.below,
+    EthLib.Cryptography.Sphincs.Layer.height, EthLib.Cryptography.Sphincs.Layer.toNat,
+    EthLib.Cryptography.Sphincs.Constants.LOWER_HEIGHT,
+    EthLib.Cryptography.Sphincs.Constants.TOP_HEIGHT, indexN, layerTreeN] <;> omega
 
 /-! ## The block, against the statement -/
 
@@ -659,15 +729,16 @@ theorem cellPairVal_toNat (lo hi : E) : (cellPairVal lo hi).toNat = cellNat lo +
     two_pow_mul_or (cellNat_lt lo), add_comm]
 
 /-- **The message digest's block, sound, against the statement**: the padding run; the four words at
-the claim pointer are the claim of `PK.seed`, `PK.root` and the message's two cells; and the
-statement's `H_msg` of the claim and the randomizer is `digestOf T` for a `T` whose bits and fields
-the block holds. -/
+the claim pointer are the claim of `PK.seed`, `PK.root` and the message's two cells; and EthLib's
+`H_msg` of the claim and the randomizer is `digestOf T` for a `T` whose bits and fields the block
+holds. -/
 theorem sDigestBlock_sound_stmt {κ : Nat} (hκ : κ ≤ 32) {L : MemoryImage κ}
     (hbb : ByteBits L.read (σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")))) (h : AtomsHold L.read σ sDigestBlock) :
     PadOK σ sPad ∧ ∃ c d, ClaimAt L.read (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (σ sPP) (σ sRoot) c d ∧ ∃ T, DigestAt σ T ∧
-        Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600
-          (sphincsClaimOf (σ sPP) (σ sRoot) c d).1 (cellVal (σ sRand))
-          (sphincsClaimOf (σ sPP) (σ sRoot) c d).2) = digestOf T := by
+        (hMsg sH (sd (σ sRand)) (sphincsClaimOf (σ sPP) (σ sRoot) c d).1.pkSeed
+          (sphincsClaimOf (σ sPP) (σ sRoot) c d).1.root
+          (LeanSphincs.bytesOfBits 32 (sphincsClaimOf (σ sPP) (σ sRoot) c d).2)).run =
+          digestOf T := by
   obtain ⟨hp, lP, lR, l2, l3, T, hD, hT⟩ := sDigestBlock_sound hκ hbb h
   refine ⟨hp, _, _, ⟨lP, lR, l2, l3⟩, T, hD, ?_⟩
   have hm : (cellPairVal (σ sM0) (σ sM1)).toNat = msgNat (σ sM0) (σ sM1) := cellPairVal_toNat _ _

@@ -74,15 +74,17 @@ def flatE (x : E) (tail : List ℕ) : List ℕ :=
 
 theorem flatE_eq (x : E) (tail : List ℕ) : flatE x tail = encode x ++ tail := rfl
 
-/-- Bit vectors `f i, …, f (n - 1)`, then `tail`. -/
-def flatBitsFrom {w n : ℕ} (f : Fin n → BitVec w) (i : ℕ) (tail : List ℕ) : List ℕ :=
-  if h : i < n then (f ⟨i, h⟩).toNat :: flatBitsFrom f (i + 1) tail else tail
+/-- Bytes' numbers, `v[i], …, v[n - 1]`, then `tail`. -/
+def flatBytesFrom {m n : ℕ} (v : Vector (Vector UInt8 m) n) (i : ℕ) (tail : List ℕ) : List ℕ :=
+  if h : i < n then bytesNat v[i] :: flatBytesFrom v (i + 1) tail else tail
 termination_by n - i
 
-theorem flatBits_eq {w n : ℕ} (f : Fin n → BitVec w) (tail : List ℕ) :
-    flatBitsFrom f 0 tail = encode f ++ tail := by
-  rw [finLoop_eq (fun i ↦ encode (f i)) tail (flatBitsFrom f · tail)
-    (fun i ↦ by rw [flatBitsFrom]; rfl) 0, List.drop_zero, encode_fin]
+theorem flatBytes_eq {m n : ℕ} (v : Vector (Vector UInt8 m) n) (tail : List ℕ) :
+    flatBytesFrom v 0 tail = encode v ++ tail := by
+  rw [finLoop_eq (fun i ↦ encode (v.get i)) tail (flatBytesFrom v · tail)
+    (fun i ↦ by rw [flatBytesFrom]; rfl) 0, List.drop_zero]
+  show _ = encode v.get ++ tail
+  rw [encode_fin]
 
 /-- Two lanes each, `v[i], …, v[n - 1]`, then `tail`. -/
 def flatLanesFrom {n : ℕ} (v : Vector EthLib.Cryptography.Hash.Keccak.Lanes2 n) (i : ℕ)
@@ -188,7 +190,7 @@ theorem flatXmssClaim_eq (c : LeanXmssClaim) (tail : List ℕ) :
 
 /-- A leanSPHINCS claim: the key's seed and root, the message. -/
 def flatSphincsClaim (c : LeanSphincsClaim) (tail : List ℕ) : List ℕ :=
-  c.1.publicSeed.toNat :: c.1.root.toNat :: c.2.toNat :: tail
+  bytesNat c.1.pkSeed :: bytesNat c.1.root :: c.2.toNat :: tail
 
 theorem flatSphincsClaim_eq (c : LeanSphincsClaim) (tail : List ℕ) :
     flatSphincsClaim c tail = encode c ++ tail := rfl
@@ -319,54 +321,53 @@ theorem flatXmssSignature_eq (σ : EthLib.Cryptography.Xmss.Signature) (tail : L
   rfl
 
 /-- A FORS tree's opening: its secret, its path. -/
-def flatForsOpening (o : Sphincs.ForsTreeOpening) (tail : List ℕ) : List ℕ :=
-  o.secret.toNat :: flatBitsFrom o.path 0 tail
+def flatForsOpening (o : EthLib.Cryptography.Sphincs.TreeOpening) (tail : List ℕ) : List ℕ :=
+  bytesNat o.secret :: flatBytesFrom o.path 0 tail
 
-theorem flatForsOpening_eq (o : Sphincs.ForsTreeOpening) (tail : List ℕ) :
+theorem flatForsOpening_eq (o : EthLib.Cryptography.Sphincs.TreeOpening) (tail : List ℕ) :
     flatForsOpening o tail = encode o ++ tail := by
-  rw [flatForsOpening, flatBits_eq]
+  rw [flatForsOpening, flatBytes_eq]
   rfl
 
-/-- FORS openings `i, …`, then `tail`. -/
-def flatForsFrom (f : Sphincs.ForsTreeIndex → Sphincs.ForsTreeOpening) (i : ℕ)
+/-- FORS openings `v[i], …`, then `tail`. -/
+def flatForsFrom {n : ℕ} (v : Vector EthLib.Cryptography.Sphincs.TreeOpening n) (i : ℕ)
     (tail : List ℕ) : List ℕ :=
-  if h : i < Sphincs.forsTreeCount then flatForsOpening (f ⟨i, h⟩) (flatForsFrom f (i + 1) tail)
-  else tail
-termination_by Sphincs.forsTreeCount - i
+  if h : i < n then flatForsOpening v[i] (flatForsFrom v (i + 1) tail) else tail
+termination_by n - i
+
+theorem flatFors_eq {n : ℕ} (v : Vector EthLib.Cryptography.Sphincs.TreeOpening n)
+    (tail : List ℕ) : flatForsFrom v 0 tail = encode v ++ tail := by
+  rw [finLoop_eq (fun i ↦ encode (v.get i)) tail (flatForsFrom v · tail)
+    (fun i ↦ by rw [flatForsFrom]; simp only [flatForsOpening_eq]; rfl) 0, List.drop_zero]
+  show _ = encode v.get ++ tail
+  rw [encode_fin]
 
 /-- A leanSPHINCS layer's signature: its counter, its chains' values, its path. -/
-def flatSphincsLayer {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer)
-    (tail : List ℕ) : List ℕ :=
-  s.counter.toNat :: flatBitsFrom s.chainValues 0 (flatBitsFrom s.authenticationPath 0 tail)
+def flatSphincsLayer {layer : EthLib.Cryptography.Sphincs.Layer}
+    (s : EthLib.Cryptography.Sphincs.LayerSignature layer) (tail : List ℕ) : List ℕ :=
+  s.counter.toNat :: flatBytesFrom s.chainValues 0 (flatBytesFrom s.path 0 tail)
 
-theorem flatSphincsLayer_eq {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer)
-    (tail : List ℕ) : flatSphincsLayer s tail = encode s ++ tail := by
-  rw [flatSphincsLayer, flatBits_eq, flatBits_eq]
-  show _ = (encode s.counter ++ encode s.chainValues ++ encode s.authenticationPath) ++ tail
+theorem flatSphincsLayer_eq {layer : EthLib.Cryptography.Sphincs.Layer}
+    (s : EthLib.Cryptography.Sphincs.LayerSignature layer) (tail : List ℕ) :
+    flatSphincsLayer s tail = encode s ++ tail := by
+  rw [flatSphincsLayer, flatBytes_eq, flatBytes_eq]
+  show _ = (encode s.counter ++ (encode s.chainValues ++ encode s.path)) ++ tail
   simp only [List.append_assoc]
   rfl
 
-/-- A leanSPHINCS signature's layers `i, …`, then `tail`. -/
-def flatSphincsLayersFrom (σ : Sphincs.Signature) (i : ℕ) (tail : List ℕ) : List ℕ :=
-  if h : i < Sphincs.layerCount then flatSphincsLayer (σ.layers ⟨i, h⟩)
-    (flatSphincsLayersFrom σ (i + 1) tail) else tail
-termination_by Sphincs.layerCount - i
+/-- A leanSPHINCS signature: its randomizer, its FORS openings, its bottom, middle and top
+layers' signatures. -/
+def flatSphincsSignature (σ : EthLib.Cryptography.Sphincs.Signature) (tail : List ℕ) :
+    List ℕ :=
+  bytesNat σ.randomizer :: flatForsFrom σ.fors 0 (flatSphincsLayer σ.bottom
+    (flatSphincsLayer σ.middle (flatSphincsLayer σ.top tail)))
 
-/-- A leanSPHINCS signature: its randomizer, its FORS openings, its layers. -/
-def flatSphincsSignature (σ : Sphincs.Signature) (tail : List ℕ) : List ℕ :=
-  σ.randomizer.toNat :: flatForsFrom σ.forsOpening 0 (flatSphincsLayersFrom σ 0 tail)
-
-theorem flatSphincsSignature_eq (σ : Sphincs.Signature) (tail : List ℕ) :
+theorem flatSphincsSignature_eq (σ : EthLib.Cryptography.Sphincs.Signature) (tail : List ℕ) :
     flatSphincsSignature σ tail = encode σ ++ tail := by
-  have hl := finLoop_eq (fun i ↦ encode (σ.layers i)) tail (flatSphincsLayersFrom σ · tail)
-    (fun i ↦ by rw [flatSphincsLayersFrom]; simp only [flatSphincsLayer_eq]) 0
-  have hf := finLoop_eq (fun i ↦ encode (σ.forsOpening i)) (flatSphincsLayersFrom σ 0 tail)
-    (flatForsFrom σ.forsOpening · (flatSphincsLayersFrom σ 0 tail))
-    (fun i ↦ by rw [flatForsFrom]; simp only [flatForsOpening_eq]) 0
-  rw [flatSphincsSignature, hf, hl, List.drop_zero, List.drop_zero]
-  show _ = (encode σ.randomizer ++ encode σ.forsOpening ++
-    (List.ofFn fun layer ↦ encode (σ.layers layer)).flatten) ++ tail
-  rw [encode_fin]
+  rw [flatSphincsSignature, flatSphincsLayer_eq, flatSphincsLayer_eq, flatSphincsLayer_eq,
+    flatFors_eq]
+  show _ = (encode σ.randomizer ++ (encode σ.fors ++ (encode σ.bottom ++ (encode σ.middle ++
+    encode σ.top)))) ++ tail
   simp only [List.append_assoc]
   rfl
 
@@ -384,11 +385,11 @@ theorem flatXmssRaws_eq (l : List (LeanXmssClaim × EthLib.Cryptography.Xmss.Sig
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- Raw leanSPHINCS signatures with their claims, then `tail`. -/
-def flatSphincsRaws : List (LeanSphincsClaim × Sphincs.Signature) → List ℕ → List ℕ
+def flatSphincsRaws : List (LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) → List ℕ → List ℕ
   | [], tail => tail
   | p :: ps, tail => flatSphincsClaim p.1 (flatSphincsSignature p.2 (flatSphincsRaws ps tail))
 
-theorem flatSphincsRaws_eq (l : List (LeanSphincsClaim × Sphincs.Signature)) (tail : List ℕ) :
+theorem flatSphincsRaws_eq (l : List (LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature)) (tail : List ℕ) :
     l.length :: flatSphincsRaws l tail = encode l ++ tail :=
   listLoop_eq flatSphincsRaws (fun p t ↦ flatSphincsClaim p.1 (flatSphincsSignature p.2 t))
     (fun p t ↦ by

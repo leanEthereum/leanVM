@@ -22,17 +22,13 @@ path = "../Statement"
 name = "common"
 path = "../common"
 
-# The end theorems of leanXMSS (formal/lean_xmss, EthLib's theorem carried to the statement),
-# leanSPHINCS (formal/lean_sphincs) and LeanDA (formal/lean_da), which `LeanVM.lean` collects,
-# built here with this package's toolchain and dependencies, so they come first: a later
-# requirement's versions take precedence.
+# The end theorems of leanXMSS (formal/lean_xmss, EthLib's theorem carried to the statement) and
+# LeanDA (formal/lean_da), which `LeanVM.lean` collects with leanSPHINCS's (EthLib's theorem,
+# carried by `common`), built here with this package's toolchain and dependencies, so they come
+# first: a later requirement's versions take precedence.
 [[require]]
 name = "lean-xmss-security"
 path = "../lean_xmss"
-
-[[require]]
-name = "lean-sphincs-security"
-path = "../lean_sphincs"
 
 [[require]]
 name = "lean-da-security"
@@ -133,9 +129,8 @@ name = "node-vectors"
 root = "NodeVectors"
 srcDir = "cli"
 
-# EthLib's test vectors of the signature schemes on the statement's leanSPHINCS and leanXMSS,
-# compiled (cli/SchemeVectors.lean): key generation, signing and verification against the crate's;
-# CI runs it after `lake test`.
+# EthLib's leanXMSS test vectors on the statement's leanXMSS, compiled (cli/SchemeVectors.lean):
+# key generation, signing and verification against the crate's; CI runs it after `lake test`.
 [[lean_exe]]
 name = "scheme-vectors"
 root = "SchemeVectors"

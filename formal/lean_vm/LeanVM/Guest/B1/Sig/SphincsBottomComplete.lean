@@ -19,7 +19,7 @@ the body is `sDigestBlock`, `sForsAddrs` and `sForsB`
 . `sBottom_complete`: for a claim of `pk` and `m` and a signature `sig`, under the
 blocks' completeness, they complete with the padding run, `PK.seed`, `PK.root`, the digest's number
 `digestT pk m sig` (`DigestAt`), the byte table's pointers, the bottom key's `A0` and `A1`, and the
-FORS key cell (`forsKeyCell`, whose value is the statement's FORS key, `sForsKeyOf_eq`). The
+FORS key cell (`forsKeyCell`, whose bytes are EthLib's FORS key, `sForsKeyOf_eq`). The
 signature's FORS openings are hinted (`forsSecretCell`, `forsSibCell`).
 -/
 
@@ -80,21 +80,21 @@ theorem sDigestBlock_pops (σ : Val) :
   exact h
 
 /-- The second `H_msg` call's unused bytes, as a number: its low limb's bits from `16`. -/
-def spUnusedN (pk : Sphincs.PublicKey) (m : HashSig.Message) (R : HashSig.Randomizer) : Nat :=
+def spUnusedN (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (R : EthLib.Cryptography.Sphincs.Randomizer) : Nat :=
   unusedOf (digestHalves (keccak256
-    (hmsgBytes (cellOf128 R) (cellOf128 pk.publicSeed) (cellOf128 pk.root) m.toNat 1))).1
+    (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 1))).1
 
 /-- **The entries of the stages up to FORS**: the randomizer, the unused bytes, FORS's. -/
-def bottomPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : List Pop :=
-  [("sp_rand", [cellOf128 sig.randomizer]), ("sp_unused", (List.range 6).map fun j =>
+def bottomPops (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature) : List Pop :=
+  [("sp_rand", [dc sig.randomizer]), ("sp_unused", (List.range 6).map fun j =>
     ofK (addressOfIndex (spUnusedN pk m sig.randomizer / 256 ^ j % 256)))] ++
-  forsPops (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
+  forsPops (dc pk.pkSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
     (layerLeafN (digestT pk m sig) 0) (forsLeafN (digestT pk m sig)) (forsSecretCell sig) (forsSibCell sig)
 
 /-- What the stages up to FORS leave, for the claim of `pk` and `m` signed by `sig`. -/
-def BottomPost (bb : E) (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
+def BottomPost (bb : E) (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature)
     (σ : Val) : Prop :=
-  PadOK σ sPad ∧ σ sPP = cellOf128 pk.publicSeed ∧ σ sRoot = cellOf128 pk.root ∧
+  PadOK σ sPad ∧ σ sPP = dc pk.pkSeed ∧ σ sRoot = dc pk.root ∧
     DigestAt σ (digestT pk m sig) ∧ TablePtrs bb σ sDigestBlock ∧
     σ sA0B = adrsCell0 0 (layerTreeN (digestT pk m sig) 0) ∧
     σ sKeyB = adrsCell1 0 (layerLeafN (digestT pk m sig) 0) 0 0 ∧ σ sForsPk = forsKeyCell pk m sig
@@ -106,8 +106,8 @@ theorem sDigestBlock_ptrs : ∀ q ∈ loadPtrs sDigestBlock, q < 1372 := by deci
 theorem sForsAddrs_seq : SeqOK 1372 sForsAddrs 1382 := seqB_ok (by decide +kernel)
 
 /-- `BottomPost` reads values below `n5249` only. -/
-theorem BottomPost.congr {bb : E} {pk : Sphincs.PublicKey} {m : HashSig.Message}
-    {sig : Sphincs.Signature} {σ σ' : Val} (h : BottomPost bb pk m sig σ)
+theorem BottomPost.congr {bb : E} {pk : EthLib.Cryptography.Sphincs.PublicKey} {m : HashSig.Message}
+    {sig : EthLib.Cryptography.Sphincs.Signature} {σ σ' : Val} (h : BottomPost bb pk m sig σ)
     (ha : ∀ k < 5249, σ' (.n k) = σ (.n k)) : BottomPost bb pk m sig σ' := by
   obtain ⟨hp, hpp, hr, hd, hq, ha0, hk, hf⟩ := h
   refine ⟨hp.congr (b := 5249) (by unfold sPad; omega) fun j hj => (ha j hj).symm,
@@ -122,9 +122,9 @@ theorem BottomPost.congr {bb : E} {pk : Sphincs.PublicKey} {m : HashSig.Message}
 /-- **The digest, the bottom key's address and FORS complete** for the claim of `pk` and `m` at
 `n0`, the byte table at `n1`, a signature `sig`. -/
 theorem sBottom_complete (hB : SphincsBlocksComplete) (hm : MemOK rd 256) {bb : E}
-    (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
+    (hbb : ByteBits rd bb) (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature)
     (σ : Val) (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
-    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
+    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (dc pk.pkSeed) (dc pk.root) (msgLo m) (msgHi m)) :
     Completes C rd (val% «verify_sig_lean_sphincs» "pp") (val% «verify_sig_lean_sphincs» "ctr[0]@1") (sDigestBlock ++ (sForsAddrs ++ sForsB.1)) σ (fun σ' => BottomPost bb pk m sig σ' ∧
       FallPops rd σ' (sDigestBlock ++ (sForsAddrs ++ sForsB.1)) (bottomPops pk m sig) ∧ SBits σ') := by
   set T := digestT pk m sig with hTd
@@ -133,8 +133,7 @@ theorem sBottom_complete (hB : SphincsBlocksComplete) (hm : MemOK rd 256) {bb : 
     (fun σA heA hA => ?_)
   obtain ⟨hppA, hrA, hrdA, hpA, hdA, hqA, hunA, hSA⟩ := hA
   replace hdA : DigestAt σA T := by
-    have e : (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk
-      sig.randomizer m)).toNat = T := rfl
+    have e : hmsgT (dc sig.randomizer) (dc pk.pkSeed) (dc pk.root) m.toNat = T := rfl
     rw [e] at hdA; exact hdA
   replace hqA := tablePtrs_of_digestPtrs hqA
   refine Completes.seq sForsAddrs_seq (by norm_num) (fun σB heB hAt => ?_)
@@ -142,7 +141,7 @@ theorem sBottom_complete (hB : SphincsBlocksComplete) (hm : MemOK rd 256) {bb : 
   have hdB := hdA.congr tB
   obtain ⟨ha0B, hkB⟩ := sForsAddrs_vals hdB.2.2.2.1 hdB.2.2.2.2 hAt
   have hpB : PadOK σB sPad := hpA.congr (b := 1372) (by unfold sPad; omega) fun j hj => (tB j hj).symm
-  have hppB : σB sPP = cellOf128 pk.publicSeed := by
+  have hppB : σB sPP = dc pk.pkSeed := by
     rw [show sPP = .n (val% «verify_sig_lean_sphincs» "pp") from rfl, tB 2 (by norm_num)]; exact hppA
   have hF := hB.fors C rd σB (layerTreeN T 0) (layerLeafN T 0) (forsLeafN T) (forsSecretCell sig)
     (forsSibCell sig) hpB ha0B hkB

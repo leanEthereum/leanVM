@@ -42,7 +42,8 @@ structure Theorems
   /-- leanXMSS is strongly unforgeable, for one key (`LeanXmss.lean`). -/
   leanXmssStronglyUnforgeable : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable
   /-- leanSPHINCS is strongly unforgeable, for one key (`LeanSphincs.lean`). -/
-  leanSphincsStronglyUnforgeable : Sphincs.LeanSphincsStronglyUnforgeable
+  leanSphincsStronglyUnforgeable :
+    LeanSphincs.RandomPermutationModel.LeanSphincsStronglyUnforgeable
 
   /-- LeanDA is complete, for every `π` (`LeanDa.lean`). -/
   leanDaComplete : LeanDa.LeanDaComplete

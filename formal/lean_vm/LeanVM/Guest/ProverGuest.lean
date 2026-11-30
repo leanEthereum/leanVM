@@ -45,10 +45,6 @@ theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
   rw [Prover.cellOfBytes, Hints.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
     LeanVM.Wire.littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
 
-theorem cell128_eq : Prover.cell128 = Hints.cell128 := by
-  funext v
-  rw [Prover.cell128, Hints.cell128, cellOfBytes_eq (by simp [HashSig.littleEndianBytes])]
-
 theorem cellOfLanes_eq : Prover.cellOfLanes = Hints.cellOfLanes := by
   funext w
   rw [Prover.cellOfLanes, Hints.cellOfLanes, cellOfBytes_eq (by simp)]
@@ -65,9 +61,13 @@ theorem cellsOfBytes_eq : Prover.cellsOfBytes = Hints.cellsOfBytes := by
       _ ≤ b.length := by rw [Nat.mul_comm]; exact Nat.div_mul_le_self _ _
   omega
 
+theorem cellOfDigest_eq : Prover.cellOfDigest = Hints.cellOfDigest := by
+  funext v
+  rw [Prover.cellOfDigest, Hints.cellOfDigest, cellOfBytes_eq (by simp)]
+
 theorem ordered_eq : Prover.ordered = Hints.ordered := by
   funext r a b
-  simp only [Prover.ordered, Hints.ordered, cell128_eq]
+  simp only [Prover.ordered, Hints.ordered, cellOfDigest_eq]
 
 /-! ## Coverage -/
 
@@ -107,14 +107,14 @@ theorem sphincsForsNodes_eq : Prover.sphincsForsNodes = Hints.sphincsForsNodes :
   simp only [Prover.sphincsForsNodes, Hints.sphincsForsNodes, ordered_eq]
 
 theorem sphincsLayer_eq : Prover.sphincsLayer = Hints.sphincsLayer := by
-  funext p i σ lay d
-  simp only [Prover.sphincsLayer, Hints.sphincsLayer, ordered_eq, cell128_eq]
+  funext p i lay part d
+  simp only [Prover.sphincsLayer, Hints.sphincsLayer, ordered_eq, cellOfDigest_eq]
   rfl
 
 theorem sphincsHints_eq : Prover.sphincsHints = Hints.sphincsHints := by
   funext pk m σ
   simp only [Prover.sphincsHints, Hints.sphincsHints, sphincsLayer_eq, sphincsForsNodes_eq,
-    cell128_eq]
+    cellOfDigest_eq]
   rfl
 
 /-! ## Children -/
@@ -212,7 +212,8 @@ theorem childSlotPushes_eq : Prover.childSlotPushes = Hints.childSlotPushes := b
 theorem honestPushes_eq (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Prover.honestPushes bytecode seed s w = Hints.honestPushes bytecode seed s w := by
   simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, cellsOfBytes_eq,
-    claimBytes_xmss, xmssHints_eq, sphincsHints_eq, childSlotPushes_eq, childHints_eq,
+    claimBytes_xmss, claimBytes_sphincs, xmssHints_eq, sphincsHints_eq, childSlotPushes_eq,
+    childHints_eq,
     Prover.batchPushes, Hints.batchPushes]
   rfl
 

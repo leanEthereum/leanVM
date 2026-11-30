@@ -34,6 +34,7 @@ ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq
 ram_enc LeanVM.Guest.B1.OqShape
 ram_enc LeanVM.Guest.DecodeR.CellTabs
+ram_enc EthLib.Cryptography.Sphincs.Layer
 
 /-! ## The tables, literals of the program
 
@@ -151,12 +152,9 @@ ram_rewrite oqShapeAt_eq
 ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.length
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
-ram_measure LeanVM.Ram.Lang.Flat.flatBitsFrom := fun _ n _ i _ ↦ n - i
+ram_measure LeanVM.Ram.Lang.Flat.flatBytesFrom := fun _ n _ i _ ↦ n - i
 ram_measure LeanVM.Ram.Lang.Flat.flatLanesFrom := fun n _ i _ ↦ n - i
-ram_measure LeanVM.Ram.Lang.Flat.flatForsFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
-ram_measure LeanVM.Ram.Lang.Flat.flatSphincsLayersFrom := fun _ i _ ↦ Sphincs.layerCount - i
-
-ram_rewrite LeanVM.Ram.Lang.Flat.layers_eq_layerAt
+ram_measure LeanVM.Ram.Lang.Flat.flatForsFrom := fun n _ i _ ↦ n - i
 
 /-! ## A cell's bits, as their number -/
 
@@ -193,6 +191,12 @@ theorem xl_eq (c : E) : B1.Sig.xl c = lanes2OfFin ⟨B1.Sig.cellNat c, B1.Sig.ce
 ram_rewrite cellVal_eq
 ram_rewrite cellPairVal_eq
 ram_rewrite xl_eq
+
+/-- A cell's `16` bytes, from the number of its `128` bits. -/
+theorem sd_eq (c : E) : B1.Sig.sd c = bytesOfFin (n := 16) ⟨B1.Sig.cellNat c, B1.Sig.cellNat_lt c⟩ := by
+  rw [B1.Sig.sd, cellVal_eq]; rfl
+
+ram_rewrite sd_eq
 
 end
 

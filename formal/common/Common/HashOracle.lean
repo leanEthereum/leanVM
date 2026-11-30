@@ -9,7 +9,7 @@ public import Common.WithHash
 # The model with a Keccak-256 oracle, a proof device
 
 The statement's model has coins, `π` and `π⁻¹` and nothing else (`RandomPermutationOracles`): every party hashes
-with Keccak-256 over `π` (`keccak256OverPermutation`). The proofs of `common`, `lean_xmss`, `lean_sphincs` and
+with Keccak-256 over `π` (`keccak256OverPermutation`). The proofs of `common` and
 `lean_da` reason with Keccak-256 as one more oracle, answered by the sponge over the same lazily
 sampled permutation (`KSpecH`, `kImplH`, `runKH`), a hash of `n` bytes costing its `⌊n / 136⌋ + 1`
 permutation calls (`permCallsH`), and with the SUF-CMA game over it (`SufCma.rpmGameH`). `Common.PiOnly` proves that the statement's games are these games with each hash

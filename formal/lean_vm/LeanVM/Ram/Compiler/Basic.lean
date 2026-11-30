@@ -67,7 +67,8 @@ def rules : List (Name × Name) := [
   (`LeanVM.Ram.Lang.lanes2OfFin, ``Rule.lanes2OfFin),
   (`LeanVM.Ram.Lang.lanes2Nat, ``Rule.lanes2Nat),
   (``UInt32.ofNatLT, ``Rule.uint32OfNatLT), (``UInt32.toNat, ``Rule.uint32ToNat),
-  (`LeanVM.Ram.Lang.depFin3, ``Rule.depFin3),
+  (``UInt32.ofBitVec, ``Rule.uint32OfBitVec), (`LeanVM.Ram.Lang.bytesOfFin, ``Rule.bytesOfFin),
+  (`LeanVM.Ram.Lang.bytesNat, ``Rule.bytesNat),
   -- the guest decoder's tables (`Guest/DecoderTables/GuestTables.lean`), as literals
   (`LeanVM.Guest.DecoderTables.guestEntries, ``Rule.literalNats),
   (`LeanVM.Guest.DecoderTables.guestArgCounts, ``Rule.literalNats),

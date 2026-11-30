@@ -81,7 +81,7 @@ def nodeRel (c : Case) : List (String × Bool) :=
       => LeanXmss.verifyWithKeccak cl.1 (LeanXmss.lanesOfBits cl.2) σ)
     (·.statement.claims.xmss) ++
   held w.children "leanSPHINCS" s.claims.sphincs w.sphincsSignatures (fun cl σ
-      => Sphincs.verifyWithKeccak cl.1 cl.2 σ)
+      => LeanSphincs.verifyWithKeccak cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
   (match w.daMatrix with
     | some (cl, m) =>

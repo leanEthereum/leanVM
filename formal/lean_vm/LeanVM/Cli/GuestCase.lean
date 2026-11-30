@@ -81,13 +81,21 @@ def deferR : R BytecodeClaim := do
   expect "defer"
   return ⟨← many eR, ← eR⟩
 
+/-- A leanSPHINCS digest from the 128-bit number of its 16 bytes, the low first. -/
+def bytes16 (x : BitVec 128) : EthLib.Cryptography.Sphincs.Digest := LeanSphincs.bytesOfBits 16 x
+
+def bytesVec16 {n : Nat} (xs : List (BitVec 128)) : Vector EthLib.Cryptography.Sphincs.Digest n :=
+  Vector.ofFn fun i => bytes16 (xs.getD i 0)
+
 def statementR : R NodeStatement := do
   expect "xmss"
   let xmss ← many do
     let ((r, p), m) ← claimR
     return ((⟨ofDigestLanes r, ofDigestLanes p⟩ : EthLib.Cryptography.Xmss.PublicKey), m)
   expect "sphincs"
-  let sphincs ← many do let ((p, r), m) ← claimR; return ((⟨p, r⟩ : Sphincs.PublicKey), m)
+  let sphincs ← many do
+    let ((p, r), m) ← claimR
+    return ((⟨bytes16 p, bytes16 r⟩ : EthLib.Cryptography.Sphincs.PublicKey), m)
   expect "da"
   let da ← digestR
   return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
@@ -116,16 +124,20 @@ def xmssSigR : R EthLib.Cryptography.Xmss.Signature := do
   let top ← layer
   return ⟨UInt32.ofNat index, bottom, top⟩
 
-def sphincsSigR : R Sphincs.Signature := do
+def sphincsLayerR (l : EthLib.Cryptography.Sphincs.Layer) :
+    R (EthLib.Cryptography.Sphincs.LayerSignature l) := do
+  return ⟨UInt32.ofNat (← nat), bytesVec16 (← many d128), bytesVec16 (← many d128)⟩
+
+def sphincsSigR : R EthLib.Cryptography.Sphincs.Signature := do
   let randomizer ← d128
-  let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
-    return (⟨← d128, fn128 (← many d128)⟩ : Sphincs.ForsTreeOpening)
-  let layers ← (List.range Sphincs.layerCount).mapM fun _ => do
-    return (BitVec.ofNat 32 (← nat), (← many d128), (← many d128))
-  let layer := fun (l : Sphincs.Layer) =>
-    let (counter, values, path) := layers.getD l.val (0, [], [])
-    (⟨counter, fn128 values, fn128 path⟩ : Sphincs.LayerSignature l)
-  return ⟨randomizer, fun c => fors.getD c ⟨0, fun _ => 0⟩, layer⟩
+  let fors ← (List.range EthLib.Cryptography.Sphincs.Constants.FORS_TREES).mapM fun _ => do
+    return (⟨bytes16 (← d128), bytesVec16 (← many d128)⟩ :
+      EthLib.Cryptography.Sphincs.TreeOpening)
+  let bottom ← sphincsLayerR .bottom
+  let middle ← sphincsLayerR .middle
+  let top ← sphincsLayerR .top
+  return ⟨bytes16 randomizer, Vector.ofFn fun c => fors.getD c ⟨bytes16 0, bytesVec16 []⟩, bottom,
+    middle, top⟩
 
 /-- A raw leanXMSS signature with its claim. -/
 def rawXmssR : R (LeanXmssClaim × EthLib.Cryptography.Xmss.Signature) := do
@@ -134,9 +146,9 @@ def rawXmssR : R (LeanXmssClaim × EthLib.Cryptography.Xmss.Signature) := do
       ← xmssSigR)
 
 /-- A raw leanSPHINCS signature with its claim. -/
-def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do
+def rawSphincsR : R (LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) := do
   let ((p, r), m) ← claimR
-  return (((⟨p, r⟩ : Sphincs.PublicKey), m), ← sphincsSigR)
+  return (((⟨bytes16 p, bytes16 r⟩ : EthLib.Cryptography.Sphincs.PublicKey), m), ← sphincsSigR)
 
 def daWitnessR : R LeanVM.Da.MatrixWitness := do return ⟨← many (many eR)⟩
 

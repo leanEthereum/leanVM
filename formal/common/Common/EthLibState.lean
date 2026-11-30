@@ -1,23 +1,22 @@
 module
 
-public import Statement.LeanXmss
+public import Statement.RandomPermutation
 public import EthLib.Cryptography.Proofs.LazyPermutation
 
 /-!
 # The Keccak state and the permutation's oracles, as leanVM and EthLib hold them
 
 leanVM holds a Keccak state as a vector of its `25` lanes, EthLib as a structure of `25` fields,
-lane `x + 5y` in both at the number `x + 5y`: the statement's two maps (`LeanXmss.stateToEthLib`,
-`LeanXmss.stateOfEthLib`) are inverse, one bijection (`stateEquiv`). EthLib's oracles (coins, `π`
-and `π⁻¹`) are leanVM's at the same lanes (`ethLibOracles`).
+lane `x + 5y` in both at the number `x + 5y`: the statement's two maps (`stateToEthLib`,
+`stateOfEthLib`, `Statement/Keccak.lean`) are inverse, one bijection (`stateEquiv`). EthLib's
+oracles (coins, `π` and `π⁻¹`) are leanVM's at the same lanes (`ethLibOracles`).
 -/
 
 @[expose] public section
 
-namespace XmssSecurity
+namespace Common
 
-open LeanVM.Semantics (KeccakState)
-open LeanXmss (stateToEthLib stateOfEthLib)
+open LeanVM.Semantics (KeccakState stateToEthLib stateOfEthLib)
 
 /-- leanVM's layout, carried to EthLib's and back, is unchanged. -/
 theorem stateOfEthLib_stateToEthLib (s : KeccakState) : stateOfEthLib (stateToEthLib s) = s := by
@@ -35,7 +34,7 @@ theorem stateToEthLib_stateOfEthLib (s : EthLib.Cryptography.Hash.Keccak.State) 
 def stateEquiv : KeccakState ≃ EthLib.Cryptography.Hash.Keccak.State :=
   ⟨stateToEthLib, stateOfEthLib, stateOfEthLib_stateToEthLib, stateToEthLib_stateOfEthLib⟩
 
-open OracleComp OracleSpec Common
+open OracleComp OracleSpec
 open EthLib.Cryptography.LazyPermutation (PermSpec)
 open EthLib.Cryptography.Hash.Keccak (State)
 
@@ -48,6 +47,6 @@ def ethLibOracles : QueryImpl (unifSpec + PermSpec State) (OracleComp RandomPerm
   | .inr (.inr s) => stateEquiv <$>
       liftM (RandomPermutationOracles.query (.inr (.inverse (stateEquiv.symm s))))
 
-end XmssSecurity
+end Common
 
 end

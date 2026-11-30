@@ -57,33 +57,38 @@ def sPathKid (l j : Nat) : Nat :=
 
 /-! ## Reading the values -/
 
+open EthLib.Cryptography.Sphincs (Layer LayerSignature TreeOpening Signature)
+open EthLib.Cryptography.Sphincs.Constants (V)
+
 /-- **The chain values `sp_wots`'s frame `σ` holds**: chain `i`'s start, hinted in the arm its
 group's dispatch takes, the group's digit word the exponent of its selector (`spState`, `spN`,
 `spStartAt`), in the guest's numbering (`spRen`). -/
-noncomputable def sChainValuesOf (σ : Val) : Sphincs.ChainIndex → HashSig.Digest :=
-  fun i => cellVal (σ (spRen (spStartAt (fun p => logG (σ (spRen (.n (spState p).2.2))) (4 ^ spN p))
-    i.val)))
+noncomputable def sChainValuesOf (σ : Val) : Vector EthLib.Cryptography.Sphincs.Digest V :=
+  Vector.ofFn fun i => sd (σ (spRen (spStartAt (fun p => logG (σ (spRen (.n (spState p).2.2)))
+    (4 ^ spN p)) i.val)))
 
 /-- **FORS tree `c`'s opening**: its secret, and the sibling at each height. -/
-def sForsOpeningOf (σ : Val) (c : Nat) : Sphincs.ForsTreeOpening where
-  secret := cellVal (σ (.n (sForsBase c)))
-  path z := cellVal (siblingOf σ (sForsBit (10 * c + z.val)) (sForsKid c z.val))
+def sForsOpeningOf (σ : Val) (c : Nat) : TreeOpening where
+  secret := sd (σ (.n (sForsBase c)))
+  path := Vector.ofFn fun z => sd (siblingOf σ (sForsBit (10 * c + z.val)) (sForsKid c z.val))
 
 /-- **Layer `l`'s one-time signature and path**, its chain values off the frame of its call. -/
-noncomputable def sLayerOf (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
-    Sphincs.LayerSignature l where
-  counter := BitVec.ofNat 32 (beWordAt 0 (cellNat (σ (sCtrOf l.val))))
+noncomputable def sLayerOf (σ : Val) (V : FrameMap) (l : Layer) : LayerSignature l where
+  counter := UInt32.ofNat (beWordAt 0 (cellNat (σ (sCtrOf l.toNat))))
   chainValues := sChainValuesOf
-    (V fn_idx% «sp_wots» [σ sPP, σ (sA0Of l.val), σ (sA1Of l.val), σ (sEncOf l.val)] [σ (sLeafOf l.val)])
-  authenticationPath j :=
-    cellVal (siblingOf σ (sLeafBit (sOffOf l.val + j.val)) (sPathKid l.val j.val))
+    (V fn_idx% «sp_wots» [σ sPP, σ (sA0Of l.toNat), σ (sA1Of l.toNat), σ (sEncOf l.toNat)]
+      [σ (sLeafOf l.toNat)])
+  path := Vector.ofFn fun j =>
+    sd (siblingOf σ (sLeafBit (sOffOf l.toNat + j.val)) (sPathKid l.toNat j.val))
 
 /-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, read off its valuation `σ` and
 the frame map `V`. -/
-noncomputable def sphincsSigOf (σ : Val) (V : FrameMap) : Sphincs.Signature where
-  randomizer := cellVal (σ sRand)
-  forsOpening c := sForsOpeningOf σ c.val
-  layers l := sLayerOf σ V l
+noncomputable def sphincsSigOf (σ : Val) (V : FrameMap) : Signature where
+  randomizer := sd (σ sRand)
+  fors := Vector.ofFn fun c => sForsOpeningOf σ c.val
+  bottom := sLayerOf σ V .bottom
+  middle := sLayerOf σ V .middle
+  top := sLayerOf σ V .top
 
 end
 end LeanVM.Guest.B1.Sig

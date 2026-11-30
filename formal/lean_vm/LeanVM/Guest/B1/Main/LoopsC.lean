@@ -207,7 +207,7 @@ theorem loop2Out_of_body {sigOf : Val → EthLib.Cryptography.Xmss.Signature} (h
 
 /-- **The callees' contracts with witness functions**, on the calls of `C`. -/
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
-    (wX : List E → EthLib.Cryptography.Xmss.Signature) (wS : E → Sphincs.Signature) (wD : List E →
+    (wX : List E → EthLib.Cryptography.Xmss.Signature) (wS : E → EthLib.Cryptography.Sphincs.Signature) (wD : List E →
         List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop2`, the leanXMSS check inline): its body around the

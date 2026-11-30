@@ -235,13 +235,13 @@ theorem tableX_region {t k : ℕ} (ht : t < rX s w) (hk : k < 4) :
 /-- The leanSPHINCS table holds the claim at slot `t`. -/
 theorem tableS_claim {rd : Reader} (h : MemL rd (hLmain fs fp seed s w)) {t : ℕ} {c : LeanSphincsClaim}
     (ht : (s.claims.sphincs ++ (sPlan s w).duplicates)[t]? = some c) :
-    Sig.ClaimAt rd (gen ^ (hPos seed s w fs fp 1 + 4 * t)) (Sig.cellOf128 c.1.publicSeed)
-      (Sig.cellOf128 c.1.root) (Sig.cellOf128 (c.2.extractLsb' 0 128))
+    Sig.ClaimAt rd (gen ^ (hPos seed s w fs fp 1 + 4 * t)) (Sig.dc c.1.pkSeed)
+      (Sig.dc c.1.root) (Sig.cellOf128 (c.2.extractLsb' 0 128))
       (Sig.cellOf128 (c.2.extractLsb' 128 128)) := by
-  have hc4 : claimCells c.1.publicSeed c.1.root c.2 = _ := claimCells_eq _ _ _
+  have hc4 : claimCells (sphincsSeed c) (sphincsRoot c) c.2 = _ := claimCells_eq _ _ _
   obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
   have hr := B1.Main.readsAt_flatMap_of (w := 4) _
-    (fun (c : LeanSphincsClaim) _ => claimCells_length c.1.publicSeed c.1.root c.2)
+    (fun (c : LeanSphincsClaim) _ => claimCells_length (sphincsSeed c) (sphincsRoot c) c.2)
     (hOwn_reads h (i := 1) (by omega)) t htl
   rw [← pow_add, hc4] at hr
   exact ⟨hr 0 (by simp), hr 1 (by simp), hr 2 (by simp), hr 3 (by simp)⟩
@@ -251,7 +251,7 @@ theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < 4) :
   rw [Nat.add_assoc]
   refine hOwn_region (i := 1) (by omega) ?_
   show 4 * t + k < ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap _).length
-  rw [length_flatMap_of _ fun (c : LeanSphincsClaim) _ => claimCells_length c.1.publicSeed c.1.root c.2, List.length_append]
+  rw [length_flatMap_of _ fun (c : LeanSphincsClaim) _ => claimCells_length (sphincsSeed c) (sphincsRoot c) c.2, List.length_append]
   simp only [rY] at ht
   omega
 

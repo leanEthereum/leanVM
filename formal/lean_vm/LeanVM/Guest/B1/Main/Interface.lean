@@ -253,15 +253,15 @@ noncomputable def rawXmss (rd : Reader) (σ : Val) (wX : List E → EthLib.Crypt
   (xmssAt rd (σ (.n (val% «main» "lx_table"))) s, wX (gen ^ j :: l2Args σ))
 
 /-- The raw leanSPHINCS signature of mark `n_raw_x + j`, in the leanSPHINCS region (`rawXmss`). -/
-noncomputable def rawSphincs (rd : Reader) (σ : Val) (wS : E → Sphincs.Signature) (j : ℕ) :
-    LeanSphincsClaim × Sphincs.Signature :=
+noncomputable def rawSphincs (rd : Reader) (σ : Val) (wS : E → EthLib.Cryptography.Sphincs.Signature) (j : ℕ) :
+    LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature :=
   let s := slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j)
   (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) s, wS (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ (4 * s)))
 
 /-- **The witness**: the children, the raw signatures by their marks (`rawXmss`, `rawSphincs`),
 the matrix `da_verify` checks with the claim it returns, the batching's hints. -/
 noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → EthLib.Cryptography.Xmss.Signature)
-    (wS : E → Sphincs.Signature) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+    (wS : E → EthLib.Cryptography.Sphincs.Signature) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   ⟨(List.range (nKids σ)).map (decKid rd σ wV),
     (List.range (nRawX σ)).map (rawXmss rd σ wX),

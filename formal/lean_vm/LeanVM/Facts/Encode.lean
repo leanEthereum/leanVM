@@ -101,8 +101,9 @@ theorem encode_opening (o : Opening) :
 theorem encode_xmssLayerSignature (σ : EthLib.Cryptography.Xmss.LayerSignature) :
     encode σ = encode σ.randomizer ++ (encode σ.chainValues ++ encode σ.path) := rfl
 
-theorem encode_sphincsLayerSignature {layer : Sphincs.Layer} (σ : Sphincs.LayerSignature layer) :
-    encode σ = encode σ.counter ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl
+theorem encode_sphincsLayerSignature {layer : EthLib.Cryptography.Sphincs.Layer}
+    (σ : EthLib.Cryptography.Sphincs.LayerSignature layer) :
+    encode σ = encode σ.counter ++ (encode σ.chainValues ++ encode σ.path) := rfl
 
 theorem encode_daClaim (c : DaClaim) :
     encode c = encode c.daRoot ++ encode c.membershipChallenge := rfl

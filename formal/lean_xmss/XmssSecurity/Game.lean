@@ -1,6 +1,7 @@
 module
 
-public import XmssSecurity.State
+public import Common.EthLibSufCma
+public import Statement.LeanXmss
 public import EthLib.Cryptography.Proofs.Xmss.Unforgeability.Stateless
 
 /-!
@@ -28,23 +29,6 @@ abbrev EthLibGameSpec :=
     EthLib.Cryptography.SufCma.SigningSpec Xmss.Unforgeability.SignRequest Xmss.Signature
 
 namespace XmssSecurity
-
-/-- A bound on a `0/1` cost is a bound on the number of queries it counts. -/
-theorem isQueryBoundP_of_queryCostAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type}
-    (p : ι → Prop) [DecidablePred p] (w : ι → ℕ) (hw : ∀ t, w t = if p t then 1 else 0)
-    {oa : OracleComp spec α} {n : ℕ} (h : QueryCostAtMost oa w n) : IsQueryBoundP oa p n := by
-  induction oa using OracleComp.inductionOn generalizing n with
-  | pure x => trivial
-  | query_bind t k ih =>
-    have h' := (isQueryBound_query_bind_iff t k n _ _).1 h
-    rw [isQueryBoundP_query_bind_iff]
-    have hk := fun u ↦ ih u (h'.2 u)
-    rw [hw t] at h' hk
-    by_cases hp : p t
-    · simp only [hp, ite_true] at h' hk ⊢
-      exact ⟨Or.inr (by omega), hk⟩
-    · simp only [hp, ite_false, Nat.sub_zero, not_false_eq_true, true_or, true_and] at h' hk ⊢
-      exact hk
 
 /-- A query of the statement's adversary that is a call of `π` or `π⁻¹`. -/
 abbrev IsPermutationQuery :=

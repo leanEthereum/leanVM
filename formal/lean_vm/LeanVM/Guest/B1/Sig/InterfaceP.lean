@@ -44,7 +44,7 @@ the claims of the four cells, as `Node.LeanXmssClaim`, `Node.LeanSphincsClaim`.
 
 **What a call establishes for a signature** (`XmssOut rd p sig`, `SphincsOut rd p sig`): the four
 words at `p` are a claim that `sig` verifies under Keccak-256 (`LeanXmss.verifyWithKeccak`,
-`Sphincs.verifyWithKeccak`).
+`LeanSphincs.verifyWithKeccak`).
 
 **The statements** (`…_Spec`, each a `Prop`; the proofs land as `…_holds`):
 
@@ -95,8 +95,12 @@ def xc (w : EthLib.Cryptography.Hash.Keccak.Lanes2) : E := E.ofLimbs (K.ofLane w
 /-- The leanXMSS claim of four cells: the key's root and parameter, the message's halves. -/
 def xmssClaimOf (a b c d : E) : Node.LeanXmssClaim := (⟨xl a, xl b⟩, cellPairVal c d)
 
+/-- A cell as EthLib's `16` bytes (a leanSPHINCS digest, `PK.seed` or randomizer): its value's
+bytes, the low first. -/
+def sd (c : E) : EthLib.Cryptography.Sphincs.Digest := LeanSphincs.bytesOfBits 16 (cellVal c)
+
 /-- The leanSPHINCS claim of four cells. -/
-def sphincsClaimOf (a b c d : E) : Node.LeanSphincsClaim := (⟨cellVal a, cellVal b⟩, cellPairVal c d)
+def sphincsClaimOf (a b c d : E) : Node.LeanSphincsClaim := (⟨sd a, sd b⟩, cellPairVal c d)
 
 /-- The four words at `p`: `a`, `b`, `c`, `d` at offsets `0` to `3`. -/
 def ClaimAt (rd : Reader) (p a b c d : E) : Prop :=
@@ -113,9 +117,9 @@ def XmssOut (rd : Reader) (p : E) (sig : EthLib.Cryptography.Xmss.Signature) : P
 
 /-- **What `verify_sig_lean_sphincs(p, _)` establishes for the signature `sig`**: the four words at
 `p` are a leanSPHINCS claim that `sig` verifies under Keccak-256. -/
-def SphincsOut (rd : Reader) (p : E) (sig : Sphincs.Signature) : Prop :=
+def SphincsOut (rd : Reader) (p : E) (sig : EthLib.Cryptography.Sphincs.Signature) : Prop :=
   ∃ a b c d, ClaimAt rd p a b c d ∧
-    Sphincs.verifyWithKeccak (sphincsClaimOf a b c d).1 (sphincsClaimOf a b c d).2 sig = true
+    LeanSphincs.verifyWithKeccak (sphincsClaimOf a b c d).1 (sphincsClaimOf a b c d).2 sig = true
 
 /-! ## Preconditions -/
 
@@ -145,7 +149,7 @@ on a memory image of at
 most `2^32` words, whenever its body holds of `σ`, it returns no words, and when its second
 argument `σ (.n 1)` holds the byte table, `sigOf σ V` verifies the claim at its first argument
 `σ (.n 0)`. -/
-def verify_sig_lean_sphincs_sound_SpecP (P : Program) (sigOf : Val → FrameMap → Sphincs.Signature) :
+def verify_sig_lean_sphincs_sound_SpecP (P : Program) (sigOf : Val → FrameMap → EthLib.Cryptography.Sphincs.Signature) :
     Prop :=
   ∀ (C : CallRel) (V : FrameMap) {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → UnfoldsVP P L.read C V →
     ∀ (σ : Val) (rets : List E),

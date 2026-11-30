@@ -83,14 +83,14 @@ theorem xmssList_cells (l : List LeanXmssClaim) :
   exact (claimBytes_xmss c).trans (cellsBytes_claimCells _ _ _).symm
 
 theorem sphincsList_cells (l : List LeanSphincsClaim) :
-    claimListDigest Sphincs.PublicKey.toBytes l =
-      keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.publicSeed c.1.root c.2)) := by
+    claimListDigest sphincsPublicKeyBytes l =
+      keccak256 (cellsBytes (l.flatMap fun c => claimCells (sphincsSeed c) (sphincsRoot c) c.2)) := by
   unfold claimListDigest claimListPreimage
   congr 1
   simp only [cellsBytes, List.flatMap_assoc]
   congr 1
   funext c
-  exact (cellsBytes_claimCells _ _ _).symm
+  exact (claimBytes_sphincs c).trans (cellsBytes_claimCells _ _ _).symm
 
 /-! ## Lists -/
 
@@ -141,7 +141,7 @@ def hKid (c : ℕ) : KidH where
   es := hEs w c
   base := gen ^ hW s w c
   cx := (w.children.map fun ch => digestHalves (claimListDigest xmssPublicKeyBytes ch.statement.claims.xmss)).getD c (0, 0)
-  cs := (w.children.map fun ch => digestHalves (claimListDigest Sphincs.PublicKey.toBytes ch.statement.claims.sphincs)).getD c
+  cs := (w.children.map fun ch => digestHalves (claimListDigest sphincsPublicKeyBytes ch.statement.claims.sphincs)).getD c
     (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
   defer := (w.children.map fun ch => ch.statement.deferredClaim.cells).getD c []
@@ -163,7 +163,7 @@ theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
   getD_map_lt _ _ _ hc
 
 theorem hKid_cs {c : ℕ} (hc : c < w.children.length) :
-    (hKid s w c).cs = digestHalves (claimListDigest Sphincs.PublicKey.toBytes w.children[c].statement.claims.sphincs) :=
+    (hKid s w c).cs = digestHalves (claimListDigest sphincsPublicKeyBytes w.children[c].statement.claims.sphincs) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_da {c : ℕ} (hc : c < w.children.length) :

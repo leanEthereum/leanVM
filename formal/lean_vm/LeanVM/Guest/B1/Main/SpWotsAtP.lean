@@ -26,15 +26,16 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 /-- **An honest call of `sp_wots`, placed, with its pops**: at every frame pointer, in its frame, popping its digest's
 digit words and its chains' values. -/
 theorem spWots_relAtInP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} (hm : Sig.MemOK rd 64)
-    (publicSeed : HashSig.PublicParameter) (layer : Sphincs.Layer) (tree : Sphincs.TreeIndex)
-    (leaf : Sphincs.TreeLeafIndex) (digest : HashSig.Digest) (values : Sphincs.ChainIndex → HashSig.Digest)
-    (hT : Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits digest)) (R : ℕ → Prop) (fp : ℕ) :
+    (pkSeed : EthLib.Cryptography.Sphincs.PkSeed) (key : EthLib.Cryptography.Sphincs.OtsKey)
+    (digest : EthLib.Cryptography.Sphincs.Digest)
+    (values : Vector EthLib.Cryptography.Sphincs.Digest EthLib.Cryptography.Sphincs.Constants.V)
+    (hT : Sig.CodewordDigest digest) (R : ℕ → Prop) (fp : ℕ) :
     RelAtInP coreProgram fs cert rd R (fun _ => False) fp (fs fn_idx% «sp_wots») fn_idx% «sp_wots»
-      [Sig.cellOf128 publicSeed, (Sig.keyAdrsCells layer.val tree.val leaf.val).1,
-        (Sig.keyAdrsCells layer.val tree.val leaf.val).2, Sig.cellOf128 digest]
-      [Sig.cellOf128 (Sig.wotsLeafOf publicSeed layer tree leaf digest values)] (Sig.spWotsPops digest values) := by
+      [Sig.dc pkSeed, (Sig.keyAdrsCells key.layer.toNat key.tree key.leaf).1,
+        (Sig.keyAdrsCells key.layer.toNat key.tree key.leaf).2, Sig.dc digest]
+      [Sig.dc (Sig.wotsLeafOf pkSeed key digest values)] (Sig.spWotsPops digest values) := by
   obtain ⟨σ, h0, h12, h3, hb, es, vs, hw, hc, hp⟩ :=
-    Sig.sp_wots_complete_pops (fun _ _ _ => True) rd publicSeed layer tree leaf digest values hm hT
+    Sig.sp_wots_complete_pops (fun _ _ _ => True) rd pkSeed key digest values hm hT
   have hsat := walk_sat (P := coreProgram) (fn% «sp_wots»).body
     (coreProgram_wf _ (List.mem_of_find?_eq_some Sig.find_sp_wots)) hb
   rw [hw] at hsat
@@ -43,9 +44,9 @@ theorem spWots_relAtInP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Re
   have hal : allocs σ es = [] := allocs_pure hpure
   have h := relAtInP_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) coreProgram_wf
     (R := R) (D := fun _ => False) (Dk := fun _ => False) (fp := fp) (N := 0) (pss := [])
-    (args := [Sig.cellOf128 publicSeed, (Sig.keyAdrsCells layer.val tree.val leaf.val).1,
-      (Sig.keyAdrsCells layer.val tree.val leaf.val).2, Sig.cellOf128 digest])
-    (rets := [Sig.cellOf128 (Sig.wotsLeafOf publicSeed layer tree leaf digest values)])
+    (args := [Sig.dc pkSeed, (Sig.keyAdrsCells key.layer.toNat key.tree key.leaf).1,
+      (Sig.keyAdrsCells key.layer.toNat key.tree key.leaf).2, Sig.dc digest])
+    (rets := [Sig.dc (Sig.wotsLeafOf pkSeed key digest values)])
     (ps := Sig.spWotsPops digest values) Sig.find_sp_wots (Or.inr hc)
     (by
       rw [Sig.sp_wots_params]

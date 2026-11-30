@@ -13,14 +13,15 @@ public import LeanVM.Guest.Value.Keccak
 public import LeanVM.Guest.WithHash
 public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 public import EthLib.Cryptography.Proofs.Xmss.Address
+public import LeanVM.Facts.ClaimBytes
 
 /-!
 # Cells as the schemes' values
 
-leanSPHINCS hashes byte strings `P || A || payload` of 16-byte fields (`HashSig.littleEndianBytes`,
-`Sphincs.bytesLE`), the guest hashes cells (`Value.Keccak.cellBytes`). A field `v : BitVec 128` is
-the cell `cellOf128 v`, and a cell `x` reads back as `cellVal x`, whose bytes are `x`'s
-(`bytesLE_cellVal`). leanXMSS's fields are EthLib's lanes: a cell `x` is the lanes `xl x`, whose
+The guest hashes cells (`Value.Keccak.cellBytes`). A field `v : BitVec 128` is the cell
+`cellOf128 v`, and a cell `x` reads back as `cellVal x`, whose bytes are `x`'s (`bytesLE_cellVal`).
+leanSPHINCS's fields are EthLib's 16 bytes: a cell `x` is the bytes `sd x` (`toList_sd`), and
+bytes `v` are the cell `dc v`, its inverse (`sd_dc`, `dc_sd`). leanXMSS's fields are EthLib's lanes: a cell `x` is the lanes `xl x`, whose
 bytes are `x`'s (`bytes_xl`), and an address's cell has the bytes of its encoding
 (`cellBytes_address`).
 
@@ -226,27 +227,6 @@ theorem leNat_digestBytes (d : Digest256) :
     Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).2; norm_num; omega)]
   norm_num
 
-theorem keccakBits_toNat (I : List UInt8) :
-    (Node.keccakBits I).toNat = cellNat (digestHalves (keccak256 I)).1 +
-      2 ^ 128 * cellNat (digestHalves (keccak256 I)).2 := by
-  have h0 := cellNat_lt (digestHalves (keccak256 I)).1
-  have h1 := cellNat_lt (digestHalves (keccak256 I)).2
-  have e : (digestBytes (keccak256 I)).foldr (fun b acc ↦ b.toNat + 256 * acc) 0 =
-      leNat (digestBytes (keccak256 I)) := rfl
-  rw [Node.keccakBits, Node.digestBits, BitVec.toNat_ofNat, e, leNat_digestBytes,
-    Nat.mod_eq_of_lt (by omega)]
-
-/-- **A hash's truncation is its first output cell.** -/
-theorem truncateHash_keccakBits (I : List UInt8) :
-    HashSig.truncateHash (Node.keccakBits I) = cellVal (digestHalves (keccak256 I)).1 := by
-  apply BitVec.eq_of_toNat_eq
-  have h : (HashSig.truncateHash (Node.keccakBits I)).toNat = (Node.keccakBits I).toNat % 2 ^ 128 := by
-    show ((Node.keccakBits I).toNat >>> 0) % 2 ^ 128 = _
-    rw [Nat.shiftRight_zero]
-  have h0 := cellNat_lt (digestHalves (keccak256 I)).1
-  rw [h, keccakBits_toNat, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h0]
-  exact (toNat_cellVal _).symm
-
 /-! ## Addresses -/
 
 /-- A cell's bytes from its 128-bit number. -/
@@ -338,6 +318,41 @@ theorem lanesOfBits_bytes (v : BitVec 256) :
   · simp [show ¬ j < 8 by omega, show j < 16 by omega]
   · simp [show ¬ j < 8 by omega, show ¬ j < 16 by omega, show j < 24 by omega]
   · simp [show ¬ j < 8 by omega, show ¬ j < 16 by omega, show ¬ j < 24 by omega]
+
+/-! ## Cells as EthLib's bytes -/
+
+/-- **A cell's bytes, as EthLib's.** -/
+theorem toList_sd (x : E) : (sd x).toList = cellBytes x := by
+  rw [← bytesLE_cellVal]
+  simp only [sd, LeanSphincs.bytesOfBits]
+  rfl
+
+/-- Bytes as a cell: the cell of their number. -/
+def dc (v : EthLib.Cryptography.Sphincs.Digest) : E := cellOf128 (Node.bits128 v)
+
+theorem bytesNat_eq_leNat (bs : List UInt8) : Node.bytesNat bs = leNat bs := rfl
+
+theorem bits128_sd (x : E) : Node.bits128 (sd x) = cellVal x := by
+  apply BitVec.eq_of_toNat_eq
+  rw [Node.toNat_bits128, toList_sd, bytesNat_eq_leNat, cellBytes_eq_leBytes, leNat_leBytes,
+    Nat.mod_eq_of_lt (by have := cellNat_lt x; norm_num at this ⊢; omega), toNat_cellVal]
+
+theorem cellVal_dc (v : EthLib.Cryptography.Sphincs.Digest) : cellVal (dc v) = Node.bits128 v :=
+  cellVal_cellOf128 _
+
+theorem dc_sd (x : E) : dc (sd x) = x := by
+  rw [dc, bits128_sd, cellOf128_cellVal]
+
+theorem sd_dc (v : EthLib.Cryptography.Sphincs.Digest) : sd (dc v) = v := by
+  apply Vector.toList_inj.mp
+  rw [toList_sd, cellBytes_eq_leBytes, dc, cellNat_cellOf128, ← bytesLE_eq 16,
+    Node.littleEndianBytes_bits128]
+
+theorem sd_inj {x y : E} (h : sd x = sd y) : x = y := by
+  rw [← dc_sd x, ← dc_sd y, h]
+
+theorem sd_cellOf128 (v : BitVec 128) : sd (cellOf128 v) = LeanSphincs.bytesOfBits 16 v := by
+  rw [sd, cellVal_cellOf128]
 
 end
 end LeanVM.Guest.B1.Sig

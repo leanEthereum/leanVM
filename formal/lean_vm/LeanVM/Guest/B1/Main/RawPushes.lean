@@ -84,7 +84,7 @@ theorem rawSD_slot {i : ℕ} (hi : i < (hRawS s w).length) :
 
 /-- **`main_loop3`'s entries are the honest pushes' raw leanSPHINCS segment**, stream by stream. -/
 theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode seed s w)
-    (hl : GuestLimits s w) (d0 : LeanSphincsClaim × Sphincs.Signature) :
+    (hl : GuestLimits s w) (d0 : LeanSphincsClaim × EthLib.Cryptography.Sphincs.Signature) :
     SameStreams ((List.range' 0 ((hRawS s w).length - 0)).flatMap (l4Pops (rawSD fs fp hn d0)))
       ((w.sphincsSignatures.zip (coveragePlan s.claims.sphincs (w.sphincsSignatures.map (·.1))
           (w.children.map (·.statement.claims.sphincs))).directSlots).flatMap

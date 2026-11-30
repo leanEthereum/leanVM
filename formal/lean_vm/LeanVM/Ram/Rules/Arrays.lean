@@ -5,7 +5,7 @@ public import LeanVM.Ram.Rules.Words
 public import LeanVM.Ram.Lang.Rewrite
 
 /-!
-# Rules: arrays, vectors, `Fin`, `E`, bit vectors, two lanes, 32-bit words
+# Rules: arrays, vectors, `Fin`, `E`, bit vectors, two lanes, bytes, 32-bit words
 
 The compiler's rules on arrays and their kin (`arrSize` to `bvOfNat`): an array primitive costs its
 `Price` (`arrSize`, `arrGet`, `arrOfList n`, `arrToList n`, `arrReplicate n`), a rule that only
@@ -151,30 +151,6 @@ theorem finFunApp {t u : Term} {n : ℕ} {f : Fin n → α} {i : Fin n} {c d : �
     encodeValue (f i) by simp] at h'
   exact h'.of_eq (by omega)
 
-/-- **`depFin3 a b c`**: the array of the three values' runs, built from the list of them. -/
-theorem depFin3 {β : Fin 3 → Type} [∀ i, MachineEncoding (β i)] {ta tb tc : Term} {a : β 0}
-    {b : β 1} {c : β 2} {ca cb cc : ℕ} (ha : Runs P env ta (encodeValue a) ca)
-    (hb : Runs P env tb (encodeValue b) cb) (hc : Runs P env tc (encodeValue c) cc) :
-    Runs P env (.primitive .arrayOfList [.constructor 1 [ta, .constructor 1 [tb,
-        .constructor 1 [tc, .constructor 0 []]]]])
-      (encodeValue (LeanVM.Ram.Lang.depFin3 a b c))
-      (ca + cb + cc + 3 * Price.ctor 2 + Price.arrOfList 3) := by
-  have h3 := Runs.ctor (k := 1) (List.cons_ne_nil _ _)
-    (RunsList.cons hc (RunsList.cons (Runs.tag (P := P) (env := env) 0) RunsList.nil))
-  have h2 := Runs.ctor (k := 1) (List.cons_ne_nil _ _)
-    (RunsList.cons hb (RunsList.cons h3 RunsList.nil))
-  have h1 := Runs.ctor (k := 1) (List.cons_ne_nil _ _)
-    (RunsList.cons ha (RunsList.cons h2 RunsList.nil))
-  have h' := Runs.arrOfList (xs := [encodeValue a, encodeValue b, encodeValue c])
-    (RunsList.cons h1 RunsList.nil)
-  have e : (Array.ofFn fun i ↦ encodeValue (LeanVM.Ram.Lang.depFin3 a b c i)) =
-      [encodeValue a, encodeValue b, encodeValue c].toArray := by
-    apply Array.ext'
-    simp [List.ofFn_succ, LeanVM.Ram.Lang.depFin3]
-  show Runs P env _ (.array (Array.ofFn fun i ↦ encodeValue (LeanVM.Ram.Lang.depFin3 a b c i))) _
-  rw [e]
-  exact h'.of_eq (by simp only [List.length_cons, List.length_nil, Nat.reduceAdd]; omega)
-
 /-- A function of a finite domain as data: the array of its values. -/
 theorem finFunOfArray {t : Term} {n : ℕ} {f : Fin n → α} {c : ℕ}
     (h : Runs P env t (encodeValue (Array.ofFn f)) c) : Runs P env t (encodeValue f) c := by
@@ -284,10 +260,10 @@ theorem bvOfNat {w : ℕ} [MachineEncoding (BitVec w)]
     show some (MachineValue.nat _) = _
     rw [Nat.and_two_pow_sub_one_eq_mod])).of_eq (by omega)
 
-/-! ## Two lanes, 32-bit words
+/-! ## Two lanes, bytes, 32-bit words
 
-The machine encodes two lanes as the number they make (`lanes2Nat`) and a `UInt32` as its number:
-each rule keeps the run. -/
+The machine encodes two lanes as the number they make (`lanes2Nat`), bytes as their little-endian
+number (`bytesNat`) and a `UInt32` as its number: each rule keeps the run. -/
 
 /-- `lanes2OfFin`: the same number. -/
 theorem lanes2OfFin {t : Term} {i : Fin (2 ^ 128)} {c : ℕ} (h : Runs P env t (encodeValue i) c) :
@@ -305,6 +281,22 @@ theorem uint32OfNatLT {t : Term} {n : ℕ} {hn : n < UInt32.size} {c : ℕ}
     (h : Runs P env t (encodeValue n) c) : Runs P env t (encodeValue (UInt32.ofNatLT n hn)) c := by
   show Runs P env t (.nat (UInt32.ofNatLT n hn).toNat) c
   rw [UInt32.toNat_ofNatLT]; exact h
+
+/-- `UInt32.ofBitVec`: the same number. -/
+theorem uint32OfBitVec {t : Term} {v : BitVec 32} {c : ℕ} (h : Runs P env t (encodeValue v) c) :
+    Runs P env t (encodeValue (UInt32.ofBitVec v)) c := h
+
+/-- `bytesOfFin`: the same number. -/
+theorem bytesOfFin {n : ℕ} {t : Term} {i : Fin (2 ^ (8 * n))} {c : ℕ}
+    (h : Runs P env t (encodeValue i) c) :
+    Runs P env t (encodeValue (LeanVM.Ram.Lang.bytesOfFin i)) c := by
+  show Runs P env t (.nat (LeanVM.Ram.Lang.bytesNat (LeanVM.Ram.Lang.bytesOfFin i))) c
+  rw [LeanVM.Ram.Lang.bytesNat_bytesOfFin]; exact h
+
+/-- `bytesNat`: the same number. -/
+theorem bytesNat {n : ℕ} {t : Term} {v : Vector UInt8 n} {c : ℕ}
+    (h : Runs P env t (encodeValue v) c) :
+    Runs P env t (encodeValue (LeanVM.Ram.Lang.bytesNat v)) c := h
 
 /-- `UInt32.toNat`: the same number. -/
 theorem uint32ToNat {t : Term} {x : UInt32} {c : ℕ} (h : Runs P env t (encodeValue x) c) :
