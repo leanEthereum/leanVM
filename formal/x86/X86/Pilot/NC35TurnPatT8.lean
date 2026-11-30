@@ -6,8 +6,7 @@ public import X86.Pilot.NC35TurnPatT7
 # `Terms::project`'s pool task (`New_call_35`): a pattern's turn
 
 `dot_block`'s loop (`dotLoop`, eight turns), the claim scans (`scan1`, `scan2`) and the pattern's turn from the
-patterns' loop head (284) to the next pattern's head or 457 (`patTurnOkR`), given R14 `h - 1` at the head, which the
-turn keeps. `patLoopR`: the patterns' loop to 457.
+patterns' loop head (284) to the next pattern's head or 457 (`patTurnOkR`).
 -/
 
 namespace X86.Pilot.NC35TurnPatT8
@@ -61,29 +60,18 @@ theorem scan1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h
       fun h1 => .done _ (.inl (.inr (.inr h1))))
     ⟨j, rfl, hpc, hS⟩
 
-/-- **A pattern's turn** (284 to the next pattern's head or 457), given R14 `h - 1` at the head. -/
+/-- **A pattern's turn** (284 to the next pattern's head or 457). -/
 theorem patTurnOkR {k : Nat} (hp : Placed code k)
     (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS) {m : MachineData} (hpre : Pre m)
-    (hP : BP m) {t h : Nat} {d0 : DataMem} {A : Alc} {p : Nat} (st : MachineState) (hL : L284 k m t h d0 A p st)
-    (h14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 h - 1) : Eventually (stepX) (Gl k m t h d0 A p) st := by
-  refine Eventually.bind (step284 hp hpre hP st hL h14) fun st1 ⟨hpc1, hS1⟩ => ?_
+    (hP : BP m) {t h : Nat} {d0 : DataMem} {A : Alc} {p : Nat} (st : MachineState) (hL : L284 k m t h d0 A p st) :
+    Eventually (stepX) (Gl k m t h d0 A p) st := by
+  refine Eventually.bind (step284 hp hpre hP st hL) fun st1 ⟨hpc1, hS1⟩ => ?_
   refine Eventually.bind (scan1 hp hpre hP st1 hpc1 hS1) fun st2 h2 => ?_
   rcases h2 with h2 | ⟨hpc2, hS2⟩ | h2
   · exact dotLoop hp hmbu hpre hP st2 h2
   · exact Eventually.bind (scan2 hp hpre hP st2 hpc2 hS2) fun st3 h3 =>
       h3.elim (fun h3 => dotLoop hp hmbu hpre hP st3 h3) fun h3 => .done _ h3
   · exact .done _ h2
-
-/-- **The patterns' loop** from pattern `p`'s head (R14 `h - 1`) to 457. -/
-theorem patLoopR {k : Nat} (hp : Placed code k)
-    (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS) {m : MachineData} (hpre : Pre m)
-    (hP : BP m) {t h : Nat} {d0 : DataMem} {A : Alc} {p : Nat} (st : MachineState) (hL : L284 k m t h d0 A p st)
-    (h14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 h - 1) : Eventually (stepX) (A457 k m t h d0 A) st :=
-  Sym.loop (Q := A457 k m t h d0 A)
-    (fun n st => ∃ p, n = paN m - p ∧ L284 k m t h d0 A p st ∧ st.data.regs.get64 .r14 = BitVec.ofNat 64 h - 1)
-    (fun _ st ⟨p, hn, hL, h14⟩ => Eventually.mono (patTurnOkR hp hmbu hpre hP st hL h14) fun st' h' =>
-      h'.elim (fun ⟨h', h14'⟩ => .inr ⟨_, by have := hL.lt; have := h'.lt; omega, p + 1, rfl, h', h14'⟩) .inl)
-    ⟨p, rfl, hL, h14⟩
 
 end
 

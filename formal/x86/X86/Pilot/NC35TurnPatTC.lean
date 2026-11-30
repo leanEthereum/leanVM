@@ -183,9 +183,9 @@ structure L349 (k : Nat) (m : MachineData) (t h : Nat) (d0 : DataMem) (A : Alc) 
   acc : ∀ u < 8, st.data.zmms.get512 (accR u) =
     v4 (dA m t h p j (4 * u)) (dA m t h p j (4 * u + 1)) (dA m t h p j (4 * u + 2)) (dA m t h p j (4 * u + 3))
 
-/-- The turn's goal: the next pattern's head (with R14 `h - 1`), or 457. -/
+/-- The turn's goal: the next pattern's head, or 457. -/
 def Gl (k : Nat) (m : MachineData) (t h : Nat) (d0 : DataMem) (A : Alc) (p : Nat) (st : MachineState) : Prop :=
-  (L284 k m t h d0 A (p + 1) st ∧ st.data.regs.get64 .r14 = BitVec.ofNat 64 h - 1) ∨ A457 k m t h d0 A st
+  L284 k m t h d0 A (p + 1) st ∨ A457 k m t h d0 A st
 
 end
 

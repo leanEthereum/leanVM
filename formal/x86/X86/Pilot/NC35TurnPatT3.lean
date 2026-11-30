@@ -113,9 +113,8 @@ theorem finStore {k : Nat} {m : MachineData} (hpre : Pre m) {t h : Nat} {d0 : Da
     rw [pq_succ, hq]
     exact ps_store (hB.heap) hK.ps hi hf hX h0 h1
   rcases hpc with ⟨hpc, hlt⟩ | ⟨hpc, heq⟩
-  · exact .inl ⟨⟨hpc, hfb.fd h12, hvk, hlt, hax, hbx, h10, (kw 384 (by decide)).trans hK.w384,
-      (kw 392 (by decide)).trans hK.w392, (kw 376 (by decide)).trans hK.w376, (kw 176 (by decide)).trans hK.w176, hps⟩,
-      h14⟩
+  · exact .inl ⟨hpc, hfb.fd h12, hvk, hlt, hax, hbx, h10, h14, (kw 384 (by decide)).trans hK.w384,
+      (kw 392 (by decide)).trans hK.w392, (kw 376 (by decide)).trans hK.w376, (kw 176 (by decide)).trans hK.w176, hps⟩
   · refine .inr ⟨hpc, hfb.fd h12, hvk, (kw 176 (by decide)).trans hK.w176, ?_⟩
     rw [X86.Pilot.NC35TurnPat0.pr_zero, ← heq]
     exact hps

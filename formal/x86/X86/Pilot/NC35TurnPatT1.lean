@@ -86,10 +86,10 @@ theorem step297 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
       ((hkr .r15 (by simp [kAll])).trans hB.r15)
     have hvk : ∀ r ∈ [RegMm.mm4, .mm5, .mm6, .mm7], st1.data.zmms.get512 r = st.data.zmms.get512 r := fun r hr =>
       hm1.vregs r (.reg r) (beq_iff_eq.mp (List.all_eq_true.mp avk r hr))
-    refine .done _ (.inr (.inl ⟨⟨hpc1, hK1.fb.fd ((hkr .r12 (by simp [kAll])).trans hS.r12),
+    refine .done _ (.inr (.inl ⟨hpc1, hK1.fb.fd ((hkr .r12 (by simp [kAll])).trans hS.r12),
       vk_keep hS.vk hvk (hkr .r11 (by simp [kAll])), hp1, ?_, (hkr .rbx (by simp [kAll])).trans hrbx,
-      (hkr .r10 (by simp [kAll])).trans hr10, hK1.w384, hK1.w392, hK1.w376, hK1.w176, ?_⟩,
-      (hkr .r14 (by simp [kAll])).trans hS.r14⟩))
+      (hkr .r10 (by simp [kAll])).trans hr10, (hkr .r14 (by simp [kAll])).trans hS.r14, hK1.w384, hK1.w392,
+      hK1.w376, hK1.w176, ?_⟩))
     · rw [reg_of hm1 arax]
       show E.load 0 440 8 = _
       rw [load_eq (r := 0) rfl hmF (by decide), show F m + BitVec.ofNat 64 440 = G m + BitVec.ofNat 64 408 from

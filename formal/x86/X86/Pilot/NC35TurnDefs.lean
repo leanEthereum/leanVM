@@ -133,7 +133,7 @@ structure F262 (k : Nat) (m : MachineData) (t h : Nat) (d0 : DataMem) (A : Alc) 
   ps : PsMem m t st.data.dmem A (pq m t h 0)
 
 /-- **The patterns' loop head** (284) at pattern `p`: RBX its address, RAX `p`, R10 the patterns' end (also at 384),
-`h - start` at 392, `h - 1` at 376, `h` at 176. -/
+R14 `h - 1` (also at 376), `h - start` at 392, `h` at 176. -/
 structure L284 (k : Nat) (m : MachineData) (t h : Nat) (d0 : DataMem) (A : Alc) (p : Nat) (st : MachineState) :
     Prop where
   pc : st.pc = Host.addrOf (k + 284)
@@ -143,6 +143,7 @@ structure L284 (k : Nat) (m : MachineData) (t h : Nat) (d0 : DataMem) (A : Alc) 
   rax : st.data.regs.get64 .rax = BitVec.ofNat 64 p
   rbx : st.data.regs.get64 .rbx = pat m p
   r10 : st.data.regs.get64 .r10 = pat m (paN m)
+  r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 h - 1
   w384 : fwd m st.data.dmem 384 = pat m (paN m)
   w392 : fwd m st.data.dmem 392 = BitVec.ofNat 64 (h - bS m t)
   w376 : fwd m st.data.dmem 376 = BitVec.ofNat 64 h - 1

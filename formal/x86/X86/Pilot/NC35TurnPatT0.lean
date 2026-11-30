@@ -9,7 +9,7 @@ import all X86.Pilot.NC35TurnPatTW
 # `Terms::project`'s pool task (`New_call_35`): a pattern's turn, into the first claim scan
 
 The numbers the turn's steps share (shifts, the patterns' addresses, `q`'s index), and from the patterns' loop head
-(284, with R14 `h - 1`) to the first scan's head at claim 0 (`step284`): the pattern's claims (RAX, RCX), the claims
+(284) to the first scan's head at claim 0 (`step284`): the pattern's claims (RAX, RCX), the claims
 (RDX, RSI), `p + 1` at 408, RBX the next pattern.
 -/
 
@@ -119,8 +119,7 @@ variable [AllocModel] [XHost]
 
 /-- **From the patterns' loop head** to the first claim scan at claim 0. -/
 theorem step284 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hP : BP m) {t h : Nat}
-    {d0 : DataMem} {A : Alc} {p : Nat} (st : MachineState) (hL : L284 k m t h d0 A p st)
-    (h14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 h - 1) :
+    {d0 : DataMem} {A : Alc} {p : Nat} (st : MachineState) (hL : L284 k m t h d0 A p st) :
     Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 297) ∧ Sc m t h d0 A p 0 st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨f0, f1, f2⟩ := geoF hpre
@@ -208,7 +207,7 @@ theorem step284 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
     (fwd_win hpre hf1 hw (hwin' 376 384 (by decide)) (by decide) (Nat.le_refl _) (Nat.le_refl _)).trans hL.w376,
     (fwd_win hpre hf1 hw (hwin' 176 184 (by decide)) (by decide) (Nat.le_refl _) (Nat.le_refl _)).trans hL.w176,
     ?_, ps_stk hpre hB.k0 hB.heap hf1 hX hL.ps⟩,
-    vk_keep hL.vk hvk (hkr .r11 (by simp)), (hkr .r12 (by simp)).trans hD.tk.r12, (hkr .r14 (by simp)).trans h14,
+    vk_keep hL.vk hvk (hkr .r11 (by simp)), (hkr .r12 (by simp)).trans hD.tk.r12, (hkr .r14 (by simp)).trans hL.r14,
     (hkr .r10 (by simp)).trans hL.r10, ?_, (reg_of hm1 ar13).trans hrbx, (reg_of hm1 arax).trans (hpw 8 (by decide)),
     ?_, (reg_of hm1 ardx).trans (htw 8 (by decide)), (reg_of hm1 arsi).trans (htw 16 (by decide)),
     (reg_of hm1 ardi).trans rfl, (reg_of hm1 ar9).trans hL.rax, Nat.zero_le _,

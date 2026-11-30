@@ -7,8 +7,8 @@ import all X86.Pilot.NC35TurnWalks
 # `Terms::project`'s pool task (`New_call_35`): into the patterns' loop
 
 From 262 (`PatInOk`): `transpose_bits`' constants loaded, `h` saved at 176, to the patterns' loop head (284) at
-pattern 0 with its bounds (the patterns' end at 384, `h - 1` at 376, `h - start` at 392), or to 457 without
-patterns.
+pattern 0 with its bounds (the patterns' end at 384, `h - 1` in R14 and at 376, `h - start` at 392), or to 457
+without patterns.
 -/
 
 namespace X86.Pilot.NC35TurnPat0
@@ -133,7 +133,7 @@ theorem patInOk {k : Nat} (hp : Placed code k) : PatInOk k := by
     ((ob_bytes hpre hP (o := .k7) trivial hB).trans hP.k7)
   obtain ⟨v4, v5, v6, v7⟩ := vk_eval kl1.1 kl1.2 kl2.1 kl2.2 kl3 kl4
   have hr12 := hD.tk.r12
-  ok_split w262_ok with asp akp avk a11 a208 aww arg bax bbx b10 bsp bkp bvk b11 b208 b408 b416 b424 bww brg
+  ok_split w262_ok with asp akp avk a11 a208 aww arg bax bbx b10 bsp bkp bvk b11 b208 b408 b416 b424 bww brg b14
   walk_open hp w262 hwf hA.pc hm [n540, andZ] [hpa64] as st1 hm1 hc1 hpc1
   · have h0 : paN m = 0 := by leaf_only hc1 [n540, andZ] [hpa64]
     have hk1 := hm1.kept hwf
@@ -199,13 +199,16 @@ theorem patInOk {k : Nat} (hp : Placed code k) : PatInOk k := by
       ((reg_all hm1 bkp (q := .r12) (.tail _ (.head _))).trans hr12),
       ⟨(hm1.vregs _ _ q4).trans v4, (hm1.vregs _ _ q5).trans v5, (hm1.vregs _ _ q6).trans v6,
         (hm1.vregs _ _ q7).trans v7, (reg_of hm1 b11).trans ((eval_ptr rfl 224).trans (f_g m 192))⟩, hlt,
-      by rw [reg_of hm1 bax]; rfl, ?_, (reg_of hm1 b10).trans hr10, ?_, ?_, ?_, ?_, ?_⟩)
+      by rw [reg_of hm1 bax]; rfl, ?_, (reg_of hm1 b10).trans hr10, ?_, ?_, ?_, ?_, ?_, ?_⟩)
     · rw [reg_of hm1 bbx]
       show E.load 5 32 8 = _
       rw [l532]
       unfold pat
       rw [Nat.mul_zero]
       exact (BitVec.add_zero _).symm
+    · rw [reg_of hm1 b14]
+      show BinOp.apply .add .W64 (E.regs .r12) (BitVec.ofNat 64 18446744073709551615) = _
+      rw [show E.regs .r12 = _ from hr12, addM1]
     · show word _ (G m + BitVec.ofNat 64 384) = _
       rw [← f_g m 384, hwd _ (by decide), show 384 + 32 = 416 from rfl, b416]
       exact hr10

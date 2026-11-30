@@ -77,7 +77,8 @@ theorem w262_ok : (w262.S0.reg .rsp == some (.ptr 0 32) && kps w262.S0 [.rbp, .r
     w262.S1.reg .r11 == some (.ptr 0 224) && loadSym w262.S1.mem 0 208 8 == .reg .r12 &&
     loadSym w262.S1.mem 0 408 8 == .bin .add .W64 (.reg .r12) (.lit 18446744073709551615) &&
     loadSym w262.S1.mem 0 416 8 == r10S && loadSym w262.S1.mem 0 424 8 == .bin .sub .W64 (.reg .r12) (.load 0 96 8) &&
-    writesWithin w262.S1 [(0, 208, 216), (0, 408, 432)] && w262.S1.regions == [5920, 16, 16, 8, 8, 72]) = true := by
+    writesWithin w262.S1 [(0, 208, 216), (0, 408, 432)] && w262.S1.regions == [5920, 16, 16, 8, 8, 72] &&
+    w262.S1.reg .r14 == some (.bin .add .W64 (.reg .r12) (.lit 18446744073709551615))) = true := by
   decide +kernel
 
 theorem w234_ok : (w234.S0.reg .rsp == some (.ptr 0 32) && kps w234.S0 [.rbp, .r12, .r15] &&
