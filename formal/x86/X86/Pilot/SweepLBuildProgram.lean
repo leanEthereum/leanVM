@@ -1,6 +1,10 @@
 module
 
 public import X86.Pilot.LayoutBuildMallocDone
+public import X86.Pilot.LayoutBuildQAllocOk
+public import X86.Pilot.RustAllocNN
+public import X86.Pilot.LayoutBuildQfMain
+public import X86.Pilot.Program
 public import X86.Code.Placed
 
 /-!
@@ -8,7 +12,10 @@ public import X86.Code.Placed
 
 `cpu::layout::build` (`Layout_build`) at its address in the program, from the interface's eight parts
 (`LayoutBuild.MallocOk`, `GpOk`, `QAllocOk`, `QFillOk`, `MidOk`, `TurnOk`, `SharedOk`, `FinOk`). `MallocOk` is
-proved (`LayoutBuild.mallocOk`, libc's nonnull `malloc`); the other seven are hypotheses, each to be discharged with
+proved (`LayoutBuild.mallocOk`, libc's nonnull `malloc`), and `QAllocOk` (`LayoutBuild.qAllocOk`, `__rust_alloc`'s
+nonnull contract: `layoutBuildOfParts2`), and `GpOk` and `QFillOk` (`LayoutBuild.gpOk`, `LayoutBuild.qFillOk`:
+`dispatch`'s contract, `gPowersTask`, `filledTask`, `g_pow`'s tables from `TP` (`LayoutBuild.GpTab`), the two task
+labels below `2^32`: `layoutBuildOfParts3`); the others are hypotheses, each to be discharged with
 its callees' program theorems
 (libc's `malloc` and `free`, `__rust_alloc` (`rustAllocNN`), `memcpy`, `from_elem` (`fromElemF64Lv`),
 `Table::padding` (`tablePadding`), `grow_one` (`GrowNN.growOne_12`), `dispatch`'s contract
@@ -35,6 +42,45 @@ theorem layoutBuildOfParts [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) 
     (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
     Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
   LayoutBuild.spec_of (LayoutBuild.mallocOk (X86.Code.F.Layout_build.placed h) hlibc.mallocOk) h2 h3 h4 h5 h6 h7 h8
+
+/-- `__rust_alloc` with a nonnull result, at its label. -/
+theorem lbRustAlloc [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Labels.label LayoutBuild.raL) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post) :=
+  Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    (RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc.placed h) hlibc.mallocOk hlibc.posixMemalignOk)
+
+/-- `cpu::layout::build` at its address in the program, `MallocOk` and `QAllocOk` discharged: given its six other
+parts there, libc's allocator succeeding. -/
+theorem layoutBuildOfParts2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals}
+    (h2 : LayoutBuild.GpOk D TP X86.Code.F.Layout_build.offset)
+    (h4 : LayoutBuild.QFillOk D TP X86.Code.F.Layout_build.offset)
+    (h5 : LayoutBuild.MidOk D TP V X86.Code.F.Layout_build.offset)
+    (h6 : LayoutBuild.TurnOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts h hlibc h2 (LayoutBuild.qAllocOk (X86.Code.F.Layout_build.placed h) (lbRustAlloc h hlibc)) h4 h5
+    h6 h7 h8
+
+/-- `cpu::layout::build` at its address in the program, `MallocOk`, `GpOk`, `QAllocOk` and `QFillOk` discharged: given
+`dispatch`'s contract, `g_pow`'s tables from `TP`, `filled`'s task label below `2^32`, and its four other parts there,
+libc's allocator succeeding. -/
+theorem layoutBuildOfParts3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (h5 : LayoutBuild.MidOk D TP V X86.Code.F.Layout_build.offset)
+    (h6 : LayoutBuild.TurnOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts2 h hlibc
+    (LayoutBuild.gpOk (X86.Code.F.Layout_build.placed h) hd
+      (Spec.at_entry (X86.Code.F.New_call_40.placed h) X86.Code.F.New_call_40.entry_at (gPowersTask h)) htp)
+    (LayoutBuild.qFillOk (X86.Code.F.Layout_build.placed h) hd
+      (Spec.at_entry (X86.Code.F.New_call_21.placed h) X86.Code.F.New_call_21.entry_at (filledTask h)) hlab)
+    h5 h6 h7 h8
 
 end
 
