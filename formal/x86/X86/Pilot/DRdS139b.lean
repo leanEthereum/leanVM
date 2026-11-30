@@ -55,6 +55,7 @@ structure R1 (K : Nat) (m d : MachineData) : Prop where
   cw : word d.dmem (B m + BitVec.ofNat 64 24) = ADModel.hi (smp m).2
   rbp : reg d .rbp = msOf m
   msgr : MsgR m d
+  g0 : word d.dmem (selfOf m) = 0
 
 /-- A byte of the entry's layout but the state and the stack, through the first phase. -/
 theorem p1_ix (hpre : Pre K m) {d : DataMem} (hP : P1 K m d) {i : Nat} (h0 : i ≠ 0) (h5 : i ≠ 5)

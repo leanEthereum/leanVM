@@ -54,8 +54,26 @@ structure Lay (K : Nat) (m : MachineData) (d : DataMem) (ps : List (BitVec 64 ×
   map : ∀ r ∈ ps, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2
   nb : ∀ r ∈ ps, NewB m r
   lv : ∀ r ∈ ps, r.2 ≠ 0 → live d r.1 = some r.2
+  /-- Every registry entry at a byte of data memory outside the old blocks as at the entry. -/
+  ol : ∀ q, (m.dmem.get? q).isSome → ¬InAny (blks m) q → live d q = live m.dmem q
 
 variable {K : Nat} {m : MachineData}
+
+omit [AllocModel] in
+/-- The held challenge's word through a callee keeping the state's bytes. -/
+theorem g0_congr {d d' : DataMem} {a : BitVec 64}
+    (h : ∀ i < 232, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) (h0 : word d a = 0) :
+    word d' a = 0 :=
+  (word_congr fun i hi => h i (by omega)).trans h0
+
+omit [AllocModel] in
+/-- A block of the layout's first byte is no byte outside the old blocks that was data memory. -/
+theorem nb_ne {r : BitVec 64 × Nat} (hr : NewB m r) (h0 : r.2 ≠ 0) {q : BitVec 64}
+    (hq : (m.dmem.get? q).isSome) (hb : ¬InAny (blks m) q) : q ≠ r.1 := by
+  rintro rfl
+  rcases hr 0 (Nat.pos_of_ne_zero h0) with h | h
+  · rw [BitVec.add_zero] at h; exact hb h
+  · rw [BitVec.add_zero] at h; rw [h] at hq; exact absurd hq (by simp)
 
 omit [AllocModel] in
 theorem sep_perm {l l' : List (BitVec 64 × Nat)} (h : Sep l) (hp : l.Perm l') : Sep l' :=
@@ -65,17 +83,18 @@ theorem Lay.perm {d : DataMem} {ps ps' : List (BitVec 64 × Nat)} (h : Lay K m d
     Lay K m d ps' :=
   ⟨sep_perm h.sep (List.Perm.append_left _ (List.Perm.cons _ hp)), h.fx,
     fun r hr => h.map r (hp.mem_iff.mpr hr), fun r hr => h.nb r (hp.mem_iff.mpr hr),
-    fun r hr => h.lv r (hp.mem_iff.mpr hr)⟩
+    fun r hr => h.lv r (hp.mem_iff.mpr hr), h.ol⟩
 
 theorem Lay.keep {d d' : DataMem} {ps : List (BitVec 64 × Nat)} (h : Lay K m d ps) (hk : Kept d d')
     (hl : ∀ q, live d' q = live d q) : Lay K m d' ps :=
   ⟨h.sep, fun r hr => ⟨(h.fx r hr).1.of_kept hk, (h.fx r hr).2⟩,
-    fun r hr => ⟨(h.map r hr).1.of_kept hk, (h.map r hr).2⟩, h.nb, fun r hr h0 => (hl _).trans (h.lv r hr h0)⟩
+    fun r hr => ⟨(h.map r hr).1.of_kept hk, (h.map r hr).2⟩, h.nb, fun r hr h0 => (hl _).trans (h.lv r hr h0),
+    fun q hq hb => (hl q).trans (h.ol q hq hb)⟩
 
 /-- An empty block at the front. -/
 theorem Lay.cons0 {d : DataMem} {ps : List (BitVec 64 × Nat)} (h : Lay K m d ps) (p : BitVec 64) :
     Lay K m d ((p, 0) :: ps) := by
-  refine ⟨?_, h.fx, ?_, ?_, ?_⟩
+  refine ⟨?_, h.fx, ?_, ?_, ?_, h.ol⟩
   · have hs := h.sep
     rw [ADCallees.Sep] at hs ⊢
     rw [List.pairwise_append] at hs ⊢
@@ -185,7 +204,7 @@ theorem Lay.swap {d d' : DataMem} {x : BitVec 64 × Nat} {ps : List (BitVec 64 �
       · exact List.mem_append_right _ (List.mem_cons_of_mem _ ha))
     refine ⟨fun i hi => hko _ ?_ (hm i hi), hn⟩
     exact hfar a ha (by omega) i hi
-  refine ⟨?_, fun a ha => hmap' a (List.mem_append_left _ ha), ?_, ?_, ?_⟩
+  refine ⟨?_, fun a ha => hmap' a (List.mem_append_left _ ha), ?_, ?_, ?_, fun q hq hb => ?_⟩
   · rw [ADCallees.Sep, ← List.cons_append, ← List.append_assoc, List.pairwise_append]
     refine ⟨h.sep_tail, List.pairwise_singleton _ _, ?_⟩
     intro a ha b hb
@@ -237,6 +256,22 @@ theorem Lay.swap {d d' : DataMem} {x : BitVec 64 × Nat} {ps : List (BitVec 64 �
         rw [he] at this
         omega
     · rw [List.mem_singleton] at ha; subst ha; exact hlr
+  · have hxq : x.2 ≠ 0 → q ≠ x.1 := fun h0 => nb_ne (h.nb x (List.mem_cons_self ..)) h0 hq hb
+    have hrq : q ≠ r.1 := by
+      rintro rfl
+      rcases hnew 0 hr0 with hx | hx
+      · rw [BitVec.add_zero] at hx
+        have hx0 : x.2 ≠ 0 := by intro h0; unfold InRange at hx; omega
+        have e : x.1 + BitVec.ofNat 64 (r.1 - x.1).toNat = r.1 := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        rcases h.nb x (List.mem_cons_self ..) _ hx with h' | h'
+        · rw [e] at h'; exact hb h'
+        · rw [e] at h'; rw [h'] at hq; exact absurd hq (by simp)
+      · have := hkm _ hb hq
+        rw [BitVec.add_zero] at hx
+        rw [hx] at this
+        exact absurd this (by simp)
+    exact (hlv q hxq hrq).trans (h.ol q hq hb)
 
 /-- **A fresh block** added at the end. -/
 theorem Lay.add {d d' : DataMem} {ps : List (BitVec 64 × Nat)} (h : Lay K m d ps)
@@ -274,7 +309,8 @@ theorem Lay.drop {d d' : DataMem} {x : BitVec 64 × Nat} {ps : List (BitVec 64 �
     exact ⟨fun i hi => hko _ (hfar a ha (by omega) i hi) (hm i hi), hn⟩
   refine ⟨h.sep_tail, fun a ha => hmap' a (List.mem_append_left _ ha),
     fun a ha => hmap' a (List.mem_append_right _ ha), fun a ha => h.nb a (List.mem_cons_of_mem _ ha),
-    fun a ha ha0 => ?_⟩
+    fun a ha ha0 => ?_, fun q hq hb => (hlv q (nb_ne (h.nb x (List.mem_cons_self ..)) hx0 hq hb)).trans
+      (h.ol q hq hb)⟩
   rw [hlv a.1 fun he => ?_]
   · exact h.lv a (List.mem_cons_of_mem _ ha) ha0
   · have := hfar a (List.mem_append_right _ ha) ha0 0 (Nat.pos_of_ne_zero ha0)

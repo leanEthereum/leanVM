@@ -76,6 +76,7 @@ structure H2 (K : Nat) (m : MachineData) (ps : List (BitVec 64 × Nat)) (d : Mac
   fs : fsOf d.dmem (selfOf m) = (smp m).1
   r13 : reg d .r13 = ADModel.lo (smp m).2
   cw : word d.dmem (B m + BitVec.ofNat 64 24) = ADModel.hi (smp m).2
+  g0 : word d.dmem (selfOf m) = 0
 
 /-- A vector `v` grown to hold `n` more elements: its old elements, its length. -/
 structure Grown (m : MachineData) (d : DataMem) (v : BitVec 64) (n : Nat) : Prop where

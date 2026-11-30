@@ -244,7 +244,8 @@ theorem Ctx.post (hpre : Pre K m) (h : Ctx k K m st st1) (hG : Apart (csOf m) 24
     · exact fun i hi => (k_mH i hi).trans (h.hA.ut _ (by simp) i hi)
     · exact fun i hi => (k_uB i hi).trans (h.hA.ut _ (by simp) i hi)
     · exact fun i hi => (k_mB i hi).trans (h.hA.ut _ (by simp) i hi)
-  exact ⟨hpc2, ⟨hrsp, hcf, hdty, hlay2, hfs, h13, hcw⟩, h14, hbx, ⟨hmsV2, by rw [hmsE2]; exact hmsE⟩,
+  exact ⟨hpc2, ⟨hrsp, hcf, hdty, hlay2, hfs, h13, hcw, g0_congr k_self h.hA.h2.g0⟩, h14, hbx,
+    ⟨hmsV2, by rw [hmsE2]; exact hmsE⟩,
     ⟨hV2, hlen2, by rw [hlen2, hcap2, ← hcl]; unfold ncap; omega, hels⟩, hut⟩
 
 end

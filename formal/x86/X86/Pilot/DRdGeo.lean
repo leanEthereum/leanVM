@@ -74,7 +74,7 @@ theorem lay0 (hpre : Pre K m) : Lay K m m.dmem (blks m) := by
     exact ⟨v, hv, rfl⟩
   have hh := hpre.rd.hMap
   have hst := hpre.rd.stk
-  refine ⟨sep_perm hs ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨sep_perm hs ?_, ?_, ?_, ?_, ?_, fun _ _ _ => rfl⟩
   · show List.Perm ([(selfOf m, 232), (msOf m, 24), (csOf m, 24), (uOf m, 24), (mOf m, 24)] ++
       ([blkR m.dmem (msOf m) 16, blkR m.dmem (csOf m) 16, blkR m.dmem (uOf m) 16, blkR m.dmem (mOf m) 16] ++
         [(W K m, stack + K + 8), (base, size)]))

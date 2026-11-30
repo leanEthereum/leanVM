@@ -43,7 +43,8 @@ theorem rs2_post (hpre : Pre K m) {st0 st2 : MachineState} {d : MachineData} (hA
   refine ⟨hpc2, ⟨by rw [hsp2, hR.rsp, ← add_ofNat_add], ⟨fun p hp => ?_, hq.2.2.2.2.trans (hR.df.trans
     hA.h2.cf.df), fun q h0' hm => hk q (hA.h2.cf.kept q h0' hm)⟩, ?_, by rw [hb2]; exact hL.keep hk hlive, ?_,
     (hq.2.2.1 .r13 rfl).trans ((hR.regs .r13 rfl).trans hA.h2.r13),
-    (hfw 24 (by decide) (by decide)).trans hA.h2.cw⟩, rs2_ms hpre hA hR hq, ?_⟩
+    (hfw 24 (by decide) (by decide)).trans hA.h2.cw, g0_congr (fun i hi => hZ _ (z2_ix hpre hA (i := 0) (by decide)
+      (by decide) (by decide) rfl (inR_self hpre.rd.sNw hi))) hA.h2.g0⟩, rs2_ms hpre hA hR hq, ?_⟩
   · obtain ⟨o1, o2⟩ := ws_off hp
     exact (hfw p.1 (by omega) (by omega)).trans (hA.h2.cf.words p hp)
   · refine (hA.h2.dty.trans hZ).mono fun q hq0 => ?_

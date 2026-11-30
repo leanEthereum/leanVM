@@ -33,7 +33,8 @@ theorem post (hpre : Pre K m) {k : Nat} {st : MachineState} (hA : A173 k K m st)
     (hkb : ∀ q, (d'.get? q).isSome → ¬InRange base size q → ¬InRange (B m + BitVec.ofNat 64 80) 24 q →
       ¬((W K m).toNat ≤ q.toNat ∧ q.toNat < (B m).toNat + 16) → d2.get? q = d'.get? q) (hk2 : Kept d' d2) :
     MsDone m d2 ∧ CsDone m d2 ∧ UT m d2 [(uOf m, 24), (mOf m, 24), blkR m.dmem (uOf m) 16, blkR m.dmem (mOf m) 16] ∧
-      fsOf d2 (selfOf m) = (smp m).1 ∧ word d2 (B m + BitVec.ofNat 64 24) = ADModel.hi (smp m).2 ∧
+      fsOf d2 (selfOf m) = (smp m).1 ∧ word d2 (selfOf m) = 0 ∧
+      word d2 (B m + BitVec.ofNat 64 24) = ADModel.hi (smp m).2 ∧
       blkR d2 (msOf m) 16 = blkR st.data.dmem (msOf m) 16 ∧ blkR d2 (csOf m) 16 = blkR st.data.dmem (csOf m) 16 := by
   obtain ⟨hr, hcn, hcb, hcm, a25, a5c, a2c, abase⟩ := nums hA
   obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
@@ -154,7 +155,8 @@ theorem post (hpre : Pre K m) {k : Nat} {st : MachineState} (hA : A173 k K m st)
         ADModel.hi (smp m).2 := (word_congr fun i hi => by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact kcb _ (by omega)).trans hs8
     rw [e0, e8, pair_hl]
-  refine ⟨⟨hmsK.1, hmsK.2.trans hA.ms.2⟩, ⟨hvc, ?_⟩, hut, (fsOf_congr kS).trans hA.h2.fs, hcw.trans hA.h2.cw,
+  refine ⟨⟨hmsK.1, hmsK.2.trans hA.ms.2⟩, ⟨hvc, ?_⟩, hut, (fsOf_congr kS).trans hA.h2.fs,
+    g0_congr kS hA.h2.g0, hcw.trans hA.h2.cw,
     blkR_keep kMs, by unfold blkR blkAt capAt; rw [hw0, hp0]⟩
   unfold vecV
   rw [hp0, hl2, elV_snoc, hold, hslot, hA.cs.els]

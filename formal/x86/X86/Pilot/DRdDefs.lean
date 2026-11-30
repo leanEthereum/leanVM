@@ -81,9 +81,10 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
   /-- The headers apart from the registry (`reserve`'s and `grow_one`'s preconditions). -/
   hG : ∀ v ∈ hdrs m, Apart v 24 base size
 
-/-- **`round`'s postcondition**: `RoundAD.Post` with each vector's block new (`NewB`) and the new layout separated. -/
+/-- **`round`'s postcondition**: `RoundAD.Post` with each vector's block new (`NewB`) and the new layout separated;
+no challenge held as a whole word; every registry entry at a byte of data memory outside the old blocks kept. -/
 def Post (K : Nat) (m m' : MachineData) : Prop :=
-  fsOf m'.dmem (selfOf m) = (smp m).1 ∧
+  (fsOf m'.dmem (selfOf m) = (smp m).1 ∧
     (∀ v ∈ hdrs m, VecAt m'.dmem v 16 ∧ NewB m (blkR m'.dmem v 16)) ∧
     vecV m'.dmem (msOf m) = vecV m.dmem (msOf m) ++ [(msg m).1, (msg m).2] ∧
     vecV m'.dmem (csOf m) = vecV m.dmem (csOf m) ++ [(smp m).2] ∧
@@ -92,7 +93,9 @@ def Post (K : Nat) (m m' : MachineData) : Prop :=
     Sep ((selfOf m, 232) :: (hdrs m).map (fun v => (v, 24)) ++ (hdrs m).map (fun v => blkR m'.dmem v 16) ++
       [(W K m, stack + K + 8), (base, size)]) ∧
     SameOutside m.dmem m'.dmem (Dty K m) ∧
-    SavedOut m m' (InAny (blks m))
+    SavedOut m m' (InAny (blks m))) ∧
+    word m'.dmem (selfOf m) = 0 ∧
+    ∀ q, (m.dmem.get? q).isSome → ¬InAny (blks m) q → live m'.dmem q = live m.dmem q
 
 theorem sep0 {K : Nat} {m : MachineData} (hpre : Pre K m) : Sep (L0 K m) := hpre.rd.sep
 

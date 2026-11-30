@@ -104,7 +104,8 @@ theorem rs1_post (hG : HdrG K) (hpre : Pre K m) {k : Nat} {st1 st2 : MachineStat
   have hmsB : blkR m.dmem (msOf m) 16 ∈ blks m := by simp [blks, hdrs]
   refine ⟨hpc2, ⟨by rw [hsp2, h.rsp, ← add_ofNat_add], ⟨fun p hp => ?_, hS.2.2.trans h.cf.df,
     fun q hq0 hm => hS.2.1 q (fun hin => hq0 ⟨_, hmsB, by rw [vp, vo] at hin; exact hin⟩) (h.cf.kept q hm)⟩,
-    ?_, rs1_lay hG hpre h hq, ?_, (hS.1 .r13 rfl).trans h.r13, ?_⟩, (hS.1 .rbp rfl).trans h.rbp,
+    ?_, rs1_lay hG hpre h hq, ?_, (hS.1 .r13 rfl).trans h.r13, ?_,
+    g0_congr (fun i hi => rs1_self hpre h hq (inR_self hpre.rd.sNw hi)) h.g0⟩, (hS.1 .rbp rfl).trans h.rbp,
     ⟨(hS.1 .r15 rfl).trans h.msgr.r15, (hS.1 .rbx rfl).trans h.msgr.rbx, (hS.1 .r14 rfl).trans h.msgr.r14,
       (hS.1 .r12 rfl).trans h.msgr.r12⟩, rs1_grown hG hpre h hq, ?_⟩
   · exact (word_congr fun j hj => hfr p hp j hj).trans (h.cf.words p hp)

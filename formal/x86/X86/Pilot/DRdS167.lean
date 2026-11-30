@@ -128,7 +128,8 @@ theorem s167 {k : Nat} (hp : Placed code k) (hcl : Calls) (hG : HdrG K) : S167 k
       ⟨fun p hp => (hw _).trans (hA.h2.cf.words p hp), hm'.df.trans hA.h2.cf.df,
         fun q hq hs => hk q (hA.h2.cf.kept q hq hs)⟩, (hA.h2.dty.trans hf).mono fun q h => h.elim id False.elim,
       hlay, (fsOf_congr fun i _ => hf _ fun h => h).trans hA.h2.fs, (reg_all hm' k0 (by simp)).trans hA.h2.r13,
-      (hw _).trans hA.h2.cw⟩, (reg_of hm' r0).trans hl48, (reg_of hm' b0).trans hl16,
+      (hw _).trans hA.h2.cw, g0_congr (fun i _ => hf _ fun h => h) hA.h2.g0⟩, (reg_of hm' r0).trans hl48,
+      (reg_of hm' b0).trans hl16,
       ⟨VecAt.keep hmsV (hw _) (hw _) (by unfold lenAt; rw [hw]) hlv hk, by rw [hmsE']; exact hmsE⟩,
       ⟨hVc, hl', by rw [hl', hcap']; omega, hels⟩, fun r hr i hi => (hf _ fun h => h).trans (hA.ut r ?_ i hi)⟩)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢

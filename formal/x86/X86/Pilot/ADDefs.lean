@@ -147,6 +147,8 @@ structure Pre (K Kc : Nat) (m : MachineData) : Prop where
   /-- Two claims per public input, `1024` sums per claim. -/
   c2 : nc m = 2 * npi m
   s1024 : lenAt m.dmem (sv m) = 1024 * nc m
+  /-- At least one claim (the last low rounds fold `sums` of `1024 nc` elements). -/
+  ncPos : 0 < nc m
   n32 : npi m < 2 ^ 32
   /-- The table: `2^vars` words, `17 ≤ vars ≤ 40`; every point of `vars` coordinates. -/
   pow2 : nW m = 2 ^ vars m

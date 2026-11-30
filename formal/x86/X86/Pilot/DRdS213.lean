@@ -112,7 +112,8 @@ theorem F4.post {k : Nat} {st : MachineState} {d' : MachineData} (hpre : Pre K m
   obtain ⟨cs1, cs2⟩ := vK _ (by simp) hA.cs.1 (by simp)
   obtain ⟨u1, u2⟩ := vK _ (by simp) hA.u.1 (by simp)
   have nb := hL.nb
-  refine ⟨?_, fun v hv => ?_, ms2.trans hA.ms.2, cs2.trans hA.cs.2, u2.trans hA.u.2, ?_, ?_, ?_, ?_⟩
+  refine ⟨⟨?_, fun v hv => ?_, ms2.trans hA.ms.2, cs2.trans hA.cs.2, u2.trans hA.u.2, ?_, ?_, ?_, ?_⟩,
+    g0_congr sS hA.h2.g0, fun q hq hb => (hlv q).trans (hA.h2.lay.ol q hq hb)⟩
   · rw [fsOf_congr sS]; exact hA.h2.fs
   · simp only [hdrs, List.mem_cons, List.not_mem_nil, or_false] at hv
     rcases hv with rfl | rfl | rfl | rfl

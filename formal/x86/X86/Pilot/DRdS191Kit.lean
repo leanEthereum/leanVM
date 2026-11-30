@@ -235,7 +235,8 @@ theorem h2_after (hpre : Pre K m) {x : BitVec 64 × Nat} {ps : List (BitVec 64 �
     (hcf : CallFrameOut m (B m) (ws m) (InAny (blks m)) d2) (hL : Lay K m d2.dmem ps)
     (hsp : rspOf d2 = B m + BitVec.ofNat 64 16) (h13 : reg d2 .r13 = reg d .r13) : H2 K m ps d2 := by
   obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
-  refine ⟨hsp, hcf, (h.dty.trans hf).mono fun q hq => ?_, hL, ?_, h13.trans h.r13, ?_⟩
+  refine ⟨hsp, hcf, (h.dty.trans hf).mono fun q hq => ?_, hL, ?_, h13.trans h.r13, ?_,
+    g0_congr (fun j hj => hf _ (nX_self hpre h.lay hj)) h.g0⟩
   · rcases hq with hq | hq | hq | hq
     · exact hq
     · exact .inr (.inr (.inl ⟨x, hxb, hq⟩))

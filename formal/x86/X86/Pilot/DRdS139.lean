@@ -180,7 +180,7 @@ theorem s139 {k : Nat} (hp : Placed code k) (hcl : Calls) : S139 k K := by
       hA.cf.keep hfw (p1_words hpre hX) hm'.df (hm'.kept hwf), p1_step hpre hA.p1 hfw hX, hfs, ?_, ?_,
       (reg_of hm' bp1).trans hl40, ⟨(reg_all hm' k1 (by simp)).trans hA.msgr.r15,
         (reg_all hm' k1 (by simp)).trans hA.msgr.rbx, (reg_all hm' k1 (by simp)).trans hA.msgr.r14,
-        (reg_all hm' k1 (by simp)).trans hA.msgr.r12⟩⟩
+        (reg_all hm' k1 (by simp)).trans hA.msgr.r12⟩, ?_⟩
     · rw [show reg st'.data .r13 = _ from reg_of hm' r13b]
       show E.load 1 24 8 = _
       rw [hl0, hsm, loP]
@@ -191,6 +191,9 @@ theorem s139 {k : Nat} (hp : Placed code k) (hcl : Calls) : S139 k K := by
       show E.load 1 32 8 = _
       rw [hl1, hsm, hiP]
       exact hK1
+    · have h0 := hkeep 0 (by decide) (by decide)
+      rw [BitVec.add_zero] at h0
+      exact h0.trans hA.g0
   exact call_leaf (env := E) hpc' hcl.rs (rs1_pre hG hpre hR) fun st2 hpc2 hsp2 hq =>
     .done _ (rs1_post hG hpre hR hq hpc2 hsp2)
 

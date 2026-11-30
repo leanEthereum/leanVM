@@ -81,7 +81,8 @@ theorem post6 (hpre : Pre K m) {k : Nat} {st : MachineState} (hA : A196 k K m st
     (hkb : ∀ q, (d'.get? q).isSome → ¬InRange base size q → ¬InRange (B m + BitVec.ofNat 64 80) 24 q →
       ¬((W K m).toNat ≤ q.toNat ∧ q.toNat < (B m).toNat + 16) → d2.get? q = d'.get? q) (hk2 : Kept d' d2) :
     MsDone m d2 ∧ CsDone m d2 ∧ UT m d2 [(mOf m, 24), blkR m.dmem (mOf m) 16] ∧
-      fsOf d2 (selfOf m) = (smp m).1 ∧ word d2 (B m + BitVec.ofNat 64 24) = ADModel.hi (smp m).2 ∧
+      fsOf d2 (selfOf m) = (smp m).1 ∧ word d2 (selfOf m) = 0 ∧
+      word d2 (B m + BitVec.ofNat 64 24) = ADModel.hi (smp m).2 ∧
       blkR d2 (msOf m) 16 = blkR st.data.dmem (msOf m) 16 ∧ blkR d2 (csOf m) 16 = blkR st.data.dmem (csOf m) 16 ∧
       blkR d2 (uOf m) 16 = outB m st.data.dmem (uOf m) ∧ FDone m d2 (uOf m) := by
   obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
@@ -174,7 +175,8 @@ theorem post6 (hpre : Pre K m) {k : Nat} {st : MachineState} (hA : A196 k K m st
     have l2 := hlay2.lv _ hou (by show lenAt m.dmem (uOf m) / 2 * 16 ≠ 0; omega)
     have a310 := lap hL 3 10 (by decide) (by simp) rfl rfl h24 (by show lenAt m.dmem (uOf m) / 2 * 16 ≠ 0; omega)
     exact ⟨hA.out.2.2.1, l2, hOU.1.of_kept hk02, hOU.2, hA.out.2.2.2.2, a310.symm⟩
-  refine ⟨⟨hmsK.1, hmsK.2.trans hA.ms.2⟩, ⟨hcsK.1, hcsK.2.trans hA.cs.2⟩, hut, (fsOf_congr kS).trans hA.h2.fs,
+  refine ⟨⟨hmsK.1, hmsK.2.trans hA.ms.2⟩, ⟨hcsK.1, hcsK.2.trans hA.cs.2⟩, hut,
+    (fsOf_congr kS).trans hA.h2.fs, g0_congr kS hA.h2.g0,
     hcw.trans hA.h2.cw, blkR_keep kMs, blkR_keep kCs, hbu, hvu, ?_⟩
   show elV d2 (ptrAt d2 (uOf m)) (lenAt d2 (uOf m)) = _
   rw [hu8', hlen]

@@ -52,8 +52,9 @@ theorem F2.leaf (hpre : Pre K m) (hcl : Calls) {k : Nat} {st : MachineState} (hA
   refine fold_step (env := env) (v := uOf m) hpre hpre.tG hcl hpc' (by simp [hdrs]) (by simp) hpre.u2 hsp' hdi'
     hsi' hdx' hcx' h8' h9' hcf' hdty' hLay' hut'
     fun st2 hpc2 hsp2 hcf2 hdty2 hlay2 hout hkb _ hk2 hcs2 => .done _ ?_
-  obtain ⟨hms, hcs, hut, hfs, hcw, hbm, hbc⟩ := F2.post hpre hA hk' hwr hlen' hs0 hs8 hlay2 (by simp) (by simp) hkb hk2
-  refine ⟨hpc2, ⟨hsp2, hcf2, hdty2, ?_, hfs, (hcs2 .r13 rfl).trans hr13', hcw⟩, (hcs2 .r15 rfl).trans hr15',
+  obtain ⟨hms, hcs, hut, hfs, hg0, hcw, hbm, hbc⟩ :=
+    F2.post hpre hA hk' hwr hlen' hs0 hs8 hlay2 (by simp) (by simp) hkb hk2
+  refine ⟨hpc2, ⟨hsp2, hcf2, hdty2, ?_, hfs, (hcs2 .r13 rfl).trans hr13', hcw, hg0⟩, (hcs2 .r15 rfl).trans hr15',
     (hcs2 .rbx rfl).trans hrbx', (hcs2 .r12 rfl).trans hr12', hms, hcs, hout, hut⟩
   rw [hbm, hbc]
   exact hlay2
