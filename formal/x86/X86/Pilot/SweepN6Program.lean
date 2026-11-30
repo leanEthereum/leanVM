@@ -9,6 +9,10 @@ public import X86.Pilot.SweepGF2Program
 public import X86.Pilot.SweepNProgram
 public import X86.Pilot.WhirCommitPDTLProgram
 public import X86.Pilot.AddScalarsRgT
+public import X86.Pilot.EqSumsAdSOC2
+public import X86.Pilot.EqSumsAdPost
+public import X86.Pilot.PoolBridgeSpec
+public import X86.Pilot.PoolBridgeAlloc
 public import X86.Code.F.Sample_vec
 public import X86.Code.F.Multilinear_eq_sums
 public import X86.Code.F.Add_scalar
@@ -28,7 +32,8 @@ public import X86.Code.Placed
 `sample_vec` with `self`'s first word zero after a sample (`sampleVecZ`, here), `add_scalar` (`proverAddScalar`),
 libc's `free`, `commit_words` keeping the registry's invariant `Alloc.RegInv` (`whirCommitWordsCW`, its allocating
 dispatches by `adispatchSpecRg_of_poolK`), `add_scalars` keeping it (`proverAddScalarsRg`, here; `grind` needs
-`Reg0`, from `RegInv`, at its entry). Hypothesis: `eq_sums`' contract (`LeafBalanceCallees.EqSums`).
+`Reg0`, from `RegInv`, at its entry), `eq_sums` in its callers' terms (`EqSumsAd.eqSumsW`, over the pool's
+`dispatch`, for `Dp + 944` bytes of stack; `S60` by `EqSumsAdSOC.s60W`).
 -/
 
 namespace X86.Pilot
@@ -52,10 +57,10 @@ theorem proverAddScalarsRg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) 
     (Spec.at_entry (X86.Code.F.Add_scalar.placed h) X86.Code.F.Add_scalar.entry_at (proverAddScalar h hlibc))
 
 /-- **`stable_pcs::stack_open::commit`**: its contract at its address in the program, for `K` bytes of stack below its
-frame (`SX` of them for `commit_words`, `KG` for `grind`, `D` for `dispatch`, `Dp` for the pool, `KE` for
+frame (`SX` of them for `commit_words`, `KG` for `grind`, `D` for `dispatch`, `Dp` for the pool and, with `944`,
 `eq_sums`), given `dispatch`'s contract, the pool's (`End.PoolContractK`), no live block ending at the top of the
 address space (`Sd.TopOk`), a nonempty registry, the pool tasks' and tables' labels below `2 ^ 32`, and `eq_sums`'
-contract. -/
+tables' layout and task labels (`EqSumsAd.Consts`). -/
 theorem stackOpenCommit [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {K SX KG D Dp : Nat} (hK : SX + 1128 ≤ K) (hKG : KG + 16 ≤ K) (hD : D + 3696 ≤ KG)
     (hd : DispatchKit.DispatchSpec D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
@@ -69,13 +74,14 @@ theorem stackOpenCommit [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hl
     (hbL : (Labels.label NttButterfly.tblL).toBitVec.toNat < 2 ^ 32)
     (hvL : (Labels.label WhirCommit.vtL).toBitVec.toNat < 2 ^ 32) (hSX : 296 ≤ SX)
     (hS : AllocModel.stack + 304 ≤ SX) (hDw : D + 65680 ≤ SX) (hDp : Dp + AllocModel.stack + 18200 ≤ SX)
-    {KE : Nat} (hKE : KE ≤ K + 16)
-    (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (LeafBalanceCallees.EqSums.Pre KE)
-      (LeafBalanceCallees.EqSums.Post KE)) :
+    (hc : EqSumsAd.Consts) :
     Spec (Host.addrOf X86.Code.F.Stack_open_commit.offset) (SOCModel.Pre K) (SOCModel.Post K) :=
-  SOCCuts.spec_of (((SOCCuts.rest55 (X86.Code.F.Stack_open_commit.placed h) (by omega) hKE
+  SOCCuts.spec_of (((EqSumsAdSOC.rest55W (X86.Code.F.Stack_open_commit.placed h) (by omega)
+    (KE := Dp + 944) (by omega) hsz
     (Spec.at_entry (X86.Code.F.Sample_vec.placed h) X86.Code.F.Sample_vec.entry_at (sampleVecZ h hlibc))
-    (Spec.at_entry (X86.Code.F.Multilinear_eq_sums.placed h) X86.Code.F.Multilinear_eq_sums.entry_at hes)
+    (Spec.at_entry (X86.Code.F.Multilinear_eq_sums.placed h) X86.Code.F.Multilinear_eq_sums.entry_at
+      (EqSumsAd.eqSumsW h hlibc (PoolBridge.dispatchSpec_of_poolK hpool (Nat.le_refl _))
+        (PoolBridge.adispatchSpec_of_poolK hpool (Nat.le_refl _)) hc))
     (Spec.at_entry (X86.Code.F.Add_scalar.placed h) X86.Code.F.Add_scalar.entry_at (proverAddScalar h hlibc))
     hlibc.free).rest (SOCS48.s48 (X86.Code.F.Stack_open_commit.placed h) (by omega)
     (Spec.at_entry (X86.Code.F.Add_scalars.placed h) X86.Code.F.Add_scalars.entry_at (proverAddScalarsRg h hlibc)))
