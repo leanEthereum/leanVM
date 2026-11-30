@@ -133,6 +133,11 @@ test "aggregates recursively and round trips through bytes" {
         .signature = try xmss_key.sign(message, 0),
     }}, &.{});
     defer xmss_leaf.deinit();
+    const too_many = [_]*const lpq.Aggregate{&xmss_leaf} ** (lpq.max_children + 1);
+    try std.testing.expectError(error.TooManyChildren, lpq.Aggregate.create(&too_many, &.{}, &.{}));
+    const detail = try lpq.lastError(allocator);
+    defer allocator.free(detail);
+    try std.testing.expectEqual(@as(usize, 0), detail.len);
     var sphincs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{.{
         .public_key = sphincs_public_key,
         .message = message,
