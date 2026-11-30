@@ -1,6 +1,5 @@
-# The lean_vm theorems whose axioms CI and check-all.sh check from outside the build
-# (tools/axiom-footprint.sh): the end theorems and every lean_vm theorem statement.tex cites.
-# tools/cited-pins.py fails when statement.tex cites a lean_vm theorem missing here.
+# The lean_vm theorems whose axioms check-all.sh checks from outside the build
+# (tools/axiom-footprint.sh), the end theorems among them.
 LeanVM.theorems_hold
 LeanVM.corollaries_hold
 LeanVM.corollaries_of_theorems

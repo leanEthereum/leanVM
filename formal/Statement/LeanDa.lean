@@ -433,8 +433,8 @@ abbrev LeanDaPositionBinding : Prop :=
 soundness, with LeanDA's grind): for at most `maxRows` rows and every adversary that itself makes
 at most `Q` calls of `π` and `π⁻¹` on every path (the relation's check, the game's, is not
 charged), its matrix satisfies the relation at its root and yet is not a matrix of codewords with
-probability at most `(Q + 2^10) · 2^-125 + (Q + 2^19)² · 2^-247` (`statement.tex` explains both
-terms). Proved by `LeanDa.leanDa_membershipSound_rpm`. -/
+probability at most `(Q + 2^10) · 2^-125 + (Q + 2^19)² · 2^-247`.
+Proved by `LeanDa.leanDa_membershipSound_rpm`. -/
 abbrev LeanDaMembershipSound : Prop :=
   ∀ (r : ℕ), r ≤ maxRows → ∀ (adversary : MembershipAdversary r) (Q : ℕ),
     QueryCostAtMost adversary permutationCallCost Q →

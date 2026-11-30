@@ -810,7 +810,7 @@ section EndStatement
 
 open Common.SufCma
 
-/-- The additive constant of leanSPHINCS's bound, in units of `2^-127` (`statement.tex` derives it). -/
+/-- The additive constant of leanSPHINCS's bound, in units of `2^-127`. -/
 def securitySlack : Nat := 2 ^ 19
 
 /-- **leanSPHINCS in the random-permutation model**: an adversary that itself makes at most `q`

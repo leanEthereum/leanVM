@@ -40,9 +40,7 @@ structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : P
 
 namespace Completeness
 
-/-! ### A collision in a child's openings
-
-Why this is the alternative: statement.tex, "The hypothesis and the alternative". -/
+/-! ### A collision in a child's openings -/
 
 /-- **The bytes an opening's climb hashes at `level`** (`climb`): the node it has reached there and
 the sibling its path carries, the left one first. -/

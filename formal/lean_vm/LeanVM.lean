@@ -35,11 +35,11 @@ public section
 
 /-! # The end theorems of leanVM
 
-`LeanVM.theorems_hold` proves `Statement.Theorems` (`statement.tex`, `Statement/Theorems.lean`) at
+`LeanVM.theorems_hold` proves `Statement.Theorems` (`Statement/Theorems.lean`) at
 the compiled extractor and decoder programs, and `LeanVM.corollaries_hold` proves
 `Statement.Corollaries` from it (`LeanVM.corollaries_of_theorems`, `LeanVM/Corollaries.lean`). The
 build pins their axioms; CI's axiom check (`tools/axiom-footprint.sh`, `check-all.sh`) also checks
-every `lean_vm` theorem `statement.tex` cites. -/
+the `lean_vm` theorems `axiom-pins.txt` lists. -/
 
 /-- **Every end theorem**, `Statement/Theorems.lean`, at the compiled extractor
 `LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,

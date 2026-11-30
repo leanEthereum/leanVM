@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Names the documentation cites that no Lean file declares or mentions.
 
-  python3 -I tools/docnames.py [FILE ...]     (default: statement.tex and every README.md)
+  python3 -I tools/docnames.py [FILE ...]     (default: every README.md)
 
 A backticked name that looks like a Lean declaration (`foo_bar`, `Foo.barBaz`, `fooBar`) and does not
 appear in any `.lean` file of the seven projects is printed with its place: most are declarations
@@ -22,7 +22,7 @@ NOT_LEAN = re.compile(r"\.(lean|md|py|rs|toml|sh|tex|json|txt|bin|yml)$|^(crates
 def docs(args):
     if args:
         return args
-    found = [os.path.join(ROOT, "statement.tex")]
+    found = []
     for top, dirs, names in os.walk(ROOT):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("scripts",)]
         found += [os.path.join(top, n) for n in names if n == "README.md"]

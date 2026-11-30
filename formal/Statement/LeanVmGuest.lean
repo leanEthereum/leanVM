@@ -25,8 +25,7 @@ relation: the binding of the statement's digest (`StatementDigestBinds`), the ba
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
 are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
-`LeanDa.lean`'s. `statement.tex` says why the witness is named by a decoder program, and what a
-claim held through a child does not give.
+`LeanDa.lean`'s.
 -/
 
 @[expose] public section
@@ -339,7 +338,7 @@ def batchingGame (adversary : BatchingAdversary) :
 /-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
 and `π⁻¹` (its coins free), the batching defers a claim that holds of the guest program's bytecode
 while a child's claim is false with probability at most
-`(Q + 2^9) · 2^-125 + 5 (Q + 2^9)² · 2^-256` (`statement.tex` accounts for `2^9`). -/
+`(Q + 2^9) · 2^-125 + 5 (Q + 2^9)² · 2^-256`. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
   ∀ (adversary : BatchingAdversary) (Q : ℕ),
@@ -398,7 +397,7 @@ namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
+/-! ### The guest decoder's size bound and budget -/
 
 /-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): the compiled
 decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/

@@ -13,9 +13,9 @@ witness streams (`guestStreams`), the executor's advice (`guestAdvice`), the exe
 (`guestExecution`), then the honest prover (`LeanVM.Prover.prove`). Nothing about the advice is
 trusted (`Prover/Execute.lean`).
 
-The streams are the pushes of an honest aggregation on its normal form (statement.tex, "The
-prover from the witness"), read off `s` and `w`: the children's fresh claims (`c.freshClaim`;
-`childQueries` replays each child's proof with the deferring verifier), each child's carried
+The streams are the pushes of an honest aggregation on its normal form, read off `s` and `w`: the
+children's fresh claims (`c.freshClaim`; `childQueries` replays each child's proof with the
+deferring verifier), each child's carried
 claim (`c.statement.deferredClaim`), the batching's hints (`w.batchingHints`), a leaf's deferred value
 (`s.deferredClaim`, which the guest does not check), a blob matrix's membership challenge
 (`DaClaim.membershipChallenge`) and the DA digest's slot (`daPick`). The raw signatures are taken

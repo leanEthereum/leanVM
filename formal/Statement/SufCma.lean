@@ -8,8 +8,8 @@ public import Statement.RandomPermutation
 The SUF-CMA game of a hash-based signature scheme in the random-permutation model (`SufCma`): a
 scheme over `π`, the forgery game, and `bits` bits of security (`StronglyUnforgeable`): the
 adversary's own calls of `π` and `π⁻¹` bound its winning probability; the honest parties' hashing
-is not charged to it. The game has one key and 32-byte messages (`statement.tex` says what that
-leaves out). leanXMSS and leanSPHINCS are stated with it.
+is not charged to it. The game has one key and 32-byte messages.
+leanXMSS and leanSPHINCS are stated with it.
 -/
 
 @[expose] public section

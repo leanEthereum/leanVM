@@ -12,7 +12,7 @@ computes everything else from their results; `VerifierProgram α` is the free mo
 duplex sponge below, and the rows authenticated by Merkle paths, which come from a separate channel
 that the sponge does not absorb.
 
-The proof is `Proof` (`statement.tex`, *The proof*); its openings are grouped in phases, which its
+The proof is `Proof`; its openings are grouped in phases, which its
 wire encoding (a compression layer formalized in `lean_vm`) needs.
 -/
 

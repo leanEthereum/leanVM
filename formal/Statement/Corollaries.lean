@@ -45,7 +45,7 @@ proof does not explain `statement`: no execution is extracted, or the decoder pr
 decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
 `GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability is at most
 `knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the seed and the
-collisions are of the deployed Keccak-256 (`statement.tex`: two Keccaks meet here). -/
+collisions are of the deployed Keccak-256. -/
 def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),

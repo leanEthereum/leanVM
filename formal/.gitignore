@@ -8,9 +8,6 @@
 /lean_vm/scripts/target/
 /lean_vm/target/
 
-# LaTeX builds of statement.tex (the editor's output directory)
-/.build/
-
 # Python and editors
 __pycache__/
 .vscode/

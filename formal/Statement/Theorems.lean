@@ -10,8 +10,7 @@ public import Statement.LeanDa
 
 Every end statement of the repository, one field of `Theorems` each, defined in the file named
 beside it. `lean_vm/LeanVM.lean` proves `Theorems` for its compiled programs
-(`LeanVM.theorems_hold`) with Lean's three axioms. `statement.tex` states each in mathematics,
-with what it does not give.
+(`LeanVM.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section
