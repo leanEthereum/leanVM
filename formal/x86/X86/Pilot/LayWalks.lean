@@ -1,6 +1,7 @@
 module
 
 public import X86.Spec.Kit
+public import X86.Spec.CallFrame
 public import X86.Code.F.Layers
 public meta import X86.Code.F.Layers
 public meta import X86.Sym
@@ -104,6 +105,85 @@ theorem w86_ok : (w86.S0.reg .rsp == some (.ptr 0 8) && keeps w86.S0 [.rbx, .rbp
     loadSym w86.S0.mem 1 16 8 == .reg .rax && loadSym w86.S0.mem 1 8 8 == .reg .r13 &&
     loadSym w86.S0.mem 1 0 8 == .reg .rbx && writesWithin w86.S0 [(0, 8, 16), (0, 80, 88), (1, 0, 24)] &&
     w86.S0.regions == [168, 24]) = true := by decide +kernel
+
+/-- The twiddle call's leaf alone. -/
+theorem w72_s4 : (w72.S4.reg .rsp == some (.ptr 0 0) && keeps w72.S4 [.rcx, .rsi, .rbp, .r12, .r13, .r14] &&
+    w72.S4.reg .rdx == some (.bin .or .W64 (.bin .shr .W64 (.reg .r15) (.reg .r8)) (.reg .rdi)) &&
+    w72.S4.reg .rdi == some (.load 0 104 8) && w72.S4.reg .rbx == some (.reg .r15) &&
+    w72.S4.reg .r15 == some (.bin .add .W64 (.reg .r15) (.lit 1)) && loadSym w72.S4.mem 0 0 8 == .retAddr &&
+    loadSym w72.S4.mem 0 40 8 == .reg .rsi && loadSym w72.S4.mem 0 32 8 == .reg .rdi &&
+    loadSym w72.S4.mem 0 48 8 == .reg .r8 && writesWithin w72.S4 [(0, 0, 8), (0, 32, 56)] &&
+    w72.S4.regions == [168, 16]) = true := by decide +kernel
+
+/-- `lzcnt(n)`, `g`, `g << g` and `24 (g << g)`, as the entry computes them. -/
+def lzS : Sym := .un .lzcnt .W64 (.reg .rdx)
+def gS : Sym := .bin .xor .W64 lzS (.lit 63)
+def capS : Sym := .bin .shl .W64 gS gS
+def c24S : Sym := .bin .add .W64 (.bin .mul .W64 capS (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 capS (.lit 8)) (.lit 2))
+
+theorem w0_ok : (w0.S2.reg .rsp == some (.ptr 0 8) && wsOk w0.S2 && w0.S2.regions.head? == some 168 &&
+    loadSym w0.S2.mem 0 56 8 == .reg .rdx && loadSym w0.S2.mem 0 64 8 == .lit 0 &&
+    loadSym w0.S2.mem 0 72 8 == .lit 8 && loadSym w0.S2.mem 0 104 8 == .reg .rdi &&
+    writesWithin w0.S2 [(0, 8, 160)] &&
+    w0.S3.reg .rsp == some (.ptr 0 8) && wsOk w0.S3 && w0.S3.regions.head? == some 168 &&
+    w0.S3.reg .rcx == some ncS && w0.S3.reg .r12 == some (.lit 0) && w0.S3.reg .r14 == some (.reg .rsi) &&
+    keeps w0.S3 [.rdx] && loadSym w0.S3.mem 0 8 8 == .lit 0 && loadSym w0.S3.mem 0 16 8 == .load 1 8 8 &&
+    loadSym w0.S3.mem 0 24 8 == .lit 8 && loadSym w0.S3.mem 0 48 8 == .lit 8 &&
+    loadSym w0.S3.mem 0 56 8 == .reg .rdx && loadSym w0.S3.mem 0 64 8 == .lit 0 &&
+    loadSym w0.S3.mem 0 72 8 == .lit 8 && loadSym w0.S3.mem 0 104 8 == .reg .rdi &&
+    writesWithin w0.S3 [(0, 8, 160)] &&
+    w0.S4.reg .rsp == some (.ptr 0 0) && wsOk w0.S4 && w0.S4.regions.head? == some 168 &&
+    w0.S4.reg .rdi == some c24S && w0.S4.reg .rsi == some (.lit 8) && w0.S4.reg .rbx == some lzS &&
+    w0.S4.reg .r13 == some gS && w0.S4.reg .r14 == some (.reg .rsi) && w0.S4.reg .r15 == some capS &&
+    loadSym w0.S4.mem 0 16 8 == .reg .r8 && loadSym w0.S4.mem 0 24 8 == .reg .rcx &&
+    loadSym w0.S4.mem 0 56 8 == .reg .rdx && loadSym w0.S4.mem 0 104 8 == .reg .rdi &&
+    writesWithin w0.S4 [(0, 0, 160)]) = true := by decide +kernel
+
+theorem w32_ok : (w32.S1.reg .rsp == some (.ptr 0 8) && keeps w32.S1 [.r13, .r14, .r15] &&
+    w32.S1.reg .rcx == some (.bin .shr .W64 (.lit 9223372036854775808) (.reg .rbx)) &&
+    w32.S1.reg .rdx == some (.load 0 56 8) && w32.S1.reg .rbp == some (.lit 0) && w32.S1.reg .r12 == some (.reg .rax) &&
+    loadSym w32.S1.mem 0 88 8 == .bin .shr .W64 (.lit 9223372036854775808) (.reg .rbx) &&
+    loadSym w32.S1.mem 0 96 8 == .reg .r13 && loadSym w32.S1.mem 0 8 8 == .lit 0 &&
+    loadSym w32.S1.mem 0 80 8 == .lit 0 && loadSym w32.S1.mem 0 72 8 == .reg .rax &&
+    loadSym w32.S1.mem 0 64 8 == .reg .r15 && writesWithin w32.S1 [(0, 8, 16), (0, 64, 104)] &&
+    w32.S1.regions == [168, 16]) = true := by decide +kernel
+
+/-- `min(r12 + 128, L)`, the chunk's end. -/
+def eS : Sym := .ite (.cmp .ult .W64 (.bin .add .W64 (.reg .r12) (.lit 128)) (.load 0 16 8))
+  (.bin .add .W64 (.reg .r12) (.lit 128)) (.load 0 16 8)
+
+theorem w133_ok : (w133.S0.reg .rsp == some (.ptr 0 8) && keeps w133.S0 [.rdx, .r14] &&
+    w133.S0.reg .rcx == some (.bin .sub .W64 (.reg .rcx) (.lit 1)) &&
+    w133.S0.reg .r12 == some (.bin .add .W64 (.reg .r12) (.lit 128)) &&
+    writesWithin w133.S0 [(0, 32, 48)] && w133.S0.regions == [168] &&
+    w133.S1.reg .rsp == some (.ptr 0 8) && keeps w133.S1 [.rdx, .r12, .r14] &&
+    w133.S1.reg .r13 == some (.load 0 24 8) && w133.S1.reg .r15 == some eS &&
+    w133.S1.reg .rbp == some (.bin .sub .W64 eS (.reg .r12)) &&
+    w133.S1.reg .rbx == some (.bin .mul .W64 (.reg .r12) (.lit 8)) &&
+    loadSym w133.S1.mem 0 32 8 == .bin .add .W64 (.reg .r12) (.lit 128) && loadSym w133.S1.mem 0 40 8 == .reg .rcx &&
+    writesWithin w133.S1 [(0, 32, 48)] && w133.S1.regions == [168]) = true := by decide +kernel
+
+theorem w146_ok : (w146.S6.reg .rsp == some (.ptr 0 0) && keeps w146.S6 [.rbx, .rbp, .r12, .r13, .r14, .r15] &&
+    w146.S6.reg .rdi == some (.bin .add .W64 (.reg .rbx) (.load 2 0 8)) &&
+    w146.S6.reg .rdx == some (.bin .add .W64 (.reg .rbx) (.load 3 0 8)) && w146.S6.reg .rsi == some (.reg .rbp) &&
+    w146.S6.reg .rcx == some (.reg .rbp) && w146.S6.reg .r8 == some (.load 1 16 8) &&
+    loadSym w146.S6.mem 0 0 8 == .retAddr && writesWithin w146.S6 [(0, 0, 8)] &&
+    w146.S6.regions == [168, 24, 16, 16]) = true := by decide +kernel
+
+theorem w174_ok : (w174.S0.reg .rsp == some (.ptr 0 8) && keeps w174.S0 [.rbx, .rbp, .r12, .r14, .r15] &&
+    w174.S0.reg .rdx == some (.load 0 56 8) && w174.S0.reg .r13 == some (.bin .add .W64 (.lit 24) (.reg .r13)) &&
+    w174.S0.mem == [] && w174.S0.regions == [168] &&
+    w174.S1.reg .rsp == some (.ptr 0 8) && keeps w174.S1 [.r14] && w174.S1.reg .rdx == some (.load 0 56 8) &&
+    w174.S1.reg .rcx == some (.bin .sub .W64 (.load 0 40 8) (.lit 1)) && w174.S1.reg .r12 == some (.load 0 32 8) &&
+    w174.S1.mem == [] && w174.S1.regions == [168]) = true := by decide +kernel
+
+/-- The pops of the exit. -/
+def pops : List (Reg64 × Nat) := [(.rbx, 112), (.r12, 120), (.r13, 128), (.r14, 136), (.r15, 144), (.rbp, 152)]
+
+theorem w183_ok : (w183.S0.reg .rsp == some (.ptr 0 168) && popsOk w183.S0 0 pops && w183.S0.mem == [] &&
+    w183.S0.regions == [168] &&
+    w183.S1.reg .rsp == some (.ptr 0 160) && popsOk w183.S1 0 pops && w183.S1.reg .rdi == some (.load 0 72 8) &&
+    w183.S1.mem == [] && w183.S1.regions == [168]) = true := by decide +kernel
 
 end
 
