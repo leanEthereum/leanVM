@@ -493,6 +493,16 @@ structure MK (m : MachineData) (d : DataMem) (L P S : BitVec 64) : Prop where
   rx : RegFresh m d (fa m 704) (rgX F m)
   rs : RegFresh m d (fa m 800) (rgS F m)
 
+/-- `MK`'s blocks: the raw claims' (`S`, `P`), the lists' and their vectors', both regions' vectors'. -/
+def mkBlks (m : MachineData) (d : DataMem) (L P S : BitVec 64) : List (BitVec 64 × Nat) :=
+  (S, if nRs m = 0 then 0 else 64 * nRs m) :: (P, if nRx m = 0 then 0 else 64 * nRx m) :: (L, 48 * nCh m) ::
+    (lBlks d L (nCh m) ++ (regVs.map fun s => blkR d (fa m 704 + BitVec.ofNat 64 s.1) s.2) ++
+      regVs.map fun s => blkR d (fa m 800 + BitVec.ofNat 64 s.1) s.2)
+
+/-- The statements' block (192) and the deferred claims' (256), apart from each other and from `MK`'s blocks. -/
+def VSep (m : MachineData) (d : DataMem) (L P S : BitVec 64) : Prop :=
+  ∀ r ∈ mkBlks m d L P S, Sep [(ptrAt d (fa m 192), 32 * nCh m), (ptrAt d (fa m 256), 80 * nCh m), r]
+
 /-- **The children's vectors, children `< i` done**: the statements at 192 (capacity the count, length `i`), the
 deferred claims at 256 (capacity twice the count, length `2 i`, its block also at 72), the sums at 280 (children
 `< i`'s); the blocks allocated when there is a child; children `< i`'s carried claims at the odd slots. -/
@@ -512,7 +522,7 @@ structure VS (m : MachineData) (d : DataMem) (i : Nat) : Prop where
 
 /-- **At 564** (child `i` next): the children in RSI, `80 i` (its claims' offset) in RBP, `2 i` in R14, `da_pick` in
 R12; the lists' cursor at 8, the count left plus one at 16, the child's root's address at 40, the bytes left at 56;
-`MK`, `VS`. -/
+`MK`, `VS`, `VSep`. -/
 structure L564 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   rsi : d.regs.get64 .rsi = chP m
   rbp : d.regs.get64 .rbp = BitVec.ofNat 64 (80 * i)
@@ -524,9 +534,10 @@ structure L564 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   w56 : word d.dmem (fa m 56) = BitVec.ofNat 64 (160 * (nCh m - i))
   mem : MK F m d.dmem (word d.dmem (fa m 312)) (word d.dmem (fa m 560)) (word d.dmem (fa m 104))
   vs : VS F m d.dmem i
+  sep : VSep m d.dmem (word d.dmem (fa m 312)) (word d.dmem (fa m 560)) (word d.dmem (fa m 104))
 
 /-- **At 691** (`dispatch`'s setup, every child done): the raw headers in RBX and R14, the count in RCX, the children
-in RSI, `da_pick` in R12, `2 n` at 64; `MK`, `VS` of every child. -/
+in RSI, `da_pick` in R12, `2 n` at 64; `MK`, `VS` of every child, `VSep`. -/
 structure L691 (m : MachineData) (d : MachineData) : Prop where
   rbx : d.regs.get64 .rbx = rxH m
   rcx : d.regs.get64 .rcx = reg m .rcx
@@ -536,6 +547,7 @@ structure L691 (m : MachineData) (d : MachineData) : Prop where
   w64 : word d.dmem (fa m 64) = BitVec.ofNat 64 (2 * nCh m)
   mem : MK F m d.dmem (word d.dmem (fa m 312)) (word d.dmem (fa m 560)) (word d.dmem (fa m 104))
   vs : VS F m d.dmem (nCh m)
+  sep : VSep m d.dmem (word d.dmem (fa m 312)) (word d.dmem (fa m 560)) (word d.dmem (fa m 104))
 
 /-! ## The cuts' facts -/
 
