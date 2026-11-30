@@ -34,12 +34,10 @@ public import X86.Code.F.Constraints_add_term
 public import X86.Code.F.Add_product
 
 /-!
-# `StableProver::prove`: the proved callees' contracts, and the steps restated over them
+# `StableProver::prove`: the proved callees' contracts
 
 `Calls`: the contracts of `prove`'s callees that have program theorems, at their labels, as those theorems state them
-(`SweepProve2Program.prove2Calls` discharges them). `StepsC`: the eleven steps, each over `Calls` (a step's other
-callees, without a contract yet, are its own hypotheses where it is proved), the first as the call's step
-`ExecCallOk` (the rest of `ExecOk` is `Prove2Exec0.w0Step`). `specC`: the contract from them.
+(`SweepProve2Program.prove2Calls` discharges them).
 -/
 
 namespace X86.Pilot.Prove2Calls
@@ -78,26 +76,6 @@ structure Calls : Prop where
   ap : Spec (Labels.label X86.Code.F.Add_product.sym) AddProd.Pre AddProd.Post
   ml : Spec (Labels.label "malloc") MallocPre (Success MallocPost)
   fr : Spec (Labels.label "free") FreePre FreePost
-
-/-- **The eleven steps over the proved callees' contracts**; the first is `execute_scalars`' call alone. -/
-structure StepsC (C : Callees) (R : Rep C) (K k : Nat) : Prop where
-  exec : ExecCallOk C R K k
-  layout : Calls → LayoutOk C R K k
-  build : Calls → BuildOk C R K k
-  commit : Calls → CommitOk C R K k
-  balance : Calls → BalanceOk C R K k
-  xi : Calls → XiOk C R K k
-  table : Calls → TableOk C R K k
-  claims : Calls → ClaimsOk C R K k
-  keccak : Calls → KeccakOk C R K k
-  open_ : Calls → OpenOk C R K k
-  fin : Calls → FinOk C R K k
-
-/-- **`prove`'s contract** from the restated steps and the proved callees' contracts. -/
-theorem specC {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed X86.Code.F.Prove_2.code k) (hK : 16 ≤ K)
-    (hc : Calls) (hs : StepsC C R K k) : Spec (Host.addrOf k) (Pre C R K) (Post C R K) :=
-  Prove2Spec.spec ⟨execOk_of hp hK hs.exec, hs.layout hc, hs.build hc, hs.commit hc, hs.balance hc, hs.xi hc,
-    hs.table hc, hs.claims hc, hs.keccak hc, hs.open_ hc, hs.fin hc⟩
 
 end
 

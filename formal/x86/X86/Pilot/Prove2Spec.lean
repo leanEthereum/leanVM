@@ -44,6 +44,8 @@ theorem ContR.start {whole : Mv Res} {s0 : PS} (h : ∃ r s', Runs whole s0 r s'
 
 /-! ## The whole program's shape -/
 
+variable [AllocModel]
+
 /-- **Past the checks**: once the run and the sizes are fixed, `whole` is the transcript from the witness on. -/
 theorem whole_eq {C : Callees} {R : Rep C} {m : MachineData} {e : C.Ex} (hz : Sized C R m e) :
     whole C R m = restBuild C (xOf C R m) (wOf C R m e) (laOf C m e) (logMem C e) (rateOf m) (stOf C m e) := by
@@ -75,14 +77,14 @@ theorem whole_mu {C : Callees} {R : Rep C} {m : MachineData} {e : C.Ex} (hr : Ra
   rfl
 
 /-- The precondition's run, from the transcript's start. -/
-theorem contR_start {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHost] [AllocModel]
+theorem contR_start {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} [XHost]
     (h : Pre C R K m) : ContR (whole C R m) (ps0 m) (whole C R m) (ps0 m) :=
   ContR.start h.run
 
 /-! ## The contract -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHost]
 
 /-- **`prove`'s contract from its steps.** -/
 theorem spec {C : Callees} {R : Rep C} {K k : Nat} (hs : Steps C R K k) :

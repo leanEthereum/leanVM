@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.Prove2Spec
-public import X86.Pilot.Prove2Calls
+public import X86.Pilot.Prove2StepsC
 public import X86.Pilot.Program
 public import X86.Pilot.SweepNProgram
 public import X86.Pilot.AddTermProgram
@@ -31,8 +31,8 @@ contracts fix, with their program theorems: `execute_scalars` (in progress, `Exe
 of `run_blocks` (`New_call_7`, under `EndStatement.PoolContract`; no task contract yet).
 
 `prove2Calls` discharges `Prove2Calls.Calls` (the proved callees) by their program theorems; `prove2OfStepsC` is the
-contract from the restated steps (`Prove2Calls.StepsC`: `execute_scalars`' call step, `ExecOk`'s walk being
-`Prove2Exec0.w0Step`, and the ten other steps over `Calls`).
+contract from the steps left (`Prove2StepsC.StepsC`: `execute_scalars`' call step, `ExecOk`'s walk being
+`Prove2Exec0.w0Step`, and the other steps over `Calls`, `XiOk` being `Prove2XiB.xiOk`).
 -/
 
 namespace X86.Pilot
@@ -74,14 +74,14 @@ theorem prove2Calls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
   ml := hlibc.mallocOk
   fr := hlibc.free
 
-/-- **`StableProver::prove`**: its contract at its address in the program, its proved callees discharged, given
-`execute_scalars`' call step and the ten other steps over them (`Prove2Calls.StepsC`), at least 16 bytes of the
-callees' stack. -/
+/-- **`StableProver::prove`**: its contract at its address in the program, its proved callees discharged and `XiOk`
+proved, given `execute_scalars`' call step and the other steps over them (`Prove2StepsC.StepsC`), at least 656 bytes
+of the callees' stack. -/
 theorem prove2OfStepsC [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    {C : Prove2Model.Callees} {R : Prove2Defs.Rep C} {K : Nat} (hK : 16 ≤ K)
-    (hs : Prove2Calls.StepsC C R K X86.Code.F.Prove_2.offset) :
+    {C : Prove2Model.Callees} {R : Prove2Defs.Rep C} {K : Nat} (hK : 656 ≤ K)
+    (hs : Prove2StepsC.StepsC C R K X86.Code.F.Prove_2.offset) :
     Spec (Host.addrOf X86.Code.F.Prove_2.offset) (Prove2Defs.Pre C R K) (Prove2Defs.Post C R K) :=
-  Prove2Calls.specC (X86.Code.F.Prove_2.placed h) hK (prove2Calls h hlibc) hs
+  Prove2StepsC.specC (X86.Code.F.Prove_2.placed h) hK (prove2Calls h hlibc) hs
 
 end
 

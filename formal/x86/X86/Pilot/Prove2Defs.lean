@@ -31,17 +31,30 @@ open X86.Pilot.StackOpenModel hiding Callees
 
 /-! ## The representation of the objects -/
 
+section
+variable [AllocModel]
+
+/-- **An object's representation**: where it sits (`at_`), the bytes it reads (`foot`), and that a change keeping
+those bytes, the data memory and the registry's entries at the data bytes keeps both. -/
+structure Obj (α : Type) where
+  at_ : DataMem → BitVec 64 → α → Prop
+  foot : DataMem → BitVec 64 → α → BitVec 64 → Prop
+  congr : ∀ {d d' : DataMem} {a : BitVec 64} {x : α}, at_ d a x → (∀ q, foot d a x q → d'.get? q = d.get? q) →
+    Kept d d' → (∀ q, (d.get? q).isSome → live d' q = live d q) → at_ d' a x ∧ ∀ q, foot d' a x q ↔ foot d a x q
+
 /-- **Where `prove`'s objects sit**: the program and the witness as `execute_scalars` and `build` read them (`inOf`,
-over the bytes `inFoot`), and each phase's object at an address. -/
+over the bytes `inFoot`), and each phase's object. -/
 structure Rep (C : Callees) where
   inOf : DataMem → BitVec 64 → BitVec 64 → Nat → C.In
   inFoot : DataMem → BitVec 64 → BitVec 64 → Nat → BitVec 64 → Prop
-  exAt : DataMem → BitVec 64 → C.Ex → Prop
-  laAt : DataMem → BitVec 64 → C.La → Prop
-  wtAt : DataMem → BitVec 64 → C.Wt → Prop
-  cmAt : DataMem → BitVec 64 → C.Cm → Prop
-  buAt : DataMem → BitVec 64 → C.Bu → Prop
-  clAt : DataMem → BitVec 64 → C.Cl → Prop
+  ex : Obj C.Ex
+  la : Obj C.La
+  wt : Obj C.Wt
+  cm : Obj C.Cm
+  bu : Obj C.Bu
+  cl : Obj C.Cl
+
+end
 
 /-! ## The entry -/
 
@@ -65,7 +78,7 @@ def progLenOf (m : MachineData) : Nat := lenAt m.dmem (progP m)
 def ps0 (m : MachineData) : PS := seed (ivOf m) (pwOf m)
 
 /-- **The program the call runs**: `proveM` on the entry's values. -/
-def whole (C : Callees) (R : Rep C) (m : MachineData) : Mv Res :=
+def whole [AllocModel] (C : Callees) (R : Rep C) (m : MachineData) : Mv Res :=
   proveM C (R.inOf m.dmem (progP m) (witP m) (witN m)) (piOf m) (progLenOf m) (rateOf m)
 
 /-! ## The result -/
@@ -123,14 +136,22 @@ def RO (K : Nat) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧ Apart a n (Stack K m).1 (Stack K m).2 ∧ Apart a n base size ∧
     Apart a n (outP m) 120
 
+/-- An image table: not wrapping, apart from the stack, the registry and the result. -/
+def TblOk (K : Nat) (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
+  NoWrap a n ∧ Apart a n (Stack K m).1 (Stack K m).2 ∧ Apart a n base size ∧ Apart a n (outP m) 120
+
 /-- **The precondition**, for `K` bytes of stack below the frame for the callees: the stack, aligned as at a call;
-the image loaded; the run of the model ends (no panic, every grind finds its nonce); the result's 120 bytes data
-memory, apart from the stack and the registry; the statement's 32 bytes and the program's first 160 read-only; every
-byte the program and the witness are read through data memory, off the stack, the registry and the result. -/
+the image loaded, `G_SPILL` (16-byte aligned) and Keccak's round constants apart (`TblOk`); the run of the model ends
+(no panic, every grind finds its nonce); the result's 120 bytes data memory, apart from the stack and the registry; the
+statement's 32 bytes and the program's first 160 read-only; every byte the program and the witness are read through
+data memory, off the stack, the registry and the result. -/
 structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
   img : X86.Code.ImageLoaded m
+  gT : TblOk K m FieldMul.tableAddr 16
+  gAl : FieldMul.tableAddr.toNat % 16 = 0
+  rcT : TblOk K m (KeccakF.tbl KeccakF.rcL) 192
   run : ∃ r s', Runs (whole C R m) (ps0 m) r s'
   oM : Mapped m.dmem (outP m) 120
   oN : NoWrap (outP m) 120

@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.Prove2Defs
+public import X86.Pilot.StackOpenCuts
 
 /-!
 # `StableProver::prove`: the cuts and the steps between them
@@ -39,13 +40,14 @@ namespace X86.Pilot.Prove2Cuts
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.Prove2Model
   X86.Pilot.Prove2Defs
 open X86.Pilot.StackOpenDefs (at' wsAt vecE claimAt psOf PSOk)
+open X86.Pilot.StackOpenHead (StBytes MkBytes)
 open X86.Pilot.StackOpenModel hiding Callees
 
 @[expose] public section
 
 /-! ## The run's values -/
 
-variable (C : Callees) (R : Rep C)
+variable [AllocModel] (C : Callees) (R : Rep C)
 
 /-- The program and the witness at the entry. -/
 def xOf (m : MachineData) : C.In := R.inOf m.dmem (progP m) (witP m) (witN m)
@@ -84,7 +86,7 @@ def ContR (whole : Mv Res) (s0 : PS) (rest : Mv Res) (σ : PS) : Prop :=
 /-! ## What every cut keeps -/
 
 section
-variable [XHost] [AllocModel]
+variable [XHost]
 
 /-- **What every cut keeps** (relative to the entry `m`, `K` bytes of the callees' stack): RSP at `B m`; the caller's
 words, DF and data memory (`CallFrame`); only `Wr` written; the registry's entries at the entry's data bytes. -/
@@ -99,9 +101,24 @@ def StatsW (d : DataMem) (b : BitVec 64) (st : Stats) : Prop :=
   (word d (at' b 336)).toNat = st.cycles ∧ (word d (at' b 344)).toNat = st.memUsed ∧
     (word d (at' b 352)).toNat = st.committed ∧ ∀ t < 6, (word d (at' b (1488 + 8 * t))).toNat = st.heights.getD t 0
 
-/-- The transcript from frame 1536 on: the rest `rest` of the model, the prover state's vectors well formed. -/
-def TrAt (m : MachineData) (rest : Mv Res) (st : MachineState) : Prop :=
-  ContR (whole C R m) (ps0 m) rest (psOf st.data.dmem (at' (B m) 1536)) ∧ PSOk st.data.dmem (at' (B m) 1536)
+/-- **An object at frame offset `o`** (`n` bytes): its representation there; the bytes it reads data memory, off the
+registry, in its slot or off the stack. -/
+structure ObjAt {α : Type} (K : Nat) (m : MachineData) (ob : Obj α) (d : DataMem) (o n : Nat) (x : α) : Prop where
+  at_ : ob.at_ d (at' (B m) o) x
+  foot : ∀ q, ob.foot d (at' (B m) o) x q → (d.get? q).isSome ∧ ¬InRange base size q ∧
+    (InRange (at' (B m) o) n q ∨ ¬InRange (Stack K m).1 (Stack K m).2 q)
+
+/-- **The transcript's vectors' bytes** (the stream's and the hints', `StBytes`, `MkBytes`): data memory, off the
+registry, in the headers (in the frame) or off the stack. -/
+def PsHeap (K : Nat) (m : MachineData) (d : DataMem) (p : BitVec 64) : Prop :=
+  ∀ q, (StBytes d p q ∨ MkBytes d p q) → (d.get? q).isSome ∧ ¬InRange base size q ∧
+    (InRange (at' p 232) 48 q ∨ ¬InRange (Stack K m).1 (Stack K m).2 q)
+
+/-- The transcript from frame 1536 on: the rest `rest` of the model, the prover state's vectors well formed and
+apart (`PsHeap`). -/
+def TrAt (K : Nat) (m : MachineData) (rest : Mv Res) (st : MachineState) : Prop :=
+  ContR (whole C R m) (ps0 m) rest (psOf st.data.dmem (at' (B m) 1536)) ∧ PSOk st.data.dmem (at' (B m) 1536) ∧
+    PsHeap K m st.data.dmem (at' (B m) 1536)
 
 /-- `StackClaim`s at `p`. -/
 def claimsAt (d : DataMem) (p : BitVec 64) (n : Nat) : List Claim :=
@@ -122,7 +139,7 @@ structure At31 (K k : Nat) (m : MachineData) (e : C.Ex) (st : MachineState) : Pr
   pc : st.pc = Host.addrOf (k + 31)
   bd : Body K m st
   ran : Ran C R m e
-  exAt : R.exAt st.data.dmem (at' (B m) 1176) e
+  exAt : ObjAt K m R.ex st.data.dmem 1176 248 e
   rbx : reg st.data .rbx = at' (B m) 1176
   r12 : reg st.data .r12 = outP m
   rbp : reg st.data .rbp = progP m
@@ -137,8 +154,8 @@ structure At150 (K k : Nat) (m : MachineData) (e : C.Ex) (st : MachineState) : P
   ran : Ran C R m e
   unread : C.unread e = []
   p2 : IsPow2 (C.memLen e) ∧ IsPow2 (progLenOf m)
-  exAt : R.exAt st.data.dmem (at' (B m) 1824) e
-  laAt : R.laAt st.data.dmem (at' (B m) 2072) (laOf C m e)
+  exAt : ObjAt K m R.ex st.data.dmem 1824 248 e
+  laAt : ObjAt K m R.la st.data.dmem 2072 208 (laOf C m e)
   r12 : reg st.data .r12 = outP m
   rbp : reg st.data .rbp = progP m
   r14 : reg st.data .r14 = reg m .r9
@@ -152,8 +169,8 @@ structure At240 (K k : Nat) (m : MachineData) (e : C.Ex) (st : MachineState) : P
   pc : st.pc = Host.addrOf (k + 240)
   bd : Body K m st
   sz : Sized C R m e
-  wtAt : R.wtAt st.data.dmem (at' (B m) 888) (wOf C R m e)
-  exAt : R.exAt st.data.dmem (at' (B m) 1824) e
+  wtAt : ObjAt K m R.wt st.data.dmem 888 288 (wOf C R m e)
+  exAt : ObjAt K m R.ex st.data.dmem 1824 248 e
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
   rbp : reg st.data .rbp = progP m
@@ -166,37 +183,40 @@ structure At361 (K k : Nat) (m : MachineData) (e : C.Ex) (cm : C.Cm) (st : Machi
   pc : st.pc = Host.addrOf (k + 361)
   bd : Body K m st
   sz : Sized C R m e
-  tr : TrAt C R m (restCommit C (xOf C R m) cm (wOf C R m e) (stOf C m e)) st
-  cmAt : R.cmAt st.data.dmem (at' (B m) 2280) cm
-  wtAt : R.wtAt st.data.dmem (at' (B m) 888) (wOf C R m e)
+  tr : TrAt C R K m (restCommit C (xOf C R m) cm (wOf C R m e) (stOf C m e)) st
+  cmAt : ObjAt K m R.cm st.data.dmem 2280 112 cm
+  wtAt : ObjAt K m R.wt st.data.dmem 888 288 (wOf C R m e)
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
   rbp : reg st.data .rbp = progP m
 
 /-- **Cut 518**, back from `prove_balance`: the bus proof at frame 1176; the columns' buffer (its pointer at 144,
-its capacity at 384); the rest from the grind on. -/
+its capacity at 384); the prover state's address in RBX; the rest from the grind on. -/
 structure At518 (K k : Nat) (m : MachineData) (e : C.Ex) (cm : C.Cm) (bu : C.Bu) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 518)
   bd : Body K m st
   sz : Sized C R m e
-  tr : TrAt C R m (restBus C cm (wOf C R m e) bu (stOf C m e)) st
-  buAt : R.buAt st.data.dmem (at' (B m) 1176) bu
-  cmAt : R.cmAt st.data.dmem (at' (B m) 2280) cm
-  wtAt : R.wtAt st.data.dmem (at' (B m) 888) (wOf C R m e)
+  tr : TrAt C R K m (restBus C cm (wOf C R m e) bu (stOf C m e)) st
+  rbx : reg st.data .rbx = at' (B m) 1536
+  buAt : ObjAt K m R.bu st.data.dmem 1176 312 bu
+  cmAt : ObjAt K m R.cm st.data.dmem 2280 112 cm
+  wtAt : ObjAt K m R.wt st.data.dmem 888 288 (wOf C R m e)
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
 
-/-- **Cut 545**, back from `powers`: `xi`'s five powers at frame 288; the rest from the table sumcheck on. -/
+/-- **Cut 545**, back from `powers`: `xi`'s five powers at frame 288; the prover state's address in RBX; the rest from
+the table sumcheck on. -/
 structure At545 (K k : Nat) (m : MachineData) (e : C.Ex) (cm : C.Cm) (bu : C.Bu) (xi : V) (st : MachineState) :
     Prop where
   pc : st.pc = Host.addrOf (k + 545)
   bd : Body K m st
   sz : Sized C R m e
-  tr : TrAt C R m (restXi C cm (wOf C R m e) bu xi (stOf C m e)) st
+  tr : TrAt C R K m (restXi C cm (wOf C R m e) bu xi (stOf C m e)) st
+  rbx : reg st.data .rbx = at' (B m) 1536
   pows : VecAt st.data.dmem (at' (B m) 288) 16 ∧ vecE st.data.dmem (at' (B m) 288) = powersE xi (xiBase + 3)
-  buAt : R.buAt st.data.dmem (at' (B m) 1176) bu
-  cmAt : R.cmAt st.data.dmem (at' (B m) 2280) cm
-  wtAt : R.wtAt st.data.dmem (at' (B m) 888) (wOf C R m e)
+  buAt : ObjAt K m R.bu st.data.dmem 1176 312 bu
+  cmAt : ObjAt K m R.cm st.data.dmem 2280 112 cm
+  wtAt : ObjAt K m R.wt st.data.dmem 888 288 (wOf C R m e)
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
 
@@ -207,11 +227,11 @@ structure At940 (K k : Nat) (m : MachineData) (e : C.Ex) (cm : C.Cm) (bu : C.Bu)
   pc : st.pc = Host.addrOf (k + 940)
   bd : Body K m st
   sz : Sized C R m e
-  tr : TrAt C R m (restClaims C cm (C.noVirt (wOf C R m e)) bu cl (stOf C m e)) st
-  clAt : R.clAt st.data.dmem (at' (B m) 464) cl
-  buAt : R.buAt st.data.dmem (at' (B m) 512) bu
-  cmAt : R.cmAt st.data.dmem (at' (B m) 2280) cm
-  wtAt : R.wtAt st.data.dmem (at' (B m) 888) (C.noVirt (wOf C R m e))
+  tr : TrAt C R K m (restClaims C cm (C.noVirt (wOf C R m e)) bu cl (stOf C m e)) st
+  clAt : ObjAt K m R.cl st.data.dmem 464 48 cl
+  buAt : ObjAt K m R.bu st.data.dmem 512 312 bu
+  cmAt : ObjAt K m R.cm st.data.dmem 2280 112 cm
+  wtAt : ObjAt K m R.wt st.data.dmem 888 288 (C.noVirt (wOf C R m e))
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
 
@@ -222,15 +242,15 @@ structure At952 (K k : Nat) (m : MachineData) (e : C.Ex) (cm : C.Cm) (bu : C.Bu)
   pc : st.pc = Host.addrOf (k + 952)
   bd : Body K m st
   sz : Sized C R m e
-  tr : TrAt C R m (restSlots C cm (C.noVirt (wOf C R m e)) cl (C.slots (C.noVirt (wOf C R m e)) bu cl rpi)
+  tr : TrAt C R K m (restSlots C cm (C.noVirt (wOf C R m e)) cl (C.slots (C.noVirt (wOf C R m e)) bu cl rpi)
     (stOf C m e)) st
   slV : VecAt st.data.dmem (at' (B m) 168) 32
   sl : claimsAt st.data.dmem (ptrAt st.data.dmem (at' (B m) 168)) (lenAt st.data.dmem (at' (B m) 168)) =
     C.slots (C.noVirt (wOf C R m e)) bu cl rpi
-  clAt : R.clAt st.data.dmem (at' (B m) 464) cl
-  buAt : R.buAt st.data.dmem (at' (B m) 512) bu
-  cmAt : R.cmAt st.data.dmem (at' (B m) 2280) cm
-  wtAt : R.wtAt st.data.dmem (at' (B m) 888) (C.noVirt (wOf C R m e))
+  clAt : ObjAt K m R.cl st.data.dmem 464 48 cl
+  buAt : ObjAt K m R.bu st.data.dmem 512 312 bu
+  cmAt : ObjAt K m R.cm st.data.dmem 2280 112 cm
+  wtAt : ObjAt K m R.wt st.data.dmem 888 288 (C.noVirt (wOf C R m e))
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
 
@@ -240,16 +260,16 @@ structure At1085 (K k : Nat) (m : MachineData) (e : C.Ex) (cm : C.Cm) (bu : C.Bu
   pc : st.pc = Host.addrOf (k + 1085)
   bd : Body K m st
   sz : Sized C R m e
-  tr : TrAt C R m (restOpen C cm (C.noVirt (wOf C R m e))
+  tr : TrAt C R K m (restOpen C cm (C.noVirt (wOf C R m e))
     (C.slots (C.noVirt (wOf C R m e)) bu cl rpi ++ (intoPcs o (C.qOff (C.noVirt (wOf C R m e)))).1)
     (intoPcs o (C.qOff (C.noVirt (wOf C R m e)))).2 (stOf C m e)) st
   opAt : OpeningsAt st.data.dmem (at' (B m) 288) o
   slV : VecAt st.data.dmem (at' (B m) 168) 32
   sl : claimsAt st.data.dmem (ptrAt st.data.dmem (at' (B m) 168)) (lenAt st.data.dmem (at' (B m) 168)) =
     C.slots (C.noVirt (wOf C R m e)) bu cl rpi
-  buAt : R.buAt st.data.dmem (at' (B m) 512) bu
-  cmAt : R.cmAt st.data.dmem (at' (B m) 2280) cm
-  wtAt : R.wtAt st.data.dmem (at' (B m) 888) (C.noVirt (wOf C R m e))
+  buAt : ObjAt K m R.bu st.data.dmem 512 312 bu
+  cmAt : ObjAt K m R.cm st.data.dmem 2280 112 cm
+  wtAt : ObjAt K m R.wt st.data.dmem 888 288 (C.noVirt (wOf C R m e))
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
 
@@ -258,7 +278,7 @@ structure At1156 (K k : Nat) (m : MachineData) (e : C.Ex) (st : MachineState) : 
   pc : st.pc = Host.addrOf (k + 1156)
   bd : Body K m st
   sz : Sized C R m e
-  tr : TrAt C R m (.ret (.ok (stOf C m e))) st
+  tr : TrAt C R K m (.ret (.ok (stOf C m e))) st
   stats : StatsW st.data.dmem (B m) (stOf C m e)
   out : word st.data.dmem (at' (B m) 360) = outP m
 
