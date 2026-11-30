@@ -413,7 +413,7 @@ private theorem foS {env : Env} {p : Lprog (Op Reg) Reg} {j need : Nat} (h : FoW
   unfold FoX fioS; exact h
 
 -- `rv_symT` over the call with `FromIterOptB`'s extra conjuncts exceeds the default.
-set_option maxHeartbeats 300000 in
+set_option maxHeartbeats 400000 in
 set_option rv_sym.heap true in
 /-- The equalities' `from_iter` with no abort into the frame (`VerifyLayerT.p392`): `EqV` of `n` elements, within
     `bFio n`; the point's buffer `Placed` (`vec_placed`, the point has `log_steps - 3 ≥ 1` elements). -/

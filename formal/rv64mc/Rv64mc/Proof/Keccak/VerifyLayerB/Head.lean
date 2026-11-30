@@ -181,7 +181,7 @@ local macro "rd68" : tactic => `(tactic| (
     getMem_setMem_frame, placed_set_hd]))
 
 -- `rv_symT` over the iterator's four stores and the call, with `Room`'s reads through them, exceeds the default.
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 650000 in
 set_option rv_sym.heap true in
 /-- The projected sum with no abort (`VerifyLayerT.p68`): the range end `47` within the product, `16` within
     `mu`, both buffers `Placed`. -/
@@ -253,7 +253,7 @@ def S98B (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (
   S98 env ret top regs m R M ∧ XB env regs m cA M
 
 -- The point's length facts the executor's `omega` needs to prune `slice_index_fail` exceed the default.
-set_option maxHeartbeats 300000 in
+set_option maxHeartbeats 450000 in
 set_option rv_sym.heap true in
 /-- The point's length against `pack_bits` (`VerifyLayerT.p86`): `slice_index_fail` refuted for a point of
     `log_steps - 3` elements. -/
@@ -298,7 +298,7 @@ def S112B (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
   (Kp top regs R ∧ BaseM env ret top regs m M ∧ ProdV env top M ∧ SegV env top M) ∧ XB env regs m cB M
 
 -- `rv_symT` over the call with `eq_kernel`'s second contract (its `Fits` and `Placed` conjuncts) exceeds the default.
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 500000 in
 set_option rv_sym.heap true in
 /-- The segments' `eq_kernel` with no abort (`VerifyLayerT.p98`): one coordinate, the point's suffix `Placed`. -/
 theorem p98B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))

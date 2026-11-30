@@ -402,7 +402,7 @@ def S266B (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) 
 
 -- The claim word's window `omega` runs over the claim's disjunctive window (heap or stack) and the other parts'
 -- facts in context; one load exceeds the default here.
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 330000 in
 set_option rv_sym.heap true in
 /-- `claim.mu`'s pointer (`VerifyLayerT.p264`). -/
 theorem p264B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
@@ -512,7 +512,7 @@ theorem p274B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     ⟨by have := hX.1; have := hret1_18; omega, (keep1_2 _ (tag_lt hC hB htop)).trans hX.2⟩⟩
 
 -- One load of the claim's words (see `p264B`).
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 600000 in
 set_option rv_sym.heap true in
 /-- The product check's first limb (`VerifyLayerT.p286`): `Err` (274) or on (147). -/
 theorem p286B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
@@ -540,7 +540,7 @@ theorem p286B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   · exact hok _ _ ⟨⟨rfl, rfl, rfl, hB, hV, hS1⟩, hX⟩
 
 -- One load of the claim's words (see `p264B`).
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 600000 in
 set_option rv_sym.heap true in
 /-- The product check's second limb (`VerifyLayerT.p294`): `Err` (274), or on to the grind (153) with `G1B`. -/
 theorem p294B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
