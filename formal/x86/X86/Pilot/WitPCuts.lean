@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.WitPDefs
+public import X86.Pilot.StackOpenHeadDefs
 
 /-!
 # `Witness::prove`: the cuts and the steps between them
@@ -22,8 +23,8 @@ The body (directives of `X86.Code.F.Prove`), five steps:
 
 A cut keeps `Body` (RSP, the caller's words, what is written, the registry, the prover state's vectors) and the rest
 of the model's program from the transcript in memory (`TrW`); the arguments' frame words (`Args`); the objects at
-their places. Frame offsets are from `B m`, RSP in the body; they are read from the listing, to be confirmed by each
-step's proof.
+their places. Frame offsets are from `B m`, RSP in the body, checked against the listing (what each range of
+directives reads before writing it).
 -/
 
 namespace X86.Pilot.WitPCuts
@@ -31,6 +32,7 @@ namespace X86.Pilot.WitPCuts
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.WitPModel
   X86.Pilot.WitPDefs
 open X86.Pilot.StackOpenDefs (at' esAt vecE psOf PSOk)
+open X86.Pilot.StackOpenHead (MkBytes StBytes)
 open X86.Pilot.StackOpenModel (PS Runs Mv)
 open X86.Pilot.Prove2Model (Openings)
 
@@ -67,6 +69,13 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   ko : KeptOut m.dmem st.data.dmem (PsBlocks m)
   lv : ∀ q, (m.dmem.get? q).isSome → ¬PsBlocks m q → live st.data.dmem q = live m.dmem q
 
+/-- **The transcript's stream and hints apart**: their bytes those of a memory `dg` (so they stay one object
+through a step that keeps them), data memory, off the stack, the registry and the state's first 232 bytes. -/
+def Sep (K : Nat) (m : MachineData) (dg d : DataMem) : Prop :=
+  ∀ q, (MkBytes dg (psP m) q ∨ StBytes dg (psP m) q) →
+    d.get? q = dg.get? q ∧ (dg.get? q).isSome ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q ∧
+      ¬InRange (psP m) 232 q
+
 /-- A frame word. -/
 def fw (m : MachineData) (d : DataMem) (o : Nat) : BitVec 64 := word d (at' (B m) o)
 
@@ -98,17 +107,35 @@ def OutsAt (m : MachineData) (st : MachineState) : Option (List V) → Prop
   | some p => reg st.data .r15 = fw m st.data.dmem 856 ∧ fw m st.data.dmem 856 ≠ BitVec.allOnes 64 ∧
       VecAt st.data.dmem (at' (B m) 856) 16 ∧ vecE st.data.dmem (at' (B m) 856) = p
 
+/-- A vector's block, if any, was not data memory at the entry (a block allocated by the call). -/
+def FreshV (m : MachineData) (d : DataMem) (v : BitVec 64) : Prop :=
+  capAt d v ≠ 0 → ∀ i < capAt d v * 16, m.dmem.get? (ptrAt d v + BitVec.ofNat 64 i) = none
+
+/-- **What the cuts past the head keep for the end**: `2 ^ n_log` at 120, `n_log - 4` at 536, `64 - slot_log` at
+552, the segment's and the lane's challenges (vectors at 784 and 808, the call's blocks, freed at the end). -/
+structure Keep (m : MachineData) (d : DataMem) : Prop where
+  n2 : fw m d 120 = BitVec.ofNat 64 (2 ^ (shapeOf m).nLog)
+  tl : fw m d 536 = BitVec.ofNat 64 ((shapeOf m).nLog - 4)
+  sl : fw m d 552 = BitVec.ofNat 64 (64 - (shapeOf m).slotLog)
+  seg : VecAt d (at' (B m) 784) 16 ∧ FreshV m d (at' (B m) 784)
+  rl : VecAt d (at' (B m) 808) 16 ∧ FreshV m d (at' (B m) 808)
+
 /-! ## The cuts -/
 
 /-- **Cut 84**, back from the second `sample_vec`: the segment's challenges at frame 784, the lane's at 808 (each a
-`Vec<F128>`); the result in RBX, the instance's length in R13, RBP the frame pointer; the rest from the first
-claim on. -/
+`Vec<F128>`, its block the call's); `seg_log` at 32, `64 - slot_log` at 552; the result in RBX, the instance's length
+in R13, RBP the frame pointer; the rest from the first claim on. -/
 structure At84 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 84)
   bd : Body K m st
+  sep : ∃ dg, Sep K m dg st.data.dmem
   tr : TrW C R m (fromFirst C (wtE C R m) (shapeOf m) (cmOf m) (instOf m) seg rl) st
-  seg : VecAt st.data.dmem (at' (B m) 784) 16 ∧ vecE st.data.dmem (at' (B m) 784) = seg
-  rl : VecAt st.data.dmem (at' (B m) 808) 16 ∧ vecE st.data.dmem (at' (B m) 808) = rl
+  seg : VecAt st.data.dmem (at' (B m) 784) 16 ∧ vecE st.data.dmem (at' (B m) 784) = seg ∧
+    FreshV m st.data.dmem (at' (B m) 784)
+  rl : VecAt st.data.dmem (at' (B m) 808) 16 ∧ vecE st.data.dmem (at' (B m) 808) = rl ∧
+    FreshV m st.data.dmem (at' (B m) 808)
+  sg : fw m st.data.dmem 32 = BitVec.ofNat 64 (shapeOf m).segLog
+  sl : fw m st.data.dmem 552 = BitVec.ofNat 64 (64 - (shapeOf m).slotLog)
   args : Args m st.data.dmem
   rbx : reg st.data .rbx = outP m
   r13 : reg st.data .r13 = word m.dmem (at' (rspOf m) 8)
@@ -116,14 +143,20 @@ structure At84 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
 
 /-- **Cut 423**, the layer loop's head at step `i < depth` (in RCX): the claim `c` at frame 880, the tables `t` by
 their words (R15, 304, 296, R12, 368, 360), `output_words`' words (capacity 408, pointer 400, length 528) and the
-word weights (416, 128, 424); the result at 544; the rest from the layer at step `i` on. -/
+word weights (416, 128, 424); the result at 544; `eq_table`'s result slot (frame 560) in RDI, the transcript's
+parts (`ps + 24` at 392, `ps + 232` at 520); `Keep`; the rest from the layer at step `i` on. -/
 structure At423 (K k : Nat) (m : MachineData) (words ws : List V) (i : Nat) (c : C.Cl) (t : C.Tb)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 423)
   bd : Body K m st
+  sep : ∃ dg, Sep K m dg st.data.dmem
   step : i < (shapeOf m).depth
   tr : TrW C R m (fromHead C (wtE C R m) (shapeOf m) (cmOf m) (instOf m) words ws i c t) st
   rcx : reg st.data .rcx = BitVec.ofNat 64 i
+  rdi : reg st.data .rdi = at' (B m) 560
+  p24 : fw m st.data.dmem 392 = at' (psP m) 24
+  p232 : fw m st.data.dmem 520 = at' (psP m) 232
+  kp : Keep m st.data.dmem
   cl : R.clAt st.data.dmem (at' (B m) 880) c
   tb : R.tbAt st.data.dmem [reg st.data .r15, fw m st.data.dmem 304, fw m st.data.dmem 296, reg st.data .r12,
     fw m st.data.dmem 368, fw m st.data.dmem 360] t
@@ -134,11 +167,15 @@ structure At423 (K k : Nat) (m : MachineData) (words ws : List V) (i : Nat) (c :
   rbp : reg st.data .rbp = at' (PB m) 40
 
 /-- **Cut 2624**, the layer loop's exit: the last claim `c` at frame 880, the tables (their words as at the head),
-the words and the weights; the rest `finish`. -/
+the words and the weights; `ps` in R14; `Keep`; the rest `finish`. (The walks run through 2624 to 2645: the step
+into this cut and the one out of it each take a walk with 2624 added to the cuts.) -/
 structure At2624 (K k : Nat) (m : MachineData) (words ws : List V) (c : C.Cl) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 2624)
   bd : Body K m st
+  sep : ∃ dg, Sep K m dg st.data.dmem
   tr : TrW C R m (finish C (shapeOf m) (cmOf m) (instOf m) words ws c) st
+  r14 : reg st.data .r14 = psP m
+  kp : Keep m st.data.dmem
   cl : R.clAt st.data.dmem (at' (B m) 880) c
   tb : ∃ t, R.tbAt st.data.dmem [reg st.data .r15, fw m st.data.dmem 304, fw m st.data.dmem 296, reg st.data .r12,
     fw m st.data.dmem 368, fw m st.data.dmem 360] t
@@ -149,12 +186,17 @@ structure At2624 (K k : Nat) (m : MachineData) (words ws : List V) (c : C.Cl) (s
   rbp : reg st.data .rbp = at' (PB m) 40
 
 /-- **Cut 2734**, past `open_outputs` (or its absence), the tables, words and weights freed: the outputs' point
-`o` (`OutsAt`), the claim at frame 880; the rest `open_inputs`. -/
+`o` (`OutsAt`), the claim at frame 880; the instance's length in R13, `2 ^ n_log` in R14; `Keep`; the rest
+`open_inputs`. -/
 structure At2734 (K k : Nat) (m : MachineData) (o : Option (List V)) (c : C.Cl) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 2734)
   bd : Body K m st
+  sep : ∃ dg, Sep K m dg st.data.dmem
   tr : TrW C R m ((C.openInputs (shapeOf m) (cmOf m) c).bind fun q => .ret ⟨q, o⟩) st
   outs : OutsAt m st o
+  r13 : reg st.data .r13 = word m.dmem (at' (rspOf m) 8)
+  r14 : reg st.data .r14 = BitVec.ofNat 64 (2 ^ (shapeOf m).nLog)
+  kp : Keep m st.data.dmem
   cl : R.clAt st.data.dmem (at' (B m) 880) c
   args : Args m st.data.dmem
   out : fw m st.data.dmem 544 = outP m

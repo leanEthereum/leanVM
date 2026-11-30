@@ -100,8 +100,10 @@ def PsBlocks (m : MachineData) (q : BitVec 64) : Prop :=
 /-- **The precondition**, for `K` bytes of stack below the frame for the callees: the stack, aligned as at a call;
 the image loaded; the shape one `Shape::new` builds; the run of the model ends (no panic, every grind finds its
 nonce); the result's 48 bytes and the prover state's 280 data memory, apart from each other, the stack and the
-registry, the prover state's vectors well formed and the bytes it reads off the stack and the registry; the witness's
-56 bytes, the stack argument, `committed` and `output.instance` read-only; every byte the witness's blocks are read
+registry, the prover state's vectors well formed, nothing held (its tag word zero), at most four scalars pending, and
+the bytes it reads off the stack and the registry; the witness's
+56 bytes, the stack argument, `committed`, `output.instance` and `keccak_f`'s round constants (outside the prover
+state's blocks) read-only; every byte the witness's blocks are read
 through data memory, off the stack, the registry, the result and the prover state. -/
 structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
@@ -119,12 +121,16 @@ structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   psS : Apart (psP m) 280 (Stack K m).1 (Stack K m).2
   psG : Apart (psP m) 280 base size
   psOk : PSOk m.dmem (psP m)
+  ground : word m.dmem (psP m) = 0
+  n4 : (ProverTr.tOf m.dmem (psP m)).n ≤ 4
   psR : ∀ q, PsBytes m.dmem (psP m) q →
     (m.dmem.get? q).isSome ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q
   self : RO K m (selfP m) 56
   arg : RO K m (at' (rspOf m) 8) 8
   cm : RO K m (cmP m) (8 * cmN m)
   inst : RO K m (instP m) (16 * instN m)
+  rc : RO K m (KeccakF.tbl KeccakF.rcL) 192
+  rcB : ∀ q, InRange (KeccakF.tbl KeccakF.rcL) 192 q → ¬PsBlocks m q
   foot : ∀ q, R.wtFoot m.dmem (selfP m) q →
     (m.dmem.get? q).isSome ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q ∧
       ¬InRange (outP m) 48 q ∧ ¬InRange (psP m) 280 q ∧ ¬PsBlocks m q
