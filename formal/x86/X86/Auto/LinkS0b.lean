@@ -68,13 +68,14 @@ theorem dEq0 : cD0 = { cJ0 with heap := [], hregs := [] } := rfl
 /-- A leaf at the join after the state byte: the cell given back to the outer ranges. -/
 theorem leafJ0 {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState} (hJ : J1 (E0 m) J)
     (hC : At2H k (E0 m) 96 (OA m ++ J) cC0 (IC 0 m) g st)
-    (hE : ∀ i < 24, (E0 m).dmem.get? (g 21 + BitVec.ofNat 64 i) = none) {cs : List (SBool × Bool)} {S : SState}
-    (hok : nextOkH [] cC0 cJ0 S = true) (he21 : edgeG [] cC0 cJ0 S (cC0.envAt k g st.data) 21 = g 21)
+    (hE : ∀ i < 24, (E0 m).dmem.get? (g 21 + BitVec.ofNat 64 i) = none) {cs : List (SBool × Bool)} {S S0 : SState}
+    (hok : nextOkH [] cC0 cJ0 S0 = true) (hS : S = S0) (he21 : edgeG [] cC0 cJ0 S (cC0.envAt k g st.data) 21 = g 21)
     (hP : ∀ st' : MachineState, Match (cC0.envAt k g st.data) S st'.data → CondsOk (cC0.envAt k g st.data) cs →
       IJ 0 m (edgeG [] cC0 cJ0 S (cC0.envAt k g st.data)) st'.data) :
     ∀ st', Leaf.Holds (cC0.envAt k g st.data) k ⟨cs, S, .at cJ0.i⟩ st' →
       Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cD0 (IJ 0 m) g st)
         st' := by
+  subst hS
   refine leafToH hC hok fun st' hm hc => ⟨fun q hq => ?_, hP st' hm hc, fun hB => ?_⟩
   · rw [show cJ0.hregs = [] from rfl] at hq
     cases hq
@@ -130,14 +131,14 @@ theorem stepA0 (hp : Placed code k) (hpre : Pre m) {J : List (BitVec 64 × Nat)}
   refine hC.walk hp wC0 (by walk_ret) ?_
   auto_leaves (fail "no return")
     (first
-      | refine leafJ0 (hJ.filter _) hC hE joinOk0a (by auto_ghosts) fun st' hm hcd => ?_
+      | refine leafJ0 (hJ.filter _) hC hE joinOk0a rfl (by auto_ghosts) fun st' hm hcd => ?_
         have hcd' := hcd.1
         simp only [SBool.eval, ev_lit, cmp8_zero, Bool.not_eq_true', decide_eq_false_iff_not] at hcd'
         show Ef m (MOf m) st'.data (lkA (mOf m 0) (xOf m 0))
         rw [lkA_ne (by rw [hst]; omega)]
         exact Ef.walk hM he (hm.sameOutside_within hC.wf (writesWithin_limOf _))
           (fun q h => by obtain ⟨_, hq, _⟩ := h; cases hq) (hm.kept hC.wf)
-      | refine leafJ0 (hJ.filter _) hC hE joinOk0b (by auto_ghosts) fun st' hm hcd => ?_
+      | refine leafJ0 (hJ.filter _) hC hE joinOk0b rfl (by auto_ghosts) fun st' hm hcd => ?_
         have hcd' := hcd.1
         simp only [SBool.eval, ev_lit, cmp8_zero, Bool.not_eq_false', decide_eq_true_eq] at hcd'
         show Ef m (MOf m) st'.data (lkA (mOf m 0) (xOf m 0))
