@@ -41,6 +41,7 @@ theorem lb {k : Nat} (hp : Placed code k) (hgoi : GoiSpec) {m : MachineData} {s 
   have hok := hX.tg.ok
   have hn1 := ok_nch hok
   have hlen := ok_len hok
+  have hl0 := ok_l0 hok
   let E := Env.ofMachine st.data [(F8 m, 1752)] (fun _ => 0) (Host.addrOf (k + 950)).toBitVec
   have hwf : E.WF := by env_with [hF8] []
   have hrsp8 : st.data.regs.get64 .rsp = F8 m + BitVec.ofNat 64 8 := bd.rsp.trans (f8_add hs).symm
@@ -78,7 +79,7 @@ theorem lb {k : Nat} (hp : Placed code k) (hgoi : GoiSpec) {m : MachineData} {s 
   have hpre : MemCallAt st1.data (at' (Fr m) 272) → memOf st1.data.dmem (at' (Fr m) 272) =
       lkA (tm mw0 a2 a3 j) (tx a2 a3 j) → GoiPre st1.data := fun hMC hd =>
     ⟨_, hdi, hMC, by rw [reg, hsiN]; exact hx, by rw [reg, hdxN]; omega,
-      by rw [hd, lkA_links]; exact hlen⟩
+      by rw [hd, lkA_links]; exact hlen, by rw [hd, lkA_links]; exact hl0⟩
   refine lk_call kk hgoi hf1 (hm1.kept hwf) hm1.df hrsp1 hpc1 (hkp .r14 (by simp)) hpre
     (R := fun mw' m' => mw' = tB mw0 a2 a3 j ∧ (reg m' .rax).toNat = tI mw0 a2 a3 j)
     (fun m' hd hq => ?_) fun st2 mw' hpc2 kk2 hR hcs => ?_

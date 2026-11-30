@@ -73,7 +73,8 @@ include h
 theorem ok_nch : m.nch + 1 < 2 ^ 32 := h.1
 theorem ok_ned : m.ned + 1 < 2 ^ 32 := h.2.1
 theorem ok_len : m.links.2.2 < 2 ^ 37 := h.2.2.1
-theorem ok_i : lkI m x ≤ m.nch := h.2.2.2.1
+theorem ok_l0 : m.links.2.1 = 0 → m.links.2.2 = 0 := h.2.2.2.1
+theorem ok_i : lkI m x ≤ m.nch := h.2.2.2.2.1
 
 /-- The index below the chains after `lkC`. -/
 theorem ok_iC : lkI m x < (lkC (lkB (lkA m x) x) (lkI (lkA m x) x)).nch := by
@@ -91,7 +92,7 @@ theorem ok_iC : lkI m x < (lkC (lkB (lkA m x) x) (lkI (lkA m x) x)).nch := by
 theorem ok_last {y : Nat} : let mC := lkC (lkB (lkA m x) x) (lkI (lkA m x) x)
     ((lkD mC y).chains (lkI m x)).2 = noEdge ∨ ((lkD mC y).chains (lkI m x)).2 < mC.ned := by
   intro mC
-  have hl := h.2.2.2.2
+  have hl := h.2.2.2.2.2
   show (mC.chains (lkI m x)).2 = noEdge ∨ (mC.chains (lkI m x)).2 < mC.ned
   have hi := ok_i h
   simp only [mC]

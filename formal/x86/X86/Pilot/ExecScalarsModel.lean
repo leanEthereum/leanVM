@@ -204,9 +204,10 @@ def link1 (m : MemW) (x y : Nat) : MemW :=
 def link (m : MemW) (a b : Nat) : MemW := (m.link1 a b).link1 b a
 
 /-- Where `link1` runs as the binary does: the lengths `u32`s with room for one more, the links' length within
-`get_or_insert`'s bound, the chain index at most the chains' length and its last edge below the edges'. -/
+`get_or_insert`'s bound and zero while the map has no slots, the chain index at most the chains' length and its last
+edge below the edges'. -/
 def link1Ok (m : MemW) (x : Nat) : Prop :=
-  m.nch + 1 < 2 ^ 32 ∧ m.ned + 1 < 2 ^ 32 ∧ m.links.2.2 < 2 ^ 37 ∧
+  m.nch + 1 < 2 ^ 32 ∧ m.ned + 1 < 2 ^ 32 ∧ m.links.2.2 < 2 ^ 37 ∧ (m.links.2.1 = 0 → m.links.2.2 = 0) ∧
     let i := (mgoi m.links (BitVec.ofNat 64 x) m.nch).1
     i ≤ m.nch ∧ (i < m.nch → (m.chains i).2 = noEdge ∨ (m.chains i).2 < m.ned)
 

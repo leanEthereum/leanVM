@@ -42,10 +42,10 @@ def AtPost (m m' : MachineData) : Prop :=
 def AtSpec [XHost] : Prop := Spec (Labels.label atL) AtPre AtPost
 
 /-- `get_or_insert(&mut self.links = RDI, key = RSI, v = RDX)` on the `Mem` at `M`, `RDI = M + 24`: the key and the
-value `u32`s, the links' length within `get_or_insert`'s bound. -/
+value `u32`s, the links' length within `get_or_insert`'s bound, zero while the map has no slots. -/
 def GoiPre (m : MachineData) : Prop :=
   ∃ M, reg m .rdi = at' M 24 ∧ MemCallAt m M ∧ (reg m .rsi).toNat < 2 ^ 32 ∧ (reg m .rdx).toNat < 2 ^ 32 ∧
-    (memOf m.dmem M).links.2.2 < 2 ^ 37
+    (memOf m.dmem M).links.2.2 < 2 ^ 37 ∧ ((memOf m.dmem M).links.2.1 = 0 → (memOf m.dmem M).links.2.2 = 0)
 
 /-- The model's `mgoi`: RAX its value, the links its map. -/
 def GoiPost (m m' : MachineData) : Prop :=

@@ -15,6 +15,14 @@ public import X86.Pilot.ExecScalarsDerefAOk
 public import X86.Pilot.ExecScalarsDerefMOk
 public import X86.Pilot.ExecScalarsDerefC3
 public import X86.Pilot.ExecScalarsLinkOk
+public import X86.Pilot.ExecScalarsLinkBAt
+public import X86.Pilot.ExecScalarsLinkBGoi
+public import X86.Pilot.ExecScalarsLinkBGrow
+public import X86.Pilot.ExecProgram
+public import X86.Pilot.SweepPProgram
+public import X86.Code.F.At
+public import X86.Code.F.Get_or_insert
+public import X86.Code.F.Grow_one_17
 public import X86.Code.F.Field_g_pow
 public import X86.Code.F.Cell
 public import X86.Code.F.Inv_2
@@ -30,8 +38,9 @@ The steps whose callees' contracts are proved, with them discharged: `SET`'s arm
 `bump_access_counts`), `XOR`'s (also `Mem::read` by `readSpec`), `MUL`'s (also `field::mul` by `fieldMul`, and the
 back-solve's `Mem::cell` by `memCell`, `F128::inv` by `f128Inv`; the model's product and inverse laws taken), `JUMP`'s
 (`GPow::log_below` in the model's terms taken), `DEREF`'s but the `Cell` mode's link (`field::g_pow` by `fieldGPow`,
-`Mem::cell` by `memCell`; `note` and the `GPow`'s representation laws taken), and the row (`grow_amortized`,
-`memcpy`), libc's allocator succeeding.
+`Mem::cell` by `memCell`, the link's `Mem::at` by `execAt`, `get_or_insert` by `getOrInsertNz`, `grow_one` by
+`growOne_17`; `note` and the `GPow`'s representation laws taken), and the row (`grow_amortized`, `memcpy`), libc's
+allocator succeeding.
 -/
 
 namespace X86.Pilot.ExecScalarsProgram
@@ -82,15 +91,29 @@ theorem jumpOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc :
   ExecScalarsJumpOk.jumpOk GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc)
     (bumpAccessCounts h hlibc) hlog hlaw
 
+/-- **`Mem::at` in the model's terms** (`ExecScalarsLink.AtSpec`) in the program. -/
+theorem atSpecP (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) : ExecScalarsLink.AtSpec :=
+  Spec.post (Spec.pre (Spec.at_entry (X86.Code.F.At.placed h) X86.Code.F.At.entry_at (execAt h hlibc))
+    fun _ hm => ExecScalarsLink.at_pre hm) fun _ _ hm hq => ExecScalarsLink.at_post hm hq
+
+/-- **`get_or_insert` on the links in the model's terms** (`ExecScalarsLink.GoiSpec`) in the program. -/
+theorem goiSpecP (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) : ExecScalarsLink.GoiSpec :=
+  Spec.post (Spec.pre (Spec.at_entry (X86.Code.F.Get_or_insert.placed h) X86.Code.F.Get_or_insert.entry_at
+    (getOrInsertNz h hlibc)) fun _ hm => ExecScalarsLink.goi_pre hm) fun _ _ hm hq => ExecScalarsLink.goi_post hm hq
+
+/-- **`grow_one` on the chains or the edges in the model's terms** (`ExecScalarsLink.GrowPSpec`) in the program. -/
+theorem growPSpecP (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) : ExecScalarsLink.GrowPSpec :=
+  Spec.post (Spec.pre (Spec.at_entry (X86.Code.F.Grow_one_17.placed h) X86.Code.F.Grow_one_17.entry_at
+    (GrowNN.growOne_17 h hlibc)) fun _ hm => ExecScalarsLink.grow_pre hm) fun _ _ hm hq =>
+    ExecScalarsLink.grow_post hm hq
+
 /-- **`DEREF`'s arm** in the program, given `GPow::log_below`'s and `GPow::note`'s contracts in the model's terms,
-the model's laws (a log below its bound, `g_pow`, `K`'s product), the `GPow` representation's laws (`NoteLaw`,
-`PowLaw`) and, for the `Cell` mode's inlined `Mem::link`, `Mem::at`'s, `get_or_insert`'s and `grow_one`'s contracts in
-the model's terms. -/
+the model's laws (a log below its bound, `g_pow`, `K`'s product) and the `GPow` representation's laws (`NoteLaw`,
+`PowLaw`). -/
 theorem derefOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hlog : ExecScalarsJumpDefs.LogSpec GR) (hlaw : ExecScalarsJumpDefs.LogLaw S)
     (hgl : ExecScalarsDerefA.GPowLaw S) (hml : ExecScalarsDerefA.MulKLaw S) (hnote : ExecScalarsDerefM.NoteSpec GR)
-    (hnl : ExecScalarsDerefM.NoteLaw GR) (hpl : ExecScalarsDerefM.PowLaw GR)
-    (hat : ExecScalarsLink.AtSpec) (hgoi : ExecScalarsLink.GoiSpec) (hgrow : ExecScalarsLink.GrowPSpec) :
+    (hnl : ExecScalarsDerefM.NoteLaw GR) (hpl : ExecScalarsDerefM.PowLaw GR) :
     DerefOk GR X86.Code.F.Execute_execute_scalars.offset :=
   have hp := X86.Code.F.Execute_execute_scalars.placed h
   ExecScalarsDerefPost.derefOk GR hp (bumpAccessCounts h hlibc)
@@ -100,7 +123,8 @@ theorem derefOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc 
         hml))
     (ExecScalarsDerefM.derefModeOk GR hp (putSpec h hlibc) hnote hnl hpl
       (ExecScalarsDerefM.derefCellOk GR hp (Spec.at_entry (X86.Code.F.Cell.placed h) X86.Code.F.Cell.entry_at
-        (memCell h)) (putSpec h hlibc) (ExecScalarsLink.derefLinkOk GR hp hat hgoi hgrow)))
+        (memCell h)) (putSpec h hlibc)
+        (ExecScalarsLink.derefLinkOk GR hp (atSpecP h hlibc) (goiSpecP h hlibc) (growPSpecP h hlibc))))
 
 end
 
