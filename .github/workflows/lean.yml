@@ -336,7 +336,8 @@ jobs:
   # request is filtered: a push to main always runs it, as a run replaced in the queue (`concurrency`) may have held
   # the change, and the diff from `github.event.before` would not show it (#892).
   lean-vm-changes:
-    runs-on: ubuntu-latest
+    # On `h1` like the job it gates, which then waits on no other runner's queue.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
     steps:
