@@ -1,0 +1,514 @@
+module
+
+public import X86.Cfg.ConcLiftRStep
+
+/-!
+# The lifting theorem for allocating families: a task's allocator call
+
+`allocR`: a busy thread at an allocator entry. Its requirements (`ReqR`) put the call's footprint among the bytes the
+task holds and its freed block among its fresh ones, so the real call has an outcome (`allocOracleD_total`, a freed
+entry being the real registry's), is local (`localCall3_allocOracleD`) and writes only the thread's bytes or bytes that
+were not data memory. Each outcome is a `callR` outcome of the run (`callR_of_call`), so the run goes on. The real
+ghost gives the thread the bytes that became data memory and frees the ones that stopped being so; the two-phase
+machine and its ghost stand still.
+-/
+
+namespace X86.Conc
+
+open Std X86.End
+
+@[expose] public section
+
+section
+variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily} {m0 : MachineData}
+  {R0 : MachineData → Reg} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun} {N : Nat}
+
+/-- A byte in a busy thread's run that is another thread's under the real ghost is not in its view. -/
+theorem RelR.run_not_own (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F m0 R0 x σr gr pf N)
+    {j : Nat} {q : PendRun} {ta tr : Thread} (hp : PendA stack ext F m0 R0 x.1.1 σr gr j q ta tr) {k : Nat}
+    (hjk : j ≠ k) {p : BitVec 64} (hm : (q.2.1.data.dmem.get? p).isSome) : gr.own p ≠ .thread k := by
+  intro ho
+  have ha := (hrel.view hTD hd hp p hm).2
+  unfold accOf at ha
+  rw [ho] at ha
+  rcases ha with h | h | ⟨h, -⟩
+  · exact hjk (Owner.thread.inj h).symm
+  · cases h
+  · cases h
+
+/-- **A task's allocator call**, on the disciplined machine. -/
+theorem allocR {O : Oracle} (hAI : AllocInD O stack ext) (hTD : TileDisjoint F) (hd : F.dpre m0)
+    (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {q : PendRun} {tr : Thread}
+    (hk : pf k = some q) (htr : σr.threads k = some tr) {f : AllocFn} (hf : ext q.2.1.pc = some f)
+    {mid : PendRun → Prop}
+    (hreq : ReqR stack q.2.2 f q.2.1.data (taskW F m0 q.1) (fun p ↦ q.1.dmem.get? p = none))
+    (hall : ∀ y, callR stack ext q.2 y → SameOutside q.2.1.data.dmem y.1.data.dmem (taskW F m0 q.1) ∧ mid (q.1, y)) :
+    O.isExt tr.pc ∧ LocalCall3 O tr.pc σr gr k ∧ (∃ σr', O.call tr.pc k σr σr') ∧
+    ∀ σr', O.call tr.pc k σr σr' →
+      (∀ p, σr'.mem[p]? ≠ σr.mem[p]? → gr.own p = .thread k ∨ σr.mem[p]? = none) ∧
+      ∃ g', ownFrame σr gr g' k ∧ ∃ y, mid y ∧
+        (Eventually (pstepR stack ext F m0) (pQR F) y →
+          RelR stack ext F m0 R0 x σr' g' (upd pf k (some y)) N) := by
+  obtain ⟨ta, tr', hp⟩ := hrel.pend k q hk
+  obtain rfl : tr = tr' := by have := hp.htr; rw [htr] at this; exact Option.some.inj this
+  have ha : ext tr.pc = some f := by rw [hp.rpc]; exact hf
+  obtain ⟨hext, hiff⟩ := hAI tr.pc (by rw [ha]; rfl)
+  have hregs : q.2.1.data.regs = tr.cpu.regs := by have e := congrArg MachineData.regs hp.rcpu; exact e.symm
+  have hreg : ∀ r, reg q.2.1.data r = reg tr.cpu r := fun r ↦ by simp only [reg, hregs]
+  have hvw := hrel.view hTD hd hp
+  -- the freed block is fresh
+  have hblk : ∀ n p, σr.live (reg tr.cpu .rdi) = some n → InRange (reg tr.cpu .rdi) n p →
+      (f = .free ∨ f = .realloc) → freshR q p := by
+    intro n p hl hin hfr
+    rcases hfr with rfl | rfl
+    · obtain ⟨_, n', hL, _, hb⟩ := hreq
+      rw [hreg] at hL hb
+      have e := hp.rreal _ _ hL; rw [hl] at e; cases e
+      exact hb p hin
+    · obtain ⟨_, _, n', hL, _, hb⟩ := hreq
+      rw [hreg] at hL hb
+      have e := hp.rreal _ _ hL; rw [hl] at e; cases e
+      exact hb p hin
+  have hfp : ∀ p, allocFp stack σr.live f (tdata tr σr.mem) p → heldR F m0 q p := by
+    intro p hp'
+    rcases hp' with hp' | hp'
+    · obtain ⟨hw, hm⟩ := hreq.1 p (by rw [show rspOf q.2.1.data = rspOf tr.cpu from hreg .rsp]; exact hp')
+      exact held_of_taskW hw hm
+    · cases f with
+      | malloc | calloc => exact hp'.elim
+      | posixMemalign =>
+        obtain ⟨hw, hm⟩ := hreq.2.2 p (by rw [hreg]; exact hp')
+        exact held_of_taskW hw hm
+      | free => obtain ⟨n, hl, hin⟩ := hp'; exact .inr (hblk n p hl hin (.inl rfl))
+      | realloc => obtain ⟨n, hl, hin⟩ := hp'; exact .inr (hblk n p hl hin (.inr rfl))
+  have hown : ∀ p, allocFp stack σr.live f (tdata tr σr.mem) p → gr.own p = .thread k :=
+    fun p h ↦ hrel.held_own hk (hfp p h)
+  have hex : ∃ σr', (allocOracleD stack ext).call tr.pc k σr σr' := by
+    refine allocOracleD_total stack ext ha htr fun hff ↦ ?_
+    subst hff
+    obtain ⟨_, n, hL, -⟩ := hreq
+    rw [hreg] at hL
+    exact ⟨n, hp.rreal _ _ hL⟩
+  have hloc := localCall3_allocOracleD stack ext ha htr hown hex
+  refine ⟨hext, fun σ2 hu ↦ ?_, hex.imp fun _ h ↦ (hiff _ _ _).mpr h, fun σr' hc ↦ ?_⟩
+  · obtain ⟨h1, h2⟩ := hloc σ2 hu
+    exact ⟨h1.imp fun _ h ↦ (hiff _ _ _).mpr h,
+      fun σ2' hc2 ↦ (h2 σ2' ((hiff _ _ _).mp hc2)).imp fun _ h ↦ ⟨(hiff _ _ _).mpr h.1, h.2⟩⟩
+  have hcD := (hiff _ _ _).mp hc
+  obtain ⟨t', L', hth', hcall, hrm, hgone⟩ := callR_of_call ha htr hcD hp.rpc.symm hp.rcpu
+    (fun p hm ↦ (hvw p hm).1) hreq hp.rreal hp.rdom
+  obtain ⟨⟨f', t0, t'', hf', ht0, hth, hret, -, hfr⟩, hkd, hkfs⟩ := hcD
+  rw [ha] at hf'; cases hf'
+  rw [htr] at ht0; cases ht0
+  have ht'' : t' = t'' := by rw [hth] at hth'; simpa [setThread] using hth'.symm
+  subst ht''
+  -- the outcome's bytes
+  let V : BitVec 64 → Prop := fun p ↦ (q.2.1.data.dmem.get? p).isSome
+  let mv' : DataMem := restrictTo σr'.mem fun p ↦ V p ∨ σr.mem[p]? = none
+  let y : RState := (⟨tdata t' mv', t'.pc⟩, L')
+  obtain ⟨hSO, hmid⟩ := hall y hcall
+  have hsr : ∀ p, V p → σr.mem[p]? = q.2.1.data.dmem[p]? := fun p hp' ↦ by
+    have := (hvw p hp').1; rwa [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?] at this
+  have hmv : ∀ p, V p ∨ σr.mem[p]? = none → mv'.get? p = σr'.mem.get? p := fun p h ↦ by
+    rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?]; exact getElem?_restrictTo_of h
+  have hmvn : ∀ p, ¬ (V p ∨ σr.mem[p]? = none) → mv'.get? p = none := fun p h ↦ by
+    rw [ExtHashMap.get?_eq_getElem?]; exact getElem?_restrictTo_of_not h
+  have hkeep : ∀ p, ¬ heldR F m0 q p → (σr.mem[p]?).isSome → σr'.mem[p]? = σr.mem[p]? :=
+    fun p hn hs ↦ hfr p (fun h ↦ hn (hfp p h)) hs
+  have hunm : ∀ p, (σr.mem[p]?).isSome → σr'.mem[p]? = none → freshR q p := by
+    intro p hs hn
+    have h := (hkd f tr ha htr p hs hn).1
+    cases f with
+    | malloc | calloc | posixMemalign => exact h.elim
+    | free => obtain ⟨n, hl, hin⟩ := h; exact hblk n p hl hin (.inl rfl)
+    | realloc => obtain ⟨n, hl, hin⟩ := h; exact hblk n p hl hin (.inr rfl)
+  have hgdead : ∀ p, (σr.mem[p]?).isSome → σr'.mem[p]? = none → σr'.live (reg tr.cpu .rdi) = none :=
+    fun p hs hn ↦ (hkd f tr ha htr p hs hn).2
+  have hmapX : ∀ p, σr.mem.get? p = none → x.1.1.mem.get? p = none := fun p h ↦ by
+    cases hx : x.1.1.mem.get? p with
+    | none => rfl
+    | some v => have := hrel.mapped (p := p) (by rw [hx]; rfl); rw [h] at this; cases this
+  have hsome : ∀ p, (σr.mem[p]?).isSome ↔ (σr.mem.get? p).isSome := fun p ↦ by
+    rw [ExtHashMap.get?_eq_getElem?]
+  -- the ghost
+  let g' : Ghost := ⟨fun p ↦ if σr.mem[p]? = none ∧ (σr'.mem[p]?).isSome then .thread k
+    else if (σr.mem[p]?).isSome ∧ σr'.mem[p]? = none then .free else gr.own p, gr.dirty⟩
+  have hg1 : ∀ p, σr.mem[p]? = none → (σr'.mem[p]?).isSome → g'.own p = .thread k := fun p h1 h2 ↦ by
+    simp only [g', h1, h2, and_self, ↓reduceIte]
+  have hg2 : ∀ p, (σr.mem[p]?).isSome → σr'.mem[p]? = none → g'.own p = .free := fun p h1 h2 ↦ by
+    simp only [g', h1, h2, and_self, ↓reduceIte, Option.isSome_none, Bool.false_eq_true, and_false]
+  have hg3 : ∀ p, (σr.mem[p]?).isSome → (σr'.mem[p]?).isSome → g'.own p = gr.own p := fun p h1 h2 ↦ by
+    have e1 : ¬ (σr.mem[p]? = none ∧ (σr'.mem[p]?).isSome) := fun h ↦ by rw [h.1] at h1; cases h1
+    have e2 : ¬ ((σr.mem[p]?).isSome ∧ σr'.mem[p]? = none) := fun h ↦ by rw [h.2] at h2; cases h2
+    simp only [g', e1, e2, ↓reduceIte]
+  have hg4 : ∀ p, σr.mem[p]? = none → σr'.mem[p]? = none → g'.own p = gr.own p := fun p h1 h2 ↦ by
+    have e1 : ¬ (σr.mem[p]? = none ∧ (σr'.mem[p]?).isSome) := fun h ↦ by rw [h2] at h; cases h.2
+    have e2 : ¬ ((σr.mem[p]?).isSome ∧ σr'.mem[p]? = none) := fun h ↦ by rw [h1] at h; cases h.1
+    simp only [g', e1, e2, ↓reduceIte]
+  have hgcase : ∀ p, (g'.own p = gr.own p) ∨ (σr.mem[p]? = none ∧ (σr'.mem[p]?).isSome ∧ g'.own p = .thread k) ∨
+      ((σr.mem[p]?).isSome ∧ σr'.mem[p]? = none ∧ g'.own p = .free) := by
+    intro p
+    cases h1 : σr.mem[p]? with
+    | none =>
+      cases h2 : σr'.mem[p]? with
+      | none => exact .inl (hg4 p h1 h2)
+      | some v => exact .inr (.inl ⟨rfl, rfl, hg1 p h1 (by rw [h2]; rfl)⟩)
+    | some v =>
+      cases h2 : σr'.mem[p]? with
+      | none => exact .inr (.inr ⟨rfl, rfl, hg2 p (by rw [h1]; rfl) h2⟩)
+      | some w => exact .inl (hg3 p (by rw [h1]; rfl) (by rw [h2]; rfl))
+  have hclean : gr.dirty k = false := by rw [hrel.dirty]; exact hrel.clean k q hk
+  refine ⟨fun p hne ↦ ?_, g', ⟨fun p hne ↦ ?_, hclean, fun _ _ ↦ rfl⟩, (q.1, y), hmid, fun hev ↦ ?_⟩
+  · by_cases hfp' : allocFp stack σr.live f (tdata tr σr.mem) p
+    · exact .inl (hown p hfp')
+    · cases hs : σr.mem[p]? with
+      | none => exact .inr rfl
+      | some v => exact absurd (hfr p hfp' (by rw [hs]; rfl)) hne
+  · rcases hgcase p with e | ⟨h1, -, e⟩ | ⟨h1, h2, e⟩
+    · exact absurd e hne
+    · rw [e]
+      refine ⟨?_, .inl (.inl rfl)⟩
+      cases ho : gr.own p with
+      | thread j => exact absurd ho (hrel.ufree p j (by rw [ExtHashMap.get?_eq_getElem?]; exact h1))
+      | shared => exact .inl (.inr (.inl rfl))
+      | ro => exact .inl (.inr (.inr rfl))
+      | free => exact .inr ⟨rfl, h1⟩
+    · rw [e, hrel.held_own hk (.inr (hunm p h1 h2))]
+      exact ⟨.inl (.inl rfl), .inr rfl⟩
+  -- the relation after the call
+  let q' : PendRun := (q.1, y)
+  have hfr' : ∀ p, freshR q' p ↔ q.1.dmem.get? p = none ∧ (mv'.get? p).isSome := fun _ ↦ Iff.rfl
+  have hheldk : ∀ p, heldR F m0 q' p → (σr'.mem[p]?).isSome ∧ (V p ∨ σr.mem[p]? = none) := by
+    intro p h
+    have hm : (mv'.get? p).isSome := by
+      rcases h with h | h
+      · have := hp.dom p h.2
+        rw [hmv p (.inl this)]
+        cases hs' : σr'.mem.get? p with
+        | some _ => rfl
+        | none =>
+          have hs : (σr.mem[p]?).isSome := by rw [hsr p this, ← ExtHashMap.get?_eq_getElem?]; exact this
+          have := (hunm p hs (by rw [← ExtHashMap.get?_eq_getElem?]; exact hs')).1
+          have h2 : (q.1.dmem.get? p).isSome := h.2
+          rw [this] at h2; cases h2
+      · exact h.2
+    by_cases hc : V p ∨ σr.mem[p]? = none
+    · rw [hmv p hc, ExtHashMap.get?_eq_getElem?] at hm; exact ⟨hm, hc⟩
+    · rw [hmvn p hc] at hm; cases hm
+  have hthr' : ∀ j, j ≠ k → σr'.threads j = σr.threads j := fun j hjk ↦ by rw [hth]; simp [setThread, hjk]
+  have hother : ∀ j a, j ≠ k → pf j = some a → ∀ p, heldR F m0 a p → σr'.mem[p]? = σr.mem[p]? ∧
+      (σr.mem[p]?).isSome := by
+    intro j a hjk ha p h
+    obtain ⟨_, _, hpa⟩ := hrel.pend j a ha
+    have hs : (σr.mem[p]?).isSome := by
+      rcases h with h | h
+      · rw [← ExtHashMap.get?_eq_getElem?, (hpa.priv p h).1]; exact hpa.dom p h.2
+      · rw [← ExtHashMap.get?_eq_getElem?, (hpa.fresh p h).1]; exact h.2
+    exact ⟨hkeep p (hrel.held_disj hjk ha hk p h) hs, hs⟩
+  have hchg : ∀ r, σr'.live r ≠ σr.live r → (σr.mem[r]? = none) ∨ (r = reg tr.cpu .rdi ∧ freshR q r ∧
+      ∃ n, q.2.2 r = some n ∧ L' r = none) := by
+    intro r hr
+    have hne := hrm.chg r hr
+    by_cases hn : L' r = none
+    · obtain ⟨hr1, hr2⟩ := hgone r hne hn
+      obtain ⟨n, hn'⟩ := hrm.gone r hne hn
+      have hl := hp.rreal _ _ hn'
+      rw [hr1] at hl hn' ⊢
+      have hpos : 0 < n := by
+        rcases hr2 with rfl | rfl
+        · obtain ⟨_, n'', hL, h0, -⟩ := hreq; rw [hreg] at hL; rw [hL] at hn'; cases hn'; exact h0
+        · obtain ⟨_, _, n'', hL, h0, -⟩ := hreq; rw [hreg] at hL; rw [hL] at hn'; cases hn'; exact h0
+      exact .inr ⟨rfl, hblk n _ hl (inRange_self_pos hpos) hr2, n, hn', by rw [← hr1]; exact hn⟩
+    · obtain ⟨n, hn'⟩ := Option.ne_none_iff_exists'.mp hn
+      exact .inl ((hrm.new r n hne hn').2.1 r (inRange_self_pos (hrm.new r n hne hn').1)).1
+  have G : ∀ (d : DataMem) p, d.get? p = d[p]? := fun _ _ ↦ ExtHashMap.get?_eq_getElem?
+  have hfreed : ∀ p, (σr.mem[p]?).isSome → σr'.mem[p]? = none → ∃ n, q.2.2 (reg tr.cpu .rdi) = some n ∧
+      InRange (reg tr.cpu .rdi) n p ∧ 0 < n ∧ freshR q (reg tr.cpu .rdi) ∧
+      σr'.live (reg tr.cpu .rdi) ≠ σr.live (reg tr.cpu .rdi) := by
+    intro p hs hn
+    obtain ⟨h, hd'⟩ := hkd f tr ha htr p hs hn
+    have key : ∀ n, σr.live (reg tr.cpu .rdi) = some n → InRange (reg tr.cpu .rdi) n p →
+        (f = .free ∨ f = .realloc) → ∃ n, q.2.2 (reg tr.cpu .rdi) = some n ∧
+        InRange (reg tr.cpu .rdi) n p ∧ 0 < n ∧ freshR q (reg tr.cpu .rdi) ∧
+        σr'.live (reg tr.cpu .rdi) ≠ σr.live (reg tr.cpu .rdi) := by
+      intro n hl hin hfr0
+      have hL : q.2.2 (reg tr.cpu .rdi) = some n := by
+        rcases hfr0 with rfl | rfl
+        · obtain ⟨_, n', hL, -⟩ := hreq; rw [hreg] at hL
+          have e := hp.rreal _ _ hL; rw [hl] at e; cases e; exact hL
+        · obtain ⟨_, _, n', hL, -⟩ := hreq; rw [hreg] at hL
+          have e := hp.rreal _ _ hL; rw [hl] at e; cases e; exact hL
+      have hpos : 0 < n := inRange_pos hin
+      exact ⟨n, hL, hin, hpos, hblk n _ hl (inRange_self_pos hpos) hfr0, by rw [hd', hl]; simp⟩
+    cases f with
+    | malloc | calloc | posixMemalign => exact h.elim
+    | free => obtain ⟨n, hl, hin⟩ := h; exact key n hl hin (.inl rfl)
+    | realloc => obtain ⟨n, hl, hin⟩ := h; exact key n hl hin (.inr rfl)
+  have hσV : ∀ p, V p → (σr.mem[p]?).isSome := fun p hv ↦ by rw [hsr p hv, ← G]; exact hv
+  have hσ'V : ∀ p, (q.1.dmem.get? p).isSome → (σr'.mem[p]?).isSome := fun p hm ↦ by
+    have hv : V p := hp.dom p hm
+    cases hn : σr'.mem[p]? with
+    | some _ => rfl
+    | none => have := (hunm p (hσV p hv) hn).1; rw [this] at hm; cases hm
+  have hregS : ∀ r, q.1.dmem.get? r = none → regStart F m0 R0 q.1 r = none := fun r h ↦ by
+    have hr : r ∉ q.1.dmem := by rw [ExtHashMap.mem_iff_isSome_getElem?, ← G, h]; simp
+    simp [regStart, regIn, hr]
+  -- thread `k`'s task after the call
+  have hfs : ta.fs = t'.fs := by
+    have e := congrArg Thread.fs hp.same
+    exact e.trans (hkfs tr t' htr hth').symm
+  have hst : ta.status = t'.status := by rw [hp.run, hret.1]
+  have hpk : PendA stack ext F m0 R0 x.1.1 σr' g' k q' ta t' := by
+    refine ⟨hp.hta, hp.run, hp.pc, hp.cpu, hp.lt, hp.le, hp.view, hth', thread_upd_eq hfs hst t'.cpu t'.pc, rfl,
+      rfl, hev, fun p hm ↦ ?_, fun p hpr hm ↦ ?_, fun p hpd ↦ ?_, fun p hf ↦ ?_, fun r hr ↦ ?_, fun r n hr ↦ ?_,
+      fun r n p hr hx hpr hin ↦ ?_, fun r hr ↦ ?_⟩
+    · show (mv'.get? p).isSome
+      rw [hmv p (.inl (hp.dom p hm)), G]; exact hσ'V p hm
+    · show mv'.get? p = q.1.dmem.get? p
+      have hv : V p := hp.dom p hm
+      rw [hmv p (.inl hv), ← hp.keep p hpr hm, G, G, hkeep p (fun h ↦ ?_) (hσV p hv), hsr p hv]
+      rcases h with h | h
+      · exact hpr h.1
+      · rw [h.1] at hm; cases hm
+    · have hv : V p := hp.dom p hpd.2
+      refine ⟨(hmv p (.inl hv)).symm, (hp.priv p hpd).2.1, ?_⟩
+      rw [hg3 p (hσV p hv) (hσ'V p hpd.2)]; exact (hp.priv p hpd).2.2
+    · obtain ⟨hs', hc⟩ := hheldk p (.inr hf)
+      refine ⟨(hmv p hc).symm, ?_, ?_⟩
+      · by_cases hv : V p
+        · exact (hp.fresh p ⟨hf.1, hv⟩).2.1
+        · exact hmapX p (by rw [G]; exact hc.resolve_left hv)
+      · cases hs : σr.mem[p]? with
+        | none => exact hg1 p hs hs'
+        | some v =>
+          have hv : V p := hc.resolve_right (by rw [hs]; simp)
+          rw [hg3 p (by rw [hs]; rfl) hs']; exact (hp.fresh p ⟨hf.1, hv⟩).2.2
+    · show (mv'.get? r).isSome
+      by_cases hL : L' r = q.2.2 r
+      · have hv : V r := hp.rdom r (by rw [← hL]; exact hr)
+        rw [hmv r (.inl hv), G]
+        cases hn : σr'.mem[r]? with
+        | some _ => rfl
+        | none =>
+          exfalso
+          obtain ⟨n, hLn, hin, _, hfrd, hlv⟩ := hfreed r (hσV r hv) hn
+          by_cases hrr : r = reg tr.cpu .rdi
+          · subst hrr; exact hrm.chg _ hlv hL
+          · have := hp.rns _ n r hLn (hp.fresh _ hfrd).2.1 hrr hin
+            rw [← hL] at this; exact hr this
+      · obtain ⟨n, hn⟩ := Option.ne_none_iff_exists'.mp hr
+        obtain ⟨hpos, hb, _⟩ := hrm.new r n hL hn
+        obtain ⟨h0, h1⟩ := hb r (inRange_self_pos hpos)
+        rw [hmv r (.inr h0), G]; exact h1
+    · by_cases hL : L' r = q.2.2 r
+      · have hl := hp.rreal r n (by rw [← hL]; exact hr)
+        refine Classical.byContradiction fun hne ↦ hrm.chg r (fun e ↦ hne (by rw [e]; exact hl)) hL
+      · rw [← hr]; exact (hrm.mirror r hL).1.symm
+    · by_cases hL : L' r = q.2.2 r
+      · have hp0 := hp.rns r n p (by rw [← hL]; exact hr) hx hpr hin
+        show L' p = none
+        by_cases hLp : L' p = q.2.2 p
+        · rw [hLp]; exact hp0
+        · refine Classical.byContradiction fun hne ↦ ?_
+          obtain ⟨n', hn'⟩ := Option.ne_none_iff_exists'.mp hne
+          exact (hrm.new p n' hLp hn').2.2 r n (hp.rreal r n (by rw [← hL]; exact hr)) hin
+      · show L' p = none
+        by_cases hLp : L' p = q.2.2 p
+        · rw [hLp]
+          refine Classical.byContradiction fun hne ↦ ?_
+          have hv : V p := hp.rdom p hne
+          have := ((hrm.new r n hL hr).2.1 p hin).1
+          have h2 := hσV p hv; rw [this] at h2; cases h2
+        · exact Classical.byContradiction fun hne ↦ hpr (hrm.one r p hL hLp (fun e ↦ by
+            have hr' : L' r = some n := hr
+            rw [e] at hr'; cases hr') hne).symm
+    · by_cases hL : L' r = q.2.2 r
+      · exact hp.rx r (by rw [← hL]; exact hr)
+      · by_cases hn : L' r = none
+        · obtain ⟨hr1, -⟩ := hgone r hL hn
+          obtain ⟨n, hn'⟩ := hrm.gone r hL hn
+          refine hp.rx r fun e ↦ ?_
+          have hq1 : q.1.dmem.get? r = none := by
+            rw [hr1]
+            obtain ⟨n2, hfr2⟩ : ∃ n2, freshR q (reg tr.cpu .rdi) := by
+              have hpos : 0 < n := by
+                have := hrm.gone r hL hn
+                rw [hr1] at hn'
+                have hl := hp.rreal _ _ hn'
+                rcases (hgone r hL hn).2 with hfe | hfe
+                · subst hfe; obtain ⟨_, n'', hL'', h0, -⟩ := hreq; rw [hreg] at hL''; rw [hL''] at hn'
+                  cases hn'; exact h0
+                · subst hfe; obtain ⟨_, _, n'', hL'', h0, -⟩ := hreq; rw [hreg] at hL''; rw [hL''] at hn'
+                  cases hn'; exact h0
+              rw [hr1] at hn'
+              exact ⟨0, hblk n _ (hp.rreal _ _ hn') (inRange_self_pos hpos) (hgone r hL hn).2⟩
+            exact hfr2.1
+          rw [hregS r hq1, hn'] at e; cases e
+        · obtain ⟨n, hn'⟩ := Option.ne_none_iff_exists'.mp hn
+          obtain ⟨hpos, hb, hnot⟩ := hrm.new r n hL hn'
+          have h0 := (hb r (inRange_self_pos hpos)).1
+          have hlv : σr.live r = none := by
+            cases hl : σr.live r with
+            | none => rfl
+            | some m =>
+              exfalso
+              have := hnot r m hl
+              cases m with
+              | zero => exact hrel.nozero r hl
+              | succ m => exact this (inRange_self_pos (Nat.succ_pos m))
+          refine ⟨?_, hmapX r (by rw [G]; exact h0)⟩
+          rcases hrel.live r with e | ⟨j, a, ha', hne⟩
+          · rw [← e, hlv]
+          · obtain ⟨_, _, hpa⟩ := hrel.pend j a ha'
+            exact (hpa.rx r hne).1
+  have hnkq : ∀ p, heldR F m0 q p → (σr'.mem[p]?).isSome → heldR F m0 q' p := fun p h hs' ↦ by
+    rcases h with h | h
+    · exact .inl h
+    · refine .inr ⟨h.1, ?_⟩
+      show (mv'.get? p).isSome
+      rw [hmv p (.inl h.2), G]; exact hs'
+  refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha' ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
+    hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha' ↦ ?_, fun p k' hn ↦ ?_, fun r hr ↦ ?_, fun j a p k' ha' hf' ↦ ?_,
+    fun r h1 h2 ↦ ?_⟩
+  · have hjk : j ≠ k := fun h ↦ by subst h; rw [hrel.bound _ hj] at hk; cases hk
+    rw [upd_ne _ _ hjk]; exact hrel.bound j hj
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self, hrel.busy, hk]; rfl
+    · rw [upd_ne _ _ hjk]; exact hrel.busy j
+  · have hjk : j ≠ k := fun h ↦ by subst h; rw [upd_self] at hj; cases hj
+    rw [upd_ne _ _ hjk] at hj
+    rw [hthr' j hjk]; exact hrel.thr j hj
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self] at ha'; cases ha'; exact ⟨ta, t', hpk⟩
+    · rw [upd_ne _ _ hjk] at ha'
+      obtain ⟨ta', tr'', hp'⟩ := hrel.pend j a ha'
+      have hvw' := hrel.view hTD hd hp'
+      refine ⟨ta', tr'', { hp' with
+        htr := by rw [hthr' j hjk]; exact hp'.htr
+        priv := fun p hpd ↦ ⟨?_, (hp'.priv p hpd).2.1, ?_⟩
+        fresh := fun p hf ↦ ⟨?_, (hp'.fresh p hf).2.1, ?_⟩
+        rreal := fun r n hr ↦ ?_ }⟩
+      · obtain ⟨e, _⟩ := hother j a hjk ha' p (.inl hpd)
+        rw [G, e, ← G]; exact (hp'.priv p hpd).1
+      · obtain ⟨e, hs⟩ := hother j a hjk ha' p (.inl hpd)
+        rw [hg3 p hs (by rw [e]; exact hs)]; exact (hp'.priv p hpd).2.2
+      · obtain ⟨e, _⟩ := hother j a hjk ha' p (.inr hf)
+        rw [G, e, ← G]; exact (hp'.fresh p hf).1
+      · obtain ⟨e, hs⟩ := hother j a hjk ha' p (.inr hf)
+        rw [hg3 p hs (by rw [e]; exact hs)]; exact (hp'.fresh p hf).2.2
+      · have hl := hp'.rreal r n hr
+        refine Classical.byContradiction fun hne ↦ ?_
+        have hm : (a.2.1.data.dmem.get? r).isSome := hp'.rdom r (by rw [hr]; simp)
+        rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk, -⟩
+        · have := (hvw' r hm).1; rw [G, h0] at this
+          rw [← this] at hm; cases hm
+        · exact hrel.run_not_own hTD hd hp' hjk hm (hp.fresh _ hfk).2.2
+  · have hnk : ¬ heldR F m0 q' p := hno k q' (upd_self _ _ _)
+    have hnj : ∀ j a, j ≠ k → pf j = some a → ¬ heldR F m0 a p := fun j a hjk ha h ↦
+      hno j a (by rw [upd_ne _ _ hjk]; exact ha) h
+    by_cases hc : σr'.mem[p]? = σr.mem[p]?
+    · rw [G, hc, ← G]
+      refine hrel.out p fun j a ha h ↦ ?_
+      by_cases hjk : j = k
+      · rw [hjk, hk] at ha; cases ha
+        rcases h with h | h
+        · exact hnk (.inl h)
+        · exact hnk (hnkq p (.inr h) (by rw [hc]; exact hσV p h.2))
+      · exact hnj j a hjk ha h
+    · cases hs : σr.mem[p]? with
+      | none =>
+        exfalso
+        rw [hs] at hc
+        have hs' : (σr'.mem[p]?).isSome := by cases h' : σr'.mem[p]? with
+          | none => exact absurd h' hc
+          | some _ => rfl
+        refine hnk (.inr ⟨?_, ?_⟩)
+        · cases hq1 : q.1.dmem.get? p with
+          | none => rfl
+          | some v =>
+            have := hσV p (hp.dom p (by rw [hq1]; rfl)); rw [hs] at this; cases this
+        · show (mv'.get? p).isSome
+          rw [hmv p (.inr hs), G]; exact hs'
+      | some v =>
+        have hs1 : (σr.mem[p]?).isSome := by rw [hs]; rfl
+        by_cases hs' : (σr'.mem[p]?).isSome
+        · have hh : heldR F m0 q p := Classical.byContradiction fun hn ↦ hc (hkeep p hn hs1)
+          exact absurd (hnkq p hh hs') hnk
+        · have hn' : σr'.mem[p]? = none := by simpa using hs'
+          have hf := hunm p hs1 hn'
+          rw [G σr'.mem p, hn', (hp.fresh p hf).2.1]
+  · by_cases hc : σr'.live r = σr.live r
+    · rw [hc]
+      rcases hrel.live r with e | ⟨j, a, ha', hne⟩
+      · exact .inl e
+      · by_cases hjk : j = k
+        · rw [hjk, hk] at ha'; cases ha'
+          have hL : L' r = q.2.2 r := Classical.byContradiction fun hL ↦ (hrm.mirror r hL).2 hc
+          refine .inr ⟨k, q', upd_self _ _ _, fun e ↦ hne ?_⟩
+          rw [← hL]; exact e
+        · exact .inr ⟨j, a, by rw [upd_ne _ _ hjk]; exact ha', hne⟩
+    · have hL := hrm.chg r hc
+      by_cases hs : L' r = regStart F m0 R0 q.1 r
+      · left
+        rw [← hrm.real r hc, hs]
+        by_cases hn : L' r = none
+        · obtain ⟨n, hn'⟩ := hrm.gone r hL hn
+          rw [← hs, hn]
+          exact ((hp.rx r (by rw [← hs, hn, hn']; simp)).1).symm
+        · exfalso
+          obtain ⟨n, hn'⟩ := Option.ne_none_iff_exists'.mp hn
+          obtain ⟨hpos, hb, _⟩ := hrm.new r n hL hn'
+          have h0 := (hb r (inRange_self_pos hpos)).1
+          have hst' : regStart F m0 R0 q.1 r ≠ none := by rw [← hs]; exact hn
+          have hq1 : (q.1.dmem.get? r).isSome := by
+            refine Classical.byContradiction fun h ↦ hst' (hregS r (by simpa using h))
+          have := hσV r (hp.dom r hq1); rw [h0] at this; cases this
+      · exact .inr ⟨k, q', upd_self _ _ _, hs⟩
+  · rcases hgcase p with e | ⟨h1, -, e⟩ | ⟨h1, h2, e⟩
+    · rcases hrel.own p with e' | ⟨h1, h2, h3 | ⟨j, a, ha', hj⟩⟩
+      · exact .inl (e.trans e')
+      · exact .inr ⟨h1, h2, .inl (e.trans h3)⟩
+      · refine .inr ⟨h1, h2, .inr ?_⟩
+        by_cases hjk : j = k
+        · subst hjk; exact ⟨j, q', upd_self _ _ _, e.trans hj⟩
+        · exact ⟨j, a, by rw [upd_ne _ _ hjk]; exact ha', e.trans hj⟩
+    · have hx := hmapX p (by rw [G]; exact h1)
+      refine .inr ⟨hx, fun k' ↦ ?_, .inr ⟨k, q', upd_self _ _ _, e⟩⟩
+      rcases hrel.own p with e' | ⟨_, h2, _⟩
+      · rw [← e']; exact hrel.ufree p k' (by rw [G]; exact h1)
+      · exact h2 k'
+    · have hf := hunm p h1 h2
+      exact .inr ⟨(hp.fresh p hf).2.1, fun k' ↦ hrel.fown k q p k' hk hf, .inl e⟩
+  · by_cases hjk : j = k
+    · subst hjk; exact hrel.clean j q hk
+    · rw [upd_ne _ _ hjk] at ha'; exact hrel.clean j a ha'
+  · rw [G] at hn
+    cases hs : σr.mem[p]? with
+    | none => rw [hg4 p hs hn]; exact hrel.ufree p k' (by rw [G]; exact hs)
+    | some v => rw [hg2 p (by rw [hs]; rfl) hn]; simp
+  · by_cases hc : σr'.live r = σr.live r
+    · rw [hc] at hr; exact hrel.nozero r hr
+    · have e := hrm.real r hc
+      rw [hr] at e
+      exact absurd (hrm.new r 0 (hrm.chg r hc) e).1 (by omega)
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self] at ha'; cases ha'
+      by_cases hv : V p
+      · exact hrel.fown j q p k' hk ⟨hf'.1, hv⟩
+      · have hc := (hheldk p (.inr hf')).2
+        have h1 : σr.mem[p]? = none := hc.resolve_left hv
+        rcases hrel.own p with e' | ⟨_, h2, _⟩
+        · rw [← e']; exact hrel.ufree p k' (by rw [G]; exact h1)
+        · exact h2 k'
+    · rw [upd_ne _ _ hjk] at ha'; exact hrel.fown j a p k' ha' hf'
+  · obtain ⟨hx, hl⟩ := hrel.entry r h1 h2
+    refine ⟨hx, Classical.byContradiction fun hne ↦ ?_⟩
+    rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk, -⟩
+    · have := hrel.mapped hx; rw [G, h0] at this; cases this
+    · rw [(hp.fresh _ hfk).2.1] at hx; cases hx
+
+end
+
+end
+
+end X86.Conc

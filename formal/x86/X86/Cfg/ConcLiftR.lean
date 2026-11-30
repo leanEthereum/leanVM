@@ -1,0 +1,206 @@
+module
+
+public import X86.Cfg.ConcLiftDA
+
+/-!
+# The lifting theorem for allocating families, the registry carried: the definitions
+
+`ConcLiftDA.DispatchLiftDA` is not provable as stated. Its task obligation runs a task's allocator calls on
+`allocView`, whose registry is existential: a view's `free(p)` has an outcome for every `p` (the registry may hold
+`p ↦ 0`), so a task meeting `TaskSpecsSA` may free a pointer the machine's registry does not hold, and the machine's
+call then has no outcome, which the disciplined machine (`dexec`) does not allow. Tracking the task's blocks on the
+lift's side cannot help: nothing in the obligation says the task frees only them. So the task's run carries its
+registry (`RState`), and its allocator calls are `allocOracleD`'s on a one-thread machine with that registry
+(`callR`), under requirements (`ReqR`) that make the machine's call total and local: the call's stack window (and
+`posix_memalign`'s word) in the task's write set and data memory, a freed or moved block one the run's registry holds,
+of nonzero size, made by the task (bytes not data memory at its entry), and nonzero sizes. The run starts with the
+dispatch entry's registry `R0 m0` at the inputs and outputs it holds (`regIn`), as the single-thread contracts
+(`DispatchAlloc.TaskInA.reg`) assume.
+
+The machine's allocator is `allocOracleD`: `allocOracle` whose calls unmap only the block they free or move and keep
+the caller's `%fs` (glibc's calls keep the caller's stack and every other block), so a task's private bytes stay data
+memory to its end.
+
+On the pool's side (`PoolCode2R`): a pool step (`PoolStepA`) writes neither inputs nor outputs, keeps the registry and
+gives a thread no byte that is not data memory after it; a pool call is local on every state a task's allocations
+leave unseen (`LocalCallR`: other threads' bytes and bytes that are not data memory may differ, registry included, and
+the outcomes correspond both ways); a task's end (`TileEndR`) takes the task's fresh bytes into memory and the ghost.
+The two-phase machine's ghost does not follow a task's allocations while it runs (the real one does): they are bytes
+the two-phase machine does not have. The entry ghost owns no unmapped byte by a thread, the registry has no
+zero-sized block and holds `R0` at the inputs and outputs (`EntryR`).
+-/
+
+namespace X86.Conc
+
+open Std X86.End
+
+@[expose] public section
+
+/-- A registry: the live blocks and their sizes. -/
+abbrev Reg := BitVec 64 → Option Nat
+
+/-- The block a call of `f` frees or moves, under `live`. -/
+def freedFp (live : Reg) (f : AllocFn) (m : MachineData) (p : BitVec 64) : Prop :=
+  match f with
+  | .free | .realloc => ∃ n, live (reg m .rdi) = some n ∧ InRange (reg m .rdi) n p
+  | .malloc | .calloc | .posixMemalign => False
+
+/-- **The allocator, keeping the domain**: `allocOracle`, a call unmapping only the block it frees or moves (and then
+dropping its entry) and keeping the caller's `%fs` base. -/
+def allocOracleD (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
+  isExt a := (ext a).isSome
+  call a i σ σ' := (allocOracle stack ext).call a i σ σ' ∧ (∀ f t, ext a = some f → σ.threads i = some t →
+    ∀ p, (σ.mem[p]?).isSome → σ'.mem[p]? = none → freedFp σ.live f (tdata t σ.mem) p ∧
+      σ'.live (reg t.cpu .rdi) = none) ∧
+    ∀ t t', σ.threads i = some t → σ'.threads i = some t' → t'.fs = t.fs
+
+/-- The machine's oracle is `allocOracleD` at the allocator's entries. -/
+def AllocInD (O : Oracle) (stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=
+  ∀ a, (ext a).isSome → O.isExt a ∧ ∀ i σ σ', O.call a i σ σ' ↔ (allocOracleD stack ext).call a i σ σ'
+
+/-- A task's run: its state on its view and its registry. -/
+abbrev RState := MachineState × Reg
+
+/-- One thread, numbered 0. -/
+def single (t : Thread) : Nat → Option Thread := fun j ↦ if j = 0 then some t else none
+
+/-- **The allocator on a task's view, its registry carried**: `allocOracleD`'s call by a machine of one thread on the
+view's memory with the run's registry; an entry that changes was empty or becomes so. -/
+def callR (stack : Nat) (ext : Int64 → Option AllocFn) (x y : RState) : Prop :=
+  ∃ t t' : Thread, t.cpu = x.1.data ∧ t'.cpu = y.1.data ∧ t'.pc = y.1.pc ∧
+    (allocOracleD stack ext).call x.1.pc 0 ⟨x.1.data.dmem, single t, x.2⟩ ⟨y.1.data.dmem, single t', y.2⟩ ∧
+    ∀ q, y.2 q ≠ x.2 q → y.2 q = none ∨ x.2 q = none
+
+/-- **What a task's allocator call needs**, `W` the task's write set, `Fr` the bytes not data memory at its entry:
+its stack window and return address written by it and data memory; nonzero sizes; `posix_memalign`'s word written by
+it and data memory; a block freed or moved one the registry holds, nonzero, made by the task and data memory. -/
+def ReqR (stack : Nat) (L : Reg) (f : AllocFn) (m : MachineData) (W Fr : BitVec 64 → Prop) : Prop :=
+  (∀ p, InRange (rspOf m - BitVec.ofNat 64 stack) (stack + 8) p → W p ∧ (m.dmem.get? p).isSome) ∧
+  match f with
+  | .malloc | .calloc => 0 < (reg m .rdi).toNat
+  | .posixMemalign => 0 < (reg m .rdx).toNat ∧ ∀ p, InRange (reg m .rdi) 8 p → W p ∧ (m.dmem.get? p).isSome
+  | .realloc => 0 < (reg m .rsi).toNat ∧ ∃ n, L (reg m .rdi) = some n ∧ 0 < n ∧
+      ∀ p, InRange (reg m .rdi) n p → Fr p ∧ (m.dmem.get? p).isSome
+  | .free => ∃ n, L (reg m .rdi) = some n ∧ 0 < n ∧ ∀ p, InRange (reg m .rdi) n p → Fr p ∧ (m.dmem.get? p).isSome
+
+variable [Host]
+
+/-- **A task's step, its registry carried**: at an allocator entry the requirements and every view outcome writing
+only `W`; elsewhere Kraken's step naming stores in `W` and writing only `W`. -/
+def stepRA (stack : Nat) (ext : Int64 → Option AllocFn) (W Fr : BitVec 64 → Prop) (x : RState)
+    (P : RState → Prop) : Prop :=
+  match ext x.1.pc with
+  | some f => ReqR stack x.2 f x.1.data W Fr ∧
+      ∀ y, callR stack ext x y → SameOutside x.1.data.dmem y.1.data.dmem W ∧ P y
+  | none => (∀ p, storesOf x.1 p → W p) ∧ stepW Oracle1.none W x.1 fun s' ↦ P (s', x.2)
+
+open Classical in
+/-- The registry a range's run starts with: `L` at the inputs and outputs that are data memory in its view. -/
+noncomputable def regIn (F : TaskFamily) (m0 : MachineData) (s e : Nat) (m : MachineData) (L : Reg) : Reg :=
+  fun q ↦ if (F.ro m0 q ∨ F.out s e m0 q) ∧ (m.dmem.get? q).isSome then L q else none
+
+/-- **Each range's task, its allocations on its view with its registry**, `R0 m0` the registry the dispatch entry
+`m0` has at the inputs and outputs. -/
+def TaskSpecsSR (stack : Nat) (ext : Int64 → Option AllocFn) (R0 : MachineData → Reg) (F : TaskFamily) : Prop :=
+  ∀ m0, F.dpre m0 → ∀ s e, s < e → e ≤ F.n → ∀ m, TaskView F s e m0 m →
+    Eventually (stepRA stack ext (fun p ↦ (F.out s e m0 p ∨ InRange (stackWin F.stack m) F.stack p) ∨
+        m.dmem.get? p = none) (fun p ↦ m.dmem.get? p = none))
+      (fun y ↦ y.1.pc = retOf m ∧ rspOf y.1.data = rspOf m + 8#64 ∧ F.post s e m y.1.data)
+      (⟨m, F.fn⟩, regIn F m0 s e m (R0 m0))
+
+omit [Host] in
+/-- `SameMove3` with the registry allowed to differ: entries where the states agree move alike, the others stay. -/
+def SameMoveA (σ σ' σ2 σ2' : CState) : Prop :=
+  (∀ q, (σ2.live q = σ.live q → σ2'.live q = σ'.live q) ∧
+    (σ2.live q ≠ σ.live q → σ2'.live q = σ2.live q ∧ σ'.live q = σ.live q)) ∧
+  (∀ j, (normThreads σ2.threads j = normThreads σ.threads j →
+      normThreads σ2'.threads j = normThreads σ'.threads j) ∧
+    (normThreads σ2.threads j ≠ normThreads σ.threads j →
+      σ2'.threads j = σ2.threads j ∧ σ'.threads j = σ.threads j)) ∧
+  ∀ p : BitVec 64, (σ2.mem[p]? = σ.mem[p]? → σ2'.mem[p]? = σ'.mem[p]?) ∧
+    (σ2.mem[p]? ≠ σ.mem[p]? → σ2'.mem[p]? = σ2.mem[p]? ∧ σ'.mem[p]? = σ.mem[p]?)
+
+omit [Host] in
+/-- **`σ2` differs from `σ` only where thread `i` does not look while tasks allocate**: bytes and registry entries
+other threads own, or that are not data memory of `σ` and not `i`'s; other running threads. -/
+def UnseenR (g : Ghost) (i : Nat) (σ σ2 : CState) : Prop :=
+  (∀ q, σ2.live q = σ.live q ∨ (∃ j, j ≠ i ∧ g.own q = .thread j) ∨
+    (σ.mem.get? q = none ∧ g.own q ≠ .thread i)) ∧
+  normThreads σ2.threads i = normThreads σ.threads i ∧
+  (∀ j, j ≠ i → normThreads σ2.threads j = normThreads σ.threads j ∨
+    ((∃ t, σ.threads j = some t ∧ t.status = .run) ∧ ∃ t, σ2.threads j = some t ∧ t.status = .run)) ∧
+  ∀ p : BitVec 64, σ2.mem.get? p = σ.mem.get? p ∨ (∃ j, j ≠ i ∧ g.own p = .thread j) ∨
+    (σ.mem.get? p = none ∧ g.own p ≠ .thread i)
+
+omit [Host] in
+/-- **A pool call local over tasks' allocations**: on every `UnseenR` state outcomes exist, and the outcomes of the
+two states correspond, moved alike (`SameMoveA`). -/
+def LocalCallR (O : Oracle) (a : Int64) (σ : CState) (g : Ghost) (i : Nat) : Prop :=
+  ∀ σ2, UnseenR g i σ σ2 → (∃ σ2', O.call a i σ2 σ2') ∧
+    (∀ σ2', O.call a i σ2 σ2' → ∃ σ', O.call a i σ σ' ∧ SameMoveA σ σ' σ2 σ2') ∧
+    ∀ σ', O.call a i σ σ' → ∃ σ2', O.call a i σ2 σ2' ∧ SameMoveA σ σ' σ2 σ2'
+
+/-- **A pool step's frame**: writes in `U` and no output, the inputs `ro`, the registry kept, no thread given a byte
+that is not data memory after the step. -/
+def PoolStepA (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x y : CState × Ghost) : Prop :=
+  SameOutside x.1.mem y.1.mem (fun p ↦ U p ∧ ¬ F.out 0 F.n m0 p) ∧ RoOwn F m0 y.2 ∧ y.1.live = x.1.live ∧
+    ∀ p k, y.1.mem.get? p = none → y.2.own p = .thread k → x.1.mem.get? p = none ∧ x.2.own p = .thread k
+
+/-- **A task's end by the busy thread `i` at `t`, its allocations taken in**: as `TileEnd`, but the result may hold
+bytes that were not data memory at the task's entry, which are not data memory of the machine; they become data
+memory with the result's values, and the ghost gives them to the thread. The registry changes only at addresses that
+are not data memory, the ghost only at such bytes, to the thread. -/
+def TileEndR (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat) (t : Thread) (P : DState → Prop) : Prop :=
+  ∀ m1 m1' c', { t.cpu with dmem := m1.dmem } = m1 → TaskView F (sOf t.cpu) (eOf t.cpu) m0 m1 →
+    F.post (sOf t.cpu) (eOf t.cpu) m1 m1' → rspOf m1' = rspOf m1 + 8#64 →
+    (∀ p, (m1.dmem.get? p).isSome → (m1'.dmem.get? p).isSome) →
+    (∀ p, (m1'.dmem.get? p).isSome → (m1.dmem.get? p).isSome ∨ x.1.1.mem.get? p = none) →
+    (∀ p, ¬ privOf F m0 t.cpu p → (m1.dmem.get? p).isSome → m1'.dmem.get? p = m1.dmem.get? p) →
+    { c' with dmem := m1'.dmem } = m1' →
+    ∀ (σ' : CState) (g' : Ghost), σ'.threads = setThread x.1.1.threads i { t with cpu := c', pc := retOf m1 } →
+      (∀ q, σ'.live q ≠ x.1.1.live q → x.1.1.mem.get? q = none) →
+      (∀ p, (privOf F m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨ (m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome) →
+        σ'.mem.get? p = m1'.dmem.get? p) →
+      (∀ p, ¬ ((privOf F m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨
+        (m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome)) → σ'.mem.get? p = x.1.1.mem.get? p) →
+      g'.dirty = x.1.2.dirty → (∀ p, g'.own p ≠ x.1.2.own p → x.1.1.mem.get? p = none ∧ g'.own p = .thread i) →
+      P ((σ', g'), setB x.2 i false)
+
+/-- **A step of thread `i` on the two-phase machine, tasks allocating with their registry**. -/
+def athreadStepR (O : Oracle) (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x : DState) (i : Nat)
+    (P : DState → Prop) : Prop :=
+  ∀ t, x.1.1.threads i = some t → t.status = .run →
+    (x.2 i = true → TileEndR F m0 x i t P) ∧
+    (x.2 i = false → t.pc = F.fn → TileStartD F m0 x i t P) ∧
+    (x.2 i = false → t.pc ≠ F.fn →
+      (O.isExt t.pc → LocalCallR O t.pc x.1.1 x.1.2 i) ∧
+      dexec O x.1.1 x.1.2 i fun y ↦ PoolStepA F m0 U x.1 y ∧ P (y, x.2))
+
+/-- The two-phase machine's step, tasks allocating with their registry. -/
+def astepR (O : Oracle) (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x : DState)
+    (P : DState → Prop) : Prop :=
+  (∃ i, Enabled x.1.1 i) ∧ ∀ i, Enabled x.1.1 i → athreadStepR O F m0 U x i P
+
+/-- **The pool's code, tasks allocating with their registry**. -/
+def PoolCode2R (P : PoolModel) (O : Oracle) (D : Nat) (F : TaskFamily) (G : CState → Thread → Ghost → Prop) :
+    Prop :=
+  ∀ σ i t g, DispatchPre P F D σ i t → G σ t g → RoOwn F (dstate σ t) g ∧
+    Eventually (astepR O F (dstate σ t) (poolU P F D σ t))
+      (fun x ↦ DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ((σ, g), fun _ ↦ false)
+
+omit [Host] in
+/-- **At the dispatch entry**: no byte that is not data memory owned by a thread, no zero-sized block, the registry
+`R0` at the inputs and outputs that are data memory. -/
+def EntryR (F : TaskFamily) (R0 : MachineData → Reg) (G : CState → Thread → Ghost → Prop) : Prop :=
+  ∀ σ t g, G σ t g → (∀ p k, σ.mem.get? p = none → g.own p ≠ .thread k) ∧ (∀ q, σ.live q ≠ some 0) ∧
+    ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
+
+/-- **The lifting theorem for allocating families, the registry carried** (proved: `ConcLiftRMain.dispatchLiftR`). -/
+def DispatchLiftR (P : PoolModel) (O : Oracle) (D stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=
+  ∀ (F : TaskFamily) (G : CState → Thread → Ghost → Prop) (R0 : MachineData → Reg), ProgStoresOk → ExtTraps O →
+    KeepsRunning O → InvNorm P → AllocInD O stack ext → TaskSpecsSR stack ext R0 F → TileDisjoint F →
+    EntryR F R0 G → PoolCode2R P O D F G → ConcDispatchDA P O D F G
+
+end
+
+end X86.Conc

@@ -1,0 +1,213 @@
+module
+
+public import X86.Cfg.ConcLiftR
+
+/-!
+# The allocator keeping the domain: totality, locality, a machine call as a view call
+
+* `allocOracleD_total`: a call has an outcome, a failed allocation (null, or a nonzero `posix_memalign` result) for
+  every function but `free`, and `free` of a live block (its bytes leave data memory, nothing else does).
+* `localCall3_allocOracleD`: `localCall3_allocOracle` for `allocOracleD`; that a call unmaps only its freed block
+  moves with the outcome (`keepDom_transfer`).
+* `callR_of_call`: a machine call by a thread whose run's memory is the machine's on its domain, under `ReqR` and a
+  registry whose entries are the machine's and in the run's domain, is a call of the run (`callR`) to the machine's
+  memory on the run's domain and on the bytes that were not data memory; the run's registry moves as the machine's
+  (`RegMove`).
+-/
+
+namespace X86.Conc
+
+open Std X86.End
+
+@[expose] public section
+
+/-! ## A call has an outcome -/
+
+/-- The registers after a failed allocation: returned, RAX `v`. -/
+def failRegs (m : MachineData) (v : BitVec 64) : Reg64s := (retRegs m).set64 .rax v
+
+theorem failRegs_rsp (m : MachineData) (v : BitVec 64) : (failRegs m v).get64 .rsp = rspOf m + 8#64 := by
+  simp [failRegs, retRegs, rspOf, Reg64s.get64, Reg64s.set64]
+
+theorem failRegs_rax (m : MachineData) (v : BitVec 64) : (failRegs m v).get64 .rax = v := by
+  simp [failRegs, Reg64s.get64, Reg64s.set64]
+
+theorem failRegs_ne (m : MachineData) (v : BitVec 64) {r : Reg64} (h1 : r ≠ .rsp) (h2 : r ≠ .rax) :
+    (failRegs m v).get64 r = m.regs.get64 r := by
+  cases r <;> first | exact absurd rfl h1 | exact absurd rfl h2 | rfl
+
+/-- The thread after a failed allocation. -/
+def failT (σ : CState) (t : Thread) (v : BitVec 64) : Thread :=
+  ⟨{ t.cpu with regs := failRegs t.cpu v }, retOf (tdata t σ.mem), t.fs, .run⟩
+
+theorem allocOracleD_fail (stack : Nat) (ext : Int64 → Option AllocFn) {a : Int64} {f : AllocFn}
+    (ha : ext a = some f) {σ : CState} {i : Nat} {t : Thread} (ht : σ.threads i = some t) (v : BitVec 64)
+    (he : AllocEffect f σ ⟨σ.mem, setThread σ.threads i (failT σ t v), σ.live⟩ (tdata t σ.mem)
+      (tdata (failT σ t v) σ.mem)) :
+    ∃ σ', (allocOracleD stack ext).call a i σ σ' := by
+  refine ⟨⟨σ.mem, setThread σ.threads i (failT σ t v), σ.live⟩, ⟨f, t, failT σ t v, ha, ht, rfl,
+    ⟨rfl, rfl, failRegs_rsp t.cpu v, fun r hr ↦ failRegs_ne t.cpu v ?_ ?_, rfl⟩, he, fun _ _ _ ↦ rfl⟩,
+    fun _ _ _ _ p hs hn ↦ ?_, fun t0 t1 h0 h1 ↦ ?_⟩
+  · intro h; subst h; simp [calleeSaved] at hr
+  · intro h; subst h; simp [calleeSaved] at hr
+  · change σ.mem[p]? = none at hn
+    rw [hn] at hs; cases hs
+  · rw [ht] at h0; cases h0
+    change setThread σ.threads i (failT σ t v) i = some t1 at h1
+    simp only [setThread, ↓reduceIte, Option.some.injEq] at h1
+    rw [← h1]; rfl
+
+/-- **Every allocator call has an outcome**, `free` of a live block. -/
+theorem allocOracleD_total (stack : Nat) (ext : Int64 → Option AllocFn) {a : Int64} {f : AllocFn}
+    (ha : ext a = some f) {σ : CState} {i : Nat} {t : Thread} (ht : σ.threads i = some t)
+    (hfree : f = .free → ∃ n, σ.live (reg t.cpu .rdi) = some n) : ∃ σ', (allocOracleD stack ext).call a i σ σ' := by
+  cases f with
+  | malloc => exact allocOracleD_fail stack ext ha ht 0 (.inl ⟨failRegs_rax _ _, rfl⟩)
+  | calloc => exact allocOracleD_fail stack ext ha ht 0 (.inl ⟨failRegs_rax _ _, rfl⟩)
+  | realloc => exact allocOracleD_fail stack ext ha ht 0 (.inl ⟨failRegs_rax _ _, rfl⟩)
+  | posixMemalign =>
+    refine allocOracleD_fail stack ext ha ht 1 (.inl ⟨?_, rfl⟩)
+    show ((failRegs t.cpu 1).get64 .rax).toNat % 2 ^ 32 ≠ 0
+    rw [failRegs_rax]; decide
+  | free =>
+    obtain ⟨n, hl⟩ := hfree rfl
+    let b := reg t.cpu .rdi
+    let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), t.fs, .run⟩
+    let σ' : CState := ⟨restrictTo σ.mem (fun p ↦ ¬ InRange b n p), setThread σ.threads i t',
+      fun q ↦ if q = b then none else σ.live q⟩
+    have hfp : ∀ p, InRange b n p → allocFp stack σ.live .free (tdata t σ.mem) p :=
+      fun p hp ↦ .inr ⟨n, hl, hp⟩
+    refine ⟨σ', ⟨.free, t, t', ha, ht, rfl, ⟨rfl, rfl, ?_, fun r hr ↦ ?_, rfl⟩,
+      .inr ⟨n, hl, fun p hp ↦ ?_, rfl⟩, fun p hp _ ↦ ?_⟩, fun f' t0 ha' ht0 p hs hn ↦ ?_, fun t0 t1 h0 h1 ↦ ?_⟩
+    · show (retRegs t.cpu).get64 .rsp = _
+      simp [retRegs, rspOf, tdata, Reg64s.get64, Reg64s.set64]
+    · exact get64_retRegs_ne t.cpu (by cases r <;> simp_all [calleeSaved])
+    · exact getElem?_restrictTo_of_not fun h ↦ h hp
+    · exact getElem?_restrictTo_of fun hp' ↦ hp (hfp p hp')
+    · rw [ha] at ha'; cases ha'
+      rw [ht] at ht0; cases ht0
+      refine ⟨⟨n, hl, Classical.byContradiction fun hin ↦ ?_⟩, by simp [σ', b]⟩
+      have : σ'.mem[p]? = σ.mem[p]? := getElem?_restrictTo_of hin
+      rw [this] at hn; rw [hn] at hs; cases hs
+    · rw [ht] at h0; cases h0
+      change setThread σ.threads i t' i = some t1 at h1
+      simp only [setThread, ↓reduceIte, Option.some.injEq] at h1
+      rw [← h1]
+
+/-! ## Locality -/
+
+theorem freedFp_regs {live : Reg} {f : AllocFn} {m m' : MachineData} (h : m.regs = m'.regs) {p : BitVec 64} :
+    freedFp live f m p ↔ freedFp live f m' p := by
+  simp only [freedFp, reg, h]
+
+/-- That a call unmaps only its freed block moves with the outcome to an agreeing state. -/
+theorem keepDom_transfer {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {f : AllocFn} {i : Nat}
+    {σ σ' σ2 σ2' : CState} (ha : ext a = some f) (hag : AllocAgree stack f i σ σ2)
+    (hk : ∀ f t, ext a = some f → σ.threads i = some t →
+      ∀ p, (σ.mem[p]?).isSome → σ'.mem[p]? = none → freedFp σ.live f (tdata t σ.mem) p ∧
+        σ'.live (reg t.cpu .rdi) = none)
+    (hsm : SameMove3 σ σ' σ2 σ2') :
+    ∀ f t, ext a = some f → σ2.threads i = some t →
+      ∀ p, (σ2.mem[p]?).isSome → σ2'.mem[p]? = none → freedFp σ2.live f (tdata t σ2.mem) p ∧
+        σ2'.live (reg t.cpu .rdi) = none := by
+  intro f' t2 ha' ht2 p hs hn
+  rw [ha] at ha'; cases ha'
+  obtain ⟨t, ht, htn⟩ := thread_of_norm hag.thr.symm ht2
+  by_cases he : σ2.mem[p]? = σ.mem[p]?
+  · rw [(hsm.2.2 p).1 he] at hn
+    have h := hk f t ha ht p (he ▸ hs) hn
+    have hr : reg t2.cpu .rdi = reg t.cpu .rdi := by
+      have e := congrArg MachineData.regs (tdata_of_norm htn.symm σ2.mem); exact congrArg (·.get64 .rdi) e
+    rw [hag.live, tdata_of_norm htn.symm, hsm.1, hr]
+    exact ⟨(freedFp_regs rfl).mp h.1, h.2⟩
+  · rw [((hsm.2.2 p).2 he).1] at hn; rw [hn] at hs; cases hs
+
+/-- That a call keeps the caller's `%fs` moves with the outcome to an agreeing state. -/
+theorem fs_transfer {stack : Nat} {f : AllocFn} {i : Nat} {σ σ' σ2 σ2' : CState}
+    (hag : AllocAgree stack f i σ σ2)
+    (hk : ∀ t t', σ.threads i = some t → σ'.threads i = some t' → t'.fs = t.fs)
+    (hsm : SameMove3 σ σ' σ2 σ2') (hi : ∃ t', σ'.threads i = some t') :
+    ∀ t t', σ2.threads i = some t → σ2'.threads i = some t' → t'.fs = t.fs := by
+  intro t2 t2' ht2 ht2'
+  obtain ⟨t, ht, htn⟩ := thread_of_norm hag.thr.symm ht2
+  obtain ⟨t', ht'⟩ := hi
+  have e := (hsm.2.1 i).1 hag.thr
+  unfold normThreads at e
+  rw [ht2', ht'] at e
+  have e' := Option.some.inj e
+  have h1 : t2'.fs = t'.fs := by have := congrArg Thread.fs e'; exact this
+  have h2 : t.fs = t2.fs := by have := congrArg Thread.fs htn; exact this
+  rw [h1, hk t t' ht ht', ← h2]
+
+theorem call_thread {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {i : Nat} {σ σ' : CState}
+    (h : (allocOracle stack ext).call a i σ σ') : ∃ t', σ'.threads i = some t' := by
+  obtain ⟨_, _, t', _, _, hth, _⟩ := h
+  exact ⟨t', by rw [hth]; simp [setThread]⟩
+
+/-- **`allocOracleD`'s calls are local** where the caller owns the footprint and the call has an outcome. -/
+theorem localCall3_allocOracleD (stack : Nat) (ext : Int64 → Option AllocFn) {a : Int64} {f : AllocFn}
+    (ha : ext a = some f) {σ : CState} {g : Ghost} {i : Nat} {t : Thread} (ht : σ.threads i = some t)
+    (hfp : ∀ p, allocFp stack σ.live f (tdata t σ.mem) p → g.own p = .thread i)
+    (hex : ∃ σ', (allocOracleD stack ext).call a i σ σ') : LocalCall3 (allocOracleD stack ext) a σ g i := by
+  intro σ2 hu
+  have hag := agree_of_unseen3 ht hfp hu
+  obtain ⟨σ', hc, hk, hfs⟩ := hex
+  refine ⟨?_, fun σ2' hc2 ↦ ?_⟩
+  · obtain ⟨σ2', hc2, hsm⟩ := alloc_transfer ha hag hc
+    exact ⟨σ2', hc2, keepDom_transfer ha hag hk hsm, fs_transfer hag hfs hsm (call_thread hc)⟩
+  · obtain ⟨σ'', hc', hsm⟩ := alloc_transfer ha hag.symm hc2.1
+    exact ⟨σ'', ⟨hc', keepDom_transfer ha hag.symm hc2.2.1 hsm, fs_transfer hag.symm hc2.2.2 hsm
+      (call_thread hc2.1)⟩, hsm.symm⟩
+
+/-! ## A machine call as a call of the run -/
+
+/-- **The run's registry moves as the machine's**: every entry the machine changes the run takes, every entry the run
+changes is the machine's new one; a new entry is a nonzero block of bytes that were not data memory and are, starting
+in no live block; one new entry at most; a dropped entry was the run's; a changed machine entry is a changed run
+entry. -/
+structure RegMove (L L' : Reg) (σ σ' : CState) : Prop where
+  real : ∀ q, σ'.live q ≠ σ.live q → L' q = σ'.live q
+  mirror : ∀ q, L' q ≠ L q → L' q = σ'.live q ∧ σ'.live q ≠ σ.live q
+  new : ∀ q n, L' q ≠ L q → L' q = some n → 0 < n ∧
+    (∀ p, InRange q n p → σ.mem[p]? = none ∧ (σ'.mem[p]?).isSome) ∧ ∀ r m, σ.live r = some m → ¬ InRange r m q
+  one : ∀ q q', L' q ≠ L q → L' q' ≠ L q' → L' q ≠ none → L' q' ≠ none → q = q'
+  gone : ∀ q, L' q ≠ L q → L' q = none → ∃ n, L q = some n
+  chg : ∀ q, σ'.live q ≠ σ.live q → L' q ≠ L q
+
+theorem RegMove.same {L : Reg} {σ σ' : CState} (h : σ'.live = σ.live) : RegMove L L σ σ' :=
+  ⟨fun q hq ↦ absurd (congrFun h q) hq, fun _ h ↦ absurd rfl h, fun _ _ h ↦ absurd rfl h,
+    fun _ _ h ↦ absurd rfl h, fun _ h ↦ absurd rfl h, fun q hq ↦ absurd (congrFun h q) hq⟩
+
+theorem inRange_self_pos {a : BitVec 64} {n : Nat} (h : 0 < n) : InRange a n a := by
+  unfold InRange; rw [BitVec.sub_self]; simpa using h
+
+theorem inRange_pos {a p : BitVec 64} {n : Nat} (h : InRange a n p) : 0 < n := by
+  unfold InRange at h; omega
+
+/-- The live-block condition of `FreshBlock` from the machine's registry to one whose entries are its. -/
+theorem fresh_live {L : Reg} {σ : CState} (hreal : ∀ q n, L q = some n → σ.live q = some n) {b : BitVec 64}
+    (h : ∀ q, σ.live q = some 0 ∨ σ.live q = none ∨ ¬ InRange q (σ.live q).get! b) :
+    ∀ q, L q = some 0 ∨ L q = none ∨ ¬ InRange q (L q).get! b := by
+  intro q
+  cases hq : L q with
+  | none => exact .inr (.inl rfl)
+  | some n =>
+    have := hreal q n hq
+    rcases h q with h | h | h
+    · rw [this] at h; cases h; exact .inl rfl
+    · rw [this] at h; cases h
+    · rw [this] at h; exact .inr (.inr h)
+
+/-- A fresh block's address holds no block of positive size. -/
+theorem fresh_not_in {σ : CState} {b : BitVec 64}
+    (h : ∀ q, σ.live q = some 0 ∨ σ.live q = none ∨ ¬ InRange q (σ.live q).get! b) :
+    ∀ r m, σ.live r = some m → ¬ InRange r m b := by
+  intro r m hr hin
+  rcases h r with h | h | h
+  · rw [hr] at h; cases h; exact absurd (inRange_pos hin) (by omega)
+  · rw [hr] at h; cases h
+  · rw [hr] at h; exact h hin
+
+end
+
+end X86.Conc
