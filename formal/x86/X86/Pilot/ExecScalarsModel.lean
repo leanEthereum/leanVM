@@ -197,13 +197,15 @@ def link1 (m : MemW) (x y : Nat) : MemW :=
 /-- `Mem::link`. -/
 def link (m : MemW) (a b : Nat) : MemW := (m.link1 a b).link1 b a
 
-/-- `Mem::bump_access_counts`: each cell's count before its bump, in order. -/
+/-- `Mem::bump_access_counts`: each cell's count before its bump, in order. The counts are `u32`s and wrap as the
+binary's do (an honest run stays far below `2^32`). -/
 def bump : List Nat → MemW → List Nat × MemW
   | [], m => ([], m)
   | c :: cs, m =>
     let m := m.ensure c
     let x := m.cell c
-    let m := { m.setCell c { x with count := x.count + 1 } with counts := max m.counts (x.count + 1) }
+    let m := { m.setCell c { x with count := (x.count + 1) % 2 ^ 32 } with
+      counts := max m.counts ((x.count + 1) % 2 ^ 32) }
     let (r, m) := bump cs m
     (x.count :: r, m)
 

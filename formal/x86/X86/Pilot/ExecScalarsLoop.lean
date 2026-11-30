@@ -131,8 +131,8 @@ theorem ops {k : Nat} (ho : OpsOk (GR := GR) k) : OpStepOk GR k fun _ => True :=
 
 /-- **A turn**: from the head, the model's run succeeding, to the next head or the end, the fuel one less. -/
 theorem turn {k : Nat} (hh : HeadOk GR k) (hi : HintOk GR k) (hf : FetchOk GR k) (ho : OpsOk (GR := GR) k)
-    (hr : RowOk GR k) {m : MachineData} {n : Nat} {s sF : StW S.G} {st : MachineState} (hH : Head GR k m s st)
-    (hn : n + s.steps = maxSteps) (hl : loopW S (ctx m) n s = .ok sF) :
+    (hr : RowOk GR k) {m : MachineData} (hj : JtOk m) {n : Nat} {s sF : StW S.G} {st : MachineState}
+    (hH : Head GR k m s st) (hn : n + s.steps = maxSteps) (hl : loopW S (ctx m) n s = .ok sF) :
     Eventually stepX (fun st' => ∃ n' s', n' < n ∧ n' + s'.steps = maxSteps ∧ HeadOrDone GR k m s' st' ∧
       loopW S (ctx m) n' s' = .ok sF) st := by
   obtain ⟨hp, n', s1, rfl, h1, h2⟩ := loopW_turn hH.nh hl
@@ -140,9 +140,9 @@ theorem turn {k : Nat} (hh : HeadOk GR k) (hi : HintOk GR k) (hf : FetchOk GR k)
   have hlt : s.pc < (ctx m).nops := by have := hH.bd.pos; omega
   have hA : ∀ st1, At44 GR k m s xf st1 → Eventually stepX (fun st' => ∃ n'' s', n'' < n' + 1 ∧
       n'' + s'.steps = maxSteps ∧ HeadOrDone GR k m s' st' ∧ loopW S (ctx m) n'' s' = .ok sF) st1 :=
-    fun st1 h44 => Eventually.bind (hf m s xf st1 h44 hlt) fun st2 hArm =>
+    fun st1 h44 => Eventually.bind (hf m s xf st1 hj h44 hlt) fun st2 hArm =>
       Eventually.bind (ops ho m (preStep s xf) r st2 trivial hArm hop) fun st3 hRow =>
-        Eventually.mono (hr m (preStep s xf) r st3 hRow) fun st4 h4 =>
+        Eventually.mono (hr m (preStep s xf) r st3 hRow (show s.steps < maxSteps by omega)) fun st4 h4 =>
           ⟨n', _, by omega, by rw [afterRow_steps]; exact (by omega : n' + (s.steps + 1) = maxSteps), h4, h2⟩
   refine Eventually.bind (hh m s st hH hp (by omega)) fun st1 hb => ?_
   rcases hb with ⟨_, hb1⟩ | ⟨he0, hb1⟩
@@ -153,7 +153,7 @@ theorem turn {k : Nat} (hh : HeadOk GR k) (hi : HintOk GR k) (hf : FetchOk GR k)
 
 /-- **The loop**: from the head or the end, the model's run succeeding with `sF`, to the end at `sF`. -/
 theorem loop {k : Nat} (hh : HeadOk GR k) (hi : HintOk GR k) (hf : FetchOk GR k) (ho : OpsOk (GR := GR) k)
-    (hr : RowOk GR k) {m : MachineData} {n : Nat} {s sF : StW S.G} {st : MachineState}
+    (hr : RowOk GR k) {m : MachineData} (hj : JtOk m) {n : Nat} {s sF : StW S.G} {st : MachineState}
     (hH : HeadOrDone GR k m s st) (hn : n + s.steps = maxSteps) (hl : loopW S (ctx m) n s = .ok sF) :
     Eventually stepX (DoneAt GR k m sF) st := by
   rcases hH with ⟨hh0, hD⟩ | hH
@@ -162,7 +162,7 @@ theorem loop {k : Nat} (hh : HeadOk GR k) (hi : HintOk GR k) (hf : FetchOk GR k)
   refine Sym.loop (Q := DoneAt GR k m sF)
     (fun n st => ∃ s, n + s.steps = maxSteps ∧ Head GR k m s st ∧ loopW S (ctx m) n s = .ok sF)
     (fun n st ⟨s, hn, hH, hl⟩ => ?_) ⟨s, hn, hH, hl⟩
-  refine Eventually.mono (turn hh hi hf ho hr hH hn hl) fun st' ⟨n', s', hlt, hn', h', hl'⟩ => ?_
+  refine Eventually.mono (turn hh hi hf ho hr hj hH hn hl) fun st' ⟨n', s', hlt, hn', h', hl'⟩ => ?_
   rcases h' with ⟨hh', hD⟩ | hH'
   · rw [loopW_halt hh' hl']
     exact .inl hD
@@ -213,13 +213,14 @@ theorem initW_steps {C : Ctx} {pi : W2 × W2} {s0 : StW S.G} (h : initW S C pi =
 
 /-- **`execute_scalars`' contract** from its steps: a run the model says succeeds returns `Ok` with the model's
 `Execution`. -/
-theorem spec {k : Nat} {BP : MachineData → Prop} (hs : SetupOk (GR := GR) k BP) (hh : HeadOk GR k) (hi : HintOk GR k)
-    (hf : FetchOk GR k) (ho : OpsOk (GR := GR) k) (hr : RowOk GR k) (hfin : FinOk (GR := GR) k BP) :
+theorem spec {k : Nat} {BP : MachineData → Prop} (hj : ∀ m, BP m → JtOk m) (hs : SetupOk (GR := GR) k BP)
+    (hh : HeadOk GR k) (hi : HintOk GR k) (hf : FetchOk GR k) (ho : OpsOk (GR := GR) k) (hr : RowOk GR k)
+    (hfin : FinOk (GR := GR) k BP) :
     Spec (Host.addrOf k) (fun m => BP m ∧ ∃ sF, runW S (ctx m) (piOf m) = .ok sF) (Post S) := by
   intro m ⟨hbp, sF, hrun⟩
   obtain ⟨s0, h0, hl⟩ := bind_ok hrun
   exact Eventually.bind (hs m hbp s0 h0) fun st1 h1 =>
-    Eventually.bind (loop hh hi hf ho hr h1 (by rw [initW_steps h0]; rfl) hl) fun st2 h2 =>
+    Eventually.bind (loop hh hi hf ho hr (hj m hbp) h1 (by rw [initW_steps h0]; rfl) hl) fun st2 h2 =>
       hfin m hbp sF st2 hrun h2
 
 end

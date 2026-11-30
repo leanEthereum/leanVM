@@ -119,7 +119,8 @@ theorem rep_mem : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStream
     fun t ht => vec_mem bd he (by decide) (hr.rows t ht) (v _ (rows_ok t ht).1 (rows_ok t ht).2 (by omega))
       (oth_row GR _ (Fr m) _ ht),
     vec_mem bd he (by decide) hr.bc (v 880 (by decide) (by decide) (by decide)) (oth_O GR _ (Fr m) _ (by simp)),
-    by rw [(vec_hdr (v 880 (by decide) (by decide) (by decide))).2.2]; exact hr.bcLen, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    by rw [(vec_hdr (v 880 (by decide) (by decide) (by decide))).2.2]; exact hr.bcLen, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩
   · rw [(fr_agree' bd he (o := 440) (n := 8) (by decide) (by decide) (.inr (by decide))).wd (Nat.le_refl 8),
       w0_mem bd he]
     obtain ⟨h1, h2, h3, h4⟩ := hr.hints
@@ -167,6 +168,12 @@ theorem rep_mem : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStream
     rcases List.mem_append.mp hb with ha | ho
     · exact he.inv.gh b ha hb0
     · exact hr.gh b (List.mem_append_right _ ho) hb0
+  · intro b hb hb0
+    rw [(g_mem bd he).2.2] at hb
+    have ho := oth_g GR st.data.dmem (Fr m) (ctx m).nops hb
+    have hoB : b ∈ blocks GR st.data.dmem (Fr m) (ctx m).nops := List.mem_append_right _ ho
+    exact he.live _ _ (Nat.pos_of_ne_zero hb0) (hr.glive b hb hb0) (hr.own b hoB hb0).1
+      fun i hi => oth_notInMem bd ho hi
 
 /-- **`Body` and the decoded structures through a `Mem` callee**, the `Mem` its effect's, DF and RSP unchanged. -/
 theorem keep_mem {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.dmem x tr)
@@ -186,7 +193,8 @@ theorem keep_mem {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.d
       (bd.cf.kept q hq') hb).trans (bd.keep q hq hb hq'), rep_mem bd he, bd.pos, bd.hlen,
     by rw [fw' 24 (by decide) (by decide) (.inl (by decide))]; exact bd.w24,
     by rw [fw' 32 (by decide) (by decide) (.inl (by decide))]; exact bd.w32, ?_,
-    by rw [fw' 496 (by decide) (by decide) (.inr (by decide))]; exact bd.w496, fun pc hpc => ?_, bd.al⟩, ?_⟩
+    by rw [fw' 496 (by decide) (by decide) (.inr (by decide))]; exact bd.w496, bd.prog, fun pc hpc => ?_, bd.al⟩,
+    ?_⟩
   · have e : u32 st'.data.dmem (at' (Fr m) 40) = u32 st.data.dmem (at' (Fr m) 40) := by
       unfold u32
       rw [(fr_agree' bd he (o := 40) (n := 4) (by decide) (by decide) (.inl (by decide))).wdN (Nat.le_refl 4)]

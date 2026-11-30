@@ -325,7 +325,8 @@ theorem rep_keep : Rep GR m (Wn m) nWn d' (Fr m) n ns := by
     by rw [(vec_hdr (v 880 (by decide) (by decide))).2.2]; exact hr.bcLen, ?_,
     by rw [eB]; exact hr.apart, by rw [eB]; exact hr.win, by rw [eB]; exact hr.fresh,
     fun b hb h0 => by rw [eB] at hb; exact ⟨(hr.own b hb h0).1.of_kept hk, (hr.own b hb h0).2⟩,
-    by rw [eN, eL]; exact hr.half, by rw [eB]; exact hr.gh⟩
+    by rw [eN, eL]; exact hr.half, by rw [eB]; exact hr.gh,
+    fun b hb h0 => by rw [(g_keep hs hr hf).2.2] at hb; rw [hl]; exact hr.glive b hb h0⟩
   · unfold UsedOk usedAt
     rw [hlen, (fr_agree hs hf (o := 272) (n := 144) (by decide) (by decide)).atR (o := 128) (by decide)]
     exact hr.used
@@ -402,7 +403,8 @@ theorem keep_scr {S : Sem} {GR : GRep S} {m : MachineData} {st st' : MachineStat
     hdf hk, fun q hq hb hq' => (hf q fun h => hq (scr_win hs h)).trans (bd.keep q hq hb hq'),
     rep_keep hs bd.rep hf hk, bd.pos, bd.hlen, by rw [fw hs hf (by decide) (by decide)]; exact bd.w24,
     by rw [fw hs hf (by decide) (by decide)]; exact bd.w32, by rw [fu hs hf (by decide) (by decide)]; exact bd.w40,
-    by rw [fw hs hf (by decide) (by decide)]; exact bd.w496, fun pc hpc => ?_, bd.al⟩, dec_keep hs bd.rep hf hd⟩
+    by rw [fw hs hf (by decide) (by decide)]; exact bd.w496, bd.prog, fun pc hpc => ?_, bd.al⟩,
+    dec_keep hs bd.rep hf hd⟩
   have ht := blk_agree hs hf bd.rep (mem_O GR _ (Fr m) _ (b := (word st.data.dmem (Fr m), 16 * (ctx m).nops))
     (by simp))
   rw [w0_eq hs hf, ht.at (o := 16 * pc) (by omega), ht.at (o := 16 * pc + 8) (by omega)]

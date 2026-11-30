@@ -84,6 +84,21 @@ structure OkW {G : Type} (s : StW G) : Prop where
   pc : s.pc < 2 ^ 32
   fp : s.fp < 2 ^ 32
   steps : s.steps ≤ maxSteps
+  bc : ∀ i, s.tr.bc i ≤ s.steps
+  fpc : s.fp < maxCells
+
+/-- The program's bytes the fetch reads, data memory at the entry outside the stack window and the registry: the
+`prog` vector's header (`P` to `P + 24`) and each instruction's record, its tag below 6; `B + 2 < 2^30` (`GPow::new`
+asserts it). -/
+structure ProgOk (m : MachineData) : Prop where
+  hMap : Mapped m.dmem (progP m) 24
+  hNw : NoWrap (progP m) 24
+  hW : Apart (progP m) 24 (Wn m) nWn
+  hG : Apart (progP m) 24 base size
+  recs : ∀ pc < (ctx m).nops, Mapped m.dmem (opA m pc) 40 ∧ NoWrap (opA m pc) 40 ∧ Apart (opA m pc) 40 (Wn m) nWn ∧
+    Apart (opA m pc) 40 base size ∧ Apart (opA m pc) 40 (progP m) 24
+  tag : ∀ pc < (ctx m).nops, (wordN m.dmem (opA m pc) 1).toNat < 6
+  small : (ctx m).nops + 2 < 2 ^ 30
 
 section
 variable {S : Sem} (GR : GRep S)
@@ -107,12 +122,33 @@ structure Body (m : MachineData) (st : MachineState) : Prop where
   w32 : word st.data.dmem (at' (Fr m) 32) = outP m
   w40 : u32 st.data.dmem (at' (Fr m) 40) = (ctx m).nops - 1
   w496 : word st.data.dmem (at' (Fr m) 496) = BitVec.ofNat 64 (ctx m).nops
+  prog : ProgOk m
   tbl : ∀ pc < (ctx m).nops,
     hintList (word st.data.dmem (at' (word st.data.dmem (Fr m)) (16 * pc)))
       (word st.data.dmem (at' (word st.data.dmem (Fr m)) (16 * pc + 8))).toNat = (ctx m).hints pc
   al : (rspOf m).toNat % 16 = 8
 
 variable [XHost]
+
+/-- `.LJTI171_0`, the arms by the instruction's tag. -/
+def jtL : Label := ".LJTI171_0"
+def jtT : BitVec 64 := (Labels.label jtL).toBitVec
+
+/-- The arm of tag `t`. -/
+def armLab : Nat → Label
+  | 0 => ".LExecute_execute_scalars_49" | 1 => ".LExecute_execute_scalars_49" | 2 => ".LExecute_execute_scalars_71"
+  | 3 => ".LExecute_execute_scalars_60" | 4 => ".LExecute_execute_scalars_96" | _ => ".LExecute_execute_scalars_74"
+
+/-- The jump table: its six words the arms, data memory at the entry outside the window and the registry, apart from
+the program's bytes the fetch reads. -/
+structure JtOk (m : MachineData) : Prop where
+  jt : ∀ t < 6, word m.dmem (jtT + BitVec.ofNat 64 (8 * t)) = (Labels.label (armLab t)).toBitVec
+  map : Mapped m.dmem jtT 48
+  nw : NoWrap jtT 48
+  w : Apart jtT 48 (Wn m) nWn
+  g : Apart jtT 48 base size
+  hdr : Apart jtT 48 (progP m) 24
+  recs : ∀ pc < (ctx m).nops, Apart jtT 48 (opA m pc) 40
 
 /-- **The loop head** (261) at state `s`, which does not halt. -/
 structure Head (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
@@ -198,6 +234,7 @@ structure RowAt (k : Nat) (m : MachineData) (s : StW S.G) (r : ArmR S) (st : Mac
   dec : DecAt GR m st.data.dmem (r.2.2.1, r.2.2.2.1, s.adv) (trCounted s)
   ok : OkW s
   nxt : r.2.2.2.2.1 < 2 ^ 32 ∧ r.2.2.2.2.2 < 2 ^ 32
+  fpc : r.2.2.2.2.2 < maxCells
 
 /-- The state after the step on `s` with the arm's result `r` (`stepW`'s), one more step counted. -/
 def afterRow (s : StW S.G) (r : ArmR S) : StW S.G :=
@@ -236,7 +273,7 @@ def HintOk (k : Nat) : Prop :=
 
 /-- **The fetch**: `grow_to(max(pc + 2, fp))`, the bytecode count, the record's fields, the jump to the arm. -/
 def FetchOk (k : Nat) : Prop :=
-  ∀ m s x st, At44 GR k m s x st → s.pc < (ctx m).nops → Eventually stepX (ArmAt GR k m (preStep s x)) st
+  ∀ m s x st, JtOk m → At44 GR k m s x st → s.pc < (ctx m).nops → Eventually stepX (ArmAt GR k m (preStep s x)) st
 
 /-- An opcode's step: from its arm, under the model's result, to the row. -/
 def OpStepOk (k : Nat) (isOp : OpW → Prop) : Prop :=
@@ -252,7 +289,7 @@ def KeccakOk (k : Nat) : Prop := OpStepOk GR k fun o => ∃ ra, o = .keccak ra
 
 /-- **The row and the back edge**: the row appended to its table, then the head or the end. -/
 def RowOk (k : Nat) : Prop :=
-  ∀ m s r st, RowAt GR k m s r st → Eventually stepX (HeadOrDone GR k m (afterRow s r)) st
+  ∀ m s r st, RowAt GR k m s r st → s.steps < maxSteps → Eventually stepX (HeadOrDone GR k m (afterRow s r)) st
 
 end
 

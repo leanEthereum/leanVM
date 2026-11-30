@@ -171,6 +171,7 @@ structure Rep {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : 
   half : GPowX.mN d (at' F 296) ≠ 0 →
     2 ≤ GPowX.mN d (at' F 296) ∧ GPowX.mL d (at' F 296) < GPowX.mN d (at' F 296)
   gh : ∀ b ∈ blocks GR d F nops, b.2 ≠ 0 → Apart b.1 b.2 base size
+  glive : ∀ b ∈ GR.blk d (at' F 640), b.2 ≠ 0 → live d b.1 = some b.2
 
 end
 

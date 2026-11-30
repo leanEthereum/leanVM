@@ -78,7 +78,13 @@ theorem set2 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hbump : Bum
   have eF : ∀ o, o + 8 ≤ 1744 → (at' (Fr m) o).toNat = (Fr m).toNat + o := fun o ho =>
     X86.Sym.toNat_add_ofNat _ _ (by omega_only [hF, ho])
   have hPre : BumpPre st1.data := by
-    refine ⟨by rw [reg, hrdi]; exact hMC, by rw [reg, hrdx]; decide, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    have hreg : ∀ o, o + 4 ≤ 1744 → ∀ q, InRange (at' (Fr m) o) 4 q →
+        ¬InMem st1.data.dmem (at' (Fr m) 272) q ∧ ¬WinM m q ∧ ¬InRange base size q := fun o ho q hq => by
+      obtain ⟨hk, he⟩ := inRange_eq hq
+      rw [← he]
+      exact ⟨fr_notInMem hs bF ho hk, winM_fr hs ho hk, win_notBase hs (fr_win hs ho hk)⟩
+    refine ⟨by rw [reg, hrdi]; exact hMC, by rw [reg, hrdx]; decide, by rw [reg, hrdx]; decide, ?_, ?_, ?_, ?_, ?_,
+      ?_, ?_, ?_, ?_⟩
     · rw [reg, reg, hrdx, hrsi]; exact hfm1.shift (by decide)
     · rw [reg, reg, hrdx, hrsi]; unfold NoWrap; rw [eF 64 (by decide)]; omega_only [hF]
     · rw [reg, reg, hrdx, hrcx]; exact hfm1.shift (by decide)
@@ -86,10 +92,13 @@ theorem set2 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hbump : Bum
     · rw [reg, reg, reg, hrdx, hrcx, hrdi]; unfold Apart; rw [eF 520 (by decide), eF 272 (by decide)]
       omega_only []
     · rw [reg, reg, reg, hrdx, hrcx, hrdi, win_eq hs hrsp1]
-      intro q hq
-      obtain ⟨hk, he⟩ := inRange_eq hq
-      rw [← he]
-      exact ⟨fr_notInMem hs bF (o := 520) (n := 4) (by decide) hk, winM_fr hs (by decide) hk⟩
+      exact hreg 520 (by decide)
+    · rw [reg, reg, reg, hrdx, hrsi, hrdi]; unfold Apart; rw [eF 64 (by decide), eF 272 (by decide)]
+      omega_only []
+    · rw [reg, reg, reg, hrdx, hrsi, hrdi, win_eq hs hrsp1]
+      exact hreg 64 (by decide)
+    · rw [reg, reg, reg, hrdx, hrsi, hrcx]; unfold Apart; rw [eF 64 (by decide), eF 520 (by decide)]
+      omega_only []
   refine call_leaf hpc1 hbump hPre fun st2 hpc2 hsp2 hq => .done _ ?_
   obtain ⟨he, hu, hcs, hdf2⟩ := hq
   simp only [reg] at he hu

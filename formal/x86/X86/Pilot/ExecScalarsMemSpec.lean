@@ -65,14 +65,20 @@ def PutSpec [XHost] : Prop := Spec (Labels.label putL) PutPre PutPost
 /-- The cells `bump_access_counts` reads: `n = RDX` `u32`s at RSI. -/
 def cellsOf (m : MachineData) : List Nat := u32s m.dmem (reg m .rsi) (reg m .rdx).toNat
 
-/-- `Mem::bump_access_counts(&mut self = RDI, cells = (RSI, RDX), out = RCX)`: the cells and the output slice mapped,
-not wrapping, apart from the `Mem`, its header and the window. -/
+/-- `Mem::bump_access_counts(&mut self = RDI, cells = (RSI, RDX), out = RCX)`: at least one cell (the loop is a
+do-while); the cells and the output slice mapped, not wrapping, apart from each other, from the `Mem`'s header and
+blocks, the window and the registry (`Mem::at` writes those before the next cell is read). -/
 def BumpPre (m : MachineData) : Prop :=
-  MemCallAt m (reg m .rdi) ∧ (reg m .rdx).toNat < 2 ^ 32 ∧
+  MemCallAt m (reg m .rdi) ∧ 0 < (reg m .rdx).toNat ∧ (reg m .rdx).toNat < 2 ^ 32 ∧
     Mapped m.dmem (reg m .rsi) (4 * (reg m .rdx).toNat) ∧ NoWrap (reg m .rsi) (4 * (reg m .rdx).toNat) ∧
     Mapped m.dmem (reg m .rcx) (4 * (reg m .rdx).toNat) ∧ NoWrap (reg m .rcx) (4 * (reg m .rdx).toNat) ∧
     Apart (reg m .rcx) (4 * (reg m .rdx).toNat) (reg m .rdi) 144 ∧
-    (∀ q, InRange (reg m .rcx) (4 * (reg m .rdx).toNat) q → ¬InMem m.dmem (reg m .rdi) q ∧ ¬Win m q)
+    (∀ q, InRange (reg m .rcx) (4 * (reg m .rdx).toNat) q →
+      ¬InMem m.dmem (reg m .rdi) q ∧ ¬Win m q ∧ ¬InRange base size q) ∧
+    Apart (reg m .rsi) (4 * (reg m .rdx).toNat) (reg m .rdi) 144 ∧
+    (∀ q, InRange (reg m .rsi) (4 * (reg m .rdx).toNat) q →
+      ¬InMem m.dmem (reg m .rdi) q ∧ ¬Win m q ∧ ¬InRange base size q) ∧
+    Apart (reg m .rsi) (4 * (reg m .rdx).toNat) (reg m .rcx) (4 * (reg m .rdx).toNat)
 
 /-- The model's counts written to the output slice, the model's `Mem`. -/
 def BumpPost (m m' : MachineData) : Prop :=
