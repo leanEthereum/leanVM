@@ -68,7 +68,7 @@ theorem totalF {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     (hdb : Runtime.DropSliceT.DropSliceSpecT env 48 p L.dropGlueVecBusBlock.idx needB)
     (hdt : Runtime.DropTablesT.SpecT env p L.dropGlueVecTable.idx needE)
     (hmc : Runtime.MemcpyT.MemcpySpecT env p L.memcpy.idx needM)
-    (houter : ∀ bc rows, OuterF env p i need bc rows) (htail : ∀ bc rows, TailF env p i need bc rows) :
+    (houter : ∀ bc rows, OuterF env p i need bc rows) (htail : ∀ bc rows, rows ≠ [] → TailF env p i need bc rows) :
     SpecFA env p i need := by
   intro bc rows
   rv_autoT hp stop [84, 174] with [hL]
@@ -89,7 +89,7 @@ theorem totalF {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     have h914 := cpOkF hp hL (Q := Q) (rest := rest) hlim hpre_26 hpre_25
       (finOkF hp hL hnM hmc hk hpre hpre_2 hpre_3 hpre_26 hpre_25 hpre_24 hpre_16 (by rw [← hpre_2]; exact hpre_14)
         hpre_15 hpre_23)
-    have h630 := htail bc rows Q ret top rest regs m hctx h864 h914
+    have h630 := htail bc rows hpre_24 Q ret top rest regs m hctx h864 h914
     have h424 := houter bc rows Q ret top rest regs m hctx h630
     have h358 := fun hg => tbOkF hp hL hnT htab hg hpre_18 hrn hstop hpre_3 hpre_26 hpre_25 h424 h630
     have h288 := fun hg => hlLoopF hp hL hpre_26 hlim hpre_25 hpre_2 hpre hpre_18 hpre_19 hpre_20 (h358 hg)
