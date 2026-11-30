@@ -247,7 +247,7 @@ theorem s1946 {k : Nat} (hp : Placed code k)
     (fun t ht => by rw [(hsl t ht).1, (hsl t ht).2]; exact (so t ht).2.2.1)
     (fun t ht h0 => by rw [(hsl t ht).1, (hsl t ht).2] at *; exact (so t ht).2.2.2.1 h0)
     (fun t ht h0 => by rw [(hsl t ht).1, (hsl t ht).2] at *; exact (so t ht).2.2.2.2 h0) hpc1
-    fun st2 hpc2 hB2 hcs hfr hk2 hlv2 hlay => .done _ ⟨hpc2, hB2, pt, c, m1, d1, st1.data,
+    fun st2 hpc2 hB2 hcs hfr hk2 hlv2 hlay hlo => .done _ ⟨hpc2, hB2, pt, c, m1, d1, st1.data,
       hGM1.keep hpre hfr (fun q hq => gmok_of hpre hX.cb.k0 hkm1' hGM1 (by
           rcases hq with h | h | h | h
           · exact .inr (.inr ⟨h.1, by omega, by omega, by omega⟩)
@@ -268,7 +268,7 @@ theorem s1946 {k : Nat} (hp : Placed code k)
             · rw [hLK1 q hx] at h
               exact hx (.inr (.inr (.inr h))),
       ⟨(reg_of hm1 di0).trans (eval_ptr rfl 2256), ha, fun t ht => (hbp t ht).1, fun t ht => (hbp t ht).2, hLK1⟩,
-      hlay⟩
+      hlay, hlo⟩
 
 end
 

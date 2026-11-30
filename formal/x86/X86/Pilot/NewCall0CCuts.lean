@@ -92,8 +92,7 @@ structure PC (m : MachineData) : Prop where
   wq : ∀ t < 60, RC m (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t)))
     (8 * (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t + 8))).toNat)
   lo : ∀ o, LayoutOf.Ob.ok o → RC m (LayoutOf.oAt o).1 (LayoutOf.oAt o).2
-  loAp : ∀ o o', LayoutOf.Ob.ok o → LayoutOf.Ob.ok o' → o ≠ o' →
-    Apart (LayoutOf.oAt o).1 (LayoutOf.oAt o).2 (LayoutOf.oAt o').1 (LayoutOf.oAt o').2
+  bin : X86.Code.image.AtBinary
   loF : LoFl
   grp : ∀ i < nC m, ∀ sm, rpl (cIn m i) (s0 m i) = some sm →
     GrpOk (colMs (kbcOf m) (LayoutOf.placements (ksL (kbcOf m) sm))) ∧

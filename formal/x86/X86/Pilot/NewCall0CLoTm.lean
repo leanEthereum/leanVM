@@ -2,16 +2,18 @@ module
 
 public import X86.Pilot.NewCall0CLo
 public import X86.Pilot.TmDefs
+public import X86.Pilot.TryMapLvDefs
 public import X86.Code.F.Try_map
 
 /-!
 # `New_call`: the `try_map` call on the layout's blocks
 
-`TmPostS`: `[&[Block]; 3]::map(layout)`'s postcondition (`TryMap.Post`) with every registry entry at a data byte of
-the entry kept, which a caller holding live blocks across the call needs (as `RVKcLv.PostS`). `tm_call`: from a
+`TmPostS`: `[&[Block]; 3]::map(layout)`'s postcondition with the registry kept (`TryMapLv.PostLv`: `TryMap.Post`,
+every registry entry at a data byte of the entry kept, the layouts' blocks live), which a caller holding live blocks
+across the call needs. `tm_call`: from a
 walk's call `try_map(&frame 2256, &frame 1184)` (the walk writing the frame off `xbO`), the slices' blocks data
 memory, not wrapping, off the registry and new since the head: back with `CB`, the callee-saved registers, every byte
-outside `TmY` as at the call, data memory and live blocks kept, and the three layouts at frame 2256.
+outside `TmY` as at the call, data memory and live blocks kept, and the three layouts at frame 2256, their blocks live.
 -/
 
 namespace X86.Pilot.NewCall0CCuts
@@ -23,9 +25,8 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pi
 
 variable [AllocModel]
 
-/-- `try_map`'s postcondition with every registry entry at a data byte of the entry kept. -/
-def TmPostS (m m' : MachineData) : Prop :=
-  TryMap.Post m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q
+/-- `try_map`'s postcondition with the registry kept. -/
+def TmPostS [XHost] (m m' : MachineData) : Prop := TryMapLv.PostLv m m'
 
 /-- What `try_map` may change, seen from the frame: the stack below 16, the result at frame 2256, the registry,
 bytes not data memory at the call. -/
@@ -58,6 +59,7 @@ theorem tm_call {k ret : Nat} {env : Env}
       SameOutside st1.data.dmem st2.data.dmem (TmY m st1.data.dmem) → Kept st1.data.dmem st2.data.dmem →
       (∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q) →
       (∀ t < 3, TryMap.LayAt st1.data st2.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) →
+      (∀ t < 3, TryMapLv.LvL st1.data st2.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) →
       Eventually (stepX) Rr st2) :
     Eventually (stepX) Rr st1 := by
   obtain ⟨g0, -, g2, g3, g4, g5, g6⟩ := geo hpre
@@ -116,7 +118,7 @@ theorem tm_call {k ret : Nat} {env : Env}
       bW := fun t ht h0 => apart_fresh (by omega) (by omega) (hbN t ht) (hbF t ht h0) hWd0.1
       bG := hbG }
   refine call_leaf hpc htm hpre1 fun st2 hpc2 hsp2 hQ => ?_
-  obtain ⟨⟨hlay, hfr, hsv⟩, hlv⟩ := hQ
+  obtain ⟨⟨hlay, hfr, hsv⟩, hlv, hlo⟩ := hQ
   have hWnw : NoWrap (TryMap.W st1.data) (stack + 376) := hWd0.2.mono (by omega)
   have hfr' : SameOutside st1.data.dmem st2.data.dmem (TmY m st1.data.dmem) := hfr.mono fun q hq => by
     rcases hq with h | h | h | h
@@ -154,10 +156,12 @@ theorem tm_call {k ret : Nat} {env : Env}
           omega)
     (hk01.trans hsv.2.1) (hsv.2.2.trans hdf1) (by rw [hsp2, hsp1, BitVec.add_assoc]; rfl)
     (fun q hq => (hlv q (hk01 q hq)).trans (congrFun hlv01 q))
-  refine cont st2 hpc2 hB2 hsv.1 hfr' hsv.2.1 hlv fun t ht => ?_
   have e : TryMap.outOf st1.data = vA m 2256 := hrdi
-  rw [← e]
-  exact hlay t ht
+  refine cont st2 hpc2 hB2 hsv.1 hfr' hsv.2.1 hlv (fun t ht => ?_) fun t ht => ?_
+  · rw [← e]
+    exact hlay t ht
+  · rw [← e]
+    exact hlo t ht
 
 end
 

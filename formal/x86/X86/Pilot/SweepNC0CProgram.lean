@@ -26,6 +26,7 @@ public import X86.Pilot.SweepRScLvProgram
 public import X86.Pilot.ToBytesInsert
 public import X86.Pilot.Program
 public import X86.Pilot.GrowNNProgram
+public import X86.Pilot.TryMapLvProgram
 
 /-!
 # `__aggregate_with`'s witness task in the program, its three arms by steps
@@ -71,11 +72,9 @@ namespace NewCall0CProgram
 
 variable [XHost] [AllocModel]
 
-/-- **The child steps not yet proved**, and `[&[Block]; 3]::map(layout)`'s contract with the registry kept
-(`NewCall0CCuts.TmPostS`; `blocksMapLayout` gives `TryMap.Post` alone), which step 1946 uses. -/
+/-- **The child steps not yet proved.** -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  tmLv : Spec (Host.addrOf X86.Code.F.Try_map.offset) TryMap.Pre NewCall0CCuts.TmPostS
   s1957 : NewCall0CComp.S1957 k
   s2044 : NewCall0CComp.S2044 k
   s2058 : NewCall0CComp.S2058 k
@@ -168,7 +167,7 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
   have hgo := Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at
     (GrowNN.growOne_12 h hlibc)
   have hrv := Spec.at_entry (X86.Code.F.Reserve_2.placed h) X86.Code.F.Reserve_2.entry_at (GrowNN.reserve_2 h hlibc)
-  have htm := Spec.at_entry (X86.Code.F.Try_map.placed h) X86.Code.F.Try_map.entry_at hr.tmLv
+  have htm := Spec.at_entry (X86.Code.F.Try_map.placed h) X86.Code.F.Try_map.entry_at (blocksMapLayoutLv h hlibc)
   have hlo := Spec.at_entry (X86.Code.F.Layout_layout_of.placed h) X86.Code.F.Layout_layout_of.entry_at
     (layoutOf h hlibc)
   exact {

@@ -3,13 +3,15 @@ module
 public import X86.Pilot.NewCall0CRs
 public import X86.Pilot.NewCall0CSk
 public import X86.Pilot.Tab17ImgProgram
+public import X86.Pilot.NewCall0CLoAp
 
 /-!
 # `New_call`: the `layout_of` call
 
 `lo_pre`: at a walk's call to `layout_of(&frame 1232, _, _, &frame 480)` (RSP 8 above the frame's base) the walk
 writing the frame below 832, `layout_of`'s precondition and the turn's (`LayoutOf.Pre`, `TPre`): the window, the
-result and the rows inside the stack window, the read-only objects from `PC.lo`, the static flushes from `PC.loF`
+result and the rows inside the stack window, the read-only objects from `PC.lo` (pairwise apart from the binary:
+`NewCall0CLoAp.loAp_of`), the static flushes from `PC.loF`
 (the decoding is `flOf` at the call). `lo_call`: back at the return with `CB` and `layout_of`'s postcondition.
 -/
 
@@ -116,7 +118,7 @@ theorem lo_pre (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem
       obG := fun o ho => (hc.lo o ho).G
       obO := fun o ho => ob ho zO1 zO2
       obR := fun o ho => ob ho zR1 zR2
-      obAp := hc.loAp
+      obAp := NewCall0CLoAp.loAp_of hc.bin
       fl := fun t ht j hj => by
         have hfa := (hFt t ht j hj).1
         rw [flOf_eq hfa]

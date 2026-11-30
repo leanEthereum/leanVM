@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.NewCall0CCutsR
 public import X86.Pilot.NewCall0CLoSt
+public import X86.Pilot.TryMapLvDefs
 
 /-!
 # `New_call`: a child slot's cuts, `gen_verify`'s
@@ -83,7 +84,8 @@ structure X1957 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   cb : CB m i d0 st
   lo : ∃ pt c m1 d1 m2, GM m i d0 pt st.data.dmem ∧ CV m d0 pt c st.data.dmem ∧ st.data.regs.get64 .r15 = BitVec.ofNat
     64 c ∧ LoIn m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem) ∧ TmIn m d1.dmem m2
-    ∧ ∀ t < 3, TryMap.LayAt m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t
+    ∧ (∀ t < 3, TryMap.LayAt m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) ∧ ∀ t < 3, TryMapLv.LvL m2
+    st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t
 
 /-- Back from `__rust_alloc` (2044). -/
 structure X2044 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
