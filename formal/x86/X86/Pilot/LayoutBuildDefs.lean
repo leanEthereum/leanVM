@@ -22,9 +22,11 @@ would panic, excluded; and `TP`, what the pool tasks' contracts ask of the input
 pages, the program's bytecode), a parameter to be fixed with the tasks' steps.
 
 The postcondition `Post V`: `q`'s length and capacity `committed_len`, its buffer fresh and live; every column's
-final window (`win`) holding its values (`colV V`), every other word of `q` zero; `virt`'s lanes the KECCAK output
-columns' values; the layout's bytes moved; the reduction's shape; every byte outside the result, the window, the
-registry and the bytes fresh at the entry as it was; the registry gaining exactly the two buffers; `Saved`.
+final window (`win`) holding its values (`colV V`), every other word of `q` zero; `virt`'s length `25 steps`, its
+capacity at least that (`from_elem`'s contract bounds it below only), its lanes the KECCAK output columns' values;
+the layout's bytes moved; the reduction's shape; every byte outside the result, the window, the registry and the
+bytes fresh at the entry as it was; the registry's entries at the entry's data bytes kept; `Saved`. (`from_elem`'s
+contract keeps only those, so the registry's other entries are not stated.)
 -/
 
 namespace X86.Pilot.LayoutBuild
@@ -113,7 +115,8 @@ def hdrs (m : MachineData) : List (BitVec 64 × Nat) :=
 /-- **What the binary's checks need** (each would panic): `g_powers`' count, `q`'s and the windows' allocation
 sizes, the carved windows fitting `q`, the column count, `q_keccak`'s window holding the committed states at the
 reduction's size, every table's rows fitting its height and every filled column's window its height, the memory
-columns' windows the image, the inputs' allocation size. -/
+columns' windows the image, the inputs' allocation size, `virt`'s, the spare runs of `q_keccak` within the KECCAK
+columns (`spare_local(k) < 92`). -/
 structure Checks (m : MachineData) : Prop where
   gp : gpn m ≤ 2 ^ 32
   qSz : 8 * qn m ≤ 2 ^ 63 - 8
@@ -127,6 +130,8 @@ structure Checks (m : MachineData) : Prop where
     wl m (bases.getD t 0 + k) = ht m t
   mem : ∀ c < 3, wl m c = cells m
   inSz : 200 * nrows m ≤ 2 ^ 63 - 8
+  virt : 8 * (lanes * steps m) ≤ 2 ^ 63 - 8
+  spare : nSpare (nv m) (steps m) ≤ 42
 
 /-- **The precondition.** The window data memory, not wrapping, apart from the registry, RSP `8 mod 16`, DF clear;
 the headers data memory, not wrapping, apart from the window, the registry and each other;
@@ -169,21 +174,22 @@ def Cols (V : Vals) (m : MachineData) (d : DataMem) (Q P : BitVec 64) : Prop :=
     word d (Q + BitVec.ofNat 64 (8 * j)) = 0) ∧
   ∀ l < lanes, ∀ x < steps m, word d (P + BitVec.ofNat 64 (8 * (l * steps m + x))) = cv V m (outCol + l) x
 
-/-- **The postcondition**: `q` (`committed_len` words) and `virt` (`25 steps`) fresh buffers holding the columns;
+/-- **The postcondition**: `q` (`committed_len` words) and `virt` (`25 steps`, its capacity at least that) fresh
+buffers holding the columns;
 the layout's 208 bytes moved; `Reduction { shape: (n_log, 12, 2), steps: nrows }`; every byte outside `Wr` as it
-was; the registry gaining the two buffers, every entry at a byte of data memory at the entry kept; `Saved`. -/
+was; every entry of the registry at a byte of data memory at the entry kept; `Saved`. -/
 def Post (D : Nat) (V : Vals) (m m' : MachineData) : Prop :=
   ow m m' 0 = BitVec.ofNat 64 (qn m) ∧ ow m m' 16 = BitVec.ofNat 64 (qn m) ∧
     Buf m m' (ow m m' 8) (8 * qn m) ∧
-    ow m m' 24 = BitVec.ofNat 64 (lanes * steps m) ∧ ow m m' 40 = BitVec.ofNat 64 (lanes * steps m) ∧
-    Buf m m' (ow m m' 32) (8 * (lanes * steps m)) ∧
+    lanes * steps m ≤ (ow m m' 24).toNat ∧ ow m m' 40 = BitVec.ofNat 64 (lanes * steps m) ∧
+    Buf m m' (ow m m' 32) (8 * (ow m m' 24).toNat) ∧
     Cols V m m'.dmem (ow m m' 8) (ow m m' 32) ∧
     (∀ j < 208, m'.dmem.get? (outOf m + BitVec.ofNat 64 (48 + j)) = m.dmem.get? (layP m + BitVec.ofNat 64 j)) ∧
     ow m m' 256 = BitVec.ofNat 64 (nLog (nrows m)) ∧ ow m m' 264 = BitVec.ofNat 64 depth ∧
     ow m m' 272 = 2#64 ∧ ow m m' 280 = BitVec.ofNat 64 (nrows m) ∧
     SameOutside m.dmem m'.dmem (Wr D m) ∧
     (∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q) ∧
-    (∀ q, live m'.dmem q ≠ live m.dmem q → q = ow m m' 8 ∨ q = ow m m' 32) ∧ Saved m m'
+    Saved m m'
 
 def Ret (D : Nat) (V : Vals) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post D V m st.data

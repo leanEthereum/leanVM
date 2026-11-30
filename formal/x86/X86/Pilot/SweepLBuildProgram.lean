@@ -6,6 +6,10 @@ public import X86.Pilot.RustAllocNN
 public import X86.Pilot.LayoutBuildQfMain
 public import X86.Pilot.Program
 public import X86.Code.Placed
+public import X86.Pilot.LayoutBuildWinLoop
+public import X86.Pilot.LayoutBuildSplitFe
+public import X86.Pilot.LayoutBuildLanesSpare
+public import X86.Pilot.FromElemF64LvProgram
 
 /-!
 # Sweep LBuild in the program
@@ -81,6 +85,41 @@ theorem layoutBuildOfParts3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
     (LayoutBuild.qFillOk (X86.Code.F.Layout_build.placed h) hd
       (Spec.at_entry (X86.Code.F.New_call_21.placed h) X86.Code.F.New_call_21.entry_at (filledTask h)) hlab)
     h5 h6 h7 h8
+
+/-- `cpu::layout::build` at its address in the program, `MallocOk`, `GpOk`, `QAllocOk`, `QFillOk` and, of `MidOk`, the
+windows' vector and the split (`LayoutBuild.winOk`, `outerOk`, `innerOk`, `feOk`: `__rust_alloc`, `from_elem`)
+discharged: given `dispatch`'s contract, `g_pow`'s tables from `TP`, `filled`'s task label below `2^32`, `MidOk`'s
+two other parts (`LanesOk`, `TailOk`) and the four other parts there, libc's allocator succeeding. -/
+theorem layoutBuildOfParts4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (h5a : LayoutBuild.LanesOk D TP X86.Code.F.Layout_build.offset)
+    (h5b : LayoutBuild.TailOk D TP V X86.Code.F.Layout_build.offset)
+    (h6 : LayoutBuild.TurnOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  have hp := X86.Code.F.Layout_build.placed h
+  layoutBuildOfParts3 h hlibc hd htp hlab
+    (LayoutBuild.midOk_of (LayoutBuild.winOk hp (lbRustAlloc h hlibc)) (LayoutBuild.outerOk hp)
+      (LayoutBuild.innerOk hp (LayoutBuild.feOk (Spec.at_entry (X86.Code.F.From_elem_3.placed h)
+        X86.Code.F.From_elem_3.entry_at (fromElemF64Lv h hlibc)))) h5a h5b)
+    h6 h7 h8
+
+/-- `cpu::layout::build` at its address in the program, as `layoutBuildOfParts4` with `LanesOk` discharged
+(`LayoutBuild.lanesOk`): given `dispatch`'s contract, `g_pow`'s tables from `TP`, `filled`'s task label below `2^32`,
+`MidOk`'s last part `TailOk` and the four other parts there, libc's allocator succeeding. -/
+theorem layoutBuildOfParts5 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (h5b : LayoutBuild.TailOk D TP V X86.Code.F.Layout_build.offset)
+    (h6 : LayoutBuild.TurnOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts4 h hlibc hd htp hlab (LayoutBuild.lanesOk (X86.Code.F.Layout_build.placed h)) h5b h6 h7 h8
 
 end
 

@@ -42,13 +42,15 @@ structure Bufs where
   P : BitVec 64
   I : BitVec 64
   O : BitVec 64
+  /-- `virt`'s capacity (`from_elem` gives one of at least its length). -/
+  Pc : Nat
 
 section
 variable [AllocModel] [XHost]
 
 /-- Each buffer's size. -/
 def Bufs.list (B : Bufs) (m : MachineData) : List (BitVec 64 × Nat) :=
-  [(B.G, 8 * gpn m), (B.Q, 8 * qn m), (B.Wp, 16 * ncol m), (B.P, 8 * (lanes * steps m)), (B.I, 200 * nrows m),
+  [(B.G, 8 * gpn m), (B.Q, 8 * qn m), (B.Wp, 16 * ncol m), (B.P, 8 * B.Pc), (B.I, 200 * nrows m),
     (B.O, 200 * nrows m)]
 
 /-- The windows' vector at `Wp`: each column's `(pointer, length)` its final window's (the pointer of an empty one
@@ -85,12 +87,12 @@ def fws (m : MachineData) (B : Bufs) : List (Nat × BitVec 64) :=
     (88, B.I), (184, BitVec.ofNat 64 (nrows m)), (192, BitVec.ofNat 64 (nrows m)), (200, layP m),
     (208, execP m + 56#64), (232, BitVec.ofNat 64 (qn m)), (368, BitVec.ofNat 64 (gpn m)), (376, B.G),
     (384, BitVec.ofNat 64 (gpn m)), (552, BitVec.ofNat 64 (ncol m)), (560, B.Q), (568, BitVec.ofNat 64 (qn m)),
-    (576, outOf m), (584, 1284#64), (592, BitVec.ofNat 64 (cells m)), (600, BitVec.ofNat 64 (lanes * steps m)),
+    (576, outOf m), (584, 1284#64), (592, BitVec.ofNat 64 (cells m)), (600, BitVec.ofNat 64 B.Pc),
     (608, B.P), (616, BitVec.ofNat 64 (lanes * steps m)), (656, execP m + 56#64), (664, execP m), (672, B.G),
     (680, BitVec.ofNat 64 (gpn m)), (688, progP m)]
 
 /-- **What every cut from block 61 on keeps**: the frame, the buffers owned and apart, `g_powers`' words, the
-windows, the inputs, the registry changed at the buffers only, `Keep`. -/
+windows, the inputs, `Keep`, `virt`'s capacity. -/
 structure Body (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineData) : Prop where
   cf : CallFrame m (F m) (ws m) d
   own : ∀ b ∈ B.list m, Own m d.dmem b.1 b.2
@@ -99,7 +101,7 @@ structure Body (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineDat
   wins : WinsAt m d.dmem B
   inp : InAt V m d.dmem B.I
   kp : Keep D m d.dmem
-  lv : LiveAt m d.dmem [B.G, B.Q, B.Wp, B.P, B.I, B.O]
+  pc : lanes * steps m ≤ B.Pc ∧ B.Pc * 8 < 2 ^ 63
 
 /-- **The tables' loop head** (block 61) at table `t`, the tables below it written: RAX `t`, RDI 1, R8 15, R9 40
 (the skipped columns' range), R13 the layout; the table order's bytes at 152 (and 132), `t` at 160, 6 at 144; the
