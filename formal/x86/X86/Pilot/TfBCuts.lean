@@ -38,6 +38,20 @@ def rowsC (m : MachineData) : Nat := 2 ^ (rOf m - gOf m)
 def F1 (m : MachineData) : Nat → BitVec 64 :=
   tic (tw m) (subOf m) (gOf m) (layOf m) (idxOf m) (fun i => word m.dmem (blkAt m i))
 
+/-- The frame words written before 65. -/
+def fwA (m : MachineData) : List (Nat × BitVec 64) :=
+  [(48, BitVec.ofNat 64 (2 ^ rOf m)), (56, idxOf m), (64, BitVec.ofNat 64 (layOf m)),
+    (72, BitVec.ofNat 64 (2 ^ rOf m)), (80, selfOf m), (88, BitVec.ofNat 64 (gOf m)), (104, vtOf m), (120, cloOf m)]
+
+/-- The frame words of the recursive calls' loop. -/
+def fw135 (m : MachineData) : List (Nat × BitVec 64) :=
+  [(48, BitVec.ofNat 64 (rowsC m)), (56, BitVec.ofNat 64 (32 * rowsC m)), (64, idxOf m <<< gOf m),
+    (72, BitVec.ofNat 64 (subOf m)), (88, BitVec.ofNat 64 (8 * subOf m)), (96, BitVec.ofNat 64 (cnt m)),
+    (104, vtOf m), (120, cloOf m)]
+
+/-- The frame words of the slices' loop and `layers`' call: the count and the block too. -/
+def fwB (m : MachineData) : List (Nat × BitVec 64) := fwA m ++ [(96, BitVec.ofNat 64 (cnt m)), (112, blkOf m)]
+
 variable [AllocModel] [XHost]
 
 /-- What every point keeps. -/
@@ -63,9 +77,14 @@ structure VecAt (m : MachineData) (v : BitVec 64) (j : Nat) (d : MachineData) : 
   nz : v ≠ 0
   fresh : Fresh m.dmem d.dmem v (16 * cnt m)
   lvv : live d.dmem v = some (16 * cnt m)
-  lv : ∀ q, q ≠ v → live d.dmem q = live m.dmem q
+  lv : ∀ q, (m.dmem.get? q).isSome → live d.dmem q = live m.dmem q ∨ live d.dmem q = none
   sl : ∀ c < j, word d.dmem (v + BitVec.ofNat 64 (16 * c)) = blkAt m (subOf m * c) ∧
     word d.dmem (v + BitVec.ofNat 64 (16 * c + 8)) = BitVec.ofNat 64 (subOf m)
+
+/-- The stack below the return address, the registry, bytes not data memory at the entry: what the function changes
+before `layers`. -/
+def FrS (m : MachineData) (q : BitVec 64) : Prop :=
+  InRange (W m) (wsz m) q ∨ InRange base size q ∨ m.dmem.get? q = none
 
 /-- What every point with the `Vec` live keeps. -/
 structure MemV (m : MachineData) (v : BitVec 64) (j : Nat) (d : MachineData) : Prop where
@@ -92,10 +111,9 @@ structure At89 (k : Nat) (m : MachineData) (v : BitVec 64) (j : Nat) (st : Machi
   r13 : reg st.data .r13 = BitVec.ofNat 64 (lenOf m - subOf m * j)
   r14 : reg st.data .r14 = blkAt m (subOf m * j)
   r15 : reg st.data .r15 = BitVec.ofNat 64 (nnOf m)
-  fw : WordsAt st.data.dmem (Bm m) [(48, BitVec.ofNat 64 (2 ^ rOf m)), (56, idxOf m),
-    (64, BitVec.ofNat 64 (layOf m)), (72, BitVec.ofNat 64 (2 ^ rOf m)), (80, selfOf m),
-    (88, BitVec.ofNat 64 (gOf m)), (96, BitVec.ofNat 64 (cnt m)), (104, vtOf m), (112, blkOf m), (120, cloOf m)]
+  fw : WordsAt st.data.dmem (Bm m) (fwB m)
   mem : MemV m v j st.data
+  fs : SameOutside m.dmem st.data.dmem (fun q => FrS m q ∨ InRange v (16 * cnt m) q)
 
 /-- After `layers`: the block the top layers' output. -/
 structure At104 (k : Nat) (m : MachineData) (v : BitVec 64) (st : MachineState) : Prop where
@@ -107,9 +125,7 @@ structure At104 (k : Nat) (m : MachineData) (v : BitVec 64) (st : MachineState) 
   r13 : reg st.data .r13 = v
   r14 : reg st.data .r14 = outOf m
   r15 : reg st.data .r15 = BitVec.ofNat 64 (nnOf m)
-  fw : WordsAt st.data.dmem (Bm m) [(48, BitVec.ofNat 64 (2 ^ rOf m)), (56, idxOf m),
-    (64, BitVec.ofNat 64 (layOf m)), (72, BitVec.ofNat 64 (2 ^ rOf m)), (80, selfOf m),
-    (88, BitVec.ofNat 64 (gOf m)), (96, BitVec.ofNat 64 (cnt m)), (104, vtOf m), (112, blkOf m), (120, cloOf m)]
+  fw : WordsAt st.data.dmem (Bm m) (fwB m)
   mem : MemV m v (cnt m) st.data
   blk : ∀ i < lenOf m, word st.data.dmem (blkAt m i) = F1 m i
 
@@ -139,9 +155,7 @@ structure At135 (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop
   r12 : reg st.data .r12 = BitVec.ofNat 64 (nnOf m)
   r13 : reg st.data .r13 = blkAt m (j * subOf m)
   r14 : reg st.data .r14 = outOf m + BitVec.ofNat 64 (32 * (j * rowsC m))
-  fw : WordsAt st.data.dmem (Bm m) [(48, BitVec.ofNat 64 (rowsC m)), (56, BitVec.ofNat 64 (32 * rowsC m)),
-    (64, idxOf m <<< gOf m), (72, BitVec.ofNat 64 (subOf m)), (88, BitVec.ofNat 64 (8 * subOf m)),
-    (96, BitVec.ofNat 64 (cnt m)), (104, vtOf m), (120, cloOf m)]
+  fw : WordsAt st.data.dmem (Bm m) (fw135 m)
   mem : MemT m st.data
   done : Done m j st.data.dmem
 

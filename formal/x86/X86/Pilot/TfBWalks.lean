@@ -4,6 +4,7 @@ public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Code.F.Transform_block
 public import X86.Pilot.NC35FinDiv
+public import X86.Cfg.Tac2Kit
 public meta import X86.Code.F.Transform_block
 public meta import X86.Sym
 public meta import X86.Pilot.NC35FinDiv
@@ -20,7 +21,7 @@ vtable's `call` entry, region 1 at the vtable, its word at 40 the closure's labe
 
 namespace X86.Pilot.TfB
 
-open X86.Sym X86.Code.F.Transform_block X86.Pilot.NC35FinDiv
+open X86.Sym X86.Code.F.Transform_block X86.Pilot.NC35FinDiv X86.Cfg
 
 @[expose] public section
 
@@ -47,6 +48,15 @@ def S89 : SState := init [216, 16] [(.rsp, .ptr 0 40)] [] [] [(.reg .r10, 1, 8)]
 def S150 : SState := init [216] [(.rsp, .ptr 0 8)]
 /-- The operand of the division at 113. -/
 def d8 : RegOrMem .W64 := .mem (AddrExpr.mk (some (RegOrRip.reg .rsp)) none (ConstExpr.int64 8))
+/-- The binary's `ilog2 rows` before the `cmov`. -/
+def lzS : Sym := .bin .xor .W32 (.un .lzcnt .W64 (.bin .udiv .W64 (.reg .rdx) (.reg .r9))) (.lit 63)
+/-- `g`. -/
+def gS : Sym := .ite (.cmp .ult .W32 lzS (.lit 3)) lzS (.lit 3)
+/-- `rows >> g`, the divisor at 113. -/
+def rgS : Sym := .bin .shr .W64 (.load 0 48 8) (.load 0 88 8)
+/-- The recursive calls' count. -/
+def cntS : Sym := .ite (.cmp .ult .W64 (.load 0 96 8) (.bin .udiv .W64 (.load 0 72 8) rgS)) (.load 0 96 8)
+  (.bin .udiv .W64 (.load 0 72 8) rgS)
 
 sym_walk w0 := run code jumps cuts 0 S0
 sym_walk w22 := run code jumps cuts 22 ((divState .W64 .r15 (leafState (run code jumps cuts 0 S0) 1 S0)).getD S0)
@@ -88,6 +98,106 @@ theorem w33_c : (w33.S0.reg .rdi == some (.reg .r12) && w33.S0.reg .rsi == some 
     w33.S0.reg .r8 == some (.reg .rbp) && w33.S0.reg .rsp == some (.ptr 0 176) &&
     popsOk w33.S0 0 [(.rbx, 128), (.r12, 136), (.r13, 144), (.r14, 152), (.r15, 160), (.rbp, 168)] &&
     w33.S0.mem == []) = true := by
+  decide +kernel
+
+/-! ## Path B's facts -/
+
+/-- At 65. -/
+theorem w22_1 : (w22.S1.reg .rax == some (.reg .rdx) && w22.S1.reg .rbx == some (.reg .rcx) &&
+    w22.S1.reg .rdx == some (.lit 0) && w22.S1.reg .rdi == some (.reg .rdi) && w22.S1.reg .rsp == some (.ptr 0 40) &&
+    w22.S1.reg .r12 == some (.bin .shr .W64 (.reg .rdx) gS) && w22.S1.reg .r13 == some (.reg .rdx) &&
+    w22.S1.reg .r14 == some (.reg .rsi) && w22.S1.reg .r15 == some (.reg .r9) &&
+    symsAt w22.S1 0 216 [(48, .bin .udiv .W64 (.reg .rdx) (.reg .r9)), (56, .load 0 192 8), (64, .load 0 184 8),
+      (72, .reg .r8), (80, .reg .rdi), (88, gS), (104, .load 0 208 8), (120, .load 0 200 8), (128, .reg .rbx),
+      (136, .reg .r12), (144, .reg .r13), (152, .reg .r14), (160, .reg .r15), (168, .reg .rbp),
+      (176, .load 0 176 8), (184, .load 0 184 8), (192, .load 0 192 8), (200, .load 0 200 8), (208, .load 0 208 8)] &&
+    writesWithin w22.S1 [(0, 48, 176)] && w22.S1.regions == [216]) = true := by
+  decide +kernel
+
+theorem w66_d : (divState .W64 .r12 SF).isSome = true := by decide +kernel
+
+/-- The call to `__rust_alloc`. -/
+theorem w66_c : (w66.S0.reg .rdi == some (.bin .shl .W64 (.bin .udiv .W64 (.reg .rax) (.reg .r12)) (.lit 4)) &&
+    w66.S0.reg .rsi == some (.lit 8) && w66.S0.reg .rsp == some (.ptr 0 32) &&
+    w66.S0.reg .rbp == some (.bin .umod .W64 (.reg .rax) (.reg .r12)) && keeps w66.S0 [.rbx, .r12, .r13, .r14, .r15] &&
+    symsAt w66.S0 0 216 [(96, .bin .udiv .W64 (.reg .rax) (.reg .r12))] &&
+    writesWithin w66.S0 [(0, 32, 40), (0, 96, 104)] && w66.S0.regions == [216]) = true := by
+  decide +kernel
+
+/-- To the slices' loop. -/
+theorem w72_1 : (keeps w72.S1 [.rax, .rbx, .r12, .r14, .r15] && w72.S1.reg .rcx == some (.load 0 64 8) &&
+    w72.S1.reg .rdx == some (.lit 0) && w72.S1.reg .rdi == some (.load 0 80 8) &&
+    w72.S1.reg .rsp == some (.ptr 0 40) && w72.S1.reg .r8 == some (.load 0 56 8) &&
+    w72.S1.reg .r9 == some (.bin .mul .W64 (.reg .r12) (.lit 8)) &&
+    w72.S1.reg .r10 == some (.bin .add .W64 (.lit 8) (.reg .rax)) &&
+    w72.S1.reg .r13 == some (.bin .sub .W64 (.reg .r13) (.reg .rbp)) &&
+    symsAt w72.S1 0 216 [(112, .reg .r14)] && writesWithin w72.S1 [(0, 112, 120)] &&
+    w72.S1.regions == [216]) = true := by
+  decide +kernel
+
+/-- A slice, and the next. -/
+theorem w89_0 : (keeps w89.S0 [.rax, .rbx, .rcx, .rdi, .r8, .r9, .r12, .r15] &&
+    w89.S0.reg .rdx == some (.bin .add .W64 (.reg .rdx) (.lit 1)) && w89.S0.reg .rsp == some (.ptr 0 40) &&
+    w89.S0.reg .r10 == some (.bin .add .W64 (.lit 16) (.reg .r10)) &&
+    w89.S0.reg .r13 == some (.bin .sub .W64 (.reg .r13) (.reg .r12)) &&
+    w89.S0.reg .r14 == some (.bin .add .W64 (.reg .r9) (.reg .r14)) &&
+    symsAt w89.S0 1 16 [(0, .reg .r14), (8, .reg .r12)] && writesWithin w89.S0 [(1, 0, 16)] &&
+    w89.S0.regions == [216, 16]) = true := by
+  decide +kernel
+
+/-- The last slice, and the call to `layers`. -/
+theorem w89_1 : (keeps w89.S1 [.rbx, .rcx, .rdi, .r8, .r12, .r15] &&
+    w89.S1.reg .rdx == some (.bin .add .W64 (.reg .rdx) (.lit 1)) && w89.S1.reg .rsp == some (.ptr 0 32) &&
+    w89.S1.reg .rsi == some (.reg .rax) && w89.S1.reg .rbp == some (.reg .r12) &&
+    w89.S1.reg .r13 == some (.reg .rax) && w89.S1.reg .r14 == some (.reg .rbx) &&
+    symsAt w89.S1 1 16 [(0, .reg .r14), (8, .reg .r12)] && writesWithin w89.S1 [(0, 32, 40), (1, 0, 16)] &&
+    w89.S1.regions == [216, 16]) = true := by
+  decide +kernel
+
+/-- The call to `free`. -/
+theorem w104_c : (w104.S0.reg .rdi == some (.reg .r13) && w104.S0.reg .rsp == some (.ptr 0 32) &&
+    keeps w104.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] && writesWithin w104.S0 [(0, 32, 40)] &&
+    w104.S0.regions == [216]) = true := by
+  decide +kernel
+
+theorem w106_l1 : leafState (run code jumps cuts 106 SF) 1 SF = w106.S1 := by rw [w106]; rfl
+theorem w106_d : (divStateRM .W64 d8 w106.S1).isSome = true := by decide +kernel
+
+/-- To the division at 113. -/
+theorem w106_1 : (w106.S1.readRM d8 == some rgS && w106.S1.reg .rdx == some (.lit 0) &&
+    w106.S1.reg .rax == some (.load 0 72 8) && w106.S1.reg .rcx == some (.load 0 88 8) &&
+    w106.S1.reg .rsp == some (.ptr 0 40) && keeps w106.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15]) = true := by
+  decide +kernel
+
+/-- To the recursive calls' loop. -/
+theorem w114_1 : (keeps w114.S1 [.rbp, .r14, .r15] && w114.S1.reg .rax == some cntS &&
+    w114.S1.reg .rbx == some (.load 0 80 8) && w114.S1.reg .rsp == some (.ptr 0 40) &&
+    w114.S1.reg .r10 == some (.bin .add .W64 (.load 0 88 8) (.load 0 64 8)) && w114.S1.reg .r11 == some (.lit 0) &&
+    w114.S1.reg .r12 == some (.reg .r15) && w114.S1.reg .r13 == some (.load 0 112 8) &&
+    symsAt w114.S1 0 216 [(48, rgS), (56, .bin .shl .W64 rgS (.lit 5)),
+      (64, .bin .shl .W64 (.load 0 56 8) (.load 0 88 8)), (72, .reg .rbp),
+      (88, .bin .mul .W64 (.reg .rbp) (.lit 8)), (96, cntS)] &&
+    writesWithin w114.S1 [(0, 48, 104)] && w114.S1.regions == [216]) = true := by
+  decide +kernel
+
+/-- The recursive call. -/
+theorem w135_c : (keeps w135.S0 [.rbx, .r12, .r13, .r14] && w135.S0.reg .rdi == some (.reg .rbx) &&
+    w135.S0.reg .rsi == some (.reg .r13) && w135.S0.reg .rdx == some (.load 0 72 8) &&
+    w135.S0.reg .rcx == some (.reg .r14) && w135.S0.reg .r8 == some (.load 0 48 8) &&
+    w135.S0.reg .r9 == some (.reg .r12) && w135.S0.reg .rbp == some (.reg .r10) &&
+    w135.S0.reg .rsp == some (.ptr 0 0) && w135.S0.reg .r15 == some (.bin .add .W64 (.reg .r11) (.lit 1)) &&
+    symsAt w135.S0 0 216 [(8, .reg .r10), (16, .bin .or .W64 (.reg .r11) (.load 0 64 8)), (24, .load 0 120 8),
+      (32, .load 0 104 8)] && writesWithin w135.S0 [(0, 0, 40)] && w135.S0.regions == [216]) = true := by
+  decide +kernel
+
+/-- The next chunk, or the return. -/
+theorem w150_c : (keeps w150.S0 [.rbx, .r12] && w150.S0.reg .rsp == some (.ptr 0 40) &&
+    w150.S0.reg .r10 == some (.reg .rbp) && w150.S0.reg .r11 == some (.reg .r15) &&
+    w150.S0.reg .r13 == some (.bin .add .W64 (.load 0 88 8) (.reg .r13)) &&
+    w150.S0.reg .r14 == some (.bin .add .W64 (.load 0 56 8) (.reg .r14)) && w150.S0.mem == [] &&
+    w150.S1.reg .rsp == some (.ptr 0 184) &&
+    popsOk w150.S1 0 [(.rbx, 128), (.r12, 136), (.r13, 144), (.r14, 152), (.r15, 160), (.rbp, 168)] &&
+    w150.S1.mem == []) = true := by
   decide +kernel
 
 end

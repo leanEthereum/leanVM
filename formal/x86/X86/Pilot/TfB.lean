@@ -8,8 +8,8 @@ public import X86.Cfg.Rec
 
 The composition: `Spec.rec_placed` on the depth `rOf` (each recursive call is on a chunk `g ≥ 1` layers shallower),
 the slices' loop and the recursive calls' loop by `Sym.loop`. The entry is proved (`TfBEntry`: path A whole,
-`transform_in_cache` then the tail jump into `done`'s contract; path B to the division at 65). The other steps are
-hypotheses here (`Steps`): the `Vec`'s allocation, a slice, `layers` then `free`, a recursive call.
+`transform_in_cache` then the tail jump into `done`'s contract; path B to the division at 65). The other steps
+(`Steps`: the `Vec`'s allocation, a slice, `layers` then `free`, a recursive call) are proved in `TfBSteps`.
 -/
 
 namespace X86.Pilot.TfB
