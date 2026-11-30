@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SweepPSProgram
-public import X86.Pilot.SweepRP2Program
+public import X86.Pilot.GrindNStore
 public import X86.Pilot.SweepRVProgram
 public import X86.Pilot.ImageFacts2
 
@@ -295,12 +295,6 @@ theorem PreImg.toOld {K : Nat} {m : MachineData} (h : PreImg K m) : Pre K m wher
   fit := h.fit
 
 end
-
-/-- **`proverGrindN`, its tables from the image**: under `PreImg`. -/
-theorem proverGrindNImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K : Nat}
-    (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre K) (GrindN.GFPost K)) :
-    Spec (Host.addrOf X86.Code.F.Grind.offset) (GrindN.PreImg K) (GrindN.Post K) :=
-  (_root_.X86.Pilot.proverGrindN h hlibc hgf).pre fun _ hm => hm.toOld
 
 end
 

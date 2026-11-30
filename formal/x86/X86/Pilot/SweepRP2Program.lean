@@ -15,7 +15,9 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `fiat_shamir_prover::transcript::ProverState::grind` for `0 < bits < 64`: its contract at its address in the
-program, `grow_one`'s discharged, libc's allocator succeeding, `grind_from`'s contract assumed. -/
+program, `grow_one`'s discharged, libc's allocator succeeding, `grind_from`'s contract assumed. The assumption is
+false (`GFPre` has no passing nonce below `2 ^ 64 - 1`): use `proverGrindN'`; this stays only until leaf balance and
+`stack_open`'s head move to it. -/
 theorem proverGrindN [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K : Nat}
     (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre K) (GrindN.GFPost K)) :
     Spec (Host.addrOf X86.Code.F.Grind.offset) (GrindN.Pre K) (GrindN.Post K) :=
