@@ -132,7 +132,7 @@ of the program on the input, not necessarily the one the proof commits to. -/
 def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
 ```
 
-The docstring names the model, what the adversary may do (`Q` queries, its coins free) and the bound, by its Lean name. Its last sentence rules out a stronger reading: the extractor need not output the execution that the proof commits to. It cites no Rust.
+The docstring names the model, what the adversary may do (`Q` queries, its coins free) and the bound, by its Lean name. Its last sentence excludes a stronger reading: the extractor need not output the execution that the proof commits to. It cites no Rust.
 
 ## Commit messages and pull requests
 
