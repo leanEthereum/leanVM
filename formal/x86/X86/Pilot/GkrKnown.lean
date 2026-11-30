@@ -109,7 +109,8 @@ structure Pre (m : MachineData) : Prop where
   aNw : NoWrap (m.regs.get64 .rdi) (16 * lenOf m)
   kMap : Mapped m.dmem (rspOf m) 8
   kNw : NoWrap (rspOf m) 8
-  aK : Apart (m.regs.get64 .rdi) (16 * lenOf m) (rspOf m) 8
+  /-- Only a nonempty slice is read. -/
+  aK : lenOf m ≠ 0 → Apart (m.regs.get64 .rdi) (16 * lenOf m) (rspOf m) 8
 
 /-- The postcondition: AL whether the rows are known; memory and the callee-saved registers kept. -/
 def Post (m m' : MachineData) : Prop :=
@@ -162,7 +163,7 @@ omit [XHost] in
 theorem wf_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) : (EK m d i).WF := by
   have a0 := hpre.aNw
   have k0 := hpre.kNw
-  have aK := hpre.aK
+  have aK := hpre.aK (by omega)
   unfold NoWrap at a0 k0
   unfold Apart at aK
   have hap : Apart (m.regs.get64 .rdi + BitVec.ofNat 64 (16 * i)) 16 (rspOf m) 8 := by range_omega

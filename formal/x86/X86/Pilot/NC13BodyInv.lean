@@ -100,13 +100,12 @@ structure GW (m : MachineData) (task t j : Nat) (d : DataMem) : Prop where
   w176 : fwd m d 176 = slot m t
 
 /-- What the callees need besides `PreX`: `eq`'s 56 bytes data memory, apart from the high value `SplitEq::lanes`
-reads; an empty `ones` off the stack (`known`'s range apart from its return address). -/
+reads. -/
 structure EqPre (m : MachineData) : Prop where
   eMap : eqS m ≠ 0 → Mapped m.dmem (eqS m) 56
   eNw : eqS m ≠ 0 → NoWrap (eqS m) 56
   hS : eqS m ≠ 0 → ∀ b task t j, Grp m b task t j → ∀ k ∈ [gK m task j, gK m task j * 2, gK m task j * 2 + 1],
     eqBlk m k < (eqW m 40).toNat → Apart (eqW m 32 + BitVec.ofNat 64 (16 * eqBlk m k)) 16 (eqS m) 56
-  oZ : ∀ t < 3, onesN m t = 0 → Apart (onesP m t) 0 (Z m) 8200
 
 section
 variable [XHost]

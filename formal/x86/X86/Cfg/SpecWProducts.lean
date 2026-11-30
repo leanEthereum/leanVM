@@ -162,7 +162,7 @@ theorem oheadW {kk : Nat} (hp : Placed code kk) (hkn : SpecW (Labels.label knL) 
       · rw [hdi1, hln1]; exact hpre.oNw'
       · rw [hsp1]; exact (mapT hpre hk1m (by decide)).1
       · rw [hsp1]; exact (mapT hpre hk1m (by decide)).2
-      · rw [hdi1, hln1, hsp1]; unfold Apart; rw [eK]; omega
+      · intro _; rw [hdi1, hln1, hsp1]; unfold Apart; rw [eK]; omega
     refine call_leafW hpc1 hkn hpreK (fun _ h => False.elim h) fun st2 hpc2 hsp2 hQ => .done _ (.inr ?_)
     obtain ⟨hal, hd2, hsv2⟩ := hQ
     rw [hdi1, hln1, hdx1, hcx1,

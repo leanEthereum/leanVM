@@ -21,7 +21,7 @@ variable [XHost]
 
 /-- The leaf facts of `wH i`, a call to `known`. -/
 theorem s262_leafW {k : Nat} (hkn : SpecW (Labels.label knownL) GkrKnown.Pre GkrKnown.Wt GkrKnown.Post)
-    {m : MachineData} (hO : OnesZ m) (hpre : PreX m) {b task t j i : Nat} {st : MachineState}
+    {m : MachineData} (hpre : PreX m) {b task t j i : Nat} {st : MachineState}
     (h : At262 k m b task t j i st)
     {S : SState} {st1 : MachineState}
     (hm1 : Match (Env.ofMachine st.data [(G m, 2368), (treesP m + BitVec.ofNat 64 (48 * t), 48)] (fun _ => 0)
@@ -76,7 +76,7 @@ theorem s262_leafW {k : Nat} (hkn : SpecW (Labels.label knownL) GkrKnown.Pre Gkr
     refine ⟨?_, ?_, by rw [hsp1]; exact h8m, by rw [hsp1]; exact h8n, ?_⟩
     · rw [hdi, hsi]; exact (hpre.oMap t ht).of_kept hk1
     · rw [hdi, hsi]; exact hpre.oNw t ht
-    · rw [hdi, hsi, hsp1]; exact onesAp hO hpre ht hz hz2
+    · rw [hdi, hsi, hsp1]; exact fun hn => onesAp hn hpre ht hz hz2
   refine CallFrame.stepW hcf1 hpc1 hkn hPre
     (fun _ h => h.elim) (X := fun _ => False) (fun d' hq => ⟨fun p _ => by rw [hq.2.1], hq.2.2⟩)
     (fun _ _ _ _ h => h) fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
@@ -115,8 +115,7 @@ theorem s262_leafW {k : Nat} (hkn : SpecW (Labels.label knownL) GkrKnown.Pre Gkr
 theorem s262W {k : Nat} (hp : Placed code k)
     (hkn : SpecW (Labels.label knownL) GkrKnown.Pre GkrKnown.Wt GkrKnown.Post) :
     S262W k := by
-  intro m hpre heqp b task t j i st h
-  have hO : OnesZ m := heqp.oZ
+  intro m hpre _ b task t j i st h
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hni := h.ni
@@ -144,19 +143,19 @@ theorem s262W {k : Nat} (hp : Placed code k)
     refine walk_thenW hp wH0 hwf (by walk_ret)
       (allWithin_box wH0 wH0_cw (r := 0) (lo := 0) (hi := 2368) rfl (by decide) (covG hpre.toPre)) h.pc
         (hm 0 h.rax h.r12) ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-    exact s262_leafW hkn hO hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
+    exact s262_leafW hkn hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
   · ok_split wH1_ok with kp ax bx cx dx si di sp r12 ret ww rg
     refine walk_thenW hp wH1 hwf (by walk_ret)
       (allWithin_box wH1 wH1_cw (r := 0) (lo := 0) (hi := 2368) rfl (by decide) (covG hpre.toPre)) h.pc
         (hm 1 h.rax h.r12) ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-    exact s262_leafW hkn hO hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
+    exact s262_leafW hkn hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
 
 
 /-! ## A group's head -/
 
 /-- `wG`'s second leaf: through `known`. -/
 theorem s133_callW (hkn : SpecW (Labels.label knownL) GkrKnown.Pre GkrKnown.Wt GkrKnown.Post) {k : Nat}
-    {m : MachineData} (hO : OnesZ m) (hpre : PreX m) {b task t j : Nat} {st : MachineState}
+    {m : MachineData} (hpre : PreX m) {b task t j : Nat} {st : MachineState}
     (h : At133 k m b task t j st)
     {st1 : MachineState} (hm1 : Match (EG k m t task j st) wG.S1 st1.data)
     (hnle : decide (rowsN m t ≤ span m * gK m task j * 4) = false)
@@ -196,7 +195,7 @@ theorem s133_callW (hkn : SpecW (Labels.label knownL) GkrKnown.Pre GkrKnown.Wt G
     refine ⟨?_, ?_, by rw [hsp1]; exact h8m, by rw [hsp1]; exact h8n, ?_⟩
     · rw [hdi, hsi]; exact (hpre.oMap t ht).of_kept hk1
     · rw [hdi, hsi]; exact hpre.oNw t ht
-    · rw [hdi, hsi, hsp1]; exact onesAp hO hpre ht hz hz2
+    · rw [hdi, hsi, hsp1]; exact fun hn => onesAp hn hpre ht hz hz2
   refine CallFrame.stepW hcf1 hpc1 hkn hPre (fun _ h => h.elim) (X := fun _ => False)
     (fun d' hq => ⟨fun p _ => by rw [hq.2.1], hq.2.2⟩) (fun _ _ _ _ h => h)
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
@@ -250,8 +249,7 @@ theorem s133_callW (hkn : SpecW (Labels.label knownL) GkrKnown.Pre GkrKnown.Wt G
 theorem s133W {k : Nat} (hp : Placed code k)
     (hkn : SpecW (Labels.label knownL) GkrKnown.Pre GkrKnown.Wt GkrKnown.Post) :
     S133W k := by
-  intro m hpre heqp b task t j st h
-  have hO : OnesZ m := heqp.oZ
+  intro m hpre _ b task t j st h
   have hcond := (eg_loads hpre h).2.2.2.2.2
   refine walk_thenW hp wG (eg_wf hpre h) (by walk_ret)
     (NC15Model.cov2 wG wG_cw rfl rfl (covG hpre.toPre)
@@ -259,7 +257,7 @@ theorem s133W {k : Nat} (hp : Placed code k)
         ⟨fun st1 ⟨hm1, hc, hpc1⟩ => ?_,
     fun st1 ⟨hm1, hc, hpc1⟩ => ?_, trivial⟩
   · exact .done _ (.inl (s133_pad hpre h hm1 (by rw [← hcond]; exact hc.1) hpc1))
-  · exact Eventually.monoW (s133_callW hkn hO hpre h hm1 (by rw [← hcond]; exact hc.1) hpc1) fun _ h => .inr h
+  · exact Eventually.monoW (s133_callW hkn hpre h hm1 (by rw [← hcond]; exact hc.1) hpc1) fun _ h => .inr h
 
 end
 

@@ -9,7 +9,7 @@ public meta import X86.Sym
 # `gkr::Layer::pass`'s pool task (`New_call_13`): `known` calls
 
 A half group of the `None` arm through `known` (`s262`, `wH i`). `known`'s precondition puts `ones` apart from the
-return address it is called with; `PreX` says nothing of an empty `ones` (`OnesZ`, from `EqPre`).
+return address it is called with, when it is nonempty (`onesAp`).
 -/
 
 namespace X86.Pilot.NC13BodyG
@@ -38,29 +38,21 @@ theorem keeps_sub {S : SState} {qs qs' : List Reg64} (h : NC13Walks.keeps S qs =
 section
 variable [XHost]
 
-/-- An empty `ones` lies off the stack. -/
-def OnesZ (m : MachineData) : Prop := ∀ t < 3, onesN m t = 0 → Apart (onesP m t) 0 (Z m) 8200
-
-/-- Tree `t`'s `ones` apart from 8 bytes of the stack. -/
-theorem onesAp {m : MachineData} (hO : OnesZ m) (hpre : PreX m) {t : Nat} (ht : t < 3) {a : BitVec 64}
+/-- Tree `t`'s nonempty `ones` apart from 8 bytes of the stack. -/
+theorem onesAp {m : MachineData} {t : Nat} (h0 : onesN m t ≠ 0) (hpre : PreX m) (ht : t < 3) {a : BitVec 64}
     (h1 : (Z m).toNat ≤ a.toNat) (h2 : a.toNat + 8 ≤ (Z m).toNat + 8200) : Apart (onesP m t) (16 * onesN m t) a 8 := by
   have hn := hpre.oNw t ht
   have k0 := hpre.kNw
   unfold NoWrap at hn k0
-  by_cases h0 : onesN m t = 0
-  · have := hO t ht h0
-    unfold Apart at this ⊢
-    rw [h0]
-    omega
-  · refine ap_pts hn (by omega) (fun h => ?_) fun h => ?_
-    · have hz : InRange (Z m) 8200 (onesP m t) := by
-        rw [inRange_iff (by omega)] at h ⊢
-        omega
-      exact ((hpre.zRd _ hz).1 t ht).2 (by rw [inRange_iff hn]; omega)
-    · have hz : InRange (Z m) 8200 a := by
-        rw [inRange_iff (by omega)]
-        omega
-      exact ((hpre.zRd _ hz).1 t ht).2 h
+  refine ap_pts hn (by omega) (fun h => ?_) fun h => ?_
+  · have hz : InRange (Z m) 8200 (onesP m t) := by
+      rw [inRange_iff (by omega)] at h ⊢
+      omega
+    exact ((hpre.zRd _ hz).1 t ht).2 (by rw [inRange_iff hn]; omega)
+  · have hz : InRange (Z m) 8200 a := by
+      rw [inRange_iff (by omega)]
+      omega
+    exact ((hpre.zRd _ hz).1 t ht).2 h
 
 /-- Tree `t`'s word `o`, kept. -/
 theorem treeW {m : MachineData} (hpre : Pre m) {b task : Nat} {d : DataMem} (hf : SameOutside m.dmem d (FrT m b task))
@@ -85,7 +77,7 @@ theorem treeR {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d
 
 /-- The leaf facts of `wH i`, a call to `known`. -/
 theorem s262_leaf {k : Nat} (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post) 
-    {m : MachineData} (hO : OnesZ m) (hpre : PreX m) {b task t j i : Nat} {st : MachineState}
+    {m : MachineData} (hpre : PreX m) {b task t j i : Nat} {st : MachineState}
     (h : At262 k m b task t j i st)
     {S : SState} {st1 : MachineState}
     (hm1 : Match (Env.ofMachine st.data [(G m, 2368), (treesP m + BitVec.ofNat 64 (48 * t), 48)] (fun _ => 0)
@@ -140,7 +132,7 @@ theorem s262_leaf {k : Nat} (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKn
     refine ⟨?_, ?_, by rw [hsp1]; exact h8m, by rw [hsp1]; exact h8n, ?_⟩
     · rw [hdi, hsi]; exact (hpre.oMap t ht).of_kept hk1
     · rw [hdi, hsi]; exact hpre.oNw t ht
-    · rw [hdi, hsi, hsp1]; exact onesAp hO hpre ht hz hz2
+    · rw [hdi, hsi, hsp1]; exact fun hn => onesAp hn hpre ht hz hz2
   refine CallFrame.step hcf1 hpc1 hkn hPre (X := fun _ => False) (fun d' hq => ⟨fun p _ => by rw [hq.2.1], hq.2.2⟩)
     (fun _ _ _ _ h => h) fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
   obtain ⟨hal, hd2, -⟩ := hq
@@ -177,8 +169,7 @@ theorem s262_leaf {k : Nat} (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKn
 /-- **A half group through `known`.** -/
 theorem s262 {k : Nat} (hp : Placed code k) (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post) :
     S262 k := by
-  intro m hpre heqp b task t j i st h
-  have hO : OnesZ m := heqp.oZ
+  intro m hpre _ b task t j i st h
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hni := h.ni
@@ -204,10 +195,10 @@ theorem s262 {k : Nat} (hp : Placed code k) (hkn : Spec (Labels.label knownL) Gk
   obtain rfl | rfl : i = 0 ∨ i = 1 := by have := h.i2; omega
   · ok_split wH0_ok with kp ax bx cx dx si di sp r12 ret ww rg
     refine walk_then hp wH0 hwf (by walk_ret) h.pc (hm 0 h.rax h.r12) ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-    exact s262_leaf hkn hO hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
+    exact s262_leaf hkn hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
   · ok_split wH1_ok with kp ax bx cx dx si di sp r12 ret ww rg
     refine walk_then hp wH1 hwf (by walk_ret) h.pc (hm 1 h.rax h.r12) ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-    exact s262_leaf hkn hO hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
+    exact s262_leaf hkn hpre h hm1 hwf hpc1 (keeps_sub kp (by simp)) bx cx dx si di sp r12 ww
 
 
 /-! ## A group's head -/
@@ -460,7 +451,7 @@ theorem s133_pad {k : Nat} {m : MachineData} (hpre : PreX m) {b task t j : Nat} 
 
 /-- `wG`'s second leaf: through `known`. -/
 theorem s133_call (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post) {k : Nat}
-    {m : MachineData} (hO : OnesZ m) (hpre : PreX m) {b task t j : Nat} {st : MachineState}
+    {m : MachineData} (hpre : PreX m) {b task t j : Nat} {st : MachineState}
     (h : At133 k m b task t j st)
     {st1 : MachineState} (hm1 : Match (EG k m t task j st) wG.S1 st1.data)
     (hnle : decide (rowsN m t ≤ span m * gK m task j * 4) = false)
@@ -500,7 +491,7 @@ theorem s133_call (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post) 
     refine ⟨?_, ?_, by rw [hsp1]; exact h8m, by rw [hsp1]; exact h8n, ?_⟩
     · rw [hdi, hsi]; exact (hpre.oMap t ht).of_kept hk1
     · rw [hdi, hsi]; exact hpre.oNw t ht
-    · rw [hdi, hsi, hsp1]; exact onesAp hO hpre ht hz hz2
+    · rw [hdi, hsi, hsp1]; exact fun hn => onesAp hn hpre ht hz hz2
   refine CallFrame.step hcf1 hpc1 hkn hPre (X := fun _ => False)
     (fun d' hq => ⟨fun p _ => by rw [hq.2.1], hq.2.2⟩) (fun _ _ _ _ h => h)
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
@@ -553,13 +544,12 @@ theorem s133_call (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post) 
 /-- **A group's head**: padded past the rows, or through `known`. -/
 theorem s133 {k : Nat} (hp : Placed code k) (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post) :
     S133 k := by
-  intro m hpre heqp b task t j st h
-  have hO : OnesZ m := heqp.oZ
+  intro m hpre _ b task t j st h
   have hcond := (eg_loads hpre h).2.2.2.2.2
   refine walk_then hp wG (eg_wf hpre h) (by walk_ret) h.pc (eg_match hpre h) ⟨fun st1 ⟨hm1, hc, hpc1⟩ => ?_,
     fun st1 ⟨hm1, hc, hpc1⟩ => ?_, trivial⟩
   · exact .done _ (.inl (s133_pad hpre h hm1 (by rw [← hcond]; exact hc.1) hpc1))
-  · exact Eventually.mono (s133_call hkn hO hpre h hm1 (by rw [← hcond]; exact hc.1) hpc1) fun _ h => .inr h
+  · exact Eventually.mono (s133_call hkn hpre h hm1 (by rw [← hcond]; exact hc.1) hpc1) fun _ h => .inr h
 
 end
 
