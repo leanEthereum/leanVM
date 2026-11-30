@@ -120,9 +120,10 @@ structure ML (k : Nat) (m : MachineData) (s : StW S.G) (a1 a2 a3 : Nat) (mw : Me
   wa : mw.written a2 = false
   wb : mw.written a3 = false
 
-/-- **The link** (927 to 999): `Mem::link(a2, a3)`, inlined. -/
+/-- **The link** (927 to 999): `Mem::link(a2, a3)`, inlined, where it runs as the binary does (`linkS`). -/
 def DerefLinkOk (k : Nat) : Prop :=
-  ∀ m s st a1 a2 a3 mw g, ML GR k m s a1 a2 a3 mw g st → Eventually stepX (DQ GR k m s a1 a2 a3 (mw.link a2 a3) g) st
+  ∀ m s st a1 a2 a3 mw g, ML GR k m s a1 a2 a3 mw g st → mw.link1Ok a2 → (mw.link1 a2 a3).link1Ok a3 →
+    Eventually stepX (DQ GR k m s a1 a2 a3 (mw.link a2 a3) g) st
 
 variable {GR}
 

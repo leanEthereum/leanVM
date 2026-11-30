@@ -125,9 +125,17 @@ theorem derefCellOk {k : Nat} (hp : Placed code k) (hcell : Spec (Labels.label c
       simp only [Prod.mk.injEq] at he
       obtain ⟨rfl, rfl⟩ := he
       exact (c6 GR hp hput h6 hpt).bind fun _ hQ => mq GR hp hQ
-    · simp only [hb, Bool.false_eq_true, ↓reduceIte, Except.ok.injEq, Prod.mk.injEq] at hd
-      obtain ⟨rfl, rfl⟩ := hd
-      exact hlink _ _ _ _ _ _ _ _ hL
+    · simp only [hb, Bool.false_eq_true, ↓reduceIte] at hd
+      obtain ⟨mq', hpt, he⟩ := map_ok hd
+      simp only [Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      unfold MemW.linkS at hpt
+      split at hpt
+      · rename_i hok
+        simp only [Except.ok.injEq] at hpt
+        subst hpt
+        exact hlink _ _ _ _ _ _ _ _ hL hok.1 hok.2
+      · exact absurd hpt (by simp)
 
 end
 

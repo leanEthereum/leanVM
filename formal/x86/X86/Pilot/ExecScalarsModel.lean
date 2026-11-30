@@ -14,7 +14,7 @@ operations are the Rust's (`read`, `put` with its propagation over the chains, `
 `put`'s propagation pops at most one cell per edge and walks each chain once, so `ned + 1` turns of each loop bound
 it (`spread`, `walkChain`). The binary traps on a chain or edge index past its vector and loops on a cyclic chain; the
 steps run `putS`, which stops there with `FaultW.panic` (`putO`: the propagation with those stops, as `none`), so a run
-that succeeds never reaches them.
+that succeeds never reaches them; likewise `linkS` where `link`'s indices leave their vectors or its `u32`s would wrap.
 
 What other contracts model enters as a semantics `Sem`: the `GPow` (its decoded state `G`, `GPow::new`, `pow`,
 `grow_to`, `note`, `log_below`), `field::g_pow`, the inline `K` product, `crate::mul`, `F128::inv`, `apply_hint` (one
@@ -203,6 +203,19 @@ def link1 (m : MemW) (x y : Nat) : MemW :=
 /-- `Mem::link`. -/
 def link (m : MemW) (a b : Nat) : MemW := (m.link1 a b).link1 b a
 
+/-- Where `link1` runs as the binary does: the lengths `u32`s with room for one more, the links' length within
+`get_or_insert`'s bound, the chain index at most the chains' length and its last edge below the edges'. -/
+def link1Ok (m : MemW) (x : Nat) : Prop :=
+  m.nch + 1 < 2 ^ 32 ∧ m.ned + 1 < 2 ^ 32 ∧ m.links.2.2 < 2 ^ 37 ∧
+    let i := (mgoi m.links (BitVec.ofNat 64 x) m.nch).1
+    i ≤ m.nch ∧ (i < m.nch → (m.chains i).2 = noEdge ∨ (m.chains i).2 < m.ned)
+
+instance (m : MemW) (x : Nat) : Decidable (m.link1Ok x) := by unfold link1Ok; infer_instance
+
+/-- **`Mem::link` as the steps run it**: `link`, or `panic` where the binary traps or its `u32`s would wrap. -/
+def linkS (m : MemW) (a b : Nat) : Except FaultW MemW :=
+  if m.link1Ok a ∧ (m.link1 a b).link1Ok b then .ok (m.link a b) else .error .panic
+
 /-- `Mem::bump_access_counts`: each cell's count before its bump, in order. The counts are `u32`s and wrap as the
 binary's do (an honest run stays far below `2^32`). -/
 def bump : List Nat → MemW → List Nat × MemW
@@ -307,7 +320,7 @@ def derefMode (pc fp a2 a3 mode : Nat) (m : MemW) (g : S.G) : Except FaultW (Mem
   else
     if m.written a2 then (·, g) <$> m.putS a3 (m.get a2)
     else if m.written a3 then (·, g) <$> m.putS a2 (m.get a3)
-    else .ok (m.link a2 a3, g)
+    else (·, g) <$> m.linkS a2 a3
 
 /-- The result of an opcode's arm: its table, its row's access counts, the memory and `GPow` after, the next
 `(pc, fp)`. -/

@@ -14,6 +14,7 @@ public import X86.Pilot.ExecScalarsDerefStep1
 public import X86.Pilot.ExecScalarsDerefAOk
 public import X86.Pilot.ExecScalarsDerefMOk
 public import X86.Pilot.ExecScalarsDerefC3
+public import X86.Pilot.ExecScalarsLinkOk
 public import X86.Code.F.Field_g_pow
 public import X86.Code.F.Cell
 public import X86.Code.F.Inv_2
@@ -83,12 +84,13 @@ theorem jumpOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc :
 
 /-- **`DEREF`'s arm** in the program, given `GPow::log_below`'s and `GPow::note`'s contracts in the model's terms,
 the model's laws (a log below its bound, `g_pow`, `K`'s product), the `GPow` representation's laws (`NoteLaw`,
-`PowLaw`) and the inlined `Mem::link` of the `Cell` mode. -/
+`PowLaw`) and, for the `Cell` mode's inlined `Mem::link`, `Mem::at`'s, `get_or_insert`'s and `grow_one`'s contracts in
+the model's terms. -/
 theorem derefOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hlog : ExecScalarsJumpDefs.LogSpec GR) (hlaw : ExecScalarsJumpDefs.LogLaw S)
     (hgl : ExecScalarsDerefA.GPowLaw S) (hml : ExecScalarsDerefA.MulKLaw S) (hnote : ExecScalarsDerefM.NoteSpec GR)
     (hnl : ExecScalarsDerefM.NoteLaw GR) (hpl : ExecScalarsDerefM.PowLaw GR)
-    (hlink : ExecScalarsDerefM.DerefLinkOk GR X86.Code.F.Execute_execute_scalars.offset) :
+    (hat : ExecScalarsLink.AtSpec) (hgoi : ExecScalarsLink.GoiSpec) (hgrow : ExecScalarsLink.GrowPSpec) :
     DerefOk GR X86.Code.F.Execute_execute_scalars.offset :=
   have hp := X86.Code.F.Execute_execute_scalars.placed h
   ExecScalarsDerefPost.derefOk GR hp (bumpAccessCounts h hlibc)
@@ -98,7 +100,7 @@ theorem derefOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc 
         hml))
     (ExecScalarsDerefM.derefModeOk GR hp (putSpec h hlibc) hnote hnl hpl
       (ExecScalarsDerefM.derefCellOk GR hp (Spec.at_entry (X86.Code.F.Cell.placed h) X86.Code.F.Cell.entry_at
-        (memCell h)) (putSpec h hlibc) hlink))
+        (memCell h)) (putSpec h hlibc) (ExecScalarsLink.derefLinkOk GR hp hat hgoi hgrow)))
 
 end
 
