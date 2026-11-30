@@ -137,8 +137,23 @@ structure At102 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st 
   cols : ColsP (DoneB 6) V m st.data.dmem B
   bd : Body D V m B st.data
 
-/-- **The shared columns written** (block 127): the memory and bytecode columns too; the outputs freed; R12 1, R15
-the windows. -/
+/-- The buffers but the outputs. -/
+def Bufs.listF (B : Bufs) (m : MachineData) : List (BitVec 64 × Nat) :=
+  [(B.G, 8 * gpn m), (B.Q, 8 * qn m), (B.Wp, 16 * ncol m), (B.P, 8 * B.Pc), (B.I, 200 * nrows m)]
+
+/-- **`Body` with the outputs freed**: their buffer left out. -/
+structure BodyF (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineData) : Prop where
+  cf : CallFrame m (F m) (ws m) d
+  own : ∀ b ∈ B.listF m, Own m d.dmem b.1 b.2
+  dj : Disj (B.listF m)
+  gV : GpAt m d.dmem B.G
+  wins : WinsAt m d.dmem B
+  inp : InAt V m d.dmem B.I
+  kp : Keep D m d.dmem
+  pc : lanes * steps m ≤ B.Pc ∧ B.Pc * 8 < 2 ^ 63
+
+/-- **The shared columns written** (block 127): the memory and bytecode columns too; the outputs freed; R12
+1, R15 the windows. -/
 structure At127 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + b127Offset)
   rsp : rspOf st.data = F m
@@ -146,8 +161,7 @@ structure At127 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st 
   r15 : reg st.data .r15 = B.Wp
   fw : WordsAt st.data.dmem (F m) (fws m B)
   cols : ColsP (fun c => c < 4 ∨ DoneB 6 c) V m st.data.dmem B
-  bd : Body D V m { B with O := 8#64 } st.data
-  oFree : nrows m ≠ 0 → live st.data.dmem B.O = live m.dmem B.O
+  bd : BodyF D V m B st.data
 
 /-! ## The parts -/
 

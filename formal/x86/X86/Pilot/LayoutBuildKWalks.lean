@@ -54,6 +54,10 @@ theorem wK0_ok : (csOk wK0.S0 && keeps wK0.S0 [.rcx, .r8, .r9, .r10, .r11] &&
     writesWithin wK0.S2 [(0, 56, 64), (0, 88, 96)] && wK0.S2.regions == [760]) = true := by
   decide +kernel
 
+/-- The fill's dispatch leaf keeps R12 (the tasks) and R13 (the layout). -/
+theorem wK0_keeps : keeps wK0.S0 [.r12, .r13] = true := by
+  decide +kernel
+
 theorem wK1_ok : (keeps wK1.S1 [.rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r13, .r15] &&
     wK1.S1.reg .rbp == some (.load 1 0 8) && wK1.S1.reg .rsp == some (.ptr 0 8) &&
     wK1.S1.reg .r12 == some (.load 0 24 8) && wK1.S1.reg .r14 == some (.reg .r12) && wK1.S1.mem == [] &&
