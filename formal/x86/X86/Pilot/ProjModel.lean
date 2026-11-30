@@ -74,24 +74,32 @@ variable [AllocModel]
 
 /-! ## The dispatch family -/
 
-/-- Part `b` at the parts `p` in `d` after a task entered at `m1`: `Vec { cap, ptr, len: row }`, its buffer fresh and
-live for a nonzero capacity, word `i` task `b`'s value. -/
-structure PSlot (X : PIx) (m m1 : MachineData) (d : DataMem) (p : BitVec 64) (b : Nat) : Prop where
+/-- Part `b`'s capacity and pointer in `d`, the parts at `p`. -/
+def pcap (d : DataMem) (p : BitVec 64) (b : Nat) : BitVec 64 := word d (p + BitVec.ofNat 64 (24 * b))
+def pptr (d : DataMem) (p : BitVec 64) (b : Nat) : BitVec 64 := word d (p + BitVec.ofNat 64 (24 * b + 8))
+
+/-- Part `b` at the parts `p` in `d`, its buffer not data memory in `d0`: `Vec { cap, ptr, len: row }`, its buffer fresh
+and live for a nonzero capacity, word `i` task `b`'s value. -/
+structure PSlot (X : PIx) (m : MachineData) (d0 d : DataMem) (p : BitVec 64) (b : Nat) : Prop where
   len : word d (p + BitVec.ofNat 64 (24 * b + 16)) = rowW m
-  cap : row m ≤ (word d (p + BitVec.ofNat 64 (24 * b))).toNat
-  c63 : (word d (p + BitVec.ofNat 64 (24 * b))).toNat * 16 < 2 ^ 63
-  blk : word d (p + BitVec.ofNat 64 (24 * b)) ≠ 0 → word d (p + BitVec.ofNat 64 (24 * b + 8)) ≠ 0 ∧
-    Fresh m1.dmem d (word d (p + BitVec.ofNat 64 (24 * b + 8))) (16 * (word d (p + BitVec.ofNat 64 (24 * b))).toNat) ∧
-    live d (word d (p + BitVec.ofNat 64 (24 * b + 8))) = some (16 * (word d (p + BitVec.ofNat 64 (24 * b))).toNat)
-  val : ∀ i < 2 * row m, word d (word d (p + BitVec.ofNat 64 (24 * b + 8)) + BitVec.ofNat 64 (8 * i)) = X.val m b i
+  cap : row m ≤ (pcap d p b).toNat
+  c63 : (pcap d p b).toNat * 16 < 2 ^ 63
+  blk : pcap d p b ≠ 0 → pptr d p b ≠ 0 ∧ Fresh d0 d (pptr d p b) (16 * (pcap d p b).toNat) ∧
+    live d (pptr d p b) = some (16 * (pcap d p b).toNat)
+  val : ∀ i < 2 * row m, word d (pptr d p b + BitVec.ofNat 64 (8 * i)) = X.val m b i
+
+/-- Parts `b1 < b2` in `s..e` with buffers: apart. -/
+def PAp (d : DataMem) (p : BitVec 64) (s e : Nat) : Prop :=
+  ∀ b1 b2, s ≤ b1 → b1 < b2 → b2 < e → pcap d p b1 ≠ 0 → pcap d p b2 ≠ 0 →
+    Apart (pptr d p b1) (16 * (pcap d p b1).toNat) (pptr d p b2) (16 * (pcap d p b2).toNat)
 
 /-- **The task family** for the entry `m` and the parts at `p`: the frame's counts and the closure, the task's inputs;
-range `s..e`'s parts; each part's vector. -/
+range `s..e`'s parts; each part's vector, distinct parts' buffers apart. -/
 def fam (X : PIx) (m : MachineData) (p : BitVec 64) : Family where
   S := X.S
   ro := fun _ a => InRange (B m + BitVec.ofNat 64 24) 88 a ∨ X.ro m a
   out := fun _ s e a => InRange (p + BitVec.ofNat 64 (24 * s)) (24 * (e - s)) a
-  post := fun _ s e m1 m1' => ∀ b, s ≤ b → b < e → PSlot X m m1 m1'.dmem p b
+  post := fun _ s e m1 m1' => (∀ b, s ≤ b → b < e → PSlot X m m1.dmem m1'.dmem p b) ∧ PAp m1'.dmem p s e
 
 /-! ## The contract -/
 
@@ -129,8 +137,8 @@ structure DAt (D : Nat) (X : PIx) (m : MachineData) (p : BitVec 64) (md : Machin
 
 /-- **The precondition**: the stack (`Z` bytes and the return address) data memory, not wrapping, apart from the
 registry, aligned as at a call; the result's 24 bytes and `Terms`' first 73 data memory, not wrapping, apart from the
-stack and the registry; the counts' bounds (the binary's traps: `n s` and `n_sequences row` without overflow, the
-parts' and the rows' capacities); the task's inputs data memory, outside the stack and the result; the task's
+stack and the registry; the counts' bounds (the binary's traps: `n s` and `n_sequences row` without overflow, the parts'
+and the rows' capacities); the task's inputs data memory, outside the stack, the result and the registry; the task's
 requirement; the task's label below `2 ^ 32`; DF clear. -/
 structure Pre (D : Nat) (X : PIx) (m : MachineData) : Prop where
   sp : Z D X ≤ (rspOf m).toNat
@@ -148,7 +156,8 @@ structure Pre (D : Nat) (X : PIx) (m : MachineData) : Prop where
   nsq : nSeq m < 2 ^ 64
   totC : tot m ≤ 384307168202282325
   rowC : 16 * (nSeq m * row m) ≤ 9223372036854775800
-  ro : ∀ a, X.ro m a → (m.dmem.get? a).isSome ∧ ¬InRange (K D X m) (Z D X + 8) a ∧ ¬InRange (resP m) 24 a
+  ro : ∀ a, X.ro m a → (m.dmem.get? a).isSome ∧ ¬InRange (K D X m) (Z D X + 8) a ∧ ¬InRange (resP m) 24 a ∧
+    ¬InRange base size a
   req : X.req m
   df : m.df = false
   z32 : (Labels.label X86.Code.F.New_call_35.sym).toBitVec.toNat < 2 ^ 32

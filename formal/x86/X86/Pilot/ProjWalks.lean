@@ -338,6 +338,43 @@ theorem s44_ok : (keeps w44.S0 [.rbx, .rbp, .r8, .r13] && w44.S0.reg .r14 == som
     writesWithin w44.S1 [(0, 0, 8), (0, 24, 32)] && w44.S1.regions == [168]) = true := by
   decide +kernel
 
+/-! ## The stores from the join on -/
+
+theorem s63_ok : symsAt w63.S0 0 168 [(8, .reg .r14)] = true := by
+  decide +kernel
+
+/-- The closure's words. -/
+def clS : List (Nat × Sym) := [(56, .ptr 0 24), (64, .ptr 0 48), (72, .ptr 0 40), (80, .reg .rbx), (88, .reg .r8),
+  (96, .ptr 0 32), (104, .reg .r15)]
+
+theorem s72_ok : symsAt w72.S0 0 168 clS = true := by
+  decide +kernel
+
+/-- The rows' `Vec` moved to the result. -/
+def resS : List (Nat × Sym) := [(0, .load 0 56 8), (8, .load 0 64 8), (16, .load 0 72 8)]
+
+theorem s92_ok : symsAt w92.S0 1 24 resS = true := by
+  decide +kernel
+
+theorem s106_ok : symsAt w106.S3 2 24 resS = true := by
+  decide +kernel
+
+/-- An element's two words added. -/
+def xS : List (Nat × Sym) := [(0, .bin .xor .W64 (.load 2 0 8) (.load 1 0 8)), (8, .bin .xor .W64 (.load 2 8 8)
+  (.load 1 8 8))]
+
+theorem s122_ok : (symsAt w122.S0 2 16 xS && symsAt w122.S1 2 16 xS && symsAt w122.S2 2 16 xS &&
+    symsAt w122.S2 3 24 resS) = true := by
+  decide +kernel
+
+/-! ## The epilogue -/
+
+/-- The epilogue's pops: each callee-saved register from its push. -/
+def popL : List (Reg64 × Nat) := [(.rbx, 112), (.r12, 120), (.r13, 128), (.r14, 136), (.r15, 144), (.rbp, 152)]
+
+theorem pop_ok : (popsOk w160.S0 0 popL && popsOk w165.S0 0 popL) = true := by
+  decide +kernel
+
 end
 
 end X86.Pilot.ProjWalks
