@@ -124,6 +124,7 @@ structure A382 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   mid : Mid G (ws382 m p c q nb) m (b351 m p l) st.data
   dv : DV m p c q (dIdx m p) st.data.dmem
   nbuf : NB m nb (dN m p) ((esOf m p l).take i) (dN m p) [] st.data.dmem
+  apQ : c.toNat ≠ 0 → Apart nb (40 * dN m p) q (c.toNat * 8)
 
 /-- **The dedup's scan** (411) at node `j`: no node before it repeats its predecessor's key. -/
 structure A411 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat) (nb : BitVec 64) (j : Nat)
@@ -145,6 +146,7 @@ structure A411 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   mid : Mid G (ws411 m p c q nb l) m (b351 m p l) st.data
   dv : DV m p c q (dIdx m p) st.data.dmem
   nbuf : NB m nb (dN m p) (esOf m p l) (dN m p) [] st.data.dmem
+  apQ : c.toNat ≠ 0 → Apart nb (40 * dN m p) q (c.toNat * 8)
 
 /-- **The dedup's compaction** (485) reading node `r`: the first `w` nodes the dedup of the first `r`. -/
 structure A485 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat) (nb : BitVec 64) (r : Nat)
@@ -154,6 +156,7 @@ structure A485 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   hl : l < heightOf m p
   hr : r < dN m p
   w0 : 0 < (dedupByKey Prod.fst ((esOf m p l).take r)).length
+  wr : (dedupByKey Prod.fst ((esOf m p l).take r)).length < r
   rsp : rspOf st.data = fa m 16
   rcx : st.data.regs.get64 .rcx = nb + BitVec.ofNat 64 (40 * r)
   rbx : st.data.regs.get64 .rbx = BitVec.ofNat 64 (dedupByKey Prod.fst ((esOf m p l).take r)).length
@@ -163,6 +166,7 @@ structure A485 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   mid : Mid G (ws411 m p c q nb l) m (b351 m p l) st.data
   dv : DV m p c q (dIdx m p) st.data.dmem
   nbuf : NB m nb (dN m p) (dedupByKey Prod.fst ((esOf m p l).take r)) r (esOf m p l) st.data.dmem
+  apQ : c.toNat ≠ 0 → Apart nb (40 * dN m p) q (c.toNat * 8)
 
 /-- The registers the nodes' loop keeps. -/
 structure TRegs (m : MachineData) (p l : Nat) (nb : BitVec 64) (t : Nat) (d : MachineData) : Prop where
@@ -184,6 +188,7 @@ structure A430 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   mid : Mid G (ws411 m p c q nb l) m (b430 m p l t) st.data
   dv : DV m p c q (dIdx m p) st.data.dmem
   nbuf : NB m nb (dN m p) (nodesOf m p l) (dN m p) [] st.data.dmem
+  apQ : c.toNat ≠ 0 → Apart nb (40 * dN m p) q (c.toNat * 8)
 
 /-- **The nodes' binary search** (442) for node `t`'s neighbour: base `b`, size `s`, its sibling in the frame. -/
 structure A442 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat) (nb : BitVec 64) (t b s : Nat)
@@ -205,6 +210,7 @@ structure A442 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   mid : Mid G (ws411 m p c q nb l) m (b430 m p l t) st.data
   dv : DV m p c q (dIdx m p) st.data.dmem
   nbuf : NB m nb (dN m p) (nodesOf m p l) (dN m p) [] st.data.dmem
+  apQ : c.toNat ≠ 0 → Apart nb (40 * dN m p) q (c.toNat * 8)
 
 /-- **The nodes' last probe** (453) for node `t`'s neighbour. -/
 structure A453 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat) (nb : BitVec 64) (t : Nat)
@@ -223,6 +229,7 @@ structure A453 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   mid : Mid G (ws411 m p c q nb l) m (b430 m p l t) st.data
   dv : DV m p c q (dIdx m p) st.data.dmem
   nbuf : NB m nb (dN m p) (nodesOf m p l) (dN m p) [] st.data.dmem
+  apQ : c.toNat ≠ 0 → Apart nb (40 * dN m p) q (c.toNat * 8)
 
 /-- **Past level `l`** (466): `nodes` still owned. -/
 structure A466 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat) (nb : BitVec 64)
@@ -236,6 +243,7 @@ structure A466 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (l : Nat)
   mid : Mid G (ws411 m p c q nb l) m (b351 m p (l + 1)) st.data
   dv : DV m p c q (dIdx m p) st.data.dmem
   buf : Buf m st.data.dmem nb (40 * dN m p)
+  apQ : c.toNat ≠ 0 → Apart nb (40 * dN m p) q (c.toNat * 8)
 
 /-- **The phase's end** (501): the vector holds the phase's bytes. -/
 structure A501 (k : Nat) (m : MachineData) (p : Nat) (c q : BitVec 64) (st : MachineState) : Prop where

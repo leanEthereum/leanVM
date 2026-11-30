@@ -233,6 +233,8 @@ def pops : List (Reg64 × Nat) := [(.rbx, 232), (.r12, 240), (.r13, 248), (.r14,
 
 theorem w513_pops : popsOk w513.S0 0 pops = true := by decide +kernel
 
+theorem w0_ret : (loadSym w0.S0.mem 0 280 8 == .load 0 280 8) = true := by decide +kernel
+
 end
 
 end X86.Pilot.ToBytesWalksA

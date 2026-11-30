@@ -120,17 +120,19 @@ structure Src (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   reg : n ≠ 0 → Apart a n base size
   out : n ≠ 0 → Apart a n (outOf m) 24
 
-/-- Path `i` of phase `p`: its 56 bytes, its leaf's words and its siblings' bytes readable; its position a `u32`,
-its siblings at least the phase's height (the first path's). -/
+/-- Path `i` of phase `p`: its 56 bytes, its leaf's words and its siblings' bytes readable, the siblings apart from the
+path; its position a `u32`, its siblings at least the phase's height (the first path's). -/
 structure PathOk (m : MachineData) (p i : Nat) : Prop where
   src : Src m (pA m p i) 56
   leaf : Src m (word m.dmem (pA m p i + BitVec.ofNat 64 8)) (8 * (pathAt m.dmem (pA m p i)).leaf.length)
   sibs : Src m (word m.dmem (pA m p i + BitVec.ofNat 64 32)) (32 * (pathAt m.dmem (pA m p i)).sibs.length)
   idx : (pathAt m.dmem (pA m p i)).idx < 2 ^ 32
   height : (pathAt m.dmem (pA m p 0)).sibs.length ≤ (pathAt m.dmem (pA m p i)).sibs.length
+  apS : (pathAt m.dmem (pA m p i)).sibs.length ≠ 0 →
+    Apart (word m.dmem (pA m p i + BitVec.ofNat 64 32)) (32 * (pathAt m.dmem (pA m p i)).sibs.length) (pA m p i) 56
 
-/-- Phase `p`: its header readable, between 1 and 256 paths (the Rust asserts), each usable; the height at most 32
-and the leaf width at most 64 (the first path's). -/
+/-- Phase `p`: its header readable, apart from its paths; between 1 and 256 paths (the Rust asserts), each usable; the
+height at most 32 and the leaf width at most 64 (the first path's). -/
 structure PhaseOk (m : MachineData) (p : Nat) : Prop where
   src : Src m (phA m p) 24
   arr : Src m (phP m p) (56 * phN m p)
@@ -139,6 +141,7 @@ structure PhaseOk (m : MachineData) (p : Nat) : Prop where
   paths : ∀ i < phN m p, PathOk m p i
   height : (pathAt m.dmem (pA m p 0)).sibs.length ≤ 32
   width : (pathAt m.dmem (pA m p 0)).leaf.length ≤ 64
+  apA : Apart (phA m p) 24 (phP m p) (56 * phN m p)
 
 /-- The precondition: the window (`Win`), `out`'s 24 bytes data memory, not wrapping, apart from the window and the
 registry; `self`, the point, the stream and the phases readable; the stream's length a `u32`, at most 8 phases, each
