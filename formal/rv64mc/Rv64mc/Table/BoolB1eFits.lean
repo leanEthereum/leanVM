@@ -6,18 +6,21 @@
   are satisfiable and the contracts are not vacuous: `flushes_set` (189, `setB bcR mcR`), `flushes_jump` (191,
   `JT (jJ …)`), `flushes_deref` (190, `DT (dJ cD sD)`), `flushes_arith` (188, `arT (bcA 0)` and `arT (bcA 1)`, its
   two call sites' opcodes), `flushes_keccak` (187, `kTC bcK`, its additive budget for `FlushesKeccakC.SpecC`; its
-  first budget `kT bcK` exceeds `2 ^ 64`, `FlushesKeccakB.preB_false`) and `tables` (175, `tB`, the sum of its
-  callees' budgets, for `TablesB.SpecB`). Each budget is closed, so the kernel evaluates it (`decide +kernel`); no
-  tactic unfolds the sum.
+  first budget `kT bcK` exceeds `2 ^ 64`, `FlushesKeccakB.preB_false`), `tables` (175, `tB`, the sum of its
+  callees' budgets, for `TablesB.SpecB`) and `build_layout` (45, `blBud c` for every outer loop's count `c ≤ 6`,
+  `BuildLayoutBudB`). Each budget is closed, so the kernel evaluates it (`decide +kernel`); no tactic unfolds the
+  sum.
 
   ## Main results
 
-  * `heap_room`, `setFits`, `jumpFits`, `derefFits`, `arith0Fits`, `arith1Fits`, `keccakFits`, `tablesFits`
+  * `heap_room`, `setFits`, `jumpFits`, `derefFits`, `arith0Fits`, `arith1Fits`, `keccakFits`, `tablesFits`,
+    `buildLayoutFits`
 -/
 
 import Rv64mc.Table.BoolB1e12
 import Rv64mc.Proof.Layout.FlushesKeccakBudC
 import Rv64mc.Proof.Layout.TablesBudB
+import Rv64mc.Proof.Layout.BuildLayoutBudB
 import Rv64mc.Final.MainSpec
 
 namespace Rv64mc.Table.BoolB1eFits
@@ -44,6 +47,8 @@ theorem arith1Fits : FlushesArithB.arT (FlushesArithB.bcA 1#64) < 2 ^ 30 := by d
 theorem keccakFits : FlushesKeccakBudC.kTC FlushesKeccakBudB.bcK < 2 ^ 30 := by decide +kernel
 
 theorem tablesFits : TablesBudB.tB < 2 ^ 30 := by decide +kernel
+
+theorem buildLayoutFits : ∀ c, c ≤ 6 → BuildLayoutBudB.blBud c < 2 ^ 30 := BuildLayoutBudB.blFits
 
 end Rv64mc.Table.BoolB1eFits
 
@@ -78,3 +83,11 @@ end Rv64mc.Table.BoolB1eFits
 /-- info: 'Rv64mc.Table.BoolB1eFits.tablesFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1eFits.tablesFits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.buildLayoutFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.buildLayoutFits
+
+/-- info: 'Rv64mc.Proof.Layout.BuildLayoutBudB.pushC_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Layout.BuildLayoutBudB.pushC_eq
