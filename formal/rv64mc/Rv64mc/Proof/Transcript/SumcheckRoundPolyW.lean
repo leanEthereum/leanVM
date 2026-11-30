@@ -48,8 +48,8 @@ def FnT (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t claim eq, HoldsT env p i need (PreF env t claim eq) (PostW env t claim eq)
     (NextScalar.Out Layouts.ResultVecE.byteSize) (Stop := AbortStop)
 
-/-- **`sumcheck_round_poly`'s windowed partial contract**: `SumcheckRoundPoly.specS` with `Windows` and
-    `SumcheckRoundPolyT.PreT` added to the precondition. -/
+/-- **`sumcheck_round_poly`'s windowed partial contract**: the windowed form of `FnT`, with both preconditions
+    (`SumcheckRoundPolyT.PreT`, `SumcheckRoundPoly.PreS`), both posts, and `Windows`. -/
 def specW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t claim eq, HoldsW env p i need (PreF env t claim eq) (PostW env t claim eq)
     (NextScalar.Out Layouts.ResultVecE.byteSize)
