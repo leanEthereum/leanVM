@@ -129,7 +129,7 @@ def ClaimsV (m M : MachineState) (a la : Word) : Prop :=
     ∀ j, j < 4 → ClaimV M (vecPtr M a + BitVec.ofNat 64 (48 * j)) j (clLog m la j)
 
 /-- **The `Layout` at `la` places columns `0` to `3` as their claims' points** (at `M`; the logarithms read at
-    `m`): more than four placements, each of the four either off the stack (its tag's low bit clear) or of
+    `m`): more than three placements, each of the four either off the stack (its tag's low bit clear) or of
     `variables` at most `stack_log` and equal to its claim's point length. -/
 def PlFit (m M : MachineState) (la : Word) : Prop :=
   3#64 < M.getMem (la + 112#64) ∧ ∀ j, j < 4 →
