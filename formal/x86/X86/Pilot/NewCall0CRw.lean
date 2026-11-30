@@ -166,7 +166,9 @@ theorem rw_call {k ret n r : Nat} {env : Env}
              hd := fun o h => by rw [hoc] at h; rw [hhd]; exact ro (hc.oH i hi o h)
              hdP := fun o h => by rw [hoc] at h; rw [hhd, hp]; exact hc.oHP i hi o h
              pp := fun o h => by rw [hoc] at h; rw [hpp o h, hpl o h]; exact ro (hc.oPP i hi o h)
-             ppE := fun o h => by rw [hoc] at h; rw [hpp o h, hpl o h]; exact hc.oPE i hi o h
+             ppE := fun o h => by
+               rw [hoc] at h; rw [hpp o h, hpl o h]
+               exact fun hz => (hc.oPE i hi o h hz).imp id fun hM => hM.of_kept hkm1
              rc := ro hc.rc
              rcAt := hkt.1
              rcLo := hc.rcLo

@@ -24,6 +24,31 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call X86.Pilot.
 
 variable [AllocModel] [XHost]
 
+omit [AllocModel] [XHost] in
+theorem t328 {m : MachineData} [AllocModel] : T m + BitVec.ofNat 64 328 = R m + BitVec.ofNat 64 1560 := by
+  unfold T
+  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+
+omit [XHost] in
+/-- The proof record's pointer at frame 1560 through `replay_whir`. -/
+theorem kw1560 {m : MachineData} (hpre : Pre m) {d d' : DataMem} (hmR : Mapped d (R m) 3392)
+    (hf : SameOutside d d' fun q => InLim m [(0, 8, 16)] q ∨ RwY m d q) :
+    word d' (R m + BitVec.ofNat 64 1560) = word d (R m + BitVec.ofNat 64 1560) := by
+  obtain ⟨g0, -, g2, g3, -, -, g6⟩ := geo hpre
+  have hK : KS = 65536 := rfl
+  have e := r_off hpre (o := 1560) (by decide)
+  refine keepW hf (by rw [e]; omega) fun q hq => ?_
+  rw [e]
+  rcases hq with h | h
+  · have := inLim1 h
+    omega
+  · rcases h with h | h | h | h
+    · omega
+    · omega
+    · omega
+    · have := nin_fr hpre hmR h
+      omega
+
 /-- **`replay_whir`** (1854 to 1858). -/
 theorem s1854 {k : Nat} (hp : Placed code k)
     (hrw : Spec (Labels.label X86.Code.F.Whir_replay_whir.sym) NewCall0CQv.PreI RV2.Post) : S1854 k := by
@@ -69,7 +94,8 @@ theorem s1854 {k : Nat} (hp : Placed code k)
           hk2 hlv2 ((hcs .rbx rfl).trans hbx) ((hcs .r14 rfl).trans h14) ((hcs .rbp rfl).trans hbp), hx, hy,
         (hcs .r15 rfl).trans ((reg_all hm1 kp0 (q := .r15) (by simp)).trans h15),
         (hcs .r12 rfl).trans ((reg_all hm1 kp0 (q := .r12) (by simp)).trans h12),
-        fun w hw => hok2 w (e6 ▸ hw), fun hn => her2 (e6 ▸ hn)⟩⟩
+        fun w hw => hok2 w (e6 ▸ hw), fun hn => her2 (e6 ▸ hn)⟩,
+      (kw1560 hpre hmR hf2).trans (by rw [← t328]; exact hT.pr)⟩
 
 end
 

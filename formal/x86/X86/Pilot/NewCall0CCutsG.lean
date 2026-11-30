@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.NewCall0CCutsR
+public import X86.Pilot.NewCall0CTf
 
 /-!
 # `New_call`: a child slot's cuts, `gen_verify`'s
@@ -23,21 +24,25 @@ structure X1869 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   pc : st.pc = Host.addrOf (k + 1869)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  tf : ∃ pt, TF m i d0 pt st
 
 /-- Back from `__rust_alloc` (1897). -/
 structure X1897 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1897)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+
+/-- An empty point's vector (1901). -/
+structure X1901 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 1901)
+  cb : CB m i d0 st
+  r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
 
 /-- Back from `reserve` (1911). -/
 structure X1911 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1911)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
 
 /-- A loop's head, at `j` (1923). -/
 structure X1923 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (st : MachineState) : Prop where
@@ -45,7 +50,12 @@ structure X1923 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (
   cb : CB m i d0 st
   lt : j < 18446744073709551616
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+
+/-- The fresh vector filled (1932). -/
+structure X1932 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 1932)
+  cb : CB m i d0 st
+  r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
 
 /-- Back from `layout_of` (1946). -/
 structure X1946 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

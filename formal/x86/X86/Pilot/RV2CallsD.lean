@@ -139,14 +139,19 @@ theorem mpPre {m d1 : MachineData} (hpre : Pre m) {s : Sponge} {o oo : Nat} (hM 
   · rw [hs, hp, hpl]; exact (ap_sub hpp.S.symm hpre.sN (o := 328) (k := 24) (by decide))
   · rw [hqo, hql, hp, hpl]
     by_cases h0 : (wpOf m).pl oo = 0
-    · rw [h0, hpre.ppE oo hoo h0]
-      unfold Apart
-      right
-      have := hq.al
-      have : q ≠ 0 := hq.nz
-      have : q.toNat ≠ 0 := fun h => this (BitVec.eq_of_toNat_eq h)
-      show 8 % 2 ^ 64 + 56 * 0 ≤ q.toNat
-      omega
+    · rw [h0]
+      rcases hpre.ppE oo hoo h0 with he | hm1
+      · rw [he]
+        unfold Apart
+        right
+        have := hq.al
+        have : q ≠ 0 := hq.nz
+        have : q.toNat ≠ 0 := fun h => this (BitVec.eq_of_toNat_eq h)
+        show 8 % 2 ^ 64 + 56 * 0 ≤ q.toNat
+        omega
+      · have a := apart_fresh hn0 (by decide) hq.nw hq.fr hm1
+        unfold Apart at a ⊢
+        omega
     · exact apart_fresh hn0 (by omega) hq.nw hq.fr hpp.M
 
 end

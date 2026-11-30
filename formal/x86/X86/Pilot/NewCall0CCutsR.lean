@@ -575,6 +575,7 @@ structure X1858 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
     64 x.2.1 ∧ st.data.regs.get64 .r12 = BitVec.ofNat 64 y.2.1 ∧ (∀ z, tq6 m i v = some z → st.data.regs.get64 .rax =
     BitVec.ofNat 64 18446744073709551615 ∧ TM m i z st.data.dmem) ∧ (tq6 m i v = none → st.data.regs.get64 .rax ≠
     BitVec.ofNat 64 18446744073709551615)
+  pr : word st.data.dmem (R m + BitVec.ofNat 64 1560) = prA m i
 
 /-- An error past the bus (1790). -/
 structure X1790 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

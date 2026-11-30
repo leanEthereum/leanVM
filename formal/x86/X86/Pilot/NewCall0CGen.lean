@@ -188,19 +188,23 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       · exact nx .p1869 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1869, st, h => Eventually.mono (hs.s1869 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h'
-      · exact nx .p1911 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1901 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1897 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1897, st, h => Eventually.mono (hs.s1897 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1911 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+  | .p1901, st, h => Eventually.mono (hs.s1901 m hpre hc i d0 () st h0 h) fun _ h' => by
+      exact nx .p1911 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1911, st, h => Eventually.mono (hs.s1911 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h'
-      · exact nx .p1946 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1932 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · (have := h'.lt; exact nx (.p1923 0) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1923 j, st, h => Eventually.mono (hs.s1923 m hpre hc i d0 j st h0 h) fun _ h' => by
       have := h.lt
       rcases h' with h' | h'
       · (have := h'.lt; exact nx (.p1923 (j + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · exact nx .p1946 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1932 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+  | .p1932, st, h => Eventually.mono (hs.s1932 m hpre hc i d0 () st h0 h) fun _ h' => by
+      exact nx .p1946 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1946, st, h => Eventually.mono (hs.s1946 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1957 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1957, st, h => Eventually.mono (hs.s1957 m hpre hc i d0 () st h0 h) fun _ h' => by

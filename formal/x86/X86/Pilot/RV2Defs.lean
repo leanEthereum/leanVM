@@ -93,9 +93,9 @@ variable [XHost]
 /-- The precondition: the stack below the return address (`Stk 1400`), aligned as at a call; no challenge held, at
 most four scalars pending; the transcript's 360 bytes data memory, not wrapping, apart from the registry and the stack;
 read only: the proof record (48 bytes), every stream scalar, every Merkle opening's header and paths (an empty paths
-vector dangling at 8, its alignment), `keccak_f`'s tables, `derive_config`'s table (nonnull) and, at an admitted shape,
-the query counts' slice, each count from 1 to `2 ^ 20` (the binary's table; `sample_queries` needs `8 count` below
-`isize::MAX`). -/
+vector dangling at 8, its alignment, or at a data byte), `keccak_f`'s tables, `derive_config`'s table (nonnull)
+and, at an admitted shape, the query counts' slice, each count from 1 to `2 ^ 20` (the binary's table;
+`sample_queries` needs `8 count` below `isize::MAX`). -/
 structure Pre (m : MachineData) : Prop where
   stk : Stk 1400 m
   al : (rspOf m).toNat % 16 = 8
@@ -111,7 +111,7 @@ structure Pre (m : MachineData) : Prop where
   hd : ∀ o < (wpOf m).oc, RO m ((wpOf m).hd o) 24
   hdP : ∀ o < (wpOf m).oc, Apart ((wpOf m).hd o) 24 (prOf m) 48
   pp : ∀ o < (wpOf m).oc, RO m ((wpOf m).pp o) (56 * (wpOf m).pl o)
-  ppE : ∀ o < (wpOf m).oc, (wpOf m).pl o = 0 → (wpOf m).pp o = 8
+  ppE : ∀ o < (wpOf m).oc, (wpOf m).pl o = 0 → (wpOf m).pp o = 8 ∨ Mapped m.dmem ((wpOf m).pp o) 1
   rc : RO m (tbl rcL) 192
   rcAt : BytesAt m.dmem (tbl rcL) rcBytes
   rcLo : (tbl rcL).toNat < 2 ^ 32

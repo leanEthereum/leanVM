@@ -166,7 +166,7 @@ structure PreI (m : MachineData) : Prop where
   hd : ∀ o < (wpOf m).oc, RO m ((wpOf m).hd o) 24
   hdP : ∀ o < (wpOf m).oc, Apart ((wpOf m).hd o) 24 (prOf m) 48
   pp : ∀ o < (wpOf m).oc, RO m ((wpOf m).pp o) (56 * (wpOf m).pl o)
-  ppE : ∀ o < (wpOf m).oc, (wpOf m).pl o = 0 → (wpOf m).pp o = 8
+  ppE : ∀ o < (wpOf m).oc, (wpOf m).pl o = 0 → (wpOf m).pp o = 8 ∨ Mapped m.dmem ((wpOf m).pp o) 1
   rc : RO m (tbl rcL) 192
   rcAt : BytesAt m.dmem (tbl rcL) rcBytes
   rcLo : (tbl rcL).toNat < 2 ^ 32
