@@ -246,7 +246,8 @@ theorem from631 (hp : Placed code k) (hpre : Pre K Kc F m) {i : Nat} {st0 st : M
     (reg_all hm2 k0 (q := .r13) (by simp)).trans (hA.r13.trans (by rw [l336])), ?_,
     (kw2 16 (by omega) (nb 16 (by omega))).trans L.w16,
     (kw2 24 (by omega) (nb 24 (by omega))).trans (L.w24.trans p336.symm), M.mem, M.vp,
-    ⟨M.sv, M.sfr⟩, by rw [M.sc, l336, h0, List.replicate_zero, List.append_nil], M.s336, M.v336, M.sep⟩⟩
+    ⟨M.sv, M.sfr⟩, by rw [M.sc, l336, h0, List.replicate_zero, List.append_nil], M.s336, M.v336, M.sep, L.n336,
+    L.vs.sl⟩⟩
   · rw [kw2 8 (by omega) (nb 8 (by omega)), kw2 312 (by omega) (nb 312 (by omega))]; exact L.lw.w8
   · exact (kw2 40 (by omega) (nb 40 (by omega))).trans L.lw.w40
   · exact (kw2 56 (by omega) (nb 56 (by omega))).trans L.lw.w56

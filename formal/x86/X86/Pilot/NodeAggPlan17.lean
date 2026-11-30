@@ -120,7 +120,8 @@ theorem from551 (hp : Placed code k) (hpre : Pre K Kc F m) {st : MachineState} (
       fun _ => by rw [hP2]; exact blk_keep hA.cblk hk1 (hlv _), (kw 72 (by omega) (by omega)).trans
         (hA.w72.trans hP2.symm), fun j hj => absurd hj (Nat.not_lt_zero _),
       fun j hj => absurd hj (Nat.not_lt_zero _)⟩, hv.1, by unfold vecV elV; rw [hv.2]; rfl,
-      fun j hj => absurd hj (by simp [blkR, blkAt, hc0])⟩, vsep_init hc0 fun r hr => ?_⟩)
+      fun j hj => absurd hj (by simp [blkR, blkAt, hc0]),
+      fun j hj => absurd hj (Nat.not_lt_zero _)⟩, vsep_init hc0 fun r hr => ?_⟩)
     · rw [wr 16 48 _ rfl (by omega) m48, Nat.sub_zero]
       simp only [Sym.eval]
       rw [ld 16 48 rfl (by omega), hA.w16, rcx_eq, addN]

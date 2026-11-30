@@ -163,7 +163,7 @@ theorem c579Ok : C579Ok F k K Kc D := by
     (hcs .r13 rfl).trans ((reg_of hm1 r130).trans ((ld 352 384 rfl (by omega)).trans ?_)),
     (hcs .r14 rfl).trans ((reg_of hm1 r140).trans ((eval_ptr rfl 416).trans (r0_fa m 384))),
     (kw 16 (by omega) (by omega)).trans L.w16, ?_, M2, V2, N2, by rw [VN2, VN1]; exact L.sv,
-    ⟨by rw [hcarr]; exact hD, by rw [e384]; exact L.c928.2⟩, S2⟩⟩
+    ⟨by rw [hcarr]; exact hD, by rw [e384]; exact L.c928.2⟩, S2, L.n336⟩⟩
   · have e : lenAt st2.data.dmem (fa m 336) = (word st.data.dmem (fa m 352)).toNat := by
       unfold lenAt; rw [fa_add, (fwordG hpre hk01 hS2 hf (o := 352) (by omega) fun j hj => by unfold Slot; omega),
         hl336]

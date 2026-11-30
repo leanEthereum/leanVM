@@ -93,7 +93,7 @@ theorem vsE (hpre : Pre K Kc F m) (h : W631 F m i d0 d) :
 
 /-- **`VSepX` of `i + 1` with the sums' block.** -/
 theorem vsep (hpre : Pre K Kc F m) (h : W631 F m i d0 d) : VSw m d (i + 1) [blkR d (fa m 336) 16] := by
-  obtain ⟨-, EM⟩ := mk_keepN hpre b631_free h.M h.hk0 (h.hS hpre) h.hf h.hk (fun q _ => h.lv q)
+  obtain ⟨-, EM⟩ := mk_keepN hpre b631_free h.M h.hk0 (h.hS hpre) h.hf (fun q _ _ => h.lv q)
   have e312 := h.kw hpre (o := 312) (by omega) (fun t _ => by unfold B631; omega)
   have e560 := h.kw hpre (o := 560) (by omega) (fun t _ => by unfold B631; omega)
   have e104 := h.kw hpre (o := 104) (by omega) (fun t _ => by unfold B631; omega)
@@ -107,7 +107,7 @@ theorem vsep (hpre : Pre K Kc F m) (h : W631 F m i d0 d) : VSw m d (i + 1) [blkR
   exact ⟨(hperm.pairwise_iff fun h => sr_symm h).mp hl, fun r hr b hb => h.sep.2 r hr b (hperm.mem_iff.mpr hb)⟩
 
 theorem mkw (hpre : Pre K Kc F m) (h : W631 F m i d0 d) : MKw F m d := by
-  obtain ⟨M', -⟩ := mk_keepN hpre b631_free h.M h.hk0 (h.hS hpre) h.hf h.hk (fun q _ => h.lv q)
+  obtain ⟨M', -⟩ := mk_keepN hpre b631_free h.M h.hk0 (h.hS hpre) h.hf (fun q _ _ => h.lv q)
   show MK F m d (word d (fa m 312)) (word d (fa m 560)) (word d (fa m 104))
   rw [h.kw hpre (o := 312) (by omega) (fun t _ => by unfold B631; omega),
     h.kw hpre (o := 560) (by omega) (fun t _ => by unfold B631; omega),

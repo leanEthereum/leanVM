@@ -58,6 +58,7 @@ structure L574 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   s336 : NewVec m d.dmem (fa m 336) 16
   sv : (cSumsM F m)[i]? = some (vecV d.dmem (fa m 336))
   sep : VSw m d.dmem i [blkR d.dmem (fa m 336) 16]
+  n336 : ((cSumsM F m).getD i []).length = 1024
 
 /-- **At 579** (`clone` returned): 574's facts; the point's copy at 928 (its address in RBX). -/
 structure L579 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
@@ -71,6 +72,7 @@ structure L579 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   c928 : NewVec m d.dmem (fa m 928) 16
   pt : vecV d.dmem (fa m 928) = (childOf m i).point
   sep : VSw m d.dmem i [blkR d.dmem (fa m 928) 16, blkR d.dmem (fa m 336) 16]
+  n336 : ((cSumsM F m).getD i []).length = 1024
 
 /-- **At 587** (`from_sums` returned): the sums' block at 24 and length in R13, the claim's address in R14 and 928 in
 RBX; the carried claim at 384. -/
@@ -87,6 +89,7 @@ structure L587 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   sv : (cSumsM F m)[i]? = some (vecV d.dmem (fa m 336))
   c384 : DeferAt d.dmem (fa m 384) ((carried F m).getD i ([], 0)) ∧ NewBlk m.dmem 0 0 (blkR d.dmem (fa m 384) 16)
   sep : VSw m d.dmem i [blkR d.dmem (fa m 384) 16, blkR d.dmem (fa m 336) 16]
+  n336 : ((cSumsM F m).getD i []).length = 1024
 
 /-- **At 595** (`statement_digest` returned): 587's facts, the count left at 16; the statement at 928. -/
 structure L595 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
@@ -103,6 +106,7 @@ structure L595 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   c384 : DeferAt d.dmem (fa m 384) ((carried F m).getD i ([], 0)) ∧ NewBlk m.dmem 0 0 (blkR d.dmem (fa m 384) 16)
   st : elV d.dmem (fa m 928) 2 = (pisM F m).getD i []
   sep : VSw m d.dmem i [blkR d.dmem (fa m 384) 16, blkR d.dmem (fa m 336) 16]
+  n336 : ((cSumsM F m).getD i []).length = 1024
 
 /-- **At 647** (the statement and both claims pushed, the sums' zeros appended): the sums' vector's address in RBX,
 the sums' length in R13, `2 i + 2` in R14; `VP` of `i + 1`; the sums' vector at 280 with child `i`'s zeros. -/
@@ -121,6 +125,8 @@ structure L647 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   s336 : NewVec m d.dmem (fa m 336) 16
   sv : (cSumsM F m)[i]? = some (vecV d.dmem (fa m 336))
   sep : VSw m d.dmem (i + 1) [blkR d.dmem (fa m 336) 16]
+  n336 : ((cSumsM F m).getD i []).length = 1024
+  sl : ∀ j < i, ((cSumsM F m).getD j []).length = 1024
 
 /-- **At 653** (`reserve` returned): 647's facts, room for the sums, the sums' capacity in R15. -/
 structure L653 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
@@ -146,6 +152,8 @@ structure L663 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
     sumsOf ((cSumsM F m).take (i + 1))
   s336 : NewVec m d.dmem (fa m 336) 16
   sep : VSw m d.dmem (i + 1) [blkR d.dmem (fa m 336) 16]
+  n336 : ((cSumsM F m).getD i []).length = 1024
+  sl : ∀ j < i, ((cSumsM F m).getD j []).length = 1024
 
 /-- **At 671** (the sums' length set, their block freed): `2 i + 2` in R14; the count left at 16; `VS` of `i + 1`. -/
 structure L671 (m : MachineData) (i : Nat) (d : MachineData) : Prop where

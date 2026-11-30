@@ -21,8 +21,8 @@ not data memory as it was, data memory outside the blocks it frees kept with its
 
 - `PlanH`: `Region::plan(scheme, raw, children, None)` (`Plan`): RDI the result (96 bytes, four vectors), RSI the
   scheme, RDX:RCX the raw claims, R8:R9 the children's claim lists (48-byte `[Vec<Claim>; 2]`).
-- `BSumsH`: `bytecode_sums(table, point)` (`Deferred_bytecode_sums`): RDI a fresh vector, RSI:RDX the table, RCX:R8
-  the point.
+- `BSumsH`: `bytecode_sums(table, point)` (`Deferred_bytecode_sums`): RDI a fresh vector (of 1024
+  elements), RSI:RDX the table, RCX:R8 the point.
 - `FromSumsH`: `DeferredBytecodeClaim::from_sums(point, sums)` (`From_sums`): RDI the claim (40 bytes), RSI the
   point's header (moved), RDX:RCX the sums.
 - `CellsH`: `DeferredBytecodeClaim::cells` (`Cells`): RDI a fresh vector, RSI the claim.
@@ -226,7 +226,10 @@ def pt (m : MachineData) : List V := elV m.dmem (a4 m) (a5 m).toNat
 def rd (m : MachineData) : List (BitVec 64 × Nat) := [(a2 m, 8 * (a3 m).toNat), (a4 m, 16 * (a5 m).toNat)]
 def wr (m : MachineData) : List (BitVec 64 × Nat) := [(a1 m, 24)]
 def A (m : MachineData) : Prop := (F.sums (tbl m) (pt m)).isSome
-def R (m m' : MachineData) : Prop := FreshVec m m' (a1 m) 16 ∧ F.sums (tbl m) (pt m) = some (vecV m'.dmem (a1 m))
+/-- A fresh vector, the model's sums, of `BLOCK = 1024` elements (`combine_rows` of `BLOCK`-entry rows, or the table's
+first row). -/
+def R (m m' : MachineData) : Prop := FreshVec m m' (a1 m) 16 ∧ F.sums (tbl m) (pt m) = some (vecV m'.dmem (a1 m)) ∧
+  lenAt m'.dmem (a1 m) = 1024
 abbrev Pre := CPre K (A F) rd wr
 abbrev Post := CPost K wr (fun _ => []) (R F)
 end BSumsH

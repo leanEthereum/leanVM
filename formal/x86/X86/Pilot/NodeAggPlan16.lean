@@ -145,7 +145,8 @@ theorem from544 (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m) {
       fun j hj => absurd hj (by omega), ?_, ?_, fun h => absurd hn h,
       (wr 72 104 _ rfl (by omega) l104).trans (hA.rax.trans hP.symm), fun j hj => absurd hj (by omega),
       fun j hj => absurd hj (by omega)⟩, hv.1, by unfold vecV elV; rw [hv.2, hn]; rfl,
-      fun j hj => absurd hj (by simp [blkR, blkAt, hc0])⟩, by rw [hn]; exact vsep_zero hn hc0⟩)
+      fun j hj => absurd hj (by simp [blkR, blkAt, hc0]),
+      fun j hj => absurd hj (by rw [hn]; exact Nat.not_lt_zero _)⟩, by rw [hn]; exact vsep_zero hn hc0⟩)
     · unfold capAt; rw [wr 192 224 _ rfl (by omega) l224, hn]; rfl
     · unfold lenAt; rw [fa_add, wr 208 240 _ rfl (by omega) l240, hn]; rfl
     · unfold capAt; rw [kw 256 (by omega) (by omega), hA.c0, hn]; rfl

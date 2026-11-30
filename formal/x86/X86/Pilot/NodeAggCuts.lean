@@ -76,6 +76,13 @@ theorem loopTo {C : Nat → MachineState → Prop} {Q : MachineState → Prop} (
 
 /-! ## The callees -/
 
+/-- **`spec_extend_with`'s postcondition with the registry kept** but at the new buffer and, for a nonzero capacity,
+the old one. `SpecExtendWith.Post`'s `Room` keeps it but at the old pointer even for a zero capacity (a dangling
+pointer, 8 at the sums' vector's first growth); `grow_amortized`'s `Moved` states it. -/
+def SewPost (m m' : MachineData) : Prop := SpecExtendWith.Post m m' ∧
+  ∀ q, (SpecExtendWith.capOf m ≠ 0 → q ≠ SpecExtendWith.ptrOf m) →
+    q ≠ ExtKit.ptrW m'.dmem (SpecExtendWith.selfOf m) → live m'.dmem q = live m.dmem q
+
 /-- **The callees' contracts**: the unproved ones over the models `F` (`Kc` bytes of stack each), the proved ones as
 their program theorems state them, `dispatch`'s for every task family, libc's allocator; the registry nonempty, `Kc`
 at least 328. -/
@@ -105,7 +112,7 @@ structure Calls (F : Fns) (Kc D : Nat) : Prop where
   rs2 : Spec (Labels.label X86.Code.F.Reserve_2.sym) (Reserve.PreNN 8 16) (Reserve.Post 8 16)
   g5 : Spec (Labels.label X86.Code.F.Grow_one_5.sym) (GrowOne.PreNN 8 32) (GrowOne.Post 8 32)
   g6 : Spec (Labels.label X86.Code.F.Grow_one_6.sym) (GrowOne.PreNN 8 40) (GrowOne.Post 8 40)
-  sew : Spec (Labels.label X86.Code.F.Spec_extend_with.sym) SpecExtendWith.Pre SpecExtendWith.Post
+  sew : Spec (Labels.label X86.Code.F.Spec_extend_with.sym) SpecExtendWith.Pre SewPost
   fe : Spec (Labels.label X86.Code.F.From_elem_2.sym) FromElemF128.Pre FromElemF128.Post
   fi : Spec (Labels.label X86.Code.F.From_iter_2.sym) FromIter2.Pre FromIter2.Post
   me : Spec (Labels.label X86.Code.F.Map_err.sym) MapErr.Pre MapErr.Post
@@ -538,12 +545,14 @@ structure VP (m : MachineData) (d : DataMem) (i : Nat) : Prop where
     NewBlk m.dmem 0 0 (blkR d (cSlot m d j 40) 16)
 
 /-- **The children's vectors, children `< i` done**: `VP`; the sums at 280 (`sumsOf` children `< i`'s), the block new
-since the entry. -/
+since the entry; those children's sums' lengths. -/
 structure VS (m : MachineData) (d : DataMem) (i : Nat) : Prop where
   vp : VP F m d i
   sv : VecAt d (fa m 280) 16
   sc : vecV d (fa m 280) = sumsOf ((cSumsM F m).take i)
   sfr : NewBlk m.dmem 0 0 (blkR d (fa m 280) 16)
+  /-- Children `< i`'s sums have 1024 elements each (`bytecode_sums`' result). -/
+  sl : ∀ j < i, ((cSumsM F m).getD j []).length = 1024
 
 /-- **At 564** (child `i` next): the children in RSI, `80 i` (its claims' offset) in RBP, `2 i` in R14, `da_pick` in
 R12; the lists' cursor at 8, the count left plus one at 16, the child's root's address at 40, the bytes left at 56;

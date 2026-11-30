@@ -7,7 +7,7 @@ public import X86.Pilot.NodeAggStepLists9
 public import X86.Pilot.NodeAggSortEnd5
 public import X86.Pilot.NodeAggRawS4
 public import X86.Pilot.NodeAggPlan17
-public import X86.Pilot.NodeAggChild18
+public import X86.Pilot.NodeAggChild30
 public import X86.Pilot.SweepST2Program
 public import X86.Code.Placed
 
@@ -19,14 +19,15 @@ by their program theorems (`Hints::push` by `hintsPushH`, given a nonempty regis
 allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the
 contracts `NodeAggCallees` states over the models `F` (`Region::plan`, `bytecode_sums`, `from_sums`, `cells`,
 `statement_digest`, `da::digest`, `push_count`, `extend`, the pool's task, `aggregate_deferred_claims`,
-`prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), each model a function of
+`prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s; and `spec_extend_with`
+keeping the registry at a zero capacity's dangling pointer, `specExtendWith`'s proof with `Moved` carried), each
+model a function of
 everything its callee reads and `none` where the callee does not return normally, so that `NodeHyps` holds for the
 models of the binary's callees (with `Kc` at least each callee's stack), and the function's steps
 left (`NodeSteps`; the entry, the points' lengths, the root's search, the claim lists, the sort check, both raw
-claims' vectors, both plans, the children's vectors and the children's loop up to `statement_digest` are proved,
+claims' vectors, both plans, the children's vectors and the children's loop up to the sums' copy are proved,
 `entryOk`, `lenOk`, `daOk`, `listsOk`, `sortOk`, `sortEndOk`, `resXOk`, `rawXOk`, `xDoneOk`, `resSOk`, `rawSOk`,
-`plan1Ok`, `plan2aOk`, `plan2bOk`, `c564Ok`, `c574Ok`, `c579Ok`, `c587Ok`, `c595Ok_of` (but a child's nonempty
-sums' `spec_extend_with`).
+`plan1Ok`, `plan2aOk`, `plan2bOk`, `c564Ok`, `c574Ok`, `c579Ok`, `c587Ok`, `c595Ok_of`, `c631nzOk`, `c647Ok`, `c653Ok`).
 -/
 
 namespace X86.Pilot
@@ -48,6 +49,9 @@ structure NodeHyps [XHost] [AllocModel] (F : Fns) (Kc : Nat) : Prop where
   task : Spec (Host.addrOf X86.Code.F.New_call.offset) (TaskH.Pre F) (TaskH.Post F)
   batch : Spec (Host.addrOf X86.Code.F.Deferred_aggregate_deferred_claims.offset) (BatchH.Pre F Kc) (BatchH.Post F Kc)
   prove : ∀ v hs, Spec (Host.addrOf X86.Code.F.Prove_2.offset) (ProveH.Pre F Kc v hs) (ProveH.Post F Kc hs)
+  /-- `spec_extend_with` keeping the registry at a zero capacity's dangling pointer: `specExtendWith`'s proof with
+  `grow_amortized`'s `Moved` carried to the end. -/
+  sew : Spec (Host.addrOf X86.Code.F.Spec_extend_with.offset) SpecExtendWith.Pre NodeAggCuts.SewPost
 
 /-- The callees' contracts in the program, given the unproved ones and `dispatch`'s. -/
 theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {F : Fns} {Kc D : Nat}
@@ -86,8 +90,7 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
   rs2 := Spec.at_entry (X86.Code.F.Reserve_2.placed h) X86.Code.F.Reserve_2.entry_at (GrowNN.reserve_2 h hlibc)
   g5 := Spec.at_entry (X86.Code.F.Grow_one_5.placed h) X86.Code.F.Grow_one_5.entry_at (GrowNN.growOne_5 h hlibc)
   g6 := Spec.at_entry (X86.Code.F.Grow_one_6.placed h) X86.Code.F.Grow_one_6.entry_at (GrowNN.growOne_6 h hlibc)
-  sew := Spec.at_entry (X86.Code.F.Spec_extend_with.placed h) X86.Code.F.Spec_extend_with.entry_at
-    (specExtendWith h hlibc)
+  sew := Spec.at_entry (X86.Code.F.Spec_extend_with.placed h) X86.Code.F.Spec_extend_with.entry_at hy.sew
   fe := Spec.at_entry (X86.Code.F.From_elem_2.placed h) X86.Code.F.From_elem_2.entry_at (fromElemF128 h hlibc)
   fi := Spec.at_entry (X86.Code.F.From_iter_2.placed h) X86.Code.F.From_iter_2.entry_at (fromIter2 h hlibc)
   me := Spec.at_entry (X86.Code.F.Map_err.placed h) X86.Code.F.Map_err.entry_at (mapErr h hlibc)
@@ -108,10 +111,6 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- The interface's steps not yet proved. -/
 structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
-  /-- `spec_extend_with` of a child's nonempty sums (the growth's capacity needs a bound on the sums). -/
-  c631nz : NodeAggChild.C631NZOk F k K Kc D
-  c647 : NodeAggCuts.C647Ok F k K Kc D
-  c653 : NodeAggCuts.C653Ok F k K Kc D
   c663 : NodeAggCuts.C663Ok F k K Kc D
   c671 : NodeAggCuts.C671Ok F k K Kc D
   disp : NodeAggCuts.DispOk F k K Kc D
@@ -129,7 +128,8 @@ theorem NodeSteps.steps [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} (h : Nod
     NodeAggRaw.xDoneOk, NodeAggRaw.resSOk, NodeAggRaw.rawSOk, NodeAggCuts.planOk_of NodeAggPlan.plan1Ok
       (NodeAggCuts.plan2Ok_of NodeAggPlan.plan2aOk NodeAggPlan.plan2bOk),
     NodeAggCuts.childOk_of ⟨NodeAggChild.c564Ok, NodeAggChild.c574Ok, NodeAggChild.c579Ok,
-      NodeAggChild.c587Ok, NodeAggChild.c595Ok_of h.c631nz, h.c647, h.c653, h.c663, h.c671⟩, h.disp, h.scan, h.reg,
+      NodeAggChild.c587Ok, NodeAggChild.c595Ok_of NodeAggChild.c631nzOk, NodeAggChild.c647Ok,
+      NodeAggChild.c653Ok, h.c663, h.c671⟩, h.disp, h.scan, h.reg,
     h.dup, h.raw,
     h.wit, h.exit⟩
 

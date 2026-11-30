@@ -213,11 +213,11 @@ variable [XHost] [AllocModel] {K Kc : Nat} {F : Fns} {m : MachineData}
 
 /-- **What every cut keeps, through writes below the saves, in the registry or to bytes not data memory at the
 entry**, RSP back at `G`, the entry's blocks kept in the registry. -/
-theorem body_new (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d' : MachineData} {pc : Int64}
+theorem body_newE (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d' : MachineData} {pc : Int64}
     {Y : BitVec 64 → Prop} (hf : SameOutside st.data.dmem d'.dmem Y)
     (hY : ∀ q, Y q → ((W K m).toNat ≤ q.toNat ∧ q.toNat < (SA m).toNat) ∨ InRange base size q ∨
       m.dmem.get? q = none)
-    (hk : Kept st.data.dmem d'.dmem) (hdf : d'.df = st.data.df) (hsp : rspOf d' = G m)
+    (hk : Kept m.dmem d'.dmem) (hdf : d'.df = st.data.df) (hsp : rspOf d' = G m)
     (hlv : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live st.data.dmem q) : Body K m ⟨d', pc⟩ := by
   obtain ⟨h1, h2, h3, hw, -, hs, -, h8⟩ := geo hpre
   have wG := hpre.stk.wG
@@ -243,7 +243,7 @@ theorem body_new (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d
               apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat _ _ (by omega), h8]; omega
             rw [e]; exact hpre.aMap.1 _ (by omega)
         rw [h] at this; exact absurd this (by decide)
-  refine ⟨hsp, hB.saves.keep hf fun p hp i hi hx => ?_, ?_, hdf.trans hB.df, ?_, hB.ko.trans hk, fun q hq => ?_,
+  refine ⟨hsp, hB.saves.keep hf fun p hp i hi hx => ?_, ?_, hdf.trans hB.df, ?_, hk, fun q hq => ?_,
     fun q hq => (hlv q hq).trans (hB.lv q hq)⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -285,6 +285,15 @@ theorem body_new (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d
       rw [inRange_iff bnw] at h
       omega
     · have := raw_some hpre hB hq; rw [hB.raw q hq, h] at this; exact absurd this (by decide)
+
+/-- `body_newE` with the data memory kept from `st`. -/
+theorem body_new (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d' : MachineData} {pc : Int64}
+    {Y : BitVec 64 → Prop} (hf : SameOutside st.data.dmem d'.dmem Y)
+    (hY : ∀ q, Y q → ((W K m).toNat ≤ q.toNat ∧ q.toNat < (SA m).toNat) ∨ InRange base size q ∨
+      m.dmem.get? q = none)
+    (hk : Kept st.data.dmem d'.dmem) (hdf : d'.df = st.data.df) (hsp : rspOf d' = G m)
+    (hlv : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live st.data.dmem q) : Body K m ⟨d', pc⟩ :=
+  body_newE hpre hB hf hY (hB.ko.trans hk) hdf hsp hlv
 
 /-- **A read-only byte through a walk** in region 0 below the saves is the entry's. -/
 theorem ro_lim (hpre : Pre K Kc F m) {st : MachineState} (hB : Body K m st) {d' : DataMem}

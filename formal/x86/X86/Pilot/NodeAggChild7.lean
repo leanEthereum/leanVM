@@ -113,7 +113,7 @@ theorem c574Ok : C574Ok F k K Kc D := by
     (kw 40 (by omega) (by omega)).trans L.lw.w40, (kw 56 (by omega) (by omega)).trans L.lw.w56,
     (kw 64 (by omega) (by omega)).trans L.lw.w64⟩,
     (hcs .rbx rfl).trans ((reg_of hm1 bx0).trans ((eval_ptr rfl 960).trans (r0_fa m 928))),
-    (kw 16 (by omega) (by omega)).trans L.w16, M2, V2, N2, ?_, ⟨hV9, newblk_entry hk01 hN9⟩, ?_, ?_⟩⟩
+    (kw 16 (by omega) (by omega)).trans L.w16, M2, V2, N2, ?_, ⟨hV9, newblk_entry hk01 hN9⟩, ?_, ?_, L.n336⟩⟩
   · rw [VN2, VN1]; exact L.sv
   · rw [hv9, hsrc, hn]; exact pt_eq hpre hB hf1 (by decide) hi
   · exact vsep_fresh M1 (by rw [EN2]; exact mapB_append (vec_map N1.1) (vs_map V1)) S2 EM2 EV2 hV9 hN9

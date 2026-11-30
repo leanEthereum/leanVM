@@ -199,7 +199,7 @@ theorem c587Ok : C587Ok F k K Kc D := by
     (hcs .r14 rfl).trans ((reg_all hm1 k0 (q := .r14) (by simp)).trans L.r14),
     (fwordG hpre hk01 hS2 hf (o := 16) (by omega) fun j hj => by unfold Slot; omega).trans h16,
     (kw 24 (by omega) (by omega)).trans (L.w24.trans (congrArg Prod.fst (EN2.trans EN1)).symm), M2, V2, N2,
-    by rw [VN2, VN1]; exact L.sv, D2, ?_, S2⟩⟩
+    by rw [VN2, VN1]; exact L.sv, D2, ?_, S2, L.n336⟩⟩
   · rw [List.getD_eq_getElem?_getD, hp1]
     exact (Option.some.inj hR).symm
 

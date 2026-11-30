@@ -108,7 +108,7 @@ theorem vs_keepX {d d' : DataMem} {X : BitVec 64 → Prop} {i : Nat} (h : VS F m
     rw [List.mem_range] at hj; rw [eS]; exact blkR_move (sH j hj)
   refine ⟨⟨⟨(capAt_move h192).trans h.vp.pcap, h192.2.2.trans h.vp.plen, fun hn => ?_, fun j hj => ?_,
     (capAt_move h256).trans h.vp.ccap, h256.2.2.trans h.vp.clen, fun hn => ?_, by rw [w72, p256]; exact h.vp.w72,
-    fun j hj p hp => ?_, fun j hj => ?_⟩, ?_, ?_, ?_⟩, ?_⟩
+    fun j hj p hp => ?_, fun j hj => ?_⟩, ?_, ?_, ?_, h.sl⟩, ?_⟩
   · rw [p192]; exact blk_keep (h.vp.pblk hn) hk (hlv _ (blk_some (h.vp.pblk hn) (by omega)))
   · rw [p192, ← h.vp.pv j hj]
     unfold elV

@@ -161,8 +161,8 @@ theorem c564Ok : C564Ok F k K Kc D := by
     (fwordG hpre hk01 hS2 hf ho fun j hj => by unfold Slot; omega).trans (kw1 o ho a)
   have hcs := hsv.1
   have ha1 : a1 st1.data = fa m 336 := hdi
-  obtain ⟨⟨hV2, hN2⟩, hsum⟩ := hRq
-  rw [ha1] at hV2 hN2 hsum
+  obtain ⟨⟨hV2, hN2⟩, hsum, hlen⟩ := hRq
+  rw [ha1] at hV2 hN2 hsum hlen
   rw [htbl, hpt, hs2] at hsum
   have h64 : word st1.data.dmem (fa m 64) = BitVec.ofNat 64 (2 * i) := by
     rw [← r0_fa m 64, hm1.word hwf (r := 0) (sz' := 1424) (by rw [rg0]; rfl) rfl (by omega), l96]
@@ -174,9 +174,11 @@ theorem c564Ok : C564Ok F k K Kc D := by
     (fwordG hpre hk01 hS2 hf (o := 64) (by omega) fun j hj => by unfold Slot; omega).trans h64⟩,
     (hcs .r14 rfl).trans ((reg_of hm1 r140).trans (ld1 96 (by omega))),
     (hcs .r15 rfl).trans ((reg_of hm1 r150).trans (ld1 104 (by omega))),
-    (kw 16 (by omega) (by omega) (by omega)).trans L.w16, M2, V2, ⟨hV2, newblk_entry hk01 hN2⟩, ?_, ?_⟩⟩
+    (kw 16 (by omega) (by omega) (by omega)).trans L.w16, M2, V2, ⟨hV2, newblk_entry hk01 hN2⟩, ?_, ?_, ?_⟩⟩
   · rw [hs1]; exact hsum
   · exact vsep_fresh M1 (mapB_append (fun _ h _ => by simp at h) (vs_map V1)) S2 EM2 EV2 hV2 hN2
+  · rw [List.getD_eq_getElem?_getD, hs1, Option.getD_some, Option.some.inj hsum]
+    simpa [vecV, elV] using hlen
 
 end
 

@@ -10,7 +10,8 @@ public import X86.Pilot.ByteVecKit
 `NodeAggCallees.BatchH` states the callee as `CPost` over the model `F.batch`. `cpost_of`: `ADDefs.Post` gives
 `CPost`'s frame (the return address by its word), `SavedOut` and the registry's entries at data bytes outside `sums`'
 block; `r_of`: its result, given `F.batch` is the run at a passing nonce (`BatchM`). `nodeBatch`: `NodeHyps.batch`
-from `aggregateDeferredClaims`, given `BatchM` and `ADDefs.Pre` from `BatchH.Pre` (`BatchPre`).
+from `aggregateDeferredClaims`, given `BatchM` and `ADDefs.Pre` from `BatchH.Pre` (`BatchPre`). `BatchShape`: `F.batch`
+`none` off `ADDefs.Pre`'s shape, which gives those fields of `BatchPre` (`shape_of`).
 -/
 
 namespace X86.Pilot.ADBatchH
@@ -95,6 +96,28 @@ def BatchM (F : Fns) (K Kc : Nat) : Prop :=
 
 /-- **`ADDefs.Pre` from the node's precondition** of the call. -/
 def BatchPre (F : Fns) (K Kc : Nat) : Prop := ∀ m, BatchH.Pre F K m → Pre K Kc m
+
+/-- **The shape `aggregate_deferred_claims` takes** (`ADDefs.Pre`'s fields of the same names): two claims per public
+input, at least one, fewer than `2^32` inputs, `1024` sums per claim, a table of `2^vars` words, `17 ≤ vars ≤ 40`,
+every claim's point of `vars` coordinates, a passing nonce below `2^64 - 1`. -/
+structure Shape (m : MachineData) : Prop where
+  c2 : nc m = 2 * npi m
+  s1024 : PushKit.lenAt m.dmem (sv m) = 1024 * nc m
+  ncPos : 0 < nc m
+  n32 : npi m < 2 ^ 32
+  pow2 : nW m = 2 ^ vars m
+  v17 : 17 ≤ vars m
+  v40 : vars m ≤ 40
+  ptLen : ∀ i < nc m, ptN m i = vars m
+  nonce : ∃ n, IsNonce (f1 (inOf m)) lamBits n ∧ n + 1 < 2 ^ 64
+
+/-- **`F.batch` is `none` off the shape**: at a call with the image loaded (so the count's cells and the label's hash
+are the image's, and the shape a function of `F.batch`'s arguments), a defined model means the shape. -/
+def BatchShape (F : Fns) : Prop := ∀ m, X86.Code.ImageLoaded m → (BatchH.val F m).isSome → Shape m
+
+/-- The shape at the node's call, from its precondition. -/
+theorem shape_of {F : Fns} {K : Nat} {m : MachineData} (hS : BatchShape F) (hpre : BatchH.Pre F K m) : Shape m :=
+  hS m hpre.img hpre.args.2.1
 
 /-- `BatchH`'s result from `ADDefs.Post`'s, `F.batch` the model's run. -/
 theorem r_of {F : Fns} {K Kc : Nat} {m m' : MachineData} (hM : BatchM F K Kc) (hpre : Pre K Kc m)
