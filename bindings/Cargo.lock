@@ -946,7 +946,7 @@ dependencies = [
 
 [[package]]
 name = "proved-sphincs"
-version = "0.18.0"
+version = "0.19.2"
 dependencies = [
  "lean_sphincs",
 ]

@@ -53,7 +53,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools
           targets: x86_64-pc-windows-gnu
 
       - uses: Swatinem/rust-cache@v2
@@ -126,7 +126,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -140,7 +140,7 @@ jobs:
       - name: Check verified leanSPHINCS ELF (Python .so)
         if: runner.os == 'Linux'
         run: |
-          so=$(uv run --extra dev python -c "import py_lean_pq; print(py_lean_pq.__file__)")
+          so=$(uv run --extra dev python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           python3 ../../formal/native/run/check-linked-elf.py --arch x86_64 "$so"
         working-directory: bindings/python
 
@@ -162,6 +162,8 @@ jobs:
           java-version: "25"
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -226,6 +228,8 @@ jobs:
           dotnet-version: "10.0.x"
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -289,6 +293,8 @@ jobs:
           cache-dependency-path: bindings/node/package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -497,7 +503,7 @@ jobs:
             runner: ubuntu-latest
             bundle_dir: aarch64-linux-gnu
             go_dir: linux_arm64
-            go_test_command: CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC="zig cc -target aarch64-linux-gnu" go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64.test .
+            go_test_command: CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC="zig cc -target aarch64-linux-gnu" go test -c -o /tmp/leanpq-arm64.test .
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
@@ -549,5 +555,8 @@ jobs:
 
       - name: Check verified leanSPHINCS ELF (Linux arm64)
         if: matrix.platform.go_dir == 'linux_arm64'
-        run: python3 ../../formal/native/run/check-linked-elf.py --arch aarch64 /tmp/leanpq-arm64.test
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu
+          CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64-gnu.test .
+          python3 ../../formal/native/run/check-linked-elf.py --arch aarch64 /tmp/leanpq-arm64-gnu.test
         working-directory: bindings/go
