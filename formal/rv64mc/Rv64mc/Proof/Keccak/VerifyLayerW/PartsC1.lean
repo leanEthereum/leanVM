@@ -215,7 +215,7 @@ theorem p430W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have hlim : env.stackLimit.toNat + 720 ≤ top.toNat := by omega
   have hlay := env.layout
   have hON : Sumcheck.OptionsAt M (L.d_c264_44b8aa4d.hi + L.d_c264_44b8aa4d.lo) (List.replicate 11 none) := by
-    refine optionsAt_nones (hzS.2.words (List.mem_singleton_self _)) hs0 rfl (fun k hk => ?_) ?_
+    refine optionsAt_nones (hzS.2.words (List.mem_singleton_self _)) hs0 (by decide) (fun k hk => ?_) ?_
     · interval_cases k <;> rfl
     · have := hzS.1; unfold InStatic at this; simp only [Layouts.OptionE.byteSize] at this
       have := env.nextAddr.isLt; omega

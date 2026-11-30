@@ -150,11 +150,13 @@ theorem atLocal_lacc {w zs bs : List E} (hw : w.length = 1600) (hz : zs.length =
 
 /-! ### The static `&[None; 11]` -/
 
-/-- **Eleven `None`s** at a table of `33` zero words of the static data, in a memory where the static data hold. -/
-theorem optionsAt_nones {env : Env} {d : DataRef} {ws : List Word} {M : MachineState} (hw : DataRef.Words env d ws)
-    (hs : env.Static M) (hl : ws.length = 33) (hz : ∀ k < 33, ws.getD k 0 = 0#64)
-    (hn : (d.hi + d.lo).toNat + 264 < 2 ^ 64) :
-    Sumcheck.OptionsAt M (d.hi + d.lo) (List.replicate 11 none) := by
+/-- **`n` `None`s** at a table of zero words of the static data (`3 n` of them), in a memory where the static data
+    hold: the `&[None; n]` slices of `.rodata` (`verify_layer` 224 with `n = 11`; `verify_bus_balance` 288 and
+    `verify_keccak` 450 with `n = 4`). -/
+theorem optionsAt_nones {env : Env} {d : DataRef} {ws : List Word} {M : MachineState} {n : Nat}
+    (hw : DataRef.Words env d ws) (hs : env.Static M) (hl : 3 * n ≤ ws.length) (hz : ∀ k < 3 * n, ws.getD k 0 = 0#64)
+    (hn : (d.hi + d.lo).toNat + 24 * n < 2 ^ 64) :
+    Sumcheck.OptionsAt M (d.hi + d.lo) (List.replicate n none) := by
   refine ⟨by simp only [List.length_replicate, Layouts.OptionE.byteSize]; omega, fun k hk ↦ ?_⟩
   simp only [List.length_replicate] at hk
   simp only [List.getElem_replicate, OptionEAt, Layouts.OptionE.byteSize, Layouts.OptionE.tagOffset,
