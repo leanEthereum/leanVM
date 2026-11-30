@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # End-to-end empirical validation of the native leanSPHINCS verifier proofs and Linux bindings:
 #   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)`
-#      across all fixed-size EthLib verify vectors and `known_answer.hex`.
+#      across all fixed-size EthLib verify vectors and `known_answer.hex`, and the same for leanXMSS
+#      (`LeanXmss.verifyWithKeccak`) across its EthLib verify vectors.
 #   2. Live GDB runtime snapshot capture (ASLR load bias, post-dlopen GOT slots, real stack/heap pointers,
 #      real valid signature bytes, and live ABI postcondition check) across Linux x86-64 callers
 #      (Rust native `.so`, Go cgo, Python PyO3, Node N-API), plus Lean kernel verification of each snapshot
 #      and adversarial edge layouts (aliased inputs, exact `2^64` boundaries, unaligned x86-64 stack).
-#   3. AArch64 linked ELF (`--no-relax`) Lean kernel verification with real valid signature + edge layouts.
+#   3. AArch64 linked ELF (`--no-relax`) Lean kernel verification with real valid signature + edge layouts,
+#      for leanSPHINCS (step 4) and leanXMSS (step 4b), and the same for leanXMSS on an x86-64 static
+#      ELF (step 4c).
 #   4. Full-instruction physical x86-64 CPU vs Kraken `elfStep1` differential verification (valid + tampered +
 #      dual undefined-flag seeds) and concrete AArch64 Kraken `elfStep1` execution across all 23 KAT vectors.
 #
@@ -20,6 +23,7 @@ root=$(cd "$native/../.." && pwd)
 crates=$root/crates
 bindings=$root/bindings
 kat=$crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
+xmss_kat=$crates/lean_xmss/tests/lean_xmss/ethlib/verify/verify_valid_known_answer/data.yaml
 
 callers="native,go,python,node"
 while [[ $# -gt 0 ]]; do
@@ -45,10 +49,11 @@ llvm_objcopy="${LLVM_OBJCOPY:-$(command -v llvm-objcopy || echo "$rust_llvm_bin/
 llvm_strip="${LLVM_STRIP:-$(command -v llvm-strip || echo "$rust_llvm_bin/llvm-strip")}"
 
 echo "=== 1. Build Lean empirical executables ==="
-(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64)
+(cd "$native" && lake build check-sphincs-bytes-kat check-xmss-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64)
 
 echo "=== 2. Lean end-to-end byte-decoder KAT evaluation ==="
 "$native/.lake/build/bin/check-sphincs-bytes-kat" "$crates"
+"$native/.lake/build/bin/check-xmss-bytes-kat" "$crates"
 
 check_witness_axioms() {
   local lean_file=$1
@@ -190,6 +195,32 @@ python3 "$here/elf_witness.py" --arch aarch64 \
   --emit-layout-json "$tmp/arm_layout.json" \
   --out "$tmp/w_arm.lean"
 check_witness_axioms "$tmp/w_arm.lean" "$tmp/w_arm.log"
+
+# leanXMSS: `xmss_verify` kept global in place of `sphincs_verify`, linked the same way, with an
+# EthLib vector the reference verifier accepts as the real (pk, msg, sig).
+link_xmss_elf() {
+  local arch=$1
+  shift
+  clang --target="$arch-unknown-linux-musl" "$@" -c "$native/rustc/asm/signatures-$arch.s" -o "$tmp/sig_xmss_$arch.o"
+  "$llvm_objcopy" --keep-global-symbol=xmss_verify --set-symbol-visibility=xmss_verify=hidden "$tmp/sig_xmss_$arch.o"
+  printf 'int xmss_verify(void*,void*,void*); int _start(void){return xmss_verify(0,0,0);}\n' \
+    | clang --target="$arch-unknown-linux-musl" -x c -c - -o "$tmp/main_xmss_$arch.o"
+  "$rust_lld" -flavor gnu --no-relax -o "$tmp/xmss_$arch" "$tmp/main_xmss_$arch.o" "$tmp/sig_xmss_$arch.o"
+}
+
+echo "=== 4b. leanXMSS AArch64 valid-KAT + edge-layout Lean kernel witness ==="
+link_xmss_elf aarch64
+python3 "$here/elf_witness.py" --scheme xmss --arch aarch64 \
+  --elf "$tmp/xmss_aarch64" --kat-yaml "$xmss_kat" --edge-layouts \
+  --out "$tmp/w_xmss_arm.lean"
+check_witness_axioms "$tmp/w_xmss_arm.lean" "$tmp/w_xmss_arm.log"
+
+echo "=== 4c. leanXMSS x86-64 static-ELF valid-KAT + edge-layout Lean kernel witness ==="
+link_xmss_elf x86_64 -Wa,-mrelax-relocations=no
+python3 "$here/elf_witness.py" --scheme xmss --arch x86_64 \
+  --elf "$tmp/xmss_x86_64" --kat-yaml "$xmss_kat" --edge-layouts \
+  --out "$tmp/w_xmss_x64.lean"
+check_witness_axioms "$tmp/w_xmss_x64.lean" "$tmp/w_xmss_x64.log"
 
 echo "=== 5. Full-instruction physical x86-64 CPU vs Kraken elfStep1 differential check ==="
 python3 "$here/diff_kraken_cpu.py" --undef-seed 0

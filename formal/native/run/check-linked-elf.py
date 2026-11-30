@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Verify that a linked Linux ELF executes the exact proved leanSPHINCS machine code.
+"""Verify that a linked Linux ELF executes the exact proved leanSPHINCS or leanXMSS machine code.
 
 Usage:
-  check-linked-elf.py --arch {x86_64,aarch64} [--asm PATH] ELF_FILE...
+  check-linked-elf.py --arch {x86_64,aarch64} [--scheme {sphincs,xmss}] [--asm PATH] ELF_FILE...
+
+The steps below are written for `--scheme sphincs` (the default). With `--scheme xmss` the entry
+is `xmss_verify`, and the callees are the same five and `LayerSignature::read` and `wots_leaf`.
 
 For each linked ELF (shared library, PIE, or static executable), this script:
   1. Assembles the reference assembly (`formal/native/rustc/asm/signatures-{arch}.s`)
@@ -89,6 +92,12 @@ PANIC_SUFFIXES = (
     "6option13unwrap_failed",
     "17rust_begin_unwind",
 )
+
+# Per scheme: the entry symbol, and how many non-panic functions are reachable from it.
+SCHEMES = {
+    "sphincs": dict(entry="sphincs_verify", expected_count=6),
+    "xmss": dict(entry="xmss_verify", expected_count=8),
+}
 
 
 def sign_extend(value, bits):
@@ -363,6 +372,7 @@ def check_linked_elf(
     ref,
     linked,
     entry="sphincs_verify",
+    expected_count=6,
     allow_stripped=False,
     require_relro=True,
     allow_aarch64_adrp_relax=False,
@@ -675,7 +685,6 @@ def check_linked_elf(
 
     verify_func(entry, entry_vaddr)
 
-    expected_count = 6
     if len(checked_funcs) != expected_count:
         errors.append(
             f"expected {expected_count} verified functions, checked {len(checked_funcs)}: {sorted(checked_funcs)}"
@@ -698,12 +707,13 @@ def check_linked_elf(
 def main():
     parser = argparse.ArgumentParser(description="Verify linked ELF files against proved leanSPHINCS assembly")
     parser.add_argument("--arch", required=True, choices=("x86_64", "aarch64"))
+    parser.add_argument("--scheme", default="sphincs", choices=sorted(SCHEMES), help="Verifier to check")
     parser.add_argument("--asm", help="Path to signatures-{arch}.s")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument(
         "--allow-stripped",
         action="store_true",
-        help="Locate sphincs_verify via unique masked byte pattern when .symtab is stripped",
+        help="Locate the entry via unique masked byte pattern when .symtab is stripped",
     )
     parser.add_argument(
         "--allow-writable-got",
@@ -741,6 +751,7 @@ def main():
             if not check_linked_elf(
                 ref,
                 linked,
+                **SCHEMES[args.scheme],
                 allow_stripped=args.allow_stripped,
                 require_relro=not args.allow_writable_got,
                 allow_aarch64_adrp_relax=args.allow_aarch64_adrp_relax,
