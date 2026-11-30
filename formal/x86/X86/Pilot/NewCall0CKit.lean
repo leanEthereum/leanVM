@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.NewCall0CComp
+public import X86.Pilot.NewCall0CCuts
 public import X86.Pilot.NewCall0XKit
 
 /-!

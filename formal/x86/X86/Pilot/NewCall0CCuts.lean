@@ -7,9 +7,10 @@ public import X86.Pilot.NewCall0CModel
 
 `PC`: what a child slot needs of the inputs, for every child: `i` below `public_inputs.len()` and `children.len()`
 (the bounds checks' `ud2`s), the inputs it reads (`public_inputs[i]`, `children[i]`, the guest, `kbc`, the proof's
-stream scalars and Merkle openings: header, paths, leaves, siblings) data memory, not wrapping, apart from the stack
-window, the registry and the outputs (`RC`); the loaded image apart from those; `group_order`'s assertion (each group
-one run) at the child's layout. `CB`: what every cut keeps, as `NewCall0XCuts.XB` for a child.
+stream scalars and Merkle openings: header, paths, leaves, siblings; Keccak-f's tables) data memory, not wrapping,
+apart from the stack window, the registry and the outputs (`RC`), the stream's scalars apart from the proof record;
+the loaded image apart from those; `group_order`'s assertion (each group one run) at the child's layout. `CB`: what
+every cut keeps, as `NewCall0XCuts.XB` for a child.
 -/
 
 namespace X86.Pilot.NewCall0CCuts
@@ -43,6 +44,9 @@ variable [XHost]
 structure PC (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   imgA : ImgApart [(outE m (sOf m), 48 * (eOf m - sOf m)), (base, size), (Z m, stack + KS + 8)]
+  imgS : X86.Code.image.All fun l ds _ => ∀ j < usizes ds,
+    ¬InAny [(outE m (sOf m), 48 * (eOf m - sOf m)), (base, size), (Z m, stack + KS + 8)]
+      ((Labels.label l).toBitVec + BitVec.ofNat 64 j)
   piH : RC m (cw m 8) 24
   piLt : ∀ i < nC m, i < lenAt m.dmem (cw m 8)
   piE : ∀ i < nC m, RC m (piA m i) 32
@@ -51,6 +55,12 @@ structure PC (m : MachineData) : Prop where
   gE : RC m (gA m) 160
   kE : RC m (cw m 40) 8
   sE : ∀ i < nC m, ∀ j < (cIn m i).z.L, RC m (SkipScalars.elemAt (cIn m i).z.b j) 16
+  sP : ∀ i < nC m, ∀ j < (cIn m i).z.L, Apart (SkipScalars.elemAt (cIn m i).z.b j) 16 (prA m i) 48
+  rc : RC m (KeccakF.tbl KeccakF.rcL) 192
+  rcLo : (KeccakF.tbl KeccakF.rcL).toNat < 2 ^ 32
+  rho : RC m (KeccakF.tbl KeccakF.rhoL) 100
+  pi : RC m (KeccakF.tbl KeccakF.piL) 200
+  rhoPi : Apart (KeccakF.tbl KeccakF.rhoL) 100 (KeccakF.tbl KeccakF.piL) 200
   oH : ∀ i < nC m, ∀ l < oc (cIn m i), RC m (ob (cIn m i) + BitVec.ofNat 64 (24 * l)) 24
   oP : ∀ i < nC m, ∀ l < oc (cIn m i), ∀ j < pl (cIn m i) l, RC m (pA (cIn m i) l j) 56 ∧
     RC m (word m.dmem (pA (cIn m i) l j + BitVec.ofNat 64 8))

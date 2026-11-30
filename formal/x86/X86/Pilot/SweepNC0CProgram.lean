@@ -3,6 +3,8 @@ module
 public import X86.Pilot.SweepNC0SProgram
 public import X86.Pilot.NewCall0CComp
 public import X86.Pilot.NewCall0CSteps1
+public import X86.Pilot.NewCall0CSteps2
+public import X86.Pilot.NewCall0CSteps4
 
 /-!
 # `__aggregate_with`'s witness task in the program, its three arms by steps
@@ -52,8 +54,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s97 : NewCall0CComp.S97 k
-  s102 : NewCall0CComp.S102 k
   s1193 : NewCall0CComp.S1193 k
   s1218 : NewCall0CComp.S1218 k
   s1267 : NewCall0CComp.S1267 k
@@ -161,29 +161,33 @@ structure Rest (k : Nat) : Prop where
   s1620 : NewCall0CComp.S1620 k
 
 /-- **The child steps**: the proved ones in the program, the rest assumed. -/
-theorem steps_of (h : Host.prog = X86.Code.prog) (hr : Rest X86.Code.F.New_call.offset) :
+theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest X86.Code.F.New_call.offset) :
     NewCall0CComp.Steps X86.Code.F.New_call.offset := by
   have hp := X86.Code.F.New_call.placed h
-  exact { s42 := hr.s42, s87 := NewCall0CSteps1.s87 hp, s97 := hr.s97, s102 := hr.s102, s1193 := hr.s1193, s1218 :=
-    hr.s1218, s1267 := hr.s1267, s1296 := hr.s1296, s1323 := hr.s1323, s1553 := hr.s1553, s1560 := hr.s1560, s1563 :=
-    hr.s1563, s1572 := hr.s1572, s1612 := hr.s1612, s1649 := hr.s1649, s1652 := hr.s1652, s1661 := hr.s1661, s1667 :=
-    hr.s1667, s1678 := hr.s1678, s1684 := hr.s1684, s1694 := hr.s1694, s1697 := hr.s1697, s1703 := hr.s1703, s1717 :=
-    hr.s1717, s1731 := hr.s1731, s1743 := hr.s1743, s1754 := hr.s1754, s1759 := hr.s1759, s1773 := hr.s1773, s1788 :=
-    hr.s1788, s1820 := hr.s1820, s1825 := hr.s1825, s1833 := hr.s1833, s1840 := hr.s1840, s1846 := hr.s1846, s1852 :=
-    hr.s1852, s1854 := hr.s1854, s1858 := hr.s1858, s1869 := hr.s1869, s1897 := hr.s1897, s1911 := hr.s1911, s1923 :=
-    hr.s1923, s1946 := hr.s1946, s1957 := hr.s1957, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 :=
-    hr.s2058, s2086 := NewCall0CSteps1.s2086 hp, s2089 := hr.s2089, s2104 := hr.s2104, s2106 := hr.s2106, s2114 :=
-    NewCall0CSteps1.s2114 hp, s2122 := hr.s2122, s2125 := hr.s2125, s2138 := hr.s2138, s2148 := hr.s2148, s2166 :=
-    hr.s2166, s2192 := hr.s2192, s2218 := hr.s2218, s2224 := hr.s2224, s2228 := hr.s2228, s2234 :=
-    NewCall0CSteps1.s2234 hp, s2241 := hr.s2241, s2262 := hr.s2262, s2283 := hr.s2283, s2311 := hr.s2311, s2315 :=
-    hr.s2315, s2321 := hr.s2321, s2332 := hr.s2332, s2373 := hr.s2373, s2377 := hr.s2377, s2417 := hr.s2417, s2429 :=
-    hr.s2429, s2443 := hr.s2443, s2451 := hr.s2451, s2486 := hr.s2486, s2493 := hr.s2493, s2513 := hr.s2513, s2517 :=
-    hr.s2517, s2527 := hr.s2527, s2529 := hr.s2529, s2536 := hr.s2536, s2547 := hr.s2547, s2559 := hr.s2559, s2562 :=
-    hr.s2562, s2610 := hr.s2610, s2627 := hr.s2627, s2648 := hr.s2648, s2657 := hr.s2657, s2662 := hr.s2662, s2665 :=
-    hr.s2665, s2691 := hr.s2691, s2696 := hr.s2696, s2700 := hr.s2700, s2714 := hr.s2714, s2719 := hr.s2719, s1969 :=
-    hr.s1969, s1974 := hr.s1974, s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997, s2002 :=
-    hr.s2002, s2006 := hr.s2006, s2011 := hr.s2011, s2018 := hr.s2018, s2021 := hr.s2021, s2028 := hr.s2028, s1798 :=
-    hr.s1798, s1804 := hr.s1804, s1809 := hr.s1809, s1617 := hr.s1617, s1620 := hr.s1620 }
+  have hns := Spec.at_entry (X86.Code.F.Next_scalar.placed h) X86.Code.F.Next_scalar.entry_at
+    (NextScalar.nextScalarImg h)
+  exact {
+    s42 := hr.s42, s87 := NewCall0CSteps1.s87 hp, s97 := NewCall0CSteps2.s97 hp hns,
+    s102 := NewCall0CSteps4.s102 hp hlibc.mallocOk, s1193 := hr.s1193, s1218 := hr.s1218, s1267 := hr.s1267,
+    s1296 := hr.s1296, s1323 := hr.s1323, s1553 := hr.s1553, s1560 := hr.s1560, s1563 := hr.s1563, s1572 := hr.s1572,
+    s1612 := hr.s1612, s1649 := hr.s1649, s1652 := hr.s1652, s1661 := hr.s1661, s1667 := hr.s1667, s1678 := hr.s1678,
+    s1684 := hr.s1684, s1694 := hr.s1694, s1697 := hr.s1697, s1703 := hr.s1703, s1717 := hr.s1717, s1731 := hr.s1731,
+    s1743 := hr.s1743, s1754 := hr.s1754, s1759 := hr.s1759, s1773 := hr.s1773, s1788 := hr.s1788, s1820 := hr.s1820,
+    s1825 := hr.s1825, s1833 := hr.s1833, s1840 := hr.s1840, s1846 := hr.s1846, s1852 := hr.s1852, s1854 := hr.s1854,
+    s1858 := hr.s1858, s1869 := hr.s1869, s1897 := hr.s1897, s1911 := hr.s1911, s1923 := hr.s1923, s1946 := hr.s1946,
+    s1957 := hr.s1957, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 := hr.s2058,
+    s2086 := NewCall0CSteps1.s2086 hp, s2089 := hr.s2089, s2104 := hr.s2104, s2106 := hr.s2106,
+    s2114 := NewCall0CSteps1.s2114 hp, s2122 := hr.s2122, s2125 := hr.s2125, s2138 := hr.s2138, s2148 := hr.s2148,
+    s2166 := hr.s2166, s2192 := hr.s2192, s2218 := hr.s2218, s2224 := hr.s2224, s2228 := hr.s2228,
+    s2234 := NewCall0CSteps1.s2234 hp, s2241 := hr.s2241, s2262 := hr.s2262, s2283 := hr.s2283, s2311 := hr.s2311,
+    s2315 := hr.s2315, s2321 := hr.s2321, s2332 := hr.s2332, s2373 := hr.s2373, s2377 := hr.s2377, s2417 := hr.s2417,
+    s2429 := hr.s2429, s2443 := hr.s2443, s2451 := hr.s2451, s2486 := hr.s2486, s2493 := hr.s2493, s2513 := hr.s2513,
+    s2517 := hr.s2517, s2527 := hr.s2527, s2529 := hr.s2529, s2536 := hr.s2536, s2547 := hr.s2547, s2559 := hr.s2559,
+    s2562 := hr.s2562, s2610 := hr.s2610, s2627 := hr.s2627, s2648 := hr.s2648, s2657 := hr.s2657, s2662 := hr.s2662,
+    s2665 := hr.s2665, s2691 := hr.s2691, s2696 := hr.s2696, s2700 := hr.s2700, s2714 := hr.s2714, s2719 := hr.s2719,
+    s1969 := hr.s1969, s1974 := hr.s1974, s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997,
+    s2002 := hr.s2002, s2006 := hr.s2006, s2011 := hr.s2011, s2018 := hr.s2018, s2021 := hr.s2021, s2028 := hr.s2028,
+    s1798 := hr.s1798, s1804 := hr.s1804, s1809 := hr.s1809, s1617 := hr.s1617, s1620 := hr.s1620 }
 
 end
 
@@ -201,7 +205,7 @@ theorem newCall0CRR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
       (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
       (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
         (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
-  newCall0CR h hlibc (NewCall0CProgram.steps_of h hc) hx hr
+  newCall0CR h hlibc (NewCall0CProgram.steps_of h hlibc hc) hx hr
 
 end
 
