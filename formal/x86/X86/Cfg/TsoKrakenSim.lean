@@ -10,7 +10,8 @@ Kraken's instruction semantics reads and writes data memory only through `Machin
 `storeAvx`; everything else it computes from the registers, flags, DF and the instruction. So a step run on another
 memory `D`, related to the first memory `d` by a relation `Rm` that loads and stores respect (`MemSim`: a load that
 succeeds on `d` reads the same on `D`, and stores keep the relation), succeeds whenever the first does, and each of
-its outcomes is an outcome of the first with a related memory (`Sim`, `SimPost`).
+its outcomes is an outcome of the first with a related memory (`Sim`, `SimPost`); conversely, when the first does
+not fault, each of its outcomes with a related memory is one of the second's (`BackPost`, `Rm` being functional).
 
 This module holds the relation and its rules for each construct the semantics uses (`sim_load`, `sim_store`,
 `sim_set`, the operand interpreters, `undefined`, `if`, the string loop). `TsoKrakenOps` and `TsoKrakenAvx` apply them
@@ -29,14 +30,22 @@ structure MemSim (Rm : DataMem → DataMem → Prop) : Prop where
     Mem.loadInt D a n = some i
   store : ∀ {d D : DataMem} {a : BitVec 64} {n : Nat} {i : Int} (v : Int), Rm d D → Mem.loadInt d a n = some i →
     Rm (Mem.storeInt d a n v) (Mem.storeInt D a n v)
+  /-- The other run's memory is determined by the first's. -/
+  func : ∀ {d D D' : DataMem}, Rm d D → Rm d D' → D = D'
 
 /-- `s'` is a `P`-outcome `s0` with its memory replaced by one related to `s0`'s. -/
 def SimPost (Rm : DataMem → DataMem → Prop) (P : MachineState → Prop) (s' : MachineState) : Prop :=
   ∃ s0 D, P s0 ∧ Rm s0.data.dmem D ∧ s' = ⟨{ s0.data with dmem := D }, s0.pc⟩
 
-/-- **`e'` simulates `e`**: whatever every outcome of `e` satisfies, `e'` succeeds and each of its outcomes is one of
-`e`'s with a related memory. -/
-def Sim (Rm : DataMem → DataMem → Prop) (e e' : Effects) : Prop := ∀ P, e.All P → e'.All (SimPost Rm P)
+/-- `s0` with its memory replaced by any related one is in `P`. -/
+def BackPost (Rm : DataMem → DataMem → Prop) (P : MachineState → Prop) (s0 : MachineState) : Prop :=
+  ∀ D, Rm s0.data.dmem D → P ⟨{ s0.data with dmem := D }, s0.pc⟩
+
+/-- **`e'` simulates `e` and back**: whatever every outcome of `e` satisfies, `e'` succeeds and each of its outcomes
+is one of `e`'s with a related memory; and when `e` does not fault, each of its outcomes with a related memory is an
+outcome of `e'`. -/
+def Sim (Rm : DataMem → DataMem → Prop) (e e' : Effects) : Prop :=
+  (∀ P, e.All P → e'.All (SimPost Rm P)) ∧ ∀ P, e.All (fun _ ↦ True) → e'.All P → e.All (BackPost Rm P)
 
 /-! ## Loads and stores -/
 
@@ -97,32 +106,37 @@ theorem isSome_of_mem_store {d : DataMem} {a p : BitVec 64} {n : Nat} {v i : Int
 section
 variable {Rm : DataMem → DataMem → Prop}
 
-theorem sim_unimplemented (m : String) (e' : Effects) : Sim Rm (.unimplemented m) e' := fun _ h ↦ h.elim
-theorem sim_gp_unaligned (a : BitVec 64) (n : Nat) (e' : Effects) : Sim Rm (.gp_unaligned a n) e' :=
-  fun _ h ↦ h.elim
-theorem sim_divide_error (e' : Effects) : Sim Rm .divide_error e' := fun _ h ↦ h.elim
-theorem sim_invalid_opcode (e' : Effects) : Sim Rm .invalid_opcode e' := fun _ h ↦ h.elim
+theorem sim_of_fail {e e' : Effects} (h : ∀ P, ¬ e.All P) : Sim Rm e e' :=
+  ⟨fun P hP ↦ (h P hP).elim, fun _ hT _ ↦ (h _ hT).elim⟩
 
-theorem sim_done (a : MachineState) {D : DataMem} (h : Rm a.data.dmem D) :
-    Sim Rm (.done a) (.done ⟨{ a.data with dmem := D }, a.pc⟩) := fun _ hP ↦ ⟨a, D, hP, h, rfl⟩
+theorem sim_unimplemented (m : String) (e' : Effects) : Sim Rm (.unimplemented m) e' := sim_of_fail fun _ h ↦ h
+theorem sim_gp_unaligned (a : BitVec 64) (n : Nat) (e' : Effects) : Sim Rm (.gp_unaligned a n) e' :=
+  sim_of_fail fun _ h ↦ h
+theorem sim_divide_error (e' : Effects) : Sim Rm .divide_error e' := sim_of_fail fun _ h ↦ h
+theorem sim_invalid_opcode (e' : Effects) : Sim Rm .invalid_opcode e' := sim_of_fail fun _ h ↦ h
 
 theorem sim_undefined {α : Type} {inst : NondetSupportingType α} {k k' : α → Effects}
-    (h : ∀ x, Sim Rm (k x) (k' x)) : Sim Rm (@undefined α inst k) (@undefined α inst k') := fun P hP x ↦ h x P (hP x)
+    (h : ∀ x, Sim Rm (k x) (k' x)) : Sim Rm (@undefined α inst k) (@undefined α inst k') :=
+  ⟨fun P hP x ↦ (h x).1 P (hP x), fun P hT hP x ↦ (h x).2 P (hT x) (hP x)⟩
 
 theorem sim_exec {sp : Std.Rco Int64} {k k' : Unit → Effects} (h : Sim Rm (k ()) (k' ())) :
-    Sim Rm (require_exec_access sp k) (require_exec_access sp k') := fun P hP ↦ h P hP
+    Sim Rm (require_exec_access sp k) (require_exec_access sp k') := h
 
 theorem sim_read {a : BitVec 64} {b : UInt64} {k k' : Unit → Effects} (h : Sim Rm (k ()) (k' ())) :
     Sim Rm (require_access require_read_access a b k) (require_access require_read_access a b k') := by
-  intro P hP
-  rw [Effects.All_require_read_access] at hP ⊢
-  exact h P hP
+  refine ⟨fun P hP ↦ ?_, fun P hT hP ↦ ?_⟩
+  · rw [Effects.All_require_read_access] at hP ⊢
+    exact h.1 P hP
+  · rw [Effects.All_require_read_access] at hT hP ⊢
+    exact h.2 P hT hP
 
 theorem sim_write {a : BitVec 64} {b : UInt64} {k k' : Unit → Effects} (h : Sim Rm (k ()) (k' ())) :
     Sim Rm (require_access require_write_access a b k) (require_access require_write_access a b k') := by
-  intro P hP
-  rw [Effects.All_require_write_access] at hP ⊢
-  exact h P hP
+  refine ⟨fun P hP ↦ ?_, fun P hT hP ↦ ?_⟩
+  · rw [Effects.All_require_write_access] at hP ⊢
+    exact h.1 P hP
+  · rw [Effects.All_require_write_access] at hT hP ⊢
+    exact h.2 P hT hP
 
 theorem sim_ite {c : Prop} [Decidable c] {a b a' b' : Effects} (h1 : c → Sim Rm a a') (h2 : ¬ c → Sim Rm b b') :
     Sim Rm (if c then a else b) (if c then a' else b') := by
@@ -144,6 +158,10 @@ theorem sim_dite {c : Prop} [Decidable c] {a a' : c → Effects} {b b' : ¬ c �
 variable (hR : MemSim Rm)
 include hR
 
+theorem sim_done (a : MachineState) {D : DataMem} (h : Rm a.data.dmem D) :
+    Sim Rm (.done a) (.done ⟨{ a.data with dmem := D }, a.pc⟩) :=
+  ⟨fun _ hP ↦ ⟨a, D, hP, h, rfl⟩, fun _ _ hP _ hD' ↦ hR.func h hD' ▸ hP⟩
+
 theorem sim_load {s : MachineData} {D : DataMem} (hD : Rm s.dmem D) {a : BitVec 64} {w : Width}
     {k k' : w.type → MachineData → Effects}
     (hk : ∀ v t D', Rm t.dmem D' → Sim Rm (k v t) (k' v { t with dmem := D' })) :
@@ -157,7 +175,7 @@ theorem sim_load {s : MachineData} {D : DataMem} (hD : Rm s.dmem D) {a : BitVec 
       | some i => k' (.ofInt _ i) { s with dmem := D }
       | none => nonmem_load D a w fun v dmem ↦ k' v { s with dmem })
   cases h : Mem.loadInt s.dmem a w.bytes with
-  | none => exact fun _ hP ↦ hP.elim
+  | none => exact sim_of_fail fun _ hP ↦ hP
   | some i =>
     rw [hR.load hD h]
     exact hk _ s D hD
@@ -174,7 +192,7 @@ theorem sim_store {s : MachineData} {D : DataMem} (hD : Rm s.dmem D) {a : BitVec
       | some _ => k' { s with dmem := Mem.storeInt D a w.bytes v.toInt }
       | none => nonmem_store D a v fun dmem' ↦ k' { s with dmem := dmem' })
   cases h : Mem.loadInt s.dmem a w.bytes with
-  | none => exact fun _ hP ↦ hP.elim
+  | none => exact sim_of_fail fun _ hP ↦ hP
   | some i =>
     rw [hR.load hD h]
     exact hk _ _ (hR.store _ hD h)
@@ -192,7 +210,7 @@ theorem sim_loadAvx {s : MachineData} {D : DataMem} (hD : Rm s.dmem D) {a : BitV
       | some i => k' (.ofInt _ i) { s with dmem := D }
       | none => unimplemented "AVX nonmem load not supported")
   cases h : Mem.loadInt s.dmem a w.bytes with
-  | none => exact fun _ hP ↦ hP.elim
+  | none => exact sim_of_fail fun _ hP ↦ hP
   | some i =>
     rw [hR.load hD h]
     exact hk _ s D hD
@@ -210,7 +228,7 @@ theorem sim_storeAvx {s : MachineData} {D : DataMem} (hD : Rm s.dmem D) {a : Bit
       | some _ => k' { s with dmem := Mem.storeInt D a w.bytes v.toInt }
       | none => unimplemented "AVX nonmem store not supported")
   cases h : Mem.loadInt s.dmem a w.bytes with
-  | none => exact fun _ hP ↦ hP.elim
+  | none => exact sim_of_fail fun _ hP ↦ hP
   | some i =>
     rw [hR.load hD h]
     exact hk _ _ (hR.store _ hD h)

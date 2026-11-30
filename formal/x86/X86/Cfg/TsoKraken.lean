@@ -68,7 +68,14 @@ theorem sim_directives [Labels] (ds : List (Kraken.Sized Directive)) :
 /-- **Kraken's step on a related memory simulates the step.** -/
 theorem step1_sim [Layout] [Labels] (e : Executable) {s : MachineState} {D : DataMem} (hD : Rm s.data.dmem D)
     {P : MachineState → Prop} (h : step1 e s P) : step1 e ⟨{ s.data with dmem := D }, s.pc⟩ (SimPost Rm P) :=
-  sim_directives hR _ s.data D s.pc hD (fun pc t _ h ↦ sim_done ⟨t, pc⟩ h) P h
+  (sim_directives hR _ s.data D s.pc hD (fun pc t _ h ↦ sim_done hR ⟨t, pc⟩ h)).1 P h
+
+/-- **Back**: when Kraken's step from a state does not fault, each outcome with a related memory is an outcome of the
+step on the related memory. -/
+theorem step1_simBack [Layout] [Labels] (e : Executable) {s : MachineState} {D : DataMem} (hD : Rm s.data.dmem D)
+    {P : MachineState → Prop} (hT : step1 e s fun _ ↦ True) (h : step1 e ⟨{ s.data with dmem := D }, s.pc⟩ P) :
+    step1 e s (BackPost Rm P) :=
+  (sim_directives hR _ s.data D s.pc hD (fun pc t _ h ↦ sim_done hR ⟨t, pc⟩ h)).2 P hT h
 
 end
 
@@ -96,6 +103,11 @@ theorem memSim_combines (F : DataMem) : MemSim fun d D ↦ Combines d F D where
     · have h2 := h.2 p
       simp only [ExtHashMap.get?_eq_getElem?] at h2 ⊢
       rw [storeInt_getElem?, storeInt_getElem?, h2, Option.or_assoc]
+  func := by
+    intro d D D' h h'
+    apply ExtHashMap.ext_getElem?
+    intro p
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?, h.2, h'.2]
 
 /-- **Kraken's frame property**, for every instruction. -/
 theorem krakenFrame [Host] : KrakenFrame := by
@@ -123,6 +135,9 @@ theorem memSim_sameDom (K : DataMem) : MemSim (SameDom K) where
     refine ⟨fun h ↦ h.elim id fun h ↦ ?_, Or.inl⟩
     have := isSome_of_mem_store hl h
     rwa [ExtHashMap.get?_eq_getElem?, ← ExtHashMap.mem_iff_isSome_getElem?] at this
+  func := by
+    rintro d D D' ⟨rfl, -⟩ ⟨rfl, -⟩
+    rfl
 
 /-- **Kraken's step maps no new byte and unmaps none**: every outcome's data memory has the state's domain. -/
 def KrakenSameDom [Host] : Prop :=

@@ -20,7 +20,7 @@ meta def simRule (n : Name) : TacticM (Option (TSyntax `tactic)) := do
   let hR := mkIdent `hR
   let hn := mkIdent `hn
   let hk := mkIdent `hk
-  if n == ``Effects.done then return some (← `(tactic| (refine sim_done _ ?_; assumption)))
+  if n == ``Effects.done then return some (← `(tactic| (refine sim_done $hR _ ?_; assumption)))
   if n == ``Reg.interp then
     return some (← `(tactic| (refine sim_reg ?_ fun _ _ _ _ ↦ ?_; assumption; try dsimp only)))
   if n == ``RegOrMem.interp then
