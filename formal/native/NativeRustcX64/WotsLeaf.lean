@@ -13,7 +13,8 @@ public import NativeRustcX64.WotsLeaf.Leaf.Out
 `memset`, `Hasher::update`, `Hasher::finalize` and `keccak_f` meet their contracts
 (`WotsLeafCallees`), meets `WotsLeafPre`/`WotsLeafPost` (`NativeRustcX64.Spec.WotsLeaf`): the
 message digest (`digest_region`), the codeword or the tag 0 (`codeword_region`), the 58 chains
-(`chains_region`), the leaf's hash (`leaf_hash`) and the result (`leaf_out`). With Lean's three
+(`chains_region`), their ends' copy and the leaf's hash (`leaf_hash`) and the result
+(`leaf_out`). With Lean's three
 axioms only.
 -/
 
@@ -33,8 +34,8 @@ public theorem wotsLeaf_spec [ElfHost] {sec k : Nat} (hp : PlacedIn Xmss.WotsLea
   refine Eventually.bind_elf (codeword_region r hp' hc hpre' _ hA) fun st₂ h₂ ↦ ?_
   rcases h₂ with hd | ⟨hpc₂, hA₂, hcw⟩
   · exact .done _ hd
-  · exact pc_at hpc₂ (chains_region hp' hc hpre' hA₂ fun m' hK ↦
-      leaf_hash hp' hc hpre' hK fun m'' hK' ↦ leaf_out hp' hc hpre' hcw hK')
+  · exact pc_at hpc₂ (chains_region hp' hc hpre' hA₂ fun m' hK h13 ↦
+      leaf_hash hp' hc hpre' hK h13 fun m'' hK' h13' ↦ leaf_out hp' hc hpre' hcw hK' h13')
 
 /--
 info: 'NativeRustcX64.wotsLeaf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]

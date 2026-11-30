@@ -10,7 +10,7 @@ public import NativeRustcX64.Hasher.Bytes
 From the entry's machine and the prologue `b0` run from it (to `memset`'s entry): the frame's
 invariant at the callee's entry (`frame_of_entry`: RSP 8 below the base, the saved registers'
 bytes written (`saved_of_covers`), the writes in the stack area, the mapped bytes kept), the
-slots of the layer, `e` and `out` (`Run.prologueSlots`) and the message digest's address at `112`
+slots of the layer, `e` and `out` (`Run.prologueSlots`) and the message digest's address at `1664`
 (`prologue_slots`).
 -/
 
@@ -20,16 +20,16 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-- The registers the prologue pushes, from the frame's byte `2712` up. -/
+/-- The registers the prologue pushes, from the frame's byte `3304` up. -/
 def savedRegs : List Reg64 := [.rbx, .r12, .r13, .r14, .r15, .rbp]
 
 /-- Each saved register's 8 bytes are a write of it (decided on the literal state). -/
 def savedOK (S : SState) : Bool :=
-  (List.range 6).all fun k ↦ covers S.mem 0 (2712 + 8 * k) 8 (.reg (savedRegs.getD k .rax))
+  (List.range 6).all fun k ↦ covers S.mem 0 (3304 + 8 * k) 8 (.reg (savedRegs.getD k .rax))
 
 /-- The writes are in the frame below the return address or in the call's return slot. -/
 def entryWrites (S : SState) : Bool :=
-  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 2760)) || (w.r == 1 && decide (w.off + w.n ≤ 8))
+  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 3352)) || (w.r == 1 && decide (w.off + w.n ≤ 8))
 
 /-- A 64-bit value's 8 bytes. -/
 def regBytes (v : BitVec 64) : List UInt8 := (List.range 8).map (byteOf v)
@@ -145,27 +145,27 @@ theorem bytes_reg (m : MachineData) (extra : List (BitVec 64 × Nat)) (ret : Bit
 
 /-- The frame's bytes written with `v` (decided on the literal state). -/
 theorem frame_covers {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.envR m extra ret) S m') {o n : Nat} (ho : o + n ≤ 2784) {v : Sym}
+    {S : SState} (hm : Match (r.envR m extra ret) S m') {o n : Nat} (ho : o + n ≤ 3376) {v : Sym}
     (hc : covers S.mem 0 o n v = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (r.envR m extra ret)))) :=
-  bytesAt_write_val hm (b := r.base) (sz := 2784) rfl ho hc
+  bytesAt_write_val hm (b := r.base) (sz := 3376) rfl ho hc
 
 /-- `frame_covers` in the frame's environment with read-only extras. -/
 theorem frame_covers_ro {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.envRo m extra ret) S m') {o n : Nat} (ho : o + n ≤ 2784) {v : Sym}
+    {S : SState} (hm : Match (r.envRo m extra ret) S m') {o n : Nat} (ho : o + n ≤ 3376) {v : Sym}
     (hc : covers S.mem 0 o n v = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (r.envRo m extra ret)))) :=
-  bytesAt_write_val hm (b := r.base) (sz := 2784) rfl ho hc
+  bytesAt_write_val hm (b := r.base) (sz := 3376) rfl ho hc
 
 /-- **The saved registers' bytes** a block wrote. -/
 theorem saved_of_covers {m₀ m : MachineData} {ret : BitVec 64} {S : SState}
     (hm : Match (r.envR m₀ [] ret) S m) (h : savedOK S = true) (hm₀ : ∀ x, reg m₀ x = reg r.m0 x) :
-    BytesAt m.dmem (r.off 2712) (savedBytes r.m0) := by
+    BytesAt m.dmem (r.off 3304) (savedBytes r.m0) := by
   unfold savedBytes
   refine bytesAt_words _ _ fun k hk ↦ ?_
   simp only [List.length_map] at hk
   have hk' : k < 6 := by simpa using hk
-  have hc : covers S.mem 0 (2712 + 8 * k) 8 (.reg (savedRegs.getD k .rax)) = true :=
+  have hc : covers S.mem 0 (3304 + 8 * k) 8 (.reg (savedRegs.getD k .rax)) = true :=
     List.all_eq_true.mp h k (List.mem_range.mpr hk')
   have hb := frame_covers hm (by omega) hc
   rw [bytes_reg, hm₀] at hb
@@ -211,11 +211,11 @@ theorem prologue_slots {m : MachineData} {ret : BitVec 64} {S : SState}
     (h8 : covers S.mem 0 8 8 (.reg .rdx) = true)
     (h52 : covers S.mem 0 52 4 (.un .trunc .W32 (.reg .rcx)) = true)
     (h96 : covers S.mem 0 96 8 (.reg .rdi) = true)
-    (h1 : covers S.mem 0 112 4 (.un .trunc .W32 (.reg .rcx)) = true)
-    (h2 : covers S.mem 0 116 2 (.lit 0) = true)
-    (h3 : covers S.mem 0 118 1 (.un .trunc .W8 (.bin .shl .W32 (.reg .rdx) (.lit 7))) = true)
-    (h4 : covers S.mem 0 119 1 (.lit 12) = true) (h5 : covers S.mem 0 120 8 (.lit 0) = true) :
-    SlotsAt r m (r.prologueSlots ++ [(112, 16, r.addr 12 0)]) := by
+    (h1 : covers S.mem 0 1664 4 (.un .trunc .W32 (.reg .rcx)) = true)
+    (h2 : covers S.mem 0 1668 2 (.lit 0) = true)
+    (h3 : covers S.mem 0 1670 1 (.un .trunc .W8 (.bin .shl .W32 (.reg .rdx) (.lit 7))) = true)
+    (h4 : covers S.mem 0 1671 1 (.lit 12) = true) (h5 : covers S.mem 0 1672 8 (.lit 0) = true) :
+    SlotsAt r m (r.prologueSlots ++ [(1664, 16, r.addr 12 0)]) := by
   have e8 := frame_covers hm (by decide) h8
   have e52 := frame_covers hm (by decide) h52
   have e96 := frame_covers hm (by decide) h96
@@ -229,7 +229,7 @@ theorem prologue_slots {m : MachineData} {ret : BitVec 64} {S : SState}
   rw [hE] at e52 e1
   rw [show (Sym.lit 12).eval (r.envR r.m0 [] ret) = BitVec.ofNat 64 12 from rfl, bytes_byte] at e4
   rw [show (Sym.lit 0).eval (r.envR r.m0 [] ret) = BitVec.ofNat 64 0 from rfl, bytes_zero] at e5 e2
-  have e3' : BytesAt m.dmem (r.off 118) (((u32Bytes r.hi).drop 2).take 1) := by
+  have e3' : BytesAt m.dmem (r.off 1670) (((u32Bytes r.hi).drop 2).take 1) := by
     rw [show r.hi = layerHi (reg r.m0 .rdx).toNat 0 from rfl, ← byte_hi2]
     exact e3
   refine ⟨⟨length_regBytes _, by norm_num, e8⟩, ⟨by simp [u32Bytes, Native.XmssVerifier.bytes],

@@ -473,6 +473,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang llvm gdb
       - name: Forbid proof escapes
         run: python3 -I formal/tools/escape-scan.py formal/native
+      # The proofs are about `rustc/asm/*.s`, which `rustc/build.sh` writes from the three crates and the
+      # entry crate beside it. `--check` rebuilds it in two trees with the pinned compiler and compares
+      # both with the committed assembly and `SHA256SUMS`, so the proved instructions are the ones this
+      # commit's Rust compiles to.
+      - name: Check the proved assembly is what this commit's Rust compiles to
+        run: |
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/native/rustc/rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal \
+            --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
+          formal/native/rustc/build.sh --check
       - name: Restore the Lake build
         id: lake-cache
         uses: actions/cache/restore@v4
@@ -494,7 +504,11 @@ jobs:
         run: |
           lake build
           lake build NativeRustcArm.SphincsVerify.Axioms
-          lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64
+          lake build check-sphincs-bytes-kat check-xmss-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64
+      # leanXMSS's decoders and byte model against EthLib's verification vectors (leanSPHINCS's run in
+      # empirical-check.sh below).
+      - name: leanXMSS's statement on EthLib's vectors
+        run: formal/native/.lake/build/bin/check-xmss-bytes-kat crates
       - name: Check ingestion wrappers and assembly faithfulness
         working-directory: formal/native
         run: |
@@ -505,21 +519,31 @@ jobs:
         run: |
           {
             echo 'import NativeRustcX64.Sphincs'
+            echo 'import NativeRustcX64.Xmss'
             echo '#print axioms NativeRustcX64.SphincsVerifier.verify_correct'
             echo '#print axioms NativeRustcX64.SphincsVerifier.verify_confined'
+            echo '#print axioms NativeRustcX64.XmssVerifier.verify_correct'
+            echo '#print axioms NativeRustcX64.XmssVerifier.verify_confined'
           } > "$RUNNER_TEMP/axioms_x64.lean"
           lake env lean "$RUNNER_TEMP/axioms_x64.lean" | tee "$RUNNER_TEMP/axioms_x64.txt"
-          for t in verify_correct verify_confined; do
-            grep -qF "'NativeRustcX64.SphincsVerifier.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
+          for v in SphincsVerifier XmssVerifier; do
+            for t in verify_correct verify_confined; do
+              grep -qF "'NativeRustcX64.$v.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
+            done
           done
           {
             echo 'import NativeRustcArm.Sphincs'
+            echo 'import NativeRustcArm.Xmss'
             echo '#print axioms NativeRustcArm.SphincsVerifier.verify_correct'
             echo '#print axioms NativeRustcArm.SphincsVerifier.verify_confined'
+            echo '#print axioms NativeRustcArm.XmssVerifier.verify_correct'
+            echo '#print axioms NativeRustcArm.XmssVerifier.verify_confined'
           } > "$RUNNER_TEMP/axioms_arm.lean"
           lake env lean "$RUNNER_TEMP/axioms_arm.lean" | tee "$RUNNER_TEMP/axioms_arm.txt"
-          for t in verify_correct verify_confined; do
-            grep -qF "'NativeRustcArm.SphincsVerifier.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
+          for v in SphincsVerifier XmssVerifier; do
+            for t in verify_correct verify_confined; do
+              grep -qF "'NativeRustcArm.$v.$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
+            done
           done
       - name: Build native Rust bindings and run empirical validation suite
         run: |

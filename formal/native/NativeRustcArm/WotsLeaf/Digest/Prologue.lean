@@ -25,13 +25,13 @@ def savedRegs : List XReg := [.X29, .X30, .X28, .X27, .X26, .X25, .X24, .X23, .X
 
 /-- Each saved register's 8 bytes are a write of it (decided on the literal state). -/
 def savedOK (S : SState) : Bool :=
-  (List.range 12).all fun k ↦ covers S.mem 0 (2656 + 8 * k) 8 (.reg (savedRegs.getD k .X0))
+  (List.range 12).all fun k ↦ covers S.mem 0 (3248 + 8 * k) 8 (.reg (savedRegs.getD k .X0))
 
 /-- The writes are in the frame (region 0). -/
-def inFrame (S : SState) : Bool := S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 2752)
+def inFrame (S : SState) : Bool := S.mem.all fun w ↦ w.r == 0 && decide (w.off + w.n ≤ 3344)
 
-/-- The prologue's slots: `e` at 24, `hi` at 28 (`L1`), the message digest's address at 1776. -/
-def Run.prologueSlots (r : Run) : List Slot := [(24, 4, u32Bytes r.e), (28, 4, u32Bytes r.hi)]
+/-- The prologue's slots: `e` at 32, `hi` at 36 (`L1`), the message digest's address at 1376. -/
+def Run.prologueSlots (r : Run) : List Slot := [(32, 4, u32Bytes r.e), (36, 4, u32Bytes r.hi)]
 
 end
 
@@ -62,14 +62,14 @@ theorem bytes_reg (m : MachineData) (x : XReg) :
 /-- **The saved registers' bytes** a block wrote. -/
 theorem saved_of_covers {m₀ m : MachineData} {S : SState} (hm : Match (r.env m₀) S m)
     (h : savedOK S = true) (hm₀ : ∀ x, m₀.regs.getXReg x = r.m0.regs.getXReg x) :
-    BytesAt m.dmem (r.off 2656) (savedBytes r.m0) := by
+    BytesAt m.dmem (r.off 3248) (savedBytes r.m0) := by
   unfold savedBytes
   refine bytesAt_words _ _ fun k hk ↦ ?_
   simp only [List.length_map] at hk
   have hk' : k < 12 := by simpa using hk
-  have hc : covers S.mem 0 (2656 + 8 * k) 8 (.reg (savedRegs.getD k .X0)) = true :=
+  have hc : covers S.mem 0 (3248 + 8 * k) 8 (.reg (savedRegs.getD k .X0)) = true :=
     List.all_eq_true.mp h k (List.mem_range.mpr hk')
-  have hb := bytesAt_write_val hm (b := r.base) (sz := 2752) rfl (by omega) hc
+  have hb := bytesAt_write_val hm (b := r.base) (sz := 3344) rfl (by omega) hc
   rw [bytes_reg, hm₀] at hb
   rw [Run.off, addr_add_add, List.getElem_map]
   convert hb using 3
@@ -92,7 +92,7 @@ theorem stackArea_of_inFrame (hpre : r.Pre) {m₀ : MachineData} {S : SState}
 /-- **The frame's invariant after the prologue.** -/
 theorem frame_of_entry (hpre : r.Pre) {m : MachineData} {S : SState}
     (hm : Match (r.env r.m0) S m) (hwf : (r.env r.m0).WF) (hsp : S.sp = .ptr 0 0)
-    (hx29 : S.reg .X29 = some (.ptr 0 2656)) (hin : inFrame S = true) (hsv : savedOK S = true) :
+    (hx29 : S.reg .X29 = some (.ptr 0 3248)) (hin : inFrame S = true) (hsv : savedOK S = true) :
     r.Frame m := by
   refine ⟨?_, ?_, saved_of_covers hm hsv fun _ ↦ rfl, fun p hp ↦ ?_, hm.kept hwf⟩
   · rw [hm.sp, hsp]
@@ -104,10 +104,10 @@ theorem frame_of_entry (hpre : r.Pre) {m : MachineData} {S : SState}
 
 /-- The frame's bytes written with `v` (decided on the literal state). -/
 theorem frame_covers {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o n : Nat} (ho : o + n ≤ 2752) {v : Sym}
+    (hm : Match (r.env m vars) S m') {o n : Nat} (ho : o + n ≤ 3344) {v : Sym}
     (hc : covers S.mem 0 o n v = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (r.env m vars)))) :=
-  bytesAt_write_val hm (b := r.base) (sz := 2752) rfl ho hc
+  bytesAt_write_val hm (b := r.base) (sz := 3344) rfl ho hc
 
 omit [Labels] in
 theorem range_take (f : Nat → UInt8) (n k : Nat) :
@@ -116,15 +116,15 @@ theorem range_take (f : Nat → UInt8) (n k : Nat) :
 
 /-- **The prologue's slots and the message digest's address** from its writes. -/
 theorem prologue_slots {m : MachineData} {S : SState} (hm : Match (r.env r.m0) S m)
-    (h24 : covers S.mem 0 24 4 (.reg .X3) = true)
-    (h28 : covers S.mem 0 28 4 (.un (.ubfm 9 8) .W32 (.reg .X2)) = true)
-    (h1 : covers S.mem 0 1776 4 (.reg .X3) = true)
-    (h2 : covers S.mem 0 1780 2 (.un (.ubfm 9 8) .W32 (.reg .X2)) = true)
-    (h3 : covers S.mem 0 1782 1 (.un (.ubfm 25 24) .W32 (.reg .X2)) = true)
-    (h4 : covers S.mem 0 1783 1 (.lit 12) = true) (h5 : covers S.mem 0 1784 8 (.lit 0) = true) :
-    SlotsAt r m (r.prologueSlots ++ [(1776, 16, r.addr 12 0)]) := by
-  have e24 := frame_covers hm (by decide) h24
-  have e28 := frame_covers hm (by decide) h28
+    (h32 : covers S.mem 0 32 4 (.reg .X3) = true)
+    (h36 : covers S.mem 0 36 4 (.un (.ubfm 9 8) .W32 (.reg .X2)) = true)
+    (h1 : covers S.mem 0 1376 4 (.reg .X3) = true)
+    (h2 : covers S.mem 0 1380 2 (.un (.ubfm 9 8) .W32 (.reg .X2)) = true)
+    (h3 : covers S.mem 0 1382 1 (.un (.ubfm 25 24) .W32 (.reg .X2)) = true)
+    (h4 : covers S.mem 0 1383 1 (.lit 12) = true) (h5 : covers S.mem 0 1384 8 (.lit 0) = true) :
+    SlotsAt r m (r.prologueSlots ++ [(1376, 16, r.addr 12 0)]) := by
+  have e32 := frame_covers hm (by decide) h32
+  have e36 := frame_covers hm (by decide) h36
   have e1 := frame_covers hm (by decide) h1
   have e2 := frame_covers hm (by decide) h2
   have e3 := frame_covers hm (by decide) h3
@@ -134,17 +134,17 @@ theorem prologue_slots {m : MachineData} {S : SState} (hm : Match (r.env r.m0) S
     bytes_e _
   have hH : (List.range 4).map (byteOf ((Sym.un (.ubfm 9 8) .W32 (.reg .X2)).eval (r.env r.m0))) =
       u32Bytes r.hi := bytes_hi _
-  rw [hE] at e24 e1
-  rw [hH] at e28
-  have e2' : BytesAt m.dmem (r.off 1780) ((u32Bytes r.hi).take 2) := by
+  rw [hE] at e32 e1
+  rw [hH] at e36
+  have e2' : BytesAt m.dmem (r.off 1380) ((u32Bytes r.hi).take 2) := by
     rw [← hH, range_take]
     exact e2
-  have e3' : BytesAt m.dmem (r.off 1782) (((u32Bytes r.hi).drop 2).take 1) := by
+  have e3' : BytesAt m.dmem (r.off 1382) (((u32Bytes r.hi).drop 2).take 1) := by
     rw [show r.hi = layerHi (r.m0.regs.getXReg .X2).toBitVec.toNat 0 from rfl, ← byte_hi2]
     exact e3
   rw [show (Sym.lit 12).eval (r.env r.m0) = BitVec.ofNat 64 12 from rfl, bytes_byte] at e4
   rw [show (Sym.lit 0).eval (r.env r.m0) = BitVec.ofNat 64 0 from rfl, bytes_zero] at e5
-  refine ⟨⟨rfl, by norm_num, e24⟩, ⟨rfl, by norm_num, e28⟩,
+  refine ⟨⟨rfl, by norm_num, e32⟩, ⟨rfl, by norm_num, e36⟩,
     ⟨by simp [Run.addr, address, length_u32Bytes], by norm_num, ?_⟩, trivial⟩
   rw [Run.addr_eq]
   refine BytesAt.append e1 ?_

@@ -8,7 +8,7 @@ public import NativeRustcX64.WotsLeaf.Finish
 
 From `b6` (directive 47, `Run.AtCheck`): if the digest's top 12 bits are set (`b6`) or it is not
 a codeword (`b7`), the tag `0` at `out` and the return (`fail_path`); else `hi` at `8` (`b8`), the
-58 digits at `614` (the loop `b9`), `hi >> 16` at `48` (`b10`), and the jump to the chains' loop
+58 digits at `270` (the loop `b9`), `hi >> 16` at `48` (`b10`), and the jump to the chains' loop
 `b15` (directive 177) with `Run.AtChains0` (`codeword_region`).
 -/
 
@@ -25,11 +25,11 @@ def Run.hi16 (r : Run) : BitVec 64 := BinOp.apply .shr .W32 r.layerW (BitVec.ofN
 /-- The slots of the chains: `hi`, `hi >> 16`, `e`, `out`, `P`'s address, the digits. -/
 def Run.chainSlots (r : Run) : List Slot :=
   [(8, 8, regBytes r.layerW), (48, 4, (List.range 4).map (byteOf r.hi16)), (52, 4, u32Bytes r.e),
-    (96, 8, regBytes r.out), (104, 8, regBytes (reg r.m0 .rsi)), (614, 58, r.digitsPre 58)]
+    (96, 8, regBytes r.out), (104, 8, regBytes (reg r.m0 .rsi)), (270, 58, r.digitsPre 58)]
 
-/-- **At the chains' loop, chain 0**: what the frame keeps, RDX `0`, R12 the frame's byte `112`. -/
+/-- **At the chains' loop, chain 0**: what the frame keeps, RDX `0`, R12 the frame's byte `704`. -/
 def Run.AtChains0 [Labels] (r : Run) (m : MachineData) : Prop :=
-  Keep r r.chainSlots m ∧ Run.RegIs m .rdx (BitVec.ofNat 64 0) ∧ Run.RegIs m .r12 (r.off 112) ∧
+  Keep r r.chainSlots m ∧ Run.RegIs m .rdx (BitVec.ofNat 64 0) ∧ Run.RegIs m .r12 (r.off 704) ∧
     Run.RegIs m .r13 (Labels.label "memcpy").toBitVec ∧
     Run.RegIs m .rbx (Labels.label "memset").toBitVec
 
@@ -41,17 +41,17 @@ section
 variable {r : Run} [Labels]
 
 /-- The digest's low word, loaded. -/
-theorem load_lo {m : MachineData} (h : BytesAt m.dmem (r.off 112) r.digest32)
+theorem load_lo {m : MachineData} (h : BytesAt m.dmem (r.off 1664) r.digest32)
     (extra : List (BitVec 64 × Nat)) (ret : BitVec 64) :
-    (r.envR m extra ret).load 0 112 8 = r.lo := by
+    (r.envR m extra ret).load 0 1664 8 = r.lo := by
   have := BytesAt.slice h 0 8
   rw [List.drop_zero, Run.off, addr_add_add] at this
   exact Env.load_of_bytesAt (by simp [length_digest32]) this
 
 /-- The digest's high word, loaded. -/
-theorem load_hiW {m : MachineData} (h : BytesAt m.dmem (r.off 112) r.digest32)
+theorem load_hiW {m : MachineData} (h : BytesAt m.dmem (r.off 1664) r.digest32)
     (extra : List (BitVec 64 × Nat)) (ret : BitVec 64) :
-    (r.envR m extra ret).load 0 120 8 = r.hiW := by
+    (r.envR m extra ret).load 0 1672 8 = r.hiW := by
   have := BytesAt.slice h 8 8
   rw [Run.off, addr_add_add] at this
   exact Env.load_of_bytesAt (by simp [length_digest32]) this
@@ -71,7 +71,7 @@ theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xm
   -- `b6`: the top bits.
   refine frameStep r hp hpre b6_in_code (List.cons_ne_nil _ _) run_b6 (by decide) rfl hA trivial
     extraOK_nil trivial trivial trivial fun st6 hm6 hK6 _ hpc6 ↦ ?_
-  have hD6 : BytesAt st6.data.dmem (r.off 112) r.digest32 := hK6.2.2.2.2.2.1.2.2
+  have hD6 : BytesAt st6.data.dmem (r.off 1664) r.digest32 := hK6.2.2.2.2.2.1.2.2
   have h96 : BytesAt st6.data.dmem (r.off 96) (regBytes r.out) := hK6.2.2.2.1.2.2
   have hc6 := pc_cond hpc6 (b6_cond run_b6 (load_hiW hA.2.2.2.2.2.1.2.2 _ _))
   by_cases h52 : r.hiW.toNat < 2 ^ 52
@@ -90,7 +90,7 @@ theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xm
   refine frameStep r hp hpre b7_in_code (List.cons_ne_nil _ _) run_b7 (by decide) rfl hK6 trivial
     extraOK_nil ⟨(hm6.regs .rdx _ rfl).trans ((load_hiW hA.2.2.2.2.2.1.2.2 _ _).trans
       (load_hiW hD6 _ _).symm), trivial⟩ trivial trivial fun st7 hm7 hK7 _ hpc7 ↦ ?_
-  have hD7 : BytesAt st7.data.dmem (r.off 112) r.digest32 := hK7.2.2.2.2.2.1.2.2
+  have hD7 : BytesAt st7.data.dmem (r.off 1664) r.digest32 := hK7.2.2.2.2.2.1.2.2
   have hc7 := pc_cond hpc7 (b7_cond run_b7 (load_lo hD6 _ _) (load_hiW hD6 _ _) h52)
   rw [← Run.dNum] at hc7
   cases hcw : isCodeword r.dNum
@@ -104,7 +104,7 @@ theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xm
   refine pc_at hc7 ?_
   -- `b8`: `hi` at 8.
   have hK7' : Keep r [(52, 4, u32Bytes r.e), (96, 8, regBytes r.out),
-      (104, 8, regBytes (reg r.m0 .rsi)), (112, 32, r.digest32)] st7.data := ⟨hK7.1, hK7.2.2⟩
+      (104, 8, regBytes (reg r.m0 .rsi)), (1664, 32, r.digest32)] st7.data := ⟨hK7.1, hK7.2.2⟩
   refine frameStep r hp hpre b8_in_code (List.cons_ne_nil _ _) run_b8 (by decide) rfl hK7'
     trivial extraOK_nil trivial trivial trivial fun st8 hm8 hK8 _ hpc8 ↦ pc_at hpc8 ?_
   have h8 : BytesAt st8.data.dmem (r.off 8) (regBytes r.layerW) := by
@@ -141,7 +141,7 @@ theorem codeword_region : RegionSpec (fun r m ↦ r.AtCheck m) NativeRustcX64.Xm
       show BinOp.apply .shr .W32 ((r.envR st.data [] _).load 0 8 8) (BitVec.ofNat 64 16) = _
       rw [r.load_word hK9.2.1.2.2]
       rfl] at this
-  have hD10 := hkb10 614 _ (by rw [length_digitsPre]; omega)
+  have hD10 := hkb10 270 _ (by rw [length_digitsPre]; omega)
     (by rw [length_digitsPre]; decide) hD9
   refine .done _ (.inr ⟨?_, ⟨⟨hK10.1, hK10.2.1, ⟨by simp, by norm_num, h48⟩, hK10.2.2.1, hK10.2.2.2.1,
     hK10.2.2.2.2.1, ⟨length_digitsPre _ _, by norm_num, hD10⟩, trivial⟩, regIs_lit hm10 rfl,

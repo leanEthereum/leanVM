@@ -12,46 +12,48 @@ public import NativeRustcArm.Code.Xmss.WotsLeaf
 /-!
 # `wots_leaf` on AArch64: its map, its frame, its regions
 
-rustc compiles `lean_xmss::wots::wots_leaf` (blocks `b0` to `b50` of `NativeRustcArm.Xmss.WotsLeaf`,
-assembly `rustc/asm/signatures-aarch64.s`) with `message_digest`, `codeword`, `chain`
-and `wots_leaf_hash` inlined, and in each chain step `th`'s hasher (`memset`, `PK` buffered, the
+rustc compiles `lean_xmss::wots::wots_leaf` (blocks `b0` to `b51` of `NativeRustcArm.Xmss.WotsLeaf`,
+assembly `rustc/asm/signatures-aarch64.s`) with `message_digest`, `codeword`, `chain_ends`,
+`chain` and `wots_leaf_hash` inlined, and in each chain step `th`'s hasher (`memset`, `PK` buffered, the
 address by `update`'s loop, the clone, the payload by the loop, `finalize`'s final block and
 `keccak_f`) inlined too; it calls `memset`, `memcpy`, `Hasher::update`, `Hasher::finalize` and
 `keccak_f`.
 
 ## The frame
 
-The prologue stores X29, X30, X28 ... X19 at `SP₀ - 96` (`savedBytes`) and allocates `2656` more
-bytes: the frame is the `frameSize = 2752` bytes from `base = SP₀ - 2752`, SP stays `base`, X29 is
-`base + 2656`. The callees use at most `finalizeStack` bytes below `base` (`wotsLeafStack`).
+The prologue stores X29, X30, X28 ... X19 at `SP₀ - 96` (`savedBytes`) and allocates `3248` more
+bytes: the frame is the `frameSize = 3344` bytes from `base = SP₀ - 3344`, SP stays `base`, X29 is
+`base + 3248`. The callees use at most `finalizeStack` bytes below `base` (`wotsLeafStack`).
 Offsets from `base`:
 
-- `0`: `out` (from the codeword on); `8`: the chain values' address; `20`: `(layer << 23) >> 16`;
-  `24`: `e`; `28`: `layer << 23` (the address's `hi`).
-- `32`: the message digest's hasher (344 bytes).
-- `380`: the codeword's 58 digits. `440`: the 58 chain ends (928 bytes).
-- `1384`: the chain's current value (16 bytes); `1400`: a step's payload (the value, then the
+- `8`: `out` (from the codeword on); `16`: the chain values' address; `28`: `(layer << 23) >> 16`;
+  `32`: `e`; `36`: `layer << 23` (the address's `hi`).
+- `40`: hasher A (a step's hasher; buffer `240`, `buf_len` `376`); then the copy of the 58 chain
+  ends the leaf's hash reads (928 bytes, `chain_ends`' result moved by `memcpy`).
+- `968`: the message digest's hasher (344 bytes).
+- `1316`: the codeword's 58 digits.
+- `1376`: the message digest's address and digest (32 bytes); then the 58 chain ends as the chains
+  store them (928 bytes); then the leaf's address and the result's scratch.
+- `2328`: the chain's current value (16 bytes); `2344`: a step's payload (the value, then the
   chain index as a `u128`).
-- `1432`: hasher B (the clone of a step's hasher; buffer at `1632`, `buf_len` at `1768`).
-- `1776`: hasher A (a step's hasher; buffer `1976`, `buf_len` `2112`); also the message digest's
-  address and digest (32 bytes), the leaf's address, and the result's scratch.
-- `2128`: the leaf's digest (32 bytes). `2160`: the leaf's hasher (344 bytes).
-- `2504`: a step's address (16 bytes), then its final block (136 bytes, `x29 - 152`).
-- `2656`: the saved registers.
+- `2376`: hasher B (the clone of a step's hasher; buffer at `2576`, `buf_len` at `2712`).
+- `2720`: the leaf's digest (32 bytes). `2752`: the leaf's hasher (344 bytes).
+- `3096`: a step's address (16 bytes), then its final block (136 bytes, `x29 - 152`).
+- `3248`: the saved registers.
 
 ## The regions (blocks, directives of the function)
 
-1. **Digest** `b0 .. b5` (directives `0 .. 48`): prologue, `memset` of the hasher at `32`, `update`
-   with `P`, the address at `1776`, the message and the randomizer, `finalize` into `1776`.
+1. **Digest** `b0 .. b5` (directives `0 .. 48`): prologue, `memset` of the hasher at `968`, `update`
+   with `P`, the address at `1376`, the message and the randomizer, `finalize` into `1376`.
    Exit: `AtCheck` at `b6` (directive 48).
 2. **Codeword** `b6 .. b10`, `b11`, `b12`: the digest's top bits (`b6`), the bit counts (`b7`),
    not a codeword: tag 0 and return (`b11`, `b12`); the digits (loop `b9`, `b10`). Exit:
    `AtChain 0 []` at `b14` (directive 184).
 3. **Chains**: chain `i` (`b14`, `b13`, `b41`), each step from its digit to 3 (`b15 .. b40`).
-   Exit: `AtLeaf` at `b44` (directive 603).
-4. **Leaf** `b44 .. b49`, `b12`: the leaf's hasher, `finalize` into `2128`, the result written to
-   `out`, the epilogue.
-5. **Panics** `b42`, `b43`, `b50`: `slice_index_fail`, unreachable; so are `b17`, `b18`, `b25`,
+   Exit: `AtLeaf` at `b44` (directive 538).
+4. **Leaf** `b44 .. b50`, `b12`: the ends copied to `40`, the leaf's hasher, `finalize` into
+   `2720`, the result written to `out`, the epilogue.
+5. **Panics** `b42`, `b43`, `b51`: `slice_index_fail`, unreachable; so are `b17`, `b18`, `b25`,
    `b26`, `b34`, `b35` (a full buffer in an inlined `update`).
 -/
 
@@ -63,8 +65,8 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Xmss LeanVM.Protocol.KeccakHash 
 
 /-! ## The frame -/
 
-/-- The frame: the 96 bytes of saved registers and `2656`. -/
-def frameSize : Nat := 2752
+/-- The frame: the 96 bytes of saved registers and `3248`. -/
+def frameSize : Nat := 3344
 
 theorem wotsLeafStack_eq : wotsLeafStack = frameSize + finalizeStack := rfl
 
@@ -127,8 +129,8 @@ def Pre [Labels] : Prop := WotsLeafPre r.m0
 /-- **The frame's invariant**: SP and X29, the saved registers in place, no byte changed outside
 the stack area, every mapped byte still mapped. -/
 def Frame (m : MachineData) : Prop :=
-  m.regs.SP.toBitVec = r.base ∧ (m.regs.getXReg .X29).toBitVec = r.off 2656 ∧
-    BytesAt m.dmem (r.off 2656) (savedBytes r.m0) ∧ SameOutside r.m0.dmem m.dmem r.StackArea ∧
+  m.regs.SP.toBitVec = r.base ∧ (m.regs.getXReg .X29).toBitVec = r.off 3248 ∧
+    BytesAt m.dmem (r.off 3248) (savedBytes r.m0) ∧ SameOutside r.m0.dmem m.dmem r.StackArea ∧
     Kept r.m0.dmem m.dmem
 
 /-- Register `x` holds `v`. -/

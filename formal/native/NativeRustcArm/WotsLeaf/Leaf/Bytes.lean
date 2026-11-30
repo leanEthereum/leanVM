@@ -43,12 +43,12 @@ theorem take_hi16 (h : UInt32) : (u32Bytes (h >>> 16)).take 1 = ((u32Bytes h).dr
   apply u8_ext
   simp [UInt32.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
 
-/-- What `b49` does, from `outOK`. -/
-theorem outOK_spec : ∃ S, exec b49 s49 = some (S, .jump NativeRustcArm.Xmss.WotsLeaf.label_6) ∧
+/-- What `b50` does, from `outOK`. -/
+theorem outOK_spec : ∃ S, exec b50 s50 = some (S, .jump NativeRustcArm.Xmss.WotsLeaf.label_6) ∧
     (∀ i < 75, ∃ v t, findWrite 1 i S.mem = some (v, t) ∧ symByte 64 v t = some (outByte i)) ∧
-    frameOrOut S = true ∧ Run.inRegions S = true ∧ Run.noWriteIn S 2656 96 = true ∧
+    frameOrOut S = true ∧ Run.inRegions S = true ∧ Run.noWriteIn S 3248 96 = true ∧
     S.sp = .ptr 0 0 := by
-  have h := outOK_b49
+  have h := outOK_b50
   unfold outOK at h
   split at h
   · rename_i S x hx

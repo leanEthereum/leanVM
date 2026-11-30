@@ -28,7 +28,7 @@ abbrev Slot := Nat × Nat × List UInt8
 
 /-- The frame's slots `L` hold their bytes, below the saved registers. -/
 def SlotsAt (r : Run) (m : MachineData) (L : List Slot) : Prop :=
-  AllOf (fun s : Slot ↦ s.2.2.length = s.2.1 ∧ s.1 + s.2.1 ≤ 2656 ∧
+  AllOf (fun s : Slot ↦ s.2.2.length = s.2.1 ∧ s.1 + s.2.1 ≤ 3248 ∧
     BytesAt m.dmem (r.off s.1) s.2.2) L
 
 /-- **What the frame keeps**: its invariant and the slots `L`. -/
@@ -44,7 +44,7 @@ def slotsKept (S : SState) (L : List Slot) : Bool := L.all fun s ↦ Run.noWrite
 /-- A block's literal state keeps the frame's invariant: its writes in the frame below the saved
 registers, SP and X29 as they were. -/
 def blockOK (S : SState) : Bool :=
-  Run.frameWrites S && S.sp == .ptr 0 0 && S.reg .X29 == some (.ptr 0 2656)
+  Run.frameWrites S && S.sp == .ptr 0 0 && S.reg .X29 == some (.ptr 0 3248)
 
 /-- The known registers of `frameS k` hold their values. -/
 def KnownOK [Labels] (r : Run) (m : MachineData) (k : List (XReg × Sym)) : Prop :=
@@ -52,12 +52,12 @@ def KnownOK [Labels] (r : Run) (m : MachineData) (k : List (XReg × Sym)) : Prop
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 2752 → Run.noWriteIn S o bs.length = true →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 3344 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m₁.dmem (r.off o) bs
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 2752 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 3344 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- A hasher that has absorbed `x` at the frame's byte `a`. -/
@@ -106,14 +106,14 @@ theorem HasherAt.holds_some {r : Run} {m : MachineData} {a : Nat} {x : List UInt
   ⟨x, h.holds⟩
 
 theorem HasherAt.keepB {r : Run} {S : SState} {m m₁ : MachineData} (hk : KB r S m m₁) {a : Nat}
-    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 2752)
+    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 3344)
     (hn : Run.noWriteIn S a 344 = true) : HasherAt r m₁ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
   exact ⟨b, hk a b (by omega) (by rw [hl]; exact hn) hb, hh⟩
 
 theorem HasherAt.keepC {r : Run} {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC r m₁ m₂ a' n)
-    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 2752)
+    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 3344)
     (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
@@ -203,12 +203,12 @@ theorem known_lit {m : MachineData} {y : XReg} {c : Nat} (h : Run.RegIs m y (Bit
 /-- **A fresh symbolic state for a state of the frame**: the registers `k`. -/
 theorem match_frameS (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {k : List (XReg × Sym)}
     (hk : KnownOK r m k) : Match (r.env m) (frameS k) m :=
-  r.match_frame hpre hF (known := (.X29, .ptr 0 2656) :: k) ⟨known_ptr hF.2.1, hk⟩ trivial trivial
+  r.match_frame hpre hF (known := (.X29, .ptr 0 3248) :: k) ⟨known_ptr hF.2.1, hk⟩ trivial trivial
     trivial
 
 /-- **Slots a call does not change** stay. -/
 theorem SlotsAt.of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {L : List Slot}
-    (h : SlotsAt r m L) {a n N : Nat} (ha : a + n ≤ 2752) (hN : N ≤ finalizeStack)
+    (h : SlotsAt r m L) {a n N : Nat} (ha : a + n ≤ 3344) (hN : N ≤ finalizeStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) (hL : slotsOff L a n = true) :
     SlotsAt r m' L :=
   allOf_imp (fun s hs ⟨hl, ho, hb⟩ ↦ ⟨hl, ho, r.bytesAt_of_call hpre hF ha hN hout (by omega)
@@ -216,7 +216,7 @@ theorem SlotsAt.of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {L 
 
 /-- **A call changing frame bytes apart from the slots keeps what the frame keeps.** -/
 theorem Keep.of_call (hpre : r.Pre) {L : List Slot} {m m' : MachineData} (hK : Keep r L m)
-    (hS : Saved m m') {a n N : Nat} (ha : a + n ≤ 2656) (hN : N ≤ finalizeStack)
+    (hS : Saved m m') {a n N : Nat} (ha : a + n ≤ 3248) (hN : N ≤ finalizeStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) (hL : slotsOff L a n = true) :
     Keep r L m' :=
   ⟨r.frame_of_call hpre hK.1 hS ha hN hout, hK.2.of_call hpre hK.1 (by omega) hN hout hL⟩
@@ -244,7 +244,7 @@ theorem kb_of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 6
   fun _ _ ho hn hb ↦ r.bytesAt_kept hpre hm hwf ho hb hn
 
 theorem kc_of_call (hpre : r.Pre) {m₁ m₂ : MachineData} (hF : r.Frame m₁) {a n N : Nat}
-    (ha : a + n ≤ 2752) (hN : N ≤ finalizeStack)
+    (ha : a + n ≤ 3344) (hN : N ≤ finalizeStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hF ha hN hout ho hd h
 
@@ -254,7 +254,7 @@ theorem kc_of_call (hpre : r.Pre) {m₁ m₂ : MachineData} (hF : r.Frame m₁) 
 frame keeps, the callee-saved registers, the frame's other bytes. -/
 theorem memsetFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Keep r L m₁)
     {a n : Nat} (h0 : Run.RegIs m₁ .X0 (r.off a)) (h1 : m₁.regs.X1.toUInt8 = 0)
-    (h2 : m₁.regs.X2.toNat = n) (ha : a + n ≤ 2656) (hL : slotsOff L a n = true) :
+    (h2 : m₁.regs.X2.toNat = n) (ha : a + n ≤ 3248) (hL : slotsOff L a n = true) :
     MemsetPre m₁ ∧ ∀ m₂, MemsetPost m₁ m₂ → Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a n ∧
       BytesAt m₂.dmem (r.off a) (List.replicate n 0) := by
   refine ⟨r.memset_pre hpre hK.1 h0 h2 (by omega), fun m₂ hQ ↦ ?_⟩
@@ -266,7 +266,7 @@ theorem memsetFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ke
 /-- **`memcpy(a, b, n)`** from the frame, the bytes `bs` at `b`. -/
 theorem memcpyFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Keep r L m₁)
     {a b n : Nat} (h0 : Run.RegIs m₁ .X0 (r.off a)) (h1 : Run.RegIs m₁ .X1 (r.off b))
-    (h2 : m₁.regs.X2.toNat = n) (ha : a + n ≤ 2656) (hb : b + n ≤ 2752)
+    (h2 : m₁.regs.X2.toNat = n) (ha : a + n ≤ 3248) (hb : b + n ≤ 3344)
     (hd : a + n ≤ b ∨ b + n ≤ a) (hL : slotsOff L a n = true) {bs : List UInt8}
     (hl : bs.length = n) (hbs : BytesAt m₁.dmem (r.off b) bs) :
     MemcpyPre m₁ ∧ ∀ m₂, MemcpyPost m₁ m₂ → Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a n ∧
@@ -281,7 +281,7 @@ theorem memcpyFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ke
 bytes `bs` at `b`. -/
 theorem updateFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Keep r L m₁)
     {a b n : Nat} (h0 : Run.RegIs m₁ .X0 (r.off a)) (h1 : Run.RegIs m₁ .X1 (r.off b))
-    (h2 : m₁.regs.X2.toNat = n) (ha : a + 344 ≤ 2656) (hb : b + n ≤ 2752)
+    (h2 : m₁.regs.X2.toNat = n) (ha : a + 344 ≤ 3248) (hb : b + n ≤ 3344)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) (hL : slotsOff L a 344 = true) {x bs : List UInt8}
     (hH : HasherAt r m₁ a x) (hl : bs.length = n) (hbs : BytesAt m₁.dmem (r.off b) bs) :
     UpdatePre m₁ ∧ ∀ m₂, UpdatePost m₁ m₂ → Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a 344 ∧
@@ -298,7 +298,7 @@ theorem updateFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ke
 /-- **`Hasher::finalize(o, a)`** from the frame, the hasher at `a` having absorbed `x`. -/
 theorem finalizeFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Keep r L m₁)
     {o a : Nat} (h0 : Run.RegIs m₁ .X0 (r.off o)) (h1 : Run.RegIs m₁ .X1 (r.off a))
-    (ho : o + 32 ≤ 2656) (ha : a + 344 ≤ 2752) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
+    (ho : o + 32 ≤ 3248) (ha : a + 344 ≤ 3344) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
     (hL : slotsOff L o 32 = true) {x : List UInt8} (hH : HasherAt r m₁ a x) :
     FinalizePre m₁ ∧ ∀ m₂, FinalizePost m₁ m₂ → Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ o 32 ∧
       BytesAt m₂.dmem (r.off o) (Keccak.hashBytes x) := by
@@ -310,7 +310,7 @@ theorem finalizeFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : 
 
 /-- **`keccak_f(a)`** from the frame, the 200 bytes `st` at `a`. -/
 theorem keccakFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Keep r L m₁)
-    {a : Nat} (h0 : Run.RegIs m₁ .X0 (r.off a)) (ha : a + 200 ≤ 2656)
+    {a : Nat} (h0 : Run.RegIs m₁ .X0 (r.off a)) (ha : a + 200 ≤ 3248)
     (hL : slotsOff L a 200 = true) {st : List UInt8} (hl : st.length = 200)
     (hst : BytesAt m₁.dmem (r.off a) st) :
     KeccakFPre m₁ ∧ ∀ m₂, KeccakFPost m₁ m₂ → Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a 200 ∧

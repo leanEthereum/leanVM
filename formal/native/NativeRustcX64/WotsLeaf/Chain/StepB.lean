@@ -5,8 +5,8 @@ public import NativeRustcX64.WotsLeaf.Chain.StepC
 /-!
 # A chain step, part B: the clone and the payload absorbed
 
-From `b31` (directive 359) with hasher A's zero state at `112`, its 32 buffered bytes `SA` at
-`312` and its `buf_len` 32 at `448`, the payload `P` at `672`: A cloned into B at `704` (`b31`),
+From `b31` (directive 359) with hasher A's zero state at `704`, its 32 buffered bytes `SA` at
+`904` and its `buf_len` 32 at `1040`, the payload `P` at `328`: A cloned into B at `360` (`b31`),
 B's `buf_len` loaded (`b32`), the inlined `update`'s loop (`b35`, `b36`) copying `P` into B's
 buffer after `SA` (`b37`), `buf_len` 64 (`b38`), the loop's end (`b34`); then `b42`
 (`seg_b31`, `seg_b37`).
@@ -26,10 +26,10 @@ variable [ElfHost] {r : Run}
 theorem seg_b37 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre) {i p : Nat}
     (hp3 : p < 3) {SA P : List UInt8} (hSA : SA.length = 32) (hP : P.length = 32)
     {R : MachineState → Prop} {m : MachineData}
-    (hK : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (672, 32, P),
-      (704, 200, List.replicate 200 0), (904, 32, SA), (1040, 8, regBytes (BitVec.ofNat 64 32))]) m)
+    (hK : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (328, 32, P),
+      (360, 200, List.replicate 200 0), (560, 32, SA), (696, 8, regBytes (BitVec.ofNat 64 32))]) m)
     (h15 : Run.RegIs m .r15 (BitVec.ofNat 64 32)) (h14 : Run.RegIs m .r14 (BitVec.ofNat 64 32))
-    (hbx : Run.RegIs m .rbx (r.off 672)) (h12 : Run.RegIs m .r12 (BitVec.ofNat 64 32))
+    (hbx : Run.RegIs m .rbx (r.off 328)) (h12 : Run.RegIs m .r12 (BitVec.ofNat 64 32))
     (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec)
     (cont : StepCont r i p (SA ++ P) R) :
     Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b37Offset⟩ := by
@@ -44,13 +44,13 @@ theorem seg_b37 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
   obtain ⟨hK₂, hS₂, -, hB⟩ := hpost₁ m₂ hsp hQ
   obtain ⟨t56, -, t704, ⟨-, -, hSA₂⟩, ⟨-, -, h1040⟩, -⟩ := allOf_right hK₂.2
   have h14₂ : Run.RegIs m₂ .r14 (BitVec.ofNat 64 32) := RegIs.of_saved hS₂ rfl (regIs_lit hm₁ rfl)
-  have hbx₂ : Run.RegIs m₂ .rbx (r.off 672) := RegIs.of_saved hS₂ rfl (regIs_ptr hm₁ rfl)
+  have hbx₂ : Run.RegIs m₂ .rbx (r.off 328) := RegIs.of_saved hS₂ rfl (regIs_ptr hm₁ rfl)
   have h12₂ : Run.RegIs m₂ .r12 (BitVec.ofNat 64 32) :=
     RegIs.of_saved hS₂ rfl (regIs_reg hm₁ rfl h12)
   have h13₂ : Run.RegIs m₂ .r13 (Labels.label "memcpy").toBitVec :=
     RegIs.of_saved hS₂ rfl (hm₁.regs .r13 _ rfl)
   have hK₂' : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))),
-      (704, 200, List.replicate 200 0), (904, 64, SA ++ P)]) m₂ :=
+      (360, 200, List.replicate 200 0), (560, 64, SA ++ P)]) m₂ :=
     hK₂.left.add ⟨t56, t704, ⟨by simp only [List.length_append, hSA, hP], by norm_num,
       BytesAt.cat hSA₂ hB (by rw [hSA])⟩, trivial⟩
   -- `b38`: B's `buf_len` 64.
@@ -76,9 +76,9 @@ theorem seg_b37 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
 theorem seg_b31 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre) {i p : Nat}
     (hp3 : p < 3) {SA P : List UInt8} (hSA : SA.length = 32) (hP : P.length = 32)
     {R : MachineState → Prop} {m : MachineData}
-    (hK : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (672, 32, P),
-      (112, 200, List.replicate 200 0), (312, 32, SA), (448, 8, regBytes (BitVec.ofNat 64 32))]) m)
-    (h12 : Run.RegIs m .r12 (r.off 112))
+    (hK : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (328, 32, P),
+      (704, 200, List.replicate 200 0), (904, 32, SA), (1040, 8, regBytes (BitVec.ofNat 64 32))]) m)
+    (h12 : Run.RegIs m .r12 (r.off 704))
     (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec) (cont : StepCont r i p (SA ++ P) R) :
     Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b31Offset⟩ := by
   -- `b31`: `memcpy` of A into B.
@@ -92,17 +92,17 @@ theorem seg_b31 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
   have h13₂ : Run.RegIs m₂ .r13 (Labels.label "memcpy").toBitVec :=
     RegIs.of_saved hS₂ rfl (hm₁.regs .r13 _ rfl)
   obtain ⟨t56, t672, -⟩ := allOf_right hK₂.2
-  have hB0 : BytesAt m₂.dmem (r.off 704) (List.replicate 200 0) :=
+  have hB0 : BytesAt m₂.dmem (r.off 360) (List.replicate 200 0) :=
     copy_slice (c := 0) (bs := List.replicate 200 0) hB
       (by simp only [List.length_replicate]; omega) hA0
-  have hBsa : BytesAt m₂.dmem (r.off 904) SA :=
+  have hBsa : BytesAt m₂.dmem (r.off 560) SA :=
     copy_slice (c := 200) (bs := SA) hB (by omega) hSA₁
-  have hB32 : BytesAt m₂.dmem (r.off 1040) (regBytes (BitVec.ofNat 64 32)) :=
+  have hB32 : BytesAt m₂.dmem (r.off 696) (regBytes (BitVec.ofNat 64 32)) :=
     copy_slice (c := 336) (bs := regBytes (BitVec.ofNat 64 32)) hB
       (by simp only [length_regBytes]; omega) h448
   -- `b32`: B's `buf_len` loaded, the loop's registers.
-  have hK₂' : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (672, 32, P),
-      (704, 200, List.replicate 200 0), (904, 32, SA)]) m₂ :=
+  have hK₂' : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (328, 32, P),
+      (360, 200, List.replicate 200 0), (560, 32, SA)]) m₂ :=
     hK₂.left.add ⟨t56, t672, ⟨by simp only [List.length_replicate], by norm_num, hB0⟩,
       ⟨hSA, by norm_num, hBsa⟩, trivial⟩
   have hm₀ := match_seeded (match_frameS
@@ -111,12 +111,12 @@ theorem seg_b31 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     trivial trivial trivial) hB32
   refine frameStepS r hp hpre b32_in_code (List.cons_ne_nil _ _) run_b32 (by decide) rfl hK₂'
     extraOK_nil hm₀ fun st3 hm3 hK3 _ hpc3 ↦ ?_
-  have h1040 : BytesAt st3.data.dmem (r.off 1040) (regBytes (BitVec.ofNat 64 32)) :=
-    frame_covers hm3 (o := 1040) (n := 8) (v := .lit 32) (by decide) (by decide +kernel)
+  have h1040 : BytesAt st3.data.dmem (r.off 696) (regBytes (BitVec.ofNat 64 32)) :=
+    frame_covers hm3 (o := 696) (n := 8) (v := .lit 32) (by decide) (by decide +kernel)
   refine pc_at (hpc3.trans (Run.label_of_block r hp b35_in_code rfl)) ?_
   obtain ⟨u56, u672, u704, u904, -⟩ := allOf_right hK3.2
-  have hK3' : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (672, 32, P),
-      (704, 200, List.replicate 200 0), (904, 32, SA), (1040, 8, regBytes (BitVec.ofNat 64 32))])
+  have hK3' : Keep r (r.stepSlots i ++ [(56, 8, regBytes (BitVec.ofNat 64 (p + 1))), (328, 32, P),
+      (360, 200, List.replicate 200 0), (560, 32, SA), (696, 8, regBytes (BitVec.ofNat 64 32))])
       st3.data :=
     hK3.left.add ⟨u56, u672, u704, u904, ⟨length_regBytes _, by norm_num, h1040⟩, trivial⟩
   -- `b35`, `b36`: the loop's bounds.

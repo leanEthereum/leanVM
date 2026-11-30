@@ -5,9 +5,9 @@ public import NativeRustcX64.WotsLeaf.Digest.Prologue
 /-!
 # Region 1: the message digest
 
-From the entry to `b6` (directive 47): the prologue (`b0`) and `memset` of the hasher at `2008`,
-`update` with `P` (its address kept at `104`), the address at `112`, the message, the randomizer
-(`b1 .. b4`), `finalize` into `112` (`b5`). Exit: `AtCheck`, the digest's 32 bytes at `112`.
+From the entry to `b6` (directive 47): the prologue (`b0`) and `memset` of the hasher at `2600`,
+`update` with `P` (its address kept at `104`), the address at `1664`, the message, the randomizer
+(`b1 .. b4`), `finalize` into `1664` (`b5`). Exit: `AtCheck`, the digest's 32 bytes at `1664`.
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -19,9 +19,9 @@ open NativeRustcX64.Xmss.WotsLeaf Digest
 
 /-- The slots at `b6`: the layer, `e`, `out`, `P`'s address, the digest. -/
 def Run.checkSlots (r : Run) : List Slot :=
-  r.prologueSlots ++ [(104, 8, regBytes (reg r.m0 .rsi)), (112, 32, r.digest32)]
+  r.prologueSlots ++ [(104, 8, regBytes (reg r.m0 .rsi)), (1664, 32, r.digest32)]
 
-/-- **At `b6`**: what the frame keeps, the digest's 32 bytes at `112`. -/
+/-- **At `b6`**: what the frame keeps, the digest's 32 bytes at `1664`. -/
 def Run.AtCheck (r : Run) (m : MachineData) : Prop := Keep r r.checkSlots m
 
 end
@@ -38,7 +38,7 @@ theorem length_digest32 (r : Run) : r.digest32.length = 32 := length_hashBytes _
 /-- The registers the digest's blocks read across calls: the hasher's address, `P`'s, the
 message's and its length, the randomizer's. -/
 def DigestRegs (r : Run) (m : MachineData) : Prop :=
-  Run.RegIs m .r12 (r.off 2008) ∧ Run.RegIs m .r13 (reg r.m0 .rsi) ∧
+  Run.RegIs m .r12 (r.off 2600) ∧ Run.RegIs m .r13 (reg r.m0 .rsi) ∧
     Run.RegIs m .r14 (reg r.m0 .r9) ∧ Run.RegIs m .r15 (reg r.m0 .r8) ∧
     Run.RegIs m .rbx (WotsLeafPre.rndPtr r.m0)
 
@@ -57,12 +57,12 @@ theorem DigestRegs.of_block [Labels] {r : Run} {m m' : MachineData} {ret : BitVe
 
 variable [ElfHost]
 
-/-- RSP at the entry: the frame's byte `2760`. -/
+/-- RSP at the entry: the frame's byte `3352`. -/
 theorem Run.base_add_frame (r : Run) (hpre : r.Pre) :
-    r.base + BitVec.ofInt 64 2760 = rspOf r.m0 := by
+    r.base + BitVec.ofInt 64 3352 = rspOf r.m0 := by
   have hb := r.base_toNat hpre
   apply BitVec.eq_of_toNat_eq
-  rw [show BitVec.ofInt 64 2760 = BitVec.ofNat 64 2760 from rfl,
+  rw [show BitVec.ofInt 64 3352 = BitVec.ofNat 64 3352 from rfl,
     Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
@@ -79,7 +79,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
     · apply Match.withKnownBytes
       · apply match_ofMachine
         · exact ⟨rfl, rfl, rfl, rfl, trivial⟩
-        · exact ⟨by show rspOf r.m0 = r.base + BitVec.ofInt 64 2760; rw [r.base_add_frame hpre], trivial⟩
+        · exact ⟨by show rspOf r.m0 = r.base + BitVec.ofInt 64 3352; rw [r.base_add_frame hpre], trivial⟩
         · exact trivial
         · exact trivial
         · refine ⟨?_, ?_, ?_, trivial⟩
@@ -97,7 +97,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
   have hF1 := frame_of_entry hpre hm1 hwf0 rfl (by decide) (by decide)
   have hS1 := prologue_slots hm1 (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide) (by decide)
-  have hK1 : CallKeep r (r.prologueSlots ++ [(112, 16, r.addr 12 0)]) st.data := ⟨hF1, hS1⟩
+  have hK1 : CallKeep r (r.prologueSlots ++ [(1664, 16, r.addr 12 0)]) st.data := ⟨hF1, hS1⟩
   have hR1 : DigestRegs r st.data := by
     refine ⟨regIs_ptr hm1 rfl, regIs_of_reg hm1 rfl rfl, regIs_of_reg hm1 rfl rfl,
       regIs_of_reg hm1 rfl rfl, ?_⟩
@@ -109,7 +109,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
     (toNat_of_lit hm1 rfl (by decide)) (by decide) rfl
   refine ⟨hpre1, fun m2 hsp2 hQ2 ↦ ?_⟩
   obtain ⟨hK2, hS2, -, hB2⟩ := hpost1 m2 hsp2 hQ2
-  have hH2 : HasherAt r m2 2008 [] := ⟨_, hB2, holds_new⟩
+  have hH2 : HasherAt r m2 2600 [] := ⟨_, hB2, holds_new⟩
   have hR2 := hR1.of_saved hS2
   -- `update` with `P`.
   refine frameCall r hp hpre b1_in_code (List.cons_ne_nil _ _) run_b1 (by decide) rfl hK2
@@ -119,7 +119,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
     have := frame_covers hm3 (o := 104) (n := 8) (by decide) (v := .reg .r13) (by decide)
     rwa [show (Sym.reg .r13).eval (r.envR m2 [] (r.pc (NativeRustcX64.Xmss.WotsLeaf.b1Offset + b1.length)).toBitVec) = reg r.m0 .rsi
       from hR2.2.1] at this
-  have hK3' : CallKeep r (r.prologueSlots ++ [(112, 16, r.addr 12 0), (104, 8,
+  have hK3' : CallKeep r (r.prologueSlots ++ [(1664, 16, r.addr 12 0), (104, 8,
       regBytes (reg r.m0 .rsi))]) m3 :=
     ⟨hK3.1, hK3.2.1, hK3.2.2.1, hK3.2.2.2.1, hK3.2.2.2.2.1,
       ⟨length_regBytes _, by norm_num, h104⟩, trivial⟩
@@ -163,7 +163,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcX64.Xmss.Wo
   refine ⟨hpre9, fun m10 hsp10 hQ10 ↦ ?_⟩
   obtain ⟨hK10, hS10, -, hH10⟩ := hpost9 m10 hsp10 hQ10
   have hR10 := hR9.of_saved hS10
-  -- `finalize` into 112.
+  -- `finalize` into 1664.
   have hK10' : Keep r (r.prologueSlots ++ [(104, 8, regBytes (reg r.m0 .rsi))]) m10 :=
     ⟨hK10.1, hK10.2.1, hK10.2.2.1, hK10.2.2.2.1, hK10.2.2.2.2.2.1, trivial⟩
   refine frameCall r hp hpre b5_in_code (List.cons_ne_nil _ _) run_b5 (by decide) rfl hK10'

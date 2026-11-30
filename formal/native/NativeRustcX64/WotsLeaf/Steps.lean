@@ -29,7 +29,7 @@ abbrev Slot := Nat × Nat × List UInt8
 
 /-- The frame's slots `L` hold their bytes, below the saved registers. -/
 def SlotsAt (r : Run) (m : MachineData) (L : List Slot) : Prop :=
-  AllOf (fun s : Slot ↦ s.2.2.length = s.2.1 ∧ s.1 + s.2.1 ≤ 2712 ∧
+  AllOf (fun s : Slot ↦ s.2.2.length = s.2.1 ∧ s.1 + s.2.1 ≤ 3304 ∧
     BytesAt m.dmem (r.off s.1) s.2.2) L
 
 /-- **What the frame keeps**: its invariant and the slots `L`. -/
@@ -89,12 +89,12 @@ def ExtraRoOK (r : Run) (m : MachineData) (e : BitVec 64 × Nat) : Prop :=
 
 /-- The frame's bytes a block from `m` to `m₁` (literal state `S`) did not write are kept. -/
 def KB (r : Run) (S : SState) (m m₁ : MachineData) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 2768 → Run.noWriteIn S o bs.length = true →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 3360 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m₁.dmem (r.off o) bs
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ o (bs : List UInt8), o + bs.length ≤ 2768 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ o (bs : List UInt8), o + bs.length ≤ 3360 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- A hasher that has absorbed `x` at the frame's byte `a`. -/
@@ -143,14 +143,14 @@ theorem HasherAt.holds_some {r : Run} {m : MachineData} {a : Nat} {x : List UInt
   ⟨x, h.holds⟩
 
 theorem HasherAt.keepB {r : Run} {S : SState} {m m₁ : MachineData} (hk : KB r S m m₁) {a : Nat}
-    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 2768)
+    {x : List UInt8} (h : HasherAt r m a x) (ha : a + 344 ≤ 3360)
     (hn : Run.noWriteIn S a 344 = true) : HasherAt r m₁ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
   exact ⟨b, hk a b (by omega) (by rw [hl]; exact hn) hb, hh⟩
 
 theorem HasherAt.keepC {r : Run} {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC r m₁ m₂ a' n)
-    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 2768)
+    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 3360)
     (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
@@ -308,7 +308,7 @@ theorem envR_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
 
 /-- **Slots a call does not change** stay. -/
 theorem SlotsAt.of_call (hpre : r.Pre) {m m' : MachineData} (hsp : rspOf m = r.base - 8#64)
-    {L : List Slot} (h : SlotsAt r m L) {a n N : Nat} (ha : a + n ≤ 2768) (hN : N ≤ finalizeStack)
+    {L : List Slot} (h : SlotsAt r m L) {a n N : Nat} (ha : a + n ≤ 3360) (hN : N ≤ finalizeStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) (hL : slotsOff L a n = true) :
     SlotsAt r m' L :=
   allOf_imp (fun s hs ⟨hl, ho, hb⟩ ↦ ⟨hl, ho, r.bytesAt_of_call hpre hsp ha hN hout (by omega)
@@ -316,7 +316,7 @@ theorem SlotsAt.of_call (hpre : r.Pre) {m m' : MachineData} (hsp : rspOf m = r.b
 
 /-- **A call changing frame bytes apart from the slots keeps what the frame keeps.** -/
 theorem Keep.of_call (hpre : r.Pre) {L : List Slot} {m m' : MachineData} (hK : CallKeep r L m)
-    (hS : Saved m m') (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat} (ha : a + n ≤ 2712)
+    (hS : Saved m m') (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat} (ha : a + n ≤ 3304)
     (hN : N ≤ finalizeStack) (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N))
     (hL : slotsOff L a n = true) : Keep r L m' := by
   have hsp' : rspOf m' = r.base := by rw [hsp, hK.1.rsp, r.callSp_add]
@@ -345,13 +345,13 @@ theorem frameAt_of_match (hpre : r.Pre) {sp : BitVec 64} {m m' : MachineData}
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hoff⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 2712) (by decide) (by
-      have := r.off_toNat hpre (a := 2712) (by decide)
+    exact r.inRange_off hpre (a := 0) (n := 3304) (by decide) (by
+      have := r.off_toNat hpre (a := 3304) (by decide)
       rw [Run.off_zero, Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
-    have hs := r.off_toNat hpre (a := 2712) (by decide)
+    have hs := r.off_toNat hpre (a := 3304) (by decide)
     refine ⟨?_, ?_⟩
     · rw [r.stackArea_iff hpre]
       omega
@@ -390,7 +390,7 @@ theorem kb_of_block (hpre : r.Pre) {m m' : MachineData} {extra : List (BitVec 64
   fun _ _ ho hn hb ↦ r.bytesAt_kept hpre hm hwf ho hb hn
 
 theorem kc_of_call (hpre : r.Pre) {m₁ m₂ : MachineData} (hsp : rspOf m₁ = r.base - 8#64)
-    {a n N : Nat} (ha : a + n ≤ 2768) (hN : N ≤ finalizeStack)
+    {a n N : Nat} (ha : a + n ≤ 3360) (hN : N ≤ finalizeStack)
     (hout : SameOutside m₁.dmem m₂.dmem (r.CallOut m₁ a n N)) : KC r m₁ m₂ a n :=
   fun _ _ ho hd h ↦ r.bytesAt_of_call hpre hsp ha hN hout ho hd h
 
@@ -512,13 +512,13 @@ theorem frameAt_of_match_ro (hpre : r.Pre) {sp : BitVec 64} {m m' : MachineData}
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hoff⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 2712) (by decide) (by
-      have := r.off_toNat hpre (a := 2712) (by decide)
+    exact r.inRange_off hpre (a := 0) (n := 3304) (by decide) (by
+      have := r.off_toNat hpre (a := 3304) (by decide)
       rw [Run.off_zero, Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
-    have hs := r.off_toNat hpre (a := 2712) (by decide)
+    have hs := r.off_toNat hpre (a := 3304) (by decide)
     refine ⟨?_, ?_⟩
     · rw [r.stackArea_iff hpre]
       omega
@@ -549,7 +549,7 @@ theorem kb_of_block_ro (hpre : r.Pre) {m m' : MachineData} {extra : List (BitVec
 frame keeps, the callee-saved registers, the frame's other bytes. -/
 theorem memsetFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : CallKeep r L m₁)
     {a n : Nat} (h0 : Run.RegIs m₁ .rdi (r.off a)) (h1 : UInt8.ofNat (reg m₁ .rsi).toNat = 0)
-    (h2 : (reg m₁ .rdx).toNat = n) (ha : a + n ≤ 2712) (hL : slotsOff L a n = true) :
+    (h2 : (reg m₁ .rdx).toNat = n) (ha : a + n ≤ 3304) (hL : slotsOff L a n = true) :
     MemsetPre m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → MemsetPost m₁ m₂ →
       Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a n ∧
       BytesAt m₂.dmem (r.off a) (List.replicate n 0) := by
@@ -562,7 +562,7 @@ theorem memsetFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ca
 /-- **`memcpy(a, b, n)`** from the frame, the bytes `bs` at `b`. -/
 theorem memcpyFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : CallKeep r L m₁)
     {a b n : Nat} (h0 : Run.RegIs m₁ .rdi (r.off a)) (h1 : Run.RegIs m₁ .rsi (r.off b))
-    (h2 : (reg m₁ .rdx).toNat = n) (ha : a + n ≤ 2712) (hb : b + n ≤ 2768)
+    (h2 : (reg m₁ .rdx).toNat = n) (ha : a + n ≤ 3304) (hb : b + n ≤ 3360)
     (hd : a + n ≤ b ∨ b + n ≤ a) (hL : slotsOff L a n = true) {bs : List UInt8}
     (hl : bs.length = n) (hbs : BytesAt m₁.dmem (r.off b) bs) :
     MemcpyPre m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → MemcpyPost m₁ m₂ →
@@ -577,7 +577,7 @@ theorem memcpyFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ca
 bytes `bs` at `b`. -/
 theorem updateFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : CallKeep r L m₁)
     {a b n : Nat} (h0 : Run.RegIs m₁ .rdi (r.off a)) (h1 : Run.RegIs m₁ .rsi (r.off b))
-    (h2 : (reg m₁ .rdx).toNat = n) (ha : a + 344 ≤ 2712) (hb : b + n ≤ 2768)
+    (h2 : (reg m₁ .rdx).toNat = n) (ha : a + 344 ≤ 3304) (hb : b + n ≤ 3360)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) (hL : slotsOff L a 344 = true) {x bs : List UInt8}
     (hH : HasherAt r m₁ a x) (hl : bs.length = n) (hbs : BytesAt m₁.dmem (r.off b) bs) :
     UpdatePreElf m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → UpdatePost m₁ m₂ →
@@ -593,7 +593,7 @@ theorem updateFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ca
 /-- **`Hasher::update(a, d, n)`** from the frame, the data an input. -/
 theorem updateInput (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : CallKeep r L m₁)
     {a n : Nat} {d : BitVec 64} (h0 : Run.RegIs m₁ .rdi (r.off a)) (h1 : Run.RegIs m₁ .rsi d)
-    (h2 : (reg m₁ .rdx).toNat = n) (hin : WotsLeafPre.Input r.m0 d n) (ha : a + 344 ≤ 2712)
+    (h2 : (reg m₁ .rdx).toNat = n) (hin : WotsLeafPre.Input r.m0 d n) (ha : a + 344 ≤ 3304)
     (hL : slotsOff L a 344 = true)
     {x : List UInt8} (hH : HasherAt r m₁ a x) :
     UpdatePreElf m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → UpdatePost m₁ m₂ →
@@ -621,7 +621,7 @@ theorem updateInput (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Ca
 /-- **`Hasher::finalize(o, a)`** from the frame, the hasher at `a` having absorbed `x`. -/
 theorem finalizeFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : CallKeep r L m₁)
     {o a : Nat} (h0 : Run.RegIs m₁ .rdi (r.off o)) (h1 : Run.RegIs m₁ .rsi (r.off a))
-    (ho : o + 32 ≤ 2712) (ha : a + 344 ≤ 2768) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
+    (ho : o + 32 ≤ 3304) (ha : a + 344 ≤ 3360) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
     (hL : slotsOff L o 32 = true) {x : List UInt8} (hH : HasherAt r m₁ a x) :
     FinalizePre m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → FinalizePost m₁ m₂ →
       Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ o 32 ∧
@@ -634,7 +634,7 @@ theorem finalizeFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : 
 
 /-- **`keccak_f(a)`** from the frame, the 200 bytes `st` at `a`. -/
 theorem keccakFrame (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : CallKeep r L m₁)
-    {a : Nat} (h0 : Run.RegIs m₁ .rdi (r.off a)) (ha : a + 200 ≤ 2712)
+    {a : Nat} (h0 : Run.RegIs m₁ .rdi (r.off a)) (ha : a + 200 ≤ 3304)
     (hL : slotsOff L a 200 = true) {st : List UInt8} (hl : st.length = 200)
     (hst : BytesAt m₁.dmem (r.off a) st) :
     KeccakFPre m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → KeccakFPost m₁ m₂ →

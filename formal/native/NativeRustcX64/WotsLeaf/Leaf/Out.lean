@@ -5,9 +5,9 @@ public import NativeRustcX64.WotsLeaf.Leaf.Hash
 /-!
 # The result written
 
-From `b56` (directive 554) with the leaf's hash at `1048`: the 58 digits and the leaf's first 16
-bytes copied to `112 .. 186` and `memcpy` of their 74 bytes to `out + 1` (`b56`), the tag 1 at
-`out` (`b57`), the return (`finish`) (`leaf_out`). The result is the model's
+From `b57` with the leaf's hash at `1632` and R13 `memcpy`: the 58 digits and the leaf's first 16
+bytes copied to `1664 .. 1738` and `memcpy` (through R13) of their 74 bytes to `out + 1` (`b57`),
+the tag 1 at `out` (`b58`), the return (`finish`) (`leaf_out`). The result is the model's
 (`result_some`).
 -/
 
@@ -40,12 +40,12 @@ variable [Labels] {r : Run}
 
 /-- **Bytes copied in the frame** by loads of at most 8 bytes (`copyOK`). -/
 theorem frame_copy {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.envR m extra ret) S m') {dst src n : Nat} (hd : dst + n ≤ 2784)
+    {S : SState} (hm : Match (r.envR m extra ret) S m') {dst src n : Nat} (hd : dst + n ≤ 3376)
     (hc : copyOK S.mem dst src n = true) {bs : List UInt8} (hl : bs.length = n)
     (h : BytesAt m.dmem (r.off src) bs) : BytesAt m'.dmem (r.off dst) bs := by
   intro j hj
   have hcj := List.all_eq_true.mp hc j (List.mem_range.mpr (by omega))
-  rw [Run.off, addr_add_add, hm.mem 0 r.base 2784 rfl (dst + j) (by omega), memByte]
+  rw [Run.off, addr_add_add, hm.mem 0 r.base 3376 rfl (dst + j) (by omega), memByte]
   split at hcj
   · rename_i s k t hf
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hcj
@@ -73,7 +73,7 @@ theorem byteOf_trunc_zext16 (y : BitVec 64) {t : Nat} (ht : t < 2) :
 
 /-- **Two bytes copied** by a zero-extending 16-bit load. -/
 theorem frame_copy2z {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.envR m extra ret) S m') {o o' : Nat} (ho : o + 2 ≤ 2784)
+    {S : SState} (hm : Match (r.envR m extra ret) S m') {o o' : Nat} (ho : o + 2 ≤ 3376)
     (hc : covers S.mem 0 o 2 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load 0 o' 2))) = true)
     {bs : List UInt8} (hl : bs.length = 2) (h : BytesAt m.dmem (r.off o') bs) :
     BytesAt m'.dmem (r.off o) bs := by
@@ -96,9 +96,11 @@ variable [ElfHost] {r : Run}
 
 theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
     (hcw : isCodeword r.dNum = true) {m : MachineData}
-    (hK : Keep r (r.outerSlots 58 ++ [(1048, 32, Keccak.hashBytes r.leafIn)]) m) :
-    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b56Offset⟩ := by
-  obtain ⟨-, -, -, s96, -, s614, -⟩ : SlotsAt r m r.chainSlots := allOf_left (allOf_left hK.2)
+    (hK : Keep r (r.chainSlots ++ [(704, 928, r.endsPre 58)] ++
+      [(1632, 32, Keccak.hashBytes r.leafIn)]) m)
+    (h13 : Run.RegIs m .r13 (Labels.label "memcpy").toBitVec) :
+    Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b57Offset⟩ := by
+  obtain ⟨-, -, -, s96, -, s270, -⟩ : SlotsAt r m r.chainSlots := allOf_left (allOf_left hK.2)
   obtain ⟨⟨-, -, hH⟩, -⟩ := allOf_right hK.2
   have hpo := r.pre_out hpre
   have hin : WotsLeafPre.Input r.m0 (r.out + BitVec.ofNat 64 1) 74 :=
@@ -108,9 +110,9 @@ theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
   have hc8 := r.callSp_toNat hpre
   have hon : r.out.toNat + 75 ≤ 2 ^ 64 := hpo.2.1
   have hoA : r.out.toNat + 75 ≤ (stackBelow r.m0 wotsLeafStack).toNat ∨
-      (stackBelow r.m0 wotsLeafStack).toNat + 3464 ≤ r.out.toNat := hpo.2.2
+      (stackBelow r.m0 wotsLeafStack).toNat + 4056 ≤ r.out.toNat := hpo.2.2
   -- No byte of the frame is in `out`.
-  have nout : ∀ o, o < 2768 → ¬InRange r.out 75 (r.off o) := fun o ho hin' ↦ by
+  have nout : ∀ o, o < 3360 → ¬InRange r.out 75 (r.off o) := fun o ho hin' ↦ by
     rw [Sym.inRange_iff hon, r.off_toNat hpre (by omega)] at hin'
     omega
   have out1 : ∀ p, InRange (r.out + BitVec.ofNat 64 1) 74 p → InRange r.out 75 p := fun p hp' ↦ by
@@ -118,21 +120,22 @@ theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
     rw [Sym.inRange_iff (by rw [e]; omega), e] at hp'
     rw [Sym.inRange_iff hon]
     omega
-  -- `b56`: the digits and the leaf copied to `112`, `memcpy` to `out + 1`.
-  refine frameCall r hp hpre b56_in_code (List.cons_ne_nil _ _) run_b56 (by decide) rfl hK
-    trivial extraOK_nil trivial trivial trivial hc.1 fun m₁ hm₁ hK₁ _ ↦ ?_
-  have d1 : BytesAt m₁.dmem (r.off 112) ((r.digitsPre 58).take 56) :=
-    frame_copy hm₁ (dst := 112) (src := 614) (n := 56) (by decide) (by decide +kernel)
-      (by simp [length_digitsPre]) (take_of_bytesAt s614.2.2 56)
-  have d2 : BytesAt m₁.dmem (r.off 168) ((r.digitsPre 58).drop 56) := by
-    have := BytesAt.sub s614.2.2 56 2
+  -- `b57`: the digits and the leaf copied to `1664`, `memcpy` to `out + 1`.
+  refine frameCall r hp hpre b57_in_code (List.cons_ne_nil _ _) run_b57 (by decide)
+    (slotsKept_snoc (slotsKept_snoc rfl rfl) rfl) hK
+    trivial extraOK_nil ⟨h13, trivial⟩ trivial trivial hc.1 fun m₁ hm₁ hK₁ _ ↦ ?_
+  have d1 : BytesAt m₁.dmem (r.off 1664) ((r.digitsPre 58).take 56) :=
+    frame_copy hm₁ (dst := 1664) (src := 270) (n := 56) (by decide) (by decide +kernel)
+      (by simp [length_digitsPre]) (take_of_bytesAt s270.2.2 56)
+  have d2 : BytesAt m₁.dmem (r.off 1720) ((r.digitsPre 58).drop 56) := by
+    have := BytesAt.sub s270.2.2 56 2
     rw [List.take_of_length_le (by simp [length_digitsPre])] at this
-    exact frame_copy2z hm₁ (o := 168) (o' := 670) (by decide) (by decide +kernel)
+    exact frame_copy2z hm₁ (o := 1720) (o' := 326) (by decide) (by decide +kernel)
       (by simp [length_digitsPre]) this
-  have d3 : BytesAt m₁.dmem (r.off 170) ((Keccak.hashBytes r.leafIn).take 16) :=
-    frame_copy hm₁ (dst := 170) (src := 1048) (n := 16) (by decide) (by decide +kernel)
+  have d3 : BytesAt m₁.dmem (r.off 1722) ((Keccak.hashBytes r.leafIn).take 16) :=
+    frame_copy hm₁ (dst := 1722) (src := 1632) (n := 16) (by decide) (by decide +kernel)
       (by simp [length_hashBytes]) (take_of_bytesAt hH 16)
-  have hX : BytesAt m₁.dmem (r.off 112)
+  have hX : BytesAt m₁.dmem (r.off 1664)
       (r.digitsPre 58 ++ (Keccak.hashBytes r.leafIn).take 16) := by
     refine BytesAt.cat ?_ d3 (by simp [length_digitsPre])
     rw [← List.take_append_drop 56 (r.digitsPre 58)]
@@ -145,18 +148,18 @@ theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
     show BinOp.apply .add .W64 ((r.envR m [] _).load 0 96 8) (BitVec.ofNat 64 1) = _
     rw [r.load_word s96.2.2]
     simp only [BinOp.apply, low_W64, ext_W64]
-  have hsi₁ : Run.RegIs m₁ .rsi (r.off 112) := regIs_ptr hm₁ rfl
+  have hsi₁ : Run.RegIs m₁ .rsi (r.off 1664) := regIs_ptr hm₁ rfl
   have hdx₁ := toNat_of_lit hm₁ (y := .rdx) (c := 74) rfl (by decide)
   have hF₁ := hK₁.1
   have hsp₁ : rspOf m₁ = r.base - 8#64 := hF₁.1
   refine ⟨?_, fun m₂ hsp₂ hQ₂ ↦ ?_⟩
   · simp only [MemcpyPre]
     rw [hdx₁, show reg m₁ .rdi = r.out + BitVec.ofNat 64 1 from hdi₁,
-      show reg m₁ .rsi = r.off 112 from hsi₁]
-    obtain ⟨ms, ws⟩ := r.frame_mapped hpre hF₁ (a := 112) (n := 74) (by decide)
-    have o112 := r.off_toNat hpre (a := 112) (by decide)
+      show reg m₁ .rsi = r.off 1664 from hsi₁]
+    obtain ⟨ms, ws⟩ := r.frame_mapped hpre hF₁ (a := 1664) (n := 74) (by decide)
+    have o1664 := r.off_toNat hpre (a := 1664) (by decide)
     have hd : (r.out + BitVec.ofNat 64 1).toNat + 74 ≤ (stackBelow r.m0 wotsLeafStack).toNat ∨
-        (stackBelow r.m0 wotsLeafStack).toNat + 3464 ≤ (r.out + BitVec.ofNat 64 1).toNat :=
+        (stackBelow r.m0 wotsLeafStack).toNat + 4056 ≤ (r.out + BitVec.ofNat 64 1).toNat :=
       hin.2.2
     have hdw : (r.out + BitVec.ofNat 64 1).toNat + 74 ≤ 2 ^ 64 := hin.2.1
     refine ⟨r.stackOk hpre hF₁ (by decide), fun i hi ↦ hF₁.kept _ (hin.1 i hi), ms, hin.2.1, ws,
@@ -168,14 +171,14 @@ theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
       omega
   simp only [MemcpyPost] at hQ₂
   rw [hdx₁, show reg m₁ .rdi = r.out + BitVec.ofNat 64 1 from hdi₁,
-    show reg m₁ .rsi = r.off 112 from hsi₁] at hQ₂
+    show reg m₁ .rsi = r.off 1664 from hsi₁] at hQ₂
   obtain ⟨-, hB₂, hout₂, hS₂⟩ := hQ₂
   rw [← hXl, bytesOf_of_bytesAt hX] at hB₂
   have in1 : ∀ p, InRange r.out 1 p → InRange r.out 75 p := fun p hp' ↦ by
     rw [Sym.inRange_iff (by omega)] at hp'
     rw [Sym.inRange_iff hon]
     omega
-  have nout1 : ∀ o, o < 2768 → ¬InRange (r.out + BitVec.ofNat 64 1) 74 (r.off o) :=
+  have nout1 : ∀ o, o < 3360 → ¬InRange (r.out + BitVec.ofNat 64 1) 74 (r.off o) :=
     fun o ho h ↦ nout o ho (out1 _ h)
   -- After `memcpy`: RSP the base, the entry's mapped bytes kept.
   have hrsp₂ : reg m₂ .rsp = r.base := by
@@ -189,19 +192,19 @@ theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
     bytesAt_of_sameOutside (allOf_left (allOf_left hK₁.2)).2.2.2.1.2.2 hout₂ fun i hi ↦ by
       rw [Run.off_add]
       exact nout1 _ (by rw [length_regBytes] at hi; omega)
-  have hsv₂ : BytesAt m₂.dmem (r.off 2712) (savedBytes r.m0) :=
+  have hsv₂ : BytesAt m₂.dmem (r.off 3304) (savedBytes r.m0) :=
     bytesAt_of_sameOutside hF₁.2.1 hout₂ fun i hi ↦ by
       rw [Run.off_add]
       exact nout1 _ (by rw [Run.length_savedBytes] at hi; omega)
-  -- `b57`: the tag 1 at `out`.
+  -- `b58`: the tag 1 at `out`.
   have hwf := envR_wf hpre hk₂ (r.extraOK_input hpre hk₂ hpo
     (fun l hl => ((r.got hpre).1 l hl).2.2.2 (r.out, 75) (by simp)))
-    (r.pc (NativeRustcX64.Xmss.WotsLeaf.b57Offset + b57.length)).toBitVec
-  have hm₂ : Match (r.envR m₂ [(r.out, 75)] (r.pc (NativeRustcX64.Xmss.WotsLeaf.b57Offset + b57.length)).toBitVec)
+    (r.pc (NativeRustcX64.Xmss.WotsLeaf.b58Offset + b58.length)).toBitVec
+  have hm₂ : Match (r.envR m₂ [(r.out, 75)] (r.pc (NativeRustcX64.Xmss.WotsLeaf.b58Offset + b58.length)).toBitVec)
       (outS [(.rbx, .ptr 4 0)]) m₂ := by
     refine match_frameS (fun _ hl _ hi => r.got_byte_changed hpre hs₂ hl hi)
       hrsp₂ (sextra := [75]) (extra := [(r.out, 75)])
-      (ret := (r.pc (NativeRustcX64.Xmss.WotsLeaf.b57Offset + b57.length)).toBitVec) (k := [(.rbx, .ptr 4 0)]) (bounds := [])
+      (ret := (r.pc (NativeRustcX64.Xmss.WotsLeaf.b58Offset + b58.length)).toBitVec) (k := [(.rbx, .ptr 4 0)]) (bounds := [])
       (aliases := [(.load 0 96 8, (4, 0))]) ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial ⟨?_, trivial⟩
     · show m₂.regs.get64 .rbx = r.out + BitVec.ofInt 64 0
       rw [hS₂.1 .rbx rfl, show m₁.regs.get64 .rbx = r.out from hbx₁]
@@ -209,7 +212,7 @@ theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
     · show (r.envR m₂ [(r.out, 75)] _).load 0 96 8 = r.out + BitVec.ofInt 64 0
       rw [r.load_word h96₂]
       simp
-  refine blk r hp b57_in_code (List.cons_ne_nil _ _) run_b57 hwf rfl hm₂ fun st hm₃ hpc₃ ↦ ?_
+  refine blk r hp b58_in_code (List.cons_ne_nil _ _) run_b58 hwf rfl hm₂ fun st hm₃ hpc₃ ↦ ?_
   have hso : SameOutside m₂.dmem st.data.dmem (InRange r.out 1) := by
     refine SameOutside.mono (hm₃.sameOutside hwf) fun p ⟨w, hw, b, sz, hbw, h1, h2⟩ ↦ ?_
     obtain rfl := List.mem_singleton.mp hw
@@ -220,7 +223,7 @@ theorem leaf_out (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hp
   have hT : BytesAt st.data.dmem (r.out + BitVec.ofNat 64 0) [1] := by
     have := bytesAt_write_val hm₃ (r := 4) (o := 0) (n := 1) (b := r.out) (sz := 75) rfl
       (by decide) (v := .lit 1) (by decide +kernel)
-    rwa [show (Sym.lit 1).eval (r.envR m₂ [(r.out, 75)] (r.pc (NativeRustcX64.Xmss.WotsLeaf.b57Offset + b57.length)).toBitVec) =
+    rwa [show (Sym.lit 1).eval (r.envR m₂ [(r.out, 75)] (r.pc (NativeRustcX64.Xmss.WotsLeaf.b58Offset + b58.length)).toBitVec) =
       BitVec.ofNat 64 1 from rfl, bytes_byte] at this
   have hX₃ : BytesAt st.data.dmem (r.out + BitVec.ofNat 64 1)
       (r.digitsPre 58 ++ (Keccak.hashBytes r.leafIn).take 16) :=

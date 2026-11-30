@@ -58,7 +58,7 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Total stack bytes below entry RSP used by `xmss_verify` and its callees (6,800 bytes). -/
+/-- Total stack bytes below entry RSP used by `xmss_verify` and its callees (7,392 bytes). -/
 abbrev xmssStackSize : Nat := xmssVerifyStack
 
 /-- The 192 bytes of Keccak round constants in `.rodata`. -/
@@ -95,7 +95,7 @@ end
 
 public section
 
-theorem xmssStackSize_eq : xmssStackSize = 6800 := rfl
+theorem xmssStackSize_eq : xmssStackSize = 7392 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   rw [show roundConstsSize = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length from rfl,
     Native.Keccak.Proof.length_wordsBytes]

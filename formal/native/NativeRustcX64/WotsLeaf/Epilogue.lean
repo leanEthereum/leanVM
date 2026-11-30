@@ -53,34 +53,34 @@ namespace Run
 
 variable (r : Run) [Labels]
 
-/-- A saved register in the frame: the word at `2712 + 8 j`. -/
-theorem load_saved {m : MachineData} (hsv : BytesAt m.dmem (r.off 2712) (savedBytes r.m0))
-    (extra : List (BitVec 64 × Nat)) (ret : BitVec 64) (j o : Nat) (ho : o = 2712 + 8 * j)
+/-- A saved register in the frame: the word at `3304 + 8 j`. -/
+theorem load_saved {m : MachineData} (hsv : BytesAt m.dmem (r.off 3304) (savedBytes r.m0))
+    (extra : List (BitVec 64 × Nat)) (ret : BitVec 64) (j o : Nat) (ho : o = 3304 + 8 * j)
     (x : UInt64) (hx : ((savedBytes r.m0).drop (8 * j)).take 8 = wordBytes x) :
     (r.envR m extra ret).load 0 o 8 = x.toBitVec := by
   have h := BytesAt.slice hsv (8 * j) 8
   rw [hx, off, addr_add_add] at h
   rw [Env.load_of_bytesAt (length_wordBytes x) (by rw [ho]; exact h), ofInt_ofBytes_wordBytes]
 
-/-- The frame's byte `2760`: RSP at the entry. -/
-theorem off_ret (hpre : r.Pre) : r.off 2760 = rspOf r.m0 := by
+/-- The frame's byte `3352`: RSP at the entry. -/
+theorem off_ret (hpre : r.Pre) : r.off 3352 = rspOf r.m0 := by
   have hb := r.base_toNat hpre
-  have ho := r.off_toNat hpre (a := 2760) (by decide)
+  have ho := r.off_toNat hpre (a := 3352) (by decide)
   apply BitVec.eq_of_toNat_eq
   omega
 
-/-- The frame's byte `2768`: RSP 8 above the entry's. -/
-theorem off_ret8 (hpre : r.Pre) : r.base + BitVec.ofInt 64 2768 = rspOf r.m0 + 8#64 := by
+/-- The frame's byte `3360`: RSP 8 above the entry's. -/
+theorem off_ret8 (hpre : r.Pre) : r.base + BitVec.ofInt 64 3360 = rspOf r.m0 + 8#64 := by
   rw [← r.off_args hpre]
   rfl
 
 end Run
 
-/-- The return address: the word at `2760`. -/
+/-- The return address: the word at `3352`. -/
 theorem Run.load_ret [Labels] (r : Run) (hpre : r.Pre) {m : MachineData}
     (hs : SameOutside r.m0.dmem m.dmem r.Changed) (extra : List (BitVec 64 × Nat))
     (ret : BitVec 64) :
-    Int64.ofBitVec ((r.envR m extra ret).load 0 2760 8) = retOf r.m0 := by
+    Int64.ofBitVec ((r.envR m extra ret).load 0 3352 8) = retOf r.m0 := by
   rw [r.load_arg hpre hs (by decide) (by decide), r.off_ret hpre]
   rfl
 
@@ -92,7 +92,7 @@ area, the machine returns to the caller with the entry's callee-saved registers,
 entry's, memory as it was. -/
 theorem epilogue (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
     (m : MachineData) (hsp : reg m .rsp = r.base)
-    (hsv : BytesAt m.dmem (r.off 2712) (savedBytes r.m0)) (hk : Kept r.m0.dmem m.dmem)
+    (hsv : BytesAt m.dmem (r.off 3304) (savedBytes r.m0)) (hk : Kept r.m0.dmem m.dmem)
     (hs : SameOutside r.m0.dmem m.dmem r.Changed) :
     Eventually (elfStep1 ElfHost.exe) (fun st ↦ st.pc = retOf r.m0 ∧
       rspOf st.data = rspOf r.m0 + 8#64 ∧ Saved r.m0 st.data ∧
@@ -109,12 +109,12 @@ theorem epilogue (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : 
     intro x hx
     unfold reg
     cases x <;> simp only [calleeSaved, Bool.false_eq_true] at hx
-    · exact (hm'.regs .rbx _ rfl).trans (ls 0 2712 rfl _ rfl)
-    · exact (hm'.regs .rbp _ rfl).trans (ls 5 2752 rfl _ rfl)
-    · exact (hm'.regs .r12 _ rfl).trans (ls 1 2720 rfl _ rfl)
-    · exact (hm'.regs .r13 _ rfl).trans (ls 2 2728 rfl _ rfl)
-    · exact (hm'.regs .r14 _ rfl).trans (ls 3 2736 rfl _ rfl)
-    · exact (hm'.regs .r15 _ rfl).trans (ls 4 2744 rfl _ rfl)
+    · exact (hm'.regs .rbx _ rfl).trans (ls 0 3304 rfl _ rfl)
+    · exact (hm'.regs .rbp _ rfl).trans (ls 5 3344 rfl _ rfl)
+    · exact (hm'.regs .r12 _ rfl).trans (ls 1 3312 rfl _ rfl)
+    · exact (hm'.regs .r13 _ rfl).trans (ls 2 3320 rfl _ rfl)
+    · exact (hm'.regs .r14 _ rfl).trans (ls 3 3328 rfl _ rfl)
+    · exact (hm'.regs .r15 _ rfl).trans (ls 4 3336 rfl _ rfl)
   have hsame : ∀ p, st.data.dmem.get? p = m.dmem.get? p := fun p ↦
     hm'.get?_mem0 hwf (fun ⟨w, hw, _⟩ ↦ by simp at hw) |>.trans rfl
   refine ⟨?_, ?_, ⟨hreg, fun p h ↦ by rw [hsame p]; exact hk p h⟩, hsame⟩

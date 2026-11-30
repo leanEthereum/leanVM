@@ -54,7 +54,7 @@ theorem input_mapped {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {b : BitVec 
     (h : WotsLeafPre.Input r.m0 b n) : Mapped m.dmem b n := fun i hi ↦ hk _ (h.1 i hi)
 
 /-- An input is apart from the frame's bytes. -/
-theorem apart_input (hpre : r.Pre) {a n' : Nat} (ha : a + n' ≤ 2752) {b : BitVec 64} {n : Nat}
+theorem apart_input (hpre : r.Pre) {a n' : Nat} (ha : a + n' ≤ 3344) {b : BitVec 64} {n : Nat}
     (h : WotsLeafPre.Input r.m0 b n) : Apart (r.off a) n' b n := by
   have := r.below_toNat hpre
   have := r.off_toNat hpre (a := a) (by omega)
@@ -77,7 +77,7 @@ variable {r : Run} [Labels]
 `x`: the input's bytes at entry absorbed. -/
 theorem updateInput (hpre : r.Pre) {L : List Slot} {m₁ : MachineData} (hK : Keep r L m₁)
     {a n : Nat} {b : BitVec 64} (h0 : Run.RegIs m₁ .X0 (r.off a)) (h1 : Run.RegIs m₁ .X1 b)
-    (h2 : m₁.regs.X2.toNat = n) (hin : WotsLeafPre.Input r.m0 b n) (ha : a + 344 ≤ 2656)
+    (h2 : m₁.regs.X2.toNat = n) (hin : WotsLeafPre.Input r.m0 b n) (ha : a + 344 ≤ 3248)
     (hL : slotsOff L a 344 = true) {x : List UInt8} (hH : HasherAt r m₁ a x) :
     UpdatePre m₁ ∧ ∀ m₂, UpdatePost m₁ m₂ → Keep r L m₂ ∧ Saved m₁ m₂ ∧ KC r m₁ m₂ a 344 ∧
       HasherAt r m₂ a (x ++ bytesOf r.m0.dmem b n) := by

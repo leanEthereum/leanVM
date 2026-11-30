@@ -11,7 +11,7 @@ parameter's 16 bytes at `pp`, the layer in X2, the key index in W3, `message_len
 message at `message`, the randomizer's 16 bytes at `randomizer`, the 58 chain values' 16 bytes each
 at `values`. It writes `Xmss.wotsLeaf` of them at `out` in rustc's layout of
 `Option<([u8; 58], [u8; 16])>` (`Xmss.WotsLeafOut`), and changes no byte outside the 75 at `out`
-and its stack (`wotsLeafStack` bytes below SP: its frame of `96 + 2656` and `Hasher::finalize`'s,
+and its stack (`wotsLeafStack` bytes below SP: its frame of `96 + 3248` and `Hasher::finalize`'s,
 the deepest of its callees'). The inputs may overlap `out`: it writes `out` after its last read.
 -/
 
@@ -22,7 +22,7 @@ open NativeRustc
 @[expose] public section
 
 /-- The stack `wots_leaf` uses: its frame and `Hasher::finalize`'s, the deepest callee's. -/
-def wotsLeafStack : Nat := 96 + 2656 + finalizeStack
+def wotsLeafStack : Nat := 96 + 3248 + finalizeStack
 
 /-- The public parameter `wots_leaf` reads. -/
 def WotsLeafPre.pp (m : MachineData) : List UInt8 := bytesOf m.dmem m.regs.X1.toBitVec 16

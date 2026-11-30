@@ -18,7 +18,7 @@ open NativeRustcArm.Sym NativeRustcArm.Xmss.WotsLeaf
 @[expose] public section
 
 /-- At the entry: the frame (region 0), SP its end. -/
-def entryS : SState := init [(2752, true)] (.ptr 0 2752)
+def entryS : SState := init [(3344, true)] (.ptr 0 3344)
 
 end
 

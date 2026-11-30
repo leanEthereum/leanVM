@@ -40,9 +40,9 @@ namespace Run
 variable (r : Run) [Labels]
 
 omit [Labels] in
-/-- A saved register in the frame: the word at `2656 + 8 j`. -/
-theorem load_saved {m : MachineData} (hsv : BytesAt m.dmem (r.off 2656) (savedBytes r.m0))
-    (vars : Nat → BitVec 64) (j o : Nat) (ho : o = 2656 + 8 * j) (x : UInt64)
+/-- A saved register in the frame: the word at `3248 + 8 j`. -/
+theorem load_saved {m : MachineData} (hsv : BytesAt m.dmem (r.off 3248) (savedBytes r.m0))
+    (vars : Nat → BitVec 64) (j o : Nat) (ho : o = 3248 + 8 * j) (x : UInt64)
     (hx : ((savedBytes r.m0).drop (8 * j)).take 8 = wordBytes x) :
     (r.env m vars).load 0 o 8 = x.toBitVec := by
   have h := BytesAt.slice hsv (8 * j) 8
@@ -52,17 +52,17 @@ theorem load_saved {m : MachineData} (hsv : BytesAt m.dmem (r.off 2656) (savedBy
 
 /-- SP at the entry: the frame's end. -/
 theorem base_add_frame (hpre : r.Pre) :
-    r.base + BitVec.ofInt 64 2752 = r.m0.regs.SP.toBitVec := by
+    r.base + BitVec.ofInt 64 3344 = r.m0.regs.SP.toBitVec := by
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   apply BitVec.eq_of_toNat_eq
-  rw [show BitVec.ofInt 64 2752 = BitVec.ofNat 64 2752 from rfl, Sym.toNat_add_ofNat _ _ (by omega),
+  rw [show BitVec.ofInt 64 3344 = BitVec.ofNat 64 3344 from rfl, Sym.toNat_add_ofNat _ _ (by omega),
     sp_toNat]
   omega
 
 end Run
 
-sym_block b12_exec := Sym.exec Xmss.WotsLeaf.b12 (Sym.init [(2752, true)] (.ptr 0 0))
+sym_block b12_exec := Sym.exec Xmss.WotsLeaf.b12 (Sym.init [(3344, true)] (.ptr 0 0))
 
 variable [ElfHost]
 
@@ -71,14 +71,14 @@ and the entry's mapped bytes still mapped, the machine returns to the caller wit
 callee-saved registers, SP and mapped bytes, memory as it was. -/
 theorem epilogue (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre)
     (m : MachineData) (hsp : m.regs.SP.toBitVec = r.base)
-    (hsv : BytesAt m.dmem (r.off 2656) (savedBytes r.m0)) (hk : Kept r.m0.dmem m.dmem) :
+    (hsv : BytesAt m.dmem (r.off 3248) (savedBytes r.m0)) (hk : Kept r.m0.dmem m.dmem) :
     Eventually (elfStep1 ElfHost.exe) (fun st ↦ st.pc = retOf r.m0 ∧
       Saved r.m0 st.data ∧ ∀ p, st.data.dmem.get? p = m.dmem.get? p) ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b12Offset⟩ := by
   have hk' := Xmss.WotsLeaf.b12_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have h := r.frame_mapped_kept hpre hk (a := 0) (n := 2752) (by decide)
+  have h := r.frame_mapped_kept hpre hk (a := 0) (n := 3344) (by decide)
   rw [Run.off_zero] at h
   have hwf : (r.env m fun _ ↦ 0).WF := Sym.Env.wf_of ⟨h, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Sym.Match (r.env m fun _ ↦ 0) (Sym.init [(2752, true)] (.ptr 0 0)) m :=
+  have hm : Sym.Match (r.env m fun _ ↦ 0) (Sym.init [(3344, true)] (.ptr 0 0)) m :=
     Sym.match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, trivial⟩
       (by show m.regs.SP.toBitVec = r.base + BitVec.ofInt 64 0; simp only [BitVec.ofInt_ofNat,
         BitVec.add_zero]; exact hsp) trivial trivial trivial trivial
@@ -90,18 +90,18 @@ theorem epilogue (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : 
     apply UInt64.toBitVec_inj.mp
     cases x <;> simp only [calleeSaved, reduceCtorEq, or_false, or_true, Bool.false_eq_true]
       at hx
-    · exact (hm'.regs .X19 _ rfl).trans (ls 11 2744 rfl _ rfl)
-    · exact (hm'.regs .X20 _ rfl).trans (ls 10 2736 rfl _ rfl)
-    · exact (hm'.regs .X21 _ rfl).trans (ls 9 2728 rfl _ rfl)
-    · exact (hm'.regs .X22 _ rfl).trans (ls 8 2720 rfl _ rfl)
-    · exact (hm'.regs .X23 _ rfl).trans (ls 7 2712 rfl _ rfl)
-    · exact (hm'.regs .X24 _ rfl).trans (ls 6 2704 rfl _ rfl)
-    · exact (hm'.regs .X25 _ rfl).trans (ls 5 2696 rfl _ rfl)
-    · exact (hm'.regs .X26 _ rfl).trans (ls 4 2688 rfl _ rfl)
-    · exact (hm'.regs .X27 _ rfl).trans (ls 3 2680 rfl _ rfl)
-    · exact (hm'.regs .X28 _ rfl).trans (ls 2 2672 rfl _ rfl)
-    · exact (hm'.regs .X29 _ rfl).trans (ls 0 2656 rfl _ rfl)
-    · exact (hm'.regs .X30 _ rfl).trans (ls 1 2664 rfl _ rfl)
+    · exact (hm'.regs .X19 _ rfl).trans (ls 11 3336 rfl _ rfl)
+    · exact (hm'.regs .X20 _ rfl).trans (ls 10 3328 rfl _ rfl)
+    · exact (hm'.regs .X21 _ rfl).trans (ls 9 3320 rfl _ rfl)
+    · exact (hm'.regs .X22 _ rfl).trans (ls 8 3312 rfl _ rfl)
+    · exact (hm'.regs .X23 _ rfl).trans (ls 7 3304 rfl _ rfl)
+    · exact (hm'.regs .X24 _ rfl).trans (ls 6 3296 rfl _ rfl)
+    · exact (hm'.regs .X25 _ rfl).trans (ls 5 3288 rfl _ rfl)
+    · exact (hm'.regs .X26 _ rfl).trans (ls 4 3280 rfl _ rfl)
+    · exact (hm'.regs .X27 _ rfl).trans (ls 3 3272 rfl _ rfl)
+    · exact (hm'.regs .X28 _ rfl).trans (ls 2 3264 rfl _ rfl)
+    · exact (hm'.regs .X29 _ rfl).trans (ls 0 3248 rfl _ rfl)
+    · exact (hm'.regs .X30 _ rfl).trans (ls 1 3256 rfl _ rfl)
   have hsame : ∀ p, st.data.dmem.get? p = m.dmem.get? p := fun p ↦
     hm'.get?_mem0 hwf (fun ⟨w, hw, _⟩ ↦ by simp at hw) |>.trans rfl
   refine ⟨?_, ⟨fun x hx ↦ hreg x (.inl hx), ?_, ?_⟩, hsame⟩

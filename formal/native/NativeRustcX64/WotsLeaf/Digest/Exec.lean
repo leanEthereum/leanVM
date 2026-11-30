@@ -7,7 +7,7 @@ public meta import NativeRustcX64.Code.Xmss.WotsLeaf
 /-!
 # The digest's blocks, run by the symbolic executor
 
-`b0` (the prologue, from RSP at the entry: the frame's byte `2760`, `entryS`) and `b1 .. b5` in
+`b0` (the prologue, from RSP at the entry: the frame's byte `3352`, `entryS`) and `b1 .. b5` in
 the frame (`frameS []`).
 -/
 
@@ -20,7 +20,7 @@ open NativeRustcX64.Sym NativeRustcX64.Xmss.WotsLeaf
 /-- At the entry: the frame (region 0) and the call's return slot (region 1), RSP the return
 address's place. -/
 def entryS : SState :=
-  ((init [2784, 8, 8, 8] [(.rsp, .ptr 0 2760)] [] []
+  ((init [3376, 8, 8, 8] [(.rsp, .ptr 0 3352)] [] []
     [(.ptr 0 (-8), (1, 0)), (.gotSlot "memcpy", 2, 0), (.gotSlot "memset", 3, 0)]).withKnownBytes
     2 0 8 (.label "memcpy")).withKnownBytes 3 0 8 (.label "memset")
 

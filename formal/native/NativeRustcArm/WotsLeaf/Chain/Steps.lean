@@ -37,9 +37,9 @@ variable [ElfHost] {r : Run}
 theorem step (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 16)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m pos i)
-    (hval : BytesAt m.dmem (r.off 1384) v)
+    (hval : BytesAt m.dmem (r.off 2328) v)
     (cont : ∀ m', r.CK x E m' → r.SRegs m' (pos + 1) i →
-      BytesAt m'.dmem (r.off 1384) (th r.pp ((tweak 1 r.hi r.e).withStep pos) (v ++ u128Bytes i)) →
+      BytesAt m'.dmem (r.off 2328) (th r.pp ((tweak 1 r.hi r.e).withStep pos) (v ++ u128Bytes i)) →
       Eventually (elfStep1 ElfHost.exe) R ⟨m', if pos + 1 = 3 then r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩) :
     Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩ :=
   seg_b15 hp hc hpre hpos hv hK hR hval fun m' h1 h2 h3 ↦ cont m' h1 h2 (by
@@ -54,9 +54,9 @@ theorem step (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre :
 theorem steps (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {i : Nat} {R : MachineState → Prop} :
     ∀ (k pos : Nat) {v : List UInt8} {m : MachineData}, pos + (k + 1) = 3 → v.length = 16 →
-      r.CK x E m → r.SRegs m pos i → BytesAt m.dmem (r.off 1384) v →
+      r.CK x E m → r.SRegs m pos i → BytesAt m.dmem (r.off 2328) v →
       (∀ m', r.CK x E m' → r.SRegs m' 3 i →
-        BytesAt m'.dmem (r.off 1384) (chain r.pp r.layer r.e i pos (k + 1) v) →
+        BytesAt m'.dmem (r.off 2328) (chain r.pp r.layer r.e i pos (k + 1) v) →
         Eventually (elfStep1 ElfHost.exe) R ⟨m', r.pc NativeRustcArm.Xmss.WotsLeaf.b41Offset⟩) →
       Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩
   | 0, pos, v, m, hk, hv, hK, hR, hval, cont =>

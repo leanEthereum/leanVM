@@ -20,7 +20,7 @@ address). The public parameter's 16 bytes at `pp`, `message_len` bytes of the me
 `message`, the randomizer's 16 bytes at `randomizer`, the 58 chain values' 16 bytes each at
 `values`. It writes `Xmss.wotsLeaf` of them at `out` in rustc's layout of
 `Option<([u8; 58], [u8; 16])>`, the tag of `Some` being 1 (`WotsLeafOut1`), and changes no byte outside the 75 at `out`
-and its stack (`wotsLeafStack` bytes below RSP: its pushes and frame of `48 + 2712`, the return
+and its stack (`wotsLeafStack` bytes below RSP: its pushes and frame of `48 + 3304`, the return
 address of a call and `Hasher::finalize`'s stack, the deepest of its callees'). The inputs may
 overlap `out`: it writes `out` after its last read.
 -/
@@ -33,7 +33,7 @@ open NativeRustc
 
 /-- The stack `wots_leaf` uses: its six pushes, its frame, a callee's return address and
 `Hasher::finalize`'s stack, the deepest callee's. -/
-def wotsLeafStack : Nat := 48 + 2712 + 8 + finalizeStack
+def wotsLeafStack : Nat := 48 + 3304 + 8 + finalizeStack
 
 /-- The 8 bytes of `d` at `a` as a pointer. -/
 def ptrAt (d : DataMem) (a : BitVec 64) : BitVec 64 :=

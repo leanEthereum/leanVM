@@ -103,7 +103,7 @@ theorem layerReadPre (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m
     have := (P.sig_at C.same).mapped (c + i) (by rw [P.sigLen]; omega)
     rwa [← addr_add_addr] at this
   have hsignw : NoWrap (sigAt m₀ c) 1200 := P.sigNW.sub (by omega)
-  have hsiga : ∀ {x s : Nat}, x + s ≤ 6808 → 0 < s → Apart (sigAt m₀ c) 1200 (ad m₀ x) s :=
+  have hsiga : ∀ {x s : Nat}, x + s ≤ 7400 → 0 < s → Apart (sigAt m₀ c) 1200 (ad m₀ x) s :=
     fun hx hs => P.input_apart P.sigNW P.sigApart (by omega) hx (by omega) hs
   unfold LayerReadPre
   rw [h0, h1, hinput, hlen]

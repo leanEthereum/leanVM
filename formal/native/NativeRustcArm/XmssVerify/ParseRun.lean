@@ -63,7 +63,7 @@ def ReadR (m₀ m : MachineData) (o oc : Nat) (p : BitVec 64) : Prop :=
     InRange (stackBelow m layerReadStack) layerReadStack p
 
 theorem readR_lo (P : Pre w m₀) (C : Common m₀ m) {o oc : Nat} (ho : o + 1200 ≤ 3424)
-    (hoc : oc + 16 ≤ 3424) : ∀ p, ReadR m₀ m o oc p → InRange (lo m₀) 6752 p := by
+    (hoc : oc + 16 ≤ 3424) : ∀ p, ReadR m₀ m o oc p → InRange (lo m₀) 7344 p := by
   intro p hp
   rcases hp with hp | hp | hp
   · exact P.inRange_lo (by fbo) hp
@@ -121,7 +121,7 @@ theorem layerReadPre (P : Pre w m₀) (C : Common m₀ m) {o oc c n : Nat}
     (hd : BytesAt m.dmem (ad m₀ oc)
       (wordBytes (UInt64.ofBitVec (sigA m₀ + BitVec.ofNat 64 c))))
     (hl : BytesAt m.dmem (ad m₀ (oc + 8)) (wordBytes n.toUInt64))
-    (ho : fb ≤ o) (hoc : fb ≤ oc) (h : o + 1200 ≤ 6752) (hc : oc + 16 ≤ 6752)
+    (ho : fb ≤ o) (hoc : fb ≤ oc) (h : o + 1200 ≤ 7344) (hc : oc + 16 ≤ 7344)
     (hcb : c + 1200 ≤ 2404) (hd1 : o + 1200 ≤ oc ∨ oc + 16 ≤ o) (hn : 1200 ≤ n)
     (hn' : n < 2 ^ 64) : LayerReadPre m := by
   have hs : layerReadStack ≤ fb := by decide

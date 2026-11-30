@@ -6,8 +6,8 @@ public import NativeRustcArm.WotsLeaf.Chain.Head
 # Region 3: the 58 chains
 
 From `AtChain x 0 []` at `b14` (directive 184), chain after chain (`chains_loop`, by induction on
-the chains left), the machine reaches `b44` (directive 603) with the 58 chains' ends
-(`Run.ends x 58`) at 440: **`chains_region`**.
+the chains left), the machine reaches `b44` (directive 538) with the 58 chains' ends
+(`Run.ends x 58`) at 1376: **`chains_region`**.
 -/
 
 namespace NativeRustcArm.WotsLeafProof

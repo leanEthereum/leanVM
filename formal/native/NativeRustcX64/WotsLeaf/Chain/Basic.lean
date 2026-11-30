@@ -33,17 +33,17 @@ def Run.endsPre (r : Run) (n : Nat) : List UInt8 := ((List.range n).map r.endOf)
 /-- A chain step's tweak: type 1 at step `p`. -/
 def Run.tw (r : Run) (p : Nat) : Tweak := (tweak 1 r.hi r.e).withStep p
 
-/-- The slots of the chains' loop at chain `i`: the chains', the ends so far at `1080`. -/
+/-- The slots of the chains' loop at chain `i`: the chains', the ends so far at `1664`. -/
 def Run.outerSlots (r : Run) (i : Nat) : List Slot :=
-  r.chainSlots ++ [(1080, 16 * i, r.endsPre i)]
+  r.chainSlots ++ [(1664, 16 * i, r.endsPre i)]
 
-/-- The slots at chain `i`'s end: the loop's, `16 i` at `456`. -/
+/-- The slots at chain `i`'s end: the loop's, `16 i` at `112`. -/
 def Run.endSlots (r : Run) (i : Nat) : List Slot :=
-  r.outerSlots i ++ [(456, 8, regBytes (BitVec.ofNat 64 (16 * i)))]
+  r.outerSlots i ++ [(112, 8, regBytes (BitVec.ofNat 64 (16 * i)))]
 
-/-- The slots of chain `i`'s steps: the end's, `i` at `464`. -/
+/-- The slots of chain `i`'s steps: the end's, `i` at `120`. -/
 def Run.stepSlots (r : Run) (i : Nat) : List Slot :=
-  r.endSlots i ++ [(464, 8, regBytes (BitVec.ofNat 64 i))]
+  r.endSlots i ++ [(120, 8, regBytes (BitVec.ofNat 64 i))]
 
 end
 
@@ -102,7 +102,7 @@ theorem regIs_eval_ro {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {re
 
 /-- The frame's bytes a block's newest writes of a value cover. -/
 theorem covers_bytes {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.envR m extra ret) S m') {o n : Nat} (ho : o + n ≤ 2784) {v : Sym}
+    {S : SState} (hm : Match (r.envR m extra ret) S m') {o n : Nat} (ho : o + n ≤ 3376) {v : Sym}
     (hc : covers S.mem 0 o n v = true) {bs : List UInt8}
     (hb : (List.range n).map (byteOf (v.eval (r.envR m extra ret))) = bs) :
     BytesAt m'.dmem (r.off o) bs := by
@@ -111,10 +111,10 @@ theorem covers_bytes {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret
 
 /-- The frame's bytes a block's newest writes of a load of the frame's bytes cover. -/
 theorem covers_load {m m' : MachineData} {extra : List (BitVec 64 × Nat)} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.envR m extra ret) S m') {o n o' : Nat} (ho : o + n ≤ 2784)
+    {S : SState} (hm : Match (r.envR m extra ret) S m') {o n o' : Nat} (ho : o + n ≤ 3376)
     (hn : n ≤ 8) (hc : covers S.mem 0 o n (.load 0 o' n) = true) {bs : List UInt8}
     (hl : bs.length = n) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs :=
-  bytesAt_write_load hm (b := r.base) (sz := 2784) rfl ho hc hl hn h
+  bytesAt_write_load hm (b := r.base) (sz := 3376) rfl ho hc hl hn h
 
 end
 
@@ -129,19 +129,19 @@ theorem SlotsAt.get {r : Run} {m : MachineData} {L : List Slot} (h : SlotsAt r m
 
 /-- A new slot. -/
 theorem SlotsAt.push {r : Run} {m : MachineData} {L : List Slot} (h : SlotsAt r m L) {o n : Nat}
-    {bs : List UInt8} (hb : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (ho : o + n ≤ 2712) :
+    {bs : List UInt8} (hb : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (ho : o + n ≤ 3304) :
     SlotsAt r m (L ++ [(o, n, bs)]) :=
   allOf_append h ⟨⟨hl, ho, hb⟩, trivial⟩
 
 /-- What the frame keeps, with a new slot. -/
 theorem Keep.push {r : Run} {m : MachineData} {L : List Slot} (h : Keep r L m) {o n : Nat}
-    {bs : List UInt8} (hb : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (ho : o + n ≤ 2712) :
+    {bs : List UInt8} (hb : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (ho : o + n ≤ 3304) :
     Keep r (L ++ [(o, n, bs)]) m :=
   ⟨h.1, h.2.push hb hl ho⟩
 
 /-- What the frame keeps at a callee's entry, with a new slot. -/
 theorem CallKeep.push {r : Run} {m : MachineData} {L : List Slot} (h : CallKeep r L m) {o n : Nat}
-    {bs : List UInt8} (hb : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (ho : o + n ≤ 2712) :
+    {bs : List UInt8} (hb : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (ho : o + n ≤ 3304) :
     CallKeep r (L ++ [(o, n, bs)]) m :=
   ⟨h.1, h.2.push hb hl ho⟩
 
@@ -264,16 +264,16 @@ theorem copy16 {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
 /-- **16 bytes copied** in the frame. -/
 theorem frame_copy16 {r : Run} {m m' : MachineData} {extra : List (BitVec 64 × Nat)}
     {ret : BitVec 64} {S : SState} (hm : Match (r.envR m extra ret) S m') {o o' : Nat}
-    (ho : o + 16 ≤ 2784) (hw1 : covers S.mem 0 o 8 (.load 0 o' 8) = true)
+    (ho : o + 16 ≤ 3376) (hw1 : covers S.mem 0 o 8 (.load 0 o' 8) = true)
     (hw2 : covers S.mem 0 (o + 8) 8 (.load 0 (o' + 8) 8) = true) {bs : List UInt8}
     (hlen : bs.length = 16) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs :=
-  copy16 hm (b := r.base) (sz := 2784) rfl ho hw1 hw2 hlen h
+  copy16 hm (b := r.base) (sz := 3376) rfl ho hw1 hw2 hlen h
 
 /-- **`memcpy(a, b, n)`** from the frame: the `n` bytes from `b` at `a`. -/
 theorem memcpyFrame' {r : Run} (hpre : r.Pre) {L : List Slot} {m₁ : MachineData}
     (hK : CallKeep r L m₁) {a b n : Nat} (h0 : Run.RegIs m₁ .rdi (r.off a))
-    (h1 : Run.RegIs m₁ .rsi (r.off b)) (h2 : (reg m₁ .rdx).toNat = n) (ha : a + n ≤ 2712)
-    (hb : b + n ≤ 2768) (hd : a + n ≤ b ∨ b + n ≤ a) (hL : slotsOff L a n = true) :
+    (h1 : Run.RegIs m₁ .rsi (r.off b)) (h2 : (reg m₁ .rdx).toNat = n) (ha : a + n ≤ 3304)
+    (hb : b + n ≤ 3360) (hd : a + n ≤ b ∨ b + n ≤ a) (hL : slotsOff L a n = true) :
     MemcpyPre m₁ ∧ ∀ m₂, rspOf m₂ = rspOf m₁ + 8#64 → MemcpyPost m₁ m₂ →
       Keep r L m₂ ∧ Saved m₁ m₂ ∧ BytesAt m₂.dmem (r.off a) (bytesOf m₁.dmem (r.off b) n) := by
   refine ⟨r.memcpy_pre hpre hK.1 h0 h1 h2 (by omega) hb hd, fun m₂ hsp hQ ↦ ?_⟩

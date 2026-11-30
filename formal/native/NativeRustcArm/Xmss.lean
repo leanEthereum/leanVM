@@ -68,7 +68,7 @@ end
 
 public section
 
-theorem xmssStackSize_eq : xmssStackSize = 6752 := rfl
+theorem xmssStackSize_eq : xmssStackSize = 7344 := rfl
 
 private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : List UInt8}
     {initState : MachineData} {stackSpan : Nat}

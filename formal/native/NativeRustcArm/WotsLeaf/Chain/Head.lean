@@ -5,8 +5,8 @@ public import NativeRustcArm.WotsLeaf.Chain.Ends
 /-!
 # A chain: its head, its steps, its end
 
-`b14` reads chain `i`'s digit `d` (the codeword's byte `380 + i`) and value (the chain values'
-bytes `16 i ..`, region 1) into `1384`; a digit above 2 goes straight to `b13`, otherwise the
+`b14` reads chain `i`'s digit `d` (the codeword's byte `1316 + i`) and value (the chain values'
+bytes `16 i ..`, region 1) into `2328`; a digit above 2 goes straight to `b13`, otherwise the
 `3 - d` steps and `b41` to `b13`, which stores the chain's end (`seg_b14`): chain `i`'s end is
 `Run.chainEnd`, `chain` from its digit.
 -/
@@ -95,7 +95,7 @@ theorem seg_b14 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (cont : ∀ m', r.AtChain x (i + 1) (E ++ r.chainEnd x i) m' →
       Eventually (elfStep1 ElfHost.exe) R ⟨m', if i + 1 = 58 then r.pc NativeRustcArm.Xmss.WotsLeaf.b44Offset else r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩) :
     Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b14Offset⟩ := by
-  obtain ⟨-, hEl, hKc, h28, h9, h19, h21, h23, h20, h22⟩ := hA
+  obtain ⟨-, hEl, hKc, h28, h9, h22, h19, h23, h20, h21⟩ := hA
   rw [chainSlots_eq] at hKc
   have hK : r.CK x E m := ⟨⟨hKc.1, allOf_left hKc.2⟩, (allOf_right hKc.2).1.2.2, by omega⟩
   have hx := CK.length_x hK
@@ -107,25 +107,25 @@ theorem seg_b14 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     intro e he
     simp only [List.mem_singleton] at he
     subst he
-    have := r.apart_input hpre (a := 0) (n' := 2752) (by decide) hin
+    have := r.apart_input hpre (a := 0) (n' := 3344) (by decide) hin
     rwa [Run.off_zero] at this
   have hm := r.match_frameR hpre hF (vars := fun _ ↦ 0)
     (rest := [(r.m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 * i), 16)]) (srest := [(16, false)])
-    (known := (.X29, .ptr 0 2656) :: (.X9, .ptr 0 380) :: keptK) (labels := [])
-    (bounds := [(.reg .X28, 58)]) (aliases := [(.bin .add .W64 (.reg .X22) (sh4 .X28), 1, 0)])
+    (known := (.X29, .ptr 0 3248) :: (.X9, .ptr 0 1316) :: keptK) (labels := [])
+    (bounds := [(.reg .X28, 58)]) (aliases := [(.bin .add .W64 (.reg .X21) (sh4 .X28), 1, 0)])
     ⟨rfl, ⟨fun h ↦ absurd h (by decide), trivial⟩⟩
-    ⟨hF.2.1.trans (eval_ptr0R m _ _ 2656).symm, h9.trans (eval_ptr0R m _ _ 380).symm, h19,
-      h21.trans (eval_ptr0R m _ _ 1976).symm, h23.trans (eval_ptr0R m _ _ 1632).symm, trivial⟩
+    ⟨hF.2.1.trans (eval_ptr0R m _ _ 3248).symm, h9.trans (eval_ptr0R m _ _ 1316).symm, h22,
+      h19.trans (eval_ptr0R m _ _ 240).symm, h23.trans (eval_ptr0R m _ _ 2576).symm, trivial⟩
     trivial
     ⟨by
       show (m.regs.getXReg .X28).toBitVec.toNat < 58
       rw [h28, BitVec.toNat_ofNat]
       omega, trivial⟩
     ⟨by
-      show BinOp.apply .add .W64 (m.regs.getXReg .X22).toBitVec
+      show BinOp.apply .add .W64 (m.regs.getXReg .X21).toBitVec
         (UnOp.apply (.shift .LSL 4) .W64 (m.regs.getXReg .X28).toBitVec) =
           r.m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 * i) + BitVec.ofInt 64 0
-      rw [h22, h28]
+      rw [h21, h28]
       sym_simp
       rw [shl4 (by omega)]
       simp, trivial⟩
@@ -137,16 +137,16 @@ theorem seg_b14 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
       BitVec.ofNat 64 0) (r.values.getD i []) := by
     rw [values_getD r hi]
     simpa using r.input_bytes hpre hF hin
-  have hcell : BytesAt st.data.dmem (r.off 1384) (r.values.getD i []) :=
-    copy16_gen hm1 (k := 0) (b := r.base) rfl (o := 1384) (by decide) (k' := 1) (o' := 0)
+  have hcell : BytesAt st.data.dmem (r.off 2328) (r.values.getD i []) :=
+    copy16_gen hm1 (k := 0) (b := r.base) rfl (o := 2328) (by decide) (k' := 1) (o' := 0)
       (by decide +kernel) (by decide +kernel) hv hval0
-  have hdig : BytesAt m.dmem (r.off (380 + i)) [x.getD i 0] := by
-    have := BytesAt.slice (CK.slot380 hK) i 1
+  have hdig : BytesAt m.dmem (r.off (1316 + i)) [x.getD i 0] := by
+    have := BytesAt.slice (CK.slot1316 hK) i 1
     rwa [drop_take_one (by omega), r.off_add] at this
-  have hD : (Sym.loadx 0 380 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1).eval
+  have hD : (Sym.loadx 0 1316 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1).eval
       (r.envR m [(r.m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 * i), 16)]) =
         BitVec.ofNat 64 (x.getD i 0).toNat := by
-    show Env.load _ 0 (380 + (UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64
+    show Env.load _ 0 (1316 + (UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64
       (m.regs.getXReg .X28).toBitVec).toNat) 1 = _
     rw [memExt0, h28, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     exact load_one hdig
@@ -154,16 +154,16 @@ theorem seg_b14 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     refine ⟨regIs_lit hm1 rfl, regIs_reg hm1 rfl h20, regIs_ptrR hm1 rfl, regIs_ptrR hm1 rfl, ?_,
       regIs_reg hm1 rfl h28⟩
     unfold Run.RegIs
-    rw [hm1.regs .X22 _ rfl]
+    rw [hm1.regs .X21 _ rfl]
     exact hD
   have hcond : (SBool.and
-      (.not (.cmp .ult .W64 (.loadx 0 380 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)
+      (.not (.cmp .ult .W64 (.loadx 0 1316 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)
         (.lit 2)))
-      (.not (.cmp .eq .W64 (.loadx 0 380 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)
+      (.not (.cmp .eq .W64 (.loadx 0 1316 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)
         (.lit 2)))).eval (r.envR m [(r.m0.regs.X7.toBitVec + BitVec.ofNat 64 (16 * i), 16)]) =
       decide (2 < (x.getD i 0).toNat) := by
-    show (!(CmpOp.apply .ult .W64 (Sym.eval _ (.loadx 0 380 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64
-      (.reg .X28)) 1)) (BitVec.ofNat 64 2)) && !(CmpOp.apply .eq .W64 (Sym.eval _ (.loadx 0 380
+    show (!(CmpOp.apply .ult .W64 (Sym.eval _ (.loadx 0 1316 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64
+      (.reg .X28)) 1)) (BitVec.ofNat 64 2)) && !(CmpOp.apply .eq .W64 (Sym.eval _ (.loadx 0 1316
       (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)) (BitVec.ofNat 64 2))) = _
     have hlt := (x.getD i 0).toNat_lt
     rw [hD]

@@ -99,17 +99,17 @@ theorem load_word_ro {m : MachineData} {extra : List (BitVec 64 × Nat)} {ret : 
     (r.envRo m extra ret).load 0 o 8 = v :=
   r.load_word (extra := extra) (ret := ret) h
 
-/-- The frame's byte `2768`: RSP + 8 at the entry. -/
-theorem off_args (hpre : r.Pre) : r.off 2768 = rspOf r.m0 + 8#64 := by
+/-- The frame's byte `3360`: RSP + 8 at the entry. -/
+theorem off_args (hpre : r.Pre) : r.off 3360 = rspOf r.m0 + 8#64 := by
   have hb := r.base_toNat hpre
-  have ho := r.off_toNat hpre (a := 2768) (by decide)
+  have ho := r.off_toNat hpre (a := 3360) (by decide)
   apply BitVec.eq_of_toNat_eq
   rw [ho, show (8#64) = BitVec.ofNat 64 8 from rfl, Sym.toNat_add_ofNat _ _ (by omega)]
   omega
 
 /-- A stack argument in a state of the frame: the pointer at entry. -/
 theorem load_arg (hpre : r.Pre) {m : MachineData} (hs : SameOutside r.m0.dmem m.dmem r.Changed)
-    {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat} (h1 : 2760 ≤ o) (h2 : o + 8 ≤ 2784) :
+    {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} {o : Nat} (h1 : 3352 ≤ o) (h2 : o + 8 ≤ 3376) :
     (r.envR m extra ret).load 0 o 8 = ptrAt r.m0.dmem (r.off o) := by
   have hB := r.bytesAt_top hpre hs (a := o) (n := 8) (by omega) h2
   rw [Env.load_of_bytesAt (length_bytesOf _ _ _) hB, ptrAt,
@@ -120,22 +120,22 @@ theorem load_arg (hpre : r.Pre) {m : MachineData} (hs : SameOutside r.m0.dmem m.
     revert this
     cases r.m0.dmem.get? (r.off o + BitVec.ofNat 64 i) <;> simp
 
-/-- The randomizer's address, the stack argument at `2768`. -/
+/-- The randomizer's address, the stack argument at `3360`. -/
 theorem load_rndPtr (hpre : r.Pre) {m : MachineData}
     (hs : SameOutside r.m0.dmem m.dmem r.Changed)
     {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} :
-    (r.envR m extra ret).load 0 2768 8 = WotsLeafPre.rndPtr r.m0 := by
+    (r.envR m extra ret).load 0 3360 8 = WotsLeafPre.rndPtr r.m0 := by
   rw [r.load_arg hpre hs (by decide) (by decide), r.off_args hpre]
   rfl
 
-/-- The chain values' address, the stack argument at `2776`. -/
+/-- The chain values' address, the stack argument at `3368`. -/
 theorem load_valuesPtr (hpre : r.Pre) {m : MachineData}
     (hs : SameOutside r.m0.dmem m.dmem r.Changed)
     {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} :
-    (r.envR m extra ret).load 0 2776 8 = WotsLeafPre.valuesPtr r.m0 := by
+    (r.envR m extra ret).load 0 3368 8 = WotsLeafPre.valuesPtr r.m0 := by
   rw [r.load_arg hpre hs (by decide) (by decide)]
-  have : r.off 2776 = rspOf r.m0 + 16#64 := by
-    rw [show (2776 : Nat) = 2768 + 8 from rfl, ← off_add, r.off_args hpre]
+  have : r.off 3368 = rspOf r.m0 + 16#64 := by
+    rw [show (3368 : Nat) = 3360 + 8 from rfl, ← off_add, r.off_args hpre]
     rw [BitVec.add_assoc]
     rfl
   rw [this]
@@ -145,7 +145,7 @@ theorem load_valuesPtr (hpre : r.Pre) {m : MachineData}
 theorem load_valuesPtr_ro (hpre : r.Pre) {m : MachineData}
     (hs : SameOutside r.m0.dmem m.dmem r.Changed)
     {extra : List (BitVec 64 × Nat)} {ret : BitVec 64} :
-    (r.envRo m extra ret).load 0 2776 8 = WotsLeafPre.valuesPtr r.m0 :=
+    (r.envRo m extra ret).load 0 3368 8 = WotsLeafPre.valuesPtr r.m0 :=
   r.load_valuesPtr hpre hs (extra := extra) (ret := ret)
 
 end Run

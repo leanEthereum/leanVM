@@ -69,7 +69,7 @@ variable [ElfHost]
 
 /-- **Returning the result** from `b12`. -/
 theorem finish (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) (m : MachineData)
-    (hsp : reg m .rsp = r.base) (hsv : BytesAt m.dmem (r.off 2712) (savedBytes r.m0))
+    (hsp : reg m .rsp = r.base) (hsv : BytesAt m.dmem (r.off 3304) (savedBytes r.m0))
     (hk : Kept r.m0.dmem m.dmem) (hs : SameOutside r.m0.dmem m.dmem r.Changed)
     (hout : WotsLeafOut1 (bytesOf m.dmem r.out 75) r.result) :
     Eventually (elfStep1 ElfHost.exe) r.Done ⟨m, r.pc NativeRustcX64.Xmss.WotsLeaf.b12Offset⟩ :=

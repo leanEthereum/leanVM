@@ -37,13 +37,13 @@ theorem outEnv_wf (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (vars : Nat 
   intro e he
   simp only [List.mem_singleton] at he
   subst he
-  have := r.apart_input hpre (a := 0) (n' := 2752) (by decide) hout
+  have := r.apart_input hpre (a := 0) (n' := 3344) (by decide) hout
   rwa [Run.off_zero] at this
 
 /-- A fresh symbolic state with `out` as region 1. -/
 theorem match_out (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {known : List (XReg × Sym)}
     (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.envR m [(r.out, 75)])) known) :
-    Match (r.envR m [(r.out, 75)]) (init [(2752, true), (75, false)] (.ptr 0 0) known) m :=
+    Match (r.envR m [(r.out, 75)]) (init [(3344, true), (75, false)] (.ptr 0 0) known) m :=
   r.match_frameR hpre hF (rest := [(r.out, 75)]) (srest := [(75, false)])
     ⟨rfl, ⟨fun h ↦ absurd h (by decide), trivial⟩⟩ hk trivial
     trivial trivial
@@ -80,7 +80,7 @@ variable [ElfHost]
 
 /-- **Returning the result** from `b12`. -/
 theorem finish (r : Run) (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hpre : r.Pre) (m : MachineData)
-    (hsp : m.regs.SP.toBitVec = r.base) (hsv : BytesAt m.dmem (r.off 2656) (savedBytes r.m0))
+    (hsp : m.regs.SP.toBitVec = r.base) (hsv : BytesAt m.dmem (r.off 3248) (savedBytes r.m0))
     (hk : Kept r.m0.dmem m.dmem)
     (hso : SameOutside r.m0.dmem m.dmem (fun p ↦ InRange r.out 75 p ∨ r.StackArea p))
     (hout : WotsLeafOut (bytesOf m.dmem r.out 75) r.result) :

@@ -6,9 +6,9 @@ public import NativeRustcArm.WotsLeaf.Epilogue
 /-!
 # Region 1: the message digest
 
-From the entry to `b6` (directive 48): the prologue (`b0`), `memset` of the hasher at 32,
-`update` with `P`, the address at 1776, the message, the randomizer (`b1 .. b4`), `finalize` into
-1776 (`b5`). Exit: `AtCheck`, the digest's 32 bytes at 1776.
+From the entry to `b6` (directive 48): the prologue (`b0`), `memset` of the hasher at 968,
+`update` with `P`, the address at 1376, the message, the randomizer (`b1 .. b4`), `finalize` into
+1376 (`b5`). Exit: `AtCheck`, the digest's 32 bytes at 1376.
 -/
 
 namespace NativeRustcArm.WotsLeafProof
@@ -19,13 +19,13 @@ open NativeRustcArm.Xmss.WotsLeaf Digest
 @[expose] public section
 
 /-- The slots at `b6`: `e`, `hi`, the digest. -/
-def Run.checkSlots (r : Run) : List Slot := r.prologueSlots ++ [(1776, 32, r.digest32)]
+def Run.checkSlots (r : Run) : List Slot := r.prologueSlots ++ [(1376, 32, r.digest32)]
 
-/-- **At `b6`**: the digest's 32 bytes at 1776, `e` and `hi` at 24 and 28; X19 `out`, X20 `P`'s
-address, X22 the chain values'. -/
+/-- **At `b6`**: the digest's 32 bytes at 1376, `e` and `hi` at 32 and 36; X19 `out`, X20 `P`'s
+address, X21 the chain values'. -/
 def Run.AtCheck (r : Run) (m : MachineData) : Prop :=
   Keep r r.checkSlots m ∧ Run.RegIs m .X19 r.out ∧ Run.RegIs m .X20 r.m0.regs.X1.toBitVec ∧
-    Run.RegIs m .X22 r.m0.regs.X7.toBitVec
+    Run.RegIs m .X21 r.m0.regs.X7.toBitVec
 
 end
 
@@ -40,9 +40,9 @@ theorem length_digest32 (r : Run) : r.digest32.length = 32 := length_hashBytes _
 
 /-- The callee-saved registers the digest's blocks keep. -/
 theorem regs_of_saved {m m' : MachineData} (hS : Saved m m') {a b c d e f : BitVec 64}
-    (h : Run.RegIs m .X19 a ∧ Run.RegIs m .X20 b ∧ Run.RegIs m .X22 c ∧ Run.RegIs m .X23 d ∧
+    (h : Run.RegIs m .X19 a ∧ Run.RegIs m .X20 b ∧ Run.RegIs m .X21 c ∧ Run.RegIs m .X23 d ∧
       Run.RegIs m .X24 e ∧ Run.RegIs m .X25 f) :
-    Run.RegIs m' .X19 a ∧ Run.RegIs m' .X20 b ∧ Run.RegIs m' .X22 c ∧ Run.RegIs m' .X23 d ∧
+    Run.RegIs m' .X19 a ∧ Run.RegIs m' .X20 b ∧ Run.RegIs m' .X21 c ∧ Run.RegIs m' .X23 d ∧
       Run.RegIs m' .X24 e ∧ Run.RegIs m' .X25 f :=
   ⟨RegIs.of_saved hS rfl h.1, RegIs.of_saved hS rfl h.2.1, RegIs.of_saved hS rfl h.2.2.1,
     RegIs.of_saved hS rfl h.2.2.2.1, RegIs.of_saved hS rfl h.2.2.2.2.1,
@@ -51,14 +51,14 @@ theorem regs_of_saved {m m' : MachineData} (hS : Saved m m') {a b c d e f : BitV
 /-- The registers a block of the frame does not set. -/
 theorem regs_of_block [Labels] {r : Run} {m m' : MachineData} {S : SState}
     (hm : Match (r.env m) S m') (h19 : S.reg .X19 = some (.reg .X19))
-    (h20 : S.reg .X20 = some (.reg .X20)) (h22 : S.reg .X22 = some (.reg .X22))
+    (h20 : S.reg .X20 = some (.reg .X20)) (h21 : S.reg .X21 = some (.reg .X21))
     (h23 : S.reg .X23 = some (.reg .X23)) (h24 : S.reg .X24 = some (.reg .X24))
     (h25 : S.reg .X25 = some (.reg .X25)) {a b c d e f : BitVec 64}
-    (h : Run.RegIs m .X19 a ∧ Run.RegIs m .X20 b ∧ Run.RegIs m .X22 c ∧ Run.RegIs m .X23 d ∧
+    (h : Run.RegIs m .X19 a ∧ Run.RegIs m .X20 b ∧ Run.RegIs m .X21 c ∧ Run.RegIs m .X23 d ∧
       Run.RegIs m .X24 e ∧ Run.RegIs m .X25 f) :
-    Run.RegIs m' .X19 a ∧ Run.RegIs m' .X20 b ∧ Run.RegIs m' .X22 c ∧ Run.RegIs m' .X23 d ∧
+    Run.RegIs m' .X19 a ∧ Run.RegIs m' .X20 b ∧ Run.RegIs m' .X21 c ∧ Run.RegIs m' .X23 d ∧
       Run.RegIs m' .X24 e ∧ Run.RegIs m' .X25 f :=
-  ⟨regIs_reg hm h19 h.1, regIs_reg hm h20 h.2.1, regIs_reg hm h22 h.2.2.1,
+  ⟨regIs_reg hm h19 h.1, regIs_reg hm h20 h.2.1, regIs_reg hm h21 h.2.2.1,
     regIs_reg hm h23 h.2.2.2.1, regIs_reg hm h24 h.2.2.2.2.1, regIs_reg hm h25 h.2.2.2.2.2⟩
 
 /-- A register a block sets to another's atom. -/
@@ -78,29 +78,29 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcArm.Xmss.Wo
   subst hm0
   -- The prologue.
   have hwf0 : (r.env r.m0).WF := by
-    have h := r.frame_mapped_kept hpre (m := r.m0) (fun _ h ↦ h) (a := 0) (n := 2752) (by decide)
+    have h := r.frame_mapped_kept hpre (m := r.m0) (fun _ h ↦ h) (a := 0) (n := 3344) (by decide)
     rw [Run.off_zero] at h
     exact Env.wf_of ⟨h, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match (r.env r.m0) entryS r.m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, trivial⟩
-      (by show r.m0.regs.SP.toBitVec = r.base + BitVec.ofInt 64 2752; rw [r.base_add_frame hpre])
+      (by show r.m0.regs.SP.toBitVec = r.base + BitVec.ofInt 64 3344; rw [r.base_add_frame hpre])
       trivial trivial trivial trivial
   refine blk r hp b0_in_code (List.cons_ne_nil _ _) run_b0 hwf0 hm0 fun st hm1 hpc ↦ ?_
   have hF1 := frame_of_entry hpre hm1 hwf0 rfl rfl (by decide) (by decide)
   have hS1 := prologue_slots hm1 (by decide) (by decide) (by decide) (by decide) (by decide)
     (by decide) (by decide)
-  have hK1 : Keep r (r.prologueSlots ++ [(1776, 16, r.addr 12 0)]) st.data := ⟨hF1, hS1⟩
+  have hK1 : Keep r (r.prologueSlots ++ [(1376, 16, r.addr 12 0)]) st.data := ⟨hF1, hS1⟩
   have hR1 : Run.RegIs st.data .X19 r.out ∧ Run.RegIs st.data .X20 r.m0.regs.X1.toBitVec ∧
-      Run.RegIs st.data .X22 r.m0.regs.X7.toBitVec ∧ Run.RegIs st.data .X23 r.m0.regs.X6.toBitVec ∧
+      Run.RegIs st.data .X21 r.m0.regs.X7.toBitVec ∧ Run.RegIs st.data .X23 r.m0.regs.X6.toBitVec ∧
       Run.RegIs st.data .X24 r.m0.regs.X5.toBitVec ∧ Run.RegIs st.data .X25 r.m0.regs.X4.toBitVec :=
-    ⟨hm1.regs .X19 _ rfl, hm1.regs .X20 _ rfl, hm1.regs .X22 _ rfl, hm1.regs .X23 _ rfl,
+    ⟨hm1.regs .X19 _ rfl, hm1.regs .X20 _ rfl, hm1.regs .X21 _ rfl, hm1.regs .X23 _ rfl,
       hm1.regs .X24 _ rfl, hm1.regs .X25 _ rfl⟩
   refine callAt hpc hc.2.1 ?_
   obtain ⟨hpre1, hpost1⟩ := memsetFrame hpre hK1 (regIs_ptr hm1 rfl) (x1_zero hm1 rfl)
     (x2_eq hm1 rfl (by decide)) (by decide) rfl
   refine ⟨hpre1, fun m2 hQ2 ↦ ?_⟩
   obtain ⟨hK2, hS2, -, hB2⟩ := hpost1 m2 hQ2
-  have hH2 : HasherAt r m2 32 [] := ⟨_, hB2, holds_new⟩
+  have hH2 : HasherAt r m2 968 [] := ⟨_, hB2, holds_new⟩
   have hR2 := regs_of_saved hS2 hR1
   -- `update` with `P`.
   refine frameCall r hp hpre b1_in_code (List.cons_ne_nil _ _) run_b1 (by decide) rfl hK2
@@ -116,7 +116,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcArm.Xmss.Wo
   refine frameCall r hp hpre b2_in_code (List.cons_ne_nil _ _) run_b2 (by decide) rfl hK4
     trivial hc.2.2.1 fun m5 hm5 hK5 hkb5 ↦ ?_
   have hR5 := regs_of_block hm5 rfl rfl rfl rfl rfl rfl hR4
-  have hA5 : BytesAt m5.dmem (r.off 1776) (r.addr 12 0) := hK5.2.2.2.1.2.2
+  have hA5 : BytesAt m5.dmem (r.off 1376) (r.addr 12 0) := hK5.2.2.2.1.2.2
   obtain ⟨hpre5, hpost5⟩ := updateFrame hpre hK5 (regIs_ptr hm5 rfl) (regIs_ptr hm5 rfl)
     (x2_eq hm5 rfl (by decide)) (by decide) (by decide) (by decide) rfl
     (hH4.keepB hkb5 (by decide) (by decide)) hK5.2.2.2.1.1 hA5
@@ -146,7 +146,7 @@ theorem digest_region : RegionSpec (fun r m ↦ m = r.m0) NativeRustcArm.Xmss.Wo
   refine ⟨hpre9, fun m10 hQ10 ↦ ?_⟩
   obtain ⟨hK10, hS10, -, hH10⟩ := hpost9 m10 hQ10
   have hR10 := regs_of_saved hS10 hR9
-  -- `finalize` into 1776.
+  -- `finalize` into 1376.
   have hK10' : Keep r r.prologueSlots m10 := ⟨hK10.1, allOf_left hK10.2⟩
   refine frameCall r hp hpre b5_in_code (List.cons_ne_nil _ _) run_b5 (by decide) rfl
     hK10' trivial hc.2.2.2.1 fun m11 hm11 hK11 hkb11 ↦ ?_

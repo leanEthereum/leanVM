@@ -22,7 +22,7 @@ public section
 
 variable [Labels] {w : XmssInput} {m₀ m m' : MachineData}
 
-theorem Common.mapped (P : Pre w m₀) (C : Common m₀ m) {o s : Nat} (h : o + s ≤ 6752) :
+theorem Common.mapped (P : Pre w m₀) (C : Common m₀ m) {o s : Nat} (h : o + s ≤ 7344) :
     Mapped m.dmem (ad m₀ o) s :=
   (P.mapped.sub h).kept C.kept
 
@@ -62,34 +62,34 @@ theorem Common.rcAt (P : Pre w m₀) (C : Common m₀ m) {n : Nat} (hn : n ≤ f
 
 /-- A range of the frame is apart from a callee's stack. -/
 theorem apart_stack (P : Pre w m₀) (C : Common m₀ m) {o s n : Nat} (hn : n ≤ fb) (hn0 : 0 < n)
-    (ho : fb ≤ o) (hs : o + s ≤ 6752) (hs0 : 0 < s) :
+    (ho : fb ≤ o) (hs : o + s ≤ 7344) (hs0 : 0 < s) :
     Apart (ad m₀ o) s (stackBelow m n) n := by
   rw [C.stackBelow hn]
   exact P.apart_ad (by omega) hs (by rw [fb_eq] at hn ⊢; omega) hs0 hn0
 
 /-- A callee's stack is in the stack. -/
 theorem inRange_stack (P : Pre w m₀) (C : Common m₀ m) {n : Nat} (hn : n ≤ fb) {p : BitVec 64}
-    (h : InRange (stackBelow m n) n p) : InRange (lo m₀) 6752 p := by
+    (h : InRange (stackBelow m n) n p) : InRange (lo m₀) 7344 p := by
   rw [C.stackBelow hn] at h
   exact P.inRange_lo (by rw [fb_eq] at hn ⊢; omega) h
 
 /-- A byte of the frame is outside a callee's stack. -/
 theorem not_inRange_stack (P : Pre w m₀) (C : Common m₀ m) {n x : Nat} (hn : n ≤ fb)
-    (hx : fb ≤ x) (hx' : x < 6752) : ¬InRange (stackBelow m n) n (ad m₀ x) := by
+    (hx : fb ≤ x) (hx' : x < 7344) : ¬InRange (stackBelow m n) n (ad m₀ x) := by
   rw [C.stackBelow hn]
   exact P.not_inRange_ad (by rw [fb_eq] at hn ⊢; omega) hx' (by omega)
 
 /-! ## Preconditions -/
 
 theorem memsetPre (P : Pre w m₀) (C : Common m₀ m) {o n : Nat} (h0 : m.regs.X0.toBitVec = ad m₀ o)
-    (h2 : m.regs.X2.toNat = n) (h : o + n ≤ 6752) : MemsetPre m := by
+    (h2 : m.regs.X2.toNat = n) (h : o + n ≤ 7344) : MemsetPre m := by
   unfold MemsetPre
   rw [h0, h2]
   exact ⟨C.mapped P h, P.ad_nw h⟩
 
 theorem memcpyPre (P : Pre w m₀) (C : Common m₀ m) {o o' n : Nat}
     (h0 : m.regs.X0.toBitVec = ad m₀ o) (h1 : m.regs.X1.toBitVec = ad m₀ o')
-    (h2 : m.regs.X2.toNat = n) (h : o + n ≤ 6752) (h' : o' + n ≤ 6752)
+    (h2 : m.regs.X2.toNat = n) (h : o + n ≤ 7344) (h' : o' + n ≤ 7344)
     (hd : o + n ≤ o' ∨ o' + n ≤ o) (hn : 0 < n) : MemcpyPre m := by
   unfold MemcpyPre
   rw [h0, h1, h2]
@@ -97,8 +97,8 @@ theorem memcpyPre (P : Pre w m₀) (C : Common m₀ m) {o o' n : Nat}
 
 theorem updatePre (P : Pre w m₀) (C : Common m₀ m) {o o' n : Nat}
     (h0 : m.regs.X0.toBitVec = ad m₀ o) (h1 : m.regs.X1.toBitVec = ad m₀ o')
-    (h2 : m.regs.X2.toNat = n) (ho : fb ≤ o) (ho' : fb ≤ o') (h : o + 344 ≤ 6752)
-    (h' : o' + n ≤ 6752) (hd : o + 344 ≤ o' ∨ o' + n ≤ o) (hn : 0 < n)
+    (h2 : m.regs.X2.toNat = n) (ho : fb ≤ o) (ho' : fb ≤ o') (h : o + 344 ≤ 7344)
+    (h' : o' + n ≤ 7344) (hd : o + 344 ≤ o' ∨ o' + n ≤ o) (hn : 0 < n)
     (hh : ∃ a, NativeRustc.Keccak.HasherHolds (bytesOf m.dmem (ad m₀ o) 344) a) : UpdatePre m := by
   unfold UpdatePre
   rw [h0, h1, h2]
@@ -110,7 +110,7 @@ theorem updatePre (P : Pre w m₀) (C : Common m₀ m) {o o' n : Nat}
 
 theorem finalizePre (P : Pre w m₀) (C : Common m₀ m) {o o' : Nat}
     (h0 : m.regs.X0.toBitVec = ad m₀ o) (h1 : m.regs.X1.toBitVec = ad m₀ o')
-    (ho : fb ≤ o) (ho' : fb ≤ o') (h : o + 32 ≤ 6752) (h' : o' + 344 ≤ 6752)
+    (ho : fb ≤ o) (ho' : fb ≤ o') (h : o + 32 ≤ 7344) (h' : o' + 344 ≤ 7344)
     (hd : o + 32 ≤ o' ∨ o' + 344 ≤ o)
     (hh : ∃ a, NativeRustc.Keccak.HasherHolds (bytesOf m.dmem (ad m₀ o') 344) a) : FinalizePre m := by
   unfold FinalizePre
@@ -123,7 +123,7 @@ theorem finalizePre (P : Pre w m₀) (C : Common m₀ m) {o o' : Nat}
 
 /-- An input of `wots_leaf` in the frame. -/
 theorem wotsInput (P : Pre w m₀) (C : Common m₀ m) {a : BitVec 64} {o n : Nat}
-    (ha : a = ad m₀ o) (ho : fb ≤ o) (h : o + n ≤ 6752) (hn : 0 < n) :
+    (ha : a = ad m₀ o) (ho : fb ≤ o) (h : o + n ≤ 7344) (hn : 0 < n) :
     WotsLeafPre.Input m a n := by
   subst ha
   exact ⟨C.mapped P h, P.ad_nw h, apart_stack P C le_rfl (by decide) ho h hn⟩
@@ -157,8 +157,8 @@ theorem wotsLeafPre (P : Pre w m₀) (C : Common m₀ m) {o o1 n5 o6 o7 : Nat}
     (h5 : m.regs.X5.toNat = n5) (h4 : WotsLeafPre.Input m m.regs.X4.toBitVec n5)
     (h6 : m.regs.X6.toBitVec = ad m₀ o6) (h7 : m.regs.X7.toBitVec = ad m₀ o7)
     (ho : fb ≤ o) (ho1 : fb ≤ o1) (ho6 : fb ≤ o6) (ho7 : fb ≤ o7)
-    (h : o + 75 ≤ 6752) (h1' : o1 + 16 ≤ 6752) (h6' : o6 + 16 ≤ 6752)
-    (h7' : o7 + 16 * 58 ≤ 6752) : WotsLeafPre m := by
+    (h : o + 75 ≤ 7344) (h1' : o1 + 16 ≤ 7344) (h6' : o6 + 16 ≤ 7344)
+    (h7' : o7 + 16 * 58 ≤ 7344) : WotsLeafPre m := by
   have hu : wotsLeafStack ≤ fb := le_rfl
   refine ⟨C.stackOk P hu, C.rcAt P hu (by decide), wotsInput P C h0 ho h (by omega),
     wotsInput P C h1 ho1 h1' (by omega), ?_, wotsInput P C h6 ho6 h6' (by omega),
@@ -172,8 +172,8 @@ omit [Labels] in
 /-- **A call keeps `Common`** when it keeps the callee-saved registers and SP and changes only
 bytes of the stack outside the save area. -/
 theorem Common.call (C : Common m₀ m) (hs : Saved m m') {R : BitVec 64 → Prop}
-    (hsame : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → InRange (lo m₀) 6752 p)
-    (hsave : ∀ x, fb + 3328 ≤ x → x < 6752 → ¬R (ad m₀ x)) : Common m₀ m' where
+    (hsame : SameOutside m.dmem m'.dmem R) (hR : ∀ p, R p → InRange (lo m₀) 7344 p)
+    (hsave : ∀ x, fb + 3328 ≤ x → x < 7344 → ¬R (ad m₀ x)) : Common m₀ m' where
   sp := by rw [hs.2.1]; exact C.sp
   x29 := by rw [hs.1 .X29 rfl]; exact C.x29
   save j hj := (C.save j hj).sameOutside hsame fun t ht => by

@@ -6,8 +6,8 @@ public import NativeRustcArm.WotsLeaf.Chain.Bytes
 /-!
 # A chain's step, its head: the payload, the address, `P` and the address absorbed
 
-`b15` copies the chain's value and the chain's index to the payload at `1400`, builds the step's
-address at `2504`, then `memset`s hasher A (`seg_b15`); `b16`, `b19`, `b21 .. b23` buffer `P` (read
+`b15` copies the chain's value and the chain's index to the payload at `2344`, builds the step's
+address at `3096`, then `memset`s hasher A (`seg_b15`); `b16`, `b19`, `b21 .. b23` buffer `P` (read
 through X20, region 1) and copy the address into A's buffer (`seg_b16`); then `b24`.
 -/
 
@@ -25,8 +25,8 @@ variable [ElfHost] {r : Run}
 theorem seg_b16 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {ad P : List UInt8} (had : ad.length = 16)
     (hP : P.length = 32) {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m)
-    (hR : r.SRegs m pos i) (hA0 : BytesAt m.dmem (r.off 1776) (List.replicate 344 0))
-    (hadr : BytesAt m.dmem (r.off 2504) ad) (hpay : BytesAt m.dmem (r.off 1400) P)
+    (hR : r.SRegs m pos i) (hA0 : BytesAt m.dmem (r.off 40) (List.replicate 344 0))
+    (hadr : BytesAt m.dmem (r.off 3096) ad) (hpay : BytesAt m.dmem (r.off 2344) P)
     (cont : StepCont r x E pos i (r.pp ++ ad ++ P) R) :
     Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b16Offset⟩ := by
   have hF := hK.1.1
@@ -38,22 +38,22 @@ theorem seg_b16 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     intro e he
     simp only [List.mem_singleton] at he
     subst he
-    have := r.apart_input hpre (a := 0) (n' := 2752) (by decide) hin
+    have := r.apart_input hpre (a := 0) (n' := 3344) (by decide) hin
     rwa [Run.off_zero] at this
-  have h2112 : BytesAt m.dmem (r.off 2112) ((List.range 8).map (byteOf (BitVec.ofNat 64 0))) := by
+  have h2112 : BytesAt m.dmem (r.off 376) ((List.range 8).map (byteOf (BitVec.ofNat 64 0))) := by
     have := BytesAt.slice hA0 336 8
     rw [r.off_add, List.drop_replicate, List.take_replicate] at this
     rw [bytes_zero]
     exact this
   have hm0 := r.match_frameR hpre hF (vars := fun _ ↦ 0) (rest := [(r.m0.regs.X1.toBitVec, 16)])
-    (srest := [(16, false)]) (known := (.X29, .ptr 0 2656) :: (.X20, .ptr 1 0) :: keptK)
+    (srest := [(16, false)]) (known := (.X29, .ptr 0 3248) :: (.X20, .ptr 1 0) :: keptK)
     (labels := []) (bounds := []) (aliases := [])
     ⟨rfl, ⟨fun h ↦ absurd h (by decide), trivial⟩⟩
-    ⟨hF.2.1.trans (eval_ptr0R m _ _ 2656).symm,
+    ⟨hF.2.1.trans (eval_ptr0R m _ _ 3248).symm,
       by show _ = r.m0.regs.X1.toBitVec + BitVec.ofInt 64 0
          simpa [Run.RegIs] using hR.2.1,
-      hR.1, hR.2.2.1.trans (eval_ptr0R m _ _ 1976).symm,
-      hR.2.2.2.1.trans (eval_ptr0R m _ _ 1632).symm, trivial⟩
+      hR.1, hR.2.2.1.trans (eval_ptr0R m _ _ 240).symm,
+      hR.2.2.2.1.trans (eval_ptr0R m _ _ 2576).symm, trivial⟩
     trivial trivial trivial
   have hm := match_withLit hm0 rfl h2112
   refine blk r hp b16_in_code (List.cons_ne_nil _ _) run_b16 hwf hm fun st hm1 hpc ↦ ?_
@@ -73,11 +73,11 @@ theorem seg_b16 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (by decide +kernel)
   have hpp0 : BytesAt m.dmem (r.m0.regs.X1.toBitVec + BitVec.ofNat 64 0) r.pp := by
     simpa [Run.pp, WotsLeafPre.pp] using r.input_bytes hpre hF hin
-  have hpp : BytesAt st5.data.dmem (r.off 1976) r.pp :=
-    copy16_gen hm5 (k := 0) (b := r.base) rfl (o := 1976) (by decide) (k' := 1) (o' := 0)
+  have hpp : BytesAt st5.data.dmem (r.off 240) r.pp :=
+    copy16_gen hm5 (k := 0) (b := r.base) rfl (o := 240) (by decide) (k' := 1) (o' := 0)
       (by decide +kernel) (by decide +kernel) (length_pp r) hpp0
-  have hA16 := frame_write_lit hm5 (o := 2112) (n := 8) (c := 16) (by decide) (by decide +kernel)
-  have hA0t : BytesAt m.dmem (r.off 1776) (List.replicate 200 0) := by
+  have hA16 := frame_write_lit hm5 (o := 376) (n := 8) (c := 16) (by decide) (by decide +kernel)
+  have hA0t : BytesAt m.dmem (r.off 40) (List.replicate 200 0) := by
     have := take_of_bytesAt hA0 200
     rwa [List.take_replicate, show min 200 344 = 200 from rfl] at this
   have hA0' := r.bytesAt_keptR hpre hm5 hwf (by decide +kernel)
@@ -86,10 +86,10 @@ theorem seg_b16 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (by rw [had]; decide +kernel)
   have hpay' := r.bytesAt_keptR hpre hm5 hwf (by decide +kernel) (by omega) hpay
     (by rw [hP]; decide +kernel)
-  have h0 : Run.RegIs st5.data .X0 (r.off 1992) := regIs_ptrR hm5 rfl
-  have h1 : Run.RegIs st5.data .X1 (r.off 2504) := regIs_ptrR hm5 rfl
+  have h0 : Run.RegIs st5.data .X0 (r.off 256) := regIs_ptrR hm5 rfl
+  have h1 : Run.RegIs st5.data .X1 (r.off 3096) := regIs_ptrR hm5 rfl
   have h2 := x2_eq hm5 (c := 16) rfl (by decide)
-  have h24 : Run.RegIs st5.data .X24 (r.off 2504) := regIs_ptrR hm5 rfl
+  have h24 : Run.RegIs st5.data .X24 (r.off 3096) := regIs_ptrR hm5 rfl
   have h25 : Run.RegIs st5.data .X25 (BitVec.ofNat 64 16) := regIs_lit hm5 rfl
   have h26 : Run.RegIs st5.data .X26 (BitVec.ofNat 64 16) := regIs_lit hm5 rfl
   have hR5 : r.SRegs st5.data (pos + 1) i := by
@@ -100,32 +100,32 @@ theorem seg_b16 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
       show r.m0.regs.X1.toBitVec + BitVec.ofInt 64 0 = _
       simp
     · unfold Run.RegIs
-      rw [hm5.regs .X22 _ rfl]
-      have h22 : (r.envR m [(r.m0.regs.X1.toBitVec, 16)]).regs .X22 = BitVec.ofNat 64 pos :=
+      rw [hm5.regs .X21 _ rfl]
+      have h21 : (r.envR m [(r.m0.regs.X1.toBitVec, 16)]).regs .X21 = BitVec.ofNat 64 pos :=
         hR.2.2.2.2.1
       sym_simp
-      rw [h22, BitVec.ofNat_add]
+      rw [h21, BitVec.ofNat_add]
   refine callAt hpc5 hc.1 ?_
   obtain ⟨hpre6, hpost6⟩ := memcpyFrame hpre hK5.1 h0 h1 h2 (by decide) (by decide) (by decide)
     (cSlots_off r x (by decide)) had had'
   refine ⟨hpre6, fun m6 hQ ↦ ?_⟩
   obtain ⟨hK6, hS6, hkc, had6⟩ := hpost6 m6 hQ
-  have hpp6 := hkc 1976 _ (by rw [length_pp]; decide) (Or.inl (by rw [length_pp])) hpp
-  have hA16' := hkc 2112 _ (by simp) (Or.inr (by decide)) hA16
-  have hA0'' := hkc 1776 _ (by rw [List.length_replicate]; decide)
+  have hpp6 := hkc 240 _ (by rw [length_pp]; decide) (Or.inl (by rw [length_pp])) hpp
+  have hA16' := hkc 376 _ (by simp) (Or.inr (by decide)) hA16
+  have hA0'' := hkc 40 _ (by rw [List.length_replicate]; decide)
     (Or.inl (by rw [List.length_replicate]; decide)) hA0'
-  have hpay6 := hkc 1400 P (by omega) (Or.inl (by omega)) hpay'
+  have hpay6 := hkc 2344 P (by omega) (Or.inr (by omega)) hpay'
   exact seg_b24 hp hc hpre hpos (by simp [length_pp, had]) hP (CK.of_call hK5 hK6 hkc (by decide))
     (SRegs.of_saved hS6 hR5) (RegIs.of_saved hS6 rfl h24) (RegIs.of_saved hS6 rfl h25)
     (RegIs.of_saved hS6 rfl h26) hA16' hA0'' (BytesAt.cat hpp6 had6 (by rw [length_pp])) hpay6
     cont
 
-/-- **`b15`**: the payload (the chain's value, the chain's index as a `u128`) at `1400`, the
-step's address at `2504`, `memset` of hasher A; then `b16`. -/
+/-- **`b15`**: the payload (the chain's value, the chain's index as a `u128`) at `2344`, the
+step's address at `3096`, `memset` of hasher A; then `b16`. -/
 theorem seg_b15 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} {pos i : Nat} (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 16)
     {R : MachineState → Prop} {m : MachineData} (hK : r.CK x E m) (hR : r.SRegs m pos i)
-    (hval : BytesAt m.dmem (r.off 1384) v)
+    (hval : BytesAt m.dmem (r.off 2328) v)
     (cont : StepCont r x E pos i (r.pp ++ r.addr 1 pos ++ (v ++ u128Bytes i)) R) :
     Eventually (elfStep1 ElfHost.exe) R ⟨m, r.pc NativeRustcArm.Xmss.WotsLeaf.b15Offset⟩ := by
   have hwf := r.frame_wf hpre hK.1.1 (fun _ ↦ 0)
@@ -138,14 +138,14 @@ theorem seg_b15 (hp : PlacedIn Xmss.WotsLeaf.code r.sec r.k) (hc : Callees) (hpr
     (by decide +kernel) (by decide +kernel)
   have hlp : (v ++ u128Bytes i).length = 32 := by simp [hv, length_u128Bytes]
   -- `memset` of A.
-  have h0 : Run.RegIs st.data .X0 (r.off 1776) := regIs_ptr hm1 rfl
+  have h0 : Run.RegIs st.data .X0 (r.off 40) := regIs_ptr hm1 rfl
   refine callAt hpc hc.2.1 ?_
   obtain ⟨hpre2, hpost2⟩ := memsetFrame hpre hK1.1 h0 (x1_zero hm1 rfl)
     (x2_eq hm1 (c := 344) rfl (by decide)) (by decide) (cSlots_off r x (by decide))
   refine ⟨hpre2, fun m2 hQ ↦ ?_⟩
   obtain ⟨hK2, hS2, hkc, hz⟩ := hpost2 m2 hQ
-  have hadr2 := hkc 2504 _ (by rw [length_addr]; decide) (Or.inr (by decide)) hadr
-  have hpay2 := hkc 1400 _ (by rw [hlp]; decide) (Or.inl (by rw [hlp]; decide)) hpay
+  have hadr2 := hkc 3096 _ (by rw [length_addr]; decide) (Or.inr (by decide)) hadr
+  have hpay2 := hkc 2344 _ (by rw [hlp]; decide) (Or.inr (by decide)) hpay
   exact seg_b16 hp hc hpre hpos (length_addr r 1 pos) hlp (CK.of_call hK1 hK2 hkc (by decide))
     (SRegs.of_saved hS2 (SRegs.of_block hm1 rfl rfl rfl rfl rfl rfl hR)) hz hadr2 hpay2 cont
 

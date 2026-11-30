@@ -23,16 +23,16 @@ theorem wotsInput (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m₀
     {x n : Nat} (hx : 24 ≤ x) (h : x + n ≤ 3368) (hn : 0 < n) :
     WotsLeafPre.Input m (ad m₀ (fr + x)) n := by
   refine ⟨C.mapped P (by fro), P.ad_nw (by fro), ?_⟩
-  rw [stackBelow_at hrsp (by decide), show wotsLeafStack = 3440 from rfl]
+  rw [stackBelow_at hrsp (by decide), show wotsLeafStack = 4032 from rfl]
   exact P.apart_ad (by fro) (by fro) (by fro) hn (by decide)
 
 /-- The caller's message as an input of `wots_leaf`: read in place, apart from the stack. -/
 theorem wotsInput_msg (P : Pre w m₀) (C : Common m₀ m) (hrsp : rspOf m = ad m₀ (fr + 0)) :
     WotsLeafPre.Input m (reg m₀ .rsi) 32 := by
   refine ⟨by simpa [P.msgLen] using (P.msg_at C.same).mapped, P.msgNW, ?_⟩
-  rw [stackBelow_at hrsp (by decide), show wotsLeafStack = 3440 from rfl]
-  have := P.input_apart P.msgNW P.msgApart (i := 0) (n := 32) (o := fr + 0 - 3440)
-    (s := 3440 + 24) (by omega) (by fro) (by omega) (by omega)
+  rw [stackBelow_at hrsp (by decide), show wotsLeafStack = 4032 from rfl]
+  have := P.input_apart P.msgNW P.msgApart (i := 0) (n := 32) (o := fr + 0 - 4032)
+    (s := 4032 + 24) (by omega) (by fro) (by omega) (by omega)
   simpa using this
 
 /-- **`wots_leaf`'s precondition** at a call from the frame: the output, the public parameter,

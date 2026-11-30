@@ -61,7 +61,7 @@ theorem frameG_wf (P : Pre w m₀) {m : MachineData} (hk : Kept m₀.dmem m.dmem
       (by simpa using P.got.2))
 
 theorem got_byte (P : Pre w m₀) {m : MachineData}
-    (hs : SameOutside m₀.dmem m.dmem (InRange (lo m₀) 6800))
+    (hs : SameOutside m₀.dmem m.dmem (InRange (lo m₀) 7392))
     {l : Label} (hl : l ∈ ["memcpy", "memset"]) {i : Nat} (hi : i < 8) :
     m.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
       some (byteOf (Labels.label l).toBitVec i) := by
@@ -71,7 +71,7 @@ theorem got_byte (P : Pre w m₀) {m : MachineData}
   exact P.got.byte hl hi
 
 theorem match_stG (P : Pre w m₀) {m : MachineData}
-    (hs : SameOutside m₀.dmem m.dmem (InRange (lo m₀) 6800))
+    (hs : SameOutside m₀.dmem m.dmem (InRange (lo m₀) 7392))
     {ret : BitVec 64} {sp : Nat} {known : List (Reg64 × Sym)}
     (hsp : rspOf m = ad m₀ (fr + sp))
     (hk : AllOf (fun p => reg m p.1 =

@@ -17,8 +17,8 @@ public import NativeRustcArm.WotsLeaf.Codeword.Digits58
 `Hasher::update`, `Hasher::finalize` and `keccak_f` meet their contracts, meets
 `WotsLeafPre`/`WotsLeafPost` (`NativeRustcArm.Spec.WotsLeaf`): the message digest
 (`digest_region`), the codeword or the tag `0` and the return (`codeword_region`), the 58 chains
-(`chains_region`), the leaf's hash (`leaf_b44`, `leaf_b45`), the result written and the return
-(`leaf_out`).
+(`chains_region`), the ends' copy (`leaf_b44`), the leaf's hash (`leaf_b45`, `leaf_b46`), the
+result written and the return (`leaf_out`).
 -/
 
 namespace NativeRustcArm.WotsLeaf
@@ -61,8 +61,9 @@ public theorem wotsLeaf_spec [ElfHost] {sec k : Nat} (hp : PlacedIn Xmss.WotsLea
   rw [chainSlots_eq] at hKc
   have hK : r.CK (digits r.dNum) (r.ends (digits r.dNum) 58) st3.data :=
     ⟨⟨hKc.1, allOf_left hKc.2⟩, (allOf_right hKc.2).1.2.2, by omega⟩
-  refine leaf_b44 hp' hc hpr hK h20 fun m4 hK4 h20' hadr hH ↦ ?_
-  refine leaf_b45 hp' hc hpr (hEl.trans rfl) hK4 h20' hadr hH fun m5 hK5 hD ↦ ?_
+  refine leaf_b44 hp' hc hpr (hEl.trans rfl) hK h20 fun m3 hK3 h20 ↦ ?_
+  refine leaf_b45 hp' hc hpr hK3 h20 fun m4 hK4 h20' hadr hH ↦ ?_
+  refine leaf_b46 hp' hc hpr (hEl.trans rfl) hK4 h20' hadr hH fun m5 hK5 hD ↦ ?_
   exact leaf_out hp' hpr (length_hashBytes _) hK5 hD (result_some r hcw)
 
 end NativeRustcArm.WotsLeaf

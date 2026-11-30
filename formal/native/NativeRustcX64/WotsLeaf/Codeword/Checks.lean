@@ -119,7 +119,7 @@ theorem cw_beq (a b c d : BitVec 64) (ha : a.toNat ≤ 64) (hb : b.toNat ≤ 64)
 
 /-- **`b6`'s test**: the digest's top 12 bits set. -/
 theorem b6_cond {env : Env} {S : SState} {c : SBool} {l : Label}
-    (h : exec b6 (frameS []) = some (S, .cond c l)) {hi : BitVec 64} (hl : env.load 0 120 8 = hi) :
+    (h : exec b6 (frameS []) = some (S, .cond c l)) {hi : BitVec 64} (hl : env.load 0 1672 8 = hi) :
     c.eval env = !decide (hi.toNat < 2 ^ 52) := by
   rw [run_b6] at h
   simp only [Option.some.injEq, Prod.mk.injEq, Exit.cond.injEq] at h
@@ -136,12 +136,12 @@ theorem b6_cond {env : Env} {S : SState} {c : SBool} {l : Label}
 /-- **`b7`'s test**: the digest not a codeword. -/
 theorem b7_cond {env : Env} {S : SState} {c : SBool} {l : Label}
     (h : exec b7 s7 = some (S, .cond c l)) {lo hi : BitVec 64}
-    (hl : env.load 0 112 8 = lo) (hh : env.load 0 120 8 = hi) (h52 : hi.toNat < 2 ^ 52) :
+    (hl : env.load 0 1664 8 = lo) (hh : env.load 0 1672 8 = hi) (h52 : hi.toNat < 2 ^ 52) :
     c.eval env = !isCodeword (2 ^ 64 * hi.toNat + lo.toNat) := by
   rw [run_b7] at h
   simp only [Option.some.injEq, Prod.mk.injEq, Exit.cond.injEq] at h
   obtain ⟨-, rfl, -⟩ := h
-  show (cwCond (.load 0 112 8) (.load 0 120 8)).eval env = _
+  show (cwCond (.load 0 1664 8) (.load 0 1672 8)).eval env = _
   simp only [cwCond, SBool.eval, Sym.eval, eval_popLowLo, eval_popLowHiN, eval_popHighLo,
     eval_popHighHi, hl, hh]
   rw [isCodeword_swarN lo hi h52]
