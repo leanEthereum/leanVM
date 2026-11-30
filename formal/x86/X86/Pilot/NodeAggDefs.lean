@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.NodeAggCallees
 public import X86.Pilot.GPow
+public import X86.Pilot.DropCall2Program
 
 /-!
 # `Node::__aggregate_with`: the contract
@@ -121,8 +122,9 @@ structure Pre (K Kc : Nat) (F : Fns) (m : MachineData) : Prop where
   wSep : Sep (wrL K m)
   roMap : ∀ r ∈ roL m, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
   roSep : ∀ r ∈ roL m, ∀ w ∈ wrL K m, r.2 ≠ 0 → w.2 ≠ 0 → Apart r.1 r.2 w.1 w.2
-  /-- The guest, the table, the children and the raw headers are distinct objects. -/
-  roSep5 : Sep [(gP m, 160), (tblP m, 8 * nTbl m), (chP m, 160 * nCh m), (rxH m, 24), (rsH m, 24)]
+  /-- The read-only ranges are distinct objects: the guest, the table, the children, the raw headers, the children's
+  vectors' blocks. -/
+  roAll : Sep (roL m)
   /-- Each child's DA commitment is a valid `Option`: its tag byte 0 or 1. -/
   tags : ∀ i < nCh m, (m.dmem.get? (chA m i + 48#64)).getD 0 ≤ 1
   vecs : VecAt m.dmem (rxH m) 2468 ∧ VecAt m.dmem (rsH m) 7804 ∧ ∀ i < nCh m, VecAt m.dmem (chA m i) 64 ∧
@@ -141,12 +143,32 @@ def OutAt (d : DataMem) (o : BitVec 64) (r : Out) : Prop :=
     daAt d (o + 48#64) = r.da ∧ VecAt d (o + 88#64) 16 ∧ vecV d (o + 88#64) = r.point ∧
     ProofAt d (o + 112#64) r.proof
 
+/-- The drop glues the caller runs on the result: `AggregateClaims`' (`self` the slot) and `AggregateProof`'s (`self`
+the slot plus 88). -/
+def claimsDrop : DropCall.Callee := DropVec2.vec2C
+def proofDrop : DropCall.Callee :=
+  DropCallSeq.seqCallee2 DropCallSeq.aggProof aggProofC aggProof_off aggProof_ao aggProof_hC
+
+/-- **A drop ready on the result** at `self`: at any machine with RDI `self`, the result's memory, DF clear and a stack
+window (`C.K + 8` bytes from `RSP - C.K`) not wrapping, apart from the registry and the slot, data memory at the entry
+outside the raw blocks, the drop's precondition holds, and the blocks it frees were not data memory at the entry. -/
+def DropReady (C : DropCall.Callee) (m m' : MachineData) (self : BitVec 64) : Prop :=
+  ∀ d : MachineData, reg d .rdi = self → d.dmem = m'.dmem → d.df = false → C.K ≤ (rspOf d).toNat →
+    NoWrap (rspOf d - BitVec.ofNat 64 C.K) (C.K + 8) → Apart (rspOf d - BitVec.ofNat 64 C.K) (C.K + 8) base size →
+    Apart (rspOf d - BitVec.ofNat 64 C.K) (C.K + 8) (outOf m) 232 →
+    (∀ i < C.K + 8, (m.dmem.get? (rspOf d - BitVec.ofNat 64 C.K + BitVec.ofNat 64 i)).isSome ∧
+      ¬InAny (rawBlks m) (rspOf d - BitVec.ofNat 64 C.K + BitVec.ofNat 64 i)) →
+    C.Q d ∧ ∀ b ∈ C.blk d, ∀ t < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 t) = none
+
 /-- **The postcondition**: the result is the model's; every byte outside the writable ranges and bytes not data
-memory as it was; data memory outside the raw blocks kept, the callee-saved registers kept. -/
+memory as it was; data memory outside the raw blocks kept, the callee-saved registers kept; the registry's entries
+for data memory outside the raw blocks kept; the result's two drop glues ready (`DropReady`). -/
 def Post (K : Nat) (F : Fns) (m m' : MachineData) : Prop :=
   (∃ o, run F (inOf m) = some o ∧ OutAt m'.dmem (outOf m) o) ∧
     SameOutside m.dmem m'.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) ∧
-    SavedOut m m' (InAny (rawBlks m))
+    SavedOut m m' (InAny (rawBlks m)) ∧
+    (∀ q, (m.dmem.get? q).isSome → ¬InAny (rawBlks m) q → live m'.dmem q = live m.dmem q) ∧
+    DropReady claimsDrop m m' (outOf m) ∧ DropReady proofDrop m m' (outOf m + 88#64)
 
 end
 

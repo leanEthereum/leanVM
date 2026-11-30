@@ -75,7 +75,8 @@ theorem loopTo {C : Nat → MachineState → Prop} {Q : MachineState → Prop} (
 /-! ## The callees -/
 
 /-- **The callees' contracts**: the unproved ones over the models `F` (`Kc` bytes of stack each), the proved ones as
-their program theorems state them, `dispatch`'s for every task family, libc's allocator. -/
+their program theorems state them, `dispatch`'s for every task family, libc's allocator; the registry nonempty, `Kc`
+at least 328. -/
 structure Calls (F : Fns) (Kc D : Nat) : Prop where
   plan : Spec (Labels.label X86.Code.F.Plan.sym) (PlanH.Pre F Kc) (PlanH.Post F Kc)
   bsums : Spec (Labels.label X86.Code.F.Deferred_bytecode_sums.sym) (BSumsH.Pre Kc) (BSumsH.Post F Kc)
@@ -120,6 +121,9 @@ structure Calls (F : Fns) (Kc D : Nat) : Prop where
   mc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post
   mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
   fr : Spec (Labels.label "free") FreePre FreePost
+  /-- The registry is nonempty; the callees' stack holds `Hints::push`'s. -/
+  sz : 0 < AllocModel.size
+  kc : 328 ≤ Kc
 
 /-! ## What every cut keeps -/
 
@@ -256,6 +260,27 @@ structure Blk (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop w
   ag : Apart p n base size
   fr : ∀ i < n, m.dmem.get? (p + BitVec.ofNat 64 i) = none
 
+/-- Child `j`'s claim vector `s` (0 leanXMSS, 24 leanSPHINCS) in the lists' block at `L`. -/
+def lvA (L : BitVec 64) (j s : Nat) : BitVec 64 := L + BitVec.ofNat 64 (48 * j + s)
+
+/-- The blocks of children `< i`'s claim vectors. -/
+def lBlks (d : DataMem) (L : BitVec 64) (i : Nat) : List (BitVec 64 × Nat) :=
+  (List.range i).flatMap fun j => [blkR d (lvA L j 0) 64, blkR d (lvA L j 24) 64]
+
+/-- **Children `< i`'s claim lists** in the block at `L` (room for `n`): vectors, capacity their length, holding the
+child's claims; their blocks apart from each other and from `L`'s, none of their bytes data memory at the entry. -/
+structure ListsAt (m : MachineData) (d : DataMem) (L : BitVec 64) (n i : Nat) : Prop where
+  vec : ∀ j < i, ∀ s ∈ [0, 24], VecAt d (lvA L j s) 64 ∧ capAt d (lvA L j s) = lenAt d (lvA L j s)
+  val : ∀ j < i, claimsV d (lvA L j 0) = (childOf m j).xmss ∧ claimsV d (lvA L j 24) = (childOf m j).sphincs
+  sep : Sep ((L, 48 * n) :: lBlks d L i)
+  new : ∀ r ∈ lBlks d L i, ∀ t < r.2, m.dmem.get? (r.1 + BitVec.ofNat 64 t) = none
+
+omit [XHost] in
+theorem ListsAt.zero (m : MachineData) (d : DataMem) (L : BitVec 64) (n : Nat) : ListsAt m d L n 0 :=
+  ⟨fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (Nat.not_lt_zero _),
+    by simp only [lBlks, List.range_zero, List.flatMap_nil]; exact List.pairwise_singleton _ _,
+    by simp [lBlks]⟩
+
 /-- **At 141**: the lists' vector allocated (capacity at 384, pointer at 392 and in R13, length 0 at 400), child `i`'s
 address in R15, its element's offset in RBX, the end in R14, the result's slot at RBP (704), `da_pick` in R12. -/
 structure L141 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
@@ -271,7 +296,7 @@ structure L141 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   blk : Blk m d.dmem (word d.dmem (fa m 392)) (48 * nCh m)
 
 /-- **At 174**: the lists' vector (capacity 304, pointer 312, length 320; pointer and length also at 8 and 16),
-element `j`'s address in RDX, the end in RAX, `da_pick` in R12, the root in the frame. -/
+element `j`'s address in RDX, the end in RAX, `da_pick` in R12, the root in the frame, the lists. -/
 structure L174 (m : MachineData) (j : Nat) (d : MachineData) : Prop where
   rdx : d.regs.get64 .rdx = word d.dmem (fa m 312) + BitVec.ofNat 64 (48 * j)
   rax : d.regs.get64 .rax = word d.dmem (fa m 312) + BitVec.ofNat 64 (48 * nCh m)
@@ -283,6 +308,8 @@ structure L174 (m : MachineData) (j : Nat) (d : MachineData) : Prop where
     (320, reg m .rcx) :: ws66 m)
   ne : (d.dmem.get? (fa m 6)).getD 0 = if nCh m = 0 then 0 else 1
   da : daFr m d.dmem = daRoot m
+  ls : ListsAt m d.dmem (word d.dmem (fa m 312)) (nCh m) (nCh m)
+  blk : nCh m ≠ 0 → Blk m d.dmem (word d.dmem (fa m 312)) (48 * nCh m)
 
 /-! ## The cuts' facts -/
 
@@ -297,9 +324,8 @@ def IDa (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
 
 /-- Children `< i`'s claim lists in the vector at 384. -/
 def ILists (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
-  (∀ j < nC m, (childOf m j).point.length = vars (inOf m)) ∧ i < nC m ∧ (∀ j < i,
-    claimsV d.dmem (ptrAt d.dmem (fa m 384) + BitVec.ofNat 64 (48 * j)) = (childOf m j).xmss ∧
-    claimsV d.dmem (ptrAt d.dmem (fa m 384) + BitVec.ofNat 64 (48 * j + 24)) = (childOf m j).sphincs) ∧ L141 m i d
+  (∀ j < nC m, (childOf m j).point.length = vars (inOf m)) ∧ i < nC m ∧
+    ListsAt m d.dmem (word d.dmem (fa m 392)) (nCh m) i ∧ L141 m i d
 
 /-- Children `< j`'s lists sorted. -/
 def ISort (m : MachineData) (j : Nat) (d : MachineData) : Prop :=

@@ -130,7 +130,7 @@ theorem after_call (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m
     live_eq hf3 fun i hi hx => win_reg hpre (by have := inLim_le (lo := 38) (hi := 440) (by decide) hx; omega)
       (by have := inLim_le (lo := 38) (hi := 440) (by decide) hx; omega) i hi rfl
   refine .done _ ⟨hpc3, body_r0 hpre hB2 hf3 (by decide) hk3 hm3.df hsp3, pts_all hpre, by rw [nC_eq]; exact hn,
-    fun j hj => absurd hj (Nat.not_lt_zero _), ?_⟩
+    ListsAt.zero _ _ _ _, ?_⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [reg_of hm3 r132, hp3]; exact hax2
   · rw [reg_of hm3 bx2]; rfl

@@ -59,7 +59,7 @@ theorem exit (hp : Placed code k) (hpre : Pre K Kc F m) {st : MachineState} (hA 
     have hz : reg m .rcx = BitVec.ofNat 64 0 := rcx_zero hn0
     refine .done _ (.inr ⟨by rw [nC_eq]; exact hn0, hpc1, body_r0 hpre hA.bd hf1 (by decide) hk1 hm1.df hsp1,
       Nat.zero_le _, fun j hj => absurd hj (Nat.not_lt_zero _), ?_⟩)
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [hn0]; exact ListsAt.zero _ _ _ _, fun h => absurd hn0 h⟩
     · rw [reg_of hm1 dx0, h312, Nat.mul_zero, BitVec.add_zero]; rfl
     · rw [reg_of hm1 ax0, h312, hn0, Nat.mul_zero, BitVec.add_zero]; rfl
     · rw [reg_of hm1 r120, daPick_zero hn0]; rfl
