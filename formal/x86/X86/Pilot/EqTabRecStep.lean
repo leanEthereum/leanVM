@@ -119,7 +119,9 @@ theorem recStep {D k n : Nat} (hself : Spec (Labels.label selfL) (fun m => Pre D
     (hcs' .r14 rfl).trans hR.r14, (hcs' .r15 rfl).trans hR.r15,
     ⟨hc.q0, ⟨hFq.1, hFq.2.1, hFq.2.2.1.of_kept psv.2.1, hFq.2.2.2⟩, by rw [plv2 q hqb hq0]; exact hc.lq,
       ⟨pfr.1, fun i hi => ?_, pfr.2.2.1, pfr.2.2.2⟩, plv, fun p hpq hph hpm => ?_, ?_, hcf', fun r hr => ?_,
-      p0, ?_, p16, fun j hj => ?_, fun j hj => ?_⟩⟩
+      p0, ?_, p16, fun j hj => ?_, fun j hj => ?_, pb,
+      (AllocZeroed.fresh_apart pfr (by have := Nat.two_pow_pos (nOf m - 10); omega) hFq.2.2.1 (by decide)
+        hFq.1).symm⟩⟩
   · exact none_of_kept hk (pfr.2.1 i hi)
   · rw [plv2 p hph (hk p hpm)]
     exact hc.lv p hpq

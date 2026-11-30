@@ -62,27 +62,30 @@ theorem blk_notCx {D : Nat} {m : MachineData} (hpre : Pre D m) {q h p : BitVec 6
     · exact h1 hin
     · exact h2 hin
 
-/-- `Cx` or the frame's first 56 bytes (the return slot, `low`'s header, the closure). -/
-def Cy (D : Nat) (m : MachineData) (q h : BitVec 64) (a : BitVec 64) : Prop := Cx D m q h a ∨ InRange (B m) 56 a
+/-- `Cx`, the frame's first 56 bytes (the return slot, `low`'s header, the closure) or the output. -/
+def Cy (D : Nat) (m : MachineData) (q h : BitVec 64) (a : BitVec 64) : Prop :=
+  Cx D m q h a ∨ InRange (B m) 56 a ∨ InRange (outOf m) 24 a
 
 theorem frame_notCy {D : Nat} {m : MachineData} (hpre : Pre D m) {q h : BitVec 64} {o : Nat} (h8 : 56 ≤ o)
     (ho : o < 120) : ¬Cy D m q h (B m + BitVec.ofNat 64 o) := by
-  obtain ⟨hBN, hBm, hBn, -⟩ := frame hpre
+  obtain ⟨hBN, hBm, hBn, -, hBo, -⟩ := frame hpre
   have hBn' := hBn
   unfold NoWrap at hBn'
-  rintro (hc | hc)
+  rintro (hc | hc | hc)
   · exact frame_notCx hpre (by omega) ho hc
   · rw [inRange_iff (hBn.mono (by decide)), toNat_add_ofNat _ _ (by omega)] at hc
     omega
+  · exact not_inRange_of_apart hBo hBn hpre.oNw ho hc
 
 theorem blk_notCy {D : Nat} {m : MachineData} (hpre : Pre D m) {q h p : BitVec 64} {d : DataMem} {n : Nat}
     (hF : Fresh m.dmem d p n) (hn : 0 < n) (hp : p = q ∧ n = 16384 ∨ p = h ∧ n = 16 * 2 ^ (nOf m - 10)) {o : Nat}
     (ho : o < n) : ¬Cy D m q h (p + BitVec.ofNat 64 o) := by
   obtain ⟨hBN, hBm, hBn, -⟩ := frame hpre
-  rintro (hc | hc)
+  rintro (hc | hc | hc)
   · exact blk_notCx hpre hF hn hp ho hc
   · have aB : Apart p n (B m) 120 := AllocZeroed.fresh_apart hF hn hBm (by decide) hBn
     exact not_inRange_of_apart aB hF.1 hBn ho (show InRange (B m) 120 _ from Nat.lt_of_lt_of_le hc (by decide))
+  · exact not_inRange_of_apart (AllocZeroed.fresh_apart hF hn hpre.oMap (by decide) hpre.oNw) hF.1 hpre.oNw ho hc
 
 /-- **`Mid` through a change confined to `Cy`.** -/
 theorem Mid.keep {D : Nat} {m : MachineData} (hpre : Pre D m) {q h : BitVec 64} {d d' : MachineData}
@@ -111,10 +114,10 @@ theorem Mid.keep {D : Nat} {m : MachineData} (hpre : Pre D m) {q h : BitVec 64} 
     fun p h1 h2 h3 => (hlv p (hM.cf.kept p h3)).trans (hM.lv p h1 h2 h3), (hM.frame.trans hf).mono fun a ha => ?_,
     hM.cf.keep hf (fun p hp j hj => ?_) hdf hk, fun r hr => (hcs r hr).trans (hM.cs r hr),
     (fw 56 (by decide) (by decide)).trans hM.h0, (fw 64 (by decide) (by decide)).trans hM.h8,
-    (fw 72 (by decide) (by decide)).trans hM.h16, fun j hj => ?_, fun j hj => ?_⟩
+    (fw 72 (by decide) (by decide)).trans hM.h16, fun j hj => ?_, fun j hj => ?_, hM.hnz, hM.qh⟩
   · have w0 := hpre.wNw
     unfold NoWrap at w0
-    rcases ha with ha | (ha | ha | ⟨ha, -⟩) | ha
+    rcases ha with ha | (ha | ha | ⟨ha, -⟩) | ha | ha
     · exact ha
     · refine .inr (.inl ?_)
       rw [inRange_iff (x := K D m) (n := Z D (nOf m) - 112) (by omega)] at ha
@@ -129,6 +132,7 @@ theorem Mid.keep {D : Nat} {m : MachineData} (hpre : Pre D m) {q h : BitVec 64} 
       rw [inRange_iff (hBn.mono (by decide))] at ha
       rw [inRange_iff (x := K D m) (n := Z D (nOf m)) (by omega), kN]
       omega
+    · exact .inl ha
   · have ho : 80 ≤ p.1 ∧ p.1 ≤ 112 := by
       simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp

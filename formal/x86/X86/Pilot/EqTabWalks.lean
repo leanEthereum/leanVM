@@ -20,7 +20,8 @@ Region 0 is the frame, 120 bytes from 112 below the return address: the callees'
 `low[0]`, region 2 the reduction table) to the outer head (33); `wO` from the outer head (region 1 `r[i]`) to the inner
 head (44); `wI` one inner turn (region 1 `low[j]`, region 2 `low[2^i + j]`) to the next turn, the next outer head or
 the recursive call; `wR` from its return to `malloc`; `wM` from `malloc`'s return (region 1 the output `Vec`) to
-`dispatch`; `wD` from its return (region 1 the output `Vec`) to `free(high)`; `wF` to `free(low)`; `wX` to the return.
+`dispatch`; `wD` from its return (region 1 the output `Vec`) to `free(high)` (a cut at its return, 121, where an
+empty `high` skips it); `wF` to `free(low)`; `wX` to the return.
 -/
 
 namespace X86.Pilot.EqTabWalks
@@ -61,7 +62,7 @@ sym_walk wO := run code jumps [33, 44] 33 SO
 sym_walk wI := run code jumps [33, 44] 44 SI
 sym_walk wR := run code jumps [] 85 SR
 sym_walk wM := run code jumps [] 102 SM
-sym_walk wD := run code jumps [] 116 SD
+sym_walk wD := run code jumps [121] 116 SD
 sym_walk wF := run code jumps [] 121 SF
 sym_walk wX := run code jumps [] 126 SF
 
@@ -148,10 +149,10 @@ theorem wM_ok : (loadSym wM.S1.mem 1 0 8 == .bin .shl .W64 (.lit 1) (.reg .rbx) 
   decide +kernel
 
 /-- After `dispatch`: the output's length, then `free(high)`. -/
-theorem wD_ok : (loadSym wD.S2.mem 1 16 8 == .reg .rbx && loadSym wD.S2.mem 0 0 8 == .retAddr &&
-    writesWithin wD.S2 [(0, 0, 8), (1, 16, 24)] && wD.S2.regions == [120, 24] &&
-    wD.S2.reg .rsp == some (.ptr 0 0) && wD.S2.reg .rdi == some (.load 0 64 8) &&
-    keeps wD.S2 [.rbx, .rbp, .r12, .r13, .r14, .r15]) = true := by
+theorem wD_ok : (loadSym wD.S1.mem 1 16 8 == .reg .rbx && loadSym wD.S1.mem 0 0 8 == .retAddr &&
+    writesWithin wD.S1 [(0, 0, 8), (1, 16, 24)] && wD.S1.regions == [120, 24] &&
+    wD.S1.reg .rsp == some (.ptr 0 0) && wD.S1.reg .rdi == some (.load 0 64 8) &&
+    keeps wD.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15]) = true := by
   decide +kernel
 
 /-- After `free(high)`: `free(low)`. -/

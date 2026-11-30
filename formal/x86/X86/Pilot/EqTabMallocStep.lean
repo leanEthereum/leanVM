@@ -47,7 +47,8 @@ theorem mallocStep {D k : Nat} (hp : Placed code k)
       rcases hr with rfl | rfl
       · exact kr _ (by simp)
       · exact kr _ (by simp)
-    have hM1 : Mid D m q h st1.data := hM.keep hpre (hf1.mono fun a ha => .inr (Nat.lt_of_lt_of_le ha (by decide)))
+    have hM1 : Mid D m q h st1.data :=
+      hM.keep hpre (hf1.mono fun a ha => .inr (.inl (Nat.lt_of_lt_of_le ha (by decide))))
       hk1 hm1.df (fun p _ => hlv1 p) hcs1
     have hW1 : ∀ o, o + 8 ≤ 120 → word st1.data.dmem (B m + BitVec.ofNat 64 o) =
         (loadSym wR.S0.mem 0 o 8).eval E := fun o ho => hm1.word hwf (r := 0) (sz := 120) (by rw [r6]; rfl) rfl ho
@@ -70,7 +71,7 @@ theorem mallocStep {D k : Nat} (hp : Placed code k)
       (baseAt hpre h16 hsp1 (hM.cf.kept.trans hk1) (hm1.df.trans hM.cf.df))
       fun st2 hpc2 hsp2 hq => .done _ ⟨reg st2.data .rax, ?_⟩
     obtain ⟨⟨-, hok, hsv⟩, h0⟩ := hq
-    obtain ⟨hF, -, hadd, hfr⟩ := hok h0
+    obtain ⟨hF, hal, hadd, hfr⟩ := hok h0
     rw [hrdi] at hF hadd hfr
     have hsz0 : 0 < szOf m := by unfold szOf lenOf; have := Nat.two_pow_pos (nOf m); omega
     have hX := allocCx hpre h16 hsp1 hM1 (fun a ha => fresh_none hF ha)
@@ -88,7 +89,7 @@ theorem mallocStep {D k : Nat} (hp : Placed code k)
       (hsv.1 .r15 rfl).trans ((kr .r15 (by simp)).trans hA.r15), hM2, ?_, ?_, ?_, h0,
       ⟨hF.1, fun i hi => none_of_kept (hM.cf.kept.trans hk1) (hF.2.1 i hi), hF.2.2.1, hF.2.2.2⟩, hadd.1,
       AllocZeroed.fresh_apart hF hsz0 hM1.qF.2.2.1 (by decide) hM1.qF.1,
-      AllocZeroed.fresh_apart hF hsz0 hM1.hF.2.2.1 (by have := Nat.two_pow_pos (nOf m - 10); omega) hM1.hF.1⟩
+      AllocZeroed.fresh_apart hF hsz0 hM1.hF.2.2.1 (by have := Nat.two_pow_pos (nOf m - 10); omega) hM1.hF.1, hal⟩
     · rw [frameW hpre hfr2 (o := 8) (by decide) (by decide), hW1 8 (by decide), r1]
       rfl
     · rw [frameW hpre hfr2 (o := 16) (by decide) (by decide), hW1 16 (by decide), r2]

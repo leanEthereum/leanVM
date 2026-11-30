@@ -37,6 +37,8 @@ structure Mid (D : Nat) (m : MachineData) (q h : BitVec 64) (d : MachineData) : 
   h16 : word d.dmem (B m + BitVec.ofNat 64 72) = BitVec.ofNat 64 (2 ^ (nOf m - 10))
   htbl : TblAt d.dmem h (eqTab (fun k => rV m (k + 10)) (nOf m - 10)) (2 ^ (nOf m - 10))
   ltbl : TblAt d.dmem q (eqT (rV m) 10) 1024
+  hnz : h ≠ 0
+  qh : Apart q 16384 h (16 * 2 ^ (nOf m - 10))
 
 end
 

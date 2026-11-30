@@ -73,6 +73,7 @@ structure At102 (D k : Nat) (m : MachineData) (q h o : BitVec 64) (st : MachineS
   lo : live st.data.dmem o = some (szOf m)
   oq : Apart o (szOf m) q 16384
   oh : Apart o (szOf m) h (16 * 2 ^ (nOf m - 10))
+  oal : o.toNat % 16 = 0
 
 /-- A call's stack from the frame's base: the allocator's window below `B`. -/
 theorem baseAt {D : Nat} {m d : MachineData} (hpre : Pre D m) (h16 : 15 < nOf m) (hsp : rspOf d = B m)
