@@ -169,7 +169,8 @@ theorem initOk {k K Kc D : Nat} : InitOk k K Kc D := by
       writesWithin S [(2, 0, 8), (2, 24, 72)] = true → S.regions = [832, 88, 72] → S.reg .rsp = some (.ptr 0 32) →
       d1.regs.get64 .rbp = st.data.regs.get64 .rbp →
       Body K m ⟨d1, pc⟩ ∧ WordsAt d1.dmem (G m) (ws0 m) ∧ Heap K m d1.dmem [(tp, 72 * nA m)] ∧
-        ∀ t < i + 1, TabAt m.dmem d1.dmem (tabA tp t) (airA m t) (Tab.new ((airsOf m).getD t tab0.air)) 0 := by
+        (∀ t < i + 1, TabAt m.dmem d1.dmem (tabA tp t) (airA m t) (Tab.new ((airsOf m).getD t tab0.air)) 0) ∧
+        psAt m d1.dmem = s0 m := by
     intro S d1 pc hm1 u64 u56 u48 u40 u32 u24 u0 hww hrg hsp hbp
     have hX : ∀ q, (∃ p ∈ [(2, 0, 8), (2, 24, 72)], (tabA tp i).toNat + p.2.1 ≤ q.toNat ∧
         q.toNat < (tabA tp i).toNat + p.2.2) → InRange (tabA tp i) 72 q := fun q hq => by
@@ -188,7 +189,8 @@ theorem initOk {k K Kc D : Nat} : InitOk k K Kc D := by
     have hwd : ∀ o, o + 8 ≤ 72 → word d1.dmem (tabA tp i + BitVec.ofNat 64 o) = (loadSym S.mem 2 o 8).eval E :=
       fun o ho => hm1.word hwf (r := 2) (sz := 72) (by rw [hrg]; rfl) rfl ho
     refine ⟨body_blk hpre hB h.hp hT hf1 hin hk1 hm1.df hsp1 (hbp.trans hB.rbp),
-      ws_blk hpre h.hp hT h.ws (by simp [ws0]) hf1 hin, heap_blk h.hp hT hf1 hin hk1, fun t ht => ?_⟩
+      ws_blk hpre h.hp hT h.ws (by simp [ws0]) hf1 hin, heap_blk h.hp hT hf1 hin hk1, fun t ht => ?_,
+      (X86.Pilot.StackOpenPs.psOf_congr fun q hq => hf1 q fun hx => h.hp.ps _ hT q hq (hin q hx)).trans h.ps⟩
     by_cases hti : t < i
     · refine tabAt_keep (h.tabs t hti) rfl hf1 ?_ fun q hq => ?_
       · show (at' tp (72 * t)).toNat + 72 ≤ 2 ^ 64
@@ -224,7 +226,7 @@ theorem initOk {k K Kc D : Nat} : InitOk k K Kc D := by
   refine walk_then hp w54 hwf (by walk_ret) h.pc hm ⟨fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_,
     fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_, trivial⟩
   · simp only [Stop.Ok] at hpc1
-    obtain ⟨b1, w1, p1, t1⟩ := common _ d1 pc1 hm1 uA64 uA56 uA48 uA40 uA32 uA24 uA0 wwA rgA pA
+    obtain ⟨b1, w1, p1, t1, ps1⟩ := common _ d1 pc1 hm1 uA64 uA56 uA48 uA40 uA32 uA24 uA0 wwA rgA pA
       (kpA .rbp (by simp) d1 hm1)
     have hc : (!(CmpOp.apply .eq .W64 (reg st.data .rbx) (BinOp.apply .add .W64 (BitVec.ofNat 64 72)
         (reg st.data .rax)))) = true := hc1.1
@@ -232,20 +234,20 @@ theorem initOk {k K Kc D : Nat} : InitOk k K Kc D := by
     have h2 : i + 1 < nA m := by simp at hc; omega
     refine .done _ (.inl ⟨hpc1, b1, h2, (hm1.regs .rax _ aA).trans hax, (kpA .rbx (by simp) d1 hm1).trans h.rbx,
       (kpA .r12 (by simp) d1 hm1).trans h.r12, (kpA .r13 (by simp) d1 hm1).trans h.r13, ?_,
-      (kpA .r15 (by simp) d1 hm1).trans h.r15, w1, t1, p1⟩)
+      (kpA .r15 (by simp) d1 hm1).trans h.r15, w1, t1, p1, ps1⟩)
     rw [show reg d1 .r14 = d1.regs.get64 .r14 from rfl, hm1.regs .r14 _ fA]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 88) (reg st.data .r14) = _
     rw [h.r14, airA, airA, at', ConstraintsProveMax.addN]
     congr 2
   · simp only [Stop.Ok] at hpc1
-    obtain ⟨b1, w1, p1, t1⟩ := common _ d1 pc1 hm1 uB64 uB56 uB48 uB40 uB32 uB24 uB0 wwB rgB pB
+    obtain ⟨b1, w1, p1, t1, ps1⟩ := common _ d1 pc1 hm1 uB64 uB56 uB48 uB40 uB32 uB24 uB0 wwB rgB pB
       (kpB .rbp (by simp) d1 hm1)
     have hc : (!(CmpOp.apply .eq .W64 (reg st.data .rbx) (BinOp.apply .add .W64 (BitVec.ofNat 64 72)
         (reg st.data .rax)))) = false := hc1.1
     rw [hax, h.rbx, eqN (a := 72 * nA m) (b := 72 * (i + 1)) (by omega) (by omega)] at hc
     have h2 : i + 1 = nA m := by simp at hc; omega
     refine .done _ (.inr ⟨hpc1, b1, ?_, ?_, (kpB .r13 (by simp) d1 hm1).trans h.r13,
-      (kpB .r15 (by simp) d1 hm1).trans h.r15, w1, ⟨by simp [airsOf], fun t ht => ?_, fun t ht => ?_⟩, p1⟩)
+      (kpB .r15 (by simp) d1 hm1).trans h.r15, w1, ⟨by simp [airsOf], fun t ht => ?_, fun t ht => ?_⟩, p1, ps1⟩)
     · exact (hm1.regs .rax _ aB).trans h.r15
     · exact (hm1.regs .rbx _ bB).trans (h.r12.trans rfl)
     · have hlen : t < (airsOf m).length := by simp [airsOf]; omega

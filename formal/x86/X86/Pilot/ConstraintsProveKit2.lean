@@ -163,7 +163,8 @@ theorem body_blk (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {b
     ⟨hv 232 16 (by decide) hB.psOk.stream, hv 256 24 (by decide) hB.psOk.merkle⟩,
     fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq), fun q hq => by
       have hq' := (psBytes_congr hps q).mp hq
-      exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩⟩
+      exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩,
+    fun q hq => hB.psO q ((psBytes_congr hps q).mp hq)⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp

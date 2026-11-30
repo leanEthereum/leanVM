@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.Program
 public import X86.Pilot.SweepGProgram
+public import X86.Pilot.FromElemLvProgram
 public import X86.Pilot.SweepRPProgram
 public import X86.Pilot.SpecExtendProgram
 public import X86.Pilot.SweepEQProgram
@@ -12,12 +13,12 @@ public import X86.Code.Placed
 # Sweep CP in the program
 
 `constraints::prove` (`Constraints_prove`, the table sumcheck) by `ConstraintsProveSteps.spec`: its proved callees
-discharged by their program theorems (`__rust_alloc`, `eq_table`, `from_elem`, `unpack`, `field::mul`, `F128::inv`,
-`add_round_poly`, `sample`, `poly_eval`, `add_scalars`, `spec_extend`, the pool tasks of `expand`, `message_joined`
-and `fold_state`), libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the contract
-of `eq_sums` (`ConstraintsProveCallees`, not yet proved), and the function's steps not yet proved
-(`ConstraintsProveSteps.StepsLeft`: seven of the interface's fourteen, `EntryOk`, `MaxOk`, `AllocOk`, `InitOk`,
-`RoundHeadOk`, `CombineOk` and `ShrinkOk` proved).
+discharged by their program theorems (`__rust_alloc`, `eq_table`, `from_elem` (the registry kept), `unpack`,
+`field::mul`, `F128::inv`, `add_round_poly`, `sample`, `poly_eval`, `add_scalars`, `spec_extend`, the pool tasks of
+`expand`, `message_joined` and `fold_state`), libc's allocator succeeding; left as hypotheses: `dispatch`'s
+contract (the pool), the contract of `eq_sums` (`ConstraintsProveCallees`, not yet proved), and the function's steps
+not yet proved (`ConstraintsProveSteps.StepsLeft`: six of the interface's fourteen, `EntryOk`, `MaxOk`, `AllocOk`,
+`InitOk`, `SetupOk`, `RoundHeadOk`, `CombineOk` and `ShrinkOk` proved).
 -/
 
 namespace X86.Pilot
@@ -35,7 +36,12 @@ theorem cpCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
     (rustAllocNN h hlibc)
   eqt := Spec.at_entry (X86.Code.F.Multilinear_eq_table.placed h) X86.Code.F.Multilinear_eq_table.entry_at
     (eqTable h hlibc hd)
-  fe := Spec.at_entry (X86.Code.F.From_elem_2.placed h) X86.Code.F.From_elem_2.entry_at (fromElemF128 h hlibc)
+  fe := Spec.at_entry (X86.Code.F.From_elem_2.placed h) X86.Code.F.From_elem_2.entry_at
+    (FromElemF128.specLv (X86.Code.F.From_elem_2.placed h)
+      (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+        (rustAllocNN h hlibc))
+      (Spec.at_entry (X86.Code.F.Spec_extend_with.placed h) X86.Code.F.Spec_extend_with.entry_at
+        (specExtendWithLv h hlibc)))
   pm := hlibc.posixMemalignOk
   dsp := hd
   ex := Spec.at_entry (X86.Code.F.New_call_23.placed h) X86.Code.F.New_call_23.entry_at (expandTask h)

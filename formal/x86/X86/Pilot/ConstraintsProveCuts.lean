@@ -8,7 +8,7 @@ public import X86.Pilot.Sample
 public import X86.Pilot.RoundPolyDefs
 public import X86.Pilot.AddScalarsDefs
 public import X86.Pilot.SpecExtend2Defs
-public import X86.Pilot.FromElemF128Defs
+public import X86.Pilot.FromElemF128Lc
 public import X86.Pilot.UnpackDefs
 public import X86.Pilot.ExpandModel
 public import X86.Pilot.MessageModel
@@ -89,12 +89,13 @@ section
 variable [XHost] [AllocModel]
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them (`eq_table`'s with the pool's
-frames `D`), `dispatch`'s for every task family (`D` its frames' stack), the three pool tasks (`expand`,
-`message_joined`, `fold_state`), and `eq_sums`' of `ConstraintsProveCallees` (`Kc` bytes of stack). -/
+frames `D`, `from_elem`'s with the registry kept), `dispatch`'s for every task family (`D` its frames' stack), the
+three pool tasks (`expand`, `message_joined`, `fold_state`), and `eq_sums`' of `ConstraintsProveCallees` (`Kc` bytes
+of stack). -/
 structure Calls (Kc D : Nat) : Prop where
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
   eqt : Spec (Labels.label eqtL) (X86.Pilot.EqTab.Pre D) (X86.Pilot.EqTab.Post D)
-  fe : Spec (Labels.label feL) FromElemF128.Pre FromElemF128.Post
+  fe : Spec (Labels.label feL) FromElemF128.Pre FromElemF128.PostLv
   pm : Spec (Labels.label "posix_memalign") PosixMemalignPre RustAllocNN.PmOk
   dsp : DispatchKit.DispatchSpec D
   ex : Spec (Labels.label X86.Code.F.New_call_23.sym) ExpandModel.Pre ExpandModel.Post
@@ -127,7 +128,7 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
 
 /-- **What every cut keeps**: RSP, RBP, the caller's words, DF; every byte outside `Wr` as at the entry; data memory
 and the registry outside the prover state's old blocks kept; the prover state's vectors well formed, its bytes off the
-stack below the saves. -/
+stack below the saves and the slot. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = G m
   rbp : reg st.data .rbp = SA m + 40#64
@@ -141,6 +142,8 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   psSt : ∀ q, PsBytes st.data.dmem (psP m) q → ¬((W K m).toNat ≤ q.toNat ∧ q.toNat < (SA m).toNat)
   /-- They are data memory, outside the registry. -/
   psD : ∀ q, PsBytes st.data.dmem (psP m) q → (st.data.dmem.get? q).isSome ∧ ¬InRange base size q
+  /-- They miss the slot. -/
+  psO : ∀ q, PsBytes st.data.dmem (psP m) q → ¬InRange (outP m) 48 q
 
 /-- The transcript's vectors' blocks (their capacities). -/
 def PsCap (d : DataMem) (p q : BitVec 64) : Prop :=
@@ -284,6 +287,7 @@ structure C36 (k K : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop
   r15 : reg st.data .r15 = BitVec.ofNat 64 (nA m)
   ws : WordsAt st.data.dmem (G m) (ws0 m)
   hp : Heap K m st.data.dmem []
+  ps : psAt m st.data.dmem = s0 m
 
 /-- **`n` found** (44): `n` in R12, the airs in R14 and R15. -/
 structure C44 (k K : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -295,6 +299,7 @@ structure C44 (k K : Nat) (m : MachineData) (st : MachineState) : Prop where
   r15 : reg st.data .r15 = BitVec.ofNat 64 (nA m)
   ws : WordsAt st.data.dmem (G m) (ws0 m)
   hp : Heap K m st.data.dmem []
+  ps : psAt m st.data.dmem = s0 m
 
 /-- **The tables' loop** (54) at air `i`: the tables' block in R13 (from `__rust_alloc`), tables `< i` written. -/
 structure C54 (k K : Nat) (m : MachineData) (tp : BitVec 64) (i : Nat) (st : MachineState) : Prop where
@@ -310,6 +315,7 @@ structure C54 (k K : Nat) (m : MachineData) (tp : BitVec 64) (i : Nat) (st : Mac
   ws : WordsAt st.data.dmem (G m) (ws0 m)
   tabs : ∀ t < i, TabAt m.dmem st.data.dmem (tabA tp t) (airA m t) (Tab.new ((airsOf m).getD t tab0.air)) 0
   hp : Heap K m st.data.dmem [(tp, 72 * nA m)]
+  ps : psAt m st.data.dmem = s0 m
 
 /-- **The tables built** (71): the count in RAX, `n` in RBX, the tables in R13 (a dangling 8 without airs), the airs'
 count in R15. -/
@@ -323,6 +329,7 @@ structure C71 (k K : Nat) (m : MachineData) (tp : BitVec 64) (st : MachineState)
   ws : WordsAt st.data.dmem (G m) (ws0 m)
   tabs : TabsAt m st.data.dmem tp ((airsOf m).map Tab.new) (fun _ => nOf m) fun _ => 0
   hp : Heap K m st.data.dmem [(tp, 72 * nA m)]
+  ps : psAt m st.data.dmem = s0 m
 
 /-- **What the rounds and the evaluations keep**: the words, the tables of `ts` (table `i` a state iff
 `tau > kj i`, of `rows i` rows), the owned blocks, the `eq` table (at 472) and `chi` (at 584). -/
@@ -536,7 +543,7 @@ structure C819 (k K : Nat) (m : MachineData) (tp : BitVec 64) (t : Nat) (st : Ma
   r13 : reg st.data .r13 = tp
   r15 : reg st.data .r15 = BitVec.ofNat 64 (nA m)
   out : ∃ chi evals, Runs (whole m) (s0 m) (chi, evals) (psAt m st.data.dmem) ∧
-    OutAt m.dmem st.data.dmem (outP m) chi evals
+    OutAt m st.data.dmem (outP m) chi evals
   hp : Heap K m st.data.dmem ((tp, 72 * nA m) :: stBlksIn st.data.dmem tp t (nA m))
 
 /-- The contract's goal. -/

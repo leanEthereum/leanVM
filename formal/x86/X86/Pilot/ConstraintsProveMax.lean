@@ -145,7 +145,7 @@ theorem maxOk {k K Kc D : Nat} : MaxOk k K Kc D := by
       Body K m ⟨d1, pc⟩ ∧ WordsAt d1.dmem (G m) (ws0 m) ∧ Heap K m d1.dmem [] ∧
       reg d1 .rax = BinOp.apply .sub .W64 (BitVec.ofNat 64 (nA m - 1 - i)) (BitVec.ofNat 64 1) ∧
       reg d1 .rcx = at' (airP m) (88 * (i + 1 + 1) + 80) ∧ reg d1 .r12 = BitVec.ofNat 64 (tauMax m (i + 2)) ∧
-      reg d1 .r14 = airP m ∧ reg d1 .r15 = BitVec.ofNat 64 (nA m) := by
+      reg d1 .r14 = airP m ∧ reg d1 .r15 = BitVec.ofNat 64 (nA m) ∧ psAt m d1.dmem = s0 m := by
     intro d1 pc hm1
     have hf1 : SameOutside st.data.dmem d1.dmem (fun _ => False) :=
       (hm1.sameOutside_within hwf hw).mono fun _ ⟨_, hp, _⟩ => absurd hp List.not_mem_nil
@@ -156,7 +156,8 @@ theorem maxOk {k K Kc D : Nat} : MaxOk k K Kc D := by
     have hsp1 : rspOf d1 = G m := (hm1.regs .rsp _ h_sp).trans ((eval_ptr rfl 32).trans (r0_32 m))
     refine ⟨body_lo hpre hB hf1 (fun _ h => h.elim) hk1 hm1.df hsp1 ((kp .rbp (by simp)).trans hB.rbp),
       h.ws.keep hf1 (fun _ _ _ _ h => h), heap_lo hpre h.hp hf1 (fun _ h => h.elim) hk1 hB.psSt, ?_, ?_, ?_,
-      (kp .r14 (by simp)).trans h.r14, (kp .r15 (by simp)).trans h.r15⟩
+      (kp .r14 (by simp)).trans h.r14, (kp .r15 (by simp)).trans h.r15,
+      (ps_lo hB hf1 (fun _ h => h.elim)).trans h.ps⟩
     · rw [show reg d1 .rax = d1.regs.get64 .rax from rfl, hm1.regs .rax _ h_ax]
       show BinOp.apply .sub .W64 (reg st.data .rax) (BitVec.ofNat 64 1) = _
       rw [h.rax]
@@ -172,21 +173,21 @@ theorem maxOk {k K Kc D : Nat} : MaxOk k K Kc D := by
   refine walk_then hp w36 hwf (by walk_ret) h.pc hm ⟨fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_,
     fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_, trivial⟩
   · simp only [Stop.Ok] at hpc1
-    obtain ⟨b1, w1, p1, ax1, cx1, r121, r141, r151⟩ := leaf d1 pc1 hm1
+    obtain ⟨b1, w1, p1, ax1, cx1, r121, r141, r151, ps1⟩ := leaf d1 pc1 hm1
     have hc : (!(CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (reg st.data .rax) (BitVec.ofNat 64 1))
         (BitVec.ofNat 64 0))) = true := hc1.1
     rw [h.rax, subN (by omega) (by omega), eqN (by omega) (by omega)] at hc
     have h2 : i + 2 < nA m := by simp at hc; omega
-    refine .done _ (.inl ⟨hpc1, b1, by omega, ?_, cx1, r121, r141, r151, w1, p1⟩)
+    refine .done _ (.inl ⟨hpc1, b1, by omega, ?_, cx1, r121, r141, r151, w1, p1, ps1⟩)
     rw [ax1, subN (by omega) (by omega)]
     congr 1
   · simp only [Stop.Ok] at hpc1
-    obtain ⟨b1, w1, p1, -, -, r121, r141, r151⟩ := leaf d1 pc1 hm1
+    obtain ⟨b1, w1, p1, -, -, r121, r141, r151, ps1⟩ := leaf d1 pc1 hm1
     have hc : (!(CmpOp.apply .eq .W64 (BinOp.apply .sub .W64 (reg st.data .rax) (BitVec.ofNat 64 1))
         (BitVec.ofNat 64 0))) = false := hc1.1
     rw [h.rax, subN (by omega) (by omega), eqN (by omega) (by omega)] at hc
     have h2 : i + 2 = nA m := by simp at hc; omega
-    refine .done _ (.inr ⟨hpc1, b1, by omega, ?_, r141, r151, w1, p1⟩)
+    refine .done _ (.inr ⟨hpc1, b1, by omega, ?_, r141, r151, w1, p1, ps1⟩)
     rw [r121]
     congr 1
     unfold nOf tauMax

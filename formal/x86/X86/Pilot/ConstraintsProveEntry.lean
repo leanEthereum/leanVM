@@ -95,7 +95,8 @@ theorem body_stk (hpre : Pre K Kc D m) {d' : MachineData} {pc : Int64} {X : BitV
     fun q _ _ => hlv q, ⟨hv 232 16 (by decide) hpre.psOk.stream, hv 256 24 (by decide) hpre.psOk.merkle⟩,
     fun q hq h' => hnS q ((psBytes_congr hps q).mp hq) (by omega), fun q hq => by
       have hq' := (psBytes_congr hps q).mp hq
-      exact ⟨by rw [hps q hq']; exact (hpre.psR q hq').1, (hpre.psR q hq').2.2.1⟩⟩
+      exact ⟨by rw [hps q hq']; exact (hpre.psR q hq').1, (hpre.psR q hq').2.2.1⟩,
+    fun q hq => (hpre.psR q ((psBytes_congr hps q).mp hq)).2.2.2⟩
   show InRange (W K m) (stack + K + 8) q
   have := hS q hx
   rw [inRange_iff (by omega)]
@@ -109,10 +110,12 @@ theorem g_eval (m : MachineData) :
   simp only [BinOp.apply, low_W64, ext_W64, add_ofNat_zero]
   rfl
 
-/-- **The prologue** (0 to 10, `w0`): the pushes, RBP, the frame aligned; the arguments' registers kept. -/
+/-- **The prologue** (0 to 10, `w0`): the pushes, RBP, the frame aligned; the arguments' registers and the transcript
+kept. -/
 theorem prologue {k : Nat} (hp : Placed code k) (hpre : Pre K Kc D m) :
     Eventually stepX (fun st => st.pc = Host.addrOf (k + 10) ∧ Body K m st ∧
-      ∀ q ∈ [Reg64.rdi, .rsi, .rdx, .rcx, .r8, .r9], st.data.regs.get64 q = m.regs.get64 q) ⟨m, Host.addrOf k⟩ := by
+      (∀ q ∈ [Reg64.rdi, .rsi, .rdx, .rcx, .r8, .r9], st.data.regs.get64 q = m.regs.get64 q) ∧
+      psAt m st.data.dmem = s0 m) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g1, g2, g3, gw, gs, gg, gr, ga⟩ := geo hpre
   have wN := hpre.stk.wNw
   unfold NoWrap at wN
@@ -150,9 +153,13 @@ theorem prologue {k : Nat} (hp : Placed code k) (hpre : Pre K Kc D m) :
       exact congrArg (word m.dmem) (BitVec.sub_add_cancel (rspOf m) _)
   have hsp : rspOf d1 = G m := (hm1.regs .rsp _ sp).trans (g_eval m)
   have hbp : reg d1 .rbp = SA m + 40#64 := (hm1.regs .rbp _ bp).trans (eval_ptr rfl 40)
-  refine .done _ ⟨hpc1, body_stk hpre hf1 (fun _ h => h) hk1 hm1.df hsp hbp hsv, fun q hq => hkp q ?_⟩
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  refine .done _ ⟨hpc1, body_stk hpre hf1 (fun _ h => h) hk1 hm1.df hsp hbp hsv, fun q hq => hkp q ?_,
+    X86.Pilot.StackOpenPs.psOf_congr fun q hq => hf1 q fun hx => (hpre.psR q hq).2.1 ?_⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
+    rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+  · show InRange (W K m) (stack + K + 8) q
+    rw [inRange_iff (by omega)] at hx ⊢
+    omega
 
 end
 

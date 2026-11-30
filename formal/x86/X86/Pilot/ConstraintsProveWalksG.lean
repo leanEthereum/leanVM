@@ -1,6 +1,7 @@
 module
 
 public import X86.Spec.Kit
+public import X86.Spec.CallFrame
 public import X86.Code.F.Constraints_prove
 public import X86.Code.F.New_call_12
 public import X86.Code.F.New_call_14
@@ -430,6 +431,9 @@ theorem w834_ok : (keeps w834.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, 
     w834.S0.reg .rsp == some (.ptr 0 56) && w834.S0.reg .r12 == some (.load 0 8 8) &&
     w834.S0.reg .r13 == some (.load 0 16 8) && w834.S0.reg .r14 == some (.load 0 24 8) &&
     w834.S0.reg .r15 == some (.load 0 32 8) && w834.S0.mem == [] && w834.S0.regions == [56]) = true := by
+  decide +kernel
+
+theorem w834_pops : popsOk w834.S0 0 [(.rbx, 0), (.r12, 8), (.r13, 16), (.r14, 24), (.r15, 32), (.rbp, 40)] = true := by
   decide +kernel
 
 end

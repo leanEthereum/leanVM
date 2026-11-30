@@ -3,6 +3,7 @@ module
 public import X86.Pilot.ConstraintsProveCallees
 public import X86.Pilot.StackOpenDefs
 public import X86.Pilot.AccReduce
+public import X86.Pilot.EqTabModel
 
 /-!
 # `constraints::prove` (`Constraints_prove`): the arguments in memory, the contract
@@ -19,7 +20,7 @@ each a `Vec` capacity, pointer, length), `airs` in RSI and RDX, `zeta` in RCX an
 
 The contract: the transcript after the call is a run (`Runs`) of `proveM airs zeta` from the one before, whose result
 is the claims written to the slot; the call allocates and frees its tables, `eq` table and states, and leaves the
-claims' vectors in fresh blocks.
+claims' vectors in blocks that were not data memory, or were the prover state's old blocks.
 -/
 
 namespace X86.Pilot.ConstraintsProveDefs
@@ -90,11 +91,6 @@ def airR (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
 section
 variable [XHost] [AllocModel]
 
-/-- The result `(chi, evals)` at the slot `o`: two vectors in blocks not data memory at the entry `d0`, live. -/
-def OutAt (d0 d : DataMem) (o : BitVec 64) (chi evals : List V) : Prop :=
-  VecAt d o 16 ∧ vecV d o = chi ∧ VecAt d (at' o 24) 16 ∧ vecV d (at' o 24) = evals ∧
-    ∀ v ∈ [o, at' o 24], NewBlk d0 0 0 (blkR d v 16) ∧ (blkAt d v 16 ≠ 0 → live d (ptrAt d v) = some (blkAt d v 16))
-
 /-- The blocks of the prover state's vectors at the entry, which pushes may reallocate. -/
 def PsBlocks (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (ptrAt m.dmem (at' (psP m) 232)) (16 * capAt m.dmem (at' (psP m) 232)) q ∨
@@ -103,15 +99,23 @@ def PsBlocks (m : MachineData) (q : BitVec 64) : Prop :=
 /-- A byte not data memory at the entry, or of the prover state's old blocks (which a push may free). -/
 def OldFree (m : MachineData) (q : BitVec 64) : Prop := m.dmem.get? q = none ∨ PsBlocks m q
 
+/-- The result `(chi, evals)` at the slot `o`: two vectors, live, in blocks not data memory at the entry or of the
+prover state's old blocks (`OldFree`: a push may free one and a later allocation reuse it). -/
+def OutAt (m : MachineData) (d : DataMem) (o : BitVec 64) (chi evals : List V) : Prop :=
+  VecAt d o 16 ∧ vecV d o = chi ∧ VecAt d (at' o 24) 16 ∧ vecV d (at' o 24) = evals ∧
+    ∀ v ∈ [o, at' o 24], (∀ i < blkAt d v 16, OldFree m (ptrAt d v + BitVec.ofNat 64 i)) ∧
+      (blkAt d v 16 ≠ 0 → live d (ptrAt d v) = some (blkAt d v 16))
+
 /-- The stack the body and its callees use: the pushes, the aligned frame (at most 832 bytes below the pushes),
 `K - 880` bytes below it for the callees, and the window an allocator call may write. -/
 def Stack (K : Nat) (m : MachineData) : BitVec 64 × Nat := (W K m, stack + K + 8)
 
 /-- The read-only ranges: the airs, `zeta`, each air's, and the tables the callees read (`G_SPILL`s, the round
-constants, `inv`'s). -/
+constants, `inv`'s, `eq_table`'s reduction tables). -/
 def roL (m : MachineData) : List (BitVec 64 × Nat) :=
   [(airP m, 88 * nA m), (zP m, 16 * zN m), (FieldMul.tableAddr, 16), (PolyEval.tableAddr, 16), (AccReduce.T, 16),
-    ((Labels.label F128Inv.tL).toBitVec, 16), (KeccakF.tbl KeccakF.rcL, 192)] ++
+    ((Labels.label F128Inv.tL).toBitVec, 16), (KeccakF.tbl KeccakF.rcL, 192), (EqTab.T1, 16), (EqTab.T2, 16),
+    (EqTab.T3, 16)] ++
     (List.range (nA m)).flatMap fun i => airR m.dmem (airA m i)
 
 /-- The ranges the call may write in place: the slot, the stack, the prover state, the registry. -/
@@ -136,7 +140,8 @@ structure AirOk (a : Air) : Prop where
 coordinates of `zeta` at least; nothing held and at most four scalars pending; the run of the model ends; the
 transcript's bytes and the prover state's 280 bytes data memory, apart from the stack and the registry, its vectors
 well formed, their blocks apart from the other ranges; the read-only ranges data memory, apart from the writable
-ones; those pairwise apart. -/
+ones; those pairwise apart; `eq_table`'s reduction tables and task label; `zeta` apart from the stack and the
+registry. -/
 structure Pre (K Kc D : Nat) (m : MachineData) : Prop where
   stk : Stk K m
   al : (rspOf m).toNat % 16 = 8
@@ -160,13 +165,20 @@ structure Pre (K Kc D : Nat) (m : MachineData) : Prop where
   roMap : ∀ r ∈ roL m, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
   roSep : ∀ r ∈ roL m, ∀ w ∈ wrL K m, r.2 ≠ 0 → w.2 ≠ 0 → Apart r.1 r.2 w.1 w.2
   df : m.df = false
+  /-- `eq_table`'s reduction tables: 16-byte aligned, holding `G_SPILL`, apart from the registry. -/
+  tb : ∀ t ∈ [EqTab.T1, EqTab.T2, EqTab.T3], t.toNat % 16 = 0 ∧ word m.dmem t = BitVec.ofNat 64 VecLanes.G0 ∧
+    word m.dmem (t + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1 ∧ Apart t 16 base size
+  /-- `zeta`'s range apart from the stack and the registry, even when empty. -/
+  zS : Apart (zP m) (16 * zN m) (W K m) (stack + K + 8) ∧ Apart (zP m) (16 * zN m) base size
+  /-- `eq_table`'s task label below `2 ^ 32` (`movl`). -/
+  z32 : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32
 
 /-- **The postcondition**: the transcript after the call is a run of the model from the one before, its result the
 claims at the slot; the prover state's vectors well formed; every byte outside `Wr` as it was; the callee-saved
 registers, DF and every data byte outside the prover state's old blocks kept. -/
 def Post (K : Nat) (m m' : MachineData) : Prop :=
   (∃ chi evals, Runs (whole m) (psOf m.dmem (psP m)) (chi, evals) (psOf m'.dmem (psP m)) ∧
-    OutAt m.dmem m'.dmem (outP m) chi evals) ∧
+    OutAt m m'.dmem (outP m) chi evals) ∧
   PSOk m'.dmem (psP m) ∧ SameOutside m.dmem m'.dmem (Wr K m) ∧ SavedOut m m' (PsBlocks m)
 
 end

@@ -185,7 +185,8 @@ theorem allocOk {k : Nat} : AllocOk k K Kc D := by
       simp only [ws0, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl <;> simp),
     fun t ht => absurd ht (Nat.not_lt_zero _),
-    heap_add hpre hB h.hp hF3 hH0 (by rw [hd3]; exact hadd.1) hps⟩
+    heap_add hpre hB h.hp hF3 hH0 (by rw [hd3]; exact hadd.1) hps,
+    (X86.Pilot.StackOpenPs.psOf_congr hps).trans h.ps⟩
 
 end
 

@@ -50,11 +50,11 @@ theorem old_not {q : BitVec 64} (h : OldFree m q) (hd : (m.dmem.get? q).isSome) 
   · exact hp h
 
 /-- **What every cut keeps, through a call freeing an owned block `r`**: its writes `CallX` or in the block, data
-memory kept outside the block, the registry outside the block's base. -/
+memory kept outside the block, the registry outside the block's base; it may also write the slot. -/
 theorem body_free (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {bs : List (BitVec 64 × Nat)}
     (hH : Heap K m st.data.dmem bs) {r : BitVec 64 × Nat} (hr : r ∈ bs) (hr0 : r.2 ≠ 0) {d' : MachineData}
     {pc : Int64} {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem d'.dmem X)
-    (hX : ∀ q, X q → CallX K m st.data.dmem q ∨ InRange r.1 r.2 q)
+    (hX : ∀ q, X q → CallX K m st.data.dmem q ∨ InRange r.1 r.2 q ∨ InRange (outP m) 48 q)
     (hk : KeptOut st.data.dmem d'.dmem (InRange r.1 r.2))
     (hlv : ∀ q, q ≠ r.1 → live d'.dmem q = live st.data.dmem q) (hdf : d'.df = st.data.df)
     (hsp : rspOf d' = G m) (hbp : reg d' .rbp = SA m + 40#64) : Body K m ⟨d', pc⟩ := by
@@ -62,10 +62,11 @@ theorem body_free (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
   obtain ⟨pA, pN⟩ := ps_stack hpre
   have pN' := pN
   unfold NoWrap at pN'
-  have hnX : ∀ q, (st.data.dmem.get? q).isSome → ¬InRange base size q → ¬Lo K m q → ¬InRange r.1 r.2 q → ¬X q :=
-    fun q a b c e hx => (hX q hx).elim (callX_not (fun _ h => h) a b c) e
+  have hnX : ∀ q, (st.data.dmem.get? q).isSome → ¬InRange base size q → ¬Lo K m q → ¬InRange r.1 r.2 q →
+      ¬InRange (outP m) 48 q → ¬X q :=
+    fun q a b c e o hx => (hX q hx).elim (callX_not (fun _ h => h) a b c) fun h => h.elim e o
   have hps : ∀ q, PsBytes st.data.dmem (psP m) q → d'.dmem.get? q = st.data.dmem.get? q := fun q hq =>
-    hf q (hnX q (hB.psD q hq).1 (hB.psD q hq).2 (hB.psSt q hq) (hH.ps r hr q hq))
+    hf q (hnX q (hB.psD q hq).1 (hB.psD q hq).2 (hB.psSt q hq) (hH.ps r hr q hq) (hB.psO q hq))
   have hpw : ∀ o, o + 8 ≤ 280 → word d'.dmem (psP m + BitVec.ofNat 64 o) =
       word st.data.dmem (psP m + BitVec.ofNat 64 o) := fun o ho => word_congr fun i hi => hps _ (.inl (by
     rw [inRange_iff pN, BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega)]
@@ -95,7 +96,8 @@ theorem body_free (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
       hv 256 24 (by decide) (by decide) hB.psOk.merkle fun q hq => hH.pc r hr q (.inr hq)⟩,
     fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq), fun q hq => by
       have hq' := (psBytes_congr hps q).mp hq
-      exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩⟩
+      exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩,
+    fun q hq => hB.psO q ((psBytes_congr hps q).mp hq)⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -103,16 +105,24 @@ theorem body_free (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
       rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
     have hWS : (W K m).toNat + 48 ≤ (SA m).toNat := by omega
     have hb := stk_byte hpre hB (q := SA m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i) ⟨by omega, by omega⟩
-    refine hnX _ hb.1 hb.2 (fun ⟨_, b⟩ => by rw [e] at b; omega) (fun hin => ?_) hx
-    have hA := blk_wr hH hr (w := Stack K m) (by simp [wrL]) hr0 (by show stack + K + 8 ≠ 0; omega)
-    have hnw := (hH.map r hr).2
-    unfold Apart at hA
-    unfold NoWrap at hnw
-    rw [inRange_iff hnw, e] at hin
-    simp only [Stack] at hA
-    omega
+    refine hnX _ hb.1 hb.2 (fun ⟨_, b⟩ => by rw [e] at b; omega) (fun hin => ?_) (fun hin => ?_) hx
+    · have hA := blk_wr hH hr (w := Stack K m) (by simp [wrL]) hr0 (by show stack + K + 8 ≠ 0; omega)
+      have hnw := (hH.map r hr).2
+      unfold Apart at hA
+      unfold NoWrap at hnw
+      rw [inRange_iff hnw, e] at hin
+      simp only [Stack] at hA
+      omega
+    · have hA : Apart (outP m) 48 (W K m) (stack + K + 8) :=
+        Sep.ap hpre.wSep (i := 0) (j := 1) (by decide) (by simp [wrL]) (by simp [wrL])
+          (by show stack + K + 8 ≠ 0; omega)
+      have onw : NoWrap (outP m) 48 := (hpre.wMap (outP m, 48) (by simp)).2
+      unfold Apart at hA
+      rw [inRange_iff onw, e] at hin
+      unfold NoWrap at onw
+      omega
   · refine (hB.fr.trans hf).mono fun q h => h.elim id fun hx => ?_
-    rcases hX q hx with (h | h | h) | h
+    rcases hX q hx with (h | h | h) | h | h
     · refine .inl ⟨Stack K m, by simp [wrL], ?_⟩
       obtain ⟨a, b⟩ := h
       show InRange (W K m) (stack + K + 8) q
@@ -121,6 +131,7 @@ theorem body_free (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
     · exact .inl ⟨(base, size), by simp [wrL], h⟩
     · exact Classical.byContradiction fun hw => hw (.inr (.inl ((hB.fr q hw).symm.trans h)))
     · exact .inr (blk_new hH hr h)
+    · exact .inl ⟨(outP m, 48), by simp [wrL], h⟩
   · exact hk q (fun hin => old_not (blk_new hH hr hin) hq hn) (hB.ko q hn hq)
   · intro q hq hn
     rw [hlv q fun he => old_not (blk_new hH hr (by rw [he]; exact self_in hr0)) hq hn]
@@ -130,13 +141,14 @@ omit [XHost] in
 /-- **The other owned blocks, through a call freeing the first one.** -/
 theorem heap_free {st : MachineState} (hB : Body K m st) {r : BitVec 64 × Nat} {bs : List (BitVec 64 × Nat)}
     (hH : Heap K m st.data.dmem (r :: bs)) (hr0 : r.2 ≠ 0) {d' : DataMem} {X : BitVec 64 → Prop}
-    (hf : SameOutside st.data.dmem d' X) (hX : ∀ q, X q → CallX K m st.data.dmem q ∨ InRange r.1 r.2 q)
+    (hf : SameOutside st.data.dmem d' X)
+    (hX : ∀ q, X q → CallX K m st.data.dmem q ∨ InRange r.1 r.2 q ∨ InRange (outP m) 48 q)
     (hk : KeptOut st.data.dmem d' (InRange r.1 r.2)) (hlv : ∀ q, q ≠ r.1 → live d' q = live st.data.dmem q) :
     Heap K m d' bs := by
   have hr : r ∈ r :: bs := List.mem_cons_self
   have hps : ∀ q, PsBytes st.data.dmem (psP m) q → d'.get? q = st.data.dmem.get? q := fun q hq =>
     hf q fun hx => (hX q hx).elim (callX_not (fun _ h => h) (hB.psD q hq).1 (hB.psD q hq).2 (hB.psSt q hq))
-      (hH.ps r hr q hq)
+      fun h => h.elim (hH.ps r hr q hq) (hB.psO q hq)
   have hsep := List.pairwise_cons.mp hH.sep
   -- An owned block in `bs` misses `r`.
   have hmiss : ∀ r' ∈ bs, ∀ q, InRange r'.1 r'.2 q → ¬InRange r.1 r.2 q := fun r' hr' q h1 h2 => by
