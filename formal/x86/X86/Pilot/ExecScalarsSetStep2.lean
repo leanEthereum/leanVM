@@ -127,8 +127,7 @@ theorem set2 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hbump : Bum
   refine ⟨hpc2, b2, d2, ?_, ?_, ?_, ?_, ⟨?_, ?_⟩, hP.ok, hP.pc1⟩
   · rw [reg, hcs .r14 rfl, reg_of hm1 (beq_iff_eq.mp hr14)]
     exact hP.r14
-  · unfold u32
-    rw [(both 48 4 (by decide) (.inl (by decide)) (.inl (by decide)) (by decide)).wdN (by decide)]
+  · rw [(both 48 8 (by decide) (.inl (by decide)) (.inl (by decide)) (by decide)).wd (by decide)]
     exact hP.w48
   · unfold u32
     rw [(both 60 4 (by decide) (.inl (by decide)) (.inl (by decide)) (by decide)).wdN (by decide)]

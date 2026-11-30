@@ -86,6 +86,7 @@ structure OkW {G : Type} (s : StW G) : Prop where
   steps : s.steps ≤ maxSteps
   bc : ∀ i, s.tr.bc i ≤ s.steps
   fpc : s.fp < maxCells
+  rl : ∀ t, (s.tr.rows t).length ≤ 29 * s.steps
 
 /-- The program's bytes the fetch reads, data memory at the entry outside the stack window and the registry: the
 `prog` vector's header (`P` to `P + 24`) and each instruction's record, its tag below 6; `B + 2 < 2^30` (`GPow::new`
@@ -218,6 +219,9 @@ structure ArmAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : 
   dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) (trCounted s)
   ok : OkW s
 
+/-- Table `t`'s access counts a row: `SET` one, `KECCAK` 26, the others three. -/
+def rowW (t : Nat) : Nat := if t = 2 then 1 else if t = 5 then 26 else 3
+
 /-- **The row** (869) of the step on `s`, its arm's result `r`: table, counts, memory, `GPow`, next `(pc, fp)`. -/
 structure RowAt (k : Nat) (m : MachineData) (s : StW S.G) (r : ArmR S) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 869)
@@ -228,13 +232,14 @@ structure RowAt (k : Nat) (m : MachineData) (s : StW S.G) (r : ArmR S) (st : Mac
   rbp : reg st.data .rbp = BitVec.ofNat 64 r.2.2.2.2.2
   r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
   w60 : u32 st.data.dmem (at' (Fr m) 60) = r.2.2.2.2.1
-  w48 : u32 st.data.dmem (at' (Fr m) 48) = s.tr.bc s.pc
+  w48 : word st.data.dmem (at' (Fr m) 48) = BitVec.ofNat 64 (s.tr.bc s.pc)
   row : ∀ i < r.2.1.length, u32 st.data.dmem (at' (Fr m) (520 + 4 * i)) = r.2.1.getD i 0
   sv : Saved2 m s st.data.dmem
   dec : DecAt GR m st.data.dmem (r.2.2.1, r.2.2.2.1, s.adv) (trCounted s)
   ok : OkW s
   nxt : r.2.2.2.2.1 < 2 ^ 32 ∧ r.2.2.2.2.2 < 2 ^ 32
   fpc : r.2.2.2.2.2 < maxCells
+  wid : r.1 < 6 ∧ r.2.1.length = rowW r.1
 
 /-- The state after the step on `s` with the arm's result `r` (`stepW`'s), one more step counted. -/
 def afterRow (s : StW S.G) (r : ArmR S) : StW S.G :=

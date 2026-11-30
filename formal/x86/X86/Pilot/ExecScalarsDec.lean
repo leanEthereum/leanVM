@@ -147,7 +147,8 @@ def apartL (l : List (BitVec 64 × Nat)) : Prop :=
 
 /-- **The representation** at frame `F`: each structure owns its blocks, the blocks apart from each other, from the
 stack window `(W0, nW)`, from the allocator's registry and from the entry's data memory; the links' table at most
-half full, as `WordMap::get` needs to end. -/
+half full, as `WordMap::get` needs to end; each row's capacity at most `2 len + 58` (`grow_amortized` for at most
+29 more `u32`s). -/
 structure Rep {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : Nat) (d : DataMem) (F : BitVec 64)
     (nops ns : Nat) : Prop where
   pages : PagesAt d (at' F 272)
@@ -172,6 +173,7 @@ structure Rep {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : 
     2 ≤ GPowX.mN d (at' F 296) ∧ GPowX.mL d (at' F 296) < GPowX.mN d (at' F 296)
   gh : ∀ b ∈ blocks GR d F nops, b.2 ≠ 0 → Apart b.1 b.2 base size
   glive : ∀ b ∈ GR.blk d (at' F 640), b.2 ≠ 0 → live d b.1 = some b.2
+  rcap : ∀ t < 6, capAt d (at' F (736 + 24 * t)) ≤ 2 * lenAt d (at' F (736 + 24 * t)) + 58
 
 end
 

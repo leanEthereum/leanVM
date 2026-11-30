@@ -142,7 +142,8 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
   have hrsp1 : rspOf st1.data = rspOf st.data :=
     ((reg_of hm1 g1).trans ((eval_ptr rfl 8).trans (f8_add hs))).trans bd.rsp.symm
   obtain ⟨b1, d1⟩ := keep_vec bd (t := 6) (by decide) hVX hk1 (show lenAt st1.data.dmem (at' (Fr m) 880) ≤
-    capAt st.data.dmem (at' (Fr m) 880) by omega) (fun _ => hlen1) hF.dec hm1.df hrsp1
+    capAt st.data.dmem (at' (Fr m) 880) by omega) (fun _ => hlen1) (fun h => absurd h (by decide)) hF.dec hm1.df
+    hrsp1
   -- the count after the walk
   have hl1 : (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 1 0 4 =
       BitVec.ofNat 64 (s.tr.bc s.pc) := by
@@ -182,7 +183,7 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
   refine ⟨hpc1.trans (by
       show Host.addrOf (k + armD t) = Host.addrOf (k + armDir (opOf m.dmem (opA m s.pc)))
       rw [armDir_op htag ht]), b1, hlt, ?_, ?_, ?_, ?_, ?_, ?_, by show s.tr.bc s.pc < 2 ^ 32; omega, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc⟩⟩
+    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc, hF.ok.rl⟩⟩
   · refine (reg_of hm1 g7).trans ?_
     show (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 4 4 = _
     rw [hld 4 4 (by decide) (by decide)]

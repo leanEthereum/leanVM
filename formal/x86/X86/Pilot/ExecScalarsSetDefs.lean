@@ -63,7 +63,7 @@ structure SetP (k : Nat) (m : MachineData) (s : StW S.G) (c : Nat) (mw : MemW) (
   rbx : reg st.data .rbx = at' (Fr m) 272
   rbp : reg st.data .rbp = BitVec.ofNat 64 c
   r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
-  w48 : u32 st.data.dmem (at' (Fr m) 48) = s.tr.bc s.pc
+  w48 : word st.data.dmem (at' (Fr m) 48) = BitVec.ofNat 64 (s.tr.bc s.pc)
   w60 : u32 st.data.dmem (at' (Fr m) 60) = s.pc + 1
   sv : Saved2 m s st.data.dmem
   ok : OkW s
@@ -76,7 +76,7 @@ structure SetQ (k : Nat) (m : MachineData) (s : StW S.G) (c : Nat) (mw : MemW) (
   bd : Body GR m st
   dec : DecAt GR m st.data.dmem ((MemW.bump [c] mw).2, s.g, s.adv) (trCounted s)
   r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
-  w48 : u32 st.data.dmem (at' (Fr m) 48) = s.tr.bc s.pc
+  w48 : word st.data.dmem (at' (Fr m) 48) = BitVec.ofNat 64 (s.tr.bc s.pc)
   w60 : u32 st.data.dmem (at' (Fr m) 60) = s.pc + 1
   row : u32 st.data.dmem (at' (Fr m) 520) = (MemW.bump [c] mw).1.getD 0 0
   sv : Saved2 m s st.data.dmem

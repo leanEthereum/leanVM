@@ -45,7 +45,7 @@ theorem set3 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : Machine
   have hr14 : (wS3.S0.reg .r14 == some (.reg .r14)) = true := List.all_eq_true.mp g8 .r14 (by simp)
   have hfp := hQ.ok.fp
   refine .done _ ⟨hpc1, b1, (reg_of hm1 g6).trans rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_⟩, d1, hQ.ok,
-    ⟨hQ.pc1, hfp⟩, hQ.ok.fpc⟩
+    ⟨hQ.pc1, hfp⟩, hQ.ok.fpc, by show 2 < 6; decide, rfl⟩
   · rw [hlen]
     exact (reg_of hm1 g4).trans ((eval_ptr rfl 524).trans (f8_at hs 516))
   · rw [hlen]
@@ -58,8 +58,7 @@ theorem set3 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : Machine
   · unfold u32
     rw [(hag _ 4).wdN (Nat.le_refl 4)]
     exact hQ.w60
-  · unfold u32
-    rw [(hag _ 4).wdN (Nat.le_refl 4)]
+  · rw [(hag _ 8).wd (Nat.le_refl 8)]
     exact hQ.w48
   · intro i hi
     rw [hlen] at hi

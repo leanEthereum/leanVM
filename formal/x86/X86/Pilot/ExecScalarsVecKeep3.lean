@@ -81,9 +81,32 @@ theorem blocks_vec : blocks GR st'.data.dmem (Fr m) (ctx m).nops = blocks GR st.
     vblk_eq (v (272 + 80) (by decide) (by decide) (by decide)),
     vblk_eq (v (272 + 104) (by decide) (by decide) (by decide))]
 
+omit hk in
+/-- Another vector's length is kept. -/
+theorem len_oth {u : Nat} (hu : u < 7) (hut : u ≠ t) :
+    lenAt st'.data.dmem (tv (Fr m) u) = lenAt st.data.dmem (tv (Fr m) u) := by
+  have h8 := fa bd ht hf (o := 736 + 24 * u + 16) (n := 8) (by omega) (by
+    rcases Nat.lt_or_ge u 6 with h | h
+    · have h' := (rows_ok u h).2
+      unfold avoid at h' ⊢
+      simp only [List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h' ⊢
+      intro r hr
+      rcases h' r hr with h'' | h''
+      · exact .inl (by omega)
+      · exact .inr (by omega)
+    · obtain rfl : u = 6 := by omega
+      decide) (by
+    rcases Nat.lt_or_gt_of_ne hut with h | h
+    · exact .inl (by omega)
+    · exact .inr (by omega))
+  unfold lenAt tv
+  have e2 : at' (Fr m) (736 + 24 * u) + 16#64 = at' (Fr m) (736 + 24 * u + 16) := at_add _ _ 16
+  rw [e2, h8.wd (Nat.le_refl 8)]
+
 variable (hlen : lenAt st'.data.dmem (tv (Fr m) t) ≤ capAt st.data.dmem (tv (Fr m) t))
   (hbcl : t = 6 → lenAt st'.data.dmem (tv (Fr m) t) = lenAt st.data.dmem (tv (Fr m) t))
-include hlen hbcl
+  (hge : t < 6 → lenAt st.data.dmem (tv (Fr m) t) ≤ lenAt st'.data.dmem (tv (Fr m) t))
+include hlen hbcl hge
 
 theorem rep_vec : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStreams m) := by
   have hr := bd.rep
@@ -105,7 +128,7 @@ theorem rep_vec : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStream
     tv_vec bd ht hf hk (u := 6) (by decide) hr.bc hlen, ?_, ?_,
     by rw [eB]; exact hr.apart, by rw [eB]; exact hr.win, by rw [eB]; exact hr.fresh,
     fun b hb h0 => by rw [eB] at hb; exact ⟨(hr.own b hb h0).1.of_kept hk, (hr.own b hb h0).2⟩, ?_,
-    by rw [eB]; exact hr.gh, fun b hb h0 => by rw [(g_vec bd ht hf).2.2] at hb; rw [hl]; exact hr.glive b hb h0⟩
+    by rw [eB]; exact hr.gh, fun b hb h0 => by rw [(g_vec bd ht hf).2.2] at hb; rw [hl]; exact hr.glive b hb h0, ?_⟩
   · unfold UsedOk usedAt
     rw [hlen', (fa bd ht hf (o := 272) (n := 144) (by decide) (by decide) (.inl (by omega))).atR (o := 128)
       (by decide)]
@@ -136,6 +159,19 @@ theorem rep_vec : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStream
   · unfold GPowX.mN GPowX.mL
     rw [hh.atR (o := 16) (by decide), hh.atR (o := 24) (by decide)]
     exact hr.half
+  · intro u hu
+    have hc : capAt st'.data.dmem (tv (Fr m) u) = capAt st.data.dmem (tv (Fr m) u) := by
+      unfold capAt; rw [(tv_hdr bd ht hf (u := u) (by omega)).wd (by decide)]
+    have h0 := hr.rcap u hu
+    show capAt st'.data.dmem (tv (Fr m) u) ≤ 2 * lenAt st'.data.dmem (tv (Fr m) u) + 58
+    rw [hc]
+    by_cases hut : u = t
+    · subst hut
+      have := hge hu
+      unfold tv at this ⊢
+      omega
+    · rw [len_oth bd ht hf (by omega) hut]
+      exact h0
 
 /-- **`Body` and the decoded structures through an in-place change to trace vector `t`**, the trace decoded afresh,
 DF and RSP unchanged. -/
@@ -157,7 +193,7 @@ theorem keep_vec {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.d
     exact fun p hp => h p.1 (List.mem_map_of_mem hp)
   refine ⟨⟨hs, hrsp.trans bd.rsp, bd.cf.keep hf (fun p hp i hi => notVX_fr bd ht (ws_ok m p hp).1 (ws_ok m p hp).2
       (.inr (by have := hws p hp; omega)) hi) hdf hk,
-    fun q hq hb hq' => (hf q fun h => ?_).trans (bd.keep q hq hb hq'), rep_vec bd ht hf hk hlen hbcl, bd.pos,
+    fun q hq hb hq' => (hf q fun h => ?_).trans (bd.keep q hq hb hq'), rep_vec bd ht hf hk hlen hbcl hge, bd.pos,
     bd.hlen, by rw [fw' 24 (by decide) (by decide) (by decide)]; exact bd.w24,
     by rw [fw' 32 (by decide) (by decide) (by decide)]; exact bd.w32, ?_,
     by rw [fw' 496 (by decide) (by decide) (by decide)]; exact bd.w496, bd.prog, fun pc hpc => ?_, bd.al⟩, ?_⟩

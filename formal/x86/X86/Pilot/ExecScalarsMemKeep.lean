@@ -120,7 +120,7 @@ theorem rep_mem : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStream
       (oth_row GR _ (Fr m) _ ht),
     vec_mem bd he (by decide) hr.bc (v 880 (by decide) (by decide) (by decide)) (oth_O GR _ (Fr m) _ (by simp)),
     by rw [(vec_hdr (v 880 (by decide) (by decide) (by decide))).2.2]; exact hr.bcLen, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_⟩
+    ?_, rcap_of (fun t ht => v _ (rows_ok t ht).1 (rows_ok t ht).2 (by omega)) hr.rcap⟩
   · rw [(fr_agree' bd he (o := 440) (n := 8) (by decide) (by decide) (.inr (by decide))).wd (Nat.le_refl 8),
       w0_mem bd he]
     obtain ⟨h1, h2, h3, h4⟩ := hr.hints

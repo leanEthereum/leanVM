@@ -75,7 +75,8 @@ theorem rep_g : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStreams 
       (ng_row _ _ _ ht),
     vec_g bd he (by decide) hr.bc (v 880 (by decide) (by decide) (by decide)) (ng_O _ _ _ (by simp)),
     by rw [(vec_hdr (v 880 (by decide) (by decide) (by decide))).2.2]; exact hr.bcLen, ?_, ?_, ?_, ?_, ?_,
-    by rw [eN, eL]; exact hr.half, ?_, he.inv.live⟩
+    by rw [eN, eL]; exact hr.half, ?_, he.inv.live,
+    rcap_of (fun t ht => v _ (rows_ok t ht).1 (rows_ok t ht).2 (.inr (by omega))) hr.rcap⟩
   · unfold UsedOk usedAt
     rw [hlen, (fr_agreeG bd he (o := 272) (n := 144) (by decide) (by decide) (by decide)).atR (o := 128) (by decide)]
     exact hr.used

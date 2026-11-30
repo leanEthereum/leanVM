@@ -196,6 +196,16 @@ theorem vecAt_keep {d d' : DataMem} {v : BitVec 64} {e : Nat} (h : VecAt d v e) 
   h.keep a b c hl hk
 
 omit [AllocModel] in
+/-- The rows' capacity bound through headers kept. -/
+theorem rcap_of {d d' : DataMem} {F : BitVec 64} (hA : ∀ t < 6, Agree d d' (at' F (736 + 24 * t)) 24)
+    (h : ∀ t < 6, capAt d (at' F (736 + 24 * t)) ≤ 2 * lenAt d (at' F (736 + 24 * t)) + 58) :
+    ∀ t < 6, capAt d' (at' F (736 + 24 * t)) ≤ 2 * lenAt d' (at' F (736 + 24 * t)) + 58 := fun t ht => by
+  obtain ⟨a, -, c⟩ := vec_hdr (hA t ht)
+  have e : capAt d' (at' F (736 + 24 * t)) = capAt d (at' F (736 + 24 * t)) := by unfold capAt; rw [a]
+  rw [e, c]
+  exact h t ht
+
+omit [AllocModel] in
 theorem vblk_eq {d d' : DataMem} {v : BitVec 64} {e : Nat} (hA : Agree d d' v 24) : vblk d' v e = vblk d v e := by
   have ⟨a, b, _⟩ := vec_hdr hA
   unfold vblk blkAt capAt
@@ -326,7 +336,8 @@ theorem rep_keep : Rep GR m (Wn m) nWn d' (Fr m) n ns := by
     by rw [eB]; exact hr.apart, by rw [eB]; exact hr.win, by rw [eB]; exact hr.fresh,
     fun b hb h0 => by rw [eB] at hb; exact ⟨(hr.own b hb h0).1.of_kept hk, (hr.own b hb h0).2⟩,
     by rw [eN, eL]; exact hr.half, by rw [eB]; exact hr.gh,
-    fun b hb h0 => by rw [(g_keep hs hr hf).2.2] at hb; rw [hl]; exact hr.glive b hb h0⟩
+    fun b hb h0 => by rw [(g_keep hs hr hf).2.2] at hb; rw [hl]; exact hr.glive b hb h0,
+    rcap_of (fun t ht => v _ (rows_ok t ht).1 (rows_ok t ht).2) hr.rcap⟩
   · unfold UsedOk usedAt
     rw [hlen, (fr_agree hs hf (o := 272) (n := 144) (by decide) (by decide)).atR (o := 128) (by decide)]
     exact hr.used

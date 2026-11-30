@@ -103,9 +103,8 @@ theorem set1 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hput : PutS
   · rw [reg, hcs .r14 rfl, reg_of hm1 (beq_iff_eq.mp hr14)]
     exact hA.r14
   · have ha := fr_call bF he (o := 48) (n := 8) (by decide) (.inl (by decide)) fun i hi => winM_fr hs (by decide) hi
-    unfold u32
-    rw [ha.wdN (by decide)]
-    exact u32_of_word (hfm1.shift (by decide)) hA.bc32 hw48
+    rw [ha.wd (by decide)]
+    exact hw48
   · unfold u32
     rw [(both 60 4 (by decide) (.inl (by decide)) (by decide)).wdN (by decide)]
     exact hA.w60

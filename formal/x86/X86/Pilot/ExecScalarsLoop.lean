@@ -187,12 +187,20 @@ structure ExecAt (C : Ctx) (s : StW S.G) (d : DataMem) (o : BitVec 64) : Prop wh
   cycles : (word d (at' o 232)).toNat = s.steps
   used : (word d (at' o 240)).toNat = s.mem.used
 
+/-- The blocks the `Execution` at `o` owns: the page array, the pages, `unwritten_reads`, the six rows, the bytecode
+counts. -/
+def outBlocks (d : DataMem) (o : BitVec 64) : List (BitVec 64 × Nat) :=
+  vblk d o 24 :: (List.range (lenAt d o)).map (fun j => (pptr d o j, 1572864)) ++
+    vblk d (at' o 32) 4 :: (List.range 6).map (fun t => vblk d (at' o (56 + 24 * t)) 4) ++ [vblk d (at' o 200) 4]
+
 variable (S) in
 /-- **The postcondition**: callee-saved registers and data memory kept, memory changed only in the stack window, the
-result's 248 bytes and bytes that were not data memory; the `Execution` the model's final state. -/
+result's 248 bytes and bytes that were not data memory; the `Execution` the model's final state, its blocks bytes
+that were not data memory at the entry (so outside the caller's stack and blocks). -/
 def Post (m m' : MachineData) : Prop :=
   Saved m m' ∧ SameOutside m.dmem m'.dmem (fun q => InRange (Wn m) nWn q ∨ InRange (outP m) 248 q ∨
-    m.dmem.get? q = none) ∧ ∃ sF, runW S (ctx m) (piOf m) = .ok sF ∧ ExecAt (ctx m) sF m'.dmem (outP m)
+    m.dmem.get? q = none) ∧ ∃ sF, runW S (ctx m) (piOf m) = .ok sF ∧ ExecAt (ctx m) sF m'.dmem (outP m) ∧
+    ∀ b ∈ outBlocks m'.dmem (outP m), ∀ i < b.2, m.dmem.get? (b.1 + BitVec.ofNat 64 i) = none
 
 /-- **The entry**: under the precondition `BP`, to the first head, or the end if the first state halts. -/
 def SetupOk (k : Nat) (BP : MachineData → Prop) : Prop :=
