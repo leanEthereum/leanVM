@@ -68,7 +68,7 @@ theorem mapF {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d)
 theorem ro_out {m : MachineData} (hpre : Pre m) [XHost] (hP : BP m) {o : Ob} (ho : o.ok m) {d0 : DataMem}
     (hk0 : Kept m.dmem d0) {t : Nat} (ht : t < eOf m) {j : Nat} (hj : j < (oAt m o).2) :
     ¬ XT m t ((oAt m o).1 + BitVec.ofNat 64 j) ∧ ¬ W0 m d0 ((oAt m o).1 + BitVec.ofNat 64 j) := by
-  obtain ⟨hm, hn, hz, hg, hout⟩ := hP.ro o ho
+  obtain ⟨hm, hn, hz, hg, hout⟩ := hP.ro o ho (by omega)
   obtain ⟨n0, n1, n2, n3, n4, n5⟩ := nums hpre
   unfold NoWrap at hn
   unfold Apart at hz hg hout
@@ -99,8 +99,11 @@ theorem ro_word {m : MachineData} (hpre : Pre m) [XHost] (hP : BP m) {o : Ob} (h
 
 /-- A read-only object is data memory in any memory `d0` keeps. -/
 theorem ro_map {m : MachineData} [XHost] (hP : BP m) {o : Ob} (ho : o.ok m) {d : DataMem} (hk : Kept m.dmem d) :
-    Mapped d (oAt m o).1 (oAt m o).2 ∧ NoWrap (oAt m o).1 (oAt m o).2 :=
-  ⟨(hP.ro o ho).1.of_kept hk, (hP.ro o ho).2.1⟩
+    Mapped d (oAt m o).1 (oAt m o).2 ∧ NoWrap (oAt m o).1 (oAt m o).2 := by
+  rcases Nat.eq_zero_or_pos (oAt m o).2 with h0 | h0
+  · have := (oAt m o).1.isLt
+    rw [h0]; exact ⟨fun _ h => absurd h (Nat.not_lt_zero _), by unfold NoWrap; omega⟩
+  · exact ⟨(hP.ro o ho h0).1.of_kept hk, (hP.ro o ho h0).2.1⟩
 
 section
 variable [XHost]

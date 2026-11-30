@@ -35,7 +35,7 @@ theorem s760W {k : Nat} (hp : Placed code k) (hms : SpecWX Alloc.Reg (Labels.lab
   have hF := hC.fb
   have hk := hF.bd.k0.trans hF.bd.kp
   have hb := hC.lt
-  obtain ⟨rM, rN, rZ, -, -⟩ := hP.ro .rings trivial
+  obtain ⟨rM, rN, rZ, -, -⟩ := hP.ro .rings trivial (by simp only [oAt]; omega_only [hb])
   have rM' : Mapped m.dmem (rgP m) (88 * rgN m) := rM
   have rN' : (rgP m).toNat + 88 * rgN m ≤ 2 ^ 64 := rN
   have rZ' : (rgP m).toNat + 88 * rgN m ≤ (Z m).toNat ∨ (Z m).toNat + (stack + 8200) ≤ (rgP m).toNat := rZ

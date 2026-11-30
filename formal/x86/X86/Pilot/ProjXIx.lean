@@ -6,7 +6,7 @@ public import X86.Pilot.ProjXC
 # `Terms::project`'s task semantics from `New_call_35` (`X`)
 
 `X`: the task's stack (`New_call_35`'s `stack + 8192`); its inputs, the far objects' bytes of the canonical task entry
-`mC m`; its requirement, `BP`'s facts on `mC m` that the closure does not give (`BR`: the far objects nonempty, not
+`mC m`; its requirement, `BP`'s facts on `mC m` that the closure does not give (`BR`: the nonempty far objects not
 wrapping, apart from the registry and pairwise, and the Rust's invariants), `s` 1 or 2, `n_blocks` below `2 ^ 57`,
 `q`'s bound; task `t`'s word `i`, `V35` at `mC m`.
 -/
@@ -19,15 +19,15 @@ open X86 X86.Sym X86.AllocModel X86.Pilot.NC35Model X86.Pilot.NC35Body
 
 variable [AllocModel] [XHost]
 
-/-- **What the task needs of `Terms` and `Sequences`** at an entry `c`: `BP`'s facts on the far objects (each nonempty)
-and its invariants. -/
+/-- **What the task needs of `Terms` and `Sequences`** at an entry `c`: `BP`'s facts on the nonempty far objects and
+its invariants. -/
 structure BR (c : MachineData) : Prop where
-  ne : ∀ o, Ob.ok c o → far o = true → 0 < (oAt c o).2
-  nw : ∀ o, Ob.ok c o → far o = true → NoWrap (oAt c o).1 (oAt c o).2
-  rg : ∀ o, Ob.ok c o → far o = true → Apart (oAt c o).1 (oAt c o).2 base size
-  ap : ∀ o o', Ob.ok c o → Ob.ok c o' → far o = true → far o' = true → o ≠ o' →
-    Apart (oAt c o).1 (oAt c o).2 (oAt c o').1 (oAt c o').2
+  nw : ∀ o, Ob.ok c o → far o = true → 0 < (oAt c o).2 → NoWrap (oAt c o).1 (oAt c o).2
+  rg : ∀ o, Ob.ok c o → far o = true → 0 < (oAt c o).2 → Apart (oAt c o).1 (oAt c o).2 base size
+  ap : ∀ o o', Ob.ok c o → Ob.ok c o' → far o = true → far o' = true → 0 < (oAt c o).2 → 0 < (oAt c o').2 →
+    o ≠ o' → Apart (oAt c o).1 (oAt c o).2 (oAt c o').1 (oAt c o').2
   tag : sqT c = 0 ∨ sqT c = 1 ∨ sqT c = 2
+  xr : (sqT c = 1 → sqA c 24 = 0 → sqA c 8 ≠ 0) ∧ (sqT c = 2 → ew c (fdP c) 16 = 0 → ew c (fdP c) 32 ≠ 0)
   nt16 : 16 * (clN c + 128 * rgN c) ≤ 9223372036854775800
   rg63 : rgN c ≤ 2941126287262364
   pcl : ∀ p < paN c, ∀ i < pcN c p, pcl c p i < clN c

@@ -179,8 +179,10 @@ theorem nT_eq {m : MachineData} (hP : BP m) : nT m = clN m + 128 * rgN m := by
 /-- A pattern's claims' count times 8 is a word. -/
 theorem pcN8 {m : MachineData} (hpre : Pre m) (hP : BP m) {p : Nat} (hlt : p < paN m) : 8 * pcN m p < 2 ^ 64 := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
-  have z := (hP.ro (.pcl p) hlt).2.2.1
-  have nw := (hP.ro (.pcl p) hlt).2.1
+  rcases Nat.eq_zero_or_pos (pcN m p) with h0 | h0
+  · rw [h0]; decide
+  have z := (hP.ro (.pcl p) hlt (by simp only [oAt]; omega_only [h0])).2.2.1
+  have nw := (hP.ro (.pcl p) hlt (by simp only [oAt]; omega_only [h0])).2.1
   dsimp only [oAt] at z nw
   unfold Apart at z
   unfold NoWrap at nw

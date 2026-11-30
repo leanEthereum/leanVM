@@ -94,9 +94,11 @@ theorem scanRegions {m : MachineData} (hpre : Pre m) (hP : BP m) {d : DataMem} (
   have hc := hP.pcl p hp j hj
   obtain ⟨m1, n1⟩ := ro_map hP (o := .pcl p) hp hk
   obtain ⟨m2, n2⟩ := ro_map hP (o := .claims) trivial hk
-  have z1 := (hP.ro (.pcl p) hp).2.2.1
-  have z2 := (hP.ro .claims trivial).2.2.1
-  have a12 := hP.ap (.pcl p) .claims hp trivial (fun h => by cases h)
+  have p1 : 0 < (oAt m (.pcl p)).2 := (by simp only [oAt]; omega_only [hj])
+  have p2 : 0 < (oAt m .claims).2 := (by simp only [oAt]; omega_only [hc])
+  have z1 := (hP.ro (.pcl p) hp p1).2.2.1
+  have z2 := (hP.ro .claims trivial p2).2.2.1
+  have a12 := hP.ap (.pcl p) .claims hp trivial (fun h => by cases h) p1 p2
   dsimp only [oAt] at m1 n1 m2 n2 z1 z2 a12
   unfold Apart at z1 z2 a12
   have n1' := n1

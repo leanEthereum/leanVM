@@ -70,9 +70,11 @@ theorem ringRegions {m : MachineData} (hpre : Pre m) (hP : BP m) {d : DataMem} (
   obtain ⟨f0, f1, f2⟩ := geoF hpre
   obtain ⟨m1, n1⟩ := ro_map hP (o := .rings) trivial hk
   obtain ⟨m2, n2⟩ := ro_map hP (o := .ehi b) hb hk
-  have z1 := (hP.ro .rings trivial).2.2.1
-  have z2 := (hP.ro (.ehi b) hb).2.2.1
-  have a12 := hP.ap .rings (.ehi b) trivial hb (fun h => by cases h)
+  have p1 : 0 < (oAt m .rings).2 := (by simp only [oAt]; omega_only [hb])
+  have p2 : 0 < (oAt m (.ehi b)).2 := (by simp only [oAt]; omega_only [hh])
+  have z1 := (hP.ro .rings trivial p1).2.2.1
+  have z2 := (hP.ro (.ehi b) hb p2).2.2.1
+  have a12 := hP.ap .rings (.ehi b) trivial hb (fun h => by cases h) p1 p2
   dsimp only [oAt] at m1 n1 m2 n2 z1 z2 a12
   unfold Apart at z1 z2 a12
   have n1' := n1

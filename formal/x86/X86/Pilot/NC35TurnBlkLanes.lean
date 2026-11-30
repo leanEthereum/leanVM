@@ -93,10 +93,10 @@ theorem copied {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy"
   have hal : (F m).toNat % 2 ^ 5 = 0 := by omega_only [f0, g2, g3]
   have hm : Match E SF st.data := by match_with using [SF] [hrsp] [hal]
   -- The source: inside `words` of the `Sequences`.
-  have hsd := hP.ro .sdat (by show sqT m ≠ 2; rw [htag]; decide)
+  have hin := row_in hgood
+  have hsd := hP.ro .sdat (by show sqT m ≠ 2; rw [htag]; decide) (by simp only [oAt]; omega_only [hin, hlt])
   dsimp only [oAt] at hsd
   obtain ⟨hsm, hsn, hsz, -, -⟩ := hsd
-  have hin := row_in hgood
   have hn := hsn
   unfold NoWrap at hn
   unfold Apart at hsz

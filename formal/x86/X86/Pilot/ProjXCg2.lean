@@ -121,7 +121,7 @@ theorem hAt_sl {o : Ob} (ho : Ob.ok c0 o) (hf : far o = true) {P : BitVec 64} {l
   unfold hAt
   split
   · rename_i hk
-    rcases hs with ⟨-, rfl⟩ | ⟨a, rfl, ha⟩
+    rcases hs with ⟨-, rfl⟩ | ⟨a, rfl, ha, -⟩
     · exact absurd hk (Nat.not_lt_zero _)
     · rw [← add_ofNat_add]
       exact h.wd ho hf (by omega)
@@ -132,7 +132,7 @@ theorem hAt2_sl {o : Ob} (ho : Ob.ok c0 o) (hf : far o = true) {P : BitVec 64} {
   unfold hAt2
   split
   · rename_i hk
-    rcases hs with ⟨-, rfl⟩ | ⟨a, rfl, ha⟩
+    rcases hs with ⟨-, rfl⟩ | ⟨a, rfl, ha, -⟩
     · exact absurd hk (Nat.not_lt_zero _)
     · rw [← add_ofNat_add, ← add_ofNat_add, h.wd ho hf (k := 16 * a + 16 * k) (by omega),
         h.wd ho hf (k := 16 * a + (16 * k + 8)) (by omega)]
@@ -182,10 +182,10 @@ theorem e_blk (t hh : Nat) {x : Nat} (hx : x < 64) : blk c t hh x = blk c0 t hh 
       · simp [hb] at hcnd
     · rfl
   · rw [blk_s ((e_sqT h).trans h1), blk_s h1, e_sP h, e_sN h]
-    exact xAt_congr (hAt_sl h (o := .sdat) (by show sqT c0 ≠ 2; rw [h1]; decide) rfl (sl_s (t := t)))
+    exact xAt_congr (hAt_sl h (o := .sdat) (by show sqT c0 ≠ 2; rw [h1]; decide) rfl (sl_s (t := t) (h.xr.1 h1)))
       (fun j hj => h.wd (o := .xc) trivial rfl (by show 1024 + 8 * j + 8 ≤ 1536; omega)) _
   · rw [blk_f ((e_sqT h).trans h2), blk_f h2, e_qr h, e_fP h h2, e_fN h h2,
-      xAt2_congr (T := XmulXAt.T) (hAt2_sl h (o := .coefs) h2 rfl (sl_f (t := t)))
+      xAt2_congr (T := XmulXAt.T) (hAt2_sl h (o := .coefs) h2 rfl (sl_f (t := t) (h.xr.2 h2)))
         (fun j hj => h.wd (o := .xc) trivial rfl (by show 1024 + 8 * j + 8 ≤ 1536; omega))]
 
 /-! ## `feed` -/

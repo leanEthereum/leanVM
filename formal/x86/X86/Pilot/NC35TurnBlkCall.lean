@@ -157,7 +157,7 @@ theorem ro_keep {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok
     (hj : j + 8 ≤ (oAt m o).2) :
     word d' ((oAt m o).1 + BitVec.ofNat 64 j) = word d ((oAt m o).1 + BitVec.ofNat 64 j) := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
-  obtain ⟨-, hn, hz, -, -⟩ := hP.ro o ho
+  obtain ⟨-, hn, hz, -, -⟩ := hP.ro o ho (by omega_only [hj])
   have hsp := hpre.sp
   unfold NoWrap at hn
   unfold Apart at hz

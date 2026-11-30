@@ -39,7 +39,7 @@ theorem step633W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   have hlt := hA.lt
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
   obtain ⟨hmP, hnP⟩ := ro_map hP (o := .pats) trivial hk
-  have zP := (hP.ro .pats trivial).2.2.1
+  have zP := (hP.ro .pats trivial (by simp only [oAt]; omega_only [hlt])).2.2.1
   dsimp only [oAt] at zP hmP hnP
   unfold Apart at zP
   unfold NoWrap at hnP

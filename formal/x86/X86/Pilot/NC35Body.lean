@@ -171,15 +171,19 @@ def RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
   Mapped m.dmem a n ∧ NoWrap a n ∧ Apart a n (Z m) (stack + 8200) ∧ Apart a n base size ∧
     Apart a n (outE m (sOf m)) (24 * (eOf m - sOf m))
 
-/-- **The body's precondition** (`TaskOk`'s `P`): the objects read-only and pairwise apart; the bounds that keep the
-binary off its `ud2`s (`n_ranges` and `s` nonzero, the rings' count at 63-65, `from_elem`'s at 60 and 611, a task's
-range nonempty at 131 and 614, a claim index inside the claims at 302, 320, 651, a claim's range inside its `gamma`
-at 670, `e_hi` covering the blocks at 473, eight fold tables at 537, a ring's terms starting inside the row at 764,
-the `FoldedXf` limb at 219); the constants' bytes (`G_SPILL` for `Acc8::reduce`, `transpose_bits`' four); `s` is 1 or
-2 and the indices below `2 ^ 62` (`2 m + j` at 157 and 183, `64 h` at 144 without wrapping). -/
+/-- **The body's precondition** (`TaskOk`'s `P`): the nonempty objects read-only and pairwise apart (an empty one, whose
+pointer may dangle, is never read); the bounds that keep the binary off its `ud2`s (`n_ranges` and `s` nonzero, the
+rings' count at 63-65, `from_elem`'s at 60 and 611, a task's range nonempty at 131 and 614, a claim index inside the
+claims at 302, 320, 651, a claim's range inside its `gamma` at 670, `e_hi` covering the blocks at 473, eight fold tables
+at 537, a ring's terms starting inside the row at 764, the `FoldedXf` limb at 219); `x_at`'s rows (`StackXf`'s words,
+`FoldedXf`'s coefficients) of nonzero length when the object is empty, so an empty one's rows are the empty slice at 8
+(`x_at`'s contract wants a row apart from its table and its return address even when empty); the constants' bytes
+(`G_SPILL` for `Acc8::reduce`, `transpose_bits`' four); `s` is 1 or 2 and the indices below `2 ^ 62` (`2 m + j` at 157
+and 183, `64 h` at 144 without wrapping). -/
 structure BP (m : MachineData) : Prop where
-  ro : ∀ o, Ob.ok m o → RO m (oAt m o).1 (oAt m o).2
-  ap : ∀ o o', Ob.ok m o → Ob.ok m o' → o ≠ o' → Apart (oAt m o).1 (oAt m o).2 (oAt m o').1 (oAt m o').2
+  roP : ∀ o, Ob.ok m o → 0 < (oAt m o).2 → RO m (oAt m o).1 (oAt m o).2
+  apP : ∀ o o', Ob.ok m o → Ob.ok m o' → 0 < (oAt m o).2 → 0 < (oAt m o').2 → o ≠ o' →
+    Apart (oAt m o).1 (oAt m o).2 (oAt m o').1 (oAt m o').2
   nr0 : nrW m ≠ 0
   s12 : sW m = 1 ∨ sW m = 2
   e62 : eOf m < 2 ^ 62
@@ -195,6 +199,7 @@ structure BP (m : MachineData) : Prop where
   eh : ∀ b < rgN m, (nbW m).toNat ≤ ehN m b
   fst : ∀ b < rgN m, fst m b ≤ clN m + 128 * rgN m
   tag : sqT m = 0 ∨ sqT m = 1 ∨ sqT m = 2
+  xr : (sqT m = 1 → sqA m 24 = 0 → sqA m 8 ≠ 0) ∧ (sqT m = 2 → ew m (fdP m) 16 = 0 → ew m (fdP m) 32 ≠ 0)
   xcLo : 16 ≤ XmulXAt.T.toNat
   ftAl : FieldMul.tableAddr.toNat % 16 = 0
   gs0 : word m.dmem AccReduce.T = BitVec.ofNat 64 VecLanes.G0
@@ -203,6 +208,18 @@ structure BP (m : MachineData) : Prop where
   k5 : bytesOf m.dmem (Labels.label k5L).toBitVec 16 = k5B
   k6 : bytesOf m.dmem (Labels.label k6L).toBitVec 8 = k6B
   k7 : bytesOf m.dmem (Labels.label k7L).toBitVec 8 = k7B
+
+/-- `BP.roP`, the size's positivity decided for a fixed-size object. -/
+theorem BP.ro {m : MachineData} (h : BP m) (o : Ob) (ho : Ob.ok m o)
+    (hp : 0 < (oAt m o).2 := by simp [oAt]) :
+    RO m (oAt m o).1 (oAt m o).2 :=
+  h.roP o ho hp
+
+/-- `BP.apP`, the sizes' positivity decided for fixed-size objects. -/
+theorem BP.ap {m : MachineData} (h : BP m) (o o' : Ob) (ho : Ob.ok m o) (ho' : Ob.ok m o') (hne : o ≠ o')
+    (hp : 0 < (oAt m o).2 := by simp [oAt]) (hp' : 0 < (oAt m o').2 := by simp [oAt]) :
+    Apart (oAt m o).1 (oAt m o).2 (oAt m o').1 (oAt m o').2 :=
+  h.apP o o' ho ho' hp hp' hne
 
 end
 

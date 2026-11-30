@@ -156,24 +156,24 @@ theorem bp (hq : X.req m) : BP m1 := by
   have hk2 : ∀ t, kOf m1 t * Proj.per m ≤ (Proj.cdiv (Proj.nB m) (Proj.per m) - 1) * Proj.per m := fun t =>
     Nat.mul_le_mul_right _ (by have := hk t; omega)
   have hk3 : ∀ t, (kOf m1 t + 1) * Proj.per m = kOf m1 t * Proj.per m + Proj.per m := fun t => Nat.succ_mul _ _
-  refine ⟨fun o ho => ?_, fun o o' ho ho' hne => ?_, ?_, ?_, ?_, ?_, fun t _ _ => ?_, fun t _ _ => ?_,
-    fun t _ _ => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hR.xcLo, hR.ftAl, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨fun o ho hp => ?_, fun o o' ho ho' hp hp' hne => ?_, ?_, ?_, ?_, ?_, fun t _ _ => ?_, fun t _ _ => ?_,
+    fun t _ _ => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hR.xcLo, hR.ftAl, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · have ho' := (e_ok hc o).mp ho
-    rw [e_oAt hc ho']
+    rw [e_oAt hc ho'] at hp ⊢
     cases hf : far o
     · obtain ⟨nw, rg, hin⟩ := clo_rg h hf
-      have hl : (oAt (mC m) o).2 = (cloAt o).2 := by rw [oAt_clo m hf]
-      exact ro_of h hD hi hs he (by rw [hl]; exact (clo_in hf).2.2) nw rg fun q hq => Or.inl (hin q hq)
-    · exact ro_of h hD hi hs he (hR.ne o ho' hf) (hR.nw o ho' hf) (hR.rg o ho' hf) fun q hq =>
-        Or.inr ⟨o, ho', hf, hq⟩
+      exact ro_of h hD hi hs he hp nw rg fun q hq => Or.inl (hin q hq)
+    · exact ro_of h hD hi hs he hp (hR.nw o ho' hf hp) (hR.rg o ho' hf hp) fun q hq => Or.inr ⟨o, ho', hf, hq⟩
   · have h1 := (e_ok hc o).mp ho
     have h2 := (e_ok hc o').mp ho'
+    rw [e_oAt hc h1] at hp
+    rw [e_oAt hc h2] at hp'
     rw [e_oAt hc h1, e_oAt hc h2]
     cases hf : far o <;> cases hf' : far o'
     · exact ap_clo h hf hf' hne
-    · exact ap_cf h hf h2 hf' (hR.ne o' h2 hf')
-    · exact (ap_cf h hf' h1 hf (hR.ne o h1 hf)).symm
-    · exact hR.ap o o' h1 h2 hf hf' hne
+    · exact ap_cf h hf h2 hf' hp'
+    · exact (ap_cf h hf' h1 hf hp).symm
+    · exact hR.ap o o' h1 h2 hf hf' hp hp' hne
   · rw [c_nrW hr hw]
     intro e0
     have := congrArg BitVec.toNat e0
@@ -225,6 +225,13 @@ theorem bp (hq : X.req m) : BP m1 := by
     exact hR.fst b hb
   · rw [e_sqT hc]
     exact hR.tag
+  · refine ⟨fun h1 => ?_, fun h2 => ?_⟩
+    · rw [e_sqT hc] at h1
+      rw [e_sqA hc (o := 24) (by omega), e_sqA hc (o := 8) (by omega)]
+      exact hR.xr.1 h1
+    · rw [e_sqT hc] at h2
+      rw [e_fd hc h2 (o := 16) (by omega), e_fd hc h2 (o := 32) (by omega)]
+      exact hR.xr.2 h2
   · have := hc.wd (o := .gs) trivial rfl (k := 0) (by show 0 + 8 ≤ 16; omega)
     rw [BitVec.add_zero] at this
     exact this.trans hR.gs0

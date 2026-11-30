@@ -72,12 +72,14 @@ theorem env4 {m : MachineData} (hpre : Pre m) (hP : BP m) {t : Nat} {d0 : DataMe
   obtain ⟨hmC, hnC⟩ := ro_map hP (o := .pcl p) hlt hk
   obtain ⟨hmT, hnT⟩ := ro_map hP (o := .terms) trivial hk
   obtain ⟨hmL, hnL⟩ := ro_map hP (o := .claims) trivial hk
-  have zC := (hP.ro (.pcl p) hlt).2.2.1
+  have pC : 0 < (oAt m (.pcl p)).2 := (by simp only [oAt]; omega_only [hi])
+  have pL : 0 < (oAt m .claims).2 := (by simp only [oAt]; omega_only [hcl])
+  have zC := (hP.ro (.pcl p) hlt pC).2.2.1
   have zT := (hP.ro .terms trivial).2.2.1
-  have zL := (hP.ro .claims trivial).2.2.1
-  have aCT := hP.ap (.pcl p) .terms hlt trivial (by intro h; cases h)
-  have aCL := hP.ap (.pcl p) .claims hlt trivial (by intro h; cases h)
-  have aTL := hP.ap .terms .claims trivial trivial (by decide)
+  have zL := (hP.ro .claims trivial pL).2.2.1
+  have aCT := hP.ap (.pcl p) .terms hlt trivial (by intro h; cases h) pC
+  have aCL := hP.ap (.pcl p) .claims hlt trivial (by intro h; cases h) pC pL
+  have aTL := hP.ap .terms .claims trivial trivial (by decide) (hp' := pL)
   dsimp only [oAt] at hmC hnC hmT hnT hmL hnL zC zT zL aCT aCL aTL
   unfold Apart at zC zT zL aCT aCL aTL
   unfold NoWrap at hnC hnL
@@ -227,8 +229,9 @@ theorem pre664 {m : MachineData} (hpre : Pre m) (hP : BP m) {t : Nat} {d0 : Data
   have hqn := hqb.nw
   unfold NoWrap at hqn
   obtain ⟨hmG, hnG⟩ := ro_map hP (o := .gamma (pcl m p i)) hcl hk
-  have zG := (hP.ro (.gamma (pcl m p i)) hcl).2.2.1
-  have mG0 := (hP.ro (.gamma (pcl m p i)) hcl).1.of_kept hk0
+  have pG : 0 < (oAt m (.gamma (pcl m p i))).2 := (by simp only [oAt]; omega_only [rr, hd, hgam])
+  have zG := (hP.ro (.gamma (pcl m p i)) hcl pG).2.2.1
+  have mG0 := (hP.ro (.gamma (pcl m p i)) hcl pG).1.of_kept hk0
   dsimp only [oAt] at hmG hnG zG mG0
   have hnG' := hnG
   unfold NoWrap at hnG'

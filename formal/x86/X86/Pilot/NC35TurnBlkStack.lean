@@ -85,6 +85,7 @@ theorem turn165 {k : Nat} (hp : Placed code k) (hxa : Spec (Labels.label xaL) Xm
   have ld : ∀ o, o + 8 ≤ 5888 → E.load 0 (o + 32) 8 = fwd m st.data.dmem o := fun o ho => by
     unfold fwd; rw [load_eq (r := 0) rfl hmF (by omega_only [ho]), f_g]
   have hsd : Ob.ok m .sdat := by show sqT m ≠ 2; rw [hC.tag]; decide
+  have hrw := sl_s (t := t) (hP.xr.1 hC.tag)
   ok_split w165_ok with abx a14 adx adi asi asp akp aww arg
   walk_open hp w165 hwf hC.pc hm [] [] as st1 hm1 hc1 hpc1
   have hk1 := hm1.kept hwf
@@ -98,7 +99,7 @@ theorem turn165 {k : Nat} (hp : Placed code k) (hxa : Spec (Labels.label xaL) Xm
     rw [reg_of hm1 adx]
     show BinOp.apply .add .W64 (E.load 0 128 8) (st.data.regs.get64 .rdx) = _
     rw [ld 96 (by decide), hC.w96, hC.rdx, addN]
-  refine CallFrame.step hcf1 hpc1 hxa (xa_pre hpre hP hsd (by decide) sl_s (hk.trans hk1) hsp1 r_di
+  refine CallFrame.step hcf1 hpc1 hxa (xa_pre hpre hP hsd (by decide) hrw (hk.trans hk1) hsp1 r_di
       (by rw [r_si])) (X := fun _ => False)
     (fun d' hq => ⟨SameOutside.of_eq hq.2.1 _, hq.2.2⟩) (fun _ _ _ _ h => h)
     fun st2 hpc2 hsp2 hq2 hcf2 hcs2 => ?_
@@ -108,7 +109,7 @@ theorem turn165 {k : Nat} (hp : Placed code k) (hxa : Spec (Labels.label xaL) Xm
     rw [hq2.1]
     show XmulXAt.xAt st1.data.dmem (st1.data.regs.get64 .rdi) (st1.data.regs.get64 .rsi).toNat XmulXAt.T
       (st1.data.regs.get64 .rdx) = _
-    rw [r_di, r_si, r_dx, xa_val hpre hP hsd sl_s hB hf1 hsx1, blk_s hC.tag]
+    rw [r_di, r_si, r_dx, xa_val hpre hP hsd hrw hB hf1 hsx1, blk_s hC.tag]
   have hcs : ∀ q ∈ [Reg64.rbp, .r12, .r13, .r15], st2.data.regs.get64 q = st.data.regs.get64 q := fun q hq => by
     have hc : calleeSaved q = true := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq

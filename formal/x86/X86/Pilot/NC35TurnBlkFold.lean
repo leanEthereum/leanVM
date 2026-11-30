@@ -70,6 +70,7 @@ theorem turn212a {k : Nat} (hp : Placed code k) (hxa : Spec (Labels.label xa2L) 
   have ld : ∀ o, o + 8 ≤ 5888 → E.load 0 (o + 32) 8 = fwd m st.data.dmem o := fun o ho => by
     unfold fwd; rw [load_eq (r := 0) rfl hmF (by omega_only [ho]), f_g]
   have hco : Ob.ok m .coefs := hC.tag
+  have hrw := sl_f (t := t) (hP.xr.2 hC.tag)
   ok_split w212_ok with adx adi asi asp acs aww arg
   walk_open hp w212 hwf hC.pc hm [] [] as st1 hm1 hc1 hpc1
   have hk1 := hm1.kept hwf
@@ -93,13 +94,13 @@ theorem turn212a {k : Nat} (hp : Placed code k) (hxa : Spec (Labels.label xa2L) 
   have hsxB : SX m [] (InRange (XmulXAtF128.B st1.data) 120) := fun q hq => by
     rw [inRange_iff (by omega_only [hBt, f1, f2, hSl]), hBt] at hq
     exact ⟨⟨by omega_only [hq, f1], by omega_only [hq, f2]⟩, .inr (.inl (by omega_only [hq, f0, g3]))⟩
-  refine CallFrame.step hcf1 hpc1 hxa (xa2_pre hpre hP hco (by decide) sl_f (hk.trans hk1) hsp1 r_di
+  refine CallFrame.step hcf1 hpc1 hxa (xa2_pre hpre hP hco (by decide) hrw (hk.trans hk1) hsp1 r_di
       (by rw [r_si])) (fun d' hq => ⟨hq.2.2.1, hq.2.2.2⟩)
     (sv_safe hpre (hk.trans hk1) fun q h => .inl (hsxB q h).1.2) fun st2 hpc2 hsp2 hq2 hcf2 hcs2 => ?_
   have hk2 : Kept st1.data.dmem st2.data.dmem := hq2.2.2.2.2.1
   have hv : XmulXAtF128.xAt2 st1.data.dmem (fP m t) (fN m t).toNat XmulXAt.T (BitVec.ofNat 64 (64 * h + x)) =
       XmulXAtF128.xAt2 m.dmem (fP m t) (fN m t).toNat XmulXAt.T (BitVec.ofNat 64 (64 * h + x)) :=
-    xa2_val hpre hP hco sl_f hB hf1 hsx1 _
+    xa2_val hpre hP hco hrw hB hf1 hsx1 _
   have hax2 : st2.data.regs.get64 .rax =
       (XmulXAtF128.xAt2 m.dmem (fP m t) (fN m t).toNat XmulXAt.T (BitVec.ofNat 64 (64 * h + x))).1 := by
     rw [hq2.1, ← hv]

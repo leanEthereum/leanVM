@@ -64,7 +64,7 @@ variable [XHost] [AllocModel]
 /-- The patterns' addresses as numbers. -/
 theorem pat_nat {m : MachineData} (hP : BP m) {p : Nat} (hp : p < paN m) :
     (pat m p).toNat = (paP m).toNat + 1048 * p := by
-  have hn := (hP.ro .pats trivial).2.1
+  have hn := (hP.ro .pats trivial (by simp only [oAt]; omega_only [hp])).2.1
   dsimp only [oAt] at hn
   unfold NoWrap at hn
   unfold pat
@@ -73,7 +73,7 @@ theorem pat_nat {m : MachineData} (hP : BP m) {p : Nat} (hp : p < paN m) :
 /-- The patterns' end test: pattern `p + 1`'s address is the end's exactly when it is the last. -/
 theorem pat_eq {m : MachineData} (hP : BP m) {p : Nat} (hp : p < paN m) :
     (pat m (p + 1)).toNat = (pat m (paN m)).toNat ↔ p + 1 = paN m := by
-  have hn := (hP.ro .pats trivial).2.1
+  have hn := (hP.ro .pats trivial (by simp only [oAt]; omega_only [hp])).2.1
   dsimp only [oAt] at hn
   unfold NoWrap at hn
   refine ⟨fun he => ?_, fun he => by rw [he]⟩
@@ -130,9 +130,9 @@ theorem step284 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
   obtain ⟨hmP, hnP⟩ := ro_map hP (o := .pats) trivial hk
   obtain ⟨hm5, hn5⟩ := ro_map hP (o := .terms) trivial hk
-  have zP := (hP.ro .pats trivial).2.2.1
+  have zP := (hP.ro .pats trivial (by simp only [oAt]; omega_only [hlt])).2.2.1
   have z5 := (hP.ro .terms trivial).2.2.1
-  have aP5 := hP.ap .pats .terms trivial trivial (by decide)
+  have aP5 := hP.ap .pats .terms trivial trivial (by decide) (by simp only [oAt]; omega_only [hlt])
   dsimp only [oAt] at zP z5 aP5 hmP hnP hm5 hn5
   unfold Apart at zP z5 aP5
   have ep := pat_nat hP hlt

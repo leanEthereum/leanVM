@@ -47,9 +47,9 @@ theorem step284W {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
   obtain ⟨hmP, hnP⟩ := ro_map hP (o := .pats) trivial hk
   obtain ⟨hm5, hn5⟩ := ro_map hP (o := .terms) trivial hk
-  have zP := (hP.ro .pats trivial).2.2.1
+  have zP := (hP.ro .pats trivial (by simp only [oAt]; omega_only [hlt])).2.2.1
   have z5 := (hP.ro .terms trivial).2.2.1
-  have aP5 := hP.ap .pats .terms trivial trivial (by decide)
+  have aP5 := hP.ap .pats .terms trivial trivial (by decide) (by simp only [oAt]; omega_only [hlt])
   dsimp only [oAt] at zP z5 aP5 hmP hnP hm5 hn5
   unfold Apart at zP z5 aP5
   have ep := pat_nat hP hlt

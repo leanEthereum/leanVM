@@ -39,8 +39,10 @@ theorem pk_none {m : MachineData} (hpre : Pre m) {t h : Nat} {d0 : DataMem} {A :
 /-- `8` times the pattern's claims count does not wrap. -/
 theorem pc8 {m : MachineData} (hpre : Pre m) (hP : BP m) {p : Nat} (hp : p < paN m) : 8 * pcN m p < 2 ^ 64 := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
-  have hn := (hP.ro (.pcl p) hp).2.1
-  have hz := (hP.ro (.pcl p) hp).2.2.1
+  rcases Nat.eq_zero_or_pos (pcN m p) with h0 | h0
+  · rw [h0]; decide
+  have hn := (hP.ro (.pcl p) hp (by simp only [oAt]; omega_only [h0])).2.1
+  have hz := (hP.ro (.pcl p) hp (by simp only [oAt]; omega_only [h0])).2.2.1
   dsimp only [oAt] at hn hz
   unfold NoWrap at hn
   unfold Apart at hz
