@@ -15,8 +15,9 @@ the function's unproved steps). `fvEnd` turns it into `X86.End.EndStatement` for
 guest's bytes, and `fvEndStatement` into `FvEndStatement`:
 
 * the precondition (`fvPre_of`): `End.Pre` and the assumptions give `FvPDefs.Pre` at the frame
-  `kEnd = stackBytes - allocStackBytes`, but for what `End.Args` does not state (`PreGap`: the stack window above
-  address 16, the registry off address 8, the image apart from the writable ranges together), the node's stack `Kn`
+  `kEnd = stackBytes - allocStackBytes` (the stack window above address 16 and the registry off address 8 from the
+  null page, `EndAssume.wLo_of_args`, `EndAssume.e8_of`), but for what `End.Args` does not state (`PreGap`: the
+  image apart from the writable ranges together), the node's stack `Kn`
   within the frame, the model's `count` the image's `g_pow` (`CountOk`), and the model's answer not `Error::Prove`
   (from `End.Pre` by `EndModel.fvModel_ne_prove`);
 * the postcondition (`endPost_of`): the model's answer is `fvProve`'s (`EndModel.fvModel_eq`), its codes kept
@@ -62,8 +63,6 @@ variable {hX : XHost} {hAl : AllocModel}
 
 /-- **What `FvPDefs.Pre` asks that `End.Pre` does not state.** -/
 structure PreGap {hX : XHost} {hAl : AllocModel} (K : Nat) (m : MachineData) : Prop where
-  wLo : 16 ≤ (MallocKit.W K m).toNat
-  e8 : Apart 8#64 0 base size
   imgSep : ADCallees.ImgApart (FvPDefs.wrL K m)
 
 /-- **The x86 side's open parts** at a host: the node's unproved callees (`NodeHyps`) and steps (`NodeSteps`),
@@ -145,8 +144,8 @@ theorem fvPre_of {M : Ms} {Kn : Nat} {m : MachineData} (ha : Assumptions)
     imgSep := hg.imgSep
     fok := fnsOk_of hC hA.image
     ok := hok
-    wLo := hg.wLo
-    e8 := hg.e8 }
+    wLo := EndAssume.wLo_of_args ha hA hK
+    e8 := EndAssume.e8_of ha }
 
 /-- **`End.Post` from `FvPDefs.Post`**, the model's answer being `fvProve`'s. -/
 theorem endPost_of {M : Ms} {m m' : MachineData} (hp : End.Pre (fvTarget Decode.guestBytes) stackBytes m)
