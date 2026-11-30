@@ -140,7 +140,7 @@ Family totals are `class count/instructions`.
 | 151 | `verifier::bus::bus_grinding_bits` | 10 | A | Table/Bus `busGrindingBits` | none |
 | 152 | `verifier::bus::verify_gkr_grand_products` | 462 | D | - | - |
 | 155 | `verifier::bus::verify_bus_balance::{closure#0} @verifier` | 52 | A | Table/BusP8P6 `columnClaimW` (windowed; `ColumnClaimAt` of the claim) | env |
-| 158 | `verifier::bus::verify_bus_balance::{closure#2} @verifier` | 145 | D | - | - |
+| 158 | `verifier::bus::verify_bus_balance::{closure#2} @verifier` | 145 | A | Table/BusP8P6c `frameworkW` (windowed; `FrameworkT.PostT` and `frameworkRust ws mem mi bi bs pc mc bc = some fp` with `EListAt` of `fp` at the result's pointer, `pc`, `memory_count`, `bytecode_count` the arguments in `a2` to `a7`; from the functional total `frameworkF`, `Proof/Bus/FrameworkW`) | env; data: `clmul_low` (ClmulTable) |
 
 ### Verifier.Bytecode (A 1/287, C 3/349, D 3/421)
 
