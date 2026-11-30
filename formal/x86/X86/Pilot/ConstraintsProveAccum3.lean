@@ -250,6 +250,10 @@ theorem fromA463 {k : Nat} (hp : Placed code k) (hc : Calls Kc D) (hpre : Pre K 
     rw [kp7' .r8 (by simp), show reg d5 .r8 = _ from hm5'.regs .r8 _ r85, ld5 288 (by decide),
       k4 288 (by decide) (by decide)]
     exact wM _ _ (by simp [wsM])
+  have r117 : reg d7 .r11 = FieldPowers.hi s.claim := by
+    rw [kp7' .r11 (by simp), show reg d5 .r11 = _ from hm5'.regs .r11 _ r115, ld5 128 (by decide),
+      k4 128 (by decide) (by decide)]
+    exact wA _ _ (by simp [wsA, eW])
   have hkj : (fun i => if i ≤ t then mOf m j else nOf m - j) = fun i => if i < t + 1 then mOf m j else nOf m - j :=
     funext fun i => by by_cases hi : i ≤ t <;> simp [hi] <;> omega
   have hws1 : WordsAt d7.dmem (G m) (wsN m tp ++ wsR m (mOf m j)) :=
@@ -269,7 +273,7 @@ theorem fromA463 {k : Nat} (hp : Placed code k) (hc : Calls Kc D) (hpre : Pre K 
       WordsAt d7.dmem (G m) (l1 ++ l2) := fun h1 h2 p hp => (List.mem_append.mp hp).elim (h1 p) (h2 p)
   refine .done _ ⟨hpc7, body_lo hpre hB hf07 hL hk07 (hm7'.df.trans (hm5'.df.trans (hsv4.2.2.trans
     (hm3'.df.trans (hsv2.2.2.trans hm1.df))))) hsp7 ((cs7' .rbp rfl).trans hB5.rbp), h.lt, by have := h.tl; omega,
-    r137, rbx7, r157, r87, app (app (app (app hws1 (hpair 16 736 _ p16 p736)) (hpair 296 304 _ p296 p304))
+    r137, rbx7, r157, r87, r117, app (app (app (app hws1 (hpair 16 736 _ p16 p736)) (hpair 296 304 _ p296 p304))
       (hpair 40 32 _ u40 u32)) hws2, ?_, ?_⟩
   · rw [← hkj]
     exact inRounds_walk hpre h.rd (fun _ hr => pow_dvd8 hr) (by decide) hf07 hk07 hB.psSt

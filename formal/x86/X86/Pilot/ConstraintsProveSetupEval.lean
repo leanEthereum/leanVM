@@ -108,7 +108,8 @@ theorem toC766 (hpre : Pre K Kc D m) {k : Nat} {tp : BitVec 64} {st : MachineSta
     unfold blkR blkAt; simp only [hc0, ↓reduceIte]
   refine ⟨hpc1, hbd, Nat.pos_of_ne_zero hA, (hm1.regs .r15 _ r15).trans rfl, (kp' .r13 (by simp)).trans h.r13, ?_,
     ?_, ⟨?_, tabs_new htabs fun i hi => by have := tau_le m hi; omega, ?_, hvec 472 _ (.inl rfl) h.eqV,
-      hvec 584 _ (.inr rfl) h.chiV⟩, ⟨⟨by show lenAt d1.dmem (fa m 200) ≤ capAt d1.dmem (fa m 200); omega,
+      hvec 584 _ (.inr rfl) h.chiV, by simp [rs0, nOf]⟩,
+      ⟨⟨by show lenAt d1.dmem (fa m 200) ≤ capAt d1.dmem (fa m 200); omega,
       by show capAt d1.dmem (fa m 200) * 16 < 2 ^ 63; rw [hc0]; decide, fun h => absurd hc0 h⟩, ?_⟩, ?_, ?_⟩
   · rw [show reg d1 .rbx = _ from hm1.regs .rbx _ bx, load86 hpre hB (o := 592) (by decide)]
     unfold ptrAt

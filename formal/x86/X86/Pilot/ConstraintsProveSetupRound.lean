@@ -132,7 +132,7 @@ theorem toC102 (hpre : Pre K Kc D m) {k : Nat} {tp : BitVec 64} {st : MachineSta
     (hm1.regs .rax _ ax).trans (show BitVec.ofNat 64 0 = FieldPowers.lo 0 by decide),
     (hm1.regs .r11 _ r11).trans (show BitVec.ofNat 64 0 = FieldPowers.hi 0 by decide),
     (kp' .r13 (by simp)).trans h.r13, hrbx, ?_, ⟨?_, tabs_new htabs fun i hi => tau_le m hi, ?_,
-      hvec 472 _ (.inl rfl) h.eqV, hvec 584 _ (.inr rfl) h.chiV⟩, ?_⟩
+      hvec 472 _ (.inl rfl) h.eqV, hvec 584 _ (.inr rfl) h.chiV, by simp [rs0, nOf]⟩, ?_⟩
   · intro p hp
     simp only [wsN, eW, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with (rfl | rfl) | rfl | rfl

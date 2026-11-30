@@ -4,6 +4,7 @@ public import X86.Pilot.ConstraintsProveCallees
 public import X86.Pilot.StackOpenDefs
 public import X86.Pilot.AccReduce
 public import X86.Pilot.EqTabModel
+public import X86.Pilot.ConstraintsProveLen
 
 /-!
 # `constraints::prove` (`Constraints_prove`): the arguments in memory, the contract
@@ -111,11 +112,11 @@ def OutAt (m : MachineData) (d : DataMem) (o : BitVec 64) (chi evals : List V) :
 def Stack (K : Nat) (m : MachineData) : BitVec 64 × Nat := (W K m, stack + K + 8)
 
 /-- The read-only ranges: the airs, `zeta`, each air's, and the tables the callees read (`G_SPILL`s, the round
-constants, `inv`'s, `eq_table`'s reduction tables). -/
+constants, `inv`'s two, `eq_table`'s reduction tables). -/
 def roL (m : MachineData) : List (BitVec 64 × Nat) :=
   [(airP m, 88 * nA m), (zP m, 16 * zN m), (FieldMul.tableAddr, 16), (PolyEval.tableAddr, 16), (AccReduce.T, 16),
-    ((Labels.label F128Inv.tL).toBitVec, 16), (KeccakF.tbl KeccakF.rcL, 192), (EqTab.T1, 16), (EqTab.T2, 16),
-    (EqTab.T3, 16)] ++
+    ((Labels.label F128Inv.tL).toBitVec, 16), (F64Inv.T, 128), (KeccakF.tbl KeccakF.rcL, 192), (EqTab.T1, 16),
+    (EqTab.T2, 16), (EqTab.T3, 16)] ++
     (List.range (nA m)).flatMap fun i => airR m.dmem (airA m i)
 
 /-- The ranges the call may write in place: the slot, the stack, the prover state, the registry. -/
@@ -141,7 +142,9 @@ coordinates of `zeta` at least; nothing held and at most four scalars pending; t
 transcript's bytes and the prover state's 280 bytes data memory, apart from the stack and the registry, its vectors
 well formed, their blocks apart from the other ranges; the read-only ranges data memory, apart from the writable
 ones; those pairwise apart; `eq_table`'s reduction tables and task label; `zeta` apart from the stack and the
-registry; `field::mul`'s table aligned. -/
+registry; `field::mul`'s, `poly_eval`'s and `F128::inv`'s tables aligned; the stream's block apart from the hints'
+bytes and block, the hints' bytes off the state's first 256; the round constants and the state apart from the
+registry; the stream short enough for every send. -/
 structure Pre (K Kc D : Nat) (m : MachineData) : Prop where
   stk : Stk K m
   al : (rspOf m).toNat % 16 = 8
@@ -174,6 +177,20 @@ structure Pre (K Kc D : Nat) (m : MachineData) : Prop where
   z32 : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32
   /-- `field::mul`'s table 16-byte aligned. -/
   tAl : FieldMul.tableAddr.toNat % 16 = 0
+  /-- `poly_eval`'s and `F128::inv`'s tables 16-byte aligned. -/
+  peAl : PolyEval.tableAddr.toNat % 16 = 0
+  ivAl : F128Inv.G.toNat % 16 = 0
+  /-- The stream's block misses the hints' bytes and block. -/
+  sm : ∀ q, InRange (ptrAt m.dmem (at' (psP m) 232)) (16 * capAt m.dmem (at' (psP m) 232)) q →
+    ¬StackOpenHead.MkBytes m.dmem (psP m) q ∧
+      ¬InRange (ptrAt m.dmem (at' (psP m) 256)) (24 * capAt m.dmem (at' (psP m) 256)) q
+  /-- The hints' bytes miss the state's first 256. -/
+  mkO : ∀ q, StackOpenHead.MkBytes m.dmem (psP m) q → ¬InRange (psP m) 256 q
+  /-- The round constants and the prover state apart from the registry, even when it is empty. -/
+  rcG : Apart (KeccakF.tbl KeccakF.rcL) 192 base size
+  pG : Apart (psP m) 280 base size
+  /-- The stream stays below `2 ^ 58` elements through the call's sends. -/
+  sfit : lenAt m.dmem (at' (psP m) 232) + ConstraintsProveLen.sendsB (airsOf m) + 2 < 2 ^ 58
 
 /-- **The postcondition**: the transcript after the call is a run of the model from the one before, its result the
 claims at the slot; the prover state's vectors well formed; every byte outside `Wr` as it was; the callee-saved

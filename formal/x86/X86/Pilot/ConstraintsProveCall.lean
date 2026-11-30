@@ -104,7 +104,9 @@ theorem body_call (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {
     fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq), fun q hq => by
       have hq' := (psBytes_congr hps q).mp hq
       exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩,
-    fun q hq => hB.psO q ((psBytes_congr hps q).mp hq)⟩
+    fun q hq => hB.psO q ((psBytes_congr hps q).mp hq), (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).1,
+    (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.1, (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.2.1,
+    (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.2.2.1, (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.2.2.2⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp

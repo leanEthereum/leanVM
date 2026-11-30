@@ -133,6 +133,48 @@ theorem ps_lo {st : MachineState} (hB : Body K m st) {d' : DataMem} {X : BitVec 
     (hf : SameOutside st.data.dmem d' X) (hX : ∀ q, X q → Lo K m q) : psAt m d' = psAt m st.data.dmem :=
   X86.Pilot.StackOpenPs.psOf_congr fun q hq => hf q fun hx => hB.psSt q hq (hX q hx)
 
+omit [XHost] [AllocModel] in
+/-- **The transcript's vectors' blocks, the memories agreeing on the transcript's bytes.** -/
+theorem psCap_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, PsBytes d p q → d'.get? q = d.get? q)
+    (q : BitVec 64) : PsCap d' p q ↔ PsCap d p q := by
+  have h280 : ∀ q, InRange p 280 q → d'.get? q = d.get? q := fun q hq => h q (.inl hq)
+  obtain ⟨sp, -⟩ := StackOpenPs.hdr_in (o := 232) (by decide) h280
+  obtain ⟨mp, -⟩ := StackOpenPs.hdr_in (o := 256) (by decide) h280
+  have sc : capAt d' (at' p 232) = capAt d (at' p 232) := by
+    unfold capAt; rw [StackOpenPs.word_in (o := 232) (by decide) h280]
+  have mc : capAt d' (at' p 256) = capAt d (at' p 256) := by
+    unfold capAt; rw [StackOpenPs.word_in (o := 256) (by decide) h280]
+  unfold PsCap
+  rw [sp, mp, sc, mc]
+
+omit [XHost] [AllocModel] in
+/-- **Nothing held, the pending count, the blocks, the stream's block off the hints, the hints off the state's first
+256 bytes**, the memories agreeing on the transcript's bytes. -/
+theorem ps_facts {d d' : DataMem} (hps : ∀ q, PsBytes d (psP m) q → d'.get? q = d.get? q)
+    (hg : word d (psP m) = 0) (hn : (StackOpenDefs.psOf d (psP m)).t.n ≤ 4)
+    (hc : ∀ q, PsCap d (psP m) q → OldFree m q)
+    (hs : ∀ q, SBk d (psP m) q → ¬StackOpenHead.MkBytes d (psP m) q ∧ ¬MBk d (psP m) q)
+    (hk : ∀ q, StackOpenHead.MkBytes d (psP m) q → ¬InRange (psP m) 256 q) :
+    word d' (psP m) = 0 ∧ (StackOpenDefs.psOf d' (psP m)).t.n ≤ 4 ∧ (∀ q, PsCap d' (psP m) q → OldFree m q) ∧
+      (∀ q, SBk d' (psP m) q → ¬StackOpenHead.MkBytes d' (psP m) q ∧ ¬MBk d' (psP m) q) ∧
+      ∀ q, StackOpenHead.MkBytes d' (psP m) q → ¬InRange (psP m) 256 q := by
+  have h280 : ∀ q, InRange (psP m) 280 q → d'.get? q = d.get? q := fun q hq => hps q (.inl hq)
+  obtain ⟨sp, -⟩ := StackOpenPs.hdr_in (o := 232) (by decide) h280
+  obtain ⟨mp, -⟩ := StackOpenPs.hdr_in (o := 256) (by decide) h280
+  have sc : capAt d' (at' (psP m) 232) = capAt d (at' (psP m) 232) := by
+    unfold capAt; rw [StackOpenPs.word_in (o := 232) (by decide) h280]
+  have mc : capAt d' (at' (psP m) 256) = capAt d (at' (psP m) 256) := by
+    unfold capAt; rw [StackOpenPs.word_in (o := 256) (by decide) h280]
+  refine ⟨(word_congr fun i hi => hps _ (.inl (StackOpenPs.inR (by omega)))).trans hg, ?_,
+    fun q hq => hc q ((psCap_congr hps q).mp hq), fun q hq => ?_,
+    fun q h => hk q ((ConstraintsProvePs.mkBytes_congr hps q).mp h)⟩
+  · rw [StackOpenPs.psOf_congr hps]; exact hn
+  · have := hs q (by show InRange (ptrAt d _) (16 * capAt d _) q; rw [← sp, ← sc]; exact hq)
+    refine ⟨fun h => this.1 ((ConstraintsProvePs.mkBytes_congr hps q).mp h), fun h => this.2 ?_⟩
+    show InRange (ptrAt d _) (24 * capAt d _) q
+    rw [← mp, ← mc]
+    exact h
+
 /-- **What every cut keeps, through writes below the saves.** -/
 theorem body_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d' : MachineData} {pc : Int64}
     {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem d'.dmem X) (hX : ∀ q, X q → Lo K m q)
@@ -157,7 +199,9 @@ theorem body_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d'
     fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq), fun q hq => by
       have hq' := (psBytes_congr hps q).mp hq
       exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩,
-    fun q hq => hB.psO q ((psBytes_congr hps q).mp hq)⟩
+    fun q hq => hB.psO q ((psBytes_congr hps q).mp hq), (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).1,
+    (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.1, (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.2.1,
+    (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.2.2.1, (ps_facts hps hB.gw hB.n4 hB.pcO hB.sm hB.mkO).2.2.2.2⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -172,20 +216,6 @@ theorem body_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d'
   · intro q hq hn
     rw [hlv q]
     exact hB.lv q hq hn
-
-omit [XHost] [AllocModel] in
-/-- **The transcript's vectors' blocks, the memories agreeing on the transcript's bytes.** -/
-theorem psCap_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, PsBytes d p q → d'.get? q = d.get? q)
-    (q : BitVec 64) : PsCap d' p q ↔ PsCap d p q := by
-  have h280 : ∀ q, InRange p 280 q → d'.get? q = d.get? q := fun q hq => h q (.inl hq)
-  obtain ⟨sp, -⟩ := StackOpenPs.hdr_in (o := 232) (by decide) h280
-  obtain ⟨mp, -⟩ := StackOpenPs.hdr_in (o := 256) (by decide) h280
-  have sc : capAt d' (at' p 232) = capAt d (at' p 232) := by
-    unfold capAt; rw [StackOpenPs.word_in (o := 232) (by decide) h280]
-  have mc : capAt d' (at' p 256) = capAt d (at' p 256) := by
-    unfold capAt; rw [StackOpenPs.word_in (o := 256) (by decide) h280]
-  unfold PsCap
-  rw [sp, mp, sc, mc]
 
 /-- **The owned blocks, through writes below the saves.** -/
 theorem heap_lo (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs)

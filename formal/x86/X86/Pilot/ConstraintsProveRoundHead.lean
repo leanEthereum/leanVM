@@ -128,7 +128,8 @@ theorem leaf {k : Nat} (hpre : Pre K Kc D m) {tp : BitVec 64} {j : Nat} {s : RS}
   have hps : psAt m st1.data.dmem = psAt m st.data.dmem :=
     StackOpenPs.psOf_congr fun q hq => hf1 q fun hx => hB.psSt q hq (hX q hx).1
   refine ⟨hpc1, body_lo hpre hB hf1 (fun q hq => (hX q hq).1) hk1 hm1.df hsp1 ((kp .rbp (by simp)).trans hB.rbp),
-    h.lt, Nat.zero_le _, ?_, (kp .rbx (by simp)).trans h.rbx, hm1.regs .r15 _ h15, hm1.regs .r8 _ h8, hws, ?_, ?_⟩
+    h.lt, Nat.zero_le _, ?_, (kp .rbx (by simp)).trans h.rbx, hm1.regs .r15 _ h15, hm1.regs .r8 _ h8,
+    (kp .r11 (by simp)).trans h.r11, hws, ?_, ?_⟩
   · exact (kp .r13 (by simp)).trans (h.r13.trans (by simp only [tabA, at', Nat.mul_zero, add_ofNat_zero]))
   · rw [tabsAt_zero, e]
     exact hrd

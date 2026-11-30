@@ -126,9 +126,18 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
   [(0, reg m .rbx), (8, reg m .r12), (16, reg m .r13), (24, reg m .r14), (32, reg m .r15), (40, reg m .rbp),
     (48, word m.dmem (rspOf m))]
 
+/-- The stream's block and the hints' block at `d`. -/
+def SBk (d : DataMem) (p q : BitVec 64) : Prop := InRange (ptrAt d (at' p 232)) (16 * capAt d (at' p 232)) q
+def MBk (d : DataMem) (p q : BitVec 64) : Prop := InRange (ptrAt d (at' p 256)) (24 * capAt d (at' p 256)) q
+
+/-- The transcript's vectors' blocks (their capacities). -/
+def PsCap (d : DataMem) (p q : BitVec 64) : Prop :=
+  InRange (ptrAt d (at' p 232)) (16 * capAt d (at' p 232)) q ∨
+    InRange (ptrAt d (at' p 256)) (24 * capAt d (at' p 256)) q
+
 /-- **What every cut keeps**: RSP, RBP, the caller's words, DF; every byte outside `Wr` as at the entry; data memory
 and the registry outside the prover state's old blocks kept; the prover state's vectors well formed, its bytes off the
-stack below the saves and the slot. -/
+stack below the saves and the slot, nothing held, at most four scalars pending, its blocks `OldFree`. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = G m
   rbp : reg st.data .rbp = SA m + 40#64
@@ -144,11 +153,16 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   psD : ∀ q, PsBytes st.data.dmem (psP m) q → (st.data.dmem.get? q).isSome ∧ ¬InRange base size q
   /-- They miss the slot. -/
   psO : ∀ q, PsBytes st.data.dmem (psP m) q → ¬InRange (outP m) 48 q
-
-/-- The transcript's vectors' blocks (their capacities). -/
-def PsCap (d : DataMem) (p q : BitVec 64) : Prop :=
-  InRange (ptrAt d (at' p 232)) (16 * capAt d (at' p 232)) q ∨
-    InRange (ptrAt d (at' p 256)) (24 * capAt d (at' p 256)) q
+  /-- No challenge held: the tag's word zero. -/
+  gw : word st.data.dmem (psP m) = 0
+  /-- At most four scalars pending. -/
+  n4 : (psOf st.data.dmem (psP m)).t.n ≤ 4
+  /-- Its vectors' blocks were not data memory at the entry, or were its old blocks. -/
+  pcO : ∀ q, PsCap st.data.dmem (psP m) q → OldFree m q
+  /-- The stream's block misses the hints' bytes and block. -/
+  sm : ∀ q, SBk st.data.dmem (psP m) q → ¬StackOpenHead.MkBytes st.data.dmem (psP m) q ∧ ¬MBk st.data.dmem (psP m) q
+  /-- The hints' bytes miss the state's first 256. -/
+  mkO : ∀ q, StackOpenHead.MkBytes st.data.dmem (psP m) q → ¬InRange (psP m) 256 q
 
 /-- **The blocks the call owns at a cut** (`bs`): pairwise apart and apart from the writable ranges, not data memory
 at the entry (or the prover state's old blocks), data memory now, live, apart from the transcript's bytes. -/
@@ -342,6 +356,8 @@ structure InRounds (K : Nat) (m : MachineData) (tp : BitVec 64) (d : DataMem) (t
   hp : Heap K m d (blks m d tp)
   eqV : VecAt d (fa m 472) 16 ∧ vecV d (fa m 472) = eqr
   chiV : VecAt d (fa m 584) 16 ∧ vecV d (fa m 584) = chi
+  /-- `chi` has `n` entries. -/
+  chiL : chi.length = nOf m
 
 /-- **Round `j`'s head** (102), `kk = n - j` rounds left (variable `kk - 1`), the model's state `s`: `kk` in R15, the
 claim in RAX and R11, the tables in R13 and RBX, `u` at 40 and 32; the joined tables' states of `2^kk` rows. -/
@@ -369,8 +385,9 @@ def accOf (m : MachineData) (j : Nat) (s : RS) (t : Nat) : (V × V) × List Tab 
 def tabsAt (m : MachineData) (j : Nat) (s : RS) (t : Nat) : List Tab := (accOf m j s t).2.1 ++ s.tabs.drop t
 
 /-- **Round `j`'s messages at table `t`** (159): the cursor in R13, the end in RBX, the variable in R15, the vectors in
-R8; `p` at 16, 736 (the endpoint) and 296, 304 (the quadratic coefficient), `u` at 40 and 32, the claim at 96 and
-128; the round's words. The tables messaged have joined: every table with `tau > m` has a state of `2^(m+1)` rows. -/
+R8, the claim's high limb in R11; `p` at 16, 736 (the endpoint) and 296, 304 (the quadratic coefficient), `u` at 40
+and 32, the claim at 96 and 128; the round's words. The tables messaged have joined: every table with `tau > m` has a
+state of `2^(m+1)` rows. -/
 structure C159 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (t : Nat) (st : MachineState) :
     Prop where
   pc : st.pc = Host.addrOf (k + 159)
@@ -381,6 +398,7 @@ structure C159 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS)
   rbx : reg st.data .rbx = tp + BitVec.ofNat 64 (72 * nA m)
   r15 : reg st.data .r15 = BitVec.ofNat 64 (mOf m j)
   r8 : reg st.data .r8 = BitVec.ofNat 64 (vecsOf (mOf m j))
+  r11 : reg st.data .r11 = FieldPowers.hi s.claim
   ws : WordsAt st.data.dmem (G m) (wsN m tp ++ wsR m (mOf m j) ++ eW 16 736 (accOf m j s t).1.1 ++
     eW 296 304 (accOf m j s t).1.2 ++ eW 40 32 (accOf m j s t).2.2 ++ eW 96 128 s.claim)
   rd : InRounds K m tp st.data.dmem (tabsAt m j s t) (fun i => if i < t then mOf m j else nOf m - j)
@@ -477,7 +495,8 @@ def EndMsgs (K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (d :
   InRounds K m tp d (tabsAt m j s (nA m)) (fun _ => mOf m j) (fun _ => 2 ^ (nOf m - j)) eqr s.chi
 
 /-- **`shrink_eq_high` at row `i`** (512): the halves' cursors in RSI and RDI (8 past the rows), the offset `16 i` in
-R8, `16 half` in RDX, the length in RCX, `half` in RAX; rows `< i` summed in place. -/
+R8, `16 half` in RDX, the length in RCX, `half` in RAX, the claim's high limb in R11, the variable in R15; rows `< i`
+summed in place. -/
 structure C512 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (i : Nat) (st : MachineState) :
     Prop where
   pc : st.pc = Host.addrOf (k + 512)
@@ -490,16 +509,21 @@ structure C512 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS)
   rdx : reg st.data .rdx = BitVec.ofNat 64 (16 * (s.eqr.length / 2))
   rcx : reg st.data .rcx = BitVec.ofNat 64 s.eqr.length
   rax : reg st.data .rax = BitVec.ofNat 64 (s.eqr.length / 2)
+  r11 : reg st.data .r11 = FieldPowers.hi s.claim
+  r15 : reg st.data .r15 = BitVec.ofNat 64 (mOf m j)
   em : EndMsgs K m tp j s st.data.dmem ((shrink s.eqr).take i ++ s.eqr.drop i)
   cont : Cont (whole m) (s0 m) (restR (zetaOf m) (nOf m - j) s) (psAt m st.data.dmem)
 
-/-- **The `eq` table shrunk** (520): its first half summed, its length (still `2^m`) in RCX, `half` in RAX. -/
+/-- **The `eq` table shrunk** (520): its first half summed, its length (still `2^m`) in RCX, `half` in RAX, the claim's
+high limb in R11, the variable in R15. -/
 structure C520 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 520)
   bd : Body K m st
   lt : j < nOf m
   rcx : reg st.data .rcx = BitVec.ofNat 64 s.eqr.length
   rax : reg st.data .rax = BitVec.ofNat 64 (s.eqr.length / 2)
+  r11 : reg st.data .r11 = FieldPowers.hi s.claim
+  r15 : reg st.data .r15 = BitVec.ofNat 64 (mOf m j)
   em : EndMsgs K m tp j s st.data.dmem (shrink s.eqr ++ s.eqr.drop (s.eqr.length / 2))
   cont : Cont (whole m) (s0 m) (restR (zetaOf m) (nOf m - j) s) (psAt m st.data.dmem)
 

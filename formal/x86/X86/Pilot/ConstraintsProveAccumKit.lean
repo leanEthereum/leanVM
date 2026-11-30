@@ -115,7 +115,7 @@ theorem inRounds_keepB {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj row
       (by rw [fa_add]; exact hfw _ ⟨r, hr, by omega, by omega⟩) (hb _ hmem) fun hc0 => hlv _ hmem (hcb hc0)).1
   refine ⟨fun p hp => (hfw p.1 (hd _ (hoffs p hp))).trans (hR.ws p hp),
     TabsAt.keep hR.tabs hR.hp (hb _ (by simp [blks])) (fun r hr => hb r (List.mem_append_right _ hr)) h8, ?_,
-    hv 472 (by decide) (by simp [blks]) hR.eqV, hv 584 (by decide) (by simp [blks]) hR.chiV⟩
+    hv 472 (by decide) (by simp [blks]) hR.eqV, hv 584 (by decide) (by simp [blks]) hR.chiV, hR.chiL⟩
   rw [blks_keep hR.hp (hb _ (by simp [blks])) hfw]
   exact hp
 

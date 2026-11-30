@@ -96,7 +96,12 @@ theorem body_stk (hpre : Pre K Kc D m) {d' : MachineData} {pc : Int64} {X : BitV
     fun q hq h' => hnS q ((psBytes_congr hps q).mp hq) (by omega), fun q hq => by
       have hq' := (psBytes_congr hps q).mp hq
       exact ⟨by rw [hps q hq']; exact (hpre.psR q hq').1, (hpre.psR q hq').2.2.1⟩,
-    fun q hq => (hpre.psR q ((psBytes_congr hps q).mp hq)).2.2.2⟩
+    fun q hq => (hpre.psR q ((psBytes_congr hps q).mp hq)).2.2.2,
+    (ps_facts hps hpre.ground hpre.n4 (fun _ h => .inr h) hpre.sm hpre.mkO).1,
+    (ps_facts hps hpre.ground hpre.n4 (fun _ h => .inr h) hpre.sm hpre.mkO).2.1,
+    (ps_facts hps hpre.ground hpre.n4 (fun _ h => .inr h) hpre.sm hpre.mkO).2.2.1,
+    (ps_facts hps hpre.ground hpre.n4 (fun _ h => .inr h) hpre.sm hpre.mkO).2.2.2.1,
+    (ps_facts hps hpre.ground hpre.n4 (fun _ h => .inr h) hpre.sm hpre.mkO).2.2.2.2⟩
   show InRange (W K m) (stack + K + 8) q
   have := hS q hx
   rw [inRange_iff (by omega)]

@@ -310,7 +310,7 @@ theorem inRounds_core {d d' : DataMem} {tp : BitVec 64} {ts : List Tab} {kj rows
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   have hd : ∀ o ∈ [72, 168, 176, 184, 280, 312, 608, 616], ∃ r ∈ protR, r.1 ≤ o ∧ o + 8 ≤ r.2 := by decide
   refine ⟨fun p hp => (hfw p.1 (hd _ (hoffs p hp))).trans (hR.ws p hp), TabsAt.keep hR.tabs hR.hp hT hS h8, ?_,
-    heq, vec_keep hR.hp hk hfw hlv (o := 584) (by decide) (by simp [blks]) hC hR.chiV⟩
+    heq, vec_keep hR.hp hk hfw hlv (o := 584) (by decide) (by simp [blks]) hC hR.chiV, hR.chiL⟩
   rw [blks_keep hR.hp hT hfw]
   exact hp
 

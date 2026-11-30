@@ -192,7 +192,8 @@ theorem shrinkOk {k : Nat} : ShrinkOk k K Kc D := by
     have h2 : i + 1 < s.eqr.length / 2 := by simp at hc; omega
     refine .done _ (.inl ⟨hpc1, b1 pc1, h.lt, h2, ?_, ?_, (hm1.regs .r8 _ r8f).trans hr8,
       (hkp .rdx (by simp) d1 hm1).trans h.rdx, (hkp .rcx (by simp) d1 hm1).trans h.rcx,
-      (hkp .rax (by simp) d1 hm1).trans h.rax, em1, by rw [hps]; exact h.cont⟩)
+      (hkp .rax (by simp) d1 hm1).trans h.rax, (hkp .r11 (by simp) d1 hm1).trans h.r11,
+      (hcs .r15 (by simp) d1 hm1).trans h.r15, em1, by rw [hps]; exact h.cont⟩)
     · rw [show reg d1 .rsi = d1.regs.get64 .rsi from rfl, hkp .rsi (by simp) d1 hm1, hptr]; exact h.rsi
     · rw [show reg d1 .rdi = d1.regs.get64 .rdi from rfl, hkp .rdi (by simp) d1 hm1, hptr]; exact h.rdi
   · simp only [Stop.Ok] at hpc1
@@ -205,7 +206,8 @@ theorem shrinkOk {k : Nat} : ShrinkOk k K Kc D := by
       rw [List.take_of_length_le (by rw [shrink_len]; omega), h2]
     rw [e] at em1
     exact .done _ (.inr ⟨hpc1, b1 pc1, h.lt, (hkp .rcx (by simp) d1 hm1).trans h.rcx,
-      (hkp .rax (by simp) d1 hm1).trans h.rax, em1, by rw [hps]; exact h.cont⟩)
+      (hkp .rax (by simp) d1 hm1).trans h.rax, (hkp .r11 (by simp) d1 hm1).trans h.r11,
+      (hcs .r15 (by simp) d1 hm1).trans h.r15, em1, by rw [hps]; exact h.cont⟩)
 
 end
 
