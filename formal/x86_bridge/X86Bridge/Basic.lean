@@ -33,8 +33,10 @@ noncomputable def fvTarget (guestBytes : List UInt8) : Target where
   image := X86.Code.image
 
 /-- **The end statement of the x86 proofs**: on any host that places the ingested program, its external functions any
-(`EndStatement` assumes them libc's), `leanvm_fv_prove`'s entry meets `EndStatement` for `formal/`'s target, with the
-program's data loaded. -/
+(`EndStatement` assumes them libc's and the pool's), `leanvm_fv_prove`'s entry meets `EndStatement` for `formal/`'s
+target: from a state with `stackBytes` of stack and the program's data loaded at its addresses in the binary
+(`Args.atBinary`: the host's layout is any, the data's addresses are the binary's). `X86Bridge.fvPre_satisfiable`
+gives such a state on which `fvProve` does not answer `Error::Prove`. -/
 def FvEndStatement (guestBytes : List UInt8) : Prop :=
   ∀ [X86.XHost] [X86.AllocModel], Host.prog = X86.Code.prog →
     EndStatement (fvTarget guestBytes) (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset)
