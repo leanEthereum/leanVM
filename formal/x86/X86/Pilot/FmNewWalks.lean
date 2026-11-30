@@ -42,6 +42,43 @@ def pushesN : List (Reg64 × Nat) := [(.rbx, 80), (.r12, 88), (.r13, 96), (.r14,
 
 def keepN (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
+/-- The pushes' words in the frame. -/
+def pushedN (S : SState) : Bool := pushesN.all fun p => loadSym S.mem 0 p.2 8 == .reg p.1
+
+/-- `min(a, b)`, as the binary forms it. -/
+def minS (a b : Sym) : Sym := .ite (.cmp .ult .W64 a b) a b
+
+/-- `40 len`, as the binary forms it. -/
+def sz40S : Sym := .bin .add .W64 (.bin .mul .W64 (.load 1 32 8) (.lit 8))
+  (.bin .mul .W64 (.bin .mul .W64 (.load 1 32 8) (.lit 8)) (.lit 4))
+
+/-- The entry: the empty vector and the exit (`S0`, no coordinate), the call to `__rust_alloc` (`S2`). -/
+theorem wE_ok : (wE.S0.reg .rsp == some (.ptr 0 8) && wE.S0.reg .rbp == some (.reg .r9) &&
+    wE.S0.reg .rbx == some (.load 0 136 8) && wE.S0.reg .r15 == some (.reg .rdi) &&
+    wE.S0.reg .rsi == some (.ptr 1 0) && keepN wE.S0 [.rdx] && pushedN wE.S0 &&
+    loadSym wE.S0.mem 0 32 8 == .reg .r9 && loadSym wE.S0.mem 0 40 8 == .load 0 136 8 &&
+    loadSym wE.S0.mem 0 48 8 == .lit 0 && loadSym wE.S0.mem 0 56 8 == .lit 8 && loadSym wE.S0.mem 0 64 8 == .lit 0 &&
+    writesWithin wE.S0 [(0, 16, 128)] && wE.S0.regions == [152, 80] &&
+    wE.S2.reg .rdi == some sz40S && wE.S2.reg .rsi == some (.lit 8) && wE.S2.reg .rsp == some (.ptr 0 0) &&
+    wE.S2.reg .rbp == some (.reg .r9) && wE.S2.reg .rbx == some (.load 0 136 8) &&
+    wE.S2.reg .r12 == some (.reg .r8) && wE.S2.reg .r13 == some (.reg .rcx) &&
+    wE.S2.reg .r14 == some (.load 1 32 8) && wE.S2.reg .r15 == some (.reg .rdi) && pushedN wE.S2 &&
+    loadSym wE.S2.mem 0 16 8 == .ptr 1 0 && loadSym wE.S2.mem 0 24 8 == .reg .rdx &&
+    loadSym wE.S2.mem 0 32 8 == .reg .r9 && loadSym wE.S2.mem 0 40 8 == .load 0 136 8 &&
+    writesWithin wE.S2 [(0, 0, 8), (0, 16, 128)] && wE.S2.regions == [152, 80]) = true := by decide +kernel
+
+/-- Back from `__rust_alloc`: the exit (`S1`, no turn), the loop's first head (`S2`). -/
+theorem wA_ok : (wA.S1.reg .rsi == some (.load 0 16 8) && wA.S1.reg .rdx == some (.load 0 24 8) &&
+    wA.S1.reg .rsp == some (.ptr 0 8) && keepN wA.S1 [.rbx, .rbp, .r15] &&
+    loadSym wA.S1.mem 0 48 8 == .reg .r14 && loadSym wA.S1.mem 0 56 8 == .reg .rax &&
+    loadSym wA.S1.mem 0 64 8 == .lit 0 && writesWithin wA.S1 [(0, 48, 72)] && wA.S1.regions == [152, 80] &&
+    wA.S2.reg .rsp == some (.ptr 0 8) && wA.S2.reg .rbp == some (.lit 0) && wA.S2.reg .rbx == some (.ptr 0 32) &&
+    wA.S2.reg .r12 == some (.bin .shl .W64 (minS (.reg .r14) (.reg .r12)) (.lit 4)) && keepN wA.S2 [.r13] &&
+    wA.S2.reg .r14 == some (.load 1 24 8) && wA.S2.reg .r15 == some (.ptr 0 48) &&
+    loadSym wA.S2.mem 0 48 8 == .reg .r14 && loadSym wA.S2.mem 0 56 8 == .reg .rax &&
+    loadSym wA.S2.mem 0 64 8 == .lit 0 && loadSym wA.S2.mem 0 72 8 == .reg .r15 &&
+    writesWithin wA.S2 [(0, 48, 80)] && wA.S2.regions == [152, 80]) = true := by decide +kernel
+
 /-- `1 << kappa`, as the binary forms it. -/
 def sizeS : Sym := .bin .shl .W64 (.lit 1) (.bin .merge .W8 (.reg .rax) (.un .trunc .W8 (.load 1 64 1)))
 

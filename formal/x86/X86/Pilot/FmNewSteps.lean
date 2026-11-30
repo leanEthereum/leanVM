@@ -35,10 +35,13 @@ noncomputable def accN (m : MachineData) (i : Nat) : List (Tm × V) × V :=
 /-- The coordinates' pointer. -/
 def cptr (m : MachineData) : BitVec 64 := ptrAt m.dmem (at' (blkP m) 16)
 
-/-- The caller's words: `block`, `offset`, `out`, the pushes, the return address. -/
-def wsN (m : MachineData) : List (Nat × BitVec 64) :=
-  [(16, blkP m), (24, reg m .rdx), (72, outOf m), (80, reg m .rbx), (88, reg m .r12), (96, reg m .r13),
-    (104, reg m .r14), (112, reg m .r15), (120, reg m .rbp), (128, word m.dmem (rspOf m))]
+/-- The caller's words: the pushes, the return address. -/
+def wsP (m : MachineData) : List (Nat × BitVec 64) :=
+  [(80, reg m .rbx), (88, reg m .r12), (96, reg m .r13), (104, reg m .r14), (112, reg m .r15), (120, reg m .rbp),
+    (128, word m.dmem (rspOf m))]
+
+/-- The loop's words: `block`, `offset`, `out`, the caller's. -/
+def wsN (m : MachineData) : List (Nat × BitVec 64) := (16, blkP m) :: (24, reg m .rdx) :: (72, outOf m) :: wsP m
 
 /-- **The vector and the constant after `i` coordinates**, against the entry. -/
 structure Inv (m : MachineData) (i : Nat) (d : DataMem) : Prop where
@@ -75,7 +78,7 @@ structure At70 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r15 : reg st.data .r15 = outOf m
   rdx : reg st.data .rdx = reg m .rdx
   rsi : reg st.data .rsi = blkP m
-  words : WordsAt st.data.dmem (F m) (wsN m)
+  words : WordsAt st.data.dmem (F m) (wsP m)
   df : st.data.df = m.df
   inv : Inv K b m (nOf b m) st.data.dmem
 

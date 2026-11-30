@@ -90,19 +90,19 @@ theorem roN_word {m : MachineData} {d : DataMem}
 omit [AllocModel] in
 /-- The pops and the return through the frame's words. -/
 theorem exitN {m : MachineData} {d : MachineData} {R' : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
-    {ret : BitVec 64} (hw : WordsAt d.dmem (F m) (wsN m)) (hk : Mapped d.dmem (F m) 152) {S : SState}
+    {ret : BitVec 64} (hw : WordsAt d.dmem (F m) (wsP m)) (hk : Mapped d.dmem (F m) 152) {S : SState}
     {st : MachineState} (hm : Match (Env.ofMachine d ((F m, 152) :: R') vars ret) S st.data)
     (hsp : S.reg .rsp = some (.ptr 0 136)) (hpo : popsOk S 0 pushesN = true)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 128 8).eval (Env.ofMachine d ((F m, 152) :: R') vars ret))) :
     st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∀ q, calleeSaved q = true → st.data.regs.get64 q = m.regs.get64 q := by
-  have wat : ∀ {o : Nat} {v : BitVec 64}, (o, v) ∈ wsN m → word d.dmem (F m + BitVec.ofNat 64 o) = v :=
+  have wat : ∀ {o : Nat} {v : BitVec 64}, (o, v) ∈ wsP m → word d.dmem (F m + BitVec.ofNat 64 o) = v :=
     fun hp => hw _ hp
-  refine ⟨exit_ret (r := 0) rfl hk (o := 128) (by decide) (wat (by simp [wsN])) hpc,
+  refine ⟨exit_ret (r := 0) rfl hk (o := 128) (by decide) (wat (by simp [wsP])) hpc,
     exit_rsp hm rfl hsp (k := 136) (by rw [← f128 m, BitVec.add_assoc]; congr 1),
     exit_saved hm rfl hk hpo (fun p hp => ?_) (fun q hq hn => absurd ?_ hn)⟩
   · simp only [pushesN, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, wat (by simp [wsN])⟩
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, wat (by simp [wsP])⟩
   · have h := calleeSaved_mem hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [pushesN]

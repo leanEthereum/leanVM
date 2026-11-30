@@ -5,6 +5,8 @@ public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.FmAddTermOk
 public import X86.Pilot.FmAddTurn2
 public import X86.Pilot.FmNewExit
+public import X86.Pilot.FmNewEntry
+public import X86.Pilot.FmNewTurn
 public import X86.Code.F.New
 public import X86.Code.F.Add
 public import X86.Code.F.Field_g_pow
@@ -18,8 +20,8 @@ and `RawVec::grow_one` (`GrowNN.growOne_11`) discharged, libc's allocator succee
 `Sum`'s entry and its turn as hypotheses; `formulaAdd'` discharges them (`FmAdd.pushStep`, `sumStep`, `turnStep`).
 
 `leaf::Formula::new` (`New`) by `FmNew.spec`: its callees `__rust_alloc` (`GrowNN.rustAlloc`) and `Formula::add`
-(`formulaAdd'`) discharged, the exit (`FmNew.exitStep`) proved; the entry and the loop's turn (`FmNew.EntryOk`,
-`TurnN`) hypotheses.
+(`formulaAdd'`) discharged, the exit (`FmNew.exitStep`) proved; `formulaNew` takes the entry and the loop's turn
+(`FmNew.EntryOk`, `TurnN`) as hypotheses, `formulaNew'` discharges them (`FmNew.entryStep`, `turnStep`).
 -/
 
 namespace X86.Pilot
@@ -59,6 +61,13 @@ theorem formulaNew [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
     (ht : FmNew.TurnN K b X86.Code.F.New.offset) :
     Spec (Host.addrOf X86.Code.F.New.offset) (FmNew.Pre K b) (FmNew.Post K b) :=
   FmNew.spec K b (X86.Code.F.New.placed h) (formulaNewCalls h hlibc) ⟨he, ht, FmNew.exitStep⟩
+
+/-- **`stable_lean_vm_core::leaf::Formula::new`**, for the block `b` and `K` bytes of stack: its contract at its address
+in the program, from libc's allocator succeeding alone. -/
+theorem formulaNew' [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (K : Nat)
+    (b : LeafBalanceModel.Blk) :
+    Spec (Host.addrOf X86.Code.F.New.offset) (FmNew.Pre K b) (FmNew.Post K b) :=
+  formulaNew h hlibc K b FmNew.entryStep FmNew.turnStep
 
 end
 
