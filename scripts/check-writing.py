@@ -79,8 +79,8 @@ def main(argv):
     except subprocess.CalledProcessError as error:
         print(f"check-writing.py: git {' '.join(error.cmd[3:])}: {error.stderr.strip()}", file=sys.stderr)
         return 2
-    except (OSError, ValueError) as error:
-        print(f"check-writing.py: {error}", file=sys.stderr)
+    except (OSError, ValueError, ImportError, SyntaxError, AttributeError) as error:
+        print(f"check-writing.py: cannot load PolyFun's checker: {error}", file=sys.stderr)
         return 2
     if argv[1:] == ["--fetch"]:
         return 0

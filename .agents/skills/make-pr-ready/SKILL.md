@@ -12,7 +12,7 @@ A green CI run does not find a missing companion change, a stale reference or a 
 - every file in the diff belongs to the change, and no scratch file is in the branch
 - every companion change that `AGENTS.md` lists for the diff is in the branch
 - the gates for what changed pass, and the description quotes their commands and results
-- `PROTOCOL_VERSION`, the `!` marker and the bindings' version say what the change breaks
+- `PROTOCOL_VERSION` and the `!` marker say what the change breaks
 - the title is a conventional commit, and the description gives what `CONTRIBUTING.md` asks for and claims only what a check shows
 - `review-pr` on the diff leaves no important finding, or the description says why one stands
 - nothing was pushed, opened or posted without the person's go-ahead
@@ -34,7 +34,7 @@ Read `AGENTS.md`, "What must change together", then match the diff against it. E
 | The diff touches | Read in `AGENTS.md` |
 | --- | --- |
 | anything that changes proof bytes, signatures, keys or the guest's bytecode | "Anything that breaks old proofs or signatures", and use `protocol-change` |
-| `crates/verifier`, the guest, either tree's `cpu/execute.rs`, `isa::export_hints`, `aggregation`'s `node.rs`, `hints.rs`, `child.rs` or `deferred.rs`, the wire encoding | "Rust that `formal/` transcribes" |
+| `crates/verifier`, the guest, the hash inputs of `lean_xmss` or `lean_sphincs`, either tree's `cpu/execute.rs`, `isa::export_hints`, `aggregation`'s `node.rs`, `hints.rs`, `child.rs` or `deferred.rs`, the wire encoding | "Rust that `formal/` transcribes" |
 | `crates/zkdsl_compiler`'s accepted language or output | "The zkDSL compiler's accepted language or output" |
 | a new file in `crates/zkdsl_compiler/tests/programs/` | "A new program in `crates/zkdsl_compiler/tests/programs/`" |
 | `placements_of`, the schema, `crates/verifier/src/layout.rs` | "The layout" |
@@ -49,23 +49,29 @@ These commands list the triggers in a diff:
 
 ```sh
 git diff --name-only "$base" | sort
-git diff "$base" -- '*.rs' | grep -nE '^\+.*(pub (fn|struct|enum|trait|const|type|mod)|cfg\(target_feature)'
+git diff "$base" -- '*.rs' | grep -nE '^\+.*(pub (use|fn|unsafe fn|struct|enum|trait|const|static|type|mod)|cfg\(target_feature)'
 ```
 
 ## 3. The gates for what changed
 
-Run each gate as `cmd > "$TMPDIR/gate.log" 2>&1; echo "exit $?"`. A pipe into `tail` hides the exit status.
+Give each gate its own log, and print its exit status. A pipe into `tail` hides the status:
+
+```sh
+log=$(mktemp -d)
+cargo clippyall > "$log/clippy.log" 2>&1; echo "clippy exit $?"
+(cd formal && ./check-all.sh lean) > "$log/formal.log" 2>&1; echo "formal exit $?"
+```
 
 | What changed | Gates |
 | --- | --- |
 | any Rust | `cargo fmt --all --check`, `cargo clippyall`, `cargo docall`, `cargo machete --with-metadata` |
-| a crate's behaviour | `cargo test --release -p <crate>`, then `cargo testall` before review |
+| a crate's behaviour | `cargo test --release -p <package>` (the `name` in the crate's `Cargo.toml`, such as `aggregation` or `leanvm-bench`), then `cargo testall` before review |
 | proving, aggregation or the guest | `cargo test --release -p aggregation aggregate_two_to_one`, the fast end-to-end check |
 | the experimental tree or a CPU tier | the tier check in `AGENTS.md`, "Building and testing" (`identical_proofs` under `scripts/tier-rustc`) |
 | an x86-only `cfg` arm | the `x86_64-unknown-linux-gnu` type-check in `AGENTS.md` |
 | `bindings/` | the commands in `bindings/README.md`, run from `bindings/` |
-| `doc/leanvm` | `cd doc/leanvm && latexmk -pdf main.tex`, and `make-drafts.sh` after a section is added, renamed or renumbered |
-| `formal/` | the commands in `formal/AGENTS.md`, "Commands", and `./check-all.sh` for the projects you touched |
+| `doc/leanvm` | `(cd doc/leanvm && latexmk -pdf main.tex)`, and `make-drafts.sh` after a section is added, renamed or renumbered |
+| `formal/`, or Rust that `formal/` transcribes | the gate in `formal/AGENTS.md`, "Commands": `./check-all.sh lean` for the Lean projects, and `./check-all.sh vectors` when the verifier, the guest or other transcribed Rust changed |
 | performance | the benchmark commands in `AGENTS.md`, "Benchmarking", on the base and on the branch |
 
 Record each command, its exit status and the commit it ran on. A gate you did not run goes in the description as not run.
@@ -73,7 +79,7 @@ Record each command, its exit status and the commit it ran on. A gate you did no
 ## 4. Versions
 
 - If proofs or signatures made before the change stop verifying or aggregating, the change is a protocol change: use `protocol-change`.
-- If the change breaks a public API or a stored format (keys), the title takes `!` and the bindings' version follows (`AGENTS.md`, "Versions").
+- If the change breaks a public API or a stored format (keys), the title takes `!`. Do not edit the bindings' version: release-please sets it from the titles (`AGENTS.md`, "Versions").
 - If `protocol_version_pins_the_guest` fails, the guest moved: that is a protocol change.
 
 ## 5. Stale references
@@ -98,13 +104,13 @@ Read each suggestion in context and leave clear, correct text as it is. Check by
 
 ## 7. Title and description
 
-- The title is a conventional commit with a scope (`CONTRIBUTING.md`, "Pull requests", and `WRITING.md`, G1).
+- The title is a conventional commit, with a scope where one area is touched (`CONTRIBUTING.md`, "Pull requests", and `WRITING.md`, G1).
 - The description gives what `CONTRIBUTING.md` asks for. First, what changes and why. Then each check with its command, result and commit, and the known gaps. For a change to `formal/Statement/`, it gives the statement before and after.
 - Name the agents used and what they did.
 - Draft the description in a file outside the repository, and run the checker on it:
 
 ```sh
-python3 -I scripts/check-writing.py --stdin description < "$TMPDIR/description.md"
+python3 -I scripts/check-writing.py --stdin description < "${TMPDIR:-/tmp}/description.md"
 ```
 
 ## 8. Review the diff

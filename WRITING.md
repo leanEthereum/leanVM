@@ -9,7 +9,7 @@ This guide covers all prose in leanVM:
 
 The readers are cryptographers, Rust and Lean engineers, client teams and agents. Many do not read English as a first language, and many arrive at one paragraph from a search. Write so that such a reader can understand that paragraph and act on it.
 
-Each rule has an identifier, such as `W1`, so that a review can cite it. `scripts/check-writing.py` suggests where rules `W1`, `W6`, `W7`, `S1`, `S5` and `C3` may apply, in Markdown and in Lean comments. A suggestion is a prompt to read the passage again, not a verdict. Leave clear, correct text as it is.
+Each rule has an identifier, such as `W1`, so that a review can cite it. `scripts/check-writing.py` suggests where rules `W1`, `W6`, `W7`, `S1`, `S5` and `C3` may apply, in Markdown and in Lean comments. A suggestion is a prompt to read the passage again, not a verdict. Leave clear, correct text as it is. The checker comes from PolyFun, so its `W1` message names PolyFun's `writing-vocabulary.md`. Here the vocabulary is the "Vocabulary" section below.
 
 ## Text types
 
@@ -23,7 +23,7 @@ The type of a text sets its tense, its mood and the length at which a sentence d
 
 Reference text describes the code as it is now. History belongs in change text only (`C3`).
 
-A code span, a link, a formula and a parenthesis each count as one word. A sentence that is long because it lists identifiers can stay long.
+A code span, a formula, a quotation and a parenthesis each count as one word. A link counts as the words of its text. A sentence that is long because it lists identifiers can stay long.
 
 ## Words
 
@@ -31,7 +31,7 @@ A code span, a link, a formula and a parenthesis each count as one word. A sente
 - **W2.** Use one term for one concept. Do not vary a term for style: if a paragraph says "child proof", it does not also say "sub-proof".
 - **W3.** Give a symbol one meaning across a document. In the leanVM specification every symbol is a macro in `doc/leanvm/preamble/macros.tex`. Check that a letter is free before you use it.
 - **W4.** Name code by its identifier in backticks (`verify_execution`, `isa::Prover`) and a file by its path from the repository root. Do not cite a line number in text that outlives the commit.
-- **W5.** Write a term in full the first time a document uses it, with its abbreviation in parentheses: "polynomial commitment scheme (PCS)". The abbreviations in "Terms" need no expansion.
+- **W5.** Write a term in full the first time a document uses it, with its abbreviation in parentheses: "out-of-domain (OOD) sample". The abbreviations in "Terms" need no expansion.
 - **W6.** Prefer a direct verb to a phrasal verb when the meaning stays the same: "find" rather than "figure out".
 - **W7.** Write English, not Latin abbreviations: "for example", "that is", and the full list instead of "etc.".
 - **W8.** Keep one spelling in a document. Where the code has a spelling (`serialize`, `initialize`), the prose uses the same one.
@@ -53,7 +53,7 @@ A code span, a link, a formula and a parenthesis each count as one word. A sente
 
 ## Lists and paragraphs
 
-- **L1.** Introduce a list with a sentence that says what the list is and ends with a colon.
+- **L1.** Introduce a list with a sentence that says what the list is and ends with a colon, unless the heading just above it already says so.
 - **L2.** Keep the items of a list parallel: the same grammar and the same punctuation.
 - **L3.** Number the steps of a procedure when their order matters. Use bullets otherwise.
 - **L4.** Give a paragraph one topic, and state the topic first.
@@ -81,7 +81,7 @@ A code span, a link, a formula and a parenthesis each count as one word. A sente
 ## Code comments and doc comments
 
 - **D1.** Comment only where the code cannot say it: an invariant, a reason, a reference to the specification. Do not restate what the next line does.
-- **D2.** Start a doc comment with what the item does or is. A function's doc comment starts with a verb in the imperative ("Verify that `proof` shows an execution of `bytecode`."). A type's or a constant's starts with a noun phrase ("Why a proof was rejected."). `crates/verifier` follows this form.
+- **D2.** Start a doc comment with what the item does or is. A function's doc comment starts with a verb in the imperative ("Verify that `proof` shows an execution of `bytecode`."). A function that returns a value can instead start with a noun phrase for that value ("The Fiat-Shamir IV every transcript of this program starts from.", on `Bytecode::fiat_shamir_iv`). A type's or a constant's doc comment starts with a noun phrase ("Why a proof was rejected.").
 - **D3.** Cite the leanVM specification by label (`thm:rbr`, `lem:colweight`, a section label). Labels are an API: crates cite them, so a rename changes every citation.
 - **D4.** Put a detail next to the line of code that it describes, not in a header block.
 - **D5.** A comment that transcribes a source (the specification, the Rust verifier, a paper) names the source and says where the code departs from it, and why.
@@ -113,7 +113,7 @@ leanVM uses these terms with these meanings. The right column gives forms to avo
 | --- | --- | --- |
 | leanVM | the VM, its proof system and this repository | LeanVM, Lean VM |
 | leanXMSS, leanSPHINCS | the hash-based signature schemes that leanVM aggregates | LeanXMSS, LeanSPHINCS |
-| LeanDA | the Reed-Solomon blob encoding, its commitments and membership vectors | leanDA |
+| LeanDA | the Reed-Solomon blob encoding, its commitments and membership vectors | |
 | `K`, `E` | the fields `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and `K[y]/(y^2 + x*y + 1)` | |
 | word | one element of `E`, the content of one memory cell | |
 | claim | a statement that aggregation proves: a `(pubkey, message)` pair, or a LeanDA blob encoding | |

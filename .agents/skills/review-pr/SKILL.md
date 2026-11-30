@@ -54,7 +54,7 @@ Match the diff against `AGENTS.md`, "What must change together" (the `make-pr-re
 Check the rules in `AGENTS.md`, "Three verifiers, one protocol":
 
 - every verifier message keeps at most `2^-125` round-by-round error after its grind (`SECURITY_BITS`, and `grinding_bits` outside the PCS's fixed grinds), and grinding takes the smallest valid nonce, except where `AGENTS.md` names an exception
-- `verifier::TAG` and every Fiat-Shamir label stay at `v1`
+- `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum
 - nothing that rode the proof stream is observed again
 - every check in `crates/verifier` sits behind `Transcript::checked`, and nothing else depends on the mode
 - in the guest, every hinted value is pinned by a constraint
@@ -63,7 +63,7 @@ Check the rules in `AGENTS.md`, "Three verifiers, one protocol":
 
 ## Pass D: the trees' rules
 
-Check the rules in `AGENTS.md`, "Layout" and "Allocator and thread pool":
+Check the rules in `AGENTS.md`, "Layout", "Allocator and thread pool", "Three verifiers, one protocol" (the Rust verifier) and "Building and testing" (timing):
 
 - shared crates prove only through `isa::Prover`, and prover crates contain no verifier, tests included
 - the stable tree is plain safe code, with `core::arch` and `cfg(target_feature)` only in `primitives::field::lanes`, no uninitialized buffers and no per-machine tuning

@@ -1,6 +1,6 @@
 # Contributing to leanVM
 
-leanVM is a minimal VM and recursive SNARK, with Lean 4 proofs of its soundness and of the schemes it aggregates. These rules are for every contributor, human or agent, and for every part of the repository. Three other documents hold the rest:
+leanVM is a minimal VM and recursive SNARK. Lean 4 proofs, in the random-permutation model, show its knowledge soundness and the security of the schemes it aggregates. These rules are for every contributor, human or agent, and for every part of the repository. Three other documents hold the rest:
 
 - [`AGENTS.md`](AGENTS.md): the working rules (the layout, the commands, what must change together, the versions).
 - [`WRITING.md`](WRITING.md): how to write prose, from a doc comment to a review comment.
@@ -58,7 +58,7 @@ A question costs minutes. A plausible guess that gets merged costs far more.
 
 ## Protocol changes
 
-A change that makes old proofs or signatures stop verifying or aggregating is a protocol change. It bumps `PROTOCOL_VERSION` in `crates/aggregation/src/lib.rs`, takes a `feat(protocol):` title, and changes both prover trees, the three verifiers and `formal/` in the same pull request. The `protocol-change` skill lists every step.
+A change that makes old proofs or signatures stop verifying or aggregating bumps `PROTOCOL_VERSION` in `crates/aggregation/src/lib.rs` and takes a `feat(protocol):` title. A change to the protocol itself also changes both prover trees, the three verifiers and `formal/`, in the same pull request ([`AGENTS.md`](AGENTS.md), "What must change together"). The `protocol-change` skill lists every step.
 
 ## The specification
 

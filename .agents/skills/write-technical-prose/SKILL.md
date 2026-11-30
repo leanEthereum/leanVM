@@ -48,7 +48,7 @@ For files on a branch, or a draft description:
 ```sh
 python3 -I scripts/check-writing.py --base origin/main
 python3 -I scripts/check-writing.py path/to/file.md
-python3 -I scripts/check-writing.py --stdin description < "$TMPDIR/description.md"
+python3 -I scripts/check-writing.py --stdin description < "${TMPDIR:-/tmp}/description.md"
 ```
 
 The checker covers Markdown and Lean comments. It suggests `W1`, `W6`, `W7`, `S1`, `S5` and `C3`. Read each suggestion in context. Do not change clear, correct text only to silence a suggestion. Check Rust comments and LaTeX by reading, because the checker does not read them.
