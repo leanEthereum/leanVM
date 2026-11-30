@@ -6,6 +6,8 @@
 
 * `build_layout` (45), step 79: use `Table/LayoutP8P5oE.buildLayoutW` (`BuildLayoutF.specWA`), never `Spec.Layout.BuildLayout.specR`: the trusted spec's `Pre` writes `Apart` resolving to `Spec.Layout.Apart`, which does not keep the result slot off the bytecode (`defences/runW8p5o.md`). Discharge `PreFA`'s separation (`x10 + 192 ≤ x11 ∨ x11 + 64 ≤ x10`; the slot is `sp + 0x2c0` in `walk`'s frame) and `rows ≠ []` (`x14 = 6`). Its post gives `LayoutOk`/`LayoutOkI` by `buildLayoutRust_ok`/`_okI`.
 
+* `verify_bus_balance` (48): its corrected second contract (to come, track P6) adds `bc.len < 2^64`, which `Bytecode::evaluate` (161) needs (`EvalData.len`); `walk` owes it from `Model/Walk.lean:601`'s `hlen : words.length < 2^64` with `BytecodeOk` (`bc.len = words.length`). `VerifyBusBalance.specR` is false without it.
+
 ## No abort (`MainSpecB`)
 
 See the notes after the no-abort table in `notes/total-status.md`: `verify_stacked_opening` (66), `table_sumcheck` (54), `build_layout`'s `RowsB` and `Fits blBudget`, `verify_keccak`'s `log_steps` bound.
