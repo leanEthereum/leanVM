@@ -4,16 +4,18 @@
   `<Vec<Form> as Clone>::clone`'s budget (`FormSizeB.cloneFormsBudget`, read from memory) at a memory holding the
   Model's `Form`s is `BuildLayoutBudB.vfCost` of them: per `Form` its terms' block `40 len + 7` and per term its
   monomial's `8 len + 7`, and the result's block `24 n + 7`. So a caller that knows which `Form`s it clones (as
-  `build_layout` does, from `Model.tablesRust`) bounds the budget by the Model's numbers (`BoolB1eFits`).
+  `build_layout` does, from `Model.tablesRust`) bounds the budget by the Model's numbers (`BoolB1eFits`); so does
+  `extend_trusted`'s per-source charge (`srcB_eq`).
 
   ## Main results
 
-  * `termsBudget_eq`, `formBudget_eq`, `formsBudget_eq`, `budget_eq`
+  * `termsBudget_eq`, `formBudget_eq`, `formsBudget_eq`, `budget_eq`, `srcB_eq`
 -/
 
 import Rv64mc.Proof.Layout.FormSizeB
 import Rv64mc.Proof.Layout.SpecExtendFormVals
 import Rv64mc.Proof.Layout.BuildLayoutBudB
+import Rv64mc.Proof.Layout.ExtendTrustedBParts
 
 namespace Rv64mc.Proof.Layout.CloneFormsBudB
 
@@ -60,6 +62,14 @@ theorem budget_eq {lo hi : Word} {regs : Reg → Word} {m : MachineState} {fs : 
     (h : ElemsAt 24 (FormIn lo hi) m (regs .x11) fs) (hn : (regs .x12).toNat = fs.length) :
     cloneFormsBudget regs m = vfCost fs := by
   unfold cloneFormsBudget vfCost
+  rw [hn, formsBudget_eq h]
+
+/-- **`extend_trusted`'s charge for one source** (`ExtendTrustedBParts.srcB`) at a memory holding `fs` in its
+    buffer is `vfCost fs`. -/
+theorem srcB_eq {lo hi s : Word} {m : MachineState} {fs : List Form}
+    (h : ElemsAt 24 (FormIn lo hi) m (vecPtr m s) fs) (hn : (vecLen m s).toNat = fs.length) :
+    ExtendTrustedBParts.srcB m s = vfCost fs := by
+  unfold ExtendTrustedBParts.srcB vfCost
   rw [hn, formsBudget_eq h]
 
 end Rv64mc.Proof.Layout.CloneFormsBudB

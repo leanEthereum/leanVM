@@ -9,13 +9,15 @@
   first budget `kT bcK` exceeds `2 ^ 64`, `FlushesKeccakB.preB_false`), `tables` (175, `tB`, the sum of its
   callees' budgets, for `TablesB.SpecB`) and `build_layout` (45, `blBud c` for every outer loop's count `c ≤ 6`,
   `BuildLayoutBudB`), and `<Vec<Form> as Clone>::clone`'s (168, `cloneFormsBudget`, read from memory: `vfCost` of the
-  Model's `Form`s, `CloneFormsBudB.budget_eq`) at every vector `build_layout` clones. Each budget is closed, so the
-  kernel evaluates it (`decide +kernel`); no tactic unfolds the sum.
+  Model's `Form`s, `CloneFormsBudB.budget_eq`) at every vector `build_layout` clones, and
+  `Vec<BusBlock>::extend_trusted`'s (176, `etBudget`: at `build_layout`'s calls, with its capacity bound `capB`, at
+  most `rsvK k` and the table's `pushC` or `pullC`). Each budget is closed, so the kernel evaluates it
+  (`decide +kernel`); no tactic unfolds the sum.
 
   ## Main results
 
   * `heap_room`, `setFits`, `jumpFits`, `derefFits`, `arith0Fits`, `arith1Fits`, `keccakFits`, `tablesFits`,
-    `buildLayoutFits`, `cloneFormsFits`, `cloneColFits`
+    `buildLayoutFits`, `cloneFormsFits`, `cloneColFits`, `extendTrustedFits`
 -/
 
 import Rv64mc.Table.BoolB1e12
@@ -60,6 +62,13 @@ theorem cloneFormsFits :
 
 /-- `clone`'s budget of the count column's one-`Form` vector `build_layout` clones. -/
 theorem cloneColFits : BuildLayoutBudB.vfCost [LeanVM.Protocol.Verifier.Form.col 0 0] < 2 ^ 30 := by
+  decide +kernel
+
+/-- `extend_trusted`'s budget (`ExtendTrustedBParts.etBudget`) at `build_layout`'s calls on table `k`: `reserve`'s
+    charge at most `rsvK k` and the clones of the table's `push` or `pull` coordinates (`CloneFormsBudB.srcB_eq`). -/
+theorem extendTrustedFits : ∀ k, k < 6 →
+    BuildLayoutBudB.rsvK k + BuildLayoutBudB.pushC.getD k 0 < 2 ^ 30 ∧
+      BuildLayoutBudB.rsvK k + BuildLayoutBudB.pullC.getD k 0 < 2 ^ 30 := by
   decide +kernel
 
 end Rv64mc.Table.BoolB1eFits
@@ -111,3 +120,7 @@ end Rv64mc.Table.BoolB1eFits
 /-- info: 'Rv64mc.Table.BoolB1eFits.cloneColFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1eFits.cloneColFits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.extendTrustedFits' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.extendTrustedFits
