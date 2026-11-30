@@ -1,0 +1,11 @@
+# Wave 8, track P11 (MainSpecW): walk functionally over the no-abort cuts
+
+Worktree `/home/devops/leanEthereum/leanVM-t8`, branch `formal/rv64mc-partial-p11`: start from `formal/rv64mc-partial-p8` (head `a4a421aa1`, unmerged, track P8's functional `walk` work) and merge `formal/rv64mc-safety` at `96357f397` into it (a plain merge). Defence: `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8p11/DEFENCE.md`. Read `W8common.md` (all of it, with its rules at the end, including the two-sided contract rule and the async heartbeat pitfall), the P8 defence `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8p8/DEFENCE.md` (its contract `FnT`, the two-sided target `specAlC`/`specAlCW`, the functional facts `Fk`, the proved parts, finding F1), `campaign/defences/runW8b3d.md` (`walk`'s no-abort cuts `I*B`/`I*X`/`I*Y`, its parts, `Table/BoolB3d.walkB`), `notes/walk-obligations.md` (Functional), `campaign/scope-completeness.md`, and the pitfalls in `campaign/PROVING.md`. Build before each commit and check its exit status.
+
+P8's finding F1: `verify_stacked_opening`'s functional `FnB` needs `Fits svBudget`, which only the no-abort cuts carry; the functional parts must run over `walk`'s no-abort cuts. Since the no-abort proof of `walk` is now merged, prove `walk` as one combined contract, as 74 and 66 were: precondition `WalkB.PreB ∧ PreT ∧ PreAl ∧ CtxF`, post `PostT ∧ PostC` (two-sided, `ResultOkAt ↔ isSome`), no abort; its windowed partial form gives `specAlCW`.
+
+## List, in order
+
+1. The combined joins: each `WalkB` cut `∧` P8's `Fk` (P8 kept the `Fk` separate for this); restate P8's proved parts over them where the cut changes (most should only gain the no-abort conjuncts); fix them in one definitions file first.
+2. The remaining parts with values over the combined joins, through each callee's combined or functional contract (`notes/walk-obligations.md`, Functional; P10's `BusBalBS.FnTS`, `TableSumcheckBF.FnTF` for S5's separations; P9's `extendStackWeightsF` for S8; `verifyStackedOpeningF` for P66; `FormsIdxOk` for S4); up to four parallel subagents for disjoint parts.
+3. `total`, `specAlCW` from it, `Table` theorems for `walk` and `verify_execution` (214).
