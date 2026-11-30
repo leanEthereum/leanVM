@@ -1,18 +1,23 @@
 name: Formal report
 
 # Reports, never refuses: `formal/tools/pr-report.py` lists what a pull request changes that a
-# `formal/` reviewer should look at (the statement, budgets and suppressions, leftovers, long files
-# and declarations, prose, unsafe Unicode) as the job summary and warning annotations. It exits 0
-# whatever it finds; only a failure of the tool itself or of its self-test fails the job. The gates
-# are `lean.yml`'s.
+# `formal/` reviewer should look at (the statement, guest and compiler changes that can reach it,
+# budgets and suppressions, leftovers, long files and declarations, prose, unsafe Unicode) as the job
+# summary and warning annotations. It exits 0 whatever it finds; only a failure of the tool itself or of
+# its self-test fails the job. The gates are `lean.yml`'s.
 #
-# `pull_request`: the tool reads the pull request's diff with a read-only token and no secrets.
+# `pull_request`: the tool reads the pull request's diff with a read-only token and no secrets. It
+# compares the pull request's head with its base commit, not GitHub's merge commit, so each annotation
+# points at the line "Files changed" shows.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "formal/**"
-      - ".claude/skills/**"
+      - "guests/**"
+      - "crates/zkdsl_compiler/**"
+      - ".agents/**"
+      - ".claude/**"
       - "CONTRIBUTING.md"
       - "AGENTS.md"
       - "README.md"
@@ -32,10 +37,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Test the report tool
         run: python3 -I formal/tools/test_pr_report.py
       - name: Report
         env:
-          BASE_REF: ${{ github.base_ref }}
-        run: python3 -I formal/tools/pr-report.py --base "origin/$BASE_REF" --github
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I formal/tools/pr-report.py --base "$BASE_SHA" --github

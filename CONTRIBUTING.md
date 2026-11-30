@@ -20,33 +20,28 @@ A question costs minutes; a plausible guess that gets merged costs far more.
 - Before requesting review, read the headline statements the change touches and the whole description, and check them against the diff.
 - Keep plans, handoff notes, session logs and scratch files out of the contribution. The code and its docs describe what is there now; how it got there goes in the commit message.
 - An agent's draft does not authorize posting a comment, opening or merging a pull request, or approving one. A person decides each.
-- Agents read [`AGENTS.md`](AGENTS.md) and, for Lean work, [`formal/AGENTS.md`](formal/AGENTS.md), and use the repository's skills in [`.claude/skills/`](.claude/skills/). Each is a Markdown file any agent can read:
-  - `formal-statements`: writing or changing a definition or theorem statement, or transcribing Rust or `doc/leanvm` into Lean.
-  - `formal-proofs`: writing, refactoring or golfing a proof so the next contributor can repair it.
-  - `formal-repair`: bringing proofs back after a change to the Rust, the guest, a parameter or a dependency.
-  - `formal-review`: reviewing a `formal/` pull request or branch, your own included.
-  - `formal-pr`: making a `formal/` branch ready for review.
+- Agents read [`AGENTS.md`](AGENTS.md) and, for Lean work, [`formal/AGENTS.md`](formal/AGENTS.md), whose "Skills" section lists the repository's skills. They are plain Markdown in [`.agents/skills/`](.agents/skills/), for any agent; `.claude/skills/` holds stubs that point Claude Code to them.
 
 ## Pull requests
 
 - The title is a conventional commit (`feat:`, `fix:`, `docs:`, `ci:`, `perf:`, ...), which `.github/workflows/pr-title.yml` checks. A breaking change takes `!`, a protocol break `feat(protocol):`, as the root `AGENTS.md` ("Versions") says. Scope Lean work `formal`, as in `feat(formal): ...`.
 - What must change together with what (both prover trees, the three verifiers, `formal/`, the bindings) is in the root `AGENTS.md`, "What must change together". A pull request that misses one fails CI or breaks a verifier.
-- The description starts with two or three sentences saying what changes and why, then these sections, each only where it has something to say:
-  - **The problem**: what is wrong or missing.
-  - **The idea**: how the change solves it, each new name explained.
-  - **Example**: one small case, with real values.
-  - **For reviewers**: the decisions to question and the cases a reviewer could miss.
-  - **Checks**: one line per check, the command and its result.
-- A change to a theorem or definition of `formal/Statement/` shows the statement before and after in a `text` block, and says how the new one relates to the old (equivalent, stronger, weaker).
+- The description gives a reviewer what they need, under any headings:
+  - what changes and why, in two or three sentences first;
+  - each check you ran: its command, its result and the commit it ran on;
+  - the known gaps: what is not done, not checked, or still open;
+  - for a change to a headline statement (a field of `Theorems` in `formal/Statement/Theorems.lean`, or what it names), the statement before and after in a `text` block, and how the two relate (equivalent, stronger, or weaker and why).
+
+  One shape that works: The problem, The idea, Example (one small case with real values), For reviewers (the decisions to question), Checks. A bug fix may say the same under The bug and Evidence.
 - Claim only what a check or a source shows. Leave out what the diff already shows.
 - No measurement (a time, a size, a speedup) in code or comments. It goes in the commit message or the description.
 
 ## Defects found upstream
 
-A defect in an upstream specification or library (Mathlib, ArkLib, CompPoly, VCVio, EthLib, Clean, a paper) is reported to its owner, with the file and line or section on both sides, not silently worked around. Check that it is still there at the upstream's head and that no issue already reports it. Record any divergence leanVM keeps until it is fixed.
+A defect in an upstream specification or library (Mathlib, ArkLib, CompPoly, PolyFun, VCVio, Clean, EthLib, a paper) is reported to its owner, with the file and line or section on both sides, not silently worked around. Check that it is still there at the upstream's head and that no issue already reports it. Record any divergence leanVM keeps until it is fixed.
 
 A security issue, in leanVM or upstream, is never reported in a public issue or pull request. Report it privately to the maintainers (GitHub's private vulnerability reporting, if the repository enables it).
 
 ## Formal verification
 
-`formal/` holds the Lean 4 proofs. Its trusted statement, `formal/Statement/`, and the reviewer's document, `formal/statement.tex`, are what a reviewer reads; a change to either changes what is proved. Read [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) before contributing there.
+`formal/` holds the Lean 4 proofs. Its trusted statement, `formal/Statement/`, and `formal/LIMITATIONS.md`, what that does not prove, are what a reviewer reads; a change to the statement changes what is proved. Read [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) before contributing there.

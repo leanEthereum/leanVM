@@ -4,7 +4,7 @@ Both compile, pass every gate and survive a skim. Run these before you call a st
 
 ## A witness for the hypotheses
 
-Build one concrete value that satisfies all the hypotheses at once, at the deployed parameters, as a term Lean accepts:
+Build one concrete value that satisfies all the hypotheses at once, at the deployed parameters, as a term Lean accepts. A witness per hypothesis is not enough: two hypotheses can each be satisfiable and still exclude each other.
 
 ```lean
 -- the statement
@@ -59,12 +59,7 @@ The repair: state the semantic form as the specification and derive the mechanic
 
 ## Degenerate forms
 
-Reject on sight, judged by meaning, not spelling:
-
-- a structure field of type `True`, a theorem concluding `True`, `∃ x, ..., True`;
-- an `else True` branch, a relation no value satisfies, a definition every value satisfies;
-- a `variable` hypothesis that assumes or trivially entails the conclusion;
-- a public declaration whose conclusion collapses to `True` once its definitions unfold.
+`formal/CONTRIBUTING.md` ("Vacuity and tautology") lists the forms to reject on sight. Judge by meaning, not spelling: unfold the definitions a conclusion names before deciding it is not `True`, and look for a definition every value satisfies as well as one none does.
 
 ## Freeze, then diff
 
@@ -75,4 +70,4 @@ Before proof work, save the elaborated statement of every declaration you will p
 #print LeanVM.SomeDefinition
 ```
 
-Run them in a temporary file outside the projects, save the output, and run them again after the proof. Only proof bodies may differ. A difference is a statement change: go back to the protocol in `SKILL.md`, section 5.
+Run them in a temporary file outside the projects, save the output, and run them again after the proof. Only proof bodies may differ. A difference is a statement change: go back to the protocol in `formal/CONTRIBUTING.md`, "The trusted statement".

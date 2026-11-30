@@ -132,7 +132,7 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 
 ## Skills
 
-The repository's skills, in `../.claude/skills/`, are Markdown any agent can read; proof mechanics are the `lean4` plugin's. `formal-pr` and `formal-review` start from `python3 -I tools/pr-report.py [--base REF]`, which reports what a change does to the statement, budgets, leftovers, sizes and prose and never fails on a finding (`.github/workflows/formal-report.yml` runs it on pull requests; `tools/test_pr_report.py` tests it).
+The repository's skills apply [`CONTRIBUTING.md`](CONTRIBUTING.md)'s rules. They are plain Markdown in `../.agents/skills/`, for any agent (`../.claude/skills/` holds stubs that point Claude Code to them); proof mechanics (search, tactics, error triage) are the `lean4` plugin's (`lean4:prove`, `lean4:golf`, `lean4:refactor`, `lean4:review`). Before review, run `python3 -I tools/pr-report.py [--base REF]`, which reports what a change does to the statement, budgets, leftovers, sizes and prose and never fails on a finding (`.github/workflows/formal-report.yml` runs it on pull requests; `tools/test_pr_report.py` tests it).
 
 | task | skill |
 | --- | --- |
@@ -140,4 +140,4 @@ The repository's skills, in `../.claude/skills/`, are Markdown any agent can rea
 | write, refactor or golf a proof | `formal-proofs` |
 | bring the proofs back after a change to the Rust, the guest, a parameter or a dependency | `formal-repair` |
 | review a pull request or branch, your own included | `formal-review` |
-| make a branch ready for review | `formal-pr` |
+| make your branch ready for review: gates, axioms, stale references, the description | `formal-pr` |
