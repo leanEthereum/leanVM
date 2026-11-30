@@ -5,17 +5,14 @@ public import X86.Pilot.ADCallees
 public import X86.Code.Image
 
 /-!
-# `constraints::prove`'s unproved callees: their contracts
+# `constraints::prove`'s unproved callee: its contract
 
-`constraints::prove` calls two functions no program theorem covers yet; their contracts are hypotheses of its proof,
-stated here over `ConstraintsProveModel`:
+`constraints::prove` calls `primitives::multilinear::eq_sums(point, columns)` (`Multilinear_eq_sums`), which no
+program theorem covers yet; its contract `EqSums` is a hypothesis of the proof, stated here over
+`ConstraintsProveModel`: a fresh vector of one element per column, `eqSums point columns` (`SplitEq::new`'s two
+tables, the pool's `fold_reduce`, their blocks freed).
 
-- `EqTab`: `primitives::multilinear::eq_table(r)` (`Multilinear_eq_table`): a fresh vector of `2^k` elements,
-  `eqTab r` (serial below 16 variables, else the pool's products, recursively).
-- `EqSums`: `primitives::multilinear::eq_sums(point, columns)` (`Multilinear_eq_sums`): a fresh vector of one element
-  per column, `eqSums point columns` (`SplitEq::new`'s two tables, the pool's `fold_reduce`, their blocks freed).
-
-Each takes `K` bytes of stack below its return address (`MallocKit.Stk K`), the pool's included. A column is a
+It takes `K` bytes of stack below its return address (`MallocKit.Stk K`), the pool's included. A column is a
 16-byte header (pointer, length) of `K` words.
 -/
 
@@ -40,46 +37,6 @@ def colsV (d : DataMem) (p : BitVec 64) (n : Nat) : List (List (BitVec 64)) :=
 
 section
 variable [XHost] [AllocModel]
-
-/-! ## `eq_table` -/
-
-namespace EqTab
-
-def outOf (m : MachineData) : BitVec 64 := reg m .rdi
-def rOf (m : MachineData) : BitVec 64 := reg m .rsi
-def kOf (m : MachineData) : Nat := (reg m .rdx).toNat
-
-variable (K : Nat)
-
-/-- **`eq_table(r)`'s precondition**: `k ≤ 40` coordinates at `r`; the output header and the coordinates data memory,
-apart from each other, the registry and the stack; the image loaded (`G_SPILL`). -/
-structure Pre (m : MachineData) : Prop where
-  stk : Stk K m
-  al : (rspOf m).toNat % 16 = 8
-  img : X86.Code.ImageLoaded m
-  k40 : kOf m ≤ 40
-  oMap : Mapped m.dmem (outOf m) 24
-  oNw : NoWrap (outOf m) 24
-  oW : Apart (outOf m) 24 (W K m) (stack + K + 8)
-  oG : Apart (outOf m) 24 base size
-  rMap : Mapped m.dmem (rOf m) (16 * kOf m)
-  rNw : NoWrap (rOf m) (16 * kOf m)
-  rW : Apart (rOf m) (16 * kOf m) (W K m) (stack + K + 8)
-  rG : Apart (rOf m) (16 * kOf m) base size
-  rO : Apart (rOf m) (16 * kOf m) (outOf m) 24
-
-/-- **`eq_table(r)`'s postcondition**: a vector of `2^k` elements, `eqTab r`, in a block fresh and added to the
-registry; every other byte outside the header, the registry and the stack as it was; the callee-saved registers
-kept. -/
-def Post (m m' : MachineData) : Prop :=
-  VecAt m'.dmem (outOf m) 16 ∧ lenAt m'.dmem (outOf m) = 2 ^ kOf m ∧
-    vecV m'.dmem (outOf m) = eqTab (elV m.dmem (rOf m) (kOf m)) ∧
-    Fresh m.dmem m'.dmem (ptrAt m'.dmem (outOf m)) (blkAt m'.dmem (outOf m) 16) ∧
-    Adds m.dmem m'.dmem (ptrAt m'.dmem (outOf m)) (blkAt m'.dmem (outOf m) 16) ∧
-    SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 24 q ∨ InRange (ptrAt m'.dmem (outOf m))
-      (blkAt m'.dmem (outOf m) 16) q ∨ InRange base size q ∨ InRange (W K m) (stack + K) q) ∧ Saved m m'
-
-end EqTab
 
 /-! ## `eq_sums` -/
 

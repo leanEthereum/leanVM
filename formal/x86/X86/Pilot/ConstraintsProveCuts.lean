@@ -16,6 +16,7 @@ public import X86.Pilot.FoldStateTask
 public import X86.Pilot.RustAlloc
 public import X86.Pilot.RustAllocNN
 public import X86.Pilot.DispatchKit
+public import X86.Pilot.EqTabModel
 public import X86.Code.F.Constraints_prove
 public import X86.Code.F.Rustc_rust_alloc
 public import X86.Code.F.Multilinear_eq_table
@@ -87,12 +88,12 @@ def seL : Label := X86.Code.F.Spec_extend_2.sym
 section
 variable [XHost] [AllocModel]
 
-/-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
-family (`D` its frames' stack), the three pool tasks (`expand`, `message_joined`, `fold_state`), and the two of
-`ConstraintsProveCallees` (`Kc` bytes of stack each). -/
+/-- **The callees' contracts**: the proved ones as their program theorems state them (`eq_table`'s with the pool's
+frames `D`), `dispatch`'s for every task family (`D` its frames' stack), the three pool tasks (`expand`,
+`message_joined`, `fold_state`), and `eq_sums`' of `ConstraintsProveCallees` (`Kc` bytes of stack). -/
 structure Calls (Kc D : Nat) : Prop where
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
-  eqt : Spec (Labels.label eqtL) (EqTab.Pre Kc) (EqTab.Post Kc)
+  eqt : Spec (Labels.label eqtL) (X86.Pilot.EqTab.Pre D) (X86.Pilot.EqTab.Post D)
   fe : Spec (Labels.label feL) FromElemF128.Pre FromElemF128.Post
   pm : Spec (Labels.label "posix_memalign") PosixMemalignPre RustAllocNN.PmOk
   dsp : DispatchKit.DispatchSpec D

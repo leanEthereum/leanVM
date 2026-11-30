@@ -4,6 +4,7 @@ public import X86.Pilot.Program
 public import X86.Pilot.SweepGProgram
 public import X86.Pilot.SweepRPProgram
 public import X86.Pilot.SpecExtendProgram
+public import X86.Pilot.SweepEQProgram
 public import X86.Pilot.ConstraintsProveLeft
 public import X86.Code.Placed
 
@@ -11,11 +12,12 @@ public import X86.Code.Placed
 # Sweep CP in the program
 
 `constraints::prove` (`Constraints_prove`, the table sumcheck) by `ConstraintsProveSteps.spec`: its proved callees
-discharged by their program theorems (`__rust_alloc`, `from_elem`, `unpack`, `field::mul`, `F128::inv`,
+discharged by their program theorems (`__rust_alloc`, `eq_table`, `from_elem`, `unpack`, `field::mul`, `F128::inv`,
 `add_round_poly`, `sample`, `poly_eval`, `add_scalars`, `spec_extend`, the pool tasks of `expand`, `message_joined`
-and `fold_state`), libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the contracts
-of `eq_table` and `eq_sums` (`ConstraintsProveCallees`, not yet proved), and the function's steps not yet proved
-(`ConstraintsProveSteps.StepsLeft`: eleven of the interface's fourteen, `EntryOk`, `MaxOk` and `InitOk` proved).
+and `fold_state`), libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the contract
+of `eq_sums` (`ConstraintsProveCallees`, not yet proved), and the function's steps not yet proved
+(`ConstraintsProveSteps.StepsLeft`: nine of the interface's fourteen, `EntryOk`, `MaxOk`, `InitOk`, `RoundHeadOk`
+and `ShrinkOk` proved).
 -/
 
 namespace X86.Pilot
@@ -24,15 +26,15 @@ open X86.Pilot.ConstraintsProveCallees
 
 @[expose] public section
 
-/-- `constraints::prove`'s callees' contracts in the program, given the two unproved ones and `dispatch`'s. -/
+/-- `constraints::prove`'s callees' contracts in the program, given the unproved one (`eq_sums`) and `dispatch`'s. -/
 theorem cpCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {Kc D : Nat}
     (hd : DispatchKit.DispatchSpec D)
-    (heqt : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre Kc) (EqTab.Post Kc))
     (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc)) :
     ConstraintsProveCuts.Calls Kc D where
   ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
     (rustAllocNN h hlibc)
-  eqt := Spec.at_entry (X86.Code.F.Multilinear_eq_table.placed h) X86.Code.F.Multilinear_eq_table.entry_at heqt
+  eqt := Spec.at_entry (X86.Code.F.Multilinear_eq_table.placed h) X86.Code.F.Multilinear_eq_table.entry_at
+    (eqTable h hlibc hd)
   fe := Spec.at_entry (X86.Code.F.From_elem_2.placed h) X86.Code.F.From_elem_2.entry_at (fromElemF128 h hlibc)
   pm := hlibc.posixMemalignOk
   dsp := hd
@@ -56,16 +58,15 @@ theorem cpCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
 
 /-- `stable_lean_vm_core::constraints::prove`, the table sumcheck: its contract at its address in the program (the
 transcript a run of `ConstraintsProveModel.proveM`, the claims its result), its proved callees discharged, libc's
-allocator succeeding; given `dispatch`'s contract, the two unproved callees' (`eq_table`, `eq_sums`) and the
-interface's steps not yet proved (`ConstraintsProveSteps.StepsLeft`). -/
+allocator succeeding; given `dispatch`'s contract, the unproved callee's (`eq_sums`) and the interface's steps not
+yet proved (`ConstraintsProveSteps.StepsLeft`). -/
 theorem constraintsProve [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K Kc D : Nat}
     (hd : DispatchKit.DispatchSpec D)
-    (heqt : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre Kc) (EqTab.Post Kc))
     (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
     (hs : ConstraintsProveSteps.StepsLeft X86.Code.F.Constraints_prove.offset K Kc D) :
     Spec (Host.addrOf X86.Code.F.Constraints_prove.offset) (ConstraintsProveDefs.Pre K Kc D)
       (ConstraintsProveDefs.Post K) :=
-  ConstraintsProveSteps.spec (X86.Code.F.Constraints_prove.placed h) (cpCalls h hlibc hd heqt heqs) hs.steps
+  ConstraintsProveSteps.spec (X86.Code.F.Constraints_prove.placed h) (cpCalls h hlibc hd heqs) hs.steps
 
 end
 

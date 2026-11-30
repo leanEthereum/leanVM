@@ -8,7 +8,7 @@ public import X86.Pilot.StackOpenSpec
 
 One `Prop` per step, from a cut to the next ones (each step's walks and calls listed), and the contract from them
 (`spec`): every loop by `StackOpenSpec.loop_up` over its counter (the airs, the tables, a message's blocks, the `eq`
-table's rows, the rounds). The callees' contracts are `Calls` (`ConstraintsProveCallees`' two not yet proved).
+table's rows, the rounds). The callees' contracts are `Calls` (`ConstraintsProveCallees`' `eq_sums` not yet proved).
 -/
 
 namespace X86.Pilot.ConstraintsProveSteps
