@@ -20,7 +20,10 @@ fn native_work<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
             .map(String::as_str)
             .or_else(|| panic.downcast_ref::<&str>().copied())
             .unwrap_or("");
-        Error::new(Status::GenericFailure, format!("lean-pq panicked: {reason}"))
+        Error::new(
+            Status::GenericFailure,
+            format!("lean-pq panicked: {reason}"),
+        )
     })?
 }
 
