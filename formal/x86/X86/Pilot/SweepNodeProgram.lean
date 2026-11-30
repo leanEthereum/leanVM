@@ -1,17 +1,22 @@
 module
 
-public import X86.Pilot.NodeAggCuts
+public import X86.Pilot.NodeAggStepEntry
+public import X86.Pilot.NodeAggStepLen2
+public import X86.Pilot.NodeAggStepDa4
+public import X86.Pilot.SweepST2Program
 public import X86.Code.Placed
 
 /-!
 # Sweep Node in the program
 
 `Node::__aggregate_with::<StableProver>` (`Node_aggregate_with`) by `NodeAggCuts.spec`: its proved callees discharged
-by their program theorems, libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the
+by their program theorems (`Hints::push` by `hintsPushH`, given a nonempty registry and `328 ≤ Kc`), libc's
+allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the
 contracts `NodeAggCallees` states over the models `F` (`Region::plan`, `bytecode_sums`, `from_sums`, `cells`,
-`statement_digest`, `da::digest`, `Hints::push`, `push_count`, `extend`, the pool's task, `aggregate_deferred_claims`,
+`statement_digest`, `da::digest`, `push_count`, `extend`, the pool's task, `aggregate_deferred_claims`,
 `prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), and the function's steps
-(`NodeAggCuts.Steps`, the interface's fourteen parts, not yet proved).
+left (`NodeSteps`: eleven of the interface's fourteen; the entry, the points' lengths and the root's search are proved,
+`entryOk`, `lenOk`, `daOk`).
 -/
 
 namespace X86.Pilot
@@ -28,7 +33,6 @@ structure NodeHyps [XHost] [AllocModel] (F : Fns) (Kc : Nat) : Prop where
   cells : Spec (Host.addrOf X86.Code.F.Cells.offset) (CellsH.Pre Kc) (CellsH.Post F Kc)
   sd : Spec (Host.addrOf X86.Code.F.Statement_statement_digest.offset) (SdH.Pre Kc) (SdH.Post F Kc)
   da : Spec (Host.addrOf X86.Code.F.Da_digest.offset) (DaH.Pre Kc) (DaH.Post F Kc)
-  push : ∀ hs, Spec (Host.addrOf X86.Code.F.Push.offset) (HPush.Pre Kc hs) (HPush.Post Kc hs)
   pushCount : ∀ hs, Spec (Host.addrOf X86.Code.F.Push_count.offset) (PushCountH.Pre Kc hs) (PushCountH.Post F Kc hs)
   extend : ∀ hs os, Spec (Host.addrOf X86.Code.F.Extend.offset) (ExtendH.Pre Kc hs os) (ExtendH.Post Kc hs os)
   task : Spec (Host.addrOf X86.Code.F.New_call.offset) (TaskH.Pre Kc) (TaskH.Post F Kc)
@@ -37,7 +41,8 @@ structure NodeHyps [XHost] [AllocModel] (F : Fns) (Kc : Nat) : Prop where
 
 /-- The callees' contracts in the program, given the unproved ones and `dispatch`'s. -/
 theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {F : Fns} {Kc D : Nat}
-    (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps F Kc) : NodeAggCuts.Calls F Kc D where
+    (hsz : 0 < AllocModel.size) (hK : 328 ≤ Kc) (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps F Kc) :
+    NodeAggCuts.Calls F Kc D where
   plan := Spec.at_entry (X86.Code.F.Plan.placed h) X86.Code.F.Plan.entry_at hy.plan
   bsums := Spec.at_entry (X86.Code.F.Deferred_bytecode_sums.placed h) X86.Code.F.Deferred_bytecode_sums.entry_at
     hy.bsums
@@ -46,7 +51,7 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
   sd := Spec.at_entry (X86.Code.F.Statement_statement_digest.placed h)
     X86.Code.F.Statement_statement_digest.entry_at hy.sd
   da := Spec.at_entry (X86.Code.F.Da_digest.placed h) X86.Code.F.Da_digest.entry_at hy.da
-  push hs := Spec.at_entry (X86.Code.F.Push.placed h) X86.Code.F.Push.entry_at (hy.push hs)
+  push hs := Spec.at_entry (X86.Code.F.Push.placed h) X86.Code.F.Push.entry_at (hintsPushH h hlibc hsz hK hs)
   pushCount hs := Spec.at_entry (X86.Code.F.Push_count.placed h) X86.Code.F.Push_count.entry_at (hy.pushCount hs)
   extend hs os := Spec.at_entry (X86.Code.F.Extend.placed h) X86.Code.F.Extend.entry_at (hy.extend hs os)
   task := Spec.at_entry (X86.Code.F.New_call.placed h) X86.Code.F.New_call.entry_at hy.task
@@ -89,14 +94,33 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
   mal := hlibc.mallocOk
   fr := hlibc.free
 
+/-- The interface's steps not yet proved. -/
+structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
+  lists : NodeAggCuts.ListsOk F k K Kc D
+  sort : NodeAggCuts.SortOk F k K Kc D
+  rawX : NodeAggCuts.RawXOk F k K Kc D
+  rawS : NodeAggCuts.RawSOk F k K Kc D
+  child : NodeAggCuts.ChildOk F k K Kc D
+  scan : NodeAggCuts.ScanOk F k K Kc D
+  reg : NodeAggCuts.RegOk F k K Kc D
+  dup : NodeAggCuts.DupOk F k K Kc D
+  raw : NodeAggCuts.RawOk F k K Kc D
+  wit : NodeAggCuts.WitOk F k K Kc D
+  exit : NodeAggCuts.ExitOk F k K Kc D
+
+theorem NodeSteps.steps [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} (h : NodeSteps F k K Kc D) :
+    NodeAggCuts.Steps F k K Kc D :=
+  ⟨NodeAggStepEntry.entryOk, NodeAggStepLen.lenOk, NodeAggStepDa.daOk, h.lists, h.sort, h.rawX, h.rawS, h.child,
+    h.scan, h.reg, h.dup, h.raw, h.wit, h.exit⟩
+
 /-- `aggregation::node::__aggregate_with::<StableProver>`: its contract at its address in the program, its proved
 callees discharged, libc's allocator succeeding; given `dispatch`'s contract, the unproved callees' (`NodeHyps`) and
-the interface's steps (`NodeAggCuts.Steps`). -/
+the interface's steps left (`NodeSteps`). -/
 theorem nodeAggregateWith [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {F : Fns}
-    {K Kc D : Nat} (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps F Kc)
-    (hs : NodeAggCuts.Steps F X86.Code.F.Node_aggregate_with.offset K Kc D) :
+    {K Kc D : Nat} (hsz : 0 < AllocModel.size) (hK : 328 ≤ Kc) (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps F Kc)
+    (hs : NodeSteps F X86.Code.F.Node_aggregate_with.offset K Kc D) :
     Spec (Host.addrOf X86.Code.F.Node_aggregate_with.offset) (NodeAggDefs.Pre K Kc F) (NodeAggDefs.Post K F) :=
-  NodeAggCuts.spec (X86.Code.F.Node_aggregate_with.placed h) (nodeCalls h hlibc hd hy) hs
+  NodeAggCuts.spec (X86.Code.F.Node_aggregate_with.placed h) (nodeCalls h hlibc hsz hK hd hy) hs.steps
 
 end
 

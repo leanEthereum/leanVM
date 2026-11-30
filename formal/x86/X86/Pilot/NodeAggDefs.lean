@@ -115,10 +115,16 @@ structure Pre (K Kc : Nat) (F : Fns) (m : MachineData) : Prop where
   al : (rspOf m).toNat % 16 = 8
   kLo : 1424 + Kc ≤ K
   aMap : Mapped m.dmem (rspOf m + 8#64) 16 ∧ NoWrap (rspOf m + 8#64) 16
+  /-- The stack argument's end is an address. -/
+  aLt : (rspOf m).toNat + 24 ≤ 2 ^ 64
   oMap : Mapped m.dmem (outOf m) 232 ∧ NoWrap (outOf m) 232
   wSep : Sep (wrL K m)
   roMap : ∀ r ∈ roL m, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2
   roSep : ∀ r ∈ roL m, ∀ w ∈ wrL K m, r.2 ≠ 0 → w.2 ≠ 0 → Apart r.1 r.2 w.1 w.2
+  /-- The guest, the table, the children and the raw headers are distinct objects. -/
+  roSep5 : Sep [(gP m, 160), (tblP m, 8 * nTbl m), (chP m, 160 * nCh m), (rxH m, 24), (rsH m, 24)]
+  /-- Each child's DA commitment is a valid `Option`: its tag byte 0 or 1. -/
+  tags : ∀ i < nCh m, (m.dmem.get? (chA m i + 48#64)).getD 0 ≤ 1
   vecs : VecAt m.dmem (rxH m) 2468 ∧ VecAt m.dmem (rsH m) 7804 ∧ ∀ i < nCh m, VecAt m.dmem (chA m i) 64 ∧
     VecAt m.dmem (chA m i + 24#64) 64 ∧ VecAt m.dmem (chA m i + 88#64) 16
   names : NamesAt m.dmem

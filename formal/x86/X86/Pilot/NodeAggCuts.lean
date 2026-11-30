@@ -136,20 +136,23 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
     (48, word m.dmem (rspOf m))]
 
 /-- **What every cut keeps**: RSP, the caller's words, the stack argument, DF; every byte outside the writable ranges
-and bytes not data memory as at the entry; data memory outside the raw blocks kept. -/
+and bytes not data memory as at the entry; data memory kept, the raw blocks' bytes (freed only past the last cut) and
+the entry's blocks in the registry as at the entry. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = G m
   saves : WordsAt st.data.dmem (SA m) (svWs m)
   arg : word st.data.dmem (rspOf m + 8#64) = word m.dmem (rspOf m + 8#64)
   df : st.data.df = m.df
   fr : SameOutside m.dmem st.data.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none)
-  ko : KeptOut m.dmem st.data.dmem (InAny (rawBlks m))
+  ko : Kept m.dmem st.data.dmem
+  raw : ∀ q, InAny (rawBlks m) q → st.data.dmem.get? q = m.dmem.get? q
+  lv : ∀ q, (m.dmem.get? q).isSome → live st.data.dmem q = live m.dmem q
 
-/-- A cut at directive `p`: the pc, `Body`, the cut's facts `I`. -/
-structure At (k K : Nat) (m : MachineData) (p : Nat) (I : DataMem → Prop) (st : MachineState) : Prop where
+/-- A cut at directive `p`: the pc, `Body`, the cut's facts `I` (memory and registers). -/
+structure At (k K : Nat) (m : MachineData) (p : Nat) (I : MachineData → Prop) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + p)
   bd : Body K m st
-  inv : I st.data.dmem
+  inv : I st.data
 
 /-! ## The model's partial states -/
 
@@ -192,56 +195,148 @@ def hsHead (m : MachineData) : List Strm :=
 def carried (m : MachineData) : List Defer :=
   (inOf m).children.map fun c => (c.point, F.value c.point (F.sums c.point))
 
+/-! ## The cuts' registers and frame words -/
+
+/-- The DA root's child: the first with a root, or the count (`da_pick`). -/
+def daPick (m : MachineData) : Nat := ((inOf m).children.findIdx? (·.da.isSome)).getD (nC m)
+
+/-- The DA root (`da_root`). -/
+def daRoot (m : MachineData) : Option Root := ((inOf m).children.getD (daPick m) ⟨[], [], none, []⟩).da
+
+/-- Root byte `j`'s frame offset: bytes 0 to 6 at 152, 7 to 30 at 568, 31 at 7. -/
+def rootOff (j : Nat) : Nat := if j < 7 then 152 + j else if j < 31 then 561 + j else 7
+
+/-- The DA root as the frame holds it: the tag's byte at 176, the root's bytes at `rootOff`. -/
+def daFr (m : MachineData) (d : DataMem) : Option Root :=
+  if (d.get? (fa m 176)).getD 0 = 0 then none
+  else some ((List.range 32).map fun j => (d.get? (fa m (rootOff j))).getD 0)
+
+/-- The table's length word. -/
+def nTblW (m : MachineData) : BitVec 64 := word m.dmem (gP m + 120#64)
+
+/-- The frame words the entry and the points' loop set (54, 66 to 73). -/
+def ws66 (m : MachineData) : List (Nat × BitVec 64) :=
+  [(24, BitVec.ofNat 64 (32 * nCh m)), (56, BitVec.ofNat 64 (160 * nCh m)), (88, reg m .rcx), (96, chP m),
+    (184, gP m), (240, nTblW m), (248, tblP m),
+    (640, BitVec.ofNat 64 (vars (inOf m)))]
+
+/-- **At 56**: child `i`'s address in RCX, the bytes left in RAX, the table's length and `vars` in RDI and R10. -/
+structure L56 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
+  rax : d.regs.get64 .rax = BitVec.ofNat 64 (160 * (nCh m - i))
+  rcx : d.regs.get64 .rcx = chA m i
+  rdx : d.regs.get64 .rdx = chP m
+  rsi : d.regs.get64 .rsi = gP m
+  rdi : d.regs.get64 .rdi = nTblW m
+  r8 : d.regs.get64 .r8 = reg m .rcx
+  r9 : d.regs.get64 .r9 = tblP m
+  r10 : d.regs.get64 .r10 = BitVec.ofNat 64 (vars (inOf m))
+  r11 : d.regs.get64 .r11 = BitVec.ofNat 64 (32 * nCh m)
+  r13 : d.regs.get64 .r13 = outOf m
+  r14 : d.regs.get64 .r14 = rsH m
+  r15 : d.regs.get64 .r15 = rxH m
+  w56 : word d.dmem (fa m 56) = BitVec.ofNat 64 (160 * nCh m)
+
+/-- **At 81**: child `i`'s offset in RAX, its index in R12, the end in RCX; the frame words. -/
+structure L81 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
+  rax : d.regs.get64 .rax = BitVec.ofNat 64 (160 * i)
+  r12 : d.regs.get64 .r12 = BitVec.ofNat 64 i
+  rcx : d.regs.get64 .rcx = BitVec.ofNat 64 (160 * nCh m)
+  rdx : d.regs.get64 .rdx = chP m
+  r8 : d.regs.get64 .r8 = reg m .rcx
+  r15 : d.regs.get64 .r15 = rxH m
+  ws : WordsAt d.dmem (G m) ((48, rsH m) :: (80, outOf m) :: ws66 m)
+
+/-- **A block the function allocated** at `p`, of `n` bytes: nonnull, in the registry, data memory, not wrapping, apart
+from the registry, no byte of it data memory at the entry. -/
+structure Blk (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop where
+  nz : p ≠ 0
+  live : live d p = some n
+  map : Mapped d p n
+  nw : NoWrap p n
+  ag : Apart p n base size
+  fr : ∀ i < n, m.dmem.get? (p + BitVec.ofNat 64 i) = none
+
+/-- **At 141**: the lists' vector allocated (capacity at 384, pointer at 392 and in R13, length 0 at 400), child `i`'s
+address in R15, its element's offset in RBX, the end in R14, the result's slot at RBP (704), `da_pick` in R12. -/
+structure L141 (m : MachineData) (i : Nat) (d : MachineData) : Prop where
+  r13 : d.regs.get64 .r13 = word d.dmem (fa m 392)
+  rbx : d.regs.get64 .rbx = BitVec.ofNat 64 (48 * i)
+  r14 : d.regs.get64 .r14 = BitVec.ofNat 64 (48 * nCh m)
+  r15 : d.regs.get64 .r15 = chA m i
+  rbp : d.regs.get64 .rbp = fa m 704
+  r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (daPick m)
+  ws : WordsAt d.dmem (G m) ((32, rxH m) :: (48, rsH m) :: (80, outOf m) :: (384, reg m .rcx) :: (400, 0) :: ws66 m)
+  ne : (d.dmem.get? (fa m 6)).getD 0 = 1
+  da : daFr m d.dmem = daRoot m
+  blk : Blk m d.dmem (word d.dmem (fa m 392)) (48 * nCh m)
+
+/-- **At 174**: the lists' vector (capacity 304, pointer 312, length 320; pointer and length also at 8 and 16),
+element `j`'s address in RDX, the end in RAX, `da_pick` in R12, the root in the frame. -/
+structure L174 (m : MachineData) (j : Nat) (d : MachineData) : Prop where
+  rdx : d.regs.get64 .rdx = word d.dmem (fa m 312) + BitVec.ofNat 64 (48 * j)
+  rax : d.regs.get64 .rax = word d.dmem (fa m 312) + BitVec.ofNat 64 (48 * nCh m)
+  r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (daPick m)
+  r13 : d.regs.get64 .r13 = outOf m
+  r14 : d.regs.get64 .r14 = rsH m
+  r15 : d.regs.get64 .r15 = rxH m
+  ws : WordsAt d.dmem (G m) ((8, word d.dmem (fa m 312)) :: (16, reg m .rcx) :: (304, reg m .rcx) ::
+    (320, reg m .rcx) :: ws66 m)
+  ne : (d.dmem.get? (fa m 6)).getD 0 = if nCh m = 0 then 0 else 1
+  da : daFr m d.dmem = daRoot m
+
 /-! ## The cuts' facts -/
 
 /-- Children `< i`'s points of `vars` coordinates. -/
-def ILen (m : MachineData) (i : Nat) (_ : DataMem) : Prop :=
-  i ≤ nC m ∧ ∀ j < i, (childOf m j).point.length = vars (inOf m)
+def ILen (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
+  i ≤ nC m ∧ (∀ j < i, (childOf m j).point.length = vars (inOf m)) ∧ L56 m i d
 
-/-- All points checked, children `< i` without a root. -/
-def IDa (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
-  ILen m (nC m) d ∧ i ≤ nC m ∧ ∀ j < i, (childOf m j).da = none
+/-- All points checked, children `< i` without a root, child `i` next. -/
+def IDa (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
+  (∀ j < nC m, (childOf m j).point.length = vars (inOf m)) ∧ i < nC m ∧ (∀ j < i, (childOf m j).da = none) ∧
+    L81 m i d
 
 /-- Children `< i`'s claim lists in the vector at 384. -/
-def ILists (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
-  ILen m (nC m) d ∧ i < nC m ∧ ∀ j < i,
-    claimsV d (ptrAt d (fa m 384) + BitVec.ofNat 64 (48 * j)) = (childOf m j).xmss ∧
-    claimsV d (ptrAt d (fa m 384) + BitVec.ofNat 64 (48 * j + 24)) = (childOf m j).sphincs
+def ILists (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
+  (∀ j < nC m, (childOf m j).point.length = vars (inOf m)) ∧ i < nC m ∧ (∀ j < i,
+    claimsV d.dmem (ptrAt d.dmem (fa m 384) + BitVec.ofNat 64 (48 * j)) = (childOf m j).xmss ∧
+    claimsV d.dmem (ptrAt d.dmem (fa m 384) + BitVec.ofNat 64 (48 * j + 24)) = (childOf m j).sphincs) ∧ L141 m i d
 
 /-- Children `< j`'s lists sorted. -/
-def ISort (m : MachineData) (j : Nat) (_ : DataMem) : Prop :=
-  j ≤ nC m ∧ ∀ i < j, sorted (childOf m i).xmss && sorted (childOf m i).sphincs
+def ISort (m : MachineData) (j : Nat) (d : MachineData) : Prop :=
+  j ≤ nC m ∧ (∀ i < j, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ L174 m j d
 
 /-- The raw signers' claims `< j` collected (leanXMSS, then leanSPHINCS). -/
-def IRawX (m : MachineData) (j : Nat) (d : DataMem) : Prop := ISort m (nC m) d ∧ j < (inOf m).xmss.length
-def IRawS (m : MachineData) (j : Nat) (d : DataMem) : Prop := ISort m (nC m) d ∧ j < (inOf m).sphincs.length
+def IRawX (m : MachineData) (j : Nat) (_ : MachineData) : Prop :=
+  (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ j < (inOf m).xmss.length
+def IRawS (m : MachineData) (j : Nat) (_ : MachineData) : Prop :=
+  (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ j < (inOf m).sphincs.length
 
 /-- After the plans: the claims vector at 192 holds children `< i`'s placeholder and carried claims. -/
-def IChild (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
-  i < nC m ∧ lenAt d (fa m 192) = 2 * i ∧ ∀ j < i, ∀ c, (carried F m)[j]? = some c →
-    vecV d (ptrAt d (fa m 192) + BitVec.ofNat 64 (80 * j + 40)) = c.1 ∧
-    word128 d (ptrAt d (fa m 192) + BitVec.ofNat 64 (80 * j + 64)) = c.2
+def IChild (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
+  i < nC m ∧ lenAt d.dmem (fa m 192) = 2 * i ∧ ∀ j < i, ∀ c, (carried F m)[j]? = some c →
+    vecV d.dmem (ptrAt d.dmem (fa m 192) + BitVec.ofNat 64 (80 * j + 40)) = c.1 ∧
+    word128 d.dmem (ptrAt d.dmem (fa m 192) + BitVec.ofNat 64 (80 * j + 64)) = c.2
 
 /-- After `dispatch`: witnesses `< i` checked. -/
-def IScan (m : MachineData) (i : Nat) (_ : DataMem) : Prop :=
+def IScan (m : MachineData) (i : Nat) (_ : MachineData) : Prop :=
   i ≤ nC m + (rgX F m).rawOrder.length + (rgS F m).rawOrder.length ∧ ∀ j < i, (F.wit j).isSome
 
 /-- The hints at 128. -/
-def IHs (m : MachineData) (hs : List Strm) (d : DataMem) : Prop := HintsAt d (fa m 128) hs
+def IHs (m : MachineData) (hs : List Strm) (d : MachineData) : Prop := HintsAt d.dmem (fa m 128) hs
 
-def IReg (m : MachineData) (r : Nat) (d : DataMem) : Prop := r < 2 ∧ IHs m (hsReg F m r) d
-def IDup (m : MachineData) (r : Nat) (d : DataMem) : Prop := r < 2 ∧ IHs m (hsDup F m r) d
+def IReg (m : MachineData) (r : Nat) (d : MachineData) : Prop := r < 2 ∧ IHs m (hsReg F m r) d
+def IDup (m : MachineData) (r : Nat) (d : MachineData) : Prop := r < 2 ∧ IHs m (hsDup F m r) d
 /-- The raw signatures' pushes of regions `< r`: `hsHead` when `r = 2`. -/
-def IRaw (m : MachineData) (r : Nat) (d : DataMem) : Prop :=
+def IRaw (m : MachineData) (r : Nat) (d : MachineData) : Prop :=
   r < 2 ∧ ∃ hs, IHs m hs d ∧ (r = 0 → hs = hsDup F m 2)
 
 /-- Children `< i`'s pushes. -/
-def IWit (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
+def IWit (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
   i < nC m ∧ IHs m ((childHints F { inOf m with children := (inOf m).children.take i } (rgX F m) (rgS F m)
     (carried F m) (((wits F m).take i).map (·.2)) (hsHead F m))) d
 
 /-- All the children's pushes. -/
-def IDefer (m : MachineData) (d : DataMem) : Prop :=
+def IDefer (m : MachineData) (d : MachineData) : Prop :=
   IHs m (childHints F (inOf m) (rgX F m) (rgS F m) (carried F m) (((wits F m).take (nC m)).map (·.2))
     (hsHead F m)) d
 
@@ -414,7 +509,7 @@ theorem fromLists {i : Nat} {st : MachineState} (h : At k K m 141 (ILists m i) s
 
 theorem fromDa {i : Nat} {st : MachineState} (h : At k K m 81 (IDa m i) st) :
     Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (nC m) (fun _ _ h => h.inv.2.1) (hs.da hp hc m hpre) h)
+  Eventually.bind (loopTo (nC m) (fun _ _ h => Nat.le_of_lt h.inv.2.1) (hs.da hp hc m hpre) h)
     fun _ h => fromLists hs hp hc hpre h
 
 theorem fromLen {i : Nat} {st : MachineState} (h : At k K m 56 (ILen m i) st) :

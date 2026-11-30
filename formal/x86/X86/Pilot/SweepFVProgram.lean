@@ -21,7 +21,7 @@ open X86.Pilot.DropCall X86.Pilot.DropCallSeq X86.Pilot.FvPModel
 /-- The callees' contracts in the program. -/
 theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {M : Ms} {Kn Kc D : Nat}
     (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps M.F Kc)
-    (hns : NodeAggCuts.Steps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D)
+    (hsz : 0 < AllocModel.size) (hK : 328 ≤ Kc) (hns : NodeSteps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D)
     (htb : Spec (Host.addrOf X86.Code.F.To_bytes.offset) ToBytes.Pre ToBytes.Post) : FvPCalls.Calls M Kn Kc where
   fill := Spec.at_entry (X86.Code.F.Fill.placed h) X86.Code.F.Fill.entry_at (readerFill h)
   str := Spec.at_entry (X86.Code.F.String.placed h) X86.Code.F.String.entry_at (readerString h hlibc)
@@ -56,7 +56,7 @@ theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
   dPaths := Spec.at_entry (X86.Code.F.Drop_7.placed h) X86.Code.F.Drop_7.entry_at (dropLoop_merkle h hlibc)
   dPhases := Spec.at_entry (X86.Code.F.Drop_8.placed h) X86.Code.F.Drop_8.entry_at (dropCall_merkles h hlibc)
   node := Spec.at_entry (X86.Code.F.Node_aggregate_with.placed h) X86.Code.F.Node_aggregate_with.entry_at
-    (nodeAggregateWith h hlibc hd hy hns)
+    (nodeAggregateWith h hlibc hsz hK hd hy hns)
   tb2 := Spec.at_entry (X86.Code.F.To_bytes_2.placed h) X86.Code.F.To_bytes_2.entry_at (toBytes2 h hlibc)
   tb := Spec.at_entry (X86.Code.F.To_bytes.placed h) X86.Code.F.To_bytes.entry_at htb
   mc := memcpy h
@@ -80,11 +80,11 @@ libc's allocator succeeding; given the node's hypotheses (`dispatch`'s contract,
 `AggregateProof::to_bytes`'s contract and the interface's unproved steps. -/
 theorem leanvmFvProveOfParts [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {M : Ms}
     {K Kn Kc D : Nat} (hd : DispatchKit.DispatchSpec D) (hy : NodeHyps M.F Kc)
-    (hns : NodeAggCuts.Steps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D)
+    (hsz : 0 < AllocModel.size) (hK : 328 ≤ Kc) (hns : NodeSteps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D)
     (htb : Spec (Host.addrOf X86.Code.F.To_bytes.offset) ToBytes.Pre ToBytes.Post)
     (hs : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc) :
     Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (FvPDefs.Pre K Kn M) (FvPDefs.Post K M) :=
-  FvPCuts.spec (X86.Code.F.Leanvm_fv_prove.placed h) (fvCalls h hlibc hd hy hns htb)
+  FvPCuts.spec (X86.Code.F.Leanvm_fv_prove.placed h) (fvCalls h hlibc hd hy hsz hK hns htb)
     ⟨hs.guest, hs.dec, hs.child, hs.x, hs.s0, hs.sp, hs.node, hs.tb, hs.out, FvPRet.errOk, FvPRet.retOk⟩
 
 end
