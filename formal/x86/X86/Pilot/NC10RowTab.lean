@@ -23,13 +23,28 @@ def opEndB : List UInt8 := [5, 5, 5, 7, 5, 14]
 def cntEndB : List UInt8 := [13, 13, 7, 14, 12, 92]
 def cntStartB : List UInt8 := [9, 9, 5, 10, 8, 65]
 
-/-- **The switch tables' bytes.** -/
+/-- A number's eight little-endian bytes, for numbers below 256. -/
+def le8 (n : Nat) : List UInt8 := [n.toUInt8, 0, 0, 0, 0, 0, 0, 0]
+/-- The anonymous tables' bytes: a zero cell, `KECCAK_CELLS`, `FREE_LIMB`, a reads table. -/
+def zB : List UInt8 := List.replicate 24 0
+def kcB : List UInt8 := (List.range 26).flatMap fun c => le8 (keccakCells c).1 ++ le8 (keccakCells c).2
+def flB : List UInt8 := le8 8 ++ le8 1 ++ le8 0 ++ le8 0
+def rdB (tab : Nat) : List UInt8 := (readsT tab).flatMap fun e => le8 e.1 ++ le8 e.2.1 ++ le8 (if e.2.2 then 1 else 0)
+
+/-- **The switch tables' bytes**, the anonymous tables', `F64::inv`'s. -/
 structure BPt [Labels] (m : MachineData) : Prop where
   sw0 : BytesAt m.dmem (swA "") rowLenB
   sw1 : BytesAt m.dmem (swA ".803") rowLenB
   sw2 : BytesAt m.dmem (swA ".804") opEndB
   sw3 : BytesAt m.dmem (swA ".805") cntEndB
   sw4 : BytesAt m.dmem (swA ".806") cntStartB
+  z : BytesAt m.dmem (anA "33") zB
+  kc : BytesAt m.dmem (anA "34") kcB
+  fl : BytesAt m.dmem (anA "36") flB
+  r37 : BytesAt m.dmem (anA "37") (rdB 3)
+  r38 : BytesAt m.dmem (anA "38") (rdB 4)
+  r39 : BytesAt m.dmem (anA "39") (rdB 0)
+  inv : BytesAt m.dmem (Labels.label F64Inv.tL).toBitVec F64Inv.stepBytes
 
 theorem rowLenB_eq : ∀ tab (h : tab < rowLenB.length), (rowLenB[tab]'h).toNat = tget rowLenT tab := by decide +kernel
 theorem opEndB_eq : ∀ tab (h : tab < opEndB.length), (opEndB[tab]'h).toNat = tget opEndT tab := by decide +kernel

@@ -83,14 +83,36 @@ theorem RO.sub' {m : MachineData} {a : BitVec 64} {n : Nat} (h : RO m a n) {o w 
     unfold Apart at a1 ⊢
     omega
 
+/-- The row's anonymous tables: `.33` (a zero cell), `.34` (`KECCAK_CELLS`), `.36` (`FREE_LIMB`), `.37` to `.39`
+(the reads of `DEREF`, `JUMP` and the others). -/
+def anL (n : String) : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7." ++ n
+abbrev anA [Labels] (n : String) : BitVec 64 := (Labels.label (anL n)).toBitVec
+
+/-- `outputs`' length. -/
+def outN (m : MachineData) : Nat := (cw m 40).toNat
+/-- `prog[pc]`'s tag. -/
+def opTag (m : MachineData) (R : Nat) : Nat := (wordN m.dmem (opA m R) 1).toNat
+/-- The tags a table's rows may hold: `KECCAK`'s, else (but `SET`) `XOR`, `MUL`, `DEREF` or `JUMP`. -/
+def TagOk (tab g : Nat) : Prop := if tab = 5 then g = 5 else tab = 2 ∨ (g ≤ 4 ∧ g ≠ 2)
+/-- `KECCAK`'s free limb's cell. -/
+def freeCell (m : MachineData) (R : Nat) : Nat :=
+  (fpOf m R + offs m R (keccakCells (freeLimb (inOdd m R)).1).1 + (keccakCells (freeLimb (inOdd m R)).1).2) % 2 ^ 32
+/-- The cells a row reads. -/
+def cellsRead (m : MachineData) (R : Nat) : List Nat :=
+  if tabOf m = 5 then [freeCell m R] else if tabOf m = 2 then [] else (readsT (tabOf m)).map fun e => cellOf m R e.1
+/-- A cell in its page, if its page exists (`Memory::word`'s bounds check). -/
+def InPage (m : MachineData) (x : Nat) : Prop := x / 65536 < pagesN m → x % 65536 < cellsN m (x / 65536)
+
 /-- The objects the row reads, at the entry: `&n_rows`, `self`, `&table`, `skip`'s ends, `padding` (the vector), the
 table's trace rows (the vector, its words), `gpow`, `padding`'s words, `program`, the stacked bytecode, the switch
-tables. -/
+tables; `mem`, its pages, `prog`, `outputs`, the anonymous tables and `F64::inv`'s. -/
 def objs [Labels] (m : MachineData) : List (BitVec 64 × Nat) :=
   [(cw m 8, 8), (cw m 16, 40), (cw m 24, 1), (cw m 48, 8), (cw m 56, 8), (cw m 64, 24), (rowsE m, 24),
     (rowsP m, 4 * rowsN m), (gpowP m, 8 * gpowN m), (padP m, 8 * padN m), (fw m 32, 128),
     (pw m 112, 8 * (pw m 120).toNat), (swA "", 6), (swA ".803", 6), (swA ".804", 6), (swA ".805", 6),
-    (swA ".806", 6)]
+    (swA ".806", 6), (fw m 8, 24), (pagesP m, 24 * pagesN m), (pw m 8, 40 * plen m), (cw m 32, 200 * outN m),
+    (anA "33", 24), (anA "34", 416), (anA "36", 32), (anA "37", 48), (anA "38", 72), (anA "39", 48),
+    ((Labels.label F64Inv.tL).toBitVec, 128)]
 
 /-- **The row's precondition**: the objects read, apart; the table, its bounds (the Rust's indexing), the width. -/
 structure BPr [Labels] (m : MachineData) : Prop where
@@ -109,6 +131,13 @@ structure BPr [Labels] (m : MachineData) : Prop where
   skPad : skS m ≤ padN m
   skEnd : skE m ≤ padN m
   padLen : padN m - skE m = widthOf m - skS m
+  pcLt : ∀ R < nRows m, pcOf m R < plen m
+  tag : ∀ R < nRows m, TagOk (tabOf m) (opTag m R)
+  odd : tabOf m = 5 → ∀ R < nRows m, inOdd m R < 2
+  outLen : tabOf m = 5 → ∀ R < nRows m, R < outN m
+  cells : ∀ q < pagesN m, RO m (word m.dmem (pageE m q + BitVec.ofNat 64 8)) (24 * cellsN m q)
+  cellOk : ∀ R < nRows m, ∀ x ∈ cellsRead m R, InPage m x
+  lab : ∀ n ∈ ["33", "37", "38", "39"], (anA n).toNat < 2 ^ 32
 
 section
 variable [Labels] {m : MachineData} (hr : BPr m)
@@ -131,6 +160,17 @@ theorem BPr.sw1 : RO m (swA ".803") 6 := hr.ro 13 (by simp [objs])
 theorem BPr.sw2 : RO m (swA ".804") 6 := hr.ro 14 (by simp [objs])
 theorem BPr.sw3 : RO m (swA ".805") 6 := hr.ro 15 (by simp [objs])
 theorem BPr.sw4 : RO m (swA ".806") 6 := hr.ro 16 (by simp [objs])
+theorem BPr.memR : RO m (fw m 8) 24 := hr.ro 17 (by simp [objs])
+theorem BPr.pages : RO m (pagesP m) (24 * pagesN m) := hr.ro 18 (by simp [objs])
+theorem BPr.progA : RO m (pw m 8) (40 * plen m) := hr.ro 19 (by simp [objs])
+theorem BPr.outs : RO m (cw m 32) (200 * outN m) := hr.ro 20 (by simp [objs])
+theorem BPr.zR : RO m (anA "33") 24 := hr.ro 21 (by simp [objs])
+theorem BPr.kcR : RO m (anA "34") 416 := hr.ro 22 (by simp [objs])
+theorem BPr.flR : RO m (anA "36") 32 := hr.ro 23 (by simp [objs])
+theorem BPr.r37 : RO m (anA "37") 48 := hr.ro 24 (by simp [objs])
+theorem BPr.r38 : RO m (anA "38") 72 := hr.ro 25 (by simp [objs])
+theorem BPr.r39 : RO m (anA "39") 48 := hr.ro 26 (by simp [objs])
+theorem BPr.invR : RO m (Labels.label F64Inv.tL).toBitVec 128 := hr.ro 27 (by simp [objs])
 
 theorem BPr.rowsGpow : Apart (rowsP m) (4 * rowsN m) (gpowP m) (8 * gpowN m) :=
     hr.apart 7 8 (by decide) (by simp [objs])
