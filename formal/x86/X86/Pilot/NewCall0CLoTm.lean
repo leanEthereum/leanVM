@@ -60,6 +60,7 @@ theorem tm_call {k ret : Nat} {env : Env}
       (∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q) →
       (∀ t < 3, TryMap.LayAt st1.data st2.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) →
       (∀ t < 3, TryMapLv.LvL st1.data st2.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) →
+      TryMapLv.LAp st1.data st2.data.dmem (vA m 2256) 0 →
       Eventually (stepX) Rr st2) :
     Eventually (stepX) Rr st1 := by
   obtain ⟨g0, -, g2, g3, g4, g5, g6⟩ := geo hpre
@@ -118,7 +119,7 @@ theorem tm_call {k ret : Nat} {env : Env}
       bW := fun t ht h0 => apart_fresh (by omega) (by omega) (hbN t ht) (hbF t ht h0) hWd0.1
       bG := hbG }
   refine call_leaf hpc htm hpre1 fun st2 hpc2 hsp2 hQ => ?_
-  obtain ⟨⟨hlay, hfr, hsv⟩, hlv, hlo⟩ := hQ
+  obtain ⟨⟨hlay, hfr, hsv⟩, hlv, hlo, hap⟩ := hQ
   have hWnw : NoWrap (TryMap.W st1.data) (stack + 376) := hWd0.2.mono (by omega)
   have hfr' : SameOutside st1.data.dmem st2.data.dmem (TmY m st1.data.dmem) := hfr.mono fun q hq => by
     rcases hq with h | h | h | h
@@ -157,11 +158,14 @@ theorem tm_call {k ret : Nat} {env : Env}
     (hk01.trans hsv.2.1) (hsv.2.2.trans hdf1) (by rw [hsp2, hsp1, BitVec.add_assoc]; rfl)
     (fun q hq => (hlv q (hk01 q hq)).trans (congrFun hlv01 q))
   have e : TryMap.outOf st1.data = vA m 2256 := hrdi
-  refine cont st2 hpc2 hB2 hsv.1 hfr' hsv.2.1 hlv (fun t ht => ?_) fun t ht => ?_
+  refine cont st2 hpc2 hB2 hsv.1 hfr' hsv.2.1 hlv (fun t ht => ?_) (fun t ht => ?_)
+    fun t ht t' ht' _ hn hn' => ?_
   · rw [← e]
     exact hlay t ht
   · rw [← e]
     exact hlo t ht
+  · rw [← e]
+    exact hap t ht t' ht' hn hn'
 
 end
 

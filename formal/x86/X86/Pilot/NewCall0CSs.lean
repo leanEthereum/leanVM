@@ -60,7 +60,7 @@ theorem ss_call {k ret c : Nat} {env : Env}
     omega
   have tab : ∀ {a : BitVec 64} {n : Nat}, RC m a n → n ≤ 976 → 0 < n →
       Apart a n (SkipSamples.F st1.data) 976 ∧ Apart a n (T m) 328 := fun h hn hn0 => by
-    have := h.K
+    have := h.K hn0
     unfold Apart at this ⊢
     rw [hFn, hTn]
     omega

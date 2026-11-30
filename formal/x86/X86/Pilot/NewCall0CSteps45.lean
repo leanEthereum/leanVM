@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.NewCall0CSteps44
 public import X86.Pilot.NewCall0CSd3
+public import X86.Pilot.NewCall0CDf
 public import X86.Pilot.NewCall0CRa
 public import X86.Pilot.NewCall0W8
 import all X86.Pilot.NewCall0W8
@@ -48,10 +49,10 @@ theorem x1969_of {k : Nat} {m : MachineData} {i : Nat} {d0 : DataMem} {st st1 : 
     (h12 : st1.data.regs.get64 .r12 = st.data.regs.get64 .r12)
     (h15 : st1.data.regs.get64 .r15 = st.data.regs.get64 .r15) (hnr : chRes m i = none) :
     X1969 k m i d0 0 st1 := by
-  obtain ⟨pt, c, m1, d1, m2, hG, hV, h15', hLo, hP, hLK, hQ, hk2, hbx', h12', hlay⟩ := hX.lo
+  obtain ⟨pt, c, m1, d1, m2, hG, hV, h15', hLo, hP, hLK, hQ, hk2, hbx', h12', hlay, hap, hmb⟩ := hX.lo
   exact ⟨hpc, hB, by decide, by decide, h14, hnr, pt, c, m1, d1, m2, by rw [he]; exact hG, by rw [he]; exact hV,
     h15.trans h15', hLo, hP, by rw [he]; exact hLK, hQ, hk2, hbx.trans hbx', h12.trans h12',
-    fun t ht _ => by rw [he]; exact hlay t ht⟩
+    fun t ht _ => by rw [he]; exact hlay t ht, by rw [he]; exact hap, by rw [he]; exact hmb⟩
 
 /-- **`gen_verify`'s capacity check** (1957 to 1969 or 2044). -/
 theorem s1957 {k : Nat} (hp : Placed code k)
@@ -61,7 +62,7 @@ theorem s1957 {k : Nat} (hp : Placed code k)
   obtain ⟨g0, -, g2, g3, -, g5, g6⟩ := geo hpre
   have hK : KS = 65536 := rfl
   obtain ⟨hmR, hnR⟩ := mapR hpre hX.cb.cf.kept
-  obtain ⟨pt, c, m1, d1, m2, hG, hV, h15, hLo, hP, hLK, hQ, hk2, hbx, h12, hlay⟩ := hX.lo
+  obtain ⟨pt, c, m1, d1, m2, hG, hV, h15, hLo, hP, hLK, hQ, hk2, hbx, h12, hlay, hap, hmb⟩ := hX.lo
   have hch := hc.chE i hX.cb.rng
   have hkm : Kept m.dmem st.data.dmem := hX.cb.k0.trans hX.cb.kp
   have hchM : Mapped st.data.dmem (chA m i) 136 := fun j hj => hch.M.of_kept hkm j (by omega)
@@ -69,7 +70,7 @@ theorem s1957 {k : Nat} (hp : Placed code k)
     have := hch.N
     unfold NoWrap at this ⊢
     omega
-  have hpK := hch.K
+  have hpK := hch.K (by decide)
   unfold Apart at hpK
   have hpR : (R m).toNat + 3392 ≤ (chA m i).toNat ∨ (chA m i).toNat + 136 ≤ (R m).toNat := by
     omega_only [hpK, g0, g2, g3, hK]
@@ -155,6 +156,8 @@ theorem s1957 {k : Nat} (hp : Placed code k)
         have := hY1 q hq
         have := hZ1 q (by omega)
         exact .inr (.inr ⟨by omega, by omega, by omega⟩)) ht (hlay t ht)
+    have hap1 := lap_keep hpre hf1 (fun q hq => by have := hY1 q hq; omega) hap
+    have hmb1 := hmb.keep hpre hf1 (fun q hq => by have := hY1 q hq; exact ⟨by omega, by omega⟩)
     have hLK1 : SameOutside d1.dmem st1.data.dmem (LoX m d1.dmem) := (hLK.trans hf1).mono fun q hq =>
       hq.elim id fun h => by
         have := hY1 q h
@@ -181,6 +184,15 @@ theorem s1957 {k : Nat} (hp : Placed code k)
       · exact .inl (fresh_at hfa hq)
       · exact .inr (.inl hq)
       · exact .inr (.inr ⟨by omega_only [hq, g0, g2, g3, hK], by omega, hq.2⟩)
+    have hYB : ∀ q, (InRange (reg st2.data .rax) 131072 q ∨ InRange base size q ∨
+        (R m).toNat + 8 - (stack + 32) ≤ q.toNat ∧ q.toNat < (R m).toNat + 8) →
+        q.toNat < (R m).toNat + 16 ∨ (R m).toNat + 3392 ≤ q.toNat := fun q hq => by
+      rcases hYA q hq with h | h | h
+      · have := nin_fr hpre hmR1 (.inr h)
+        omega
+      · have := nin_fr hpre hmR1 (.inl h)
+        omega
+      · exact .inl (by omega)
     have k2 : ∀ o, 16 ≤ o → o + 8 ≤ 3392 → word st2.data.dmem (vA m o) = word st1.data.dmem (vA m o) :=
       fun o h1 h2 => fw_keep hpre hco h2 fun q hq => by omega
     have wd : ∀ o, o + 8 ≤ 3392 → word st1.data.dmem (R m + BitVec.ofNat 64 o) =
@@ -213,7 +225,9 @@ theorem s1957 {k : Nat} (hp : Placed code k)
         · exact .inl h
         · exact .inr (.inl h)
         · exact .inr (.inr ⟨h.1, h.2.1, by omega⟩)) ht (hlay1 t ht),
-      hL8, hmu40⟩, ?_, ?_, ?_, hFB2, hnz2⟩
+      lap_keep hpre hfine (fun q hq => by have := hYB q hq; omega) hap1,
+      hmb1.keep hpre hfine (fun q hq => by have := hYB q hq; exact ⟨by omega, by omega⟩), hL8, hmu40⟩, ?_, ?_, ?_,
+      hFB2, hnz2⟩
     · rw [k2 160 (by decide) (by decide)]
       exact (wd 160 (by decide)).trans (by rw [l160]; rfl)
     · rw [k2 168 (by decide) (by decide)]

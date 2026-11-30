@@ -32,7 +32,7 @@ theorem s1788 {k : Nat} (hp : Placed code k) : S1788 k := by
   obtain ⟨r, w, hq, hns, hV, h14, hbp, h56, hok, her⟩ := hX.ly
   have hTQ : TQ m i d0 r w st := ⟨hq, hns, hV, h14, hbp, h56, hX.y4, hX.dp, hX.hs.toQ⟩
   have hkm : Kept m.dmem st.data.dmem := hX.cb.cf.kept
-  have hfK := hc.tw.K
+  have hfK := hc.tw.K (by decide)
   unfold Apart at hfK
   let E := Env.ofMachine st.data [(R m, 3392), (KeccakF.tbl twL, 48)] (fun _ => 0) 0
   have hwf : E.WF := by env_with [⟨hmR, hnR⟩, ⟨hc.tw.M.of_kept hkm, hc.tw.N⟩] [hfK, g0, g2, g3, g4, hK]

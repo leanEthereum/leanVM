@@ -100,7 +100,7 @@ theorem s1858 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
   have hpr : RC m (prA m i) 48 := (hc.chE i hi).sub (o := 112) (k := 48) (by decide) (by decide)
   have hkm : Kept m.dmem st.data.dmem := hX.cb.k0.trans hX.cb.kp
   have hpM := hpr.M.of_kept hkm
-  have hfK := hpr.K
+  have hfK := hpr.K (by decide)
   unfold Apart at hfK
   let E := Env.ofMachine st.data [(R m, 3392), (prA m i, 48)] (fun _ => 0) (Host.addrOf (k + 1869)).toBitVec
   have hwf : E.WF := by env_with [⟨hmR, hnR⟩, ⟨hpM, hpr.N⟩] [hfK, g0, g2, g3, g4, hK]

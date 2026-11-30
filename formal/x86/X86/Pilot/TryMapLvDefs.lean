@@ -28,16 +28,42 @@ def LvE (m : MachineData) (d : DataMem) : Prop := ∀ q, (m.dmem.get? q).isSome 
 def LvL (m : MachineData) (d : DataMem) (a : BitVec 64) (t : Nat) : Prop :=
   nT m t ≠ 0 → live d (word d (a + BitVec.ofNat 64 8)) = some (8 * nT m t)
 
-/-- What a point of turn `i` carries. -/
+/-- What a point of turn `i` carries: the first `i` slots' blocks live and pairwise apart. -/
 structure Lv (m : MachineData) (i : Nat) (d : DataMem) : Prop where
   e : LvE m d
   l : ∀ t < i, LvL m d (slot m t) t
+  ap : ∀ t < i, ∀ t' < t, nT m t ≠ 0 → nT m t' ≠ 0 →
+    Apart (blkW m d t) (8 * nT m t) (blkW m d t') (8 * nT m t')
 
-/-- `Post`, every registry entry at a data byte of the entry kept, the three layouts' blocks live. -/
+/-- Layout `i`'s output block (at `B + 40`) apart from the first `i` slots' blocks. -/
+def OA (m : MachineData) (d : DataMem) (i : Nat) : Prop :=
+  nT m i ≠ 0 → ∀ t < i, nT m t ≠ 0 →
+    Apart (word d (B m + BitVec.ofNat 64 32 + BitVec.ofNat 64 8)) (8 * nT m i) (blkW m d t) (8 * nT m t)
+
+omit [AllocModel] in
+theorem OA.keep {m : MachineData} {d d' : DataMem} {i : Nat} (h : OA m d i)
+    (hw : word d' (B m + BitVec.ofNat 64 32 + BitVec.ofNat 64 8) =
+      word d (B m + BitVec.ofNat 64 32 + BitVec.ofNat 64 8))
+    (hb : ∀ t < i, blkW m d' t = blkW m d t) : OA m d' i := fun hn t ht hn' => by
+  rw [hw, hb t ht]
+  exact h hn t ht hn'
+
+/-- `Post`, every registry entry at a data byte of the entry kept, the three layouts' blocks live and pairwise
+apart. -/
 def PostLv [XHost] (m m' : MachineData) : Prop :=
-  Post m m' ∧ LvE m m'.dmem ∧ ∀ t < 3, LvL m m'.dmem (outOf m + BitVec.ofNat 64 (32 * t)) t
+  Post m m' ∧ LvE m m'.dmem ∧ (∀ t < 3, LvL m m'.dmem (outOf m + BitVec.ofNat 64 (32 * t)) t) ∧
+    ∀ t < 3, ∀ t' < t, nT m t ≠ 0 → nT m t' ≠ 0 →
+      Apart (word m'.dmem (outOf m + BitVec.ofNat 64 (32 * t) + BitVec.ofNat 64 8)) (8 * nT m t)
+        (word m'.dmem (outOf m + BitVec.ofNat 64 (32 * t') + BitVec.ofNat 64 8)) (8 * nT m t')
 
-theorem Lv.start (m : MachineData) : Lv m 0 m.dmem := ⟨fun _ _ => rfl, fun _ h => absurd h (by omega)⟩
+/-- The layouts at `a + 32 t` from `j` on: their blocks pairwise apart, when not empty. -/
+def LAp (m : MachineData) (d : DataMem) (a : BitVec 64) (j : Nat) : Prop :=
+  ∀ t < 3, ∀ t' < t, j ≤ t' → nT m t ≠ 0 → nT m t' ≠ 0 →
+    Apart (word d (a + BitVec.ofNat 64 (32 * t) + BitVec.ofNat 64 8)) (8 * nT m t)
+      (word d (a + BitVec.ofNat 64 (32 * t') + BitVec.ofNat 64 8)) (8 * nT m t')
+
+theorem Lv.start (m : MachineData) : Lv m 0 m.dmem :=
+  ⟨fun _ _ => rfl, fun _ h => absurd h (by omega), fun _ h => absurd h (by omega)⟩
 
 theorem LvL.keep {m : MachineData} {d d' : DataMem} {a : BitVec 64} {t : Nat} (h : LvL m d a t)
     (hw : word d' (a + BitVec.ofNat 64 8) = word d (a + BitVec.ofNat 64 8))
@@ -52,7 +78,8 @@ theorem LvL.copy {m : MachineData} {d : DataMem} {a b : BitVec 64} {t : Nat} (h 
 /-- **Through a walk** keeping the registry and the earlier slots' pointers. -/
 theorem Lv.walk {m : MachineData} {i : Nat} {d d' : DataMem} (h : Lv m i d) (hl : ∀ q, live d' q = live d q)
     (hb : ∀ t < i, blkW m d' t = blkW m d t) : Lv m i d' :=
-  ⟨fun q hq => (hl q).trans (h.e q hq), fun t ht => (h.l t ht).keep (hb t ht) (hl _)⟩
+  ⟨fun q hq => (hl q).trans (h.e q hq), fun t ht => (h.l t ht).keep (hb t ht) (hl _),
+    fun t ht t' ht' hn hn' => by rw [hb t ht, hb t' (by omega)]; exact h.ap t ht t' ht' hn hn'⟩
 
 omit [AllocModel] in
 /-- A fresh byte is not one that was data memory. -/
@@ -70,7 +97,7 @@ theorem Lv.call {m : MachineData} {i : Nat} {d d' : DataMem} (h : Lv m i d) {p :
   ⟨fun q hq => (hl q (hpE q hq)).trans (h.e q hq), fun t ht hn => by
     show live d' (blkW m d' t) = _
     rw [hb t ht, hl _ (hpB t ht hn)]
-    exact h.l t ht hn⟩
+    exact h.l t ht hn, fun t ht t' ht' hn hn' => by rw [hb t ht, hb t' (by omega)]; exact h.ap t ht t' ht' hn hn'⟩
 
 /-- An earlier layout's block is not a byte that was not data memory at `d`. -/
 theorem blk_ne {m : MachineData} {d : DataMem} {t : Nat} (hl : LayAt m d (slot m t) t) (hn : nT m t ≠ 0)

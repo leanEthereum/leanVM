@@ -56,7 +56,7 @@ theorem entryLv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
   refine .done _ ⟨⟨hpc1, by decide, ⟨hcf1, hf1.mono fun q ⟨p, hp, h1, h2⟩ => ?_, fun t ht => absurd ht (by omega)⟩,
     by reg_fast [] [], by reg_fast [] [],
     (reg_of hm1 h14).trans (by rw [Nat.mul_zero, BitVec.add_zero]; rfl), by reg_fast [] [], by reg_fast [] []⟩,
-    ⟨fun q _ => fr_live' hpre hf1 (by decide) q, fun t ht => absurd ht (by omega)⟩⟩
+    ⟨fun q _ => fr_live' hpre hf1 (by decide) q, fun t ht => absurd ht (by omega), fun t ht => absurd ht (by omega)⟩⟩
   left
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rw [inW hpre (by omega)]

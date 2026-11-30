@@ -11,7 +11,8 @@ public import X86.Pilot.NewCall0CLoImg
 stream scalars and Merkle openings: header, paths, leaves, siblings; Keccak-f's tables, the size computation's `fL`,
 `swL`, the bus's `pbL`, the tables' widths `twL`, `derive_config`'s `WHIR_QUERIES` table (nonnull) and its query
 counts' slices) data memory, not wrapping, apart from the stack window, the registry and the outputs (`RC`), the
-stream's scalars and the openings' headers apart from the proof record, an opening's empty paths vector dangling at 8
+stream's scalars and the openings' headers apart from the proof record, the openings' paths and the query counts'
+slices apart from the stack and the registry even when empty (`RCS`), an opening's empty paths vector dangling at 8
 or at a data byte (a block with capacity); `layout_of`'s read-only objects (`RC`, pairwise apart) and its static
 flushes as the image holds them (`LoFl`); the loaded image apart from those; `group_order`'s assertion (each group one
 run) at the child's layout. `CB`: what every cut keeps, as `NewCall0XCuts.XB` for a child.
@@ -26,14 +27,19 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.ADCallees 
 
 variable [AllocModel]
 
-/-- A range a child slot reads: data memory, not wrapping, apart from the stack window, the registry and the
-outputs. -/
+/-- A range a child slot reads: data memory, not wrapping, and when nonempty apart from the stack window, the
+registry and the outputs. -/
 structure RC (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
   M : Mapped m.dmem a n
   N : NoWrap a n
-  K : Apart a n (Z m) (stack + KS + 8)
-  G : Apart a n base size
-  O : Apart a n (outE m (sOf m)) (48 * (eOf m - sOf m))
+  K : 0 < n → Apart a n (Z m) (stack + KS + 8)
+  G : 0 < n → Apart a n base size
+  O : 0 < n → Apart a n (outE m (sOf m)) (48 * (eOf m - sOf m))
+
+/-- `RC` apart from the stack window and the registry even when empty (`replay_whir`'s read-only ranges). -/
+structure RCS (m : MachineData) (a : BitVec 64) (n : Nat) : Prop extends RC m a n where
+  K0 : Apart a n (Z m) (stack + KS + 8)
+  G0 : Apart a n base size
 
 /-- `group_order`'s assertion: as many runs as groups. -/
 def GrpOk (ms : List ((BitVec 64 × BitVec 64) × Bool)) : Prop :=
@@ -84,12 +90,12 @@ structure PC (m : MachineData) : Prop where
       (8 * (word m.dmem (pA (cIn m i) l j + BitVec.ofNat 64 16)).toNat) ∧
     RC m (word m.dmem (pA (cIn m i) l j + BitVec.ofNat 64 32)) (32 * nSib (cIn m i) l j)
   oHP : ∀ i < nC m, ∀ l < oc (cIn m i), Apart (ob (cIn m i) + BitVec.ofNat 64 (24 * l)) 24 (prA m i) 48
-  oPP : ∀ i < nC m, ∀ l < oc (cIn m i), RC m (pp (cIn m i) l) (56 * pl (cIn m i) l)
+  oPP : ∀ i < nC m, ∀ l < oc (cIn m i), RCS m (pp (cIn m i) l) (56 * pl (cIn m i) l)
   oPE : ∀ i < nC m, ∀ l < oc (cIn m i), pl (cIn m i) l = 0 →
     pp (cIn m i) l = 8 ∨ Mapped m.dmem (pp (cIn m i) l) 1
   wt : RC m WdcModel.T 960
   wt0 : WdcModel.T ≠ 0
-  wq : ∀ t < 60, RC m (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t)))
+  wq : ∀ t < 60, RCS m (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t)))
     (8 * (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t + 8))).toNat)
   lo : ∀ o, LayoutOf.Ob.ok o → RC m (LayoutOf.oAt o).1 (LayoutOf.oAt o).2
   bin : X86.Code.image.AtBinary

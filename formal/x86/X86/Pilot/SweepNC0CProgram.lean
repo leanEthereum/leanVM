@@ -20,7 +20,7 @@ public import X86.Pilot.NewCall0CSteps37
 public import X86.Pilot.NewCall0CSteps38
 public import X86.Pilot.NewCall0CSteps42
 public import X86.Pilot.NewCall0CSteps44
-public import X86.Pilot.NewCall0CSteps45
+public import X86.Pilot.NewCall0CSteps46
 public import X86.Pilot.SweepLO6Program
 public import X86.Pilot.NewCall0XProgram19
 public import X86.Pilot.SweepRScLvProgram
@@ -124,8 +124,7 @@ structure Rest (k : Nat) : Prop where
   s2700 : NewCall0CComp.S2700 k
   s2714 : NewCall0CComp.S2714 k
   s2719 : NewCall0CComp.S2719 k
-  s1969 : NewCall0CComp.S1969 k
-  s1974 : NewCall0CComp.S1974 k
+  s1980 : NewCall0CComp.S1980 k
   s1984 : NewCall0CComp.S1984 k
   s1988 : NewCall0CComp.S1988 k
   s1993 : NewCall0CComp.S1993 k
@@ -204,7 +203,8 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
     s2517 := hr.s2517, s2527 := hr.s2527, s2529 := hr.s2529, s2536 := hr.s2536, s2547 := hr.s2547, s2559 := hr.s2559,
     s2562 := hr.s2562, s2610 := hr.s2610, s2627 := hr.s2627, s2648 := hr.s2648, s2657 := hr.s2657, s2662 := hr.s2662,
     s2665 := hr.s2665, s2691 := hr.s2691, s2696 := hr.s2696, s2700 := hr.s2700, s2714 := hr.s2714, s2719 := hr.s2719,
-    s1969 := hr.s1969, s1974 := hr.s1974, s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997,
+    s1969 := NewCall0CSteps46.s1969 hp hlibc.free, s1974 := NewCall0CSteps46.s1974 hp, s1980 := hr.s1980,
+    s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997,
     s2002 := hr.s2002, s2006 := hr.s2006, s2011 := hr.s2011, s2018 := hr.s2018, s2021 := hr.s2021, s2028 := hr.s2028,
     s1790 := NewCall0CSteps31.s1790 hp hlibc.free, s1798 := NewCall0CSteps30.s1798 hp,
     s1799 := NewCall0CSteps21.s1799 hp hlibc.free,

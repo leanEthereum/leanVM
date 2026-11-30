@@ -186,8 +186,9 @@ theorem rc_get (hpre : Pre m) {d : DataMem} (hfr : NewCall0XKit4.Fr m d0 d) (h0 
     (hi : i < eOf m) {a : BitVec 64} {n : Nat} (h : RC m a n) {o : Nat} (ho : o < n) :
     d.get? (a + BitVec.ofNat 64 o) = m.dmem.get? (a + BitVec.ofNat 64 o) :=
   NewCall0XKit4.m_st hfr h0 (h.M o ho)
-    (fun hq => not_inRange_of_apart h.O h.N hpre.oNw ho (NewCall0XKit4.out_le hi hq))
-    (fun hq => not_inRange_of_apart h.G h.N base_nw ho hq) (fun hq => not_inRange_of_apart h.K h.N hpre.kNw ho hq)
+    (fun hq => not_inRange_of_apart (h.O (Nat.zero_lt_of_lt ho)) h.N hpre.oNw ho (NewCall0XKit4.out_le hi hq))
+    (fun hq => not_inRange_of_apart (h.G (Nat.zero_lt_of_lt ho)) h.N base_nw ho hq)
+    (fun hq => not_inRange_of_apart (h.K (Nat.zero_lt_of_lt ho)) h.N hpre.kNw ho hq)
 
 theorem rc_word (hpre : Pre m) {d : DataMem} (hfr : NewCall0XKit4.Fr m d0 d) (h0 : SameOutside m.dmem d0 (XT m i))
     (hi : i < eOf m) {a : BitVec 64} {n : Nat} (h : RC m a n) {o : Nat} (ho : o + 8 ≤ n) :
@@ -203,9 +204,9 @@ theorem RC.sub {a : BitVec 64} {n : Nat} (h : RC m a n) {o k : Nat} (hk : o + k 
   unfold NoWrap at hN
   have e : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := toNat_add_ofNat _ _ (by omega)
   refine ⟨h.M.shift hk, by unfold NoWrap; omega, ?_, ?_, ?_⟩
-  · have := h.K; unfold Apart at this ⊢; omega
-  · have := h.G; unfold Apart at this ⊢; omega
-  · have := h.O; unfold Apart at this ⊢; omega
+  · intro _; have := h.K (by omega); unfold Apart at this ⊢; omega
+  · intro _; have := h.G (by omega); unfold Apart at this ⊢; omega
+  · intro _; have := h.O (by omega); unfold Apart at this ⊢; omega
 
 variable [XHost]
 

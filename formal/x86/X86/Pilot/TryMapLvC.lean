@@ -22,9 +22,9 @@ variable [AllocModel] [XHost]
 /-- **Back from `stack_offsets`**: the temporary freed when it is one, the output in R15, R12, RBX, RCX. -/
 theorem msStepLv {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label freeL) Alloc.FreePre Alloc.FreePost)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hS : MS k m i st) (hlv : Lv m i st.data.dmem)
-    (hO : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) i) :
+    (hO : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) i) (hA : OA m st.data.dmem i) :
     Eventually (stepX) (fun st' => ST k m i st' ∧ Lv m i st'.data.dmem ∧
-      LvL m st'.data.dmem (B m + BitVec.ofNat 64 32) i) st := by
+      LvL m st'.data.dmem (B m + BitVec.ofNat 64 32) i ∧ OA m st'.data.dmem i) st := by
   have hk := hS.inv.cf.kept
   have hlt := hS.lt
   obtain ⟨hB, hW, h0, w0, wG, b0, -, -, -, -, -, -⟩ := geo hpre
@@ -53,7 +53,8 @@ theorem msStepLv {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label free
       (reg_of hm1 h150).trans (hw 32 (by decide)).symm, (reg_of hm1 h120).trans (hw 40 (by decide)).symm,
       (reg_of hm1 hbx0).trans (hw 48 (by decide)).symm, (reg_of hm1 hcx0).trans (hw 56 (by decide)).symm⟩,
       hlv.walk (fr_live hpre hfw) (blkW_walk hfw),
-      hO.keep (hf0.word fun _ _ ⟨p, hp, _⟩ => by simp at hp) (fr_live hpre hfw _)⟩
+      hO.keep (hf0.word fun _ _ ⟨p, hp, _⟩ => by simp at hp) (fr_live hpre hfw _),
+      hA.keep (hf0.word fun _ _ ⟨p, hp, _⟩ => by simp at hp) (blkW_walk hfw)⟩
   · -- `free(temporary)`
     obtain ⟨hI1, hfF⟩ := Inv.walk hpre (by omega) hS.inv hm1 hwf hww1 rfl (by decide) (by simp [wordsAvoid, ws])
       (by simp)
@@ -216,7 +217,9 @@ theorem msStepLv {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label free
     refine .done _ ⟨⟨hpc3, hlt, hI3, (reg_of hm3 hsp6).trans (eval_ptr rfl 8), ?_, ?_,
       out2.keepB hf3 (fun j hj ⟨q, hq, _⟩ => by simp at hq) (fun _ _ _ ⟨q, hq, _⟩ => by simp at hq) (hm3.kept hwf2),
       ?_, ?_, ?_, ?_⟩, hLv2.walk (fr_live hpre hf3w) (blkW_walk hf3w),
-      hLvO2.keep (hf3.word fun _ _ ⟨q, hq, _⟩ => by simp at hq) (fr_live hpre hf3w _)⟩
+      hLvO2.keep (hf3.word fun _ _ ⟨q, hq, _⟩ => by simp at hq) (fr_live hpre hf3w _),
+      ((hA.keep hob (blkW_walk hfF)).keep hw40 (blkW_off hf2 hS2)).keep
+        (hf3.word fun _ _ ⟨q, hq, _⟩ => by simp at hq) (blkW_walk hf3w)⟩
     · exact (reg_all hm3 hkp6 (q := .rbp) (by simp)).trans ((hcs2 .rbp rfl).trans
         ((reg_all hm1 hkp1 (q := .rbp) (by simp)).trans hS.rbp))
     · exact (reg_all hm3 hkp6 (q := .r14) (by simp)).trans ((hcs2 .r14 rfl).trans

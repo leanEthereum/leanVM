@@ -118,6 +118,14 @@ theorem loAp_of (hb : image.AtBinary) : ∀ o o', o.ok → o'.ok → o ≠ o' �
   rw [lab_eq hb m, lab_eq hb m']
   exact aOf_apart o m o' m' hne
 
+omit [XHost] in
+theorem oS_pos : ∀ o ∈ obs, 0 < oS o := by decide +kernel
+
+/-- Each object `Ob.ok` admits is nonempty. -/
+theorem lo_pos : ∀ o, o.ok → 0 < (oAt o).2 := fun o h => by
+  rw [oAt_eq]
+  exact oS_pos o (ok_mem o h)
+
 /-- Each object below `2 ^ 32`, so not wrapping. -/
 theorem lo_nw (hb : image.AtBinary) : ∀ o, o.ok → NoWrap (oAt o).1 (oAt o).2 := by
   intro o h

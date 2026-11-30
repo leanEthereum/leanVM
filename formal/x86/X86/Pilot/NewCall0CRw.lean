@@ -92,12 +92,14 @@ theorem rw_call {k ret n r : Nat} {env : Env}
   unfold Apart at kG
   have hbn := base_nw (self := ‹AllocModel›)
   unfold NoWrap at hbn
-  have ro : ∀ {a : BitVec 64} {N : Nat}, RC m a N → RV2.RO st1.data a N := fun h => by
-    have hK' := h.K
+  have ro0 : ∀ {a : BitVec 64} {N : Nat}, RC m a N → Apart a N (Z m) (stack + KS + 8) → Apart a N base size →
+      RV2.RO st1.data a N := fun h hK' hG => by
     unfold Apart at hK'
-    refine ⟨h.M.of_kept hkm1, h.N, ?_, h.G, ?_⟩
+    refine ⟨h.M.of_kept hkm1, h.N, ?_, hG, ?_⟩
     · rw [hs]; unfold Apart; rw [hTn]; omega
     · unfold Apart; rw [hWn]; omega
+  have ro : ∀ {a : BitVec 64} {N : Nat}, RC m a N → 0 < N → RV2.RO st1.data a N := fun h hN => ro0 h (h.K hN) (h.G hN)
+  have roS : ∀ {a : BitVec 64} {N : Nat}, RCS m a N → RV2.RO st1.data a N := fun h => ro0 h.toRC h.K0 h.G0
   have hob : (RV2.wpOf st1.data).ob = NewCall0CModel.ob (cIn m i) := by
     show word st1.data.dmem (RV2.prOf st1.data + BitVec.ofNat 64 32) = _
     rw [hp]
@@ -120,7 +122,7 @@ theorem rw_call {k ret n r : Nat} {env : Env}
       rw [hhd, rc_word hpre hfr1 h0.2 h0.1 (hc.oH i hi o ho) (o := 16) (by decide)]
       exact wpC_pl (cIn m i) n r o
   have ent : 1 ≤ r ∧ r ≤ 4 ∧ 16 ≤ n ∧ n ≤ 30 → RV2.qpOf st1.data = (wpC (cIn m i) n r).qp ∧
-      RV2.qlOf st1.data = (wpC (cIn m i) n r).ql ∧ RC m (wpC (cIn m i) n r).qp (8 * (wpC (cIn m i) n r).ql) := by
+      RV2.qlOf st1.data = (wpC (cIn m i) n r).ql ∧ RCS m (wpC (cIn m i) n r).qp (8 * (wpC (cIn m i) n r).ql) := by
     intro hsh
     have e1 : BitVec.ofNat 64 (240 * (r - 1) + 16 * (n - 16)) =
         BitVec.ofNat 64 (16 * (15 * (r - 1) + (n - 16))) := congrArg _ (by omega)
@@ -140,7 +142,7 @@ theorem rw_call {k ret n r : Nat} {env : Env}
         rc_word hpre hfr1 h0.2 h0.1 hc.wt (o := 16 * (15 * (r - 1) + (n - 16)) + 8) (by omega)]
       show _ = (word m.dmem (WdcModel.T + BitVec.ofNat 64 (240 * (r - 1) + 16 * (n - 16) + 8))).toNat
       rw [e2]
-    · show RC m (word m.dmem (WdcModel.T + BitVec.ofNat 64 (240 * (r - 1) + 16 * (n - 16))))
+    · show RCS m (word m.dmem (WdcModel.T + BitVec.ofNat 64 (240 * (r - 1) + 16 * (n - 16))))
         (8 * (word m.dmem (WdcModel.T + BitVec.ofNat 64 (240 * (r - 1) + 16 * (n - 16) + 8))).toNat)
       rw [e1, e2]
       exact hc.wq _ ht
@@ -160,24 +162,24 @@ theorem rw_call {k ret n r : Nat} {env : Env}
              sN := by rw [hs]; unfold NoWrap; omega
              sW := by rw [hs]; unfold Apart; rw [hWn, hTn]; omega
              sG := by rw [hs]; unfold Apart; rw [hTn]; omega
-             pr := by rw [hp]; exact ro hpr
-             el := fun j h => by rw [hL] at h; rw [hb]; exact ro (hc.sE i hi _ h)
+             pr := by rw [hp]; exact ro hpr (by decide)
+             el := fun j h => by rw [hL] at h; rw [hb]; exact ro (hc.sE i hi _ h) (by decide)
              elP := fun j h => by rw [hL] at h; rw [hb, hp]; exact hc.sP i hi _ h
-             hd := fun o h => by rw [hoc] at h; rw [hhd]; exact ro (hc.oH i hi o h)
+             hd := fun o h => by rw [hoc] at h; rw [hhd]; exact ro (hc.oH i hi o h) (by decide)
              hdP := fun o h => by rw [hoc] at h; rw [hhd, hp]; exact hc.oHP i hi o h
-             pp := fun o h => by rw [hoc] at h; rw [hpp o h, hpl o h]; exact ro (hc.oPP i hi o h)
+             pp := fun o h => by rw [hoc] at h; rw [hpp o h, hpl o h]; exact roS (hc.oPP i hi o h)
              ppE := fun o h => by
                rw [hoc] at h; rw [hpp o h, hpl o h]
                exact fun hz => (hc.oPE i hi o h hz).imp id fun hM => hM.of_kept hkm1
-             rc := ro hc.rc
+             rc := ro hc.rc (by decide)
              rcAt := hkt.1
              rcLo := hc.rcLo
-             rho := ro hc.rho
+             rho := ro hc.rho (by decide)
              rhoAt := hkt.2.1
-             pi := ro hc.pi
+             pi := ro hc.pi (by decide)
              piAt := hkt.2.2
              rhoPi := hc.rhoPi
-             tab := ro hc.wt
+             tab := ro hc.wt (by decide)
              t0 := hc.wt0
              qs := fun hsh => by
                obtain ⟨h1, h2, h3, h4⟩ := hsh
@@ -185,7 +187,7 @@ theorem rw_call {k ret n r : Nat} {env : Env}
                rw [hnO] at h3 h4
                obtain ⟨e1, e2, e3⟩ := ent ⟨h1, h2, h3, h4⟩
                rw [e1, e2]
-               exact ro e3
+               exact roS e3
              img := himg }
   have hW : WEq (wpC (cIn m i) n r) (RV2.wpOf st1.data) :=
     { z := { b := hb, L := hL
@@ -204,7 +206,7 @@ theorem rw_call {k ret n r : Nat} {env : Env}
         obtain ⟨e1, e2, e3⟩ := ent hsh
         refine ⟨e2, fun l hl => ?_⟩
         show (word st1.data.dmem (RV2.qpOf st1.data + BitVec.ofNat 64 (8 * l))).toNat = _
-        rw [e1, rc_word hpre hfr1 h0.2 h0.1 e3 (o := 8 * l) (by omega)]
+        rw [e1, rc_word hpre hfr1 h0.2 h0.1 e3.toRC (o := 8 * l) (by omega)]
         rfl
       oc := hoc
       pp := fun o ho => by
@@ -213,7 +215,7 @@ theorem rw_call {k ret n r : Nat} {env : Env}
         rw [wpC_pl] at hj
         have hts : t ≤ 48 := by simp at ht; omega
         rw [wpC_pp]
-        exact rc_word hpre hfr1 h0.2 h0.1 (hc.oPP i hi o ho) (o := 56 * j + t) (by omega) }
+        exact rc_word hpre hfr1 h0.2 h0.1 (hc.oPP i hi o ho).toRC (o := 56 * j + t) (by omega) }
   refine call_leaf hpc hrw hpre1 fun st2 hpc2 hsp2 hQ => ?_
   obtain ⟨hax, hok, hfr, hlv, hsv⟩ := hQ
   have hx0 : RV2.x0 st1.data = x := by

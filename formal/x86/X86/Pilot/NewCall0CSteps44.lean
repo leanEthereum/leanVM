@@ -239,6 +239,8 @@ theorem s1946 {k : Nat} (hp : Placed code k)
       have := inLim_two hq
       exact ⟨by omega_only [this], by omega_only [this], fun h0 hin => fresh_Z hpre hX.cb (hV.blk h0).fresh hin
         ⟨by omega_only [this, g0, g2, g3, hK], by omega_only [this]⟩⟩) hk1 (fun q _ => congrFun hlv1 q)
+  have mb : MB m c st1.data st1.data.dmem :=
+    ⟨fun h0 => (hGM1.vg.blk h0).map, hGM1.blk.map, fun h0 => (hV1.blk h0).map⟩
   have h151 : st1.data.regs.get64 .r15 = BitVec.ofNat 64 c :=
     (reg_all hm1 kp0 (q := .r15) (by simp)).trans h15
   refine tm_call htm hpre hX.cb (lim := [(0, 8, 16), (0, 1184, 1232)]) (by decide) hf1 hk1 hm1.df
@@ -248,7 +250,7 @@ theorem s1946 {k : Nat} (hp : Placed code k)
     (fun t ht => by rw [(hsl t ht).1, (hsl t ht).2]; exact (so t ht).2.2.1)
     (fun t ht h0 => by rw [(hsl t ht).1, (hsl t ht).2] at *; exact (so t ht).2.2.2.1 h0)
     (fun t ht h0 => by rw [(hsl t ht).1, (hsl t ht).2] at *; exact (so t ht).2.2.2.2 h0) hpc1
-    fun st2 hpc2 hB2 hcs hfr hk2 hlv2 hlay hlo => .done _ ⟨hpc2, hB2, pt, c, m1, d1, st1.data,
+    fun st2 hpc2 hB2 hcs hfr hk2 hlv2 hlay hlo hap => .done _ ⟨hpc2, hB2, pt, c, m1, d1, st1.data,
       hGM1.keep hpre hfr (fun q hq => gmok_of hpre hX.cb.k0 hkm1' hGM1 (by
           rcases hq with h | h | h | h
           · exact .inr (.inr ⟨h.1, by omega, by omega, by omega⟩)
@@ -274,7 +276,14 @@ theorem s1946 {k : Nat} (hp : Placed code k)
         ((kw 1240 (by decide) (by decide)).trans (by unfold PushKit.ptrAt; rw [vA_add])))),
       (hcs .r12 rfl).trans ((reg_of hm1 r120).trans ((load_eq (r := 0) rfl hmR (by decide)).trans
         (kw 1248 (by decide) (by decide)))),
-      fun t ht => ⟨hlay t ht, hlo t ht⟩⟩
+      fun t ht => ⟨hlay t ht, hlo t ht⟩, hap, mb.keep hpre hfr fun q hq => by
+        rcases hq with h | h | h | h
+        · exact ⟨fun hc => by omega, fun hc => by omega⟩
+        · exact ⟨fun hc => by omega, fun hc => by omega⟩
+        · have := nin_fr hpre hmRs1 (.inl h)
+          exact ⟨fun hc => by omega, fun hc => by omega⟩
+        · have := nin_fr hpre hmRs1 (.inr h)
+          exact ⟨fun hc => by omega, fun hc => by omega⟩⟩
 
 end
 

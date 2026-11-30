@@ -48,7 +48,7 @@ theorem env1572 {k : Nat} {m : MachineData} (hpre : Pre m) (hc : PC m) {i : Nat}
   have hFB : FB d0 st.data.dmem (st.data.regs.get64 .rdi) 48 := by rw [hX.rdi]; exact hX.hs.hb
   have hpR := apart_fresh (by decide) (by decide) hFB.nw hFB.fresh (mapR hpre hX.cb.k0).1
   unfold Apart at hpR
-  have hfK := hc.pb.K
+  have hfK := hc.pb.K (by decide)
   unfold Apart at hfK
   have hpL := apart_fresh (by decide) (by decide) hFB.nw hFB.fresh (hc.pb.M.of_kept hX.cb.k0)
   unfold Apart at hpL

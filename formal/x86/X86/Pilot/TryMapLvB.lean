@@ -32,7 +32,7 @@ theorem msoCallLv {k i : Nat} {env : Env} {st : MachineState} {m : MachineData} 
     (hcap : TmpCap m i st.data.dmem p)
     (hcp : nT m i ≠ 0 → ∀ t < nT m i, word st.data.dmem (p + BitVec.ofNat 64 (8 * t)) = kap m i t) :
     Eventually (stepX) (fun st' => MS k m i st' ∧ Lv m i st'.data.dmem ∧
-      LvL m st'.data.dmem (B m + BitVec.ofNat 64 32) i) st := by
+      LvL m st'.data.dmem (B m + BitVec.ofNat 64 32) i ∧ OA m st'.data.dmem i) st := by
   obtain ⟨hB, hW, h0, w0, wG, b0, -, -, -, -, -, -⟩ := geo hpre
   have hBW := B_W hpre
   have hk := hI.cf.kept
@@ -172,10 +172,16 @@ theorem msoCallLv {k i : Nat} {env : Env} {st : MachineState} {m : MachineData} 
     obtain ⟨-, -, -, hadd⟩ := hbk.2 (by rw [hnO]; exact hn)
     rw [hnO] at hadd
     exact hadd.new
+  have hOA : OA m st2.data.dmem i := fun hn t ht hn' => by
+    obtain ⟨-, -, hF, -⟩ := hbk.2 (by rw [hnO]; exact hn)
+    rw [hnO] at hF
+    rw [blkW_off hf2 hS t ht]
+    obtain ⟨-, -, -, pM, -, -⟩ := (hI.lay t ht).2.2.2.2.1 hn'
+    exact freshApart hF.2.1 hF.1 pM (by omega) (by omega)
   refine .done _ ⟨⟨hpc2, hlt, hI.keep hcf2 hf2 (fun q h => ?_) hS hBk hk2, by
     rw [rsp_back (o := 0) (by rw [hsp]; exact (BitVec.add_zero _).symm) hsp2],
     by rw [hcs2 _ rfl, hbp], by rw [hcs2 _ rfl, h14], ⟨hw0.trans hdx, hw16.trans hdx, by rw [hw24, hnO, hso], ?_⟩,
-    ?_, ?_⟩, hLv, hLvO⟩
+    ?_, ?_⟩, hLv, hLvO, hOA⟩
   · rcases h with h | h | h | h
     · exact .inl (out_inW hpre h (by omega_only []) (by omega_only []))
     · exact .inr (.inr (noneOfKept hk h))
@@ -227,7 +233,7 @@ variable [AllocModel] [XHost]
 theorem msoStepLv {k : Nat} (hp : Placed code k) (hmso : Spec (Labels.label msoL) Mso.Pre Mso.PostLv)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hM : MP k m i st) (hlv : Lv m i st.data.dmem) :
     Eventually (stepX) (fun st' => MS k m i st' ∧ Lv m i st'.data.dmem ∧
-      LvL m st'.data.dmem (B m + BitVec.ofNat 64 32) i) st := by
+      LvL m st'.data.dmem (B m + BitVec.ofNat 64 32) i ∧ OA m st'.data.dmem i) st := by
   have hk := hM.inv.cf.kept
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hk
   have hBn' := hBn

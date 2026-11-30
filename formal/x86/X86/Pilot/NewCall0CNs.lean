@@ -94,7 +94,7 @@ theorem ns_call {k ret : Nat} {env : Env}
   have hT1 : TM m i x st1.data.dmem := hT.keep hpre hf1 fun q hq => .inl (by have := hY1 q hq; omega)
   have hpr : RC m (prA m i) 24 := (hc.chE i hi).sub (o := 112) (k := 24) (by decide) (by decide)
   have prN := hpr.N
-  have prK := hpr.K
+  have prK := hpr.K (by decide)
   unfold NoWrap at prN
   unfold Apart at prK
   have hL : NextScalar.lenOf st1.data = (cIn m i).z.L := by
@@ -115,7 +115,7 @@ theorem ns_call {k ret : Nat} {env : Env}
     omega
   have tab : ∀ {a : BitVec 64} {n : Nat}, RC m a n → n ≤ 1008 → 0 < n →
       Apart a n (NextScalar.F st1.data) 1008 ∧ Apart a n (T m) 344 := fun h hn hn0 => by
-    have := h.K
+    have := h.K hn0
     unfold Apart at this ⊢
     rw [hFn, hTn]
     omega

@@ -68,7 +68,7 @@ theorem s1932 {k : Nat} (hp : Placed code k)
   have hkm : Kept m.dmem st.data.dmem := hX.cb.k0.trans hX.cb.kp
   have hkE := hc.kE
   have hkM : Mapped st.data.dmem (cw m 40) 8 := hkE.M.of_kept hkm
-  have hkK := hkE.K
+  have hkK := hkE.K (by decide)
   have hFB := hG.blk
   have hpR : Apart (word st.data.dmem (vA m 344)) 48 (R m) 3392 :=
     apart_fresh (by decide) (by decide) hFB.nw hFB.fresh hmR0

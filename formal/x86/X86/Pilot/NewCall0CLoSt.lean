@@ -11,7 +11,7 @@ at frame 96, length at frame 88), as `NV` with all elements; `NV.toCV` at 1932, 
 `LoIn`: the machine at `layout_of`'s call: the result at frame 1232, `log_bytecode` the child's `kbc`, `log_memory`
 the announced one, the rows at frame 480 the announced ones, the image loaded, the head's data memory kept. `LoX`:
 what later code may write while the layout stays as `layout_of` returned it. `TmIn`: the machine at `try_map`'s call.
-`GM`: `GS` without RBX.
+`GM`: `GS` without RBX. `MB`: the summary's and the copy's blocks data memory at `try_map`'s call.
 -/
 
 namespace X86.Pilot.NewCall0CCuts
@@ -107,6 +107,12 @@ structure TmIn (m : MachineData) (d1 : DataMem) (m2 : MachineData) : Prop where
   n : ∀ t < 3, TryMap.nW m2 t = word d1 (vA m (1232 + 24 * t + 16))
   k : SameOutside d1 m2.dmem (LoX m d1)
 
+/-- The summary's and the copy's blocks data memory at `try_map`'s call `m2` (so apart from its new blocks). -/
+structure MB (m : MachineData) (c : Nat) (m2 : MachineData) (d : DataMem) : Prop where
+  p : capAt d (vA m 360) ≠ 0 → Mapped m2.dmem (ptrAt d (vA m 360)) (capAt d (vA m 360) * 16)
+  r : Mapped m2.dmem (word d (vA m 344)) 48
+  c : c ≠ 0 → Mapped m2.dmem (word d (vA m 96)) (c * 16)
+
 variable [XHost]
 
 /-- **The machine at `layout_of`'s call**: the result at frame 1232, `log_bytecode` the child's `kbc`, `log_memory`
@@ -191,6 +197,32 @@ theorem GM.keep (hpre : Pre m) {pt : List E} {d d' : DataMem} (h : GM m i d0 pt 
   · rw [h344, kb h.blk (fun q hq => (hY q hq).2.2.2) (8 * k) (by omega)]
     exact h.rw k hk
 
+
+omit [XHost] in
+/-- **`MB` through a change** missing frame 88..104 and 336..400. -/
+theorem MB.keep (hpre : Pre m) {c : Nat} {m2 : MachineData} {d d' : DataMem} (h : MB m c m2 d)
+    {Y : BitVec 64 → Prop} (hf : SameOutside d d' Y)
+    (hY : ∀ q, Y q → ¬((R m).toNat + 88 ≤ q.toNat ∧ q.toNat < (R m).toNat + 104) ∧
+      ¬((R m).toNat + 336 ≤ q.toNat ∧ q.toNat < (R m).toNat + 400)) : MB m c m2 d' := by
+  have kw : ∀ o, (88 ≤ o ∧ o + 8 ≤ 104 ∨ 336 ≤ o ∧ o + 8 ≤ 400) → word d' (vA m o) = word d (vA m o) :=
+    fun o ho => fw_keep hpre hf (by omega) fun q hq => by
+      have h1 := (hY q hq).1
+      have h2 := (hY q hq).2
+      omega
+  have h360 := kw 360 (by decide)
+  have h368 : ptrAt d' (vA m 360) = ptrAt d (vA m 360) := by
+    unfold ptrAt
+    rw [vA_add]
+    exact kw 368 (by decide)
+  refine ⟨fun hc => ?_, ?_, fun hc => ?_⟩
+  · unfold capAt at hc ⊢
+    rw [h360] at hc ⊢
+    rw [h368]
+    exact h.p hc
+  · rw [kw 344 (by decide)]
+    exact h.r
+  · rw [kw 96 (by decide)]
+    exact h.c hc
 end
 
 end X86.Pilot.NewCall0CCuts

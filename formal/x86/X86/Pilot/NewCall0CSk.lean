@@ -83,7 +83,7 @@ theorem sk_call {k ret c : Nat} {env : Env}
   have hT1 : TM m i x st1.data.dmem := hT.keep hpre hf1 fun q hq => .inl (by have := hY1 q hq; omega)
   have hpr : RC m (prA m i) 24 := (hc.chE i hi).sub (o := 112) (k := 24) (by decide) (by decide)
   have prN := hpr.N
-  have prK := hpr.K
+  have prK := hpr.K (by decide)
   unfold NoWrap at prN
   unfold Apart at prK
   have hs : SkipScalars.selfOf st1.data = T m := hrdi
@@ -110,7 +110,7 @@ theorem sk_call {k ret c : Nat} {env : Env}
     omega
   have tab : ∀ {a : BitVec 64} {n : Nat}, RC m a n → n ≤ 1072 → 0 < n →
       Apart a n (SkipScalars.G st1.data) 1072 ∧ Apart a n (T m) 344 := fun h hn hn0 => by
-    have := h.K
+    have := h.K hn0
     unfold Apart at this ⊢
     rw [hGn, hTn]
     omega

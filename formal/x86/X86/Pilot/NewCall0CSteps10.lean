@@ -36,7 +36,7 @@ theorem env1296 {k : Nat} {m : MachineData} (hpre : Pre m) (hc : PC m) {i : Nat}
   have hFB := hX.hb
   have hpR := apart_fresh (by decide) (by decide) hFB.nw hFB.fresh (mapR hpre hX.cb.k0).1
   unfold Apart at hpR
-  have hfK := hc.sw.K
+  have hfK := hc.sw.K (by decide)
   unfold Apart at hfK
   have hpL := apart_fresh (by decide) (by decide) hFB.nw hFB.fresh (hc.sw.M.of_kept hX.cb.k0)
   unfold Apart at hpL

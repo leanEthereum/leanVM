@@ -84,7 +84,7 @@ theorem lo_pre (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem
   have ob : ∀ {o : LayoutOf.Ob}, o.ok → ∀ {b : BitVec 64} {n : Nat}, (Z m).toNat ≤ b.toNat →
       b.toNat + n ≤ (Z m).toNat + (stack + KS + 8) → Apart (LayoutOf.oAt o).1 (LayoutOf.oAt o).2 b n :=
     fun ho h1 h2 => by
-      have := (hc.lo _ ho).K
+      have := (hc.lo _ ho).K (NewCall0CLoAp.lo_pos _ ho)
       unfold Apart at this ⊢
       omega
   have zW1 : (Z m).toNat ≤ (LayoutOf.W st1.data).toNat := by rw [hWn, hwN]; omega
@@ -115,7 +115,7 @@ theorem lo_pre (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem
       obMap := fun o ho => (hc.lo o ho).M.of_kept hkm1
       obNw := fun o ho => (hc.lo o ho).N
       obW := fun o ho => ob ho zW1 zW2
-      obG := fun o ho => (hc.lo o ho).G
+      obG := fun o ho => (hc.lo o ho).G (NewCall0CLoAp.lo_pos o ho)
       obO := fun o ho => ob ho zO1 zO2
       obR := fun o ho => ob ho zR1 zR2
       obAp := NewCall0CLoAp.loAp_of hc.bin

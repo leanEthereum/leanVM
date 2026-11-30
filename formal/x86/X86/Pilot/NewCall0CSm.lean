@@ -57,7 +57,7 @@ theorem smp_call {k ret : Nat} {env : Env}
     omega
   have tab : ∀ {a : BitVec 64} {n : Nat}, RC m a n → n ≤ 1008 → 0 < n →
       Apart a n (SpongeSample.F st1.data) 944 ∧ Apart a n (T m) 328 := fun h hn hn0 => by
-    have := h.K
+    have := h.K hn0
     unfold Apart at this ⊢
     rw [hFn, hTn]
     omega

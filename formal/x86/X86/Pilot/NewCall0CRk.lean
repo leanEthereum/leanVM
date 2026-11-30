@@ -67,7 +67,7 @@ theorem rk_call {k ret ls dep la : Nat} {env : Env}
   have hT1 : TM m i x st1.data.dmem := hT.keep hpre hf1 fun q hq => .inl (by have := hY1 q hq; omega)
   have hpr : RC m (prA m i) 24 := (hc.chE i hi).sub (o := 112) (k := 24) (by decide) (by decide)
   have prN := hpr.N
-  have prK := hpr.K
+  have prK := hpr.K (by decide)
   unfold NoWrap at prN
   unfold Apart at prK
   have hs : RVKc.selfOf st1.data = T m := hrdi
@@ -100,9 +100,9 @@ theorem rk_call {k ret ls dep la : Nat} {env : Env}
     unfold RVKc.W MallocKit.W
     rw [hsp1, BitVec.toNat_sub, hR8, BitVec.toNat_ofNat]
     omega
-  have tab : ∀ {a : BitVec 64} {N : Nat}, RC m a N →
-      Apart a N (RVKc.W st1.data) (stack + 1216) ∧ Apart a N (T m) 360 := fun h => by
-    have := h.K
+  have tab : ∀ {a : BitVec 64} {N : Nat}, RC m a N → 0 < N →
+      Apart a N (RVKc.W st1.data) (stack + 1216) ∧ Apart a N (T m) 360 := fun h hN0 => by
+    have := h.K hN0
     unfold Apart at this ⊢
     rw [hWn, hTn]
     omega
@@ -129,27 +129,27 @@ theorem rk_call {k ret ls dep la : Nat} {env : Env}
              pN := by rw [hp]; exact hpr.N
              pS := by rw [hp, hs]; unfold Apart; omega
              pW := by rw [hp]; unfold Apart; rw [hWn]; omega
-             pG := by rw [hp]; exact hpr.G
+             pG := by rw [hp]; exact hpr.G (by decide)
              eM := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).M.of_kept hkm1
              eN := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).N
-             eS := fun j h => by rw [hL] at h; rw [hb, hs]; exact (tab (hc.sE i hi _ h)).2
-             eW := fun j h => by rw [hL] at h; rw [hb]; exact (tab (hc.sE i hi _ h)).1
+             eS := fun j h => by rw [hL] at h; rw [hb, hs]; exact (tab (hc.sE i hi _ h) (by decide)).2
+             eW := fun j h => by rw [hL] at h; rw [hb]; exact (tab (hc.sE i hi _ h) (by decide)).1
              eP := fun j h => by
                rw [hL] at h; rw [hb, hp]; exact (hc.sP i hi _ h).mono (Nat.le_refl _) (by decide)
-             eG := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).G
+             eG := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).G (by decide)
              rcNw := hc.rc.N
              rcLo := hc.rcLo
-             rcW := (tab hc.rc).1
-             rcS := by rw [hs]; exact (tab hc.rc).2
-             rcG := hc.rc.G
+             rcW := (tab hc.rc (by decide)).1
+             rcS := by rw [hs]; exact (tab hc.rc (by decide)).2
+             rcG := hc.rc.G (by decide)
              rhoNw := hc.rho.N
-             rhoW := (tab hc.rho).1
-             rhoS := by rw [hs]; exact (tab hc.rho).2
-             rhoG := hc.rho.G
+             rhoW := (tab hc.rho (by decide)).1
+             rhoS := by rw [hs]; exact (tab hc.rho (by decide)).2
+             rhoG := hc.rho.G (by decide)
              piNw := hc.pi.N
-             piW := (tab hc.pi).1
-             piS := by rw [hs]; exact (tab hc.pi).2
-             piG := hc.pi.G
+             piW := (tab hc.pi (by decide)).1
+             piS := by rw [hs]; exact (tab hc.pi (by decide)).2
+             piG := hc.pi.G (by decide)
              rhoPi := hc.rhoPi
              img := img_st hc hfr1 h0.2 h0.1 }
   have hz : SEq (cIn m i).z (RVKc.zOf st1.data) :=

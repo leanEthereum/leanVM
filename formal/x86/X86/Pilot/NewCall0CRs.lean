@@ -137,7 +137,7 @@ theorem rs_call {k ret c n : Nat} {env : Env}
   have hmR1 : Mapped st1.data.dmem (R m) 3392 := (mapR hpre (hB.cf.kept.trans hk1)).1
   have hpr : RC m (prA m i) 24 := (hc.chE i hi).sub (o := 112) (k := 24) (by decide) (by decide)
   have prN := hpr.N
-  have prK := hpr.K
+  have prK := hpr.K (by decide)
   unfold NoWrap at prN
   unfold Apart at prK
   have hs : ReplaySc.selfOf st1.data = T m := hrdi
@@ -184,7 +184,7 @@ theorem rs_call {k ret c n : Nat} {env : Env}
   have tab : ∀ {a : BitVec 64} {N : Nat}, RC m a N → N ≤ 2 ^ 20 → 0 < N →
       Apart a N (ReplaySc.W st1.data) (stack + 1136) ∧ Apart a N (T m) 344 ∧
         Apart (R m + BitVec.ofNat 64 592) 24 a N := fun h hN hN0 => by
-    have := h.K
+    have := h.K hN0
     unfold Apart at this ⊢
     rw [hWn, hTn, hVn]
     omega
@@ -218,27 +218,27 @@ theorem rs_call {k ret c n : Nat} {env : Env}
              pN := by rw [hp]; exact hpr.N
              pS := by rw [hp, hs]; unfold Apart; omega
              pW := by rw [hp]; unfold Apart; rw [hWn]; omega
-             pG := by rw [hp]; exact hpr.G
+             pG := by rw [hp]; exact hpr.G (by decide)
              eM := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).M.of_kept hkm1
              eN := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).N
              eS := fun j h => by rw [hL] at h; rw [hb, hs]; exact (tab (hc.sE i hi _ h) (by decide) (by decide)).2.1
              eW := fun j h => by rw [hL] at h; rw [hb]; exact (tab (hc.sE i hi _ h) (by decide) (by decide)).1
              eP := fun j h => by
                rw [hL] at h; rw [hb, hp]; exact (hc.sP i hi _ h).mono (Nat.le_refl _) (by decide)
-             eG := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).G
+             eG := fun j h => by rw [hL] at h; rw [hb]; exact (hc.sE i hi _ h).G (by decide)
              rcNw := hc.rc.N
              rcLo := hc.rcLo
              rcW := (tab hc.rc (by decide) (by decide)).1
              rcS := by rw [hs]; exact (tab hc.rc (by decide) (by decide)).2.1
-             rcG := hc.rc.G
+             rcG := hc.rc.G (by decide)
              rhoNw := hc.rho.N
              rhoW := (tab hc.rho (by decide) (by decide)).1
              rhoS := by rw [hs]; exact (tab hc.rho (by decide) (by decide)).2.1
-             rhoG := hc.rho.G
+             rhoG := hc.rho.G (by decide)
              piNw := hc.pi.N
              piW := (tab hc.pi (by decide) (by decide)).1
              piS := by rw [hs]; exact (tab hc.pi (by decide) (by decide)).2.1
-             piG := hc.pi.G
+             piG := hc.pi.G (by decide)
              rhoPi := hc.rhoPi
              vM := fun _ => by rw [hv]; exact vM.of_kept hkm1
              vN := fun _ => by rw [hv]; unfold NoWrap; omega

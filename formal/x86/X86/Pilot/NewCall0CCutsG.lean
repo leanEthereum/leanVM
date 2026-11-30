@@ -86,7 +86,8 @@ structure X1957 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
     64 c ∧ LoIn m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem) ∧ TmIn m d1.dmem m2
     ∧ Kept d0 m2.dmem ∧ st.data.regs.get64 .rbx = PushKit.ptrAt d1.dmem (vA m 1232) ∧ st.data.regs.get64 .r12 = word
     d1.dmem (vA m 1248) ∧ (∀ t < 3, TryMap.LayAt m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t ∧
-    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t)
+    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) ∧ TryMapLv.LAp m2 st.data.dmem (vA m 2256)
+    0 ∧ MB m c m2 st.data.dmem
 
 /-- Back from `__rust_alloc` (2044). -/
 structure X2044 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -96,8 +97,9 @@ structure X2044 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
     64 c ∧ LoIn m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem) ∧ TmIn m d1.dmem m2
     ∧ Kept d0 m2.dmem ∧ st.data.regs.get64 .rbx = PushKit.ptrAt d1.dmem (vA m 1232) ∧ st.data.regs.get64 .r12 = word
     d1.dmem (vA m 1248) ∧ (∀ t < 3, TryMap.LayAt m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t ∧
-    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) ∧ (cIn m i).z.L ≤ 8192 ∧ ∀ t < 3,
-    (Mso.log2Ceil (sideL ((sidesL m.dmem (kbcOf m) (smOf m i pt)).getD t [])).tot).toNat ≤ 40
+    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) ∧ TryMapLv.LAp m2 st.data.dmem (vA m 2256)
+    0 ∧ MB m c m2 st.data.dmem ∧ (cIn m i).z.L ≤ 8192 ∧ ∀ t < 3, (Mso.log2Ceil (sideL ((sidesL m.dmem (kbcOf m) (smOf
+    m i pt)).getD t [])).tot).toNat ≤ 40
   w160 : word st.data.dmem (vA m 160) = 0
   w168 : word st.data.dmem (vA m 168) = BitVec.ofNat 64 8
   w176 : word st.data.dmem (vA m 176) = 0
@@ -432,7 +434,8 @@ structure X1969 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (
     64 c ∧ LoIn m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem) ∧ TmIn m d1.dmem m2
     ∧ Kept d0 m2.dmem ∧ st.data.regs.get64 .rbx = PushKit.ptrAt d1.dmem (vA m 1232) ∧ st.data.regs.get64 .r12 = word
     d1.dmem (vA m 1248) ∧ (∀ t < 3, j ≤ t → TryMap.LayAt m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t ∧
-    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t)
+    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) ∧ TryMapLv.LAp m2 st.data.dmem (vA m 2256)
+    j ∧ MB m c m2 st.data.dmem
 
 /-- Back from `free`, at `j` (1974). -/
 structure X1974 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (st : MachineState) : Prop where
@@ -446,7 +449,20 @@ structure X1974 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (
     64 c ∧ LoIn m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem) ∧ TmIn m d1.dmem m2
     ∧ Kept d0 m2.dmem ∧ st.data.regs.get64 .rbx = PushKit.ptrAt d1.dmem (vA m 1232) ∧ st.data.regs.get64 .r12 = word
     d1.dmem (vA m 1248) ∧ (∀ t < 3, j < t → TryMap.LayAt m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t ∧
-    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t)
+    TryMapLv.LvL m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t) ∧ TryMapLv.LAp m2 st.data.dmem (vA m 2256)
+    (j + 1) ∧ MB m c m2 st.data.dmem
+
+/-- The layouts freed (1980). -/
+structure X1980 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 1980)
+  cb : CB m i d0 st
+  bp : low .W8 (st.data.regs.get64 .rbp) = BitVec.ofNat 8 1
+  r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 2
+  nr : chRes m i = none
+  lo : ∃ pt c m1 d1 m2, GM m i d0 pt st.data.dmem ∧ CV m d0 pt c st.data.dmem ∧ st.data.regs.get64 .r15 = BitVec.ofNat
+    64 c ∧ LoIn m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem) ∧ TmIn m d1.dmem m2
+    ∧ Kept d0 m2.dmem ∧ st.data.regs.get64 .rbx = PushKit.ptrAt d1.dmem (vA m 1232) ∧ st.data.regs.get64 .r12 = word
+    d1.dmem (vA m 1248) ∧ MB m c m2 st.data.dmem
 
 /-- Back from `Vec<Block>`'s drop (1984). -/
 structure X1984 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

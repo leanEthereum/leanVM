@@ -21,7 +21,8 @@ variable [AllocModel] [XHost]
 
 /-- **Turn 0's stores**: turn 1's head. -/
 theorem store0Lv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hT : ST k m 0 st) (hlv : Lv m 0 st.data.dmem) (hOL : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) 0) :
+    (hT : ST k m 0 st) (hlv : Lv m 0 st.data.dmem) (hOL : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) 0)
+    (_hOA : OA m st.data.dmem 0) :
     Eventually (stepX) (fun st' => H k m 1 st' ∧ Lv m 1 st'.data.dmem) st := by
   have hk := hT.inv.cf.kept
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hk
@@ -64,7 +65,8 @@ theorem store0Lv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     · rw [slot, ← add_ofNat_add, ← add_ofNat_add, hW 88 (by decide), hw88, hfw 56 (by decide) (by decide)]
       exact hT.rcx
   refine .done _ ⟨⟨hpc1, by decide, ⟨hI1.cf, hI1.fr, fun t ht => ?_⟩, (reg_of hm1 hsp).trans (eval_ptr rfl 8),
-    reg_of hm1 hbp, ?_, (reg_of hm1 hbx).trans (eval_ptr rfl 32), reg_of hm1 hcx⟩, ⟨hL1.e, fun t ht => ?_⟩⟩
+    reg_of hm1 hbp, ?_, (reg_of hm1 hbx).trans (eval_ptr rfl 32), reg_of hm1 hcx⟩,
+    ⟨hL1.e, fun t ht => ?_, fun t ht t' ht' => absurd ht' (by omega)⟩⟩
   · rw [show t = 0 by omega]
     exact hslot
   · rw [reg_of hm1 h14]
@@ -75,7 +77,8 @@ theorem store0Lv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 
 /-- **Turn 1's stores**: turn 2's head. -/
 theorem store1Lv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hT : ST k m 1 st) (hlv : Lv m 1 st.data.dmem) (hOL : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) 1) :
+    (hT : ST k m 1 st) (hlv : Lv m 1 st.data.dmem) (hOL : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) 1)
+    (hOA : OA m st.data.dmem 1) :
     Eventually (stepX) (fun st' => H k m 2 st' ∧ Lv m 2 st'.data.dmem) st := by
   have hk := hT.inv.cf.kept
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hk
@@ -118,7 +121,8 @@ theorem store1Lv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     · rw [slot, ← add_ofNat_add, ← add_ofNat_add, hW 120 (by decide), hw120, hfw 56 (by decide) (by decide)]
       exact hT.rcx
   refine .done _ ⟨⟨hpc1, by decide, ⟨hI1.cf, hI1.fr, fun t ht => ?_⟩, (reg_of hm1 hsp).trans (eval_ptr rfl 8),
-    reg_of hm1 hbp, ?_, (reg_of hm1 hbx).trans (eval_ptr rfl 32), reg_of hm1 hcx⟩, ⟨hL1.e, fun t ht => ?_⟩⟩
+    reg_of hm1 hbp, ?_, (reg_of hm1 hbx).trans (eval_ptr rfl 32), reg_of hm1 hcx⟩,
+    ⟨hL1.e, fun t ht => ?_, fun t ht t' ht' hn hn' => ?_⟩⟩
   · rcases (by omega : t = 0 ∨ t = 1) with rfl | rfl
     · exact hI1.lay 0 (by decide)
     · exact hslot
@@ -128,10 +132,17 @@ theorem store1Lv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   · rcases (by omega : t = 0 ∨ t = 1) with rfl | rfl
     · exact hL1.l 0 (by decide)
     · exact hLs
+  · obtain rfl : t = 1 := by omega
+    obtain rfl : t' = 0 := by omega
+    have e1 : blkW m st1.data.dmem 1 = word st.data.dmem (B m + BitVec.ofNat 64 32 + BitVec.ofNat 64 8) :=
+      h8s.trans h40
+    rw [e1, blkW_walk hfr 0 (by decide)]
+    exact hOA hn 0 (by decide) hn'
 
 /-- **Turn 2's stores and the return**: `out` the three layouts. -/
 theorem storeRetLv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hT : ST k m 2 st) (hlv : Lv m 2 st.data.dmem) (hOL : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) 2) :
+    (hT : ST k m 2 st) (hlv : Lv m 2 st.data.dmem) (hOL : LvL m st.data.dmem (B m + BitVec.ofNat 64 32) 2)
+    (hOA : OA m st.data.dmem 2) :
     Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ PostLv m st'.data) st := by
   have hk := hT.inv.cf.kept
   obtain ⟨hB, hW, h0, w0, wG, b0, o0, oW, oG, -, -, -⟩ := geo hpre
@@ -242,10 +253,18 @@ theorem storeRetLv {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
     · rw [hcp0, hl1]; exact hlv.l 0 (by decide) hn
     · rw [hcp1, hl1]; exact hlv.l 1 (by decide) hn
     · rw [hcp2, hl1]; exact hOL hn
+  have hAP : ∀ t < 3, ∀ t' < t, nT m t ≠ 0 → nT m t' ≠ 0 →
+      Apart (word st1.data.dmem (outOf m + BitVec.ofNat 64 (32 * t) + BitVec.ofNat 64 8)) (8 * nT m t)
+        (word st1.data.dmem (outOf m + BitVec.ofNat 64 (32 * t') + BitVec.ofNat 64 8)) (8 * nT m t') := by
+    intro t ht t' ht' hn hn'
+    rcases (by omega : t = 1 ∧ t' = 0 ∨ t = 2 ∧ t' = 0 ∨ t = 2 ∧ t' = 1) with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rw [hcp1, hcp0]; exact hlv.ap 1 (by decide) 0 (by decide) hn hn'
+    · rw [hcp2, hcp0]; exact hOA hn 0 (by decide) hn'
+    · rw [hcp2, hcp1]; exact hOA hn 1 (by decide) hn'
   refine .done _ ⟨exit_ret (r := 0) rfl hBm (o := 208) (by decide) (hT.inv.cf.word_at (by simp [ws])) hpc1,
     exit_rsp hm1 (r := 0) rfl hsp hb, ⟨fun t ht => ?_, (hT.inv.fr.trans hf1).mono fun q h => ?_,
     exit_saved hm1 (r := 0) rfl hBm hpops (fun p hp => ?_) (fun q hq hn => ?_), hk.trans hk1,
-    hm1.df.trans hT.inv.cf.df⟩, fun q hq => (hl1 q).trans (hlv.e q hq), hLs⟩
+    hm1.df.trans hT.inv.cf.df⟩, fun q hq => (hl1 q).trans (hlv.e q hq), hLs, hAP⟩
   · rcases (by omega : t = 0 ∨ t = 1 ∨ t = 2) with rfl | rfl | rfl
     · -- layout 0
       have hl0 := hT.inv.lay 0 (by decide)
