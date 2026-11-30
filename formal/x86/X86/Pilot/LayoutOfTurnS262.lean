@@ -36,6 +36,8 @@ structure TB1 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (p : BitVec 6
   w504 : word st.data.dmem (F m + 504#64) = BitVec.ofNat 64 (nCc t)
   w512 : word st.data.dmem (F m + 512#64) = p
   cnt : VVAt m d0 st.data.dmem (hs3 m) (F m + 144#64) (cntCs t)
+  w144 : word st.data.dmem (F m + 144#64) = BitVec.ofNat 64 (nCc t)
+  w152 : word st.data.dmem (F m + 152#64) = p
   w0 : word st.data.dmem (F m) = F m + 32#64
   rdi : reg st.data .rdi = F m + 272#64
   rsi : reg st.data .rsi = BitVec.ofNat 64 t
@@ -199,7 +201,7 @@ theorem stepT262 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   refine .done _ ⟨⟨E, hpc1⟩, hfs, ((reg_of hm1 a1sp).trans (eval_ptr rfl 8)).trans (fb8 hpre), hcb,
     ⟨fun v hv => ?_, by rw [hrc, hrp]; exact h.ap.2⟩,
     (wk 504 (by omega) (by omega) (by omega)).trans h.w504, (wk 512 (by omega) (by omega) (by omega)).trans h.w512,
-    hcnt, ?_, ((reg_of hm1 a1di).trans (eval_ptr rfl 288)).trans (Fb_add m 272), reg_of hm1 a1si, ?_, ?_,
+    hcnt, w144, w152, ?_, ((reg_of hm1 a1di).trans (eval_ptr rfl 288)).trans (Fb_add m 272), reg_of hm1 a1si, ?_, ?_,
     by rw [hrp]; exact (reg_of hm1 a1r8).trans (hL 352 (by omega)), ?_, reg_of hm1 a1bp, hr12, hrbx,
     by rw [hrp]; exact hr14, hr15⟩
   · have e := hh v (by

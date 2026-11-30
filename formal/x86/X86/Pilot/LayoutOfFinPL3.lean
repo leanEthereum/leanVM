@@ -25,7 +25,7 @@ variable [XHost] [AllocModel]
 theorem stepP443 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {q cb : BitVec 64}
     {cc : Nat} {ob pb : BitVec 64} {j : Nat} {kk : BitVec 64} (st : MachineState)
     (h : P443 k m d0 q cb cc ob pb j kk st) :
-    Eventually (stepX) (fun st' => (j + 1 < nCols ∧ PL k m d0 q cb cc ob pb (j + 1) st') ∨
+    Eventually (stepX) (fun st' => (j + 1 < nCols ∧ PLk k m d0 q cb cc ob pb (j + 1) st') ∨
       (j + 1 = nCols ∧ D463 k m d0 q cb cc ob pb st')) st := by
   obtain ⟨hpc, hj, hev, hlt, hb⟩ := h
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
@@ -124,7 +124,7 @@ theorem stepP443 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 /-- **The placements' loop.** -/
 theorem ploop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {q cb : BitVec 64}
     {cc : Nat} {ob pb : BitVec 64} :
-    ∀ n j st, j + n = nCols → PL k m d0 q cb cc ob pb j st → Eventually (stepX) (D463 k m d0 q cb cc ob pb) st
+    ∀ n j st, j + n = nCols → PLk k m d0 q cb cc ob pb j st → Eventually (stepX) (D463 k m d0 q cb cc ob pb) st
   | 0, j, _, hn, h => absurd h.2.1 (by omega)
   | n + 1, j, st, hn, h => (stepPL hp hpre st h).bind fun st' h' => by
     rcases h' with ⟨_, h'⟩ | ⟨_, h'⟩ | ⟨kk, h'⟩

@@ -20,7 +20,7 @@ open X86.Code.F.Layout_layout_of (code)
 
 @[expose] public section
 
-theorem fws_off2 (m : MachineData) :
+theorem fws_offE (m : MachineData) :
     ∀ p ∈ fws m, p.1 = 72 ∨ p.1 = 128 ∨ p.1 = 224 ∨ p.1 = 232 ∨ (456 ≤ p.1 ∧ p.1 + 8 ≤ 504) := by
   intro p hp
   simp only [fws, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map, List.mem_range] at hp
@@ -34,7 +34,7 @@ theorem avoidF (m : MachineData) {lim : List (Nat × Nat × Nat)}
     wordsAvoid (wsh (fws m)) 0 960 lim = true := by
   refine List.all_eq_true.mpr fun p hp => ?_
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
-  have hq' := fws_off2 m q hq
+  have hq' := fws_offE m q hq
   simp only [Bool.and_eq_true, decide_eq_true_eq]
   refine ⟨by omega, List.all_eq_true.mpr fun r hr => ?_⟩
   have := List.all_eq_true.mp hl r hr

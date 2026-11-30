@@ -86,14 +86,14 @@ theorem blk1 (hw : BW G m2) {b : Bool} (hfb : FB G b) (b5 : (Boundary.cX.env G m
   · cases b with
     | true =>
       obtain ⟨g21, -, g23⟩ := hfb.1 rfl
-      exact colC (tf (t := 1) (by omega) g21) (m30.shift (by omega))
+      exact colCB (tf (t := 1) (by omega) g21) (m30.shift (by omega))
         ((w7 (v := .var 23) (by decide +kernel)).trans g23)
     | false =>
       obtain ⟨g21, -, g23⟩ := hfb.2 rfl
       exact cst (tf (t := 0) (by omega) g21) (m30.shift (by omega))
         ((w7 (v := .var 23) (by decide +kernel)).trans g23)
-  · exact colC (t7 (by decide +kernel)) (m30.shift (by omega)) (w7 (v := .lit 0) (by decide +kernel))
-  · exact colC (t7 (by decide +kernel)) (m30.shift (by omega)) (w7 (v := .lit 1) (by decide +kernel))
+  · exact colCB (t7 (by decide +kernel)) (m30.shift (by omega)) (w7 (v := .lit 0) (by decide +kernel))
+  · exact colCB (t7 (by decide +kernel)) (m30.shift (by omega)) (w7 (v := .lit 1) (by decide +kernel))
 
 end
 

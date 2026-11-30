@@ -267,7 +267,7 @@ theorem growOk {k : Nat} (hp : Placed code k)
       (reg_all hm1 a3kp (by simp at hr ⊢; omega))
   have hlen2 : lenAt st2.data.dmem (F m + 144#64) = lenAt st.data.dmem (F m + 144#64) := by
     unfold lenAt; rw [off2]; exact congrArg BitVec.toNat (wst2 160 (by omega) (by omega) (.inl (by omega)))
-  have hfs2 : FS m d0 q (cmt (ksOf m) j) st2 := ⟨hrsp2, hfx2, hsf.q0,
+  have hfs2 : FSk m d0 q (cmt (ksOf m) j) st2 := ⟨hrsp2, hfx2, hsf.q0,
     (wst2 64 (by omega) (by omega) (.inr (by omega))).trans hsf.w64, hkb2, hks2, by rw [hcap2, hptr2]; exact hcv2,
     hlen2.trans hsf.len,
     (hkq2 .r12 (by simp)).trans hsf.r12, (hkq2 .rbp (by simp)).trans hsf.rbp, (hkq2 .r15 (by simp)).trans hsf.r15⟩
@@ -281,7 +281,7 @@ theorem growOk {k : Nat} (hp : Placed code k)
   ok_split f389_ok with b1kp b1ax b1dx b1si b1sp b1mem b1rg
   walk_open hp f389 hwf2 hpc2 hm2 [] [] as st3 hm3 hc3 hpc3
   have hww3 : writesWithin f389.S0 [] = true := by rw [writesWithin, b1mem]; rfl
-  have hfs3 := FS.walk hpre hfs2 (R := [(Fb m, 960)]) rfl hm3 hwf2 hww3 (by decide) (by decide)
+  have hfs3 := FSk.walk hpre hfs2 (R := [(Fb m, 960)]) rfl hm3 hwf2 hww3 (by decide) (by decide)
     (avoid_of (ws_off' m) (by omega) rfl) (avoid_of (fws_off' m) (by omega) rfl) (avoid_of (fsW_off _ m) (by omega) rfl)
     (((reg_of hm3 b1sp).trans (eval_ptr rfl 16)).trans (fb16 m)) (reg_all hm3 b1kp (by simp))
     (reg_all hm3 b1kp (by simp)) (reg_all hm3 b1kp (by simp))

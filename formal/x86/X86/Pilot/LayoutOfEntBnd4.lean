@@ -69,7 +69,7 @@ theorem blk2 (hw : BW G m2) {b : Bool} (hfb : FB G b) (b5 : (Boundary.cX.env G m
     · cases b with
       | true =>
         obtain ⟨g21, g22, -⟩ := hfb.1 rfl
-        exact colC (tf (t := 1) (by omega) g21) (m26.shift (by omega))
+        exact colCB (tf (t := 1) (by omega) g21) (m26.shift (by omega))
           ((w4 (v := .var 22) (by decide +kernel)).trans g22)
       | false =>
         obtain ⟨g21, g22, -⟩ := hfb.2 rfl

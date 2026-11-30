@@ -23,9 +23,9 @@ open X86.Code.F.Layout_layout_of (code)
 def goL : Label :=
   "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecRNtNtCskJOmfFTGJj7_8verifier6merkle10MerklePathE8grow_oneBR_"
 
-theorem fsW_off (d : DataMem) (m : MachineData) : ∀ p ∈ fsW d m, 64 ≤ p.1 ∧ p.1 + 8 ≤ 168 := by
+theorem fsW_off (d : DataMem) (m : MachineData) : ∀ p ∈ fsWk d m, 64 ≤ p.1 ∧ p.1 + 8 ≤ 168 := by
   intro p hp
-  simp only [fsW, List.mem_cons, List.not_mem_nil, or_false] at hp
+  simp only [fsWk, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl <;> simp
 
 variable [XHost] [AllocModel]
@@ -119,7 +119,7 @@ theorem stepSC {k : Nat} (hp : Placed code k) (hg : GrowOk k) {m : MachineData} 
         have hc : CmpOp.apply .eq .W64 (st.data.regs.get64 .rcx) (st.data.regs.get64 .r15) = true := hc0
         rw [hne] at hc; exact absurd hc (by decide)
       · have hww : writesWithin f375.S1 [] = true := by rw [writesWithin, a1mem]; rfl
-        have hf := FS.walk hpre hsf (R := [(Fb m, 960), (q + BitVec.ofNat 64 (16 * j), 16)]) rfl hm1 hwf hww
+        have hf := FSk.walk hpre hsf (R := [(Fb m, 960), (q + BitVec.ofNat 64 (16 * j), 16)]) rfl hm1 hwf hww
           (by decide) (by decide) (avoid_of (ws_off' m) (by omega) rfl) (avoid_of (fws_off' m) (by omega) rfl)
           (avoid_of (fsW_off _ m) (by omega) rfl) (((reg_of hm1 a1sp).trans (eval_ptr rfl 16)).trans (fb16 m))
           (reg_all hm1 a1kp (by simp)) (reg_all hm1 a1kp (by simp)) (reg_all hm1 a1kp (by simp))
@@ -164,7 +164,7 @@ theorem stepSC {k : Nat} (hp : Placed code k) (hg : GrowOk k) {m : MachineData} 
           unfold capAt at hn ⊢
           rw [lt64 (by have := hsf.cv.c63; unfold capAt at this; omega)] at h3
           omega
-        have hf := FS.walk hpre hsf (R := [(Fb m, 960), (q + BitVec.ofNat 64 (16 * j), 16)]) rfl hm1 hwf a2ww
+        have hf := FSk.walk hpre hsf (R := [(Fb m, 960), (q + BitVec.ofNat 64 (16 * j), 16)]) rfl hm1 hwf a2ww
           (by decide) (by decide) (avoid_of (ws_off' m) (by omega) rfl) (avoid_of (fws_off' m) (by omega) rfl)
           (avoid_of (fsW_off _ m) (by omega) rfl) (((reg_of hm1 a2sp).trans (eval_ptr rfl 16)).trans (fb16 m))
           (reg_all hm1 a2kp (by simp)) (reg_all hm1 a2kp (by simp)) (reg_all hm1 a2kp (by simp))
@@ -203,7 +203,7 @@ theorem stepSC {k : Nat} (hp : Placed code k) (hg : GrowOk k) {m : MachineData} 
     ok_split f375x_ok with a1kp a1sp a1mem a1rg
     walk_open hp f375x hwf h.pc hm [] [] as st1 hm1 hc1 hpc1
     · have hww : writesWithin f375x.S0 [] = true := by rw [writesWithin, a1mem]; rfl
-      have hf := FS.walk hpre hsf (R := [(Fb m, 960)]) rfl hm1 hwf hww (by decide) (by decide)
+      have hf := FSk.walk hpre hsf (R := [(Fb m, 960)]) rfl hm1 hwf hww (by decide) (by decide)
         (avoid_of (ws_off' m) (by omega) rfl) (avoid_of (fws_off' m) (by omega) rfl)
         (avoid_of (fsW_off _ m) (by omega) rfl) (((reg_of hm1 a1sp).trans (eval_ptr rfl 16)).trans (fb16 m))
         (reg_all hm1 a1kp (by simp)) (reg_all hm1 a1kp (by simp)) (reg_all hm1 a1kp (by simp))

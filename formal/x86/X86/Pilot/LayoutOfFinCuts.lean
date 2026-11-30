@@ -71,7 +71,7 @@ variable [XHost]
 
 /-- What the first loop keeps: block 56's base `d0`, the frame's word 64, the kappas' block `q` and its words, the
 vector at frame 144 (capacity, buffer, length) holding `cs`. -/
-structure FS (m : MachineData) (d0 : DataMem) (q : BitVec 64) (cs : List (BitVec 64)) (st : MachineState) :
+structure FSk (m : MachineData) (d0 : DataMem) (q : BitVec 64) (cs : List (BitVec 64)) (st : MachineState) :
     Prop where
   rsp : rspOf st.data = F m
   fx : KFix m d0 st
@@ -89,7 +89,7 @@ structure FS (m : MachineData) (d0 : DataMem) (q : BitVec 64) (cs : List (BitVec
 structure SC (k : Nat) (m : MachineData) (d0 : DataMem) (q : BitVec 64) (j : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 375)
   jle : j ≤ nCols
-  sf : FS m d0 q (cmt (ksOf m) j) st
+  sf : FSk m d0 q (cmt (ksOf m) j) st
   rcx : reg st.data .rcx = q + BitVec.ofNat 64 (16 * j)
   rbx : reg st.data .rbx = q + BitVec.ofNat 64 (16 * j)
   r14 : reg st.data .r14 = BitVec.ofNat 64 (16 * nCols)
@@ -101,7 +101,7 @@ structure SC (k : Nat) (m : MachineData) (d0 : DataMem) (q : BitVec 64) (j : Nat
 /-- **Past the scan** (400): every column's committed kappa collected. -/
 structure SX (k : Nat) (m : MachineData) (d0 : DataMem) (q : BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 400)
-  sf : FS m d0 q (committed (ksOf m)) st
+  sf : FSk m d0 q (committed (ksOf m)) st
   r14 : reg st.data .r14 = BitVec.ofNat 64 (16 * nCols)
   rdx : reg st.data .rdx = placed (committed (ksOf m))
   r13 : reg st.data .r13 = BitVec.ofNat 64 (committed (ksOf m)).length
@@ -112,7 +112,7 @@ structure P392 (k : Nat) (m : MachineData) (d0 : DataMem) (q : BitVec 64) (j : N
   pc : st.pc = Host.addrOf (k + 392)
   jlt : j < nCols
   ent : entIs (ksOf m) j kk
-  sf : FS m d0 q (cmt (ksOf m) j) st
+  sf : FSk m d0 q (cmt (ksOf m) j) st
   room : (cmt (ksOf m) j).length < capAt st.data.dmem (F m + 144#64)
   w24 : word st.data.dmem (F m + 24#64) = BitVec.ofNat 64 (16 * nCols)
   rbx : reg st.data .rbx = q + BitVec.ofNat 64 (16 * (j + 1))

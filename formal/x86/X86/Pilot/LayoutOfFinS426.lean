@@ -30,7 +30,7 @@ variable [XHost] [AllocModel]
 /-- **Into the placements' loop.** -/
 theorem stepA426 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {q cb : BitVec 64}
     {cc : Nat} {ob : BitVec 64} (st : MachineState) (h : A426 k m d0 q cb cc ob st) :
-    Eventually (stepX) (PL k m d0 q cb cc ob (reg st.data .rax) 0) st := by
+    Eventually (stepX) (PLk k m d0 q cb cc ob (reg st.data .rax) 0) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hk := h.ke.cf.kept
   have hk0 := h.ke.k0

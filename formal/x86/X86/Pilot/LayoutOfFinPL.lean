@@ -86,7 +86,7 @@ theorem pl_fin {k : Nat} {m : MachineData} (hpre : Pre m) {d0 : DataMem} {q cb :
     (hr14 : S.reg .r14 = some (.bin .add .W64 (.lit 16) (.reg .r14))) (hsp : S.reg .rsp = some (.ptr 0 16))
     (hrsi : reg st1.data .rsi = ob + BitVec.ofNat 64 (8 * (cmt (ksOf m) (j + 1)).length))
     (hwe : PE st1.data.dmem pb (placements (ksOf m)) j) :
-    (j + 1 < nCols → st1.pc = Host.addrOf (k + 438) → PL k m d0 q cb cc ob pb (j + 1) st1) ∧
+    (j + 1 < nCols → st1.pc = Host.addrOf (k + 438) → PLk k m d0 q cb cc ob pb (j + 1) st1) ∧
       (j + 1 = nCols → st1.pc = Host.addrOf (k + 463) → D463 k m d0 q cb cc ob pb st1) := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hnc : nCols = 158 := rfl

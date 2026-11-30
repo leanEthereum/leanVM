@@ -32,7 +32,7 @@ theorem cst {d : DataMem} {Y : BitVec 64 → Prop} {B : BitVec 64} {o : Nat} {v 
     CoordAt d Y (B + BitVec.ofNat 64 o) (.const v) :=
   .const ht hm (by rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, off2]; exact hv)
 
-theorem colC {d : DataMem} {Y : BitVec 64 → Prop} {B : BitVec 64} {o : Nat} {v : BitVec 64}
+theorem colCB {d : DataMem} {Y : BitVec 64 → Prop} {B : BitVec 64} {o : Nat} {v : BitVec 64}
     (ht : TagAt d (B + BitVec.ofNat 64 o) 1)
     (hm : Mapped d (B + BitVec.ofNat 64 o) 32) (hv : word d (B + BitVec.ofNat 64 (o + 8)) = v) :
     CoordAt d Y (B + BitVec.ofNat 64 o) (.col v) :=

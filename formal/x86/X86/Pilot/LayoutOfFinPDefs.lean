@@ -8,7 +8,7 @@ public import X86.Pilot.LayoutOfFinMsoDefs
 
 The model's placements entry by entry (`placeFrom_get`). The blocks the end owns: the kappas' (`Kb`, `KsAt`), the
 committed vector's (`CV`), the offsets' (`OBk`), the placements' (`PB`), each fresh at the base `d0`; the placements
-below `j` written (`PW`). The cuts: back from `__rust_alloc` (`A426`), the loop's head at column `j` (`PL`), a
+below `j` written (`PW`). The cuts: back from `__rust_alloc` (`A426`), the loop's head at column `j` (`PLk`), a
 committed column (`P443`), past the loop (`D463`), back from each `free` (`D473`, `D478`, `D483`).
 -/
 
@@ -155,7 +155,7 @@ structure PLB (m : MachineData) (d0 : DataMem) (q cb : BitVec 64) (cc : Nat) (ob
   r15 : reg st.data .r15 = BitVec.ofNat 64 nCols
 
 /-- **The placements' loop head** (438) at column `j`. -/
-def PL (k : Nat) (m : MachineData) (d0 : DataMem) (q cb : BitVec 64) (cc : Nat) (ob pb : BitVec 64) (j : Nat)
+def PLk (k : Nat) (m : MachineData) (d0 : DataMem) (q cb : BitVec 64) (cc : Nat) (ob pb : BitVec 64) (j : Nat)
     (st : MachineState) : Prop :=
   st.pc = Host.addrOf (k + 438) ∧ j < nCols ∧ PLB m d0 q cb cc ob pb j st
 

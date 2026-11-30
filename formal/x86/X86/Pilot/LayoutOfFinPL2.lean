@@ -81,8 +81,8 @@ theorem PLB.nowalk {m : MachineData} (hpre : Pre m) {d0 : DataMem} {q cb : BitVe
 
 /-- **A column of the placements' loop.** -/
 theorem stepPL {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {q cb : BitVec 64}
-    {cc : Nat} {ob pb : BitVec 64} {j : Nat} (st : MachineState) (h : PL k m d0 q cb cc ob pb j st) :
-    Eventually (stepX) (fun st' => (j + 1 < nCols ∧ PL k m d0 q cb cc ob pb (j + 1) st') ∨
+    {cc : Nat} {ob pb : BitVec 64} {j : Nat} (st : MachineState) (h : PLk k m d0 q cb cc ob pb j st) :
+    Eventually (stepX) (fun st' => (j + 1 < nCols ∧ PLk k m d0 q cb cc ob pb (j + 1) st') ∨
       (j + 1 = nCols ∧ D463 k m d0 q cb cc ob pb st') ∨ (∃ kk, P443 k m d0 q cb cc ob pb j kk st')) st := by
   obtain ⟨hpc, hj, hb⟩ := h
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
