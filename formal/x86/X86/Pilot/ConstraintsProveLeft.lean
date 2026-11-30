@@ -9,6 +9,7 @@ public import X86.Pilot.ConstraintsProveSetup
 public import X86.Pilot.ConstraintsProveFree
 public import X86.Pilot.ConstraintsProveAccum3
 public import X86.Pilot.ConstraintsProveBind1
+public import X86.Pilot.ConstraintsProveTail2
 
 /-!
 # `constraints::prove`: the steps left
@@ -19,7 +20,8 @@ public import X86.Pilot.ConstraintsProveBind1
 (`ConstraintsProveCombine.combineOk`), `AccumOk` (`ConstraintsProveAccum3.accumOk`), `ShrinkOk`
 (`ConstraintsProveShrink.shrinkOk`), `PolyOk` (`ConstraintsProvePoly7.polyOk`) and `FreeOk`
 (`ConstraintsProveFree.freeOk`) proved, `BindOk` from `FoldOk` and `TailOk` (`ConstraintsProveBind1.bindOk_of`, a
-table not joined proved): the steps not yet proved, and the whole from them.
+table not joined and `TailOk` (`ConstraintsProveTail2.tailOk`) proved): the steps not yet proved, and the whole from
+them.
 -/
 
 namespace X86.Pilot.ConstraintsProveSteps
@@ -29,7 +31,8 @@ open X86.Pilot.ConstraintsProveRoundHead X86.Pilot.ConstraintsProveShrink X86.Pi
 open X86.Pilot.ConstraintsProveAlloc X86.Pilot.ConstraintsProveSetup X86.Pilot.ConstraintsProveFree
 open X86.Pilot.ConstraintsProveAccum3 (accumOk)
 open X86.Pilot.ConstraintsProvePoly7 (polyOk)
-open X86.Pilot.ConstraintsProveBindDefs (FoldOk TailOk)
+open X86.Pilot.ConstraintsProveBindDefs (FoldOk)
+open X86.Pilot.ConstraintsProveTail2 (tailOk)
 open X86.Pilot.ConstraintsProveBind1 (bindOk_of)
 
 @[expose] public section
@@ -41,13 +44,12 @@ variable [XHost] [AllocModel]
 structure StepsLeft (k K Kc D : Nat) : Prop where
   table : TableOk k K Kc D
   fold : FoldOk k K Kc D
-  tail : TailOk k K Kc D
   eval : EvalOk k K Kc D
 
 /-- The steps, the proved ones added. -/
 theorem StepsLeft.steps {k K Kc D : Nat} (h : StepsLeft k K Kc D) : Steps k K Kc D :=
   ⟨entryOk, maxOk, allocOk, initOk, setupOk, roundHeadOk, h.table, combineOk, accumOk, shrinkOk, polyOk,
-    bindOk_of h.fold h.tail, h.eval, freeOk⟩
+    bindOk_of h.fold tailOk, h.eval, freeOk⟩
 
 end
 
