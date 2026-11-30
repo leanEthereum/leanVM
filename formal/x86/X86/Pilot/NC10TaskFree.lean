@@ -18,13 +18,13 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_10 X86.Pilot.N
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The task's tail**: `staged` freed, the next task's head or the return. -/
 theorem tail {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost)
     {cv : Cv} {m : MachineData} (hpre : Pre m) {t : Nat} {c p : BitVec 64} (st : MachineState)
     (hT : AtTail k cv m t c p st) :
-    Eventually (step1 Host.exe) (fun st' => At39 k cv m (t + 1) st' ∨ AtRet cv m st') st := by
+    Eventually (stepX) (fun st' => At39 k cv m (t + 1) st' ∨ AtRet cv m st') st := by
   obtain ⟨g0, g1, g2⟩ := geo hpre
   obtain ⟨fm, fn⟩ := frame_ok hpre
   have hk : Kept m.dmem st.data.dmem := hT.cf.kept

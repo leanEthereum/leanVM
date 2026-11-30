@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 
 @[expose] public section
 
-def goiL : Label := "_RNvMNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
+def goiL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
 
 theorem trunc_lt {n : Nat} (h : n < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVec.ofNat 64 n) = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq
@@ -43,7 +43,7 @@ theorem new_out {m : MachineData} (hw : Mapped m.dmem (WD m) (stack + 296))
   exact absurd h2 (by simp)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The baby steps' memory kept** by a change inside the window that misses the header. -/
 theorem Mem22.win {m : MachineData} (hpre : Pre m) {j : Nat} {d d' : DataMem} (hM : Mem22 m j d) {a : BitVec 64}
@@ -130,7 +130,7 @@ theorem goiPre {m : MachineData} (hpre : Pre m) {j : Nat} {mc : MachineData} (hC
     have := hpre.al
     omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- Bytes the entry did not hold, a call machine kept from it does not either. -/
 theorem none_back {d0 d : DataMem} (hk : Kept d0 d) {q : BitVec 64} (h : d.get? q = none) : d0.get? q = none := by
   cases hq : d0.get? q with

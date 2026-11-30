@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks
 
 @[expose] public section
 
-def erL : Label := "_RNvNtCshHhTsIzsM6C_17stable_keccak_gkr7kernels9embed_run"
+def erL : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7kernels9embed_run"
 
 sym_walk w117 := run code jumps [120] 117 (fr [])
 

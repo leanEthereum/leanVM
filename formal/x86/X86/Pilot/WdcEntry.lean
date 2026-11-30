@@ -21,11 +21,11 @@ theorem c_n30 (x : BitVec 64) (h : 16 ≤ x.toNat) : CmpOp.apply .ult .W64 (BinO
     Nat.mod_eq_of_lt (by omega)]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The entry**: `Err(WhirShape)` outside the table's shapes, else the table's read. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ AtT k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ AtT k m st) ⟨m, Host.addrOf k⟩ := by
   have tN := hpre.tNw
   have t0 : T.toNat ≠ 0 := fun h => hpre.t0 (BitVec.eq_of_toNat_eq h)
   unfold NoWrap at tN

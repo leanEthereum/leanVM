@@ -65,7 +65,7 @@ theorem mapF {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d)
   exact part_ok hpre.kMap hpre.kNw hk (by omega_only [f1]) (by omega_only [f2, h0, h1])
 
 /-- A read-only object's bytes are outside what the task and the prelude write. -/
-theorem ro_out {m : MachineData} (hpre : Pre m) [Host] (hP : BP m) {o : Ob} (ho : o.ok m) {d0 : DataMem}
+theorem ro_out {m : MachineData} (hpre : Pre m) [XHost] (hP : BP m) {o : Ob} (ho : o.ok m) {d0 : DataMem}
     (hk0 : Kept m.dmem d0) {t : Nat} (ht : t < eOf m) {j : Nat} (hj : j < (oAt m o).2) :
     ¬ XT m t ((oAt m o).1 + BitVec.ofNat 64 j) ∧ ¬ W0 m d0 ((oAt m o).1 + BitVec.ofNat 64 j) := by
   obtain ⟨hm, hn, hz, hg, hout⟩ := hP.ro o ho
@@ -89,7 +89,7 @@ theorem ro_out {m : MachineData} (hpre : Pre m) [Host] (hP : BP m) {o : Ob} (ho 
     · have := hk0 _ hs; rw [h] at this; exact absurd this (by decide)
 
 /-- **A read-only object's word**, at the entry's value in any memory reached by writes in `XT` then `W0`. -/
-theorem ro_word {m : MachineData} (hpre : Pre m) [Host] (hP : BP m) {o : Ob} (ho : o.ok m) {d0 d : DataMem}
+theorem ro_word {m : MachineData} (hpre : Pre m) [XHost] (hP : BP m) {o : Ob} (ho : o.ok m) {d0 d : DataMem}
     (hk0 : Kept m.dmem d0) {t : Nat} (ht : t < eOf m) (h0 : SameOutside m.dmem d0 (XT m t))
     (hf : SameOutside d0 d (W0 m d0)) {j : Nat} (hj : j + 8 ≤ (oAt m o).2) :
     word d ((oAt m o).1 + BitVec.ofNat 64 j) = word m.dmem ((oAt m o).1 + BitVec.ofNat 64 j) := by
@@ -98,12 +98,12 @@ theorem ro_word {m : MachineData} (hpre : Pre m) [Host] (hP : BP m) {o : Ob} (ho
   · rw [add_off]; exact (ro_out hpre hP ho hk0 ht (j := j + i) (by omega_only [hj, hi])).2
 
 /-- A read-only object is data memory in any memory `d0` keeps. -/
-theorem ro_map {m : MachineData} [Host] (hP : BP m) {o : Ob} (ho : o.ok m) {d : DataMem} (hk : Kept m.dmem d) :
+theorem ro_map {m : MachineData} [XHost] (hP : BP m) {o : Ob} (ho : o.ok m) {d : DataMem} (hk : Kept m.dmem d) :
     Mapped d (oAt m o).1 (oAt m o).2 ∧ NoWrap (oAt m o).1 (oAt m o).2 :=
   ⟨(hP.ro o ho).1.of_kept hk, (hP.ro o ho).2.1⟩
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **What every point of the prelude keeps.** -/
 structure Fx (m : MachineData) (t : Nat) (d0 : DataMem) (st : MachineState) : Prop where

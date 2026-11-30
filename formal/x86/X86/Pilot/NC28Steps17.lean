@@ -16,7 +16,7 @@ open X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps5 X86.Pilot.NC28Steps6 X86.Pilot.NC
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The output walk's writes: the frame's bytes `[1632, 1696)` and `out[b]`. -/
 def XS (m : MachineData) (b : Nat) (p : BitVec 64) : Prop :=
@@ -95,7 +95,7 @@ theorem dn_next {m : MachineData} (hpre : Pre m) {b : Nat} (h1 : sOf m ≤ b) (h
 
 /-- **A block's output**: the next block's head, or the return. -/
 theorem sstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} (st : MachineState)
-    (hS : S370 k m b st) : Eventually (step1 Host.exe) (fun st' => H22 k m (b + 1) st' ∨ Ret m st') st := by
+    (hS : S370 k m b st) : Eventually (stepX) (fun st' => H22 k m (b + 1) st' ∨ Ret m st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hS.bk
   have h1 := hB.ge

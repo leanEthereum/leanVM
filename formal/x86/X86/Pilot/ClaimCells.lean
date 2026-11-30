@@ -79,7 +79,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 24 q ∨ InRange (blk m m') 64 q ∨ InRange base size q ∨
       InRange (W 32 m) (stack + 32) q) ∧ Saved m m'
 
-variable [Host]
+variable [XHost]
 
 theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) :
     Spec (Host.addrOf k) Pre Post := by

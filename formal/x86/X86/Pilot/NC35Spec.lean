@@ -15,12 +15,12 @@ open X86.Sym X86.Code.F.New_call_35 X86.Pilot.NC35Model X86.Pilot.NC35Steps1 X86
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A task**: from its head, its body and the store, to the next task's head or the exit. -/
 theorem task {k : Nat} (hp : Placed code k) {P : MachineData → Prop} {V : MachineData → Nat → Nat → BitVec 64}
     (htask : TaskOk k P V) {m : MachineData} (hpre : Pre m) (hP : P m) {t : Nat} (st : MachineState)
-    (hH : At32 k m V t st) : Eventually (step1 Host.exe) (fun st' => At32 k m V (t + 1) st' ∨ EX k m V st') st :=
+    (hH : At32 k m V t st) : Eventually (stepX) (fun st' => At32 k m V (t + 1) st' ∨ EX k m V st') st :=
   Eventually.bind (htask m hpre hP t st hH.h) fun st1 h1 =>
     sstep hp hpre hH.h.lo hH.h.hi hH.done hH.h.frame hH.h.cf.kept st1 h1
 
@@ -30,7 +30,7 @@ theorem spec {k : Nat} (hp : Placed code k) {P : MachineData → Prop} {V : Mach
     (htask : TaskOk k P V) : Spec (Host.addrOf k) (fun m => Pre m ∧ P m) (Post V) := by
   intro m ⟨hpre, hP⟩
   have htasks : ∀ {n : Nat} {st : MachineState}, (∃ t, n = eOf m - t ∧ At32 k m V t st) →
-      Eventually (step1 Host.exe) (EX k m V) st :=
+      Eventually (stepX) (EX k m V) st :=
     Sym.loop (Q := EX k m V) (fun n st => ∃ t, n = eOf m - t ∧ At32 k m V t st)
       (fun _ st ⟨t, hn, hH⟩ => Eventually.mono (task hp htask hpre hP st hH) fun st' h' =>
         h'.elim (fun h' => .inr ⟨_, by have := hH.h.hi; have := h'.h.hi; omega, t + 1, rfl, h'⟩) .inl)

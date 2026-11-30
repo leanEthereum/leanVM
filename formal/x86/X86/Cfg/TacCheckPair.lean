@@ -12,10 +12,10 @@ open X86.Sym X86.Pilot X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairModel X
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 theorem entry {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (OH kk m 0) ⟨m, Host.addrOf kk⟩ := by
+    Eventually (stepX) (OH kk m 0) ⟨m, Host.addrOf kk⟩ := by
   obtain ⟨hga, g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmS, hnS⟩ := mapS hpre (Kept.refl m.dmem)
   pre_facts hpre

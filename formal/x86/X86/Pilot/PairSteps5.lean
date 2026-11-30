@@ -48,7 +48,7 @@ theorem trapN [Labels] {E : Env} {X : Sym} {n : Nat} (h : SBool.eval E (.not (.c
   exact absurd h' (by decide)
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The `k` loop's first head -/
 
@@ -66,11 +66,11 @@ theorem blk {E : Env} (w : Nat) (hw : w < 16) :
   simp only [Bool.and_eq_true, beq_iff_eq] at h
   exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, isZ_eval E h.2⟩
 
-omit [Host] in
+omit [XHost] in
 theorem xor0 (x y : BitVec 64) : x ^^^ (if (0 : Nat) = 0 then 0 else y) = x := by
   simp
 
-omit [Host] in
+omit [XHost] in
 theorem xor1 (x y : BitVec 64) : x ^^^ (if (1 : Nat) = 0 then 0 else y) = x ^^^ y := by
   simp only [show (1 : Nat) ≠ 0 by decide, ↓reduceIte]
 
@@ -173,7 +173,7 @@ theorem kh_of {kk : Nat} {m : MachineData} (hpre : Pre m) {t : Nat} {st st' : Ma
 
 /-- **A turn**: the bounds checks pass, the blocks are built, the `k` loop's first head. -/
 theorem turn {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (ha : Apt m) {t : Nat}
-    (st : MachineState) (hH : MH kk m t st) : Eventually (step1 Host.exe) (KH kk m t 0) st := by
+    (st : MachineState) (hH : MH kk m t st) : Eventually (stepX) (KH kk m t 0) st := by
   have hl := hH.lt
   have hwf := wfM hpre ha hl hH.fix.kept 0
   have hm := matchM hpre hH 0

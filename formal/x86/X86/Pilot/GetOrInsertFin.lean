@@ -17,7 +17,7 @@ open X86.Pilot.WordMapSlot (stops probe hashOf)
 
 @[expose] public section
 
-def slotL : Label := "_RNvMNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
+def slotL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
 
 /-- After the rehash, if any, the table has an empty slot. -/
 theorem cnt_tbl1 {t : Tbl} {n len : Nat} (hc : cntT t n ≤ len) :
@@ -55,13 +55,13 @@ theorem Blk.keep {m : MachineData} {d d' : DataMem} {Q : BitVec 64} (h : Blk m d
   · obtain ⟨hq, ho⟩ := h2 hg
     exact ⟨hq, fun q => (hl q).trans (ho q)⟩
 
-variable [Host]
+variable [XHost]
 
 /-- The return's environment: the frame, the key's slot, the header. -/
 abbrev EE (m : MachineData) (Q : BitVec 64) (j : Nat) (d : MachineData) : Env :=
   Env.ofMachine d [(G m, 176), (Q + BitVec.ofNat 64 (24 * j), 24), (selfOf m, 32)] (fun _ => 0) 0
 
-omit [Host] in
+omit [XHost] in
 /-- **`slot`'s precondition** at the final call. -/
 theorem finPre {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d : MachineData} (hA : AtFin m Q d) :
     WordMapSlot.Pre d := by
@@ -97,7 +97,7 @@ theorem finPre {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d : MachineData
   rw [stops_all hA.map hA.tags _ (Nat.mod_lt _ (by omega))]
   exact hsj
 
-omit [Host] in
+omit [XHost] in
 /-- `slot`'s probe is the model's `j1`. -/
 theorem finProbe {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d : MachineData} (hA : AtFin m Q d) :
     probe d.dmem Q (keyOf m) (nnOf m) (nnOf m) (hashOf (keyOf m) (nnOf m)) =

@@ -79,7 +79,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
 /-- `memcpy`'s red zone. -/
 def Zc (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 104
 
-variable [Host]
+variable [XHost]
 
 /-- The default name's address, as the binary loads it (a 32-bit immediate). -/
 def anonB : BitVec 64 := UnOp.apply .trunc .W32 (Labels.label anonL).toBitVec

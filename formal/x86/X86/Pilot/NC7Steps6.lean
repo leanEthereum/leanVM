@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- A frame byte past a range of the frame is not in it. -/
 theorem notIn_fr {m : MachineData} (hpre : Pre m) {lo n o : Nat} (h1 : lo + n ≤ o) (h2 : o < 41720) :
@@ -56,7 +56,7 @@ structure A80 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (st : Ma
 theorem t74 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP : BitVec 64}
     (st : MachineState) (hA : A74 k m g sP st)
     (hca : Spec (Labels.label "calloc") CallocPre (MallocKit.NonNull CallocPost)) :
-    Eventually (step1 Host.exe) (fun st => ∃ uP, A80 k m g sP uP st) st := by
+    Eventually (stepX) (fun st => ∃ uP, A80 k m g sP uP st) st := by
   have hP := hpre.toPre
   have hcf := hA.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept

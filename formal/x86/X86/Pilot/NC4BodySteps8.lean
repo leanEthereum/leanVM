@@ -19,7 +19,7 @@ open X86.Pilot.NC4BodySteps6 X86.Pilot.NC4BodySteps7
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- What a leaf of run `q`'s pack walk gives. -/
 theorem ppost {c : Cf} {m : MachineData} (hpre : Pre m) {k i j r z q : Nat} {ra : Nat → Nat → BitVec 64}
@@ -75,7 +75,7 @@ theorem ppost {c : Cf} {m : MachineData} (hpre : Pre m) {k i j r z q : Nat} {ra 
 /-- **The packs of run `q` moved**: to run `q + 1`'s head, or 190 after the last. -/
 theorem pstep {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j r z q : Nat}
     {ra : Nat → Nat → BitVec 64} (st : MachineState) (hC : C153 k c m i j r z q ra st) :
-    Eventually (step1 Host.exe) (fun st' => H144 k c m i j r z (q + 1) ra st' ∨ H190 k c m i j r z ra st') st := by
+    Eventually (stepX) (fun st' => H144 k c m i j r z (q + 1) ra st' ∨ H190 k c m i j r z ra st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hC.rz.kz.bk.it
   have hk := hI.fx.cf.kept

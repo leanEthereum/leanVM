@@ -164,7 +164,7 @@ theorem pw_one {B : Cut} {g : Nat → BitVec 64} {p : Nat} (h : B.rs.length ≤ 
 /-! ## `At2H` -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The heap ranges at a cut. -/
 def Cut2H.H (c : Cut2H) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : List (BitVec 64 × Nat) :=
@@ -229,8 +229,8 @@ theorem At2H.aliases_of {σ0 : List (Nat × Sym)} {d d' : MachineData}
 theorem At2H.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
     (hA : At2H k m0 fsz O A P g st) {lv : List Leaf} (hw : run code jt cuts A.i A.toCut2.S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
-    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st :=
+    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (stepX) R st') lv) :
+    Eventually (stepX) R st :=
   walk_then hp hw hA.wf hret hA.pc hA.m cont
 
 /-- A range of `A` covered: in `B`'s dirty ranges or in a heap range. -/
@@ -371,7 +371,7 @@ theorem At2H.exit (hA : At2H k m0 fsz O A P g st) (hm : Match (A.envAt k g st.da
 
 /-! ## What a leaf's memory holds -/
 
-omit [Host] in
+omit [XHost] in
 /-- **A word a leaf wrote**: the word at a region's base is the leaf's symbolic load there. -/
 theorem leaf_word [Labels] {env : Env} {d : MachineData} (hm : Match env S d) (hwf : env.WF) {r : Nat}
     {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz)) (h8 : 8 ≤ sz) :

@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The task loop's test: chunk `i + 1` is not the end. -/
 theorem tc_iff {m : MachineData} {i : Nat} (hi : i < eOf m) {E : Env} {x : Sym}
@@ -91,7 +91,7 @@ theorem tail2 {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st st' : Mac
 /-- **A turn of `G`'s loop**: past the lane's end, a zero coefficient; else to the read. -/
 theorem sA2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
     (st : MachineState) (hP : P130 k m i j st) :
-    Eventually (step1 Host.exe) (fun st' => P130 k m i (j + 1) st' ∨ P134 k m i j st') st := by
+    Eventually (stepX) (fun st' => P130 k m i (j + 1) st' ∨ P134 k m i j st') st := by
   obtain ⟨l0, l1, hw, hok⟩ := wA2_some hj
   simp only [Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩ := hok
@@ -146,7 +146,7 @@ theorem sA2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j
 
 /-- **A read of `G`.** -/
 theorem sB2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
-    (st : MachineState) (hP : P134 k m i j st) : Eventually (step1 Host.exe) (P130 k m i (j + 1)) st := by
+    (st : MachineState) (hP : P134 k m i j st) : Eventually (stepX) (P130 k m i (j + 1)) st := by
   obtain ⟨lf, hw, hok⟩ := wB2_some hj
   unfold b2Leaf at hok
   ok_split hok with s0 rg sp ax cx kp w0 w1 ww
@@ -180,7 +180,7 @@ theorem sB2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j
 /-- **The last turn of `G`'s loop**: past the lane's end, the store; else to the read. -/
 theorem sA2L {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hP : P130 k m i 7 st) :
-    Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st' ∨ P134 k m i 7 st') st := by
+    Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st' ∨ P134 k m i 7 st') st := by
   let E := Env.ofMachine st.data [(Fb m, 1280), (outE m i, 128)] (fun _ => 0) 0
   have hwf : E.WF := wfA2 hpre hP.af.bs 0
   have hm : Match E (SA2 7) st.data := matchA2 hpre hP.af hP.rax hP.rcx 0
@@ -213,7 +213,7 @@ theorem sA2L {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i 
 
 /-- **The last read of `G`**, the store. -/
 theorem sB2L {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hP : P134 k m i 7 st) : Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
+    (hP : P134 k m i 7 st) : Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
   let E := Env.ofMachine st.data [(Fb m, 1280), ((gl m i).1 + BitVec.ofNat 64 (16 * (cI m i + 7)), 16),
     (outE m i, 128)] (fun _ => 0) 0
   have hwf : E.WF := wfB2 hpre hP.af.bs hP.af.nstk hP.hin 0

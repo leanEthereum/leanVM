@@ -50,9 +50,9 @@ theorem keep_of [Labels] {E : Env} {S : SState} {d : MachineData} {qs : List Reg
   hm.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp h q hq))
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem len24 {m : MachineData} (hpre : Pre m) : 24 * lenM m < 2 ^ 63 := by
   have h1 := hpre.vec.le
   have h2 := hpre.vec.capOk
@@ -60,7 +60,7 @@ theorem len24 {m : MachineData} (hpre : Pre m) : 24 * lenM m < 2 ^ 63 := by
 
 /-- **The entry**: the pushes, the header read, the scan's head with no element passed. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 15) ∧ Hd m 0 st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 15) ∧ Hd m 0 st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hB, hW, h0, w0⟩ := nats hpre.stk
   obtain ⟨hBm, hBn⟩ := frame_ok hpre.stk
   have vM := hpre.vM

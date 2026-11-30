@@ -49,7 +49,7 @@ theorem opsOk {i : Nat} (hi : i < 4) : 128 ≤ opA.getD i 0 ∧ opA.getD i 0 + 1
   | 3, _ => decide
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Product `i`'s operands' words in the frame. -/
 theorem opsW {m : MachineData} {t q i : Nat} (hi : i < 4) {d : DataMem} (hC : Ch m t q d) (hO : Op m t q d) {e : Nat}
@@ -87,7 +87,7 @@ theorem ac_next {m : MachineData} {t q j : Nat} {d0 d1 d2 : DataMem} (hA : Ac m 
 /-- **A product** `j < 3` added to its accumulator, through product `j + 1`. -/
 theorem ustep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {b t q j : Nat} (hj : j < 3) (st : MachineState) (hU : U247 k m b t q j st) :
-    Eventually (step1 Host.exe) (U247 k m b t q (j + 1)) st := by
+    Eventually (stepX) (U247 k m b t q (j + 1)) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hW := hU.ww
   have hB := hW.rw.iv.it.bk

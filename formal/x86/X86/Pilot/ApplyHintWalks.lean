@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.Execute_apply_hint
 
 @[expose] public section
 
-def jtL : Label := ".LJTI202_0"
+def jtL : Label := ".LJTI196_0"
 
 /-- `.LJTI202_0`'s entry `t`: the arm of `RHint`'s variant `t`, in declaration order. -/
 def armLab : Nat → Label

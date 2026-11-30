@@ -47,9 +47,9 @@ theorem mapH {m : MachineData} (hpre : Pre m) {d : DataMem}
   unfold NoWrap at hnw
   refine hk _ (notP hpre (.inr ⟨?_, ?_⟩)) (hpre.hMap i hi) <;> rw [toNat_add_ofNat _ _ (by omega)] <;> omega
 
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem EE_wf {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d0 d : MachineData} (hA : AtFin m Q d0)
     (hd : d.dmem = d0.dmem) {j : Nat} (hj : j < nnOf m) : (EE m Q j d).WF := by
   have g := hpre.geo
@@ -96,7 +96,7 @@ theorem EE_match {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d0 d : Machin
     simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofInt, Width.bits]
     omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- A tag byte's test, the tag 0 or 1. -/
 theorem tagByte [Labels] {E : Env} {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8)
     (ht : word d a = 0 ∨ word d a = 1) (hl : E.load 1 0 1 = wordN d a 1) {b : Bool}

@@ -102,9 +102,9 @@ theorem ultN {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem fix_of_dmem {m : MachineData} {st st' : MachineState} (h : Fix m st) (hd : st'.data.dmem = st.data.dmem)
     (hrbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (hdf : st'.data.df = st.data.df) : Fix m st' :=
   ⟨hrbp.trans h.rbp, by rw [hd]; exact h.sv, by rw [hd]; exact h.ret, hdf.trans h.df, by rw [hd]; exact h.kept⟩
@@ -122,7 +122,7 @@ theorem fix_keepS {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF :
   exact ⟨hrbp.trans hF.rbp, fun i hi => (hw _ (by omega)).trans (hF.sv i hi), (hw 48 (by decide)).trans hF.ret,
     hdf.trans hF.df, hF.kept.trans hk⟩
 
-omit [Host] in
+omit [XHost] in
 theorem base_of_dmem {m : MachineData} {v : Nat} {st st' : MachineState} (h : Base m v st)
     (hd : st'.data.dmem = st.data.dmem) (hrsp : rspOf st'.data = rspOf st.data)
     (hrbx : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx)
@@ -177,7 +177,7 @@ theorem rsp1 {m : MachineData} {st1 : MachineState}
 
 /-- **The entry**: the pushes, the frame, the closure's copies; the first item's head, or no items. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => OH k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => OH k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hsa, ht, hfb, g3, g4, g5⟩ := geo hpre
   obtain ⟨hmS, hnS⟩ := ExpandTask.sa_part hpre
   let E0 := Env.ofMachine m [(SA m, 56)] (fun _ => 0) 0
@@ -262,7 +262,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
 
 /-- **The item head**: `v` saved, `v / width` and `v % width` by `DIV` (the width nonzero by `Pre.wNZ`). -/
 theorem headStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState)
-    (hH : OH k m v st) : Eventually (step1 Host.exe) (AtD k m v) st := by
+    (hH : OH k m v st) : Eventually (stepX) (AtD k m v) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hH.base
   have hk := hB.fix.kept

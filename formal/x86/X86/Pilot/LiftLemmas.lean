@@ -74,7 +74,7 @@ theorem mulE_kar (a0 a1 b0 b1 : BitVec 64) (c : Nat) :
 /-! ## The folds -/
 
 section
-variable [Host]
+variable [XHost]
 
 theorem gAcc_zero (m : MachineData) (p h : Nat) : gAcc m p h 0 = 0 := rfl
 
@@ -115,10 +115,10 @@ theorem patAcc_gnz {m : MachineData} {h n : Nat} (hg : gP m n h ≠ 0) (x w : Na
   unfold patT
   simp only [hg, ↓reduceIte]
 
-omit [Host] in
+omit [XHost] in
 theorem foldP_zero (m : MachineData) (i : Nat) (e : V) (w : Nat) : foldP m i e 0 w = 0 := rfl
 
-omit [Host] in
+omit [XHost] in
 theorem foldP_succ (m : MachineData) (i : Nat) (e : V) (b w : Nat) : foldP m i e (b + 1) w = foldP m i e b w ^^^
     word m.dmem (tabP m i + BitVec.ofNat 64 (4096 * b + 16 * (e.extractLsb' (8 * b) 8).toNat + 8 * w)) := by
   unfold foldP
@@ -193,7 +193,7 @@ theorem ringC_in {m : MachineData} {h i t : Nat} (h1 : loN m h i ≤ t) (h2 : t 
   have h3 : rOff m i ≤ t ∧ t < rOff m i + rLen m i := by omega
   simp only [h3, and_self, ↓reduceIte]
 
-omit [Host] in
+omit [XHost] in
 /-- The part's start and length within the ring's. -/
 theorem start_len {m : MachineData} {h i : Nat} (hne : loN m h i < hiN m h i) :
     startN m h i + lenN m h i ≤ rLen m i := by
@@ -201,7 +201,7 @@ theorem start_len {m : MachineData} {h i : Nat} (hne : loN m h i < hiN m h i) :
   unfold loN hiN at *
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- The part's absolute index `lo + d` is the ring's index `start + d`. -/
 theorem lo_start {m : MachineData} {h i : Nat} (d : Nat) : loN m h i + d - rOff m i = startN m h i + d := by
   unfold startN loN
@@ -228,7 +228,7 @@ theorem prodJ_eq {m : MachineData} {h i done j : Nat} (hj : j < runN m h i done)
   rw [e, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hr, Nat.add_mul_div_left _ _ hbl, Nat.div_eq_of_lt hr,
     Nat.zero_add]
 
-omit [Host] in
+omit [XHost] in
 /-- `eq_hi`'s index in range: the part's indices below `|eq_lo| |eq_hi|`. -/
 theorem q_lt {m : MachineData} {h i done : Nat} (hb : rLen m i ≤ eqLoN m i * eqHiN m i)
     (hne : loN m h i < hiN m h i) (hd : done < lenN m h i) : (startN m h i + done) / eqLoN m i < eqHiN m i := by

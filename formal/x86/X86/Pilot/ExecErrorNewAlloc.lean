@@ -17,7 +17,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The name's bytes are a source of the copy. -/
 theorem Name.src {m : MachineData} (hpre : Pre m) {src L : BitVec 64} (h : Name m src L) : SrcOk m src L.toNat := by
@@ -25,7 +25,7 @@ theorem Name.src {m : MachineData} (hpre : Pre m) {src L : BitVec 64} (h : Name 
   · exact hpre.names J hJ
   · exact hpre.anon
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem zc_eq (m : MachineData) : R 64 m - BitVec.ofNat 64 40 = Zc m := by
   unfold R Zc
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
@@ -35,7 +35,7 @@ theorem allocPath {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post))
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m)
     (st : MachineState) (hC : CallPt k m st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ src L buf, At41 k m src L buf st') st := by
+    Eventually (stepX) (fun st' => ∃ src L buf, At41 k m src L buf st') st := by
   obtain ⟨hpc, hret, src, L, hA⟩ := hC
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat

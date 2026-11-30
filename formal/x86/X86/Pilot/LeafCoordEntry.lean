@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt X86
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- The places, as numbers. -/
 theorem geo {m : MachineData} (hpre : Pre m) : (F m).toNat + nF m = (rspOf m).toNat ∧

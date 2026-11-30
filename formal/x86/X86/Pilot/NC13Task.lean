@@ -69,7 +69,7 @@ structure Cst2 (m : MachineData) (b : Nat) (d : DataMem) : Prop where
   c216 : fwd m d 216 = chunkP m
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The task head** (58) of task `task` of block `b`: RBX `task`, inside the block's range; RSP `G m + 32`, RBP,
 the caller's frame words and the prologue's constants (`Base`); the loop's constants (`Cst2`); the messages at frame
@@ -110,7 +110,7 @@ block's tail (directive 382 calling `memcpy`). Its proof takes the callees' cont
 `mul_unreduced`, `Acc8::reduce`, `SplitEq::lanes`, `add_message`). -/
 def TaskOk (k : Nat) : Prop :=
   ∀ m, PreX m → ∀ b task st, At58 k m b task st →
-    Eventually (step1 Host.exe) (fun st' => At58 k m b (task + 1) st' ∨ AtT k m b st') st
+    Eventually (stepX) (fun st' => At58 k m b (task + 1) st' ∨ AtT k m b st') st
 
 end
 
@@ -122,7 +122,7 @@ theorem frT_wr {m : MachineData} {b task : Nat} {p : BitVec 64} (h : FrT m b tas
   · exact .inr (.inl ⟨b, task', t, j, hg, h⟩)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A group's word, kept by writes to the stack. -/
 theorem grp_keep {m : MachineData} (hpre : PreX m) {b task t j : Nat} (hg : Grp m b task t j) {q : Nat}

@@ -167,14 +167,14 @@ theorem d5_pre (hpre : Pre m) {d : MachineData} {i : Nat} (hi : i < nM m) (hn : 
 
 /-! ## The points -/
 
-structure Hd [Host] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Hd [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 9)
   pt : Pt m st.data (pre m i)
   lt : i < nM m
   r14 : reg st.data .r14 = el m i + BitVec.ofNat 64 40
   rbx : reg st.data .rbx = BitVec.ofNat 64 (nM m - i)
 
-structure Sd [Host] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Sd [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 17)
   pt : Pt m st.data (pre m i ++ bufB m.dmem (el m i))
   nn : word m.dmem (el m i) ≠ NV
@@ -182,7 +182,7 @@ structure Sd [Host] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : 
   r14 : reg st.data .r14 = el m i + BitVec.ofNat 64 40
   rbx : reg st.data .rbx = BitVec.ofNat 64 (nM m - i)
 
-structure Cd [Host] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Cd [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 21)
   pt : Pt m st.data (pre m i ++ (bufB m.dmem (el m i) ++ Drop5.blks m.dmem (ip m i) (il m i)))
   nn : word m.dmem (el m i) ≠ NV
@@ -190,7 +190,7 @@ structure Cd [Host] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : 
   r14 : reg st.data .r14 = el m i + BitVec.ofNat 64 40
   rbx : reg st.data .rbx = BitVec.ofNat 64 (nM m - i)
 
-structure Ud [Host] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Ud [XHost] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 25)
   pt : Pt m st.data (pre m (i + 1))
   lt : i < nM m
@@ -200,9 +200,9 @@ structure Ud [Host] (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : 
 /-! ## The steps -/
 
 /-- **The head**: the niche (nothing), else the string's capacity, then nothing or `free` on its buffer. -/
-theorem head [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem head [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {i : Nat} {st : MachineState} (h : Hd k m i st) :
-    Eventually (step1 Host.exe) (fun st' => Ud k m i st' ∨ Sd k m i st') st := by
+    Eventually (stepX) (fun st' => Ud k m i st' ∨ Sd k m i st') st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := (Host.addrOf (k + 17)).toBitVec)
   have hm : Match (Env.ofMachine st.data [(F m, 40), (el m i, 48)] (fun _ => 0) (Host.addrOf (k + 17)).toBitVec)
       hS st.data :=
@@ -244,9 +244,9 @@ theorem head [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "
     rw [buf_ne hc0]; exact hpt
 
 /-- **After the string**: `Drop5` on the inner slice (its contract assumed). -/
-theorem sstep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m)
+theorem sstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m)
     (hd5 : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post) {i : Nat} {st : MachineState}
-    (h : Sd k m i st) : Eventually (step1 Host.exe) (Cd k m i) st := by
+    (h : Sd k m i st) : Eventually (stepX) (Cd k m i) st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := (Host.addrOf (k + 21)).toBitVec)
   have hm : Match (Env.ofMachine st.data [(F m, 40), (el m i, 48)] (fun _ => 0) (Host.addrOf (k + 21)).toBitVec)
       hS st.data :=
@@ -293,8 +293,8 @@ theorem sstep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m)
   exact this
 
 /-- **After the inner slice**: its buffer's capacity, then nothing or `free` on it. -/
-theorem cstep [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
-    (hpre : Pre m) {i : Nat} {st : MachineState} (h : Cd k m i st) : Eventually (step1 Host.exe) (Ud k m i) st := by
+theorem cstep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+    (hpre : Pre m) {i : Nat} {st : MachineState} (h : Cd k m i st) : Eventually (stepX) (Ud k m i) st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := (Host.addrOf (k + 25)).toBitVec)
   have hm : Match (Env.ofMachine st.data [(F m, 40), (el m i, 48)] (fun _ => 0) (Host.addrOf (k + 25)).toBitVec)
       hS st.data :=

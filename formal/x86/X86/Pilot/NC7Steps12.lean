@@ -18,9 +18,9 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- A lane's eight blocks loaded: the next lane's head. -/
 theorem Loaded.next {m : MachineData} {g : Nat} {sP : BitVec 64} {l : Nat} {d : DataMem}
     (h : Loaded m g sP l 8 d) : Loaded m g sP (l + 1) 0 d := fun k hk => by
@@ -109,7 +109,7 @@ theorem col_store {k : Nat} {m : MachineData} (hP : Pre m) {g : Nat} {sP uP : Bi
   rw [load_eq (r := 0) rfl hmG (by omega)]
   exact hK.rows i hi
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem ofNat_inj {a c : Nat} (h : BitVec.ofNat 64 a = BitVec.ofNat 64 c) (ha : a < 2 ^ 64) (hc : c < 2 ^ 64) :
     a = c := by
   have := congrArg BitVec.toNat h
@@ -119,7 +119,7 @@ theorem ofNat_inj {a c : Nat} (h : BitVec.ofNat 64 a = BitVec.ofNat 64 c) (ha : 
 /-- **150 to the next block, lane or the inputs' end**. -/
 theorem k150 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l w : Nat} (st : MachineState) (hK : K150 k m g sP uP l w st) :
-    Eventually (step1 Host.exe) (fun st' => K121 k m g sP uP l (w + 1) st' ∨ K111 k m g sP uP (l + 1) st' ∨
+    Eventually (stepX) (fun st' => K121 k m g sP uP l (w + 1) st' ∨ K111 k m g sP uP (l + 1) st' ∨
       A238 k m g sP uP st') st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf

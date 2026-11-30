@@ -5,10 +5,10 @@ public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Ptr_drop_glue_12
-public import X86.Code.F.Ptr_drop_glue_5
-public meta import X86.Code.F.Ptr_drop_glue_12
-public meta import X86.Code.F.Ptr_drop_glue_5
+public import X86.Code.F.Ptr_drop_glue_11
+public import X86.Code.F.Ptr_drop_glue_4
+public meta import X86.Code.F.Ptr_drop_glue_11
+public meta import X86.Code.F.Ptr_drop_glue_4
 public meta import X86.Sym
 
 /-!
@@ -571,7 +571,7 @@ theorem eff_free {m d d' : MachineData} (hpre : Pre sh m) {v : Nat} (hv : v < sh
       exact ⟨(dist_done hpre hv hc hb).1, hnw, (dist_done hpre hv hc hb).2⟩
 
 /-- **A call leaf**: `free` on vector `v`'s buffer, then the next boundary. -/
-theorem at_call [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
+theorem at_call [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) (hvo : ∀ p ∈ sh.vecs, p.1 + 8 ≤ sh.sz ∧ p.2 + 8 ≤ sh.sz)
     {B : Bnd} (hv : B.2.1 < sh.vecs.length) (hat : At sh m B d) {k jr : Nat} {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) (Host.addrOf (k + jr)).toBitVec) S st.data)
@@ -580,8 +580,8 @@ theorem at_call [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m 
     (hdi : S.reg .rdi = some (.load 0 (sh.vecs.getD B.2.1 (0, 0)).2 8)) (hc : capAt sh m B.2.1 ≠ 0) {B' : Bnd}
     (hv' : B'.2.1 = B.2.1 + 1) (hr : regsOk S B.2.2 B'.2.2 = true) (hcs : ∀ p ∈ B'.2.2, calleeSaved p.1 = true)
     {Q : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh m B' st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh m B' st'.data → Eventually (stepX) Q st') :
+    Eventually (stepX) Q st := by
   obtain ⟨hF, hW⟩ := nat_of hpre
   have w0 := hpre.wNw; have hsp0 := hpre.sp
   unfold NoWrap at w0
@@ -629,7 +629,7 @@ variable [AllocModel] {sh : Shape}
 
 variable (sh) in
 /-- The return. -/
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post sh m st.data
 
 /-- The callee-saved registers at the exit. -/
@@ -642,7 +642,7 @@ theorem exit_cs [Labels] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ 
     (fun p hp => ⟨by have := hsv p hp; omega, hat.saves p hp⟩) fun q hq hn => hat.keep q hq (hk q hq hn)
 
 /-- **A `ret` leaf**: the return, every block freed. -/
-theorem ret_exit [Host] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
+theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
     {B : Bnd} (hB : B.2.1 ≤ sh.vecs.length) (hat : At sh m B d) {ret : BitVec 64} {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) ret) S st.data) (hww : writesWithin S [(1, 0, 8)] = true)
     (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 16 : Nat) : Int)))
@@ -654,13 +654,13 @@ theorem ret_exit [Host] {m d : MachineData} (hpre : Pre sh m) (hsv : ∀ p ∈ s
   · rw [show sh.P + 16 = sh.P + 8 + 8 by omega, BitVec.ofNat_add, ← BitVec.add_assoc, rsp_eq]
 
 /-- **A tail jump to `free`** on the last vector's buffer. -/
-theorem tail_exit [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
+theorem tail_exit [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData} (hpre : Pre sh m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) (hvo : ∀ p ∈ sh.vecs, p.1 + 8 ≤ sh.sz ∧ p.2 + 8 ≤ sh.sz)
     {B : Bnd} (hv1 : B.2.1 + 1 = sh.vecs.length) (hat : At sh m B d) {ret : BitVec 64} {S : SState}
     {st : MachineState} (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) ret) S st.data)
     (hww : writesWithin S [(1, 0, 8)] = true) (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 8 : Nat) : Int)))
     (hpc : st.pc = Labels.label "free") (hdi : S.reg .rdi = some (.load 0 (sh.vecs.getD B.2.1 (0, 0)).2 8))
-    (hc : capAt sh m B.2.1 ≠ 0) (hex : exitOk sh S B.2.2 = true) : Eventually (step1 Host.exe) (Ret sh m) st := by
+    (hc : capAt sh m B.2.1 ≠ 0) (hex : exitOk sh S B.2.2 = true) : Eventually (stepX) (Ret sh m) st := by
   obtain ⟨d', pc⟩ := st
   simp only at hpc
   subst hpc
@@ -760,14 +760,14 @@ theorem cap_of [Labels] {m d : MachineData} (hpre : Pre sh m) (hvo : ∀ p ∈ s
   exact zero_iff hpre hat (hvo _ (vec_mem hv)).1 hcd.1
 
 /-- **The contract**: placed anywhere, a code whose walks pass the check frees each owned buffer. -/
-theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hok : allOk sh c jt bs = true) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) (Pre sh) (Post sh) := by
   intro m hpre
   obtain ⟨hvo, hsv, hlen, ⟨lf0, hrun0, he0⟩, hbs⟩ := allOk_spec hok
   have main : ∀ n b, bs.length - b = n → b < bs.length → (bget bs b).2.1 ≤ sh.vecs.length → ∀ st : MachineState,
       st.pc = Host.addrOf (k + (bget bs b).1) → At sh m (bget bs b) st.data →
-      Eventually (step1 Host.exe) (Ret sh m) st := by
+      Eventually (stepX) (Ret sh m) st := by
     intro n
     refine Nat.strongRecOn n ?_
     intro n ih b hn hbl hvl st hpc hat
@@ -848,7 +848,7 @@ def traceB : List Bnd :=
     (11, t + 1, [(.rbx, .ptr 0 0), (.r14, .lit (8 + 24 * t))])]) ++ [(15, 6, [(.rbx, .ptr 0 0), (.r14, .lit 152)])]
 
 theorem trace_ok :
-    allOk trace X86.Code.F.Ptr_drop_glue_12.code X86.Code.F.Ptr_drop_glue_12.jumps traceB = true := by
+    allOk trace X86.Code.F.Ptr_drop_glue_11.code X86.Code.F.Ptr_drop_glue_11.jumps traceB = true := by
   decide +kernel
 
 /-- `[aggregation::coverage::Region; 2]`: eight vectors, two turns of four. -/
@@ -863,7 +863,7 @@ def regionsB : List Bnd :=
       [(.rbx, .ptr 0 0), (.r14, .lit h), (.r15, .ptr 0 (96 * h))])
 
 theorem regions_ok :
-    allOk regions X86.Code.F.Ptr_drop_glue_5.code X86.Code.F.Ptr_drop_glue_5.jumps regionsB = true := by
+    allOk regions X86.Code.F.Ptr_drop_glue_4.code X86.Code.F.Ptr_drop_glue_4.jumps regionsB = true := by
   decide +kernel
 
 end

@@ -116,9 +116,9 @@ def nibAt : List (Nat × Nat) := [(1, 1), (1, 0), (1, 3), (1, 2), (0, 3), (0, 2)
   (2, 2), (2, 0)]
 
 /-- The labels of the tables the loop reads, in region order from 3. -/
-def tabL : List Label := [".LCPI135_17", ".LCPI135_18", ".LCPI135_19", ".LCPI135_20", ".LCPI135_21", ".LCPI135_22",
-  ".LCPI135_23", ".LCPI135_24", ".LCPI135_25", ".LCPI135_26", ".LCPI135_27", ".LCPI135_28", ".LCPI135_29",
-  ".LCPI135_10", ".LCPI135_15", ".LCPI135_16"]
+def tabL : List Label := [".LCPI129_17", ".LCPI129_18", ".LCPI129_19", ".LCPI129_20", ".LCPI129_21", ".LCPI129_22",
+  ".LCPI129_23", ".LCPI129_24", ".LCPI129_25", ".LCPI129_26", ".LCPI129_27", ".LCPI129_28", ".LCPI129_29",
+  ".LCPI129_10", ".LCPI129_15", ".LCPI129_16"]
 
 /-- Their bytes. -/
 def tabB : List (List UInt8) := [t17B] ++ nibAt.map (fun p => nibB p.1 p.2) ++ [t10B, t15B, t16B]

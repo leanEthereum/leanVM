@@ -20,9 +20,9 @@ open X86.Sym X86.Code.F.New_call_19
 
 @[expose] public section
 
-def tL : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.34"
-def zL : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.33"
-def lcL : Label := "_RNvNtCs4nM0eZA0bsD_19stable_lean_vm_core6keccak14lanes_of_cells"
+def tL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.34"
+def zL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.33"
+def lcL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core6keccak14lanes_of_cells"
 
 /-- `KECCAK_CELLS`: cell `c`'s operand and step. -/
 def kcIdx (c : Nat) : Nat := if c < 4 then c else if c < 8 then 4 else if c = 8 then 5 else 6

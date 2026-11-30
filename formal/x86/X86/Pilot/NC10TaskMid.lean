@@ -57,11 +57,11 @@ theorem rbp_eq (a x : BitVec 64) :
   rw [addW, X86.Pilot.HashMany.shlN _ (by decide), Nat.mul_comm]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **`tasks[t]` read**: its chunks and their count. -/
 theorem s56 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) {t : Nat} {c p : BitVec 64}
-    (st : MachineState) (hT : At56 k cv m t c p st) : Eventually (step1 Host.exe) (At61 k cv m t c p) st := by
+    (st : MachineState) (hT : At56 k cv m t c p st) : Eventually (stepX) (At61 k cv m t c p) st := by
   obtain ⟨g0, g1, g2⟩ := geo hpre
   obtain ⟨fm, fn⟩ := frame_ok hpre
   obtain ⟨e1, e2, e3⟩ := tv_nat hpre hT.hi
@@ -109,7 +109,7 @@ theorem s56 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : P
 /-- **Column 0's length decides**: the tail for an empty task, else stage 0's head. -/
 theorem s61 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) {t : Nat} {c p : BitVec 64}
     (st : MachineState) (hT : At61 k cv m t c p st) :
-    Eventually (step1 Host.exe) (fun st' => At86 k cv m t 0 c p st' ∨ AtTail k cv m t c p st') st := by
+    Eventually (stepX) (fun st' => At86 k cv m t 0 c p st' ∨ AtTail k cv m t c p st') st := by
   obtain ⟨g0, g1, g2⟩ := geo hpre
   obtain ⟨fm, fn⟩ := frame_ok hpre
   have ht : InT m t := ⟨hT.lo, hT.hi⟩

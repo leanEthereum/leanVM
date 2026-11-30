@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 
 @[expose] public section
 
-def getL : Label := "_RNvMNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap3get"
+def getL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap3get"
 
 theorem trunc32_lt (x : BitVec 64) : (trunc32 x).toNat < 2 ^ 32 := by
   simp only [trunc32, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]
@@ -70,7 +70,7 @@ theorem BabyOk.cnt {d : DataMem} {B : BitVec 64} (hb : BabyOk d B) : cntT babyM.
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The giant steps' memory kept** by a change inside the window. -/
 theorem BoxMem.win {m : MachineData} (hpre : Pre m) {B : BitVec 64} {d d' : DataMem} (hM : BoxMem m B d)

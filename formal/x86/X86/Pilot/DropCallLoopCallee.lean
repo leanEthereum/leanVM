@@ -219,7 +219,7 @@ def loopCallee2 (sh : Shape) (C : Nat → Callee) (hoff : offOk sh = true) (hao 
   stable := fun hq hr ha hdf hf hl hw => stable2 hoff hao hC hq hr ha hdf hf hl hw
 
 /-- Its contract as a callee's. -/
-theorem loop_spec2 [Host] {sh : Shape} {C : Nat → Callee} (hoff : offOk sh = true) (hao : argsOff sh = true)
+theorem loop_spec2 [XHost] {sh : Shape} {C : Nat → Callee} (hoff : offOk sh = true) (hao : argsOff sh = true)
     (hC : ∀ v < sh.steps.length, ∀ l as, stepAt sh v = .call l as →
       (C v).K ≤ stack + sh.D ∧ ∀ r ∈ (C v).args, r ∈ as.map Prod.fst) {e : Int64}
     (h : Spec e (Pre sh C) (Post sh C)) :

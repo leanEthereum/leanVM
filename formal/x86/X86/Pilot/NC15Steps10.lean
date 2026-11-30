@@ -15,12 +15,12 @@ open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Pilot.NC
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Past row `i`**: the next row's head, or the store of the block's vector. -/
 theorem cstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i : Nat} {p : BitVec 64}
     (st : MachineState) (hC : C103 k m b i p st) :
-    Eventually (step1 Host.exe) (fun st' => I48 k m b (i + 1) p st' ∨ O107 k m b p st') st := by
+    Eventually (stepX) (fun st' => I48 k m b (i + 1) p st' ∨ O107 k m b p st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hR := hC.rw
   have hBk := hR.bk

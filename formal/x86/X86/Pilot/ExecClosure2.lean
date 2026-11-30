@@ -45,7 +45,7 @@ theorem w13_ok : (keeps w13.S0 [.rbp, .r12, .r13, .r14, .r15] && w13.S0.reg .rbx
     w13.S0.regions == [88]) = true := by
   decide +kernel
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The contract**: placed anywhere, `closure#2` returns `ExecError::new(program, 0, *box)` in `out`, the box (RDX)
 freed. -/

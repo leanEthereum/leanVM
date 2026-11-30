@@ -37,7 +37,7 @@ theorem cx_eval (b : BitVec 64) (x : Nat) :
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **After a gathered word's walk**: what the instance keeps, the words before and word `t` gathered. -/
 theorem gwalk {m : MachineData} (hpre : Pre m) {j c i t : Nat} (ht : t < 64) {st st1 : MachineState}
@@ -75,7 +75,7 @@ theorem gwalk {m : MachineData} (hpre : Pre m) {j c i t : Nat} (ht : t < 64) {st
   · rw [hm1.word hwf (r := 0) (o := 128 + 8 * t') (sz := 1256) hsr hr (by omega)]
     exact hv
 
-omit [Host] in
+omit [XHost] in
 /-- A gathered word misses the frame's words. -/
 theorem wavoid {m : MachineData} {j c t : Nat} (ht : t < 64) :
     wordsAvoid (wsC m j c) 0 1256 [(0, 128 + 8 * t, 136 + 8 * t)] = true := by
@@ -93,7 +93,7 @@ theorem idx_lt {m : MachineData} (hpre : Pre m) {c i t : Nat} (hc : c < fN m) (h
 /-- **A word's head, before the last**: past `n` a zero gathered, else its read. -/
 theorem sA {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c i t : Nat} (ht : t < 63)
     (st : MachineState) (hP : P111 k m j c i t st) :
-    Eventually (step1 Host.exe) (fun st' => P111 k m j c i (t + 1) st' ∨ P102 k m j c i t st') st := by
+    Eventually (stepX) (fun st' => P111 k m j c i (t + 1) st' ∨ P102 k m j c i t st') st := by
   obtain ⟨l0, l1, hw, hok⟩ := wA_some (t := t) (by omega)
   simp only [ht, ↓reduceIte] at hok
   rw [Bool.and_eq_true] at hok

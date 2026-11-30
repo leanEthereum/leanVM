@@ -12,7 +12,7 @@ recursive call (`child_pre`), what the call leaves (`after_call`), and the walks
 
 namespace X86.Pilot.DropCoord
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_14
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_13
 
 @[expose] public section
 

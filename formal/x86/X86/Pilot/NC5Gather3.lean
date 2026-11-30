@@ -19,12 +19,12 @@ theorem lastL : ∀ q ∈ [((0 : Nat), (0 : Nat), (8 : Nat)), (0, 632, 640)],
     q.1 = 0 ∧ (q.2.2 ≤ 8 ∨ (q.2.1 = 128 + 8 * 63 ∧ q.2.2 = 136 + 8 * 63)) := by decide
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Word 63's head**: its read, or a zero gathered and the first copy. -/
 theorem sAL {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState) (hP : P111 k m j c i 63 st) :
-    Eventually (step1 Host.exe) (fun st' => P102 k m j c i 63 st' ∨ P123 k m j c i st') st := by
+    Eventually (stepX) (fun st' => P102 k m j c i 63 st' ∨ P123 k m j c i st') st := by
   obtain ⟨l0, l1, hw, hok⟩ := wA_some (t := 63) (by decide)
   simp only [Nat.lt_irrefl, ↓reduceIte] at hok
   rw [Bool.and_eq_true] at hok
@@ -77,7 +77,7 @@ theorem sAL {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") M
 /-- **Word 63's read**, then the first copy. -/
 theorem sBL {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState) (hP : P102 k m j c i 63 st) :
-    Eventually (step1 Host.exe) (P123 k m j c i) st := by
+    Eventually (stepX) (P123 k m j c i) st := by
   obtain ⟨l0, hw, hok⟩ := wB_some (t := 63) (by decide)
   simp only [Nat.lt_irrefl, ↓reduceIte] at hok
   rw [Bool.and_eq_true] at hok

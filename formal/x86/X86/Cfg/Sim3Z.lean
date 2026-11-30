@@ -52,7 +52,7 @@ theorem apart_join {b x : BitVec 64} {k n m : Nat} (hnw : NoWrap x (n + m)) (hm 
   omega
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
+variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- **Other outer ranges**: any that cover the old ones, the regions apart from them, not wrapping. -/
@@ -86,7 +86,7 @@ theorem At2.callZ (hA : At2 k m0 fsz O A P g st) {st1 : MachineState} (hm : Matc
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At2 k m0 fsz (O ++ Z st2.data) B P' (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2)
       st1 := by
   simp only [callOk2, Bool.and_eq_true] at hok
@@ -323,10 +323,10 @@ theorem At2.callZ (hA : At2 k m0 fsz O A P g st) {st1 : MachineState} (hm : Matc
 theorem Cfg.specO (node : Nat → Cut2) (Of : Nat → (Nat → BitVec 64) → List (BitVec 64 × Nat))
     (fact : Nat → (Nat → BitVec 64) → MachineData → Prop) (μ : Nat → (Nat → BitVec 64) → MachineData → Nat)
     {Q : MachineState → Prop}
-    (step : ∀ j g st, At2 k m0 fsz (Of j g) (node j) (fact j) g st → Eventually (step1 Host.exe) (fun st' => Q st' ∨
+    (step : ∀ j g st, At2 k m0 fsz (Of j g) (node j) (fact j) g st → Eventually (stepX) (fun st' => Q st' ∨
       ∃ j' g', At2 k m0 fsz (Of j' g') (node j') (fact j') g' st' ∧ μ j' g' st'.data < μ j g st.data) st)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState} (h : At2 k m0 fsz (Of j g) (node j) (fact j) g st) :
-    Eventually (step1 Host.exe) Q st :=
+    Eventually (stepX) Q st :=
   Sym.loop (fun n st => ∃ j g, n = μ j g st.data ∧ At2 k m0 fsz (Of j g) (node j) (fact j) g st)
     (fun _ st ⟨j, g, hn, h⟩ => X86.Eventually.mono (step j g st h) fun _ h' => h'.imp id fun ⟨j', g', h2, hlt⟩ =>
       ⟨_, hn ▸ hlt, j', g', rfl, h2⟩) ⟨j, g, rfl, h⟩

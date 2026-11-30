@@ -61,7 +61,7 @@ theorem okR : exitOk 152 cC wC.S1 (.var 16) [(1, 0, 8)] = true := by decide +ker
 
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The head's index `i`. -/
 def iOf (g : Nat → BitVec 64) : Nat := (g 18).toNat
@@ -81,7 +81,7 @@ def PC (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 /-- **The call**: from the head, `g_pow(i as u32)`. -/
 theorem callStep {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post) {m : MachineData}
     (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState} (hH : At k m 152 cH (XG m) (PH m) g st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At k m 152 cC (XG m) (PC m) g' st2 ∧ iOf g' = iOf g) st := by
+    Eventually (stepX) (fun st2 => ∃ g', At k m 152 cC (XG m) (PC m) g' st2 ∧ iOf g' = iOf g) st := by
   obtain ⟨hge, hlt, h19, hdone⟩ := hH.p
   have hF : g 17 = F m := hH.fixed.base_eq
   have k0 := hpre.kNw
@@ -158,7 +158,7 @@ theorem callStep {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) 
 /-- **The slot**: `g_pow(i as u32)` into slot `i`; the head at `i + 1`, or the return. -/
 theorem slotStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat → BitVec 64}
     {st : MachineState} (hC : At k m 152 cC (XG m) (PC m) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => Ret m st' ∨ ∃ g', At k m 152 cH (XG m) (PH m) g' st' ∧ iOf g' = iOf g + 1) st := by
   obtain ⟨⟨hge, hlt, h19, hdone⟩, h20, h21⟩ := hC.p
   have o0 := hpre.oNw

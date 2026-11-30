@@ -87,7 +87,7 @@ theorem Match.sameOutside_lim [Labels] {env : Env} {S : SState} {m : MachineData
 /-! ## Contracts at entries -/
 
 /-- A placed callee's contract at its entry label: `Spec.at_entry (F.placed h) F.entry_at (thm h)` in `Program.lean`. -/
-theorem Spec.at_entry [Host] {F : List Directive} {k : Nat} {l : Label} {P : MachineData → Prop}
+theorem Spec.at_entry [XHost] {F : List Directive} {k : Nat} {l : Label} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (hp : Placed F k) (he : F[0]? = some (.label l))
     (h : Spec (Host.addrOf k) P Q) : Spec (Labels.label l) P Q := by
   rw [hp.label he, Nat.add_zero]

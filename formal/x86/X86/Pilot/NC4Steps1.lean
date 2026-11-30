@@ -143,7 +143,7 @@ theorem acc_keep {c : Cf} {m : MachineData} (hpre : Pre m) {i n : Nat} {d d' : D
   (fw_keep hpre hf (by omega) fun p hp => by have := hX p hp; omega).trans (hA w hw)
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The prologue -/
 
@@ -168,7 +168,7 @@ theorem cf_entry {m : MachineData} {st : MachineState}
     show (Env.ofMachine m [(SA m, 56)] (fun _ => 0) 0).load 0 48 8 = _
     rw [load_eq (r := 0) rfl hmS (by decide), sa48]
 
-omit [Host] in
+omit [XHost] in
 theorem rsp_prologue (m : MachineData) :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 (SA m) (BitVec.ofNat 64 18446744073709551584))
       (BitVec.ofNat 64 32) = F m + BitVec.ofNat 64 92000 := by
@@ -181,7 +181,7 @@ theorem rsp_prologue (m : MachineData) :
 
 /-- **The prologue**: the first item's head, or the exit. -/
 theorem entry {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => H32 k c m (sOf m) st ∨ X516 k c m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => H32 k c m (sOf m) st ∨ X516 k c m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hmS, hnS⟩ := mapSA hpre (Kept.refl m.dmem)
   pre_facts hpre

@@ -60,7 +60,7 @@ theorem m21N (a : Nat) : BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.of
   rw [Nat.mul_comm a 2]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- An item's index below the item count. -/
 theorem tN {m : MachineData} (hpre : Pre m) {b t : Nat} (hb : b < eOf m) (ht : t < hiB m b) : t < nT m := by
@@ -78,7 +78,7 @@ theorem iv_eqd {m : MachineData} (hpre : Pre m) {b t : Nat} {st st' : MachineSta
 /-- **The first lane**: `f.lane(2 m)`. -/
 theorem rstep1 {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.Post)
     {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState) (hD : D52 k m b t st) :
-    Eventually (step1 Host.exe) (R66 k m b t) st := by
+    Eventually (stepX) (R66 k m b t) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hD.iv
   have hT := hV.it
@@ -171,7 +171,7 @@ theorem rstep1 {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) W
 /-- **The second lane**: `f.lane(2 m + 1)`. -/
 theorem rstep2 {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.Post)
     {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState) (hR : R66 k m b t st) :
-    Eventually (step1 Host.exe) (R74 k m b t) st := by
+    Eventually (stepX) (R74 k m b t) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hR.iv
   have hT := hV.it

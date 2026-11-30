@@ -17,15 +17,15 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem rcx24 (t : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 24) (BitVec.ofNat 64 (24 * t)) = BitVec.ofNat 64 (24 * (t + 1)) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show 24 * (t + 1) = 24 + 24 * t by omega, BitVec.ofNat_add]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem eq_cond {t : Nat} (ht : t < 65536) :
     CmpOp.apply .eq .W64 (BitVec.ofNat 64 (24 * (t + 1))) (BitVec.ofNat 64 1572864) = true ↔ t + 1 = 65536 := by
   simp only [CmpOp.apply, low_W64, beq_iff_eq]
@@ -40,7 +40,7 @@ theorem eq_cond {t : Nat} (ht : t < 65536) :
 /-- **One fill turn**: cell `t` written, the next head or the fill done. -/
 theorem fillTurn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h : DataMem} {p : BitVec 64}
     {t : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 23)) (hF : Fl m h p t st.data) (ht : t < 65536) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + 23) ∧ Fl m h p (t + 1) st'.data ∧
+    Eventually (stepX) (fun st' => (st'.pc = Host.addrOf (k + 23) ∧ Fl m h p (t + 1) st'.data ∧
       t + 1 < 65536) ∨ (st'.pc = Host.addrOf (k + 29) ∧ Fl m h p 65536 st'.data)) st := by
   obtain ⟨hF0, hW, h0, w0, mN, mW, wG, mG, b0, al, fw⟩ := geo hpre
   obtain ⟨hFm0, hFn⟩ := frameH hpre hF.hh
@@ -146,7 +146,7 @@ theorem fillTurn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 /-- **The fill**: from the head with no cell written to the fill done. -/
 theorem fill {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h : DataMem} {p : BitVec 64}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 23)) (hF : Fl m h p 0 st.data) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 29) ∧ Fl m h p 65536 st'.data) st :=
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 29) ∧ Fl m h p 65536 st'.data) st :=
   Sym.loop (fun n st => ∃ t, n = 65536 - t ∧ t < 65536 ∧ st.pc = Host.addrOf (k + 23) ∧ Fl m h p t st.data)
     (fun _ st ⟨t, hn, ht, hpc, hF⟩ => Eventually.mono (fillTurn hp hpre hpc hF ht) fun st' h' =>
       h'.elim (fun ⟨hpc', hF', ht'⟩ => .inr ⟨65536 - (t + 1), by omega, t + 1, rfl, ht', hpc', hF'⟩) .inl)

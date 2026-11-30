@@ -63,12 +63,12 @@ theorem fx_keepO {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : 
   · rw [inRange_iff (by omega), ha] at hs; omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The fold's end**: the accumulator copied to 6752. -/
 theorem cstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hA : A495 k c m i st) :
-    Eventually (step1 Host.exe) (A507 k c m i) st := by
+    Eventually (stepX) (A507 k c m i) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hA.it
   have hle := Nat.le_of_lt hI.lt
@@ -143,7 +143,7 @@ theorem cstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
 /-- **Back from the first copy**: the copy into `out[i]`, item `i` done. -/
 theorem dstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hA : A507 k c m i st) :
-    Eventually (step1 Host.exe) (A513 k c m i) st := by
+    Eventually (stepX) (A513 k c m i) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hA.it
   have hle := Nat.le_of_lt hI.lt
@@ -272,7 +272,7 @@ theorem dstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
 
 /-- **Back from the second copy**: the next item's head, or the exit. -/
 theorem nstep {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hA : A513 k c m i st) : Eventually (step1 Host.exe) (fun st' => H32 k c m (i + 1) st' ∨ X516 k c m st') st := by
+    (hA : A513 k c m i st) : Eventually (stepX) (fun st' => H32 k c m (i + 1) st' ∨ X516 k c m st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hk := hA.fx.cf.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
@@ -307,7 +307,7 @@ theorem nstep {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : 
 
 /-- **The exit**: the pops and the return, every item done. -/
 theorem exit {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : X516 k c m st) : Eventually (step1 Host.exe) (Ret c m) st := by
+    (hX : X516 k c m st) : Eventually (stepX) (Ret c m) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hk := hX.cf.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk

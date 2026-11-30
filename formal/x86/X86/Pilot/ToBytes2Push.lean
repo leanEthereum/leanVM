@@ -49,14 +49,14 @@ theorem endByte {m : MachineData} (h : Pre m) {d : DataMem} {bs : List UInt8} (h
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The push of `1`**, the root appended, the return. -/
 theorem push96 {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecExtend.Pre SpecExtend.Post)
     {m : MachineData} (hpre : Pre m) {bs : List UInt8}
     (hbs : bs ++ [1] ++ bytesOf m.dmem (selfOf m + BitVec.ofNat 64 49) 32 = enc m) (hlen : bs.length + 33 ≤ 2 ^ 60)
     (st : MachineState) (hA : AtT k m bs 96 st) (hroom : bs.length < capW st.data.dmem (V m))
-    (hR : RootAt m st.data.dmem) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hR : RootAt m st.data.dmem) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp
   have hk := hA.mid.cf.kept
@@ -164,7 +164,7 @@ theorem push96 {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) Spe
 /-- **The push of `0`**, `out` written, the return. -/
 theorem p112 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {bs : List UInt8}
     (hbs : bs ++ [0] = enc m) (hlen : bs.length + 1 ≤ 2 ^ 60) (st : MachineState) (hA : AtT k m bs 112 st)
-    (hroom : bs.length < capW st.data.dmem (V m)) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hroom : bs.length < capW st.data.dmem (V m)) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp
   have hk := hA.mid.cf.kept

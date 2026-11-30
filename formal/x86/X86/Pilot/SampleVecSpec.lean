@@ -18,7 +18,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The block**: `__rust_alloc(16 n, 8)`, then the loop's head. -/
 theorem allocStep {k : Nat} (hp : Placed code k)
@@ -26,7 +26,7 @@ theorem allocStep {k : Nat} (hp : Placed code k)
     {st1 : MachineState} (hm1 : Match (Env.ofMachine m [(R 80 m, 88), (outOf m, 24)] (fun _ => 0)
       (Host.addrOf (k + 27)).toBitVec) wA.S2 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 27)) (hn : nOf m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st => ∃ q, Head k m q 0 st) st1 := by
+    Eventually (stepX) (fun st => ∃ q, Head k m q 0 st) st1 := by
   have hs := hpre.stk
   obtain ⟨hW, hR, hT⟩ := hpre.nat
   obtain ⟨hRm, hRn, hRG⟩ := hs.frame

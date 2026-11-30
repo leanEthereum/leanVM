@@ -156,7 +156,7 @@ theorem zc_eq (m : MachineData) : R 48 m - BitVec.ofNat 64 40 = Zc m := by
   unfold R Zc
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
 
-variable [Host]
+variable [XHost]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -183,7 +183,7 @@ structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 /-- **From `__rust_alloc`'s return**: the header, `memcpy`, the length, the return. -/
 theorem fromB {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) (st : MachineState) (hB : AtB k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG⟩ := hs.frame
@@ -390,7 +390,7 @@ theorem fromB {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
     · exact absurd (by simp) hn
 
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem s16_eval (m : MachineData) :
     BinOp.apply .shl .W64 (reg m .rdx) (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * nOf m) := by
   apply BitVec.eq_of_toNat_eq

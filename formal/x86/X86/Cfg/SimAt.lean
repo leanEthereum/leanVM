@@ -92,7 +92,7 @@ def callOk (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (A B : Cut) (p :
     B.words.all (cwordOk σ res A B S clim) && inherits σ (res.map (·.2)) A B p && writesWithin S lim
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The fixed ghosts. -/
 structure Fixed (m0 : MachineData) (fsz : Nat) (g : Nat → BitVec 64) : Prop where
@@ -116,7 +116,7 @@ structure At (k : Nat) (m0 : MachineData) (fsz : Nat) (c : Cut) (X : (Nat → Bi
   frame : SameOutside m0.dmem st.data.dmem (X g)
   p : P g st.data
 
-omit [Host] in
+omit [XHost] in
 theorem fixedG_reg (m0 : MachineData) (fsz : Nat) (r : Reg64) : fixedG m0 fsz r.idx = m0.regs.get64 r := by
   cases r <;> rfl
 
@@ -161,14 +161,14 @@ theorem At.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hA : At k m0 fsz A X P g st) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv)
     {R : MachineState → Prop}
-    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st :=
+    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (stepX) R st') lv) :
+    Eventually (stepX) R st :=
   walk_then hp hw hA.wf hret hA.pc hA.m cont
 
 variable {k : Nat} {m0 : MachineData} {fsz : Nat} {A B : Cut} {X X' : (Nat → BitVec 64) → BitVec 64 → Prop}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
 
-omit [Host] in
+omit [XHost] in
 theorem fixed_sv {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (18 ≤ q.1)) = true) {j : Nat} (hj : j < 18) :
     sv σ j = .var j := by
   unfold sv
@@ -179,7 +179,7 @@ theorem fixed_sv {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (18 ≤ q
     simp only [decide_eq_true_eq] at this
     omega
 
-omit [Host] in
+omit [XHost] in
 theorem Fixed.of_low {g g' : Nat → BitVec 64} (hf : Fixed m0 fsz g) (h : ∀ j < 18, g' j = g j) : Fixed m0 fsz g' :=
   ⟨fun r => (h r.idx (by cases r <;> decide)).trans (hf.regs r), (h 16 (by decide)).trans hf.ret,
     by rw [h 17 (by decide)]; exact hf.base⟩
@@ -231,7 +231,7 @@ theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
   · rw [hm.regs q _ (hcs q (calleeSaved_mem hq))]
     exact hA.fixed.regs q
 
-omit [Host] in
+omit [XHost] in
 /-- The frame's base, from the fixed ghosts. -/
 theorem Fixed.base_eq {g : Nat → BitVec 64} (hf : Fixed m0 fsz g) : g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
   rw [← hf.base, BitVec.add_sub_cancel]
@@ -242,12 +242,12 @@ theorem At.leaf (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
     Kept m0.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) :=
   ⟨hA.kept.trans (hm.kept hA.wf), hm.sameOutside_within hA.wf hlim⟩
 
-omit [Host] in
+omit [XHost] in
 theorem not_inLim_nil {env : Env} {a : BitVec 64} : ¬InLim env [] a := by
   unfold InLim
   simp
 
-omit [Host] in
+omit [XHost] in
 /-- A byte of one range of a region lies in the region's first `hi` bytes. -/
 theorem inLim_single {env : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hnw : NoWrap b hi) {a : BitVec 64} (h : InLim env [(r, lo, hi)] a) : InRange b hi a := by
@@ -261,7 +261,7 @@ theorem inLim_single {env : Env} {r lo hi : Nat} {b : BitVec 64} {sz : Nat} (hb 
   simp only at h1 h2
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- A byte of a region's first `hi` bytes, as a range. -/
 theorem inLim_of_inRange {env : Env} {r hi : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
     (hnw : NoWrap b hi) {a : BitVec 64} (h : InRange b hi a) : InLim env [(r, 0, hi)] a := by
@@ -269,7 +269,7 @@ theorem inLim_of_inRange {env : Env} {r hi : Nat} {b : BitVec 64} {sz : Nat} (hb
   rw [inRange_iff hnw] at h
   exact ⟨_, List.mem_singleton_self _, b, sz, hb, show b.toNat + 0 ≤ a.toNat by omega, h.2⟩
 
-omit [Host] in
+omit [XHost] in
 /-- An address in `A`'s region `r'` at `[lo, hi)` is outside the ranges `avoid` checks. -/
 theorem not_inLim {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64} (hwf : (A.env g d ret).WF) {r' : Nat}
     {b : BitVec 64} {nA lo hi : Nat} (hA : (A.regions g)[r']? = some (b, nA)) (hhi : hi ≤ nA)
@@ -306,7 +306,7 @@ theorem At.call (hA : At k m0 fsz A X P g st) {st1 : MachineState} (hm : Match (
       (∀ a, X g a ∨ InLim (A.envAt k g st.data) lim a ∨ InLim (A.envAt k g st.data) clim a →
         X' (gCall σ res (A.envAt k g st.data) st2.data) a) ∧
       P' (gCall σ res (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At k m0 fsz B X' P' (gCall σ res (A.envAt k g st.data) st2.data) st2)
+    Eventually (stepX) (fun st2 => At k m0 fsz B X' P' (gCall σ res (A.envAt k g st.data) st2.data) st2)
       st1 := by
   simp only [callOk, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hw⟩, hinh⟩, hlim⟩ := hok

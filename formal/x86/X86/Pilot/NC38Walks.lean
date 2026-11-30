@@ -31,7 +31,7 @@ open X86.Pilot.VecLanes (G0 G1)
 /-- The registers a state leaves as they were. -/
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
-def tblL : Label := ".LCPI305_0"
+def tblL : Label := ".LCPI290_0"
 
 /-- The entry: the stack (0), the table (1, 16-byte aligned, its words known), the closure (2). -/
 def SE : SState := (((init [24, 16, 24] [(.rsp, .ptr 0 16)] [(tblL, 1)]).withAlign 1 4).withKnownList

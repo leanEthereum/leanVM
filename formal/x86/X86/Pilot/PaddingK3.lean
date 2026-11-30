@@ -14,7 +14,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Pilot.Ext
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Back from `memcpy`: the state's copy at `F + 56`. -/
 structure K32 (k : Nat) (m : MachineData) (p : BitVec 64) (c : Nat) (st : MachineState) : Prop where
@@ -154,7 +154,7 @@ theorem post32 {k : Nat} {m : MachineData} (hpre : Pre m) {p : BitVec 64} {c : N
 
 theorem kStep3 {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {p : BitVec 64} {c : Nat} {st : MachineState} (hK : K27 k m p c st) :
-    Eventually (step1 Host.exe) (K32 k m p c) st := by
+    Eventually (stepX) (K32 k m p c) st := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have hFm : Mapped m.dmem (F m) 520 ∧ NoWrap (F m) 520 :=
     part_ok hpre.wMap hpre.wNw (Kept.refl _) (by omega_only [g1, g2, g3]) (by omega_only [g1, g2, g3, g4])

@@ -18,12 +18,12 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The committed lane head to its first block** (111 to 121). -/
 theorem k111 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l : Nat} (st : MachineState) (hK : K111 k m g sP uP l st) :
-    Eventually (step1 Host.exe) (K121 k m g sP uP l 0) st := by
+    Eventually (stepX) (K121 k m g sP uP l 0) st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept
@@ -85,7 +85,7 @@ theorem k111 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g
 /-- **The committed block head to its first row** (121 to 137). -/
 theorem k121 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l w : Nat} (st : MachineState) (hK : K121 k m g sP uP l w st) :
-    Eventually (step1 Host.exe) (K137 k m g sP uP l w 0) st := by
+    Eventually (stepX) (K137 k m g sP uP l w 0) st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept

@@ -4,14 +4,14 @@ public import X86.Pilot.DropKit
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Spec.Kit
-public import X86.Code.F.Ptr_drop_glue_11
-public import X86.Code.F.Ptr_drop_glue_22
-public import X86.Code.F.Ptr_drop_glue_3
-public import X86.Code.F.Ptr_drop_glue_8
-public meta import X86.Code.F.Ptr_drop_glue_11
-public meta import X86.Code.F.Ptr_drop_glue_22
-public meta import X86.Code.F.Ptr_drop_glue_3
-public meta import X86.Code.F.Ptr_drop_glue_8
+public import X86.Code.F.Ptr_drop_glue_10
+public import X86.Code.F.Ptr_drop_glue_20
+public import X86.Code.F.Ptr_drop_glue_2
+public import X86.Code.F.Ptr_drop_glue_7
+public meta import X86.Code.F.Ptr_drop_glue_10
+public meta import X86.Code.F.Ptr_drop_glue_20
+public meta import X86.Code.F.Ptr_drop_glue_2
+public meta import X86.Code.F.Ptr_drop_glue_7
 public meta import X86.Sym
 
 /-!
@@ -35,8 +35,8 @@ def SA : SState := init [40, 24] [(.rdi, .ptr 0 0), (.rsp, .ptr 1 16)]
 def SB : SState := init [40, 24] [(.rbx, .ptr 0 0), (.rsp, .ptr 1 8)]
 
 /-- The reference copy. -/
-abbrev rc := X86.Code.F.Ptr_drop_glue_11.code
-abbrev rj := X86.Code.F.Ptr_drop_glue_11.jumps
+abbrev rc := X86.Code.F.Ptr_drop_glue_10.code
+abbrev rj := X86.Code.F.Ptr_drop_glue_10.jumps
 
 sym_walk wA := run rc rj [] 0 SA
 sym_walk wB := run rc rj [] 7 SB
@@ -57,17 +57,17 @@ theorem wB_ok : (wB.S0.reg .rsp == some (.ptr 1 24) && wB.S0.reg .rbx == some (.
     wB.S1.reg .rbx == some (.load 1 8 8) && kept5.all (fun q => wB.S1.reg q == some (.reg q)) &&
     wB.S1.mem == []) = true := by decide +kernel
 
-theorem a22 : run X86.Code.F.Ptr_drop_glue_22.code X86.Code.F.Ptr_drop_glue_22.jumps [] 0 SA = run rc rj [] 0 SA := by
+theorem a22 : run X86.Code.F.Ptr_drop_glue_20.code X86.Code.F.Ptr_drop_glue_20.jumps [] 0 SA = run rc rj [] 0 SA := by
   decide +kernel
-theorem b22 : run X86.Code.F.Ptr_drop_glue_22.code X86.Code.F.Ptr_drop_glue_22.jumps [] 7 SB = run rc rj [] 7 SB := by
+theorem b22 : run X86.Code.F.Ptr_drop_glue_20.code X86.Code.F.Ptr_drop_glue_20.jumps [] 7 SB = run rc rj [] 7 SB := by
   decide +kernel
-theorem a3 : run X86.Code.F.Ptr_drop_glue_3.code X86.Code.F.Ptr_drop_glue_3.jumps [] 0 SA = run rc rj [] 0 SA := by
+theorem a3 : run X86.Code.F.Ptr_drop_glue_2.code X86.Code.F.Ptr_drop_glue_2.jumps [] 0 SA = run rc rj [] 0 SA := by
   decide +kernel
-theorem b3 : run X86.Code.F.Ptr_drop_glue_3.code X86.Code.F.Ptr_drop_glue_3.jumps [] 7 SB = run rc rj [] 7 SB := by
+theorem b3 : run X86.Code.F.Ptr_drop_glue_2.code X86.Code.F.Ptr_drop_glue_2.jumps [] 7 SB = run rc rj [] 7 SB := by
   decide +kernel
-theorem a8 : run X86.Code.F.Ptr_drop_glue_8.code X86.Code.F.Ptr_drop_glue_8.jumps [] 0 SA = run rc rj [] 0 SA := by
+theorem a8 : run X86.Code.F.Ptr_drop_glue_7.code X86.Code.F.Ptr_drop_glue_7.jumps [] 0 SA = run rc rj [] 0 SA := by
   decide +kernel
-theorem b8 : run X86.Code.F.Ptr_drop_glue_8.code X86.Code.F.Ptr_drop_glue_8.jumps [] 7 SB = run rc rj [] 7 SB := by
+theorem b8 : run X86.Code.F.Ptr_drop_glue_7.code X86.Code.F.Ptr_drop_glue_7.jumps [] 7 SB = run rc rj [] 7 SB := by
   decide +kernel
 
 theorem kept5_cs : ∀ r ∈ kept5, calleeSaved r = true := by
@@ -146,9 +146,9 @@ theorem own_of_eff {m d : MachineData} {bs : List (BitVec 64 × Nat)} {WB : BitV
     · exact notIn_of_apart hg hnw base_nw hi h
     · exact notIn_of_apart hw hnw hwn hi h
 
-variable [Host]
+variable [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem retOf_eq {d d' : MachineData} (hr : rspOf d' = rspOf d)
     (hb : ∀ i < 8, d'.dmem.get? (rspOf d + BitVec.ofNat 64 i) = d.dmem.get? (rspOf d + BitVec.ofNat 64 i)) :
     retOf d' = retOf d := by
@@ -160,7 +160,7 @@ theorem retOf_eq {d d' : MachineData} (hr : rspOf d' = rspOf d)
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [Host] in
+omit [XHost] in
 /-- `free`'s precondition at a call (`o = 0`) or a tail jump (`o = 16`): its stack is ours from `o`. -/
 theorem freePre {m d : MachineData} (hpre : Pre m) (o : Nat) (ho : o ≤ 16) (hr : rspOf d = F m + BitVec.ofNat 64 o)
     (hwm : Mapped d.dmem (W m + BitVec.ofNat 64 o) (stack + 8)) (hdf : d.df = false) {n : Nat}
@@ -193,7 +193,7 @@ theorem tailFree (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : Ma
     (hc2 : wOf m 24 ≠ 0) (hdi : reg d .rdi = wOf m 32) (hbl : blocks m = bs ++ [(wOf m 32, sz m (wOf m 32))])
     (hcl : ∀ b ∈ bs, NoWrap b.1 b.2 ∧ Apart b.1 b.2 base size ∧ Apart b.1 b.2 (W m) (stack + 24) ∧
       wOf m 32 ≠ b.1 ∧ Apart (wOf m 32) (sz m (wOf m 32)) b.1 b.2) :
-    Eventually (step1 Host.exe) (Ret m) ⟨d, Labels.label "free"⟩ := by
+    Eventually (stepX) (Ret m) ⟨d, Labels.label "free"⟩ := by
   obtain ⟨hF, hW⟩ := nat_of hpre
   have w0 := hpre.wNw
   unfold NoWrap at w0
@@ -236,7 +236,7 @@ theorem tailFree (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : Ma
     exact ⟨Ne.symm (hcl b hb).2.2.2.1, hnw0, (hcl b hb).2.2.2.2.symm⟩
   · exact (hq.2 n hl' h0).2.2.2.2.1 r hr |>.trans (hcs r hr)
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem kept5_split (r : Reg64) (hr : calleeSaved r = true) : r = .rbx ∨ r ∈ kept5 := by
   cases r <;> simp_all [calleeSaved, kept5]
 
@@ -251,7 +251,7 @@ theorem afterFree1 {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp :
     (hF8 : word st2.data.dmem (F m + BitVec.ofNat 64 8) = reg m .rbx)
     (hF16 : ∀ i < 8, st2.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) = m.dmem.get? (rspOf m + BitVec.ofNat 64 i))
     (hFm2 : Mapped st2.data.dmem (F m) 24) :
-    Eventually (step1 Host.exe) (Ret m) st2 := by
+    Eventually (stepX) (Ret m) st2 := by
   obtain ⟨hF, hW⟩ := nat_of hpre
   have s0 := hpre.sNw; have w0 := hpre.wNw; have sW := hpre.sW; have hsp' := hpre.sp
   unfold NoWrap at s0 w0; unfold Apart at sW
@@ -328,7 +328,7 @@ theorem afterFree1 {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp :
     subst hb
     exact ⟨hnw1, hg1, hw1, Ne.symm hne, hap.symm⟩
 
-omit [Host] in
+omit [XHost] in
 /-- Bytes apart from the freed block, the registry and `free`'s stack survive the call. -/
 theorem keepA {d d' : MachineData} {p a WB : BitVec 64} {n L : Nat} (haf : AFrame d d' (InRange p n))
     (hwin : win d = WB) (hna : NoWrap a L) (hnp : NoWrap p n) (hnw : NoWrap WB stack) (h1 : Apart a L p n)

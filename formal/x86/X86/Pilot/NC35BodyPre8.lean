@@ -19,12 +19,12 @@ open X86.Pilot.NC35BodyPre7
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The `Projection`'s fields.** -/
 theorem step104 {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {A : Alc} (st : MachineState)
-    (hC : C104 k m t d0 A st) : Eventually (step1 Host.exe) (A121 k m t d0 A) st := by
+    (hC : C104 k m t d0 A st) : Eventually (stepX) (A121 k m t d0 A) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨f0, f1, f2⟩ := geoF hpre
   have hF := hC.fx

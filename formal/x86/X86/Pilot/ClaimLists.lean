@@ -17,14 +17,14 @@ open X86.Sym X86.Code.F.Statement_claim_lists X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The second `__rust_alloc(64 n2, 1)`**, from `wM`'s call leaf to `AtC`. -/
 theorem toAtC {k : Nat} (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData}
     (hpre : Pre m) {p1 : BitVec 64} {st st1 : MachineState} (hM : Mid k m p1 st)
     (hm1 : Match (EM k m st.data) wM.S2 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 86)) (hn : n2 m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st' => ∃ p2, AtC k m p1 p2 st') st1 := by
+    Eventually (stepX) (fun st' => ∃ p2, AtC k m p1 p2 st') st1 := by
   have hk0 := hM.cf.kept
   have hwf := E3_wf hpre hk0 (ret := (Host.addrOf (k + 86)).toBitVec)
   ok_split wM_ok with a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 hdi2 hsi2 hsp2 hbx2 h122 h142 hks2 ho0 ho8 ho16 hww2 hrg2
@@ -158,7 +158,7 @@ theorem toAtC {k : Nat} (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull Ru
 
 /-- **The second loop**: from a head, the return. -/
 theorem loop2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p1 p2 : BitVec 64}
-    {st : MachineState} (hH : Head2 k m p1 p2 0 st) : Eventually (step1 Host.exe) (Ret m) st :=
+    {st : MachineState} (hH : Head2 k m p1 p2 0 st) : Eventually (stepX) (Ret m) st :=
   Sym.loop (Q := Ret m) (fun n st => ∃ i, n = n2 m - i ∧ Head2 k m p1 p2 i st)
     (fun _ st ⟨i, hn, hH⟩ => Eventually.mono (turn2 hp hpre st hH) fun st' h =>
       h.elim (fun hH' => .inr ⟨n2 m - (i + 1), by have := hH.lt; omega, i + 1, rfl, hH'⟩) .inl)
@@ -167,7 +167,7 @@ theorem loop2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p
 /-- **From `Mid`**: the second phase, to the return. -/
 theorem fromMid {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData} (hpre : Pre m)
-    {p1 : BitVec 64} {st : MachineState} (hM : Mid k m p1 st) : Eventually (step1 Host.exe) (Ret m) st := by
+    {p1 : BitVec 64} {st : MachineState} (hM : Mid k m p1 st) : Eventually (stepX) (Ret m) st := by
   have hk0 := hM.cf.kept
   have hwf := E3_wf hpre hk0 (ret := (Host.addrOf (k + 86)).toBitVec)
   have g := hpre.geo
@@ -202,7 +202,7 @@ theorem fromMid {k : Nat} (hp : Placed code k)
 
 /-- **The first loop**: from a head, `Mid`. -/
 theorem loop1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p : BitVec 64}
-    {st : MachineState} (hH : Head1 k m p 0 st) : Eventually (step1 Host.exe) (Mid k m p) st :=
+    {st : MachineState} (hH : Head1 k m p 0 st) : Eventually (stepX) (Mid k m p) st :=
   Sym.loop (Q := Mid k m p) (fun n st => ∃ i, n = n1 m - i ∧ Head1 k m p i st)
     (fun _ st ⟨i, hn, hH⟩ => Eventually.mono (turn1 hp hpre st hH) fun st' h =>
       h.elim (fun hH' => .inr ⟨n1 m - (i + 1), by have := hH.lt; omega, i + 1, rfl, hH'⟩) .inl)

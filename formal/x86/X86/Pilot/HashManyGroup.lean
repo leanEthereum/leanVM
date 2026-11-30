@@ -29,12 +29,12 @@ theorem shlN (x : BitVec 64) {k : Nat} (hk : k < 64) :
 theorem toN (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A group's head**: the bounds checks, the next group's words, `memset` of the splat's buffer. -/
 theorem gHead {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState) (hH : H72 k m g st) :
-    Eventually (step1 Host.exe) (A92 k m g) st := by
+    Eventually (stepX) (A92 k m g) st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hH.gc
@@ -164,7 +164,7 @@ theorem gHead {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
 /-- **The broadcast**: the state splatted into the buffer, then copied to the lanes. -/
 theorem bcast {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState) (hA : A92 k m g st) :
-    Eventually (step1 Host.exe) (A105 k m g) st := by
+    Eventually (stepX) (A105 k m g) st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hA.gc
@@ -249,7 +249,7 @@ theorem bcast {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
 
 /-- **To the blocks**: block 0's first word, or past the blocks when `len < 136`. -/
 theorem start {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
-    (hA : A105 k m g st) : Eventually (step1 Host.exe) (fun st' => K207 k m g 0 0 st' ∨ C107 k m g st') st := by
+    (hA : A105 k m g st) : Eventually (stepX) (fun st' => K207 k m g 0 0 st' ∨ C107 k m g st') st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hA.gc

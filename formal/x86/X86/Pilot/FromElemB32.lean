@@ -107,7 +107,7 @@ theorem Pre.geo {m : MachineData} (hpre : Pre m) :
   unfold Apart at oW sW
   exact ⟨hRm, hRn, hRG, by unfold Apart; omega, by unfold Apart; omega⟩
 
-variable [Host]
+variable [XHost]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -133,7 +133,7 @@ structure Head (k : Nat) (m : MachineData) (p : BitVec 64) (i : Nat) (st : Machi
   frame : SameOutside m.dmem st.data.dmem (fun q => InRange p (32 * nOf m) q ∨ InRange base size q ∨
     InRange (WR 64 m) (stack + 96) q)
 
-omit [Host] in
+omit [XHost] in
 /-- The element's words, kept by changes in a fresh block, the registry and the stack. -/
 theorem src_word {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64} {N : Nat}
     (hF : Fresh m.dmem d p N) (hf : SameOutside m.dmem d (fun q => InRange p N q ∨ InRange base size q ∨
@@ -153,7 +153,7 @@ theorem rCall {k : Nat} (hp : Placed code k)
     {st1 : MachineState} (hm1 : Match (Env.ofMachine m [(R 64 m, 72), (outOf m, 24), (srcOf m, 32)] (fun _ => 0)
       (Host.addrOf (k + 24)).toBitVec) wA.S2 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 24)) (hn : nOf m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st => ∃ p, Head k m p 0 st) st1 := by
+    Eventually (stepX) (fun st => ∃ p, Head k m p 0 st) st1 := by
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG, aRo, aRs⟩ := hpre.geo
@@ -283,7 +283,7 @@ theorem rCall {k : Nat} (hp : Placed code k)
 /-- **A turn**: the element into slot `i`; the head with `i + 1`, or `out` and the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p : BitVec 64} {i : Nat}
     (st : MachineState) (hH : Head k m p i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG, aRo, aRs⟩ := hpre.geo

@@ -16,14 +16,14 @@ open X86.Code.F.Whir_induce_tensor
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- `[1]` is the vector before any element. -/
 theorem tAt_zero (m : MachineData) : tAt m 0 = [1] := by
   simp [tAt, tens]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem tens_nil_of {m : MachineData} (h : nOf m = 0) : tens (xs m) = [1] := by
   simp [xs, vals, h, tens]
 
@@ -36,7 +36,7 @@ theorem back {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st
       InRange (W 96 m) (stack + 96) q))
     (hcf2 : CallFrame m (B m) (ws m) st2.data) (hbx2 : reg st2.data .rbx = outOf m)
     (h142 : reg st2.data .r14 = sOf m) (h152 : reg st2.data .r15 = reg m .rdx) (hdf : st2.data.df = m.df) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ ∃ p c, Hd k m 0 p c st) st2 := by
+    Eventually (stepX) (fun st => Ret m st ∨ ∃ p c, Hd k m 0 p c st) st2 := by
   have hs := hpre.stk
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat
   have hs96 : Stk 96 m := Stk.mono hs (by omega)
@@ -199,7 +199,7 @@ theorem back {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st
 /-- **The entry**: `malloc(8)`, then the return (`s` empty) or the outer head with `[1]`. -/
 theorem entry {k : Nat} (hp : Placed code k)
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ ∃ p c, Hd k m 0 p c st) ⟨m, Host.addrOf (k + 0)⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ ∃ p c, Hd k m 0 p c st) ⟨m, Host.addrOf (k + 0)⟩ := by
   have hs := hpre.stk
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat
   have hs96 : Stk 96 m := Stk.mono hs (by omega)

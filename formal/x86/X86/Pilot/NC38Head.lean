@@ -37,7 +37,7 @@ theorem mod32L {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32)
   exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The head's environment: the stack, the two headers, `high[i >> 10]`. -/
 abbrev EH (d m : MachineData) (i : Nat) : Env :=
@@ -68,7 +68,7 @@ theorem toAt7 {k : Nat} {m : MachineData} {i j : Nat} (hj : j = 20 ∨ j = 74) {
 
 /-- **An element's head**: the bounds check and `low`'s length, `high[i >> 10]`'s words, the remainder `i % |low|`. -/
 theorem headStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : Head k m i st) : Eventually (step1 Host.exe) (fun st' => ∃ j, At7 k m i j st') st := by
+    (hH : Head k m i st) : Eventually (stepX) (fun st' => ∃ j, At7 k m i j st') st := by
   have fx := hH.fx
   have hs := fx.ge
   have hi := fx.lt

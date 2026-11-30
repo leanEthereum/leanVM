@@ -9,7 +9,8 @@ public import X86.Cfg.CopyAvx
 A bijection `π` of labels renames a host's program (`Host.relabel π`): same layout, each directive's labels renamed,
 GOT slots carried along. Sizes and addresses do not change, and each label `π.f l` of the renamed program is where
 `l` is in the program (`labelsRel`), so a renamed directive runs as the directive (`Directive.interp_relabel`): the
-two hosts step alike (`step1_relabel`) and have the same contracts (`Spec.of_relabel`).
+two hosts step alike (`step1_relabel`, with the same external functions `stepX_relabel`) and have the same contracts
+(`Spec.of_relabel`).
 
 So a contract proved for code `F` placed anywhere transfers to a copy `G` with `G.map (relabel π.f) = F`: in the
 renamed host `F` sits where `G` does (`Placed.relabel`), every other function placed where it was once renamed, a
@@ -159,29 +160,56 @@ theorem label_relabel (l : Label) : (letI := Host.relabel π; Labels.label l) = 
   rw [π.fg] at this
   exact this
 
+end
+
+/-- A host with external functions, renamed: the same external functions, at the same addresses. -/
+@[instance_reducible] def XHost.relabel (π : LabelPerm) [H : XHost] : XHost where
+  toHost := Host.relabel π
+  ext := H.ext
+  ext_trap a c hc m post h := H.ext_trap a c hc m post (by
+    have e := congrFun (congrFun (step1_relabel π) ⟨m, a⟩) post
+    exact cast e h)
+
+section
+variable [XHost] (π : LabelPerm)
+
+/-- **The renamed host steps as the host**, external functions included. -/
+theorem stepX_relabel : (letI := XHost.relabel π; stepX) = stepX := by
+  funext s post
+  have e := congrFun (congrFun (step1_relabel π) s) post
+  show (match XHost.ext s.pc with
+    | some c => extCall c s post | none => (letI := Host.relabel π; step1 Host.exe) s post) = _
+  rw [e]
+  rfl
+
 theorem Spec.relabel_iff {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} :
-    (letI := Host.relabel π; Spec e P Q) ↔ Spec e P Q := by
-  show (∀ m, P m → Eventually (letI := Host.relabel π; step1 Host.exe) _ _) ↔ _
-  rw [step1_relabel]
+    (letI := XHost.relabel π; Spec e P Q) ↔ Spec e P Q := by
+  show (∀ m, P m → Eventually (letI := XHost.relabel π; stepX) _ _) ↔ _
+  rw [stepX_relabel]
   rfl
 
 /-- **A contract in the renamed host holds in the host.** -/
 theorem Spec.of_relabel {k : Nat} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : letI := Host.relabel π; Spec (Host.addrOf k) P Q) : Spec (Host.addrOf k) P Q := by
+    (h : letI := XHost.relabel π; Spec (Host.addrOf k) P Q) : Spec (Host.addrOf k) P Q := by
   rw [← Host.addrOf_relabel π]
   exact (Spec.relabel_iff π).mp h
 
 /-- A contract at an address of the host holds there in the renamed host. -/
 theorem Spec.to_relabel {k : Nat} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : Spec (Host.addrOf k) P Q) : letI := Host.relabel π; Spec (Host.addrOf k) P Q := by
+    (h : Spec (Host.addrOf k) P Q) : letI := XHost.relabel π; Spec (Host.addrOf k) P Q := by
   rw [Host.addrOf_relabel π]
   exact (Spec.relabel_iff π).mpr h
 
 /-- A contract at a label `π.g l` of the host holds at `l` in the renamed host. -/
 theorem Spec.to_relabel_label {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : Spec (Labels.label (π.g l)) P Q) : letI := Host.relabel π; Spec (Labels.label l) P Q := by
+    (h : Spec (Labels.label (π.g l)) P Q) : letI := XHost.relabel π; Spec (Labels.label l) P Q := by
   rw [label_relabel π]
   exact (Spec.relabel_iff π).mpr h
+
+end
+
+section
+variable [H : Host] (π : LabelPerm)
 
 /-- **A copy placed in the host is its original placed in the renamed host.** -/
 theorem Placed.relabel {G F : List Directive} {k : Nat} (hp : Placed G k) (hF : G.map (Directive.relabel π.f) = F) :

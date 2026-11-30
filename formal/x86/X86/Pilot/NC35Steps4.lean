@@ -36,14 +36,14 @@ theorem inc_val (n : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [← BitVec.ofNat_add]
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The store of `out[task]`**: the next task's head, or the exit. -/
 theorem sstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     {V : MachineData → Nat → Nat → BitVec 64} {task : Nat} {d0 : DataMem} (hlo : sOf m ≤ task) (hhi : task < eOf m)
     (hD0 : Done m V d0 task) (hF0 : SameOutside m.dmem d0 (XT m task)) (hK0 : Kept m.dmem d0) (st : MachineState)
     (hA : At852 k m V task d0 st) :
-    Eventually (step1 Host.exe) (fun st' => At32 k m V (task + 1) st' ∨ EX k m V st') st := by
+    Eventually (stepX) (fun st' => At32 k m V (task + 1) st' ∨ EX k m V st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨o0, k0, b0, oK, oG, kG⟩ := nums hpre
   have eT := out_nat hpre hlo hhi

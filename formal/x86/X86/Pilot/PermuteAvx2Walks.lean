@@ -42,8 +42,8 @@ def slots1 : List (Nat × Nat) := [(0, 13), (32, 10), (64, 11), (96, 14), (128, 
   (608, 1), (640, 4), (704, 3), (768, 2), (800, 16)]
 
 /-- The `VPSHUFB` index vectors rotating each lane by one byte and by seven. -/
-def m0L : Label := ".LCPI104_0"
-def m1L : Label := ".LCPI104_1"
+def m0L : Label := ".LCPI97_0"
+def m1L : Label := ".LCPI97_1"
 
 /-- Lane `j` of state `s` as variable `4 j + s`. -/
 def vl (j s : Nat) : Sym := .var (4 * j + s)

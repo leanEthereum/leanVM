@@ -19,7 +19,7 @@ open X86.Pilot.NC28Steps13
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Every accumulator past chunk `q`. -/
 theorem ac_four {m : MachineData} {t q : Nat} {d : DataMem} (h : Ac m t q 4 d) : Ac m t (q + 1) 0 d :=
@@ -30,7 +30,7 @@ theorem ac_four {m : MachineData} {t q : Nat} {d : DataMem} (h : Ac m t q 4 d) :
 /-- **A chunk's end**: the next chunk's head, or the item's sums. -/
 theorem wstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t q : Nat} (st : MachineState)
     (hU : U247 k m b t q 3 st) :
-    Eventually (step1 Host.exe) (fun st' => C119 k m b t (q + 1) st' ∨ F279 k m b t st') st := by
+    Eventually (stepX) (fun st' => C119 k m b t (q + 1) st' ∨ F279 k m b t st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hW := hU.ww
   have hB := hW.rw.iv.it.bk

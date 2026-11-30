@@ -22,11 +22,11 @@ theorem mu_lt {a n : Nat} (ha : 1 ≤ a) : (a - 1) * (n + 1) + n < a * (n + 1) :
   rw [Nat.add_sub_cancel, Nat.succ_mul]
   omega
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 theorem iturn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {kk j : Nat}
     {st : MachineState} (hI : IH k m q kk j 47 st) (hj : j < nOf m) :
-    Eventually (step1 Host.exe) (IH k m q kk (j + 1) 44) st := by
+    Eventually (stepX) (IH k m q kk (j + 1) 44) st := by
   have hx := hI.fix
   have h0 : nOf m ≠ 0 := by omega
   obtain ⟨hFm, -, hSm⟩ := fixMap h hx
@@ -153,7 +153,7 @@ theorem iturn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : 
 
 /-- **From the head** to the return. -/
 theorem fromHead {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {kk j : Nat}
-    {st : MachineState} (hI : IH k m q kk j 44 st) : Eventually (step1 Host.exe) (Ret m) st :=
+    {st : MachineState} (hI : IH k m q kk j 44 st) : Eventually (stepX) (Ret m) st :=
   Sym.loop (Q := Ret m)
     (fun μ st => ∃ kk j, μ = (mxOf m + 1 - kk) * (nOf m + 1) + (nOf m - j) ∧ IH k m q kk j 44 st)
     (fun _ st ⟨kk, j, hμ, hI⟩ => Eventually.bind (hturn hp h hI) fun st' h' => by

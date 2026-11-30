@@ -20,7 +20,7 @@ abbrev RV (m : MachineData) : List (BitVec 64 × Nat) :=
   [(F m, 92032), (SA m, 56), (fcP m, 40), (lyP m, 16), (wtP m, 56)]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The call to `Layer::state`**, from the call leaf with the task's quotient `q` and remainder `r`. -/
 theorem vcall {k : Nat} (hls : Spec (Labels.label lsL) LayerState.Pre LayerState.Post)
@@ -29,7 +29,7 @@ theorem vcall {k : Nat} (hls : Spec (Labels.label lsL) LayerState.Pre LayerState
     (hE : E = Env.ofMachine st.data (RV m) (fun _ => 0) (Host.addrOf (k + 110)).toBitVec)
     (hwf : E.WF) {S : SState} {q r : Sym} (hok : vOk S q r = true) {st3 : MachineState} (hm3 : Match E S st3.data)
     (hpc3 : Stop.Ok E k st3 (.call lsL 110)) (hq : q.eval E = sg m j) (hr : r.eval E = gb m j) :
-    Eventually (step1 Host.exe) (R110 k c m i j) st3 := by
+    Eventually (stepX) (R110 k c m i j) st3 := by
   subst hE
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hV.bk

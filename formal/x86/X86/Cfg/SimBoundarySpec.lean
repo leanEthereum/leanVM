@@ -19,12 +19,12 @@ open X86.Code.F.Layout_boundary_blocks (code jumps)
 def labE : List (Label × Nat) := [(lAnon, 32), (lCpi, 4)]
 
 section
-variable [AllocModel] [Host] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem w_nw {w s N c c' : Nat} (hc : c' ≤ c) (h : w + (s + c) ≤ N) : w + (s + c') ≤ N := by omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem fr_in {a w r s lo hi F T : Nat} (hw : w = r - (s + T)) (hF : F ≤ T) (hs : s + T ≤ r)
     (h1 : r - F + lo ≤ a) (h2 : a < r - F + hi) (hhi : hi ≤ F) : w ≤ a ∧ a < w + (s + T) := by omega
 
@@ -42,7 +42,7 @@ theorem blkExit {g : Nat → BitVec 64} {st st' : MachineState} (hA : AtB k m 7 
 
 /-- **The exit**: the result's words, the blocks, the frame. -/
 theorem cut7 (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k m 7 g st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨hlk, hff, h27, h26, h28, h29, h30⟩ := hA.p
   have hw := hpre.win
   refine hA.walk hp wM4 (by walk_ret) ⟨fun st' ⟨_, hc, _⟩ => (trapNull (c := node 7) (r := 7) rfl hc.1 h30.1).elim,

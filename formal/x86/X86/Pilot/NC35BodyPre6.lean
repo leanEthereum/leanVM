@@ -45,13 +45,13 @@ theorem sv_safe' {m : MachineData} (hpre : Pre m) {X : BitVec 64 → Prop}
   · omega_only [h, i1]
   · exact h (by rw [inRange_iff (by omega_only [h5])]; omega_only [i1, i2, h0, h1])
 
-variable [Host]
+variable [XHost]
 
 /-- **A turn of the initialization loop.** -/
 theorem lturn {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {A : Alc} {r : Nat} (st : MachineState)
     (hL : L91 k m t d0 A r st) :
-    Eventually (step1 Host.exe) (fun st' => L91 k m t d0 A (r + 1) st' ∨ C104 k m t d0 A st') st := by
+    Eventually (stepX) (fun st' => L91 k m t d0 A (r + 1) st' ∨ C104 k m t d0 A st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨f0, f1, f2⟩ := geoF hpre
   have hF := hL.fx

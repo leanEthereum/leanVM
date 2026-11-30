@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt X86
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 structure Head (k : Nat) (m : MachineData) (q : BitVec 64) (cs : List Coord) (j : Nat) (st : MachineState) :
     Prop where
@@ -49,7 +49,7 @@ theorem fr_entry {m : MachineData} (hpre : Pre m) {R' : List (BitVec 64 × Nat)}
 
 theorem entryConst {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : BitVec 64}
     (htag : TagAt m.dmem (pOf m) 0) (hv : word m.dmem (pOf m + 8#64) = v) :
-    Eventually (step1 Host.exe) (RetV m v) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (RetV m v) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
   have hm : Match (EE m) (SE 0 ".LLeaf_coord_at_1") m := ee_match hpre (t := 0) (by decide) htag
   ok_split wE0_ok with hax hsp hcs hww hr
@@ -62,7 +62,7 @@ theorem entryConst {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
   rw [load_eq (r := 1) rfl hpre.dec.mapped (by decide)]
   exact hv
 
-omit [Host] in
+omit [XHost] in
 /-- `x * 8` as the address offset `8 x`. -/
 theorem mul8 (x : BitVec 64) : x * BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 * x.toNat) := by
   apply BitVec.eq_of_toNat_eq
@@ -71,7 +71,7 @@ theorem mul8 (x : BitVec 64) : x * BitVec.ofNat 64 8 = BitVec.ofNat 64 (8 * x.to
 
 theorem entryCol {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : BitVec 64}
     (htag : TagAt m.dmem (pOf m) 1) (hv : word m.dmem (pOf m + 8#64) = i) (hi : (i - baseOf m).toNat < lenOf m) :
-    Eventually (step1 Host.exe) (RetV m (rowAt m (i - baseOf m).toNat)) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (RetV m (rowAt m (i - baseOf m).toNat)) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have hkm := kmap hpre (Kept.refl _)
   have hpm := hpre.dec.mapped
@@ -125,7 +125,7 @@ theorem entryCol {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 theorem entrySum {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} {cs : List Coord}
     (htag : TagAt m.dmem (pOf m) 6) (hq : word m.dmem (pOf m + 16#64) = q)
     (hl : word m.dmem (pOf m + 24#64) = BitVec.ofNat 64 cs.length) (hlt : cs.length < 2 ^ 59) :
-    Eventually (step1 Host.exe) (fun st => (cs = [] ∧ RetV m 0 st) ∨ Head k m q cs 0 st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => (cs = [] ∧ RetV m 0 st) ∨ Head k m q cs 0 st) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
   have hm : Match (EE m) (SE 6 ".LLeaf_coord_at_10") m := ee_match hpre (t := 6) (by decide) htag
   ok_split wE6_ok with hax0 hsp0 hcs0 hww0 hr0 hbp1 h121 h131 hbx1 h141 h151 hsp1 hpu1 hww1 hr1

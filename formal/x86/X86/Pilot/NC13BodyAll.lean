@@ -22,7 +22,7 @@ open X86.Sym X86.Pilot.NC13Model X86.Pilot.NC13Steps2 X86.Pilot.NC13BodyInv X86.
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The task body's steps**, from the callees' contracts. -/
 theorem steps {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k)

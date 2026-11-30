@@ -21,7 +21,7 @@ open X86.Pilot.WdcGrow X86.Pilot.WdcLoop X86.Pilot.WdcLoop2 X86.Pilot.WdcExit X8
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The contract**: placed anywhere, `derive_config(log_n, log_inv_rate)` returns as the Rust does (`Post`),
 libc's allocator and `grow_one` succeeding. -/
@@ -38,7 +38,7 @@ theorem spec {k : Nat} (hp : Placed code k)
   rcases h with hR | hT
   · exact .done _ hR
   refine Eventually.bind (stepT hp hmal hpre hT) fun st h => ?_
-  refine Eventually.bind (stepA hp hmal hpre h) fun st ⟨pF, h⟩ => ?_
+  refine Eventually.bind (WdcAlloc2.stepA hp hmal hpre h) fun st ⟨pF, h⟩ => ?_
   refine Eventually.bind (stepB hp hpre h) fun st h => ?_
   exact Sym.loop (Q := Ret m) (fun n s => ∃ L, n = rounds (nOf m) - L ∧ AtH k m L s)
     (fun _ s ⟨L, hn, hH⟩ => Eventually.bind (stepH hp hgrow hpre hH) fun s1 h1 =>

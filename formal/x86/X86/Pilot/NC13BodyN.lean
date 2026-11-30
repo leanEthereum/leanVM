@@ -69,7 +69,7 @@ theorem wA_w : writesWithin wA.S0 [] = true := by decide +kernel
 theorem wJ_w : writesWithin wJ0.S0 [] = true ∧ writesWithin wJ1.S0 [] = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The walks' environment from a cut: the frame alone. -/
 abbrev EF (m : MachineData) (st : MachineState) : Env := Env.ofMachine st.data [(G m, 2368)] (fun _ => 0) 0

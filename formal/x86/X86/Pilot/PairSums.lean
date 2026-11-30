@@ -58,13 +58,13 @@ theorem coef_eval [Labels] (E : Env) {m : MachineData} {k c : Nat}
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The sums' walks -/
 
 /-- **To the sums' head.** -/
 theorem cstep {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hM : AM kk m st) : Eventually (step1 Host.exe) (AS kk m 0) st := by
+    (hM : AM kk m st) : Eventually (stepX) (AS kk m 0) st := by
   obtain ⟨hga, -, -, -, -⟩ := gp hpre
   obtain ⟨hwf, -⟩ := envO hpre hM.fix.kept 0
   have hm : Match (Env.ofMachine st.data [(G m, 2304)] (fun _ => 0) 0) SC st.data := by
@@ -107,7 +107,7 @@ theorem coefM {kk : Nat} {m : MachineData} (hpre : Pre m) {k : Nat} {st : Machin
   rw [load_eq (r := 0) rfl hmG (by omega)]
   exact hA.acc k hk e he c hc q hq
 
-omit [Host] in
+omit [XHost] in
 /-- The sums' test of the flag in RSI. -/
 theorem sflag_eval [Labels] (E : Env) : SBool.eval E (.not (.cmp .eq .W8 (.bin .and .W8 (.un .trunc .W32 (.reg .rsi))
     (.lit 1)) (.lit 0))) = (!decide (((Sym.reg .rsi).eval E).toNat % 2 = 0)) := by
@@ -117,7 +117,7 @@ theorem sflag_eval [Labels] (E : Env) : SBool.eval E (.not (.cmp .eq .W8 (.bin .
 
 /-- **The first value.** -/
 theorem sum0 {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hA : AS kk m 0 st) : Eventually (step1 Host.exe) (AS kk m 1) st := by
+    (hA : AS kk m 0 st) : Eventually (stepX) (AS kk m 1) st := by
   obtain ⟨hga, -, -, -, -⟩ := gp hpre
   obtain ⟨hmG, -⟩ := mapG hpre hA.fix.kept
   have hwf := wfS hpre hA.fix.kept 0
@@ -167,7 +167,7 @@ theorem sum0 {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (
     simp only [↓reduceIte] at hfl
     exact absurd (show (st.data.regs.get64 .rsi).toNat % 2 = 0 from h) (by omega)
 
-omit [Host] in
+omit [XHost] in
 /-- What the output's write keeps: the frame's bytes but 208 to 224, and the output's. -/
 theorem fr2 [Labels] {m : MachineData} {st : MachineState} {d : MachineData} {S : SState} {ret : BitVec 64}
     (hm : Match (Env.ofMachine st.data [(G m, 2304), (outP m, 32)] (fun _ => 0) ret) S d)

@@ -188,7 +188,7 @@ def seqCallee2 (sh : Shape) (C : Nat → Callee) (hoff : offOk sh = true) (hao :
   stable := fun hq hr ha hdf hf hl hw => stable2 hoff hao hC hq hr ha hdf hf hl hw
 
 /-- Its contract as a callee's. -/
-theorem seq_spec2 [Host] {sh : Shape} {C : Nat → Callee} (hoff : offOk sh = true) (hao : argsOff sh = true)
+theorem seq_spec2 [XHost] {sh : Shape} {C : Nat → Callee} (hoff : offOk sh = true) (hao : argsOff sh = true)
     (hC : ∀ v < sh.steps.length, ∀ l as, stepAt sh v = .call l as →
       (C v).K ≤ stack + sh.D ∧ ∀ r ∈ (C v).args, r ∈ as.map Prod.fst) {e : Int64}
     (h : Spec e (Pre sh C) (Post sh C)) :
@@ -258,7 +258,7 @@ def vec2C : Callee where
   stable := fun hq hr ha hdf hf hl hw => stable hq hr ha hdf hf hl hw
 
 /-- Its contract as a callee's. -/
-theorem vec2_spec [Host] {e : Int64} (h : Spec e Pre Post) : Spec e vec2C.Q (CPost vec2C.K vec2C.blk) :=
+theorem vec2_spec [XHost] {e : Int64} (h : Spec e Pre Post) : Spec e vec2C.Q (CPost vec2C.K vec2C.blk) :=
   spec_post h fun m _ _ ⟨he, hc⟩ => ⟨by
     show Eff m _ (blocks m) (rspOf m - BitVec.ofNat 64 (stack + 16)) (stack + 16)
     have : rspOf m - BitVec.ofNat 64 (stack + 16) = W m := by

@@ -31,7 +31,7 @@ theorem frameOk_spec {S : SState} (h : frameOk S = true) :
   exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At `out`'s writes (directive 48): the line in EAX. -/
 structure At48 (k : Nat) (m : MachineData) (src L buf : BitVec 64) (st : MachineState) : Prop where
@@ -78,7 +78,7 @@ theorem src41 {m : MachineData} (hpre : Pre m) {L buf : BitVec 64} {d : DataMem}
 
 /-- **`out`**: the name, the fault, `pc` and the line written; the return. -/
 theorem fin {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {src L buf : BitVec 64}
-    (st : MachineState) (h : At48 k m src L buf st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (st : MachineState) (h : At48 k m src L buf st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hRm, hRn, hRG, aRp, aRo, aRc⟩ := hpre.geo
   have hk := h.cf.kept
   have hRm1 : Mapped st.data.dmem (R 64 m) 72 := hRm.of_kept hk
@@ -172,7 +172,7 @@ theorem fin {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {src
 
 /-- **The source line** and `out`: from directive 41. -/
 theorem tail41 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {src L buf : BitVec 64}
-    (st : MachineState) (h : At41 k m src L buf st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (st : MachineState) (h : At41 k m src L buf st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hRm, hRn, hRG, aRp, aRo, aRc⟩ := hpre.geo
   have hk := h.cf.kept
   have hRm1 : Mapped st.data.dmem (R 64 m) 72 := hRm.of_kept hk
@@ -319,7 +319,7 @@ theorem spec {k : Nat} (hp : Placed code k)
     simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, BinOp.apply, ext_W64, BitVec.and_self] at hb
     rw [← hb, beq_iff_eq, show EA.load 1 64 8 = (Sym.load 1 64 8).eval EA from rfl, hP 64 (by decide)]
     exact ⟨fun h => by unfold cntOf; rw [h]; rfl, fun h => BitVec.eq_of_toNat_eq h⟩
-  have go : ∀ st, Mid k m st → Eventually (step1 Host.exe) (Ret m) st := fun st h =>
+  have go : ∀ st, Mid k m st → Eventually (stepX) (Ret m) st := fun st h =>
     h.elim (fun hC => Eventually.bind (allocPath hp hra hmc hpre st hC) fun st' ⟨_, _, _, h41⟩ =>
       tail41 hp hpre st' h41) fun ⟨_, _, _, h41⟩ => tail41 hp hpre st h41
   refine walk_then hp wA hwf (by walk_ret) rfl hm ⟨fun st1 ⟨hm1, hc, hpc1⟩ => go st1 (.inl ?_),

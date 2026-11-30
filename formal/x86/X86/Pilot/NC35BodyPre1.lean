@@ -62,7 +62,7 @@ structure QH (m : MachineData) (t : Nat) (d0 d : DataMem) (qc qp : BitVec 64) : 
   qb : qc ≠ 0 → NB d0 d qp (16 * qc.toNat)
   qz : ∀ i < 2 * nq m t, word d (qp + BitVec.ofNat 64 (8 * i)) = 0
 
-variable [Host]
+variable [XHost]
 
 /-- **Back from `from_elem`** (61). -/
 structure A61 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (qc qp : BitVec 64) (st : MachineState) :
@@ -180,7 +180,7 @@ end
 /-! ## Through `from_elem` -/
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 theorem fx0 {k : Nat} {m : MachineData} {t : Nat} {st : MachineState} (hH : AtH k m t st) :
     Fx m t st.data.dmem st :=

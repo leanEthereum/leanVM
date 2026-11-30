@@ -107,7 +107,7 @@ theorem rdx_eq (m : MachineData) : reg m .rdx = BitVec.ofNat 64 (nOf m) := by
   unfold nOf; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Back from `malloc`**: the block, then the chunk head at chunk 0. -/
 theorem back {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hn0 : nOf m ≠ 0)
@@ -119,7 +119,7 @@ theorem back {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hn
     (hcf2 : CallFrame m (B m) (ws m) st2.data) (hbx2 : reg st2.data .rbx = BitVec.ofNat 64 (nOf m))
     (hbp2 : reg st2.data .rbp = BitVec.ofNat 64 (cOf m)) (h132 : reg st2.data .r13 = 9223372036854775792)
     (h142 : reg st2.data .r14 = outOf m) (h32 : word st2.data.dmem (B m + BitVec.ofNat 64 32) = sOf m) :
-    Eventually (step1 Host.exe) (fun st => ∃ p, Hd k m 0 p st) st2 := by
+    Eventually (stepX) (fun st => ∃ p, Hd k m 0 p st) st2 := by
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat
   obtain ⟨hFm, hFn, hFg⟩ := hpre.frame
   obtain ⟨hn8, hc63⟩ := hpre.c
@@ -202,7 +202,7 @@ theorem back {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hn
 /-- **The entry**: the size checks, then `out` the empty vector (`n = 0`) or `malloc(512 n)` and the chunk head. -/
 theorem entry {k : Nat} (hp : Placed code k)
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ ∃ p, Hd k m 0 p st) ⟨m, Host.addrOf (k + 0)⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ ∃ p, Hd k m 0 p st) ⟨m, Host.addrOf (k + 0)⟩ := by
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat
   obtain ⟨hFm, hFn, hFg⟩ := hpre.frame
   obtain ⟨hn8, hc63⟩ := hpre.c

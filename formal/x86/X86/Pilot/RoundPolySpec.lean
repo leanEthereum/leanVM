@@ -22,7 +22,7 @@ def asL : Label := X86.Code.F.Add_scalar.sym
 theorem fix_le (m : MachineData) : fixOf m ≤ 1 := by unfold fixOf; split <;> omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Past coefficient `j`, at 21. -/
 structure Mid (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop where
@@ -39,12 +39,12 @@ structure Mid (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop w
   df : st.data.df = m.df
   tr : Tr m st.data.dmem (doneL m (j + 1))
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem bR (m : MachineData) : B m = R 48 m + BitVec.ofNat 64 8 := by
   have := bofs m 0
   rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem eq16 {a b : Nat} (ha : 16 * a < 2 ^ 64) (hb : 16 * b < 2 ^ 64)
     (h : BitVec.ofNat 64 (16 * a) = BitVec.ofNat 64 (16 * b)) : a = b := by
   have := congrArg BitVec.toNat h
@@ -54,7 +54,7 @@ theorem eq16 {a b : Nat} (ha : 16 * a < 2 ^ 64) (hb : 16 * b < 2 ^ 64)
 /-- **The head to 21.** -/
 theorem turnH {k : Nat} (hp : Placed code k) (has : Spec (Labels.label asL) AddScalar.Pre AddScalar.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState} (hH : Head k m j st) :
-    Eventually (step1 Host.exe) (Mid k m j) st := by
+    Eventually (stepX) (Mid k m j) st := by
   have g := geo hpre
   obtain ⟨hW, h0, wn, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, hv, hB⟩ := g
   have hj := hH.lt
@@ -175,7 +175,7 @@ theorem turnH {k : Nat} (hp : Placed code k) (has : Spec (Labels.label asL) AddS
 /-- **From 21** to the head or the tail call. -/
 theorem turnA {k : Nat} (hp : Placed code k) (hgr : Spec (Labels.label grL) GrindZero.Pre GrindZero.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState} (hM : Mid k m j st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (j + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (j + 1) st') st := by
   have g := geo hpre
   obtain ⟨hW, h0, wn, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, hv, hB⟩ := g
   have hj := hM.lt

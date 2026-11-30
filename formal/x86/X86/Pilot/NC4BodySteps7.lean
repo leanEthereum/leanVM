@@ -33,7 +33,7 @@ theorem ptr_q [Labels] {E : Env} {b : BitVec 64} {sz : Nat} (h : E.regions[0]? =
   exact eval_ptr h _
 
 section
-variable [Host]
+variable [XHost]
 
 theorem t0_mem : (EmbedRun.t0A, 32) ∈ EmbedRun.allTabs := List.mem_cons_self
 theorem tab_mem {i : Nat} (hi : i < 16) :
@@ -89,7 +89,7 @@ theorem er_pre {m : MachineData} (hpre : Pre m) (hb : BP2 m) {i j r z q : Nat} (
     by rw [NoWrap, hT]; omega, by unfold Apart; rw [hsl, hoa]; omega, by unfold Apart; rw [hsl, hT]; omega,
     by unfold Apart; rw [hoa, hT]; omega, tA, tB, hb.tNw, hb.tAp, tab, hb.al0, hb.al15, hb.al16, hdf⟩
 
-omit [Host] in
+omit [XHost] in
 /-- `embed_run`'s writes at run `q`, as frame bytes. -/
 theorem erw {m : MachineData} (hpre : Pre m) {q : Nat} (hq : q < 5) {d : MachineData}
     (hdx : d.regs.get64 .rdx = F m + BitVec.ofNat 64 (6752 + 10368 * q))
@@ -118,7 +118,7 @@ theorem blk_word {m : MachineData} (hpre : Pre m) {i j : Nat} (ht : TP2 m j) (hi
 theorem qstep {k : Nat} (hp : Placed code k) (her : Spec (Labels.label erL) EmbedRun.Pre EmbedRun.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) (hb : BP2 m) {i j r z q : Nat} (ht : TP2 m j) {ra : Nat → Nat → BitVec 64}
     (st : MachineState) (hH : H144 k c m i j r z q ra st) :
-    Eventually (step1 Host.exe) (C153 k c m i j r z q ra) st := by
+    Eventually (stepX) (C153 k c m i j r z q ra) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hR := hH.rz
   have hK := hR.kz

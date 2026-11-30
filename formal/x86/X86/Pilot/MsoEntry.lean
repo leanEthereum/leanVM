@@ -47,12 +47,12 @@ structure AtCall (m : MachineData) (d : MachineData) : Prop where
   cf : CallFrame m (F m) (ws m) d
   frame : SameOutside m.dmem d.dmem (InRange (F m) 64)
 
-variable [Host]
+variable [XHost]
 
 theorem toCall {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {R : MachineState → Prop}
     (cont : ∀ st, Stop.Ok (Env.ofMachine m [(F m, 72)] (fun _ => 0) (Host.addrOf (k + 12)).toBitVec) k st
-      (.call feL 12) → AtCall m st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+      (.call feL 12) → AtCall m st.data → Eventually (stepX) R st) :
+    Eventually (stepX) R ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFm, hFn⟩ := frameMap h
   obtain ⟨eW, eZ, eF, h1, h2, hE, hal⟩ := nums h
   let EA := Env.ofMachine m [(F m, 72)] (fun _ => 0) (Host.addrOf (k + 12)).toBitVec
@@ -83,7 +83,7 @@ theorem toCall {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {R :
     simp only [BitVec.add_zero, Nat.sub_zero] at hf
     exact hf
 
-omit [Host] in
+omit [XHost] in
 theorem wzEq {m d : MachineData} (h : Pre m) (hsp : rspOf d = F m) : WZ 32 d = WZ 96 m ∧ ZZ 32 d = ZZ 96 m := by
   obtain ⟨eW, eZ, eF, h1, h2, hE, hal⟩ := nums h
   unfold WZ ZZ
@@ -91,7 +91,7 @@ theorem wzEq {m d : MachineData} (h : Pre m) (hsp : rspOf d = F m) : WZ 32 d = W
   refine ⟨BitVec.eq_of_toNat_eq ?_, BitVec.eq_of_toNat_eq ?_⟩ <;>
     rw [toNat_below (by omega), toNat_below (by omega), eF] <;> omega
 
-omit [Host] in
+omit [XHost] in
 /-- `vec![0; n]`'s precondition at its call. -/
 theorem preFE {m d : MachineData} (h : Pre m) (ha : AtCall m d) : FromElemU64.Pre d := by
   obtain ⟨eW, eZ, eF, h1, h2, hE, hal⟩ := nums h
@@ -125,7 +125,7 @@ theorem preFE {m d : MachineData} (h : Pre m) (ha : AtCall m d) : FromElemU64.Pr
   · rw [ho, e2]; unfold Apart; omega
   · rw [ho]; unfold Apart; omega
 
-omit [Host] in
+omit [XHost] in
 /-- **Back from `vec![0; n]`**: the frame, the header, the zero block. -/
 theorem afterFE {m d d' : MachineData} (h : Pre m) (ha : AtCall m d) (hsp : rspOf d' = rspOf d + 8#64)
     (hq : FromElemU64.Post d d') :
@@ -206,7 +206,7 @@ structure AtB (k : Nat) (m : MachineData) (q : BitVec 64) (st : MachineState) : 
 
 theorem toB {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemU64.Pre FromElemU64.Post)
     {m : MachineData} (h : Pre m) :
-    Eventually (step1 Host.exe) (fun st => ∃ q, AtB k m q st) ⟨m, Host.addrOf k⟩ :=
+    Eventually (stepX) (fun st => ∃ q, AtB k m q st) ⟨m, Host.addrOf k⟩ :=
   toCall hp h fun st1 hpc ha => call_leaf hpc hfe (preFE h ha) fun st2 hpc2 hsp2 hq => .done _ <| by
     obtain ⟨hfx, h15, hz⟩ := afterFE h ha hsp2 hq
     exact ⟨_, hpc2, hfx, h15, hz⟩

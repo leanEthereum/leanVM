@@ -17,12 +17,12 @@ open X86.Code.F.Layout_boundary_blocks (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [Host] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
 
 abbrev Next (k : Nat) (m : MachineData) (j : Nat) (st' : MachineState) : Prop :=
   Ret m st' ∨ ∃ j' g', AtB k m j' g' st' ∧ 8 - j' < 8 - j
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem pull_eval (x : BitVec 64) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) (BitVec.ofNat 64 0) = !decide (x.toNat % 2 ^ 32 ≠ 0) := by
   simp only [CmpOp.apply, BinOp.apply, ext, low, BitVec.and_self, Width.bits]
@@ -41,7 +41,7 @@ theorem pull_eval (x : BitVec 64) :
     simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat] at this
     omega
 
-omit [Host] in
+omit [XHost] in
 theorem frame_nat (hw : AllocWin m 128 200) :
     (W m).toNat = (rspOf m).toNat - (stack + 328) ∧ (rspOf m - BitVec.ofNat 64 128).toNat = (rspOf m).toNat - 128 :=
   hw.nat
@@ -55,7 +55,7 @@ theorem g'_of {σ0 : List (Nat × Sym)} {A B : Cut2} {S : SState} {env : Env} {j
   rw [h]
   rfl
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- A ghost after a call that `infer` keeps. -/
 theorem gC_var [Labels] {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {A B : Cut2} {S : SState} {env : Env} {d2 : MachineData} {j : Nat} (hr : res.find? (fun q => q.2 == j) = none)
@@ -74,7 +74,7 @@ theorem frame_reg {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
     (A.regions g)[0]? = some (rspOf m - BitVec.ofNat 64 128, 136) := by
   rw [base_of h, hA.fixed.base_eq]
 
-omit [Host] in
+omit [XHost] in
 /-- A range apart from the stack is apart from the frame. -/
 theorem apart_frame (hw : AllocWin m 128 200) {x : BitVec 64} {n : Nat} (h : Apart x n (W m) (stack + 336)) :
     Apart (rspOf m - BitVec.ofNat 64 128) 136 x n := by
@@ -85,7 +85,7 @@ theorem apart_frame (hw : AllocWin m 128 200) {x : BitVec 64} {n : Nat} (h : Apa
 
 /-- **The entry**: to the merge (not pulling) or through `g_pow` (pulling). -/
 theorem cut0 (hp : Placed code k) (hpre : Pre m) (hg : Spec (Labels.label gpL) GPow.Pre GPow.Post)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k m 0 g st) : Eventually (step1 Host.exe) (Next k m 0) st := by
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k m 0 g st) : Eventually (stepX) (Next k m 0) st := by
   have hst : st.data = m := hA.p
   have hw := hpre.win
   have h4 : g 4 = reg m .rsi := hA.fixed.regs .rsi
@@ -182,7 +182,7 @@ theorem flagF_congr {g g' : Nat → BitVec 64} (h1 : g' 21 = g 21) (h2 : g' 22 =
   rw [h1, h2, h3, h4]
   exact hf
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem rdi_of_shape {A B : Cut2} {S : SState} {fsz p j n : Nat} (h : mallocShape A B S fsz p j n = true) :
     S.reg .rdi = some (.lit n) := by
   simp only [mallocShape, Bool.and_eq_true, beq_iff_eq] at h
@@ -230,7 +230,7 @@ theorem mallocLive {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   exact ⟨h0, hadd.1, fun q hq => (adds_keep hn hF hadd hq).trans (live_leaf hA hm hlim hfit q)⟩
 
 theorem cut1 (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k m 1 g st) :
-    Eventually (step1 Host.exe) (Next k m 1) st := by
+    Eventually (stepX) (Next k m 1) st := by
   obtain ⟨hlk, hpl, h20⟩ := hA.p
   refine hA.walk hp wG (by walk_ret) ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inr ⟨2, _,
     hA.next (B := node 2) (P' := fact m 2) hm hpc okG4 (fresh2_none (by decide)) (fun q hq => (by cases hq))
@@ -242,7 +242,7 @@ theorem cut1 (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState} (h
 
 theorem cut2 (hp : Placed code k) (hpre : Pre m)
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtB k m 2 g st) : Eventually (step1 Host.exe) (Next k m 2) st := by
+    (hA : AtB k m 2 g st) : Eventually (stepX) (Next k m 2) st := by
   obtain ⟨hlk, hff⟩ := hA.p
   refine hA.walk hp wC4 (by walk_ret) ⟨fun st1 ⟨hm, _, hpc⟩ => X86.Eventually.mono
     (hA.malloc (B := node 3) (P' := fact m 3) hpre.win (by decide) hm hpc hmal rfl ok4M shM.1 fun st2 hq => ?_)
@@ -264,7 +264,7 @@ theorem trapNull {c : Cut2} {r j n : Nat} (h : c.rs[r]? = some (j, n)) {g : Nat 
 
 theorem cut4 (hp : Placed code k) (hpre : Pre m)
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtB k m 4 g st) : Eventually (step1 Host.exe) (Next k m 4) st := by
+    (hA : AtB k m 4 g st) : Eventually (stepX) (Next k m 4) st := by
   obtain ⟨hlk, hff, h31, h27, h26⟩ := hA.p
   refine hA.walk hp wGA (by walk_ret) ⟨fun st' ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm, _, hpc⟩ => X86.Eventually.mono
     (hA.malloc (B := node 5) (P' := fact m 5) hpre.win (by decide) hm hpc hmal rfl okGM shM.2.1 fun st2 hq => ?_)
@@ -286,7 +286,7 @@ theorem cut4 (hp : Placed code k) (hpre : Pre m)
 
 theorem cut5 (hp : Placed code k) (hpre : Pre m)
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtB k m 5 g st) : Eventually (step1 Host.exe) (Next k m 5) st := by
+    (hA : AtB k m 5 g st) : Eventually (stepX) (Next k m 5) st := by
   obtain ⟨hlk, hff, h27, h26, h28⟩ := hA.p
   refine hA.walk hp wM2 (by walk_ret) ⟨fun st' ⟨_, hc, _⟩ => (trapNull (c := node 5) (r := 5) rfl hc.1 h28.1).elim,
     fun st1 ⟨hm, _, hpc⟩ => X86.Eventually.mono
@@ -307,7 +307,7 @@ theorem cut5 (hp : Placed code k) (hpre : Pre m)
 
 theorem cut6 (hp : Placed code k) (hpre : Pre m)
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtB k m 6 g st) : Eventually (step1 Host.exe) (Next k m 6) st := by
+    (hA : AtB k m 6 g st) : Eventually (stepX) (Next k m 6) st := by
   obtain ⟨hlk, hff, h27, h26, h28, h29⟩ := hA.p
   refine hA.walk hp wM3 (by walk_ret) ⟨fun st' ⟨_, hc, _⟩ => (trapNull (c := node 6) (r := 6) rfl hc.1 h29.1).elim,
     fun st1 ⟨hm, _, hpc⟩ => X86.Eventually.mono

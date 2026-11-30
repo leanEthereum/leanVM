@@ -96,7 +96,7 @@ theorem absorb_len {s : Sponge} (hs : s.pending.length ≤ 4) (c0 c1 t : BitVec 
     omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: no challenge held, at most four scalars pending; the transcript, the result, the proof record,
 the stream element (when in bounds) and the stack data memory, apart, not wrapping; the stack aligned and DF clear, as
@@ -175,11 +175,11 @@ theorem fr_nat {m : MachineData} (hpre : Pre m) :
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem fr32 (m : MachineData) : Fr m + BitVec.ofNat 64 32 = rspOf m := by
   unfold Fr F; rw [← add_ofNat_add]; exact BitVec.sub_add_cancel _ _
 
-omit [Host] in
+omit [XHost] in
 theorem fr40 (m : MachineData) : Fr m + BitVec.ofNat 64 40 = rspOf m + 8#64 := by
   rw [← fr32 m, BitVec.add_assoc]
   exact congrArg _ (by decide)
@@ -204,7 +204,7 @@ structure At9 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The entry**: an exhausted stream returns at once; else the machine reaches the bounds check's far side. -/
 theorem early {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ At9 k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ At9 k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFr, hF⟩ := fr_nat hpre
   have s0 := hpre.sNw
   have f0 := hpre.fNw
@@ -403,8 +403,8 @@ structure AtAbs (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   df : st.data.df = m.df
 
 theorem toAbs {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At9 k m st)
-    {R : MachineState → Prop} (cont : ∀ st1, AtAbs k m st1 → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st := by
+    {R : MachineState → Prop} (cont : ∀ st1, AtAbs k m st1 → Eventually (stepX) R st1) :
+    Eventually (stepX) R st := by
   obtain ⟨hFr, hF⟩ := fr_nat hpre
   have s0 := hpre.sNw
   have f0 := hpre.fNw
@@ -618,7 +618,7 @@ theorem atB_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 st2 : MachineStat
 
 /-- **The end**: the result written, the pushes popped. -/
 theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hB : AtB k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hB : AtB k m st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hFr, hF⟩ := fr_nat hpre
   have s0 := hpre.sNw
   have f0 := hpre.fNw
@@ -680,7 +680,7 @@ theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
 
 theorem absStep (hab : Spec (Labels.label absL) SpongeAbsorb.Pre SpongeAbsorb.Post) {k : Nat} {m : MachineData}
     (hpre : Pre m) (st1 : MachineState) (h : AtAbs k m st1) {R : MachineState → Prop}
-    (cont : ∀ st2, AtB k m st2 → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st1 :=
+    (cont : ∀ st2, AtB k m st2 → Eventually (stepX) R st2) : Eventually (stepX) R st1 :=
   call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 21) ⟨h.pc, h.ret⟩ hab (absPre hpre h)
     fun st2 hpc2 hsp2 hQ => cont st2 (atB_of hpre h hpc2 hsp2 hQ)
 

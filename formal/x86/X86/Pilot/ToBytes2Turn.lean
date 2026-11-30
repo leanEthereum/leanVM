@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.To_bytes_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A turn** of the loop at `h` (`h + 13`, `h + 18` its calls' returns, `e` its exit). -/
 theorem turn {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecExtend.Pre SpecExtend.Post)
@@ -27,7 +27,7 @@ theorem turn {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecE
     (hwE : run code jumps cuts (h + 18) SM =
       some [⟨[(eC, true)], wE47.S0, .at h⟩, ⟨[(eC, false)], wE47.S0, .at e⟩])
     (st : MachineState) (hH : Head k m pre p n h i st) :
-    Eventually (step1 Host.exe) (fun st' => Head k m pre p n h (i + 1) st' ∨
+    Eventually (stepX) (fun st' => Head k m pre p n h (i + 1) st' ∨
       (i + 1 = n ∧ AtC k m (pre ++ bytesOf m.dmem p (64 * n)) e st')) st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp

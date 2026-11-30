@@ -26,7 +26,7 @@ theorem inOuter_nz {H : List (BitVec 64 × Nat)} {a : BitVec 64} (h : InOuter H 
   exact ⟨o, List.mem_filter.mpr ⟨ho, by simpa using this⟩, hr⟩
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **To `At2`**: no element region, every region positive; the nonempty heap ranges join the outer ranges. -/

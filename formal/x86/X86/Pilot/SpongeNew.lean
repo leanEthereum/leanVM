@@ -90,7 +90,7 @@ def initW (m : MachineData) (j : Nat) : BitVec 64 :=
 def init0 (m : MachineData) : KeccakState := Vector.ofFn fun j => UInt64.ofBitVec (initW m j.val)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the output, the inputs and the stack data memory, apart, not wrapping; the stack aligned and
 DF clear, as at a call; `keccak_f`'s tables, apart from the stack. -/

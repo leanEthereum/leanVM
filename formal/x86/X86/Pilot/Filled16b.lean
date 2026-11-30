@@ -69,7 +69,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (InRange (outOf m) (16 * (eOf m - sOf m))) ∧ Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 structure WHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 9)
@@ -88,7 +88,7 @@ structure WHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop
 
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hH : WHead k m i st) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) ∨
+    Eventually (stepX) (fun st' => (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) ∨
       WHead k m (i + 1) st') st := by
   have hge := hH.ge
   have hlt := hH.lt

@@ -22,8 +22,8 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-def atL : Label := "_RNvMs6_NtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7executeNtB5_3Mem2at"
-def faultL : Label := "_RNvNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7execute5fault"
+def atL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem2at"
+def faultL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute5fault"
 
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi
 def MOf (m : MachineData) : BitVec 64 := reg m .rsi

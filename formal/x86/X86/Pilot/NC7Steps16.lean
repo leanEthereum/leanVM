@@ -20,7 +20,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The frame's words past the output's `calloc`: its length and the last round. -/
 def ws285 (m : MachineData) (g : Nat) (sP uP : BitVec 64) : List (Nat × BitVec 64) :=
@@ -43,14 +43,14 @@ structure A285 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (st 
   rbp : reg st.data .rbp = G m + BitVec.ofNat 64 21216
   st0 : Loaded m g sP 25 0 st.data.dmem
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem atOf_zero {m : MachineData} (hd : 1 ≤ depthOf m) : atOf m 0 = 0 := by
   unfold atOf
   split
   · rfl
   · rw [Nat.zero_add, Nat.div_eq_of_lt (by omega)]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem wrOf_zero {m : MachineData} (hd : 1 ≤ depthOf m) : wrOf m 0 = 0 := by
   unfold wrOf
   split
@@ -60,7 +60,7 @@ theorem wrOf_zero {m : MachineData} (hd : 1 ≤ depthOf m) : wrOf m 0 = 0 := by
 /-- **285 to the round head** (314, round 0). -/
 theorem o285 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP oP : BitVec 64}
     (st : MachineState) (hA : A285 k m g sP uP oP st) :
-    Eventually (step1 Host.exe) (H314 k m g sP uP oP 0) st := by
+    Eventually (stepX) (H314 k m g sP uP oP 0) st := by
   have hP := hpre.toPre
   have hcf := hA.tf.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept

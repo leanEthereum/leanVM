@@ -103,12 +103,12 @@ theorem mTail_writes : writesBelow mTail.S0 [(0, 32), (1, 32), (2, 40)] = true :
 theorem mTail_keeps : keeps STl mTail.S0 = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem zone_add (m : MachineData) : zone m + BitVec.ofNat 64 40 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [Host] in
+omit [XHost] in
 theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m).toNat - 40 ∧ 40 ≤ (rspOf m).toNat := by
   have hnw := hpre.zNw
   unfold NoWrap zone at hnw
@@ -121,7 +121,7 @@ theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m)
   refine ⟨?_, hsp⟩
   unfold zone; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
 
-omit [Host] in
+omit [XHost] in
 /-- The filled bytes, as `bytesOf` reads them. -/
 theorem bytesOf_fill {d : DataMem} {p : BitVec 64} {n : Nat} {b : UInt8}
     (h : ∀ t < n, d.get? (p + BitVec.ofNat 64 t) = some b) : bytesOf d p n = List.replicate n b := by
@@ -134,7 +134,7 @@ theorem bytesOf_fill {d : DataMem} {p : BitVec 64} {n : Nat} {b : UInt8}
 
 /-- **Up to 64 bytes.** -/
 theorem small_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hn : len m < 65) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) ⟨m, Host.addrOf k⟩ := by
   let RM : List (BitVec 64 × Nat) := [(dst m, len m), (zone m, 48)]
   let EM := Env.ofMachine m RM
@@ -219,7 +219,7 @@ structure AtTail (k : Nat) (m : MachineData) (c : Nat) (st : MachineState) : Pro
 /-- **The entry, 65 to 4096 bytes**: the broadcast stored in the red zone, the machine reaches the loop's head with
 no turn done. -/
 theorem entry_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m)
-    (hsmall : len m ≤ 4096) : Eventually (step1 Host.exe) (Inv k m 0) ⟨m, Host.addrOf k⟩ := by
+    (hsmall : len m ≤ 4096) : Eventually (stepX) (Inv k m 0) ⟨m, Host.addrOf k⟩ := by
   have hx : (m.regs.get64 .rdx).toNat = len m := rfl
   have z0 := hpre.zNw
   have dz := hpre.dz
@@ -308,7 +308,7 @@ theorem entry_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
 /-- **A turn**: the next 32 bytes copied from the broadcast, the machine at the head with `i + 1` done or the tail. -/
 theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hsmall : len m ≤ 4096) (i : Nat)
     (st : MachineState) (hI : Inv k m i st) :
-    Eventually (step1 Host.exe) (fun st' => Inv k m (i + 1) st' ∨ AtTail k m (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Inv k m (i + 1) st' ∨ AtTail k m (i + 1) st') st := by
   have hlt := hI.lt
   have d0 := hpre.dNw
   have z0 := hpre.zNw
@@ -393,7 +393,7 @@ theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 /-- **The tail**: the broadcast stored at the first and the last 32 bytes, the machine returns with the fill. -/
 theorem tail_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m)
     (hsmall : len m ≤ 4096) (c : Nat) (st : MachineState) (hT : AtTail k m c st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
   have hlt := hT.lt
   have hge := hT.ge
   have d0 := hpre.dNw
@@ -473,7 +473,7 @@ theorem tail_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 /-- **From 65 to 4096 bytes.** -/
 theorem mid_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m)
     (hsmall : len m ≤ 4096) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) ⟨m, Host.addrOf k⟩ := by
   refine Eventually.bind (entry_mid hp hpre h65 hsmall) fun st hI => ?_
   refine Eventually.bind (Sym.loop (Q := fun st => ∃ c, AtTail k m c st)
@@ -485,7 +485,7 @@ theorem mid_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 
 /-- **More than 4096 bytes**: `rep stosb` fills (`rep_stosb_ok`), then the return. -/
 theorem rep_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hbig : 4097 ≤ len m) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) ⟨m, Host.addrOf k⟩ := by
   have hx : (m.regs.get64 .rdx).toNat = len m := rfl
   have h65 : 65 ≤ len m := by omega

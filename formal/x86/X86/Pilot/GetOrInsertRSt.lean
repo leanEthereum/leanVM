@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Get_or_insert X86.Alloc X86.AllocModel X86.Pilot.MallocK
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The store**: from `slot`'s return (`d3`, memory as at 68 but `slot`'s return slot), `wS` to `RC (i + 1)`. -/
 theorem rStore {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Nat} {d0 d3 : MachineData}

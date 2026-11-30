@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Spec_extend_with_2 X86.Alloc X86.AllocModel X86.Pilot.Ex
 theorem ofNat_toNat' (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := BitVec.eq_of_toNat_eq (by simp)
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The geometry of turn `i`'s walk. -/
 theorem turnGeo {k : Nat} {m : MachineData} (h : Pre m) {i : Nat} {st : MachineState} (hH : LHead k m i st) :
@@ -38,7 +38,7 @@ theorem turnGeo {k : Nat} {m : MachineData} (h : Pre m) {i : Nat} {st : MachineS
   refine ⟨g.pMap.shift ho, g.pNw.shift ho (by omega), ?_, ?_⟩ <;> unfold slot <;> range_omega
 
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {i : Nat} (st : MachineState)
-    (hH : LHead k m i st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ LHead k m (i + 1) st') st := by
+    (hH : LHead k m i st) : Eventually (stepX) (fun st' => Ret m st' ∨ LHead k m (i + 1) st') st := by
   have hlt := hH.lt
   obtain ⟨hFm, hSm⟩ := fsMapped h hH.data
   obtain ⟨hFn, aFS⟩ := frame_geo h
@@ -136,7 +136,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {i : N
 
 /-- **From the loop's head** to the return. -/
 theorem fromHead {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {i : Nat} (st : MachineState)
-    (hH : LHead k m i st) : Eventually (step1 Host.exe) (Ret m) st :=
+    (hH : LHead k m i st) : Eventually (stepX) (Ret m) st :=
   Sym.loop (Q := Ret m) (fun n st => ∃ i, n = nOf m - i ∧ LHead k m i st)
     (fun _ st ⟨i, hn, hH⟩ => Eventually.mono (turn hp h st hH) fun st' h' =>
       h'.elim .inl fun hH' => .inr ⟨nOf m - (i + 1), by have := hH.lt; omega, i + 1, rfl, hH'⟩)

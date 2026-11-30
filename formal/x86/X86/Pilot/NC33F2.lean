@@ -24,7 +24,7 @@ theorem aoff_lt {e c q : Nat} (he : e < 8) (hc : c < 2) (hq : q < 2) : aoff e c 
   unfold aoff; omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `alpha F` and `beta X F`, unreduced: word `q` of coefficient `e`'s limb `c`. -/
 def accF (m : MachineData) (i e c q : Nat) : BitVec 64 :=
@@ -44,7 +44,7 @@ theorem outV_F {m : MachineData} (hs : stk m = false) (i e c : Nat) :
   rw [BitVec.xor_comm (BitVec.extractLsb' 0 64 (kar c _ _ _ _)),
     BitVec.xor_comm (BitVec.extractLsb' 64 64 (kar c _ _ _ _))]
 
-omit [Host] in
+omit [XHost] in
 /-- A frame offset added to the frame's address. -/
 theorem fbo (m : MachineData) (o x : Nat) :
     Fb m + BitVec.ofNat 64 o + BitVec.ofNat 64 x = Fb m + BitVec.ofNat 64 (o + x) := by
@@ -66,8 +66,8 @@ theorem mucall {k i0 : Nat} (hmul : Spec (Labels.label mulL) MulUnreduced.Pre Mu
         (kar c (pr m.dmem a e).1 (pr m.dmem a e).2 (word st1.data.dmem (Fb m + BitVec.ofNat 64 (r + 16 * e)))
           (word st1.data.dmem (Fb m + BitVec.ofNat 64 (r + 16 * e + 8)))).extractLsb' (64 * q) 64) →
       SameOutside st1.data.dmem st2.data.dmem (FR m o (o + 256)) → Saved st1.data st2.data →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5, g6⟩ := gp hpre
   have hk := hB.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
@@ -130,8 +130,8 @@ theorem redcall {k i0 : Nat} (hred : Spec (Labels.label redL) AccReduce.Pre AccR
         red64 (word st1.data.dmem (Fb m + BitVec.ofNat 64 (736 + aoff e c 0)))
           (word st1.data.dmem (Fb m + BitVec.ofNat 64 (736 + aoff e c 1)))) →
       SameOutside st1.data.dmem st2.data.dmem (FR m 480 608) → Saved st1.data st2.data →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5, g6⟩ := gp hpre
   have hk := hB.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk

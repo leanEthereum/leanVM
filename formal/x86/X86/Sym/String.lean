@@ -198,7 +198,7 @@ theorem get_low64 (d : MachineData) (r : Reg64) : d.regs.get (Reg.low r .W64) = 
   apply BitVec.eq_of_toNat_eq
   simp [Reg64s.get, Reg.base, Reg.offset, BitVec.drop, BitVec.take]
 
-variable [Host]
+variable [XHost]
 
 /-- **`rep movsb`**: from a state at it, the direction flag clear, the `n` bytes at RSI and at RDI mapped, apart, not
 wrapping, RCX = `n`, the machine reaches the next directive with the bytes copied (`RepOut`). -/
@@ -206,9 +206,9 @@ theorem rep_movsb_ok {k : Nat} {p : Program} (hdp : (movsbD :: p).IsInfixAt Host
     (hdf : m.df = false) {s t : BitVec 64} {n : Nat} (hs : m.regs.get64 .rsi = s) (ht : m.regs.get64 .rdi = t)
     (hn : m.regs.get64 .rcx = BitVec.ofNat 64 n) (hn64 : n < 2 ^ 64) (hsm : Mapped m.dmem s n)
     (htm : Mapped m.dmem t n) (hsw : NoWrap s n) (htw : NoWrap t n) (hap : Apart s n t n) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ RepOut m s t n st.data)
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 1) ∧ RepOut m s t n st.data)
       ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+  apply X86.eventually_of_interp hdp
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.movs true) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp
@@ -255,27 +255,27 @@ def stosbStep (d : MachineData) (next : MachineData → Effects) : Effects :=
   d.store (@MachineData.stringPtr ⟨.W64⟩ d .rdi) (d.regs.get (Reg.low .rax .W8)) (fun d =>
     next (@MachineData.stepString ⟨.W64⟩ d .rdi (Width.W8.bytes : Int)))
 
-omit [Host] in
+omit [XHost] in
 theorem byte_store : ∀ v < 256, (Int.toBytes 1 (BitVec.ofNat 8 v).toInt)[0]? = some (UInt8.ofNat v) := by
   decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem get_low8 (d : MachineData) :
     d.regs.get (Reg.low .rax .W8) = BitVec.ofNat 8 ((d.regs.get64 .rax).toNat % 256) := by
   apply BitVec.eq_of_toNat_eq
   simp [Reg64s.get, Reg.base, Reg.offset, BitVec.drop, BitVec.take]
 
-omit [Host] in
+omit [XHost] in
 theorem byte_low8 (x : BitVec 64) : UInt8.ofNat (x.toNat % 256) = byteOf x 0 := by
   apply UInt8.toNat.inj
   simp [byteOf, UInt8.toNat_ofNat']
 
-omit [Host] in
+omit [XHost] in
 theorem steps_fields1 (d : MachineData) (dm : DataMem) (r1 r2 : Reg64) (x1 x2 : Int) :
     let d' := @MachineData.stepString ⟨.W64⟩ (@MachineData.stepString ⟨.W64⟩ { d with dmem := dm } r1 x1) r2 x2
     d'.status = d.status ∧ d'.zmms = d.zmms ∧ d'.df = d.df := ⟨rfl, rfl, rfl⟩
 
-omit [Host] in
+omit [XHost] in
 /-- **The bytes of `rep stosb`, by induction on the count left.** -/
 theorem stos_loop {m : MachineData} {t : BitVec 64} {n : Nat} (htm : Mapped m.dmem t n) (htw : NoWrap t n)
     (hn64 : n < 2 ^ 64)
@@ -354,9 +354,9 @@ theorem stos_loop {m : MachineData} {t : BitVec 64} {n : Nat} (htm : Mapped m.dm
 theorem rep_stosb_ok {k : Nat} {p : Program} (hdp : (stosbD :: p).IsInfixAt Host.prog k) {m : MachineData}
     (hdf : m.df = false) {t : BitVec 64} {n : Nat} (ht : m.regs.get64 .rdi = t)
     (hn : m.regs.get64 .rcx = BitVec.ofNat 64 n) (hn64 : n < 2 ^ 64) (htm : Mapped m.dmem t n) (htw : NoWrap t n) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ StosOut m t n st.data)
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 1) ∧ StosOut m t n st.data)
       ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+  apply X86.eventually_of_interp hdp
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.stos true) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp

@@ -16,9 +16,9 @@ open X86.Sym X86.Cfg X86.Code.F.Multilinear_stack_offsets X86.Alloc X86.AllocMod
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem stepEq [Labels] {E : Env} {i n : Nat} (hcx : E.regs .rcx = BitVec.ofNat 64 (n - 1))
     (hdx : E.regs .rdx = BitVec.ofNat 64 i) {b : Bool}
     (hb : (SBool.not (SBool.cmp .eq .W64 (.reg .rcx) (.bin .add .W64 (.reg .rdx) (.lit 1)))).eval E = b)
@@ -37,7 +37,7 @@ theorem cs2 {d d' : MachineData} {S : SState} {E : Env} (hm : Match E S d')
   fun r hr => (reg_all hm hk hr).trans (hE r)
 
 theorem fromC {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {st : MachineState}
-    (hC : At14 k m q st) : Eventually (step1 Host.exe) (fun st' => IH k m q 0 0 44 st' ∨ MH k m q 0 st') st := by
+    (hC : At14 k m q st) : Eventually (stepX) (fun st' => IH k m q 0 0 44 st' ∨ MH k m q 0 st') st := by
   have hx := hC.fix
   have h0 := hC.n0
   obtain ⟨hFm, -, hSm⟩ := fixMap h hx
@@ -104,7 +104,7 @@ theorem fromC {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : 
 
 theorem mturn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {i : Nat}
     {st : MachineState} (hM : MH k m q i st) :
-    Eventually (step1 Host.exe) (fun st' => IH k m q 0 0 44 st' ∨ MH k m q (i + 1) st') st := by
+    Eventually (stepX) (fun st' => IH k m q 0 0 44 st' ∨ MH k m q (i + 1) st') st := by
   have hx := hM.fix
   have hlt := hM.lt
   have h0 : nOf m ≠ 0 := by omega
@@ -182,7 +182,7 @@ theorem mturn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : 
 /-- **To the passes' head**, level 0, index 0. -/
 theorem toHead {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemU64.Pre FromElemU64.Post)
     {m : MachineData} (h : Pre m) :
-    Eventually (step1 Host.exe) (fun st => ∃ q, IH k m q 0 0 44 st) ⟨m, Host.addrOf k⟩ :=
+    Eventually (stepX) (fun st => ∃ q, IH k m q 0 0 44 st) ⟨m, Host.addrOf k⟩ :=
   Eventually.bind (toB hp hfe h) fun _ ⟨q, hB⟩ => Eventually.bind (fromB hp h hB) fun _ h1 =>
     h1.elim (fun hI => .done _ ⟨q, hI⟩) fun hC => Eventually.bind (fromC hp h hC) fun _ h2 =>
       h2.elim (fun hI => .done _ ⟨q, hI⟩) fun hM =>

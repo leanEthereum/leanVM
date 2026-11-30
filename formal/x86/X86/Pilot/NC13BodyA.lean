@@ -93,7 +93,7 @@ theorem accH_succ (m : MachineData) (t task j i c : Nat) :
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A half group's rows lie inside the tree's rows (`pad` false, the rows a multiple of 128 values). -/
 theorem kH_bound {m : MachineData} (hpre : Pre m) {t task j i : Nat} (ht : t < 3) (hi : i < 2)
@@ -142,8 +142,8 @@ theorem add_step {k i : Nat} {env : Env} {st : MachineState} {R : MachineState �
             (fun j e h => word st.data.dmem (g + BitVec.ofNat 64 (16 * (8 * e + j) + 8 * h))) c e c' q) →
       SameOutside st.data.dmem st'.data.dmem (AddX m) → CallFrame m (SA m) (svWs m) st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hk : Kept m.dmem st.data.dmem := hcf.kept

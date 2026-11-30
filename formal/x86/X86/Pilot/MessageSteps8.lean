@@ -56,12 +56,12 @@ theorem wordN1_lt {d : DataMem} {a : BitVec 64} (hm : Mapped d a 1) : (wordN d a
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A sum's head**: `reduce` of the zero sum when it has no pairs, else the first pair's head. -/
 theorem estep {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {i t b e : Nat} (st : MachineState) (hE : E147 k m i t b e st) :
-    Eventually (step1 Host.exe) (fun st' => R349 k m i t b e st' ∨ G176 k m i t b e 0 st') st := by
+    Eventually (stepX) (fun st' => R349 k m i t b e st' ∨ G176 k m i t b e 0 st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hsb := hE.sb
   have he := hsb.e3

@@ -21,7 +21,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The frame's bytes are not in the `n ≤ 96` bytes below it. -/
 theorem below_notIn' {m : MachineData} (hpre : Pre m) {n o : Nat} (hn : n ≤ 96) (ho : o < 41720) :
@@ -67,7 +67,7 @@ theorem zone_ok {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem
     omega
   rwa [this] at hfm
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem word_zero_of {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n = List.replicate n 0)
     (hm : Mapped d a n) {o : Nat} (ho : o + 8 ≤ n) : word d (a + BitVec.ofNat 64 o) = 0 := by
   have hget : ∀ i < 8, d.get? (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) = some ((fun _ => (0 : UInt8)) i) :=
@@ -128,8 +128,8 @@ theorem mset_call {k i : Nat} {m : MachineData} (hpre : PreR m)
       Kept st.data.dmem st'.data.dmem → st'.data.df = st.data.df →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ j, j + 8 ≤ n → word st'.data.dmem (G m + BitVec.ofNat 64 (o + j)) = 0) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   have hP := hpre.toPre
   obtain ⟨e, hG, hr⟩ := nums hP
   have hal := hpre.al
@@ -196,7 +196,7 @@ theorem x314_23 {m : MachineData} (hP : Pre m) : ¬X314 m (G m + BitVec.ofNat 64
   · exact notIn_fr2 hP (by decide) (by decide) (by decide) h
   · exact below_notIn' hP (by decide) (by decide) h
 
-omit [Host] in
+omit [XHost] in
 theorem RB.next {m : MachineData} {g : Nat} {sP uP oP : BitVec 64} {r : Nat} {d d' : MachineData}
     (h : RB m g sP uP oP r d) (hrf : RF m g sP uP oP d')
     (h80 : word d'.dmem (G m + BitVec.ofNat 64 80) = word d.dmem (G m + BitVec.ofNat 64 80))
@@ -204,23 +204,23 @@ theorem RB.next {m : MachineData} {g : Nat} {sP uP oP : BitVec 64} {r : Nat} {d 
     (h14 : reg d' .r14 = reg d .r14) (hout : OutAt m g oP (wrOf m r) d'.dmem) : RB m g sP uP oP r d' :=
   ⟨hrf, h.r1, h.rl, h80.trans h.w80, h96.trans h.w96, h14.trans h.r14, hout⟩
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem TK.next {m : MachineData} {sP : BitVec 64} {d d' : MachineData} (h : TK m sP d)
     (hr : ∀ q, calleeSaved q = true → d'.regs.get64 q = d.regs.get64 q) : TK m sP d' :=
   ⟨(hr .r12 rfl).trans h.r12, (hr .rbx rfl).trans h.rbx, (hr .r15 rfl).trans h.r15, (hr .rbp rfl).trans h.rbp⟩
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem wsR_off (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) : wsOff (wsR m g sP uP oP) 704 41664 = true := by
   simp [wsOff, wsR, wsB, wsG, wsE, wsX]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem val_ne [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 x (.lit c))).eval E = true) (hx : x.eval E = BitVec.ofNat 64 a) : a ≠ c := by
   have h1 := NC7Conds.toNat_ne (NC7Conds.neq_t h)
   simp only [Sym.eval, hx, BitVec.toNat_ofNat] at h1
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem val_eq [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 x (.lit c))).eval E = false) (hx : x.eval E = BitVec.ofNat 64 a)
     (ha : a < 2 ^ 64) (hc : c < 2 ^ 64) : a = c := by
@@ -228,14 +228,14 @@ theorem val_eq [Labels] {E : Env} {x : Sym} {a c : Nat}
   simp only [Sym.eval, hx, BitVec.toNat_ofNat] at h1
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem add1_val [Labels] {E : Env} {x : Sym} {a : Nat} (hx : x.eval E = BitVec.ofNat 64 a) :
     (Sym.bin .add .W64 x (.lit 1)).eval E = BitVec.ofNat 64 (a + 1) := by
   apply BitVec.eq_of_toNat_eq
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx, BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem ptr_eval' [Labels] {E : Env} {r : Nat} {b : BitVec 64} {sz : Nat} (h : E.regions[r]? = some (b, sz)) {i : Int}
     {n : Nat} (hn : i = n) : (Sym.ptr r i).eval E = b + BitVec.ofNat 64 n := by
   subst hn
@@ -245,24 +245,24 @@ theorem ptr_eval' [Labels] {E : Env} {r : Nat} {b : BitVec 64} {sz : Nat} (h : E
 def fz (v : BitVec 64) : BitVec 64 :=
   BinOp.apply .shl .W32 (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 v) (BitVec.ofNat 64 63)) (BitVec.ofNat 64 6)
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem fz_ok : ∀ a < 128, fz (BitVec.ofNat 64 a) = BitVec.ofNat 64 (64 * (a % 64)) := by decide +kernel
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem zmS_eval [Labels] {E : Env} {a : Nat} (h : E.regs .r9 = BitVec.ofNat 64 a) (ha : a < 128) :
     NC7Turns.zmS.eval E = BitVec.ofNat 64 (64 * (a % 64)) := by
   show fz (E.regs .r9) = _
   rw [h]
   exact fz_ok a ha
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem zS_eval [Labels] {E : Env} {a : Nat} (h : E.regs .r8 = BitVec.ofNat 64 a) (ha : a < 128) :
     NC7Turns.zS.eval E = BitVec.ofNat 64 (64 * (a % 64)) := by
   show fz (E.regs .r8) = _
   rw [h]
   exact fz_ok a ha
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem r8S_eval [Labels] {E : Env} {z x : Nat} (hdi : E.regs .rdi = BitVec.ofNat 64 z)
     (hdx : E.regs .rdx = BitVec.ofNat 64 (64 * x)) (hz : z < 64) (hx : x < 5) :
     NC7Turns.r8S.eval E = BitVec.ofNat 64 (64 * z + 4096 * x) := by
@@ -272,24 +272,24 @@ theorem r8S_eval [Labels] {E : Env} {z x : Nat} (hdi : E.regs .rdi = BitVec.ofNa
   congr 1
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem neg696 (b : BitVec 64) (t : Nat) :
     b + BitVec.ofNat 64 8 + BitVec.ofNat 64 t = b + BitVec.ofNat 64 (704 + t) + BitVec.ofInt 64 (-696) := by
   have h : BitVec.ofInt 64 (-696) = -BitVec.ofNat 64 696 := by decide
   rw [h, ← BitVec.sub_eq_add_neg, show 704 + t = 8 + t + 696 by omega, BitVec.ofNat_add, ← BitVec.add_assoc,
     BitVec.add_sub_cancel, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem add_off2 (b : BitVec 64) {a d e : Nat} (h : a = d + e) :
     b + BitVec.ofNat 64 a = b + BitVec.ofNat 64 d + BitVec.ofNat 64 e := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, h]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem add_off3 (b : BitVec 64) {a c d e : Nat} (h : a + c = d + e) :
     b + BitVec.ofNat 64 a + BitVec.ofNat 64 c = b + BitVec.ofNat 64 d + BitVec.ofNat 64 e := by
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, h]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem xor_congr {a b c d : BitVec 64} (h1 : a = c) (h2 : b = d) : a ^^^ b = c ^^^ d := by
   rw [h1, h2]
 

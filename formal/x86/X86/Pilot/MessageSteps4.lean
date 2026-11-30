@@ -78,7 +78,7 @@ theorem sum_word [Labels] (E : Env) {e c : Nat} {f : Nat → Nat → BitVec 64}
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The sums' new words over the frame's environment. -/
 theorem sums_next {k : Nat} {m : MachineData} {i t : Nat} {st : MachineState} (hS : S402 k m i t st)
@@ -100,7 +100,7 @@ theorem sums_next {k : Nat} {m : MachineData} {i t : Nat} {st : MachineState} (h
 /-- **Past a task's vectors**: its accumulators' sums into the item's; the next task, or past the item. -/
 theorem sstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t : Nat} (st : MachineState)
     (hS : S402 k m i t st) :
-    Eventually (step1 Host.exe) (fun st' => T52 k m i (t + 1) st' ∨ O467 k m i st') st := by
+    Eventually (stepX) (fun st' => T52 k m i (t + 1) st' ∨ O467 k m i st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hK := hS.tk
   obtain ⟨hmG, hnG⟩ := mapG hpre hK.bs.cf.kept

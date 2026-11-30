@@ -16,11 +16,11 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map X86.Pilot.T
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The entry**: turn 0's head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (H k m 0) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (H k m 0) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hB, hW, h0, -, -, -, -, -, -, -, -, -⟩ := geo hpre
   obtain ⟨hBm, hBn⟩ := frame_ok hpre (Kept.refl _)
   have hrsp : rspOf m = B m + BitVec.ofNat 64 208 := (below_add _ _).symm

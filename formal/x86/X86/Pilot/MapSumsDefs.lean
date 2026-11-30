@@ -46,7 +46,7 @@ def sumByte (m : MachineData) (c r b : Nat) : BitVec 8 := BitVec.ofLanes 8 1 fun
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the frame (with `memset`'s and `transpose_bytes`' stack), the maps, the words and the output
 data memory, not wrapping, apart (the maps and the words may not overlap the output or each other); a nonzero stride

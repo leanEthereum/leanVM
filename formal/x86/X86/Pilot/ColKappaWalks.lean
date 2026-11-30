@@ -56,10 +56,10 @@ def colKappaSources : List (Option (Nat × Adj)) :=
     (fun k j => k.set (globalColumnBases.getD t 0 + j) (some (2 + t, .k 0))) k) k1
   k2.zipIdx.map fun (e, c) => if keccakVirtual c then none else e
 
-def t8L : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.8"
+def t8L : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.8"
 def t9L : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.9"
-def c2L : Label := ".LCPI192_2"
-def c3L : Label := ".LCPI192_3"
+def c2L : Label := ".LCPI186_2"
+def c3L : Label := ".LCPI186_3"
 
 /-- Words below 256 as little-endian bytes. -/
 def wordBytes (l : List Nat) : List UInt8 := (l.map fun w => [UInt8.ofNat w, 0, 0, 0, 0, 0, 0, 0]).flatten

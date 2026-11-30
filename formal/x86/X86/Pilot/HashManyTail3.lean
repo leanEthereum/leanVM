@@ -21,11 +21,11 @@ theorem pw0 {m : MachineData} (h : ptOf m = 0) (i : Nat) : pw m i = 0 := by
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Past the tail's whole words**: lane `w` saved; to the first partial word, or to the padding. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
-    (hB : B147 k m g st) : Eventually (step1 Host.exe) (fun st' => T160 k m g 0 st' ∨ V251 k m g st') st := by
+    (hB : B147 k m g st) : Eventually (stepX) (fun st' => T160 k m g 0 st' ∨ V251 k m g st') st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hB.gc

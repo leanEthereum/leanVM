@@ -124,7 +124,7 @@ theorem bytesOf_getD {d : DataMem} {a : BitVec 64} {n i : Nat} (hi : i < n) :
 def dataB (m : MachineData) : List UInt8 := bytesOf m.dmem (HasherUpdate.dataOf m) (HasherUpdate.lenOf m)
 
 /-- **`Hasher::update`** on a hasher value. -/
-theorem update_val [Host] {m m' : MachineData} {S : KeccakState} {bs : List UInt8}
+theorem update_val [XHost] {m m' : MachineData} {S : KeccakState} {bs : List UInt8}
     (hv : HasherVal m.dmem (HasherUpdate.selfOf m) S bs) (hpost : HasherUpdate.Post m m') :
     HasherVal m'.dmem (HasherUpdate.selfOf m) (updM S bs (dataB m)).1 (updM S bs (dataB m)).2 := by
   obtain ⟨hl, hb, hbuf, _, _, _⟩ := hpost

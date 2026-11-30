@@ -24,12 +24,12 @@ variable [AllocModel]
 def PostNN (m m' : MachineData) : Prop := Post m m' ∧ (fits m → word m'.dmem (outOf m) = 0)
 
 /-- **From a callee's return to the exit**, the callee's result nonnull. -/
-theorem finishNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k)
+theorem finishNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k)
     (hB : run c jt [] i SB = run rc rj [] 38 SB) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre m)
     (hfit : fits m) (hA : AtCall m d1) (ho : Outcome m d1 st2.data)
     (hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg d1 r) (hdf : st2.data.df = d1.df)
     (hsp : rspOf st2.data = rspOf d1 + 8#64) (hpc : st2.pc = Host.addrOf (k + i)) (hnz : reg st2.data .rax ≠ 0) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostNN m st.data) st2 := by
   have hB2 := atB_of hpre hA ho hcs hsp
   refine Eventually.mono (fromB hp hB hB2 hpc) fun st3 ⟨hpc3, hsp3, hcs3, hdf3, hfr3, hk3, h16, hok, hnull⟩ =>
@@ -85,13 +85,13 @@ theorem finishNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat
 /-! ## The walks to the calls -/
 
 /-- **The `__rust_alloc` path**, nonnull. -/
-theorem allocPathNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem allocPathNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hD : run c jt [] 37 SC = run rc rj [] 37 SC) (hB : run c jt [] 38 SB = run rc rj [] 38 SB)
     (hal : Spec (Labels.label "_RNvCseLJZi906U4A_7___rustc12___rust_alloc") RustAlloc.Pre
       (MallocKit.NonNull RustAlloc.Post))
     {m : MachineData} (hpre : Pre m) (hfit : fits m) (hc0 : capOf m = 0) {st : MachineState}
     (hm : Match (EA m) wA.S1 st.data) (hpc : st.pc = Host.addrOf (k + 37)) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostNN m st.data) st := by
   ok_split wA_ok with hcut1 hdi1 hsi1 hcut2 hdi2 hsi2 hdx2 hcx2 hsp3 hcs3 hl30 hl38 hww3 hr3
   refine toCall hp hpre hcut1 hm hpc (hD.trans wD) wD_ok fun st1 hpc1 hA hr => ?_
@@ -130,13 +130,13 @@ theorem allocPathNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Na
   exact finishNN (i := 38) hp hB hpre hfit hA ho hsv.1 hsv.2.2 hsp2 hpc2 hnz
 
 /-- **The `__rust_realloc` path**, nonnull. -/
-theorem reallocPathNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem reallocPathNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hC : run c jt [] 30 SC = run rc rj [] 30 SC) (hB : run c jt [] 31 SB = run rc rj [] 38 SB)
     (hrl : Spec (Labels.label "_RNvCseLJZi906U4A_7___rustc14___rust_realloc") Realloc.Pre
       (MallocKit.NonNull Realloc.Post))
     {m : MachineData} (hpre : Pre m) (hfit : fits m) (hc0 : capOf m ≠ 0) {st : MachineState}
     (hm : Match (EA m) wA.S2 st.data) (hpc : st.pc = Host.addrOf (k + 30)) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostNN m st.data) st := by
   ok_split wA_ok with hcut1 hdi1 hsi1 hcut2 hdi2 hsi2 hdx2 hcx2 hsp3 hcs3 hl30 hl38 hww3 hr3
   refine toCall hp hpre hcut2 hm hpc (hC.trans wC) wC_ok fun st1 hpc1 hA hr => ?_
@@ -230,7 +230,7 @@ theorem reallocPathNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : 
 
 /-- **The contract from allocators that succeed**: placed anywhere, a code whose walks are the reference copy's writes
 `finish_grow`'s result, `Ok` for a valid layout. -/
-theorem specNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem specNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hA : run c jt [30, 37] 0 SA = run rc rj [30, 37] 0 SA) (hC : run c jt [] 30 SC = run rc rj [] 30 SC)
     (hD : run c jt [] 37 SC = run rc rj [] 37 SC) (hB : run c jt [] 38 SB = run rc rj [] 38 SB)
     (hB' : run c jt [] 31 SB = run rc rj [] 38 SB)

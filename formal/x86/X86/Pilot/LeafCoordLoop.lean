@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt X86
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 theorem envR {m : MachineData} (hpre : Pre m) {d : MachineData} (hcf : CallFrame m (B m) (ws m) d) (ret : BitVec 64) :
     (Env.ofMachine d [(B m, 72)] (fun _ => 0) ret).WF := by
@@ -27,14 +27,14 @@ theorem envR {m : MachineData} (hpre : Pre m) {d : MachineData} (hcf : CallFrame
   clear g1 g2 hpre_kNw
   env_auto
 
-omit [Host] in
+omit [XHost] in
 theorem sub1 {n : Nat} (h : n < 2 ^ 64) (h1 : 1 ≤ n) :
     BitVec.ofNat 64 n - BitVec.ofNat 64 1 = BitVec.ofNat 64 (n - 1) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem add32 (q : BitVec 64) (j : Nat) :
     BitVec.ofNat 64 32 + (q + BitVec.ofNat 64 (32 * j)) = q + BitVec.ofNat 64 (32 * (j + 1)) := by
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -44,7 +44,7 @@ theorem add32 (q : BitVec 64) (j : Nat) :
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     (hself : Spec (Labels.label selfL) (fun m' => Pre m' ∧ dOf m' < dOf m) Post) {q : BitVec 64} {cs : List Coord}
     (hs : SumOk m q cs) {j : Nat} {st : MachineState} (hH : Head k m q cs j st) :
-    Eventually (step1 Host.exe) (fun st' => Head k m q cs (j + 1) st' ∨ RetV m (val m) st') st := by
+    Eventually (stepX) (fun st' => Head k m q cs (j + 1) st' ∨ RetV m (val m) st') st := by
   have hwf := envR hpre hH.cf (Host.addrOf (k + 28)).toBitVec
   have hm : Match (Env.ofMachine st.data [(B m, 72)] (fun _ => 0) (Host.addrOf (k + 28)).toBitVec) SL st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hH.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial

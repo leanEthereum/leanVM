@@ -165,7 +165,7 @@ structure Stg (m : MachineData) (d : DataMem) (c p : BitVec 64) : Prop where
 /-! ## The cuts -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The task head** (directive 39) of task `t`: R12 `t`, R13 `&width`, RSP `G + 8`; the frame's words; the bytes
 written (`XT` at `t`); the tasks before `t` done. -/
@@ -221,12 +221,12 @@ def AtRet (cv : Cv) (m : MachineData) (st : MachineState) : Prop :=
 and copied to the columns, to the next stage's head or, after the last, the task's tail. -/
 def StageOk (k : Nat) (cv : Cv) (BP : MachineData → Prop) : Prop :=
   ∀ m, Pre m → BP m → ∀ t j c p st, At86 k cv m t j c p st →
-    Eventually (step1 Host.exe) (fun st' => At86 k cv m t (j + 1) c p st' ∨ At464 k cv m t c p st') st
+    Eventually (stepX) (fun st' => At86 k cv m t (j + 1) c p st' ∨ At464 k cv m t c p st') st
 
 /-- **One task**: from its head, its rows written, to the next task's head or the return. -/
 def TaskOk (k : Nat) (cv : Cv) (BP : MachineData → Prop) : Prop :=
   ∀ m, Pre m → BP m → ∀ t st, At39 k cv m t st →
-    Eventually (step1 Host.exe) (fun st' => At39 k cv m (t + 1) st' ∨ AtRet cv m st') st
+    Eventually (stepX) (fun st' => At39 k cv m (t + 1) st' ∨ AtRet cv m st') st
 
 end
 

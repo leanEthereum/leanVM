@@ -24,7 +24,7 @@ open Sym
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- **A directive is at most one step**: its goal at once, or after Kraken's step. -/
 theorem interp_one {k : Nat} {d : Directive} {p : Program} (hdp : (d :: p).IsInfixAt Host.prog k)
@@ -109,7 +109,7 @@ theorem stepD_okW {W : BitVec 64 → Prop} {d : Directive} {p : Program} {k : Na
   · exact .step _ _ (Conc.step1_imp hs fun st hq => ⟨match_sameOutside hwf hm hq.1 hS hS', hq⟩)
       fun _ hq => .done _ hq
 
-omit [Host] in
+omit [XHost] in
 /-- A write a state covers, a later one covers. -/
 theorem Written.of_le {S S' : SState} {a : BitVec 64} (h : Written env S a) (hle : MemLe S.mem S'.mem) :
     Written env S' a := by
@@ -120,20 +120,20 @@ theorem Written.of_le {S S' : SState} {a : BitVec 64} (h : Written env S a) (hle
 /-- Leaves whose writes lie in `W`. -/
 abbrev CovL (env : Env) (W : BitVec 64 → Prop) (lv : List Leaf) : Prop := ∀ lf ∈ lv, ∀ a, Written env lf.S a → W a
 
-omit [Host] in
+omit [XHost] in
 theorem cov_of_le {W : BitVec 64 → Prop} {S : SState} {lv : List Leaf}
     (hl : lv ≠ [] ∧ ∀ lf ∈ lv, MemLe S.mem lf.S.mem) (hcov : CovL env W lv) : ∀ a, Written env S a → W a := by
   cases lv with
   | nil => exact absurd rfl hl.1
   | cons lf _ => exact fun a ha => hcov lf List.mem_cons_self a (ha.of_le (hl.2 lf List.mem_cons_self))
 
-omit [Host] in
+omit [XHost] in
 /-- A state without writes covers nothing. -/
 theorem written_nil {S : SState} {a : BitVec 64} (h : S.mem = []) : ¬Written env S a := fun ⟨w, hw, _⟩ => by
   rw [h] at hw
   cases hw
 
-omit [Host] in
+omit [XHost] in
 /-- **A leaf's writes by ranges** (`writesWithin`). -/
 theorem written_within {S : SState} {lim : List (Nat × Nat × Nat)} (h : writesWithin S lim = true) {a : BitVec 64}
     (hw : Written env S a) : ∃ p ∈ lim, ∃ b sz, env.regions[p.1]? = some (b, sz) ∧
@@ -144,7 +144,7 @@ theorem written_within {S : SState} {lim : List (Nat × Nat × Nat)} (h : writes
   obtain ⟨⟨hr, hlo⟩, hle⟩ := hpw
   exact ⟨p, hp, b, sz, hr ▸ hb, by omega, by omega⟩
 
-omit [Host] in
+omit [XHost] in
 /-- **A leaf's writes in one region**: where every range of `lim` lies in bytes `[lo, hi)` of region `r`. -/
 theorem written_range {S : SState} {lim : List (Nat × Nat × Nat)} (h : writesWithin S lim = true) {r : Nat}
     {b : BitVec 64} {sz lo hi : Nat} (hb : env.regions[r]? = some (b, sz)) (hnw : NoWrap b hi)
@@ -203,11 +203,11 @@ theorem goTo_okW (hp : Placed code k) {rec} (hrec : RecOkW env code k W rec) {cs
       · cases h
     · cases h
 
-omit [Host] in
+omit [XHost] in
 theorem covL_left {a b : List Leaf} (h : CovL env W (a ++ b)) : CovL env W a :=
   fun lf hl => h lf (List.mem_append_left _ hl)
 
-omit [Host] in
+omit [XHost] in
 theorem covL_right {a b : List Leaf} (h : CovL env W (a ++ b)) : CovL env W b :=
   fun lf hl => h lf (List.mem_append_right _ hl)
 

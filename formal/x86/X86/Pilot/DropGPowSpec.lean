@@ -12,7 +12,7 @@ jump (`w25`). `spec`: the walks in sequence.
 
 namespace X86.Pilot.DropGPow
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Code.F.Ptr_drop_glue_16
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Code.F.Ptr_drop_glue_15
 open X86.Pilot.DropCoord (SameB same_off)
 
 @[expose] public section
@@ -112,14 +112,14 @@ theorem nil_ww {S : SState} (h : S.mem = []) : writesWithin S [(1, 0, 8)] = true
   simp [writesWithin, h]
 
 /-- The point at directive `j`: RBX `v`, the blocks `L` freed. -/
-def Pt [Host] (k j : Nat) (m : MachineData) (v : BitVec 64) (L : List (BitVec 64 × Nat)) (st : MachineState) :
+def Pt [XHost] (k j : Nat) (m : MachineData) (v : BitVec 64) (L : List (BitVec 64 × Nat)) (st : MachineState) :
     Prop :=
   st.pc = Host.addrOf (k + j) ∧ Fx m 8 v L st.data
 
 /-- **The entry**: the push, then the first vector. -/
-theorem entry [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem entry [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) :
-    Eventually (step1 Host.exe) (Pt k 7 m (selfOf m) (vb m (wOf m 0) (wOf m 8))) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (Pt k 7 m (selfOf m) (vb m (wOf m 0) (wOf m 8))) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have hF : Mapped m.dmem (F m) 24 := by rw [F_eq hpre]; exact hpre.wMap.shift (by unfold K; omega)
   have hwf := wf1 (vars := fun _ => 0) (ret := (Host.addrOf (k + 7)).toBitVec) hpre hpre.sMap hF
@@ -153,13 +153,13 @@ theorem entry [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label 
     rw [hv]; exact h2
 
 /-- **A vector of `self`** (capacity at `c`, pointer at `p`) from a point at `j`, to the point at `j'`. -/
-theorem vec_step [Host] {k j j' c p : Nat} {S0 S1 : SState} (hp : Placed code k)
+theorem vec_step [XHost] {k j j' c p : Nat} {S0 S1 : SState} (hp : Placed code k)
     (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Pre m)
     (hw : run code jumps cuts j bS = some [⟨[(zc 0 c, true)], S0, .at j'⟩, ⟨[(zc 0 c, false)], S1, .call "free" j'⟩])
     (hok : vecOk S0 S1 p = true) (hc : c + 8 ≤ 96) (hpo : p + 8 ≤ 96) {L r : List (BitVec 64 × Nat)}
     (hbl : blocks m = L ++ vb m (wOf m c) (wOf m p) ++ r) (hbr : boxOf m ≠ 0 → (boxOf m, sz m (boxOf m)) ∈ r)
     {st : MachineState} (h : Pt k j m (selfOf m) L st) :
-    Eventually (step1 Host.exe) (Pt k j' m (selfOf m) (L ++ vb m (wOf m c) (wOf m p))) st := by
+    Eventually (stepX) (Pt k j' m (selfOf m) (L ++ vb m (wOf m c) (wOf m p))) st := by
   obtain ⟨hpc, hfx⟩ := h
   have hs := self_at hpre hfx
   have hF := fx_F hpre hfx
@@ -197,9 +197,9 @@ theorem boxB_ne (hb : boxOf m ≠ 0) : boxB m = vb m (bw m 0) (bw m 8) ++ [(boxO
   unfold boxB; simp only [hb, ↓reduceIte]
 
 /-- **The box's test**: null, the return; else the box's point. -/
-theorem step17 [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState}
+theorem step17 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState}
     (h : Pt k 17 m (selfOf m) (v3 m) st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ (boxOf m ≠ 0 ∧ Pt k 21 m (boxOf m) (v3 m) st')) st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ (boxOf m ≠ 0 ∧ Pt k 21 m (boxOf m) (v3 m) st')) st := by
   obtain ⟨hpc, hfx⟩ := h
   have hs := self_at hpre hfx
   have hF := fx_F hpre hfx
@@ -222,9 +222,9 @@ theorem step17 [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : Machin
       (word_eval (r := 0) rfl hs hfx.self (by decide)))⟩
 
 /-- **The box's vector**, then the point before the box is freed. -/
-theorem inner [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem inner [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (hb : boxOf m ≠ 0) {st : MachineState} (h : Pt k 21 m (boxOf m) (v3 m) st) :
-    Eventually (step1 Host.exe) (Pt k 25 m (boxOf m) (v3 m ++ vb m (bw m 0) (bw m 8))) st := by
+    Eventually (stepX) (Pt k 25 m (boxOf m) (v3 m ++ vb m (bw m 0) (bw m 8))) st := by
   obtain ⟨hpc, hfx⟩ := h
   have hs := self_at hpre hfx
   have hF := fx_F hpre hfx
@@ -262,9 +262,9 @@ theorem inner [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label 
     exact fx_free hfree hpre hfx' hbl hpc' hrdi (apart_box hpre hbl fun _ => List.mem_singleton_self _)
 
 /-- **The box freed** by the tail jump to `free`. -/
-theorem step25 [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem step25 [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) (hb : boxOf m ≠ 0) {st : MachineState}
-    (h : Pt k 25 m (boxOf m) (v3 m ++ vb m (bw m 0) (bw m 8)) st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (h : Pt k 25 m (boxOf m) (v3 m ++ vb m (bw m 0) (bw m 8)) st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hpc, hfx⟩ := h
   have hs := self_at hpre hfx
   have hF := fx_F hpre hfx
@@ -282,7 +282,7 @@ theorem step25 [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
 
 /-- **The contract of the drop glue of `GPow`**: placed anywhere, given `free`'s contract, it frees the three
 vectors' buffers, then, the box nonnull, its vector's buffer and the box. -/
-theorem spec [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
+theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hfree hpre) fun s1 h1 => ?_

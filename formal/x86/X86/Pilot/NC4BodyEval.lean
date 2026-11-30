@@ -172,7 +172,7 @@ end
 theorem xs5 (f : Nat → BitVec 64) : xs 5 f = (((((0 : BitVec 64) ^^^ f 0) ^^^ f 1) ^^^ f 2) ^^^ f 3) ^^^ f 4 := rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A turn's row**, over the loads it reads. -/
 theorem rowEval : RowEval := by

@@ -121,7 +121,7 @@ theorem Mid.walk [Labels] {m d : MachineData} {bs : List UInt8} (h : Pre m) (hM 
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At the cut `e`: RSP at the frame's base, the vector holding `bs`. -/
 structure AtC (k : Nat) (m : MachineData) (bs : List UInt8) (e : Nat) (st : MachineState) : Prop where

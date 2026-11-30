@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 /-- `Mem::grow`. -/
-def growL : Label := "_RNvMs6_NtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7executeNtB5_3Mem4grow"
+def growL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem4grow"
 
 variable [AllocModel]
 
@@ -228,7 +228,7 @@ theorem afterGrowAt {m d d2 : MachineData} (hpre : Pre m) (hA : AtG m d) (hsp2 :
       · exact .inr (.inr (.inr (.inl hx)))
       · exact .inr (.inr (.inr (.inr (hx.mono (by omega)))))
 
-variable [Host]
+variable [XHost]
 
 /-- **The contract**: placed anywhere, `at` covers cell `c` (through `grow` when `c ≥ used`) and returns its
 address. -/

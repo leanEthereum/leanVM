@@ -19,13 +19,13 @@ open X86.Pilot.MulUnreduced (kar)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 theorem call3_of {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {t k : Nat} (st : MachineState) (hN : AN kk m t k st) {S : SState}
     (hw : run code jumps [] 174 (SN k) = some [⟨[], S, .call mulL 191⟩]) (hok : nOk S k = true)
     (hm : Match (Env.ofMachine st.data [(G m, 2304)] (fun _ => 0) (Host.addrOf (kk + 191)).toBitVec) (SN k) st.data) :
-    Eventually (step1 Host.exe) (ATb kk m t k) st := by
+    Eventually (stepX) (ATb kk m t k) st := by
   have hM := hN.mid
   have hk2 := hM.k2
   obtain ⟨hwf, hld⟩ := envO hpre hM.fix.kept (Host.addrOf (kk + 191)).toBitVec
@@ -87,7 +87,7 @@ theorem call3_of {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mul
 /-- **The second product**: `B` by `y[k]`, turn `t`'s contribution to accumulator `k` at 1760. -/
 theorem call3 {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {t k : Nat} (st : MachineState) (hN : AN kk m t k st) :
-    Eventually (step1 Host.exe) (ATb kk m t k) st := by
+    Eventually (stepX) (ATb kk m t k) st := by
   have hM := hN.mid
   obtain ⟨hga, -, -, -, -⟩ := gp hpre
   have hk2 := hM.k2

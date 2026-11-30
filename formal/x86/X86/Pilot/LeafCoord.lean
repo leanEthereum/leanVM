@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 theorem ret_of {m : MachineData} {v : BitVec 64} (hv : val m = v) {st : MachineState} (h : RetV m v st) : Ret m st :=
   Ret.of (hv ▸ h)
@@ -29,7 +29,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GPow
     Spec (Host.addrOf k) Pre Post := by
   refine Spec.rec_placed hp entry_at dOf fun n hself m ⟨hpre, hn⟩ => ?_
   subst hn
-  show Eventually (step1 Host.exe) (Ret m) ⟨m, Host.addrOf k⟩
+  show Eventually (stepX) (Ret m) ⟨m, Host.addrOf k⟩
   have hd := hpre.dec
   have hok := hpre.ok
   generalize hc : cOf m = c at hd hok

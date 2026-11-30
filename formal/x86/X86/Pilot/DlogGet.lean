@@ -17,12 +17,12 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **`get(y)`**: from the head at step `a` to `At60`. -/
 theorem getStep {k : Nat} (hp : Placed code k) (hget : Spec (Labels.label getL) WordMapGet.Pre WordMapGet.Post)
     {m : MachineData} (hpre : Pre m) {B : BitVec 64} {a : Nat} {y : BitVec 64} {st : MachineState}
-    (hH : At54 k m B a y st) : Eventually (step1 Host.exe) (At60 k m B a y) st := by
+    (hH : At54 k m B a y st) : Eventually (stepX) (At60 k m B a y) st := by
   have g := hpre.geo
   have gf := g.f
   have gw := g.w

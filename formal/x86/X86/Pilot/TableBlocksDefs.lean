@@ -75,7 +75,7 @@ def baseOf (m : MachineData) : BitVec 64 := word m.dmem (anonT + BitVec.ofNat 64
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `coord_at` of coordinate `j` of flush `i`: `g_pow`'s tables and the padding row read at the entry. -/
 noncomputable def val (m : MachineData) (i j : Nat) : BitVec 64 :=
@@ -84,7 +84,7 @@ noncomputable def val (m : MachineData) (i j : Nat) : BitVec 64 :=
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Where a tree's bytes lie: off the window, the row, `coord_at`'s jump table, `out`'s header and block, the registry.
 -/

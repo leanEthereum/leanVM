@@ -30,7 +30,7 @@ theorem shl7 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 7) = Bit
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mul_comm]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Item `v`'s slot: part of the range's, 32-byte aligned, apart from the frame. -/
 theorem slot_ok {m : MachineData} (hpre : Pre m) {v : Nat} (hge : sOf m ≤ v) (hlt : v < eOf m) {d : DataMem}
@@ -70,7 +70,7 @@ theorem matchSlot {m : MachineData} (hpre : Pre m) {v : Nat} (hge : sOf m ≤ v)
     exact (BitVec.add_zero _).symm
   · rw [Env.base_eq (b := outV m v) (n := 128) rfl]; exact hal
 
-omit [Host] in
+omit [XHost] in
 /-- The item counter's test: `v + 1` against the range's end. -/
 theorem nextCond [Labels] {E : Env} {m : MachineData} {v : Nat} (hlt : v < eOf m) {x y : Sym}
     (hx : x.eval E = BitVec.ofNat 64 v) (hy : y.eval E = m.regs.get64 .rdx) {b : Bool}
@@ -85,7 +85,7 @@ theorem nextCond [Labels] {E : Env} {m : MachineData} {v : Nat} (hlt : v < eOf m
 
 /-- **Back from `reduce`**: item `v`'s words to its slot; the next item's head or the exit. -/
 theorem rStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState)
-    (hR : AtR k m v st) : Eventually (step1 Host.exe) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
+    (hR : AtR k m v st) : Eventually (stepX) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hR.base
   have hk := hB.fix.kept

@@ -32,7 +32,7 @@ def entryG [Labels] (m0 : MachineData) (fsz : Nat) (labs : List (Label × Nat)) 
   if h : 18 ≤ j ∧ j - 18 < labs.length then (Labels.label labs[j - 18].1).toBitVec else fixedG m0 fsz j
 
 section
-variable [Host]
+variable [XHost]
 
 theorem entryG_low {m0 : MachineData} {fsz : Nat} {labs : List (Label × Nat)} {j : Nat} (hj : j < 18) :
     entryG m0 fsz labs j = fixedG m0 fsz j := by
@@ -274,7 +274,7 @@ theorem At2.argsApart (hA : At2 k m0 fsz O A P g st) {d1 : MachineData} (hm : Ma
   · have := hA.wf.disjoint j1 j2 b1 b2 m1 m2 hj hb1 hb2
     omega
 
-omit [Host] in
+omit [XHost] in
 /-- A range apart from another is apart from a range inside it. -/
 theorem apart_sub {a b x : BitVec 64} {n m kk : Nat} (h : Apart a n b m) (h1 : b.toNat ≤ x.toNat)
     (h2 : x.toNat + kk ≤ b.toNat + m) : Apart a n x kk := by
@@ -287,10 +287,10 @@ theorem apart_sub {a b x : BitVec 64} {n m kk : Nat} (h : Apart a n b m) (h1 : b
 of smaller measure `μ`. -/
 theorem Cfg.spec (node : Nat → Cut2) (fact : Nat → (Nat → BitVec 64) → MachineData → Prop)
     (μ : Nat → (Nat → BitVec 64) → MachineData → Nat) {Q : MachineState → Prop}
-    (step : ∀ j g st, At2 k m0 fsz O (node j) (fact j) g st → Eventually (step1 Host.exe) (fun st' => Q st' ∨
+    (step : ∀ j g st, At2 k m0 fsz O (node j) (fact j) g st → Eventually (stepX) (fun st' => Q st' ∨
       ∃ j' g', At2 k m0 fsz O (node j') (fact j') g' st' ∧ μ j' g' st'.data < μ j g st.data) st)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState} (h : At2 k m0 fsz O (node j) (fact j) g st) :
-    Eventually (step1 Host.exe) Q st :=
+    Eventually (stepX) Q st :=
   Sym.loop (fun n st => ∃ j g, n = μ j g st.data ∧ At2 k m0 fsz O (node j) (fact j) g st)
     (fun _ st ⟨j, g, hn, h⟩ => X86.Eventually.mono (step j g st h) fun _ h' => h'.imp id fun ⟨j', g', h2, hlt⟩ =>
       ⟨_, hn ▸ hlt, j', g', rfl, h2⟩) ⟨j, g, rfl, h⟩

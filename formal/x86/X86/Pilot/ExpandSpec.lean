@@ -17,18 +17,18 @@ open X86.Sym X86.Code.F.New_call_23 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel 
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- **The term loop**: from any term's head, `reduce`'s return. -/
 theorem termLoop {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)
     (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m) {v t : Nat}
-    {st : MachineState} (hH : TH k m v t st) : Eventually (step1 Host.exe) (AtR k m v) st := by
+    {st : MachineState} (hH : TH k m v t st) : Eventually (stepX) (AtR k m v) st := by
   refine Sym.loop (Q := AtR k m v) (fun n st => ∃ t, TH k m v t st ∧ n = (linOf m (cOf m v)).2 - t)
     (fun n st hI => ?_) ⟨t, hH, rfl⟩
   obtain ⟨t, hH, hn⟩ := hI
   have htl := hH.tw.tl
-  have after : ∀ s, AtM2 k m v t s → Eventually (step1 Host.exe)
+  have after : ∀ s, AtM2 k m v t s → Eventually (stepX)
       (fun s' => AtR k m v s' ∨ ∃ n' < n, ∃ t', TH k m v t' s' ∧ n' = (linOf m (cOf m v)).2 - t') s := fun s hM =>
     Eventually.mono (ExpandMul.mStep hp hred hpre s hM) fun s' h => h.elim
       (fun hT => .inr ⟨(linOf m (cOf m v)).2 - (t + 1), by omega, t + 1, hT, rfl⟩) .inl
@@ -41,8 +41,8 @@ theorem itemStep {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label part
     (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m) {v : Nat}
     {st : MachineState} (hO : OH k m v st) :
-    Eventually (step1 Host.exe) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
-  have store : ∀ s, AtR k m v s → Eventually (step1 Host.exe) (fun st' => OH k m (v + 1) st' ∨ EX k m st') s :=
+    Eventually (stepX) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
+  have store : ∀ s, AtR k m v s → Eventually (stepX) (fun st' => OH k m (v + 1) st' ∨ EX k m st') s :=
     fun s hR => ExpandStore.rStep hp hpre s hR
   exact Eventually.bind (ExpandHead.headStep hp hpre st hO) fun s1 hD =>
     Eventually.bind (dStep hp hpre s1 hD) fun s2 h2 => h2.elim
@@ -57,7 +57,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) P
     (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
-  have done : ∀ s, EX k m s → Eventually (step1 Host.exe) (Ret m) s := fun s hX => ExpandTask.exitStep hp hpre s hX
+  have done : ∀ s, EX k m s → Eventually (stepX) (Ret m) s := fun s hX => ExpandTask.exitStep hp hpre s hX
   refine Eventually.bind (ExpandHead.entry hp hpre) fun st h => h.elim (fun hO => ?_) (done st)
   refine Sym.loop (Q := Ret m) (fun n st => ∃ v, OH k m v st ∧ n = eOf m - v) (fun n st hI => ?_) ⟨_, hO, rfl⟩
   obtain ⟨v, hO, hn⟩ := hI

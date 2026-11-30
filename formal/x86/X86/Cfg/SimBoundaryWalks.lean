@@ -22,8 +22,8 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Layout_boundary_blocks
 
 @[expose] public section
 
-def lAnon : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.41"
-def lCpi : Label := ".LCPI191_1"
+def lAnon : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.41"
+def lCpi : Label := ".LCPI185_1"
 /-- The constants' words. -/
 def lw : List Write :=
   [⟨2, 0, 8, .lit 0⟩, ⟨2, 8, 8, .lit 1⟩, ⟨2, 16, 8, .lit 0⟩, ⟨2, 24, 8, .lit 0⟩, ⟨3, 0, 4, .lit 0x80005⟩]

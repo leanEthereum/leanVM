@@ -51,7 +51,7 @@ def pOk (v : Nat) : Bool :=
 theorem p_ok : ∀ v < 3, pOk v = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 def lab : BitVec 64 := (Labels.label hL).toBitVec
 

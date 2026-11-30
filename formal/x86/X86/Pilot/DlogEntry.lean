@@ -35,7 +35,7 @@ theorem F96 (m : MachineData) : F m + BitVec.ofNat 64 96 = rspOf m := below_add 
 theorem babyPow_zero : babyPow 0 = BitVec.ofNat 64 1 := rfl
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The entry's environment: the frame, `self`. -/
 abbrev E0 (m : MachineData) : Env := Env.ofMachine m [(F m, 104), (selfOf m, 96)] (fun _ => 0) 0
@@ -132,7 +132,7 @@ theorem mapOk0 {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem 
 
 /-- **The entry**: the baby steps' head at turn 0 without a box, else the box's head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => At22 k m 0 st ∨ At46 k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => At22 k m 0 st ∨ At46 k m st) ⟨m, Host.addrOf k⟩ := by
   have g := hpre.geo
   have gf := g.f
   have gw := g.w

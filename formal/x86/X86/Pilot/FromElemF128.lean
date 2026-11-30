@@ -21,7 +21,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The words the entry walk leaves in the frame. -/
 theorem wordsA {r : BitVec 64} {m : MachineData} (h : Pre m) {S : SState} {st : MachineState}
@@ -60,14 +60,14 @@ structure AtJ (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : 
     InRange (W m) (stack + 232) q ∨ m.dmem.get? q = none)
   cf : CallFrame m (R 64 m) (ws m) st.data
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem hsl (m : MachineData) (o : Nat) : R 64 m + BitVec.ofNat 64 (16 + o) = slot m + BitVec.ofNat 64 o := by
   unfold slot; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 /-- **From the join**: the vector built, `spec_extend_with`'s call, the return. -/
 theorem fromJ {k : Nat} (hp : Placed code k)
     (hse : Spec (Labels.label sewL) SpecExtendWith.Pre SpecExtendWith.Post) {m : MachineData} (h : Pre m)
-    {p : BitVec 64} {st : MachineState} (hJ : AtJ k m p st) : Eventually (step1 Host.exe) (Ret m) st := by
+    {p : BitVec 64} {st : MachineState} (hJ : AtJ k m p st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hW, hR, hs, hE⟩ := fz h
   obtain ⟨fM, fN, fG, fO⟩ := h.frame
   have hk := hJ.cf.kept
@@ -117,7 +117,7 @@ theorem aCall {k : Nat} (hp : Placed code k)
     {st1 : MachineState}
     (hm1 : Match (Env.ofMachine m [(R 64 m, 72)] (fun _ => 0) (Host.addrOf (k + 24)).toBitVec) wA.S1 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 24)) (hn : nOf m ≠ 0) :
-    Eventually (step1 Host.exe) (Ret m) st1 := by
+    Eventually (stepX) (Ret m) st1 := by
   obtain ⟨hW, hR, hs, hE⟩ := fz h
   obtain ⟨fM, fN, fG, fO⟩ := h.frame
   have hst := h.stk

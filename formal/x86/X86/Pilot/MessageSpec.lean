@@ -21,13 +21,13 @@ open X86.Pilot.MessageSteps12 X86.Pilot.MessageSteps13
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The pairs loop**: from pair `g`'s head, every pair's product summed, to the sum's `reduce`. -/
 theorem pairs {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m)
     {i t b e g : Nat} (st : MachineState) (hG : G176 k m i t b e g st) :
-    Eventually (step1 Host.exe) (R349 k m i t b e) st :=
+    Eventually (stepX) (R349 k m i t b e) st :=
   Sym.loop (Q := R349 k m i t b e) (fun n st => ∃ g, G176 k m i t b e g st ∧ n = wd m / 2 - g)
     (fun _ st ⟨g, hG, hn⟩ => Eventually.bind (gstep hp hmul hpre st hG) fun st1 hA =>
       Eventually.mono (astep hp hred hpre st1 hA) fun _ h => h.elim
@@ -37,7 +37,7 @@ theorem pairs {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Mu
 theorem sum {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m)
     {i t b e : Nat} (st : MachineState) (hE : E147 k m i t b e st) :
-    Eventually (step1 Host.exe) (fun st' => E147 k m i t b (e + 1) st' ∨ B90 k m i t (b + 1) st' ∨ S402 k m i t st')
+    Eventually (stepX) (fun st' => E147 k m i t b (e + 1) st' ∨ B90 k m i t (b + 1) st' ∨ S402 k m i t st')
       st :=
   Eventually.bind (estep hp hred hpre st hE) fun st1 h =>
     Eventually.bind (h.elim (fun hR => .done _ hR) (pairs hp hmul hred hpre st1)) fun st2 hR =>
@@ -47,7 +47,7 @@ theorem sum {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulU
 theorem sums {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m)
     {i t b e : Nat} (st : MachineState) (hE : E147 k m i t b e st) :
-    Eventually (step1 Host.exe) (fun st' => B90 k m i t (b + 1) st' ∨ S402 k m i t st') st :=
+    Eventually (stepX) (fun st' => B90 k m i t (b + 1) st' ∨ S402 k m i t st') st :=
   Sym.loop (Q := fun st' => B90 k m i t (b + 1) st' ∨ S402 k m i t st')
     (fun n st => ∃ e, E147 k m i t b e st ∧ n = 3 - e)
     (fun _ st ⟨e, hE, hn⟩ => Eventually.mono (sum hp hmul hred hpre st hE) fun _ h => h.elim
@@ -58,7 +58,7 @@ theorem vectors {k : Nat} (hp : Placed code k)
     (hpart : Spec (Labels.label partialL) Partial16.Pre Partial16.Post)
     (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m)
-    {i t b : Nat} (st : MachineState) (hB : B90 k m i t b st) : Eventually (step1 Host.exe) (S402 k m i t) st :=
+    {i t b : Nat} (st : MachineState) (hB : B90 k m i t b st) : Eventually (stepX) (S402 k m i t) st :=
   Sym.loop (Q := S402 k m i t) (fun n st => ∃ b, B90 k m i t b st ∧ n = bE m t - b)
     (fun _ st ⟨b, hB, hn⟩ => Eventually.bind (nstep hp hpart hpre st hB) fun st1 h =>
       Eventually.bind (h.elim (rstep hp hpre st1) (qstep hp hpre st1)) fun st2 hE =>
@@ -70,7 +70,7 @@ theorem tasks {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
     (hpart : Spec (Labels.label partialL) Partial16.Pre Partial16.Post)
     (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m)
-    {i t : Nat} (st : MachineState) (hT : T52 k m i t st) : Eventually (step1 Host.exe) (O467 k m i) st :=
+    {i t : Nat} (st : MachineState) (hT : T52 k m i t st) : Eventually (stepX) (O467 k m i) st :=
   Sym.loop (Q := O467 k m i) (fun n st => ∃ t, T52 k m i t st ∧ n = hiT m i - t)
     (fun _ st ⟨t, hT, hn⟩ => Eventually.bind (tstep hp hms hpre st hT) fun st1 hM =>
       Eventually.bind (mstep hp hpre st1 hM) fun st2 h =>

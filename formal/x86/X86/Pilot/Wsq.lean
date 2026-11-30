@@ -20,7 +20,7 @@ open X86.Pilot.WsqTurn
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The loops' invariant at measure `n`. -/
 def LoopAt (k : Nat) (m : MachineData) (d : Nat) (q : BitVec 64) (n : Nat) (st : MachineState) : Prop :=

@@ -58,9 +58,9 @@ theorem so_two [Labels] {env : Env} {S : SState} {d : MachineData} (hm : Match e
       exact .inr ((inRange_iff hn2).mpr ⟨by simpa using hlo, hhi⟩)
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- A weight's limb as at the entry, through a frame within `Fr`. -/
 theorem wt_of {m : MachineData} (hpre : Pre m) {t b l : Nat} (ht : t < cOf m) (hb : b < 8) (hl : l < 2)
     {d : DataMem} (hf : SameOutside m.dmem d (Fr m)) :
@@ -89,7 +89,7 @@ theorem wt_of {m : MachineData} (hpre : Pre m) {t b l : Nat} (ht : t < cOf m) (h
 /-- **A turn**: entry `v` built; then the next turn, or `memcpy`'s call after entry 255. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} {p : BitVec 64} {v : Nat}
     {st : MachineState} (hI : In k m t p v st) :
-    Eventually (step1 Host.exe) (fun s => In k m t p (v + 1) s ∨ AtCpy k m t p s) st := by
+    Eventually (stepX) (fun s => In k m t p (v + 1) s ∨ AtCpy k m t p s) st := by
   have hc := hI.core
   have hk := hc.cf.kept
   have hlt := hc.lt

@@ -100,7 +100,7 @@ theorem p7_ge [Labels] {E : Env} {p : Nat} (hp : (Sym.load 2 0 8).eval E = BitVe
 def vbO : List Nat := tkO ++ [336, 360, 192, 344, 248, 352, 216, 240]
 
 section
-variable [Host]
+variable [XHost]
 
 theorem vb_keep {m : MachineData} (hpre : Pre m) {i t b : Nat} {d d' : MachineData} (h : VB m i t b d)
     {lim : List (Nat × Nat)} (hf : SameOutside d.dmem d'.dmem (FrL m lim)) (hin : inFr lim = true)
@@ -137,7 +137,7 @@ theorem vb_nat {m : MachineData} (hpre : Pre m) {i t b : Nat} {d : MachineData} 
 /-- **A vector's head**: its checks, then `partial` (`per < 8`, `eq`'s values at 1216) or the eight values' load. -/
 theorem nstep {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partialL) Partial16.Pre Partial16.Post)
     {m : MachineData} (hpre : Pre m) {i t b : Nat} (st : MachineState) (hN : B90 k m i t b st) :
-    Eventually (step1 Host.exe) (fun st' => P134 k m i t b st' ∨ Q120 k m i t b st') st := by
+    Eventually (stepX) (fun st' => P134 k m i t b st' ∨ Q120 k m i t b st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hN.vb
   have hK := hV.tk

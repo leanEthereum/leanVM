@@ -17,11 +17,11 @@ open X86.Pilot.EndRun (mapped_sub)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The prologue**: the first block's head, or the return. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => H22 k m (sOf m) st ∨ Ret m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => H22 k m (sOf m) st ∨ Ret m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hsa, hg, ht⟩ := geo hpre.kLo
   obtain ⟨hmS, hnS⟩ := mapSA hpre (Kept.refl m.dmem)

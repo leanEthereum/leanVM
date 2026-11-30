@@ -37,7 +37,7 @@ theorem idx8 (x L : BitVec 64) :
     BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits, BitVec.truncate_eq_setWidth, Nat.reducePow, Nat.reduceMod]
   omega
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- `w0`'s environment: the frame, the width. -/
 def E0 (k : Nat) (m : MachineData) : Env :=
@@ -69,7 +69,7 @@ theorem match0 {k : Nat} {m : MachineData} : Match (E0 k m) S0 m := by
 /-- **The tail jump**: `vec![F64::ZERO; TABLE_WIDTHS[t]]`, from the popped frame. -/
 theorem tailLeaf {k : Nat} (hfe : Spec (Labels.label feL) FromElemF64.Pre FromElemF64.Post) {m : MachineData}
     (hpre : Pre m) (ht : tOf m ≠ 5) {st1 : MachineState} (hm1 : Match (E0 k m) w0.S0 st1.data)
-    (hpc1 : st1.pc = Labels.label feL) : Eventually (step1 Host.exe) (Ret m) st1 := by
+    (hpc1 : st1.pc = Labels.label feL) : Eventually (stepX) (Ret m) st1 := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have hwf := env0 (k := k) hpre
   have t6 := hpre.t6

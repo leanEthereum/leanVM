@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.From_iter X86.Alloc X86.AllocModel X86.Pilot.MallocKit X
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At `g_pow(b_i)`. -/
 structure AtG (k : Nat) (m : MachineData) (p : BitVec 64) (i : Nat) (st : MachineState) : Prop where
@@ -61,7 +61,7 @@ theorem Mem.keepIn {m : MachineData} (h : Pre m) {p : BitVec 64} {i : Nat} {d : 
 
 /-- **The head to `g_pow(b_i)`**. -/
 theorem toG {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : BitVec 64} {i : Nat}
-    {st : MachineState} (hH : Head k m p i st) : Eventually (step1 Host.exe) (AtG k m p i) st := by
+    {st : MachineState} (hH : Head k m p i st) : Eventually (stepX) (AtG k m p i) st := by
   obtain ⟨hW, hR, hs, hE, hS⟩ := fz h
   obtain ⟨fM, fN, fG, fO, fS⟩ := h.frame
   have hM := hH.mem

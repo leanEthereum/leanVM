@@ -17,13 +17,13 @@ open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps6 X86.Pilot.Pai
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 theorem back_of {kk : Nat} (hp : Placed code kk) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {t k : Nat} (st : MachineState) (hA : ATb kk m t k st) {S0 S1 S2 S3 : SState}
     (hw : run code jumps [154, 60, 41] 191 (SQb k) = some (backL S0 S1 S2 S3)) (hok : tOk S0 S1 S2 S3 k = true)
     (h8 : [S0, S1].all (fun S => S.reg .r8 == some (.ptr 0 1632)) = true) (hm : Match (EB m st kk) (SQb k) st.data) :
-    Eventually (step1 Host.exe) (BackQ kk m t k) st := by
+    Eventually (stepX) (BackQ kk m t k) st := by
   have hM := hA.mid
   have hl := hM.lt
   have hk2 := hM.k2
@@ -82,7 +82,7 @@ theorem back_of {kk : Nat} (hp : Placed code kk) (hmc : Spec (Labels.label "memc
 /-- **Back from the second product**: the next accumulator, turn or lane, or the accumulators copied. -/
 theorem back {kk : Nat} (hp : Placed code kk) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {t k : Nat} (st : MachineState) (hA : ATb kk m t k st) :
-    Eventually (step1 Host.exe) (BackQ kk m t k) st := by
+    Eventually (stepX) (BackQ kk m t k) st := by
   have hM := hA.mid
   obtain ⟨hga, -, -, -, -⟩ := gp hpre
   have hk2 := hM.k2

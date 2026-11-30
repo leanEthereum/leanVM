@@ -76,9 +76,9 @@ def sizeOf (m : MachineData) : Nat := (reg m .rdi).toNat
 def alignOf (m : MachineData) : Nat := (reg m .rsi).toNat
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
-omit [Host] in
+omit [XHost] in
 /-- A fresh nonempty block is apart from data memory. -/
 theorem fresh_apart {d d' : DataMem} {p a : BitVec 64} {n k : Nat} (hF : Fresh d d' p n) (hn : 0 < n)
     (hm : Mapped d a k) (hk : 0 < k) (ha : NoWrap a k) : Apart p n a k := by
@@ -125,7 +125,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange (W m) (stack + 32) q ∨ InRange (Z m) 40 q)) ∧
   Saved m m'
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem z_eq (m : MachineData) : R m - BitVec.ofNat 64 40 = Z m := by
   unfold R Z
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
@@ -137,7 +137,7 @@ abbrev EA (k : Nat) (m : MachineData) : Env :=
 /-- **The `calloc` path**: a tail jump after the pops. -/
 theorem calloc_path {k : Nat} (hmc : Spec (Labels.label "calloc") CallocPre CallocPost) {m : MachineData}
     (hpre : Pre m) {d1 : MachineData} (hmo : Match (EA k m) wA.S1 d1) (hal17 : alignOf m < 17) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
       ⟨d1, Labels.label "calloc"⟩ := by
   have hp := hpre.ra
   obtain ⟨hW, hR⟩ := nat_W hp
@@ -215,7 +215,7 @@ theorem calloc_path {k : Nat} (hmc : Spec (Labels.label "calloc") CallocPre Call
     · exact hmo.regs .r14 _ h141
     · exact hmo.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk41 r hmem))
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem zero_of_bytesOf {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n = List.replicate n 0)
     (hm : Mapped d a n) : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some 0 := by
   intro i hi
@@ -252,7 +252,7 @@ structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 theorem toB {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalignPre PosixMemalignPost)
     {m : MachineData} (hpre : Pre m) (st1 : MachineState) (hm1' : Match (EA k m) wA.S0 st1.data)
     (hpc1 : Stop.Ok (EA k m) k st1 (.call "posix_memalign" 27)) :
-    Eventually (step1 Host.exe) (AtB k m) st1 := by
+    Eventually (stepX) (AtB k m) st1 := by
   have hp := hpre.ra
   obtain ⟨hW, hR⟩ := nat_W hp
   have hsp := hp.sp
@@ -405,7 +405,7 @@ theorem okC_eval (E : Env) : okC.eval E =
 /-- After `posix_memalign`: `memset` and the return, or null. -/
 theorem fromB {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) (st2 : MachineState) (hB : AtB k m st2) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
       st2 := by
   have hpr := hpre.ra
   obtain ⟨hW, hR⟩ := nat_W hpr

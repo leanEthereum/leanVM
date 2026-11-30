@@ -16,15 +16,15 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {m : MachineData}
+variable [XHost] {k : Nat} {m : MachineData}
 
-omit [Host] in
+omit [XHost] in
 theorem fb17 {g : Nat → BitVec 64} (hfx : @Fixed m 6472 g) : g 17 = Fb m := hfx.base_eq
 
-omit [Host] in
+omit [XHost] in
 theorem out9 {g : Nat → BitVec 64} (hfx : @Fixed m 6472 g) : g 9 = outA m := hfx.regs .r9
 
-omit [Host] in
+omit [XHost] in
 theorem xm_nil {g g' : Nat → BitVec 64} {E : Env} : ∀ a, XM m g a ∨ InLim E [] a → XM m g' a :=
   fun _ h => h.elim id fun h => absurd h not_inLim_nil
 
@@ -92,8 +92,8 @@ theorem turn (hp : Placed code k) (hpre : Pre m) {o : Nat} (ho : o < 4) {S0 S1 S
     (hret3 : ∀ (g : Nat → BitVec 64) (d : MachineData), Stop.RetOk ((cI o).envAt k g d) k s3) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At k m 6472 (cI o) (XM m) (PI m o) g st) {R : MachineState → Prop}
     (h3 : ∀ st', Leaf.Holds ((cI o).envAt k g st.data) k ⟨[(cC, false), (cB, false), (cA, false)], S3, s3⟩ st' →
-      iOf g + 1 = nOf m → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe)
+      iOf g + 1 = nOf m → Eventually (stepX) R st') :
+    Eventually (stepX)
       (fun st' => R st' ∨ ∃ g', At k m 6472 (cI o) (XM m) (PI m o) g' st' ∧ iOf g' = iOf g + 1) st := by
   have hP := hA.p
   have hn := hpre.nums

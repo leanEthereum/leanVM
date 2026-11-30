@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The header after the store: the block kept, the length incremented, still a vector. -/
 theorem stHdr {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St m st)
@@ -106,7 +106,7 @@ theorem stMP {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St m
   · left; revert h; range_omega
   · right; right; left; revert h; range_omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem ovf_cond [Labels] {E : Env} {n : Nat} (hn : n + 1 < 2 ^ 64) (h : E.regs .rbx = BitVec.ofNat 64 n)
     (hc : (SBool.not (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .rbx) (.lit 1)) (.lit 0))).eval E = false) : False := by
   have h' : (!CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (E.regs .rbx) (BitVec.ofNat 64 1))
@@ -119,7 +119,7 @@ theorem ovf_cond [Labels] {E : Env} {n : Nat} (hn : n + 1 < 2 ^ 64) (h : E.regs 
 /-- **The store**: `[a, 0, 8, 0]` at the slot after the groups, the length incremented: the tail's point. -/
 theorem store {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 39)) (hS : St m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 52) ∧ Tj m st') st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 52) ∧ Tj m st') st := by
   obtain ⟨hB, hW, h0, w0, vN, vW, wG, vG, b0⟩ := geo hpre
   obtain ⟨hc, n1, n2, n3, n4, n5, n6⟩ := stNums hS
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre.stk

@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunM
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Back from the first `memcpy`: the positions in the frame from 672. -/
 structure At20 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -74,7 +74,7 @@ theorem conds_false [Labels] {E : Env} {j : Nat} (h : jS.eval E = BitVec.ofNat 6
 /-! ## A `memcpy` of 512 bytes into the frame -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A copy of 512 bytes into the frame** from a call leaf with RSP at 56: the caller's frame words carried, the
 copy, the frame (the destination and `memcpy`'s red zone). -/
@@ -90,8 +90,8 @@ theorem mc_step {k i : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcp
       SameOutside st.data.dmem st'.data.dmem
         (fun a => InRange (Fb m + BitVec.ofNat 64 o) 512 a ∨ InRange (Fb m + BitVec.ofNat 64 16) 40 a) →
       X86.bytesOf st'.data.dmem (Fb m + BitVec.ofNat 64 o) 512 = X86.bytesOf st.data.dmem s 512 →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   obtain ⟨hsa', ht, hg, hfb, hr8⟩ := geo hpre
   have hl := hpre.kLo
   have hk := hcf.kept
@@ -143,9 +143,9 @@ end
 /-! ## To the first copy's return -/
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- Bytes the function never writes are the caller's. -/
 theorem memByte_keep {m : MachineData} {d : DataMem} (hf : SameOutside m.dmem d (Wr m)) {a : BitVec 64}
     (h : ¬Wr m a) : VecBytes.memByte d a = VecBytes.memByte m.dmem a := by
@@ -154,7 +154,7 @@ theorem memByte_keep {m : MachineData} {d : DataMem} (hf : SameOutside m.dmem d 
 
 /-- **The entry**: the pushes, the alignment, the checks, the first copy. -/
 theorem entry {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
-    {m : MachineData} (hpre : Pre m) : Eventually (step1 Host.exe) (At20 k m) ⟨m, Host.addrOf k⟩ := by
+    {m : MachineData} (hpre : Pre m) : Eventually (stepX) (At20 k m) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hsa, ht, hg, hfb, hr8⟩ := geo hpre
   have hl := hpre.kLo
   have hj := hpre.jB
@@ -278,12 +278,12 @@ theorem movedF [Labels] {E : Env} {S : SState} {st : MachineData} (hm : Match E 
   simp [NF.eval, xorAll, Atom.eval]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The transpose and the second copy.** -/
 theorem toLoop {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At20 k m st) :
-    Eventually (step1 Host.exe) (At108 k m) st := by
+    Eventually (stepX) (At108 k m) st := by
   obtain ⟨hsa, ht, hg, hfb, hr8⟩ := geo hpre
   have hl := hpre.kLo
   have hkp := hA.cf.kept
@@ -299,7 +299,7 @@ theorem toLoop {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy"
   have hmB : Match (Env.ofMachine st.data [(Fb m, 1728), (t0A, 32)] (fun _ => 0) (Host.addrOf (k + 108)).toBitVec)
       SB st.data := by
     have h0 : Match (Env.ofMachine st.data [(Fb m, 1728), (t0A, 32)] (fun _ => 0) (Host.addrOf (k + 108)).toBitVec)
-        (init [1728, 32] [(.rsp, .ptr 0 64), (.r15, .ptr 0 192)] [(".LCPI135_0", 1)]) st.data :=
+        (init [1728, 32] [(.rsp, .ptr 0 64), (.r15, .ptr 0 192)] [(".LCPI129_0", 1)]) st.data :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hA.rsp.trans (eval_ptr rfl 64).symm, hA.r15.trans (eval_ptr rfl 192).symm,
         trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     have hal := hpre.al0

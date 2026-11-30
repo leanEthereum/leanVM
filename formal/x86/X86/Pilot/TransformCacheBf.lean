@@ -35,11 +35,11 @@ theorem inBlk {m : MachineData} {o n : Nat} {p : BitVec 64} (h : InRange (blkAt 
   InRange.widen h hle hnw hn
 
 section
-variable [Host]
+variable [XHost]
 
 theorem callBf {k : Nat} (hp : Placed code k) (hbf : Spec (Labels.label bfL) NttButterfly.Pre NttButterfly.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} {x : BitVec 64} {c : Nat → BitVec 64} (st : MachineState)
-    (hA : AtTw k m j x c st) : Eventually (step1 Host.exe) (AtBf k m j x c) st := by
+    (hA : AtTw k m j x c st) : Eventually (stepX) (AtBf k m j x c) st := by
   obtain ⟨hkm, hkn⟩ := frame_ok hpre hA.cf.kept
   have ⟨_, hn2, hn3⟩ := turn_nat hpre hA.lt
   have hlen := hpre.lenLt

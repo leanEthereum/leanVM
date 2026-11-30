@@ -21,9 +21,9 @@ theorem wX_ok : (wX.S0.reg .rsp == some (.ptr 0 56) && wX.S0.reg .rbx == some (.
     wX.S0.reg .r14 == some (.load 0 24 8) && wX.S0.reg .r15 == some (.load 0 32 8) &&
     wX.S0.reg .rbp == some (.load 0 40 8) && wX.S0.mem == []) = true := by decide +kernel
 
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem sa_add (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The pushes and the return address: 56 bytes from `SA`, part of the stack. -/
@@ -33,7 +33,7 @@ theorem sa_part {m : MachineData} (hpre : Pre m) : Mapped m.dmem (SA m) 56 ∧ N
 
 /-- **The exit**: the pops and the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : EX k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hX : EX k m st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hmS, hnS⟩ := sa_part hpre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hcf := hX.cf

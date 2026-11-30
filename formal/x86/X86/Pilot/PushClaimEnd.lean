@@ -18,9 +18,9 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- The frame is data memory at the store. -/
 theorem frame_m {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineData} (hS : St m q d) :
     Mapped d.dmem (B m) 72 := by
@@ -146,7 +146,7 @@ theorem storeRet {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineDa
 
 /-- **The store and the return**. -/
 theorem store {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 60)) (hS : St m q st.data) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hpc : st.pc = Host.addrOf (k + 60)) (hS : St m q st.data) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hB, hW, h0, w0, wGa, b0, vN, vW, vG⟩ := geo hpre
   obtain ⟨hc, n1, n2, n3, n4, n5⟩ := stNums hS
   obtain ⟨o1, o2, o3, o4, o5, o6⟩ := hS.vec.own hc

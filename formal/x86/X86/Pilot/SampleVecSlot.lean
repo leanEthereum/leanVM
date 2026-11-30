@@ -21,7 +21,7 @@ theorem keeps_reg {S : SState} {qs : List Reg64} (h : keeps S qs = true) {q : Re
   beq_iff_eq.mp (List.all_eq_true.mp h q hq)
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The slot walk's environment: the frame, slot `i`, `out`. -/
 abbrev EC (m : MachineData) (q : BitVec 64) (i : Nat) (d : MachineData) : Env :=
@@ -303,7 +303,7 @@ theorem exit {k : Nat} {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i : Nat
 /-- **The slot**: the challenge into slot `i`; the head with `i + 1`, or `out` and the return. -/
 theorem slotStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i : Nat}
     (st : MachineState) (hA : After k m q i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m q (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m q (i + 1) st') st := by
   have hI := hA.inv
   have hwf := envC_wf hpre hI
   have hc0 : ∀ b : Bool, (SBool.not (SBool.cmp .eq .W64 (.bin .sub .W64 (.reg .r13) (.lit 1)) (.lit 0))).eval

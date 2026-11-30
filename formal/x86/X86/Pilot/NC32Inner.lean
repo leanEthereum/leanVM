@@ -131,12 +131,12 @@ theorem nums {m : MachineData} (hpre : Pre m) {i : Nat} (h2 : i < eOf m) :
   exact ⟨by omega, (word m.dmem (hP m)).isLt, (cw m 24).isLt⟩
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Element `j`'s turn**: a zero element and the next turn, or past both tests. -/
 theorem iStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 8)
     (st : MachineState) (hI : Inner k m i j st) :
-    Eventually (step1 Host.exe) (fun st' => Inner k m i (j + 1) st' ∨ Mid k m i j st') st := by
+    Eventually (stepX) (fun st' => Inner k m i (j + 1) st' ∨ Mid k m i j st') st := by
   obtain ⟨hpc, hb⟩ := hI
   simp only [show ¬(j = 8) by omega, ↓reduceIte] at hpc
   obtain ⟨a, b, c, hfe, ha, hbb, hc⟩ := wI_some hj

@@ -26,12 +26,12 @@ theorem cap_test [Labels] {E : Env} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 
   show (!(CmpOp.apply .eq .W64 (E.regs .r13) (E.load 1 0 8))) = _
   rw [h1, h2, eqN, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The capacity test**: the store's point, through `grow_one` when full. -/
 theorem full {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 24) (GrowOne.Post 8 24))
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 26))
-    (hH : Hd m (lenM m) st) : Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 32) ∧ St m st') st := by
+    (hH : Hd m (lenM m) st) : Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 32) ∧ St m st') st := by
   obtain ⟨hB, hW, h0, w0, vN, vW, wG, vG, b0⟩ := geo hpre
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre.stk
   obtain ⟨hV, hv0, hv8, hv16, hl⟩ := hdr_keep hpre hH.fr hH.cf.kept
@@ -95,11 +95,11 @@ theorem full {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label growL) (Gro
         ((hcs _ rfl).trans hH.rbx) ((hcs _ rfl).trans hH.r12) ((hcs _ rfl).trans hr13) ((hcs _ rfl).trans hr14)
         ((hcs _ rfl).trans hH.r15) ((hcs _ rfl).trans hH.rbp) hpc2 hsp2 hq
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem b56 (m : MachineData) : B m + BitVec.ofNat 64 56 = rspOf m + 8#64 := by
   unfold B; rw [← r_add 48 m, BitVec.add_assoc]; rfl
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem none_c {m : MachineData} (hmiss : ∀ t < lenM m, word m.dmem (slot m t) ≠ cOf m) :
     ∀ x ∈ xsOf m, x.head? ≠ some (cOf m) := by
   intro x hx

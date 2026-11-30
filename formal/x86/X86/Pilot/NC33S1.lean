@@ -17,7 +17,7 @@ open X86.Pilot.XmulXAt (hAt xAt)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- What the `F64` arm keeps between its walks. -/
 structure AS (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -58,7 +58,7 @@ theorem ws_keep {m : MachineData} (hpre : Pre m) {o0 n : Nat} (hn : o0 + 8 * n �
   fun e he => (keepF hpre hf (o := o0 + 8 * e) (by omega) fun p hp => by
     rcases hX p hp with h | h <;> omega).trans (h e he)
 
-omit [Host] in
+omit [XHost] in
 theorem ws_succ {m : MachineData} {o0 j : Nat} {v : Nat → BitVec 64} {d : DataMem}
     (h : ∀ e < j, word d (Fb m + BitVec.ofNat 64 (o0 + 8 * e)) = v e)
     (h0 : word d (Fb m + BitVec.ofNat 64 (o0 + 8 * j)) = v j) :
@@ -76,8 +76,8 @@ theorem x8call {k : Nat} (hxat : Spec (Labels.label xat8L) XmulXAt.Pre XmulXAt.P
     (hdx : st1.data.regs.get64 .rdx = BitVec.ofNat 64 (cI m i + j)) {R : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 177) → rspOf st2.data = Fb m + BitVec.ofNat 64 128 →
       st2.data.regs.get64 .rax = x8 m i j → st2.data.dmem = st1.data.dmem → Saved st1.data st2.data →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5, g6⟩ := gp hpre
   have hk := hB.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
@@ -157,7 +157,7 @@ structure P182 (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Pro
 /-- **The first `x_at` over `F64`.** -/
 theorem s169 {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xat8L) XmulXAt.Pre XmulXAt.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P169 k m i st) :
-    Eventually (step1 Host.exe) (P177 k m i 0) st := by
+    Eventually (stepX) (P177 k m i 0) st := by
   have hA : AS m i st := ⟨hP.bs, hP.rsp, hP.isStk, hP.r13, hP.w136, hP.w144, hP.w152⟩
   obtain ⟨hwf, hm, hl⟩ := envF hpre hA.bs.fix.kept hA.rsp (Host.addrOf (k + 177)).toBitVec
   ok_split wS1_ok with hsp hkp hbx h12 hdi hsi hdx h14 hww hrg
@@ -183,7 +183,7 @@ theorem s169 {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xat8L) Xm
 /-- **`x_at` number `j + 1` over `F64`.** -/
 theorem sY {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xat8L) XmulXAt.Pre XmulXAt.Post)
     {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7) (st : MachineState) (hP : P177 k m i j st) :
-    Eventually (step1 Host.exe) (P177 k m i (j + 1)) st := by
+    Eventually (stepX) (P177 k m i (j + 1)) st := by
   obtain ⟨lf, hw, hok⟩ := wY_some hj
   unfold yLeaf at hok
   ok_split hok with hstop hrg hdi hsi hdx hsp h14 hkp h992 hww
@@ -231,7 +231,7 @@ theorem sY {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xat8L) Xmul
 
 /-- **The last `x_at`'s value over `F64`**, then `F`'s loop. -/
 theorem sYL {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hP : P177 k m i 7 st) : Eventually (step1 Host.exe) (P182 k m i 0) st := by
+    (hP : P177 k m i 7 st) : Eventually (stepX) (P182 k m i 0) st := by
   let E := Env.ofMachine st.data [(Fb m, 1280)] (fun _ => 0) 0
   obtain ⟨hwf, -, hl⟩ := envF hpre hP.as.bs.fix.kept hP.as.rsp 0
   have hm : Match E (SY 7) st.data := envJ hpre hP.as.rsp _ ⟨hP.r14, trivial⟩

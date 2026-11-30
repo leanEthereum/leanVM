@@ -38,7 +38,7 @@ theorem off_out {a : BitVec 64} {N o n o' i : Nat} (ha : a.toNat + N ≤ 2 ^ 64)
     toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- `absorb`'s and the pushes' frame. -/
 def XH (m : MachineData) (q : BitVec 64) : Prop :=
@@ -101,7 +101,7 @@ theorem hdr_keep {m : MachineData} (hpre : Pre m) {d : DataMem} (hfr : SameOutsi
   have hl : ∀ q, live d q = live m.dmem q := GrowKit.live_of_same hfr (base_outH hpre)
   exact ⟨hpre.vec.keep hv0 hv8 hv16 hl hk, hv0, hv8, hv16, hl⟩
 
-omit [Host] in
+omit [XHost] in
 theorem Hd.move {m : MachineData} {st st' : MachineState} (h : Hd m st)
     (hr : ∀ q ∈ [Reg64.r13, .r14, .r15, .rbp], reg st'.data q = reg st.data q) (hbx : reg st'.data .rbx = selfOf m)
     (hsp : rspOf st'.data = rspOf st.data) (hd : st'.data.dmem = st.data.dmem) (hdf : st'.data.df = st.data.df) :
@@ -111,7 +111,7 @@ theorem Hd.move {m : MachineData} {st st' : MachineState} (h : Hd m st)
     ⟨by rw [hd]; exact h.cf.words, hdf.trans h.cf.df, by rw [hd]; exact h.cf.kept⟩, by rw [hd]; exact h.fr,
     by rw [hd]; exact h.lanes, by rw [hd]; exact h.cnt⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem if_neg' {c : Nat} {x : Nat} (h : c ≠ 0) : (if c = 0 then 0 else x) = x := by
   split
   · next h' => exact absurd h' h

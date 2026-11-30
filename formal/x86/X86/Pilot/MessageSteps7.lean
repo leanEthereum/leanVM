@@ -38,7 +38,7 @@ theorem ends_keep {m : MachineData} (hg : (G m).toNat + 2144 ≤ 2 ^ 64) {d d' :
     omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **What a sum keeps**, through frame writes that miss its words. -/
 theorem sbs_keep {m : MachineData} (hpre : Pre m) {i t b e : Nat} {d d' : MachineData} (h : SBs m i t b e d)
@@ -122,7 +122,7 @@ theorem redcall {k : Nat} (hred : Spec (Labels.label redL) AccReduce.Pre AccRedu
     (hpc1 : Stop.Ok (Env.ofMachine d0 (RR m b) (fun _ => 0) ret) k st1 (.call redL 349))
     (hsw : ∀ w < 32, (sw w).eval (Env.ofMachine d0 (RR m b) (fun _ => 0) ret) =
       sumP m e b (gN m e) (eOfW w) (w / 4 % 2) (w % 2)) :
-    Eventually (step1 Host.exe) (R349 k m i t b e) st1 := by
+    Eventually (stepX) (R349 k m i t b e) st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   unfold redOk at hok
   ok_split hok with hdi hsi hr14 hbx hr12 hsp hbp hrk h832 hsum hlin hww hrg

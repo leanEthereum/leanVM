@@ -32,12 +32,12 @@ open X86.Pilot.XmulXAt (redX)
 
 @[expose] public section
 
-def blockL : Label := "_RNvCskx1YA40d1Ny_15stable_parallel5block"
+def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
 def rowL : Label :=
-  "_RINvNtCs5mKFik2dM8y_10stable_pcs10whir_lanes3rowNtNtNtCs6oLncNRssAI_17stable_primitives5field8gf2_64x24F128EB4_"
+  "_RINvNtCs0YqWd25m9hN_10stable_pcs10whir_lanes3rowNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
 def xatL : Label :=
-  "_RINvNtCs5mKFik2dM8y_10stable_pcs4xmul4x_atNtNtNtCs6oLncNRssAI_17stable_primitives5field8gf2_64x24F128EB4_"
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+  "_RINvNtCs0YqWd25m9hN_10stable_pcs4xmul4x_atNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
 
 /-- The registers `qs` kept. -/
 def kp (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)

@@ -66,7 +66,7 @@ def Post (m m' : MachineData) : Prop :=
   Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `duplex`'s, at its entry: at most four scalars pending; `self` and the stack data memory, apart,
 not wrapping; the stack aligned and DF clear, as at a call; `keccak_f`'s tables, apart from the stack and `self`. -/

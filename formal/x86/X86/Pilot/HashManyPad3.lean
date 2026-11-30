@@ -19,12 +19,12 @@ open X86.Pilot.HashFromState (xorBlock)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The padding and the last permutation**: back from `permute::<Avx2>`, the four digests' states. -/
 theorem vstep {k : Nat} (hp : Placed code k) (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState) (hV : V251 k m g st) :
-    Eventually (step1 Host.exe) (A260 k m g) st := by
+    Eventually (stepX) (A260 k m g) st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hV.gc

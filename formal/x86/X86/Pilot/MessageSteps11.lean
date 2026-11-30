@@ -34,12 +34,12 @@ theorem add128 (x : Nat) : BitVec.ofNat 64 x - BitVec.ofNat 64 18446744073709551
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Past a pair's product**: the next pair's head, or after the last pair `reduce` of the sum. -/
 theorem astep {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {i t b e g : Nat} (st : MachineState) (hA : A265 k m i t b e g st) :
-    Eventually (step1 Host.exe) (fun st' => G176 k m i t b e (g + 1) st' ∨ R349 k m i t b e st') st := by
+    Eventually (stepX) (fun st' => G176 k m i t b e (g + 1) st' ∨ R349 k m i t b e st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hpg := hA.pg
   have hsb := hpg.sb

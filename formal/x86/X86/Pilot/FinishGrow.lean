@@ -6,9 +6,9 @@ public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Spec.CallStep
 public import X86.Code.F.Finish_grow_2
-public import X86.Code.F.Finish_grow_6
+public import X86.Code.F.Finish_grow_5
 public meta import X86.Code.F.Finish_grow_2
-public meta import X86.Code.F.Finish_grow_6
+public meta import X86.Code.F.Finish_grow_5
 public meta import X86.Sym
 
 /-!
@@ -96,16 +96,16 @@ theorem b31 : run rc rj [] 31 SB = run rc rj [] 38 SB := by decide +kernel
 
 /-! The other copy's walks. -/
 
-theorem a6 : run X86.Code.F.Finish_grow_6.code X86.Code.F.Finish_grow_6.jumps [30, 37] 0 SA =
+theorem a6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [30, 37] 0 SA =
     run rc rj [30, 37] 0 SA := by
   decide +kernel
-theorem c6 : run X86.Code.F.Finish_grow_6.code X86.Code.F.Finish_grow_6.jumps [] 30 SC = run rc rj [] 30 SC := by
+theorem c6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 30 SC = run rc rj [] 30 SC := by
   decide +kernel
-theorem d6 : run X86.Code.F.Finish_grow_6.code X86.Code.F.Finish_grow_6.jumps [] 37 SC = run rc rj [] 37 SC := by
+theorem d6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 37 SC = run rc rj [] 37 SC := by
   decide +kernel
-theorem b6 : run X86.Code.F.Finish_grow_6.code X86.Code.F.Finish_grow_6.jumps [] 38 SB = run rc rj [] 38 SB := by
+theorem b6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 38 SB = run rc rj [] 38 SB := by
   decide +kernel
-theorem b6' : run X86.Code.F.Finish_grow_6.code X86.Code.F.Finish_grow_6.jumps [] 31 SB = run rc rj [] 38 SB := by
+theorem b6' : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 31 SB = run rc rj [] 38 SB := by
   decide +kernel
 
 /-! ## Arithmetic -/
@@ -314,7 +314,7 @@ theorem backOk_spec {S : SState} {tag : Nat} {v : Sym} (h : backOk S tag v = tru
 
 omit [AllocModel] in
 /-- A leaf of the walk back. -/
-theorem leafB [Host] {m : MachineData} {st st' : MachineState} (h : AtB m st.data) {S : SState} {tag : Nat} {v : Sym}
+theorem leafB [XHost] {m : MachineData} {st st' : MachineState} (h : AtB m st.data) {S : SState} {tag : Nat} {v : Sym}
     (hok : backOk S tag v = true)
     (hm : Match (Env.ofMachine st.data [(outOf m, 24), (F m, 56)] (fun _ => 0) 0) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.load 1 48 8).eval
@@ -352,9 +352,9 @@ theorem leafB [Host] {m : MachineData} {st st' : MachineState} (h : AtB m st.dat
 
 omit [AllocModel] in
 /-- **The walk back**, from either call. -/
-theorem fromB [Host] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k)
+theorem fromB [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k)
     (hB : run c jt [] i SB = run rc rj [] 38 SB) {m : MachineData} {st : MachineState} (h : AtB m st.data)
-    (hpc : st.pc = Host.addrOf (k + i)) : Eventually (step1 Host.exe) (Back m st.data) st := by
+    (hpc : st.pc = Host.addrOf (k + i)) : Eventually (stepX) (Back m st.data) st := by
   have hwf : (Env.ofMachine st.data [(outOf m, 24), (F m, 56)] (fun _ => 0) 0).WF :=
     Env.wf_of ⟨⟨h.oMap, h.oNw⟩, ⟨h.fMap, h.fNw⟩, trivial⟩ (by simp [h.oF])
   have hm : Match (Env.ofMachine st.data [(outOf m, 24), (F m, 56)] (fun _ => 0) 0) SB st.data :=
@@ -526,12 +526,12 @@ theorem old_byte {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < osz m) :
     exact inRange_add (hpre.own hc).2.2.2.1 hi
 
 /-- **From a callee's return to the exit**: the walk back, then the postcondition from the call's outcome. -/
-theorem finish [Host] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k)
+theorem finish [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k)
     (hB : run c jt [] i SB = run rc rj [] 38 SB) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre m)
     (hfit : fits m) (hA : AtCall m d1) (ho : Outcome m d1 st2.data)
     (hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg d1 r) (hdf : st2.data.df = d1.df)
     (hsp : rspOf st2.data = rspOf d1 + 8#64) (hpc : st2.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st2 := by
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st2 := by
   have hB2 := atB_of hpre hA ho hcs hsp
   refine Eventually.mono (fromB hp hB hB2 hpc) fun st3 ⟨hpc3, hsp3, hcs3, hdf3, hfr3, hk3, h16, hok, hnull⟩ =>
     ⟨hpc3, hsp3, ?_⟩
@@ -636,13 +636,13 @@ theorem wfA {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem
   exact Env.wf_of ⟨⟨hpre.oMap.of_kept hk, hpre.oNw⟩, ⟨h1.of_kept hk, h2⟩, trivial⟩ (by simp [h3])
 
 /-- **The walk from a cut to its call**, and the facts at the callee's entry. -/
-theorem toCall [Host] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k) {m : MachineData}
+theorem toCall [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i : Nat} (hp : Placed c k) {m : MachineData}
     (hpre : Pre m) {S : SState} (hcut : cutOk S = true) {st : MachineState} (hm : Match (EA m) S st.data)
     (hpc : st.pc = Host.addrOf (k + i)) {l : Label} {S' : SState}
     (hw : run c jt [] i SC = some [⟨[], S', .call l (i + 1)⟩]) (hS' : callOk S' = true) {R : MachineState → Prop}
     (cont : ∀ st1 : MachineState, st1.pc = Labels.label l ∧ retOf st1.data = Host.addrOf (k + (i + 1)) →
-      AtCall m st1.data → (∀ q ∈ regs10, reg st1.data q = reg st.data q) → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st := by
+      AtCall m st1.data → (∀ q ∈ regs10, reg st1.data q = reg st.data q) → Eventually (stepX) R st1) :
+    Eventually (stepX) R st := by
   obtain ⟨hW, hF, hE⟩ := geo hpre
   have hsp0 := hpre.sp
   obtain ⟨hFm, hFn, hoF, hFW⟩ := frame_ok hpre
@@ -693,12 +693,12 @@ theorem nsz_lt {m : MachineData} (hfit : fits m) : nsz m < 2 ^ 64 := by
   omega
 
 /-- **The `__rust_alloc` path**: no old block. -/
-theorem allocPath [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem allocPath [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hD : run c jt [] 37 SC = run rc rj [] 37 SC) (hB : run c jt [] 38 SB = run rc rj [] 38 SB)
     (hal : Spec (Labels.label "_RNvCseLJZi906U4A_7___rustc12___rust_alloc") RustAlloc.Pre RustAlloc.Post)
     {m : MachineData} (hpre : Pre m) (hfit : fits m) (hc0 : capOf m = 0) {st : MachineState}
     (hm : Match (EA m) wA.S1 st.data) (hpc : st.pc = Host.addrOf (k + 37)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st := by
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st := by
   ok_split wA_ok with hcut1 hdi1 hsi1 hcut2 hdi2 hsi2 hdx2 hcx2 hsp3 hcs3 hl30 hl38 hww3 hr3
   refine toCall hp hpre hcut1 hm hpc (hD.trans wD) wD_ok fun st1 hpc1 hA hr => ?_
   obtain ⟨hW, hF, hE⟩ := geo hpre
@@ -736,12 +736,12 @@ theorem allocPath [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat}
   exact finish (i := 38) hp hB hpre hfit hA ho hsv.1 hsv.2.2 hsp2 hpc2
 
 /-- **The `__rust_realloc` path**: the old block moved. -/
-theorem reallocPath [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem reallocPath [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hC : run c jt [] 30 SC = run rc rj [] 30 SC) (hB : run c jt [] 31 SB = run rc rj [] 38 SB)
     (hrl : Spec (Labels.label "_RNvCseLJZi906U4A_7___rustc14___rust_realloc") Realloc.Pre Realloc.Post)
     {m : MachineData} (hpre : Pre m) (hfit : fits m) (hc0 : capOf m ≠ 0) {st : MachineState}
     (hm : Match (EA m) wA.S2 st.data) (hpc : st.pc = Host.addrOf (k + 30)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st := by
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st := by
   ok_split wA_ok with hcut1 hdi1 hsi1 hcut2 hdi2 hsi2 hdx2 hcx2 hsp3 hcs3 hl30 hl38 hww3 hr3
   refine toCall hp hpre hcut2 hm hpc (hC.trans wC) wC_ok fun st1 hpc1 hA hr => ?_
   obtain ⟨hW, hF, hE⟩ := geo hpre
@@ -833,7 +833,7 @@ theorem reallocPath [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Na
   exact finish (i := 31) hp hB hpre hfit hA hout hcs hdf hsp2 hpc2
 
 /-- **The contract**: placed anywhere, a code whose walks are the reference copy's writes `finish_grow`'s result. -/
-theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hA : run c jt [30, 37] 0 SA = run rc rj [30, 37] 0 SA) (hC : run c jt [] 30 SC = run rc rj [] 30 SC)
     (hD : run c jt [] 37 SC = run rc rj [] 37 SC) (hB : run c jt [] 38 SB = run rc rj [] 38 SB)
     (hB' : run c jt [] 31 SB = run rc rj [] 38 SB)

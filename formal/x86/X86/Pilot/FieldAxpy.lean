@@ -59,7 +59,7 @@ sym_walk restore := run code jumps cuts 31 SX
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `y`, its length, `x` and `a`. -/
 def y (m : MachineData) : BitVec 64 := reg m .rdi
@@ -136,7 +136,7 @@ structure AtExit (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = F m + BitVec.ofNat 64 8
   body : Body m (n m) st.data
 
-omit [Host] in
+omit [XHost] in
 /-- `F + 64` is the return address's. -/
 theorem F_add_64 (m : MachineData) : F m + BitVec.ofNat 64 64 = rspOf m := BitVec.sub_add_cancel _ _
 
@@ -181,7 +181,7 @@ theorem body_entry {m : MachineData} (hpre : Pre m) {S : SState} {d : MachineDat
 /-- **The entry**: the saves made, the machine reaches the loop's head with nothing done, or the exit when `y` is
 empty. -/
 theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Head k m 0 st ∨ AtExit k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Head k m 0 st ∨ AtExit k m st) ⟨m, Host.addrOf k⟩ := by
   let R : List (BitVec 64 × Nat) := [(F m + BitVec.ofNat 64 8, 56)]
   have hmapE : Mapped m.dmem (F m + BitVec.ofNat 64 8) 56 := hpre.fMap.shift (by omega)
   have hnwE : NoWrap (F m + BitVec.ofNat 64 8) 56 := hpre.fNw.shift (by omega) (by omega)
@@ -231,7 +231,7 @@ theorem ret_outside {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < 8) (j :
 /-- **The exit**: the saved registers restored, the machine returns. -/
 theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hA : AtExit k m st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
   obtain ⟨hpc, hsp, hb⟩ := hA
   obtain ⟨d, pc⟩ := st
@@ -285,7 +285,7 @@ theorem Pre.nat {m : MachineData} (hpre : Pre m) :
     (tableAddr.toNat + 16 ≤ (x m).toNat ∨ (x m).toNat + 16 * n m ≤ tableAddr.toNat) :=
   ⟨hpre.yNw, hpre.xNw, hpre.tNw, hpre.fNw, hpre.yx, hpre.yF, hpre.xF, hpre.tF, hpre.ty, hpre.tx⟩
 
-omit [Host] in
+omit [XHost] in
 /-- An element plus a product, in halves. -/
 theorem append_xor (A B : BitVec 64) (P : BitVec 128) :
     (A ^^^ P.extractLsb' 64 64) ++ (B ^^^ P.extractLsb' 0 64) = (A ++ B) ^^^ P := by
@@ -302,7 +302,7 @@ theorem append_xor (A B : BitVec 64) (P : BitVec 128) :
 `field::mul` by its contract, and the machine at the head with `i + 1` done or, the last, at the exit. -/
 theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul.code k')
     {m : MachineData} (hpre : Pre m) (i : Nat) (st : MachineState) (hH : Head k m i st) :
-    Eventually (step1 Host.exe) (fun st' => AtExit k m st' ∨ Head k m (i + 1) st') st := by
+    Eventually (stepX) (fun st' => AtExit k m st' ∨ Head k m (i + 1) st') st := by
   obtain ⟨y0, x0, t0, F0, hyx, hyF, hxF, htF, hty, htx⟩ := hpre.nat
   have hi := hH.lt
   have hB := hH.body

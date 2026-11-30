@@ -16,9 +16,9 @@ open X86.Code.F.Whir_induce_tensor
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem tAt_succ {m : MachineData} {i : Nat} (hi : i < nOf m) :
     tAt m (i + 1) = step (tAt m i) (xAt m i) := by
   unfold tAt
@@ -31,7 +31,7 @@ theorem tAt_succ {m : MachineData} {i : Nat} (hi : i < nOf m) :
 /-- **A turn**: element `len + j` multiplied by `x`; then the next turn, the next outer head or the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64} {c j : Nat}
     {st : MachineState} (hI : In k m i p c j st) :
-    Eventually (step1 Host.exe) (fun st' => In k m i p c (j + 1) st' ∨ Hd k m (i + 1) p c st' ∨ Ret m st') st := by
+    Eventually (stepX) (fun st' => In k m i p c (j + 1) st' ∨ Hd k m (i + 1) p c st' ∨ Ret m st') st := by
   have hc := hI.core
   have hk := hc.cf.kept
   have hb := hc.blk

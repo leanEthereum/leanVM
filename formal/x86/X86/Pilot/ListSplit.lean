@@ -129,7 +129,7 @@ theorem restS_eval [Labels] (E : Env) : restS.eval E = BitVec.ofNat 64 ((E.regs 
   omega
 
 /-- The callee. -/
-def gL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field5g_pow"
+def gL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
 
 /-- The caller's words: the pushes and the return address. -/
 def ws (m : MachineData) : List (Nat × BitVec 64) :=
@@ -149,7 +149,7 @@ def U (m : MachineData) (p q : BitVec 64) : Prop :=
   InRange p 48 q ∨ InRange base size q ∨ InRange (W 64 m) (stack + 64) q ∨ InRange (R 168 m) 104 q
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the stack `malloc` and the pushes use (`Stk 64`), aligned as at a call; `g_pow`'s frame (112
 bytes from 168 below the return address); `out`'s 24 bytes; `g_pow`'s tables and matrix, as `GPow.Pre` asks; all data
@@ -227,7 +227,7 @@ theorem notU {m : MachineData} {d : DataMem} {p : BitVec 64} (hpre : Pre m) (hF 
   · exact not_inRange_of_apart (hW.mono (Nat.le_refl _) (by omega)) ha (hpre.stk.wNw.mono (by omega)) hi h
   · exact not_inRange_of_apart (hK.mono (Nat.le_refl _) (by omega)) ha (hpre.gNw.mono (by omega)) hi h
 
-omit [Host] in
+omit [XHost] in
 theorem G.step {m d d' : MachineData} {p : BitVec 64} (hG : G m p d) {X : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → U m p q)
     (hXw : ∀ q ∈ ws m, ∀ j < 8, ¬X (R 64 m + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 j)) (hk : Kept d.dmem d'.dmem)
@@ -271,7 +271,7 @@ theorem gcall {k i : Nat} {env : Env} {st : MachineState} {m : MachineData} {p :
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = R 64 m + BitVec.ofNat 64 8 →
       reg st'.data .rax = GPowersTask.gpowE m (GPow.eOf st.data) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → G m p st'.data →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (stepX) Q st') : Eventually (stepX) Q st := by
   obtain ⟨hR, hW, hK, w, h0⟩ := nats hpre
   have := hpre.sp
   have hF := fG hpre hsp

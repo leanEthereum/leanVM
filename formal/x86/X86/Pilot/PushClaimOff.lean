@@ -25,12 +25,12 @@ theorem nz_eval [Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h : E.regs .rbx 
   rw [PushClaim.eq_c _ 0 (by decide), BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn] at hc
   exact hc
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The placement at `col`. -/
 def elB (m : MachineData) : BitVec 64 := plOf m + BitVec.ofNat 64 (16 * (colOf m).toNat)
 
-omit [Host] in
+omit [XHost] in
 /-- **Directive 54 for an empty point**: the dangling pointer, nothing allocated. -/
 theorem z_of {m d d' : MachineData} (hpre : Pre m) (hA : A m d) (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df)
     (hsp : rspOf d' = B m + BitVec.ofNat 64 8) (hbx : reg d' .rbx = reg m .r9) (h12 : reg d' .r12 = 8)
@@ -73,7 +73,7 @@ theorem toC {m d : MachineData} (hpre : Pre m) (hA : A m d) {R : List (BitVec 64
   subst hq
   exact absurd rfl hne
 
-omit [Host] in
+omit [XHost] in
 /-- A word of the placements is the entry's. -/
 theorem pl_word {m d : MachineData} (hpre : Pre m) (hA : A m d) {o : Nat} (ho : o + 8 ≤ 16 * plenOf m) :
     word d.dmem (plOf m + BitVec.ofNat 64 o) = word m.dmem (plOf m + BitVec.ofNat 64 o) := by
@@ -92,7 +92,7 @@ theorem from16 {k : Nat} (hp : Placed code k) (hra : Spec (Labels.label raL) Rus
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 16)) (hA : A m st.data) (hs : slotOf (colOf m) = none)
     (hcx : reg st.data .rcx = colOf m) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data) st := by
   obtain ⟨hB, hW, h0, w0, -, -, -, -, -⟩ := geo hpre
   have hlt := hpre.inb hs
   unfold plenOf at hlt
@@ -149,7 +149,7 @@ theorem from32 {k : Nat} (hp : Placed code k) (hra : Spec (Labels.label raL) Rus
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 32)) (hA : A m st.data) {s : BitVec 64}
     (hs : slotOf (colOf m) = some s) (hax : reg st.data .rax = s) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data) st := by
   obtain ⟨hB, hW, h0, w0, -, -, -, -, -⟩ := geo hpre
   have hlt := hpre.inq (by rw [hs]; exact Option.some_ne_none _)
   have hpl : plenOf m = (reg m .rdx).toNat := rfl
@@ -191,7 +191,7 @@ theorem from32 {k : Nat} (hp : Placed code k) (hra : Spec (Labels.label raL) Rus
 /-- **To directive 54**: the pushes, the offset, the point's copy. -/
 theorem head {k : Nat} (hp : Placed code k) (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post))
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data)
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data)
       ⟨m, Host.addrOf k⟩ :=
   Eventually.bind (entry hp hpre) fun _ ⟨hA, h⟩ => h.elim
     (fun ⟨hpc, hs, hcx⟩ => from16 hp hra hmc hpre hpc hA hs hcx)

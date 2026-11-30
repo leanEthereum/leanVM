@@ -97,12 +97,12 @@ theorem subW (x : BitVec 64) {b : Nat} (hb : b ≤ x.toNat) :
 
 theorem onesBytes_length : onesBytes.length = 128 := by decide +kernel
 
-variable [Host]
+variable [XHost]
 
 /-- **Back from `reduce`**: the constant XORed in, `memcpy` of the identities past `min(n, 8)` rows. -/
 theorem rStep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) (st : MachineState) (hR : AR k m st) :
-    Eventually (step1 Host.exe) (AC k m) st := by
+    Eventually (stepX) (AC k m) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hR.base
   have hk := hB.cf.kept
@@ -250,7 +250,7 @@ theorem rStep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
 
 /-- **The result**: the rows copied out, to the exit. -/
 theorem cStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hC : AC k m st) :
-    Eventually (step1 Host.exe) (EX k m) st := by
+    Eventually (stepX) (EX k m) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hC.base
   have hk := hB.cf.kept

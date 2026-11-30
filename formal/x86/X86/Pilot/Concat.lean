@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Concat X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **`concat`'s contract**, given a `malloc` that succeeds and `memcpy`'s contract. -/
 theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))

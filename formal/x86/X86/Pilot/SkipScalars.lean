@@ -109,7 +109,7 @@ theorem r72 (m : MachineData) : R m + BitVec.ofNat 64 72 = rspOf m + 8#64 := by
   exact congrArg _ (by decide)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `next_scalar`'s at each call: no challenge held, at most four pending; the transcript, the proof
 record, every stream scalar from the offset to the end and the stack data memory, apart, not wrapping; the stack
@@ -225,14 +225,14 @@ theorem g_nat {m : MachineData} (hpre : Pre m) :
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem off_lt {m : MachineData} {t : Nat} (ht : t ≤ lenN m - offN m) : offN m + t < 2 ^ 64 := by
   have h1 := (word m.dmem (selfOf m + BitVec.ofNat 64 336)).isLt
   have h2 := (word m.dmem (prOf m + BitVec.ofNat 64 16)).isLt
   unfold offN lenN at *
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- The words outside a call's writes keep their values. -/
 theorem keep {m : MachineData} {d : DataMem} (hf : SameOutside m.dmem d (Fr m)) {a : BitVec 64}
     (ha : ∀ i < 8, ¬Fr m (a + BitVec.ofNat 64 i)) : word d a = word m.dmem a :=
@@ -316,7 +316,7 @@ theorem nsPre {m : MachineData} (hpre : Pre m) {t : Nat} {st : MachineState} (h 
 theorem after {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} {st1 st2 : MachineState}
     (h : AtCall m t st1) (hpc : st2.pc = Host.addrOf (k + 15)) (hsp : rspOf st2.data = rspOf st1.data + 8#64)
     (hQ : NextScalar.Post st1.data st2.data) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ SHead k m (t + 1) st') st2 := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ SHead k m (t + 1) st') st2 := by
   obtain ⟨hG, hR⟩ := g_nat hpre
   have s0 := hpre.sNw; have g0 := hpre.gNw; have p0 := hpre.pNw
   have sG := hpre.sG; have pS := hpre.pS; have pG := hpre.pG; have hsp0 := hpre.sp
@@ -459,7 +459,7 @@ theorem after {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t
 /-- **A turn**: the count done returns `Ok`; else `next_scalar` called, then `after`. -/
 theorem turn {k : Nat} (hp : Placed code k) (hns : Spec (Labels.label nsL) NextScalar.Pre NextScalar.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hH : SHead k m t st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ SHead k m (t + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ SHead k m (t + 1) st') st := by
   obtain ⟨hG, hR⟩ := g_nat hpre
   have s0 := hpre.sNw; have g0 := hpre.gNw; have sG := hpre.sG; have hsp0 := hpre.sp
   unfold NoWrap at s0 g0

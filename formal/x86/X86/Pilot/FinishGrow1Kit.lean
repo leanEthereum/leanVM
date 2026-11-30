@@ -193,7 +193,7 @@ theorem AtB.matchB [Labels] {m d : MachineData} (h : AtB m d) {ret : BitVec 64} 
 
 omit [AllocModel] in
 /-- **The `Ok` leaf of a walk back**: the return, the block written from RAX and R14. -/
-theorem leafB [Host] {m : MachineData} {st st' : MachineState} (h : AtB m st.data) {S : SState} {ret : BitVec 64}
+theorem leafB [XHost] {m : MachineData} {st st' : MachineState} (h : AtB m st.data) {S : SState} {ret : BitVec 64}
     (hok : backOk S = true) (hm : Match (Env.ofMachine st.data [(outOf m, 24), (F m, 40)] (fun _ => 0) ret) S st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.load 1 32 8).eval
       (Env.ofMachine st.data [(outOf m, 24), (F m, 40)] (fun _ => 0) ret))) :
@@ -421,14 +421,14 @@ theorem matchA [Labels] (m : MachineData) : Match (EA m) SA m :=
     trivial trivial trivial
 
 /-- **The walk from a cut to its call**, and the facts at the callee's entry. -/
-theorem toCall [Host] {c : List Directive} {jt : List (Nat × Nat)} {k i e : Nat} (hp : Placed c k) {m : MachineData}
+theorem toCall [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i e : Nat} (hp : Placed c k) {m : MachineData}
     (hpre : Pre e m) {v : Sym} (hv : v.eval (EA m) = BitVec.ofNat 64 (nsz e m)) {S : SState} (hcut : cutOk v S = true)
     {st : MachineState} (hm : Match (EA m) S st.data) (hpc : st.pc = Host.addrOf (k + i)) {l : Label} {S' : SState}
     (hw : run c jt [] i SC = some [⟨[], S', .call l (i + 1)⟩]) (hS' : callOk S' = true) {R : MachineState → Prop}
     (cont : ∀ st1 : MachineState, st1.pc = Labels.label l ∧ retOf st1.data = Host.addrOf (k + (i + 1)) →
       AtCall e m st1.data → (∀ q ∈ regs10, reg st1.data q = reg st.data q) →
-      Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (stepX) R st1) :
+    Eventually (stepX) R st := by
   obtain ⟨hW, hF, hE⟩ := geo hpre
   have hsp0 := hpre.sp
   obtain ⟨hFm, hFn, hoF, hFW⟩ := frame_ok hpre
@@ -562,7 +562,7 @@ theorem reallocStep {e al : Nat} (hal : 16 % al = 0) {m d1 d2 : MachineData} (hp
   · exact .inr (.inr (.inr h))
 
 /-- **The postcondition from the overflow leaf**, the walk from the entry. -/
-theorem overflow [Host] {e al : Nat} {m : MachineData} (hpre : Pre e m) (hnf : ¬fits e al m) {S : SState}
+theorem overflow [XHost] {e al : Nat} {m : MachineData} (hpre : Pre e m) (hnf : ¬fits e al m) {S : SState}
     {st : MachineState} {ret : BitVec 64} (hok : ovOk S = true)
     (hm : Match (Env.ofMachine m [(outOf m, 24), (F m, 40)] (fun _ => 0) ret) S st.data)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 1 32 8).eval

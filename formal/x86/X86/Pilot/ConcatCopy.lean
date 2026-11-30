@@ -28,7 +28,7 @@ theorem zone_eq (m : MachineData) : R 96 m - BitVec.ofNat 64 40 = rspOf m - BitV
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The copy loop's environment: the stack, slice reference `j`. -/
 abbrev EL (k : Nat) (m : MachineData) (j : Nat) (d : MachineData) : Env :=
@@ -56,7 +56,7 @@ structure AtC (k : Nat) (m : MachineData) (b : BitVec 64) (j : Nat) (st : Machin
 
 /-- **Back from `memcpy`** to the length update. -/
 theorem fromC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : BitVec 64} {j : Nat}
-    {st : MachineState} (hC : AtC k m b j st) : Eventually (step1 Host.exe) (AtT k m b j) st := by
+    {st : MachineState} (hC : AtC k m b j st) : Eventually (stepX) (AtT k m b j) st := by
   have hs := hpre.stk
   have hRn := hs.frame.2
   have hRm : Mapped st.data.dmem (R 96 m) 104 := hs.frame.1.of_kept hC.cf.kept

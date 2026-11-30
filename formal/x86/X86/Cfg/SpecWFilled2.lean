@@ -21,7 +21,7 @@ open X86.Sym X86.Code.F.New_call_2
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (outOf m) (16 * (eOf m - sOf m))
 
 section
-variable [Host]
+variable [XHost]
 
 theorem turnW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hH : WHead k m i st) :
@@ -254,7 +254,7 @@ open X86.Sym X86.Code.F.New_call_34
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (outOf m) (32 * (eOf m - sOf m))
 
 section
-variable [Host]
+variable [XHost]
 
 theorem turnW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hH : WHead k m i st) :

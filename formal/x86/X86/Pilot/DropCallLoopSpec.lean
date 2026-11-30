@@ -993,7 +993,7 @@ theorem loop_of {m : MachineData} {B : Bnd} {i : Nat} (hv : ValidP sh m B.ph B.v
     B.v ≤ sh.steps.length ∧ i < nOf m := by rw [hph] at hv; exact hv
 
 /-- **A `free` call leaf** on step `v`'s vector of element `i`, then the next boundary. -/
-theorem at_free [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
+theorem at_free [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
     (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd} {i : Nat}
     (hv : ValidP sh m B.ph B.v i) (hph : B.ph = .loop) (hvl : B.v < sh.steps.length) {c p : Nat}
     (hst : stepAt sh B.v = .vec c p) (hpo : p + 8 ≤ sh.esz) (hc : ewOf sh m i c ≠ 0) (hat : At sh C m B i d)
@@ -1006,8 +1006,8 @@ theorem at_free [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m 
     (hdi : S.reg .rdi = some (.load 2 p 8)) {B' : Bnd} (hph' : B'.ph = .loop) (hv' : B'.v = B.v + 1)
     (hr : regsOk sh S B (trOf B false) (B.ph == .loop && Ph.loop == .loop && !false) B'.rv = true)
     (hcs : ∀ p ∈ B'.rv, calleeSaved p.1 = true) {Q : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' i st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' i st'.data → Eventually (stepX) Q st') :
+    Eventually (stepX) Q st := by
   obtain ⟨hF, hW⟩ := nat_of hpre
   have w0 := hpre.wNw; have hsp0 := hpre.sp
   unfold NoWrap at w0
@@ -1100,7 +1100,7 @@ theorem arg_val [Labels] {m d : MachineData} (hpre : Pre sh C m) {B : Bnd} {i : 
   | _ => simp [argOk] at h
 
 /-- **A callee call leaf** on step `v` of element `i`, then the next boundary. -/
-theorem at_callee [Host] {m d : MachineData} (hpre : Pre sh C m)
+theorem at_callee [XHost] {m d : MachineData} (hpre : Pre sh C m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd} {i : Nat} (hv : ValidP sh m B.ph B.v i)
     (hph : B.ph = .loop) (hvl : B.v < sh.steps.length) {l : Label} {as : List (Reg64 × Sym)}
     (hst : stepAt sh B.v = .call l as)
@@ -1114,8 +1114,8 @@ theorem at_callee [Host] {m d : MachineData} (hpre : Pre sh C m)
     (hao : ∀ a ∈ as, argOk sh S a = true) {B' : Bnd} (hph' : B'.ph = .loop) (hv' : B'.v = B.v + 1)
     (hr : regsOk sh S B (trOf B false) (B.ph == .loop && Ph.loop == .loop && !false) B'.rv = true)
     (hcs : ∀ p ∈ B'.rv, calleeSaved p.1 = true) {Q : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' i st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' i st'.data → Eventually (stepX) Q st') :
+    Eventually (stepX) Q st := by
   obtain ⟨hF, hW⟩ := nat_of hpre
   have w0 := hpre.wNw; have hsp0 := hpre.sp
   unfold NoWrap at w0
@@ -1163,11 +1163,11 @@ theorem lF (m : MachineData) : DropLoop.F (lsh sh) m = F sh m := rfl
 
 variable (sh C) in
 /-- The return. -/
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post sh C m st.data
 
 /-- **A `ret` leaf**: the return, every block freed. -/
-theorem ret_exit [Host] {m d : MachineData} (hpre : Pre sh C m)
+theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh C m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd} {i : Nat} (hv : ValidP sh m B.ph B.v i)
     (hat : At sh C m B i d) {ret : BitVec 64} {S : SState} {st : MachineState}
     (hwf : (Env.ofMachine d (R sh m B.ph i) (fun _ => 0) ret).WF)
@@ -1249,7 +1249,7 @@ theorem entry_at [Labels] {m d : MachineData} (hpre : Pre sh C m)
     · exact h.widen (by omega) (hpre.wNw.mono (by omega)) hpos
 
 /-- **The entry's return**: nothing to free. -/
-theorem entry_ret [Host] {m : MachineData} (hpre : Pre sh C m) {S : SState} {st : MachineState}
+theorem entry_ret [XHost] {m : MachineData} (hpre : Pre sh C m) {S : SState} {st : MachineState}
     (hm : Match (Env.ofMachine m (R sh m .pre 0) (fun _ => 0) 0) S st.data)
     (hwf : (Env.ofMachine m (R sh m .pre 0) (fun _ => 0) 0).WF) (hmem : S.mem = [])
     (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 16 : Nat) : Int)))
@@ -1268,7 +1268,7 @@ theorem entry_ret [Host] {m : MachineData} (hpre : Pre sh C m) {S : SState} {st 
 
 /-- **The contract**: placed anywhere, a code whose walks pass the check frees every block, each callee's by its
 contract (`free` and the callees' contracts as hypotheses). -/
-theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hok : allOk sh c jt bs = true) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hC : ∀ v < sh.steps.length, ∀ l as, stepAt sh v = .call l as →
       Spec (Labels.label l) (C v).Q (CPost (C v).K (C v).blk) ∧ (C v).K ≤ stack + sh.D ∧
@@ -1280,7 +1280,7 @@ theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs 
   have main : ∀ a c' b i, 2 + nOf m * (sh.steps.length + 1) - lin2 sh m (bget bs b).ph (bget bs b).v i = a →
       bs.length - b = c' → b < bs.length → ValidP sh m (bget bs b).ph (bget bs b).v i → ∀ st : MachineState,
       st.pc = Host.addrOf (k + (bget bs b).j) → At sh C m (bget bs b) i st.data →
-      Eventually (step1 Host.exe) (Ret sh C m) st := by
+      Eventually (stepX) (Ret sh C m) st := by
     intro a
     refine Nat.strongRecOn a ?_
     intro a iha c'
@@ -1290,7 +1290,7 @@ theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs 
         (lin2 sh m (bget bs b).ph (bget bs b).v i < lin2 sh m (bget bs t).ph (bget bs t).v i' ∨
           (lin2 sh m (bget bs t).ph (bget bs t).v i' = lin2 sh m (bget bs b).ph (bget bs b).v i ∧ b < t)) →
         ∀ st2 : MachineState, st2.pc = Host.addrOf (k + (bget bs t).j) → At sh C m (bget bs t) i' st2.data →
-        Eventually (step1 Host.exe) (Ret sh C m) st2 := by
+        Eventually (stepX) (Ret sh C m) st2 := by
       intro t ht i' hv' hlt st2 hpc2 hat2
       have hle' := lin2_le hv'
       rcases hlt with hlt | ⟨heq, hbt⟩

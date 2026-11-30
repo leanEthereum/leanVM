@@ -21,12 +21,12 @@ open X86.Pilot.NC28Steps14 X86.Pilot.NC28Steps15 X86.Pilot.NC28Steps16 X86.Pilot
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The `x_at` turns**: from turn `j`, to turn 7. -/
 theorem xturns {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     {m : MachineData} (hpre : Pre m) {b t q j : Nat} (st : MachineState) (hX : X194 k m b t q j st) :
-    Eventually (step1 Host.exe) (X194 k m b t q 7) st :=
+    Eventually (stepX) (X194 k m b t q 7) st :=
   Sym.loop (Q := X194 k m b t q 7) (fun n st => ∃ j, X194 k m b t q j st ∧ n = 7 - j)
     (fun _ st ⟨j, hX, hn⟩ => by
       by_cases hj : j < 7
@@ -39,7 +39,7 @@ theorem xturns {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) X
 theorem chunk {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post) {m : MachineData} (hpre : Pre m)
     {b t q : Nat} (st : MachineState) (hC : C119 k m b t q st) :
-    Eventually (step1 Host.exe) (fun st' => C119 k m b t (q + 1) st' ∨ F279 k m b t st') st :=
+    Eventually (stepX) (fun st' => C119 k m b t (q + 1) st' ∨ F279 k m b t st') st :=
   Eventually.bind (hstep0 hp hxat hpre st hC) fun s1 h1 =>
   Eventually.bind (xturns hp hxat hpre s1 h1) fun s2 h2 =>
   Eventually.bind (ustep0 hp hmul hpre s2 h2) fun s3 h3 =>
@@ -51,7 +51,7 @@ theorem chunk {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) Xm
 /-- **The chunks loop**: from chunk `q`'s head, to the item's sums. -/
 theorem chunks {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post) {m : MachineData} (hpre : Pre m)
-    {b t q : Nat} (st : MachineState) (hC : C119 k m b t q st) : Eventually (step1 Host.exe) (F279 k m b t) st :=
+    {b t q : Nat} (st : MachineState) (hC : C119 k m b t q st) : Eventually (stepX) (F279 k m b t) st :=
   Sym.loop (Q := F279 k m b t) (fun n st => ∃ q, C119 k m b t q st ∧ n = cnt m t - q)
     (fun _ st ⟨q, hC, hn⟩ => Eventually.mono (chunk hp hxat hmul hpre st hC) fun _ h => h.elim
       (fun hC' => .inr ⟨cnt m t - (q + 1), by have := hC'.lt; omega, q + 1, hC', rfl⟩) .inl) ⟨q, hC, rfl⟩
@@ -64,7 +64,7 @@ theorem item {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) Whi
     (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) {b t : Nat}
     (st : MachineState) (hI : I43 k m b t st) :
-    Eventually (step1 Host.exe) (fun st' => I43 k m b (t + 1) st' ∨ S370 k m b st') st :=
+    Eventually (stepX) (fun st' => I43 k m b (t + 1) st' ∨ S370 k m b st') st :=
   Eventually.bind (istep hp hpre st hI) fun s1 h1 =>
   Eventually.bind (rstep1 hp hrow hpre s1 h1) fun s2 h2 =>
   Eventually.bind (rstep2 hp hrow hpre s2 h2) fun s3 h3 =>
@@ -80,7 +80,7 @@ theorem items {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) Wh
     (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) {b t : Nat}
-    (st : MachineState) (hI : I43 k m b t st) : Eventually (step1 Host.exe) (S370 k m b) st :=
+    (st : MachineState) (hI : I43 k m b t st) : Eventually (stepX) (S370 k m b) st :=
   Sym.loop (Q := S370 k m b) (fun n st => ∃ t, I43 k m b t st ∧ n = hiB m b - t)
     (fun _ st ⟨t, hI, hn⟩ => Eventually.mono (item hp hrow hms hxat hmul hmc hpre st hI) fun _ h => h.elim
       (fun hI' => .inr ⟨hiB m b - (t + 1), by have := hI.it.lt; omega, t + 1, hI', rfl⟩) .inl) ⟨t, hI, rfl⟩

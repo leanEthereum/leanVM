@@ -20,8 +20,8 @@ open X86.Sym X86.Code.F.Execute_hint_name
 
 @[expose] public section
 
-def lenL : Label := ".Lswitch.table._RNvNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7execute9hint_name"
-def ptrL : Label := ".Lswitch.table._RNvNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7execute9hint_name.852"
+def lenL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute9hint_name"
+def ptrL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute9hint_name.808"
 
 /-- The index, EDI. -/
 def xS : Sym := .un .trunc .W32 (.reg .rdi)
@@ -46,7 +46,7 @@ theorem zext8 : ∀ b < 2 ^ 8, UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) =
 def idxOf (m : MachineData) : Nat := (m.regs.get64 .rdi).toNat % 2 ^ 32
 
 section
-variable [Host]
+variable [XHost]
 
 def lenT : BitVec 64 := (Labels.label lenL).toBitVec
 def ptrT : BitVec 64 := (Labels.label ptrL).toBitVec

@@ -22,9 +22,9 @@ open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.XmulXAt
 
 @[expose] public section
 
-def jtL : Label := ".LJTI162_0"
-def selfL : Label := "_RNvNtCs4nM0eZA0bsD_19stable_lean_vm_core4leaf8coord_at"
-def gpowL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field5g_pow"
+def jtL : Label := ".LJTI156_0"
+def selfL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core4leaf8coord_at"
+def gpowL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
 
 /-- `p + 8 i`. -/
 def ix (p i : Sym) : Sym := .bin .add .W64 p (.bin .mul .W64 i (.lit 8))

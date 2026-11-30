@@ -112,7 +112,7 @@ theorem done_le {m : MachineData} {V : MachineData → Nat → Nat → BitVec 64
   ⟨fun _ h1 h2 => absurd h2 (by omega), fun _ _ h1 h2 h3 => absurd h3 (by omega)⟩
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The pushes: the saves and the return address as `CallFrame` has them, RSP at the frame's base plus 5888. -/
 theorem push_cf {m : MachineData} (hpre : Pre m) {st1 : MachineState}
@@ -151,7 +151,7 @@ theorem push_cf {m : MachineData} (hpre : Pre m) {st1 : MachineState}
 /-- **The entry**: the pushes, the frame, the closure's copies; the first task's head, or no tasks. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     (V : MachineData → Nat → Nat → BitVec 64) :
-    Eventually (step1 Host.exe) (fun st => At32 k m V (sOf m) st ∨ EX k m V st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => At32 k m V (sOf m) st ∨ EX k m V st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hSA := mapSA hpre (Kept.refl _)
   let E0 := Env.ofMachine m [(SA m, 56)] (fun _ => 0) 0
@@ -242,7 +242,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 /-- **The exit**: the saves popped, the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     {V : MachineData → Nat → Nat → BitVec 64} (st : MachineState) (hX : EX k m V st) :
-    Eventually (step1 Host.exe) (Ret V m) st := by
+    Eventually (stepX) (Ret V m) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hcf := hX.cf
   obtain ⟨hmS, hnS⟩ := mapSA hpre hcf.kept

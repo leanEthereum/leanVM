@@ -89,7 +89,7 @@ def cAt (m : MachineData) (t q : Nat) : Nat := 4096 * kk m t + 8 * q
 def elW (d : DataMem) (P : BitVec 64) (i h : Nat) : BitVec 64 := word d (P + BitVec.ofNat 64 (16 * i + 8 * h))
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Chunk `q`'s element `e`, word `h`: `f`, `g`, `w0`, `w1`, `x_at(lf, c + e)`, `w0 + w1`. -/
 def fW (m : MachineData) (t q e h : Nat) : BitVec 64 := elW m.dmem (lfA m t) (cAt m t q + e) h
@@ -141,7 +141,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (32, m.regs.get64 .r15), (40, m.regs.get64 .rbp), (48, word m.dmem (rspOf m))]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition. The data the task reads, each data memory, not wrapping, apart from the stack and the slots,
 and apart from what one walk reads with it; the slots apart from the stack; DF clear. The Rust's bounds: `blocks`
@@ -499,7 +499,7 @@ theorem geo {m : MachineData} (h : 3792 ≤ (rspOf m).toNat) :
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The places of the frame, the saves and the stack. -/
 theorem gp {m : MachineData} (hpre : Pre m) :

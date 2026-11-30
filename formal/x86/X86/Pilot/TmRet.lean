@@ -16,11 +16,11 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map X86.Pilot.T
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Turn 2's stores and the return**: `out` the three layouts. -/
 theorem storeRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hT : ST k m 2 st) : Eventually (step1 Host.exe)
+    (hT : ST k m 2 st) : Eventually (stepX)
       (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
   have hk := hT.inv.cf.kept
   obtain ⟨hB, hW, h0, w0, wG, b0, o0, oW, oG, -, -, -⟩ := geo hpre

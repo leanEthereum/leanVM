@@ -4,16 +4,16 @@ public import X86.Pilot.DropCallLoopCopies
 public import X86.Pilot.DropCallSeq
 public import X86.Code.F.Drop_6
 public meta import X86.Code.F.Drop_6
+public import X86.Code.F.Ptr_drop_glue_12
+public meta import X86.Code.F.Ptr_drop_glue_12
 public import X86.Code.F.Ptr_drop_glue_13
 public meta import X86.Code.F.Ptr_drop_glue_13
-public import X86.Code.F.Ptr_drop_glue_14
-public meta import X86.Code.F.Ptr_drop_glue_14
 public import X86.Code.F.Drop_3
 public meta import X86.Code.F.Drop_3
+public import X86.Code.F.Ptr_drop_glue_7
+public meta import X86.Code.F.Ptr_drop_glue_7
 public import X86.Code.F.Ptr_drop_glue_8
 public meta import X86.Code.F.Ptr_drop_glue_8
-public import X86.Code.F.Ptr_drop_glue_9
-public meta import X86.Code.F.Ptr_drop_glue_9
 public meta import X86.Sym
 
 /-!
@@ -42,7 +42,7 @@ theorem allOk_D (P : Nat) (sv : List (Reg64 × Nat)) (D esz : Nat) (st : List Dr
 /-- `Vec<Block>`'s elements: 80 bytes, the coordinates' drop at 16, then the padding's buffer at 40. -/
 def blocks6 (D : Nat) : Shape :=
   ⟨24, [(.r14, 24), (.rbx, 16)], D, 80,
-    [.call X86.Code.F.Ptr_drop_glue_14.sym [(.rdi, .ptr 2 16)], .vec 40 48]⟩
+    [.call X86.Code.F.Ptr_drop_glue_13.sym [(.rdi, .ptr 2 16)], .vec 40 48]⟩
 
 def blocks6B : List Bnd :=
   let R : List (Reg64 × KV) := [(.r14, .aff (elemA 80 48)), (.rbx, .aff downA)]
@@ -57,7 +57,7 @@ theorem blocks6_ok (D : Nat) : allOk (blocks6 D) X86.Code.F.Drop_6.code X86.Code
 /-- `Vec<(AggregateClaims, AggregateProof)>`'s elements: 160 bytes, the claims' drop glue at 0, the proof's at 88. -/
 def pairs3 : Shape :=
   ⟨24, [(.r14, 24), (.rbx, 16)], 96, 160,
-    [.call X86.Code.F.Ptr_drop_glue_8.sym [(.rdi, .ptr 2 0)], .call X86.Code.F.Ptr_drop_glue_9.sym [(.rdi, .ptr 2 88)]]⟩
+    [.call X86.Code.F.Ptr_drop_glue_7.sym [(.rdi, .ptr 2 0)], .call X86.Code.F.Ptr_drop_glue_8.sym [(.rdi, .ptr 2 88)]]⟩
 
 def pairs3B : List Bnd :=
   let R : List (Reg64 × KV) := [(.r14, .aff (elemA 160 0)), (.rbx, .aff downA)]
@@ -87,11 +87,11 @@ def layoutB : List Bnd :=
   [(4, 0, [(.rdi, .ptr 0 0)]), (9, 1, r 8), (13, 2, r 8), (18, 3, r 32), (22, 4, r 32), (27, 5, r 56), (31, 6, r 56)]
 
 theorem layout_ok0 :
-    allOk (layout 0) X86.Code.F.Ptr_drop_glue_13.code X86.Code.F.Ptr_drop_glue_13.jumps layoutB = true := by
+    allOk (layout 0) X86.Code.F.Ptr_drop_glue_12.code X86.Code.F.Ptr_drop_glue_12.jumps layoutB = true := by
   decide +kernel
 
 theorem layout_ok (D : Nat) :
-    allOk (layout D) X86.Code.F.Ptr_drop_glue_13.code X86.Code.F.Ptr_drop_glue_13.jumps layoutB = true :=
+    allOk (layout D) X86.Code.F.Ptr_drop_glue_12.code X86.Code.F.Ptr_drop_glue_12.jumps layoutB = true :=
   (allOk_D _ _ _ _ _ _ _ _).trans layout_ok0
 
 end DropCallSeq

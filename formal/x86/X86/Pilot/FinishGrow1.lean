@@ -51,7 +51,7 @@ theorem nsz_eval [Labels] {m : MachineData} : (Sym.reg .rcx).eval (EA m) = BitVe
   rw [nsz, Nat.one_mul, ncOf, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **From a call's return to the exit**: the walk back, its `Ok` leaf; the null leaf excluded. -/
 theorem back {k i : Nat} (hp : Placed code k) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre 1 m)
@@ -59,7 +59,7 @@ theorem back {k i : Nat} (hp : Placed code k) {m d1 : MachineData} {st2 : Machin
     (hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg d1 r) (hdf : st2.data.df = d1.df)
     (hsp : rspOf st2.data = rspOf d1 + 8#64) (hi : run code jumps [] i SB = run code jumps [] 14 SB)
     (hpc : st2.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post 1 1 m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post 1 1 m st.data)
       st2 := by
   have hB := atB_of hpre hA ho hcs hsp
   refine walk_then hp (hi.trans wB) (hB.wf (ret := 0)) (by walk_ret) hpc hB.matchB

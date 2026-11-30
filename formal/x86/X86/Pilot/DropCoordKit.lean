@@ -167,7 +167,7 @@ structure Com (m d : MachineData) : Prop where
   elems : SameB m.dmem d.dmem (pt m) (32 * ln m)
 
 /-- The head of the loop at element `i`: elements `0` to `i - 1` done. -/
-structure Hd [Host] (k N : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Hd [XHost] (k N : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 12)
   rsp : rspOf st.data = F m + BitVec.ofNat 64 8
   com : Com m st.data
@@ -177,7 +177,7 @@ structure Hd [Host] (k N : Nat) (m : MachineData) (i : Nat) (st : MachineState) 
   eff : Eff m st.data (ks N m i) (W (N + 1) m) (K (N + 1))
 
 /-- After element `i`. -/
-structure Bd [Host] (k N : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+structure Bd [XHost] (k N : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 17)
   rsp : rspOf st.data = F m + BitVec.ofNat 64 8
   com : Com m st.data
@@ -187,7 +187,7 @@ structure Bd [Host] (k N : Nat) (m : MachineData) (i : Nat) (st : MachineState) 
   eff : Eff m st.data (ks N m (i + 1)) (W (N + 1) m) (K (N + 1))
 
 /-- The exit: every element done. -/
-structure Xd [Host] (k N : Nat) (m : MachineData) (st : MachineState) : Prop where
+structure Xd [XHost] (k N : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 21)
   rsp : rspOf st.data = F m + BitVec.ofNat 64 8
   com : Com m st.data

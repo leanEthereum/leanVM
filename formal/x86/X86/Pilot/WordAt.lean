@@ -42,8 +42,8 @@ sym_walk wC := run code jumps [] 19 SC
 def sumS : Sym := .bin .add .W64 (.un .trunc .W32 (.reg .rcx)) (.un .trunc .W32 (.reg .r8))
 
 /-- The callees. -/
-def cellL : Label := "_RNvMs6_NtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7executeNtB5_3Mem4cell"
-def faultL : Label := "_RNvNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7execute5fault"
+def cellL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem4cell"
+def faultL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute5fault"
 
 def kept4 : List Reg64 := [.rbp, .r12, .r13, .r15]
 
@@ -146,7 +146,7 @@ theorem out_frame {m : MachineData} (hs : Stk 96 m) {a : BitVec 64} {n : Nat} (h
   exact fun i hi => not_inRange_of_apart hA' ha ((frame_ok hs).2.mono (by omega)) hi
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Cell `c`'s address: in its page, or the unwritten cell. -/
 def srcC (m : MachineData) : BitVec 64 :=
@@ -203,7 +203,7 @@ structure At (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop wh
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- The exit's callee-saved registers: the popped from the frame, the others kept since the entry. -/
 theorem exit_regs {m d : MachineData} {B : BitVec 64} (hcf : CallFrame m B (ws m) d)
     (hk : ∀ q ∈ kept4, reg d q = reg m q) :
@@ -228,7 +228,7 @@ theorem exit_regs {m d : MachineData} {B : BitVec 64} (hcf : CallFrame m B (ws m
 /-- **The cell**: from the test's taken side, `Mem::cell` into the frame, `Ok` and its word into the result. -/
 theorem okPath {k : Nat} (hp : Placed code k) (hcell : Spec (Labels.label cellL) MemCell.Pre MemCell.Post)
     {m : MachineData} (hpre : Pre m) (hlt : cOf m < 2 ^ 28) (st : MachineState) (hA : At k m 15 st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hs := hpre.stk
   have cp := hpre.cell hlt
   obtain ⟨hB, hW, h0, w0⟩ := nats hs
@@ -378,7 +378,7 @@ theorem okPath {k : Nat} (hp : Placed code k) (hcell : Spec (Labels.label cellL)
 result. -/
 theorem errPath {k : Nat} (hp : Placed code k)
     (hfault : Spec (Labels.label faultL) ExecFault.Pre ExecFault.Post) {m : MachineData} (hpre : Pre m)
-    (hge : 2 ^ 28 ≤ cOf m) (st : MachineState) (hA : At k m 10 st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hge : 2 ^ 28 ≤ cOf m) (st : MachineState) (hA : At k m 10 st) : Eventually (stepX) (Ret m) st := by
   have hs := hpre.stk
   obtain ⟨hB, hW, h0, w0⟩ := nats hs
   obtain ⟨hBm0, hBn⟩ := frame_ok hs

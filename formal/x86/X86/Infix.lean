@@ -6,8 +6,9 @@ public import Kraken.Data.List.Infix
 # Where a list sits in a concatenation
 
 `List.isInfixAt_flatten_of`: the `i`th list of `ls` sits in `ls.flatten` after the lengths of the
-lists before it, which `List.sum_take_succ` gives block after block; `List.IsInfixAt.trans` composes two such facts. The ingested programs
-(`X86.Code.F.*`) give each block's index in its function by them. From leanVM PR #837 (Kevaundray Wedderburn).
+lists before it, which `List.sum_lengths_take_succ` gives block after block; `List.IsInfixAt.trans`
+composes two such facts. The ingested programs (`X86.Code.F.*`) give each block's index in its
+function by them. From leanVM PR #837 (Kevaundray Wedderburn).
 -/
 
 namespace List
@@ -61,7 +62,7 @@ public theorem drop_succ_of {β : Type _} {ls t : List β} {i : Nat} {a : β} (h
   rwa [List.tail_drop, List.tail_cons] at h1
 
 /-- The lengths of the first `i + 1` lists: those of the first `i`, then the `i`th's. -/
-public theorem sum_take_succ {ls : List (List α)} {i k : Nat} {a : List α} (ha : ls[i]? = some a)
+public theorem sum_lengths_take_succ {ls : List (List α)} {i k : Nat} {a : List α} (ha : ls[i]? = some a)
     (hk : ((ls.take i).map List.length).sum = k) : ((ls.take (i + 1)).map List.length).sum = k + a.length := by
   rw [List.take_add_one, ha, ← hk]
   simp

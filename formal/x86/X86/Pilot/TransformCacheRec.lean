@@ -17,7 +17,7 @@ open X86.Pilot.NttButterfly (fwdU fwdV)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The recursive call's precondition. -/
 theorem recPre {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) {d : MachineData}
@@ -118,7 +118,7 @@ theorem recT {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j < rOf m) {d : Ma
 theorem callRec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     (hself : Spec (Labels.label selfL) (fun m' => Pre m' ∧ rOf m' < rOf m) Post) {j : Nat} {x : BitVec 64}
     {c : Nat → BitVec 64} (st : MachineState) (hB : AtBf k m j x c st) :
-    Eventually (step1 Host.exe) (AtRec k m j x c) st := by
+    Eventually (stepX) (AtRec k m j x c) st := by
   obtain ⟨hkm, hkn⟩ := frame_ok hpre hB.cf.kept
   have ⟨_, hn2, hn3⟩ := turn_nat hpre hB.lt
   have hjr := hB.lt

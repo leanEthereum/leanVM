@@ -36,7 +36,7 @@ sym_walk wC := run code jumps [] 30 SC
 
 def kept3 : List Reg64 := [.rbp, .r12, .r13]
 def t32 (q : Reg64) : Sym := .un .trunc .W32 (.reg q)
-def waL : Label := "_RNvNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu7execute7word_at"
+def waL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute7word_at"
 
 theorem wA_ok : (wA.S0.reg .rdi == some (.ptr 0 16) && wA.S0.reg .rsp == some (.ptr 0 0) &&
     wA.S0.reg .rsi == some (.reg .rdi) && wA.S0.reg .rdx == some (.reg .rsi) && wA.S0.reg .rcx == some (t32 .rdx) &&
@@ -234,7 +234,7 @@ theorem exit_regs {m d : MachineData} {B : BitVec 64} (hcf : CallFrame m B (ws m
     · exact absurd (by simp) hn
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Cell `c`'s address: in its page, or the unwritten cell. -/
 def srcK (m : MachineData) : BitVec 64 :=
@@ -405,7 +405,7 @@ theorem faultPath {k : Nat} (hp : Placed code k)
     (tf : SameOutside m.dmem st.data.dmem (InRange (W 192 m) (stack + 192))) (hhi : hi m ≠ 0) (st1 : MachineState)
     (hm1 : Match (Env.ofMachine st.data [(R 96 m, 104)] (fun _ => 0) (Host.addrOf (k + 30)).toBitVec) wB.S1 st1.data)
     (hpc1 : Stop.Ok (Env.ofMachine st.data [(R 96 m, 104)] (fun _ => 0) (Host.addrOf (k + 30)).toBitVec) k st1
-      (.call WordAt.faultL 30)) : Eventually (step1 Host.exe) (Ret m) st1 := by
+      (.call WordAt.faultL 30)) : Eventually (stepX) (Ret m) st1 := by
   have hs := hpre.stk
   obtain ⟨hR, hW, h0, w0⟩ := nats hs
   obtain ⟨hBm0, hBn⟩ := frame_ok hs
@@ -534,7 +534,7 @@ theorem tail {k : Nat} (hp : Placed code k)
     (st : MachineState) (hpc : st.pc = Host.addrOf (k + 14)) (hsp : rspOf st.data = R 96 m + BitVec.ofNat 64 8)
     (h15 : reg st.data .r15 = R 96 m + BitVec.ofNat 64 16) (h14 : reg st.data .r14 = reg m .r8)
     (hbx : reg st.data .rbx = reg m .r9) (hkeep : ∀ q ∈ kept3, reg st.data q = reg m q)
-    (hcf : CallFrame m (R 96 m) (ws m) st.data) (hres : Res m st.data) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hcf : CallFrame m (R 96 m) (ws m) st.data) (hres : Res m st.data) : Eventually (stepX) (Ret m) st := by
   have hs := hpre.stk
   obtain ⟨hR, hW, h0, w0⟩ := nats hs
   obtain ⟨hBm0, hBn⟩ := frame_ok hs

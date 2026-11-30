@@ -20,7 +20,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **θ's `D`, the end of `x`** (397): `D` done through `x`. -/
 structure D397 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r x : Nat) (st : MachineState) :
@@ -40,7 +40,7 @@ structure D397 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r x
 /-- **The setup of `x`** (366 to 383). -/
 theorem d366 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x : Nat} (st : MachineState) (hD : D366 k m g sP uP oP r x st) :
-    Eventually (step1 Host.exe) (D383 k m g sP uP oP r x 0) st := by
+    Eventually (stepX) (D383 k m g sP uP oP r x 0) st := by
   have hP := hpre.toPre
   have htf := hD.rb.rf.tf
   have hcf := htf.cf
@@ -98,7 +98,7 @@ theorem d366 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **The turn at `z`** (383): `D[x][z]` written, to the next `z` or the end of `x`. -/
 theorem d383 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x z : Nat} (st : MachineState) (hD : D383 k m g sP uP oP r x z st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => D383 k m g sP uP oP r x (z + 1) st' ∨ D397 k m g sP uP oP r x st') st := by
   have hP := hpre.toPre
   have htf := hD.rb.rf.tf
@@ -243,7 +243,7 @@ theorem d383 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **The turns of `x`** (383 to 397). -/
 theorem dz {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x z : Nat} (st : MachineState) (hD : D383 k m g sP uP oP r x z st) :
-    Eventually (step1 Host.exe) (D397 k m g sP uP oP r x) st :=
+    Eventually (stepX) (D397 k m g sP uP oP r x) st :=
   Sym.loop (Q := D397 k m g sP uP oP r x) (fun n st => ∃ z, D383 k m g sP uP oP r x z st ∧ n = 64 - z)
     (fun _ st ⟨z, hD, hn⟩ => Eventually.mono (d383 hp hpre st hD) fun _ h => h.elim
       (fun h' => .inr ⟨64 - (z + 1), by have := h'.z64; have := hD.z64; omega, z + 1, h', rfl⟩) .inl)
@@ -252,7 +252,7 @@ theorem dz {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g :
 /-- **The end of `x`** (397): the next `x`, or ρ and π's first lane (406). -/
 theorem d397 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x : Nat} (st : MachineState) (hD : D397 k m g sP uP oP r x st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => D366 k m g sP uP oP r (x + 1) st' ∨ P406 k m g sP uP oP r 0 st') st := by
   have hP := hpre.toPre
   have htf := hD.rb.rf.tf
@@ -311,7 +311,7 @@ theorem d397 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **θ's `D`** (366 to 406). -/
 theorem dx {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x : Nat} (st : MachineState) (hD : D366 k m g sP uP oP r x st) :
-    Eventually (step1 Host.exe) (P406 k m g sP uP oP r 0) st :=
+    Eventually (stepX) (P406 k m g sP uP oP r 0) st :=
   Sym.loop (Q := P406 k m g sP uP oP r 0) (fun n st => ∃ x, D366 k m g sP uP oP r x st ∧ n = 5 - x)
     (fun _ st ⟨x, hD, hn⟩ => Eventually.bind (d366 hp hpre st hD) fun s1 h1 =>
       Eventually.bind (dz hp hpre s1 h1) fun s2 h2 =>

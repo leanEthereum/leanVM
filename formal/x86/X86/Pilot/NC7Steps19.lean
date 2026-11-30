@@ -19,7 +19,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The round latch** (306): round `r` done. -/
 structure N306 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r : Nat) (st : MachineState) :
@@ -53,13 +53,13 @@ structure F44 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (st :
   rbx : reg st.data .rbx = BitVec.ofNat 64 (3 * g)
   pf : PF m g oP st.data.dmem
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem apart_ne {a b : BitVec 64} {n k : Nat} (h : Apart a n b k) (hn : 0 < n) (hk : 0 < k) : a ≠ b := by
   rintro rfl
   unfold Apart at h
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- A block through a change outside it. -/
 theorem Blk.so {m : MachineData} {d d' : DataMem} {p : BitVec 64} {n : Nat} (hb : Blk m d p n)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ i < n, ¬X (p + BitVec.ofNat 64 i))
@@ -137,7 +137,7 @@ theorem PF.step {m : MachineData} (hpre : Pre m) {g : Nat} {oP : BitVec 64} {d d
   · rw [hw g' h1 h2]
     exact h.oD g' h1 h2
 
-omit [Host] in
+omit [XHost] in
 theorem RF.of_eq {m : MachineData} {g : Nat} {sP uP oP : BitVec 64} {d d' : MachineData} (h : RF m g sP uP oP d)
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) (hsp : rspOf d' = rspOf d) : RF m g sP uP oP d' :=
   ⟨NC7Steps7.TF.of_eq h.tf hd hdf hsp, hd ▸ h.oB, h.os, h.ou, hd ▸ h.oD⟩

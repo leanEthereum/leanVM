@@ -77,12 +77,12 @@ theorem bk_eqd {m : MachineData} {b : Nat} {p : BitVec 64} {d d' : MachineData} 
     (hcf : CallFrame m (G m) (ws m) d') (hd : d'.dmem = d.dmem) (hrg : Rg m d') : Bk m b p d' :=
   ⟨h1, h2, ⟨hcf, hd ▸ hB.done, hd ▸ hB.frame⟩, hrg, hd ▸ ha, hd ▸ h64⟩
 
-variable [Host]
+variable [XHost]
 
 /-- **Back from `from_elem`**: `block(b, n, blocks)`. -/
 theorem astep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} (st : MachineState) (hA : A31 k m b p st) :
-    Eventually (step1 Host.exe) (A38 k m b p) st := by
+    Eventually (stepX) (A38 k m b p) st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hb : b ≤ eOf m := Nat.le_of_lt hA.lt
   have hB := hA.bs

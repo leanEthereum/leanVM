@@ -58,9 +58,9 @@ theorem rsi_next {j : Nat} : BinOp.apply .add .W64 (BitVec.ofNat 64 j) (BitVec.o
   rw [← BitVec.ofNat_add]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- Group `t`'s key is word `t` of the entry's groups. -/
 theorem xs_key {m : MachineData} {t : Nat} (ht : t < lenM m) :
     ((xsOf m).getD t []).head? = some (word m.dmem (slot m t)) := by
@@ -68,7 +68,7 @@ theorem xs_key {m : MachineData} {t : Nat} (ht : t < lenM m) :
   rw [AddTerm.elems_getD ht, head_elem]
   rfl
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- The first match is the acted-on group. -/
 theorem g_found {m : MachineData} {j : Nat} (hj : j < lenM m) (hmiss : ∀ t < j, word m.dmem (slot m t) ≠ mnOf m)
     (hk : word m.dmem (slot m j) = mnOf m) : gOf m = j := by
@@ -78,7 +78,7 @@ theorem g_found {m : MachineData} {j : Nat} (hj : j < lenM m) (hmiss : ∀ t < j
     exact fun h => hmiss t ht (Option.some.inj h)
   · rw [xs_key hj, hk]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- No match: a new group. -/
 theorem g_none {m : MachineData} (hmiss : ∀ t < lenM m, word m.dmem (slot m t) ≠ mnOf m) : gOf m = lenM m := by
   unfold gOf
@@ -92,7 +92,7 @@ theorem g_none {m : MachineData} (hmiss : ∀ t < lenM m, word m.dmem (slot m t)
 /-- **One comparison**: group `j` found (the tail), the next head, or the scan done (the push's test). -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 22)) (hH : Hd m j st) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + 52) ∧ Tj m st') ∨
+    Eventually (stepX) (fun st' => (st'.pc = Host.addrOf (k + 52) ∧ Tj m st') ∨
       (st'.pc = Host.addrOf (k + 22) ∧ Hd m (j + 1) st') ∨
       (st'.pc = Host.addrOf (k + 29) ∧ Pt m (lenM m) st')) st := by
   have hj := hH.lt

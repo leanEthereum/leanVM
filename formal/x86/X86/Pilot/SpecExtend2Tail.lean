@@ -42,7 +42,7 @@ theorem win_not_old {m : MachineData} (h : Pre m) {b : BitVec 64} {k : Nat} (h1 
   obtain ⟨-, -, -, -, -, hap, -⟩ := h.hdr.own hc
   exact apart_in hap.symm h1 h2
 
-variable [Host]
+variable [XHost]
 
 /-- At `memcpy`'s call: `n ≠ 0`, room made. -/
 structure AtMc (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -93,7 +93,7 @@ theorem mcGeo {k : Nat} {m : MachineData} (h : Pre m) {st : MachineState} (hA : 
   obtain ⟨-, -, -, -, -, -, hap⟩ := h.hdr.own hc
   exact hap.symm
 
-omit [Host] in
+omit [XHost] in
 /-- The window's numbers. -/
 theorem fz {m : MachineData} (h : Pre m) :
     (F m - BitVec.ofNat 64 40).toNat = (rspOf m).toNat - 88 ∧ (WS m).toNat = (rspOf m).toNat - (stack + 264) ∧
@@ -136,7 +136,7 @@ theorem fw {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : 8 ≤ p.
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- What `memcpy` keeps, as the walk back needs it. -/
 structure AfterMc (m : MachineData) (st st1 : MachineState) : Prop where
@@ -173,7 +173,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 /-- **From `memcpy`'s call** to the return. -/
 theorem fromMc {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (h : Pre m) (st : MachineState) (hA : AtMc k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have g := mcGeo h hA
   obtain ⟨hZ, hW, hF, hE, hsp⟩ := fz h
   have hn : 0 < bOf m := Nat.pos_of_ne_zero hA.n0

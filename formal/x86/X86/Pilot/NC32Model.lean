@@ -103,7 +103,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (Xr m (128 * (eOf m - sOf m))) ∧ Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -153,7 +153,7 @@ structure Body (m : MachineData) (i j : Nat) (d : MachineData) : Prop where
     word d.dmem (F m + BitVec.ofNat 64 (16 + 16 * t)) = eHi m i t
 
 section
-variable [Host]
+variable [XHost]
 
 /-- At element `j`'s turn (the copy once `j = 8`). -/
 def Inner (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop :=

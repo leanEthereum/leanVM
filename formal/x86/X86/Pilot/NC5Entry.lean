@@ -20,11 +20,11 @@ theorem rsi_s (m : MachineData) : m.regs.get64 .rsi = BitVec.ofNat 64 (sOf m) :=
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The entry**: the first slot's head, or the exit. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => H37 k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => H37 k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have k1 := hpre.kNw
   have c1 := hpre.cNw

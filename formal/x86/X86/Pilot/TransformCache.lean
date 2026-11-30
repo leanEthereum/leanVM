@@ -19,11 +19,11 @@ open X86.Sym X86.Code.F.Transform_in_cache
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The entry**: the return if the block is `num_ntts` words (`r = 0`), else turn 0's head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨
+    Eventually (stepX) (fun st => Ret m st ∨
       Head k m 0 (idxOf m) (fun i => word m.dmem (blkAt m i)) st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hkm, hkn⟩ := frame_ok hpre (Kept.refl _)
   have hlen := hpre.lenLt
@@ -119,7 +119,7 @@ theorem spec {k : Nat} (hp : Placed code k) (htw : Spec (Labels.label twL) Twidd
     (hbf : Spec (Labels.label bfL) NttButterfly.Pre NttButterfly.Post) : Spec (Host.addrOf k) Pre Post := by
   refine Spec.rec_placed hp entry_at rOf fun n hself m ⟨hpre, hn⟩ => ?_
   subst hn
-  show Eventually (step1 Host.exe) (Ret m) ⟨m, Host.addrOf k⟩
+  show Eventually (stepX) (Ret m) ⟨m, Host.addrOf k⟩
   refine Eventually.bind (entry hp hpre) fun st h => h.elim (fun r => .done _ r) fun hH => ?_
   exact Sym.loop (Q := Ret m) (fun n st => ∃ j x c, n = rOf m - j ∧ Head k m j x c st)
     (fun _ st ⟨j, x, c, hn, hH⟩ => Eventually.mono (Eventually.bind (callTw hp htw hpre st hH) fun st1 h1 =>

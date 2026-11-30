@@ -21,7 +21,7 @@ open X86.Sym X86.Model X86.Code.F.New_call_31 X86.Pilot.LiftWalks X86.Pilot.Lift
 theorem cpO_range : ∀ w < 16, 192 ≤ cpO w ∧ cpO w + 8 ≤ 352 := by decide
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A frame word kept by a callee writing frame bytes `[a, a + n)`. -/
 theorem fwd_call {m : MachineData} (hpre : Pre m) {d d' : DataMem} {a n : Nat}
@@ -77,7 +77,7 @@ theorem mulPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.d
 /-- **Vector turn `k`'s `mul_unreduced`**: `pi`'s chunk times `g`, unreduced, at 1760; `out`'s chunk copied. -/
 theorem vStep {k : Nat} (hp : Placed code k) (hmu : Spec (Labels.label mulUL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {h p t : Nat} (st : MachineState) (hV : AtV k m h p t st) :
-    Eventually (step1 Host.exe) (AtVM k m h p t) st := by
+    Eventually (stepX) (AtVM k m h p t) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hV.base
   have hb := hV.blk

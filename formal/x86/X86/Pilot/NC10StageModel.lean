@@ -59,7 +59,7 @@ def ColI (cv : Cv) (m : MachineData) (t j q i : Nat) (d : DataMem) : Prop :=
   ∀ i' < i, word d (colP m t q + BitVec.ofNat 64 (8 * (64 * j + i'))) = cv m (4096 * t + 64 * j + i') q
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- What every cut of the stage keeps from `At86`. -/
 structure Base (cv : Cv) (m : MachineData) (t j : Nat) (c p : BitVec 64) (st : MachineState) : Prop where
@@ -100,7 +100,7 @@ structure At404 (k : Nat) (cv : Cv) (m : MachineData) (t j : Nat) (c p : BitVec 
 after the last, the rows' end. -/
 def RowOk (k : Nat) (cv : Cv) (BP : MachineData → Prop) : Prop :=
   ∀ m, Pre m → BP m → ∀ t j c p i st, At116 k cv m t j c p i st →
-    Eventually (step1 Host.exe) (fun st' => At116 k cv m t j c p (i + 1) st' ∨ At404 k cv m t j c p st') st
+    Eventually (stepX) (fun st' => At116 k cv m t j c p (i + 1) st' ∨ At404 k cv m t j c p st') st
 
 /-- **The column loop's head** (414), column `q`: RAX `64 j`, RCX its end, RSI column `q` of `staged`'s first row,
 RDI `q`, R8 its chunk; the columns before `q` written. -/

@@ -31,7 +31,7 @@ theorem elems_len (d : DataMem) (p : BitVec 64) (w n : Nat) : (elems d p w n).le
   simp [elems]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **`add_scalar`'s precondition** at the call. -/
 theorem callPre {m : MachineData} (hpre : Pre m) {d1 : MachineData} {i : Nat} (hi : i < nOf m)

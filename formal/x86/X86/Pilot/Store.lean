@@ -16,12 +16,12 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The `Err` return**: the tag 1 and the box. -/
 theorem errExit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState} (hA : A13 k m st)
     (hwf : (E13 k m st).WF) (hcon : Conflict m st.data.dmem) {st3 : MachineState} (hC : C33 k m st st3) :
-    Eventually (step1 Host.exe) (Ret m) st3 := by
+    Eventually (stepX) (Ret m) st3 := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have hFd : Mapped st.data.dmem (F m) 104 := hwf.mapped 0 _ _ rfl
   have hFn : NoWrap (F m) 104 := hwf.noWrap 0 _ _ rfl
@@ -133,7 +133,7 @@ theorem wd_eval {k : Nat} {m : MachineData} (hpre : Pre m) {st : MachineState} (
 
 theorem stepB {k : Nat} (hp : Placed code k) (hfault : Spec (Labels.label faultL) ExecFault.Pre ExecFault.Post)
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hA : A13 k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hwf := env13 hpre hA
   have hm := match13 hA
   have e1 := w13_leaves

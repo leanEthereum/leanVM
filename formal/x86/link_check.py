@@ -12,6 +12,9 @@ of OBJECT (the binary's address of the function of that name), a function OBJECT
 stub for it), or data: the binary's bytes at the address the field gives are the data's bytes, their own relocations
 checked the same way (in a section of merged constants or strings, the one constant or string).
 
+A data item of a program Kraken printed (a section `.rodata.<label>`) must also sit where the binary's symbol
+`__fvd<label>` says (`build.sh`), the address `lake exe ingest` lays it out at.
+
 What it trusts: the ELF reader below (after Kevaundray Wedderburn's `compare.py`, leanVM PR #837), the PLT layout
 (each 16-byte stub after the first jumps through its `.rela.plt` slot) and `c++filt` (the names of the assumed
 functions).
@@ -136,8 +139,10 @@ def main():
                 raise SystemExit(f"{binary.path}: two functions {s['name']}")
             addr[s["name"]] = (s["value"], s["size"])
     plt = binary.plt()
+    fvd = {s["name"][5:]: s["value"] for s in binary.syms if s["name"].startswith("__fvd")}
     errors = []
     checked_data = set()
+    at_symbol = set()
     todo, reached = [entry], {entry}
 
     def target_ok(where, symidx, addend, s_addr):
@@ -165,8 +170,13 @@ def main():
             if got != sec["data"][start:end]:
                 errors.append(f"{where}: {sec['name']}+{start:#x} is not at {s_addr + addend:#x}")
             return
-        # Data: the section's bytes at the address its start lands on.
+        # Data: the section's bytes at the address its start lands on, which its `__fvd` symbol names.
         base = s_addr - sym["value"]
+        label = sec["name"][len(".rodata."):]
+        if sec["name"].startswith(".rodata.") and label in fvd:
+            if base != fvd[label]:
+                errors.append(f"{where}: {label} at {base:#x}, its __fvd symbol at {fvd[label]:#x}")
+            at_symbol.add(label)
         if (sym["shndx"], base) not in checked_data:
             checked_data.add((sym["shndx"], base))
             compare(sec["name"], sym["shndx"], base)
@@ -215,7 +225,7 @@ def main():
     if errors:
         raise SystemExit(f"{len(errors)} mismatches")
     print(f"{len(reached - assumed)} functions and {len(checked_data)} data items identical to {binary.path}, "
-          f"{len(reached & assumed)} assumed")
+          f"{len(reached & assumed)} assumed, {len(at_symbol)} data items at their __fvd symbols")
 
 
 if __name__ == "__main__":

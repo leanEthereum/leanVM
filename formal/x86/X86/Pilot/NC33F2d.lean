@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The loop's environment: the frame and chunk `i` (and `G`'s element). -/
 theorem wfA2 {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState} (hB : Bs m i st) (ret : BitVec 64) :
@@ -125,7 +125,7 @@ theorem elemWG {m : MachineData} (hpre : Pre m) {i j : Nat} {st : MachineState} 
       rw [BitVec.ofNat_add, ← BitVec.add_assoc, toNat_add_ofNat _ _ (by omega)]
     rw [roX hpre hie hA.bs.frame hpre.vNw hpre.oV.symm hpre.vK (by omega) (by omega)]
 
-omit [Host] in
+omit [XHost] in
 /-- A walk's frame in the frame (at 0) and the region at `r`. -/
 theorem fr_out {m : MachineData} {R : List (BitVec 64 × Nat)} {a o : BitVec 64} {lo hi r : Nat}
     (h0 : R[0]? = some (Fb m, 1280)) (hr : R[r]? = some (o, 128)) (hnw : NoWrap o 128)

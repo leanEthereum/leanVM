@@ -39,7 +39,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (80, word m.dmem (rspOf m))]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The stack: `reserve`'s window, then the frame, `stack + 296` bytes below RSP, then the return address. -/
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 296)
@@ -141,22 +141,22 @@ theorem Pre.frame {m : MachineData} (h : Pre m) : Mapped m.dmem (R 80 m) 88 ∧ 
 
 theorem sNw {m : MachineData} (h : Pre m) : NoWrap (srcOf m) (lenOf m) := (fz h).2.2.2.2
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem r88 (m : MachineData) : R 80 m + BitVec.ofNat 64 88 = rspOf m + 8#64 := by
   unfold R
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem hsl (m : MachineData) (o : Nat) : R 80 m + BitVec.ofNat 64 (8 + o) = slot m + BitVec.ofNat 64 o := by
   unfold slot; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem lenS_eval [Labels] {E : Env} : (lenS.eval E) = E.regs .rdx - E.regs .rsi := by
   simp only [lenS, Sym.eval, BinOp.apply, low_W64, ext_W64]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem lenS_nat [Labels] {m : MachineData} {R : List (BitVec 64 × Nat)} {v : Nat → BitVec 64} {r : BitVec 64} :
     lenS.eval (Env.ofMachine m R v r) = BitVec.ofNat 64 (lenOf m) := by
   rw [lenS_eval]
@@ -171,7 +171,7 @@ def ovf : SBool :=
     (.lit 1) (.lit 0))) (.bin .merge .W8 (.bin .shr .W64 lenS (.lit 60))
     (.ite (.not (.cmp .eq .W64 (.bin .shr .W64 lenS (.lit 60)) (.lit 0))) (.lit 1) (.lit 0)))) (.lit 0)
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- `16 n`'s zero test. -/
 theorem s16_zero [Labels] {E : Env} {b : Bool} (h : (SBool.cmp .eq .W64 (.bin .and .W64 s16 s16) (.lit 0)).eval E = b) :
     b = true ↔ 16 * (lenS.eval E).toNat % 2 ^ 64 = 0 := by
@@ -181,7 +181,7 @@ theorem s16_zero [Labels] {E : Env} {b : Bool} (h : (SBool.cmp .eq .W64 (.bin .a
     BitVec.toNat_ofNat, Width.bits]
   omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- `16 n` as the binary computes it. -/
 theorem s16_eval [Labels] {E : Env} (h : 16 * (lenS.eval E).toNat ≤ 9223372036854775800) :
     (s16.eval E).toNat = 16 * (lenS.eval E).toNat := by
@@ -189,7 +189,7 @@ theorem s16_eval [Labels] {E : Env} (h : 16 * (lenS.eval E).toNat ≤ 9223372036
     BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
   omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- The overflow test passes for `16 n ≤ isize::MAX - 7`. -/
 theorem ovf_true [Labels] {env : Env} (h : 16 * (lenS.eval env).toNat ≤ 9223372036854775800) :
     ovf.eval env = true := by

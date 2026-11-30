@@ -16,7 +16,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The digest's copy's environment: the frame, the pushes, digest `i`'s slot. -/
 def ED (m d : MachineData) (i : Nat) : Env :=
@@ -110,7 +110,7 @@ theorem q2rc {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st st' : Mach
 /-- **A remaining input's digest copied**: to the next remaining input, or to the epilogue. -/
 theorem q2step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hQ : Q349 k m i st) :
-    Eventually (step1 Host.exe) (fun st' => Q324 k m (i + 1) st' ∨ X356 k m st') st := by
+    Eventually (stepX) (fun st' => Q324 k m (i + 1) st' ∨ X356 k m st') st := by
   have P := pn hpre
   have hc := hQ.rc
   have hlt := hQ.lt
@@ -149,7 +149,7 @@ theorem q2step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 
 /-- **The epilogue**: the saves popped, the return. -/
 theorem xstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : X356 k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hX : X356 k m st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hmS, hnS⟩ := mapSA hpre hX.cf.kept
   let E := Env.ofMachine st.data [(SA m, 56)] (fun _ => 0) 0
   have hwf : E.WF := Env.wf_of ⟨⟨hmS, hnS⟩, trivial⟩ (List.pairwise_singleton _ _)

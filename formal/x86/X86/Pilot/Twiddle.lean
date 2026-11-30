@@ -92,7 +92,7 @@ def Post (m m' : MachineData) : Prop :=
   m'.regs.get64 .rax = acc m.dmem (rowOf m) (blockOf m) (layerOf m) ∧ m'.dmem = m.dmem ∧ Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 /-- At the return: RAX the XOR of the row `R`'s words at `block`'s set bits below `layer`. -/
 def Fin (m : MachineData) (R : BitVec 64) (st : MachineState) : Prop :=
@@ -117,7 +117,7 @@ structure THead (k : Nat) (m : MachineData) (R : BitVec 64) (j : Nat) (st : Mach
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} {R : BitVec 64}
     (hrM : Mapped m.dmem R (8 * layerOf m)) (hrN : NoWrap R (8 * layerOf m)) (hrK : Apart R (8 * layerOf m) (rspOf m) 8)
     (hkM : Mapped m.dmem (rspOf m) 8) (hkN : NoWrap (rspOf m) 8) {j : Nat} (st : MachineState)
-    (hT : THead k m R j st) : Eventually (step1 Host.exe) (fun st' => Fin m R st' ∨ THead k m R (j + 1) st') st := by
+    (hT : THead k m R j st) : Eventually (stepX) (fun st' => Fin m R st' ∨ THead k m R (j + 1) st') st := by
   have hlt := hT.lt
   have r0 := hrN
   have k0 := hkN

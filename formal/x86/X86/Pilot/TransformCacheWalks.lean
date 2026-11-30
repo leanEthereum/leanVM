@@ -19,9 +19,9 @@ open X86.Sym X86.Code.F.Transform_in_cache
 
 @[expose] public section
 
-def twL : Label := "_RNvMNtCs5mKFik2dM8y_10stable_pcs3nttNtB2_14AdditiveNttF647twiddle"
-def bfL : Label := "_RNvNtCs5mKFik2dM8y_10stable_pcs3ntt9butterfly"
-def selfL : Label := "_RNvMNtCs5mKFik2dM8y_10stable_pcs3nttNtB2_14AdditiveNttF6418transform_in_cache"
+def twL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs3nttNtB2_14AdditiveNttF647twiddle"
+def bfL : Label := "_RNvNtCs0YqWd25m9hN_10stable_pcs3ntt9butterfly"
+def selfL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs3nttNtB2_14AdditiveNttF6418transform_in_cache"
 
 def SE : SState := init [96] [(.rsp, .ptr 0 88)]
 def SL : SState := init [96] [(.rsp, .ptr 0 16)]

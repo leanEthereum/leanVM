@@ -36,7 +36,7 @@ theorem keeps_sub {S : SState} {qs qs' : List Reg64} (h : NC13Walks.keeps S qs =
   List.all_eq_true.mpr fun q hq => List.all_eq_true.mp h q (hs q hq)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- An empty `ones` lies off the stack. -/
 def OnesZ (m : MachineData) : Prop := ∀ t < 3, onesN m t = 0 → Apart (onesP m t) 0 (Z m) 8200
@@ -98,7 +98,7 @@ theorem s262_leaf {k : Nat} (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKn
     (cx : S.reg .rcx = some (.lit 16)) (dx : S.reg .rdx = some (.bin .shl .W64 (.load 0 (400 + 8 * i) 8) (.lit 4)))
     (si : S.reg .rsi = some (.load 1 40 8)) (di : S.reg .rdi = some (.load 1 32 8)) (sp : S.reg .rsp = some (.ptr 0 24))
     (r12 : S.reg .r12 = some (.lit i)) (ww : writesWithin S [(0, 24, 32)] = true) :
-    Eventually (step1 Host.exe) (At270 k m b task t j i) st1 := by
+    Eventually (stepX) (At270 k m b task t j i) st1 := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hni := h.ni
@@ -212,7 +212,7 @@ theorem s262 {k : Nat} (hp : Placed code k) (hkn : Spec (Labels.label knownL) Gk
 
 /-! ## A group's head -/
 
-omit [Host] in
+omit [XHost] in
 theorem le_or (x y : BitVec 64) : (x.ult y || x == y) = decide (x ≤ y) := by
   by_cases h : x ≤ y
   · rw [decide_eq_true h]
@@ -228,7 +228,7 @@ theorem le_or (x y : BitVec 64) : (x.ult y || x == y) = decide (x ≤ y) := by
     simp [BitVec.ult, this]
     omega
 
-omit [Host] in
+omit [XHost] in
 theorem pos_env {m : MachineData} {q : BitVec 64 × Nat} (hq : q ∈ env0 m) : 0 < q.2 := by
   simp only [env0, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -251,14 +251,14 @@ theorem grpEnvAp {m : MachineData} (hpre : PreX m) {b task t j : Nat} (hg : Grp 
   · have hw : Wr m q.1 := .inr (.inl ⟨b, task, t, j, hg, h⟩)
     exact (hpre.wAp _ hw (by rw [inRange_iff (by omega)]; omega)).1 q hq (by rw [inRange_iff hqn]; omega)
 
-omit [Host] in
+omit [XHost] in
 theorem acc_pad {m : MachineData} {t task j : Nat} (hpad : pad m t task j = true) (c : Nat) :
     accTo m t task (j + 1) c = accTo m t task j c := by
   rw [accTo_succ]
   funext e c' q
   simp [GkrMsgModel.addA, grpAcc, hpad, zA]
 
-omit [Host] in
+omit [XHost] in
 theorem wG_0 : (NC13Walks.keeps wG.S0 [.rbx, .rdx, .rbp, .r13, .r15] && wG.S0.reg .rsp == some (.ptr 0 32) &&
     writesWithin wG.S0 [(0, 80, 88), (4, 0, 1024)] && wG.S0.regions == [2368, 8, 8, 48, 1024] &&
     (List.range 128).all (fun q => loadSym wG.S0.mem 4 (8 * q) 8 == .lit (if q % 2 = 0 then 1 else 0))) = true := by
@@ -267,7 +267,7 @@ theorem wG_0 : (NC13Walks.keeps wG.S0 [.rbx, .rdx, .rbp, .r13, .r15] && wG.S0.re
 /-- `k * span`, as `wG` forms it. -/
 def kS : Sym := .bin .mul .W64 (.load 2 0 8) (.bin .add .W64 (.reg .rdx) (.bin .mul .W64 (.load 1 0 8) (.reg .rbx)))
 
-omit [Host] in
+omit [XHost] in
 theorem wG_1 : (NC13Walks.keeps wG.S1 [.rbx, .rbp, .r13, .r15] && wG.S1.reg .rcx == some (.load 2 0 8) &&
     wG.S1.reg .rdx == some kS && wG.S1.reg .rsi == some (.load 3 40 8) && wG.S1.reg .rdi == some (.load 3 32 8) &&
     wG.S1.reg .rsp == some (.ptr 0 24) &&
@@ -465,7 +465,7 @@ theorem s133_call (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post) 
     {st1 : MachineState} (hm1 : Match (EG k m t task j st) wG.S1 st1.data)
     (hnle : decide (rowsN m t ≤ span m * gK m task j * 4) = false)
     (hpc1 : Stop.Ok (EG k m t task j st) k st1 (.call knownL 153)) :
-    Eventually (step1 Host.exe) (At153 k m b task t j) st1 := by
+    Eventually (stepX) (At153 k m b task t j) st1 := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have htc := h.tc

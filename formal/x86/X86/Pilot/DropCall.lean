@@ -68,7 +68,7 @@ structure Callee where
 
 omit [AllocModel] in
 /-- A contract's Post weakened. -/
-theorem spec_post [Host] {entry : Int64} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}
+theorem spec_post [XHost] {entry : Int64} {P : MachineData → Prop} {Q Q' : MachineData → MachineData → Prop}
     (h : Spec entry P Q) (hQ : ∀ m m', P m → Q m m' → Q' m m') : Spec entry P Q' :=
   fun m hm => Eventually.mono (h m hm) fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, hQ _ _ hm h3⟩
 
@@ -242,7 +242,7 @@ def loopCallee (sh : Shape) (hoff : offOk sh = true) : Callee where
   stable := fun hq hr ha hdf hf hl hw => loop_stable sh hoff hq hr ha hdf hf hl hw
 
 /-- Its contract as a callee's. -/
-theorem loop_spec [Host] (sh : Shape) (hoff : offOk sh = true) {e : Int64}
+theorem loop_spec [XHost] (sh : Shape) (hoff : offOk sh = true) {e : Int64}
     (h : Spec e (DropLoop.Pre sh) (DropLoop.Post sh)) :
     Spec e (loopCallee sh hoff).Q (CPost (loopCallee sh hoff).K (loopCallee sh hoff).blk) :=
   spec_post h fun m _ _ ⟨he, hc⟩ => ⟨by

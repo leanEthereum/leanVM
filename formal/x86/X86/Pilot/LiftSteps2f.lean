@@ -35,7 +35,7 @@ def pops : List (Reg64 × Nat) := [(.rbx, 0), (.r12, 8), (.r13, 16), (.r14, 24),
 theorem wX_pops : popsOk wX.S0 0 pops = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `memcpy`'s red zone below a call from the frame (RSP at frame offset 24). -/
 theorem zone_nat {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d = G m + BitVec.ofNat 64 24) :
@@ -104,7 +104,7 @@ theorem blk_step {m : MachineData} (hpre : Pre m) {h : Nat} (hge : sOf m ≤ h) 
 /-- **The first copy**: `out` to the scratch at 1760. -/
 theorem f1Step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {h : Nat} (st : MachineState) (hE : AtE k m h st) :
-    Eventually (step1 Host.exe) (AtC1 k m h) st := by
+    Eventually (stepX) (AtC1 k m h) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hE.base
   have hb := hE.blk
@@ -182,7 +182,7 @@ theorem f1Step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy"
 /-- **The second copy**: the scratch to `output[h]`; blocks `s..h + 1` stored. -/
 theorem f2Step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {h : Nat} (st : MachineState) (hC : AtC1 k m h st) :
-    Eventually (step1 Host.exe) (AtC2 k m h) st := by
+    Eventually (stepX) (AtC2 k m h) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hC.base
   have hb := hC.blk
@@ -286,7 +286,7 @@ theorem f2Step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy"
 
 /-- **The next block or the exit.** -/
 theorem f3Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h : Nat} (st : MachineState)
-    (hC : AtC2 k m h st) : Eventually (step1 Host.exe) (fun st' => AtH k m (h + 1) st' ∨ EX k m st') st := by
+    (hC : AtC2 k m h st) : Eventually (stepX) (fun st' => AtH k m (h + 1) st' ∨ EX k m st') st := by
   have hB := hC.base
   have hk := hB.cf.kept
   have heB := hpre.eB
@@ -323,7 +323,7 @@ theorem f3Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 
 /-- **The exit**: the saves popped, the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : EX k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hX : EX k m st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hcf := hX.cf
   have hmS : Mapped st.data.dmem (LiftModel.SA m) 56 :=

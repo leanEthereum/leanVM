@@ -42,12 +42,12 @@ theorem rowAcc_succ (m : MachineData) (j : Nat) {r z : Nat} (hz : z < 8) :
   · simp only [ht, ite_false]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The five runs** of step `z` of row `r`. -/
 theorem qloop {k : Nat} (hp : Placed code k) (her : Spec (Labels.label erL) EmbedRun.Pre EmbedRun.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) (hb : BP2 m) {i j r z : Nat} (ht : TP2 m j) {ra : Nat → Nat → BitVec 64}
-    (st : MachineState) (hH : H144 k c m i j r z 0 ra st) : Eventually (step1 Host.exe) (H190 k c m i j r z ra) st :=
+    (st : MachineState) (hH : H144 k c m i j r z 0 ra st) : Eventually (stepX) (H190 k c m i j r z ra) st :=
   Sym.loop (Q := H190 k c m i j r z ra) (fun n st => ∃ q, H144 k c m i j r z q ra st ∧ n = 5 - q)
     (fun _ st ⟨q, hQ, hn⟩ => Eventually.bind (qstep hp her hpre hb ht st hQ) fun st1 h1 =>
       Eventually.mono (pstep hp hpre st1 h1) fun _ h => h.elim
@@ -57,7 +57,7 @@ theorem qloop {k : Nat} (hp : Placed code k) (her : Spec (Labels.label erL) Embe
 /-- **The mixed points' turns** up to the last. -/
 theorem tloop {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP4 m)
     {i j r z : Nat} {ra : Nat → Nat → BitVec 64} (st : MachineState) (hH : H254 k c m i j r z ra 0 st) :
-    Eventually (step1 Host.exe) (H254 k c m i j r z ra 129) st :=
+    Eventually (stepX) (H254 k c m i j r z ra 129) st :=
   Sym.loop (Q := H254 k c m i j r z ra 129) (fun n st => ∃ t < 129, H254 k c m i j r z ra t st ∧ n = 129 - t)
     (fun _ st ⟨t, ht, hT, hn⟩ => Eventually.mono (mstepA hp hpre hb st hT ht) fun st' h' => by
       by_cases h9 : t + 1 = 129
@@ -71,7 +71,7 @@ theorem zstep {k : Nat} (hp : Placed code k) (her : Spec (Labels.label erL) Embe
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {c : Cf} {m : MachineData} (hpre : Pre m)
     (hb2 : BP2 m) (hb3 : BP3 m) (hb4 : BP4 m) {i j r z : Nat} (ht : TP2 m j) (st : MachineState)
     (hH : H126 k c m i j r z (rowAcc m j (8 * r + z)) st) :
-    Eventually (step1 Host.exe) (fun st' => (z < 7 ∧ H126 k c m i j r (z + 1) (rowAcc m j (8 * r + z + 1)) st') ∨
+    Eventually (stepX) (fun st' => (z < 7 ∧ H126 k c m i j r (z + 1) (rowAcc m j (8 * r + z + 1)) st') ∨
       (z = 7 ∧ r < 4 ∧ H120 k c m i j (r + 1) (rowAcc m j (8 * r + z + 1)) st') ∨
       (z = 7 ∧ r = 4 ∧ H367 k c m i j (rowAcc m j (8 * r + z + 1)) st')) st := by
   have hz := hH.lz
@@ -85,7 +85,7 @@ theorem zstep {k : Nat} (hp : Placed code k) (her : Spec (Labels.label erL) Embe
 theorem loops {k : Nat} (hp : Placed code k) (her : Spec (Labels.label erL) EmbedRun.Pre EmbedRun.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {c : Cf} {m : MachineData} (hpre : Pre m)
     (hb2 : BP2 m) (hb3 : BP3 m) (hb4 : BP4 m) {i j : Nat} (ht : TP2 m j) (st : MachineState)
-    (hM : M117 k c m i j st) : Eventually (step1 Host.exe) (H367 k c m i j (rowAcc m j 40)) st := by
+    (hM : M117 k c m i j st) : Eventually (stepX) (H367 k c m i j (rowAcc m j 40)) st := by
   refine Eventually.bind (s117 hp hpre st hM) fun st1 h1 => ?_
   rw [rowAcc_zero m j] at h1
   refine Eventually.bind (s120 hp hpre st1 h1) fun st2 h2 => ?_

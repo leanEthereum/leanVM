@@ -127,7 +127,7 @@ theorem done_of {m : MachineData} {b task : Nat} {d : DataMem} (h : TM m b task 
       exact h.cur t j hg (.inl (.inl hg.2.2.2.2.1)) q hq⟩
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Tree `t`'s messages summed in**: writes to its messages and to the stack off the frame words the cuts read. -/
 theorem tm_msg {m : MachineData} (hpre : PreX m) {b task t : Nat} {d d' : MachineData}
@@ -223,7 +223,7 @@ theorem matchZ {k : Nat} {m : MachineData} (hpre : Pre m) {b task t : Nat} {st :
     rw [h.w64]
     rfl
 
-omit [Host] in
+omit [XHost] in
 theorem bHi_lt (m : MachineData) (b : Nat) : bHi m b < 2 ^ 64 := by
   unfold bHi
   exact BitVec.isLt _

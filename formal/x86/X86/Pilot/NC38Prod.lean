@@ -45,7 +45,7 @@ theorem r9_next (x : BitVec 64) (i : Nat) :
   ac_rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The product's environment: the stack, `low[i % |low|]`, `out[i]`. -/
 abbrev EP (d m : MachineData) (i : Nat) : Env :=
@@ -126,7 +126,7 @@ theorem afterP {k : Nat} {m : MachineData} (hpre : Pre m) {i j : Nat} {st : Mach
 
 /-- **A product**: `out[i]` written; the next head, or the return. -/
 theorem prodStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
-    (hA : At7 k m i j st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
+    (hA : At7 k m i j st) : Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
   have fx := hA.fx
   have hs := fx.ge
   have hi := fx.lt

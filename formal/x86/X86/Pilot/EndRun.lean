@@ -25,7 +25,7 @@ open X86.Pilot.MulUnreduced (kar)
 
 @[expose] public section
 
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]
@@ -200,7 +200,7 @@ structure Fix (m : MachineData) (st : MachineState) : Prop where
   kept : Kept m.dmem st.data.dmem
 
 section
-variable [Host]
+variable [XHost]
 
 /-- At run `r`'s head. -/
 structure OH (k : Nat) (m : MachineData) (r : Nat) (st : MachineState) : Prop where
@@ -293,7 +293,7 @@ theorem wf_EO {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {d : M
   env_wf
 
 section
-variable [Host]
+variable [XHost]
 
 theorem match_EO {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {d : MachineData} (ret : BitVec 64)
     (hsp : rspOf d = G m + BitVec.ofNat 64 32) (hbx : d.regs.get64 .rbx = R m r)
@@ -351,7 +351,7 @@ def Avoid (m : MachineData) (p : BitVec 64) : Prop :=
     ((G m).toNat + 24 ≤ p.toNat ∧ p.toNat < (G m).toNat + 32) ∨
     ((Pof m).toNat ≤ p.toNat ∧ p.toNat < (Pof m).toNat + 3136 * nOf m)
 
-omit [Host] in
+omit [XHost] in
 theorem fix_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : Fix m st) {X : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st'.data.dmem X) (hX : ∀ p, X p → Avoid m p)
     (hrbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (hdf : st'.data.df = st.data.df)
@@ -377,7 +377,7 @@ theorem fix_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : 
     omega]
   exact hF.endW
 
-omit [Host] in
+omit [XHost] in
 theorem done_keep {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r ≤ nOf m) {d d' : DataMem}
     (hD : ∀ r' < r, RunDone m d r') {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ p, X p → (Pof m).toNat + 3136 * r ≤ p.toNat ∨ ((T m).toNat ≤ p.toNat ∧ p.toNat < (T m).toNat + 616)) :
@@ -400,11 +400,11 @@ theorem done_keep {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r ≤ nOf m) 
   · rw [hf _ fun h => by have := hX _ h; omega]
     exact ht0
 
-omit [Host] in
+omit [XHost] in
 theorem tag_cmp : ∀ x < 256, CmpOp.apply .eq .W8 (BitVec.ofNat 64 x) (BitVec.ofNat 64 0) = decide (x = 0) := by
   decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem end_eq {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) :
     (R m r + BitVec.ofNat 64 3136 = Pof m + BitVec.ofNat 64 (3136 * nOf m)) ↔ r + 1 = nOf m := by
   have p0 := hpre.pNw
@@ -424,12 +424,12 @@ theorem end_eq {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) :
   · intro h
     exact congrArg (Pof m + ·) (congrArg (BitVec.ofNat 64) (by omega : 3136 * r + 3136 = 3136 * nOf m))
 
-omit [Host] in
+omit [XHost] in
 theorem r_succ (m : MachineData) (r : Nat) : R m r + BitVec.ofNat 64 3136 = R m (r + 1) := by
   unfold R
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, show 3136 * r + 3136 = 3136 * (r + 1) by omega]
 
-omit [Host] in
+omit [XHost] in
 theorem r_succ32 (m : MachineData) (r : Nat) :
     R m r + BitVec.ofNat 64 3168 = R m (r + 1) + BitVec.ofNat 64 32 := by
   unfold R
@@ -545,7 +545,7 @@ theorem tag_iff {m : MachineData} {r : Nat} {st : MachineState} {ret : BitVec 64
 /-- **A run's head**: its tag tested; a fold-less run done and the next head or the exit, or the first turn. -/
 theorem oturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r : Nat} (st : MachineState)
     (hH : OH k m r st) :
-    Eventually (step1 Host.exe) (fun st' => EX k m st' ∨ OH k m (r + 1) st' ∨ IH k m r 0 st') st := by
+    Eventually (stepX) (fun st' => EX k m st' ∨ OH k m (r + 1) st' ∨ IH k m r 0 st') st := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have hr := hH.lt
   have hR := r_nat hpre hr
@@ -645,14 +645,14 @@ structure AtR (k0 : Nat) (m : MachineData) (r k : Nat) (st : MachineState) : Pro
     sigW m r k' (offE e c q) ^^^ prodW m r k' e c q
   out : ∀ e < 8, ∀ c < 2, ∀ q < 2, word st.data.dmem (G m + BitVec.ofNat 64 (224 + offE e c q)) = prodW m r k e c q
 
-omit [Host] in
+omit [XHost] in
 theorem g_add {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o ≤ 512) : (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have hl := hpre.kLo
   have := (rspOf m).isLt
   rw [toNat_add_ofNat _ _ (by omega)]
 
-omit [Host] in
+omit [XHost] in
 theorem r_add {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {o : Nat} (ho : o < 3136) :
     (R m r + BitVec.ofNat 64 o).toNat = (R m r).toNat + o := by
   have hR := r_nat hpre hr
@@ -663,7 +663,7 @@ theorem r_add {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {o : N
 /-- **A turn's call**: the splat copied, `mul_unreduced` of fold `k` and it. -/
 theorem icall {k0 : Nat} (hp : Placed code k0) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {r k : Nat} (st : MachineState) (hH : IH k0 m r k st) :
-    Eventually (step1 Host.exe) (AtR k0 m r k) st := by
+    Eventually (stepX) (AtR k0 m r k) st := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have hr := hH.lt
   have hk := hH.k8
@@ -803,7 +803,7 @@ theorem icall {k0 : Nat} (hp : Placed code k0) (hmul : Spec (Labels.label mulL) 
 /-- **A turn's end**: the product XORed into accumulator `k`; the next turn, or the run's end. -/
 theorem iback {k0 : Nat} (hp : Placed code k0) {m : MachineData} (hpre : Pre m) {r k : Nat} (st : MachineState)
     (hA : AtR k0 m r k st) :
-    Eventually (step1 Host.exe) (fun st' => IH k0 m r (k + 1) st' ∨ OH k0 m (r + 1) st' ∨ EX k0 m st') st := by
+    Eventually (stepX) (fun st' => IH k0 m r (k + 1) st' ∨ OH k0 m (r + 1) st' ∨ EX k0 m st') st := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have hr := hA.lt
   have hk := hA.k8
@@ -942,12 +942,12 @@ theorem iback {k0 : Nat} (hp : Placed code k0) {m : MachineData} (hpre : Pre m) 
       exact .done _ (.inr (.inr h))
   next => exact absurd hok Bool.false_ne_true
 
-omit [Host] in
+omit [XHost] in
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- **The exit**: the saves popped, the return. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have k0 := hpre.kNw
   have p0 := hpre.pNw
@@ -982,7 +982,7 @@ theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
 
 /-- **The entry**: no runs and the return, or the prologue and the first run's head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ OH k m 0 st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ OH k m 0 st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have k0 := hpre.kNw
   have p0 := hpre.pNw
@@ -1104,7 +1104,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Mul
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => h.elim (fun h => .done _ ⟨h.1, h.2.1, h.2.2⟩) fun hH => ?_
   have step : ∀ n st, Inv k m n st →
-      Eventually (step1 Host.exe) (fun s' => Ret m s' ∨ ∃ n' < n, Inv k m n' s') st := fun n st ⟨r, hr, h⟩ => by
+      Eventually (stepX) (fun s' => Ret m s' ∨ ∃ n' < n, Inv k m n' s') st := fun n st ⟨r, hr, h⟩ => by
     rcases h with ⟨hH, rfl⟩ | ⟨kk, ⟨hI, rfl⟩ | ⟨hA, rfl⟩⟩
     · refine Eventually.bind (oturn hp hpre st hH) fun st' h => ?_
       rcases h with h | h | h

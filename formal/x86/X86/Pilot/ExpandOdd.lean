@@ -98,9 +98,9 @@ def gAd (m : MachineData) (v : Nat) : BitVec 64 := grP m + BitVec.ofNat 64 (32 *
 def hAd (m : MachineData) (v : Nat) : BitVec 64 := colsP m + BitVec.ofNat 64 (16 * oCol m v)
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- An odd item's word: its column's block word, or zero. -/
 theorem expandW_odd {m : MachineData} {v : Nat} (h : cOf m v % 2 = 1) (j : Nat) :
     expandW m v (2 * j) = ld m (grW m (cOf m v / 2) 0).toNat (bOf m v) j ∧ expandW m v (2 * j + 1) = 0 := by
@@ -240,7 +240,7 @@ theorem oEnv {k : Nat} {m : MachineData} (hpre : Pre m) {v : Nat} {st : MachineS
 /-- **The odd path's head**: the group's column, its block loaded or by `partial`. -/
 theorem oStep {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)
     {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState) (hA : AtOdd k m v st) :
-    Eventually (step1 Host.exe) (fun st' => AtO k m v st' ∨ AtO3 k m v st') st := by
+    Eventually (stepX) (fun st' => AtO k m v st' ∨ AtO3 k m v st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hA.base
   have hk := hB.fix.kept
@@ -340,7 +340,7 @@ theorem oddX {m : MachineData} (hpre : Pre m) {v : Nat} (hge : sOf m ≤ v) (hlt
 
 /-- **The odd path's store from the block**: the words interleaved with zeros, the next head or the exit. -/
 theorem o2Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState)
-    (hO : AtO k m v st) : Eventually (step1 Host.exe) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
+    (hO : AtO k m v st) : Eventually (stepX) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hO.base
   have hk := hB.fix.kept
@@ -426,7 +426,7 @@ theorem o2Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 
 /-- **The odd path's store after `partial`**: the frame's words interleaved with zeros, the next head or the exit. -/
 theorem o3Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState)
-    (hO : AtO3 k m v st) : Eventually (step1 Host.exe) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
+    (hO : AtO3 k m v st) : Eventually (stepX) (fun st' => OH k m (v + 1) st' ∨ EX k m st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hO.base
   have hk := hB.fix.kept

@@ -16,14 +16,14 @@ open X86.Sym X86.Code.F.Concat X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The allocation**: `malloc`'s nonnull block. -/
 theorem leafAlloc {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))
     {m : MachineData} (hpre : Pre m) {j : Nat} {st st1 : MachineState} (hS : AtS k m j st)
     (hwf : (ES k m j st.data).WF) (hm1 : Match (ES k m j st.data) wS.S2 st1.data)
     (hpc : Stop.Ok (ES k m j st.data) k st1 (.call "malloc" 37)) (hjn : j + 1 = nOf m) (hT : T m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st' => ∃ b, AtB k m b st') st1 := by
+    Eventually (stepX) (fun st' => ∃ b, AtB k m b st') st1 := by
   ok_split wS_ok with k0 a0 sp0 r0 ww0 k1 a1 sp1 r1 w1 ww1 rg1 k2 di2 sp2 r2 w2 ww2 rg2
   have hs := hpre.stk
   have hRG := hs.frameG
@@ -111,7 +111,7 @@ theorem leafAlloc {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "mal
 /-- **A turn of the sum loop.** -/
 theorem sumTurn {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))
     {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState} (hS : AtS k m j st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ b, AtB k m b st') ∨ AtS k m (j + 1) st') st := by
+    Eventually (stepX) (fun st' => (∃ b, AtB k m b st') ∨ AtS k m (j + 1) st') st := by
   obtain ⟨hR, hW, hsp, hWn, ha, htot⟩ := hpre.nums
   have hj := hS.jl
   have hk := hS.cf.kept
@@ -167,7 +167,7 @@ theorem sumTurn {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "mallo
 /-- **The entry and the sum loop**: the block after the allocation. -/
 theorem toB {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))
     {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => ∃ b, AtB k m b st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => ∃ b, AtB k m b st) ⟨m, Host.addrOf k⟩ := by
   refine Eventually.bind (entry hp hpre) fun st hS => ?_
   refine Sym.loop (fun μ st => ∃ j, j + μ = nOf m ∧ AtS k m j st) (fun μ st ⟨j, hj, hS⟩ => ?_)
     (n := nOf m) ⟨0, by omega, hS⟩

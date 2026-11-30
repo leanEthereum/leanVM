@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Statement_claim_lists X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- A turn's environment: the frame, `out`, the source's element `i`, the block's. -/
 abbrev E2 (m : MachineData) (p : BitVec 64) (i : Nat) (d : MachineData) : Env :=
@@ -219,7 +219,7 @@ theorem after2 {k : Nat} {m : MachineData} (hpre : Pre m) {p1 p : BitVec 64} {i 
 /-- **A turn of the second loop**: the next head, or the return after the last element. -/
 theorem turn2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p1 p : BitVec 64} {i : Nat}
     (st : MachineState) (hH : Head2 k m p1 p i st) :
-    Eventually (step1 Host.exe) (fun st' => Head2 k m p1 p (i + 1) st' ∨ Ret m st') st := by
+    Eventually (stepX) (fun st' => Head2 k m p1 p (i + 1) st' ∨ Ret m st') st := by
   have hwf := E2_wf hpre hH
   have hm := E2_match hpre hH
   have hlt := hH.lt

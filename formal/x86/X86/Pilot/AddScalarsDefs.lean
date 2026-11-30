@@ -31,7 +31,7 @@ def xsOf (m : MachineData) : List (List (BitVec 64)) := elems m.dmem (xsP m) 2 (
 def t0 (m : MachineData) : T := tOf m.dmem (selfOf m)
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 def lenM (m : MachineData) : Nat := lenAt m.dmem (vOf m)
 def capM (m : MachineData) : Nat := capAt m.dmem (vOf m)
@@ -166,16 +166,16 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
 
 /-! ## The block -/
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem blk_le (d : DataMem) (v : BitVec 64) : blkAt d v 16 ≤ capAt d v * 16 := by
   unfold blkAt
   split <;> omega
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem inRange_eq {p q : BitVec 64} : p + BitVec.ofNat 64 (q - p).toNat = q := by
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- **The current block misses a data byte outside the entry's block.** -/
 theorem curOut {m : MachineData} {d : DataMem} (hO : Old m d) {q : BitVec 64} (hq : (m.dmem.get? q).isSome)
     (hp : ¬InRange (ptrM m) (blkM m) q) : ¬InRange (ptrAt d (vOf m)) (capAt d (vOf m) * 16) q := by
@@ -188,7 +188,7 @@ theorem curOut {m : MachineData} {d : DataMem} (hO : Old m d) {q : BitVec 64} (h
     rw [h1] at hq
     cases hq
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem cur16 {m : MachineData} {d : DataMem} (hO : Old m d) {q : BitVec 64} (hq : (m.dmem.get? q).isSome)
     (hp : ¬InRange (ptrM m) (blkM m) q) : ¬InRange (ptrAt d (vOf m)) (blkAt d (vOf m) 16) q := fun h =>
   curOut hO hq hp (by unfold InRange at h ⊢; have := blk_le d (vOf m); omega)
@@ -207,7 +207,7 @@ theorem p0Out {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (hn : N
     obtain ⟨-, -, -, o4, -, -⟩ := hpre.vec.own hc
     exact not_inRange_of_apart (h hc).symm hn o4 hi
 
-omit [Host] in
+omit [XHost] in
 /-- Bytes of a range of data memory apart from the entry's block, outside `Fr`'s first four parts, keep through `Tr`. -/
 theorem keepR {m : MachineData} {d : DataMem} (hfr : SameOutside m.dmem d (Fr m)) {a : BitVec 64} {n : Nat}
     (hM : Mapped m.dmem a n)

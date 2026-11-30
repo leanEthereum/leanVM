@@ -59,12 +59,12 @@ theorem entries {d : DataMem} {q lb : BitVec 64}
       rw [fw _ (by omega), h16, val_adjS]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **To the tables' loop**: `malloc(3792)`, the first loop and the stores. -/
 theorem toC {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))
     {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => ∃ q, Pt k m q 31 st ∧
+    Eventually (stepX) (fun st => ∃ q, Pt k m q 31 st ∧
       ∀ w < 474, word st.data.dmem (q + BitVec.ofNat 64 (8 * w)) = val (lbOf m) (f1 (8 * w)))
       ⟨m, Host.addrOf k⟩ := by
   have hs := hpre.stk
@@ -207,7 +207,7 @@ theorem toC {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") 
 theorem toD {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} (st : MachineState)
     (hP : Pt k m q 31 st)
     (hw1 : ∀ w < 474, word st.data.dmem (q + BitVec.ofNat 64 (8 * w)) = val (lbOf m) (f1 (8 * w))) :
-    Eventually (step1 Host.exe) (fun st' => Pt k m q 57 st' ∧ reg st'.data .rdx = 0 ∧
+    Eventually (stepX) (fun st' => Pt k m q 57 st' ∧ reg st'.data .rdx = 0 ∧
       ∀ w < 474, word st'.data.dmem (q + BitVec.ofNat 64 (8 * w)) = val (lbOf m) (g2 (8 * w))) st := by
   have hs := hpre.stk
   obtain ⟨hRm, hRn⟩ := hs.frame
@@ -276,7 +276,7 @@ theorem toD {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q :
 theorem toRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} (st : MachineState)
     (hP : Pt k m q 57 st) (hdx : reg st.data .rdx = 0)
     (hw2 : ∀ w < 474, word st.data.dmem (q + BitVec.ofNat 64 (8 * w)) = val (lbOf m) (g2 (8 * w))) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hs := hpre.stk
   obtain ⟨hRm, hRn⟩ := hs.frame
   have hF := hP.fresh

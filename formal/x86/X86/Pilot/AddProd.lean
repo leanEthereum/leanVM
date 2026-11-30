@@ -18,12 +18,12 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- From the tail's point, through `add_term`, the return. -/
 theorem fin {k : Nat} (hp : Placed code k) (ht : Spec (Labels.label termL) AddTerm.Pre AddTerm.Post)
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 52)) (hT : Tj m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hM : Mid m st.data.dmem := hT.mem.elim (mid_found hpre) (mid_new hpre)
   refine Eventually.bind (tail hp hpre hpc hT (g_le m)) fun ⟨d1, pc1⟩ ⟨hpc1, hTa⟩ => ?_
   dsimp only at hpc1 hTa
@@ -40,7 +40,7 @@ theorem spec {k : Nat} (hp : Placed code k)
     (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 32) (GrowOne.Post 8 32))
     (ht : Spec (Labels.label termL) AddTerm.Pre AddTerm.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
-  have hpush : ∀ st, st.pc = Host.addrOf (k + 29) → Pt m (lenM m) st → Eventually (step1 Host.exe) (Ret m) st :=
+  have hpush : ∀ st, st.pc = Host.addrOf (k + 29) → Pt m (lenM m) st → Eventually (stepX) (Ret m) st :=
     fun st hpc hP => Eventually.bind (full hp hg hpre hpc hP) fun st2 ⟨hpc2, hS⟩ =>
       Eventually.bind (store hp hpre hpc2 hS) fun st3 ⟨hpc3, hT⟩ => fin hp ht hpre hpc3 hT
   refine Eventually.bind (entry hp hpre) fun st0 h0 => ?_

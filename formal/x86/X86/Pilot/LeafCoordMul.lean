@@ -18,7 +18,7 @@ open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt X86
 def vec4 (v : BitVec 64) : BitVec 512 :=
   ((BitVec.ofNat 64 0 ++ BitVec.ofNat 64 0) ++ (BitVec.ofNat 64 0 ++ v)).zeroExtend 512
 
-variable [Host]
+variable [XHost]
 
 structure AtM (k : Nat) (m : MachineData) (v : BitVec 64) (x : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 82)
@@ -60,7 +60,7 @@ theorem exitM {m : MachineData} (hpre : Pre m) {d : MachineData} {R' : List (Bit
 
 theorem mStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : BitVec 64} {x : Nat}
     {st : MachineState} (h : AtM k m v x st) :
-    Eventually (step1 Host.exe) (RetV m (mulF64 v (rowAt m x))) st := by
+    Eventually (stepX) (RetV m (mulF64 v (rowAt m x))) st := by
   obtain ⟨g1, g2, -, -⟩ := geo hpre
   have hkm := kmap hpre h.cf.kept
   pre_facts hpre

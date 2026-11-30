@@ -12,7 +12,7 @@ The return (`Ret`, `exitRet` from a point whose blocks are all of them), the pre
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_10
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_9
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.DropSeq (F F_ret F_ret8 saves savesOk saves_off exit_cs6 nw ld ptr_eval az_eval)
 open X86.Pilot.DropSeq2 (K pM W Core Com Pt nums F_eq fmap eff_walk pt_mid)
@@ -28,7 +28,7 @@ section
 variable [AllocModel] {m : MachineData}
 
 /-- The return. -/
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 def len160 (m : MachineData) : Nat := lenOf m.dmem (fa (pM m) 160)
@@ -84,7 +84,7 @@ theorem L75_succ (m : MachineData) (i : Nat) :
 /-! ## The return and the saved pointer -/
 
 /-- **The return** from a point whose blocks are all of them, the pops decided. -/
-theorem exitRet [Host] (hpre : Pre m) {d : MachineData} {L : List (BitVec 64 × Nat)} (hp : Pt N blkM m d L)
+theorem exitRet [XHost] (hpre : Pre m) {d : MachineData} {L : List (BitVec 64 × Nat)} (hp : Pt N blkM m d L)
     (hL : blkM m = L) {R' : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {st' : MachineState}
     (hwf : (Env.ofMachine d ((F m, 72) :: R') (fun _ => 0) ret).WF)
     (hm' : Match (Env.ofMachine d ((F m, 72) :: R') (fun _ => 0) ret) S st'.data)
@@ -131,9 +131,9 @@ theorem pt16 [Labels] (hpre : Pre m) {d d' : MachineData} {L : List (BitVec 64 �
 /-! ## The tag -/
 
 /-- **The tag**: the return (tags 2 and 3), or for tag 0 the pointer saved and the outer head or its end. -/
-theorem s52 [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState} {v : BitVec 64}
+theorem s52 [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {st : MachineState} {v : BitVec 64}
     (h : At k 52 m (L52 m) (rsA m v) false st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨
+    Eventually (stepX) (fun st' => Ret m st' ∨
       (tagOf m.dmem (pM m) = 0 ∧ 0 < len160 m ∧ At k 75 m (L75 m 0) (rs75 m 0) true st') ∨
       (tagOf m.dmem (pM m) = 0 ∧ At k 101 m (L75 m (len160 m)) [(.r14, p160 m)] true st')) st := by
   obtain ⟨hwf, hem, hes⟩ := envS hpre h.pt (vars := fun _ => 0) (ret := 0)

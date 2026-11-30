@@ -41,7 +41,7 @@ theorem len_nk {m : MachineData} (h : keepOf m = false) : lenOf m = 12800 * (24 
   rw [h]
   rfl
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The walks' frame writes before the output's `calloc`: below the return address, not `keep`'s byte. -/
 theorem lim3 {m : MachineData} (hpre : Pre m) :
@@ -64,7 +64,7 @@ theorem lim3 {m : MachineData} (hpre : Pre m) :
 theorem o238 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     (st : MachineState) (hA : A238 k m g sP uP st)
     (hca : Spec (Labels.label "calloc") CallocPre (MallocKit.NonNull CallocPost)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ oP, A285 k m g sP uP oP st') st := by
+    Eventually (stepX) (fun st' => ∃ oP, A285 k m g sP uP oP st') st := by
   have hP := hpre.toPre
   have hcf := hA.tf.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept

@@ -271,7 +271,7 @@ end
 /-! ## At the call -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **`Tasks` from `New_call_32`'s contract** at the closure's code pointer. -/
 theorem tasks {m : MachineData} {a : Int64} (h32 : Spec a NC32.Pre NC32.Post) (hc : callOf m = a) (hA : At m) :

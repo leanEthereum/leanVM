@@ -58,7 +58,7 @@ theorem sub16 (x : BitVec 64) (h : 16 ≤ x.toNat) :
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 omit [AllocModel] in
 theorem lblT : (Labels.label ".Lanon.3825c34f5a8ce124acc549245dc313b3.65").toBitVec = T := rfl

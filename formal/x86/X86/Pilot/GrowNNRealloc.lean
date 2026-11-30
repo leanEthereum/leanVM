@@ -22,12 +22,12 @@ open X86.Pilot.RustAllocNN (PmOk)
 @[expose] public section
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The `realloc` path**, `realloc` nonnull. -/
 theorem realloc_pathNN {k : Nat} (hrl : Spec (Labels.label "realloc") ReallocPre (MallocKit.NonNull ReallocPost))
     {m : MachineData} (hpre : Pre m) {d1 : MachineData} (hmo : Match (EA k m) wA.S1 d1) (hal17 : alignOf m < 17) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ MallocKit.NonNull Post m st.data)
       ⟨d1, Labels.label "realloc"⟩ := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
@@ -136,7 +136,7 @@ theorem realloc_pathNN {k : Nat} (hrl : Spec (Labels.label "realloc") ReallocPre
 theorem toBNN {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalignPre PmOk)
     {m : MachineData} (hpre : Pre m) (st1 : MachineState) (hm1' : Match (EA k m) wA.S0 st1.data)
     (hpc1 : Stop.Ok (EA k m) k st1 (.call "posix_memalign" 32)) :
-    Eventually (step1 Host.exe) (fun st => AtB k m st ∧ (reg st.data .rax).toNat % 2 ^ 32 = 0) st1 := by
+    Eventually (stepX) (fun st => AtB k m st ∧ (reg st.data .rax).toNat % 2 ^ 32 = 0) st1 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
   have hsp := hpre.sp
   have w0 := hpre.wNw
@@ -269,7 +269,7 @@ theorem toBNN {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalig
 /-- **After `memcpy`: `free` of the old block, then the return**, nonnull. -/
 theorem fromCNN {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     {m : MachineData} (hpre : Pre m) {a : BitVec 64} (st4 : MachineState) (hC : AtC k m a st4) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ MallocKit.NonNull Post m st.data)
       st4 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
@@ -440,7 +440,7 @@ theorem fromCNN {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
 theorem fromBNN {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hfree : Spec (Labels.label "free") FreePre FreePost) {m : MachineData} (hpre : Pre m) (st2 : MachineState)
     (hB : AtB k m st2) (h32 : (reg st2.data .rax).toNat % 2 ^ 32 = 0) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ MallocKit.NonNull Post m st.data)
       st2 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre

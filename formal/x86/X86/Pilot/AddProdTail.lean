@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-def termL : Label := "_RNvNtCs4nM0eZA0bsD_19stable_lean_vm_core11constraints8add_term"
+def termL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core11constraints8add_term"
 
 section
 variable [AllocModel]
@@ -70,16 +70,16 @@ theorem lin_eval (p : BitVec 64) (g : Nat) (h : 32 * g < 2 ^ 64) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_comm]
 
-variable [Host]
+variable [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem B80 (m : MachineData) : B m + BitVec.ofNat 64 80 = rspOf m := by
   unfold B; exact r_add 80 m
 
 /-- **The tail**: from the tail's point, the jump to `add_term` with its arguments. -/
 theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 52)) (hT : Tj m st) (hg : gOf m ≤ lenM m) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Labels.label termL ∧ TailAt m st.data.dmem st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Labels.label termL ∧ TailAt m st.data.dmem st'.data) st := by
   obtain ⟨hB, hW, h0, w0⟩ := nats hpre.stk
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre.stk
   have hlen := len32 hpre

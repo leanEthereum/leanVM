@@ -19,7 +19,7 @@ open X86.Sym X86.Code.F.Spec_extend_with_2 X86.Alloc X86.AllocModel X86.Pilot.Ex
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The frame's words after the entry walk. -/
 theorem wordsA {r : BitVec 64} {m : MachineData} (h : Pre m) {S : SState} {st : MachineState}

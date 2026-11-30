@@ -15,14 +15,14 @@ public import X86.Code.F.Grow_one_11
 public import X86.Code.F.Grow_one_12
 public import X86.Code.F.Grow_one_13
 public import X86.Code.F.Grow_one_14
-public import X86.Code.F.Grow_one_15
 public import X86.Code.F.Grow_one_16
+public import X86.Code.F.Grow_one_15
 public import X86.Code.F.Grow_one_17
 public import X86.Code.F.Grow_one_18
 public import X86.Code.F.Grow_one_19
 public import X86.Code.F.Grow_one_20
+public import X86.Code.F.Grow_one_22
 public import X86.Code.F.Grow_one_23
-public import X86.Code.F.Grow_one_24
 public meta import X86.Code.F.Grow_one
 public meta import X86.Code.F.Grow_one_2
 public meta import X86.Code.F.Grow_one_3
@@ -36,14 +36,14 @@ public meta import X86.Code.F.Grow_one_11
 public meta import X86.Code.F.Grow_one_12
 public meta import X86.Code.F.Grow_one_13
 public meta import X86.Code.F.Grow_one_14
-public meta import X86.Code.F.Grow_one_15
 public meta import X86.Code.F.Grow_one_16
+public meta import X86.Code.F.Grow_one_15
 public meta import X86.Code.F.Grow_one_17
 public meta import X86.Code.F.Grow_one_18
 public meta import X86.Code.F.Grow_one_19
 public meta import X86.Code.F.Grow_one_20
+public meta import X86.Code.F.Grow_one_22
 public meta import X86.Code.F.Grow_one_23
-public meta import X86.Code.F.Grow_one_24
 public meta import X86.Sym
 
 /-!
@@ -122,14 +122,14 @@ theorem g14_ok : callOk 8 48 g14.S0 = true := by decide +kernel
 theorem g14_b : run X86.Code.F.Grow_one_14.code X86.Code.F.Grow_one_14.jumps [] 7 SB =
     run rc rj [] 7 SB := by decide +kernel
 
-sym_walk g15 := run X86.Code.F.Grow_one_15.code X86.Code.F.Grow_one_15.jumps [] 0 SA
+sym_walk g15 := run X86.Code.F.Grow_one_16.code X86.Code.F.Grow_one_16.jumps [] 0 SA
 theorem g15_ok : callOk 8 80 g15.S0 = true := by decide +kernel
-theorem g15_b : run X86.Code.F.Grow_one_15.code X86.Code.F.Grow_one_15.jumps [] 7 SB =
+theorem g15_b : run X86.Code.F.Grow_one_16.code X86.Code.F.Grow_one_16.jumps [] 7 SB =
     run rc rj [] 7 SB := by decide +kernel
 
-sym_walk g16 := run X86.Code.F.Grow_one_16.code X86.Code.F.Grow_one_16.jumps [] 0 SA
+sym_walk g16 := run X86.Code.F.Grow_one_15.code X86.Code.F.Grow_one_15.jumps [] 0 SA
 theorem g16_ok : callOk 8 32 g16.S0 = true := by decide +kernel
-theorem g16_b : run X86.Code.F.Grow_one_16.code X86.Code.F.Grow_one_16.jumps [] 7 SB =
+theorem g16_b : run X86.Code.F.Grow_one_15.code X86.Code.F.Grow_one_15.jumps [] 7 SB =
     run rc rj [] 7 SB := by decide +kernel
 
 sym_walk g17 := run X86.Code.F.Grow_one_17.code X86.Code.F.Grow_one_17.jumps [] 0 SA
@@ -152,14 +152,14 @@ theorem g20_ok : callOk 8 1048 g20.S0 = true := by decide +kernel
 theorem g20_b : run X86.Code.F.Grow_one_20.code X86.Code.F.Grow_one_20.jumps [] 7 SB =
     run rc rj [] 7 SB := by decide +kernel
 
-sym_walk g23 := run X86.Code.F.Grow_one_23.code X86.Code.F.Grow_one_23.jumps [] 0 SA
+sym_walk g23 := run X86.Code.F.Grow_one_22.code X86.Code.F.Grow_one_22.jumps [] 0 SA
 theorem g23_ok : callOk 8 56 g23.S0 = true := by decide +kernel
-theorem g23_b : run X86.Code.F.Grow_one_23.code X86.Code.F.Grow_one_23.jumps [] 7 SB =
+theorem g23_b : run X86.Code.F.Grow_one_22.code X86.Code.F.Grow_one_22.jumps [] 7 SB =
     run rc rj [] 7 SB := by decide +kernel
 
-sym_walk g24 := run X86.Code.F.Grow_one_24.code X86.Code.F.Grow_one_24.jumps [] 0 SA
+sym_walk g24 := run X86.Code.F.Grow_one_23.code X86.Code.F.Grow_one_23.jumps [] 0 SA
 theorem g24_ok : callOk 8 8 g24.S0 = true := by decide +kernel
-theorem g24_b : run X86.Code.F.Grow_one_24.code X86.Code.F.Grow_one_24.jumps [] 7 SB =
+theorem g24_b : run X86.Code.F.Grow_one_23.code X86.Code.F.Grow_one_23.jumps [] 7 SB =
     run rc rj [] 7 SB := by decide +kernel
 
 end

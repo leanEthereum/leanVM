@@ -15,18 +15,18 @@ open X86.Sym X86.Pilot.NC35Model X86.Pilot.NC35Body
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The prelude** (32 to 134): from a task's head to the `h` loop's head at the range's first block, the head's
 memory the cuts' `d0`. -/
 def PreludeOk (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t st, AtH k m t st →
-    Eventually (step1 Host.exe) (fun st' => ∃ A, At134 k m t (bS m t) st.data.dmem A st') st
+    Eventually (stepX) (fun st' => ∃ A, At134 k m t (bS m t) st.data.dmem A st') st
 
 /-- **The `h` loop**: from block `h`'s head, every turn, to `finish`'s start. -/
 theorem hloop {k : Nat} (ht : HTurnOk k) {m : MachineData} (hpre : Pre m) (hP : BP m) {t h : Nat} {d0 : DataMem}
     {A : Alc} (st : MachineState) (hH : At134 k m t h d0 A st) :
-    Eventually (step1 Host.exe) (At600 k m t d0 A) st :=
+    Eventually (stepX) (At600 k m t d0 A) st :=
   Sym.loop (Q := At600 k m t d0 A) (fun n st => ∃ h, n = bE m t - h ∧ At134 k m t h d0 A st)
     (fun _ st ⟨h, hn, hH⟩ => Eventually.mono (ht m hpre hP t h d0 A st hH) fun st' h' =>
       h'.elim (fun h' => .inr ⟨_, by have := hH.hi; have := h'.hi; omega, h + 1, rfl, h'⟩) .inl)

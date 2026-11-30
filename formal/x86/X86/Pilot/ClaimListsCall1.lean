@@ -16,14 +16,14 @@ open X86.Sym X86.Code.F.Statement_claim_lists X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The first block**: `__rust_alloc(64 n1, 1)`, then the first loop's head. -/
 theorem rCall1 {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData} (hpre : Pre m)
     {st1 : MachineState} (hm1 : Match (EA k m) wA.S3 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 23)) (hn : n1 m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st => ∃ p, Head1 k m p 0 st) st1 := by
+    Eventually (stepX) (fun st => ∃ p, Head1 k m p 0 st) st1 := by
   have hwf := E3_wf hpre (Kept.refl m.dmem) (ret := (Host.addrOf (k + 23)).toBitVec)
   ok_split wA_ok with a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 hdi3 hsi3 hsp3 hbx3 h123 h143 h153 hks3 hpu3 hww3 hrg3
   have g := hpre.geo

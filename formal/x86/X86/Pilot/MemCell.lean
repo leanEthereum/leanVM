@@ -37,7 +37,7 @@ sym_walk cB := run code jumps [15] 6 C6
 sym_walk cC := run code jumps [] 15 C15
 
 /-- The unwritten cell's label. -/
-def Ld : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.33"
+def Ld : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.33"
 def segS : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg .rcx)) (.lit 16)
 def offS : Sym := .un (.zext .W16) .W32 (.un .trunc .W32 (.reg .rcx))
 def srcS : Sym := .bin .add .W64 (.load 0 8 8) (.bin .shl .W32 (.bin .add .W64 offS (.bin .mul .W64 offS (.lit 2))) (.lit 3))
@@ -59,7 +59,7 @@ def offOf (m : MachineData) : Nat := (m.regs.get64 .rcx).toNat % 2 ^ 16
 def pageOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi + BitVec.ofNat 64 (24 * segOf m)
 
 section
-variable [Host]
+variable [XHost]
 
 def lab : BitVec 64 := (Labels.label Ld).toBitVec
 
@@ -96,7 +96,7 @@ theorem copy_tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     (hdi : st.data.regs.get64 .rdi = m.regs.get64 .rdi) (hsp : rspOf st.data = rspOf m)
     (hcs : ∀ r, calleeSaved r = true → st.data.regs.get64 r = m.regs.get64 r) (hd : st.data.dmem = m.dmem)
     (hdf : st.data.df = m.df) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
   let E := Env.ofMachine st.data [(srcOf m, 24), (m.regs.get64 .rdi, 24), (rspOf m, 8)] (fun _ => 0) 0
   have mapE : ∀ {a : BitVec 64} {n : Nat}, Mapped m.dmem a n → Mapped E.mem0 a n := fun h => by
     rw [show E.mem0 = st.data.dmem from rfl, hd]; exact h

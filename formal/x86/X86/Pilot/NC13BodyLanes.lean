@@ -65,7 +65,7 @@ theorem eqL_in {m : MachineData} {kk : BitVec 64} {e c : Nat} (hb : eqBlk m kk <
   exact ite_eq_left_of_eq_true _ _ (eq_true hb)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A byte of the stack is not in `eq`'s 56 bytes. -/
 theorem z_eq {m : MachineData} (hpre : PreX m) (heq : eqS m ≠ 0) {p : BitVec 64} (hp : InRange (Z m) 8200 p) :
@@ -116,7 +116,7 @@ theorem lanes_step {k i : Nat} {m : MachineData} (hpre : PreX m) (heqp : EqPre m
       CallFrame m (SA m) (svWs m) st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ e < 8, ∀ c < 2, fwd m st'.data.dmem (1056 + 16 * e + 8 * c) = eqL m kk e c) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (stepX) R st') : Eventually (stepX) R st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hk : Kept m.dmem st.data.dmem := hcf.kept

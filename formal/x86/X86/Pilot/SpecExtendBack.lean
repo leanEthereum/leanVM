@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Spec_extend X86.Alloc X86.AllocModel X86.Pilot.ExtKit X8
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- What `grow_amortized` leaves, over the entry's names. -/
 structure AfterG (m : MachineData) (st1 st2 : MachineState) : Prop where

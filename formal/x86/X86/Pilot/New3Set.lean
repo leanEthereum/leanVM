@@ -40,12 +40,12 @@ theorem get_zero {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n = Li
   | some x => intro h1 _; simp only [Option.getD_some] at h1; rw [h1]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The chunk head**: `memset` of the table; back from it, entry 0 zero. -/
 theorem setCall {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} {p : BitVec 64} {st : MachineState} (hH : Hd k m t p st) :
-    Eventually (step1 Host.exe) (AtSet k m t p) st := by
+    Eventually (stepX) (AtSet k m t p) st := by
   have hc := hH.core
   have hk := hc.cf.kept
   have hlt := hc.lt
@@ -157,7 +157,7 @@ theorem setCall {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset
 
 /-- **Back from `memset`**: the inner loop's head at entry 1. -/
 theorem setBack {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} {p : BitVec 64}
-    {st : MachineState} (hA : AtSet k m t p st) : Eventually (step1 Host.exe) (In k m t p 1) st := by
+    {st : MachineState} (hA : AtSet k m t p st) : Eventually (stepX) (In k m t p 1) st := by
   have hc := hA.core
   have hk := hc.cf.kept
   obtain ⟨hFm, hFn, hFg⟩ := hpre.frame

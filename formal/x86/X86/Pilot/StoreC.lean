@@ -16,7 +16,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The box's first 48 bytes: the fault. -/
 structure BoxAt (m : MachineData) (d0 d : DataMem) (b : BitVec 64) : Prop where
@@ -42,7 +42,7 @@ structure C33 (k : Nat) (m : MachineData) (st st3 : MachineState) : Prop where
   frame : SameOutside st.data.dmem st3.data.dmem (fun q => InRange (reg st3.data .rax) 56 q ∨
     InRange base size q ∨ InRange (W 424 m) (stack + 424) q)
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem apart_sub {a b c : BitVec 64} {n N n' : Nat} (h : Apart a n b N) (h1 : b.toNat ≤ c.toNat)
     (h2 : c.toNat + n' ≤ b.toNat + N) : Apart a n c n' := by
   unfold Apart at h ⊢
@@ -51,7 +51,7 @@ theorem apart_sub {a b c : BitVec 64} {n N n' : Nat} (h : Apart a n b N) (h1 : b
 theorem errCall {k : Nat} {m : MachineData} (hfault : Spec (Labels.label faultL) ExecFault.Pre ExecFault.Post)
     (hpre : Pre m) {st : MachineState} (hA : A13 k m st) (hwf : (E13 k m st).WF) {st2 : MachineState}
     (hm2 : Match (E13 k m st) w13.S2 st2.data) (hpc2 : Stop.Ok (E13 k m st) k st2 (.call faultL 33)) :
-    Eventually (step1 Host.exe) (C33 k m st) st2 := by
+    Eventually (stepX) (C33 k m st) st2 := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have e1 := w13_leaves
   simp only [Bool.and_eq_true] at e1

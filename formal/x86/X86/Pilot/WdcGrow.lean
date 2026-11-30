@@ -28,7 +28,7 @@ theorem ncap_gt (c : Nat) : c < PushKit.ncap 8 c := by
   omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The frame's bytes below the return address, data memory at `d`, out of a `grow_one`'s frame from the frame's base
 (its header at `B + o`, `o` 16 or 48), of the moved block and of the bytes that were not data memory. -/
@@ -109,7 +109,7 @@ theorem growKeep {m d d' : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem)
   · exact hg (.inr (.inr (.inr (.inl h))))
   · exact hg (.inr (.inr (.inr (.inr h))))
 
-omit [Host] in
+omit [XHost] in
 /-- `grow_one`'s frame as a frame over the old state: the new block's bytes were not data memory or the old block's. -/
 theorem growQ {d d' : MachineData} {v p p2 Wg : BitVec 64} {c n2 : Nat} (hM : Moved d.dmem d'.dmem p (c * 8) p2 n2 8)
     (hS : SameOutside d.dmem d'.dmem fun x => InRange v 16 x ∨ InRange p (c * 8) x ∨ InRange p2 n2 x ∨
@@ -143,8 +143,8 @@ theorem growL {k i : Nat} {env : Env} {m : MachineData} (hpre : Pre m)
     (hb : Body m cF pF lF cL pL cL st.data) (hc6 : cL ≤ 6) (hc1 : 1 ≤ cL) (hcF : 1 ≤ cF) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = B m + BitVec.ofNat 64 16 →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      (∃ pL', Body m cF pF lF (PushKit.ncap 8 cL) pL' cL st'.data) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (∃ pL', Body m cF pF lF (PushKit.ncap 8 cL) pL' cL st'.data) → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   have hk := hb.cf.kept
   obtain ⟨h16, h24, h32, w48, h56, h64⟩ := hdr_at hb.hd
@@ -201,8 +201,8 @@ theorem growF {k i : Nat} {env : Env} {m : MachineData} (hpre : Pre m)
     (hb : Body m cF pF cF cL pL lL st.data) (hc6 : cF ≤ 6) (hc1 : 1 ≤ cF) (hcL : 1 ≤ cL) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = B m + BitVec.ofNat 64 16 →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      (∃ pF', Body m (PushKit.ncap 8 cF) pF' cF cL pL lL st'.data) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (∃ pF', Body m (PushKit.ncap 8 cF) pF' cF cL pL lL st'.data) → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   have hk := hb.cf.kept
   obtain ⟨w16, h24, h32, h48, h56, h64⟩ := hdr_at hb.hd

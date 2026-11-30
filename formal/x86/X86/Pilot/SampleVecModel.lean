@@ -76,7 +76,7 @@ theorem fsOf_congr {d d' : DataMem} {self : BitVec 64}
   · exact hw 224 (by decide)
 
 section
-variable [Host]
+variable [XHost]
 
 open X86.Pilot.Sample (selfOf stOf tagOf L) in
 /-- **`sample`'s contract is the model's step.** -/

@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Field_clmul_low
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The confined contract**: `clmul_low`, every step writing only the pushes' slots. -/
 theorem specW {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre (fun m => InRange (F m) 48) Post := by

@@ -50,7 +50,7 @@ theorem word_zero_of {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n 
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 theorem fxK {m : MachineData} (hpre : Pre m) :
     Mapped m.dmem (T m) 2920 ∧ NoWrap (T m) 2920 :=
@@ -164,7 +164,7 @@ theorem vGam {m : MachineData} (hpre : Pre m) {c : Nat} (hc : c < claimsN m) :
     ObjOk m.dmem (gamP m c, 16 * gamN m c) :=
   hpre.var _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)))
 
-omit [Host] in
+omit [XHost] in
 theorem vRing {m : MachineData} {i : Nat} (hi : i < ringsN m) {o : BitVec 64 × Nat}
     (ho : o ∈ [(eqLoP m i, 16 * eqLoN m i), (eqHiP m i, 16 * eqHiN m i), (tabP m i, 4096 * rowsN m i)]) :
     o ∈ varObjs m :=
@@ -175,11 +175,11 @@ theorem vSep {m : MachineData} (hpre : Pre m) {a : BitVec 64} {n : Nat} (ho : (a
     {n' : Nat} (hq : (b, n') ∈ fixedObjs m) : Apart a n b n' :=
   hpre.varSep _ ho _ hq
 
-omit [Host] in
+omit [XHost] in
 theorem pcMem {m : MachineData} {p : Nat} (hp : p < patsN m) : (pcP m p, 8 * pcN m p) ∈ varObjs m :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨p, List.mem_range.mpr hp, rfl⟩))
 
-omit [Host] in
+omit [XHost] in
 theorem gamMem {m : MachineData} {c : Nat} (hc : c < claimsN m) : (gamP m c, 16 * gamN m c) ∈ varObjs m :=
   List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩))
 
@@ -204,7 +204,7 @@ theorem geo {m : MachineData} (hpre : Pre m) :
   rw [ht] at k0
   refine ⟨hsa, ht, ?_, ?_, ?_, by omega⟩ <;> omega
 
-omit [Host] in
+omit [XHost] in
 theorem sa48 (m : MachineData) : LiftModel.SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem g_add {m : MachineData} (hpre : Pre m) {o : Nat} (ho : o ≤ 2816) :
@@ -242,7 +242,7 @@ theorem matchSM {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf 
     match_ofMachine ⟨rfl, trivial⟩ ⟨hsp.trans (eval_ptr rfl 32).symm, trivial⟩ trivial trivial trivial
   exact hm.withAlign (r := 0) (k := 5) (by rw [Env.base_eq (b := G m) (n := 2816) rfl]; omega)
 
-omit [Host] in
+omit [XHost] in
 /-- A frame word as the environment's load. -/
 theorem ldG [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     (hR : R[0]? = some (G m, 2816)) (hmap : Mapped d.dmem (G m) 2816) {o : Nat} (ho : o + 8 ≤ 2816) :
@@ -269,7 +269,7 @@ def lwOk (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 &&
 def avOk (lim : List (Nat × Nat × Nat)) (lo hi : Nat) : Bool :=
   lim.all fun q => q.1 == 0 && (decide (q.2.2 ≤ lo) || decide (hi ≤ q.2.1))
 
-omit [Host] in
+omit [XHost] in
 theorem walk_lw [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st' : MachineState} (hm : Match (Env.ofMachine d R vars ret) S st'.data)
     (hwf : (Env.ofMachine d R vars ret).WF) {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true)
@@ -283,7 +283,7 @@ theorem walk_lw [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars
   unfold LW
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- The frame words a walk's ranges miss keep their values. -/
 theorem walk_avoid [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {st' : MachineState} (hm : Match (Env.ofMachine d R vars ret) S st'.data)
@@ -302,7 +302,7 @@ theorem walk_avoid [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {v
   rw [e]
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- `out` kept by a walk whose ranges miss it. -/
 theorem walk_out [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} {st' : MachineState} (hm : Match (Env.ofMachine d R vars ret) S st'.data)
@@ -351,7 +351,7 @@ theorem lw_T {m : MachineData} (hpre : Pre m) {p : BitVec 64} (h : LW m p) : InR
 
 /-! ## The output and the inputs -/
 
-omit [Host] in
+omit [XHost] in
 theorem outV_eq (m : MachineData) {h : Nat} (hh : sOf m ≤ h) :
     outV m h = outV m (sOf m) + BitVec.ofNat 64 (1024 * (h - sOf m)) := by
   unfold outV

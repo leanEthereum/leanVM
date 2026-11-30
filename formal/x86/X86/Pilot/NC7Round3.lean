@@ -19,7 +19,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **θ's `C`, the end of `x`** (352): `C` done through `x`. -/
 structure C352 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r x : Nat) (st : MachineState) :
@@ -36,7 +36,7 @@ structure C352 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r x
 /-- **The head of `x`** (327 to 333). -/
 theorem c327 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x : Nat} (st : MachineState) (hC : C327 k m g sP uP oP r x st) :
-    Eventually (step1 Host.exe) (C333 k m g sP uP oP r x 0) st := by
+    Eventually (stepX) (C333 k m g sP uP oP r x 0) st := by
   have hP := hpre.toPre
   have htf := hC.rb.rf.tf
   have hcf := htf.cf
@@ -70,7 +70,7 @@ theorem c327 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **The turn at `z`** (333): `C[x][z]` written, to the next `z` or the end of `x`. -/
 theorem c333 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x z : Nat} (st : MachineState) (hC : C333 k m g sP uP oP r x z st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => C333 k m g sP uP oP r x (z + 1) st' ∨ C352 k m g sP uP oP r x st') st := by
   have hP := hpre.toPre
   have htf := hC.rb.rf.tf
@@ -191,7 +191,7 @@ theorem c333 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **The turns of `x`** (333 to 352). -/
 theorem cz {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r x z : Nat} (st : MachineState) (hC : C333 k m g sP uP oP r x z st) :
-    Eventually (step1 Host.exe) (C352 k m g sP uP oP r x) st :=
+    Eventually (stepX) (C352 k m g sP uP oP r x) st :=
   Sym.loop (Q := C352 k m g sP uP oP r x) (fun n st => ∃ z, C333 k m g sP uP oP r x z st ∧ n = 64 - z)
     (fun _ st ⟨z, hC, hn⟩ => Eventually.mono (c333 hp hpre st hC) fun _ h => h.elim
       (fun h' => .inr ⟨64 - (z + 1), by have := h'.z64; have := hC.z64; omega, z + 1, h', rfl⟩) .inl)
@@ -201,7 +201,7 @@ theorem cz {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g :
 theorem c352 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {g : Nat} {sP uP oP : BitVec 64} {r x : Nat}
     (st : MachineState) (hC : C352 k m g sP uP oP r x st) :
-    Eventually (step1 Host.exe) (fun st' => C327 k m g sP uP oP r (x + 1) st' ∨ D366 k m g sP uP oP r 0 st') st := by
+    Eventually (stepX) (fun st' => C327 k m g sP uP oP r (x + 1) st' ∨ D366 k m g sP uP oP r 0 st') st := by
   have hP := hpre.toPre
   have htf := hC.rb.rf.tf
   have hcf := htf.cf
@@ -315,7 +315,7 @@ theorem c352 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
 theorem cx {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {g : Nat} {sP uP oP : BitVec 64} {r x : Nat}
     (st : MachineState) (hC : C327 k m g sP uP oP r x st) :
-    Eventually (step1 Host.exe) (D366 k m g sP uP oP r 0) st :=
+    Eventually (stepX) (D366 k m g sP uP oP r 0) st :=
   Sym.loop (Q := D366 k m g sP uP oP r 0) (fun n st => ∃ x, C327 k m g sP uP oP r x st ∧ n = 5 - x)
     (fun _ st ⟨x, hC, hn⟩ => Eventually.bind (c327 hp hpre st hC) fun s1 h1 =>
       Eventually.bind (cz hp hpre s1 h1) fun s2 h2 =>

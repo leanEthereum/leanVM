@@ -161,7 +161,7 @@ def vbW (m : MachineData) (b : Nat) : List (Nat × BitVec 64) :=
     (232, highsP m + BitVec.ofNat 64 (128 * (wd m * b)))]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `G_SPILL`, `Acc8::reduce`'s table. -/
 def TB : BitVec 64 := AccReduce.T

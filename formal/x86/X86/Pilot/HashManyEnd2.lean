@@ -68,11 +68,11 @@ theorem and_m128v (x : BitVec 64) :
   rw [HashFromState.and_mask, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := x.isLt; omega)]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Past the groups**: to the remaining inputs, or to the epilogue when the groups took every input. -/
 theorem rstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hR : R304 k m st) : Eventually (step1 Host.exe) (fun st' => X356 k m st' ∨ Q324 k m (4 * ngOf m) st') st := by
+    (hR : R304 k m st) : Eventually (stepX) (fun st' => X356 k m st' ∨ Q324 k m (4 * ngOf m) st') st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hk : Kept m.dmem st.data.dmem := hR.cf.kept
@@ -258,7 +258,7 @@ theorem q_walk {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st st1 : Ma
     rw [h1120, hQ.r13]
     simp only [BinOp.apply, low_W64, ext_W64, inp]
 
-omit [Host] in
+omit [XHost] in
 /-- `hash_from_state`'s stack, 832 below its entry RSP. -/
 theorem q_F {m : MachineData} {d : MachineData} (h : rspOf d = G m + BitVec.ofNat 64 1016) :
     HashFromState.F d = G m + BitVec.ofNat 64 184 := by
@@ -317,7 +317,7 @@ theorem q_pre {m : MachineData} (hpre : Pre m) {i : Nat} {st1 : MachineState} (h
 /-- **A remaining input's `hash_from_state`**: its digest at 288. -/
 theorem q_call (hhf : Spec (Labels.label hfsL) HashFromState.Pre HashFromState.Post) {k : Nat} {env : Env}
     {m : MachineData} (hpre : Pre m) {i : Nat} {st1 : MachineState} (hq : QAt m i st1)
-    (hpc1 : Stop.Ok env k st1 (.call hfsL 349)) : Eventually (step1 Host.exe) (Q349 k m i) st1 := by
+    (hpc1 : Stop.Ok env k st1 (.call hfsL 349)) : Eventually (stepX) (Q349 k m i) st1 := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   obtain ⟨hmG, hnG⟩ := mapG hpre hq.cf.kept (n := 2112) (by decide)
@@ -349,7 +349,7 @@ theorem q_call (hhf : Spec (Labels.label hfsL) HashFromState.Pre HashFromState.P
 /-- **A remaining input**: its bounds checks, then `hash_from_state`. -/
 theorem qstep {k : Nat} (hp : Placed code k) (hhf : Spec (Labels.label hfsL) HashFromState.Pre HashFromState.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hQ : Q324 k m i st) :
-    Eventually (step1 Host.exe) (Q349 k m i) st := by
+    Eventually (stepX) (Q349 k m i) st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hc := hQ.rc

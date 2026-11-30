@@ -20,7 +20,7 @@ open X86.Pilot.ReduceMap (red64)
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- The pushes (6 words) and the return address, below the entry RSP. -/
 def SA (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 48
@@ -61,7 +61,7 @@ abbrev Base (m : MachineData) (st : MachineState) : Prop := BaseL m (cws m) st
 /-- From `reduce` on: the constants every path writes. -/
 abbrev Base0 (m : MachineData) (st : MachineState) : Prop := BaseL m (cws0 m) st
 
-omit [Host] in
+omit [XHost] in
 theorem BaseL.to0 {m : MachineData} {st : MachineState} (h : BaseL m (cws m) st) : BaseL m (cws0 m) st := by
   refine ⟨h.rbp, h.cf, ⟨fun p hp => h.cc.words p ?_, h.cc.df, h.cc.kept⟩, h.fr⟩
   simp only [cws0, List.mem_cons, List.not_mem_nil, or_false] at hp

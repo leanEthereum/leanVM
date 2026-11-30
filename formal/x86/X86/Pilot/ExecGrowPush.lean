@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 /-- `grow_one` for `Vec<Vec<Cell>>`. -/
 def growL : Label :=
-  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecAhj20_EE8grow_oneCs5mKFik2dM8y_10stable_pcs"
+  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecAhj20_EE8grow_oneCs0YqWd25m9hN_10stable_pcs"
 
 variable [AllocModel]
 

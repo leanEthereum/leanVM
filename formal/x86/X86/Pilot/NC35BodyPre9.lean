@@ -21,12 +21,12 @@ open X86.Pilot.NC35BodyPre6 X86.Pilot.NC35BodyPre7 X86.Pilot.NC35BodyPre8 X86.Pi
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **To the `h` loop's head**: the range nonempty (`BP.ne`). -/
 theorem step121 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hP : BP m) {t : Nat}
     {d0 : DataMem} {A : Alc} (st : MachineState) (hA : A121 k m t d0 A st) :
-    Eventually (step1 Host.exe) (At134 k m t (bS m t) d0 A) st := by
+    Eventually (stepX) (At134 k m t (bS m t) d0 A) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨f0, f1, f2⟩ := geoF hpre
   have hF := hA.fx
@@ -143,7 +143,7 @@ theorem step121 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
 /-- **The initialization loop**: from run `r`'s head, every run, to 104. -/
 theorem iloop {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {A : Alc} {r : Nat} (st : MachineState)
-    (hL : L91 k m t d0 A r st) : Eventually (step1 Host.exe) (C104 k m t d0 A) st :=
+    (hL : L91 k m t d0 A r st) : Eventually (stepX) (C104 k m t d0 A) st :=
   Sym.loop (Q := C104 k m t d0 A) (fun n st => ∃ r, n = rgN m - r ∧ L91 k m t d0 A r st)
     (fun _ st ⟨r, hn, hL⟩ => Eventually.mono (lturn hp hms hpre st hL) fun st' h' =>
       h'.elim (fun h' => .inr ⟨_, by have := hL.lt; have := h'.lt; omega, r + 1, rfl, h'⟩) .inl)
@@ -156,7 +156,7 @@ theorem preludeOk {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) 
   intro m hpre hP t st hH
   refine Eventually.bind (step32 hp hfe hpre hP st hH) fun st1 ⟨qc, qp, h1⟩ => ?_
   refine Eventually.bind (step61 hp hpm hpre hP st1 h1) fun st2 h2 => ?_
-  have hc : Eventually (step1 Host.exe) (fun st' => ∃ A, C104 k m t st.data.dmem A st') st2 :=
+  have hc : Eventually (stepX) (fun st' => ∃ A, C104 k m t st.data.dmem A st') st2 :=
     h2.elim (fun ⟨rp, h⟩ => Eventually.mono (Eventually.bind (step73 hp hpre st2 h) fun st3 h3 =>
       iloop hp hms hpre st3 h3) fun st' h => ⟨_, h⟩) fun h => .done _ ⟨_, h⟩
   exact Eventually.bind hc fun st3 ⟨A, h3⟩ => Eventually.bind (step104 hp hms hpre st3 h3) fun st4 h4 =>

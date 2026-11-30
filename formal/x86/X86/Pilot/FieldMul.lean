@@ -25,7 +25,7 @@ open X86.Sym X86.Model X86.Code.F.Field_mul
 
 /-- The state at the entry: the constant table `G_SPILL` at its label, region 0, 16-byte aligned; the return
 address at RSP, region 1. -/
-def S0 : SState := (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI318_0", 0)]).withAlign 0 4
+def S0 : SState := (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI301_0", 0)]).withAlign 0 4
 
 sym_block run := exec b0 S0
 
@@ -75,10 +75,10 @@ end
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Where `G_SPILL` is. -/
-def tableAddr : BitVec 64 := (Labels.label ".LCPI318_0").toBitVec
+def tableAddr : BitVec 64 := (Labels.label ".LCPI301_0").toBitVec
 
 /-- `a`, RSI:RDI, and `b`, RCX:RDX, at the entry. -/
 def a (m : MachineData) : V := pair (reg m .rsi) (reg m .rdi)
@@ -105,7 +105,7 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
   let R : List (BitVec 64 × Nat) := [(tableAddr, 16), (rspOf m, 8)]
   have hwf : (Env.ofMachine m R).WF :=
     Env.wf_of ⟨⟨hmT, hnT⟩, ⟨hmS, hnS⟩, trivial⟩ (by simp [R, List.pairwise_cons, hTS])
-  have hm0 : Match (Env.ofMachine m R) (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI318_0", 0)]) m :=
+  have hm0 : Match (Env.ofMachine m R) (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI301_0", 0)]) m :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨(BitVec.add_zero _).symm.trans rfl, trivial⟩ ⟨rfl, trivial⟩ trivial
       trivial
   have hm : Match (Env.ofMachine m R) S0 m := hm0.withAlign (r := 0) haT

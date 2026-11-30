@@ -31,8 +31,8 @@ open X86.Pilot.LayerMulAdd (xor128)
 
 @[expose] public section
 
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def fmL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field3mul"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def fmL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]
@@ -200,15 +200,15 @@ def tprod (g : V) (d : DataMem) (A B : BitVec 64) (i : Nat) : V :=
   mulF128 g (pair (eW d A i 1) (eW d A i 0)) (pair (eW d B i 1) (eW d B i 0))
 
 def nb (m : MachineData) : Nat := nOf m / 8
-def gOf [Host] (m : MachineData) : V := word128 m.dmem FieldMul.tableAddr
+def gOf [XHost] (m : MachineData) : V := word128 m.dmem FieldMul.tableAddr
 
 /-- Coefficient `c` of `acc.sum()` plus the first `j` products of the tail. -/
-def part [Host] (m : MachineData) (c j : Nat) : BitVec 64 :=
+def part [XHost] (m : MachineData) (c j : Nat) : BitVec 64 :=
   red64 (vsum m.dmem (aP m) (bP m) (nb m) c 0) (vsum m.dmem (aP m) (bP m) (nb m) c 1) ^^^
     xs j fun i => (tprod (gOf m) m.dmem (aP m) (bP m) (8 * nb m + i)).extractLsb' (64 * c) 64
 
 /-- `dot(a, b)`'s coefficient `c`. -/
-def rv [Host] (m : MachineData) (c : Nat) : BitVec 64 := if nOf m = 0 ∨ mOf m = 0 then 0 else part m c (nOf m % 8)
+def rv [XHost] (m : MachineData) (c : Nat) : BitVec 64 := if nOf m = 0 ∨ mOf m = 0 then 0 else part m c (nOf m % 8)
 
 /-- The chunk element a slot's word `w` comes from, piece `p`. -/
 def eOf (p w : Nat) : Nat := 2 * (p / 2) + w / 2
@@ -222,7 +222,7 @@ def G (m : MachineData) : BitVec 64 := (SA m &&& BitVec.ofNat 64 184467440737095
 def T (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 944
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the slices data memory, apart from each other and from 952 bytes of stack below the return
 address; equal lengths when both are non-empty (the Rust asserts it); `G_SPILL` as `field::mul` needs it. -/
@@ -418,9 +418,9 @@ theorem comb (m : MachineData) (t c q : Nat) (hc : c < 2) (hq : q < 2) :
   all_goals ac_rfl
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The frame's and the stack's places. -/
@@ -517,7 +517,7 @@ theorem keepG_eq {S : SState} (h : keepG S = true) :
   exact ⟨h.1.1, h.1.2, h.2⟩
 
 section
-variable [Host]
+variable [XHost]
 
 /-- After the prologue. -/
 structure P10 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -531,7 +531,7 @@ structure P10 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The prologue**: the saves pushed, the frame aligned. -/
 theorem pro {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (P10 k m) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (P10 k m) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have k0 := hpre.kNw
   have hl := hpre.kLo
@@ -584,7 +584,7 @@ theorem n60 {m : MachineData} (hpre : Pre m) : nOf m < 2 ^ 60 := by
 
 /-- **To the loops**: an empty slice's zero, the first chunk's head, or (no chunk) the tail's. -/
 theorem toLoop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hP : P10 k m st) :
-    Eventually (step1 Host.exe) (fun s => EX k m s ∨ VH k m 0 s ∨ TH k m 0 s) st := by
+    Eventually (stepX) (fun s => EX k m s ∨ VH k m 0 s ∨ TH k m 0 s) st := by
   have hn60 := n60 hpre
   have hwf := wf_EG hpre hP.fix.kept 0
   have hm := match_EG hpre 0 hP.rsp
@@ -716,7 +716,7 @@ theorem toLoop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Chunk `t`'s environment: the frame, `a`'s and `b`'s chunk. -/
 abbrev EL (m d : MachineData) (t : Nat) (ret : BitVec 64) : Env :=
@@ -726,7 +726,7 @@ abbrev EL (m d : MachineData) (t : Nat) (ret : BitVec 64) : Env :=
 /-- **A chunk**: copied into the frame, `mul_unreduced` called. -/
 theorem vcall {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hH : VH k m t st) :
-    Eventually (step1 Host.exe) (AtR k m t) st := by
+    Eventually (stepX) (AtR k m t) st := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have hl := hpre.kLo
   have k0 := hpre.kNw
@@ -911,12 +911,12 @@ theorem redOk_eq {S : SState} (h : redOk S = true) :
   exact h
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Back from a chunk**: the products XORed into the accumulators; the next chunk, or the sums reduced and the
 tail's head or the exit. -/
 theorem vback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState)
-    (hA : AtR k m t st) : Eventually (step1 Host.exe) (fun s => VH k m (t + 1) s ∨ TH k m 0 s ∨ EX k m s) st := by
+    (hA : AtR k m t st) : Eventually (stepX) (fun s => VH k m (t + 1) s ∨ TH k m 0 s ∨ EX k m s) st := by
   have hlt := hA.lt
   have heq := hA.eqn
   have hn60 := n60 hpre
@@ -1051,7 +1051,7 @@ theorem vback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Tail element `i`'s environment: the frame, `a[i]` and `b[i]`. -/
 abbrev ET (m d : MachineData) (i : Nat) (ret : BitVec 64) : Env :=
@@ -1061,7 +1061,7 @@ abbrev ET (m d : MachineData) (i : Nat) (ret : BitVec 64) : Env :=
 /-- **A tail element**: `mul(a[i], b[i])` called. -/
 theorem tcall {k : Nat} (hp : Placed code k) (hfm : Spec (Labels.label fmL) FieldMul.Pre FieldMul.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} (st : MachineState) (hH : TH k m j st) :
-    Eventually (step1 Host.exe) (AtU k m j) st := by
+    Eventually (stepX) (AtU k m j) st := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have hl := hpre.kLo
   have k0 := hpre.kNw
@@ -1191,7 +1191,7 @@ theorem tcall {k : Nat} (hp : Placed code k) (hfm : Spec (Labels.label fmL) Fiel
 
 /-- **Back from a tail element**: its product added; the next element or the exit. -/
 theorem tback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} (st : MachineState)
-    (hU : AtU k m j st) : Eventually (step1 Host.exe) (fun s => TH k m (j + 1) s ∨ EX k m s) st := by
+    (hU : AtU k m j st) : Eventually (stepX) (fun s => TH k m (j + 1) s ∨ EX k m s) st := by
   have hlt := hU.lt
   have heq := hU.eqn
   have hwf := wf_EG hpre hU.fix.kept 0
@@ -1262,7 +1262,7 @@ theorem tback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j
 
 /-- **The exit**: the saves popped, the return. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre
   have k0 := hpre.kNw
   have hl := hpre.kLo
@@ -1315,7 +1315,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Mul
   intro m hpre
   refine Eventually.bind (pro hp hpre) fun st hP => Eventually.bind (toLoop hp hpre st hP) fun st h => ?_
   have step : ∀ n st, Inv k m n st →
-      Eventually (step1 Host.exe) (fun s' => EX k m s' ∨ ∃ n' < n, Inv k m n' s') st := fun n st h => by
+      Eventually (stepX) (fun s' => EX k m s' ∨ ∃ n' < n, Inv k m n' s') st := fun n st h => by
     rcases h with ⟨t, hH, rfl⟩ | ⟨t, hA, rfl⟩ | ⟨j, hT, rfl⟩ | ⟨j, hU, rfl⟩
     · exact Eventually.mono (vcall hp hmul hpre st hH) fun st' h' =>
         .inr ⟨_, by omega, .inr (.inl ⟨t, h', rfl⟩)⟩
@@ -1333,7 +1333,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Mul
       rcases h' with h' | h'
       · exact .inr ⟨_, by have := h'.lt; omega, .inr (.inr (.inl ⟨j + 1, h', rfl⟩))⟩
       · exact .inl h'
-  have hfin : ∀ s, EX k m s → Eventually (step1 Host.exe) (fun s' => s'.pc = retOf m ∧
+  have hfin : ∀ s, EX k m s → Eventually (stepX) (fun s' => s'.pc = retOf m ∧
       rspOf s'.data = rspOf m + 8#64 ∧ Post m s'.data) s := fun s hX =>
     Eventually.mono (exit hp hpre s hX) fun _ h => h
   rcases h with hX | hH | hT

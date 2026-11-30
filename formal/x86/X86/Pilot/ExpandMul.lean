@@ -66,12 +66,12 @@ theorem accLanes [Labels] {E1 E2 : Env} {r : Nat}
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The block from the column**: `mul_base_unreduced` of term `t`. -/
 theorem vStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {v t : Nat} (st : MachineState) (hV : AtV k m v t st) :
-    Eventually (step1 Host.exe) (AtM2 k m v t) st := by
+    Eventually (stepX) (AtM2 k m v t) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hV.base
   have hk := hB.fix.kept
@@ -116,7 +116,7 @@ theorem vStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) Mu
 /-- **The block after `partial`**: `mul_base_unreduced` of term `t`. -/
 theorem qStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {v t : Nat} (st : MachineState) (hQ : AtQ k m v t st) :
-    Eventually (step1 Host.exe) (AtM2 k m v t) st := by
+    Eventually (stepX) (AtM2 k m v t) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hQ.base
   have hk := hB.fix.kept
@@ -147,7 +147,7 @@ theorem qStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) Mu
 /-- **Back from `mul_base_unreduced`**: the next term's head, or `reduce` after the last. -/
 theorem mStep {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {v t : Nat} (st : MachineState) (hM : AtM2 k m v t st) :
-    Eventually (step1 Host.exe) (fun st' => TH k m v (t + 1) st' ∨ AtR k m v st') st := by
+    Eventually (stepX) (fun st' => TH k m v (t + 1) st' ∨ AtR k m v st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hM.base
   have hk := hB.fix.kept

@@ -115,7 +115,7 @@ def runN (m : MachineData) (h i done : Nat) : Nat :=
 /-! ## The model -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `field::mul`'s table `G_SPILL`. -/
 def tbl (m : MachineData) : V := word128 m.dmem FieldMul.tableAddr
@@ -178,7 +178,7 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The objects the task reads at fixed places: the stack, the output, the closure, `Terms`, the claims, the
 patterns, `a`, the rings' header and entries, `field::mul`'s and `reduce`'s tables. -/

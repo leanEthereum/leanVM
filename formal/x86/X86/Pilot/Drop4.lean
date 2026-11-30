@@ -40,7 +40,7 @@ def jtLab (t : Nat) : Label :=
   | some _ => ".LDrop_4_5"
   | none => ".LDrop_4_8"
 
-def jtL : Label := ".LJTI92_0"
+def jtL : Label := ".LJTI85_0"
 
 theorem cls_cases (t : Nat) : cls t = none ∨ cls t = some 16 ∨ cls t = some 8 := by
   unfold cls; by_cases h1 : t = 4 ∨ t = 6 ∨ t = 7 <;> by_cases h2 : t = 15 <;> simp [h1, h2]

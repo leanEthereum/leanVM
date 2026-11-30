@@ -79,9 +79,9 @@ theorem wD1_ds : (divState .W64 .r9 wD1.S0).map (fun S => S.reg .rax ==
 theorem wD1_some : (divState .W64 .r9 wD1.S0).isSome = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem rf_keep {m : MachineData} {h i : Nat} {st st' : MachineState} (hR : RF m h i st)
     (hk : ∀ o ∈ rfW, fwd m st'.data.dmem o = fwd m st.data.dmem o)
     (h12 : st'.data.regs.get64 .r12 = st.data.regs.get64 .r12) : RF m h i st' :=
@@ -93,7 +93,7 @@ theorem rf_keep {m : MachineData} {h i : Nat} {st st' : MachineState} (hR : RF m
     ⟨(hk 40 (by simp [rfW])).trans hR.rw.w40, (hk 80 (by simp [rfW])).trans hR.rw.w80,
       (hk 112 (by simp [rfW])).trans hR.rw.w112, (hk 120 (by simp [rfW])).trans hR.rw.w120⟩⟩
 
-omit [Host] in
+omit [XHost] in
 theorem jw_keep {m : MachineData} {h i done j : Nat} {st st' : MachineState} (hJ : JW m h i done j st)
     (hk : ∀ o ∈ jwW, fwd m st'.data.dmem o = fwd m st.data.dmem o)
     (hbx : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx)
@@ -103,7 +103,7 @@ theorem jw_keep {m : MachineData} {h i done j : Nat} {st st' : MachineState} (hJ
     (hk 192 (by simp [jwW])).trans hJ.w192, (hk 288 (by simp [jwW])).trans hJ.w288,
     (hk 320 (by simp [jwW])).trans hJ.w320⟩
 
-omit [Host] in
+omit [XHost] in
 /-- A run is never empty. -/
 theorem run_pos {m : MachineData} {h i done : Nat} (hz : eqLoN m i ≠ 0) (hd : done < lenN m h i) :
     0 < runN m h i done := by
@@ -156,7 +156,7 @@ theorem envD2 {m : MachineData} (hpre : Pre m) {i q : Nat} (hi : i < ringsN m) (
 
 /-- **A run's start**: the `DIV`, `e_hi`, `&eq_lo[lo]`, the run's length; its element 0. -/
 theorem dStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h i done : Nat} (st : MachineState)
-    (hD : AtD k m h i done st) : Eventually (step1 Host.exe) (AtJ k m h i done 0) st := by
+    (hD : AtD k m h i done st) : Eventually (stepX) (AtJ k m h i done 0) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hD.base
   have hb := hD.blk

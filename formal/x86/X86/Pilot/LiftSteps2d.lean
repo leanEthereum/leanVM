@@ -61,7 +61,7 @@ theorem ldByte [Labels] {E : Env} {d : DataMem} {B : BitVec 64} {b y : Nat} (hb0
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The product's byte `b` at frame `1760 + b`. -/
 theorem frame_byte {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {v : V}
@@ -77,7 +77,7 @@ theorem frame_byte {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.d
 /-- **`fold_row`'s byte `b`**: table `b`'s entry at the product's byte added; the next byte, or the update. -/
 theorem bStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h i done j b : Nat}
     (st : MachineState) (hA : AtB k m h i done j b st) :
-    Eventually (step1 Host.exe) (fun st' => AtB k m h i done j (b + 1) st' ∨ AtO k m h i done j st') st := by
+    Eventually (stepX) (fun st' => AtB k m h i done j (b + 1) st' ∨ AtO k m h i done j st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hA.base
   have hb := hA.blk

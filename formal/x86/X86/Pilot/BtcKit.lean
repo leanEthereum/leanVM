@@ -35,15 +35,15 @@ theorem xor_bit (x : BitVec 64) {b : Nat} (hb : b < 64) :
   simp only [Nat.one_mod_two_pow (show 0 < 64 by decide), Nat.one_mul, Nat.mod_eq_of_lt this]
 
 /-- **`BTC r, b`**: from a state at it, the machine reaches the next directive in the state `btcState` describes. -/
-theorem btc_ok [Host] {env : Env} {k : Nat} {p : Program} {r : Reg64} {b : Int64} {n : Nat}
+theorem btc_ok [XHost] {env : Env} {k : Nat} {p : Program} {r : Reg64} {b : Int64} {n : Nat}
     (hn : b.toBitVec.toNat = n) (hn64 : n < 64) (hdp : (btcD r b :: p).IsInfixAt Host.prog k) {S S' : SState}
     {m : MachineData} (hwf : env.WF) (hm : Match env S m) (h : btcState r n S = some S') :
-    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + 1))
+    Eventually (stepX) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + 1))
       ⟨m, Host.addrOf k⟩ := by
   simp only [btcState, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
   obtain ⟨a, ha, S₁, hS₁, rfl⟩ := h
   have hA := hm.getR ha
-  apply Host.eventually_of_interp hdp
+  apply X86.eventually_of_interp hdp
   show (@Operation.interp _ ⟨.W64⟩ .W64 (.btc (.reg (.low r .W64)) (.imm (.int64 b)))
     ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩)
     (fun a s' => .done ⟨s', a⟩)).All _

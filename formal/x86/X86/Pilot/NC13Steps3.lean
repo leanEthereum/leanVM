@@ -68,12 +68,12 @@ theorem walk_avoid [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {v
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The task range**: the first task's head, or for an empty range the block's tail with the messages zero. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) {b : Nat} (st : MachineState)
     (hA : At38 k m b st) :
-    Eventually (step1 Host.exe) (fun st' => AtT k m b st' ∨ At58 k m b (bLo m b) st') st := by
+    Eventually (stepX) (fun st' => AtT k m b st' ∨ At58 k m b (bLo m b) st') st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hB := hA.base

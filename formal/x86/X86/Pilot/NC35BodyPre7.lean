@@ -81,7 +81,7 @@ def t121 (m : MachineData) (t : Nat) (A : Alc) : List (Nat × BitVec 64) :=
   t61 m t A.qc A.qp ++ [(1136, ew m (tmP m) 64), (1144, A.rp), (1152, ew m (tmP m) 64), (1160, tmP m),
     (1168, BitVec.ofNat 64 (bS m t)), (1176, BitVec.ofNat 64 (bE m t)), (592, 0)]
 
-variable [Host]
+variable [XHost]
 
 /-- **`words` zeroed** (121): RBX `&Terms`, R12 and R14 the range. -/
 structure A121 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (st : MachineState) : Prop where

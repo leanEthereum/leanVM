@@ -31,12 +31,12 @@ theorem mod32 {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32) 
   exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **`layer.task(j)`**: from 81 back from `Layer::state` at 110. -/
 theorem vstep {k : Nat} (hp : Placed code k) (hls : Spec (Labels.label lsL) LayerState.Pre LayerState.Post)
     {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP1 m) {i j : Nat} (ht : TP m j) (st : MachineState)
-    (hV : V81 k c m i j st) : Eventually (step1 Host.exe) (R110 k c m i j) st := by
+    (hV : V81 k c m i j st) : Eventually (stepX) (R110 k c m i j) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hV.bk
   have hI := hB.it

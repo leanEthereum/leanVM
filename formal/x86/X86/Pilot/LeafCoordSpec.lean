@@ -59,7 +59,7 @@ noncomputable def Ym (m : MachineData) (a : BitVec 64) : Prop :=
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `g_pow(e)`, its tables read in `m`. -/
 def gpw (m : MachineData) (e : Nat) : BitVec 64 :=

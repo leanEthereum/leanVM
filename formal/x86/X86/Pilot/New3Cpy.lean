@@ -27,9 +27,9 @@ theorem cT_iff [Labels] {E : Env} {b : Bool} {t c : Nat} (ht : t < c) (hc : c < 
   omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem b4200 {m : MachineData} (hpre : Pre m) : B m + BitVec.ofNat 64 4200 = rspOf m + 8#64 := by
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat
   apply BitVec.eq_of_toNat_eq
@@ -40,7 +40,7 @@ theorem b4200 {m : MachineData} (hpre : Pre m) : B m + BitVec.ofNat 64 4200 = rs
 /-- **`memcpy`'s call**: the table to chunk `t` of the block. -/
 theorem cpyCall {m : MachineData} (hpre : Pre m) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {k t : Nat} {p : BitVec 64} {st : MachineState} (hA : AtCpy k m t p st) :
-    Eventually (step1 Host.exe) (AfterCpy k m t p) st := by
+    Eventually (stepX) (AfterCpy k m t p) st := by
   have hc := hA.core
   have hk := hc.cf.kept
   have hb := hc.blk
@@ -124,7 +124,7 @@ theorem cpyCall {m : MachineData} (hpre : Pre m) (hmc : Spec (Labels.label "memc
 /-- **Back from `memcpy`**: the next chunk's head, or `out` written and the return. -/
 theorem cpyBack {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} {p : BitVec 64}
     {st : MachineState} (hA : AfterCpy k m t p st) :
-    Eventually (step1 Host.exe) (fun s => Hd k m (t + 1) p s ∨ Ret m s) st := by
+    Eventually (stepX) (fun s => Hd k m (t + 1) p s ∨ Ret m s) st := by
   have hc := hA.core
   have hk := hc.cf.kept
   have hb := hc.blk

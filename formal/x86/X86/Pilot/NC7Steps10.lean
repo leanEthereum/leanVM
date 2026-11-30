@@ -17,9 +17,9 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- A committed instance past `count` is zero. -/
 theorem inp_zero {m : MachineData} (hc : inW m 0 ≠ 0) {i l : Nat} (hi : ¬i < (inW m 3).toNat) : inpOf m i l = 0 := by
   unfold inpOf committed
@@ -47,7 +47,7 @@ theorem inp_com {m : MachineData} (hpre : Pre m) (hc : inW m 0 ≠ 0) {g : Nat} 
   refine hf.word fun j hj h => hX (8 * (l * (inW m 2).toNat + i) + j) (by omega) ?_
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at h
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem rdx_t [Labels] {E : Env} {i : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 8) (.reg .rdx)) (.lit 512)).eval E = true)
     (hr : E.regs .rdx = BitVec.ofNat 64 (8 * i)) (hi : i < 64) : i + 1 = 64 := by
@@ -55,7 +55,7 @@ theorem rdx_t [Labels] {E : Env} {i : Nat}
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hr, BitVec.toNat_add, BitVec.toNat_ofNat] at h1
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem rdx_f [Labels] {E : Env} {i : Nat}
     (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 8) (.reg .rdx)) (.lit 512)).eval E = false)
     (hr : E.regs .rdx = BitVec.ofNat 64 (8 * i)) (hi : i < 64) : i + 1 < 64 := by
@@ -66,7 +66,7 @@ theorem rdx_f [Labels] {E : Env} {i : Nat}
 /-- **A committed row turn** (137): the row stored, to the next turn or to 145. -/
 theorem k137 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l w i : Nat} (st : MachineState) (hK : K137 k m g sP uP l w i st) :
-    Eventually (step1 Host.exe) (fun st' => K137 k m g sP uP l w (i + 1) st' ∨ K145 k m g sP uP l w st') st := by
+    Eventually (stepX) (fun st' => K137 k m g sP uP l w (i + 1) st' ∨ K145 k m g sP uP l w st') st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
   have hi := hK.i64

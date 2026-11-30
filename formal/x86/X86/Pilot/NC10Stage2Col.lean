@@ -48,7 +48,7 @@ theorem cols_succ {cv : Cv} {m : MachineData} {t j q : Nat} {d : DataMem} (h : C
   · rw [show k = q by omega]
     exact hi i' hi'
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The column rows loop's environment: the frame, `staged`'s word, the column's word. -/
 abbrev E440 (d m : MachineData) (t q j i : Nat) (p : BitVec 64) : Env :=
@@ -57,7 +57,7 @@ abbrev E440 (d m : MachineData) (t q j i : Nat) (p : BitVec 64) : Env :=
 /-- **A turn of a column's rows loop** (440): the next row, the next column, the next stage or the tail. -/
 theorem s440 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) (hb : BPc m) {t j : Nat}
     {c p : BitVec 64} {q i : Nat} {st : MachineState} (h : At440 k cv m t j c p q i st) :
-    Eventually (step1 Host.exe) (fun st' => At440 k cv m t j c p q (i + 1) st' ∨ At414 k cv m t j c p (q + 1) st' ∨
+    Eventually (stepX) (fun st' => At440 k cv m t j c p q (i + 1) st' ∨ At414 k cv m t j c p (q + 1) st' ∨
       At86 k cv m t (j + 1) c p st' ∨ At464 k cv m t c p st') st := by
   have hB := h.base
   have ht : InT m t := ⟨hB.lo, hB.hi⟩

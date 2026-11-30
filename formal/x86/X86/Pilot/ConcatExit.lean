@@ -27,7 +27,7 @@ theorem add16_toNat (a : BitVec 64) (j : Nat) :
   omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -35,7 +35,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 /-- **The length update**: the next slice, or the return. -/
 theorem tTurn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : BitVec 64} {j : Nat}
     {st : MachineState} (hT : AtT k m b j st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ AtL k m b (j + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ AtL k m b (j + 1) st') st := by
   obtain ⟨hR, hW, hsp, hWn, ha, htot⟩ := hpre.nums
   have hj := hT.jl
   have hk := hT.cf.kept

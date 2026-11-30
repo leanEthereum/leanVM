@@ -47,7 +47,7 @@ theorem baseR2 (m : MachineData) : baseR m 2 = accP m := rfl
 theorem baseR4 (m : MachineData) : baseR m 4 = SA m := rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The places as numbers. -/
 theorem gp {m : MachineData} (hpre : Pre m) :

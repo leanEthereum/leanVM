@@ -16,7 +16,7 @@ open X86.Sym X86.Pilot.NC35Model X86.Pilot.NC35Body X86.Pilot.NC35FinDefs
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The steps, together. -/
 structure Steps (k : Nat) : Prop where
@@ -40,7 +40,7 @@ include hs hpre hP
 
 /-- **A pattern's claims**: from claim `i`'s head to the next pattern's head or the claims' end. -/
 theorem cloop {p i : Nat} (st : MachineState) (h : C649 k m t d0 A rc rp p i st) :
-    Eventually (step1 Host.exe) (fun st' => C633 k m t d0 A rc rp (p + 1) st' ∨ C702 k m t d0 A rc rp st') st :=
+    Eventually (stepX) (fun st' => C633 k m t d0 A rc rp (p + 1) st' ∨ C702 k m t d0 A rc rp st') st :=
   Sym.loop (fun n st => ∃ i, n = pcN m p - i ∧ C649 k m t d0 A rc rp p i st)
     (fun _ st ⟨i, hn, h⟩ => Eventually.mono (hs.s649 m hpre hP t d0 A rc rp p i st h) fun st' h' =>
       h'.elim (fun h' => .inr ⟨_, by have := h.ilt; have := h'.ilt; omega, i + 1, rfl, h'⟩) .inl)
@@ -48,7 +48,7 @@ theorem cloop {p i : Nat} (st : MachineState) (h : C649 k m t d0 A rc rp p i st)
 
 /-- **The claims**: from pattern `p`'s head to the claims' end. -/
 theorem ploop {p : Nat} (st : MachineState) (h : C633 k m t d0 A rc rp p st) :
-    Eventually (step1 Host.exe) (C702 k m t d0 A rc rp) st :=
+    Eventually (stepX) (C702 k m t d0 A rc rp) st :=
   Sym.loop (fun n st => ∃ p, n = paN m - p ∧ C633 k m t d0 A rc rp p st)
     (fun _ st ⟨p, hn, h⟩ => Eventually.bind (hs.s633 m hpre hP t d0 A rc rp p st h) fun st' h' => by
       have hp := h.lt
@@ -61,7 +61,7 @@ theorem ploop {p : Nat} (st : MachineState) (h : C633 k m t d0 A rc rp p st) :
 
 /-- **The reductions**: from sum `j`'s head to the slices' copy. -/
 theorem jloop {b j : Nat} (st : MachineState) (h : C735 k m t d0 A rc rp b j st) :
-    Eventually (step1 Host.exe) (C760 k m t d0 A rc rp b) st :=
+    Eventually (stepX) (C760 k m t d0 A rc rp b) st :=
   Sym.loop (fun n st => ∃ j, n = 8 - j ∧ C735 k m t d0 A rc rp b j st)
     (fun _ st ⟨j, hn, h⟩ => Eventually.mono (hs.s735 m hpre hP t d0 A rc rp b j st h) fun st' h' =>
       h'.elim (fun h' => .inr ⟨_, by have := h.jlt; have := h'.jlt; omega, j + 1, rfl, h'⟩) .inl)
@@ -69,7 +69,7 @@ theorem jloop {b j : Nat} (st : MachineState) (h : C735 k m t d0 A rc rp b j st)
 
 /-- **A slice's bits**: from the inner head to the next slice's head or the table's copy. -/
 theorem xloop {b n : Nat} {lo hi : BitVec 64} (st : MachineState) (h : C782 k m t d0 A rc rp b n lo hi st) :
-    Eventually (step1 Host.exe) (fun st' => C775 k m t d0 A rc rp b (n + 1) st' ∨ C809 k m t d0 A rc rp b st') st :=
+    Eventually (stepX) (fun st' => C775 k m t d0 A rc rp b (n + 1) st' ∨ C809 k m t d0 A rc rp b st') st :=
   Sym.loop (fun v st => ∃ lo hi, v = hi.toNat * 2 ^ 64 + lo.toNat ∧ C782 k m t d0 A rc rp b n lo hi st)
     (fun _ st ⟨lo, hi, hv, h⟩ => Eventually.mono (hs.s782 m hpre hP t d0 A rc rp b n lo hi st h) fun st' h' => by
       rcases h' with ⟨lo', hi', hlt, h'⟩ | h' | h'
@@ -80,7 +80,7 @@ theorem xloop {b n : Nat} {lo hi : BitVec 64} (st : MachineState) (h : C782 k m 
 
 /-- **The transposition**: from slice `n`'s head to the table's copy. -/
 theorem nloop {b n : Nat} (st : MachineState) (h : C775 k m t d0 A rc rp b n st) :
-    Eventually (step1 Host.exe) (C809 k m t d0 A rc rp b) st :=
+    Eventually (stepX) (C809 k m t d0 A rc rp b) st :=
   Sym.loop (fun v st => ∃ n, v = 64 - n ∧ C775 k m t d0 A rc rp b n st)
     (fun _ st ⟨n, hv, h⟩ => Eventually.bind (hs.s775 m hpre hP t d0 A rc rp b n st h) fun st' h' => by
       have hn := h.nlt
@@ -93,7 +93,7 @@ theorem nloop {b n : Nat} (st : MachineState) (h : C775 k m t d0 A rc rp b n st)
 
 /-- **The ring's row loop**: from term `w`'s head to the next ring's head or the row's end. -/
 theorem wloop {b w : Nat} (st : MachineState) (h : C818 k m t d0 A rc rp b w st) :
-    Eventually (step1 Host.exe) (fun st' => C724 k m t d0 A rc rp (b + 1) st' ∨ C835 k m t d0 A rc rp st') st :=
+    Eventually (stepX) (fun st' => C724 k m t d0 A rc rp (b + 1) st' ∨ C835 k m t d0 A rc rp st') st :=
   Sym.loop (fun v st => ∃ w, v = 129 - w ∧ C818 k m t d0 A rc rp b w st)
     (fun _ st ⟨w, hv, h⟩ => Eventually.mono (hs.s818 m hpre hP t d0 A rc rp b w st h) fun st' h' =>
       h'.elim (fun h' => .inr ⟨_, by have := h.wlt; have := h'.wlt; omega, w + 1, rfl, h'⟩) .inl)
@@ -101,7 +101,7 @@ theorem wloop {b w : Nat} (st : MachineState) (h : C818 k m t d0 A rc rp b w st)
 
 /-- **A ring**: from its head to the next ring's head or the row's end. -/
 theorem ring {b : Nat} (st : MachineState) (h : C724 k m t d0 A rc rp b st) :
-    Eventually (step1 Host.exe) (fun st' => C724 k m t d0 A rc rp (b + 1) st' ∨ C835 k m t d0 A rc rp st') st :=
+    Eventually (stepX) (fun st' => C724 k m t d0 A rc rp (b + 1) st' ∨ C835 k m t d0 A rc rp st') st :=
   Eventually.bind (hs.s724 m hpre hP t d0 A rc rp b st h) fun st1 h1 =>
     Eventually.bind (jloop hs hpre hP st1 h1) fun st2 h2 =>
       Eventually.bind (hs.s760 m hpre hP t d0 A rc rp b st2 h2) fun st3 h3 =>
@@ -114,7 +114,7 @@ theorem ring {b : Nat} (st : MachineState) (h : C724 k m t d0 A rc rp b st) :
 
 /-- **The rings**: from ring `b`'s head to the row's end. -/
 theorem bloop {b : Nat} (st : MachineState) (h : C724 k m t d0 A rc rp b st) :
-    Eventually (step1 Host.exe) (C835 k m t d0 A rc rp) st :=
+    Eventually (stepX) (C835 k m t d0 A rc rp) st :=
   Sym.loop (fun v st => ∃ b, v = rgN m - b ∧ C724 k m t d0 A rc rp b st)
     (fun _ st ⟨b, hv, h⟩ => Eventually.mono (ring hs hpre hP st h) fun st' h' =>
       h'.elim (fun h' => .inr ⟨_, by have := h.lt; have := h'.lt; omega, b + 1, rfl, h'⟩) .inl)

@@ -3,8 +3,8 @@ module
 public import X86.Pilot.DropPgmModel
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Ptr_drop_glue_10
-public meta import X86.Code.F.Ptr_drop_glue_10
+public import X86.Code.F.Ptr_drop_glue_9
+public meta import X86.Code.F.Ptr_drop_glue_9
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ known bytes, one walk per tag (`tS`).
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Code.F.Ptr_drop_glue_10
+open X86.Sym X86.Code.F.Ptr_drop_glue_9
 open X86.Pilot.DropSeq (saves savesOk)
 open X86.Pilot.DropSeq2 (mid cl)
 

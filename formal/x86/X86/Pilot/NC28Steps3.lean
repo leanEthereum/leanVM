@@ -53,7 +53,7 @@ theorem eqz {c : Nat} (hc : c < 2 ^ 64) :
 theorem toN (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A callee's frame window, as a walk's range. -/
 theorem inR_limF {m : MachineData} (hpre : Pre m) {a n : Nat} (h : a + n ≤ 3712) {p : BitVec 64}
@@ -113,7 +113,7 @@ theorem tLt {m : MachineData} (hpre : Pre m) {b t : Nat} (hb : b < eOf m) (ht : 
 
 /-- **An item's head**: `m = t / n_chunks`, `k = t % n_chunks`. -/
 theorem istep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState)
-    (hI : I43 k m b t st) : Eventually (step1 Host.exe) (D52 k m b t) st := by
+    (hI : I43 k m b t st) : Eventually (stepX) (D52 k m b t) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hT := hI.it
   have hB := hT.bk

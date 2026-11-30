@@ -13,11 +13,11 @@ open X86 X86.Sym X86.Cfg X86.Code.F.New_call_32 X86.Pilot.NC32Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A chunk's head**: `stride`'s quotient and remainder, `len`, to element 0's turn. -/
 theorem headStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : Head k m i st) : Eventually (step1 Host.exe) (Inner k m i 0) st := by
+    (hH : Head k m i st) : Eventually (stepX) (Inner k m i 0) st := by
   have hle := hH.lt
   have hk : Mapped st.data.dmem (F m) 328 := hpre.kMap.of_kept hH.cf.kept
   have hwm : Mapped st.data.dmem (wP m) 8 := hpre.wMap.of_kept hH.cf.kept

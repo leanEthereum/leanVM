@@ -251,7 +251,7 @@ end
 /-! ## `At2` -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **At cut `c`** of a function entered from `m0`, outer ranges `O`, with ghosts `g`. -/
 structure At2 (k : Nat) (m0 : MachineData) (fsz : Nat) (O : List (BitVec 64 × Nat)) (c : Cut2)
@@ -276,8 +276,8 @@ variable {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} 
 theorem At2.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
     (hA : At2 k m0 fsz O A P g st) {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
-    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st :=
+    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (stepX) R st') lv) :
+    Eventually (stepX) R st :=
   walk_then hp hw hA.wf hret hA.pc hA.m cont
 
 /-- The ghosts an edge from `A` gives. -/

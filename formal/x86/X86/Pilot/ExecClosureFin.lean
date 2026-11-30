@@ -26,7 +26,7 @@ theorem notIn0 {a x : BitVec 64} : ¬InRange a (0#64).toNat x := by unfold InRan
 theorem inPt {b x : BitVec 64} {n : Nat} (hb : NoWrap b n) (h : InRange b n x) :
     b.toNat ≤ x.toNat ∧ x.toNat < b.toNat + n := (inRange_iff hb).mp h
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- At the call, besides `At1`: the pushed RBX, the other callee-saved registers, the fault's copy. -/
 structure Frame1 (box : BitVec 64) (m m1 : MachineData) : Prop where
@@ -157,7 +157,7 @@ def Keeps3 (box : BitVec 64) (s : Nat) (m2 m' : MachineData) : Prop :=
   ∀ x : BitVec 64, x.toNat < box.toNat ∨ box.toNat + 56 ≤ x.toNat → x.toNat < base.toNat ∨
     base.toNat + size ≤ x.toNat → x.toNat < s - stack ∨ s ≤ x.toNat → m'.dmem.get? x = m2.dmem.get? x
 
-omit [Host] hpre h1 hfr hF in
+omit [XHost] hpre h1 hfr hF in
 theorem keeps3 {d m' : MachineData} (hd : AtF box m m2 d) (hs : stack ≤ (rspOf m).toNat)
     (hAF : AFrame d m' (InRange box 56)) (bN : NoWrap box 56) : Keeps3 box (rspOf m).toNat m2 m' := by
   intro x x1 x2 x3
@@ -317,7 +317,7 @@ end
 theorem fin (hfree : Spec (Labels.label "free") FreePre FreePost) {pc box : BitVec 64} {m m1 m2 d : MachineData}
     (hpre : Pre pc box m) (h1 : At1 pc m m1) (hF1 : Frame1 box m m1) (hq : ExecErrorNew.Post m1 m2)
     (hd : AtF box m m2 d) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post pc box m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post pc box m st.data)
       ⟨d, Labels.label "free"⟩ := by
   obtain ⟨⟨src, L, hN, hw0, hw16, hL0, hL1, hfr⟩, hfault, hpcw, hline, hsv⟩ := hq
   have hF : L ≠ 0 → Fresh m1.dmem m2.dmem (word m2.dmem (outOf m1 + BitVec.ofNat 64 8)) L.toNat :=

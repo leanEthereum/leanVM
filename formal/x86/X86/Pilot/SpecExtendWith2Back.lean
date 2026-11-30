@@ -22,12 +22,12 @@ theorem fw {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : 16 ≤ p
   rcases hp with rfl | rfl | rfl <;> simp
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Back from `grow_amortized`** to the return. -/
 theorem fromG {k : Nat} (hp : Placed code k)
     (hga : Spec (Labels.label gaL) GrowAmortized.PreNN GrowAmortized.PostNN) {m : MachineData} (h : Pre m)
-    (st1 : MachineState) (hA : AtG k m st1) : Eventually (step1 Host.exe) (Ret m) st1 := by
+    (st1 : MachineState) (hA : AtG k m st1) : Eventually (stepX) (Ret m) st1 := by
   have hpc0 : Stop.Ok (Env.ofMachine st1.data [] (fun _ => 0) 0) k st1 (.call gaL 35) := ⟨hA.pc, hA.ret⟩
   refine call_leaf hpc0 hga (growPre h hA) fun st2 hpc2 hsp2 hq => ?_
   have hB := afterG h hA hq

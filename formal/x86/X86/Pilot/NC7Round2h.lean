@@ -19,13 +19,13 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The round head**: the latch (round 0, `keep`), 533 (round 0, not `keep`), or `memset(C)` and θ's first `x`. -/
 theorem h314 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {g : Nat} {sP uP oP : BitVec 64} {r : Nat}
     (st : MachineState) (hH : H314 k m g sP uP oP r st) :
-    Eventually (step1 Host.exe) (fun st' => N306 k m g sP uP oP r st' ∨ M533 k m g sP uP oP r st' ∨
+    Eventually (stepX) (fun st' => N306 k m g sP uP oP r st' ∨ M533 k m g sP uP oP r st' ∨
       C327 k m g sP uP oP r 0 st') st := by
   have hP := hpre.toPre
   have htf := hH.rf.tf

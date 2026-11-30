@@ -108,13 +108,13 @@ def nq (m : MachineData) (t : Nat) : Nat := paN m * bL m t
 /-! ## The read-only objects -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `transpose_bits`' constants: `PAIRS` twice, its second half twice, `order` as bytes, `UNITS`. -/
-def k4L : Label := ".LCPI263_4"
-def k5L : Label := ".LCPI263_5"
-def k6L : Label := ".LCPI263_6"
-def k7L : Label := ".LCPI263_7"
+def k4L : Label := ".LCPI247_4"
+def k5L : Label := ".LCPI247_5"
+def k6L : Label := ".LCPI247_6"
+def k7L : Label := ".LCPI247_7"
 def k4B : List UInt8 := [8, 0, 8, 0, 9, 1, 9, 1, 10, 2, 10, 2, 11, 3, 11, 3]
 def k5B : List UInt8 := [12, 4, 12, 4, 13, 5, 13, 5, 14, 6, 14, 6, 15, 7, 15, 7]
 def k6B : List UInt8 := [0, 4, 1, 5, 2, 6, 3, 7]
@@ -212,7 +212,7 @@ end
 def rowBad (l n vl : BitVec 64) : Bool := ((l + 1) * n).ult (l * n) || vl.ult ((l + 1) * n)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **`sequences.block(m, j, h, &mut words)`'s word `x`** for task `t` (`m`, `j` its sequence's quotient and remainder
 by `s`), from the entry's memory, as the binary computes it (`whir_lanes::row` and `x_at` by their models). `Lanes`:
@@ -331,7 +331,7 @@ def qStep (m : MachineData) (t h : Nat) (w : Nat → BitVec 64) (sm : Bool) (q :
   else q
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `feed`'s turn of ring `b` at block `h`: if `e_hi[h]` is nonzero, the mass gains it and the fold is set if absent
 (`ring.fold(words)`). -/
@@ -473,7 +473,7 @@ structure PsMem (m : MachineData) (t : Nat) (d : DataMem) (A : Alc) (st : PSt) :
   sig : ∀ r < rgN m, ∀ i < 256, word d (runA A r + BitVec.ofNat 64 (1056 + 8 * i)) = (st.run r).sig i
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- What both cuts keep: the task in range; R15, RSP, RBP, the caller's frame words, the constants, the frame's
 table, the heap; relative to the head's memory `d0`, as `At852`: only the stack, the registry and bytes fresh at
@@ -527,12 +527,12 @@ structure At600 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (
 `memcpy`), to the next block's head, or past the range's last block to `finish`'s start. -/
 def HTurnOk (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t h d0 A st, At134 k m t h d0 A st →
-    Eventually (step1 Host.exe) (fun st' => At134 k m t (h + 1) d0 A st' ∨ At600 k m t d0 A st') st
+    Eventually (stepX) (fun st' => At134 k m t (h + 1) d0 A st' ∨ At600 k m t d0 A st') st
 
 /-- **`finish` and the frees** (600 to 852): `end_run`, `from_elem` for the row, the claims' `dot`s, the rings'
 `Acc8::reduce`s and transposes (`memcpy`, `memset`), the vector moved to frame 1696, `free(q)` and `free(runs)`. -/
 def FinishOk (k : Nat) : Prop :=
-  ∀ m, Pre m → BP m → ∀ t d0 A st, At600 k m t d0 A st → Eventually (step1 Host.exe) (At852 k m V35 t d0) st
+  ∀ m, Pre m → BP m → ∀ t d0 A st, At600 k m t d0 A st → Eventually (stepX) (At852 k m V35 t d0) st
 
 end
 

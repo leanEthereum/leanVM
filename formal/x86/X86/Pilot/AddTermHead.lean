@@ -13,15 +13,15 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem rcx_test [Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h : E.regs .rcx = BitVec.ofNat 64 n) :
     (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rcx) (.reg .rcx)) (.lit 0)).eval E = decide (n = 0) := by
   show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (E.regs .rcx) (E.regs .rcx)) (BitVec.ofNat 64 0) = _
   rw [h, andZ, eqN, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem Hd.move {m : MachineData} {j : Nat} {st st' : MachineState} (h : Hd m j st)
     (hr : ∀ q ∈ all9, reg st'.data q = reg st.data q) (hsp : rspOf st'.data = rspOf st.data)
     (hd : st'.data.dmem = st.data.dmem) (hdf : st'.data.df = st.data.df) : Hd m j st' :=
@@ -34,7 +34,7 @@ theorem Hd.move {m : MachineData} {j : Nat} {st st' : MachineState} (h : Hd m j 
 /-- **The head's test**: an element to compare, or the scan done. -/
 theorem head {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 15)) (hH : Hd m j st) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + 18) ∧ j < lenM m ∧ Hd m j st') ∨
+    Eventually (stepX) (fun st' => (st'.pc = Host.addrOf (k + 18) ∧ j < lenM m ∧ Hd m j st') ∨
       (st'.pc = Host.addrOf (k + 26) ∧ j = lenM m ∧ Hd m j st')) st := by
   obtain ⟨hB, hW, h0, w0⟩ := nats hpre.stk
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre.stk

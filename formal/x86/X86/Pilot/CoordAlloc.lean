@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- `S(cs)` at RSI, its elements at `q`. -/
 structure SOk (m : MachineData) (q : BitVec 64) (cs : List C) : Prop where
@@ -25,12 +25,12 @@ structure SOk (m : MachineData) (q : BitVec 64) (cs : List C) : Prop where
   nw : NoWrap q (24 * cs.length)
   ch : ∀ i (h : i < cs.length), CAt m.dmem (Zm m) (q + BitVec.ofNat 64 (24 * i)) cs[i]
 
-omit [Host] in
+omit [XHost] in
 /-- What the loop writes: the stack below the return address, the registry and fresh bytes. -/
 noncomputable def Wl (m : MachineData) (a : BitVec 64) : Prop :=
   InRange (F m) (nF m) a ∨ InRange base size a ∨ m.dmem.get? a = none
 
-omit [Host] in
+omit [XHost] in
 /-- A byte of a `Sum` buffer of the buffer's elements: fresh, outside the buffer `pb` of `n` bytes. -/
 def Yp (m : MachineData) (pb : BitVec 64) (n : Nat) (a : BitVec 64) : Prop := Yf m a ∧ ¬InRange pb n a
 
@@ -68,7 +68,7 @@ theorem inW {m : MachineData} (hpre : Pre m) {a : BitVec 64} (h : InRange (WR 11
   rw [wr_eq hpre.kLo] at h
   exact h.widen (by unfold nF; omega) (hpre.kNw.mono (by omega)) (by omega)
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem fresh_none [AllocModel] {d d' : DataMem} {p a : BitVec 64} {n : Nat} (hF : Fresh d d' p n)
     (h : InRange p n a) : d.get? a = none := by
   have hnw := hF.1
@@ -102,7 +102,7 @@ theorem cf_entry {m : MachineData} (hpre : Pre m) {r : BitVec 64} {S : SState} {
     show (EE m r).load 0 112 8 = _
     rw [load_eq (r := 0) rfl hkm (by decide), bk]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- `x << 5` as `32 x`. -/
 theorem shl5 (n : Nat) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * n) := by
@@ -118,7 +118,7 @@ theorem allocStep {k : Nat} (hp : Placed code k)
     (hl : word m.dmem (pOf m + 16#64) = BitVec.ofNat 64 cs.length) (hn : cs.length ≠ 0) {st1 : MachineState}
     (hm1 : Match (EE m (Host.addrOf (k + 54)).toBitVec) wE4.S2 st1.data)
     (hpc1 : Stop.Ok (EE m (Host.addrOf (k + 54)).toBitVec) k st1 (.call allocL 54)) :
-    Eventually (step1 Host.exe) (fun st => ∃ pb, Head k m q cs pb 0 st) st1 := by
+    Eventually (stepX) (fun st => ∃ pb, Head k m q cs pb 0 st) st1 := by
   have hs1 := hpre.stk
   obtain ⟨hW, hR⟩ := hs1.nat
   obtain ⟨g1, g2, -, -, -⟩ := geo hpre
@@ -224,7 +224,7 @@ theorem entryS {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label allocL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData} (hpre : Pre m)
     {q : BitVec 64} {cs : List C} (hs : SOk m q cs) (htag : TagAt m.dmem (pOf m) 4)
     (hq : word m.dmem (pOf m + 8#64) = q) (hl : word m.dmem (pOf m + 16#64) = BitVec.ofNat 64 cs.length) :
-    Eventually (step1 Host.exe) (fun st => (cs = [] ∧ RetC m (.sum []) st) ∨ ∃ pb, Head k m q cs pb 0 st)
+    Eventually (stepX) (fun st => (cs = [] ∧ RetC m (.sum []) st) ∨ ∃ pb, Head k m q cs pb 0 st)
       ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := (Host.addrOf (k + 54)).toBitVec)
   have hm : Match (EE m (Host.addrOf (k + 54)).toBitVec) (SE 4 ".LCoord_5") m :=

@@ -15,7 +15,7 @@ open X86.Pilot.NC10Entry X86.Pilot.NC10StageKit X86.Pilot.NC10StageWalks X86.Pil
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The column walk's environment: the frame, column `q`'s chunk entry, the width. -/
 abbrev EC (d m : MachineData) (t q : Nat) : Env :=
@@ -27,7 +27,7 @@ def ax428 : Sym := .ite (.cmp .ult .W64 (.load 0 56 8) qS) (.load 0 56 8) qS
 /-- **A column's head** (414) to its rows loop's first turn. -/
 theorem s414 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) (hb : BPc m) {t j : Nat}
     {c p : BitVec 64} {q : Nat} {st : MachineState} (h : At414 k cv m t j c p q st) :
-    Eventually (step1 Host.exe) (At440 k cv m t j c p q 0) st := by
+    Eventually (stepX) (At440 k cv m t j c p q 0) st := by
   have hB := h.base
   have ht : InT m t := ⟨hB.lo, hB.hi⟩
   obtain ⟨g1, g2, g3⟩ := geoN hpre

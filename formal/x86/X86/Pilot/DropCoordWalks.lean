@@ -3,8 +3,8 @@ module
 public import X86.Pilot.DropCoord
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Ptr_drop_glue_14
-public meta import X86.Code.F.Ptr_drop_glue_14
+public import X86.Code.F.Ptr_drop_glue_13
+public meta import X86.Code.F.Ptr_drop_glue_13
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ element's vector; `wB` steps to the next element or the exit; `wX` returns or ju
 
 namespace X86.Pilot.DropCoord
 
-open X86.Sym X86.Code.F.Ptr_drop_glue_14
+open X86.Sym X86.Code.F.Ptr_drop_glue_13
 
 @[expose] public section
 

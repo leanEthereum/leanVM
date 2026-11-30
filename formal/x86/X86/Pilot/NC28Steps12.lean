@@ -27,7 +27,7 @@ theorem wX7_rbx : wX7.S0.reg .rbx = some (.reg .rbx) := by
   exact h
 
 section
-variable [Host]
+variable [XHost]
 
 theorem op_keep {m : MachineData} (hpre : Pre m) {t q : Nat} {d d' : DataMem} (h : Op m t q d)
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (limF m lim)) (h1 : limAv lim 432 640 = true)
@@ -40,7 +40,7 @@ theorem op_keep {m : MachineData} (hpre : Pre m) {t q : Nat} {d d' : DataMem} (h
 /-- **The last `x_at` turn**, through product 0. -/
 theorem ustep0 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {b t q : Nat} (st : MachineState) (hX : X194 k m b t q 7 st) :
-    Eventually (step1 Host.exe) (U247 k m b t q 0) st := by
+    Eventually (stepX) (U247 k m b t q 0) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hW := hX.ww
   have hB := hW.rw.iv.it.bk

@@ -45,7 +45,7 @@ theorem elt_toNat {a b : BitVec 64} (h : a.toNat + b.toNat * 8 < 2 ^ 64) :
   omega
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
+variable [XHost] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)}
 
 theorem ev_var (env : Env) (j : Nat) : (Sym.var j).eval env = env.vars j := rfl
 theorem ev_lit (env : Env) (n : Nat) : (Sym.lit n).eval env = BitVec.ofNat 64 n := rfl
@@ -57,7 +57,7 @@ theorem vars_env (c : Cut) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) :
 
 /-- **A turn of the fill loop**. -/
 theorem turn (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m0 176 O c21 Fill g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2H k m0 176 O c21 Fill g' st' ∧
+    Eventually (stepX) (fun st' => (∃ g', At2H k m0 176 O c21 Fill g' st' ∧
       (g' 19).toNat = (g 19).toNat + 1) ∨ Filled g st') st := by
   obtain ⟨hi, h8, hmem⟩ := hA.p
   have hb0 : (c21.regions g)[0]? = some (g 17, 184) := rfl

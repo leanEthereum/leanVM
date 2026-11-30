@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks X86.Pilot.Transpose64 X86.
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The first copy**, from the gather's last leaf: the 64 words in `transpose64`'s buffer. -/
 theorem gcall {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}
@@ -27,7 +27,7 @@ theorem gcall {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Po
     (hdi : st.data.regs.get64 .rdi = Fb m + BitVec.ofNat 64 688)
     (hsi : st.data.regs.get64 .rsi = Fb m + BitVec.ofNat 64 128)
     (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 512) (h14 : st.data.regs.get64 .r14 = Fb m + BitVec.ofNat 64 688) :
-    Eventually (step1 Host.exe) (P123 k m j c i) st := by
+    Eventually (stepX) (P123 k m j c i) st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   refine mc_step hmc hpre hcf hpc hsp (o := 688) (os := 128) rfl (by decide) (by decide) (by decide) (by decide)
     (by decide) hdi hsi hdx fun st2 hpc2 hsp2 hcs hcf2 hf2 hb => ?_
@@ -64,7 +64,7 @@ theorem elemW {m : MachineData} (hpre : Pre m) {j c i t : Nat} (hge : sOf m ≤ 
 
 /-- **A word's read, before the last.** -/
 theorem sB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c i t : Nat} (ht : t < 63)
-    (st : MachineState) (hP : P102 k m j c i t st) : Eventually (step1 Host.exe) (P111 k m j c i (t + 1)) st := by
+    (st : MachineState) (hP : P102 k m j c i t st) : Eventually (stepX) (P111 k m j c i (t + 1)) st := by
   obtain ⟨l0, hw, hok⟩ := wB_some (t := t) (by omega)
   simp only [ht, ↓reduceIte] at hok
   rw [Bool.and_eq_true] at hok

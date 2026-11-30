@@ -40,7 +40,7 @@ theorem nult_ge [Labels] {E : Env} {x y : Sym} {a c : Nat} (hx : x.eval E = BitV
   exact h
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **`mul_unreduced` on frame operands** at `os` and `orh` into 864: its contract's product and frame. -/
 theorem mulcall (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post) {m : MachineData}
@@ -58,7 +58,7 @@ theorem mulcall (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.P
       SameOutside st1.data.dmem st2.data.dmem (FrL m [(864, 1120)]) → Saved st1.data st2.data →
       (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], st2.data.regs.get64 r = st1.data.regs.get64 r) →
       R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hmG, hnG⟩ := mapG hpre hB1.cf.kept
   have eo := g_add hpre (o := os) (by omega)

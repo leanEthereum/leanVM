@@ -24,7 +24,7 @@ theorem add_lenWord (a : Nat) (w : BitVec 64) : w + BitVec.ofNat 64 a = BitVec.o
   rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The sum loop's head, after `j` slices. -/
 structure AtS (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop where
@@ -54,7 +54,7 @@ structure AtB (k : Nat) (m : MachineData) (b : BitVec 64) (st : MachineState) : 
 
 /-- **The entry**: the pushes, the sum loop's registers. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (AtS k m 0) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (AtS k m 0) ⟨m, Host.addrOf k⟩ := by
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat
   obtain ⟨hRm, hRn⟩ := hs.frame

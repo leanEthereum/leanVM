@@ -22,7 +22,7 @@ open X86.Sym X86.Code.F.New_call_40
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := Xr m (8 * (eOf m - sOf m))
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The call**: from the head, `g_pow(i as u32)`. -/
 theorem callStepW {k : Nat} (hp : Placed code k)

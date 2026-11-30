@@ -93,12 +93,12 @@ theorem ws_notXF {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dme
   · rw [inRange_iff (show (T m).toNat + (stack + 80) ≤ 2 ^ 64 by rw [← Nat.add_assoc]; omega), hq] at h
     omega
 
-variable [Host]
+variable [XHost]
 
 /-- **A block's head**: `from_elem(width)`, the vector at 88 a fresh block of zeroed slots. -/
 theorem hstep {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemZ.Pre FromElemZ.Post)
     {m : MachineData} (hpre : Pre m) {b : Nat} (st : MachineState) (hH : H25 k m b st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ p, A31 k m b p st') st := by
+    Eventually (stepX) (fun st' => ∃ p, A31 k m b p st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hb : b ≤ eOf m := Nat.le_of_lt hH.lt
   have hB := hH.bs

@@ -28,7 +28,7 @@ def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 def smpL : Label := X86.Code.F.Sample.sym
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi
 def sfOf (m : MachineData) : BitVec 64 := reg m .rsi
@@ -100,7 +100,7 @@ theorem Pre.nat {m : MachineData} (hpre : Pre m) : (WR 80 m).toNat = (rspOf m).t
   obtain ⟨h1, h2⟩ := hpre.stk.nat
   exact ⟨h1, h2, toNat_below hpre.tSp⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- `sample`'s stack at its call, RSP at the frame's base. -/
 theorem f_eq {m d : MachineData} (hsp : rspOf d = R 80 m) : Sample.F d = T m := by
   unfold Sample.F T
@@ -193,7 +193,7 @@ theorem Inv.keep {m : MachineData} {q : BitVec 64} {i : Nat} {d d' : MachineData
   · exact (hI.frame.trans hf).mono fun a h => h.elim id fun h =>
       h.elim (fun h => .inr (.inr (.inr (.inr h)))) fun h => .inr (.inr (.inr (.inl (h.mono (by decide)))))
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- `sample` writes only `self` and its stack. -/
 theorem smp_frame {d d' : MachineData} (hq : Sample.Post d d') :
     SameOutside d.dmem d'.dmem (fun p => InRange (Sample.selfOf d) 232 p ∨ InRange (Sample.F d) 304 p) := by
@@ -205,7 +205,7 @@ theorem smp_frame {d d' : MachineData} (hq : Sample.Post d d') :
 /-- **The call**: from the head, `sample`. -/
 theorem callStep {k : Nat} (hp : Placed code k) (hsmp : Spec (Labels.label smpL) Sample.Pre Sample.Post)
     {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i : Nat} (st : MachineState) (hH : Head k m q i st) :
-    Eventually (step1 Host.exe) (After k m q i) st := by
+    Eventually (stepX) (After k m q i) st := by
   have hI := hH.inv
   obtain ⟨hRm, hRn, -⟩ := hpre.stk.frame
   obtain ⟨hW, hR, hT⟩ := hpre.nat

@@ -15,11 +15,10 @@ namespace X86.Pilot
 
 /-- The drop glue of `Option<SplitEq>`: `None` (`lo`'s capacity at `-1`) frees nothing, else `lo`'s and `hi`'s
 buffers freed: its contract at its address in the program, libc's `free` assumed. -/
-theorem dropNiche_splitEq [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
-    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_15.offset) (DropNiche.Pre DropNiche.splitEq)
+theorem dropNiche_splitEq [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_14.offset) (DropNiche.Pre DropNiche.splitEq)
       (DropNiche.Post DropNiche.splitEq) :=
-  DropNiche.spec (X86.Code.F.Ptr_drop_glue_15.placed h) DropNiche.splitEq_ok hfree
+  DropNiche.spec (X86.Code.F.Ptr_drop_glue_14.placed h) DropNiche.splitEq_ok hlibc.free
 
 end
 

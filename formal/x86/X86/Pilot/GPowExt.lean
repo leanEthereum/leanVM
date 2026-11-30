@@ -18,12 +18,12 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X8
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The loop**: from the head at any turn, the return. -/
 theorem loop {k : Nat} (hp : Placed code k)
     (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz) {m : MachineData} (hpre : Pre m) {K : Nat}
-    {st : MachineState} (hA : At23 k m K st) : Eventually (step1 Host.exe) (Ret m) st :=
+    {st : MachineState} (hA : At23 k m K st) : Eventually (stepX) (Ret m) st :=
   Sym.loop (fun f st => ∃ K, f = upOf m + 1 - K ∧ At23 k m K st)
     (fun f st ⟨K, hf, hA⟩ => X86.Eventually.mono (turn hp hgoi hpre hA) fun st' h => by
       rcases h with h | h

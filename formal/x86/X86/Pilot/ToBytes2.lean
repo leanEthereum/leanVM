@@ -18,9 +18,9 @@ open X86.Sym X86.Code.F.To_bytes_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem len_encC (d : DataMem) (p c : BitVec 64) : (encC d p c).length = 8 + 64 * c.toNat := by
   simp only [encC, le8, List.length_append, List.length_map, List.length_range, bytesOf_length]
 
@@ -32,7 +32,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecE
   have hL := hpre.lenOk
   have l1 := len_encC m.dmem (ptr1 m) (cnt1 m)
   have l2 := len_encC m.dmem (ptr2 m) (cnt2 m)
-  have h49 : Eventually (step1 Host.exe) (AtC k m (encC m.dmem (ptr1 m) (cnt1 m)) 49) ⟨m, Host.addrOf k⟩ := by
+  have h49 : Eventually (stepX) (AtC k m (encC m.dmem (ptr1 m) (cnt1 m)) 49) ⟨m, Host.addrOf k⟩ := by
     refine Eventually.bind (entry hp hse hpre) fun st h1 => ?_
     rcases h1 with ⟨h0, hA⟩ | hH
     · refine .done _ ?_
@@ -41,7 +41,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecE
       exact hA
     · exact loop hp hse hpre ⟨hpre.aMap, hpre.aNw, hpre.aW, hpre.aG⟩
         (by simp only [le8, List.length_map, List.length_range]; omega) wL29 wM42 wE47' _ 0 st rfl hH
-  have h86 : Eventually (step1 Host.exe)
+  have h86 : Eventually (stepX)
       (AtC k m (encC m.dmem (ptr1 m) (cnt1 m) ++ encC m.dmem (ptr2 m) (cnt2 m)) 86) ⟨m, Host.addrOf k⟩ := by
     refine Eventually.bind h49 fun st hA => ?_
     refine Eventually.bind (c49 hp hse hpre (by omega) st hA) fun st' h2 => ?_

@@ -19,7 +19,7 @@ open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Mo
 
 @[expose] public section
 
-def blockL : Label := "_RNvCskx1YA40d1Ny_15stable_parallel5block"
+def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
 
 /-- An alias of a loaded pointer: the word at offset `o` of region `r0` is region `r`'s base. -/
 theorem alias_ld [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
@@ -39,7 +39,7 @@ theorem wI_1 : (csOk wI.S0 && wI.S0.reg .rdx == some (.load 2 0 8) && wI.S0.reg 
     wI.S0.regions == [2368, 8, 8]) = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Two of the objects the walks read are apart (positions in `(Z, 8200) :: env0`). -/
 theorem envAp {m : MachineData} (hpre : Pre m) {i j : Nat} (hij : i < j)
@@ -48,7 +48,7 @@ theorem envAp {m : MachineData} (hpre : Pre m) {i j : Nat} (hij : i < j)
       ((Z m, 8200) :: env0 m)[j].2 :=
   List.pairwise_iff_getElem.mp hpre.eAp i j (by omega) hj hij
 
-omit [Host] in
+omit [XHost] in
 /-- The written bytes of blocks `s..b` are among the task's. -/
 theorem fr_wr {m : MachineData} {b : Nat} {p : BitVec 64} (h : Fr m b p) : Wr m p := by
   rcases h with h | ⟨b', task, t, j, -, hg, h⟩ | h
@@ -187,7 +187,7 @@ structure At38 (k : Nat) (m : MachineData) (b : Nat) (st : MachineState) : Prop 
 /-- **A block's head through `block`**: its tasks' bounds, the messages zeroed. -/
 theorem hstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     {m : MachineData} (hpre : PreX m) {b : Nat} (st : MachineState) (hH : At22 k m b st) :
-    Eventually (step1 Host.exe) (At38 k m b) st := by
+    Eventually (stepX) (At38 k m b) st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hB := hH.base

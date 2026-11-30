@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.
 def lf3 (S3 : SState) (s3 : Stop) : Leaf := ⟨[(cC, false), (cB, false), (cA, false)], S3, s3⟩
 
 section
-variable [Host] {k : Nat} {m : MachineData}
+variable [XHost] {k : Nat} {m : MachineData}
 
 /-- **The loop over the maps**: from any turn's head, the last turn's exit. -/
 theorem quarter (hp : Placed code k) (hpre : Pre m) {o : Nat} (ho : o < 4) {S0 S1 S2 S3 : SState} {s3 : Stop}
@@ -28,14 +28,14 @@ theorem quarter (hp : Placed code k) (hpre : Pre m) {o : Nat} (ho : o < 4) {S0 S
     (hret3 : ∀ (g : Nat → BitVec 64) (d : MachineData), Stop.RetOk ((cI o).envAt k g d) k s3)
     {R : MachineState → Prop}
     (hexit : ∀ g st, At k m 6472 (cI o) (XM m) (PI m o) g st → ∀ st',
-      Leaf.Holds ((cI o).envAt k g st.data) k (lf3 S3 s3) st' → iOf g + 1 = nOf m → Eventually (step1 Host.exe) R st')
+      Leaf.Holds ((cI o).envAt k g st.data) k (lf3 S3 s3) st' → iOf g + 1 = nOf m → Eventually (stepX) R st')
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k m 6472 (cI o) (XM m) (PI m o) g st) :
-    Eventually (step1 Host.exe) R st :=
+    Eventually (stepX) R st :=
   Sym.loop (Q := R) (fun nn st => ∃ g, nn = nOf m - iOf g ∧ At k m 6472 (cI o) (XM m) (PI m o) g st)
     (fun _ st ⟨g, hnn, hA⟩ => (turn hp hpre ho hw hv hmem hok hret3 hA (hexit g st hA)).mono fun _ h =>
       h.elim .inl fun ⟨g', hA', hi'⟩ => .inr ⟨_, by have := hA'.p.lt; omega, g', rfl, hA'⟩) ⟨g, rfl, hA⟩
 
-omit [Host] in
+omit [XHost] in
 /-- Writes in the frame's first 6472 bytes are in `XM`. -/
 theorem xm_frame {g g' : Nat → BitVec 64} {E : Env} (hb : E.regions[0]? = some (Fb m, 6480)) (hn : Nums m)
     {lim : List (Nat × Nat × Nat)} (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 6472)) = true) :
@@ -51,7 +51,7 @@ theorem xm_frame {g g' : Nat → BitVec 64} {E : Env} (hb : E.regions[0]? = some
     rw [inRange_iff (by omega)]
     omega
 
-omit [Host] in
+omit [XHost] in
 /-- An address below a range of region 0 is outside it. -/
 theorem not_inLim0 {E : Env} {B : BitVec 64} {sz lo hi : Nat} (hb : E.regions[0]? = some (B, sz)) {a : BitVec 64}
     (ha : a.toNat < B.toNat + lo) : ¬InLim E [(0, lo, hi)] a := by
@@ -63,7 +63,7 @@ theorem not_inLim0 {E : Env} {B : BitVec 64} {sz lo hi : Nat} (hb : E.regions[0]
   simp only at h1
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem zeros_at {S : SState} (hz : zerosOk S = true) {f h : Nat} (hf : f < 4) (hh : h < 2) :
     S.vreg (accReg f h) = some (.lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0)) := by
   simp only [zerosOk, List.all_eq_true, List.mem_range, beq_iff_eq] at hz

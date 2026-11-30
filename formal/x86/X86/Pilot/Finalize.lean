@@ -126,7 +126,7 @@ def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 656
 def Fr (m : MachineData) : BitVec 64 := F m + BitVec.ofNat 64 288
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: fewer than 136 bytes buffered; `self`, the digest and the stack data memory, apart, not
 wrapping; the stack aligned and DF clear, as at a call; the round constants, apart from the stack. -/

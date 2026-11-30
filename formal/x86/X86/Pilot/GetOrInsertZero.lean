@@ -63,9 +63,9 @@ theorem nq_of {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d : DataMem} (hF
   unfold NoWrap at qnw hnw b0
   exact ⟨hpre.geo, hsz.1, hsz.2, qnw, by omega, a2, a3, hnw, hW, hG, b0, by omega⟩
 
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem EB_wf {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) : (EB m d).WF := by
   have g := hpre.geo
   have gg := g.g
@@ -83,7 +83,7 @@ theorem EB_wf {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dm
 /-- **To the zeroing loop**: from `__rust_alloc`'s return, `wB` to the head of slot 0. -/
 theorem fromAlloc {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {Q : BitVec 64}
     {st : MachineState} (hA : AfterAlloc m Q st.data) (hpc : st.pc = Host.addrOf (k + 34)) :
-    Eventually (step1 Host.exe) (ZH k m Q 0) st := by
+    Eventually (stepX) (ZH k m Q 0) st := by
   have N := nq_of hpre hA.fresh
   have g := N.geo
   have gg := g.g

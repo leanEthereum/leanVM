@@ -22,7 +22,7 @@ open X86.Pilot.Along (along)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- After the second product: turn `t`'s contribution to accumulator `k` at 1760. -/
 structure ATb (kk : Nat) (m : MachineData) (t k : Nat) (st : MachineState) : Prop where
@@ -31,7 +31,7 @@ structure ATb (kk : Nat) (m : MachineData) (t k : Nat) (st : MachineState) : Pro
   term : ∀ e < 8, ∀ c < 2, ∀ q < 2,
     word st.data.dmem (G m + BitVec.ofNat 64 (1760 + accOff e c q)) = term m k t e c q
 
-omit [Host] in
+omit [XHost] in
 theorem in2 {g x : Nat} {lim : List (Nat × Nat × Nat)} {a b c d : Nat}
     (hl : lim.all (fun q => (decide (a ≤ q.2.1) && decide (q.2.2 ≤ b)) || (decide (c ≤ q.2.1) && decide (q.2.2 ≤ d)))
       = true)
@@ -177,7 +177,7 @@ theorem flag_of {m : MachineData} (hpre : Pre m) {env : Env} {S : SState} {d : M
 /-- **The first product**: the weights' block copied to 224, then `w x[k]` unreduced at 1760. -/
 theorem call1 {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {t k : Nat} (st : MachineState) (hK : KH kk m t k st) :
-    Eventually (step1 Host.exe) (AR kk m t k) st := by
+    Eventually (stepX) (AR kk m t k) st := by
   have hl := hK.lt
   have hk2 := hK.k2
   obtain ⟨hga, g1, g2, g3, g4⟩ := gp hpre
@@ -256,7 +256,7 @@ theorem call1 {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) 
 /-- **The reduction**: `w x[k]` reduced at 224. -/
 theorem call2 {kk : Nat} (hp : Placed code kk) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {t k : Nat} (st : MachineState) (hA : AR kk m t k st) :
-    Eventually (step1 Host.exe) (AN kk m t k) st := by
+    Eventually (stepX) (AN kk m t k) st := by
   have hM := hA.mid
   obtain ⟨hwf, -⟩ := envO hpre hM.fix.kept (Host.addrOf (kk + 174)).toBitVec
   have hm := matchO hpre hM.rsp (Host.addrOf (kk + 174)).toBitVec

@@ -39,7 +39,7 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `Pre`, the stack apart from the outputs, the groups and every object read, and every byte
 written apart from `eq`'s tables. -/

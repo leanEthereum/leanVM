@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Past the variant's test: the return, the point at 37 (the blocks before the fault's buffer freed) or the point at
 68 (every block freed), an error at both. -/
@@ -30,7 +30,7 @@ def Next (k : Nat) (m : MachineData) (st : MachineState) : Prop :=
 
 /-- **The entry**: `Ok`'s copy and the return, or `ProveError`'s variant decided past the `BTC`. -/
 theorem entry {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
-    {m : MachineData} (hpre : Pre m) : Eventually (step1 Host.exe) (Next k m) ⟨m, Host.addrOf k⟩ := by
+    {m : MachineData} (hpre : Pre m) : Eventually (stepX) (Next k m) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hwf, hm⟩ := envE_ok hpre (Host.addrOf (k + 68)).toBitVec
   have l : ∀ o, o + 8 ≤ 120 → (envE m (Host.addrOf (k + 68)).toBitVec).load 1 o 8 = eAt m o :=
     fun o ho => loadE hpre _ ho

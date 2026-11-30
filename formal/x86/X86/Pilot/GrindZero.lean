@@ -39,7 +39,7 @@ theorem w2_ok : (popsOk w2.S0 0 pops && w2.S0.reg .rsp == some (.ptr 0 40) && wr
   decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The stack: `grind_from`'s frame below the call's return slot, then the pushes and the return address. -/
 def St (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 648

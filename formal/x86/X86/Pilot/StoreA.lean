@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Back from `at`. -/
 structure A13 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -35,7 +35,7 @@ structure A13 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   ext : Ext m.dmem st.data.dmem (Fr m)
   cf : CallFrameOut m (F m) (ws m) (InArr m.dmem (MOf m)) st.data
 
-omit [Host] in
+omit [XHost] in
 /-- The pages and the header through the pushes, which miss them. -/
 theorem outside_F {m : MachineData} (hpre : Pre m) : Outside m.dmem (MOf m) (InRange (F m) 96) := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
@@ -58,7 +58,7 @@ theorem outside_F {m : MachineData} (hpre : Pre m) : Outside m.dmem (MOf m) (InR
     unfold NoWrap at nw
     revert h; rw [inRange_iff (show NoWrap (F m) 96 by unfold NoWrap; omega), toNat_add_ofNat _ _ (by omega)]; omega
 
-omit [Host] in
+omit [XHost] in
 theorem w328 {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = F m) : W 328 d = W 424 m := by
   obtain ⟨g1, g2, g3, -⟩ := geo hpre
   apply BitVec.eq_of_toNat_eq
@@ -78,7 +78,7 @@ structure KeepF (m d : MachineData) : Prop where
   cap : capAt d.dmem (MOf m) = capAt m.dmem (MOf m)
   arr : InArr d.dmem (MOf m) = InArr m.dmem (MOf m)
 
-omit [Host] in
+omit [XHost] in
 theorem keepF {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem)
     (hf : SameOutside m.dmem d.dmem (InRange (F m) 96)) : KeepF m d := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
@@ -107,7 +107,7 @@ theorem keepF {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem)
   unfold InArr blkAt
   rw [hc, h3]
 
-omit [Host] in
+omit [XHost] in
 /-- The pushes and the return address miss what `at` may change. -/
 theorem hiF {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = F m) (hdi : reg d .rdi = MOf m) (hK : KeepF m d)
     {o : Nat} (h1 : 64 ≤ o) (h2 : o < 104) : ¬ExecAt.Fr d (F m + BitVec.ofNat 64 o) := by
@@ -143,7 +143,7 @@ theorem hiF {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = F m) (hdi : reg 
     omega_only [g1, g2, g3, g4, h1]
 
 theorem stepA {k : Nat} (hp : Placed code k) (hat : Spec (Labels.label atL) ExecAt.Pre ExecAt.Post)
-    {m : MachineData} (hpre : Pre m) : Eventually (step1 Host.exe) (A13 k m) ⟨m, Host.addrOf k⟩ := by
+    {m : MachineData} (hpre : Pre m) : Eventually (stepX) (A13 k m) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have mF : Mapped m.dmem (F m) 104 ∧ NoWrap (F m) 104 :=
     part_ok hpre.stk.wMap hpre.stk.wNw (Kept.refl _) (by omega) (by omega)

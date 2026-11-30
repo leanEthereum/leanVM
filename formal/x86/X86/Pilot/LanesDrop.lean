@@ -3,8 +3,8 @@ module
 public import X86.Spec.Alloc
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Ptr_drop_glue_18
-public meta import X86.Code.F.Ptr_drop_glue_18
+public import X86.Code.F.Ptr_drop_glue_16
+public meta import X86.Code.F.Ptr_drop_glue_16
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ tail jump.
 
 namespace X86.Pilot.LanesDrop
 
-open X86.Sym X86.Code.F.Ptr_drop_glue_18 X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Ptr_drop_glue_16 X86.Alloc X86.AllocModel
 
 @[expose] public section
 
@@ -44,7 +44,7 @@ def capOf (m : MachineData) : BitVec 64 := if isStack m then wOf m 8 else wOf m 
 def bufOf (m : MachineData) : BitVec 64 := if isStack m then wOf m 16 else wOf m 8
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The precondition: `self`'s 24 bytes data memory, not wrapping, apart from `free`'s stack; `free`'s precondition;
 a nonzero capacity's buffer a live block (the vector owns it). -/
@@ -97,7 +97,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") 
   -- The tail jump to `free`.
   have toFree : ∀ (S : SState) (d : MachineData), Match E S d → S.reg .rdi = some (.load 0 (if isStack m then 16 else 8) 8) →
       S.reg .rsp = some (.ptr 1 0) → csOk S = true → S.mem = [] → capOf m ≠ 0 →
-      Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
+      Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
         ⟨d, Labels.label "free"⟩ := by
     intro S d hm' hdi hsp hcs hmem hc
     have hd : d.dmem = m.dmem := Match.dmem_eq hm' hwf hmem

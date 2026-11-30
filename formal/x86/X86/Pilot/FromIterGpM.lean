@@ -17,12 +17,12 @@ open X86.Sym X86.Code.F.From_iter X86.Alloc X86.AllocModel X86.Pilot.MallocKit X
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Element `i` written**: the head with `i + 1`, or `out` and the return. -/
 theorem turnM {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : BitVec 64} {i : Nat}
     (st : MachineState) (hA : AtM k m p i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
   obtain ⟨hW, hR, hs, hE, hS⟩ := fz h
   obtain ⟨fM, fN, fG, fO, fS⟩ := h.frame
   have hM := hA.mem
@@ -220,7 +220,7 @@ theorem turnM {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : 
 /-- **A turn**: `g_pow(b_i)`, element `i` written; the head with `i + 1`, or `out` and the return. -/
 theorem turn {k : Nat} (hp : Placed code k) (hgp : Spec (Labels.label gpL) GPow.Pre GPow.Post) {m : MachineData}
     (h : Pre m) {p : BitVec 64} {i : Nat} (st : MachineState) (hH : Head k m p i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st :=
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st :=
   Eventually.bind (toG hp h hH) fun st1 hG =>
     call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 57) ⟨hG.pc, hG.ret⟩ hgp
       (gPre h hG) fun st2 hpc2 hsp2 hq => turnM hp h st2 (afterG h hG hpc2 hsp2 hq)

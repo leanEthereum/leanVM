@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Get_or_insert X86.Alloc X86.AllocModel X86.Pilot.MallocK
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The entry's environment: the frame, the header. -/
 abbrev EA (k : Nat) (m : MachineData) : Env :=
@@ -93,7 +93,7 @@ theorem EA_words {k : Nat} {m : MachineData} (hpre : Pre m) {S : SState} {d : Ma
     show (EA k m).load 0 168 8 = _
     rw [load_eq (r := 0) rfl hm0 (by decide), show G m + BitVec.ofNat 64 168 = rspOf m from below_add _ _]
 
-omit [Host] in
+omit [XHost] in
 /-- The frame from 8 to 168 lies in `Wr` and misses the header, the registry and the old table. -/
 theorem frG {m : MachineData} (hpre : Pre m) {q : BitVec 64}
     (h : (G m).toNat + 8 ≤ q.toNat ∧ q.toNat < (G m).toNat + 168) :

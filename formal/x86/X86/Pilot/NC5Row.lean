@@ -61,7 +61,7 @@ theorem foldl_congr {α β : Type} {f g : α → β → α} : ∀ (l : List β) 
 /-! ## The step -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The lookups' sum: `fold_row`'s limb `h` of the row at frame word `160 + 8 r`, from the tables' words. -/
 theorem fold_eval {m : MachineData} {E : Env} {c r h : Nat} (hl : ∀ k < 8, ∀ b < 256,
@@ -74,7 +74,7 @@ theorem fold_eval {m : MachineData} {E : Env} {c r h : Nat} (hl : ∀ k < 8, ∀
 /-- **Row `r` of the fold**: output value `r` of the instance past fold chunk `c`; the next row, or the latch. -/
 theorem sR {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c i r : Nat} (st : MachineState)
     (hP : P143 k m j c i r st) :
-    Eventually (step1 Host.exe) (fun st' => P143 k m j c i (r + 1) st' ∨ P90 k m j c i st') st := by
+    Eventually (stepX) (fun st' => P143 k m j c i (r + 1) st' ∨ P90 k m j c i st') st := by
   obtain ⟨lf, hw, hok⟩ := wR_some hP.hr
   unfold rLeaf at hok
   ok_split hok with hs hc0 hrg hsp hbp hcx hax hsi hdx hkp ho0 ho8 hww

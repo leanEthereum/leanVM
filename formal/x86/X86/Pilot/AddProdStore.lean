@@ -24,13 +24,13 @@ theorem cap_test [Labels] {E : Env} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 
   show (!(CmpOp.apply .eq .W64 (E.regs .rbx) (E.load 1 0 8))) = _
   rw [h1, h2, eqN, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The capacity test**: the store's point, through `grow_one` when full. -/
 theorem full {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 32) (GrowOne.Post 8 32))
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 29))
     (hH : Pt m (lenM m) st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 39) ∧ St m st') st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 39) ∧ St m st') st := by
   obtain ⟨hB, hW, h0, w0, vN, vW, wG, vG, b0⟩ := geo hpre
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre.stk
   have hfr0 : SameOutside m.dmem st.data.dmem (InRange (B m) 80) := hH.fr.mono fun q h => B32_in hpre h
@@ -120,7 +120,7 @@ def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (gv m) + BitVec.of
 abbrev Es (st : MachineState) (m : MachineData) : Env :=
   Env.ofMachine st.data [(B m, 88), (sl st.data.dmem m, 32), (gv m, 24)] (fun _ => 0) 0
 
-omit [Host] in
+omit [XHost] in
 /-- The store's geometry as numbers. -/
 theorem stNums {m : MachineData} {st : MachineState} (hS : St m st) :
     capAt st.data.dmem (gv m) ≠ 0 ∧
@@ -144,7 +144,7 @@ theorem stNums {m : MachineData} {st : MachineState} (hS : St m st) :
   unfold sl
   rw [toNat_add_ofNat _ _ (by omega)]
 
-omit [Host] in
+omit [XHost] in
 /-- The store's environment is well formed. -/
 theorem stWf {m : MachineData} (hpre : Pre m) {st : MachineState} (hS : St m st) : (Es st m).WF := by
   obtain ⟨hB, hW, h0, w0, vN, vW, wG, vG, b0⟩ := geo hpre

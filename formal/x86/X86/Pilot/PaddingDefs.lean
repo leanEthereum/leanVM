@@ -23,8 +23,8 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 @[expose] public section
 
 def keccakL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
-def feL : Label := "_RINvXNtNtCsaWpKMZoDXGk_5alloc3vec14spec_from_elemNtNtNtCs6oLncNRssAI_17stable_primitives5field6\
-  gf2_643F64NtB3_12SpecFromElem9from_elemNtNtB7_5alloc6GlobalECs5mKFik2dM8y_10stable_pcs"
+def feL : Label := "_RINvXNtNtCsaWpKMZoDXGk_5alloc3vec14spec_from_elemNtNtNtCskB3gjX9qNab_17stable_primitives5field6\
+  gf2_643F64NtB3_12SpecFromElem9from_elemNtNtB7_5alloc6GlobalECs0YqWd25m9hN_10stable_pcs"
 /-- `TABLE_WIDTHS`. -/
 def nL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.9"
 def widths : List Nat := [13, 13, 7, 14, 14, 92]
@@ -52,7 +52,7 @@ def capO (m m' : MachineData) : Nat := capW m'.dmem (outOf m)
 def ptrO (m m' : MachineData) : BitVec 64 := ptrW m'.dmem (outOf m)
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The stack: `stack + 1192` bytes below the return address (the callees' windows below the frame). -/
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 1192)
@@ -106,7 +106,7 @@ theorem geo {m : MachineData} (hpre : Pre m) :
   exact ⟨toNat_below h, (toNat_below (x := rspOf m) (c := 512) (by omega_only [h]) : (MallocKit.R 512 m).toNat = _),
     h, by omega_only [w]⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem f512 (m : MachineData) : F m + BitVec.ofNat 64 512 = rspOf m := below_add _ _
 
 end

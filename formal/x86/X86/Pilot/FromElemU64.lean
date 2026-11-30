@@ -123,7 +123,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 24 q ∨ InRange (blk m m') (8 * nOf m) q ∨
       InRange base size q ∨ InRange (WZ 32 m) (stack + 64) q ∨ InRange (ZZ 32 m) 40 q) ∧ Saved m m'
 
-variable [Host]
+variable [XHost]
 
 theorem spec {k : Nat} (hp : Placed code k)
     (hz : Spec (Labels.label azL) AllocZeroed.Pre (NonNull AllocZeroed.Post)) : Spec (Host.addrOf k) Pre Post := by

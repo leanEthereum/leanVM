@@ -14,7 +14,7 @@ open X86.Pilot.NC28Steps7 X86.Pilot.NC28Steps8 X86.Pilot.NC28Steps9
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- `NC28Steps8.envC` again, by `env_with`. -/
 theorem envC {m : MachineData} (hpre : Pre m) {t q : Nat} (htN : t < nT m) (hq : q < cnt m t) {d : MachineData}
@@ -38,7 +38,7 @@ theorem envC {m : MachineData} (hpre : Pre m) {t q : Nat} (htN : t < nT m) (hq :
 /-- **A chunk's head**, through the first `x_at`. -/
 theorem hstep0 {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     {m : MachineData} (hpre : Pre m) {b t q : Nat} (st : MachineState) (hC : C119 k m b t q st) :
-    Eventually (step1 Host.exe) (X194 k m b t q 0) st := by
+    Eventually (stepX) (X194 k m b t q 0) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hW := hC.ww
   have hR := hW.rw

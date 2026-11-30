@@ -44,12 +44,12 @@ theorem notBelow {B : BitVec 64} {n : Nat} {ws : List (Nat × BitVec 64)} (hn : 
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The transpose**: the copied words transposed in `transpose64`'s buffer. -/
 theorem s123 {k : Nat} (hp : Placed code k) (ht64 : Spec (Labels.label t64L) Transpose64.Pre Transpose64.Post)
     {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState) (hP : P123 k m j c i st) :
-    Eventually (step1 Host.exe) (P125 k m j c i) st := by
+    Eventually (stepX) (P125 k m j c i) st := by
   have hI := hP.inn
   have hk := hI.cf.kept
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
@@ -133,7 +133,7 @@ theorem s123 {k : Nat} (hp : Placed code k) (ht64 : Spec (Labels.label t64L) Tra
 /-- **The second copy**: the transposed words to the rows the fold reads. -/
 theorem s125 {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState) (hP : P125 k m j c i st) :
-    Eventually (step1 Host.exe) (P130 k m j c i) st := by
+    Eventually (stepX) (P130 k m j c i) st := by
   have hI := hP.inn
   have hk := hI.cf.kept
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre

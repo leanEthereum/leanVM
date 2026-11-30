@@ -46,7 +46,7 @@ theorem redT2_eval [Labels] (E : Env) (a b : Sym) : (redT2 a b).eval E = mulF64 
   rw [redT2, redX2_eval, prod_lane0, prod_lane1]
   rfl
 
-variable [Host]
+variable [XHost]
 
 /-- **The call to `g_pow`** after an entry walk: back with `g^k`, `k` the `u32` at 4. -/
 theorem callG {k : Nat} (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post) {m : MachineData}
@@ -57,8 +57,8 @@ theorem callG {k : Nat} (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post) {m :
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i0) → rspOf st2.data = B m + BitVec.ofNat 64 8 →
       st2.data.regs.get64 .rax = gpw m (wordN m.dmem (pOf m + 4#64) 4).toNat → CallFrame m (B m) (ws m) st2.data →
       SameOutside m.dmem st2.data.dmem (InRange (F m) (nF m)) →
-      (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st.data.regs.get64 r) → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st.data.regs.get64 r) → Eventually (stepX) R st2) :
+    Eventually (stepX) R st := by
   have hwf := ee_wf hpre (r := r)
   have hcf := cf_entry hpre hm hpu hr
   have hfr := fr_entry hpre hwf hm hww
@@ -139,7 +139,7 @@ theorem env1 {m : MachineData} (hpre : Pre m) {d : MachineData} (hcf : CallFrame
 theorem entryG {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post) {m : MachineData}
     (hpre : Pre m) {i e : BitVec 64} (htag : TagAt m.dmem (pOf m) 2) (hv : word m.dmem (pOf m + 8#64) = i)
     (he : wordN m.dmem (pOf m + 4#64) 4 = e) (hi : (i - baseOf m).toNat < lenOf m) :
-    Eventually (step1 Host.exe) (AtM k m (gpw m e.toNat) (i - baseOf m).toNat) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (AtM k m (gpw m e.toNat) (i - baseOf m).toNat) ⟨m, Host.addrOf k⟩ := by
   have hwf : (EE m (Host.addrOf (k + 78)).toBitVec).WF := ee_wf hpre
   have hm : Match (EE m (Host.addrOf (k + 78)).toBitVec) (SE 2 ".LLeaf_coord_at_4") m :=
     ee_match hpre (t := 2) (by decide) htag
@@ -173,7 +173,7 @@ theorem entryP {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GP
     (hpre : Pre m) {i j e : BitVec 64} (htag : TagAt m.dmem (pOf m) 3) (hv : word m.dmem (pOf m + 8#64) = i)
     (hj : word m.dmem (pOf m + 16#64) = j) (he : wordN m.dmem (pOf m + 4#64) 4 = e)
     (hi : (i - baseOf m).toNat < lenOf m) (hjl : (j - baseOf m).toNat < lenOf m) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (AtM k m (mulF64 (gpw m e.toNat) (rowAt m (i - baseOf m).toNat)) (j - baseOf m).toNat) ⟨m, Host.addrOf k⟩ := by
   have hwf : (EE m (Host.addrOf (k + 38)).toBitVec).WF := ee_wf hpre
   have hm : Match (EE m (Host.addrOf (k + 38)).toBitVec) (SE 3 ".LLeaf_coord_at_7") m :=

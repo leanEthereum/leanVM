@@ -24,7 +24,7 @@ open X86.Pilot.XmulXAt (pS redX redT redX_eval redT_eval mulF64 prod_lane0 prod_
 @[expose] public section
 
 /-- `STEPS`' label. -/
-def tL : Label := ".Lanon.eb238ffa0a3f8e19f3894eb52715bb01.0"
+def tL : Label := ".Lanon.7bb062e1bca038e9848d4a22917123f7.0"
 
 /-- `STEPS`: squarings `n`, then the product with `t[k]`. -/
 def steps : List (Nat × Nat) := [(1, 0), (1, 0), (3, 2), (6, 3), (12, 4), (24, 5), (12, 4), (3, 2)]
@@ -174,14 +174,14 @@ theorem mapped_of_bytes {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : Byt
   fun i hi => by rw [h i hi]; rfl
 
 section
-variable [Host]
+variable [XHost]
 
 def T : BitVec 64 := (Labels.label tL).toBitVec
 def xOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 /-- `t`'s slots, the red zone below RSP. -/
 def Fk (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 72
 
-omit [Host] in
+omit [XHost] in
 theorem fk_add (m : MachineData) : Fk m + BitVec.ofNat 64 72 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The precondition: the red zone and the return address data memory, not wrapping; `STEPS`' bytes, apart. -/
@@ -267,7 +267,7 @@ theorem fx_keep {m d d' : MachineData} {i : Nat} (hF : Fx m i d) (hax : d'.regs.
 
 /-- **A step's start**: the count `n` read; the squarings' head with `n` left. -/
 theorem stepO {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : Head k m i st) : Eventually (step1 Host.exe) (QH k m i (stN i)) st := by
+    (hH : Head k m i st) : Eventually (stepX) (QH k m i (stN i)) st := by
   have hi := hH.lt
   have h := o_ok i hi
   unfold oOk at h
@@ -291,7 +291,7 @@ theorem stepO {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 /-- **A squaring**: the head with one fewer left, or past the squarings. -/
 theorem stepQ {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
     (hH : QH k m i j st) :
-    Eventually (step1 Host.exe) (fun st' => QH k m i (j - 1) st' ∨ Mid k m i st') st := by
+    Eventually (stepX) (fun st' => QH k m i (j - 1) st' ∨ Mid k m i st') st := by
   have hi := hH.lt
   have hj1 := hH.j1
   have hjn := hH.jn
@@ -338,7 +338,7 @@ theorem stepQ {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 
 /-- The squarings, to their end. -/
 theorem squarings {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
-    (hH : QH k m i j st) : Eventually (step1 Host.exe) (Mid k m i) st :=
+    (hH : QH k m i j st) : Eventually (stepX) (Mid k m i) st :=
   Sym.loop (Q := Mid k m i) (fun n st => ∃ j, n = j ∧ QH k m i j st)
     (fun _ st ⟨j, hn, hQ⟩ => Eventually.mono (stepQ hp hpre st hQ) fun st' h =>
       h.elim (fun hq => .inr ⟨j - 1, by have := hQ.j1; omega, j - 1, rfl, hq⟩) .inl) ⟨j, rfl, hH⟩
@@ -355,7 +355,7 @@ theorem next_eval {m d : MachineData} (hpre : Pre m) {i : Nat} (hi : i < 8) (hF 
 
 /-- **A step's product**: `t[i + 1]` stored; the next step's head, or after the last the square returned. -/
 theorem stepP {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : Mid k m i st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
+    (hH : Mid k m i st) : Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
   have hi := hH.lt
   have k0 := hpre.kNw
   have t0 := hpre.tNw
@@ -428,7 +428,7 @@ theorem stepP {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 
 /-- A step: its squarings and product. -/
 theorem stepH {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : Head k m i st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st :=
+    (hH : Head k m i st) : Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st :=
   Eventually.bind (stepO hp hpre st hH) fun st1 h1 =>
     Eventually.bind (squarings hp hpre st1 h1) fun st2 h2 => stepP hp hpre st2 h2
 

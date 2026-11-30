@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- Back from turn `j`'s recursive call, its `Coord` in this frame at 32. -/
 structure AtC (k : Nat) (m : MachineData) (q : BitVec 64) (cs : List C) (pb : BitVec 64) (j : Nat)
@@ -54,7 +54,7 @@ theorem envR {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dme
 theorem callStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     (hself : Spec (Labels.label selfL) (fun m' => Pre m' ∧ dOf m' < dOf m) Post) {q : BitVec 64} {cs : List C}
     (hs : SOk m q cs) {pb : BitVec 64} {j : Nat} {st : MachineState} (hH : Head k m q cs pb j st) :
-    Eventually (step1 Host.exe) (AtC k m q cs pb j) st := by
+    Eventually (stepX) (AtC k m q cs pb j) st := by
   have hk0 := hH.cf.kept
   have hwf := envR hpre hk0 (Host.addrOf (k + 76)).toBitVec
   have hm : Match (Env.ofMachine st.data [(B m, 120)] (fun _ => 0) (Host.addrOf (k + 76)).toBitVec) SL st.data :=

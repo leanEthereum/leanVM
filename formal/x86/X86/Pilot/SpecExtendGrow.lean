@@ -22,7 +22,7 @@ open X86.Sym X86.Code.F.Spec_extend X86.Alloc X86.AllocModel X86.Pilot.ExtKit X8
 def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCs15Uoe0AK7G6_9lean_xmss"
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At `grow_amortized`'s call. -/
 structure AtG (k : Nat) (m : MachineData) (st : MachineState) : Prop where

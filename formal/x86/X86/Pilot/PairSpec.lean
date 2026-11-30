@@ -20,11 +20,11 @@ open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps8 X86.Pilot.Pai
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The second value and the output.** -/
 theorem sum1 {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hA : AS kk m 1 st) : Eventually (step1 Host.exe) (EXb kk m) st := by
+    (hA : AS kk m 1 st) : Eventually (stepX) (EXb kk m) st := by
   obtain ⟨hga, g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmG, -⟩ := mapG hpre hA.fix.kept
   have hwf := wfS hpre hA.fix.kept 0
@@ -99,7 +99,7 @@ theorem spec {kk : Nat} (hp : Placed code kk) (hal : Spec (Labels.label alL) Alo
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) :
     Spec (Host.addrOf kk) (fun m => Pre m ∧ Apt m) Post := by
   intro m ⟨hpre, ha⟩
-  have fin : ∀ st, AM kk m st → Eventually (step1 Host.exe) (Ret m) st := fun st hM =>
+  have fin : ∀ st, AM kk m st → Eventually (stepX) (Ret m) st := fun st hM =>
     Eventually.bind (cstep hp hpre st hM) fun st1 h1 => Eventually.bind (sum0 hp hpre st1 h1) fun st2 h2 =>
       Eventually.bind (sum1 hp hpre st2 h2) fun st3 h3 => exit hp hpre st3 h3
   refine Eventually.bind (entry hp hpre) fun st0 h0 => ?_

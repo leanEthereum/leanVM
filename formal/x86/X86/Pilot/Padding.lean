@@ -16,10 +16,10 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Pilot.Ext
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 theorem kExit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (ht : tOf m = 5) {p : BitVec 64}
-    {c : Nat} {st : MachineState} (hK : K32 k m p c st) : Eventually (step1 Host.exe) (Ret m) st := by
+    {c : Nat} {st : MachineState} (hK : K32 k m p c st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have hFm : Mapped m.dmem (F m) 520 ∧ NoWrap (F m) 520 :=
     part_ok hpre.wMap hpre.wNw (Kept.refl _) (by omega_only [g1, g2, g3]) (by omega_only [g1, g2, g3, g4])

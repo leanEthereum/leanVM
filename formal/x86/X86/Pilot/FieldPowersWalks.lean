@@ -21,7 +21,7 @@ open X86.Sym X86.Code.F.Field_powers
 
 @[expose] public section
 
-def mulL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field3mul"
+def mulL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul"
 
 def SA : SState := init [104, 24] [(.rsp, .ptr 0 96), (.rdi, .ptr 1 0)]
 def SB : SState := (init [104, 24] [(.rsp, .ptr 0 8)]).withAlias (.load 0 40 8) 1 0

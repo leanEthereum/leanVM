@@ -48,7 +48,7 @@ theorem winIn {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = F m + BitVec.o
   rw [toNat_below (by omega), e]
   omega
 
-variable [Host]
+variable [XHost]
 
 /-- **The head to the fill**: `malloc` of a page, the fill's head with no cell written. -/
 theorem toFill {k : Nat} (hp : Placed code k)
@@ -56,7 +56,7 @@ theorem toFill {k : Nat} (hp : Placed code k)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 13)) (hx : Fx m st.data)
     (hr15 : reg st.data .r15 = BitVec.ofNat 64 (lenAt st.data.dmem (MOf m)))
     (hlt : lenAt st.data.dmem (MOf m) ≤ idxOf m / 65536) (hh : HdM m st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 23) ∧
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 23) ∧
       ∃ p, Fl m st.data.dmem p 0 st'.data) st := by
   obtain ⟨hF, hW, h0, w0, mN, mW, wG, mG, b0, al, fw⟩ := geo hpre
   obtain ⟨hFm, hFn⟩ := frameH hpre hh

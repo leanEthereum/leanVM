@@ -88,7 +88,7 @@ def blk (m m' : MachineData) : BitVec 64 := word m'.dmem (outOf m + BitVec.ofNat
 def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(16, reg m .rbx), (24, reg m .r14), (32, word m.dmem (rspOf m))]
 
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the stack `malloc` and the pushes use (`Stk 32`); `out`'s 24 bytes data memory, not wrapping,
 apart from the stack and the registry; the four tables the binary reads at their labels, apart from each other, the
@@ -165,7 +165,7 @@ structure Pt (k : Nat) (m : MachineData) (q : BitVec 64) (i : Nat) (st : Machine
   frame : SameOutside m.dmem st.data.dmem (fun a => InRange q 3792 a ∨ InRange base size a ∨
     InRange (W 32 m) (stack + 32) a)
 
-omit [Host] in
+omit [XHost] in
 /-- A range apart from the window is apart from the frame. -/
 theorem apartR {m : MachineData} (hs : Stk 32 m) {a : BitVec 64} {n : Nat} (ha : NoWrap a n) (hn : 0 < n)
     (h : Apart a n (W 32 m) (stack + 40)) : Apart (R 32 m) 40 a n := by

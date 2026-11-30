@@ -33,7 +33,7 @@ theorem sS_J {m : MachineData} {j : Nat} : ∀ p ∈ wsS m j, p ∈ wsJ m j := f
 theorem sK_S {m : MachineData} {j : Nat} : ∀ p ∈ wsK m, p ∈ wsS m j := fun _ hp => List.mem_cons_of_mem _ hp
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A step writing only the stack**: the slots done, the frame, slot `j`'s progress kept. -/
 theorem stk_after {m : MachineData} (hpre : Pre m) {j : Nat} (hge : sOf m ≤ j) (hlt : j < eOf m) {d d' : DataMem}
@@ -60,7 +60,7 @@ theorem stk_after {m : MachineData} (hpre : Pre m) {j : Nat} (hge : sOf m ≤ j)
 
 /-- **A fold chunk's head**: its index, words and fold saved, instance 0. -/
 theorem s83 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c : Nat} (st : MachineState)
-    (hP : P83 k m j c st) : Eventually (step1 Host.exe) (P96 k m j c 0) st := by
+    (hP : P83 k m j c st) : Eventually (stepX) (P96 k m j c 0) st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmF, hnF⟩ := mapF hpre hP.cf.kept
   unfold NoWrap at hnF
@@ -95,7 +95,7 @@ theorem s83 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c
 
 /-- **An instance's head**: word 0's head. -/
 theorem s96 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState)
-    (hP : P96 k m j c i st) : Eventually (step1 Host.exe) (P111 k m j c i 0) st := by
+    (hP : P96 k m j c i st) : Eventually (stepX) (P111 k m j c i 0) st := by
   have hI := hP.inn
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmF, hnF⟩ := mapF hpre hI.cf.kept

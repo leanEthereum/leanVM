@@ -19,12 +19,12 @@ open X86.Pilot.NC4BodySteps2
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **`memset` of `extended`**: from 110 to 117. -/
 theorem lstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) (hb : BP1 m) {i j : Nat} (st : MachineState) (hR : R110 k c m i j st) :
-    Eventually (step1 Host.exe) (M117 k c m i j) st := by
+    Eventually (stepX) (M117 k c m i j) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hR.bk
   have hI := hB.it

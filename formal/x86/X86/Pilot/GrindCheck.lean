@@ -178,7 +178,7 @@ theorem bzhi_ok (p x : BitVec 64) (hx : x.toNat % 2 ^ 32 < 256) :
 def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1000
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: no challenge held, at most four scalars pending, `bits < 256` (the callers'); the transcript,
 the proof record, the stream element (when in bounds) and the stack data memory, apart, not wrapping; the stack
@@ -256,7 +256,7 @@ structure At13 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 /-- **The entry**: `bits = 0` and an exhausted stream return at once; else the machine reaches the bounds check's
 far side. -/
 theorem early {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) ∨
+    Eventually (stepX) (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) ∨
       At13 k m st) ⟨m, Host.addrOf k⟩ := by
   have s0 := hpre.sNw
   have f0 := hpre.fNw
@@ -486,8 +486,8 @@ structure AtAbs (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   df : st.data.df = m.df
 
 theorem toAbs {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At13 k m st)
-    {R : MachineState → Prop} (cont : ∀ st1, AtAbs k m st1 → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st := by
+    {R : MachineState → Prop} (cont : ∀ st1, AtAbs k m st1 → Eventually (stepX) R st1) :
+    Eventually (stepX) R st := by
   obtain ⟨hFr, hF⟩ := fr_nat hpre
   have s0 := hpre.sNw
   have f0 := hpre.fNw
@@ -737,7 +737,7 @@ theorem atB_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 : MachineState} (
 
 theorem absStep (hab : Spec (Labels.label absL) SpongeAbsorb.Pre SpongeAbsorb.Post) {k : Nat} {m : MachineData}
     (hpre : Pre m) (st1 : MachineState) (h : AtAbs k m st1) {R : MachineState → Prop}
-    (cont : ∀ st2, AtB k m st2 → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st1 :=
+    (cont : ∀ st2, AtB k m st2 → Eventually (stepX) R st2) : Eventually (stepX) R st1 :=
   call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 24) ⟨h.pc, h.ret⟩ hab (absPre hpre h)
     fun st2 hpc2 hsp2 hQ => cont st2 (atB_of hpre h hpc2 hsp2 hQ)
 
@@ -755,8 +755,8 @@ structure AtDup (k : Nat) (m : MachineData) (st2 st3 : MachineState) : Prop wher
   df : st3.data.df = st2.data.df
 
 theorem toDup {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st2 : MachineState) (h : AtB k m st2)
-    {R : MachineState → Prop} (cont : ∀ st3, AtDup k m st2 st3 → Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st2 := by
+    {R : MachineState → Prop} (cont : ∀ st3, AtDup k m st2 st3 → Eventually (stepX) R st3) :
+    Eventually (stepX) R st2 := by
   obtain ⟨hFr, hF⟩ := fr_nat hpre
   have s0 := hpre.sNw
   have f0 := hpre.fNw
@@ -885,7 +885,7 @@ theorem atRet_of {k : Nat} {m : MachineData} (hpre : Pre m) {st2 st3 st4 : Machi
 
 theorem dupStep (hdx : Spec (Labels.label dupL) Duplex.Pre Duplex.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
     {st2 : MachineState} (h : AtB k m st2) (st3 : MachineState) (hd : AtDup k m st2 st3) :
-    Eventually (step1 Host.exe) (AtRet k m) st3 :=
+    Eventually (stepX) (AtRet k m) st3 :=
   call_leaf (env := Env.ofMachine st3.data [] (fun _ => 0) 0) (k := k) (i := 26) ⟨hd.pc, hd.ret⟩ hdx
     (dupPre hpre h hd) fun _ hpc4 hsp4 hQ => .done _ (atRet_of hpre h hd hpc4 hsp4 hQ)
 
@@ -893,7 +893,7 @@ theorem dupStep (hdx : Spec (Labels.label dupL) Duplex.Pre Duplex.Post) {k : Nat
 /-- **The return**: the next challenge held, the grinding check, the saves restored. -/
 theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st4 : MachineState)
     (h : AtRet k m st4) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st4 := by
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st4 := by
   obtain ⟨hFr, hF⟩ := fr_nat hpre
   have s0 := hpre.sNw
   have f0 := hpre.fNw

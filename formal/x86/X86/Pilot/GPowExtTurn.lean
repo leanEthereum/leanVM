@@ -49,7 +49,7 @@ theorem sub1 {K : Nat} (h1 : 1 ≤ K) (h2 : K < 2 ^ 64) :
     Nat.add_mod_right, Nat.mod_eq_of_lt (show j < 2 ^ 64 by omega)]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The turn's environment: the frame, the powers' header, `pow[K - 1]`, `pow[K]`. -/
 abbrev ET (k : Nat) (m : MachineData) (K : Nat) (d : MachineData) : Env :=
@@ -191,7 +191,7 @@ theorem wr_val {k : Nat} {m : MachineData} {K : Nat} {st : MachineState} (hA : A
 theorem turn {k : Nat} (hp : Placed code k)
     (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz) {m : MachineData} (hpre : Pre m) {K : Nat}
     {st : MachineState} (hA : At23 k m K st) :
-    Eventually (step1 Host.exe) (fun st' => At23 k m (K + 1) st' ∨ Ret m st') st := by
+    Eventually (stepX) (fun st' => At23 k m (K + 1) st' ∨ Ret m st') st := by
   have hI := hA.inv
   have hwf := ET_wf hpre hA
   have hm := ET_match hpre hA

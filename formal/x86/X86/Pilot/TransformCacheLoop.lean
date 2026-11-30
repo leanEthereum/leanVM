@@ -19,7 +19,7 @@ theorem mul2_add1 (x : BitVec 64) : x * 2#64 + 1#64 = x + x + 1#64 := by
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The bottom half, the next turn's block. -/
 def cNext (m : MachineData) (j : Nat) (x : BitVec 64) (c : Nat → BitVec 64) : Nat → BitVec 64 :=
@@ -52,7 +52,7 @@ theorem AtRec.cur' {k : Nat} {m : MachineData} {j : Nat} {x : BitVec 64} {c : Na
 
 theorem loopStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} {x : BitVec 64}
     {c : Nat → BitVec 64} (st : MachineState) (hA : AtRec k m j x c st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (j + 1) (x + x + 1#64) (cNext m j x c) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (j + 1) (x + x + 1#64) (cNext m j x c) st') st := by
   obtain ⟨hkm, hkn⟩ := frame_ok hpre hA.cf.kept
   have ⟨_, hn2, hn3⟩ := turn_nat hpre hA.lt
   have hjr := hA.lt

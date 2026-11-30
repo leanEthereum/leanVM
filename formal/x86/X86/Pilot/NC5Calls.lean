@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks X86.Pilot.Transpose64 X86.
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A callee writing the frame below its words and the stack below it**: what an instance keeps. -/
 theorem In.after {m : MachineData} (hpre : Pre m) {j c i : Nat} {st st' : MachineState} (hI : In m j c i st)
@@ -65,8 +65,8 @@ theorem mc_step {k i : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcp
         (fun a => InRange (Fb m + BitVec.ofNat 64 o) 512 a ∨ InRange (Fb m - BitVec.ofNat 64 40) 40 a) →
       X86.bytesOf st'.data.dmem (Fb m + BitVec.ofNat 64 o) 512 =
         X86.bytesOf st.data.dmem (Fb m + BitVec.ofNat 64 os) 512 →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hk := hcf.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk

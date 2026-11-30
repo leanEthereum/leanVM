@@ -56,7 +56,7 @@ theorem wG_eq {m d : MachineData} (hsp : rspOf d = R 96 m) (hs : stack + 296 ≤
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Back from `grow_amortized`: `Ok`, the block `(p, c)` moved, `2^(i+1) <= c <= 4 * 2^i`. -/
 structure AfterGrow (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : Nat) (st : MachineState) : Prop where
@@ -70,15 +70,15 @@ structure AfterGrow (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : N
   le4 : c ≤ 4 * 2 ^ i
   vals : vals st.data.dmem p (2 ^ i) = tAt m i
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem minNZ8 : minNZ 8 = 4 := by decide
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem toNat_pow {i : Nat} (hi : i < 59) : (BitVec.ofNat 64 (2 ^ i)).toNat = 2 ^ i := by
   rw [BitVec.toNat_ofNat]
   exact Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (Nat.pow_lt_pow_right (by decide) hi) (by decide))
 
-omit [Host] in
+omit [XHost] in
 /-- The words of a moved block's first `n` bytes. -/
 theorem vals_moved {d d' : DataMem} {p p' : BitVec 64} {n0 n1 al c : Nat}
     (hM : GrowKit.Moved d d' p n0 p' n1 al) (hm : Mapped d p n0) (hn : 8 * c ≤ n0) (hn1 : 8 * c ≤ n1) :
@@ -102,7 +102,7 @@ theorem vals_moved {d d' : DataMem} {p p' : BitVec 64} {n0 n1 al c : Nat}
 /-- **`grow_amortized`'s call**: the block moved to `newCap <= 4 len` words, the header and the frame kept. -/
 theorem growCall {k : Nat} (hga : Spec (Labels.label gaL) PreNN PostNN) {m : MachineData} (hpre : Pre m) {i : Nat}
     {p : BitVec 64} {c : Nat} {st : MachineState} (hG : AtGrow k m i p c st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ p' c', AfterGrow k m i p' c' st') st := by
+    Eventually (stepX) (fun st' => ∃ p' c', AfterGrow k m i p' c' st') st := by
   have hc := hG.core
   have hk := hc.cf.kept
   have hb := hc.blk
@@ -263,7 +263,7 @@ theorem growCall {k : Nat} (hga : Spec (Labels.label gaL) PreNN PostNN) {m : Mac
 
 /-- **Back from `grow_amortized`**: `Ok`, the header reloaded, on to the copy. -/
 theorem growBack {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64} {c : Nat}
-    {st : MachineState} (hA : AfterGrow k m i p c st) : Eventually (step1 Host.exe) (AtCpy k m i p c) st := by
+    {st : MachineState} (hA : AfterGrow k m i p c st) : Eventually (stepX) (AtCpy k m i p c) st := by
   have hc := hA.core
   have hk := hc.cf.kept
   obtain ⟨hRm, hRn⟩ := frameAt hpre hk

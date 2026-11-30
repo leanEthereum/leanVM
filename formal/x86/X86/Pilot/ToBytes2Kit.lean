@@ -253,7 +253,7 @@ theorem VecOk.push {m : MachineData} {d d' : DataMem} {bs : List UInt8} (h : Pre
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A call to `spec_extend`** at the frame's base, `self` the frame's vector, the slice data memory at the entry and
 apart from the callee's window, the header and the registry: the vector holds the slice's bytes appended. -/
@@ -266,8 +266,8 @@ theorem extCall {k i : Nat} {env : Env} {st : MachineState} {R : MachineState �
     (hsG : Apart src n base size) (hlen : bs.length + n ≤ 2 ^ 60)
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = B m + BitVec.ofNat 64 16 →
       Mid m (bs ++ bytesOf st.data.dmem src n) st'.data →
-      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp
   have hk := hM.cf.kept
@@ -355,8 +355,8 @@ theorem growCall {k i : Nat} {env : Env} {st : MachineState} {R : MachineState �
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = B m + BitVec.ofNat 64 16 →
       Mid m bs st'.data → bs.length < capW st'.data.dmem (V m) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      SameOutside st.data.dmem st'.data.dmem (Xc m) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      SameOutside st.data.dmem st'.data.dmem (Xc m) → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp
   have hk := hM.cf.kept

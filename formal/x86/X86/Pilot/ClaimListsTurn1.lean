@@ -30,7 +30,7 @@ macro "ra" " [" ts:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| (simp only [reg]; reg_auto [$ts,*]))
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- A turn's environment: the frame, `out`, the header, the source's element `i`, the block's. -/
 abbrev E1 (m : MachineData) (p : BitVec 64) (i : Nat) (d : MachineData) : Env :=
@@ -182,7 +182,7 @@ theorem after1 {k : Nat} {m : MachineData} (hpre : Pre m) {p : BitVec 64} {i : N
 /-- **A turn of the first loop**: the next head, or `Mid` after the last element. -/
 theorem turn1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p : BitVec 64} {i : Nat}
     (st : MachineState) (hH : Head1 k m p i st) :
-    Eventually (step1 Host.exe) (fun st' => Head1 k m p (i + 1) st' ∨ Mid k m p st') st := by
+    Eventually (stepX) (fun st' => Head1 k m p (i + 1) st' ∨ Mid k m p st') st := by
   have hwf := E1_wf hpre hH
   have hm := E1_match hpre hH
   have hlt := hH.lt

@@ -53,7 +53,7 @@ theorem cwLim {m : MachineData} {lim : List (Nat × Nat × Nat)}
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The term head's environment. -/
 abbrev ET (k : Nat) (m : MachineData) (v t : Nat) (d : MachineData) : Env :=
@@ -177,7 +177,7 @@ theorem spill_of {k : Nat} {m : MachineData} {v t : Nat} {st : MachineState} {S 
 /-- **The term head**: the term's block loaded, or by `partial`. -/
 theorem tStep {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)
     {m : MachineData} (hpre : Pre m) {v t : Nat} (st : MachineState) (hH : TH k m v t st) :
-    Eventually (step1 Host.exe) (fun st' => AtV k m v t st' ∨ AtQ k m v t st') st := by
+    Eventually (stepX) (fun st' => AtV k m v t st' ∨ AtQ k m v t st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hH.base
   have hk := hB.fix.kept

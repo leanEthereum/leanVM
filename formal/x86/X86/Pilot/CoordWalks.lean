@@ -22,8 +22,8 @@ open X86.Sym X86.Code.F.Coord
 
 @[expose] public section
 
-def jtL : Label := ".LJTI161_0"
-def selfL : Label := "_RNvMNtCs4nM0eZA0bsD_19stable_lean_vm_core6tablesNtB2_1C5coord"
+def jtL : Label := ".LJTI155_0"
+def selfL : Label := "_RNvMNtCsadhuIQTyA0g_19stable_lean_vm_core6tablesNtB2_1C5coord"
 def allocL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 
 /-- The entry at tag `t`, the table's entry `l`. -/

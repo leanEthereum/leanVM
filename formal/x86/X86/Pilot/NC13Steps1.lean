@@ -41,7 +41,7 @@ def pops : List (Reg64 × Nat) := [(.rbx, 0), (.r12, 8), (.r13, 16), (.r14, 24),
 theorem wX_pops : popsOk wX.S0 0 pops = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The pushes: the saves and the return address as `CallFrame` has them, RSP at the frame's base plus 32. -/
 theorem push_cf {m : MachineData} (hpre : Pre m) {st1 : MachineState}
@@ -79,7 +79,7 @@ theorem push_cf {m : MachineData} (hpre : Pre m) {st1 : MachineState}
 
 /-- **The entry**: the pushes, the frame, the closure's copies; the first block's head, or no blocks. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) :
-    Eventually (step1 Host.exe) (fun st => At22 k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => At22 k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hSA := mapSA hP (Kept.refl _)
@@ -165,7 +165,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) :
 
 /-- **The exit**: the saves popped, the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : EX k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hX : EX k m st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hcf := hX.cf
   obtain ⟨hmS, hnS⟩ := mapSA hpre hcf.kept

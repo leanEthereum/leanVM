@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.Statement_claim_lists X86.Alloc X86.AllocModel X86.Pilot
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Back from the second `__rust_alloc`** (directive 86), the block at `p2`. -/
 structure AtC (k : Nat) (m : MachineData) (p1 p2 : BitVec 64) (st : MachineState) : Prop where
@@ -43,7 +43,7 @@ structure AtC (k : Nat) (m : MachineData) (p1 p2 : BitVec 64) (st : MachineState
 /-- **From `AtC`**: the traps excluded, the second loop's head. -/
 theorem fromAtC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p1 p2 : BitVec 64}
     {st : MachineState} (hA : AtC k m p1 p2 st) :
-    Eventually (step1 Host.exe) (fun st' => Head2 k m p1 p2 0 st') st := by
+    Eventually (stepX) (fun st' => Head2 k m p1 p2 0 st') st := by
   have hk := hA.cf.kept
   have hwf := E3_wf hpre hk (ret := 0)
   have g := hpre.geo
@@ -117,7 +117,7 @@ theorem fromAtC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
       · exact hq
       · exact yW _ _ _ (hY _ hq)
 
-omit [Host] in
+omit [XHost] in
 /-- The second call's frame misses a byte of a range mapped at the call and apart from the stack and registry. -/
 theorem miss2 {m : MachineData} (hpre : Pre m) {d d' : DataMem} {p a q : BitVec 64} {n k : Nat}
     (hF : Fresh d d' p n) (hm : Mapped d a k) (hnw : NoWrap a k) (hG : Apart a k base size)

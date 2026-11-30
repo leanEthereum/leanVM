@@ -32,7 +32,7 @@ theorem eventually_imp {σ : Type} {tr tr' : σ → (σ → Prop) → Prop} (htr
 /-- The single-thread oracle with no external function. -/
 def Conc.Oracle1.none : Conc.Oracle1 := ⟨fun _ ↦ False, fun _ _ _ ↦ False⟩
 
-variable [Host]
+variable [XHost]
 
 /-- Kraken's step, its writes in `W`: every outcome agrees with the state before it outside `W`. -/
 def wstep (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
@@ -89,8 +89,10 @@ section
 variable {entry : Int64} {P : MachineData → Prop} {W : MachineData → BitVec 64 → Prop}
   {Q : MachineData → MachineData → Prop}
 
-/-- **A confined contract is a contract.** -/
-theorem SpecW.spec (h : SpecW entry P W Q) : Spec entry P Q := fun m hm ↦ eventually_of_wstep (h m hm)
+/-- **A confined contract is a contract**: a confined run takes Kraken's steps, which are the machine's
+(`Eventually.lift`). -/
+theorem SpecW.spec (h : SpecW entry P W Q) : Spec entry P Q := fun m hm ↦
+  Eventually.lift (eventually_of_wstep (h m hm))
 
 /-- **A confined contract's frame**: at the return, memory as at the entry outside `W m`. -/
 theorem SpecW.frame (h : SpecW entry P W Q) :

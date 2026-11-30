@@ -71,7 +71,7 @@ theorem inp4 (m : MachineData) (g : Nat) :
   simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Input `i`'s state over memory that keeps the state and the inputs. -/
 theorem fin_congr {m : MachineData} (hpre : Pre m) {d : DataMem} {c : Nat} (hf : SameOutside m.dmem d (Wr m c))
@@ -275,7 +275,7 @@ theorem f_cond {k : Nat} {m : MachineData} (hpre : Pre m) {g : Nat} {st : Machin
 
 /-- **The scatter**: the four digests written, the next group's inputs; to its head or past the groups. -/
 theorem fstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
-    (hA : A260 k m g st) : Eventually (step1 Host.exe) (fun st' => H72 k m (g + 1) st' ∨ R304 k m st') st := by
+    (hA : A260 k m g st) : Eventually (stepX) (fun st' => H72 k m (g + 1) st' ∨ R304 k m st') st := by
   have hc := f_cond hpre hA
   refine walk_then hp wF (ef_wf hpre hA) (by walk_ret) hA.pc (ef_match hpre hA)
     ⟨fun st' ⟨hm', hc', hpc'⟩ => .done _ (.inl ?_), fun st' ⟨hm', hc', hpc'⟩ => .done _ (.inr ?_), trivial⟩

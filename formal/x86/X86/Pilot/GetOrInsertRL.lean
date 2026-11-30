@@ -78,7 +78,7 @@ theorem oldWord {m : MachineData} {Q : BitVec 64} (O : NO m Q) {d : DataMem} (hf
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact oldEq O hf (by omega)
 
-variable [Host]
+variable [XHost]
 
 /-- An old slot's environment: the frame, the slot. -/
 abbrev EL (k : Nat) (m : MachineData) (i : Nat) (d : MachineData) : Env :=

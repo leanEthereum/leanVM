@@ -17,9 +17,9 @@ open X86.Code.F.Whir_induce_tensor
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- The frame's region at a point of the loop. -/
 theorem frameAt {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
     Mapped d (B m) 104 ∧ NoWrap (B m) 104 :=
@@ -29,7 +29,7 @@ theorem frameAt {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem
 /-- **The outer head**: on to `grow_amortized`'s call or to the copy. -/
 theorem head {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64} {c : Nat}
     {st : MachineState} (hH : Hd k m i p c st) :
-    Eventually (step1 Host.exe) (fun st' => AtGrow k m i p c st' ∨ AtCpy k m i p c st') st := by
+    Eventually (stepX) (fun st' => AtGrow k m i p c st' ∨ AtCpy k m i p c st') st := by
   have hc := hH.core
   have hk := hc.cf.kept
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat

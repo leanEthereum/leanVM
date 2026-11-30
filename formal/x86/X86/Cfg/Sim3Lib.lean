@@ -45,7 +45,7 @@ variable {k : Nat} {m0 : MachineData} {fsz w : Nat} {A B : Cut2} {P P' : (Nat �
 
 /-- **A range of a region apart from a callee's window** (`K` bytes below its RSP) and its return address, for a call
 from the frame's base: a region other than the frame, or the frame from offset 8. -/
-theorem At2.argWin [Host] [AllocModel] {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem At2.argWin [XHost] [AllocModel] {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 fsz (allocO m0 fsz w) A P g st) (hw : AllocWin m0 fsz w)
     (hm : Match (A.envAt k g st.data) S st1.data) (h : frameCall A.toCut S fsz = true) {K : Nat} (hK : K ≤ stack + w)
     {r : Nat} {b : BitVec 64} {n o len : Nat} (hb : (A.regions g)[r]? = some (b, n)) (hol : o + len ≤ n)
@@ -83,7 +83,7 @@ def allocShape (A B : Cut2) (S : SState) (fsz p j n : Nat) : Bool :=
 
 /-- **An allocation's call**: a callee whose effect is a fresh nonnull block of `n` bytes at RAX, added to the registry,
 writing only it, the registry and `K` bytes of its stack; `B` with the block its new region. -/
-theorem At3.allocCall [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 0 < w)
+theorem At3.allocCall [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 0 < w)
     (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) Pc Qc) (hPc : Pc st1.data)
@@ -97,7 +97,7 @@ theorem At3.allocCall [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : A
         InRange (rspOf st1.data - BitVec.ofNat 64 K) K q) ∧ Saved st1.data d2)
     (hP : ∀ st2 : MachineState, Qc st1.data st2.data →
       P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At3 k m0 fsz w B P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   simp only [allocShape, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hsh
   obtain ⟨⟨⟨⟨hfc, hlen⟩, hrp⟩, hpos⟩, hal⟩ := hsh
@@ -149,7 +149,7 @@ theorem At3.allocCall [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : A
       exact ⟨hn, h0, hadd.1⟩
 
 /-- **A call to `malloc(n)`** with a nonnull result: `B`, its new region `p` the block. -/
-theorem At3.malloc [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 0 < w)
+theorem At3.malloc [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 0 < w)
     (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" i))
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) (hi : B.i = i) {σ0 : List (Nat × Sym)}
@@ -159,7 +159,7 @@ theorem At3.malloc [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Allo
     (hfit : fits A.toCut lim = true)
     (hP : ∀ st2 : MachineState, NonNull MallocPost st1.data st2.data →
       P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At3 k m0 fsz w B P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   have hfc : frameCall A.toCut S fsz = true := by
     simp only [allocShape, Bool.and_eq_true] at hsh
@@ -179,7 +179,7 @@ theorem At3.malloc [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Allo
   exact ⟨h0, hF, hadd, hfr, hsv⟩
 
 /-- **A call to `__rust_alloc(n, a)`** with a nonnull result (`a` a power of two): `B`, its new region `p` the block. -/
-theorem At3.rustAlloc [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 32 ≤ w)
+theorem At3.rustAlloc [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 32 ≤ w)
     (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     (hra : Spec (Labels.label l) RustAlloc.Pre (NonNull RustAlloc.Post)) (hi : B.i = i) {σ0 : List (Nat × Sym)}
@@ -190,7 +190,7 @@ theorem At3.rustAlloc [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : A
     (hfit : fits A.toCut lim = true)
     (hP : ∀ st2 : MachineState, NonNull RustAlloc.Post st1.data st2.data →
       P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At3 k m0 fsz w B P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   have hfc : frameCall A.toCut S fsz = true := by
     simp only [allocShape, Bool.and_eq_true] at hsh
@@ -221,7 +221,7 @@ def freeShape (A : Cut2) (S : SState) (fsz r : Nat) : Bool :=
 
 /-- **A call to `free(p)`** on a born region's block: `B` without the region (`drop`), the registry without the
 block. -/
-theorem At3.free [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w)
+theorem At3.free [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w)
     (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" i))
     (hfree : Spec (Labels.label "free") FreePre FreePost) (hi : B.i = i) {σ0 : List (Nat × Sym)} {r : Nat}
@@ -232,7 +232,7 @@ theorem At3.free [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocW
     (hfit : fits A.toCut lim = true) (hal : B.aliases = [])
     (hP : ∀ st2 : MachineState, FreePost st1.data st2.data →
       P' (gC σ0 [] [] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At3 k m0 fsz w B P' (gC σ0 [] [] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   simp only [freeShape, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, decide_eq_true_eq] at hsh
   obtain ⟨⟨⟨⟨hfc, hdi⟩, hbr⟩, hr0⟩, hsz⟩ := hsh
@@ -309,7 +309,7 @@ theorem At3.free [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocW
 
 /-- **A call to `memcpy(dst, src, n)`**, `dst` and `src` ranges of regions, `n` literal: the bytes of `dst` written
 (`clim`), the contents from `Memcpy.Post`. -/
-theorem At3.memcpy [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 40 ≤ w)
+theorem At3.memcpy [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 40 ≤ w)
     (hal16 : (rspOf m0).toNat % 16 = 8) (hf16 : fsz % 16 = 0)
     (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i))
@@ -328,7 +328,7 @@ theorem At3.memcpy [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Allo
         (B.envAt k (gC σ0 res [] A B S (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ0 res [] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At3 k m0 fsz w B P' (gC σ0 res [] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨hdv, hdM, hdN, hdO⟩ := hA.arg hm hd
   obtain ⟨hsv', hsM, hsN, hsO⟩ := hA.arg hm hs
@@ -389,7 +389,7 @@ theorem At3.memcpy [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Allo
 
 /-- **A call to `memset(dst, c, n)`**, `dst` a range of a region, `n` literal: the bytes of `dst` written (`clim`), the
 contents from `Memset.Post`. -/
-theorem At3.memset [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 40 ≤ w)
+theorem At3.memset [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 40 ≤ w)
     (hal16 : (rspOf m0).toNat % 16 = 8) (hf16 : fsz % 16 = 0)
     (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memset" i))
@@ -405,7 +405,7 @@ theorem At3.memset [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Allo
         (B.envAt k (gC σ0 res [] A B S (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ0 res [] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At3 k m0 fsz w B P' (gC σ0 res [] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨hdv, hdM, hdN, hdO⟩ := hA.arg hm hd
   obtain ⟨-, hZm, hZn, hZg, hZo⟩ := hA.win hw hm hfc (K := 40) (by omega)

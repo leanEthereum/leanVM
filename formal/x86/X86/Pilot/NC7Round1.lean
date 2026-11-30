@@ -22,7 +22,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- A table's address. -/
 def tbl (l : Label) : BitVec 64 := (Labels.label l).toBitVec
@@ -70,13 +70,13 @@ structure M533 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r :
 
 /-- θ, ρ and π: from the round head to the latch (round 0, `keep`), to 533 (round 0, not `keep`) or to χ's head. -/
 def RoundA (k : Nat) (m : MachineData) : Prop :=
-  ∀ g sP uP oP r st, H314 k m g sP uP oP r st → Eventually (step1 Host.exe)
+  ∀ g sP uP oP r st, H314 k m g sP uP oP r st → Eventually (stepX)
     (fun st' => N306 k m g sP uP oP r st' ∨ M533 k m g sP uP oP r st' ∨ Q446 k m g sP uP oP r 0 st') st
 
 /-- The rest of a round: from 533 or χ's head to the latch. -/
 def RoundB (k : Nat) (m : MachineData) : Prop :=
-  (∀ g sP uP oP r st, M533 k m g sP uP oP r st → Eventually (step1 Host.exe) (N306 k m g sP uP oP r) st) ∧
-    ∀ g sP uP oP r st, Q446 k m g sP uP oP r 0 st → Eventually (step1 Host.exe) (N306 k m g sP uP oP r) st
+  (∀ g sP uP oP r st, M533 k m g sP uP oP r st → Eventually (stepX) (N306 k m g sP uP oP r) st) ∧
+    ∀ g sP uP oP r st, Q446 k m g sP uP oP r 0 st → Eventually (stepX) (N306 k m g sP uP oP r) st
 
 theorem roundOk_of {k : Nat} {m : MachineData} (hA : RoundA k m) (hB : RoundB k m) : RoundOk k m :=
   fun g sP uP oP r st hH => Eventually.bind (hA g sP uP oP r st hH) fun s1 h1 => by

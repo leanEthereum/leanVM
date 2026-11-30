@@ -17,7 +17,7 @@ open X86.Pilot.XmulXAtF128 (hAt2 xAt2)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Back from `row` for lane `2 m + 1`: `X F` and `F` in the frame. -/
 structure P88 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -36,8 +36,8 @@ theorem rcall {k : Nat} (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.Pos
     (hcx : st1.data.regs.get64 .rcx = BitVec.ofNat 64 (2 * mI m i + 1)) {R : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 88) → rspOf st2.data = Fb m + BitVec.ofNat 64 128 →
       st2.data.regs.get64 .rax = (gl m i).1 → st2.data.regs.get64 .rdx = (gl m i).2 →
-      st2.data.dmem = st1.data.dmem → Saved st1.data st2.data → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      st2.data.dmem = st1.data.dmem → Saved st1.data st2.data → Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hmF, hnF⟩ := mapF hpre hB.fix.kept
   have hP : WhirRow.Pre st1.data := by
     rw [WhirRow.Pre, hsp]
@@ -79,7 +79,7 @@ theorem elemF {m : MachineData} (hpre : Pre m) {i j : Nat} (hs : stk m = false)
 /-- **A turn of `F`'s loop**: past the lane's end, a zero coefficient; else to the read. -/
 theorem sA {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
     (st : MachineState) (hP : P65 k m i j st) :
-    Eventually (step1 Host.exe) (fun st' => P65 k m i (j + 1) st' ∨ P69 k m i j st') st := by
+    Eventually (stepX) (fun st' => P65 k m i (j + 1) st' ∨ P69 k m i j st') st := by
   obtain ⟨l0, l1, hw, hok⟩ := wA1_some hj
   simp only [Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩ := hok

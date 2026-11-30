@@ -31,7 +31,7 @@ def pops : List (Reg64 × Nat) :=
 theorem zX_0 : (zX.S0.reg .rsp == some (.ptr 0 41720) && popsOk zX.S0 0 pops && zX.S0.mem == []) = true := by
   decide +kernel
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 theorem geo {m : MachineData} (h : Pre m) :
     (G m).toNat = (rspOf m).toNat - 41712 ∧ (WB m).toNat = (rspOf m).toNat - (WIN + 41712) := by
@@ -54,14 +54,14 @@ theorem mapG {m : MachineData} (h : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
   rw [hg]
   exact hn
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem g_ret (m : MachineData) : G m + BitVec.ofNat 64 41720 = rspOf m + 8#64 := by
   unfold G
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- A frame keeping some words keeps fewer. -/
 theorem cf_sub {m0 d : MachineData} {B : BitVec 64} {ws ws' : List (Nat × BitVec 64)} (h : CallFrame m0 B ws d)
     (hs : ∀ p ∈ ws', p ∈ ws) : CallFrame m0 B ws' d :=
@@ -81,7 +81,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 
 /-- **The exit**: the pushes popped, the return. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : X593 k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hX : X593 k m st) : Eventually (stepX) (Ret m) st := by
   have hcf := hX.cf
   obtain ⟨hmG, hnG⟩ := mapG hpre hcf.kept
   let E := Env.ofMachine st.data [(G m, 41720)] (fun _ => 0) 0

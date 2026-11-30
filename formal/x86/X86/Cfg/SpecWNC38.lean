@@ -30,7 +30,7 @@ theorem stores_ww {S : SState} (h : stores S = true) : writesWithin S [(2, 0, 16
   exact h.1.2
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A leaf writing only the pushes. -/
 theorem wF {m : MachineData} (hpre : Pre m) {E : Env} (hE : E.regions[0]? = some (F m, 24)) {S : SState}

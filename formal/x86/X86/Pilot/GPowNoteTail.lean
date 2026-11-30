@@ -75,7 +75,7 @@ def TailOut (m : MachineData) (d : DataMem) (K : Nat) (m' : MachineData) : Prop 
     mP m'.dmem (selfOf m + BitVec.ofNat 64 56) = mP d (selfOf m + BitVec.ofNat 64 56) ∧
     (∀ r, calleeSaved r = true → reg m' r = reg m r) ∧ m'.df = m.df
 
-variable [Host]
+variable [XHost]
 
 /-- **The tail jump**: `get_or_insert(pow[K], K)` on the index map, returning to the entry's caller. -/
 theorem tail (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz) {m : MachineData} (hpre : Pre m)
@@ -86,7 +86,7 @@ theorem tail (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz
     (hdx : UnOp.apply .trunc .W32 (reg st.data .rdx) = BitVec.ofNat 64 K)
     (hcs : ∀ r, calleeSaved r = true → reg st.data r = reg m r) (hdf : st.data.df = false)
     (hret : word d (rspOf m) = word m.dmem (rspOf m)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       TailOut m d K st'.data) st := by
   obtain ⟨d0, pc0⟩ := st
   dsimp only at hpc hd hsp hdi hsi hdx hcs hdf

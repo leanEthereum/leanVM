@@ -54,13 +54,13 @@ theorem acc_next {m : MachineData} {t e b : Nat} {n n' : Nat → Nat} {d d' : Da
   · rw [hkeep e' he' h _ (by omega), hacc e' he' el hel c hc q hq, hoth e' he' h]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Back from the second product**: the term into accumulator `e`; the next sum, the next vector or past the task's
 vectors. -/
 theorem fstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t b e : Nat} (st : MachineState)
     (hD : D366 k m i t b e st) :
-    Eventually (step1 Host.exe) (fun st' => E147 k m i t b (e + 1) st' ∨ B90 k m i t (b + 1) st' ∨ S402 k m i t st')
+    Eventually (stepX) (fun st' => E147 k m i t b (e + 1) st' ∨ B90 k m i t (b + 1) st' ∨ S402 k m i t st')
       st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hpr := hD.pr

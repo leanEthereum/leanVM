@@ -4,16 +4,23 @@ module
 public import X86.Ingest
 
 /-!
-# `lake exe ingest ASM [OUT]`
+# `lake exe ingest [--record] ASM [OUT]`
 
 Writes the program of the assembly `ASM` (`target/fv/fv_entry.s`, which `formal/x86/build.sh` writes) under `OUT`
 (default `.`, from `formal/x86`), as `X86.Ingest` says: `X86/Code/F/<Fn>.lean` per function (its blocks `b<k>`, one
 starting at each label and after each branch, call or return, and `code`; each block's offset `b<k>Offset` with
-`b<k>_end`, `b<k>_in_code`, and each label's index, `<label>_at`, checked by the kernel), `X86/Code/Data.lean` (the data) and
-`X86/Code.lean` (`prog`, the whole program, and `pieces`, which `print-code` lays out in sections). A function's Lean
-name is its demangled path's last two segments, generic arguments dropped, numbered in the assembly's order where two
-agree. A function the proofs assume, or one of the C library's the program calls (`external`), is its label and a
+`b<k>_end`, `b<k>_in_code`, and each label's index, `<label>_at`, checked by the kernel), `X86/Code/Data.lean` (the
+data), `X86/Code.lean` (`prog`, the whole program, and `pieces`, which `print-code` lays out in sections),
+`X86/Code/Image.lean` (`image`, the data items with their addresses in the binary, and `ImageLoaded`) and
+`X86/Code/HostExists.lean` (`host_exists`: a host with every data item at its address in the binary). A function's
+Lean name is its demangled path's last two segments, generic arguments dropped, numbered in the assembly's order where
+two agree. A function the proofs assume, or one of the C library's the program calls (`external`), is its label and a
 trap; `print-code` leaves the C library's undefined.
+
+`prog`'s data is in the binary's order, each item at the address of its `__fvd` symbol (`build.sh`) in the binary
+linked from `ASM` (`ASM` without `.s`, read by `nm`), the bytes between two items zeros (`pad<k>`). `fv-binary.lock`
+(in the working directory) pins the SHA-256 of the assembly and of the binary, which the ingest checks (`--record`
+writes them).
 -/
 
 open Lean X86.Ingest
@@ -21,7 +28,8 @@ open Lean X86.Ingest
 /-- The C library's functions the program may call, through the PLT: the allocator. -/
 def external : List String := ["malloc", "calloc", "realloc", "free", "posix_memalign"]
 
-/-- Data written as a computation (`X86.Tables`), by the end of its symbol: the label, then these bytes. -/
+/-- Data written as a computation (`X86.Tables`), by the end of its symbol: the label, then these bytes (whose size
+`<term>_size` gives). -/
 def computed : List (String × String) :=
   [("3isa7program5G_LOW", "X86.Tables.gLow"), ("3isa7program6G_HIGH", "X86.Tables.gHigh")]
 
@@ -159,7 +167,57 @@ def writeFile (out : System.FilePath) (path : String) (text : String) : IO Unit 
   if let some d := p.parent then IO.FS.createDirAll d
   IO.FS.writeFile p text
 
-def run (asm : String) (out : System.FilePath) : IO Unit := do
+/-- A file's SHA-256, by `sha256sum`. -/
+def sha256 (path : String) : IO String := do
+  let o ← IO.Process.output { cmd := "sha256sum", args := #[path] }
+  unless o.exitCode == 0 do throw <| IO.userError s!"sha256sum {path}: {o.stderr}"
+  let some h := (o.stdout.splitOn " ").head? | throw <| IO.userError s!"sha256sum {path}"
+  return h
+
+/-- The binary's data items' addresses: each `__fvd<label>` symbol (`build.sh`), by `nm`. -/
+def dataAddrs (bin : String) : IO (Std.HashMap String Nat) := do
+  let o ← IO.Process.output { cmd := "nm", args := #["--defined-only", bin] }
+  unless o.exitCode == 0 do throw <| IO.userError s!"nm {bin}: {o.stderr}"
+  let hex (t : String) : Option Nat := t.toList.foldlM (fun acc c =>
+    if c.isDigit then some (16 * acc + (c.toNat - '0'.toNat))
+    else if 'a' ≤ c && c ≤ 'f' then some (16 * acc + (c.toNat - 'a'.toNat + 10)) else none) 0
+  let mut m : Std.HashMap String Nat := {}
+  for l in o.stdout.splitOn "\n" do
+    match (l.splitOn " ").filter (!·.isEmpty) with
+    | [a, _, sym] =>
+      if sym.startsWith "__fvd" then
+        let some v := hex a | throw <| IO.userError s!"nm: {l}"
+        m := m.insert (sym.drop 5).toString v
+    | _ => pure ()
+  return m
+
+/-- The pinned hashes of `fv-binary.lock`, checked, or written with `record`. -/
+def checkLock (asm bin : String) (record : Bool) : IO (String × String) := do
+  let (ha, hb) := (← sha256 asm, ← sha256 bin)
+  let lock := "fv-binary.lock"
+  let lines := (← IO.FS.readFile lock).splitOn "\n"
+  let get (k : String) : Option String :=
+    (lines.find? (·.startsWith s!"{k} ")).map fun l => (l.drop (k.length + 1)).toString
+  if record then
+    let lines := lines.map fun l =>
+      if l.startsWith "asm " then s!"asm {ha}" else if l.startsWith "binary " then s!"binary {hb}" else l
+    IO.FS.writeFile lock ("\n".intercalate lines)
+  else
+    unless get "asm" == some ha && get "binary" == some hb do
+      throw <| IO.userError s!"{asm} ({ha}) or {bin} ({hb}) is not the one {lock} pins (`--record` to update it)"
+  return (ha, hb)
+
+/-- A directive's size, an instruction counted one byte (`X86.usize`). -/
+def usizeOf : Directive → Nat
+  | .instr _ => 1
+  | .label _ => 0
+  | .byteArray a => a.size
+  | .word n _ => n
+
+def run (asm : String) (out : System.FilePath) (record : Bool) : IO Unit := do
+  let bin := if asm.endsWith ".s" then (asm.dropEnd 2).toString else asm ++ ".bin"
+  let (asmHash, binHash) ← checkLock asm bin record
+  let addrs ← dataAddrs bin
   let ls := ((← IO.FS.readFile asm).splitOn "\n").toArray
   let fns ← IO.ofExcept (functions ls)
   let byName : Std.HashMap String AsmFn := fns.foldl (fun m f => m.insert f.name f) {}
@@ -235,7 +293,22 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
     for f in failures do IO.eprintln f
     throw <| IO.userError s!"{failures.size} lines Kraken cannot parse"
   let core := fns.filterMap fun f => parsed[f.name]?
-  items := items.qsort fun a b => a.1.pos < b.1.pos
+  -- The data in the binary's order (an empty item before one at its address), each item's size, and the bytes from
+  -- its end to the next item.
+  let sizeOf (ds : Array Datum) : Nat :=
+    ds.foldl (fun n d => n + match d with | .bytes bs => bs.size | .word k _ => k) 0
+  for (it, _) in items do
+    unless addrs.contains it.label do throw <| IO.userError s!"{it.label}: no symbol __fvd{it.label} in {bin}"
+  items := items.qsort fun a b =>
+    let (x, y) := (addrs.getD a.1.label 0, addrs.getD b.1.label 0)
+    x < y || (x == y && sizeOf a.2 < sizeOf b.2)
+  let labs := items.map (·.1.label)
+  let mut gaps : Array Nat := #[]
+  for h : k in [0:items.size] do
+    let e := addrs.getD labs[k]! 0 + sizeOf items[k].2
+    let next := if k + 1 < items.size then addrs.getD labs[k + 1]! 0 else e
+    if next < e then throw <| IO.userError s!"{labs[k]!} overlaps {labs[k + 1]!} in {bin}"
+    gaps := gaps.push (next - e)
   let env ← importModules #[{ module := `Kraken.X64.Syntax }] {}
   -- Functions.
   let mut fnMods : Array String := #[]
@@ -262,7 +335,8 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
       let next := if b + 1 < starts.size then s!"b{b + 1}Offset" else s!"{ends[b]!}"
       let drop := if b = 0 then "rfl" else s!"List.drop_succ_of (a := b{b - 1}) (t := bs{b}) b{b - 1}_drop"
       let sum := if b = 0 then "rfl" else
-        s!"(List.sum_take_succ (List.getElem?_of_drop (a := b{b - 1}) b{b - 1}_drop) b{b - 1}_sum).trans b{b - 1}_end"
+        s!"(List.sum_lengths_take_succ (List.getElem?_of_drop (a := b{b - 1}) b{b - 1}_drop) " ++
+          s!"b{b - 1}_sum).trans b{b - 1}_end"
       facts := facts ++ s!"/-- Where block {b} ends. -/\ntheorem b{b}_end : b{b}Offset + b{b}.length = {next} := by decide +kernel\n\n" ++
         s!"theorem b{b}_drop : blocks.drop {b} = bs{b} :=\n  {drop}\n\n" ++
         s!"theorem b{b}_sum : ((blocks.take {b}).map List.length).sum = b{b}Offset :=\n  {sum}\n\n" ++
@@ -341,6 +415,12 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
   -- The program.
   let trapDefs := String.join (traps.toList.zipIdx.map fun (t, k) =>
     s!"/-- `{t}`, a trap. -/\ndef trap{k} : List Directive := {listSrc (trapSrc t)}\n\n")
+  let padDefs := String.join (gaps.toList.zipIdx.map fun (n, k) => if n == 0 then "" else
+    s!"/-- The {n} bytes after `{labs[k]!}` in the binary, as zeros. -/\n" ++
+      s!"def pad{k} : List Directive := [@Kraken.Directive.byteArray Instr ConstExpr ⟨Array.replicate {n} 0⟩]\n\n")
+  let hashDefs := s!"/-- The SHA-256 of the assembly the program is read from (`fv-binary.lock`). -/\n" ++
+    s!"def asmSha256 : String := {asmHash.quote}\n\n/-- The SHA-256 of the binary linked from it. -/\n" ++
+    s!"def binarySha256 : String := {binHash.quote}\n\n"
   let fnPieces := fnMods.map fun s => s!"⟨\".text.\" ++ X86.Code.F.{s}.sym, true, 4, X86.Code.F.{s}.code⟩"
   let trapPieces := (traps.toList.zipIdx.filter fun (t, _) => !external.contains t).map fun (t, k) =>
     s!"⟨{(".text." ++ t).quote}, true, 4, trap{k}⟩"
@@ -350,10 +430,23 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
     let f := core[q]
     let labs := (f.prog.zipIdx.filterMap fun (d, j) => match d with | .label l => some (l, j) | _ => none)
     parts := parts.push (s!"X86.Code.F.{fnMods[q]!}.code", f.prog.size, labs)
+  -- Each piece's size, an instruction counted one byte, and its proof (`X86.usizes`).
+  let mut sizes : Array (Nat × String) := core.map fun f => (f.prog.foldl (· + usizeOf ·) 0, "by decide +kernel")
   for h : k in [0:traps.size] do
     parts := parts.push (s!"trap{k}", 2, #[(traps[k], 0)])
+    sizes := sizes.push (2, "by decide +kernel")
+  let mut dataPart : Array Nat := #[]
   for h : k in [0:items.size] do
-    parts := parts.push (s!"X86.Code.Data.d{k}", dataLens[k]!, #[(items[k].1.label, 0)])
+    let (item, ds) := items[k]
+    dataPart := dataPart.push parts.size
+    parts := parts.push (s!"X86.Code.Data.d{k}", dataLens[k]!, #[(item.label, 0)])
+    let pf := match computed.find? (item.label.endsWith ·.1) with
+      | some (_, term) => s!"(usizes_computed _ _).trans {term}_size"
+      | none => "by decide +kernel"
+    sizes := sizes.push (sizeOf ds, pf)
+    if gaps[k]! > 0 then
+      parts := parts.push (s!"pad{k}", 1, #[])
+      sizes := sizes.push (gaps[k]!, s!"usizes_pad {gaps[k]!}")
   let mut offs : Array Nat := #[]
   let mut off := 0
   for (_, n, _) in parts do
@@ -365,9 +458,11 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
   let pieces := ",\n  ".intercalate (fnPieces.toList ++ trapPieces ++ dataPieces.toList)
   writeFile out "X86/Code.lean" <|
     header ("The program, written by `lake exe ingest`: `prog` and its sections, `pieces` (`print-code`); the " ++
-      "C library's functions are traps in `prog`, undefined in `pieces`.")
+      "C library's functions are traps in `prog`, undefined in `pieces`; `prog`'s data in the binary's order, the " ++
+      "bytes between two items zeros (`pad<k>`), so that every item can sit at its address in the binary.")
       ("Kraken.X64.Syntax" :: "X86.Code.Data" :: (fnMods.map (s!"X86.Code.F.{·}")).toList) ++
-    s!"namespace X86.Code\n\n@[expose] public section\n\n{trapDefs}{suffixes}/-- The program. -/\n" ++
+    s!"namespace X86.Code\n\n@[expose] public section\n\n{hashDefs}{trapDefs}{padDefs}{suffixes}" ++
+    "/-- The program. -/\n" ++
     "def prog : Program := ps0.flatten\n\n" ++
     "/-- A section: its name, whether it is code, the log of its alignment and its directives. -/\n" ++
     "structure Piece where\n  name : String\n  code : Bool\n  align : Nat\n  dirs : List Directive\n\n" ++
@@ -384,8 +479,8 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
     let drop := if q = 0 then "rfl" else
       s!"List.drop_succ_of (a := {parts[q - 1]!.1}) (t := ps{q}) p{q - 1}_drop"
     let sum := if q = 0 then "rfl" else
-      s!"(List.sum_take_succ (List.getElem?_of_drop (a := {parts[q - 1]!.1}) p{q - 1}_drop) p{q - 1}_sum).trans " ++
-        s!"p{q - 1}_end"
+      s!"(List.sum_lengths_take_succ (List.getElem?_of_drop (a := {parts[q - 1]!.1}) p{q - 1}_drop) " ++
+        s!"p{q - 1}_sum).trans p{q - 1}_end"
     placed := placed ++ s!"theorem p{q}_end : p{q}Offset + {term}.length = {next} := by decide +kernel\n\n" ++
       s!"theorem p{q}_drop : ps0.drop {q} = ps{q} :=\n  {drop}\n\n" ++
       s!"theorem p{q}_sum : ((ps0.take {q}).map List.length).sum = p{q}Offset :=\n  {sum}\n\n" ++
@@ -453,10 +548,102 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
     placed ++ checks ++ "/-- Every label is found at its own position. -/\n" ++
     "theorem labels_ok : labelsAt labelTree 0 prog = true :=\n  l0_ok\n\n" ++ placedFns ++
     "end\n\nend X86.Code\n"
-  IO.println s!"{core.size} functions, {traps.size} traps, {items.size} data items"
+  -- The image: each data item's key, label, directives, address in the binary and alignment, a balanced tree.
+  let aligns := items.map fun x => DataItem.align x.1
+  let mut dkeyed : Array (Nat × Nat) := #[]
+  for h : k in [0:items.size] do
+    dkeyed := dkeyed.push (labs[k]!.toUTF8.data.foldl (fun acc b => acc * 256 + b.toNat) 0, k)
+  let dsorted := dkeyed.qsort fun a b => a.1 < b.1
+  let rec dtree (lo hi : Nat) (fuel : Nat) : String :=
+    match fuel with
+    | 0 => ".leaf"
+    | fuel + 1 =>
+      if lo ≥ hi then ".leaf" else
+        let mid := (lo + hi) / 2
+        let (key, k) := dsorted[mid]!
+        s!"(.node {dtree lo mid fuel} {key} {labs[k]!.quote} X86.Code.Data.d{k} {addrs.getD labs[k]! 0} " ++
+          s!"{aligns[k]!} {dtree (mid + 1) hi fuel})"
+  writeFile out "X86/Code/Image.lean" <|
+    header ("The program's data as loaded, written by `lake exe ingest`: each item's label, directives, address in " ++
+      "the binary and alignment (`X86.DataTree`), and `ImageLoaded`.") ["X86.Code.Data", "X86.Spec.Image"] ++
+    s!"namespace X86.Code
+
+open X86
+
+@[expose] public section
+
+" ++
+    s!"/-- The data items (not compiled: only the kernel reads it). -/
+" ++
+    s!"noncomputable def image : DataTree :=
+  {dtree 0 dsorted.size 64}
+
+" ++
+    "/-- Every data item of the program at its label: the loaded image. It is read-only: a function's write that " ++
+    "misses it keeps it (`X86.Loaded.of_sameOutside`). -/
+" ++
+    "def ImageLoaded [Host] (m : MachineData) : Prop := Loaded image m.dmem
+
+" ++
+    "/-- Every item's address in the binary is aligned as its `.p2align` asks. -/
+" ++
+    "theorem image_aligned : image.aligned = true := by decide +kernel
+
+end
+
+end X86.Code
+"
+  -- A host with every data item at its address in the binary: instructions a byte each, the first data item at its
+  -- address; the pieces' sizes in that layout, piece after piece.
+  let first := core.size + traps.size
+  let mut cum : Array Nat := #[0]
+  for (n, _) in sizes do cum := cum.push (cum.back! + n)
+  let ub := "((unitLayout 0).apply prog).sizeBefore"
+  let mut hx := ""
+  for h : q in [0:parts.size] do
+    hx := hx ++ s!"theorem s{q} : usizes {parts[q].1} = {sizes[q]!.1} := {sizes[q]!.2}\n\n"
+  hx := hx ++ s!"theorem u0 : {ub} p0Offset = 0 := by simp [Kraken.Executable.sizeBefore]\n\n"
+  for h : q in [0:parts.size] do
+    let next := if q + 1 < parts.size then s!"p{q + 1}Offset" else s!"{off}"
+    hx := hx ++ s!"theorem u{q + 1} : {ub} {next} = {cum[q + 1]!} := by\n" ++
+      s!"  have h := sizeBefore_span (unitLayout 0) p{q}_in fun d _ k => unit_size 0 d k\n" ++
+      s!"  rw [p{q}_end, u{q}, s{q}] at h\n  exact h\n\n"
+  let a0 := addrs.getD labs[0]! 0
+  hx := hx ++ s!"theorem prog_length : prog.length = {off} := by decide +kernel\n\n" ++
+    s!"theorem unit_lt : {ub} prog.length < 2 ^ 64 := by\n  rw [prog_length, u{parts.size}]\n  decide\n\n" ++
+    "/-- Instructions of a byte each, the first data item at its address in the binary. -/\n" ++
+    s!"@[instance_reducible] noncomputable def host0 : Host := unitHost prog p{first}Offset (Int64.ofNat {a0}) " ++
+      "unit_lt\n\nsection\n\nattribute [local instance] host0\n\n"
+  for h : k in [0:items.size] do
+    let q := dataPart[k]!
+    let rws := if q == first then s!"u{q}" else s!"u{q}, u{first}"
+    hx := hx ++
+      s!"theorem at{k} : Labels.label {labs[k]!.quote} = Int64.ofNat {addrs.getD labs[k]! 0} :=\n" ++
+      s!"  (label_of_labelsAt labels_ok p{q}_in rfl).trans ((unitHost_addrOf _).trans (by\n" ++
+      s!"    rw [{rws}]\n    exact ofNat_sub_add (by decide)))\n\n"
+  let rec ptree (lo hi : Nat) (fuel : Nat) : String :=
+    match fuel with
+    | 0 => "True.intro"
+    | fuel + 1 =>
+      if lo ≥ hi then "True.intro" else
+        let mid := (lo + hi) / 2
+        s!"(And.intro {ptree lo mid fuel} (And.intro at{dsorted[mid]!.2} {ptree (mid + 1) hi fuel}))"
+  hx := hx ++ s!"theorem host0_atBinary : image.AtBinary :=\n  {ptree 0 dsorted.size 64}\n\nend\n\n" ++
+    "/-- **A host has every data item at its address in the binary**, so that the items' alignments (and every " ++
+    "other fact of the binary's data addresses) hold together (`image_aligned`, `X86.DataTree.AtBinary.aligned`). " ++
+    "-/\ntheorem host_exists : ∃ H : Host, H.prog = prog ∧ (letI := H; image.AtBinary) :=\n" ++
+    "  ⟨host0, rfl, host0_atBinary⟩\n\n"
+  writeFile out "X86/Code/HostExists.lean" <|
+    header ("A host with every data item at its address in the binary, written by `lake exe ingest`: instructions " ++
+      "a byte each (`X86.unitHost`), the pieces' sizes in that layout piece after piece (`s<q>`, `u<q>`).")
+      ["X86.Code.Placed", "X86.Code.Image"] ++
+    s!"namespace X86.Code\n\nopen X86\n\n@[expose] public section\n\n{hx}end\n\nend X86.Code\n"
+  IO.println
+    s!"{core.size} functions, {traps.size} traps, {items.size} data items ({gaps.foldl (· + ·) 0} bytes between)"
 
 public def main (args : List String) : IO UInt32 := do
-  match args with
-  | [asm] => run asm "." *> pure 0
-  | [asm, out] => run asm out *> pure 0
-  | _ => IO.eprintln "usage: ingest ASM [OUT]" *> pure 2
+  let record := args.contains "--record"
+  match args.filter (· != "--record") with
+  | [asm] => run asm "." record *> pure 0
+  | [asm, out] => run asm out record *> pure 0
+  | _ => IO.eprintln "usage: ingest [--record] ASM [OUT]" *> pure 2

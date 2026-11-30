@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The callees' contracts. -/
 structure Callees : Prop where
@@ -34,7 +34,7 @@ include hp hpre
 /-! ## The `F128` arm -/
 
 include hc in
-theorem xloop : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P56 k m i j st → Eventually (step1 Host.exe) (P65 k m i 0) st := by
+theorem xloop : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P56 k m i j st → Eventually (stepX) (P65 k m i 0) st := by
   intro d
   induction d with
   | zero =>
@@ -46,7 +46,7 @@ theorem xloop : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P56 k m i j st → Ev
     exact Eventually.bind (sX hp hc.xat hpre (by omega) st hP) fun st' h => ih (j + 1) (by omega) (by omega) st' h
 
 include hc in
-theorem loop1 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P65 k m i j st → Eventually (step1 Host.exe) (P88 k m i) st := by
+theorem loop1 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P65 k m i j st → Eventually (stepX) (P88 k m i) st := by
   intro d
   induction d with
   | zero =>
@@ -61,7 +61,7 @@ theorem loop1 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P65 k m i j st → Ev
       fun h => Eventually.bind (sB hp hpre (by omega) st' h) fun st'' h' => ih (j + 1) (by omega) (by omega) st'' h'
 
 theorem loop2 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P130 k m i j st →
-    Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
+    Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
   intro d
   induction d with
   | zero =>
@@ -78,7 +78,7 @@ theorem loop2 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P130 k m i j st →
 include hc in
 /-- **A chunk over `F128`.** -/
 theorem chunkF (st : MachineState) (hP : P47 k m i st) :
-    Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st :=
+    Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st :=
   Eventually.bind (s47 hp hc.xat hpre st hP) fun s1 h1 =>
   Eventually.bind (xloop hp hc hpre 7 0 rfl (by decide) s1 h1) fun s2 h2 =>
   Eventually.bind (loop1 hp hc hpre 7 0 rfl (by decide) s2 h2) fun s3 h3 =>
@@ -90,7 +90,7 @@ theorem chunkF (st : MachineState) (hP : P47 k m i st) :
 /-! ## The `F64` arm -/
 
 include hc in
-theorem yloop : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P177 k m i j st → Eventually (step1 Host.exe) (P182 k m i 0) st := by
+theorem yloop : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P177 k m i j st → Eventually (stepX) (P182 k m i 0) st := by
   intro d
   induction d with
   | zero =>
@@ -102,7 +102,7 @@ theorem yloop : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P177 k m i j st → E
     exact Eventually.bind (sY hp hc.xat8 hpre (by omega) st hP) fun st' h => ih (j + 1) (by omega) (by omega) st' h
 
 include hc in
-theorem loop3 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P182 k m i j st → Eventually (step1 Host.exe) (P201 k m i) st := by
+theorem loop3 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P182 k m i j st → Eventually (stepX) (P201 k m i) st := by
   intro d
   induction d with
   | zero =>
@@ -117,7 +117,7 @@ theorem loop3 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P182 k m i j st → E
       fun h => Eventually.bind (sB3 hp hpre (by omega) st' h) fun st'' h' => ih (j + 1) (by omega) (by omega) st'' h'
 
 theorem loop4 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P245 k m i j st →
-    Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
+    Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
   intro d
   induction d with
   | zero =>
@@ -134,7 +134,7 @@ theorem loop4 : ∀ d j, d = 7 - j → j ≤ 7 → ∀ st, P245 k m i j st →
 include hc in
 /-- **A chunk over `F64`.** -/
 theorem chunkS (st : MachineState) (hP : P169 k m i st) :
-    Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st :=
+    Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st :=
   Eventually.bind (s169 hp hc.xat8 hpre st hP) fun s1 h1 =>
   Eventually.bind (yloop hp hc hpre 7 0 rfl (by decide) s1 h1) fun s2 h2 =>
   Eventually.bind (loop3 hp hc hpre 7 0 rfl (by decide) s2 h2) fun s3 h3 =>
@@ -146,7 +146,7 @@ theorem chunkS (st : MachineState) (hP : P169 k m i st) :
 include hc in
 /-- **A chunk**: its head, its arm. -/
 theorem chunk (st : MachineState) (hH : H23 k m i st) :
-    Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st :=
+    Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st :=
   Eventually.bind (head hp hpre st hH) fun s1 h1 => h1.elim
     (fun h => Eventually.bind (armF hp hc.row hpre s1 h) fun s2 h2 => chunkF hp hc hpre s2 h2)
     fun h => Eventually.bind (armS hp hc.row8 hpre s1 h) fun s2 h2 => chunkS hp hc hpre s2 h2
@@ -154,7 +154,7 @@ theorem chunk (st : MachineState) (hH : H23 k m i st) :
 end
 
 /-- **The contract**: placed anywhere, the task writes each of its chunks `G + alpha F + beta X F`. -/
-theorem spec [Host] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
+theorem spec [XHost] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => ?_
   rcases h with hH | hX

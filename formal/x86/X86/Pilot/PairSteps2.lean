@@ -101,7 +101,7 @@ theorem inL {g x : Nat} {lim : List (Nat × Nat × Nat)} {lo hi : Nat}
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 theorem flagB_eq {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
     (wordN d (G m + BitVec.ofNat 64 79) 1).toNat = flagB m d :=
@@ -126,7 +126,7 @@ theorem pushes_of {m : MachineData} {d : DataMem} (h : ∀ o, o < 48 → o % 8 =
   · rw [l32]; rfl
   · rw [l40]; rfl
 
-omit [Host] in
+omit [XHost] in
 theorem rsp_entry {m : MachineData} :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 (SA m) (BitVec.ofNat 64 18446744073709551584))
       (BitVec.ofNat 64 2240) = G m + BitVec.ofNat 64 64 := by
@@ -139,7 +139,7 @@ theorem rsp_entry {m : MachineData} :
 
 /-- **The entry**: the pushes, the prologue, the first lane's head. -/
 theorem entry {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (OH kk m 0) ⟨m, Host.addrOf kk⟩ := by
+    Eventually (stepX) (OH kk m 0) ⟨m, Host.addrOf kk⟩ := by
   obtain ⟨hga, g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmS, hnS⟩ := mapS hpre (Kept.refl m.dmem)
   let E0 := Env.ofMachine m [(SA m, 56)] (fun _ => 0) 0
@@ -242,7 +242,7 @@ structure EXb (kk : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The exit**: the pops and the return. -/
 theorem exit {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EXb kk m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨hmS, hnS⟩ := mapS hpre hX.kept
   let E := Env.ofMachine st.data [(SA m, 56)] (fun _ => 0) 0
   have hwf : E.WF := Env.wf_of ⟨⟨hmS, hnS⟩, trivial⟩ (List.pairwise_singleton _ _)

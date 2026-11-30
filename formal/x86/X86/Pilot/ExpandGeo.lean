@@ -68,7 +68,7 @@ theorem lwLim {m : MachineData} {lim : List (Nat × Nat × Nat)}
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition's fixed regions, pairwise apart, by name. -/
 structure Sep (m : MachineData) : Prop where
@@ -145,7 +145,7 @@ theorem keepF {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 �
   have e := fb_add hpre (o := o) (by omega)
   exact keepW hf (by omega) fun p hp => by rw [e]; exact hX p hp
 
-omit [Host] in
+omit [XHost] in
 theorem outV_eq (m : MachineData) {v : Nat} (h : sOf m ≤ v) :
     outV m v = outV m (sOf m) + BitVec.ofNat 64 (128 * (v - sOf m)) := by
   unfold outV
@@ -243,11 +243,11 @@ structure BaseC (m : MachineData) (v : Nat) (st : MachineState) : Prop where
   frame : SameOutside m.dmem st.data.dmem (Fr m v)
   done : Prog m st.data.dmem v
 
-omit [Host] in
+omit [XHost] in
 theorem basec_of {m : MachineData} {v : Nat} {st : MachineState} (h : Base m v st) : BaseC m v st :=
   ⟨h.rbx, h.fix, h.cst, h.frame, h.done⟩
 
-omit [Host] in
+omit [XHost] in
 theorem BaseC.base {m : MachineData} {v : Nat} {st : MachineState} (h : BaseC m v st)
     (hrsp : rspOf st.data = FB m + BitVec.ofNat 64 96) : Base m v st :=
   ⟨hrsp, h.rbx, h.fix, h.cst, h.frame, h.done⟩

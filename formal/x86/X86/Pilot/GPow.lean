@@ -192,7 +192,7 @@ theorem red_eq (a b : BitVec 64) :
 
 def loL : Label := "_RNvNtCsaLbVFTWdKgj_3isa7program5G_LOW"
 def hiL : Label := "_RNvNtCsaLbVFTWdKgj_3isa7program6G_HIGH"
-def mL : Label := ".LCPI97_0"
+def mL : Label := ".LCPI90_0"
 def clL : Label := "_RNvNtCskJOmfFTGJj7_8verifier5field9clmul_low"
 
 /-- `e & 0xFFFF`, `e >> 16` and `e`, as the binary computes them. -/
@@ -358,7 +358,7 @@ def mBytes : List UInt8 := [1, 2, 4, 8, 16, 32, 64, 128]
 theorem m_known : knownOk 1 mBytes [⟨1, 0, 8, .lit Mw⟩] = true := by decide
 
 section
-variable [Host]
+variable [XHost]
 
 def loT : BitVec 64 := (Labels.label loL).toBitVec
 def hiT : BitVec 64 := (Labels.label hiL).toBitVec
@@ -404,7 +404,7 @@ theorem f_nat {m : MachineData} (hpre : Pre m) : (F m).toNat + 104 = (rspOf m).t
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem kept3_cs : ∀ r ∈ kept3, calleeSaved r = true := by
   intro r hr
   simp only [kept3, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -430,7 +430,7 @@ structure AtC (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The end**: the reversal of the second product, the reduction, the pops. -/
 theorem stepC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hH : AtC k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hmK : Mapped st.data.dmem (F m) 112 := hpre.kMap.of_kept hH.kept
   let E := Env.ofMachine st.data [(F m, 112)] (fun _ => 0) 0
   have hwf : E.WF := Env.wf_of ⟨⟨hmK, hpre.kNw⟩, trivial⟩ (List.pairwise_singleton _ _)
@@ -485,14 +485,14 @@ structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   kept : Kept m.dmem st.data.dmem
   hi : eOf m / 65536 ≠ 0
 
-omit [Host] in
+omit [XHost] in
 theorem fc (m : MachineData) : F m + BitVec.ofNat 64 56 - BitVec.ofNat 64 48 = F m + BitVec.ofNat 64 8 := by
   rw [show (56 : Nat) = 8 + 48 from rfl, BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
 /-- **The reversals and the second product**: the operands reversed, the matrix stored, `clmul_low` of them. -/
 theorem stepB {k : Nat} (hp : Placed code k) (hcl : Spec (Labels.label clL) ClmulLow.Pre ClmulLow.Post)
     {m : MachineData} (hpre : Pre m) (st : MachineState) (hH : AtB k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hk := f_nat hpre
   have hal := hpre.al
   have k0 := hpre.kNw

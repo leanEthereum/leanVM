@@ -56,7 +56,7 @@ theorem AllocWin.onw {m0 : MachineData} {fsz c : Nat} (hw : AllocWin m0 fsz c) :
   · exact base_nw
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz c : Nat} {A B : Cut2}
+variable [XHost] {k : Nat} {m0 : MachineData} {fsz c : Nat} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-- The frame's base is region 0's, at the call's RSP. -/
@@ -127,7 +127,7 @@ theorem At2.malloc (hA : At2 k m0 fsz (allocO m0 fsz c) A P g st) (hw : AllocWin
     (hsh : mallocShape A B S fsz p j n = true)
     (hP : ∀ st2 : MachineState, NonNull MallocPost st1.data st2.data →
       P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At2 k m0 fsz (allocO m0 fsz c) B P' (gC σ0 [(.rax, j)] [] A B S (A.envAt k g st.data) st2.data) st2)
       st1 := by
   simp only [mallocShape, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff] at hsh
@@ -197,7 +197,7 @@ theorem gC_gok {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : Lis
   rw [List.find?_eq_none.mpr fun q hq he => hj.1 q hq (by simpa using he),
     List.find?_eq_none.mpr fun q hq he => hj.2 q hq (by simpa using he)]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem callOk2_parts {σ0 : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {p : Nat}
     {lim clim : List (Nat × Nat × Nat)} {drop : List Nat} {cp : List (Nat × Nat × Nat)}
     (h : callOk2 σ0 res resM A B p S lim clim drop cp = true) :

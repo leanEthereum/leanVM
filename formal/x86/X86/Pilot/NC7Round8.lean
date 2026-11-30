@@ -24,7 +24,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Code.F.New_ca
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **ι done** (518): round `r`'s state complete, `u` its `linear` input. -/
 structure L518 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r : Nat) (st : MachineState) :
@@ -37,16 +37,16 @@ structure L518 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r :
   u : UDone m g uP r st.data.dmem
   sat : SAt m g sP r st.data.dmem
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem rc_alias (T : BitVec 64) (a : Nat) :
     BitVec.ofNat 64 (a + 16) + (T - BitVec.ofNat 64 16) = T + BitVec.ofNat 64 a := by
   rw [BitVec.ofNat_add, BitVec.add_assoc, BitVec.add_comm (BitVec.ofNat 64 16) (T - BitVec.ofNat 64 16),
     BitVec.sub_add_cancel, BitVec.add_comm]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem rcBytes_len : rcBytes.length = 192 := by decide +kernel
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem i_ok {r : Nat} (h1 : 1 ≤ r) (h2 : r ≤ 24) : iOk r = true := by
   by_cases a : r ≤ 6
   · have := List.all_eq_true.mp i_ok1 (r - 1) (List.mem_range.mpr (by omega))
@@ -60,13 +60,13 @@ theorem i_ok {r : Nat} (h1 : 1 ≤ r) (h2 : r ≤ 24) : iOk r = true := by
   · have := List.all_eq_true.mp i_ok4 (r - 19) (List.mem_range.mpr (by omega))
     rwa [Nat.sub_add_cancel (by omega)] at this
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem iota_lo (r : Nat) (s : Buf) {k : Nat} (hk : k < 512) :
     iota r s k = if ((keccakRC.getD (r - 1) 0).toNat >>> (k / 8)) % 2 = 1 then ~~~s k else s k := by
   unfold iota
   simp only [show k / 8 < 64 by omega, true_and]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem iota_hi (r : Nat) (s : Buf) {k : Nat} (hk : 512 ≤ k) : iota r s k = s k := by
   unfold iota
   simp only [show ¬k / 8 < 64 by omega, false_and, ↓reduceIte]
@@ -74,7 +74,7 @@ theorem iota_hi (r : Nat) (s : Buf) {k : Nat} (hk : 512 ≤ k) : iota r s k = s 
 /-- **ι** (484 to 518). -/
 theorem i484 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r : Nat} (st : MachineState) (hI : I484 k m g sP uP oP r st) :
-    Eventually (step1 Host.exe) (L518 k m g sP uP oP r) st := by
+    Eventually (stepX) (L518 k m g sP uP oP r) st := by
   have hP := hpre.toPre
   have hT := hpre.toTables
   have htf := hI.rb.rf.tf
@@ -196,7 +196,7 @@ theorem i484 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **χ and ι** (446 to 518). -/
 theorem qi {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
     (hal : Spec (Labels.label alongL) Along.Pre Along.Post) {g : Nat} {sP uP oP : BitVec 64} {r : Nat}
-    (st : MachineState) (hQ : Q446 k m g sP uP oP r 0 st) : Eventually (step1 Host.exe) (L518 k m g sP uP oP r) st :=
+    (st : MachineState) (hQ : Q446 k m g sP uP oP r 0 st) : Eventually (stepX) (L518 k m g sP uP oP r) st :=
   Eventually.bind (ql hp hpre hal st hQ) fun s1 h1 => i484 hp hpre s1 h1
 
 end

@@ -107,7 +107,7 @@ structure Core (m : MachineData) (i : Nat) (p : BitVec 64) (c ln : Nat) (d : Mac
 def tAt (m : MachineData) (i : Nat) : List (BitVec 64) := tens ((xs m).take i)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The outer head, `i` elements taken: the vector `2^i` long. -/
 structure Hd (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : Nat) (st : MachineState) : Prop where

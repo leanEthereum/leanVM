@@ -21,7 +21,7 @@ open X86.Code.F.Layout_boundary_blocks (code jumps)
 
 @[expose] public section
 
-def gpL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field5g_pow"
+def gpL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
 def gaL : Label :=
   "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCskJOmfFTGJj7_8verifier"
 def aBytes : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 0, 1] ++ List.replicate 23 0
@@ -31,7 +31,7 @@ def cBytes : List UInt8 := [5, 0, 8, 0]
 def blocks : List (Nat × Nat) := [(26, 512), (28, 240), (29, 96), (30, 160)]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 def W (m : MachineData) : BitVec 64 := winBase m 128 200
 def O (m : MachineData) : List (BitVec 64 × Nat) := allocO m 128 200
@@ -159,7 +159,7 @@ theorem keep_apart (hA : At2 k m 128 (O m) A P g st) (hm : Match (A.envAt k g st
   rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem reg_mem (m : MachineData) : ((base, size) : BitVec 64 × Nat) ∈ O m :=
   List.mem_cons_of_mem _ List.mem_cons_self
 
@@ -170,7 +170,7 @@ theorem live_leaf (hA : At2 k m 128 (O m) A P g st) (hm : Match (A.envAt k g st.
   rw [live_congr fun i hi => keep_apart hA hm hlim hfit base_nw
     (fun q _ b nr hb => hA.outer q.1 b nr hb _ (reg_mem m)) i hi]
 
-omit [Host] in
+omit [XHost] in
 /-- `malloc` keeps the entries of blocks already data memory. -/
 theorem adds_keep {d d' : DataMem} {p : BitVec 64} {n : Nat} (hn : 0 < n) (hF : Alloc.Fresh d d' p n)
     (ha : Adds d d' p n) {q : BitVec 64} (hq : (d.get? q).isSome) : live d' q = live d q := by
@@ -181,13 +181,13 @@ theorem adds_keep {d d' : DataMem} {p : BitVec 64} {n : Nat} (hn : 0 < n) (hF : 
   rw [this] at hq
   cases hq
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem nz_cond [Labels] {env : Env} {x : Sym}
     (h : (SBool.cmp .eq .W64 (.bin .and .W64 x x) (.lit 0)).eval env = true) : x.eval env = 0 := by
   change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (x.eval env) (x.eval env)) (BitVec.ofNat 64 0) = true at h
   simpa [CmpOp.apply, BinOp.apply] using h
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- A region's base, by its ghost. -/
 theorem base_of {c : Cut} {r j n : Nat} (h : c.rs[r]? = some (j, n)) (env : Nat → BitVec 64) :
     (c.regions env)[r]? = some (env j, n) := by

@@ -21,7 +21,7 @@ open X86.Sym X86.Code.F.New_call_5
 
 @[expose] public section
 
-def t64L : Label := "_RNvNtCshHhTsIzsM6C_17stable_keccak_gkr7witness11transpose64"
+def t64L : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7witness11transpose64"
 
 /-- The registers a state leaves as they were. -/
 def kept (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)

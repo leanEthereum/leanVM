@@ -18,7 +18,7 @@ open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 theorem stepCW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hH : AtC k m st) :
     Eventually (wstep (InRange (F m) 104)) (Ret m) st := by

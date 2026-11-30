@@ -23,13 +23,13 @@ open X86.Pilot.RustAlloc
 section
 variable [AllocModel]
 
-/-- `posix_memalign`'s contract with success: EAX zero, the assumption that memory suffices. -/
+/-- `posix_memalign`'s contract with success: EAX zero (`Alloc.PmSuccess`, libc's success branch). -/
 def PmOk (m m' : MachineData) : Prop := PosixMemalignPost m m' ∧ (reg m' .rax).toNat % 2 ^ 32 = 0
 
 end
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 theorem spec {k : Nat} (hp : Placed code k)
     (hmal : Spec (Labels.label "malloc") MallocPre (MallocKit.NonNull MallocPost))

@@ -27,9 +27,9 @@ theorem blk_eq (d : DataMem) (v : BitVec 64) (e : Nat) : blkAt d v e = capAt d v
   · next h => rw [h, Nat.zero_mul]
   · rfl
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- `grow_one`'s window is the stack window's start. -/
 theorem gw {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m) :
     (GrowOne.W d).toNat = (rspOf m).toNat - (stack + 296) := by
@@ -38,7 +38,7 @@ theorem gw {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m) :
   rw [hsp, toNat_below (by omega_only [hB, h0]), hB]
   omega_only [h0]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- The block (bytes not data memory at the entry) misses data memory of the entry. -/
 theorem fresh_out {m : MachineData} {p : BitVec 64} {n : Nat}
     (hf : ∀ i < n, m.dmem.get? (p + BitVec.ofNat 64 i) = none) {q : BitVec 64} (hq : (m.dmem.get? q).isSome) :
@@ -47,7 +47,7 @@ theorem fresh_out {m : MachineData} {p : BitVec 64} {n : Nat}
   rw [e, hf j hj] at hq
   exact absurd hq (by decide)
 
-omit [Host] in
+omit [XHost] in
 /-- **`grow_one`'s precondition** at the call. -/
 theorem gPre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = L m) (hsp : rspOf d = B m)
     (hV : VecAt d.dmem (L m) 16) (hcap : capAt d.dmem (L m) = nC m) (hk : Kept m.dmem d.dmem) (hdf : d.df = m.df)
@@ -72,7 +72,7 @@ theorem gPre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = L m) (hsp :
     unfold Apart at hA ⊢
     omega_only [hA, hg, hW, h0]
 
-omit [Host] in
+omit [XHost] in
 theorem inW {m : MachineData} (hpre : Pre m) {a q : BitVec 64} {n o : Nat} (ha : a.toNat = (rspOf m).toNat - o)
     (ho : o ≤ stack + 296) (hn : n + (stack + 296) ≤ o + stack + 296) (h : InRange a n q) :
     InRange (W 296 m) (stack + 296) q := by
@@ -82,7 +82,7 @@ theorem inW {m : MachineData} (hpre : Pre m) {a q : BitVec 64} {n o : Nat} (ha :
   have := q.isLt
   omega_only [ha, hW, h0, w0, h, this, ho, hn]
 
-omit [Host] in
+omit [XHost] in
 /-- **Back from `grow_one`**: the store's point. -/
 theorem afterGrow {m d1 : MachineData} (hpre : Pre m) (hrdi : reg d1 .rdi = L m) (hsp1 : rspOf d1 = B m)
     (hV1 : VecAt d1.dmem (L m) 16) (hcap1 : capAt d1.dmem (L m) = nC m) (hlen1 : lenAt d1.dmem (L m) = nC m)
@@ -180,7 +180,7 @@ theorem afterGrow {m d1 : MachineData} (hpre : Pre m) (hrdi : reg d1 .rdi = L m)
 /-- **The capacity test and `grow_one`**: the clone is full; the store's point. -/
 theorem grow {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16))
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 14)) (hH : Hc m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 21) ∧ St m st') st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 21) ∧ St m st') st := by
   obtain ⟨hB, hW, h0, w0, wG, b0, s0, sW, sG, o0, oW, oG, hL⟩ := geo hpre
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre
   have hk := hH.cf.kept

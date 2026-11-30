@@ -15,7 +15,7 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The return**: the last chunk stored, `out` written, the frame popped. -/
 theorem retLeaf {k : Nat} {m : MachineData} (hpre : Pre m) {d : Nat} (hd : blOf m = 2 ^ d) (hd1 : 1 ≤ d)
@@ -154,7 +154,7 @@ theorem retLeaf {k : Nat} {m : MachineData} (hpre : Pre m) {d : Nat} (hd : blOf 
 theorem stepE {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d : Nat} (hd : blOf m = 2 ^ d)
     (hd1 : 1 ≤ d) (hd64 : d < 64) {q : BitVec 64} {acc : List (BitVec 64)} {v : BitVec 64 × BitVec 64} {j : Nat}
     {st : MachineState} (hI : Inner k m d q acc v j st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Inner k m d q acc v (j + 1) st' ∨
+    Eventually (stepX) (fun st' => Ret m st' ∨ Inner k m d q acc v (j + 1) st' ∨
       Outer k m d q (acc ++ round (blOf m) d (cntOf m) acc.length v) st') st := by
   have hfx := hI.fix
   have hLl : (acc ++ (List.range j).map (chunk (blOf m) d v)).length = acc.length + j := by simp

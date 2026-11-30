@@ -17,12 +17,12 @@ open X86.Sym X86.Code.F.From_iter_2 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A turn**: element `i` moved; the head with `i + 1`, or `out` and the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : BitVec 64} {i : Nat}
     (st : MachineState) (hH : Head k m p i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
   obtain ⟨hW, hR, hR8, hE, h0, hS⟩ := fz h
   obtain ⟨fM, fN, fG, fO, fS⟩ := h.frame
   have hst := h.stk

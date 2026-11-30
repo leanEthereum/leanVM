@@ -62,7 +62,7 @@ theorem rows_bound {m : MachineData} (hsp : span m = 32) {t task j : Nat}
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A fold turn through `mul_unreduced`**: the lower values copied, `r (lo + hi)` unreduced at 1056. -/
 theorem s195 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post) :

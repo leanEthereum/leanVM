@@ -18,7 +18,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- Slot `g`'s place: in the range's slots, apart from the frame. -/
 theorem slot_facts {m : MachineData} (hpre : Pre m) {g : Nat} (h1 : sOf m ≤ g) (h2 : g < eOf m) :
@@ -90,7 +90,7 @@ theorem Done.slotW {m : MachineData} (hpre : Pre m) {d d' : DataMem} (hkm : Kept
 /-- **The task's end**: slot `g` written, the next task's head or the exit. -/
 theorem t44 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP oP : BitVec 64}
     (st : MachineState) (hF : F44 k m g sP uP oP st) :
-    Eventually (step1 Host.exe) (fun st' => TH k m (g + 1) st' ∨ X593 k m st') st := by
+    Eventually (stepX) (fun st' => TH k m (g + 1) st' ∨ X593 k m st') st := by
   have hP := hpre.toPre
   have pf := hF.pf
   have hcf := hF.cf

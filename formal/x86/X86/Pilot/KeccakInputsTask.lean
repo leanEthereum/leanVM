@@ -54,7 +54,7 @@ def cellA (m : MachineData) (i c : Nat) : Nat := ((fpOf m i).toNat + kcOff c + (
 def pageA (m : MachineData) (p : Nat) : BitVec 64 := mPtr m + BitVec.ofNat 64 (24 * p)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The unwritten cell. -/
 def zAddr : BitVec 64 := (Labels.label zL).toBitVec
@@ -192,7 +192,7 @@ structure OHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop
   df : st.data.df = m.df
   fix : Fix m i st.data.dmem
 
-omit [Host] in
+omit [XHost] in
 theorem g_add (m : MachineData) : G m + BitVec.ofNat 64 584 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem g_nat {m : MachineData} (hpre : Pre m) : (G m).toNat + 584 = (rspOf m).toNat := by
@@ -218,7 +218,7 @@ theorem ret_at {d : MachineData} {R : List (BitVec 64 × Nat)} {S : SState} {st 
 
 /-- **The entry**: an empty range returns; else the outer head at `s`. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ OHead k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ OHead k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
   have hg := g_nat hpre
   have k0 := hpre.kNw
   unfold NoWrap at k0
@@ -286,7 +286,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
         · rw [hw 568 (by decide), hs4]; rfl
         · rw [hw 576 (by decide), hs5]; rfl
 
-omit [Host] in
+omit [XHost] in
 /-- The bytes of a word whose value is known (`DaDigestModel.byte_of_word`). -/
 theorem byte_of_word {d : DataMem} {a v : BitVec 64} (hm : Mapped d a 8) (h : word d a = v) {i : Nat} (hi : i < 8) :
     (d.get? (a + BitVec.ofNat 64 i)).getD 0 = UInt8.ofNat (v.toNat / 256 ^ i) := by
@@ -307,7 +307,7 @@ theorem byte_of_word {d : DataMem} {a v : BitVec 64} (hm : Mapped d a 8) (h : wo
   rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 by omega) with
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Nat.pow_zero, Nat.pow_succ, Nat.one_mul] <;> omega
 
-omit [Host] in
+omit [XHost] in
 /-- Two mapped narrow loads with the same bytes. -/
 theorem wordN_of_bytes {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (hm : Mapped d a n) (hm' : Mapped d' a' n)
     (h : ∀ j < n, (d'.get? (a' + BitVec.ofNat 64 j)).getD 0 = (d.get? (a + BitVec.ofNat 64 j)).getD 0) :
@@ -408,7 +408,7 @@ theorem fix_step {m : MachineData} (hpre : Pre m) {i : Nat} (hie : i ≤ eOf m) 
 
 /-- **Item `i`'s instruction**: its row and instruction read, the traps refuted; the cell loop's head at cell 0. -/
 theorem outer {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : OHead k m i st) : Eventually (step1 Host.exe) (fun st' => IHead k m i 0 st') st := by
+    (hH : OHead k m i st) : Eventually (stepX) (fun st' => IHead k m i 0 st') st := by
   have hit := hpre.items i hH.ge hH.lt
   have hfx := hH.fix
   have hle : i ≤ eOf m := Nat.le_of_lt hH.lt
@@ -589,7 +589,7 @@ theorem ihead_of {k : Nat} {m : MachineData} {i c : Nat} {st : MachineState} (hH
   · show Fix m i d.dmem
     rw [hd]; exact hH.fix
 
-omit [Host] in
+omit [XHost] in
 /-- The binary's 32-bit cell address. -/
 theorem r8_val {m : MachineData} {i c : Nat} {x y : BitVec 64} (hx : x = opW m i (kcIdx c)) (hy : y = fpOf m i) :
     BinOp.apply .add .W32 x (BinOp.apply .add .W32 y (BitVec.ofNat 64 (kcOff c))) = BitVec.ofNat 64 (cellA m i c) := by
@@ -599,7 +599,7 @@ theorem r8_val {m : MachineData} {i c : Nat} {x y : BitVec 64} (hx : x = opW m i
   simp only [low, ext, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits, cellA]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem shr_val (a : Nat) (ha : a < 2 ^ 32) :
     BinOp.apply .shr .W32 (BitVec.ofNat 64 a) (BitVec.ofNat 64 16) = BitVec.ofNat 64 (a / 2 ^ 16) := by
   simp only [BinOp.apply, show shiftCount .W32 (BitVec.ofNat 64 16) = 16 from rfl]
@@ -610,17 +610,17 @@ theorem shr_val (a : Nat) (ha : a < 2 ^ 32) :
   simp only [Width.bits, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem kcIdx_le (c : Nat) : kcIdx c ≤ 6 := by
   unfold kcIdx
   by_cases h1 : c < 4 <;> by_cases h2 : c < 8 <;> by_cases h3 : c = 8 <;> simp [h1, h2, h3] <;> omega
 
-omit [Host] in
+omit [XHost] in
 theorem cellA_lt (m : MachineData) (i c : Nat) : cellA m i c < 2 ^ 32 := Nat.mod_lt _ (by decide)
 
 /-- **Cell `c`'s address and page test**: past the pages, the unwritten cell at R9; else the page's header next. -/
 theorem stepA {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i c : Nat} (st : MachineState)
-    (hH : IHead k m i c st) : Eventually (step1 Host.exe) (fun st' => At57 k m i c st' ∨ At65 k m i c st') st := by
+    (hH : IHead k m i c st) : Eventually (stepX) (fun st' => At57 k m i c st' ∨ At65 k m i c st') st := by
   have hfx := hH.fix
   have hle : i ≤ eOf m := Nat.le_of_lt hH.lt
   have hkp := hfx.kept
@@ -710,7 +710,7 @@ theorem stepA {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
         (hm'.regs .r8 _ h82).trans h8, (hm'.regs .r10 _ h102).trans h10, hn⟩
   next => exact absurd hok Bool.false_ne_true
 
-omit [Host] in
+omit [XHost] in
 /-- The binary's offset of cell `w` in its page, `(w + 2w) << 3` at 32 bits. -/
 theorem shl3 (x : BitVec 64) (hx : x.toNat < 65536) :
     (BinOp.apply .shl .W32 (BinOp.apply .add .W64 x (BinOp.apply .mul .W64 x (BitVec.ofNat 64 2)))
@@ -723,7 +723,7 @@ theorem shl3 (x : BitVec 64) (hx : x.toNat < 65536) :
 
 /-- **The page's header**: the offset's bound check, the cell's address in its page. -/
 theorem stepB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i c : Nat} (st : MachineState)
-    (hA : At57 k m i c st) : Eventually (step1 Host.exe) (fun st' => At65 k m i c st') st := by
+    (hA : At57 k m i c st) : Eventually (stepX) (fun st' => At65 k m i c st') st := by
   have hH := hA.hd
   have hfx := hH.fix
   have hle : i ≤ eOf m := Nat.le_of_lt hH.lt
@@ -837,7 +837,7 @@ theorem within_free {m : MachineData} (hpre : Pre m) {R : List (BitVec 64 × Nat
 
 /-- **Cell `c` stored** at `G + 328 + 16 c`; then the next cell, or after the last the first `memcpy`. -/
 theorem stepC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i c : Nat} (st : MachineState)
-    (hA : At65 k m i c st) : Eventually (step1 Host.exe)
+    (hA : At65 k m i c st) : Eventually (stepX)
       (fun st' => (c + 1 < 13 ∧ IHead k m i (c + 1) st') ∨ (c = 12 ∧ AtM1 k m i st')) st := by
   have hH := hA.hd
   have hfx := hH.fix
@@ -947,7 +947,7 @@ structure TR (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   r15 : d.regs.get64 .r15 = BitVec.ofNat 64 (i + 1)
   df : d.df = m.df
 
-omit [Host] in
+omit [XHost] in
 /-- The callee-saved registers carry the tail's facts through a call. -/
 theorem TR.saved {m : MachineData} {i : Nat} {d d' : MachineData} (h : TR m i d) (hs : Saved d d') : TR m i d' :=
   ⟨h.ge, h.lt, (hs.1 .r12 rfl).trans h.r12, (hs.1 .r13 rfl).trans h.r13, (hs.1 .rbx rfl).trans h.rbx,
@@ -970,7 +970,7 @@ theorem al40 {m : MachineData} (hpre : Pre m) : (G m + BitVec.ofNat 64 40).toNat
   rw [toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem toNat_G_add {m : MachineData} (k0 : (G m).toNat + 592 ≤ 2 ^ 64) {a : Nat} (ha : a < 592) :
     (G m + BitVec.ofNat 64 a).toNat = (G m).toNat + a := toNat_add_ofNat _ _ (by omega)
 
@@ -986,7 +986,7 @@ theorem apG {m : MachineData} (hpre : Pre m) {a na b nb : Nat} (h : a + na ≤ b
 /-- **The first `memcpy`**: the gathered cells to `G + 120`. -/
 theorem m1Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
     {i : Nat} (st : MachineState) (hA : AtM1 k m i st) :
-    Eventually (step1 Host.exe) (fun st' => AfterM1 k m i st') st := by
+    Eventually (stepX) (fun st' => AfterM1 k m i st') st := by
   obtain ⟨d, pc⟩ := st
   have hpc : pc = Labels.label "memcpy" := hA.pc
   subst hpc
@@ -1031,11 +1031,11 @@ theorem m1Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : 
     · exact free_hi hpre (by decide) (by decide) h
     · exact free_lo hpre (by decide) h
 
-omit [Host] in
+omit [XHost] in
 theorem lsrc_ok : ([false, true].all fun b => (List.range 25).all fun l =>
     (LanesOfCells.laneSrc b l).all (fun o => o % 8 == 0 && decide (o + 8 ≤ 208))) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem lsrc {b : Bool} {l o : Nat} (hl : l < 25) (h : LanesOfCells.laneSrc b l = some o) : o % 8 = 0 ∧ o + 8 ≤ 208 := by
   have k := lsrc_ok
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, List.all_eq_true, List.mem_range] at k
@@ -1055,7 +1055,7 @@ structure AfterL (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Pro
 /-- **`lanes_of_cells`** of the cells at `G + 120` into `G + 328`. -/
 theorem lStep {k : Nat} (hp : Placed code k) (hlc : Spec (Labels.label lcL) LanesOfCells.Pre LanesOfCells.Post) {m : MachineData}
     (hpre : Pre m) {i : Nat} (st : MachineState) (hA : AfterM1 k m i st) :
-    Eventually (step1 Host.exe) (fun st' => AfterL k m i st') st := by
+    Eventually (stepX) (fun st' => AfterL k m i st') st := by
   have hfx := hA.fix
   have hkp := hfx.kept
   have k0 := hpre.kNw
@@ -1146,7 +1146,7 @@ structure AfterM2 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Pr
   tr : TR m i st.data
   fix : Fix m (i + 1) st.data.dmem
 
-omit [Host] in
+omit [XHost] in
 theorem slot_eq {m : MachineData} {i : Nat} (h : sOf m ≤ i) :
     outR m + BitVec.ofNat 64 (200 * (i - sOf m)) = outOf m + BitVec.ofNat 64 (200 * i) := by
   unfold outR
@@ -1197,7 +1197,7 @@ theorem fix_next {m : MachineData} (hpre : Pre m) {i : Nat} (hge : sOf m ≤ i) 
 /-- **The second `memcpy`**: item `i`'s state into its slot. -/
 theorem mStep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hA : AfterL k m i st) :
-    Eventually (step1 Host.exe) (fun st' => AfterM2 k m i st') st := by
+    Eventually (stepX) (fun st' => AfterM2 k m i st') st := by
   have hfx := hA.fix
   have hkp := hfx.kept
   have k0 := hpre.kNw
@@ -1261,7 +1261,7 @@ theorem mStep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
 
 /-- **The next item**, or the return past the range's end. -/
 theorem fStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hA : AfterM2 k m i st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ OHead k m (i + 1) st') st := by
+    (hA : AfterM2 k m i st) : Eventually (stepX) (fun st' => Ret m st' ∨ OHead k m (i + 1) st') st := by
   have hfx := hA.fix
   have hkp := hfx.kept
   have hkG : Mapped st.data.dmem (G m) 592 := hpre.kMap.of_kept hkp
@@ -1336,7 +1336,7 @@ def Ph (k : Nat) (m : MachineData) (i n : Nat) (st : MachineState) : Prop :=
 theorem ph_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hlc : Spec (Labels.label lcL) LanesOfCells.Pre LanesOfCells.Post) {m : MachineData} (hpre : Pre m) (n : Nat)
     (st : MachineState) (h : ∃ i, Ph k m i n st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ ∃ n' < n, ∃ i, Ph k m i n' st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ ∃ n' < n, ∃ i, Ph k m i n' st') st := by
   obtain ⟨i, h⟩ := h
   rcases h with ⟨hn, hH⟩ | ⟨c, hc, hn, hH⟩ | ⟨c, hc, hn, hH⟩ | ⟨c, hc, hn, hH⟩ | ⟨hn, hH⟩ | ⟨hn, hH⟩ | ⟨hn, hH⟩ |
     ⟨hn, hH⟩

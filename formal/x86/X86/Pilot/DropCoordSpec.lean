@@ -13,7 +13,7 @@ loop over the elements by `Sym.loop`.
 
 namespace X86.Pilot.DropCoord
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_14
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_13
 
 @[expose] public section
 
@@ -41,7 +41,7 @@ theorem win_eq (hpre : Pre (N + 1) m) {d : MachineData} (hr : rspOf d = rspOf m)
   omega
 
 /-- The return. -/
-def Ret [Host] (N : Nat) (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (N : Nat) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post (N + 1) m st.data
 
 omit [AllocModel] in
@@ -61,9 +61,9 @@ theorem exit_cs [Labels] {d : MachineData} {S : SState} {st : MachineState} {ret
   · exact absurd (List.mem_map_of_mem (f := Prod.fst) (show ((.r15 : Reg64), 40) ∈ saves by unfold saves; simp)) hn
 
 /-- **The exit**: the return, or the tail jump to `free` on the buffer. -/
-theorem xstep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
+theorem xstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
     (hfree : Spec (Labels.label "free") FreePre FreePost) {st : MachineState} (h : Xd k N m st) :
-    Eventually (step1 Host.exe) (Ret N m) st := by
+    Eventually (stepX) (Ret N m) st := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have hsp := hpre.sp; have w0 := hpre.wNw; have wg := hpre.wG
   unfold NoWrap at w0; unfold Apart at wg
@@ -145,14 +145,14 @@ theorem xstep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre (N + 1) m)
 
 /-- **The contract of the drop glue of `Vec<Coord>`**, at every depth `N`: placed anywhere, given `free`'s contract,
 it frees every block of the tree (`blk N`), its stack `K N` the only other change. -/
-theorem spec [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
+theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     ∀ N, Spec (Host.addrOf k) (Pre N) (Post N)
   | 0 => fun _ hpre => (hpre.good : False).elim
   | N + 1 => by
     have hself : Spec (Labels.label sym) (Pre N) (Post N) := Spec.at_entry hp entry_at (spec hp hfree N)
     intro m hpre
     refine Eventually.bind (entry hp hpre) fun st h0 => ?_
-    have hloop : Eventually (step1 Host.exe) (Xd k N m) st := by
+    have hloop : Eventually (stepX) (Xd k N m) st := by
       rcases h0 with hx | hh
       · exact .done _ hx
       · refine Sym.loop (Q := Xd k N m) (fun j st => (∃ i, j = 2 * (ln m - i) ∧ Hd k N m i st) ∨

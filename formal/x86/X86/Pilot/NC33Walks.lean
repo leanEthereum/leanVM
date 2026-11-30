@@ -24,16 +24,16 @@ open X86.Sym X86.Code.F.New_call_33
 @[expose] public section
 
 def rowL : Label :=
-  "_RINvNtCs5mKFik2dM8y_10stable_pcs10whir_lanes3rowNtNtNtCs6oLncNRssAI_17stable_primitives5field8gf2_64x24F128EB4_"
+  "_RINvNtCs0YqWd25m9hN_10stable_pcs10whir_lanes3rowNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
 def row8L : Label :=
-  "_RINvNtCs5mKFik2dM8y_10stable_pcs10whir_lanes3rowNtNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_643F64EB4_"
+  "_RINvNtCs0YqWd25m9hN_10stable_pcs10whir_lanes3rowNtNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_643F64EB4_"
 def xatL : Label :=
-  "_RINvNtCs5mKFik2dM8y_10stable_pcs4xmul4x_atNtNtNtCs6oLncNRssAI_17stable_primitives5field8gf2_64x24F128EB4_"
+  "_RINvNtCs0YqWd25m9hN_10stable_pcs4xmul4x_atNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
 def xat8L : Label :=
-  "_RINvNtCs5mKFik2dM8y_10stable_pcs4xmul4x_atNtNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_643F64EB4_"
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def mbuL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+  "_RINvNtCs0YqWd25m9hN_10stable_pcs4xmul4x_atNtNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_643F64EB4_"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def mbuL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-! ## States -/
 

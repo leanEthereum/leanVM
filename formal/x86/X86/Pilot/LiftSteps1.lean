@@ -42,12 +42,12 @@ theorem eqz {c : Nat} (hc : c < 2 ^ 64) :
 theorem fwd_dmem {m : MachineData} {d d' : DataMem} (h : d' = d) (o : Nat) : fwd m d' o = fwd m d o := by rw [h]
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem cst_dmem {m : MachineData} {d d' : DataMem} (h : d' = d) (hC : Cst m d) : Cst m d' := by rw [h]; exact hC
 
-omit [Host] in
+omit [XHost] in
 theorem base_dmem {m : MachineData} {st st' : MachineState} (hB : Base m st) (hd : st'.data.dmem = st.data.dmem)
     (hrsp : rspOf st'.data = G m + BitVec.ofNat 64 32) (hrbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp)
     (hdf : st'.data.df = st.data.df) : Base m st' :=
@@ -58,7 +58,7 @@ theorem blk_dmem {m : MachineData} {h : Nat} {st st' : MachineState} (hb : Blk m
     (hd : st'.data.dmem = st.data.dmem) : Blk m h st' :=
   ⟨hb.ge, hb.lt, by rw [hd]; exact hb.frame, by rw [hd]; exact hb.done⟩
 
-omit [Host] in
+omit [XHost] in
 theorem outw_dmem {m : MachineData} {d d' : DataMem} (h : d' = d) {f : Nat → Nat → BitVec 64} (hO : OutW m d f) :
     OutW m d' f := by rw [h]; exact hO
 
@@ -76,7 +76,7 @@ theorem svWs_G {m : MachineData} (hpre : Pre m) : ∀ p ∈ svWs m, ∀ j < 8,
 
 /-! ## The entry -/
 
-omit [Host] in
+omit [XHost] in
 /-- RSP after the prologue's alignment: the frame's base plus 32. -/
 theorem rsp_al {m : MachineData} (x : BitVec 64) (hx : x = LiftModel.SA m) :
     BinOp.apply .sub .W64 (BinOp.apply .and .W64 x (BitVec.ofNat 64 18446744073709551584)) (BitVec.ofNat 64 2784) =
@@ -128,7 +128,7 @@ theorem push_cf {m : MachineData} (hpre : Pre m) {st1 : MachineState}
 
 /-- **The entry**: the pushes, the frame, the closure's copies; the first block's head, or no blocks. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => AtH k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => AtH k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hT := fxK hpre
   have hs := sep hpre
@@ -247,7 +247,7 @@ theorem ms_lw {m : MachineData} (hpre : Pre m) {d : MachineData} (hdi : Memset.d
 /-- **`out` zeroed**: from the block's head, `h` saved at 40, `memset(out, 0, 1024)`. -/
 theorem memsetStep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {h : Nat} (st : MachineState) (hH : AtH k m h st) :
-    Eventually (step1 Host.exe) (AtZ k m h) st := by
+    Eventually (stepX) (AtZ k m h) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hH.base
   have hk := hB.cf.kept
@@ -341,7 +341,7 @@ theorem envA {m : MachineData} (hpre : Pre m) {h : Nat} {st : MachineState} (hb 
 
 /-- **Past `memset`**: no patterns (to the rings), or the first pattern's head. -/
 theorem zStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h : Nat} (st : MachineState)
-    (hZ : AtZ k m h st) : Eventually (step1 Host.exe) (fun st' => AtP k m h 0 st' ∨ AtR0 k m h st') st := by
+    (hZ : AtZ k m h st) : Eventually (stepX) (fun st' => AtP k m h 0 st' ∨ AtR0 k m h st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hZ.base
   have hk := hB.cf.kept

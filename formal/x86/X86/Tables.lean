@@ -36,6 +36,29 @@ def gLow : ByteArray := bytes (powers 2)
 /-- `G_HIGH`: `x^(2^16 i)` for `i < 2^16`. -/
 def gHigh : ByteArray := bytes (powers (timesX ((powers 2).back!)))
 
+theorem powers_size (step : UInt64) : (powers step).size = 2 ^ 16 := by
+  have h : ∀ (l : List Nat) (t : Array UInt64),
+      (l.foldl (fun t _ => t.push (mul t.back! step)) t).size = t.size + l.length := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons _ l ih => intro t; simp only [List.foldl_cons, ih, Array.size_push, List.length_cons]; omega
+  simp [powers, h]
+
+theorem bytes_size (ws : Array UInt64) : (bytes ws).size = 8 * ws.size := by
+  rcases ws with ⟨l⟩
+  simp only [bytes, ByteArray.size, List.size_toArray]
+  rw [← Array.length_toList, Array.toList_flatMap]
+  have hr : ∀ n, (List.replicate n 8).sum = 8 * n := fun n => by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [List.replicate_succ, List.sum_cons, ih]; omega
+  simp only [List.length_flatMap, Array.toList_map, List.length_map, List.length_range, List.map_const', hr]
+
+theorem gLow_size : gLow.size = 524288 := by rw [gLow, bytes_size, powers_size]
+
+theorem gHigh_size : gHigh.size = 524288 := by rw [gHigh, bytes_size, powers_size]
+
 end
 
 end X86.Tables

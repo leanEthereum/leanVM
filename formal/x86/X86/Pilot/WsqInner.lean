@@ -45,7 +45,7 @@ theorem fr3 [Labels] {d st : MachineData} {S : SState} {b1 b2 b3 : BitVec 64} {n
     cases hb
     exact .inr (.inr ((inRange_iff (by omega)).mpr ⟨by omega, by omega⟩))
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The element's address. -/
 def eA (q : BitVec 64) (i : Nat) : BitVec 64 := q + BitVec.ofNat 64 (8 * i)
@@ -71,7 +71,7 @@ structure LeafOk (S : SState) : Prop where
   ww : writesWithin S [(0, 32, 40), (1, 0, 8)] = true
   reg : S.regions = [152, 8, 24]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem ok0 : LeafOk w84.S0 := by
   ok_split w84_ok0 with a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
   unfold WsqWalks.keeps at a1
@@ -79,7 +79,7 @@ theorem ok0 : LeafOk w84.S0 := by
   obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8⟩ := a1
   exact ⟨a0, b2, b3, b6, b7, b8, b0, b1, a4, a5, a7, a8, a9, a10⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem ok1 : LeafOk w84.S1 := by
   ok_split w84_ok1 with a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
   unfold WsqWalks.keeps at a1

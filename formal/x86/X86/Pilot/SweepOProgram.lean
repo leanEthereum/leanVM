@@ -16,12 +16,12 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `transpose_bytes`' contract at its label in the program. -/
-theorem transposeBytesL [Host] (h : Host.prog = X86.Code.prog) :
+theorem transposeBytesL [XHost] (h : Host.prog = X86.Code.prog) :
     Spec (Labels.label MapSums.tbL) TransposeBytes.Pre TransposeBytes.Post :=
   Spec.at_entry (X86.Code.F.X86_transpose_bytes.placed h) X86.Code.F.X86_transpose_bytes.entry_at (transposeBytes h)
 
 /-- `kernels::map_sums` (`stable_keccak_gkr`): its contract at its address in the program. -/
-theorem mapSums [Host] (h : Host.prog = X86.Code.prog) :
+theorem mapSums [XHost] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Kernels_map_sums.offset) MapSums.Pre MapSums.Post :=
   MapSums.spec (X86.Code.F.Kernels_map_sums.placed h) (memset h) (transposeBytesL h)
 

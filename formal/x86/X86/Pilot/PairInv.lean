@@ -56,7 +56,7 @@ theorem bW_eq (m : MachineData) (k t e cc : Nat) :
       (if k = 0 then elW m.dmem (cP m) (posA t + e) cc else 0) := rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The `k` loop's flag byte at frame 79: odd at the first accumulator. -/
 def flagB (m : MachineData) (d : DataMem) : Nat := ((d.get? (G m + BitVec.ofNat 64 79)).getD 0).toNat

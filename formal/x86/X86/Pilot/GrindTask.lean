@@ -168,7 +168,7 @@ def capsT (m : MachineData) : List (BitVec 64 × Nat) :=
 def capsOf (m : MachineData) : List (BitVec 64 × Nat) := (G m, 2936) :: (outR m, 16 * (eOf m - sOf m)) :: capsT m
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `blocks` nonzero (`block`'s divisor); `bits` below 64 (`grind_from` asserts it), lane `lane`
 in the state; the frame, the closure, `n`, `blocks`, the range's slots, the captures, the template and `first_nonce`'s
@@ -263,7 +263,7 @@ structure OHead (k : Nat) (m : MachineData) (b : Nat) (st : MachineState) : Prop
 
 /-- At `block`'s entry for block `b`. -/
 structure AtBlk (k : Nat) (m : MachineData) (b : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Labels.label "_RNvCskx1YA40d1Ny_15stable_parallel5block"
+  pc : st.pc = Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block"
   ret : retOf st.data = Host.addrOf (k + 27)
   ge : sOf m ≤ b
   lt : b < eOf m
@@ -347,33 +347,33 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## Helpers -/
 
-omit [Host] in
+omit [XHost] in
 theorem gk_add (m : MachineData) : G m + BitVec.ofNat 64 2928 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [Host] in
+omit [XHost] in
 theorem gk_nat {m : MachineData} (h : 2928 ≤ (rspOf m).toNat) : (G m).toNat + 2928 = (rspOf m).toNat := by
   unfold G
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem notIn {a b : BitVec 64} {N n n' : Nat} (h : Apart a N b n') (ha : NoWrap a N) (hb : NoWrap b n') {o w j : Nat}
     (hn : n ≤ N) (hw : o + w ≤ n') (hj : j < w) : ¬InRange a n (b + BitVec.ofNat 64 o + BitVec.ofNat 64 j) := by
   unfold Apart NoWrap at *
   range_omega
 
-omit [Host] in
+omit [XHost] in
 /-- A part of a range apart from another is apart from it. -/
 theorem Apart.sub {a b c : BitVec 64} {n m k : Nat} (h : Apart a n b m) (hc : a.toNat ≤ c.toNat)
     (hck : c.toNat + k ≤ a.toNat + n) : Apart c k b m := by
   unfold Apart at *
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem allOf_imp {α : Type} {P Q : α → Prop} (hPQ : ∀ x, P x → Q x) : ∀ {l : List α}, AllOf P l → AllOf Q l
   | [], _ => trivial
   | _ :: _, ⟨h1, h2⟩ => ⟨hPQ _ h1, allOf_imp hPQ h2⟩
@@ -443,7 +443,7 @@ theorem prog_of {m : MachineData} {d d' : DataMem} (hpre : Pre m) {b : Nat} (h :
 
 /-- **The entry**: an empty range returns; else the outer head at `s`. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ OHead k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ OHead k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
   have k0 := hpre.kNw
   unfold NoWrap at k0
   let E := Env.ofMachine m [(G m, 2936), (clOf m, 40)] (fun _ => 0) 0
@@ -510,7 +510,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
 
 /-- **The outer head**: `block`'s arguments, the call. -/
 theorem toBlk {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} (st : MachineState)
-    (hH : OHead k m b st) : Eventually (step1 Host.exe) (AtBlk k m b) st := by
+    (hH : OHead k m b st) : Eventually (stepX) (AtBlk k m b) st := by
   have hkd := hH.fix.kept
   have hge := hH.ge
   have hlt := hH.lt
@@ -551,7 +551,7 @@ theorem toBlk {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
   simp only [regsAre, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hrg
   obtain ⟨hdi, hsi, hdx, hsp, h14, hbx, hbp⟩ := hrg
   refine walk_then hp wO hwf (by walk_ret) hH.pc hm ⟨fun st' ⟨hm', _, hpc'⟩ => .done _ ?_, trivial⟩
-  have hpc'' : st'.pc = Labels.label "_RNvCskx1YA40d1Ny_15stable_parallel5block" ∧
+  have hpc'' : st'.pc = Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block" ∧
     retOf st'.data = Host.addrOf (k + 27) := hpc'
   have hf := hm'.sameOutside_range hwf hww (r := 0) (sz := 2936) (lo := 2832) (hi := 2840) rfl
     (hpre.kNw.mono (by decide)) (by decide)
@@ -592,7 +592,7 @@ theorem a27_of {k : Nat} {m : MachineData} {b : Nat} {st1 st2 : MachineState} (h
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## A block's slot -/
 
@@ -621,14 +621,14 @@ theorem fix_out {m d d' : MachineData} (hpre : Pre m) (h : Fix m d) {b : Nat} (h
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
   exact (hs p.2 hb).trans (h.push p hp)
 
-omit [Host] in
+omit [XHost] in
 theorem first_unique {m : MachineData} {b i j : Nat} (hi : firstOf m b i) (hj : firstOf m b j) : i = j := by
   rcases Nat.lt_trichotomy i j with h | h | h
   · exact absurd hi.1.2.2 (hj.2 i hi.1.1 h)
   · exact h
   · exact absurd hj.1.2.2 (hi.2 j hj.1.1 h)
 
-omit [Host] in
+omit [XHost] in
 /-- A block's `Option<usize>` from its fold's accumulator. -/
 theorem blockOut {m : MachineData} {b : Nat} {t x : BitVec 64}
     (hA : (t = 1 ∧ ∃ j, firstOf m b j ∧ x = BitVec.ofNat 64 j) ∨ (t = 0 ∧ ¬∃ i, hitOf m b i)) :
@@ -693,7 +693,7 @@ theorem exitG {m d : MachineData} (hpre : Pre m) (hF : Fix m d) {R' : List (BitV
       show (Sym.load 0 o 8).eval E = E.load 0 o 8 from rfl, hl0 o hob]
     exact hF.push _ ho
 
-omit [Host] in
+omit [XHost] in
 theorem bv_beq_ofNat {x : Nat} (hx : x < 2 ^ 64) (y : BitVec 64) : (BitVec.ofNat 64 x == y) = decide (x = y.toNat) := by
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
   constructor
@@ -721,7 +721,7 @@ theorem next_eval {m d : MachineData} (hpre : Pre m) (hF : Fix m d) {R' : List (
 /-- **Back from `block`**: an empty block written and the next, or the inner head at its first index. -/
 theorem postBlk {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} (st : MachineState)
     (hH : A27 k m b st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ OHead k m (b + 1) st' ∨
+    Eventually (stepX) (fun st' => Ret m st' ∨ OHead k m (b + 1) st' ∨
       IHead k m b (loOf m b).toNat st') st := by
   have hge := hH.ge
   have hlt := hH.lt
@@ -814,7 +814,7 @@ theorem postBlk {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The predicate's captures -/
 
@@ -835,16 +835,16 @@ theorem cap_word {m : MachineData} (hpre : Pre m) {d : DataMem} {X : Nat} (hX : 
   obtain ⟨-, -, hon⟩ := caps0 hpre
   exact hf.word fun j hj => not_or.mpr ⟨notIn hor hon hnw hX ho hj, notIn hk hpre.kNw hnw (by decide) ho hj⟩
 
-omit [Host] in
+omit [XHost] in
 theorem mask_eq : ∀ k < 64, ~~~(BitVec.allOnes 64 <<< k) = (1 <<< k : BitVec 64) - 1 := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem cnt_eq (x : BitVec 64) : ∀ v < 256,
     shiftCount .W64 (BinOp.apply .merge .W8 x (UnOp.apply .trunc .W8 (BitVec.ofNat 64 v))) = v % 64 := by
   simp only [shiftCount, BinOp.apply, Gf2.low8_replaceLow]
   decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem start_eq (bb fr : BitVec 64) :
     (if ((!(bb.ult fr)) && !(bb == fr)) = true then bb else fr) = if fr.toNat < bb.toNat then bb else fr := by
   by_cases h : fr.toNat < bb.toNat
@@ -859,7 +859,7 @@ theorem start_eq (bb fr : BitVec 64) :
       · exact .inr (BitVec.eq_of_toNat_eq (by omega))
     simp only [h1, h, ↓reduceIte, Bool.false_eq_true]
 
-omit [Host] in
+omit [XHost] in
 theorem end_eq (bb : BitVec 64) :
     (if CmpOp.apply .addC .W64 (BitVec.ofNat 64 64) bb = true then BitVec.allOnes 64 else
       BinOp.apply .add .W64 (BitVec.ofNat 64 64) bb) =
@@ -884,7 +884,7 @@ theorem end_eq (bb : BitVec 64) :
 
 /-! ## The inner head -/
 
-omit [Host] in
+omit [XHost] in
 theorem cap_mem {m : MachineData} :
     (r1Of m, 8) ∈ capsT m ∧ (p1Of m, 16) ∈ capsT m ∧ (bcOf m, 32) ∈ capsT m ∧ (wPOf m, 8) ∈ capsT m ∧
       (lanePOf m, 8) ∈ capsT m ∧ (fromPOf m, 8) ∈ capsT m ∧ (bitsPOf m, 1) ∈ capsT m := by
@@ -894,7 +894,7 @@ theorem cap_mem {m : MachineData} :
 return); else `first_nonce`'s arguments and the call. -/
 theorem inner {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i : Nat} (st : MachineState)
     (hH : IHead k m b i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ OHead k m (b + 1) st' ∨ IHead k m b (i + 1) st' ∨
+    Eventually (stepX) (fun st' => Ret m st' ∨ OHead k m (b + 1) st' ∨ IHead k m b (i + 1) st' ∨
       AtFN k m b i st') st := by
   have hge := hH.ge
   have hlt := hH.lt
@@ -1120,7 +1120,7 @@ theorem inner {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## `first_nonce` -/
 
@@ -1135,16 +1135,16 @@ theorem outside {m : MachineData} (hpre : Pre m) {X : Nat} (hX : X ≤ 16 * (eOf
   rw [BitVec.add_zero] at h1 h2
   exact not_or.mpr ⟨h1, h2⟩
 
-omit [Host] in
+omit [XHost] in
 theorem lanesAt_congr {d d' : DataMem} {p : BitVec 64}
     (h : ∀ j < 25, word d' (p + BitVec.ofNat 64 (8 * j)) = word d (p + BitVec.ofNat 64 (8 * j))) :
     lanesAt d' p = lanesAt d p :=
   congrArg Vector.ofFn (funext fun j => by rw [h j.val j.isLt])
 
-omit [Host] in
+omit [XHost] in
 theorem mask_len1 : (maskBytes 1).length = 32 := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem mask_len7 : (maskBytes 7).length = 32 := by decide +kernel
 
 /-- **`first_nonce`'s precondition**. -/
@@ -1212,7 +1212,7 @@ theorem a56_of {k : Nat} {m : MachineData} (hpre : Pre m) {b i : Nat} {st1 st2 :
   · exact .inl ⟨h1, g, hg1, hg2, hg3⟩
   · exact .inr ⟨h0, fun ⟨g, hg1, hg2, hg3⟩ => hn g hg1 hg2 hg3⟩
 
-omit [Host] in
+omit [XHost] in
 theorem flag_eq (c : Bool) : BinOp.apply .merge .W8 (BitVec.ofNat 64 0) (if c then BitVec.ofNat 64 1 else
     BitVec.ofNat 64 0) = if c then 1 else 0 := by
   cases c <;> decide
@@ -1222,7 +1222,7 @@ open Classical in
 the return. -/
 theorem postFN {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i : Nat} (st : MachineState)
     (hH : A56 k m b i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ OHead k m (b + 1) st' ∨ IHead k m b (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ OHead k m (b + 1) st' ∨ IHead k m b (i + 1) st') st := by
   have hge := hH.ge
   have hlt := hH.lt
   have hlo := hH.lo
@@ -1357,7 +1357,7 @@ theorem postFN {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 /-- **The contract**: placed anywhere, the task writes each block's first hit, `block`'s and `first_nonce`'s
 contracts hypotheses. -/
 theorem spec {k : Nat} (hp : Placed code k)
-    (hblk : Spec (Labels.label "_RNvCskx1YA40d1Ny_15stable_parallel5block") Block.Pre Block.Post)
+    (hblk : Spec (Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block") Block.Pre Block.Post)
     (hfn : Spec (Labels.label "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce") FirstNonce.Pre FirstNonce.Post) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre

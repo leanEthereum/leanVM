@@ -54,7 +54,7 @@ theorem frW [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {ret : Bi
     exact this.1)
 
 section
-variable [Host]
+variable [XHost]
 
 theorem fw_keep {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     {o : Nat} (ho : o + 8 ≤ 3712)
@@ -109,7 +109,7 @@ theorem fx_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : F
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hx
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem slot_eq {m : MachineData} {b : Nat} (h : sOf m ≤ b) :
     slotA m b = outS m + BitVec.ofNat 64 (64 * (b - sOf m)) := by
   unfold outS slotA

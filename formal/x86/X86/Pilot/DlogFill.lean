@@ -33,11 +33,11 @@ theorem MapIs.of_st' {d d' : DataMem} {h h' : BitVec 64} {s : St} (h1 : MapIs d'
   exact (e3 j hj').trans (f3 j hj)
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The box filled**: from `At39` to `At46`. -/
 theorem fillStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
-    (hH : At39 k m st) : Eventually (step1 Host.exe) (At46 k m) st := by
+    (hH : At39 k m st) : Eventually (stepX) (At46 k m) st := by
   have g := hpre.geo
   have gf := g.f
   have gh := g.h

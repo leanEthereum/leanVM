@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Inv1 X86.Pilot.NC7Ste
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The precondition, with `&depth`, `&inputs`, `&keep` apart. -/
 structure PreA (m : MachineData) : Prop extends Pre m where
@@ -25,7 +25,7 @@ structure PreA (m : MachineData) : Prop extends Pre m where
   dK : Apart (depthP m) 8 (keepP m) 1
   iK : Apart (inpP m) 32 (keepP m) 1
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- A word of zero bytes is zero. -/
 theorem word_zero {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8)
     (hz : ∀ i < 8, d.get? (a + BitVec.ofNat 64 i) = some 0) : word d a = 0 := by
@@ -34,7 +34,7 @@ theorem word_zero {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8)
     hz 4 (by decide), hz 5 (by decide), hz 6 (by decide), hz 7 (by decide), Option.getD_some]
   rfl
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- A byte's one-byte load, as a byte. -/
 theorem byte1 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 1) : byteOf (wordN d a 1) 0 = (d.get? a).getD 0 := by
   obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (hm 0 (by decide))
@@ -49,14 +49,14 @@ theorem byte1 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 1) : byteOf (wordN 
   have := b.toNat_lt
   rw [Nat.mod_eq_of_lt (by omega), Nat.mul_zero, Nat.pow_zero, Nat.div_one, UInt8.ofNat_toNat]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- A byte of a mapped range is data memory. -/
 theorem mapped_in {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) (h : InRange a n q) :
     (d.get? q).isSome := by
   have := hm _ h
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- Slot `g'`'s bytes from the range's first slot. -/
 theorem slot_add {m : MachineData} {g' : Nat} (hs : sOf m ≤ g') (o : Nat) :
     slot m g' + BitVec.ofNat 64 o = slot m (sOf m) + BitVec.ofNat 64 (24 * (g' - sOf m) + o) := by

@@ -163,11 +163,11 @@ theorem fx_entry [Labels] (hpre : Pre m) {o' : Nat} {d' : MachineData} {S : SSta
   · revert hq; range_omega
 
 /-- **A call to `free`** on the block `b` after the prefix `L`, then the point after it. -/
-theorem fx_free [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Pre m) {v : BitVec 64}
+theorem fx_free [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Pre m) {v : BitVec 64}
     {L r : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} {st : MachineState} {k j : Nat} {env : Env}
     (h : Fx m 0 v L st.data) (hbl : blocks m = L ++ b :: r) (hst : Stop.Ok env k st (.call "free" j))
     (hrdi : reg st.data .rdi = b.1) (hbx : boxOf m ≠ 0 → Apart b.1 b.2 (boxOf m) 16) :
-    Eventually (step1 Host.exe) (fun st2 => st2.pc = Host.addrOf (k + j) ∧ Fx m 8 v (L ++ [b]) st2.data) st := by
+    Eventually (stepX) (fun st2 => st2.pc = Host.addrOf (k + j) ∧ Fx m 8 v (L ++ [b]) st2.data) st := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have s0 := hpre.sNw; have sW := hpre.sW; have hsp0 := hpre.sp; have w0 := hpre.wNw; have wg := hpre.wG
   unfold NoWrap at s0 w0; unfold Apart at sW wg
@@ -240,7 +240,7 @@ theorem eff_congr {d d' : MachineData} {L : List (BitVec 64 × Nat)} {WB : BitVe
   unfold Eff at *; rw [hd, hdf]; exact he
 
 /-- The return. -/
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 theorem fx_cs [Labels] {v : BitVec 64} {L : List (BitVec 64 × Nat)} {d : MachineData} {R' : List (BitVec 64 × Nat)}
@@ -252,7 +252,7 @@ theorem fx_cs [Labels] {v : BitVec 64} {L : List (BitVec 64 × Nat)} {d : Machin
       h.keep q (kept5_split hq fun he => hn (by rw [he]; exact List.mem_singleton_self _))
 
 /-- **The return**: every block freed. -/
-theorem fx_ret [Host] (hpre : Pre m) {v : BitVec 64} {L : List (BitVec 64 × Nat)} {d : MachineData}
+theorem fx_ret [XHost] (hpre : Pre m) {v : BitVec 64} {L : List (BitVec 64 × Nat)} {d : MachineData}
     (h : Fx m 8 v L d) (hL : L = blocks m) {R' : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState}
     {st' : MachineState} (hwf : (Env.ofMachine d ((selfOf m, 96) :: (F m, 24) :: R') (fun _ => 0) ret).WF)
     (hm : Match (Env.ofMachine d ((selfOf m, 96) :: (F m, 24) :: R') (fun _ => 0) ret) S st'.data)
@@ -269,14 +269,14 @@ theorem fx_ret [Host] (hpre : Pre m) {v : BitVec 64} {L : List (BitVec 64 × Nat
   · rw [← hL]; exact eff_congr h.eff hd hm.df
 
 /-- **The tail jump to `free`** on the last block. -/
-theorem fx_tail [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Pre m) {v : BitVec 64}
+theorem fx_tail [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Pre m) {v : BitVec 64}
     {L : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} {d : MachineData} (h : Fx m 8 v L d)
     (hbl : blocks m = L ++ [b]) {R' : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {st' : MachineState}
     (hwf : (Env.ofMachine d ((selfOf m, 96) :: (F m, 24) :: R') (fun _ => 0) ret).WF)
     (hm : Match (Env.ofMachine d ((selfOf m, 96) :: (F m, 24) :: R') (fun _ => 0) ret) S st'.data)
     (hmem : S.mem = []) (hsp : S.reg .rsp = some (.ptr 1 16)) (hpop : popsOk S 1 [(.rbx, 8)] = true)
     (hpc : st'.pc = Labels.label "free") (hrdi : reg st'.data .rdi = b.1) :
-    Eventually (step1 Host.exe) (Ret m) st' := by
+    Eventually (stepX) (Ret m) st' := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have hsp0 := hpre.sp; have w0 := hpre.wNw; have wg := hpre.wG
   unfold NoWrap at w0; unfold Apart at wg

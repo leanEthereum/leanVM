@@ -17,7 +17,7 @@ open Sym
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- **One directive, its step confined**: its interpretation's outcomes, each agreeing with the start outside `W`. -/
 theorem eventually_of_interpW {k : Nat} {d : Directive} {p : Program} (hdp : (d :: p).IsInfixAt Host.prog k)
@@ -31,14 +31,14 @@ theorem eventually_of_interpW {k : Nat} {d : Directive} {p : Program} (hdp : (d 
 
 namespace Sym
 
-omit [Host] in
+omit [XHost] in
 theorem setR_mem {S S' : SState} {w : Width} {r : Reg w} {u : Sym} (h : S.setR r u = some S') : S'.mem = S.mem := by
   unfold SState.setR at h
   split at h
   · split at h <;> (cases h; rfl)
   · cases h
 
-omit [Host] in
+omit [XHost] in
 /-- `DIV` writes no memory. -/
 theorem divState_mem {w : Width} {r : Reg64} {S S' : SState} (h : divState w r S = some S') : S'.mem = S.mem := by
   simp only [divState, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
@@ -91,7 +91,7 @@ theorem div_okW {env : Env} {k : Nat} {p : Program} {w : Width} (hw : (w == .W8)
     ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
   exact ⟨((hm.setR hS₁ h₁).setR hS₂ h₂).setFlags _ hf, rfl⟩
 
-omit [Host] in
+omit [XHost] in
 /-- **A leaf's writes, range by range** (`writesWithin`): each range's bytes in `W`. -/
 theorem written_cov {env : Env} {S : SState} {lim : List (Nat × Nat × Nat)} (h : writesWithin S lim = true)
     {W : BitVec 64 → Prop}
@@ -100,7 +100,7 @@ theorem written_cov {env : Env} {S : SState} {lim : List (Nat × Nat × Nat)} (h
   obtain ⟨p, hp, b, sz, hb, h1, h2⟩ := written_within h hw
   exact hl p hp b sz hb a h1 h2
 
-omit [Host] in
+omit [XHost] in
 /-- **A leaf's writes in bytes `[lo, hi)` of region `r`**, which `W` holds. -/
 theorem written_box {env : Env} {S : SState} {lim : List (Nat × Nat × Nat)} (h : writesWithin S lim = true)
     {r : Nat} {b : BitVec 64} {sz lo hi : Nat} (hb : env.regions[r]? = some (b, sz))
@@ -115,7 +115,7 @@ theorem written_box {env : Env} {S : SState} {lim : List (Nat × Nat × Nat)} (h
     obtain ⟨rfl, rfl⟩ := hb'
     exact hW a (by omega) (by omega)
 
-omit [Host] in
+omit [XHost] in
 /-- A state without writes: its writes in any `W`. -/
 theorem written_none {env : Env} {S : SState} (h : S.mem = []) {W : BitVec 64 → Prop} :
     ∀ a, Written env S a → W a := fun _ hw => absurd hw (written_nil h)
@@ -127,12 +127,12 @@ def allWithin (o : Option (List Leaf)) (lim : List (Nat × Nat × Nat)) : Bool :
   | some lv => lv.all fun lf => writesWithin lf.S lim
   | none => false
 
-omit [Host] in
+omit [XHost] in
 theorem allOf_of_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ x ∈ l, P x) → AllOf P l
   | [], _ => trivial
   | _ :: _, h => ⟨h _ List.mem_cons_self, allOf_of_forall fun x hx => h x (List.mem_cons_of_mem _ hx)⟩
 
-omit [Host] in
+omit [XHost] in
 /-- **Every leaf's writes in `W`**, from `allWithin` on the walk, each range's bytes in `W`. -/
 theorem allWithin_cov {env : Env} {o : Option (List Leaf)} {lv : List Leaf} (hw : o = some lv)
     {lim : List (Nat × Nat × Nat)} (h : allWithin o lim = true) {W : BitVec 64 → Prop}
@@ -141,7 +141,7 @@ theorem allWithin_cov {env : Env} {o : Option (List Leaf)} {lv : List Leaf} (hw 
   subst hw
   exact allOf_of_forall fun lf hlf => written_cov (List.all_eq_true.mp h lf hlf) hl
 
-omit [Host] in
+omit [XHost] in
 /-- **Every leaf's writes in bytes `[lo, hi)` of region `r`**, from `allWithin` on the walk. -/
 theorem allWithin_box {env : Env} {o : Option (List Leaf)} {lv : List Leaf} (hw : o = some lv)
     {lim : List (Nat × Nat × Nat)} (h : allWithin o lim = true) {r : Nat} {b : BitVec 64} {sz lo hi : Nat}
@@ -154,7 +154,7 @@ theorem allWithin_box {env : Env} {o : Option (List Leaf)} {lv : List Leaf} (hw 
 
 end Sym
 
-omit [Host] in
+omit [XHost] in
 /-- A byte by its place as a number. -/
 theorem inRange_of_nat {x a : BitVec 64} {n : Nat} (hx : x.toNat + n ≤ 2 ^ 64) (h1 : x.toNat ≤ a.toNat)
     (h2 : a.toNat < x.toNat + n) : InRange x n a :=

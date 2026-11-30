@@ -33,11 +33,11 @@ theorem add_lit (a : BitVec 64) (x y : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The call to `stack_offsets`** and back. -/
 theorem msoStep {k : Nat} (hp : Placed code k) (hmso : Spec (Labels.label msoL) Mso.Pre Mso.Post) {m : MachineData}
-    (hpre : Pre m) {i : Nat} (st : MachineState) (hM : MP k m i st) : Eventually (step1 Host.exe) (MS k m i) st := by
+    (hpre : Pre m) {i : Nat} (st : MachineState) (hM : MP k m i st) : Eventually (stepX) (MS k m i) st := by
   have hk := hM.inv.cf.kept
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hk
   have hBn' := hBn
@@ -65,14 +65,14 @@ theorem msoStep {k : Nat} (hp : Placed code k) (hmso : Spec (Labels.label msoL) 
     · rw [htm.word_fr hpre hf1 (by omega)]
       exact hM.cp hn t ht
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem add_lit0 (a : BitVec 64) (x : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 x) a = a + BitVec.ofNat 64 x := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_comm]
 
 /-- **Back from `__rust_alloc`**: the capacity saved, the copy loop's head. -/
 theorem allocStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hA : AL k m i st) : Eventually (step1 Host.exe) (CL k m i 0) st := by
+    (hA : AL k m i st) : Eventually (stepX) (CL k m i 0) st := by
   have hk := hA.inv.cf.kept
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hk
   have hBn' := hBn
@@ -107,7 +107,7 @@ theorem allocStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
 /-- **A turn of the copy loop**: word `j` copied, to the next head or the call to `stack_offsets`. -/
 theorem loopStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
     (hC : CL k m i j st) :
-    Eventually (step1 Host.exe) (fun st' => CL k m i (j + 1) st' ∨ MP k m i st') st := by
+    Eventually (stepX) (fun st' => CL k m i (j + 1) st' ∨ MP k m i st') st := by
   have hk := hC.inv.cf.kept
   have hlt := hC.lt
   have hjn := hC.jl

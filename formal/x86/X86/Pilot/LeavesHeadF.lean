@@ -45,12 +45,12 @@ theorem ld4_getD (r o : Nat) {e : Nat} (he : e < 8) :
   all_goals simp only [List.getD_cons_zero, List.getD_cons_succ]
   all_goals congr 1
 
-variable [Host]
+variable [XHost]
 
 /-- **A column or product term, `n ≥ 8`**: `mul_base_unreduced` of a column, or a product's checks. -/
 theorem hStepF {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hH : LH k m t st) (hkind : tag m t ≠ 2)
-    (hbig : 8 ≤ nN m) : Eventually (step1 Host.exe) (fun s => AM k m t s ∨ P78 k m t s) st := by
+    (hbig : 8 ≤ nN m) : Eventually (stepX) (fun s => AM k m t s ∨ P78 k m t s) st := by
   have hB := hH.base
   have hk := hB.cf.kept
   have hT := hpre.terms hH.zr t hH.tl

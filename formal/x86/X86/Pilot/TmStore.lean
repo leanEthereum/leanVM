@@ -44,11 +44,11 @@ theorem LayAt.walkFr {m : MachineData} (hpre : Pre m) {d d' : DataMem} {a : BitV
     subst hp
     exact h.blk_notW hpre hn hu (Nat.le_refl _) ((inW hpre (by omega_only [])).mpr (by omega_only [h1, h2, hBW, hhi]))
 
-variable [Host]
+variable [XHost]
 
 /-- **Turn 0's stores**: turn 1's head. -/
 theorem store0 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hT : ST k m 0 st) : Eventually (step1 Host.exe) (H k m 1) st := by
+    (hT : ST k m 0 st) : Eventually (stepX) (H k m 1) st := by
   have hk := hT.inv.cf.kept
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hk
   have hBn' := hBn
@@ -90,7 +90,7 @@ theorem store0 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
 
 /-- **Turn 1's stores**: turn 2's head. -/
 theorem store1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hT : ST k m 1 st) : Eventually (step1 Host.exe) (H k m 2) st := by
+    (hT : ST k m 1 st) : Eventually (stepX) (H k m 2) st := by
   have hk := hT.inv.cf.kept
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hk
   have hBn' := hBn

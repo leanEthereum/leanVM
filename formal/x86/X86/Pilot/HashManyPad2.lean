@@ -41,7 +41,7 @@ def padLane (m : MachineData) (i j : Nat) : BitVec 64 :=
   else (lane (Ab m i (nbOf m)) j).toBitVec
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The padding's environment: the whole frame, the pushes, lane `w` with the partial words as variables. -/
 def EV (k : Nat) (m d : MachineData) (g : Nat) : Env :=

@@ -110,9 +110,9 @@ theorem zext16w (x : BitVec 64) :
   simp only [ext, low, BitVec.toNat_setWidth, BitVec.toNat_ofNat, Width.bits]
   omega
 
-variable [Host]
+variable [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem off24 (o : Nat) (ho : o < 65536) :
     BinOp.apply .shl .W32 (BinOp.apply .add .W64 (BitVec.ofNat 64 o) (BinOp.apply .mul .W64 (BitVec.ofNat 64 o)
       (BitVec.ofNat 64 2))) (BitVec.ofNat 64 3) = BitVec.ofNat 64 (24 * o) := by
@@ -127,7 +127,7 @@ theorem off24 (o : Nat) (ho : o < 65536) :
     show (o + o * 2) * 2 ^ 3 % 2 ^ 32 = (o + o * 2) * 2 ^ 3 from Nat.mod_eq_of_lt (by omega)]
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- The stack facts as numbers. -/
 theorem geoAt {m : MachineData} (hpre : Pre m) :
     (F m).toNat = (rspOf m).toNat - 32 ∧ (W 328 m).toNat = (rspOf m).toNat - (stack + 328) ∧
@@ -149,7 +149,7 @@ theorem geoAt {m : MachineData} (hpre : Pre m) :
 /-- **The index**: from `.LAt_2`, page `c >> 16`'s descriptor, the cell's address, the return. -/
 theorem index {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 11)) (hL : L2 m st.data) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨hF, hW, h0, w0, mW⟩ := geoAt hpre
   have hpg := hL.gr.pages
   have hlenB := hpg.len

@@ -25,8 +25,8 @@ open X86.Sym X86.Code.F.X86_transpose_bytes X86.Pilot.VecBytes
 
 @[expose] public section
 
-def L1 : Label := ".LCPI325_1"
-def L2 : Label := ".LCPI325_2"
+def L1 : Label := ".LCPI308_1"
+def L2 : Label := ".LCPI308_2"
 
 /-- The strides `[8, 4, 2, 1]` as quadwords, and the bit-reversal matrix of `vgf2p8affineqb`. -/
 def t1Bytes : List UInt8 :=

@@ -73,7 +73,7 @@ theorem inW_mono' {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange 
     InRange (W m) (stack + 376) q :=
   (inW hpre (by omega)).mpr (by rw [inW hpre (by omega)] at h; omega)
 
-variable [Host]
+variable [XHost]
 
 /-- **The call to `stack_offsets`** from the frame's base, `sizes` (RSI, also in R13) the temporary or 8. -/
 theorem msoCall {k i : Nat} {env : Env} {st : MachineState} {m : MachineData} (hpre : Pre m)
@@ -84,7 +84,7 @@ theorem msoCall {k i : Nat} {env : Env} {st : MachineState} {m : MachineData} (h
     (h14 : st.data.regs.get64 .r14 = arrOf m + BitVec.ofNat 64 (16 * i))
     (hcap : TmpCap m i st.data.dmem p)
     (hcp : nT m i ≠ 0 → ∀ t < nT m i, word st.data.dmem (p + BitVec.ofNat 64 (8 * t)) = kap m i t) :
-    Eventually (step1 Host.exe) (MS k m i) st := by
+    Eventually (stepX) (MS k m i) st := by
   obtain ⟨hB, hW, h0, w0, wG, b0, -, -, -, -, -, -⟩ := geo hpre
   have hBW := B_W hpre
   have hk := hI.cf.kept

@@ -18,12 +18,12 @@ open X86.Pilot.MessageSteps7 X86.Pilot.MessageSteps9
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Back from `reduce`**: `sum.reduce() + linear` times `eq`'s values, unreduced, at 864. -/
 theorem dstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {i t b e : Nat} (st : MachineState) (hR : R349 k m i t b e st) :
-    Eventually (step1 Host.exe) (D366 k m i t b e) st := by
+    Eventually (stepX) (D366 k m i t b e) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hpr := hR.pr
   have hsb := hpr.sb

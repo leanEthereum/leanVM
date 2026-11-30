@@ -64,12 +64,12 @@ theorem scratch_ok {m : MachineData} (h : Pre m) {o n : Nat} (h1 : 48 ≤ o) (h2
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The entry**: the prologue, `Vec::new()`, leanXMSS's count appended, then its loop's head or the cut 49. -/
 theorem entry {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecExtend.Pre SpecExtend.Post)
     {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => ((cnt1 m).toNat = 0 ∧ AtC k m (le8 (cnt1 m)) 49 st) ∨
+    Eventually (stepX) (fun st => ((cnt1 m).toNat = 0 ∧ AtC k m (le8 (cnt1 m)) 49 st) ∨
       Head k m (le8 (cnt1 m)) (ptr1 m) (cnt1 m).toNat 29 0 st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp
@@ -169,7 +169,7 @@ theorem entry {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) Spec
 theorem c49 {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecExtend.Pre SpecExtend.Post)
     {m : MachineData} (hpre : Pre m) {bs : List UInt8} (hlen : bs.length + 8 ≤ 2 ^ 60) (st : MachineState)
     (hA : AtC k m bs 49 st) :
-    Eventually (step1 Host.exe) (fun st' => ((cnt2 m).toNat = 0 ∧ AtC k m (bs ++ le8 (cnt2 m)) 86 st') ∨
+    Eventually (stepX) (fun st' => ((cnt2 m).toNat = 0 ∧ AtC k m (bs ++ le8 (cnt2 m)) 86 st') ∨
       Head k m (bs ++ le8 (cnt2 m)) (ptr2 m) (cnt2 m).toNat 66 0 st') st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp

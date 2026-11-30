@@ -24,7 +24,7 @@ open X86.Pilot.VecLanes
 
 @[expose] public section
 
-def tL : Label := ".LCPI308_1"
+def tL : Label := ".LCPI293_1"
 
 /-- The accumulator (region 0), the result (1), the return address (2), `G_SPILL` (3, its words known). -/
 def S0 : SState := (((init [256, 128, 8, 16] [(.rsi, .ptr 0 0), (.rdi, .ptr 1 0), (.rsp, .ptr 2 0)] [(tL, 3)]).withAlign
@@ -104,7 +104,7 @@ def accW (m : MachineData) (e c h : Nat) : BitVec 64 :=
   word m.dmem (accOf m + BitVec.ofNat 64 (64 * (e / 2) + 32 * c + 16 * (e % 2) + 8 * h))
 
 section
-variable [Host]
+variable [XHost]
 
 def T : BitVec 64 := (Labels.label tL).toBitVec
 

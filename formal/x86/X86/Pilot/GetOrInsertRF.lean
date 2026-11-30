@@ -19,7 +19,7 @@ open X86.Pilot.WordMapSlot (stops probe hashOf)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A full old slot**: from `wL`'s call leaf, `slot` and `wS` to `RC (i + 1)` at the head. -/
 theorem rFull {k : Nat} (hp : Placed code k)
@@ -27,7 +27,7 @@ theorem rFull {k : Nat} (hp : Placed code k)
     {Q : BitVec 64} {i : Nat} {st : MachineState} (hR : RC m Q i st.data) (hi : i < nOf m)
     (ht : tagAt m.dmem (ptrW m) i = 1) {st2 : MachineState} (hm2 : Match (EL k m i st.data) wL.S2 st2.data)
     (hpc2 : st2.pc = Labels.label slotL ∧ retOf st2.data = Host.addrOf (k + 81)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 65) ∧ RC m Q (i + 1) st'.data) st2 := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 65) ∧ RC m Q (i + 1) st'.data) st2 := by
   have N := nq_of hpre hR.fresh
   have O := no_of hpre hR.fresh (by omega)
   have g := N.geo

@@ -20,7 +20,7 @@ theorem addK (a : BitVec 64) (c x : Nat) :
     BitVec.ofNat 64 c + (a + BitVec.ofNat 64 (c * x)) = a + BitVec.ofNat 64 (c * (x + 1)) := by
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- After the call: the frame (region 0), the buffer's element `j` (1), the output (2). -/
 noncomputable abbrev EC (m : MachineData) (pb : BitVec 64) (j : Nat) (st : MachineState) : Env :=
@@ -137,7 +137,7 @@ theorem ec_fresh {k : Nat} {m : MachineData} {q : BitVec 64} {cs : List C} {pb :
 /-- **The copy**: the head of turn `j + 1`, or the output and the return. -/
 theorem copyStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} {cs : List C}
     (hs : SOk m q cs) {pb : BitVec 64} {j : Nat} {st : MachineState} (hA : AtC k m q cs pb j st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => Head k m q cs pb (j + 1) st' ∨ RetC m (.sum (C.coordL (baseOf m) cs)) st') st := by
   have hwf2 := ec_wf hpre hA
   have hm2 := ec_match hA

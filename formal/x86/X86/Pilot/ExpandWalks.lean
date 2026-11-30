@@ -24,9 +24,9 @@ open X86.Sym X86.Code.F.New_call_23
 @[expose] public section
 
 def partL : Label :=
-  "_RINvNtCs6oLncNRssAI_17stable_primitives11multilinear7partialNtNtNtB4_5field6gf2_643F64ECs4nM0eZA0bsD_19stable_lean_vm_core"
-def mbuL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+  "_RINvNtCskB3gjX9qNab_17stable_primitives11multilinear7partialNtNtNtB4_5field6gf2_643F64ECsadhuIQTyA0g_19stable_lean_vm_core"
+def mbuL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- Accumulator `r` (YMM `r + 1`) at the term head: four environment variables. -/
 def vz (r : Nat) : VSym := .lanes4 (.var (4 * r)) (.var (4 * r + 1)) (.var (4 * r + 2)) (.var (4 * r + 3))

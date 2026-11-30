@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.From_iter X86.Alloc X86.AllocModel X86.Pilot.MallocKit X
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At the join (37): RAX the buffer `p`, RCX and R15 the count. -/
 structure AtJ (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where
@@ -65,7 +65,7 @@ structure AtD (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : 
   len : word st.data.dmem (slot m + BitVec.ofNat 64 16) = 0
   o : Own m p st.data
 
-omit [Host] in
+omit [XHost] in
 /-- The block is apart from every range data memory at the entry. -/
 theorem Own.apart {m : MachineData} {p : BitVec 64} {d : MachineData} (ho : Own m p d) (h0 : lenOf m ≠ 0)
     {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n) (hn : 0 < n) (ha : NoWrap a n) :
@@ -104,7 +104,7 @@ theorem Own.walk {m : MachineData} (h : Pre m) {p : BitVec 64} {d d' : MachineDa
 
 /-- **The join to `reserve`**: the vector built in the frame. -/
 theorem toR {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : BitVec 64} {st : MachineState}
-    (hJ : AtJ k m p st) : Eventually (step1 Host.exe) (AtR k m p) st := by
+    (hJ : AtJ k m p st) : Eventually (stepX) (AtR k m p) st := by
   obtain ⟨hW, hR, hs, hE, -⟩ := fz h
   obtain ⟨fM, fN, fG, fO, fS⟩ := h.frame
   have hk := hJ.o.cf.kept

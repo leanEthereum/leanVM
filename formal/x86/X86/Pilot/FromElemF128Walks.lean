@@ -22,8 +22,8 @@ open X86.Sym X86.Code.F.From_elem_2
 
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 def sewL : Label :=
-  "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec16spec_extend_withINtB6_3VecNtNtNtCs6oLncNRssAI_17stable_primitives5field8gf2_\
-64x24F128EINtB4_14SpecExtendWithBY_E16spec_extend_withCs5mKFik2dM8y_10stable_pcs"
+  "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec16spec_extend_withINtB6_3VecNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_\
+64x24F128EINtB4_14SpecExtendWithBY_E16spec_extend_withCs0YqWd25m9hN_10stable_pcs"
 
 def SA : SState := init [72] [(.rsp, .ptr 0 64)]
 def SB : SState := init [72] [(.rsp, .ptr 0 8)]

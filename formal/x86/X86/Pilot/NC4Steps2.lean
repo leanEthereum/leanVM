@@ -65,12 +65,12 @@ theorem callX {m : MachineData} (hpre : Pre m) {a n : Nat} (ha : 104 ≤ a) (han
   · rw [inRange_iff (by rw [hz]; omega), hz] at h; omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **An item's head**: the accumulator zeroed by `memset`. -/
 theorem mstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hH : H32 k c m i st) :
-    Eventually (step1 Host.exe) (A37 k c m i) st := by
+    Eventually (stepX) (A37 k c m i) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hH.it
   have hk := hI.fx.cf.kept
@@ -131,7 +131,7 @@ theorem mstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
 /-- **Back from `memset`**: `block(i, n_tasks, blocks)`. -/
 theorem kstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hA : A37 k c m i st) :
-    Eventually (step1 Host.exe) (A41 k c m i) st := by
+    Eventually (stepX) (A41 k c m i) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hA.it
   have hle := Nat.le_of_lt hI.lt
@@ -194,7 +194,7 @@ theorem kstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) B
 /-- **Back from `block`**: the first task's head, or the fold's end for an empty block. -/
 theorem bstep {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hA : A41 k c m i st) :
-    Eventually (step1 Host.exe) (fun st' => T48 k c m i (loN m i) st' ∨ A495 k c m i st') st := by
+    Eventually (stepX) (fun st' => T48 k c m i (loN m i) st' ∨ A495 k c m i st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hA.it
   have hle := Nat.le_of_lt hI.lt

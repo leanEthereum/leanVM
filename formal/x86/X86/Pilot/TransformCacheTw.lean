@@ -56,11 +56,11 @@ theorem twAcc {d : MachineData} {self x : BitVec 64} {L : Nat} (hdi : d.regs.get
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 theorem callTw {k : Nat} (hp : Placed code k) (htw : Spec (Labels.label twL) Twiddle.Pre Twiddle.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} {x : BitVec 64} {c : Nat → BitVec 64} (st : MachineState)
-    (hH : Head k m j x c st) : Eventually (step1 Host.exe) (AtTw k m j x c) st := by
+    (hH : Head k m j x c st) : Eventually (stepX) (AtTw k m j x c) st := by
   obtain ⟨hkm, hkn⟩ := frame_ok hpre hH.cf.kept
   have ⟨_, hn2, _⟩ := turn_nat hpre hH.lt
   have hlen := hpre.lenLt

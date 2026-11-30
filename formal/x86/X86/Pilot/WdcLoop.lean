@@ -16,11 +16,11 @@ open X86.Pilot.WdcKit2 X86.Pilot.WdcLoopKit X86.Pilot.WdcGrow
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Back from the rates' `grow_one`**: the header reloaded. -/
 theorem stepG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {L : Nat} {st : MachineState}
-    (hP : AtP k m L 82 st) : Eventually (step1 Host.exe) (AtP k m L 84) st := by
+    (hP : AtP k m L 82 st) : Eventually (stepX) (AtP k m L 84) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   obtain ⟨cF, pF, cL, pL, hb, hlt, -, h15⟩ := hP.body
@@ -40,7 +40,7 @@ theorem stepG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {L
     by reg_fast [] [], (reg_all hm1 gkp (by simp)).trans hP.r13, (reg_all hm1 gkp (by simp)).trans hP.r14,
     (reg_all hm1 gkp (by simp)).trans hP.rbx⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- The loop's counts: `L ≤ rounds ≤ 5`, the rate at most 4. -/
 theorem small {m : MachineData} (hs : Shape m) {L : Nat} (hL : L ≤ rounds (nOf m)) : L ≤ 5 ∧ rOf m ≤ 4 ∧
     (nOf m - 12) / 4 ≤ 4 ∧ rounds (nOf m) = (nOf m - 12) / 4 + 1 := by
@@ -51,7 +51,7 @@ theorem small {m : MachineData} (hs : Shape m) {L : Nat} (hL : L ≤ rounds (nOf
 /-- **The head to the rates' push**: `grow_one` first when `log_inv_rates` is full. -/
 theorem stepH {k : Nat} (hp : Placed code k) (hgrow : Spec (Labels.label gL) (GrowOne.PreNN 8 8) (GrowOne.Post 8 8))
     {m : MachineData} (hpre : Pre m) {L : Nat} {st : MachineState} (hH : AtH k m L st) :
-    Eventually (step1 Host.exe) (fun s => AtP k m L 82 s ∨ AtP k m L 84 s) st := by
+    Eventually (stepX) (fun s => AtP k m L 82 s ∨ AtP k m L 84 s) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   obtain ⟨cF, pF, cL, pL, hb, hrbp, hr12, hr15⟩ := hH.body

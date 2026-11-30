@@ -21,7 +21,7 @@ theorem none_of {d0 d : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d0 d
   · have := hk q (hX q hq); rw [h] at this; exact absurd this (by decide)
   · rw [← hf q hq]; exact h
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 theorem wMapped {m : MachineData} (hpre : Pre m) {q : BitVec 64} (hq : InRange (W m) (stack + 1192) q) :
     (m.dmem.get? q).isSome := by
@@ -181,7 +181,7 @@ theorem post27 {k : Nat} {m : MachineData} (hpre : Pre m) {st st1 st2 : MachineS
 
 theorem kStep2 {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemF64.Pre FromElemF64.Post)
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hK : K23 k m st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ p c, K27 k m p c st') st := by
+    Eventually (stepX) (fun st' => ∃ p c, K27 k m p c st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have hFm : Mapped m.dmem (F m) 520 ∧ NoWrap (F m) 520 :=
     part_ok hpre.wMap hpre.wNw (Kept.refl _) (by omega_only [g1, g2, g3]) (by omega_only [g1, g2, g3, g4])

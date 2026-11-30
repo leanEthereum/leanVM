@@ -16,10 +16,10 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 
 @[expose] public section
 
-def invL : Label := "_RNvMNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_64NtB2_3F643inv"
+def invL : Label := "_RNvMNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_64NtB2_3F643inv"
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Back from `F64::inv`: the giant step in RAX, the baby map complete. -/
 structure At36 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -61,7 +61,7 @@ theorem T_kept {m : MachineData} (hpre : Pre m) {d : DataMem} (hg : Gl m d) : By
   · rw [hpre.tAt i (by rw [F64Inv.stepBytes_length]; exact hi)] at hx
     exact absurd hx (by simp)
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem cmp32_succ {j : Nat} (h : j + 1 < 2 ^ 32) :
     CmpOp.apply .eq .W32 (BitVec.ofNat 64 (j + 1)) (BitVec.ofNat 64 131072) = decide (j + 1 = 131072) := by
   simp only [CmpOp.apply, low, Width.bits]
@@ -77,7 +77,7 @@ theorem cmp32_succ {j : Nat} (h : j + 1 < 2 ^ 32) :
 /-- **Back from `get_or_insert`**: the head at turn `j + 1`, or `inv(g^(2^17))` after the last turn. -/
 theorem bStep {k : Nat} (hp : Placed code k) (hinv : Spec (Labels.label invL) F64Inv.Pre F64Inv.Post)
     {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState} (hH : At27 k m j st) :
-    Eventually (step1 Host.exe) (fun st' => At22 k m (j + 1) st' ∨ At36 k m st') st := by
+    Eventually (stepX) (fun st' => At22 k m (j + 1) st' ∨ At36 k m st') st := by
   have g := hpre.geo
   have gf := g.f
   have gh := g.h

@@ -81,16 +81,16 @@ theorem stepOp_ok [Labels] {env : Env} {w : Width} (op : Operation w) : OpOk env
   | _ => intro _ _ _ _ _ _ _ h; cases h
 
 section
-variable [Host] {env : Env}
+variable [XHost] {env : Env}
 
 /-- One directive of a block: a label falls through, an instruction is sound. -/
 theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
     (h : stepD d S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
-    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
+    Eventually (stepX) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf k.succ) st) ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+  apply X86.eventually_of_interp hdp
   cases d with
   | label l =>
     cases h
@@ -116,7 +116,7 @@ theorem exec_sound {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog 
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WF)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     {m : MachineData} (hm : Match env S m) :
-    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
+    Eventually (stepX) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf (k + ds.length)) st) ⟨m, Host.addrOf k⟩ := by
   induction ds generalizing k S m with
   | nil =>

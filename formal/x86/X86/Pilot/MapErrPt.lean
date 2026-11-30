@@ -88,7 +88,7 @@ theorem slot_out {m : MachineData} (hpre : Pre m) {o j : Nat} (hj : 8 ≤ o + j)
   rw [inRange_iff (by omega_only [hR, hW, h0, w0])]
   omega_only [this]
 
-variable [Host]
+variable [XHost]
 
 /-- The environment of a point: the frame, the destination's first 16 bytes. -/
 def envPt (m d : MachineData) (ret : BitVec 64) : Env :=
@@ -173,7 +173,7 @@ theorem from37 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
     {m : MachineData} (hpre : Pre m) {L : List (BitVec 64 × Nat)} (hL : blks m = L ++ (innerP m).map (blk m))
     {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 37)) (hpt : Pt m L st.data) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 68) ∧ Pt m (blks m) st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 68) ∧ Pt m (blks m) st'.data) st := by
   obtain ⟨hwf, hm⟩ := envPt_ok hpre hpt (Host.addrOf (k + 68)).toBitVec
   obtain ⟨hRm, -⟩ := pt_mapped hpre hpt.keep hpt.pfx
   ok_split w37_ok with c0 c1 k2 r2 c3 k4 r4
@@ -189,7 +189,7 @@ theorem from37 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
       Match (envPt m st.data (Host.addrOf (k + 68)).toBitVec) w37.S0 st'.data ∨
         Match (envPt m st.data (Host.addrOf (k + 68)).toBitVec) w37.S1 st'.data ∨
         Match (envPt m st.data (Host.addrOf (k + 68)).toBitVec) w37.S3 st'.data →
-      Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 68) ∧ Pt m (blks m) st'.data) st' := by
+      Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 68) ∧ Pt m (blks m) st'.data) st' := by
     intro hi st' hpc' hm'
     have hb : blks m = L := by rw [hL, hi, List.map_nil, List.append_nil]
     rw [hb]
@@ -201,7 +201,7 @@ theorem from37 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
       Stop.Ok (envPt m st.data (Host.addrOf (k + 68)).toBitVec) k st' (.call "free" 68) →
       Match (envPt m st.data (Host.addrOf (k + 68)).toBitVec) S st'.data → kOk S = true →
       S.reg .rdi = some (.load 0 o 8) →
-      Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 68) ∧ Pt m (blks m) st'.data) st' := by
+      Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 68) ∧ Pt m (blks m) st'.data) st' := by
     intro o h1 h2 hi S st' hpc' hm' hk hdi
     have hb : blks m = L ++ [blk m (eAt m o)] := by rw [hL, hi]; rfl
     refine Eventually.mono (free_step hfree hpre hpc' (cl_call hpre hpt hm' hk h1 h2 hdi ⟨[], hb⟩))
@@ -252,7 +252,7 @@ theorem from37 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
 theorem from34 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     {m : MachineData} (hpre : Pre m) (hL : blks m = blk m (eAt m 16) :: (innerP m).map (blk m)) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 34)) (hpt : Pt m [] st.data) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 37) ∧
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 37) ∧
       Pt m [blk m (eAt m 16)] st'.data) st := by
   obtain ⟨hwf, hm⟩ := envPt_ok hpre hpt (Host.addrOf (k + 37)).toBitVec
   ok_split w34_ok with k0 r0
@@ -262,7 +262,7 @@ theorem from34 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
 /-- **From directive 68**: the error written, the return. -/
 theorem from68 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hE : isErr m = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 68)) (hpt : Pt m (blks m) st.data) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨hwf, hm⟩ := envPt_ok hpre hpt 0
   obtain ⟨hRm, hoM⟩ := pt_mapped hpre hpt.keep hpt.pfx
   ok_split w68_ok with pops sp m0 m8 ww rg

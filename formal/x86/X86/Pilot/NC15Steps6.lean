@@ -37,12 +37,12 @@ theorem mx_eval [Labels] {E : Env} {x L : BitVec 64} (hx : E.regs .rax = x) (hL 
     rw [e, Bool.not_true, Bool.and_false]
     rfl
 
-variable [Host]
+variable [XHost]
 
 /-- **Back from `block`**: the first row's head, or the store of an empty block. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64}
     (st : MachineState) (hA : A38 k m b p st) :
-    Eventually (step1 Host.exe) (fun st' => I48 k m b (loT m b) p st' ∨ O107 k m b p st') st := by
+    Eventually (stepX) (fun st' => I48 k m b (loT m b) p st' ∨ O107 k m b p st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hBk := hA.bk
   have hb : b ≤ eOf m := Nat.le_of_lt hBk.lt

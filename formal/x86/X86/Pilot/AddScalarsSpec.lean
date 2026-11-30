@@ -29,7 +29,7 @@ theorem ne_of [Labels] {E : Env} {b : Bool}
   simp
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Nothing done yet. -/
 theorem tr_zero {m : MachineData} (hpre : Pre m) : Tr m m.dmem 0 := by
@@ -43,7 +43,7 @@ theorem tr_zero {m : MachineData} (hpre : Pre m) : Tr m m.dmem 0 := by
   rw [inRange_iff o4, add_nat (by omega)]
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- **The postcondition** from all `n` scalars done. -/
 theorem post_of {m d : MachineData} (h : Tr m d.dmem (nOf m))
     (hcs : ∀ r, calleeSaved r = true → reg d r = reg m r) (hdf : d.df = m.df) : Post m d := by
@@ -63,7 +63,7 @@ theorem bMap {m : MachineData} (hpre : Pre m) {d : DataMem} {i : Nat} (htr : Tr 
     (by omega_only [e, hB, h0, hW, hj])
   exact htr.ko _ hp hs
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem r32 (m : MachineData) : B m = R 32 m + BitVec.ofNat 64 8 := by
   unfold B R
   apply BitVec.eq_of_toNat_eq
@@ -72,7 +72,7 @@ theorem r32 (m : MachineData) : B m = R 32 m + BitVec.ofNat 64 8 := by
 
 /-- **The entry**: the pushes, then the head, or the return for no scalars. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ Head k m 0 st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ Head k m 0 st) ⟨m, Host.addrOf k⟩ := by
   have g := geo hpre
   obtain ⟨hW, h0, wn, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, hv, hB⟩ := g
   obtain ⟨hBm, hBn⟩ := bMap hpre (tr_zero hpre)

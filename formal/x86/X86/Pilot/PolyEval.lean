@@ -30,7 +30,7 @@ def polyEval (g : V) (coeffs : List V) (point : V) : V :=
 /-! ## The blocks -/
 
 /-- The entry block's state: the constant table `G_SPILL` at its label, region 0. -/
-def S0 : SState := (init [16] [] [(".LCPI319_0", 0)]).withAlign 0 4
+def S0 : SState := (init [16] [] [(".LCPI302_0", 0)]).withAlign 0 4
 
 sym_block entry := exec X86.Code.F.Multilinear_poly_eval.b0 S0
 
@@ -92,10 +92,10 @@ end
 open X86.Code.F.Multilinear_poly_eval
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Where `G_SPILL` is. -/
-def tableAddr : BitVec 64 := (Labels.label ".LCPI319_0").toBitVec
+def tableAddr : BitVec 64 := (Labels.label ".LCPI302_0").toBitVec
 
 /-- The coefficients, RSI of them from RDI. -/
 def coeffs (m : MachineData) : List V :=
@@ -156,7 +156,7 @@ theorem coeff_mapped {m : MachineData} (hpre : Pre m) {j : Nat} (h1 : 1 ≤ j) (
 `j - 1`, or `ret` after the last. -/
 theorem loop_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (j : Nat) (st : MachineState)
     (hI : Inv k m j st) :
-    Eventually (step1 Host.exe) (fun st' => AtRet k m st' ∨ ∃ j' < j, Inv k m j' st') st := by
+    Eventually (stepX) (fun st' => AtRet k m st' ∨ ∃ j' < j, Inv k m j' st') st := by
   obtain ⟨hpc, hj1, hjn, hrsi, hrdi, hrsp, hmem, hrax, hrdx, hx0, hx1, hs, hg⟩ := hI
   obtain ⟨d, pc⟩ := st
   simp only at hpc hrsi hrdi hrsp hmem hrax hrdx hx0 hx1 hs hg
@@ -239,11 +239,11 @@ def Post (m m' : MachineData) : Prop :=
 
 /-- **The entry block**: from the entry, the machine reaches the loop's head with every coefficient to read. -/
 theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Inv k m (reg m .rsi).toNat st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Inv k m (reg m .rsi).toNat st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨h1, hn, -, -, hmapT, hnwT, halT, -⟩ := hpre
   let R : List (BitVec 64 × Nat) := [(tableAddr, 16)]
   have hwf : (Env.ofMachine m R).WF := Env.wf_of ⟨⟨hmapT, hnwT⟩, trivial⟩ (by simp [R])
-  have hm0 : Match (Env.ofMachine m R) (init [16] [] [(".LCPI319_0", 0)]) m :=
+  have hm0 : Match (Env.ofMachine m R) (init [16] [] [(".LCPI302_0", 0)]) m :=
     match_ofMachine (by exact ⟨rfl, trivial⟩) trivial (by exact ⟨rfl, trivial⟩) trivial trivial
   have hm : Match (Env.ofMachine m R) S0 m := hm0.withAlign (r := 0) halT
   have hk := hp.block b0_in_code (List.cons_ne_nil _ _)
@@ -287,7 +287,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
 /-- **The `ret` block**: from it, the machine returns with the result. -/
 theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hA : AtRet k m st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
   obtain ⟨hpc, hsp, hmem, hax, hdx⟩ := hA
   obtain ⟨d, pc⟩ := st

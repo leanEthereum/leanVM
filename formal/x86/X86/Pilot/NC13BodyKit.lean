@@ -19,14 +19,14 @@ open X86.Sym X86.Cfg X86.Pilot.NC13Model X86.Pilot.NC13Inv X86.Pilot.NC13Task X8
 
 @[expose] public section
 
-def knownL : Label := "_RNvNtCs4nM0eZA0bsD_19stable_lean_vm_core3gkr5known"
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
-def lanesL : Label := "_RNvMNtCs6oLncNRssAI_17stable_primitives11multilinearNtB2_7SplitEq5lanes"
-def addL : Label := "_RNvNtCs4nM0eZA0bsD_19stable_lean_vm_core3gkr11add_message"
+def knownL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core3gkr5known"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def lanesL : Label := "_RNvMNtCskB3gjX9qNab_17stable_primitives11multilinearNtB2_7SplitEq5lanes"
+def addL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core3gkr11add_message"
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The frame words every cut reads: the task (48), the constants (96..224), the messages (512..704), the slices
 (744..800). -/
@@ -94,13 +94,13 @@ theorem tc_keep {m : MachineData} (hpre : PreX m) {b task t J : Nat} {d d' : Mac
 def LimX (g : Nat) (lim : List (Nat × Nat × Nat)) (p : BitVec 64) : Prop :=
   ∃ q ∈ lim, g + q.2.1 ≤ p.toNat ∧ p.toNat < g + q.2.2
 
-omit [Host] in
+omit [XHost] in
 theorem limX_cons {g : Nat} {q : Nat × Nat × Nat} {lim : List (Nat × Nat × Nat)} {p : BitVec 64} :
     LimX g (q :: lim) p ↔ (g + q.2.1 ≤ p.toNat ∧ p.toNat < g + q.2.2) ∨ LimX g lim p := by
   unfold LimX
   simp only [List.mem_cons, exists_eq_or_imp]
 
-omit [Host] in
+omit [XHost] in
 theorem limX_nil {g : Nat} {p : BitVec 64} : ¬ LimX g [] p := by
   unfold LimX
   simp
@@ -136,7 +136,7 @@ theorem wr_rd {m : MachineData} (hpre : PreX m) {p : BitVec 64} (h : Wr m p) :
   · exact hpre.zRd p hz
   · exact (hpre.wAp p h hz).2
 
-omit [Host] in
+omit [XHost] in
 /-- A word of a range no write reaches keeps its entry value. -/
 theorem rdW {m : MachineData} {d : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside m.dmem d X)
     {P : BitVec 64} {n : Nat} (hap : ∀ p, X p → ¬ InRange P n p) (hn : NoWrap P n) {o : Nat} (ho : o + 8 ≤ n) :
@@ -216,7 +216,7 @@ theorem known_congr (h0 : ∀ i < len, word d (P + BitVec.ofNat 64 (16 * i)) = w
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `known` on tree `t`'s `ones` after writes the task makes. -/
 theorem known_keep {m : MachineData} (hpre : PreX m) {d : DataMem} {X : BitVec 64 → Prop}
@@ -341,7 +341,7 @@ theorem tc_grp {m : MachineData} (hpre : PreX m) {b task t J j : Nat} {d d' : Ma
       rw [e]
       rcases hXn p hp with h3 | ⟨h3, h4, -⟩ <;> omega
 
-omit [Host] in
+omit [XHost] in
 /-- Group `j` done: the cut's groups grow by it. -/
 theorem tc_next {m : MachineData} {b task t j : Nat} {d : MachineData} (h : TC m b task t j d)
     (hv : ∀ q < 128, word d.dmem (grA m t task j + BitVec.ofNat 64 (8 * q)) = grpW m t task j q) :

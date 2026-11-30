@@ -63,7 +63,7 @@ theorem outs : ∀ c < 8, ∀ j < 4, outOk c (64 * j) = true := by
   · exact out_7_192
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A turn's output bytes' bits, from the decisions. -/
 theorem bits_of {m d : MachineData} {lf : Leaf} {c : Nat} (hc : c < 8) (hlf : wT c = some [lf]) {d' : MachineData}
@@ -105,7 +105,7 @@ theorem turn_frame {m d d' : MachineData} {c : Nat} {S : SState} (hm : Match (EC
 
 /-- **The loop's setup**: the vector registers loaded, the head of turn 0. -/
 theorem setup {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hA : At108 k m st) : Eventually (step1 Host.exe) (TH k m 0) st := by
+    (hA : At108 k m st) : Eventually (stepX) (TH k m 0) st := by
   have hwf := wf_EC hpre hA.cf.kept hA.fr
   have hm : Match (EC m st.data) SC st.data := match_base hpre hA.fr ⟨hA.rsp.trans (eval_ptr rfl 64).symm,
     hA.r15.trans (eval_ptr rfl 192).symm, hA.r12.trans (eval_ptr rfl 96).symm, hA.r14.trans (eval_ptr rfl 160).symm,
@@ -124,7 +124,7 @@ theorem setup {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
   unfold VecBytes.memByte
   rw [hsame _ id]
 
-omit [Host] in
+omit [XHost] in
 /-- The words the function keeps lie below its frame's top, the return address at 40. -/
 theorem ws_off {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : p.1 ≤ 40 := by
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -132,7 +132,7 @@ theorem ws_off {m : MachineData} {p : Nat × BitVec 64} (hp : p ∈ ws m) : p.1 
 
 /-- **A turn**: its four outputs; the next turn's head, or, after the last, the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {c : Nat} (st : MachineState)
-    (hH : TH k m c st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ TH k m (c + 1) st') st := by
+    (hH : TH k m c st) : Eventually (stepX) (fun st' => Ret m st' ∨ TH k m (c + 1) st') st := by
   obtain ⟨hsa, ht, hg, hfb, hr8⟩ := geo hpre
   have hl := hpre.kLo
   have hon := hpre.oNw

@@ -66,7 +66,7 @@ theorem slot_c {c : BitVec 64} (h1 : 79 < c.toNat)
     slotOf c = none := by
   simp only [slotOf, show ¬c.toNat < 66 by omega, show ¬c.toNat ≤ 79 by omega, h2, ite_false]
 
-variable [Host]
+variable [XHost]
 
 /-- The entry's environment: the frame. -/
 def env0 (m : MachineData) : Env := Env.ofMachine m [(B m, 72)] (fun _ => 0) 0
@@ -120,7 +120,7 @@ theorem a_of {m d : MachineData} (hpre : Pre m) {S : SState} (hm' : Match (env0 
 
 /-- **The entry**: the pushes and the column's tests, to the placement's offset or a slot's. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => A m st.data ∧
+    Eventually (stepX) (fun st => A m st.data ∧
       ((st.pc = Host.addrOf (k + 16) ∧ slotOf (colOf m) = none ∧ reg st.data .rcx = colOf m) ∨
         (st.pc = Host.addrOf (k + 32) ∧ ∃ s, slotOf (colOf m) = some s ∧ reg st.data .rax = s)))
       ⟨m, Host.addrOf k⟩ := by

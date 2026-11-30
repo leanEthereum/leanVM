@@ -29,7 +29,7 @@ theorem zero_test [Labels] {E : Env} (x : Reg64) (b : Bool)
   rfl
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **After a count's `spec_extend`**: to the cut `e` for no pairs, else to the loop's head `h` at pair 0. -/
 theorem afterCount {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {bs : List UInt8}
@@ -37,7 +37,7 @@ theorem afterCount {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
     (hw : run code jumps cuts r SF = some [⟨[(zC, true)], wC21.S0, .at e⟩, ⟨[(zC, false)], wC21.S1, .at h⟩])
     (st : MachineState) (hpc : st.pc = Host.addrOf (k + r)) (hsp : rspOf st.data = B m + BitVec.ofNat 64 16)
     (hM : Mid m bs st.data) (hbx : reg st.data .rbx = c) (h15 : reg st.data .r15 = p) :
-    Eventually (step1 Host.exe) (fun st' => (c.toNat = 0 ∧ AtC k m bs e st') ∨ Head k m bs p c.toNat h 0 st')
+    Eventually (stepX) (fun st' => (c.toNat = 0 ∧ AtC k m bs e st') ∨ Head k m bs p c.toNat h 0 st')
       st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   obtain ⟨fM, fN, -⟩ := frame_ok hpre hM.cf.kept
@@ -83,7 +83,7 @@ theorem loop {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecE
     (hwE : run code jumps cuts (h + 18) SM =
       some [⟨[(eC, true)], wE47.S0, .at h⟩, ⟨[(eC, false)], wE47.S0, .at e⟩]) :
     ∀ j i st, n - i = j → Head k m pre p n h i st →
-      Eventually (step1 Host.exe) (AtC k m (pre ++ bytesOf m.dmem p (64 * n)) e) st := by
+      Eventually (stepX) (AtC k m (pre ++ bytesOf m.dmem p (64 * n)) e) st := by
   intro j
   induction j with
   | zero => intro i st hj hH; have := hH.lt; omega

@@ -244,15 +244,15 @@ theorem com_eff (hpre : Core N B m) {d d2 : MachineData} {bs : List (BitVec 64 �
     · revert h; range_omega
 
 /-- **`free` on the next block**: the point after the call, the block freed, the frame above the call slot kept. -/
-theorem free_step [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Core N B m) {d : MachineData}
+theorem free_step [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) (hpre : Core N B m) {d : MachineData}
     {L r : List (BitVec 64 × Nat)} {b : BitVec 64 × Nat} (hL : B m = L ++ b :: r) (hc : Com N m d)
     (he : Eff m d L (W m) K) (hrsp : rspOf d = F m) (hrdi : reg d .rdi = b.1) (hdf : d.df = false)
     {env : Env} {k j : Nat} {st : MachineState} (hst : st.data = d) (hpc : Stop.Ok env k st (.call "free" j))
     {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + j) → (∀ q, calleeSaved q = true → reg st'.data q = reg d q) →
       Pt N B m st'.data (L ++ [b]) → SameB d.dmem st'.data.dmem (F m + BitVec.ofNat 64 8) 64 →
-      Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      Eventually (stepX) Q st') :
+    Eventually (stepX) Q st := by
   subst hst
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have hsp := hpre.sp

@@ -19,9 +19,9 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X8
 @[expose] public section
 
 def sewL : Label :=
-  "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec16spec_extend_withINtB6_3VecNtNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_\
-643F64EINtB4_14SpecExtendWithBY_E16spec_extend_withCs5mKFik2dM8y_10stable_pcs"
-def goiL : Label := "_RNvMNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
+  "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec16spec_extend_withINtB6_3VecNtNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_\
+643F64EINtB4_14SpecExtendWithBY_E16spec_extend_withCs0YqWd25m9hN_10stable_pcs"
+def goiL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
 
 section
 variable [AllocModel]
@@ -64,13 +64,13 @@ theorem win_part {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : ∀ q, ¬F
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, ← e] at hF hM
   exact hk _ hF hM
 
-variable [Host]
+variable [XHost]
 
 /-- The entry walk's environment: the frame, the powers' header. -/
 abbrev EA (k : Nat) (m : MachineData) : Env :=
   Env.ofMachine m [(F m, 56), (selfOf m, 24)] (fun _ => 0) (Host.addrOf (k + 22)).toBitVec
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem hsi_of (m : MachineData) : m.regs.get64 .rsi = BitVec.ofNat 64 (upOf m) := by
   unfold upOf reg
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -80,7 +80,7 @@ theorem EA_load {k : Nat} {m : MachineData} (hpre : Pre m) : (EA k m).load 1 16 
   unfold a0 lenW
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-omit [Host] in
+omit [XHost] in
 /-- The frame within the window. -/
 theorem frame_ok {m : MachineData} (hpre : Pre m) {d : DataMem}
     (hk : ∀ q, ¬Fr m.dmem (selfOf m) q → (m.dmem.get? q).isSome → (d.get? q).isSome) :
@@ -131,8 +131,8 @@ theorem shortRet {k : Nat} {m : MachineData} (hpre : Pre m) {S : SState} {st : M
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R : MachineState → Prop}
     (hret : ∀ st, Ret m st → R st)
     (hcall : ∀ st1, Match (EA k m) w0.S1 st1.data → Stop.Ok (EA k m) k st1 (.call sewL 22) →
-      a0 m ≤ upOf m → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+      a0 m ≤ upOf m → Eventually (stepX) R st1) :
+    Eventually (stepX) R ⟨m, Host.addrOf k⟩ := by
   have g := hpre.geo
   have gf := g.f
   have gw := g.w

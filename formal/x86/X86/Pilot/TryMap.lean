@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Try_map
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The contract**, `__rust_alloc` (nonnull), `stack_offsets` and `free` taken as their contracts. -/
 theorem spec {k : Nat} (hp : Placed code k)
@@ -28,13 +28,13 @@ theorem spec {k : Nat} (hp : Placed code k)
     (hfree : Spec (Labels.label freeL) Alloc.FreePre Alloc.FreePost) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
-  have turn : ∀ i st, H k m i st → Eventually (step1 Host.exe) (ST k m i) st := by
+  have turn : ∀ i st, H k m i st → Eventually (stepX) (ST k m i) st := by
     intro i st hH
     refine Eventually.bind (headStep hp hra hpre st hH) fun st1 h1 => ?_
-    have toMS : Eventually (step1 Host.exe) (MS k m i) st1 := by
+    have toMS : Eventually (stepX) (MS k m i) st1 := by
       rcases h1 with hA | hM
       · refine Eventually.bind (allocStep hp hpre st1 hA) fun st2 hC => ?_
-        refine Eventually.bind (Sym.loop (tr := step1 Host.exe) (Q := MP k m i)
+        refine Eventually.bind (Sym.loop (tr := stepX) (Q := MP k m i)
           (fun n s => ∃ j, n = nT m i - j ∧ CL k m i j s) (fun n s ⟨j, hn, hC⟩ =>
             Eventually.bind (loopStep hp hpre s hC) fun s' h => .done _ (h.elim
               (fun hC' => .inr ⟨nT m i - (j + 1), by have := hC.jl; omega, j + 1, rfl, hC'⟩) .inl))

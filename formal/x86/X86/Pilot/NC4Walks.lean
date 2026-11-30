@@ -25,7 +25,7 @@ open X86.Sym X86.Code.F.New_call_4
 
 @[expose] public section
 
-def blockL : Label := "_RNvCskx1YA40d1Ny_15stable_parallel5block"
+def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
 
 /-- The registers `qs` kept. -/
 def kp (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)

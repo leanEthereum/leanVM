@@ -16,11 +16,11 @@ open X86 X86.Sym X86.Cfg X86.Code.F.New_call_32 X86.Pilot.NC32Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The entry**: the return on an empty range, else chunk `s`'s head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ Head k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ Head k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
   have cK := hpre.cK
   have k0 := hpre.kNw
   unfold Apart at cK

@@ -20,7 +20,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Code.F.New_ca
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **ρ and π, the lane's end** (438): lanes through `l` written. -/
 structure P438 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r l : Nat) (st : MachineState) :
@@ -37,9 +37,9 @@ structure P438 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r l
   dd : DAt m (stateAt (inpOf m) g (r - 1)) 5 0 st.data.dmem
   u : UAt (stateAt (inpOf m) g (r - 1)) uP (l + 1) 0 st.data.dmem
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem piBytes_len : piBytes.length = 200 := by decide +kernel
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem rhoBytes_len : rhoBytes.length = 100 := by decide +kernel
 
 /-- A range apart from the frame and windows, apart from the frame. -/
@@ -70,7 +70,7 @@ theorem tbl_keep {m : MachineData} (hpre : PreR m) {g : Nat} (hg : g ≤ eOf m) 
     rw [h] at this
     exact absurd this (by decide)
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem notIn_blk {p : BitVec 64} {n : Nat} (hnw : NoWrap p n) {o len a : Nat} (h0 : 0 < len) (h1 : o + len ≤ n)
     (h2 : a < n) (h : a < o ∨ o + len ≤ a) : ¬InRange (p + BitVec.ofNat 64 o) len (p + BitVec.ofNat 64 a) := by
   unfold NoWrap at hnw
@@ -78,7 +78,7 @@ theorem notIn_blk {p : BitVec 64} {n : Nat} (hnw : NoWrap p n) {o len a : Nat} (
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem cnt_ne64 [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 64) x) (.lit c))).eval E = true)
     (hx : x.eval E = BitVec.ofNat 64 a) : 64 + a ≠ c := by
@@ -86,7 +86,7 @@ theorem cnt_ne64 [Labels] {E : Env} {x : Sym} {a c : Nat}
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx, BitVec.toNat_add, BitVec.toNat_ofNat] at h1
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem cnt_eq64 [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit 64) x) (.lit c))).eval E = false)
     (hx : x.eval E = BitVec.ofNat 64 a) (ha : 64 + a < 2 ^ 64) (hc : c < 2 ^ 64) : 64 + a = c := by
@@ -97,7 +97,7 @@ theorem cnt_eq64 [Labels] {E : Env} {x : Sym} {a c : Nat}
 /-- **Lane `l`'s setup** (406 to 424). -/
 theorem p406 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l : Nat} (st : MachineState) (hQ : P406 k m g sP uP oP r l st) :
-    Eventually (step1 Host.exe) (P424 k m g sP uP oP r l 0) st := by
+    Eventually (stepX) (P424 k m g sP uP oP r l 0) st := by
   have hP := hpre.toPre
   have hT := hpre.toTables
   have htf := hQ.rb.rf.tf
@@ -200,7 +200,7 @@ theorem p406 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **The turn at `z`** (424): `u`'s word of lane `π l` at `ρ l + z`, to the next `z` or the lane's end. -/
 theorem p424 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l z : Nat} (st : MachineState) (hQ : P424 k m g sP uP oP r l z st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => P424 k m g sP uP oP r l (z + 1) st' ∨ P438 k m g sP uP oP r l st') st := by
   have hP := hpre.toPre
   have htf := hQ.rb.rf.tf
@@ -359,7 +359,7 @@ theorem p424 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **The turns of lane `l`** (424 to 438). -/
 theorem pz {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l z : Nat} (st : MachineState) (hQ : P424 k m g sP uP oP r l z st) :
-    Eventually (step1 Host.exe) (P438 k m g sP uP oP r l) st :=
+    Eventually (stepX) (P438 k m g sP uP oP r l) st :=
   Sym.loop (Q := P438 k m g sP uP oP r l) (fun n st => ∃ z, P424 k m g sP uP oP r l z st ∧ n = 64 - z)
     (fun _ st ⟨z, hQ, hn⟩ => Eventually.mono (p424 hp hpre st hQ) fun _ h => h.elim
       (fun h' => .inr ⟨64 - (z + 1), by have := h'.z64; have := hQ.z64; omega, z + 1, h', rfl⟩) .inl)
@@ -368,7 +368,7 @@ theorem pz {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g :
 /-- **The lane's end** (438): the next lane, or χ's head (446). -/
 theorem p438 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l : Nat} (st : MachineState) (hQ : P438 k m g sP uP oP r l st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => P406 k m g sP uP oP r (l + 1) st' ∨ Q446 k m g sP uP oP r 0 st') st := by
   have hP := hpre.toPre
   have htf := hQ.rb.rf.tf
@@ -428,7 +428,7 @@ theorem p438 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **ρ and π** (406 to 446). -/
 theorem px {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l : Nat} (st : MachineState) (hQ : P406 k m g sP uP oP r l st) :
-    Eventually (step1 Host.exe) (Q446 k m g sP uP oP r 0) st :=
+    Eventually (stepX) (Q446 k m g sP uP oP r 0) st :=
   Sym.loop (Q := Q446 k m g sP uP oP r 0) (fun n st => ∃ l, P406 k m g sP uP oP r l st ∧ n = 25 - l)
     (fun _ st ⟨l, hQ, hn⟩ => Eventually.bind (p406 hp hpre st hQ) fun s1 h1 =>
       Eventually.bind (pz hp hpre s1 h1) fun s2 h2 =>

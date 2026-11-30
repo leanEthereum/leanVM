@@ -78,11 +78,11 @@ theorem bs_keepF {m : MachineData} (hpre : Pre m) {b : Nat} {d d' : MachineData}
     h.cf.kept.trans hk⟩, done_keep hpre hs hb h.cf.kept h.done hf (fun q hq => .inl (hX q hq)) hk
     (fun b' _ _ _ => hlv _), xt_keep h.cf.kept h.frame hf (fun q hq => .inl (hX q hq))⟩
 
-variable [Host]
+variable [XHost]
 
 /-- **The prologue**: the pushes, the closure's words; the first block's head, or the return of an empty range. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => H25 k m (sOf m) st ∨ Ret m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => H25 k m (sOf m) st ∨ Ret m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmG, hnG⟩ := mapG hpre (Kept.refl m.dmem)
   have hmC := hpre.cl.map

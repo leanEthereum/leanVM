@@ -16,12 +16,12 @@ open X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The store of `out[b]`**: the next block's head, or the return. -/
 theorem ostep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64}
     (st : MachineState) (hO : O107 k m b p st) :
-    Eventually (step1 Host.exe) (fun st' => H25 k m (b + 1) st' ∨ Ret m st') st := by
+    Eventually (stepX) (fun st' => H25 k m (b + 1) st' ∨ Ret m st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hBk := hO.bk
   have hs := hBk.ge

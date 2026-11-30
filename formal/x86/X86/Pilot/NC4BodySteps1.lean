@@ -50,7 +50,7 @@ theorem limF_bw {m : MachineData} (g : (T0 m).toNat + 1776 ≤ (F m).toNat) {lim
   simp only [Bool.or_eq_true, decide_eq_true_eq] at c1 c2 c3
   exact ⟨hlo, by unfold Cs; omega, by omega, by omega⟩
 
-theorem t48_bk {k : Nat} [Host] {c : Cf} {m : MachineData} {i j : Nat} {st : MachineState} (hT : T48 k c m i j st) :
+theorem t48_bk {k : Nat} [XHost] {c : Cf} {m : MachineData} {i j : Nat} {st : MachineState} (hT : T48 k c m i j st) :
     Bk c m i j st := ⟨hT.it, hT.ge, hT.lt, hT.w40, hT.w48, hT.w56, hT.acc⟩
 
 theorem fw_split (m : MachineData) (d : DataMem) (a b : Nat) :
@@ -59,11 +59,11 @@ theorem fw_split (m : MachineData) (d : DataMem) (a b : Nat) :
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The task's head**: the zero source, the zeroing loop's first row. -/
 theorem zstep0 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat}
-    (st : MachineState) (hT : T48 k c m i j st) : Eventually (step1 Host.exe) (Z61 k c m i j 0) st := by
+    (st : MachineState) (hT : T48 k c m i j st) : Eventually (stepX) (Z61 k c m i j 0) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hT.it
   have hk := hI.fx.cf.kept
@@ -92,7 +92,7 @@ theorem zstep0 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre :
 /-- **A row of the zeroing loop**: the next row's head, or 81 after the last. -/
 theorem zturn {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j t : Nat}
     (st : MachineState) (hZ : Z61 k c m i j t st) :
-    Eventually (step1 Host.exe) (fun st' => Z61 k c m i j (t + 1) st' ∨ V81 k c m i j st') st := by
+    Eventually (stepX) (fun st' => Z61 k c m i j (t + 1) st' ∨ V81 k c m i j st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hZ.bk
   have hI := hB.it

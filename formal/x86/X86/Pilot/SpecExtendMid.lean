@@ -87,7 +87,7 @@ theorem fsMapped {m : MachineData} (h : Pre m) {d : DataMem}
   obtain ⟨-, -, -, -, -, -, hap⟩ := h.hdr.own hc
   exact hap.symm
 
-variable [Host]
+variable [XHost]
 
 /-- At `.LSpec_extend_4`: `n ≠ 0`, room made. -/
 structure At17 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -110,7 +110,7 @@ structure At17 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 /-- **From `.LSpec_extend_4`** to the return. -/
 theorem fromAt17 {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (h : Pre m) (st : MachineState) (hA : At17 k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨hZ, hW, hF, hE, hsp⟩ := fz h
   have g := roomGeo h hA.room hA.n0
   obtain ⟨hFm, hSm⟩ := fsMapped h hA.data

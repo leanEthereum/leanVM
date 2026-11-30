@@ -106,7 +106,7 @@ theorem acc0 {m : MachineData} {t n : Nat} {d : DataMem} (h : AccAt m t (fun _ =
   exact h
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A read-only input's narrow word, as the entry had it. -/
 theorem ro_wordN {m d : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) (hB : Bs m i d) {a : BitVec 64}
@@ -176,7 +176,7 @@ theorem vw_of {m : MachineData} {b : Nat} {d1 : DataMem} {E : Env} (h368 : word 
 
 /-- **The eight values' load**: `eq`'s values at 1216, `ends` at 190, the rows' bases; the first sum's head. -/
 theorem qstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t b : Nat} (st : MachineState)
-    (hQ : Q120 k m i t b st) : Eventually (step1 Host.exe) (E147 k m i t b 0) st := by
+    (hQ : Q120 k m i t b st) : Eventually (stepX) (E147 k m i t b 0) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hQ.vb
   have hK := hV.tk
@@ -256,7 +256,7 @@ theorem qstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 
 /-- **Back from `partial`**: `ends` at 190, the rows' bases; the first sum's head. -/
 theorem rstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t b : Nat} (st : MachineState)
-    (hP : P134 k m i t b st) : Eventually (step1 Host.exe) (E147 k m i t b 0) st := by
+    (hP : P134 k m i t b st) : Eventually (stepX) (E147 k m i t b 0) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hP.vb
   have hK := hV.tk

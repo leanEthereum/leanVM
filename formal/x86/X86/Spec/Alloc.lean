@@ -5,9 +5,13 @@ public import X86.Spec.Frame
 /-!
 # The allocator's contracts
 
-`malloc`, `calloc`, `posix_memalign`, `realloc` and `free` are libc's, outside the binary: their contracts are
-assumptions of the end statement, taken as hypotheses `Spec (Labels.label "malloc") Alloc.MallocPre Alloc.MallocPost`
-and so on, never proved.
+`malloc`, `calloc`, `posix_memalign`, `realloc` and `free` are libc's, outside the binary: traps in the program, where
+the machine takes one step of their contracts (`XHost.ext`, `stepX`). `Libc` says the host's external functions are
+these contracts: an allocation returns only on success (`Success`, `PmSuccess`), or aborts the run, an allocation
+request failed (the binary's immediate-abort handling ends the process, `Contract.aborts`). From it,
+`Libc.mallocOk : Spec (Labels.label "malloc") MallocPre (Success MallocPost)`, its weakening `Libc.malloc` to
+`MallocPost`, and so on are theorems. `free` of a live block returns only if the registry can drop the block
+(`Libc.freeOk`, a property of the model).
 
 The model: `DataMem` is the program's view of memory, as for CompCert's external calls. The allocator's own bookkeeping
 (chunk headers, arenas, free lists) is not in it. An allocation makes bytes data memory that were not; `free` makes a
@@ -158,6 +162,54 @@ def ReallocPost (m m' : MachineData) : Prop :=
     (∀ q, q ≠ reg m .rdi → q ≠ reg m' .rax → live m'.dmem q = live m.dmem q) ∧
     AFrame m m' (fun q => InRange (reg m .rdi) (oldOf m) q ∨ InRange (reg m' .rax) (reg m .rsi).toNat q) ∧
     SavedOut m m' (InRange (reg m .rdi) (oldOf m)))
+
+/-! ## libc's allocator as the host's external functions -/
+
+/-- An allocation's success: its postcondition with a nonnull result. -/
+def Success (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop := Q m m' ∧ reg m' .rax ≠ 0
+
+/-- `posix_memalign`'s success: its postcondition with EAX zero. -/
+def PmSuccess (m m' : MachineData) : Prop := PosixMemalignPost m m' ∧ (reg m' .rax).toNat % 2 ^ 32 = 0
+
+variable [XHost]
+
+/-- **libc's allocator**: the host's external functions at `malloc`, `calloc`, `posix_memalign` and `realloc` return
+only on success and may abort the run (an allocation request failed); `free` returns, from every state of its
+precondition (`freeOk`: the registry can drop a live block). -/
+structure Libc : Prop where
+  mallocC : XHost.ext (Labels.label "malloc") = some ⟨MallocPre, Success MallocPost, true⟩
+  callocC : XHost.ext (Labels.label "calloc") = some ⟨CallocPre, Success CallocPost, true⟩
+  posixMemalignC : XHost.ext (Labels.label "posix_memalign") = some ⟨PosixMemalignPre, PmSuccess, true⟩
+  reallocC : XHost.ext (Labels.label "realloc") = some ⟨ReallocPre, Success ReallocPost, true⟩
+  freeC : XHost.ext (Labels.label "free") = some ⟨FreePre, FreePost, false⟩
+  freeOk : ∀ m, FreePre m → ∃ d, FreePost m d ∧ rspOf d = rspOf m + 8#64
+
+theorem Libc.mallocOk (h : Libc) : Spec (Labels.label "malloc") MallocPre (Success MallocPost) :=
+  Spec.of_ext h.mallocC nofun fun _ _ _ hq => hq
+
+theorem Libc.malloc (h : Libc) : Spec (Labels.label "malloc") MallocPre MallocPost :=
+  Spec.of_ext h.mallocC nofun fun _ _ _ hq => hq.1
+
+theorem Libc.callocOk (h : Libc) : Spec (Labels.label "calloc") CallocPre (Success CallocPost) :=
+  Spec.of_ext h.callocC nofun fun _ _ _ hq => hq
+
+theorem Libc.calloc (h : Libc) : Spec (Labels.label "calloc") CallocPre CallocPost :=
+  Spec.of_ext h.callocC nofun fun _ _ _ hq => hq.1
+
+theorem Libc.posixMemalignOk (h : Libc) : Spec (Labels.label "posix_memalign") PosixMemalignPre PmSuccess :=
+  Spec.of_ext h.posixMemalignC nofun fun _ _ _ hq => hq
+
+theorem Libc.posixMemalign (h : Libc) : Spec (Labels.label "posix_memalign") PosixMemalignPre PosixMemalignPost :=
+  Spec.of_ext h.posixMemalignC nofun fun _ _ _ hq => hq.1
+
+theorem Libc.reallocOk (h : Libc) : Spec (Labels.label "realloc") ReallocPre (Success ReallocPost) :=
+  Spec.of_ext h.reallocC nofun fun _ _ _ hq => hq
+
+theorem Libc.realloc (h : Libc) : Spec (Labels.label "realloc") ReallocPre ReallocPost :=
+  Spec.of_ext h.reallocC nofun fun _ _ _ hq => hq.1
+
+theorem Libc.free (h : Libc) : Spec (Labels.label "free") FreePre FreePost :=
+  Spec.of_ext h.freeC (fun _ => h.freeOk) fun _ _ _ hq => hq
 
 end Alloc
 

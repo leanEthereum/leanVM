@@ -24,7 +24,7 @@ def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14gr
 theorem minNZ16 : GrowAmortized.minNZ 16 = 4 := by decide
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At `grow_amortized`'s call. -/
 structure AtG (k : Nat) (m : MachineData) (st : MachineState) : Prop where

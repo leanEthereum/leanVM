@@ -77,7 +77,7 @@ theorem gB_ww : writesWithin gB.S0 [(1, 1016, 1024), (1, 1120, 2080)] = true := 
 theorem gC_ww : writesWithin gC.S0 [(0, 0, 800), (1, 1120, 2080)] = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- What a group step needs of the frame `F`, the group `gp` and the tables, in memory `d`: data memory, apart, not
 wrapping; the frame 32-byte aligned; the tables' bytes. -/
@@ -155,7 +155,7 @@ theorem mem_of_sameOutside {F gp : BitVec 64} {d d' : DataMem} (hM : Mem F gp d)
   · exact hM.m1At.of_sameOutside hs fun i hi => by
       rw [show (maskBytes 7).length = 32 by decide] at hi; range_omega
 
-omit [Host] in
+omit [XHost] in
 theorem add_ofNat (x : BitVec 64) (a b : Nat) :
     x + BitVec.ofNat 64 a + BitVec.ofNat 64 b = x + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
@@ -192,7 +192,7 @@ theorem frame_of_walk {F gp : BitVec 64} {d d' : MachineData} {S : SState} {ret 
     obtain ⟨rfl, rfl⟩ := hbq
     exact .inr ((inRange_iff (by omega)).mpr ⟨h1, h2⟩)
 
-omit [Host] in
+omit [XHost] in
 theorem writesBelow_mono {S : SState} (h : writesBelow S [(1, 2080)] = true) :
     writesBelow S [(0, 800), (1, 2080)] = true := by
   simp only [writesBelow, List.all_eq_true, List.any_eq_true] at h ⊢
@@ -203,7 +203,7 @@ theorem writesBelow_mono {S : SState} (h : writesBelow S [(1, 2080)] = true) :
 /-- The frame but the slots `[1024, 1120)`, RSP's first 96 bytes, which the group loop leaves to the chunk loop. -/
 def Lo (F : BitVec 64) (p : BitVec 64) : Prop := InRange F 1024 p ∨ InRange (F + BitVec.ofNat 64 1120) 960 p
 
-omit [Host] in
+omit [XHost] in
 theorem lo_of {F p : BitVec 64} (hF : NoWrap F 2080) {lo hi : Nat} (h1 : F.toNat + lo ≤ p.toNat)
     (h2 : p.toNat < F.toNat + hi) (hle : hi ≤ 1024 ∨ (1120 ≤ lo ∧ hi ≤ 2080)) : Lo F p := by
   unfold NoWrap at hF
@@ -213,7 +213,7 @@ theorem lo_of {F p : BitVec 64} (hF : NoWrap F 2080) {lo hi : Nat} (h1 : F.toNat
     rw [toNat_add_ofNat _ _ (by omega)]
     omega
 
-omit [Host] in
+omit [XHost] in
 theorem lo_of_inRange {F p : BitVec 64} (hF : NoWrap F 2080) {o n : Nat} (h : InRange (F + BitVec.ofNat 64 o) n p)
     (hn : 0 < n) (hle : o + n ≤ 1024 ∨ (1120 ≤ o ∧ o + n ≤ 2080)) : Lo F p := by
   have hF' := hF
@@ -221,7 +221,7 @@ theorem lo_of_inRange {F p : BitVec 64} (hF : NoWrap F 2080) {o n : Nat} (h : In
   rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at h
   exact lo_of (hi := o + n) hF h.1 (by omega) (by omega)
 
-omit [Host] in
+omit [XHost] in
 theorem frame_of_lo {F p : BitVec 64} (hF : NoWrap F 2080) (h : Lo F p) : InRange F 2080 p :=
   h.elim (fun h => h.mono (by omega)) fun h => h.widen (by omega) hF (by omega)
 
@@ -262,7 +262,7 @@ theorem frame_out {F gp : BitVec 64} {d d' : MachineData} {S : SState} {ret : Bi
     obtain ⟨rfl, rfl⟩ := hbq
     exact .inr (lo_of hM.fNw h1 h2 hle)
 
-omit [Host] in
+omit [XHost] in
 theorem gB_wb : writesBelow gB.S0 [(1, 2080)] = true := by decide +kernel
 
 theorem gB_frame {F gp : BitVec 64} {d d' : MachineData} {ret : BitVec 64} (hM : Mem F gp d.dmem)
@@ -276,7 +276,7 @@ theorem group_step {k : Nat} (hp : Placed code k)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {F gp : BitVec 64} (st : MachineState) (hpc : st.pc = Host.addrOf (k + 53))
     (hM : Mem F gp st.data.dmem) (hR : Regs F gp st.data) :
-    Eventually (step1 Host.exe) (fun st' => ((st'.pc = Host.addrOf (k + 53) ∧ st'.data.regs.get64 .r15 ≠ 0) ∨
+    Eventually (stepX) (fun st' => ((st'.pc = Host.addrOf (k + 53) ∧ st'.data.regs.get64 .r15 ≠ 0) ∨
       (st'.pc = Host.addrOf (k + 114) ∧ st'.data.regs.get64 .r15 = 0)) ∧
       (∀ s < 4, ∀ j < 25, word st'.data.dmem (gp + BitVec.ofNat 64 (200 * s + 8 * j)) =
         (lane (keccakF1600 (lanesAt st.data.dmem (gp + BitVec.ofNat 64 (200 * s)))) j).toBitVec) ∧
@@ -544,7 +544,7 @@ theorem group_turn {k : Nat} (hp : Placed code k)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {m : MachineData} {F gp : BitVec 64} {n : Nat} (hn : 4 * n < 2 ^ 64) (hM : MemN F gp n m.dmem) {g : Nat}
     (st : MachineState) (hH : GHead k m F gp n g st) :
-    Eventually (step1 Host.exe) (fun st' => (g + 1 < n ∧ GHead k m F gp n (g + 1) st') ∨
+    Eventually (stepX) (fun st' => (g + 1 < n ∧ GHead k m F gp n (g + 1) st') ∨
       (g + 1 = n ∧ GDone k m F gp n st')) st := by
   have hlt := hH.lt
   have g0 := hM.gNw
@@ -606,7 +606,7 @@ theorem groups {k : Nat} (hp : Placed code k)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {m : MachineData} {F gp : BitVec 64} {n : Nat} (hn : 4 * n < 2 ^ 64) (hM : MemN F gp n m.dmem)
-    (st : MachineState) (h0 : GHead k m F gp n 0 st) : Eventually (step1 Host.exe) (GDone k m F gp n) st :=
+    (st : MachineState) (h0 : GHead k m F gp n 0 st) : Eventually (stepX) (GDone k m F gp n) st :=
   Sym.loop (Q := GDone k m F gp n) (fun j st => ∃ g, j = n - g ∧ GHead k m F gp n g st)
     (fun _ st ⟨g, hj, hH⟩ => Eventually.mono (group_turn hp hms hpm hn hM st hH) fun st' h =>
       h.elim (fun ⟨hg, hH'⟩ => .inr ⟨n - (g + 1), by omega, g + 1, rfl, hH'⟩) fun ⟨_, hD⟩ => .inl hD)
@@ -630,22 +630,22 @@ sym_walk rB := run code jumps cutsR 127 SR2
 
 def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
 
-omit [Host] in
+omit [XHost] in
 theorem rA_ok : (rA.S0.reg .rdi == some (.ptr 0 0) && rA.S0.reg .r15 == some (.ptr 0 200) &&
     rA.S0.reg .rsp == some (.ptr 1 1016) && rA.S0.reg .r14 == some (.reg .r14) &&
     rA.S0.reg .rbx == some (.reg .rbx) && rA.S0.reg .r13 == some (.reg .r13) &&
     rA.S0.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem rA_ww : writesWithin rA.S0 [(1, 1016, 1024)] = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem rB_ok : (rB.S0.reg .rdi == some (.ptr 0 200) && rB.S0.reg .rsp == some (.ptr 1 1024) &&
     rB.S0.reg .r14 == some (.bin .add .W64 (.lit 18446744073709551416) (.reg .r14)) &&
     rB.S0.reg .rbx == some (.reg .rbx) && rB.S0.reg .r13 == some (.reg .r13) &&
     rB.S0.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem rB_mem : rB.S0.mem = [] := by decide +kernel
 
 /-- What the remainder loop needs of the frame `F`, the `r` states from `rb` and the round constants. -/
@@ -699,7 +699,7 @@ abbrev ER (F cur : BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
 theorem rem_turn {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
     {m : MachineData} {F rb : BitVec 64} {r : Nat} (hM : MemR F rb r m.dmem) {q : Nat} (st : MachineState)
     (hH : RHead k m F rb r q st) :
-    Eventually (step1 Host.exe) (fun st' => (q + 1 < r ∧ RHead k m F rb r (q + 1) st') ∨
+    Eventually (stepX) (fun st' => (q + 1 < r ∧ RHead k m F rb r (q + 1) st') ∨
       (q + 1 = r ∧ RDone k m F rb r st')) st := by
   have hlt := hH.lt
   have s0 := hM.sNw
@@ -848,7 +848,7 @@ theorem rem_turn {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) P
 /-- **The remainder loop**: from its head with no state done, the `r` states are Keccak-f[1600] of themselves. -/
 theorem rems {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
     {m : MachineData} {F rb : BitVec 64} {r : Nat} (hM : MemR F rb r m.dmem) (st : MachineState)
-    (h0 : RHead k m F rb r 0 st) : Eventually (step1 Host.exe) (RDone k m F rb r) st :=
+    (h0 : RHead k m F rb r 0 st) : Eventually (stepX) (RDone k m F rb r) st :=
   Sym.loop (Q := RDone k m F rb r) (fun j st => ∃ q, j = r - q ∧ RHead k m F rb r q st)
     (fun _ st ⟨q, hj, hH⟩ => Eventually.mono (rem_turn hp hkf hM st hH) fun st' h =>
       h.elim (fun ⟨hq, hH'⟩ => .inr ⟨r - (q + 1), by omega, q + 1, rfl, hH'⟩) fun ⟨_, hD⟩ => .inl hD)
@@ -856,7 +856,7 @@ theorem rems {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permu
 
 /-! ## A chunk: its length, groups and remainder, from the chunk loop's slots -/
 
-omit [Host] in
+omit [XHost] in
 /-- The chunk's states in groups of four: `AND` with `2 ^ 56 - 4`. -/
 theorem mask56 {x : Nat} (hx : x < 2 ^ 56) :
     BitVec.ofNat 64 x &&& BitVec.ofNat 64 72057594037927932 = BitVec.ofNat 64 (4 * (x / 4)) := by
@@ -906,36 +906,36 @@ def gsS : Sym := .bin .and .W64 cl2S (.lit 72057594037927932)
 /-- The chunk's address: the states' (slot 48) and 200 bytes a state. -/
 def cbS : Sym := .bin .add .W64 (.load 0 1072 8) (.bin .mul .W64 iwS (.lit 200))
 
-omit [Host] in
+omit [XHost] in
 theorem cA_mem : (cA.S0.mem == cA.S1.mem && (loadSym cA.S0.mem 0 1032 8 == gsS && loadSym cA.S0.mem 0 1040 8 == cbS &&
     loadSym cA.S0.mem 0 1088 8 == cl1S && loadSym cA.S0.mem 0 1096 8 == cl2S &&
     loadSym cA.S0.mem 0 1104 8 == .reg .rdi && loadSym cA.S0.mem 0 1112 8 == .reg .rsi)) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem cA_ww : (writesWithin cA.S0 [(0, 1032, 1048), (0, 1088, 1120)] &&
     writesWithin cA.S1 [(0, 1032, 1048), (0, 1088, 1120)]) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem cA_regs : (cA.S1.reg .r12 == some cbS && cA.S1.reg .r14 == some (.load 0 1024 8) &&
     cA.S1.reg .r15 == some gsS && cA.S1.reg .rsp == some (.ptr 0 1024) && cA.S0.reg .rsp == some (.ptr 0 1024) &&
     cA.S0.reg .rbx == some (.reg .rbx) && cA.S1.reg .rbx == some (.reg .rbx) &&
     cA.S0.reg .r13 == some (.reg .r13) && cA.S1.reg .r13 == some (.reg .r13) &&
     cA.S0.reg .rbp == some (.reg .rbp) && cA.S1.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem ofNat_mul_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     BitVec.ofNat 64 a * BitVec.ofNat 64 b = BitVec.ofNat 64 (a * b) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
 
-omit [Host] in
+omit [XHost] in
 theorem ofNat_sub_ofNat {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) :
     BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem ite_ult_ofNat {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     (if BitVec.ult (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = true then BitVec.ofNat 64 a else BitVec.ofNat 64 b) =
       BitVec.ofNat 64 (min a b) := by
@@ -1171,7 +1171,7 @@ theorem chunk_a {k : Nat} (hp : Placed code k)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {m : MachineData} {F base : BitVec 64} {w len e s i : Nat} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hlen : len < 2 ^ 56)
     (he : (e - 1) * w < len) (hM : MemC F base len m.dmem) (st : MachineState)
-    (hH : CHead k m F base w len e s i st) : Eventually (step1 Host.exe) (C114 k m F base w len e s i) st := by
+    (hH : CHead k m F base w len e s i st) : Eventually (stepX) (C114 k m F base w len e s i) st := by
   have hlt := hH.lt
   have hiw : i * w < len := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right w (by omega : i ≤ e - 1)) he
   have hsw : s * w ≤ i * w := Nat.mul_le_mul_right w hH.ge
@@ -1299,7 +1299,7 @@ theorem chunk_a {k : Nat} (hp : Placed code k)
     · rw [hfr2.word fun i' hi' h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega]
       exact hcd.rest t (ht1.imp id fun h => by omega) ht2 j hj
 
-omit [Host] in
+omit [XHost] in
 theorem cR_ok : (cR.S0.mem == [] && cR.S1.mem == [] &&
     cR.S1.reg .rdi == some (.bin .add .W64 (.bin .mul .W64 (.load 0 1032 8) (.lit 200)) (.load 0 1040 8)) &&
     cR.S1.reg .r14 == some (.bin .mul .W64 (.bin .and .W32 (.load 0 1088 8) (.lit 3)) (.lit 200)) &&
@@ -1308,7 +1308,7 @@ theorem cR_ok : (cR.S0.mem == [] && cR.S1.mem == [] &&
     cR.S0.reg .r13 == some (.reg .r13) && cR.S1.reg .r13 == some (.reg .r13) &&
     cR.S0.reg .rbp == some (.reg .rbp) && cR.S1.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 /-- The low byte of a one-byte load is the low byte of the word. -/
 theorem low8_load1 (env : Env) (r o : Nat) : low .W8 (env.load r o 1) = low .W8 (env.load r o 8) := by
   apply BitVec.eq_of_toNat_eq
@@ -1319,7 +1319,7 @@ theorem low8_load1 (env : Env) (r o : Nat) : low .W8 (env.load r o 1) = low .W8 
   simp only [byteOf_mod, UInt8.toNat_ofNat', Nat.mul_zero, Nat.pow_zero, Nat.div_one] at this
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem and3_ofNat8 (x : Nat) :
     (low .W8 (BitVec.ofNat 64 x) &&& low .W8 (BitVec.ofNat 64 3) = low .W8 (BitVec.ofNat 64 0)) ↔ x % 4 = 0 := by
   rw [← BitVec.toNat_inj]
@@ -1327,7 +1327,7 @@ theorem and3_ofNat8 (x : Nat) :
   rw [show (3 : Nat) % 2 ^ 64 % 2 ^ 8 = 2 ^ 2 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem and3_ofNat32 (x : Nat) :
     ext .W32 (low .W32 (BitVec.ofNat 64 x) &&& low .W32 (BitVec.ofNat 64 3)) = BitVec.ofNat 64 (x % 4) := by
   apply BitVec.eq_of_toNat_eq
@@ -1335,12 +1335,12 @@ theorem and3_ofNat32 (x : Nat) :
   rw [show (3 : Nat) % 2 ^ 64 % 2 ^ 32 = 2 ^ 2 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem CDone.of_dmem {m : MachineData} {base : BitVec 64} {len lo b : Nat} {d d' : MachineData}
     (h : CDone m base len lo b d) (hd : d'.dmem = d.dmem) : CDone m base len lo b d' :=
   ⟨fun t hl ht j hj => hd ▸ h.done t hl ht j hj, fun t ht1 ht2 j hj => hd ▸ h.rest t ht1 ht2 j hj⟩
 
-omit [Host] in
+omit [XHost] in
 theorem CFix.of_dmem {m : MachineData} {F base : BitVec 64} {w len e i : Nat} {d d' : MachineData}
     (h : CFix m F base w len e i d) (hd : d'.dmem = d.dmem) (hsp : rspOf d' = rspOf d)
     (hbx : d'.regs.get64 .rbx = d.regs.get64 .rbx) (h13 : d'.regs.get64 .r13 = d.regs.get64 .r13)
@@ -1362,7 +1362,7 @@ structure C130 (k : Nat) (m : MachineData) (F base : BitVec 64) (w len e s i : N
 theorem chunk_b {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
     {m : MachineData} {F base : BitVec 64} {w len e s i : Nat} (hlen : len < 2 ^ 56)
     (he : (e - 1) * w < len) (hM : MemC F base len m.dmem) (st : MachineState)
-    (hH : C114 k m F base w len e s i st) : Eventually (step1 Host.exe) (C130 k m F base w len e s i) st := by
+    (hH : C114 k m F base w len e s i st) : Eventually (stepX) (C130 k m F base w len e s i) st := by
   have hlt := hH.lt
   have hiw : i * w < len := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right w (by omega : i ≤ e - 1)) he
   have hsw : s * w ≤ i * w := Nat.mul_le_mul_right w hH.ge
@@ -1463,14 +1463,14 @@ theorem chunk_b {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Pe
     · rw [hfr2.word fun i' hi' h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega]
       exact (hcd.of_dmem hd).rest t (ht1.imp id fun h => by omega) ht2 j hj
 
-omit [Host] in
+omit [XHost] in
 theorem cZ_ok : (loadSym cZ.S0.mem 0 1024 8 == .bin .add .W64 (.load 0 1048 8) (.load 0 1024 8) &&
     cZ.S0.reg .rdi == some (.bin .sub .W64 (.load 0 1104 8) (.load 0 1064 8)) &&
     cZ.S0.reg .rsi == some (.bin .add .W64 (.load 0 1112 8) (.lit 1)) && cZ.S0.reg .r8 == some (.load 0 1064 8) &&
     cZ.S0.reg .rsp == some (.ptr 0 1024) && cZ.S0.reg .rbx == some (.reg .rbx) &&
     cZ.S0.reg .r13 == some (.reg .r13) && cZ.S0.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem cZ_ww : writesWithin cZ.S0 [(0, 1024, 1032)] = true := by decide +kernel
 
 /-- Past the chunk loop: the chunks before `e` done. -/
@@ -1484,7 +1484,7 @@ loop. -/
 theorem chunk_c {k : Nat} (hp : Placed code k) {m : MachineData} {F base : BitVec 64} {w len e s i : Nat}
     (he : (e - 1) * w < len) (he64 : e < 2 ^ 64) (hlen : len < 2 ^ 56) (hM : MemC F base len m.dmem)
     (st : MachineState) (hH : C130 k m F base w len e s i st) :
-    Eventually (step1 Host.exe) (fun st' => (i + 1 < e ∧ CHead k m F base w len e s (i + 1) st') ∨
+    Eventually (stepX) (fun st' => (i + 1 < e ∧ CHead k m F base w len e s (i + 1) st') ∨
       (i + 1 = e ∧ CEnd k m F base w len e s st')) st := by
   have hlt := hH.lt
   have hiw : i * w < len := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right w (by omega : i ≤ e - 1)) he
@@ -1587,7 +1587,7 @@ theorem chunks {k : Nat} (hp : Placed code k)
     (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
     {m : MachineData} {F base : BitVec 64} {w len e s : Nat} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hlen : len < 2 ^ 56)
     (he : (e - 1) * w < len) (he64 : e < 2 ^ 64) (hM : MemC F base len m.dmem) (st : MachineState)
-    (h0 : CHead k m F base w len e s s st) : Eventually (step1 Host.exe) (CEnd k m F base w len e s) st :=
+    (h0 : CHead k m F base w len e s s st) : Eventually (stepX) (CEnd k m F base w len e s) st :=
   Sym.loop (Q := CEnd k m F base w len e s) (fun j st => ∃ i, j = e - i ∧ CHead k m F base w len e s i st)
     (fun _ st ⟨i, hj, hH⟩ => Eventually.bind (chunk_a hp hms hpm hw hw64 hlen he hM st hH) fun st1 h1 =>
       Eventually.bind (chunk_b hp hkf hlen he hM st1 h1) fun st2 h2 =>
@@ -1618,20 +1618,20 @@ sym_walk pC := run code jumps [] 140 SP3
 /-- RSP after the alignment, from the saves' area. -/
 def alS : Sym := .bin .sub .W64 (.bin .and .W64 (.ptr 0 0) (.lit 18446744073709551584)) (.lit 1056)
 
-omit [Host] in
+omit [XHost] in
 theorem pA_ok : (pA.S0.reg .rsp == some alS && pA.S0.reg .rbp == some (.ptr 0 40) &&
     pA.S0.reg .rdi == some (.reg .rdi) && pA.S0.reg .rsi == some (.reg .rsi) && pA.S0.reg .rdx == some (.reg .rdx) &&
     loadSym pA.S0.mem 0 0 8 == .reg .rbx && loadSym pA.S0.mem 0 8 8 == .reg .r12 &&
     loadSym pA.S0.mem 0 16 8 == .reg .r13 && loadSym pA.S0.mem 0 24 8 == .reg .r14 &&
     loadSym pA.S0.mem 0 32 8 == .reg .r15 && loadSym pA.S0.mem 0 40 8 == .reg .rbp) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem pA_ww : writesWithin pA.S0 [(0, 0, 48)] = true := by decide +kernel
 
 /-- The slots the prologue writes. -/
 def wsS : Sym := .bin .mul .W64 (.load 1 8 8) (.reg .rsi)
 
-omit [Host] in
+omit [XHost] in
 theorem pB_ok : (pB.S1.reg .rdi == some (.bin .sub .W64 (.load 1 16 8) wsS) && pB.S1.reg .rsi == some (.reg .rsi) &&
     pB.S1.reg .r8 == some (.load 1 8 8) && pB.S1.reg .rsp == some (.ptr 0 1024) &&
     pB.S1.reg .rbx == some (.ptr 0 1184) && pB.S1.reg .r13 == some (.ptr 0 1160) &&
@@ -1643,17 +1643,17 @@ theorem pB_ok : (pB.S1.reg .rdi == some (.bin .sub .W64 (.load 1 16 8) wsS) && p
     loadSym pB.S1.mem 0 1072 8 == .load 1 0 8 && loadSym pB.S1.mem 0 1080 8 == .reg .rdx) = true := by
   decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem pB_ww : (writesWithin pB.S0 [(0, 1024, 2080)] && writesWithin pB.S1 [(0, 1024, 2080)]) = true := by
   decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem pC_ok : (pC.S0.reg .rsp == some (.ptr 0 56) && pC.S0.reg .rbp == some (.load 0 40 8) &&
     pC.S0.reg .rbx == some (.load 0 0 8) && pC.S0.reg .r12 == some (.load 0 8 8) &&
     pC.S0.reg .r13 == some (.load 0 16 8) && pC.S0.reg .r14 == some (.load 0 24 8) &&
     pC.S0.reg .r15 == some (.load 0 32 8) && pC.S0.mem == []) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 /-- RSP aligned down to 32 bytes: `AND` with `-32`. -/
 theorem and_m32 (x : BitVec 64) : (x &&& BitVec.ofNat 64 18446744073709551584).toNat = 32 * (x.toNat / 32) := by
   rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by decide)]
@@ -1747,7 +1747,7 @@ structure AtEnd (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 /-- **The epilogue**: the saves restored, the machine returns, memory as it was. -/
 theorem epilogue {k : Nat} (hp : Placed code k) {m : MachineData} (st : MachineState)
     (hE : AtEnd k m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧ (∀ r, calleeSaved r = true → st'.data.regs.get64 r = m.regs.get64 r) ∧
       st'.data.df = st.data.df) st := by
   let E := Env.ofMachine st.data [(SA m, 56)] (fun _ => 0) 0
@@ -1784,7 +1784,7 @@ theorem epilogue {k : Nat} (hp : Placed code k) {m : MachineData} (st : MachineS
     · exact (hm'.regs .r14 _ h14).trans (hsv (.r14, 24) (by simp [saves]) _ rfl)
     · exact (hm'.regs .r15 _ h15).trans (hsv (.r15, 32) (by simp [saves]) _ rfl)
 
-omit [Host] in
+omit [XHost] in
 theorem ofNat_toNat64 (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt x.isLt]
@@ -1917,7 +1917,7 @@ theorem spec_tail {k : Nat} (hp : Placed code k)
     (hk2 : Kept st1.data.dmem st2.data.dmem) (hbp2 : st2.data.regs.get64 .rbp = SA m + BitVec.ofNat 64 40)
     (hlt : sOf m < eOf m)
     (hC : CHead k st2.data (FOf m) (baseOf m) (wOf m) (lenOf m) (eOf m) (sOf m) (sOf m) st2) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st2 := by
   obtain ⟨hT, hS, hTF, hFS, -, -, -⟩ := hpre.addr
   have hfr2 : SameOutside m.dmem st2.data.dmem fun p => InRange (baseOf m) (200 * lenOf m) p ∨ InRange (TOf m) 2160 p :=
@@ -2046,7 +2046,7 @@ theorem spec {k : Nat} (hp : Placed code k)
       st'.data.regs.get64 .rbp = SA m + BitVec.ofNat 64 40 →
       SameOutside st1.data.dmem st'.data.dmem (fun p => InRange (baseOf m) (200 * lenOf m) p ∨
         InRange (FOf m) 2080 p) → Kept st1.data.dmem st'.data.dmem →
-      Eventually (step1 Host.exe) (fun st'' => st''.pc = retOf m ∧ rspOf st''.data = rspOf m + 8#64 ∧
+      Eventually (stepX) (fun st'' => st''.pc = retOf m ∧ rspOf st''.data = rspOf m + 8#64 ∧
         st''.data.dmem = st'.data.dmem ∧ (∀ r, calleeSaved r = true → st''.data.regs.get64 r = m.regs.get64 r) ∧
         st''.data.df = st'.data.df) st' := by
     intro st' hpc' hbp' hfr' hk'

@@ -35,12 +35,12 @@ theorem xLeaf {j : Nat} (hj : j < 7) : ∃ l, wX j = some [l] ∧ (l.stop == .ca
   · exact absurd h Bool.false_ne_true
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **An `x_at` turn** `j < 7`. -/
 theorem xstep {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     {m : MachineData} (hpre : Pre m) {b t q j : Nat} (hj : j < 7) (st : MachineState) (hX : X194 k m b t q j st) :
-    Eventually (step1 Host.exe) (X194 k m b t q (j + 1)) st := by
+    Eventually (stepX) (X194 k m b t q (j + 1)) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hW := hX.ww
   have hB := hW.rw.iv.it.bk

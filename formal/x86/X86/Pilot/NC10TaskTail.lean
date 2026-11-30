@@ -53,7 +53,7 @@ structure AtFin (cv : Cv) (m : MachineData) (t : Nat) (c p : BitVec 64) (d : Mac
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The next task's head** from a last walk's leaf. -/
 theorem fin39 {k : Nat} {cv : Cv} {m : MachineData} (hpre : Pre m) {t : Nat} {c p : BitVec 64} {d : MachineData}
@@ -129,7 +129,7 @@ theorem finRet {cv : Cv} {m : MachineData} (hpre : Pre m) {t : Nat} {c p : BitVe
 /-- **After `free`** (directive 469): the next task's head or the return. -/
 theorem fin469 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) {t : Nat} {c p : BitVec 64}
     (st : MachineState) (hF : AtFin cv m t c p st.data) (hpc : st.pc = Host.addrOf (k + 469)) :
-    Eventually (step1 Host.exe) (fun st' => At39 k cv m (t + 1) st' ∨ AtRet cv m st') st := by
+    Eventually (stepX) (fun st' => At39 k cv m (t + 1) st' ∨ AtRet cv m st') st := by
   obtain ⟨g0, g1, g2⟩ := geo hpre
   obtain ⟨fm, fn⟩ := frame_ok hpre
   have hk : Kept m.dmem st.data.dmem := hF.cf.kept

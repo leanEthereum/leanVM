@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The return after the store, the step from the head's memory `h`. -/
 def Done (m : MachineData) (h : DataMem) (st : MachineState) : Prop :=
@@ -33,7 +33,7 @@ def Again (m : MachineData) (h : DataMem) (st : MachineState) (k : Nat) : Prop :
 /-- **The store**: the descriptor written, the head again or the return. -/
 theorem store {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h : DataMem} {p : BitVec 64}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 36)) (hS : St36 m h p st.data) :
-    Eventually (step1 Host.exe) (fun st' => Done m h st' ∨ Again m h st' k) st := by
+    Eventually (stepX) (fun st' => Done m h st' ∨ Again m h st' k) st := by
   obtain ⟨hF0, hW, h0, w0, mN, mW, wG, mG, b0, al, fw⟩ := geo hpre
   have hh := hS.hh
   obtain ⟨c0, pN, room, cap, am⟩ := stN hS

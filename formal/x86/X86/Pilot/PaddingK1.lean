@@ -20,7 +20,7 @@ open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 def LanesAt (m : MachineData) (d : DataMem) (o : Nat) : Prop :=
   ∀ j < 25, word d (F m + BitVec.ofNat 64 (o + 8 * j)) = (lane (keccakF1600 zs) j).toBitVec
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Back from `keccak_f`. -/
 structure K23 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -35,7 +35,7 @@ structure K23 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 theorem kStep1 {k : Nat} (hkf : Spec (Labels.label keccakL) Permute.Pre Permute.Post) {m : MachineData}
     (hpre : Pre m) {st1 : MachineState} (hm1 : Match (E0 k m) w0.S1 st1.data)
-    (hpc1 : Stop.Ok (E0 k m) k st1 (.call keccakL 23)) : Eventually (step1 Host.exe) (K23 k m) st1 := by
+    (hpc1 : Stop.Ok (E0 k m) k st1 (.call keccakL 23)) : Eventually (stepX) (K23 k m) st1 := by
   obtain ⟨g1, g2, g3, g4⟩ := geo hpre
   have hwf := env0 (k := k) hpre
   ok_split w0_keccak with hbx hdi h14 hbp hsp0 hz hpu hww hrg

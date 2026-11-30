@@ -148,14 +148,14 @@ theorem ws_out {m : MachineData} (hpre : Pre m) {X : BitVec 64 → Prop}
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, toNat_add_ofNat _ _ (by omega)]
   exact hX _ (by omega) (by omega)
 
-variable [Host]
+variable [XHost]
 
 /-- **`point.to_vec()`**: from the call of `__rust_alloc`, its block and the copy, to directive 54. -/
 theorem allocStep {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post))
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) {env : Env}
     {st : MachineState} (hpc : Stop.Ok env k st (.call raL 42)) (hc : C m st.data) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 54) ∧ ∃ q, Z m q st'.data) st := by
   obtain ⟨hB, hW, h0, w0, wG, b0, -, -, -⟩ := geo hpre
   have hR := rstk hpre
   have n16 := hpre.n16

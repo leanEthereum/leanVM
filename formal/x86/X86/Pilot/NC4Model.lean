@@ -71,7 +71,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (32, m.regs.get64 .r15), (40, m.regs.get64 .rbp), (48, word m.dmem (rspOf m))]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition of the task loop: the closure, `n_tasks` and `blocks` data memory, not wrapping, apart from the
 stack, the slots and each other; the slots apart from the stack; `blocks` nonzero; DF clear. The fold's body adds its
@@ -228,7 +228,7 @@ structure X516 (k : Nat) (c : Cf) (m : MachineData) (st : MachineState) : Prop w
 `BP`: the hypothesis the task loop's contract takes. -/
 def BodyOk (k : Nat) (c : Cf) (BP : MachineData → Prop) : Prop :=
   ∀ m, Pre m → BP m → ∀ i j st, T48 k c m i j st →
-    Eventually (step1 Host.exe) (fun st' => T48 k c m i (j + 1) st' ∨ A495 k c m i st') st
+    Eventually (stepX) (fun st' => T48 k c m i (j + 1) st' ∨ A495 k c m i st') st
 
 end
 

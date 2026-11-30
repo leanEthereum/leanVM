@@ -5,8 +5,8 @@ public import X86.Pilot.Drop2Spec
 public import X86.Cfg.CopySwap
 public import X86.Code.F.Mem_drop
 public meta import X86.Code.F.Mem_drop
-public import X86.Code.F.Ptr_drop_glue_7
-public meta import X86.Code.F.Ptr_drop_glue_7
+public import X86.Code.F.Ptr_drop_glue_6
+public meta import X86.Code.F.Ptr_drop_glue_6
 public meta import X86.Code.F.Drop_2
 public meta import X86.Sym
 
@@ -27,18 +27,16 @@ open X86.Pilot.DropCall
 
 /-- `<Vec<(String, Vec<Vec<E>>)> as Drop>::drop`: each element's string, inner vectors and outer buffer, freed: its
 contract at its address in the program, libc's `free` assumed. -/
-theorem drop_d5 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+theorem drop_d5 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Drop_5.offset) Drop5.Pre Drop5.Post :=
-  Drop5.spec (X86.Code.F.Drop_5.placed h) hfree
+  Drop5.spec (X86.Code.F.Drop_5.placed h) hlibc.free
 
 /-- `<Vec<Result<(F128, Hints), AggregateError>> as Drop>::drop`: each `Ok` element's string, inner slice (`Drop5`)
 and inner buffer, freed: its contract at its address in the program, libc's `free` assumed. -/
-theorem drop_d2 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+theorem drop_d2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Drop_2.offset) Drop2.Pre Drop2.Post :=
-  Drop2.spec (X86.Code.F.Drop_2.placed h) hfree
-    (Spec.at_entry (X86.Code.F.Drop_5.placed h) X86.Code.F.Drop_5.entry_at (drop_d5 h hfree))
+  Drop2.spec (X86.Code.F.Drop_2.placed h) hlibc.free
+    (Spec.at_entry (X86.Code.F.Drop_5.placed h) X86.Code.F.Drop_5.entry_at (drop_d5 h hlibc))
 
 /-- The vector: the elements' drop (`Drop2`), then the buffer. -/
 def memDrop : DropCallSeq.Shape :=
@@ -56,7 +54,7 @@ theorem memDrop_ok :
 def memDropC [AllocModel] : Nat → Callee := fun _ => Drop2.d2C
 
 /-- The vector's drop glue placed anywhere, `free`'s and `Drop2`'s contracts assumed. -/
-theorem memDrop_spec [Host] [AllocModel] {k : Nat} (hp : Placed X86.Code.F.Mem_drop.code k)
+theorem memDrop_spec [XHost] [AllocModel] {k : Nat} (hp : Placed X86.Code.F.Mem_drop.code k)
     (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost)
     (hd2 : Spec (Labels.label X86.Code.F.Drop_2.sym) Drop2.Pre Drop2.Post) :
     Spec (Host.addrOf k) (DropCallSeq.Pre memDrop memDropC) (DropCallSeq.Post memDrop memDropC) := by
@@ -74,29 +72,27 @@ theorem memDrop_spec [Host] [AllocModel] {k : Nat} (hp : Placed X86.Code.F.Mem_d
 
 /-- `core::mem::drop::<Vec<Result<(F128, Hints), AggregateError>>>`: the elements' blocks, then the buffer, freed: its
 contract at its address in the program, libc's `free` assumed. -/
-theorem drop_mem [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+theorem drop_mem [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Mem_drop.offset) (DropCallSeq.Pre memDrop memDropC)
       (DropCallSeq.Post memDrop memDropC) :=
-  memDrop_spec (X86.Code.F.Mem_drop.placed h) hfree
-    (Spec.at_entry (X86.Code.F.Drop_2.placed h) X86.Code.F.Drop_2.entry_at (drop_d2 h hfree))
+  memDrop_spec (X86.Code.F.Mem_drop.placed h) hlibc.free
+    (Spec.at_entry (X86.Code.F.Drop_2.placed h) X86.Code.F.Drop_2.entry_at (drop_d2 h hlibc))
 
-/-- `Ptr_drop_glue_7`'s labels onto `Mem_drop`'s. -/
+/-- `Ptr_drop_glue_6`'s labels onto `Mem_drop`'s. -/
 abbrev π7 : LabelPerm := .swaps [
-  (X86.Code.F.Ptr_drop_glue_7.sym, X86.Code.F.Mem_drop.sym), (".LPtr_drop_glue_7_1", ".LMem_drop_1")]
+  (X86.Code.F.Ptr_drop_glue_6.sym, X86.Code.F.Mem_drop.sym), (".LPtr_drop_glue_6_1", ".LMem_drop_1")]
 
 /-- The drop glue of `Vec<Result<(F128, Hints), AggregateError>>`: `core::mem::drop`'s code relabeled, its
 contract. -/
-theorem drop_glue7 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
-    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_7.offset) (DropCallSeq.Pre memDrop memDropC)
+theorem drop_glue7 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_6.offset) (DropCallSeq.Pre memDrop memDropC)
       (DropCallSeq.Post memDrop memDropC) := by
-  have hp := Placed.relabel π7 (F := X86.Code.F.Mem_drop.code) (X86.Code.F.Ptr_drop_glue_7.placed h)
+  have hp := Placed.relabel π7 (F := X86.Code.F.Mem_drop.code) (X86.Code.F.Ptr_drop_glue_6.placed h)
     (by decide +kernel)
-  have hf := Spec.to_label π7 (by decide +kernel) hfree
+  have hf := Spec.to_label π7 (by decide +kernel) hlibc.free
   have hd := Spec.to_label π7 (by decide +kernel)
-    (Spec.at_entry (X86.Code.F.Drop_2.placed h) X86.Code.F.Drop_2.entry_at (drop_d2 h hfree))
-  exact Spec.of_relabel π7 (letI := Host.relabel π7; memDrop_spec hp hf hd)
+    (Spec.at_entry (X86.Code.F.Drop_2.placed h) X86.Code.F.Drop_2.entry_at (drop_d2 h hlibc))
+  exact Spec.of_relabel π7 (letI := XHost.relabel π7; memDrop_spec hp hf hd)
 
 end
 

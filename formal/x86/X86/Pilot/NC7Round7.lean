@@ -20,10 +20,10 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- `along`'s symbol. -/
-def alongL : Label := "_RNvNtCshHhTsIzsM6C_17stable_keccak_gkr7kernels5along"
+def alongL : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7kernels5along"
 
 /-- **χ, the lane's end** (477): lanes through `l` written. -/
 structure Q477 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r l : Nat) (st : MachineState) :
@@ -46,12 +46,12 @@ structure I484 (k : Nat) (m : MachineData) (g : Nat) (sP uP oP : BitVec 64) (r :
   u : UDone m g uP r st.data.dmem
   cv : ∀ k < 12800, word st.data.dmem (sP + BitVec.ofNat 64 (8 * k)) = chi (linear (stateAt (inpOf m) g (r - 1))) k
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem along_eq {l : Nat} (c : Nat) : Along.along (64 * l) c = 64 * ((l % 5 + c) % 5 + 5 * (l / 5)) := by
   unfold Along.along
   rw [show 64 * l / 64 = l by omega, show 64 * l % 64 = 0 by omega, Nat.add_zero]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem cntL_ne [Labels] {E : Env} {x : Sym} {a c d : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit d) x) (.lit c))).eval E = true)
     (hx : x.eval E = BitVec.ofNat 64 a) : d + a ≠ c := by
@@ -59,7 +59,7 @@ theorem cntL_ne [Labels] {E : Env} {x : Sym} {a c d : Nat}
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx, BitVec.toNat_add, BitVec.toNat_ofNat] at h1
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem cntL_eq [Labels] {E : Env} {x : Sym} {a c d : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 (.lit d) x) (.lit c))).eval E = false)
     (hx : x.eval E = BitVec.ofNat 64 a) (ha : d + a < 2 ^ 64) (hc : c < 2 ^ 64) : d + a = c := by
@@ -73,7 +73,7 @@ theorem blk_wordF {m : MachineData} (hP : Pre m) {d d' : DataMem} {p : BitVec 64
     {j : Nat} (hj : 8 * j + 8 ≤ n) : word d' (p + BitVec.ofNat 64 (8 * j)) = word d (p + BitVec.ofNat 64 (8 * j)) :=
   blk_word hP hb hf (fun _ h => fr_in0 hP h hle) hj
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem toN64 {n : Nat} (h : n < 1537) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat]
   omega
@@ -82,7 +82,7 @@ theorem toN64 {n : Nat} (h : n < 1537) : (BitVec.ofNat 64 n).toNat = n := by
 theorem q446 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
     (hal : Spec (Labels.label alongL) Along.Pre Along.Post) {g : Nat} {sP uP oP : BitVec 64} {r l : Nat}
     (st : MachineState) (hQ : Q446 k m g sP uP oP r l st) :
-    Eventually (step1 Host.exe) (Q469 k m g sP uP oP r l 0) st := by
+    Eventually (stepX) (Q469 k m g sP uP oP r l 0) st := by
   have hP := hpre.toPre
   have htf := hQ.rb.rf.tf
   have hcf := htf.cf
@@ -239,7 +239,7 @@ theorem q446 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
   · rw [blk_wordF hP htf.sB hf (by decide) (by omega)]
     exact hQ.chi k hk hc
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem notIn_blk7 {p : BitVec 64} {n : Nat} (hnw : NoWrap p n) {o len a : Nat} (h0 : 0 < len) (h1 : o + len ≤ n)
     (h2 : a < n) (h : a < o ∨ o + len ≤ a) : ¬InRange (p + BitVec.ofNat 64 o) len (p + BitVec.ofNat 64 a) := by
   unfold NoWrap at hnw
@@ -247,7 +247,7 @@ theorem notIn_blk7 {p : BitVec 64} {n : Nat} (hnw : NoWrap p n) {o len a : Nat} 
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem litadd_val [Labels] {E : Env} {x : Sym} {a d : Nat} (hx : x.eval E = BitVec.ofNat 64 a) :
     (Sym.bin .add .W64 (.lit d) x).eval E = BitVec.ofNat 64 (d + a) := by
   apply BitVec.eq_of_toNat_eq
@@ -257,7 +257,7 @@ theorem litadd_val [Labels] {E : Env} {x : Sym} {a d : Nat} (hx : x.eval E = Bit
 /-- **The word turn** (469): the state's word `512 l + j` is `chi`, to the next word or the lane's end. -/
 theorem q469 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l j : Nat} (st : MachineState) (hQ : Q469 k m g sP uP oP r l j st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => Q469 k m g sP uP oP r l (j + 1) st' ∨ Q477 k m g sP uP oP r l st') st := by
   have hP := hpre.toPre
   have htf := hQ.rb.rf.tf
@@ -402,7 +402,7 @@ theorem q469 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 /-- **The words of lane `l`** (469 to 477). -/
 theorem qj {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l j : Nat} (st : MachineState) (hQ : Q469 k m g sP uP oP r l j st) :
-    Eventually (step1 Host.exe) (Q477 k m g sP uP oP r l) st :=
+    Eventually (stepX) (Q477 k m g sP uP oP r l) st :=
   Sym.loop (Q := Q477 k m g sP uP oP r l) (fun n st => ∃ j, Q469 k m g sP uP oP r l j st ∧ n = 512 - j)
     (fun _ st ⟨j, hQ, hn⟩ => Eventually.mono (q469 hp hpre st hQ) fun _ h => h.elim
       (fun h' => .inr ⟨512 - (j + 1), by have := h'.j512; have := hQ.j512; omega, j + 1, h', rfl⟩) .inl)
@@ -411,7 +411,7 @@ theorem qj {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g :
 /-- **The lane's end** (477): the next lane, or 484. -/
 theorem q477 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g : Nat} {sP uP oP : BitVec 64}
     {r l : Nat} (st : MachineState) (hQ : Q477 k m g sP uP oP r l st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => Q446 k m g sP uP oP r (l + 1) st' ∨ I484 k m g sP uP oP r st') st := by
   have hP := hpre.toPre
   have htf := hQ.rb.rf.tf
@@ -466,7 +466,7 @@ theorem q477 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {g
 theorem ql {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m)
     (hal : Spec (Labels.label alongL) Along.Pre Along.Post) {g : Nat} {sP uP oP : BitVec 64} {r l : Nat}
     (st : MachineState) (hQ : Q446 k m g sP uP oP r l st) :
-    Eventually (step1 Host.exe) (I484 k m g sP uP oP r) st :=
+    Eventually (stepX) (I484 k m g sP uP oP r) st :=
   Sym.loop (Q := I484 k m g sP uP oP r) (fun n st => ∃ l, Q446 k m g sP uP oP r l st ∧ n = 25 - l)
     (fun _ st ⟨l, hQ, hn⟩ => Eventually.bind (q446 hp hpre hal st hQ) fun s1 h1 =>
       Eventually.bind (qj hp hpre s1 h1) fun s2 h2 =>

@@ -52,11 +52,11 @@ theorem g_xt {m : MachineData} (hpre : Pre m) {t : Nat} {p : BitVec 64} (h : InR
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The entry**: no tasks, the return; else the first task's head. -/
 theorem entry {k : Nat} (hp : Placed code k) (cv : Cv) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => AtRet cv m st ∨ At39 k cv m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => AtRet cv m st ∨ At39 k cv m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g0, g1, g2⟩ := geo hpre
   obtain ⟨fm, fn⟩ := frame_ok hpre
   have cA := hpre.fC

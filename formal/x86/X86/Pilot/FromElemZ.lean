@@ -104,7 +104,7 @@ theorem Pre.geo {m : MachineData} (hpre : Pre m) :
   unfold Apart at oW
   exact ⟨hRm, hRn, hRG, by unfold Apart; omega⟩
 
-variable [Host]
+variable [XHost]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -137,7 +137,7 @@ theorem rCall {k : Nat} (hp : Placed code k)
     {st1 : MachineState} (hm1 : Match (Env.ofMachine m [(R 48 m, 56), (outOf m, 24)] (fun _ => 0)
       (Host.addrOf (k + 23)).toBitVec) wA.S2 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 23)) (hn : nOf m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st => ∃ p, Head k m p 0 st) st1 := by
+    Eventually (stepX) (fun st => ∃ p, Head k m p 0 st) st1 := by
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG, aRo⟩ := hpre.geo
@@ -251,7 +251,7 @@ theorem rCall {k : Nat} (hp : Placed code k)
 /-- **A turn**: zero into slot `i`; the head with `i + 1`, or `out` and the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p : BitVec 64} {i : Nat}
     (st : MachineState) (hH : Head k m p i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG, aRo⟩ := hpre.geo

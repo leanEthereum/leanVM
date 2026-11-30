@@ -27,9 +27,9 @@ open X86.Pilot.LayerMulAdd (mulE)
 
 @[expose] public section
 
-def partL : Label := "_RINvNtCs6oLncNRssAI_17stable_primitives11multilinear7partialNtNtNtB4_5field8gf2_64x24F128EB4_"
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def partL : Label := "_RINvNtCskB3gjX9qNab_17stable_primitives11multilinear7partialNtNtNtB4_5field8gf2_64x24F128EB4_"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- The high value's address, `hi.as_ptr() + 16 block`. -/
 def hiS : Sym := .bin .add .W64 (.load 1 32 8) (.bin .shl .W64 (.reg .r8) (.lit 4))
@@ -203,7 +203,7 @@ structure Rd (m : MachineData) : Prop where
   lK : Apart (loE m) (16 * nLo m) (T m) 776
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `lo_bits` below 64; the output 32-byte aligned (`VMOVDQA`); `self`, the output, `G_SPILL` and
 768 bytes of stack below the return address data memory, apart, not wrapping; in the high table, `Rd`. -/
@@ -340,7 +340,7 @@ theorem blkS_eval [Labels] (E : Env) {b : Nat} (hb : b < 64) (hl : (Sym.load 2 4
   simp only [BinOp.apply, low_W64, ext_W64, sc64 b hb]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- After the prologue. -/
 structure At8 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -366,7 +366,7 @@ structure At14 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The prologue**: the saves pushed, the frame aligned. -/
 theorem toAt8 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (At8 k m) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (At8 k m) ⟨m, Host.addrOf k⟩ := by
   have hg := geo hpre.kLo hpre.kNw
   have hsa := hg.sa; have ht := hg.t; have hl := hg.lo; have hh := hg.hi
   let E := Env.ofMachine m [(SA m, 40)] (fun _ => 0) 0
@@ -437,7 +437,7 @@ theorem match_EB {k : Nat} {m : MachineData} (hpre : Pre m) {st : MachineState} 
   · rw [Env.base_eq (b := G m) (n := 576) rfl, hgg]; omega
   · rw [Env.base_eq (b := outOf m) (n := 128) rfl]; exact hpre.oAl
 
-omit [Host] in
+omit [XHost] in
 /-- The frame's bytes are the stack's: what `Fx.frame` covers. -/
 theorem fr_G {m : MachineData} (hg : Geo m) {p : BitVec 64} {o n : Nat} (hon : o + n ≤ 576)
     (h : InRange (G m + BitVec.ofNat 64 o) n p) : (T m).toNat ≤ p.toNat ∧ p.toNat < (SA m).toNat := by
@@ -489,7 +489,7 @@ structure At26 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   rd : Rd m
   lt : blkOf m < hiN m
 
-omit [Host] in
+omit [XHost] in
 theorem at_le {m : MachineData} (h1 : 1 ≤ loN m) : atOf m + 1 ≤ loN m := by
   unfold atOf loN at *
   rw [BitVec.toNat_and]
@@ -498,21 +498,21 @@ theorem at_le {m : MachineData} (h1 : 1 ≤ loN m) : atOf m + 1 ≤ loN m := by
   have := (wS m 16).isLt
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem toNat_at {m : MachineData} (h : 1 ≤ loN m) : (BitVec.ofNat 64 (atOf m)).toNat = atOf m := by
   have := at_le h; have := (wS m 16).isLt
   unfold loN at *
   rw [BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem toNat_n {m : MachineData} (h : 1 ≤ loN m) : (BitVec.ofNat 64 (loN m - atOf m)).toNat = loN m - atOf m := by
   have := at_le h; have := (wS m 16).isLt
   unfold loN at *
   rw [BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- `at`, as the binary masks it. -/
 theorem atS_eval [Labels] (E : Env) {x a : BitVec 64} (hl : (Sym.load 1 16 8).eval E = x) (ha : E.regs .rax = a) :
     atS.eval E = (x + BitVec.ofNat 64 18446744073709551615) &&& a := by
@@ -523,7 +523,7 @@ theorem atS_eval [Labels] (E : Env) {x a : BitVec 64} (hl : (Sym.load 1 16 8).ev
 
 /-- **Past the high table's bound check**: the zero output returned, or in the table. -/
 theorem stepB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At8 k m st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ At14 k m st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ At14 k m st') st := by
   have hg := geo hpre.kLo hpre.kNw
   have hsa := hg.sa; have ht := hg.t; have hgg := hg.g; have hl := hg.lo; have hh := hg.hi
   have sK := hpre.sK; have oK := hpre.oK; have s0 := hpre.sNw; have o0 := hpre.oNw
@@ -630,14 +630,14 @@ theorem keepW {m : MachineData} (hpre : Pre m) {st : MachineState} (hF : Fx m st
     rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at h1 h2
     omega
 
-omit [Host] in
+omit [XHost] in
 theorem sub_nat (x : BitVec 64) {a : Nat} (h : a ≤ x.toNat) : x - BitVec.ofNat 64 a = BitVec.ofNat 64 (x.toNat - a) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   have := x.isLt
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem shl4 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * x.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   apply BitVec.eq_of_toNat_eq
@@ -664,7 +664,7 @@ theorem wf_EC {m : MachineData} (hpre : Pre m) (hrd : Rd m) {d : MachineData} (h
     (by simp [a1, a2, hrd.hS.symm])
 
 
-omit [Host] in
+omit [XHost] in
 theorem shl4' (x : BitVec 64) : x <<< 4 = BitVec.ofNat 64 (16 * x.toNat) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
@@ -718,7 +718,7 @@ theorem partPre {m : MachineData} (hpre : Pre m) (hrd : Rd m) {d : MachineData} 
 /-- **In the high table**: the high value read; fewer than eight values left, `partial`'s; else on to the load. -/
 theorem stepC {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial16.Pre Partial16.Post)
     {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At14 k m st) :
-    Eventually (step1 Host.exe) (fun st' => At51 k m st' ∨ At26 k m st') st := by
+    Eventually (stepX) (fun st' => At51 k m st' ∨ At26 k m st') st := by
   have hg := geo hpre.kLo hpre.kNw
   have hsa := hg.sa; have ht := hg.t; have hgg := hg.g; have hl := hg.lo; have hh := hg.hi
   have hrd := hpre.rd hA.lt
@@ -943,7 +943,7 @@ theorem redPre {m : MachineData} (hpre : Pre m) {st : MachineState} (hF : Fx m s
 /-- **The product**: `mul_unreduced` of the values and the splat, then `reduce` into the output. -/
 theorem mulCall {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData} (hpre : Pre m)
-    (st : MachineState) (hA : AtM k m st) : Eventually (step1 Host.exe) (At69 k m) st := by
+    (st : MachineState) (hA : AtM k m st) : Eventually (stepX) (At69 k m) st := by
   have hg := geo hpre.kLo hpre.kNw
   have hsa := hg.sa; have ht := hg.t; have hgg := hg.g; have hl := hg.lo; have hh := hg.hi
   have oK := hpre.oK
@@ -1015,7 +1015,7 @@ theorem mulCall {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) 
 
 
 
-omit [Host] in
+omit [XHost] in
 theorem add7_lt (x y : BitVec 64) (h : x.toNat + 7 < y.toNat) : (BinOp.apply .add .W64 x (BitVec.ofNat 64 7)).toNat < y.toNat := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
   have := y.isLt
@@ -1036,7 +1036,7 @@ theorem splW {m : MachineData} {d : MachineData} {R : List (BitVec 64 × Nat)}
 
 /-- **Eight values**: loaded into the frame, the splat, `mul_unreduced`'s call. -/
 theorem stepC2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At26 k m st) :
-    Eventually (step1 Host.exe) (AtM k m) st := by
+    Eventually (stepX) (AtM k m) st := by
   have hg := geo hpre.kLo hpre.kNw
   have hsa := hg.sa; have ht := hg.t; have hgg := hg.g; have hl := hg.lo; have hh := hg.hi
   have hrd := hA.rd
@@ -1100,7 +1100,7 @@ theorem stepC2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
 
 /-- **Back from `partial`**: the splat, `mul_unreduced`'s call. -/
 theorem stepD {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At51 k m st) :
-    Eventually (step1 Host.exe) (AtM k m) st := by
+    Eventually (stepX) (AtM k m) st := by
   have hg := geo hpre.kLo hpre.kNw
   have hsa := hg.sa; have ht := hg.t; have hgg := hg.g; have hl := hg.lo; have hh := hg.hi
   let E := Env.ofMachine st.data [(G m, 576)] (fun _ => 0) (Host.addrOf (k + 66)).toBitVec
@@ -1136,7 +1136,7 @@ theorem stepD {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
 
 /-- **The epilogue**: the saves popped, the return. -/
 theorem stepG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At69 k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hg := geo hpre.kLo hpre.kNw
   have hsa := hg.sa; have ht := hg.t; have hl := hg.lo; have hh := hg.hi
   have oK := hpre.oK
@@ -1187,7 +1187,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) P
   rcases h1 with hR | h14
   · exact .done _ hR
   refine Eventually.bind (stepC hp hpart hpre st1 h14) fun st2 h2 => ?_
-  have hM : Eventually (step1 Host.exe) (AtM k m) st2 := h2.elim (stepD hp hpre st2) (stepC2 hp hpre st2)
+  have hM : Eventually (stepX) (AtM k m) st2 := h2.elim (stepD hp hpre st2) (stepC2 hp hpre st2)
   exact Eventually.bind hM fun st3 h3 => Eventually.bind (mulCall hp hmul hred hpre st3 h3) fun st4 h4 =>
     stepG hp hpre st4 h4
 

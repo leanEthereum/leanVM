@@ -18,8 +18,8 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_10 X86.Pilot.N
 
 /-- `<F64 as SpecFromElem>::from_elem`. -/
 def feL : Label :=
-  "_RINvXNtNtCsaWpKMZoDXGk_5alloc3vec14spec_from_elemNtNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_643F64NtB3_\
-12SpecFromElem9from_elemNtNtB7_5alloc6GlobalECs5mKFik2dM8y_10stable_pcs"
+  "_RINvXNtNtCsaWpKMZoDXGk_5alloc3vec14spec_from_elemNtNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_643F64NtB3_\
+12SpecFromElem9from_elemNtNtB7_5alloc6GlobalECs0YqWd25m9hN_10stable_pcs"
 
 /-- The frame offsets of the task's words. -/
 theorem wsT_off {m : MachineData} {t : Nat} {q : Nat × BitVec 64} (hq : q ∈ wsT m t) :
@@ -82,12 +82,12 @@ theorem rbx_eq (a : BitVec 64) (t : Nat) :
   omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The task head through `vec!`**: `staged`'s buffer fresh, every task row and frame word kept. -/
 theorem s39 {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemF64.Pre FromElemF64.Post)
     {cv : Cv} {m : MachineData} (hpre : Pre m) (hal : (rspOf m).toNat % 16 = 8) {t : Nat} (st : MachineState)
-    (hT : At39 k cv m t st) : Eventually (step1 Host.exe) (fun st' => ∃ c p, At56 k cv m t c p st') st := by
+    (hT : At39 k cv m t st) : Eventually (stepX) (fun st' => ∃ c p, At56 k cv m t c p st') st := by
   obtain ⟨g0, g1, g2⟩ := geo hpre
   obtain ⟨fm, fn⟩ := frame_ok hpre
   have hk : Kept m.dmem st.data.dmem := hT.cf.kept

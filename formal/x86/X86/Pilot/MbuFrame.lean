@@ -19,7 +19,7 @@ open X86.Sym X86.Pilot.MulBaseUnreduced
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The products, only the output written, the callee-saved registers kept. -/
 def PostS (m m' : MachineData) : Prop :=

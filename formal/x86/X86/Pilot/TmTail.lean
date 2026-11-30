@@ -44,12 +44,12 @@ theorem LayAt.keepM {m : MachineData} {d d' : DataMem} {a : BitVec 64} {t : Nat}
     rw [hf.word fun i hi => by rw [← add_ofNat_add]; exact hB hn _ (by omega)]
     exact hw j hj
 
-variable [Host]
+variable [XHost]
 
 /-- **Back from `stack_offsets`**: the temporary freed when it is one, the output in R15, R12, RBX, RCX. -/
 theorem msStep {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label freeL) Alloc.FreePre Alloc.FreePost)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hS : MS k m i st) :
-    Eventually (step1 Host.exe) (ST k m i) st := by
+    Eventually (stepX) (ST k m i) st := by
   have hk := hS.inv.cf.kept
   have hlt := hS.lt
   obtain ⟨hB, hW, h0, w0, wG, b0, -, -, -, -, -, -⟩ := geo hpre

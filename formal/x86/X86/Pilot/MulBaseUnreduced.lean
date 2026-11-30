@@ -80,7 +80,7 @@ macro "word_simp" : tactic => `(tactic| (
     | rw [BitVec.extractLsb'_lanes4_192])))
 
 /-- **The contract**: placed anywhere, the function returns with the products at RDI. -/
-theorem spec [Host] {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced.code k) :
+theorem spec [XHost] {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced.code k) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   obtain ⟨hmi, hni, hai, hmo, hno, hao, hms, hns, hio, his, hos⟩ := hpre

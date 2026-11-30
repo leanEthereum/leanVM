@@ -85,7 +85,7 @@ def alignOf (m : MachineData) : Nat := (reg m .rdx).toNat
 def newOf (m : MachineData) : Nat := (reg m .rcx).toNat
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The libc calls' window, from `stack + 48` below the return address. -/
 def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (stack + 48)
@@ -144,7 +144,7 @@ def Post (m m' : MachineData) : Prop :=
       InRange base size q ∨ InRange (W m) (stack + 48) q ∨ InRange (Z m) 40 q) ∧
     SavedOut m m' (InRange (ptrOf m) (oldOf m)))
 
-omit [Host] in
+omit [XHost] in
 theorem nat_W {m : MachineData} (hpre : Pre m) :
     (W m).toNat = (rspOf m).toNat - (stack + 48) ∧ (R m).toNat = (rspOf m).toNat - 48 ∧
       (Z m).toNat = (rspOf m).toNat - 88 := by
@@ -155,7 +155,7 @@ theorem nat_W {m : MachineData} (hpre : Pre m) :
   · unfold R; rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
   · unfold Z; rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
 
-omit [Host] in
+omit [XHost] in
 theorem r_eq (m : MachineData) : R m = W m + BitVec.ofNat 64 stack := by
   unfold R W
   apply BitVec.eq_of_toNat_eq
@@ -163,19 +163,19 @@ theorem r_eq (m : MachineData) : R m = W m + BitVec.ofNat 64 stack := by
   have := (rspOf m).isLt
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem r48 (m : MachineData) : R m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem z_eq (m : MachineData) : R m - BitVec.ofNat 64 40 = Z m := by
   unfold R Z
   rw [BitVec.sub_sub, ← BitVec.ofNat_add]
 
-omit [Host] in
+omit [XHost] in
 theorem w_of_r (m : MachineData) : R m - BitVec.ofNat 64 stack = W m := by
   rw [r_eq, BitVec.add_sub_cancel]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- A byte not data memory after writes in data memory was not data memory before. -/
 theorem none_back {d d' : DataMem} {Rg : BitVec 64 → Prop} (hmap : ∀ q, Rg q → (d.get? q).isSome)
     (hf : SameOutside d d' Rg) (hk : Kept d d') {q : BitVec 64} (hq : d'.get? q = none) : d.get? q = none := by
@@ -185,7 +185,7 @@ theorem none_back {d d' : DataMem} {Rg : BitVec 64 → Prop} (hmap : ∀ q, Rg q
     exact absurd this (by decide)
   · rw [← hf q h]; exact hq
 
-omit [Host] in
+omit [XHost] in
 /-- The window's bytes are data memory. -/
 theorem w_mapped {m : MachineData} (hpre : Pre m) : ∀ q, InRange (W m) (stack + 56) q → (m.dmem.get? q).isSome := by
   intro q h
@@ -196,14 +196,14 @@ theorem w_mapped {m : MachineData} (hpre : Pre m) : ∀ q, InRange (W m) (stack 
   rwa [show W m + BitVec.ofNat 64 (q.toNat - (W m).toNat) = q from by
     apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega] at hm
 
-omit [Host] in
+omit [XHost] in
 /-- The registry is unchanged by writes outside it. -/
 theorem live_keep {d d' : DataMem} {Rg : BitVec 64 → Prop} (hf : SameOutside d d' Rg)
     (hR : ∀ i < size, ¬Rg (base + BitVec.ofNat 64 i)) : ∀ q, live d' q = live d q := by
   intro q
   rw [live_congr fun i hi => hf _ (hR i hi)]
 
-omit [Host] in
+omit [XHost] in
 /-- The window's bytes are not in the registry. -/
 theorem w_not_g {m : MachineData} (hpre : Pre m) : ∀ i < size, ¬InRange (W m) (stack + 56) (base + BitVec.ofNat 64 i) :=
   fun i hi => by
@@ -211,7 +211,7 @@ theorem w_not_g {m : MachineData} (hpre : Pre m) : ∀ i < size, ¬InRange (W m)
       (by omega) (by decide)
     rwa [BitVec.add_zero] at hn
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- Bytes copied by `memcpy`, byte for byte. -/
 theorem get_of_bytesOf {d d' : DataMem} {a a' : BitVec 64} {n : Nat} (h : bytesOf d' a' n = bytesOf d a n)
     (hm : Mapped d a n) (hm' : Mapped d' a' n) :
@@ -232,7 +232,7 @@ abbrev EA (k : Nat) (m : MachineData) : Env :=
 /-- **The `realloc` path**: a tail jump after the pops. -/
 theorem realloc_path {k : Nat} (hrl : Spec (Labels.label "realloc") ReallocPre ReallocPost) {m : MachineData}
     (hpre : Pre m) {d1 : MachineData} (hmo : Match (EA k m) wA.S1 d1) (hal17 : alignOf m < 17) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
       ⟨d1, Labels.label "realloc"⟩ := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
   have hsp := hpre.sp
@@ -362,7 +362,7 @@ structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 theorem toB {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalignPre PosixMemalignPost)
     {m : MachineData} (hpre : Pre m) (st1 : MachineState) (hm1' : Match (EA k m) wA.S0 st1.data)
     (hpc1 : Stop.Ok (EA k m) k st1 (.call "posix_memalign" 32)) :
-    Eventually (step1 Host.exe) (AtB k m) st1 := by
+    Eventually (stepX) (AtB k m) st1 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
   have hsp := hpre.sp
   have w0 := hpre.wNw
@@ -523,7 +523,7 @@ abbrev EB (k : Nat) (m d : MachineData) : Env :=
 theorem cStep {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}
     (hpre : Pre m) (st2 : MachineState) (hB : AtB k m st2) (st3 : MachineState) (hm3 : Match (EB k m st2.data) wB.S0 st3.data)
     (hok : okC.eval (EB k m st2.data) = true) (hpc3 : Stop.Ok (EB k m st2.data) k st3 (.call "memcpy" 48)) :
-    Eventually (step1 Host.exe) (AtC k m (word st2.data.dmem (R m + BitVec.ofNat 64 8))) st3 := by
+    Eventually (stepX) (AtC k m (word st2.data.dmem (R m + BitVec.ofNat 64 8))) st3 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
   have hsp := hpre.sp
   have w0 := hpre.wNw
@@ -665,7 +665,7 @@ theorem cStep {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Po
 /-- **After `memcpy`: `free` of the old block, then the return.** -/
 theorem fromC {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     {m : MachineData} (hpre : Pre m) {a : BitVec 64} (st4 : MachineState) (hC : AtC k m a st4) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
       st4 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
   have hsp := hpre.sp
@@ -832,7 +832,7 @@ theorem fromC {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
 theorem fromB {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hfree : Spec (Labels.label "free") FreePre FreePost) {m : MachineData} (hpre : Pre m) (st2 : MachineState)
     (hB : AtB k m st2) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
       st2 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
   have hsp := hpre.sp

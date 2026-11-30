@@ -28,7 +28,7 @@ theorem ld4_lane [Labels] (E : Env) (o : Nat) {q : Nat} (hq : q < 4) :
   all_goals lane_simp
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `alpha F` and `beta X F` over `F64`, unreduced, and their sum reduced. -/
 def accF8 (m : MachineData) (i e c h : Nat) : BitVec 64 :=
@@ -60,8 +60,8 @@ theorem mbucall {k i0 : Nat} (hmul : Spec (Labels.label mbuL) MulBaseUnreduced.P
       (∀ e < 8, ∀ c < 2, ∀ h < 2, word st2.data.dmem (Fb m + BitVec.ofNat 64 (o + aoff e c h)) =
         (BitVec.clmul (pick (pr m.dmem a e) c) (F e)).extractLsb' (64 * h) 64) →
       SameOutside st1.data.dmem st2.data.dmem (FR m o (o + 256)) → Saved st1.data st2.data →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5, g6⟩ := gp hpre
   have hk := hB.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk

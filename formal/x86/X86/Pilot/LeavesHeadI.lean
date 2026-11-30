@@ -24,7 +24,7 @@ theorem wI_ok2 : (wI.S2.reg .rsp == some (.ptr 0 120) && wI.S2.reg .rdi == some 
     writesWithin wI.S2 [(0, 120, 128), (0, 736, 992)] && wI.S2.regions == [1024, 40]) = true := by
   decide +kernel
 
-variable [Host]
+variable [XHost]
 
 /-- `g_pow`'s tables as the model reads them, kept. -/
 theorem gpow_eq {m d : MachineData} (hpre : Pre m) (hf : SameOutside m.dmem d.dmem (InRange (T m) 1104))
@@ -71,7 +71,7 @@ theorem gpowPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.
 /-- **An index term**: `g_pow(z)`, to `I2`. -/
 theorem hStepI {k : Nat} (hp : Placed code k) (hgp : Spec (Labels.label gpowL) GPow.Pre GPow.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hH : LH k m t st) (hk2 : tag m t = 2) :
-    Eventually (step1 Host.exe) (I2 k m t) st := by
+    Eventually (stepX) (I2 k m t) st := by
   have hB := hH.base
   have hk := hB.cf.kept
   have hT := hpre.terms hH.zr t hH.tl

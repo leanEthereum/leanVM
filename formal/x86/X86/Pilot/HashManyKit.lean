@@ -35,7 +35,7 @@ structure PN (m : MachineData) : Prop where
   dl : dlenOf m = nOf m * lenOf m
 
 section
-variable [Host]
+variable [XHost]
 
 theorem pn {m : MachineData} (hpre : Pre m) : PN m := by
   have h1 := hpre.dNw; have h2 := hpre.sNw; have h3 := hpre.oNw; have h4 := hpre.kNw
@@ -154,7 +154,7 @@ theorem doneK {m : MachineData} (hpre : Pre m) {d d' : DataMem} {c : Nat} (hd : 
     (by rw [add_ofNat_add]; exact hX _ hx)]
   exact hd i hi j hj
 
-omit [Host] in
+omit [XHost] in
 theorem wrK {m : MachineData} {d d' : DataMem} {c : Nat} (hw : SameOutside m.dmem d (Wr m c))
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ p, X p → InRange (T m) 3024 p) :
     SameOutside m.dmem d' (Wr m c) := (hw.trans hf).mono fun p h => h.elim id fun h => .inr (hX p h)
@@ -173,7 +173,7 @@ theorem saT {m : MachineData} (hpre : Pre m) {p : BitVec 64} (hp : InRange (SA m
   rw [inRange_iff (by omega)] at hp
   rw [inRange_iff (by omega)]; omega
 
-omit [Host] in
+omit [XHost] in
 /-- The state's lanes survive a write that misses them. -/
 theorem stAtK {m : MachineData} {d d' : DataMem} {v : Nat → Nat → BitVec 64} (hs : StAt m d v)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
@@ -213,7 +213,7 @@ theorem saNot {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 2944) 
     toNat_add_ofNat _ _ (by omega)]
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- The bytes a frame-only walk writes. -/
 theorem frameW [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} {st' : MachineState} {m : MachineData} {sz : Nat}
@@ -225,7 +225,7 @@ theorem frameW [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {vars : 
   have h := hm.sameOutside_range hwf hw (r := 0) (sz := sz) (lo := 0) (hi := sz) rfl (hwf.noWrap 0 _ _ rfl) hl
   simpa only [BitVec.add_zero, Nat.sub_zero, Env.ofMachine_mem0] using h
 
-omit [Host] in
+omit [XHost] in
 theorem zoneG {d : MachineData} {m : MachineData} (h : rspOf d = G m + BitVec.ofNat 64 1016) :
     rspOf d - BitVec.ofNat 64 40 = G m + BitVec.ofNat 64 976 := by
   rw [h, show BitVec.ofNat 64 1016 = BitVec.ofNat 64 976 + BitVec.ofNat 64 40 by decide, ← BitVec.add_assoc,
@@ -235,7 +235,7 @@ theorem gT0 {m : MachineData} (hpre : Pre m) {n : Nat} (h : n ≤ 2944) {p : Bit
     InRange (T m) 3024 p :=
   gT hpre (o := 0) (n := n) (by omega) (by rwa [BitVec.add_zero])
 
-omit [Host] in
+omit [XHost] in
 /-- A callee writing two windows of the frame misses frame words that `wordsOff` keeps apart from both. -/
 theorem words_off2 {B : BitVec 64} {N : Nat} (hn : NoWrap B N) {lo1 n1 lo2 n2 : Nat} (h1 : lo1 + n1 ≤ N)
     (h2 : lo2 + n2 ≤ N) {L : List (Nat × BitVec 64)} (hw1 : wordsOff L N lo1 n1 = true)
@@ -244,7 +244,7 @@ theorem words_off2 {B : BitVec 64} {N : Nat} (hn : NoWrap B N) {lo1 n1 lo2 n2 : 
         InRange (B + BitVec.ofNat 64 lo2) n2 (B + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j)) :=
   fun p hp j hj hin => hin.elim (words_off hn hw1 h1 p hp j hj) (words_off hn hw2 h2 p hp j hj)
 
-omit [Host] in
+omit [XHost] in
 theorem fG (m : MachineData) : F m = G m + BitVec.ofNat 64 1024 := fg m
 
 end

@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The contract**: placed anywhere, given `__rust_alloc`'s with a nonnull result, `coord` writes the model's
 `Coord` of the decoded `C` at the output. -/
@@ -30,7 +30,7 @@ theorem spec {k : Nat} (hp : Placed code k)
   refine Spec.rec_placed hp entry_at dOf fun n hself m ⟨hpre, hn⟩ => ?_
   subst hn
   have key : ∀ c, cOf m = c → CAt m.dmem (Zm m) (pOf m) c →
-      Eventually (step1 Host.exe) (RetC m (c.coord (baseOf m))) ⟨m, Host.addrOf k⟩ := by
+      Eventually (stepX) (RetC m (c.coord (baseOf m))) ⟨m, Host.addrOf k⟩ := by
     intro c hc hd
     cases hd with
     | K ht _ _ hv =>

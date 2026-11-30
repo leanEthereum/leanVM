@@ -18,7 +18,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X8
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The loop's head** at turn `K`: the registers, the frame's words, the memory (`Inv`). -/
 structure At23 (k : Nat) (m : MachineData) (K : Nat) (st : MachineState) : Prop where
@@ -52,7 +52,7 @@ theorem EA_wf {k : Nat} {m : MachineData} (hpre : Pre m) : (EA k m).WF := by
 theorem sewCall {k : Nat} (hp : Placed code k)
     (hse : Spec (Labels.label sewL) SpecExtendWith2.Pre SpecExtendWith2.Post) {m : MachineData} (hpre : Pre m)
     {st1 : MachineState} (hm1 : Match (EA k m) w0.S1 st1.data) (hpc1 : Stop.Ok (EA k m) k st1 (.call sewL 22))
-    (hle : a0 m ≤ upOf m) : Eventually (step1 Host.exe) (At23 k m (a0 m)) st1 := by
+    (hle : a0 m ≤ upOf m) : Eventually (stepX) (At23 k m (a0 m)) st1 := by
   have g := hpre.geo
   have gf := g.f
   have gw := g.w

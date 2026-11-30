@@ -18,7 +18,7 @@ open X86.Pilot.PolyEval
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The postcondition: `PolyEval.Post`, memory unchanged, the callee-saved registers kept. -/
 def PostS (m m' : MachineData) : Prop := PolyEval.Post m m' ∧ m'.dmem = m.dmem ∧ Saved m m'
@@ -26,7 +26,7 @@ def PostS (m m' : MachineData) : Prop := PolyEval.Post m m' ∧ m'.dmem = m.dmem
 def InvS (k : Nat) (m : MachineData) (j : Nat) (st : MachineState) : Prop :=
   Inv k m j st ∧ (∀ r, calleeSaved r = true → st.data.regs.get64 r = m.regs.get64 r) ∧ st.data.df = m.df
 
-omit [Host] in
+omit [XHost] in
 /-- The callee-saved registers, from each of the six kept by a step. -/
 theorem cs_of {d d' m : MachineData}
     (h : d'.regs.get64 .rbx = d.regs.get64 .rbx ∧ d'.regs.get64 .rbp = d.regs.get64 .rbp ∧
@@ -51,7 +51,7 @@ def AtRetS (k : Nat) (m : MachineData) (st : MachineState) : Prop :=
 
 theorem loop_stepS {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (j : Nat) (st : MachineState)
     (hI : InvS k m j st) :
-    Eventually (step1 Host.exe) (fun st' => AtRetS k m st' ∨ ∃ j' < j, InvS k m j' st') st := by
+    Eventually (stepX) (fun st' => AtRetS k m st' ∨ ∃ j' < j, InvS k m j' st') st := by
   obtain ⟨⟨hpc, hj1, hjn, hrsi, hrdi, hrsp, hmem, hrax, hrdx, hx0, hx1, hs, hg⟩, hcs, hdf⟩ := hI
   obtain ⟨d, pc⟩ := st
   simp only at hpc hrsi hrdi hrsp hmem hrax hrdx hx0 hx1 hs hg hcs hdf
@@ -135,11 +135,11 @@ theorem loop_stepS {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
     · exact (congrArg (vlow .W128) hv2).trans hg
 
 theorem entry_stepS {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => InvS k m (reg m .rsi).toNat st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => InvS k m (reg m .rsi).toNat st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨h1, hn, -, -, hmapT, hnwT, halT, -⟩ := hpre
   let R : List (BitVec 64 × Nat) := [(tableAddr, 16)]
   have hwf : (Env.ofMachine m R).WF := Env.wf_of ⟨⟨hmapT, hnwT⟩, trivial⟩ (by simp [R])
-  have hm0 : Match (Env.ofMachine m R) (init [16] [] [(".LCPI319_0", 0)]) m :=
+  have hm0 : Match (Env.ofMachine m R) (init [16] [] [(".LCPI302_0", 0)]) m :=
     match_ofMachine (by exact ⟨rfl, trivial⟩) trivial (by exact ⟨rfl, trivial⟩) trivial trivial
   have hm : Match (Env.ofMachine m R) S0 m := hm0.withAlign (r := 0) halT
   have hk := hp.block b0_in_code (List.cons_ne_nil _ _)
@@ -185,7 +185,7 @@ theorem entry_stepS {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre
 
 theorem exit_stepS {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hA : AtRetS k m st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ PostS m st'.data) st := by
   obtain ⟨⟨hpc, hsp, hmem, hax, hdx⟩, hcs, hdf⟩ := hA
   obtain ⟨d, pc⟩ := st

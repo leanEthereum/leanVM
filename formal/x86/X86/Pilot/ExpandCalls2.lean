@@ -42,7 +42,7 @@ theorem cw_lw {m : MachineData} {p : BitVec 64} (h : CW m p) : LW m p := by
   unfold CW at h; unfold LW; omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A byte of a frame range, as a number. -/
 theorem inF {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 896) {p : BitVec 64}
@@ -122,7 +122,7 @@ theorem redPre {m : MachineData} (hpre : Pre m) {v : Nat} (hv : v ≤ eOf m) {d 
   · rw [ho]; unfold Apart; rw [eO]; omega
   · rw [hsp]; unfold Apart; rw [eK]; omega
 
-omit [Host] in
+omit [XHost] in
 /-- An even column's item: the reduced dot. -/
 theorem expandW_even {m : MachineData} {v w : Nat} (h : cOf m v % 2 = 0) :
     expandW m v w = red64 (dotW m (linOf m (cOf m v)) (bOf m v) (w / 2) (w % 2) 0)
@@ -141,7 +141,7 @@ theorem redStep {k : Nat} (hred : Spec (Labels.label redL) AccReduce.Pre AccRedu
     (hdi : st1.data.regs.get64 .rdi = FB m + BitVec.ofNat 64 416)
     (hacc : ∀ j < 32, fwd m st1.data.dmem (160 + 8 * j) =
       accW m (linOf m (cOf m v)) (bOf m v) (linOf m (cOf m v)).2 j) :
-    Eventually (step1 Host.exe) (AtR k m v) st1 := by
+    Eventually (stepX) (AtR k m v) st1 := by
   refine call_leaf hpc1 hred (redPre hpre (Nat.le_of_lt g2) hB.fix.kept hB.frame hsi hdi hsp)
     fun st2 hpc2 hsp2 hQ => .done _ ?_
   obtain ⟨hout, hf, hsv⟩ := hQ
@@ -187,7 +187,7 @@ theorem mbuPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.d
   · rw [eA, eK]; omega
   · rw [eO, eK]; omega
 
-omit [Host] in
+omit [XHost] in
 theorem termOut_eq (m : MachineData) (L : BitVec 64 × Nat) (b t w : Nat) :
     termOut m L b t w =
       (BitVec.clmul (termW m L t (w / 4 % 2)) (ld m (termCol m L t) b (2 * (w / 8) + w / 2 % 2))).extractLsb'
@@ -200,7 +200,7 @@ theorem mbuStep {k : Nat} (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre 
     (hrsp : rspOf st1.data = FB m + BitVec.ofNat 64 88) (hsi : st1.data.regs.get64 .rsi = FB m + BitVec.ofNat 64 416)
     (hdi : st1.data.regs.get64 .rdi = FB m + BitVec.ofNat 64 160)
     (hfa : ∀ e < 8, MulBaseUnreduced.factor st1.data e = ld m (termCol m (linOf m (cOf m v)) t) (bOf m v) e) :
-    Eventually (step1 Host.exe) (AtM2 k m v t) st1 := by
+    Eventually (stepX) (AtM2 k m v t) st1 := by
   refine call_leaf hpc1 hmbu (mbuPre hpre hB.fix.kept hsi hdi hrsp) fun st2 hpc2 hsp2 hQ => .done _ ?_
   obtain ⟨hout, hf, hsv⟩ := hQ
   have hY : ∀ p, InRange (reg st1.data .rdi) 256 p → (FB m).toNat + 160 ≤ p.toNat ∧ p.toNat < (FB m).toNat + 416 :=
@@ -230,7 +230,7 @@ theorem mbuStep {k : Nat} (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre 
 
 /-! ## `partial::<F64>` -/
 
-omit [Host] in
+omit [XHost] in
 theorem mul8w (b : Nat) : BitVec.ofNat 64 (8 * b) * 8#64 = BitVec.ofNat 64 (64 * b) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]

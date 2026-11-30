@@ -21,9 +21,9 @@ theorem addB (a c : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 a) (BitVec.ofN
   exact (BitVec.ofNat_add _ _).symm
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem cntLt {m : MachineData} (t : Nat) : cnt m t < 2 ^ 64 := by
   have h1 : hiC m t ≤ low m := Nat.min_le_right _ _
   have h2 : low m < 2 ^ 64 := (word m.dmem (lowP m)).isLt
@@ -33,7 +33,7 @@ theorem cntLt {m : MachineData} (t : Nat) : cnt m t < 2 ^ 64 := by
 /-- **A chunk's head**, through the first `x_at`. -/
 theorem hstep0 {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     {m : MachineData} (hpre : Pre m) {b t q : Nat} (st : MachineState) (hC : C119 k m b t q st) :
-    Eventually (step1 Host.exe) (X194 k m b t q 0) st := by
+    Eventually (stepX) (X194 k m b t q 0) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hW := hC.ww
   have hR := hW.rw

@@ -27,7 +27,7 @@ theorem shl6 (j : Nat) (h : 64 * j < 2 ^ 64) :
 def slS : Sym := .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.load 1 8 8) (.bin .shl .W64 (.reg .rax) (.lit 6)))
   (.lit 64))) (.lit 64) (.bin .sub .W64 (.load 1 8 8) (.bin .shl .W64 (.reg .rax) (.lit 6)))
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The stage head's environment: the frame, column 0's chunk entry, the width. -/
 abbrev E86 (d m : MachineData) (t : Nat) : Env :=
@@ -36,7 +36,7 @@ abbrev E86 (d m : MachineData) (t : Nat) : Env :=
 /-- **The stage head** (86) to its first row's head. -/
 theorem s86 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) (hb : BPc m) {t j : Nat}
     {c p : BitVec 64} {st : MachineState} (h : At86 k cv m t j c p st) :
-    Eventually (step1 Host.exe) (At116 k cv m t j c p 0) st := by
+    Eventually (stepX) (At116 k cv m t j c p 0) st := by
   have ht : InT m t := ⟨h.lo, h.hi⟩
   have hB : Base cv m t j c p st := ⟨h.lo, h.hi, h.jlt, h.rsp, h.rbp, h.stg, h.frame, h.done, h.cur⟩
   obtain ⟨g1, g2, g3⟩ := geoN hpre

@@ -26,7 +26,7 @@ open X86.Pilot.FoldStateTask (mulL redL keepW frR ofN_eq toN subW lt64 shl7)
 
 @[expose] public section
 
-def knL : Label := "_RNvNtCs4nM0eZA0bsD_19stable_lean_vm_core3gkr5known"
+def knL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core3gkr5known"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]
@@ -196,7 +196,7 @@ def Prog (m : MachineData) (d : DataMem) (k : Nat) : Prop :=
   ∀ k', sOf m ≤ k' → k' < k → ∀ p < 8, ∀ c < 2, word d (uE m k' + BitVec.ofNat 64 (16 * p + 8 * c)) = outW m k' p c
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the items' 32-value offsets below `2^64` (`eight_products`' shifts), each item's values whole
 when it has any (the Rust's `values` is padded to a multiple of 128; else the binary's `ud2`); the stack, the closure,
@@ -369,7 +369,7 @@ theorem g_add {m : MachineData} (h : (rspOf m).toNat ≥ 1360) {o : Nat} (ho : o
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [Host]
+variable [XHost]
 
 theorem gp {m : MachineData} (hpre : Pre m) :
     (G m).toNat % 32 = 0 ∧ (T m).toNat ≤ (G m).toNat ∧ (G m).toNat + 1280 ≤ (SA m).toNat ∧
@@ -545,7 +545,7 @@ theorem known_congr {d d' : DataMem} {P : BitVec 64} {len : Nat} {first n : BitV
   · simp only [hi, decide_false, Bool.false_and]
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The callees' contracts over the frame -/
 
@@ -723,14 +723,14 @@ theorem vkeep {m : MachineData} (hpre : Pre m) {k : Nat} (hv : 32 * k + 32 ≤ v
   have e := vB_nat hpre hv (o := o) (by omega)
   exact keepW hf (by rw [e]; omega) fun p hp => by rw [e]; rcases hp with hp | hp <;> omega
 
-omit [Host] in
+omit [XHost] in
 theorem shl5 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * x.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 5) = 5 from rfl]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mul_comm]
 
-omit [Host] in
+omit [XHost] in
 theorem mul8 (k : Nat) :
     BinOp.apply .mul .W64 (BitVec.ofNat 64 k) (BitVec.ofNat 64 8) = BitVec.ofNat 64 (8 * k) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -757,7 +757,7 @@ theorem onesKeep {m : MachineData} (hpre : Pre m) {j : Nat} (hj : j ≤ eOf m) {
 /-- **An item's head**: the identity when it has no values, else `known`. -/
 theorem ohead {kk : Nat} (hp : Placed code kk) (hkn : Spec (Labels.label knL) GkrKnown.Pre GkrKnown.Post)
     {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState) (hH : OH kk m k st) :
-    Eventually (step1 Host.exe) (fun st' => AtS kk m k st' ∨ AtK kk m k st') st := by
+    Eventually (stepX) (fun st' => AtS kk m k st' ∨ AtK kk m k st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hk1 := hH.ge
   have hk2 := hH.lt
@@ -875,7 +875,7 @@ theorem ohead {kk : Nat} (hp : Placed code kk) (hkn : Spec (Labels.label knL) Gk
 def LW2 (m : MachineData) (p : BitVec 64) : Prop :=
   ((G m).toNat + 24 ≤ p.toNat ∧ p.toNat < (G m).toNat + 32) ∨ ((G m).toNat + 96 ≤ p.toNat ∧ p.toNat < (G m).toNat + 1280)
 
-omit [Host] in
+omit [XHost] in
 theorem lw2Lim {m : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => (decide (24 ≤ q.2.1) && decide (q.2.2 ≤ 32)) || (decide (96 ≤ q.2.1) && decide (q.2.2 ≤ 1280))) = true)
     {p : BitVec 64} (h : ∃ q ∈ lim, (G m).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (G m).toNat + q.2.2) : LW2 m p := by
@@ -915,7 +915,7 @@ theorem mulCall {kk : Nat} (hmul : Spec (Labels.label mulL) MulUnreduced.Pre Mul
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (kk + i) → rspOf st2.data = G m + BitVec.ofNat 64 32 →
       AccD m a b st2.data.dmem →
       SameOutside st1.data.dmem st2.data.dmem (fun p => (G m).toNat + 992 ≤ p.toNat ∧ p.toNat < (G m).toNat + 1248) →
-      Saved st1.data st2.data → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st1 :=
+      Saved st1.data st2.data → Eventually (stepX) R st2) : Eventually (stepX) R st1 :=
   call_leaf hpc1 hmul (mulPre hpre hk hs hr ho hsp h1 h2 h3 h4 h5 h6 h7) fun st2 hpc2 hsp2 hQ => by
     obtain ⟨h1', h2', h3'⟩ := mulGet hpre hs hr ho ha hb hQ
     exact cont st2 hpc2 (hsp2.trans (by rw [hsp, BitVec.add_assoc]; rfl)) h1' h2' h3'
@@ -931,7 +931,7 @@ theorem redCall {kk : Nat} (hred : Spec (Labels.label redL) AccReduce.Pre AccRed
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (kk + i) → rspOf st2.data = G m + BitVec.ofNat 64 32 →
       ElD m oO (fun e c => mulE (a e 0) (a e 1) (b e 0) (b e 1) c) st2.data.dmem →
       SameOutside st1.data.dmem st2.data.dmem (fun p => (G m).toNat + oO ≤ p.toNat ∧ p.toNat < (G m).toNat + oO + 128) →
-      Saved st1.data st2.data → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st1 :=
+      Saved st1.data st2.data → Eventually (stepX) R st2) : Eventually (stepX) R st1 :=
   call_leaf hpc1 hred (redPre hpre hk ha ho hsp h1 h2 h3 ht) fun st2 hpc2 hsp2 hQ => by
     obtain ⟨h1', h2', h3'⟩ := redGet hpre h3 ha ho hacc hQ
     exact cont st2 hpc2 (hsp2.trans (by rw [hsp, BitVec.add_assoc]; rfl)) h1' h2' h3'
@@ -974,7 +974,7 @@ theorem childEl {m : MachineData} (hpre : Pre m) {k : Nat} (hv : 32 * k + 32 ≤
   unfold vw
   rw [show 64 * e + 16 * c + 8 * h = 16 * (4 * e + c) + 8 * h by omega]
 
-omit [Host] in
+omit [XHost] in
 theorem keepR_cs : ∀ q ∈ keepR, calleeSaved q = true := by
   intro q hq
   simp only [keepR, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -989,7 +989,7 @@ theorem accKeep {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64
 /-- **Back from `known`**: the identity when the rows are known, else the first children's product. -/
 theorem kstep {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState) (hK : AtK kk m k st) :
-    Eventually (step1 Host.exe) (fun st' => AtS kk m k st' ∨
+    Eventually (stepX) (fun st' => AtS kk m k st' ∨
       (Mid kk m k 80 st' ∧ AccD m (ch0 m k) (ch1 m k) st'.data.dmem)) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hk1 := hK.ge
@@ -1093,7 +1093,7 @@ theorem kstep {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) 
 theorem r1 {kk : Nat} (hp : Placed code kk) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState) (hM : Mid kk m k 80 st)
     (hA : AccD m (ch0 m k) (ch1 m k) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => Mid kk m k 83 st' ∧ ElD m 224 (p01 m k) st'.data.dmem) st := by
+    Eventually (stepX) (fun st' => Mid kk m k 83 st' ∧ ElD m 224 (p01 m k) st'.data.dmem) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hwf, -, -⟩ := envF hpre hM.base.fix.kept hM.rsp (Host.addrOf (kk + 83)).toBitVec
   have hm := matchR hpre hM.rsp hM.r13 (Host.addrOf (kk + 83)).toBitVec
@@ -1120,7 +1120,7 @@ theorem r1 {kk : Nat} (hp : Placed code kk) (hred : Spec (Labels.label redL) Acc
 theorem g2 {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState) (hM : Mid kk m k 83 st)
     (hP : ElD m 224 (p01 m k) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => Mid kk m k 102 st' ∧ ElD m 224 (p01 m k) st'.data.dmem ∧
+    Eventually (stepX) (fun st' => Mid kk m k 102 st' ∧ ElD m 224 (p01 m k) st'.data.dmem ∧
       AccD m (ch2 m k) (ch3 m k) st'.data.dmem) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hkd := hM.base.fix.kept
@@ -1160,7 +1160,7 @@ theorem g2 {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) Mul
 theorem r2 {kk : Nat} (hp : Placed code kk) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState) (hM : Mid kk m k 102 st)
     (hP : ElD m 224 (p01 m k) st.data.dmem) (hA : AccD m (ch2 m k) (ch3 m k) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => Mid kk m k 105 st' ∧ ElD m 224 (p01 m k) st'.data.dmem ∧
+    Eventually (stepX) (fun st' => Mid kk m k 105 st' ∧ ElD m 224 (p01 m k) st'.data.dmem ∧
       ElD m 352 (p23 m k) st'.data.dmem) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hwf, -, -⟩ := envF hpre hM.base.fix.kept hM.rsp (Host.addrOf (kk + 105)).toBitVec
@@ -1190,7 +1190,7 @@ theorem r2 {kk : Nat} (hp : Placed code kk) (hred : Spec (Labels.label redL) Acc
 theorem m3 {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState) (hM : Mid kk m k 105 st)
     (hP : ElD m 224 (p01 m k) st.data.dmem) (hQ' : ElD m 352 (p23 m k) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => Mid kk m k 109 st' ∧ AccD m (p01 m k) (p23 m k) st'.data.dmem) st := by
+    Eventually (stepX) (fun st' => Mid kk m k 109 st' ∧ AccD m (p01 m k) (p23 m k) st'.data.dmem) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hwf, -, -⟩ := envF hpre hM.base.fix.kept hM.rsp (Host.addrOf (kk + 109)).toBitVec
   have hm := matchR hpre hM.rsp hM.r13 (Host.addrOf (kk + 109)).toBitVec
@@ -1216,7 +1216,7 @@ theorem m3 {kk : Nat} (hp : Placed code kk) (hmul : Spec (Labels.label mulL) Mul
 theorem r3 {kk : Nat} (hp : Placed code kk) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState) (hM : Mid kk m k 109 st)
     (hA : AccD m (p01 m k) (p23 m k) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => Mid kk m k 112 st' ∧ ElD m 96 (prd m k) st'.data.dmem) st := by
+    Eventually (stepX) (fun st' => Mid kk m k 112 st' ∧ ElD m 96 (prd m k) st'.data.dmem) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hwf, -, -⟩ := envF hpre hM.base.fix.kept hM.rsp (Host.addrOf (kk + 112)).toBitVec
   have hm := matchR hpre hM.rsp hM.r13 (Host.addrOf (kk + 112)).toBitVec
@@ -1242,7 +1242,7 @@ theorem r3 {kk : Nat} (hp : Placed code kk) (hred : Spec (Labels.label redL) Acc
 /-- **To the store**, the products in place. -/
 theorem bstep {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState)
     (hM : Mid kk m k 112 st) (hR : ElD m 96 (prd m k) st.data.dmem) :
-    Eventually (step1 Host.exe) (AtS kk m k) st := by
+    Eventually (stepX) (AtS kk m k) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hwf, hm, hld⟩ := envF hpre hM.base.fix.kept hM.rsp 0
   ok_split wB_ok with hkr hdx hsp hmem
@@ -1262,14 +1262,14 @@ theorem bstep {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) 
   have hv := hM.vl
   simp only [hM.nk, Bool.false_eq_true, or_false, show ¬vN m ≤ 32 * k by omega, ↓reduceIte]
 
-omit [Host] in
+omit [XHost] in
 theorem shl9 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 9) = BitVec.ofNat 64 (512 * x.toNat) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 9) = 9 from rfl]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.mul_comm]
 
-omit [Host] in
+omit [XHost] in
 /-- The next item's value pointers. -/
 theorem vB_next (m : MachineData) (k c : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 512) (vB m k + BitVec.ofNat 64 c) = vB m (k + 1) + BitVec.ofNat 64 c := by
@@ -1316,7 +1316,7 @@ theorem base_next {m : MachineData} (hpre : Pre m) {k : Nat} (hk0 : sOf m ≤ k)
 
 /-- **An item's store**: the next item's head, or past the last. -/
 theorem tail {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) {k : Nat} (st : MachineState)
-    (hS : AtS kk m k st) : Eventually (step1 Host.exe) (fun st' => OH kk m (k + 1) st' ∨ EX kk m st') st := by
+    (hS : AtS kk m k st) : Eventually (stepX) (fun st' => OH kk m (k + 1) st' ∨ EX kk m st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hk1 := hS.ge
   have hk2 := hS.lt
@@ -1408,7 +1408,7 @@ theorem tail {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) {
 
 /-- **Past the last item**: the pops and the return. -/
 theorem exit {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX kk m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have hmS : Mapped st.data.dmem (SA m) 56 :=
     (mapped_sub hpre.kMap hpre.kNw (by omega) (by omega)).of_kept hX.fix.kept
@@ -1447,7 +1447,7 @@ theorem exit {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (
 
 /-- **The entry**: the prologue, the closure read, the first item's head (or no items). -/
 theorem entry {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => OH kk m (sOf m) st ∨ EX kk m st) ⟨m, Host.addrOf kk⟩ := by
+    Eventually (stepX) (fun st => OH kk m (sOf m) st ∨ EX kk m st) ⟨m, Host.addrOf kk⟩ := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hsa, hg, ht⟩ := geo hpre.kLo
   have hmS : Mapped m.dmem (SA m) 56 := mapped_sub hpre.kMap hpre.kNw (b := SA m) (n' := 56) (by omega) (by omega)
@@ -1581,7 +1581,7 @@ theorem spec {kk : Nat} (hp : Placed code kk) (hkn : Spec (Labels.label knL) Gkr
   refine Sym.loop (Q := Ret m) (fun n st => ∃ k, OH kk m k st ∧ n = eOf m - k) (fun n st hI => ?_) ⟨_, hO, rfl⟩
   obtain ⟨k, hO, hn⟩ := hI
   have hlt := hO.lt
-  have after : ∀ st', AtS kk m k st' → Eventually (step1 Host.exe)
+  have after : ∀ st', AtS kk m k st' → Eventually (stepX)
       (fun s => Ret m s ∨ ∃ n' < n, ∃ k', OH kk m k' s ∧ n' = eOf m - k') st' := fun st' hS =>
     Eventually.bind (tail hp hpre st' hS) fun s h => h.elim
       (fun hO' => .done _ (.inr ⟨eOf m - (k + 1), by omega, k + 1, hO', rfl⟩))

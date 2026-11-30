@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- At an arm's start: the pair and coefficient in R15, R13, `self` at R8. -/
 structure D36 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -83,7 +83,7 @@ theorem roW0 {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) {d : 
   have h := roW hpre hi hf hnw ho hk (o := 0) hn
   rwa [BitVec.add_zero] at h
 
-omit [Host] in
+omit [XHost] in
 theorem q_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
     BinOp.apply .udiv .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 S) =
       BitVec.ofNat 64 (8 * i / S) := by
@@ -93,7 +93,7 @@ theorem q_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (a := S) hS, Nat.mod_eq_of_lt (a := 8) (by omega),
     Nat.mul_comm i 8, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hi)]
 
-omit [Host] in
+omit [XHost] in
 theorem r_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
     BinOp.apply .umod .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 i) (BitVec.ofNat 64 8)) (BitVec.ofNat 64 S) =
       BitVec.ofNat 64 (8 * i % S) := by
@@ -103,16 +103,16 @@ theorem r_eval {i S : Nat} (hi : 8 * i < 2 ^ 64) (hS : S < 2 ^ 64) :
   rw [Nat.mod_eq_of_lt (a := i) (by omega), Nat.mod_eq_of_lt (a := S) hS, Nat.mod_eq_of_lt (a := 8) (by omega),
     Nat.mul_comm i 8, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)]
 
-omit [Host] in
+omit [XHost] in
 theorem add_self_ofNat (q : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 q) (BitVec.ofNat 64 q) = BitVec.ofNat 64 (2 * q) := by
   simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_add, Nat.two_mul]
 
-omit [Host] in
+omit [XHost] in
 /-- `row`'s range test, as `bad`. -/
 theorem whirBad (d : MachineData) :
     WhirRow.bad d = bad (d.regs.get64 .rsi) (d.regs.get64 .rdx) (d.regs.get64 .rcx) := rfl
-omit [Host] in
+omit [XHost] in
 theorem whir8Bad (d : MachineData) :
     WhirRow8.bad d = bad (d.regs.get64 .rsi) (d.regs.get64 .rdx) (d.regs.get64 .rcx) := rfl
 
@@ -168,7 +168,7 @@ abbrev EH (m d : MachineData) : Env := Env.ofMachine d [(Fb m, 1280), (spP m, 8)
 
 /-- **A chunk's head**: the pair and coefficient, the variant. -/
 theorem head {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : H23 k m i st) : Eventually (step1 Host.exe) (fun st' => D36 k m i st' ∨ D158 k m i st') st := by
+    (hH : H23 k m i st) : Eventually (stepX) (fun st' => D36 k m i st' ∨ D158 k m i st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5, g6⟩ := gp hpre
   have hk := hH.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
@@ -306,7 +306,7 @@ theorem ea_lw {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState} (hB
 /-- **The `F128` arm**: `row`'s arguments from `self`, lane `2 m`. -/
 theorem armF {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hD : D36 k m i st) :
-    Eventually (step1 Host.exe) (P47 k m i) st := by
+    Eventually (stepX) (P47 k m i) st := by
   have hk := hD.bs.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
   let E := EA m st.data (Host.addrOf (k + 47)).toBitVec
@@ -357,7 +357,7 @@ theorem armF {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) Whi
 /-- **The `F64` arm**: `row`'s arguments from `self`, lane `2 m`. -/
 theorem armS {k : Nat} (hp : Placed code k) (hrow8 : Spec (Labels.label row8L) WhirRow8.Pre WhirRow8.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hD : D158 k m i st) :
-    Eventually (step1 Host.exe) (P169 k m i) st := by
+    Eventually (stepX) (P169 k m i) st := by
   have hk := hD.bs.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
   let E := EA m st.data (Host.addrOf (k + 169)).toBitVec

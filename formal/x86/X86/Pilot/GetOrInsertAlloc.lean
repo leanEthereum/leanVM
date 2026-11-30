@@ -40,7 +40,7 @@ theorem szS_eval [Labels] {E : Env} {m : MachineData} (hL : E.load 1 16 8 = nW m
     omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- `wA2`'s environment: the frame. -/
 abbrev EA2 (k : Nat) (m : MachineData) (d : MachineData) : Env :=
@@ -50,7 +50,7 @@ abbrev EA2 (k : Nat) (m : MachineData) (d : MachineData) : Env :=
 abbrev EB (m : MachineData) (d : MachineData) : Env :=
   Env.ofMachine d [(G m, 176), (selfOf m, 32)] (fun _ => 0) 0
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem g8 (m : MachineData) : G m + BitVec.ofNat 64 8 = R 160 m := by
   unfold G R
   apply BitVec.eq_of_toNat_eq
@@ -80,7 +80,7 @@ theorem toAlloc {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData} (hpre : Pre m)
     {st1 : MachineState} (hm1 : Match (EA k m) wA.S1 st1.data) (hpc1 : st1.pc = Host.addrOf (k + 29))
     (hg : grOf m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 34) ∧ ∃ Q, AfterAlloc m Q st.data) st1 := by
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 34) ∧ ∃ Q, AfterAlloc m Q st.data) st1 := by
   have hwf := EA_wf (k := k) hpre
   ok_split wA_ok with a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11
   have g := hpre.geo

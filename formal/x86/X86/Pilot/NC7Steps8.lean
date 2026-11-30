@@ -17,7 +17,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Model X86.Pilot.NC7In
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- Where the inputs' loops write: the frame and windows below the return address, the state. -/
 def WS (m : MachineData) (sP : BitVec 64) (q : BitVec 64) : Prop :=
@@ -28,7 +28,7 @@ theorem blk_apart {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64}
     (hn : 0 < n) : Apart p n (WB m) (WIN + 41720) :=
   AllocZeroed.fresh_apart ⟨hb.nw, hb.fresh, hb.map, hb.rg⟩ hn hpre.fMap (by omega) hpre.fNw
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem slot_lt {m : MachineData} {g' : Nat} (h1 : sOf m ≤ g') (h2 : g' < eOf m) {o : Nat} (ho : o < 24) :
     24 * (g' - sOf m) + o < 24 * (eOf m - sOf m) := by
   have : 24 * (g' - sOf m) + 24 ≤ 24 * (eOf m - sOf m) := by
@@ -132,7 +132,7 @@ theorem ws_off {m : MachineData} (hpre : Pre m) {ws : List (Nat × BitVec 64)} {
   rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h
   exact notIn_fr2 hpre (by omega) (by omega) (by omega) h
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem wsB_off (m : MachineData) (g : Nat) (sP uP : BitVec 64) : wsOff (wsB m g sP uP) 184 696 = true := by
   simp [wsOff, wsB, wsG, wsE, wsX]
 
@@ -146,7 +146,7 @@ theorem Loaded.keep {m : MachineData} (hpre : Pre m) {g : Nat} {sP : BitVec 64} 
   exact not_inRange_of_apart (blk_apart hpre hb (by decide)) hb.nw hpre.fNw (i := 8 * k + i) (by omega)
     ((hX _ hq).mono (by omega))
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- **A column stored**: lane `l`'s words `w` (at `4096 l + 8 w + 64 i`) loaded, the rest kept. -/
 theorem Loaded.col {m : MachineData} {g : Nat} {sP : BitVec 64} {l w : Nat} (hl : l < 25) (hw : w < 8)
     {d d' : DataMem} (hnw : NoWrap sP 102400) (h : Loaded m g sP l w d) {X : BitVec 64 → Prop}

@@ -54,7 +54,7 @@ theorem addL {g c X s : Nat} (hg : g + 16 * c ≤ 2 ^ 64) (hgl : g < 2 ^ 64) (h 
   · omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The lanes and the weights' rows as numbers. -/
 theorem lanes {m : MachineData} (hpre : Pre m) {t : Nat} (ht : t < nT m) :
@@ -103,8 +103,8 @@ theorem xcall {k : Nat} (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAt
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 194) → rspOf st2.data = G m + BitVec.ofNat 64 128 →
       st2.data.regs.get64 .rax = xW m t q j 0 → st2.data.regs.get64 .rdx = xW m t q j 1 → Ww m b t st2 →
       (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r) →
-      SameOutside st1.data.dmem st2.data.dmem (limF m [(0, 0, 120)]) → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      SameOutside st1.data.dmem st2.data.dmem (limF m [(0, 0, 120)]) → Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hW.rw.iv.it.bk
   have hb : b ≤ eOf m := Nat.le_of_lt hB.lt

@@ -26,7 +26,7 @@ theorem mixB_known : knownOk 2 mixB (knownOf 2 mixB) = true := by decide +kernel
 theorem chiB_known : knownOk 3 chiB (knownOf 3 chiB) = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A turn's environment and starting `Match`.** -/
 theorem m_match {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP4 m) {k i j r z t : Nat}
@@ -70,7 +70,7 @@ theorem m_match {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP4 m) {k i j r 
   rw [heq]
   exact h1
 
-omit [Host] in
+omit [XHost] in
 /-- RBX kept by a turn. -/
 theorem m_rbx {t : Nat} {S : SState} (h : memOk t S = true) : S.reg .rbx = some (.reg .rbx) := by
   unfold memOk at h
@@ -81,7 +81,7 @@ theorem m_rbx {t : Nat} {S : SState} (h : memOk t S = true) : S.reg .rbx = some 
 /-- **A turn before the last.** -/
 theorem mstepA {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP4 m)
     {i j r z t : Nat} {ra : Nat → Nat → BitVec 64} (st : MachineState) (hH : H254 k c m i j r z ra t st)
-    (ht : t < 129) : Eventually (step1 Host.exe) (H254 k c m i j r z ra (t + 1)) st := by
+    (ht : t < 129) : Eventually (stepX) (H254 k c m i j r z ra (t + 1)) st := by
   obtain ⟨hwf, hm⟩ := m_match hpre hb hH
   obtain ⟨lv, hlv, hall⟩ := wM_some hH.lt
   refine walk_cases hp hlv hwf (fun lf hlf => mLeaf_ret (hall lf hlf) _ k) hH.pc hm
@@ -99,7 +99,7 @@ theorem mstepA {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre :
 /-- **The last turn**: the next step, the next row, or the end. -/
 theorem mstepB {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) (hb : BP4 m)
     {i j r z : Nat} {ra : Nat → Nat → BitVec 64} (st : MachineState) (hH : H254 k c m i j r z ra 129 st) :
-    Eventually (step1 Host.exe) (fun st' => (z < 7 ∧ H126 k c m i j r (z + 1) (rowMix m j r z ra 130) st') ∨
+    Eventually (stepX) (fun st' => (z < 7 ∧ H126 k c m i j r (z + 1) (rowMix m j r z ra 130) st') ∨
       (z = 7 ∧ r < 4 ∧ H120 k c m i j (r + 1) (rowMix m j r z ra 130) st') ∨
       (z = 7 ∧ r = 4 ∧ H367 k c m i j (rowMix m j r z ra 130) st')) st := by
   have hR := hH.rz

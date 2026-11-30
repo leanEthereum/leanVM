@@ -89,7 +89,7 @@ theorem words_keepL {m : MachineData} (hg : (G m).toNat + 2144 ≤ 2 ^ 64) {d d'
     omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The places of the frame, the pushes and the stack. -/
 theorem gp {m : MachineData} (hpre : Pre m) :
@@ -155,7 +155,7 @@ theorem done_keep {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) 
       rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hx; exact hX _ hx)]
     exact h i' h1 h2 e he c hc
 
-omit [Host] in
+omit [XHost] in
 theorem ws_le {m : MachineData} : ∀ p ∈ ws m, p.1 ≤ 48 := by
   intro p hp
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -189,7 +189,7 @@ theorem envF {m : MachineData} (hpre : Pre m) {st : MachineState} (hk : Kept m.d
 
 /-- **The exit**: the pushes popped, the return. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : X483 k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have hmS : Mapped st.data.dmem (SA m) 56 :=
     (mapped_sub hpre.kMap hpre.kNw (by omega) (by omega)).of_kept hX.cf.kept
@@ -213,14 +213,14 @@ theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact absurd (by simp) hn
 
-omit [Host] in
+omit [XHost] in
 /-- Nothing is done before the range's start. -/
 theorem done_le {m : MachineData} {d : DataMem} {i : Nat} (h : i ≤ sOf m) : Done m d i :=
   fun _ h1 h2 => absurd (Nat.lt_of_le_of_lt h1 h2) (by omega)
 
 /-- **The prologue**: the pushes, the aligned frame, the closure's words; the first item's head, or the exit. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => H22 k m (sOf m) st ∨ X483 k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => H22 k m (sOf m) st ∨ X483 k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hsa, hg, ht⟩ := geo hpre.kLo
   have hmS : Mapped m.dmem (SA m) 56 := mapped_sub hpre.kMap hpre.kNw (b := SA m) (n' := 56) (by omega) (by omega)

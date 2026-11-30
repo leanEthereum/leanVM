@@ -21,7 +21,7 @@ open X86.Sym X86.Code.F.New_call_15
 
 @[expose] public section
 
-def blockL : Label := "_RNvCskx1YA40d1Ny_15stable_parallel5block"
+def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
 
 def regsAre (S : SState) (l : List (Reg64 × Sym)) : Bool := l.all fun p => S.reg p.1 == some p.2
 def memIs (S : SState) (r : Nat) (l : List (Nat × Sym)) : Bool := l.all fun p => loadSym S.mem r p.1 8 == p.2

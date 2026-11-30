@@ -706,7 +706,7 @@ theorem vblk_zero {m : MachineData} {c p : Nat} (hc : wOf m c = 0) : vblk m c p 
   unfold vblk; simp only [hc, ↓reduceIte]
 
 /-- **A `free` call leaf** on step `v`'s vector, then the next boundary. -/
-theorem at_free [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
+theorem at_free [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
     (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd}
     (hv : B.2.1 < sh.steps.length) {c p : Nat} (hst : stepAt sh B.2.1 = .vec c p) (hpo : p + 8 ≤ sh.sz)
     (hat : At sh C m B d) {k jr : Nat} {S : SState} {st : MachineState}
@@ -716,8 +716,8 @@ theorem at_free [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m 
     (hdi : S.reg .rdi = some (.load 0 p 8)) (hc : wOf m c ≠ 0) {B' : Bnd}
     (hv' : B'.2.1 = B.2.1 + 1) (hr : regsOk sh.sz S B.2.2 B'.2.2 = true) (hcs : ∀ p ∈ B'.2.2, calleeSaved p.1 = true)
     {Q : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' st'.data → Eventually (stepX) Q st') :
+    Eventually (stepX) Q st := by
   obtain ⟨hF, hW⟩ := nat_of hpre
   have w0 := hpre.wNw; have hsp0 := hpre.sp
   unfold NoWrap at w0
@@ -778,7 +778,7 @@ theorem reg_callIn {m d : MachineData} {as : List (Reg64 × Sym)} {r : Reg64} (h
     rw [← hqe]; exact ha a' ha''
 
 /-- **A callee call leaf** on step `v`, then the next boundary. -/
-theorem at_callee [Host] {m d : MachineData} (hpre : Pre sh C m)
+theorem at_callee [XHost] {m d : MachineData} (hpre : Pre sh C m)
     (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd}
     (hv : B.2.1 < sh.steps.length) {l : Label} {as : List (Reg64 × Sym)} (hst : stepAt sh B.2.1 = .call l as)
     (hspec : Spec (Labels.label l) (C B.2.1).Q (CPost (C B.2.1).K (C B.2.1).blk)) (hK : (C B.2.1).K ≤ stack + sh.D)
@@ -790,8 +790,8 @@ theorem at_callee [Host] {m d : MachineData} (hpre : Pre sh C m)
     (hao : argsOk sh.sz S as = true) {B' : Bnd}
     (hv' : B'.2.1 = B.2.1 + 1) (hr : regsOk sh.sz S B.2.2 B'.2.2 = true) (hcs : ∀ p ∈ B'.2.2, calleeSaved p.1 = true)
     {Q : MachineState → Prop}
-    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ st', st'.pc = Host.addrOf (k + jr) → At sh C m B' st'.data → Eventually (stepX) Q st') :
+    Eventually (stepX) Q st := by
   obtain ⟨hF, hW⟩ := nat_of hpre
   have w0 := hpre.wNw; have hsp0 := hpre.sp
   unfold NoWrap at w0
@@ -836,7 +836,7 @@ variable [AllocModel] {sh : Shape} {C : Nat → Callee}
 
 variable (sh C) in
 /-- The return. -/
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post sh C m st.data
 
 theorem exit_cs [Labels] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
@@ -847,7 +847,7 @@ theorem exit_cs [Labels] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p �
   exact exit_saved hm (r := 1) rfl (frame_ok hpre hB hat.eff).1 hpop
     (fun p hp => ⟨by have := hsv p hp; omega, hat.saves p hp⟩) fun q hq hn => hat.keep q hq (hk q hq hn)
 
-theorem ret_exit [Host] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
+theorem ret_exit [XHost] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8)
     {B : Bnd} (hB : B.2.1 ≤ sh.steps.length) (hat : At sh C m B d) {ret : BitVec 64} {S : SState}
     {st : MachineState} (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) ret) S st.data)
     (hww : writesWithin S [(1, 0, 8)] = true) (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 16 : Nat) : Int)))
@@ -859,14 +859,14 @@ theorem ret_exit [Host] {m d : MachineData} (hpre : Pre sh C m) (hsv : ∀ p ∈
   · rw [show sh.P + 16 = sh.P + 8 + 8 by omega, BitVec.ofNat_add, ← BitVec.add_assoc, rsp_eq]
 
 /-- **A tail jump to `free`** on the last step's vector. -/
-theorem tail_exit [Host] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
+theorem tail_exit [XHost] (hfree : Spec (Labels.label "free") FreePre FreePost) {m d : MachineData}
     (hpre : Pre sh C m) (hsv : ∀ p ∈ sh.saves, 8 ≤ p.2 ∧ p.2 + 8 ≤ sh.P + 8) {B : Bnd}
     (hv1 : B.2.1 + 1 = sh.steps.length) {c p : Nat} (hst : stepAt sh B.2.1 = .vec c p) (hpo : p + 8 ≤ sh.sz)
     (hat : At sh C m B d) {ret : BitVec 64} {S : SState}
     {st : MachineState} (hm : Match (Env.ofMachine d (R sh m) (fun _ => 0) ret) S st.data)
     (hww : writesWithin S [(1, 0, 8)] = true) (hsp : S.reg .rsp = some (.ptr 1 ((sh.P + 8 : Nat) : Int)))
     (hpc : st.pc = Labels.label "free") (hdi : S.reg .rdi = some (.load 0 p 8)) (hc : wOf m c ≠ 0)
-    (hex : exitOk sh S B.2.2 = true) : Eventually (step1 Host.exe) (Ret sh C m) st := by
+    (hex : exitOk sh S B.2.2 = true) : Eventually (stepX) (Ret sh C m) st := by
   obtain ⟨d', pc⟩ := st
   simp only at hpc
   subst hpc
@@ -973,7 +973,7 @@ theorem cap_of [Labels] {m d : MachineData} (hpre : Pre sh C m) {B : Bnd} (hat :
 
 /-- **The contract**: placed anywhere, a code whose walks pass the check frees every block, each callee's by its
 contract (`free` and the callees' contracts as hypotheses). -/
-theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
+theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs : List Bnd} (hp : Placed c k)
     (hok : allOk sh c jt bs = true) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hC : ∀ v < sh.steps.length, ∀ l as, stepAt sh v = .call l as →
       Spec (Labels.label l) (C v).Q (CPost (C v).K (C v).blk) ∧ (C v).K ≤ stack + sh.D ∧
@@ -984,7 +984,7 @@ theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs 
   obtain ⟨hvo, hsv⟩ := offOk_spec hoff
   have main : ∀ n b, bs.length - b = n → b < bs.length → (bget bs b).2.1 ≤ sh.steps.length → ∀ st : MachineState,
       st.pc = Host.addrOf (k + (bget bs b).1) → At sh C m (bget bs b) st.data →
-      Eventually (step1 Host.exe) (Ret sh C m) st := by
+      Eventually (stepX) (Ret sh C m) st := by
     intro n
     refine Nat.strongRecOn n ?_
     intro n ih b hn hbl hvl st hpc hat
@@ -998,7 +998,7 @@ theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {bs 
       have hww := (leaf_base hlok).2
       have next : ∀ i, b < i → i < bs.length → (bget bs i).2.1 ≤ sh.steps.length → ∀ st2 : MachineState,
           st2.pc = Host.addrOf (k + (bget bs i).1) → At sh C m (bget bs i) st2.data →
-          Eventually (step1 Host.exe) (Ret sh C m) st2 :=
+          Eventually (stepX) (Ret sh C m) st2 :=
         fun i hbi hil hv2 st2 hpc2 hat2 => ih (bs.length - i) (by omega) i rfl hil hv2 st2 hpc2 hat2
       cases hstp : stepAt sh (bget bs b).2.1 with
       | vec c p =>

@@ -20,8 +20,8 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 def growL : Label :=
-  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecNtNtCs5mKFik2dM8y_10stable_pcs10stack_open10StackClaimE8grow_one\
-Cs4nM0eZA0bsD_19stable_lean_vm_core"
+  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecNtNtCs0YqWd25m9hN_10stable_pcs10stack_open10StackClaimE8grow_one\
+CsadhuIQTyA0g_19stable_lean_vm_core"
 
 variable [AllocModel]
 
@@ -158,7 +158,7 @@ theorem oldW {m : MachineData} (hpre : Pre m) :
     ∀ i < stack + 304, ¬InRange (ptrM m) (blkM m) (W 296 m + BitVec.ofNat 64 i) :=
   oldOut hpre hpre.stk.wNw hpre.bW
 
-variable [Host] in
+variable [XHost] in
 /-- **Back from `grow_one`**: the header's new block read, the spills reloaded, the store's point. -/
 theorem afterCall {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hfull : lenM m = capM m)
     (hmiss : ∀ t < lenM m, word m.dmem (slot m t) ≠ mnOf m) {d1 : MachineData} (hrdi : reg d1 .rdi = gv m)
@@ -169,7 +169,7 @@ theorem afterCall {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     (h15 : reg d1 .r15 = mnOf m) {st2 : MachineState}
     (hpc2 : st2.pc = Host.addrOf (k + 36)) (hsp2 : rspOf st2.data = rspOf d1 + 8#64)
     (hq : GrowOne.Post 8 32 d1 st2.data) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 39) ∧ St m st) st2 := by
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 39) ∧ St m st) st2 := by
   obtain ⟨hV1, hv0, hv8, hv16, hl1⟩ := hdr_keep hpre hfr1 hk1
   have hcap1 : capAt d1.dmem (gv m) = capM m := by unfold capAt capM capAt; rw [hv0]
   have hblk1 : blkAt d1.dmem (gv m) 32 = blkM m := by unfold blkM blkAt; rw [hcap1]; rfl

@@ -15,7 +15,7 @@ open X86.Pilot.WdcLoopKit (walkFr)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The words after the table's read: the pushes, the return address, `queries`. -/
 def wsA (m : MachineData) : List (Nat × BitVec 64) := ws0 m ++ [(72, qp m), (80, ql m)]
@@ -66,7 +66,7 @@ theorem tbl_keep {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutsid
 /-- **The table's read and the first `malloc`**. -/
 theorem stepT {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hT : AtT k m st) :
-    Eventually (step1 Host.exe) (At44 k m) st := by
+    Eventually (stepX) (At44 k m) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   have hsh := hT.sh

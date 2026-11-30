@@ -18,7 +18,7 @@ theorem eval_ptrS [Labels] {env : Env} {r : Nat} {b : BitVec 64} {sz : Nat} (h :
   show env.base r + _ = _
   rw [Env.base_eq h]
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The frame words and `self`'s words miss the call's return slot. -/
 theorem ret_out {m : MachineData} (hpre : Pre m) :
@@ -39,7 +39,7 @@ theorem ret_out {m : MachineData} (hpre : Pre m) :
 /-- **The capacity test**: the store's point, through `grow_one` when full. -/
 theorem full {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16))
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 11)) (hH : Hd m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 16) ∧ St m st') st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 16) ∧ St m st') st := by
   obtain ⟨hB, hW, h0, w0, s0, sW, wG, sG, b0, hv⟩ := geo hpre
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre
   obtain ⟨hvM0, hvN⟩ := hdr_ok hpre

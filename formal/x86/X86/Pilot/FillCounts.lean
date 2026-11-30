@@ -74,7 +74,7 @@ theorem fL_ok : (fL.S3.reg .rax == some (.lit 1) && fL.S3.reg .rcx == some (.reg
     fL.S4.regions == [24, 168, 4, 24, 8, 8]) = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 def sOf (m : MachineData) : Nat := (m.regs.get64 .rsi).toNat
 def eOf (m : MachineData) : Nat := (m.regs.get64 .rdx).toNat
@@ -154,10 +154,10 @@ def Post (m m' : MachineData) : Prop :=
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [Host] in
+omit [XHost] in
 theorem fk_add (m : MachineData) : Fk m + BitVec.ofNat 64 16 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [Host] in
+omit [XHost] in
 theorem fk_nat {m : MachineData} (hpre : Pre m) : (Fk m).toNat + 16 = (rspOf m).toNat := by
   have h := hpre.kLo
   unfold Fk
@@ -216,7 +216,7 @@ structure Rd (m : MachineData) (d : DataMem) (i : Nat) : Prop where
   gp : word d (gpOf m + BitVec.ofNat 64 (8 * (bcAt m i).toNat)) = valAt m i
   ret : word d (Fk m + BitVec.ofNat 64 16) = word m.dmem (rspOf m)
 
-omit [Host] in
+omit [XHost] in
 theorem rd_of {m : MachineData} (hpre : Pre m) {i : Nat} (hge : sOf m ≤ i) (hlt : i < eOf m) {d : DataMem}
     (hf : SameOutside m.dmem d (fun p => InRange (outOf m) (8 * (i - sOf m)) p ∨ InRange (Fk m) 16 p)) :
     Rd m d i := by
@@ -239,13 +239,13 @@ theorem rd_of {m : MachineData} (hpre : Pre m) {i : Nat} (hge : sOf m ≤ i) (hl
   unfold NoWrap at k0
   range_omega
 
-omit [Host] in
+omit [XHost] in
 theorem fA_wf {m : MachineData} (hpre : Pre m) :
     (Env.ofMachine m [(Fk m, 24), (clOf m, 32), (capsOf m, 16), (trOf m, 168)] (fun _ => 0) 0).WF :=
   Env.wf_of ⟨⟨hpre.kMap, hpre.kNw⟩, ⟨hpre.cMap, hpre.cNw⟩, ⟨hpre.pMap, hpre.pNw⟩, ⟨hpre.tMap, hpre.tNw⟩, trivial⟩
     (by simp [hpre.kc, hpre.kp, hpre.kt, hpre.cp, hpre.ct, hpre.pt])
 
-omit [Host] in
+omit [XHost] in
 theorem wf_EL {m : MachineData} (hpre : Pre m) {i : Nat} (hge : sOf m ≤ i) (hlt : i < eOf m) {d : MachineData}
     (hkd : Kept m.dmem d.dmem) : (EL m d i).WF := by
   have hc := hpre.idx i hge hlt
@@ -327,7 +327,7 @@ theorem match_EL {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st : Mach
 
 /-- **A slot**: `gpow` at count `i` into slot `i`; the head with `i + 1`, or the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : NHead k m i st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ NHead k m (i + 1) st') st := by
+    (hH : NHead k m i st) : Eventually (stepX) (fun st' => Ret m st' ∨ NHead k m (i + 1) st') st := by
   have hge := hH.ge
   have hlt := hH.lt
   have hc := hpre.idx i hge hlt

@@ -234,7 +234,7 @@ theorem lanesAt_eq {d : DataMem} {p : BitVec 64} {S : KeccakState}
   rw [lane_ofFn hj, h j hj, UInt64.ofBitVec_toBitVec]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: fewer than 136 bytes buffered; `self`, `data` and the stack data memory, apart, not wrapping; the
 stack aligned and DF clear, as at a call; the round constants, apart from `self` and the stack. -/
@@ -339,7 +339,7 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
   exact ⟨hpre.sNw, f0, hF, hpre.dLt, hpre.sF, hpre.sd, hpre.dF, by unfold Fr; rw [toNat_add_ofNat _ _ (by omega)],
     (m.regs.get64 .rdx).isLt⟩
 
-omit [Host] in
+omit [XHost] in
 theorem fr_add (m : MachineData) : Fr m + BitVec.ofNat 64 192 = rspOf m := by
   unfold Fr F
   rw [← add_ofNat_add]
@@ -383,7 +383,7 @@ theorem frame2 {m d : MachineData} (hpre : Pre m) {ret : BitVec 64} {S : SState}
     exact .inr ((inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
       ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩)
 
-omit [Host] in
+omit [XHost] in
 /-- A byte of part of a range, the part possibly empty. -/
 theorem widen0 {a p : BitVec 64} {o n N : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) (hle : o + n ≤ N)
     (ha : NoWrap a N) : InRange a N p := by
@@ -458,7 +458,7 @@ structure AtC (k : Nat) (m : MachineData) (t c b : Nat) (st : MachineState) : Pr
 
 /-- **The head to `memcpy`**: the bound checks never trap. -/
 theorem toC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t c b : Nat} (st : MachineState)
-    (hH : Head k m t c b st) : Eventually (step1 Host.exe) (AtC k m t c b) st := by
+    (hH : Head k m t c b st) : Eventually (stepX) (AtC k m t c b) st := by
   have hb := hH.b136
   have hc := hH.cle
   have hl : lenOf m < 2 ^ 64 := (m.regs.get64 .rdx).isLt
@@ -493,7 +493,7 @@ theorem toC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t c
 /-- **`memcpy`**: the turn's bytes of `data` into the buffer. -/
 theorem copyStep {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}
     (hpre : Pre m) {t c b : Nat} (st : MachineState) (hC : AtC k m t c b st) :
-    Eventually (step1 Host.exe) (AtM k m t c b) st := by
+    Eventually (stepX) (AtM k m t c b) st := by
   obtain ⟨s0, f0, fr, d0, sF, sd, dF, frN, hl⟩ := geo hpre
   have hb := hC.b136
   have hc := hC.cle
@@ -602,7 +602,7 @@ theorem retLeaf {m d : MachineData} (hpre : Pre m) {ret : BitVec 64} {S : SState
 
 /-- **Back from `memcpy`**: the return (data used up, the buffer not full), or `keccak_f` (the buffer full). -/
 theorem mStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t c b : Nat} (st : MachineState)
-    (hA : AtM k m t c b st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ AtF k m t c b st') st := by
+    (hA : AtM k m t c b st) : Eventually (stepX) (fun st' => Ret m st' ∨ AtF k m t c b st') st := by
   obtain ⟨s0, f0, fr, _, sF, _, _, frN, hl⟩ := geo hpre
   have hb := hA.b136
   have hc := hA.cle
@@ -699,7 +699,7 @@ theorem mStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t
 /-- **`keccak_f`, then the walk back**: the head with the next block, or the return. -/
 theorem fStep {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
     {m : MachineData} (hpre : Pre m) {t c b : Nat} (st : MachineState) (hF : AtF k m t c b st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ ∃ c' b', c < c' ∧ Head k m (t + 1) c' b' st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ ∃ c' b', c < c' ∧ Head k m (t + 1) c' b' st') st := by
   obtain ⟨s0, f0, fr, _, sF, _, _, frN, hl⟩ := geo hpre
   have r0 := hpre.rcNw
   have rS := hpre.rcS
@@ -789,7 +789,7 @@ theorem fStep {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Perm
 
 /-- **The entry**: the saves pushed, the head with nothing consumed. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (Head k m 0 0 (nOf m)) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (Head k m 0 0 (nOf m)) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨s0, f0, fr, _, sF, _, _, frN, hl⟩ := geo hpre
   have hn := hpre.n136
   let E := EL m m 0

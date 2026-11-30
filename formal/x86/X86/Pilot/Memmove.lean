@@ -244,16 +244,16 @@ theorem rep_loop_bw {m : MachineData} {s t : BitVec 64} {n : Nat} (hsm : Mapped 
     · exact (steps_fields _ _ _ _ _ _ _ _).2.2.trans hM.df
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **`rep movsb` forward, the destination at or below the source.** -/
 theorem rep_movsb_fw_ok {k : Nat} {p : Program} (hdp : (movsbD :: p).IsInfixAt Host.prog k) {m : MachineData}
     (hdf : m.df = false) {s t : BitVec 64} {n : Nat} (hs : m.regs.get64 .rsi = s) (ht : m.regs.get64 .rdi = t)
     (hn : m.regs.get64 .rcx = BitVec.ofNat 64 n) (hn64 : n < 2 ^ 64) (hsm : Mapped m.dmem s n)
     (htm : Mapped m.dmem t n) (hsw : NoWrap s n) (htw : NoWrap t n) (hts : t.toNat ≤ s.toNat) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ RepOut m s t n st.data)
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 1) ∧ RepOut m s t n st.data)
       ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+  apply X86.eventually_of_interp hdp
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.movs true) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp
@@ -275,9 +275,9 @@ theorem rep_movsb_bw_ok {k : Nat} {p : Program} (hdp : (movsbD :: p).IsInfixAt H
     (ht : m.regs.get64 .rdi = t + BitVec.ofNat 64 n - BitVec.ofNat 64 1)
     (hn : m.regs.get64 .rcx = BitVec.ofNat 64 n) (hn64 : n < 2 ^ 64) (hsm : Mapped m.dmem s n)
     (htm : Mapped m.dmem t n) (hsw : NoWrap s n) (htw : NoWrap t n) (hst : s.toNat < t.toNat) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ RepOutB m s t n st.data)
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 1) ∧ RepOutB m s t n st.data)
       ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+  apply X86.eventually_of_interp hdp
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.movs true) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp
@@ -303,14 +303,14 @@ def cldD : Directive := .instr (.regular .W64 .W64 .cld)
 
 /-- **`std` sets the direction flag.** -/
 theorem std_ok {k : Nat} {p : Program} (hdp : (stdD :: p).IsInfixAt Host.prog k) (m : MachineData) :
-    Eventually (step1 Host.exe) (fun st => st = ⟨{ m with df := true }, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+    Eventually (stepX) (fun st => st = ⟨{ m with df := true }, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
+  apply X86.eventually_of_interp hdp
   exact rfl
 
 /-- **`cld` clears it.** -/
 theorem cld_ok {k : Nat} {p : Program} (hdp : (cldD :: p).IsInfixAt Host.prog k) (m : MachineData) :
-    Eventually (step1 Host.exe) (fun st => st = ⟨{ m with df := false }, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+    Eventually (stepX) (fun st => st = ⟨{ m with df := false }, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
+  apply X86.eventually_of_interp hdp
   exact rfl
 
 /-! ## The contract -/
@@ -328,7 +328,7 @@ sym_walk wB := run code jumps [] 23 SA
 -- After the forward copy.
 sym_walk wC := run code jumps [] 28 SA
 
-omit [Host] in
+omit [XHost] in
 theorem wA_ok : (wA.S0.reg .rax == some (.reg .rdi) && wA.S0.reg .rcx == some (.reg .rdx) &&
     wA.S0.reg .rsi == some (.reg .rsi) && wA.S0.reg .rdi == some (.reg .rdi) && wA.S0.reg .rsp == some (.ptr 0 40) &&
     csOk wA.S0 && wA.S0.mem == [] &&
@@ -339,10 +339,10 @@ theorem wA_ok : (wA.S0.reg .rax == some (.reg .rdi) && wA.S0.reg .rcx == some (.
     wA.S2.reg .rdi == some (.reg .rdi) && wA.S2.reg .rsi == some (.reg .rsi) && wA.S2.reg .rdx == some (.reg .rdx) &&
     wA.S2.reg .rsp == some (.ptr 0 40) && csOk wA.S2 && wA.S2.mem == []) = true := by decide +kernel
 
-omit [Host] in
+omit [XHost] in
 theorem wB_ok : (wB.S0.reg .rax == some (.reg .rax) && wB.S0.reg .rsp == some (.ptr 0 48) && csOk wB.S0 &&
     wB.S0.mem == []) = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem wC_ok : (wC.S0.reg .rax == some (.reg .rax) && wC.S0.reg .rsp == some (.ptr 0 48) && csOk wC.S0 &&
     wC.S0.mem == []) = true := by decide +kernel
 
@@ -359,14 +359,14 @@ def ovS : SBool := .cmp .eq .W8 (.bin .or .W8
 /-- `dst ≤ src`. -/
 def c3S : SBool := (SBool.cmp .ult .W64 (.reg .rdi) (.reg .rsi)).or (SBool.cmp .eq .W64 (.reg .rdi) (.reg .rsi))
 
-omit [Host] in
+omit [XHost] in
 theorem setbe_or (x y : BitVec 64) (b1 b2 : Bool) :
     CmpOp.apply .eq .W8 (BinOp.apply .or .W8 (BinOp.apply .merge .W8 x (if b1 then BitVec.ofNat 64 1 else
       BitVec.ofNat 64 0)) (BinOp.apply .merge .W8 y (if b2 then BitVec.ofNat 64 1 else BitVec.ofNat 64 0)))
       (BitVec.ofNat 64 0) = !(b1 || b2) := by
   cases b1 <;> cases b2 <;> simp only [CmpOp.apply, BinOp.apply, Gf2.low8_replaceLow] <;> decide
 
-omit [Host] in
+omit [XHost] in
 theorem le_test (a b c : BitVec 64) (h : a.toNat + b.toNat < 2 ^ 64) :
     ((a + b).ult c || (a + b == c)) = decide (a.toNat + b.toNat ≤ c.toNat) := by
   have h1 : (a + b).toNat = a.toNat + b.toNat := by rw [BitVec.toNat_add, Nat.mod_eq_of_lt h]
@@ -374,13 +374,13 @@ theorem le_test (a b c : BitVec 64) (h : a.toNat + b.toNat < 2 ^ 64) :
   simp only [Bool.or_eq_true, BitVec.ult, decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj, h1]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem le_test' (a c : BitVec 64) : (a.ult c || (a == c)) = decide (a.toNat ≤ c.toNat) := by
   rw [Bool.eq_iff_iff]
   simp only [Bool.or_eq_true, BitVec.ult, decide_eq_true_eq, beq_iff_eq, ← BitVec.toNat_inj]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem bytes_of_copied {d d' : DataMem} {s t : BitVec 64} {n : Nat}
     (h : ∀ i < n, d'.get? (t + BitVec.ofNat 64 i) = d.get? (s + BitVec.ofNat 64 i)) :
     bytesOf d' t n = bytesOf d s n := by
@@ -412,7 +412,7 @@ abbrev EZ (m d : MachineData) : Env := Env.ofMachine d [(zone m, 48)] (fun _ => 
 theorem match_SA {m d : MachineData} (hsp : rspOf d = rspOf m) : Match (EZ m d) SA d :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hsp.trans (by rw [← zone_add]; rfl), trivial⟩ trivial trivial trivial
 
-omit [Host] in
+omit [XHost] in
 /-- Bytes copied into the destination keep memory's domain. -/
 theorem kept_of {m d : MachineData} (hpre : Pre m)
     (hcop : ∀ i < len m, d.dmem.get? (dst m + BitVec.ofNat 64 i) = m.dmem.get? (src m + BitVec.ofNat 64 i))
@@ -425,7 +425,7 @@ theorem kept_of {m d : MachineData} (hpre : Pre m)
   · rw [hf p h]
     exact hp
 
-omit [Host] in
+omit [XHost] in
 theorem wf_EZ {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem) : (EZ m d).WF :=
   Env.wf_of ⟨⟨hpre.zMap.of_kept hk, hpre.zNw⟩, trivial⟩ (List.pairwise_singleton _ _)
 
@@ -458,7 +458,7 @@ theorem finish {m d : MachineData} {S : SState} {st : MachineState} (hpre : Pre 
     exact hf.mono fun _ h => .inl h
   · exact ⟨fun r hr => (hm.calleeSaved hcs r hr).trans (hcsd r hr), hd ▸ hk, hm.df.trans hdf⟩
 
-omit [Host] in
+omit [XHost] in
 theorem rdx_eq (m : MachineData) : reg m .rdx = BitVec.ofNat 64 (len m) := by
   unfold len
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]

@@ -31,7 +31,7 @@ open X86.Pilot.HashFromState (xorBlock)
 def permL : Label := "_RINvNtCs2PBT4gprX9H_9keccak2565lanes7permuteNtNtB2_3x864Avx2EB4_"
 def hfsL : Label := "_RNvCs2PBT4gprX9H_9keccak25615hash_from_state"
 /-- The splatted `END_BIT` constant. -/
-def endL : Label := ".LCPI105_0"
+def endL : Label := ".LCPI98_0"
 def endBytes : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 128]
 
 /-! ## The model: `hash_from_state` on a region of memory -/
@@ -155,7 +155,7 @@ def Done (m : MachineData) (d : DataMem) (c : Nat) : Prop :=
 def Wr (m : MachineData) (c : Nat) (p : BitVec 64) : Prop := InRange (outOf m) (32 * c) p ∨ InRange (T m) 3024 p
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `out.len()` a multiple of 32 and `data.len()` its count times `len` (else the asserts panic),
 `out.len()` below `2^63` (a Rust slice's length is at most `isize::MAX`); `data`, the state, `out` and the stack

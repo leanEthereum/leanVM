@@ -33,7 +33,7 @@ def PostLv (m m' : MachineData) : Prop :=
 def RetLv (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostLv m st.data
 
-variable [Host]
+variable [XHost]
 
 /-- `AtJ`, with every entry kept for `n = 0`. -/
 structure AtJLv (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where
@@ -71,7 +71,7 @@ theorem lvS {k : Nat} {m : MachineData} {p : BitVec 64} {st : MachineState} (hA 
 /-- **From `spec_extend_with`'s call**, with `PostLv`. -/
 theorem fromSLv {k : Nat} (hp : Placed code k)
     (hse : Spec (Labels.label sewL) SpecExtendWith.Pre SpecExtendWith.PostLv) {m : MachineData} (h : Pre m)
-    {p : BitVec 64} {st : MachineState} (hA : AtSLv k m p st) : Eventually (step1 Host.exe) (RetLv m) st := by
+    {p : BitVec 64} {st : MachineState} (hA : AtSLv k m p st) : Eventually (stepX) (RetLv m) st := by
   have hA0 := hA.base
   refine call_leaf (env := Env.ofMachine st.data [] (fun _ => 0) 0) (k := k) (i := 40) ⟨hA0.pc, hA0.ret⟩ hse
     (sewPre h hA0) fun st2 hpc2 hsp2 hq => ?_
@@ -169,7 +169,7 @@ theorem fromSLv {k : Nat} (hp : Placed code k)
 /-- **From the join**, with `PostLv`. -/
 theorem fromJLv {k : Nat} (hp : Placed code k)
     (hse : Spec (Labels.label sewL) SpecExtendWith.Pre SpecExtendWith.PostLv) {m : MachineData} (h : Pre m)
-    {p : BitVec 64} {st : MachineState} (hJ : AtJLv k m p st) : Eventually (step1 Host.exe) (RetLv m) st := by
+    {p : BitVec 64} {st : MachineState} (hJ : AtJLv k m p st) : Eventually (stepX) (RetLv m) st := by
   have hJ0 := hJ.base
   obtain ⟨hW, hR, hs, hE⟩ := fz h
   obtain ⟨fM, fN, fG, fO⟩ := h.frame
@@ -221,7 +221,7 @@ theorem aCallLv {k : Nat} (hp : Placed code k)
     {st1 : MachineState}
     (hm1 : Match (Env.ofMachine m [(R 64 m, 72)] (fun _ => 0) (Host.addrOf (k + 24)).toBitVec) wA.S1 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 24)) (hn : nOf m ≠ 0) :
-    Eventually (step1 Host.exe) (RetLv m) st1 := by
+    Eventually (stepX) (RetLv m) st1 := by
   obtain ⟨hW, hR, hs, hE⟩ := fz h
   obtain ⟨fM, fN, fG, fO⟩ := h.frame
   have hst := h.stk

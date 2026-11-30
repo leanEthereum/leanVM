@@ -16,7 +16,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Back from `malloc(40)`: the block in RAX, new, the giant step in RBP. -/
 structure At39 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -40,7 +40,7 @@ structure At39 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 /-- **`malloc(40)`**: from `At36` to `At39`. -/
 theorem mallocStep {k : Nat} (hp : Placed code k)
     (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (NonNull Alloc.MallocPost)) {m : MachineData}
-    (hpre : Pre m) {st : MachineState} (hH : At36 k m st) : Eventually (step1 Host.exe) (At39 k m) st := by
+    (hpre : Pre m) {st : MachineState} (hH : At36 k m st) : Eventually (stepX) (At39 k m) st := by
   have g := hpre.geo
   have gf := g.f
   have gh := g.h

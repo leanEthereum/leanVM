@@ -22,7 +22,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **One turn**: a page added, the head again or the return. -/
 theorem turn {k : Nat} (hp : Placed code k)
@@ -31,12 +31,12 @@ theorem turn {k : Nat} (hp : Placed code k)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 13)) (hx : Fx m st.data)
     (hr15 : reg st.data .r15 = BitVec.ofNat 64 (lenAt st.data.dmem (MOf m)))
     (hlt : lenAt st.data.dmem (MOf m) ≤ idxOf m / 65536) (hh : HdM m st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => Done m st.data.dmem st' ∨ Again m st.data.dmem st' k) st :=
+    Eventually (stepX) (fun st' => Done m st.data.dmem st' ∨ Again m st.data.dmem st' k) st :=
   Eventually.bind (toFill hp hmal hpre hpc hx hr15 hlt hh) fun _ ⟨hpc1, _, hF⟩ =>
     Eventually.bind (fill hp hpre hpc1 hF) fun _ ⟨hpc2, hF2⟩ =>
       Eventually.bind (capTest hp hg hpre hpc2 hF2) fun _ ⟨hpc3, hS⟩ => store hp hpre hpc3 hS
 
-omit [Host] in
+omit [XHost] in
 /-- The accumulated memory through one more step. -/
 theorem acc_step {m : MachineData} {h d : DataMem} (hA : Acc m h) (hs : Step m h d) (hH : HdM m d) : Acc m d := by
   obtain ⟨-, hG, hX⟩ := hA

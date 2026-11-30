@@ -17,7 +17,7 @@ open X86.Code.F.Whir_induce_tensor
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- Back from `memcpy`: the vector `t ++ t` in the block, the length word not yet doubled. -/
 structure AfterCpy (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : Nat) (st : MachineState) : Prop where
@@ -33,7 +33,7 @@ structure AfterCpy (k : Nat) (m : MachineData) (i : Nat) (p : BitVec 64) (c : Na
   le4 : c ≤ 4 * 2 ^ i
   vals : vals st.data.dmem p (2 * 2 ^ i) = tAt m i ++ tAt m i
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem mul8 {a : Nat} (ha : 8 * a < 2 ^ 64) : BinOp.apply .mul .W64 (BitVec.ofNat 64 a) (BitVec.ofNat 64 8) =
     BitVec.ofNat 64 (8 * a) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -45,7 +45,7 @@ theorem mul8 {a : Nat} (ha : 8 * a < 2 ^ 64) : BinOp.apply .mul .W64 (BitVec.ofN
 /-- **The copy**: `memcpy` of the vector's `8 len` bytes to just past it. -/
 theorem cpyCall {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64} {c : Nat}
-    {st : MachineState} (hA : AtCpy k m i p c st) : Eventually (step1 Host.exe) (AfterCpy k m i p c) st := by
+    {st : MachineState} (hA : AtCpy k m i p c st) : Eventually (stepX) (AfterCpy k m i p c) st := by
   have hc := hA.core
   have hk := hc.cf.kept
   have hb := hc.blk
@@ -208,7 +208,7 @@ theorem cpyCall {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy
     rw [h1]
     simp only [htl]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem dbl_test [Labels] {E : Env} {b : Bool} {L : Nat} (hL : 2 * L < 2 ^ 64) (h0 : 0 < L)
     (h13 : E.regs .r13 = BitVec.ofNat 64 L) (hbp : E.regs .rbp = BitVec.ofNat 64 L)
     (h : (SBool.cmp .eq .W64 (.bin .add .W64 (.reg .r13) (.reg .rbp)) (.lit 0)).eval E = b) : b = false := by
@@ -219,7 +219,7 @@ theorem dbl_test [Labels] {E : Env} {b : Bool} {L : Nat} (hL : 2 * L < 2 ^ 64) (
 
 /-- **Back from `memcpy`**: the length doubled, `x` in XMM0, the multiply loop's bounds. -/
 theorem cpyBack {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} {p : BitVec 64} {c : Nat}
-    {st : MachineState} (hA : AfterCpy k m i p c st) : Eventually (step1 Host.exe) (In k m i p c 0) st := by
+    {st : MachineState} (hA : AfterCpy k m i p c st) : Eventually (stepX) (In k m i p c 0) st := by
   have hc := hA.core
   have hk := hc.cf.kept
   obtain ⟨hW, hB, hs0, hr8⟩ := hpre.nat

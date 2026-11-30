@@ -37,7 +37,7 @@ theorem nc_iff [Labels] {E : Env} {c j : Nat} (hc : c + j < 2 ^ 64) (h13 : (Sym.
   rw [addJ_eval h13, hl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The coefficient and seven more fit: the stride is a multiple of eight. -/
 theorem cI_lt {m : MachineData} (hpre : Pre m) (i : Nat) : cI m i + 8 ≤ Sn m := by
@@ -114,8 +114,8 @@ theorem xcall {k : Nat} (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAt
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 56) → rspOf st2.data = Fb m + BitVec.ofNat 64 128 →
       st2.data.regs.get64 .rax = (xE m i j).1 → st2.data.regs.get64 .rdx = (xE m i j).2 →
       SameOutside st1.data.dmem st2.data.dmem (FR m 0 120) → Saved st1.data st2.data →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5, g6⟩ := gp hpre
   have hk := hB.fix.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk
@@ -196,7 +196,7 @@ structure P56 (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop
 /-- **The first `x_at`.** -/
 theorem s47 {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P47 k m i st) :
-    Eventually (step1 Host.exe) (P56 k m i 0) st := by
+    Eventually (stepX) (P56 k m i 0) st := by
   have hA : AF m i st := ⟨hP.bs, hP.rsp, hP.nstk, hP.r13, hP.w136, hP.w144, hP.w152, hP.w216⟩
   obtain ⟨hwf, hm, hl⟩ := envF hpre hA.bs.fix.kept hA.rsp (Host.addrOf (k + 56)).toBitVec
   ok_split wR1_ok with hsp hkp hbx h12 hdi hsi hdx h14 h15 hww hrg

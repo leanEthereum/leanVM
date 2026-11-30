@@ -30,7 +30,7 @@ open X86.Pilot.XmulXAt (mulF64)
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 def outP (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def selfP (m : MachineData) : BitVec 64 := m.regs.get64 .rsi

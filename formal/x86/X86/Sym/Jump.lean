@@ -13,13 +13,13 @@ namespace X86.Sym
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- **A label falls through.** -/
 theorem label_ok {k : Nat} {l : Label} {p : Program} (hdp : ((.label l : Directive) :: p).IsInfixAt Host.prog k)
     (m : MachineData) :
-    Eventually (step1 Host.exe) (fun st => st = ⟨m, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+    Eventually (stepX) (fun st => st = ⟨m, Host.addrOf (k + 1)⟩) ⟨m, Host.addrOf k⟩ := by
+  apply X86.eventually_of_interp hdp
   exact rfl
 
 /-- `jmp l`, relative. -/
@@ -28,8 +28,8 @@ def jmpD (l : Label) : Directive :=
 
 /-- **A direct jump goes to its label.** -/
 theorem jmp_ok {k : Nat} {l : Label} {p : Program} (hdp : (jmpD l :: p).IsInfixAt Host.prog k) (m : MachineData) :
-    Eventually (step1 Host.exe) (fun st => st = ⟨m, Labels.label l⟩) ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+    Eventually (stepX) (fun st => st = ⟨m, Labels.label l⟩) ⟨m, Host.addrOf k⟩ := by
+  apply X86.eventually_of_interp hdp
   show (@Operation.interp _ ⟨.W64⟩ .W64 (.jmp (.rel (.sub (.label l) .after_current_instruction)))
     ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m _ _).All _
   unfold Operation.interp

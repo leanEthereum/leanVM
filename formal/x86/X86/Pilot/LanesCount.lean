@@ -20,7 +20,7 @@ open X86.Sym X86.Code.F.Count
 
 @[expose] public section
 
-def foldedL : Label := "_RNvMNtCs5mKFik2dM8y_10stable_pcs10whir_lanesNtB2_6Folded5count"
+def foldedL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs10whir_lanesNtB2_6Folded5count"
 
 def SB : SState := init [8, 40] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
 
@@ -39,7 +39,7 @@ theorem wB_ok : (wB.S0.reg .rax == some (.bin .udiv .W64 (.load 1 24 8) (.load 1
 theorem niche_eq : BitVec.ofNat 64 18446744073709551615 = BitVec.allOnes 64 := by decide
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `self`, RDI. -/
 def selfOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi

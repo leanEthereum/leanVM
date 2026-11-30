@@ -17,7 +17,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 def A1 (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
   ∀ e < 8, ∀ c < 2, ∀ q < 2, word d (Fb m + BitVec.ofNat 64 (480 + aoff e c q)) = accF m i e c q
@@ -66,7 +66,7 @@ structure P130 (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Pro
   rd : RD m i st.data.dmem
   gs : GS m i j st.data.dmem
 
-omit [Host] in
+omit [XHost] in
 /-- A walk whose only write is the return address. -/
 theorem fr120 {m : MachineData} {p : BitVec 64}
     (h : ∃ q ∈ [((0 : Nat), 120, 128)], (Fb m).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (Fb m).toNat + q.2.2) :
@@ -79,7 +79,7 @@ theorem fr120 {m : MachineData} {p : BitVec 64}
 /-- **`alpha F`.** -/
 theorem s88 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P88 k m i st) :
-    Eventually (step1 Host.exe) (P95 k m i) st := by
+    Eventually (stepX) (P95 k m i) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.af.bs.fix.kept hP.af.rsp (Host.addrOf (k + 95)).toBitVec
   ok_split wM1_ok with hsp hkp hbx h15 h14 hdi hsi hdx hww hrg
   refine walk_then hp wM1 hwf (by walk_ret) hP.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
@@ -117,7 +117,7 @@ theorem s88 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulU
 /-- **`beta X F`.** -/
 theorem s95 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P95 k m i st) :
-    Eventually (step1 Host.exe) (P99 k m i) st := by
+    Eventually (stepX) (P99 k m i) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.af.bs.fix.kept hP.af.rsp (Host.addrOf (k + 99)).toBitVec
   ok_split wM2_ok with hsp hkp hdi hsi hdx hww hrg
   refine walk_then hp wM2 hwf (by walk_ret) hP.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
@@ -160,7 +160,7 @@ theorem s95 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulU
 /-- **The sum's `reduce`.** -/
 theorem s99 {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P99 k m i st) :
-    Eventually (step1 Host.exe) (P127 k m i) st := by
+    Eventually (stepX) (P127 k m i) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.af.bs.fix.kept hP.af.rsp (Host.addrOf (k + 127)).toBitVec
   have hrc := wRd_ok
   unfold redCall at hrc
@@ -208,7 +208,7 @@ theorem s99 {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccR
 
 /-- **To `G`'s loop.** -/
 theorem s127 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hP : P127 k m i st) : Eventually (step1 Host.exe) (P130 k m i 0) st := by
+    (hP : P127 k m i st) : Eventually (stepX) (P130 k m i 0) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.af.bs.fix.kept hP.af.rsp 0
   ok_split wG0_ok with hsp hkp hax hcx h8 hmem hrg
   refine walk_then hp wG0 hwf (by walk_ret) hP.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => .done _ ?_, trivial⟩

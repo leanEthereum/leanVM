@@ -13,7 +13,7 @@ open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 theorem wfA4 {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState} (hB : Bs m i st) (ret : BitVec 64) :
     (Env.ofMachine st.data [(Fb m, 1280), (outE m i, 128)] (fun _ => 0) ret).WF := wfA2 hpre hB ret
@@ -21,7 +21,7 @@ theorem wfA4 {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState} (hB 
 /-- **A turn of `G`'s loop over `F64`.** -/
 theorem sA4 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
     (st : MachineState) (hP : P245 k m i j st) :
-    Eventually (step1 Host.exe) (fun st' => P245 k m i (j + 1) st' ∨ P249 k m i j st') st := by
+    Eventually (stepX) (fun st' => P245 k m i (j + 1) st' ∨ P249 k m i j st') st := by
   obtain ⟨l0, l1, hw, hok⟩ := wA4_some hj
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨⟨h0, h1⟩, h2⟩, h3⟩ := hok
@@ -77,7 +77,7 @@ theorem sA4 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j
 
 /-- **A read of `G` over `F64`.** -/
 theorem sB4 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
-    (st : MachineState) (hP : P249 k m i j st) : Eventually (step1 Host.exe) (P245 k m i (j + 1)) st := by
+    (st : MachineState) (hP : P249 k m i j st) : Eventually (stepX) (P245 k m i (j + 1)) st := by
   obtain ⟨lf, hw, hok⟩ := wB4_some hj
   unfold b4Leaf at hok
   ok_split hok with s0 rg sp ax kp w0 ww
@@ -110,7 +110,7 @@ theorem sB4 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j
 /-- **The last turn of `G`'s loop over `F64`**: past the lane's end, the store; else to the read. -/
 theorem sA4L {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hP : P245 k m i 7 st) :
-    Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st' ∨ P249 k m i 7 st') st := by
+    Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st' ∨ P249 k m i 7 st') st := by
   let E := Env.ofMachine st.data [(Fb m, 1280), (outE m i, 128)] (fun _ => 0) 0
   have hwf : E.WF := wfA4 hpre hP.as.bs 0
   have hm : Match E (SA4 7) st.data := matchA4 hpre hP.as hP.rax hP.rdx 0
@@ -143,7 +143,7 @@ theorem sA4L {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i 
 
 /-- **The last read of `G` over `F64`**, the store. -/
 theorem sB4L {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hP : P249 k m i 7 st) : Eventually (step1 Host.exe) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
+    (hP : P249 k m i 7 st) : Eventually (stepX) (fun st' => H23 k m (i + 1) st' ∨ EX k m st') st := by
   let E := Env.ofMachine st.data [(Fb m, 1280), ((gl8 m i).1 + BitVec.ofNat 64 (8 * (cI m i + 7)), 8),
     (outE m i, 128)] (fun _ => 0) 0
   obtain ⟨hwf, hm, e0⟩ := envB4 hpre hP 0

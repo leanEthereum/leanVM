@@ -92,11 +92,11 @@ theorem getD_v8 {e : Nat} (he : e < 8) :
     e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 ∨ e = 4 ∨ e = 5 ∨ e = 6 ∨ e = 7 := by omega
   all_goals rfl
 
-variable [Host]
+variable [XHost]
 
 /-- **A product's checks, `n ≥ 8`**: column `j`'s length, column `i`'s words to YMM3 and YMM6. -/
 theorem a2Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState)
-    (hP : P78 k m t st) : Eventually (step1 Host.exe) (P85 k m t) st := by
+    (hP : P78 k m t st) : Eventually (stepX) (P85 k m t) st := by
   have hC0 := hP.ctx
   have hB := hC0.base
   have hk := hB.cf.kept
@@ -229,7 +229,7 @@ theorem mapG {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.
 /-- **A product, `n ≥ 8`**: column `j`'s words, the product, `mul_base_unreduced`. -/
 theorem bStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hP : P85 k m t st) :
-    Eventually (step1 Host.exe) (AM k m t) st := by
+    Eventually (stepX) (AM k m t) st := by
   have hC0 := hP.ctx
   have hB := hC0.base
   have hk := hB.cf.kept
@@ -305,7 +305,7 @@ theorem bStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) Mu
 /-- **A product's first column after `partial`, `n < 8`**: its words kept, `partial` of column `j`. -/
 theorem p1Step {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hP : P1 k m t st) :
-    Eventually (step1 Host.exe) (P2 k m t) st := by
+    Eventually (stepX) (P2 k m t) st := by
   have hC0 := hP.ctx
   have hB := hC0.base
   have hk := hB.cf.kept
@@ -395,7 +395,7 @@ theorem p1Step {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL)
 /-- **A product after `partial`, `n < 8`**: the product of the two columns' words, `mul_base_unreduced`. -/
 theorem p2Step {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hP : P2 k m t st) :
-    Eventually (step1 Host.exe) (AM k m t) st := by
+    Eventually (stepX) (AM k m t) st := by
   have hC0 := hP.ctx
   have hB := hC0.base
   have hk := hB.cf.kept

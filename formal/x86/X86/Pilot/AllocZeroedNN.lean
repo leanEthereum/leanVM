@@ -23,12 +23,12 @@ open X86.Pilot.RustAllocNN (PmOk)
 @[expose] public section
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The `calloc` path**: a tail jump after the pops. -/
 theorem calloc_pathN {k : Nat} (hmc : Spec (Labels.label "calloc") CallocPre (MallocKit.NonNull CallocPost))
     {m : MachineData} (hpre : Pre m) {d1 : MachineData} (hmo : Match (EA k m) wA.S1 d1) (hal17 : alignOf m < 17) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       MallocKit.NonNull Post m st.data)
       ⟨d1, Labels.label "calloc"⟩ := by
   have hp := hpre.ra
@@ -112,7 +112,7 @@ theorem calloc_pathN {k : Nat} (hmc : Spec (Labels.label "calloc") CallocPre (Ma
 theorem toBN {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalignPre PmOk)
     {m : MachineData} (hpre : Pre m) (st1 : MachineState) (hm1' : Match (EA k m) wA.S0 st1.data)
     (hpc1 : Stop.Ok (EA k m) k st1 (.call "posix_memalign" 27)) :
-    Eventually (step1 Host.exe) (fun st => AtB k m st ∧ (reg st.data .rax).toNat % 2 ^ 32 = 0) st1 := by
+    Eventually (stepX) (fun st => AtB k m st ∧ (reg st.data .rax).toNat % 2 ^ 32 = 0) st1 := by
   have hp := hpre.ra
   obtain ⟨hW, hR⟩ := nat_W hp
   have hsp := hp.sp
@@ -242,7 +242,7 @@ theorem toBN {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalign
 theorem fromBN {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) (st2 : MachineState) (hB : AtB k m st2)
     (h32 : (reg st2.data .rax).toNat % 2 ^ 32 = 0) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       MallocKit.NonNull Post m st.data)
       st2 := by
   have hpr := hpre.ra

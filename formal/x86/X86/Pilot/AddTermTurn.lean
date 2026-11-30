@@ -14,12 +14,12 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **One comparison**: element `j`'s index is not `c` (the next head), or it is (the XOR and the return). -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 18)) (hj : j < lenM m) (hH : Hd m j st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ (st'.pc = Host.addrOf (k + 15) ∧ Hd m (j + 1) st')) st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ (st'.pc = Host.addrOf (k + 15) ∧ Hd m (j + 1) st')) st := by
   obtain ⟨hB, hW, h0, w0⟩ := nats hpre.stk
   obtain ⟨hBm0, hBn⟩ := frame_ok hpre.stk
   obtain ⟨sM0, sN, sB, sV⟩ := slot_ok hpre hj

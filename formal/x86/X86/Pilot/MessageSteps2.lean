@@ -60,7 +60,7 @@ theorem sums_keep {m : MachineData} (hg : (G m).toNat + 2144 ≤ 2 ^ 64) {i k : 
   exact h e he c hc
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A read-only input's word, as the entry had it. -/
 theorem ro_word {m d : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) (hB : Bs m i d) {a : BitVec 64} {n : Nat}
@@ -82,7 +82,7 @@ theorem ro_word {m d : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) 
   · rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at hx
     omega
 
-omit [Host] in
+omit [XHost] in
 /-- A read-only input stays mapped. -/
 theorem ro_map {m d : MachineData} {i : Nat} (hB : Bs m i d) {a : BitVec 64} {n : Nat} (hr : Ro m a n) :
     Mapped d.dmem a n := hr.map.of_kept hB.cf.kept
@@ -101,7 +101,7 @@ theorem bs_eqd {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i ≤ eOf m) {d 
 
 /-- **An item's head**: the sums zeroed, `block(i, n, blocks)`. -/
 theorem hstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post) {m : MachineData}
-    (hpre : Pre m) {i : Nat} (st : MachineState) (hH : H22 k m i st) : Eventually (step1 Host.exe) (A34 k m i) st := by
+    (hpre : Pre m) {i : Nat} (st : MachineState) (hH : H22 k m i st) : Eventually (stepX) (A34 k m i) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hi : i ≤ eOf m := Nat.le_of_lt hH.lt
   have hB := hH.bs
@@ -161,7 +161,7 @@ theorem hstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) B
 
 /-- **Back from `block`**: the first task's head, or past the item when it has no tasks. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hA : A34 k m i st) : Eventually (step1 Host.exe) (fun st' => T52 k m i (loT m i) st' ∨ O467 k m i st') st := by
+    (hA : A34 k m i st) : Eventually (stepX) (fun st' => T52 k m i (loT m i) st' ∨ O467 k m i st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hi : i ≤ eOf m := Nat.le_of_lt hA.lt
   have hB := hA.bs
@@ -314,7 +314,7 @@ theorem bs_out {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2
       rw [hO] at hp
       omega
 
-omit [Host] in
+omit [XHost] in
 /-- The output's address, as the binary computes it. -/
 theorem oA_val (x i : BitVec 64) :
     BinOp.apply .add .W64 x (BinOp.apply .shl .W64 (BinOp.apply .add .W64 i (BinOp.apply .mul .W64 i
@@ -328,7 +328,7 @@ theorem oA_val (x i : BitVec 64) :
 
 /-- **The item's output**: its sums to slot `i`; the next item's head, or past the range. -/
 theorem ostep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hO : O467 k m i st) : Eventually (step1 Host.exe) (fun st' => H22 k m (i + 1) st' ∨ X483 k m st') st := by
+    (hO : O467 k m i st) : Eventually (stepX) (fun st' => H22 k m (i + 1) st' ∨ X483 k m st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hO.bs
   have h1 := hO.ge

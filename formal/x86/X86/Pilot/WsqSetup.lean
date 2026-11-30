@@ -71,7 +71,7 @@ theorem trunc_mod8 (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat % 2 ^ 8 = 
   omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At `__rust_alloc(8 count, 8)`. -/
 structure AtAlloc (k : Nat) (m : MachineData) (d : Nat) (st : MachineState) : Prop where
@@ -93,7 +93,7 @@ structure AtAlloc (k : Nat) (m : MachineData) (d : Nat) (st : MachineState) : Pr
 
 /-- **After `divb`**: `count = 0` returns the empty vector; else the allocation's call. -/
 theorem stepB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d : Nat} {st : MachineState}
-    (hA : At19 k m d st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ AtAlloc k m d st') st := by
+    (hA : At19 k m d st) : Eventually (stepX) (fun st' => Ret m st' ∨ AtAlloc k m d st') st := by
   obtain ⟨hB, hW, hsp, hsp8, hBm⟩ := geo hpre
   pre_facts hpre
   have oW := hpre.oW

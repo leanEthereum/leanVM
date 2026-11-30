@@ -120,7 +120,7 @@ theorem ofNat_toNat_rsi (m : MachineData) : BitVec.ofNat 64 (lenOf m) = m.regs.g
   BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (m.regs.get64 .rsi).isLt)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- At the loop's head: `size` candidates from `base`. -/
 structure KHead (k : Nat) (m : MachineData) (size base : Nat) (st : MachineState) : Prop where
@@ -158,7 +158,7 @@ structure KTail (k : Nat) (m : MachineData) (base : Nat) (st : MachineState) : P
 abbrev EK (m d : MachineData) (i : Nat) : Env :=
   Env.ofMachine d [(m.regs.get64 .rdi + BitVec.ofNat 64 (16 * i), 16), (rspOf m, 8)] (fun _ => 0) 0
 
-omit [Host] in
+omit [XHost] in
 theorem wf_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) : (EK m d i).WF := by
   have a0 := hpre.aNw
   have k0 := hpre.kNw
@@ -170,7 +170,7 @@ theorem wf_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat
     hpre.aNw.shift (by omega) (by omega)⟩, ⟨by rw [show (EK m d i).mem0 = d.dmem from rfl, hd]; exact hpre.kMap,
     hpre.kNw⟩, trivial⟩ (by simp [hap])
 
-omit [Host] in
+omit [XHost] in
 /-- An element's word at `o`, from its region. -/
 theorem load_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i o : Nat} (hi : i < lenOf m)
     (ho : o + 8 ≤ 16) : (EK m d i).load 0 o 8 = word m.dmem (m.regs.get64 .rdi + BitVec.ofNat 64 (16 * i + o)) := by
@@ -187,7 +187,7 @@ theorem ret_EK {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Na
 /-- **A halving**: the probe at `base + size / 2`; the head with the rest, or past the loop. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {size base : Nat} (st : MachineState)
     (hH : KHead k m size base st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ b, KTail k m b st') ∨
+    Eventually (stepX) (fun st' => (∃ b, KTail k m b st') ∨
       ∃ base', KHead k m (size - size / 2) base' st') st := by
   have hsz := hH.sz
   have hbnd := hH.bnd
@@ -315,7 +315,7 @@ theorem match_KF {m d : MachineData} (hpre : Pre m) {i : Nat} (hdi : d.regs.get6
 /-- **The end**: the last probe, the partition point's bound check, its range's start against `first`. -/
 theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {base : Nat} (st : MachineState)
     (hT : KTail k m base st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
   have hlt := hT.lt
   have hl : lenOf m < 2 ^ 64 := (m.regs.get64 .rsi).isLt
   have hwf := wf_EK hpre hT.dmem hlt
@@ -433,7 +433,7 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
     · intro h; rw [show (Sym.reg .rsi).eval E = m.regs.get64 .rsi from rfl] at h; rw [h]; rfl
     · intro h; exact BitVec.eq_of_toNat_eq (by rw [show (Sym.reg .rsi).eval E = m.regs.get64 .rsi from rfl, h]; rfl)
   have done : ∀ st' : MachineState, (∃ b, KTail k m b st') →
-      Eventually (step1 Host.exe) (fun st'' => st''.pc = retOf m ∧ rspOf st''.data = rspOf m + 8#64 ∧
+      Eventually (stepX) (fun st'' => st''.pc = retOf m ∧ rspOf st''.data = rspOf m + 8#64 ∧
         Post m st''.data) st' := fun st' ⟨b, hT⟩ => tail hp hpre st' hT
   refine walk_then hp gA hwf (by walk_ret) rfl hm ⟨fun st' ⟨hm', hc, hpc'⟩ => .done _ ?_, fun st' ⟨_, hc, _⟩ => ?_,
     fun st' ⟨hm', hc, hpc'⟩ => done st' ?_, fun st' ⟨hm', hc, hpc'⟩ => ?_, trivial⟩

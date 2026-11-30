@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.
 @[expose] public section
 
 /-- `transpose_bytes`' label. -/
-def tbL : Label := "_RNvNtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x8615transpose_bytes"
+def tbL : Label := "_RNvNtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x8615transpose_bytes"
 
 theorem inLim_mem {E : Env} {lim : List (Nat × Nat × Nat)} {r lo hi : Nat} (hq : (r, lo, hi) ∈ lim)
     {B : BitVec 64} {sz : Nat} (hb : E.regions[r]? = some (B, sz)) {a : BitVec 64} (h1 : B.toNat + lo ≤ a.toNat)
@@ -43,7 +43,7 @@ theorem xm_frame3 {m : MachineData} {g g' : Nat → BitVec 64} {E : Env} (hb : E
     fun h => xm_frame (g := g) hb hn hc a (.inr h)
 
 section
-variable [Host] {k : Nat} {m : MachineData}
+variable [XHost] {k : Nat} {m : MachineData}
 
 theorem fb_al (hpre : Pre m) : (Fb m).toNat % 16 = 0 ∧ (Fb m).toNat = (rspOf m).toNat - 6472 := by
   have h1 := hpre.sp
@@ -54,7 +54,7 @@ theorem fb_al (hpre : Pre m) : (Fb m).toNat % 16 = 0 ∧ (Fb m).toNat = (rspOf m
     omega
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem fb_sub {o c : Nat} (hc : c ≤ o) (hn : (Fb m).toNat + o < 2 ^ 64) :
     Fb m + BitVec.ofNat 64 o - BitVec.ofNat 64 c = Fb m + BitVec.ofNat 64 (o - c) := by
   apply BitVec.eq_of_toNat_eq
@@ -63,7 +63,7 @@ theorem fb_sub {o c : Nat} (hc : c ≤ o) (hn : (Fb m).toNat + o < 2 ^ 64) :
 
 /-- **To `memset` and back**: the sums zero. -/
 theorem toM (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At k m 6472 cM (XM m) (PM m) g st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => ∃ g, At k m 6472 cM (XM m) (PM m) g st) ⟨m, Host.addrOf k⟩ := by
   have hn := hpre.nums
   have hF := hn.F
   obtain ⟨hal, -⟩ := fb_al hpre
@@ -130,7 +130,7 @@ theorem callT (hpre : Pre m) (htb : Spec (Labels.label tbL) TransposeBytes.Pre T
     (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 6472)) = true)
     (hrows : ∀ r < 16, ∀ b < 64, ∀ t < 8,
       (memByte st1.data.dmem (Fb m + BitVec.ofNat 64 (4320 + 64 * r + b))).getLsbD t = sumBit m (nOf m) r b t) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At k m 6472 cT (XM m) (PT m) g' st2) st1 := by
+    Eventually (stepX) (fun st2 => ∃ g', At k m 6472 cT (XM m) (PT m) g' st2) st1 := by
   have hn := hpre.nums
   have hF := hn.F
   have hO := hn.O
@@ -205,7 +205,7 @@ theorem callT (hpre : Pre m) (htb : Spec (Labels.label tbL) TransposeBytes.Pre T
       show 4320 + (64 * b + nn) = 4320 + 64 * b + nn by omega]
     exact hrows b hb nn hnn t ht
 
-omit [Host] in
+omit [XHost] in
 theorem sumByte_bit (c r b : Nat) {t : Nat} (ht : t < 8) : (sumByte m c r b).getLsbD t = sumBit m c r b t := by
   rw [sumByte, VecLanes.getLsbD_ofLanes _ (by decide) ht (by omega)]
   simp [Nat.mod_one]
@@ -213,7 +213,7 @@ theorem sumByte_bit (c r b : Nat) {t : Nat} (ht : t < 8) : (sumByte m c r b).get
 /-- **The copy out and the return.** -/
 theorem final (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k m 6472 cT (XM m) (PT m) g st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
       st := by
   have hn := hpre.nums
   have hF := hn.F
@@ -262,7 +262,7 @@ theorem final (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : 
 /-- **The first head**: after the `DIV`, quarter 0's first turn. -/
 theorem to0 (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState}
     (hD : At k m 6472 c23 (XM m) (P23 m) g st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At k m 6472 (cI 0) (XM m) (PI m 0) g' st2) st := by
+    Eventually (stepX) (fun st2 => ∃ g', At k m 6472 (cI 0) (XM m) (PI m 0) g' st2) st := by
   have hn := hpre.nums
   have hfx := hD.fixed
   obtain ⟨hq, hn0⟩ := hD.p
@@ -322,7 +322,7 @@ theorem to0 (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st : Ma
 /-- **Back from `memset`**: with no maps, `transpose_bytes` of the zero sums; else the `DIV` and the first head. -/
 theorem fromM (hp : Placed code k) (htb : Spec (Labels.label tbL) TransposeBytes.Pre TransposeBytes.Post)
     (hpre : Pre m) {g : Nat → BitVec 64} {st : MachineState} (hM : At k m 6472 cM (XM m) (PM m) g st) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', At k m 6472 cT (XM m) (PT m) g' st2) ∨
+    Eventually (stepX) (fun st2 => (∃ g', At k m 6472 cT (XM m) (PT m) g' st2) ∨
       ∃ g', At k m 6472 (cI 0) (XM m) (PI m 0) g' st2) st := by
   have hn := hpre.nums
   have hF := hn.F
@@ -428,20 +428,20 @@ theorem spec (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre
     have := okX3
     simp only [callOk, Bool.and_eq_true] at this
     exact this.2
-  have q3 : ∀ g st, At k m 6472 (cI 3) (XM m) (PI m 3) g st → Eventually (step1 Host.exe) (Ret m) st :=
+  have q3 : ∀ g st, At k m 6472 (cI 3) (XM m) (PI m 3) g st → Eventually (stepX) (Ret m) st :=
     fun g st hA => quarter hp hpre (by decide) wI3' vregs3 m3 okC3 (fun _ _ => rfl)
       (fun g st hA st' hh hl => by
         have hb0 : ((cI 3).envAt k g st.data).regions[0]? = some (Fb m, 6480) := by rw [← fb17 hA.fixed]; rfl
         exact (callT hpre htb hA hb0 hh.1 hh.2.2 tb3 okX3 (by decide)
           (sums_after hpre (by decide) hA hh.1 stores3 s3r hw3 (lo3 hb0) hl)).bind
           fun st2 ⟨_, hT⟩ => final hp hpre hT) hA
-  have q2 : ∀ g st, At k m 6472 (cI 2) (XM m) (PI m 2) g st → Eventually (step1 Host.exe) (Ret m) st :=
+  have q2 : ∀ g st, At k m 6472 (cI 2) (XM m) (PI m 2) g st → Eventually (stepX) (Ret m) st :=
     fun g st hA => quarter hp hpre (by decide) wI2' vregs2 m2 okC2 (fun _ _ => trivial)
       (fun g st hA st' hh hl => q3 _ _ (exitQ hpre (o := 2) (by decide) t2.1 t2.2 s2r okX2 hA hh hl)) hA
-  have q1 : ∀ g st, At k m 6472 (cI 1) (XM m) (PI m 1) g st → Eventually (step1 Host.exe) (Ret m) st :=
+  have q1 : ∀ g st, At k m 6472 (cI 1) (XM m) (PI m 1) g st → Eventually (stepX) (Ret m) st :=
     fun g st hA => quarter hp hpre (by decide) wI1' vregs1 m1 okC1 (fun _ _ => trivial)
       (fun g st hA st' hh hl => q2 _ _ (exitQ hpre (o := 1) (by decide) t1.1 t1.2 s1r okX1 hA hh hl)) hA
-  have q0 : ∀ g st, At k m 6472 (cI 0) (XM m) (PI m 0) g st → Eventually (step1 Host.exe) (Ret m) st :=
+  have q0 : ∀ g st, At k m 6472 (cI 0) (XM m) (PI m 0) g st → Eventually (stepX) (Ret m) st :=
     fun g st hA => quarter hp hpre (by decide) wI0' vregs0 m0 okC0 (fun _ _ => trivial)
       (fun g st hA st' hh hl => q1 _ _ (exitQ hpre (o := 0) (by decide) t0.1 t0.2 s0r okX0 hA hh hl)) hA
   refine Eventually.bind (toM hp hms hpre) fun st1 ⟨_, hM⟩ => ?_

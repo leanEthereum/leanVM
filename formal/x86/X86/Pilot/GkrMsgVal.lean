@@ -21,8 +21,8 @@ open X86.Sym
 
 @[expose] public section
 
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- A vector of the frame: `group`'s lane `j` (`lanes(|p| group[8 p + j])`), `eq`, `acc[i]`, a lane-wise sum, a
 reduced product (`F128x8`), an unreduced product (`Acc8`). -/

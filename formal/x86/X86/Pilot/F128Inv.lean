@@ -26,8 +26,8 @@ open X86.Pilot.F64Inv (invM)
 
 @[expose] public section
 
-def tL : Label := ".LCPI311_0"
-def invL : Label := "_RNvMNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_64NtB2_3F643inv"
+def tL : Label := ".LCPI296_0"
+def invL : Label := "_RNvMNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_64NtB2_3F643inv"
 
 /-- `G_SPILL`'s bytes. -/
 def gBytes : List UInt8 := [0, 27, 45, 54, 90, 65, 119, 108, 175, 180, 130, 153, 245, 238, 216, 195]
@@ -306,7 +306,7 @@ end
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 def c0Of (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def c1Of (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
@@ -317,7 +317,7 @@ def W (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 184
 /-- The walks' region, 120 below the return address (16-byte aligned). -/
 def B0 (m : MachineData) : BitVec 64 := W m + BitVec.ofNat 64 64
 
-omit [Host] in
+omit [XHost] in
 theorem b0_add (m : MachineData) : B0 m + BitVec.ofNat 64 120 = rspOf m := by
   unfold B0 W
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]

@@ -89,7 +89,7 @@ def inp (m : MachineData) : List UInt8 :=
   bytesOf m.dmem (pkOf m) 16 ++ bytesOf m.dmem (adOf m) 32 ++ bytesOf m.dmem (msOf m) (mlOf m)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the output, the seed, the address, the message and the stack data memory, the inputs and the
 output apart from the stack, the inputs' ends addresses; the stack aligned and DF clear, as at a call; the round
@@ -139,17 +139,17 @@ theorem geo {m : MachineData} (hpre : Pre m) : Geo m := by
     omega
   exact ⟨f0, hF, by unfold Fr; rw [toNat_add_ofNat _ _ (by omega)]⟩
 
-omit [Host] in
+omit [XHost] in
 theorem fr_off (m : MachineData) (o : Nat) : Fr m + BitVec.ofNat 64 o = F m + BitVec.ofNat 64 (656 + o) := by
   unfold Fr
   rw [← add_ofNat_add]
 
-omit [Host] in
+omit [XHost] in
 theorem fr_add (m : MachineData) : Fr m + BitVec.ofNat 64 432 = rspOf m := by
   rw [fr_off]
   exact BitVec.sub_add_cancel _ _
 
-omit [Host] in
+omit [XHost] in
 theorem bytesOf_congr {d d' : DataMem} {R : BitVec 64 → Prop} (hf : SameOutside d d' R) {a : BitVec 64} {n : Nat}
     (hR : ∀ i < n, ¬R (a + BitVec.ofNat 64 i)) : bytesOf d' a n = bytesOf d a n := by
   unfold bytesOf
@@ -178,7 +178,7 @@ structure Args (m : MachineData) (d : MachineData) : Prop where
   r13 : d.regs.get64 .r13 = adOf m
   r14 : d.regs.get64 .r14 = m.regs.get64 .r8
 
-omit [Host] in
+omit [XHost] in
 theorem Args.of_saved {m d d' : MachineData} (h : Args m d) (hsv : Saved d d') : Args m d' :=
   ⟨(hsv.1 .rbp rfl).trans h.rbp, (hsv.1 .r12 rfl).trans h.r12, (hsv.1 .r13 rfl).trans h.r13,
     (hsv.1 .r14 rfl).trans h.r14⟩
@@ -236,7 +236,7 @@ theorem memset_step {k : Nat} (hms : Spec (Labels.label "memset") Memset.Pre Mem
     (hret : retOf st.data = Host.addrOf (k + 18)) (hM : Mid m 0 st.data)
     (hdi : st.data.regs.get64 .rdi = Fr m + BitVec.ofNat 64 40) (hsi : st.data.regs.get64 .rsi = BitVec.ofNat 64 0)
     (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 344) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 18) ∧ Mid m 8 st'.data ∧
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 18) ∧ Mid m 8 st'.data ∧
       Saved st.data st'.data ∧ HasherVal st'.data.dmem (hsh m) zeroState []) st := by
   obtain ⟨f0, fr, frN⟩ := geo hpre
   have hal := hpre.al
@@ -275,7 +275,7 @@ theorem update_step {k i : Nat} (hup : Spec (Labels.label updL) HasherUpdate.Pre
     (hdi : st.data.regs.get64 .rdi = Fr m + BitVec.ofNat 64 40) (hsi : st.data.regs.get64 .rsi = p)
     (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 L) (hL : L < 2 ^ 64) (hpm : Mapped m.dmem p L)
     (hpLt : p.toNat + L < 2 ^ 64) (hpF : Apart p L (F m) 1096) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + i) ∧ Mid m 8 st'.data ∧
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + i) ∧ Mid m 8 st'.data ∧
       Saved st.data st'.data ∧ HasherVal st'.data.dmem (hsh m) (updM S bs (bytesOf m.dmem p L)).1
         (updM S bs (bytesOf m.dmem p L)).2) st := by
   obtain ⟨f0, fr, frN⟩ := geo hpre
@@ -339,7 +339,7 @@ theorem finalize_step {k : Nat} (hfin : Spec (Labels.label finL) Finalize.Pre Fi
     (hret : retOf st.data = Host.addrOf (k + 34)) (hM : Mid m 0 st.data) {S : KeccakState} {bs : List UInt8}
     (hv : HasherVal st.data.dmem (hsh m) S bs) (hdi : st.data.regs.get64 .rdi = Fr m + BitVec.ofNat 64 8)
     (hsi : st.data.regs.get64 .rsi = Fr m + BitVec.ofNat 64 40) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 34) ∧ Mid m 8 st'.data ∧
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 34) ∧ Mid m 8 st'.data ∧
       Saved st.data st'.data ∧
       ∀ j < 4, word st'.data.dmem (dg m + BitVec.ofNat 64 (8 * j)) = (lane (finM S bs) j).toBitVec) st := by
   obtain ⟨f0, fr, frN⟩ := geo hpre
@@ -402,7 +402,7 @@ theorem updWalk {k i0 i1 : Nat} (hp : Placed code k)
     (hrsi : rsiS.eval (EM m st.data (Host.addrOf (k + i1)).toBitVec) = p)
     (hrdx : rdxS.eval (EM m st.data (Host.addrOf (k + i1)).toBitVec) = BitVec.ofNat 64 L) (hL : L < 2 ^ 64)
     (hpm : Mapped m.dmem p L) (hpLt : p.toNat + L < 2 ^ 64) (hpF : Apart p L (F m) 1096) :
-    Eventually (step1 Host.exe) (Pt k m i1 (updM S bs (bytesOf m.dmem p L)).1 (updM S bs (bytesOf m.dmem p L)).2) st := by
+    Eventually (stepX) (Pt k m i1 (updM S bs (bytesOf m.dmem p L)).1 (updM S bs (bytesOf m.dmem p L)).2) st := by
   let E := EM m st.data (Host.addrOf (k + i1)).toBitVec
   have hwf : E.WF := wf_EM hpre hP.mid.kept _
   simp only [midOk, argOk, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hok
@@ -423,7 +423,7 @@ theorem updWalk {k i0 i1 : Nat} (hp : Placed code k)
 
 /-- **The entry**: the saves pushed, a fresh hasher. -/
 theorem entry {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
-    {m : MachineData} (hpre : Pre m) : Eventually (step1 Host.exe) (Pt k m 18 zeroState []) ⟨m, Host.addrOf k⟩ := by
+    {m : MachineData} (hpre : Pre m) : Eventually (stepX) (Pt k m 18 zeroState []) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨f0, _, frN⟩ := geo hpre
   let E := EM m m (Host.addrOf (k + 18)).toBitVec
   have hwf : E.WF := wf_EM hpre (Kept.refl _) _
@@ -454,7 +454,7 @@ theorem entry {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
 /-- **The walk to `finalize`, and the call**: the digest on the stack. -/
 theorem finStep {k : Nat} (hp : Placed code k) (hfin : Spec (Labels.label finL) Finalize.Pre Finalize.Post)
     {m : MachineData} (hpre : Pre m) {S : KeccakState} {bs : List UInt8} {st : MachineState} (hP : Pt k m 30 S bs st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 34) ∧ Mid m 8 st'.data ∧
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 34) ∧ Mid m 8 st'.data ∧
       st'.data.regs.get64 .r14 = Fr m + BitVec.ofNat 64 8 ∧
       ∀ j < 4, word st'.data.dmem (dg m + BitVec.ofNat 64 (8 * j)) = (lane (finM S bs) j).toBitVec) st := by
   obtain ⟨f0, _, frN⟩ := geo hpre
@@ -477,7 +477,7 @@ theorem finStep {k : Nat} (hp : Placed code k) (hfin : Spec (Labels.label finL) 
 theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {K : KeccakState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 34)) (hM : Mid m 8 st.data) (h14 : st.data.regs.get64 .r14 = Fr m + BitVec.ofNat 64 8)
     (hd : ∀ j < 4, word st.data.dmem (dg m + BitVec.ofNat 64 (8 * j)) = (lane K j).toBitVec) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       word st'.data.dmem (outOf m) = (lane K 0).toBitVec ∧
       word st'.data.dmem (outOf m + BitVec.ofNat 64 8) = (lane K 1).toBitVec ∧
       SameOutside m.dmem st'.data.dmem (fun p => InRange (outOf m) 16 p ∨ InRange (F m) 1088 p) ∧
@@ -530,7 +530,7 @@ theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
     · exact (hm'.regs .r15 _ h15).trans ((hL 416 (by decide)).trans hM.s416)
     · exact (hm'.regs .rbp _ hbp).trans ((hL 424 (by decide)).trans hM.s424)
 
-omit [Host] in
+omit [XHost] in
 /-- The three `update`s are one over the whole input: the first two stay within a block. -/
 theorem chain3 {pkB adB mB : List UInt8} (h1 : pkB.length = 16) (h2 : adB.length = 32) :
     updM (updM (updM zeroState [] pkB).1 (updM zeroState [] pkB).2 adB).1

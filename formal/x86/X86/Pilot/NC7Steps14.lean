@@ -19,7 +19,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **Rows, the rows read** (211): block `w`'s 64 rows in the buffer. -/
 structure R211 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (l w : Nat) (st : MachineState) : Prop where
@@ -37,7 +37,7 @@ structure R211 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (l w : 
   rows : RowsAt m g l w 64 st.data.dmem
   st0 : Loaded m g sP l w st.data.dmem
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- An instance past the rows' count is zero. -/
 theorem inp_rzero {m : MachineData} (hc : inW m 0 = 0) {i l : Nat} (hi : ¬i < (inW m 2).toNat) : inpOf m i l = 0 := by
   unfold inpOf rows
@@ -67,7 +67,7 @@ theorem inp_row {m : MachineData} (hpre : Pre m) (hc : inW m 0 = 0) {g : Nat} (h
 /-- **The rows lane head to its first block** (183 to 190). -/
 theorem r183 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l : Nat} (st : MachineState) (hK : R183 k m g sP uP l st) :
-    Eventually (step1 Host.exe) (R190 k m g sP uP l 0) st := by
+    Eventually (stepX) (R190 k m g sP uP l 0) st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept
@@ -117,7 +117,7 @@ theorem r183 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g
 /-- **The rows block head to its first row** (190 to 205). -/
 theorem r190 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l w : Nat} (st : MachineState) (hK : R190 k m g sP uP l w st) :
-    Eventually (step1 Host.exe) (R205 k m g sP uP l w 0) st := by
+    Eventually (stepX) (R205 k m g sP uP l w 0) st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept
@@ -202,7 +202,7 @@ theorem rturn_next {k : Nat} {m : MachineData} (hpre : Pre m) {g : Nat} {sP uP :
 /-- **A rows turn** (205): the row stored, to the next turn or to 211. -/
 theorem r205 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l w i : Nat} (st : MachineState) (hK : R205 k m g sP uP l w i st) :
-    Eventually (step1 Host.exe) (fun st' => R205 k m g sP uP l w (i + 1) st' ∨ R211 k m g sP uP l w st') st := by
+    Eventually (stepX) (fun st' => R205 k m g sP uP l w (i + 1) st' ∨ R211 k m g sP uP l w st') st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
   have hi := hK.i64

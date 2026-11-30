@@ -25,7 +25,7 @@ theorem allOf4 {α : Type} {f : α → Prop} {a b c e : α} (ha : f a) (hb : f b
   exact ⟨ha, hb, hc, he, trivial⟩
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The error path (directive 129): the query count not `rounds + 1`, both vectors' blocks owned. -/
 structure AtE (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -58,7 +58,7 @@ theorem pops_at {m d : MachineData} (h : WordsAt d.dmem (B m) (ws m)) :
   · exact ⟨by decide, h (176, reg m .r14) (by simp [ws, ws0])⟩
   · exact ⟨by decide, h (184, reg m .r15) (by simp [ws, ws0])⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- Every callee-saved register is popped. -/
 theorem pops_all : ∀ q, calleeSaved q = true → q ∉ popsE.map Prod.fst → False := by
   intro q hq hn
@@ -92,7 +92,7 @@ theorem ys_wr {m : MachineData} (hpre : Pre m) {d : DataMem} {pF : BitVec 64} {c
   · exact elemWr hF hL h
   · exact .inl h
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- A word of a small number. -/
 theorem toNat_small {c : Nat} (h : c ≤ 16) : (BitVec.ofNat 64 c).toNat = c := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -100,7 +100,7 @@ theorem toNat_small {c : Nat} (h : c ≤ 16) : (BitVec.ofNat 64 c).toNat = c := 
 /-- **The folds' push and the loop's test**: the next turn's head, the error path, or `Ok`. -/
 theorem stepQ {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {L : Nat} {st : MachineState}
     (hQ : AtQ2 k m L st) :
-    Eventually (step1 Host.exe) (fun s => Ret m s ∨ (L < rounds (nOf m) ∧ AtH k m (L + 1) s) ∨ AtE k m s) st := by
+    Eventually (stepX) (fun s => Ret m s ∨ (L < rounds (nOf m) ∧ AtH k m (L + 1) s) ∨ AtE k m s) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   obtain ⟨cF, pF, cL, pL, hb, hlt, hrbp, hr12⟩ := hQ.body

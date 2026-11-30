@@ -97,7 +97,7 @@ theorem fits_iff [Labels] {m : MachineData} : okC3.eval (EA m) = true ↔ fits 1
 theorem nsz_eval [Labels] {m : MachineData} : shlS.eval (EA m) = BitVec.ofNat 64 (nsz 16 m) := shl4 _
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The `Ok` leaf of a walk back, to the postcondition. -/
 theorem okLeaf {m d1 : MachineData} {st2 st3 : MachineState} (hpre : Pre 16 m) (hfit : fits 16 8 m)
@@ -116,7 +116,7 @@ theorem backB {k : Nat} (hp : Placed code k) {m d1 : MachineData} {st2 : Machine
     (hfit : fits 16 8 m) (hA : AtCall 16 m d1) (ho : Outcome 16 8 m d1 st2.data)
     (hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg d1 r) (hdf : st2.data.df = d1.df)
     (hsp : rspOf st2.data = rspOf d1 + 8#64) (hpc : st2.pc = Host.addrOf (k + 24)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post 16 8 m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post 16 8 m st.data)
       st2 := by
   have hB := atB_of hpre hA ho hcs hsp
   refine walk_then hp wB (hB.wf (ret := 0)) (by walk_ret) hpc hB.matchB
@@ -132,7 +132,7 @@ theorem backE {k : Nat} (hp : Placed code k) {m d1 : MachineData} {st2 : Machine
     (hfit : fits 16 8 m) (hA : AtCall 16 m d1) (ho : Outcome 16 8 m d1 st2.data)
     (hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg d1 r) (hdf : st2.data.df = d1.df)
     (hsp : rspOf st2.data = rspOf d1 + 8#64) (hpc : st2.pc = Host.addrOf (k + 34)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post 16 8 m st.data)
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post 16 8 m st.data)
       st2 := by
   have hB := atB_of hpre hA ho hcs hsp
   refine walk_then hp wE (hB.wf (ret := 0)) (by walk_ret) hpc hB.matchB

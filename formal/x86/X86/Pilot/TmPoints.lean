@@ -95,7 +95,7 @@ theorem Tmp.keep {m : MachineData} {i : Nat} {d d' : DataMem} {p : BitVec 64} {n
     rw [e]
     exact h.ap t ht hn⟩
 
-variable [Host]
+variable [XHost]
 
 /-- Turn `i`'s head. -/
 structure H (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where

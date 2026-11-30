@@ -32,7 +32,7 @@ def FOf (m : MachineData) : BitVec 64 := (SA m &&& BitVec.ofNat 64 1844674407370
 def TOf (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 2832
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: the template, the stack and the tables data memory, apart, none wrapping around; lane `at`
 in the state; the direction flag clear. -/
@@ -132,7 +132,7 @@ theorem memF_of {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem
 postcondition. -/
 theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hR : Ret k m (FOf m) (tplState m) (atOf m) (maskOf m) (sOf m) (eOf m) st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
       st := by
   let E := Env.ofMachine st.data [(SA m, 56)] (fun _ => 0) 0
   have hmap : Mapped st.data.dmem (SA m) 56 := hR.mem.sMap
@@ -184,7 +184,7 @@ theorem empty_ret {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 6
     (hsv : ∀ p ∈ saves, word st.data.dmem (SA m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1)
     (hret : word st.data.dmem (SA m + BitVec.ofNat 64 48) = word m.dmem (rspOf m)) (hM : MemF F (SA m) st.data.dmem)
     (hdf : st.data.df = false) (hfr : SameOutside m.dmem st.data.dmem fun p => InRange F 2752 p ∨ InRange (SA m) 48 p)
-    (hk : Kept m.dmem st.data.dmem) (hes : e ≤ s) : Eventually (step1 Host.exe) (Ret k m F T a mask s e) st := by
+    (hk : Kept m.dmem st.data.dmem) (hes : e ≤ s) : Eventually (stepX) (Ret k m F T a mask s e) st := by
   have hwf := wf_EF hM 0
   have hm : Match (EF F st.data 0) S89 st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hsp.trans (eval_ptr rfl 1024).symm, trivial⟩ trivial trivial trivial
@@ -238,7 +238,7 @@ range, the epilogue. -/
 theorem splat_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post) {m : MachineData} (hpre : Pre m)
     (st : MachineState) (hA : AtSplat k m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
       st := by
   obtain ⟨hT, hS, hTF, hFS, hFal, -, -, hFT⟩ := hpre.addr
   have t0 := hpre.kNw

@@ -13,9 +13,9 @@ open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem lastFr8 {m : MachineData} {p : BitVec 64}
     (h : ∃ q ∈ [((0 : Nat), 120, 128), (0, 1176, 1184)], (Fb m).toNat + q.2.1 ≤ p.toNat ∧
       p.toNat < (Fb m).toNat + q.2.2) : FR m 120 128 p ∨ FR m 1176 1184 p := by
@@ -34,7 +34,7 @@ theorem r15_add1 {E : Env} {m : MachineData} {i : Nat}
 /-- **The last turn of `F`'s loop over `F64`**: past the lane's end to `row`, or to the read. -/
 theorem sA3L {k : Nat} (hp : Placed code k) (hrow8 : Spec (Labels.label row8L) WhirRow8.Pre WhirRow8.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P182 k m i 7 st) :
-    Eventually (step1 Host.exe) (fun st' => P201 k m i st' ∨ P186 k m i 7 st') st := by
+    Eventually (stepX) (fun st' => P201 k m i st' ∨ P186 k m i 7 st') st := by
   let E := Env.ofMachine st.data [(Fb m, 1280)] (fun _ => 0) (Host.addrOf (k + 201)).toBitVec
   obtain ⟨hwf, -, hl⟩ := envF hpre hP.as.bs.fix.kept hP.as.rsp (Host.addrOf (k + 201)).toBitVec
   have hm : Match E (SA3 7) st.data := envJ hpre hP.as.rsp _ ⟨hP.rax, trivial⟩
@@ -77,7 +77,7 @@ theorem sA3L {k : Nat} (hp : Placed code k) (hrow8 : Spec (Labels.label row8L) W
 /-- **The last read of `F` over `F64`**, then `row`. -/
 theorem sB3L {k : Nat} (hp : Placed code k) (hrow8 : Spec (Labels.label row8L) WhirRow8.Pre WhirRow8.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P186 k m i 7 st) :
-    Eventually (step1 Host.exe) (P201 k m i) st := by
+    Eventually (stepX) (P201 k m i) st := by
   let E := Env.ofMachine st.data [(Fb m, 1280), ((fl8 m i).1 + BitVec.ofNat 64 (8 * (cI m i + 7)), 8)]
     (fun _ => 0) (Host.addrOf (k + 201)).toBitVec
   obtain ⟨hwf, hm, e0⟩ := envB3 hpre hP (Host.addrOf (k + 201)).toBitVec

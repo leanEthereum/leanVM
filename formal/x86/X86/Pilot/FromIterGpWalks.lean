@@ -23,9 +23,9 @@ open X86.Sym X86.Code.F.From_iter
 
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 def resL : Label :=
-  "_RNvMs_NtCsaWpKMZoDXGk_5alloc3vecINtB4_3VecNtNtNtCs6oLncNRssAI_17stable_primitives5field8gf2_64x24F128E7reserve\
-Cs5mKFik2dM8y_10stable_pcs"
-def gpL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field5g_pow"
+  "_RNvMs_NtCsaWpKMZoDXGk_5alloc3vecINtB4_3VecNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128E7reserve\
+Cs0YqWd25m9hN_10stable_pcs"
+def gpL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
 
 def SA : SState := init [88] [(.rsp, .ptr 0 80)]
 def SB : SState := init [88] [(.rsp, .ptr 0 8)]

@@ -94,7 +94,7 @@ def laneAfter (m : MachineData) (j : Nat) : BitVec 64 :=
 def nAfter (m : MachineData) : Nat := if nOf m = 4 then 1 else nOf m + 1
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: no challenge held, at most five scalars pending (the entry within the state); `self` and the
 stack data memory, apart, not wrapping; the round constants, apart from both. -/
@@ -128,7 +128,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 abbrev EA (k : Nat) (m : MachineData) : Env :=
   Env.ofMachine m [(selfOf m, 232), (F m + BitVec.ofNat 64 288, 56)] (fun _ => 0) (Host.addrOf (k + 17)).toBitVec
 
-omit [Host] in
+omit [XHost] in
 theorem fr_add (m : MachineData) : F m + BitVec.ofNat 64 288 + BitVec.ofNat 64 48 = rspOf m := by
   rw [← add_ofNat_add]; exact BitVec.sub_add_cancel _ _
 
@@ -165,7 +165,7 @@ theorem entryW_getD {m : MachineData} {t : Nat} (ht : t < 4) {E : Env} (h0 : (Sy
 /-- Below or above four pending: the entry recorded and the return. -/
 theorem lt_case {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hn4 : nOf m ≠ 4)
     (hok : pOk (nOf m) = true) (hm : Match (EA k m) (SA (nOf m)) m)
-    (hwf : (EA k m).WF) : Eventually (step1 Host.exe) (Ret m) ⟨m, Host.addrOf k⟩ := by
+    (hwf : (EA k m).WF) : Eventually (stepX) (Ret m) ⟨m, Host.addrOf k⟩ := by
   have s0 := hpre.sNw
   have f0 := hpre.fNw
   have sF := hpre.sF
@@ -220,7 +220,7 @@ theorem lt_case {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
 /-- At four pending: the entry walk to `keccak_f`, the call, and the walk back. -/
 theorem eq_case {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
     {m : MachineData} (hpre : Pre m) (hn : nOf m = 4) (hok : pOk (nOf m) = true) (hm : Match (EA k m) (SA (nOf m)) m) (hwf : (EA k m).WF) :
-    Eventually (step1 Host.exe) (Ret m) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (Ret m) ⟨m, Host.addrOf k⟩ := by
   have s0 := hpre.sNw
   have f0 := hpre.fNw
   have r0 := hpre.rcNw

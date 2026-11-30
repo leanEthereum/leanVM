@@ -1,6 +1,7 @@
 module
 
 public import X86.Spec.Alloc
+public import X86.Spec.Image
 
 /-!
 # The end statement of the x86 proofs (design skeleton)
@@ -13,7 +14,8 @@ that imports both this project and `formal/lean_vm` (see `end-design.md`).
 
 **The statement.** Run from `leanvm_fv_prove`'s entry, with the canonical guest's bytes as its guest argument, any
 input bytes and any output capacity, on every input where the specification does not answer `Error::Prove` (which
-covers every input it proves), the machine returns, and:
+covers every input it proves), the machine returns, or an allocation request failed (Abort, `X86.Contract.aborts`: the
+binary's immediate-abort handling ends the process), and on return:
 
 * if the specification writes `out`, RAX is `out`'s length and the output buffer starts with `out`;
 * if it answers another error (`Decode`, `OutputTooSmall`, `Guest`), RAX is that error's code;
@@ -29,9 +31,10 @@ nonce below `2^64` (`fvProve` answers `prove`, the Rust panics or loops), which 
 cannot express.
 
 **The assumptions** (`Assumptions`), hypotheses and never axioms, as `formal/AGENTS.md` asks of code outside the
-binary: libc's allocator with successful allocations (the `MallocKit.NonNull` and `RustAllocNN.PmOk` forms, restated
-here so this module imports no generated code), and the two functions of `stable_parallel` that `reach.py` and
-`ingest` leave out, `dispatch` (`PoolContract`) and `num_threads` (`NumThreadsContract`).
+binary: the host's external functions are libc's allocator (`Alloc.Libc`: an allocation returns on success or aborts),
+and the two functions of `stable_parallel` that `reach.py` and `ingest` leave out, `dispatch` (`PoolContract`) and
+`num_threads` (`NumThreadsContract`). These two are still `Spec` hypotheses at labels the host gives no external
+contract, so they hold only once the machine gives them one (`dispatch` calls back into the program).
 -/
 
 namespace X86.End
@@ -45,7 +48,8 @@ open X86.Alloc X86.AllocModel
 /-- **What the end statement is about**, as parameters. The bridge project instantiates them with `formal/`'s:
 `Err := LeanVM.FvEntry.FvError`, `code := LeanVM.FvEntry.FvError.code`, `proveErr := .prove`,
 `fvProve := LeanVM.FvEntry.fvProve`, and `guestBytes` the canonical guest's encoding (`Program::to_bytes` of
-`aggregation::unified_guest`, as a literal the guest export writes). -/
+`aggregation::unified_guest`, as a literal the guest export writes), and `image := X86.Code.image`, the program's data
+as `lake exe ingest` writes it. -/
 structure Target where
   /-- Why the binary wrote no proof (`fv_entry::Error`). -/
   Err : Type
@@ -57,6 +61,8 @@ structure Target where
   fvProve : List UInt8 → Nat → Except Err (List UInt8)
   /-- The canonical guest's bytes. -/
   guestBytes : List UInt8
+  /-- The program's data items, each with its label (`X86.Code.image`). -/
+  image : DataTree
 
 /-! ## The arguments (`leanvm_fv_prove(guest, guest_len, input, input_len, out, out_cap)`) -/
 
@@ -89,8 +95,9 @@ def Changes (S : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
 /-- **The entry's arguments**: the guest's bytes the canonical ones, the input and output buffers data memory, none
 wrapping, the output apart from the inputs, all three apart from the stack window and the allocator's registry, the
 stack (`S` bytes below the return address) data memory and apart from the registry, RSP as the ABI has it at an
-entry, DF clear. -/
-structure Args (T : Target) (S : Nat) (m : MachineData) : Prop where
+entry, DF clear, and the program's image loaded: every data item's bytes at its label (`X86.Code.ImageLoaded` for
+`T.image := X86.Code.image`). -/
+structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   guest : BytesAt m.dmem (reg m .rdi) T.guestBytes
   guestLen : (reg m .rsi).toNat = T.guestBytes.length
   input : Mapped m.dmem (reg m .rdx) (reg m .rcx).toNat
@@ -110,9 +117,10 @@ structure Args (T : Target) (S : Nat) (m : MachineData) : Prop where
   stackG : Apart (stackWin S m) (S + 8) base size
   align : (rspOf m).toNat % 16 = 8
   df : m.df = false
+  image : Loaded T.image m.dmem
 
 /-- **The precondition**: the arguments, on an input where the specification does not answer `Error::Prove`. -/
-def Pre (T : Target) (S : Nat) (m : MachineData) : Prop :=
+def Pre [Host] (T : Target) (S : Nat) (m : MachineData) : Prop :=
   Args T S m ∧ T.fvProve (inputOf m) (capOf m) ≠ .error T.proveErr
 
 /-- **The result**: the specification's bytes in the output buffer and their length in RAX, or its error's code. -/
@@ -130,29 +138,15 @@ end
 
 /-! ## The assumptions -/
 
-/-- A contract's postcondition with a nonnull result (`MallocKit.NonNull`, restated). -/
-def NonNull (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop := Q m m' ∧ reg m' .rax ≠ 0
-
 section
 
-variable [Host] [AllocModel]
-
-/-- `posix_memalign`'s contract with success (`RustAllocNN.PmOk`, restated). -/
-def PmOk (m m' : MachineData) : Prop := PosixMemalignPost m m' ∧ (reg m' .rax).toNat % 2 ^ 32 = 0
-
-/-- **libc's allocator**, every allocation succeeding: the assumption that memory suffices. -/
-structure Libc : Prop where
-  malloc : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
-  calloc : Spec (Labels.label "calloc") CallocPre (NonNull CallocPost)
-  posixMemalign : Spec (Labels.label "posix_memalign") PosixMemalignPre PmOk
-  realloc : Spec (Labels.label "realloc") ReallocPre (NonNull ReallocPost)
-  free : Spec (Labels.label "free") FreePre FreePost
+variable [XHost] [AllocModel]
 
 /-- `stable_parallel::dispatch`'s label. -/
-def dispatchLabel : Label := "_RNvCskx1YA40d1Ny_15stable_parallel8dispatch"
+def dispatchLabel : Label := "_RNvCs48I2BCgYXOC_15stable_parallel8dispatch"
 
 /-- `stable_parallel::num_threads`' label. -/
-def numThreadsLabel : Label := "_RNvCskx1YA40d1Ny_15stable_parallel11num_threads"
+def numThreadsLabel : Label := "_RNvCs48I2BCgYXOC_15stable_parallel11num_threads"
 
 /-- **The task's entry**: `m1` enters the task that `dispatch(n_tasks, call, data)` got in `m` (RDI `n_tasks`, RSI
 `call`, RDX `data`, as the binary passes the erased `Task`) the way `Task::run(0, n_tasks)` does: `call(data, 0,
@@ -193,7 +187,7 @@ def NumThreadsContract (D : Nat) : Prop :=
 
 /-- **Everything the end statement assumes**, with `D` bytes of stack for the pool's functions. -/
 structure Assumptions (D : Nat) : Prop where
-  libc : Libc
+  libc : Alloc.Libc
   pool : PoolContract D
   numThreads : NumThreadsContract D
 

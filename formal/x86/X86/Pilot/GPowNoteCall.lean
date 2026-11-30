@@ -24,7 +24,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(16, reg m .rbx), (24, reg m .r14), (32, word m.dmem (rspOf m))]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Back from `extend`** at directive 11: the registers, the frame's words, the memory. -/
 structure At11 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -43,7 +43,7 @@ structure At11 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 /-- **`extend`'s call**, from the entry walk's leaf, to directive 11. -/
 theorem extCall {k : Nat} (hext : Spec (Labels.label extL) GPowX.Pre GPowX.Post)
     {m : MachineData} (hpre : Pre m) {st1 : MachineState} (hm1 : Match (EA k m) wA.S1 st1.data)
-    (hpc1 : Stop.Ok (EA k m) k st1 (.call extL 11)) : Eventually (step1 Host.exe) (At11 k m) st1 := by
+    (hpc1 : Stop.Ok (EA k m) k st1 (.call extL 11)) : Eventually (stepX) (At11 k m) st1 := by
   have hwf := EA_wf (k := k) hpre
   have g := hpre.geo
   have gb := g.b

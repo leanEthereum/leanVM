@@ -17,14 +17,14 @@ open X86.Sym X86.Code.F.Concat X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The copy of slice `j`.** -/
 theorem leafCopy {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}
     (hpre : Pre m) {b : BitVec 64} {j : Nat} {st st1 : MachineState} (hL : AtL k m b j st)
     (hwf : (EL k m j st.data).WF) (hm1 : Match (EL k m j st.data) wL.S1 st1.data)
     (hpc : Stop.Ok (EL k m j st.data) k st1 (.call "memcpy" 68)) (hl : lenAt m.dmem (srcOf m) j ≠ 0) :
-    Eventually (step1 Host.exe) (AtC k m b j) st1 := by
+    Eventually (stepX) (AtC k m b j) st1 := by
   ok_split wL_ok with kl bx dx si di sp r13 ww kl2 sp2 r132 ww2
   have hj := hL.jl
   have hs := hpre.stk

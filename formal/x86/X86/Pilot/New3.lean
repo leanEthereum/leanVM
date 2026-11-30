@@ -17,13 +17,13 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_3
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A chunk**: from the head at chunk `t` to the head at `t + 1`, or the return. -/
 theorem chunk {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) {t : Nat}
     {p : BitVec 64} {st : MachineState} (hH : Hd k m t p st) :
-    Eventually (step1 Host.exe) (fun s => Hd k m (t + 1) p s ∨ Ret m s) st :=
+    Eventually (stepX) (fun s => Hd k m (t + 1) p s ∨ Ret m s) st :=
   Eventually.bind (setCall hp hms hpre hH) fun s1 h1 => Eventually.bind (setBack hp hpre h1) fun s2 h2 =>
     Eventually.bind (Sym.loop (Q := AtCpy k m t p) (fun n s => ∃ v, n = 256 - v ∧ In k m t p v s)
       (fun _ s ⟨v, hn, hI⟩ => Eventually.mono (turn hp hpre hI) fun s' h => by

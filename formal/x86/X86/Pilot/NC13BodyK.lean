@@ -67,7 +67,7 @@ theorem word_zero_of {d : DataMem} {a : BitVec 64} {n : Nat} (h : bytesOf d a n 
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## A group the task leaves as it was -/
 
@@ -176,21 +176,21 @@ def kOk (S : SState) (j : Nat) : Bool :=
     writesWithin S [(0, 48, 56), (0, 160, 168), (0, 224, 248), (0, 744, 800), (0, 1056, 1080), (0, 1312, 1360)] &&
     S.regions == [2368, 32, 32, 32] && entOk S j 0 && entOk S j 1 && entOk S j 2
 
-omit [Host] in
+omit [XHost] in
 theorem k0 : kOk wK.S0 0 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem k1 : kOk wK.S1 1 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem k2 : kOk wK.S2 2 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem k3 : kOk wK.S3 3 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem k4 : kOk wK.S4 4 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem k5 : kOk wK.S5 5 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem k6 : kOk wK.S6 6 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem k7 : kOk wK.S7 7 = true := by decide +kernel
 
 /-- A slice at a leaf of `wK`: view `c`'s chunk. -/
@@ -427,11 +427,11 @@ def tOk (S : SState) (t : Nat) : Bool :=
     loadSym S.mem 0 64 8 == .lit t && loadSym S.mem 0 176 8 == .reg .r15 &&
     writesWithin S [(0, 24, 32), (0, 64, 72), (0, 176, 184)] && S.regions == [2368]
 
-omit [Host] in
+omit [XHost] in
 theorem t0 : tOk wT0.S0 0 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem t1 : tOk wT1.S0 1 = true := by decide +kernel
-omit [Host] in
+omit [XHost] in
 theorem t2 : tOk wT2.S0 2 = true := by decide +kernel
 
 /-- **A tree's head through `memset`**: its `acc` zero. -/
@@ -439,7 +439,7 @@ theorem tStep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
     {m : MachineData} (hpre : PreX m) {b task t : Nat} {S : SState} {cs : List (SBool × Bool)}
     (hw : run code jumps cuts 109 ((init [2368] [(.rsp, .ptr 0 32), (.r12, .lit t)]).withAlign 0 5) =
       some [⟨cs, S, .call "memset" 122⟩]) (hok : tOk S t = true) (st : MachineState) (h : At109 k m b task t st) :
-    Eventually (step1 Host.exe) (At122 k m b task t) st := by
+    Eventually (stepX) (At122 k m b task t) st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hk : Kept m.dmem st.data.dmem := h.tc.cf.kept
@@ -527,14 +527,14 @@ theorem tStep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
   · rw [hcs2 .r15 rfl, hm1.regs .r15 _ r15, hld _ (by omega)]
     exact hsl.1
 
-omit [Host] in
+omit [XHost] in
 theorem shl4N (c : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * c) := by
   rw [shl4]
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem wM_ok' : (keeps wM.S0 [.rbx, .rbp, .r13, .r15] && wM.S0.reg .rsp == some (.ptr 0 32) &&
     writesWithin wM.S0 [(0, 72, 80)] && wM.S0.regions == [2368] &&
     keeps wM.S1 [.rbx, .rbp, .r15] && wM.S1.reg .rdx == some (.lit 0) && wM.S1.reg .rsp == some (.ptr 0 32) &&
@@ -550,7 +550,7 @@ theorem wM_ok' : (keeps wM.S0 [.rbx, .rbp, .r13, .r15] && wM.S0.reg .rsp == some
 /-- **Back from `memset`**: the first group's head, or without groups the reduction. -/
 theorem mStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) {b task t : Nat} (st : MachineState)
     (h : At122 k m b task t st) :
-    Eventually (step1 Host.exe) (fun st' => At133 k m b task t 0 st' ∨ At300 k m b task t st') st := by
+    Eventually (stepX) (fun st' => At133 k m b task t 0 st' ∨ At300 k m b task t st') st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hk : Kept m.dmem st.data.dmem := h.tc.cf.kept
@@ -638,7 +638,7 @@ theorem s109 {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") 
     S109 k := by
   intro m hpre b task t st h
   have ht := h.t3
-  refine Eventually.bind (?_ : Eventually (step1 Host.exe) (At122 k m b task t) st) fun st1 h1 => mStep hp hpre st1 h1
+  refine Eventually.bind (?_ : Eventually (stepX) (At122 k m b task t) st) fun st1 h1 => mStep hp hpre st1 h1
   obtain rfl | rfl | rfl : t = 0 ∨ t = 1 ∨ t = 2 := by omega
   · exact tStep hp hms hpre wT0 t0 st h
   · exact tStep hp hms hpre wT1 t1 st h

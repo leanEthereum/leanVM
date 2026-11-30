@@ -17,7 +17,7 @@ open X86.Sym X86.Code.F.New_call_23 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel 
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 theorem sa_nat {m : MachineData} (hpre : Pre m) : (SA m).toNat = (rspOf m).toNat - 48 := by
   have h := hpre.kLo
@@ -25,7 +25,7 @@ theorem sa_nat {m : MachineData} (hpre : Pre m) : (SA m).toNat = (rspOf m).toNat
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem sa_add (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- The pushes and the return address: 56 bytes from `SA`, part of the stack the precondition maps. -/
@@ -43,7 +43,7 @@ theorem sa_part {m : MachineData} (hpre : Pre m) : Mapped m.dmem (SA m) 56 ∧ N
 
 /-- **The exit**: the pops and the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : EX k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hX : EX k m st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hmS, hnS⟩ := sa_part hpre
   have hmS' : Mapped st.data.dmem (SA m) 56 := hmS.of_kept hX.fix.kept
   let E := Env.ofMachine st.data [(SA m, 56)] (fun _ => 0) 0

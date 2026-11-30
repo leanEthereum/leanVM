@@ -22,7 +22,7 @@ variable [AllocModel]
 
 /-- At `spec_extend_with(&v, n, 0)`: `v = Vec { cap: n, ptr: p, len: 0 }` in the frame, `p` dangling for `n = 0`,
 else a fresh live block of `16 n` bytes. -/
-structure AtS [Host] (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where
+structure AtS [XHost] (k : Nat) (m : MachineData) (p : BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Labels.label sewL
   ret : retOf st.data = Host.addrOf (k + 40)
   rsp : rspOf st.data = R 64 m
@@ -58,7 +58,7 @@ theorem r72 (m : MachineData) : R 64 m + BitVec.ofNat 64 72 = rspOf m + 8#64 := 
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
-variable [Host]
+variable [XHost]
 
 theorem sewPre {k : Nat} {m : MachineData} (h : Pre m) {p : BitVec 64} {st : MachineState} (hA : AtS k m p st) :
     SpecExtendWith.Pre st.data := by
@@ -212,7 +212,7 @@ def Ret (m : MachineData) (st : MachineState) : Prop :=
 /-- **From `spec_extend_with`'s call**: its contract, then `v` moved to `out` and the return. -/
 theorem fromS {k : Nat} (hp : Placed code k)
     (hse : Spec (Labels.label sewL) SpecExtendWith.Pre SpecExtendWith.Post) {m : MachineData} (h : Pre m)
-    {p : BitVec 64} {st : MachineState} (hA : AtS k m p st) : Eventually (step1 Host.exe) (Ret m) st := by
+    {p : BitVec 64} {st : MachineState} (hA : AtS k m p st) : Eventually (stepX) (Ret m) st := by
   refine call_leaf (env := Env.ofMachine st.data [] (fun _ => 0) 0) (k := k) (i := 40) ⟨hA.pc, hA.ret⟩ hse
     (sewPre h hA) fun st2 hpc2 hsp2 hq => ?_
   have hAf := afterS h hA hq

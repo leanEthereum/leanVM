@@ -32,12 +32,12 @@ theorem add_lit (a : BitVec 64) (u v : Nat) :
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **An instance's latch**: the next instance, else the next fold chunk, else the slot's latch. -/
 theorem s90 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState)
     (hP : P90 k m j c i st) :
-    Eventually (step1 Host.exe) (fun st' => P96 k m j c (i + 1) st' ∨ P83 k m j (c + 1) st' ∨ P30 k m j st') st := by
+    Eventually (stepX) (fun st' => P96 k m j c (i + 1) st' ∨ P83 k m j (c + 1) st' ∨ P30 k m j st') st := by
   have hI := hP.inn
   have hc := hI.hc
   have hi := hI.hi

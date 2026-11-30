@@ -26,7 +26,7 @@ theorem mapped_in {d : DataMem} {a q : BitVec 64} {n : Nat} (hm : Mapped d a n) 
   rw [← e]
   exact hm _ h
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- `grow_one`'s window as a number. -/
 theorem gw {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m) :
@@ -91,7 +91,7 @@ theorem callPre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = vOf m) (
     unfold Apart at this ⊢
     omega_only [this, hg, hW, h0]
 
-omit [Host] in
+omit [XHost] in
 /-- A byte of data memory outside the old block, the header, the registry and `grow_one`'s window misses its frame. -/
 theorem out_grow {d1 d2 : DataMem} {v p0 p2 W : BitVec 64} {n0 n2 nW : Nat} (hM : GrowKit.Moved d1 d2 p0 n0 p2 n2 8)
     {q : BitVec 64} (hq1 : ¬InRange v 16 q) (hq2 : ¬InRange p0 n0 q) (hq3 : (d1.get? q).isSome)

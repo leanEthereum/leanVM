@@ -30,9 +30,9 @@ open X86.Pilot.ReduceMap (red64)
 
 @[expose] public section
 
-def axpyL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field4axpy"
-def mulL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def axpyL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field4axpy"
+def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]
@@ -245,7 +245,7 @@ def ix (m : MachineData) (i : Nat) : Nat := (BitVec.ofNat 64 i <<< sh m).toNat
 def eB (m : MachineData) (i : Nat) : BitVec 64 := eqP m + BitVec.ofNat 64 (16 * ix m i)
 def lamV (m : MachineData) : V := pair (word m.dmem (lamP m + BitVec.ofNat 64 8)) (word m.dmem (lamP m))
 section
-variable [Host]
+variable [XHost]
 
 /-- `out[j] + lambda * eq[(i << lo) + j]`, `axpy`'s value. -/
 def axV (m : MachineData) (i j : Nat) : V :=
@@ -486,7 +486,7 @@ structure EX (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-! ## Geometry -/
 
-omit [Host] in
+omit [XHost] in
 theorem geo {m : MachineData} (h : 976 ≤ (rspOf m).toNat) :
     (SA m).toNat = (rspOf m).toNat - 48 ∧ (G m).toNat = 32 * (((rspOf m).toNat - 48) / 32) - 896 ∧
       (T m).toNat = (rspOf m).toNat - 976 := by
@@ -499,22 +499,22 @@ theorem geo {m : MachineData} (h : 976 ≤ (rspOf m).toNat) :
   rw [BitVec.toNat_sub, ha, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem g_add {m : MachineData} (h : 976 ≤ (rspOf m).toNat) {o : Nat} (ho : o ≤ 896) :
     (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o := by
   obtain ⟨-, hg, -⟩ := geo h
   have := (rspOf m).isLt
   rw [toNat_add_ofNat _ _ (by omega)]
 
-omit [Host] in
+omit [XHost] in
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [Host] in
+omit [XHost] in
 theorem g_al {m : MachineData} (h : 976 ≤ (rspOf m).toNat) : (G m).toNat % 2 ^ 5 = 0 := by
   obtain ⟨-, hg, -⟩ := geo h
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem keepW {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {a : BitVec 64}
     (ha : a.toNat + 8 ≤ 2 ^ 64) (hX : ∀ p, X p → p.toNat < a.toNat ∨ a.toNat + 8 ≤ p.toNat) : word d' a = word d a :=
   hf.word fun i hi h => by
@@ -522,7 +522,7 @@ theorem keepW {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X
     rw [toNat_add_ofNat _ _ (by omega)] at this
     omega
 
-omit [Host] in
+omit [XHost] in
 theorem frR [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {st' : MachineState}
     (hm : Match (Env.ofMachine d R (fun _ => 0) ret) S st'.data) (hwf : (Env.ofMachine d R (fun _ => 0) ret).WF)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) {r : Nat} {b : BitVec 64} {sz : Nat}
@@ -534,11 +534,11 @@ theorem frR [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {ret : BitV
     cases hbq
     exact ⟨h1, h2⟩⟩
 
-omit [Host] in
+omit [XHost] in
 theorem ofN_eq {n : Nat} (hn : n < 2 ^ 64) (x : BitVec 64) : BitVec.ofNat 64 n = x ↔ n = x.toNat :=
   ⟨fun h => by rw [← h, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn], fun h => by rw [h, BitVec.ofNat_toNat, BitVec.setWidth_eq]⟩
 
-omit [Host] in
+omit [XHost] in
 theorem toN (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- The places of the frame, the saves and the stack. -/
@@ -582,13 +582,13 @@ theorem fix_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : 
   exact ⟨hrbp.trans hF.rbp, fun i hi => (hw _ (by omega)).trans (hF.sv i hi), (hw 48 (by decide)).trans hF.ret,
     hdf.trans hF.df, hF.kept.trans hk⟩
 
-omit [Host] in
+omit [XHost] in
 theorem fix_of_eq {m : MachineData} {st st' : MachineState} (hd : st'.data.dmem = st.data.dmem)
     (hb : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (hdf : st'.data.df = st.data.df) (hF : Fix m st) :
     Fix m st' :=
   ⟨hb.trans hF.rbp, fun i hi => hd ▸ hF.sv i hi, hd ▸ hF.ret, hdf.trans hF.df, hd ▸ hF.kept⟩
 
-omit [Host] in
+omit [XHost] in
 theorem cst_of_eq {m : MachineData} {st st' : MachineState} (hd : st'.data.dmem = st.data.dmem) (hC : Cst m st) :
     Cst m st' := ⟨fun p hp => hd ▸ hC.cs p hp, hd ▸ hC.c184⟩
 
@@ -609,7 +609,7 @@ theorem cst_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hC : 
 
 /-! ## Chunk arithmetic -/
 
-omit [Host] in
+omit [XHost] in
 /-- `SHLX`'s count from `lo`'s low byte. -/
 theorem sc_merge (x b : BitVec 64) : shiftCount .W64 (BinOp.apply .merge .W8 x (UnOp.apply .trunc .W8 b)) =
     b.toNat % 64 := by
@@ -619,7 +619,7 @@ theorem sc_merge (x b : BitVec 64) : shiftCount .W64 (BinOp.apply .merge .W8 x (
   rw [h, show (63 : Nat) = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem ixS_toNat (i : Nat) (n : Nat) : (BitVec.ofNat 64 i <<< n).toNat < 2 ^ 64 := (BitVec.ofNat 64 i <<< n).isLt
 
 /-- Task `i`'s chunk inside `basis`. -/
@@ -647,14 +647,14 @@ theorem ch_apart {m : MachineData} (hpre : Pre m) {i i' : Nat} (h1 : sOf m ≤ i
   rw [Nat.mul_succ] at h4
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem minA (x y : BitVec 64) : (if x.ult y = true then x else y) = BitVec.ofNat 64 (min x.toNat y.toNat) := by
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_ofNat]
   simp only [BitVec.ult, decide_eq_true_eq]
   split <;> rename_i h <;> rw [Nat.mod_eq_of_lt (by have := x.isLt; have := y.isLt; omega)] <;> omega
 
-omit [Host] in
+omit [XHost] in
 theorem subN {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 64) :
     BitVec.ofNat 64 a - BitVec.ofNat 64 b = BitVec.ofNat 64 (a - b) := by
   apply BitVec.eq_of_toNat_eq
@@ -725,7 +725,7 @@ theorem envF {m : MachineData} (hpre : Pre m) {st : MachineState} (hk : Kept m.d
 
 /-- **The exit**: the saves popped, the return. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have hmS : Mapped st.data.dmem (SA m) 56 :=
     (mapped_sub hpre.kMap hpre.kNw (by omega) (by omega)).of_kept hX.fix.kept
@@ -761,7 +761,7 @@ theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     · exact hreg 4 (by decide)
     · exact hreg 5 (by decide)
 
-omit [Host] in
+omit [XHost] in
 theorem cst_le : ∀ q ∈ cstSlots, q.1 + 8 ≤ 896 ∧ q.2 + 8 ≤ 64 := by decide
 
 /-- Before any task, nothing is done. -/
@@ -773,7 +773,7 @@ theorem done_zero {m : MachineData} {d : DataMem} {i : Nat} (h : i ≤ sOf m) : 
 
 /-- **The prologue**: the pushes, the aligned frame, the closure's words; the first task's head, or the exit. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => H30 k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => H30 k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hsa, hg, ht⟩ := geo hpre.kLo
   have hmS : Mapped m.dmem (SA m) 56 := mapped_sub hpre.kMap hpre.kNw (b := SA m) (n' := 56) (by omega) (by omega)
@@ -910,7 +910,7 @@ theorem eB_nat {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2
   unfold eB
   rw [toNat_add_ofNat _ _ (by omega)]
 
-omit [Host] in
+omit [XHost] in
 theorem shl4 (n : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * n) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [show shiftCount .W64 (BitVec.ofNat 64 4) = 4 from rfl]
@@ -919,7 +919,7 @@ theorem shl4 (n : Nat) : BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat
   simp only [Width.bits]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem w128_eq {d d' : DataMem} {a : BitVec 64} (h0 : word d' a = word d a)
     (h8 : word d' (a + BitVec.ofNat 64 8) = word d (a + BitVec.ofNat 64 8)) : word128 d' a = word128 d a := by
   unfold word128; rw [h0, h8]
@@ -1061,7 +1061,7 @@ theorem tback {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st : Machine
 /-- **A task's head**: `axpy` over the chunk; back from it with the chunk `axpy`'s values. -/
 theorem thead {k : Nat} (hp : Placed code k) (hax : Spec (Labels.label axpyL) FieldAxpy.Pre FieldAxpy.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hH : H30 k m i st) :
-    Eventually (step1 Host.exe) (A58 k m i) st := by
+    Eventually (stepX) (A58 k m i) st := by
   have hge := hH.tk.ge
   have hlt := hH.tk.lt
   have hf0 : SameOutside m.dmem st.data.dmem (Wr m i) := by simpa using hH.tk.frame
@@ -1255,7 +1255,7 @@ theorem tk_of_eq {m : MachineData} {i j : Nat} {ax : Bool} {st st' : MachineStat
 
 /-- **Back from `axpy`**: the first chunk's head (a task's chunk is never empty). -/
 theorem a58 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hA : A58 k m i st) : Eventually (step1 Host.exe) (C61 k m i 0) st := by
+    (hA : A58 k m i st) : Eventually (stepX) (C61 k m i 0) st := by
   have hch := ch_le hpre hA.tk.ge hA.tk.lt
   have hbN : bN m < 2 ^ 64 := (cw m 56).isLt
   obtain ⟨hwf, hm, hld⟩ := envF hpre hA.fix.kept hA.rsp 0

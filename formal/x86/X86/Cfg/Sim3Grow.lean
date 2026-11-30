@@ -72,7 +72,7 @@ variable {k : Nat} {m0 : MachineData} {fsz w : Nat} {A B : Cut2} {P P' : (Nat �
   {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
 
 /-- **A growth's call**: the block of region `rb` moved to `B`'s new region `p`; the header's words memory results. -/
-theorem At3.growCall [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 0 < w)
+theorem At3.growCall [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 0 < w)
     (hm : Match (A.envAt k g st.data) S st1.data) {l : Label} {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
     {Qc : MachineData → MachineData → Prop} (hspec : Spec (Labels.label l) Pc Qc) (hPc : Pc st1.data)
@@ -94,7 +94,7 @@ theorem At3.growCall [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Al
       SavedOut st1.data d2 (InRange ((A.envAt k g st.data).base rb) (cap * e)))
     (hP : ∀ st2 : MachineState, Qc st1.data st2.data →
       P' (gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At3 k m0 fsz w B P'
+    Eventually (stepX) (fun st2 => At3 k m0 fsz w B P'
       (gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   simp only [growShape, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, decide_eq_true_eq, Bool.or_eq_true,
     List.isEmpty_iff] at hsh
@@ -227,7 +227,7 @@ def growArgs (S : SState) (cap len add al e : Nat) : Bool :=
     (decide (e < 2 ^ 64) && (decide (len < 2 ^ 64) && decide (add < 2 ^ 64))))))))))))
 
 /-- The header at a growth's call: `self`, its capacity and its block. -/
-theorem header_at [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
+theorem header_at [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match (A.envAt k g st.data) S st1.data)
     {rh oh rb cap e p jN nb : Nat} (hsh : growShape A B S fsz rh oh rb cap e p jN nb = true) :
     st1.data.regs.get64 .rdi = (A.envAt k g st.data).base rh + BitVec.ofNat 64 oh ∧
       word st1.data.dmem ((A.envAt k g st.data).base rh + BitVec.ofNat 64 oh) = BitVec.ofNat 64 cap ∧
@@ -260,7 +260,7 @@ theorem header_at [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hm : Match
 /-- **A call to `grow_amortized(self, len, add, align, e)`**, `self` region `rh`'s 16 bytes at `oh` holding a nonzero
 capacity `cap` and region `rb`'s block, literal arguments: `B`'s new region `p` the new block, the new capacity and
 `Ok` given to the callback. -/
-theorem At3.growAm [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 200 ≤ w)
+theorem At3.growAm [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 200 ≤ w)
     (hal16 : (rspOf m0).toNat % 16 = 8) (hf16 : fsz % 16 = 0) (hm : Match (A.envAt k g st.data) S st1.data)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     (hga : Spec (Labels.label l) GrowAmortized.PreNN GrowAmortized.PostNN) (hi : B.i = i) {σ0 : List (Nat × Sym)}
@@ -278,7 +278,7 @@ theorem At3.growAm [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Allo
       gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data jres =
         BitVec.allOnes 64 →
       P' (gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At3 k m0 fsz w B P'
+    Eventually (stepX) (fun st2 => At3 k m0 fsz w B P'
       (gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨hself, hcapW, hptrW⟩ := header_at hA hm hsh
   have hsh' := hsh
@@ -389,7 +389,7 @@ theorem At3.growAm [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : Allo
 
 /-- **A call to a `grow_one` copy** (alignment `a`, element size `e`), `self` as for `At3.growAm`: `B`'s new region `p`
 the new block, the new capacity given to the callback. -/
-theorem At3.growOne [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 216 ≤ w)
+theorem At3.growOne [XHost] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : AllocWin m0 fsz w) (hc : 216 ≤ w)
     (hal16 : (rspOf m0).toNat % 16 = 8) (hf16 : fsz % 16 = 0) (hm : Match (A.envAt k g st.data) S st1.data)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {a e : Nat} (hga : Spec (Labels.label l) (GrowOne.PreNN a e) (GrowOne.Post a e)) (hi : B.i = i)
@@ -407,7 +407,7 @@ theorem At3.growOne [Host] [AllocModel] (hA : At3 k m0 fsz w A P g st) (hw : All
       gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data jcap =
         BitVec.ofNat 64 (ncOf e cap cap 1) →
       P' (gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At3 k m0 fsz w B P'
+    Eventually (stepX) (fun st2 => At3 k m0 fsz w B P'
       (gC σ0 [(.rax, jres)] [(rh, oh, jcap), (rh, oh + 8, jN)] A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   obtain ⟨hself, hcapW, hptrW⟩ := header_at hA hm hsh
   have hsh' := hsh

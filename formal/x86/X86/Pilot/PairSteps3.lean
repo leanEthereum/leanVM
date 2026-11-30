@@ -17,7 +17,7 @@ open X86.Pilot.Along (along)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 theorem alPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem)
     (hsp : rspOf d = G m + BitVec.ofNat 64 56) {j : Nat} (hj : j < 3) (hsi : d.regs.get64 .rsi = BitVec.ofNat 64 j) :
@@ -27,14 +27,14 @@ theorem alPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dm
   · rw [hsp]; exact (mapP hpre hk (by decide) (by decide)).1
   · rw [hsp]; exact (mapP hpre hk (by decide) (by decide)).2
 
-omit [Host] in
+omit [XHost] in
 theorem add1 (l : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 l) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (l + 1) := by
   simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_add]
 
 /-- The lane's first walk and call: `along(64 l, 1)`, the next lane's index at 88. -/
 theorem laneB {kk : Nat} (hp : Placed code kk) (hal : Spec (Labels.label alL) Along.Pre Along.Post) {m : MachineData}
     (hpre : Pre m) {l : Nat} (st : MachineState) (hO : OH kk m l st) :
-    Eventually (step1 Host.exe) (fun st2 => st2.pc = Host.addrOf (kk + 50) ∧ Fix m st2 ∧
+    Eventually (stepX) (fun st2 => st2.pc = Host.addrOf (kk + 50) ∧ Fix m st2 ∧
       rspOf st2.data = G m + BitVec.ofNat 64 64 ∧ st2.data.regs.get64 .rax = BitVec.ofNat 64 (along (64 * l) 1) ∧
       st2.data.regs.get64 .rbx = BitVec.ofNat 64 (64 * l) ∧ st2.data.regs.get64 .r14 = m.regs.get64 .r8 ∧
       st2.data.regs.get64 .r15 = highP m ∧ word st2.data.dmem (G m + BitVec.ofNat 64 88) = BitVec.ofNat 64 (l + 1) ∧
@@ -82,7 +82,7 @@ theorem laneB {kk : Nat} (hp : Placed code kk) (hal : Spec (Labels.label alL) Al
 /-- The lane's second walk and call: `along(64 l, 2)`, then the turn loop's first head. -/
 theorem lane {kk : Nat} (hp : Placed code kk) (hal : Spec (Labels.label alL) Along.Pre Along.Post) {m : MachineData}
     (hpre : Pre m) {l : Nat} (st : MachineState) (hO : OH kk m l st) :
-    Eventually (step1 Host.exe) (MH kk m (8 * l)) st := by
+    Eventually (stepX) (MH kk m (8 * l)) st := by
   have hlt := hO.lt
   refine Eventually.bind (laneB hp hal hpre st hO) fun st ⟨hpc, hF, hsp, hax, hbx, h14, h15, h88, hacc⟩ => ?_
   have hkd := hF.kept

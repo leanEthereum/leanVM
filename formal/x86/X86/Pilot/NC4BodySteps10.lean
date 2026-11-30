@@ -68,12 +68,12 @@ theorem w251_ok : (frOk w251.S0 && w251.S0.reg .rcx == some (.lit 0) && w251.S0.
   decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **From 251 to turn 0's head**: the binary slots filled. -/
 theorem s251 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j r z : Nat}
     {ra : Nat → Nat → BitVec 64} (st : MachineState) (hH : H251 k c m i j r z ra st) :
-    Eventually (step1 Host.exe) (H254 k c m i j r z ra 0) st := by
+    Eventually (stepX) (H254 k c m i j r z ra 0) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hR := hH.rz
   have hI := hR.kz.bk.it

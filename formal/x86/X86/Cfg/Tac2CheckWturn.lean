@@ -11,11 +11,11 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit X86.P
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 theorem wturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g i : Nat} (st : MachineState)
     (hW : W117 k m g i st) :
-    Eventually (step1 Host.exe) (fun st' => W117 k m g (i + 1) st' ∨ B147 k m g st') st := by
+    Eventually (stepX) (fun st' => W117 k m g (i + 1) st' ∨ B147 k m g st') st := by
   obtain ⟨hb17, hil⟩ := wlim hW
   obtain ⟨hgl, h4L, -, -⟩ := xplaces hpre hW.gc hb17
   have hwl : wOf m < 17 := by unfold wOf; omega

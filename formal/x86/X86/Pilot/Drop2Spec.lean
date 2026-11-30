@@ -45,12 +45,12 @@ theorem F_ret8 (m : MachineData) : F m + BitVec.ofNat 64 40 = rspOf m + 8#64 := 
 section
 variable [AllocModel] {m : MachineData}
 
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 /-- **The entry**: the pushes, then the return (no elements) or element 0's head. -/
-theorem entry [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ Hd k m 0 st) ⟨m, Host.addrOf k⟩ := by
+theorem entry [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
+    Eventually (stepX) (fun st => Ret m st ∨ Hd k m 0 st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have hsp := hpre.sp; have w0 := hpre.wNw; have t0 := hpre.tNw; have tW := hpre.tW
   unfold NoWrap at w0 t0; unfold Apart at tW
@@ -98,8 +98,8 @@ theorem entry [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
 /-- **The element's end**: the next element's head, or the return. -/
-theorem ustep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Ud k m i st) :
-    Eventually (step1 Host.exe) (fun st' => Hd k m (i + 1) st' ∨ Ret m st') st := by
+theorem ustep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Ud k m i st) :
+    Eventually (stepX) (fun st' => Hd k m (i + 1) st' ∨ Ret m st') st := by
   obtain ⟨hwf, -, -⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := 0)
   obtain ⟨r0, hL0⟩ := h.pt.pfx
   have hF := fmap hpre hL0 h.pt.eff
@@ -156,16 +156,16 @@ theorem ustep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st
       · exact absurd (by simp [saves]) hn
       · exact h.pt.com.r15
 
-theorem elem [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem elem [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hd5 : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post) (hpre : Pre m) {i : Nat}
-    {st : MachineState} (h : Hd k m i st) : Eventually (step1 Host.exe) (Ud k m i) st :=
+    {st : MachineState} (h : Hd k m i st) : Eventually (stepX) (Ud k m i) st :=
   Eventually.bind (head hp hfree hpre h) fun _ h1 => h1.elim (fun hu => .done _ hu) fun hs =>
     Eventually.bind (sstep hp hpre hd5 hs) fun _ h2 => cstep hp hfree hpre h2
 
 /-- **The contract of `<Vec<Result<(F128, Hints), AggregateError>> as Drop>::drop`**: placed anywhere, given
 `free`'s contract and `Drop5`'s at its label, it frees every block of the elements (`blkM`), its stack `K` the only
 other change. -/
-theorem spec [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hd5 : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h0 => ?_

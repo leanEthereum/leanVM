@@ -12,7 +12,7 @@ walk decided by `capLeaf` (a capacity zero leads to the next cut, otherwise `fre
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_10
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_9
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.DropSeq (F nw cz_eval)
 open X86.Pilot.DropSeq2 (K pM W Core Com Pt nums F_eq own_later wmap fmap pt_mid pt_cl free_step mid cl)
@@ -136,14 +136,14 @@ variable [AllocModel] {m : MachineData}
 /-! ## The points -/
 
 /-- A point at `c`: the blocks `L` freed, the registers `rs`, with `sl` the `Program`'s pointer saved at 8. -/
-structure At [Host] (k c : Nat) (m : MachineData) (L : List (BitVec 64 × Nat)) (rs : List (Reg64 × BitVec 64))
+structure At [XHost] (k c : Nat) (m : MachineData) (L : List (BitVec 64 × Nat)) (rs : List (Reg64 × BitVec 64))
     (sl : Bool) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + c)
   pt : Pt N blkM m st.data L
   regs : AllOf (fun p : Reg64 × BitVec 64 => reg st.data p.1 = p.2) rs
   slot : sl = true → word st.data.dmem (F m + BitVec.ofNat 64 8) = pM m
 
-theorem At.congrL [Host] {k c : Nat} {L L' : List (BitVec 64 × Nat)} {rs : List (Reg64 × BitVec 64)} {sl : Bool}
+theorem At.congrL [XHost] {k c : Nat} {L L' : List (BitVec 64 × Nat)} {rs : List (Reg64 × BitVec 64)} {sl : Bool}
     {st : MachineState} (h : At k c m L rs sl st) (hL : L = L') : At k c m L' rs sl st := hL ▸ h
 
 omit [AllocModel] in
@@ -209,7 +209,7 @@ end
 
 /-- **A walk decided by `capLeaf`**: the buffer whose capacity the walk tests, freed if any; the registers `rs` and
 the saved pointer kept. -/
-theorem capStep [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+theorem capStep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     (hpre : Pre m) {c c' : Nat} {L : List (BitVec 64 × Nat)} {rs : List (Reg64 × BitVec 64)} {sl : Bool}
     {st : MachineState} (h : At k c m L rs sl st) {R' : List (BitVec 64 × Nat)} {S : SState} {r o : Nat}
     {rdi : Sym} {s : BitVec 64}
@@ -222,7 +222,7 @@ theorem capStep [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.labe
     (hrdi : rdi.eval (Env.ofMachine st.data ((F m, 72) :: R') (fun _ => 0) (Host.addrOf (k + c')).toBitVec) =
       ptrOf m.dmem s)
     (hL : ∃ q, blkM m = L ++ (bufB m.dmem s ++ q)) :
-    Eventually (step1 Host.exe) (At k c' m (L ++ bufB m.dmem s) rs sl) st := by
+    Eventually (stepX) (At k c' m (L ++ bufB m.dmem s) rs sl) st := by
   rcases hw0 : run code jumps cuts c S with _ | lv
   · rw [hw0] at hok; exact absurd hok Bool.false_ne_true
   rw [hw0] at hok

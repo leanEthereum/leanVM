@@ -11,10 +11,10 @@ open X86.Sym X86.Model X86.Code.F.New_call_25 X86.Pilot.InduceBasisTask
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 theorem chead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i kk : Nat} (st : MachineState)
-    (hC : C61 k m i kk st) : Eventually (step1 Host.exe) (fun st => E144 k m i kk st ∨ H85 k m i kk 0 st) st := by
+    (hC : C61 k m i kk st) : Eventually (stepX) (fun st => E144 k m i kk st ∨ H85 k m i kk 0 st) st := by
   have hlt := hC.tk.lt
   have hf0 : SameOutside m.dmem st.data.dmem (Wr m (i + 1)) := hC.tk.frame
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre

@@ -66,7 +66,7 @@ theorem tag_test [Labels] {m : MachineData} (h : Pre m) {d : MachineData} (hf : 
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- At the tail's cuts: RSP at the frame's base, the vector holding `bs`, its length in RBX, `out` in R14. -/
 structure AtT (k : Nat) (m : MachineData) (bs : List UInt8) (j : Nat) (st : MachineState) : Prop where
@@ -80,7 +80,7 @@ structure AtT (k : Nat) (m : MachineData) (bs : List UInt8) (j : Nat) (st : Mach
 def RootAt (m : MachineData) (d : DataMem) : Prop :=
   bytesOf d (B m + BitVec.ofNat 64 48) 32 = bytesOf m.dmem (selfOf m + BitVec.ofNat 64 49) 32
 
-omit [Host] in
+omit [XHost] in
 /-- The length word, from the vector. -/
 theorem len_word {m : MachineData} {d : DataMem} {bs : List UInt8} (hv : VecOk m d bs) :
     word d (B m + BitVec.ofNat 64 40) = BitVec.ofNat 64 bs.length := by
@@ -92,7 +92,7 @@ theorem len_word {m : MachineData} {d : DataMem} {bs : List UInt8} (hv : VecOk m
   rw [hL, BitVec.toNat_ofNat]
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- The scratch's bytes miss `Xc` and the callee's return slot. -/
 theorem scr_not {m : MachineData} (h : Pre m) : ∀ i < 32, ¬Xc m (B m + BitVec.ofNat 64 48 + BitVec.ofNat 64 i) ∧
     ¬((B m).toNat + 8 ≤ (B m + BitVec.ofNat 64 48 + BitVec.ofNat 64 i).toNat ∧
@@ -120,7 +120,7 @@ theorem scr_not {m : MachineData} (h : Pre m) : ∀ i < 32, ¬Xc m (B m + BitVec
 /-- **The tail**: the tag and the fullness tested, the root copied for `1`. -/
 theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {bs : List UInt8} (st : MachineState)
     (hA : AtC k m bs 86 st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (stepX) (fun st' =>
       (tag m = 1 ∧ ((AtT k m bs 130 st' ∧ capW st'.data.dmem (V m) = bs.length) ∨
         (AtT k m bs 96 st' ∧ bs.length < capW st'.data.dmem (V m))) ∧ RootAt m st'.data.dmem) ∨
       (tag m ≠ 1 ∧ ((AtT k m bs 135 st' ∧ capW st'.data.dmem (V m) = bs.length) ∨
@@ -244,7 +244,7 @@ theorem grow {k : Nat} (hp : Placed code k)
     (hlen : bs.length + 1 ≤ 2 ^ 60) (hwG : run code jumps cuts j SF = some [⟨[], S, .call goL r⟩])
     (hwB : run code jumps cuts r SF = some [⟨[], w134.S0, .at j'⟩]) (st : MachineState) (hA : AtT k m bs j st)
     (hfull : capW st.data.dmem (V m) = bs.length) :
-    Eventually (step1 Host.exe) (fun st' => AtT k m bs j' st' ∧ bs.length < capW st'.data.dmem (V m) ∧
+    Eventually (stepX) (fun st' => AtT k m bs j' st' ∧ bs.length < capW st'.data.dmem (V m) ∧
       (RootAt m st.data.dmem → RootAt m st'.data.dmem)) st := by
   obtain ⟨hW, hB, hE, hal⟩ := geo hpre
   have h0 := hpre.sp

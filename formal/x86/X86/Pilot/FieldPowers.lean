@@ -76,7 +76,7 @@ theorem ok16_true [Labels] {env : Env} (h : 16 * (env.regs .rcx).toNat ≤ 92233
   rfl
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi
 def nOf (m : MachineData) : Nat := (reg m .rcx).toNat
@@ -180,7 +180,7 @@ structure After (k : Nat) (m : MachineData) (q : BitVec 64) (i : Nat) (st : Mach
 /-- **The call**: from the head, `field::mul(p, x)`. -/
 theorem callStep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post)
     {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i : Nat} (st : MachineState) (hH : Head k m q i st) :
-    Eventually (step1 Host.exe) (After k m q i) st := by
+    Eventually (stepX) (After k m q i) st := by
   obtain ⟨hRm, hRn, hRG, aRo, aTR⟩ := hpre.geo
   have r0 := hRn
   unfold NoWrap at r0
@@ -269,7 +269,7 @@ theorem callStep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL)
       rw [r_eq] at h
       exact h.widen (by omega) (hpre.stk.wNw.mono (by omega)) (by decide)))
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- A slot's value, kept by changes that miss it. -/
 theorem keep128 {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X) {a : BitVec 64}
     (hX : ∀ j < 16, ¬X (a + BitVec.ofNat 64 j)) : word128 d' a = word128 d a := by
@@ -280,7 +280,7 @@ theorem keep128 {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d'
 /-- **The slot**: `p` into slot `i`, `p` the product; the head with `i + 1`, or `out` and the return. -/
 theorem slotStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i : Nat}
     (st : MachineState) (hA : After k m q i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m q (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m q (i + 1) st') st := by
   have hH := hA.head
   obtain ⟨hRm, hRn, hRG, aRo, aTR⟩ := hpre.geo
   have hs := hpre.stk
@@ -480,7 +480,7 @@ theorem mallocStep {k : Nat} (hp : Placed code k)
     {st1 : MachineState} (hm1 : Match (Env.ofMachine m [(R 96 m, 104), (outOf m, 24)] (fun _ => 0)
       (Host.addrOf (k + 29)).toBitVec) wA.S2 st1.data)
     (hpc1 : st1.pc = Labels.label "malloc" ∧ retOf st1.data = Host.addrOf (k + 29)) (hn : nOf m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st => ∃ q, Head k m q 0 st) st1 := by
+    Eventually (stepX) (fun st => ∃ q, Head k m q 0 st) st1 := by
   have hs := hpre.stk
   obtain ⟨hW, hR⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG, aRo, aTR⟩ := hpre.geo

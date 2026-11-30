@@ -58,9 +58,9 @@ theorem Ph.keep [AllocModel] {m : MachineData} {d d' : DataMem} {p s : BitVec 64
     omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- A nonempty vector's block: apart from `out`, the header, the stack and the registry. -/
 theorem blk_apart {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64} {n : Nat}
     (hF : Fresh m.dmem d p (64 * n)) (hn : n ≠ 0) :
@@ -70,7 +70,7 @@ theorem blk_apart {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64}
     AllocZeroed.fresh_apart hF (by omega) hpre.cMap (by decide) hpre.cNw,
     AllocZeroed.fresh_apart hF (by omega) hpre.stk.wMap (by omega) hpre.stk.wNw, hF.2.2.2⟩
 
-omit [Host] in
+omit [XHost] in
 /-- A header word through the first phase: the caller's. -/
 theorem hdr_keep {m : MachineData} (hpre : Pre m) {d : DataMem} {p : BitVec 64}
     (hph : Ph m d p (src1 m) (n1 m)) (hf : SameOutside m.dmem d (F1 m p)) {o : Nat} (ho : o + 8 ≤ 48) :
@@ -116,7 +116,7 @@ theorem frM {k : Nat} {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : K
     · exact .inr ⟨h1, h2⟩
     · exact .inr ⟨h1, by dsimp only at h2; omega⟩
 
-omit [Host] in
+omit [XHost] in
 /-- `YM` misses a nonempty block, the registry and the caller's words; it lies in `Wr`. -/
 theorem YM_facts {m : MachineData} (hpre : Pre m) :
     (∀ q, YM m q → ¬InRange base size q) ∧ (∀ p1 p2 q, YM m q → Wr m p1 p2 q) ∧

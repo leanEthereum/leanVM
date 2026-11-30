@@ -91,7 +91,7 @@ theorem loop_closed (n r : Nat) (h1 : 16 ≤ n) (h2 : n ≤ 30) :
 /-! ## The contract -/
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi
 def nOf (m : MachineData) : Nat := (reg m .rsi).toNat

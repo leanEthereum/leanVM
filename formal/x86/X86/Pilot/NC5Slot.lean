@@ -34,7 +34,7 @@ theorem wP_succ (m : MachineData) (j : Nat) :
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Slot `j` untouched at its head: every value before any fold chunk. -/
 theorem cur0 {m : MachineData} (hpre : Pre m) {j : Nat} (hge : sOf m ≤ j) (hlt : j < eOf m) {d : DataMem}
@@ -57,7 +57,7 @@ theorem cur0 {m : MachineData} (hpre : Pre m) {j : Nat} (hge : sOf m ≤ j) (hlt
 
 /-- **The slot's latch**: the next slot's head, or past the last the exit. -/
 theorem s30 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} (st : MachineState)
-    (hP : P30 k m j st) : Eventually (step1 Host.exe) (fun st' => H37 k m (j + 1) st' ∨ EX k m st') st := by
+    (hP : P30 k m j st) : Eventually (stepX) (fun st' => H37 k m (j + 1) st' ∨ EX k m st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmF, hnF⟩ := mapF hpre hP.cf.kept
   unfold NoWrap at hnF

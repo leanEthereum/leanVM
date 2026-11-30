@@ -3,9 +3,9 @@ module
 public import X86.Pilot.FinishGrow
 public import X86.Spec.Bytes
 public import X86.Code.F.Grow_amortized
-public import X86.Code.F.Grow_amortized_3
+public import X86.Code.F.Grow_amortized_2
 public meta import X86.Code.F.Grow_amortized
-public meta import X86.Code.F.Grow_amortized_3
+public meta import X86.Code.F.Grow_amortized_2
 public meta import X86.Sym
 
 /-!
@@ -84,12 +84,12 @@ theorem wB_ok : (wB.S0.reg .rax == some (.lit 18446744073709551615) && wB.S0.reg
 
 /-! The other copy's walks. -/
 
-theorem a3 : run X86.Code.F.Grow_amortized_3.code X86.Code.F.Grow_amortized_3.jumps [31] 0 SA =
+theorem a3 : run X86.Code.F.Grow_amortized_2.code X86.Code.F.Grow_amortized_2.jumps [31] 0 SA =
     run rc rj [31] 0 SA := by
   decide +kernel
-theorem c3 : run X86.Code.F.Grow_amortized_3.code X86.Code.F.Grow_amortized_3.jumps [] 31 SC =
-    some [⟨[], wC.S0, .call X86.Code.F.Finish_grow_6.sym 32⟩] := by decide +kernel
-theorem b3 : run X86.Code.F.Grow_amortized_3.code X86.Code.F.Grow_amortized_3.jumps [] 32 SB = run rc rj [] 32 SB := by
+theorem c3 : run X86.Code.F.Grow_amortized_2.code X86.Code.F.Grow_amortized_2.jumps [] 31 SC =
+    some [⟨[], wC.S0, .call X86.Code.F.Finish_grow_5.sym 32⟩] := by decide +kernel
+theorem b3 : run X86.Code.F.Grow_amortized_2.code X86.Code.F.Grow_amortized_2.jumps [] 32 SB = run rc rj [] 32 SB := by
   decide +kernel
 
 /-! ## Arithmetic -/
@@ -341,11 +341,11 @@ structure AtB (m d : MachineData) : Prop where
 
 omit [AllocModel] in
 /-- **The walk back**: by the result's tag, the header written and `Ok`, or the error's word returned. -/
-theorem backB [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem backB [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) {m : MachineData} {st : MachineState} (h : AtB m st.data)
     (hpc : st.pc = Host.addrOf (k + 32)) {v : Nat} (hv2 : v < 2)
     (hv : word st.data.dmem (F m + BitVec.ofNat 64 16) = BitVec.ofNat 64 v) :
-    Eventually (step1 Host.exe) (fun st3 => st3.pc = retOf m ∧ rspOf st3.data = rspOf m + 8#64 ∧
+    Eventually (stepX) (fun st3 => st3.pc = retOf m ∧ rspOf st3.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st3.data r = reg m r) ∧ st3.data.df = st.data.df ∧
       Kept st.data.dmem st3.data.dmem ∧ SameOutside st.data.dmem st3.data.dmem (InRange (selfOf m) 16) ∧
       (v = 0 → reg st3.data .rax = BitVec.allOnes 64 ∧ word st3.data.dmem (selfOf m) = reg st.data .r14 ∧
@@ -483,13 +483,13 @@ theorem nc_eval [Labels] {m : MachineData} (hpre : Pre m) (hreq : lenOf m + addO
   rfl
 
 /-- **The walk to the call**, from the cut, and the facts at `finish_grow`'s entry. -/
-theorem toCall [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
+theorem toCall [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
     (hC : run c jt [] 31 SC = some [⟨[], wC.S0, .call l 32⟩]) {m : MachineData} (hpre : Pre m)
     (hreq : lenOf m + addOf m < 2 ^ 64) {st : MachineState} (hm : Match (EA m) wA.S0 st.data)
     (hpc : st.pc = Host.addrOf (k + 31)) {R : MachineState → Prop}
     (cont : ∀ st1 : MachineState, st1.pc = Labels.label l ∧ retOf st1.data = Host.addrOf (k + 32) →
-      AtCall m st1.data → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st := by
+      AtCall m st1.data → Eventually (stepX) R st1) :
+    Eventually (stepX) R st := by
   obtain ⟨hFm, hFn, hsF, hFW⟩ := frame_ok hpre
   ok_split wA_ok with di0 si0 dx0 cx0 r80 r90 sp0 bx0 r140 r150 bp0 r120 r130 l40 l48 l56 ww0 rg0 ax1 sp1 cs1 mm1
   ok_split wC_ok with spc rgc wwc rrc
@@ -598,11 +598,11 @@ theorem fgPre {m d : MachineData} (hpre : Pre m) (hA : AtCall m d) : FinishGrow.
     by unfold Apart; omega⟩
 
 /-- **After `finish_grow`**: the walk back, then the postcondition from its result. -/
-theorem fromB [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
+theorem fromB [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp : Placed c k)
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre m)
     (hreq : lenOf m + addOf m < 2 ^ 64) (hA : AtCall m d1) (hQ : FinishGrow.Post d1 st2.data)
     (hsp2 : rspOf st2.data = rspOf d1 + 8#64) (hpc2 : st2.pc = Host.addrOf (k + 32)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st2 := by
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st2 := by
   obtain ⟨hW, hF, hE⟩ := geo hpre
   have hsp0 := hpre.sp; have h16 := f16 hpre
   obtain ⟨hFm, hFn, hsF, hFW⟩ := frame_ok hpre
@@ -664,7 +664,7 @@ theorem fromB [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} (hp
         InRange (W m) (stack + 136) q) →
       word st2.data.dmem (F m + BitVec.ofNat 64 16) = BitVec.ofNat 64 1 →
       word st2.data.dmem (F m + BitVec.ofNat 64 24) = v →
-      Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
+      Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data)
         st2 := by
     intro v hv hsame hso h0 h8
     refine Eventually.mono (backB hp hB hB2 hpc2 (v := 1) (by decide) h0)
@@ -730,7 +730,7 @@ theorem ncC_eval [Labels] {m : MachineData} {R : List (BitVec 64 × Nat)} {vars 
   · simp; omega
 
 /-- **The contract**: placed anywhere, a code whose walks are the reference copy's, calling `finish_grow` at `l`. -/
-theorem spec [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
+theorem spec [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} (hp : Placed c k)
     (hA : run c jt [31] 0 SA = run rc rj [31] 0 SA) (hC : run c jt [] 31 SC = some [⟨[], wC.S0, .call l 32⟩])
     (hB : run c jt [] 32 SB = run rc rj [] 32 SB) (hfg : Spec (Labels.label l) FinishGrow.Pre FinishGrow.Post) :
     Spec (Host.addrOf k) Pre Post := by

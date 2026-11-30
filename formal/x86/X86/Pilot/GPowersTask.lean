@@ -92,7 +92,7 @@ theorem trunc_mod (x : BitVec 64) : (UnOp.apply .trunc .W32 x).toNat % 2 ^ 32 = 
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `g_pow(e)` for `e < 2^32`, as `GPow.gpowM` reads the tables of `m`. -/
 def gpowE (m : MachineData) (e : Nat) : BitVec 64 :=
@@ -223,7 +223,7 @@ structure After (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop
 /-- **The call**: from the head, `g_pow(i as u32)`. -/
 theorem callStep {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hH : Head k m i st) :
-    Eventually (step1 Host.exe) (After k m i) st := by
+    Eventually (stepX) (After k m i) st := by
   have hfn := f_nat hpre
   have k0 := hpre.kNw
   unfold NoWrap at k0
@@ -294,7 +294,7 @@ theorem callStep {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) 
 
 /-- **The slot**: `g_pow(i as u32)` into slot `i`; the head with `i + 1`, or the return. -/
 theorem slotStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hA : After k m i st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
+    (hA : After k m i st) : Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
   have k0 := hpre.kNw
   have o0 := hpre.oNw
   have oK := hpre.oK

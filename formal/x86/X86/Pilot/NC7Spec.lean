@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **`New_call_7`'s contract**, its rounds' bodies assumed. -/
 theorem spec_of {k : Nat} (hp : Placed code k)

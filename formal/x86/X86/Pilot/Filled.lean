@@ -77,7 +77,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (InRange (outOf m) (8 * (eOf m - sOf m))) ∧ Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 /-- At the loop's head, slots `s..i` filled. -/
 structure FHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -98,7 +98,7 @@ structure FHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop
 /-- **A slot**: the value into slot `i`; the head with `i + 1`, or the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
     (hH : FHead k m i st) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) ∨
+    Eventually (stepX) (fun st' => (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) ∨
       FHead k m (i + 1) st') st := by
   have hge := hH.ge
   have hlt := hH.lt

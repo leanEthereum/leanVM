@@ -27,8 +27,8 @@ def leB (n : Nat) : List UInt8 := (List.range 8).map fun i => UInt8.ofNat (n / 2
 def mixB : List UInt8 := mixedPoints.flatMap fun e => leB e.1 ++ leB e.2
 /-- `CHI_RUNS`. -/
 def chiB : List UInt8 := [1, 2, 2, 3, 3, 4, 4, 0, 0, 1].flatMap leB
-def lab2 : Label := ".Lanon.c8d58c0ec7352c713a32ecaeca540bd2.2"
-def lab5 : Label := ".Lanon.c8d58c0ec7352c713a32ecaeca540bd2.5"
+def lab2 : Label := ".Lanon.eab1bcad989b71cd11c854090e398c6a.2"
+def lab5 : Label := ".Lanon.eab1bcad989b71cd11c854090e398c6a.5"
 
 def SM (t : Nat) : SState :=
   ((init [92032, 56, 2080, 80] [(.rsp, .ptr 0 32), (.rbp, .ptr 1 40), (.rcx, .lit t), (.r10, .ptr 0 6784)]

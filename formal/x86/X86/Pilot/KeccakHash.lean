@@ -139,7 +139,7 @@ def Fr (m : MachineData) : BitVec 64 := F m + BitVec.ofNat 64 680
 def slots : List (Reg64 × Nat) := [(.rbx, 632), (.r12, 640), (.r13, 648), (.r14, 656), (.r15, 664)]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `data`, the digest and the stack data memory, the stack apart from the rest, none wrapping,
 the end of `data` an address; the stack aligned and DF clear, as at a call; `keccak_f`'s tables, apart from the
@@ -217,7 +217,7 @@ theorem nat' {m : MachineData} (hpre : Pre m) : Nat' m := by
 
 
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Head k m 0 st ∨ Tail k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Head k m 0 st ∨ Tail k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hF, hFr, hR⟩ := nat' hpre
   have f0 := hpre.fNw
   have hsp := hpre.sp
@@ -297,7 +297,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
 
 theorem turn {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) KeccakF.Pre KeccakF.Post)
     {m : MachineData} (hpre : Pre m) {q : Nat} (st : MachineState) (hH : Head k m q st) :
-    Eventually (step1 Host.exe) (fun st' => Head k m (q + 1) st' ∨ Tail k m st') st := by
+    Eventually (stepX) (fun st' => Head k m (q + 1) st' ∨ Tail k m st') st := by
   obtain ⟨hF, hFr, hR⟩ := nat' hpre
   have d0 := hpre.dNw
   have f0 := hpre.fNw
@@ -471,7 +471,7 @@ theorem turn {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Kecca
 theorem tail {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) KeccakF.Pre KeccakF.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hT : Tail k m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
   obtain ⟨hF, hFr, hR⟩ := nat' hpre
   have d0 := hpre.dNw
   have o0 := hpre.oNw
@@ -847,7 +847,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Kecca
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => ?_
-  have hT : Eventually (step1 Host.exe) (Tail k m) st := by
+  have hT : Eventually (stepX) (Tail k m) st := by
     rcases h with hH | hT
     · exact Sym.loop (Q := Tail k m) (fun j st => ∃ q, j = nbOf m - q ∧ Head k m q st)
         (fun _ st ⟨q, hj, hH⟩ => Eventually.mono (turn hp hkf hpre st hH) fun st' h =>

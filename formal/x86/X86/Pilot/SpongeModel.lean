@@ -85,7 +85,7 @@ theorem pend_words (d : DataMem) (self : BitVec 64) (i : Nat) :
   rw [Nat.add_zero, show 224 + 24 * i + 8 = 232 + 24 * i by omega, show 224 + 24 * i + 16 = 240 + 24 * i by omega]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Below four pending, `absorb` keeps every word of `self` below the new entry. -/
 theorem keep_lt {m m' : MachineData} (hpre : SpongeAbsorb.Pre m) (hn : nOf m < 4)
@@ -201,7 +201,7 @@ theorem byte_even_of_word {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) (h :
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **`sample`'s contract is the model's step.** -/
 theorem sample_spec {m m' : MachineData} (hpre : SpongeSample.Pre m) (hq : SpongeSample.Post m m') :

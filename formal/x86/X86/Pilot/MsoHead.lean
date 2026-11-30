@@ -57,11 +57,11 @@ theorem blkKeep {m : MachineData} {q : BitVec 64} {d d' : DataMem} (hb : BlkOk m
   exact ⟨q0, qa, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩,
     ⟨(hl q).trans hadd.1, fun a ha => (hl a).trans (hadd.2 a ha)⟩⟩
 
-variable [Host]
+variable [XHost]
 
 theorem hturn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {kk j : Nat}
     {st : MachineState} (hI : IH k m q kk j 44 st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ (kk < mxOf m ∧ j = nOf m ∧ IH k m q (kk + 1) 0 44 st') ∨
+    Eventually (stepX) (fun st' => Ret m st' ∨ (kk < mxOf m ∧ j = nOf m ∧ IH k m q (kk + 1) 0 44 st') ∨
       (j < nOf m ∧ IH k m q kk j 47 st')) st := by
   have hx := hI.fix
   have hkk := hI.kle

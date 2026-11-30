@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The slot after the elements. -/
 def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (L m) + BitVec.ofNat 64 (16 * nC m)
@@ -27,7 +27,7 @@ def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (L m) + BitVec.ofN
 abbrev Es (st : MachineState) (m : MachineData) : Env :=
   Env.ofMachine st.data [(B m, 88), (outOf m, 24), (sl st.data.dmem m, 16)] (fun _ => 0) 0
 
-omit [Host] in
+omit [XHost] in
 /-- The store's geometry as numbers. -/
 theorem stNums {m : MachineData} {st : MachineState} (hS : St m st) :
     capAt st.data.dmem (L m) ≠ 0 ∧ (ptrAt st.data.dmem (L m)).toNat + capAt st.data.dmem (L m) * 16 ≤ 2 ^ 64 ∧
@@ -50,11 +50,11 @@ theorem stNums {m : MachineData} {st : MachineState} (hS : St m st) :
   unfold sl
   rw [toNat_add_ofNat _ _ (by omega)]
 
-omit [Host] in
+omit [XHost] in
 theorem stBm {m : MachineData} (hpre : Pre m) {st : MachineState} (hS : St m st) : Mapped st.data.dmem (B m) 88 :=
   (frame_ok hpre).1.of_kept hS.ko
 
-omit [Host] in
+omit [XHost] in
 /-- The store's environment is well formed. -/
 theorem stWf {m : MachineData} (hpre : Pre m) {st : MachineState} (hS : St m st) : (Es st m).WF := by
   obtain ⟨hB, hW, h0, w0, wG, b0, s0, sW, sG, o0, oW, oG, hL⟩ := geo hpre
@@ -195,7 +195,7 @@ theorem stElems {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : S
       omega_only [h, hi]
   rw [elems_push' hfw hX, hS.xs, hel]
 
-omit [Host] in
+omit [XHost] in
 theorem St.word_at {m : MachineData} {st : MachineState} (hS : St m st) {o : Nat} {v : BitVec 64}
     (hp : (o, v) ∈ ws m) : word st.data.dmem (B m + BitVec.ofNat 64 o) = v := hS.words _ hp
 
@@ -238,13 +238,13 @@ theorem stPost {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hS : St
       rcases this with rfl | rfl | rfl | rfl | rfl | rfl
       all_goals first | exact hS.rbp | exact absurd (by simp [pops]) hn
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem b88 (m : MachineData) : B m + BitVec.ofNat 64 88 = rspOf m + 8#64 := by
   unfold B; rw [← r_add 80 m, BitVec.add_assoc]; rfl
 
 /-- **The store**: the `F128` at the slot, the header moved to `out`, the return. -/
 theorem store {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 21)) (hS : St m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hpc : st.pc = Host.addrOf (k + 21)) (hS : St m st) : Eventually (stepX) (Ret m) st := by
   have hrsp := hS.rsp
   have hr14 := hS.r14
   have hBm := stBm hpre hS

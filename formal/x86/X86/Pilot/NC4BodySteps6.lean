@@ -94,12 +94,12 @@ theorem eval_posS [Labels] (E : Env) (c : Nat) : (posS c).eval E = E.regs .rax +
     rw [ih, BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **From 117 to row 0's head**: the rows zero. -/
 theorem s117 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat}
     (st : MachineState) (hM : M117 k c m i j st) :
-    Eventually (step1 Host.exe) (H120 k c m i j 0 fun _ _ => 0) st := by
+    Eventually (stepX) (H120 k c m i j 0 fun _ _ => 0) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hI := hM.bk.it
   have hk := hI.fx.cf.kept
@@ -127,7 +127,7 @@ theorem s117 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : P
 /-- **A row's head to step 0's.** -/
 theorem s120 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j r : Nat}
     {ra : Nat → Nat → BitVec 64} (st : MachineState) (hH : H120 k c m i j r ra st) :
-    Eventually (step1 Host.exe) (H126 k c m i j r 0 ra) st := by
+    Eventually (stepX) (H126 k c m i j r 0 ra) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hK := hH.kz
   have hI := hK.bk.it
@@ -163,7 +163,7 @@ theorem s120 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : P
 /-- **A step's head to run 0's**: the five positions stored. -/
 theorem s126 {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j r z : Nat}
     {ra : Nat → Nat → BitVec 64} (st : MachineState) (hH : H126 k c m i j r z ra st) :
-    Eventually (step1 Host.exe) (H144 k c m i j r z 0 ra) st := by
+    Eventually (stepX) (H144 k c m i j r z 0 ra) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hK := hH.kz
   have hI := hK.bk.it

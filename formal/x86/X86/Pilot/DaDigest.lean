@@ -119,7 +119,7 @@ theorem wI_ok : (wI.S0.reg .rsp == some (.ptr 0 2160) && wI.S0.reg .rbx == some 
     wI.S0.reg .rbp == some (.load 0 2144 8) && wI.S0.mem == []) = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 def outOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def rtOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
@@ -180,10 +180,10 @@ def Post (m m' : MachineData) : Prop :=
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [Host] in
+omit [XHost] in
 theorem g_add (m : MachineData) : G m + BitVec.ofNat 64 2152 = rspOf m := BitVec.sub_add_cancel _ _
 
-omit [Host] in
+omit [XHost] in
 theorem g_nat {m : MachineData} (h : 2152 ≤ (rspOf m).toNat) : (G m).toNat = (rspOf m).toNat - 2152 := by
   unfold G
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
@@ -205,7 +205,7 @@ theorem tables {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside 
   · rw [rhoBytes_length] at hi; range_omega
   · rw [piBytes_length] at hi; range_omega
 
-omit [Host] in
+omit [XHost] in
 /-- The test's value: the word's low 10 bits zero. -/
 theorem test_eq (x : BitVec 64) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (UnOp.apply (.zext .W16) .W32 x) (BitVec.ofNat 64 1023))
@@ -223,7 +223,7 @@ theorem test_eq (x : BitVec 64) :
     simp only [BitVec.toNat_setWidth, BitVec.toNat_and, BitVec.toNat_ofNat, Nat.reduceMod, Nat.reducePow, hand]
     omega
 
-omit [Host] in
+omit [XHost] in
 /-- A 2-byte load of a mapped word: its low 16 bits. -/
 theorem wordN2 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) :
     (wordN d a 2).toNat = (word d a).toNat % 65536 := by
@@ -242,7 +242,7 @@ theorem wordN2 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) :
   omega
 
 
-omit [Host] in
+omit [XHost] in
 /-- The option's tag test. -/
 theorem tag_test : ∀ b < 256, (low .W8 (BitVec.ofNat 64 b) == low .W8 (BitVec.ofNat 64 1)) = (b == 1) := by
   decide +kernel
@@ -308,21 +308,21 @@ structure AtK1 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   fix : Fix m st.data.dmem
   df : st.data.df = m.df
 
-omit [Host] in
+omit [XHost] in
 /-- A byte of part of a range at a base's offset is a byte of a larger range at a nearer offset. -/
 theorem inRange_shift {a p : BitVec 64} {o n o' n' : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) (h1 : o' ≤ o)
     (h2 : o + n ≤ o' + n') (hw : a.toNat + o' + n' ≤ 2 ^ 64) : InRange (a + BitVec.ofNat 64 o') n' p := by
   revert h
   range_omega
 
-omit [Host] in
+omit [XHost] in
 theorem inRange_shift0 {a p : BitVec 64} {o n n' : Nat} (h : InRange (a + BitVec.ofNat 64 o) n p) (h2 : o + n ≤ n')
     (hw : a.toNat + n' ≤ 2 ^ 64) : InRange a n' p := by
   have h' := inRange_shift (o' := 0) (n' := n') h (Nat.zero_le _) (by omega) (by omega)
   rwa [BitVec.add_zero] at h'
 
 
-omit [Host] in
+omit [XHost] in
 /-- `newS` reads four IV words and four root words. -/
 theorem newS_congr {iv iv' pu pu' : Nat → BitVec 64} (hi : ∀ j < 4, iv j = iv' j) (hp : ∀ j < 4, pu j = pu' j) :
     newS iv pu = newS iv' pu' := by
@@ -382,8 +382,8 @@ structure AtNC (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   root : hasRoot m
 
 theorem toNC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (h : AtK1 k m st)
-    {R : MachineState → Prop} (cont : ∀ st', AtNC k m st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    {R : MachineState → Prop} (cont : ∀ st', AtNC k m st' → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw
@@ -510,8 +510,8 @@ theorem atN_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 st2 : MachineStat
     exact h12
 
 theorem toL0 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (h : AtN k m st)
-    {R : MachineState → Prop} (cont : ∀ d0 st', LHead k m d0 0 st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    {R : MachineState → Prop} (cont : ∀ d0 st', LHead k m d0 0 st' → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw
@@ -576,7 +576,7 @@ structure LP (m : MachineData) (d0 : DataMem) (t : Nat) (st : MachineState) : Pr
   kept : Kept d0 st.data.dmem
   df : st.data.df = m.df
 
-omit [Host] in
+omit [XHost] in
 theorem LP.step {m : MachineData} {d0 : DataMem} {t : Nat} {st st' : MachineState} (h : LP m d0 t st)
     (h1 : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (h2 : st'.data.regs.get64 .r15 = st.data.regs.get64 .r15)
     (h3 : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx) {R : BitVec 64 → Prop}
@@ -605,14 +605,14 @@ theorem LP.osp {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat} {st : M
     rcases hp with hp | hp <;> revert hp <;> range_omega]
   exact h.l0.osp
 
-omit [Host] in
+omit [XHost] in
 /-- A state word of a sponge in memory: its lane. -/
 theorem lane_word {d : DataMem} {a : BitVec 64} {s : Sponge} (h : spongeOf d a = s) {j : Nat} (hj : j < 25) :
     word d (a + BitVec.ofNat 64 (24 + 8 * j)) = (lane s.state j).toBitVec := by
   rw [← h]
   simp only [spongeOf, X86.Pilot.SpongeModel.lane_ofFn _ hj, UInt64.toBitVec_ofBitVec]
 
-omit [Host] in
+omit [XHost] in
 /-- A sponge with no challenge and nothing pending, its state's words given. -/
 theorem sponge_of_words {d : DataMem} {a : BitVec 64} {s : Sponge} (hp : s.pending = []) (hg : s.ground = none)
     (hw : ∀ j < 25, word d (a + BitVec.ofNat 64 (24 + 8 * j)) = (lane s.state j).toBitVec)
@@ -640,7 +640,7 @@ structure AtMC (k : Nat) (m : MachineData) (d0 : DataMem) (t : Nat) (st : Machin
 
 theorem toMC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat}
     (st : MachineState) (h : LHead k m d0 t st) {R : MachineState → Prop}
-    (cont : ∀ st', AtMC k m d0 t st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+    (cont : ∀ st', AtMC k m d0 t st' → Eventually (stepX) R st') : Eventually (stepX) R st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw
@@ -735,7 +735,7 @@ theorem lp_fr {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat} {st : Ma
     SameOutside m.dmem st.data.dmem (InRange (G m) 2152) :=
   (h.fix hpre).fr
 
-omit [Host] in
+omit [XHost] in
 theorem lp_kept {m : MachineData} {d0 : DataMem} {t : Nat} {st : MachineState} (h : LP m d0 t st) :
     Kept m.dmem st.data.dmem :=
   h.l0.fix.kept.trans h.kept
@@ -756,7 +756,7 @@ structure AtAC (k : Nat) (m : MachineData) (d0 : DataMem) (t : Nat) (st : Machin
 
 theorem toAC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat}
     (st : MachineState) (h : AtM k m d0 t st) {R : MachineState → Prop}
-    (cont : ∀ st', AtAC k m d0 t st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+    (cont : ∀ st', AtAC k m d0 t st' → Eventually (stepX) R st') : Eventually (stepX) R st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw
@@ -875,7 +875,7 @@ theorem atA_of {k : Nat} {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Na
   · exact .inr hp
   · exact .inl (inRange_shift0 hp (by omega) (by omega))
 
-omit [Host] in
+omit [XHost] in
 theorem absorb_len (s : Sponge) (hs : s.pending = []) (c0 c1 tg : BitVec 64) : (absorb s c0 c1 tg).pending.length = 1 := by
   simp [absorb, hs]
 
@@ -890,7 +890,7 @@ structure AtDC (k : Nat) (m : MachineData) (d0 : DataMem) (t : Nat) (st : Machin
 
 theorem toDC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat}
     (st : MachineState) (h : AtA k m d0 t st) {R : MachineState → Prop}
-    (cont : ∀ st', AtDC k m d0 t st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+    (cont : ∀ st', AtDC k m d0 t st' → Eventually (stepX) R st') : Eventually (stepX) R st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw
@@ -988,8 +988,8 @@ structure AtSC (k : Nat) (m : MachineData) (d0 : DataMem) (t : Nat) (st : Machin
 /-- **The test**: nonce `t` passes, `sample`'s call; or the head with `t + 1`. -/
 theorem gStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {t : Nat}
     (st : MachineState) (h : AtD k m d0 t st) {R : MachineState → Prop}
-    (pass : ∀ st', AtSC k m d0 t st' → Eventually (step1 Host.exe) R st')
-    (fail : ∀ st', LHead k m d0 (t + 1) st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+    (pass : ∀ st', AtSC k m d0 t st' → Eventually (stepX) R st')
+    (fail : ∀ st', LHead k m d0 (t + 1) st' → Eventually (stepX) R st') : Eventually (stepX) R st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw
@@ -1155,8 +1155,8 @@ structure AtKC (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop 
   df : st.data.df = m.df
 
 theorem toKC {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState)
-    (h : AtS k m t st) {R : MachineState → Prop} (cont : ∀ st', AtKC k m t st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (h : AtS k m t st) {R : MachineState → Prop} (cont : ∀ st', AtKC k m t st' → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw; have hal := hpre.al
@@ -1229,12 +1229,12 @@ theorem khPre2 {k : Nat} {m : MachineData} (hpre : Pre m) {t : Nat} {st : Machin
   · rw [hF]; exact hpre.rhoG.mono (Nat.le_refl _) (by omega)
   · rw [hF]; exact hpre.piG.mono (Nat.le_refl _) (by omega)
 
-omit [Host] in
+omit [XHost] in
 theorem le8_getElem (w : BitVec 64) {i : Nat} (h : i < (le8 w).length) :
     (le8 w)[i] = UInt8.ofNat (w.toNat / 256 ^ i) := by
   simp [le8]
 
-omit [Host] in
+omit [XHost] in
 /-- The hash buffer's 64 bytes: the root's, the limbs' little-endian bytes, sixteen zeros. -/
 theorem buf_bytes {d dr : DataMem} {a r c0 c1 : BitVec 64} (hm : Mapped d a 64) (hmr : Mapped dr r 32)
     (hb : ∀ i < 4, word d (a + BitVec.ofNat 64 (8 * i)) = word dr (r + BitVec.ofNat 64 (8 * i)))
@@ -1345,7 +1345,7 @@ theorem atK2_of {k : Nat} {m : MachineData} (hpre : Pre m) {t : Nat} {st1 st2 : 
 
 /-- **The return**: the pushes popped. -/
 theorem toRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState)
-    (h : AtK2 k m t st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (h : AtK2 k m t st) : Eventually (stepX) (Ret m) st := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have hk := h.kept
@@ -1375,7 +1375,7 @@ theorem toRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t
   · rw [hm1.regs .r15 _ h15, hL 2136 (by omega)]; exact h.s4
   · rw [hm1.regs .rbp _ hbp, hL 2144 (by omega)]; exact h.s5
 
-omit [Host] in
+omit [XHost] in
 theorem trunc_lab (x : BitVec 64) (h : x.toNat < 2 ^ 32) : UnOp.apply .trunc .W32 x = x := by
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
@@ -1383,8 +1383,8 @@ theorem trunc_lab (x : BitVec 64) (h : x.toNat < 2 ^ 32) : UnOp.apply .trunc .W3
 
 /-- **The entry**: without a root, zeros; with one, the label hashed to B + 24. -/
 theorem entry {k : Nat} (hp : Placed code k) (hkh : Spec (Labels.label khL) KeccakHash.Pre KeccakHash.Post)
-    {m : MachineData} (hpre : Pre m) (cont : ∀ st, AtK1 k m st → Eventually (step1 Host.exe) (Ret m) st) :
-    Eventually (step1 Host.exe) (Ret m) ⟨m, Host.addrOf k⟩ := by
+    {m : MachineData} (hpre : Pre m) (cont : ∀ st, AtK1 k m st → Eventually (stepX) (Ret m) st) :
+    Eventually (stepX) (Ret m) ⟨m, Host.addrOf k⟩ := by
   have hsp := hpre.sp
   have hG := g_nat hsp
   have k0 := hpre.kNw; have o0 := hpre.oNw; have r0 := hpre.rNw; have l0 := hpre.lNw; have hal := hpre.al
@@ -1513,7 +1513,7 @@ theorem entry {k : Nat} (hp : Placed code k) (hkh : Spec (Labels.label khL) Kecc
 /-- **The end**: `sample`, the root and the challenge hashed into the output, the pushes popped. -/
 theorem finish {k : Nat} (hp : Placed code k) (hkh : Spec (Labels.label khL) KeccakHash.Pre KeccakHash.Post)
     (hsm : Spec (Labels.label smpL) SpongeSample.Pre SpongeSample.Post) {m : MachineData} (hpre : Pre m)
-    {d0 : DataMem} {t : Nat} (st : MachineState) (h : AtSC k m d0 t st) : Eventually (step1 Host.exe) (Ret m) st :=
+    {d0 : DataMem} {t : Nat} (st : MachineState) (h : AtSC k m d0 t st) : Eventually (stepX) (Ret m) st :=
   call_leaf (env := Env.ofMachine st.data [] (fun _ => 0) 0) (k := k) (i := 79) ⟨h.pc, h.ret⟩ hsm (sPre hpre h)
     fun st2 hpc2 hsp2 hQ => toKC hp hpre st2 (atS_of hpre h hpc2 hsp2 hQ) fun st3 h3 =>
       call_leaf (env := Env.ofMachine st3.data [] (fun _ => 0) 0) (k := k) (i := 87) ⟨h3.pc, h3.ret⟩ hkh (khPre2 hpre h3)
@@ -1526,7 +1526,7 @@ theorem turn {k : Nat} (hp : Placed code k) (hkh : Spec (Labels.label khL) Kecca
     (hdp : Spec (Labels.label dupL) X86.Pilot.Duplex.Pre X86.Pilot.Duplex.Post)
     (hsm : Spec (Labels.label smpL) SpongeSample.Pre SpongeSample.Post) {m : MachineData} (hpre : Pre m)
     {d0 : DataMem} {t : Nat} (st : MachineState) (h : LHead k m d0 t st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ LHead k m d0 (t + 1) st') st :=
+    Eventually (stepX) (fun st' => Ret m st' ∨ LHead k m d0 (t + 1) st') st :=
   toMC hp hpre st h fun st1 h1 =>
     call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 42) ⟨h1.pc, h1.ret⟩ hmc (mcPre hpre h1)
       fun st2 hpc2 hsp2 hQ2 => toAC hp hpre st2 (atM_of hpre h1 hpc2 hsp2 hQ2) fun st3 h3 =>

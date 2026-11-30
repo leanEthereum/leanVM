@@ -65,7 +65,7 @@ theorem cnt_eval {H K : Nat} (hH : H < 2 ^ 64) (hK : K % 8 = 0) (hlt : K < H) :
     omega
 
 section
-variable [Host]
+variable [XHost]
 
 theorem ac_keep {m : MachineData} (hpre : Pre m) {t n j : Nat} {d d' : DataMem} (h : Ac m t n j d)
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (limF m lim)) (hav : limAv lim 2656 3680 = true) :
@@ -85,7 +85,7 @@ theorem kB {m : MachineData} (hpre : Pre m) {b t : Nat} (hb : b < eOf m) (ht : t
 
 /-- **The item's chunks**: the first chunk's head, or the item's sums when it has none. -/
 theorem cstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState)
-    (hM : M99 k m b t st) : Eventually (step1 Host.exe) (fun st' => C119 k m b t 0 st' ∨ F279 k m b t st') st := by
+    (hM : M99 k m b t st) : Eventually (stepX) (fun st' => C119 k m b t 0 st' ∨ F279 k m b t st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hR := hM.rw
   have hV := hR.iv

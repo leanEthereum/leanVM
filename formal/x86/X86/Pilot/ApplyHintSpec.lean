@@ -53,7 +53,7 @@ structure Pre [Labels] (m : MachineData) : Prop where
   hj : Apart (reg m .rdi) 4 jtT 128
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **At arm `t`**: the machine at the arm's label, RSP 8 into the frame, the arguments moved, the other argument
 registers and RBX, R15 as at the entry, the caller's words in the frame, memory outside the pushes unchanged. -/
@@ -73,7 +73,7 @@ structure ArmAt (k t : Nat) (m : MachineData) (st : MachineState) : Prop where
 with `Q`. -/
 def BodyOk (k t : Nat) (BP : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, Pre m → BP m → ∀ st, ArmAt k t m st →
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Q m st'.data) st
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Q m st'.data) st
 
 /-- The entry's environment: the frame, the tag, the table. -/
 noncomputable abbrev EE (m : MachineData) : Env :=
@@ -113,7 +113,7 @@ theorem ee_match {m : MachineData} (hpre : Pre m) : Match (EE m) (SE (tagOf m)) 
 
 /-- **The entry**: from the call, the machine reaches arm `tagOf m`. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (ArmAt k (tagOf m) m) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (ArmAt k (tagOf m) m) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre
   have hm := ee_match hpre
   have hs := hpre.stk

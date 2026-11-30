@@ -78,7 +78,7 @@ theorem YF_Q {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d : DataMem} (hF 
   · rw [inRange_iff (by omega), ha] at h; omega
   · rw [ha] at h; omega
 
-variable [Host]
+variable [XHost]
 
 /-- **The old block freed**: from `w93`'s call leaf, `free`, `wF` and `fin` to the return. -/
 theorem endFree {k : Nat} (hp : Placed code k)
@@ -87,7 +87,7 @@ theorem endFree {k : Nat} (hp : Placed code k)
     {st : MachineState} (hR : RC m Q (nOf m) st.data) (hn : nOf m ≠ 0) {st1 : MachineState}
     (hm1 : Match (ER m st.data (Host.addrOf (k + 98)).toBitVec) w93.S1 st1.data)
     (hpc1 : st1.pc = Labels.label "free" ∧ retOf st1.data = Host.addrOf (k + 98)) :
-    Eventually (step1 Host.exe) (Ret m) st1 := by
+    Eventually (stepX) (Ret m) st1 := by
   have N := nq_of hpre hR.fresh
   have O := no_of hpre hR.fresh hn
   have T := hpre.tbl hn

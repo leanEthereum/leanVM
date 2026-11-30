@@ -17,12 +17,12 @@ open X86.Sym X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4Steps1 X86.Pilot
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The tasks loop**: from task `j`'s head, every task's contribution XORed in, to the fold's end. -/
 theorem tasks {k : Nat} {c : Cf} {BP : MachineData → Prop} (hbody : BodyOk k c BP) {m : MachineData} (hpre : Pre m)
     (hbp : BP m) {i j : Nat} (st : MachineState) (hT : T48 k c m i j st) :
-    Eventually (step1 Host.exe) (A495 k c m i) st :=
+    Eventually (stepX) (A495 k c m i) st :=
   Sym.loop (Q := A495 k c m i) (fun n st => ∃ j, T48 k c m i j st ∧ n = hiN m i - j)
     (fun _ st ⟨j, hT, hn⟩ => Eventually.mono (hbody m hpre hbp i j st hT) fun _ h => h.elim
       (fun hT' => .inr ⟨hiN m i - (j + 1), by have := hT.lt; have := hT'.lt; omega, j + 1, hT', rfl⟩) .inl)
@@ -34,7 +34,7 @@ theorem item {k : Nat} (hp : Placed X86.Code.F.New_call_4.code k) {c : Cf} {BP :
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) (hbp : BP m)
     {i : Nat} (st : MachineState) (hH : H32 k c m i st) :
-    Eventually (step1 Host.exe) (fun st' => H32 k c m (i + 1) st' ∨ X516 k c m st') st :=
+    Eventually (stepX) (fun st' => H32 k c m (i + 1) st' ∨ X516 k c m st') st :=
   Eventually.bind (mstep hp hms hpre st hH) fun st1 h1 =>
     Eventually.bind (kstep hp hbl hpre st1 h1) fun st2 h2 =>
       Eventually.bind (bstep hp hpre st2 h2) fun st3 h3 =>

@@ -56,13 +56,13 @@ theorem ovf_true [Labels] {env : Env} (h : 8 * (env.load 1 8 8).toNat ≤ K) : o
   rw [hu, hv]
   rfl
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A turn's head**: to `__rust_alloc` and back, or (an empty slice) to the call to `stack_offsets`. -/
 theorem headStep {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post)) {m : MachineData}
     (hpre : Pre m) {i : Nat} (st : MachineState) (hH : H k m i st) :
-    Eventually (step1 Host.exe) (fun st' => AL k m i st' ∨ MP k m i st') st := by
+    Eventually (stepX) (fun st' => AL k m i st' ∨ MP k m i st') st := by
   have hk := hH.inv.cf.kept
   have hlt := hH.lt
   have hn8 := hpre.n8 i hlt

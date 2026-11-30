@@ -41,7 +41,7 @@ theorem mul8 (b : Nat) :
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- An even column's `Lin` header: 24 bytes of `form`'s header or its group, its words the `Lin`'s terms and count. -/
 theorem hdr {m : MachineData} (hpre : Pre m) {v : Nat} (hge : sOf m ≤ v) (hlt : v < eOf m) (hev : cOf m v % 2 = 0) :
@@ -91,7 +91,7 @@ theorem hdr {m : MachineData} (hpre : Pre m) {v : Nat} (hge : sOf m ≤ v) (hlt 
 /-- **The `Lin`'s header**: empty to `reduce` of zeros, else the term loop's head. -/
 theorem jStep {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState) (hA : AtJ2 k m v st) :
-    Eventually (step1 Host.exe) (fun st' => TH k m v 0 st' ∨ AtR k m v st') st := by
+    Eventually (stepX) (fun st' => TH k m v 0 st' ∨ AtR k m v st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hA.base
   have hk := hB.fix.kept

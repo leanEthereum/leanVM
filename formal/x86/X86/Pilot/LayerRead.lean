@@ -201,7 +201,7 @@ def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1944
 def Fr (m : MachineData) : BitVec 64 := F m + BitVec.ofNat 64 40
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: at least 1200 bytes left; the result, the slice record, the input and the stack data memory,
 apart, not wrapping; the stack aligned and DF clear, as at a call. -/
@@ -237,7 +237,7 @@ def Post (m m' : MachineData) : Prop :=
   SameOutside m.dmem m'.dmem (fun p => InRange (outOf m) 1200 p ∨ InRange (slOf m) 16 p ∨ InRange (F m) 1944 p) ∧
   Saved m m'
 
-omit [Host] in
+omit [XHost] in
 theorem fr_nat {m : MachineData} (hpre : Pre m) :
     (Fr m).toNat = (rspOf m).toNat - 1904 ∧ (F m).toNat = (rspOf m).toNat - 1944 ∧
     Fr m + BitVec.ofNat 64 1904 = rspOf m := by
@@ -276,8 +276,8 @@ structure AtM1 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   df : st.data.df = m.df
 
 theorem toM1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R : MachineState → Prop}
-    (cont : ∀ st1, AtM1 k m st1 → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+    (cont : ∀ st1, AtM1 k m st1 → Eventually (stepX) R st1) :
+    Eventually (stepX) R ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
   have o0 := hpre.oNw
   have l0 := hpre.lNw
@@ -455,7 +455,7 @@ theorem at30_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 st2 : MachineSta
 
 theorem m1Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
     (st1 : MachineState) (h : AtM1 k m st1) {R : MachineState → Prop}
-    (cont : ∀ st2, At30 k m st2 → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st1 :=
+    (cont : ∀ st2, At30 k m st2 → Eventually (stepX) R st2) : Eventually (stepX) R st1 :=
   call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 30) ⟨h.pc, h.ret⟩ hmc (m1Pre hpre h)
     fun st2 hpc2 hsp2 hQ => cont st2 (at30_of hpre h hpc2 hsp2 hQ)
 
@@ -484,8 +484,8 @@ structure AtM2 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   df : st.data.df = m.df
 
 theorem toM2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st2 : MachineState) (h : At30 k m st2)
-    {R : MachineState → Prop} (cont : ∀ st3, AtM2 k m st3 → Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st2 := by
+    {R : MachineState → Prop} (cont : ∀ st3, AtM2 k m st3 → Eventually (stepX) R st3) :
+    Eventually (stepX) R st2 := by
   obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
   have o0 := hpre.oNw
   have l0 := hpre.lNw
@@ -695,7 +695,7 @@ theorem at53_of {k : Nat} {m : MachineData} (hpre : Pre m) {st3 st4 : MachineSta
 
 theorem m2Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
     (st3 : MachineState) (h : AtM2 k m st3) {R : MachineState → Prop}
-    (cont : ∀ st4, At53 k m st4 → Eventually (step1 Host.exe) R st4) : Eventually (step1 Host.exe) R st3 :=
+    (cont : ∀ st4, At53 k m st4 → Eventually (stepX) R st4) : Eventually (stepX) R st3 :=
   call_leaf (env := Env.ofMachine st3.data [] (fun _ => 0) 0) (k := k) (i := 53) ⟨h.pc, h.ret⟩ hmc (m2Pre hpre h)
     fun st4 hpc4 hsp4 hQ => cont st4 (at53_of hpre h hpc4 hsp4 hQ)
 
@@ -725,8 +725,8 @@ structure AtM3 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   df : st.data.df = m.df
 
 theorem toM3 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st4 : MachineState) (h : At53 k m st4)
-    {R : MachineState → Prop} (cont : ∀ st5, AtM3 k m st5 → Eventually (step1 Host.exe) R st5) :
-    Eventually (step1 Host.exe) R st4 := by
+    {R : MachineState → Prop} (cont : ∀ st5, AtM3 k m st5 → Eventually (stepX) R st5) :
+    Eventually (stepX) R st4 := by
   obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
   have o0 := hpre.oNw
   have l0 := hpre.lNw
@@ -894,13 +894,13 @@ theorem at60_of {k : Nat} {m : MachineData} (hpre : Pre m) {st5 st6 : MachineSta
     · exact .inr (.inr (hp.mono (by omega)))
 
 theorem m3Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
-    (st5 : MachineState) (h : AtM3 k m st5) : Eventually (step1 Host.exe) (At60 k m) st5 :=
+    (st5 : MachineState) (h : AtM3 k m st5) : Eventually (stepX) (At60 k m) st5 :=
   call_leaf (env := Env.ofMachine st5.data [] (fun _ => 0) 0) (k := k) (i := 60) ⟨h.pc, h.ret⟩ hmc (m3Pre hpre h)
     fun _ hpc6 hsp6 hQ => .done _ (at60_of hpre h hpc6 hsp6 hQ)
 
 theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st6 : MachineState)
     (h : At60 k m st6) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st6 := by
+    Eventually (stepX) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st6 := by
   obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
   have f0 := hpre.fNw
   have hsp := hpre.sp

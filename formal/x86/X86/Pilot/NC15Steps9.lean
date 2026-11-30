@@ -35,12 +35,12 @@ theorem term_zero {m : MachineData} {i t j : Nat} (ht : t < wA m) (hn : nT m ≤
   unfold termW
   simp only [this, ↓reduceIte]
 
-variable [Host]
+variable [XHost]
 
 /-- **A slot turn**: slot `t` past row `i`; the next slot's turn, or past the row. -/
 theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i t : Nat} {p : BitVec 64}
     (st : MachineState) (hT : T74 k m b i t p st) :
-    Eventually (step1 Host.exe) (fun st' => T74 k m b i (t + 1) p st' ∨ C103 k m b i p st') st := by
+    Eventually (stepX) (fun st' => T74 k m b i (t + 1) p st' ∨ C103 k m b i p st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hR := hT.rw
   have hBk := hR.bk

@@ -30,16 +30,16 @@ open X86.Sym X86.Code.F.Leaves
 @[expose] public section
 
 def partL : Label :=
-  "_RINvNtCs6oLncNRssAI_17stable_primitives11multilinear7partialNtNtNtB4_5field6gf2_643F64ECs4nM0eZA0bsD_19stable_lean_vm_core"
-def mbuL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
-def gpowL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field5g_pow"
+  "_RINvNtCskB3gjX9qNab_17stable_primitives11multilinear7partialNtNtNtB4_5field6gf2_643F64ECsadhuIQTyA0g_19stable_lean_vm_core"
+def mbuL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def gpowL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
 def tmapL : Label :=
-  "_RINvMsm_NtCseszRub6T7n2_4core5arrayAoj2_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuityENCINvMBN_BK_10wrap_mut_1oNvNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_646reduceE0ECs5mKFik2dM8y_10stable_pcs"
-def onesL : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.17"
-def gL : Label := ".LCPI151_5"
-def p3L : Label := ".LCPI151_3"
-def p4L : Label := ".LCPI151_4"
+  "_RINvMsm_NtCseszRub6T7n2_4core5arrayAoj2_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuityENCINvMBN_BK_10wrap_mut_1oNvNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_646reduceE0ECs0YqWd25m9hN_10stable_pcs"
+def onesL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.17"
+def gL : Label := ".LCPI145_5"
+def p3L : Label := ".LCPI145_3"
+def p4L : Label := ".LCPI145_4"
 
 def G0 : Nat := 7815787534036572928
 def G1 : Nat := 14112292170975327407

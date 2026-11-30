@@ -326,12 +326,12 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun p => InRange (outOf m) 59 p ∨ InRange (zOf m) 58 p) ∧ Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The walk's environment. -/
 abbrev EW (m : MachineData) : Env := Env.ofMachine m [(outOf m, 59), (zOf m, 66)] (fun _ => 0) 0
 
-omit [Host] in
+omit [XHost] in
 theorem wordN_of_read {d : DataMem} {a v : BitVec 64} (h : Mem.loadInt d a 1 = some (v.toNat : Int)) :
     wordN d a 1 = v := by
   unfold wordN

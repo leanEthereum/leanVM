@@ -162,7 +162,7 @@ theorem same_region {env : Env} (hwf : env.WF) {r1 r2 : Nat} {b1 b2 a : BitVec 6
 /-! ## The call rule -/
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
+variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 theorem not_inDrop (hA : At2 k m0 fsz O A P g st) {drop : List Nat} {r' : Nat} (hr : r' ∉ drop) {b : BitVec 64}
@@ -197,7 +197,7 @@ theorem At2.call (hA : At2 k m0 fsz O A P g st) {st1 : MachineState} (hm : Match
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) =
         (B.envAt k (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At2 k m0 fsz O B P' (gC σ0 res resM A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   simp only [callOk2, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hw⟩, hinh⟩, hlim⟩, hcov⟩, hdrop⟩, hbo⟩, hlo⟩, hnd⟩ := hok

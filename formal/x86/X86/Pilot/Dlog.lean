@@ -22,14 +22,14 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The baby steps**: from the head at turn `j`, the box's head. -/
 theorem babyLoop {k : Nat} (hp : Placed code k)
     (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz)
     (hinv : Spec (Labels.label invL) F64Inv.Pre F64Inv.Post)
     (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (NonNull Alloc.MallocPost)) {m : MachineData}
-    (hpre : Pre m) {j : Nat} {st : MachineState} (h : At22 k m j st) : Eventually (step1 Host.exe) (At46 k m) st :=
+    (hpre : Pre m) {j : Nat} {st : MachineState} (h : At22 k m j st) : Eventually (stepX) (At46 k m) st :=
   Sym.loop (fun n st => ∃ j, n = nBaby - j ∧ At22 k m j st) (fun _ st ⟨j, hn, h⟩ =>
     Eventually.bind (goiStep hp hgoi hpre h) fun st1 h1 =>
       Eventually.bind (bStep hp hinv hpre h1) fun st2 h2 => by
@@ -42,7 +42,7 @@ theorem babyLoop {k : Nat} (hp : Placed code k)
 /-- **The giant steps**: from the head at step `a`, the return. -/
 theorem giantLoop {k : Nat} (hp : Placed code k) (hget : Spec (Labels.label getL) WordMapGet.Pre WordMapGet.Post)
     {m : MachineData} (hpre : Pre m) {B : BitVec 64} {a : Nat} {y : BitVec 64} {st : MachineState}
-    (h : At54 k m B a y st) : Eventually (step1 Host.exe) (Ret m) st :=
+    (h : At54 k m B a y st) : Eventually (stepX) (Ret m) st :=
   Sym.loop (fun n st => ∃ a y, n = 2 ^ shOf (nbOf m) - a ∧ At54 k m B a y st) (fun _ st ⟨a, y, hn, h⟩ =>
     Eventually.bind (getStep hp hget hpre h) fun st1 h1 =>
       Eventually.mono (tailStep hp hpre h1) fun _ h2 => h2.imp id fun h54 => by
@@ -58,7 +58,7 @@ theorem spec {k : Nat} (hp : Placed code k)
     (hget : Spec (Labels.label getL) WordMapGet.Pre WordMapGet.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => ?_
-  have h46 : Eventually (step1 Host.exe) (At46 k m) st := by
+  have h46 : Eventually (stepX) (At46 k m) st := by
     rcases h with h22 | h46
     · exact babyLoop hp hgoi hinv hmal hpre h22
     · exact .done _ h46

@@ -63,7 +63,7 @@ theorem okS_eval (E : Env) : okS.eval E = !(c2.eval E || c1.eval E) := by
 end
 
 section
-variable [Host]
+variable [XHost]
 
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
   intro m ⟨hmap, hnw⟩

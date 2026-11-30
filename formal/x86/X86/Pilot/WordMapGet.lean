@@ -24,7 +24,7 @@ open X86.Pilot.WordMapSlot (slotsOf lenOf keyOf stops probe probe_succ hashOf oc
 
 @[expose] public section
 
-def slotL : Label := "_RNvMNtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
+def slotL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
 
 /-- The pushes, `slot`'s return address and the return address (region 0, from `slot`'s RSP). -/
 def SA : SState := init [40] [(.rsp, .ptr 0 32)]
@@ -116,7 +116,7 @@ def Post (m m' : MachineData) : Prop :=
 theorem fk_add (m : MachineData) : F m + BitVec.ofNat 64 32 = rspOf m := below_add _ _
 
 section
-variable [Host]
+variable [XHost]
 
 theorem spec {k : Nat} (hp : Placed code k)
     (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post) : Spec (Host.addrOf k) Pre Post := by

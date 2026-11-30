@@ -14,9 +14,9 @@ open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem zext8 (x : BitVec 64) : UnOp.apply (.zext .W8) .W32 x = BitVec.ofNat 64 (x.toNat % 2 ^ 8) := by
   apply BitVec.eq_of_toNat_eq
   simp only [UnOp.apply, ext, low, BitVec.toNat_setWidth, Width.bits, BitVec.toNat_ofNat]
@@ -45,7 +45,7 @@ theorem b_base {m : MachineData} (hpre : Pre m) : Apart (B m) 152 base size := b
 theorem stepC {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData} (hpre : Pre m)
     {d : Nat} {st : MachineState} (hA : AtAlloc k m d st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ q, Outer k m d q [] st') st := by
+    Eventually (stepX) (fun st' => ∃ q, Outer k m d q [] st') st := by
   obtain ⟨hB, hW, hsp, hsp8, hBm⟩ := geo hpre
   pre_facts hpre
   have g := hpre.stk.wG

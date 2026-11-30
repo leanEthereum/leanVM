@@ -27,7 +27,7 @@ open X86 X86.Sym X86.Code.F.Layout_table_blocks
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
 def cuts : List Nat := [27, 53, 77, 85]
-def anonL : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.8"
+def anonL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.8"
 /-- `out`'s header, through the frame. -/
 def outH : Sym := .load 0 96 8
 /-- The pushed block's slot. -/

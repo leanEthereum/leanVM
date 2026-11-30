@@ -26,7 +26,7 @@ theorem wordN_walk [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Mat
   unfold wordN
   rw [h, Option.getD_some, BitVec.ofInt_natCast, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- Returned with `cc` at the output. -/
 def RetC (m : MachineData) (cc : Coord) (st : MachineState) : Prop :=
@@ -44,7 +44,7 @@ theorem geo {m : MachineData} (hpre : Pre m) : (F m).toNat + nF m = (rspOf m).to
     LeafCoord.apart_of_notIn (by decide) (by decide) hpre.pNw fun i hi => (hz i hi).2.2.1,
     LeafCoord.apart_of_notIn (by decide) (by decide) hpre.pNw fun i hi => (hz i hi).2.2.2⟩
 
-omit [Host] in
+omit [XHost] in
 theorem fb {m : MachineData} (h : nF m ≤ (rspOf m).toNat) : F m + BitVec.ofNat 64 (nF m - 112) = B m := by
   have hn : nF m = 112 * dOf m + stack + 144 := rfl
   apply BitVec.eq_of_toNat_eq
@@ -157,7 +157,7 @@ theorem ld1 {m : MachineData} (hpre : Pre m) {r : BitVec 64} {o : Nat} (ho : o +
 
 theorem entryK {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : BitVec 64}
     (htag : TagAt m.dmem (pOf m) 0) (hv : word m.dmem (pOf m + 8#64) = v) :
-    Eventually (step1 Host.exe) (RetC m (.const v)) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (RetC m (.const v)) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
   have hm : Match (EE m) (SE 0 ".LCoord_1") m := ee_match hpre (t := 0) (by decide) htag
   ok_split wE0_ok with hok h8
@@ -170,7 +170,7 @@ theorem entryK {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 
 theorem entryCol {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : BitVec 64}
     (htag : TagAt m.dmem (pOf m) 1) (hv : word m.dmem (pOf m + 8#64) = i) :
-    Eventually (step1 Host.exe) (RetC m (.col (baseOf m + i))) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (RetC m (.col (baseOf m + i))) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
   have hm : Match (EE m) (SE 1 ".LCoord_2") m := ee_match hpre (t := 1) (by decide) htag
   ok_split wE1_ok with hok h8
@@ -186,7 +186,7 @@ theorem entryCol {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
 
 theorem entryG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i e : BitVec 64}
     (htag : TagAt m.dmem (pOf m) 2) (hv : word m.dmem (pOf m + 8#64) = i) (he : wordN m.dmem (pOf m + 4#64) 4 = e) :
-    Eventually (step1 Host.exe) (RetC m (.gcol (baseOf m + i) e)) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (RetC m (.gcol (baseOf m + i) e)) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
   have hm : Match (EE m) (SE 2 ".LCoord_3") m := ee_match hpre (t := 2) (by decide) htag
   ok_split wE2_ok with hok h8 h4
@@ -208,7 +208,7 @@ theorem entryG {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 theorem entryP {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j e : BitVec 64}
     (htag : TagAt m.dmem (pOf m) 3) (hv : word m.dmem (pOf m + 8#64) = i) (hj : word m.dmem (pOf m + 16#64) = j)
     (he : wordN m.dmem (pOf m + 4#64) 4 = e) :
-    Eventually (step1 Host.exe) (RetC m (.prod (baseOf m + i) (baseOf m + j) e)) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (RetC m (.prod (baseOf m + i) (baseOf m + j) e)) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
   have hm : Match (EE m) (SE 3 ".LCoord_4") m := ee_match hpre (t := 3) (by decide) htag
   ok_split wE3_ok with hok h8 h16 h4

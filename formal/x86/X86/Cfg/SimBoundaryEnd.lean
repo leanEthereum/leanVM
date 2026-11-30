@@ -37,12 +37,12 @@ theorem inR {b a : BitVec 64} {n lo hi : Nat} (hnw : b.toNat + n ≤ 2 ^ 64) (h1
   omega
 
 section
-variable [AllocModel] [Host] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
 
 /-- **`grow_amortized`**: the bytecode block, three coordinates, grows to sixteen. -/
 theorem cut3 (hp : Placed code k) (hpre : Pre m)
     (hga : Spec (Labels.label gaL) GrowAmortized.PreNN GrowAmortized.PostNN) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtB k m 3 g st) : Eventually (step1 Host.exe) (Next k m 3) st := by
+    {st : MachineState} (hA : AtB k m 3 g st) : Eventually (stepX) (Next k m 3) st := by
   obtain ⟨hlk, hff, h25⟩ := hA.p
   have hw := hpre.win
   refine hA.walk hp wM1 (by walk_ret) ⟨fun st' ⟨_, hc, _⟩ => (trapNull (c := node 3) (r := 4) rfl hc.1 h25.1).elim,

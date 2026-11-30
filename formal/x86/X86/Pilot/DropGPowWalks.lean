@@ -3,8 +3,8 @@ module
 public import X86.Pilot.DropCoord
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Ptr_drop_glue_16
-public meta import X86.Code.F.Ptr_drop_glue_16
+public import X86.Code.F.Ptr_drop_glue_15
+public meta import X86.Code.F.Ptr_drop_glue_15
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ vector's buffer and the box (a tail jump to `free`). Region 0 is `self` (96 byte
 
 namespace X86.Pilot.DropGPow
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Code.F.Ptr_drop_glue_16
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Code.F.Ptr_drop_glue_15
 
 @[expose] public section
 

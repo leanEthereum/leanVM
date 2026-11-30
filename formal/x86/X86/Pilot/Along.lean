@@ -159,7 +159,7 @@ theorem resS_eval (E : Env) (hk : (E.regs .rsi).toNat < 2 ^ 32 - 4) :
 end
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The contract**: placed anywhere, `along` returns the position `k` columns along from `j`. -/
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by

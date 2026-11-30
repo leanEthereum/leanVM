@@ -11,11 +11,11 @@ open X86.Sym X86.Code.F.New_call_40 X86.Pilot X86.Pilot.GPowersTask
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 theorem callStep {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GPow.Pre GPow.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hH : Head k m i st) :
-    Eventually (step1 Host.exe) (After k m i) st := by
+    Eventually (stepX) (After k m i) st := by
   pre_facts hpre
   have hfn := f_nat hpre
   have hlt := hH.lt

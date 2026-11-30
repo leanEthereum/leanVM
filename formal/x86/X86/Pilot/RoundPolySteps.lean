@@ -44,7 +44,7 @@ theorem fix_eval [Labels] {E : Env} (h : (E.regs .rcx).toNat % 256 ≤ 1) :
     decide
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 theorem tr_zero {m : MachineData} (hpre : Pre m) : Tr m m.dmem [] := by
   refine ⟨tAt_tOf m.dmem (selfOf m), hpre.vec, rfl, by rw [List.append_nil]; rfl, fun j hj => .inl ?_,
@@ -57,12 +57,12 @@ theorem tr_zero {m : MachineData} (hpre : Pre m) : Tr m m.dmem [] := by
   rw [inRange_iff o4, add_nat (by omega)]
   omega
 
-omit [Host] in
+omit [XHost] in
 theorem post_of {m d : MachineData} (h : Tr m d.dmem (doneL m (nOf m)))
     (hcs : ∀ r, calleeSaved r = true → reg d r = reg m r) (hdf : d.df = m.df) : Post m d :=
   ⟨h.tr, h.vec, h.len, h.el, h.old, h.live, h.fr, hcs, h.ko, hdf⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem bofs (m : MachineData) (o : Nat) : B m + BitVec.ofNat 64 o = R 48 m + BitVec.ofNat 64 (8 + o) := by
   rw [BitVec.ofNat_add, ← BitVec.add_assoc]
   congr 1
@@ -88,7 +88,7 @@ theorem outRet (hgr : Spec (Labels.label grL) GrindZero.Pre GrindZero.Post) {m :
     {d : MachineData} (hsp : rspOf d = rspOf m) (hsi : reg d .rsi = 0)
     (hcs : ∀ r, calleeSaved r = true → reg d r = reg m r) (hret : word d.dmem (rspOf m) = word m.dmem (rspOf m))
     (hdf : d.df = m.df) (htr : Tr m d.dmem (doneL m (nOf m))) :
-    Eventually (step1 Host.exe) (Ret m) ⟨d, Labels.label grL⟩ := by
+    Eventually (stepX) (Ret m) ⟨d, Labels.label grL⟩ := by
   have g := geo hpre
   obtain ⟨hW, h0, wn, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -⟩ := g
   have hS : (GrindZero.St d).toNat = (rspOf m).toNat - 648 := by
@@ -113,7 +113,7 @@ theorem outRet (hgr : Spec (Labels.label grL) GrindZero.Pre GrindZero.Post) {m :
 
 /-- **The entry**: the pushes, the registers of the loop, to the head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (Head k m 0) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (Head k m 0) ⟨m, Host.addrOf k⟩ := by
   have g := geo hpre
   obtain ⟨hW, h0, wn, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, hv, hB⟩ := g
   obtain ⟨hRm, hRn, hR⟩ := fMap hpre (tr_zero hpre)

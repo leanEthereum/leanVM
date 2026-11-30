@@ -19,12 +19,12 @@ open X86.Sym X86.Model X86.Code.F.New_call_31 X86.Pilot.LiftWalks X86.Pilot.Lift
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The run's element `j`**: `field::mul(eq_lo[lo + j], e_hi)`. -/
 theorem iStep {k : Nat} (hp : Placed code k) (hfm : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post)
     {m : MachineData} (hpre : Pre m) {h i done j : Nat} (st : MachineState) (hJ : AtJ k m h i done j st) :
-    Eventually (step1 Host.exe) (AtJM k m h i done j) st := by
+    Eventually (stepX) (AtJM k m h i done j) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hJ.base
   have hb := hJ.blk
@@ -113,7 +113,7 @@ theorem iStep {k : Nat} (hp : Placed code k) (hfm : Spec (Labels.label mulL) Fie
 /-- **Back from the element's `field::mul`**: the product at 1760; no table (to the update), or byte 0. -/
 theorem i2Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h i done j : Nat}
     (st : MachineState) (hM : AtJM k m h i done j st) :
-    Eventually (step1 Host.exe) (fun st' => AtB k m h i done j 0 st' ∨ AtO k m h i done j st') st := by
+    Eventually (stepX) (fun st' => AtB k m h i done j 0 st' ∨ AtO k m h i done j st') st := by
   have hB := hM.base
   have hb := hM.blk
   have hk := hB.cf.kept

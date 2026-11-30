@@ -68,7 +68,7 @@ theorem words_off {B : BitVec 64} {N lo n : Nat} {ws : List (Nat × BitVec 64)} 
   range_omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A call step**: the callee's contract at a call leaf, what the caller keeps (`CallFrame`) carried through the
 callee's frame `X` and `Saved`, the callee-saved registers kept. -/
@@ -80,7 +80,7 @@ theorem CallFrame.step {k i : Nat} {l : Label} {env : Env} {st : MachineState} {
     (hX : ∀ p ∈ ws, ∀ j < 8, ¬X (B + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j))
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
       CallFrame m0 B ws st'.data → (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
+      Eventually (stepX) R st') : Eventually (stepX) R st :=
   call_leaf hpc hspec hP fun st' hpc' hsp hq => by
     obtain ⟨hf, hsv⟩ := hQ _ hq
     exact cont st' hpc' hsp hq (hcf.call hsv hf hX) hsv.1

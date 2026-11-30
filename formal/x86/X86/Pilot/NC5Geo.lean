@@ -15,7 +15,7 @@ open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks X86.Pilot.Transpose64
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The places of the frame and the stack, as numbers. -/
 theorem gp {m : MachineData} (hpre : Pre m) :

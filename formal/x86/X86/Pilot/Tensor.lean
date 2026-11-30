@@ -19,15 +19,15 @@ open X86.Pilot.GrowAmortized (PreNN PostNN)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **An outer turn**: from the head with `i` elements taken to the head with `i + 1`, or the return. -/
 theorem outer {k : Nat} (hp : Placed code k) (hga : Spec (Labels.label gaL) PreNN PostNN)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) {i : Nat}
     {p : BitVec 64} {c : Nat} {st : MachineState} (hH : Hd k m i p c st) :
-    Eventually (step1 Host.exe) (fun s => Ret m s ∨ ∃ p' c', Hd k m (i + 1) p' c' s) st := by
+    Eventually (stepX) (fun s => Ret m s ∨ ∃ p' c', Hd k m (i + 1) p' c' s) st := by
   have hcpy : ∀ s2 p2 c2, AtCpy k m i p2 c2 s2 →
-      Eventually (step1 Host.exe) (fun s => Ret m s ∨ ∃ p' c', Hd k m (i + 1) p' c' s) s2 := fun s2 p2 c2 hA =>
+      Eventually (stepX) (fun s => Ret m s ∨ ∃ p' c', Hd k m (i + 1) p' c' s) s2 := fun s2 p2 c2 hA =>
     Eventually.bind (cpyCall hp hmc hpre hA) fun s3 h3 => Eventually.bind (cpyBack hp hpre h3) fun s4 h4 =>
       Sym.loop (Q := fun s => Ret m s ∨ ∃ p' c', Hd k m (i + 1) p' c' s)
         (fun n s => ∃ j, n = 2 ^ i - j ∧ In k m i p2 c2 j s)

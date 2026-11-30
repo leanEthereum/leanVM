@@ -20,12 +20,12 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X8
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The long path**: `k ≥ len`, after `extend`, the index map's step at the new power. -/
 theorem long {k : Nat} (hp : Placed code k) (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz)
     {m : MachineData} (hpre : Pre m) (hle : lenW m.dmem (selfOf m) ≤ upOf m) {st2 : MachineState}
-    (hA : At11 k m st2) : Eventually (step1 Host.exe) (Ret m) st2 := by
+    (hA : At11 k m st2) : Eventually (stepX) (Ret m) st2 := by
   have M := hA.mem
   have g := hpre.geo
   have gb := g.b

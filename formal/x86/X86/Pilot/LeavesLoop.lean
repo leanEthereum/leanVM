@@ -77,9 +77,9 @@ theorem add1 (t : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [← BitVec.ofNat_add]
 
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem termsN_lt (m : MachineData) : termsN m < 2 ^ 64 := (sw m 16).isLt
 
 /-- The frame alone, with `ret` the call's return address. -/
@@ -98,7 +98,7 @@ theorem alignF {m : MachineData} (hpre : Pre m) {d : MachineData} {R : List (Bit
 /-- **Back from `mul_base_unreduced`**: the next term's head, or `reduce` after the last. -/
 theorem mStep {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hM : AM k m t st) :
-    Eventually (step1 Host.exe) (fun st' => LH k m (t + 1) st' ∨ AR k m st') st := by
+    Eventually (stepX) (fun st' => LH k m (t + 1) st' ∨ AR k m st') st := by
   have hC := hM.ctx
   have hB := hC.base
   have htl := hC.tl

@@ -18,14 +18,14 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The capacity test**: the store's point, through `grow_one` when full. -/
 theorem capTest {k : Nat} (hp : Placed code k)
     (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 24) (GrowOne.Post 8 24)) {m : MachineData} (hpre : Pre m)
     {h : DataMem} {p : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 29))
     (hF : Fl m h p 65536 st.data) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 36) ∧ St36 m h p st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 36) ∧ St36 m h p st'.data) st := by
   have g := geo hpre
   obtain ⟨hF0, hW, h0, w0, mN, mW, wG, mG, b0, al, fw⟩ := geo hpre
   have hh := hF.hh

@@ -16,7 +16,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.NC7Inv1 X86.Pilot.NC7Ste
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- The places as numbers: the windows below the frame, the frame's end, the return address. -/
 theorem nums {m : MachineData} (hpre : Pre m) :
@@ -98,7 +98,7 @@ theorem callocPre {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem) (
   unfold WIN at e
   exact ⟨by rw [hsp]; omega, hw ▸ hm.of_kept hk, hw ▸ hn, hw ▸ ha, hdf⟩
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 /-- Bytes not data memory are not in a block whose bytes are all data memory. -/
 theorem notIn_none {d : DataMem} {p q : BitVec 64} {n : Nat} (hnw : NoWrap p n)
     (h0 : ∀ i < n, d.get? (p + BitVec.ofNat 64 i) = none) (hq : (d.get? q).isSome) : ¬InRange p n q := by
@@ -137,7 +137,7 @@ theorem calloc_step {k i : Nat} {env : Env} {st : MachineState} {R : MachineStat
       MallocKit.NonNull CallocPost st.data st'.data → CallFrame m (G m) ws st'.data →
       SameOutside st.data.dmem st'.data.dmem (AX st.data) →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (stepX) R st') : Eventually (stepX) R st := by
   have hQ : ∀ d', MallocKit.NonNull CallocPost st.data d' →
       SameOutside st.data.dmem d'.dmem (AX st.data) ∧ Saved st.data d' := fun d' hq => by
     obtain ⟨_, hF, -, -, -, hfr⟩ := hq.1.2.1 hq.2
@@ -151,7 +151,7 @@ theorem calloc_step {k i : Nat} {env : Env} {st : MachineState} {R : MachineStat
   exact CallFrame.step hcf hpc hspec (callocPre hpre hcf.kept hsp (hcf.df.trans hpre.df)) hQ
     (ws_ok hpre hcf.kept hsp hws) fun st' h1 h2 h3 h4 h5 => cont st' h1 (by rw [h2, hsp]) h3 h4 (hQ _ h3).1 h5
 
-omit [Host] in
+omit [XHost] in
 /-- **After `calloc`**: the block, its bytes zero, fresh, the registry's other entries kept. -/
 theorem calloc_blk {m d d' : MachineData} (hk : Kept m.dmem d.dmem) (hq : MallocKit.NonNull CallocPost d d')
     {n : Nat} (hn : (reg d .rdi).toNat * (reg d .rsi).toNat = n) :
@@ -185,7 +185,7 @@ theorem free_step {k i : Nat} {env : Env} {st : MachineState} {R : MachineState 
       SameOutside st.data.dmem st'.data.dmem (fun q => InRange (reg st.data .rdi) n q ∨ AX st.data q) →
       (∀ q, q ≠ reg st.data .rdi → live st'.data.dmem q = live st.data.dmem q) →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
+      Eventually (stepX) R st') : Eventually (stepX) R st :=
   call_leaf hpc hspec (freePre hpre hcf.kept hsp (hcf.df.trans hpre.df) hb hn) fun st' hpc' hsp' hq => by
     obtain ⟨-, -, hl, hfr, hso⟩ := hq.2 n hb.lv hb.ne
     have hf : SameOutside st.data.dmem st'.data.dmem (fun q => InRange (reg st.data .rdi) n q ∨ AX st.data q) :=

@@ -28,7 +28,7 @@ structure PreNN (a e : Nat) (m : MachineData) : Prop where
 
 /-- **The contract from allocators that succeed**: placed anywhere, a copy whose walk to the call is `callOk a e` and
 whose walk back is the reference copy's returns with `grow_one`'s result. -/
-theorem specNN [Host] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} {a e : Nat} {S : SState}
+theorem specNN [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k : Nat} {l : Label} {a e : Nat} {S : SState}
     (hp : Placed c k) (ha : a = 2 ^ a.log2) (ha64 : a < 2 ^ 64) (he : e ≠ 0) (he64 : e < 2 ^ 64)
     (hA : run c jt [] 0 SA = some [⟨[], S, .call l 7⟩]) (hS : callOk a e S = true)
     (hB : run c jt [] 7 SB = run rc rj [] 7 SB)

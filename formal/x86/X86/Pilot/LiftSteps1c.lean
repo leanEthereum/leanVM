@@ -20,7 +20,7 @@ open X86.Sym X86.Model X86.Code.F.New_call_31 X86.Pilot.LiftWalks X86.Pilot.Lift
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A word of a part of an input object, read through a walk's environment. -/
 theorem ldPart [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ eOf m) {d : MachineData}
@@ -34,7 +34,7 @@ theorem ldPart [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ e
     BitVec.ofNat 64 off) from load_eq hr ((hmap.shift hon).of_kept hk) hoff, offA]
   exact keepIn hpre hh hf hn hT hO (by omega)
 
-omit [Host] in
+omit [XHost] in
 /-- A part of a range, as a number. -/
 theorem part_nat {A : BitVec 64} {N o n : Nat} (hn : NoWrap A N) (h : o + n ≤ N) (hp : 0 < n) :
     (A + BitVec.ofNat 64 o).toNat = A.toNat + o := by
@@ -107,7 +107,7 @@ theorem wfC {m : MachineData} (hpre : Pre m) {p r h : Nat} (hp : p < patsN m) (h
 `a[c]` and `gamma_c[h]`. -/
 theorem cStep {k : Nat} (hp : Placed code k) (hfm : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post)
     {m : MachineData} (hpre : Pre m) {h p r : Nat} (st : MachineState) (hC : AtC k m h p r st) :
-    Eventually (step1 Host.exe) (fun st' => AtC k m h p (r + 1) st' ∨ AtG k m h p st' ∨ AtF k m h p r st') st := by
+    Eventually (stepX) (fun st' => AtC k m h p (r + 1) st' ∨ AtG k m h p st' ∨ AtF k m h p r st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hC.base
   have hb := hC.blk

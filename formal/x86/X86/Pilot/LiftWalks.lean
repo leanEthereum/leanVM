@@ -138,9 +138,9 @@ precondition. `kp S qs`: the registers `qs` as the walk's start had them. -/
 
 def kp (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
-def mulL : Label := "_RNvNtCs6oLncNRssAI_17stable_primitives5field3mul"
-def mulUL : Label := "_RNvMs_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCs6oLncNRssAI_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def mulL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul"
+def mulUL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 theorem wM_kp : (loadSym wM.S0.mem 0 24 8 == .retAddr && kp wM.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] &&
     wM.S0.regions == [2816]) = true := by decide +kernel

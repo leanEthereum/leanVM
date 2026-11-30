@@ -26,7 +26,7 @@ variable [AllocModel]
 /-- The postcondition, the table nonnull. -/
 def PostNz (m m' : MachineData) : Prop := Post m m' ∧ qOut m m' ≠ 0
 
-variable [Host]
+variable [XHost]
 
 /-- The return, the header's pointer `Q`. -/
 def RetQ (m : MachineData) (Q : BitVec 64) (st : MachineState) : Prop := Ret m st ∧ qOut m st.data = Q
@@ -75,7 +75,7 @@ theorem finNz {k : Nat} (hp : Placed code k)
     (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post) {m : MachineData} (hpre : Pre m)
     {Q : BitVec 64} {st : MachineState} (hA : AtFin m Q st.data)
     (hpc : st.pc = Labels.label slotL ∧ retOf st.data = Host.addrOf (k + 111)) :
-    Eventually (step1 Host.exe) (RetQ m Q) st := by
+    Eventually (stepX) (RetQ m Q) st := by
   have N := hA.ne hpre
   have hj := N.j
   have qnw := N.qnw
@@ -130,7 +130,7 @@ theorem end99Nz {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) 
     {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {d0 : MachineData} (hR : RC m Q (nOf m) d0)
     (hn : nOf m = 0) {st1 : MachineState} (hd : st1.data.dmem = d0.dmem) (hdf : st1.data.df = d0.df)
     (hsi : reg st1.data .rsi = Q) (hsp : rspOf st1.data = G m + BitVec.ofNat 64 16)
-    (hpc : st1.pc = Host.addrOf (k + 99)) : Eventually (step1 Host.exe) (RetQ m Q) st1 := by
+    (hpc : st1.pc = Host.addrOf (k + 99)) : Eventually (stepX) (RetQ m Q) st1 := by
   have N := nq_of hpre hR.fresh
   have g := N.geo
   have gg := g.g
@@ -205,7 +205,7 @@ theorem endFreeNz {k : Nat} (hp : Placed code k)
     {st : MachineState} (hR : RC m Q (nOf m) st.data) (hn : nOf m ≠ 0) {st1 : MachineState}
     (hm1 : Match (ER m st.data (Host.addrOf (k + 98)).toBitVec) w93.S1 st1.data)
     (hpc1 : st1.pc = Labels.label "free" ∧ retOf st1.data = Host.addrOf (k + 98)) :
-    Eventually (step1 Host.exe) (RetQ m Q) st1 := by
+    Eventually (stepX) (RetQ m Q) st1 := by
   have N := nq_of hpre hR.fresh
   have O := no_of hpre hR.fresh hn
   have T := hpre.tbl hn
@@ -332,7 +332,7 @@ theorem endFreeNz {k : Nat} (hp : Placed code k)
 theorem end93Nz {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post)
     (hfr : Spec (Labels.label "free") FreePre FreePost) {m : MachineData} (hpre : Pre m) {Q : BitVec 64}
     {st : MachineState} (hR : RC m Q (nOf m) st.data) (hpc : st.pc = Host.addrOf (k + 93)) :
-    Eventually (step1 Host.exe) (RetQ m Q) st := by
+    Eventually (stepX) (RetQ m Q) st := by
   have N := nq_of hpre hR.fresh
   have g := N.geo
   have gg := g.g

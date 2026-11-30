@@ -18,13 +18,13 @@ open X86.Sym X86.Code.F.Spec_extend X86.Alloc X86.AllocModel X86.Pilot.ExtKit X8
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **Back from `grow_amortized`** to the return. -/
 theorem fromG {k : Nat} (hp : Placed code k)
     (hga : Spec (Labels.label gaL) GrowAmortized.PreNN GrowAmortized.PostNN)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (h : Pre m) (st1 : MachineState)
-    (hA : AtG k m st1) : Eventually (step1 Host.exe) (Ret m) st1 := by
+    (hA : AtG k m st1) : Eventually (stepX) (Ret m) st1 := by
   have hpc0 : Stop.Ok (Env.ofMachine st1.data [] (fun _ => 0) 0) k st1 (.call gaL 39) := ⟨hA.pc, hA.ret⟩
   refine call_leaf hpc0 hga (growPre h hA) fun st2 hpc2 hsp2 hq => ?_
   have hB := afterG h hA hq

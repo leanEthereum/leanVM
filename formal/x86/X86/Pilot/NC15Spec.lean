@@ -17,18 +17,18 @@ open X86.Pilot.NC15Steps10 X86.Pilot.NC15Steps12
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The slots loop**: from slot `t`'s turn, every slot the row updates, past the row. -/
 theorem slots {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i t : Nat} {p : BitVec 64}
-    (st : MachineState) (hT : T74 k m b i t p st) : Eventually (step1 Host.exe) (C103 k m b i p) st :=
+    (st : MachineState) (hT : T74 k m b i t p st) : Eventually (stepX) (C103 k m b i p) st :=
   Sym.loop (Q := C103 k m b i p) (fun n st => ∃ t, T74 k m b i t p st ∧ n = nT m - t)
     (fun _ st ⟨t, hT, hn⟩ => Eventually.mono (tstep hp hpre st hT) fun _ h => h.elim
       (fun hT' => .inr ⟨nT m - (t + 1), by have := hT.t2; omega, t + 1, hT', rfl⟩) .inl) ⟨t, hT, rfl⟩
 
 /-- **The rows loop**: from row `i`'s head, every row of the block folded, to the store. -/
 theorem rows {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i : Nat} {p : BitVec 64}
-    (st : MachineState) (hI : I48 k m b i p st) : Eventually (step1 Host.exe) (O107 k m b p) st :=
+    (st : MachineState) (hI : I48 k m b i p st) : Eventually (stepX) (O107 k m b p) st :=
   Sym.loop (Q := O107 k m b p) (fun n st => ∃ i, I48 k m b i p st ∧ n = hiT m b - i)
     (fun _ st ⟨i, hI, hn⟩ => Eventually.bind (istep hp hpre st hI) fun st1 h =>
       Eventually.bind (h.elim (slots hp hpre st1) fun hC => .done _ hC) fun st2 hC =>

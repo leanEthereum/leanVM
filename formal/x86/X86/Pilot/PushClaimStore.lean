@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.PushClaimGrown
-public import X86.Code.F.Grow_one_16
+public import X86.Code.F.Grow_one_15
 public meta import X86.Code.F.Cpu_push_claim
 public meta import X86.Sym
 
@@ -19,16 +19,16 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-def growL : Label := X86.Code.F.Grow_one_16.sym
+def growL : Label := X86.Code.F.Grow_one_15.sym
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The capacity test**: the store's point, through `grow_one` when full. -/
 theorem from54 {k : Nat} (hp : Placed code k)
     (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 32) (GrowOne.Post 8 32)) {m : MachineData} (hpre : Pre m)
     {q : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 54))
     (hZ : Z m q st.data) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 60) ∧ St m q st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 60) ∧ St m q st'.data) st := by
   obtain ⟨hB, hW, h0, w0, -, b0, vN, vW, vG⟩ := geo hpre
   have hBm := (frame_ok hpre).1.of_kept hZ.kept
   have hBn := (frame_ok hpre).2
@@ -90,7 +90,7 @@ theorem from54 {k : Nat} (hp : Placed code k)
         ((reg_of hm' g114).trans (ptr0 rfl)) ((reg_all hm' g1k (by simp)).trans hZ.rbp)
         ((reg_of hm' g113).trans hlen) hfull hsp2 hq⟩
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem shl5 {n : Nat} (hn : n < 2 ^ 64) :
     BinOp.apply .shl .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 5) = BitVec.ofNat 64 (32 * n) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -99,7 +99,7 @@ theorem shl5 {n : Nat} (hn : n < 2 ^ 64) :
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn,
     Nat.mul_comm]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- A four-word element. -/
 theorem elem4 (d : DataMem) (p : BitVec 64) (j : Nat) :
     elem d p 4 j = [word d (p + BitVec.ofNat 64 (32 * j)), word d (p + BitVec.ofNat 64 (32 * j) + BitVec.ofNat 64 8),
@@ -114,7 +114,7 @@ theorem elem4 (d : DataMem) (p : BitVec 64) (j : Nat) :
 /-- The slot after the elements. -/
 def sl (d : DataMem) (m : MachineData) : BitVec 64 := ptrAt d (vOf m) + BitVec.ofNat 64 (32 * lenM m)
 
-omit [Host] in
+omit [XHost] in
 /-- The store's geometry as numbers. -/
 theorem stNums {m : MachineData} {q : BitVec 64} {d : MachineData} (hS : St m q d) :
     capAt d.dmem (vOf m) ≠ 0 ∧ (ptrAt d.dmem (vOf m)).toNat + capAt d.dmem (vOf m) * 32 ≤ 2 ^ 64 ∧

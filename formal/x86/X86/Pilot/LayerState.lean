@@ -86,7 +86,7 @@ def Post (m m' : MachineData) : Prop :=
     Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre

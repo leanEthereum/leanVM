@@ -15,7 +15,7 @@ open X86.Pilot.WdcEntryKit X86.Pilot.WdcKit2 X86.Pilot.WdcLoopKit X86.Pilot.WdcE
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The callee's stack of a call from the frame's base is in `Wr`. -/
 theorem winWr {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m + BitVec.ofNat 64 8) {q : BitVec 64}
@@ -26,7 +26,7 @@ theorem winWr {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m + BitVec.o
   rw [inRange_iff (by omega), hw] at h
   exact .inr (.inr (.inl ((inRange_iff n2).mpr (by omega))))
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 /-- One fact as `AllOf`. -/
 theorem allOf1 {α : Type} {f : α → Prop} {a : α} (ha : f a) : AllOf f [a] := by
   simp only [AllOf]
@@ -64,8 +64,8 @@ theorem freeStep {k i : Nat} {env : Env} {m : MachineData} (hpre : Pre m)
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → CallFrame m (B m) ws' st'.data →
       SameOutside st.data.dmem st'.data.dmem (fun q => InRange p (c * 8) q ∨ InRange base size q ∨
         InRange (win st.data) stack q) →
-      (∀ q, q ≠ p → live st'.data.dmem q = live st.data.dmem q) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (∀ q, q ≠ p → live st'.data.dmem q = live st.data.dmem q) → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   have hP := freePre hpre hcf.kept hcf.df hsp hb hc hdi
   have hl0 : live st.data.dmem (reg st.data .rdi) = some (c * 8) := by
     rw [show reg st.data .rdi = p from hdi]; exact hb.live
@@ -88,7 +88,7 @@ theorem freeStep {k i : Nat} {env : Env} {m : MachineData} (hpre : Pre m)
       · exact hcfo.kept q hin hq'
     exact cont st2 hpc2 (rsp_back hsp hsp2) hcs (CallFrame.rebase hcfo rfl hk2) hA hlv
 
-omit [Host] in
+omit [XHost] in
 /-- A block through a `free` of another. -/
 theorem blk_free {m : MachineData} {d d' : DataMem} {p q : BitVec 64} {c c' : Nat} (hb : Blk m d p c) (hc : 0 < c)
     (hq : Blk m d q c') (hc' : 0 < c') (hap : Apart p (c * 8) q (c' * 8)) {Y : BitVec 64 → Prop}
@@ -141,7 +141,7 @@ theorem ws16 {m : MachineData} {c : Nat} : ∀ q ∈ ws m ++ [(16, BitVec.ofNat 
 
 /-- **The error's writes and the rates' `free`**. -/
 theorem stepR {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) {m : MachineData}
-    (hpre : Pre m) {st : MachineState} (hE : AtE k m st) : Eventually (step1 Host.exe) (AtF1 k m) st := by
+    (hpre : Pre m) {st : MachineState} (hE : AtE k m st) : Eventually (stepX) (AtF1 k m) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   obtain ⟨cF, pF, lF, cL, pL, lL, hb, hcF, hcL, hr15⟩ := hE.body
@@ -238,7 +238,7 @@ theorem stepR {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
 /-- **The folds' `free`**. -/
 theorem stepF1 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hF : AtF1 k m st) :
-    Eventually (step1 Host.exe) (AtF2 k m) st := by
+    Eventually (stepX) (AtF2 k m) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   obtain ⟨cF, pF, hbF, hcF, hc16, hr15, hcf⟩ := hF.body
@@ -315,7 +315,7 @@ theorem stepF1 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
 
 /-- **The return after the frees**: `Err(QueryCountLadder)`. -/
 theorem stepF2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
-    (hF : AtF2 k m st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hF : AtF2 k m st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   have hk := hF.cf.kept
@@ -340,7 +340,7 @@ theorem stepF2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 /-- **`Err(QueryCountLadder)`**: the error path to the return. -/
 theorem stepE {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hE : AtE k m st) :
-    Eventually (step1 Host.exe) (Ret m) st :=
+    Eventually (stepX) (Ret m) st :=
   Eventually.bind (stepR hp hfree hpre hE) fun _ h1 =>
     Eventually.bind (stepF1 hp hfree hpre h1) fun _ h2 => stepF2 hp hpre h2
 

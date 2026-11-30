@@ -25,7 +25,7 @@ theorem mapped_sub {d : DataMem} {a b : BitVec 64} {n n' : Nat} (h : Mapped d a 
   rw [e]
   exact h.shift (by omega)
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The recursive call's precondition**, at element `j`. -/
 theorem recPre {m : MachineData} (hpre : Pre m) {q : BitVec 64} {cs : List C} (hs : SOk m q cs) {j : Nat}

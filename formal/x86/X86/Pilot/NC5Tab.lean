@@ -16,7 +16,7 @@ open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks X86.Pilot.Transpose64 X86.
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Fold `c`'s words: in the folds' buffer, never written. -/
 theorem foldW {m : MachineData} (hpre : Pre m) {c : Nat} (hc : c < fN m) {d : DataMem} {j : Nat} (hj : j ≤ eOf m)
@@ -34,7 +34,7 @@ theorem foldW {m : MachineData} (hpre : Pre m) {c : Nat} (hc : c < fN m) {d : Da
 
 /-- **The fold's tables**: row 0's head, eight lookups per row. -/
 theorem s130 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j c i : Nat} (st : MachineState)
-    (hP : P130 k m j c i st) : Eventually (step1 Host.exe) (P143 k m j c i 0) st := by
+    (hP : P130 k m j c i st) : Eventually (stepX) (P143 k m j c i 0) st := by
   have hI := hP.inn
   have hk := hI.cf.kept
   have hc := hI.hc

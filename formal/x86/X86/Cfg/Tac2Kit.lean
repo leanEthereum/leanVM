@@ -93,7 +93,7 @@ theorem CallFrameOut.kept_of {m0 d : MachineData} {B : BitVec 64} {ws : List (Na
   fun i hi => h.kept _ (ha i hi) (hm i hi)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A call step through a callee that frees** `Rf` (its Post projected by `hQ` to a frame and `SavedOut`): the
 continuation receives the Post, what the frame keeps outside `Rf`, the callee-saved registers. -/
@@ -106,7 +106,7 @@ theorem CallFrame.free {k i : Nat} {l : Label} {env : Env} {st : MachineState} {
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
       CallFrameOut m0 B ws Rf st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
+      Eventually (stepX) R st') : Eventually (stepX) R st :=
   call_leaf hpc hspec hP fun st' hpc' hsp hq => by
     obtain ⟨hf, hcs, hko, hdf⟩ := hQ _ hq
     exact cont st' hpc' hsp hq ⟨hcf.words.keep hf hX, hdf.trans hcf.df,

@@ -54,7 +54,7 @@ theorem zext_merge (x : BitVec 64) :
   rfl
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 theorem geo {m : MachineData} (hpre : Pre m) : (B m).toNat = (rspOf m).toNat - 144 ∧
     (W 1080 m).toNat = (rspOf m).toNat - (stack + 1080) ∧ stack + 1080 ≤ (rspOf m).toNat ∧
@@ -96,12 +96,12 @@ structure At19 (k : Nat) (m : MachineData) (d : Nat) (st : MachineState) : Prop 
   cf : CallFrame m (B m) (ws19 m) st.data
   frame : SameOutside m.dmem st.data.dmem (InRange (B m) 144)
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 144 = rspOf m := r_add 144 m
 
 /-- **The entry**: the error return, or directive 19 past `divb`. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ ∃ d, At19 k m d st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ ∃ d, At19 k m d st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hB, hW, hsp, hsp8, hBm⟩ := geo hpre
   pre_facts hpre
   have oW := hpre.oW

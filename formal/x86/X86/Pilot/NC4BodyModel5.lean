@@ -17,7 +17,7 @@ open X86.Pilot.NC4BodyModel4 X86.Pilot.NC4BodyWalks4
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 def tab2 : BitVec 64 := (Labels.label lab2).toBitVec
 def tab5 : BitVec 64 := (Labels.label lab5).toBitVec

@@ -17,12 +17,12 @@ open X86.Sym X86.Code.F.Get_or_insert X86.Alloc X86.AllocModel X86.Pilot.MallocK
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A turn**: `ZH (i + 1)`, or `RC 0` at the rehash loop's head after the last slot. -/
 theorem zTurn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Nat}
     (st : MachineState) (hZ : ZH k m Q i st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => ZH k m Q (i + 1) st' ∨ (st'.pc = Host.addrOf (k + 65) ∧ RC m Q 0 st'.data)) st := by
   have hwf := EZ_wf hpre hZ
   have hm := EZ_match hpre hZ
@@ -42,7 +42,7 @@ theorem zTurn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {Q
 /-- **The zeroing loop**: from `ZH 0`, `RC 0` at the rehash loop's head. -/
 theorem zLoop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {st : MachineState}
     (hZ : ZH k m Q 0 st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 65) ∧ RC m Q 0 st'.data) st :=
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 65) ∧ RC m Q 0 st'.data) st :=
   Sym.loop (fun f st => ∃ i, f = szOf m - i ∧ ZH k m Q i st)
     (fun f st ⟨i, hf, hZ⟩ => X86.Eventually.mono (zTurn hp hpre st hZ) fun st' h => by
       rcases h with h | h

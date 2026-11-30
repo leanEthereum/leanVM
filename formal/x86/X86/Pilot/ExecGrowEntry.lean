@@ -84,11 +84,11 @@ theorem keepEntry {m : MachineData} (hpre : Pre m) {d : DataMem}
       revert h
       range_omega
 
-variable [Host]
+variable [XHost]
 
 /-- **The entry**: the return when page `idx >> 16` exists, else the loop's head with its pages. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ (st.pc = Host.addrOf (k + 13) ∧ Fx m st.data ∧
+    Eventually (stepX) (fun st => Ret m st ∨ (st.pc = Host.addrOf (k + 13) ∧ Fx m st.data ∧
       reg st.data .r15 = BitVec.ofNat 64 (lenAt st.data.dmem (MOf m)) ∧
       lenAt st.data.dmem (MOf m) ≤ idxOf m / 65536 ∧ Acc m st.data.dmem)) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hF, hW, h0, w0, mN, mW, wG, mG, b0, al⟩ := geo hpre

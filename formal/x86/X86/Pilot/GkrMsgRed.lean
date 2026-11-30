@@ -21,7 +21,7 @@ open X86.Pilot.ReduceMap (red64)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `reduce`'s output chunk `k`, word `w`: the reduced product. -/
 theorem redWord {kk : Nat} {m : MachineData} (hpre : Pre m) {a : Nat} {L : List Chunk} {st : MachineState}
@@ -59,7 +59,7 @@ theorem stepRed {kk : Nat} (hp : Placed code kk)
     (hw : run code jumps [] a S0 = some [⟨cs, S, .call redL b⟩])
     {L L' : List Chunk} {oO oA : Nat} {va vb : Val} {rg : List (Reg64 × Nat × Nat)}
     (hok : redOk L S oO oA va vb L' rg = true) (st : MachineState) (hs : Start kk m a L st)
-    (hm : Match (E kk m st b) S0 st.data) : Eventually (step1 Host.exe) (At kk m b L' rg) st := by
+    (hm : Match (E kk m st b) S0 st.data) : Eventually (stepX) (At kk m b L' rg) st := by
   obtain ⟨g1, g2, g3, g4, g5⟩ := gp hpre
   have tK := hpre.tK
   have tN := hpre.tNw

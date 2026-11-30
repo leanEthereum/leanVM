@@ -24,9 +24,9 @@ theorem keep_of [Labels] {E : Env} {S : SState} {d : MachineData} {qs : List Reg
     (h : keeps S qs = true) {q : Reg64} (hq : q ∈ qs) : d.regs.get64 q = E.regs q :=
   hm.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp h q hq))
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- `clone`'s precondition at the call, after writes to the frame only. -/
 theorem clonePre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = L m) (hrsi : reg d .rsi = eP m)
     (hrdx : reg d .rdx = word m.dmem (srcOf m + BitVec.ofNat 64 16)) (hsp : rspOf d = B m) (hk : Kept m.dmem d.dmem)
@@ -67,7 +67,7 @@ theorem clonePre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = L m) (h
   · rw [hs, hn]; unfold Apart; omega_only [eW, hZ, hW, h0]
   · rw [hs, hn, ho]; unfold Apart; omega_only [eW, hL, hW, h0]
 
-omit [Host] in
+omit [XHost] in
 /-- **Back from `clone`**: the local vector the source's elements, full. -/
 theorem afterClone {m d1 d2 : MachineData} (hpre : Pre m) (hrdi : reg d1 .rdi = L m) (hrsi : reg d1 .rsi = eP m)
     (hrdx : reg d1 .rdx = word m.dmem (srcOf m + BitVec.ofNat 64 16)) (hsp : rspOf d1 = B m)
@@ -163,7 +163,7 @@ theorem afterClone {m d1 d2 : MachineData} (hpre : Pre m) (hrdi : reg d1 .rdi = 
 /-- **The entry and `clone`**: the pushes, the call, the local vector the source's elements. -/
 theorem entry {k : Nat} (hp : Placed code k) (hcl : Spec (Labels.label cloneL) VecClone.Pre VecClone.Post)
     {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 14) ∧ Hc m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 14) ∧ Hc m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hB, hW, h0, w0, wG, b0, s0, sW, sG, o0, oW, oG, hL⟩ := geo hpre
   obtain ⟨hBm, hBn⟩ := frame_ok hpre
   have hrsp : rspOf m = B m + BitVec.ofNat 64 80 := (below_add _ _).symm

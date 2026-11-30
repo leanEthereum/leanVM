@@ -78,12 +78,12 @@ theorem gpow_lits : ∀ e < 8, ([Sym.lit 1, .lit 2, .lit 4, .lit 8, .lit 16, .li
     (.lit 0)) =
     .lit (2 ^ e) := by decide
 
-variable [Host]
+variable [XHost]
 
 /-- **A column after `partial`**: `mul_base_unreduced` of its words. -/
 theorem cqStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hQ : CQ k m t st) :
-    Eventually (step1 Host.exe) (AM k m t) st := by
+    Eventually (stepX) (AM k m t) st := by
   have hC := hQ.ctx
   have hB := hC.base
   obtain ⟨hmF, hnF⟩ := mapFB hpre hB.cf.kept
@@ -111,7 +111,7 @@ theorem cqStep {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) M
 /-- **Back from `g_pow`**: the weight times `g_pow(z)`, reduced by `try_map`. -/
 theorem i2Step {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmapL) ReduceMap.Pre ReduceMap.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hI : I2 k m t st) :
-    Eventually (step1 Host.exe) (I3 k m t) st := by
+    Eventually (stepX) (I3 k m t) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hC := hI.ctx
   have hB := hC.base
@@ -190,7 +190,7 @@ theorem i2Step {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmapL) R
 /-- **Back from `try_map`**: `G_POWERS` and `mul_base_unreduced`. -/
 theorem i3Step {k : Nat} (hp : Placed code k) (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hI : I3 k m t st) :
-    Eventually (step1 Host.exe) (AM k m t) st := by
+    Eventually (stepX) (AM k m t) st := by
   have hC := hI.ctx
   have hB := hC.base
   have hk := hB.cf.kept

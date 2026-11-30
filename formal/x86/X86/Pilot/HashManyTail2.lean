@@ -30,7 +30,7 @@ theorem fcmp (F : BitVec 64) {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
     rw [h]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- What a tail word's turn gives, whichever way it leaves. -/
 structure WOut (k : Nat) (m : MachineData) (g i : Nat) (st : MachineState) : Prop where
@@ -106,7 +106,7 @@ theorem wtail {k : Nat} {m : MachineData} {g i : Nat} {st' : MachineState} (h : 
 words. -/
 theorem wturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g i : Nat} (st : MachineState)
     (hW : W117 k m g i st) :
-    Eventually (step1 Host.exe) (fun st' => W117 k m g (i + 1) st' ∨ B147 k m g st') st := by
+    Eventually (stepX) (fun st' => W117 k m g (i + 1) st' ∨ B147 k m g st') st := by
   obtain ⟨hb17, hil⟩ := wlim hW
   obtain ⟨hgl, h4L, he, hmL⟩ := xplaces hpre hW.gc hb17
   have hwl : wOf m < 17 := by unfold wOf; omega
@@ -172,7 +172,7 @@ theorem wturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g
 
 /-- **The tail's whole words**: from word 0, past them. -/
 theorem twords {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
-    (hW : W117 k m g 0 st) : Eventually (step1 Host.exe) (B147 k m g) st :=
+    (hW : W117 k m g 0 st) : Eventually (stepX) (B147 k m g) st :=
   Sym.loop (Q := B147 k m g) (fun j st => ∃ i, j = wOf m - i ∧ W117 k m g i st)
     (fun _ st ⟨i, hj, hW⟩ => Eventually.mono (wturn hp hpre st hW) fun st' h =>
       h.elim (fun hW' => .inr ⟨wOf m - (i + 1), by have := hW.il; omega, i + 1, rfl, hW'⟩) .inl)

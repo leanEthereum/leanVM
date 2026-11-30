@@ -64,7 +64,7 @@ theorem exit_ok : ((List.range 25).all fun j => Gf2.norm (loadSym mExit.S0.mem 0
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The stack the function uses: 288 bytes below the return address, which it reads. -/
 def G (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 288
@@ -228,7 +228,7 @@ theorem layout_after {m : MachineData} (hpre : Pre m) {L : KeccakState} {r r' : 
 /-- The lanes after `r` turns. -/
 def Ar (m : MachineData) (r : Nat) : KeccakState := rounds (2 * r) (A m)
 
-omit [Host] in
+omit [XHost] in
 theorem Ar_succ (m : MachineData) {r : Nat} (hr : r < 12) :
     Ar m (r + 1) = round (round (Ar m r) (keccakRC.getD (2 * r) 0)) (keccakRC.getD (2 * r + 1) 0) := by
   unfold Ar
@@ -256,7 +256,7 @@ structure AtExit (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **A turn's first round.** -/
 theorem half1_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r : Nat} (st : MachineState)
-    (hH : Head k m r st) : Eventually (step1 Host.exe) (Mid k m r) st := by
+    (hH : Head k m r st) : Eventually (stepX) (Mid k m r) st := by
   have h := half1_ok r hH.lt
   unfold half1 at h
   split at h
@@ -280,7 +280,7 @@ theorem half1_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
 /-- **A turn's second round**: the head with one more turn done, or past the last the exit. -/
 theorem half2_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {r : Nat} (st : MachineState)
     (hM : Mid k m r st) :
-    Eventually (step1 Host.exe) (fun st' => (r < 11 ∧ Head k m (r + 1) st') ∨ (r = 11 ∧ AtExit k m st')) st := by
+    Eventually (stepX) (fun st' => (r < 11 ∧ Head k m (r + 1) st') ∨ (r = 11 ∧ AtExit k m st')) st := by
   have h := half2_ok r hM.lt
   unfold half2 at h
   split at h
@@ -307,12 +307,12 @@ theorem half2_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
       exact .inl ⟨by have := hM.lt; omega, hpc', by have := hM.lt; omega, hH', hK'⟩
   · cases h
 
-omit [Host] in
+omit [XHost] in
 theorem G_add (m : MachineData) : G m + BitVec.ofNat 64 288 = rspOf m := BitVec.sub_add_cancel _ _
 
 /-- **The entry**: the lanes loaded into the head's layout, no turn done. -/
 theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (Head k m 0) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (Head k m 0) ⟨m, Host.addrOf k⟩ := by
   have g0 := hpre.gNw
   unfold NoWrap at g0
   let RE : List (BitVec 64 × Nat) := [(a m, 200), (G m, 296)]
@@ -360,7 +360,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
 /-- **The exit**: the lanes stored back, the saves restored, the machine returns. -/
 theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hX : AtExit k m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
       st := by
   have g0 := hpre.gNw
   have a0 := hpre.aNw

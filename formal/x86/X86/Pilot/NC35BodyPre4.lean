@@ -18,13 +18,13 @@ open X86.Pilot.NC35BodyPre2 X86.Pilot.NC35BodyPre3
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The rings' allocation.** -/
 theorem step61 {k : Nat} (hp : Placed code k)
     (hpm : Spec (Labels.label "posix_memalign") PosixMemalignPre RustAllocNN.PmOk) {m : MachineData} (hpre : Pre m)
     (hP : BP m) {t : Nat} {d0 : DataMem} {qc qp : BitVec 64} (st : MachineState) (hA : A61 k m t d0 qc qp st) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st' => (∃ rp, A73 k m t d0 qc qp rp st') ∨ C104 k m t d0 ⟨qc, qp, 32⟩ st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨f0, f1, f2⟩ := geoF hpre

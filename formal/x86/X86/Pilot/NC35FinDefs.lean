@@ -23,7 +23,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC35Model X86.Pilot.NC35Body
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The model's partial states -/
 
@@ -76,11 +76,11 @@ def ringA (m : MachineData) (R : Run) (b w : Nat) (row : Nat → BitVec 64) (a :
 def rowRB (m : MachineData) (runs : Nat → Run) (b : Nat) (row : Nat → BitVec 64) : Nat → BitVec 64 :=
   (List.range b).foldl (fun row b => ringA m (runs b) b 128 row) row
 
-omit [Host] in
+omit [XHost] in
 theorem rowRings_eq (m : MachineData) (runs : Nat → Run) (row : Nat → BitVec 64) :
     rowRings m runs row = rowRB m runs (rgN m) row := rfl
 
-omit [Host] in
+omit [XHost] in
 theorem rowRB_succ (m : MachineData) (runs : Nat → Run) (b : Nat) (row : Nat → BitVec 64) :
     rowRB m runs (b + 1) row = ringA m (runs b) b 128 (rowRB m runs b row) := by
   simp only [rowRB, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -91,7 +91,7 @@ def sbit (R : Run) (n w : Nat) : Bool := (slice R n (w / 64)).getLsbD (w % 64)
 /-- `transpose_s_hat`'s word `w` after the slices `< n`. -/
 def tT (R : Run) (n w : Nat) : BitVec 64 := BitVec.ofNat 64 (bsum (fun n' => sbit R n' w) n)
 
-omit [Host] in
+omit [XHost] in
 theorem sHat_eq (R : Run) (w : Nat) : sHat R w = tT R 64 w := rfl
 
 /-- Bit `w` of the 128-bit value `lo`, `hi`. -/
@@ -115,7 +115,7 @@ def RowAt (m : MachineData) (d : DataMem) (rp : BitVec 64) (row : Nat → BitVec
   ∀ a < 2 * nT m, word d (rp + BitVec.ofNat 64 (8 * a)) = row a
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **What every cut of `finish` keeps**: the body's invariant, `finish`'s frame words, the model's state after
 `end_run`, the row's block (capacity at least `n_terms`, fresh at `d0` when nonzero, apart from `q`'s and the runs'). -/
@@ -321,74 +321,74 @@ structure C835 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r
 /-- `end_run` and `from_elem` (600 to 612). -/
 def S600 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A st, At600 k m t d0 A st →
-    Eventually (step1 Host.exe) (fun st' => ∃ rc rp, A612 k m t d0 A rc rp st') st
+    Eventually (stepX) (fun st' => ∃ rc rp, A612 k m t d0 A rc rp st') st
 
 /-- To the claims (612 to 633 or 702). -/
 def S612 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp st, A612 k m t d0 A rc rp st →
-    Eventually (step1 Host.exe) (fun st' => C633 k m t d0 A rc rp 0 st' ∨ C702 k m t d0 A rc rp st') st
+    Eventually (stepX) (fun st' => C633 k m t d0 A rc rp 0 st' ∨ C702 k m t d0 A rc rp st') st
 
 /-- A pattern's head (633 to 649, 633 or 702). -/
 def S633 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp p st, C633 k m t d0 A rc rp p st →
-    Eventually (step1 Host.exe) (fun st' => C649 k m t d0 A rc rp p 0 st' ∨ C633 k m t d0 A rc rp (p + 1) st' ∨
+    Eventually (stepX) (fun st' => C649 k m t d0 A rc rp p 0 st' ∨ C633 k m t d0 A rc rp (p + 1) st' ∨
       C702 k m t d0 A rc rp st') st
 
 /-- A claim (649 to 649, 633 or 702), `dot` if its range meets the task's. -/
 def S649 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp p i st, C649 k m t d0 A rc rp p i st →
-    Eventually (step1 Host.exe) (fun st' => C649 k m t d0 A rc rp p (i + 1) st' ∨
+    Eventually (stepX) (fun st' => C649 k m t d0 A rc rp p (i + 1) st' ∨
       C633 k m t d0 A rc rp (p + 1) st' ∨ C702 k m t d0 A rc rp st') st
 
 /-- To the rings (702 to 724 or 835). -/
 def S702 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp st, C702 k m t d0 A rc rp st →
-    Eventually (step1 Host.exe) (fun st' => C724 k m t d0 A rc rp 0 st' ∨ C835 k m t d0 A rc rp st') st
+    Eventually (stepX) (fun st' => C724 k m t d0 A rc rp 0 st' ∨ C835 k m t d0 A rc rp st') st
 
 /-- A ring's sums copied (724 to 735). -/
 def S724 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp b st, C724 k m t d0 A rc rp b st →
-    Eventually (step1 Host.exe) (C735 k m t d0 A rc rp b 0) st
+    Eventually (stepX) (C735 k m t d0 A rc rp b 0) st
 
 /-- A sum reduced (735 to 735 or, past the last, the slices copied, 760). -/
 def S735 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp b j st, C735 k m t d0 A rc rp b j st →
-    Eventually (step1 Host.exe) (fun st' => C735 k m t d0 A rc rp b (j + 1) st' ∨ C760 k m t d0 A rc rp b st') st
+    Eventually (stepX) (fun st' => C735 k m t d0 A rc rp b (j + 1) st' ∨ C760 k m t d0 A rc rp b st') st
 
 /-- The table zeroed (760 to 775). -/
 def S760 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp b st, C760 k m t d0 A rc rp b st →
-    Eventually (step1 Host.exe) (C775 k m t d0 A rc rp b 0) st
+    Eventually (stepX) (C775 k m t d0 A rc rp b 0) st
 
 /-- A slice's head (775 to 782, 775 or, past the last, the table copied, 809). -/
 def S775 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp b n st, C775 k m t d0 A rc rp b n st →
-    Eventually (step1 Host.exe) (fun st' => (∃ lo hi, C782 k m t d0 A rc rp b n lo hi st') ∨
+    Eventually (stepX) (fun st' => (∃ lo hi, C782 k m t d0 A rc rp b n lo hi st') ∨
       C775 k m t d0 A rc rp b (n + 1) st' ∨ C809 k m t d0 A rc rp b st') st
 
 /-- A slice's bit (782 to 782 with fewer bits, 775 or 809). -/
 def S782 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp b n lo hi st, C782 k m t d0 A rc rp b n lo hi st →
-    Eventually (step1 Host.exe) (fun st' => (∃ lo' hi', (hi'.toNat * 2 ^ 64 + lo'.toNat <
+    Eventually (stepX) (fun st' => (∃ lo' hi', (hi'.toNat * 2 ^ 64 + lo'.toNat <
       hi.toNat * 2 ^ 64 + lo.toNat) ∧ C782 k m t d0 A rc rp b n lo' hi' st') ∨
       C775 k m t d0 A rc rp b (n + 1) st' ∨ C809 k m t d0 A rc rp b st') st
 
 /-- To the ring's row loop (809 to 818, or with no term in the row, 724 or 835). -/
 def S809 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp b st, C809 k m t d0 A rc rp b st →
-    Eventually (step1 Host.exe) (fun st' => C818 k m t d0 A rc rp b 0 st' ∨ C724 k m t d0 A rc rp (b + 1) st' ∨
+    Eventually (stepX) (fun st' => C818 k m t d0 A rc rp b 0 st' ∨ C724 k m t d0 A rc rp (b + 1) st' ∨
       C835 k m t d0 A rc rp st') st
 
 /-- A term of the ring (818 to 818, 724 or 835). -/
 def S818 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp b w st, C818 k m t d0 A rc rp b w st →
-    Eventually (step1 Host.exe) (fun st' => C818 k m t d0 A rc rp b (w + 1) st' ∨
+    Eventually (stepX) (fun st' => C818 k m t d0 A rc rp b (w + 1) st' ∨
       C724 k m t d0 A rc rp (b + 1) st' ∨ C835 k m t d0 A rc rp st') st
 
 /-- The vector moved and the frees (835 to 852). -/
 def S835 (k : Nat) : Prop :=
   ∀ m, Pre m → BP m → ∀ t d0 A rc rp st, C835 k m t d0 A rc rp st →
-    Eventually (step1 Host.exe) (At852 k m V35 t d0) st
+    Eventually (stepX) (At852 k m V35 t d0) st
 
 end
 

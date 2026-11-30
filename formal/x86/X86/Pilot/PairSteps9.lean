@@ -18,7 +18,7 @@ open X86.Pilot.Along (along)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- To the second accumulator. -/
 theorem leafK {kk : Nat} {m : MachineData} (hpre : Pre m) {t : Nat} {st st' : MachineState} (hA : ATb kk m t 0 st)
@@ -126,7 +126,7 @@ theorem leafC {kk : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.P
     {t : Nat} {st st1 : MachineState} (hA : ATb kk m t 1 st) {S0 S1 S2 S3 : SState} (hok : tOk S0 S1 S2 S3 1 = true)
     (hwf : (EB m st kk).WF) (hm' : Match (EB m st kk) S3 st1.data)
     (hpc1 : Stop.Ok (EB m st kk) kk st1 (.call "memcpy" 238)) (ht : t = 199) :
-    Eventually (step1 Host.exe) (AM kk m) st1 := by
+    Eventually (stepX) (AM kk m) st1 := by
   have hM := hA.mid
   obtain ⟨hga, g1, g2, g3, g4⟩ := gp hpre
   unfold tOk at hok

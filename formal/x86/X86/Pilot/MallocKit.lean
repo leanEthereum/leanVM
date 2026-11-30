@@ -9,7 +9,8 @@ public import X86.Pilot.AllocZeroed
 
 Rust's `handle_alloc_error` is a `ud2` in the binary, and a trap never returns, so a function that allocates returns
 only when the allocation does not fail. Its contract takes its allocator's contract with a nonnull result
-(`NonNull Q`: `Q` and RAX nonzero), an assumption of enough memory, stronger than `Alloc.MallocPost`.
+(`NonNull Q`: `Q` and RAX nonzero, `Alloc.Success`), which libc's gives (`Alloc.Libc.mallocOk`): an allocation returns
+only on success, or the run aborts, an allocation request failed.
 
 The stack of a function with `fr` bytes of pushes and return slot below its return address, calling `malloc`
 (`Stk`): the function's frame `R` and, below it, `malloc`'s window, together `W`. `mallocPre` gives `malloc`'s
@@ -22,7 +23,7 @@ open X86.Sym X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-/-- A contract's postcondition with a nonnull result: the allocation did not fail. -/
+/-- A contract's postcondition with a nonnull result: the allocation did not fail (`Alloc.Success`). -/
 def NonNull (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop := Q m m' ∧ reg m' .rax ≠ 0
 
 variable [AllocModel]

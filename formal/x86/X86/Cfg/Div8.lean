@@ -23,12 +23,12 @@ def div8Regs (regs : Reg64s) (r : Reg64) : Reg64s :=
     2 ^ 8 + (regs.get (.low .rax .W16)).toNat / (regs.get (.low r .W8)).toNat))
 
 /-- **`divb`**: a nonzero divisor, a quotient that fits a byte, the next directive with `div8Regs`. -/
-theorem div8_ok [Host] {k : Nat} {p : Program} {r : Reg64} (hdp : (divD .W8 r :: p).IsInfixAt Host.prog k)
+theorem div8_ok [XHost] {k : Nat} {p : Program} {r : Reg64} (hdp : (divD .W8 r :: p).IsInfixAt Host.prog k)
     (m : MachineData) (hb : (m.regs.get (.low r .W8)).toNat ≠ 0)
     (hq : (m.regs.get (.low .rax .W16)).toNat / (m.regs.get (.low r .W8)).toNat < 2 ^ 8) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
+    Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 1) ∧
       st.data = { m with regs := div8Regs m.regs r, status := st.data.status }) ⟨m, Host.addrOf k⟩ := by
-  apply Host.eventually_of_interp hdp
+  apply X86.eventually_of_interp hdp
   show (@Operation.interp _ ⟨.W64⟩ .W8 (.div (.reg (.low r .W8))) ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ m
     (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All _
   unfold Operation.interp

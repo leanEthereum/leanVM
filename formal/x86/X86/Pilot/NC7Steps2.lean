@@ -39,7 +39,7 @@ theorem g_wb [AllocModel] (m : MachineData) : G m = WB m + BitVec.ofNat 64 WIN :
 
 theorem g_rsp (m : MachineData) : G m + BitVec.ofNat 64 41712 = rspOf m := BitVec.sub_add_cancel _ _
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- A range apart from the frame and windows is apart from the frame. -/
 theorem apartG {m : MachineData} (hpre : Pre m) {q : BitVec 64} {n : Nat} (h : Apart (WB m) (WIN + 41720) q n)
@@ -68,7 +68,7 @@ theorem fr_in {m : MachineData} (hpre : Pre m) {p : BitVec 64} (h : InRange (G m
 
 /-- **The prologue**: the first task's head, or the exit. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => TH k m (sOf m) st ∨ X593 k m st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => TH k m (sOf m) st ∨ X593 k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hmG, hnG⟩ := mapG hpre (Kept.refl _)
   have hmC := hpre.cMap
   have hnC := hpre.cNw

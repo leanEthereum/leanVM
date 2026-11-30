@@ -55,7 +55,7 @@ theorem rcxEq (r : BitVec 64) (h1 : 1 ≤ r.toNat) (h8 : 8 * r.toNat ≤ 9223372
 section
 variable [AllocModel]
 
-variable [Host]
+variable [XHost]
 
 theorem Fix.walk0 {m : MachineData} (h : Pre m) {q : BitVec 64} {d : MachineData} (hx : Fix m q d)
     {R : List (BitVec 64 × Nat)} {ret : BitVec 64} {S : SState} {d' : MachineData}
@@ -89,7 +89,7 @@ structure At14 (k : Nat) (m : MachineData) (q : BitVec 64) (st : MachineState) :
   n0 : nOf m ≠ 0
 
 theorem fromB {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {q : BitVec 64} {st : MachineState}
-    (hB : AtB k m q st) : Eventually (step1 Host.exe) (fun st' => IH k m q 0 0 44 st' ∨ At14 k m q st') st := by
+    (hB : AtB k m q st) : Eventually (stepX) (fun st' => IH k m q 0 0 44 st' ∨ At14 k m q st') st := by
   have hx := hB.fix
   obtain ⟨hFm, -, -⟩ := fixMap h hx
   have hFn := (frameMap h).2

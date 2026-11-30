@@ -17,16 +17,16 @@ open X86.Pilot.XmulXAt (hAt)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem g8_oor {m : MachineData} {i j : Nat} (h : (gl8 m i).2.toNat ≤ cI m i + j) : g8 m i j = 0 := by
   unfold g8 hAt
   split
   · omega
   · rfl
 
-omit [Host] in
+omit [XHost] in
 theorem g8_in {m : MachineData} {i j : Nat} (h : cI m i + j < (gl8 m i).2.toNat) :
     g8 m i j = word m.dmem ((gl8 m i).1 + BitVec.ofNat 64 (8 * (cI m i + j))) := by
   unfold g8 hAt
@@ -112,7 +112,7 @@ theorem envB4 {m : MachineData} (hpre : Pre m) {k i j : Nat} {st : MachineState}
     rw [load_eq (r := 1) rfl hmel (by decide), BitVec.add_zero, g8_in hP.hin,
       roX hpre (Nat.le_of_lt hP.as.bs.lt) hP.as.bs.frame hpre.vNw hpre.oV.symm hpre.vK h1 (by omega)]
 
-omit [Host] in
+omit [XHost] in
 theorem fr_out3 {m : MachineData} {R : List (BitVec 64 × Nat)} {a o : BitVec 64} {r : Nat}
     (h0 : R[0]? = some (Fb m, 1280)) (hr : R[r]? = some (o, 128)) (hnw : NoWrap o 128)
     (h : ∃ p ∈ [(0, 224, 352), (0, 792, 800), (r, 0, 128)], ∃ b sz, R[p.1]? = some (b, sz) ∧

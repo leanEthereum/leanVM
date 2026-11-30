@@ -1,9 +1,9 @@
 module
 
 public import X86.Pilot.GrowNNInlineKit
-public import X86.Code.F.Reserve_do_reserve_and_handle_2
+public import X86.Code.F.Reserve_do_reserve_and_handle
 public import X86.Code.F.Finish_grow_3
-public meta import X86.Code.F.Reserve_do_reserve_and_handle_2
+public meta import X86.Code.F.Reserve_do_reserve_and_handle
 public meta import X86.Pilot.GrowNNInlineKit
 public meta import X86.Sym
 
@@ -18,7 +18,7 @@ back from it.
 
 namespace X86.Pilot.GrowNNReserveH
 
-open X86.Sym X86.Code.F.Reserve_do_reserve_and_handle_2 X86.Alloc X86.AllocModel X86.Pilot.GrowNNInline
+open X86.Sym X86.Code.F.Reserve_do_reserve_and_handle X86.Alloc X86.AllocModel X86.Pilot.GrowNNInline
 
 @[expose] public section
 
@@ -95,7 +95,7 @@ structure PreR (m : MachineData) : Prop where
 end
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The contract**, `finish_grow`'s from libc calls that succeed: placed anywhere, `do_reserve_and_handle` for
 16-byte elements grows the vector to `max(4, max(2 * cap, len + additional))` when that does not overflow and its

@@ -30,11 +30,11 @@ theorem rsp_entry {m : MachineData} :
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The entry**: the pushes, the alignment, to the prologue with the frame known. -/
 theorem entry {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Start kk m 10 [] st ∧ Match (E kk m st 86) SP st.data)
+    Eventually (stepX) (fun st => Start kk m 10 [] st ∧ Match (E kk m st 86) SP st.data)
       ⟨m, Host.addrOf kk⟩ := by
   obtain ⟨g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hmS, hnS⟩ := mapS hpre (Kept.refl m.dmem)
@@ -88,7 +88,7 @@ theorem entry {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) 
 
 /-- **The exit**: the accumulators, the pops, the return. -/
 theorem exit {kk : Nat} (hp : Placed code kk) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hA : At kk m 424 (LP 22) (RP 22) st) : Eventually (step1 Host.exe) (Ret m) st := by
+    (hA : At kk m 424 (LP 22) (RP 22) st) : Eventually (stepX) (Ret m) st := by
   obtain ⟨g1, g2, g3, g4, g5⟩ := gp hpre
   have hwf := env_ok hpre hA.start.cf.kept (Host.addrOf (kk + 0)).toBitVec
   have hm := matchSW hpre hA (by decide) 0

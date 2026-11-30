@@ -24,7 +24,7 @@ theorem fb_off (m : MachineData) (a b : Nat) :
     FB m + BitVec.ofNat 64 a + BitVec.ofNat 64 b = FB m + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
-variable [Host]
+variable [XHost]
 
 /-- A part of the frame, mapped and not wrapping. -/
 theorem mapF {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o n : Nat} (h : o + n ≤ 1024) :
@@ -48,19 +48,19 @@ theorem inF_fb {m : MachineData} (hpre : Pre m) {o n : Nat} (h : o + n ≤ 1024)
 def cwsN : List (Nat × BitVec 64) :=
   [(144, 0), (152, 0), (160, 0), (168, 0), (176, 0), (184, 0), (208, 0), (216, 0), (232, 0)]
 
-omit [Host] in
+omit [XHost] in
 theorem wordsOff_cws (m : MachineData) (N o n : Nat) : wordsOff (cws m) N o n = wordsOff cwsN N o n := rfl
 
 def cws0N : List (Nat × BitVec 64) := [(144, 0), (152, 0), (168, 0), (176, 0), (184, 0)]
 
-omit [Host] in
+omit [XHost] in
 theorem wordsOff_cws0 (m : MachineData) (N o n : Nat) : wordsOff (cws0 m) N o n = wordsOff cws0N N o n := rfl
 
-omit [Host] in
+omit [XHost] in
 theorem wordsAvoid_cws0 (m : MachineData) (r N : Nat) (lim : List (Nat × Nat × Nat)) :
     wordsAvoid (cws0 m) r N lim = wordsAvoid cws0N r N lim := rfl
 
-omit [Host] in
+omit [XHost] in
 theorem wordsAvoid_cws (m : MachineData) (r N : Nat) (lim : List (Nat × Nat × Nat)) :
     wordsAvoid (cws m) r N lim = wordsAvoid cwsN r N lim := rfl
 
@@ -97,7 +97,7 @@ theorem termOut_eq (m : MachineData) (t w : Nat) :
 /-- **`mul_base_unreduced` of term `t`**: the broadcast weight times the factors, at 256. -/
 theorem mbuCall {k : Nat} (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS) {m : MachineData}
     (hpre : Pre m) {t : Nat} {env : Env} {st : MachineState} (hpc : Stop.Ok env k st (.call mbuL 235))
-    (hC : MC m t st) : Eventually (step1 Host.exe) (AM k m t) st := by
+    (hC : MC m t st) : Eventually (stepX) (AM k m t) st := by
   have hB := hC.ctx.base
   refine call_leaf hpc hmbu (mbuPre hpre hB.cf.kept hC.rsi hC.rdi hC.rsp) fun st2 hpc2 hsp2 hQ => .done _ ?_
   obtain ⟨hout, hf, hsv⟩ := hQ
@@ -153,7 +153,7 @@ theorem redPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.d
 /-- **`reduce` of the accumulators after every term**: the reduced rows at 544. -/
 theorem redCall {k : Nat} (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) {m : MachineData}
     (hpre : Pre m) {env : Env} {st : MachineState} (hpc : Stop.Ok env k st (.call redL 291)) (hR : RC m st) :
-    Eventually (step1 Host.exe) (AR k m) st := by
+    Eventually (stepX) (AR k m) st := by
   have hB := hR.base
   refine call_leaf hpc hred (redPre hpre hB.cf.kept hB.fr hR.rsi hR.rdi hR.rsp) fun st2 hpc2 hsp2 hQ => .done _ ?_
   obtain ⟨hout, hf, hsv⟩ := hQ

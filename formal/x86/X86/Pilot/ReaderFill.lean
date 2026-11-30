@@ -101,7 +101,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun p => InRange (selfOf m) 16 p ∨ InRange (outOf m) (4 * kOf m) p) ∧ Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
 /-- At the loop's head, `i` words read. -/
 structure FHead (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -149,7 +149,7 @@ abbrev Q (m : MachineData) (st : MachineState) : Prop :=
 
 /-- **A word**: the four bytes to the output slot, the reader advanced; the head with `i + 1`, or the return. -/
 theorem part2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hT : ATest k m i st) : Eventually (step1 Host.exe) (fun st' => Q m st' ∨ FHead k m (i + 1) st') st := by
+    (hT : ATest k m i st) : Eventually (stepX) (fun st' => Q m st' ∨ FHead k m (i + 1) st') st := by
   have hlt := hT.lt
   have hge := hT.ge
   have s0 := hpre.sNw
@@ -303,7 +303,7 @@ theorem part2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 
 /-- **A turn**: the length test, then the word or the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : FHead k m i st) : Eventually (step1 Host.exe) (fun st' => Q m st' ∨ FHead k m (i + 1) st') st := by
+    (hH : FHead k m i st) : Eventually (stepX) (fun st' => Q m st' ∨ FHead k m (i + 1) st') st := by
   have hlt := hH.lt
   have hle := hH.le
   have s0 := hpre.sNw

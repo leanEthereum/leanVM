@@ -4,18 +4,18 @@ public import X86.Cfg.EndStatement
 public import X86.Code.Placed
 
 /-!
-# The libc and pool hypotheses cannot hold in Kraken's semantics
+# The libc and pool hypotheses cannot hold at a trap the host gives no contract
 
 In `X86.Code.prog` an external function (`malloc`, `free`, ..., and `stable_parallel::dispatch`) is a trap: its label,
-then the two bytes of `ud2` as data, where Kraken's step faults (`unimplemented`). So a contract `Spec (label l) P Q`
-at such a label holds only if every state of `P` already has its return address at the trap (`not_spec_of_trap`):
-`X86.End.Libc` is false as soon as one state satisfies `MallocPre` with another return address (`libc_vacuous`), and
-then `X86.End.EndStatement` holds for every target, whatever the program computes (`endStatement_vacuous`).
+then the two bytes of `ud2` as data, where Kraken's step faults (`unimplemented`, `trap_stuck`). Where the host gives
+the trap no external contract (`XHost.ext`), the machine has no step there, so a contract `Spec (label l) P Q` holds
+only if every state of `P` already has its return address at the trap (`not_spec_of_trap`): a `malloc` hypothesis is
+false as soon as one state satisfies `MallocPre` with another return address (`malloc_vacuous`), which made the end
+statement, when its assumptions were such hypotheses, hold for every target whatever the program computes.
 
-This is why the multithreaded semantics (`X86.Conc.cstep`) makes the C library and the kernel an oracle step of the
-machine instead of hypotheses about the program's code; the single-thread statement needs the same change. No code
-Kraken runs could satisfy `MallocPost` anyway: an allocation makes unmapped bytes data memory, which no instruction
-does.
+This is why the machine (`stepX`), like the multithreaded semantics (`X86.Conc.cstep`), makes the C library an
+external step at its traps instead of hypotheses about the program's code: no code Kraken runs could satisfy
+`MallocPost`, an allocation making unmapped bytes data memory, which no instruction does.
 -/
 
 namespace X86.Conc
@@ -24,6 +24,7 @@ open X86.Alloc
 
 @[expose] public section
 
+section
 variable [Host]
 
 /-- At a trap, the label then nonempty data, Kraken's step faults. -/
@@ -67,30 +68,35 @@ theorem trap_stuck {l : Label} {bs : ByteArray} {k : Nat} (hp : Placed [.label l
     exact ih (fun c' hc' => hpre c' (List.mem_cons_of_mem _ hc')) (fun c' hc' => hmem c' (List.mem_cons_of_mem _ hc'))
       hstep
 
-/-- **A contract at a trap** holds only for states whose return address is the trap. -/
-theorem not_spec_of_trap {l : Label} {bs : ByteArray} {k : Nat} (hp : Placed [.label l, .byteArray bs] k)
-    (hbs : bs.isEmpty = false) {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : Spec (Labels.label l) P Q) (m : MachineData) (hm : P m) (hr : retOf m ≠ Labels.label l) : False := by
-  cases h m hm with
-  | done _ hpost => exact hr hpost.1.symm
-  | step _ mid hstep _ => exact trap_stuck hp hbs m mid hstep
-
 /-- `malloc`'s trap in the program. -/
 theorem malloc_placed (h : Host.prog = X86.Code.prog) : Placed X86.Code.trap2 X86.Code.p310Offset :=
   Placed.of_labelsAt (by rw [h]; exact X86.Code.labels_ok) (by rw [h]; exact X86.Code.p310_in)
 
+end
+
+variable [XHost]
+
+/-- **A contract at a trap with no external contract** holds only for states whose return address is the trap. -/
+theorem not_spec_of_trap {l : Label} {bs : ByteArray} {k : Nat} (hp : Placed [.label l, .byteArray bs] k)
+    (hbs : bs.isEmpty = false) (hx : XHost.ext (Labels.label l) = none) {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop}
+    (h : Spec (Labels.label l) P Q) (m : MachineData) (hm : P m) (hr : retOf m ≠ Labels.label l) : False := by
+  cases h m hm with
+  | done _ hpost => exact hr hpost.1.symm
+  | step _ mid hstep _ =>
+    unfold stepX at hstep
+    dsimp only at hstep
+    rw [hx] at hstep
+    exact trap_stuck hp hbs m mid hstep
+
 variable [AllocModel]
 
-/-- **`X86.End.Libc` is false** in the program as soon as one state satisfies `malloc`'s precondition with a return
-address other than `malloc`'s trap. -/
-theorem libc_vacuous (h : Host.prog = X86.Code.prog) (m : MachineData) (hm : MallocPre m)
-    (hr : retOf m ≠ Labels.label "malloc") : ¬ X86.End.Libc := fun hl ↦
-  not_spec_of_trap (l := "malloc") (bs := ByteArray.mk #[15, 11]) (malloc_placed h) rfl hl.malloc m hm hr
-
-/-- **The end statement as stated holds for every target**, the assumptions being unsatisfiable. -/
-theorem endStatement_vacuous (h : Host.prog = X86.Code.prog) (m : MachineData) (hm : MallocPre m)
-    (hr : retOf m ≠ Labels.label "malloc") (T : X86.End.Target) (entry : Int64) : X86.End.EndStatement T entry :=
-  fun _ hA ↦ absurd hA.libc (libc_vacuous h m hm hr)
+/-- **A `malloc` hypothesis is false** in the program, with no external contract at `malloc`, as soon as one state
+satisfies `malloc`'s precondition with a return address other than `malloc`'s trap. -/
+theorem malloc_vacuous (h : Host.prog = X86.Code.prog) (hx : XHost.ext (Labels.label "malloc") = none)
+    (m : MachineData) (hm : MallocPre m) (hr : retOf m ≠ Labels.label "malloc") :
+    ¬ Spec (Labels.label "malloc") MallocPre MallocPost := fun hs ↦
+  not_spec_of_trap (l := "malloc") (bs := ByteArray.mk #[15, 11]) (malloc_placed h) rfl hx hs m hm hr
 
 end
 

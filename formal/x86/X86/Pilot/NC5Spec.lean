@@ -19,11 +19,11 @@ open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks X86.Pilot.Transpose64 X86.
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The exit**: the pops, the return. -/
 theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   obtain ⟨hmF, hnF⟩ := mapF hpre hX.cf.kept
   let E := Env.ofMachine st.data [(Fb m, 1256)] (fun _ => 0) 0
@@ -66,7 +66,7 @@ include hp hpre
 
 include hc in
 theorem gloop {j c i : Nat} : ∀ d t, d = 63 - t → t ≤ 63 → ∀ st, P111 k m j c i t st →
-    Eventually (step1 Host.exe) (P123 k m j c i) st := by
+    Eventually (stepX) (P123 k m j c i) st := by
   intro d
   induction d with
   | zero =>
@@ -81,7 +81,7 @@ theorem gloop {j c i : Nat} : ∀ d t, d = 63 - t → t ≤ 63 → ∀ st, P111 
       fun h => Eventually.bind (sB hp hpre (by omega) st' h) fun st'' h' => ih (t + 1) (by omega) (by omega) st'' h'
 
 theorem rloop {j c i : Nat} : ∀ d r, d = 63 - r → r ≤ 63 → ∀ st, P143 k m j c i r st →
-    Eventually (step1 Host.exe) (P90 k m j c i) st := by
+    Eventually (stepX) (P90 k m j c i) st := by
   intro d
   induction d with
   | zero =>
@@ -96,7 +96,7 @@ theorem rloop {j c i : Nat} : ∀ d r, d = 63 - r → r ≤ 63 → ∀ st, P143 
 include hc in
 /-- **An instance**: its words gathered, copied, transposed, copied, folded into its output. -/
 theorem inst {j c i : Nat} (st : MachineState) (hP : P96 k m j c i st) :
-    Eventually (step1 Host.exe) (P90 k m j c i) st :=
+    Eventually (stepX) (P90 k m j c i) st :=
   Eventually.bind (s96 hp hpre st hP) fun s1 h1 =>
   Eventually.bind (gloop hp hc hpre 63 0 rfl (by decide) s1 h1) fun s2 h2 =>
   Eventually.bind (s123 hp hc.t64 hpre s2 h2) fun s3 h3 =>
@@ -106,7 +106,7 @@ theorem inst {j c i : Nat} (st : MachineState) (hP : P96 k m j c i st) :
 include hc in
 /-- **A fold chunk**: its instances. -/
 theorem chunk {j c : Nat} (st : MachineState) (hP : P83 k m j c st) :
-    Eventually (step1 Host.exe) (fun st' => P83 k m j (c + 1) st' ∨ P30 k m j st') st :=
+    Eventually (stepX) (fun st' => P83 k m j (c + 1) st' ∨ P30 k m j st') st :=
   Eventually.bind (s83 hp hpre st hP) fun s1 h1 =>
     Sym.loop (Q := fun st' => P83 k m j (c + 1) st' ∨ P30 k m j st') (fun n st => ∃ i, n = 16 - i ∧ P96 k m j c i st)
       (fun _ st ⟨i, hn, hI⟩ => Eventually.bind (inst hp hc hpre st hI) fun st' h =>
@@ -116,7 +116,7 @@ theorem chunk {j c : Nat} (st : MachineState) (hP : P83 k m j c st) :
 
 include hc in
 /-- **A slot**: its fold chunks, to its latch. -/
-theorem slot {j : Nat} (st : MachineState) (hH : H37 k m j st) : Eventually (step1 Host.exe) (P30 k m j) st :=
+theorem slot {j : Nat} (st : MachineState) (hH : H37 k m j st) : Eventually (stepX) (P30 k m j) st :=
   Eventually.bind (s37 hp hpre st hH) fun s1 h1 => h1.elim
     (fun h => Sym.loop (Q := P30 k m j) (fun n st => ∃ c, n = fN m - c ∧ P83 k m j c st)
       (fun _ st ⟨c, hn, hP⟩ => Eventually.mono (chunk hp hc hpre st hP) fun st' h' => h'.elim
@@ -128,7 +128,7 @@ end
 
 /-- **The contract**: placed anywhere, the task adds to every value of its slots the folds of its gathered and
 transposed words. -/
-theorem spec [Host] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
+theorem spec [XHost] {k : Nat} (hp : Placed code k) (hc : Callees) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => ?_
   rcases h with hH | hX

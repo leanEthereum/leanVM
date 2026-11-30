@@ -21,7 +21,7 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- **The column's store**, from a point with the task's facts and the transposed rows. -/
 theorem col_storeG {m : MachineData} (hP : Pre m) {g : Nat} {sP uP : BitVec 64} {l w : Nat} (hl : l < 25)
@@ -104,7 +104,7 @@ structure R216 (k : Nat) (m : MachineData) (g : Nat) (sP uP : BitVec 64) (l w : 
 /-- **211 to 216**: the rows through `transpose64`. -/
 theorem r211 {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Transpose64.Pre Transpose64.Post)
     {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64} {l w : Nat} (st : MachineState)
-    (hK : R211 k m g sP uP l w st) : Eventually (step1 Host.exe) (R216 k m g sP uP l w) st := by
+    (hK : R211 k m g sP uP l w st) : Eventually (stepX) (R216 k m g sP uP l w) st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
   obtain ⟨hmG, hnG⟩ := mapG hP hcf.kept
@@ -204,7 +204,7 @@ theorem r211 {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Trans
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h
     exact notIn_fr2 hP (by omega) (by decide) (by omega) h
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem cnt_ne [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 x (.lit 1)) (.lit c))).eval E = true)
     (hx : x.eval E = BitVec.ofNat 64 a) : a + 1 ≠ c := by
@@ -212,7 +212,7 @@ theorem cnt_ne [Labels] {E : Env} {x : Sym} {a c : Nat}
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hx, BitVec.toNat_add, BitVec.toNat_ofNat] at h1
   omega
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem cnt_eq [Labels] {E : Env} {x : Sym} {a c : Nat}
     (h : (SBool.not (.cmp .eq .W64 (.bin .add .W64 x (.lit 1)) (.lit c))).eval E = false)
     (hx : x.eval E = BitVec.ofNat 64 a) (ha : a + 1 < 2 ^ 64) (hc : c < 2 ^ 64) : a + 1 = c := by
@@ -223,7 +223,7 @@ theorem cnt_eq [Labels] {E : Env} {x : Sym} {a c : Nat}
 /-- **216 to the next block, lane or the inputs' end**. -/
 theorem r216 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l w : Nat} (st : MachineState) (hK : R216 k m g sP uP l w st) :
-    Eventually (step1 Host.exe) (fun st' => R190 k m g sP uP l (w + 1) st' ∨ R183 k m g sP uP (l + 1) st' ∨
+    Eventually (stepX) (fun st' => R190 k m g sP uP l (w + 1) st' ∨ R183 k m g sP uP (l + 1) st' ∨
       A238 k m g sP uP st') st := by
   have hP := hpre.toPre
   have hcf := hK.tf.cf
@@ -293,7 +293,7 @@ theorem r216 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g
 /-- **The rows turns**: from row `i`, to 211. -/
 theorem rturns {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64}
     {l w i : Nat} (st : MachineState) (hK : R205 k m g sP uP l w i st) :
-    Eventually (step1 Host.exe) (R211 k m g sP uP l w) st :=
+    Eventually (stepX) (R211 k m g sP uP l w) st :=
   Sym.loop (Q := R211 k m g sP uP l w) (fun n st => ∃ i, R205 k m g sP uP l w i st ∧ n = 64 - i)
     (fun _ st ⟨i, hK, hn⟩ => Eventually.mono (r205 hp hpre st hK) fun _ h => h.elim
       (fun h' => .inr ⟨64 - (i + 1), by have := h'.i64; omega, i + 1, h', rfl⟩) .inl) ⟨i, hK, rfl⟩
@@ -302,7 +302,7 @@ theorem rturns {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) 
 theorem rblock {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Transpose64.Pre Transpose64.Post)
     {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64} {l w : Nat} (st : MachineState)
     (hK : R190 k m g sP uP l w st) :
-    Eventually (step1 Host.exe) (fun st' => R190 k m g sP uP l (w + 1) st' ∨ R183 k m g sP uP (l + 1) st' ∨
+    Eventually (stepX) (fun st' => R190 k m g sP uP l (w + 1) st' ∨ R183 k m g sP uP (l + 1) st' ∨
       A238 k m g sP uP st') st :=
   Eventually.bind (r190 hp hpre st hK) fun s1 h1 =>
   Eventually.bind (rturns hp hpre s1 h1) fun s2 h2 =>
@@ -313,7 +313,7 @@ theorem rblock {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Tra
 theorem rblocks {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Transpose64.Pre Transpose64.Post)
     {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64} {l w : Nat} (st : MachineState)
     (hK : R190 k m g sP uP l w st) :
-    Eventually (step1 Host.exe) (fun st' => R183 k m g sP uP (l + 1) st' ∨ A238 k m g sP uP st') st :=
+    Eventually (stepX) (fun st' => R183 k m g sP uP (l + 1) st' ∨ A238 k m g sP uP st') st :=
   Sym.loop (Q := fun st' => R183 k m g sP uP (l + 1) st' ∨ A238 k m g sP uP st')
     (fun n st => ∃ w, R190 k m g sP uP l w st ∧ n = 8 - w)
     (fun _ st ⟨w, hK, hn⟩ => Eventually.mono (rblock hp htr hpre st hK) fun _ h => h.elim
@@ -322,7 +322,7 @@ theorem rblocks {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Tr
 /-- **The rows lanes**: from lane `l`'s head, to the inputs' end. -/
 theorem rlanes {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Transpose64.Pre Transpose64.Post)
     {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64} {l : Nat} (st : MachineState)
-    (hK : R183 k m g sP uP l st) : Eventually (step1 Host.exe) (A238 k m g sP uP) st :=
+    (hK : R183 k m g sP uP l st) : Eventually (stepX) (A238 k m g sP uP) st :=
   Sym.loop (Q := A238 k m g sP uP) (fun n st => ∃ l, R183 k m g sP uP l st ∧ n = 25 - l)
     (fun _ st ⟨l, hK, hn⟩ => Eventually.bind (r183 hp hpre st hK) fun s1 h1 =>
       Eventually.mono (rblocks hp htr hpre s1 h1) fun _ h => h.elim
@@ -331,7 +331,7 @@ theorem rlanes {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Tra
 /-- **The inputs into the state**: from 80, both kinds, to 238. -/
 theorem inputs {k : Nat} (hp : Placed code k) (htr : Spec (Labels.label trL) Transpose64.Pre Transpose64.Post)
     {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP : BitVec 64} (st : MachineState)
-    (hA : A80 k m g sP uP st) : Eventually (step1 Host.exe) (A238 k m g sP uP) st :=
+    (hA : A80 k m g sP uP st) : Eventually (stepX) (A238 k m g sP uP) st :=
   Eventually.bind (t80 hp hpre st hA) fun s1 h1 => h1.elim (klanes hp htr hpre s1) fun h =>
     Eventually.bind (t178 hp hpre s1 h) fun s2 h2 => rlanes hp htr hpre s2 h2
 

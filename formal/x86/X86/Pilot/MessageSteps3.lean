@@ -80,7 +80,7 @@ theorem avoidL_mono {offs offs' : List Nat} {lim : List (Nat × Nat)} (h : avoid
 def tkO : List Nat := [288, 264, 280, 272, 200, 296, 328, 304, 312, 320, 208] ++ sumsO
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The words a callee's or a walk's frame misses: the pushes and the return address. -/
 theorem ws_notFr {m : MachineData} (hpre : Pre m) {lim : List (Nat × Nat)} (hin : inFr lim = true) :
@@ -109,7 +109,7 @@ theorem tkb_keep {m : MachineData} (hpre : Pre m) {i t : Nat} {d d' : MachineDat
 /-- **A task's head**: the accumulators zeroed by `memset`. -/
 theorem tstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {i t : Nat} (st : MachineState) (hT : T52 k m i t st) :
-    Eventually (step1 Host.exe) (M59 k m i t) st := by
+    Eventually (stepX) (M59 k m i t) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hK := hT.tk
   obtain ⟨hwf, hm⟩ := envF hpre hK.bs.cf.kept hT.rsp (Host.addrOf (k + 59)).toBitVec
@@ -168,7 +168,7 @@ theorem tstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact hz _ (by omega)
 
-omit [Host] in
+omit [XHost] in
 /-- `64 + width (64 b)`, the vector's row offset as the binary computes it. -/
 theorem r240_val (w b : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 64) (BinOp.apply .mul .W64 (BitVec.ofNat 64 w)
     (BitVec.ofNat 64 (64 * b))) = BitVec.ofNat 64 (64 * (w * b) + 64) := by
@@ -181,7 +181,7 @@ theorem r240_val (w b : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 64) (BinOp
 /-- **Back from `memset`**: the task's first vector's head, or past the task when it has none. -/
 theorem mstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t : Nat} (st : MachineState)
     (hM : M59 k m i t st) :
-    Eventually (step1 Host.exe) (fun st' => B90 k m i t (bS m t) st' ∨ S402 k m i t st') st := by
+    Eventually (stepX) (fun st' => B90 k m i t (bS m t) st' ∨ S402 k m i t st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hK := hM.tk
   have hi : i ≤ eOf m := Nat.le_of_lt hK.lt

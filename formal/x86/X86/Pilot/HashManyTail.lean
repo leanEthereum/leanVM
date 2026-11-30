@@ -17,11 +17,11 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Past the blocks**: the tail's first word, or past the tail's words when `w = 0`. -/
 theorem tstart {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
-    (hC : C107 k m g st) : Eventually (step1 Host.exe) (fun st' => W117 k m g 0 st' ∨ B147 k m g st') st := by
+    (hC : C107 k m g st) : Eventually (stepX) (fun st' => W117 k m g 0 st' ∨ B147 k m g st') st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hC.gc

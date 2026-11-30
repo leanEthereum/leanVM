@@ -17,12 +17,12 @@ open X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps4 X86.Pilot.NC28Steps5 X86.Pilot.NC
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The accumulators copied** to 1632. -/
 theorem fstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState) (hF : F279 k m b t st) :
-    Eventually (step1 Host.exe) (G288 k m b t) st := by
+    Eventually (stepX) (G288 k m b t) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hF.iv
   have hB := hV.it.bk

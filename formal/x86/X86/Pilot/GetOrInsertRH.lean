@@ -41,13 +41,13 @@ theorem RC.keep {m : MachineData} {Q : BitVec 64} {i : Nat} {d d' : MachineData}
     ⟨fun p hp => hd ▸ cf.words p hp, hdf.trans cf.df, hd ▸ cf.kept⟩, w20, w24, w32, w40, w48, w56, w64, h0, h8,
     h16, h24, p0, hd ▸ fresh, hd ▸ adds, tags, tbl, hd ▸ frame⟩
 
-variable [Host]
+variable [XHost]
 
 /-- The rehash's frame environment. -/
 abbrev ER (m : MachineData) (d : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine d [(G m, 176)] (fun _ => 0) ret
 
-omit [Host] in
+omit [XHost] in
 theorem ER_wf {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {ret : BitVec 64} :
     (ER m d ret).WF := by
   have g := hpre.geo
@@ -69,7 +69,7 @@ theorem ER_match {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf
 /-- **The head**: after the last old slot `RC n` at 93; else `RC i` at 68, `i < n`. -/
 theorem rHead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Nat}
     {st : MachineState} (hR : RC m Q i st.data) (hpc : st.pc = Host.addrOf (k + 65)) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + 93) ∧ RC m Q (nOf m) st'.data) ∨
+    Eventually (stepX) (fun st' => (st'.pc = Host.addrOf (k + 93) ∧ RC m Q (nOf m) st'.data) ∨
       (st'.pc = Host.addrOf (k + 68) ∧ i < nOf m ∧ RC m Q i st'.data)) st := by
   have hwf := ER_wf hpre hR.cf.kept (ret := 0)
   have hm := ER_match hpre hR.rsp (ret := 0)

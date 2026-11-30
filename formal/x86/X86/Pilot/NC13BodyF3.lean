@@ -52,7 +52,7 @@ theorem grpW_fold {m : MachineData} {t task j : Nat} (hnp : pad m t task j = fal
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A turn's values stored**: the next turn, the group's end without `eq`, or through `SplitEq::lanes`. -/
 theorem s220 {k : Nat} (hp : Placed code k) (hln : Spec (Labels.label lanesL) SplitEqLanes.Pre SplitEqLanes.Post) :

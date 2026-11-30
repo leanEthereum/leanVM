@@ -6,7 +6,7 @@ public import X86.Pilot.GrowAmortized
 /-!
 # A growth with `grow_amortized` inlined, calling `finish_grow` for libc: the shared part
 
-`Grow_one_4` (`RawVec<u8>::grow_one`) and `Reserve_do_reserve_and_handle_2` (16-byte elements aligned to 8) compute
+`Grow_one_4` (`RawVec<u8>::grow_one`) and `Reserve_do_reserve_and_handle` (16-byte elements aligned to 8) compute
 the new capacity `nc m` themselves, call a copy of `finish_grow` that calls libc directly (`FinishGrow1Kit`) with the
 result at RSP, then trap (`ud2`) on `Err`, else write the header `(cap, ptr)` at `self`. Its contract taken with
 `Ok` for a valid layout, the trap is excluded by the precondition's `fit` and the contract is `Spec`.
@@ -277,13 +277,13 @@ theorem wordN0 {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) (h : word d a =
 
 /-- **After `finish_grow`**, which gave `Ok`: the walk back (its trap leaf excluded by the tag), then the
 postcondition. -/
-theorem fromB [Host] {c : List Directive} {jt : List (Nat × Nat)} {k i j : Nat} (hp : Placed c k) {S0 S1 : SState}
+theorem fromB [XHost] {c : List Directive} {jt : List (Nat × Nat)} {k i j : Nat} (hp : Placed c k) {S0 S1 : SState}
     (hw : run c jt [] i SB =
       some [⟨[(trapC, true)], S0, .stuck j⟩, ⟨[(trapC, false)], S1, .ret (.load 1 48 8)⟩])
     (hok : backOk S1 = true) {m d1 : MachineData} {st2 : MachineState} (hpre : Pre e al nc m)
     (hA : AtCall nc m d1) (hQ : FinishGrow1.Post e al d1 st2.data) (hsp2 : rspOf st2.data = rspOf d1 + 8#64)
     (hpc2 : st2.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post e al nc m st.data) st2 := by
   obtain ⟨hW, hF, hE⟩ := geo hpre
   have hsp0 := hpre.sp

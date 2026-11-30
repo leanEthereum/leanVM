@@ -19,7 +19,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X8
 
 @[expose] public section
 
-def extL : Label := "_RNvMs_NtNtCs4nM0eZA0bsD_19stable_lean_vm_core3cpu5hintsNtB4_4GPow6extend"
+def extL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow6extend"
 
 theorem trunc_ofNat {k : Nat} (hk : k < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVec.ofNat 64 k) = BitVec.ofNat 64 k := by
   apply BitVec.eq_of_toNat_eq
@@ -45,7 +45,7 @@ theorem awayCongr {d d' : DataMem} {s W : BitVec 64} {nW : Nat} (aw : Away d s W
     fun hn => by rw [hcN] at hn ⊢; rw [hcP]; exact aw.hc hn⟩
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The entry walk's environment: the frame, the powers' header. -/
 abbrev EA (k : Nat) (m : MachineData) : Env :=
@@ -68,7 +68,7 @@ theorem EA_wf {k : Nat} {m : MachineData} (hpre : Pre m) : (EA k m).WF := by
     (by omega_only [gb, gw, glo, gtop])
   env_with [⟨fM, fN⟩, ⟨hpre.gp.sMap, hpre.gp.sNw.mono (by omega)⟩] [sW, gb, gw, glo, gtop]
 
-omit [Host] in
+omit [XHost] in
 theorem ET_wf {m d : MachineData} (hpre : Pre m) (gp : GPowOk d.dmem (selfOf m))
     (aw : Away d.dmem (selfOf m) (WN m) (stack + 320)) (wM : Mapped d.dmem (WN m) (stack + 320))
     (hk : upOf m < lenW d.dmem (selfOf m)) : (ET m d).WF := by
@@ -113,10 +113,10 @@ theorem ET_match {m d : MachineData} (gp : GPowOk d.dmem (selfOf m)) (hsp : rspO
 /-- **The entry**: the tail block when `k < len`, `extend`'s call otherwise. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R : MachineState → Prop}
     (hA : ∀ st1, Match (EA k m) wA.S0 st1.data → st1.pc = Host.addrOf (k + 13) →
-      upOf m < lenW m.dmem (selfOf m) → Eventually (step1 Host.exe) R st1)
+      upOf m < lenW m.dmem (selfOf m) → Eventually (stepX) R st1)
     (hB : ∀ st1, Match (EA k m) wA.S1 st1.data → Stop.Ok (EA k m) k st1 (.call extL 11) →
-      lenW m.dmem (selfOf m) ≤ upOf m → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+      lenW m.dmem (selfOf m) ≤ upOf m → Eventually (stepX) R st1) :
+    Eventually (stepX) R ⟨m, Host.addrOf k⟩ := by
   have hwf := EA_wf (k := k) hpre
   have g := hpre.geo
   have gb := g.b

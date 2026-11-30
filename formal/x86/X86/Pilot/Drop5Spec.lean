@@ -21,7 +21,7 @@ section
 variable [AllocModel] {m : MachineData}
 
 /-- The return. -/
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 omit [AllocModel] in
@@ -38,8 +38,8 @@ theorem exit_cs6 {q : Reg64} (hq : calleeSaved q = true) : q ∈ saves.map Prod.
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [saves]
 
 /-- **The entry**: the pushes, then the return (no elements) or element 0's head. -/
-theorem entry [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ Hd k m 0 st) ⟨m, Host.addrOf k⟩ := by
+theorem entry [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
+    Eventually (stepX) (fun st => Ret m st ∨ Hd k m 0 st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hFn, hW, hr, hK⟩ := nums hpre
   have hsp := hpre.sp; have w0 := hpre.wNw; have t0 := hpre.tNw; have tW := hpre.tW
   unfold NoWrap at w0 t0; unfold Apart at tW
@@ -76,8 +76,8 @@ theorem entry [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) :
     · revert h; range_omega
 
 /-- **After the inner loop**: the outer buffer's capacity, then nothing or `free` on it. -/
-theorem tstep [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
-    (hpre : Pre m) {i : Nat} {st : MachineState} (h : Td k m i st) : Eventually (step1 Host.exe) (Ud k m i) st := by
+theorem tstep [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+    (hpre : Pre m) {i : Nat} {st : MachineState} (h : Td k m i st) : Eventually (stepX) (Ud k m i) st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := (Host.addrOf (k + 41)).toBitVec)
   have hm : Match (Env.ofMachine st.data [(F m, 72), (el m i, 48)] (fun _ => 0) (Host.addrOf (k + 41)).toBitVec)
       sS st.data :=
@@ -120,8 +120,8 @@ theorem tstep [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label 
     exact hpt'
 
 /-- **After the outer buffer**: the next element's head, or the return. -/
-theorem ustep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Ud k m i st) :
-    Eventually (step1 Host.exe) (fun st' => Hd k m (i + 1) st' ∨ Ret m st') st := by
+theorem ustep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st : MachineState} (h : Ud k m i st) :
+    Eventually (stepX) (fun st' => Hd k m (i + 1) st' ∨ Ret m st') st := by
   have hwf := env0 hpre h.pt (vars := fun _ => 0) (ret := 0)
   obtain ⟨r0, hL0⟩ := h.pt.pfx
   have hF := fmap hpre hL0 h.pt.eff
@@ -153,10 +153,10 @@ theorem ustep [Host] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {st
     exact eff_walk hpre hL0 h.pt.eff (SameOutside.of_eq hd _) (fun p hp => by rw [hd]; exact hp) hm'.df
 
 /-- An element: its string, its inner loop, its outer buffer. -/
-theorem elem [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
-    (hpre : Pre m) {i : Nat} {st : MachineState} (h : Hd k m i st) : Eventually (step1 Host.exe) (Ud k m i) st := by
+theorem elem [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
+    (hpre : Pre m) {i : Nat} {st : MachineState} (h : Hd k m i st) : Eventually (stepX) (Ud k m i) st := by
   refine Eventually.bind (head hp hfree hpre h) fun s1 h1 => Eventually.bind (sstep hp hpre h1) fun s2 h2 => ?_
-  have hT : Eventually (step1 Host.exe) (Td k m i) s2 := by
+  have hT : Eventually (stepX) (Td k m i) s2 := by
     rcases h2 with ht | hi
     · exact .done _ ht
     · refine Sym.loop (Q := Td k m i) (fun n st => (∃ j, n = 2 * (ln2 m i - j) ∧ Id k m i j st) ∨
@@ -170,7 +170,7 @@ theorem elem [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "
 
 /-- **The contract of `<Vec<(String, Vec<Vec<E>>)> as Drop>::drop`**: placed anywhere, given `free`'s contract, it
 frees every block of the elements (`blkM`), its stack `K` the only other change. -/
-theorem spec [Host] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
+theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h0 => ?_

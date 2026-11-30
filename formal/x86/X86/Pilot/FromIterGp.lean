@@ -19,7 +19,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The words the entry walk leaves in the frame. -/
 theorem wordsA {r : BitVec 64} {m : MachineData} (h : Pre m) {S : SState} {st : MachineState}
@@ -49,7 +49,7 @@ theorem wordsA {r : BitVec 64} {m : MachineData} (h : Pre m) {S : SState} {st : 
 theorem fromJ {k : Nat} (hp : Placed code k)
     (hres : Spec (Labels.label resL) (Reserve.PreNN 8 16) (Reserve.Post 8 16))
     (hgp : Spec (Labels.label gpL) GPow.Pre GPow.Post) {m : MachineData} (h : Pre m)
-    {p : BitVec 64} {st : MachineState} (hJ : AtJ k m p st) : Eventually (step1 Host.exe) (Ret m) st :=
+    {p : BitVec 64} {st : MachineState} (hJ : AtJ k m p st) : Eventually (stepX) (Ret m) st :=
   Eventually.bind (toR hp h hJ) fun st1 hA =>
     call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 45) ⟨hA.pc, hA.ret⟩ hres
       (resPre h hA) fun st2 hpc2 hsp2 hq =>
@@ -65,7 +65,7 @@ theorem aCall {k : Nat} (hp : Placed code k)
     {st1 : MachineState}
     (hm1 : Match (Env.ofMachine m [(R 80 m, 88)] (fun _ => 0) (Host.addrOf (k + 30)).toBitVec) wA.S1 st1.data)
     (hpc1 : st1.pc = Labels.label raL ∧ retOf st1.data = Host.addrOf (k + 30)) (hn : lenOf m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st => ∃ p, AtJ k m p st) st1 := by
+    Eventually (stepX) (fun st => ∃ p, AtJ k m p st) st1 := by
   obtain ⟨hW, hR, hs, hE, hS⟩ := fz h
   obtain ⟨fM, fN, fG, fO, fS⟩ := h.frame
   have hst := h.stk

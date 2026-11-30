@@ -16,15 +16,15 @@ open X86.Pilot.NC35Steps1 X86.Pilot.NC35Steps2 X86.Pilot.NC35BodyWalks X86.Pilot
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem f32 (m : MachineData) : F m + BitVec.ofNat 64 32 = G m := BitVec.sub_add_cancel _ _
 
 /-- **The head through `from_elem`**: the range's numbers stored, `q` zeroed. -/
 theorem step32 {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemF128.Pre FeLv)
     {m : MachineData} (hpre : Pre m) (hP : BP m) {t : Nat} (st : MachineState) (hH : AtH k m t st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ qc qp, A61 k m t st.data.dmem qc qp st') st := by
+    Eventually (stepX) (fun st' => ∃ qc qp, A61 k m t st.data.dmem qc qp st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨f0, f1, f2⟩ := geoF hpre
   have hk := hH.cf.kept

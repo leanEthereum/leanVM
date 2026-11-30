@@ -16,7 +16,7 @@ open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The walk's start for partial word `l`: its index at the frame's words 48 and 16. -/
 theorem su_match {k : Nat} {m : MachineData} (hpre : Pre m) {g l : Nat} {st : MachineState} (hU : U177 k m g l st) :
@@ -35,7 +35,7 @@ theorem su_match {k : Nat} {m : MachineData} (hpre : Pre m) {g l : Nat} {st : Ma
 
 /-- **Partial word `l < 3` stored**: to the next input's. -/
 theorem ustep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g l : Nat} (hl3 : l < 3)
-    (st : MachineState) (hU : U177 k m g l st) : Eventually (step1 Host.exe) (T160 k m g (l + 1)) st := by
+    (st : MachineState) (hU : U177 k m g l st) : Eventually (stepX) (T160 k m g (l + 1)) st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hU.gc
@@ -96,7 +96,7 @@ theorem ustep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g
 
 /-- **The fourth partial word stored**: the partial words XORed into lane `w`, in YMM0. -/
 theorem ustep3 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState)
-    (hU : U177 k m g 3 st) : Eventually (step1 Host.exe) (V251 k m g) st := by
+    (hU : U177 k m g 3 st) : Eventually (stepX) (V251 k m g) st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hU.gc
@@ -136,7 +136,7 @@ theorem ustep3 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 /-- **The partial words**: from input `4 g`'s, to the padding. -/
 theorem parts {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState) (hT : T160 k m g 0 st) :
-    Eventually (step1 Host.exe) (V251 k m g) st :=
+    Eventually (stepX) (V251 k m g) st :=
   Sym.loop (Q := V251 k m g) (fun j st => ∃ l, j = 4 - l ∧ T160 k m g l st)
     (fun _ st ⟨l, hj, hT⟩ => Eventually.bind (tstep hp hmc hpre st hT) fun st1 hU => by
       by_cases hl : l < 3
@@ -149,8 +149,8 @@ theorem parts {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
 /-- **The tail**: past the blocks, its whole words and its partial words, to the padding. -/
 theorem tail {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState) (hC : C107 k m g st) :
-    Eventually (step1 Host.exe) (V251 k m g) st := by
-  have hB : Eventually (step1 Host.exe) (B147 k m g) st := Eventually.bind (tstart hp hpre st hC) fun st1 h =>
+    Eventually (stepX) (V251 k m g) st := by
+  have hB : Eventually (stepX) (B147 k m g) st := Eventually.bind (tstart hp hpre st hC) fun st1 h =>
     h.elim (fun hW => twords hp hpre st1 hW) fun hB => .done _ hB
   exact Eventually.bind hB fun st2 hB => Eventually.bind (bstep hp hpre st2 hB) fun st3 h =>
     h.elim (fun hT => parts hp hmc hpre st3 hT) fun hV => .done _ hV

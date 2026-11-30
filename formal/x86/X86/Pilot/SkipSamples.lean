@@ -72,7 +72,7 @@ theorem b_eq (m : MachineData) : B m = F m + BitVec.ofNat 64 936 := by
 theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 32 = rspOf m := below_add _ _
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The precondition: `sample`'s at each call: at most four scalars pending; `self` and the stack data memory, apart, not
 wrapping; the stack aligned and DF clear, as at a call; `keccak_f`'s tables apart from both. -/
@@ -178,7 +178,7 @@ theorem smpPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hs : selfOf d
   · rw [hs]; exact hpre.rhoS
   · rw [hs]; exact hpre.piS
 
-omit [Host] in
+omit [XHost] in
 /-- `sample` writes only `self` and its stack. -/
 theorem smp_frame {d d' : MachineData} (hq : SpongeSample.Post d d') :
     SameOutside d.dmem d'.dmem (fun p => InRange (selfOf d) 328 p ∨ InRange (SpongeSample.F d) 936 p) := by
@@ -190,7 +190,7 @@ theorem smp_frame {d d' : MachineData} (hq : SpongeSample.Post d d') :
 /-- **A sample**: `sample` called; the head with `t + 1`, or the return. -/
 theorem turn {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smpL) SpongeSample.Pre SpongeSample.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hH : LHead k m t st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ LHead k m (t + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ LHead k m (t + 1) st') st := by
   obtain ⟨hF, hB⟩ := fb_nat hpre
   have s0 := hpre.sNw; have f0 := hpre.fNw; have sF := hpre.sF; have hsp := hpre.sp
   unfold NoWrap at s0 f0

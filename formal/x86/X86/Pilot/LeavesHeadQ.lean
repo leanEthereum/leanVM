@@ -35,7 +35,7 @@ theorem wQp_ok7 : (wQp.S7.reg .rsp == some (.ptr 0 120) && wQp.S7.reg .rdi == so
     writesWithin wQp.S7 [(0, 120, 128), (0, 224, 232), (0, 736, 992)] && wQp.S7.regions == [1024, 40, 16]) = true := by
   decide +kernel
 
-variable [Host]
+variable [XHost]
 
 /-- **`partial` of column `c`'s words from `z`, `n < 8`**: its precondition, and its words `load_k` reads at 256. -/
 theorem partPre {m : MachineData} (hpre : Pre m) {t c : Nat} (hC : ColOk m t c) (hsmall : nN m < 8) {d : MachineData}
@@ -97,7 +97,7 @@ theorem partPre {m : MachineData} (hpre : Pre m) {t c : Nat} (hC : ColOk m t c) 
 /-- **A column term, `n < 8`**: `partial` of its words, to `CQ`. -/
 theorem hStepQc {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hH : LH k m t st) (hk0 : tag m t = 0)
-    (hsmall : nN m < 8) : Eventually (step1 Host.exe) (CQ k m t) st := by
+    (hsmall : nN m < 8) : Eventually (stepX) (CQ k m t) st := by
   have hB := hH.base
   have hk := hB.cf.kept
   have hT := hpre.terms hH.zr t hH.tl
@@ -233,7 +233,7 @@ theorem hStepQc {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL
 /-- **A product term, `n < 8`**: `partial` of its first column's words, to `P1`. -/
 theorem hStepQp {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)
     {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState) (hH : LH k m t st) (hk1 : tag m t = 1)
-    (hsmall : nN m < 8) : Eventually (step1 Host.exe) (P1 k m t) st := by
+    (hsmall : nN m < 8) : Eventually (stepX) (P1 k m t) st := by
   have hB := hH.base
   have hk := hB.cf.kept
   have hT := hpre.terms hH.zr t hH.tl

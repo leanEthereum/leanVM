@@ -16,12 +16,12 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A giant step's end**: the return, or the head at step `a + 1` with `y` times the giant step. -/
 theorem tailStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {B : BitVec 64} {a : Nat}
     {y : BitVec 64} {st : MachineState} (hH : At60 k m B a y st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ At54 k m B (a + 1) (XmulXAt.mulF64 y giantM) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ At54 k m B (a + 1) (XmulXAt.mulF64 y giantM) st') st := by
   have g := hpre.geo
   have gf := g.f
   have gw := g.w

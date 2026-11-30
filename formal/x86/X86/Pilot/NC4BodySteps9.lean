@@ -25,12 +25,12 @@ theorem sub_one_z {z : Nat} (hz : z < 8) : BitVec.ofNat 64 (8 - z) - BitVec.ofNa
   rw [show 8 - z = (7 - z) + 1 by omega, BitVec.ofNat_add, BitVec.add_sub_cancel]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The weights' runs**: from 190 to 251, the runs at frame 288. -/
 theorem wstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {c : Cf}
     {m : MachineData} (hpre : Pre m) (hb : BP3 m) {i j r z : Nat} {ra : Nat → Nat → BitVec 64} (st : MachineState)
-    (hH : H190 k c m i j r z ra st) : Eventually (step1 Host.exe) (H251 k c m i j r z ra) st := by
+    (hH : H190 k c m i j r z ra st) : Eventually (stepX) (H251 k c m i j r z ra) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
   have hR := hH.rz
   have hI := hR.kz.bk.it

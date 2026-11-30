@@ -13,11 +13,11 @@ open X86 X86.Sym X86.Cfg X86.Code.F.New_call_32 X86.Pilot.NC32Walks
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Element `j` owned**: the source element into slot `j`, the next turn. -/
 theorem mStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
-    (hM : Mid k m i j st) : Eventually (step1 Host.exe) (Inner k m i (j + 1)) st := by
+    (hM : Mid k m i j st) : Eventually (stepX) (Inner k m i (j + 1)) st := by
   obtain ⟨hpc, hj, hb, hlt, hbp⟩ := hM
   obtain ⟨a, hfe, ha⟩ := wJ_some hj
   have hid := hpre.bnd i hb.ge hb.lt j hj hlt
@@ -81,7 +81,7 @@ theorem mStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 
 /-- **A chunk's elements**: from element `j`'s turn to the copy. -/
 theorem innerLoop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
-    (hI : Inner k m i j st) : Eventually (step1 Host.exe) (Inner k m i 8) st := by
+    (hI : Inner k m i j st) : Eventually (stepX) (Inner k m i 8) st := by
   refine Sym.loop (Q := Inner k m i 8) (fun n st => ∃ j, n = 8 - j ∧ Inner k m i j st)
     (fun n st ⟨j, hn, hI⟩ => ?_) ⟨j, rfl, hI⟩
   by_cases h8 : j = 8

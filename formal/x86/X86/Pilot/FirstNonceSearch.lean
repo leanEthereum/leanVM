@@ -47,7 +47,7 @@ theorem frame_of_wr {F p : BitVec 64} (hF : NoWrap F 2752) (h : Wr F p) : InRang
     fun h => h.widen (by omega) hF (by omega)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- A walk whose writes `writesWithin` places in the frame but the splat and lane `a`'s address slot changes only
 that. -/
@@ -124,7 +124,7 @@ structure Permuted (k : Nat) (m : MachineData) (F : BitVec 64) (T : KeccakState)
 theorem copy_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} {F : BitVec 64} {T : KeccakState} {a : Nat} {mask : BitVec 64} {s e f : Nat}
     (st : MachineState) (hH : LHead k m F T a mask s e f st) :
-    Eventually (step1 Host.exe) (Copied k m F T a mask s e f) st := by
+    Eventually (stepX) (Copied k m F T a mask s e f) st := by
   have hfx := hH.fix
   have hM := hfx.mem
   have f0 := hM.fNw
@@ -200,7 +200,7 @@ theorem nonce_eval {E : Env} {f : Nat} (hb : E.regs .rbx = BitVec.ofNat 64 f) {t
 theorem perm_step {k : Nat} (hp : Placed code k)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post) {m : MachineData} {F : BitVec 64}
     {T : KeccakState} {a : Nat} {mask : BitVec 64} {s e f : Nat} (st : MachineState)
-    (hC : Copied k m F T a mask s e f st) : Eventually (step1 Host.exe) (Permuted k m F T a mask s e f) st := by
+    (hC : Copied k m F T a mask s e f st) : Eventually (stepX) (Permuted k m F T a mask s e f) st := by
   have hfx := hC.fix
   have hM := hfx.mem
   have f0 := hM.fNw
@@ -336,7 +336,7 @@ theorem cnt_eval {E : Env} {e f : Nat} (hfe : f < e) (he : e < 2 ^ 64) (h15 : E.
 /-- **The count**: the four lanes 2 into the slots, the count of states to test into RAX. -/
 theorem count_step {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 64} {T : KeccakState} {a : Nat}
     {mask : BitVec 64} {s e f : Nat} (st : MachineState) (hP : Permuted k m F T a mask s e f st) :
-    Eventually (step1 Host.exe) (IHead k m F T a mask s e f 0) st := by
+    Eventually (stepX) (IHead k m F T a mask s e f 0) st := by
   have hfx := hP.fix
   have hM := hfx.mem
   have f0 := hM.fNw
@@ -373,7 +373,7 @@ theorem search_turn {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "me
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post) {m : MachineData} {F : BitVec 64}
     {T : KeccakState} {a : Nat} {mask : BitVec 64} {s e f : Nat} (st : MachineState)
     (hH : LHead k m F T a mask s e f st) :
-    Eventually (step1 Host.exe) (fun st' => Ret k m F T a mask s e st' ∨ LHead k m F T a mask s e (f + 4) st') st :=
+    Eventually (stepX) (fun st' => Ret k m F T a mask s e st' ∨ LHead k m F T a mask s e (f + 4) st') st :=
   Eventually.bind (copy_step hp hmc st hH) fun st1 h1 =>
     Eventually.bind (perm_step hp hpm st1 h1) fun st2 h2 =>
       Eventually.bind (count_step hp st2 h2) fun st3 h3 =>
@@ -387,7 +387,7 @@ theorem search_turn {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "me
 theorem search {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post) {m : MachineData} {F : BitVec 64}
     {T : KeccakState} {a : Nat} {mask : BitVec 64} {s e f : Nat} (st : MachineState)
-    (hH : LHead k m F T a mask s e f st) : Eventually (step1 Host.exe) (Ret k m F T a mask s e) st :=
+    (hH : LHead k m F T a mask s e f st) : Eventually (stepX) (Ret k m F T a mask s e) st :=
   Sym.loop (Q := Ret k m F T a mask s e) (fun j st => ∃ f, j = e - f ∧ LHead k m F T a mask s e f st)
     (fun _ st ⟨f, hj, hH⟩ => Eventually.mono (search_turn hp hmc hpm st hH) fun st' h =>
       h.elim .inl fun hH' => .inr ⟨e - (f + 4), by have := hH.lt; have := hH'.lt; omega, f + 4, rfl, hH'⟩)

@@ -17,16 +17,13 @@ open X86.Pilot
 
 @[expose] public section
 
-theorem getOrInsert [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
-    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk)
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+theorem getOrInsert [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Get_or_insert.offset) GetOrInsert.Pre GetOrInsert.Post :=
   GetOrInsert.spec (X86.Code.F.Get_or_insert.placed h)
     (Spec.at_entry (X86.Code.F.Slot.placed h) X86.Code.F.Slot.entry_at (WordMapSlot.spec (X86.Code.F.Slot.placed h)))
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
-      (RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc.placed h) hmal hpm))
-    hfree
+      (RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc.placed h) hlibc.mallocOk hlibc.posixMemalignOk))
+    hlibc.free
 
 end
 

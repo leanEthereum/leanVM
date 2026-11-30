@@ -25,13 +25,13 @@ variable [AllocModel]
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-variable [Host]
+variable [XHost]
 
 /-- **The short path**: `k < len`, the index map's step at the old powers. -/
 theorem short {k : Nat} (hp : Placed code k) (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz)
     {m : MachineData} (hpre : Pre m) {st1 : MachineState} (hm1 : Match (EA k m) wA.S0 st1.data)
     (hpc1 : st1.pc = Host.addrOf (k + 13)) (hlt : upOf m < lenW m.dmem (selfOf m)) :
-    Eventually (step1 Host.exe) (Ret m) st1 := by
+    Eventually (stepX) (Ret m) st1 := by
   have hwf := EA_wf (k := k) hpre
   have g := hpre.geo
   have gb := g.b

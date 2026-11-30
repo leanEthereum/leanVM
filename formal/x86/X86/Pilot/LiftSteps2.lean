@@ -68,7 +68,7 @@ theorem ring_vals [Labels] {E : Env} {a b l bl eh : Nat} (h80 : E.load 0 80 8 = 
     simp [hz]
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## A ring's entry -/
 
@@ -96,7 +96,7 @@ theorem ldRing [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ e
     (by have : 88 * i + 88 ≤ 88 * ringsN m := by omega
         omega) ho
 
-omit [Host] in
+omit [XHost] in
 theorem ring_add (m : MachineData) (i : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 88) (ringA m i) = ringA m (i + 1) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -134,7 +134,7 @@ theorem cond_ring {m : MachineData} (hpre : Pre m) {E : Env} {i : Nat} (hi : i <
 
 /-- **The rings' start**: none (to the copy-out), or the first ring's head with the loop's words. -/
 theorem r0Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h : Nat} (st : MachineState)
-    (hR : AtR0 k m h st) : Eventually (step1 Host.exe) (fun st' => AtR k m h 0 st' ∨ AtE k m h st') st := by
+    (hR : AtR0 k m h st) : Eventually (stepX) (fun st' => AtR k m h 0 st' ∨ AtE k m h st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hR.base
   have hb := hR.blk
@@ -224,7 +224,7 @@ theorem envR {m : MachineData} (hpre : Pre m) {i : Nat} (hi : i < ringsN m) {st 
 /-- **Ring `i`'s head**: an empty part, the next ring or the copy-out; else the first run (`done = 0`). -/
 theorem rStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h i : Nat} (st : MachineState)
     (hR : AtR k m h i st) :
-    Eventually (step1 Host.exe) (fun st' => AtR k m h (i + 1) st' ∨ AtE k m h st' ∨ AtD k m h i 0 st') st := by
+    Eventually (stepX) (fun st' => AtR k m h (i + 1) st' ∨ AtE k m h st' ∨ AtD k m h i 0 st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hR.base
   have hb := hR.blk

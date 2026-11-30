@@ -24,9 +24,9 @@ theorem off_of_in {a q : BitVec 64} {n : Nat} (h : InRange a n q) :
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- A byte data memory at the entry is in no block new since then. -/
 theorem fresh_not_in {m : MachineData} {d : DataMem} {p q : BitVec 64} {n : Nat} (hF : FreshOut m d p n)
     (hq : (m.dmem.get? q).isSome) (h2 : ¬InRange (ptrM m) (blkM m) q) : ¬InRange p n q := fun h => by
@@ -66,7 +66,7 @@ theorem keep0 {D : Nat} {m : MachineData} {d : DataMem} {ps : Nat → BitVec 64}
     d.get? q = m.dmem.get? q :=
   h.fr q (not_wrMid h hq h1 h2 h3 h4)
 
-omit [Host] in
+omit [XHost] in
 /-- The window below the return address lies in the whole window. -/
 theorem notX {D : Nat} {m : MachineData} {q : BitVec 64} (h : ¬InRange (X D m) (xlo D + 16) q) :
     ¬InRange (X D m) (xlo D) q := fun h' => h (h'.mono (by omega))

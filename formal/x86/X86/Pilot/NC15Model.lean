@@ -101,7 +101,7 @@ def XT (m : MachineData) (b : Nat) (q : BitVec 64) : Prop :=
   InRange (outE m (sOf m)) (24 * (b - sOf m)) q ∨ InRange base size q ∨ InRange (T m) (stack + 304) q ∨
     m.dmem.get? q = none
 
-variable [Host]
+variable [XHost]
 
 /-- A read-only input: mapped, not wrapping, apart from the stack, the outputs and the registry. -/
 structure Ro (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where

@@ -41,7 +41,7 @@ theorem lo0 : (0 : V).extractLsb' 0 64 = BitVec.ofNat 64 0 := rfl
 theorem hi0 : (0 : V).extractLsb' 64 64 = BitVec.ofNat 64 0 := rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The pattern's words -/
 
@@ -80,7 +80,7 @@ theorem ldPat [Labels] {m : MachineData} (hpre : Pre m) {h : Nat} (hh : h ≤ eO
     have : 1048 * p + 1048 ≤ 1048 * patsN m := by omega
     omega)
 
-omit [Host] in
+omit [XHost] in
 /-- The next pattern's address. -/
 theorem pat_add (m : MachineData) (p : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 1048) (patA m p) = patA m (p + 1) := by
@@ -134,7 +134,7 @@ theorem envQ {m : MachineData} (hpre : Pre m) {p : Nat} (hp : p < patsN m) {st :
 
 /-- **A pattern's head**: no claims (`g = 0`, to the test), or the claim loop's start. -/
 theorem pStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h p : Nat} (st : MachineState)
-    (hP : AtP k m h p st) : Eventually (step1 Host.exe) (fun st' => AtC k m h p 0 st' ∨ AtG k m h p st') st := by
+    (hP : AtP k m h p st) : Eventually (stepX) (fun st' => AtC k m h p 0 st' ∨ AtG k m h p st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hP.base
   have hb := hP.blk
@@ -218,7 +218,7 @@ theorem gAcc_hold {m : MachineData} {p h r : Nat} (hold : rLo m (cIdx m p r) ≤
 /-- **Back from a claim's `field::mul`**: the product added to `g`; the next claim, or the `g` test. -/
 theorem fStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h p r : Nat} (st : MachineState)
     (hF : AtF k m h p r st) :
-    Eventually (step1 Host.exe) (fun st' => AtC k m h p (r + 1) st' ∨ AtG k m h p st') st := by
+    Eventually (stepX) (fun st' => AtC k m h p (r + 1) st' ∨ AtG k m h p st') st := by
   have hB := hF.base
   have hb := hF.blk
   have hk := hB.cf.kept
@@ -299,7 +299,7 @@ theorem cond_pat {m : MachineData} (hpre : Pre m) {E : Env} {p : Nat} (hp : p < 
 /-- **The `g` test**: `g = 0`, the next pattern or the rings; else the splat of `g` and the vector loop. -/
 theorem gtStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h p : Nat} (st : MachineState)
     (hG : AtG k m h p st) :
-    Eventually (step1 Host.exe) (fun st' => AtV k m h p 0 st' ∨ AtP k m h (p + 1) st' ∨ AtR0 k m h st') st := by
+    Eventually (stepX) (fun st' => AtV k m h p 0 st' ∨ AtP k m h (p + 1) st' ∨ AtR0 k m h st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hG.base
   have hb := hG.blk

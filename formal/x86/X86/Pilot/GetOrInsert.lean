@@ -42,13 +42,13 @@ theorem magic_test [Labels] {E : Env} {m : MachineData} (h16 : E.load 1 16 8 = n
   omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **After the rehash**, at 93: the old block freed if `cap ≠ 0`, the final `slot`, the return. -/
 theorem end93 {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post)
     (hfr : Spec (Labels.label "free") FreePre FreePost) {m : MachineData} (hpre : Pre m) {Q : BitVec 64}
     {st : MachineState} (hR : RC m Q (nOf m) st.data) (hpc : st.pc = Host.addrOf (k + 93)) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have N := nq_of hpre hR.fresh
   have g := N.geo
   have gg := g.g

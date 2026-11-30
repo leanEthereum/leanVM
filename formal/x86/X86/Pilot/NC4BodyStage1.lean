@@ -17,13 +17,13 @@ open X86.Pilot.NC4BodyWalks1 X86.Pilot.NC4BodySteps1 X86.Pilot.NC4BodySteps4 X86
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **Stage 1**: from task `j`'s head to 117. -/
 theorem toM117 {k : Nat} (hp : Placed code k) (hls : Spec (Labels.label lsL) LayerState.Pre LayerState.Post)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) {c : Cf} {m : MachineData} (hpre : Pre m)
     (hb : BP1 m) {i j : Nat} (ht : TP m j) (st : MachineState) (hT : T48 k c m i j st) :
-    Eventually (step1 Host.exe) (M117 k c m i j) st :=
+    Eventually (stepX) (M117 k c m i j) st :=
   Eventually.bind (zstep0 hp hpre st hT) fun st1 h1 =>
     Eventually.bind (Sym.loop (Q := V81 k c m i j) (fun n st => ∃ t, Z61 k c m i j t st ∧ n = 130 - t)
       (fun _ st ⟨t, hZ, hn⟩ => Eventually.mono (zturn hp hpre st hZ) fun _ h => h.elim

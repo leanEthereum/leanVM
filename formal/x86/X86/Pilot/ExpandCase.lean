@@ -40,7 +40,7 @@ theorem zCond [Labels] {E : Env} {x : Sym} {c : Nat} (hc : c < 2 ^ 64) (hr : x.e
   rw [hr, eqz hc]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- An even column's `Lin` header chosen (`AtJ` with R12, which the empty `Lin`'s `reduce` path keeps). -/
 structure AtJ2 (k : Nat) (m : MachineData) (v : Nat) (st : MachineState) : Prop where
@@ -78,7 +78,7 @@ theorem cb_lt {m : MachineData} (hpre : Pre m) {v : Nat} (hlt : v < eOf m) :
 
 /-- **The column's case**: odd to the odd path; even to its `Lin`'s header (`lin` at 0, else the group's). -/
 theorem dStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {v : Nat} (st : MachineState)
-    (hA : AtD k m v st) : Eventually (step1 Host.exe) (fun st' => AtJ2 k m v st' ∨ AtOdd k m v st') st := by
+    (hA : AtD k m v st) : Eventually (stepX) (fun st' => AtJ2 k m v st' ∨ AtOdd k m v st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hA.base
   have hk := hB.fix.kept

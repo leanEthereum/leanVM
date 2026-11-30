@@ -12,12 +12,12 @@ open X86.Pilot.NC13Steps2
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- **A block's head through `block`**: its tasks' bounds, the messages zeroed. -/
 theorem hstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     {m : MachineData} (hpre : PreX m) {b : Nat} (st : MachineState) (hH : At22 k m b st) :
-    Eventually (step1 Host.exe) (At38 k m b) st := by
+    Eventually (stepX) (At38 k m b) st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hB := hH.base

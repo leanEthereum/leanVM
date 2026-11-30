@@ -19,12 +19,12 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_10 X86.Pilot.N
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The stage loop**: from stage `j`'s head, every stage, to the task's tail. -/
 theorem stages {k : Nat} {cv : Cv} {BP : MachineData → Prop} (hst : StageOk k cv BP) {m : MachineData}
     (hpre : Pre m) (hbp : BP m) {t j : Nat} {c p : BitVec 64} (st : MachineState) (h : At86 k cv m t j c p st) :
-    Eventually (step1 Host.exe) (At464 k cv m t c p) st :=
+    Eventually (stepX) (At464 k cv m t c p) st :=
   Sym.loop (Q := At464 k cv m t c p) (fun n st => ∃ j, At86 k cv m t j c p st ∧ n = nst m t - j)
     (fun _ st ⟨j, hJ, hn⟩ => Eventually.mono (hst m hpre hbp t j c p st hJ) fun _ h => h.elim
       (fun hJ' => .inr ⟨nst m t - (j + 1), by have := hJ.jlt; have := hJ'.jlt; omega, j + 1, hJ', rfl⟩) .inl)

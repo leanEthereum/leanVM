@@ -21,24 +21,19 @@ namespace X86.Pilot
 
 /-- `Result::map_err` into `AggregateError::ProvingFailed`: its contract at its address in the program, `free`'s
 assumed. -/
-theorem mapErr [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+theorem mapErr [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Map_err.offset) MapErr.Pre MapErr.Post :=
-  MapErr.spec (X86.Code.F.Map_err.placed h) hfree
+  MapErr.spec (X86.Code.F.Map_err.placed h) hlibc.free
 
 /-- `cpu::push_claim`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem cpuPushClaim [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
-    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk)
-    (hrl : Spec (Labels.label "realloc") Alloc.ReallocPre (MallocKit.NonNull Alloc.ReallocPost))
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+theorem cpuPushClaim [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Cpu_push_claim.offset) PushClaim.Pre PushClaim.Post :=
   PushClaim.spec (X86.Code.F.Cpu_push_claim.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
-      (RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc.placed h) hmal hpm))
+      (RustAllocNN.spec (X86.Code.F.Rustc_rust_alloc.placed h) hlibc.mallocOk hlibc.posixMemalignOk))
     (memcpy h)
-    (Spec.at_entry (X86.Code.F.Grow_one_16.placed h) X86.Code.F.Grow_one_16.entry_at
-      (GrowNN.growOne_16 h hmal hpm hrl hfree))
+    (Spec.at_entry (X86.Code.F.Grow_one_15.placed h) X86.Code.F.Grow_one_15.entry_at
+      (GrowNN.growOne_16 h hlibc))
 
 end
 

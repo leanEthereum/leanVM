@@ -16,12 +16,12 @@ open X86.Pilot.NC10StageCols X86.Pilot.NC10StageCol X86.Pilot.NC10Stage2Col X86.
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The rows loop**: from row `i`'s head to the rows' end. -/
 theorem rows {k : Nat} {cv : Cv} {BP : MachineData → Prop} (hrow : RowOk k cv BP) {m : MachineData} (hpre : Pre m)
     (hbp : BP m) {t j : Nat} {c p : BitVec 64} {i : Nat} {st : MachineState} (h : At116 k cv m t j c p i st) :
-    Eventually (step1 Host.exe) (At404 k cv m t j c p) st :=
+    Eventually (stepX) (At404 k cv m t j c p) st :=
   Sym.loop (Q := At404 k cv m t j c p) (fun n st => ∃ i, At116 k cv m t j c p i st ∧ n = sl m t j - i)
     (fun _ st ⟨i, hI, hn⟩ => Eventually.mono (hrow m hpre hbp t j c p i st hI) fun _ h => h.elim
       (fun hI' => .inr ⟨sl m t j - (i + 1), by have := hI.ilt; omega, i + 1, hI', rfl⟩) .inl)
@@ -30,7 +30,7 @@ theorem rows {k : Nat} {cv : Cv} {BP : MachineData → Prop} (hrow : RowOk k cv 
 /-- **A column's rows loop**: from row `i` to the next column's head, the next stage's head or the tail. -/
 theorem colRows {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) (hb : BPc m) {t j : Nat}
     {c p : BitVec 64} {q i : Nat} {st : MachineState} (h : At440 k cv m t j c p q i st) :
-    Eventually (step1 Host.exe) (fun st' => At414 k cv m t j c p (q + 1) st' ∨ At86 k cv m t (j + 1) c p st' ∨
+    Eventually (stepX) (fun st' => At414 k cv m t j c p (q + 1) st' ∨ At86 k cv m t (j + 1) c p st' ∨
       At464 k cv m t c p st') st :=
   Sym.loop (fun n st => ∃ i, At440 k cv m t j c p q i st ∧ n = sl m t j - i)
     (fun _ st ⟨i, hI, hn⟩ => Eventually.mono (s440 hp hpre hb hI) fun _ h => h.elim
@@ -40,7 +40,7 @@ theorem colRows {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre
 /-- **The column loop**: from column `q`'s head to the next stage's head or the tail. -/
 theorem cols {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) (hb : BPc m) {t j : Nat}
     {c p : BitVec 64} {q : Nat} {st : MachineState} (h : At414 k cv m t j c p q st) :
-    Eventually (step1 Host.exe) (fun st' => At86 k cv m t (j + 1) c p st' ∨ At464 k cv m t c p st') st :=
+    Eventually (stepX) (fun st' => At86 k cv m t (j + 1) c p st' ∨ At464 k cv m t c p st') st :=
   Sym.loop (fun n st => ∃ q, At414 k cv m t j c p q st ∧ n = nch m t - q)
     (fun _ st ⟨q, hQ, hn⟩ => Eventually.bind (s414 hp hpre hb hQ) fun _ h1 =>
       Eventually.mono (colRows hp hpre hb h1) fun _ h => h.elim

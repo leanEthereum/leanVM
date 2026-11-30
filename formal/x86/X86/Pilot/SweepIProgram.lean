@@ -16,15 +16,11 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- `verifier::whir::derive_config`: its contract at its address in the program, libc's allocator succeeding. -/
-theorem whirDeriveConfig [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
-    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
-    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk)
-    (hrl : Spec (Labels.label "realloc") Alloc.ReallocPre (MallocKit.NonNull Alloc.ReallocPost))
-    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+theorem whirDeriveConfig [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Whir_derive_config.offset) WdcModel.Pre WdcModel.Post :=
-  WdcSpec.spec (X86.Code.F.Whir_derive_config.placed h) hmal hfree
-    (Spec.at_entry (X86.Code.F.Grow_one_24.placed h) X86.Code.F.Grow_one_24.entry_at
-      (GrowNN.growOne_24 h hmal hpm hrl hfree))
+  WdcSpec.spec (X86.Code.F.Whir_derive_config.placed h) hlibc.mallocOk hlibc.free
+    (Spec.at_entry (X86.Code.F.Grow_one_23.placed h) X86.Code.F.Grow_one_23.entry_at
+      (GrowNN.growOne_24 h hlibc))
 
 end
 

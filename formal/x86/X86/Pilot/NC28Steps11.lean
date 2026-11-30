@@ -19,7 +19,7 @@ open X86.Pilot.MulUnreduced (kar)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **One `mul_unreduced` call**: operands at frame offsets `a` and `c`, the product at 1632. -/
 theorem mcall {k : Nat} (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post) {m : MachineData}
@@ -34,8 +34,8 @@ theorem mcall {k : Nat} (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnr
         (kar cc (fw m st1.data.dmem (a + 16 * e)) (fw m st1.data.dmem (a + 16 * e + 8))
           (fw m st1.data.dmem (c + 16 * e)) (fw m st1.data.dmem (c + 16 * e + 8))).extractLsb' (64 * h) 64) →
       SameOutside st1.data.dmem st2.data.dmem (limF m [(0, 1632, 1888)]) → CallFrame m (SA m) (ws m) st2.data →
-      Saved st1.data st2.data → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Saved st1.data st2.data → Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hmG, hnG⟩ := mapG hpre hcf.kept
   have fp : ∀ o n, o + n ≤ 3712 → 0 < n → Mapped st1.data.dmem (G m + BitVec.ofNat 64 o) n ∧

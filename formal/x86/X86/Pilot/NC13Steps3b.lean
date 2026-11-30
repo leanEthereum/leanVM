@@ -24,7 +24,7 @@ theorem offG (b : BitVec 64) (x y : Nat) : b + BitVec.ofNat 64 x + BitVec.ofNat 
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The saves and the return address, as numbers: above the frame, inside the stack. -/
 theorem svWs_in {m : MachineData} (hpre : Pre m) : ∀ p ∈ svWs m, ∀ j < 8,
@@ -195,7 +195,7 @@ theorem blk_step {m : MachineData} (hpre : PreX m) {b : Nat} {d d' : DataMem} (h
 /-- **The first copy**: the messages to the scratch at 1312. -/
 theorem c1Step {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}
     (hpre : PreX m) {b : Nat} (st : MachineState) (hT : AtT k m b st) :
-    Eventually (step1 Host.exe) (At383 k m b) st := by
+    Eventually (stepX) (At383 k m b) st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hk : Kept m.dmem st.data.dmem := hT.cf.kept
@@ -266,7 +266,7 @@ theorem matchSY [Labels] {m : MachineData} (hpre : Pre m) {st : MachineState} (h
 /-- **The second copy**: the scratch to block `b`'s output; blocks `s..b + 1` done. -/
 theorem c2Step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : PreX m) {b : Nat} (st : MachineState) (hA : At383 k m b st) :
-    Eventually (step1 Host.exe) (At387 k m b) st := by
+    Eventually (stepX) (At387 k m b) st := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hB := hA.base
@@ -356,7 +356,7 @@ theorem c2Step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy"
 
 /-- **The next block's head, or the exit.** -/
 theorem c3Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) {b : Nat} (st : MachineState)
-    (hA : At387 k m b st) : Eventually (step1 Host.exe) (fun st' => At22 k m (b + 1) st' ∨ EX k m st') st := by
+    (hA : At387 k m b st) : Eventually (stepX) (fun st' => At22 k m (b + 1) st' ∨ EX k m st') st := by
   have hP := hpre.toPre
   have hB := hA.base
   have hk : Kept m.dmem st.data.dmem := hB.cf.kept

@@ -18,7 +18,7 @@ open X86.Pilot.NC35BodyPre2 X86.Pilot.NC35BodyPre3
 
 @[expose] public section
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **The initialization loop's head** (91) at run `r`. -/
 structure L91 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r : Nat) (st : MachineState) :
@@ -34,7 +34,7 @@ structure L91 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r 
   heap : Heap m t d0 st.data.dmem A
   init : RunsInit st.data.dmem A.rp r
 
-omit [AllocModel] [Host] in
+omit [AllocModel] [XHost] in
 theorem eax0 {x : BitVec 64} (h : x.toNat % 2 ^ 32 = 0) :
     CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) 0 = true := by
   have h32 : low .W32 x = 0 := BitVec.eq_of_toNat_eq (by rw [low, BitVec.toNat_setWidth]; exact h)
@@ -44,7 +44,7 @@ theorem eax0 {x : BitVec 64} (h : x.toNat % 2 ^ 32 = 0) :
 /-- **`posix_memalign`'s result checked**: to the loop's head at run 0. -/
 theorem step73 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem}
     {qc qp rp : BitVec 64} (st : MachineState) (hA : A73 k m t d0 qc qp rp st) :
-    Eventually (step1 Host.exe) (L91 k m t d0 ⟨qc, qp, rp⟩ 0) st := by
+    Eventually (stepX) (L91 k m t d0 ⟨qc, qp, rp⟩ 0) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   obtain ⟨f0, f1, f2⟩ := geoF hpre
   have hF := hA.fx

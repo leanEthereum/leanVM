@@ -16,11 +16,11 @@ open X86.Pilot.XmulXAtF128 (hAt2 xAt2)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A read of `F`**: coefficient `c + j`, the loop's next head. -/
 theorem sB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
-    (st : MachineState) (hP : P69 k m i j st) : Eventually (step1 Host.exe) (P65 k m i (j + 1)) st := by
+    (st : MachineState) (hP : P69 k m i j st) : Eventually (stepX) (P65 k m i (j + 1)) st := by
   obtain ⟨lf, hw, hok⟩ := wB1_some hj
   unfold b1Leaf at hok
   ok_split hok with s0 rg sp ax di kp w0 w1 ww
@@ -62,7 +62,7 @@ theorem rowTail {k : Nat} (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.P
       st.data.regs.get64 .r13) (hdf : st1.data.df = st.data.df) (hk : Kept st.data.dmem st1.data.dmem)
     (hdi : st1.data.regs.get64 .rdi = lw m 8) (hsi : st1.data.regs.get64 .rsi = lw m 16)
     (hdx : st1.data.regs.get64 .rdx = lw m 32) (hcx : st1.data.regs.get64 .rcx = BitVec.ofNat 64 (2 * mI m i + 1)) :
-    Eventually (step1 Host.exe) (P88 k m i) st1 := by
+    Eventually (stepX) (P88 k m i) st1 := by
   have hB1 : Bs m i st1 := bs_keep hpre hA.bs hf1 (fun p hp => by rcases hp with h | h <;> unfold FR at * <;> omega)
     hrbp hdf hk
   refine rcall hrow hpre hB1 hpc hsp hdi hsi hdx hcx fun st2 hpc2 hsp2 hax hdx2 hd2 hsv2 => .done _ ?_
@@ -74,7 +74,7 @@ theorem rowTail {k : Nat} (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.P
     fs_succ (fs_keep hpre (by omega) hfs hf2 (fun p hp => by rcases hp with h | h <;> unfold FR at * <;> omega))
       (by rw [hd2]; exact hw0) (by rw [hd2]; exact hw1)⟩
 
-omit [Host] in
+omit [XHost] in
 /-- The last turn's frame. -/
 theorem lastFr {m : MachineData} {lim : List (Nat × Nat × Nat)} (hl : lim = [(0, 120, 128), (0, 1232, 1248)])
     {p : BitVec 64} (h : ∃ q ∈ lim, (Fb m).toNat + q.2.1 ≤ p.toNat ∧ p.toNat < (Fb m).toNat + q.2.2) :
@@ -89,7 +89,7 @@ theorem lastFr {m : MachineData} {lim : List (Nat × Nat × Nat)} (hl : lim = [(
 /-- **The last turn of `F`'s loop**: past the lane's end to `row`, or to the read. -/
 theorem sAL {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P65 k m i 7 st) :
-    Eventually (step1 Host.exe) (fun st' => P88 k m i st' ∨ P69 k m i 7 st') st := by
+    Eventually (stepX) (fun st' => P88 k m i st' ∨ P69 k m i 7 st') st := by
   have hk := hP.af.bs.fix.kept
   let E := Env.ofMachine st.data [(Fb m, 1280)] (fun _ => 0) (Host.addrOf (k + 88)).toBitVec
   obtain ⟨hwf, -, hl⟩ := envF hpre hk hP.af.rsp (Host.addrOf (k + 88)).toBitVec
@@ -139,7 +139,7 @@ theorem sAL {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) Whir
 /-- **The last read of `F`**, then `row`. -/
 theorem sBL {k : Nat} (hp : Placed code k) (hrow : Spec (Labels.label rowL) WhirRow.Pre WhirRow.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P69 k m i 7 st) :
-    Eventually (step1 Host.exe) (P88 k m i) st := by
+    Eventually (stepX) (P88 k m i) st := by
   let E := Env.ofMachine st.data [(Fb m, 1280), ((fl m i).1 + BitVec.ofNat 64 (16 * (cI m i + 7)), 16)]
     (fun _ => 0) (Host.addrOf (k + 88)).toBitVec
   have hwf : E.WF := envB hpre hP.af hP.hin _

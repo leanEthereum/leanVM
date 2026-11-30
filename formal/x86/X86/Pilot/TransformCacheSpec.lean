@@ -58,7 +58,7 @@ structure TwRow (d : DataMem) (self : BitVec 64) (L : Nat) (b : BitVec 64) (nb :
   rk : Apart (rowAt d self L) (8 * L) f nf
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `butterfly`'s table. -/
 abbrev tbl : BitVec 64 := NttButterfly.tbl

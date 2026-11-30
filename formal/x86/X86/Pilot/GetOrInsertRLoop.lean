@@ -17,13 +17,13 @@ open X86.Sym X86.Code.F.Get_or_insert X86.Alloc X86.AllocModel X86.Pilot.MallocK
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **An old slot**: from 68, `RC (i + 1)` at the head. -/
 theorem rOld {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post)
     {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Nat} {st : MachineState} (hR : RC m Q i st.data)
     (hi : i < nOf m) (hpc : st.pc = Host.addrOf (k + 68)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 65) ∧ RC m Q (i + 1) st'.data) st := by
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 65) ∧ RC m Q (i + 1) st'.data) st := by
   have hwf := EL_wf (k := k) hpre hR hi
   have hm := EL_match (k := k) hpre hR
   have T := hpre.tbl (by omega)
@@ -50,7 +50,7 @@ theorem rOld {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) Wor
 theorem rLoop {k : Nat} (hp : Placed code k) (hsl : Spec (Labels.label slotL) WordMapSlot.Pre WordMapSlot.Post)
     {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {st : MachineState} (hR : RC m Q 0 st.data)
     (hpc : st.pc = Host.addrOf (k + 65)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 93) ∧ RC m Q (nOf m) st'.data) st :=
+    Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 93) ∧ RC m Q (nOf m) st'.data) st :=
   Sym.loop (fun f st => ∃ i, f = nOf m - i ∧ st.pc = Host.addrOf (k + 65) ∧ RC m Q i st.data)
     (fun f st ⟨i, hf, hpc, hR⟩ => X86.Eventually.bind (rHead hp hpre hR hpc) fun st' h => by
       rcases h with h | ⟨hpc', hi, hR'⟩

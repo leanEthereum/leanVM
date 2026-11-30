@@ -33,7 +33,7 @@ theorem walk_one [Labels] {m d : MachineData} {R : List (BitVec 64 × Nat)} {var
   · exact walk_avoid hm hwf hw hR (lo := b) (hi := 2816) (by simp [avOk]) ho ho' (Nat.le_refl _)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `reduce`'s precondition: the accumulator at 1760, the result at 352. -/
 theorem redPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem) {h : Nat}
@@ -72,7 +72,7 @@ theorem redPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.d
 /-- **Vector turn `k`'s `reduce`**: the chunk's products, reduced, at 352. -/
 theorem v2Step {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {h p t : Nat} (st : MachineState) (hM : AtVM k m h p t st) :
-    Eventually (step1 Host.exe) (AtVR k m h p t) st := by
+    Eventually (stepX) (AtVR k m h p t) st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hM.base
   have hb := hM.blk
@@ -164,7 +164,7 @@ theorem out_turn {m : MachineData} {h p t : Nat} {d d' : DataMem} (hO : OutW m d
 pattern or the rings. -/
 theorem v3Step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h p t : Nat} (st : MachineState)
     (hR : AtVR k m h p t st) :
-    Eventually (step1 Host.exe) (fun st' => AtV k m h p (t + 1) st' ∨ AtP k m h (p + 1) st' ∨ AtR0 k m h st') st := by
+    Eventually (stepX) (fun st' => AtV k m h p (t + 1) st' ∨ AtP k m h (p + 1) st' ∨ AtR0 k m h st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hR.base
   have hb := hR.blk

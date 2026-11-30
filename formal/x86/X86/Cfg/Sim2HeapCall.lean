@@ -95,7 +95,7 @@ theorem sep_fresh {d : DataMem} {y z : BitVec 64} {m n : Nat} (hy : Mapped d y m
     cases this
 
 section
-variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
+variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
 
 /-- The ghosts after a call. -/
@@ -117,7 +117,7 @@ theorem At2H.call (hA : At2H k m0 fsz O A P g st) {st1 : MachineState} (hm : Mat
         (B.envAt k (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
           BitVec.ofInt 64 q.2.2) ∧
       P' (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (stepX)
       (fun st2 => At2H k m0 fsz O B P' (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2) st1 := by
   simp only [callOk2H, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hw⟩, hinh⟩, hlim⟩, hcov⟩, hbo⟩, hlo⟩, hhs⟩, hhe⟩, hho⟩ := hok

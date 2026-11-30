@@ -25,7 +25,7 @@ open X86.Pilot.XmulXAt (cL tzS tabS pS mulF64 tz ctz_lt tz_eval idx_eq m1_eq m1_
 @[expose] public section
 
 def tmL : Label :=
-  "_RINvMsm_NtCseszRub6T7n2_4core5arrayAoj2_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuityENCINvMBN_BK_10wrap_mut_1oNvNtNtCs6oLncNRssAI_17stable_primitives5field6gf2_646reduceE0ECs5mKFik2dM8y_10stable_pcs"
+  "_RINvMsm_NtCseszRub6T7n2_4core5arrayAoj2_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuityENCINvMBN_BK_10wrap_mut_1oNvNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_646reduceE0ECs0YqWd25m9hN_10stable_pcs"
 
 /-- `RDI + 16 r`: an element's address. -/
 def aR (r : Reg64) : Sym := .bin .add .W64 (.reg .rdi) (.bin .shl .W64 (.reg r) (.lit 4))
@@ -177,7 +177,7 @@ theorem ofn (c : BitVec 64) : c = BitVec.ofNat 64 c.toNat :=
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 open X86.Pilot.XmulXAt (T mapped_env)
 
@@ -214,7 +214,7 @@ def Post (m m' : MachineData) : Prop :=
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-omit [Host] in
+omit [XHost] in
 theorem b120 (m : MachineData) : B m + BitVec.ofNat 64 120 = rspOf m := BitVec.sub_add_cancel _ _
 
 theorem b_nat {m : MachineData} (hpre : Pre m) : (B m).toNat + 120 = (rspOf m).toNat := by
@@ -301,10 +301,10 @@ theorem tab_eq' {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {R : L
   rfl
 
 
-omit [Host] in
+omit [XHost] in
 theorem xz (x : BitVec 64) : x ^^^ 0 = x := BitVec.xor_zero
 
-omit [Host] in
+omit [XHost] in
 theorem zx (x : BitVec 64) : 0 ^^^ x = x := BitVec.zero_xor
 
 /-! ### The paths -/
@@ -315,7 +315,7 @@ theorem at76 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     (hlt : (cOf m).toNat < lenOf m)
     (hv : xAt2 m.dmem (slOf m) (lenOf m) T (cOf m) = xor2 (st.data.regs.get64 .rax, st.data.regs.get64 .rcx)
       (hAt2 m.dmem (slOf m) (lenOf m) (cOf m).toNat)) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hwf := wf2 hpre hF.dmem hlt
   have hm : Match (E2 m st.data (cOf m).toNat) S76 st.data := matchE hpre .rdx hF.rsp hF.rdi (hdx.trans (ofn _))
   obtain ⟨he0, he1⟩ := elem2 hpre hF.dmem hlt (d := st.data)
@@ -338,7 +338,7 @@ theorem odd20 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
     (hpc : st.pc = Host.addrOf (k + 20)) (hF : Fix m st.data) (hcx : st.data.regs.get64 .rcx = cOf m - 1)
     (hdx : st.data.regs.get64 .rdx = cOf m) (hc : cOf m ≠ 0) (ho : (cOf m).toNat % 2 = 1)
     (hlt : (cOf m).toNat - 1 < lenOf m) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hwf := wf2 hpre hF.dmem hlt
   have hm : Match (E2 m st.data ((cOf m).toNat - 1)) SE st.data :=
     matchE hpre .rcx hF.rsp hF.rdi (hcx.trans ((ofn _).trans (by rw [m1_toNat hc])))
@@ -385,7 +385,7 @@ structure AtR (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The return** after `try_map`. -/
 theorem afterR {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : AtR k m st) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have f0 := hpre.fNw
   unfold NoWrap at f0
   have hB := b_nat hpre
@@ -415,7 +415,7 @@ theorem afterR {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
     · rw [hm'.regs .rbx _ hbx, hl 112 (by decide), hA.w112]
     · exact (hm'.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk5 r hmem'))).trans (hA.cs r hmem')
 
-omit [Host] in
+omit [XHost] in
 theorem kept5_cs : ∀ r ∈ kept5, calleeSaved r = true := by
   intro r hr
   simp only [kept5, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -427,7 +427,7 @@ theorem tail37 {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmL) Red
     {t : Nat} (ht : t < 64) (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 t)
     (hv : xAt2 m.dmem (slOf m) (lenOf m) T (cOf m) =
       (mulF64 (st.data.regs.get64 .rax) (K m t), mulF64 (st.data.regs.get64 .r8) (K m t))) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have f0 := hpre.fNw
   unfold NoWrap at f0
   have hB := b_nat hpre
@@ -534,7 +534,7 @@ theorem at34 {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmL) Reduc
     (hv : xAt2 m.dmem (slOf m) (lenOf m) T (cOf m) =
       (mulF64 (st.data.regs.get64 .rax ^^^ (hAt2 m.dmem (slOf m) (lenOf m) i).1) (K m t),
         mulF64 (st.data.regs.get64 .r8 ^^^ (hAt2 m.dmem (slOf m) (lenOf m) i).2) (K m t))) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have hwf := wf2 hpre hF.dmem hlt
   have hm : Match (E2 m st.data i) SE st.data := matchE hpre .rcx hF.rsp hF.rdi hcx
   obtain ⟨he0, he1⟩ := elem2 hpre hF.dmem hlt (d := st.data)
@@ -553,7 +553,7 @@ theorem at34 {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmL) Reduc
     mulF64 (st.data.regs.get64 .r8 ^^^ (Sym.load 0 8 8).eval _) _)
   rw [he0, he1]
 
-omit [Host] in
+omit [XHost] in
 /-- The second read's index and `t`, from `c`. -/
 theorem idx_val [Labels] {E : Env} {c : BitVec 64} (hc : c ≠ 0) (hdx : (Sym.reg .rdx).eval E = c)
     {a : Sym} (ha : a.eval E = c - 1) :
@@ -570,7 +570,7 @@ theorem even8 {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmL) Redu
     (hpc : st.pc = Host.addrOf (k + 8)) (hF : Fix m st.data) (hcx : st.data.regs.get64 .rcx = cOf m - 1)
     (hdx : st.data.regs.get64 .rdx = cOf m) (hc : cOf m ≠ 0) (ho : ¬(cOf m).toNat % 2 = 1)
     (hlt : (cOf m).toNat - 1 < lenOf m) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have htl := ctz_lt hc
   have hwf := wf2 hpre hF.dmem hlt
   have hm : Match (E2 m st.data ((cOf m).toNat - 1)) SE st.data :=

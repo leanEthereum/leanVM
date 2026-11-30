@@ -33,7 +33,7 @@ theorem itT {α : Sort _} {c : Prop} [Decidable c] (h : c) (a b : α) : (if c th
 theorem itF {α : Sort _} {c : Prop} [Decidable c] (h : ¬c) (a b : α) : (if c then a else b) = b := by simp [h]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- `out` one absolute index `t` further in ring `i`: the element at `t` gets ring `i`'s weight. -/
 theorem out_upd {m : MachineData} {h i t c0 j : Nat} {d d' : DataMem} (hO : OutW m d (ringTo m h i t))
@@ -48,7 +48,7 @@ theorem out_upd {m : MachineData} {h i t c0 j : Nat} {d d' : DataMem} (hO : OutW
     rw [itT rfl, itT ht, ringC_in hlo hhi]
   · rw [itF hxe, itF (show ¬(64 * h + x = t) by omega), xz]
 
-omit [Host] in
+omit [XHost] in
 /-- The update's writes, element by element. -/
 theorem upd_of [Labels] {m : MachineData} {st st' : MachineState} {S : SState} {c0 j : Nat} {f : Nat → BitVec 64}
     (hm' : Match (Env.ofMachine st.data [(G m, 2816)] (fun _ => BitVec.ofNat 64 j) 0) S st'.data)
@@ -91,7 +91,7 @@ theorem upd_of [Labels] {m : MachineData} {st st' : MachineState} {S : SState} {
 /-- **The `out` update** of the run's element `j`: the next element, the next run, the next ring, or the copy-out. -/
 theorem oStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {h i done j : Nat}
     (st : MachineState) (hO : AtO k m h i done j st) :
-    Eventually (step1 Host.exe) (fun st' => AtJ k m h i done (j + 1) st' ∨ AtD k m h i (done + runN m h i done) st' ∨
+    Eventually (stepX) (fun st' => AtJ k m h i done (j + 1) st' ∨ AtD k m h i (done + runN m h i done) st' ∨
       AtR k m h (i + 1) st' ∨ AtE k m h st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
   have hB := hO.base

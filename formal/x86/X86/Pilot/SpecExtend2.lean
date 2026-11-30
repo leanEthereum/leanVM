@@ -20,7 +20,7 @@ open X86.Pilot.SpecExtend (apart_left apart_in nw_in)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 omit [AllocModel] in
 theorem eqB_eval {d m : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
@@ -42,7 +42,7 @@ theorem eqB_eval {d m : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat �
 /-- **From `reserve`'s call** to the return. -/
 theorem fromR {k : Nat} (hp : Placed code k) (hres : Spec (Labels.label rsL) (Reserve.PreNN 8 16) (Reserve.Post 8 16))
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (h : Pre m) (st1 : MachineState)
-    (hA : AtR k m st1) : Eventually (step1 Host.exe) (Ret m) st1 := by
+    (hA : AtR k m st1) : Eventually (stepX) (Ret m) st1 := by
   have hpc0 : Stop.Ok (Env.ofMachine st1.data [] (fun _ => 0) 0) k st1 (.call rsL 14) := ⟨hA.pc, hA.ret⟩
   refine call_leaf hpc0 hres (resPre h hA) fun st2 hpc2 hsp2 hq => ?_
   have hB := afterR h hA hq

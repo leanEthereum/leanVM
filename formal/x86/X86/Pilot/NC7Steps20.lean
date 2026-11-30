@@ -15,9 +15,9 @@ open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC
 
 @[expose] public section
 
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
-omit [Host] [AllocModel] in
+omit [XHost] [AllocModel] in
 theorem last_le (m : MachineData) : lastOf m ≤ 24 := by
   unfold lastOf
   split <;> omega
@@ -26,7 +26,7 @@ theorem last_le (m : MachineData) : lastOf m ≤ 24 := by
 theorem n306 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreA m) {g : Nat} {sP uP oP : BitVec 64}
     {r : Nat} (st : MachineState) (hN : N306 k m g sP uP oP r st)
     (hfr : Spec (Labels.label "free") FreePre FreePost) :
-    Eventually (step1 Host.exe) (fun st' => H314 k m g sP uP oP (r + 1) st' ∨ F44 k m g sP uP oP st') st := by
+    Eventually (stepX) (fun st' => H314 k m g sP uP oP (r + 1) st' ∨ F44 k m g sP uP oP st') st := by
   have hP := hpre.toPre
   have htf := hN.rf.tf
   have hcf := htf.cf

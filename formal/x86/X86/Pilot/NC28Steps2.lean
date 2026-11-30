@@ -75,7 +75,7 @@ theorem ult_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
   simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
 
 section
-variable [Host]
+variable [XHost]
 
 theorem pw_keep {m : MachineData} (hpre : Pre m) {b j : Nat} {d d' : DataMem} (h : Pw m b j d)
     {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (limF m lim)) (hav : limAv lim 320 384 = true) :
@@ -92,7 +92,7 @@ theorem bnd {m : MachineData} (hpre : Pre m) {b : Nat} (hb : b < eOf m) :
 
 /-- **A block's head**: the partial zeroed, `block(b, n, blocks)`. -/
 theorem hstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) Block.Pre Block.Post) {m : MachineData}
-    (hpre : Pre m) {b : Nat} (st : MachineState) (hH : H22 k m b st) : Eventually (step1 Host.exe) (A34 k m b) st := by
+    (hpre : Pre m) {b : Nat} (st : MachineState) (hH : H22 k m b st) : Eventually (stepX) (A34 k m b) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hb : b ≤ eOf m := Nat.le_of_lt hH.lt
   have hlt := hH.lt
@@ -173,7 +173,7 @@ theorem hstep {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) B
 
 /-- **Back from `block`**: the first item's head, or the output of an empty block. -/
 theorem bstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} (st : MachineState)
-    (hA : A34 k m b st) : Eventually (step1 Host.exe) (fun st' => I43 k m b (loB m b) st' ∨ S370 k m b st') st := by
+    (hA : A34 k m b st) : Eventually (stepX) (fun st' => I43 k m b (loB m b) st' ∨ S370 k m b st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hB := hA.bk
   have hb : b ≤ eOf m := Nat.le_of_lt hB.lt

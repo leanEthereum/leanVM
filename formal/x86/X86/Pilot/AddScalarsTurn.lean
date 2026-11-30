@@ -20,12 +20,12 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 def asL : Label := X86.Code.F.Add_scalar.sym
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A turn**: one scalar through `add_scalar`. -/
 theorem turn {k : Nat} (hp : Placed code k) (has : Spec (Labels.label asL) AddScalar.Pre AddScalar.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState} (hH : Head k m i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
   have g := geo hpre
   obtain ⟨hW, h0, wn, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, hv, hB⟩ := g
   have hi := hH.lt

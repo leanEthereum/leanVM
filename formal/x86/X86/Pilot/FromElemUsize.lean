@@ -85,7 +85,7 @@ theorem Pre.geo {m : MachineData} (hpre : Pre m) :
   unfold Apart at oW
   exact ⟨hRm, hRn, hRG, by unfold Apart; omega⟩
 
-variable [Host]
+variable [XHost]
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
@@ -221,7 +221,7 @@ theorem zCall {k : Nat} (hp : Placed code k)
     (hz : Spec (Labels.label azL) AllocZeroed.Pre (NonNull AllocZeroed.Post)) {m : MachineData} (hpre : Pre m)
     {st1 : MachineState} (hA : AtCall m st1.data) (hpc1 : st1.pc = Labels.label azL ∧
       retOf st1.data = Host.addrOf (k + 32)) (hn : nOf m ≠ 0) (hel : elOf m = 0) :
-    Eventually (step1 Host.exe) (Ret m) st1 := by
+    Eventually (stepX) (Ret m) st1 := by
   have hs := hpre.stk
   obtain ⟨hW, hR, hZ⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG, aRo⟩ := hpre.geo
@@ -330,7 +330,7 @@ theorem zCall {k : Nat} (hp : Placed code k)
 /-- **From the zero element's test**: the dangling vector, or the zeroed block. -/
 theorem fromZ {k : Nat} (hp : Placed code k)
     (hz : Spec (Labels.label azL) AllocZeroed.Pre (NonNull AllocZeroed.Post)) {m : MachineData} (hpre : Pre m)
-    (st : MachineState) (h0 : At0 26 k m st) (hel : elOf m = 0) : Eventually (step1 Host.exe) (Ret m) st := by
+    (st : MachineState) (h0 : At0 26 k m st) (hel : elOf m = 0) : Eventually (stepX) (Ret m) st := by
   have hwf := EB_wf (i := 32) hpre h0
   ok_split wZ_ok with hsp0 hpop0 hl0 hl8 hl16 hww0 hr0 hdi1 hsi1 hsp1 hbx1 h141 hk1 hww1 hr1
   have hn0 : ∀ b : Bool, (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)).eval
@@ -382,7 +382,7 @@ theorem rCall {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData} (hpre : Pre m)
     {st1 : MachineState} (hA : AtCall m st1.data) (hpc1 : st1.pc = Labels.label raL ∧
       retOf st1.data = Host.addrOf (k + 13)) (hn : nOf m ≠ 0) :
-    Eventually (step1 Host.exe) (fun st => ∃ p, Head k m p 0 st) st1 := by
+    Eventually (stepX) (fun st => ∃ p, Head k m p 0 st) st1 := by
   have hs := hpre.stk
   have hr := rstk hs
   obtain ⟨hW, hR⟩ := hr.nat
@@ -462,7 +462,7 @@ theorem rCall {k : Nat} (hp : Placed code k)
 /-- **A turn**: `usize::MAX` into element `i`; the head with `i + 1`, or `out` and the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hel : elOf m = ones) {p : BitVec 64}
     {i : Nat} (st : MachineState) (hH : Head k m p i st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (i + 1) st') st := by
   have hs := hpre.stk
   obtain ⟨hW, hR, hZ⟩ := hs.nat
   obtain ⟨hRm, hRn, hRG, aRo⟩ := hpre.geo
@@ -654,7 +654,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (he
 /-- **From the nonzero element's test**: the dangling vector, or the block and the fill loop. -/
 theorem fromR {k : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)) {m : MachineData} (hpre : Pre m)
-    (st : MachineState) (h0 : At0 8 k m st) (hel : elOf m = ones) : Eventually (step1 Host.exe) (Ret m) st := by
+    (st : MachineState) (h0 : At0 8 k m st) (hel : elOf m = ones) : Eventually (stepX) (Ret m) st := by
   have hwf := EB_wf (i := 13) hpre h0
   ok_split wR_ok with hsp0 hpop0 hl0 hl8 hl16 hww0 hr0 hdi1 hsi1 hsp1 hbx1 h141 hk1 hww1 hr1
   have hn0 : ∀ b : Bool, (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .r14) (.reg .r14)) (.lit 0)).eval

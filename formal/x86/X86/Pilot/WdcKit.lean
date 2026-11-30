@@ -94,7 +94,7 @@ theorem apart_symm {a b : BitVec 64} {n n' : Nat} (h : Apart a n b n') : Apart b
   unfold Apart at h ⊢; omega
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 theorem geo {m : MachineData} (hpre : Pre m) : (B m).toNat = (rspOf m).toNat - 200 ∧
     (W 408 m).toNat = (rspOf m).toNat - (stack + 408) ∧ stack + 408 ≤ (rspOf m).toNat ∧
@@ -136,13 +136,13 @@ theorem baseAt {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem) (hdf
   obtain ⟨hm, hn, hg⟩ := win_part hpre (b := win d) (n := stack + 8) (by omega) (by omega)
   exact ⟨by omega, hm.of_kept hk, hn, hg, hdf.trans hpre.stk.df⟩
 
-omit [Host] in
+omit [XHost] in
 /-- A block's bytes miss every range data memory at the entry. -/
 theorem blk_out {m : MachineData} {d : DataMem} {p : BitVec 64} {c : Nat} (hb : Blk m d p c) {a : BitVec 64}
     {n : Nat} (hm : Mapped m.dmem a n) (ha : NoWrap a n) (hn : 0 < n) (hc : 0 < c) : Apart p (c * 8) a n :=
   apart_symm (apart_fresh hm ha hn (by omega) hb.fr)
 
-omit [Host] in
+omit [XHost] in
 /-- A block through a change that keeps it and its registry entry. -/
 theorem blk_keep {m : MachineData} {d d' : DataMem} {p : BitVec 64} {c : Nat} (hb : Blk m d p c) (hk : Kept d d')
     (hl : live d' p = live d p) : Blk m d' p c :=
@@ -204,7 +204,7 @@ theorem growPreW {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem) (h
     rw [ec, show PushKit.ptrAt d.dmem (B m + BitVec.ofNat 64 o) = p from hp]
     exact blk_out hb wm wn (by omega) (by omega)
 
-omit [Host] in
+omit [XHost] in
 /-- **A block through `grow_one`**: the moved block `p2` and the other `q` blocks, apart; `q`'s bytes and the moved
 contents kept; the frame since the entry kept. -/
 theorem growBlk {m : MachineData} {d d' : DataMem} (hk : Kept m.dmem d) {p p2 q v Wg : BitVec 64} {c c2 c' : Nat}

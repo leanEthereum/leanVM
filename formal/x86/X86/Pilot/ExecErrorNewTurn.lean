@@ -35,11 +35,11 @@ theorem callOk_spec {S : SState} {src len : Sym} (h : callOk S src len = true) :
   exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A turn of the search.** -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} (st : MachineState)
-    (hH : SHead k m t st) : Eventually (step1 Host.exe) (fun st' => Mid k m st' ∨ SHead k m (t + 1) st') st := by
+    (hH : SHead k m t st) : Eventually (stepX) (fun st' => Mid k m st' ∨ SHead k m (t + 1) st') st := by
   obtain ⟨hRm, hRn, hRG, aRp, aRo, aRc⟩ := hpre.geo
   have hF := hpre.fns
   have hlt := hH.lt

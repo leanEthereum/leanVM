@@ -63,7 +63,7 @@ theorem pw_of_copy {m : MachineData} {i : Nat} {d1 d2 : DataMem} {a : BitVec 64}
     exact hz t (by omega) ht
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The partial word's source, input `4 g + l` past its whole words. -/
 theorem src_eq {m : MachineData} (hpre : Pre m) {g l : Nat} (hlt : 4 * g + 4 ≤ nOf m) (hl : l < 4) :
@@ -87,7 +87,7 @@ theorem src_eq {m : MachineData} (hpre : Pre m) {g l : Nat} (hlt : 4 * g + 4 ≤
 /-- **A partial word's copy**: input `4 g + l`'s partial word into the zeroed slot at 112. -/
 theorem tstep {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (hpre : Pre m) {g l : Nat} (st : MachineState) (hT : T160 k m g l st) :
-    Eventually (step1 Host.exe) (U177 k m g l) st := by
+    Eventually (stepX) (U177 k m g l) st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hT.gc

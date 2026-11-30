@@ -22,7 +22,7 @@ theorem kreg [Labels] {d0 : MachineData} {R : List (BitVec 64 × Nat)} {vars : N
   rw [reg_of hm (beq_iff_eq.mp (List.all_eq_true.mp h q hq))]
   rfl
 
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The environment of a walk over the frame alone. -/
 abbrev EG (d : MachineData) (m : MachineData) : Env := Env.ofMachine d [(G m, 392)] (fun _ => 0) 0
@@ -30,7 +30,7 @@ abbrev EG (d : MachineData) (m : MachineData) : Env := Env.ofMachine d [(G m, 39
 /-- **The rows' end** (404) to column 0's head. -/
 theorem s404 {k : Nat} (hp : Placed code k) {cv : Cv} {m : MachineData} (hpre : Pre m) (hb : BPc m) {t j : Nat}
     {c p : BitVec 64} {st : MachineState} (h : At404 k cv m t j c p st) :
-    Eventually (step1 Host.exe) (At414 k cv m t j c p 0) st := by
+    Eventually (stepX) (At414 k cv m t j c p 0) st := by
   have hB := h.base
   have ht : InT m t := ⟨hB.lo, hB.hi⟩
   obtain ⟨g1, g2, g3⟩ := geoN hpre

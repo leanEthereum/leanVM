@@ -23,7 +23,7 @@ open X86.Sym X86.Code.F.Xmul_x_at_2 X86.Pilot.ReduceMap
 
 @[expose] public section
 
-def cL : Label := "_RNvNtCs5mKFik2dM8y_10stable_pcs4xmul9CONSTANTS"
+def cL : Label := "_RNvNtCs0YqWd25m9hN_10stable_pcs4xmul9CONSTANTS"
 
 /-- `RDI + 8 RDX`, `RDI + 8 RAX`: the reads' addresses. -/
 def aDx : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 (.reg .rdx) (.lit 8))
@@ -226,7 +226,7 @@ theorem hAt_out {d : DataMem} {P : BitVec 64} {len i : Nat} (h : ¬i < len) : hA
 /-! ## The contract -/
 
 section
-variable [Host]
+variable [XHost]
 
 def T : BitVec 64 := (Labels.label cL).toBitVec
 
@@ -299,7 +299,7 @@ theorem nat_of {m : MachineData} (hpre : Pre m) : (slOf m).toNat + 8 * lenOf m �
     (rspOf m).toNat + 8 ≤ 2 ^ 64 ∧ Apart (slOf m) (8 * lenOf m) T 1536 ∧ Apart (slOf m) (8 * lenOf m) (rspOf m) 8 ∧
     Apart T 1536 (rspOf m) 8 := ⟨hpre.sNw, hpre.tNw, hpre.kNw, hpre.sT, hpre.sK, hpre.tK⟩
 
-omit [Host] in
+omit [XHost] in
 theorem mapped_env {m d : MachineData} (hd : d.dmem = m.dmem) {R : List (BitVec 64 × Nat)} {a : BitVec 64} {n : Nat}
     (h : Mapped m.dmem a n) : Mapped (Env.ofMachine d R (fun _ => 0) 0).mem0 a n := by
   rw [show (Env.ofMachine d R (fun _ => 0) 0).mem0 = d.dmem from rfl, hd]
@@ -361,10 +361,10 @@ theorem tabT {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {x : Sym}
     (hx : x.eval (ET m d) = BitVec.ofNat 64 t) :
     (tabS 0 x).eval (ET m d) = word m.dmem (T + BitVec.ofNat 64 (1024 + 8 * t)) := tab_eq hpre hd rfl ht hx
 
-omit [Host] in
+omit [XHost] in
 theorem xor_z (x : BitVec 64) : x ^^^ 0 = x := BitVec.xor_zero
 
-omit [Host] in
+omit [XHost] in
 /-- The alias of an element at `RDI + 8 x - o`. -/
 theorem alias_ok {P a : BitVec 64} {i o : Nat} (ha : a.toNat = i + o / 8) (ho : o % 8 = 0) :
     BinOp.apply .add .W64 P (BinOp.apply .mul .W64 a (BitVec.ofNat 64 8)) =
@@ -382,7 +382,7 @@ theorem at57 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     (hlt : (cOf m).toNat < lenOf m)
     (hv : xAt m.dmem (slOf m) (lenOf m) T (cOf m) = st.data.regs.get64 .rax ^^^ hAt m.dmem (slOf m) (lenOf m)
       (cOf m).toNat) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have a0 := hpre.sNw
   unfold NoWrap at a0
   have hwf := wf2 hpre hF.dmem hlt
@@ -408,7 +408,7 @@ theorem at57 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
 theorem odd17 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + 17)) (hF : Fix m st.data) (hdx : st.data.regs.get64 .rdx = cOf m)
     (hc : cOf m ≠ 0) (ho : (cOf m).toNat % 2 = 1) (hlt : (cOf m).toNat - 1 < lenOf m) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have a0 := hpre.sNw
   unfold NoWrap at a0
   have h0 : (cOf m).toNat ≠ 0 := fun h => hc (BitVec.eq_of_toNat_eq h)
@@ -452,7 +452,7 @@ theorem at28 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 t) (hlt : (st.data.regs.get64 .rax).toNat < lenOf m)
     (hv : xAt m.dmem (slOf m) (lenOf m) T (cOf m) = mulF64 (st.data.regs.get64 .rcx ^^^
       hAt m.dmem (slOf m) (lenOf m) (st.data.regs.get64 .rax).toNat) (word m.dmem (T + BitVec.ofNat 64 (1024 + 8 * t)))) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have a0 := hpre.sNw
   unfold NoWrap at a0
   have hwf := wf3 hpre hF.dmem hlt
@@ -490,7 +490,7 @@ theorem even8 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
     (hpc : st.pc = Host.addrOf (k + 8)) (hF : Fix m st.data) (hdx : st.data.regs.get64 .rdx = cOf m)
     (hax : st.data.regs.get64 .rax = cOf m - 1) (hc : cOf m ≠ 0) (ho : ¬(cOf m).toNat % 2 = 1)
     (hlt : (cOf m).toNat - 1 < lenOf m) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have a0 := hpre.sNw
   unfold NoWrap at a0
   have h0 : (cOf m).toNat ≠ 0 := fun h => hc (BitVec.eq_of_toNat_eq h)
@@ -538,7 +538,7 @@ theorem even21 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
     (hpc : st.pc = Host.addrOf (k + 21)) (hF : Fix m st.data) (hdx : st.data.regs.get64 .rdx = cOf m)
     (hax : st.data.regs.get64 .rax = cOf m - 1) (hcx : st.data.regs.get64 .rcx = 0) (hc : cOf m ≠ 0)
     (ho : ¬(cOf m).toNat % 2 = 1) (hge : ¬(cOf m).toNat - 1 < lenOf m) :
-    Eventually (step1 Host.exe) (Ret m) st := by
+    Eventually (stepX) (Ret m) st := by
   have htl := ctz_lt hc
   have hwf := wfT hpre hF.dmem (d := st.data)
   obtain ⟨htz, hidx⟩ := idx_facts (E := ET m st.data) (fun _ => rfl) hc hdx hax

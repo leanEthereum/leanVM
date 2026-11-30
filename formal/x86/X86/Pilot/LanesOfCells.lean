@@ -53,7 +53,7 @@ def laneSym (odd : Bool) (l : Nat) : Sym :=
   | none => .lit 0
 
 /-- The table's label. -/
-def tL : Label := ".Lanon.980e00a3a4b03c317c9730c8da87c1da.40"
+def tL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.40"
 
 /-- At the entry, layout `odd`: the output (region 0), the cells (region 1), the return address (region 2), the table
 (region 3). -/
@@ -80,7 +80,7 @@ def cellsOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdx
 def oddOf (m : MachineData) : Bool := (m.regs.get64 .rsi).toNat == 1
 
 section
-variable [Host]
+variable [XHost]
 
 def lab : BitVec 64 := (Labels.label tL).toBitVec
 

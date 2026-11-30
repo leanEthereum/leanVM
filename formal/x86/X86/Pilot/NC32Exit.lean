@@ -137,11 +137,11 @@ theorem pops_all {q : Reg64} (hq : calleeSaved q = true) (hn : q ∉ pops.map Pr
   all_goals exact hn (by simp only [pops, List.map_cons, List.map_nil, List.mem_cons]; simp)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The copy**: the scratch into chunk `i`; the next head, or the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hI : Inner k m i 8 st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
+    (hI : Inner k m i 8 st) : Eventually (stepX) (fun st' => Ret m st' ∨ Head k m (i + 1) st') st := by
   obtain ⟨hpc, hb⟩ := hI
   simp only [↓reduceIte] at hpc
   have h1 := hb.ge

@@ -69,7 +69,7 @@ theorem Blk.registry {m : MachineData} {b : BitVec 64} {d : DataMem} (hb : Blk m
   · obtain ⟨-, -, hF, -⟩ := hb.nz hT
     exact not_inRange_of_apart hF.2.2.2.symm base_nw hF.1 hi h
 
-variable [Host]
+variable [XHost]
 
 /-- The copy loop's head after `j` slices. -/
 structure AtL (k : Nat) (m : MachineData) (b : BitVec 64) (j : Nat) (st : MachineState) : Prop where
@@ -110,7 +110,7 @@ structure AtT (k : Nat) (m : MachineData) (b : BitVec 64) (j : Nat) (st : Machin
 
 /-- **From the block after the allocation** to the copy loop's head. -/
 theorem fromB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : BitVec 64} {st : MachineState}
-    (hB : AtB k m b st) : Eventually (step1 Host.exe) (AtL k m b 0) st := by
+    (hB : AtB k m b st) : Eventually (stepX) (AtL k m b 0) st := by
   have hs := hpre.stk
   have hRG := hs.frameG
   have hRn := hs.frame.2

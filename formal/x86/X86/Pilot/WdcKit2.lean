@@ -77,7 +77,7 @@ theorem live_walk [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {vars
 end
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The callee's stack at a call from the frame's base. -/
 theorem winAt {m d : MachineData} (hpre : Pre m) (hsp : rspOf d = B m + BitVec.ofNat 64 8) :
@@ -119,7 +119,7 @@ theorem mallocWr {m d : MachineData} (hpre : Pre m) (hk : Kept m.dmem d.dmem) (h
     rw [inRange_iff (by omega), hw] at h
     exact .inr (.inr (.inl ((inRange_iff n2).mpr (by omega))))
 
-omit [Host] in
+omit [XHost] in
 /-- **Back from `malloc(8)`** at the frame's base: a fresh block of one word, the call's frame, the registry gaining
 it alone. -/
 theorem mallocBack {m d d' : MachineData} (hk : Kept m.dmem d.dmem)
@@ -134,7 +134,7 @@ theorem mallocBack {m d d' : MachineData} (hk : Kept m.dmem d.dmem)
   rw [hdi] at hF hA hfr
   exact ⟨⟨h0r, hA.1, hF.2.2.1, hF.1, hF.2.2.2, fun i hi => none_of_kept hk (hF.2.1 i hi)⟩, hF.2.1, hfr, hA.2, hsv⟩
 
-omit [Host] in
+omit [XHost] in
 /-- A block through a `malloc` that keeps it. -/
 theorem blk_malloc {m : MachineData} {d d' : DataMem} {p p' : BitVec 64} {c : Nat} (hb : Blk m d p c) (hc : 0 < c)
     (hf : ∀ i < 8, d.get? (p' + BitVec.ofNat 64 i) = none) {X : BitVec 64 → Prop}

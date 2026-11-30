@@ -30,7 +30,7 @@ theorem facOf [Labels] {E : Env} {d : MachineData} {o : Nat} (h0 : d.zmms.get512
     exact hl e he
 
 section
-variable [Host]
+variable [XHost]
 
 def B1 (m : MachineData) (i : Nat) (d : DataMem) : Prop :=
   ∀ e < 8, ∀ c < 2, ∀ h < 2, word d (Fb m + BitVec.ofNat 64 (480 + aoff e c h)) = accF8 m i e c h
@@ -79,7 +79,7 @@ structure P245 (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Pro
 /-- **`alpha F` over `F64`.** -/
 theorem s201 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P201 k m i st) :
-    Eventually (step1 Host.exe) (P209 k m i) st := by
+    Eventually (stepX) (P209 k m i) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.as.bs.fix.kept hP.as.rsp (Host.addrOf (k + 209)).toBitVec
   ok_split wN1_ok with hsp hkp hbx h15 h14 hdi hsi hv0 hv1 hww hrg
   refine walk_then hp wN1 hwf (by walk_ret) hP.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
@@ -111,7 +111,7 @@ theorem s201 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mbuL) Mul
 /-- **`beta X F` over `F64`.** -/
 theorem s209 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P209 k m i st) :
-    Eventually (step1 Host.exe) (P214 k m i) st := by
+    Eventually (stepX) (P214 k m i) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.as.bs.fix.kept hP.as.rsp (Host.addrOf (k + 214)).toBitVec
   ok_split wN2_ok with hsp hkp hdi hsi hv0 hv1 hww hrg
   refine walk_then hp wN2 hwf (by walk_ret) hP.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
@@ -147,7 +147,7 @@ theorem s209 {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mbuL) Mul
 /-- **The sum's `reduce` over `F64`.** -/
 theorem s214 {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState) (hP : P214 k m i st) :
-    Eventually (step1 Host.exe) (P242 k m i) st := by
+    Eventually (stepX) (P242 k m i) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.as.bs.fix.kept hP.as.rsp (Host.addrOf (k + 242)).toBitVec
   have hrc := wRd2_ok
   unfold redCall at hrc
@@ -194,7 +194,7 @@ theorem s214 {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) Acc
 
 /-- **To `G`'s loop over `F64`.** -/
 theorem s242 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hP : P242 k m i st) : Eventually (step1 Host.exe) (P245 k m i 0) st := by
+    (hP : P242 k m i st) : Eventually (stepX) (P245 k m i 0) st := by
   obtain ⟨hwf, hm, hl⟩ := envF hpre hP.as.bs.fix.kept hP.as.rsp 0
   ok_split wG1_ok with hsp hkp hax hdx h8 hmem hrg
   refine walk_then hp wG1 hwf (by walk_ret) hP.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => .done _ ?_, trivial⟩

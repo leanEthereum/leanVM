@@ -61,7 +61,7 @@ theorem len_test [Labels] {E : Env} {n : Nat} (hn : n < 2 ^ 64) (h : (Sym.load 1
   rw [h, andZ, eqN, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The entry's environment: the frame, the groups' header. -/
 abbrev EA (m : MachineData) : Env := Env.ofMachine m [(B m, 88), (gv m, 24)] (fun _ => 0) 0
@@ -111,7 +111,7 @@ theorem entryLeaf {m : MachineData} (hpre : Pre m) {S : SState} (hS : okA S = tr
 
 /-- **The entry**: no groups (the push's test), or the scan's head with none passed. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = Host.addrOf (k + 29) ∧ lenM m = 0 ∧ Pt m (lenM m) st) ∨
+    Eventually (stepX) (fun st => (st.pc = Host.addrOf (k + 29) ∧ lenM m = 0 ∧ Pt m (lenM m) st) ∨
       (st.pc = Host.addrOf (k + 22) ∧ Hd m 0 st)) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hB, hW, h0, w0⟩ := nats hpre.stk
   obtain ⟨hBm, hBn⟩ := frame_ok hpre.stk

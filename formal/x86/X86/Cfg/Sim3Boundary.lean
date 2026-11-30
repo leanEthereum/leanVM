@@ -18,13 +18,13 @@ open X86.Code.F.Layout_boundary_blocks (code jumps)
 @[expose] public section
 
 section
-variable [AllocModel] [Host] {k : Nat} {m : MachineData}
+variable [AllocModel] [XHost] {k : Nat} {m : MachineData}
 
 /-- **`malloc(96)`** from the merge: one bridge. -/
 theorem cut2 (hp : Placed code k) (hpre : Pre m)
     (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At3 k m 128 200 c4 (fun g _ => flagF m g) g st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At3 k m 128 200 cM1 (fun g _ => flagF m g) g' st2) st := by
+    Eventually (stepX) (fun st2 => ∃ g', At3 k m 128 200 cM1 (fun g _ => flagF m g) g' st2) st := by
   refine At2.walk hp hA vC4 (by walk_ret) ⟨fun st1 ⟨hm, _, hpc⟩ => X86.Eventually.mono
     (At3.malloc hA hpre.win (by decide) hm hpc hmal rfl okM shM.1 shM.2 (by decide) eqM fitM.1 fun _ _ =>
       flagF_congr (Boundary.gC_var (by decide) (by decide) infM (by decide))
@@ -36,7 +36,7 @@ theorem cut2 (hp : Placed code k) (hpre : Pre m)
 theorem cut3 (hp : Placed code k) (hpre : Pre m)
     (hga : Spec (Labels.label gaL) GrowAmortized.PreNN GrowAmortized.PostNN) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At3 k m 128 200 cM1 (fun g _ => flagF m g) g st) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At3 k m 128 200 cGA
+    Eventually (stepX) (fun st2 => ∃ g', At3 k m 128 200 cGA
       (fun g _ => flagF m g ∧ g 31 = BitVec.allOnes 64 ∧ g 27 = 16) g' st2) st := by
   obtain ⟨-, h25, -⟩ := (At3.lv hA).born 4 (by decide) _ _ (X86.Cfg.base_of (c := cM1.toCut) rfl g)
   refine At2.walk hp hA vM1 (by walk_ret)

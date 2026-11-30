@@ -16,7 +16,7 @@ open X86.Pilot.WdcLoopKit (walkFr)
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- The words after `folds`' header: `folds = vec![6]` at `pF`, `out`. -/
 def wsF (m : MachineData) (pF : BitVec 64) : List (Nat × BitVec 64) :=
@@ -38,7 +38,7 @@ structure At55 (k : Nat) (m : MachineData) (pF : BitVec 64) (st : MachineState) 
   ap : Apart pF 8 (st.data.regs.get64 .rax) 8
   fr : SameOutside m.dmem st.data.dmem (Wr m)
 
-omit [Host] in
+omit [XHost] in
 /-- A one-word block apart from the frame, its bytes in `Wr`. -/
 theorem blkWr {m : MachineData} {d : DataMem} {p q : BitVec 64} (hb : Blk m d p 1) (h : InRange p 8 q) : Wr m q :=
   .inr (.inr (.inr (fresh_byte hb.fr h)))
@@ -46,7 +46,7 @@ theorem blkWr {m : MachineData} {d : DataMem} {p q : BitVec 64} (hb : Blk m d p 
 /-- **`folds = vec![6]` and the second `malloc`**. -/
 theorem stepA {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost))
     {m : MachineData} (hpre : Pre m) {st : MachineState} (hA : At44 k m st) :
-    Eventually (step1 Host.exe) (fun st => ∃ pF, At55 k m pF st) st := by
+    Eventually (stepX) (fun st => ∃ pF, At55 k m pF st) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   have hk := hA.cf.kept
@@ -129,7 +129,7 @@ theorem wsH {m d : MachineData} {pF pL : BitVec 64}
 
 /-- **`log_inv_rates = vec![rate]`, to the loop's head** with one of each. -/
 theorem stepB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {pF : BitVec 64} {st : MachineState}
-    (hA : At55 k m pF st) : Eventually (step1 Host.exe) (AtH k m 1) st := by
+    (hA : At55 k m pF st) : Eventually (stepX) (AtH k m 1) st := by
   obtain ⟨hB, hW, h0, h8, hal⟩ := geo hpre
   obtain ⟨fm, fn, fg⟩ := frame_ok hpre
   have hk := hA.cf.kept

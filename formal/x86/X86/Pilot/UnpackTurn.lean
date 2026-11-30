@@ -31,7 +31,7 @@ theorem lane_lt {v w r : Nat} (hv : v < r * w) (hr : r ≤ 8) : v / w < 8 := by
   omega
 
 section
-variable [Host] [AllocModel]
+variable [XHost] [AllocModel]
 
 /-- A turn's environment: the frame, the pushes, `out`, `state[v % width]`, the output's element `v`. -/
 abbrev ET (m : MachineData) (p : BitVec 64) (v : Nat) (d : MachineData) : Env :=
@@ -255,7 +255,7 @@ theorem turn_div {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     (hr14 : l1.S.reg .r14 = some (.reg .r14)) (hS' : divState .W64 .r14 l1.S = some S')
     (hD : tDiv (v / wOf m) S' = true) {d1 : MachineData}
     (hm1 : Match (ET m p v st.data) l1.S d1) (hc : CondsOk (ET m p v st.data) l1.conds) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (v + 1) st') ⟨d1, Host.addrOf (k + 64)⟩ := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (v + 1) st') ⟨d1, Host.addrOf (k + 64)⟩ := by
   have N := hH.nums hpre
   have hwf := ET_wf hpre hH
   have hlt := N.lt
@@ -343,7 +343,7 @@ theorem turn_div {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   · rw [hm2.word hwf (r := 0) (sz := 224) (by rw [hreg]; rfl) rfl (by decide), hl48]
     exact (load_eq rfl hLm (by decide)).trans hH.l48
 
-omit [Host] in
+omit [XHost] in
 /-- RSP past the return address, from the pushes' region. -/
 theorem pb_ret {m : MachineData} (g : Geo m) (hl : 48 ≤ (rspOf m).toNat) :
     PB m + BitVec.ofNat 64 56 = rspOf m + 8#64 := by
@@ -413,7 +413,7 @@ theorem turn_ret {k : Nat} {m : MachineData} (hpre : Pre m) {p : BitVec 64} {v :
 /-- **A turn**: the next head or the return. -/
 theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p : BitVec 64} {v : Nat}
     (st : MachineState) (hH : Head k m p v st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ Head k m p (v + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ Head k m p (v + 1) st') st := by
   have N := hH.nums hpre
   have hj := lane_lt N.lt hpre.r8
   obtain ⟨l0, l1, l2, S', hf, h1, h2, h3, h4, hdx, hr14, hS', hD, h6, h7, hR⟩ := fT_some hj
@@ -448,7 +448,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p 
 
 /-- **The loop**: from any head, the return. -/
 theorem loop {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p : BitVec 64} :
-    ∀ (c v : Nat) (st : MachineState), nOf m - v = c → Head k m p v st → Eventually (step1 Host.exe) (Ret m) st := by
+    ∀ (c v : Nat) (st : MachineState), nOf m - v = c → Head k m p v st → Eventually (stepX) (Ret m) st := by
   intro c
   refine Nat.strongRecOn c ?_
   intro c ih v st hc hH

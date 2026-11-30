@@ -20,11 +20,11 @@ open X86.Pilot.VecLanes (G0 G1)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The entry**: the return on an empty range, else element `s`'s head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
-    Eventually (step1 Host.exe) (fun st => Ret m st ∨ Head k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
+    Eventually (stepX) (fun st => Ret m st ∨ Head k m (sOf m) st) ⟨m, Host.addrOf k⟩ := by
   have cK := hpre.cK
   have kT := hpre.kT
   have cT := hpre.cT

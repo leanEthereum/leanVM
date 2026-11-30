@@ -123,7 +123,7 @@ def Post (m m' : MachineData) : Prop :=
       live m'.dmem a = live m.dmem a) ∧
     SameOutside m.dmem m'.dmem (Fr m m'.dmem q) ∧ SavedOut m m' (InRange (ptrM m) (blkM m))
 
-def Ret [Host] (m : MachineData) (st : MachineState) : Prop :=
+def Ret [XHost] (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 /-- What the precondition gives as numbers. -/

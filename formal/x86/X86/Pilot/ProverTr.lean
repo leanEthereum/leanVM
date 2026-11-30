@@ -69,9 +69,9 @@ theorem observeAll_snoc (t : T) (xs : List (List (BitVec 64))) (x : List (BitVec
   | cons y ys ih => exact ih _
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- **`add_scalar` as one `absorb`**, the count at most four. -/
 theorem addScalar_tAt {m m' : MachineData} {t : T} (ht : TAt m.dmem (AddScalar.selfOf m) t) (hn : t.n ≤ 4)
     (hq : AddScalar.Post m m') :

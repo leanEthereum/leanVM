@@ -44,11 +44,11 @@ theorem obS_eval [Labels] {E : Env} {j : Nat} {L : BitVec 64} (h56 : E.load 0 56
   rfl
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A slot's head**: fold chunk 0, or with no folds the slot's latch. -/
 theorem s37 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {j : Nat} (st : MachineState)
-    (hP : H37 k m j st) : Eventually (step1 Host.exe) (fun st' => P83 k m j 0 st' ∨ P30 k m j st') st := by
+    (hP : H37 k m j st) : Eventually (stepX) (fun st' => P83 k m j 0 st' ∨ P30 k m j st') st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hk := hP.cf.kept
   obtain ⟨hmF, hnF⟩ := mapF hpre hk

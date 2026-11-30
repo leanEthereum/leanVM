@@ -23,16 +23,16 @@ theorem mul8N (n : Nat) : BinOp.apply .mul .W64 (BitVec.ofNat 64 n) (BitVec.ofNa
   omega
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 theorem f8_oor {m : MachineData} {i j : Nat} (h : (fl8 m i).2.toNat ≤ cI m i + j) : f8 m i j = 0 := by
   unfold f8 hAt
   split
   · omega
   · rfl
 
-omit [Host] in
+omit [XHost] in
 theorem f8_in {m : MachineData} {i j : Nat} (h : cI m i + j < (fl8 m i).2.toNat) :
     f8 m i j = word m.dmem ((fl8 m i).1 + BitVec.ofNat 64 (8 * (cI m i + j))) := by
   unfold f8 hAt
@@ -92,8 +92,8 @@ theorem r8call {k : Nat} (hrow8 : Spec (Labels.label row8L) WhirRow8.Pre WhirRow
     {R : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 201) → rspOf st2.data = Fb m + BitVec.ofNat 64 128 →
       st2.data.regs.get64 .rax = (gl8 m i).1 → st2.data.regs.get64 .rdx = (gl8 m i).2 →
-      st2.data.dmem = st1.data.dmem → Saved st1.data st2.data → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      st2.data.dmem = st1.data.dmem → Saved st1.data st2.data → Eventually (stepX) R st2) :
+    Eventually (stepX) R st1 := by
   obtain ⟨hmF, hnF⟩ := mapF hpre hB.fix.kept
   have hP : WhirRow8.Pre st1.data := by
     rw [WhirRow8.Pre, hsp]
@@ -111,7 +111,7 @@ theorem r8call {k : Nat} (hrow8 : Spec (Labels.label row8L) WhirRow8.Pre WhirRow
 /-- **A turn of `F`'s loop over `F64`.** -/
 theorem sA3 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
     (st : MachineState) (hP : P182 k m i j st) :
-    Eventually (step1 Host.exe) (fun st' => P182 k m i (j + 1) st' ∨ P186 k m i j st') st := by
+    Eventually (stepX) (fun st' => P182 k m i (j + 1) st' ∨ P186 k m i j st') st := by
   obtain ⟨l0, l1, hw, hok⟩ := wA3_some hj
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨h0, h1⟩, h2⟩ := hok
@@ -193,7 +193,7 @@ theorem envB3 {m : MachineData} (hpre : Pre m) {k i j : Nat} {st : MachineState}
 
 /-- **A read of `F` over `F64`.** -/
 theorem sB3 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7)
-    (st : MachineState) (hP : P186 k m i j st) : Eventually (step1 Host.exe) (P182 k m i (j + 1)) st := by
+    (st : MachineState) (hP : P186 k m i j st) : Eventually (stepX) (P182 k m i (j + 1)) st := by
   obtain ⟨lf, hw, hok⟩ := wB3_some hj
   unfold b3Leaf at hok
   ok_split hok with s0 rg sp ax kp w0 ww
@@ -231,7 +231,7 @@ theorem row8Tail {k : Nat} (hrow8 : Spec (Labels.label row8L) WhirRow8.Pre WhirR
       st.data.regs.get64 .r13) (hdf : st1.data.df = st.data.df) (hk : Kept st.data.dmem st1.data.dmem)
     (hdi : st1.data.regs.get64 .rdi = lw m 16) (hsi : st1.data.regs.get64 .rsi = lw m 24)
     (hdx : st1.data.regs.get64 .rdx = lw m 32) (hcx : st1.data.regs.get64 .rcx = BitVec.ofNat 64 (2 * mI m i + 1)) :
-    Eventually (step1 Host.exe) (P201 k m i) st1 := by
+    Eventually (stepX) (P201 k m i) st1 := by
   have hB1 : Bs m i st1 := bs_keep hpre hA.bs hf1 (fun p hp => by rcases hp with h | h <;> unfold FR at * <;> omega)
     hrbp hdf hk
   refine r8call hrow8 hpre hB1 hpc hsp hdi hsi hdx hcx fun st2 hpc2 hsp2 hax hdx2 hd2 hsv2 => .done _ ?_

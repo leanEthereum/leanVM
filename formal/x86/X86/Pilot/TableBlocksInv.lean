@@ -34,7 +34,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
     (192, reg m .r14), (200, reg m .r15), (208, reg m .rbp), (216, word m.dmem (rspOf m)), (224, flp m)]
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- What the loop has written after `i` flushes: `out`'s header, its old and current blocks, the first `i` paddings,
 the registry, the stack below the return address. -/

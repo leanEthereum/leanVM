@@ -90,7 +90,7 @@ theorem geo {m : MachineData} (h : 2400 ≤ (rspOf m).toNat) :
 theorem sa48 (m : MachineData) : SA m + BitVec.ofNat 64 48 = rspOf m := BitVec.sub_add_cancel _ _
 
 section
-variable [Host]
+variable [XHost]
 
 theorem gp {m : MachineData} (hpre : Pre m) :
     (G m).toNat % 32 = 0 ∧ (G m).toNat + 2304 ≤ (SA m).toNat ∧ (SA m).toNat + 48 = (rspOf m).toNat ∧
@@ -134,7 +134,7 @@ def FW (m : MachineData) (p : BitVec 64) : Prop :=
   ((G m).toNat ≤ p.toNat ∧ p.toNat < (G m).toNat + 80) ∨ ((G m).toNat + 88 ≤ p.toNat ∧ p.toNat < (G m).toNat + 96) ∨
     ((G m).toNat + 144 ≤ p.toNat ∧ p.toNat < (G m).toNat + 2304)
 
-omit [Host] in
+omit [XHost] in
 theorem fwLim {m : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => decide (q.2.2 ≤ 80) || (decide (88 ≤ q.2.1) && decide (q.2.2 ≤ 96)) ||
       (decide (144 ≤ q.2.1) && decide (q.2.2 ≤ 2304))) = true)

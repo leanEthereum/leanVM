@@ -92,9 +92,9 @@ def Post (m m' : MachineData) : Prop :=
     m'.dmem = m.dmem ∧ Saved m m'
 
 section
-variable [Host]
+variable [XHost]
 
-omit [Host] in
+omit [XHost] in
 /-- The bound test passed: both operands below `2 ^ 32`. -/
 theorem lt32 {x y : BitVec 64}
     (h : BinOp.apply .shr .W64 (BinOp.apply .or .W64 x y) (BitVec.ofNat 64 32) = BitVec.ofNat 64 0) :
@@ -109,7 +109,7 @@ theorem lt32 {x y : BitVec 64}
   have hy : y.toNat ≤ x.toNat ||| y.toNat := Nat.or_comm _ _ ▸ Nat.left_le_or
   omega
 
-omit [Host] in
+omit [XHost] in
 /-- The 32-bit quotient of operands below `2 ^ 32` is the 64-bit one. -/
 theorem div32 {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32) :
     ext .W32 (low .W32 x / low .W32 y) = x / y := by
@@ -118,7 +118,7 @@ theorem div32 {x y : BitVec 64} (hx : x.toNat < 2 ^ 32) (hy : y.toNat < 2 ^ 32) 
   rw [Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy]
   exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
 
-omit [Host] in
+omit [XHost] in
 theorem div64 (x y : BitVec 64) : ext .W64 (low .W64 x / low .W64 y) = x / y := by
   simp only [low_W64, ext_W64]
 
@@ -136,7 +136,7 @@ structure At18 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The second bound**: from directive 18, its `DIV`, the return. -/
 theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : At18 k m st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
+    Eventually (stepX) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data)
       st := by
   obtain ⟨hk0, hmap, hnw⟩ := hpre
   have hmap' : Mapped st.data.dmem (rspOf m) 8 := by rw [hA.dmem]; exact hmap
@@ -248,7 +248,7 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
       S.reg .rdi = some (.reg .rdi) → S.reg .rsi = some (.reg .rsi) → S.reg .rsp = some (.ptr 0 0) → csOk S = true →
       S.mem = [] → st2.pc = Host.addrOf (k + 18) →
       st2.data.regs.get64 .r8 = m.regs.get64 .rsi * m.regs.get64 .rdi / m.regs.get64 .rdx →
-      Eventually (step1 Host.exe)
+      Eventually (stepX)
         (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st2 :=
     fun S st2 hm2 h2cx h2di h2si h2sp h2cs h2mem hpc2 hr8 => tail hp ⟨hk0, hmap, hnw⟩ st2
       ⟨hpc2, (hm2.regs .rsp _ h2sp).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), hm2.regs .rcx _ h2cx,

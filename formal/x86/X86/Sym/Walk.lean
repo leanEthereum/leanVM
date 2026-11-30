@@ -92,7 +92,7 @@ def run (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (i : 
 def CondsOk [Labels] (env : Env) (cs : List (SBool × Bool)) : Prop := AllOf (fun p => p.1.eval env = p.2) cs
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The machine state is where the stop says, `code` placed at `k`. -/
 def Stop.Ok (env : Env) (k : Nat) (st : MachineState) : Stop → Prop
@@ -115,7 +115,7 @@ variable {env : Env} {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} 
 
 /-- The walk's claim from directive `i`, for the leaves `lv`. -/
 abbrev Reaches (env : Env) (k : Nat) (lv : List Leaf) (i : Nat) (m : MachineData) : Prop :=
-  Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩
+  Eventually (stepX) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩
 
 /-- What a sound continuation `rec` gives. -/
 abbrev RecOk (env : Env) (code : List Directive) (k : Nat)
@@ -135,7 +135,7 @@ theorem goOn_ok {rec} (hrec : RecOk env code k rec) {cs j ds S lv} (h : goOn cut
 theorem goTo_ok (hp : Placed code k) {rec} (hrec : RecOk env code k rec) {cs i l S lv}
     (h : goTo code jt cuts rec cs i l S = some lv) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) (hcs : CondsOk env cs)
     {st : MachineState} (hm : Match env S st.data) (hpc : st.pc = Labels.label l) :
-    Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
+    Eventually (stepX) (fun st => ∃ lf ∈ lv, lf.Holds env k st) st := by
   unfold goTo at h
   split at h
   · cases h
@@ -225,8 +225,8 @@ leaves, and `cont` goes on from each. -/
 theorem walk_then (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
     (hwf : env.WF) (hret : AllOf (fun lf => lf.stop.RetOk env k) lv) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
-    (cont : AllOf (fun lf => ∀ st', lf.Holds env k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := by
+    (cont : AllOf (fun lf => ∀ st', lf.Holds env k st' → Eventually (stepX) R st') lv) :
+    Eventually (stepX) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
@@ -238,8 +238,8 @@ whose leaves are not known one by one (one walk of a decided family). -/
 theorem walk_cases (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
     (hwf : env.WF) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
-    (cont : ∀ lf ∈ lv, ∀ st', lf.Holds env k st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ lf ∈ lv, ∀ st', lf.Holds env k st' → Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
@@ -249,7 +249,7 @@ theorem walk_cases (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} 
 theorem run_reaches (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} {fuel : Nat}
     (hw : run code jt cuts i S fuel = some lv) (hwf : env.WF) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     {m : MachineData} (hm : Match env S m) :
-    Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩ :=
+    Eventually (stepX) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩ :=
   walk_ok hp hwf _ [] i _ S lv hw rfl hret trivial m hm
 
 /-- **A call leaf**: the callee's contract takes the machine to the directive after the call, with RSP 8 above, and
@@ -258,8 +258,8 @@ theorem call_leaf {l : Label} {i : Nat} {st : MachineState} {P : MachineData →
     {Q : MachineData → MachineData → Prop} {R : MachineState → Prop} (hpc : Stop.Ok env k st (.call l i))
     (hspec : Spec (Labels.label l) P Q) (hP : P st.data)
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (stepX) R st') :
+    Eventually (stepX) R st :=
   call_then (env := env) hpc hspec hP cont
 
 end

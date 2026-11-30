@@ -45,7 +45,7 @@ theorem addA_zA (a : GkrMsgModel.A8) : addA a zA = a := by
   simp [addA, zA]
 
 section
-variable [Host]
+variable [XHost]
 
 /-- Tree `t`'s region: mapped, not wrapping, apart from the stack. -/
 theorem treeRA {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {t : Nat} (ht : t < 3) :
@@ -84,7 +84,7 @@ def LanesOk : Prop :=
       CallFrame m (SA m) (svWs m) st'.data →
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ e < 8, ∀ c < 2, fwd m st'.data.dmem (1056 + 16 * e + 8 * c) = eqL m kk e c) →
-      Eventually (step1 Host.exe) R st') → Eventually (step1 Host.exe) R st
+      Eventually (stepX) R st') → Eventually (stepX) R st
 
 /-- `wC i`'s environment: the frame and tree `t`. -/
 abbrev ET (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Env :=
@@ -118,7 +118,7 @@ theorem s270_lanes {k : Nat} (hL : LanesOk) (hln : Spec (Labels.label lanesL) Sp
       (.lit 4))))
     (ww : writesWithin S [(0, 24, 32)] = true)
     (hnk : GkrKnown.known m.dmem (onesP m t) (onesN m t) (kH m task j i <<< 4) 16 = false) :
-    Eventually (step1 Host.exe) (At286 k m b task t j i) st1 := by
+    Eventually (stepX) (At286 k m b task t j i) st1 := by
   have hP := hpre.toPre
   obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hP
   have hni := h.ni

@@ -74,7 +74,7 @@ theorem wR2_w272 : (match wR2 with
     | _ => false) = true := by decide +kernel
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The caller's words miss a frame walk's ranges. -/
 theorem ws_notF {m : MachineData} (hpre : Pre m) {lim : List (Nat × Nat × Nat)} (hin : limIn lim 0 3712 = true) :
@@ -102,7 +102,7 @@ theorem inR2 {m : MachineData} (hpre : Pre m) {a1 n1 a2 n2 : Nat} (h1 : a1 + n1 
 /-- **The weights' rows and the accumulators zeroed.** -/
 theorem mstep {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState) (hR : R74 k m b t st) :
-    Eventually (step1 Host.exe) (M99 k m b t) st := by
+    Eventually (stepX) (M99 k m b t) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hR.iv
   have hT := hV.it

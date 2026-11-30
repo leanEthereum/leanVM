@@ -16,14 +16,14 @@ open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.P
 
 @[expose] public section
 
-variable [Host]
+variable [XHost]
 
 /-- **A term**: from its head, back from `mul_base_unreduced`. -/
 theorem termStep {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) Partial.Pre Partial.Post)
     (hmbu : Spec (Labels.label mbuL) MulBaseUnreduced.Pre MbuFrame.PostS)
     (hgp : Spec (Labels.label gpowL) GPow.Pre GPow.Post)
     (htm : Spec (Labels.label tmapL) ReduceMap.Pre ReduceMap.Post) {m : MachineData} (hpre : Pre m) {t : Nat}
-    {st : MachineState} (hH : LH k m t st) : Eventually (step1 Host.exe) (AM k m t) st := by
+    {st : MachineState} (hH : LH k m t st) : Eventually (stepX) (AM k m t) st := by
   have hT := hpre.terms hH.zr t hH.tl
   have hk := hT.kind
   by_cases h2 : tag m t = 2
@@ -44,7 +44,7 @@ theorem termLoop {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label part
     (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
     (hgp : Spec (Labels.label gpowL) GPow.Pre GPow.Post)
     (htm : Spec (Labels.label tmapL) ReduceMap.Pre ReduceMap.Post) {m : MachineData} (hpre : Pre m) {t : Nat}
-    {st : MachineState} (hH : LH k m t st) : Eventually (step1 Host.exe) (AR k m) st := by
+    {st : MachineState} (hH : LH k m t st) : Eventually (stepX) (AR k m) st := by
   refine Sym.loop (Q := AR k m) (fun n st => ∃ t, LH k m t st ∧ n = termsN m - t) (fun n st hI => ?_) ⟨t, hH, rfl⟩
   obtain ⟨t, hH, hn⟩ := hI
   have htl := hH.tl
@@ -62,7 +62,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hpart : Spec (Labels.label partL) P
     (htm : Spec (Labels.label tmapL) ReduceMap.Pre ReduceMap.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
-  have tail : ∀ s, AR k m s → Eventually (step1 Host.exe) (Ret m) s := fun s hR =>
+  have tail : ∀ s, AR k m s → Eventually (stepX) (Ret m) s := fun s hR =>
     Eventually.bind (LeavesTail.rStep hp hmc hpre s hR) fun s1 h1 =>
       Eventually.bind (LeavesTail.cStep hp hpre s1 h1) fun s2 h2 => LeavesExit.exitStep hp hpre s2 h2
   exact Eventually.bind (LeavesEntry.entry hp hred hpre) fun st h => h.elim

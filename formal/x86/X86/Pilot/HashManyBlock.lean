@@ -52,7 +52,7 @@ theorem stA_eq (G : BitVec 64) (i : Nat) :
   omega
 
 /-- Input `4 g + s`'s place as a number. -/
-theorem inpG_nat {m : MachineData} [Host] (hpre : Pre m) {g s o : Nat} (hg : 4 * g + 4 ≤ nOf m) (hs : s < 4)
+theorem inpG_nat {m : MachineData} [XHost] (hpre : Pre m) {g s o : Nat} (hg : 4 * g + 4 ≤ nOf m) (hs : s < 4)
     (ho : o ≤ lenOf m) :
     (inp m (4 * g + s) + BitVec.ofNat 64 o).toNat = (datOf m).toNat + 4 * (g * lenOf m) + s * lenOf m + o := by
   rw [inpo_nat hpre (by omega) ho, Nat.add_mul, Nat.mul_assoc]
@@ -77,7 +77,7 @@ theorem ltFalse [Labels] {E : Env} {X : Sym} {a c : Nat} (hX : X.eval E = BitVec
 def lw (m : MachineData) (g b i s : Nat) : BitVec 64 := inp m (4 * g + s) + BitVec.ofNat 64 (136 * b + 8 * i)
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The block loop's words at 192, 16 and 48. -/
 def kw (m : MachineData) (b : Nat) : List (Nat × BitVec 64) :=
@@ -342,12 +342,12 @@ theorem kloop {k : Nat} {m : MachineData} (hpre : Pre m) {g b i : Nat} {st : Mac
     rw [hK.rdi, bvAdd]
     congr 1
 
-omit [Host] in
+omit [XHost] in
 theorem mask_len (k : Nat) : (maskBytes k).length = 32 := by
   simp [maskBytes, X86.Pilot.KeccakF.leBytes]
   rfl
 
-omit [Host] in
+omit [XHost] in
 /-- The permutation's input: lane `j` of state `s` block `b`'s words XORed into the rate. -/
 theorem at_xor {d : MachineData} {m : MachineData} {i' b : Nat} {s : Nat}
     (h : ∀ j < 25, word d.dmem (X86.Pilot.KeccakF.a d + BitVec.ofNat 64 (32 * j + 8 * s)) = stK m i' b 17 j) :
@@ -361,7 +361,7 @@ theorem kcall {k : Nat} (hpm : Spec (Labels.label permL) PermuteAvx2.Pre Permute
     {m : MachineData} (hpre : Pre m) {g b i : Nat} {st : MachineState} (hK : K207 k m g b i st) (hi : i = 16)
     {st1 : MachineState} (hm1 : Match (EK k m st.data g b i) wK.S9 st1.data)
     (hpc1 : Stop.Ok (EK k m st.data g b i) k st1 (.call permL 240)) :
-    Eventually (step1 Host.exe) (A240 k m g b) st1 := by
+    Eventually (stepX) (A240 k m g b) st1 := by
   subst hi
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
@@ -455,8 +455,8 @@ the permutation. -/
 theorem kturn {k : Nat} (hp : Placed code k)
     {m : MachineData} (hpre : Pre m) {g b i : Nat} (st : MachineState) (hK : K207 k m g b i st)
     (hcall : ∀ st1, i = 16 → Match (EK k m st.data g b i) wK.S9 st1.data →
-      Stop.Ok (EK k m st.data g b i) k st1 (.call permL 240) → Eventually (step1 Host.exe) (A240 k m g b) st1) :
-    Eventually (step1 Host.exe) (fun st' => K207 k m g b (i + 1) st' ∨ A240 k m g b st') st := by
+      Stop.Ok (EK k m st.data g b i) k st1 (.call permL 240) → Eventually (stepX) (A240 k m g b) st1) :
+    Eventually (stepX) (fun st' => K207 k m g b (i + 1) st' ∨ A240 k m g b st') st := by
   obtain ⟨hb17, hgl, h4L, he, hmL⟩ := kplaces hpre hK
   have hil := hK.il
   have hax : (Sym.reg .rax).eval (EK k m st.data g b i) = BitVec.ofNat 64 (136 * b + 8 * i) := hK.rax
@@ -518,13 +518,13 @@ theorem kturn {k : Nat} (hp : Placed code k)
 /-- A block's words and permutation. -/
 theorem kstep {k : Nat} (hp : Placed code k) (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {m : MachineData} (hpre : Pre m) {g b i : Nat} (st : MachineState) (hK : K207 k m g b i st) :
-    Eventually (step1 Host.exe) (fun st' => K207 k m g b (i + 1) st' ∨ A240 k m g b st') st :=
+    Eventually (stepX) (fun st' => K207 k m g b (i + 1) st' ∨ A240 k m g b st') st :=
   kturn hp hpre st hK fun _ hi hm1 hpc1 => kcall hpm hpre hK hi hm1 hpc1
 
 /-- **Back from a block's permutation**: the next block's first word, or past the blocks. -/
 theorem knext {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g b : Nat} (st : MachineState)
     (hA : A240 k m g b st) :
-    Eventually (step1 Host.exe) (fun st' => K207 k m g (b + 1) 0 st' ∨ C107 k m g st') st := by
+    Eventually (stepX) (fun st' => K207 k m g (b + 1) 0 st' ∨ C107 k m g st') st := by
   have P := pn hpre
   obtain ⟨gsa, gf, gg, gt, glo, ghi⟩ := P.geo
   have hgc := hA.gc
@@ -617,7 +617,7 @@ theorem knext {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {g
 /-- **Block `b`'s seventeen words and its permutation.** -/
 theorem words {k : Nat} (hp : Placed code k) (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {m : MachineData} (hpre : Pre m) {g b : Nat} (st : MachineState) (hK : K207 k m g b 0 st) :
-    Eventually (step1 Host.exe) (A240 k m g b) st :=
+    Eventually (stepX) (A240 k m g b) st :=
   Sym.loop (Q := A240 k m g b) (fun j st => ∃ i, j = 17 - i ∧ K207 k m g b i st)
     (fun _ st ⟨i, hj, hK⟩ => Eventually.mono (kstep hp hpm hpre st hK) fun st' h =>
       h.elim (fun hK' => .inr ⟨17 - (i + 1), by have := hK.il; omega, i + 1, rfl, hK'⟩) .inl)
@@ -626,7 +626,7 @@ theorem words {k : Nat} (hp : Placed code k) (hpm : Spec (Labels.label permL) Pe
 /-- **Every whole block absorbed** into the four states. -/
 theorem blocks {k : Nat} (hp : Placed code k) (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {m : MachineData} (hpre : Pre m) {g : Nat} (st : MachineState) (hK : K207 k m g 0 0 st) :
-    Eventually (step1 Host.exe) (C107 k m g) st :=
+    Eventually (stepX) (C107 k m g) st :=
   Sym.loop (Q := C107 k m g) (fun j st => ∃ b, j = nbOf m - b ∧ K207 k m g b 0 st)
     (fun _ st ⟨b, hj, hK⟩ => Eventually.bind (words hp hpm hpre st hK) fun st1 hA =>
       Eventually.mono (knext hp hpre st1 hA) fun st' h =>

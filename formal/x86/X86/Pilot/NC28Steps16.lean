@@ -23,7 +23,7 @@ open X86.Pilot.LayerMulAdd (xor128)
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-! ## The lanes' sums -/
 
@@ -73,7 +73,7 @@ theorem part_succ {m : MachineData} {b t i cc : Nat} (h : loB m b ≤ t) :
 /-- **An item's values** added to the partial: the next item, or the block's output. -/
 theorem gstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b t : Nat} (st : MachineState)
     (hG : G288 k m b t st) :
-    Eventually (step1 Host.exe) (fun st' => I43 k m b (t + 1) st' ∨ S370 k m b st') st := by
+    Eventually (stepX) (fun st' => I43 k m b (t + 1) st' ∨ S370 k m b st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hV := hG.iv
   have hT := hV.it

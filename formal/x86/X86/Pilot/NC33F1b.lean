@@ -30,7 +30,7 @@ theorem lit_add1 (n : Nat) :
   simp only [BinOp.apply, low_W64, ext_W64, ← BitVec.ofNat_add]
 
 section
-variable [Host]
+variable [XHost]
 
 theorem xs_succ {m : MachineData} {i j : Nat} {d : DataMem} (h : XS m i j d)
     (h0 : word d (Fb m + BitVec.ofNat 64 (992 + 16 * j)) = (xE m i j).1)
@@ -40,7 +40,7 @@ theorem xs_succ {m : MachineData} {i j : Nat} {d : DataMem} (h : XS m i j d)
   · obtain rfl : e = j := by omega
     exact ⟨h0, h1⟩
 
-omit [Host] in
+omit [XHost] in
 theorem fs_succ {m : MachineData} {i j : Nat} {d : DataMem} (h : FS m i j d)
     (h0 : word d (Fb m + BitVec.ofNat 64 (1120 + 16 * j)) = (fE m i j).1)
     (h1 : word d (Fb m + BitVec.ofNat 64 (1128 + 16 * j)) = (fE m i j).2) : FS m i (j + 1) d := fun e he => by
@@ -49,14 +49,14 @@ theorem fs_succ {m : MachineData} {i j : Nat} {d : DataMem} (h : FS m i j d)
   · obtain rfl : e = j := by omega
     exact ⟨h0, h1⟩
 
-omit [Host] in
+omit [XHost] in
 theorem fE_oor {m : MachineData} {i j : Nat} (h : (fl m i).2.toNat ≤ cI m i + j) : fE m i j = (0, 0) := by
   unfold fE hAt2
   split
   · omega
   · rfl
 
-omit [Host] in
+omit [XHost] in
 theorem fE_in {m : MachineData} {i j : Nat} (h : cI m i + j < (fl m i).2.toNat) :
     fE m i j = (word m.dmem ((fl m i).1 + BitVec.ofNat 64 (16 * (cI m i + j))),
       word m.dmem ((fl m i).1 + BitVec.ofNat 64 (16 * (cI m i + j) + 8))) := by
@@ -65,13 +65,13 @@ theorem fE_in {m : MachineData} {i j : Nat} (h : cI m i + j < (fl m i).2.toNat) 
   · rfl
   · omega
 
-omit [Host] in
+omit [XHost] in
 theorem lim2 (a b c d : Nat) : ∀ p ∈ [((0 : Nat), a, b), (0, c, d)], p.1 = 0 := by
   intro p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl <;> rfl
 
-omit [Host] in
+omit [XHost] in
 theorem lim1 (a b : Nat) : ∀ p ∈ [((0 : Nat), a, b)], p.1 = 0 := by
   intro p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -93,7 +93,7 @@ theorem envJ {m : MachineData} (hpre : Pre m) {st : MachineState}
 /-- **`x_at` number `j + 1`**: coefficient `j` stored. -/
 theorem sX {k : Nat} (hp : Placed code k) (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAtF128.Post)
     {m : MachineData} (hpre : Pre m) {i j : Nat} (hj : j < 7) (st : MachineState) (hP : P56 k m i j st) :
-    Eventually (step1 Host.exe) (P56 k m i (j + 1)) st := by
+    Eventually (stepX) (P56 k m i (j + 1)) st := by
   obtain ⟨lf, hw, hok⟩ := wX_some hj
   unfold xLeaf at hok
   ok_split hok with hstop hrg hdi hsi hdx hsp h14 h15 hkp h992 h1000 hww
@@ -173,7 +173,7 @@ structure P69 (k : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : Prop
 
 /-- **The last `x_at`'s value**, then `F`'s loop. -/
 theorem sXL {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hP : P56 k m i 7 st) : Eventually (step1 Host.exe) (P65 k m i 0) st := by
+    (hP : P56 k m i 7 st) : Eventually (stepX) (P65 k m i 0) st := by
   have hk := hP.af.bs.fix.kept
   let E := Env.ofMachine st.data [(Fb m, 1280)] (fun _ => 0) 0
   obtain ⟨hwf, -, hl⟩ := envF hpre hk hP.af.rsp 0

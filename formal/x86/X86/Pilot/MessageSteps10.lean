@@ -28,12 +28,12 @@ theorem m1_ev (g : Nat) :
   omega
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **A pair's head**: its rows and the spilled sum, then their product at 864. -/
 theorem gstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
     {m : MachineData} (hpre : Pre m) {i t b e g : Nat} (st : MachineState) (hG : G176 k m i t b e g st) :
-    Eventually (step1 Host.exe) (A265 k m i t b e g) st := by
+    Eventually (stepX) (A265 k m i t b e g) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hpg := hG.pg
   have hsb := hpg.sb

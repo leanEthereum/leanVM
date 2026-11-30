@@ -26,7 +26,7 @@ open X86.Pilot.MulUnreduced (karD0 karD1 kar lo_shl1 hi_shl1)
 
 @[expose] public section
 
-def tL : Label := ".LCPI130_0"
+def tL : Label := ".LCPI122_0"
 
 /-! ## The product's template -/
 
@@ -357,7 +357,7 @@ theorem ev4 [Labels] (E : Env) (a b c d : Sym) :
   rw [VSym.eval]
 
 section
-variable [Host]
+variable [XHost]
 
 def T : BitVec 64 := (Labels.label tL).toBitVec
 
@@ -601,7 +601,7 @@ theorem stored {k : Nat} {m : MachineData} (hpre : Pre m) {i t : Nat} {st : Mach
     rw [hu 0 (by decide), hu 1 (by decide), accP_succ_ne m hji]
     exact hH.acc _ hj
 
-omit [Host] in
+omit [XHost] in
 theorem add16 (x : BitVec 64) (n : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 16) (x + BitVec.ofNat 64 n) = x + BitVec.ofNat 64 (n + 16) := by
   simp only [BinOp.apply, low_W64, ext_W64]
@@ -609,7 +609,7 @@ theorem add16 (x : BitVec 64) (n : Nat) :
 
 /-- **The outer head**: `a[i]` into XMM1 and XMM2, row `i`'s length into RAX; the inner head with none added. -/
 theorem outer {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : OH k m i st) : Eventually (step1 Host.exe) (fun st' => IH k m i 0 st') st := by
+    (hH : OH k m i st) : Eventually (stepX) (fun st' => IH k m i 0 st') st := by
   have hi := hH.lt
   have hb1 := hpre.b1; have hac := hpre.ac'; have hbl := hpre.bLt; have hcl := hpre.cLt
   have hwf := wf_O hpre hi hH.kept
@@ -675,7 +675,7 @@ theorem outer {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 the return. -/
 theorem inner {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i t : Nat} (st : MachineState)
     (hH : IH k m i t st) :
-    Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ OH k m (i + 1) st' ∨ IH k m i (t + 1) st') st := by
+    Eventually (stepX) (fun st' => Ret m st' ∨ OH k m (i + 1) st' ∨ IH k m i (t + 1) st') st := by
   have hi := hH.lt
   have ht := hH.tlt
   have hal := hpre.aLt; have hbl := hpre.bLt; have hcl := hpre.cLt; have hac := hpre.ac'
@@ -813,7 +813,7 @@ theorem inner {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
 
 /-- **A row**: its products added; the next row's head, or the return. -/
 theorem outer_turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
-    (hH : OH k m i st) : Eventually (step1 Host.exe) (fun st' => Ret m st' ∨ OH k m (i + 1) st') st :=
+    (hH : OH k m i st) : Eventually (stepX) (fun st' => Ret m st' ∨ OH k m (i + 1) st') st :=
   Eventually.bind (outer hp hpre st hH) fun st1 h1 =>
     Sym.loop (Q := fun st => Ret m st ∨ OH k m (i + 1) st) (fun n st => ∃ t, n = nOf m i - t ∧ IH k m i t st)
       (fun _ st ⟨t, hn, hI⟩ => Eventually.mono (inner hp hpre st hI) fun st' h =>

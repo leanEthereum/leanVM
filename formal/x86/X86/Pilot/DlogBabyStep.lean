@@ -16,12 +16,12 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.
 @[expose] public section
 
 section
-variable [AllocModel] [Host]
+variable [AllocModel] [XHost]
 
 /-- **A baby step**: from the head at turn `j`, `get_or_insert(g^j, j)`, back at 27. -/
 theorem goiStep {k : Nat} (hp : Placed code k)
     (hgoi : Spec (Labels.label goiL) GetOrInsert.Pre GetOrInsert.PostNz) {m : MachineData} (hpre : Pre m) {j : Nat}
-    {st : MachineState} (hH : At22 k m j st) : Eventually (step1 Host.exe) (At27 k m j) st := by
+    {st : MachineState} (hH : At22 k m j st) : Eventually (stepX) (At27 k m j) st := by
   have g := hpre.geo
   have gf := g.f
   have gh := g.h

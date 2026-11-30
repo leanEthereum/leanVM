@@ -52,7 +52,7 @@ theorem MapOk.copy {d d' : DataMem} {h h' : BitVec 64} (hk : MapOk d h)
     fun j hj => by rw [ht j hj]; exact t6 j hj, t7⟩
 
 section
-variable [Host]
+variable [XHost]
 
 /-- **The baby steps' memory through an allocation**: the block was not data memory, the allocator's window below
 the frame. -/

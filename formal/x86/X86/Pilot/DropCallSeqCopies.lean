@@ -2,10 +2,10 @@ module
 
 public import X86.Pilot.DropCallSeq
 public import X86.Pilot.DropLoopCopies
-public import X86.Code.F.Ptr_drop_glue_6
-public meta import X86.Code.F.Ptr_drop_glue_6
-public import X86.Code.F.Ptr_drop_glue_9
-public meta import X86.Code.F.Ptr_drop_glue_9
+public import X86.Code.F.Ptr_drop_glue_5
+public meta import X86.Code.F.Ptr_drop_glue_5
+public import X86.Code.F.Ptr_drop_glue_8
+public meta import X86.Code.F.Ptr_drop_glue_8
 public import X86.Code.F.Drop_8
 public meta import X86.Code.F.Drop_8
 public meta import X86.Code.F.Drop
@@ -34,7 +34,7 @@ def vecPairs : Shape :=
 def vecPairsB : List Bnd := [(4, 0, [(.rdi, .ptr 0 0)]), (9, 1, [(.r14, .ptr 0 0), (.rbx, .load 0 8 8)])]
 
 theorem vecPairs_ok :
-    allOk vecPairs X86.Code.F.Ptr_drop_glue_6.code X86.Code.F.Ptr_drop_glue_6.jumps vecPairsB = true := by
+    allOk vecPairs X86.Code.F.Ptr_drop_glue_5.code X86.Code.F.Ptr_drop_glue_5.jumps vecPairsB = true := by
   decide +kernel
 
 /-- `AggregateProof`: two vectors, then a `Vec<Vec<MerklePath>>`'s elements' drop and its buffer. -/
@@ -47,7 +47,7 @@ def aggProofB : List Bnd :=
     (19, 3, [(.rbx, .ptr 0 0), (.r14, .load 0 56 8)])]
 
 theorem aggProof_ok :
-    allOk aggProof X86.Code.F.Ptr_drop_glue_9.code X86.Code.F.Ptr_drop_glue_9.jumps aggProofB = true := by
+    allOk aggProof X86.Code.F.Ptr_drop_glue_8.code X86.Code.F.Ptr_drop_glue_8.jumps aggProofB = true := by
   decide +kernel
 
 end

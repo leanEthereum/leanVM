@@ -23,7 +23,7 @@ open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunM
 @[expose] public section
 
 section
-variable [Host]
+variable [XHost]
 
 /-- The block's address, `j`, the output. -/
 def P (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
@@ -38,7 +38,7 @@ def Fb (m : MachineData) : BitVec 64 := G m - BitVec.ofNat 64 64
 def T (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1800
 
 /-- The tables: `.LCPI135_0`, then the loop's. -/
-def t0A : BitVec 64 := (Labels.label ".LCPI135_0").toBitVec
+def t0A : BitVec 64 := (Labels.label ".LCPI129_0").toBitVec
 def tabA (i : Nat) : BitVec 64 := (Labels.label (tabL.getD i "")).toBitVec
 def tabR : List (BitVec 64 × Nat) := (List.range 16).map fun i => (tabA i, (tabB.getD i []).length)
 def allTabs : List (BitVec 64 × Nat) := (t0A, 32) :: tabR
@@ -95,7 +95,7 @@ end
 /-! ## Places -/
 
 /-- The places, as numbers. -/
-theorem geo [Host] {m : MachineData} (hpre : Pre m) :
+theorem geo [XHost] {m : MachineData} (hpre : Pre m) :
     (SA m).toNat = (rspOf m).toNat - 40 ∧ (T m).toNat = (rspOf m).toNat - 1800 ∧
       (G m).toNat = 32 * (((rspOf m).toNat - 40) / 32) - 1664 ∧
       (Fb m).toNat = 32 * (((rspOf m).toNat - 40) / 32) - 1728 ∧ (rspOf m).toNat + 8 ≤ 2 ^ 64 := by
@@ -119,7 +119,7 @@ theorem nat_add {b : BitVec 64} {o : Nat} (h : b.toNat + o < 2 ^ 64) : (b + BitV
   toNat_add_ofNat _ _ h
 
 section
-variable [Host]
+variable [XHost]
 
 theorem wr_T {m : MachineData} (hpre : Pre m) {a : BitVec 64} (h1 : (T m).toNat ≤ a.toNat)
     (h2 : a.toNat < (T m).toNat + 1800) : Wr m a := by
