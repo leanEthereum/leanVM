@@ -258,13 +258,13 @@ theorem atomB_false (ks : List (V × ℕ)) (ρ : Env × BEnv) (a : Atom) :
     atomB false ks ps ρ a = some (Acc.zero, envAtom ks ρ a) := by
   cases a with
   | const v w =>
-      simp only [atomB, envAtom]
+      simp only [atomB, atomConst, envAtom]
       rcases lookupK v ks with _ | e
       · rfl
       · dsimp only
         split_ifs <;> rfl
   | copy d s =>
-      simp only [atomB, envAtom, cls]
+      simp only [atomB, atomCopy, envAtom, cls]
       rcases lookupV s ρ.1 with _ | e
       · dsimp only
         split
@@ -272,6 +272,7 @@ theorem atomB_false (ks : List (V × ℕ)) (ρ : Env × BEnv) (a : Atom) :
         · rfl
       · rfl
   | hint h => cases h <;> rfl
+  | mul => simp [atomB, atomMul, envAtom]
   | _ => rfl
 
 variable {cert : FnId → CertV} {wl : FnId → Option ℕ} {ks : List (V × ℕ)} {self : FnId}
@@ -280,11 +281,13 @@ theorem blockRV_cons (s : Stmt) (ss : List Stmt) (ρ : Env × BEnv) :
     blockRV cert ks ps self (s :: ss) ρ = match stmtRV cert ks ps self s ρ with
       | none => none
       | some (r, some ρ') => Option.addAccV (some r) (blockRV cert ks ps self ss ρ')
-      | some (r, none) => some r := rfl
+      | some (r, none) => some r :=
+  consKV_eq _ _
 
 theorem armsRV_cons (a : List Stmt) (as : List (List Stmt)) (ρ : Env × BEnv) :
     armsRV cert ks ps self (a :: as) ρ =
-      Option.maxAccV (blockRV cert ks ps self a ρ) (armsRV cert ks ps self as ρ) := rfl
+      Option.maxAccV (blockRV cert ks ps self a ρ) (armsRV cert ks ps self as ρ) :=
+  Option.maxAccVK_eq _ _
 
 /-- Coordinate `i` of a statement's result. -/
 def projS (r : AccV × Option (Env × BEnv)) : Acc × Option (Env × BEnv) := (r.1.proj i, r.2)
@@ -310,11 +313,11 @@ theorem blockRV_proj : ∀ (ss : List Stmt) (ρ : Env × BEnv),
             rw [atomB_false]
             simp [projS, AccV.proj_zero]
         | ite c z n =>
-            show ((Option.maxAccV (blockRV cert ks ps self z ρ) (blockRV cert ks ps self n ρ)).map
+            show ((Option.maxAccVK (blockRV cert ks ps self z ρ) (blockRV cert ks ps self n ρ)).map
                 fun r => (r, some ρ)).map (projS i) =
-              (Option.maxAcc (blockR (fun g => (cert g).proj i) wl false ks ps self z ρ)
+              (Option.maxAccK (blockR (fun g => (cert g).proj i) wl false ks ps self z ρ)
                 (blockR (fun g => (cert g).proj i) wl false ks ps self n ρ)).map fun r => (r, some ρ)
-            rw [map_pair_proj, maxAccV_proj, blockRV_proj z ρ, blockRV_proj n ρ]
+            rw [Option.maxAccVK_eq, Option.maxAccK_eq, map_pair_proj, maxAccV_proj, blockRV_proj z ρ, blockRV_proj n ρ]
         | match_ x arms =>
             show ((armsRV cert ks ps self arms ρ).map fun r => (r, some ρ)).map (projS i) =
               (armsR (fun g => (cert g).proj i) wl false ks ps self arms ρ).map fun r => (r, some ρ)

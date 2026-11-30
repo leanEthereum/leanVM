@@ -196,13 +196,77 @@ def siteBVC (cert : FnId → CertV) (ρ : Env × BEnv) (ps : List V) (c : V) (g 
     | none => siteBV cert ρ.1 ps g args
   | none => siteBV cert ρ.1 ps g args
 
+/-- `Vec.add` on the recursor. -/
+noncomputable def vaddK (a : Vec) : Vec → Vec :=
+  List.rec (motive := fun _ => Vec → Vec) (fun b => b)
+    (fun x xs ih b => List.casesOn (motive := fun _ => Vec) b (x :: xs) fun y ys => Nat.add x y :: ih ys) a
+
+/-- `Vec.max` on the recursor. -/
+noncomputable def vmaxK (a : Vec) : Vec → Vec :=
+  List.rec (motive := fun _ => Vec → Vec) (fun b => b)
+    (fun x xs ih b => List.casesOn (motive := fun _ => Vec) b (x :: xs) fun y ys => maxK x y :: ih ys) a
+
+theorem vaddK_eq : ∀ a b : Vec, vaddK a b = a.add b
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+  | x :: a, y :: b => congrArg (Nat.add x y :: ·) (vaddK_eq a b)
+
+theorem vmaxK_eq : ∀ a b : Vec, vmaxK a b = a.max b
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+  | x :: a, y :: b => by
+      show maxK x y :: vmaxK a b = _
+      rw [maxK_eq, vmaxK_eq a b]; rfl
+
+/-- `AccV.add`, for the kernel. -/
+noncomputable def AccV.addK (a b : AccV) : AccV :=
+  Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => AffV.casesOn a1 fun c cs => AffV.casesOn b1 fun c' cs' =>
+    (⟨vaddK c c', appR cs cs'⟩, appR a2 b2)
+
+/-- `AccV.join`, for the kernel. -/
+noncomputable def AccV.joinK (a b : AccV) : AccV :=
+  Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => AffV.casesOn a1 fun c cs => AffV.casesOn b1 fun c' cs' =>
+    (⟨vmaxK c c', appR cs cs'⟩, appR a2 b2)
+
+/-- `Option.addAccV`, for the kernel. -/
+noncomputable def Option.addAccVK (x y : Option AccV) : Option AccV :=
+  Option.rec none (fun a => Option.rec none (fun b => some (AccV.addK a b)) y) x
+
+/-- `Option.maxAccV`, for the kernel. -/
+noncomputable def Option.maxAccVK (x y : Option AccV) : Option AccV :=
+  Option.rec none (fun a => Option.rec none (fun b => some (AccV.joinK a b)) y) x
+
+theorem AccV.addK_eq' (a b : AccV) : AccV.addK a b = a.add b := by
+  obtain ⟨⟨c, cs⟩, p⟩ := a; obtain ⟨⟨c', cs'⟩, p'⟩ := b
+  simp [AccV.addK, AccV.add, AffV.add, appR_eq, vaddK_eq]
+
+theorem AccV.addK_eq : AccV.addK = AccV.add := funext fun a => funext (AccV.addK_eq' a)
+
+theorem Option.addAccVK_eq (x y : Option AccV) : Option.addAccVK x y = Option.addAccV x y := by
+  rcases x with _ | a <;> rcases y with _ | b <;> simp [Option.addAccVK, Option.addAccV, AccV.addK_eq']
+
+theorem Option.maxAccVK_eq (x y : Option AccV) : Option.maxAccVK x y = Option.maxAccV x y := by
+  rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
+    simp [Option.maxAccVK, Option.maxAccV, AccV.joinK, AccV.join, vmaxK_eq, appR_eq]
+
+theorem consKV_eq (hs : Option (AccV × Option (Env × BEnv))) (hss : Env × BEnv → Option AccV) :
+    consK AccV.addK hs hss = match hs with
+      | none => none
+      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
+      | some (r, none) => some r := by
+  rcases hs with _ | ⟨r, _ | ρ'⟩
+  · rfl
+  · rfl
+  · show Option.rec none (fun b => some (AccV.addK r b)) (hss ρ') = Option.addAccV (some r) (hss ρ')
+    cases hss ρ' <;> simp [Option.addAccV, AccV.addK_eq']
+
 /-- **`stmtR` by coordinate**, not counting words. -/
 noncomputable def stmtRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
     Stmt → Env × BEnv → Option (AccV × Option (Env × BEnv)) :=
   @Stmt.rec (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
     (fun _ => Env × BEnv → Option AccV)
     (fun a ρ => some (AccV.zero, some (envAtom ks ρ a)))
-    (fun _ _ _ hz hn ρ => (Option.maxAccV (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccVK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteBV cert ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -210,12 +274,9 @@ noncomputable def stmtRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : Li
     (fun _ gs args _ ρ => (maxBV (fun g => siteBV cert ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (AccV.zero, none))
     (fun _ => some AccV.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK AccV.addK (hs ρ) hss)
     (fun _ => some AccV.zero)
-    (fun _ _ ha has ρ => Option.maxAccV (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccVK (ha ρ) (has ρ))
 
 /-- `stmtRV` of a block. -/
 noncomputable def blockRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
@@ -223,7 +284,7 @@ noncomputable def blockRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : L
   @Stmt.rec_1 (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
     (fun _ => Env × BEnv → Option AccV)
     (fun a ρ => some (AccV.zero, some (envAtom ks ρ a)))
-    (fun _ _ _ hz hn ρ => (Option.maxAccV (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccVK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteBV cert ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -231,12 +292,9 @@ noncomputable def blockRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : L
     (fun _ gs args _ ρ => (maxBV (fun g => siteBV cert ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (AccV.zero, none))
     (fun _ => some AccV.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK AccV.addK (hs ρ) hss)
     (fun _ => some AccV.zero)
-    (fun _ _ ha has ρ => Option.maxAccV (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccVK (ha ρ) (has ρ))
 
 /-- `stmtRV` of arms. -/
 noncomputable def armsRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : List V) (self : FnId) :
@@ -244,7 +302,7 @@ noncomputable def armsRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : Li
   @Stmt.rec_2 (fun _ => Env × BEnv → Option (AccV × Option (Env × BEnv))) (fun _ => Env × BEnv → Option AccV)
     (fun _ => Env × BEnv → Option AccV)
     (fun a ρ => some (AccV.zero, some (envAtom ks ρ a)))
-    (fun _ _ _ hz hn ρ => (Option.maxAccV (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccVK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteBV cert ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -252,12 +310,9 @@ noncomputable def armsRV (cert : FnId → CertV) (ks : List (V × ℕ)) (ps : Li
     (fun _ gs args _ ρ => (maxBV (fun g => siteBV cert ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (AccV.zero, none))
     (fun _ => some AccV.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAccV (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK AccV.addK (hs ρ) hss)
     (fun _ => some AccV.zero)
-    (fun _ _ ha has ρ => Option.maxAccV (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccVK (ha ρ) (has ρ))
 
 /-- A `stat` vector certificate's check of a body of `fn`. -/
 noncomputable def statBV (look : FnId → CertV) (pre : List (ℕ × ℕ)) (b : AffV) (ks : List (V × ℕ)) (w : Vec) (fn : Fn)

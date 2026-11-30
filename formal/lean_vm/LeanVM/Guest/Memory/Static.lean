@@ -378,37 +378,53 @@ def siteBC (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ρ : E
 which a value of that bound built from powers and those arguments is a power. -/
 def powPre (b : Aff) : List (ℕ × ℕ) := b.cs.map fun q => (q.1, gT)
 
+/-- `atomB` of a constant. Each case of `atomB` is its own definition, so that the kernel's unfolding of `atomB` at
+each atom instantiates only the dispatch. -/
+def atomConst (ks : List (V × ℕ)) (ρ : Env × BEnv) (v : V) (w : E) : Option (Acc × (Env × BEnv)) :=
+  match lookupK v ks with
+  | some e => if constOk w e then some (Acc.zero, ((v, e) :: ρ.1, ρ.2)) else some (Acc.zero, ρ)
+  | none => some (Acc.zero, ρ)
+
+/-- `atomB` of a copy. -/
+def atomCopy (ps : List V) (ρ : Env × BEnv) (d s : V) : Option (Acc × (Env × BEnv)) :=
+  match cls ρ.1 ps s with
+  | .pow e => some (Acc.zero, ((d, e) :: ρ.1, ρ.2))
+  | _ => some (Acc.zero, ρ)
+
+/-- `atomB` of a product. -/
+def atomMul (α : Bool) (ks : List (V × ℕ)) (ps : List V) (ρ : Env × BEnv) (d x y : V) :
+    Option (Acc × (Env × BEnv)) :=
+  if α && lookupK d ks == some trackE then
+    match bnd ρ ps x, cls ρ.1 ps y with
+    | some b, .pow c => bif (guardOf (b.add ⟨c, []⟩)).isSome then none
+        else some (Acc.zero, (ρ.1, (d, b.add ⟨c, []⟩) :: ρ.2))
+    | some b, _ => match bnd ρ ps y with
+      | some b' => bif (guardOf (b.add b')).isSome then none
+          else some ((⟨0, []⟩, powPre b), (ρ.1, (d, b.add b') :: ρ.2))
+      | none => none
+    | _, _ => none
+  else some (Acc.zero, ρ)
+
+/-- `atomB` of a dynamic `HeapBuf`. -/
+def atomDyn (α : Bool) (ps : List V) (ρ : Env × BEnv) (s : V) : Option (Acc × (Env × BEnv)) :=
+  if α then
+    match bnd ρ ps s with
+    | some b => some ((b, []), ρ)
+    | none => none
+  else some (Acc.zero, ρ)
+
 /-- **An atom's bound and the constants after it**: a certified constant joins them, and a copy of one; counting
 words (`α`), a tracked product `d = x·g^c` is bounded by `x`'s bound plus `c`, and `d = x·y` by the sum of their
 bounds where the arguments `x`'s names are powers (`powPre`), a `HeapBuf(n)` adds `n` and a dynamic one its size's
 exponent bound (`bnd`), or fails. -/
 def atomB (α : Bool) (ks : List (V × ℕ)) (ps : List V) (ρ : Env × BEnv) :
     Atom → Option (Acc × (Env × BEnv))
-  | .const v w => match lookupK v ks with
-      | some e => if constOk w e then some (Acc.zero, ((v, e) :: ρ.1, ρ.2)) else some (Acc.zero, ρ)
-      | none => some (Acc.zero, ρ)
-  | .copy d s => match cls ρ.1 ps s with
-      | .pow e => some (Acc.zero, ((d, e) :: ρ.1, ρ.2))
-      | _ => some (Acc.zero, ρ)
-  | .mul d x y =>
-      if α && lookupK d ks == some trackE then
-        match bnd ρ ps x, cls ρ.1 ps y with
-        | some b, .pow c => bif (guardOf (b.add ⟨c, []⟩)).isSome then none
-            else some (Acc.zero, (ρ.1, (d, b.add ⟨c, []⟩) :: ρ.2))
-        | some b, _ => match bnd ρ ps y with
-          | some b' => bif (guardOf (b.add b')).isSome then none
-              else some ((⟨0, []⟩, powPre b), (ρ.1, (d, b.add b') :: ρ.2))
-          | none => none
-        | _, _ => none
-      else some (Acc.zero, ρ)
+  | .const v w => atomConst ks ρ v w
+  | .copy d s => atomCopy ps ρ d s
+  | .mul d x y => atomMul α ks ps ρ d x y
   | .add d x y => some (Acc.zero, guardAtom ks ρ d x y)
   | .hint (.alloc _ n) => some (if α then (⟨n, []⟩, []) else Acc.zero, ρ)
-  | .hint (.allocDyn _ s) =>
-      if α then
-        match bnd ρ ps s with
-        | some b => some ((b, []), ρ)
-        | none => none
-      else some (Acc.zero, ρ)
+  | .hint (.allocDyn _ s) => atomDyn α ps ρ s
   | _ => some (Acc.zero, ρ)
 
 
@@ -445,6 +461,73 @@ def armsB (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : Li
   | ρ, a :: as => Option.maxAcc (blockB cert wl α ks ps self ρ a) (armsB cert wl α ks ps self ρ as)
 end
 
+/-! ### Sums on the recursors
+
+The walks below add and join a bound per statement. `+`, `max` and `++` reach the kernel's native operations and
+`List.rec` through several instances and the equation compiler at each; these forms (and `Core.appR`) do not (`Option.addAccK_eq`,
+`Option.maxAccK_eq`). -/
+
+/-- `Nat.max` by `Nat.ble`. -/
+noncomputable def maxK (a b : ℕ) : ℕ := Bool.rec a b (Nat.ble a b)
+
+theorem maxK_eq (a b : ℕ) : maxK a b = max a b := by
+  unfold maxK
+  cases h : Nat.ble a b
+  · have : ¬ a ≤ b := fun h' => by rw [Nat.ble_eq_true_of_le h'] at h; cases h
+    show a = max a b; omega
+  · have := Nat.le_of_ble_eq_true h
+    show b = max a b; omega
+
+/-- `Acc.add`, for the kernel. -/
+noncomputable def Acc.addK (a b : Acc) : Acc :=
+  Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => Aff.casesOn a1 fun c cs => Aff.casesOn b1 fun c' cs' =>
+    (⟨Nat.add c c', appR cs cs'⟩, appR a2 b2)
+
+/-- `Acc.join`, for the kernel. -/
+noncomputable def Acc.joinK (a b : Acc) : Acc :=
+  Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => Aff.casesOn a1 fun c cs => Aff.casesOn b1 fun c' cs' =>
+    (⟨maxK c c', appR cs cs'⟩, appR a2 b2)
+
+/-- `Option.addAcc`, for the kernel. -/
+noncomputable def Option.addAccK (x y : Option Acc) : Option Acc :=
+  Option.rec none (fun a => Option.rec none (fun b => some (Acc.addK a b)) y) x
+
+/-- `Option.maxAcc`, for the kernel. -/
+noncomputable def Option.maxAccK (x y : Option Acc) : Option Acc :=
+  Option.rec none (fun a => Option.rec none (fun b => some (Acc.joinK a b)) y) x
+
+theorem Acc.addK_eq' (a b : Acc) : Acc.addK a b = a.add b := by
+  obtain ⟨⟨c, cs⟩, p⟩ := a; obtain ⟨⟨c', cs'⟩, p'⟩ := b
+  simp [Acc.addK, Acc.add, Aff.add, appR_eq]
+
+theorem Acc.addK_eq : Acc.addK = Acc.add := funext fun a => funext (Acc.addK_eq' a)
+
+theorem Option.addAccK_eq (x y : Option Acc) : Option.addAccK x y = Option.addAcc x y := by
+  rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
+    simp [Option.addAccK, Option.addAcc, Acc.addK, Acc.add, Aff.add, appR_eq]
+
+theorem Option.maxAccK_eq (x y : Option Acc) : Option.maxAccK x y = Option.maxAcc x y := by
+  rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>
+    simp [Option.maxAccK, Option.maxAcc, Acc.joinK, Acc.join, maxK_eq, appR_eq]
+
+/-- A block's statement `s` before the rest `ss` (`blockR`'s step): `s`'s bound plus the rest's from the constants
+after it, or `s`'s alone if it stops the block. -/
+noncomputable def consK {β : Type} (add : β → β → β) (hs : Option (β × Option (Env × BEnv)))
+    (hss : Env × BEnv → Option β) : Option β :=
+  Option.rec none (fun q => Prod.casesOn q fun r o =>
+    Option.rec (some r) (fun ρ' => Option.rec none (fun b => some (add r b)) (hss ρ')) o) hs
+
+theorem consK_eq (hs : Option (Acc × Option (Env × BEnv))) (hss : Env × BEnv → Option Acc) :
+    consK Acc.addK hs hss = match hs with
+      | none => none
+      | some (r, some ρ') => Option.addAcc (some r) (hss ρ')
+      | some (r, none) => some r := by
+  rcases hs with _ | ⟨r, _ | ρ'⟩
+  · rfl
+  · rfl
+  · show Option.rec none (fun b => some (Acc.addK r b)) (hss ρ') = Option.addAcc (some r) (hss ρ')
+    cases hss ρ' <;> simp [Option.addAcc, Acc.addK_eq']
+
 /-- **`blockB` on the recursor**, for the kernel: each statement gives its bound and the
 constants after it, or stops the block (`ret`) (`stmtR`, `blockR`, `armsR`, equal to `blockB`
 by `blockR_eq`). -/
@@ -454,7 +537,7 @@ noncomputable def stmtR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : 
   @Stmt.rec (fun _ => Env × BEnv → Option (Acc × Option (Env × BEnv))) (fun _ => Env × BEnv → Option Acc)
     (fun _ => Env × BEnv → Option Acc)
     (fun a ρ => (atomB α ks ps ρ a).map fun q => (q.1, some q.2))
-    (fun _ _ _ hz hn ρ => (Option.maxAcc (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteB cert wl α ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -462,12 +545,9 @@ noncomputable def stmtR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : 
     (fun _ gs args _ ρ => (maxB (fun g => siteB cert wl α ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (Acc.zero, none))
     (fun _ => some Acc.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAcc (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK Acc.addK (hs ρ) hss)
     (fun _ => some Acc.zero)
-    (fun _ _ ha has ρ => Option.maxAcc (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccK (ha ρ) (has ρ))
 
 /-- `stmtR` of a block. -/
 noncomputable def blockR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
@@ -476,7 +556,7 @@ noncomputable def blockR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α :
   @Stmt.rec_1 (fun _ => Env × BEnv → Option (Acc × Option (Env × BEnv))) (fun _ => Env × BEnv → Option Acc)
     (fun _ => Env × BEnv → Option Acc)
     (fun a ρ => (atomB α ks ps ρ a).map fun q => (q.1, some q.2))
-    (fun _ _ _ hz hn ρ => (Option.maxAcc (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteB cert wl α ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -484,12 +564,9 @@ noncomputable def blockR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α :
     (fun _ gs args _ ρ => (maxB (fun g => siteB cert wl α ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (Acc.zero, none))
     (fun _ => some Acc.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAcc (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK Acc.addK (hs ρ) hss)
     (fun _ => some Acc.zero)
-    (fun _ _ ha has ρ => Option.maxAcc (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccK (ha ρ) (has ρ))
 
 /-- `stmtR` of arms. -/
 noncomputable def armsR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : Bool) (ks : List (V × ℕ))
@@ -498,7 +575,7 @@ noncomputable def armsR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : 
   @Stmt.rec_2 (fun _ => Env × BEnv → Option (Acc × Option (Env × BEnv))) (fun _ => Env × BEnv → Option Acc)
     (fun _ => Env × BEnv → Option Acc)
     (fun a ρ => (atomB α ks ps ρ a).map fun q => (q.1, some q.2))
-    (fun _ _ _ hz hn ρ => (Option.maxAcc (hz ρ) (hn ρ)).map fun r => (r, some ρ))
+    (fun _ _ _ hz hn ρ => (Option.maxAccK (hz ρ) (hn ρ)).map fun r => (r, some ρ))
     (fun _ _ ha ρ => (ha ρ).map fun r => (r, some ρ))
     (fun g args _ ρ => (siteB cert wl α ρ.1 ps g args).map fun r => (r, some ρ))
     (fun c g args ρ => if g = self then none
@@ -506,12 +583,9 @@ noncomputable def armsR (cert : FnId → Cert) (wl : FnId → Option ℕ) (α : 
     (fun _ gs args _ ρ => (maxB (fun g => siteB cert wl α ρ.1 ps g args) gs).map fun r => (r, some ρ))
     (fun _ _ => some (Acc.zero, none))
     (fun _ => some Acc.zero)
-    (fun _ _ hs hss ρ => match hs ρ with
-      | none => none
-      | some (r, some ρ') => Option.addAcc (some r) (hss ρ')
-      | some (r, none) => some r)
+    (fun _ _ hs hss ρ => consK Acc.addK (hs ρ) hss)
     (fun _ => some Acc.zero)
-    (fun _ _ ha has ρ => Option.maxAcc (ha ρ) (has ρ))
+    (fun _ _ ha has ρ => Option.maxAccK (ha ρ) (has ρ))
 
 mutual
 /-- No `ret` in a statement. -/

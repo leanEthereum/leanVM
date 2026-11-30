@@ -142,9 +142,10 @@ class Cut:
         self.of_split = of_split; self.split = split; self.arm = arm
 
 
-def cut_walk(pre, j, cut, RB, MB, ss, walk, tag):
+def cut_walk(pre, j, cut, RB, MB, ss, walk, tag, sel=''):
     """The ranges of one walk `ss` (its Lean term `walk`) of function `j`'s check: each range's theorem and cost, and
-    the proof steps chaining them into `runB` of the walk, its result named `{tag}h0`."""
+    the proof steps chaining them into `runB` of the walk, its result named `{tag}h0`; each range decided on the
+    kernel's forms of the addition and, `sel` given, of the arm (`selLR_eq`)."""
     mods = pack([walk_cost([s]) for s in ss], RB, MB)
     step = '(%s %d Data.core%d)' % (cut.step, j, j)
     rho = ([], [])
@@ -156,20 +157,25 @@ def cut_walk(pre, j, cut, RB, MB, ss, walk, tag):
             assert q is not None, 'function %d: the range from %d fails' % (j, a)
             rs.append((a, n, rho, q[0], q[1], w))
             if q[1] is not None: rho = q[1]
-    thms = [('\nset_option maxRecDepth 100000 in\ntheorem %sCut_%d%s_%d :\n    runS %s %s ((%s.drop %d).take %d) %s =\n'
-             '      some (%s, %s) := by\n  decide +kernel\n'
-             % (pre, j, tag, a, cut.add, step, walk, a, n, lean_env(r0), cut.acc(acc),
-                'none' if r1 is None else 'some %s' % lean_env(r1)), w)
+    # a range to the walk's end is its `drop` alone, which the kernel does not walk twice (`runB_dropAll`)
+    def rng(a, n): return '(%s.drop %d)' % (walk, a) if a + n == len(ss) else '((%s.drop %d).take %d)' % (walk, a, n)
+    thms = [('\nset_option maxRecDepth 100000 in\ntheorem %sCut_%d%s_%d :\n    runS %s %s %s %s =\n'
+             '      some (%s, %s) := by\n  rw [%s← %sK_eq]\n  decide +kernel\n'
+             % (pre, j, tag, a, cut.add, step, rng(a, n), lean_env(r0), cut.acc(acc),
+                'none' if r1 is None else 'some %s' % lean_env(r1), sel, cut.add), w)
             for a, n, r0, acc, r1, w in rs]
     steps = []
-    if rs[-1][4] is not None:
-        steps.append('  have %sh%d : runB %s %s %s (%s.drop %d) %s = some %s :=\n    runB_end (by decide +kernel)'
-                     % (tag, len(ss), cut.add, cut.zero, step, walk, len(ss), lean_env(rs[-1][4]), cut.zero))
     nxt = len(ss)
     for a, n, _, _, r1, _ in reversed(rs):
-        steps.append('  have %sh%d := runB_dropStop (zero := %s) %sCut_%d%s_%d' % (tag, a, cut.zero, pre, j, tag, a)
-                     if r1 is None else
-                     '  have %sh%d := runB_drop %s %sCut_%d%s_%d %sh%d' % (tag, a, cut.assoc, pre, j, tag, a, tag, nxt))
+        end = a + n == len(ss)
+        if r1 is None:
+            steps.append('  have %sh%d := %s (zero := %s) %sCut_%d%s_%d'
+                         % (tag, a, 'runB_dropStopAll' if end else 'runB_dropStop', cut.zero, pre, j, tag, a))
+        elif end:
+            steps.append('  have %sh%d := runB_dropAll (zero := %s) %s %sCut_%d%s_%d'
+                         % (tag, a, cut.zero, cut.assoc, pre, j, tag, a))
+        else:
+            steps.append('  have %sh%d := runB_drop %s %sCut_%d%s_%d %sh%d' % (tag, a, cut.assoc, pre, j, tag, a, tag, nxt))
         nxt = a
     return thms, steps
 
@@ -187,7 +193,8 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
         x, n = sp
         thms, steps, alts = [], [], []
         for r in range(n):
-            th, st = cut_walk(pre, j, cut, RB, MB, cut.arm(j, r), '(selL %d %d Data.core%d.body)' % (x, r, j), 'A%d' % r)
+            th, st = cut_walk(pre, j, cut, RB, MB, cut.arm(j, r), '(selL %d %d Data.core%d.body)' % (x, r, j), 'A%d' % r,
+                              '← selLR_eq, ')
             thms += th
             steps += st
             alts.append('    · exact ⟨_, A%dh0, by decide +kernel⟩' % r)
