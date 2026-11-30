@@ -23,13 +23,18 @@ TEMPLATE, `{w}` the walk's name (e.g. `(allWithin_cov {w} {w}_w hcov)`), and `--
 `--win EXPR` fills every `(WIN)`. `--local` (with `--walks`) re-runs each `sym_walk` the theorems use in the new
 module as `{w}L` (a walk's states do not unfold in another module, so a `rfl` on them fails there), with copies of
 SRC's `decide +kernel` theorems about it (`{w}_x` becomes `{w}L_x`, another name gets an `L`); the module then
-needs `public meta import` of the code and of `X86.Sym`.
+needs `public meta import` of the code and of `X86.Sym`. Often `--local` is not needed: a leaf's write facts decided
+in the pilot's module (`w_ww`, a `writesWithin` conjunct, `S.mem == []`) apply as they are (`written_box`,
+`written_none`), and a walk with a leaf lacking one takes a fresh `allWithin` decision in the new module (`--walks`),
+which needs no `meta import`. A filled `(COV)` or `(WIN)` starts a new line when its line passes 120 characters.
 """
 import argparse
 import re
 
 TOP = re.compile(r'^((theorem|def|abbrev|structure|end|section|variable|namespace|open|omit|lemma|instance)\b|/--|@\[)')
 OPEN = {'(': ')', '[': ']', '{': '}', '⟨': '⟩'}
+# Marks a filled hole, a place `wrap` may break a line.
+MARK = '\x01'
 
 
 def blocks(src):
@@ -114,7 +119,7 @@ def insert_after(s, token, new, nargs, hole, cov=None):
         if cov and len(starts) > 1:
             w = s[starts[1]:skip_one(s, starts[1])]
             if re.fullmatch(r'[a-gi-zA-Z]\w*', w):
-                h = cov.replace('{w}', w)
+                h = MARK + cov.replace('{w}', w)
         out.append(s[m.end():j] + ' ' + h)
         i = j
 
@@ -145,7 +150,7 @@ def lift(text, names, window, spec=None, cov=None, win=None):
     text = insert_after(text, 'CallFrame.step', 'CallFrame.stepW', 4, '(WIN)')
     text = insert_after(text, 'call_leaf', 'call_leafW', 3, '(WIN)')
     if win:
-        text = text.replace('(WIN)', win)
+        text = text.replace('(WIN)', MARK + win)
     return text
 
 
@@ -186,18 +191,19 @@ def local_walks(src, out):
 
 
 def wrap(text):
-    """Lines over 120 characters split before a hole, the rest indented as a continuation."""
+    """Lines over 120 characters split before a hole or a filled hole, the rest indented as a continuation."""
+    hole = re.compile(r' (\((COV|WIN)\)|' + MARK + ')')
     out = []
     for ln in text.split('\n'):
-        while len(ln) > 120 and re.search(r' \((COV|WIN)\)', ln):
-            k = re.search(r' \((COV|WIN)\)', ln).start()
+        while len(ln.replace(MARK, '')) > 120 and hole.search(ln):
+            k = hole.search(ln).start()
             ind = len(ln) - len(ln.lstrip()) + 2
             out.append(ln[:k])
-            ln = ' ' * ind + ln[k + 1:]
-            if len(ln) <= 120 or not re.search(r' \((COV|WIN)\)', ln[ind + 5:]):
+            ln = ' ' * ind + ln[k + 1:].lstrip(MARK)
+            if len(ln.replace(MARK, '')) <= 120 or not hole.search(ln[ind + 5:]):
                 break
         out.append(ln)
-    return '\n'.join(out)
+    return '\n'.join(out).replace(MARK, '')
 
 
 def main():
