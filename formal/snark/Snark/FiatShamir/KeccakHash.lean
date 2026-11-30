@@ -6,7 +6,8 @@
 
 module
 
-public import Isa.Semantics.Lemmas
+public import Common.Field
+public import Common.KeccakLanes
 import Snark.FiatShamir.KeccakAbsorb
 public import Common.Statement.Field
 import FastFields.QuadExt

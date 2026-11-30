@@ -3,7 +3,7 @@ module
 public import Guest.Cost.Price.Decoder.LinkKit
 public import Guest.Cost.Price.Decoder.LinkLanes
 public import Guest.Cost.Price.Decoder.Key
-public import Snark.Cost.Price.Extractor.LinkTransforms
+public import Zkvm.Cost.Price.Extractor.LinkTransforms
 
 /-!
 # The decoder compiled: the readers' reads

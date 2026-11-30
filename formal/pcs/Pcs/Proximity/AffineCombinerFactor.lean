@@ -16,7 +16,6 @@ public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 public import Mathlib.Algebra.Polynomial.Taylor
 public import Mathlib.Algebra.Polynomial.Expand
 public import Mathlib.RingTheory.MvPolynomial.Tower
-import Pcs.Proximity.AffineCombinerChart
 
 /-!
 # One factor of the interpolant

@@ -1,4 +1,4 @@
-import Snark.Prover.Advice
+import Zkvm.Prover.Advice
 import Guest.Data.Advice
 import Guest.Statement.Data.AdviceHints
 import Guest.Mode.Hints
@@ -14,7 +14,6 @@ import Guest.Exec
 import Guest.Check
 import Guest.Hints
 import Guest.AcceptableChild
-import Guest.Facts.BytecodeShape
 import Guest.Logic
 import Guest.Packed.NatLit
 import Guest.Packed.PTree

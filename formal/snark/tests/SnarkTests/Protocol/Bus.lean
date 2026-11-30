@@ -1,4 +1,4 @@
-import Snark.Piop.Bus
+import Snark.M3.Bus
 import SnarkTests.Protocol.Toy
 import SnarkTests.Protocol.GrandProduct
 import CompPoly.Multivariate.Eval

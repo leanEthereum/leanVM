@@ -9,7 +9,7 @@ module
 
 public import Pcs.Verifier.WhirTarget
 public import Guest.Functions.Whir.Interface
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 public import Guest.AcceptableChild
 
 /-!

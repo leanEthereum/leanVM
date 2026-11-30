@@ -8,6 +8,7 @@
 module
 
 public import Isa.Semantics.Lemmas
+public import Common.KeccakLanes
 public import Isa.Statement.LeanIsa
 public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
@@ -46,21 +47,6 @@ def laneLimb (L : Fin 25 → K) (free : K) : Option ℕ → K
 limb, the limb holding no lane `free`. -/
 def laneCells (L : Fin 25 → K) (odd : Bool) (free : K) (c : Fin 13) : E :=
   E.ofLimbs (laneLimb L free (cellLanes odd c).1) (laneLimb L free (cellLanes odd c).2)
-
-/-- The state of the lanes `L`, each as a 64-bit lane. -/
-def laneState (L : Fin 25 → K) : KeccakState := Vector.ofFn fun l ↦ (L l).lane
-
-/-- The lanes of a state, as `K` words. -/
-def stateLanes (S : KeccakState) (l : Fin 25) : K := K.ofLane (Keccak.lane S l)
-
-theorem laneState_stateLanes (S : KeccakState) : laneState (stateLanes S) = S := by
-  apply Vector.ext
-  intro i hi
-  simp [laneState, stateLanes, Keccak.lane, Array.getD_eq_getD_getElem?]
-
-theorem stateLanes_laneState (L : Fin 25 → K) : stateLanes (laneState L) = L := by
-  funext l
-  simp [laneState, stateLanes, Keccak.lane, Array.getD_eq_getD_getElem?]
 
 /-! ## The three facts -/
 
@@ -123,11 +109,6 @@ theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {inOdd outOdd 
     rw [ho 0 h0]; simp [laneCells, cellLanes, laneLimb, limb_ofLimbs]
 
 /-! ## Segments of the permutation -/
-
-/-- Segment `m` of Keccak-f[1600]: its rounds `12m` to `12m + 11` (the Keccak reduction's
-`KECCAK_DEPTH = 12`, `crates/verifier/src/layout.rs`). -/
-def keccakSegment (m : ℕ) (a : KeccakState) : KeccakState :=
-  ((keccakRC.drop (12 * m)).take 12).foldl Keccak.round a
 
 /-- **Keccak-f[1600] is its two segments.** -/
 theorem keccakF_eq_segments (a : KeccakState) : keccakF1600 a = keccakSegment 1 (keccakSegment 0 a) := by

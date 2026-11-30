@@ -9,8 +9,7 @@
 module
 
 public import Snark.Compiler.Ood
-public import Pcs.Whir.Sound.Sumcheck
-public import Pcs.Whir.Sound.Weights
+public import Common.Verifier.Multiaffine
 
 /-!
 # Knowledge soundness of the compiled IOP
@@ -38,7 +37,7 @@ opening starts is the one where `openingClaims` returned (`ret_prefix_unique`), 
 extractor (`compiledExtractor`) reads it. `compiledKnowledgeSound_holds` assembles the statement.
 
 The multiaffine weights (`isMultiaffine_eqEval_any`, `isMultiaffine_of_multilinear`) are shared
-with leanVM's soundness assembly (`Snark/EndToEnd/Sound/Assemble.lean`).
+with leanVM's soundness assembly.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound

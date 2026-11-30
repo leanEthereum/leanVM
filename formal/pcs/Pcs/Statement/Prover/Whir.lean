@@ -2,7 +2,7 @@ module
 
 public import Pcs.Statement.Prover.Ntt
 public import Pcs.Statement.Prover.Mle
-public import Pcs.Statement.Prover.Script
+public import Common.Statement.Prover.Script
 public import Pcs.Statement.Whir
 public import Pcs.Statement.RingSwitch
 
@@ -20,7 +20,7 @@ weight by the same `α`. A level's word is the additive NTT of the folded lane's
 (`queryTableA`). The prover's messages do not depend on the running claim, which it does not track.
 `openingByWeights` is the opening on stack claims given by their weights (`weightTableA`), the
 scheme's honest opener in its completeness (`Pcs/Statement/Scheme.lean`); leanVM's prover opens its
-claims by their descriptions (`Snark/Statement/Prover/Whir.lean`).
+claims by their descriptions.
 -/
 @[expose] public section
 

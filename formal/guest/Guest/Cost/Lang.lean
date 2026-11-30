@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Lang
+public import Zkvm.Cost.Lang
 public import Guest.Statement.LeanVmGuest
 
 /-!

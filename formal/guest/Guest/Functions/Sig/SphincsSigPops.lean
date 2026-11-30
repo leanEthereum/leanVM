@@ -10,7 +10,7 @@ public import Guest.Functions.Sig.SphincsComplete
 public import Guest.Functions.Sig.SphincsCompleteConv
 public import Guest.Functions.Sig.SpWotsPops
 public import Guest.Hints
-import Snark.Verifier.Load
+import Zkvm.Verifier.Load
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 import Guest.StmtsAppend

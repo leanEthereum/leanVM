@@ -6,9 +6,9 @@
 
 module
 
-public import Pcs.Bridges.ToCompPoly.AmbientStacking
+public import Common.Bridges.ToCompPoly.AmbientStacking
 public import PcsTests.Stacking
-meta import Pcs.Bridges.ToCompPoly.AmbientStacking
+meta import Common.Bridges.ToCompPoly.AmbientStacking
 meta import PcsTests.Stacking
 
 /-!

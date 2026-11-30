@@ -7,6 +7,7 @@
 
 module
 
+public import Snark.Extraction.Committed
 public import Snark.Compiler.FiatShamir.Rom.Hit
 import Snark.Extraction.Extract
 public import Snark.FiatShamir.Compile.SpecRules.Cert

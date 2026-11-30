@@ -8,6 +8,7 @@
 
 module
 
+public import Snark.Extraction.Committed
 public import Snark.FiatShamir.Compile.Rom.Replay
 public import Snark.FiatShamir.Compile.Rom.Bridge
 public import Snark.Statement.Compiler.Cost

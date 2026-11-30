@@ -16,7 +16,7 @@ import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-import Snark.Facts.Verifier
+import Zkvm.Facts.Verifier
 public import Guest.Batch.Def
 public import LeanDa.WithHash
 import LeanDa.Commitment

@@ -36,7 +36,7 @@ Everything else exists once, leaves first:
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - `doc/lean_xmss/`, `doc/lean_sphincs/`: the schemes' specs.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). Each project's `Statement/` (`formal/isa`, `formal/snark`, `formal/guest`, the schemes' and `formal/common`) holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`).
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). Each project's `Statement/` (`formal/isa`, `formal/snark`, `formal/zkvm`, `formal/guest`, the schemes' and `formal/common`) holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`).
 
 Rules:
 
@@ -51,7 +51,7 @@ Rules:
 
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` ("Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
-- **Rust that `formal/` transcribes** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/isa/Isa/Statement/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/guest/Guest/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/snark/Snark/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **Rust that `formal/` transcribes** (the verifier, the guest, the schemes' hash inputs, the executor (both trees' `cpu/execute.rs`, in `formal/isa/Isa/Statement/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/guest/Guest/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the wire encoding in `formal/zkvm/Zkvm/Wire/Encoding.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/guest/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/guest/tests/GuestTests/Programs.lean` (`formal/guest/scripts/regen-guest.sh`), the count in `tests/GuestTests/Expand.lean`.
 - **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.
@@ -122,7 +122,7 @@ cargo leanvm-bench --prover stable fibonacci --n <steps>
 ## Three verifiers, one protocol
 
 1. **Rust**, `crates/verifier`: what `AggregateProof::verify` and `cpu::verify` run. No dependencies, `unsafe`, `core::arch`, `cfg(target_arch)` or threads.
-2. **Lean**, `formal/snark/Snark/Statement/Verifier/` (its constants in `formal/pcs/Pcs/Statement/Parameters.lean`): the reference, and the trusted statement of the soundness proof. `formal/check-all.sh vectors` pins it against the Rust.
+2. **Lean**, `formal/zkvm/Zkvm/Statement/Verifier/` (its constants in `formal/pcs/Pcs/Statement/Parameters.lean` and `formal/common/Common/Statement/Grinding.lean`): the reference, and the trusted statement of the soundness proof. `formal/check-all.sh vectors` pins it against the Rust.
 3. **Recursive**, `guests/lean_ethereum.py`.
 
 Security and Fiat-Shamir:

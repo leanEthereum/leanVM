@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Whir.Template
 public import Guest.Memory.Uniform
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The frame-size bound of an opening arm

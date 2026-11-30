@@ -11,7 +11,7 @@ encodings: a number is itself; a pair, its two parts in order; a list, its lengt
 elements; a function on `Fin n`, its values in order (its length is in its type). Every other type
 is encoded as one of these (`Encode.via`): a structure as the tuple of its fields, a choice among
 constructors as the constructor's index and its fields. Here the generic instances and the field
-words; the proof system's types are `Snark/Statement/CostMachine.lean`'s, the guest's
+words; the proof system's types are `Zkvm/Statement/CostMachine.lean`'s, the guest's
 `Guest/Statement/LeanVmGuest.lean`'s.
 -/
 

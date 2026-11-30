@@ -1,7 +1,6 @@
 module
 
-public import Pcs.Statement.Prover.Script
-public import Snark.Statement.Verifier.Lib
+public import Common.Statement.Prover.Script
 
 /-!
 # Running a prover's script against the verifier's program

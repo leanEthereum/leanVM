@@ -13,7 +13,6 @@ public import Guest.EndSound
 public import Guest.Located.ReplayFast
 public import Guest.Facts.BytecodeShape
 public import Guest.Located.ReplayUnfolds
-public import Guest.Facts.BytecodeShape
 
 /-!
 # The guest's soundness

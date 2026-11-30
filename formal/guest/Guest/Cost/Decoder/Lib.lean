@@ -1,13 +1,13 @@
 module
 
-public import Snark.Cost.Extractor.CompiledEntry
+public import Zkvm.Cost.Extractor.CompiledEntry
 public import Guest.DecodeR.DecodeSites
 public import Guest.Functions.Sig.Bytes
 public import Guest.Fast.DiscreteLog
 public import Guest.Cost.Rules.Flat
-public import Snark.Cost.Lang.Flat.Read
+public import Zkvm.Cost.Lang.Flat.Read
 public import Guest.Cost.Lang.Flat.Encode
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The fast decoder's library, for `ram_compile`
@@ -16,7 +16,7 @@ The encodings of the fast decoder's types, its tables as literals of the program
 the preconditions, `open_stacked`'s tables, the sites' cells, the queries' shapes), the forms the
 compiler reads (the entry map's constants and `osMaxCalls` as numbers, a query shape from its
 table, a cell's bits as their number), and the measures of the recursions the compiler cannot
-find. It extends the extractor's chain (`Snark/Cost/Extractor/CompiledEntry.lean`): the decoder's
+find. It extends the extractor's chain (`Zkvm/Cost/Extractor/CompiledEntry.lean`): the decoder's
 functions follow the extractor's, share its compiled library and its rewrites, and their chains'
 names (`f.c<k>`) do not collide with its.
 -/

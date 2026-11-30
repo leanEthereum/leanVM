@@ -26,8 +26,6 @@ so a change to a phase's checks or returned value changes its `xOf`, here, and n
 * ring switching, `ringSwitch`: the grind, the challenges, then `ringOf` (`ringSwitch_eq`);
 * `verifyStackedOpening`: its checks as one `require (StackedOk claims)`, the challenge, then WHIR
   (`verifyStackedOpening_nf`).
-
-leanVM's own phases are `Snark/Verifier/Phases.lean`'s.
 -/
 
 namespace LeanVM.Protocol.Verifier

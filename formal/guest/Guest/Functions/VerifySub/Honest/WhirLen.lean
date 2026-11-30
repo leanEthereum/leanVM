@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.VerifySub.Honest.KidsB
-public import Snark.Verifier.DeferredShape
+public import Zkvm.Verifier.DeferredShape
 public import Pcs.Verifier.WhirTarget
 
 /-!

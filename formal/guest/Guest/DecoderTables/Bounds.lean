@@ -2,7 +2,7 @@ module
 
 public import Guest.DecoderTables.Entries
 public import Guest.Fast.PreSig
-import all Snark.Extraction.Fast.SortedMap
+import all Zkvm.Extraction.Fast.SortedMap
 
 /-!
 # The guest's tables, their largest entries, by evaluation

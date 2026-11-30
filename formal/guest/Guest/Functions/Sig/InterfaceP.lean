@@ -16,7 +16,7 @@ public import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Snark.Facts.Verifier
+public import Zkvm.Facts.Verifier
 public import Guest.Functions.Main.FramesP
 public import Guest.Pack.verify_sig_lean_sphincs.Core
 public import Guest.Functions.Sig.XmssSegT

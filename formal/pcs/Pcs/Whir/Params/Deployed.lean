@@ -2,9 +2,9 @@ module
 
 public import Pcs.Proximity.AffineCombinerDeployedTable
 import Pcs.Parameters.Whir
-public import Pcs.Statement.Multilinear
+public import Common.Statement.Multilinear
 public import Pcs.Statement.Parameters
-public import Pcs.Statement.Sumcheck
+public import Common.Statement.Sumcheck
 public import Pcs.Statement.Whir
 import Pcs.Whir.Sound.Descent
 import Pcs.Whir.Sound.FoldRoundCwyz

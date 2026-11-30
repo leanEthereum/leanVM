@@ -11,11 +11,11 @@ module
 public import Guest.Child.Merkle
 public import Guest.Child.StackLog
 public import Guest.Start
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 public import Guest.WithHashBridge
 public import Guest.WithHash
-public import Snark.EndToEnd.Sound.Moves
-import Snark.Piop.LeanIsa.Complete
+public import Zkvm.EndToEnd.Sound.Moves
+import Zkvm.Piop.LeanIsa.Complete
 public import Guest.Facts.BytecodeShape
 
 /-!

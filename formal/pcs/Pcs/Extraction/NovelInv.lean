@@ -19,7 +19,7 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 * `novelInv κ y`: the inverse additive NTT in the novel basis on the points `x_v`, `v < 2^κ`
   (`Pcs/Extraction/Novel.lean` proves it inverts the encoding).
 
-The knowledge extractor (`Snark/Extraction/Extractor.lean`) and the agreement-set extractor's
+leanVM's knowledge extractor and the agreement-set extractor's
 descent (`Pcs/Whir/Sound/DescentV.lean`) decode with it. Every definition is computable.
 
 **Credits.** The inverse novel-basis transform is the inverse additive NTT of Lin, Chung and Han

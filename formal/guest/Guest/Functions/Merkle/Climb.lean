@@ -9,7 +9,7 @@ module
 public import Guest.Functions.Merkle.Meaning
 public import Guest.Functions.Opening.Meaning
 public import Snark.FiatShamir.KeccakHash
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Climbing at the deployed hash

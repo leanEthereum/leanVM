@@ -24,7 +24,7 @@ or `store` its address's limbs; any other step `1`. A program's size is the limb
 numbers it is written with.
 
 Values are encoded as lists of numbers by `Cost/Statement/Encoding.lean`; the knowledge extractor a
-program computes is `Snark/Statement/CostMachine.lean`'s, the guest decoder
+program computes is `Zkvm/Statement/CostMachine.lean`'s, the guest decoder
 `Guest/Statement/LeanVmGuest.lean`'s. `LIMITATIONS.md` says what the end statements leave out.
 -/
 

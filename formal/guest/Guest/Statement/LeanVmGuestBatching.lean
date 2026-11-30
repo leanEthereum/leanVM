@@ -1,6 +1,6 @@
 module
 
-public import Snark.Statement.LeanVm
+public import Zkvm.Statement.LeanVm
 
 /-!
 # The leanISA guest program: the batching of the children's claims

@@ -2,25 +2,25 @@ import Snark.Bridges.ToArkLib.Typed.Batch
 import Snark.Bridges.ToArkLib.Oracles
 import Snark.Piop.Field
 import Mathlib.Data.ZMod.Defs
-import Snark.Bridges.ToClean.ComponentPolynomial
-import Snark.Piop.Arithmetization.Statement
+import Zkvm.Bridges.ToClean.ComponentPolynomial
+import Zkvm.Piop.Arithmetization.Statement
 import Snark.FiatShamir.KeccakHash
 import Common.Statement.Fast.Keccak
 import Guest.Statement.LeanVmGuest
 import Guest.AcceptableChild
 import Guest.Facts.MerkleLeaf
-import Snark.Piop.LeanIsa
-import Snark.EndToEnd.Front.LayoutInstance
-import Snark.Piop.LeanIsa.Sound
-import Snark.EndToEnd.LeanVM
+import Zkvm.Piop.LeanIsa
+import Zkvm.EndToEnd.Front.LayoutInstance
+import Zkvm.Piop.LeanIsa.Sound
+import Zkvm.EndToEnd.LeanVM
 import Guest.Prover.EndChild
-import Snark.EndToEnd.KnowledgeSoundness
-import Snark.EndToEnd.LeanVMSound
-import Snark.EndToEnd.ErrorBounds
-import Snark.EndToEnd.LeanVMSoundAS
-import Snark.FiatShamir.WithHash
-import Pcs.Bridges.ToCompPoly.PowerBatching
-import Snark.Piop.Spine.Seams
+import Zkvm.EndToEnd.KnowledgeSoundness
+import Zkvm.EndToEnd.LeanVMSound
+import Zkvm.EndToEnd.ErrorBounds
+import Zkvm.EndToEnd.LeanVMSoundAS
+import Zkvm.FiatShamir.WithHash
+import Common.Bridges.ToCompPoly.PowerBatching
+import Snark.M3.Seams
 import Snark.Bridges.ToCompPoly.ProductTree
 import Snark.Bridges.ToCompPoly.PartialSum
 import Snark.Piop.Fingerprint
@@ -575,42 +575,19 @@ end
 section
 
 /-!
-# The leanVM front page, locked: completeness
+# The leanVM front page, locked: completeness's numbers
 
-Statement locks of `Snark/EndToEnd/LeanVM.lean`: completeness in the two-oracle random-oracle
-model (a step of the proof of `LeanVM.Completeness`, locked in `GuestTests.Protocol.Typed`)
-and its numbers, with the axioms each depends on. Knowledge soundness is locked in
-`GuestTests.Protocol.Typed`.
+Statement lock of `Zkvm/EndToEnd/LeanVM.lean`: the completeness error's numbers (a step of the proof of `LeanVM.Completeness`, locked in `GuestTests.Protocol.Typed`), with the axioms they depend on.
 -/
 
-open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
-
-example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hl : LeanVM.WithinLimits t)
-    (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
-    (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
-    Pr{let z ← experiment (honestProver prog input t ρ fuel)}[z.1.2 = false] ≤
-      completenessError fuel :=
-  completenessRom hv hl hbudget hρ hfuel
+open LeanVM
 
 example : completenessError (2 ^ 35) ≤ (2 : ENNReal)⁻¹ ^ 257 := completenessError_le
-
-/-- info: 'LeanVM.completenessRom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms completenessRom
 
 /--
 info: 'LeanVM.completenessError_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms completenessError_le
-
-/-! ## The statement of `Snark/FiatShamir/Rom/Statement.lean` -/
-
-example : CompletenessRom := completenessRom_holds
-
-/--
-info: 'LeanVM.completenessRom_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms completenessRom_holds
 
 end
 
@@ -620,9 +597,9 @@ section
 /-!
 # leanVM's statements, locked
 
-Statement locks of `Snark/EndToEnd/KnowledgeSoundness.lean` and `Snark/EndToEnd/LeanVMRpm.lean`:
+Statement locks of `Zkvm/EndToEnd/KnowledgeSoundness.lean` and `Zkvm/EndToEnd/LeanVMRpm.lean`:
 knowledge soundness and completeness in the
-random-permutation model (`Snark/Statement/LeanVm.lean`), the statements of the specification, and their
+random-permutation model (`Zkvm/Statement/LeanVm.lean`), the statements of the specification, and their
 numbers, with the axioms each depends on.
 -/
 
@@ -674,7 +651,7 @@ section
 /-!
 # leanVM in the random-oracle model, locked
 
-Statement locks of `Snark/EndToEnd/LeanVMSound.lean`: the verifier for any hash and permutation,
+Statement locks of `Zkvm/EndToEnd/LeanVMSound.lean`: the verifier for any hash and permutation,
 the deployed verifier, and the numbers of the two-oracle random-oracle model (a step of the proof
 of `LeanVM.KnowledgeSoundness`, locked in `GuestTests.Protocol.Typed`), with the axioms each
 depends on.

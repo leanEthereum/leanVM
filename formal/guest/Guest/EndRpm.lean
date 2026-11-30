@@ -11,8 +11,8 @@ module
 
 public import Guest.EndFinal
 public import Guest.Complete
-public import Snark.EndToEnd.LeanVMRpm
-public import Snark.EndToEnd.KnowledgeSoundness
+public import Zkvm.EndToEnd.LeanVMRpm
+public import Zkvm.EndToEnd.KnowledgeSoundness
 public import Guest.Statement.LeanVmGuest
 public import Guest.Statement.Corollaries
 public import Common.Transfer
@@ -22,9 +22,9 @@ public import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Snark.Facts.Verifier
-public import Snark.Facts.Limits
-public import Snark.FiatShamir.WithHash
+public import Zkvm.Facts.Verifier
+public import Zkvm.Facts.Limits
+public import Zkvm.FiatShamir.WithHash
 public import Guest.AcceptableChild
 public import Guest.Facts.BytecodeShape
 
@@ -35,8 +35,8 @@ public import Guest.Facts.BytecodeShape
 
 The guest's own theorems involve no oracle: `guest_knowledge` (every valid execution decodes),
 `decode_binds` and `guest_complete` are about executions and the deployed Keccak. Here they are
-composed with the protocol's theorems in the random-permutation model (`Snark/Statement/LeanVm.lean`,
-`Snark/EndToEnd/LeanVMRpm.lean`):
+composed with the protocol's theorems in the random-permutation model (`Zkvm/Statement/LeanVm.lean`,
+`Zkvm/EndToEnd/LeanVMRpm.lean`):
 
 * `aggregate_knowledge`: in the random-permutation experiment, the verifier accepts a proof of the
   guest from which no execution is extracted (`transcriptExtractor`, on the adversary's transcript), or

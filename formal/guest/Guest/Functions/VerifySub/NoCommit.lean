@@ -7,10 +7,10 @@
 
 module
 
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Functions.Tables.RunF
 public import Guest.Functions.VerifySub.Split
-public import Snark.Verifier.KeccakPack
+public import Zkvm.Verifier.KeccakPack
 
 /-!
 # Phases without commitments

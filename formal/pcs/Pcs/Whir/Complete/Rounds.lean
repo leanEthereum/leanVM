@@ -17,7 +17,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
-import Pcs.ToMathlib.Finset
+import Common.ToMathlib.Finset
 
 -- LeanVM/Protocol/Whir/Complete/MulX.lean
 section

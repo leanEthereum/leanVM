@@ -7,12 +7,12 @@
 
 module
 
-public import Snark.Statement.LeanVm
-public import Snark.Facts.Verifier
+public import Zkvm.Statement.LeanVm
+public import Zkvm.Facts.Verifier
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Snark.EndToEnd.Front.PubPhase
+public import Zkvm.EndToEnd.Front.PubPhase
 public import Guest.JumpTable
 public import Guest.Statement.LeanVmGuest
 public import Guest.Facts.Guest

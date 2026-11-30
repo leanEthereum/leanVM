@@ -3,7 +3,7 @@ module
 public import Pcs.Whir.Sound.Tuple
 import Pcs.Extraction.Novel
 public import Pcs.Extraction.NovelInv
-public import Pcs.Statement.Prover.Script
+public import Common.Statement.Prover.Script
 public import Pcs.Statement.Whir
 public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 public import Pcs.Whir.Sound.Descent

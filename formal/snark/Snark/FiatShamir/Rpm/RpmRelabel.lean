@@ -1,12 +1,13 @@
 /-
   Snark.FiatShamir.Rpm.RpmRelabel
 
-  The random-permutation experiment of `Snark/Statement/LeanVm.lean`, on lane states, is the real world
+  The random-permutation experiment on lane states is the real world
   of `common`'s transfer game, on byte states.
 -/
 
 module
 
+public import Common.Statement.Verifier.Transcript
 public import Snark.FiatShamir.Rpm.Game
 import Common.Keccak
 public import Snark.FiatShamir.WithHash

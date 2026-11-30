@@ -19,7 +19,7 @@ public import Guest.Functions.Tables.VerifyTablesComplete.FInBuf
 public import Guest.Functions.Tables.VerifyTablesComplete.ABc
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 public import Guest.Functions.Tables.VerifyTablesComplete.BMain
 
 /-!

@@ -1,9 +1,8 @@
 module
 
-public import Snark.Statement.LeanVm
+public import Common.Statement.Verifier.Transcript
 import Common.Prob
 public import Snark.FiatShamir.WithHash
-public import Snark.FiatShamir.Rom.Statement
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import ArkLib.Data.Polynomial.FrobeniusContraction
@@ -11,7 +10,6 @@ public import ArkLib.Data.Polynomial.ResultantDegree
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Clean.Air.FlatEnsemble
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Multivariate.Eval
 public import CompPoly.Univariate.Lagrange
@@ -20,8 +18,6 @@ public import Mathlib.Tactic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import Snark.FiatShamir.Rpm.Paths
-import Snark.Facts.Verifier
-import Snark.Verifier.Load
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
@@ -155,7 +151,7 @@ theorem exists_det {α γ : Type} (g : α × KeccakCalls.QueryCache → ProbComp
 
 /-! ## The random-permutation experiments -/
 
-/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Snark/Statement/LeanVm.lean`) on `π` and
+/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` on `π` and
 `π⁻¹`. -/
 noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec KeccakState) (StateT (Common.PermutationEdges KeccakState × PermutationTranscript) ProbComp) :=
   fun q ↦ loggedRandomPermutationOracles (.inr q)
@@ -281,7 +277,7 @@ section
 * `toRHF`: the verifier's calls, read on bytes;
 * `ofRHF`, `romAdv`: the random-oracle adversary of the transfer (`Common.advS2`, the adversary
   with the indifferentiability simulator), its queries read back on lanes, as an adversary with
-  coins against the two oracles of `Statement.lean`;
+  coins against the two oracles (`KeccakCalls`);
 * `cmap`: a cache of the byte oracles read on lanes.
 -/
 
@@ -303,7 +299,7 @@ abbrev D2Spec := Common.dSpec2 Bytes Common.DigestBytes Common.KState
 /-- The two random oracles of `common`, on bytes: the hash and the permutation calls. -/
 abbrev HFS := Common.hfSpec Bytes Common.DigestBytes Common.KState
 
-/-- The two oracles of `Statement.lean`, with coins. -/
+/-- The two oracles (`KeccakCalls`), with coins. -/
 abbrev CSpec := unifSpec + KeccakCalls
 
 /-- A query on lanes, from a query on bytes. -/
@@ -325,7 +321,7 @@ def advR {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) 
     OracleComp RSpec (α × PermutationTranscript) :=
   (simulateQ logRel A).run []
 
-/-- The two oracles of `Statement.lean`, read on bytes. -/
+/-- The two oracles (`KeccakCalls`), read on bytes. -/
 def toRHF : QueryImpl KeccakCalls (OracleComp HFSpec)
   | .inl m => Digest256.ofRpm <$> Common.hQuery (E := Common.KRest) (C := Common.KCap) m
   | .inr s => KState.ofRpm <$> Common.fQuery (Msg := Bytes) (KState.toRpm s)

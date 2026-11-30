@@ -13,7 +13,7 @@ public import Guest.EndLoc
 public import Guest.Located.Interface
 public import Guest.Functions.Main.SoundV
 public import Guest.Binding
-public import Snark.EndToEnd.LeanVMSound
+public import Zkvm.EndToEnd.LeanVMSound
 public import Guest.Facts.BytecodeShape
 
 /-!

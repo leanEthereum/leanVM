@@ -2,7 +2,7 @@ module
 
 public import Guest.Statement.LeanVmGuest
 public import Isa.Statement.Execute
-public import Snark.Statement.Prover.Prove
+public import Zkvm.Statement.Prover.Prove
 public import Guest.Statement.Data.AdviceHints
 
 /-!

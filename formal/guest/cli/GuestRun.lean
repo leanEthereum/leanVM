@@ -1,10 +1,10 @@
 import Guest.Statement.LeanVmGuestProver
 import Guest.Bytecode
 import Guest.Cli.GuestCase
-import Snark.Statement.Prover.Prove
+import Zkvm.Statement.Prover.Prove
 import Guest.Prover.Fast.Guest
-import Snark.Facts.Verifier
-import Snark.Cli.Execute
+import Zkvm.Facts.Verifier
+import Zkvm.Cli.Execute
 
 /-!
 # `guest-run`: the guest's prover in Lean, from a node's statement and witness

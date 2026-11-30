@@ -11,7 +11,7 @@
 module
 
 public import Guest.Statement.LeanVmGuest
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 public import Guest.Statement.LeanVmGuestCompleteness
 public import Guest.Batch.Bounded
 public import Common.DigestBytes

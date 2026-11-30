@@ -1,4 +1,4 @@
-import Snark.Piop.BusSecurity
+import Snark.M3.BusSecurity
 import SnarkTests.Protocol.Bus
 
 /-!

@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.Piop.Spine.Instance
+public import Snark.M3.Instance
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import CompPoly.Multivariate.Operations
 import Mathlib.Algebra.MvPolynomial.CommRing
@@ -24,7 +24,7 @@ on every row, slot 0 its constant domain separator, and one boundary block pulls
 column 0 is `[1, 1]` in some order; column 1 is a count column; there is no Keccak region and no derived column;
 the degree bound is 2.
 `M3Holds` on it is decided by evaluation, and each of its clauses can be made to fail alone
-(`tests/SnarkTests/Protocol/TableSumcheck.lean`).
+(leanVM's project tests it).
 -/
 
 namespace LeanVMTests.Protocol.Toy

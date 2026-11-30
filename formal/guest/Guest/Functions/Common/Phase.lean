@@ -7,8 +7,8 @@
 
 module
 
-public import Snark.FiatShamir.RunWithHash
-import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.RunWithHash
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # A phase of openings

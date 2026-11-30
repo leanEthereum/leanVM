@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Common.Atoms
 public import Guest.Functions.Common.Basic
 import Guest.StmtsAppend
-public import Pcs.Verifier.EqKernel
+public import Common.Verifier.EqKernel
 
 /-!
 # `eqtree` (TRIAGE #23)

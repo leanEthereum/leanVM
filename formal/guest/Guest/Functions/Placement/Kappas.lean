@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Placement.InterfaceP
 public import Guest.Functions.Tables.Basic
-public import Snark.Facts.Layout
+public import Zkvm.Facts.Layout
 
 /-!
 # The committed columns' sizes

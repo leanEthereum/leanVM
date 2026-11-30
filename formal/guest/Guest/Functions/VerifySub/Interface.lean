@@ -22,7 +22,7 @@ public import FastFields.FieldWords
 public import Guest.Functions.Common.Basic
 public import Guest.CoreData
 public import Guest.Statement.LeanVmGuestBatching
-import Snark.Facts.Verifier
+import Zkvm.Facts.Verifier
 
 /-!
 # `verify_sub` (TRIAGE G #71): the interface

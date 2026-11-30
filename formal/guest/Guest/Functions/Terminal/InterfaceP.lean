@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Functions.Tables.InterfaceP
 public import Guest.Functions.Placement.InterfaceP
 public import Guest.Functions.KeccakGkr.InterfaceP

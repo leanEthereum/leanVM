@@ -11,7 +11,7 @@ public import Guest.Functions.VerifySub.Ends
 public import Guest.Functions.Whir.CompleteIface
 public import Guest.Functions.VerifySub.CompleteSpec
 public import Guest.Functions.VerifySub.Sizes
-public import Snark.FiatShamir.Compile.RunPure
+public import CompPoly.Fields.Binary.BF64
 
 /-!
 # The segments of an honest child's run

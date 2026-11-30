@@ -8,13 +8,13 @@
 
 module
 
-public import Snark.EndToEnd.Complete.Rom
+public import Zkvm.EndToEnd.Complete.Rom
 public import Guest.Statement.LeanVmGuest
-public import Snark.FiatShamir.WithHashBridge
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
 public import Guest.WithHash
-import Snark.Piop.LeanIsa.Complete
-import Snark.Piop.Arithmetization.Completeness.Theorem
+import Zkvm.Piop.LeanIsa.Complete
+import Zkvm.Piop.Arithmetization.Completeness.Theorem
 
 /-!
 # The honest prover of a child

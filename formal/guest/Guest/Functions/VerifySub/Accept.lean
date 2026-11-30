@@ -8,8 +8,8 @@ module
 
 public import Guest.Functions.VerifySub.Split
 public import Guest.Functions.Whir.Run
-public import Snark.FiatShamir.WithHash
-public import Snark.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHashBridge
 
 /-!
 # Acceptance from the phases' runs

@@ -1,7 +1,7 @@
 module
 
 public import Guest.Cost.Decoder.CompiledEntry
-public import Snark.Cost.Price.Extractor.LinkKit
+public import Zkvm.Cost.Price.Extractor.LinkKit
 public import Guest.Cost.Price.Decoder.CellTabs
 public meta import Lean.Elab.Tactic
 

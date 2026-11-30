@@ -1,11 +1,11 @@
 module
 
-public import Snark.Extraction.Fast.SortedMap
+public import Zkvm.Extraction.Fast.SortedMap
 public import Mathlib.Data.Nat.Notation
 import Mathlib.Tactic.Set
 import Mathlib.Tactic.ByContra
 import Mathlib.Data.List.Nodup
-import all Snark.Extraction.Fast.SortedMap
+import all Zkvm.Extraction.Fast.SortedMap
 
 /-!
 # The decoder's count-driven searches, by sorting and binary search

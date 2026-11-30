@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Whir.VanishCert
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The vanishing tables

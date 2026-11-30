@@ -9,7 +9,7 @@
 module
 
 public import Guest.Functions.Sumcheck.MeaningP
-public import Snark.Facts.Verifier
+public import Zkvm.Facts.Verifier
 import Guest.Functions.Tables.Base
 import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.

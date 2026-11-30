@@ -1,6 +1,10 @@
 import Guest.Statement.Corollaries
-import Snark.EndToEnd.LeanVMRpmAS
-import Snark.Cost.Side
+import Zkvm.EndToEnd.LeanVMRpmAS
+import Zkvm.Cost.Side
+import Zkvm.FiatShamir.WithHash
+import Zkvm.EndToEnd.Errors
+import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
+import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # The end statements against their capped forms

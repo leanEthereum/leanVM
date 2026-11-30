@@ -1,6 +1,6 @@
 module
 
-public import Pcs.Statement.Multilinear
+public import Common.Statement.Multilinear
 
 /-!
 # Tables as arrays

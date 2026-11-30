@@ -8,7 +8,7 @@
 module
 
 public import Pcs.RingVerifier
-public import Snark.Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # `ring_switch_target`'s algebra

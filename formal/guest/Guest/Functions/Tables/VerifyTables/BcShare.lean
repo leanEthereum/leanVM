@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Tables.VerifyTables.Fresh
 public import Guest.Functions.FiatShamir.TailRound
 public import Guest.Functions.Gkr.Spec
-public import Snark.EndToEnd.Complete.BusShare
+public import Zkvm.EndToEnd.Complete.BusShare
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
 public import Guest.Data.NameStrings

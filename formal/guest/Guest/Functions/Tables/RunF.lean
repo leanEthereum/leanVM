@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Common.Run
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Runs on the carried sponge, split

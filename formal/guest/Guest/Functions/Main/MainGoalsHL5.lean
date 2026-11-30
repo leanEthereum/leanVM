@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Main.MainGoalsHKid
 public import Guest.AcceptableChild
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 public import Guest.Data.NameStrings
 
 /-!

@@ -9,7 +9,7 @@
 module
 
 public import Guest.Functions.KeccakGkr.LayerW
-public import Snark.Piop.Keccak.Rmfe
+public import Zkvm.Piop.Keccak.Rmfe
 import Guest.StmtsAppend
 
 /-!

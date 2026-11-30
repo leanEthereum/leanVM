@@ -10,9 +10,8 @@
 module
 
 public import Snark.Statement.Prover.Run
-public import Pcs.Whir.Complete.Script
+public import Common.RoundByRound.Script
 public import Snark.FiatShamir.Compile.Rom.Complete
-public import Snark.Verifier.Cost
 public import Snark.FiatShamir.WithHash
 
 /-!
@@ -190,25 +189,6 @@ theorem simulateQ_runScript (P : VerifierProgram Bool) {β : Type} (Hs : Script 
     simulateQ impl (runScriptWithHash callKeccak256 callKeccakF1600 P Hs seed fuel) =
       runScriptWithHash (implH impl) (implF impl) P Hs seed fuel := by
   rw [runScript_eq_proveM, runScript_eq_proveM, simulateQ_proveM]
-
-/-- The seed commutes with simulation. -/
-theorem simulateQ_seedWith (bytecode : List K) (publicInput : Digest256) :
-    simulateQ impl (seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput) =
-      seedWithHash (implH impl) (implF impl) bytecode publicInput := by
-  rw [← seedRun_leanVmSeed, ← seedRun_leanVmSeed, simulateQ_seedRun]
-
-/-- **The seed, then the runner, commute with simulation.** -/
-theorem simulateQ_seedRunScript (bytecode : List K) (publicInput : Digest256) (P :
-    VerifierProgram Bool)
-    {β : Type} (Hs : Script β) (fuel : ℕ) :
-    simulateQ impl (do
-        let seed ← seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput
-        runScriptWithHash callKeccak256 callKeccakF1600 P Hs seed fuel) = (do
-      let seed ← seedWithHash (implH impl) (implF impl) bytecode publicInput
-      runScriptWithHash (implH impl) (implF impl) P Hs seed fuel) := by
-  rw [simulateQ_bind, simulateQ_seedWith]
-  congr 1; funext seed
-  exact simulateQ_runScript impl P Hs seed fuel
 
 end Commute
 

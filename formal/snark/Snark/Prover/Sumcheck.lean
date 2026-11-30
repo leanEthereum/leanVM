@@ -8,8 +8,8 @@
 module
 
 public import Snark.Prover.Corr
-public import Pcs.Statement.Prover.Script
-public import Snark.EndToEnd.Complete.Sumcheck
+public import Common.Statement.Prover.Script
+public import Snark.Gadgets.SumcheckComplete
 public import Snark.Piop.Field
 import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.Polynomial.BigOperators

@@ -7,7 +7,7 @@
 
 module
 
-import Pcs.Bridges.ToCompPoly.Multilinear
+import Common.Bridges.ToCompPoly.Multilinear
 public import CompPoly.Multilinear.Basic
 
 /-!

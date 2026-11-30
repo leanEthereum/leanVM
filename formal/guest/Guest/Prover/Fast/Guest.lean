@@ -1,4 +1,4 @@
-import Snark.Prover.Fast.Prover
+import Zkvm.Prover.Fast.Prover
 import Guest.Statement.LeanVmGuestProver
 
 /-!

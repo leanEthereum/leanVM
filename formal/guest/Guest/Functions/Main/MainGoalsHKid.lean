@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Main.MainGoalsHBase
 public import Guest.Functions.Main.KidsAt
-public import Snark.Verifier.Load
+public import Zkvm.Verifier.Load
 public import Guest.AcceptableChild
 
 /-!

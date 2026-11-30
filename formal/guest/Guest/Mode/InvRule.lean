@@ -1,7 +1,7 @@
 module
 
 public import Guest.Mode.InvJump
-public import Snark.Prover.ExecuteCompleteX
+public import Zkvm.Prover.ExecuteCompleteX
 
 /-!
 # The invariant and its rule

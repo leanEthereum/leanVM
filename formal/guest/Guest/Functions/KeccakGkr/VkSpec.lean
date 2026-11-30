@@ -7,8 +7,8 @@
 module
 
 public import Guest.Functions.KeccakGkr.LayerSpec
-public import Snark.Piop.Keccak.SlotWeights
-import Snark.Piop.Keccak.LayerSum
+public import Zkvm.Piop.Keccak.SlotWeights
+import Zkvm.Piop.Keccak.LayerSum
 
 /-!
 # `verify_keccak`'s specification on the carried sponge

@@ -9,8 +9,8 @@
 module
 
 public import Guest.Batch.RomSpec
-public import Snark.EndToEnd.Sound.Statements
-public import Snark.FiatShamir.WithHash
+public import Zkvm.EndToEnd.Sound.Statements
+public import Zkvm.FiatShamir.WithHash
 public import Guest.AcceptableChild
 public import Guest.Facts.BytecodeShape
 

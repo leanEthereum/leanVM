@@ -12,7 +12,7 @@ public import Guest.Functions.FiatShamir.Templates
 public import Guest.Batch.Run
 public import Guest.Functions.Common.Atoms
 public import Guest.Functions.Sumcheck.MeaningP
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The batching's sponge

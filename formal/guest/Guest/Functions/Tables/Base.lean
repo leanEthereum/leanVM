@@ -12,7 +12,7 @@ public import Guest.Functions.Common.Basic
 public import Guest.CoreLemmas
 public import Guest.Value.Keccak
 public import Guest.Value.Bits
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # The function level of the bus and the tables: vocabulary

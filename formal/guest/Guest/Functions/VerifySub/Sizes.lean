@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Tables.InterfaceP
 public import Guest.Functions.Common.Run
-import Snark.Facts.Layout
+import Zkvm.Facts.Layout
 
 /-!
 # The sizes and the layout's logarithms

@@ -16,6 +16,21 @@ import Common.Field
 import Common.FieldBits
 import Common.RoundByRound.SpecRules.Frame
 import Common.RoundByRound.Strategy
+import Common.KeccakLanes
+import Common.Stack
+import Common.Verifier.EqKernel
+import Common.Verifier.Tables
+import Common.Verifier.Multiaffine
+import Common.RoundByRound.Script
+import Common.RoundByRound.Prob
+import Common.Bridges.ToCompPoly.Multilinear
+import Common.Bridges.ToCompPoly.Stacking
+import Common.Bridges.ToCompPoly.AmbientStacking
+import Common.Bridges.ToCompPoly.PowerBatching
+import Common.Bridges.ToArkLib.InnerProduct
+import Common.Proximity.Ood
+import Common.ToMathlib.List
+import Common.ToMathlib.Finset
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of

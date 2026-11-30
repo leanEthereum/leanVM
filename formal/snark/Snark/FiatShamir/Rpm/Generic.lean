@@ -3,11 +3,12 @@
 
   The transfer from the random-permutation model to the two-oracle random-oracle model for any
   adversary querying `π` and `π⁻¹`, followed by any computation over the verifier's calls that
-  follows the duplex discipline: the step of `LeanVMRpm.lean`'s proof, for other verifiers.
+  follows the duplex discipline: the step of leanVM's completeness proof, for any verifier.
 -/
 
 module
 
+public import Snark.FiatShamir.Rpm.Error
 public import Snark.FiatShamir.Rpm.Transfer
 public import Snark.FiatShamir.WithHash
 import Snark.FiatShamir.Rpm.RomRelabel
@@ -21,8 +22,8 @@ import Snark.FiatShamir.Rpm.RpmRelabel
 `runAdversaryThen A V` (`Protocol/WithHash.lean`), here `detRunLogged A V` for a deterministic
 adversary (`Game.lean`, where `rpmRunLogged_le_det` bounds an adversary with coins by one): an
 adversary `A` against the lazily sampled permutation (its queries recorded, as in
-`knowledgeSoundnessExperiment`), then a computation `V` on its output over the calls of
-`Statement.lean`, with Keccak-256 the sponge over the same permutation and Keccak-f[1600] the
+`knowledgeSoundnessExperiment`), then a computation `V` on its output over the calls
+`KeccakCalls`, with Keccak-256 the sponge over the same permutation and Keccak-f[1600] the
 permutation; its outputs and the transcript. It is the real world of a transfer game
 (`detRunLogged_evalDistEq`), and `Common.keccak256_transfer2` moves it to the random-oracle game
 of the adversary with the indifferentiability simulator, an event of which is bounded by one of

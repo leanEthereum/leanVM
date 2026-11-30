@@ -1,7 +1,7 @@
 module
 
 public import Guest.Cost.Price.Decoder.LinkWhirLevel
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The decoder's readers within their bounds: a child's proof

@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Merkle.Climb
 public import Guest.Functions.Opening.Interface
 public import Guest.AcceptableChild
-public import Snark.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHashBridge
 public import Guest.Facts.MerkleLeaf
 
 /-!

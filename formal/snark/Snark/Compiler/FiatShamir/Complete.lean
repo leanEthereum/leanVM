@@ -8,9 +8,9 @@
 
 module
 
+public import Snark.FiatShamir.Compile.Rom.Honest
 public import Snark.Compiler.FiatShamir.Calls
 public import Snark.FiatShamir.Rpm.Transfer
-public import Snark.EndToEnd.Complete.Rom
 public import Snark.FiatShamir.ExperimentBridge
 public import Snark.FiatShamir.WithHashBridge
 public import Snark.Prover.Refine

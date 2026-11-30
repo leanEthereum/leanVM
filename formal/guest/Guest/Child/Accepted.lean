@@ -10,8 +10,8 @@ module
 public import Guest.AcceptableChild
 public import Guest.Child.Reads
 public import Guest.Functions.VerifySub.Sizes
-public import Snark.Verifier.Phases
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Phases
+public import Zkvm.Verifier.Claims
 public import Guest.Facts.BytecodeShape
 
 /-!

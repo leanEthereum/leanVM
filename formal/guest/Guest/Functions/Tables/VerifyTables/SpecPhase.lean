@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Functions.Tables.VerifyTables.SpecTotals
 public import Guest.Functions.Sumcheck.Run
 public import Guest.Functions.Gkr.Spec

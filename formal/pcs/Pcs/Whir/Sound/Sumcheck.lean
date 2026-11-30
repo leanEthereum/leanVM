@@ -8,9 +8,10 @@
 
 module
 
-public import Pcs.Statement.Multilinear
+public import Common.Statement.Multilinear
 import Pcs.Proximity.Counting
 public import Common.FieldBits
+public import Common.Verifier.Multiaffine
 public import Pcs.Statement.Scheme
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
@@ -73,65 +74,11 @@ def bitsL {n : ℕ} (p : Fin n → Bool) : List E := List.ofFn fun i ↦ bitE (p
 
 /-! ## Multiaffine weights -/
 
--- `IsMultiaffine` is the statement's (`Pcs/Statement/Scheme.lean`).
+-- `IsMultiaffine` is the statement's (`Common/Statement/Stack.lean`), its closure lemmas
+-- `Common/Verifier/Multiaffine.lean`'s.
 
 end
 end LeanVM.Protocol.Whir.Sound
-
-namespace LeanVM.Protocol.IsMultiaffine
-
-open LeanVM.Parameters
-
-@[expose] public section
-
-variable {n : ℕ} {Φ Ψ : List E → E}
-
-/-- Affine in the first coordinate. -/
-theorem head (hΦ : IsMultiaffine (n + 1) Φ) (r : List E) (hr : r.length = n) (X : E) :
-    Φ (X :: r) = (1 - X) * Φ (0 :: r) + X * Φ (1 :: r) := by
-  have := hΦ (0 :: r) (by simp [hr]) 0 (Nat.succ_pos n) X
-  simpa using this
-
-/-- Binding a prefix keeps the weight multiaffine. -/
-theorem append {m : ℕ} (hΦ : IsMultiaffine (m + n) Φ) (pre : List E) (hpre : pre.length = m) :
-    IsMultiaffine n fun r ↦ Φ (pre ++ r) := by
-  intro l hl k hk X
-  have h := hΦ (pre ++ l) (by simp [hl, hpre]) (pre.length + k) (by omega) X
-  simpa [List.set_append_right _ _ (Nat.le_add_right _ _)] using h
-
-/-- Sums of multiaffine weights are multiaffine. -/
-theorem add (hΦ : IsMultiaffine n Φ) (hΨ : IsMultiaffine n Ψ) :
-    IsMultiaffine n fun r ↦ Φ r + Ψ r := by
-  intro l hl k hk X
-  simp only [hΦ l hl k hk X, hΨ l hl k hk X]
-  ring
-
-/-- Scalar multiples of multiaffine weights are multiaffine. -/
-theorem const_mul (hΦ : IsMultiaffine n Φ) (c : E) : IsMultiaffine n fun r ↦ c * Φ r := by
-  intro l hl k hk X
-  simp only [hΦ l hl k hk X]
-  ring
-
-/-- Constants are multiaffine. -/
-theorem const (c : E) : IsMultiaffine n fun _ ↦ c := by
-  intro l _ k _ X
-  ring
-
-/-- Zero is multiaffine. -/
-theorem zero : IsMultiaffine n fun _ ↦ 0 := const 0
-
-/-- Finite sums of multiaffine weights are multiaffine. -/
-theorem sum {ι : Type*} (s : Finset ι) (Φs : ι → List E → E)
-    (h : ∀ i ∈ s, IsMultiaffine n (Φs i)) : IsMultiaffine n fun r ↦ ∑ i ∈ s, Φs i r := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simpa using (zero (n := n))
-  | insert a s ha ih =>
-    simp only [Finset.sum_insert ha]
-    exact (h a (Finset.mem_insert_self a s)).add (ih fun i hi ↦ h i (Finset.mem_insert_of_mem hi))
-
-end
-end LeanVM.Protocol.IsMultiaffine
 
 namespace LeanVM.Protocol.Whir.Sound
 

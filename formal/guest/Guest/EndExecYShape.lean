@@ -7,8 +7,8 @@
 module
 
 public import Guest.EndExecY
-public import Snark.Verifier.Phases
-public import Snark.Extraction.Fast.AfterRoot
+public import Zkvm.Verifier.Phases
+public import Zkvm.Extraction.Fast.AfterRoot
 
 /-!
 # The honest pushes and the bytecode's length

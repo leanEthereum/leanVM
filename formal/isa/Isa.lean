@@ -8,7 +8,7 @@ public section
 /-! # The executor
 
 `isa` states no end theorem; its executor's theorems, which the proof system's completeness uses
-(`snark/Snark.lean`: `execute_completeX`), are pinned here. The build fails if their axiom footprint
+(`zkvm/Zkvm.lean`: `execute_completeX`), are pinned here. The build fails if their axiom footprint
 ever grows beyond Lean's three standard axioms.
 
 `LeanVM.Prover.Exec.execute_sound`: an execution the executor `LeanVM.Prover.Exec.execute`

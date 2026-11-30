@@ -1,7 +1,7 @@
 module
 
 public import Guest.Cost.Price.Decoder.LinkSigsXmss
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # Compiled prices: lean5000000INCS's signature off its frames

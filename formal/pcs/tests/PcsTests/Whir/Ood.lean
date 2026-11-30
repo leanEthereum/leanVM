@@ -3,7 +3,7 @@ import Mathlib.Algebra.Field.ZMod
 import Pcs.Proximity.Interleaved
 import Pcs.Proximity.Johnson
 import Pcs.Proximity.JohnsonCount
-import Pcs.Proximity.Ood
+import Common.Proximity.Ood
 
 -- tests/LeanVMTests/Protocol/Whir/Counting.lean
 section

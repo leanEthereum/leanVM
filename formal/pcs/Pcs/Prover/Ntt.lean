@@ -10,7 +10,7 @@ module
 public import Pcs.Statement.Prover.Ntt
 public import Pcs.Whir.Complete.Encoding
 import Common.FieldBits
-import Pcs.ToMathlib.Finset
+import Common.ToMathlib.Finset
 import Pcs.ToMathlib.Array
 
 /-!

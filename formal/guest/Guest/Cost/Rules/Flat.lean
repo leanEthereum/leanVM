@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Rules.Flat
+public import Zkvm.Cost.Rules.Flat
 public import Guest.Cost.Lang
 
 /-!

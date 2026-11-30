@@ -13,7 +13,7 @@ duplex sponge below, and the rows authenticated by Merkle paths, which come from
 that the sponge does not absorb.
 
 The proof is `Proof`; its openings are grouped in phases, which its
-wire encoding (a compression layer formalized in `snark`) needs.
+wire encoding (a compression layer formalized in `zkvm`) needs.
 -/
 
 @[expose] public section
@@ -29,7 +29,7 @@ zero lane, then its tag), zeroes the rest of the rate, keeps the capacity, and e
 absorbing a fifth scalar permutes the four waiting first. A challenge is the first two lanes of a
 permutation of its own, except after a grind: a nonce is absorbed and permuted at once, that
 permutation's third lane is the proof of work and its first two the next challenge, kept until it is
-squeezed (`ground`). The initial state is `spongeSeedWith`'s (`Lib.lean`). -/
+squeezed (`ground`). The initial state is the verifier's seed. -/
 
 namespace LeanVM.Protocol.Compile
 

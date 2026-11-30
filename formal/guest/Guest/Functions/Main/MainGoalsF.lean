@@ -13,7 +13,7 @@ public import Guest.Functions.Main.MainGoalsFChk
 public import Guest.Functions.Main.KidCoverAt
 public import Guest.Functions.Digest.ClaimListAt
 public import Guest.Limits
-public import Snark.Verifier.Load
+public import Zkvm.Verifier.Load
 public import Guest.Batch.Node
 public import Guest.Data.NameStrings
 

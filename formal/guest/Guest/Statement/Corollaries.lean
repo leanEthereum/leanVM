@@ -1,13 +1,13 @@
 module
 
 public import Guest.Statement.Theorems
-public import Snark.Statement.Theorems
+public import Zkvm.Statement.Theorems
 
 /-!
 # Corollaries
 
-End statements that follow from leanVM's end theorems (`Snark.Statement.Theorems`,
-`Snark/Statement/Theorems.lean`) and the guest's (`Guest.Statement.Theorems`,
+End statements that follow from leanVM's end theorems (`Zkvm.Statement.Theorems`,
+`zkvm/Zkvm/Statement/Theorems.lean`) and the guest's (`Guest.Statement.Theorems`,
 `Theorems.lean`), stated in their composed form: what an accepted proof of the leanISA guest
 program establishes (`AggregateSound`), and that the guest's prover, run on a node's statement and
 witness, makes a proof the verifier accepts (`GuestProverComplete`). `guest/Guest.lean`
@@ -98,7 +98,7 @@ end LeanVM.Guest.Completeness
 
 namespace Guest.Statement
 
-/-- **The corollaries**, each following from `Snark.Statement.Theorems` and `Theorems`, for the
+/-- **The corollaries**, each following from `Zkvm.Statement.Theorems` and `Theorems`, for the
 same extractor and decoder programs (two parameters of the same type: every use names them). -/
 structure Corollaries
     (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where

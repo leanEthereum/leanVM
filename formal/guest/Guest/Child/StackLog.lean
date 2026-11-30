@@ -8,10 +8,10 @@
 
 module
 
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Child.Honest
-public import Snark.FiatShamir.WithHashBridge
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
 public import Guest.AcceptableChild
 
 /-!

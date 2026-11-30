@@ -7,7 +7,7 @@
 
 module
 
-import Snark.FiatShamir.WithHashBridge
+import Zkvm.FiatShamir.WithHashBridge
 public import Guest.WithHash
 import LeanDa.WithHashBridge
 import LeanDa.Commitment

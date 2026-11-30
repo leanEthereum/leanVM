@@ -9,6 +9,7 @@
 module
 
 public import Common.Statement.Verifier.RoundByRound
+public import Common.Statement.Stack
 public import Pcs.Statement.Security
 public import Pcs.Statement.Prover.Whir
 public import CompPoly.Multilinear.Basic
@@ -77,33 +78,9 @@ with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
 `verifyStackedOpening μ R claims` accept after any history whose only commitment is the honest root
 (`honestRoot`), which is how the opening follows a polynomial IOP's phases (the compiler of
 `snark`, `Snark/Statement/Compiler/Iop.lean`, of which the scheme is an instance).
-
-## Knowledge soundness as a game
-
-The round-by-round contract is what the PIOP's proof composes. Its consequence for the scheme
-alone, a knowledge-soundness game in which an adversary outputs sizes, evaluation claims and a
-proof of the compiled `commitStack >>= verifyStackedOpening`, and an extractor reading the oracles'
-answers and the proof returns a stack, is stated and proved proof-side, in the two-oracle
-random-oracle model the end-to-end proof passes through (`Snark/PcsBridge/Game/Statement.lean`,
-`Snark/PcsBridge/Game/Sound.lean`); no random-permutation form of it is stated.
 -/
 
 @[expose] public section
-
-/-! ## The committed stack -/
-
-namespace LeanVM.Protocol
-
-open LeanVM.Parameters CompPoly
-
-/-- A column of height `2^n`: the values of a `K`-multilinear on the cube, low bit first. A
-structure rather than an abbreviation so that its oracle interface (`Snark.Piop.Field`) does not
-overlap ArkLib's position-query interface on `Vector`. -/
-structure Column (n : ℕ) where
-  /-- The value table, CompPoly's hypercube representation. -/
-  values : CMlPolynomialEval K n
-
-end LeanVM.Protocol
 
 /-! ## The encoding -/
 
@@ -141,41 +118,12 @@ def enc (κ R : ℕ) : ((Fin κ → Bool) → E) →ₗ[E] (Fin (2 ^ (κ + R)) �
 
 end LeanVM.Protocol.Whir
 
-/-! ## Claims -/
-
-namespace LeanVM.Protocol
-
-open LeanVM.Parameters
-
-/-- `Φ` is affine in each coordinate on lists of length `n`. -/
-def IsMultiaffine (n : ℕ) (Φ : List E → E) : Prop :=
-  ∀ l : List E, l.length = n → ∀ k < n, ∀ X : E,
-    Φ (l.set k X) = (1 - X) * Φ (l.set k 0) + X * Φ (l.set k 1)
-
-end LeanVM.Protocol
+/-! ## The candidates of a commitment -/
 
 namespace LeanVM.Protocol.EndToEnd
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile LeanVM.Protocol.Whir
   Polynomial
-
-/-- The cube point of index `x` on `μ` coordinates, bit `0` first, with coordinates `0`/`1`
-in `E`. -/
-def boolPoint (μ x : ℕ) : List E :=
-  (List.range μ).map fun i ↦ if x.testBit i then 1 else 0
-
-/-- The meaning of a stack claim: the weight's values on the cube, paired with the stack, give
-the value. -/
-def StackClaim.Holds (μ : ℕ) (c : StackClaim) (q : Column μ) : Prop :=
-  ∑ x : Fin (2 ^ μ), c.1 (boolPoint μ x) * ofK (q.values.getD x 0) = c.2
-
-/-- A weight function is the multilinear extension of its values on the cube: at every point of
-`μ` coordinates it is `Σ_x w(x) · eq(x, point)`. -/
-def IsMultilinearFn (μ : ℕ) (w : List E → E) : Prop :=
-  ∀ point : List E, point.length = μ →
-    w point = ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) point
-
-/-! ## The candidates of a commitment -/
 
 /-- The number of lanes of the level-0 commitment: `2^6`. -/
 abbrev laneBits : ℕ := 6
@@ -224,15 +172,6 @@ def ShapeOK₀ (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
     WellShaped (2 ^ laneBits) W
 
 end LeanVM.Protocol.Whir.Sound
-
-namespace LeanVM.Protocol.EndToEnd.Front
-
-open LeanVM.Protocol.Compile
-
-/-- The first word of a list of commitments. -/
-def firstWordC (cs : List (ℕ × ℕ × Word)) : Option Word := cs.head?.map (·.2.2)
-
-end LeanVM.Protocol.EndToEnd.Front
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 

@@ -13,7 +13,7 @@ public import Guest.Functions.Terminal.PiChain
 public import Guest.Functions.Terminal.Body
 import Guest.ValRef
 import Guest.Data.ValNames.«check_opening_terminal»
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 public import Guest.Data.NameStrings
 
 /-!

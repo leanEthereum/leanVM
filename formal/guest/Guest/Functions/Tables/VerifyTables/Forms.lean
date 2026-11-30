@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Tables.VerifyTables.Base
 public import Guest.Functions.Tables.CoordPadding
-public import Snark.EndToEnd.Complete.FlushesC
+public import Zkvm.EndToEnd.Complete.FlushesC
 
 /-!
 # The forms' terms

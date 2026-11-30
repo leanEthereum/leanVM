@@ -9,7 +9,7 @@
 module
 
 public import Guest.Functions.Tables.VerifyTables.SpecBus
-public import Snark.EndToEnd.Complete.BusTables
+public import Zkvm.EndToEnd.Complete.BusTables
 public import Guest.Functions.Tables.VerifyTables.SpecPad
 
 /-!

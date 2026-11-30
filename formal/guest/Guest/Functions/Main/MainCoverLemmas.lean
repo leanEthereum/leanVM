@@ -12,7 +12,7 @@ public import Guest.Functions.Main.MainGoals
 public import Guest.Functions.Main.Basic
 public import Guest.Functions.Sig.Bytes
 public import Guest.Functions.Da.AtBase
-public import Snark.Verifier.Load
+public import Zkvm.Verifier.Load
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 

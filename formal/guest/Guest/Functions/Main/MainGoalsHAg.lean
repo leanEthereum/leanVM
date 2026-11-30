@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Main.MainGoalsHBase
 public import Guest.Functions.Main.AggAt
-public import Snark.Verifier.DeferredShape
+public import Zkvm.Verifier.DeferredShape
 public import Guest.Batch.Node
 public import Guest.AcceptableChild
 

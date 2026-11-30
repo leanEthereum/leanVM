@@ -8,7 +8,7 @@
 module
 
 public import Guest.Batch.Sound
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 public import Guest.AcceptableChild
 public import Guest.Batch.Bounded
 public import Guest.Facts.BytecodeShape

@@ -55,8 +55,7 @@ through compiled evaluation (`#guard` under `meta import`).
 
 ## Clean's field interface
 
-Clean's `FiniteField K` is `instFiniteFieldK` in `Snark.Parameters.CleanField`, a separate
-module, keeping the field carrier independent of that interface for the Semantics layer.
+Clean's `FiniteField K` (`instFiniteFieldK`) is in a separate module of leanVM's project, keeping the field carrier independent of that interface for the Semantics layer.
 -/
 
 namespace LeanVM.Parameters

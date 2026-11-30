@@ -7,8 +7,9 @@
 
 module
 
-public import Snark.Piop.Keccak.Multilinear
-import Pcs.ToMathlib.Finset
+public import Zkvm.Piop.Keccak.Multilinear
+import Common.ToMathlib.Finset
+public import Zkvm.FiatShamir.RunWithHash
 
 /-!
 # Shifts of equality weights, by the carry

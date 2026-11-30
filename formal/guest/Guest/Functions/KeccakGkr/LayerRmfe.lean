@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.KeccakGkr.Mask
-public import Snark.Piop.Keccak.LayerSum
+public import Zkvm.Piop.Keccak.LayerSum
 import Guest.ValRef
 import Guest.Data.ValNames.«keccak_layer__L»
 

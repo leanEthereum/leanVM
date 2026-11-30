@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.KeccakGkr.LayerT
 public import Guest.Functions.KeccakGkr.KFormMath
-import Pcs.ToMathlib.Finset
+import Common.ToMathlib.Finset
 
 /-!
 # `keccak_form`

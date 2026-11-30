@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 public import Guest.Value.Tower
 
 /-!

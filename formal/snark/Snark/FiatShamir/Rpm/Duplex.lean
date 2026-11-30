@@ -7,7 +7,6 @@
 
 module
 
-public import Snark.Verifier.Cost
 public import Snark.FiatShamir.Compile.Rom.Complete
 public import Snark.FiatShamir.WithHash
 
@@ -26,8 +25,8 @@ state or into the answer of an earlier call, keeping the capacity. On leanVM's s
 leanVM's Fiat-Shamir sponge (`Common/Statement/Verifier/Transcript.lean`) follows it: its seed is
 `F (seedInput iv publicInput)`, zero from lane `8` on, and each later call is
 `F (duplexInput sp)`, which overwrites lanes `0..15` and keeps lanes `16..24` of the sponge's
-state, itself the seed or a later answer. Hence `duplexVm_verifier` and, for the honest prover,
-`duplexVm_romHonestComp`.
+state, itself the seed or a later answer. Hence leanVM's `duplexVm_verifier` and, for the honest
+prover, `duplexVm_romHonestComp`.
 
 The proofs carry a postcondition (`DuplexP`): a computation follows the discipline from the
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
@@ -347,11 +346,6 @@ theorem duplexP_runProof (P : VerifierProgram Bool) {seed : KeccakState} {h : Li
   refine (duplexP_run P _ h hs).bind fun r h' _ ↦ ?_
   split <;> trivial
 
-theorem hOnly_fiatShamirIvWith (bytecode : List K) :
-    HOnly (fiatShamirIvWithHash callKeccak256 bytecode) := by
-  simp only [fiatShamirIvWithHash]
-  exact hOnly_queryH _
-
 /-- The seed's input is zero from lane `8` on. -/
 theorem admissibleVm_seedInput (h : List KeccakState) (iv publicInput : Digest256) :
     AdmissibleVm h (seedInput iv publicInput) := by
@@ -359,22 +353,6 @@ theorem admissibleVm_seedInput (h : List KeccakState) (iv publicInput : Digest25
   have h4 : ¬ (i.val < 4) := by omega
   have h8 : ¬ (i.val < 8) := by omega
   simp [seedInput, h4, h8]
-
-theorem duplexP_seedWith (bytecode : List K) (publicInput : Digest256) (h : List KeccakState) :
-    DuplexP (seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput) h fun seed h' ↦ seed ∈ h' := by
-  simp only [seedWithHash]
-  refine ((hOnly_fiatShamirIvWith bytecode).duplexP h).bind fun iv h' hh ↦ ?_
-  subst hh
-  exact (duplexP_queryF_bind _ _ _ _).mpr
-    ⟨admissibleVm_seedInput _ _ _, fun y ↦ List.mem_cons_self⟩
-
-/-- **The verifier follows the duplex discipline.** -/
-theorem duplexVm_verifier (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) :
-    DuplexVm (verifierWithHash callKeccak256 callKeccakF1600 prog input proof) [] := by
-  rw [duplexVm_iff_duplexP]
-  change DuplexP (verifyWithHash callKeccak256 callKeccakF1600 (bytecodeWords prog) (publicInputDigest input) proof) [] _
-  simp only [verifyWithHash]
-  exact (duplexP_seedWith _ _ []).bind fun seed h' hs ↦ duplexP_runProof _ hs _
 
 /-! ## The honest prover -/
 
@@ -449,16 +427,6 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
     split
     · trivial
     · exact (ih _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
-
-/-- **The specification's honest prover of any strategy follows the duplex discipline.** -/
-theorem duplexVm_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
-    (fuel : ℕ) :
-    DuplexVm (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-      (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel) [] := by
-  rw [duplexVm_iff_duplexP]
-  simp only [Rom.honestComp, seedRun_leanVmSeed, proveM, bind_assoc]
-  exact (duplexP_seedWith _ _ []).bind fun seed h' hs ↦
-    (duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
 
 end LeanVM.Rpm
 

@@ -1,14 +1,14 @@
 module
 
-public import Snark.Cost.Lang.Flat.Parse
+public import Zkvm.Cost.Lang.Flat.Parse
 public import Guest.Cost.Lang
-import Snark.Facts.Encode
+import Zkvm.Facts.Encode
 import Guest.Facts.Encode
 
 /-!
 # Parsers of a decoding's flat encoding
 
-`Parse` instances (`Snark/Cost/Lang/Flat/Parse.lean`) for every type a decoding encodes;
+`Parse` instances (`Zkvm/Cost/Lang/Flat/Parse.lean`) for every type a decoding encodes;
 `CostMachine.encode_decoding_injective` follows from their round trip.
 -/
 

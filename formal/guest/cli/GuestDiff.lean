@@ -8,7 +8,7 @@ import Guest.Data.Source
 import Guest.Data.Functions
 import Guest.Code
 import Guest.Functions.Da.DualMath
-import Snark.Cli.Common
+import Zkvm.Cli.Common
 import Guest.Cli.GuestCase
 
 /-!

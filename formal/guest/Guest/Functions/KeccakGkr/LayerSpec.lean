@@ -10,7 +10,7 @@ module
 public import Guest.Functions.KeccakGkr.Lib
 public import Guest.Functions.Common.Run
 public import Guest.Functions.Gkr.Spec
-public import Snark.Verifier.KeccakPack
+public import Zkvm.Verifier.KeccakPack
 
 /-!
 # A layer on the carried sponge

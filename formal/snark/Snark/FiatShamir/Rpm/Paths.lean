@@ -1,23 +1,23 @@
 /-
   Snark.FiatShamir.Rpm.Paths
 
-  The Keccak-256 evaluations a transcript holds (`keccakEvaluationsOfTranscript`, `Snark/Statement/LeanVm.lean`,
+  The Keccak-256 evaluations a transcript holds (`keccakEvaluationsOfTranscript`, `Snark/Statement/Compiler/Transcript.lean`,
   on lane states) are `common`'s (`Common.pathsOf`, on byte states) read on lanes.
 -/
 
 module
 
+public import Common.Statement.Verifier.Transcript
+public import Snark.Statement.Compiler.Transcript
 public import Common.Lanes
-import Snark.Statement.LeanVm
 public import Snark.FiatShamir.WithHash
-public import Snark.Extraction.Extractor
 
 @[expose] public section
 
 /-!
 # The transcript's paths on lanes and on bytes
 
-`Snark/Statement/LeanVm.lean` replays a transcript on lane states (`TranscriptReplay.step`): a chain's state
+`Snark/Statement/Compiler/Transcript.lean` replays a transcript on lane states (`TranscriptReplay.step`): a chain's state
 carries the bytes its path absorbed, a capacity is lanes `17 … 24`, a block the bytes of the
 rates' XOR, a path's message the one Keccak-256's padding (`padded`) takes to its bytes (`unpad`).
 `common` replays it on byte states (`Common.replayStep`: a chain carries its blocks, a capacity

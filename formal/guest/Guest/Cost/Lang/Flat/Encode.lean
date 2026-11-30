@@ -1,15 +1,15 @@
 module
 
-public import Snark.Cost.Lang.Flat.Encode
+public import Zkvm.Cost.Lang.Flat.Encode
 public import Guest.Statement.LeanVmGuest
-import Snark.Facts.Encode
+import Zkvm.Facts.Encode
 import Guest.Facts.Encode
 
 /-!
 # The flat encoders of a decoding
 
 The guest's encodings (the end of `Guest/Statement/LeanVmGuest.lean`) written as plain loops for
-`ram_compile`, as `Snark/Cost/Lang/Flat/Encode.lean` writes the proof system's:
+`ram_compile`, as `Zkvm/Cost/Lang/Flat/Encode.lean` writes the proof system's:
 `flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the seed, the statement, the witness.
 -/
 

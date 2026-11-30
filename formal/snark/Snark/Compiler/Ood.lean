@@ -8,12 +8,11 @@
 
 module
 
-import Pcs.Whir.NovelBasis
-import Pcs.Proximity.Ood
-import Pcs.Whir.Sound.Prob
+import Common.Proximity.Ood
+import Common.RoundByRound.Prob
 import Common.Field
 public import Snark.Statement.Compiler.Iop
-public import Pcs.Bridges.ToCompPoly.Multilinear
+public import Common.Bridges.ToCompPoly.Multilinear
 public import Common.RoundByRound.SpecRules.Frame
 public import ArkLib.Data.CodingTheory.ReedSolomon
 

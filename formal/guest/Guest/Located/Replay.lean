@@ -10,7 +10,7 @@ module
 public import Guest.EndLoc
 public import Guest.SoundBase
 public import Guest.Located.Interface
-public import Snark.Extraction.Run
+public import Zkvm.Extraction.Run
 
 /-!
 # The replayed frame map

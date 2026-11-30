@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Terminal.InterfaceP
 public import Guest.Functions.Eq.MeaningP
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # Equality weights, factored

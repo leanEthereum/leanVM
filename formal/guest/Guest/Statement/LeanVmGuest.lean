@@ -5,8 +5,8 @@ public import LeanXmss.Statement.LeanXmss
 public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Statement.LeanDa
 public import Guest.Statement.Data.Bytecode
-public import Snark.Statement.CostMachine
-public import Snark.Statement.Limits
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.Limits
 
 /-!
 # The leanISA guest program: what a node proves

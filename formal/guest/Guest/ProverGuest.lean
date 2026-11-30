@@ -10,8 +10,8 @@ module
 public import Guest.Statement.LeanVmGuestProver
 public import Guest.Hints
 public import Guest.AcceptableChild
-import Snark.Wire.ReadWrite
-import Snark.Verifier.Load
+import Zkvm.Wire.ReadWrite
+import Zkvm.Verifier.Load
 
 /-!
 # The statement's witness generation is the proofs' hint generator

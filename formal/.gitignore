@@ -99,7 +99,7 @@ __pycache__/
 
 # The verifier fixtures, the Rust prover's proofs: written by `guest/scripts/export-verifier-fixtures-rust.sh`
 # before the differential tests that read them
-/snark/tests/fixtures/verifier/
+/zkvm/tests/fixtures/verifier/
 # What the core route's, the hint bridge's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`,
 # `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.

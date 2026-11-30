@@ -10,7 +10,7 @@ module
 
 public import Common.FieldBits
 import Guest.Value.FieldBits
-public import Snark.Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords

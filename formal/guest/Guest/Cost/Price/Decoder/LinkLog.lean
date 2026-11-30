@@ -1,8 +1,8 @@
 module
 
 public import Guest.Cost.Price.Decoder.LinkLanes
-public import Snark.Cost.Price.Extractor.LinkAsmRunner
-public import Snark.Cost.Price.Extractor.LinkAsmRead
+public import Zkvm.Cost.Price.Extractor.LinkAsmRunner
+public import Zkvm.Cost.Price.Extractor.LinkAsmRead
 
 /-!
 # The decoder compiled: the fallback logarithm

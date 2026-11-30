@@ -1,4 +1,4 @@
-# The guest program: one leanISA program, proved with the proof system (`snark`),
+# The guest program: one leanISA program, proved with leanVM's proof system (`zkvm`),
 # aggregating leanXMSS and leanSPHINCS signatures and LeanDA blobs, and recursively its own proofs.
 name = "guest"
 version = "0.1.0"
@@ -12,10 +12,15 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The proof system: the verifier, the prover, knowledge soundness and completeness.
+# The generic SNARK: the polynomial IOP compiler and the Fiat-Shamir transform.
 [[require]]
 name = "snark"
 path = "../snark"
+
+# leanVM's proof system: the verifier, the prover, knowledge soundness and completeness.
+[[require]]
+name = "zkvm"
+path = "../zkvm"
 
 # The machine (`Isa/Statement/LeanIsa.lean`, the executor `Isa/Statement/Execute.lean`).
 [[require]]

@@ -10,7 +10,7 @@ module
 
 public import Guest.Batch.Def
 public import Guest.Hints
-public import Snark.Verifier.DeferredShape
+public import Zkvm.Verifier.DeferredShape
 public import Guest.Statement.LeanVmGuest
 public import Guest.Statement.LeanVmGuestCompleteness
 public import Guest.AcceptableChild

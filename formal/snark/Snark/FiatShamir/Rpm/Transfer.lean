@@ -8,10 +8,10 @@
 
 module
 
+public import Snark.FiatShamir.Rpm.Error
 public import Snark.FiatShamir.Rpm.Cost
 public import Snark.FiatShamir.Rpm.Duplex
 public import Snark.FiatShamir.Rpm.Game
-public import Snark.EndToEnd.Errors
 public import Common.Keccak
 import Snark.FiatShamir.Rpm.RomRelabel
 import Snark.FiatShamir.Rpm.RpmRelabel
@@ -21,7 +21,7 @@ import Snark.FiatShamir.Rpm.RpmRelabel
 /-!
 # The transfer's generic pieces
 
-* `duplex_toRHF`: a computation over the calls of `Statement.lean` that follows the duplex
+* `duplex_toRHF`: a computation over the calls `KeccakCalls` that follows the duplex
   discipline on lanes (`DuplexVm`) follows `common`'s on bytes (`Common.Duplex`); `duplex_map`: a
   map keeps it.
 * `gameCost`, `advCost`: the costs of the game's and the adversary's queries in `common`'s
@@ -53,8 +53,8 @@ theorem admissible_toRpm {hist : List KeccakState} {x : KeccakState} (h : Admiss
   · right
     exact ⟨KState.toRpm y, List.mem_map_of_mem hy, keccakNF_of_keep x y h⟩
 
-/-- **The discipline on lanes is the discipline on bytes**: a computation over the calls of
-`Statement.lean` (`HashSpec`) whose permutation calls follow the duplex discipline on lanes, read
+/-- **The discipline on lanes is the discipline on bytes**: a computation over the calls
+`KeccakCalls` whose permutation calls follow the duplex discipline on lanes, read
 on bytes, follows `common`'s duplex discipline (`Common.Duplex`, at the zero state, for the
 non-final blocks `Common.keccakNF`). -/
 theorem duplex_toRHF {β : Type} (V : OracleComp KeccakCalls β) (hist : List KeccakState)

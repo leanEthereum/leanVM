@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.EndToEnd.Complete.Table
+public import Zkvm.EndToEnd.Complete.Table
 public import Guest.Functions.Common.Run
 
 /-!

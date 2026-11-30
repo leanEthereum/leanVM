@@ -7,11 +7,12 @@
 
 module
 
-public import Pcs.Whir.Complete.Tables
-public import Snark.EndToEnd.Complete.TableMath
+public import Common.Verifier.Tables
+public import Zkvm.EndToEnd.Complete.TableMath
 public import Mathlib.Algebra.Polynomial.Roots
-import Pcs.ToMathlib.Finset
-public import Snark.EndToEnd.Claims
+import Common.ToMathlib.Finset
+public import Zkvm.EndToEnd.Claims
+public import Zkvm.FiatShamir.RunWithHash
 
 /-!
 # The Boolean cube

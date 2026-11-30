@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Extraction.Fast.DiscreteLog
+public import Zkvm.Extraction.Fast.DiscreteLog
 public import Guest.Located.ReplayFast
 public import Guest.Functions.VerifySub.Proof
 

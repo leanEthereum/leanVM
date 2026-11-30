@@ -8,7 +8,7 @@ public import Guest.Cost.Price.Decoder.LinkInput
 public import Guest.Cost.Price.Decoder.LinkFlat
 public import Guest.DecodeBounds
 public import Guest.Cost.End.DecoderProgram
-public import Snark.Cost.Side
+public import Zkvm.Cost.Side
 
 /-!
 # The decoder compiled: its price

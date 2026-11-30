@@ -9,8 +9,8 @@ module
 
 public import Guest.Functions.Common.Basic
 public import Guest.Value.KeccakDuplex
-public import Snark.FiatShamir.RunWithHash
-import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.RunWithHash
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # The sponge the guest carries

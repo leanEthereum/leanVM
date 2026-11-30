@@ -11,7 +11,7 @@ public import Guest.CoreMode.RouteWin
 public import Guest.CoreMode.WalkS
 public import Guest.Bridge.AlignRun
 public import Guest.Bridge.JumpCellsSound
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # Reached `match`es in a branch

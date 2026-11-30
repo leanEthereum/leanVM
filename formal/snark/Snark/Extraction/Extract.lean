@@ -1,15 +1,18 @@
 /-
   Snark.Extraction.Extract
 
-  The committed leaves (`Snark/Extraction/Extractor.lean`) do not depend on which keys
+  The committed leaves do not depend on which keys
   they are given, as long as they cover the answers.
 -/
 
 module
 
+public import Common.Statement.Field
+public import Common.Statement.Keccak
+public import Common.Statement.Verifier.Transcript
+public import Snark.Extraction.Committed
+public import Snark.Statement.Compiler.Transcript
 public import Snark.Extraction.Merkle
-import Snark.Extraction.Run
-import Snark.Statement.LeanVm
 import Snark.FiatShamir.WithHash
 
 /-!

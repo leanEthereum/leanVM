@@ -14,10 +14,11 @@ public import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Snark.Facts.Verifier
+public import Zkvm.Facts.Verifier
 public import Snark.FiatShamir.KeccakHash
 public import Guest.Facts.ClaimBytes
 public import Guest.Facts.BytecodeShape
+public import Isa.Semantics.Lemmas
 
 /-!
 # The statement's digest binds

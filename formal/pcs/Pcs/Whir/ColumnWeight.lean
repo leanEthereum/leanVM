@@ -9,8 +9,8 @@
 module
 
 public import Pcs.Whir.NovelBasis
-public import Pcs.Bridges.ToArkLib.InnerProduct
-import Pcs.Bridges.ToCompPoly.Multilinear
+public import Common.Bridges.ToArkLib.InnerProduct
+import Common.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Column weights
@@ -27,7 +27,7 @@ Annex B until `127510d1`): for `x ∈ D_{κ,R}` the weight
   extension is `CMlPolynomialEval.eval₂Mle` into `E`, the one `answer_eqWeight` speaks of.
 
 `colWeightE κ x` packages the two as a `Weight E κ` of the inner-product interface
-(`Pcs.Bridges.ToArkLib.InnerProduct`), whose evaluator is the product; `msgTable g` is the
+(`Common.Bridges.ToArkLib.InnerProduct`), whose evaluator is the product; `msgTable g` is the
 message as a table.
 
 **The verifier**, `crates/verifier/src/whir.rs`: `subspaceRoots` transcribes

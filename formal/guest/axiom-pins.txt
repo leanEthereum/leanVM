@@ -1,6 +1,6 @@
 # The theorems whose axioms check-all.sh checks from guest's build, outside it
-# (tools/axiom-footprint.sh, on the module Guest), the end theorems among them. snark's end
-# theorems and the wire encoding's are checked by check-all.sh's snark.
+# (tools/axiom-footprint.sh, on the module Guest), the end theorems among them. snark's and zkvm's
+# end theorems and the wire encoding's are checked by check-all.sh's snark and zkvm.
 Guest.theorems_hold
 Guest.corollaries_hold
 Guest.corollaries_of_theorems

@@ -7,7 +7,7 @@
 
 module
 
-import Pcs.Bridges.ToCompPoly.Multilinear
+import Common.Bridges.ToCompPoly.Multilinear
 public import Snark.Bridges.ToCompPoly.WeightedCube
 public import CompPoly.Multivariate.Basic
 public import Mathlib.Algebra.MvPolynomial.Eval

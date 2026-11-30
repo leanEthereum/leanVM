@@ -7,13 +7,13 @@
 
 module
 
-public import Snark.EndToEnd.LeanVM
+public import Zkvm.EndToEnd.LeanVM
 public import Guest.Start
 public import Guest.Limits
 public import Guest.CoreData
 public import Guest.ChildShape
 public import Isa.Semantics.KeccakCells
-public import Snark.Facts.Verifier
+public import Zkvm.Facts.Verifier
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords

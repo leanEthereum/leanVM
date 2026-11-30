@@ -125,7 +125,7 @@ they import only the tables (`GuestTables.lean`, `GuestLanes.lean`), the definit
 (`Rows.lean`), the statement and the compiler's machine (`Cost/Lang.lean`), and, for the
 equality, the guest's signatures and certificates (`Guest/Glob.lean`): none of the compilers, the
 compiled decoder or the guest's proofs. This module, which imports them alone, fails to build if
-their imports reach any other `Cost`, `Snark.Cost` or `Guest.Cost` module (the compilers and the
+their imports reach any other `Cost`, `Zkvm.Cost` or `Guest.Cost` module (the compilers and the
 compiled decoder) but the cost machine's statement (`Cost.Statement`), any `Pcs` module but the
 commitment scheme's statement (`Pcs.Statement`), or the guest's proofs (`Guest.Functions`,
 `Guest.Located`, the protocol's modules). -/
@@ -133,11 +133,13 @@ commitment scheme's statement (`Pcs.Statement`), or the guest's proofs (`Guest.F
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let forbidden := [`Guest.Functions, `Guest.Located,
-    `Snark.Bridges, `Snark.EndToEnd, `Snark.Extraction, `Snark.FiatShamir, `Snark.PcsBridge,
-    `Snark.Piop.Bus, `Snark.Piop.BusSecurity, `Snark.Piop.Field, `Snark.Piop.Fingerprint, `Snark.Piop.FixedColumns, `Snark.Piop.Keccak,
-    `Snark.Piop.LeanIsa, `Snark.Piop.PublicInput, `Snark.Piop.Spine, `Snark.Piop.TableSumcheck, `Snark.Verifier]
+    `Snark.Bridges, `Zkvm.Bridges, `Zkvm.EndToEnd, `Snark.Gadgets, `Snark.Extraction, `Zkvm.Extraction,
+    `Snark.FiatShamir, `Zkvm.FiatShamir, `Zkvm.PcsBridge, `Snark.M3, `Snark.Piop.Field, `Snark.Piop.Fingerprint,
+    `Zkvm.Piop.FixedColumns, `Zkvm.Piop.Keccak, `Zkvm.Piop.LeanIsa, `Zkvm.Verifier,
+    `Common.Bridges, `Common.Proximity, `Common.Stack, `Common.Verifier, `Common.RoundByRound.Script,
+    `Common.RoundByRound.Prob]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
-    (((`Snark.Cost).isPrefixOf m || (`Guest.Cost).isPrefixOf m ||
+    (((`Zkvm.Cost).isPrefixOf m || (`Guest.Cost).isPrefixOf m ||
         ((`Cost).isPrefixOf m && !(`Cost.Statement).isPrefixOf m)) && m != `Cost.Lang) ||
       ((`Pcs).isPrefixOf m &&
         !([`Pcs.Statement, `Pcs.ToMathlib, `Pcs.Prover, `Pcs.Parameters].any (·.isPrefixOf m))) ||

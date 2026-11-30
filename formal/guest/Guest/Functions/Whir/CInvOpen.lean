@@ -11,7 +11,7 @@ public import Guest.Functions.Whir.CInvLast
 public import Guest.Functions.Whir.Level
 public import Guest.Functions.Whir.CompleteIface
 public import Guest.Functions.Whir.CInvLadder
-public import Snark.EndToEnd.Sound.Moves
+public import Zkvm.EndToEnd.Sound.Moves
 
 /-!
 # The stacked opening, backwards

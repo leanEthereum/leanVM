@@ -5,7 +5,7 @@ import LeanDa.Scheme
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
-import Snark.Facts.Verifier
+import Zkvm.Facts.Verifier
 import Guest.Batch.Def
 import Guest.Facts.DaWith
 import GuestTests.Spec.NodeVectors

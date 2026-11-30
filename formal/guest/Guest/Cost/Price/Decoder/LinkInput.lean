@@ -1,12 +1,12 @@
 module
 
 public import Guest.Cost.Price.Decoder.LinkLanes
-public import Snark.Cost.Price.Extractor.LinkAsmRead
+public import Zkvm.Cost.Price.Extractor.LinkAsmRead
 
 /-!
 # The decoder compiled: its input read
 
-The decoder's input (the program, then the execution, `Snark/Cost/Lang/Flat/Read.lean`'s
+The decoder's input (the program, then the execution, `Zkvm/Cost/Lang/Flat/Read.lean`'s
 `readDecoderInput`) read off an honest encoding in place: the memory `913` a number
 (`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number
 (`readDecoderInputC_le`, the program's read `readProgram_price`).

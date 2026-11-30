@@ -10,7 +10,7 @@ module
 
 public import Guest.Statement.LeanVmGuestCompleteness
 public import Guest.BatchConsts
-import Snark.FiatShamir.Compile.RunPure
+import CompPoly.Fields.Binary.BF64
 import Guest.Coverage
 import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.

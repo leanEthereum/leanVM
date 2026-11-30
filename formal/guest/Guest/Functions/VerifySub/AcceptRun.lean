@@ -10,8 +10,8 @@ module
 public import Guest.Functions.VerifySub.NoCommit
 public import Guest.Functions.VerifySub.RunId
 public import Pcs.Verifier.WhirTarget
-public import Snark.Verifier.Claims
-public import Snark.FiatShamir.WithHash
+public import Zkvm.Verifier.Claims
+public import Zkvm.FiatShamir.WithHash
 public import Guest.Functions.Whir.Split
 
 /-!

@@ -9,7 +9,7 @@
 module
 
 public import Guest.Functions.Terminal.TermEval
-public import Snark.EndToEnd.Complete.BusStack
+public import Zkvm.EndToEnd.Complete.BusStack
 import Guest.ValRef
 import Guest.Data.ValNames.«check_opening_terminal»
 public import Guest.Data.NameStrings

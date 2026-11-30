@@ -8,7 +8,7 @@
 module
 
 public import Guest.Hints
-public import Snark.Cli.Common
+public import Zkvm.Cli.Common
 
 @[expose] public section
 

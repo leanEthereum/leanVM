@@ -9,8 +9,8 @@
 module
 
 public import Guest.Functions.KeccakGkr.InterfaceP
-public import Snark.Piop.Keccak.LayerSum
-import Pcs.ToMathlib.Finset
+public import Zkvm.Piop.Keccak.LayerSum
+import Common.ToMathlib.Finset
 
 /-!
 # The weights' algebra

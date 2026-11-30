@@ -9,15 +9,15 @@
 module
 
 import Pcs.Verifier.WhirTarget
-public import Pcs.Whir.Complete.Script
+public import Common.RoundByRound.Script
 public import Pcs.Whir.Complete.Encoding
-public import Pcs.Statement.Multilinear
+public import Common.Statement.Multilinear
 public import Pcs.Statement.Parameters
 public import Pcs.Statement.Prover.Mle
 public import Pcs.Statement.Prover.Ntt
-public import Pcs.Statement.Prover.Script
+public import Common.Statement.Prover.Script
 public import Pcs.Statement.Prover.Whir
-public import Pcs.Statement.Sumcheck
+public import Common.Statement.Sumcheck
 public import Pcs.Statement.Whir
 import Pcs.Parameters.Whir
 

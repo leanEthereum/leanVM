@@ -2,7 +2,7 @@ module
 
 public import Guest.Statement.Theorems
 public import Guest.Statement.Corollaries
-public import Snark.Statement.Theorems
+public import Zkvm.Statement.Theorems
 public import Guest.Batch.Node
 public import Guest.EndExecFinal
 
@@ -19,13 +19,13 @@ identifies with the accepted statement or turns into a collision); `guestProverC
 executable prover, its honest script compiled). -/
 theorem Guest.corollaries_of_theorems
     {extractorProgram decoderProgram : LeanVM.CostMachine.Program}
-    (hsnark : Snark.Statement.Theorems (leanVmKnowledgeExtractor := extractorProgram))
+    (hzkvm : Zkvm.Statement.Theorems (leanVmKnowledgeExtractor := extractorProgram))
     (hguest : Guest.Statement.Theorems (guestWitnessDecoder := decoderProgram)) :
     Guest.Statement.Corollaries (leanVmKnowledgeExtractor := extractorProgram)
       (guestWitnessDecoder := decoderProgram) where
   aggregateSound := by
     intro A Q hA
-    refine le_trans (prEvent_mono _ _ _ ?_) (hsnark.leanVmKnowledgeSoundness A Q hA)
+    refine le_trans (prEvent_mono _ _ _ ?_) (hzkvm.leanVmKnowledgeSoundness A Q hA)
     rintro ⟨prog, input, π, b, T⟩ ⟨s, hb, hprog, hpub, hs, hno⟩
     dsimp only at hprog
     subst hprog
@@ -39,8 +39,8 @@ theorem Guest.corollaries_of_theorems
     · exact Or.inr hc
   guestProverComplete s w hrel hlim :=
     (hguest.guestExecutionComplete s w hrel hlim).imp_left fun ⟨_, he, hv, hl, hsz⟩ _ hρ ↦
-      LeanVM.Guest.EndExec.guestProve_complete he hv hl hsz hρ hsnark.leanVmCompleteness
-        hsnark.executableProverHonest hsnark.proveRunsExecutableScript
+      LeanVM.Guest.EndExec.guestProve_complete he hv hl hsz hρ hzkvm.leanVmCompleteness
+        hzkvm.executableProverHonest hzkvm.proveRunsExecutableScript
 
 /-- info: 'Guest.corollaries_of_theorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -4,7 +4,7 @@ public import Guest.Fast.LogG
 public import Guest.Fast.Numbers
 public import Guest.Fast.Common
 public import Guest.Functions.Sig.CodewordComplete
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # A codeword's chain starts, as numbers

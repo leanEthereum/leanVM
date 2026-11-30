@@ -1,13 +1,13 @@
 module
 
-public import Snark.Facts.Encode
+public import Zkvm.Facts.Encode
 public import Guest.Statement.LeanVmGuest
 
 /-!
 # The guest's encodings, unfolded
 
 A decoding's types' encodings (`Guest/Statement/LeanVmGuest.lean`) as their fields' encodings
-appended, as `Snark/Facts/Encode.lean` states the proof system's.
+appended, as `Zkvm/Facts/Encode.lean` states the proof system's.
 -/
 
 namespace LeanVM.CostMachine

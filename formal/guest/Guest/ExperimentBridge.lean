@@ -1,8 +1,8 @@
 module
 
-public import Snark.FiatShamir.ExperimentBridge
+public import Zkvm.FiatShamir.ExperimentBridge
 public import Guest.WithHash
-import Snark.Prover.Refine
+import Zkvm.Prover.Refine
 
 @[expose] public section
 

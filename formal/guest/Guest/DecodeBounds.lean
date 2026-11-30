@@ -6,13 +6,13 @@ public import Guest.DecodeR.CoverFacts
 public import Guest.DecodeR.Counts
 public import Guest.Child.Reads
 public import Guest.Cost.Lang.Flat.Encode
-public import Snark.Cost.InputBound
+public import Zkvm.Cost.InputBound
 import Guest.Facts.Encode
 import Guest.ValRef
 import Guest.Data.ValNames.«main»
 import Guest.Data.ValNames.«verify_sub»
 import Guest.Data.ValNames.«da_verify»
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # What the compiled decoder's end theorem takes from `decode`

@@ -19,7 +19,7 @@ import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_any»
 import Guest.Data.ValNames.«child_claim_list_last__L»
 import Guest.Functions.Common.Find
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 meta import Guest.KernelRfl
 import Guest.StmtsAppend
 

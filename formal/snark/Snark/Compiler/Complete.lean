@@ -9,9 +9,10 @@
 
 module
 
+public import Common.Verifier.Tables
+public import Common.RoundByRound.Script
 public import Snark.Statement.Compiler.Iop
 public import Common.RoundByRound.SpecRules.Leaves
-import Pcs.Whir.Complete.Opening
 
 /-!
 # Completeness of the compiled IOP

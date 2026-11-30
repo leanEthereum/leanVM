@@ -7,10 +7,10 @@
 
 module
 
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Functions.Terminal.EqMath
 public import Guest.Functions.Terminal.Sum
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The claims' weights, factored

@@ -4,20 +4,20 @@ public import Pcs.Statement.Scheme
 public import Common.Field
 public import Common.FieldBits
 public import Common.RoundByRound.Prog
-public import Pcs.Statement.Multilinear
+public import Common.Statement.Multilinear
 public import Pcs.Statement.Parameters
-public import Pcs.Statement.Prover.Script
+public import Common.Statement.Prover.Script
 public import Common.Statement.Verifier.RoundByRound
-public import Pcs.Statement.Sumcheck
+public import Common.Statement.Sumcheck
 public import Pcs.Statement.Whir
 public import Pcs.Verifier.Phases
 import Pcs.Proximity.Interleaved
-public import Pcs.Whir.Sound.Prob
+public import Common.RoundByRound.Prob
 import Pcs.Proximity.Counting
 public import Pcs.Whir.Sound.FoldRound
 public import Pcs.Whir.Sound.Weights
 public import Pcs.Whir.Sound.Tuple
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 public import Common.RoundByRound.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon

@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.Tables.VerifyTables.SpecPad
-public import Snark.EndToEnd.Complete.TableMath
+public import Zkvm.EndToEnd.Complete.TableMath
 
 /-!
 # The table weights

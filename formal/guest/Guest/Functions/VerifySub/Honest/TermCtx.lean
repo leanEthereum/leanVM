@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.VerifySub.Honest.Claims
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The terminal's context

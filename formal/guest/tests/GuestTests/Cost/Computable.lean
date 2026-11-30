@@ -1,4 +1,4 @@
-import Snark.Cost.End.ExtractorFacts
+import Zkvm.Cost.End.ExtractorFacts
 import Guest.Cost.End.DecoderFacts
 
 /-!

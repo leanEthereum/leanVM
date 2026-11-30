@@ -7,12 +7,12 @@
 
 module
 
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Functions.Tables.VerifyTablesComplete.ZBase
 public import Guest.Functions.Tables.VerifyTables.SpecPhase
 public import Guest.Functions.Tables.VerifyTables.SpecBus
 public import Guest.Functions.Tables.RunF
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 
 /-!
 # The honest run

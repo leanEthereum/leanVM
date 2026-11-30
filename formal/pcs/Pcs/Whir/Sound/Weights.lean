@@ -8,13 +8,14 @@ public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Pcs.Whir.ColumnWeight
 public import Common.FieldBits
-public import Pcs.Statement.Multilinear
+public import Common.Statement.Multilinear
 public import Pcs.Statement.Scheme
 public import Pcs.Statement.Whir
 import Pcs.Whir.SubspaceAt
 public import Pcs.Whir.Sound.Sumcheck
+public import Common.Verifier.Multiaffine
 public import Mathlib.Tactic
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 -- LeanVM/Protocol/Whir/Sound/Code.lean
 section
@@ -135,62 +136,6 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
   LeanVM.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
-
-/-! ## Products of affine factors -/
-
-/-- A function of one variable is affine. -/
-def IsAffine1 (f : E → E) : Prop := ∀ X, f X = (1 - X) * f 0 + X * f 1
-
-theorem getD_set (l : List E) {k : ℕ} (hk : k < l.length) (i : ℕ) (X : E) :
-    (l.set k X).getD i 0 = if i = k then X else l.getD i 0 := by
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_set]
-  split_ifs with h1 h2 h2
-  · simp
-  · exact absurd h1.symm h2
-  · exact absurd h2.symm h1
-  · rfl
-
-/-- **Products of affine factors are multiaffine.** -/
-theorem isMultiaffine_prod (n : ℕ) (f : ℕ → E → E) (hf : ∀ i, IsAffine1 (f i)) :
-    IsMultiaffine n fun l ↦ ∏ i : Fin n, f i (l.getD i 0) := by
-  intro l hl k hk X
-  have key : ∀ Y, ∏ i : Fin n, f i ((l.set k Y).getD i 0) =
-      f k Y * ∏ i ∈ univ.erase (⟨k, hk⟩ : Fin n), f i (l.getD i 0) := by
-    intro Y
-    rw [← Finset.mul_prod_erase univ _ (mem_univ (⟨k, hk⟩ : Fin n))]
-    congr 1
-    · rw [getD_set l (hl ▸ hk)]; simp
-    · refine Finset.prod_congr rfl fun i hi ↦ ?_
-      rw [getD_set l (hl ▸ hk)]
-      have : (i : ℕ) ≠ k := fun h ↦ (Finset.mem_erase.mp hi).1 (Fin.ext h)
-      simp [this]
-  simp only [key]
-  rw [hf k X]
-  ring
-
-/-! ## The out-of-domain weight -/
-
-/-- `eq_eval(z, x)` is the product of its coordinate factors. -/
-theorem eqEval_eq_prod (z x : List E) (h : x.length = z.length) :
-    eqEval z x = ∏ i : Fin z.length, (1 + z.getD i 0 + x.getD i 0) := by
-  rw [eqEval, List.foldl_mul_eq_mul_prod, one_mul]
-  induction z generalizing x with
-  | nil => simp
-  | cons a z ih =>
-    cases x with
-    | nil => simp at h
-    | cons b x =>
-      simp only [List.zipWith_cons_cons, List.prod_cons, List.length_cons, Fin.prod_univ_succ,
-        Fin.val_zero, List.getD_cons_zero, Fin.val_succ, List.getD_cons_succ]
-      rw [ih x (by simpa using h)]
-
-/-- `eq_eval(z, ·)` is multiaffine on `|z|` coordinates. -/
-theorem isMultiaffine_eqEval (z : List E) : IsMultiaffine z.length (eqEval z) := by
-  have hp := isMultiaffine_prod z.length (fun i X ↦ 1 + z.getD i 0 + X) fun i X ↦ by ring
-  intro l hl k hk X
-  rw [eqEval_eq_prod z _ (by simp [hl]), eqEval_eq_prod z _ (by simp [hl]),
-    eqEval_eq_prod z _ (by simp [hl])]
-  exact hp l hl k hk X
 
 /-- At a cube point, `eq_eval(z, p)` is the Lagrange weight `Π (p_b ? z_b : 1 − z_b)`. -/
 theorem eqEval_bitsL {n : ℕ} (z : List E) (hz : z.length = n) (p : Fin n → Bool) :

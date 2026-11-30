@@ -8,6 +8,7 @@
 module
 
 public import Guest.Functions.KeccakGkr.ShiftMath
+public import Zkvm.FiatShamir.RunWithHash
 
 namespace LeanVM.Protocol.KeccakGkr
 

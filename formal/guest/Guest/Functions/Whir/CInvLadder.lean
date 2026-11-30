@@ -6,7 +6,7 @@
 
 module
 
-public import Snark.Statement.Verifier.Lib
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The ladders' rates and queries

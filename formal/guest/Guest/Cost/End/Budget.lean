@@ -1,12 +1,12 @@
 module
 
-public import Snark.Cost.End.Budget
+public import Zkvm.Cost.End.Budget
 public import Guest.Statement.LeanVmGuest
 
 /-!
 # The decoder's budget on the RAM
 
-The decoder's part of the end budgets (`Snark/Cost/End/Budget.lean`): the parts' bounds `Dec.*`
+The decoder's part of the end budgets (`Zkvm/Cost/End/Budget.lean`): the parts' bounds `Dec.*`
 (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`, `flat·o`), on an input of at most
 `6291459 + 2·2^κ` numbers and an output of at most `outBound` (`2189305 + 697·2^κ`), within
 `guestWitnessDecoderBudget` (`decoderBudget`); the constants are the proved ones

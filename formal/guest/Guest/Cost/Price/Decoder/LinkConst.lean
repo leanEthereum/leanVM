@@ -1,7 +1,7 @@
 module
 
 public import Guest.Cost.Price.Decoder.LinkLog
-public import Snark.Cost.Price.Extractor.LinkAsmDecode
+public import Zkvm.Cost.Price.Extractor.LinkAsmDecode
 
 /-!
 # The decoder compiled: the tables built once

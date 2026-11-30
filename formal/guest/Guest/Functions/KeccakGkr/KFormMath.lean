@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.KeccakGkr.Algebra
-import Pcs.ToMathlib.Finset
+import Common.ToMathlib.Finset
 
 /-!
 # `keccak_form` as math

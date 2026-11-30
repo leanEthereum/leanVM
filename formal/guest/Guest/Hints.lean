@@ -15,8 +15,8 @@ public import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Snark.Facts.Verifier
-public import Snark.Verifier
+public import Zkvm.Facts.Verifier
+public import Zkvm.Verifier
 public import Guest.Word
 public import Guest.AcceptableChild
 public import Snark.FiatShamir.KeccakHash
@@ -25,6 +25,7 @@ public import Guest.Coverage
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts
 public import Guest.Facts.MerkleLeaf
+public import Isa.Semantics.Lemmas
 
 /-!
 # The honest hint generator

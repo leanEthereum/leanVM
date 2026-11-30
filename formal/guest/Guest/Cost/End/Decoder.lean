@@ -2,7 +2,7 @@ module
 
 public import Guest.Cost.End.Budget
 public import Guest.DecodeBounds
-public import Snark.Cost.Side
+public import Zkvm.Cost.Side
 
 /-!
 # The guest decoder's end theorem on the RAM

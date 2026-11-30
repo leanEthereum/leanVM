@@ -1,14 +1,14 @@
 module
 
 public import Pcs.Whir.Sound.Lanes
-import Pcs.Proximity.Ood
+import Common.Proximity.Ood
 import Pcs.Proximity.Counting
 public import Pcs.Whir.Sound.Weights
 public import Pcs.Whir.Sound.Tuple
-import Pcs.Bridges.ToCompPoly.Multilinear
+import Common.Bridges.ToCompPoly.Multilinear
 public import Pcs.Whir.SubspaceAt
 import Common.FieldBits
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 import Pcs.ToMathlib.Nat
 
 -- LeanVM/Protocol/Whir/Sound/Escape.lean

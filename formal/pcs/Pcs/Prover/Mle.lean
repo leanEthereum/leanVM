@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Statement.Prover.Mle
-public import Pcs.Whir.Complete.Tables
+public import Common.Verifier.Tables
 
 /-!
 # Array tables

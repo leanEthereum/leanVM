@@ -14,7 +14,7 @@ public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«da_verify_blob»
 import Guest.Data.ValNames.«da_verify_blob_loop0»
-import Pcs.ToMathlib.Finset
+import Common.ToMathlib.Finset
 
 /-!
 # `da_verify_blob`

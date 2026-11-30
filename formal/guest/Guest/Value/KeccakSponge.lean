@@ -11,7 +11,7 @@ public import Guest.Value.KeccakLayout
 public import Common.Statement.Verifier.Transcript
 public import Guest.Word
 import Guest.Value.KeccakEval
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The sponge over message cells

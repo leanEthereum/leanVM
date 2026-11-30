@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Whir.Witness
 public import Guest.Functions.Merkle.Climb
 public import Guest.Functions.Opening.QueriesW
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 public import Guest.Facts.MerkleLeaf
 
 /-!

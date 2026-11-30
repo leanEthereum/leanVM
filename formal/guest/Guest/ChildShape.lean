@@ -15,8 +15,8 @@ public import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Snark.Facts.Verifier
-public import Snark.Verifier
+public import Zkvm.Facts.Verifier
+public import Zkvm.Verifier
 
 namespace LeanVM.Guest
 

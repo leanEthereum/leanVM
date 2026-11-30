@@ -8,15 +8,15 @@ module
 
 import Pcs.Whir.Complete.Levels
 import Common.FieldBits
-import Pcs.Statement.Multilinear
+import Common.Statement.Multilinear
 import Pcs.Statement.Parameters
 import Pcs.Statement.Prover.Mle
 import Pcs.Statement.Prover.Ntt
-import Pcs.Statement.Prover.Script
+import Common.Statement.Prover.Script
 import Pcs.Statement.Prover.Whir
 import Common.Statement.Verifier.RoundByRound
 import Pcs.Statement.Scheme
-import Pcs.Statement.Sumcheck
+import Common.Statement.Sumcheck
 import Pcs.Statement.Whir
 import Pcs.Verifier.Phases
 public import Pcs.Whir.Complete.Opening

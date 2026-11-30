@@ -1,5 +1,6 @@
 module
 
+public import Snark.Statement.Compiler.Transcript
 public import Snark.FiatShamir.WithHashBridge
 public import Snark.FiatShamir.Compile.Rom.Bridge
 import Snark.Prover.Refine
@@ -24,7 +25,7 @@ recorded (`Rpm.runAdversaryThen`).
 * `keccakCallsOverQueryPermutation`: the two calls answered over `π` in the model's oracles; the
   lazy permutation after it answers the two calls as the model does
   (`lazy_comp_keccakCallsOverQueryPermutation`), and a computation that commutes with simulation
-  is so answered (`simulateQ_proveWithHash`). An argument's verifier and compiled script over `π`
+  is so answered (leanVM's prover: `simulateQ_proveWithHash`). An argument's verifier and compiled script over `π`
   are the two-call ones so answered (`Compiler.Argument.verifier_queryPermutation`,
   `Snark/Compiler/FiatShamir/Calls.lean`; `Compiler.Argument.prover_queryPermutation`).
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
@@ -78,18 +79,6 @@ theorem simulateQ_lazy_keccakCallsOverQueryPermutation {α : Type} (oa : OracleC
 section Commute
 
 variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakCalls r)
-
-/-- The two-call prover commutes with simulation. -/
-theorem simulateQ_proveWithHash (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog)
-    (ρ fuel : ℕ) :
-    simulateQ impl (Prover.proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel) =
-      Prover.proveWithHash (implH impl) (implF impl) prog input t ρ fuel := by
-  simp only [Prover.proveWithHash]
-  split
-  · simp
-  · split
-    · exact Prover.simulateQ_seedRunScript impl _ _ _ _ _
-    · simp
 
 end Commute
 

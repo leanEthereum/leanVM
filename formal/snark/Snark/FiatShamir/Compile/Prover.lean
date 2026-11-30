@@ -9,8 +9,6 @@
 
 module
 
-public import Snark.Statement.Verifier.Lib
-import Snark.Facts.Verifier
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords

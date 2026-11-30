@@ -12,7 +12,7 @@ public import Guest.Functions.Bits.QueryWindowsT
 public import Guest.AcceptableChild
 public import Guest.Functions.Opening.FoldAlg
 public import Guest.Functions.Opening.QueriesT
-public import Snark.FiatShamir.RunWithHash
+public import Zkvm.FiatShamir.RunWithHash
 public import Guest.Facts.MerkleLeaf
 
 /-!

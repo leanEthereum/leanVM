@@ -1,6 +1,6 @@
 module
 
-public import Pcs.Statement.Prover.Script
+public import Common.Statement.Prover.Script
 
 /-!
 # The additive NTT and the committed words

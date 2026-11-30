@@ -7,7 +7,7 @@
 
 module
 
-public import Pcs.Bridges.ToCompPoly.Multilinear
+public import Common.Bridges.ToCompPoly.Multilinear
 
 /-!
 # Partial sums over the cube

@@ -1,12 +1,13 @@
 module
 
 public import Mathlib.Data.Nat.Notation
+public import Common.Statement.Grinding
 
 /-!
 # The polynomial commitment scheme's constants
 
-The WHIR parameters, the security target and the grinding rule, and the stacked claims' cap, as the
-leanVM verifier (`Snark/Statement/Verifier/`) and the scheme (`Pcs/Statement/Whir.lean`,
+The WHIR parameters and the stacked claims' cap, as the
+leanVM verifier and the scheme (`Pcs/Statement/Whir.lean`,
 `Pcs/Statement/Scheme.lean`) read them. A test outside `formal/` reads `queryTable` and these
 constants from this file by path.
 -/
@@ -140,22 +141,9 @@ def ladder (μ logInvRate : ℕ) : Option (List Level) :=
 
 end LeanVM.Parameters.Whir
 
-/-! ## The security target and the stacked claims' cap -/
+/-! ## The stacked claims' cap
 
-namespace LeanVM.Protocol.Compile
-
-open LeanVM.Parameters
-
-/-- Every verifier message's round-by-round error, after its grind, is at most
-`2^-securityBits`. -/
-def securityBits : ℕ := 125
-
-/-- The grind before a verifier message whose round-by-round error is `numerator / |E|`,
-`|E| = 2^128`: the fewest bits that bring it to `2^-securityBits`. -/
-def grindingBits (numerator : ℕ) : ℕ :=
-  (if numerator ≤ 1 then 0 else Nat.log2 (numerator - 1) + 1) - (128 - securityBits)
-
-end LeanVM.Protocol.Compile
+The security target and the grinding rule are `Common/Statement/Grinding.lean`'s. -/
 
 namespace LeanVM.Protocol.Verifier
 

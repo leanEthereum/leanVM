@@ -10,8 +10,8 @@ module
 public import Guest.Functions.KeccakGkr.VkSpec
 public import Guest.Functions.KeccakGkr.KFormMath
 public import Guest.Functions.KeccakGkr.FormT
-public import Pcs.Whir.Complete.Tables
-public import Snark.EndToEnd.Claims
+public import Common.Verifier.Tables
+public import Zkvm.EndToEnd.Claims
 
 namespace LeanVM.Guest.Functions.VerifySub
 

@@ -11,7 +11,7 @@ public import Guest.Functions.Sig.XmssSegPathC
 public import Guest.Functions.Sig.XmssSegCoreC
 public import Guest.Functions.Sig.Bytes
 public import Guest.Hints
-import Snark.Verifier.Load
+import Zkvm.Verifier.Load
 
 /-!
 # The hint generator's cells

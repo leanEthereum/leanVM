@@ -1,7 +1,7 @@
 module
 
 public import Pcs.Statement.Parameters
-public import Pcs.Statement.Multilinear
+public import Common.Statement.Multilinear
 public import Common.Statement.Verifier.Transcript
 
 /-!

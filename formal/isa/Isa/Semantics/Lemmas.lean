@@ -8,6 +8,7 @@
 module
 
 public import Isa.Statement.LeanIsa
+public import Common.KeccakLanes
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Isa.Parameters.Generator
@@ -155,17 +156,9 @@ theorem LeanIsaProgram.fetch_eq_some_iff (prog : LeanIsaProgram) {pc : K} {ins :
 theorem LeanIsaProgram.fetch_zero (prog : LeanIsaProgram) : prog.fetch 0 = none := by
   rw [LeanIsaProgram.fetch, gLog?_zero, Option.map_none]
 
-/-! ## Lanes -/
+/-! ## Lanes
 
-/-- A `K` word is the word of its lane. -/
-@[simp] theorem K.ofLane_lane (a : K) : K.ofLane a.lane = a := rfl
-
-/-- A lane is the lane of its word. -/
-@[simp] theorem K.lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
-
-/-- Lanes determine words. -/
-theorem K.lane_injective : Function.Injective K.lane := fun a b h ↦ by
-  rw [← K.ofLane_lane a, ← K.ofLane_lane b, h]
+`K.ofLane_lane`, `K.lane_ofLane` and `K.lane_injective` are `Common/KeccakLanes.lean`'s. -/
 
 /-! ## Step -/
 

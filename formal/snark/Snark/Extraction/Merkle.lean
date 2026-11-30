@@ -1,6 +1,10 @@
 module
 
-public import Snark.Extraction.Defs
+public import Common.Statement.Field
+public import Common.Statement.Keccak
+public import Common.Statement.Verifier.Transcript
+public import Snark.Extraction.Committed
+public import Snark.Statement.Compiler.Transcript
 public import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
 import Snark.FiatShamir.WithHash

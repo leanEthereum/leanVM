@@ -1,6 +1,6 @@
 module
 
-public import Snark
+public import Zkvm
 public import Guest.Batch.Children
 public import Guest.Batch.Rpm
 public import Guest.Batch.Transcript
@@ -27,10 +27,10 @@ public section
 (`Guest/Statement/Theorems.lean`), the guest program's end statements, for the compiled
 decoder program `LeanVM.CostMachine.guestWitnessDecoderProgram`. `Guest.corollaries_of_theorems`
 (`Guest/Corollaries.lean`) proves `Guest.Statement.Corollaries` (`Guest/Statement/Corollaries.lean`)
-from the fields of leanVM's end theorems (`Snark.Statement.Theorems`, proved in `snark/Snark.lean`)
+from the fields of leanVM's end theorems (`Zkvm.Statement.Theorems`, proved in `zkvm/Zkvm.lean`)
 and of the guest's alone, and `Guest.corollaries_hold` for the compiled extractor and decoder
 programs (`LeanVM.CostMachine.knowledgeExtractorProgram`,
-`LeanVM.CostMachine.guestWitnessDecoderProgram`), from `Snark.theorems_hold` and
+`LeanVM.CostMachine.guestWitnessDecoderProgram`), from `Zkvm.theorems_hold` and
 `Guest.theorems_hold`.
 
 **The guest decoder.** `Guest.Statement.Theorems` takes the guest program's decoder as a program of
@@ -94,7 +94,7 @@ random-permutation model `batch_rpm`, `batch_rpm_bits`, `batch_stream_sound_hold
 `Guest/AcceptableChild.lean`; a node `NodeRelation` admits has such children, or a child's
 proof exhibits a Keccak-256 collision, by `LeanVM.Guest.Child.acceptableChildren_or_collide`, and
 an honest proof by `guest_child_complete`; a child the deployed verifier accepts has a true fresh
-claim, by `LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier`, from snark's
+claim, by `LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier`, from zkvm's
 `LeanVM.verifyDeferred_of_leanVmVerifier`), the executor on honest children
 (`LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children`, with no collision alternative, and `guestExecution_complete_on_verified_honest_children`, the fresh claims' truth
 replaced by the deployed verifier's acceptance), and the guest's completeness within its deployed budget
@@ -269,12 +269,12 @@ example :
   Guest.theorems_hold
 
 /-- **Every corollary**, `Guest/Statement/Corollaries.lean`, for the compiled extractor and
-decoder programs: from `Snark.theorems_hold` and `Guest.theorems_hold`. -/
+decoder programs: from `Zkvm.theorems_hold` and `Guest.theorems_hold`. -/
 theorem Guest.corollaries_hold :
     Guest.Statement.Corollaries
       (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  Guest.corollaries_of_theorems Snark.theorems_hold Guest.theorems_hold
+  Guest.corollaries_of_theorems Zkvm.theorems_hold Guest.theorems_hold
 
 /-- info: 'Guest.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

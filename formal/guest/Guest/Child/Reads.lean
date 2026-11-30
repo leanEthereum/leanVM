@@ -8,12 +8,12 @@
 
 module
 
-public import Snark.Verifier.Cost
+public import Zkvm.Verifier.Cost
 public import Guest.Statement.LeanVmGuest
-public import Snark.FiatShamir.WithHash
-public import Snark.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHashBridge
 public import Guest.AcceptableChild
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The stream an accepted proof carries

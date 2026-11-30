@@ -20,7 +20,7 @@ public import FastFields.FieldWords
 public import Guest.Functions.Common.Basic
 public import Guest.Value.KeccakLayout
 public import Guest.CoreData
-import Snark.Facts.Verifier
+import Zkvm.Facts.Verifier
 import Guest.Functions.Common.Find
 import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.

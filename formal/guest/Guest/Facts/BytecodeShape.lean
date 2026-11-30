@@ -7,7 +7,7 @@
 module
 
 public import Guest.Statement.LeanVmGuest
-public import Snark.Verifier.ClaimHolds
+public import Zkvm.Verifier.ClaimHolds
 
 @[expose] public section
 

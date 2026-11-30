@@ -9,7 +9,7 @@
 module
 
 public import Guest.Batch.Sound
-public import Snark.Verifier.DeferredShape
+public import Zkvm.Verifier.DeferredShape
 public import Guest.Batch.Node
 public import Guest.AcceptableChild
 

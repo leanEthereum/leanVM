@@ -1,7 +1,7 @@
 module
 
 public import Guest.DecodeR.Cells
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # leanXMSS's signature, off the sites

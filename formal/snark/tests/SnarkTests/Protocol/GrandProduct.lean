@@ -1,7 +1,7 @@
 import Snark.Bridges.ToArkLib.GrandProduct
 import Snark.Bridges.ToArkLib.Oracles
 import Snark.Piop.Field
-import Snark.Piop.Spine.Slots
+import Snark.M3.Slots
 import SnarkTests.Protocol.Toy
 
 /-!

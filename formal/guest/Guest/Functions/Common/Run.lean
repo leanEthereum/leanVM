@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Common.Sponge
 public import Guest.Batch.Def
 import Guest.Functions.Common.Phase
-import Snark.FiatShamir.WithHash
+import Zkvm.FiatShamir.WithHash
 
 /-!
 # Runs on the carried sponge

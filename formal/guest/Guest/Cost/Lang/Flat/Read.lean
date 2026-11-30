@@ -1,12 +1,12 @@
 module
 
-public import Snark.Cost.Lang.Flat.Read
+public import Zkvm.Cost.Lang.Flat.Read
 public import Guest.Statement.LeanVmGuest
 
 /-!
 # The decoder's input reader, read back
 
-`readDecoderInput` (`Snark/Cost/Lang/Flat/Read.lean`) reads back the decoder's input, the guest
+`readDecoderInput` (`Zkvm/Cost/Lang/Flat/Read.lean`) reads back the decoder's input, the guest
 statement's `encodeGuestWitnessDecoderInput`: **`readDecoderInput_encode`**.
 -/
 

@@ -1,0 +1,181 @@
+module
+
+public import Zkvm.Statement.Theorems
+public import Zkvm.EndToEnd.KnowledgeSoundness
+public import Zkvm.EndToEnd.LeanVM
+public import Zkvm.EndToEnd.LeanVMRpm
+public import Zkvm.EndToEnd.LeanVMSoundAS
+public import Zkvm.Prover.Complete
+public import Zkvm.Prover.ExecuteCompleteX
+public import Zkvm.Cost.End.ExtractorFacts
+public import Zkvm.Verifier.Defers
+public import Zkvm.Wire.OneEncoding
+public import Zkvm.Wire.Honest
+public import Zkvm.PcsBridge.StackedWhirPaper
+
+public section
+
+/-! # The end theorems of leanVM
+
+`Zkvm.theorems_hold` (at the end) proves `Zkvm.Statement.Theorems` (`Zkvm/Statement/Theorems.lean`)
+for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with no hypothesis (the
+`example` after it pins the statement):
+
+* `LeanVM.knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor`
+  (`Zkvm/EndToEnd/KnowledgeSoundness.lean`): the verifier, knowledge sound for the straight-line
+  extractor `transcriptExtractor`;
+* `LeanVM.completeness_holds : Completeness` (`Zkvm/Prover/Complete.lean`): every honest prover,
+  a script the verifier program accepts against every choice of challenges, compiled by the
+  Fiat-Shamir runner, is complete;
+* `LeanVM.Prover.executableScript_isHonest` and `LeanVM.Prover.proveRunsExecutableScript_holds`
+  (`Zkvm/Prover/Complete.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
+  its script making the specification's honest moves at the execution's witness.
+
+leanVM's verifier after its announced sizes is the compilation of its reduction with stacked WHIR
+(`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Zkvm/PcsBridge/StackedWhir.lean`; in
+WHIR's terms `Zkvm/PcsBridge/StackedWhirPaper.lean`), and its knowledge soundness and completeness
+are instances of the generic SNARK's (`snark/Snark.lean`, `Snark.theorems_hold`:
+`Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`).
+
+**The extractor.** `Zkvm.Statement.Theorems` takes the extractor as a program of the cost machine
+(`Zkvm/Statement/CostMachine.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the
+agreement-set extractor written for the compiler (`Zkvm/Cost/Extractor/`, over the linear-time
+replay of `Zkvm/Extraction/AgreementSet/Fast/`, equal to `transcriptExtractor`) compiled to the
+machine (`Ram.compile`, `Cost/Compile.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
+(`Zkvm/Cost/End/ExtractorSize.lean`), its price within `leanVmKnowledgeExtractorBudget` on every
+accepted proof of at most `2^128` permutation queries (`Zkvm/Cost/Price/Extractor/`), and the
+extractor it computes there is `transcriptExtractor` (`LeanVM.Ram.End.extractorComputedBy_eq`,
+`Zkvm/Cost/End/Extractor.lean`), which agrees with it on accepted proofs, so it inherits
+`knowledgeSoundness_holds` (`LeanVM.Ram.knowledgeSoundness_of_agree`,
+`LeanVM.CostMachine.knowledgeExtractorProgram_sound`): generic Fiat-Shamir theorem, then leanVM's
+instance, then the compiled program.
+
+The other theorems pinned below are steps: the bounds' numbers (the soundness and completeness
+errors, and the compiled extractor's price and output, `LeanVM.Ram.End.extractor_total_le`,
+`LeanVM.Ram.End.extractorComputedBy_eq`), and the deferring verifier: a
+proof the verifier accepts, the deferring verifier accepts with exactly one claim, a true one
+(`LeanVM.verifyDeferred_of_leanVmVerifier`), which the guest's completeness uses. The
+build fails if their axiom footprint ever grows beyond Lean's three standard axioms. -/
+
+example : LeanVM.KnowledgeSoundness LeanVM.transcriptExtractor := LeanVM.knowledgeSoundness_holds
+example : LeanVM.Completeness := LeanVM.completeness_holds
+example : LeanVM.IsHonest LeanVM.Prover.executableScript := LeanVM.Prover.executableScript_isHonest
+example : LeanVM.ProveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
+
+/-- info: 'LeanVM.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.knowledgeSoundness_holds
+
+/-- info: 'LeanVM.CostMachine.knowledgeExtractorProgram_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.CostMachine.knowledgeExtractorProgram_sound
+
+/-- info: 'LeanVM.Ram.End.extractorComputedBy_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Ram.End.extractorComputedBy_eq
+
+/-- info: 'LeanVM.Ram.End.extractor_total_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Ram.End.extractor_total_le
+
+/-- info: 'LeanVM.Ram.knowledgeSoundness_of_agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Ram.knowledgeSoundness_of_agree
+
+/-- info: 'LeanVM.soundnessRpmAS_le_statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.soundnessRpmAS_le_statement
+
+/-- info: 'LeanVM.completenessError_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.completenessError_le
+
+/-- info: 'LeanVM.completeness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.completeness_holds
+
+/-- info: 'LeanVM.Prover.executableScript_isHonest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Prover.executableScript_isHonest
+
+/-- info: 'LeanVM.Prover.proveRunsExecutableScript_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Prover.proveRunsExecutableScript_holds
+
+/-- info: 'LeanVM.Rpm.completenessRpm_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Rpm.completenessRpm_le
+
+/-- info: 'LeanVM.keccak256_eq_rpm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.keccak256_eq_rpm
+
+/-- info: 'LeanVM.verifyDeferredWith_of_leanVmVerifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.verifyDeferredWith_of_leanVmVerifier
+
+/-- info: 'LeanVM.verifyDeferred_of_leanVmVerifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.verifyDeferred_of_leanVmVerifier
+
+/-! ## The proof on the wire
+
+The end theorems are about structured proofs; the wire encoding is a compression layer
+(`Zkvm/Wire/Encoding.lean`: `Proof.toBytes`, `Proof.fromBytes`, transcriptions of leanVM's
+`crates/verifier/src/wire.rs`). It is lossless on honest proofs and the only encoding of its
+proof:
+
+* `LeanVM.Wire.roundTrip : RoundTripStatement`: a proof whose phases one Merkle tree each opens,
+  within the decoding's bounds (`WireDecodable`), decodes from its encoding;
+* `LeanVM.Wire.proveWithHash_wireDecodable`: the honest prover's proofs are such proofs, so the
+  round trip applies to them (`Zkvm/Wire/Honest.lean`);
+* `LeanVM.Wire.oneEncoding : OneEncodingStatement`: bytes that decode to a proof are its encoding.
+
+That `Proof.toBytes` and `Proof.fromBytes` are the Rust's is test evidence (`scripts/wire-diff.py`).
+The pruning idea and its formalization on leanerVM's main branch are scaraven's
+(https://github.com/scaraven). -/
+
+/-- info: 'LeanVM.Wire.roundTrip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Wire.roundTrip
+
+/-- info: 'LeanVM.Wire.proveWithHash_wireDecodable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Wire.proveWithHash_wireDecodable
+
+/-- info: 'LeanVM.Wire.oneEncoding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Wire.oneEncoding
+
+/-! ## The executor
+
+`LeanVM.Prover.Exec.execute_completeX`: given an invariant keeping the cells the executor touches
+below `2^κ`, the execution the executor returns (`isa/Isa.lean`: `execute_complete`) is valid, runs
+the reference's instructions, and commits no more cells than the reference
+(`Zkvm/Prover/ExecuteCompleteX.lean`). -/
+
+/-- info: 'LeanVM.Prover.Exec.execute_completeX' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Prover.Exec.execute_completeX
+
+/-- **The end theorems of leanVM**, `Zkvm/Statement/Theorems.lean`, for the compiled extractor
+`LeanVM.CostMachine.knowledgeExtractorProgram`. -/
+theorem Zkvm.theorems_hold :
+    Zkvm.Statement.Theorems
+      (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) where
+  leanVmKnowledgeSoundness := LeanVM.CostMachine.knowledgeExtractorProgram_sound
+  leanVmCompleteness := LeanVM.completeness_holds
+  executableProverHonest := LeanVM.Prover.executableScript_isHonest
+  proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
+
+/-- info: 'Zkvm.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Zkvm.theorems_hold
+
+/-- The end theorems' statement, pinned: the extractor program named, no hypothesis. -/
+example :
+    Zkvm.Statement.Theorems
+      (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) :=
+  Zkvm.theorems_hold
+
+end

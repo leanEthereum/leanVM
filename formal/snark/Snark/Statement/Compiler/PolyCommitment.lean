@@ -9,7 +9,7 @@
 module
 
 public import Common.Statement.Verifier.RoundByRound
-public import Pcs.Statement.Scheme
+public import Common.Statement.Stack
 
 /-!
 # Polynomial commitment schemes

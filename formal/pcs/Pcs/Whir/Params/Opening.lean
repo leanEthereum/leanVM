@@ -16,13 +16,13 @@ import Common.RoundByRound.Prog
 import Common.RoundByRound.SpecRules.Basic
 import Common.RoundByRound.SpecRules.Bind
 import Pcs.FiatShamir.Compile.SpecRules.CommitStack
-import Pcs.Statement.Multilinear
+import Common.Statement.Multilinear
 import Pcs.Statement.Parameters
-import Pcs.Statement.Prover.Script
+import Common.Statement.Prover.Script
 import Common.Statement.Verifier.RoundByRound
 import Pcs.Statement.Security
 import Pcs.Statement.Scheme
-import Pcs.Statement.Sumcheck
+import Common.Statement.Sumcheck
 import Pcs.Statement.Whir
 import Pcs.Verifier.Phases
 import Pcs.Whir.Sound.DescentT

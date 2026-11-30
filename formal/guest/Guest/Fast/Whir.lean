@@ -8,7 +8,7 @@ public import Guest.Fast.FunctionNames
 public import Guest.Functions.VerifySub.Proof
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # `verify_sub`'s child proof reader, computable

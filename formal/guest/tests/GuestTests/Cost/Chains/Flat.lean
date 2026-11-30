@@ -1,15 +1,15 @@
 import Cost.Library
 import Guest.Cost.Rules.Flat
-import Snark.Cost.Lang.Flat.Read
+import Zkvm.Cost.Lang.Flat.Read
 import Guest.Cost.Lang.Flat.Parse
 import Guest.Cost.Lang.Flat.Encode
 
 /-!
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
-`Snark/Cost/Lang/Flat/Read.lean`'s readers and `Snark/Cost/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
+`Zkvm/Cost/Lang/Flat/Read.lean`'s readers and `Zkvm/Cost/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
 leanSPHINCS signature's layers read through `layerAt` and the decoder's memory vector, both
-compiled by hand (`ram_given`, `Snark/Cost/Rules/Flat.lean`).
+compiled by hand (`ram_given`, `Zkvm/Cost/Rules/Flat.lean`).
 -/
 
 namespace LeanVMTests.Ram.Chains

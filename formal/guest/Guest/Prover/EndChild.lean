@@ -1,10 +1,14 @@
 module
 
-public import Snark.Prover.Complete
+public import Zkvm.Prover.Complete
 public import Guest.Child.Deployed
 public import Guest.WithHash
 public import Guest.ExperimentBridge
 public import Guest.AcceptableChild
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.EndToEnd.Errors
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
+public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 -- Guest/Prover/EndChild.lean
 section

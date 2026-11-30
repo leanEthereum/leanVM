@@ -12,15 +12,21 @@ module
 public import Guest.Batch.Rom
 public import Snark.FiatShamir.Rpm.Generic
 public import Common.Linear
-public import Snark.FiatShamir.WithHash
+public import Zkvm.FiatShamir.WithHash
 public import Guest.ExperimentBridge
 public import Guest.WithHash
 public import Guest.AcceptableChild
 public import Common.ByteArray
-import Snark.EndToEnd.ErrorBounds
+import Zkvm.EndToEnd.ErrorBounds
 import Guest.Start
 import VCVio.OracleComp.EvalDist.Sum
 public import Guest.Facts.BytecodeShape
+public import Zkvm.FiatShamir.Rpm.Cost
+public import Zkvm.FiatShamir.Rpm.Duplex
+public import Zkvm.Verifier.Load
+public import Zkvm.EndToEnd.Errors
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
+public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 @[expose] public section
 

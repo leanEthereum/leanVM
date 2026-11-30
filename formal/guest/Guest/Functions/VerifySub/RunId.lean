@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Whir.Interface
 public import Guest.Functions.Tables.RunF
 public import Guest.AcceptableChild
-public import Snark.FiatShamir.WithHashBridge
+public import Zkvm.FiatShamir.WithHashBridge
 
 /-!
 # Deployed runs, for completeness

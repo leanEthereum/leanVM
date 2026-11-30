@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Whir.Config
 public import Pcs.Parameters.Whir
-public import Snark.Facts.Verifier
+public import Zkvm.Facts.Verifier
 
 /-!
 # The subspace roots, certified

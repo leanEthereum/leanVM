@@ -8,9 +8,9 @@
 
 module
 
+public import Snark.Extraction.Committed
 public import Snark.Statement.Compiler.Snark
 public import Snark.FiatShamir.Compile.Rom.Bridge
-public import Snark.Extraction.Defs
 
 /-!
 # The Fiat-Shamir transform, proof side

@@ -11,7 +11,7 @@ module
 public import Guest.Batch.Prog
 public import Snark.FiatShamir.Compile.SpecRules.Cert
 public import Common.RoundByRound.SpecRules.Leaves
-public import Pcs.Bridges.ToCompPoly.PowerBatching
+public import Common.Bridges.ToCompPoly.PowerBatching
 public import Guest.AcceptableChild
 public import Guest.Facts.BytecodeShape
 public import Snark.Piop.Field

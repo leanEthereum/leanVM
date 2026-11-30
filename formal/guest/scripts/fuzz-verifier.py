@@ -1,13 +1,13 @@
 """Differential fuzzing of the Lean verifier against the deployed Rust verifier on real proofs.
 
-The fixtures under ../snark/tests/fixtures/verifier/ are proofs of the leanVM Rust prover
+The fixtures under ../zkvm/tests/fixtures/verifier/ are proofs of the leanVM Rust prover
 (scripts/export-verifier-fixtures-rust.sh), each in two forms: the scalar stream with the
 Merkle openings phase by phase (`stream.bin`, `merkle_phases.bin`: the `verifier` crate's
 `Proof { stream, merkle_openings: Vec<Vec<MerklePath>> }`), and the wire encoding (`proof.wire`,
 `Proof::to_bytes`). This driver
 mutates every fixture and runs, on the honest proof and on every mutation,
 
-  * the Lean verifier, `lake exe leanvm-verify` (../snark/cli/LeanvmVerify.lean): the statement's verifier
+  * the Lean verifier, `lake exe leanvm-verify` (../zkvm/cli/LeanvmVerify.lean): the statement's verifier
     compiled, on the structured files, or `Proof.fromBytes` then that verifier on a wire proof, in
     `--batch` processes of consecutive cases (a case a batch leaves without a verdict runs alone);
   * the Rust verifier, scripts/rust-verifier-cli (`verifier::verify_execution` of leanVM's
@@ -18,7 +18,7 @@ It fails if the Lean and the Rust verdicts ever differ, and prints a table of ve
 mutation class. A Rust panic or a Lean crash counts as a rejection but is reported.
 
 The stream's mutation positions come from the Lean verifier's traced run of the honest proof
-(`leanvm-verify --events`, ../snark/cli/LeanvmVerify.lean): the stream offset where every phase of
+(`leanvm-verify --events`, ../zkvm/cli/LeanvmVerify.lean): the stream offset where every phase of
 `verifyExecution` starts, every commitment root's two halves and every proof-of-work nonce; the
 openings' from the phases file itself. Each structured case changes one thing:
 
@@ -52,10 +52,10 @@ and random bit flips of the wire proof; a random edit that leaves the proof unch
 again.
 
 Usage (from formal/guest; the two verifiers built first, see below):
-  python3 -I scripts/fuzz-verifier.py ../snark/tests/fixtures/verifier \\
+  python3 -I scripts/fuzz-verifier.py ../zkvm/tests/fixtures/verifier \\
       [--mutations 250] [--seed 1] [--jobs 8] [--keep <dir>] [fixture ...]
 
-  ( cd ../snark && ulimit -v 40000000 && lake build leanvm-verify )
+  ( cd ../zkvm && ulimit -v 40000000 && lake build leanvm-verify )
   cargo build --release --manifest-path scripts/rust-verifier-cli/Cargo.toml
 
 The Rust verifier is this repository's (`crates/verifier`).
@@ -86,8 +86,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from proofio import batch, limit, parse_phases, parse_wire, u32
 
 ROOT = Path(__file__).resolve().parent.parent
-SNARK = ROOT.parent / "snark"
-LEAN_EXE = SNARK / ".lake" / "build" / "bin" / "leanvm-verify"
+ZKVM = ROOT.parent / "zkvm"
+LEAN_EXE = ZKVM / ".lake" / "build" / "bin" / "leanvm-verify"
 RUST_EXE = ROOT / "scripts" / "target" / "release" / "leanvm-rust-verify"
 
 
@@ -438,7 +438,7 @@ def run_lean_batch(exe: Path, cases: list, memory: int, timeout: int) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("fixtures", type=Path, help="directory of fixtures (../snark/tests/fixtures/verifier)")
+    parser.add_argument("fixtures", type=Path, help="directory of fixtures (../zkvm/tests/fixtures/verifier)")
     parser.add_argument("only", nargs="*", help="fixtures to fuzz (default: every one)")
     parser.add_argument("--mutations", type=int, default=250, help="cases per fixture, the honest one included")
     parser.add_argument("--seed", type=int, default=1)

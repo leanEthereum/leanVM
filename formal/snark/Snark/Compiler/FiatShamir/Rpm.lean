@@ -7,6 +7,7 @@
 
 module
 
+public import Snark.Extraction.Committed
 public import Snark.Compiler.FiatShamir.Calls
 public import Snark.FiatShamir.Rpm.Generic
 public import Snark.FiatShamir.Rpm.ExtractF

@@ -8,7 +8,7 @@
 module
 
 public import Pcs.Verifier.WhirTarget
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Functions.VerifySub.Interface
 public import Guest.Functions.Whir.Interface
 public import Guest.Functions.Gkr.InterfaceP

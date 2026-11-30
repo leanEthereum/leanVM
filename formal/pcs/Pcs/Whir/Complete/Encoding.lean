@@ -8,12 +8,12 @@
 
 module
 
-public import Pcs.Whir.Complete.Tables
+public import Common.Verifier.Tables
 import Pcs.Whir.ColumnWeight
 public import Pcs.Whir.NovelBasis
 public import Common.FieldBits
-public import Pcs.Statement.Multilinear
-public import Pcs.Statement.Prover.Script
+public import Common.Statement.Multilinear
+public import Common.Statement.Prover.Script
 public import Common.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Scheme
 public import Pcs.Statement.Whir

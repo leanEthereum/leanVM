@@ -10,8 +10,8 @@ module
 
 public import Guest.Located.Replay
 public import Guest.Functions.Main.Facts
-public import Snark.Extraction.Fast.Lookup
-public import Snark.Extraction.Fast.Address
+public import Zkvm.Extraction.Fast.Lookup
+public import Zkvm.Extraction.Fast.Address
 
 /-!
 # The replayed frame map, indexed

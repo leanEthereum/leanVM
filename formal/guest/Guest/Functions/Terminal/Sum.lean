@@ -8,9 +8,9 @@
 
 module
 
-public import Snark.Verifier.Claims
+public import Zkvm.Verifier.Claims
 public import Guest.Functions.Terminal.InterfaceP
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 
 /-!
 # The batched weight, as a sum

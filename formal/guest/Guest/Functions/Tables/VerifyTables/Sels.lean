@@ -12,7 +12,7 @@ public import Guest.Functions.Tables.VerifyTables.PushPad
 public import Guest.Functions.Tables.VerifyTables.CountTotal
 public import Guest.Functions.Tables.VerifyTables.SelBlocks
 public import Guest.Functions.Tables.VerifyTables.Sort
-public import Snark.EndToEnd.Complete.BusSide
+public import Zkvm.EndToEnd.Complete.BusSide
 
 /-!
 # The block selectors

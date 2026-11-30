@@ -1,6 +1,6 @@
 import GuestTests.CoreDataCheck
-import SnarkTests.Protocol.EndToEnd.Front.Layout
-import SnarkTests.Prover.Whir
+import ZkvmTests.Protocol.EndToEnd.Front.Layout
+import ZkvmTests.Prover.Whir
 
 /-!
 # `test-runs`: the tests' runs, compiled

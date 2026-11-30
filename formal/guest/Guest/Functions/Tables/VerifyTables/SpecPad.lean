@@ -88,7 +88,7 @@ theorem vt_pad_coords (W : List E) (row : List K) :
     simp only [List.map_cons, List.zipIdx_cons, List.sum_cons, List.filter_cons]
     rw [vt_pad_coord, ← hv, ih]
     by_cases h0 : v = 0
-    · subst h0; simp [vt_ofK_ofBits_zero]
+    · subst h0; simp
     · simp [h0, vt_word_ofK]
   | [], _ :: _, hl, _, _ => absurd hl (by simp)
   | _ :: _, [], hl, _, _ => absurd hl (by simp)

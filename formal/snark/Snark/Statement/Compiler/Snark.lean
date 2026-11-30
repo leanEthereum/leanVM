@@ -27,7 +27,7 @@ squeezed from the sponge, every commitment a Merkle root, every opening authenti
 (`Prover.Script`) is compiled by the standard runner (`Prover.runScript`), which owns the
 transcript, the Merkle trees and the nonce searches.
 
-**The model** is leanVM's (`LeanVm.lean`): the adversary flips coins and queries `π` and `π⁻¹`,
+**The model** is leanVM's: the adversary flips coins and queries `π` and `π⁻¹`,
 its transcript recorded; the experiment runs it, then the verifier on its statement and proof,
 against one lazily sampled permutation (`Argument.knowledgeExperiment`). Knowledge soundness
 (`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the statement, the
@@ -79,9 +79,8 @@ every choice of the challenges (`VerifierProgram.AlwaysAccepts`), compiled with 
 `fsCompletenessError height n bits fuel`: `Q (1 - 2^-bits (1 - 2^-64))^fuel + (Q·2^30)²/2^508`, `Q`
 the prover's and the verifier's calls together (`fsCompletenessCalls`).
 
-leanVM is an instance of both: `Snark/Statement/LeanVm.lean`'s verifier is the argument of leanVM's
-polynomial IOP with stacked WHIR, and its `KnowledgeSoundness` and `Completeness` follow
-(`Snark/EndToEnd/Instance.lean`, `Snark/Prover/Complete.lean`).
+leanVM is an instance of both: its verifier is the argument of leanVM's
+polynomial IOP with stacked WHIR, and its `KnowledgeSoundness` and `Completeness` follow.
 -/
 
 @[expose] public section

@@ -4,12 +4,12 @@
 
 module
 
-public import Pcs.Bridges.ToCompPoly.Stacking
+public import Common.Bridges.ToCompPoly.Stacking
 public import Common.FieldBits
 public import Mathlib.Data.ZMod.Defs
-meta import Pcs.Bridges.ToCompPoly.Stacking
-meta import Common.FieldBits
 meta import CompPoly.Multilinear.Basic
+meta import Common.Bridges.ToCompPoly.Stacking
+meta import Common.FieldBits
 
 /-!
 # Aligned stacking tests

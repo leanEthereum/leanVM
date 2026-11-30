@@ -9,7 +9,7 @@
 module
 
 public import Isa.Semantics.Lemmas
-public import Snark.Statement.Limits
+public import Zkvm.Statement.Limits
 
 /-!
 # Write-once images

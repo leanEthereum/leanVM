@@ -1,5 +1,7 @@
 module
 
+public import Common.Statement.Verifier.Transcript
+public import Snark.Statement.Compiler.Transcript
 public import Snark.FiatShamir.Rpm.Game
 import Common.Keccak
 public import Snark.FiatShamir.WithHash
@@ -13,7 +15,7 @@ section
 /-!
 # The transcript's hashes are the adversary's cache
 
-In the transfer's random-oracle world the adversary of `Snark/Statement/LeanVm.lean` runs with the
+In the transfer's random-oracle world an adversary runs with the
 two-oracle simulator of `common` (`Common.advS2`). It makes no hash query itself: the
 simulator queries `H m` only when a fresh forward query completes a rooted sponge path that pads
 `m`, and books the path. So the hash answers in the cache when the adversary returns are exactly

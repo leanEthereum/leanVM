@@ -3,14 +3,14 @@
 For every case directory (scripts/export-prover-traces-rust.sh writes them: a program's bytecode,
 its public input, an execution's memory and `trace.txt`, and the Rust prover's proof of it), this
 
-  1. runs `lake exe leanvm-prove` (../snark/cli/LeanvmProve.lean: `LeanVM.Prover.prove` with Keccak-256
+  1. runs `lake exe leanvm-prove` (../zkvm/cli/LeanvmProve.lean: `LeanVM.Prover.prove` with Keccak-256
      and Keccak-f[1600], the statement's prover compiled) on the case, timing it, and sets the
      time beside the Rust prover's (`rust.txt`);
   2. checks that the Lean-made proof is byte-identical to the Rust prover's, and, with
      `--expected <dir>`, to the expected proof `<dir>/<case>/` (`stream.bin`,
      `merkle_phases.bin`, and the wire encoding `proof.wire`, which `leanvm-prove` writes as
      `lean_proof.wire` from `Proof.toBytes`)
-     (../snark/tests/fixtures/verifier: the same twelve cases, export-verifier-fixtures-rust.sh); reported,
+     (../zkvm/tests/fixtures/verifier: the same twelve cases, export-verifier-fixtures-rust.sh); reported,
      and required with `--identical` (as the gate runs it);
   3. writes the Lean-made proof as a verifier fixture (bytecode, public input and the proof's files)
      and runs scripts/fuzz-verifier.py on the fixtures: the Lean verifier (`leanvm-verify`) and
@@ -26,7 +26,7 @@ Lean-made proof is the Rust prover's (and the expected one) byte for byte. The p
 
 Usage (from formal/guest; the three executables built first, see formal/check-all.sh):
   python3 -I scripts/prover-diff.py <cases dir> [--mutations 60] [--jobs 4]
-      [--identical] [--expected ../snark/tests/fixtures/verifier] [case ...]
+      [--identical] [--expected ../zkvm/tests/fixtures/verifier] [case ...]
 """
 
 import argparse
@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from proofio import limit
 
 ROOT = Path(__file__).resolve().parent.parent
-PROVE_EXE = ROOT.parent / "snark" / ".lake" / "build" / "bin" / "leanvm-prove"
+PROVE_EXE = ROOT.parent / "zkvm" / ".lake" / "build" / "bin" / "leanvm-prove"
 PARTS = ("stream.bin", "merkle_phases.bin", "proof.wire")
 
 
@@ -60,7 +60,7 @@ def main() -> None:
                         help="expected proofs to compare with too: <dir>/<case>/{" + ",".join(PARTS) + "}")
     arguments = parser.parse_args()
     if not arguments.prove_exe.exists():
-        sys.exit(f"{arguments.prove_exe} is not built (cd ../snark && lake build leanvm-prove)")
+        sys.exit(f"{arguments.prove_exe} is not built (cd ../zkvm && lake build leanvm-prove)")
     cases = arguments.cases.resolve()
     names = arguments.only or sorted(p.name for p in cases.iterdir() if (p / "trace.txt").exists())
     fixtures = Path(tempfile.mkdtemp(prefix="prover-diff-"))
@@ -111,7 +111,7 @@ def main() -> None:
         accepted = rejected = honest = 0
         bad = []
         # Lean-made proofs that are all the expected fixtures byte for byte are the very proofs
-        # the verifier differential (fuzz-verifier.py on ../snark/tests/fixtures/verifier) fuzzes: skip.
+        # the verifier differential (fuzz-verifier.py on ../zkvm/tests/fixtures/verifier) fuzzes: skip.
         fuzzed = not (arguments.identical and arguments.expected is not None and not failed
                       and all(row[4] == "yes" for row in rows))
         if not fuzzed:

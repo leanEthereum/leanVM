@@ -13,6 +13,7 @@ public import Guest.ExpTables
 public import Guest.Functions.Common.Sponge
 import Common.RoundByRound.Prog
 import Snark.Piop.Field
+public import Pcs.Statement.Scheme
 
 /-!
 # `open_stacked` (TRIAGE G #42): the interface

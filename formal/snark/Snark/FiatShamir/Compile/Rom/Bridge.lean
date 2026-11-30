@@ -8,15 +8,12 @@
 module
 
 public import Snark.FiatShamir.Compile.Rom.History
-import Snark.FiatShamir.Compile.Rom.Potential
+public import Snark.FiatShamir.Compile.Rom.Potential
 public import Snark.Bridges.ToVCVio.Rom.LoggedOracle
-import Snark.Statement.LeanVm
-import Snark.Facts.Verifier
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import Snark.FiatShamir.WithHash
-public import Snark.FiatShamir.Compile.Rom.Potential
 
 /-!
 # The verifier against the random oracles

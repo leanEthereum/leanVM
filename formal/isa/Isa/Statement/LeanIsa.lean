@@ -8,7 +8,7 @@ public import Common.Statement.Field
 The leanVM instruction set, from §2 of the leanVM specification
 (`doc/leanvm/body/02-vm-specification.tex`): memory, registers, instructions, programs,
 one step, `run`, a valid execution (`ValidExecution`) and the instruction counts. How the
-verifier receives a program is the proof system's (`Snark.Statement.Encoding`).
+verifier receives a program is the proof system's (`Zkvm.Statement.Encoding`).
 
 Words are elements of `E = K[y]/(y² + x·y + 1)`, `K = GF(2^64)`. Addresses are powers of the
 generator `g` of `K*`: memory word `i` and bytecode slot `i` both sit at `g^i`. The machine has two

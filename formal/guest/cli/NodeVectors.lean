@@ -1,5 +1,5 @@
 import Guest.Bytecode
-import Snark.Cli.FastBytecode
+import Zkvm.Cli.FastBytecode
 import Guest.Facts.DaWith
 import GuestTests.Manifest
 import GuestTests.Spec.NodeVectors
@@ -23,7 +23,7 @@ passes.
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests
 
 /-- The guest's seed, evaluated once: `deployedSeed guestArray` unfolded, so that its bytecode words
-compile as `Snark.Cli.FastBytecode` restates them. -/
+compile as `Zkvm.Cli.FastBytecode` restates them. -/
 def guestSeed : Digest256 := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestArray)
 
 example : guestSeed = deployedSeed guestProgram := by rw [guestSeed, guestArray_eq]

@@ -28,7 +28,7 @@ only up to the final polynomial.
   parameter; `whirLevelsG` is it at `finFull` (`whirLevelsG_eq`), the cut at `finCut`, which reads
   the final polynomial and returns.
 * `verifyWhirCut`, `verifyStackedOpeningCut`: the opening cut at the final polynomial
-  (`EndToEnd/Sound/CutXrun.lean` relates its runs to the ghost opening's).
+  (leanVM's soundness proof relates its runs to the ghost opening's).
 -/
 
 namespace LeanVM.Protocol.Whir.Sound

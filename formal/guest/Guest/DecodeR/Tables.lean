@@ -1,7 +1,7 @@
 module
 
 public import Guest.Located.ReplayFast
-public import Snark.Cost.Tables.Pow
+public import Zkvm.Cost.Tables.Pow
 public import Guest.DecoderTables.Entries
 
 /-!

@@ -2,7 +2,7 @@ module
 
 public import Guest.DecodeR.Xmss
 import Guest.ValRef
-import Pcs.ToMathlib.List
+import Common.ToMathlib.List
 import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 /-!

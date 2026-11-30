@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Opening.NovelSum
 public import Guest.Functions.Opening.Residual
 public import Pcs.Whir.Sound.Novel
-public import Snark.EndToEnd.Claims
+public import Zkvm.EndToEnd.Claims
 
 /-!
 # `novel_eval` against the verifier's `novelEval`

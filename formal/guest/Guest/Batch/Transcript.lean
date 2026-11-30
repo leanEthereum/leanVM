@@ -10,6 +10,10 @@ module
 public import Guest.Batch.Rpm
 public import Guest.Batch.Node
 import Guest.Start
+public import Zkvm.FiatShamir.WithHash
+public import Zkvm.EndToEnd.Errors
+public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
+public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # The batching's transcript is the verifier program

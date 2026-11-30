@@ -8,8 +8,8 @@
 module
 
 public import Guest.Batch.Prog
-public import Snark.Verifier.DeferredShape
-public import Snark.FiatShamir.WithHash
+public import Zkvm.Verifier.DeferredShape
+public import Zkvm.FiatShamir.WithHash
 public import Guest.WithHashBridge
 public import Guest.WithHash
 public import Guest.AcceptableChild

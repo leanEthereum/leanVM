@@ -1,6 +1,8 @@
 module
 
-public import Pcs.Statement.Sumcheck
+public import Common.Statement.Sumcheck
+public import Common.Statement.Stack
+public import Pcs.Statement.Parameters
 
 /-!
 # The WHIR opening
@@ -43,9 +45,6 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
-
-/-- A claim on the stack: the weight it puts on the stack, and the value it claims for it. -/
-abbrev StackClaim : Type := (List E → E) × E
 
 /-- The loop of `sampleQueries`: each sample yields up to `128 / depth` positions of `depth`
 bits, low bits first, from the 128-bit integer of its two limbs. -/
