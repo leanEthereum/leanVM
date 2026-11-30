@@ -103,6 +103,8 @@ theorem Body.ownedKeep (hpre : Pre C I K m) {st st' : MachineState} (h : Body K 
   refine LeafBalanceStepKit.Body.keep h (X := X) (fun q hq => ?_) hf (fun q _ _ hs => hk q hs) hsv hws ?_ ?_ hrsp
     hrbp hdf (fun q hq => ?_) (fun q hq => h.psV q (hq.elim (fun h => .inl ((hmk q).mp h)) fun h => .inr
       ((hst q).mp h))) (LeafBalanceStepKit.Body.pc_n4 h hps).1 (LeafBalanceStepKit.Body.pc_n4 h hps).2
+    (LeafBalanceStepKit.Body.soMks h (LeafBalanceStepKit.hdr_of_280 hps) hmk).1
+    (LeafBalanceStepKit.Body.soMks h (LeafBalanceStepKit.hdr_of_280 hps) hmk).2
   · rcases hX q hq with hs | ⟨r, hr, hq'⟩
     · exact .inr (.inl hs)
     · have hi : (q - r.1).toNat < r.2 := hq'

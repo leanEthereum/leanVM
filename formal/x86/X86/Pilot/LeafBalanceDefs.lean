@@ -90,6 +90,16 @@ def PsCap (d : DataMem) (p q : BitVec 64) : Prop :=
   InRange (ptrAt d (at' p 232)) (16 * capAt d (at' p 232)) q ∨
     InRange (ptrAt d (at' p 256)) (24 * capAt d (at' p 256)) q
 
+/-- The stream's block in `d`. -/
+def StBlk (d : DataMem) (p q : BitVec 64) : Prop :=
+  InRange (ptrAt d (at' p 232)) (16 * capAt d (at' p 232)) q
+
+/-- **The hints apart**: their bytes outside the state's first 256 and the stream's block, the stream's block apart
+from the hints' block. -/
+def MkSep (d : DataMem) (p : BitVec 64) : Prop :=
+  ∀ q, (StackOpenHead.MkBytes d p q → ¬InRange p 256 q ∧ ¬StBlk d p q) ∧
+    (StBlk d p q → ¬InRange (ptrAt d (at' p 256)) (24 * capAt d (at' p 256)) q)
+
 /-- A byte the call only reads: data memory, outside the stack, the registry, the result's slot, the prover state's
 280 bytes, the bytes `psOf` reads and the prover state's blocks. -/
 def Rd (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -138,6 +148,8 @@ structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData
   psV : ∀ q, (StackOpenHead.MkBytes m.dmem (psR m) q ∨ StackOpenHead.StBytes m.dmem (psR m) q) →
     ¬InRange (psR m) 232 q
   psOk : PSOk m.dmem (psR m)
+  /-- The hints apart from the stream (`add_scalar` writes the state up to 256 and moves the stream). -/
+  mks : MkSep m.dmem (psR m)
   ground : word m.dmem (psR m) = 0
   n4 : (ProverTr.tOf m.dmem (psR m)).n ≤ 4
   /-- The pool tasks' labels, which the code loads by `movl`, lie below `2^32`. -/

@@ -156,7 +156,8 @@ theorem l850 (hK : 656 ≤ K) : L850 C I k K Kc Kg D := by
     refine LeafBalanceStepKit.Body.keep hbd (X := Y) (fun q hq => ?_) hf (fun q _ _ hs => hk q hs) hsvY hwsY
       (StackOpenHead.psOk_keep2 hbd.psOk h48 hk fun q _ => hl q) (by rw [← hself]; exact hq.1) hrsp2
       (hrbp.trans hbd.rbp) (hdf.trans hbd.df) (fun q hq => ?_) (fun q hq => ?_)
-      (fun q hq => hbd.pc q ((hpcE q).mp hq)) ?_
+      (fun q hq => hbd.pc q ((hpcE q).mp hq)) ?_ (LeafBalanceStepKit.Body.soMks hbd h48 hmk).1
+      (LeafBalanceStepKit.Body.soMks hbd h48 hmk).2
     · rcases hYS q hq with h | h
       · exact .inr (.inl h)
       · exact .inr (.inr (.inr (.inr (.inl (in232 h)))))

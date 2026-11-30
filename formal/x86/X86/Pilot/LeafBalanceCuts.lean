@@ -1,11 +1,13 @@
 module
 
 public import X86.Pilot.LeafBalanceDefs
+public import X86.Pilot.PSumDefs
 public import X86.Pilot.LeafBalanceEqTab
 public import X86.Pilot.FmNewDefs
 public import X86.Pilot.TmDefs
 public import X86.Pilot.GrindZero
 public import X86.Pilot.GrindNDefs
+public import X86.Pilot.GFrGrind
 public import X86.Pilot.SampleVec
 public import X86.Pilot.Sample
 public import X86.Pilot.FromElemF128Defs
@@ -74,8 +76,9 @@ run ends one of the whole program's runs.
 
 The steps (`EntryOk` to `BoundaryOk`) each run from one cut to the next ones; `spec_of_steps` composes them, by
 `Sym.loop` over each loop's remaining count, into the contract. The callees' contracts are `Calls`: the proved ones as
-their program theorems state them, `eq_table`'s as `EqTab` states it, `Formula::new`'s as `FmNew` states it, the two of
-`LeafBalanceCallees`, `dispatch`'s.
+their program theorems state them, `eq_table`'s as `EqTab` states it, `Formula::new`'s as `FmNew` states it,
+`product_sumcheck`'s as `PSumDefs` states it (its moves are `PSum.prodSumM`'s; `Callees.productSumcheck` is what
+`BoundaryOk` relates them to), `eq_sums`' as `LeafBalanceCallees` states it, `dispatch`'s.
 -/
 
 namespace X86.Pilot.LeafBalanceCuts
@@ -103,12 +106,13 @@ variable [XHost] [AllocModel]
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
 family (`D` its frames' stack), `eq_table`'s as `EqTab` states it (`LeafBalanceEqTab`), `Formula::new`'s as `FmNew`
-states it, the two of `LeafBalanceCallees` (`Kc` bytes of stack each) and the grind with a nonzero count (`GrindN`,
-`Kg`). -/
+states it, `product_sumcheck`'s as `PSumDefs` states it, `eq_sums`' (`Kc` bytes of stack) and the grind with a
+nonzero count (`GrindN.Pre'`, `Kg` bytes of stack, at least `D + 3696`). -/
 structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   tm : Spec (Labels.label X86.Code.F.Try_map.sym) TryMap.Pre TryMap.Post
   g0 : Spec (Labels.label X86.Code.F.Grind.sym) GrindZero.Pre GrindZero.Post
-  gN : Spec (Labels.label X86.Code.F.Grind.sym) (GrindN.Pre Kg) (GrindN.Post Kg)
+  gN : Spec (Labels.label X86.Code.F.Grind.sym) (GrindN.Pre' Kg D) (GrindN.Post Kg)
+  kG : D + 3696 ≤ Kg
   sv : Spec (Labels.label X86.Code.F.Sample_vec.sym) SampleVec.Pre SampleVec.Post
   sm : Spec (Labels.label X86.Code.F.Sample.sym) Sample.Pre Sample.Post
   fe : Spec (Labels.label X86.Code.F.From_elem_2.sym) FromElemF128.Pre FromElemF128.Post
@@ -136,8 +140,7 @@ structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   es : Spec (Labels.label X86.Code.F.Multilinear_eq_sums.sym) (EqSums.Pre Kc) (EqSums.Post Kc)
   dot : Spec (Labels.label X86.Code.F.Field_dot.sym) FieldDot.Pre FieldDot.Post
   se2 : Spec (Labels.label X86.Code.F.Spec_extend_2.sym) SpecExtend2.Pre SpecExtend2.Post
-  psc : Spec (Labels.label X86.Code.F.Sumcheck_product_sumcheck.sym) (ProductSumcheck.Pre C Kc)
-    (ProductSumcheck.Post C Kc)
+  psc : Spec (Labels.label X86.Code.F.Sumcheck_product_sumcheck.sym) PSumDefs.Pre PSumDefs.Post
   mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
   fr : Spec (Labels.label "free") FreePre FreePost
 
@@ -165,7 +168,7 @@ def fixW (m : MachineData) : List (Nat × BitVec 64) :=
 writable ranges and bytes not data memory as at the entry; data memory outside the prover state's old blocks kept;
 the prover state's vectors well formed, nothing held, at most four scalars pending; the bytes `psOf` reads data
 memory, outside the stack and the registry, the stream's and the hints' outside the state's first 232; the vectors'
-blocks outside the stack, the state and the slot. -/
+blocks outside the stack, the state and the slot, the entry's or new; the hints apart from the stream. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = B m
   rbp : reg st.data .rbp = rspOf m - 8#64
@@ -183,6 +186,9 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : ∀ q, PsCap st.data.dmem (psR m) q → ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange (psR m) 280 q ∧
     ¬InRange (outOf m) 312 q
   n4 : (psOf st.data.dmem (psR m)).t.n ≤ 4
+  /-- The prover state's vectors' blocks: the entry's or not data memory then. -/
+  so : ∀ q, PsCap st.data.dmem (psR m) q → PsBlk m q ∨ m.dmem.get? q = none
+  mks : MkSep st.data.dmem (psR m)
 
 /-- The vectors' blocks a cut owns: live, data memory, new since the entry (or in the prover state's old blocks, which
 an allocation may reuse once freed), pairwise apart and apart from the slot, the stack, the registry, the prover state,

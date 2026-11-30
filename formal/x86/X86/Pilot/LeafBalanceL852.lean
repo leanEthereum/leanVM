@@ -237,6 +237,8 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
         (.inl (StackOpenPs.inR_shift hq (by decide))))) hk hl') ?_ hrsp3 (hrbp3.trans hbd.rbp)
       (hdf3.trans hbd.df) (fun q hq => ?_) (fun q hq => ?_) (LeafBalanceStepKit.Body.pc_n4 hbd h280).1
       (LeafBalanceStepKit.Body.pc_n4 hbd h280).2
+      (LeafBalanceStepKit.Body.soMks hbd (LeafBalanceStepKit.hdr_of_280 h280) hmk).1
+      (LeafBalanceStepKit.Body.soMks hbd (LeafBalanceStepKit.hdr_of_280 h280) hmk).2
     · rw [← hbd.ground]
       exact word_congr fun i hi => hpsA _ ((LeafBalancePsKit.psBytes_split _ _ _).mpr
         (.inl (inRange_add hpre.psN (by omega))))

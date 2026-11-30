@@ -245,6 +245,8 @@ theorem afterFree (hpre : Pre C I K m) (hK : 32 ≤ K) {st : MachineState} (hbd 
       hsvX hwsX hpsOk ?_ hrsp2 (hrbp2.trans hbd.rbp) (hdf2.trans hbd.df) (fun q hq => ?_)
       (fun q hq => hbd.psV q (hq.elim (fun h => .inl ((hmk q).mp h)) fun h => .inr ((hst q).mp h)))
       (LeafBalanceStepKit.Body.pc_n4 hbd h280).1 (LeafBalanceStepKit.Body.pc_n4 hbd h280).2
+      (LeafBalanceStepKit.Body.soMks hbd (LeafBalanceStepKit.hdr_of_280 h280) hmk).1
+      (LeafBalanceStepKit.Body.soMks hbd (LeafBalanceStepKit.hdr_of_280 h280) hmk).2
     · rcases hXS q hq with h | h | h
       · exact .inr (.inl h)
       · rcases hnewB q h with h' | h'

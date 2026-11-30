@@ -43,6 +43,31 @@ theorem psCap_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, InRange (at' p 
   unfold PsCap capAt
   rw [c1, c2, p1, p2]
 
+/-- The stream's block, its header kept. -/
+theorem stBlk_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, InRange (at' p 232) 48 q → d'.get? q = d.get? q)
+    (q : BitVec 64) : StBlk d' p q ↔ StBlk d p q := by
+  have c1 := StackOpenPs.word_in (o := 0) (by decide) h
+  have p1 := (StackOpenPs.hdr_in (o := 0) (by decide) h).1
+  rw [LeafBalancePsKit.at_zero'] at c1 p1
+  unfold StBlk capAt
+  rw [c1, p1]
+
+/-- **The hints apart**, the vectors' headers and the hints kept. -/
+theorem MkSep.congr {d d' : DataMem} {p : BitVec 64} (h : MkSep d p)
+    (hh : ∀ q, InRange (at' p 232) 48 q → d'.get? q = d.get? q)
+    (hmk : ∀ q, StackOpenHead.MkBytes d' p q ↔ StackOpenHead.MkBytes d p q) : MkSep d' p := by
+  have c2 := StackOpenPs.word_in (o := 24) (by decide) hh
+  have p2 := (StackOpenPs.hdr_in (o := 24) (by decide) hh).1
+  have e : at' (at' p 232) 24 = at' p 256 := by
+    simp only [at']; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+  rw [e] at c2 p2
+  unfold MkSep at h ⊢
+  intro q
+  rw [stBlk_congr hh, hmk]
+  unfold capAt
+  rw [c2, p2]
+  exact h q
+
 /-- The headers inside the state's 280 bytes. -/
 theorem hdr_of_280 {d d' : DataMem} {p : BitVec 64} (h : ∀ q, InRange p 280 q → d'.get? q = d.get? q) :
     ∀ q, InRange (at' p 232) 48 q → d'.get? q = d.get? q :=
@@ -90,9 +115,19 @@ theorem Body.keep {K : Nat} {m : MachineData} {st st' : MachineState} (h : Body 
       ¬InRange (psR m) 232 q)
     (hpc : ∀ q, PsCap st'.data.dmem (psR m) q → ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange (psR m) 280 q ∧
       ¬InRange (outOf m) 312 q)
-    (hn4 : (psOf st'.data.dmem (psR m)).t.n ≤ 4) : Body K m st' :=
+    (hn4 : (psOf st'.data.dmem (psR m)).t.n ≤ 4)
+    (hso : ∀ q, PsCap st'.data.dmem (psR m) q → PsBlk m q ∨ m.dmem.get? q = none)
+    (hmks : MkSep st'.data.dmem (psR m)) : Body K m st' :=
   ⟨hrsp, hrbp, h.saves.keep hf hsv, h.ws.keep hf hws, hdf, (h.fr.trans hf).mono fun q hq => hq.elim id (hX q),
-    fun q hq hs => hko q hq hs (h.ko q hq hs), hps, hg, hpsS, hpsV, hpc, hn4⟩
+    fun q hq hs => hko q hq hs (h.ko q hq hs), hps, hg, hpsS, hpsV, hpc, hn4, hso, hmks⟩
+
+omit [XHost] in
+/-- `Body`'s facts on the prover state's blocks' origin and the hints, the headers and the hints kept. -/
+theorem Body.soMks {K : Nat} {m : MachineData} {st : MachineState} {d' : DataMem} (h : Body K m st)
+    (hh : ∀ q, InRange (at' (psR m) 232) 48 q → d'.get? q = st.data.dmem.get? q)
+    (hmk : ∀ q, StackOpenHead.MkBytes d' (psR m) q ↔ StackOpenHead.MkBytes st.data.dmem (psR m) q) :
+    (∀ q, PsCap d' (psR m) q → PsBlk m q ∨ m.dmem.get? q = none) ∧ MkSep d' (psR m) :=
+  ⟨fun q hq => h.so q ((psCap_congr hh q).mp hq), MkSep.congr h.mks hh hmk⟩
 
 omit [XHost] in
 /-- `Body`'s facts on the prover state's blocks and count, the state's 280 bytes kept. -/
@@ -145,7 +180,8 @@ theorem Body.stackOnly {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : Ma
       (.inr (.inl (.inl hq))))
   refine Body.keep h (fun q hq => .inr (.inl (hX q hq))) hf (fun q _ _ hs => hk q hs) hsv hws ?_ ?_ hrsp hrbp hdf
     (fun q hq => ?_) (fun q hq => h.psV q (hq.elim (fun h => .inl ((hmk q).mp h)) fun h => .inr ((hst q).mp h)))
-    (Body.pc_n4 h hps).1 (Body.pc_n4 h hps).2
+    (Body.pc_n4 h hps).1 (Body.pc_n4 h hps).2 (Body.soMks h (hdr_of_280 hps) hmk).1
+    (Body.soMks h (hdr_of_280 hps) hmk).2
   · refine StackOpenHead.psOk_keep2 h.psOk (fun q hq => hps q ?_) hk fun q _ => hlv q
     exact StackOpenPs.inR_shift (o := 232) (m := 48) hq (by decide)
   · rw [← h.ground]

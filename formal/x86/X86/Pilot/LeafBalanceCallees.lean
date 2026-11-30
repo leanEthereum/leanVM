@@ -6,15 +6,13 @@ public import X86.Pilot.StackOpenDefs
 /-!
 # `prove_balance`'s unproved callees: their contracts
 
-`prove_balance` calls two functions no proof covers yet; their contracts are hypotheses of its proof, stated here
-over `LeafBalanceModel` (`eq_table`'s is `EqTab`'s, `LeafBalanceEqTab`; `Formula::new`'s is `FmNew`'s):
+`prove_balance` calls a function no proof covers yet; its contract is a hypothesis of its proof, stated here over
+`LeafBalanceModel` (`eq_table`'s is `EqTab`'s, `LeafBalanceEqTab`; `Formula::new`'s is `FmNew`'s;
+`product_sumcheck`'s is `PSumDefs`'):
 
 - `EqSums`: `primitives::multilinear::eq_sums(point, columns)` (`Multilinear_eq_sums`): a fresh vector, `eqSumsV`.
-- `ProductSumcheck`: `pcs::sumcheck::product_sumcheck(ps, p, w, 1, ONE)` (`Sumcheck_product_sumcheck`): the
-  transcript moves `Callees.productSumcheck` gives, its three result vectors (the folded `w` second), `p` and `w`
-  (moved in) freed.
 
-Each takes `K` bytes of stack below its return address (`MallocKit.Stk K`). A `Block` is read as `BlkAt` gives it.
+It takes `K` bytes of stack below its return address (`MallocKit.Stk K`). A `Block` is read as `BlkAt` gives it.
 -/
 
 namespace X86.Pilot.LeafBalanceCallees
@@ -102,63 +100,6 @@ def Post (m m' : MachineData) : Prop :=
 end
 
 end EqSums
-
-/-! ## `product_sumcheck` -/
-
-namespace ProductSumcheck
-
-def outOf (m : MachineData) : BitVec 64 := reg m .rdi
-def psP (m : MachineData) : BitVec 64 := reg m .rsi
-def pV (m : MachineData) : BitVec 64 := reg m .rdx
-def wV (m : MachineData) : BitVec 64 := reg m .rcx
-
-/-- The prover state's vectors' blocks at the entry, which pushes may reallocate. -/
-def PsBlk (m : MachineData) (q : BitVec 64) : Prop :=
-  InRange (ptrAt m.dmem (at' (psP m) 232)) (16 * capAt m.dmem (at' (psP m) 232)) q ∨
-    InRange (ptrAt m.dmem (at' (psP m) 256)) (24 * capAt m.dmem (at' (psP m) 256)) q
-
-/-- The blocks of `p` and `w`, moved in and freed. -/
-def Moved (m : MachineData) (q : BitVec 64) : Prop :=
-  InRange (ptrAt m.dmem (pV m)) (16 * capAt m.dmem (pV m)) q ∨
-    InRange (ptrAt m.dmem (wV m)) (16 * capAt m.dmem (wV m)) q
-
-section
-variable [XHost] [AllocModel] (C : LeafBalanceModel.Callees) (K : Nat)
-
-/-- **`product_sumcheck(ps, p, w, 1, ONE)`'s precondition**: the count one and `ONE` (R8, R9, the stack argument);
-the output's 72 bytes; the two vectors (owned) and their headers; the prover state as `stack_open::open` asks for it
-(nothing held, its 280 bytes and the bytes `psOf` reads apart from the rest); the moves have a run. -/
-structure Pre (m : MachineData) : Prop where
-  stk : Stk K m
-  al : (rspOf m).toNat % 16 = 8
-  img : X86.Code.ImageLoaded m
-  one : reg m .r8 = 1#64 ∧ reg m .r9 = 1#64 ∧ word m.dmem (rspOf m + 8#64) = 0#64
-  args : Mapped m.dmem (rspOf m + 8#64) 8 ∧ NoWrap (rspOf m + 8#64) 8
-  out : OutC K m (outOf m) 72
-  pv : OutC K m (pV m) 24 ∧ VecAt m.dmem (pV m) 16
-  wv : OutC K m (wV m) 24 ∧ VecAt m.dmem (wV m) 16
-  ps : OutC K m (psP m) 280 ∧ StackOpenDefs.PSOk m.dmem (psP m) ∧ word m.dmem (psP m) = 0
-  psR : ∀ q, StackOpenDefs.PsBytes m.dmem (psP m) q →
-    (m.dmem.get? q).isSome ∧ ¬InRange (W K m) (stack + K + 8) q ∧ ¬InRange base size q
-  sep : [(outOf m, 72), (pV m, 24), (wV m, 24), (psP m, 280)].Pairwise fun a b => Apart a.1 a.2 b.1 b.2
-  run : ∃ s s', Runs (C.productSumcheck (vecE m.dmem (pV m)) (vecE m.dmem (wV m)))
-    (StackOpenDefs.psOf m.dmem (psP m)) s s'
-
-/-- **`product_sumcheck`'s postcondition**: the transcript after is the moves' run with result `s`, the result's
-second vector; three well formed vectors in fresh blocks; every byte outside the output, the prover state, the
-registry, the stack, bytes not data memory and the freed or reallocated blocks as it was. -/
-def Post (m m' : MachineData) : Prop :=
-  (∃ s, Runs (C.productSumcheck (vecE m.dmem (pV m)) (vecE m.dmem (wV m))) (StackOpenDefs.psOf m.dmem (psP m)) s
-      (StackOpenDefs.psOf m'.dmem (psP m)) ∧ vecE m'.dmem (at' (outOf m) 24) = s) ∧
-    (∀ o ∈ [0, 24, 48], VecAt m'.dmem (at' (outOf m) o) 16 ∧ FreshV m.dmem m'.dmem (at' (outOf m) o) 16) ∧
-    StackOpenDefs.PSOk m'.dmem (psP m) ∧
-    SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 72 q ∨ InRange (psP m) 280 q ∨ InRange base size q ∨
-      InRange (W K m) (stack + K) q ∨ m.dmem.get? q = none ∨ Moved m q ∨ PsBlk m q) ∧
-    SavedOut m m' (fun q => Moved m q ∨ PsBlk m q)
-
-end
-
-end ProductSumcheck
 
 end
 
