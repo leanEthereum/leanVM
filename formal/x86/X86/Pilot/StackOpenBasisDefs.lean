@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.StackOpenBasisModel
 public import X86.Pilot.StackOpenHead47Defs
+public import X86.Pilot.StackOpenHeadKit3
 
 /-!
 # `stack_open::open`'s basis, directives 281 to 798 (interface)
@@ -57,6 +58,23 @@ def aOf [XHost] (m : MachineData) (lam : V) (phi : List V) (cd rd : Nat) : List 
 /-- `n_terms`. -/
 def ntOf [XHost] (m : MachineData) : Nat := clN m + 1 + 128 * nPts m
 
+/-- The frame words `Fix281` reads: the frame's values, the config's, the claims' `Vec`'s. -/
+def kbO : List Nat := fwO ++ [952, 880, 960, 944, 280, 288, 968, 976, 296, 936, 168]
+
+/-- The frame words the basis' cuts read: `kbO`'s and `phi`'s (3320 to 5368). -/
+def KeepB (o : Nat) : Prop := o ∈ kbO ∨ 3320 ≤ o ∧ o + 8 ≤ 5368
+
+/-- Their range: `64 ≤ o`, `o + 8 ≤ 5368`, and none from 1088 to 3320. -/
+theorem keepB_le {o : Nat} (h : KeepB o) : 64 ≤ o ∧ o + 8 ≤ 5368 ∧ (o + 8 ≤ 1088 ∨ 3320 ≤ o) := by
+  rcases h with h | h
+  · simp only [kbO, fwO, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at h
+    omega
+  · omega
+
+/-- A step's writes: the stack, the registry, bytes that were not data memory. -/
+def WrC [AllocModel] (K : Nat) (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
+  InStk K m q ∨ InRange base size q ∨ d.get? q = none
+
 section
 variable [XHost] [AllocModel]
 
@@ -105,6 +123,45 @@ structure FixB (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List V
       (oracleAt m.dmem (comP m)))
     (psOf st.data.dmem (psP m))
 
+/-! ## Since a base state -/
+
+/-- **What holds since a base state `sb`**: written only the stack, the registry and bytes not data memory at `sb`;
+data memory and its registry entries kept; the frame words `FixB` reads (but 64 and 96), 136, 624, the powers', the
+claims' and the rings' `Vec` headers kept. `FixB` at `sb` gives it at the later state (`FixB.moveW`). -/
+structure Since (K : Nat) (m : MachineData) (sb st : MachineState) : Prop where
+  fr : SameOutside sb.data.dmem st.data.dmem (WrC K m sb.data.dmem)
+  kp : Kept sb.data.dmem st.data.dmem
+  lv : ∀ q, (sb.data.dmem.get? q).isSome → live st.data.dmem q = live sb.data.dmem q
+  kw : ∀ o, KeepB o → o ≠ 64 → o ≠ 96 → word st.data.dmem (at' (B m) o) = word sb.data.dmem (at' (B m) o)
+  k136 : word st.data.dmem (at' (B m) 136) = word sb.data.dmem (at' (B m) 136)
+  k624 : word st.data.dmem (at' (B m) 624) = word sb.data.dmem (at' (B m) 624)
+  kb : ∀ q, InRange (at' (B m) 1128) 24 q ∨ InRange (at' (B m) 304) 24 q ∨ InRange (at' (B m) 352) 24 q →
+    st.data.dmem.get? q = sb.data.dmem.get? q
+
+/-- Pattern `p`'s claims' `Vec` (the terms at `a`). -/
+def patV (d : DataMem) (a : BitVec 64) (p : Nat) : BitVec 64 := at' (ptrAt d (at' a 24)) (1048 * p)
+
+/-- A byte of the block of the vector at `v` (`e`-byte elements). -/
+def InBlk (d : DataMem) (v : BitVec 64) (e : Nat) (q : BitVec 64) : Prop := InRange (ptrAt d v) (capAt d v * e) q
+
+/-- **The patterns' blocks fresh since `d0`** (the terms at `a`): the patterns' block and each pattern's claims'
+block not data memory at `d0`; the claims' blocks apart from the patterns' block and from each other. -/
+structure PatsFresh (d0 d : DataMem) (a : BitVec 64) : Prop where
+  pats : ∀ q, InBlk d (at' a 24) 1048 q → d0.get? q = none
+  cl : ∀ p < lenAt d (at' a 24), ∀ q, InBlk d (patV d a p) 8 q → d0.get? q = none
+  clP : ∀ p < lenAt d (at' a 24), ∀ q, InBlk d (patV d a p) 8 q → ¬InBlk d (at' a 24) 1048 q
+  clQ : ∀ p < lenAt d (at' a 24), ∀ p' < lenAt d (at' a 24), p ≠ p' → ∀ q, InBlk d (patV d a p) 8 q →
+    ¬InBlk d (patV d a p') 8 q
+
+/-- **A base state `sb` of the patterns' loop**: `FixB` and the terms' blocks owned there, `Since` it, the patterns'
+blocks fresh since. -/
+structure BaseB (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List V) (sb st : MachineState) :
+    Prop where
+  fx : FixB C K m lam phi sb
+  own : TermsOwn m sb.data.dmem (at' (B m) 304)
+  since : Since K m sb st
+  pf : PatsFresh sb.data.dmem st.data.dmem (at' (B m) 304)
+
 /-! ## The cuts -/
 
 /-- **Cut 353**, the patterns' loop head, claim `c < n + 1` next: RBP its slot, RBX `c`, R12 the patterns' pointer,
@@ -121,6 +178,7 @@ structure At353 (C : Callees) (K k : Nat) (m : MachineData) (lam : V) (phi : Lis
   w96 : word st.data.dmem (at' (B m) 96) = BitVec.ofNat 64 (clN m)
   terms : TermsAt st.data.dmem (at' (B m) 304) (tAt m c 0)
   own : TermsOwn m st.data.dmem (at' (B m) 304)
+  base : ∃ sb, BaseB C K m lam phi sb st
 
 /-- What the table's cuts keep: the terms (patterns done, the first `rd` rings), `A` at frame 560 owned with the rows
 of the first `cd` claims and `rd` rings, `n_terms` at frame 80. -/

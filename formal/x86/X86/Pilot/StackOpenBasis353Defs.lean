@@ -51,7 +51,7 @@ variable [XHost] [AllocModel]
 def slotP (m : MachineData) (d : DataMem) (c : Nat) : BitVec 64 := at' (word d (at' (B m) 296)) (8 * c)
 
 /-- **What every cut of claim `c`'s pattern keeps**: `FixB`, `c ≤ n`, frame 8 the slots' end, 96 `n`, the terms'
-blocks owned. -/
+blocks owned, the loop's base state. -/
 structure Fix353 (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List V) (c : Nat) (st : MachineState) :
     Prop where
   fx : FixB C K m lam phi st
@@ -59,6 +59,7 @@ structure Fix353 (C : Callees) (K : Nat) (m : MachineData) (lam : V) (phi : List
   w8 : word st.data.dmem (at' (B m) 8) = slotP m st.data.dmem (clN m + 1)
   w96 : word st.data.dmem (at' (B m) 96) = BitVec.ofNat 64 (clN m)
   own : TermsOwn m st.data.dmem (at' (B m) 304)
+  base : ∃ sb, BaseB C K m lam phi sb st
 
 /-- The registers through the search: RBX `c`, RBP the next slot, R12 the patterns' pointer, RDI `c + 1`, R14 the
 count `L`, R13 `1048 L`, RAX the patterns' end. -/

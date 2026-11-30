@@ -4,6 +4,7 @@ public import X86.Pilot.StackOpenBasis353Defs
 public import X86.Pilot.StackOpenBasis353Model
 public import X86.Pilot.StackOpenBasis331
 public import X86.Pilot.StackOpenWalksK
+public import X86.Pilot.StackOpenBasisBase
 
 /-!
 # `stack_open::open`'s basis: into the search and its patterns (`h373`, `h380`)
@@ -46,7 +47,8 @@ theorem FixB.of_mem {C : Callees} {K : Nat} {m : MachineData} {lam : V} {phi : L
 theorem Fix353.of_mem {C : Callees} {K : Nat} {m : MachineData} {lam : V} {phi : List V} {c : Nat}
     {st st' : MachineState} (h : Fix353 C K m lam phi c st) (hd : st'.data.dmem = st.data.dmem)
     (hsp : rspOf st'.data = rspOf st.data) (hdf : st'.data.df = st.data.df) : Fix353 C K m lam phi c st' :=
-  ⟨h.fx.of_mem hd hsp hdf, h.lt, by rw [hd]; exact h.w8, by rw [hd]; exact h.w96, by rw [hd]; exact h.own⟩
+  ⟨h.fx.of_mem hd hsp hdf, h.lt, by rw [hd]; exact h.w8, by rw [hd]; exact h.w96, by rw [hd]; exact h.own,
+    h.base.elim fun sb hb => ⟨sb, hb.of_mem hd⟩⟩
 
 /-- The patterns' count before claim `c`, at frame 344. -/
 theorem w344 {C : Callees} {K : Nat} {m : MachineData} {c : Nat} (hpre : Pre C K m) {d : DataMem}

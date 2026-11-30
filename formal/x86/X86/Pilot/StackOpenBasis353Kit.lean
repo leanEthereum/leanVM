@@ -212,9 +212,20 @@ theorem Fix353.moveC {C : Callees} {K : Nat} {m : MachineData} {lam : V} {phi : 
     (h80 : ∀ q, InRange (at' (B m) 304) 80 q → st'.data.dmem.get? q = st.data.dmem.get? q) :
     Fix353 C K m lam phi c st' ∧ TermsAt st'.data.dmem (at' (B m) 304) (tAt m c 0) := by
   obtain ⟨ho, ht'⟩ := terms_keepC hpre h.own ht rfl hf hk hl h80
-  refine ⟨⟨FixB.moveC hpre h.fx hf hk hsp hcf hl hri kw k136 k624 k1128, h.lt, ?_, ?_, ho⟩, ht'⟩
+  refine ⟨⟨FixB.moveC hpre h.fx hf hk hsp hcf hl hri kw k136 k624 k1128, h.lt, ?_, ?_, ho, ?_⟩, ht'⟩
   · rw [k8, h.w8]; unfold slotP; rw [kw 296 (.inl (by decide))]
   · rw [kw 96 (.inl (by decide))]; exact h.w96
+  · obtain ⟨sb, hb⟩ := h.base
+    have h24 : ∀ q, InRange (at' (at' (B m) 304) 24) 24 q → st'.data.dmem.get? q = st.data.dmem.get? q :=
+      fun q hq => h80 q (inR_shift (o := 24) hq (by decide))
+    obtain ⟨-, hel⟩ := OwnV.keepC hpre h.own.pats (by decide) hf hk hl h24
+    refine ⟨sb, hb.fx, hb.own, hb.since.step (hf.mono fun q h => .inl h) (fun q _ h => hk q h)
+      (fun q hq => hl q (hb.since.kp q hq)) (fun o ho _ _ => kw o ho) k136 k624 fun q hq => ?_,
+      hb.pf.keep h.own.pats.vec h24 hel⟩
+    rcases hq with hq | hq | hq
+    · exact k1128 q hq
+    · exact h80 q (inR_mono hq (by decide))
+    · exact h80 q (inR_shift (a := at' (B m) 304) (o := 48) (m := 24) (by rw [atAdd]; exact hq) (by decide))
 
 end
 

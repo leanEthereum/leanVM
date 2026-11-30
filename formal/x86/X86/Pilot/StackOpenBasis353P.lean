@@ -178,7 +178,7 @@ theorem post353 {C : Callees} {K k : Nat} (hK : 368 ≤ K)
     · exact .inr (.inl h)
     · rw [inRange_iff (wN.mono (by omega)), hW] at h; exact .inl ⟨by omega, by omega⟩
     · exact .inr (.inr (WdcKit.none_of_kept hk1 h))
-  obtain ⟨f2, t2⟩ := Fix353.moveC hpre ⟨a.fx, a.lt, a.w8, a.w96, a.own⟩ a.terms hfW hk12 hsp hcf2 hl hri
+  obtain ⟨f2, t2⟩ := Fix353.moveC hpre ⟨a.fx, a.lt, a.w8, a.w96, a.own, a.base⟩ a.terms hfW hk12 hsp hcf2 hl hri
     (fun o ho => have h := keepB_le ho; kZ o (by omega) (keepB_688 ho)) (kZ 8 (by decide) (by decide))
     (kZ 136 (by decide) (by decide)) (kZ 624 (by decide) (by decide)) (kR 1128 24 (by decide) (by decide) (by decide))
     (kR 304 80 (by decide) (by decide) (by decide))
@@ -213,7 +213,7 @@ theorem post353 {C : Callees} {K k : Nat} (hK : 368 ≤ K)
   refine ⟨hpc2, f2, t2, (hcs2 .rbx rfl).trans (cc.rbx.trans a.rbx), ?_,
     (hcs2 .r12 rfl).trans (cc.r12.trans (a.r12.trans (kZ 336 (by decide) (by decide)).symm)), gLen, gam,
     ⟨⟨by rw [gLen]; exact hcap, by rw [ec]; exact hc63, fun _ => ?_⟩, fun _ q hq => ?_⟩,
-    ⟨st, ⟨a.fx, a.lt, a.w8, a.w96, a.own⟩, a.terms, hfW, hk12, hl, fun o h1 h2 _ => kZ o h1 h2,
+    ⟨st, ⟨a.fx, a.lt, a.w8, a.w96, a.own, a.base⟩, a.terms, hfW, hk12, hl, fun o h1 h2 _ => kZ o h1 h2,
       fun q h => h.elim (kR 304 80 (by decide) (by decide) (by decide) q) (kR 1128 24 (by decide) (by decide)
         (by decide) q), fun q hq => ?_⟩⟩
   · refine (hcs2 .rbp rfl).trans (cc.rbp.trans (a.rbp.trans ?_))

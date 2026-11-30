@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.StackOpenBasis288
 public import X86.Pilot.DispatchView
+public import X86.Pilot.StackOpenBasisBase
 
 /-!
 # `stack_open::open`'s basis: the `Terms` (`b331`, cut 331 to 353)
@@ -227,7 +228,8 @@ theorem b331 {C : Callees} {K k : Nat} (hp : Placed code k) : B331 C K k := by
     · rw [hlen] at hc
       rw [hptr]
       exact (hcbs c hc).2.2.2
-  refine .done _ ⟨hpc1, FixB.of281 f2 hlm (by rw [hps]; exact a.cont), by omega, ?_, ?_, ?_, ?_, ?_, hter, hown⟩
+  have fxB := FixB.of281 (C := C) f2 hlm (by rw [hps]; exact a.cont)
+  refine .done _ ⟨hpc1, fxB, by omega, ?_, ?_, ?_, ?_, ?_, hter, hown, ⟨st1, BaseB.refl fxB hown hcap24 hlen24⟩⟩
   · show st1.data.regs.get64 .rbp = word st1.data.dmem (at' (B m) 296) + BitVec.ofNat 64 (8 * 0)
     rw [reg_of hm1 bp, BitVec.add_zero, kw 296 (.inl (by decide)), aG hpre]
     exact ld 328 (by decide)

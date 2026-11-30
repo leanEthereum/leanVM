@@ -5,6 +5,8 @@ public import X86.Pilot.StackOpenBasis385
 public import X86.Pilot.StackOpenBasis369
 public import X86.Pilot.StackOpenBasis460
 public import X86.Pilot.BasisEqRgProgram
+public import X86.Pilot.StackOpenBasis400
+public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.Program
 public import X86.Code.F.Stack_open_open
 
@@ -12,7 +14,8 @@ public import X86.Code.F.Stack_open_open
 # The patterns' loop's steps proved so far, in the program
 
 At `Stack_open_open`'s address: `stackOpenH362` (the length check and `memcpy` of `pi`), `stackOpenH373` (into the
-search), `stackOpenH380`/`stackOpenH385` (a pattern, an element) and `stackOpenSearch` (the search to a match or none).
+search), `stackOpenH380`/`stackOpenH385` (a pattern, an element) and `stackOpenSearch` (the search to a match or none),
+`stackOpenH400` (a match: the claim pushed on its pattern's claims).
 -/
 
 namespace X86.Pilot
@@ -63,6 +66,13 @@ theorem stackOpenH442 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
     {C : StackOpenModel.Callees} {K : Nat} (hK : 368 ≤ K) :
     StackOpenBasis.H442 C K X86.Code.F.Stack_open_open.offset :=
   StackOpenBasis.h442 (X86.Code.F.Stack_open_open.placed h) hK (fromElemF128Rg h hlibc)
+
+/-- **A match: `c` pushed on pattern `j`'s claims** (cut 400 to 442) in the program. -/
+theorem stackOpenH400 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : StackOpenModel.Callees} {K : Nat} (hK : 368 ≤ K) :
+    StackOpenBasis.H400 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenBasis.h400 (X86.Code.F.Stack_open_open.placed h) hK
+    (Spec.at_entry (X86.Code.F.Grow_one_23.placed h) X86.Code.F.Grow_one_23.entry_at (GrowNN.growOne_24 h hlibc))
 
 end
 

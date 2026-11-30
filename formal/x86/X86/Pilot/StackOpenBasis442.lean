@@ -105,7 +105,8 @@ theorem h442a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
       have heq : E.regs .rbp = E.load 0 40 8 := by rw [L40, ebp, he]
       exact hc1 (by first | exact heq | exact congrArg BitVec.toNat heq | simp [CmpOp.apply, heq])
     refine .done _ (.inl ⟨hpc1, fx.of_mem hd hsp hm1.df, by omega, ?_, ?_, ?_, by rw [hd]; exact a.f.w8,
-      by rw [hd]; exact a.f.w96, by rw [hd]; exact a.terms, by rw [hd]; exact a.f.own⟩)
+      by rw [hd]; exact a.f.w96, by rw [hd]; exact a.terms, by rw [hd]; exact a.f.own,
+      a.f.base.elim fun sb hb => ⟨sb, hb.of_mem hd⟩⟩)
     · exact (reg_all hm1 kp0 (q := .rbp) (by simp)).trans (by rw [hd]; exact a.rbp)
     · show st1.data.regs.get64 .rbx = _
       rw [reg_of hm1 bx0]

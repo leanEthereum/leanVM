@@ -19,23 +19,6 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 
 @[expose] public section
 
-/-- The frame words `Fix281` reads: the frame's values, the config's, the claims' `Vec`'s. -/
-def kbO : List Nat := fwO ++ [952, 880, 960, 944, 280, 288, 968, 976, 296, 936, 168]
-
-/-- The frame words the basis' cuts read: `kbO`'s and `phi`'s (3320 to 5368). -/
-def KeepB (o : Nat) : Prop := o ∈ kbO ∨ 3320 ≤ o ∧ o + 8 ≤ 5368
-
-/-- Their range: `64 ≤ o`, `o + 8 ≤ 5368`, and none from 1088 to 3320. -/
-theorem keepB_le {o : Nat} (h : KeepB o) : 64 ≤ o ∧ o + 8 ≤ 5368 ∧ (o + 8 ≤ 1088 ∨ 3320 ≤ o) := by
-  rcases h with h | h
-  · simp only [kbO, fwO, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at h
-    omega
-  · omega
-
-/-- A step's writes: the stack, the registry, bytes that were not data memory. -/
-def WrC [AllocModel] (K : Nat) (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
-  InStk K m q ∨ InRange base size q ∨ d.get? q = none
-
 section
 variable [XHost] [AllocModel]
 
