@@ -5,10 +5,15 @@
   transcript over the `Proof` at `a3` and reaches `Transcript::merkle` through `verify_stacked_opening` (template step
   697), whose result in checked mode (`walk`'s `checked` is folded to `true`) depends on the roots of the paths'
   leaves, hashed from their bytes. `Pre`'s `ProofBodyAt` reads each leaf by `WordsAt` with no alignment of its
-  buffer, so `spec` does not follow from the aligned callee contracts (`Spec.Transcript.MerkleAl`); whether it is
-  false is open, since an unaligned leaf traps at `ext_row`'s first load before `walk` can return `Ok`. `PreAl` adds
+  buffer, so `spec` does not follow from the aligned callee contracts (`Spec.Transcript.MerkleAl`). `PreAl` adds
   `ProofAl` of the proof at `a3`, which the decoder in `main` gives (`Spec.Transcript.LeafAligned`). It is implied by
   `spec`.
+
+  **`spec` and `specAl` are false** (argued, review W8 P11b R1-3, `notes/status.md` row 42), assuming some input is
+  accepted: `Pre` and `PreAl` fix `bc.len` only modulo `2^64` (`BytecodeAt.len`), so on an accepted input a ghost
+  `bc'` with `bc'.len = bc.len + 2^64` has the same memory, the same run and the result `Ok`, while
+  `Model.verifyExecutionRust bc'` fails at `evaluateRust`'s size check (`bc.len = 2 ^ point.length`, the point shorter
+  than `64`) inside `verifyBusBalanceRust`. The proved contract adds `bc.len < 2^64` (`Proof/WalkC`'s `specAlCWB`).
 
   ## Main definitions
 
