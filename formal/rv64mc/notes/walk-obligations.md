@@ -13,6 +13,8 @@
 
 * `verify_keccak` (60), step 540: `Table/KeccakP8P2p.verifyKeccakF`/`W` (two-sided) owes `depth ≤ 12` (loaded from `sp + 0x2b8`, the layout's `KECCAK_DEPTH = 12`), `instance` and `output` allocated (`Live`) with their values, `output` of length 25, and both slots in `walk`'s frame.
 
+* `verify_stacked_opening` (66), step 697: use `Table/WhirP8P7.verifyStackedOpeningF`/`WF` (`VerifyStackedOpeningW.FnB`, two-sided), which owes `VerifyStackedOpeningB.PreB` (already owed for no abort), `StackedOpening.PreAl` (`PreR`: the transcript and its proof safe, the root `a1` in `walk`'s frame apart from the transcript and its proof, `a5 = n`, `ClaimsAt` at `a4`; `TranscriptAl`, the decoder's leaf alignment) and `cs ≠ []`: `Model.walkBodyRust` builds the claims as `(placedRing ..) :: ... ++ [(eq oodPoint, oodValue)]`, nonempty by construction (with no claims `powers(gamma, 0)` returns a vector whose pointer no contract states, so 74's `BasisEnvAt` could not be discharged). Both are stated at `e₀` only, not at every `e₀.lowerHeap h`.
+
 ## No abort (`MainSpecB`)
 
 * `build_layout` (45), `Walk` 79: `BoolB1e19.buildLayoutW` (no abort) owes `RowsB` (`x14 = 6`), `ArgsPlaced` (the bytecode is `main`'s stack local, `guest/src/main.rs:128`; the rows are `&table_rows`, a heap `Vec`, `lib.rs:290`; needed only for `within`'s lowering) and `Fits blBudget` (`blBud 6 < 2^30`).
