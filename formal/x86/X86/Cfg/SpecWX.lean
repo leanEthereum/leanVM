@@ -3,6 +3,7 @@ module
 public import X86.Cfg.SpecWWalk
 public import X86.Spec.Alloc
 public import X86.Spec.CallFrame
+public import X86.Cfg.PoolDefs
 
 /-!
 # Confined contracts with external functions
@@ -24,17 +25,6 @@ namespace X86
 @[expose] public section
 
 variable [XHost]
-
-/-- **The machine's step, its writes confined**: each outcome agrees with the state before it outside `W`, the
-oracle's region `R`, and the bytes that were not data memory before the step. -/
-def wstepX (R W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
-  stepX s fun s' ↦ SameOutside s.data.dmem s'.data.dmem (fun p ↦ W p ∨ R p ∨ s.data.dmem.get? p = none) ∧ P s'
-
-/-- **A contract with external functions that confines every step's writes**: `SpecW` over `wstepX R (W m)`. -/
-def SpecWX (R : BitVec 64 → Prop) (entry : Int64) (P : MachineData → Prop) (W : MachineData → BitVec 64 → Prop)
-    (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (wstepX R (W m))
-    (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ⟨m, entry⟩
 
 theorem stepX_imp {s : MachineState} {P Q : MachineState → Prop} (h : stepX s P) (k : ∀ s, P s → Q s) :
     stepX s Q := by
@@ -244,9 +234,6 @@ end Sym
 namespace Alloc
 
 variable [AllocModel]
-
-/-- The oracle's region: the allocator's ghost registry. -/
-def Reg : BitVec 64 → Prop := InRange AllocModel.base AllocModel.size
 
 /-- What an allocator call writes besides its block, the registry and fresh bytes: its stack below RSP. -/
 def Win (m : MachineData) : BitVec 64 → Prop := InRange (win m) AllocModel.stack

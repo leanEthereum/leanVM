@@ -3,6 +3,7 @@ module
 public import X86.Sym.Walk
 public import X86.Cfg.ConcFrame
 public import X86.Spec.Frame
+public import X86.Cfg.PoolDefs
 
 /-!
 # Contracts that confine every step's writes
@@ -33,16 +34,6 @@ theorem eventually_imp {σ : Type} {tr tr' : σ → (σ → Prop) → Prop} (htr
 def Conc.Oracle1.none : Conc.Oracle1 := ⟨fun _ ↦ False, fun _ _ _ ↦ False⟩
 
 variable [XHost]
-
-/-- Kraken's step, its writes in `W`: every outcome agrees with the state before it outside `W`. -/
-def wstep (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
-  step1 Host.exe s fun s' ↦ SameOutside s.data.dmem s'.data.dmem W ∧ P s'
-
-/-- **A contract that confines every step's writes**: as `Spec`, every step of the run writing only in `W m`. -/
-def SpecW (entry : Int64) (P : MachineData → Prop) (W : MachineData → BitVec 64 → Prop)
-    (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (wstep (W m))
-    (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ⟨m, entry⟩
 
 theorem wstep_imp {W : BitVec 64 → Prop} {s : MachineState} {P Q : MachineState → Prop} (h : wstep W s P)
     (k : ∀ s, P s → Q s) : wstep W s Q :=

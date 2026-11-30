@@ -2,6 +2,7 @@ module
 
 public import X86.Cfg.ConcFrame
 public import X86.Cfg.EndStatement
+public import X86.Cfg.PoolDefs
 
 /-!
 # `stable_parallel::dispatch` on the multithreaded machine: its contract and what lifts the tasks' contracts to it
@@ -90,10 +91,6 @@ structure TaskView (F : TaskFamily) (s e : Nat) (m0 m1 : MachineData) : Prop whe
   shared : ∀ p, F.ro m0 p ∨ F.out s e m0 p → m1.dmem.get? p = m0.dmem.get? p
   only : ∀ p, ¬ (F.ro m0 p ∨ F.out s e m0 p ∨ InRange (stackWin F.stack m1) (F.stack + 8) p) → m1.dmem.get? p = none
   apart : ∀ p, InRange (stackWin F.stack m1) (F.stack + 8) p → ¬ (F.ro m0 p ∨ F.out s e m0 p)
-
-/-- Nonempty ranges within `0..n`, each index in exactly one. -/
-def Tiling (n : Nat) (ts : List (Nat × Nat)) : Prop :=
-  (∀ t ∈ ts, t.1 < t.2 ∧ t.2 ≤ n) ∧ ∀ i, i < n → ts.countP (fun t ↦ decide (t.1 ≤ i ∧ i < t.2)) = 1
 
 /-- **The join of the ranges' runs**: for some tiling, each range has a run from a view of the dispatch entry `m0`
 to a result `post` relates it to, and `m'` holds each run's outputs and the blocks it left allocated; the inputs are

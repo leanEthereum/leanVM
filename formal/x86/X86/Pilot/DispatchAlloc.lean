@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.DispatchView
 public import X86.Spec.Alloc
+public import X86.Cfg.PoolDefs
 
 /-!
 # `stable_parallel::dispatch` over tasks that allocate
@@ -40,76 +41,7 @@ open X86.End (dispatchLabel stackWin)
 
 variable [AllocModel]
 
-/-! ## A range's task -/
-
-/-- The bytes a run from `m1` to `m1'` made data memory, outside the registry: its blocks. -/
-def NewIn (m1 m1' : MachineData) (p : BitVec 64) : Prop :=
-  m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome ∧ ¬ InRange base size p
-
-/-- **The registry's per-run effect**: every entry at an address that was data memory at the entry kept. -/
-def RegKept (m1 m1' : MachineData) : Prop :=
-  ∀ q, (m1.dmem.get? q).isSome → live m1'.dmem q = live m1.dmem q
-
-/-- **The task over `s..e`, entered from the dispatch entry `m`**: `TaskIn`, the stack apart from the registry, and the
-registry's entries at the footprint's addresses as at the dispatch entry. -/
-structure TaskInA (F : Family) (m : MachineData) (s e : Nat) (m1 : MachineData) : Prop where
-  toIn : TaskIn F m s e m1
-  regApart : Apart (stackWin F.S m1) (F.S + 8) base size
-  reg : ∀ q, F.ro m q ∨ F.out m s e q → live m1.dmem q = live m.dmem q
-
-/-- What the task writes: its outputs, its stack with the return address, the registry, bytes that were not data
-memory at its entry. -/
-def TaskWA (F : Family) (m : MachineData) (s e : Nat) (m1 : MachineData) (p : BitVec 64) : Prop :=
-  F.out m s e p ∨ InRange (stackWin F.S m1) (F.S + 8) p ∨ InRange base size p ∨ m1.dmem.get? p = none
-
-/-- **The task's return over `s..e`**: its result, only `TaskWA` written, the registry's effect `RegKept`, `Saved`. -/
-def TaskOutA (F : Family) (m : MachineData) (s e : Nat) (m1 m1' : MachineData) : Prop :=
-  F.post m s e m1 m1' ∧ SameOutside m1.dmem m1'.dmem (TaskWA F m s e m1) ∧ RegKept m1 m1' ∧ Saved m1 m1'
-
-/-! ## The join -/
-
-/-- **Range `t`'s run `r` in the join `m'`**: entered and returned; `m'` holds its outputs, its new bytes and their
-registry entries; its new bytes were not data memory at the dispatch entry `m`. -/
-structure TileRun (F : Family) (m m' : MachineData) (t : Nat × Nat) (r : MachineData × MachineData) : Prop where
-  entry : TaskInA F m t.1 t.2 r.1
-  ret : TaskOutA F m t.1 t.2 r.1 r.2
-  out : ∀ p, F.out m t.1 t.2 p → m'.dmem.get? p = r.2.dmem.get? p
-  new : ∀ p, NewIn r.1 r.2 p → m'.dmem.get? p = r.2.dmem.get? p
-  fresh : ∀ p, NewIn r.1 r.2 p → m.dmem.get? p = none
-  reg : ∀ q, NewIn r.1 r.2 q → live m'.dmem q = live r.2.dmem q
-
-/-- **The join of the ranges' runs**: for some tiling and a run per range, each run in the join, and distinct ranges'
-new bytes apart. -/
-def AJoined (F : Family) (m m' : MachineData) : Prop :=
-  ∃ ts, ∃ r : Nat × Nat → MachineData × MachineData, X86.Conc.Tiling (nOf m) ts ∧
-    (∀ t ∈ ts, TileRun F m m' t (r t)) ∧
-    ∀ t ∈ ts, ∀ t' ∈ ts, t ≠ t' → ∀ p, NewIn (r t).1 (r t).2 p → ¬ NewIn (r t').1 (r t').2 p
-
-/-- What `dispatch` may change: the outputs, its window, the registry, bytes that were not data memory. -/
-def AX (D : Nat) (F : Family) (m : MachineData) (p : BitVec 64) : Prop :=
-  F.out m 0 (nOf m) p ∨ Win D F m p ∨ InRange base size p ∨ m.dmem.get? p = none
-
-/-- **At `dispatch`'s return**: the join, nothing written outside `AX`, the dispatcher's entries kept, `Saved`. -/
-def APost (D : Nat) (F : Family) (m m' : MachineData) : Prop :=
-  AJoined F m m' ∧ SameOutside m.dmem m'.dmem (AX D F m) ∧ RegKept m m' ∧ Saved m m'
-
 variable [XHost]
-
-/-- **The task's contract on every range.** -/
-def TasksA (F : Family) (m : MachineData) : Prop :=
-  ∀ s e, s < e → e ≤ nOf m → Spec (callOf m) (TaskInA F m s e) (TaskOutA F m s e)
-
-/-- **At `dispatch`'s entry**: `Pre`'s fields, the window and the footprint apart from the registry, `TasksA`. -/
-structure APre (D : Nat) (F : Family) (m : MachineData) : Prop where
-  stack : StackOk m (D + F.S)
-  align : (rspOf m).toNat % 16 = 8
-  df : m.df = false
-  apart : ∀ p, InRange (stackWin (D + F.S) m) (D + F.S + 8) p → ¬ (F.ro m p ∨ F.out m 0 (nOf m) p)
-  sub : ∀ s e p, s < e → e ≤ nOf m → F.out m s e p → F.out m 0 (nOf m) p ∧ ¬ F.ro m p
-  disj : ∀ s1 e1 s2 e2 p, s1 < e1 → e1 ≤ s2 → s2 < e2 → e2 ≤ nOf m → F.out m s1 e1 p → ¬ F.out m s2 e2 p
-  winReg : Apart (stackWin (D + F.S) m) (D + F.S + 8) base size
-  footReg : ∀ p, InRange base size p → ¬ (F.ro m p ∨ F.out m 0 (nOf m) p)
-  tasks : TasksA F m
 
 /-- **`dispatch`'s contract for allocating families.** -/
 def ADispatchSpec (D : Nat) : Prop :=
