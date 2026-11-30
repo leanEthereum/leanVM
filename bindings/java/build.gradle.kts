@@ -62,6 +62,7 @@ val hostPlatform = when {
 }
 
 tasks.jar {
+    from(files("../../LICENSE-APACHE", "../../LICENSE-MIT")) { into("META-INF") }
     if (prebuiltNativeDir.isPresent) {
         from(prebuiltNativeDir) { into("org/ethereum/leanpq/native") }
     } else {
