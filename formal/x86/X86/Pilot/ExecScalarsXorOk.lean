@@ -26,7 +26,8 @@ open X86.Code.F.Execute_execute_scalars
 variable [AllocModel] [XHost]
 
 theorem x5 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : MachineData} {s : StW S.G}
-    {st : MachineState} {ca cb cc t : Nat} {mw : MemW} (hX : XD GR k m s ca cb cc t mw st) (ht : t ≤ 1) :
+    {st : MachineState} {ca cb cc t : Nat} {mw : MemW} (hX : XD GR k m s ca cb cc t mw st)
+    (ht : t < 6 ∧ rowW t = 3) :
     Eventually stepX (RowAt GR k m s (t, (MemW.bump [ca, cb, cc] mw).1, (MemW.bump [ca, cb, cc] mw).2, s.g,
       s.pc + 1, s.fp)) st := by
   have bd := hX.bd
@@ -53,7 +54,7 @@ theorem x5 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : MachineDa
   have hr := hX.row
   rw [u32s_three] at hr
   refine .done _ ⟨hpc1, b1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_⟩, d1, kp.ok, ⟨kp.pc1, hfp⟩, kp.ok.fpc,
-    by show t < 6; omega, by rw [hlen]; rcases (by omega : t = 0 ∨ t = 1) with rfl | rfl <;> rfl⟩
+    ht.1, by rw [hlen, ht.2]⟩
   · rw [reg, hkp .rbx (by simp)]
     exact hX.rbx
   · rw [hlen]

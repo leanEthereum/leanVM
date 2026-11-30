@@ -8,6 +8,9 @@ public import X86.Pilot.ExecScalarsRowOk
 public import X86.Pilot.ExecScalarsXorOk
 public import X86.Pilot.ExecScalarsMulOk
 public import X86.Pilot.ExecScalarsBackOk
+public import X86.Pilot.ExecScalarsJumpOk
+public import X86.Pilot.ExecScalarsDerefPost
+public import X86.Pilot.ExecScalarsDerefStep1
 public import X86.Code.F.Cell
 public import X86.Code.F.Inv_2
 public import X86.Code.F.Field_mul
@@ -20,8 +23,9 @@ public import X86.Code.Placed
 
 The steps whose callees' contracts are proved, with them discharged: `SET`'s arm (`Mem::put` by `putSpec`,
 `bump_access_counts`), `XOR`'s (also `Mem::read` by `readSpec`), `MUL`'s (also `field::mul` by `fieldMul`, and the
-back-solve's `Mem::cell` by `memCell`, `F128::inv` by `f128Inv`; the model's product and inverse laws taken) and the
-row (`grow_amortized`, `memcpy`), libc's allocator succeeding.
+back-solve's `Mem::cell` by `memCell`, `F128::inv` by `f128Inv`; the model's product and inverse laws taken), `JUMP`'s
+(`GPow::log_below` in the model's terms taken), `DEREF`'s after its two middle steps, and the row (`grow_amortized`,
+`memcpy`), libc's allocator succeeding.
 -/
 
 namespace X86.Pilot.ExecScalarsProgram
@@ -63,6 +67,22 @@ theorem mulOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : 
       (Spec.at_entry (X86.Code.F.Cell.placed h) X86.Code.F.Cell.entry_at (memCell h))
       (Spec.at_entry (X86.Code.F.Inv_2.placed h) X86.Code.F.Inv_2.entry_at (f128Inv h)) hfm (putSpec h hlibc) hlaw
       hinv)
+
+/-- **`JUMP`'s arm** in the program, given `GPow::log_below`'s contract in the model's terms and the model's law that
+a log is below its bound. -/
+theorem jumpOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    (hlog : ExecScalarsJumpDefs.LogSpec GR) (hlaw : ExecScalarsJumpDefs.LogLaw S) :
+    JumpOk GR X86.Code.F.Execute_execute_scalars.offset :=
+  ExecScalarsJumpOk.jumpOk GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc)
+    (bumpAccessCounts h hlibc) hlog hlaw
+
+/-- **`DEREF`'s arm** in the program, given its two middle steps (`derefAddr`'s calls; the mode's write). -/
+theorem derefOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    (hadd : ExecScalarsDerefStep1.DerefAddrOk GR X86.Code.F.Execute_execute_scalars.offset)
+    (hmode : ExecScalarsDerefDefs.DerefModeOk GR X86.Code.F.Execute_execute_scalars.offset) :
+    DerefOk GR X86.Code.F.Execute_execute_scalars.offset :=
+  ExecScalarsDerefPost.derefOk GR (X86.Code.F.Execute_execute_scalars.placed h) (bumpAccessCounts h hlibc)
+    (ExecScalarsDerefStep1.derefPre GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc) hadd) hmode
 
 end
 
