@@ -3,6 +3,7 @@ module
 public import X86.Pilot.ConstraintsProveSteps
 public import X86.Cfg.TacKit
 public import X86.Spec.EnvKit
+public import X86.Pilot.ConstraintsProvePs
 
 /-!
 # `constraints::prove`: the steps' kit
@@ -16,7 +17,8 @@ namespace X86.Pilot.ConstraintsProveKit
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ADCallees
 open X86.Pilot.ConstraintsProveDefs X86.Pilot.ConstraintsProveCuts
-open X86.Pilot.StackOpenDefs (PSOk at')
+open X86.Pilot.StackOpenDefs (PSOk PsBytes at')
+open X86.Pilot.ConstraintsProvePs (psBytes_congr)
 
 @[expose] public section
 
@@ -142,8 +144,11 @@ theorem body_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d'
     fun o _ ho h => h.keep (hpw o (by omega))
       (by unfold ptrAt; rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hpw (o + 8) (by omega))
       (by unfold lenAt; rw [BitVec.add_assoc, ← BitVec.ofNat_add, hpw (o + 16) (by omega)]) hlv hk
+  have hps : ∀ q, PsBytes st.data.dmem (psP m) q → d'.dmem.get? q = st.data.dmem.get? q :=
+    fun q hq => hf q fun hx => hB.psSt q hq (hX q hx)
   refine ⟨hsp, hbp, hB.saves.keep hf fun p hp i hi hx => ?_, hdf.trans hB.df, ?_, hB.ko.trans hk, ?_,
-    ⟨hv 232 16 (by decide) hB.psOk.stream, hv 256 24 (by decide) hB.psOk.merkle⟩⟩
+    ⟨hv 232 16 (by decide) hB.psOk.stream, hv 256 24 (by decide) hB.psOk.merkle⟩,
+    fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq)⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -161,11 +166,12 @@ theorem body_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d'
 
 /-- **The owned blocks, through writes below the saves.** -/
 theorem heap_lo (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs)
-    {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ q, X q → Lo K m q) (hk : Kept d d') :
-    Heap K m d' bs := by
+    {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ q, X q → Lo K m q) (hk : Kept d d')
+    (hp : ∀ q, PsBytes d (psP m) q → ¬Lo K m q) : Heap K m d' bs := by
   have hlv : ∀ q, live d' q = live d q := live_eq hf fun i hi hx => lo_reg hpre (hX _ hx) i hi rfl
+  have hps : ∀ q, PsBytes d (psP m) q → d'.get? q = d.get? q := fun q hq => hf q fun hx => hp q hq (hX q hx)
   exact ⟨hH.sep, hH.new, fun r hr => ⟨(hH.map r hr).1.of_kept hk, (hH.map r hr).2⟩,
-    fun r hr hn => (hlv _).trans (hH.live r hr hn)⟩
+    fun r hr hn => (hlv _).trans (hH.live r hr hn), fun r hr q hq => hH.ps r hr q ((psBytes_congr hps q).mp hq)⟩
 
 /-- **A read-only byte keeps the entry's value** at a cut. -/
 theorem ro_keep (hpre : Pre K Kc D m) {d : DataMem} (hfr : SameOutside m.dmem d (Wr K m)) {r : BitVec 64 × Nat}

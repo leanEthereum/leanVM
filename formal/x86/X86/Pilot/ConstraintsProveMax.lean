@@ -155,7 +155,7 @@ theorem maxOk {k K Kc D : Nat} : MaxOk k K Kc D := by
       fun q hq => hm1.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp h_kp q hq))
     have hsp1 : rspOf d1 = G m := (hm1.regs .rsp _ h_sp).trans ((eval_ptr rfl 32).trans (r0_32 m))
     refine ⟨body_lo hpre hB hf1 (fun _ h => h.elim) hk1 hm1.df hsp1 ((kp .rbp (by simp)).trans hB.rbp),
-      h.ws.keep hf1 (fun _ _ _ _ h => h), heap_lo hpre h.hp hf1 (fun _ h => h.elim) hk1, ?_, ?_, ?_,
+      h.ws.keep hf1 (fun _ _ _ _ h => h), heap_lo hpre h.hp hf1 (fun _ h => h.elim) hk1 hB.psSt, ?_, ?_, ?_,
       (kp .r14 (by simp)).trans h.r14, (kp .r15 (by simp)).trans h.r15⟩
     · rw [show reg d1 .rax = d1.regs.get64 .rax from rfl, hm1.regs .rax _ h_ax]
       show BinOp.apply .sub .W64 (reg st.data .rax) (BitVec.ofNat 64 1) = _

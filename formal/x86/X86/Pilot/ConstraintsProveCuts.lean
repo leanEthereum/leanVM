@@ -65,7 +65,7 @@ namespace X86.Pilot.ConstraintsProveCuts
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ADCallees
 open X86.Pilot.StackOpenModel X86.Pilot.ConstraintsProveModel X86.Pilot.ConstraintsProveCallees
 open X86.Pilot.ConstraintsProveDefs
-open X86.Pilot.StackOpenDefs (psOf PSOk at')
+open X86.Pilot.StackOpenDefs (psOf PSOk PsBytes at')
 
 @[expose] public section
 
@@ -125,7 +125,8 @@ def svWs (m : MachineData) : List (Nat × BitVec 64) :=
     (48, word m.dmem (rspOf m))]
 
 /-- **What every cut keeps**: RSP, RBP, the caller's words, DF; every byte outside `Wr` as at the entry; data memory
-and the registry outside the prover state's old blocks kept; the prover state's vectors well formed. -/
+and the registry outside the prover state's old blocks kept; the prover state's vectors well formed, its bytes off the
+stack below the saves. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = G m
   rbp : reg st.data .rbp = SA m + 40#64
@@ -135,14 +136,18 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   ko : KeptOut m.dmem st.data.dmem (PsBlocks m)
   lv : ∀ q, (m.dmem.get? q).isSome → ¬PsBlocks m q → live st.data.dmem q = live m.dmem q
   psOk : PSOk st.data.dmem (psP m)
+  /-- The transcript's bytes miss the stack below the saves. -/
+  psSt : ∀ q, PsBytes st.data.dmem (psP m) q → ¬((W K m).toNat ≤ q.toNat ∧ q.toNat < (SA m).toNat)
 
 /-- **The blocks the call owns at a cut** (`bs`): pairwise apart and apart from the writable ranges, not data memory
-at the entry, data memory now, live. -/
+at the entry, data memory now, live, apart from the transcript's bytes. -/
 structure Heap (K : Nat) (m : MachineData) (d : DataMem) (bs : List (BitVec 64 × Nat)) : Prop where
   sep : Sep (bs ++ wrL K m)
   new : ∀ r ∈ bs, NewBlk m.dmem 0 0 r
   map : ∀ r ∈ bs, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2
   live : ∀ r ∈ bs, r.2 ≠ 0 → live d r.1 = some r.2
+  /-- The transcript's bytes miss them. -/
+  ps : ∀ r ∈ bs, ∀ q, PsBytes d (psP m) q → ¬InRange r.1 r.2 q
 
 /-! ## Values in the frame -/
 
@@ -193,7 +198,7 @@ def StateAt (d : DataMem) (p : BitVec 64) (len w rows : Nat) (st : State) : Prop
 
 /-- **Table `t` at `p`** (72 bytes), its air at `a` (read on the entry's memory `d0`): the state's `Vec` at 0 (`-1` at
 0 when there is none), the air's address at 24, its columns' slice at 32 and 40, `tau` at 48, the weight at 56; a
-state of `rows` rows. -/
+state of `rows` rows, its length within its capacity. -/
 structure TabAt (d0 d : DataMem) (p a : BitVec 64) (t : Tab) (rows : Nat) : Prop where
   air : t.air = airAt d0 a
   form : word d (at' p 24) = a
@@ -202,7 +207,8 @@ structure TabAt (d0 d : DataMem) (p a : BitVec 64) (t : Tab) (rows : Nat) : Prop
   weight : word128 d (at' p 56) = t.weight
   state : match t.state with
     | none => word d p = BitVec.allOnes 64
-    | some st => word d p ≠ BitVec.allOnes 64 ∧ StateAt d (ptrAt d p) (lenAt d p) t.air.form.width rows st
+    | some st => word d p ≠ BitVec.allOnes 64 ∧ lenAt d p ≤ capAt d p ∧
+      StateAt d (ptrAt d p) (lenAt d p) t.air.form.width rows st
 
 /-- The blocks of the joined states among tables `lo ≤ i < hi`. -/
 def stBlksIn (d : DataMem) (tp : BitVec 64) (lo hi : Nat) : List (BitVec 64 × Nat) :=
