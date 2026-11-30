@@ -94,6 +94,7 @@ theorem hkFree {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
     (hf : SameOutside st1.data.dmem st2.data.dmem (FX p n st1.data))
     (hlvO : ∀ q, q ≠ p → live st2.data.dmem q = live st1.data.dmem q) (bd2 : Body K m st2)
     (sep2 : ∃ dg, Sep K m dg st2.data.dmem)
+    (hps : ∀ q, PsBytes st.data.dmem (psP m) q → st2.data.dmem.get? q = st.data.dmem.get? q)
     (kw : ∀ x ∈ keep96, word st2.data.dmem (G m + BitVec.ofNat 64 x) = word st.data.dmem (G m + BitVec.ofNat 64 x))
     (hA : ∀ o ∈ old m st.data.dmem, o.2 ≠ 0 → Apart o.1 o.2 p n)
     (hrbp : st2.data.regs.get64 .rbp = st.data.regs.get64 .rbp) : HK K m seg rl st2 := by
@@ -107,7 +108,8 @@ theorem hkFree {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
   have sg := a.seg
   have rlv := a.rl
   rw [aG] at sg rlv
-  refine ⟨bd2, sep2, a.sgL, a.rlL, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp⟩
+  refine ⟨bd2, sep2, a.sgL, a.rlL, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp,
+    FsZ.keep hps a.fz⟩
   · rw [aG]; exact own _ _ (by intro x hx; rcases hx with rfl | rfl | rfl <;> decide) (by simp [old, aG]) sg
   · rw [aG]; exact own _ _ (by intro x hx; rcases hx with rfl | rfl | rfl <;> decide) (by simp [old, aG]) rlv
   · exact (kf 32 (by decide)).trans a.sg

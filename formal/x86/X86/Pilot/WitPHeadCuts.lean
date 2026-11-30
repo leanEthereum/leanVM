@@ -248,12 +248,18 @@ structure K343 (m : MachineData) (seg rl : List V) (st : MachineState) : Prop wh
   words : OwnS m st.data.dmem (fw m st.data.dmem 408) (fw m st.data.dmem 400) (fw m st.data.dmem 528)
     (eqSumsM (shapeOf m) (cmOf m) (instOf m))
 
+/-- The blocks the cuts from 343 own: the words' (by their frame words), the word weights', the claim's. -/
+def ob343 (m : MachineData) (d : DataMem) : List (BitVec 64 × Nat) :=
+  [(fw m d 400, (fw m d 408).toNat * 16), (fw m d 128, (fw m d 416).toNat * 16), vb d (ab m 1440), vb d (ab m 1464)]
+
 /-- **Cut 343**, past `add_scalar` (or its absence for one segment). -/
 structure H343 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 343)
   hk : HK K m seg rl st
   tr : TrB C R m seg rl st
   kp : K343 m seg rl st
+  r15 : reg st.data .r15 = ab m 8224
+  ob : OwnB m st.data.dmem (old m st.data.dmem) (ob343 m st.data.dmem)
 
 /-- The tables' lengths: the first's, then the second's. -/
 def tl (m : MachineData) (i : Nat) : Nat := if i = 0 then tabLen (shapeOf m) else tabLen (shapeOf m) / 2

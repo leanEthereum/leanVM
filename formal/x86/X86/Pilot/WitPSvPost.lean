@@ -57,6 +57,8 @@ structure SvOut (K : Nat) (m : MachineData) (o n : Nat) (st st1 st2 : MachineSta
     st2.data.dmem.get? q = st1.data.dmem.get? q
   lv : ∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q
   k12 : Kept st1.data.dmem st2.data.dmem
+  hdr : ∀ i, 232 ≤ i → i < 256 →
+    st2.data.dmem.get? (psP m + BitVec.ofNat 64 i) = st.data.dmem.get? (psP m + BitVec.ofNat 64 i)
 
 omit [XHost] in
 /-- The registry's entries at data bytes through `sample_vec`. -/
@@ -132,7 +134,9 @@ theorem svTr {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
     (hq : SampleVec.Post st1.data st2.data) :
     (∃ dg, Sep K m dg st2.data.dmem) ∧
       Runs (Mv.sampleN n) (psOf st.data.dmem (psP m)) (chals (fsOf st1.data.dmem (psP m)) n)
-        (psOf st2.data.dmem (psP m)) ∧ PSOk st2.data.dmem (psP m) := by
+        (psOf st2.data.dmem (psP m)) ∧ PSOk st2.data.dmem (psP m) ∧
+      ∀ i, 232 ≤ i → i < 256 →
+        st2.data.dmem.get? (psP m + BitVec.ofNat 64 i) = st.data.dmem.get? (psP m + BitVec.ofNat 64 i) := by
   have gm := geo hpre (by omega)
   have hs1 := gm.s1
   have hs2 := gm.s2
@@ -198,7 +202,8 @@ theorem svTr {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
   have hr := sampleVec_runs h.si hq ((Sep.stream sep2).trans (Sep.stream sep1).symm)
     ((Sep.merkle sep2).trans (Sep.merkle sep1).symm)
   rw [e1, h.dx] at hr
-  refine ⟨⟨dg, sep2⟩, hr, StackOpenHead.psOk_keep2 pok (fun q hq1 => ?_) (h.k1.trans hk12) fun q hq1 => ?_⟩
+  refine ⟨⟨dg, sep2⟩, hr, StackOpenHead.psOk_keep2 pok (fun q hq1 => ?_) (h.k1.trans hk12) fun q hq1 => ?_,
+    fun i h1 h2 => hps _ (StackOpenPs.inR (by omega)) (notIn_ge h1 (by omega))⟩
   · have hpn : (psP m).toNat + 280 ≤ 2 ^ 64 := psN
     unfold at' at hq1
     rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hq1
@@ -312,10 +317,10 @@ theorem svPost {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
     (pok : PSOk st.data.dmem (psP m)) {o L n : Nat} (h : SvAt K m o L n st st1)
     (hsp2 : rspOf st2.data = rspOf st1.data + 8#64) (hq : SampleVec.Post st1.data st2.data)
     (hcf2 : CallFrame st.data (PB m) (svWs m) st2.data) : SvOut K m o n st st1 st2 := by
-  obtain ⟨s1, s2, s3⟩ := svTr hK hpre bd sep pok h hq
+  obtain ⟨s1, s2, s3, s4⟩ := svTr hK hpre bd sep pok h hq
   obtain ⟨v1, v2, v3⟩ := svVec hK hpre bd h hq
   obtain ⟨k1, k2⟩ := svKeep hK hpre bd h hq
-  exact ⟨svBody hK hpre bd h hsp2 hq hcf2, s1, s2, s3, v1, v2, v3, k1, k2, sv_lv hq, hq.2.2.2.2.2.2.2.1⟩
+  exact ⟨svBody hK hpre bd h hsp2 hq hcf2, s1, s2, s3, v1, v2, v3, k1, k2, sv_lv hq, hq.2.2.2.2.2.2.2.1, s4⟩
 
 /-- **A call of `sample_vec`** from its call site, by its contract. -/
 theorem svCall {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K)

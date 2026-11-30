@@ -7,7 +7,7 @@ public import X86.Pilot.WitPHWalks328
 # `Witness::prove`'s head: to `dot`'s call (walks `w328c`, `w332`, cut 328 to 332 to 333)
 
 `Q328`: what the cuts from 328 to `dot` keep (`H328`'s fields but the PC). `q328WS`: `Q328` through a walk writing
-frame 400 or 528. Walk `w328c` stores the words' pointer at 400 (`M332`), walk `w332` their length at 528 (`M333`).
+frame 400, 408 or 528. Walk `w328c` stores the words' pointer at 400 (`M332`), walk `w332` their length at 528 (`M333`).
 -/
 
 namespace X86.Pilot.WitPHead
@@ -54,12 +54,12 @@ end
 section
 variable [XHost] [AllocModel]
 
-/-- **`Q328` through a walk writing frame 400 or 528.** -/
+/-- **`Q328` through a walk writing frame 400, 408 or 528.** -/
 theorem q328WS {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {seg rl : List V} {st st1 : MachineState} (a : Q328 C R K m seg rl st) {lo : Nat} (h : WS m lo 8 st st1)
-    (hlo : lo = 432 ∨ lo = 560)
+    (hlo : lo = 432 ∨ lo = 560 ∨ lo = 440)
     (hr : ∀ r ∈ [Reg64.rbx, .rbp, .r15], st1.data.regs.get64 r = st.data.regs.get64 r) : Q328 C R K m seg rl st1 := by
-  have kf : ∀ x, x + 8 ≤ 400 ∨ (408 ≤ x ∧ x + 8 ≤ 528) ∨ 536 ≤ x → 32 + x + 8 ≤ 87936 →
+  have kf : ∀ x, x + 8 ≤ 400 ∨ (416 ≤ x ∧ x + 8 ≤ 528) ∨ 536 ≤ x → 32 + x + 8 ≤ 87936 →
       fw m st1.data.dmem x = fw m st.data.dmem x :=
     fun x h1 h2 => hwFw hK hpre h h2 (by omega)
   have own : ∀ v xs, 568 ≤ v → v + 24 ≤ 87936 → OwnV m st.data.dmem (G m + BitVec.ofNat 64 v) xs →
@@ -186,7 +186,7 @@ theorem s332 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 40
   have f8232 : fw m st1.data.dmem 8232 = fw m st.data.dmem 8232 := hwFw hK hpre hw (by decide) (.inr (by decide))
   have f8240 : fw m st1.data.dmem 8240 = fw m st.data.dmem 8240 := hwFw hK hpre hw (by decide) (.inr (by decide))
   have f400 : fw m st1.data.dmem 400 = fw m st.data.dmem 400 := hwFw hK hpre hw (by decide) (.inl (by decide))
-  refine .done _ ⟨hpc1, q328WS hK hpre a.q hw (.inr rfl) hr,
+  refine .done _ ⟨hpc1, q328WS hK hpre a.q hw (.inr (.inl rfl)) hr,
     (reg_all hm1 kp (by simp)).trans (a.rdi.trans f8232.symm), (reg_all hm1 kp (by simp)).trans (a.rsi.trans
       f8240.symm), f400.trans (a.w400.trans f8232.symm), ?_⟩
   rw [f8240, ← a.rsi]

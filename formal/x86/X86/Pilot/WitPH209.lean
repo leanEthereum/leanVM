@@ -242,8 +242,7 @@ theorem call209 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {D : Nat}
 /-- **`slot_weights`** (209 to 219). -/
 theorem s209 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400 ≤ K) {D : Nat}
     (hD : D + 888 ≤ K) (hosw : Spec (Labels.label oswL) (OSW.Pre D) (OSW.Post D))
-    (hz : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hargB : ∀ m, Pre C R K m → ∀ q, InRange (at' (rspOf m) 8) 8 q → ¬PsBlocks m q) :
+    (hz : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32) :
     HStep C R K (H209 C R K k) (H219 C R K k) := by
   intro m hpre seg rl st a
   have gm := geo hpre (by omega)
@@ -256,7 +255,7 @@ theorem s209 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 40
   have pb := gm.pb
   have bd := a.hk.bd
   obtain ⟨gM, gN, -⟩ := bd_stk hpre (by omega) bd (b := G m) (n := 87936) (by omega) (by omega)
-  obtain ⟨pM, pN⟩ := pbMap hpre hK (hargB m hpre) bd
+  obtain ⟨pM, pN⟩ := pbMap hpre hK hpre.argB bd
   have e40 : (PB m + BitVec.ofNat 64 40).toNat = (PB m).toNat + 40 := toNat_add_ofNat _ _ (by omega)
   let E := Env.ofMachine st.data [(G m, 87936), (PB m + BitVec.ofNat 64 40, 24)] (fun _ => 0)
     (Host.addrOf (k + 219)).toBitVec
@@ -281,7 +280,7 @@ theorem s209 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 40
   have hok := run_ok hpre
   -- the registers
   have hilen : E.load 1 16 8 = ilen m := by
-    rw [load_eq (r := 1) rfl pM (by decide)]; exact ilenAt hpre hK (hargB m hpre) bd
+    rw [load_eq (r := 1) rfl pM (by decide)]; exact ilenAt hpre hK hpre.argB bd
   have hsi : reg st1.data .rsi = ilen m := (reg_of hm1 si).trans hilen
   have hbx : reg st1.data .rbx = ilen m := (reg_of hm1 bx).trans hilen
   have hdi : OSW.outOf st1.data = G m + BitVec.ofNat 64 8256 := (reg_of hm1 di).trans (eval_ptr rfl 8256)

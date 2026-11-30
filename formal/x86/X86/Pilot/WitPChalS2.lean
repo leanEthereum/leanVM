@@ -38,7 +38,7 @@ theorem toA84 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
   obtain ⟨v1, v2, v3⟩ := sv_vecKeep hK hpre h so (v := 816) (by decide) (by decide) (.inl (by decide)) sv.1 sv.2.1
     sv.2.2
   refine ⟨hpc2, so.bd, so.sep, ⟨tr2, so.psok⟩, a.sgL, by simp [chals], ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · rw [aG]
     exact ⟨v1, v2, v3⟩
   · rw [aG]
@@ -61,6 +61,8 @@ theorem toA84 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
   · exact (hcs .rbx rfl).trans a.rbx
   · exact (hcs .r13 rfl).trans a.r13
   · exact (hcs .rbp rfl).trans a.rbp
+  · obtain ⟨g, z⟩ := sampleN_fz 4 (show StackOpenModel.Runs (StackOpenModel.Mv.sampleN (4 + 1)) _ _ _ from so.run)
+    exact ⟨by rw [z (.inr (by decide))]; decide, g, SFr.keep so.hdr a.sf⟩
 
 /-- **`sample_vec(LANE_BITS)`.** -/
 theorem smp2 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400 ≤ K)

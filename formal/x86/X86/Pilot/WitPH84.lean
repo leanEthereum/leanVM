@@ -105,7 +105,9 @@ theorem s84 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400
   rw [aG] at sg
   refine .done _ ⟨hpc2, ⟨hcBody hK hpre a.bd h hx hsp2 hf hlv hcf2, hcSep hK hpre h hx hf a.sep, a.sgL, a.rlL,
     ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, hcTr hK hpre a.bd a.sep h hx hf hk hlv a.tr, ?_, ?_, ?_, ?_, ?_,
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_,
+      FsZ.keep (hcPsSame hK hpre a.bd a.sep h hx hf) a.fz⟩,
+      hcTr hK hpre a.bd a.sep h hx hf hk hlv a.tr, ?_, ?_, ?_, ?_, ?_,
     ?_⟩
   · rw [aG]; exact hcOwn hK hpre a.bd h hx hf hk hlv (by decide) (by decide) (.inl (by decide)) sg
   · rw [aG]; simp only [Nat.reduceAdd]

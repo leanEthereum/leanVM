@@ -39,8 +39,7 @@ theorem s265 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 40
     (hml : Spec (Labels.label "malloc") MallocPre (Success MallocPost)) {D : Nat} (hD : D + 1000 ≤ K)
     (hes : Spec (Labels.label esL) (EqSums.Pre D) (EqSums.Post D))
     (hz32 : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hz39 : (Labels.label EqSumsWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hargB : ∀ m, Pre C R K m → ∀ q, InRange (at' (rspOf m) 8) 8 q → ¬PsBlocks m q) :
+    (hz39 : (Labels.label EqSumsWalks.taskL).toBitVec.toNat < 2 ^ 32) :
     HStep C R K (H265 C R K k) (H324 C R K k) := by
   intro m hpre seg rl st a
   refine Eventually.bind (s265a hp hK hpre a) fun st1 h1 => ?_
@@ -49,7 +48,7 @@ theorem s265 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 40
   obtain ⟨p, h3⟩ := h3
   refine Eventually.bind (s287 hp hK hpre h3) fun st4 h4 => ?_
   refine Eventually.bind (loop308 hp hK hpre _ 0 st4 rfl h4) fun st5 h5 => ?_
-  exact s317 hp hK hD hes hz32 hz39 hpre (hargB m hpre) h5
+  exact s317 hp hK hD hes hz32 hz39 hpre hpre.argB h5
 
 end
 

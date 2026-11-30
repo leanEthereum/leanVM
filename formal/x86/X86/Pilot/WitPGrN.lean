@@ -28,6 +28,16 @@ theorem gb01 {s : Shape} (h : s.Ok) :
 section
 variable [XHost] [AllocModel]
 
+/-- **The stream's block after the grind**: the entry's or a new one. -/
+theorem sfN {C : Callees} {R : Rep C} {K k KG : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 32 ≤ K)
+    {st : MachineState} (a : At73 k m st) {d' : MachineData} (hq : GrindN.Post KG st.data d') : SFr m d'.dmem := by
+  intro _ i hi
+  have hv : AddScalar.vOf st.data = at' (psP m) 232 := v73 a
+  rcases newB hpre hK a hq (q := ptrAt d'.dmem (at' (psP m) 232) + BitVec.ofNat 64 i)
+    (by rw [hv]; exact StackOpenPs.inR hi) with h | h
+  · exact .inr (by unfold PsBlocks; rw [Nat.mul_comm]; exact .inl h)
+  · exact .inl (none_of_kept a.cf.kept h)
+
 /-- **The grind at nonzero bits** (73 to 74). -/
 theorem g73n {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)
     (hgr : Spec (Labels.label grL) (GrindN.Pre' KG D) (GrindN.Post KG)) {m : MachineData} (hpre : Pre C R K m)
@@ -62,7 +72,7 @@ theorem g73n {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (h
     omega
   have bd2 := bodyN hKG hpre a hsp2 hq hcf2
   exact .done _ (toA74 hpre a hpc2 bd2 (sepN hKG hpre a hq bd2) (runN hKG hpre a hb hq bd2) (pokN hKG hpre a hq hcf2)
-    (hwN hKG hpre a hq) hcs2)
+    (hwN hKG hpre a hq) hcs2 (sfN hpre (by omega) a hq))
 
 /-- **The grind** (73 to 74), both cases. -/
 theorem g73 {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)

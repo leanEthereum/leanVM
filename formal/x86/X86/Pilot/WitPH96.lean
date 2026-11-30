@@ -147,7 +147,8 @@ theorem s96 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400
   have mem3040 : vb st.data.dmem (G m + BitVec.ofNat 64 3072) ∈ [vb st.data.dmem (ab m 3040)] ++
       old m st.data.dmem := by
     simp only [old, aG]; simp
-  refine .done _ ⟨hpc2, ⟨bd2, sep2, a.hk.sgL, a.hk.rlL, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩,
+  refine .done _ ⟨hpc2, ⟨bd2, sep2, a.hk.sgL, a.hk.rlL, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_,
+      FsZ.keep hps a.hk.fz⟩,
     hfTr hK hpre h hpos hP hps hko hlvO a.tr, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [aG]; exact own _ _ (by decide) (by decide) (by decide) mem784 sg
   · rw [aG]; exact own _ _ (by decide) (by decide) (by decide) mem808 rlv

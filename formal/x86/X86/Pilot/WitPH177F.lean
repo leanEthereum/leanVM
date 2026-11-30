@@ -149,7 +149,7 @@ theorem free177 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K)
   have v2 : vb st2.data.dmem (ab m 1464) = (fw m st.data.dmem 24, 25600) := by
     simp only [vb, ptrAt, capAt, aG, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.reduceAdd, q0, q8]
     rfl
-  refine ⟨hpc2, hkFree hK hpre a.hk h hn pN hf hlvO bd2 sep2 (fun x hx => kw x (List.mem_append_left _ hx))
+  refine ⟨hpc2, hkFree hK hpre a.hk h hn pN hf hlvO bd2 sep2 hps (fun x hx => kw x (List.mem_append_left _ hx))
     (fun o ho h0' => aL o (List.mem_append_right _ ho) h0') ((hcs2 .rbp rfl).trans hrbp),
     hfTr hK hpre h hn hP hps hko hlvO a.tr, ⟨(kf 544 (by decide)).trans wl.kp.o544,
     (kf 536 (by decide)).trans wl.kp.t536, ?_, ?_, ?_⟩, clOb ⟨obS, obO, obP⟩ v1 v2 (old_eq kc) hps⟩

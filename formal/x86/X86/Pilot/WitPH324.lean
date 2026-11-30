@@ -80,7 +80,7 @@ theorem h328_of {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Mach
   have wA : (fw m st.data.dmem 416).toNat * 16 ≠ 0 → Apart (fw m st.data.dmem 128)
       ((fw m st.data.dmem 416).toNat * 16) (reg st.data .r13) ((cnt m).toNat * 16) :=
     aR (fw m st.data.dmem 128, (fw m st.data.dmem 416).toNat * 16) (by simp [ob328])
-  refine ⟨hpc2, hkFree hK hpre a.hk h hn sl.nw hf hlvO bd2 sep2 kw aO (hr .rbp (by simp)),
+  refine ⟨hpc2, hkFree hK hpre a.hk h hn sl.nw hf hlvO bd2 sep2 hps kw aO (hr .rbp (by simp)),
     hfTr hK hpre h hn obP hps hko hlvO a.tr, ⟨⟨(kf 544 (by decide)).trans a.kp.kp.o544,
     (kf 536 (by decide)).trans a.kp.kp.t536, ?_, ?_, ?_⟩, ?_, (kf 120 (by decide)).trans a.kp.n120,
     (hr .rbx (by simp)).trans a.kp.rbx⟩, ?_, (hr .r15 (by simp)).trans a.r15, ?_⟩

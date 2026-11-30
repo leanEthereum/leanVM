@@ -99,7 +99,7 @@ theorem h265_of {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Mach
   have w128 : fw m st2.data.dmem 128 = p := (kf 128 (by decide)).trans a.w128
   have ecn : (cnt m).toNat = cn m := by
     unfold cnt cn; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by unfold cn at hcl; omega)]
-  refine ⟨hpc2, hkFree hK hpre ck.hk h hn sb.nw hf hlvO bd2 sep2 kw aO (hr .rbp (by simp)),
+  refine ⟨hpc2, hkFree hK hpre ck.hk h hn sb.nw hf hlvO bd2 sep2 hps kw aO (hr .rbp (by simp)),
     hfTr hK hpre h hn hP hps hko hlvO ck.tr, ⟨(kf 544 (by decide)).trans ck.kp.o544,
     (kf 536 (by decide)).trans ck.kp.t536, ?_, ?_, ?_⟩, (hr .rbx (by simp)).trans ck.rbx,
     (hr .r14 (by simp)).trans ck.r14, r12, (hr .r13 (by simp)).trans ck.r13, ?_, ?_⟩

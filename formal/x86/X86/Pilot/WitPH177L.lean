@@ -32,7 +32,7 @@ theorem hkWS {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
   have rlv := a.rl
   rw [aG] at sg rlv
   refine ⟨hwBody hK hpre a.bd h, hwSep hK hpre h a.sep, a.sgL, a.rlL, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp, FsZ.keep (hwPs hK hpre a.sep h) a.fz⟩
   · rw [aG]; exact hwOwn hK hpre h (by decide) (by omega) sg
   · rw [aG]; exact hwOwn hK hpre h (by decide) (by omega) rlv
   · exact (kf 32 (by decide) (by decide)).trans a.sg

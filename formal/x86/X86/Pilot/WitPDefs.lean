@@ -114,7 +114,7 @@ result and the prover state; the stack and the prover state outside its blocks; 
 entry at a byte that is not data memory; a nonce passing the grind below `2 ^ 64 - 1`; `first_nonce`'s mask tables
 read-only, aligned, apart from the round constants and each other; `eq_table`'s three reduction tables and
 `field::mul`'s read-only, aligned, holding `G_SPILL`, outside the prover state's blocks; `output.instance` and
-`committed` outside those blocks. -/
+`committed` outside those blocks; the stack argument outside them; the run's stream shorter than `2 ^ 56`. -/
 structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -169,6 +169,8 @@ structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
     word m.dmem t = BitVec.ofNat 64 VecLanes.G0 ∧ word m.dmem (t + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1 ∧
     ∀ q, InRange t 16 q → ¬PsBlocks m q
   roB : ∀ q, (InRange (instP m) (16 * instN m) q ∨ InRange (cmP m) (8 * cmN m) q) → ¬PsBlocks m q
+  argB : ∀ q, InRange (at' (rspOf m) 8) 8 q → ¬PsBlocks m q
+  slen : ∀ o s', Runs (whole C R m) (psOf m.dmem (psP m)) o s' → s'.stream.length < 2 ^ 56
 
 /-- What the call may write: the result, the prover state and its vectors' old blocks, the stack, the registry,
 bytes not data memory at the entry. -/

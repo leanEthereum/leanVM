@@ -117,7 +117,7 @@ theorem hkWS128 {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machin
   have rlv := a.rl
   rw [aG] at sg rlv
   refine ⟨hwBody hK hpre a.bd h, hwSep hK hpre h a.sep, a.sgL, a.rlL, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp, FsZ.keep (hwPs hK hpre a.sep h) a.fz⟩
   · rw [aG]; exact hwOwn hK hpre h (by decide) (.inr (by decide)) sg
   · rw [aG]; exact hwOwn hK hpre h (by decide) (.inr (by decide)) rlv
   · exact (kf 32 (by simp)).trans a.sg

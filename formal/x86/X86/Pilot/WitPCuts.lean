@@ -3,6 +3,7 @@ module
 public import X86.Pilot.WitPDefs
 public import X86.Pilot.StackOpenHeadDefs
 public import X86.Cfg.Tac2Kit
+public import X86.Pilot.StackOpenPs
 
 /-!
 # `Witness::prove`: the cuts and the steps between them
@@ -122,11 +123,91 @@ structure Keep (m : MachineData) (d : DataMem) : Prop where
   seg : VecAt d (at' (B m) 784) 16 ∧ FreshV m d (at' (B m) 784)
   rl : VecAt d (at' (B m) 808) 16 ∧ FreshV m d (at' (B m) 808)
 
+/-- **The stream's block the call's or the entry's**: each byte not data memory at the entry or in the prover state's
+old blocks. -/
+def SFr (m : MachineData) (d : DataMem) : Prop := FreshV m d (at' (psP m) 232)
+
+omit [XHost] [AllocModel] in
+theorem notIn_ge {a : BitVec 64} {n o : Nat} (h1 : n ≤ o) (h2 : o < 2 ^ 64) :
+    ¬InRange a n (a + BitVec.ofNat 64 o) := by
+  unfold InRange
+  rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h2]
+  omega
+
+omit [XHost] [AllocModel] in
+/-- `SFr` through a step that keeps the stream's header. -/
+theorem SFr.keep {m : MachineData} {d d' : DataMem}
+    (h : ∀ i, 232 ≤ i → i < 256 → d'.get? (psP m + BitVec.ofNat 64 i) = d.get? (psP m + BitVec.ofNat 64 i))
+    (z : SFr m d) : SFr m d' := by
+  have hw : ∀ o, 232 ≤ o → o + 8 ≤ 256 → word d' (psP m + BitVec.ofNat 64 o) = word d (psP m + BitVec.ofNat 64 o) :=
+    fun o h1 h2 => word_congr fun i hi => by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact h (o + i) (by omega) (by omega)
+  have hp : ptrAt d' (at' (psP m) 232) = ptrAt d (at' (psP m) 232) := by
+    unfold ptrAt at'
+    rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+    exact hw 240 (by decide) (by decide)
+  have hc : capAt d' (at' (psP m) 232) = capAt d (at' (psP m) 232) := by
+    unfold capAt at'
+    rw [hw 232 (by decide) (by decide)]
+  unfold SFr FreshV at *
+  rw [hp, hc]
+  exact z
+
+omit [XHost] [AllocModel] in
+/-- At the entry the stream's block is the entry's. -/
+theorem sfr_entry (m : MachineData) : SFr m m.dmem := fun _ i hi =>
+  .inr (by unfold PsBlocks; exact .inl (StackOpenPs.inR (by rw [Nat.mul_comm]; exact hi)))
+
+/-- **At most four scalars pending, nothing held** in the transcript's Fiat-Shamir state, the stream's block the
+call's or the entry's. -/
+def FsZ (m : MachineData) (d : DataMem) : Prop :=
+  (psOf d (psP m)).t.n ≤ 4 ∧ (psOf d (psP m)).ground = none ∧ SFr m d
+
+omit [XHost] [AllocModel] in
+theorem FsZ.keep {m : MachineData} {d d' : DataMem}
+    (h : ∀ q, StackOpenDefs.PsBytes d (psP m) q → d'.get? q = d.get? q) (z : FsZ m d) : FsZ m d' := by
+  have e := StackOpenPs.psOf_congr h
+  refine ⟨e ▸ z.1, e ▸ z.2.1, SFr.keep (fun i _ h2 => h _ (.inl (StackOpenPs.inR (by omega)))) z.2.2⟩
+
+omit [XHost] [AllocModel] in
+/-- After `n + 1` samples nothing is held, and nothing is pending once a fresh sample ran. -/
+theorem sampleN_fz : ∀ (n : Nat) {s s' : PS} {r : List V}, Runs (Mv.sampleN (n + 1)) s r s' →
+    s'.ground = none ∧ (s.ground = none ∨ 0 < n → s'.t.n = 0)
+  | n, s, s', r, h => by
+    have h' : Runs (.sample fun x => (Mv.sampleN n).bind fun xs => .ret (x :: xs)) s r s' := h
+    cases h' with
+    | sampleHeld hg h1 =>
+      obtain ⟨a, s1, h2, h3⟩ := StackOpenSpec.Runs.bind h1
+      cases h3
+      cases n with
+      | zero =>
+        have h4 : Runs (.ret []) _ _ _ := h2
+        cases h4
+        refine ⟨rfl, fun hc => ?_⟩
+        rcases hc with hc | hc
+        · rw [hg] at hc; cases hc
+        · exact absurd hc (by decide)
+      | succ n =>
+        obtain ⟨g, z⟩ := sampleN_fz n h2
+        exact ⟨g, fun _ => z (.inl rfl)⟩
+    | sampleNew hg h1 =>
+      obtain ⟨a, s1, h2, h3⟩ := StackOpenSpec.Runs.bind h1
+      cases h3
+      cases n with
+      | zero =>
+        have h4 : Runs (.ret []) _ _ _ := h2
+        cases h4
+        exact ⟨hg, fun _ => rfl⟩
+      | succ n =>
+        obtain ⟨g, z⟩ := sampleN_fz n h2
+        exact ⟨g, fun _ => z (.inl hg)⟩
+
 /-! ## The cuts -/
 
 /-- **Cut 84**, back from the second `sample_vec`: the segment's challenges at frame 784, the lane's at 808 (each a
 `Vec<F128>`, its block the call's); `seg_log` at 32, `64 - slot_log` at 552; the result in RBX, the instance's length
-in R13, RBP the frame pointer; the challenges' counts; the rest from the first claim on. -/
+in R13, RBP the frame pointer; the challenges' counts; the rest from the first claim on; `FsZ`. -/
 structure At84 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 84)
   bd : Body K m st
@@ -144,6 +225,7 @@ structure At84 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
   rbx : reg st.data .rbx = outP m
   r13 : reg st.data .r13 = word m.dmem (at' (rspOf m) 8)
   rbp : reg st.data .rbp = at' (PB m) 40
+  fz : FsZ m st.data.dmem
 
 /-- **Cut 423**, the layer loop's head at step `i < depth` (in RCX): the claim `c` at frame 880, the tables `t` by
 their words (R15, 304, 296, R12, 368, 360), `output_words`' words (capacity 408, pointer 400, length 528) and the

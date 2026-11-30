@@ -62,7 +62,9 @@ theorem h162_of {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Mach
   rw [aG] at sg rlv lnv ptv
   have hnone : ∀ i < 25600, st1.data.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i) = none := hF.2.1
   refine ⟨hpc3, ⟨hwBody hK hpre bd2 hw, hwSep hK hpre hw sep2, a.hk.sgL, a.hk.rlL, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩, hwTr hK hpre sep2 hw (hcTr hK hpre bd a.hk.sep h hx hf hk hlv a.tr),
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_,
+      FsZ.keep hps3 (FsZ.keep hps2 a.hk.fz)⟩,
+      hwTr hK hpre sep2 hw (hcTr hK hpre bd a.hk.sep h hx hf hk hlv a.tr),
     ⟨⟨?_, ?_, ?_, ?_, ?_⟩, by decide, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, fun i hi => absurd hi (by omega), r14, ?_, ?_, ?_, ?_⟩,
     rbx3⟩
   · rw [aG]; exact own _ _ (by decide) (by decide) sg

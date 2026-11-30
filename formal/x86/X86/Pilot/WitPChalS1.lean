@@ -38,7 +38,7 @@ theorem toA79 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
     sv_fw hK hpre h so (by omega) (by omega) (.inl h2)
   have tr2 := WitPSpec.ContW.bind a.tr.1 so.run
   refine ⟨hpc2, so.bd, so.sep, ⟨tr2, so.psok⟩,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, by simp [chals]⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, by simp [chals], SFr.keep so.hdr a.sf⟩
   · exact (kf 336 (by decide) (by decide)).trans a.wd.self
   · exact (kf 184 (by decide) (by decide)).trans a.wd.depth
   · exact (kf 136 (by decide) (by decide)).trans a.wd.seg

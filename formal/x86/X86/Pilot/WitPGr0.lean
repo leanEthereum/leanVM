@@ -77,7 +77,8 @@ theorem g73z {C : Callees} {R : Rep C} {K k : Nat} (hK : 656 ≤ K)
     exact .grind0 .ret
   have pok := StackOpenHead.psOk_keep2 hpre.psOk
     (fun q hq => hps q (.inl (StackOpenPs.inR_shift (o := 232) hq (by decide)))) hk2 fun q _ => hlv q
-  refine .done _ (toA74 hpre a hpc2 bd2 sep2 hrun pok (fun o h1 h2 => hq.1.word fun j hj hx => ?_) hcs2)
+  refine .done _ (toA74 hpre a hpc2 bd2 sep2 hrun pok (fun o h1 h2 => hq.1.word fun j hj hx => ?_) hcs2
+    (SFr.keep (fun i _ _ => hps _ (.inl (StackOpenPs.inR (by omega)))) (sfr_entry m)))
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, inRange_iff (by rw [hS]; omega), hS,
     toNat_add_ofNat _ _ (by omega)] at hx
   omega
