@@ -145,6 +145,7 @@ structure H209 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
   hk : HK K m seg rl st
   tr : TrA C R m seg rl st
   kp : K209 m seg rl st.data.dmem
+  ob : OwnB m st.data.dmem (old m st.data.dmem) [vb st.data.dmem (ab m 1440), vb st.data.dmem (ab m 1464)]
 
 /-- **Cut 219**, back from `slot_weights`. -/
 structure H219 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
@@ -154,6 +155,8 @@ structure H219 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
   kp : K209 m seg rl st.data.dmem
   rbx : reg st.data .rbx = ilen m
   sw : OwnV m st.data.dmem (ab m 8224) (swL (shapeOf m) (firstM (instOf m) seg rl))
+  ob : OwnB m st.data.dmem (old m st.data.dmem)
+    [vb st.data.dmem (ab m 8224), vb st.data.dmem (ab m 1440), vb st.data.dmem (ab m 1464)]
 
 /-- **Cut 265**, the word weights copied, `slot_weights` freed. -/
 structure H265 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
