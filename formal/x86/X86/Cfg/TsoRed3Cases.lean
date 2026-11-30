@@ -115,7 +115,10 @@ def FlushLagCase (O : Oracle) (Q : CState → Prop) : Prop :=
     ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → ¬ TsoGoal3 O Q τ →
       ∀ i e es, τ.buf i = e :: es → ownedPrefix x.2 i (τ.buf i) = [] → tflush τ i (Next O Q x y τ N mid)
 
-/-- **Cases 1, 2 and 6** (open): a step of a thread with no replayed entry. -/
+/-- SUPERSEDED, unprovable as stated (it demands locked and external moves the scheduler cannot make, and needs
+the invariant `BufRun`): `TsoRed3Final.tsoReduction3` proves the reduction through `OneStepSimB` instead.
+
+**Cases 1, 2 and 6**: a step of a thread with no replayed entry. -/
 def ExecInStepCase (O : Oracle) (Q : CState → Prop) : Prop :=
   ∀ x mid, dstep3 O x mid → (∀ m, mid m → DEventually3 O (QG Q) m) →
     ∀ τ l y N, Coupled3 O τ x l y → BufBelow τ N → ¬ TsoGoal3 O Q τ →
