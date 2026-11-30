@@ -1,0 +1,40 @@
+module
+
+public import X86.Pilot.WitPSpec
+public import X86.Code.F.Prove
+public import X86.Code.Placed
+
+/-!
+# `Witness::prove` in the program
+
+`keccak_gkr::Witness::prove` (`Prove`) at its address in the program, from the interface's five steps
+(`WitPCuts.Steps`: `ChalOk`, `HeadOk`, `LayerOk`, `OutOk`, `InOk`), which are not proved yet, for any instantiation
+of the inlined phases' meanings and objects (`WitPModel.Callees`, `WitPDefs.Rep`). Each step is to be proved for
+the instantiation its callees' contracts fix, with their program theorems: `grind` (`ProverState::grind`),
+`sample_vec` (`sampleVec`), `eq_table` (`eqTableSerial`), `concat`, `field::mul` (`fieldMul`), `slot_weights`,
+`eq_sums`, `dot`, `add_scalar` (`proverAddScalar`), the pool's `dispatch` (under `EndStatement.PoolContract`), the
+layer's callees (`Sumcheck::round`, `kernels::along`, `field_map`, `map_sums`, `Layer::state`, `Summand::pair`,
+`write_pairs`, `mul_add`, `Acc8::reduce`, `transpose_bytes`, `powers`, `poly_eval`, `keccak_f`, `BitFold::new`,
+`fold`), `product_sumcheck`, `memcpy`, `memset`, `__rust_alloc`, `__rust_alloc_zeroed`, libc's `malloc`, `calloc` and
+`free`.
+
+`StableProver::prove`'s `KeccakOk` (`Prove2Cuts`) reaches this through its abstract `Callees.keccak`: instantiate
+it as `keccak_output_claim` and `from_committed`'s moves (none) then `WitPModel.proveM` on the witness, shape,
+committed words and instance this contract reads at the call (`WitPDefs.whole`), and take the `Openings` at the
+result (`Prove2Cuts.OpeningsAt`, as `Post` states it) and the transcript (`StackOpenDefs.psOf` at the prover state)
+from `Post`.
+-/
+
+namespace X86.Pilot
+
+@[expose] public section
+
+/-- **`Witness::prove`**: its contract at its address in the program, given its five steps there. -/
+theorem witnessProveOfParts [XHost] [AllocModel] {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K : Nat}
+    (hs : WitPCuts.Steps C R K X86.Code.F.Prove.offset) :
+    Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
+  WitPSpec.spec hs
+
+end
+
+end X86.Pilot

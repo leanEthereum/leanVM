@@ -26,7 +26,9 @@ What it does:
    An `and $-K, %rsp` frame (house style of `ExpandWalks`): the entry walk ends after the prologue (`SE`, the pushes
    and the return address, one region), the body runs on a frame region aligned to `K` (`withAlign 0 k`), and each
    restore of RSP from RBP starts an exit walk over the pushes region through RBP. Otherwise one stack region from the
-   lowest RSP (a call's return slot included) to the return address, RSP at its offset in every walk.
+   lowest RSP (a call's return slot included) to the return address, RSP at its offset in every walk. A large frame's
+   stack probe (`movq %rsp, %r11; subq $N, %r11; L: subq $P, %rsp; movq $0, (%rsp); cmpq %r11, %rsp; jne L`) leaves
+   RSP `N` below where it started; its loop is never a cut (the executor folds its constant trip count).
 3. Walks start at the entry, each loop head, after each call, `div` and `rep`; cuts are the loop heads, the `div`s,
    the `rep`s, the frame's restores and joins chosen to keep each walk's static path count small. Each walk's start
    state is `init` with the stack (and RBP when it is a frame pointer), then a fixed point over `Sym.probe`'s output
@@ -62,6 +64,7 @@ the build host. Python 3 standard library only.
 import argparse
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -281,8 +284,10 @@ def frame_step(d, st):
     aligned base). Returns the new pair and an error string or None."""
     rsp, rbp = st
     mn, ops = d.mn, d.ops
-    add = lambda v, k: (v[0], v[1] + k) if v is not None else None
+    add = lambda v, k: (v[0], v[1] + k if v[1] is not None else None) if v is not None else None
     dst = ops[-1] if ops else ""
+    if mn.startswith(("cmp", "test")):
+        return (rsp, rbp), None
     if mn == "pushq":
         return (add(rsp, -8), rbp), None
     if mn == "popq":
@@ -315,8 +320,29 @@ def frame_step(d, st):
     return (rsp, rbp), None
 
 
+def stack_probes(fn):
+    """The stack probes of a large frame (`movq %rsp, %r11; subq $N, %r11; L: subq $P, %rsp; movq $0, (%rsp);
+    cmpq %r11, %rsp; jne L`): {the `jne`'s index: (the `movq`'s index, N, L's index)}."""
+    pr = {}
+    ds = fn.dirs
+    for i in range(fn.n - 6):
+        if not (ds[i].mn == "movq" and ds[i].ops == ["%rsp", "%r11"]):
+            continue
+        n = imm(ds[i + 1].ops[0]) if ds[i + 1].mn == "subq" and ds[i + 1].ops[-1:] == ["%r11"] else None
+        h, b = ds[i + 2], ds[i + 3:i + 7]
+        if n is None or h.label is None or n <= 0:
+            continue
+        if (b[0].mn == "subq" and b[0].ops[-1:] == ["%rsp"] and imm(b[0].ops[0]) and n % imm(b[0].ops[0]) == 0
+                and b[1].mn == "movq" and b[1].ops == ["$0", "(%rsp)"] and b[2].mn == "cmpq"
+                and b[2].ops == ["%r11", "%rsp"] and b[3].mn == "jne" and b[3].target() == h.label):
+            pr[i + 6] = (i, n, i + 2)
+    return pr
+
+
 def frame_analysis(fn):
-    """Each directive's (rsp, rbp) before it runs."""
+    """Each directive's (rsp, rbp) before it runs. RSP inside a stack probe's loop is unknown (an offset `None`);
+    the loop's exit has it `N` below where the probe started."""
+    probes = stack_probes(fn)
     at = {0: (("E", 0), None)}
     work = [0]
     while work:
@@ -328,14 +354,24 @@ def frame_analysis(fn):
         if d.kind() == "label":
             st = at[i]
         for j in fn.succs(i):
+            sj = st
+            if i in probes and j == i + 1:
+                m, n, _ = probes[i]
+                r0 = at.get(m, (None, None))[0]
+                sj = ((r0[0], r0[1] - n) if r0 is not None and r0[1] is not None else None, st[1])
             if j not in at:
-                at[j] = st
+                at[j] = sj
                 work.append(j)
-            elif at[j] != st:
-                if not (at[j][0] == st[0]):
-                    fn.problems.append("directive %d: RSP %s and %s meet" % (j, at[j], st))
-                elif at[j][1] != st[1]:
-                    at[j] = (at[j][0], None)
+            elif at[j] != sj:
+                if not (at[j][0] == sj[0] or (at[j][0] is not None and sj[0] is not None
+                                              and at[j][0][0] == sj[0][0])):
+                    fn.problems.append("directive %d: RSP %s and %s meet" % (j, at[j], sj))
+                else:
+                    nw = (at[j][0] if at[j][0] == sj[0] else (at[j][0][0], None),
+                          at[j][1] if at[j][1] == sj[1] else None)
+                    if nw[0] != at[j][0]:
+                        work.append(j)
+                    at[j] = nw
     return at
 
 
@@ -365,7 +401,9 @@ def plan(fn, extra_cuts, path_limit):
     at = frame_analysis(fn)
     reach = sorted(fn.reach)
     aligned = any(at[i][0] is not None and at[i][0][0] == "A" for i in reach)
-    starts, cuts = {0}, set(heads) | set(extra_cuts)
+    # a stack probe's loop has a constant trip count: never a cut, its walk runs it through
+    probe_heads = {h for (_, _, h) in stack_probes(fn).values()}
+    starts, cuts = {0}, (set(heads) - probe_heads) | set(extra_cuts)
     for i in reach:
         k = fn.dirs[i].kind()
         if k in ("call", "icall") and i + 1 < fn.n:
@@ -651,11 +689,16 @@ def mem_table(fn, idxs):
 
 def run_lean(args, path, timeout=900):
     t = time.time()
+    # its own process group: a timeout kills `lean` too, not only `lake env`
+    p = subprocess.Popen(args.lean.split() + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         cwd=args.root, start_new_session=True)
     try:
-        p = subprocess.run(args.lean.split() + [path], capture_output=True, text=True, timeout=timeout, cwd=args.root)
+        so, se = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
         return None, "timeout after %ds" % timeout
-    out = p.stdout + p.stderr
+    out = so + se
     if args.verbose:
         print("  lean %s: %.1fs" % (os.path.basename(path), time.time() - t), file=sys.stderr)
     return out, None
