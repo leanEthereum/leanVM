@@ -281,6 +281,11 @@ theorem map_hdr : GPowX.mP d' (at' (Fr m) 296) = GPowX.mP d (at' (Fr m) 296) ∧
   unfold GPowX.mN
   rw [hh.atR (o := 16) (by decide)]
 
+omit hr hk in
+theorem map_len : GPowX.mL d' (at' (Fr m) 296) = GPowX.mL d (at' (Fr m) 296) := by
+  unfold GPowX.mL
+  rw [(fr_agree hs hf (o := 296) (n := 32) (by decide) (by decide)).atR (o := 24) (by decide)]
+
 theorem blocks_keep : blocks GR d' (Fr m) n = blocks GR d (Fr m) n := by
   obtain ⟨-, -, hl, hpp⟩ := pages_keep hs hr hf hk
   have hA : (List.range (lenAt d' (at' (Fr m) 272))).map (fun j => (pptr d' (at' (Fr m) 272) j, 1572864)) =
@@ -308,6 +313,7 @@ theorem rep_keep : Rep GR m (Wn m) nWn d' (Fr m) n ns := by
   have ⟨hp, _, hlen, _⟩ := pages_keep hs hr hf hk
   have eB := blocks_keep hs hr hf hk
   have ⟨eP, eN⟩ := map_hdr hs hf
+  have eL := map_len hs hf
   have v := fun (o : Nat) (h1 : o + 24 ≤ 1744) (h2 : avoid o 24 = true) => fr_agree hs hf h1 h2
   refine ⟨hp, ?_, ?_, vecAt_keep hr.chains (v 328 (by decide) (by decide)) hl hk,
     vecAt_keep hr.edges (v 352 (by decide) (by decide)) hl hk,
@@ -318,7 +324,8 @@ theorem rep_keep : Rep GR m (Wn m) nWn d' (Fr m) n ns := by
     vecAt_keep hr.bc (v 880 (by decide) (by decide)) hl hk,
     by rw [(vec_hdr (v 880 (by decide) (by decide))).2.2]; exact hr.bcLen, ?_,
     by rw [eB]; exact hr.apart, by rw [eB]; exact hr.win, by rw [eB]; exact hr.fresh,
-    fun b hb h0 => by rw [eB] at hb; exact ⟨(hr.own b hb h0).1.of_kept hk, (hr.own b hb h0).2⟩⟩
+    fun b hb h0 => by rw [eB] at hb; exact ⟨(hr.own b hb h0).1.of_kept hk, (hr.own b hb h0).2⟩,
+    by rw [eN, eL]; exact hr.half, by rw [eB]; exact hr.gh⟩
   · unfold UsedOk usedAt
     rw [hlen, (fr_agree hs hf (o := 272) (n := 144) (by decide) (by decide)).atR (o := 128) (by decide)]
     exact hr.used
@@ -392,7 +399,7 @@ theorem keep_scr {S : Sem} {GR : GRep S} {m : MachineData} {st st' : MachineStat
     Body GR m st' ∧ DecAt GR m st'.data.dmem x tr := by
   have hs := bd.stk
   refine ⟨⟨hs, hrsp.trans bd.rsp, bd.cf.keep hf (fun p hp _ hi => fr_out hs (ws_ok m p hp).1 (ws_ok m p hp).2 hi)
-    hdf hk, fun q hq hq' => (hf q fun h => hq (scr_win hs h)).trans (bd.keep q hq hq'),
+    hdf hk, fun q hq hb hq' => (hf q fun h => hq (scr_win hs h)).trans (bd.keep q hq hb hq'),
     rep_keep hs bd.rep hf hk, bd.pos, bd.hlen, by rw [fw hs hf (by decide) (by decide)]; exact bd.w24,
     by rw [fw hs hf (by decide) (by decide)]; exact bd.w32, by rw [fu hs hf (by decide) (by decide)]; exact bd.w40,
     by rw [fw hs hf (by decide) (by decide)]; exact bd.w496, fun pc hpc => ?_⟩, dec_keep hs bd.rep hf hd⟩

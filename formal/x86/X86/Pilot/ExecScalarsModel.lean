@@ -12,7 +12,9 @@ cell's word, access count and state (`0` unwritten, `1` linked, `2` written), `u
 a `WordMap` as `GPowX.St`; `chains` and `edges`, `u32` pairs, as functions and lengths) and `unwritten_reads`; its
 operations are the Rust's (`read`, `put` with its propagation over the chains, `link`, `bump_access_counts`). A
 `put`'s propagation pops at most one cell per edge and walks each chain once, so `ned + 1` turns of each loop bound
-it (`spread`, `walkChain`).
+it (`spread`, `walkChain`). The binary traps on a chain or edge index past its vector and loops on a cyclic chain; the
+steps run `putS`, which stops there with `FaultW.panic` (`putO`: the propagation with those stops, as `none`), so a run
+that succeeds never reaches them.
 
 What other contracts model enters as a semantics `Sem`: the `GPow` (its decoded state `G`, `GPow::new`, `pow`,
 `grow_to`, `note`, `log_below`), `field::g_pow`, the inline `K` product, `crate::mul`, `F128::inv`, `apply_hint` (one
@@ -74,6 +76,8 @@ inductive FaultW where
   | outOfMemory
   | haltOutsideMain (fp : Nat)
   | stepLimit
+  /-- Not a `Fault`: an index out of range or a propagation that does not end, where the binary traps or loops. -/
+  | panic
 
 /-- `WordMap::get`: none on an empty table. -/
 def mget (s : St) (key : BitVec 64) : Option Nat :=
@@ -138,6 +142,41 @@ def spread (v : W2) : Nat → List Nat → MemW → Except FaultW MemW
 def put (m : MemW) (c : Nat) (v : W2) : Except FaultW MemW := do
   let (lk, m) ← m.store c v
   if lk then spread v (m.ned + 1) [c] m else return m
+
+/-- `walkChain` with the binary's stops: `none` on an edge past `ned`, or the fuel spent before the chain's end. -/
+def walkO (v : W2) : Nat → Nat → List Nat → MemW → Option (Except FaultW (List Nat × MemW))
+  | f, e, todo, m =>
+    if e = noEdge then some (.ok (todo, m)) else
+    match f with
+    | 0 => none
+    | f + 1 =>
+      if m.ned ≤ e then none else
+      match m.store (m.edges e).1 v with
+      | .error x => some (.error x)
+      | .ok (lk, m') => walkO v f (m.edges e).2 (if lk then (m.edges e).1 :: todo else todo) m'
+
+/-- `spread` with the binary's stops: `none` on a chain index past `nch`, or the fuel spent with cells left. -/
+def spreadO (v : W2) : Nat → List Nat → MemW → Option (Except FaultW MemW)
+  | _, [], m => some (.ok m)
+  | 0, _ :: _, _ => none
+  | f + 1, c :: todo, m =>
+    match mget m.links (BitVec.ofNat 64 c) with
+    | none => spreadO v f todo m
+    | some i =>
+      if m.nch ≤ i then none else
+      match walkO v (m.ned + 1) (m.chains i).1 todo { m with chains := upd m.chains i (noEdge, noEdge) } with
+      | none => none
+      | some (.error x) => some (.error x)
+      | some (.ok (todo', m')) => spreadO v f todo' m'
+
+/-- `put` with the binary's stops. -/
+def putO (m : MemW) (c : Nat) (v : W2) : Option (Except FaultW MemW) :=
+  match m.store c v with
+  | .error x => some (.error x)
+  | .ok (lk, m') => if lk then spreadO v (m'.ned + 1) [c] m' else some (.ok m')
+
+/-- **`Mem::put` as the steps run it**: `put`, or `panic` where the binary traps or loops. -/
+def putS (m : MemW) (c : Nat) (v : W2) : Except FaultW MemW := (putO m c v).getD (.error .panic)
 
 /-- One direction of `Mem::link`: `x`'s chain gets an edge to `y`. -/
 def link1 (m : MemW) (x y : Nat) : MemW :=
@@ -251,15 +290,15 @@ def derefAddr (g : S.G) (pa : BitVec 64) (o2 : Nat) (p : W2) : Except FaultW (Na
 /-- A `DEREF`'s write by its mode (`Cell` 0, `Pc` 1, `Fp` 2). -/
 def derefMode (pc fp a2 a3 mode : Nat) (m : MemW) (g : S.G) : Except FaultW (MemW × S.G) :=
   if mode = 0 then
-    if m.written a2 then (·, g) <$> m.put a3 (m.get a2)
-    else if m.written a3 then (·, g) <$> m.put a2 (m.get a3)
+    if m.written a2 then (·, g) <$> m.putS a3 (m.get a2)
+    else if m.written a3 then (·, g) <$> m.putS a2 (m.get a3)
     else .ok (m.link a2 a3, g)
   else if mode = 1 then
     let g := S.note g (pc + 2)
-    (·, g) <$> m.put a2 (wOfK (S.pow g (pc + 2)))
+    (·, g) <$> m.putS a2 (wOfK (S.pow g (pc + 2)))
   else
     let g := S.note g fp
-    (·, g) <$> m.put a2 (wOfK (S.pow g fp))
+    (·, g) <$> m.putS a2 (wOfK (S.pow g fp))
 
 /-- The result of an opcode's arm: its table, its row's access counts, the memory and `GPow` after, the next
 `(pc, fp)`. -/
@@ -271,7 +310,7 @@ def backSolve (ca cb cc : Nat) (m : MemW) : Except FaultW MemW :=
     let ha := m.written ca
     let known := m.get (if ha then ca else cb)
     if known = (0, 0) then .error .backSolve
-    else m.put (if ha then cb else ca) (S.mulE (m.get cc) (S.invE known))
+    else m.putS (if ha then cb else ca) (S.mulE (m.get cc) (S.invE known))
   else .ok m
 
 /-- An opcode's arm (`step`'s `match op`). -/
@@ -282,7 +321,7 @@ def opStep (C : Ctx) (pc fp : Nat) (m : MemW) (g : S.G) : OpW → Except FaultW 
     let cc ← cellAt fp c
     let (va, m) := m.read ca
     let (vb, m) := m.read cb
-    let m ← m.put cc (va.1 ^^^ vb.1, va.2 ^^^ vb.2)
+    let m ← m.putS cc (va.1 ^^^ vb.1, va.2 ^^^ vb.2)
     let (r, m) := MemW.bump [ca, cb, cc] m
     return (0, r, m, g, pc + 1, fp)
   | .mul a b c => do
@@ -292,12 +331,12 @@ def opStep (C : Ctx) (pc fp : Nat) (m : MemW) (g : S.G) : OpW → Except FaultW 
     let m ← backSolve S ca cb cc m
     let (va, m) := m.read ca
     let (vb, m) := m.read cb
-    let m ← m.put cc (S.mulE va vb)
+    let m ← m.putS cc (S.mulE va vb)
     let (r, m) := MemW.bump [ca, cb, cc] m
     return (1, r, m, g, pc + 1, fp)
   | .set o k => do
     let c ← cellAt fp o
-    let m ← m.put c k
+    let m ← m.putS c k
     let (r, m) := MemW.bump [c] m
     return (2, r, m, g, pc + 1, fp)
   | .deref o1 o2 o3 mode => do
@@ -368,8 +407,8 @@ def loopW (C : Ctx) : Nat → StW S.G → Except (Nat × FaultW) (StW S.G)
 /-- The state the loop starts from: the public input in cells 0 and 1, `GPow::new(max(B + 2, main_frame))`. -/
 def initW (C : Ctx) (pi : W2 × W2) : Except (Nat × FaultW) (StW S.G) := do
   let m := MemW.empty.ensure (max C.mainFrame 2 - 1)
-  let m ← (m.put 0 pi.1).mapError (0, ·)
-  let m ← (m.put 1 pi.2).mapError (0, ·)
+  let m ← (m.putS 0 pi.1).mapError (0, ·)
+  let m ← (m.putS 1 pi.2).mapError (0, ·)
   return ⟨m, S.gnew (max (C.nops + 2) C.mainFrame), ⟨C.mainFrame, fun _ => 0⟩, ⟨fun _ => [], fun _ => 0⟩,
     0, 0, 0⟩
 

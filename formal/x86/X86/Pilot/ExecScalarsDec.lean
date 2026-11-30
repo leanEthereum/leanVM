@@ -146,7 +146,8 @@ def apartL (l : List (BitVec 64 × Nat)) : Prop :=
   l.Pairwise fun a b => a.2 ≠ 0 → b.2 ≠ 0 → Apart a.1 a.2 b.1 b.2
 
 /-- **The representation** at frame `F`: each structure owns its blocks, the blocks apart from each other, from the
-stack window `(W0, nW)` and from the entry's data memory. -/
+stack window `(W0, nW)`, from the allocator's registry and from the entry's data memory; the links' table at most
+half full, as `WordMap::get` needs to end. -/
 structure Rep {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : Nat) (d : DataMem) (F : BitVec 64)
     (nops ns : Nat) : Prop where
   pages : PagesAt d (at' F 272)
@@ -167,6 +168,8 @@ structure Rep {S : Sem} (GR : GRep S) (m0 : MachineData) (W0 : BitVec 64) (nW : 
   win : ∀ b ∈ blocks GR d F nops, b.2 ≠ 0 → Apart b.1 b.2 W0 nW
   fresh : ∀ b ∈ blocks GR d F nops, ∀ i < b.2, m0.dmem.get? (b.1 + BitVec.ofNat 64 i) = none
   own : ∀ b ∈ blocks GR d F nops, b.2 ≠ 0 → Mapped d b.1 b.2 ∧ NoWrap b.1 b.2
+  half : GPowX.mN d (at' F 296) ≠ 0 → 2 ≤ GPowX.mN d (at' F 296) ∧ GPowX.mL d (at' F 296) < GPowX.mN d (at' F 296)
+  gh : ∀ b ∈ blocks GR d F nops, b.2 ≠ 0 → Apart b.1 b.2 base size
 
 end
 

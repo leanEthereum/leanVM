@@ -7,7 +7,8 @@ public import X86.Pilot.ExecScalarsKeep
 
 What the loop needs of a callee that changes the `Mem` (`Mem::put`, `Mem::read`, `bump_access_counts`, `Mem::link`):
 `MemEff d d' M X mw`, the decoded `Mem` after it `mw`, its invariant (`MemInv`: `Rep`'s `Mem` fields, its blocks
-apart, mapped, not wrapping), data memory kept outside the header, the `Mem`'s blocks, the window `X` and fresh bytes,
+apart, mapped, not wrapping), data memory kept outside the header, the `Mem`'s blocks, the window `X`, fresh bytes and
+the allocator's registry,
 its new blocks old ones' bytes or fresh, every other live block still live. Those callees' contracts (not proved
 here) are to state their effect in this form. `keep_mem`: `Body` and the other decoded structures through it, with
 `X` the scratch bytes.
@@ -36,12 +37,14 @@ structure MemInv (d : DataMem) (M : BitVec 64) : Prop where
   unread : VecAt d (at' M 104) 4
   apart : apartL (memBlocks d M)
   own : ∀ b ∈ memBlocks d M, b.2 ≠ 0 → Mapped d b.1 b.2 ∧ NoWrap b.1 b.2
+  half : GPowX.mN d (at' M 24) ≠ 0 → 2 ≤ GPowX.mN d (at' M 24) ∧ GPowX.mL d (at' M 24) < GPowX.mN d (at' M 24)
+  gh : ∀ b ∈ memBlocks d M, b.2 ≠ 0 → Apart b.1 b.2 base size
 
 /-- **A `Mem` callee's effect** from `d` to `d'` on the `Mem` at `M`, writing also within `X`: see the module doc. -/
 structure MemEff (d d' : DataMem) (M : BitVec 64) (X : BitVec 64 → Prop) (mw : MemW) : Prop where
   dec : memOf d' M = mw
   inv : MemInv d' M
-  same : SameOutside d d' fun q => InRange M 144 q ∨ InMem d M q ∨ X q ∨ d.get? q = none
+  same : SameOutside d d' fun q => InRange M 144 q ∨ InMem d M q ∨ X q ∨ d.get? q = none ∨ InRange base size q
   new : ∀ b ∈ memBlocks d' M, ∀ i < b.2,
     InMem d M (b.1 + BitVec.ofNat 64 i) ∨ d.get? (b.1 + BitVec.ofNat 64 i) = none
   live : ∀ q n, 0 < n → live d q = some n → Mapped d q n → (∀ i < n, ¬InMem d M (q + BitVec.ofNat 64 i)) →
@@ -59,14 +62,22 @@ include bd he
 omit bd in
 /-- The bytes `keep_mem` keeps: outside the header, the `Mem`'s blocks and the scratch, data memory. -/
 theorem kept_byte {q : BitVec 64} (h1 : ¬InRange (at' (Fr m) 272) 144 q)
-    (h2 : ¬InMem st.data.dmem (at' (Fr m) 272) q) (h3 : ¬Scr m q) (h4 : (st.data.dmem.get? q).isSome) :
-    st'.data.dmem.get? q = st.data.dmem.get? q :=
+    (h2 : ¬InMem st.data.dmem (at' (Fr m) 272) q) (h3 : ¬Scr m q) (h4 : (st.data.dmem.get? q).isSome)
+    (h5 : ¬InRange base size q) : st'.data.dmem.get? q = st.data.dmem.get? q :=
   he.same q fun h => by
-    rcases h with h | h | h | h
+    rcases h with h | h | h | h | h
     · exact h1 h
     · exact h2 h
     · exact h3 h
     · rw [h] at h4; exact absurd h4 (by decide)
+    · exact h5 h
+
+omit bd he in
+/-- A byte of the stack window is not the allocator's registry. -/
+theorem win_notBase (hs : Stk (1736 + cStk) m) {q : BitVec 64} (h : InRange (Wn m) nWn q) : ¬InRange base size q := by
+  obtain ⟨hk, he⟩ := inRange_eq h
+  rw [← he]
+  exact not_inRange_of_apart (apart_symm (win_facts hs).2) (win_facts hs).1 base_nw hk
 
 omit he in
 /-- A byte of an old `Mem` block was not the entry's data memory. -/
@@ -119,6 +130,7 @@ theorem oth_agree {o : BitVec 64 × Nat} (ho : o ∈ othBlocks GR st.data.dmem (
   have hf := bd.rep.fresh o hoB i hi
   refine kept_byte he (fun h => ?_) (oth_notInMem bd ho hi) (blk_out hs bd.rep hoB hi)
     ((bd.rep.own o hoB (by omega)).1 i hi)
+    (not_inRange_of_apart (bd.rep.gh o hoB (by omega)) (bd.rep.own o hoB (by omega)).2 base_nw hi)
   have := win_some bd (hdr_win bd h)
   rw [hf] at this
   exact absurd this (by decide)
@@ -139,7 +151,7 @@ theorem fr_agree' {o n : Nat} (hon : o + n ≤ 1744) (hav : avoid o n = true) (h
     unfold nWn
     omega
   refine kept_byte he (fun h => ?_) (fun h => ?_) (fr_out hs hon hav hi)
-    (bd.cf.kept _ (win_some bd hq))
+    (bd.cf.kept _ (win_some bd hq)) (win_notBase hs hq)
   · unfold at' at h
     rw [inRange_add_iff (by omega), BitVec.add_assoc, ← BitVec.ofNat_add,
       X86.Sym.toNat_add_ofNat _ _ (by omega)] at h

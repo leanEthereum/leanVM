@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.ExecScalarsMemCall
+public import X86.Pilot.PutModel
 
 /-!
 # `cpu::execute::execute_scalars`: the `Mem` callees' contracts, in the model's terms
@@ -45,8 +46,11 @@ def Win (m : MachineData) (q : BitVec 64) : Prop := InRange (W (cStk - 8) m) (st
 def Regs (m m' : MachineData) : Prop :=
   (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df
 
-/-- `Mem::put(&mut self = RDI, cell = ESI, value = RDX:RCX)`. -/
-def PutPre (m : MachineData) : Prop := MemCallAt m (reg m .rdi) ∧ (reg m .rsi).toNat < 2 ^ 32
+/-- `Mem::put(&mut self = RDI, cell = ESI, value = RDX:RCX)`, its propagation defined (`PutModel.putE`: no index out
+of range, no cyclic chain), as a step's `putS` that succeeds gives (`ExecScalarsPutLink.putS_ok`). -/
+def PutPre (m : MachineData) : Prop :=
+  MemCallAt m (reg m .rdi) ∧ (reg m .rsi).toNat < 2 ^ 32 ∧
+    PutModel.putE (memOf m.dmem (reg m .rdi)) (reg m .rsi).toNat (reg m .rdx, reg m .rcx) ≠ none
 
 /-- On the model's success, `Ok(())` (RAX zero) and the model's `Mem`. -/
 def PutPost (m m' : MachineData) : Prop :=

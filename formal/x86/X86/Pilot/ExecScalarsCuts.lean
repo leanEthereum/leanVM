@@ -98,7 +98,8 @@ structure Body (m : MachineData) (st : MachineState) : Prop where
   stk : Stk (1736 + cStk) m
   rsp : rspOf st.data = Fr m
   cf : CallFrame m (Fr m) (ws m) st.data
-  keep : ∀ q, ¬InRange (Wn m) nWn q → (m.dmem.get? q).isSome → st.data.dmem.get? q = m.dmem.get? q
+  keep : ∀ q, ¬InRange (Wn m) nWn q → ¬InRange base size q → (m.dmem.get? q).isSome →
+    st.data.dmem.get? q = m.dmem.get? q
   rep : Rep GR m (Wn m) nWn st.data.dmem (Fr m) (ctx m).nops (nStreams m)
   pos : 0 < (ctx m).nops
   hlen : ∀ pc < (ctx m).nops, ((ctx m).hints pc).length < 2 ^ 58

@@ -119,7 +119,7 @@ theorem rep_mem : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStream
     fun t ht => vec_mem bd he (by decide) (hr.rows t ht) (v _ (rows_ok t ht).1 (rows_ok t ht).2 (by omega))
       (oth_row GR _ (Fr m) _ ht),
     vec_mem bd he (by decide) hr.bc (v 880 (by decide) (by decide) (by decide)) (oth_O GR _ (Fr m) _ (by simp)),
-    by rw [(vec_hdr (v 880 (by decide) (by decide) (by decide))).2.2]; exact hr.bcLen, ?_, ?_, ?_, ?_, ?_⟩
+    by rw [(vec_hdr (v 880 (by decide) (by decide) (by decide))).2.2]; exact hr.bcLen, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [(fr_agree' bd he (o := 440) (n := 8) (by decide) (by decide) (.inr (by decide))).wd (Nat.le_refl 8),
       w0_mem bd he]
     obtain ⟨h1, h2, h3, h4⟩ := hr.hints
@@ -160,6 +160,13 @@ theorem rep_mem : Rep GR m (Wn m) nWn st'.data.dmem (Fr m) (ctx m).nops (nStream
     · exact he.inv.own b ha hb0
     · obtain ⟨h1, h2⟩ := hr.own b (List.mem_append_right _ ho) hb0
       exact ⟨fun i hi => he.kept _ (oth_notInMem bd ho hi) (h1 i hi), h2⟩
+  · have h := he.inv.half
+    rwa [e296] at h
+  · intro b hb hb0
+    rw [eB] at hb
+    rcases List.mem_append.mp hb with ha | ho
+    · exact he.inv.gh b ha hb0
+    · exact hr.gh b (List.mem_append_right _ ho) hb0
 
 /-- **`Body` and the decoded structures through a `Mem` callee**, the `Mem` its effect's, DF and RSP unchanged. -/
 theorem keep_mem {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.dmem x tr)
@@ -175,8 +182,8 @@ theorem keep_mem {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.d
   refine ⟨⟨hs, hrsp.trans bd.rsp, ⟨fun p hp => (fw' p.1 (ws_ok m p hp).1 (ws_ok m p hp).2
       (.inr (ws_ge m p hp))).trans (bd.cf.words p hp), hdf.trans bd.cf.df,
       fun q hq => he.kept q (hnot q hq) (bd.cf.kept q hq)⟩,
-    fun q hq hq' => (kept_byte he (fun h => hq (hdr_win bd h)) (hnot q hq') (fun h => hq (scr_win hs h))
-      (bd.cf.kept q hq')).trans (bd.keep q hq hq'), rep_mem bd he, bd.pos, bd.hlen,
+    fun q hq hb hq' => (kept_byte he (fun h => hq (hdr_win bd h)) (hnot q hq') (fun h => hq (scr_win hs h))
+      (bd.cf.kept q hq') hb).trans (bd.keep q hq hb hq'), rep_mem bd he, bd.pos, bd.hlen,
     by rw [fw' 24 (by decide) (by decide) (.inl (by decide))]; exact bd.w24,
     by rw [fw' 32 (by decide) (by decide) (.inl (by decide))]; exact bd.w32, ?_,
     by rw [fw' 496 (by decide) (by decide) (.inr (by decide))]; exact bd.w496, fun pc hpc => ?_⟩, ?_⟩
