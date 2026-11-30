@@ -60,27 +60,27 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       have := h.lt
       rcases h' with h' | h' | h'
       · (have := h'.lt; exact nx (.p1296 (c + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1323 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1323, st, h => Eventually.mono (hs.s1323 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h'
       · exact nx .p1553 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1553, st, h => Eventually.mono (hs.s1553 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1560 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1560, st, h => Eventually.mono (hs.s1560 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1563 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1563, st, h => Eventually.mono (hs.s1563 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · (have := h'.lt; exact nx (.p1572 0) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
   | .p1572 c, st, h => Eventually.mono (hs.s1572 m hpre hc i d0 c st h0 h) fun _ h' => by
       have := h.lt
       rcases h' with h' | h' | h'
       · (have := h'.lt; exact nx (.p1572 (c + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1612 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1612, st, h => Eventually.mono (hs.s1612 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h'
@@ -486,6 +486,8 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1809 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1809, st, h => Eventually.mono (hs.s1809 m hpre hc i d0 () st h0 h) fun _ h' => by
+      exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+  | .p1615, st, h => Eventually.mono (hs.s1615 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1617, st, h => Eventually.mono (hs.s1617 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1620 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)

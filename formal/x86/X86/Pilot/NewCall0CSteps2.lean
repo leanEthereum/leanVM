@@ -41,7 +41,7 @@ theorem s97 {k : Nat} (hp : Placed code k)
   have hf1 := frR hm1 hwf ww (r := 0) rfl (by decide)
   refine ns_call hns hpre hc h0 hX.cb hX.tm hf1 (hm1.kept hwf) hm1.df ((reg_of hm1 sp).trans (eval_ptr rfl 8))
     ((reg_of hm1 si).trans (eval_ptr rfl 1232)) ((reg_of hm1 di).trans (eval_ptr rfl 592)) hpc1
-    fun st2 hpc2 hB2 hcs hf2 hok her => .done _ ⟨hpc2, hB2, hX.lt,
+    fun st2 hpc2 hB2 hcs hf2 _ _ hok her => .done _ ⟨hpc2, hB2, hX.lt,
       (hcs .r12 rfl).trans ((reg_of hm1 r12).trans (eval_ptr rfl 1232)),
       (hcs .r13 rfl).trans ((reg_of hm1 r13).trans (eval_ptr rfl 1247)),
       (hcs .r15 rfl).trans ((reg_of hm1 r15).trans (eval_ptr rfl 592)),

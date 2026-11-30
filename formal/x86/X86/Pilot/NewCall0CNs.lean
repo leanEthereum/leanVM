@@ -46,7 +46,8 @@ theorem ofNat_add_one {o : Nat} (_h : o + 1 < 2 ^ 64) : BitVec.ofNat 64 o + 1 = 
 
 /-- What a `next_scalar` call writes: the callee's window, the output, the transcript. -/
 def NsW (m : MachineData) (q : BitVec 64) : Prop :=
-  (R m).toNat ≤ q.toNat + 1000 ∧ q.toNat < (R m).toNat + 616 ∨
+  (R m).toNat ≤ q.toNat + 1000 ∧ q.toNat < (R m).toNat + 16 ∨
+    (R m).toNat + 592 ≤ q.toNat ∧ q.toNat < (R m).toNat + 616 ∨
     (R m).toNat + 1232 ≤ q.toNat ∧ q.toNat < (R m).toNat + 1592
 
 /-- **A `next_scalar` call** from a walk's leaf. -/
@@ -62,7 +63,8 @@ theorem ns_call {k ret : Nat} {env : Env}
     (hpc : Stop.Ok env k st1 (.call X86.Code.F.Next_scalar.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
-      SameOutside st.data.dmem st2.data.dmem (NsW m) →
+      SameOutside st.data.dmem st2.data.dmem (NsW m) → Kept st.data.dmem st2.data.dmem →
+      live st2.data.dmem = live st.data.dmem →
       (x.2.1 < (cIn m i).z.L → word st2.data.dmem (R m + BitVec.ofNat 64 592) = 0 ∧
         word st2.data.dmem (R m + BitVec.ofNat 64 600) = RVKc.c0 (cIn m i).z x.2.1 ∧
         word st2.data.dmem (R m + BitVec.ofNat 64 608) = RVKc.c1 (cIn m i).z x.2.1 ∧
@@ -192,7 +194,16 @@ theorem ns_call {k ret : Nat} {env : Env}
       · rw [inRange_iff (by omega), hTn, e] at hq; omega
       · rw [inRange_iff (by rw [t_off hpre (by decide)]; omega), t_off hpre (by decide), e] at hq; omega
       · rw [inRange_iff (by omega), hFn, e] at hq; omega
-  refine cont st2 hpc2 hB2 hsv.1 hf2 (fun hlt => ?_) fun hle => ?_
+  have kG := hpre.kG
+  unfold Apart at kG
+  have hbn := base_nw (self := ‹AllocModel›)
+  unfold NoWrap at hbn
+  have hlv2 : live st2.data.dmem = live st.data.dmem := live_congr fun j hj => hf2 _ fun hq => by
+    have e : (base + BitVec.ofNat 64 j).toNat = base.toNat + j := toNat_add_ofNat _ _ (by omega)
+    unfold NsW at hq
+    rw [e] at hq
+    omega
+  refine cont st2 hpc2 hB2 hsv.1 hf2 (hk1.trans hsv.2.1) hlv2 (fun hlt => ?_) fun hle => ?_
   · obtain ⟨h0w, h8, h16, hof, hsg⟩ := hok (by rw [hoff, hL]; exact hlt)
     have hc0 : NextScalar.c0Of st1.data = RVKc.c0 (cIn m i).z x.2.1 := by
       unfold NextScalar.c0Of

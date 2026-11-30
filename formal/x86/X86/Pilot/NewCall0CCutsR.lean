@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.NewCall0CTr
+public import X86.Pilot.NewCall0CBus
 
 /-!
 # `New_call`: a child slot's cuts, the replay's
@@ -148,6 +148,29 @@ structure X1296 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c : Nat) (
   lt : c < 18446744073709551616
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  c6 : c < 6
+  rcx : st.data.regs.get64 .rcx = BitVec.ofNat 64 (8 * c)
+  rax : st.data.regs.get64 .rax = BitVec.ofNat 64 (wsum (cIn m i) c)
+  rsi : st.data.regs.get64 .rsi = BitVec.ofNat 64 (hsM (cIn m i).z 5)
+  r15 : st.data.regs.get64 .r15 = RVKc.c0 (cIn m i).z 0
+  l8 : 8 ≤ (cIn m i).z.L
+  tm : TM m i (annS m i 8, 8, 0) st.data.dmem
+  an : Ann m i 8 st.data.dmem
+  hi0 : ∀ k < 8, RVKc.c1 (cIn m i).z k = 0
+  rt : 1 ≤ annLo (cIn m i).z 7 ∧ annLo (cIn m i).z 7 ≤ 4
+  pw : (cIn m i).bl ≠ 0 ∧ 2 ^ Nat.log2 (cIn m i).bl = (cIn m i).bl
+  lm : 1 ≤ annLo (cIn m i).z 0 ∧ annLo (cIn m i).z 0 ≤ 30
+  lb : 4 ≤ Nat.log2 (cIn m i).bl ∧ Nat.log2 (cIn m i).bl ≤ 34
+  rw : ∀ k < 6, word st.data.dmem (st.data.regs.get64 .rbx + BitVec.ofNat 64 (8 * k)) = RVKc.c0 (cIn m i).z (k + 1)
+  ck : ∀ k < 6, annLo (cIn m i).z (k + 1) ≤ 2 ^ 30
+  blk : FB d0 st.data.dmem (st.data.regs.get64 .rbx) 48
+  hb : FB d0 st.data.dmem (st.data.regs.get64 .rdi) 48
+  ap : Apart (st.data.regs.get64 .rbx) 48 (st.data.regs.get64 .rdi) 48
+  hw : ∀ k < 6, word st.data.dmem (st.data.regs.get64 .rdi + BitVec.ofNat 64 (8 * k)) = BitVec.ofNat 64 (hsM (cIn m
+    i).z k)
+  w64 : word st.data.dmem (R m + BitVec.ofNat 64 64) = RVKc.c0 (cIn m i).z 0
+  w72 : word st.data.dmem (R m + BitVec.ofNat 64 72) = RVKc.c0 (cIn m i).z 7
+  r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (Nat.log2 (cIn m i).bl - 4)
 
 /-- Back from `skip_scalars` (1323). -/
 structure X1323 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -156,6 +179,9 @@ structure X1323 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  ok : ∀ y, rp1 m i = some y → st.data.regs.get64 .rax = BitVec.ofNat 64 18446744073709551615 ∧ TM m i y st.data.dmem
+  er : rp1 m i = none → st.data.regs.get64 .rax = BitVec.ofNat 64 2
+  hs : HB m i d0 st
 
 /-- Back from `grind_check` (1553). -/
 structure X1553 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -164,6 +190,9 @@ structure X1553 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  ok : ∀ y, rp2 m i = some y → st.data.regs.get64 .rax = BitVec.ofNat 64 18446744073709551615 ∧ TG m i y st.data.dmem
+  er : rp2 m i = none → st.data.regs.get64 .rax ≠ BitVec.ofNat 64 18446744073709551615
+  hs : HB m i d0 st
 
 /-- Back from `skip_samples` (1560). -/
 structure X1560 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -172,6 +201,8 @@ structure X1560 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  y3 : ∃ y, rp3 m i = some y ∧ TM m i y st.data.dmem
+  hs : HB m i d0 st
 
 /-- Back from `next_scalar` (1563). -/
 structure X1563 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -180,6 +211,9 @@ structure X1563 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  ok : ∀ y, rp4 m i = some y → word st.data.dmem (R m + BitVec.ofNat 64 592) = 0 ∧ TM m i y st.data.dmem
+  er : rp4 m i = none → word st.data.dmem (R m + BitVec.ofNat 64 592) = 1
+  hs : HB m i d0 st
 
 /-- A loop's head, at `c` (1572). -/
 structure X1572 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c : Nat) (st : MachineState) : Prop where
@@ -189,6 +223,12 @@ structure X1572 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c : Nat) (
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
   r14 : st.data.regs.get64 .r14 = R m + BitVec.ofNat 64 1232
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  c6 : c < 6
+  rax : st.data.regs.get64 .rax = BitVec.ofNat 64 (8 * c)
+  rdi : st.data.regs.get64 .rdi = word st.data.dmem (R m + BitVec.ofNat 64 32)
+  r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (bsum (cIn m i) c)
+  tm : ∃ y, rp4 m i = some y ∧ TM m i y st.data.dmem
+  hs : HB m i d0 st
 
 /-- Back from `grind_check` (1612). -/
 structure X1612 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -395,6 +435,17 @@ structure X1809 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   pc : st.pc = Host.addrOf (k + 1809)
   cb : CB m i d0 st
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+
+/-- The heights' `free` (1615). -/
+structure X1615 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 1615)
+  cb : CB m i d0 st
+  r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1247
+  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  nr : chRes m i = none
+  blk : FB d0 st.data.dmem (st.data.regs.get64 .rbx) 48
+  hb : FB d0 st.data.dmem (st.data.regs.get64 .rdi) 48
+  ap : Apart (st.data.regs.get64 .rbx) 48 (st.data.regs.get64 .rdi) 48
 
 /-- Back from `free` (1617). -/
 structure X1617 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

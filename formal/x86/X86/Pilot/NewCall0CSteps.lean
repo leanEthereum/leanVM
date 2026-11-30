@@ -129,11 +129,12 @@ inductive Pt where
   | p1798
   | p1804
   | p1809
+  | p1615
   | p1617
   | p1620
 
 /-- The rank's bound. -/
-def bnd : Nat := 37662610412320084589480101510743829302990099274272799195192
+def bnd : Nat := 37662610412320084589480101510743829302990099274272799195193
 
 /-- A cut's rank. -/
 def rk : Pt → Nat
@@ -263,8 +264,9 @@ def rk : Pt → Nat
   | .p1798 => 37662610412320084589480101510743829302990099274272799195187
   | .p1804 => 37662610412320084589480101510743829302990099274272799195188
   | .p1809 => 37662610412320084589480101510743829302990099274272799195189
-  | .p1617 => 37662610412320084589480101510743829302990099274272799195190
-  | .p1620 => 37662610412320084589480101510743829302990099274272799195191
+  | .p1615 => 37662610412320084589480101510743829302990099274272799195190
+  | .p1617 => 37662610412320084589480101510743829302990099274272799195191
+  | .p1620 => 37662610412320084589480101510743829302990099274272799195192
 
 section
 variable [AllocModel] [XHost]
@@ -381,6 +383,7 @@ def XAt (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) : Pt → MachineSta
   | .p1798 => X1798 k m i d0
   | .p1804 => X1804 k m i d0
   | .p1809 => X1809 k m i d0
+  | .p1615 => X1615 k m i d0
   | .p1617 => X1617 k m i d0
   | .p1620 => X1620 k m i d0
 
@@ -416,21 +419,21 @@ def S1218 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1218 k m i d0 j) fun
 def S1267 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1267 k m i d0) fun m i d0 _ st => X1296 k m i d0 0 st
 /-- From 1296. -/
 def S1296 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1296 k m i d0 j) fun m i d0 j st => X1296 k m i d0 (j + 1)
-    st ∨ X1617 k m i d0 st ∨ X1323 k m i d0 st
+    st ∨ X1615 k m i d0 st ∨ X1323 k m i d0 st
 /-- From 1323. -/
 def S1323 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1323 k m i d0) fun m i d0 _ st => X1553 k m i d0 st ∨
-    X1617 k m i d0 st
+    X1615 k m i d0 st
 /-- From 1553. -/
-def S1553 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1553 k m i d0) fun m i d0 _ st => X1617 k m i d0 st ∨
+def S1553 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1553 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
     X1560 k m i d0 st
 /-- From 1560. -/
 def S1560 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1560 k m i d0) fun m i d0 _ st => X1563 k m i d0 st
 /-- From 1563. -/
-def S1563 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1563 k m i d0) fun m i d0 _ st => X1617 k m i d0 st ∨
+def S1563 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1563 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
     X1572 k m i d0 0 st
 /-- From 1572. -/
 def S1572 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1572 k m i d0 j) fun m i d0 j st => X1572 k m i d0 (j + 1)
-    st ∨ X1617 k m i d0 st ∨ X1612 k m i d0 st
+    st ∨ X1615 k m i d0 st ∨ X1612 k m i d0 st
 /-- From 1612. -/
 def S1612 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1612 k m i d0) fun m i d0 _ st => X1649 k m i d0 st ∨
     X1617 k m i d0 st
@@ -695,6 +698,8 @@ def S1804 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1804 k m i d0) fun 
     X1809 k m i d0 st
 /-- From 1809. -/
 def S1809 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1809 k m i d0) fun m i d0 _ st => X1617 k m i d0 st
+/-- From 1615. -/
+def S1615 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1615 k m i d0) fun m i d0 _ st => X1617 k m i d0 st
 /-- From 1617. -/
 def S1617 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1617 k m i d0) fun m i d0 _ st => X1620 k m i d0 st
 /-- From 1620. -/
@@ -813,6 +818,7 @@ structure Steps (k : Nat) : Prop where
   s1798 : S1798 k
   s1804 : S1804 k
   s1809 : S1809 k
+  s1615 : S1615 k
   s1617 : S1617 k
   s1620 : S1620 k
 
