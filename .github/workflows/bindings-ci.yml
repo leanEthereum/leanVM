@@ -556,7 +556,7 @@ jobs:
       - name: Check verified leanSPHINCS ELF (Linux arm64)
         if: matrix.platform.go_dir == 'linux_arm64'
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
           CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64-gnu.test .
           python3 ../../formal/native/run/check-linked-elf.py --arch aarch64 /tmp/leanpq-arm64-gnu.test
         working-directory: bindings/go
