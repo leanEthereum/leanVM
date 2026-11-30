@@ -98,12 +98,75 @@ theorem nand_eq_true (c d : Bool) : ((!c && !d) = true) = (c = false ∧ d = fal
 theorem nand_eq_false (c d : Bool) : ((!c && !d) = false) = (c = true ∨ d = true) := by
   cases c <;> cases d <;> simp
 
+/-! 32- and 16-bit compares (`cmpl`, `testl`, `sets` after `testl`), as `toNat` facts modulo the width. -/
+
+theorem cmp_eq32 (x y : BitVec 64) : CmpOp.apply .eq .W32 x y = decide (x.toNat % 2 ^ 32 = y.toNat % 2 ^ 32) := by
+  by_cases h : x.toNat % 2 ^ 32 = y.toNat % 2 ^ 32 <;>
+    simp [CmpOp.apply, low, Width.bits, BitVec.toNat_eq, BitVec.toNat_setWidth, h]
+theorem cmp_ult32 (x y : BitVec 64) : CmpOp.apply .ult .W32 x y = decide (x.toNat % 2 ^ 32 < y.toNat % 2 ^ 32) := by
+  simp [CmpOp.apply, low, Width.bits, BitVec.ult, BitVec.toNat_setWidth]
+theorem cmp_eq16 (x y : BitVec 64) : CmpOp.apply .eq .W16 x y = decide (x.toNat % 2 ^ 16 = y.toNat % 2 ^ 16) := by
+  by_cases h : x.toNat % 2 ^ 16 = y.toNat % 2 ^ 16 <;>
+    simp [CmpOp.apply, low, Width.bits, BitVec.toNat_eq, BitVec.toNat_setWidth, h]
+theorem cmp_ult16 (x y : BitVec 64) : CmpOp.apply .ult .W16 x y = decide (x.toNat % 2 ^ 16 < y.toNat % 2 ^ 16) := by
+  simp [CmpOp.apply, low, Width.bits, BitVec.ult, BitVec.toNat_setWidth]
+theorem cmp_eq32_lit (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .eq .W32 x (no_index (OfNat.ofNat n : BitVec 64)) = decide (x.toNat % 2 ^ 32 = n % 2 ^ 32) := by
+  rw [cmp_eq32]
+  rw [show (OfNat.ofNat n : BitVec 64).toNat = n % 2 ^ 64 from rfl, Nat.mod_mod_of_dvd _ (by decide)]
+theorem cmp_ult32_lit (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .ult .W32 x (no_index (OfNat.ofNat n : BitVec 64)) = decide (x.toNat % 2 ^ 32 < n % 2 ^ 32) := by
+  rw [cmp_ult32]
+  rw [show (OfNat.ofNat n : BitVec 64).toNat = n % 2 ^ 64 from rfl, Nat.mod_mod_of_dvd _ (by decide)]
+theorem cmp_eq16_lit (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .eq .W16 x (no_index (OfNat.ofNat n : BitVec 64)) = decide (x.toNat % 2 ^ 16 = n % 2 ^ 16) := by
+  rw [cmp_eq16]
+  rw [show (OfNat.ofNat n : BitVec 64).toNat = n % 2 ^ 64 from rfl, Nat.mod_mod_of_dvd _ (by decide)]
+theorem cmp_ult16_lit (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .ult .W16 x (no_index (OfNat.ofNat n : BitVec 64)) = decide (x.toNat % 2 ^ 16 < n % 2 ^ 16) := by
+  rw [cmp_ult16]
+  rw [show (OfNat.ofNat n : BitVec 64).toNat = n % 2 ^ 64 from rfl, Nat.mod_mod_of_dvd _ (by decide)]
+theorem cmp_eq32_ofNat (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .eq .W32 x (BitVec.ofNat 64 n) = decide (x.toNat % 2 ^ 32 = n % 2 ^ 32) := by
+  rw [cmp_eq32, BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide)]
+theorem cmp_ult32_ofNat (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .ult .W32 x (BitVec.ofNat 64 n) = decide (x.toNat % 2 ^ 32 < n % 2 ^ 32) := by
+  rw [cmp_ult32, BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide)]
+theorem cmp_eq16_ofNat (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .eq .W16 x (BitVec.ofNat 64 n) = decide (x.toNat % 2 ^ 16 = n % 2 ^ 16) := by
+  rw [cmp_eq16, BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide)]
+theorem cmp_ult16_ofNat (x : BitVec 64) (n : Nat) :
+    CmpOp.apply .ult .W16 x (BitVec.ofNat 64 n) = decide (x.toNat % 2 ^ 16 < n % 2 ^ 16) := by
+  rw [cmp_ult16, BitVec.toNat_ofNat, Nat.mod_mod_of_dvd _ (by decide)]
+/-- `testl x, x`. -/
+theorem low32_and (x : BitVec 64) : low .W32 (BinOp.apply .and .W32 x x) = low .W32 x := by
+  simp [BinOp.apply, low, ext, Width.bits]
+theorem cmp_eq32_and (x y : BitVec 64) :
+    CmpOp.apply .eq .W32 (BinOp.apply .and .W32 x x) y = CmpOp.apply .eq .W32 x y := by
+  simp only [CmpOp.apply, low32_and]
+theorem cmp_eq16_and (x y : BitVec 64) :
+    CmpOp.apply .eq .W16 (BinOp.apply .and .W16 x x) y = CmpOp.apply .eq .W16 x y := by
+  simp [CmpOp.apply, BinOp.apply, low, ext, Width.bits]
+theorem and_self32 (x : BitVec 64) : BinOp.apply .and .W32 x x = BitVec.ofNat 64 (x.toNat % 2 ^ 32) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
+theorem and_self16 (x : BitVec 64) : BinOp.apply .and .W16 x x = BitVec.ofNat 64 (x.toNat % 2 ^ 16) := by
+  apply BitVec.eq_of_toNat_eq
+  simp [BinOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth]
+/-- The sign bit of a 32-bit value (`sets`, `js` after `testl`). -/
+theorem msb32 (x : BitVec 64) : (low .W32 x).msb = decide (2 ^ 31 ≤ x.toNat % 2 ^ 32) := by
+  simp only [low, Width.bits, BitVec.msb_eq_decide, BitVec.toNat_setWidth]
+
 end
 
 /-- `auto_flags`: flag bytes and compare pairs in the goal and the hypotheses as Booleans over the compared values. -/
 macro "auto_flags" : tactic => `(tactic| (
     (try simp only [ev_ite, sev_and, sev_or, ev_var, ev_lit, ev_bin, ev_un, sev_not, sev_cmp] at *)
     (try auto_ev)
+    (try simp only [cmp_eq32_and, cmp_eq16_and, low32_and] at *)
+    (try simp only [cmp_eq32_lit, cmp_ult32_lit, cmp_eq16_lit, cmp_ult16_lit, cmp_eq32_ofNat, cmp_ult32_ofNat,
+      cmp_eq16_ofNat, cmp_ult16_ofNat, msb32, Nat.reduceMod, Nat.reducePow] at *)
+    (try simp only [cmp_eq32, cmp_ult32, cmp_eq16, cmp_ult16] at *)
     simp only [setcc_or_zero, setcc_zero, setcc_or_zeroP, setcc_zeroP, ugt_of, and_self64, nand_eq_true,
       nand_eq_false, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Bool.not_eq_false', decide_eq_true_eq,
       decide_eq_false_iff_not, ite_true, ite_false] at *))

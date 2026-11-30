@@ -66,12 +66,8 @@ theorem spec (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := fun m hpre 
      rw [reg, hm.regs .rax (.lit 0) (by decide +kernel)]
      rfl)
     (fail "no cut")
-    (auto_no []
-     rw [eq32 _ hb] at hc
-     cases hc.1)
-    (auto_no []
-     rw [ult32 _ hb] at hc
-     cases hc)
+    (auto_no [])
+    (auto_no [])
 
 end
 

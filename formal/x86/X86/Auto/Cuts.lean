@@ -82,6 +82,10 @@ structure Skel where
   keepAt : Option (Nat → Nat → Cut2H → List (Nat × Sym)) := none
   /-- Hook: head `j`'s defining edge (`some s`), replacing `defSrc`'s (the edge locating the most named values). -/
   defAt : Option (Nat → Option Nat) := none
+  /-- Location hints `(j, regs, words)`: at the skeleton's head or `.stop` `j`, these registers and frame words hold
+  these terms, replacing what the defining edge inferred there (values coinciding at the first edge: counters and
+  accumulators all zero, `len` equal to `i`). Untrusted like every location: an edge that breaks one prunes it. -/
+  locs : List (Nat × List (Reg64 × Sym) × List Write) := []
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -294,6 +298,14 @@ def unPtrs (nm : List (Nat × Sym)) (forms : List Sym) (A : Cut2H) (S : SState) 
     | _ => none
   { c with regs := c.regs ++ extra }
 
+/-- Head `j`'s location hints (`Skel.locs`) in place of the inferred registers and words they name. -/
+def withLocs (j : Nat) (c : Cut2H) : Cut2H :=
+  let rs := sk.locs.flatMap fun q => if q.1 == j then q.2.1 else []
+  let ws := sk.locs.flatMap fun q => if q.1 == j then q.2.2 else []
+  let clash := fun (w : Write) => ws.any fun w' => w'.r == w.r && decide (w'.off < w.off + w.n) &&
+    decide (w.off < w'.off + w'.n)
+  { c with regs := c.regs.filter (fun p => !rs.any (·.1 == p.1)) ++ rs, words := c.words.filter (!clash ·) ++ ws }
+
 /-- The named values born at the skeleton's head `j` (its own, so two heads at one directive, a loop unrolled, each
 have theirs). -/
 def initOf (j : Nat) : List (Nat × Sym) := match sk.cuts[j]? with
@@ -357,7 +369,7 @@ def inferHead (cs : List Cut2H) (j hd : Nat) (heap : Option (List (Sym × Sym)))
       let c := match cs[s]? with
         | some A => unPtrs nm forms A lf.S (fixPtrs A lf.S c)
         | none => c
-      let c := withForms nm forms lf.S c
+      let c := sk.withLocs j (withForms nm forms lf.S c)
       (s, { c with ret := retOf sk.code sk.jumps sk.stops c sk.align })
   -- the defining edge (`defSrc`): the one locating the most named values (an infeasible edge, e.g. one
   -- skipping an allocation, locates fewer), the first among equals
