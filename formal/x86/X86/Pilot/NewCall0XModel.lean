@@ -222,7 +222,7 @@ variable [XHost]
 /-- **What a leanXMSS slot needs of the inputs**: for each, its raw-order entry and its tuple in range, the tuple
 data memory, not wrapping, apart from the stack window, the outputs and the registry; the loaded image apart from
 the outputs, the registry and the stack window; the stream names' labels below `2 ^ 32` (`movl` immediates); `g_pow`'s
-tables not wrapping, its two tables apart. -/
+tables not wrapping, its two tables apart; Keccak's round constants not wrapping. -/
 structure PX (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   roM : Mapped m.dmem (roX m) 24 ∧ NoWrap (roX m) 24
@@ -237,6 +237,7 @@ structure PX (m : MachineData) : Prop where
   imgA : ImgApart [(outE m (sOf m), 48 * (eOf m - sOf m)), (base, size), (Z m, stack + KS + 8)]
   lab : ∀ j ∈ [15, 16, 17, 18, 19, 20], (Labels.label (anonL j)).toBitVec.toNat < 2 ^ 32
   gT : NoWrap GPow.loT 524288 ∧ NoWrap GPow.hiT 524288 ∧ NoWrap GPow.mT 8 ∧ Apart GPow.loT 524288 GPow.hiT 524288
+  rcN : NoWrap (KeccakF.tbl KeccakF.rcL) 192
 
 /-- The extra precondition: the child's (`Pc`), the leanXMSS slots', the leanSPHINCS ones' (`Ps`). -/
 def Pg (Pc Ps : MachineData → Prop) (m : MachineData) : Prop := Pc m ∧ PX m ∧ Ps m

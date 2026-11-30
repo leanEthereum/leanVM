@@ -178,13 +178,15 @@ structure XH (m : MachineData) (i : Nat) (d0 : DataMem) (hs : List Strm) (st : M
   xb : XB m i d0 st
   h : HAt d0 st.data.dmem (SP m + BitVec.ofNat 64 176) hs
 
-/-- **Back from pushing `lx_index`** (199): the windows' vector at 824, R13 the message, R14 the tuple, R15 the
-public parameter, RBP the leaf index, RBX the hints. -/
+/-- **Back from pushing `lx_index`** (199): the windows' vector at 824 (its block apart from the hints'), R13 the
+message, R14 the tuple, R15 the public parameter, RBP the leaf index, RBX the hints. -/
 structure X199 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 199)
   xh : XH m i d0 (hPush [] (nm "lx_index") (lxIdx m.dmem (xT m i))) st
   ws : WordsAt st.data.dmem (SP m) (tbT m i)
   vw : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 824) (lxWin m.dmem (xT m i))
+  dsep : DSep st.data.dmem (SP m + BitVec.ofNat 64 176) (SP m + BitVec.ofNat 64 824)
+    (hPush [] (nm "lx_index") (lxIdx m.dmem (xT m i)))
   rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 176
   r13 : st.data.regs.get64 .r13 = xT m i + BitVec.ofNat 64 32
   r14 : st.data.regs.get64 .r14 = xT m i
