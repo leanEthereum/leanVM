@@ -9,6 +9,12 @@ public import X86.Cfg.ConcLiftOx
 `lift_main`'s simulation with the oracle hypothesis restated: at a pool thread's oracle call the added bytes are the
 private bytes of the tasks in progress, which are data memory of the real state (`PendAt.priv`, `PendAt.dom`), and
 none at a call of an `idle` function, where `IdleOk` says no thread is busy (`poolExtI`). The rest is `lift_main`'s.
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2I` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2I_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Conc

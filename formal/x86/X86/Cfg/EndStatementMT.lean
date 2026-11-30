@@ -29,13 +29,18 @@ nothing else written outside the outputs and its window, `Saved`. For a family w
 with `DispatchAlloc`'s `APre`, `TasksWA` (`SpecWX` over the registry, writes confined to `TaskWA`) and `APost` (the
 join with each range's fresh blocks, pairwise apart, and the registry's entries).
 
-**Why the contract is the binary's.** The hypotheses are what the reduction of the multithreaded run to one atomic
-step per range needs (`X86.Conc.DispatchLift`): from the entry where nothing but the footprint and the stack is data
-memory, a task that returns reads nothing else (a read outside traps), so its run commutes with the other ranges'; its
-writes, confined at every step, are invisible to them (a temporary write to an input another range reads at the same
-time would be observable, which `Spec` alone does not exclude); disjoint outputs make the order of the ranges'
-effects irrelevant. `X86.Pilot.MTBridge.concDispatch_of_tasksW` derives the concurrency layer's task obligations from
-these hypotheses. Allocation is one atomic step of glibc's thread-safe allocator, its blocks fresh across threads
+**Why the contract should be the binary's** (argued, not proved). The hypotheses are what the reduction of the
+multithreaded run to one atomic step per range needs: from the entry where nothing but the footprint and the stack is
+data memory, a task that returns reads nothing else (a read outside traps), so its run commutes with the other ranges';
+its writes, confined at every step, are invisible to them (a temporary write to an input another range reads at the same
+time would be observable, which `Spec` alone does not exclude); disjoint outputs make the order of the ranges' effects
+irrelevant. `X86.Pilot.MTBridge.taskSpecs_of_tasksW` and `X86.Pilot.MTLiftS.taskSpecsS_of_tasksWS` derive the
+concurrency layer's task obligations from these hypotheses. The proved lifts (`X86.Conc.dispatchLift2`, `dispatchLiftD`,
+`dispatchLiftR`) are conditional on a pool obligation (`PoolCode2*`) that the current ingested program cannot meet:
+`stable_parallel::dispatch` is a `ud2` trap there and `binOracle` does not implement it (`X86.Conc.poolCode2_dead`,
+`X86.Pilot.MTPoolTrap`). No theorem derives `PoolContractMT` from them. They become meaningful once the pool's code
+(`dispatch`, its drain, the worker loop) is ingested, which needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a
+decision not made). Allocation is one atomic step of glibc's thread-safe allocator, its blocks fresh across threads
 (`DispatchAllocConc`). A failed spawn or a nested dispatch panics, which the binary turns into Abort.
 
 **Satisfiable**: `X86.Pilot.MTGate.assumptionsMT_hold` shows `AssumptionsMT` in the gate's host, with the arguments

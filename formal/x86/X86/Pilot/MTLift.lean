@@ -6,10 +6,16 @@ public import X86.Cfg.ConcLiftMain
 /-!
 # `PoolContractMT`'s hypotheses give `ConcDispatch` through the proved lifting theorem
 
-`MTBridge.concDispatch_of_tasksW` took the lifting theorem `X86.Conc.DispatchLift` as a hypothesis. Here it is
-`X86.Conc.dispatchLift2`, proved: for a family that does not allocate, `Pre` and `TasksW` at the dispatch entry, the
-pool's code on the two-phase machine (`PoolCode2`) and three facts about the pool's oracle and model give `dispatch`'s
-contract on the machine that runs the tasks' code (`ConcDispatch`).
+The lifting theorem `X86.Conc.dispatchLift2` (proved) for a `DispatchKit` family: for a family that does not
+allocate, `Pre` and `TasksW` at the dispatch entry, the pool's code on the two-phase machine (`PoolCode2`) and three
+facts about the pool's oracle and model give `dispatch`'s contract on the machine that runs the tasks' code
+(`ConcDispatch`).
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Pilot.MTLift

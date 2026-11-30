@@ -15,6 +15,12 @@ step); otherwise every enabled real thread's step is a step of its task's run (`
 still, a task's run smaller), or a task's start (`start`), an instruction (`poolInstr`) or an oracle call (`poolExt`)
 of the pool, matched by the same step of the two-phase machine. Where the two-phase machine stops, at `dispatch`'s
 return with no busy thread, the real machine is there too (`goal_of`).
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Conc

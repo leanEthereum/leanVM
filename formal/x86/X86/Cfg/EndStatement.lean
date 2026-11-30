@@ -23,13 +23,14 @@ immediate-abort handling ends the process), and on return:
 * the callee-saved registers and DF are kept, and every byte that was data memory is unchanged outside the output
   buffer, the stack below the entry RSP and the allocator's ghost registry.
 
-`fvProve` is `guestProve` over Keccak-f[1600] with `2^64` nonces per proof of work on the node `aggregate` builds
-(`formal/lean_vm/LeanVM/FvEntry/Node.lean`), so on the inputs it proves, the binary writes the honest guest prover's
-proof bytes (`Proof.toBytes`), and `formal/`'s completeness (`GuestProverComplete`) applies to that proof.
+`fvProve` is `guestProve` over Keccak-f[1600] with the nonces below `2^64 - 1` (those `grind_from` tries) per proof
+of work on the node `aggregate` builds (`formal/lean_vm/LeanVM/FvEntry/Node.lean`), so on the inputs it proves, the
+binary writes the honest guest prover's proof bytes (`Proof.toBytes`), and `formal/`'s completeness
+(`GuestProverComplete`) applies to that proof.
 
 `Error::Prove` is excluded because it is also where the binary may never return: a proof-of-work search that finds no
-nonce below `2^64` (`fvProve` answers `prove`, the Rust panics or loops), which `Spec`, a total-correctness contract,
-cannot express.
+nonce below `2^64 - 1` (`fvProve` answers `prove`, the Rust panics or loops), which `Spec`, a total-correctness
+contract, cannot express.
 
 **The assumptions** (`Assumptions`), hypotheses and never axioms, as `formal/AGENTS.md` asks of code outside the
 binary:

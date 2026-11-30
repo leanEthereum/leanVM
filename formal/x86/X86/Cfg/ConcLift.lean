@@ -33,6 +33,13 @@ does not allocate does not need, three facts about the pool's oracle and model: 
 program (`ExtTraps`), an oracle call does on a memory extended by bytes it is not given what it does without them and
 leaves other running threads alone (`OracleExtend`, `KeepsRunning`), and the pool's invariant and bytes do not depend
 on the memory field Kraken's threads carry (`InvNorm`).
+
+**Vacuous for the ingested program.** `DispatchLift2`, and every lift built on it here and in the other `ConcLift*` and
+`MTLift*` modules, is conditional on a pool obligation (`PoolCode2`, `PoolCode2I`, `PoolCode2D`, `PoolCode2DA`,
+`PoolCode2R`) that the current ingested program cannot meet: in `X86.Code.prog`, `stable_parallel::dispatch` is a `ud2`
+trap and `binOracle` does not implement it, so each holds for no state meeting `DispatchPre` (`poolCode2_dead` and its
+variants, `X86.Pilot.MTPoolTrap`). The lifts become meaningful once the pool's code (`dispatch`, its drain, the worker
+loop) is ingested, which needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Conc

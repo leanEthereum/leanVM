@@ -18,6 +18,12 @@ keeping the inputs `ro` (`RoOwn`). A task's end is `TileEnd`, the ghost kept.
 **The tasks' obligation** (`TaskSpecsS`): `TaskSpecs` with every instruction naming as stored to only bytes it may
 write (`storesOf`). The discipline counts a named store as a write even when it stores a byte's value again, which a
 confinement of value changes (`SpecW`) does not exclude.
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2D` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2D_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Conc

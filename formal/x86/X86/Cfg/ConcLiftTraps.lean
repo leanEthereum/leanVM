@@ -13,7 +13,8 @@ public import X86.Cfg.PoolOracle
   (`X86.Code.trap0` .. `trap5` but `dispatch`'s), so the allocator oracle over their labels meets it
   (`extTraps_binAlloc`). The pool's functions (`syscall`, `pthread_*`) are no traps of this program: its pool,
   `dispatch`, is itself a trap here, so `ExtTraps` for `poolOracle` is a fact about the program the pool's code is
-  linked into, given by `extTraps_of_traps` once it is ingested.
+  linked into, given by `extTraps_of_traps` once it is ingested. With `dispatch` a trap, no pool obligation holds at
+  a `dispatch` entry of this program (`poolCode2_dead`, `X86.Pilot.MTPoolTrap`).
 * `InvNorm`: a model whose invariant and bytes read threads only up to the memory field they carry
   (`PoolModel.ofNorm`) meets it (`invNorm_ofNorm`), and every model has a normal form (`PoolModel.norm`, the
   invariant closed under that equivalence) meeting it (`invNorm_norm`), equal to the model when it meets it already

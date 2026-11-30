@@ -6,7 +6,7 @@ public import X86.Cfg.ConcLiftSNC32
 public import X86.Code.Placed
 
 /-!
-# The tasks' obligation with named stores (`TaskSpecsS`), and one family end to end
+# The tasks' obligation with named stores (`TaskSpecsS`), and `Folded::transpose`'s family
 
 `ConcLiftDMain.dispatchLiftD` takes of the tasks `Conc.TaskSpecsS`: every step's instruction names as stored to only
 bytes the task may write. `TasksWS` is `EndMT.TasksW` over `SpecWS`; it gives `TaskSpecsS` for `toConc F m`
@@ -14,8 +14,14 @@ bytes the task may write. `TasksWS` is `EndMT.TasksW` over `SpecWS`; it gives `T
 
 **`Folded::transpose`'s family** (`TransposeDispatch.famB`, the task `New_call_32`): `NC32.specWS` in the program
 gives `TasksWS famB m` where `Transpose` calls `dispatch` (`At`, the code pointer `New_call_32`), so its tasks'
-obligation holds with no hypothesis (`taskSpecsS_transpose`), and `dispatch` over it runs on x86-TSO from the pool's
-obligation alone (`tsoDispatch_transpose`).
+obligation holds with no hypothesis (`taskSpecsS_transpose`). `tsoDispatch_transpose` gives `dispatch` over it on
+x86-TSO from the pool's obligations, `PoolCode2D` among them.
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2D` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2D_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Pilot.MTLiftS
@@ -109,7 +115,9 @@ theorem taskSpecsS_transpose (h : Host.prog = X86.Code.prog) {m : MachineData}
   taskSpecsS_of_tasksWS (tasksWS (newCall32WS h) hc hA)
 
 /-- **`Folded::transpose`'s dispatch on x86-TSO**: from `DispatchKit.Pre`, the call site, and the pool's obligations
-(`PoolCode2D`, `ExtTraps`, `KeepsRunning`, `InvNorm`, `ProgStoresOk`), the join over some tiling. -/
+(`PoolCode2D`, `ExtTraps`, `KeepsRunning`, `InvNorm`, `ProgStoresOk`), the join over some tiling. It says nothing of
+`X86.Code.prog`: there `PoolCode2D` holds only where no state meets `DispatchPre` with an entry ghost
+(`poolCode2D_dead`). -/
 theorem tsoDispatch_transpose (h : Host.prog = X86.Code.prog) {P : X86.Conc.PoolModel} {O : X86.Conc.Oracle}
     {D D' : Nat} {m : MachineData} {G : X86.Conc.CState → X86.Conc.Thread → X86.Conc.Ghost → Prop}
     (hok : X86.Conc.ProgStoresOk) (hX : X86.Conc.ExtTraps O) (hKR : X86.Conc.KeepsRunning O)

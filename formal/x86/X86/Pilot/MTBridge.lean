@@ -11,8 +11,11 @@ contract over that family: `dispatchOn_of_mt` (`DispatchKit.Pre` to `Post`) and 
 call as `dispatch_step` and `adispatch_step` do. `tasksW_of` and `tasksWA_of` build `TasksW` and `TasksWA` from a
 task's `SpecW` or `SpecWX` theorem, as `tasks_of` and `tasksA_of` build `Tasks` and `TasksA` from its `Spec`.
 
-`concDispatch_of_tasksW` links the contract to the concurrency layer: its hypotheses for a family that does not
-allocate are the layer's task obligations for `toConc F m`, so `DispatchLift` gives `ConcDispatch` for it.
+`taskSpecs_of_tasksW` links the contract to the concurrency layer: `TasksW` gives the layer's task obligation
+(`TaskSpecs`) for `toConc F m`. The lifts that take it (`MTLift*`) are conditional on a pool obligation the ingested
+program cannot meet, where `dispatch` is a `ud2` trap (`poolCode2_dead`, `X86.Pilot.MTPoolTrap`); they become meaningful
+once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which needs Kraken's `lock xadd`, `lock inc`
+and `lock dec` (a decision not made).
 -/
 
 namespace X86.Pilot.MTBridge
@@ -62,17 +65,6 @@ theorem taskSpecs_of_tasksW {F : Family} {m : MachineData} (h : TasksW F m) :
     X86.Conc.TaskSpecs X86.Conc.Oracle1.none (toConc F m) := by
   rintro m0 rfl s e hs he m1 hv
   exact (h s e hs he).specG m1 (taskIn_of_view hv)
-
-/-- **`ConcDispatch` from the contract's hypotheses**: for a family that does not allocate, `Pre` and `TasksW` at the
-dispatch entry `m` are the obligations the lifting theorem takes of the tasks (`TaskSpecs`, `TileDisjoint`), so with
-the pool's code (`PoolCode`), Kraken's frame property and the lifting theorem, the multithreaded machine runs
-`dispatch` to the join (`ConcDispatch`), which is `Joined` on the dispatcher's view (`joined_of_conc`). -/
-theorem concDispatch_of_tasksW {P : X86.Conc.PoolModel} {O : X86.Conc.Oracle} {alloc : Int64 → Prop} {D D' : Nat}
-    {F : Family} {m : MachineData} (hL : X86.Conc.DispatchLift P O X86.Conc.Oracle1.none alloc D')
-    (hK : X86.Conc.KrakenFrame) (hO : X86.Conc.OracleLocal O X86.Conc.Oracle1.none alloc)
-    (hC : X86.Conc.PoolCode P O D' (toConc F m)) (hm : Pre D F m) (hw : TasksW F m) :
-    X86.Conc.ConcDispatch P O D' (toConc F m) :=
-  hL _ hK hO (taskSpecs_of_tasksW hw) (tileDisjoint_of_pre hm) hC
 
 /-! ## Families that allocate -/
 

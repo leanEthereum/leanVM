@@ -9,6 +9,12 @@ public import X86.Cfg.ConcLiftDMain
 `ConcLiftDMain.dispatchLiftD` for a family of `DispatchKit` (`toConc F m`): its `TileDisjoint` from `Pre`
 (`tileDisjoint_of_pre`), the tasks' contracts with their stores named (`TaskSpecsS`) and the pool's code on the
 two-phase machine with the ghost (`PoolCode2D`) assumed.
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2D` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2D_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Pilot.MTLiftD
