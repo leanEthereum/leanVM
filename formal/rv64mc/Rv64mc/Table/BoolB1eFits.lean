@@ -8,19 +8,21 @@
   two call sites' opcodes), `flushes_keccak` (187, `kTC bcK`, its additive budget for `FlushesKeccakC.SpecC`; its
   first budget `kT bcK` exceeds `2 ^ 64`, `FlushesKeccakB.preB_false`), `tables` (175, `tB`, the sum of its
   callees' budgets, for `TablesB.SpecB`) and `build_layout` (45, `blBud c` for every outer loop's count `c ≤ 6`,
-  `BuildLayoutBudB`). Each budget is closed, so the kernel evaluates it (`decide +kernel`); no tactic unfolds the
-  sum.
+  `BuildLayoutBudB`), and `<Vec<Form> as Clone>::clone`'s (168, `cloneFormsBudget`, read from memory: `vfCost` of the
+  Model's `Form`s, `CloneFormsBudB.budget_eq`) at every vector `build_layout` clones. Each budget is closed, so the
+  kernel evaluates it (`decide +kernel`); no tactic unfolds the sum.
 
   ## Main results
 
   * `heap_room`, `setFits`, `jumpFits`, `derefFits`, `arith0Fits`, `arith1Fits`, `keccakFits`, `tablesFits`,
-    `buildLayoutFits`
+    `buildLayoutFits`, `cloneFormsFits`, `cloneColFits`
 -/
 
 import Rv64mc.Table.BoolB1e12
 import Rv64mc.Proof.Layout.FlushesKeccakBudC
 import Rv64mc.Proof.Layout.TablesBudB
 import Rv64mc.Proof.Layout.BuildLayoutBudB
+import Rv64mc.Proof.Layout.CloneFormsBudB
 import Rv64mc.Final.MainSpec
 
 namespace Rv64mc.Table.BoolB1eFits
@@ -49,6 +51,16 @@ theorem keccakFits : FlushesKeccakBudC.kTC FlushesKeccakBudB.bcK < 2 ^ 30 := by 
 theorem tablesFits : TablesBudB.tB < 2 ^ 30 := by decide +kernel
 
 theorem buildLayoutFits : ∀ c, c ≤ 6 → BuildLayoutBudB.blBud c < 2 ^ 30 := BuildLayoutBudB.blFits
+
+/-- `clone`'s budget (`vfCost`, `CloneFormsBudB.budget_eq`) of every `Vec<Form>` `build_layout` clones through
+    `extend_trusted`: a table's `push` or `pull` coordinates. -/
+theorem cloneFormsFits :
+    ∀ t ∈ Model.tablesRust, ∀ v ∈ t.flushes.push ++ t.flushes.pull, BuildLayoutBudB.vfCost v < 2 ^ 30 := by
+  decide +kernel
+
+/-- `clone`'s budget of the count column's one-`Form` vector `build_layout` clones. -/
+theorem cloneColFits : BuildLayoutBudB.vfCost [LeanVM.Protocol.Verifier.Form.col 0 0] < 2 ^ 30 := by
+  decide +kernel
 
 end Rv64mc.Table.BoolB1eFits
 
@@ -91,3 +103,11 @@ end Rv64mc.Table.BoolB1eFits
 /-- info: 'Rv64mc.Proof.Layout.BuildLayoutBudB.pushC_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Proof.Layout.BuildLayoutBudB.pushC_eq
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.cloneFormsFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.cloneFormsFits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.cloneColFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.cloneColFits
