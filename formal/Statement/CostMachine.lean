@@ -156,6 +156,7 @@ instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap
 
 instance {n : ℕ} : Encode (Fin n) := .via (·.val)
 instance : Encode UInt64 := .via (·.toNat)
+instance : Encode UInt32 := .via (·.toNat)
 instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
 instance : Encode Bool := .via (·.toNat)
 instance : Encode K := .via (·.lane)

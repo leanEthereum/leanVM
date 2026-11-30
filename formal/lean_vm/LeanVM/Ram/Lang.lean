@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanVmGuest
+public import LeanVM.Ram.Lang.Shapes
 
 /-!
 # The compiler's language
@@ -358,20 +359,26 @@ open LeanVM.Node Common
 @[expose] public section
 
 /-! ### The encodings of a decoding: a constructor of tag `0` for each structure, its fields in
-order -/
+order, except two lanes and a 32-bit word, each one number -/
 
-instance : MachineEncoding HashSig.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.parameter]⟩
+/-- Two lanes (a leanXMSS digest, parameter or randomizer): the number `lo + 2^64 · hi`. -/
+instance : MachineEncoding EthLib.Cryptography.Hash.Keccak.Lanes2 := ⟨fun w ↦ .nat (lanes2Nat w)⟩
+
+/-- A 32-bit word (a leanXMSS leaf index): its number. -/
+instance : MachineEncoding UInt32 := ⟨fun x ↦ .nat x.toNat⟩
+
+instance : MachineEncoding EthLib.Cryptography.Xmss.PublicKey :=
+  ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.publicParam]⟩
 
 instance : MachineEncoding Sphincs.PublicKey :=
   ⟨fun k ↦ .constructor 0 [encodeValue k.publicSeed, encodeValue k.root]⟩
 
-instance : MachineEncoding LeanXmss.LayerSignature :=
+instance : MachineEncoding EthLib.Cryptography.Xmss.LayerSignature :=
   ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
+    encodeValue σ.path]⟩
 
-instance : MachineEncoding LeanXmss.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.layers]⟩
+instance : MachineEncoding EthLib.Cryptography.Xmss.Signature :=
+  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.bottom, encodeValue σ.top]⟩
 
 instance : MachineEncoding Sphincs.ForsTreeOpening :=
   ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩

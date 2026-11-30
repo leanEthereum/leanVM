@@ -152,7 +152,7 @@ ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Ram.Lang.Flat.flatBitsFrom := fun _ n _ i _ ↦ n - i
-ram_measure LeanVM.Ram.Lang.Flat.flatXmssLayersFrom := fun _ i _ ↦ LeanXmss.layerCount - i
+ram_measure LeanVM.Ram.Lang.Flat.flatLanesFrom := fun n _ i _ ↦ n - i
 ram_measure LeanVM.Ram.Lang.Flat.flatForsFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
 ram_measure LeanVM.Ram.Lang.Flat.flatSphincsLayersFrom := fun _ i _ ↦ Sphincs.layerCount - i
 
@@ -174,8 +174,25 @@ theorem cellPairVal_eq (lo hi : E) : B1.Sig.cellPairVal lo hi =
     Nat.shiftLeft_eq, mul_comm, Value.two_pow_mul_or (B1.Sig.cellNat_lt lo)]
   simp only [BitVec.toNat_ofFin]; omega
 
+/-- A cell's two lanes, from the number of its `128` bits. -/
+theorem xl_eq (c : E) : B1.Sig.xl c = lanes2OfFin ⟨B1.Sig.cellNat c, B1.Sig.cellNat_lt c⟩ := by
+  have h0 := Value.kToNat_lt (c.limb 0)
+  have h1 := Value.kToNat_lt (c.limb 1)
+  have hc : B1.Sig.cellNat c = LeanVM.Protocol.Verifier.kToNat (c.limb 0) +
+      2 ^ 64 * LeanVM.Protocol.Verifier.kToNat (c.limb 1) := rfl
+  ext
+  · apply UInt64.toNat_inj.mp
+    show LeanVM.Protocol.Verifier.kToNat (c.limb 0) = (B1.Sig.cellNat c).toUInt64.toNat
+    simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat', hc]
+    omega
+  · apply UInt64.toNat_inj.mp
+    show LeanVM.Protocol.Verifier.kToNat (c.limb 1) = ((B1.Sig.cellNat c) / 2 ^ 64).toUInt64.toNat
+    simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat', hc]
+    omega
+
 ram_rewrite cellVal_eq
 ram_rewrite cellPairVal_eq
+ram_rewrite xl_eq
 
 end
 

@@ -141,17 +141,16 @@ theorem xmssStartCells_le {T : CellTabs} (hT : TabsSmall T) {ks : List ℕ}
 
 /-- A layer's signature (`xmssSigR`'s second closure): its randomizer, `58` chains' starts, `16`
 siblings. -/
-theorem xmssLayer_le (c0 c1 c2 : Array E) (lay : LeanXmss.Layer) :
+theorem xmssLayer_le (c0 c1 c2 : Array E) (lay : Fin 2) :
     xmssSigRC.lam0.price c0 c1 c2 lay ≤ 46688 := by
   have hl := lay.isLt
-  have h2 : LeanXmss.layerCount = 2 := rfl
-  have e58 : LeanXmss.chainCount = 58 := rfl
-  have e16 : LeanXmss.layerHeight = 16 := rfl
+  have e58 : EthLib.Cryptography.Xmss.Constants.V = 58 := rfl
+  have e16 : EthLib.Cryptography.Xmss.Constants.LAYER_HEIGHT = 16 := rfl
   have := cellNat_le (c1.getD lay.val 0)
-  have h58 : ∀ {α : Type} (f : Fin LeanXmss.chainCount → α),
+  have h58 : ∀ {α : Type} (f : Fin EthLib.Cryptography.Xmss.Constants.V → α),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun i ↦ xmssSigRC.lam0.lam0.price c0 lay i + capture 2) 0 ≤
-          LeanXmss.chainCount * (157 + Ext.step) + last := fun f ↦
+          EthLib.Cryptography.Xmss.Constants.V * (157 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun i ↦ by
       have := i.isLt
       have := cellNat_le (c0.getD (58 * lay.val + i.val) 0)
@@ -159,10 +158,10 @@ theorem xmssLayer_le (c0 c1 c2 : Array E) (lay : LeanXmss.Layer) :
       bound_ops
       link_norm
       omega
-  have h16 : ∀ {α : Type} (f : Fin LeanXmss.layerHeight → α),
+  have h16 : ∀ {α : Type} (f : Fin EthLib.Cryptography.Xmss.Constants.LAYER_HEIGHT → α),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
         (fun l ↦ xmssSigRC.lam0.lam1.price c2 lay l + capture 2) 0 ≤
-          LeanXmss.layerHeight * (157 + Ext.step) + last := fun f ↦
+          EthLib.Cryptography.Xmss.Constants.LAYER_HEIGHT * (157 + Ext.step) + last := fun f ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun l ↦ by
       have := l.isLt
       have := cellNat_le (c2.getD (16 * lay.val + l.val) 0)
@@ -176,6 +175,17 @@ theorem xmssLayer_le (c0 c1 c2 : Array E) (lay : LeanXmss.Layer) :
   omega
 
 /-! ## The signature -/
+
+/-- A signature from its leaf index and its two layers, each built by the reader's closure. -/
+theorem xmssSigOfLayers_le (leaf : UInt32)
+    (layers : Fin 2 → EthLib.Cryptography.Xmss.LayerSignature) (c0 c1 c2 : Array E) :
+    xmssSigOfLayersC.price leaf layers
+      (fun lay ↦ xmssSigRC.lam0.price c0 c1 c2 lay + capture 3) ≤ 94000 := by
+  have h0 := xmssLayer_le c0 c1 c2 ⟨0, by decide⟩
+  have h1 := xmssLayer_le c0 c1 c2 ⟨1, by decide⟩
+  rw [xmssSigOfLayersC.price_eq]
+  link_norm
+  omega
 
 theorem mem_xmssStartCells_lt {T : CellTabs} (hT : TabsSmall T) {ks : List ℕ} {c : ℕ}
     (h : c ∈ xmssStartCells T ks) : c < 2 ^ 14 := by
@@ -192,18 +202,9 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 the lane table. -/
 theorem xmssSig_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T) (L : MemoryImage κ)
     (fo : Option K) : xmssSigRC.price T d L fo ≤ 2500000 := by
-  have e2 : LeanXmss.layerCount = 2 := rfl
   have hsite : ∀ (a : Array ℕ), Small a → ∀ n, n < 2 ^ 64 →
       List.map.c0.price (siteAt a) (fun k ↦ vsPiRC.lam0.price a k + capture 1) (List.range n) ≤
         n * 518 + 54 := fun a ha n hn ↦ siteMap_le ha hn
-  have hlay : ∀ {α : Type} (f : Fin LeanXmss.layerCount → α) (c0 c1 c2 : Array E),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
-        (fun lay ↦ xmssSigRC.lam0.price c0 c1 c2 lay + capture 3) 0 ≤
-          LeanXmss.layerCount * (46555 + Ext.step) + last := fun f c0 c1 c2 ↦
-    Sharp.ofFnFrom_le_const (by decide) f _ fun lay ↦ by
-      have := xmssLayer_le c0 c1 c2 lay
-      link_norm
-      omega
   have hlt : ∀ l : List E, ∀ x ∈ logGTList d 256 l, x < 256 := fun l x hx ↦ by
     rw [logGTList_eq] at hx
     obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
@@ -218,8 +219,8 @@ theorem xmssSig_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have := fwList_le (h L) fo _ fun c hc ↦ mem_siteList_lt hT.xmssSibs (n := 32) hc
   have := fwList_le (h L) fo _ fun c hc ↦ mem_xmssStartCells_lt hT
     (ks := logGTList d 256 (fwList d L fo (siteList T.xmssDigits 30))) hc
-  rw [xmssSigRC.price_eq, length_ofFnFrom]
-  bound_by [Sharp.rangeLoop_le, hlay]
+  rw [xmssSigRC.price_eq]
+  bound_by [Sharp.rangeLoop_le, xmssSigOfLayers_le]
   have := hsite _ hT.xmssWins 4 (by omega)
   have := hsite _ hT.xmssRhos 2 (by omega)
   have := hsite _ hT.xmssDigits 30 (by omega)

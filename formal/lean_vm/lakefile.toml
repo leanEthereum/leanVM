@@ -22,10 +22,10 @@ path = "../Statement"
 name = "common"
 path = "../common"
 
-# The signature schemes whose security leanVM's formal/lean_xmss and formal/lean_sphincs prove,
-# and LeanDA, whose security formal/lean_da proves: the schemes are in `Statement/`, and the
-# guest's modules import what is left of their Scheme modules, built here with this package's
-# toolchain and dependencies, so they come first: a later requirement's versions take precedence.
+# The end theorems of leanXMSS (formal/lean_xmss, EthLib's theorem carried to the statement),
+# leanSPHINCS (formal/lean_sphincs) and LeanDA (formal/lean_da), which `LeanVM.lean` collects,
+# built here with this package's toolchain and dependencies, so they come first: a later
+# requirement's versions take precedence.
 [[require]]
 name = "lean-xmss-security"
 path = "../lean_xmss"
@@ -68,12 +68,12 @@ rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCVio"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
 
 [[require]]
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "LeanVM"

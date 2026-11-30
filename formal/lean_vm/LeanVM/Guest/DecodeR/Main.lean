@@ -306,7 +306,7 @@ def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
 claim of the slot holding its mark (`tx`), with the signature of `main_loop2`'s iteration. -/
 def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (tx : Array ℕ × Array ℕ) (la : List E) (lx : K) :
-    ℕ → E → ℕ → List (LeanXmssClaim × LeanXmss.Signature)
+    ℕ → E → ℕ → List (LeanXmssClaim × EthLib.Cryptography.Xmss.Signature)
   | 0, _, _ => []
   | n + 1, x, j =>
     (xmssAtR d L (lx * addressOfIndex (4 * slotIn tx.1 tx.2 j)),

@@ -4,13 +4,14 @@ public import Statement.SufCma
 public import Statement.Fast.Keccak
 
 /-!
-# Hash-based signatures: what leanXMSS and leanSPHINCS share
+# Hash-based signatures
 
-The sizes and types both schemes use; their tweakable hash's input and truncation (`hasherInput`,
-`truncateHash`), each scheme laying out its own address; and, over a permutation `π` in any monad
-(namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths
-every chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle
-trees (`buildTree`).
+Read before leanSPHINCS: the sizes and types of a hash-based signature, its tweakable hash's input
+and truncation (`hasherInput`, `truncateHash`), the scheme laying out its own address; and, over a
+permutation `π` in any monad (namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`) and
+the hash chains and Merkle paths every chain and path of the scheme instantiates (`walkChain`,
+`foldPath`). leanXMSS is EthLib's (`LeanXmss.lean`) and takes only the seed sampler and the 256-bit
+message from here.
 -/
 
 @[expose] public section
@@ -19,9 +20,9 @@ open OracleComp OracleSpec ENNReal
 
 namespace HashSig
 
-/-! ## The sizes and types both schemes share -/
+/-! ## The sizes and types of a hash-based signature -/
 
-/-- `n`: a digest's bits (`128`, `16` bytes, in both schemes). -/
+/-- `n`: a digest's bits (`128`, `16` bytes). -/
 def digestBits : Nat := 128
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
@@ -51,38 +52,21 @@ little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- leanXMSS's public key `pk = (root, P)`; leanSPHINCS's is `Sphincs.PublicKey`. -/
-structure PublicKey where
-  /-- The Merkle root over the key's one-time public keys. -/
-  root : Digest
-  /-- The public parameter `P`. -/
-  parameter : PublicParameter
-deriving DecidableEq
-
 /-- Serialize a bit vector into a fixed number of bytes, least significant byte first. -/
 def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
-/-- `root ‖ P`, 32 bytes. -/
-def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
-  littleEndianBytes 16 publicKey.root ++ littleEndianBytes 16 publicKey.parameter
-
 /-- `d_0 || ... || d_{n-1}`, 16 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
   (List.ofFn digests).flatMap (littleEndianBytes 16)
 
-/-- The first `n` base-`2^w` digits of a digest, little endian: digit `i` is bits `w i` to
-`w i + w - 1`, how far a WOTS+C signature opens chain `i`. -/
-def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
-  (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
-
 /-- The sum of a word's digits. -/
 def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
 
-/-- `prefix || address || payload`: the input of both schemes' tweakable hash
-`Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value
-(leanXMSS's public parameter `P`), the address each scheme's own. -/
+/-- `prefix || address || payload`: the input of leanSPHINCS's tweakable hash
+`Truncate_16(H(prefix || address || payload))`. The prefix is the scheme's 16-byte public value
+(leanSPHINCS's public seed), the address its own. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
 
@@ -126,8 +110,7 @@ def nodePayload (left right : Digest) : HashInput :=
 
 /-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
-`node l (leafIndex / 2^(l + 1))` of its children in index order. Both schemes' Merkle paths fold
-this way. -/
+`node l (leafIndex / 2^(l + 1))` of its children in index order. -/
 def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest)
     (leafIndex : Nat) (siblingAtLevel : Nat → Digest) : Nat → Digest → m Digest
   | 0, value => pure value
@@ -136,16 +119,6 @@ def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput →
       node l (leafIndex / 2 ^ (l + 1))
         (if leafIndex.testBit l then nodePayload (siblingAtLevel l) current
           else nodePayload current (siblingAtLevel l))
-
-/-- Node `index` at level `level` of the Merkle tree over the leaves `leaf i`: the node at level
-`l + 1` is `node l index` of its two children. -/
-def buildTree {m : Type → Type} [Monad m] (leaf : Nat → m Digest)
-    (node : Nat → Nat → HashInput → m Digest) : Nat → Nat → m Digest
-  | 0, index => leaf index
-  | l + 1, index => do
-      let left ← buildTree leaf node l (2 * index)
-      let right ← buildTree leaf node l (2 * index + 1)
-      node l index (nodePayload left right)
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 

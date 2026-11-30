@@ -16,6 +16,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 
 @[expose] public section
 
+ram_compile xmssSigOfLayersC := @LeanVM.Guest.Fast.xmssSigOfLayers
+
 ram_compile xmssSigRC := @xmssSigR
 
 ram_compile sphincsSigRC := @sphincsSigR

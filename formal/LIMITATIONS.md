@@ -12,6 +12,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - Classical adversaries only, no quantum security.
 - No Keccak-256 collision is found in the guest's execution.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
+- leanXMSS is EthLib's specification (`EthLib.Cryptography.Xmss` at the commit `Statement/lakefile.toml` pins), part of what a reviewer reads; its security proof is EthLib's, carried to the statement's game.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^17` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.
