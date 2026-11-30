@@ -163,7 +163,7 @@ Family totals are `class count/instructions`.
 | 20 | `verifier::field::clmul` | 156 | A | Table/Field `clmul` | clmul table |
 | 21 | `verifier::field::reduce` | 14 | A | Table/Field `reduce` | none |
 | 22 | `verifier::field::clmul_low` | 72 | A | Table/Field `clmulLow` | clmul table |
-| 23 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 67 | D | - | - |
+| 23 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::it...` | 67 | A | Table/FieldP8P3o `eSumBlocksW` (windowed, `ESumBlocksW.PreF`: `ESumBlocksT.SumPreT` and `ZipData` (the remaining blocks' `BlockData` and lengths, the high weights' and the low weights' `EListAt`); post `a0`, `a1` the limbs of `Model.eSum` of weight times `ESumBlockW`'s block value; from the functional total `eSumBlocksF`, `Proof/Field/ESumBlocksW`); owed by its caller `Bytecode::evaluate`: `ZipData` from `BytecodeAt` and `eq_kernel`'s values | clmul table |
 | 24 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 60 | A | Table/FieldP8P3 `eSumBlockW` (windowed, from `eSumBlockF`, `Proof/Field/ESumBlockW`; the inner sum through `eSumU16F`) | clmul table |
 | 25 | `<verifier::field::E as core::ops::arith::Mul>::mul` | 61 | A | Table/Field `eMul` | clmul table |
 | 26 | `<verifier::field::E>::sum::<core::iter::adapters::map::Map<core::sl...` | 30 | A | Table/FieldP8P3 `eSumU16W` (windowed, from the functional total `eSumU16F`, `Proof/Field/ESumU16W`) | none |
