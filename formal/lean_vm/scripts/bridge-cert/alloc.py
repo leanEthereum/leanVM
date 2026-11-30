@@ -532,15 +532,16 @@ def gen():
         imps = sorted(set(pair.pack_imports(cm)) | {align.glue_a(x) for j, k in jks for x in [k] + [lk[c][0] for c in frd[j][0]]})
 
         def shape(k):
-            return [(k, 'allocShapeOk', 'Bridge.allocShape core.body = true', 'decide +kernel')]
+            return [(k, 'allocShapeOk', 'Bridge.allocShape core.body = true', 'apply Bridge.allocShape_of_K\ndecide +kernel')]
 
         def ns(k, thms):
             return data.fn_thms(thms)
 
         def body_thm(j, k):
-            # its `match` targets over the code's jumps listed once (`Bridge.curBody_of_fast`)
+            # its `match` targets over the code's jumps listed once, its count of allocation atoms from the shape and
+            # code checks (`Bridge.curBody_of_K`)
             return [(k, 'curBodyOk', f'Bridge.curBody alignCtx plumb core.body code.code Fn.«{k}».advice = true',
-                     'rw [alignCtxEq]\napply Bridge.curBody_of_fast\ndecide +kernel')]
+                     f'refine Bridge.curBody_of_K Fn.«{k}».allocShapeOk Fn.«{k}».allocOk ?_\nrw [alignCtxEq]\ndecide +kernel')]
 
         def fr_thm(j, k):
             # the callees by their indices as the glue names them (`Fn.«k».idx`), not as numbers
@@ -553,10 +554,10 @@ def gen():
         def thm1(j, k):
             if win:
                 # a window's shape, body and frame checks are modules of their own (below); the code's check runs
-                # over its jumps listed once (`Bridge.allocRest_of_fast`)
+                # its kernel form (`Bridge.allocRest_of_K`)
                 return [(k, 'allocOk',
                          f'Bridge.allocRest alignCtx fs core.loop plumb core.body code.code Fn.«{k}».advice = true',
-                         'rw [alignCtxEq]\napply Bridge.allocRest_of_fast\ndecide +kernel')]
+                         'rw [alignCtxEq]\napply Bridge.allocRest_of_K\ndecide +kernel')]
             # the four checks in one command (`Bridge/ChkLit.lean`)
             return ['alloc_chk%% «%s» [%s]\n' % (k, ', '.join('«%s»' % lk[c][0] for c in frd[j][0]))]
         body = data.fn_thms([t for j, k in jks for t in thm1(j, k)])
@@ -576,18 +577,19 @@ def gen():
                     + 'public import LeanVM.Guest.Bridge.CalRows\nimport all Statement.Data.AdviceHints\n'
                     + f'public import {cm}\n' + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, fr_thm(j, k)).rstrip('\n') + '\n')
+                smod = f'LeanVM.Guest.Bridge.AllocChk.«S_{k}»'
+                shape_mods[k] = smod
                 bmod = f'LeanVM.Guest.Bridge.AllocChk.«B_{k}»'
                 body_mods[k] = bmod
                 files[os.path.join(OUT, f'B_{k}.lean')] = (
                     HEAD(mod=bmod, what=f"The kernel's check of `{k}`'s body for the bump pointer.")
                     + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n' + f'public import {cm}\n'
+                    + f'public import {mod}\npublic import {smod}\n'
                     + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, body_thm(j, k)).rstrip('\n') + '\n')
-                smod = f'LeanVM.Guest.Bridge.AllocChk.«S_{k}»'
-                shape_mods[k] = smod
                 files[os.path.join(OUT, f'S_{k}.lean')] = (
                     HEAD(mod=smod, what=f"The kernel's check that `{k}`'s body allocates its top-level allocation atoms on every path.")
-                    + 'public import LeanVM.Guest.Bridge.AllocDefs\nimport all Statement.Data.AdviceHints\n'
+                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
                     + ''.join(f'public import {m}\n' for m in imps if m.endswith('.Core'))
                     + '\n' + ns(k, shape(k)).rstrip('\n') + '\n')
     groups = {}
