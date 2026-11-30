@@ -453,4 +453,50 @@ theorem call_step {ds : List Directive} {k : Nat} {S S' : SState} {l : Label}
 
 end
 
+public section
+variable [ElfHost] {env : Sym.Env}
+
+open NativeRustcX64.Sym in
+/-- `cond_step` in section `sec` of a multi-section `ElfHost`. -/
+theorem cond_step_elf {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState} {c : SBool}
+    {l : Label} {st : MachineState} {R : MachineState → Prop}
+    (hk : ds.IsInfixAt (ElfHost.sectionProg sec) k)
+    (hx : exec ds S = some (S', .cond c l)) (hwf : env.WF) (hpc : st.pc = ElfHost.addrOf sec k)
+    (hm : Match env S st.data) (hc : c.eval env = false)
+    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + ds.length) →
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data →
+      Eventually (elfStep1 ElfHost.exe) R st') :
+    Eventually (elfStep1 ElfHost.exe) R st :=
+  exec_at_elf hk hx hwf (fun _ h => nomatch h) hpc hm fun st' hm' hpc' => cont st'
+    (by simpa only [PcOk, hc, Bool.false_eq_true, ite_false] using hpc') (by rw [hx]; exact hm')
+
+open NativeRustcX64.Sym in
+/-- `fall_step` in section `sec` of a multi-section `ElfHost`. -/
+theorem fall_step_elf {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState}
+    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt (ElfHost.sectionProg sec) k)
+    (hx : exec ds S = some (S', .fall)) (hwf : env.WF) (hpc : st.pc = ElfHost.addrOf sec k)
+    (hm : Match env S st.data)
+    (cont : ∀ st' : MachineState, st'.pc = ElfHost.addrOf sec (k + ds.length) →
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data →
+      Eventually (elfStep1 ElfHost.exe) R st') :
+    Eventually (elfStep1 ElfHost.exe) R st :=
+  exec_at_elf hk hx hwf (fun _ h => nomatch h) hpc hm fun st' hm' hpc' =>
+    cont st' hpc' (by rw [hx]; exact hm')
+
+open NativeRustcX64.Sym in
+/-- `call_step` in section `sec` of a multi-section `ElfHost`. -/
+theorem call_step_elf {sec : Nat} {ds : List Directive} {k : Nat} {S S' : SState} {l : Label}
+    {st : MachineState} {R : MachineState → Prop} (hk : ds.IsInfixAt (ElfHost.sectionProg sec) k)
+    (hx : exec ds S = some (S', .call l)) (hwf : env.WF)
+    (hret : env.ret = (ElfHost.addrOf sec (k + ds.length)).toBitVec)
+    (hpc : st.pc = ElfHost.addrOf sec k) (hm : Match env S st.data)
+    (cont : ∀ st' : MachineState, PcOk env (.call l) (ElfHost.addrOf sec (k + ds.length)) st' →
+      Match env ((exec ds S).getD (S, .fall)).1 st'.data →
+      Eventually (elfStep1 ElfHost.exe) R st') :
+    Eventually (elfStep1 ElfHost.exe) R st :=
+  exec_at_elf hk hx hwf (fun _ _ => hret) hpc hm fun st' hm' hpc' =>
+    cont st' hpc' (by rw [hx]; exact hm')
+
+end
+
 end NativeRustcX64

@@ -81,7 +81,8 @@ globs = [
   "NativeRustcArm.Restrict",
   "NativeRustcArm.Hasher.+",
   "NativeRustcArm.KeccakF.+",
-  "NativeRustcArm.LayerRead.Glue",
+  "NativeRustcArm.LayerRead.+",
+  "NativeRustcArm.LayerRead",
   "NativeRustcArm.Mem.+",
   "NativeRustcArm.Rodata",
   "NativeRustcArm.Spec.+",
@@ -89,6 +90,11 @@ globs = [
   "NativeRustcArm.SphincsVerify.+",
   "NativeRustcArm.Sym.+",
   "NativeRustcArm.Sym",
+  "NativeRustcArm.WotsLeaf.+",
+  "NativeRustcArm.WotsLeaf",
+  "NativeRustcArm.Xmss",
+  "NativeRustcArm.XmssVerify.+",
+  "NativeRustcArm.XmssVerify",
 ]
 
 [[lean_lib]]
@@ -102,7 +108,8 @@ globs = [
   "NativeRustcX64.Restrict",
   "NativeRustcX64.Hasher.+",
   "NativeRustcX64.KeccakF.+",
-  "NativeRustcX64.LayerRead.Glue",
+  "NativeRustcX64.LayerRead.+",
+  "NativeRustcX64.LayerRead",
   "NativeRustcX64.Mem.+",
   "NativeRustcX64.Mem",
   "NativeRustcX64.Rodata",
@@ -111,6 +118,11 @@ globs = [
   "NativeRustcX64.SphincsVerify.+",
   "NativeRustcX64.Sym.+",
   "NativeRustcX64.Sym",
+  "NativeRustcX64.WotsLeaf.+",
+  "NativeRustcX64.WotsLeaf",
+  "NativeRustcX64.Xmss",
+  "NativeRustcX64.XmssVerify.+",
+  "NativeRustcX64.XmssVerify",
 ]
 
 [[lean_lib]]

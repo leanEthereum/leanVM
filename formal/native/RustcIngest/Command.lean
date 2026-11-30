@@ -59,7 +59,7 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (target ns path : String) : CommandElabM Unit := do
   let arch := { base with ns, labels := true }
   let assembly ← IO.FS.readFile s!"rustc/asm/signatures-{target}.s"
-  let inputs := #[("sphincs", assembly)]
+  let inputs := #[("xmss", assembly), ("sphincs", assembly)]
   let files ← filesForModule arch (← getEnv) {} inputs path
   let some (_, source) := files.find? (fun file => file.1 == path)
     | throwError "assembly no longer produces module {path}; run rustc/ingest/wrappers.sh"

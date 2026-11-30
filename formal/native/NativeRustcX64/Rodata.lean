@@ -3,6 +3,7 @@ module
 public import NativeRustcX64.Rodata.Names
 
 public import NativeRustcX64.Data
+public import NativeRustcX64.Code.Xmss
 public import NativeRustcX64.Code.Sphincs
 public import NativeRustcX64.Spec.Keccak
 public import NativeRustcX64.SphincsVerify.Basic
@@ -22,6 +23,9 @@ part of the static data below.
 namespace NativeRustcX64
 
 set_option Elab.async false
+
+public theorem Xmss.rc_data : dataAt NativeRustcX64.roundConstantsLabel Xmss.rodata = some rcBytes := by
+  decide +kernel
 
 public theorem Sphincs.rc_data : dataAt NativeRustcX64.roundConstantsLabel Sphincs.rodata = some rcBytes := by
   decide +kernel

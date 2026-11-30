@@ -14,7 +14,7 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let ns := base.ns
   let arch := { base with ns, labels := true }
   let assembly ← IO.FS.readFile s!"rustc/asm/signatures-{target}.s"
-  let schemes := #[← ingestScheme arch env {} "sphincs" assembly]
+  let schemes := #[← ingestScheme arch env {} "xmss" assembly, ← ingestScheme arch env {} "sphincs" assembly]
   for (path, source) in ← emit arch env schemes do
     let imports := (source.splitOn "\n").filter (·.startsWith "public import ")
     let wrapper := "module\n\n" ++ String.join (imports.map (· ++ "\n")) ++

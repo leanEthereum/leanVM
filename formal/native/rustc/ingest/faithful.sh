@@ -25,7 +25,7 @@ done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 status=0
-for scheme in sphincs; do
+for scheme in xmss sphincs; do
   for arch in arm x64; do
     case $arch in
       arm) target=aarch64-unknown-linux-musl rustc=$out/signatures-aarch64.s ;;

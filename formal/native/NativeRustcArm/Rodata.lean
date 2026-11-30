@@ -3,6 +3,7 @@ module
 public import NativeRustcArm.Rodata.Names
 
 public import NativeRustcArm.Data
+public import NativeRustcArm.Code.Xmss
 public import NativeRustcArm.Code.Sphincs
 public import NativeRustcArm.Spec.Keccak
 public import NativeRustcArm.SphincsVerify.Basic
@@ -19,6 +20,9 @@ labels, so a loader placing the program's data there meets the assumption.
 namespace NativeRustcArm
 
 set_option Elab.async false
+
+public theorem Xmss.rc_data : dataAt NativeRustcArm.roundConstantsLabel Xmss.rodata = some rcBytes := by
+  decide +kernel
 
 public theorem Sphincs.rc_data : dataAt NativeRustcArm.roundConstantsLabel Sphincs.rodata = some rcBytes := by
   decide +kernel
