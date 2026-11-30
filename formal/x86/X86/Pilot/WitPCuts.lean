@@ -126,12 +126,14 @@ structure Keep (m : MachineData) (d : DataMem) : Prop where
 
 /-- **Cut 84**, back from the second `sample_vec`: the segment's challenges at frame 784, the lane's at 808 (each a
 `Vec<F128>`, its block the call's); `seg_log` at 32, `64 - slot_log` at 552; the result in RBX, the instance's length
-in R13, RBP the frame pointer; the rest from the first claim on. -/
+in R13, RBP the frame pointer; the challenges' counts; the rest from the first claim on. -/
 structure At84 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 84)
   bd : Body K m st
   sep : ∃ dg, Sep K m dg st.data.dmem
   tr : TrW C R m (fromFirst C (wtE C R m) (shapeOf m) (cmOf m) (instOf m) seg rl) st
+  sgL : seg.length = (shapeOf m).segLog
+  rlL : rl.length = laneBits
   seg : VecAt st.data.dmem (at' (B m) 784) 16 ∧ vecE st.data.dmem (at' (B m) 784) = seg ∧
     FreshV m st.data.dmem (at' (B m) 784)
   rl : VecAt st.data.dmem (at' (B m) 808) 16 ∧ vecE st.data.dmem (at' (B m) 808) = rl ∧
@@ -159,8 +161,8 @@ structure At423 (K k : Nat) (m : MachineData) (words ws : List V) (i : Nat) (c :
   p24 : fw m st.data.dmem 392 = at' (psP m) 24
   p232 : fw m st.data.dmem 520 = at' (psP m) 232
   kp : Keep m st.data.dmem
-  cl : R.clAt st.data.dmem (at' (B m) 880) c
-  tb : R.tbAt st.data.dmem [reg st.data .r15, fw m st.data.dmem 304, fw m st.data.dmem 296, reg st.data .r12,
+  cl : R.clAt m st.data.dmem (at' (B m) 880) c
+  tb : R.tbAt m st.data.dmem [reg st.data .r15, fw m st.data.dmem 304, fw m st.data.dmem 296, reg st.data .r12,
     fw m st.data.dmem 368, fw m st.data.dmem 360] t
   wd : VecS st.data.dmem (fw m st.data.dmem 408) (fw m st.data.dmem 400) (fw m st.data.dmem 528) words
   wt : VecS st.data.dmem (fw m st.data.dmem 416) (fw m st.data.dmem 128) (fw m st.data.dmem 424) ws
@@ -178,8 +180,8 @@ structure At2624 (K k : Nat) (m : MachineData) (words ws : List V) (c : C.Cl) (s
   tr : TrW C R m (finish C (shapeOf m) (cmOf m) (instOf m) words ws c) st
   r14 : reg st.data .r14 = psP m
   kp : Keep m st.data.dmem
-  cl : R.clAt st.data.dmem (at' (B m) 880) c
-  tb : ∃ t, R.tbAt st.data.dmem [reg st.data .r15, fw m st.data.dmem 304, fw m st.data.dmem 296, reg st.data .r12,
+  cl : R.clAt m st.data.dmem (at' (B m) 880) c
+  tb : ∃ t, R.tbAt m st.data.dmem [reg st.data .r15, fw m st.data.dmem 304, fw m st.data.dmem 296, reg st.data .r12,
     fw m st.data.dmem 368, fw m st.data.dmem 360] t
   wd : VecS st.data.dmem (fw m st.data.dmem 408) (fw m st.data.dmem 400) (fw m st.data.dmem 528) words
   wt : VecS st.data.dmem (fw m st.data.dmem 416) (fw m st.data.dmem 128) (fw m st.data.dmem 424) ws
@@ -199,7 +201,7 @@ structure At2734 (K k : Nat) (m : MachineData) (o : Option (List V)) (c : C.Cl) 
   r13 : reg st.data .r13 = word m.dmem (at' (rspOf m) 8)
   r14 : reg st.data .r14 = BitVec.ofNat 64 (2 ^ (shapeOf m).nLog)
   kp : Keep m st.data.dmem
-  cl : R.clAt st.data.dmem (at' (B m) 880) c
+  cl : R.clAt m st.data.dmem (at' (B m) 880) c
   args : Args m st.data.dmem
   out : fw m st.data.dmem 544 = outP m
   rbp : reg st.data .rbp = at' (PB m) 40

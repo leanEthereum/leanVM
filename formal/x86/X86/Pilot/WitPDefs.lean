@@ -3,6 +3,7 @@ module
 public import X86.Pilot.WitPModel
 public import X86.Pilot.Prove2Cuts
 public import X86.Pilot.PermuteAvx2Walks
+public import X86.Pilot.EqTabModel
 
 /-!
 # `Witness::prove` (`Prove`): the arguments in memory, the contract
@@ -37,12 +38,12 @@ open X86.Pilot.PermuteAvx2 (m0L m1L)
 
 /-- **Where `prove`'s objects sit**: the witness's blocks as the layers read them (`wtOf` at `&self`, over the bytes
 `wtFoot`); a claim (304 bytes: `point` at 0, `weights` at 24, `mu` at 48) at an address; the tables by their six
-header words. -/
+header words. The claim and the tables also take the entry (their blocks being the call's). -/
 structure Rep (C : Callees) where
   wtOf : DataMem → BitVec 64 → C.Wt
   wtFoot : DataMem → BitVec 64 → BitVec 64 → Prop
-  clAt : DataMem → BitVec 64 → C.Cl → Prop
-  tbAt : DataMem → List (BitVec 64) → C.Tb → Prop
+  clAt : MachineData → DataMem → BitVec 64 → C.Cl → Prop
+  tbAt : MachineData → DataMem → List (BitVec 64) → C.Tb → Prop
 
 /-! ## The entry -/
 
@@ -111,7 +112,9 @@ blocks) read-only; every byte the witness's blocks are read through data memory,
 result and the prover state; the stack and the prover state outside its blocks; the hints outside the state's first
 256 bytes and the stream's block, the hints' block apart from the stream's; the first push's growth fits; no registry
 entry at a byte that is not data memory; a nonce passing the grind below `2 ^ 64 - 1`; `first_nonce`'s mask tables
-read-only, aligned, apart from the round constants and each other. -/
+read-only, aligned, apart from the round constants and each other; `eq_table`'s three reduction tables and
+`field::mul`'s read-only, aligned, holding `G_SPILL`, outside the prover state's blocks; `output.instance` and
+`committed` outside those blocks. -/
 structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -162,6 +165,10 @@ structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
   rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
   m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
+  tb : ∀ t ∈ [EqTab.T1, EqTab.T2, EqTab.T3, FieldMul.tableAddr], RO K m t 16 ∧ t.toNat % 16 = 0 ∧
+    word m.dmem t = BitVec.ofNat 64 VecLanes.G0 ∧ word m.dmem (t + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1 ∧
+    ∀ q, InRange t 16 q → ¬PsBlocks m q
+  roB : ∀ q, (InRange (instP m) (16 * instN m) q ∨ InRange (cmP m) (8 * cmN m) q) → ¬PsBlocks m q
 
 /-- What the call may write: the result, the prover state and its vectors' old blocks, the stack, the registry,
 bytes not data memory at the entry. -/

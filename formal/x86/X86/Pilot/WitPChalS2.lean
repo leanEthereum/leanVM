@@ -37,7 +37,8 @@ theorem toA84 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
   rw [aG] at sv
   obtain ⟨v1, v2, v3⟩ := sv_vecKeep hK hpre h so (v := 816) (by decide) (by decide) (.inl (by decide)) sv.1 sv.2.1
     sv.2.2
-  refine ⟨hpc2, so.bd, so.sep, ⟨tr2, so.psok⟩, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨hpc2, so.bd, so.sep, ⟨tr2, so.psok⟩, a.sgL, by simp [chals], ?_, ?_, ?_, ?_,
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · rw [aG]
     exact ⟨v1, v2, v3⟩
   · rw [aG]

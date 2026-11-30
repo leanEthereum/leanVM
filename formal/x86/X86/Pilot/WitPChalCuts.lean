@@ -65,6 +65,7 @@ structure At79 (K k : Nat) (m : MachineData) (seg : List V) (st : MachineState) 
   rbx : reg st.data .rbx = outP m
   r13 : reg st.data .r13 = word m.dmem (at' (rspOf m) 8)
   rbp : reg st.data .rbp = at' (PB m) 40
+  sgL : seg.length = (shapeOf m).segLog
 
 /-- **The probe, the assertions and the grind** (10 to 74). -/
 def GrindOk (K k : Nat) : Prop :=
