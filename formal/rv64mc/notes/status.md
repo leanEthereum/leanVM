@@ -151,7 +151,7 @@ Family totals are `class count/instructions`.
 | 216 | `verifier::bytecode::is_valid_encoding_of_a_leanisa_program` | 287 | A | Table/Bytecode `isValidEncoding` | none |
 | 217 | `verifier::bytecode::block_members` | 123 | D | - | - |
 | 218 | `verifier::bytecode::group_by_word` | 193 | D | - | - |
-| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | C | Spec/Bytecode/CountingSortUsize; partial proof: two loops (Proof/Bytecode/CountingSortUsize); use CountingSortUsize.specR (Spec/Bytecode/CountingSortUsizeR): slot in the frame | - |
+| 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | A | Table/BytecodeP8P3n `countingSortUsizeW` (windowed, `CountingSortUsizeW.PreF`: `CountingSortUsizeT.PreT`, the slot at or above the stack pointer, `CountingSortUsizeB.ItemsOk`, the items (`WordsAt`) and the members' position counts (`LensAt`); post `ClonePostT` and the buffer holding `Model.countingSortRust items keys (key lens)`; from the functional total `countingSortUsizeF`, `Proof/Bytecode/CountingSortUsizeW`); the first partial `CountingSortUsize.spec` stays unproved | env |
 | 220 | `verifier::bytecode::counting_sort::<(u64, u16), verifier::bytecode:...` | 105 | A | Table/BytecodeP8P3n `countingSortPairsW` (windowed, `CountingSortPairsW.PreF`: `CountingSortPairsT.PreT`, the slot at or above the stack pointer, the items `ps` (`ArrayAt 16 PairAt`); post `ClonePostT` and the buffer holding `Model.countingSortRust ps 256 (byteKey a3)`; from the functional total `countingSortPairsF`, `Proof/Bytecode/CountingSortPairsW`) | env |
 
 ### Verifier.Field (A 11/933, C 3/345, D 10/557)
