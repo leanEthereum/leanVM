@@ -1,0 +1,372 @@
+module
+
+public import X86.Pilot.NodeAggModel
+
+/-!
+# `leanvm_fv_prove`: the model
+
+`fv_entry::leanvm_fv_prove(guest, guest_len, input, input_len, out, out_cap)` (`crates/fv_entry/src/lib.rs`), as
+`prove` runs it, step for step:
+
+- the guest: `isa::Program::from_bytes` (`crates/isa/src/bytes.rs`): three words (`main_frame`, the instruction count
+  `n`, the hint count), `n` instruction records of twelve words (`opR`), each hint's record of eleven words, its pc
+  first, with an `AllocArm`'s sizes or a name after it (`hintsR`), nothing left, `n` a power of two at most `2^30`
+  (`compiledOf`); then `Program::from` (`Ms.prog`, the model of an unproved callee, pinned by its contract);
+- the input: `decode` over `Reader` (`decodeR`), as `formal/x86_bridge`'s `X86Bridge.Decode.decodeW` states it, word
+  for word (each definition here is the bridge's of the same shape);
+- the node: `__aggregate_with` (`NodeAggModel.run` over `Ms.F`) on the input `nodeIn` builds;
+- the output: `encodeOutput` over the claims' bytes (`claimsBytes`, `AggregateClaims::to_bytes`) and the proof's
+  (`proofBytesO`, `AggregateProof::to_bytes`).
+
+Words are `u32` values as numbers (`Nat.ofBytes` of four bytes), keys, messages, signatures and siblings bytes, field
+elements `V` (the high word first, `word128`'s order). An instruction or hint record keeps the words its Rust value
+retains (the `to_bytes` words), the rest of its record dropped.
+-/
+
+namespace X86.Pilot.FvPModel
+
+open X86 X86.Model X86.Pilot.NodeAggModel
+
+@[expose] public section
+
+/-! ## Reading bytes (`Reader`) -/
+
+/-- A step of a reader: the value and the bytes left, or `None`. -/
+abbrev Rd (α : Type) : Type := StateT (List UInt8) Option α
+
+/-- `take(n)`: `split_at_checked`. -/
+def takeR (n : Nat) : Rd (List UInt8) := fun r => if n ≤ r.length then some (r.take n, r.drop n) else none
+
+/-- `as_chunks::<N>().0` of `n * N` bytes: `n` chunks of `N` bytes. -/
+def chunks (N : Nat) : Nat → List UInt8 → List (List UInt8)
+  | 0, _ => []
+  | n + 1, bs => bs.take N :: chunks N n (bs.drop N)
+
+/-- `len()`: a little-endian `u32`. -/
+def lenR : Rd Nat := do return Nat.ofBytes (← takeR 4)
+
+/-- `bytes()`: a length, then that many bytes. -/
+def bytesR : Rd (List UInt8) := do takeR (← lenR)
+
+/-- `word()`: a little-endian `u64`. -/
+def wordR : Rd (BitVec 64) := do return BitVec.ofNat 64 (Nat.ofBytes (← takeR 8))
+
+/-- `items::<N>()`: a count `n`, then `n * N` bytes at once as `n` chunks. -/
+def itemsR (N : Nat) : Rd (List (List UInt8)) := do
+  let n ← lenR
+  return chunks N n (← takeR (n * N))
+
+/-- `for _ in 0..n { v.push(f()?) }` on a vector holding `acc`. -/
+def loopR {α : Type} (f : Rd α) : Nat → List α → Rd (List α)
+  | 0, acc => pure acc
+  | n + 1, acc => do loopR f n (acc ++ [← f])
+
+/-- `isa`'s `Reader::fill` of `n` words: `n` little-endian `u32`s. -/
+def wordsR (n : Nat) : Rd (List Nat) := do return (chunks 4 n (← takeR (4 * n))).map Nat.ofBytes
+
+/-! ## The guest (`Program::from_bytes`) -/
+
+/-- The words an instruction keeps, by its tag (`op_words`). -/
+def opLen (w : List Nat) : Nat :=
+  match w.getD 0 0 with
+  | 2 => 6
+  | 3 => 5
+  | 5 => 12
+  | _ => 4
+
+/-- `op`'s checks: a known tag, a `Deref`'s mode below 3, a `Keccak`'s flags below 2 and output cells below 3. -/
+def opOk (w : List Nat) : Bool :=
+  match w.getD 0 0 with
+  | 0 | 1 | 2 | 4 => true
+  | 3 => decide (w.getD 4 0 < 3)
+  | 5 => decide (w.getD 9 0 < 2) && decide (w.getD 10 0 < 2) && decide (w.getD 11 0 < 3)
+  | _ => false
+
+/-- An instruction record: twelve words, decoded by `op`. -/
+def opR : Rd (List Nat) := do
+  let w ← wordsR 12
+  if opOk w then return w.take (opLen w) else failure
+
+/-- A hint (`RHint`): the words it keeps (its tag first), an `AllocArm`'s sizes, a name's bytes. -/
+structure HintV where
+  w : List Nat
+  sizes : List Nat
+  name : List UInt8
+
+/-- The words a hint keeps, by its tag (`hint_words`, a `DigitDecomposeExp`'s cell only when set). -/
+def hintLen (w : List Nat) : Nat :=
+  match w.getD 0 0 with
+  | 0 => 2
+  | 1 => 7
+  | 7 | 13 => 4
+  | 8 => 6
+  | 9 | 10 => 5
+  | 11 => if w.getD 8 0 = 1 then 10 else 9
+  | 12 => 8
+  | 15 => 2
+  | _ => 3
+
+/-- `hint`'s checks: a known tag, a `BitsDest`'s tag below 2, a flag below 2. -/
+def hintOk (w : List Nat) : Bool :=
+  match w.getD 0 0 with
+  | 8 => decide (w.getD 1 0 < 2)
+  | 9 | 10 | 12 => decide (w.getD 2 0 < 2)
+  | 11 => decide (w.getD 2 0 < 2) && decide (w.getD 8 0 < 2)
+  | t => decide (t < 16)
+
+/-- `string(n)`: `n` bytes, each ASCII. -/
+def nameR (n : Nat) : Rd (List UInt8) := do
+  let bs ← takeR n
+  if bs.all (·.toNat < 128) then return bs else failure
+
+/-- **`hint`**: a hint record's ten words after its pc, then its sizes or name. -/
+def hintR (w : List Nat) : Rd HintV :=
+  if hintOk w then
+    match w.getD 0 0 with
+    | 4 => do return ⟨w.take 3, ← loopR (do return (← wordsR 1).getD 0 0) (w.getD 3 0) [], []⟩
+    | 6 => do return ⟨w.take 3, [], ← nameR (w.getD 3 0)⟩
+    | 7 => do return ⟨w.take 4, [], ← nameR (w.getD 4 0)⟩
+    | 15 => do return ⟨w.take 2, [], ← nameR (w.getD 2 0)⟩
+    | _ => pure ⟨w.take (hintLen w), [], []⟩
+  else failure
+
+/-- `hints.last_mut()`: the hint joins the last group if its pc is that group's, else starts one. -/
+def pushHint (hs : List (Nat × List HintV)) (pc : Nat) (h : HintV) : List (Nat × List HintV) :=
+  match hs.getLast? with
+  | some (p, l) => if p = pc then hs.dropLast ++ [(p, l ++ [h])] else hs ++ [(pc, [h])]
+  | none => hs ++ [(pc, [h])]
+
+/-- The hint records: `count` more, the last pc `last`, the groups so far `hs`, `n` instructions. -/
+def hintsR (n : Nat) : Nat → Nat → List (Nat × List HintV) → Rd (List (Nat × List HintV))
+  | 0, _, hs => pure hs
+  | k + 1, last, hs => do
+    let w ← wordsR 11
+    let pc := w.getD 0 0
+    if pc < last ∨ n ≤ pc then failure
+    else
+      let h ← hintR (w.drop 1)
+      hintsR n k pc (pushHint hs pc h)
+
+/-- A compiled program as the bytes carry it (`CompiledProgram`, no function ranges or source lines). -/
+structure CompiledV where
+  mainFrame : Nat
+  ops : List (List Nat)
+  hints : List (Nat × List HintV)
+
+/-- The reads of `from_bytes`: the header, the instructions, the hints. -/
+def programR : Rd CompiledV := do
+  let hd ← wordsR 3
+  let n := hd.getD 1 0
+  let ops ← loopR opR n []
+  let hints ← hintsR n (hd.getD 2 0) 0 []
+  return ⟨hd.getD 0 0, ops, hints⟩
+
+/-- **`Program::from_bytes`** before `Program::from`: `None` where a read fails, bytes are left, or the instruction
+count is not a power of two at most `2 ^ 30` (`MAX_LOG_BYTECODE`). -/
+def compiledOf (g : List UInt8) : Option CompiledV :=
+  match programR.run g with
+  | some (c, []) =>
+    if c.ops.length ≠ 0 ∧ c.ops.length &&& (c.ops.length - 1) = 0 ∧ c.ops.length ≤ 2 ^ 30 then some c else none
+  | _ => none
+
+/-- What the node reads of a `Program` (`Program::from`'s result): the stacked bytecode's length, the Fiat-Shamir
+IV's 32 bytes. -/
+structure ProgV where
+  nTable : Nat
+  iv : List UInt8
+
+/-! ## The input (`decode`) -/
+
+/-- A Merkle path (`MerklePath`): its leaf index, its leaf's words, its siblings' bytes. -/
+structure PathW where
+  leafIndex : BitVec 64
+  leaf : List (BitVec 64)
+  siblings : List (List UInt8)
+
+/-- A child's proof (`AggregateProof`): the deferred point and the stream, each element two words, and the phases. -/
+structure ProofW where
+  point : List (BitVec 64 × BitVec 64)
+  stream : List (BitVec 64 × BitVec 64)
+  openings : List (List PathW)
+
+/-- `scalar`: the `u128` of 16 little-endian bytes, its low word, then its high word. -/
+def scalarW (b : List UInt8) : BitVec 64 × BitVec 64 :=
+  (BitVec.ofNat 64 (Nat.ofBytes b), BitVec.ofNat 64 (Nat.ofBytes b >>> 64))
+
+/-- A path, as `Reader::proof` reads it. -/
+def pathW : Rd PathW := do
+  let leafIndex ← wordR
+  let leaf := (← itemsR 8).map fun w => BitVec.ofNat 64 (Nat.ofBytes w)
+  let siblings ← itemsR 32
+  return ⟨leafIndex, leaf, siblings⟩
+
+/-- The phases: a count, then each phase's paths, a count and the paths. -/
+def openingsW : Rd (List (List PathW)) := do loopR (do loopR pathW (← lenR) []) (← lenR) []
+
+/-- **`Reader::proof`**: the point, the stream, the phases. -/
+def proofW : Rd ProofW := do
+  let point := (← itemsR 16).map scalarW
+  let stream := (← itemsR 16).map scalarW
+  let openings ← openingsW
+  return ⟨point, stream, openings⟩
+
+/-- Claims (`AggregateClaims`): the leanXMSS and leanSPHINCS key and message bytes, the DA root's bytes. -/
+structure ClaimsW where
+  xmss : List (List UInt8 × List UInt8)
+  sphincs : List (List UInt8 × List UInt8)
+  da : Option (List UInt8)
+
+/-- **`decode_claims`**: a `u64` count, then `count * 64` bytes at once (`checked_mul`), as key, message pairs. -/
+def decodeClaimsW (bytes : List UInt8) : Option (List (List UInt8 × List UInt8) × List UInt8) := do
+  let (count, rest) ← (takeR 8).run bytes
+  let count := Nat.ofBytes count
+  if count * 64 < 2 ^ 64 then
+    let (pairs, rest) ← (takeR (count * 64)).run rest
+    return ((chunks 64 count pairs).map fun p => (p.take 32, p.drop 32), rest)
+  else none
+
+/-- The DA root's bytes after the claims: `[0]`, or `1` and 32 bytes. -/
+def daW (rest : List UInt8) : Option (Option (List UInt8)) :=
+  match rest with
+  | [0] => some none
+  | 1 :: root => if root.length = 32 then some (some root) else none
+  | _ => none
+
+/-- **`AggregateClaims::from_bytes`**. -/
+def claimsFromBytesW (bytes : List UInt8) : Option ClaimsW := do
+  let (xmss, rest) ← decodeClaimsW bytes
+  let (sphincs, rest) ← decodeClaimsW rest
+  let da ← daW rest
+  return ⟨xmss, sphincs, da⟩
+
+/-- What `decode` returns: the inverse rate's log, the children, the signers' key, message and signature bytes. -/
+structure InputW where
+  logInvRate : Nat
+  children : List (ClaimsW × ProofW)
+  xmss : List (List UInt8 × List UInt8 × List UInt8)
+  sphincs : List (List UInt8 × List UInt8 × List UInt8)
+
+/-- A child: its claims' bytes decoded, then its proof. -/
+def childW : Rd (ClaimsW × ProofW) := do
+  let some claims := claimsFromBytesW (← bytesR) | failure
+  return (claims, ← proofW)
+
+/-- The children: a count, then each child. -/
+def childrenW : Rd (List (ClaimsW × ProofW)) := do loopR childW (← lenR) []
+
+/-- A signer: its 32-byte key, 32-byte message and `sigLen`-byte signature. -/
+def signerW (sigLen : Nat) : Rd (List UInt8 × List UInt8 × List UInt8) := do
+  let pk ← takeR 32
+  return (pk, ← takeR 32, ← takeR sigLen)
+
+/-- The signers: a count, then each signer. -/
+def signersW (sigLen : Nat) : Rd (List (List UInt8 × List UInt8 × List UInt8)) := do
+  loopR (signerW sigLen) (← lenR) []
+
+/-- The reads of `decode`. -/
+def inputW : Rd InputW := do
+  let logInvRate := ((← takeR 1).headD 0).toNat
+  let children ← childrenW
+  let xmss ← signersW 2404
+  let sphincs ← signersW 7740
+  return ⟨logInvRate, children, xmss, sphincs⟩
+
+/-- **`decode`**: the input, `None` where a read fails or bytes are left. -/
+def decodeW (input : List UInt8) : Option InputW :=
+  match inputW.run input with
+  | some (decoded, []) => some decoded
+  | _ => none
+
+/-! ## The node's input -/
+
+/-- A claim: the key's bytes, then the message's. -/
+def claimOf (c : List UInt8 × List UInt8) : Claim := c.1 ++ c.2
+
+/-- A signer's claim: its key and message. -/
+def signerClaim (s : List UInt8 × List UInt8 × List UInt8) : Claim := s.1 ++ s.2.1
+
+/-- An element of two words, the low one first. -/
+def toV (x : BitVec 64 × BitVec 64) : V := pair x.2 x.1
+
+/-- A child as the node reads it: its claims, its DA root, its proof's point. -/
+def childV (c : ClaimsW × ProofW) : ChildV :=
+  ⟨c.1.xmss.map claimOf, c.1.sphincs.map claimOf, c.1.da, c.2.point.map toV⟩
+
+/-- **The node's input**: the rate, the guest's table length and IV, the children, the signers' claims. -/
+def nodeIn (p : ProgV) (i : InputW) : In :=
+  ⟨i.logInvRate, p.nTable, p.iv, i.children.map childV, i.xmss.map signerClaim, i.sphincs.map signerClaim⟩
+
+/-! ## The output -/
+
+/-- `u64::to_le_bytes` of a count. -/
+def le8n (n : Nat) : List UInt8 := ByteVecKit.le8 (BitVec.ofNat 64 n)
+
+/-- An element's sixteen little-endian bytes. -/
+def le16 (v : V) : List UInt8 := ByteVecKit.le8 (ADModel.lo v) ++ ByteVecKit.le8 (ADModel.hi v)
+
+/-- **`AggregateClaims::to_bytes`** of the result: each scheme's count and claims, then the DA root's tag and root. -/
+def claimsBytes (o : Out) : List UInt8 :=
+  le8n o.xmss.length ++ o.xmss.flatten ++ le8n o.sphincs.length ++ o.sphincs.flatten ++
+    match o.da with
+    | none => [0]
+    | some r => 1 :: r
+
+/-- **`AggregateProof::to_bytes`** of the result: the point's count and elements, then the proof's wire bytes. -/
+def proofBytesO (o : Out) : List UInt8 :=
+  le8n o.point.length ++ o.point.flatMap le16 ++ ToBytes.proofBytes o.proof.stream o.proof.phases
+
+/-- Why `prove` wrote no proof (`fv_entry::Error`). -/
+inductive Err where
+  | guest
+  | decode
+  | prove
+  | outputTooSmall
+  deriving DecidableEq
+
+/-- The code `leanvm_fv_prove` returns for an error. -/
+def Err.code : Err → Int
+  | .decode => -1
+  | .prove => -2
+  | .outputTooSmall => -3
+  | .guest => -4
+
+/-- The error's index in the binary's code table (`.Lswitch.table.leanvm_fv_prove`). -/
+def Err.idx : Err → Nat
+  | .guest => 0
+  | .decode => 1
+  | .prove => 2
+  | .outputTooSmall => 3
+
+/-- **The output**: the claims' length as a `u32`, the claims, the proof; `outputTooSmall` if it is longer than `cap`
+bytes or the claims' length is not a `u32`. -/
+def encodeOutput (c p : List UInt8) (cap : Nat) : Except Err (List UInt8) :=
+  if cap < 4 + c.length + p.length then .error .outputTooSmall
+  else if 2 ^ 32 ≤ c.length then .error .outputTooSmall
+  else .ok (ToBytes.u32le c.length ++ c ++ p)
+
+/-- The models of the unproved callees the function's value depends on: the node's (`Fns`) and `Program::from`'s. -/
+structure Ms where
+  F : Fns
+  prog : CompiledV → ProgV
+
+/-- **`prove`**: the bytes written, or the error. -/
+def fvModel (M : Ms) (guest input : List UInt8) (cap : Nat) : Except Err (List UInt8) :=
+  match compiledOf guest with
+  | none => .error .guest
+  | some c =>
+    match decodeW input with
+    | none => .error .decode
+    | some i =>
+      match run M.F (nodeIn (M.prog c) i) with
+      | none => .error .prove
+      | some o => encodeOutput (claimsBytes o) (proofBytesO o) cap
+
+/-- **What `leanvm_fv_prove` returns**: the bytes written, or the error's code. -/
+def retW (r : Except Err (List UInt8)) : BitVec 64 :=
+  match r with
+  | .ok out => BitVec.ofNat 64 out.length
+  | .error e => BitVec.ofInt 64 e.code
+
+end
+
+end X86.Pilot.FvPModel
