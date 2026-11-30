@@ -12,11 +12,7 @@ public meta import X86.Spec.Kit
 Region 0 is the frame from its return slot (`F8`, 1752 bytes, RSP at 8). Each walk starts at a call's return or a
 cut and ends at the next call or cut: `w50` (to `malloc`), `w58` (region 1 the powers' buffer at RAX; to
 `get_or_insert`), `w79` (to `GPow::extend`), `w84` (region 1 the `Program` through frame word 24; to `Mem::grow`),
-`w118` and `w123` (region 1 the public input at R15; to the two `put`s), `w131` (the `Program`; to `vec![0; n]`),
-`w142` (the `Program` at R12; to `__rust_alloc`), `w153` (to the table's loop, 157), `w157` (region 1 the table's
-entry at RBP + RAX; to 157 or 198), `w198` (the `Program` at RSI; to 205 or 215), `w205` (regions 1 the hint entry at
-RCX, 2 the table's entry at its `pc`; to 205 or 215), `w215` (the `Program` at RSI; to `__rust_alloc_zeroed`),
-`w224` (to the head, 261, or the end, 1058).
+the later walks in `ExecScalarsSetupWalks3`.
 -/
 
 namespace X86.Pilot.ExecScalarsSetup
@@ -31,26 +27,11 @@ def SF : SState := init [1752] [(.rsp, .ptr 0 8)]
 def SP (a : Sym) : SState := (init [1752, 100] [(.rsp, .ptr 0 8)]).withAlias a 1 0
 def S58 : SState := (init [1752, 8] [(.rsp, .ptr 0 8)]).withAlias (.reg .rax) 1 0
 def S79 : SState := init [1752] [(.rsp, .ptr 0 8), (.r13, .ptr 0 128)]
-def S118 : SState := (init [1752, 32] [(.rsp, .ptr 0 8), (.r12, .ptr 0 280)]).withAlias (.reg .r15) 1 0
-def S142 : SState := (init [1752, 100] [(.rsp, .ptr 0 8), (.r15, .ptr 0 920)]).withAlias (.reg .r12) 1 0
-def S157 : SState := (init [1752, 16] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .rbp) (.reg .rax)) 1 0
-def tE : Sym := .bin .add .W64 (.reg .rbp) (.bin .shl .W64 (.load 1 0 4) (.lit 4))
-def S205 : SState := ((init [1752, 32, 16] [(.rsp, .ptr 0 8)]).withAlias (.reg .rcx) 1 0).withAlias tE 2 0
 
 sym_walk w50 := run code jumps cutsT 50 SF
 sym_walk w58 := run code jumps cutsT 58 S58
 sym_walk w79 := run code jumps cutsT 79 S79
 sym_walk w84 := run code jumps cutsT 84 (SP (.load 0 32 8))
-sym_walk w118 := run code jumps cutsT 118 S118
-sym_walk w123 := run code jumps cutsT 123 S118
-sym_walk w131 := run code jumps cutsT 131 (SP (.load 0 32 8))
-sym_walk w142 := run code jumps cutsT 142 S142
-sym_walk w153 := run code jumps cutsT 153 SF
-sym_walk w157 := run code jumps cutsT 157 S157
-sym_walk w198 := run code jumps cutsT 198 (SP (.reg .rsi))
-sym_walk w205 := run code jumps cutsT 205 S205
-sym_walk w215 := run code jumps cutsT 215 (SP (.reg .rsi))
-sym_walk w224 := run code jumps cutsT 224 SF
 
 /-- `max(B + 2, main_frame)` as `w50` computes it (`cmova`). -/
 def aS : Sym := .bin .add .W64 (.lit 2) (.load 0 48 8)
