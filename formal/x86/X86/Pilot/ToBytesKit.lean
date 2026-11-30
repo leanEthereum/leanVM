@@ -77,7 +77,7 @@ theorem inWinT {m : MachineData} (h : Win G m) {q : BitVec 64} (h1 : (B G m).toN
 /-- **`Mid` through fewer frame words.** -/
 theorem Mid.sub {m d : MachineData} {ws ws' : List (Nat × BitVec 64)} {bs : List UInt8} (hM : Mid G ws m bs d)
     (h : ∀ p ∈ ws', p ∈ ws) : Mid G ws' m bs d :=
-  ⟨⟨fun p hp => hM.cf.words p (h p hp), hM.cf.df, hM.cf.kept⟩, hM.vec, hM.fr⟩
+  ⟨⟨⟨fun p hp => hM.cf.words p (h p hp), hM.cf.df, hM.cf.kept⟩, hM.vec, hM.fr⟩, hM.lv⟩
 
 /-- **`Mid` through a walk** writing region 0 only, between the callee's return address and the pushes, off the
 vector's header and the frame's words. -/
@@ -94,9 +94,11 @@ theorem Mid.walk0 [Labels] {m d : MachineData} {ws : List (Nat × BitVec 64)} {b
         ¬InRange base size q := fun q ⟨p, hp, h1, h2⟩ => by
     obtain ⟨-, l1, l2, l3⟩ := limOk_mem hl hp
     exact inWinT h (by omega) (by omega) (by omega)
-  exact ⟨CallFrame.walk hM.cf hm hwf hw hr hav fun q hq hne => absurd (limOk_mem hl hq).1 hne,
+  refine ⟨⟨CallFrame.walk hM.cf hm hwf hw hr hav fun q hq hne => absurd (limOk_mem hl hq).1 hne,
     Sd.vecOk_keep hM.vec hf (hm.kept hwf) fun q hq => (hX q hq).2,
-    (hM.fr.trans hf).mono fun q hq => hq.elim id fun hq => .inl (hX q hq).1⟩
+    (hM.fr.trans hf).mono fun q hq => hq.elim id fun hq => .inl (hX q hq).1⟩, fun q hq => ?_⟩
+  rw [MallocKit.live_eq hf (fun i hi hx => (hX _ hx).2.2.2 (inRange_add base_nw hi)) q]
+  exact hM.lv q hq
 
 omit [AllocModel] in
 theorem enc_ne (m : MachineData) : enc m ≠ [] := by
@@ -228,6 +230,45 @@ theorem cmp_not [Labels] {E : Env} {a b : Sym} {v : Bool} (h : ((SBool.cmp .eq .
     a.eval E = b.eval E ↔ v = false := by
   subst h
   simp only [SBool.eval, CmpOp.apply, low_W64, Bool.not_eq_false', beq_iff_eq]
+
+end
+
+section
+variable [AllocModel] [XHost]
+
+/-- **A call to a `spec_extend` copy** (`Sd.extCallLv`), the registry's entries at data memory at the entry kept: the
+old and the new buffers were not data memory at the entry. -/
+theorem extCallT {ws : List (Nat × BitVec 64)} {L : Label} {k i : Nat} {env : Env} {st : MachineState}
+    {R : MachineState → Prop} {m : MachineData} {bs : List UInt8} (hwin : Win G m) (hws : WsOk G ws)
+    (hse : Spec (Labels.label L) SpecExtend.Pre SpecExtend.PostLv) (hpc : Stop.Ok env k st (.call L i))
+    (hM : Mid G ws m bs st.data) (hsp : rspOf st.data = B G m + BitVec.ofNat 64 8) (hdi : reg st.data .rdi = V G m)
+    {src : BitVec 64} {n : Nat} (hsi : reg st.data .rsi = src) (hdx : reg st.data .rdx = src + BitVec.ofNat 64 n)
+    (hn : 0 < n) (hsM : Mapped m.dmem src n) (hsN : NoWrap src n) (hsW : Apart src n (Wc G m) (stack + 256))
+    (hsV : Apart src n (V G m) 24) (hsG : Apart src n base size) (hlen : bs.length + n < 2 ^ 62)
+    (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = B G m + BitVec.ofNat 64 16 →
+      Mid G ws m (bs ++ bytesOf st.data.dmem src n) st'.data →
+      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → SpecExtend.PostLv st.data st'.data →
+      Eventually (stepX) R st') :
+    Eventually (stepX) R st := by
+  refine Sd.extCallLv hwin hws hse hpc hM.toMid hsp hdi hsi hdx hn hsM hsN hsW hsV hsG hlen
+    fun st' hpc' hsp' hM' hcs hQ => cont st' hpc' hsp' (Mid.ofLv hM' hM fun q hq => ?_) hcs hQ
+  have hself : SpecExtend.selfOf st.data = V G m := hdi
+  refine hQ.2 q (fun hc e => ?_) (fun e => ?_)
+  · unfold SpecExtend.capOf at hc
+    unfold SpecExtend.ptrOf at e
+    rw [hself] at hc e
+    have h0 := hM.vec.fresh 0 (Nat.pos_of_ne_zero hc)
+    rw [BitVec.add_zero, ← e] at h0
+    rw [h0] at hq
+    exact absurd hq (by decide)
+  · rw [hself] at e
+    have hl := hM'.vec.len
+    have hle := hM'.vec.hdr.lenle
+    simp only [List.length_append, bytesOf_length] at hl
+    have h0 := hM'.vec.fresh 0 (by omega)
+    rw [BitVec.add_zero, ← e] at h0
+    rw [h0] at hq
+    exact absurd hq (by decide)
 
 end
 

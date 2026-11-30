@@ -77,7 +77,7 @@ theorem mid_entry {m d : MachineData} (h : Win G m) (hcf : CallFrame m (B G m) (
     (hnone : ∀ i < 8, m.dmem.get? (P + BitVec.ofNat 64 i) = none) (hmap : Mapped d.dmem P 8)
     (hreg : Apart P 8 base size) (hlv : live d.dmem P = some 8) (hc : word d.dmem (V G m) = 8#64)
     (hp : word d.dmem (V G m + BitVec.ofNat 64 8) = P) (hl : word d.dmem (V G m + BitVec.ofNat 64 16) = 8#64)
-    (hb : word d.dmem P = sw m 16) : Mid G (wsB m) m (ptB m 0) d := by
+    (hb : word d.dmem P = sw m 16) (hlvm : Lv m d.dmem) : Mid G (wsB m) m (ptB m 0) d := by
   obtain ⟨hB, hW, hE, -, hV⟩ := gT h
   obtain ⟨fM, fN, fG⟩ := frameT h (Kept.refl m.dmem)
   have hk := hcf.kept
@@ -91,9 +91,10 @@ theorem mid_entry {m d : MachineData} (h : Win G m) (hcf : CallFrame m (B G m) (
   have aW : Apart P 8 (Wc G m) (stack + 256) :=
     fresh_apart hnone hnw (wM.mono (by rw [gc]; omega)) (by decide) (by omega)
   have aV : Apart P 8 (V G m) 24 := fresh_apart hnone hnw vM (by decide) (by decide)
-  refine ⟨hcf, ⟨⟨vM.of_kept hk, by unfold NoWrap; omega_only [hV, hB, hE], by unfold Apart; omega_only [hV, fG],
+  refine ⟨⟨hcf, ⟨⟨vM.of_kept hk, by unfold NoWrap; omega_only [hV, hB, hE],
+    by unfold Apart; omega_only [hV, fG],
     by unfold Apart; omega_only [hV, hB, hW], by rw [hC, hL]; exact Nat.le_refl _, by rw [hC]; decide,
-    fun _ => ?_⟩, ?_, ?_, ?_⟩, hfr⟩
+    fun _ => ?_⟩, ?_, ?_, ?_⟩, hfr⟩, hlvm⟩
   · rw [hC, hPtr]
     exact ⟨hP0, hlv, hmap, hnw, hreg, aW, aV⟩
   · rw [hL, ptB_length]
@@ -263,9 +264,8 @@ theorem entry {k : Nat} (hp : Placed code k) (hlibc : Alloc.Libc) {m : MachineDa
         have pN := hF.1
         unfold NoWrap at pN
         exact .inr ((inRange_iff hF.1).mpr ⟨by omega_only [h1], by omega_only [h2]⟩)
-    have hlv3 : live st3.data.dmem P = some 8 := by
-      rw [MallocKit.live_eq hf23 fun i hi hx => ?_]
-      · exact hlv2
+    have hl23 : ∀ q, live st3.data.dmem q = live st2.data.dmem q := by
+      refine MallocKit.live_eq hf23 fun i hi hx => ?_
       · have b0 := base_nw (self := ‹AllocModel›)
         unfold NoWrap at b0
         have eb : (base + BitVec.ofNat 64 i).toNat = base.toNat + i := toNat_add_ofNat _ _ (by omega_only [b0, hi])
@@ -274,6 +274,14 @@ theorem entry {k : Nat} (hp : Placed code k) (hlibc : Alloc.Libc) {m : MachineDa
           omega_only [hx, fG, hi]
         · rw [inRange_iff hF.1, eb] at hx
           omega_only [hx, hreg', hi]
+    have hlv3 : live st3.data.dmem P = some 8 := by rw [hl23]; exact hlv2
+    have hlvm : Lv m st3.data.dmem := fun q hq => by
+      rw [hl23]
+      refine hadd.2 q fun e => ?_
+      have h0 := hF.2.1 0 (by decide)
+      rw [BitVec.add_zero, ← e] at h0
+      rw [h0] at hq
+      exact absurd hq (by decide)
     have hfr : SameOutside m.dmem st3.data.dmem (Xf G m) := (hfrm.trans hf23).mono fun q hq => by
       rcases hq with (hq | hq | hq) | hq
       · exact .inr (.inr (none_of_in hF.2.1 hq))
@@ -289,7 +297,7 @@ theorem entry {k : Nat} (hp : Placed code k) (hlibc : Alloc.Libc) {m : MachineDa
       have := hm3.word hwf2 (r := 1) (sz := 8) (by rw [hrg]; rfl) rfl (o := 0) (by decide)
       rw [BitVec.add_zero, x0] at this
       exact this.trans h13
-    refine mid_entry hwin hcf3 hfr h0 hF.1 hF.2.1 (pM.of_kept hk3) hreg hlv3 ?_ ?_ ?_ hb
+    refine mid_entry hwin hcf3 hfr h0 hF.1 hF.2.1 (pM.of_kept hk3) hreg hlv3 ?_ ?_ ?_ hb hlvm
     · rw [vB, hw3 120 (by decide), x120]
       exact h14
     · rw [vB, ← add_ofNat_add, hw3 128 (by decide), x128]

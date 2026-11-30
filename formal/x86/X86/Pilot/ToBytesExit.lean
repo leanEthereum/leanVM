@@ -113,7 +113,8 @@ theorem exit513 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
   refine ⟨exit_ret (r := 0) rfl fM (o := 280) (by decide) hR hpc',
     exit_rsp hm' rfl sp (k := 288) h288, post_of hv ((hM.fr.trans hf').mono fun q hq => ?_)
       (hk.trans hk1) (hm'.df.trans hM.cf.df)
-      (exit_saved hm' rfl fM w513_pops (pops_ok hM) fun q hq hq' => (pops_all q hq hq').elim) ?_ ?_ ?_⟩
+      (exit_saved hm' rfl fM w513_pops (pops_ok hM) fun q hq hq' => (pops_all q hq hq').elim) ?_ ?_ ?_,
+    fun q hq => ?_⟩
   · rcases hq with hq | hq
     · exact .inr hq
     · exact .inl hq
@@ -135,6 +136,8 @@ theorem exit513 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
     apply BitVec.eq_of_toNat_eq
     rw [hl, BitVec.toNat_ofNat]
     omega
+  · rw [MallocKit.live_eq hf' (fun i hi hx => not_inRange_of_apart (Apart.symm hpre.oG) base_nw hpre.oNw hi hx) q]
+    exact hM.lv q hq
 
 end
 

@@ -82,7 +82,7 @@ theorem s251 {k : Nat} (hp : Placed code k)
     omega_only [this]
   have hsp : rspOf st1.data = B G m + BitVec.ofNat 64 8 := (reg_of hm1 a6).trans (eval_ptr rfl 8)
   have hdi : reg st1.data .rdi = V G m := (reg_of hm1 a5).trans (eval_ptr rfl 120)
-  refine Sd.extCallLv (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc1 hM1' hsp hdi
+  refine extCallT (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc1 hM1' hsp hdi
     ((reg_of hm1 a4).trans (eval_ptr rfl 32)) ((reg_of hm1 a3).trans ((eval_ptr rfl 36).trans (add_ofNat_add _ 32 4)))
     (by decide) tM tN tW tV tG hlen fun st2 hpc2 hsp2 hM2 hcs2 hP2 => ?_
   rw [hb] at hM2
@@ -168,7 +168,7 @@ theorem idx {k : Nat} (hp : Placed code k)
     omega_only [this, hi]
   have hsp : rspOf st1.data = B G m + BitVec.ofNat 64 8 := (reg_of hm1 b6).trans (eval_ptr rfl 8)
   have hdi : reg st1.data .rdi = V G m := (reg_of hm1 b5).trans (eval_ptr rfl 120)
-  refine Sd.extCallLv (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp hdi
+  refine extCallT (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp hdi
     ((reg_of hm1 b4).trans (eval_ptr rfl 32)) ((reg_of hm1 b3).trans ((eval_ptr rfl 36).trans (add_ofNat_add _ 32 4)))
     (by decide) tM tN tW tV tG hlen fun st2 hpc2 hsp2 hM2 hcs2 hP2 => ?_
   rw [hb, ← qb266_succ] at hM2

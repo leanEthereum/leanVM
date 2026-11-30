@@ -137,7 +137,7 @@ theorem lalloc {m d d' : MachineData} (hwin : Win G m) {ws : List (Nat × BitVec
       obtain ⟨-, -, o3, -, -, -, -⟩ := hd.own h0
       simp only [Nat.mul_one] at o3
       exact fresh_apart hPf hPN o3 hn (by omega)
-  refine ⟨⟨hcf, hv', hfr'⟩, hbuf, ?_, fun h0 => ?_⟩
+  refine ⟨Mid.ofLv ⟨hcf, hv', hfr'⟩ hM (fun q hq => hlvq q (hk q hq)), hbuf, ?_, fun h0 => ?_⟩
   · refine hdv.lchg hwin hfr (fun h0 i hi hx => ?_) hXV fun h0 => ?_
     · have hq := hdv.buf h0
       rcases hx with hx | hx | hx

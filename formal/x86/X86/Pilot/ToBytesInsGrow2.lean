@@ -176,7 +176,23 @@ theorem afterGrow {m d d' : MachineData} {bs : List UInt8} {c q : BitVec 64} {p 
       have h2 := hnew _ hq0
       rw [← he] at h2
       exact hvin h0 _ h2 hself'
-  have hM' := Mid.keepG (Mid.sub hM (ws131o_sub m p c q _)) hso hk' hsvo.2.2 hX hlv hws
+  have hl : ∀ x, (m.dmem.get? x).isSome → live d'.dmem x = live d.dmem x := fun x hx => by
+    refine m11 x (fun hc0 he => ?_) (fun he => ?_)
+    · have hc' : c.toNat ≠ 0 := fun e => by simp [e] at hc0
+      have := inRange_self (i := 0) (hdv.buf hc').nw (by omega)
+      rw [BitVec.add_zero] at this
+      rw [he, hold q (by simpa [hc'] using this)] at hx
+      exact absurd hx (by decide)
+    · have hq0 := inRange_self (i := 0) m2 (by omega)
+      rw [BitVec.add_zero] at hq0
+      rw [he] at hx
+      rcases hnew _ hq0 with h' | h'
+      · rw [hold _ h'] at hx
+        exact absurd hx (by decide)
+      · have := hk _ hx
+        rw [h'] at this
+        exact absurd this (by decide)
+  have hM' := Mid.keepG (Mid.sub hM (ws131o_sub m p c q _)) hso hk' hsvo.2.2 hX hlv hws hl
   have hwV : ∀ o, o + 8 ≤ 24 →
       word d'.dmem (V G m + BitVec.ofNat 64 o) = word d.dmem (V G m + BitVec.ofNat 64 o) :=
     fun o ho => hso.word fun j hj hx => (hX _ hx).2.1 (by rw [← add_ofNat_add]; exact inRange_self hd.sNw (by omega))

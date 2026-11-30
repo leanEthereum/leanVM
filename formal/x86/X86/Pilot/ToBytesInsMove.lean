@@ -141,18 +141,19 @@ theorem afterMove {m d d' : MachineData} {bs : List UInt8} {p len pos : Nat} {c 
   have hlvE := MallocKit.live_eq hf hreg
   have hfresh : ∀ x, (m.dmem.get? x).isSome → ¬InRange (q + BitVec.ofNat 64 (8 * pos + 8)) (8 * (len - pos)) x :=
     fun x hx hin => by rw [none_of_in hb.fresh (hdst x hin)] at hx; exact absurd hx (by decide)
-  have hM' := Mid.keepG hM hf (hk0.trans hsv.2.1) hsv.2.2 hX (fun _ => hlvE _) fun x hx j hj hin => by
-    have hoff : 16 ≤ x.1 ∧ x.1 + 8 ≤ 288 := by
-      simp only [ws131, wsQ, ws102, wsB, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with ((((hx | hx | hx | hx | hx | hx | hx | hx) | hx) | hx | hx | hx | hx | hx | hx) | hx | hx) <;>
-        subst hx <;> simp
-    rw [← add_ofNat_add] at hin
-    have e := toNat_add_ofNat (B G m) (x.1 + j) (by omega_only [hB, hE, hoff, hj])
-    have hmx : (m.dmem.get? (B G m + BitVec.ofNat 64 (x.1 + j))).isSome := fM _ (by omega)
-    rcases hin with hin | hin
-    · exact hfresh _ hmx hin
-    · rw [inRange_iff zN, hz, e] at hin
-      omega_only [hin, hoff, hB, hs]
+  have hM' := Mid.keepG (hl := fun q _ => hlvE q) hM hf (hk0.trans hsv.2.1) hsv.2.2 hX (fun _ => hlvE _)
+    fun x hx j hj hin => by
+      have hoff : 16 ≤ x.1 ∧ x.1 + 8 ≤ 288 := by
+        simp only [ws131, wsQ, ws102, wsB, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with ((((hx | hx | hx | hx | hx | hx | hx | hx) | hx) | hx | hx | hx | hx | hx | hx) | hx | hx) <;>
+          subst hx <;> simp
+      rw [← add_ofNat_add] at hin
+      have e := toNat_add_ofNat (B G m) (x.1 + j) (by omega_only [hB, hE, hoff, hj])
+      have hmx : (m.dmem.get? (B G m + BitVec.ofNat 64 (x.1 + j))).isSome := fM _ (by omega)
+      rcases hin with hin | hin
+      · exact hfresh _ hmx hin
+      · rw [inRange_iff zN, hz, e] at hin
+        omega_only [hin, hoff, hB, hs]
   have hwV : ∀ o, o + 8 ≤ 24 →
       word d'.dmem (V G m + BitVec.ofNat 64 o) = word d.dmem (V G m + BitVec.ofNat 64 o) :=
     fun o ho => hf.word fun j hj hx => (hX _ hx).2.1 (by rw [← add_ofNat_add]; exact inRange_self (vNw h) (by omega))

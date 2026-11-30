@@ -85,7 +85,7 @@ theorem pturn {k : Nat} (hp : Placed code k)
     have h2 := hpre.lenOk
     rw [ptB_length] at h1 ⊢
     omega
-  refine Sd.extCallLv (src := fa m 32) (n := 16) hwin (wsB_ok m) hse hpc1 hM1 hsp1 hdi1 hsi1 hdx1 (by decide) sM sN sW
+  refine extCallT (src := fa m 32) (n := 16) hwin (wsB_ok m) hse hpc1 hM1 hsp1 hdi1 hsi1 hdx1 (by decide) sM sN sW
     sV sG hlen fun st2 hpc2 hsp2 hM2 hcs2 _ => ?_
   rw [hb, ← ptB_succ] at hM2
   have hk2 := hM2.cf.kept

@@ -10,7 +10,8 @@ Every cut runs with RSP 16 above `B G m` (`ByteVecKit`'s frame, the calls' RSP) 
 bytes so far, every other byte as `Xf` allows. The cuts: the point loop's head at element `i` (`A28`), past the point
 (`A38`), the stream loop's head at element `j` (`A70`), past the stream (`A86`), the phases' loop head at phase `p`
 (`A102`), the exit (`A513`). `Steps` states the seven steps between them (the phase step is `ToBytesPhase`'s);
-`spec_of_steps` assembles the contract by the loops' measures.
+`spec_of_steps` assembles the contract by the loops' measures. `Mid` here is `ByteVecKit.Mid` with `Lv`: every registry
+entry at a byte of data memory at the entry as it was (`PostT`: `Post` with it).
 -/
 
 namespace X86.Pilot.ToBytes
@@ -41,7 +42,26 @@ def stB (m : MachineData) (j : Nat) : List UInt8 :=
 abbrev fa (m : MachineData) (o : Nat) : BitVec 64 := B G m + BitVec.ofNat 64 o
 
 section
-variable [AllocModel] [XHost]
+variable [AllocModel]
+
+/-- Every registry entry at a byte of data memory at the entry as it was. -/
+def Lv (m : MachineData) (d : DataMem) : Prop := ∀ q, (m.dmem.get? q).isSome → live d q = live m.dmem q
+
+/-- **What every cut keeps**: `ByteVecKit.Mid`, and `Lv`. -/
+structure Mid (G : Geo) (ws : List (Nat × BitVec 64)) (m : MachineData) (bs : List UInt8) (d : MachineData) : Prop
+    extends ByteVecKit.Mid G ws m bs d where
+  lv : Lv m d.dmem
+
+/-- `Mid` from `ByteVecKit.Mid` and an earlier `Mid` whose registry entries at data memory at the entry are kept. -/
+theorem Mid.ofLv {G : Geo} {ws ws0 : List (Nat × BitVec 64)} {m d d' : MachineData} {bs bs0 : List UInt8}
+    (h : ByteVecKit.Mid G ws m bs d') (hM : Mid G ws0 m bs0 d)
+    (hl : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live d.dmem q) : Mid G ws m bs d' :=
+  ⟨h, fun q hq => (hl q hq).trans (hM.lv q hq)⟩
+
+/-- `Post`, and every registry entry at a byte of data memory at the entry kept. -/
+def PostT (m m' : MachineData) : Prop := Post m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q
+
+variable [XHost]
 
 /-- **The point loop's head** (28) at element `i`. -/
 structure A28 (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -100,7 +120,7 @@ structure A513 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- Returned with the postcondition. -/
 def Ret (m : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
+  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostT m st.data
 
 /-- **The steps**: the entry, a point turn, past the point, a stream turn, past the stream, a phase, the exit. -/
 structure Steps (k : Nat) : Prop where
@@ -116,7 +136,7 @@ structure Steps (k : Nat) : Prop where
   exit : ∀ m, Pre m → ∀ st, A513 k m st → Eventually (stepX) (Ret m) st
 
 /-- **The contract from the steps.** -/
-theorem spec_of_steps {k : Nat} (hs : Steps k) : Spec (Host.addrOf k) Pre Post := by
+theorem spec_of_steps {k : Nat} (hs : Steps k) : Spec (Host.addrOf k) Pre PostT := by
   intro m hpre
   have hE : ∀ st, A513 k m st → Eventually (stepX) (Ret m) st := hs.exit m hpre
   have hP : ∀ p st, A102 k m p st → Eventually (stepX) (A513 k m) st := by

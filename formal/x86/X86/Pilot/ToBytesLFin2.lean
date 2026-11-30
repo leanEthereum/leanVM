@@ -146,7 +146,7 @@ theorem fin2 {k : Nat} (hp : Placed code k)
     have hdi1 : reg st1.data .rdi = V G m := (reg_of hm1 b5).trans (eval_ptr rfl 120)
     have hlen := lb430_le hpre hA.lt hA.hl t
     have hdN : 0 < dN m p := by omega
-    refine Sd.extCallLv (src := fa m 32) (n := 32) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp1 hdi1
+    refine extCallT (src := fa m 32) (n := 32) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp1 hdi1
       ((reg_of hm1 b4).trans (eval_ptr rfl 32))
       ((reg_of hm1 b3).trans ((eval_ptr rfl 64).trans (add_ofNat_add _ 32 32)))
       (by decide) tM tN tW tV tG (by omega) fun st2 hpc2 hsp2 hM2 hcs2 hPL => ?_

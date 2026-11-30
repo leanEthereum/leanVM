@@ -112,7 +112,11 @@ theorem afterFree {m d d' : MachineData} {ws : List (Nat × BitVec 64)} {bs : Li
       have h2 := inRange_self (i := 0) o4 (by omega)
       rw [BitVec.add_zero] at h2
       exact h3 h2
-  refine Mid.keepG hM hafr hk' hsvo.2.2 hX hlv fun x hx j hj hin => ?_
+  refine Mid.keepG (hl := fun q hq => hoth q fun e => by
+    have h0 := hb.fresh 0 (by omega)
+    rw [BitVec.add_zero, ← e] at h0
+    rw [h0] at hq
+    exact absurd hq (by decide)) hM hafr hk' hsvo.2.2 hX hlv fun x hx j hj hin => ?_
   obtain ⟨o1, o2⟩ := hws x hx
   rw [← add_ofNat_add] at hin
   have e := toNat_add_ofNat (B G m) (x.1 + j) (by omega_only [hB, hE, o2, hj])

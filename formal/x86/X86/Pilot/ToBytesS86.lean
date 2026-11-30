@@ -53,7 +53,7 @@ variable [AllocModel]
 /-- **A word added to the frame's words.** -/
 theorem Mid.add {m d : MachineData} {ws : List (Nat × BitVec 64)} {bs : List UInt8} (hM : Mid G ws m bs d) {o : Nat}
     {v : BitVec 64} (hw : word d.dmem (B G m + BitVec.ofNat 64 o) = v) : Mid G (ws ++ [(o, v)]) m bs d := by
-  refine ⟨⟨fun p hp => ?_, hM.cf.df, hM.cf.kept⟩, hM.vec, hM.fr⟩
+  refine ⟨⟨⟨fun p hp => ?_, hM.cf.df, hM.cf.kept⟩, hM.vec, hM.fr⟩, hM.lv⟩
   rcases List.mem_append.mp hp with hp | hp
   · exact hM.cf.words p hp
   · simp only [List.mem_singleton] at hp
@@ -104,7 +104,7 @@ theorem s86 {k : Nat} (hp : Placed code k)
     rw [enc_eq, preBytes_eq] at h2
     simp only [List.length_append, u32le, List.length_map, List.length_range] at h2
     omega
-  refine Sd.extCallLv (src := fa m 32) (n := 4) hwin (ws70_ok m) hse hpc1 hM1
+  refine extCallT (src := fa m 32) (n := 4) hwin (ws70_ok m) hse hpc1 hM1
     ((reg_of hm1 a6).trans (eval_ptr rfl 8)) ((reg_of hm1 a5).trans (eval_ptr rfl 120))
     ((reg_of hm1 a4).trans (eval_ptr rfl 32)) ((reg_of hm1 a3).trans ((eval_ptr rfl 36).trans (add_ofNat_add _ 32 4)))
     (by decide) sM sN sW sV sG hlen fun st2 hpc2 hsp2 hM2 hcs2 _ => ?_

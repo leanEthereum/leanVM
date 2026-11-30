@@ -81,7 +81,7 @@ theorem li {k : Nat} (hp : Placed code k)
     omega_only [e1, e2, e4, e5, hw, hz]
   have hsp : rspOf st1.data = B G m + BitVec.ofNat 64 8 := (reg_of hm1 a7).trans (eval_ptr rfl 8)
   have hdi : reg st1.data .rdi = V G m := (reg_of hm1 a5).trans (eval_ptr rfl 120)
-  refine Sd.extCallLv (src := fa m 32) (n := 8) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp hdi
+  refine extCallT (src := fa m 32) (n := 8) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp hdi
     ((reg_of hm1 a4).trans (eval_ptr rfl 32)) ((reg_of hm1 a3).trans ((eval_ptr rfl 40).trans (add_ofNat_add _ 32 8)))
     (by decide) tM tN tW tV tG hlen fun st2 hpc2 hsp2 hM2 hcs2 hP2 => ?_
   rw [hb, ← qb328_succ hz hw] at hM2

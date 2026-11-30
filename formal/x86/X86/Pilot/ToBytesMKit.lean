@@ -237,7 +237,7 @@ theorem mslot {m d d' : MachineData} (hwin : Win G m) {ws : List (Nat × BitVec 
     rcases hX x hx with h | h
     · exact .inl (hFw x h).1
     · exact .inr (.inr (none_of_in hb.fresh h))
-  refine ⟨⟨hcf, hv', hfr⟩, ?_, ?_⟩
+  refine ⟨Mid.ofLv ⟨hcf, hv', hfr⟩ hM fun q _ => hlv q, ?_, ?_⟩
   · refine ⟨hb.nz, by rw [hlv]; exact hb.lv, fun i hi => ?_, hnw, hb.reg, hb.fresh, fun h0 => ?_⟩
     · cases h : d'.dmem.get? (nb + BitVec.ofNat 64 i) with
       | some _ => rfl

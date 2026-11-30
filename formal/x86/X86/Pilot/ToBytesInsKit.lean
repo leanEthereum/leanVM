@@ -112,16 +112,17 @@ theorem vecOk_keepG {m : MachineData} {d d' : DataMem} {bs : List UInt8} (hv : V
       exact hv.bytes
 
 /-- **`Mid` through a change** in `Xf`, off the output vector's header and buffer and the caller's words, the
-vector's registry entry kept. -/
+vector's registry entry and those at data memory at the entry kept. -/
 theorem Mid.keepG {ws : List (Nat × BitVec 64)} {m d d' : MachineData} {bs : List UInt8} (hM : Mid G ws m bs d)
     {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X) (hk : Kept m.dmem d'.dmem) (hdf : d'.df = d.df)
     (hX : ∀ q, X q → Xf G m q ∧ ¬InRange (V G m) 24 q ∧
       (capW d.dmem (V G m) ≠ 0 → ¬InRange (ptrW d.dmem (V G m)) (capW d.dmem (V G m)) q))
     (hlv : capW d.dmem (V G m) ≠ 0 → live d'.dmem (ptrW d.dmem (V G m)) = live d.dmem (ptrW d.dmem (V G m)))
-    (hws : ∀ p ∈ ws, ∀ j < 8, ¬X (B G m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j)) : Mid G ws m bs d' :=
-  ⟨⟨hM.cf.words.keep hf hws, hdf.trans hM.cf.df, hk⟩,
+    (hws : ∀ p ∈ ws, ∀ j < 8, ¬X (B G m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j))
+    (hl : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live d.dmem q) : Mid G ws m bs d' :=
+  Mid.ofLv ⟨⟨hM.cf.words.keep hf hws, hdf.trans hM.cf.df, hk⟩,
     vecOk_keepG hM.vec hf (fun q hq => (hX q hq).2.1) (fun h0 q hq => (hX q hq).2.2 h0) hlv,
-    (hM.fr.trans hf).mono fun q hq => hq.elim id fun hq => (hX q hq).1⟩
+    (hM.fr.trans hf).mono fun q hq => hq.elim id fun hq => (hX q hq).1⟩ hM hl
 
 omit [AllocModel] in
 /-- What was data memory at the entry stays so through a callee freeing only bytes that were not. -/

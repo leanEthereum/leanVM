@@ -25,7 +25,7 @@ theorem spec_of_parts {k : Nat} (hp : Placed code k)
     (hse1 : Spec (Labels.label X86.Code.F.Spec_extend.sym) SpecExtend.Pre SpecExtend.PostLv)
     (hse3 : Spec (Labels.label X86.Code.F.Spec_extend_3.sym) SpecExtend.Pre SpecExtend.PostLv)
     (hentry : ∀ m, Pre m → Eventually (stepX) (fun st => A28 k m 0 st ∨ A38 k m st) ⟨m, Host.addrOf k⟩)
-    (hph : PSteps k) : Spec (Host.addrOf k) Pre Post :=
+    (hph : PSteps k) : Spec (Host.addrOf k) Pre PostT :=
   spec_of_steps ⟨hentry, fun _ h i st hA => pturn hp hse1 h i st hA, fun _ h st hA => s38 hp hse3 h st hA,
     fun _ h j st hA => sturn hp hse3 h j st hA, fun _ h st hA => s86 hp hse3 h st hA,
     fun m h p st hA => phase_of_steps hph m h p st hA, fun _ h st hA => exit513 hp h st hA⟩

@@ -145,7 +145,7 @@ theorem s38 {k : Nat} (hp : Placed code k)
       rw [stB_length m _ (Nat.le_refl _)] at h1
       rw [ptB_length]
       omega_only [h1, h2]
-    refine Sd.extCallLv (src := fa m 32) (n := 4) hwin (ws70_ok m) hse hpc1 hM1'
+    refine extCallT (src := fa m 32) (n := 4) hwin (ws70_ok m) hse hpc1 hM1'
       ((reg_of hm1 a5).trans (eval_ptr rfl 8)) ((reg_of hm1 a4).trans (eval_ptr rfl 120))
       ((reg_of hm1 a3).trans (eval_ptr rfl 32)) ((reg_of hm1 a2).trans ((eval_ptr rfl 36).trans (add_ofNat_add _ 32 4)))
       (by decide) tM tN tW tV tG hlen fun st2 hpc2 hsp2 hM2 hcs2 _ => ?_

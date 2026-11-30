@@ -158,7 +158,12 @@ theorem s466 {k : Nat} (hp : Placed code k) (hlibc : Alloc.Libc) {m : MachineDat
           exact (inRange_iff (by omega_only [wN])).mpr
             ⟨by omega_only [this, hB, hWc], by omega_only [this, hB, hWc]⟩
         exact .inl h'
-  have hM2 : Mid G (ws411 m p c q nb l) m (b351 m p (l + 1)) st2.data := ⟨hcf2, hv2, hfr⟩
+  have hM2 : Mid G (ws411 m p c q nb l) m (b351 m p (l + 1)) st2.data :=
+    Mid.ofLv ⟨hcf2, hv2, hfr⟩ hM1 fun x hx => hlvo x fun e => by
+      have h0 := hbf1.fresh 0 (by omega)
+      rw [BitVec.add_zero, ← e] at h0
+      rw [h0] at hx
+      exact absurd hx (by decide)
   have hdv2 : DV m p c q (dIdx m p) st2.data.dmem := by
     refine hdv1.lchg hwin hfr2 (fun h0 i hi hx => ?_) hXV fun h0 => hlvo _ ?_
     · have hq := hdv1.buf h0

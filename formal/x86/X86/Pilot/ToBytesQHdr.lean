@@ -61,7 +61,7 @@ theorem hdr {k : Nat} (hp : Placed code k)
   rw [hhW] at hb1
   have hsp1 : rspOf st1.data = B G m + BitVec.ofNat 64 8 := (reg_of hm1 a6).trans (eval_ptr rfl 8)
   have hdi1 : reg st1.data .rdi = V G m := (reg_of hm1 a5).trans (eval_ptr rfl 120)
-  refine Sd.extCallLv (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp1 hdi1
+  refine extCallT (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc1 hM1 hsp1 hdi1
     ((reg_of hm1 a4).trans (eval_ptr rfl 32)) ((reg_of hm1 a3).trans ((eval_ptr rfl 36).trans (add_ofNat_add _ 32 4)))
     (by decide) tM tN tW tV tG (by omega_only [htot, hL0]) fun st2 hpc2 hsp2 hM2 hcs2 hP2 => ?_
   rw [hb1] at hM2
@@ -87,7 +87,7 @@ theorem hdr {k : Nat} (hp : Placed code k)
   rw [hlW] at hb3
   have hsp3 : rspOf st3.data = B G m + BitVec.ofNat 64 8 := (reg_of hm3 b5).trans (eval_ptr rfl 8)
   have hdi3 : reg st3.data .rdi = V G m := (reg_of hm3 b4).trans (eval_ptr rfl 120)
-  refine Sd.extCallLv (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc3 hM3 hsp3 hdi3
+  refine extCallT (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc3 hM3 hsp3 hdi3
     ((reg_of hm3 b3).trans (eval_ptr rfl 32)) ((reg_of hm3 b2).trans ((eval_ptr rfl 36).trans (add_ofNat_add _ 32 4)))
     (by decide) tM tN tW tV tG (by simp only [List.length_append, qu32_len]; omega_only [htot, hL0])
     fun st4 hpc4 hsp4 hM4 hcs4 hP4 => ?_
@@ -136,7 +136,7 @@ theorem hdr {k : Nat} (hp : Placed code k)
   rw [hrow] at hb5
   have hsp5 : rspOf st5.data = B G m + BitVec.ofNat 64 8 := (reg_of hm5 d6).trans (eval_ptr rfl 8)
   have hdi5 : reg st5.data .rdi = V G m := (reg_of hm5 d5).trans (eval_ptr rfl 120)
-  refine Sd.extCallLv (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc5 hM5 hsp5 hdi5
+  refine extCallT (src := fa m 32) (n := 4) hwin (WsOk.of_check rfl) hse hpc5 hM5 hsp5 hdi5
     ((reg_of hm5 d4).trans (eval_ptr rfl 32)) ((reg_of hm5 d3).trans ((eval_ptr rfl 36).trans (add_ofNat_add _ 32 4)))
     (by decide) tM tN tW tV tG (by simp only [List.length_append, qu32_len]; omega_only [htot, hL0])
     fun st6 hpc6 hsp6 hM6 hcs6 hP6 => ?_

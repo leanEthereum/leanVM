@@ -101,7 +101,7 @@ theorem sturn {k : Nat} (hp : Placed code k)
     rw [stB_length m j (by omega)] at ⊢
     rw [stB_length m _ (Nat.le_refl _)] at hlen0
     omega
-  refine Sd.extCallLv (src := fa m 32) (n := 8) hwin (ws70_ok m) hse hpc1 hM1
+  refine extCallT (src := fa m 32) (n := 8) hwin (ws70_ok m) hse hpc1 hM1
     ((reg_of hm1 a6).trans (eval_ptr rfl 8)) ((reg_of hm1 a5).trans (eval_ptr rfl 120))
     ((reg_of hm1 a4).trans (eval_ptr rfl 32)) ((reg_of hm1 a3).trans ((eval_ptr rfl 40).trans (add_ofNat_add _ 32 8)))
     (by decide) sM sN sW sV sG hlen1 fun st2 hpc2 hsp2 hM2 hcs2 _ => ?_
@@ -136,7 +136,7 @@ theorem sturn {k : Nat} (hp : Placed code k)
     rw [stB_length m _ (Nat.le_refl _)] at hlen0
     simp only [le8, List.length_map, List.length_range]
     omega
-  refine Sd.extCallLv (src := fa m 32) (n := 8) hwin (ws70_ok m) hse hpc3 hM3
+  refine extCallT (src := fa m 32) (n := 8) hwin (ws70_ok m) hse hpc3 hM3
     ((reg_of hm3 b6).trans (eval_ptr rfl 8)) ((reg_of hm3 b5).trans (eval_ptr rfl 120))
     ((reg_of hm3 b4).trans (eval_ptr rfl 32)) ((reg_of hm3 b3).trans ((eval_ptr rfl 40).trans (add_ofNat_add _ 32 8)))
     (by decide) sM sN sW sV sG hlen2 fun st4 hpc4 hsp4 hM4 hcs4 _ => ?_

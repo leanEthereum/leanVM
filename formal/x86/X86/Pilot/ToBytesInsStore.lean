@@ -86,7 +86,8 @@ theorem storeStep {m d d' : MachineData} {bs : List UInt8} {p len pos : Nat} {c 
       rw [inRange_iff hb.nw, toNat_add_ofNat _ _ (by omega)] at h'
       omega_only [h', this, ht]
   have hlvE := MallocKit.live_eq hf hreg
-  have hM1 := Mid.keepG (Mid.sub hM (ws131l_sub m p c q len)) hf (hk0.trans hk) hdf hX (fun _ => hlvE _)
+  have hM1 := Mid.keepG (hl := fun q _ => hlvE q) (Mid.sub hM (ws131l_sub m p c q len)) hf (hk0.trans hk) hdf hX
+    (fun _ => hlvE _)
     fun x hx j hj hin => by
       obtain ⟨o1, o2, o3⟩ := ws131l_off m p c q x hx
       rw [← add_ofNat_add] at hin
