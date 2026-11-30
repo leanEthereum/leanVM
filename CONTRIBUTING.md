@@ -30,7 +30,7 @@ A question costs minutes; a plausible guess that gets merged costs far more.
   - what changes and why, in two or three sentences first;
   - each check you ran: its command, its result and the commit it ran on;
   - the known gaps: what is not done, not checked, or still open;
-  - for a change to a headline statement (a field of `Theorems` in `formal/Statement/Theorems.lean`, or what it names), the statement before and after in a `text` block, and how the two relate (equivalent, stronger, or weaker and why).
+  - for a change to a definition or statement in `formal/Statement/`, the items [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) ("The trusted statement") lists, among them the statement before and after in a `text` block and how the two relate.
 
   One shape that works: The problem, The idea, Example (one small case with real values), For reviewers (the decisions to question), Checks. A bug fix may say the same under The bug and Evidence.
 - Claim only what a check or a source shows. Leave out what the diff already shows.

@@ -15,9 +15,11 @@ Every change to `Statement/` changes what is proved, and the maintainers decide 
 1. a proved relation between the old and the new statement, kept in a proof project's tests (as `lean_vm/tests/LeanVMTests/Statement/` does): an equivalence, or the implication that shows the new one is stronger, or, if it is weaker, why it must be;
 2. one witness that satisfies all the new statement's hypotheses together, at the deployed parameters (two hypotheses can each have a witness and still exclude each other);
 3. `LIMITATIONS.md` changed in step;
-4. the statement before and after in the description, in a `text` block, and how the two relate.
+4. the changed definitions and statements before and after in the description, in a `text` block, and how the two relate.
 
-Definitions:
+A change that leaves every definition and statement as it was (a docstring, a comment, an import) needs none of these; say so in the description.
+
+### Definitions
 
 - State meaning, not mechanism. A definition names a concept that exists without the code that uses it; the constraint-shaped or loop-shaped form is a lemma about it.
 - Know which source is authoritative. **Transcribed** content (the verifier, the ISA, hash inputs and domain separators, encodings, the guest's bytecode) follows the Rust and the guest: if the Lean and the Rust disagree, the Lean is wrong, or the disagreement is a finding. **Specified** content (models, games, security properties, the end statements) follows `doc/leanvm` and the papers: if the Rust disagrees, that is a finding about the Rust.
@@ -26,17 +28,21 @@ Definitions:
 - No `!` accessor, `panic!` or junk value (`x / 0 = 0`, an out-of-range index) standing in for a case the source rejects, unless the source has the same default.
 - Never add a definition only to make a proof go through. It trades a proof gap for permanent API.
 
-Hypotheses:
+### Hypotheses
 
 - Every hypothesis is forced by the mathematics (say which instance breaks without it) or is a real interface obligation the caller owes. Anything else is a defect.
 - When a proof is hard, the statement does not move. None of these is an answer to a hard proof: strengthen a hypothesis; weaken a conclusion (`↔` to `→`, `=` to `≤`); specialise a variable or a parameter; add a side condition to dodge an edge case; redefine the object; move a check of the verifier into an assumption; restrict the stack sizes, rates or message lengths the statement covers; assume a hash injective where collision resistance is what holds. Prove it, refute it, or leave it out and say so.
 - A hypothesis that must be added is named in the description, with why it cannot be avoided and what a caller that cannot discharge it loses.
 
-Vacuity and tautology both compile, and no gate catches them:
+### Vacuity and tautology
+
+Both compile, and no gate catches them:
 
 - No degenerate definition: an `else True` branch, an empty relation, a bound that is not below one at the deployed parameters.
 - No structure field of type `True`, no theorem concluding `True`, no `∃ x, ..., True`, no `variable` hypothesis that assumes or trivially entails the conclusion, and no public declaration whose conclusion collapses to `True`. Judge by meaning, not by spelling.
 - The substitution test: if the object were replaced by another of the same shape (another verifier, another hash, another bound), would the statement still hold by the same proof? Then it restates rather than specifies.
+
+### Headline theorems
 
 Headline theorems are read by people who do not read Lean every day. Each field of `Theorems`, and each end statement it names, has a docstring of one line or a few saying what it means in words, with its hypotheses in words. No proof narration.
 

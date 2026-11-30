@@ -7,7 +7,7 @@ description: Make a leanVM branch that touches formal/ ready for review. Runs th
 
 A green build does not find a wrong statement or a false claim in the description. This is the pass that does, before a reviewer spends time on it. The rules are `CONTRIBUTING.md` ("Pull requests") and `formal/CONTRIBUTING.md`.
 
-**Done means:** the gates for what changed pass and their results are in the description; every theorem the description names has the axioms it claims; no stale reference remains; the description has the repository's shape and claims only what a check shows; the title is a conventional commit; `formal-review` on your own diff leaves no important finding; no scratch file is in the branch.
+**Done means:** the gates for what changed pass and their results are in the description; every theorem the description names has the axioms it claims; no stale reference remains; the description gives what `CONTRIBUTING.md` asks for and claims only what a check shows; the title is a conventional commit; `formal-review` on your own diff leaves no important finding; no scratch file is in the branch.
 
 ## 1. Scope
 
@@ -44,7 +44,7 @@ Also search the diff for status words (skeleton, still open, not yet proven), pl
 
 ## 6. The description
 
-Give what `CONTRIBUTING.md` ("Pull requests", "AI agents") asks for, under the headings that suit the change: what changes and why; each check with its command, result and the commit it ran on; the known gaps; for a headline statement, the before and after and how they relate; the agents used and how. Claim only what a check or source shows; leave out what the diff shows. Draft it in a file outside the repository.
+Give what `CONTRIBUTING.md` ("Pull requests", "AI agents") asks for, under the headings that suit the change: what changes and why; each check with its command, result and the commit it ran on; the known gaps; for a change to a definition or statement in `formal/Statement/`, the items of `formal/CONTRIBUTING.md`, "The trusted statement"; the agents used and how. Claim only what a check or source shows; leave out what the diff shows. Draft it in a file outside the repository.
 
 ## 7. The title
 

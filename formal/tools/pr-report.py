@@ -14,9 +14,10 @@ What it reports, from the lines the diff adds (or removes, where said):
   configuration); in the trusted files and `Prover/`, the declarations added, removed or changed (a changed
   declaration is one whose lines, docstring included, the diff touches) and the code lines outside every declaration
   (`import`, `open`, `variable`, `notation`, ...) added or removed; the fields added to or removed from
-  `structure Theorems`; whether `formal/LIMITATIONS.md` changed with them, or alone; files changed under `guests/`
-  and `crates/zkdsl_compiler/`, which can change the guest's bytecode and so the generated `Statement/Data/`. A
-  renamed or moved file counts as removed at its old path and added at its new one.
+  `structure Theorems`; whether `formal/LIMITATIONS.md` changed with them, or alone; whether files under `guests/`
+  or `crates/zkdsl_compiler/` changed, which can change the guest's bytecode and so the generated
+  `Statement/Data/`. A renamed or moved file counts as removed at its old path and added at its new one, so its long
+  declarations count as new.
 * Budgets and suppressions in `.lean` files: `set_option` of `maxHeartbeats`, `maxRecDepth`, `synthInstance.*` or
   `linter.*`, and `@[nolint`, added and removed.
 * Leftovers in `.lean` files: `#eval`, `#print`, `#check`, `#reduce` (except under `#guard_msgs`, in `tests/`,
@@ -219,17 +220,20 @@ def statement(files, base):
                 out += [finding(path, 1, f"field `Theorems.{f}` {verb}") for f in sorted(fields)]
     changed = [f"- {k}: {', '.join(v)}" for k, v in kinds.items() if v]
     lim = "formal/LIMITATIONS.md" in files
-    guest = [finding(p, 1, "can change the guest's bytecode, so the generated `Statement/Data/`: a possible "
-                     "statement change") for p in sorted(files) if p.startswith(GUEST_INPUTS)]
-    not_checked = "whether the change is right; namespaces (one entry per kind and name)."
+    paths = [p for p in sorted(files) if p.startswith(GUEST_INPUTS)]
+    guest = [finding(paths[0], 1, f"{len(paths)} guest or compiler files changed, this one first: they can change "
+                     "the guest's bytecode, so the generated `Statement/Data/`, a possible statement change")
+             ] if paths else []
+    not_checked = ("whether the change is right; namespaces (one entry per kind and name); other crates the guest's "
+                   "bytecode reads constants from (such as `aggregation`'s placeholders).")
     if not changed:
         head = ["No file under `formal/Statement/` changed."]
         if lim:
             head.append(finding("formal/LIMITATIONS.md", 1, "changed alone: check it still matches the end statements"))
         return SECTIONS.append(("The statement", head + guest, not_checked))
     loud = any(v for k, v in kinds.items() if k != "Fast, Lemmas")
-    head = ["**This PR changes files of the trusted statement.** If what is proved changed, the description "
-            "shows the statement before and after and how they relate." if loud else
+    head = ["**This PR changes files of the trusted statement.** If a definition or statement changed, the "
+            "description carries what `formal/CONTRIBUTING.md` (\"The trusted statement\") asks for." if loud else
             "Only `Statement/Fast/` or `Statement/Lemmas/` changed: proofs for speed and laws, not what a "
             "reviewer reads."]
     head.append(f"`formal/LIMITATIONS.md` {'changed' if lim else 'did not change'} with it.")

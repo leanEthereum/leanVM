@@ -30,7 +30,7 @@ Did anything under `formal/Statement/` change, outside `Fast/` and `Lemmas/`? Di
 
 - Compare old and new for each changed definition and theorem, quantifiers and their order included, and look for each move the "Hypotheses" list rules out.
 - Vacuity and tautology: is there one witness for all the new hypotheses together? Does the substitution test fail? Any of the degenerate forms? (`formal-statements`, `references/vacuity.md`.)
-- Are the four items there: the relation between old and new, proved and kept in tests; the witness; `LIMITATIONS.md` in step; a before and after in the description that matches the diff?
+- If a definition or statement changed, are the four items there: the relation between old and new, proved and kept in tests; the witness; `LIMITATIONS.md` in step; a before and after in the description that matches the diff? If none changed (a docstring, a comment), does the description say so, and is that true?
 - Was each new hypothesis justified in the description?
 
 ## Pass B: fidelity

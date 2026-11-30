@@ -7,9 +7,9 @@ description: Bring leanVM's formal/ proofs back to green after a change to the R
 
 A change to the Rust or the guest breaks proofs in clusters: one moved definition, one renumbered body, one new check, and dozens of failures downstream. Repair the cause, at the layer that owns it, not each failure where it shows. The recipes for each kind of change are `formal/AGENTS.md`, "Changing the spec": read the one for your change first.
 
-Three rules matter most here (`formal/CONTRIBUTING.md`): never edit a statement to make a proof pass (a statement change goes to the maintainers through `formal-statements`), never hand-edit a generated file, and never raise a budget to make a timeout go away.
+Three rules matter most here: never edit a statement to make a proof pass (`formal/CONTRIBUTING.md`; a statement change goes to the maintainers through `formal-statements`), never hand-edit a generated file, and never raise a budget before profiling the timeout and fixing what you can (`formal/AGENTS.md`, "The repository": then on one declaration, with a reason).
 
-**Done means:** `./check-all.sh lean vectors` passes from `formal/` (the real build, kernel included, the axioms and the Rust comparisons), `python3 -I scripts/check-fresh` passes from `formal/lean_vm` after a regeneration, `scripts/regen-guest.sh --check` reports nothing stale, no statement changed unless the maintainers agreed to it, and no budget was raised.
+**Done means:** `./check-all.sh lean vectors` passes from `formal/` (the real build, kernel included, the axioms and the Rust comparisons), `python3 -I scripts/check-fresh` passes from `formal/lean_vm` after a regeneration, `scripts/regen-guest.sh --check` reports nothing stale, no statement changed unless the maintainers agreed to it, and every budget raised is profiled, on one declaration and explained in its comment and the description.
 
 ## 1. Classify the change
 

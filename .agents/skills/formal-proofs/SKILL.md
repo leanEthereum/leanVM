@@ -26,7 +26,7 @@ A proof never changes the statement it proves. If it seems to need to, stop and 
 5. **Name, never point.** Use the stable names `formal/AGENTS.md` lists ("Changing the spec"). If none exists for what you need, add one through the mechanism rather than writing the number.
 6. **Shape the automation.** After a `simp` that does not close the goal, write the next goal down (`simp only [...]`, `have`, `suffices`) as `formal/CONTRIBUTING.md` asks. When a closer needs hand-fed terms, or you reach for `erw` or an `rfl` after `simp`, find or add the missing lemma instead.
 7. **Keep the cost down.** If a declaration is slow, profile it before anything else (`python3 -I tools/profile.py FILE` from `formal/`) and fix the cause; `formal/AGENTS.md` ("The repository", "Build time") lists the usual ones and when a budget may be raised.
-8. **Document.** A docstring on each load-bearing lemma; in a proof over about 50 lines, a `--` comment above each non-obvious step saying what it establishes (`formal/CONTRIBUTING.md`, "Comments and documentation").
+8. **Document.** A docstring on each load-bearing lemma; in a proof over about 50 lines, a `--` comment above each non-obvious step saying what it establishes (`formal/CONTRIBUTING.md`, "Proofs the next agent can repair" and "Comments and documentation").
 
 ## Golfing
 

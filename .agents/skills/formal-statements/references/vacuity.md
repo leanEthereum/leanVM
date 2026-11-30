@@ -4,7 +4,7 @@ Both compile, pass every gate and survive a skim. Run these before you call a st
 
 ## A witness for the hypotheses
 
-Build one concrete value that satisfies all the hypotheses at once, at the deployed parameters, as a term Lean accepts. A witness per hypothesis is not enough: two hypotheses can each be satisfiable and still exclude each other.
+Build one concrete value that satisfies all the hypotheses at once, at the deployed parameters, as a term Lean accepts. A witness per hypothesis is not enough (`formal/CONTRIBUTING.md`, "The trusted statement").
 
 ```lean
 -- the statement
