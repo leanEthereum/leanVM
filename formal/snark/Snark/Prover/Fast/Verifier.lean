@@ -87,7 +87,8 @@ end LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Prover.Fast
 
-fast_copy_modules_final Statement.LeanVmVerifier Statement.Verifier
+fast_copy_modules_final Pcs.Statement.Parameters Pcs.Statement.Multilinear Pcs.Statement.Sumcheck
+  Pcs.Statement.Whir Pcs.Statement.RingSwitch Snark.Statement.Verifier
 
 namespace LeanVM.Protocol.Verifier
 
