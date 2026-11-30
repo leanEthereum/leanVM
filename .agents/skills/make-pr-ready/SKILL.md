@@ -82,7 +82,8 @@ Record each command, its exit status and the commit it ran on. A gate you did no
 ## 4. Versions
 
 - Take the version bump and the title from `AGENTS.md`: "Versions", and the title rule in "Building and testing". Do not decide them here.
-- `protocol_version_pins_the_guest` fails when the guest's compiled bytecode changed. The `known_answer` tests of `lean_xmss` and `lean_sphincs` fail when a scheme's signatures changed. Either is a break of old proofs or signatures.
+- `protocol_version_pins_the_guest` fails when the guest's compiled bytecode changed, which is a break.
+- The `known_answer` tests of `lean_xmss` and `lean_sphincs` fail when the bytes of their pinned key or signature changed. That is evidence of a break, not proof of one. Whether a signature made before the change still verifies is a separate interoperability check. To make it, sign on the base commit and verify on the branch.
 - If the protocol itself changes (the proof system, the transcript, the layout, a check of the verifier), follow `protocol-change`.
 - Do not edit the bindings' version. release-please sets it from the titles.
 

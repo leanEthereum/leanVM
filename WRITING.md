@@ -117,7 +117,7 @@ The summary says what the call does. The second paragraph states the caller's ob
 
 The authority for `formal/` is `formal/AGENTS.md`. Where this guide and that file differ, that file holds. The general references are Mathlib's [documentation style](https://mathlib.org/contribute/doc.html) and the docstring section of the [Lean 4 style guide](https://github.com/leanprover/lean4/blob/master/doc/style.md).
 
-- **F1.** Start each file with a module docstring (`/-! ... -/`): a title, then what the file states or proves. A project's root module and each module's docstring say how its proof goes.
+- **F1.** After the imports, give each file a module docstring (`/-! ... -/`): a title, then what the file states or proves. A project's root module and each module's docstring say how its proof goes.
 - **F2.** Give a definition or a theorem a docstring (`/-- ... -/`). It states the mathematical meaning and every hypothesis that changes that meaning, in prose that reads well in an editor hover. A theorem's docstring is its statement in English.
 - **F3.** Put a transcription note or a proof step in an ordinary comment (`--` or `/- ... -/`), next to the line it explains, not in the docstring.
 - **F4.** In `formal/Statement/`, a comment describes each definition in its own terms and cites no Rust: no file, crate or Rust item. It can cite Lean names, the specifications in `doc/`, standards, papers and the guest's items. Outside `formal/Statement/`, cite by name, never by line number.

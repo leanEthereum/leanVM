@@ -24,15 +24,15 @@ A change that breaks old proofs or signatures lands in one pull request, in ever
 
 A change to the guest's bytecode alone, or to a scheme's signatures or keys, is a break that touches neither prover tree. Follow step 5 and step 7 for it. An optimization that keeps the proof bytes is neither, and it lands in the experimental tree alone.
 
-These tests show some breaks, on the branch:
+These tests point to a break, on the branch:
 
 ```sh
 cargo test --release -p aggregation protocol_version_pins_the_guest   # the guest moved
-cargo test --release -p lean_xmss known_answer                        # leanXMSS signatures changed
-cargo test --release -p lean_sphincs known_answer                     # leanSPHINCS signatures changed
+cargo test --release -p lean_xmss known_answer                        # leanXMSS's pinned bytes changed
+cargo test --release -p lean_sphincs known_answer                     # leanSPHINCS's pinned bytes changed
 ```
 
-No test pins the proof's bytes across commits: `identical_proofs` compares the two trees on one commit. Decide a change to the proof system from the diff.
+A `known_answer` failure says that a pinned key or signature changed its bytes. Whether a signature made before the change still verifies is a separate check. To make it, sign on the base commit and verify on the branch. No test pins the proof's bytes across commits: `identical_proofs` compares the two trees on one commit. Decide a change to the proof system from the diff.
 
 ## 2. The specification first
 
