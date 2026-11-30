@@ -26,7 +26,7 @@ section
 variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 /-- **`round`'s precondition at a high round's call.** -/
-theorem rd_pre (hpre : Pre K Kc m) (hKc : 480 ≤ Kc) {d : MachineData} (hE : Env0 K m d)
+theorem rd_pre (hpre : Pre K Kc m) (hKc : 784 ≤ Kc) {d : MachineData} (hE : Env0 K m d)
     (himg : X86.Code.ImageLoaded d) (hH : Heap K m d.dmem (hs5 m) []) (hsp : rspOf d = R0 m)
     (hdi : reg d .rdi = fa m 488) (hsi : reg d .rsi = fa m 232) (hdx : reg d .rdx = fa m 56)
     (hcx : reg d .rcx = fa m 128) (h8 : reg d .r8 = fa m 80) {f : Fs} (hfs : FsAt m d.dmem f)
@@ -64,7 +64,8 @@ theorem rd_pre (hpre : Pre K Kc m) (hKc : 480 ≤ Kc) {d : MachineData} (hE : En
     by unfold Apart; omega_only [hW, hw4, hw, h1, h2, h4, hr0, g], hE.df⟩, by rw [hsp]; exact hal, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, hE.rcAt hpre, hE.map hpre mT, hpre.tAl, himg, ?_,
     fun l hl => ⟨(hpre.tbls l (List.mem_cons_of_mem _ hl)).1, (hpre.tbls l (List.mem_cons_of_mem _ hl)).2.1⟩⟩,
-    by rw [eS]; exact hfs.2, by rw [eU]; exact hu2, hKc, ro_nw hpre mR, (hpre.tbls ".LCPI.Leaves_4f5325c5.5" (by simp)).2.2, ?_⟩
+    by rw [eS]; exact hfs.2, by rw [eU]; exact hu2, hKc, ro_nw hpre mR,
+    (hpre.tbls ".LCPI.Leaves_4f5325c5.5" (by simp)).2.2, ?_, ?_⟩
   · rw [eS, hfs.1]; exact hg
   · rw [eS, hfs.1]; exact hpd
   · rw [eS]; exact (win_part hpre hE.win s1 s2).1
@@ -93,6 +94,9 @@ theorem rd_pre (hpre : Pre K Kc m) (hKc : 480 ≤ Kc) {d : MachineData} (hE : En
     obtain ⟨a, b, -⟩ := hhd v hv
     unfold Apart
     omega_only [a, b, g, hw, h1]
+  · rw [eS]
+    unfold Apart
+    omega_only [s1, s2, g, hw, h1]
 
 end
 

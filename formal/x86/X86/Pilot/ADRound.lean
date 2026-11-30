@@ -37,12 +37,14 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
   rd : RoundAD.Pre K m
   g0 : word m.dmem (selfOf m) = 0
   u2 : 2 ≤ lenAt m.dmem (uOf m)
-  kLo : 480 ≤ K
+  kLo : 784 ≤ K
   rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
   /-- `fold`'s table apart from the registry (`DRd.Pre.tG`). -/
   tG : Apart (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec 16 base size
   /-- The vectors' headers apart from the registry (`DRd.Pre.hG`). -/
   hG : ∀ v ∈ hdrs m, Apart v 24 base size
+  /-- The state apart from the registry (`DRd.Pre.sG`). -/
+  sG : Apart (selfOf m) 232 base size
 
 /-- **`round`'s postcondition** (`DRd.Post`). -/
 def Post (K : Nat) (m m' : MachineData) : Prop :=

@@ -21,6 +21,10 @@ words observed (`absorb`, tag 1), the inlined `sample` (`keccak_f`, the rate zer
 words, `reserve(0)` (the empty nonce), `challenges.push`, then each table folded (`multilinear::fold`), the old block
 freed and the new header stored.
 
+The present code has a frame of 224 bytes (with the return address of its calls), calls `grind_from` (at 0 bits, its
+560-byte frame the deepest callee: `kLo` covers 784 bytes below the return address) and multiplies through
+`lanes::x86::mul`. `X86.Auto.DRdA` proves it against this contract.
+
 `Pre` is `ADCallees.RoundAD.Pre` with six more facts the binary needs: the held challenge's whole tag word zero
 (`absorb` traps on any nonzero word, `fsOf` reads its low bit), `u` at least two long (`fold`'s precondition on a
 non-dangling block), the stack, Keccak's round constants not wrapping (`absorb`'s and `keccak_f`'s preconditions),
@@ -74,13 +78,15 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
   rd : RoundAD.Pre K m
   g0 : word m.dmem (selfOf m) = 0
   u2 : 2 ≤ lenAt m.dmem (uOf m)
-  kLo : 480 ≤ K
+  kLo : 784 ≤ K
   /-- Keccak's round constants do not wrap (`absorb` and `keccak_f` ask it). -/
   rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
   /-- `fold`'s table `G_SPILL` apart from the registry (`fold`'s precondition). -/
   tG : Apart (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec 16 base size
   /-- The headers apart from the registry (`reserve`'s and `grow_one`'s preconditions). -/
   hG : ∀ v ∈ hdrs m, Apart v 24 base size
+  /-- The state apart from the registry. -/
+  sG : Apart (selfOf m) 232 base size
 
 /-- **`round`'s postcondition**: `RoundAD.Post` with each vector's block new (`NewB`) and the new layout separated;
 no challenge held as a whole word; every registry entry at a byte of data memory outside the old blocks kept. -/

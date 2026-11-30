@@ -48,7 +48,7 @@ variable [XHost]
 /-- **The frame and the stack as numbers.** -/
 theorem geo (hpre : Pre K m) :
     (B m).toNat + 152 = (rspOf m).toNat ∧ (W K m).toNat + stack + K = (rspOf m).toNat ∧
-      (rspOf m).toNat + 8 ≤ 2 ^ 64 ∧ 480 ≤ K ∧ stack + K ≤ (rspOf m).toNat := by
+      (rspOf m).toNat + 8 ≤ 2 ^ 64 ∧ 784 ≤ K ∧ stack + K ≤ (rspOf m).toNat := by
   have h1 := hpre.rd.stk.sp
   have h2 := hpre.rd.stk.wNw
   have hk := hpre.kLo
