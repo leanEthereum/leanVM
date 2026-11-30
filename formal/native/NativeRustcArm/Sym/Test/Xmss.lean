@@ -6,13 +6,14 @@ public import NativeRustcArm.Code.Xmss.XmssVerify.Names
 public import NativeRustcArm.Sym
 
 /-!
-# The executor on `xmss_verify`'s first blocks
+# The executor on two blocks of an earlier `xmss_verify`
 
-Its first block (the prologue: callee-saved registers stored by `STP` with pre-index writeback,
-the 5872-byte frame allocated with stack probes `ldr xzr, [sp]`, `memset`'s arguments, `bl memset`)
-and its second (64- and 32-bit loads from the signature, stack stores of 64-bit pairs and of a
-32-bit word, a 32-bit `mov`), copied from rustc's assembly as Kraken terms. Region 0 is the stack
-frame below SP at entry, region 1 the signature X0 points to.
+A test of the executor on these instruction forms, not of the program now proved: the first two
+blocks of `xmss_verify` as rustc compiled its earlier one-pointer entry, copied as Kraken terms.
+The first is a prologue (callee-saved registers stored by `STP` with pre-index writeback, a
+5872-byte frame allocated with stack probes `ldr xzr, [sp]`, `memset`'s arguments, `bl memset`);
+the second has 64- and 32-bit loads, stack stores of 64-bit pairs and of a 32-bit word, and a
+32-bit `mov`. Region 0 is the stack frame below SP at entry, region 1 the buffer X0 points to.
 -/
 
 namespace NativeRustcArm.Sym.Test.Xmss
