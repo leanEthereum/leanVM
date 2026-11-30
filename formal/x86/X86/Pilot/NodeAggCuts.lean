@@ -33,7 +33,8 @@ six saves and the return address, the stack argument, DF, the frame). Frame offs
 - `CDa i` (81): the DA root's search, children `< i` without one;
 - `CLists i` (141): `claim_lists` of children `< i` in the vector at 384;
 - `CSort j` (174): `is_sorted` of children `< j`'s lists (inner loops at 180, 187, 193, 198);
-- `CRawX j`, `CRawS j` (287, 362): the raw signers' claims `< j`;
+- `CResX` (273): the raw leanXMSS claims' vector reserved; `CRawX j` (287): those claims `< j`;
+- `CResS` (349), `CRawS j` (362): the same for leanSPHINCS;
 - `CChild i` (564): after both `Region::plan`s, children `< i`'s carried claims, statements and sums;
 - `CScan i` (764): after `dispatch`, witnesses `< i` checked `Ok`;
 - `CReg r`, `CDup r`, `CRaw r` (865, 900, 946): the declared claims', duplicates' and raw signatures' pushes of
@@ -311,6 +312,30 @@ structure L174 (m : MachineData) (j : Nat) (d : MachineData) : Prop where
   ls : ListsAt m d.dmem (word d.dmem (fa m 312)) (nCh m) (nCh m)
   blk : nCh m ≠ 0 → Blk m d.dmem (word d.dmem (fa m 312)) (48 * nCh m)
 
+/-- The raw leanXMSS signers' count. -/
+def nRx (m : MachineData) : Nat := lenAt m.dmem (rxH m)
+
+/-- **At 273** (`reserve` of the raw leanXMSS claims' vector at 928 returned): the count in RBX, `da_pick` in R12, the
+layout bound `2^58 - 1` in R13, the vector's address in R14, the raw signers' pointer in R15; the frame words; the
+vector (capacity the count, length 0, its block fresh and apart from the lists' blocks); the root, the lists. -/
+structure L273 (m : MachineData) (d : MachineData) : Prop where
+  rbx : d.regs.get64 .rbx = BitVec.ofNat 64 (nRx m)
+  r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (daPick m)
+  r13 : d.regs.get64 .r13 = BitVec.ofNat 64 288230376151711743
+  r14 : d.regs.get64 .r14 = fa m 928
+  r15 : d.regs.get64 .r15 = ptrAt m.dmem (rxH m)
+  ws : WordsAt d.dmem (G m) ((8, word d.dmem (fa m 312)) :: (16, reg m .rcx) :: (32, rxH m) :: (48, rsH m) ::
+    (80, outOf m) :: (304, reg m .rcx) :: (320, reg m .rcx) :: ws66 m)
+  cap : capAt d.dmem (fa m 928) = nRx m
+  len : lenAt d.dmem (fa m 928) = 0
+  vblk : nRx m ≠ 0 → Blk m d.dmem (ptrAt d.dmem (fa m 928)) (64 * nRx m)
+  vsep : nRx m ≠ 0 → Sep ((ptrAt d.dmem (fa m 928), 64 * nRx m) :: (word d.dmem (fa m 312), 48 * nCh m) ::
+    lBlks d.dmem (word d.dmem (fa m 312)) (nCh m))
+  ne : (d.dmem.get? (fa m 6)).getD 0 = if nCh m = 0 then 0 else 1
+  da : daFr m d.dmem = daRoot m
+  ls : ListsAt m d.dmem (word d.dmem (fa m 312)) (nCh m) (nCh m)
+  blk : nCh m ≠ 0 → Blk m d.dmem (word d.dmem (fa m 312)) (48 * nCh m)
+
 /-! ## The cuts' facts -/
 
 /-- Children `< i`'s points of `vars` coordinates. -/
@@ -330,6 +355,14 @@ def ILists (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
 /-- Children `< j`'s lists sorted. -/
 def ISort (m : MachineData) (j : Nat) (d : MachineData) : Prop :=
   j ≤ nC m ∧ (∀ i < j, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ L174 m j d
+
+/-- Every child's lists sorted; the raw leanXMSS claims' vector reserved. -/
+def IResX (m : MachineData) (d : MachineData) : Prop :=
+  (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ L273 m d
+
+/-- The raw leanSPHINCS claims' vector reserved (its facts to be stated when `ResSOk` is proved). -/
+def IResS (m : MachineData) (_ : MachineData) : Prop :=
+  ∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs
 
 /-- The raw signers' claims `< j` collected (leanXMSS, then leanSPHINCS). -/
 def IRawX (m : MachineData) (j : Nat) (_ : MachineData) : Prop :=
@@ -399,15 +432,27 @@ child, `dispatch` and the scan. -/
 def Mid (m : MachineData) (st : MachineState) : Prop :=
   At k K m 564 (IChild F m 0) st ∨ (nC m = 0 ∧ At k K m 764 (IScan F m 0) st)
 
-/-- **A child's lists sorted** (174 to 174, or past the last: the raw claims' vectors, to 287, 362 or `Mid`). -/
-def SortOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 174 (ISort m j) st →
-  Eventually stepX (fun st' => At k K m 174 (ISort m (j + 1)) st' ∨ At k K m 287 (IRawX m 0) st' ∨
-    At k K m 362 (IRawS m 0) st' ∨ Mid F k K m st') st
+/-- **A child's lists sorted** (174 to 174, a child left). -/
+def SortOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 174 (ISort m j) st → j < nC m →
+  Eventually stepX (At k K m 174 (ISort m (j + 1))) st
 
-/-- **A raw leanXMSS claim** (287). -/
+/-- **Past the last child** (174): the raw leanXMSS claims' vector, `__rust_alloc` and `reserve`, to 273. -/
+def SortEndOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 174 (ISort m (nC m)) st →
+  Eventually stepX (At k K m 273 (IResX m)) st
+
+/-- **The raw leanXMSS claims' vector reserved** (273: to the copy's loop, or with none, the leanSPHINCS vector's
+`__rust_alloc` and `reserve`, to 349). -/
+def ResXOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 273 (IResX m) st →
+  Eventually stepX (fun st' => At k K m 287 (IRawX m 0) st' ∨ At k K m 349 (IResS m) st') st
+
+/-- **A raw leanXMSS claim** (287; past the last, the leanSPHINCS vector, to 349). -/
 def RawXOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 287 (IRawX m j) st →
-  Eventually stepX (fun st' => At k K m 287 (IRawX m (j + 1)) st' ∨ At k K m 362 (IRawS m 0) st' ∨
-    Mid F k K m st') st
+  Eventually stepX (fun st' => At k K m 287 (IRawX m (j + 1)) st' ∨ At k K m 349 (IResS m) st') st
+
+/-- **The raw leanSPHINCS claims' vector reserved** (349: to the copy's loop, or with none, both `Region::plan`s, the
+checks, the vectors). -/
+def ResSOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 349 (IResS m) st →
+  Eventually stepX (fun st' => At k K m 362 (IRawS m 0) st' ∨ Mid F k K m st') st
 
 /-- **A raw leanSPHINCS claim** (362; past the last: both `Region::plan`s, the checks, the vectors). -/
 def RawSOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 362 (IRawS m j) st →
@@ -457,7 +502,10 @@ structure Steps (F : Fns) (k K Kc D : Nat) : Prop where
   da : DaOk F k K Kc D
   lists : ListsOk F k K Kc D
   sort : SortOk F k K Kc D
+  sortEnd : SortEndOk F k K Kc D
+  resX : ResXOk F k K Kc D
   rawX : RawXOk F k K Kc D
+  resS : ResSOk F k K Kc D
   rawS : RawSOk F k K Kc D
   child : ChildOk F k K Kc D
   scan : ScanOk F k K Kc D
@@ -514,19 +562,24 @@ theorem fromRawS {j : Nat} {st : MachineState} (h : At k K m 362 (IRawS m j) st)
   Eventually.bind (loopTo _ (fun _ _ h => Nat.le_of_lt h.inv.2) (hs.rawS hp hc m hpre) h)
     fun _ h => fromMid hs hp hc hpre h
 
+theorem fromResS {st : MachineState} (h : At k K m 349 (IResS m) st) : Eventually stepX (Done F K m) st :=
+  Eventually.bind (hs.resS hp hc m hpre st h) fun _ h => h.elim (fromRawS hs hp hc hpre) (fromMid hs hp hc hpre)
+
 theorem fromRawX {j : Nat} {st : MachineState} (h : At k K m 287 (IRawX m j) st) :
     Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 362 (IRawS m 0) st ∨ Mid F k K m st) _
-    (fun _ _ h => Nat.le_of_lt h.inv.2)
-    (fun i st h => Eventually.mono (hs.rawX hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromRawS hs hp hc hpre) (fromMid hs hp hc hpre)
+  Eventually.bind (loopTo _ (fun _ _ h => Nat.le_of_lt h.inv.2) (hs.rawX hp hc m hpre) h)
+    fun _ h => fromResS hs hp hc hpre h
+
+theorem fromResX {st : MachineState} (h : At k K m 273 (IResX m) st) : Eventually stepX (Done F K m) st :=
+  Eventually.bind (hs.resX hp hc m hpre st h) fun _ h => h.elim (fromRawX hs hp hc hpre) (fromResS hs hp hc hpre)
 
 theorem fromSort {j : Nat} {st : MachineState} (h : At k K m 174 (ISort m j) st) :
     Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 287 (IRawX m 0) st ∨ At k K m 362 (IRawS m 0) st ∨
-    Mid F k K m st) _ (fun _ _ h => h.inv.1)
-    (fun i st h => Eventually.mono (hs.sort hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromRawX hs hp hc hpre) fun h => h.elim (fromRawS hs hp hc hpre) (fromMid hs hp hc hpre)
+  Eventually.bind (loopTo (Q := At k K m 273 (IResX m)) _ (fun _ _ h => h.inv.1)
+    (fun i st h => if hi : i < nC m then Eventually.mono (hs.sort hp hc m hpre i st h hi) fun _ h => .inl h
+      else Eventually.mono (hs.sortEnd hp hc m hpre st (by rwa [show i = nC m by have := h.inv.1; omega] at h))
+        fun _ h => .inr h) h)
+    fun _ h => fromResX hs hp hc hpre h
 
 theorem fromLists {i : Nat} {st : MachineState} (h : At k K m 141 (ILists m i) st) :
     Eventually stepX (Done F K m) st :=

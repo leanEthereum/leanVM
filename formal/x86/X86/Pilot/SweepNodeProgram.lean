@@ -4,6 +4,7 @@ public import X86.Pilot.NodeAggStepEntry
 public import X86.Pilot.NodeAggStepLen2
 public import X86.Pilot.NodeAggStepDa4
 public import X86.Pilot.NodeAggStepLists9
+public import X86.Pilot.NodeAggSort5
 public import X86.Pilot.SweepST2Program
 public import X86.Code.Placed
 
@@ -16,8 +17,8 @@ allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the
 contracts `NodeAggCallees` states over the models `F` (`Region::plan`, `bytecode_sums`, `from_sums`, `cells`,
 `statement_digest`, `da::digest`, `push_count`, `extend`, the pool's task, `aggregate_deferred_claims`,
 `prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), and the function's steps
-left (`NodeSteps`: ten of the interface's fourteen; the entry, the points' lengths, the root's search and the claim
-lists are proved, `entryOk`, `lenOk`, `daOk`, `listsOk`).
+left (`NodeSteps`: twelve of the interface's seventeen; the entry, the points' lengths, the root's search, the claim
+lists and the sort check's turn are proved, `entryOk`, `lenOk`, `daOk`, `listsOk`, `sortOk`).
 -/
 
 namespace X86.Pilot
@@ -99,8 +100,10 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- The interface's steps not yet proved. -/
 structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
-  sort : NodeAggCuts.SortOk F k K Kc D
+  sortEnd : NodeAggCuts.SortEndOk F k K Kc D
+  resX : NodeAggCuts.ResXOk F k K Kc D
   rawX : NodeAggCuts.RawXOk F k K Kc D
+  resS : NodeAggCuts.ResSOk F k K Kc D
   rawS : NodeAggCuts.RawSOk F k K Kc D
   child : NodeAggCuts.ChildOk F k K Kc D
   scan : NodeAggCuts.ScanOk F k K Kc D
@@ -112,8 +115,8 @@ structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
 
 theorem NodeSteps.steps [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} (h : NodeSteps F k K Kc D) :
     NodeAggCuts.Steps F k K Kc D :=
-  ⟨NodeAggStepEntry.entryOk, NodeAggStepLen.lenOk, NodeAggStepDa.daOk, NodeAggStepLists.listsOk, h.sort, h.rawX,
-    h.rawS, h.child, h.scan, h.reg, h.dup, h.raw, h.wit, h.exit⟩
+  ⟨NodeAggStepEntry.entryOk, NodeAggStepLen.lenOk, NodeAggStepDa.daOk, NodeAggStepLists.listsOk, NodeAggSort.sortOk,
+    h.sortEnd, h.resX, h.rawX, h.resS, h.rawS, h.child, h.scan, h.reg, h.dup, h.raw, h.wit, h.exit⟩
 
 /-- `aggregation::node::__aggregate_with::<StableProver>`: its contract at its address in the program, its proved
 callees discharged, libc's allocator succeeding; given `dispatch`'s contract, the unproved callees' (`NodeHyps`) and
