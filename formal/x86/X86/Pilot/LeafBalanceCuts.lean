@@ -28,6 +28,7 @@ public import X86.Pilot.FieldMul
 public import X86.Pilot.AddScalarDefs
 public import X86.Pilot.AddScalarsDefs
 public import X86.Pilot.FieldDot
+public import X86.Pilot.EqSumsAdPre
 public import X86.Pilot.SpecExtend2Defs
 public import X86.Code.F.Leaf_prove_balance
 public import X86.Code.F.Try_map
@@ -106,8 +107,8 @@ variable [XHost] [AllocModel]
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
 family (`D` its frames' stack), `eq_table`'s as `EqTab` states it (`LeafBalanceEqTab`), `Formula::new`'s as `FmNew`
-states it, `product_sumcheck`'s as `PSumDefs` states it, `eq_sums`' (`Kc` bytes of stack) and the grind with a
-nonzero count (`GrindN.Pre'`, `Kg` bytes of stack, at least `D + 3696`). -/
+states it, `product_sumcheck`'s as `PSumDefs` states it, `eq_sums`' as `EqSumsAd.PreW` states it (`Kc` bytes of
+stack) and the grind with a nonzero count (`GrindN.Pre'`, `Kg` bytes of stack, at least `D + 3696`). -/
 structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   tm : Spec (Labels.label X86.Code.F.Try_map.sym) TryMap.Pre TryMap.Post
   g0 : Spec (Labels.label X86.Code.F.Grind.sym) GrindZero.Pre GrindZero.Post
@@ -137,7 +138,7 @@ structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   as1 : Spec (Labels.label X86.Code.F.Add_scalar.sym) AddScalar.Pre AddScalar.Post
   asN : Spec (Labels.label X86.Code.F.Add_scalars.sym) AddScalars.Pre AddScalars.Post
   et : Spec (Labels.label X86.Code.F.Multilinear_eq_table.sym) (EqTab.Pre D) (EqTab.Post D)
-  es : Spec (Labels.label X86.Code.F.Multilinear_eq_sums.sym) (EqSums.Pre Kc) (EqSums.Post Kc)
+  es : Spec (Labels.label X86.Code.F.Multilinear_eq_sums.sym) (EqSumsAd.PreW Kc) (EqSumsAd.PostW Kc)
   dot : Spec (Labels.label X86.Code.F.Field_dot.sym) FieldDot.Pre FieldDot.Post
   se2 : Spec (Labels.label X86.Code.F.Spec_extend_2.sym) SpecExtend2.Pre SpecExtend2.Post
   psc : Spec (Labels.label X86.Code.F.Sumcheck_product_sumcheck.sym) PSumDefs.Pre PSumDefs.Post

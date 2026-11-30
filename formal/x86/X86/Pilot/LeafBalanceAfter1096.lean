@@ -3,6 +3,7 @@ module
 public import X86.Pilot.LeafBalancePassPre1
 public import X86.Pilot.LeafBalanceRootPushKit
 public import X86.Pilot.LeafBalanceLayerPs
+public import X86.Pilot.LeafBalanceRedKeep
 
 /-!
 # `prove_balance`: back from the pass's `dispatch` (1096)
@@ -49,6 +50,13 @@ structure Q1096 (D : Nat) (m : MachineData) (al : List V) (be : V) (point : List
   own : Own K m st.data.dmem (rcBlks st0.data.dmem m ++
     (spBlks st0.data.dmem m ++ eqBlks st0.data.dmem m (eqOf point j) ++ parB L p))
   df : st.data.df = m.df
+  ws : WordsAt st.data.dmem (B m) (spWs st.data.dmem m point j)
+  tag : st.data.dmem.get? (fa m 1408) = some (if r.isSome then 1 else 0)
+  eq : EqAt st.data.dmem m (eqOf point j)
+  sp : ∀ t < 3, VecAt st.data.dmem (fa m (544 + 24 * t)) 16 ∧ lenAt st.data.dmem (fa m (544 + 24 * t)) = spLen L t
+  blk : rcBlks st.data.dmem m = rcBlks st0.data.dmem m ∧ spBlks st.data.dmem m = spBlks st0.data.dmem m ∧
+    eqBlks st.data.dmem m (eqOf point j) = eqBlks st0.data.dmem m (eqOf point j)
+  lv : ∀ q, live st.data.dmem q = live st0.data.dmem q
 
 variable (Kc Kg D : Nat)
 
@@ -153,11 +161,26 @@ theorem after1096 (hK : 32 ≤ K) (hKp : D + 8200 ≤ K) (hpre : Pre C I K m) {s
       fun hq => x_fr hpre h (by decide) hq hX, fun hq => x_fr hpre h (by decide) hq hX,
       fun hq => x_fr hpre h (by decide) hq hX, fun hq => x_fr hpre h (by decide) hq hX,
       fun hq => x_fr hpre h (by decide) hq hX⟩
-  obtain ⟨hrn, -, -⟩ := RN.keepAg h.rn hb hag (fun x _ _ => hlv x.1) hf hF (StackOpenPs.psOf_congr hpsA)
+  obtain ⟨hrn, hrcE, -⟩ := RN.keepAg h.rn hb hag (fun x _ _ => hlv x.1) hf hF (StackOpenPs.psOf_congr hpsA)
   have hpsI := ConstraintsProvePs.psBytes_congr hpsA
   have hpcE := LeafBalanceStepKit.psCap_congr (LeafBalanceStepKit.hdr_of_280 h280)
+  -- the frame kept: the setup's words, `r`'s tag, `eq` and the spare buffers' headers
+  have hAgF : ∀ o n, o + n ≤ 2400 → Ag st0.data.dmem st.data.dmem (fa m o) n :=
+    fun o n ho q hq => hf q (x_fr hpre h ho hq)
+  have hQ : QAg m st0.data.dmem st.data.dmem := ⟨hAgF _ _ (by decide), hAgF _ _ (by decide),
+    hAgF _ _ (by decide), hAgF _ _ (by decide), hAgF _ _ (by decide), hAgF _ _ (by decide)⟩
+  have hws0 : WordsAt st0.data.dmem (B m) (spWs st0.data.dmem m point j) :=
+    fun w hw => h.ws w (List.mem_append_left _ (List.mem_append_left _ hw))
+  obtain ⟨hws, heq, heqB, hsp⟩ := keepQ2 hQ
+    (fun x hx => ⟨hag x (List.mem_append_right _ hx), fun _ => hlv x.1⟩) hlv hk hws0 h.eq
+    (fun t ht => (h.sp t ht).1)
+  have hspB : spBlks st.data.dmem m = spBlks st0.data.dmem m := by
+    unfold spBlks
+    exact List.map_congr_left fun t ht => (hsp t (List.mem_range.mp ht)).2.2
   refine ⟨st0, d1, ⟨hpc, hrsp, h, hcl, ⟨hJ, hfD, hcs, hkD, hdfD⟩, hrn, fun q hq => ?_, hf, hk,
-    LeafBalanceRoot.Own.keepK hown hlv hk (fun q hq => (hpsI q).mp hq) (fun q hq => (hpcE q).mp hq), hdf⟩⟩
+    LeafBalanceRoot.Own.keepK hown hlv hk (fun q hq => (hpsI q).mp hq) (fun q hq => (hpcE q).mp hq), hdf, hws,
+    (hf _ (x_fr hpre h (o := 1408) (n := 1) (by decide) (inF m (Nat.le_refl _) (by omega)))).trans h.tag, heq,
+    fun t ht => ⟨(hsp t ht).1, (hsp t ht).2.1.trans (h.sp t ht).2⟩, ⟨hrcE, hspB, heqB⟩, hlv⟩⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> exact (hcs _ rfl).trans (hcl.regs _ (by simp))
 
