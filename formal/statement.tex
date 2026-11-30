@@ -173,7 +173,7 @@ The guest program aggregates: from signatures, DA matrices and child proofs, it 
 
 \subsection{The objects}
 
-\paragraph{The guest program} $G$ (\lean{LeanVM.Guest.guestProgram}) is leanVM's compiled aggregation program (\texttt{guests/lean\_ethereum.py} in this tree), transcribed as generated data (\lean{Statement/Data/}), each instruction written with one of seven definitions of \lean{LeanIsa.lean} (\lean{Data.xor} $a\ b\ c$, \lean{Data.set} $o\ k_0\ k_1$, \dots): an operand $i$ is the address $g^i$, a constant $k_0 + k_1 y$ is given by its two 64-bit limbs. Its bytecode $B$ has $2^{19}$ instruction slots of $16$ words of $\mathbb{F} = \mathrm{GF}(2^{64})$, so $2^{23}$ words (\lean{bytecode_length}, in \lean{lean_vm}). Below, $H$ is Keccak-256 and $\mathbb{E} = \mathbb{F}[y]/(y^2+xy+1)$, the field of $2^{128}$ elements. Its \emph{deployed seed}
+\paragraph{The guest program} $G$ (\lean{LeanVM.Guest.guestProgram}) is leanVM's compiled aggregation program (\texttt{guests/lean\_ethereum.py} in this tree), transcribed as generated data (\lean{Statement/Data/}), each instruction written with the ISA's constructors and two abbreviations of \lean{LeanIsa.lean}: an operand \lean{Data.a}~$i$ is the address $g^i$, a constant \lean{Data.k}~$k_0\ k_1$ is $k_0 + k_1 y$, given by its two 64-bit limbs. Its bytecode $B$ has $2^{19}$ instruction slots of $16$ words of $\mathbb{F} = \mathrm{GF}(2^{64})$, so $2^{23}$ words (\lean{bytecode_length}, in \lean{lean_vm}). Below, $H$ is Keccak-256 and $\mathbb{E} = \mathbb{F}[y]/(y^2+xy+1)$, the field of $2^{128}$ elements. Its \emph{deployed seed}
 \[
 iv_G = \mathrm{IV}(B) = H(\mathit{TAG} \,\|\, \bar B), \qquad \mathit{TAG} = \texttt{leanvm-v1}
 \]

@@ -7,10 +7,11 @@ public meta import Lean.Elab.Command
 
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Statement/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
-the current namespace: `Data.xor a b c` becomes `.xor a b c`, and so on, with the statement's own
-argument terms, so that `toLeanIsaInstruction` maps the new block back to the statement's up to
-unfolding its instructions, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating
-a power of `g`. Nothing here is trusted: a wrong block fails that check.
+the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1)`
+becomes `.set o k0 k1`, and so on, with the statement's own argument terms, so that
+`toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
+`Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
+Nothing here is trusted: a wrong block fails that check.
 -/
 
 public meta section
@@ -19,19 +20,47 @@ namespace LeanVM.Guest.OffsetOf
 
 open Lean Elab Command
 
-/-- The offset form of one instruction of the statement, `Data.xor a b c` and so on: the same
-arguments. -/
+/-- The arguments of `f` applied to `n` arguments, or an error. -/
+def argsOf (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
+  let e := e.consumeMData
+  unless e.isAppOfArity f n do throw s!"not an instruction of the guest's code: {e}"
+  return e.getAppArgs
+
+/-- `i` of an operand `a i`. -/
+def operand (e : Expr) : Except String Expr := return (← argsOf `LeanVM.Guest.Data.a 1 e)[0]!
+
+/-- The four operands of `![a m0, a m1, a m2, a m3]`. -/
+def operands4 (e : Expr) : Except String (Array Expr) := do
+  let mut e := e.consumeMData
+  let mut xs := #[]
+  while e.isAppOfArity `Matrix.vecCons 4 do
+    xs := xs.push (← operand e.appFn!.appArg!)
+    e := e.appArg!.consumeMData
+  unless e.isAppOfArity `Matrix.vecEmpty 1 && xs.size == 4 do
+    throw s!"not four operands: {e}"
+  return xs
+
+/-- The offset form of one instruction of the statement, `.xor (a i) (a j) (a l)` and so on: the
+operands' and limbs' terms. -/
 def toOffset (e : Expr) : Except String Expr := do
   let e := e.consumeMData
-  let n ← match e.getAppFn with
-    | .const n _ => pure n
-    | _ => throw s!"not an instruction of the guest's code: {e}"
-  let instructions := [(`xor, 3), (`mul, 3), (`set, 3), (`deref, 4), (`jump, 3), (`keccak, 11)]
-  let some (c, arity) := instructions.find?
-      fun (c, _) ↦ n == `LeanVM.Guest.Data ++ c
-    | throw s!"not an instruction of the guest's code: {e}"
-  unless e.getAppNumArgs == arity do throw s!"not an instruction of the guest's code: {e}"
-  return mkAppN (mkConst (`LeanVM.Guest.OffsetInstruction ++ c)) e.getAppArgs
+  let isa := `LeanVM.Semantics.LeanIsaInstruction
+  let off (c : Name) (xs : Array Expr) := mkAppN (mkConst (`LeanVM.Guest.OffsetInstruction ++ c)) xs
+  let .const n _ := e.getAppFn | throw s!"not an instruction of the guest's code: {e}"
+  if n == isa ++ `xor || n == isa ++ `mulNative || n == isa ++ `jump then
+    let c := if n == isa ++ `xor then `xor else if n == isa ++ `mulNative then `mul else `jump
+    return off c (← (← argsOf n 3 e).mapM operand)
+  if n == isa ++ `setConstant then
+    let xs ← argsOf n 2 e
+    let ks ← argsOf `LeanVM.Guest.Data.k 2 xs[1]!
+    return off `set #[← operand xs[0]!, ks[0]!, ks[1]!]
+  if n == isa ++ `deref then
+    let xs ← argsOf n 4 e
+    return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)
+  if n == isa ++ `keccak then
+    let xs ← argsOf n 8 e
+    return off `keccak ((← operands4 xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++ xs[5:8].toArray)
+  throw s!"not an instruction of the guest's code: {e}"
 
 /-- `e` with its leading `have`s substituted: a long list literal elaborates to nested `have`s of
 its segments. -/

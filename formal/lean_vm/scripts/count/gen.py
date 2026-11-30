@@ -94,7 +94,7 @@ class G:
         bc = open(os.path.join(lv, 'LeanVM', 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
         self.jt_sets = int(re.search(r'⟨"__jump_tables", 0, (\d+),', bc).group(1))
         self.jt_base = self.fsz[1]
-        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*set (\d+) ',
+        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*\.setConstant \(a (\d+)\) ',
                           open(os.path.join(lv, '..', 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'

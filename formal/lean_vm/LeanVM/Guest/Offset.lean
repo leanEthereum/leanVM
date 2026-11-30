@@ -8,7 +8,8 @@ public import Statement.LeanIsa
 The proofs read the guest's code with each operand as its frame offset `i` (the cell `g^i`) and a
 `SET` immediate as its two limbs, so that no proof evaluates a power of `g`. `OffsetOf` derives each
 offset-form block from the statement's block (`Statement/Data/`), and `toLeanIsaInstruction` maps it
-back, the statement's instructions (`Data.xor a b c`, …) once unfolded.
+back, the statement's instructions (`.xor (a i) (a j) (a l)`, …) once `Data.a` and `Data.k` are
+unfolded.
 -/
 
 namespace LeanVM.Guest
@@ -56,7 +57,7 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :
-    OffsetInstruction.padding.toLeanIsaInstruction = Data.padding :=
+    OffsetInstruction.padding.toLeanIsaInstruction = .setConstant (Data.a 0) (Data.k 0 0) :=
   rfl
 
 end

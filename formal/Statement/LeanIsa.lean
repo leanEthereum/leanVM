@@ -464,39 +464,15 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## How the guest's code is written
 
-The generated code (`Statement/Data/`) writes each instruction with one of these: an operand `i` is
-the instruction's operand `g^i` (`addressOfIndex i`), naming the word `fp[i]` at `fp · g^i`, and a
-`SET` immediate `k0 + k1·y` is its two 64-bit limbs. -/
+The generated code (`Statement/Data/`) writes each instruction with the ISA's constructors and two
+abbreviations: `a i`, the operand `g^i` naming the word `fp[i]` at `fp · g^i`, and `k k0 k1`, the
+constant `k0 + k1·y` by its two 64-bit limbs. -/
 
-/-- `XOR`: `fp[c] = fp[a] + fp[b]`. -/
-def xor (a b c : ℕ) : LeanIsaInstruction :=
-  .xor (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
+/-- The operand `g^i`: the word `fp[i]`. -/
+def a (i : ℕ) : K := addressOfIndex i
 
-/-- `MUL`: `fp[c] = fp[a] · fp[b]`. -/
-def mul (a b c : ℕ) : LeanIsaInstruction :=
-  .mulNative (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
-
-/-- `SET`: `fp[o] = k0 + k1·y`. -/
-def set (o k0 k1 : ℕ) : LeanIsaInstruction :=
-  .setConstant (addressOfIndex o) (E.ofLimbs (K.ofBits k0) (K.ofBits k1))
-
-/-- `DEREF`: the word at `fp[o1] · g^o2` is the source `mode` selects, `fp[o3]` for `.cell`. -/
-def deref (o1 o2 o3 : ℕ) (mode : DerefMode) : LeanIsaInstruction :=
-  .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
-
-/-- `JUMP`: if `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
-def jump (oc od of : ℕ) : LeanIsaInstruction :=
-  .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
-
-/-- `KECCAK`: Keccak-f of `fp[m0..m3]`, `fp[tail + k]`, `fp[b8]`, `fp[cap + k]` to `fp[out + k]`. -/
-def keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool)
-    (outCells : KeccakOutputCells) : LeanIsaInstruction :=
-  .keccak ![addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex m3]
-    (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
-    inOdd outOdd outCells
-
-/-- The padding, `SET fp[0] = 0`. -/
-def padding : LeanIsaInstruction := set 0 0 0
+/-- The constant `k0 + k1·y`, by its two 64-bit limbs. -/
+def k (k0 k1 : ℕ) : E := E.ofLimbs (K.ofBits k0) (K.ofBits k1)
 
 end LeanVM.Guest.Data
 
