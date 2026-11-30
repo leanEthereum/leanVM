@@ -170,6 +170,8 @@ structure H265 (K k : Nat) (m : MachineData) (seg rl : List V) (st : MachineStat
   r13 : reg st.data .r13 = cnt m
   wws : OwnS m st.data.dmem (cnt m) (fw m st.data.dmem 128) (cnt m)
     (wordWeightsM (shapeOf m) (firstM (instOf m) seg rl))
+  ob : OwnB m st.data.dmem (old m st.data.dmem)
+    [(fw m st.data.dmem 128, (cnt m).toNat * 16), vb st.data.dmem (ab m 1440), vb st.data.dmem (ab m 1464)]
 
 /-- What the cuts from 324 keep: `K209`, the word weights by their frame words (416, 128, 424), `2 ^ n_log` at 120
 and in RBX. -/
