@@ -500,26 +500,26 @@ def S1759 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1759 k m i d0) fun 
 def S1773 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1773 k m i d0) fun m i d0 _ st => X1788 k m i d0 st
 /-- From 1788. -/
 def S1788 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1788 k m i d0) fun m i d0 _ st => X1820 k m i d0 2 st ∨
-    X1617 k m i d0 st ∨ X1798 k m i d0 st
+    X1615 k m i d0 st ∨ X1798 k m i d0 st
 /-- From 1820. -/
 def S1820 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1820 k m i d0 j) fun m i d0 j st => X1825 k m i d0 j st
 /-- From 1825. -/
-def S1825 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1825 k m i d0 j) fun m i d0 j st => X1617 k m i d0 st ∨
+def S1825 (k : Nat) : Prop := Stp (fun m i d0 (j : Nat) => X1825 k m i d0 j) fun m i d0 j st => X1615 k m i d0 st ∨
     X1798 k m i d0 st ∨ X1820 k m i d0 (j + 1) st ∨ X1833 k m i d0 st
 /-- From 1833. -/
 def S1833 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1833 k m i d0) fun m i d0 _ st => X1840 k m i d0 st
 /-- From 1840. -/
-def S1840 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1840 k m i d0) fun m i d0 _ st => X1617 k m i d0 st ∨
+def S1840 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1840 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
     X1798 k m i d0 st ∨ X1846 k m i d0 st
 /-- From 1846. -/
-def S1846 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1846 k m i d0) fun m i d0 _ st => X1617 k m i d0 st ∨
+def S1846 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1846 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
     X1798 k m i d0 st ∨ X1852 k m i d0 st
 /-- From 1852. -/
 def S1852 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1852 k m i d0) fun m i d0 _ st => X1854 k m i d0 st
 /-- From 1854. -/
 def S1854 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1854 k m i d0) fun m i d0 _ st => X1858 k m i d0 st
 /-- From 1858. -/
-def S1858 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1858 k m i d0) fun m i d0 _ st => X1617 k m i d0 st ∨
+def S1858 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1858 k m i d0) fun m i d0 _ st => X1615 k m i d0 st ∨
     X1798 k m i d0 st ∨ X1869 k m i d0 st
 /-- From 1869. -/
 def S1869 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1869 k m i d0) fun m i d0 _ st => X1911 k m i d0 st ∨
@@ -710,7 +710,7 @@ def S2021 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X2021 k m i d0) fun 
 /-- From 2028. -/
 def S2028 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X2028 k m i d0) fun m i d0 _ st => JC k m i d0 st
 /-- From 1798. -/
-def S1798 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1798 k m i d0) fun m i d0 _ st => X1617 k m i d0 st
+def S1798 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1798 k m i d0) fun m i d0 _ st => X1615 k m i d0 st
 /-- From 1799. -/
 def S1799 (k : Nat) : Prop := Stp (fun m i d0 (_ : Unit) => X1799 k m i d0) fun m i d0 _ st => X1804 k m i d0 st
 /-- From 1804. -/

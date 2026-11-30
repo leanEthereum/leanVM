@@ -13,6 +13,8 @@ public import X86.Pilot.NewCall0CSteps11
 public import X86.Pilot.NewCall0CSteps15
 public import X86.Pilot.NewCall0CSteps26
 public import X86.Pilot.NewCall0CSteps27
+public import X86.Pilot.NewCall0CSteps30
+public import X86.Pilot.SweepRScLvProgram
 public import X86.Pilot.ToBytesInsert
 public import X86.Pilot.Program
 public import X86.Pilot.GrowNNProgram
@@ -65,10 +67,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1743 : NewCall0CComp.S1743 k
-  s1754 : NewCall0CComp.S1754 k
-  s1759 : NewCall0CComp.S1759 k
-  s1773 : NewCall0CComp.S1773 k
   s1788 : NewCall0CComp.S1788 k
   s1820 : NewCall0CComp.S1820 k
   s1825 : NewCall0CComp.S1825 k
@@ -144,7 +142,6 @@ structure Rest (k : Nat) : Prop where
   s2018 : NewCall0CComp.S2018 k
   s2021 : NewCall0CComp.S2021 k
   s2028 : NewCall0CComp.S2028 k
-  s1798 : NewCall0CComp.S1798 k
 
 /-- **The child steps**: the proved ones in the program, the rest assumed. -/
 theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : ToBytes.LiveTop)
@@ -165,6 +162,9 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
     (SpongeSample.spongeSampleImg h)
   have hrs := Spec.at_entry (X86.Code.F.Transcript_replay_sumcheck.placed h)
     X86.Code.F.Transcript_replay_sumcheck.entry_at (ReplaySc.replaySumcheckRVImg h hlibc)
+  have hrsL := Spec.at_entry (X86.Code.F.Transcript_replay_sumcheck.placed h)
+    X86.Code.F.Transcript_replay_sumcheck.entry_at
+    ((replaySumcheckLv' h hlibc).pre fun _ hm => ReplaySc.PreImg.toOld hm)
   have hmv := Spec.at_entry (X86.Code.F.Memmove.placed h) X86.Code.F.Memmove.entry_at (memmove h)
   have hgo := Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at
     (GrowNN.growOne_12 h hlibc)
@@ -182,7 +182,9 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
     s1703 := NewCall0CSteps22.s1703 hp, s1705 := NewCall0CSteps27.s1705 hp hmv htop,
     s1717 := NewCall0CSteps22.s1717 hp, s1719 := NewCall0CSteps25.s1719 hp,
     s1727 := NewCall0CSteps23.s1727 hp hlibc.free, s1731 := NewCall0CSteps24.s1731 hp hsk,
-    s1743 := hr.s1743, s1754 := hr.s1754, s1759 := hr.s1759, s1773 := hr.s1773, s1788 := hr.s1788, s1820 := hr.s1820,
+    s1743 := NewCall0CSteps28.s1743 hp hrs, s1754 := NewCall0CSteps29.s1754 hp hns,
+    s1759 := NewCall0CSteps29.s1759 hp hsm, s1773 := NewCall0CSteps30.s1773 hp hrsL, s1788 := hr.s1788,
+    s1820 := hr.s1820,
     s1825 := hr.s1825, s1833 := hr.s1833, s1840 := hr.s1840, s1846 := hr.s1846, s1852 := hr.s1852, s1854 := hr.s1854,
     s1858 := hr.s1858, s1869 := hr.s1869, s1897 := hr.s1897, s1911 := hr.s1911, s1923 := hr.s1923, s1946 := hr.s1946,
     s1957 := hr.s1957, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 := hr.s2058,
@@ -197,7 +199,7 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
     s2665 := hr.s2665, s2691 := hr.s2691, s2696 := hr.s2696, s2700 := hr.s2700, s2714 := hr.s2714, s2719 := hr.s2719,
     s1969 := hr.s1969, s1974 := hr.s1974, s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997,
     s2002 := hr.s2002, s2006 := hr.s2006, s2011 := hr.s2011, s2018 := hr.s2018, s2021 := hr.s2021, s2028 := hr.s2028,
-    s1798 := hr.s1798, s1799 := NewCall0CSteps21.s1799 hp hlibc.free,
+    s1798 := NewCall0CSteps30.s1798 hp, s1799 := NewCall0CSteps21.s1799 hp hlibc.free,
     s1804 := NewCall0CSteps21.s1804 hp hlibc.free, s1809 := NewCall0CSteps21.s1809 hp,
     s1615 := NewCall0CSteps9.s1615 hp hlibc.free, s1617 := NewCall0CSteps5.s1617 hp hlibc.free,
     s1620 := NewCall0CSteps5.s1620 hp }

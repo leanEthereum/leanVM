@@ -158,7 +158,7 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
   | .p1788, st, h => Eventually.mono (hs.s1788 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h' | h'
       · (have := h'.lt; exact nx (.p1820 2) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1798 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1820 w, st, h => Eventually.mono (hs.s1820 m hpre hc i d0 w st h0 h) fun _ h' => by
       have := h.lt
@@ -166,7 +166,7 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
   | .p1825 w, st, h => Eventually.mono (hs.s1825 m hpre hc i d0 w st h0 h) fun _ h' => by
       have := h.lt
       rcases h' with h' | h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1798 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · (have := h'.lt; exact nx (.p1820 (w + 1)) h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega))
       · exact nx .p1833 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
@@ -174,12 +174,12 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       exact nx .p1840 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1840, st, h => Eventually.mono (hs.s1840 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1798 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1846 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1846, st, h => Eventually.mono (hs.s1846 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1798 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1852 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1852, st, h => Eventually.mono (hs.s1852 m hpre hc i d0 () st h0 h) fun _ h' => by
@@ -188,7 +188,7 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
       exact nx .p1858 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1858, st, h => Eventually.mono (hs.s1858 m hpre hc i d0 () st h0 h) fun _ h' => by
       rcases h' with h' | h' | h'
-      · exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      · exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1798 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
       · exact nx .p1869 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1869, st, h => Eventually.mono (hs.s1869 m hpre hc i d0 () st h0 h) fun _ h' => by
@@ -473,7 +473,7 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hc : PC m
   | .p2028, st, h => Eventually.mono (hs.s2028 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact .inr h'
   | .p1798, st, h => Eventually.mono (hs.s1798 m hpre hc i d0 () st h0 h) fun _ h' => by
-      exact nx .p1617 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
+      exact nx .p1615 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1799, st, h => Eventually.mono (hs.s1799 m hpre hc i d0 () st h0 h) fun _ h' => by
       exact nx .p1804 h' (by simp only [rk]; omega) (by simp only [rk, bnd]; omega)
   | .p1804, st, h => Eventually.mono (hs.s1804 m hpre hc i d0 () st h0 h) fun _ h' => by
