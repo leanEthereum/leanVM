@@ -424,7 +424,9 @@ theorem entryOk {k : Nat} (hp : Placed code k) : EntryOk k := by
       · rw [hWB _ (by decide), l224]; show (EE m).load 0 224 8 = _; rw [hl0 _ (by decide), h224]; rfl
     have hsv := hv3 (sV m) (by simp)
     refine ⟨hpc', ⟨⟨(hm'.regs .rsp _ sp1).trans ((eval_ptr rfl 16).trans (b_r0 m).symm), hws, hm'.df, hfr, hko, hlv⟩,
-      hmem3.snocEmpty hcap0 hlen0, ⟨hgt, by simp [g0], Nat.le_refl _⟩, (hv3 _ (by simp)).1, (hv3 _ (by simp)).1,
+      hmem3.snocEmpty hcap0 hlen0, ⟨hgt, by simp [g0], Nat.le_refl _,
+        by simp only [g0, bOf, aOf, vecP, elP, List.length_map, List.length_range]; exact hpre.bLen⟩,
+      (hv3 _ (by simp)).1, (hv3 _ (by simp)).1,
       by unfold vecP elP; rw [hlen0]; rfl, by rw [← BitVec.add_zero (B m), hWB 0 (by decide), l16]; rfl,
       by rw [hcap0]; omega,
       (hm'.regs .r14 _ r141).trans v16⟩, ⟨by unfold lenAt; rw [hsv.2 16 (by decide)]; simp [g0],

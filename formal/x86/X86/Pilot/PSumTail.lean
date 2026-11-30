@@ -203,7 +203,7 @@ theorem tailOk {k : Nat} (hp : Placed code k) : TailOk k := by
     have hal : (nx m g c).a.length = g.a.length / (2 * wOf m) * wOf m := by
       show (foldL g.a (wOf m) (ofV c)).length = _; simp only [foldL, List.length_map, List.length_range]
     have hw1 := hpre.w1
-    refine ⟨hpc', ⟨⟨hrsp, hws, hm'.df.trans bd.df, hfr, hko, hlv⟩, hmem, ⟨hgt, ?_, ?_⟩,
+    refine ⟨hpc', ⟨⟨hrsp, hws, hm'.df.trans bd.df, hfr, hko, hlv⟩, hmem, ⟨hgt, ?_, ?_, ?_⟩,
       (hv4 (aV m) (by simp)).1.trans hA.ea, hbv.trans hA.eb, hvp.1.trans hA.tl.ep, hB.trans hA.tl.lp,
       by rw [hcapP]; exact hA.tl.pcap, (hm'.regs _ _ k14).trans hA.tl.r14⟩,
       ⟨by rw [hlenS, hA.tl.tr.slen, hpl]; omega, fun r s' h => hA.tl.tr.cont r s' (by rw [← hps]; exact h)⟩,
@@ -211,6 +211,8 @@ theorem tailOk {k : Nat} (hp : Placed code k) : TailOk k := by
       (hm'.vregs .mm7 _ v70).trans (LayerMulAdd.tV_val _)⟩
     · rw [hpl]; show g.pt.length + 1 + (g.f - 1) = _; have := gk0.fuel; have := gk0.gt; have := gk0.alen; omega
     · rw [hal]; exact fold_len hw1 gk0.gt gk0.alen
+    · show (foldL g.b _ _).length = (foldL g.a _ _).length
+      simp only [foldL, List.length_map, List.length_range, gk0.blen]
   · -- the return
     have hle : (nx m g c).a.length ≤ wOf m := by
       have h : CmpOp.apply .ult .W64 (reg st.data .r15) ((ET m st).load 3 16 8) = false := hc'.1

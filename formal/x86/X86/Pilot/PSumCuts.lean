@@ -123,11 +123,12 @@ structure Tr (m : MachineData) (d : DataMem) (rest : Mv (List P × List P × Lis
   cont : ∀ r s', Runs rest (psAt m d) r s' → Runs (whole m) (s0 m) r s'
 
 /-- What the rounds keep of the model's state: a round runs (`width < a`'s length), the fuel and the point's
-length add up to `a`'s at the entry and bound `a`'s length. -/
+length add up to `a`'s at the entry and bound `a`'s length, `b` as long as `a`. -/
 structure GOk (m : MachineData) (g : G) : Prop where
   gt : wOf m < g.a.length
   fuel : g.pt.length + g.f = (aOf m).length
   alen : g.a.length ≤ g.f
+  blen : g.b.length = g.a.length
 
 /-- **What every cut before the point's push keeps**: the frame, the live vectors, `a`, `b` and the point the
 model's, the point's length at 0 and its capacity bounded, `G_SPILL`'s and `16 width` registers. -/

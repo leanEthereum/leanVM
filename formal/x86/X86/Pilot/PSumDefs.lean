@@ -100,18 +100,20 @@ variable [XHost]
 /-- `G_SPILL` in this function's constant pool. -/
 def T280 : BitVec 64 := (Labels.label PSumWalks.tL).toBitVec
 
-/-- **The precondition**: the stack, aligned as at a call, apart from the registry; the loaded image apart from what
-the call writes and the entry's blocks; the reduction tables (this function's, `field::mul`'s, `fold`'s) aligned, not
-wrapping, apart from the registry, the round constants not wrapping; `width` positive, `32 width` a size; nothing held
-and at most four scalars pending; the slot, the prover state (280 bytes) and the two headers data memory, not
-wrapping; `a`, `b` and the prover state's vectors well formed; the written ranges and the entry's blocks pairwise
-apart; the hints' bytes and the hints' block data memory outside them; `a` shorter than `2^56`, the stream far from
-`2^58` after the rounds' pushes. -/
+/-- **The precondition**: the stack, aligned as at a call, and the prover state's 256 bytes apart from the
+registry; the loaded image apart from what the call writes and the entry's blocks; the reduction tables (this
+function's, `field::mul`'s, `fold`'s) aligned, not wrapping, apart from the registry, the round constants not
+wrapping, apart from the registry; `width` positive, `32 width` a size; nothing held and at most four scalars
+pending; the slot, the prover state (280 bytes) and the two headers data memory, not wrapping; `a`, `b` and the
+prover state's vectors well formed; the written ranges and the entry's blocks pairwise apart; the hints' bytes and
+the hints' block data memory outside them; `a` shorter than `2^56` and as long as `b`, the stream far from `2^58`
+after the rounds' pushes. -/
 structure Pre (m : MachineData) : Prop where
   sp : stack + KS ≤ (rspOf m).toNat
   sM : Mapped m.dmem (Stack m).1 (Stack m).2
   sN : NoWrap (Stack m).1 (Stack m).2
   sG : Apart (Stack m).1 (Stack m).2 base size
+  pG : Apart (psP m) 256 base size
   al : (rspOf m).toNat % 16 = 8
   df : m.df = false
   img : X86.Code.ImageLoaded m
@@ -119,6 +121,7 @@ structure Pre (m : MachineData) : Prop where
   tbls : ∀ l ∈ [PSumWalks.tL, MlFold.tL, ".LCPI301_0"], NoWrap (Labels.label l).toBitVec 16 ∧
     (Labels.label l).toBitVec.toNat % 16 = 0 ∧ Apart (Labels.label l).toBitVec 16 base size
   rcN : NoWrap (KeccakF.tbl KeccakF.rcL) 192
+  rcG : Apart (KeccakF.tbl KeccakF.rcL) 192 base size
   w1 : 1 ≤ wOf m
   w32 : 32 * wOf m < 2 ^ 64
   ground : word m.dmem (psP m) = 0
@@ -131,6 +134,7 @@ structure Pre (m : MachineData) : Prop where
   mkB : ∀ q, InRange (blkR m.dmem (at' (psP m) 256) 24).1 (blkR m.dmem (at' (psP m) 256) 24).2 q →
     (m.dmem.get? q).isSome ∧ ¬InAny (wrL m ++ blk0L m) q
   aLen : lenAt m.dmem (aV m) < 2 ^ 56
+  bLen : lenAt m.dmem (bV m) = lenAt m.dmem (aV m)
   fitS : lenAt m.dmem (sV m) + 2 * lenAt m.dmem (aV m) + 4 < 2 ^ 58
 
 /-- **The postcondition**: the transcript after the call is a run of the model from the one before, its result

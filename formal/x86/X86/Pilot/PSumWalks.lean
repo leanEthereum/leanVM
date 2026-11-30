@@ -4,12 +4,14 @@ public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Sym.Div
 public import X86.Pilot.LayerMulAdd
+public import X86.Pilot.PSumMul
 public import X86.Code.F.Sumcheck_product_sumcheck
 public meta import X86.Code.F.Sumcheck_product_sumcheck
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 public meta import X86.Sym.Div
 public meta import X86.Pilot.LayerMulAdd
+public meta import X86.Pilot.PSumMul
 
 /-!
 # `sumcheck::product_sumcheck`: the walks
@@ -284,6 +286,34 @@ theorem div_dx : (w32.S0.getR (.low .rdx .W64) == some (.lit 0) &&
 def pops : List (Reg64 × Nat) := [(.rbx, 168), (.r12, 176), (.r13, 184), (.r14, 192), (.r15, 200), (.rbp, 208)]
 
 theorem w218_pops : X86.popsOk w218.S1 0 pops = true := by decide +kernel
+
+/-! ## The element turn (`w64`) -/
+
+open X86.Pilot.PSumMul (RZ RI) in
+/-- The products added to the accumulators (`RZ`'s lanes to RDX:RCX, `RI`'s to R12:RBX), the stack and the element
+cursor. -/
+def prods (S : SState) : Bool :=
+  S.reg .rdx == some (.bin .xor .W64 (.reg .rdx) (.vlane RZ 0)) &&
+    S.reg .rcx == some (.bin .xor .W64 (.reg .rcx) (.vlane RZ 1)) &&
+    S.reg .r12 == some (.bin .xor .W64 (.reg .r12) (.vlane RI 0)) &&
+    S.reg .rbx == some (.bin .xor .W64 (.reg .rbx) (.vlane RI 1)) && S.vreg .mm7 == some tV &&
+    S.reg .rsp == some (.ptr 0 16) && S.reg .r14 == some (.reg .r14) &&
+    S.reg .r11 == some (.bin .add .W64 (.lit 16) (.reg .r11)) && S.regions == [232, 16, 16, 16, 16]
+
+/-- The cursors moved by the word at 88 (`32 width`). -/
+def curs (S : SState) : Bool :=
+  S.reg .rdi == some (.bin .add .W64 (.load 0 104 8) (.reg .rdi)) &&
+    S.reg .r8 == some (.bin .add .W64 (.load 0 104 8) (.reg .r8)) &&
+    S.reg .r9 == some (.bin .add .W64 (.load 0 104 8) (.reg .r9)) &&
+    S.reg .rsi == some (.bin .add .W64 (.load 0 104 8) (.reg .rsi))
+
+/-- `w64`'s leaves: the next element, the next chunk (RAX up by one, the cursors moved), the sums' end (the point's
+length copy at 0 rewritten from its header at 24). -/
+theorem w64_ok : (prods w64.S0 && keeps w64.S0 [.rax, .rsi, .rdi, .r8, .r9] && w64.S0.mem == [] &&
+    prods w64.S1 && curs w64.S1 && w64.S1.reg .rax == some (.bin .add .W64 (.reg .rax) (.lit 1)) &&
+    w64.S1.mem == [] &&
+    prods w64.S2 && loadSym w64.S2.mem 0 16 8 == .load 0 40 8 && writesWithin w64.S2 [(0, 16, 24)]) = true := by
+  decide +kernel
 
 end
 
