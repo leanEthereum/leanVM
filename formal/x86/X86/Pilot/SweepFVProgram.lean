@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.FvPRet
+public import X86.Pilot.FvPOut
 
 /-!
 # Sweep FV: `leanvm_fv_prove` in the program
@@ -9,7 +10,7 @@ public import X86.Pilot.FvPRet
 theorems, libc's allocator succeeding; `__aggregate_with` by `SweepNodeProgram.nodeAggregateWith` (given its own
 hypotheses: `dispatch`'s contract, the node's unproved callees, its steps); left as hypotheses:
 `AggregateProof::to_bytes`'s contract (`ToBytes`, in progress elsewhere) and the function's steps
-(`FvLeft`: the interface's steps but `RetOk` and `ErrOk`, which `FvPRet` proves).
+(`FvLeft`: the interface's steps but `OutOk`, `RetOk` and `ErrOk`, which `FvPOut` and `FvPRet` prove).
 -/
 
 namespace X86.Pilot
@@ -63,7 +64,7 @@ theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
   mal := hlibc.mallocOk
   fr := hlibc.free
 
-/-- The interface's steps not yet proved (`FvPCuts.Steps` but the exit's two). -/
+/-- The interface's steps not yet proved (`FvPCuts.Steps` but the output's and the exit's two). -/
 structure FvLeft [XHost] [AllocModel] (M : Ms) (k K Kn Kc : Nat) : Prop where
   guest : FvPCuts.GuestOk M k K Kn Kc
   dec : FvPCuts.DecOk M k K Kn Kc
@@ -73,7 +74,6 @@ structure FvLeft [XHost] [AllocModel] (M : Ms) (k K Kn Kc : Nat) : Prop where
   sp : FvPCuts.SpOk M k K Kn Kc
   node : FvPCuts.NodeOk M k K Kn Kc
   tb : FvPCuts.TBOk M k K Kn Kc
-  out : FvPCuts.OutOk M k K Kn Kc
 
 /-- **`fv_entry::leanvm_fv_prove`**: its contract at its address in the program, its proved callees discharged,
 libc's allocator succeeding; given the node's hypotheses (`dispatch`'s contract, its unproved callees, its steps),
@@ -85,7 +85,7 @@ theorem leanvmFvProveOfParts [XHost] [AllocModel] (h : Host.prog = X86.Code.prog
     (hs : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc) :
     Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (FvPDefs.Pre K Kn M) (FvPDefs.Post K M) :=
   FvPCuts.spec (X86.Code.F.Leanvm_fv_prove.placed h) (fvCalls h hlibc hd hy hsz hK hns htb)
-    ⟨hs.guest, hs.dec, hs.child, hs.x, hs.s0, hs.sp, hs.node, hs.tb, hs.out, FvPRet.errOk, FvPRet.retOk⟩
+    ⟨hs.guest, hs.dec, hs.child, hs.x, hs.s0, hs.sp, hs.node, hs.tb, FvPOut.outOk, FvPRet.errOk, FvPRet.retOk⟩
 
 end
 

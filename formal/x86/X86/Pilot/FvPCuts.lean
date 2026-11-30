@@ -5,7 +5,7 @@ public import X86.Pilot.FvPCalls
 public import X86.Code.F.Leanvm_fv_prove
 
 /-!
-# `leanvm_fv_prove`: the interface (cuts, steps, composition)
+# `leanvm_fv_prove`: the cuts
 
 The function (`Leanvm_fv_prove`, 1660 directives) is cut where its phases meet and at its outer loops' heads, each cut
 holding what the model has computed so far and what every cut keeps (`Body`: RSP `G m`, 19656 below the entry's, the
@@ -17,14 +17,12 @@ six saves and the return address, DF, the frame, the data memory). Frame offsets
 - 1262 (`IS0`): the leanXMSS signers read; 1279 (`ISp j`): the leanSPHINCS signers' loop, the vector at 168;
 - 1480 (`IEnd`): every read done, the trailing bytes' check next;
 - 1513 (`INR`): `__aggregate_with` returned, its result at 11792;
-- 1547 (`ITB`): both `to_bytes` returned, the claims' bytes at 6384, the proof's at 456;
+- 1547 (`FvPSteps.ITB`): both `to_bytes` returned, the claims' bytes at 6384, the proof's at 456;
 - 1102 (`IErr e`): every block freed, the error's index in RAX (the code table's load next);
 - 1104 (`IRet`): the answer's word in RBX, the epilogue next.
 
-The steps (`GuestOk` to `RetOk`) each run from one cut to the next ones; `spec` composes them, by `loopTo` over each
-loop's count, into the contract. The cuts' registers and frame words beyond `Body` (the reader's position, the
-vectors' ownership the drops need) are to be added as the steps are proved; the callees' contracts enter each step's
-proof as hypotheses (`SweepFVProgram` lists the ones in the program).
+The steps between them and their composition are `FvPSteps`'s. The cuts' registers and frame words beyond `Body` (the
+reader's position, the pending drops) are to be added as the steps are proved.
 -/
 
 namespace X86.Pilot.FvPCuts
@@ -164,12 +162,6 @@ def INR (m d : MachineData) : Prop :=
   ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
     run M.F (nodeIn (M.prog c) i) = some o ∧ NodeAggDefs.OutAt d.dmem (fa m 11792) o
 
-/-- **At 1547**: the claims' bytes at 6384, the proof's at 456. -/
-def ITB (m d : MachineData) : Prop :=
-  ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
-    run M.F (nodeIn (M.prog c) i) = some o ∧ BytesVec d.dmem (fa m 6384) (claimsBytes o) ∧
-      BytesVec d.dmem (fa m 456) (proofBytesO o)
-
 /-- **At 1102**: the answer is the error `e`, its index in RAX. -/
 def IErr (m : MachineData) (e : Err) (d : MachineData) : Prop :=
   ans M m = .error e ∧ reg d .rax = BitVec.ofNat 64 e.idx
@@ -181,141 +173,6 @@ def IRet (m d : MachineData) : Prop :=
 /-- The contract's goal. -/
 def Done (K : Nat) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post K M m st.data
-
-/-! ## The steps -/
-
-variable (k K Kn Kc : Nat)
-
-/-- The steps' common hypotheses (each step's callees enter its proof). -/
-def Step (P : MachineData → Prop) : Prop := Placed code k → FvPCalls.Calls M Kn Kc → ∀ m, Pre K Kn M m → P m
-
-/-- An error exit. -/
-def Err' (m : MachineData) (e : Err) (st : MachineState) : Prop := At k K m 1102 (IErr M m e) st
-
-/-- **The guest** (0 to 556): `Program::from_bytes` (`Reader::fill`, `Reader::string`, the vectors' `grow_one`,
-`malloc`, the checks, `Program::from`, `memcpy`), or its error with the vectors dropped. -/
-def GuestOk : Prop := Step M k K Kn Kc fun m =>
-  Eventually stepX (fun st => At k K m 556 (IDec M m) st ∨ Err' M k K m .guest st) ⟨m, Host.addrOf k⟩
-
-/-- **The input's head** (556): the rate and the children's count; with no child, the leanXMSS count. -/
-def DecOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 556 (IDec M m) st →
-  Eventually stepX (fun st' => At k K m 584 (IChild M m 0) st' ∨ At k K m 1133 (IX M m 0) st' ∨
-    At k K m 1262 (IS0 M m) st' ∨ Err' M k K m .decode st') st
-
-/-- **A child** (584): its claims (`__rust_alloc`, the pairs), its DA root, its proof (the point and stream: `reserve`;
-the phases and paths: `grow_one`, `memcpy`), the push (`grow_one`); past the last, the leanXMSS count. -/
-def ChildOk : Prop := Step M k K Kn Kc fun m => ∀ i st, At k K m 584 (IChild M m i) st →
-  Eventually stepX (fun st' => At k K m 584 (IChild M m (i + 1)) st' ∨ At k K m 1133 (IX M m 0) st' ∨
-    At k K m 1262 (IS0 M m) st' ∨ Err' M k K m .decode st') st
-
-/-- **A leanXMSS signer** (1133): the key, the message, the signature (`LayerSignature::read` twice), the push. -/
-def XOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 1133 (IX M m j) st →
-  Eventually stepX (fun st' => At k K m 1133 (IX M m (j + 1)) st' ∨ At k K m 1262 (IS0 M m) st' ∨
-    Err' M k K m .decode st') st
-
-/-- **The leanSPHINCS count** (1262). -/
-def S0Ok : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1262 (IS0 M m) st →
-  Eventually stepX (fun st' => At k K m 1279 (ISp M m 0) st' ∨ At k K m 1480 (IEnd M m) st' ∨
-    Err' M k K m .decode st') st
-
-/-- **A leanSPHINCS signer** (1279): the key, the message, the signature (FORS, `path_range`, the layers through
-`memcpy`), the push. -/
-def SpOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 1279 (ISp M m j) st →
-  Eventually stepX (fun st' => At k K m 1279 (ISp M m (j + 1)) st' ∨ At k K m 1480 (IEnd M m) st' ∨
-    Err' M k K m .decode st') st
-
-/-- **The node** (1480): the trailing bytes' check, `__aggregate_with` (its error refuted by `Pre.ok`). -/
-def NodeOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1480 (IEnd M m) st →
-  Eventually stepX (fun st' => At k K m 1513 (INR M m) st' ∨ Err' M k K m .decode st') st
-
-/-- **The encodings** (1513): the result split (`memcpy`), `AggregateClaims::to_bytes`, `AggregateProof::to_bytes`. -/
-def TBOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1513 (INR M m) st →
-  Eventually stepX (At k K m 1547 (ITB M m)) st
-
-/-- **The output** (1547): the checks, the writes (`memcpy` twice), the frees and drops; or `OutputTooSmall`. -/
-def OutOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1547 (ITB M m) st →
-  Eventually stepX (fun st' => At k K m 1104 (IRet M m) st' ∨ Err' M k K m .outputTooSmall st') st
-
-/-- **An error's code** (1102): the code table's load. -/
-def ErrOk : Prop := Step M k K Kn Kc fun m => ∀ e st, Err' M k K m e st →
-  Eventually stepX (At k K m 1104 (IRet M m)) st
-
-/-- **The epilogue** (1104): the answer in RAX, the saves popped, the return. -/
-def RetOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1104 (IRet M m) st → Eventually stepX (Done M K m) st
-
-/-! ## The composition -/
-
-variable {M k K Kn Kc}
-
-/-- **The steps**, together. -/
-structure Steps (M : Ms) (k K Kn Kc : Nat) : Prop where
-  guest : GuestOk M k K Kn Kc
-  dec : DecOk M k K Kn Kc
-  child : ChildOk M k K Kn Kc
-  x : XOk M k K Kn Kc
-  s0 : S0Ok M k K Kn Kc
-  sp : SpOk M k K Kn Kc
-  node : NodeOk M k K Kn Kc
-  tb : TBOk M k K Kn Kc
-  out : OutOk M k K Kn Kc
-  err : ErrOk M k K Kn Kc
-  ret : RetOk M k K Kn Kc
-
-section Comp
-variable (hs : Steps M k K Kn Kc) (hp : Placed code k) (hc : FvPCalls.Calls M Kn Kc) {m : MachineData}
-  (hpre : Pre K Kn M m)
-include hs hp hc hpre
-
-theorem fromRet {st : MachineState} (h : At k K m 1104 (IRet M m) st) : Eventually stepX (Done M K m) st :=
-  hs.ret hp hc m hpre st h
-
-theorem fromErr {e : Err} {st : MachineState} (h : Err' M k K m e st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.err hp hc m hpre e st h) fun _ h => fromRet hs hp hc hpre h
-
-theorem fromTB {st : MachineState} (h : At k K m 1547 (ITB M m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.out hp hc m hpre st h) fun _ h => h.elim (fromRet hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromNR {st : MachineState} (h : At k K m 1513 (INR M m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.tb hp hc m hpre st h) fun _ h => fromTB hs hp hc hpre h
-
-theorem fromEnd {st : MachineState} (h : At k K m 1480 (IEnd M m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.node hp hc m hpre st h) fun _ h => h.elim (fromNR hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromSp {j : Nat} {st : MachineState} (h : At k K m 1279 (ISp M m j) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1480 (IEnd M m) st ∨ Err' M k K m .decode st) (nS m)
-    (fun _ _ h => Nat.le_of_lt h.inv.2.1)
-    (fun j st h => Eventually.mono (hs.sp hp hc m hpre j st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromEnd hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromS0 {st : MachineState} (h : At k K m 1262 (IS0 M m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.s0 hp hc m hpre st h) fun _ h =>
-    h.elim (fromSp hs hp hc hpre) fun h => h.elim (fromEnd hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromX {j : Nat} {st : MachineState} (h : At k K m 1133 (IX M m j) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1262 (IS0 M m) st ∨ Err' M k K m .decode st) (nX m)
-    (fun _ _ h => Nat.le_of_lt h.inv.2.1)
-    (fun j st h => Eventually.mono (hs.x hp hc m hpre j st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromChild {i : Nat} {st : MachineState} (h : At k K m 584 (IChild M m i) st) :
-    Eventually stepX (Done M K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1133 (IX M m 0) st ∨ At k K m 1262 (IS0 M m) st ∨
-    Err' M k K m .decode st) (nCh m) (fun _ _ h => Nat.le_of_lt h.inv.2.1)
-    (fun i st h => Eventually.mono (hs.child hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromX hs hp hc hpre) fun h => h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromDec {st : MachineState} (h : At k K m 556 (IDec M m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.dec hp hc m hpre st h) fun _ h =>
-    h.elim (fromChild hs hp hc hpre) fun h => h.elim (fromX hs hp hc hpre) fun h =>
-      h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)
-
-end Comp
-
-/-- **The contract from the steps.** -/
-theorem spec (hp : Placed code k) (hc : FvPCalls.Calls M Kn Kc) (hs : Steps M k K Kn Kc) :
-    Spec (Host.addrOf k) (Pre K Kn M) (Post K M) := by
-  intro m hpre
-  exact Eventually.bind (hs.guest hp hc m hpre) fun _ h => h.elim (fromDec hs hp hc hpre) (fromErr hs hp hc hpre)
 
 end
 

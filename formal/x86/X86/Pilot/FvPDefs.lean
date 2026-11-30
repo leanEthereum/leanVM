@@ -64,6 +64,7 @@ structure Pre (K Kn : Nat) (M : Ms) (m : MachineData) : Prop where
   stk : Stk K m
   al : (rspOf m).toNat % 16 = 8
   kLo : frame + Kn ≤ K
+  kN : 1424 ≤ Kn
   gMap : Mapped m.dmem (gP m) (gN m)
   gNw : NoWrap (gP m) (gN m)
   iMap : Mapped m.dmem (iP m) (iN m)
