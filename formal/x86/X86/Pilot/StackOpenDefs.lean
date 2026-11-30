@@ -289,6 +289,8 @@ structure Pre (C : Callees) (K : Nat) (m : MachineData) : Prop where
   fLl : ∀ l < lenAt m.dmem (at' (comP m) 24), let a := at' (ptrAt m.dmem (at' (comP m) 24)) (24 * l);
     Owned m (ptrAt m.dmem a) (32 * capAt m.dmem a)
   fO : Owned m (ptrAt m.dmem (at' (comP m) 64)) (16 * capAt m.dmem (at' (comP m) 64))
+  /-- Keccak's round constants (image data) in no block the call frees or reallocates. -/
+  rcB : ∀ q, InRange (KeccakF.tbl KeccakF.rcL) 192 q → ¬PsBlocks m q ∧ ¬Freed m q
 
 /-- What the call may write: the prover state, the stack, the registry, bytes not data memory at the entry, the freed
 blocks and the prover state's old blocks. -/

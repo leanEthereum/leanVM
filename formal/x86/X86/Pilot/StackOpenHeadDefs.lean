@@ -29,32 +29,6 @@ variable [XHost] [AllocModel]
 
 /-! ## Values in the frame -/
 
-/-- **`WhirConfig` in memory** (`derive_config`'s `Ok`, `WdcModel.Post`), each word at its address: `log_inv_rates`'
-capacity, pointer and length (`rateAt`), `folds`' (`foldAt`), `queries`' slice (the table's entry); both blocks fresh
-since the entry `m`. -/
-structure CfgAt (m : MachineData) (d : DataMem) (rc rp rl fc fp fl qp ql : BitVec 64) : Prop where
-  rLen : word d rl = BitVec.ofNat 64 (WdcModel.rounds (logN m) + 1)
-  rCap : WdcModel.rounds (logN m) + 1 ≤ (word d rc).toNat
-  rBlk : WdcModel.Blk m d (word d rp) (word d rc).toNat
-  rVal : ∀ i < WdcModel.rounds (logN m) + 1,
-    word d (at' (word d rp) (8 * i)) = BitVec.ofNat 64 (WdcModel.rateAt (rateOf m) i)
-  fLen : word d fl = BitVec.ofNat 64 (WdcModel.rounds (logN m) + 1)
-  fCap : WdcModel.rounds (logN m) + 1 ≤ (word d fc).toNat
-  fBlk : WdcModel.Blk m d (word d fp) (word d fc).toNat
-  fVal : ∀ i < WdcModel.rounds (logN m) + 1, word d (at' (word d fp) (8 * i)) = BitVec.ofNat 64 (WdcModel.foldAt i)
-  qPtr : word d qp = qPtr m.dmem (logN m) (rateOf m)
-  qLen : word d ql = word m.dmem (at' (qEnt (logN m) (rateOf m)) 8)
-
-/-- The config as `derive_config` writes it, `out` at frame 1264. -/
-abbrev Cfg26 (m : MachineData) (d : DataMem) : Prop :=
-  CfgAt m d (at' (B m) 1264) (at' (B m) 1272) (at' (B m) 1280) (at' (B m) 1288) (at' (B m) 1296) (at' (B m) 1304)
-    (at' (B m) 1312) (at' (B m) 1320)
-
-/-- The config where the body keeps it from directive 47 on. -/
-abbrev CfgF (m : MachineData) (d : DataMem) : Prop :=
-  CfgAt m d (at' (B m) 952) (at' (B m) 880) (at' (B m) 960) (at' (B m) 944) (at' (B m) 280) (at' (B m) 288)
-    (at' (B m) 968) (at' (B m) 976)
-
 /-- The entry's values the head keeps in the frame: `log_n` (88), `ps` (104), `&stack` (152), `&committed` (272), the
 OOD claim's four words (1056 to 1080). -/
 def headWs (m : MachineData) : List (Nat × BitVec 64) :=
@@ -76,7 +50,7 @@ theorem whole_eq_samples (C : Callees) (m : MachineData) :
 /-! ## The cuts -/
 
 /-- **Cut 26**, back from `derive_config`: its `Ok` at frame 1264 (R12), the claims' pointer and count in R15 and
-R14, `&ring` in RBX, the entry's values in the frame; nothing of the transcript run. -/
+R14, `&ring` in RBX, the entry's values in the frame; the bytes of the prover state as at the entry. -/
 structure At26 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 26)
   bd : Body K m st
@@ -87,6 +61,7 @@ structure At26 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   rbx : reg st.data .rbx = reg m .r9
   ws : WordsAt st.data.dmem (B m) (headWs m)
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
+  psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
 
 /-- **Cut 47**, back from `__rust_alloc(8 n + 8, 8)` (`n` the point claims): the block at RAX, fresh since the entry;
 the config in the frame (`CfgF`). -/
@@ -101,14 +76,17 @@ structure At47 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   rbx : reg st.data .rbx = reg m .r9
   ws : WordsAt st.data.dmem (B m) (headWs m)
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
+  psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
 
-/-- **Cut 142**, back from `grind(13)`: the assertions passed, the `Vec<&StackClaim>` built (pointer at frame 1088 +
-its words), R14 `ps`; the grind run. -/
+/-- **Cut 142**, back from `grind(13)`: the assertions passed, the `Vec<&StackClaim>` built (`ClV`), R14 `ps`, the
+vectors' bytes apart (`PsSep`); the grind run. -/
 structure At142 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 142)
   bd : Body K m st
   cfg : CfgF m st.data.dmem
   r14 : reg st.data .r14 = psP m
+  sep : ∃ dg, PsSep K m dg st.data.dmem
+  clv : ClV m st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (restSamples C m [] 16) (psOf st.data.dmem (psP m))
 
 /-- **Cut 143**, the samples' loop head, `i < 16` drawn: RBX `16 i`, R14 `ps`, the challenges at frame `1264 + 16 j`. -/
@@ -119,6 +97,8 @@ structure At143 (C : Callees) (K k : Nat) (m : MachineData) (i : Nat) (st : Mach
   lt : i < 16
   rbx : reg st.data .rbx = BitVec.ofNat 64 (16 * i)
   r14 : reg st.data .r14 = psP m
+  sep : ∃ dg, PsSep K m dg st.data.dmem
+  clv : ClV m st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (restSamples C m (esAt st.data.dmem (at' (B m) 1264) i) (16 - i))
     (psOf st.data.dmem (psP m))
 
@@ -127,6 +107,8 @@ structure At155 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) 
   pc : st.pc = Host.addrOf (k + 155)
   bd : Body K m st
   cfg : CfgF m st.data.dmem
+  sep : ∃ dg, PsSep K m dg st.data.dmem
+  clv : ClV m st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m))
     (restBasis C (cfgOf m) (oracleAt m.dmem (comP m)) (logN m) (stackOf m) (claimsOf m) (ringOf m)
       (coordWeights (esAt st.data.dmem (at' (B m) 304) 16)))

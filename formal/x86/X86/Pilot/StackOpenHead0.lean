@@ -224,7 +224,7 @@ theorem h0 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     psOk_keep hpre.psOk (fun q hq => hps q (.inl hq)) hk2 hlv2⟩, hcfg,
     (hcs2 _ rfl).trans ((reg_of hm1 r12).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm)),
     (hcs2 _ rfl).trans (reg_of hm1 r14), (hcs2 _ rfl).trans (reg_of hm1 r15), (hcs2 _ rfl).trans (reg_of hm1 bx),
-    fun p hp => ?_, by rw [psOf_congr hps]; exact Cont.start hpre.run⟩
+    fun p hp => ?_, by rw [psOf_congr hps]; exact Cont.start hpre.run, hps⟩
   · rcases hX q hq with h | h | h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))

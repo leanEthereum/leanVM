@@ -24,18 +24,6 @@ open X86 X86.Model X86.Model.Keccak X86.Pilot.PushKit X86.Pilot.StackOpenModel X
 
 /-! ## The prover state's parts -/
 
-/-- **The hints' bytes `psOf` reads**: their header at 256, its block, each hint's paths, each path's leaf and
-siblings. -/
-def MkBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
-  InRange (at' p 256) 24 q ∨ InRange (ptrAt d (at' p 256)) (24 * lenAt d (at' p 256)) q ∨
-    ∃ i < lenAt d (at' p 256), let v := at' (ptrAt d (at' p 256)) (24 * i);
-      InRange (ptrAt d v) (56 * lenAt d v) q ∨ ∃ j < lenAt d v, let a := at' (ptrAt d v) (56 * j);
-        InRange (ptrAt d a) (8 * lenAt d a) q ∨ InRange (ptrAt d (at' a 24)) (32 * lenAt d (at' a 24)) q
-
-/-- **The stream's bytes**: its header at 232 and its elements. -/
-def StBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
-  InRange (at' p 232) 24 q ∨ InRange (ptrAt d (at' p 232)) (16 * lenAt d (at' p 232)) q
-
 /-- The hints read only `MkBytes`. -/
 theorem merkle_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, MkBytes d p q → d'.get? q = d.get? q) :
     (psOf d' p).merkle = (psOf d p).merkle := by

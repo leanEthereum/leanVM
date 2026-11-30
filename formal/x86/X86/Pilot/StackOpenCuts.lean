@@ -25,13 +25,88 @@ The body's phases (directives of `X86.Code.F.Stack_open_open`):
    pool passes; the old oracle dropped.
 
 A cut keeps `Body` (the frame, the caller's words, what is written, the prover state's vectors) and the rest of the
-model's program from the transcript in memory (`Cont`). Frame offsets are from `B m`, RSP in the body.
+model's program from the transcript in memory (`Cont`). Frame offsets are from `B m`, RSP in the body. The values the
+body keeps in its frame from the head on (in namespace `StackOpenHead`): the config (`CfgAt`, `Cfg26`, `CfgF`), the
+`Vec<&StackClaim>` (`ClV`), and the prover state's vectors' bytes apart from its first 232 and the stack (`PsSep`).
 -/
+
+namespace X86.Pilot.StackOpenHead
+
+open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.StackOpenModel
+  X86.Pilot.StackOpenDefs
+
+@[expose] public section
+
+section
+variable [XHost] [AllocModel]
+
+/-! ## Values in the frame -/
+
+/-- **`WhirConfig` in memory** (`derive_config`'s `Ok`, `WdcModel.Post`), each word at its address: `log_inv_rates`'
+capacity, pointer and length (`rateAt`), `folds`' (`foldAt`), `queries`' slice (the table's entry); both blocks fresh
+since the entry `m`. -/
+structure CfgAt (m : MachineData) (d : DataMem) (rc rp rl fc fp fl qp ql : BitVec 64) : Prop where
+  rLen : word d rl = BitVec.ofNat 64 (WdcModel.rounds (logN m) + 1)
+  rCap : WdcModel.rounds (logN m) + 1 ≤ (word d rc).toNat
+  rBlk : WdcModel.Blk m d (word d rp) (word d rc).toNat
+  rVal : ∀ i < WdcModel.rounds (logN m) + 1,
+    word d (at' (word d rp) (8 * i)) = BitVec.ofNat 64 (WdcModel.rateAt (rateOf m) i)
+  fLen : word d fl = BitVec.ofNat 64 (WdcModel.rounds (logN m) + 1)
+  fCap : WdcModel.rounds (logN m) + 1 ≤ (word d fc).toNat
+  fBlk : WdcModel.Blk m d (word d fp) (word d fc).toNat
+  fVal : ∀ i < WdcModel.rounds (logN m) + 1, word d (at' (word d fp) (8 * i)) = BitVec.ofNat 64 (WdcModel.foldAt i)
+  qPtr : word d qp = qPtr m.dmem (logN m) (rateOf m)
+  qLen : word d ql = word m.dmem (at' (qEnt (logN m) (rateOf m)) 8)
+
+/-- The config as `derive_config` writes it, `out` at frame 1264. -/
+abbrev Cfg26 (m : MachineData) (d : DataMem) : Prop :=
+  CfgAt m d (at' (B m) 1264) (at' (B m) 1272) (at' (B m) 1280) (at' (B m) 1288) (at' (B m) 1296) (at' (B m) 1304)
+    (at' (B m) 1312) (at' (B m) 1320)
+
+/-- The config where the body keeps it from directive 47 on. -/
+abbrev CfgF (m : MachineData) (d : DataMem) : Prop :=
+  CfgAt m d (at' (B m) 952) (at' (B m) 880) (at' (B m) 960) (at' (B m) 944) (at' (B m) 280) (at' (B m) 288)
+    (at' (B m) 968) (at' (B m) 976)
+
+/-- **The `Vec<&StackClaim>`** the body keeps from directive 142 on: its block (fresh since the entry) at frame 296,
+its capacity at 936 and length at 168 (`n + 1`), the point claims' addresses then the OOD claim's (frame 1056). -/
+structure ClV (m : MachineData) (d : DataMem) : Prop where
+  blk : WdcModel.Blk m d (word d (at' (B m) 296)) (clN m + 1)
+  cap : word d (at' (B m) 936) = BitVec.ofNat 64 (clN m + 1)
+  len : word d (at' (B m) 168) = BitVec.ofNat 64 (clN m + 1)
+  el : ∀ j < clN m, word d (at' (word d (at' (B m) 296)) (8 * j)) = at' (clP m) (32 * j)
+  ood : word d (at' (word d (at' (B m) 296)) (8 * clN m)) = at' (B m) 1056
+
+/-! ## The prover state's vectors -/
+
+/-- **The hints' bytes `psOf` reads**: their header at 256, its block, each hint's paths, each path's leaf and
+siblings. -/
+def MkBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
+  InRange (at' p 256) 24 q ∨ InRange (ptrAt d (at' p 256)) (24 * lenAt d (at' p 256)) q ∨
+    ∃ i < lenAt d (at' p 256), let v := at' (ptrAt d (at' p 256)) (24 * i);
+      InRange (ptrAt d v) (56 * lenAt d v) q ∨ ∃ j < lenAt d v, let a := at' (ptrAt d v) (56 * j);
+        InRange (ptrAt d a) (8 * lenAt d a) q ∨ InRange (ptrAt d (at' a 24)) (32 * lenAt d (at' a 24)) q
+
+/-- **The stream's bytes**: its header at 232 and its elements. -/
+def StBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
+  InRange (at' p 232) 24 q ∨ InRange (ptrAt d (at' p 232)) (16 * lenAt d (at' p 232)) q
+
+/-- **The vectors' bytes as in `dg`**, outside the state's first 232 bytes and the stack. -/
+def PsSep (K : Nat) (m : MachineData) (dg d : DataMem) : Prop :=
+  ∀ q, (MkBytes dg (psP m) q ∨ StBytes dg (psP m) q) →
+    d.get? q = dg.get? q ∧ ¬InRange (psP m) 232 q ∧ ¬InRange (Stack K m).1 (Stack K m).2 q
+
+
+end
+
+end
+
+end X86.Pilot.StackOpenHead
 
 namespace X86.Pilot.StackOpenCuts
 
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.StackOpenModel
-  X86.Pilot.StackOpenDefs
+  X86.Pilot.StackOpenDefs X86.Pilot.StackOpenHead
 
 @[expose] public section
 
@@ -85,12 +160,15 @@ def VecEAt (d : DataMem) (v : BitVec 64) (xs : List V) : Prop := VecAt d v 16 �
 
 /-- **Cut 281**, back from the map's copy: the map's 128 images `phi` at frame 3320; the configuration's vectors at
 frame 952 (`log_inv_rates`: capacity, then pointer at 880, length at 960) and 944 (`folds`: capacity, pointer at 280,
-length at 288), the queries' slice at 968 and 976; the `Vec<&StackClaim>` (pointer at 296, capacity at 936); the rest
-from `lambda` on. -/
+length at 288), the queries' slice at 968 and 976 (`CfgF`); the `Vec<&StackClaim>` (`ClV`); the prover state's
+vectors' bytes apart (`PsSep`); the rest from `lambda` on. -/
 structure At281 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 281)
   bd : Body K m st
   phiAt : esAt st.data.dmem (at' (B m) 3320) 128 = phi
+  cfg : CfgF m st.data.dmem
+  clv : ClV m st.data.dmem
+  sep : ∃ dg, PsSep K m dg st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m))
     (restBasis C (cfgOf m) (oracleAt m.dmem (comP m)) (logN m) (stackOf m) (claimsOf m) (ringOf m) phi)
     (psOf st.data.dmem (psP m))
