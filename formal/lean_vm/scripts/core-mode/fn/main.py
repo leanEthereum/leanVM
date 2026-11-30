@@ -2,7 +2,7 @@
 
 # instructions per code window (`core.py`), per pairing window (`pair.py`), per frame walk window (`frame_gen.py`)
 CORE_WIN = {'main_loop2': 6144}
-PAIR_WIN = {'main_loop2': 2048}
+PAIR_WIN = {'main_loop2': 16384}
 FRAME_WIN = {'main_loop2': 4000}
 
 

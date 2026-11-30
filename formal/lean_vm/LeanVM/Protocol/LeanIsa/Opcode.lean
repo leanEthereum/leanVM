@@ -16,8 +16,9 @@ public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
 
 The six opcode components of the leanISA instance (`opcodeComponent`, `opcodeTable`, read by
 `LeanIsa.lean`), and what the kernel decides of them: their constraints' and messages' degrees,
-their messages' widths, their count columns against their push flushes, and their flushes in the
-canonical form of `Complete/Flushes.lean` (`clNF`) against the verifier's (`refNF`). The kernel
+their messages' widths, their count columns against their push flushes and as numbers
+(`countCols`), and their flushes in the canonical form of `Complete/Flushes.lean` (`clNF`) against
+the verifier's (`refNF`). The kernel
 shares nothing between declarations, and a component's expressions cost it most of each
 decision (Clean builds them through its vectors), so every fact is one evaluation of the six
 components (`opcodeOk`), from which `LeanIsa.lean`, `LeanIsa/Bus.lean` and `Complete/Flushes.lean`
@@ -84,9 +85,19 @@ namespace LeanIsa
 
 open EndToEnd.Complete
 
+/-- The opcode tables' count columns, by index. -/
+def countCols : Fin 6 → List ℕ
+  | 0 => [9, 10, 11, 12]
+  | 1 => [9, 10, 11, 12]
+  | 2 => [5, 6]
+  | 3 => [10, 11, 12, 13]
+  | 4 => [8, 9, 10, 11]
+  | 5 => (List.range 27).map (65 + ·)
+
 /-- What the kernel decides of opcode table `t`: its constraints and its messages have degree at
 most two, its messages read within its width, it has no more count columns than push flushes and
-a push flush if it has a constraint, and its flushes are the verifier's in canonical form. -/
+a push flush if it has a constraint, its flushes are the verifier's in canonical form, and its
+count columns are `countCols t`. -/
 def OpcodeOk (t : Fin 6) : Prop :=
   (∀ e ∈ (opcodeComponent t).rowOperations.constraints, e.degreeBound ≤ 2) ∧
   (∀ i ∈ (opcodeComponent t).rowOperations.interactions, ∀ e ∈ i.msg.toList,
@@ -95,7 +106,8 @@ def OpcodeOk (t : Fin 6) : Prop :=
     ((opcodeTable t).flushes.filter fun f ↦ decide (sideOf f.1 = Side.push)).length ∧
   (0 < (opcodeTable t).constraints.length →
     0 < ((opcodeTable t).flushes.filter fun f ↦ decide (sideOf f.1 = Side.push)).length) ∧
-  refNF t .push = clNF t .push ∧ refNF t .pull = clNF t .pull
+  refNF t .push = clNF t .push ∧ refNF t .pull = clNF t .pull ∧
+  (opcodeTable t).count.map (·.val) = countCols t
 
 instance : DecidablePred OpcodeOk := fun t ↦ by unfold OpcodeOk; infer_instance
 
