@@ -33,12 +33,6 @@ def nameable (kept : List Nat) : Sym → Bool
   | .un _ _ a => nameable kept a
   | _ => false
 
-/-- `c + Σ k a` as a term. -/
-def ofLin (x : Lin) : Sym :=
-  match x.ts with
-  | [(a, 1)] => if x.c = 0 then a else .bin .add .W64 a (.lit x.c)
-  | ts => ts.foldl (fun acc p => .bin .add .W64 acc (if p.2 = 1 then p.1 else .bin .mul .W64 p.1 (.lit p.2))) (.lit x.c)
-
 /-- A leaf value over the named values: each atom of its affine form a named value's form (that value), or nameable. -/
 def nameLin (named : List (Nat × Sym)) (kept : List Nat) (v : Sym) : Option Sym :=
   match named.find? (fun p => linEq v p.2) with
@@ -66,14 +60,14 @@ def inferRegsT (named : List (Nat × Sym)) (S : SState) (only : List Reg64 := re
       | _ => none)
     else (nameLin named (keptOf named) v).map (r, ·)
 
-/-- The frame's words a leaf knows whole, nameable as they are. -/
+/-- The frame's words a leaf knows whole, over the named values. -/
 def inferWordsT (named : List (Nat × Sym)) (S : SState) : List Write :=
   let ws := S.mem ++ S.known
   let offs := ((ws.filter fun w => w.r == 0 && w.n == 8).map (·.off)).eraseDups
   offs.filterMap fun o => match findWrite 0 o ws with
     | some (v, 0) =>
-      if (List.range 8).all (fun i => findWrite 0 (o + i) ws == some (v, i)) && nameable (keptOf named) v then
-        some ⟨0, o, 8, v⟩ else none
+      if (List.range 8).all (fun i => findWrite 0 (o + i) ws == some (v, i)) then
+        (nameLin named (keptOf named) v).map fun t => ⟨0, o, 8, t⟩ else none
     | _ => none
 
 /-- A cut at directive `i` from a leaf `S`: the frame (`fsz` bytes below the return address, all dirty), extra
@@ -94,8 +88,9 @@ def inferCall (i fsz : Nat) (named : List (Nat × Sym)) (S : SState) (res : List
 
 /-- `B` with only the registers and words an edge from `A` with leaf `S` satisfies. -/
 def prune (σ0 : List (Nat × Sym)) (A B : Cut2H) (S : SState) : Cut2H :=
-  let S' := relinE σ0 A.toCut B.toCut S
-  let σ := infer σ0 [] A.toCut B.toCut S'
+  let σ1 := solveσ σ0 A.toCut B.toCut S
+  let S' := relinE σ1 A.toCut B.toCut S
+  let σ := infer σ1 [] A.toCut B.toCut S'
   let rs := B.regs.filter (regOk σ [] A.toCut B.toCut S')
   let ws := B.words.filter (wordOk σ [] A.toCut B.toCut S')
   { B with regs := rs, words := ws }

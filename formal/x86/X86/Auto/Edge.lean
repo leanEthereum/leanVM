@@ -51,6 +51,27 @@ theorem relinE_match [Labels] {env : Env} {m : MachineData} (σ0 : List (Nat × 
     (hm : Match env S m) : Match env (relinE σ0 A B S) m :=
   relin_match _ hm
 
+/-- Ghost `j` from `B`'s register `p` (`T`, affine in `j` with coefficient `c`) and the leaf's value `v`: `X` with
+`c X + T₀ = v`, `T₀` the rest of `T` rewritten by `σ`, when `c` divides the difference's form. -/
+def solveOne (σ : List (Nat × Sym)) (A B : Cut) (S : SState) (j : Nat) (p : Reg64 × Sym) : Option Sym := do
+  let v ← S.reg p.1
+  let T := lin p.2
+  let c ← (T.ts.find? fun q => q.1 == .var j).map (·.2)
+  let r ← tsub σ [] A B (ofLin ⟨T.c, T.ts.filter fun q => q.1 != .var j⟩)
+  let D := (lin v).add ((lin r).scale (M - 1))
+  if c != 0 && D.c % c == 0 && D.ts.all (fun q => q.2 % c == 0) then
+    some (ofLin ⟨D.c / c, D.ts.map fun q => (q.1, q.2 / c)⟩)
+  else none
+
+/-- **The edge's substitution**: `σ0`, then each ghost `B` names only inside an affine form of a register (a pointer
+`base + 8 i` without `i`), solved from the leaf (`solveOne`). Untrusted: the edge check decides it. -/
+def solveσ (σ0 : List (Nat × Sym)) (A B : Cut) (S : SState) : List (Nat × Sym) :=
+  let direct := (infer σ0 [] A B S).map (·.1)
+  let cand := (B.regs.flatMap fun p => (lin p.2).ts.filterMap fun q => match q.1 with
+    | .var j => if decide (18 ≤ j) && !direct.contains j then some j else none
+    | _ => none).eraseDups
+  σ0 ++ cand.filterMap fun j => (B.regs.findSome? (solveOne (infer σ0 [] A B S) A B S j)).map (j, ·)
+
 end
 
 end X86.Auto

@@ -88,6 +88,15 @@ theorem shiftCount_lit (c : Nat) : shiftCount .W64 (BitVec.ofNat 64 c) = c % 64 
   simp only [Width.bits]
   omega
 
+/-- `c + Σ k a` as a term, zero coefficients and a zero constant left out. -/
+def ofLin (x : Lin) : Sym :=
+  let term := fun (p : Sym × Nat) => if p.2 = 1 then p.1 else .bin .mul .W64 p.1 (.lit p.2)
+  match x.ts.filter (·.2 % M != 0) with
+  | [] => .lit x.c
+  | t :: ts =>
+    let s := ts.foldl (fun acc p => .bin .add .W64 acc (term p)) (term t)
+    if x.c % M = 0 then s else .bin .add .W64 s (.lit x.c)
+
 section
 variable [Labels] (env : Env)
 
