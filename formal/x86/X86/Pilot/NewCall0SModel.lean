@@ -227,6 +227,14 @@ def sI (m : MachineData) (i : Nat) : Nat := i - (nC m + nX m)
 def sJ (m : MachineData) (i : Nat) : BitVec 64 := word m.dmem (ptrAt m.dmem (roS m) + BitVec.ofNat 64 (8 * sI m i))
 def sT (m : MachineData) (i : Nat) : BitVec 64 := ptrAt m.dmem (rsV m) + BitVec.ofNat 64 (7804 * (sJ m i).toNat)
 
+/-- The leanSPHINCS stream names' labels (`.Lanon...3`, `4`, `19`, `21` to `25`: `siblings`, `sp_fors_nodes`,
+`chain_starts`, `sp_rand`, `sp_unused`, `sp_counter`, `digits`, `sp_fors_secrets`). -/
+def anonS : Nat → Label
+  | 3 => ".Lanon.d09385c813c708e36c6709a273464e33.3" | 4 => ".Lanon.d09385c813c708e36c6709a273464e33.4"
+  | 19 => ".Lanon.d09385c813c708e36c6709a273464e33.19" | 21 => ".Lanon.d09385c813c708e36c6709a273464e33.21"
+  | 22 => ".Lanon.d09385c813c708e36c6709a273464e33.22" | 23 => ".Lanon.d09385c813c708e36c6709a273464e33.23"
+  | 24 => ".Lanon.d09385c813c708e36c6709a273464e33.24" | _ => ".Lanon.d09385c813c708e36c6709a273464e33.25"
+
 section
 variable [AllocModel] [XHost]
 
@@ -245,7 +253,8 @@ def BLs : SlotB := fun m i d ws =>
 /-- **What a leanSPHINCS slot needs of the inputs**: the closure's raw order and signature words, for each slot its
 raw-order entry and its tuple in range, the tuple data memory, not wrapping, apart from the stack window, the outputs
 and the registry; the program's image loaded, apart from the stack window, the registry and the outputs; the tables
-the hashes and `g_pow` read not wrapping. -/
+the hashes and `g_pow` read not wrapping; the stream names' labels below `2 ^ 32` (`movl` immediates); the registry
+nonempty; `path_range`'s heights table not wrapping. -/
 structure PS (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   cM : Mapped m.dmem (cw m 64 + BitVec.ofNat 64 8) 8 ∧ NoWrap (cw m 64 + BitVec.ofNat 64 8) 8
@@ -261,6 +270,9 @@ structure PS (m : MachineData) : Prop where
   imgK : ImgApart [(Z m, stack + KS + 8), (base, size), (outE m (sOf m), 48 * (eOf m - sOf m))]
   rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
   gNw : NoWrap GPow.loT 524288 ∧ NoWrap GPow.hiT 524288 ∧ NoWrap GPow.mT 8
+  lab : ∀ j ∈ [3, 4, 19, 21, 22, 23, 24, 25], (Labels.label (anonS j)).toBitVec.toNat < 2 ^ 32
+  sz : 0 < size
+  prNw : NoWrap (Labels.label ".Lanon.2a5b96b8005186808ee6a69cd09d91e1.1").toBitVec 24
 
 end
 

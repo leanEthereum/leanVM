@@ -187,11 +187,27 @@ structure X917 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l c f : Nat
   v : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 176) 16 = chP m i l c f
   rax : st.data.regs.get64 .rax = BitVec.ofNat 64 f
 
+/-- `CS` without RDI and R8, which a call does not keep (938). -/
+structure CSm (m : MachineData) (i l c f : Nat) (d : MachineData) : Prop where
+  ck : CK m i l d.dmem
+  lt : c < 64
+  lo : dgt (enL m i l) c ≤ f
+  hi : f < 3
+  en : EnAt m i l d.dmem (SP m + BitVec.ofNat 64 1216) c
+  ws : WordsAt d.dmem (SP m) [(32, BitVec.ofNat 64 c), (40, BitVec.ofNat 64 (16 * c))]
+  cbe : bytesOf d.dmem (SP m + BitVec.ofNat 64 48) 4 = be32 c
+  rbp : d.regs.get64 .rbp = sT m i
+  rbx : (d.regs.get64 .rbx).toNat % 2 ^ 32 = (wordN d.dmem (SP m + BitVec.ofNat 64 72) 4).toNat
+  r13 : (d.regs.get64 .r13).toNat % 2 ^ 32 = (wordN d.dmem (SP m + BitVec.ofNat 64 88) 4).toNat
+  r12 : d.regs.get64 .r12 = SP m + BitVec.ofNat 64 208
+  r14 : d.regs.get64 .r14 = SP m + BitVec.ofNat 64 2240
+  r15 : d.regs.get64 .r15 = SP m + BitVec.ofNat 64 176
+
 /-- **Back from a step** (938) leaving `f`: the value after it, `f + 1` at 24. -/
 structure X938 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l c f : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 938)
   sh : SH m i d0 (hsOf m i l) st
-  cs : CS m i l c f st.data
+  cs : CSm m i l c f st.data
   v : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 176) 16 = chP m i l c (f + 1)
   ws : WordsAt st.data.dmem (SP m) [(24, BitVec.ofNat 64 (f + 1))]
 
@@ -234,13 +250,15 @@ structure PR (m : MachineData) (d : MachineData) : Prop where
   r15 : d.regs.get64 .r15 = SP m + BitVec.ofNat 64 176
   r12 : d.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
 
-/-- **Back from `exponent_bytes(counter)`** (1019): its vector at 2240; RBX 2240. -/
+/-- **Back from `exponent_bytes(counter)`** (1019): its vector at 2240, its block apart from the hints' blocks; RBX
+2240. -/
 structure X1019 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1019)
   sh : SH m i d0 (hsOf m i l) st
   pk : PK m i l st.data
   pr : PR m st.data
   v : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 2240) (expB m.dmem (be32 (ctS m i l)))
+  dsep : DSep st.data.dmem (SP m + BitVec.ofNat 64 96) (SP m + BitVec.ofNat 64 2240) (hsOf m i l)
   rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
 /-- **Back from `sp_counter`'s push** (1024). -/

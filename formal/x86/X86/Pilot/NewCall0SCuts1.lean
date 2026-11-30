@@ -171,12 +171,13 @@ structure X624 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machin
   r12 : st.data.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
   r15 : st.data.regs.get64 .r15 = SP m + BitVec.ofNat 64 256
 
-/-- **Back from `exponent_bytes`** (628): its vector at 1216. -/
+/-- **Back from `exponent_bytes`** (628): its vector at 1216, its block apart from the hints' blocks. -/
 structure X628 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 628)
   sh : SH m i d0 (hsR m i) st
   fk : FK m i st.data
   v : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 1216) (expB m.dmem (((dgS m i).drop 34).take 6))
+  dsep : DSep st.data.dmem (SP m + BitVec.ofNat 64 96) (SP m + BitVec.ofNat 64 1216) (hsR m i)
   w32 : WordsAt st.data.dmem (SP m) [(32, BitVec.ofNat 64 (lf0 m.dmem (sT m i)))]
   r12 : st.data.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
   r15 : st.data.regs.get64 .r15 = SP m + BitVec.ofNat 64 256
