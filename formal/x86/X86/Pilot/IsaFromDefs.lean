@@ -189,7 +189,8 @@ structure Src (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
 /-- The precondition: the program's image loaded; the stack `K` data memory, not wrapping, apart from the registry,
 aligned as at a call; DF clear; `out`'s 228 bytes data memory, not wrapping, apart from the stack, the registry and
 `compiled`; `compiled`, `prog`'s instructions, `g_pow`'s tables and matrix, the dispatch table and `keccak_f`'s tables
-readable; `n` a power of two (the Rust asserts), each instruction valid, the IV's bytes below `2 ^ 60`. -/
+readable, `prog`'s instructions apart from the dispatch table; `n` a power of two (the Rust asserts), each instruction
+valid, the IV's bytes below `2 ^ 60`. -/
 structure Pre (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   sp : stack + 1800 ≤ (rspOf m).toNat
@@ -218,6 +219,7 @@ structure Pre (m : MachineData) : Prop where
   rho : Src m (tbl rhoL) 100
   pi : Src m (tbl piL) 200
   rhoPi : Apart (tbl rhoL) 100 (tbl piL) 200
+  jP : Apart (progP m) (40 * nOf m) jtT 48
 
 /-- The postcondition: `out` holds `compiled`'s 104 bytes, `stacked` (`Vec { cap: 16 n, ptr, len: 16 n }`, its
 buffer fresh, in the registry, holding `stk m`), the IV (`iv m`'s first four lanes) and the `OnceLock`'s state `3`;

@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.IsaFromIvHead
-public import X86.Pilot.IsaFromVec
+public import X86.Pilot.SdVec
 
 /-!
 # `Program::from`: an IV turn's call
@@ -14,6 +14,7 @@ walk writing region 0 below the vector's header, off the caller's words.
 namespace X86.Pilot.IsaFrom
 
 open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Code.F.From
+open X86.Pilot.Sd (vecOk_keep extCallLv)
 
 @[expose] public section
 
