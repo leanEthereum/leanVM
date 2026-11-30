@@ -1,6 +1,6 @@
 # Contributing to formal/
 
-These rules are for all contributors, people and AI agents. [`AGENTS.md`](AGENTS.md) gives the build and the gate.
+These rules add to the repository's, [`../CONTRIBUTING.md`](../CONTRIBUTING.md), for the Lean proofs. [`AGENTS.md`](AGENTS.md) gives the build and the gate.
 
 A reviewer reads only `Statement/` and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
 
@@ -8,8 +8,6 @@ A reviewer reads only `Statement/` and [`LIMITATIONS.md`](LIMITATIONS.md). The k
 - **Build time.** The Lean build is most of CI's time. CI rebuilds every module a change touches and everything that imports it, so a change low in the imports (`Statement/`, a core definition) rebuilds most of the project. Added kernel or elaboration work is a cost.
 
 We care about both, and they often pull apart: find the right balance, and where they conflict, say in the pull request which way you went and why. A speedup can cost clarity, and a clearer proof can cost build time: weigh both.
-
-Never invent a citation, a constant or a test vector: take each from where it is defined. One topic per pull request: a refactor or a fix found on the way is its own.
 
 ## Keep the trusted base small
 
@@ -67,14 +65,8 @@ A proof need not follow the Rust: choose the best argument from first principles
 
 - The gate is `check-all.sh`. A pass with `lake-build.py --dev` is not a pass: it skips the kernel.
 - Trust a result by `#print axioms` and the axiom footprint, not by a text search.
-- A new check must have a test that it fails: a check never seen failing shows nothing.
-- An expected value computed by the code under test finds only changes, not errors.
-- Do not edit generated files. Run their generator.
 
 ## The pull request
 
-- Tell which AI agents wrote which parts. The author is responsible for each line.
-- Give each check you did with its result. Tell which checks you did not do.
 - For a change to proofs or generators, give its build cost: the instructions of the changed modules, before and after (`lake-build.py` counts them on Linux).
 - Tell the reviewer what to examine: a changed statement, a new hypothesis, a disagreement with the Rust.
-- Keep the description simple and concise. Be straightforward and use simple English.
