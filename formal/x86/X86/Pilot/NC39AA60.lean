@@ -85,6 +85,7 @@ theorem a60Ok {k : Nat} (hp : Placed code k) (hbl : Spec (Labels.label blockL) B
   refine CallFrame.step hK1.bs.cf hpc1 hbl hP (X := fun _ => False) (fun d' hq => ⟨fun q _ => by rw [hq.2.2.1],
     hq.2.2.2⟩) (fun _ _ _ _ h => h) fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
   obtain ⟨hax, hdx2, hd2, hsv2⟩ := hq
+  refine ⟨?_, (NC39Iface.Lv.all (live_frL hpre hf1 (by decide))).trans fun q _ => by rw [hd2]⟩
   have hrg2 : Rg m st2.data := ⟨rsp_back hsp1 hsp2, (hcs2 .r12 rfl).trans h12, (hcs2 .r13 rfl).trans h13⟩
   refine ⟨hpc2, (bk0_eqd hK1 hcf2 hd2).bk hrg2, by unfold fwd at h112 ⊢; rw [hd2]; exact h112, ?_, ?_,
     fun t ht => by rw [hd2]; exact hv1 t ht⟩

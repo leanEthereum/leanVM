@@ -78,6 +78,21 @@ theorem skipLeaf {k : Nat} {m : MachineData} (hpre : Pre m) {b i h t : Nat} {p :
     rw [hT.rax, add_eq, BitVec.add_comm, BitVec.sub_add_cancel, show 16 * (t + 1) = 16 * t + 16 by omega,
       BitVec.ofNat_add, ← BitVec.add_assoc, BitVec.add_sub_cancel]
 
+/-- `skipLeaf`'s walk writes no memory. -/
+theorem skip_dmem {k : Nat} {m : MachineData} (hpre : Pre m) {b i h t : Nat} {p : BitVec 64} {st st1 : MachineState}
+    (hT : T135 k m b i h t p st) {ret : BitVec 64} {S : SState}
+    (hm1 : Match (Env.ofMachine st.data (R135 m t h) (fun _ => 0) ret) S st1.data)
+    (hS : (kps S [.rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r14] && regsAre S ptrs &&
+      regsAre S [(.rbx, .bin .add .W64 (.reg .rbx) (.lit 1)), (.rax, .bin .add .W64 (.lit 16) (.reg .rax))] &&
+      S.mem == [] && S.regions == [336, 16, 24, 24, 16]) = true) : st1.data.dmem = st.data.dmem := by
+  have hcH := hT.tc.hc
+  have hK := hcH.rw.bk
+  have ht : t < colL m := Nat.lt_of_lt_of_le hT.t2 (Nat.min_le_left _ _)
+  have hh : h < hiL m := Nat.lt_of_lt_of_le hcH.hlt (h1_le m i)
+  have hwf := env135 hpre hK.bs.cf.kept ht hh ret
+  ok_split hS with hkp hpt hrg hmem hreg
+  exact hm1.dmem_eq hwf hmem
+
 end
 
 end X86.Pilot.NC39DLeaves

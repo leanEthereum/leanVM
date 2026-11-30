@@ -82,23 +82,25 @@ theorem t132Ok {k : Nat} (hp : Placed code k) : NC39Iface.T132Ok k := by
     have hd : st1.data.dmem = st.data.dmem := Match.dmem_eq hm1 hwf hmem
     have hr : ∀ q ∈ kp132, st1.data.regs.get64 q = st.data.regs.get64 q := fun q hq => hm1.regs q _ (kp_of hkp hq)
     exact ⟨tc_keep hT.tc hd hm1.df (rg_of hm1 rfl hpt) hr, hd, hr⟩
-  refine walk_then hp w132 hwf (by walk_ret) hT.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inl ?_),
-    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inr (.inl ?_)), fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inr (.inr ?_)),
-    trivial⟩
+  refine walk_then hp w132 hwf (by walk_ret) hT.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_,
+    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_, fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_, trivial⟩
   · have hte := (heq _ hc1.2.1).mp rfl
     have he := (hult _ hc1.1).mp rfl
-    obtain ⟨hT1, -, -⟩ := after st1 hm1 hkp0 hpt0 hmem0
+    obtain ⟨hT1, hd1, -⟩ := after st1 hm1 hkp0 hpt0 hmem0
+    refine ⟨.inl ?_, fun q _ => by rw [hd1]⟩
     subst hte
     exact ⟨hpc1, hT1.hc.rw, hc.i1, hc.i2, hT1.hc.w168, hT1.rsi, hT1.r14,
       vt_end hT1.vals hc.hge (by omega) hc.i1⟩
   · have hte := (heq _ hc1.2.1).mp rfl
     have hne : ¬h1 m i ≤ h + 1 := fun h' => absurd ((hult _ hc1.1).mpr h') (by decide)
-    obtain ⟨hT1, -, -⟩ := after st1 hm1 hkp0 hpt0 hmem0
+    obtain ⟨hT1, hd1, -⟩ := after st1 hm1 hkp0 hpt0 hmem0
+    refine ⟨.inr (.inl ?_), fun q _ => by rw [hd1]⟩
     subst hte
     exact ⟨hpc1, { hT1.hc with hge := by omega, hlt := by omega }, hT1.rdi, hT1.r8, hT1.rsi, hT1.r14,
       vt_next hT1.vals hc.hge⟩
   · have hne : t ≠ nz m := fun h' => absurd ((heq _ hc1.1).mpr h') (by decide)
-    obtain ⟨hT1, -, hr⟩ := after st1 hm1 hkp1 hpt1 hmem1
+    obtain ⟨hT1, hd1, hr⟩ := after st1 hm1 hkp1 hpt1 hmem1
+    refine ⟨.inr (.inr ?_), fun q _ => by rw [hd1]⟩
     exact ⟨hpc1, hT1, by omega, (hr .rdx (by simp [kp132])).trans hT.rdx,
       (hr .rax (by simp [kp132])).trans hT.rax⟩
 

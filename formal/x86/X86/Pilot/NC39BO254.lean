@@ -88,6 +88,21 @@ theorem bs_store {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} {d d
       rw [hO] at hq
       omega
 
+/-- The registry through the store of slot `b`. -/
+theorem store_lv {m : MachineData} (hpre : Pre m) {b : Nat} (hs : sOf m ≤ b) (hb : b < eOf m) {d d' : DataMem}
+    (hf : SameOutside d d' (InRange (outE m b) 24)) : ∀ q, live d' q = live d q := by
+  have o0 := hpre.oNw
+  have oG := hpre.oG
+  have b0 := base_nw (self := ‹AllocModel›)
+  unfold Apart at oG
+  unfold NoWrap at o0 b0
+  have hO := out_nat hpre hs hb (o := 0) (by decide)
+  rw [BitVec.add_zero] at hO
+  have hie : 24 * (b - sOf m) + 24 ≤ 24 * (eOf m - sOf m) := by omega
+  exact MallocKit.live_eq hf fun i hi hq => by
+    rw [inRange_iff (by omega), toNat_add_ofNat _ _ (by omega), hO] at hq
+    omega
+
 /-- **The store of `out[b]`**: the next block's head, or the return. -/
 theorem o254Ok {k : Nat} (hp : Placed code k) : NC39Iface.O254Ok k := by
   intro m hpre b p st hO
@@ -143,7 +158,7 @@ theorem o254Ok {k : Nat} (hp : Placed code k) : NC39Iface.O254Ok k := by
       rwa [ofNat_toNat_lt (by omega)] at this
   have after : ∀ (S : SState) (st1 : MachineState), Match E S st1.data →
       writesWithin S [(1, 0, 24)] = true → S.regions = [336, 24] → memIs S 1 outW = true →
-      Bs m (b + 1) st1.data := by
+      Bs m (b + 1) st1.data ∧ NC39Iface.Lv m st.data.dmem st1.data.dmem := by
     intro S st1 hm1 hww hrr hmi
     have hf : SameOutside st.data.dmem st1.data.dmem (InRange (outE m b) 24) :=
       (hm1.sameOutside_within hwf hww).mono fun q ⟨w, hw', b', sz', hbq, h1, h2⟩ => by
@@ -158,7 +173,7 @@ theorem o254Ok {k : Nat} (hp : Placed code k) : NC39Iface.O254Ok k := by
     have hw1 : ∀ o v, o + 8 ≤ 24 → (o, v) ∈ outW →
         word st1.data.dmem (outE m b + BitVec.ofNat 64 o) = v.eval E := fun o v ho hov => by
       rw [hm1.word hwf (r := 1) (o := o) (sz := 24) (by rw [hrr]; rfl) rfl ho, mem_of hmi hov]
-    refine bs_store hpre hBk hO.vals hf ?_ ?_ ?_ hm1.df (hm1.kept hwf)
+    refine ⟨bs_store hpre hBk hO.vals hf ?_ ?_ ?_ hm1.df (hm1.kept hwf), NC39Iface.Lv.all (store_lv hpre hs hb hf)⟩
     · have := hw1 0 (.load 0 32 8) (by decide) (by simp [outW])
       rw [BitVec.add_zero] at this
       rw [this]
@@ -167,11 +182,12 @@ theorem o254Ok {k : Nat} (hp : Placed code k) : NC39Iface.O254Ok k := by
       exact (hld 16 (by decide)).trans hBk.acc.ptr
     · rw [hw1 16 (.reg .rsi) (by decide) (by simp [outW])]
       exact hO.rsi
-  refine walk_then hp w254 hwf (by walk_ret) hO.pc hm ⟨fun st1 ⟨hm1, hc, hpc1⟩ => .done _ (.inl ?_),
-    fun st1 ⟨hm1, hc, hpc1⟩ => .done _ (.inr ?_), trivial⟩
+  refine walk_then hp w254 hwf (by walk_ret) hO.pc hm ⟨fun st1 ⟨hm1, hc, hpc1⟩ => .done _ ?_,
+    fun st1 ⟨hm1, hc, hpc1⟩ => .done _ ?_, trivial⟩
   · ok_split w254_0 with hpt hrg hmi hww hrr
     have hne := (hcond _ hc.1).mp rfl
-    refine ⟨hpc1, by omega, by omega, after _ st1 hm1 hww hrr hmi, rg_of hm1 rfl hpt, ?_, ?_, ?_, ?_, ?_⟩
+    obtain ⟨hBs, hL⟩ := after _ st1 hm1 hww hrr hmi
+    refine ⟨.inl ⟨hpc1, by omega, by omega, hBs, rg_of hm1 rfl hpt, ?_, ?_, ?_, ?_, ?_⟩, hL⟩
     · rw [hm1.regs .r14 _ (regs_of hrg (s := .bin .add .W64 (.load 0 112 8) (.lit 1)) (by simp))]
       show BinOp.apply .add .W64 (E.load 0 112 8) (BitVec.ofNat 64 1) = _
       rw [hld 112 (by decide), show word st.data.dmem (G m + BitVec.ofNat 64 112) = _ from hO.w112]
@@ -189,7 +205,8 @@ theorem o254Ok {k : Nat} (hp : Placed code k) : NC39Iface.O254Ok k := by
       have := hcond _ hc.1
       simp only [Bool.false_eq_true, false_iff, ne_eq, Decidable.not_not] at this
       exact this
-    have hBs := after _ st1 hm1 hww1 hrr1 hmi1
+    obtain ⟨hBs, hL⟩ := after _ st1 hm1 hww1 hrr1 hmi1
+    refine ⟨.inr ?_, hL⟩
     rw [he] at hBs
     refine ⟨exit_ret (r := 0) rfl hmG (o := 328) (by decide)
       (hB.cf.word_at (o := 328) (v := word m.dmem (rspOf m)) (by simp [ws])) hpc1,

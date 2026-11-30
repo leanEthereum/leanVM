@@ -51,7 +51,7 @@ theorem callLeaf {k : Nat} (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMu
       (Env.ofMachine st.data (R135 m t h) (fun _ => 0) (Host.addrOf (k + 244)).toBitVec) = false)
     (hpc : Stop.Ok (Env.ofMachine st.data (R135 m t h) (fun _ => 0) (Host.addrOf (k + 244)).toBitVec) k st1
       (.call "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul" 244)) :
-    Eventually (stepX) (A244 k m b i h t p) st1 := by
+    Eventually (stepX) (fun st' => A244 k m b i h t p st' ∧ ∀ q, live st'.data.dmem q = live st.data.dmem q) st1 := by
   have hcH := hT.tc.hc
   have hK := hcH.rw.bk
   have hTc := hT.tc
@@ -121,6 +121,7 @@ theorem callLeaf {k : Nat} (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMu
   have hrg2 : Rg m st2.data :=
     ⟨rsp_back hsp1 hsp2, (hcs2 .r12 rfl).trans h12, (hcs2 .r13 rfl).trans h13⟩
   have hw2 : ∀ o, o + 8 ≤ 336 → fwd m st2.data o = fwd m st1.data o := fun o _ => by unfold fwd; rw [hd2]
+  refine ⟨?_, keep_live hpre (lim := limC) (by decide) hf2⟩
   refine ⟨hpc2, hc_keep hpre (by decide) hf2 hdf2 hk2 hrg2 hcH, ⟨?_, ?_, ?_, ?_⟩,
     (keep_fr hpre hf2 (o := 216) (by decide) (by decide)).trans hTc.w216, hT.t2, hit, ?_, ?_, ?_, ?_,
     hq2.1.trans (by rw [hprod]), hq2.2.1.trans (by rw [hprod]), ?_⟩

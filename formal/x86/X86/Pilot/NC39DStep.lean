@@ -35,7 +35,7 @@ theorem t135Ok {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) F
   have hwf : E.WF := env135 hpre hK.bs.cf.kept ht hh _
   have hm : Match E S135 st.data := m135 hpre hT _
   walk_open hp w135 hwf hT.pc hm [] [] as st1 hm1 hc1 hpc1
-  · exact .done _ (.inl (skipLeaf hpre hT hm1 w135_0 hc1.1 hpc1))
+  · exact .done _ ⟨.inl (skipLeaf hpre hT hm1 w135_0 hc1.1 hpc1), fun q _ => by rw [skip_dmem hpre hT hm1 w135_0]⟩
   · exfalso
     obtain ⟨-, -, -, -, -, -, l316, -, -⟩ := ld135 hpre hb hK.bs ht hh (Host.addrOf (k + 244)).toBitVec
     have hc : (SBool.not (.cmp .ult .W64 (.reg .rbp) (.load 3 16 8))).eval E = true := hc1.1
@@ -43,8 +43,10 @@ theorem t135Ok {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) F
     have := of_decide_eq_true hc
     rw [lt64 (Nat.lt_trans hh (hiLW m).isLt)] at this
     exact absurd hh (Nat.not_lt.mpr this)
-  · exact Eventually.mono (callLeaf hmul hpre hT hm1 w135_2 hc1.2.1 hc1.2.2.1 hpc1) fun _ hA => .inr (.inr hA)
-  · exact .done _ (.inr (.inl (termLeaf hpre hT hm1 w135_3 hc1.1 hc1.2.1 hpc1)))
+  · exact Eventually.mono (callLeaf hmul hpre hT hm1 w135_2 hc1.2.1 hc1.2.2.1 hpc1) fun _ ⟨hA, hl⟩ =>
+      ⟨.inr (.inr hA), NC39Iface.Lv.all hl⟩
+  · exact .done _ ⟨.inr (.inl (termLeaf hpre hT hm1 w135_3 hc1.1 hc1.2.1 hpc1)),
+      NC39Iface.Lv.all (term_live hpre hT hm1 w135_3)⟩
 
 end
 

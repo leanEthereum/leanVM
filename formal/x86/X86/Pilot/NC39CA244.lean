@@ -136,6 +136,7 @@ theorem a244Ok {k : Nat} (hp : Placed code k) : NC39Iface.A244Ok k := by
     simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   have hacc := acc_keepW hpre hb hBk.acc hd hX hk fun o ho => miss o (by omega)
+  refine ⟨?_, NC39Iface.Lv.all (live_keepW hpre hBk.acc hd hX)⟩
   have hBs : Bs m b st1.data :=
     ⟨CallFrame.keep hB.cf hd (fun e he => miss e.1 (hws e he)) hm1.df hk,
       done_keepW hpre hb hBk.acc hB.done hd hX hk, xt_keepW hBk.acc hB.frame hd hX⟩

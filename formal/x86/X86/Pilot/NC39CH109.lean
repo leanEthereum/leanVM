@@ -160,6 +160,7 @@ theorem h109Ok {k : Nat} (hp : Placed code k) : NC39Iface.H109Ok k := by
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       exact x216_miss hpre (by simp) (by simp)
   have hacc := acc_keepW hpre hb hBk.acc hd hX hk fun o ho => x216_miss hpre (by omega) (by omega)
+  refine ⟨?_, NC39Iface.Lv.all (live_keepW hpre hBk.acc hd hX)⟩
   have hBs : Bs m b st1.data :=
     ⟨CallFrame.keep hB.cf hd hws hm1.df hk, done_keepW hpre hb hBk.acc hB.done hd hX hk,
       xt_keepW hBk.acc hB.frame hd hX⟩

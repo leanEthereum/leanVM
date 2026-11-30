@@ -74,7 +74,8 @@ theorem mallocStep {k : Nat}
       (Env.ofMachine st.data [(G m, 336), (pP m, 16)] (fun _ => 0) (Host.addrOf (k + 40)).toBitVec) =
       BitVec.ofNat 64 (16 * nA m))
     (hn0 : nA m ≠ 0) :
-    Eventually (stepX) (fun st' => (∃ p, A40 k m b p st') ∨ A60 k m b (BitVec.ofNat 64 8) st') st1 := by
+    Eventually (stepX) (fun st' => ((∃ p, A40 k m b p st') ∨ A60 k m b (BitVec.ofNat 64 8) st') ∧
+      NC39Iface.Lv m st.data.dmem st'.data.dmem) st1 := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hB := hH.bs
   have n16 := hpre.n16
@@ -142,7 +143,7 @@ theorem mallocStep {k : Nat}
       simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
       (by have := ws_le w hw; omega))
-    fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ (.inl ⟨reg st2.data .rax, ?_⟩)
+    fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
   · obtain ⟨⟨-, h2, -⟩, hne⟩ := hq
     obtain ⟨hF, -, -, hA⟩ := h2 hne
     refine hA.mono fun q hq => ?_
@@ -159,6 +160,14 @@ theorem mallocStep {k : Nat}
     · exact .inr (.inl hq)
     · exact .inr (.inr hq)
   have hk2 : Kept st1.data.dmem st2.data.dmem := hsv.2.1
+  have hL : NC39Iface.Lv m st.data.dmem st2.data.dmem :=
+    (NC39Iface.Lv.all (live_frL hpre hf1 (by decide))).trans fun q hq => hAd.2 _ fun he => by
+      have h0 := hkm1 q hq
+      have h1 := hF.2.1 0 (by omega)
+      rw [BitVec.add_zero, ← he] at h1
+      rw [h1] at h0
+      exact absurd h0 (by decide)
+  refine ⟨.inl ⟨reg st2.data .rax, ?_⟩, hL⟩
   have hW : ∀ q, X q → WOk m st1.data.dmem b q := fun q h => by
     rcases h with h | h | h
     · exact .inr (.inr (.inl h))
@@ -215,7 +224,7 @@ structure At51 (k : Nat) (m : MachineData) (b : Nat) (st : MachineState) : Prop 
 
 /-- **The join on the empty vector's path**: past `memset` to 60. -/
 theorem a51 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b : Nat} {st : MachineState}
-    (hA : At51 k m b st) : Eventually (stepX) (A60 k m b (BitVec.ofNat 64 8)) st := by
+    (hA : At51 k m b st) : NC39Iface.EvL m (A60 k m b (BitVec.ofNat 64 8)) st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hB := hA.bs
   obtain ⟨hmG, hnG⟩ := mapG hpre hB.cf.kept
@@ -234,6 +243,7 @@ theorem a51 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b :
     fun _ ⟨_, hc, _⟩ => ?_, trivial⟩
   · ok_split w51_0 with hpt hkp hmi hww hrr
     have hf1 := frL_walk hm1 hwf hww (m := m) rfl rfl
+    refine ⟨?_, NC39Iface.Lv.all (live_frL hpre hf1 (by decide))⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
     have hB1 := bs_keepF hpre hB hf1 (by decide) (by decide) hA.ge hA.lt hm1.df hk1
     have hw1 : ∀ o, o + 8 ≤ 336 →
@@ -327,7 +337,7 @@ theorem h22Ok {k : Nat} (hp : Placed code k)
         word st1.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym w22.S1.mem 0 o 8).eval E :=
       fun o ho => hm1.word hwf (r := 0) (sz := 336) (by rw [hrr]; rfl) rfl ho
     refine Eventually.mono (a51 hp hpre ⟨hpc1, hH.ge, hH.lt, hB1, rg_of hm1 rfl hpt, hn0, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      ?_⟩) fun _ h => .inr h
+      ?_⟩) fun _ ⟨h, hl⟩ => ⟨.inr h, (NC39Iface.Lv.all (live_frL hpre hf1 (by decide))).trans hl⟩
     · unfold fwd; rw [hw1 16 (by decide), mem_of hmi (s := .lit 8) (by simp)]; rfl
     · unfold fwd; rw [hw1 24 (by decide), mem_of hmi (s := .load 1 8 8) (by simp)]; exact hn
     · unfold fwd; rw [hw1 32 (by decide), mem_of hmi (s := .lit 0) (by simp)]; rfl

@@ -81,6 +81,23 @@ theorem termLeaf {k : Nat} {m : MachineData} (hpre : Pre m) {b i h t : Nat} {p :
     show BinOp.apply .add .W64 (st.data.regs.get64 .rbx) (BitVec.ofNat 64 1) = _
     rw [hTc.rbx, addN]
 
+/-- `termLeaf`'s walk keeps the registry. -/
+theorem term_live {k : Nat} {m : MachineData} (hpre : Pre m) {b i h t : Nat} {p : BitVec 64} {st st1 : MachineState}
+    (hT : T135 k m b i h t p st) {ret : BitVec 64} {S : SState}
+    (hm1 : Match (Env.ofMachine st.data (R135 m t h) (fun _ => 0) ret) S st1.data)
+    (hS : (regsAre S ptrs && regsAre S [(.rbx, .bin .add .W64 (.reg .rbx) (.lit 1)),
+      (.rax, .lit 0), (.rdx, .lit 0), (.r8, .lit 0), (.r9, .lit 0), (.r10, .lit 0), (.rcx, cntS),
+      (.rdi, .bin .add .W64 (.load 0 216 8) (.load 1 0 8)), (.r15, .reg .rbx)] &&
+      memIs S 0 (svL ++ [(256, .load 2 8 8)]) && writesWithin S [(0, 224, 264)] &&
+      S.regions == [336, 16, 24, 24, 16]) = true) : ∀ q, live st1.data.dmem q = live st.data.dmem q := by
+  have hcH := hT.tc.hc
+  have hK := hcH.rw.bk
+  have ht : t < colL m := Nat.lt_of_lt_of_le hT.t2 (Nat.min_le_left _ _)
+  have hh : h < hiL m := Nat.lt_of_lt_of_le hcH.hlt (h1_le m i)
+  have hwf := env135 hpre hK.bs.cf.kept ht hh ret
+  ok_split hS with hpt hrg hmi hww hreg
+  exact keep_live hpre (lim := [(0, 224, 264)]) (by decide) (frR hm1 hwf hww (r := 0) rfl (by decide))
+
 end
 
 end X86.Pilot.NC39DTerm

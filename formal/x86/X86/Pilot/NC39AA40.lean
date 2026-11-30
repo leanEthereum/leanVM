@@ -177,6 +177,7 @@ theorem a40Ok {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
   have hX2 : SameOutside st1.data.dmem st2.data.dmem X := hfr2.mono fun q h => by rwa [hdst, hlen, hzone] at h
   have hk2 : Kept st1.data.dmem st2.data.dmem := hsv2.2.1
   have hlv : ∀ q, live st2.data.dmem q = live st1.data.dmem q := MallocKit.live_eq hX2 hgh
+  refine ⟨?_, (NC39Iface.Lv.all (live_frL hpre hf1 (by decide))).trans (NC39Iface.Lv.all hlv)⟩
   have wk : ∀ o, 8 ≤ o → o + 8 ≤ 336 →
       word st2.data.dmem (G m + BitVec.ofNat 64 o) = word st1.data.dmem (G m + BitVec.ofNat 64 o) :=
     fun o ho ho' => hX2.word fun j hj hx =>

@@ -54,11 +54,12 @@ theorem a68Ok {k : Nat} (hp : Placed code k) : NC39Iface.A68Ok k := by
     rw [← hc, show (Sym.reg .rax).eval E = _ from hA.rax, show (Sym.reg .rdx).eval E = _ from hA.rdx]
     simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt]
     rfl
-  refine walk_then hp w68 hwf (by walk_ret) hA.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inl ?_),
-    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inr ?_), trivial⟩
+  refine walk_then hp w68 hwf (by walk_ret) hA.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_,
+    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_, trivial⟩
   · ok_split w68_0 with hpt hkp hrg hmi hww hrr
     have hle := (hcond _ hc1.1).mp rfl
     have hf := frL_walk (m := m) hm1 hwf hww rfl rfl
+    refine ⟨.inl ?_, NC39Iface.Lv.all (live_frL hpre hf (by decide))⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
     refine ⟨hpc1, bk_keepF hpre hBk hf (by decide) (by decide) (by decide) hm1.df hk1 (rg_of hm1 rfl hpt),
       (word_keepL g4 hf (by decide) (by decide)).trans hA.w112, ?_, fun t ht => ?_⟩
@@ -73,6 +74,7 @@ theorem a68Ok {k : Nat} (hp : Placed code k) : NC39Iface.A68Ok k := by
       simp only [Bool.false_eq_true, false_iff, Nat.not_le] at this
       exact this
     have hf := frL_walk (m := m) hm1 hwf hww rfl rfl
+    refine ⟨.inr ?_, NC39Iface.Lv.all (live_frL hpre hf (by decide))⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
     have hw : ∀ o, o + 8 ≤ 336 →
         word st1.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym w68.S1.mem 0 o 8).eval E :=

@@ -31,7 +31,8 @@ variable [AllocModel] [XHost]
 /-- **The reduction and `field::mul`**: from the reduction's head to `field::mul`'s return. -/
 theorem cstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post)
     {m : MachineData} (hpre : Pre m) {b i h t : Nat} {p : BitVec 64} (st : MachineState)
-    (hR : R196 k m b i h t p st) : Eventually (stepX) (A244 k m b i h t p) st := by
+    (hR : R196 k m b i h t p st) :
+    Eventually (stepX) (fun st' => A244 k m b i h t p st' ∧ ∀ q, live st'.data.dmem q = live st.data.dmem q) st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hH := hR.hc
   have hBk := hH.rw.bk
@@ -134,6 +135,7 @@ theorem cstep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Fi
     have hf2 : SameOutside st.data.dmem st2.data.dmem (FrL m [(8, 16), (48, 96), (264, 272)]) :=
       fun q hq => by rw [hd2]; exact hf1 q hq
     have hk2 : Kept st.data.dmem st2.data.dmem := hk1.trans hsv2.2.1
+    refine ⟨?_, live_frL hpre hf2 (by decide)⟩
     have hrg2 : Rg m st2.data := ⟨rsp_back hsp1 hsp2, (hcs2 .r12 rfl).trans hr12, (hcs2 .r13 rfl).trans hr13⟩
     have ht64 : t < 2 ^ 64 := by
       have := hR.t2

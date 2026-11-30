@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.NC39AKit2
+public import X86.Pilot.NC39AKit3
 public import X86.Pilot.NC39Iface
 
 /-!
@@ -42,9 +42,10 @@ theorem entryOk {k : Nat} (hp : Placed code k) : NC39Iface.EntryOk k := by
     rw [← hb]
     simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt]
     rfl
-  refine walk_then hp w0 hwf (by walk_ret) rfl hm ⟨fun st' ⟨hm', hc, hpc'⟩ => .done _ (.inl ?_),
-    fun st' ⟨hm', hc, hpc'⟩ => .done _ (.inr ?_), trivial⟩
+  refine walk_then hp w0 hwf (by walk_ret) rfl hm ⟨fun st' ⟨hm', hc, hpc'⟩ => .done _ ?_,
+    fun st' ⟨hm', hc, hpc'⟩ => .done _ ?_, trivial⟩
   · ok_split w0_0 with hsp0 hcs0 hww0 hrg0
+    refine ⟨.inl ?_, NC39Iface.Lv.all (live_frL hpre (frL_walk (m := m) hm' hwf hww0 rfl rfl) (by decide))⟩
     have hes := (hcond _ hc.1).mp rfl
     have hf := (frL_walk (m := m) hm' hwf hww0 rfl rfl).mono fun q hq => frL_T hpre (by decide) hq
     refine ⟨exit_ret (r := 0) rfl hmG (o := 328) (by decide) (by rw [g_add]) hpc',
@@ -58,6 +59,7 @@ theorem entryOk {k : Nat} (hp : Placed code k) : NC39Iface.EntryOk k := by
       simp only [Bool.false_eq_true, false_iff, Nat.not_le] at this
       exact this
     have hf := frL_walk (m := m) hm' hwf hww1 rfl rfl
+    refine ⟨.inr ?_, NC39Iface.Lv.all (live_frL hpre hf (by decide))⟩
     have hk : Kept m.dmem st'.data.dmem := hm'.kept hwf
     have hw : ∀ o, o + 8 ≤ 336 →
         word st'.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym w0.S1.mem 0 o 8).eval E :=

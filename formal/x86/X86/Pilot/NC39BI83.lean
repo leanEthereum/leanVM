@@ -128,11 +128,12 @@ theorem i83Ok {k : Nat} (hp : Placed code k) : NC39Iface.I83Ok k := by
     simp only [Bool.not_eq_true', decide_eq_false_iff_not, Nat.not_lt]
     rfl
   have hi1 := hI.i1
-  refine walk_then hp w83 hwf (by walk_ret) hI.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inl ?_),
-    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inr ?_), trivial⟩
+  refine walk_then hp w83 hwf (by walk_ret) hI.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_,
+    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_, trivial⟩
   · ok_split w83_0 with hpt hkp hmi hww hrr
     have hle := (hcond _ hc1.1).mp rfl
     have hf := frL_walk (m := m) hm1 hwf hww rfl rfl
+    refine ⟨.inl ?_, NC39Iface.Lv.all (live_frL hpre hf (by decide))⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
     have hw : ∀ o, o + 8 ≤ 336 →
         word st1.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym w83.S0.mem 0 o 8).eval E :=
@@ -150,6 +151,7 @@ theorem i83Ok {k : Nat} (hp : Placed code k) : NC39Iface.I83Ok k := by
       simp only [Bool.false_eq_true, false_iff, Nat.not_le] at this
       exact this
     have hf := frL_walk (m := m) hm1 hwf hww rfl rfl
+    refine ⟨.inr ?_, NC39Iface.Lv.all (live_frL hpre hf (by decide))⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
     have hw : ∀ o, o + 8 ≤ 336 →
         word st1.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym w83.S1.mem 0 o 8).eval E :=

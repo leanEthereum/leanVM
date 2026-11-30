@@ -75,10 +75,11 @@ theorem e79Ok {k : Nat} (hp : Placed code k) : NC39Iface.E79Ok k := by
       rw [h]
       exact (toN _).symm
   ok_split w79_0 with hpt hkp hrg hww hrr
-  refine walk_then hp w79 hwf (by walk_ret) hE.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inl ?_),
-    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ (.inr ?_), trivial⟩
+  refine walk_then hp w79 hwf (by walk_ret) hE.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_,
+    fun st1 ⟨hm1, hc1, hpc1⟩ => .done _ ?_, trivial⟩
   · have he := (hcond _ hc1.1).mp rfl
     have hf := frL_walk (m := m) hm1 hwf hww rfl rfl
+    refine ⟨.inl ?_, NC39Iface.Lv.all (live_frL hpre hf (by decide))⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
     refine ⟨hpc1, bk_keepF hpre hBk hf (by decide) (by decide) (by decide) hm1.df hk1 (rg_of hm1 rfl hpt),
       (word_keepL g4 hf (by decide) (by decide)).trans hRw.w112, ?_, ?_⟩
@@ -91,6 +92,7 @@ theorem e79Ok {k : Nat} (hp : Placed code k) : NC39Iface.E79Ok k := by
       simp only [Bool.false_eq_true, false_iff] at this
       exact this
     have hf := frL_walk (m := m) hm1 hwf hww rfl rfl
+    refine ⟨.inr ?_, NC39Iface.Lv.all (live_frL hpre hf (by decide))⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
     refine ⟨hpc1, rw_keepF hpre hRw hf (by decide) (by decide) (by decide) (by decide) hm1.df hk1 (rg_of hm1 rfl hpt),
       by have := hE.i1; omega, by omega, ?_, ?_, ?_, vi_keepF hpre hBk.acc.blk hE.vals hf (by decide)⟩

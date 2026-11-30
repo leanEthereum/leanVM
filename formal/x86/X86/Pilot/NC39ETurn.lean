@@ -39,7 +39,8 @@ structure After (k : Nat) (m : MachineData) (b i h t j : Nat) (p : BitVec 64) (s
 /-- **A term's turn**: the next term's, or the reduction's head past the last. -/
 theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b i h t j : Nat} {p : BitVec 64}
     (st : MachineState) (hT : T160 k m b i h t j p st) :
-    Eventually (stepX) (fun st' => T160 k m b i h t (j + 1) p st' ∨ R196 k m b i h t p st') st := by
+    Eventually (stepX) (fun st' => (T160 k m b i h t (j + 1) p st' ∨ R196 k m b i h t p st') ∧
+      ∀ q, live st'.data.dmem q = live st.data.dmem q) st := by
   obtain ⟨g1, g2, g3, g4⟩ := gp hpre
   have hH := hT.hc
   have hBk := hH.rw.bk
@@ -111,7 +112,8 @@ theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
     rfl
   ok_split e160_reg with hrax hrdx hr8 hr9 hr10 hkp hsp h12 h13
   ok_split e160_mem with hww hrg
-  have after : ∀ st1 : MachineState, Match E e160.S0 st1.data → After k m b i h t j p st1 := by
+  have after : ∀ st1 : MachineState, Match E e160.S0 st1.data →
+      After k m b i h t j p st1 ∧ ∀ q, live st1.data.dmem q = live st.data.dmem q := by
     intro st1 hm1
     have hf : SameOutside st.data.dmem st1.data.dmem (FrL m [(48, 64), (80, 96), (264, 280)]) :=
       frL_walk hm1 hwf hww rfl rfl
@@ -120,6 +122,7 @@ theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
       (reg_of hm1 h13).trans (eval_ptr rfl 80)⟩
     have kq : ∀ q ∈ [Reg64.rbx, .rcx, .rdi, .r15], st1.data.regs.get64 q = st.data.regs.get64 q :=
       fun q hq => reg_all hm1 hkp hq
+    refine ⟨?_, live_frL hpre hf (by decide)⟩
     refine ⟨hc_keepF hpre hH hf (by decide) (by decide) (by decide) (by decide) hm1.df hk1 hrg1,
       sv_keepF hpre hT.sv hf (by decide), (fwd_keepF hpre hf (by decide) (by decide)).trans hT.w216,
       (fwd_keepF hpre hf (by decide) (by decide)).trans hT.w256, (kq .rdi (by simp)).trans hT.rdi,
@@ -145,18 +148,20 @@ theorem tstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
       rw [clS_lane1]
       rfl
   have hex : exitC.eval E = !decide (j + 1 = cnt m h t) := exitC_eval hT.r10 hT.rcx (by omega) hcnt
-  refine walk_then hp e160 hwf (by walk_ret) hT.pc hm ⟨fun st1 ⟨hm1, hc, hpc1⟩ => .done _ (.inl ?_),
-    fun st1 ⟨hm1, hc, hpc1⟩ => .done _ (.inr ?_), fun _ ⟨_, hc, _⟩ => ?_, fun _ ⟨_, hc, _⟩ => ?_, trivial⟩
+  refine walk_then hp e160 hwf (by walk_ret) hT.pc hm ⟨fun st1 ⟨hm1, hc, hpc1⟩ => .done _ ?_,
+    fun st1 ⟨hm1, hc, hpc1⟩ => .done _ ?_, fun _ ⟨_, hc, _⟩ => ?_, fun _ ⟨_, hc, _⟩ => ?_, trivial⟩
   · have h1 : exitC.eval E = true := hc.1
     rw [hex] at h1
     have hne : j + 1 ≠ cnt m h t := by simpa using h1
-    have hA := after st1 hm1
+    obtain ⟨hA, hl⟩ := after st1 hm1
+    refine ⟨.inl ?_, hl⟩
     exact ⟨hpc1, hA.hc, hA.sv, hA.w216, hA.w256, ht2, hit, by omega, hA.rdi, hA.rcx, hA.r10, hA.r15, hA.rbx,
       hA.rdx, hA.r9, hA.rax, hA.r8, hA.vals⟩
   · have h1 : exitC.eval E = false := hc.1
     rw [hex] at h1
     have he : j + 1 = cnt m h t := by simpa using h1
-    have hA := after st1 hm1
+    obtain ⟨hA, hl⟩ := after st1 hm1
+    refine ⟨.inr ?_, hl⟩
     refine ⟨hpc1, hA.hc, hA.sv, hA.w216, ht2, hit, hA.r15, hA.rbx, ?_, ?_, ?_, ?_, hA.vals⟩
     · rw [← he]; exact hA.rdx
     · rw [← he]; exact hA.r9
