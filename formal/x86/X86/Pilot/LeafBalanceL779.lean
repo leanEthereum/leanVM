@@ -225,7 +225,8 @@ theorem l779 (hK : 656 ≤ K) : L779 C I k K Kc Kg D := by
     exact this.trans (hld t ht o ho)
   refine call_leaf hpc1 hc.mc hP fun st2 hpc2 hsp2 hq => ?_
   exact .done _ (copyDone hpre hK a hf1 hk1 hs1 hsp1 (reg_all hm1 kp (q := .rbp) (by simp))
-    (reg_all hm1 kp (q := .r12) (by simp)) hm1.df hdst hsrc hlen hpc2 hsp2 hq v88 v128 v136 vlen vrow)
+    (reg_all hm1 kp (q := .r12) (by simp)) (reg_all hm1 kp (q := .r14) (by simp)) hm1.df hdst hsrc hlen hpc2 hsp2 hq
+    v88 v128 v136 vlen vrow)
 
 end
 

@@ -112,7 +112,7 @@ theorem popped {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {po
     (hsv : ∀ p ∈ svWs m, ∀ i < 8, ¬X (SA m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i))
     (hws : ∀ p ∈ fixW m, ∀ i < 8, ¬X (B m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i))
     (hrsp : rspOf st2.data = B m) (hrbp : reg st2.data .rbp = reg st.data .rbp) (hdf : st2.data.df = st.data.df)
-    (hr12 : reg st2.data .r12 = reg st.data .r12)
+    (hr12 : reg st2.data .r12 = reg st.data .r12) (hr14 : reg st2.data .r14 = reg st.data .r14)
     (w88 : word st2.data.dmem (fa m 88) = word st.data.dmem (fa m 16))
     (w128 : word st2.data.dmem (fa m 128) = reg st.data .r13)
     (w136 : word st2.data.dmem (fa m 136) = BitVec.ofNat 64 (stepOf (muP I al be) point))
@@ -179,7 +179,8 @@ theorem popped {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {po
         (List.mem_cons_self ..)))]; rw [← p1]; exact p2, by rw [w128]; omega, by rw [w128]; exact p4⟩,
       fun t ht => (hT t ht).1, hTr.1, fun t ht => (hT t ht).2.2.1,
       Own.perm (Own.keep hown hlB hag (fun q h => (ConstraintsProvePs.psBytes_congr hpsA q).mp h)
-        fun q h => (LeafBalanceStepKit.psCap_congr hh q).mp h) (List.Perm.filter _ hperm)⟩
+        fun q h => (LeafBalanceStepKit.psCap_congr hh q).mp h) (List.Perm.filter _ hperm), hr14.trans a.r14,
+      a.pb, by rw [w88, w128]; exact a.pg⟩
   refine ⟨hpc, hlc, ?_⟩
   obtain ⟨n, hn⟩ := a.cont
   refine ⟨n, ?_⟩

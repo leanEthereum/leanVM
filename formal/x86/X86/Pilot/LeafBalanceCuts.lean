@@ -290,7 +290,7 @@ def PtAt (d : DataMem) (m : MachineData) (cap : BitVec 64) (len : Nat) (point : 
   len = point.length ∧ esAt d (word d (fa m 16)) len = point ∧ len ≤ cap.toNat ∧ 16 * cap.toNat < 2 ^ 63
 
 /-- **A GKR layer** (779) from `point`, the levels left `ls` (as many for each tree, push's nonempty); RSI frame 672
-(the tops' copy). -/
+(the tops' copy), R14 the mask `2^59 - 128`. -/
 structure CG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : List (List (List V × Ones)))
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 779)
@@ -307,10 +307,15 @@ structure CG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
     (word st.data.dmem (fa m 16), 16 * (reg st.data .r13).toNat) ::
     (List.range 3).flatMap fun t => levBlks st.data.dmem (fa m (1728 + 24 * t)))
   cont : ∃ n, CT0 C I m ((gkrM (muP I al be) n point ls).bind (bdryM C I al be)) st.data.dmem
+  r14 : reg st.data .r14 = BitVec.ofNat 64 (2 ^ 59 - 128)
+  /-- The points stay short: `eq_table` takes at most 58 coordinates. -/
+  pb : point.length + 2 * (ls.getD 0 []).length ≤ 61
+  /-- The point's block apart from the registry. -/
+  pg : (reg st.data .r13).toNat ≠ 0 → Apart (word st.data.dmem (fa m 16)) (16 * (reg st.data .r13).toNat) base size
 
 /-- **A layer's sumcheck round** (872) at round `j`, `λ` sampled, `r` the previous challenge, `L` the layer's rows
 (at `400 + 48 t`, the spare buffers at `544 + 24 t`), `chi` the challenges (at 376); RCX `j`, R12 the rounds, R15
-`chi`'s pointer. The point's vector: pointer at 88, capacity at 128. -/
+`chi`'s pointer, R14 the mask `2^59 - 128`. The point's vector: pointer at 88, capacity at 128. -/
 structure CS (m : MachineData) (al : List V) (be : V) (point : List V) (ls : List (List (List V × Ones)))
     (lam : V) (j : Nat) (r : Option V) (L : LSt) (chi : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 872)
@@ -341,6 +346,10 @@ structure CS (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
   cont : ∃ n, CT0 C I m (((roundsM point lam (point.length + 1 - j) j r L chi).bind
     (layerFin (stepOf (muP I al be) point))).bind fun p =>
       (gkrM (muP I al be) n p (ls.map List.dropLast)).bind (bdryM C I al be)) st.data.dmem
+  r14 : reg st.data .r14 = BitVec.ofNat 64 (2 ^ 59 - 128)
+  pb : ls.getD 0 [] ≠ [] ∧ point.length + 2 * (ls.getD 0 []).length ≤ 61
+  pg : (word st.data.dmem (fa m 128)).toNat ≠ 0 →
+    Apart (word st.data.dmem (fa m 88)) (16 * (word st.data.dmem (fa m 128)).toNat) base size
 
 /-- **`claim_boundary`'s tree loop** (1441) at tree `t`: RAX `88 t`, R12 and RDX the claims' pointer and length; `ζ`'s
 vector: pointer at 16, length at 32, capacity at 64. -/

@@ -44,7 +44,8 @@ def lcBlks (d : DataMem) (m : MachineData) : List (BitVec 64 × Nat) :=
     (List.range 3).flatMap fun t => lvBlks d (fa m (400 + 48 * t)) ++ levBlks d (fa m (1728 + 24 * t))
 
 /-- **What the points of a layer's start share**: R12 the point's length, the rows popped at `400 + 48 t`, the levels
-left at `1728 + 24 t`, the point's vector at 88 (pointer) and 128 (capacity), the step at 136. -/
+left at `1728 + 24 t`, the point's vector at 88 (pointer) and 128 (capacity), the step at 136, R14 the mask
+`2^59 - 128`. -/
 structure LC (m : MachineData) (al : List V) (be : V) (point : List V) (ls : List (List (List V × Ones)))
     (st : MachineState) : Prop where
   bd : Body K m st
@@ -60,6 +61,10 @@ structure LC (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
   tr : TreesAt st.data.dmem m I al be
   lvs : ∀ t < 3, LevelsAt st.data.dmem (fa m (1728 + 24 * t)) ((ls.getD t []).dropLast)
   own : Own K m st.data.dmem (lcBlks st.data.dmem m)
+  r14 : reg st.data .r14 = BitVec.ofNat 64 (2 ^ 59 - 128)
+  pb : point.length + 2 * (ls.getD 0 []).length ≤ 61
+  pg : (word st.data.dmem (fa m 128)).toNat ≠ 0 →
+    Apart (word st.data.dmem (fa m 88)) (16 * (word st.data.dmem (fa m 128)).toNat) base size
 
 /-- The rest from a layer's start: the layers' loop. -/
 def contG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : List (List (List V × Ones)))

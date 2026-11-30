@@ -116,7 +116,7 @@ theorem LevelsAt.keep {d d' : DataMem} {v : BitVec 64} {ls : List (List V × One
   rfl
 
 /-- **`LC` through writes** to the stack, the prover state, the registry and fresh bytes, missing the frame's words
-`LC` reads; the registry's live entries, data memory and R12 kept, the prover state's bytes not grown. -/
+`LC` reads; the registry's live entries, data memory, R12 and R14 kept, the prover state's bytes not grown. -/
 theorem LC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m)
     {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {st st' : MachineState}
     (h : LC I K m al be point ls st) (hb : Body K m st') {X : BitVec 64 → Prop}
@@ -128,7 +128,7 @@ theorem LC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineDa
     (hl : LiveK st.data.dmem st'.data.dmem)
     (hps : ∀ q, PsBytes st'.data.dmem (psR m) q → PsBytes st.data.dmem (psR m) q)
     (hpc : ∀ q, PsCap st'.data.dmem (psR m) q → PsCap st.data.dmem (psR m) q)
-    (hr12 : reg st'.data .r12 = reg st.data .r12) :
+    (hr12 : reg st'.data .r12 = reg st.data .r12) (hr14 : reg st'.data .r14 = reg st.data .r14) :
     LC I K m al be point ls st' ∧ lcBlks st'.data.dmem m = lcBlks st.data.dmem m := by
   have hag := Own.ag h.own hf hX (LeafBalanceStepKit.stack_ok hpre).1 hpre.psN
   have hlB := liveB hl h.own hag
@@ -161,7 +161,8 @@ theorem LC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineDa
       have ht := List.mem_range.mp ht
       rw [(hR t ht).2, (hL t ht).2]
   refine ⟨⟨hb, h.ne, h.n3, h.eqn, hr12.trans h.r12, h.ws.keep hf fun p hp i hi hx => ?_, ?_,
-    fun t ht => (hR t ht).1, hT.1, fun t ht => (hL t ht).1, by rw [hlc]; exact Own.keep h.own hlB hag hps hpc⟩, hlc⟩
+    fun t ht => (hR t ht).1, hT.1, fun t ht => (hL t ht).1, by rw [hlc]; exact Own.keep h.own hlB hag hps hpc,
+    hr14.trans h.r14, h.pb, by rw [w88, w128]; exact h.pg⟩, hlc⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rw [b_add] at hx
     rcases hp with rfl | rfl | rfl

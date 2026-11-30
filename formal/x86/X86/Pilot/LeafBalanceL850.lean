@@ -121,6 +121,7 @@ theorem l850 (hK : 656 ≤ K) : L850 C I k K Kc Kg D := by
     rw [hsp2, hsp1, BitVec.add_assoc, ← BitVec.ofNat_add, show 24 + 8 = 32 from rfl, b0_add]
   have hrbp : reg st2.data .rbp = reg st.data .rbp := (hcs .rbp rfl).trans (reg_cs hm1 cs rfl)
   have hr12 : reg st2.data .r12 = reg st.data .r12 := (hcs .r12 rfl).trans (reg_cs hm1 cs rfl)
+  have hr14 : reg st2.data .r14 = reg st.data .r14 := (hcs .r14 rfl).trans (reg_cs hm1 cs rfl)
   have hdf : st2.data.df = st.data.df := hsv2.2.2.trans hm1.df
   -- what every cut keeps
   have hsvY : ∀ p ∈ svWs m, ∀ i < 8, ¬Y (SA m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i) := by
@@ -169,7 +170,7 @@ theorem l850 (hK : 656 ≤ K) : L850 C I k K Kc Kg D := by
       · rw [h]; decide
   have hlc : LC I K m al be point ls st2 := by
     refine (LC.keep hpre a.lc hb2 hf (fun q hq => ?_) (fun q hq => ?_) (LiveK.of_eq hl) (fun q h => (hps q).mp h)
-      (fun q h => (hpcE q).mp h) hr12).1
+      (fun q h => (hpcE q).mp h) hr12 hr14).1
     · rcases hYS q hq with h | h
       · exact .inl h
       · exact .inr (.inl (in232 h))

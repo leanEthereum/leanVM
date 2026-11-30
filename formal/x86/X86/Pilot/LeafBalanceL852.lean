@@ -83,7 +83,8 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
     (hf1 : SameOutside st.data.dmem st1.data.dmem (FW m [(0, 24, 32)])) (hk1 : Kept st.data.dmem st1.data.dmem)
     (hsp1 : rspOf st1.data = b0 m + BitVec.ofNat 64 24)
     (hrbx1 : reg st1.data .rbx = FieldPowers.lo lam) (hr131 : reg st1.data .r13 = FieldPowers.hi lam)
-    (hr121 : reg st1.data .r12 = reg st.data .r12) (hrbp1 : reg st1.data .rbp = reg st.data .rbp)
+    (hr121 : reg st1.data .r12 = reg st.data .r12) (hr141 : reg st1.data .r14 = reg st.data .r14)
+    (hrbp1 : reg st1.data .rbp = reg st.data .rbp)
     (hdf1 : st1.data.df = st.data.df) (hsize : RustAlloc.sizeOf st1.data = 16 * point.length)
     (hpc2 : st2.pc = Host.addrOf (k + 860)) (hsp2 : rspOf st2.data = rspOf st1.data + 8#64)
     (hq : NonNull RustAlloc.Post st1.data st2.data) :
@@ -214,6 +215,8 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
     (reg_all hm3 k1 (q := .rbp) (by simp)).trans ((hcs2 .rbp rfl).trans hrbp1)
   have hr123 : reg st3.data .r12 = reg st.data .r12 :=
     (reg_all hm3 k1 (q := .r12) (by simp)).trans ((hcs2 .r12 rfl).trans hr121)
+  have hr143 : reg st3.data .r14 = reg st.data .r14 :=
+    (reg_all hm3 k1 (q := .r14) (by simp)).trans ((hcs2 .r14 rfl).trans hr141)
   have hdf3 : st3.data.df = st.data.df := hm3.df.trans (hsv2.2.2.trans hdf1)
   have hWr : ∀ q, Y q → Wr K m q := fun q hq => by
     rcases hYc q hq with h | h | h
@@ -265,7 +268,7 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
       · exact out_lc hpre (by omega) fun hs => LeafBalanceStepKit.stack_notBase hpre hs h
       · exact bw_lc hpre (hWb q h).2
       · exact fw_lc hpre (by omega) hlimB h)
-    hl (fun q h => (hpsI q).mp h) (fun q h => (hpcE q).mp h) hr123
+    hl (fun q h => (hpsI q).mp h) (fun q h => (hpcE q).mp h) hr123 hr143
   -- the round's cut
   have hw3 := wordsCS (m := m) (lam := lam) (len := point.length) (v := reg st3.data .r15) hm3 hwf
     (by rw [rg1]; rfl) rfl (by rw [m40]; rfl) (by rw [m56]; exact (hcs2 .rbx rfl).trans hrbx1)
@@ -372,7 +375,7 @@ theorem l852 (hK : 656 ≤ K) : L852 C I k K Kc Kg D := by
     have hsp1 : rspOf st1.data = b0 m + BitVec.ofNat 64 32 := by reg_fast [] []
     obtain ⟨hlc1, hps1⟩ := stackStep hpre (by omega) a.lc (by decide) (Y := fun _ => False) (fun q h => h.elim)
       (hf1.mono fun q h => .inl h) hk1 (hsp1.trans (b0_add m)) (reg_all hm1 k0 (q := .rbp) (by simp)) hm1.df
-      (reg_all hm1 k0 (q := .r12) (by simp))
+      (reg_all hm1 k0 (q := .r12) (by simp)) (reg_all hm1 k0 (q := .r14) (by simp))
     have hw1 := wordsCS (m := m) (lam := lam) (len := point.length) (v := reg st1.data .r15) hm1 hwf
       (by rw [rg0]; rfl) rfl (by rw [m40]; rfl) (by rw [m56]; exact a.rax) (by rw [m144]; exact a.rdx)
       (by rw [m64]; exact h12) (by rw [m408]; exact h12)
@@ -425,7 +428,8 @@ theorem l852 (hK : 656 ≤ K) : L852 C I k K Kc Kg D := by
         (by rw [hWn, g4, g5]; omega) |>.symm
     refine call_leaf hpc1 hc.ra hP fun st2 hpc2 hsp2 hq => ?_
     exact afterAlloc hpre hK hp a hne hf1 hk1 hsp1 ((reg_of hm1 bx1).trans a.rax) ((reg_of hm1 r131).trans a.rdx)
-      (reg_all hm1 k1 (q := .r12) (by simp)) (reg_all hm1 k1 (q := .rbp) (by simp)) hm1.df hsize hpc2 hsp2 hq
+      (reg_all hm1 k1 (q := .r12) (by simp)) (reg_all hm1 k1 (q := .r14) (by simp))
+      (reg_all hm1 k1 (q := .rbp) (by simp)) hm1.df hsize hpc2 hsp2 hq
 end
 
 end

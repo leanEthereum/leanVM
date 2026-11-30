@@ -104,7 +104,8 @@ theorem toCS (hpre : Pre C I K m) (hK : 32 ≤ K) {al : List V} {be : V} {point 
   refine ⟨hpc, hbd, Nat.zero_le _, ⟨hlc.n3, by simp [popL, hlc.n3], by simp [popL, hlc.n3]⟩, hrcx, hlc.r12,
     hptr.symm, fun p hp => ?_, ⟨by rw [hW 8 0#64 (by simp)]; rfl, fun x h => nomatch h⟩, ⟨p1, p2, p3⟩,
     ⟨⟨by rw [hlen]; exact Nat.zero_le _, by rw [hcap]; omega, fun h0 => ?_⟩, by unfold vecE; rw [hlen]; rfl, rfl,
-      by rw [hcap]; exact Nat.le_refl _⟩, hlc.rows, fun t ht => ?_, hlc.tr, hlc.lvs, ?_, hcont⟩
+      by rw [hcap]; exact Nat.le_refl _⟩, hlc.rows, fun t ht => ?_, hlc.tr, hlc.lvs, ?_, hcont,
+      hlc.r14, ⟨hlc.ne, hlc.pb⟩, hlc.pg⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
     · exact hW 24 (FieldPowers.lo lam) (by simp)

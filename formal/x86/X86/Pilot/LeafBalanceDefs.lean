@@ -4,6 +4,7 @@ public import X86.Pilot.LeafBalanceCallees
 public import X86.Pilot.KeccakF
 public import X86.Pilot.FieldMul
 public import X86.Pilot.StackOpenCuts
+public import X86.Pilot.EqTabModel
 public import X86.Spec.CallFrame
 public import X86.Code.Image
 public import X86.Code.F.New_call_13
@@ -125,7 +126,8 @@ structure InAt (K : Nat) (m : MachineData) (I : In) : Prop where
 the image loaded (the tables); the result's slot; the prover state as `stack_open::open` asks for it (nothing held,
 at most four scalars pending, its bytes and its vectors' blocks apart from the rest, its vectors well formed); the
 input; the shapes; the model has a run (every assertion holds, every grind finds its nonce), the stream below `2^58`
-elements in each; the pool tasks' labels below `2^32`; the tables the callees read, read only. -/
+elements in each; the pool tasks' labels below `2^32`; the tables the callees read, read only (`eq_table`'s holding
+`G_SPILL`). -/
 structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -161,6 +163,12 @@ structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData
   /-- `field::mul`'s table (`G_SPILL`), read only, 16-byte aligned. -/
   gs : RdR K m FieldMul.tableAddr 16
   gsA : FieldMul.tableAddr.toNat % 2 ^ 4 = 0
+  /-- `eq_table`'s reduction tables (`G_SPILL`), read only, 16-byte aligned, apart from the registry. -/
+  tb : ∀ t ∈ [EqTab.T1, EqTab.T2, EqTab.T3], RdR K m t 16 ∧ t.toNat % 16 = 0 ∧
+    word m.dmem t = BitVec.ofNat 64 VecLanes.G0 ∧ word m.dmem (t + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1 ∧
+    Apart t 16 base size
+  /-- `eq_table`'s pool task's label, which it loads by `movl`, below `2^32`. -/
+  z32 : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32
   sh : Shape I
   run : ∃ r s', Runs (proveBalance C I) (psOf m.dmem (psR m)) r s'
   /-- The stream stays below `2^58` elements in every run (its pushes' capacities fit). -/

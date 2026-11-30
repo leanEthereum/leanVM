@@ -42,7 +42,8 @@ theorem copyDone {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) {al : L
     (hf1 : SameOutside st.data.dmem st1.data.dmem (FW m limW)) (hk1 : Kept st.data.dmem st1.data.dmem)
     (hs1 : (rspOf st1.data).toNat = (B m).toNat - 8) (hsp1 : rspOf st1.data = b0 m + BitVec.ofNat 64 24)
     (hrbp1 : reg st1.data .rbp = reg st.data .rbp) (hr121 : reg st1.data .r12 = reg st.data .r12)
-    (hdf1 : st1.data.df = st.data.df) (hdst : Memcpy.dst st1.data = fa m 400)
+    (hr141 : reg st1.data .r14 = reg st.data .r14) (hdf1 : st1.data.df = st.data.df)
+    (hdst : Memcpy.dst st1.data = fa m 400)
     (hsrc : Memcpy.src st1.data = fa m 672) (hlen : Memcpy.len st1.data = 144)
     (hpc2 : st2.pc = Host.addrOf (k + 835)) (hsp2 : rspOf st2.data = rspOf st1.data + 8#64)
     (hq : Memcpy.Post st1.data st2.data)
@@ -86,7 +87,7 @@ theorem copyDone {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) {al : L
   have hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r := hsv2.1
   refine popped hpre a hpc2 (hf1.trans hf2) (hk1.trans hk2) hXS (fun q h => ?_) (fun p hp i hi h => ?_)
     (fun p hp i hi h => ?_) (by rw [hsp2, hsp1, BitVec.add_assoc, ← BitVec.ofNat_add, b0_add])
-    ((hcs .rbp rfl).trans hrbp1) (hsv2.2.2.trans hdf1) ((hcs .r12 rfl).trans hr121)
+    ((hcs .rbp rfl).trans hrbp1) (hsv2.2.2.trans hdf1) ((hcs .r12 rfl).trans hr121) ((hcs .r14 rfl).trans hr141)
     ((kw 88 (by decide) (by decide)).trans v88) ((kw 128 (by decide) (by decide)).trans v128)
     ((kw 136 (by decide) (by decide)).trans v136)
     (fun t ht => (kw _ (by omega) (by omega)).trans (vlen t ht)) (fun t ht o ho => ?_)

@@ -35,7 +35,8 @@ theorem stackStep {m : MachineData} (hpre : Pre C I K m) (hK : 32 ≤ K) {al : L
     {lim : List (Nat × Nat × Nat)} (hlim : limOk lim = true) {Y : BitVec 64 → Prop}
     (hY : ∀ q, Y q → BW K m q) (hf : SameOutside st.data.dmem st'.data.dmem (fun q => FW m lim q ∨ Y q))
     (hk : Kept st.data.dmem st'.data.dmem) (hrsp : rspOf st'.data = B m) (hrbp : reg st'.data .rbp = reg st.data .rbp)
-    (hdf : st'.data.df = st.data.df) (hr12 : reg st'.data .r12 = reg st.data .r12) :
+    (hdf : st'.data.df = st.data.df) (hr12 : reg st'.data .r12 = reg st.data .r12)
+    (hr14 : reg st'.data .r14 = reg st.data .r14) :
     LC I K m al be point ls st' ∧ psOf st'.data.dmem (psR m) = psOf st.data.dmem (psR m) := by
   have hbd := h.bd
   have hX : ∀ q, (FW m lim q ∨ Y q) → InRange (Stack K m).1 (Stack K m).2 q := fun q hq =>
@@ -54,7 +55,7 @@ theorem stackStep {m : MachineData} (hpre : Pre C I K m) (hK : 32 ≤ K) {al : L
     hf q fun hx => LeafBalanceStepKit.stack_notPs hpre (hX q hx) (StackOpenPs.inR_shift hq (by decide))
   refine ⟨(LC.keep hpre h hb' hf (fun q hq => .inl (hX q hq)) (fun q hq => ?_) (LiveK.of_eq hl)
     (fun q hq => ((ConstraintsProvePs.psBytes_congr hpsA q).mp hq))
-    (fun q hq => (LeafBalanceStepKit.psCap_congr hh q).mp hq) hr12).1, StackOpenPs.psOf_congr hpsA⟩
+    (fun q hq => (LeafBalanceStepKit.psCap_congr hh q).mp hq) hr12 hr14).1, StackOpenPs.psOf_congr hpsA⟩
   rcases hq with hq | hq
   · exact fw_lc hpre hK hlim hq
   · exact bw_lc hpre (hY q hq).2
@@ -100,9 +101,11 @@ theorem l835 (hK : 656 ≤ K) : L835 C I k K Kc Kg D := by
     (hcs .rbp rfl).trans (reg_all hm1 kp (q := .rbp) (by simp))
   have hr12 : reg st2.data .r12 = reg st.data .r12 :=
     (hcs .r12 rfl).trans (reg_all hm1 kp (q := .r12) (by simp))
+  have hr14 : reg st2.data .r14 = reg st.data .r14 :=
+    (hcs .r14 rfl).trans (reg_all hm1 kp (q := .r14) (by simp))
   have hdf : st2.data.df = st.data.df := hdf2.trans hm1.df
   obtain ⟨hlc, hps⟩ := stackStep hpre (by omega) a.lc (by decide) hY (hf1.trans hf2) (hk1.trans hk2) hrsp2 hrbp hdf
-    hr12
+    hr12 hr14
   have kw : ∀ o, 576 ≤ o → o + 8 ≤ 648 → word st2.data.dmem (b0 m + BitVec.ofNat 64 o) =
       word st1.data.dmem (b0 m + BitVec.ofNat 64 o) := fun o h1 h2 => hf2.word fun j hj hx => by
     have := (hY _ hx).2
