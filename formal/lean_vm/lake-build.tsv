@@ -116,18 +116,6 @@ LeanVM.Guest.FunctionTable	20.0	20.0	4800	3700
 LeanVM.Guest.JumpTable.Code	20.0	20.0	4500	3100
 LeanVM.Guest.Lift.XmssLeaf	20.0	20.0	6700	5400
 LeanVM.Guest.Mode.JumpTables	20.0	20.0	4500	3200
-LeanVM.Guest.Pack.Cols.GP20_0	180.0	140.0	2900	1800	0.0
-LeanVM.Guest.Pack.Cols.GP41_0	100.0	100.0	2800	1400	0.0
-LeanVM.Guest.Pack.Cols.GP41_1	110.0	100.0	2800	1500	0.0
-LeanVM.Guest.Pack.Cols.GP41_2	120.0	120.0	2800	1500	0.0
-LeanVM.Guest.Pack.Cols.GP41_3	130.0	130.0	4100	2800	0.0
-LeanVM.Guest.Pack.Cols.GP41_4	120.0	120.0	3000	1600	0.0
-LeanVM.Guest.Pack.Cols.GP41_5	120.0	120.0	3000	1700	0.0
-LeanVM.Guest.Pack.Cols.GP41_6	130.0	130.0	3000	1700	0.0
-LeanVM.Guest.Pack.Cols.GP41_7	180.0	170.0	4300	2900	0.0
-LeanVM.Guest.Pack.Cols.GR41	60.0	60.0	4400	3100	0.0
-LeanVM.Guest.Pack.Cols.GU41	60.0	60.0	4400	3100	0.0
-LeanVM.Guest.Pack.Cols.GW41	70.0	70.0	4600	3300	0.0
 LeanVM.Guest.Pack.P43.Bundle	60.0	80.0	6200	5200
 LeanVM.Guest.Pack.P43.CplcOk1	90.0	50.0	2400	1800
 LeanVM.Guest.Pack.P43.CplcOk2	90.0	50.0	2400	1800

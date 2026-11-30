@@ -20,7 +20,7 @@ names a cell the frame is known to hold, `s` (`Local.CellIs`): its zero and one 
 address, a power of `g`.
 
 **Lowerings** (`Lowers cell kn a is`): the instruction lists an atom `a` may be emitted as, every
-shape the window and local checks accept (`Check.atomOk`, `Local.LCert.atomOk`): a constant's
+shape the window checks accept (`Check.atomOk`): a constant's
 `SET` of its limbs, a sum's `XOR` of the three cells in any order, a product's `MUL` in either
 order, a copy or an equality as one cell, a `MUL` by the one cell or an `XOR` into the zero cell
 (`Same`), a load or a touch's `DEREF`, `!=`'s `MUL` and `SET` of `1`, the range check's

@@ -35,10 +35,9 @@ each cut's statements before it end at most at its offset (`cutsOk`).
 
 **The targets**, each implying an interface a consumer reads today:
 
-* `EmitSound`: `EmitAt j X A → RunSound j`. `RunSound j` is `Local.localOk_run`'s conclusion
-  under its hypotheses, at function `j` (`Sound.lean`'s `b2_step` and `b2_mainL` read exactly
-  that); `Emit/LocalPass.lean`'s `runSound_of_localPass` derives it from the local check, for the functions
-  the emitter does not cover.
+* `EmitSound`: `EmitAt j X A → RunSound j`. `RunSound j` is a function's run from its body's
+  semantics (`Local.run_of_body`'s conclusion) under the window checker's hypotheses, at function
+  `j` (`Sound.lean`'s `b2_step` and `b2_mainL` read exactly that).
 * `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`B2C/CplAll.lean`'s `cplOk_all`).
 * `EmitShare`: `EmitAt j X A → FreshAt j X A → B2C.ShareOk j` (`B2C/KFacts.lean`'s `shareOk_of`).
 * `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)` (`SoundFacts.staticOk_of`, read by
@@ -84,8 +83,8 @@ def FreshAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
 
 /-! ## Soundness -/
 
-/-- **What B2's soundness reads of function `j`**: `Local.localOk_run`'s conclusion under its
-hypotheses, at `glob`, `fnOf j`, `coreOf j`, `certOf j`, `main = (j == 1)`; with whether its
+/-- **What B2's soundness reads of function `j`**: `Local.run_of_body`'s conclusion under the window
+checker's hypotheses, at `glob`, `fnOf j`, `coreOf j`, `certOf j`, `main = (j == 1)`; with whether its
 frame is `main`'s. -/
 def RunSound (j : ℕ) : Prop :=
   (certOf j).facts.fpOne = (j == 1) ∧

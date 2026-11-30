@@ -4,11 +4,12 @@
 * `Pack/<pack>/Emit{m}.lean`: each function's choices (`emitSites`, `emitChoices`), its context (`emitCtx`) and
   `emit_ok`, `emitOk` and `tablesOk` decided together by the kernel, in modules of about `PER_MODULE` instructions;
 * `Emit/Glue/Fn{b}.lean`: each such function's `EmitAt j`, through its links to the program (`Checked/Link*`);
-* `Emit/All.lean`: every function's `RunSound`, from `EmitSound` where the emitter's modules check it, from its local
-  check elsewhere (`runSound_of_localPass`), and the list of functions on the emitter.
+* `Emit/All.lean`: every function's `RunSound` from `EmitSound` and its windows' static checks, from the emitter's
+  modules (it fails if a function is off the emitter), its completeness from them or, for the functions off `onCpl`,
+  from their completeness certificates (`B2C/CplcFn`), and the lists of functions on the emitter.
 
 A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), its code
-is at most `MAX_FN` instructions (the larger ones stay on the local pass) and its callees' contracts are ones its calls
+is at most `MAX_FN` instructions (the larger ones are off it) and its callees' contracts are ones its calls
 establish (`Emit.calleesOk`: no memory, bounds and tagged tuples its calls test, bounds after its calls file, a loop
 callee's own pointer); `main`'s
 context names the halting pc (`final_halt`). Nothing here is trusted: a wrong choice fails the kernel's check. Callees are written by their
@@ -173,7 +174,7 @@ class Packs:
         if self.prog.D['comp'][k]['count'] > MAX_FN and not self.windowed(k):
             return False
         ok, _, det = C.check(self.prog, k)
-        # a selector `selOk` does not bound: the local pass
+        # a selector `selOk` does not bound: off the emitter
         on = ok and not det[1]
         if on != self.strict(k):
             raise SystemExit('packs.py: %s: conform.py and the strict emitter disagree' % k)
@@ -185,7 +186,7 @@ class Packs:
 
     def callees_ok(self, k):
         """`Emit.calleesOk` of function `k`'s certificate's callees: their contracts ones the emitter's calls establish
-        (a callee with memory keeps the caller on the local pass)."""
+        (a callee with memory keeps the caller off the emitter)."""
         D = self.prog.D
         byns = {s['ns']: s for s in D['sig'].values()}
         loops = self.prog.ctx(k).loops
@@ -388,15 +389,15 @@ class Packs:
                              for b in range(nb))
             return blocks, '  have h2 : j < %d := h2\n  %s' % (n + 1, top(0, nb))
 
+        off = [k for k in self.order if k not in onset]
+        if off:
+            raise SystemExit('packs.py: off the verified emitter, with no local soundness check left: %s' % ', '.join(off))
+
         def sound(j):
-            if self.order[j - 1] in onset:
-                return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
-            return '(fun _ ↦ runSound_of_localPass (by decide) Checked.localPass%d)' % j
+            return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
 
         def static(j):
-            if self.order[j - 1] in onset:
-                return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
-            return 'Checked.static%d' % j
+            return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
 
         cpl = set(k for k in on if self.kc(k))
 
@@ -407,11 +408,10 @@ class Packs:
         cb, ct = split('cplOf', 'B2C.CplOk', complete, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
         return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
-                       'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
+                       'the verified emitter\'s, but the completeness certificates of those off `onCpl`.') +
                 'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
-                # the local checks' modules, for the functions the emitter does not cover (none once it covers all)
-                ('import LeanVM.Guest.Emit.LocalPass\nimport LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\n'
-                 if len(on) < n else '') +
+                # the completeness certificates, for the functions whose completeness is not the emitter's (none once
+                # it covers all)
                 ('import LeanVM.Guest.B2C.CplcFn\n' if len(cpl) < n else '') +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
@@ -420,14 +420,12 @@ class Packs:
                 'def onEmitter : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on) +
                 '/-- The functions whose completeness is the verified emitter\'s, by index: %d. -/\n' % len(cpl) +
                 'def onCpl : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on if k in cpl) + sb +
-                '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness: the emitter\'s checks where they '
-                'pass, the local check elsewhere. -/\n'
+                '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness. -/\n'
                 'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n' +
                 st + '\n\n'
                 '/-- Function `j`\'s windows pass their static checks. -/\n'
                 'def StaticAt (j : ℕ) : Prop := StaticOk (coreOf j) (certOf j)\n\n' + tb +
-                '/-- **Every function\'s windows pass their static checks**: the emitter\'s where its checks pass '
-                '(`emit_static`), their own elsewhere. -/\n'
+                '/-- **Every function\'s windows pass their static checks** (`emit_static`). -/\n'
                 'theorem staticOk_all : ∀ j, 1 ≤ j → j < nFns → StaticAt j := fun j h1 h2 ↦\n' +
                 tt + '\n\n' + cb +
                 '/-- **Every compiled function is complete**: by the emitter\'s check where it passes '

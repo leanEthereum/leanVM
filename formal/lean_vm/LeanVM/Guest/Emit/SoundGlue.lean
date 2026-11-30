@@ -588,8 +588,7 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
   rw [← cellOf_locTrie hlen]
   exact runAt_sound hrun m hm
 
-/-- **The emitter's soundness**: the functions whose emitter checks fail keep today's local check
-(`runSound_of_localPass`, `Emit/All.lean`). -/
+/-- **The emitter's soundness.** -/
 theorem emit_sound : EmitSound := fun _ _ hj _ _ h ↦ runSound_of_emit hj h
 
 end

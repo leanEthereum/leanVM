@@ -16,8 +16,7 @@ public import LeanVM.Guest.Checked.PowTree
 A pack's `Emit` module decides, per function, `emitOk` and `tablesOk` at a context `Fn.«k».emitCtx`
 and choices `Fn.«k».emitChoices` (`lake exe guest-cert`). `emitAt_of` and `ctxOf_of` turn that,
 with the function's links to the program (`Checked/Link*`), into `EmitAt j`; `Emit/All.lean` takes
-each function's `RunSound` from it under `EmitSound`, or from the local check
-(`runSound_of_localPass`) where the emitter does not reproduce the code; `Sound.lean` reads it with
+each function's `RunSound` from it under `EmitSound`; `Sound.lean` reads it with
 `emit_sound`.
 -/
 
