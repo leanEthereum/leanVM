@@ -74,7 +74,7 @@ The direction that matters is whether a post **cases on the Model and concludes 
 - `Samples.Post` (`Spec/Transcript/Samples.lean:22`, a mirror that never fails, `sample_succeeds`, `Model/Transcript.lean:1311`)
 - `ESumLaneW` (`Proof/Field/ESumLaneW.lean:64`)
 
-None needs a second contract, provided no Model caller uses `getD` on these helpers (Section 7, risk 4).
+None needs a second contract, provided no Model caller uses `getD` on these helpers (Section 7, risk 4). **Correction (finding D1, wave 8 track P7):** a Model-guarded callee is sufficient only where its caller proves the mirror answers from its own invariants. For the closure `evaluate_basis` (88, `StackedOpening.lean:70`), with only its one-directional contract a closure returning where `basisRust` fails would let `verify_whir` (74) return `Ok` where `verifyWhirRust` is `none`. Track P3q: `Proof/Whir/EvaluateBasisC` (`FnC`, `Table/WhirP8P3q3`) is two-sided where every claim's weight fits the point (`StackClaimsOk`, already in `EvaluateBasisB.PreB`); and `basisOk_of`'s hypotheses all hold at 74's entry (`ClaimsAt` and the count from `WhirPre`'s `BasisEnvAt`, `StackClaimsOk` from `CtxB.sc`, the scales' length from `CapT`; review of P3q, `basisOk_at_entry`), so 74 discharges `BasisOk` itself and 66 owes nothing for it.
 
 **Exact, with `Err` pinned on the Model's `none`:**
 
@@ -96,7 +96,9 @@ None needs a second contract, provided no Model caller uses `getD` on these help
 - `on_stack`: `Spec/Bus/OnStack.lean:37`.
 - `whir_queries`, `qkeccak_slot`: an `Option` both ways.
 
-No `…W`/`…F` functional contract in `Proof/` or `Table/` weakens these to `Ok → …`. A grep for `isSome = true`, `Ok.tag →` and `ResultOkAt … →` finds only `Execution.lean:32` and the allocator rows above.
+No `…W`/`…F` functional contract in `Proof/` or `Table/` weakens these to `Ok → …`.
+
+**Exact for a caller that forwards the slot, not for one that returns the payload in a register (finding F1, wave 8 track P7).** `verify_whir` (74) returns a failing niche-encoded callee's `VerifierError` (the slot's word at `+ 8`) as its own `Result<(), VerifierError>` in `a0`, whose `Ok` is that same niche `usize::MAX`, and `verify_stacked_opening` (66) returns 74's `a0`. The posts above pin the `Err` tag alone, so 74's `Err` is not shown to differ from its `Ok`. Second contracts add `Spec/Runtime/ErrPay.NotOk` (track P3q): `derive_config` (`DeriveConfigPE`), `read_ood` (`ReadOodPE`), `sample_queries` (`SampleQueriesPE`), `Transcript::merkle` (`MerklePE`), `sumcheck_round_poly` (`SumcheckRoundPolyPE`), `sumcheck` (`SumcheckPE`), `next_scalars` (`NextScalarsPE`, P6). A `Result<E, VerifierError>` callee needs none: `ResultEAt none` already says the payload is not the niche (`next`, `next_scalar`, `induced_weight`, `GluedWeight::evaluate`, both `multilinear_eval`s). `grind_check` returns its code in `a0`, which its callers branch on. `Subspace::new` returns no `Result`. `walk` stores the constant `-1` as its own `Err` tag at every error exit, so its callees' payloads do not decide its verdict. A grep for `isSome = true`, `Ok.tag →` and `ResultOkAt … →` finds only `Execution.lean:32` and the allocator rows above.
 
 ## 3. Classes C and D on the critical path
 
