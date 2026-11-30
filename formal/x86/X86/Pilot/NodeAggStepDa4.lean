@@ -112,7 +112,7 @@ theorem daOk : DaOk F k K Kc D := by
       have h176 : (st1.data.dmem.get? (fa m 176)).getD 0 = 1 := by
         rw [← r0_fa m 176, hcp c4 0 (by decide) (by decide) (by decide)]
         exact ht1
-      rw [h176, ite_eq_right (by decide)]
+      rw [h176, ite_eq_right (by decide), ite_eq_left (by decide)]
       congr 1
       refine List.map_congr_left fun j hj => ?_
       rw [List.mem_range] at hj
