@@ -72,10 +72,9 @@ theorem smp2 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 40
   have h0 := gm.h0
   have h8 := gm.h8
   have hga := gm.ga
-  obtain ⟨gM, gN, -⟩ := stackPart hpre (b := G m) (n := 87936) (by omega) (by omega)
-  have hk := a.bd.cf.kept
+  obtain ⟨gM, gN, -⟩ := bd_stk hpre (by omega) a.bd (b := G m) (n := 87936) (by omega) (by omega)
   let E := Env.ofMachine st.data [(G m, 87936)] (fun _ => 0) (Host.addrOf (k + 84)).toBitVec
-  have hwf : E.WF := by env_with [⟨gM.of_kept hk, gN⟩] [hg, h0, h8, a1, a2]
+  have hwf : E.WF := by env_with [⟨gM, gN⟩] [hg, h0, h8, a1, a2]
   have hBG : B m = G m + BitVec.ofNat 64 32 := (below_add _ _).symm
   have hrsp : st.data.regs.get64 .rsp = G m + BitVec.ofNat 64 32 := a.bd.rsp.trans hBG
   have hm : Match E S79 st.data := by match_with using [S79] [hrsp] [hg, h0, h8, a1, a2, hga]

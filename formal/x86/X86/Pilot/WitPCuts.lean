@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.WitPDefs
 public import X86.Pilot.StackOpenHeadDefs
+public import X86.Cfg.Tac2Kit
 
 /-!
 # `Witness::prove`: the cuts and the steps between them
@@ -60,13 +61,12 @@ def TrW (m : MachineData) (rest : Mv Openings) (st : MachineState) : Prop :=
 /-! ## What every cut keeps -/
 
 /-- **What every cut keeps** (relative to the entry `m`, `K` bytes of the callees' stack): RSP at `B m`; the caller's
-words, DF and data memory (`CallFrame`); only `Wr` written; the data bytes and the registry's entries outside the
-prover state's old blocks. -/
+words, DF and the data bytes outside the prover state's old blocks (`CallFrameOut`); only `Wr` written; the
+registry's entries at those bytes. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = B m
-  cf : CallFrame m (PB m) (svWs m) st.data
+  cf : X86.Cfg.CallFrameOut m (PB m) (svWs m) (PsBlocks m) st.data
   fr : SameOutside m.dmem st.data.dmem (Wr K m)
-  ko : KeptOut m.dmem st.data.dmem (PsBlocks m)
   lv : ∀ q, (m.dmem.get? q).isSome → ¬PsBlocks m q → live st.data.dmem q = live m.dmem q
 
 /-- **The transcript's stream and hints apart**: their bytes those of a memory `dg` (so they stay one object
@@ -107,9 +107,11 @@ def OutsAt (m : MachineData) (st : MachineState) : Option (List V) → Prop
   | some p => reg st.data .r15 = fw m st.data.dmem 856 ∧ fw m st.data.dmem 856 ≠ BitVec.allOnes 64 ∧
       VecAt st.data.dmem (at' (B m) 856) 16 ∧ vecE st.data.dmem (at' (B m) 856) = p
 
-/-- A vector's block, if any, was not data memory at the entry (a block allocated by the call). -/
+/-- A vector's block, if any, was not data memory at the entry or lay in the prover state's old blocks (a block
+allocated by the call). -/
 def FreshV (m : MachineData) (d : DataMem) (v : BitVec 64) : Prop :=
-  capAt d v ≠ 0 → ∀ i < capAt d v * 16, m.dmem.get? (ptrAt d v + BitVec.ofNat 64 i) = none
+  capAt d v ≠ 0 → ∀ i < capAt d v * 16,
+    m.dmem.get? (ptrAt d v + BitVec.ofNat 64 i) = none ∨ PsBlocks m (ptrAt d v + BitVec.ofNat 64 i)
 
 /-- **What the cuts past the head keep for the end**: `2 ^ n_log` at 120, `n_log - 4` at 536, `64 - slot_log` at
 552, the segment's and the lane's challenges (vectors at 784 and 808, the call's blocks, freed at the end). -/

@@ -4,6 +4,10 @@ public import X86.Pilot.WitPSpec
 public import X86.Pilot.WitPChalCuts
 public import X86.Pilot.WitPChalS2
 public import X86.Pilot.WitPGrind10S
+public import X86.Pilot.WitPGrN
+public import X86.Pilot.SweepGF2Program
+public import X86.Pilot.SweepRPProgram
+public import X86.Code.F.Grind
 public import X86.Pilot.SampleVecProgram
 public import X86.Code.F.Prove
 public import X86.Code.Placed
@@ -63,6 +67,21 @@ theorem witnessProveOfGrind [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
   have hsv : Spec (Labels.label WitPChal.svL) SampleVec.Pre SampleVec.Post :=
     Spec.at_entry (X86.Code.F.Sample_vec.placed h) X86.Code.F.Sample_vec.entry_at (sampleVec h hlibc)
   witnessProveOfChal h (by omega) (WitPChal.grindOk_of hp hK hg) (WitPChal.smp1 hp hK hsv) (WitPChal.smp2 hp hK hsv)
+    hh hl ho hi
+
+/-- **`Witness::prove`** at its address in the program, the challenges proved (`grind` by its program theorems at
+zero bits, `proverGrind0`, and at nonzero bits, `proverGrindN'`, with `KG` bytes of stack for it): given `dispatch`'s
+contract, the pool task's label below `2 ^ 32`, and the four later steps. -/
+theorem witnessProveOfHead [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)
+    (hd : DispatchKit.DispatchSpec D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
+    (hh : WitPCuts.HeadOk C R K X86.Code.F.Prove.offset) (hl : WitPCuts.LayerOk C R K X86.Code.F.Prove.offset)
+    (ho : WitPCuts.OutOk C R K X86.Code.F.Prove.offset) (hi : WitPCuts.InOk C R K X86.Code.F.Prove.offset) :
+    Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
+  witnessProveOfGrind h hlibc (by omega)
+    (WitPChal.g73 hKG hD
+      (Spec.at_entry (X86.Code.F.Grind.placed h) X86.Code.F.Grind.entry_at (proverGrind0 h))
+      (Spec.at_entry (X86.Code.F.Grind.placed h) X86.Code.F.Grind.entry_at (proverGrindN' h hlibc hd hz)))
     hh hl ho hi
 
 end

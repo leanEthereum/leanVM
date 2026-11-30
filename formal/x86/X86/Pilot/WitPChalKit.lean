@@ -139,6 +139,45 @@ theorem stack_in {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : P
   rw [inRange_iff (by rw [gm.s1, gm.s2]; have := gm.h0; have := gm.h8; omega), gm.s1, gm.s2]
   omega
 
+/-- **A part of the stack at a cut**: mapped there (the stack outside the prover state's blocks). -/
+theorem bd_stk {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) (hK : 32 ≤ K)
+    {st : MachineState} (bd : Body K m st) {b : BitVec 64} {n : Nat}
+    (h1 : (rspOf m).toNat - (stack + 87976 + K) ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m).toNat + 8) :
+    Mapped st.data.dmem b n ∧ NoWrap b n ∧ Apart b n base size := by
+  obtain ⟨hm, hn, ha⟩ := stackPart hpre h1 h2
+  exact ⟨fun i hi => bd.cf.kept _ (hpre.stkB _ (stack_in hpre hK h1 h2 (inRange_add hn hi))) (hm i hi), hn, ha⟩
+
+/-- The prover state's 280 bytes at a cut. -/
+theorem bd_ps {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m) {st : MachineState}
+    (bd : Body K m st) : Mapped st.data.dmem (psP m) 280 :=
+  fun i hi => bd.cf.kept _ (hpre.psB _ (inRange_add hpre.psN hi)) (hpre.psM i hi)
+
+omit [XHost] in
+/-- A byte not data memory at a cut was not at the entry or lay in the prover state's blocks. -/
+theorem bd_gone {K : Nat} {m : MachineData} {st : MachineState} (bd : Body K m st) {q : BitVec 64}
+    (h : st.data.dmem.get? q = none) : m.dmem.get? q = none ∨ PsBlocks m q := by
+  by_cases hb : PsBlocks m q
+  · exact .inr hb
+  · refine .inl ?_
+    cases e : m.dmem.get? q with
+    | none => rfl
+    | some y =>
+      have := bd.cf.kept q hb (by rw [e]; rfl)
+      rw [h] at this
+      exact absurd this (by decide)
+
+omit [XHost] [AllocModel] in
+/-- `CallFrameOut` through a callee or walk whose own frame keeps the words. -/
+theorem cfo_then {m0 d d' : MachineData} {B : BitVec 64} {ws : List (Nat × BitVec 64)} {Rf : BitVec 64 → Prop}
+    (h : X86.Cfg.CallFrameOut m0 B ws Rf d) (h2 : CallFrame d B ws d') : X86.Cfg.CallFrameOut m0 B ws Rf d' :=
+  ⟨h2.words, h2.df.trans h.df, fun q hq hm => h2.kept q (h.kept q hq hm)⟩
+
+omit [XHost] [AllocModel] in
+/-- A `CallFrame` from the current state, from a `CallFrameOut`. -/
+theorem cfo_here {m0 d : MachineData} {B : BitVec 64} {ws : List (Nat × BitVec 64)} {Rf : BitVec 64 → Prop}
+    (h : X86.Cfg.CallFrameOut m0 B ws Rf d) : CallFrame d B ws d :=
+  ⟨h.words, rfl, Kept.refl _⟩
+
 omit [XHost] [AllocModel] in
 /-- The pushes' end is the entry's RSP. -/
 theorem pb_add (m : MachineData) : PB m + BitVec.ofNat 64 48 = rspOf m := below_add _ _

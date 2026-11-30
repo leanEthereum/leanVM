@@ -37,18 +37,17 @@ theorem svPre {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineD
   have ho := h.o2
   have hn5 := h.n5
   obtain ⟨hWR, hT⟩ := sv_nums hK hpre h
-  have hk01 : Kept m.dmem st1.data.dmem := bd.cf.kept.trans h.k1
   have hr1 : (rspOf st1.data).toNat = (G m).toNat + 24 := by
     rw [h.sp, toNat_add_ofNat _ _ (by omega_only [hg, h0, h8, a1, a2])]
   have e24 : (G m + BitVec.ofNat 64 24).toNat = (G m).toNat + 24 :=
     toNat_add_ofNat _ _ (by omega_only [hg, h0, h8, a1, a2])
   have eo : (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o :=
     toNat_add_ofNat _ _ (by omega_only [hg, h0, h8, a1, a2, ho])
-  obtain ⟨wM, wN, wG⟩ := stackPart hpre (b := WR 80 st1.data) (n := stack + 120)
+  obtain ⟨wM, wN, wG⟩ := bd_stk hpre (by omega) bd (b := WR 80 st1.data) (n := stack + 120)
     (by omega_only [hWR, hg, h0, a1, a2, hK]) (by omega_only [hWR, hg, h0, a1, a2, hK])
-  obtain ⟨tM, tN, tG⟩ := stackPart hpre (b := SampleVec.T st1.data) (n := 392)
+  obtain ⟨tM, tN, tG⟩ := bd_stk hpre (by omega) bd (b := SampleVec.T st1.data) (n := 392)
     (by omega_only [hT, hg, h0, a1, a2, hK]) (by omega_only [hT, hg, h0, a1, a2, hK])
-  obtain ⟨oM, oN, oG⟩ := stackPart hpre (b := G m + BitVec.ofNat 64 o) (n := 24)
+  obtain ⟨oM, oN, oG⟩ := bd_stk hpre (by omega) bd (b := G m + BitVec.ofNat 64 o) (n := 24)
     (by rw [eo]; omega_only [hg, h0, a1, a2, hK]) (by rw [eo]; omega_only [hg, h0, a1, a2, ho, hK])
   have psS := hpre.psS
   have psN := hpre.psN
@@ -63,17 +62,17 @@ theorem svPre {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineD
   unfold Apart at rS' rP'
   unfold NoWrap at rN'
   rw [hs1, hs2] at rS'
-  refine ⟨⟨by omega_only [hr1, hg, h0, a1, hK], wM.of_kept hk01, wN, wG, ?_⟩, ?_,
-    by omega_only [hr1, hg, h0, a1, hK], tM.of_kept hk01, tN, tG, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨⟨by omega_only [hr1, hg, h0, a1, hK], wM.of_kept h.k1, wN, wG, ?_⟩, ?_,
+    by omega_only [hr1, hg, h0, a1, hK], tM.of_kept h.k1, tN, tG, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, rN, ?_, ?_, ?_, rG⟩
   · rw [h.df]; exact bd.cf.df.trans hpre.stk.df
   · rw [h.dx]; omega_only [hn5]
-  · rw [h.di]; exact oM.of_kept hk01
+  · rw [h.di]; exact oM.of_kept h.k1
   · rw [h.di]; exact oN
   · rw [h.di]; unfold Apart; rw [hWR, eo]; omega_only [hL, hL8, hg, h0, a1, a2, hK]
   · rw [h.di]; unfold Apart; rw [hT, eo]; omega_only [hL, hL8, hg, h0, a1, a2, hK]
   · rw [h.di]; exact oG
-  · rw [h.si]; exact (hpre.psM.mono (by decide)).of_kept hk01
+  · rw [h.si]; exact ((bd_ps hpre bd).mono (by decide)).of_kept h.k1
   · rw [h.si]; exact hpre.psN.mono (by decide)
   · rw [h.si]; unfold Apart; rw [hWR]; omega_only [psS, hg, h0, h8, a1, a2, hK]
   · rw [h.si]; unfold Apart; rw [hT]; omega_only [psS, hg, h0, h8, a1, a2, hK]

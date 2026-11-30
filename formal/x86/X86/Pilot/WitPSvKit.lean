@@ -98,7 +98,7 @@ theorem sv_nums {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machin
 /-- **The caller's words at the call site.** -/
 theorem svCf {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {st st1 : MachineState} (bd : Body K m st) {o L n : Nat} (h : SvAt K m o L n st st1) :
-    CallFrame m (PB m) (svWs m) st1.data := by
+    CallFrame st.data (PB m) (svWs m) st1.data := by
   have gm := geo hpre (by omega)
   have hg := gm.g
   have h0 := gm.h0
@@ -108,7 +108,7 @@ theorem svCf {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
   have pb := gm.pb
   have hL := h.L1
   have ho := h.o2
-  refine bd.cf.keep h.f1 (fun p hp j hj hx => ?_) h.df h.k1
+  refine ⟨bd.cf.words.keep h.f1 fun p hp j hj hx => ?_, h.df, h.k1⟩
   simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
   have hp48 : p.1 ≤ 48 := by rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
@@ -130,8 +130,7 @@ theorem svX_ws {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
   have hs2 := gm.s2
   have ho := h.o2
   obtain ⟨hWR, hT⟩ := sv_nums hK hpre h
-  obtain ⟨pM, -, -⟩ := stackPart hpre (b := PB m) (n := 56) (by omega) (by omega)
-  have hk01 : Kept m.dmem st1.data.dmem := bd.cf.kept.trans h.k1
+  obtain ⟨pM, -, -⟩ := bd_stk hpre (by omega) bd (b := PB m) (n := 56) (by omega) (by omega)
   have psS := hpre.psS
   have psN := hpre.psN
   unfold Apart at psS
@@ -149,7 +148,7 @@ theorem svX_ws {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
   rcases hx with h' | h' | h' | h' | h' | h'
   · rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega), e] at h'
     omega
-  · have := (pM.of_kept hk01) (p.1 + j) (by omega)
+  · have := (pM.of_kept h.k1) (p.1 + j) (by omega)
     rw [BitVec.ofNat_add, ← BitVec.add_assoc] at this
     rw [h'] at this
     exact absurd this (by decide)

@@ -91,11 +91,14 @@ theorem sv_vecKeep {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Mac
       not_inRange_of_apart oG (hV.own hc0).2.2.2.1 base_nw hi
     rw [so.kf _ hs1 hmn hnb]
     refine h.f1 _ fun hx => ?_
-    obtain ⟨sM, -, -⟩ := stackPart hpre (b := G m + BitVec.ofNat 64 24) (n := L)
-      (by rw [toNat_add_ofNat _ _ (by omega)]; omega) (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
-    have := mapped_get sM hx
-    rw [hmn] at this
-    exact absurd this (by decide)
+    have e24 : (G m + BitVec.ofNat 64 24).toNat = (G m).toNat + 24 := toNat_add_ofNat _ _ (by omega)
+    obtain ⟨sM, -, -⟩ := stackPart hpre (b := G m + BitVec.ofNat 64 24) (n := L) (by rw [e24]; omega)
+      (by rw [e24]; omega)
+    rcases hmn with h0 | h0
+    · have := mapped_get sM hx
+      rw [h0] at this
+      exact absurd this (by decide)
+    · exact hpre.stkB _ (stack_in hpre (by omega) (by rw [e24]; omega) (by rw [e24]; omega) hx) h0
   refine ⟨StackOpenHead.vecAt_keep hV hc hp hl (fun hc0 => ?_) hk02, ?_, fun hc0 i hi => ?_⟩
   · obtain ⟨-, -, oM, -, -, -⟩ := hV.own hc0
     have hs := oM 0 (Nat.mul_pos (Nat.pos_of_ne_zero hc0) (by decide))

@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.WitPModel
 public import X86.Pilot.Prove2Cuts
+public import X86.Pilot.PermuteAvx2Walks
 
 /-!
 # `Witness::prove` (`Prove`): the arguments in memory, the contract
@@ -26,6 +27,9 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 open X86.Pilot.StackOpenDefs (at' esAt wsAt psOf PSOk PsBytes)
 open X86.Pilot.StackOpenModel (PS Runs Mv)
 open X86.Pilot.Prove2Model (Openings)
+open X86.Pilot.StackOpenHead (MkBytes)
+open X86.Pilot.KeccakF (rcL tbl)
+open X86.Pilot.PermuteAvx2 (m0L m1L)
 
 @[expose] public section
 
@@ -104,7 +108,10 @@ registry, the prover state's vectors well formed, nothing held (its tag word zer
 the bytes it reads off the stack and the registry; the witness's 56 bytes (apart from the stack argument), the stack
 argument (not wrapping), `committed`, `output.instance` and `keccak_f`'s round constants (outside the prover state's
 blocks) read-only; every byte the witness's blocks are read through data memory, off the stack, the registry, the
-result and the prover state. -/
+result and the prover state; the stack and the prover state outside its blocks; the hints outside the state's first
+256 bytes and the stream's block, the hints' block apart from the stream's; the first push's growth fits; no registry
+entry at a byte that is not data memory; a nonce passing the grind below `2 ^ 64 - 1`; `first_nonce`'s mask tables
+read-only, aligned, apart from the round constants and each other. -/
 structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -136,6 +143,25 @@ structure Pre (C : Callees) (R : Rep C) (K : Nat) (m : MachineData) : Prop where
   foot : ∀ q, R.wtFoot m.dmem (selfP m) q →
     (m.dmem.get? q).isSome ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q ∧
       ¬InRange (outP m) 48 q ∧ ¬InRange (psP m) 280 q ∧ ¬PsBlocks m q
+  stkB : ∀ q, InRange (Stack K m).1 (Stack K m).2 q → ¬PsBlocks m q
+  psB : ∀ q, InRange (psP m) 280 q → ¬PsBlocks m q
+  mkA : ∀ q, MkBytes m.dmem (psP m) q → ¬InRange (psP m) 256 q ∧
+    ¬InRange (ptrAt m.dmem (at' (psP m) 232)) (capAt m.dmem (at' (psP m) 232) * 16) q
+  sbH : capAt m.dmem (at' (psP m) 232) ≠ 0 → capAt m.dmem (at' (psP m) 256) ≠ 0 →
+    Apart (ptrAt m.dmem (at' (psP m) 232)) (capAt m.dmem (at' (psP m) 232) * 16) (ptrAt m.dmem (at' (psP m) 256))
+      (capAt m.dmem (at' (psP m) 256) * 24)
+  fit : lenAt m.dmem (at' (psP m) 232) = capAt m.dmem (at' (psP m) 232) →
+    ncap 16 (capAt m.dmem (at' (psP m) 232)) * 16 ≤ 2 ^ 63 - 8
+  reg0 : ∀ q, m.dmem.get? q = none → live m.dmem q = none
+  ex : ∃ n, n + 1 < 2 ^ 64 ∧
+    GrindN.passes (psOf m.dmem (psP m)).t (Prove2Model.grindBits ((shapeOf m).segLog + laneBits)) n
+  m0 : RO K m (tbl m0L) 32
+  m1 : RO K m (tbl m1L) 32
+  m0Al : (tbl m0L).toNat % 2 ^ 5 = 0
+  m1Al : (tbl m1L).toNat % 2 ^ 5 = 0
+  rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
+  rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
+  m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
 
 /-- What the call may write: the result, the prover state and its vectors' old blocks, the stack, the registry,
 bytes not data memory at the entry. -/

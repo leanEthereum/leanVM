@@ -53,7 +53,7 @@ structure SvOut (K : Nat) (m : MachineData) (o n : Nat) (st st1 st2 : MachineSta
   fresh : FreshV m st2.data.dmem (G m + BitVec.ofNat 64 o)
   kw : ∀ o', 32 ≤ o' → o' + 8 ≤ 87936 → (o' + 8 ≤ o ∨ o + 24 ≤ o') →
     word st2.data.dmem (G m + BitVec.ofNat 64 o') = word st1.data.dmem (G m + BitVec.ofNat 64 o')
-  kf : ∀ q, (st1.data.dmem.get? q).isSome → m.dmem.get? q = none → ¬InRange base size q →
+  kf : ∀ q, (st1.data.dmem.get? q).isSome → (m.dmem.get? q = none ∨ PsBlocks m q) → ¬InRange base size q →
     st2.data.dmem.get? q = st1.data.dmem.get? q
   lv : ∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q
   k12 : Kept st1.data.dmem st2.data.dmem
@@ -99,14 +99,13 @@ theorem svWalkLive {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Mac
 theorem svBody {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {st st1 st2 : MachineState} (bd : Body K m st) {o L n : Nat} (h : SvAt K m o L n st st1)
     (hsp2 : rspOf st2.data = rspOf st1.data + 8#64) (hq : SampleVec.Post st1.data st2.data)
-    (hcf2 : CallFrame m (PB m) (svWs m) st2.data) : Body K m st2 := by
+    (hcf2 : CallFrame st.data (PB m) (svWs m) st2.data) : Body K m st2 := by
   have gm := geo hpre (by omega)
   have hg := gm.g
   have h0 := gm.h0
   have h8 := gm.h8
   have a1 := gm.al1
   have a2 := gm.al2
-  have hk01 : Kept m.dmem st1.data.dmem := bd.cf.kept.trans h.k1
   have hk12 : Kept st1.data.dmem st2.data.dmem := hq.2.2.2.2.2.2.2.1
   have hf12 := h.f1.trans (svX_frame h hq)
   have cls := svX_cls hK hpre h
@@ -115,13 +114,14 @@ theorem svBody {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
     · exact .inr (.inr (.inl h'))
     · exact .inr (.inr (.inr (.inl h')))
     · exact .inr (.inl (by unfold InRange at h' ⊢; omega))
-    · exact .inr (.inr (.inr (.inr (.inl (none_of_kept hk01 h')))))
+    · rcases bd_gone bd (none_of_kept h.k1 h') with h'' | h''
+      · exact .inr (.inr (.inr (.inr (.inl h''))))
+      · exact .inr (.inr (.inr (.inr (.inr h''))))
   have hlv1 := svWalkLive hK hpre h
-  refine ⟨?_, hcf2, (bd.fr.trans hf12).mono fun q hx => hx.elim id (toWr q), bd.ko.trans (h.k1.trans hk12),
-    fun q hq1 hb => ?_⟩
+  refine ⟨?_, cfo_then bd.cf hcf2, (bd.fr.trans hf12).mono fun q hx => hx.elim id (toWr q), fun q hq1 hb => ?_⟩
   · rw [hsp2, h.sp, BitVec.add_assoc, show BitVec.ofNat 64 24 + 8#64 = BitVec.ofNat 64 32 by decide]
     exact below_add (B m) 32
-  · rw [sv_lv hq q (h.k1 q (bd.cf.kept q hq1)), hlv1 q]
+  · rw [sv_lv hq q (h.k1 q (bd.cf.kept q hb hq1)), hlv1 q]
     exact bd.lv q hq1 hb
 
 /-- **The transcript back from `sample_vec`**: `Sep`, the run of `Mv.sampleN n` from the cut's state, the state's
@@ -177,7 +177,7 @@ theorem svTr {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
       rw [inRange_iff base_nw] at h'
       omega
     · exact hq2 h'
-    · have := mapped_get (hpre.psM.of_kept (bd.cf.kept.trans h.k1)) hq1
+    · have := mapped_get ((bd_ps hpre bd).of_kept h.k1) hq1
       rw [h'] at this
       exact absurd this (by decide)
   -- the state's first 232 bytes through the walk
@@ -222,9 +222,8 @@ theorem svVec {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineD
   have a2 := gm.al2
   have ho := h.o2
   have hn5 := h.n5
-  have hk01 : Kept m.dmem st1.data.dmem := bd.cf.kept.trans h.k1
   have eo : (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o := toNat_add_ofNat _ _ (by omega)
-  obtain ⟨oM, -, -⟩ := stackPart hpre (b := G m + BitVec.ofNat 64 o) (n := 24) (by rw [eo]; omega)
+  obtain ⟨oM, -, -⟩ := bd_stk hpre (by omega) bd (b := G m + BitVec.ofNat 64 o) (n := 24) (by rw [eo]; omega)
     (by rw [eo]; omega)
   have hel := sampleVec_elems hq
   obtain ⟨hw0, hw16, -, -, hnz, -, -⟩ := hq
@@ -242,11 +241,11 @@ theorem svVec {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineD
     obtain ⟨b0, -, ⟨fN, fz, fM, fG⟩, -, hAd⟩ := hnz (by rw [h.dx]; exact hc)
     rw [h.dx] at fN fz fM fG hAd
     rw [Nat.mul_comm] at fN fz fM fG hAd
-    refine ⟨b0, hAd.1, fM, fN, fG, apart_fresh fN fz (oM.of_kept hk01) (by omega) (by decide)⟩
+    refine ⟨b0, hAd.1, fM, fN, fG, apart_fresh fN fz (oM.of_kept h.k1) (by omega) (by decide)⟩
   · rw [hcap] at hc hi
     rw [hptr]
     obtain ⟨-, -, ⟨-, fz, -, -⟩, -, -⟩ := hnz (by rw [h.dx]; exact hc)
-    exact none_of_kept hk01 (fz i (by rw [h.dx]; omega))
+    exact bd_gone bd (none_of_kept h.k1 (fz i (by rw [h.dx]; omega)))
 
 /-- **What `sample_vec` keeps**: the frame words above the call outside the result slot, the bytes that were not
 data memory at the entry. -/
@@ -255,7 +254,7 @@ theorem svKeep {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
     (hq : SampleVec.Post st1.data st2.data) :
     (∀ o', 32 ≤ o' → o' + 8 ≤ 87936 → (o' + 8 ≤ o ∨ o + 24 ≤ o') →
       word st2.data.dmem (G m + BitVec.ofNat 64 o') = word st1.data.dmem (G m + BitVec.ofNat 64 o')) ∧
-    (∀ q, (st1.data.dmem.get? q).isSome → m.dmem.get? q = none → ¬InRange base size q →
+    (∀ q, (st1.data.dmem.get? q).isSome → (m.dmem.get? q = none ∨ PsBlocks m q) → ¬InRange base size q →
       st2.data.dmem.get? q = st1.data.dmem.get? q) := by
   have gm := geo hpre (by omega)
   have hg := gm.g
@@ -268,20 +267,15 @@ theorem svKeep {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
   have ho := h.o2
   obtain ⟨hWR, hT⟩ := sv_nums hK hpre h
   have hf2 := svX_frame h hq
-  have hk01 : Kept m.dmem st1.data.dmem := bd.cf.kept.trans h.k1
   have eo : (G m + BitVec.ofNat 64 o).toNat = (G m).toNat + o := toNat_add_ofNat _ _ (by omega)
-  obtain ⟨gM, -, gA⟩ := stackPart hpre (b := G m) (n := 87936) (by omega) (by omega)
-  obtain ⟨wM, -, -⟩ := stackPart hpre (b := WR 80 st1.data) (n := stack + 120) (by omega) (by omega)
-  obtain ⟨tM, -, -⟩ := stackPart hpre (b := SampleVec.T st1.data) (n := 392) (by omega) (by omega)
-  obtain ⟨oM, -, -⟩ := stackPart hpre (b := G m + BitVec.ofNat 64 o) (n := 24) (by rw [eo]; omega)
-    (by rw [eo]; omega)
+  obtain ⟨gM, -, gA⟩ := bd_stk hpre (by omega) bd (b := G m) (n := 87936) (by omega) (by omega)
   refine ⟨fun o' h1 h2 h3 => hf2.word fun j hj hx => ?_, fun q hq1 hm hb => hf2 q fun hx => ?_⟩
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hx
     have eo' : (G m + BitVec.ofNat 64 (o' + j)).toNat = (G m).toNat + (o' + j) := toNat_add_ofNat _ _ (by omega)
     rcases hx with h' | h' | h' | h' | h' | h'
     · rw [inRange_iff (by rw [eo]; omega), eo, eo'] at h'
       omega
-    · have := (gM.of_kept hk01) (o' + j) (by omega)
+    · have := (gM.of_kept h.k1) (o' + j) (by omega)
       rw [h'] at this
       exact absurd this (by decide)
     · rw [inRange_iff base_nw, eo'] at h'
@@ -298,21 +292,26 @@ theorem svKeep {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
       rw [hs1, hs2] at psS
       rw [inRange_iff (by omega), eo'] at h'
       omega
-  · have none_m : (m.dmem.get? q).isSome → False := fun hs => by rw [hm] at hs; exact absurd hs (by decide)
+  · have sM := (stackPart hpre (b := (Stack K m).1) (n := (Stack K m).2) (by omega) (by omega)).1
+    have noS : InRange (Stack K m).1 (Stack K m).2 q → False := fun hs => hm.elim
+      (fun h' => by have := mapped_get sM hs; rw [h'] at this; exact absurd this (by decide))
+      (hpre.stkB q hs)
     rcases hx with h' | h' | h' | h' | h' | h'
-    · exact none_m (mapped_get oM h')
+    · exact noS (stack_in hpre (by omega) (by rw [eo]; omega) (by rw [eo]; omega) h')
     · rw [h'] at hq1; exact absurd hq1 (by decide)
     · exact hb h'
-    · exact none_m (mapped_get wM (Nat.lt_of_lt_of_le h' (by omega)))
-    · exact none_m (mapped_get tM (Nat.lt_of_lt_of_le h' (by decide)))
-    · exact none_m (mapped_get hpre.psM (Nat.lt_of_lt_of_le h' (by decide)))
+    · exact noS (stack_in hpre (by omega) (by rw [hWR]; omega) (by rw [hWR]; omega) h')
+    · exact noS (stack_in hpre (by omega) (by rw [hT]; omega) (by rw [hT]; omega) h')
+    · have hp : InRange (psP m) 280 q := Nat.lt_of_lt_of_le h' (by decide)
+      exact hm.elim (fun h0 => by have := mapped_get hpre.psM hp; rw [h0] at this; exact absurd this (by decide))
+        (hpre.psB q hp)
 
 /-- **Back from `sample_vec`.** -/
 theorem svPost {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {st st1 st2 : MachineState} (bd : Body K m st) (sep : ∃ dg, Sep K m dg st.data.dmem)
     (pok : PSOk st.data.dmem (psP m)) {o L n : Nat} (h : SvAt K m o L n st st1)
     (hsp2 : rspOf st2.data = rspOf st1.data + 8#64) (hq : SampleVec.Post st1.data st2.data)
-    (hcf2 : CallFrame m (PB m) (svWs m) st2.data) : SvOut K m o n st st1 st2 := by
+    (hcf2 : CallFrame st.data (PB m) (svWs m) st2.data) : SvOut K m o n st st1 st2 := by
   obtain ⟨s1, s2, s3⟩ := svTr hK hpre bd sep pok h hq
   obtain ⟨v1, v2, v3⟩ := svVec hK hpre bd h hq
   obtain ⟨k1, k2⟩ := svKeep hK hpre bd h hq
