@@ -49,7 +49,7 @@ private theorem ne_scratch {x r : ℕ} (hx : x < rT ∨ regEnd ≤ x) (hr : rT �
     (hr' : r < regEnd := by decide) : x ≠ r := by
   rcases hx with h | h <;> omega
 
-/-- `putRes`'s run, with the cells it keeps: those past the registers from the heap pointer on. -/
+/-- The result's store (`putI L dest rRes`), with the cells it keeps: those past the registers from the heap pointer on. -/
 private theorem putRes_spec_keep {Q : Program} {L : Layout} {D : ℕ → Prop} {s : State}
     {Hmax a pc fp : ℕ} {dest : Dest} {w : MachineValue} (hc : CodeAt Q pc (putI L dest rRes))
     (hpc : s.pc = pc) (hInv : Inv L D s Hmax) (hfp : s.m rFP = fp) (ha1 : 1 ≤ a)

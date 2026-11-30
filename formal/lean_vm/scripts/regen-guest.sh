@@ -99,7 +99,9 @@ part_export() {
     fi
   fi
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
-  capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
+  DBG_DISASM="$tmp/disasm.txt" capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
+  # The statement's code against the Rust compiler's own disassembly, independently of the exporter.
+  python3 -I scripts/guest-export/roundtrip.py . "$tmp/disasm.txt"
 }
 
 part_core_ir() {

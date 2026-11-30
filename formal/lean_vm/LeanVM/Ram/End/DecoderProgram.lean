@@ -4,7 +4,7 @@ public import LeanVM.Ram.Decoder.CompiledEntry
 public import LeanVM.Ram.Size
 
 /-!
-# The one-machine decoder's program
+# The decoder's program
 
 `decoderProgram`: function `0` calls the compiled entry `decoderFlatD`
 (`Ram/Decoder/CompiledEntry.lean`) on the empty dictionary's token and the input array and
@@ -32,7 +32,7 @@ def decoderMainBody : Term :=
 def decoderBodies : List (ℕ × Term) :=
   (0, decoderMainBody) :: decoderFlatDC.costDeps
 
-/-- **The one-machine decoder program.** -/
+/-- **The decoder program.** -/
 def decoderProgram : MachineProgram := MachineProgram.ofList decoderBodies
 
 /-- **The program's price** on the input array `a`: the entry's from the empty dictionary and

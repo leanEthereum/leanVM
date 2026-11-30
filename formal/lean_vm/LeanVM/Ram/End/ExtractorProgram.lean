@@ -4,7 +4,7 @@ public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Size
 
 /-!
-# The one-machine extractor's program
+# The extractor's program
 
 `extractorProgram`: function `0` calls the compiled entry `extractorFlatD`
 (`Ram/Extractor/CompiledEntry.lean`) on the empty dictionary's token and the input array and
@@ -31,7 +31,7 @@ def extractorMainBody : Term :=
 /-- The program's bodies: function `0`, then the entry's dependencies at their indices. -/
 def extractorBodies : List (ℕ × Term) := (0, extractorMainBody) :: extractorFlatDC.costDeps
 
-/-- **The one-machine extractor program.** -/
+/-- **The extractor program.** -/
 def extractorProgram : MachineProgram := MachineProgram.ofList extractorBodies
 
 /-- Function `0`'s own price: the call of two arguments, the field, the body. -/

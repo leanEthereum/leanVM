@@ -4,7 +4,7 @@ public import LeanVM.Ram.End.DecoderProgram
 public import LeanVM.Ram.SizeEval
 
 /-!
-# The one-machine decoder's program, evaluated
+# The decoder's program, evaluated
 
 A firewall (`AGENTS.md`): one kernel evaluation over the program's bodies (`decoderBodies`,
 `Ram/End/DecoderProgram.lean`), by `Eval.evalK` (`Ram/SizeEval.lean`), in a module of its own

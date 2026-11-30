@@ -5,7 +5,7 @@ public import LeanVM.Ram.End.DecoderSize
 public import LeanVM.Ram.Price.Decoder.LinkTotal
 
 /-!
-# The one-machine decoder's facts
+# The decoder's facts
 
 `decoderFacts : DecoderFacts decoderProgram (decode ·.memory)`: the compilation covers it, its
 size and layout (`Ram/End/DecoderSize.lean`), on a valid execution of the guest its function `0`

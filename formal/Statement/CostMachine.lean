@@ -9,9 +9,10 @@ public import Statement.LeanVm
 initially `0`. A program is a list of instructions, run from `pc = 0` until `pc` is past the last
 one. It takes its input, a list of numbers preceded by its length, one number at a time
 (`input`), and outputs numbers one at a time (`output`), with no length prefix. `outputWithin`
-runs a program within bounds on its size and its price. The memory is an unbounded array whose
-access costs its address's limbs: an idealization (a real machine pays a logarithmic factor more
-for sparse addresses).
+runs a program within bounds on its size and its price. The memory is an unbounded array: an
+access through a computed address (`load`, `store`) costs the address's limbs, and the cells an
+instruction names directly are fixed by the program. An idealization: a real machine pays a
+logarithmic factor more for sparse addresses.
 
 **The prices** are trusted, not a hypothesis: they give the budgets of
 `KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning. A step

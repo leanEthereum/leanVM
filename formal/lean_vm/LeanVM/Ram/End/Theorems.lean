@@ -12,7 +12,7 @@ public import LeanDa.End
 public import Statement.Theorems
 
 /-!
-# The end theorems at the one-machine programs
+# The end theorems at the compiled programs
 
 `theorems_hold_of`: `Statement.Theorems` at the compiled extractor and decoder, `compile PE` and
 `compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`) and the stack's

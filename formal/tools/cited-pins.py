@@ -12,8 +12,10 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DECL = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:private\s+|protected\s+)*(theorem|lemma|def|abbrev|structure|"
+DECL = re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:private|protected|public)\s+)*(theorem|lemma|def|abbrev|structure|"
                   r"inductive|instance|noncomputable def|class)\s+([^\s(:{\[]+)", re.M)
+# The theorems `kernel_rfl x` and `kernel_lit x` (its `x_eq`) add.
+KERNEL = re.compile(r"^\s*(?:private\s+)?kernel_(rfl|lit)\s+(?:compiled\s+)?([^\s(:{\[]+)", re.M)
 
 
 def last(name):
@@ -28,7 +30,10 @@ def declared(top, kinds):
         for f in files:
             if f.endswith(".lean"):
                 with open(os.path.join(d, f), encoding="utf-8") as h:
-                    names |= {last(n) for k, n in DECL.findall(h.read()) if k in kinds}
+                    text = h.read()
+                names |= {last(n) for k, n in DECL.findall(text) if k in kinds}
+                if "theorem" in kinds:
+                    names |= {last(n) + ("_eq" if k == "lit" else "") for k, n in KERNEL.findall(text)}
     return names
 
 

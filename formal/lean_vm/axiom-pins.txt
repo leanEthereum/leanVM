@@ -14,7 +14,7 @@ LeanVM.Ram.End.extractor_total_le
 LeanVM.Ram.End.extractor_heap_le
 LeanVM.Ram.outputWithin_of_runsBody
 LeanVM.Extraction.AS.Direct.extractF_eq
-LeanVM.Ram.extractorInput_length_le_of_accepts
+LeanVM.Ram.extractorInput_length_le_at
 LeanVM.Ram.knowledgeSoundness_of_agree
 LeanVM.CostMachine.encode_decoding_injective
 LeanVM.Semantics.ValidExecution.stepCount_lt

@@ -9,7 +9,7 @@ import LeanVM.Protocol.Extraction.AS.Announced
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 
 /-!
-# The one-machine extractor's facts
+# The extractor's facts
 
 `extractorFacts : ExtractorFacts extractorProgram`: the compilation covers it, its size and layout
 (`Ram/End/ExtractorSize.lean`), its function `0` runs from the input array to the extraction's

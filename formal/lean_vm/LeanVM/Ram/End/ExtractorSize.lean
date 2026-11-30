@@ -4,7 +4,7 @@ public import LeanVM.Ram.End.ExtractorProgram
 public import LeanVM.Ram.SizeEval
 
 /-!
-# The one-machine extractor's program, evaluated
+# The extractor's program, evaluated
 
 A firewall (`AGENTS.md`): one kernel evaluation over the program's bodies (`extractorBodies`,
 `Ram/End/ExtractorProgram.lean`), by `Eval.evalK` (`Ram/SizeEval.lean`), in a module of its own

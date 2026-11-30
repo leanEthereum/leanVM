@@ -109,6 +109,7 @@ def jump_table(pows):
                 (_, o), (_, (k0, k1)) = head(a[0]), head(a[1])
                 if k1 == 0 and k0 in pows:
                     jt[o[0]] = pows[k0]
+    assert jt, 'no jump table in the bytecode (f0c*)'
     return jt
 
 
