@@ -105,8 +105,9 @@ theorem toNat_lt (x : BitVec 64) : x.toNat < 2 ^ 64 := x.isLt
 /-- The VC simp set: templates and conditions over the ghosts, 64-bit operations as `BitVec` arithmetic. -/
 macro "auto_ev" : tactic =>
   `(tactic| simp only [ev_var, ev_lit, ev_bin, ev_un, sev_not, sev_cmp, vars_envAt, ap_add, ap_sub, ap_mul, ap_udiv,
-    ap_magic24, ap_shl, cmp_eq, cmp_ult, BitVec.zero_add, BitVec.add_zero, BitVec.mul_zero, Bool.not_eq_true',
-    Bool.not_eq_false', beq_iff_eq, beq_eq_false_iff_ne, decide_eq_true_eq, decide_eq_false_iff_not] at *)
+    ap_magic24, ap_shl, Nat.reduceMod, Nat.reducePow, cmp_eq, cmp_ult, BitVec.zero_add, BitVec.add_zero,
+    BitVec.mul_zero, Bool.not_eq_true', Bool.not_eq_false', beq_iff_eq, beq_eq_false_iff_ne, decide_eq_true_eq,
+    decide_eq_false_iff_not] at *)
 
 section
 variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}

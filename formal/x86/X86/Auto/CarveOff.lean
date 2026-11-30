@@ -14,7 +14,7 @@ decides an alias at any offset modulo affine forms; `At2H.carveO` is `At2H.carve
 `auto_cuts` whose carves also take aliases at offsets `0, 8, …, sz` (`carveCut`) and whose heads locate a born
 value with forms only by its forms.
 
-`At2H.walkAl`: a walk from a cut whose frame is 16-byte aligned (`vmovdqa`/`vmovaps` on the frame): a template
+`At2H.walkAl16`: a walk from a cut whose frame is 16-byte aligned (`vmovdqa`/`vmovaps` on the frame): a template
 carries no alignment, so the walk runs from `S.withAlign 0 4`.
 -/
 
@@ -53,7 +53,7 @@ variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 �
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A walk from a cut, its frame 16-byte aligned.** -/
-theorem At2H.walkAl {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
+theorem At2H.walkAl16 {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} (hp : Placed code k)
     (hA : At2H k m0 fsz O A P g st) (hal : (g 17).toNat % 2 ^ 4 = 0) {lv : List Leaf}
     (hw : run code jt cuts A.i (A.toCut2.S.withAlign 0 4) = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}

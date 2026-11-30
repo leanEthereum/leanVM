@@ -170,20 +170,17 @@ theorem leafRetW (hA : At2H k m0 fsz O A P g st) {a : Sym} {cs : List (SBool × 
   refine leafExit hA hex fun st' hm hc h1 h2 h3 h4 => hQ st' hm hc h1 h2 h3 (h4.mono fun x h => ?_)
   rcases h with h | h | h
   · obtain ⟨q, hq, hb⟩ := h
-    rcases List.mem_append.mp hq with hq | hq
-    · exact .inl (inLim_foot hA hr hft ⟨q, List.mem_append_left _ hq, hb⟩)
-    · by_cases hw : ws.contains q.1 = true
-      · obtain ⟨b, sz, hb, h1, h2⟩ := hb
-        have hq' := List.all_eq_true.mp hws q hq
-        simp only [hw, Bool.not_true, Bool.false_or, decide_eq_true_eq] at hq'
-        have hbA : (A.regions g)[q.1]? = some (b, sz) := hb
-        rw [sizeAt_of hbA] at hq'
-        have hnw := hA.wf.noWrap q.1 b sz hb
-        refine .inr ⟨q.1, by simpa using hw, b, sz, hbA, ?_⟩
-        rw [inRange_iff hnw]
-        omega
-      · exact .inl (inLim_foot hA hr hft ⟨q, List.mem_append_right _ (List.mem_filter.mpr ⟨hq, by simpa using hw⟩),
-          hb⟩)
+    by_cases hw : ws.contains q.1 = true
+    · obtain ⟨b, sz, hb, h1, h2⟩ := hb
+      have hq' := List.all_eq_true.mp hws q hq
+      simp only [hw, Bool.not_true, Bool.false_or, decide_eq_true_eq] at hq'
+      have hbA : (A.regions g)[q.1]? = some (b, sz) := hb
+      rw [sizeAt_of hbA] at hq'
+      have hnw := hA.wf.noWrap q.1 b sz hb
+      refine .inr ⟨q.1, by simpa using hw, b, sz, hbA, ?_⟩
+      rw [inRange_iff hnw]
+      omega
+    · exact .inl (inLim_foot hA hr hft ⟨q, List.mem_filter.mpr ⟨hq, by simpa using hw⟩, hb⟩)
   · exact .inl (.inr (.inl h))
   · exact .inl (.inr (.inr h))
 

@@ -106,9 +106,51 @@ def aliasCands (S : SState) (x : Sym) : List Sym :=
       (⟨some (.reg b), some ⟨i, sc⟩, .int64 0⟩ : AddrExpr)
   (forms.filterMap fun a => (S.addr a).bind fun t => if linEq t x then some t else none).eraseDups
 
-/-- The directive after the first call a walk from `c` reaches, else 0. -/
-def retOf (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (c : Cut2H) : Nat :=
-  match run code jt cuts c.i c.toCut2.S with
+/-- The exponent `k` of an `and` mask `-2 ^ k` the compiler aligns frames with (`k = 4, 5, 6`). -/
+def maskK : Nat → Option Nat
+  | 18446744073709551600 => some 4
+  | 18446744073709551584 => some 5
+  | 18446744073709551552 => some 6
+  | _ => none
+
+/-- **A frame pointer aligned down at run time** (`andq $-32, %rsp; subq $736, %rsp`): `(ptr r o &&& -2 ^ k) - c` as
+`ptr r o'`, when region `r`'s base is a multiple of `2 ^ k` (`al`, the state's `aligns`), offsets nonnegative. -/
+def alPtr (al : List (Nat × Nat)) : Sym → Option (Nat × Nat)
+  | .ptr r o => if 0 ≤ o then some (r, o.toNat) else none
+  | .bin op w a b => if w = .W64 then match op, a, b with
+      | .and, .ptr r o, .lit M => match maskK M with
+        | some k => if 0 ≤ o ∧ al.any (fun p => p.1 == r && decide (k ≤ p.2)) then
+            some (r, o.toNat - o.toNat % 2 ^ k) else none
+        | none => none
+      | .sub, a, .lit c => (alPtr al a).bind fun p => if c ≤ p.2 then some (p.1, p.2 - c) else none
+      | _, _, _ => none
+    else none
+  | _ => none
+
+/-- A term with an `and` mask under its subtractions. -/
+def hasMask : Sym → Bool
+  | .bin .and .W64 _ _ => true
+  | .bin .sub .W64 a _ => hasMask a
+  | _ => false
+
+/-- Register `r` a frame pointer aligned down, as `ptr r o'` (`alPtr`). -/
+def alStep (S : SState) (r : Reg64) : SState := match S.reg r with
+  | some v => if hasMask v then match alPtr S.aligns v with
+    | some (q, o) => S.setReg r (some (.ptr q (o : Int)))
+    | none => S else S
+  | none => S
+
+/-- Each register a frame pointer aligned down (`alStep`); irreducible for the elaborator (unfolding it duplicates
+the state at every register), the kernel evaluates it. -/
+@[irreducible] def alFold (S : SState) : SState := allRegs.foldl alStep S
+
+/-- A cut's walk start: its state, the frame's base a multiple of `2 ^ a` when `a ≠ 0` (aligned vector moves at
+frame offsets, `At2H.walkA`). -/
+def alS (a : Nat) (S : SState) : SState := if a = 0 then S else S.withAlign 0 a
+
+/-- The directive after the first call a walk from `c` reaches, else 0 (`a`: the frame's alignment, `alS`). -/
+def retOf (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (c : Cut2H) (a : Nat := 0) : Nat :=
+  match run code jt cuts c.i (alS a c.toCut2.S) with
   | some lv => (lv.findSome? fun lf => match lf.stop with
     | .call _ j => some j
     | _ => none).getD 0

@@ -68,6 +68,13 @@ structure Skel where
   value is kept as it is (`keepσ`), instead of solved from the leaf (`solveσ` may rebind a loop-invariant value
   located only inside a pointer). `none`: solved. -/
   stepped : Option (List Nat) := none
+  /-- The directives walks stop at, when not the loop heads and the `.stop` cuts (`some l`): inner loops whose
+  frame accesses are indexed by their counter are unrolled by walks that do not stop at their heads. -/
+  stopList : Option (List Nat) := none
+  /-- The frame's alignment: walks start with its base a multiple of `2 ^ align` (`alS`; `0`: none). A frame with
+  aligned vector moves at its offsets takes `fsz` with its base so aligned (`fsz ≡ 8 mod 16` for `align = 4`, the
+  calls' return slot then at offset 8). -/
+  align : Nat := 0
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -154,9 +161,9 @@ def callAt (code : List Directive) (files : List String) (locs : List (Nat × Na
 prologue minus 8 when the function calls, to the caller's return address), the caller's regions `rs` by register
 ghost, the return its walk's call (if any) comes back to. -/
 def entryCut (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (rs : List (Nat × Nat))
-    (extra : List Nat := []) : Cut2H :=
+    (extra : List Nat := []) (stops : Option (List Nat) := none) (align : Nat := 0) : Cut2H :=
   { toCut2 := Cut2.entry fsz rs [] []
-      (retOf code jumps (stopsOf code jumps extra) { toCut2 := Cut2.entry fsz rs [] [] }) }
+      (retOf code jumps (stops.getD (stopsOf code jumps extra)) { toCut2 := Cut2.entry fsz rs [] [] } align) }
 
 /-- A carve's template: `A` with region `(g, sz)` at `x` from heap range `h`, its aliases the register forms of
 `x + o` at offset `o`, `o = 0, 8, …, sz` (an element read through `base + 16 (j + 1)` with displacement `-16`). -/
@@ -172,9 +179,9 @@ namespace Skel
 variable (sk : Skel)
 
 /-- The directives walks stop at. -/
-def stops : List Nat := stopsOf sk.code sk.jumps (sk.cuts.filterMap fun c => match c with
+def stops : List Nat := sk.stopList.getD (stopsOf sk.code sk.jumps (sk.cuts.filterMap fun c => match c with
   | .stop i .. => some i
-  | _ => none)
+  | _ => none))
 
 /-- Cut `j`'s walk is run (not the source of a carve or a heap change). -/
 def walked (j : Nat) : Bool := !(sk.cuts.any fun c => match c with
@@ -184,7 +191,8 @@ def walked (j : Nat) : Bool := !(sk.cuts.any fun c => match c with
   | _ => false)
 
 /-- The leaves of the walk from a cut. -/
-def leaves (c : Cut2H) : List Leaf := (run sk.code sk.jumps sk.stops c.i c.toCut2.S).getD []
+def leaves (c : Cut2H) : List Leaf :=
+  ((run sk.code sk.jumps sk.stops c.i (alS sk.align c.toCut2.S)).getD []).map fun lf => { lf with S := alFold lf.S }
 
 /-- Every heap range the skeleton names. -/
 def heaps : List (Sym × Sym) := sk.heap ++ sk.cuts.flatMap fun c => match c with
@@ -327,7 +335,7 @@ def inferRet (src : Nat) (A : Cut2H) (lf : Leaf) (res : List (Reg64 × Nat)) (he
   let isRes := fun (w : Write) => resM.any fun q => q.1 == w.r && q.2.1 == w.off
   let c := { c with words := (c.words.filter fun w => !isRes w && wordOk σ (exOf res resM) A.toCut c.toCut S' w) ++
     (resM.map fun (q : Nat × Nat × Nat) => (⟨q.1, q.2.1, 8, .var q.2.2⟩ : Write)) }
-  some { c with ret := retOf sk.code sk.jumps sk.stops c }
+  some { c with ret := retOf sk.code sk.jumps sk.stops c sk.align }
 
 /-- A head's (or `.stop`'s) template at directive `hd`, from its defining edge. -/
 def inferHead (cs : List Cut2H) (j hd : Nat) (heap : Option (List (Sym × Sym))) (init : List (Nat × Sym))
@@ -341,7 +349,7 @@ def inferHead (cs : List Cut2H) (j hd : Nat) (heap : Option (List (Sym × Sym)))
         | some A => unPtrs nm forms A lf.S (fixPtrs A lf.S c)
         | none => c
       let c := withForms nm forms lf.S c
-      (s, { c with ret := retOf sk.code sk.jumps sk.stops c })
+      (s, { c with ret := retOf sk.code sk.jumps sk.stops c sk.align })
   -- the defining edge (`defSrc`): the one locating the most named values (an infeasible edge, e.g. one
   -- skipping an allocation, locates fewer), the first among equals
   let d ← sk.defSrc cs j hd
@@ -378,7 +386,7 @@ def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
   | .carve src g x sz h => do
     let A ← cs[src]?
     let c := carveTemplate A g x sz h
-    some { c with ret := retOf sk.code sk.jumps sk.stops c }
+    some { c with ret := retOf sk.code sk.jumps sk.stops c sk.align }
 
 /-- On an edge from cut `s` (after the entry) into the skeleton's head `j`: the named values kept as they are (every
 kept one `A` locates but the stepped and the born, `Skel.stepped`). The proof's edge decision takes the same `σ0`

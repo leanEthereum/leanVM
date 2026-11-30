@@ -290,8 +290,8 @@ def retOk (fsz : Nat) (A : Cut2H) (S : SState) (a : Sym) : Bool :=
 /-- A `ret` leaf writing, beside the frame, only regions `ws` (a caller's buffers). -/
 def retOkW (fsz : Nat) (A : Cut2H) (S : SState) (a : Sym) (ws : List Nat) : Bool :=
   exitOk fsz A.toCut S a (limOf S) && A.rs[0]? == some (17, fsz + 8) &&
-    footIn A fsz (A.dirty ++ (limOf S).filter fun q => !ws.contains q.1) &&
-    ((limOf S).all fun q => !ws.contains q.1 || decide (q.2.2 ≤ sizeAt A.toCut q.1))
+    footIn A fsz ((A.dirty ++ limOf S).filter fun q => !ws.contains q.1) &&
+    ((A.dirty ++ limOf S).all fun q => !ws.contains q.1 || decide (q.2.2 ≤ sizeAt A.toCut q.1))
 
 /-- **A `ret` leaf**: the return, RSP, `Saved`, the frame as the footprint. -/
 theorem leafRet (hA : At2H k m0 fsz O A P g st) {a : Sym} {cs : List (SBool × Bool)} (hok : retOk fsz A S a = true)

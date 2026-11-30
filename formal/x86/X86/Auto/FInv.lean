@@ -10,7 +10,7 @@ public meta import X86.Sym
 # `gf2_64x2::F128::inv` by autoproof
 
 Three cuts: the entry, back from `mul` (`InvN`: the norm), back from `F64::inv` (`InvI`: its inverse); the last walk
-runs both two-turn loops to the return over a 16-byte aligned frame (`At2H.walkAl`), its one-turn exits refuted.
+runs both two-turn loops to the return over a 16-byte aligned frame (`At2H.walkAl16`), its one-turn exits refuted.
 -/
 
 namespace X86.Auto.FInv
@@ -136,7 +136,7 @@ theorem invStep (hp : Placed code k) (hpre : Pre m) {g : Nat → BitVec 64} {st 
     show (rspOf m - BitVec.ofNat 64 184).toNat % 16 = 0
     rw [toNat_below (by omega)]
     omega
-  refine At2H.walkAl hp hI hal wI (by walk_ret) ?_ rfl
+  refine At2H.walkAl16 hp hI hal wI (by walk_ret) ?_ rfl
   auto_leaves
     (first
       | (refine leafNo fun hc => ?_
