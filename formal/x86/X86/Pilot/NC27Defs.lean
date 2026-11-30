@@ -16,7 +16,7 @@ elements' count at 56. An empty chunk traps (`ud2`): the precondition keeps ever
 
 Every block is `num_ntts * 2^R` words and `out` `2^R` digests (`R` a parameter: `transform` gives every block the same
 shape). The precondition: the stack (`K`: the task's frame, `transform_block`'s window below it) data memory, not
-wrapping, apart from the registry, aligned as at a call; DF clear; the registry at the top of the address space; every
+wrapping, apart from the registry, aligned as at a call; DF clear; every live block ending below `2^64`; every
 range the task reads (`Ap`: the closure, `num_ntts`, `split`, the elements, `self`, the twiddle rows of layers
 `split..split + R`, `butterfly`'s table, `done`'s data and vtable, the hasher, `hash_many`'s tables) data memory, not
 wrapping, apart from the stack, the registry and every block and `out` of the range; the blocks and `out`s data
@@ -118,7 +118,7 @@ structure Pre (R : Nat) (m : MachineData) : Prop where
   kNw : NoWrap (K R m) (wsz R + 136)
   kG : Apart (K R m) (wsz R + 136) base size
   df : m.df = false
-  top : InRange base size (BitVec.allOnes 64)
+  top : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64
   env : Ap R m (envOf m) 64
   nnA : Ap R m (nnP m) 8
   spA : Ap R m (spP m) 8

@@ -6,7 +6,8 @@ public import X86.Pilot.SOCS0
 # `stack_open::commit`: `commit_words`' precondition at its call
 
 From `C0`: its stack inside the precondition's (`SX + 1128 ≤ K`), the result in the frame, the stack's words, the
-arguments `whir::commit`'s assertions bound, its tables kept by the walk's writes to the frame.
+arguments `whir::commit`'s assertions bound, its tables kept by the walk's writes to the frame, the image loaded and
+apart from what the call writes.
 -/
 
 namespace X86.Pilot.SOCS0
@@ -80,6 +81,19 @@ theorem cwPre {K SX : Nat} {m d : MachineData} (hpre : Pre K m) (hK : SX + 1128 
   obtain ⟨bM, bN', -⟩ := stackPart hpre (b := B m) (n := 224) (by omega_only [h0, h8, hK, hB])
     (by omega_only [h0, h8, hK, hB])
   obtain ⟨t1, t2, t3, t4⟩ := tB.notIn hpre.tabs bN'
+  have hS : ∀ {b q : BitVec 64} {n : Nat}, (rspOf m).toNat - (stack + 224 + K) ≤ b.toNat →
+      b.toNat + n ≤ (rspOf m).toNat + 8 → InRange b n q → InRange (Stack K m).1 (Stack K m).2 q :=
+    fun h1 h2 h => stack_in hpre h1 h2 h
+  have hs0 := hpre.imgSep
+  unfold ImgSep at hs0
+  have himg : X86.Code.ImageLoaded d := Loaded.of_sameOutside hpre.img c.fr
+    (hs0.imp fun _ _ _ h i hi hr => h i hi (.inl (hS (by omega_only [h0, h8, hK, hB])
+      (by omega_only [h0, h8, hK, hB]) hr)))
+  have hsep : WhirCommit.ImgSep SX d := hs0.imp fun _ _ _ h i hi hr => h i hi <| by
+    rcases hr with hr | hr | hr
+    · exact .inl (hS (by rw [hW]; omega_only [G]) (by rw [hW]; omega_only [G]) hr)
+    · exact .inr (.inl hr)
+    · exact .inl (hS (by rw [hO]; omega_only [G]) (by rw [hO]; omega_only [G]) hr)
   refine ⟨by omega_only [G], by omega_only [G], wM.of_kept hk, wN, wG, c.cf.df.trans hpre.stk.df, oM.of_kept hk, oN,
     by unfold Apart; rw [hO, hW]; omega_only [G], oG, by rw [hmsg, hml]; exact hpre.sM.of_kept hk,
     by rw [hmsg, hml]; exact hpre.sN, by rw [hmsg, hml]; exact sS, by rw [hmsg, hml]; exact hpre.sG,
@@ -96,7 +110,8 @@ theorem cwPre {K SX : Nat} {m d : MachineData} (hpre : Pre K m) (hK : SX + 1128 
     HashManyCall.BytesAt.keep hpre.zAt c.fr fun i hi =>
       notB hpre hpre.zS hpre.zNw i (by rwa [List.length_replicate] at hi),
     hpre.zNw, apart_part hpre hpre.zS (by rw [hW]; omega_only [G]) (by rw [hW]; omega_only [G]),
-    apart_part hpre hpre.zS (by rw [hO]; omega_only [G]) (by rw [hO]; omega_only [G]), hpre.zG⟩
+    apart_part hpre hpre.zS (by rw [hO]; omega_only [G]) (by rw [hO]; omega_only [G]), hpre.zG, himg, hsep,
+    by rw [hlir]; exact hpre.rt1⟩
 
 end
 

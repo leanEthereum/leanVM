@@ -45,8 +45,8 @@ def KOf (sp : BitVec 64) : BitVec 64 := sp - BitVec.ofNat 64 (stack + 3152)
 
 /-- The precondition over the arguments: `self` (`s`), the rows (`r`, `w` words), `out` (`o`, `n` digests), RSP
 (`sp`), memory, DF. The stack `KOf sp` (the return address included) data memory, not wrapping, apart from the
-registry, aligned as at a call; DF clear; the registry at the top of the address space (a ghost region no allocation
-reaches, so the images' end is an address); `self`'s 216 bytes, the rows and `out` data memory, not wrapping, apart
+registry, aligned as at a call; DF clear; every live block ending below `2^64` (so the images' block ends at an
+address); `self`'s 216 bytes, the rows and `out` data memory, not wrapping, apart
 from the stack and the registry, the state apart from `out`; the rows `n` leaves of
 `row_bytes` bytes (else the asserts panic), `0 < row_bytes ≤ image` (else `chunks_exact` panics), the images and
 `out` below `2^63` bytes (else the allocation fails); the tables `hash_many` reads, apart from the stack, `out` and
@@ -58,7 +58,7 @@ structure PreV (s r w o n sp : BitVec 64) (d : DataMem) (df : Bool) : Prop where
   kNw : NoWrap (KOf sp) (stack + 3160)
   kG : Apart (KOf sp) (stack + 3160) base size
   df : df = false
-  top : InRange base size (BitVec.allOnes 64)
+  top : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64
   sMap : Mapped d s 216
   sNw : NoWrap s 216
   sK : Apart s 216 (KOf sp) (stack + 3160)

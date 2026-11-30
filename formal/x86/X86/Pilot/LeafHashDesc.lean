@@ -80,7 +80,7 @@ theorem desc {m d : MachineData} (hpre : Pre m) {p : BitVec 64} (hdi : d.regs.ge
   have bLt' : p.toNat + lenL m < 2 ^ 64 := by
     rcases Nat.eq_zero_or_pos (lenL m) with h0 | h0
     · rw [h0]; have := p.isLt; omega
-    · exact end_lt hpre.top (hb.nz (by omega)).2.1.2.2.2
+    · exact end_lt hpre.top (hb.nz (by omega)).2.2
   have hn0 : lenL m = 0 → (nOf m).toNat = 0 := fun h0 => by
     have := hpre.rb0
     have := hpre.rbI

@@ -4,6 +4,7 @@ public import X86.Pilot.WhirCommitModel
 public import X86.Pilot.HashManyCall
 public import X86.Spec.CallStep
 public import X86.Spec.Alloc
+public import X86.Code.Image
 
 /-!
 # `stable_pcs::whir::commit_words`: the contract
@@ -22,7 +23,8 @@ The precondition rules out every trap of the binary: `0 < row_words <= leaf_word
 the message whole rows of a power of two count with `rows << log_inv_rate = 2^log_domain` (`encode`'s and
 `transform`'s asserts), and sizes far from overflow (`bnd`, which also gives `log_domain <= 56`). The tables the
 callees read (`Tabs`: Keccak's round constants and `hash_many`'s vectors; `F64::inv`'s steps; `hash_many`'s zero
-state) are data memory, apart from what is written and from the allocator's registry.
+state) are data memory, apart from what is written and from the allocator's registry. The loaded image is apart from
+the window, the registry and `out` (`ImgSep`), and `1 <= log_inv_rate` (`whir::commit`'s assert).
 -/
 
 namespace X86.Pilot.WhirCommit
@@ -75,10 +77,19 @@ def zsL : Label := ".Lanon.d12256a0162cfca439d7922472b72cd2.1"
 section
 variable [XHost] [AllocModel]
 
+/-- What the call writes that the loaded image misses: the window, the registry, `out`. -/
+def ImgR (SX : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
+  InRange (W SX m) (SX + 1152) q ∨ InRange base size q ∨ InRange (outOf m) 64 q
+
+/-- No byte of the loaded image in `ImgR`. -/
+def ImgSep (SX : Nat) (m : MachineData) : Prop :=
+  X86.Code.image.All fun l ds _ => ∀ i < usizes ds, ¬ImgR SX m ((Labels.label l).toBitVec + BitVec.ofNat 64 i)
+
 /-! ## The contract -/
 
 /-- **The precondition**: the window, `out`, the message and the tables data memory, not wrapping, apart where one
-is written; DF clear and the stack aligned, as at a call; the arguments' bounds. -/
+is written; DF clear and the stack aligned, as at a call; the arguments' bounds; the image loaded, apart from what is
+written. -/
 structure Pre (SX : Nat) (m : MachineData) : Prop where
   sp : SX + 1128 ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
@@ -114,6 +125,9 @@ structure Pre (SX : Nat) (m : MachineData) : Prop where
   zW : Apart (tbl zsL) 200 (W SX m) (SX + 1152)
   zO : Apart (tbl zsL) 200 (outOf m) 64
   zG : Apart (tbl zsL) 200 base size
+  img : X86.Code.ImageLoaded m
+  imgSep : ImgSep SX m
+  lir1 : 1 ≤ (argsOf m).lir
 
 /-- A block the call allocated: not data memory in `d0`, nonnull, data memory in `d`, not wrapping, apart from the
 registry, live with its size. -/

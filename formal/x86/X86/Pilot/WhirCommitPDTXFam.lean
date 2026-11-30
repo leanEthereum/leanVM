@@ -61,7 +61,7 @@ structure At (R : Nat) (m : MachineData) (c1 : BitVec 64) (n1 : Nat) (c2 : BitVe
   tG : TabsAp base size
   t1 : TabsAp c1 n1
   t2 : TabsAp c2 n2
-  top : InRange base size (BitVec.allOnes 64)
+  top : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64
   cs1 : csA m = 1
   full : nOf m ≤ totA m
   nn1 : 1 ≤ nnN m

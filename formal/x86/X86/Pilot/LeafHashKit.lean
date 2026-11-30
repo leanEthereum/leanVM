@@ -6,7 +6,7 @@ public import X86.Pilot.LeafHashDefs
 # `LeafHasher::hash`: geometry
 
 The frame `B` (from `from_elem`'s return address up, 136 bytes), the stack `KOf` below the return address, and the
-images' end below `2 ^ 64` from the registry at the top (`end_lt`).
+images' end below `2 ^ 64` from the live blocks' bound (`end_lt`).
 -/
 
 namespace X86.Pilot.LeafHash
@@ -22,17 +22,10 @@ variable [AllocModel] [XHost]
 def B (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 128
 
 omit [XHost] in
-/-- A fresh block apart from a registry at the top of the address space ends at an address. -/
-theorem end_lt (htop : InRange base size (BitVec.allOnes 64)) {p : BitVec 64} {n : Nat}
-    (hA : Apart p n base size) : p.toNat + n < 2 ^ 64 := by
-  have hb := base_nw (self := ‹AllocModel›)
-  unfold InRange at htop
-  unfold NoWrap at hb
-  unfold Apart at hA
-  rw [BitVec.toNat_sub, BitVec.toNat_allOnes] at htop
-  have := p.isLt
-  have := base.isLt
-  omega
+/-- A block the registry gained ends at an address. -/
+theorem end_lt (htop : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64) {d0 d : DataMem} {p : BitVec 64} {n : Nat}
+    (hA : Adds d0 d p n) : p.toNat + n < 2 ^ 64 :=
+  htop _ _ _ hA.new
 
 /-- The stack's places as numbers. -/
 theorem geo {m : MachineData} (hpre : Pre m) :

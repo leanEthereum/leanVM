@@ -104,7 +104,7 @@ structure Acx (m d : MachineData) (p q : BitVec 64) : Prop where
 /-- **`TXF.At` at the dispatch**, and the accessors. -/
 theorem atX {SX : Nat} {m d : MachineData} {p q : BitVec 64} (hpre : Pre SX m) (hSX : 296 ≤ SX)
     (hb : XB SX m p q d) (hel : ElAt (argsOf m) p (fw m d.dmem 176) q (argsOf m).nbk d.dmem) (hbf : Bfly SX m)
-    (hvt : Vt SX m) (htr : InRange base size (BitVec.allOnes 64)) (hl : 0 < (argsOf m).lir)
+    (hvt : Vt SX m) (htr : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64) (hl : 0 < (argsOf m).lir)
     (hdt : dataOf d = G m + BitVec.ofNat 64 336)
     (h0 : fw m d.dmem 336 = G m + BitVec.ofNat 64 112) (h8 : fw m d.dmem 344 = G m + BitVec.ofNat 64 304)
     (h16 : fw m d.dmem 352 = G m + BitVec.ofNat 64 208) (h24 : fw m d.dmem 360 = G m + BitVec.ofNat 64 288)

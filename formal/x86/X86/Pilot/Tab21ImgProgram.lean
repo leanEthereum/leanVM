@@ -160,6 +160,8 @@ structure PreImg (SX : Nat) (m : MachineData) : Prop where
   zO : Apart (tbl zsL) 200 (outOf m) 64
   zG : Apart (tbl zsL) 200 base size
   img : X86.Code.ImageLoaded m
+  imgSep : ImgSep SX m
+  lir1 : 1 ≤ (argsOf m).lir
 
 theorem PreImg.toOld {SX : Nat} {m : MachineData} (h : PreImg SX m) : Pre SX m where
   sp := h.sp
@@ -196,6 +198,9 @@ theorem PreImg.toOld {SX : Nat} {m : MachineData} (h : PreImg SX m) : Pre SX m w
   zW := h.zW
   zO := h.zO
   zG := h.zG
+  img := h.img
+  imgSep := h.imgSep
+  lir1 := h.lir1
 
 end
 

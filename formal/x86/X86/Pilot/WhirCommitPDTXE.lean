@@ -37,7 +37,7 @@ theorem Blk.keepD {d0 : DataMem} {d d' : MachineData} {a : BitVec 64} {n : Nat} 
 theorem xE {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
     (h27 : ∀ R, Spec (Labels.label t27L) (NC27.Pre R) (NC27.PostK R))
     (hz : (Labels.label t27L).toBitVec.toNat < 2 ^ 32) (hbf : BflyOk SX) (hvt : VtOk SX)
-    (htr : InRange base size (BitVec.allOnes 64)) (hSX : 296 ≤ SX) (hD : D + stack + 18200 ≤ SX)
+    (htr : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64) (hSX : 296 ≤ SX) (hD : D + stack + 18200 ≤ SX)
     (hl : ∀ m, Pre SX m → 0 < (argsOf m).lir) : XEOk SX k := by
   intro m hpre p q st hE
   have g := geo hpre (by omega)

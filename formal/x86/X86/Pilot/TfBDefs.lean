@@ -82,7 +82,7 @@ structure Ap (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
 
 /-- The precondition: the block `num_ntts * 2^r` words below `2^60` and `out` one digest per row, data memory, not
 wrapping, apart from each other, the stack and the registry; the stack (aligned as at a call) data memory, not
-wrapping, apart from the registry; DF clear; the registry at the top of the address space; `self`, the twiddle
+wrapping, apart from the registry; DF clear; every live block ending below `2^64`; `self`, the twiddle
 rows of layers `layer..layer + r`, `butterfly`'s table, `done`'s data and vtable, the hasher and `hash_many`'s tables
 apart from everything the function writes (`Ap`); the vtable's `call` entry `commit_words`' closure; the hasher's
 rows `8 num_ntts` bytes (`row_bytes`), at most `image`, the images and `out` below `2^63` bytes. -/
@@ -105,7 +105,7 @@ structure Pre (m : MachineData) : Prop where
   oW : Apart (outOf m) (oN m) (W m) (wN m)
   bG : Apart (blkOf m) (8 * lenOf m) base size
   oG : Apart (outOf m) (oN m) base size
-  top : InRange base size (BitVec.allOnes 64)
+  top : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64
   df : m.df = false
   self : Ap m (selfOf m) 32
   rows : ∀ j < rOf m, Ap m (rowAt m.dmem (selfOf m) (layOf m + j)) (8 * (layOf m + j))
