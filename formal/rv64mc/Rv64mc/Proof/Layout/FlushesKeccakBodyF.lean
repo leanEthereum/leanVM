@@ -146,7 +146,8 @@ theorem IMemF.call {m M M' : MachineState} {top ret D : Word} {regs : Reg → Wo
       (x.toNat < top.toNat - 1200 ∨ top.toNat - 1152 ≤ x.toNat) := fun x hx => by
     have := ho x hx; rw [e]; omega
   have o3 : ∀ x : Word, top.toNat - 1152 ≤ x.toNat → x.toNat < top.toNat - 232 →
-      top.toNat - 1248 ≤ x.toNat ∧ ¬ out x := fun x l1 l2 => ⟨Nat.le_trans (Nat.sub_le_sub_left (by decide) _) l1, fun hx => by have := ho x hx; omega⟩
+      top.toNat - 1248 ≤ x.toNat ∧ ¬ out x := fun x l1 l2 =>
+    ⟨Nat.le_trans (Nat.sub_le_sub_left (by decide) _) l1, fun hx => by have := ho x hx; omega⟩
   have t1 : env.stackLimit.toNat ≤ (top + 18446744073709550368#64).toNat := by rw [e]; omega
   have t2 : (top + 18446744073709550368#64).toNat ≤ top.toNat - 1200 := by rw [e]; omega
   have t3 : top.toNat - 1248 ≤ (top + 18446744073709550408#64).toNat ∧
@@ -385,5 +386,136 @@ theorem pB2F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
     by rw [Tactic.rf_get_x24]; exact r24, by rw [Tactic.rf_get_x18]; exact r18,
     by rw [Tactic.rf_get_x19, Tactic.rf_get_x20]; exact r1920, by rw [Tactic.rf_get_x19]; exact t19,
     by rw [Tactic.rf_get_x26]; exact r26⟩ (by rw [Tactic.rf_get_x22]; exact r22) I2 V2
+
+/-! ## The branch's facts -/
+
+theorem kfA {k : Nat} (hk : k < 13) (hc : BitVec.ofNat 64 k < 4#64) : k < 4 := by
+  rw [BitVec.lt_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hc; omega
+
+theorem kfB {k : Nat} (hk : k < 13) (h2 : 4#64 ≤ BitVec.ofNat 64 k) (hc : BitVec.ofNat 64 k < 8#64) :
+    4 ≤ k ∧ k < 8 := by
+  rw [BitVec.lt_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hc
+  rw [BitVec.le_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at h2; omega
+
+theorem kfC {k : Nat} (hk : k < 13) (hc : BitVec.ofNat 64 k = 8#64) : k = 8 := by
+  have := congrArg BitVec.toNat hc; rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this; omega
+
+theorem kfD {k : Nat} (hk : k < 13) (h3 : 8#64 ≤ BitVec.ofNat 64 k) (hc : ¬BitVec.ofNat 64 k = 8#64) : 9 ≤ k := by
+  rw [BitVec.le_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at h3
+  have : k ≠ 8 := fun e => hc (by rw [e])
+  omega
+
+theorem kfE {k : Nat} (hk : k < 13) (hc : BitVec.ofNat 64 k = 0#64) : k = 0 := by
+  have := congrArg BitVec.toNat hc; rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this; omega
+
+theorem kfF {k : Nat} (h0 : ¬BitVec.ofNat 64 k = 0#64) : k ≠ 0 := fun e => h0 (by rw [e])
+
+theorem kfG {k : Nat} (hk : k < 13) (hc : BitVec.ofNat 64 k = 1#64) : k = 1 := by
+  have := congrArg BitVec.toNat hc; rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this; omega
+
+/-- The counter `x26 + x9`. -/
+theorem cnt_val {j k : Nat} (hj : j ≤ 1) (hk : k < 13) :
+    (BitVec.ofNat 64 (13 * j + 65) + BitVec.ofNat 64 k).toNat = 65 + 13 * j + k := by
+  rw [BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+
+theorem addrA {k : Nat} {w : Word} (hk : k < 4)
+    (hw : w = Gen.Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words[k]'(by
+      simp only [Gen.Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words, List.length_cons, List.length_nil]; omega)) :
+    Model.prodRust 1 w.toNat (0#64 : Word).toNat = addrF 0 k := by
+  subst hw; interval_cases k <;> rfl
+
+theorem addrB {k : Nat} (hk : 4 ≤ k ∧ k < 8) :
+    Model.prodRust 1 (6#64 : Word).toNat (BitVec.ofNat 64 k + 18446744073709551612#64).toNat = addrF 0 k := by
+  obtain ⟨h1, h2⟩ := hk
+  interval_cases k <;> rfl
+
+theorem addrC {k : Nat} (hk : k = 8) : Model.prodRust 1 (7#64 : Word).toNat (0#64 : Word).toNat = addrF 0 k := by
+  subst hk; rfl
+
+theorem addrD {k : Nat} (hk : 9 ≤ k ∧ k < 13) :
+    Model.prodRust 1 (8#64 : Word).toNat (BitVec.ofNat 64 k + 18446744073709551607#64).toNat = addrF 0 k := by
+  obtain ⟨h1, h2⟩ := hk
+  interval_cases k <;> rfl
+
+theorem addrE {k : Nat} (hk : k = 0) : Model.prodRust 1 (9#64 : Word).toNat (0#64 : Word).toNat = addrF 1 k := by
+  subst hk; rfl
+
+/-- What follows the branch, with values (pc 479: `memory_if`'s `prod`; pc 625: `memory`'s `prod`). -/
+def MContF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (Q : State rvIsa → Prop) (ret top : Word)
+    (rest : List Frame) (regs : Reg → Word) (m : MachineState) (D : Word) (j k pc : Nat)
+    (E : (Reg → Word) → Prop) : Prop :=
+  ∀ R M, IRegsF top D j k R → E R → (R .x21).toNat = 65 + 13 * j + k → IMemF env top ret regs m D j k M →
+    VMemF env top j k M → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, pc, ret, top⟩ :: rest, R, M⟩
+
+set_option rv_sym.heap true in
+/-- **The branch** on the pass and the cell (labels 294 to 337), with values. -/
+theorem pB3F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hD : DataRef.InData env [(L.d_c32_b0e6f25f, Gen.Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words)])
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    (hneed : env.stackLimit.toNat + 1248 ≤ top.toNat) (hW : Windows env top m) (h16 : top.toNat % 16 = 0)
+    {j k : Nat} (hj : j ≤ 1) (hk13 : k < 13)
+    (hMI : MContF env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) j k 479 fun R =>
+      j = 1 ∧ k ≠ 0 ∧ R .x22 = if k = 1 then 12#64 else 13#64)
+    (hM : MContF env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) j k 625 fun R =>
+      R .x22 = 13#64 ∧ R .x10 = top + 18446744073709551464#64 ∧ R .x11 = 1#64 ∧
+        Model.prodRust 1 (R .x12).toNat (R .x13).toNat = addrF j k ∧ (j = 0 ∨ (j = 1 ∧ k = 0))) :
+    B2ContF env p i Q ret top rest regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) j k := by
+  intro R M hR r22 hI hV
+  have hWM : Windows env top M := hW.after hI.1.1.1.1.2.1 hI.1.1.1.1.1.1
+  have hlay := env.layout
+  have htl := hW.top_le
+  obtain ⟨⟨r2, r9, r23, r27, r8, r25⟩, r24, r18, r1920, t19, r26⟩ := id hR
+  have hs := hI.2.1
+  replace hI : True → IMemF env top ret regs m (L.d_c32_b0e6f25f.hi + L.d_c32_b0e6f25f.lo) j k M := fun _ => hI
+  replace hV : True → VMemF env top j k M := fun _ => hV
+  have hR' := And.intro r2 (And.intro r9 (And.intro r23 r26))
+  rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
+  all_goals
+    rv_introT hR'
+    rv_symT hp stop [479, 625] through *
+  all_goals try first
+    | exact absurd (hs.symm.trans hc_1) (by decide)
+    | exact absurd hs hc_1
+    | have hk4 := kfA hk13 hc
+      have := hWM.data_ok _ (hD _ (List.mem_singleton_self _) k (by
+        simp only [Gen.Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words, List.length_cons, List.length_nil]
+        omega))
+      first | exact this.1 | exact this.2
+  all_goals try (
+    exact hMI _ _
+      ⟨⟨by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x9], by rw [Tactic.rf_get_x23],
+          by rw [Tactic.rf_get_x27]; exact r27, by rw [Tactic.rf_get_x8]; exact r8,
+          by rw [Tactic.rf_get_x25]; exact r25⟩,
+          by rw [Tactic.rf_get_x24]; exact r24, by rw [Tactic.rf_get_x18]; exact r18,
+          by rw [Tactic.rf_get_x19, Tactic.rf_get_x20]; exact r1920, by rw [Tactic.rf_get_x19]; exact t19,
+          (by rw [Tactic.rf_get_x26])⟩
+        ⟨rfl, kfF hc_2, by
+          rw [Tactic.rf_get_x22]
+          first
+            | simp [kfG hk13 hc]
+            | simp [show k ≠ 1 from fun e => hc (by rw [e])]⟩
+        (by rw [Tactic.rf_get_x21]; exact cnt_val (by omega) hk13) (hI trivial) (hV trivial))
+  all_goals (
+    exact hM _ _
+      ⟨⟨by rw [Tactic.rf_get_x2], by rw [Tactic.rf_get_x9], by rw [Tactic.rf_get_x23],
+          by rw [Tactic.rf_get_x27]; exact r27, by rw [Tactic.rf_get_x8]; exact r8,
+          by rw [Tactic.rf_get_x25]; exact r25⟩,
+          by rw [Tactic.rf_get_x24]; exact r24, by rw [Tactic.rf_get_x18]; exact r18,
+          by rw [Tactic.rf_get_x19, Tactic.rf_get_x20]; exact r1920, by rw [Tactic.rf_get_x19]; exact t19,
+          (by rw [Tactic.rf_get_x26])⟩
+        ⟨by rw [Tactic.rf_get_x22]; exact r22, by rw [Tactic.rf_get_x10], by rw [Tactic.rf_get_x11],
+          by rw [Tactic.rf_get_x12, Tactic.rf_get_x13]
+             first
+              | exact addrB (kfB hk13 hc_2 hc)
+              | exact addrC (kfC hk13 hc)
+              | exact addrD ⟨kfD hk13 hc_3 hc, hk13⟩
+              | exact addrE (kfE hk13 hc)
+              | exact addrA (kfA hk13 hc) ((hD.words (List.mem_singleton_self _)).get
+                  (hI trivial).1.1.1.1.2.2.1 k (by
+                    simp only [Gen.Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words, List.length_cons,
+                      List.length_nil]
+                    have := kfA hk13 hc; omega)),
+          by first | exact Or.inl rfl | exact Or.inr ⟨rfl, kfE hk13 hc⟩⟩
+        (by rw [Tactic.rf_get_x21]; exact cnt_val (by omega) hk13) (hI trivial) (hV trivial))
 
 end Rv64mc.Proof.Layout.FlushesKeccakBodyF
