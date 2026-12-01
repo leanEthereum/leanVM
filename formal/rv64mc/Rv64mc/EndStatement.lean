@@ -19,9 +19,9 @@ exit code `0` only on a proof the verifier accepts. `BoolVerdict` adds exit code
 does not decode. Both are proved with no hypothesis (`rv64_safeVerdict_image`, `rv64_boolVerdict_image`,
 `Final/MainSpecWRProof.lean`).
 `CompleteVerdict image`: on every input of fewer than `maxInputWords` words that decodes to a program's bytecode
-(`bytecodeWords`) and a proof the verifier accepts, the loaded image halts with exit code `0`. It is proved only
-from `ModelComplete`, a statement about the Rust verifier's Lean mirror (`rv64_completeVerdict_of`,
-`Final/Complete.lean`), which is not proved.
+(`bytecodeWords`) and a proof the verifier accepts, the loaded image halts with exit code `0`. It is proved with no
+hypothesis (`rv64_completeVerdict_image`, `Final/CompleteImage.lean`), through `ModelComplete`, a statement about
+the Rust verifier's Lean mirror (`Final/Complete.lean`).
 
 ## The loader (`Loaded`)
 
@@ -54,8 +54,8 @@ the inputs it covers (`stops_at_halt`, `Final/HaltsSafely.lean`).
 * Word operations: #738's machine executes all RV64IM 32-bit operations; here those outside `Instr` stop it, and
   `AllDecode` must hold of the image instead.
 * The verdict is `a0 = 0` (#738: `1`).
-* Completeness only as `CompleteVerdict` (#738 names `Complete` but never defines it), and only from
-  `ModelComplete`. `Sound` is partial: a run that stops elsewhere or never halts is not constrained by it.
+* Completeness only as `CompleteVerdict` (#738 names `Complete` but never defines it). `Sound` is partial: a run
+  that stops elsewhere or never halts is not constrained by it.
   `HaltsSafely` adds termination at a verdict, but only for inputs of fewer than `maxInputWords` words, and with any
   of the three verdicts: a proof the verifier accepts may be answered `1` or `2` (the guest aborts with `2` when
   memory runs out), so it is not completeness. `CompleteVerdict` is, for programs' bytecodes (exactly those the
@@ -268,7 +268,7 @@ def BoolVerdict (img : Image) : Prop :=
     verifier accepts, the loaded image halts with exit code `0`. A program of `2^logSize` instructions has
     `16 · 2^logSize` words of bytecode, so the bound admits programs of at most `2^11` instructions (`2^11` itself
     only with a proof of fewer than `2^15` words). Says nothing of other bytecodes, which the guest rejects
-    (`Bytecode::new`) whatever the proof. Proved only from `ModelComplete` (`Final/Complete.lean`). -/
+    (`Bytecode::new`) whatever the proof. Proved as `rv64_completeVerdict_image` (`Final/CompleteImage.lean`). -/
 def CompleteVerdict (img : Image) : Prop :=
   ∀ words s, words.length < maxInputWords → Loaded img words s →
     ∀ program publicInput proof, decodeInput words = some (LeanVM.bytecodeWords program, publicInput, proof) →
