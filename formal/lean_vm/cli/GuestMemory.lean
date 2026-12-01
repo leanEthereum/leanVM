@@ -18,7 +18,7 @@ guest's core IR (`coreProgram`, computed here as `guest-core` computes it:
   of its statements (`mem{j}_{a}`), joined into `memRange_{j}`; `tmps{j}` its temporaries, all of
   them listed in `Data.bigTemps` (`bigTemps_spec`), which is what other modules read;
 * `GuestMem.lean`: `memAll`, the ranges joined over the whole core IR, from which
-  `Memory/GuestFresh.lean`, `GuestWf.lean` and `GuestMainFree.lean` derive their facts.
+  `Memory/GuestFresh.lean` and `GuestWf.lean` derive their facts.
 
 The ranges are cut by an estimate of their kernel cost (`cost`) and spread over modules of a few
 checks each, which build in parallel. `--check` writes nothing and fails when a file differs;
