@@ -22,7 +22,7 @@ namespace X86.Auto
 open Lean Meta Elab Tactic X86.Sym X86.Cfg
 
 /-- The kernel's normal form of a closed term: its weak head normal form, then a constructor's fields. -/
-meta partial def kernNorm (e : Expr) : MetaM Expr := do
+public meta partial def kernNorm (e : Expr) : MetaM Expr := do
   let env ← getEnv
   let e' ← match Kernel.whnf env (← getLCtx) e with
     | .ok r => pure r
@@ -41,7 +41,7 @@ meta partial def kernNorm (e : Expr) : MetaM Expr := do
   | _ => return e'
 
 /-- A proof of `a = b` checked by the kernel's definitional unfolding (`b` the normal form of `a`). -/
-meta def kernEq (a b : Expr) : MetaM Expr := do
+public meta def kernEq (a b : Expr) : MetaM Expr := do
   mkExpectedTypeHint (← mkEqRefl b) (← mkEq a b)
 
 /-- `pf : lhs = rhs` restated as `e = rhs`, `e` definitionally `lhs`. -/
@@ -138,8 +138,8 @@ syntax "auto_leaves " "(" tacticSeq ")" " (" tacticSeq ")" " (" tacticSeq ")" ("
 
 macro_rules
   | `(tactic| auto_leaves ($r) ($a) ($c)) =>
-    `(tactic| (repeat' apply And.intro) <;> first | trivial | by_stop ($r) ($a) ($c))
+    `(tactic| (repeat' apply And.intro) <;> first | exact True.intro | by_stop ($r) ($a) ($c))
   | `(tactic| auto_leaves ($r) ($a) ($c) ($s)) =>
-    `(tactic| (repeat' apply And.intro) <;> first | trivial | by_stop ($r) ($a) ($c) ($s))
+    `(tactic| (repeat' apply And.intro) <;> first | exact True.intro | by_stop ($r) ($a) ($c) ($s))
 
 end X86.Auto

@@ -50,6 +50,7 @@ public import X86.Auto.ETabRules
 public import X86.Auto.ETabVDefs
 public import X86.Auto.ETabWalks
 public import X86.Auto.Edge
+public import X86.Auto.EvArith
 public import X86.Auto.FI3
 public import X86.Auto.FI3Cuts
 public import X86.Auto.FI3Edges
@@ -87,6 +88,9 @@ public import X86.Auto.GPowVCuts
 public import X86.Auto.GPowVarCode
 public import X86.Auto.GrZ
 public import X86.Auto.GrZWalks
+public import X86.Auto.GrindFromCuts
+public import X86.Auto.GrindFromDefs
+public import X86.Auto.GrindFromWalks
 public import X86.Auto.HintCases
 public import X86.Auto.HintDefs
 public import X86.Auto.HintEntry

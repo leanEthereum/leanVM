@@ -2,6 +2,7 @@ module
 
 public import X86.Auto.RulesE
 public import X86.Auto.ViewBytes
+public import X86.Auto.EvArith
 public meta import Lean.Elab.Tactic
 public meta import X86.Auto.Vc
 
@@ -13,7 +14,8 @@ public meta import X86.Auto.Vc
 - `leafSelf`/`auto_self`: a leaf back at its own cut (a byte loop's next byte) whose edge keeps every region's ghost
   (`selfOk`, decided): the element regions' places and apartness are the source's, so only the invariant is left.
 - `conds h [l…] [f…]`: a leaf's conditions `h` (and local facts `f…`, copied) in `toNat` form, the definitions `l…`
-  unfolded, every conjunction split, for `auto_bv` (the executor's `toNat` at width `Width.W64.bits` is another
+  unfolded, every conjunction split (offset exit tests `-n + (i + c) == c` as `i = n`, carries, by `EvArith`), for
+  `auto_bv` (the executor's `toNat` at width `Width.W64.bits` is another
   `omega` atom than at `64`).
 - `pfx_full`, `toNat_succ`: a byte loop's prefix complete at its last byte, its counter stepped.
 - `cells_simp`: membership in literal cell lists unfolded.
@@ -150,8 +152,9 @@ macro_rules
       sev_cmp, vars_envAt, ap_add, ap_sub, ap_mul, ap_shl, cmp_eq, cmp_ult, cmp_eq32_and, cmp_eq16_and, low32_and,
       cmp_eq32_lit, cmp_ult32_lit, cmp_eq16_lit, cmp_ult16_lit, cmp_eq32_ofNat, cmp_ult32_ofNat, cmp_eq16_ofNat,
       cmp_ult16_ofNat, msb32, cmp_eq32, cmp_ult32, cmp_eq16, cmp_ult16, setcc_or_zero, setcc_zero, setcc_or_zeroP,
-      setcc_zeroP, ugt_of, and_self64, nand_eq_true, nand_eq_false, ite_true, ite_false, Nat.reduceMod,
-      Nat.reducePow, $ls:simpLemma,*] at $h:ident))
+      setcc_zeroP, ugt_of, and_self64, nand_eq_true, nand_eq_false, ite_true, ite_false, ap_neg, ofNat_mOne,
+      mul_allOnes, neg_add_beq, neg_add_beq', neg_add_eq, neg_add_eq', cmp_addC, Nat.reduceMod, Nat.reducePow,
+      $ls:simpLemma,*] at $h:ident))
     ts := ts.push (← `(tactic| try simp only [Bool.or_eq_false_iff, Bool.and_eq_false_iff, Bool.or_eq_true,
       Bool.and_eq_true, Bool.not_eq_true', Bool.not_eq_false', beq_iff_eq, beq_eq_false_iff_ne, bne_iff_ne,
       decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true, ne_eq, BitVec.toNat_eq, BitVec.lt_def,
