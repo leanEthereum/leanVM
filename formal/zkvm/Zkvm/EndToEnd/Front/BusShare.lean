@@ -40,7 +40,8 @@ returns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd Snark Snark.M3.Generic Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd Snark Snark.EndToEnd.Front
+open Snark.M3.Generic (OracleInstance)
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
@@ -224,25 +225,27 @@ theorem shareFamily_sound : (shareFamily I).Sound 4 := by
   rw [Nat.card_of_isEmpty]
   exact Nat.zero_le _
 
-/-- One candidate oracle: the share's relations read none. -/
-def soleCands (o₀ : ∀ i, TheOracle I i) : Word → Set (∀ i, TheOracle I i) := fun _ ↦ {o₀}
+/-- One candidate oracle, whatever the history: the share's relations read none. -/
+def soleCands (o₀ : ∀ i, TheOracle I i) : List Ev → Option (Set (∀ i, TheOracle I i)) :=
+  fun _ ↦ some {o₀}
+
+/-- One candidate oracle is at most one. -/
+theorem soleCands_bounded (o₀ : ∀ i, TheOracle I i) : CandsBounded (soleCands I o₀) 1 :=
+  fun _ C hC ↦ by
+    obtain rfl := (Option.some.inj hC).symm
+    exact ⟨Set.finite_singleton _, by rw [Set.ncard_singleton]⟩
 
 /-- **Doom on the share's relations**: at stage `j`, the share is true or the running claim is
 not the family's. -/
 theorem shareDoom_iff (o₀ : ∀ i, TheOracle I i) {j : ℕ} (s : SumcheckRound.Stmt ShareX E j)
     (h : List Ev) :
-    HDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) j) s h ↔
-      (∃ W, firstWord h = some W) ∧
-        (¬ shareWrong I ((s.1, o₀), ()) ∨
-          s.2.2 ≠ (shareFamily I).claim ((s.1, o₀), ()) j s.2.1) := by
-  unfold HDoom RelDoom soleCands
-  simp only [Set.mem_singleton_iff, forall_eq, SumcheckRound.rel, Set.mem_ofPred_eq,
-    SumcheckRound.ctxOf, not_and_or]
-  constructor
-  · rintro ⟨W, hW, hR⟩
-    exact ⟨⟨W, hW⟩, hR⟩
-  · rintro ⟨⟨W, hW⟩, hR⟩
-    exact ⟨W, hW, hR⟩
+    CDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) j) s h ↔
+      (¬ shareWrong I ((s.1, o₀), ()) ∨
+        s.2.2 ≠ (shareFamily I).claim ((s.1, o₀), ()) j s.2.1) := by
+  unfold CDoom RelDoom soleCands
+  simp only [Option.some.injEq, exists_eq_left', Set.mem_singleton_iff, forall_eq,
+    SumcheckRound.rel, Set.mem_ofPred_eq, SumcheckRound.ctxOf, not_and_or]
+  exact Iff.rfl
 
 /-- The family's claim before any challenge is the total. -/
 theorem shareClaim_zero (ctx : SumcheckRound.Ctx ShareX (TheOracle I) Unit) :
@@ -324,29 +327,23 @@ def shareProg (weights low : List E) (words : List K) : VerifierProgram (E × Li
   bytecodeShare weights low >>= fun r ↦ computedBytecodeValue words r.2.1 r.2.2 >>= fun _ ↦
     VerifierProgram.ret r
 
-/-- One candidate oracle is at most one. -/
-theorem soleCands_ncard (o₀ : ∀ i, TheOracle I i) (W : Word) : (soleCands I o₀ W).ncard ≤ 1 := by
-  simp [soleCands]
-
 open Classical in
-/-- **The share returns only true**: from a property `P` of the history, kept by every event and
-giving a commitment, the share's sub-program returns, with `P` kept, the total of the slot weights
+/-- **The share returns only true**: from a property `P` of the history, kept by every event,
+the share's sub-program returns, with `P` kept, the total of the slot weights
 against the bytecode's slot values; each of its four rounds' challenges escapes at `2/|E|`, the
 rounds' leads `roundError 1 2` (`he`), and the follower's lead is `T`. -/
 noncomputable def shareCheckSpec (o₀ : ∀ i, TheOracle I i) {weights low : List E} {words : List K}
     (hwords : words.length = 2 ^ (low.length + 4))
-    (P : List Ev → Prop) (hP : ∀ h l, P h → P (h ++ l))
-    (hfw : ∀ h, P h → ∃ W, firstWord h = some W) (hT : T ≤ εmax)
+    (P : List Ev → Prop) (hP : ∀ h l, P h → P (h ++ l)) (hT : T ≤ εmax)
     (he : roundError 1 2 + 0 ≤ εmax) :
     Spec (shareProg weights low words) P
       (fun r h ↦ P h ∧ r.1 = shareTotal (vecOf (2 ^ 4) weights) (slotValues words low)) εmax 0 T :=
   let W := vecOf (2 ^ 4) weights
   let B := slotValues words low
   let x : E → ShareX := fun s ↦ ((W, B), s)
-  have hd : ∀ s h, P h → HDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
-      (x s, (#v[], s)) h := fun s h hp ↦ by
+  have hd : ∀ s h, P h → CDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
+      (x s, (#v[], s)) h := fun s h _ ↦ by
     rw [shareDoom_iff]
-    refine ⟨hfw h hp, ?_⟩
     by_cases hs : s = shareTotal W B
     · exact .inl fun hn ↦ hn hs
     · exact .inr (by rw [shareClaim_zero]; exact hs)
@@ -359,11 +356,11 @@ noncomputable def shareCheckSpec (o₀ : ∀ i, TheOracle I i) {weights low : Li
       VerifierProgram.ret (share, low ++ r.1, value)) = shareProg weights low words by
     simp only [shareProg, bytecodeShare, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
     rfl) <|
-  (Spec.readE (Post := fun s h ↦ P h ∧ HDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
+  (Spec.readE (Post := fun s h ↦ P h ∧ CDoom (soleCands I o₀) (SumcheckRound.rel (shareFamily I) 0)
       (x s, (#v[], s)) h)
     (fun h₀ s hp ↦ ⟨hP _ _ hp, hd s _ (hP _ _ hp)⟩) zero_le).bind' fun share ↦
-  ((wireSumcheckSpec (T := 0) (shareFamily I) (soleCands I o₀) (shareFamily_consistent I)
-      (shareFamily_sound I) (fun _ ↦ Set.finite_singleton o₀) (soleCands_ncard I o₀) (by norm_num) he
+  ((sumcheckSpecC (T := 0) (shareFamily I) (soleCands I o₀) (shareFamily_consistent I)
+      (shareFamily_sound I) (candsStable_const _) (soleCands_bounded I o₀) (by norm_num) he
       (x share) (List.replicate 4 none) 0 #v[] share rfl (shareWeights I (x share))).frame P
       hP).bind' fun r ↦
   (Spec.readE (Post := fun value h ↦ P h ∧ (share = shareTotal W B ∨
@@ -371,7 +368,7 @@ noncomputable def shareCheckSpec (o₀ : ∀ i, TheOracle I i) {weights low : Li
     (fun h₀ value hp ↦ by
       obtain ⟨hp, hl, hD⟩ := hp
       refine ⟨hP _ _ hp, ?_, by simpa using hl⟩
-      obtain ⟨-, hR⟩ := (shareDoom_iff I o₀ _ _).mp hD
+      have hR := (shareDoom_iff I o₀ _ _).mp hD
       simp only [Vector.toList_empty, List.nil_append] at hR
       rcases hR with hR | hR
       · exact .inl (by simpa [shareWrong] using hR)

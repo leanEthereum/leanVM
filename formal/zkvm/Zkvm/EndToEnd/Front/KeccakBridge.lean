@@ -464,22 +464,24 @@ if the table seam holds of no candidate at the protocol's output, then, at the t
 point `pt`, no candidate of `C` satisfies the program's claims read on it (`WireHolds`), the public
 lines and the Keccak predicate at `pt`, `C` being read off the same commitment; and the program's
 claims hold claims on every output lane at `pt`'s low `τ_KECCAK` coordinates. -/
-theorem tablePost_pubPre (cands' : Word → Set (∀ i, TheOracle (leanIsaInstance prog s) i))
+theorem tablePost_pubPre (pd : Digest256)
+    (cands' : List Ev → Option (Set (∀ i, TheOracle (leanIsaInstance prog s) i)))
     (input' : PublicInput) (C : List Ev → Set (Column (verifierLayout prog s).stackLog))
-    (hC : ∀ h q, q ∈ C h → ∀ W, firstWord h = some W → (fun _ ↦ toI prog s q) ∈ cands' W)
+    (hC : ∀ h q, q ∈ C h → ∀ C', cands' h = some C' → (fun _ ↦ toI prog s q) ∈ C')
     (claims : List Verifier.ColumnClaim) (h : List Ev)
-    (hpost : TablePost (leanIsaInstance prog s) cands' input' refCol claims h) :
+    (hpost : Snark.M3.Generic.TablePost (leanVmW pd) (leanIsaInstance prog s) cands' input'
+      (refClaim (leanIsaInstance prog s) refCol) claims h) :
     ∃ pt : Vector E (leanIsaInstance prog s).τmax, OutLanesAt s claims pt.toList ∧
       PubPre prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) claims input' pt h := by
-  obtain ⟨W, tout, hW, hR, hin, hcl, st, v, rfl⟩ := hpost
+  obtain ⟨tout, ⟨C', hC', hR⟩, hin, hcl, st, v, rfl⟩ := hpost
   refine ⟨st.2.1.reverse, fun l ↦ ?_, ?_⟩
   · obtain ⟨c, hc, hcol, hpt⟩ := outLane_mem_tableOut prog s st v l
     refine ⟨c.value, ?_⟩
-    have := hcl c hc
+    have : (⟨refCol c.col, c.point.toList, c.value⟩ : Verifier.ColumnClaim) ∈ claims := hcl c hc
     rw [hcol, hpt] at this
     exact this
   · rintro q hq ⟨hcols, hpl, haux⟩
-    refine hR _ (hC h q hq W hW) ⟨fun c hc ↦ ?_, by rw [hin]; exact hpl, haux⟩
+    refine hR _ (hC h q hq C' hC') ⟨fun c hc ↦ ?_, by rw [hin]; exact hpl, haux⟩
     exact (wireHolds_iff prog s c.col c.point c.value q).mp (hcols _ (hcl c hc))
 
 end TablePub

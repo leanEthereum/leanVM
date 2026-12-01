@@ -33,7 +33,7 @@ section
 /-!
 # The bus depth and the table sumcheck's sizes of the leanISA instance
 
-The bus and table phases' specification (`Front.busTableSpec`) is stated over an abstract
+The bus and table phases' specification (`Snark.M3.Generic.busTableSpec`) is stated over an abstract
 instance and a verifier layout, and asks size facts of them. For the leanISA instance
 `leanIsaInstance prog s`, at every size:
 
@@ -120,7 +120,7 @@ stack (`L₀ = 1`), the M3 front that `Zkvm/Piop/Reductions.lean` reads as a cla
 (`m3Front`):
 
 1. the bus phase and the table sumcheck (`busTableSpec_leanIsa`), from the commitment's doom read
-   on the candidates `toI '' S` (`HDoom`) to the table seam (`TablePost`);
+   on the candidates `toI '' S`, whatever the history (`CDoom`), to the table seam (`TablePost`);
 2. at the table sumcheck's point (`tablePost_pubPre`), the public input (`pubPhaseSpec`, `pubPart`),
    ending in the Keccak phase's precondition (`KeccakPre`).
 
@@ -139,6 +139,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
+open Snark.M3.Generic (abError xiError grindLead_le_of_discount)
 open scoped ENNReal NNReal
 
 @[expose] public section
@@ -222,20 +223,20 @@ section Front
 variable (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes)
   (S : Set (Column (verifierLayout prog s).stackLog))
 
-/-- The candidates as oracles of the instance, whatever the word. -/
-def candsS : Word → Set (∀ i, TheOracle (leanIsaInstance prog s) i) :=
-  fun _ ↦ (fun q ↦ fun _ ↦ toI prog s q) '' S
+/-- The candidates as oracles of the instance, whatever the history. -/
+def candsS : List Ev → Option (Set (∀ i, TheOracle (leanIsaInstance prog s) i)) :=
+  fun _ ↦ some ((fun q ↦ fun _ ↦ toI prog s q) '' S)
 
 /-- The candidates on the stack, whatever the history. -/
 abbrev CS : List Ev → Set (Column (verifierLayout prog s).stackLog) := fun _ ↦ S
 
 variable {prog s S}
 
-theorem candsS_finite (hS : S.Finite) (W : Word) : (candsS prog s S W).Finite := hS.image _
-
-theorem candsS_ncard (hS : S.Finite) (h1 : S.ncard ≤ 1) (W : Word) :
-    (candsS prog s S W).ncard ≤ 1 :=
-  (Set.ncard_image_le hS).trans h1
+theorem candsS_bounded (hS : S.Finite) (h1 : S.ncard ≤ 1) :
+    Snark.EndToEnd.Front.CandsBounded (candsS prog s S) 1 :=
+  fun _ C hC ↦ by
+    obtain rfl := (Option.some.inj hC).symm
+    exact ⟨hS.image _, (Set.ncard_image_le hS).trans h1⟩
 
 open Classical in
 /-- **The public input at the table sumcheck's point `pt`**, after the table phase's claims `cl`:
@@ -318,25 +319,21 @@ noncomputable def m3FrontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : 
         (tablePhaseClaims (verifierLayout prog s))).bind fun cl ↦
           (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
             fun pc ↦ .ret (cl ++ pc))
-      (fun h ↦ (∃ W, firstWord h = some W) ∧
-        ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
+      (fun _ ↦ ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
       (fun cl h ↦ cl.length ≤ 159 ∧ KeccakPre prog s (CS prog s S) cl h) εmsg εmsg keccakLead :=
   have he := frontErrors (prog := prog) (s := s) hs
   ((Spec.retInv (busTableSpec_leanIsa prog s input (fl := some (keccakRegion prog s))
-      (candsS prog s S) (candsS_finite hS) (candsS_ncard hS hS1) he.1 he.2.1 he.2.2.1
-      he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1
-      he.2.2.2.2.2.2.2.2)
+      (candsS prog s S) (publicInputDigest input) (candsStable_const _) (candsS_bounded hS hS1)
+      he.1 he.2.1 he.2.2.1 he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1
+      he.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2)
     (fun cl ↦ cl.length ≤ 157) (retOK_busTable _ _)).mono
-    (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
-      ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
-    (fun _ hp ↦ by
-      obtain ⟨⟨W, hW⟩, hd⟩ := hp
-      exact ⟨W, hW, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
+    (Pre' := fun _ ↦ ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
+    (fun _ hd ↦ ⟨_, rfl, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
     (fun _ _ h ↦ h) le_rfl (grindLead_le_of_discount he.2.1) le_rfl).bind fun cl ↦
   if hcl : cl.length ≤ 157 then
     (Spec.exPre fun pt ↦ pubPart input hS1 cl pt).mono
-      (fun h hp ↦ tablePost_pubPre prog s (candsS prog s S) input (CS prog s S)
-        (fun _ q hq _ _ ↦ ⟨q, hq, rfl⟩) cl h hp.1)
+      (fun h hp ↦ tablePost_pubPre prog s (publicInputDigest input) (candsS prog s S) input
+        (CS prog s S) (fun _ q hq _ hC ↦ by cases hC; exact ⟨q, hq, rfl⟩) cl h hp.1)
       (fun _ _ h ↦ ⟨by have := h.1; omega, h.2⟩) le_rfl le_rfl le_rfl
   else Spec.dead.mono (fun _ hp ↦ hcl hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 

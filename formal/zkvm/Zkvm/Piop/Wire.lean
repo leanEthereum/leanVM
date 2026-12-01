@@ -34,7 +34,7 @@ definition changes.
 namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop Snark.Piop
-open Snark.M3.Generic (Vocab Wire BusOut wire gkrRoots)
+open Snark.M3.Generic (Vocab Wire BusOut wire gkrRoots busResult)
 
 @[expose] public section
 
@@ -62,26 +62,48 @@ abbrev leanVmVocab : Vocab where
   Claim := ColumnClaim
   colClaim table column point value := ⟨globalColumnBases.getD table.opcode 0 + column, point, value⟩
 
-/-- **leanVM's boundary hook**: the memory cell's two limbs and the two final counters at the
-point's low coordinates, their claims, the bytecode's share and its sumcheck, the fixed
-polynomial's check `ev`, and the push and pull sides' framework fingerprints (state, memory,
-bytecode). -/
-def leanVmHook (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
-    (weights point : List E) : VerifierProgram (List ColumnClaim × List E × List E × List E) := do
+/-- **leanVM's boundary hook's return** on what it read: the memory and final-counter claims at
+the point's low coordinates, the bytecode's point, and the push and pull sides' framework
+fingerprints (state, memory, bytecode) with the bytecode's share. -/
+def leanVmHookRet (layout : Layout) (weights point memory : List E)
+    (memoryFinal bytecodeFinal share : E) (bytecodePoint : List E) :
+    List ColumnClaim × List E × List E × List E :=
   let memoryLow := point.take layout.logMemory
   let bytecodeLow := point.take layout.logBytecode
-  let memory ← VerifierProgram.readScalars 2
-  let memoryFinal ← VerifierProgram.readScalar
-  let bytecodeFinal ← VerifierProgram.readScalar
   let claims : List ColumnClaim :=
     (List.zipWith (fun column value ↦ ⟨column, memoryLow, value⟩) [memory0, memory1] memory) ++
     [⟨memoryFinalCounters, memoryLow, memoryFinal⟩, ⟨bytecodeFinalCounters, bytecodeLow,
       bytecodeFinal⟩]
-  let (share, bytecodePoint, value) ← bytecodeShare weights bytecodeLow
-  ev layout.bytecode bytecodePoint value
   let fp := fingerprints weights memory memoryLow bytecodeLow share
   let pcFinal := gpow (2 ^ layout.logBytecode - 1)
-  return (claims, bytecodePoint, fp (gpow 0) 1 1, fp pcFinal memoryFinal bytecodeFinal)
+  (claims, bytecodePoint, fp (gpow 0) 1 1, fp pcFinal memoryFinal bytecodeFinal)
+
+/-- **leanVM's boundary hook**: the memory cell's two limbs and the two final counters at the
+point's low coordinates, the bytecode's share and its sumcheck, the fixed polynomial's check `ev`,
+and the return `leanVmHookRet`. -/
+def leanVmHook (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
+    (weights point : List E) : VerifierProgram (List ColumnClaim × List E × List E × List E) := do
+  let memory ← VerifierProgram.readScalars 2
+  let memoryFinal ← VerifierProgram.readScalar
+  let bytecodeFinal ← VerifierProgram.readScalar
+  let (share, bytecodePoint, value) ← bytecodeShare weights (point.take layout.logBytecode)
+  ev layout.bytecode bytecodePoint value
+  return leanVmHookRet layout weights point memory memoryFinal bytecodeFinal share bytecodePoint
+
+/-- leanVM's hook, its share's triple read by projections. -/
+theorem leanVmHook_eq (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
+    (weights point : List E) :
+    leanVmHook ev layout weights point =
+      (VerifierProgram.readScalars 2).bind fun memory ↦
+      VerifierProgram.readScalar.bind fun memoryFinal ↦
+      VerifierProgram.readScalar.bind fun bytecodeFinal ↦
+      ((bytecodeShare weights (point.take layout.logBytecode)).bind fun r ↦
+        (ev layout.bytecode r.2.1 r.2.2).bind fun _ ↦ VerifierProgram.ret r).bind fun r ↦
+      VerifierProgram.ret
+        (leanVmHookRet layout weights point memory memoryFinal bytecodeFinal r.1 r.2.1) := by
+  unfold leanVmHook
+  simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+  rfl
 
 theorem scalarOnly_leanVmHook {ev : List K → List E → E → VerifierProgram Unit}
     (hev : ∀ w p v, ScalarOnly (ev w p v)) (layout : Layout) (weights point : List E) :
@@ -128,10 +150,10 @@ variable (ev : List K → List E → E → VerifierProgram Unit) (hev : ∀ w p 
 theorem verifyBusBalance_eq (layout : Layout) :
     verifyBusBalance ev layout =
       (wire (leanVmWire ev hev pd) layout).bind fun r ↦ .ret (toBusResult r) := by
-  unfold verifyBusBalance wire gkrRoots
+  unfold verifyBusBalance wire gkrRoots busResult
   simp only [verifyGkrGrandProducts_eq]
   dsimp only [leanVmWire]
-  simp only [leanVmHook, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
+  simp only [leanVmHook, leanVmHookRet, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
   rfl
 

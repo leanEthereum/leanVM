@@ -67,7 +67,8 @@ deployed instance.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.M3.Generic Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier Iop Snark Snark.EndToEnd.Front
+open Snark.M3.Generic (OracleInstance toAlpha)
 open LeanVM.Protocol.LeanIsa Snark.TableSumcheck CompPoly CPoly CMlPolynomialEval
 open Finset
 

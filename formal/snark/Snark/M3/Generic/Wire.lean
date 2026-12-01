@@ -183,21 +183,17 @@ def gkrRoots (depth : ℕ) : VerifierProgram (E × List E × List E) := do
   let y ← (gkrReduction Unit 3 depth).prog ((), ![shared, shared, count])
   return (count, y.2.1, y.2.2)
 
-/-- **The bus phase**: the depth check and the fingerprint's grind, the slot weights and `β`, the
-GKR, the boundary hook and each side's leaf decomposition. -/
-def wire (W : Wire Lay) (lay : Lay) : VerifierProgram (BusOut W) :=
+/-- What the boundary hook returns: its claims, its extra, and the push and pull sides' framework
+fingerprints. -/
+abbrev Wire.HookOut (W : Wire Lay) : Type := List W.V.Claim × W.Extra × List E × List E
+
+/-- **The bus's result** at the slot weights, `β`, the GKR's point and tree values and the hook's
+return: each side's leaf decomposition. -/
+def busResult (W : Wire Lay) (lay : Lay) (weights : List E) (beta : E) (point treeValues : List E)
+    (hk : W.HookOut) : BusOut W :=
   let pushLayout := W.V.busLayout (W.frameworkLogRows lay) (W.push lay)
   let pullLayout := W.V.busLayout (W.frameworkLogRows lay) (W.pull lay)
   let countLayout := W.V.busLayout [] (W.count lay)
-  (VerifierProgram.require (pushLayout.depth < 64)).bind fun _ ↦
-  (VerifierProgram.grindProofOfWork (grindingBits (2 ^ pushLayout.depth))).bind fun _ ↦
-  (VerifierProgram.sampleChallenges (2 ^ W.slotBits)).bind fun weights ↦
-  VerifierProgram.sampleChallenge.bind fun beta ↦
-  (gkrRoots pushLayout.depth).bind fun g ↦
-  (VerifierProgram.require (g.1 ≠ 0)).bind fun _ ↦
-  (W.hook lay weights g.2.1).bind fun hk ↦
-  let point := g.2.1
-  let treeValues := g.2.2
   let forms0 : List (List W.V.Form) := W.tables.map fun _ ↦ [W.V.zero, W.V.zero, W.V.zero]
   let r1 := accumulateSide W forms0 0 (W.push lay) pushLayout hk.2.2.1 weights beta point
     (treeValues.getD 0 0)
@@ -205,7 +201,20 @@ def wire (W : Wire Lay) (lay : Lay) : VerifierProgram (BusOut W) :=
     (treeValues.getD 1 0)
   let r3 := accumulateSide W r2.1 2 (W.count lay) countLayout [] [1] 0 point
     (treeValues.getD 2 0)
-  .ret ⟨hk.1, hk.2.1, point, r3.1, [r1.2, r2.2, r3.2]⟩
+  ⟨hk.1, hk.2.1, point, r3.1, [r1.2, r2.2, r3.2]⟩
+
+/-- **The bus phase**: the depth check and the fingerprint's grind, the slot weights and `β`, the
+GKR, the boundary hook and each side's leaf decomposition. -/
+def wire (W : Wire Lay) (lay : Lay) : VerifierProgram (BusOut W) :=
+  let depth := (W.V.busLayout (W.frameworkLogRows lay) (W.push lay)).depth
+  (VerifierProgram.require (depth < 64)).bind fun _ ↦
+  (VerifierProgram.grindProofOfWork (grindingBits (2 ^ depth))).bind fun _ ↦
+  (VerifierProgram.sampleChallenges (2 ^ W.slotBits)).bind fun weights ↦
+  VerifierProgram.sampleChallenge.bind fun beta ↦
+  (gkrRoots depth).bind fun g ↦
+  (VerifierProgram.require (g.1 ≠ 0)).bind fun _ ↦
+  (W.hook lay weights g.2.1).bind fun hk ↦
+  .ret (busResult W lay weights beta g.2.1 g.2.2 hk)
 
 /-! ## The table sumcheck -/
 

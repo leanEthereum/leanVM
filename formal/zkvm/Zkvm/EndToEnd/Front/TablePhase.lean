@@ -1,118 +1,45 @@
+/-
+  Zkvm.EndToEnd.Front.TablePhase
+
+  leanVM's bus phase and table sumcheck as the generic wire M3's at leanVM's wire: the boundary
+  hook's specification (the memory reads and the bytecode share), the shape of the leanISA
+  certificate of the table phase's identities, and its reading as the generic identities.
+-/
+
 module
 
-public import Snark.M3.TableSumcheck
-public import Snark.Gadgets.BusDoom
+public import Snark.M3.Generic.BusTable
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import Clean.Air.FlatEnsemble
 public import CompPoly.Multivariate.Eval
 public import Zkvm.Verifier.Claims
-public import Snark.Gadgets.BusSpec
 import Zkvm.Verifier
 public import Zkvm.EndToEnd.Front.BusShare
 public import Zkvm.EndToEnd.Complete.BusLayout
-import Snark.M3.BusSecurity
-public import Snark.Piop.GkrSound
 public import Zkvm.Verifier.Gkr
 public import Zkvm.EndToEnd.Front.CommitDoom
-
--- LeanVM/Protocol/EndToEnd/Front/TableArk.lean
-open Iop Snark Snark.M3.Generic Snark.EndToEnd.Front
-
-section
+public import Zkvm.Piop.Wire
 
 /-!
-# The table sumcheck's relations
+# leanVM's bus phase and table sumcheck on doom
 
-The table sumcheck phase's parts (`Snark.M3.TableSumcheck`): the batching challenge's hypothesis (`xi_batch`), the final values' reflection (`finalValues_reflect`) and the rounds' family. This module reads them as doom transitions:
+The bus phase (`verifyBusBalance`) and the table phase (`tablePhaseClaims`) are the generic wire M3's at leanVM's wire (`busTable_eq`, `Zkvm/Piop/Wire.lean`), so their specification is the generic one (`Snark.M3.Generic.busTableSpec`) given two facts of leanVM's:
 
-* `xi_escape`: the batching challenge `ξ` escapes doom on the bus seam with probability at most
-  `L₀ · (B + 2) / |E|`;
-* `tableFamily_sound`: the rounds' family (`Sumcheck.familyInv` of `tableSummand`, with the
-  invariant `TableSumcheck.inv`: the side condition, the Keccak predicate along the challenges)
-  is sound, a challenge restoring a broken invariant at one value at most;
-* `finalValues_keep`: values that pass the final check carry doom on the rounds' last stage to doom
-  on the table seam at `tableOut`.
+* **the boundary hook** (`leanVmHookSpec`): the two memory limbs and the two final counters are the typed protocol's boundary values (`leanVmHookFid.vals`, the claims' values), and the bytecode's share returns only the true share (`shareCheckSpec`), the good return (`leanVmHookFid.Good`);
+* **the table phase's identities** (`TableFid`, the leanISA certificate's shape at what the bus phase read, `BusWit`): the rounds, the target, the formula and the claims of the program's own computation (`refTableTerms`, `rowsOf`, `cpsOf`, `fpsOf`) are the typed protocol's; `tableFid_gen` reads them as the generic identities (`Snark.M3.Generic.TableFid`) at the read's generic form (`BusWit.toGen`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol Snark.TableSumcheck
-open CompPoly CMlPolynomialEval OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open Snark Snark.EndToEnd.Front
+open Snark.M3.Generic (OracleInstance HookFid HookSpec toAlpha values_keep)
+open CompPoly CMlPolynomialEval
 open scoped NNReal ENNReal
 
 @[expose] public section
 
-variable (I : OracleInstance)
-
-/-- The error of the batching challenge over at most `L₀` candidates: `L₀ · (B + 2) / |E|`. -/
-noncomputable def xiError (L₀ : ℕ) : ℝ≥0∞ :=
-  L₀ * ((((I.B + 3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
-
-open Classical in
-/-- **The batching challenge escapes** doom on the bus seam with probability at most
-`L₀ · (B + 2) / |E|`. -/
-theorem xi_escape {L₀ : ℕ} {C : Set (∀ i, TheOracle I i)} (hfin : C.Finite)
-    (hcard : C.ncard ≤ L₀) (s : I.Stmt × BusOut I) (hpre : RelDoom C (Seam.bus I) s) :
-    (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ξ ↦ ¬ RelDoom C
-      (Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I))
-      (start I s ξ (powerBatch (claimed I s) ξ))).card : ℝ≥0∞) ≤ xiError I L₀ :=
-  batch_escape_le (claimed I) (start I) (xi_batch I) hfin hcard hpre
-
-/-- The rounds' family. -/
-noncomputable abbrev tableFamily : SumcheckRound.Family E (Data I) (TheOracle I) Unit 3 :=
-  Sumcheck.familyInv (tableSummand I) Sumcheck.unitWeights nodes (inv I)
-
-/-- The rounds' family is consistent (the summand has degree at most three in each variable). -/
-theorem tableFamily_consistent (hd : I.d ≤ 2) : (tableFamily I).Consistent I.τmax :=
-  Sumcheck.familyInv_consistent (tableSummand I) Sumcheck.unitWeights nodes
-    (tableSummand_degree I hd) nodes_injective (inv I)
-
-/-- The rounds' family is sound: a challenge restores a broken invariant at one value at most
-(`inv_sound`). -/
-theorem tableFamily_sound : (tableFamily I).Sound I.τmax :=
-  fun ctx j c hj h ↦ inv_sound I ctx j c hj h
-
-/-- The rounds' first stage is the batching challenge's output relation. -/
-theorem tableFamily_rel_zero :
-    SumcheckRound.rel (tableFamily I) 0 =
-      Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I) :=
-  (Sumcheck.rel_zero_inv (tableSummand I) Sumcheck.unitWeights nodes (inv I)).trans (relIn_inv I)
-
-/-- **The final values keep doom**: values that pass the final check carry doom on the rounds'
-last stage to doom on the table seam. -/
-theorem finalValues_keep {C : Set (∀ i, TheOracle I i)}
-    {s : SumcheckRound.Stmt (Data I) E I.τmax}
-    (hpre : RelDoom C (SumcheckRound.rel (tableFamily I) I.τmax) s) (v : Vector E I.tableColumns)
-    (hc : Sumcheck.finalCheck (tableSummand I) s v = true) :
-    RelDoom C (Seam.table I) (tableOut I s v) :=
-  say_keep (chk := Sumcheck.finalCheck (tableSummand I)) (f := tableOut I)
-    (Sumcheck.final_reflect_inv (tableSummand I) Sumcheck.unitWeights nodes (inv I) (tableOut I)
-      (finalValues_reflect I)) hpre v hc
-
-end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/TableTerms.lean
-section
-
-/-!
-# The table sumcheck's final values
-
-`tableTerms` (`crates/verifier/src/bus.rs`) reads each table's row evaluations, in table
-order, and accumulates the final check's value and the column claims. `refTableTerms` is the same
-computation on the evaluations read, a pure function; `tableTermsSpec` says the loop reads them (one
-list per table, of the table's width) and returns `refTableTerms` of them, keeping any property of
-the history that reads keep.
--/
-
-namespace LeanVM.Protocol.EndToEnd.Front
-
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open scoped ENNReal
-
-@[expose] public section
+/-! ## The program's own computation -/
 
 /-- The per-table loop of `table_sumcheck` on the evaluations read, one list per table. -/
 def refTableTerms (constraintPowers formPowers point : List E) :
@@ -130,382 +57,20 @@ def refTableTerms (constraintPowers formPowers point : List E) :
     refTableTerms constraintPowers formPowers point rest evs (cursor + table.nConstraints) final
       claims
 
-/-- The lead of the loop: the follower's with no table, `0` otherwise (it starts with a read). -/
-def rowsLead : List (Table × ℕ × List Form × E) → ℝ≥0∞ → ℝ≥0∞
-  | [], T => T
-  | _ :: _, _ => 0
-
-theorem rowsLead_le (rows : List (Table × ℕ × List Form × E)) (T : ℝ≥0∞) : rowsLead rows T ≤ T := by
-  cases rows <;> simp [rowsLead]
-
 /-- What the loop read: one list per table, of the table's width. -/
 def ReadShape (rows : List (Table × ℕ × List Form × E)) (evs : List (List E)) : Prop :=
   List.Forall₂ (fun r ev ↦ ev.length = r.1.width) rows evs
 
-variable {εmax : ℝ≥0∞}
-
-/-- **The final values' loop**: it reads one list per table, of the table's width (each positive),
-and returns `refTableTerms` of them, keeping `P`. -/
-noncomputable def tableTermsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List Ev → Prop)
-    (hP : ∀ h x, P h → P (h ++ [Ev.read x])) (cps fps point : List E) :
-    (rows : List (Table × ℕ × List Form × E)) → (∀ r ∈ rows, 0 < r.1.width) →
-      (cursor : ℕ) → (final : E) → (claims : List Verifier.ColumnClaim) →
-      Spec (tableTermsClaims cps fps point rows cursor final claims) P
-        (fun r h ↦ ∃ evs, ReadShape rows evs ∧
-          r = refTableTerms cps fps point rows evs cursor final claims ∧ P h) εmax
-        (rowsLead rows T) T
-  | [], _, cursor, final, claims =>
-    (Spec.ret (Post := fun r h ↦ ∃ evs, ReadShape [] evs ∧
-      r = refTableTerms cps fps point [] evs cursor final claims ∧ P h) (final, claims)).mono
-      (fun _ hp ↦ ⟨[], List.Forall₂.nil, rfl, hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  | (table, height, forms, weight) :: rest, hw, cursor, final, claims =>
-    have hw0 : 0 < table.width := hw _ List.mem_cons_self
-    Spec.congr (show (do
-        let evaluations ← VerifierProgram.readScalars (table.width - 1 + 1)
-        tableTermsClaims cps fps point rest (cursor + table.nConstraints)
-          (final + weight * (dot ((cps.drop cursor).take table.nConstraints)
-            (table.constraints evaluations) +
-            dot fps (forms.map (·.evaluate (evaluations.getD · 0)))))
-          (claims ++ evaluations.zipIdx.map fun (value, column) ↦
-            ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)) =
-        tableTermsClaims cps fps point ((table, height, forms, weight) :: rest) cursor final claims by
-      rw [Nat.sub_add_cancel hw0]
-      rfl)
-      ((readNSuccSpec P hP (le_trans (rowsLead_le rest T) hT) (table.width - 1)).bind'
-        fun evaluations ↦
-        (tableTermsSpec hT (fun h ↦ evaluations.length = table.width - 1 + 1 ∧ P h)
-          (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) cps fps point rest
-          (fun r hr ↦ hw r (List.mem_cons_of_mem _ hr)) _ _ _).mono (fun _ hp ↦ hp)
-          (fun r h ⟨evs, hs, hr, hl, hp⟩ ↦ ⟨evaluations :: evs,
-            List.Forall₂.cons (by dsimp only; rw [hl]; omega) hs, hr, hp⟩) le_rfl le_rfl le_rfl)
-
-end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/BusPhase.lean
-section
-
-/-!
-# The bus phase on doom
-
-`verifyBusBalance layout` (`crates/verifier/src/bus.rs`) is the oracle protocol's bus phase
-(`Snark.M3.Bus`) on the wire, with two parts the protocol does not have: the grind before
-the fingerprint challenges (`busGrindingBits`, the challenges' error `2^{μ_bus}/|E|` discounted by
-it) and the bytecode share's sumcheck (`BusShare`), which returns only the true share, the
-fingerprint's part the protocol computes from the public bytecode. This module specifies its parts
-on the protocol's relations, in the calculus of verifier programs:
-
-* `alwaysSpec`: a sub-program from a fact that already decides its postcondition (the count root
-  `0`, which the later `require` rejects);
-* `gkrSpec`: `verify_gkr_grand_products` (`bus.rs`), from doom on the relation after
-  the fingerprint challenges (`Bus.afterChallenge`) to "the count root is `0`, or doom on the
-  argument's output relation": the roots' message is the protocol's (`Bus.roots_reflect`), the
-  roots are the layer-`0` statement (`Gkr.relIn_iff_layerRel_zero`), and the walk is the generic
-  walk over three trees (`verifyGkrGrandProducts_walk`, `Snark.Piop.gkrLayersSpec` at the first
-  word's candidates, `hDoom_iff_cDoom`).
--/
-
-namespace LeanVM.Protocol.EndToEnd.Front
-
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open CompPoly CMlPolynomialEval OracleComp OracleSpec
-open scoped NNReal ENNReal
-
-@[expose] public section
-
-/-! ## A decided postcondition -/
-
-variable {εmax : ℝ≥0∞}
-
-/-- **A sub-program whose postcondition is already decided**: if every return satisfies `Post`
-(whatever the history), doom holds throughout and no challenge escapes it. The lead is the
-follower's, capped at `1`. -/
-noncomputable def alwaysSpec {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
-    {Post : α → List Ev → Prop} {T : ℝ≥0∞} (hpost : ∀ a h, Post a h) (hT : min 1 T ≤ εmax) :
-    Spec p Pre Post εmax (min 1 T) T where
-  D _ _ := True
-  V _ _ := min 1 T
-  le_one _ _ := min_le_left _ _
-  start_D _ _ := trivial
-  start_V _ _ := le_rfl
-  read := by intros; trivial
-  grind := by intros; trivial
-  commit := by intros; trivial
-  sample := by
-    intros
-    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← mul_assoc,
-      ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
-  query := by intros; exact le_rfl
-  moveEnd := by intro _ _ _ _ _ _ hD; exact absurd trivial hD
-  retEnd := by intro _ _ _ _ _ hD; exact absurd trivial hD
-  retDoom := by intros; exact le_rfl
-  post := by intros; exact hpost _ _
-  bound := by
-    intros
-    exact le_trans (mul_le_of_le_one_left zero_le (pow_le_one₀ zero_le (by norm_num))) hT
-
-/-- `alwaysSpec` before a follower of lead `0`. -/
-noncomputable def alwaysSpec0 {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
-    {Post : α → List Ev → Prop} (hpost : ∀ a h, Post a h) : Spec p Pre Post εmax 0 0 :=
-  (alwaysSpec (T := 0) hpost (by simp)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
-
-/-! ## Several challenges in a row -/
-
-/-- A sum over the tuples of `n + 1` challenges is a sum over the first and the rest. -/
-theorem sum_fin_succ_fun (n : ℕ) (F : (Fin (n + 1) → E) → ℝ≥0∞) :
-    ∑ w, F w = ∑ x : E, ∑ v : Fin n → E, F (Fin.cons x v) := by
-  rw [← (Fin.consEquiv fun _ ↦ E).sum_comp, Fintype.sum_prod_type]
-  rfl
-
-/-- **`n` challenges in a row**, then a sub-program: the expectation of a function of the return
-is at most the average, over the tuples of challenges, of a bound on the sub-program's. -/
-theorem retExp_sampleN_bind_le {β : Type} (g : β → List Ev → ℝ≥0∞) (h₀ : List Ev) :
-    ∀ (n : ℕ) (k : List E → VerifierProgram β) (B : List E → ℝ≥0∞),
-      (∀ xs l, VerifierProgram.retExp g h₀ l (k xs) ≤ B xs) → ∀ l,
-      VerifierProgram.retExp g h₀ l ((VerifierProgram.sampleChallenges n).bind k) ≤
-        ((Fintype.card E : ℝ≥0∞) ^ n)⁻¹ * ∑ v : Fin n → E, B (List.ofFn v)
-  | 0, k, B, hk, l => by
-    simpa [VerifierProgram.sampleChallenges] using hk [] l
-  | n + 1, k, B, hk, l => by
-    show (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ x : E, VerifierProgram.retExp g h₀ (l ++ [Ev.sample x])
-        (((VerifierProgram.sampleChallenges n).bind fun xs ↦ VerifierProgram.ret (x ::
-            xs)).bind k) ≤ _
-    have ih : ∀ x : E, VerifierProgram.retExp g h₀ (l ++ [Ev.sample x])
-        (((VerifierProgram.sampleChallenges n).bind fun xs ↦ VerifierProgram.ret (x ::
-            xs)).bind k) ≤
-        ((Fintype.card E : ℝ≥0∞) ^ n)⁻¹ * ∑ v : Fin n → E, B (x :: List.ofFn v) := fun x ↦ by
-      rw [VerifierProgram.bind_assoc]
-      exact retExp_sampleN_bind_le g h₀ n (fun xs ↦ k (x :: xs)) (fun xs ↦ B (x :: xs))
-        (fun xs l ↦ hk _ l) _
-    calc (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ x : E, VerifierProgram.retExp g h₀ (l ++ [Ev.sample x])
-          (((VerifierProgram.sampleChallenges n).bind fun xs ↦ VerifierProgram.ret (x ::
-              xs)).bind k)
-        ≤ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ x : E,
-          ((Fintype.card E : ℝ≥0∞) ^ n)⁻¹ * ∑ v : Fin n → E, B (x :: List.ofFn v) := by
-          gcongr with x
-          exact ih x
-      _ = ((Fintype.card E : ℝ≥0∞) ^ (n + 1))⁻¹ * ∑ v : Fin (n + 1) → E, B (List.ofFn v) := by
-          rw [sum_fin_succ_fun, ← Finset.mul_sum, ← mul_assoc, pow_succ, ENNReal.mul_inv
-            (by simp) (by simp), mul_comm ((Fintype.card E : ℝ≥0∞)⁻¹)]
-          congr 2
-          funext x
-          congr 1
-          funext v
-          rw [List.ofFn_succ]
-          rfl
-
-/-- A program of challenges and returns only: no prover move. -/
-inductive SampleOnly {α : Type} : VerifierProgram α → Prop
-  | ret (a : α) : SampleOnly (.ret a)
-  | fail : SampleOnly .fail
-  | sample {k : E → VerifierProgram α} : (∀ c, SampleOnly (k c)) → SampleOnly (.sample k)
-
-/-- What a program of challenges reaches is a program of challenges. -/
-theorem SampleOnly.after {α : Type} {p : VerifierProgram α} (hp : SampleOnly p) :
-    ∀ {l : List Ev} {q : VerifierProgram α}, p.after l = some q → SampleOnly q := by
-  induction hp with
-  | ret a =>
-    intro l q h
-    cases l with
-    | nil => simp [VerifierProgram.after] at h; subst h; exact .ret a
-    | cons e l => cases e <;> simp [VerifierProgram.after] at h
-  | fail =>
-    intro l q h
-    cases l with
-    | nil => simp [VerifierProgram.after] at h; subst h; exact .fail
-    | cons e l => cases e <;> simp [VerifierProgram.after] at h
-  | sample _ ih =>
-    intro l q h
-    cases l with
-    | nil => simp [VerifierProgram.after] at h; subst h; exact .sample ‹_›
-    | cons e l =>
-      cases e <;> simp [VerifierProgram.after] at h
-      exact ih _ h
-
-/-- A program of challenges makes no prover move. -/
-theorem SampleOnly.not_isMove {α : Type} {q : VerifierProgram α} (hq : SampleOnly q) : ¬
-    q.IsMove := by
-  cases hq <;> simp [VerifierProgram.IsMove]
-
-/-- The fingerprint challenges `(α, β)` as the wire draws them: sixteen slot weights, then
-`β`. -/
-def abProg : VerifierProgram (List E × E) :=
-  (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun as ↦
-    VerifierProgram.sampleChallenge.bind fun b ↦ VerifierProgram.ret (as, b)
-
-/-- The wire's slot weights as the protocol's. -/
-def toAlpha {n : ℕ} (as : List E) : Fin n → E := fun i ↦ as.getD i 0
-
-/-- Challenges, then a program of challenges, make a program of challenges. -/
-theorem sampleOnly_sampleN_bind {β : Type} :
-    ∀ (n : ℕ) (k : List E → VerifierProgram β), (∀ xs, SampleOnly (k xs)) →
-      SampleOnly ((VerifierProgram.sampleChallenges n).bind k)
-  | 0, k, hk => hk []
-  | n + 1, k, hk => .sample fun x ↦ by
-    have h := sampleOnly_sampleN_bind n (fun xs ↦ k (x :: xs)) fun xs ↦ hk (x :: xs)
-    simpa only [VerifierProgram.ret_bind, VerifierProgram.bind_assoc, VerifierProgram.pure_eq,
-      VerifierProgram.bind_eq] using h
-
-theorem sampleOnly_abProg : SampleOnly abProg :=
-  sampleOnly_sampleN_bind _ _ fun _ ↦ .sample fun _ ↦ .ret _
-
-theorem toAlpha_ofFn {n : ℕ} (v : Fin n → E) : toAlpha (List.ofFn v) = v := by
-  funext i
-  simp [toAlpha, List.getD_eq_getElem?_getD]
-
-/-! ## The fingerprint challenges -/
-
-section Challenges
-
-variable (I : OracleInstance) (cands : Word → Set (∀ i, TheOracle I i)) (input : I.Stmt)
-
-/-- The error of the fingerprint challenges over at most `L₀` candidates:
-`L₀ · 2^{μ_bus} / |E|` (Theorem 5.1). -/
-noncomputable def abError (L₀ : ℕ) : ℝ≥0∞ := L₀ * (overE (2 ^ I.μBus) : ℝ≥0∞)
-
-variable {εmax : ℝ≥0∞}
-
-open Classical in
-/-- **The fingerprint challenges** (`weights = samples(2^BUS_BITS)`, `beta = sample()`,
-`bus.rs`): one group of seventeen challenges, the protocol's one challenge `(α, β)`,
-escaping the commitment's doom with probability at most `L₀ · 2^{μ_bus} / |E|`. -/
-noncomputable def abSpec (hI : Bus.Conditions I) (hw : 2 ^ busBits = I.w) {L₀ : ℕ}
-    (hfin : ∀ W, (cands W).Finite)
-    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError I L₀ < 1) {T : ℝ≥0∞} :
-    Spec abProg (HDoom cands (Seam.commit I) input)
-      (fun ab h ↦ HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
-      (abError I L₀ + T) T :=
-  Spec.ofNoMove (fun _ ha ↦ (sampleOnly_abProg.after ha).not_isMove) hlt fun h₀ hp ↦ by
-    obtain ⟨W, hW, hR⟩ := hp
-    let bad : (Fin I.w → E) × E → Prop := fun ab ↦
-      ∃ o ∈ cands W, (((input, ab), o), ()) ∈ Bus.afterChallenge I
-    unfold VerifierProgram.escRet abProg
-    rw [hw]
-    refine le_trans (retExp_sampleN_bind_le _ h₀ I.w _
-      (fun as ↦ (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, if bad (toAlpha as, b) then 1 else 0)
-      (fun as l ↦ ?_) []) ?_
-    · show (Fintype.card E : ℝ≥0∞)⁻¹ * ∑ b : E, (if HDoom cands (Bus.afterChallenge I)
-          (input, (toAlpha as, b)) (h₀ ++ (l ++ [Ev.sample b])) then 0 else 1) ≤ _
-      gcongr with b
-      by_cases h1 : HDoom cands (Bus.afterChallenge I) (input, (toAlpha as, b))
-          (h₀ ++ (l ++ [Ev.sample b]))
-      · simp [h1]
-      · have h2 : bad (toAlpha as, b) := by
-          by_contra h2
-          exact h1 ⟨W, firstWord_append hW _, fun o ho hin ↦ h2 ⟨o, ho, hin⟩⟩
-        simp [h1, h2]
-    · simp only [toAlpha_ofFn]
-      have hcardT : (Fintype.card ((Fin I.w → E) × E) : ℝ≥0∞) =
-          (Fintype.card E : ℝ≥0∞) ^ I.w * Fintype.card E := by
-        rw [Fintype.card_prod, Fintype.card_fun, Fintype.card_fin]
-        push_cast
-        ring
-      calc ((Fintype.card E : ℝ≥0∞) ^ I.w)⁻¹ * ∑ v : Fin I.w → E, (Fintype.card E : ℝ≥0∞)⁻¹ *
-            ∑ b : E, (if bad (v, b) then 1 else 0)
-          = (Fintype.card ((Fin I.w → E) × E) : ℝ≥0∞)⁻¹ *
-              ((Finset.univ.filter fun ab ↦ bad ab).card : ℝ≥0∞) := by
-            rw [← Finset.mul_sum, ← mul_assoc, ← ENNReal.mul_inv (by simp) (by simp), ← hcardT,
-              ← Fintype.sum_prod_type', Finset.sum_boole]
-        _ ≤ L₀ * (overE (2 ^ I.μBus) : ℝ≥0∞) :=
-            card_exists_le (hfin W) (hcard W)
-              (fun o ab ↦ (((input, ab), o), ()) ∈ Bus.afterChallenge I)
-              fun o ho ↦ Bus.challenge_card_le hI input o (hR o ho)
-
-end Challenges
-
-/-! ## The roots and the walk -/
-
-section Gkr
-
-variable (I : OracleInstance) (cands : Word → Set (∀ i, TheOracle I i))
-  (data : Bus.Data I)
-
-/-- The roots' message keeps doom: from doom after the fingerprint challenges, a nonzero count
-root makes doom on the grand product's input relation. -/
-theorem roots_keep (hI : Bus.Conditions I) {C : Set (∀ i, TheOracle I i)}
-    (hpre : RelDoom C (Bus.afterChallenge I) data) (shared count : E) (hc : count ≠ 0) :
-    RelDoom C (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)) (data, ![shared, shared, count]) :=
-  say_keep (chk := fun _ r ↦ decide (r.2 ≠ 0)) (f := fun x r ↦ (x, ![r.1, r.1, r.2]))
-    (Bus.roots_reflect hI) hpre (shared, count) (by simpa using hc)
-
-/-- The protocol's roots statement is the wire's GKR state at layer `0`. -/
-theorem rootStmt_eq (shared count : E) :
-    Gkr.rootStmt 3 (data, ![shared, shared, count]) =
-      Snark.Piop.layerStmtOf 3 data 0 ⟨[shared, shared, count], []⟩ := by
-  refine Prod.ext rfl (Prod.ext (Vector.ext fun i hi ↦ absurd hi (by omega)) ?_)
-  funext t
-  fin_cases t <;> rfl
-
-/-- What the wire's GKR gives: the count root `0`, which the bus phase rejects, or doom on the
-argument's output relation at the point and values it returns. -/
-def GkrPost (r : E × List E × List E) (h : List Ev) : Prop :=
-  r.1 = 0 ∨ (r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-    HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
-      (Snark.Piop.layerStmtOf 3 data I.μBus ⟨r.2.2, r.2.1⟩) h)
-
-/-- The error of the combiner of leanVM's three trees over at most `L₀` candidates,
-`L₀ · 2 / |E|`: `Snark.Piop.lambdaError 3` (`lambdaError_eq`). -/
-noncomputable def lambdaError (L₀ : ℕ) : ℝ≥0∞ :=
-  L₀ * ((((3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
-
-theorem lambdaError_eq (L₀ : ℕ) : lambdaError L₀ = Snark.Piop.lambdaError 3 L₀ := rfl
-
-variable {εmax : ℝ≥0∞}
-
-open Classical in
-/-- **`verify_gkr_grand_products`** at the depth `μ_bus`: from doom after the fingerprint
-challenges to `GkrPost`. Each round's challenge is charged `L₀ · 4 / |E|` at most, each combiner
-`L₀ · 2 / |E|`, each combination challenge `L₀ / |E|`. -/
-noncomputable def gkrSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
-    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hμ : I.μBus ≠ 0) (he : roundError L₀ 4 ≤ εmax)
-    (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax) :
-    Spec (verifyGkrGrandProducts I.μBus) (HDoom cands (Bus.afterChallenge I) data)
-      (GkrPost I cands data) εmax 0 0 :=
-  Spec.congr (verifyGkrGrandProducts_walk I.μBus).symm <|
-  (Spec.readE (Post := fun _ h ↦ HDoom cands (Bus.afterChallenge I) data h)
-    (fun _ _ hp ↦ hp.append _) zero_le).bind' fun shared ↦
-  (Spec.readE (Post := fun count h ↦ count = 0 ∨ HDoom cands
-      (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)) (data, ![shared, shared, count]) h)
-    (fun _ count hp ↦ by
-      by_cases hz : count = 0
-      · exact .inl hz
-      · obtain ⟨W, hW, hR⟩ := hp
-        exact .inr ⟨W, firstWord_append hW _, roots_keep I data hI hR shared count hz⟩)
-    hlam).bind' fun count ↦
-  if hz : count = 0 then
-    ((alwaysSpec0 (Post := fun _ _ ↦ True) (fun _ _ ↦ trivial)).bind'
-      fun (s : Snark.Piop.GkrState) ↦
-      (Spec.ret (Post := GkrPost I cands data) (count, s.point, s.values)).mono
-        (fun _ _ ↦ .inl hz) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
-      (fun _ _ ↦ trivial) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
-  else
-    ((Snark.Piop.gkrLayersSpec (τ := 0) (Bus.leaves I) (Bus.riders I)
-      (fun h ↦ (firstWord h).map cands) data (by decide) (candsStable_firstWord cands)
-      (candsBounded_firstWord hfin hcard) he hT ((interpLead_mono L₀ le_rfl zero_le).trans hT)
-      I.μBus 0 (by simp) ⟨[shared, shared, count], []⟩).bind' fun s ↦
-    (Spec.ret (Post := GkrPost I cands data) (count, s.point, s.values)).mono
-      (fun h hp ↦ by
-        unfold Snark.Piop.LayersPre at hp
-        simp only [↓reduceIte] at hp
-        exact .inr ⟨hp.1, hp.2.1, (hDoom_iff_cDoom _ _ _ h).2 hp.2.2⟩)
-      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
-      (fun h₀ hp ↦ by
-        obtain ⟨W, hW, hR⟩ := hp.resolve_left hz
-        unfold Snark.Piop.LayersPre
-        simp only [hμ, ↓reduceIte]
-        refine ⟨rfl, rfl, (hDoom_iff_cDoom _ _ _ h₀).1 ⟨W, hW, fun o ho hin ↦ hR o ho
-          ((Gkr.relIn_iff_layerRel_zero 3 I.μBus (Bus.leaves I) (Bus.riders I) _ o).mpr ?_)⟩⟩
-        rw [rootStmt_eq I data shared count]
-        exact hin) (fun _ _ h ↦ h) le_rfl
-      (by simp [Snark.Piop.nextError, hμ, Snark.Piop.lambdaError, lambdaError]) le_rfl
-
-end Gkr
-
-/-! ## The phase -/
-
-section Phase
+/-- **The final loop is the generic one** at leanVM's vocabulary. -/
+theorem refTableTerms_eq_gen (cps fps point : List E) :
+    ∀ rows evs cursor final claims,
+      refTableTerms cps fps point rows evs cursor final claims =
+        Snark.M3.Generic.refTableTerms leanVmVocab cps fps point rows evs cursor final claims
+  | [], _, _, _, _ => rfl
+  | _ :: _, [], _, _, _ => rfl
+  | (_, _, _, _) :: rest, _ :: evs, _, _, _ => by
+    simp only [refTableTerms, Snark.M3.Generic.refTableTerms]
+    exact refTableTerms_eq_gen cps fps point rest evs _ _ _
 
 /-- What the bus phase reads after the fingerprint challenges: the sixteen slot weights and `β`,
 the grand product's point and values, the boundary values, and the bytecode's share and point. -/
@@ -534,17 +99,22 @@ def BusWit.result (layout : Verifier.Layout) (w : BusWit) : BusResult :=
   Complete.busOut layout w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
     w.bytecodePoint
 
-/-- The bus phase after the grand product, followed by `k`: the count root's check, the boundary
-values, the bytecode's share and its evaluation (`shareProg`), and `k` of what was read. -/
-def busTailK {β : Type} (layout : Verifier.Layout) (k : BusWit → VerifierProgram β)
-    (alphas : List E) (beta : E) (r : E × List E × List E) : VerifierProgram β := do
-  VerifierProgram.require (r.1 ≠ 0)
-  let memory ← VerifierProgram.readScalars 2
-  let mf ← VerifierProgram.readScalar
-  let bf ← VerifierProgram.readScalar
-  let (share, bytecodePoint, value) ← bytecodeShare alphas (r.2.1.take layout.logBytecode)
-  computedBytecodeValue layout.bytecode bytecodePoint value
-  k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint⟩
+/-- **leanVM's wire** at the public-input digest `pd`, with the fixed polynomial's check
+`computedBytecodeValue`. -/
+abbrev leanVmW (pd : Digest256) : Snark.M3.Generic.Wire Verifier.Layout :=
+  leanVmWire computedBytecodeValue
+    (fun w p v ↦ (EndToEnd.Sound.moves_computedBytecodeValue w p v).scalarOnly) pd
+
+/-- The read as the generic wire's: the hook's return on the memory values, the final counters,
+the share and the bytecode's point. -/
+def BusWit.toGen (pd : Digest256) (layout : Verifier.Layout) (w : BusWit) :
+    Snark.M3.Generic.BusWit (leanVmW pd) :=
+  ⟨w.alphas, w.beta, w.point, w.values,
+    leanVmHookRet layout w.alphas w.point w.memory w.mf w.bf w.share w.bytecodePoint⟩
+
+/-- **The generic wire's result is the read's.** -/
+theorem result_toGen (pd : Digest256) (layout : Verifier.Layout) (w : BusWit) :
+    toBusResult ((w.toGen pd layout).result layout) = w.result layout := rfl
 
 /-- The share and its evaluation, the share's triple taken apart, are `shareProg`. -/
 theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
@@ -557,235 +127,7 @@ theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
   simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   congr 1
 
-/-- **The bus phase followed by `f`** is the depth's check, the grind, the fingerprint
-challenges, the grand product at the push side's depth, and the tail followed by `f` of the
-result. -/
-theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : BusResult →
-    VerifierProgram β) :
-    (verifyBusBalance computedBytecodeValue layout).bind f =
-      (VerifierProgram.require
-        ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)).bind
-        fun _ ↦ (VerifierProgram.grindProofOfWork
-          (busGrindingBits (busLayout [0, layout.logMemory, layout.logBytecode]
-            layout.push).depth)).bind fun _ ↦
-      abProg.bind fun ab ↦ (verifyGkrGrandProducts
-        (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth).bind
-        fun r ↦ busTailK layout (fun w ↦ f (w.result layout)) ab.1 ab.2 r := by
-  rw [Complete.verifyBusBalance_eq]
-  simp only [abProg, busTailK, BusWit.result, VerifierProgram.bind_eq,
-    VerifierProgram.bind_assoc, VerifierProgram.ret_bind, VerifierProgram.pure_eq]
-
-variable (I : OracleInstance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
-  (input : I.Stmt) (layout : Verifier.Layout)
-
-/-- `n` challenges are a list of `n`: continuations that agree on such lists give one program. -/
-theorem sampleN_bind_congr {β : Type} : ∀ (n : ℕ) (k k' : List E → VerifierProgram β),
-    (∀ as, as.length = n → k as = k' as) →
-      (VerifierProgram.sampleChallenges n).bind k = (VerifierProgram.sampleChallenges n).bind k'
-  | 0, k, k', h => h [] rfl
-  | n + 1, k, k', h => by
-    simp only [VerifierProgram.sampleChallenges, VerifierProgram.bind_eq,
-        VerifierProgram.bind_assoc]
-    exact congrArg (VerifierProgram.sampleChallenge.bind ·) (funext fun x ↦
-      sampleN_bind_congr n _ _ fun as has ↦ h (x :: as) (by simp [has]))
-
-/-- The guard that the slot weights are sixteen. -/
-def abGuard (ab : List E × E) : VerifierProgram (List E × E) :=
-  if ab.1.length = 2 ^ busBits then VerifierProgram.ret ab else VerifierProgram.fail
-
-/-- The wire's slot weights are sixteen: guarding them changes nothing. -/
-theorem abProg_bind_guard : abProg.bind abGuard = abProg := by
-  unfold abProg
-  rw [VerifierProgram.bind_assoc]
-  refine sampleN_bind_congr _ _ _ fun as has ↦ ?_
-  rw [VerifierProgram.bind_assoc]
-  refine congrArg (VerifierProgram.sampleChallenge.bind ·) (funext fun b ↦ ?_)
-  simp [abGuard, has]
-
-/-- **The fingerprint challenges, with the slot weights' count**: `abSpec` with the length of the
-weights recorded. -/
-noncomputable def abSpec16 (hw : 2 ^ busBits = I.w) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
-    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError I L₀ < 1) :
-    Spec abProg (HDoom cands (Seam.commit I) input)
-      (fun ab h ↦ ab.1.length = 2 ^ busBits ∧
-        HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) εmax
-      (abError I L₀ + 0) 0 :=
-  let P : List E × E → List Ev → Prop := fun ab h ↦ ab.1.length = 2 ^ busBits ∧
-    HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h
-  let G : ∀ ab : List E × E, Spec (abGuard ab)
-      (fun h ↦ HDoom cands (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h) P εmax 0 0 :=
-    fun ab ↦ if h : ab.1.length = 2 ^ busBits then
-      Spec.congr (p := VerifierProgram.ret ab) (by simp [abGuard, h])
-        ((Spec.ret (Post := P) ab).mono (fun _ hp ↦ ⟨h, hp⟩) (fun _ _ hq ↦ hq) le_rfl le_rfl
-          le_rfl)
-    else Spec.congr (p := VerifierProgram.fail) (by simp [abGuard, h]) Spec.fail
-  Spec.congr abProg_bind_guard ((abSpec I cands input hI hw hfin hcard hlt (T := 0)).bind' G)
-
-/-- The boundary values keep doom: from doom on the grand product's output relation, the values
-sent make doom on the bus seam at the protocol's output. -/
-theorem values_keep {C : Set (∀ i, TheOracle I i)}
-    {ℓ : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus}
-    (hpre : RelDoom C (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ)
-    (vals : Vector E I.busClaims) : RelDoom C (Seam.bus I) (ℓ.1.1, Bus.busOut hI ℓ vals) :=
-  say_keep (chk := fun _ _ ↦ true) (f := fun ℓ vals ↦ (ℓ.1.1, Bus.busOut hI ℓ vals))
-    (Bus.values_reflect hI) hpre vals rfl
-
-/-- The grand product's last statement on what the bus phase read. -/
-def BusWit.layer (w : BusWit) : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus :=
-  Snark.Piop.layerStmtOf 3 (input, (toAlpha w.alphas, w.beta)) I.μBus ⟨w.values, w.point⟩
-
-/-- The boundary values as the protocol's message. -/
-def BusWit.vals (w : BusWit) : Vector E I.busClaims := vecOf I.busClaims (w.memory ++ [w.mf, w.bf])
-
-/-- **The bus seam on the wire, at what was read**: the share is the bytecode's true share, and
-no candidate puts the protocol's output on the values read in the bus seam. -/
-def BusAt (w : BusWit) (h : List Ev) : Prop :=
-  w.point.length = I.μBus ∧ w.values.length = 3 ∧ w.memory.length = 2 ∧
-    w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
-      (slotValues layout.bytecode (w.point.take layout.logBytecode)) ∧
-    HDoom cands (Seam.bus I) (input, Bus.busOut hI (w.layer I input) (w.vals I)) h
-
-/-- `BusAt` from its parts. -/
-theorem busAt_of {alphas : List E} {beta : E} {point values memory : List E} {mf bf share : E}
-    {bytecodePoint : List E} {h : List Ev} (h1 : point.length = I.μBus) (h2 : values.length = 3)
-    (h3 : memory.length = 2)
-    (h4 : share = shareTotal (vecOf (2 ^ 4) alphas)
-      (slotValues layout.bytecode (point.take layout.logBytecode)))
-    (h5 : HDoom cands (Seam.bus I) (input, Bus.busOut hI
-      (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩)
-      (vecOf I.busClaims (memory ++ [mf, bf]))) h) :
-    BusAt I hI cands input layout ⟨alphas, beta, point, values, memory, mf, bf, share,
-      bytecodePoint⟩ h :=
-  ⟨h1, h2, h3, h4, h5⟩
-
-variable {εmax : ℝ≥0∞}
-
-open Classical in
-/-- **The bus phase's tail, then a continuation** specified from the bus seam at what was read:
-the count root's check (which rejects the root `0`), the boundary values (the protocol's last
-message), the bytecode's share (`shareCheckSpec`, through one candidate oracle `o₀`; each of its
-rounds' challenges at `2/|E|`), then `k`. The bytecode has `2 ^ (logBytecode + busBits)` words and
-its log-size is within the push side's depth, as `build_layout` makes them. -/
-noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
-    {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hLk : Lk ≤ εmax) (o₀ : ∀ i, TheOracle I i)
-    (he : roundError 1 2 + 0 ≤ εmax)
-    (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
-    (hlb : layout.logBytecode ≤ I.μBus)
-    (K : ∀ w : BusWit, w.alphas.length = 2 ^ busBits →
-      Spec (k w) (BusAt I hI cands input layout w) Q εmax Lk T)
-    (alphas : List E) (halpha : alphas.length = 2 ^ busBits) (beta : E)
-    (r : E × List E × List E) :
-    Spec (busTailK layout k alphas beta r) (GkrPost I cands (input, (toAlpha alphas, beta)) r) Q
-      εmax 0 T :=
-  let P : List Ev → Prop := fun h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-    HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
-      (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩) h
-  have hP : ∀ h x, P h → P (h ++ [Ev.read x]) := fun _ _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.append _⟩
-  (Spec.require (Post := fun _ h ↦ P h) fun _ hp hc ↦ hp.resolve_left hc).bind' fun _ ↦
-  (readNSuccSpec P hP zero_le 1).bind' fun memory ↦
-  (Spec.readE (Post := fun _ h ↦ memory.length = 2 ∧ P h)
-    (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) zero_le).bind' fun mf ↦
-  let P' : E → List Ev → Prop := fun bf h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-    memory.length = 2 ∧
-    HDoom cands (Seam.bus I) (input, Bus.busOut hI
-      (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩)
-      (vecOf I.busClaims (memory ++ [mf, bf]))) h
-  (Spec.readE (Post := P')
-    (fun _ bf hp ↦ by
-      obtain ⟨hm, hl, hv, W, hW, hR⟩ := hp
-      exact ⟨hl, hv, hm, W, firstWord_append hW _, values_keep I hI hR _⟩) zero_le).bind'
-    fun bf ↦
-  if hl : r.2.1.length = I.μBus then
-    Spec.congr (shareProg_bind alphas (r.2.1.take layout.logBytecode) layout.bytecode
-      fun share bytecodePoint ↦
-        k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint⟩).symm <|
-    ((shareCheckSpec (T := Lk) I o₀
-      (by rw [hbc, List.length_take, hl, Nat.min_eq_left hlb]; rfl) (P' bf)
-      (fun _ l hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.append l⟩)
-      (fun _ hp ↦ by obtain ⟨W, hW, -⟩ := hp.2.2.2; exact ⟨W, hW⟩) hLk he).bind' fun s ↦
-      (K ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, s.1, s.2.1⟩ halpha).mono
-        (fun _ hp ↦ busAt_of I hI cands input layout hp.1.1 hp.1.2.1 hp.1.2.2.1 hp.2 hp.1.2.2.2)
-        (fun _ _ h ↦ h) le_rfl
-        le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
-  else specOfFalse fun _ hp ↦ hl hp.1
-
-/-- **The bus phase, then a continuation** (`verify_bus_balance`, `bus.rs`): from the
-commitment's doom (no candidate satisfies `Holds`, `Seam.commit`) to the bus seam at what was
-read, then `f` of the result, specified from there by `K`, at the depth `μ_bus` of the push side.
-The fingerprint challenges are charged `L₀ · 2^{μ_bus} / |E|`, after the grind of
-`busGrindingBits μ_bus` bits (`hab`, the discounted bound); every later group of challenges (a
-sumcheck round's, the descendants' combination challenges with the next combiner, the bytecode
-share's rounds) at most `L₀ · 4 / |E|`. -/
-noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
-    {Q : β → List Ev → Prop} {Lk T : ℝ≥0∞} (hw : 2 ^ busBits = I.w) (hLk : Lk ≤ εmax)
-    (K : ∀ w : BusWit, w.alphas.length = 2 ^ busBits →
-      Spec (f (w.result layout)) (BusAt I hI cands input layout w) Q εmax Lk T)
-    {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
-    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hμ : I.μBus ≠ 0)
-    (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
-    (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
-    (hlb : layout.logBytecode ≤ I.μBus) (o₀ : ∀ i, TheOracle I i)
-    (hlt : abError I L₀ < 1)
-    (hab : (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits I.μBus * (abError I L₀ + 0) ≤ εmax)
-    (he : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
-    (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) :
-    Spec ((verifyBusBalance computedBytecodeValue layout).bind f)
-      (HDoom cands (Seam.commit I) input) Q εmax
-      (if busGrindingBits I.μBus = 0 then abError I L₀ + 0 else 0) T :=
-  Spec.congr (by rw [verifyBusBalance_bind_eq, hdepth]; rfl) <|
-    (Spec.require (c := I.μBus < 64) (Post := fun _ h ↦ HDoom cands (Seam.commit I) input h)
-      fun _ hp _ ↦ hp).bind' fun _ ↦
-    (Spec.grindP (Post := fun _ h ↦ HDoom cands (Seam.commit I) input h)
-      (busGrindingBits I.μBus) (fun _ hp ↦ hp.append _) hab).bind' fun _ ↦
-    (abSpec16 I hI cands input hw hfin hcard hlt).bind' fun ab ↦
-      if h : ab.1.length = 2 ^ busBits then
-        ((gkrSpec I cands (input, (toAlpha ab.1, ab.2)) hI hfin hcard hμ he hT hlam).bind'
-          fun r ↦ busTailSpec I hI cands input layout hLk o₀ hs hbc hlb K ab.1 h ab.2 r).mono
-          (fun _ hp ↦ hp.2) (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl
-      else specOfFalse fun _ hp ↦ h hp.1
-
-end Phase
-
-end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- Zkvm/EndToEnd/Front/TablePhase.lean
-section
-
-/-!
-# The table sumcheck on doom
-
-`tablePhase layout bus` (`crates/verifier/src/lib.rs` and `bus.rs`) is the oracle
-protocol's `tableSumcheck` (`Snark.M3.TableSumcheck`) on the wire: a grind for the batch's
-degree, which the protocol does not have, the batching challenge `ξ`, the plain sumcheck of four coefficients per round (one left out on the wire), the evaluations
-of every table's columns, and the final check. Its doom is stated on the protocol's relations at the
-protocol's statement `(input, busOut …)` of what the bus phase read (`BusWit`):
-
-* `ξ`: from the bus seam to the sumcheck's input relation, charged `L₀ · (B + 2) / |E|`
-  (`xi_escape`);
-* the rounds: `wireSumcheckSpec` on the protocol's family, each charged `L₀ · 3 / |E|`;
-* the evaluations and the check: the protocol's last message and its check (`finalValues_keep`),
-  to the table seam at `tableOut`.
-
-The program computes the target, the final check's value and the claims its own way. The four
-identities that make them the protocol's are `TableFid` (the number of rounds is `τ_max`; the
-target is the protocol's batched claim; the final check's value is the protocol's formula; every
-claim of the protocol's output is among the program's, through a column numbering `colOf`); they
-are statements about the instance and the layout only, discharged for leanISA separately.
--/
-
-namespace LeanVM.Protocol.EndToEnd.Front
-
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open Snark.TableSumcheck
-open CompPoly CMlPolynomialEval OracleComp OracleSpec
-open scoped NNReal ENNReal
-
-@[expose] public section
-
-/-! ## The program's quantities -/
+/-! ## The table phase's quantities and identities -/
 
 /-- The number of constraints, `Σ n_constraints`. -/
 def nCons : ℕ := (tables.map Table.nConstraints).sum
@@ -802,21 +144,38 @@ def rowsOf (layout : Verifier.Layout) (bus : BusResult) (point : List E) :
   List.zip tables (List.zip layout.tableLogHeights
     (List.zip bus.forms (Verifier.tableWeights layout.tableLogHeights bus.point point)))
 
+/-- The grind before `ξ`: for the batch's degree in `ξ`, its `n_constraints + N_TREES` powers less
+one (`lib.rs`). -/
+def xiGrindBits : ℕ := grindingBits (nCons + nTrees - 1)
+
+/-- The error of the combiner of leanVM's three trees over at most `L₀` candidates,
+`L₀ · 2 / |E|`: `Snark.Piop.lambdaError 3` (`lambdaError_eq`). -/
+noncomputable def lambdaError (L₀ : ℕ) : ℝ≥0∞ :=
+  L₀ * ((((3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
+
+theorem lambdaError_eq (L₀ : ℕ) : lambdaError L₀ = Snark.Piop.lambdaError 3 L₀ := rfl
+
 theorem tables_width_pos : ∀ t ∈ tables, 0 < t.width := by decide
 
 theorem rowsOf_width_pos (layout : Verifier.Layout) (bus : BusResult) (point : List E) :
     ∀ r ∈ rowsOf layout bus point, 0 < r.1.width := fun _ hr ↦
   tables_width_pos _ (List.of_mem_zip hr).1
 
-variable (I : OracleInstance) (hI : Bus.Conditions I) (cands : Word → Set (∀ i, TheOracle I i))
-  (input : I.Stmt) (layout : Verifier.Layout)
+variable (I : OracleInstance) (hI : Bus.Conditions I) (input : I.Stmt) (layout : Verifier.Layout)
+
+/-- The grand product's last statement on what the bus phase read. -/
+def BusWit.layer (w : BusWit) : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus :=
+  Snark.Piop.layerStmtOf 3 (input, (M3.Generic.toAlpha w.alphas, w.beta)) I.μBus ⟨w.values, w.point⟩
+
+/-- The boundary values as the protocol's message. -/
+def BusWit.vals (w : BusWit) : Vector E I.busClaims := vecOf I.busClaims (w.memory ++ [w.mf, w.bf])
 
 /-- The protocol's statement after the bus phase, on what it read. -/
-def busStmt (w : BusWit) : I.Stmt × BusOut I := (input, Bus.busOut hI (w.layer I input) (w.vals I))
+def busStmt (w : BusWit) : I.Stmt × Snark.BusOut I := (input, Bus.busOut hI (w.layer I input) (w.vals I))
 
 /-- The sumcheck's statement after its rounds. -/
 def tableStmt (w : BusWit) (ξ : E) (ch : List E) (claim : E) :
-    SumcheckRound.Stmt (Data I) E I.τmax :=
+    SumcheckRound.Stmt (TableSumcheck.Data I) E I.τmax :=
   ((busStmt I hI input w, ξ), (vecOf I.τmax ch, claim))
 
 /-- **The program's computations are the protocol's**: the identities between the table phase's
@@ -827,17 +186,17 @@ structure TableFid (colOf : I.ColumnId → ℕ) (w : BusWit) : Prop where
   rounds : layout.tableLogHeights.foldl max 0 = I.τmax
   /-- The target is the protocol's batched claim. -/
   target : ∀ ξ, dot (fpsOf ξ) (w.result layout).totals =
-    powerBatch (claimed I (busStmt I hI input w)) ξ
+    powerBatch (TableSumcheck.claimed I (busStmt I hI input w)) ξ
   /-- The final check's value is the protocol's formula. -/
   formula : ∀ ξ (ch : List E) (evs : List (List E)), ch.length = I.τmax →
     ReadShape (rowsOf layout (w.result layout) ch.reverse) evs →
     (refTableTerms (cpsOf ξ) (fpsOf ξ) ch.reverse (rowsOf layout (w.result layout) ch.reverse) evs
-      0 0 []).1 = formula I (busStmt I hI input w, ξ) (vecOf I.τmax ch).reverse
+      0 0 []).1 = TableSumcheck.formula I (busStmt I hI input w, ξ) (vecOf I.τmax ch).reverse
         (vecOf I.tableColumns evs.flatten)
   /-- The protocol's output claims are among the program's. -/
   claims : ∀ ξ (ch : List E) (claim : E) (evs : List (List E)), ch.length = I.τmax →
     ReadShape (rowsOf layout (w.result layout) ch.reverse) evs →
-    ∀ c ∈ (tableOut I (tableStmt I hI input w ξ ch claim)
+    ∀ c ∈ (TableSumcheck.tableOut I (tableStmt I hI input w ξ ch claim)
       (vecOf I.tableColumns evs.flatten)).2.columns.toList,
       (⟨colOf c.col, c.point.toList, c.value⟩ : Verifier.ColumnClaim) ∈
         (w.result layout).claims ++ (refTableTerms (cpsOf ξ) (fpsOf ξ) ch.reverse
@@ -845,132 +204,107 @@ structure TableFid (colOf : I.ColumnId → ℕ) (w : BusWit) : Prop where
   /-- Every table has a row of the loop, so the final values are read after the last round. -/
   rows : ∀ pt, rowsOf layout (w.result layout) pt ≠ []
 
-/-- **The table seam on the wire**: the protocol's output at what was read is doomed, its input
-statement is `input`, its claims are among the program's, and it is the table sumcheck's output
-(`tableOut`) at some final statement and values: its claims are the bus phase's and one per column
-of every sumcheck table at the point's low coordinates. -/
-def TablePost (colOf : I.ColumnId → ℕ) (claims : List Verifier.ColumnClaim) (h : List Ev) : Prop :=
-  ∃ (W : Word) (tout : I.Stmt × TableOut I), firstWord h = some W ∧
-    RelDoom (cands W) (Seam.table I) tout ∧ tout.1 = input ∧
-    (∀ c ∈ tout.2.columns.toList, (⟨colOf c.col, c.point.toList, c.value⟩ : Verifier.ColumnClaim) ∈
-      claims) ∧
-    ∃ (st : SumcheckRound.Stmt (Data I) E I.τmax) (v : Vector E I.tableColumns),
-      tout = tableOut I st v
+/-! ## The boundary hook -/
 
-variable {εmax : ℝ≥0∞}
+/-- The claims' values of leanVM's hook return: the memory values and the final counters. -/
+theorem leanVmHookRet_values (layout : Verifier.Layout) (weights point memory : List E)
+    (mf bf share : E) (bytecodePoint : List E) (hm : memory.length = 2) :
+    (leanVmHookRet layout weights point memory mf bf share bytecodePoint).1.map
+        (·.value) = memory ++ [mf, bf] := by
+  match memory, hm with
+  | [a, b], _ => rfl
 
-/-- What the table sumcheck's rounds and final values give: the evaluations read, the claims
-the program makes of them, and the table seam's doom at the protocol's output. -/
-def TableSumcheckPost (w : BusWit) (ξ : E) (claims' : List Verifier.ColumnClaim) (h : List Ev) :
-    Prop :=
-  ∃ ch claim evs, ReadShape (rowsOf layout (w.result layout) ch.reverse) evs ∧
-    ch.length = I.τmax ∧
-    claims' = (refTableTerms (cpsOf ξ) (fpsOf ξ) ch.reverse
-      (rowsOf layout (w.result layout) ch.reverse) evs 0 0 []).2 ∧
-    HDoom cands (Seam.table I) (tableOut I (tableStmt I hI input w ξ ch claim)
-      (vecOf I.tableColumns evs.flatten)) h
+/-- **leanVM's hook read into an instance**: the boundary values are the claims' values (the
+memory limbs and the final counters), and a good return is one on two memory limbs whose share is
+the bytecode's true share. -/
+def leanVmHookFid (pd : Digest256) : HookFid (leanVmW pd) I where
+  vals hk := vecOf I.busClaims (hk.1.map (·.value))
+  Good layout alphas point hk := ∃ (memory : List E) (mf bf share : E) (bytecodePoint : List E),
+    memory.length = 2 ∧
+    share = shareTotal (vecOf (2 ^ 4) alphas)
+      (slotValues layout.bytecode (point.take layout.logBytecode)) ∧
+    hk = leanVmHookRet layout alphas point memory mf bf share bytecodePoint
 
-theorem sumcheckLead_mono (eqs : List (Option E)) {T T' : ℝ≥0∞} (h : T ≤ T') :
-    sumcheckLead eqs T ≤ sumcheckLead eqs T' := by
-  cases eqs <;> simp [sumcheckLead, h]
+/-- The boundary values of leanVM's hook return are the memory values and the final counters. -/
+theorem vals_leanVmHookRet (pd : Digest256) (layout : Verifier.Layout)
+    (weights point memory : List E) (mf bf share : E) (bytecodePoint : List E)
+    (hm : memory.length = 2) :
+    (leanVmHookFid I pd).vals (leanVmHookRet layout weights point memory mf bf share
+      bytecodePoint) = vecOf I.busClaims (memory ++ [mf, bf]) :=
+  congrArg (vecOf I.busClaims) (leanVmHookRet_values layout weights point memory mf bf share
+    bytecodePoint hm)
 
-theorem rowsLead_eq_zero {rows : List (Table × ℕ × List Form × E)} (h : rows ≠ []) (T : ℝ≥0∞) :
-    rowsLead rows T = 0 := by
-  cases rows with
-  | nil => exact absurd rfl h
-  | cons _ _ => rfl
+/-- The boundary values of a read's generic form are the read's. -/
+theorem vals_toGen (pd : Digest256) (w : BusWit) (hm : w.memory.length = 2) :
+    (leanVmHookFid I pd).vals (w.toGen pd layout).hook = w.vals I :=
+  vals_leanVmHookRet I pd layout _ _ _ _ _ _ _ hm
 
-/-- **The table sumcheck's rounds and final values** (`table_sumcheck`, `bus.rs`),
-from doom on the sumcheck's input relation after `ξ`: the plain sumcheck, each round charged
-`L₀ · 3 / |E|`, then the evaluations and the final check. The evaluations are read after the last round, so
-the last round's group does not carry the follower's lead `T`. -/
-noncomputable def tableSumcheckSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
-    (fid : TableFid I hI input layout colOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
-    (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) {T : ℝ≥0∞}
-    (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax) (ξ : E) :
-    Spec (Verifier.tableSumcheckClaims layout.tableLogHeights (w.result layout).forms (cpsOf ξ)
-        (fpsOf ξ) (w.result layout).point (dot (fpsOf ξ) (w.result layout).totals))
-      (HDoom cands (SumcheckRound.rel (tableFamily I) 0)
-        ((busStmt I hI input w, ξ), (#v[], dot (fpsOf ξ) (w.result layout).totals)))
-      (TableSumcheckPost I hI cands input layout w ξ) εmax
-      (sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T) T :=
-  let s := busStmt I hI input w
-  let bus := w.result layout
-  let n := layout.tableLogHeights.foldl max 0
-  ((wireSumcheckSpec (T := 0) (tableFamily I) cands (tableFamily_consistent I hd)
-    (tableFamily_sound I) hfin hcard (by norm_num) (by rwa [add_zero]) (s, ξ) (List.replicate n none) 0 #v[]
-    (dot (fpsOf ξ) bus.totals) (by simp [n, fid.rounds]) (fun k hk ↦ by
-      have hk' : k < I.τmax := by simpa [n, fid.rounds] using hk
-      simp [tableFamily, Sumcheck.familyInv, Sumcheck.domain, Sumcheck.unitWeights, wireDomain,
-        hk'])).bind' fun ⟨ch, claim⟩ ↦
-    let P := SumcheckPost (tableFamily I) cands (s, ξ) I.τmax #v[] (ch, claim)
-    let rows := rowsOf layout bus ch.reverse
-    ((tableTermsSpec hT P (fun _ _ hp ↦ ⟨hp.1, hp.2.append _⟩) (cpsOf ξ) (fpsOf ξ) ch.reverse
-      rows (rowsOf_width_pos layout bus _) 0 0 []).mono (fun _ hp ↦ hp) (fun _ _ hp ↦ hp) le_rfl
-      (le_of_eq (rowsLead_eq_zero (fid.rows _) T)) le_rfl).bind' fun ⟨final, claims⟩ ↦
-    (Spec.require (c := final = claim) (Post := fun _ h ↦ ∃ evs, ReadShape rows evs ∧
-        ch.length = I.τmax ∧
-        claims = (refTableTerms (cpsOf ξ) (fpsOf ξ) ch.reverse rows evs 0 0 []).2 ∧
-        HDoom cands (Seam.table I) (tableOut I (tableStmt I hI input w ξ ch claim)
-          (vecOf I.tableColumns evs.flatten)) h)
-      (fun _ hp hc ↦ by
-        obtain ⟨evs, hs, heq, hlen, W, hW, hR⟩ := hp
-        have hl : ch.length = I.τmax := by simpa using hlen
-        have hfst := congrArg Prod.fst heq
-        have hsnd := congrArg Prod.snd heq
-        simp only at hfst hsnd
-        refine ⟨evs, hs, hl, hsnd, W, hW, finalValues_keep I hR _ ?_⟩
-        rw [Sumcheck.finalCheck, decide_eq_true_eq]
-        show formula I (s, ξ) (vecOf I.τmax ch).reverse (vecOf I.tableColumns evs.flatten) = claim
-        rw [← fid.formula ξ ch evs hl hs, ← hfst, hc])).bind' fun _ ↦
-    (Spec.ret (Post := TableSumcheckPost I hI cands input layout w ξ) claims).mono
-      (fun _ ⟨evs, hs, hl, hc, hD⟩ ↦ ⟨ch, claim, evs, hs, hl, hc, hD⟩) (fun _ _ h ↦ h) le_rfl
-      le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (sumcheckLead_mono _ zero_le) le_rfl
+variable {εmax : ℝ≥0∞} (cands : List Ev → Option (Set (∀ i, TheOracle I i)))
 
 open Classical in
-/-- The grind before `ξ`: for the batch's degree in `ξ`, its `n_constraints + N_TREES` powers less
-one (`lib.rs`). -/
-def xiGrindBits : ℕ := grindingBits (nCons + nTrees - 1)
+/-- **leanVM's boundary hook's specification**: the memory limbs and the final counters (the
+protocol's last message, `values_keep`), then the bytecode's share (`shareCheckSpec`, through one
+candidate oracle `o₀`; each of its rounds' challenges at `2/|E|`). The bytecode has
+`2 ^ (logBytecode + busBits)` words and its log-size is within the push side's depth, as
+`build_layout` makes them. -/
+noncomputable def leanVmHookSpec (pd : Digest256) (hs : Snark.EndToEnd.Front.CandsStable cands)
+    (o₀ : ∀ i, TheOracle I i) (he : roundError 1 2 + 0 ≤ εmax)
+    (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
+    (hlb : layout.logBytecode ≤ I.μBus) :
+    HookSpec (leanVmW pd) I hI (leanVmHookFid I pd) cands input layout εmax :=
+  fun alphas beta point values T hT _ hpl _ ↦
+  let ℓ := Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩
+  let P : List Ev → Prop := CDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ
+  have hP : ∀ h x, P h → P (h ++ [Ev.read x]) := fun _ _ hp ↦ hp.append hs _
+  Spec.congr (leanVmHook_eq computedBytecodeValue layout alphas point).symm <|
+  (readNSuccSpec P hP zero_le 1).bind' fun memory ↦
+  (Spec.readE (Post := fun _ h ↦ memory.length = 2 ∧ P h)
+    (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) zero_le).bind' fun mf ↦
+  let P' : E → List Ev → Prop := fun bf h ↦ memory.length = 2 ∧
+    CDoom cands (Seam.bus I) (input, Bus.busOut hI ℓ (vecOf I.busClaims (memory ++ [mf, bf]))) h
+  (Spec.readE (Post := P')
+    (fun _ bf hp ↦ by
+      obtain ⟨hm, C, hC, hR⟩ := hp
+      exact ⟨hm, C, hs _ _ C hC, values_keep I hI hR _⟩) zero_le).bind' fun bf ↦
+  (shareCheckSpec (T := T) I o₀
+      (by rw [hbc, List.length_take, hpl, Nat.min_eq_left hlb]; rfl) (P' bf)
+      (fun _ l hp ↦ ⟨hp.1, hp.2.append hs l⟩) hT he).bind' fun r ↦
+  (Spec.ret (Post := fun hk h ↦ (leanVmHookFid I pd).Good layout alphas point hk ∧
+      CDoom cands (Seam.bus I) (input, Bus.busOut hI ℓ ((leanVmHookFid I pd).vals hk)) h)
+    (leanVmHookRet layout alphas point memory mf bf r.1 r.2.1)).mono
+    (fun _ hp ↦ ⟨⟨memory, mf, bf, r.1, r.2.1, hp.1.1, hp.2, rfl⟩, by
+      rw [vals_leanVmHookRet I pd layout alphas point memory mf bf r.1 r.2.1 hp.1.1]
+      exact hp.1.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
-/-- **The table sumcheck** (`tablePhase`, `lib.rs`, `bus.rs`) after the bus phase
-read `w`: from the bus seam at `w` to the table seam on the wire. `ξ`, after a grind of
-`xiGrindBits` bits (`hxi`, the discounted bound), is charged `L₀ · (B + 2) / |E|`, each round
-`L₀ · 3 / |E|`. -/
-noncomputable def tablePhaseSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
-    (fid : TableFid I hI input layout colOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
-    (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) {T : ℝ≥0∞}
-    (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax)
-    (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError I L₀ +
-      sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T) ≤ εmax) :
-    Spec (tablePhaseClaims layout (w.result layout)) (BusAt I hI cands input layout w)
-      (TablePost I cands input colOf) εmax
-      (if xiGrindBits = 0 then
-        xiError I L₀ + sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T
-      else 0) T :=
-  let s := busStmt I hI input w
-  (Spec.grindP (Post := fun _ h ↦ BusAt I hI cands input layout w h) xiGrindBits
-    (fun _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2.append _⟩) hxi).bind' fun _ ↦
-  (Spec.sampleE (xiError I L₀) (Post := fun ξ h ↦ HDoom cands
-      (SumcheckRound.rel (tableFamily I) 0)
-      ((s, ξ), (#v[], dot (fpsOf ξ) (w.result layout).totals)) h)
-    (fun h₀ hp ↦ by
-      obtain ⟨-, -, -, -, W, hW, hR⟩ := hp
-      refine le_trans ?_ (xi_escape I (hfin W) (hcard W) s hR)
-      gcongr with ξ _
-      intro hD
-      refine ⟨W, firstWord_append hW _, ?_⟩
-      rw [fid.target ξ, tableFamily_rel_zero]
-      exact hD)).bind' fun ξ ↦
-  (tableSumcheckSpec I hI cands input layout colOf w fid hd hfin hcard he hT ξ).bind'
-    fun tableClaims ↦
-  (Spec.ret (Post := TablePost I cands input colOf) ((w.result layout).claims ++ tableClaims)).mono
-    (fun _ hp ↦ by
-      obtain ⟨ch, claim, evs, hs, hl, rfl, W, hW, hR⟩ := hp
-      exact ⟨W, _, hW, hR, rfl, fid.claims ξ ch claim evs hl hs, _, _, rfl⟩) (fun _ _ h ↦ h)
-      le_rfl le_rfl
-    le_rfl
+/-! ## The identities as the generic ones -/
+
+/-- A claim of the protocol as the program's, through a column numbering. -/
+def refClaim (colOf : I.ColumnId → ℕ) (c : Snark.ColumnClaim I) : Verifier.ColumnClaim :=
+  ⟨colOf c.col, c.point.toList, c.value⟩
+
+/-- **The leanISA identities are the generic ones** at the read's generic form, the memory values
+two. -/
+theorem tableFid_gen (pd : Digest256) (colOf : I.ColumnId → ℕ) (w : BusWit)
+    (hm : w.memory.length = 2) (fid : TableFid I hI input layout colOf w) :
+    Snark.M3.Generic.TableFid (leanVmW pd) I hI (leanVmHookFid I pd) input layout
+      (refClaim I colOf) (w.toGen pd layout) := by
+  have hv := vals_toGen I layout pd w hm
+  have hs : Snark.M3.Generic.busStmt (leanVmW pd) I hI (leanVmHookFid I pd) input
+      (w.toGen pd layout) = busStmt I hI input w := by
+    simp only [Snark.M3.Generic.busStmt, busStmt, hv]
+    rfl
+  have ht : ∀ ξ ch claim, Snark.M3.Generic.tableStmt (leanVmW pd) I hI (leanVmHookFid I pd) input
+      (w.toGen pd layout) ξ ch claim = tableStmt I hI input w ξ ch claim := fun ξ ch claim ↦ by
+    simp only [Snark.M3.Generic.tableStmt, tableStmt, hs]
+  refine ⟨tables_width_pos, fid.rounds, fun ξ ↦ ?_, fun ξ ch evs hch hsh ↦ ?_,
+    fun ξ ch claim evs hch hsh c hc ↦ ?_, fid.rows⟩
+  · rw [hs]
+    exact fid.target ξ
+  · rw [hs, ← refTableTerms_eq_gen]
+    exact fid.formula ξ ch evs hch hsh
+  · rw [ht] at hc
+    rw [← refTableTerms_eq_gen]
+    exact fid.claims ξ ch claim evs hch hsh c hc
 
 end
 end LeanVM.Protocol.EndToEnd.Front
-
-end

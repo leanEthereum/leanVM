@@ -43,12 +43,6 @@ variable (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (layout : Ver
 /-- The Keccak reduction's lead is within `εmsg`. -/
 theorem keccakLead_le_εmsg : keccakLead ≤ εmsg := le_εmsg (mul_errE_one 6) (by norm_num)
 
-/-- A history with a commitment has a first word. -/
-theorem firstWord_of_commits {h : List Ev} (hc : commits h ≠ []) : ∃ W, firstWord h = some W := by
-  rcases hcs : commits h with _ | ⟨c, cs⟩
-  · exact absurd hcs hc
-  · exact ⟨c.2.2, by simp [firstWord, hcs]⟩
-
 /-! ## The M3 front -/
 
 /-- **The M3 front**: the bus, the table sumcheck and the public input, returning the claims of the
@@ -95,8 +89,7 @@ theorem m3Front_sound (hs : s.Admissible prog) :
   ClaimReduction.sound_of_spec
     (fun _ q ↦ ((m3FrontSpecAt (S := {q}) input hs (Set.finite_singleton q) (by simp)).congr
       (m3Front_prog _ _).symm).mono
-      (fun _ hp ↦ ⟨firstWord_of_commits hp.1, fun q' hq' ↦ by
-        rw [Set.mem_singleton_iff.1 hq']; exact hp.2⟩)
+      (fun _ hp q' hq' ↦ by rw [Set.mem_singleton_iff.1 hq']; exact hp.2)
       (fun _ _ ⟨_, pt, hout, hd⟩ hin ↦ hd q rfl (hin pt hout)) le_rfl le_rfl le_rfl)
     (fun _ _ _ _ h ↦ by
       rw [m3Front_prog] at h
