@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Main.L5E
 public import LeanVM.Guest.B1.Main.VsDeployedE
 public import LeanVM.Guest.B1.Sig.XmssSegComplete
 public import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
+public import LeanVM.Guest.Deployed.ArmBound
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
