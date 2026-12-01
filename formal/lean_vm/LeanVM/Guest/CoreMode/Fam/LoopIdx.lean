@@ -68,12 +68,12 @@ noncomputable def chkST (α : Bool) (cert : ℕ → Cert) (om : ℕ → ℕ) (j 
   | _ => chkS α cert om j fn
 
 /-- A vector certificate's tail from the loop end `en`. -/
-def _root_.LeanVM.Guest.Memory.CertV.tailT (en : Option (Option ℕ)) : CertV → Bool
+def _root_.LeanVM.Core.Memory.CertV.tailT (en : Option (Option ℕ)) : CertV → Bool
   | .loop endc .. => en == some endc
   | _ => true
 
 /-- A scalar certificate's tail from the loop end `en`. -/
-def _root_.LeanVM.Guest.Memory.Cert.tailT (en : Option (Option ℕ)) : Cert → Bool
+def _root_.LeanVM.Core.Memory.Cert.tailT (en : Option (Option ℕ)) : Cert → Bool
   | .loop endc .. => en == some endc
   | _ => true
 
