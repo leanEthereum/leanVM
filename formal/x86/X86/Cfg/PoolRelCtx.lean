@@ -73,7 +73,7 @@ caller's stack bound `D` (chosen at the dispatch's call site, as `D`'s other con
 structure CtxOk (c : Ctx) : Prop where
   fn : ∀ pc, poolPc c.toEnv pc → pc ≠ c.F.fn
   nT : c.F.n + 4096 * c.T < 2 ^ 64
-  T32 : c.T < 2 ^ 32
+  T32 : c.T ≤ 2 ^ 32
   D : 152 + c.F.stack ≤ c.D
   stk : 88 + c.F.stack ≤ c.stk
   sub : ∀ s e p, s < e → e ≤ c.F.n → c.F.out s e c.m0 p → c.F.out 0 c.F.n c.m0 p

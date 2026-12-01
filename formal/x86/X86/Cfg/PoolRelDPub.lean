@@ -216,7 +216,7 @@ theorem dpub_cont {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
     (hq : PubCase c q q' o n v) (hqa : a.qd = q) {t : Thread} (ht : x.1.1.threads c.i0 = some t)
     (hbj : x.2 c.i0 = false) (hst : t.status = dStatus ps.d) (hB : DBase c 0 1 (locOf x.1.1 x.1.2 c.i0 t))
     (hJ : dJob c false (locOf x.1.1 x.1.2 c.i0 t))
-    (hseg : ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c false s →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c false s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .publish q', dW c, fun _ ↦ True⟩)
     {xv : Int} (hx : wordIs (Mem.storeInt x.1.1.mem (poolA o) n xv) o n v) :
     PoolStepA c.F c.m0 U x.1 (x.1.1.after c.i0 t ⟨{ t.cpu with dmem := Mem.storeInt x.1.1.mem (poolA o) n xv },
@@ -241,7 +241,8 @@ theorem dpub_cont {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
     (words_pub h.words hph h.ghost.pool h.ghost.num hq hqa hx) hst
     (by
       rw [hloc _ rfl, hph]
-      exact hseg _ rfl ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ ⟨hJ.1, hJ.2.1, hJ.2.2.1, hJ.2.2.2⟩)
+      exact hseg _ (h.dMapL hc _) rfl
+        ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ ⟨hJ.1, hJ.2.1, hJ.2.2.1, hJ.2.2.2⟩)
   refine ⟨poolStepA_site (fun p hp ↦ hU p (poolB_store hn8 ho (by
     rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) h'.ghost.ro rfl h'.ghost.free,
     I_stut hinv h' ?_⟩

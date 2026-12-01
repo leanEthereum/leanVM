@@ -204,6 +204,132 @@ theorem RelP.dSite {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
   · rw [(h2 hb).1] at hr
     cases hr
 
+omit [Host] in
+theorem inWin2' {r : BitVec 64} {D A i : Nat} (hD : D ≤ r.toNat) (hA : A ≤ D) (hi : i < A) :
+    InRange (r - BitVec.ofNat 64 D) D (r - BitVec.ofNat 64 A + BitVec.ofNat 64 i) := by
+  unfold InRange
+  have hlt : D < 2 ^ 64 := Nat.lt_of_le_of_lt hD r.isLt
+  have e : r - BitVec.ofNat 64 A + BitVec.ofNat 64 i - (r - BitVec.ofNat 64 D) = BitVec.ofNat 64 (D - A + i) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  rw [e, BitVec.toNat_ofNat]
+  omega
+
+/-! ## The frames in a thread's local memory -/
+
+/-- The dispatcher's frame bytes are in its window with the return address. -/
+theorem dFrame_win {c : Ctx} (hc : CtxOk c) {i : Nat} (hi : i < 152) :
+    InRange (stackWin c.D c.m0) (c.D + 8) (dFrame c - 8#64 + BitVec.ofNat 64 i) := by
+  obtain ⟨hD0, -, -⟩ := hc.dstk
+  have hD := hc.D
+  have hlt : c.D < 2 ^ 64 := Nat.lt_of_le_of_lt hD0 (rspOf c.m0).isLt
+  unfold InRange stackWin dFrame
+  have e : rspOf c.m0 - 136#64 - 8#64 + BitVec.ofNat 64 i - (rspOf c.m0 - BitVec.ofNat 64 c.D) =
+      BitVec.ofNat 64 (c.D - 144 + i) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  rw [e, BitVec.toNat_ofNat]
+  omega
+
+/-- The dispatcher's frame bytes are its region's. -/
+theorem dFrame_reg {c : Ctx} (hc : CtxOk c) {i : Nat} (hi : i < 152) :
+    dRegion c (dFrame c - 8#64 + BitVec.ofNat 64 i) := .inl (dFrame_win hc hi)
+
+/-- **The dispatcher's frame in its local memory**, its region its own and mapped. -/
+theorem dMap_of {c : Ctx} (hc : CtxOk c) {σ : CState} {g : Ghost} {t : Thread}
+    (h : ∀ p, dRegion c p → g.own p = .thread c.i0 ∧ (σ.mem.get? p).isSome) : dMap c (locOf σ g c.i0 t) := by
+  intro i hi
+  obtain ⟨ho, hm⟩ := h _ (dFrame_reg hc hi)
+  show (restrictTo σ.mem (ownOf g c.i0)).get? _ |>.isSome
+  rw [rget_of ho]
+  exact hm
+
+/-- **A worker's frame in its local memory**, its region its own and mapped. -/
+theorem wMap_of {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {d : WkD} (hsp : c.stk ≤ d.sp.toNat)
+    {σ : CState} {g : Ghost} {t : Thread}
+    (h : ∀ p, wRegion c.toEnv d p → g.own p = .thread d.tid ∧ (σ.mem.get? p).isSome) :
+    wMap d (locOf σ g d.tid t) := by
+  have hk : 80 ≤ c.stk := by have := hc.stk; omega
+  refine ⟨fun i hi ↦ ?_, ?_⟩
+  · have hp : wRegion c.toEnv d (d.sp - 80#64 + BitVec.ofNat 64 i) :=
+      .inl ((inWin2' hsp hk hi).mono (Nat.le_add_right _ _))
+    obtain ⟨ho, hm⟩ := h _ hp
+    show (restrictTo σ.mem (ownOf g d.tid)).get? _ |>.isSome
+    rw [rget_of ho]
+    exact hm
+  · obtain ⟨ho, hm⟩ := h _ (.inr (he.itIn d.fs))
+    show (restrictTo σ.mem (ownOf g d.tid)).get? _ |>.isSome
+    rw [rget_of ho]
+    exact hm
+
+/-- A related state's dispatcher region: its own, mapped. -/
+theorem RelP.dreg {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (h : RelP c x ps a f)
+    (p : BitVec 64) (hp : dRegion c p) : x.1.2.own p = .thread c.i0 ∧ (x.1.1.mem.get? p).isSome := by
+  have ho := h.ghost.disp p hp
+  refine ⟨ho, ?_⟩
+  cases e : x.1.1.mem.get? p
+  · have := h.ghost.free p e
+    rw [ho] at this; cases this
+  · rfl
+
+/-- A related state's worker region: its own, mapped. -/
+theorem RelP.wreg {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (h : RelP c x ps a f)
+    {d : WkD} (hd : d ∈ a.ws) (p : BitVec 64) (hp : wRegion c.toEnv d p) :
+    x.1.2.own p = .thread d.tid ∧ (x.1.1.mem.get? p).isSome := by
+  have ho := h.ghost.wk d hd p hp
+  refine ⟨ho, ?_⟩
+  cases e : x.1.1.mem.get? p
+  · have := h.ghost.free p e
+    rw [ho] at this; cases this
+  · rfl
+
+/-- **The dispatcher's frame in its local memory**, from the ghost. -/
+theorem GhostOk.dMap {c : Ctx} (hc : CtxOk c) {ps : PS} {a : Aux} {σ : CState} {g : Ghost}
+    (hg : GhostOk c ps a σ g) (t : Thread) : dMap c (locOf σ g c.i0 t) :=
+  dMap_of hc fun p hp ↦ by
+    have ho := hg.disp p hp
+    refine ⟨ho, ?_⟩
+    cases e : σ.mem.get? p
+    · have := hg.free p e
+      rw [ho] at this; cases this
+    · rfl
+
+/-- **A worker's frame in its local memory**, from the ghost. -/
+theorem GhostOk.wMap {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {ps : PS} {a : Aux}
+    {σ : CState} {g : Ghost} (hg : GhostOk c ps a σ g) {d : WkD} (hd : d ∈ a.ws) (hsp : c.stk ≤ d.sp.toNat)
+    (t : Thread) : wMap d (locOf σ g d.tid t) :=
+  wMap_of he hc hsp fun p hp ↦ by
+    have ho := hg.wk d hd p hp
+    refine ⟨ho, ?_⟩
+    cases e : σ.mem.get? p
+    · have := hg.free p e
+      rw [ho] at this; cases this
+    · rfl
+
+/-- The dispatcher's frame in a related state's local memory. -/
+theorem RelP.dMapL {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
+    (h : RelP c x ps a f) (t : Thread) : dMap c (locOf x.1.1 x.1.2 c.i0 t) := h.ghost.dMap hc t
+
+/-- A worker's frame in a related state's local memory. -/
+theorem RelP.wMapL {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux}
+    {f : Nat → Option Run} (h : RelP c x ps a f) {d : WkD} (hd : d ∈ a.ws) (t : Thread) :
+    wMap d (locOf x.1.1 x.1.2 d.tid t) := h.ghost.wMap he hc hd (h.wStk d hd).2.1 t
+
+/-- The dispatcher's frame in its local memory after a step that keeps the domain and its region's owner. -/
+theorem RelP.dMapD {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
+    (h : RelP c x ps a f) {σ' : CState} {g' : Ghost}
+    (hdom : ∀ p, dRegion c p → (σ'.mem.get? p).isSome = (x.1.1.mem.get? p).isSome)
+    (hown : ∀ p, dRegion c p → x.1.2.own p = .thread c.i0 → g'.own p = .thread c.i0) (t : Thread) :
+    dMap c (locOf σ' g' c.i0 t) :=
+  dMap_of hc fun p hp ↦ ⟨hown p hp (h.dreg p hp).1, by rw [hdom p hp]; exact (h.dreg p hp).2⟩
+
+/-- The dispatcher's frame in its local memory after a step that keeps the memory and the ghost. -/
+theorem RelP.dMapE {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
+    (h : RelP c x ps a f) {σ' : CState} (hm : σ'.mem = x.1.1.mem) (t : Thread) : dMap c (locOf σ' x.1.2 c.i0 t) :=
+  h.dMapD hc (fun p _ ↦ by rw [hm]) (fun _ _ ho ↦ ho) t
+
 end
 
 end X86.Conc.Rel

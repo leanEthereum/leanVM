@@ -79,7 +79,7 @@ theorem RelP.dstut {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
 theorem site_dEntry {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hph : ps.d = .entry) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 15 → DBase c 0 1 s → rq s .rbx = c.F.fn.toBitVec → rq s .r13 = c.F.data →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 15 → DBase c 0 1 s → rq s .rbx = c.F.fn.toBitVec → rq s .r13 = c.F.data →
       rq s .r14 = BitVec.ofNat 64 c.F.n → rq s .rdi = BitVec.ofNat 64 c.F.n → rq s .r15 = BitVec.ofNat 64 c.T →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if c.T ≤ 1 ∨ c.F.n ≤ 1 then .inlineTask else .lockAcq)
         (if c.T ≤ 1 ∨ c.F.n ≤ 1 then (if c.F.n = 0 then 197 else 26) else 31), dW c, fun _ ↦ True⟩) {m2 : Nat} :
@@ -101,7 +101,8 @@ theorem site_dEntry {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
       (by rw [hph]; split <;> rfl) (by rw [hph]; decide) (by split <;> decide) (by rw [hph]; rfl) (by split <;> rfl)
       (fun b hb ↦ by split at hb <;> cases hb) (fun hp ↦ by split at hp <;> cases hp)
       (by rw [hst, dStatus_run (by decide), dStatus_run (by split <;> decide)]) rfl ?_)
-  exact hseg _ rfl ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
+  exact hseg _ (h.dMapE hc rfl _) rfl
+      ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
     ((get64_set64_ne _ _ (by decide)).trans h1) ((get64_set64_ne _ _ (by decide)).trans h2)
     ((get64_set64_ne _ _ (by decide)).trans h3) ((get64_set64_ne _ _ (by decide)).trans h4)
     ((get64_set64_self _ .r15 _).trans (by rw [BitVec.ofInt_natCast]))
@@ -113,7 +114,8 @@ theorem site_dStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hph : (∃ k, ps.d = .spawn k) ∨ ps.d = .publish) (hq : a.qd = 34) {r : Run} (hr : f c.i0 = some r)
     (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 35 → DBase c 0 1 s → dJob c false s → (∀ k, ps.d = .spawn k → k + 1 = c.T) →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 35 → DBase c 0 1 s → dJob c false s →
+      (∀ k, ps.d = .spawn k → k + 1 = c.T) →
       rq s .rax = BitVec.ofNat 64 (if ps.started then 1 else 0) →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c ps.d
         (if ps.started then 90 else if ps.d = .spawn 0 then 44 else 52), dW c, fun _ ↦ True⟩) :
@@ -148,7 +150,8 @@ theorem site_dStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     · rw [hinv.stPost (.inl hk), hk]; simp
   refine I_stut hinv (h.dstut hc hinv ht hbj
     (q' := if ps.started then 90 else if ps.d = .spawn 0 then 44 else 52) (by split <;> (try split) <;> decide)
-    (fun q hq9 ↦ ?_) rfl (hseg _ rfl ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df,
+    (fun q hq9 ↦ ?_) rfl (hseg _ (h.dMapE hc rfl _) rfl
+      ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df,
       hB.inTask⟩ ⟨(get64_set64_ne _ _ (by decide)).trans hJ.1, (get64_set64_ne _ _ (by decide)).trans hJ.2.1,
       (get64_set64_ne _ _ (by decide)).trans hJ.2.2.1, (get64_set64_ne _ _ (by decide)).trans hJ.2.2.2⟩ hkT ?_)) ?_
   · rw [hq]

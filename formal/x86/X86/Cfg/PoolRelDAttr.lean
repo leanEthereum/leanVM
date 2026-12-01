@@ -62,18 +62,18 @@ theorem attr_out {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64
     (hf : fn = .attrInit ∨ fn = .attrDestroy ∨ fn = .attrSetStack) {σ σ' : CState} {i : Nat} {t : Thread}
     (ht : σ.threads i = some t) (hc : (poolOracleR stk img errno stack ext).call a i σ σ') :
     σ'.live = σ.live ∧ (∀ p, (σ'.mem.get? p).isSome = (σ.mem.get? p).isSome) ∧
-      ∃ t', σ'.threads = setThread σ.threads i t' ∧ RetThread σ t t' .run := by
+      ∃ t', σ'.threads = setThread σ.threads i t' ∧ RetThread σ t t' .run ∧ reg t'.cpu .rax = 0 := by
   obtain ⟨⟨f0, t0, hf0, ht0, heff⟩, -⟩ := hc
   rw [ha] at hf0
   obtain rfl := Option.some.inj hf0
   obtain rfl := (Option.some.inj (ht0.symm.trans ht)).symm
   rcases hf with rfl | rfl | rfl
-  · obtain ⟨-, hw, t', h1, h2, -⟩ := heff
-    exact ⟨hw.1, writesIn_dom hw, t', h1, h2⟩
-  · obtain ⟨-, hw, t', h1, h2, -⟩ := heff
-    exact ⟨hw.1, writesIn_dom hw, t', h1, h2⟩
-  · obtain ⟨-, -, hw, t', h1, h2, -⟩ := heff
-    exact ⟨hw.1, writesIn_dom hw, t', h1, h2⟩
+  · obtain ⟨-, hw, t', h1, h2, h3⟩ := heff
+    exact ⟨hw.1, writesIn_dom hw, t', h1, h2, h3⟩
+  · obtain ⟨-, hw, t', h1, h2, h3⟩ := heff
+    exact ⟨hw.1, writesIn_dom hw, t', h1, h2, h3⟩
+  · obtain ⟨-, -, hw, t', h1, h2, h3⟩ := heff
+    exact ⟨hw.1, writesIn_dom hw, t', h1, h2, h3⟩
 
 omit [Host] in
 /-- A stuttering site of the dispatcher, its position moved to fewer sites left. -/
@@ -89,8 +89,9 @@ theorem site_dAttr {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat} (hph : ps.d = .spawn k) {q : Nat} (hq : a.qd = q)
     (hq3 : q = 52 ∨ q = 57 ∨ q = 67) {r : Run} (hr : f c.i0 = some r) (hat : r.at) {q' : Nat}
     (hst : stutD (.spawn k) q' < stutD (.spawn k) q)
-    (hseg : ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dSpawn c (if q = 67 then k + 1 else k) s →
-      (q = 67 → rq s .rbp = 0#64) → Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (.spawn k) q', dW c, fun _ ↦ True⟩) :
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dSpawn c (if q = 67 then k + 1 else k) s →
+      (q = 67 → rq s .rbp = 0#64) → (q ≠ 67 → rq s .rax = 0#64) →
+      Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (.spawn k) q', dW c, fun _ ↦ True⟩) :
     athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, -, hbj, hg⟩ := h.dSite hr hat
@@ -138,16 +139,17 @@ theorem site_dAttr {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     · obtain ⟨h1, h2, h3⟩ := d_scr he hc hrsp0 hfs0 (.inl hp)
       exact ⟨h1, h2, fun o j ho hj ↦ h3 o j (by unfold dSlot at ho; omega) hj⟩
     · exact d_scrK he hc hrsp0 hfs0 (.inr hp)
-  obtain ⟨hlive, hdom, t', hthr, hr'⟩ := attr_out hf hfn ht hcall
+  obtain ⟨hlive, hdom, t', hthr, hr', hrax⟩ := attr_out hf hfn ht hcall
   refine ⟨fun p hp ↦ hmine p (hm p hp), ?_⟩
   have hnp : ps.d ≠ .publish := by rw [hph]; exact fun e ↦ by cases e
   exact d_callI (d' := ps.d) (q' := q') (bud := ps.budget) he hc hU hinv h ht hbj hB rfl rfl hnp hnp
     (by rw [hph]; rfl) (by rw [hph]; rfl) (fun b hb ↦ by rw [hph] at hb; cases hb)
     (fun hp ↦ by rw [hph] at hp; cases hp) (by rw [hr'.2.2.2.2.2.2]) hr'
     (by rw [hr'.2.2.1, hph]; rfl) hthr hlive hmK hdom
-    (fun s hpc' hB' hk ↦ by
+    (fun s hs hm hpc' hB' hk ↦ by
       rw [hph]
-      exact hseg s (hpc'.trans hret) hB' (dSpawn_keep hk hS) fun e ↦ (hk.1 .rbp rfl).trans (hbp e))
+      exact hseg s hm (hpc'.trans hret) hB' (dSpawn_keep hk hS) (fun e ↦ (hk.1 .rbp rfl).trans (hbp e))
+        fun _ ↦ by subst hs; exact hrax)
     (.inr ⟨rfl, stut_qd hbj (by rw [hph, hq]; exact hst)⟩)
 
 end

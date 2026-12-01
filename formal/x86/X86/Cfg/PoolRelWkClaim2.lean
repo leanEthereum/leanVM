@@ -31,7 +31,7 @@ theorem site_wClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat} {d : WkD} {w : Wk} {b : Nat}
     (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w) (hph : w.ph = .claim b) {r : Run} (hr : f d.tid = some r)
     (hat : r.at)
-    (hseg : ∀ s, wFr c.toEnv d s → s.pc = wA c.toEnv 77 → WBase d (seenOf a.pub w) 0 s → wDrain c true s →
+    (hseg : ∀ s, wMap d s → wFr c.toEnv d s → s.pc = wA c.toEnv 77 → WBase d (seenOf a.pub w) 0 s → wDrain c true s →
       rq s .rsi = BitVec.ofNat 64 ps.counter → rq s .rax = BitVec.ofNat 64 b → 1 ≤ b → ps.counter + b < 2 ^ 64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w)
         (if c.F.n ≤ ps.counter then .fin else .task ps.counter (min (ps.counter + b) c.F.n))
@@ -174,7 +174,8 @@ theorem site_wClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     hghost hhold ?_ hlt64 ?_
     (r' := ⟨_, wGoal c d (seenOf a.pub w) (if c.F.n ≤ ps.counter then .fin else
       .task ps.counter (min (ps.counter + b) c.F.n)) (if c.F.n ≤ ps.counter then 94 else 54), wW c.toEnv d,
-      wFr c.toEnv d⟩) rfl ?_ (hseg _ ?_ rfl ?_ ?_ ?_ ?_ hb1 hlt64) (fun he ↦ absurd he hne) ?_)
+      wFr c.toEnv d⟩) rfl ?_ (hseg _
+        (hghost.wMap he hc hdm (h.wStk d hdm).2.1 _) ?_ rfl ?_ ?_ ?_ ?_ hb1 hlt64) (fun he ↦ absurd he hne) ?_)
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
     rw [getElem?_set_ne' hk] at hw''

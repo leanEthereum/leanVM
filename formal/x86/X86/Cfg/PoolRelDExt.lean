@@ -215,14 +215,15 @@ theorem d_callRel {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     (hmem : ∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → dW c p ∧ p ≠ inTaskOf c.m0.regs.fsBase.toBitVec ∧
       ∀ o j, dSlot o → j < 8 → p ≠ rspOf c.m0 - BitVec.ofNat 64 o + BitVec.ofNat 64 j)
     (hdom : ∀ p, (σ'.mem.get? p).isSome = (x.1.1.mem.get? p).isSome)
-    (hseg : ∀ s, s.pc = retOf (locOf x.1.1 x.1.2 c.i0 t).data → DBase c 0 1 s →
+    (hseg : ∀ s, s = locOf σ' (moveG x.1.2 c.i0 (fun _ ↦ False) .shared) c.i0 t' → dMap c s →
+      s.pc = retOf (locOf x.1.1 x.1.2 c.i0 t).data → DBase c 0 1 s →
       dKeep c (locOf x.1.1 x.1.2 c.i0 t) s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c d' q', dW c, fun _ ↦ True⟩) :
     ∃ f', RelP c ((σ', moveG x.1.2 c.i0 (fun _ ↦ False) .shared), x.2) { ps with d := d', budget := bud }
       { a with qd := q' } f' := by
   obtain ⟨hpc, hB', hk⟩ := d_ret he hc h hB hcpu hr (moveG_none_own x.1.2 c.i0 .shared) fun p hp ↦ (hmem p hp).2
   exact h.dcall hc hinv ht hbj hpost hnp hnp' hdtk htk hclB hctr hbud hthr hlive (fun p hp ↦ (hmem p hp).1) hdom hst'
-    (hseg _ hpc hB' hk)
+    (hseg _ rfl (h.dMapD hc (fun p _ ↦ hdom p) (fun p _ ho ↦ by rw [moveG_none_own]; exact ho) _) hpc hB' hk)
 
 /-- **The dispatcher's call scratch** meets none of its kept bytes. -/
 theorem d_scrK {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {t : Thread}
@@ -253,7 +254,8 @@ theorem d_callI {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U 
     (hmem : ∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → dW c p ∧ p ≠ inTaskOf c.m0.regs.fsBase.toBitVec ∧
       ∀ o j, dSlot o → j < 8 → p ≠ rspOf c.m0 - BitVec.ofNat 64 o + BitVec.ofNat 64 j)
     (hdom : ∀ p, (σ'.mem.get? p).isSome = (x.1.1.mem.get? p).isSome)
-    (hseg : ∀ s, s.pc = retOf (locOf x.1.1 x.1.2 c.i0 t).data → DBase c 0 1 s →
+    (hseg : ∀ s, s = locOf σ' (moveG x.1.2 c.i0 (fun _ ↦ False) .shared) c.i0 t' → dMap c s →
+      s.pc = retOf (locOf x.1.1 x.1.2 c.i0 t).data → DBase c 0 1 s →
       dKeep c (locOf x.1.1 x.1.2 c.i0 t) s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c d' q', dW c, fun _ ↦ True⟩) {m2 : Nat}
     (hmeas : Act c.F.n c.T ps .disp { ps with d := d', budget := bud } ∨

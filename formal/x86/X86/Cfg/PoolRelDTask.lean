@@ -150,18 +150,17 @@ theorem site_dTaskStartD {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 �
   obtain ⟨hpc, -, hB, -, -, hrdi, hrsi, hrdx⟩ := hg
   exact ⟨hpc, hB, hrdi, hrsi, hrdx⟩
 
-/-- **The inline task's start** (`n > 0`, the dispatcher at `F.fn` from the call at 26, the range `0..n`), its
-position past 197 (`hq`, as `site_dEntry` sets it). -/
+/-- **The inline task's start** (`n > 0`, the dispatcher at `F.fn` from the call at 26, the range `0..n`). -/
 theorem site_dTaskStartI {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState} {ps : PS}
     {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hd : ps.d = .inlineTask)
-    (hn : 0 < c.F.n) (hq : a.qd ≠ 197) {r : Run} (hr : f c.i0 = some r) (hat : r.at) :
+    (hn : 0 < c.F.n) {r : Run} (hr : f c.i0 = some r) (hat : r.at) :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   have hpo : ps.d.post = false := by rw [hd]; rfl
   have hnil : ps.done = [] := hinv.pre hpo (by rw [hd]; exact fun e ↦ by cases e)
   have h0 : c.F.n ≠ 0 := by omega
   refine site_dTaskStart (s := 0) (e := c.F.n) hc hinv h (.inr ⟨hd, hn⟩) hn (Nat.le_refl _)
     (fun p _ r hr ↦ by rw [hnil] at hr; cases hr) (fun p ho hm ↦ (h.ghost.out p ho hm).2 hpo)
-    (by rw [hd]; simp [stutD, hq]) (fun st hg ↦ ?_) hr hat
+    (by rw [hd]; exact Nat.one_pos) (fun st hg ↦ ?_) hr hat
   rw [hd] at hg
   obtain ⟨hB, hg⟩ := hg
   simp only [h0, ite_false] at hB

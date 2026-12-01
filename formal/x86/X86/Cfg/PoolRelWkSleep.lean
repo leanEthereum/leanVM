@@ -153,7 +153,7 @@ theorem site_wInc {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat} {d : WkD} {w : Wk} (hd : a.ws[k]? = some d)
     (hw : ps.ws[k]? = some w) (hph : w.ph = .inc) {r : Run} (hr : f d.tid = some r) (hat : r.at)
-    (hseg : ∀ s, wFr c.toEnv d s → s.pc = wA c.toEnv 26 → WBase d (seenOf a.pub w) 0 s →
+    (hseg : ∀ s, wMap d s → wFr c.toEnv d s → s.pc = wA c.toEnv 26 → WBase d (seenOf a.pub w) 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w) .wait 32, wW c.toEnv d, wFr c.toEnv d⟩)
     {m2 : Nat} :
     athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -180,7 +180,8 @@ theorem site_wInc {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   refine wk_sleeping hc hU hinv h hd hw ht hbj (w' := ⟨.wait, w.cur⟩) (by simp [wNext, hph]) (by rw [hph]; rfl)
     rfl rfl (by rw [hst]; rfl) rfl ?_ rfl
     ⟨hB.fs, 72, .inr (.inr (.inr (.inr (.inl ⟨26, by decide, rfl, rfl⟩)))), hB.rsp⟩
-    (hseg _ ⟨hB.fs, 72, .inr (.inr (.inr (.inr (.inl ⟨26, by decide, rfl, rfl⟩)))), hB.rsp⟩ rfl
+    (hseg _ (h.wMapL he hc (List.mem_of_getElem? hd) _)
+      ⟨hB.fs, 72, .inr (.inr (.inr (.inr (.inl ⟨26, by decide, rfl, rfl⟩)))), hB.rsp⟩ rfl
       ⟨hB.rsp, hB.fs, hB.df, hB.inTask, hB.r15, hB.rbx⟩)
   rw [hsl, BitVec.toNat_add, BitVec.ofInt_natCast, BitVec.toNat_ofNat, show (1 : BitVec 32).toNat = 1 from rfl]
   omega

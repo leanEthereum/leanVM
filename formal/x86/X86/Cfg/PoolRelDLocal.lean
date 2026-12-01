@@ -63,11 +63,11 @@ theorem site_dLocal {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx
     (hpre' : ps'.d.post = false) (hnp : ps.d ≠ .publish) (hws : ps'.ws = ps.ws) (hdone : ps'.done = ps.done)
     (hbud : ps'.budget = ps.budget) (hctr : ps'.counter = ps.counter) (hst : dStatus ps'.d = dStatus ps.d)
     (hwords : ∀ m, Words c ps a m → Words c ps' { a with qd := q' } m)
-    (hl : ∀ s, dGoal c ps.d a.qd s →
+    (hl : ∀ s, dMap c s → dGoal c ps.d a.qd s →
       lstep c.toEnv ⟨s, dGoal c ps'.d q', dW c, fun _ ↦ True⟩ (Eventually (lstep c.toEnv) Run.at)) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst0, hbj, hg⟩ := h.dSite hr hat
-  obtain ⟨hpc, hlk, hstep⟩ := hl _ hg
+  obtain ⟨hpc, hlk, hstep⟩ := hl _ (h.dMapL hc _) hg
   intro t1 ht1 _
   rw [ht] at ht1
   cases ht1
@@ -150,7 +150,7 @@ theorem site_dInline0 {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTra
     (hc : CtxOk c) {U : BitVec 64 → Prop} (hU : ∀ p, dW c p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState}
     {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hd : ps.d = .inlineTask) (hn0 : c.F.n = 0) {r : Run} (hr : f c.i0 = some r) (hat : r.at) {q' : Nat}
-    (hseg : ∀ s, s.pc = dA c.toEnv 198 → DBase c 0 0 s →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 198 → DBase c 0 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .done q', dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   have hnp : ps.d ≠ .publish := by rw [hd]; exact fun e ↦ by cases e
@@ -159,7 +159,7 @@ theorem site_dInline0 {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTra
   refine site_dLocal hX hok hc hU hinv h hr hat (ps' := { ps with d := .done }) (q' := q')
     (by show dNext _ _ _ _; unfold dNext; rw [hd]; simp only [hn0, ite_true])
     (by rw [hd]; rfl) rfl hnp rfl rfl rfl rfl (by rw [hd]; rfl)
-    (fun m hw ↦ words_quiet (ps' := { ps with d := .done }) hw hnp hnp' rfl rfl rfl rfl rfl q') fun s hg ↦ ?_
+    (fun m hw ↦ words_quiet (ps' := { ps with d := .done }) hw hnp hnp' rfl rfl rfl rfl rfl q') fun s hm hg ↦ ?_
   rw [hd] at hg
   obtain ⟨hB, hg⟩ := hg
   simp only [hn0, ite_true] at hB
@@ -191,7 +191,10 @@ theorem site_dInline0 {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTra
     bv_omega
   have hwinne : ∀ p, InRange (stackWin c.D c.m0) (c.D + 8) p → p ≠ inTaskOf c.m0.regs.fsBase.toBitVec :=
     fun p hp e ↦ hc.winIT (e ▸ hp)
-  refine ⟨fun p hp ↦ hchg p fun e ↦ hp (.inr (.inl e)), trivial, hseg _ rfl ?_⟩
+  refine ⟨fun p hp ↦ hchg p fun e ↦ hp (.inr (.inl e)), trivial, hseg _ (fun i hi ↦ ?_) rfl ?_⟩
+  · show (Mem.storeInt m.dmem _ _ _).get? _ |>.isSome
+    rw [hchg _ (hwinne _ (dFrame_win hc hi))]
+    exact hm i hi
   have hld : ∀ o, o ≤ c.D → Mem.loadInt (Mem.storeInt m.dmem (Sym.fsAddr m inTaskLabel) 1
       (((0 : Int64).toBitVec.truncate 8).toInt)) (rspOf c.m0 - BitVec.ofNat 64 o) 8 =
       Mem.loadInt m.dmem (rspOf c.m0 - BitVec.ofNat 64 o) 8 := fun o ho ↦

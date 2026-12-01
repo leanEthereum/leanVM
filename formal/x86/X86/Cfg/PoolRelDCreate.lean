@@ -43,7 +43,7 @@ theorem site_dCreate {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
     (hU : ∀ p, (dW c p ∨ c.m0.dmem.get? p = Option.none) → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS}
     {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat}
     (hph : ps.d = .spawn (k + 1)) (hq : a.qd = 64) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 65 → DBase c 0 1 s → dSpawn c (k + 1) s → rq s .rax = 0#64 →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 65 → DBase c 0 1 s → dSpawn c (k + 1) s → rq s .rax = 0#64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (.spawn k) 67, dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
       fun y ↦ (∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2)) ∨ Aborted y.1.1 := by
@@ -186,7 +186,13 @@ theorem site_dCreate {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
     rw [hnew.pc, hrdx]
     exact Int64.ofBitVec_toBitVec _
   obtain ⟨f', h'⟩ := h.spawn hc hinv hph ht hbj hk hT hl hr'.2.2.2.2.2.2 hnew hcl' hdom hr'.2.2.1 hupc
-    (by rw [hloc]; exact hseg _ (hpc'.trans hret) hB' (dSpawn_keep hk' hS) hax)
+    (by
+      rw [hloc]
+      refine hseg _ (h.dMapD hc (fun p hp ↦ hdom p fun hn ↦ ?_) (fun _ _ ho ↦ ho) _) (hpc'.trans hret) hB'
+        (dSpawn_keep hk' hS) hax
+      have := (h.dreg p hp).2
+      rw [hNU p hn] at this
+      cases this)
   refine ⟨_, hof, poolStepA_site (fun p hp ↦ ?_) h'.ghost.ro hl h'.ghost.free, .inl (I_act (i := .disp) hinv
     (by show dNext _ _ _ _; simp only [dNext, hph]; exact ⟨u.spur, by simp⟩) h')⟩
   by_cases hn : newBytes c.stk c.img u p

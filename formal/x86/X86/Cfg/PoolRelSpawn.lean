@@ -125,7 +125,7 @@ theorem RelP.spawn {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
   let rW : Run := ⟨locOf σ' g' kn u, wGoal c dn (seenOf a.pub ⟨.boot, true⟩) .boot (a.qw a.ws.length), wW c.toEnv dn,
     wFr c.toEnv dn⟩
   have hwAt : wGoal c dn (seenOf a.pub ⟨.boot, true⟩) .boot (a.qw a.ws.length) (locOf σ' g' kn u) :=
-    ⟨hpc, rfl, rfl, hnew.df⟩
+    ⟨hpc, rfl, rfl, hnew.df, by simp [seenOf, h.words.unpub (hinv.spawn _ hph).1]⟩
   have hwFr : wFr c.toEnv dn (locOf σ' g' kn u) := ⟨rfl, 0, .inl ⟨hpc, rfl⟩, (BitVec.sub_zero (rspOf u.cpu)).symm⟩
   -- other threads' bytes and owners
   have hownK : ∀ j, j ≠ kn → ∀ p, (g'.own p = .thread j ↔ g.own p = .thread j) := fun j hj p ↦ by

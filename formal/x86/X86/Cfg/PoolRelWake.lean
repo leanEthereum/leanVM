@@ -117,6 +117,31 @@ theorem run_trans {e : Env} {s : MachineState} {G1 G2 : MachineState → Prop} {
     rintro b ⟨s', rfl, hM⟩
     exact ih _ hM rfl
 
+omit [Host] in
+/-- The dispatcher's frame stays in its local memory along a step that keeps the domain. -/
+theorem dMap_dom {c : Ctx} {s s' : MachineState} (hd : ∀ p, p ∈ s'.data.dmem ↔ p ∈ s.data.dmem) (h : dMap c s) :
+    dMap c s' := fun i hi ↦ by
+  have := h i hi
+  rw [ExtHashMap.get?_eq_getElem?, ← ExtHashMap.mem_iff_isSome_getElem?] at this ⊢
+  exact (hd _).2 this
+
+/-- **Runs compose, the dispatcher's frame carried**: as `run_trans`, the continuation given the frame mapped. -/
+theorem run_transD {c : Ctx} {s : MachineState} {G1 G2 : MachineState → Prop} {W : BitVec 64 → Prop}
+    {fr : MachineState → Prop} (h : Eventually (lstep c.toEnv) Run.at ⟨s, G1, W, fr⟩) (hm : dMap c s)
+    (h2 : ∀ s', dMap c s' → G1 s' → Eventually (lstep c.toEnv) Run.at ⟨s', G2, W, fr⟩) :
+    Eventually (lstep c.toEnv) Run.at ⟨s, G2, W, fr⟩ := by
+  generalize hr : (⟨s, G1, W, fr⟩ : Run) = r at h
+  induction h generalizing s with
+  | done r hq => subst hr; exact h2 s hm hq
+  | step r M hs _ ih =>
+    subst hr
+    obtain ⟨hp, hl, hst⟩ := hs
+    refine .step _ (fun b ↦ ∃ s', b = ⟨s', G2, W, fr⟩ ∧ M ⟨s', G1, W, fr⟩ ∧ dMap c s')
+      ⟨hp, hl, Conc.step1_imp (krakenSameDom _ _ hst) fun s' ⟨hd, h1, h2', h3⟩ ↦ ⟨h1, h2', s', rfl, h3,
+        dMap_dom hd hm⟩⟩ ?_
+    rintro b ⟨s', rfl, hM, hm'⟩
+    exact ih _ hM hm' rfl
+
 theorem poolA_52_60 : poolA 52 ≠ poolA 60 := by
   rw [poolA_eq, poolA_eq]
   intro h
@@ -246,9 +271,9 @@ theorem RelP.noWait60 {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Op
         cases ht
 
 /-- **The wake on `running`, the dispatcher blocked**: it runs, at `checkR`, its run continued by `hseg`. -/
-theorem RelP.wakeRun {c : Ctx} {σ : CState} {g : Ghost} {b : Nat → Bool} {ps : PS} {a : Aux}
+theorem RelP.wakeRun {c : Ctx} (hc : CtxOk c) {σ : CState} {g : Ghost} {b : Nat → Bool} {ps : PS} {a : Aux}
     {f : Nat → Option Run} (h : RelP c ((σ, g), b) ps a f) (hd : ps.d = .blockedR)
-    (hseg : ∀ s, dGoal c .blockedR a.qd s →
+    (hseg : ∀ s, dMap c s → dGoal c .blockedR a.qd s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .checkR 178, dW c, fun _ ↦ True⟩) :
     ∃ f', RelP c (({ σ with threads := wakeThreads (poolA 60) σ.threads }, g), b) { ps with d := .checkR }
       { a with qd := 178 } f' := by
@@ -312,7 +337,7 @@ theorem RelP.wakeRun {c : Ctx} {σ : CState} {g : Ghost} {b : Nat → Bool} {ps 
     · rw [hs, hd]
       exact wakeStatus_self _
     · intro _
-      exact ⟨_, upd_self .., rfl, rfl, rfl, rfl, trivial, run_trans hev0 hseg⟩
+      exact ⟨_, upd_self .., rfl, rfl, rfl, rfl, trivial, run_transD hev0 (h.dMapL hc t) hseg⟩
   · intro k d w hdk hwk
     obtain ⟨t1, ht1, hs1, hr⟩ := h.wk k d w hdk hwk
     have hdi := hne d (List.mem_of_getElem? hdk)

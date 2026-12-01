@@ -64,7 +64,7 @@ wake (`wakeP`, the futex call at 106). -/
 theorem site_dWakeCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hph : ps.d = .wakeCheck) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 99 → DBase c 0 1 s → dJob c false s →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 99 → DBase c 0 1 s → dJob c false s →
       rq s .rax = BitVec.ofNat 64 ps.sleeping →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.sleeping = 0 then .observe else .wakeP)
         (if ps.sleeping = 0 then 108 else 106), dW c, fun _ ↦ True⟩) {m2 : Nat} :
@@ -95,7 +95,8 @@ theorem site_dWakeCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
       split <;> rfl
     rw [hcl]
     exact this
-  · refine hseg _ rfl ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
+  · refine hseg _ (h.dMapE hc rfl _) rfl
+      ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
       ⟨(get64_set64_ne _ _ (by decide)).trans hJ.1, (get64_set64_ne _ _ (by decide)).trans hJ.2.1,
         (get64_set64_ne _ _ (by decide)).trans hJ.2.2.1, (get64_set64_ne _ _ (by decide)).trans hJ.2.2.2⟩ ?_
     exact (get64_set64_self _ .rax _).trans (zext_ofInt hsl)

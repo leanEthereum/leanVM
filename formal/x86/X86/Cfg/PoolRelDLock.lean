@@ -63,7 +63,7 @@ theorem site_dLockAcq {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hph : ps.d = .lockAcq) {r : Run} (hr : f c.i0 = some r)
     (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 32 → DBase c 0 1 s → dJob c false s → s.data.status.zf = true →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 32 → DBase c 0 1 s → dJob c false s → s.data.status.zf = true →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.started then .publish else .spawn (c.T - 1)) 34, dW c,
         fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -157,7 +157,7 @@ theorem site_dLockAcq {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     · rw [hrcx']
       rfl
   · rw [hloc]
-    exact hseg _ rfl ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ hJ hzf
+    exact hseg _ (h.dMapL hc _) rfl ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ hJ hzf
 
 end
 

@@ -76,7 +76,7 @@ theorem site_dPanic {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hph : ps.d = .release) (hq : a.qd = 182) {r : Run}
     (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 183 → DBase c 0 1 s → rq s .rbx = 0#64 →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 183 → DBase c 0 1 s → rq s .rbx = 0#64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .release 184, dW c, fun _ ↦ True⟩) :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧
       ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
@@ -128,7 +128,8 @@ theorem site_dPanic {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
         | exact get_store_pool (by decide) (by decide) this
         | (rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
            exact get_store_pool (by decide) (by decide) this)) (fun p ↦ by rw [hown])]
-    exact hseg _ rfl ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
+    exact hseg _ (h.dMapL hc _) rfl
+      ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
       ((get64_set64_self _ .rbx _).trans rfl)
   · unfold stut
     have hb : x.2 c.i0 = false := hbj
@@ -191,7 +192,7 @@ theorem site_dUnlock {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hph : ps.d = .release) (hq : a.qd = 184) {r : Run}
     (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 185 → DBase c 0 1 s → rq s .rax = 1#64 → rq s .rbx = 0#64 →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 185 → DBase c 0 1 s → rq s .rax = 1#64 → rq s .rbx = 0#64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .done 0, dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
@@ -276,7 +277,9 @@ theorem site_dUnlock {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c
         · exact .inr (.inl hp))
       refine locOf_get_eq ho (by rw [hshr p (by rw [ho]; exact fun e ↦ by cases e)]; exact ho) ?_
       exact get_store_pool (by decide) (by decide) fun hb ↦ by rw [h.ghost.pool p hb] at ho; cases ho
-    exact hseg _ rfl hB' ((get64_set64_self _ .rax _).trans (zext_ofInt (n := 1) (by decide)))
+    exact hseg _ (h.dMapD hc (fun p _ ↦ dom_store h.words.lock p)
+      (fun p _ ho ↦ by by_cases hA : A p <;> simp [moveG, hA, ho]) _) rfl hB'
+      ((get64_set64_self _ .rax _).trans (zext_ofInt (n := 1) (by decide)))
       ((get64_set64_ne (r := .rax) (r' := .rbx) _ _ (by decide)).trans hrbx)
 
 end

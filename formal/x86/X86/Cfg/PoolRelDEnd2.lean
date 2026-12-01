@@ -20,6 +20,15 @@ open Std X86.End X86.Conc.Pool X86.Conc.SitesW
 
 variable [Host]
 
+/-- The dispatcher's frame in its local memory after its task's end. -/
+theorem TEnd.dMap {c : Ctx} {x : DState} {ps : PS} {a : Aux} {s e : Nat} {cpu : MachineData}
+    {win : BitVec 64 → Prop} {m1 m1' : MachineData} {σ' : CState} {g' : Ghost}
+    (T : TEnd c x ps a c.i0 s e cpu win m1 m1' σ' g') {f : Nat → Option Run} (h : RelP c x ps a f) (t : Thread) :
+    dMap c (locOf σ' g' c.i0 t) :=
+  dMap_of T.ctx fun p hp ↦ by
+    obtain ⟨ho, hm⟩ := h.dreg p hp
+    exact ⟨by rw [T.gm hm]; exact ho, T.mapx hm⟩
+
 /-- **The dispatcher's task end**, generic in the task's site. -/
 theorem site_dEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState} {ps : PS} {a : Aux}
     {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hbj : x.2 c.i0 = true)
@@ -30,7 +39,7 @@ theorem site_dEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
     (hout : ∀ p, c.F.out s e c.m0 p → (x.1.1.mem.get? p).isSome → x.1.2.own p = .thread c.i0)
     (hsite : ∀ st, dGoal c ps.d a.qd st → DBase c 8 1 st ∧ retOf st.data = ret ∧
       rq st .rsi = BitVec.ofNat 64 s ∧ rq st .rdx = BitVec.ofNat 64 e)
-    (hseg : ∀ st0 st, dGoal c ps.d a.qd st0 → st.pc = ret → DBase c 0 1 st →
+    (hseg : ∀ st0 st, dMap c st → dGoal c ps.d a.qd st0 → st.pc = ret → DBase c 0 1 st →
       (∀ r, calleeSaved r = true → rq st r = rq st0 r) →
       Eventually (lstep c.toEnv) Run.at ⟨st, dGoal c d' q', dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -79,7 +88,7 @@ theorem site_dEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
   have hst : t.status = .run := by
     rw [hs0]; rcases hcase with ⟨h1, -⟩ | ⟨h1, -⟩ <;> (rw [h1]; try rfl)
   exact I_act hinv hact (h.dEnd hcase T ht hthr rfl hst
-    (hseg _ _ hg (show retOf m1 = ret from hretEq.trans hret) hB' hcs))
+    (hseg _ _ (T.dMap h _) hg (show retOf m1 = ret from hretEq.trans hret) hB' hcs))
 
 /-- **The drain's task end** (the dispatcher's task over `s..e`): back at the load of `counter` (121). -/
 theorem site_dTaskEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState} {ps : PS}
@@ -95,7 +104,7 @@ theorem site_dTaskEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → P
     (by show dNext c.F.n c.T ps _; unfold dNext; rw [hd]; try rfl) hse.1 (Nat.le_trans hse.2 (Nat.min_le_right _ _))
     (pend_not_done hinv hpo hpend) (fun r hr ↦ tiling_apart (hinv.cover hpo) hr hpend)
     (fun p ho hm ↦ h.ghost.held c.i0 (s, e) p (h.hold.dtask s e hd) ho hm) (fun st hg ↦ ?_)
-    (fun st0 st hg0 hpc hB hcs ↦ ?_)
+    (fun st0 st _ hg0 hpc hB hcs ↦ ?_)
   · rw [hd] at hg
     obtain ⟨-, hret, hB, -, -, -, hrsi, hrdx⟩ := hg
     exact ⟨hB, hret, hrsi, hrdx⟩
@@ -112,7 +121,7 @@ theorem site_dTaskEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → P
 theorem site_dInlineEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState} {ps : PS}
     {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hbj : x.2 c.i0 = true)
     (hd : ps.d = .inlineTask) (hn : 0 < c.F.n) {q' : Nat}
-    (hseg : ∀ st, st.pc = dA c.toEnv 27 → DBase c 0 1 st →
+    (hseg : ∀ st, dMap c st → st.pc = dA c.toEnv 27 → DBase c 0 1 st →
       Eventually (lstep c.toEnv) Run.at ⟨st, dGoal c .done q', dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   have h0 : c.F.n ≠ 0 := by omega
@@ -121,7 +130,7 @@ theorem site_dInlineEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
   refine site_dEnd (s := 0) (e := c.F.n) (d' := .done) (q' := q') (ret := dA c.toEnv 27) hc hinv h hbj
     (.inr ⟨hd, rfl⟩) (by show dNext c.F.n c.T ps _; unfold dNext; rw [hd]; simp only [h0, ite_false]; try rfl)
     hn (Nat.le_refl _) (by rw [hnil]; exact List.not_mem_nil) (fun r hr ↦ by rw [hnil] at hr; cases hr)
-    (fun p ho hm ↦ (h.ghost.out p ho hm).2 hpo) (fun st hg ↦ ?_) (fun _ st _ hpc hB _ ↦ hseg st hpc hB)
+    (fun p ho hm ↦ (h.ghost.out p ho hm).2 hpo) (fun st hg ↦ ?_) (fun _ st hm _ hpc hB _ ↦ hseg st hm hpc hB)
   rw [hd] at hg
   obtain ⟨hB, hg⟩ := hg
   simp only [h0, ite_false] at hB

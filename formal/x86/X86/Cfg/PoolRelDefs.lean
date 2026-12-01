@@ -21,9 +21,10 @@ Vocabulary of `PoolRel`'s relation between the two-phase machine running the ing
 * **A worker** (`WkD`): its thread, its initial RSP and `%fs` base, its bytes (`wRegion`: the stack block and the TLS
   block `pthread_create` made).
 * **Sites** (`wGoal`, `dGoal`): per protocol control point and position (the directive index of the site the thread
-  runs to; for an external call, the index of its `callq`), the thread's registers and own bytes there. `stutW`,
-  `stutD`: the stuttering sites left before the control point's action (job loads, the attr calls, `publish`'s plain
-  stores, `release`'s `xchg` of the panic slot, a task's entry).
+  runs to; for an external call, the index of its `callq`), the thread's registers and own bytes there (a booting
+  worker's `seen` is 0: `worker_main` clears it). `stutW`, `stutD`: the stuttering sites left before the control
+  point's action (job loads, the attr calls, `publish`'s plain stores, `release`'s `xchg` of the panic slot, a task's
+  entry).
 -/
 
 namespace X86.Conc.Rel
@@ -169,6 +170,11 @@ structure WBase (d : WkD) (seen : Nat) (o : Nat) (s : MachineState) : Prop where
   r15 : rq s .r15 = 1#64
   rbx : rq s .rbx = BitVec.ofNat 64 seen
 
+/-- **A worker's frame is in its local memory**: the 80 bytes below its initial RSP (its pushes and a call's return
+slot) and its `IN_TASK` byte. -/
+def wMap (d : WkD) (s : MachineState) : Prop :=
+  Mapped s.data.dmem (d.sp - 80#64) 80 ∧ (s.data.dmem.get? (inTaskOf d.fs)).isSome
+
 /-- The drain's registers: the job's function, data and `n`, and `4T` (`T` at directive 43, before the shift). -/
 def wDrain (c : Ctx) (four : Bool) (s : MachineState) : Prop :=
   rq s .r12 = c.F.fn.toBitVec ∧ rq s .r14 = c.F.data ∧ rq s .r13 = BitVec.ofNat 64 c.F.n ∧
@@ -186,7 +192,8 @@ def callAt (l : Label) (ret : Int64) (s : MachineState) : Prop :=
 the first load of `counter`, 55 the drain's), `seen` its `seen`. -/
 def wGoal (c : Ctx) (d : WkD) (seen : Nat) (ph : WPh) (q : Nat) (s : MachineState) : Prop :=
   match ph with
-  | .boot => s.pc = lab startL ∧ rq s .rsp = d.sp ∧ s.data.regs.fsBase.toBitVec = d.fs ∧ s.data.df = false
+  | .boot => s.pc = lab startL ∧ rq s .rsp = d.sp ∧ s.data.regs.fsBase.toBitVec = d.fs ∧ s.data.df = false ∧
+      seen = 0
   | .spin b => s.pc = wA c.toEnv 16 ∧ WBase d seen 0 s ∧ rq s .rax = BitVec.ofNat 64 b ∧ b ≤ spinLimit
   | .check => s.pc = wA c.toEnv 35 ∧ WBase d seen 0 s
   | .inc => s.pc = wA c.toEnv 25 ∧ WBase d seen 0 s
@@ -221,6 +228,10 @@ def stutW (ph : WPh) (q : Nat) : Nat :=
 
 /-- The dispatcher's frame: RSP 136 below the entry's (six pushes and 88 bytes). -/
 def dFrame (c : Ctx) : BitVec 64 := rspOf c.m0 - 136#64
+
+/-- **The dispatcher's frame is in its local memory**: the 152 bytes from its call slot (8 below its frame) to its
+return address. A segment's walk stores and calls there. -/
+def dMap (c : Ctx) (s : MachineState) : Prop := Mapped s.data.dmem (dFrame c - 8#64) 152
 
 /-- The callee-saved registers `dispatch` pushed, in push order. -/
 def pushed : List Reg64 := [.rbp, .r15, .r14, .r13, .r12, .rbx]
@@ -298,7 +309,7 @@ def dGoal (c : Ctx) (d : DPh) (q : Nat) (s : MachineState) : Prop :=
 `publish`'s stores, the panic slot's `xchg`, a task's entry. -/
 def stutD (d : DPh) (q : Nat) : Nat :=
   match d with
-  | .inlineTask => if q = 197 then 0 else 1
+  | .inlineTask => 1
   | .spawn k => if q = 34 ∨ q = 67 then (if k = 0 then 1 else 3) else if q = 52 then 2 else if q = 57 then 1 else 0
   | .publish => if q = 34 then 7 else if q = 90 then 6 else if q = 91 then 5 else if q = 92 then 4 else
       if q = 93 then 3 else if q = 94 then 2 else if q = 96 then 1 else 0

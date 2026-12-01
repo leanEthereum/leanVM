@@ -83,20 +83,43 @@ theorem goal_ofR {P : PoolModel} {D : Nat} {σ : CState} {i : Nat} {t : Thread} 
       · exact .inr (.inr (.inl h))
       · exact .inr (.inr (.inr ((huses p).mpr h)))
 
+/-- **Abort carries over**: a thread aborted on the two-phase machine is aborted on the real one (a task in progress
+runs on both). -/
+theorem RelR.aborted {m0 : MachineData} {x : DState} {σr : CState} {gr : Ghost} {pf : Nat → Option PendRun}
+    {N : Nat} (hrel : RelR stack ext F m0 R0 x σr gr pf N) (h : Aborted x.1.1) : Aborted σr := by
+  obtain ⟨k, ta, hta, hab⟩ := h
+  cases hk : pf k with
+  | none =>
+    have hn := hrel.thr k hk
+    rw [hta] at hn
+    cases htr : σr.threads k with
+    | none => rw [htr] at hn; cases hn
+    | some tr =>
+      rw [htr] at hn
+      exact ⟨k, tr, htr, by rw [(normT_eq hn ∅).2.2.1]; exact hab⟩
+  | some q =>
+    obtain ⟨ta', _, hp⟩ := hrel.pend k q hk
+    rw [hp.hta] at hta; cases hta
+    rw [hp.run] at hab; cases hab
+
 /-- **The simulation**. -/
 theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hDm : KrakenSameDom)
     (hS : KrakenStores) (hX : ExtTraps O) (hKR : KeepsRunning O) (hN : InvNorm P) (hAI : AllocInA O stack ext)
     (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) {σ : CState} {i : Nat} {t : Thread}
     (hpre : DispatchPre P F D σ i t) :
     ∀ x, Eventually (astepR O F (dstate σ t) (poolU P F D σ t))
-      (fun x ↦ DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) x →
+      (fun x ↦ (DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ∨ Aborted x.1.1) x →
       ∀ pf N σr gr, RelR stack ext F (dstate σ t) R0 x σr gr pf N →
         DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr, gr) := by
   have hd : F.dpre (dstate σ t) := hpre.dpre
   have hU : ∀ p, F.ro (dstate σ t) p → ¬ poolU P F D σ t p := fun _ hro hu ↦ hu.2 hro
   intro x hx
   induction hx with
-  | done x hg => exact fun pf N σr gr hrel ↦ .done _ (.inl (goal_ofR hN hrel hg.2 hg.1))
+  | done x hg =>
+    intro pf N σr gr hrel
+    rcases hg with hg | hg
+    · exact .done _ (.inl (goal_ofR hN hrel hg.2 hg.1))
+    · exact .done _ (.inr (hrel.aborted hg))
   | step x mid hstep _ ih =>
   intro pf N σr gr hrel
   refine funEv (step := pstepR stack ext F (dstate σ t)) (Q := pQR F)

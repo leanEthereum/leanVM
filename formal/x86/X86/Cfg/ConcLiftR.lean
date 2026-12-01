@@ -188,12 +188,13 @@ def astepR (O : Oracle) (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → P
     (P : DState → Prop) : Prop :=
   (∃ i, Enabled x.1.1 i) ∧ ∀ i, Enabled x.1.1 i → athreadStepR O F m0 U x i P
 
-/-- **The pool's code, tasks allocating with their registry**. -/
+/-- **The pool's code, tasks allocating with their registry**: `dispatch`'s return with no task in progress, or Abort
+(a failed `pthread_create`). -/
 def PoolCode2R (P : PoolModel) (O : Oracle) (D : Nat) (F : TaskFamily) (G : CState → Thread → Ghost → Prop) :
     Prop :=
   ∀ σ i t g, DispatchPre P F D σ i t → G σ t g → RoOwn F (dstate σ t) g ∧
     Eventually (astepR O F (dstate σ t) (poolU P F D σ t))
-      (fun x ↦ DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ((σ, g), fun _ ↦ false)
+      (fun x ↦ (DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ∨ Aborted x.1.1) ((σ, g), fun _ ↦ false)
 
 omit [Host] in
 /-- **At the dispatch entry**: no byte that is not data memory owned by a thread, no zero-sized block, the registry

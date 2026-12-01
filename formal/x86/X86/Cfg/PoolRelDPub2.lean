@@ -27,7 +27,7 @@ theorem site_dPubStore {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk
     (hq : (q = 90 ∧ q' = 91) ∨ (q = 91 ∧ q' = 92) ∨ (q = 92 ∧ q' = 93) ∨ (q = 93 ∧ q' = 94) ∨
       (q = 94 ∧ q' = 96) ∨ (q = 96 ∧ q' = 97))
     (hqa : a.qd = q) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c false s →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c false s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .publish q', dW c, fun _ ↦ True⟩) :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
@@ -105,7 +105,7 @@ theorem site_dSetStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : Ctx
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hph : ps.d = .setStarted) {r : Run} (hr : f c.i0 = some r)
     (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 87 → DBase c 0 1 s → dSpawn c 0 s →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 87 → DBase c 0 1 s → dSpawn c 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .publish 90, dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst, hbj, hg⟩ := h.dSite hr hat
@@ -163,7 +163,7 @@ theorem site_dSetStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : Ctx
     (by rw [hst]; rfl)
     (by
       rw [hloc _ rfl]
-      exact hseg _ rfl ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
+      exact hseg _ (h.dMapL hc _) rfl ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
         ⟨hS.1, hS.2.1, hS.2.2.1, hS.2.2.2.1, hS.2.2.2.2.1, hS.2.2.2.2.2.1, hS.2.2.2.2.2.2⟩)
   refine ⟨poolStepA_site (fun p hp ↦ hU p (poolB_store (o := 64) (n := 1) (by decide) (by decide) (by
     rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) h'.ghost.ro rfl h'.ghost.free,

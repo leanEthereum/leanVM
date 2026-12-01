@@ -191,7 +191,7 @@ theorem site_wWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hseg : ∀ s, wFr c.toEnv d s → s.pc = wA c.toEnv 102 → WBase d (seenOf a.pub w) 0 s →
       Eventually (lstep c.toEnv) Run.at
         ⟨s, wGoal c d (seenOf a.pub w) (.spin spinLimit) 16, wW c.toEnv d, wFr c.toEnv d⟩)
-    (hsegD : ps.d = .blockedR → ∀ s, dGoal c .blockedR a.qd s →
+    (hsegD : ps.d = .blockedR → ∀ s, dMap c s → dGoal c .blockedR a.qd s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .checkR 178, dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x d.tid
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -235,7 +235,7 @@ theorem site_wWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
   have hU' : ∀ p, σ'.mem.get? p ≠ x.1.1.mem.get? p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p := fun p hp ↦
     hU p (.inr ⟨d, hdm, hreg p (by rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp)⟩)
   by_cases hb : ps.d = .blockedR
-  · obtain ⟨f2, h2⟩ := RelP.wakeRun h1 hb (hsegD hb)
+  · obtain ⟨f2, h2⟩ := RelP.wakeRun hc h1 hb (hsegD hb)
     have hσ := cstate_eq (σ := σ1) (σ' := σ') rfl e.symm rfl
     have hif : (if ps.d = .blockedR then DPh.checkR else ps.d) = .checkR := by simp [hb]
     rw [hif] at hact

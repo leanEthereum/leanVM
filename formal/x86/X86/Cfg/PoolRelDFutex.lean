@@ -41,7 +41,7 @@ theorem site_dWait {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hU : ∀ p, dW c p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {rr : Nat} (hph : ps.d = .waitR rr) {r : Run}
     (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 177 → DBase c 0 1 s →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 177 → DBase c 0 1 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .checkR 178, dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -85,7 +85,7 @@ theorem site_dWait {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
       (hd' : d' = .blockedR ∨ d' = .checkR) (hbud : bud + t.spur = ps.budget + t'.spur)
       (hact : Act c.F.n c.T ps .disp { ps with d := d', budget := bud }) (hr : RetThread x.1.1 t1 t' st)
       (hst' : t'.status = dStatus d')
-      (hseg' : ∀ s, s.pc = dA c.toEnv 177 → DBase c 0 1 s →
+      (hseg' : ∀ s, dMap c s → s.pc = dA c.toEnv 177 → DBase c 0 1 s →
         Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c d' q', dW c, fun _ ↦ True⟩) ↦
     d_callI (m2 := m2) he hc hU hinv h ht hbj hB hcpu (by rw [hph]; rcases hd' with rfl | rfl <;> rfl) hnp
       (by rcases hd' with rfl | rfl <;> exact fun e ↦ by cases e) (by rw [hph]; rfl)
@@ -93,12 +93,12 @@ theorem site_dWait {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
       (fun _ ↦ by
         rw [claimers_d _ _ (by rw [hph]; rcases hd' with rfl | rfl <;> rfl)]
         exact h.ctr hpo) hbud hr hst' hthr hwr.1 hmK (writesIn_dom hwr)
-      (fun s hpc' hB' _ ↦ hseg' s (hpc'.trans hret) hB') (.inl hact)
+      (fun s _ hm hpc' hB' _ ↦ hseg' s hm (hpc'.trans hret) hB') (.inl hact)
   by_cases heq : ps.running = rr
   · rcases hblk (by rw [hv', hval, heq]) with ⟨hr', -⟩ | ⟨hsp, hr', -⟩
     · exact K (d' := .blockedR) (q' := 177) rfl (.inl rfl) (by rw [hr'.2.2.2.2.2.2])
         (by show dNext _ _ _ _; simp [dNext, hph, heq]) hr' (by rw [hr'.2.2.1, hrsi']; simp [dStatus])
-        fun s hpc' hB' ↦ .done _ ⟨hpc', hB'⟩
+        fun s _ hpc' hB' ↦ .done _ ⟨hpc', hB'⟩
     · have hle := h.spur_le List.mem_cons_self ht
       exact K (d' := .checkR) (q' := 178) (bud := ps.budget - 1) (t1 := { t with spur := t.spur - 1 }) rfl (.inr rfl)
         (by rw [hr'.2.2.2.2.2.2]; simp only; omega)
@@ -113,7 +113,7 @@ theorem site_dWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (hU : ∀ p, dW c p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hph : ps.d = .wakeP) {r : Run}
     (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 107 → DBase c 0 1 s → dJob c false s →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 107 → DBase c 0 1 s → dJob c false s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .observe 108, dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2) c.F c.m0 U x c.i0
       fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -141,7 +141,7 @@ theorem site_dWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     (by rw [hph]; rfl) hnp (fun e ↦ by cases e) (by rw [hph]; rfl) rfl (fun b hb ↦ by cases hb)
     (fun _ ↦ by rw [claimers_d _ _ (by rw [hph]; rfl)]; exact h.ctr (by rw [hph]; rfl))
     (by rw [hr'.2.2.2.2.2.2]) hr' hrun rfl hwr.1 hmK (writesIn_dom hwr)
-    (fun s hpc' hB' hk ↦ hseg s (hpc'.trans hret) hB' (dJob_keep hk hJ))
+    (fun s _ hm hpc' hB' hk ↦ hseg s hm (hpc'.trans hret) hB' (dJob_keep hk hJ))
   have h2 := h1.wakePub
   have e : wakeThreads (poolA 52) σ1.threads = σ'.threads := by
     show wakeThreads (poolA 52) (setThread x.1.1.threads c.i0 t') = σ'.threads

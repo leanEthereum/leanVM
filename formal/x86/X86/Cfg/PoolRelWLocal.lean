@@ -20,19 +20,20 @@ open Std X86.End X86.Conc.Pool X86.Conc.SitesW
 variable [Host]
 
 /-- **A local action at a worker's site.** -/
-theorem site_wLocal {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx} (hc : CtxOk c)
+theorem site_wLocal {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTraps O) (hok : ProgStoresOk)
+    (hc : CtxOk c)
     {U : BitVec 64 → Prop} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps)
     (h : RelP c x ps a f) {k : Nat} {d : WkD} {w w' : Wk} (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w)
     (hU : ∀ p, wW c.toEnv d p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {r : Run} (hr : f d.tid = some r) (hat : r.at)
     (hn : wNext c.F.n ps w w' ps) (hwk : w.ph.work = false) (hwk' : w'.ph.work = false)
     (hs : w'.ph.sleep = w.ph.sleep) (hcur : w'.cur = w.cur) (hst' : wStatus w'.ph = wStatus w.ph) {q' : Nat}
-    (hl : ∀ s, wGoal c d (seenOf a.pub w) w.ph (a.qw k) s →
+    (hl : ∀ s, wMap d s → wGoal c d (seenOf a.pub w) w.ph (a.qw k) s →
       lstep c.toEnv ⟨s, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩
         (Eventually (lstep c.toEnv) Run.at)) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
   obtain ⟨t, ht, hst0, hbj, hg⟩ := h.wkSite hd hw hr hat
-  obtain ⟨hpc, hlk, hstep⟩ := hl _ hg
   have hdm : d ∈ a.ws := List.mem_of_getElem? hd
+  obtain ⟨hpc, hlk, hstep⟩ := hl _ (h.wMapL he hc hdm _) hg
   have hne := h.wk_ne hdm
   intro t1 ht1 _
   rw [ht] at ht1
@@ -128,25 +129,26 @@ theorem site_wLocal {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx
     simp [a', seenOf, hcur]
 
 /-- **A worker's first step** (`start`'s entry, its `pushq`): `boot` to `spin`, on its run to `spin` (16). -/
-theorem site_wBoot {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx} (hc : CtxOk c)
+theorem site_wBoot {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTraps O) (hok : ProgStoresOk)
+    (hc : CtxOk c)
     {U : BitVec 64 → Prop} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps)
     (h : RelP c x ps a f) {k : Nat} {d : WkD} {w : Wk} (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w)
     (hph : w.ph = .boot) (hU : ∀ p, wW c.toEnv d p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {r : Run}
     (hr : f d.tid = some r) (hat : r.at)
-    (hl : ∀ s, wGoal c d (seenOf a.pub w) .boot (a.qw k) s →
+    (hl : ∀ s, wMap d s → wGoal c d (seenOf a.pub w) .boot (a.qw k) s →
       lstep c.toEnv ⟨s, wGoal c d (seenOf a.pub w) (.spin spinLimit) 16, wW c.toEnv d, wFr c.toEnv d⟩
         (Eventually (lstep c.toEnv) Run.at)) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x d.tid fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) :=
-  site_wLocal hX hok hc hinv h hd hw hU hr hat (w' := ⟨.spin spinLimit, w.cur⟩)
+  site_wLocal he hX hok hc hinv h hd hw hU hr hat (w' := ⟨.spin spinLimit, w.cur⟩)
     (by unfold wNext; rw [hph]; exact ⟨rfl, rfl⟩) (by rw [hph]; rfl) rfl (by rw [hph]; rfl) rfl
-    (by rw [hph]; rfl) (fun s hg ↦ hl s (by rw [hph] at hg; exact hg))
+    (by rw [hph]; rfl) (fun s hm hg ↦ hl s hm (by rw [hph] at hg; exact hg))
 
 /-- **The last spawn's `decq`** (directive 44, one thread: `spawn 0` to `setStarted`), on the run to 86. -/
 theorem site_dSpawn0 {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx} (hc : CtxOk c)
     {U : BitVec 64 → Prop} (hU : ∀ p, dW c p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux}
     {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hd : ps.d = .spawn 0) {r : Run}
     (hr : f c.i0 = some r) (hat : r.at)
-    (hl : ∀ s, dGoal c (.spawn 0) a.qd s →
+    (hl : ∀ s, dMap c s → dGoal c (.spawn 0) a.qd s →
       lstep c.toEnv ⟨s, dGoal c .setStarted 86, dW c, fun _ ↦ True⟩ (Eventually (lstep c.toEnv) Run.at))
     {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -156,7 +158,7 @@ theorem site_dSpawn0 {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ct
     (by show dNext _ _ _ _; unfold dNext; rw [hd]; exact ⟨0, rfl⟩)
     (by rw [hd]; rfl) rfl hnp rfl rfl rfl rfl (by rw [hd]; rfl)
     (fun m hw ↦ words_quiet (ps' := { ps with d := .setStarted }) hw hnp hnp' rfl rfl rfl rfl rfl 86)
-    fun s hg ↦ hl s (by rw [hd] at hg; exact hg)
+    fun s hm hg ↦ hl s hm (by rw [hd] at hg; exact hg)
 
 end
 

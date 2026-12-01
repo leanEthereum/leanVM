@@ -47,7 +47,7 @@ spent, else to `spinR (b - 1)` (162). -/
 theorem site_dSpin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     {b : Nat} (hph : ps.d = .spinR b) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 163 → DBase c 0 1 s → rq s .rax = BitVec.ofNat 64 b → b ≤ spinLimit →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 163 → DBase c 0 1 s → rq s .rax = BitVec.ofNat 64 b → b ≤ spinLimit →
       rq s .rcx = BitVec.ofNat 64 ps.running →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.running = 0 ∨ b ≤ 1 then .checkR else .spinR (b - 1))
         (if ps.running = 0 ∨ b ≤ 1 then 178 else 162), dW c, fun _ ↦ True⟩) {m2 : Nat} :
@@ -72,7 +72,8 @@ theorem site_dSpin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) 
   · intro _
     rw [claimers_d _ _ (by rw [hph]; split <;> rfl)]
     exact h.ctr hpo
-  · refine hseg _ rfl ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
+  · refine hseg _ (h.dMapE hc rfl _) rfl
+      ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
       ((get64_set64_ne _ _ (by decide)).trans hax) hbl ?_
     exact (get64_set64_self _ .rcx _).trans (zext_ofInt hrl)
 
@@ -81,7 +82,7 @@ wait on `running` (the futex call at 176). -/
 theorem site_dCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hph : ps.d = .checkR) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 179 → DBase c 0 1 s → rq s .rcx = BitVec.ofNat 64 ps.running →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 179 → DBase c 0 1 s → rq s .rcx = BitVec.ofNat 64 ps.running →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c (if ps.running = 0 then .release else .waitR ps.running)
         (if ps.running = 0 then 182 else 176), dW c, fun _ ↦ True⟩) {m2 : Nat} :
     athreadStepR O c.F c.m0 U x c.i0 fun y ↦ ∃ m' f', I c y m' f' ∧ ltM m' (μ c.F.n c.T ps, m2) := by
@@ -105,7 +106,8 @@ theorem site_dCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
   · intro _
     rw [claimers_d _ _ (by rw [hph]; split <;> rfl)]
     exact h.ctr hpo
-  · refine hseg _ rfl ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ ?_
+  · refine hseg _ (h.dMapE hc rfl _) rfl
+      ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ ?_
     exact (get64_set64_self _ .rcx _).trans (zext_ofInt hrl)
 
 /-- **The dispatcher's load of `counter`** (directive 108 after `publish`, `r15 = T`; 121 in the drain, `r15 = 4T`,
@@ -113,7 +115,8 @@ theorem site_dCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
 theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
     {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
     (hph : ps.d = .observe) {q : Nat} (hq : a.qd = q) {r : Run} (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c (q = 121) s → (q = 121 → rq s .r12 = 1#64) →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c (q = 121) s →
+      (q = 121 → rq s .r12 = 1#64) →
       rq s .rax = BitVec.ofNat 64 ps.counter →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c
         (if c.F.n ≤ ps.counter then .spinR spinLimit else .claim (batch (c.F.n - ps.counter) (4 * c.T)))
@@ -145,7 +148,7 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   have hclT : claimers ps ≤ c.T := by have := claimers_le ps; omega
   have hcl0 : dClaim ps.d = false := by rw [hph]; rfl
   refine dsite_load he hc h ht hbj (q := q) (by rcases hq' with rfl | rfl <;> decide) hpc hnp hcode (by decide) hcw ?_
-  have hev : ∀ (d' : DPh) (q' : Nat), (∀ s, s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c (q = 121) s →
+  have hev : ∀ (d' : DPh) (q' : Nat), (∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c (q = 121) s →
       (q = 121 → rq s .r12 = 1#64) → rq s .rax = BitVec.ofNat 64 ps.counter →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c d' q', dW c, fun _ ↦ True⟩) →
       Eventually (lstep c.toEnv) Run.at ⟨locOf (x.1.1.after c.i0 t ⟨({ t.cpu with dmem := x.1.1.mem } :
@@ -154,7 +157,8 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
           cpu := ({ t.cpu with dmem := x.1.1.mem } : MachineData).setReg (.low .rax .W64)
             (BitVec.ofInt _ (ps.counter : Int))
           pc := Host.addrOf (c.kd + q + 1) }, dGoal c d' q', dW c, fun _ ↦ True⟩ := fun d' q' hs ↦
-    hs _ rfl ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
+    hs _ (h.dMapE hc rfl _) rfl
+      ⟨(get64_set64_ne _ _ (by decide)).trans hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
       ⟨(get64_set64_ne _ _ (by decide)).trans hJ.1, (get64_set64_ne _ _ (by decide)).trans hJ.2.1,
         (get64_set64_ne _ _ (by decide)).trans hJ.2.2.1, (get64_set64_ne _ _ (by decide)).trans hJ.2.2.2⟩
       (fun e ↦ (get64_set64_ne _ _ (by decide)).trans (h12 e))
@@ -164,7 +168,7 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
       (by show dNext _ _ _ _; unfold dNext; rw [hph]; exact .inl ⟨hle, rfl⟩)
       (h.dquiet hc hinv ht hbj (q' := 162) (by rw [hph]; rfl) hnp (by decide) (by rw [hph]; rfl) rfl
         (fun b hb ↦ by cases hb) ?_ (by rw [hst, dStatus_run (fun e ↦ by cases e), dStatus_run (fun e ↦ by cases e)])
-        rfl (hev _ _ fun s h1 h2 h3 h4 h5 ↦ by simpa only [hle, ite_true] using hseg s h1 h2 h3 h4 h5))
+        rfl (hev _ _ fun s h0 h1 h2 h3 h4 h5 ↦ by simpa only [hle, ite_true] using hseg s h0 h1 h2 h3 h4 h5))
     intro _
     rw [claimers_d _ _ (by rw [hph]; rfl)]
     exact h.ctr hpo
@@ -174,7 +178,7 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
       (h.dquiet hc hinv ht hbj (q' := 142) (by rw [hph]; rfl) hnp (fun e ↦ by cases e) (by rw [hph]; rfl) rfl
         (fun b hb ↦ by cases hb; exact batch_le _ _) ?_
         (by rw [hst, dStatus_run (fun e ↦ by cases e), dStatus_run (fun e ↦ by cases e)])
-        rfl (hev _ _ fun s h1 h2 h3 h4 h5 ↦ by simpa only [hle, ite_false] using hseg s h1 h2 h3 h4 h5))
+        rfl (hev _ _ fun s h0 h1 h2 h3 h4 h5 ↦ by simpa only [hle, ite_false] using hseg s h0 h1 h2 h3 h4 h5))
     intro _
     have hcnt := List.countP_le_length (p := fun w : Wk ↦ wClaim w.ph) (l := ps.ws)
     have hc1 : claimers { ps with d := .claim (batch (c.F.n - ps.counter) (4 * c.T)) } = claimers ps + 1 := by

@@ -28,7 +28,7 @@ theorem site_dClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {b : Nat} (hph : ps.d = .claim b) {r : Run}
     (hr : f c.i0 = some r) (hat : r.at)
-    (hseg : ∀ s, s.pc = dA c.toEnv 143 → DBase c 0 1 s → dJob c true s → rq s .r12 = 1#64 →
+    (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv 143 → DBase c 0 1 s → dJob c true s → rq s .r12 = 1#64 →
       rq s .rsi = BitVec.ofNat 64 ps.counter → rq s .rax = BitVec.ofNat 64 b → 1 ≤ b → ps.counter + b < 2 ^ 64 →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c
         (if c.F.n ≤ ps.counter then .spinR spinLimit else .task ps.counter (min (ps.counter + b) c.F.n))
@@ -170,7 +170,8 @@ theorem site_dClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
         · exact .inr (.inl hp))
       refine locOf_get_eq ho (by rw [hshr p (by rw [ho]; exact fun e ↦ by cases e)]; exact ho) ?_
       exact get_store_pool (by decide) (by decide) fun hb ↦ by rw [h.ghost.pool p hb] at ho; cases ho
-    exact hseg _ rfl hB'
+    exact hseg _ (h.dMapD hc (fun p _ ↦ dom_store h.words.counter p)
+      (fun p _ ho ↦ by by_cases hA : A p <;> simp [moveG, hA, ho]) _) rfl hB'
       ⟨(get64_set64_ne (r := .rsi) (r' := .rbx) _ _ (by decide)).trans hJ.1,
         (get64_set64_ne (r := .rsi) (r' := .r13) _ _ (by decide)).trans hJ.2.1,
         (get64_set64_ne (r := .rsi) (r' := .r14) _ _ (by decide)).trans hJ.2.2.1,

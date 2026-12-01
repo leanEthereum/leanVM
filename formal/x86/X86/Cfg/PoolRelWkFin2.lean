@@ -60,7 +60,7 @@ theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {k : Nat} {d : WkD} {w : Wk}
     (hd : a.ws[k]? = some d) (hw : ps.ws[k]? = some w) (hph : w.ph = .fin) {r : Run} (hr : f d.tid = some r)
     (hat : r.at)
-    (hseg : ∀ s, wFr c.toEnv d s → s.pc = wA c.toEnv 95 → WBase d (seenOf a.pub w) 0 s →
+    (hseg : ∀ s, wMap d s → wFr c.toEnv d s → s.pc = wA c.toEnv 95 → WBase d (seenOf a.pub w) 0 s →
       s.data.status.zf = decide (ps.running ≤ 1) →
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w)
         (if ps.running ≤ 1 then .wakeR else .spin spinLimit) (if ps.running ≤ 1 then 101 else 16), wW c.toEnv d,
@@ -149,7 +149,8 @@ theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
         (fun e ↦ by cases e) p) rfl (List.length_set ..) rfl rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ hwords hghost hhold ?_
       h.ctrLt ?_
       (r' := ⟨_, wGoal c d (seenOf a.pub w) (if ps.running ≤ 1 then .wakeR else .spin spinLimit)
-        (if ps.running ≤ 1 then 101 else 16), wW c.toEnv d, wFr c.toEnv d⟩) rfl ?_ (hseg _ ?_ rfl ?_ ?_)
+        (if ps.running ≤ 1 then 101 else 16), wW c.toEnv d, wFr c.toEnv d⟩) rfl ?_ (hseg _
+        (hghost.wMap he hc hdm (h.wStk d hdm).2.1 _) ?_ rfl ?_ ?_)
       (fun he ↦ absurd he hne) ?_)
   · intro k' d' w'' hd' hdj hw''
     have hk : k' ≠ k := fun e ↦ by subst e; rw [hd] at hd'; cases hd'; exact hdj rfl
