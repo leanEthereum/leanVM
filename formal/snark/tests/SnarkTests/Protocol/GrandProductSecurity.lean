@@ -1,6 +1,5 @@
 import Snark.Bridges.ToArkLib.GrandProductSecurity
 import Snark.Bridges.ToArkLib.Oracles
-import Snark.M3.Slots
 import SnarkTests.Protocol.GrandProduct
 
 /-!
@@ -10,22 +9,14 @@ Over `E`, on the trees of the grand-product tests.
 
 * **The riders are tracked.** At the last layer of `gkr 1 2`, the rider `1 - x` is zero on the
   coordinates fixed so far exactly when the first combination challenge is its root.
-* **The round check is load-bearing.** Without it, the challenge of the second step's first
-  round is not knowledge sound below error one, whatever the extractor:
-  from a statement whose running claim is the family's plus one, the honest polynomial lands in
-  the next relation at every challenge.
-* **The descendants' check is load-bearing.** Without it, no security exists for the
-  descendants' message, at any error and whatever the extractor: from a statement whose final claim is the
-  family's plus one, the honest descendants are accepted into the relation after the message.
+* **The round check is load-bearing.** Without it, the challenge of the second step's first round escapes at every challenge: from a statement outside the stage's relation, whose running claim is the family's plus one, the honest polynomial lands in the next relation at every challenge (`unchecked_round_escape`).
+* **The descendants' check is load-bearing.** Without it, from a statement outside the sumcheck's final relation, whose final claim is the family's plus one, the honest descendants land in the relation after the message (`unchecked_children_escape`).
 * **Partial points.** The coordinates the state function tracks: the sumcheck challenges fill
   `ρ, …, ρ + j − 1`, the combination challenges `0, …, i − 1`, and together the whole new point.
 
 The refutations take their statement at a variable layer statement and point: a statement
 built from the hand run's values puts the trees' evaluation over `E` into a definitional
-comparison, which does not finish. They are stated at the completeness
-half's relations, `family` and `childRel`: with no riders these are the security half's,
-`familyT` at `constTrack` definitionally and `childRelT … 0` by agreement on no challenge being
-equality, so the verifier refuted is the one the security halves are proved for.
+comparison, which does not finish. They are stated at the honest relations, `family` and `childRel`: with no riders these are the soundness relations, `familyT` at `constTrack` definitionally and `childRelT … 0` by agreement on no challenge being equality, so the verifier refuted is the one soundness is proved for.
 -/
 
 namespace SnarkTests.GrandProductSecurity
@@ -61,37 +52,31 @@ def nextClaim (p : MidStmt (LayerX Unit E 3 2) E 0 4) (c : E) :
     SumcheckRound.Stmt (LayerX Unit E 3 2) E 1 :=
   SumcheckRound.next 0 p.1 (SumcheckRound.evaluate 4 p.2 c) c
 
-/-- A verifier that draws the first round's challenge without checking the polynomial has no
-knowledge error below one, whatever the extractor: from a running claim off by one, the honest
-polynomial is accepted at every challenge. -/
-theorem unchecked_round_one_le {e : ℝ≥0}
-    (S : Typed.Security (Typed.sampleChallenge NoOracle E (fun _ ↦ true) nextClaim)
-      (relMid Φ 0) (rel Φ 1) (Typed.drawErrors E e)) : 1 ≤ e := by
-  obtain ⟨x⟩ : Nonempty (LayerX Unit E 3 2) := ⟨(((), (#v[0, 0], fun _ ↦ 0)), 0)⟩
-  exact Typed.sampleChallenge_one_le S
-    ((x, (#v[], Φ.claim ((x, noO), ()) 0 #v[] + 1)), Φ.poly ((x, noO), ()) 0 #v[]) noO
-    (fun _ h ↦ one_ne_zero (add_eq_left.mp h.1.2)) rfl fun c ↦
-      ⟨(), fun r hr ↦ absurd hr List.not_mem_nil,
-        (family_honest 3 4 sixteen noRiders 2 2).next ((x, noO), ()) 0 #v[] c (by decide)⟩
+/-- A verifier that draws the first round's challenge without checking the polynomial lets every
+challenge escape: from a running claim off by one, outside the stage's relation, the honest
+polynomial lands in the next relation at every challenge. -/
+theorem unchecked_round_escape (x : LayerX Unit E 3 2) :
+    let p : MidStmt (LayerX Unit E 3 2) E 0 4 :=
+      ((x, (#v[], Φ.claim ((x, noO), ()) 0 #v[] + 1)), Φ.poly ((x, noO), ()) 0 #v[])
+    ((p, noO), ()) ∉ relMid Φ 0 ∧ ∀ c, ((nextClaim p c, noO), ()) ∈ rel Φ 1 := by
+  intro p
+  exact ⟨fun h ↦ one_ne_zero (add_eq_left.mp h.1.2), fun c ↦
+    ⟨fun r hr ↦ absurd hr List.not_mem_nil,
+      (family_honest 3 4 sixteen noRiders 2 2).next ((x, noO), ()) 0 #v[] c (by decide)⟩⟩
 
 /-! ## The descendants' check is load-bearing -/
 
-/-- A verifier that reads the descendants without checking them has no security from the
-sumcheck's final relation to the relation after the message, at any error and whatever the
-extractor: from a final claim off by one, the honest descendants are accepted. -/
-theorem unchecked_children_no_security
-    {hp : (SumcheckRound.Stmt (LayerX Unit E 3 2) E 2 × ∀ i, NoOracle i) × Unit →
-      (Fin 3 → Vector E 4)}
-    {err : Typed.Errors (Typed.sayTree (Fin 3 → Vector E 4)) (Typed.sayRoles _)}
-    (S : Typed.Security (Typed.sendChecked NoOracle (Fin 3 → Vector E 4) hp (fun _ _ ↦ true)
-      (childNext 3 2 2)) (rel Φ 2) (childRel 3 4 sixteen noRiders 2 2 0) err) : False := by
-  obtain ⟨x⟩ : Nonempty (LayerX Unit E 3 2) := ⟨(((), (#v[0, 0], fun _ ↦ 0)), 0)⟩
-  obtain ⟨cv⟩ : Nonempty (Vector E 2) := ⟨#v[0, 0]⟩
-  exact Typed.sendChecked_no_security S (x, (cv, Φ.claim ((x, noO), ()) 2 cv + 1)) noO
-    (fun w hmem ↦ by
-      cases w
-      exact one_ne_zero (add_eq_left.mp hmem.2))
-    (children 3 4 sixteen 2 2 x.1.1 noO cv) rfl () ⟨fun r hr ↦ absurd hr List.not_mem_nil, rfl⟩
+/-- A verifier that reads the descendants without checking them accepts a statement outside the
+sumcheck's final relation: from a final claim off by one, the honest descendants land in the
+relation after the message. -/
+theorem unchecked_children_escape (x : LayerX Unit E 3 2) (cv : Vector E 2) :
+    let s : SumcheckRound.Stmt (LayerX Unit E 3 2) E 2 := (x, (cv, Φ.claim ((x, noO), ()) 2 cv + 1))
+    ((s, noO), ()) ∉ rel Φ 2 ∧
+      ((childNext 3 2 2 s (children 3 4 sixteen 2 2 x.1.1 noO cv), noO), ()) ∈
+        childRel 3 4 sixteen noRiders 2 2 0 := by
+  intro s
+  exact ⟨fun hmem ↦ one_ne_zero (add_eq_left.mp hmem.2),
+    ⟨fun r hr ↦ absurd hr List.not_mem_nil, rfl⟩⟩
 
 /-! ## Partial points -/
 

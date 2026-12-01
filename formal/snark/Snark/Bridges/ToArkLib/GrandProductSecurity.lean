@@ -15,18 +15,15 @@ public import Snark.Bridges.ToCompPoly.Restriction
 /-!
 # Round-by-round soundness of a grand-product step
 
-The parts of a step of the grand-product argument, on the typed framework, with the witness
-`Unit` throughout (round-by-round soundness of the language `Gkr.relIn`: nothing is extracted),
-and the facts the verifier program's doom on the bus uses (`Snark.Piop.GkrSound`):
+The parts of a step of the grand-product argument, with the witness `Unit` throughout (round-by-round soundness of the language `Gkr.relIn`: nothing is extracted): the facts the verifier program's doom on the bus uses (`Snark.Piop.GkrSound`):
 
-* the combiner (`lambdaSecurity`): batching by powers (`Typed.batchSecurity`): a statement
+* the combiner (`lambda_batch`): batching by powers (`card_badBatch_le`): a statement
   outside the layer relation combines into the family's first claim at `nside − 1` combiners at
   most, since two different value vectors combine to the same scalar at the roots of a
   polynomial of degree `nside − 1`;
 * the sumcheck rounds: the layer's family, whose honest polynomials are consistent
   (`familyT_consistent`) and whose invariant is sound (`familyT_sound`);
-* the descendants (`childrenSecurity`): their check is sound at error zero
-  (`combineCheck_sound`): values that pass it and are the honest ones make the final claim the
+* the descendants: their check is sound at error zero (`combineCheck_sound`): values that pass it and are the honest ones make the final claim the
   summand at the point;
 * the combination challenges: a wrong value vector agrees with the honest one on one more
   coordinate at one challenge at most (`card_interpNext_le`), by
@@ -259,15 +256,6 @@ theorem lambda_batch (T : RiderTrack μ riders ρ m) (hm : m + ρ ≤ μ)
     obtain ⟨hz, hval⟩ := (mem_rel_lambdaNext nside μ leaves riders ρ m T hm (inp s) o l).mp hl
     exact ⟨fun he ↦ hs ((hinp s o).mpr ⟨hz, fun t ↦ congrFun he t⟩), hval⟩⟩
 
-/-- The typed security half of the combiner at `(nside − 1) / |F|`. -/
-def lambdaSecurity (T : RiderTrack μ riders ρ m) (hm : m + ρ ≤ μ)
-    {relS : Set ((S × ∀ i, O i) × Unit)}
-    (hinp : ∀ s o, ((s, o), ()) ∈ relS ↔ ((inp s, o), ()) ∈ layerRel nside μ leaves riders m) :
-    Typed.Security (lambdaStep nside m inp) relS
-      (SumcheckRound.rel (familyT nside μ leaves riders ρ m T) 0)
-      (Typed.drawErrors F (((nside - 1 : ℕ) : ℝ≥0) / (Nat.card F : ℝ≥0))) :=
-  Typed.batchSecurity (lambda_batch nside μ leaves riders ρ m inp T hm hinp)
-
 /-! ## The descendants -/
 
 /-- After the descendants' message with `i` combination challenges drawn: the riders by the
@@ -283,7 +271,7 @@ def childRelT (T : RiderTrack μ riders ρ m) (i : ℕ) :
 omit [SampleableType F] [∀ i, OracleInterface (O i)] in
 /-- The descendants' check is sound: values that pass it and are the honest ones make the final
 claim the summand at the point. -/
-private theorem combineCheck_sound (T : RiderTrack μ riders ρ m)
+theorem combineCheck_sound (T : RiderTrack μ riders ρ m)
     (s : SumcheckRound.Stmt (LayerX X F nside m) F m) (o : ∀ i, O i)
     (ch : Fin nside → CMlPolynomialEval F ρ) (hc : combineCheck nside ρ m s ch = true)
     (hout : ((childNext nside ρ m s ch, o), ()) ∈ childRelT nside μ leaves riders ρ m T 0) :
@@ -304,15 +292,6 @@ private theorem combineCheck_sound (T : RiderTrack μ riders ρ m)
   congr 1
   refine Finset.prod_congr rfl fun c _ ↦ ?_
   simp [hch', children, below]
-
-/-- The typed security half of the descendants' message: no challenge. -/
-def childrenSecurity (T : RiderTrack μ riders ρ m) :
-    Typed.Security (sendChildren nside μ leaves ρ m)
-      (SumcheckRound.rel (familyT nside μ leaves riders ρ m T) m)
-      (childRelT nside μ leaves riders ρ m T 0) (Typed.sayErrors _) :=
-  Typed.sendCheckedSecurity fun s o w ch hc hout ↦ by
-    cases w
-    exact combineCheck_sound nside μ leaves riders ρ m T s o ch hc hout
 
 /-! ## The combination challenges -/
 

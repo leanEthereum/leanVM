@@ -1,15 +1,15 @@
 /-
   Snark.Bridges.ToArkLib.GrandProduct
 
-  The batched grand-product argument as a typed component: from the roots of several product
-  trees to one evaluation claim per tree at one shared point, layer by layer, at the slot
-  `Typed.gkrSlot`. Definition and completeness. Candidate for ArkLib.
+  The batched grand-product argument: from the roots of several product trees to one evaluation
+  claim per tree at one shared point, layer by layer. Its statements, relations, the layer
+  sumcheck's family and the honest messages. Candidate for ArkLib.
 -/
 
 module
 
-public import Snark.Bridges.ToArkLib.Typed.Batch
-public import Snark.Bridges.ToArkLib.Typed.Schedule
+public import ArkLib.OracleReduction.OracleInterface
+public import Iop.Bridges.ToCompPoly.PowerBatching
 public import Snark.Bridges.ToArkLib.SumcheckRound
 public import Snark.Bridges.ToCompPoly.ProductTree
 public import Snark.Bridges.ToCompPoly.PartialSum
@@ -25,29 +25,14 @@ of its tree's leaves. The output statement is the public data, a point `ζ` of `
 one value per tree, and the output relation (`Gkr.relOut`) says each value is the multilinear
 extension of its tree's leaves at `ζ`. In between, the statement at layer `m` (`LayerStmt`) is a
 point of `m` coordinates and one value per tree, the extension of the tree's level on `m`
-variables (`layerRel`). A step (`layerStep`) goes `ρ` levels down, from layer `m` to `m + ρ`, at
-the slot `Typed.stepSlot F nside ρ m`:
+variables (`layerRel`). A step goes `ρ` levels down, from layer `m` to `m + ρ`:
 
-* the combiner (`lambdaStep`, one challenge, batching by powers, `Typed.batch`): the verifier
-  draws `λ`, and the claims become one, `Σ_s value_s · λ^s` (`powerBatch`), the sum of the layer
-  identity `Σ_s Ṽ_s(r) · λ^s = Σ_x eq(r, x) Σ_s λ^s ∏_c Ṽ'_s(c, x)` over the level `ρ` below;
-* the normalized sumcheck on that identity (`m` rounds of `SumcheckRound.round` on
-  `SumcheckRound.normalizedWeights`): the message is the cofactor of `eq(r, ·)` (`roundPoly`), a
-  sum of products of `2 ^ ρ` affine factors, so of degree `2 ^ ρ`, sent as its `2 ^ ρ + 1`
-  coefficients;
-* the descendants (`sendChildren`, one message): the prover sends, per tree, the `2 ^ ρ` values of
-  the level below at the descendants of the sumcheck's point `c`, and the verifier checks that
-  their combined products are the sumcheck's final claim (`combineCheck`);
-* the combination challenges (`interpolate`, `ρ` challenges `u`, one round each, lowest first):
-  the new point is `(u, c)` and each tree's new value is the extension of its descendants'
-  values at `u`.
+* the combiner (one challenge, batching by powers): the verifier draws `λ`, and the claims become one, `Σ_s value_s · λ^s` (`powerBatch`, `lambdaNext`), the sum of the layer identity `Σ_s Ṽ_s(r) · λ^s = Σ_x eq(r, x) Σ_s λ^s ∏_c Ṽ'_s(c, x)` over the level `ρ` below;
+* the normalized sumcheck on that identity (`m` rounds of the family `family` on `SumcheckRound.normalizedWeights`): the message is the cofactor of `eq(r, ·)` (`roundPoly`), a sum of products of `2 ^ ρ` affine factors, so of degree `2 ^ ρ`, sent as its `2 ^ ρ + 1` coefficients;
+* the descendants (one message): the prover sends, per tree, the `2 ^ ρ` values of the level below at the descendants of the sumcheck's point `c` (`children`), and the verifier checks that their combined products are the sumcheck's final claim (`combineCheck`);
+* the combination challenges (`ρ` challenges `u`, one round each, lowest first, `interpNext`): the new point is `(u, c)` and each tree's new value is the extension of its descendants' values at `u` (`interpDone`).
 
-`gkr` reads the roots as the statement at layer `0`, takes one binary step first when `μ` is odd
-(`Gkr.odd`) and steps of radix four after (`Gkr.layerSteps`), each step opening with its
-combiner; its slot is `Typed.gkrSlot F nside μ`, so that a protocol's slot that appends it takes
-it, and its errors are `Typed.gkrErrors`. Its parts' completeness halves (`Gkr.oddComplete`,
-`Gkr.layerStepsComplete`) rest on the layer identities of
-`Snark.Bridges.ToCompPoly.ProductTree`.
+The argument reads the roots as the statement at layer `0` (`rootStmt`, `relIn_iff_layerRel_zero`), takes one binary step first when `μ` is odd and steps of radix four after, each step opening with its combiner. The verifier program and its soundness are `Snark.Piop.Gkr` and `Snark.Piop.GkrSound`; the layer identities are those of `Snark.Bridges.ToCompPoly.ProductTree`.
 
 *Riders* are further tables computed from the public data and the oracles, each on at most `μ`
 variables. The input relation asks each to be zero; the output relation asks each extension to
@@ -66,9 +51,7 @@ layer's combiner at the start of the layer, as here (`verify_gkr_grand_products`
 ArkLib's pull request 818 formalizes GKR for layered circuits of addition and multiplication
 gates: a sumcheck over the `2k` variables of the two children's indices against the wiring
 predicates, and Thaler's line restriction. It is another protocol, whose shapes correspond:
-`LayerStmt` and `layerRel` to its `GKRStatement` and `Materialized.layerRel`, `layerStep` and
-`layerSteps` to its `gkrLayer` and `gkrReduction` (with `Typed.Def.append` for
-`seqCompose`), `sendChildren` with `interpolate` to its `Combine` (interpolation for the line).
+`LayerStmt` and `layerRel` to its `GKRStatement` and `Materialized.layerRel`, a step to its `gkrLayer`, and the descendants with the combination challenges to its `Combine` (interpolation for the line).
 This module goes when ArkLib carries a product-tree GKR with round-by-round knowledge soundness.
 -/
 
@@ -278,15 +261,6 @@ def lambdaNext (s : LayerStmt X F nside m) (l : F) : SumcheckRound.Stmt (LayerX 
 
 variable [DecidableEq F] [SampleableType F]
 
--- A step reads its layer statement off the input statement through `inp`: the identity for a
--- step from a layer, the roots read as layer `0` for the first.
-variable {S : Type} (inp : S → LayerStmt X F nside m)
-
-/-- The combiner, as a typed component. -/
-def lambdaStep :
-    Typed.Def O S Unit (SumcheckRound.Stmt (LayerX X F nside m) F 0) Unit (Typed.drawSlot F) :=
-  Typed.batch O F (fun s ↦ (inp s).2.2) fun s l c ↦ ((inp s, l), (#v[], c))
-
 omit [DecidableEq F] [SampleableType F] [BEq F] [LawfulBEq F]
   [∀ i, OracleInterface (O i)] in
 /-- On a Boolean point, the summand is the combination of the trees' levels at the layer: the
@@ -332,16 +306,6 @@ private theorem lambdaNext_mem_rel (hm : m + ρ ≤ μ) (s : LayerStmt X F nside
   show powerBatch s.2.2 l = _
   exact congrArg (powerBatch · l) (funext fun t ↦ (hval t).symm)
 
-omit [∀ i, OracleInterface (O i)] [DecidableEq F] in
-/-- Typed completeness of the combiner. -/
-theorem lambdaComplete (hm : m + ρ ≤ μ) {relS : Set ((S × ∀ i, O i) × Unit)}
-    (hinp : ∀ s o w, ((s, o), w) ∈ relS → ((inp s, o), w) ∈ layerRel nside μ leaves riders m) :
-    Typed.Complete (lambdaStep nside m inp) relS
-      (SumcheckRound.rel (family nside μ leaves riders ρ m) 0) :=
-  Typed.batchComplete fun s o w h l ↦ by
-    cases w
-    exact lambdaNext_mem_rel nside μ leaves riders ρ m hm (inp s) o l (hinp s o () h)
-
 /-! ## The descendants -/
 
 /-- The statement after the descendants' message, with `i` combination challenges drawn: the
@@ -364,14 +328,6 @@ def combineCheck (s : SumcheckRound.Stmt (LayerX X F nside m) F m)
 def childNext (s : SumcheckRound.Stmt (LayerX X F nside m) F m)
     (ch : Fin nside → CMlPolynomialEval F ρ) : InterpStmt X F nside m ρ 0 :=
   ((s.1.1.1, (s.2.1, ch)), #v[])
-
-/-- The descendants' message, as a typed component. -/
-def sendChildren :
-    Typed.Def O (SumcheckRound.Stmt (LayerX X F nside m) F m) Unit (InterpStmt X F nside m ρ 0)
-      Unit (Typed.saySlot (Fin nside → Vector F (2 ^ ρ))) :=
-  Typed.sendChecked O (Fin nside → Vector F (2 ^ ρ))
-    (fun p ↦ children nside μ leaves ρ m p.1.1.1.1.1 p.1.2 p.1.1.2.1) (combineCheck nside ρ m)
-    (childNext nside ρ m)
 
 /-- The relation after the descendants' message, with `i` combination challenges drawn: every
 rider table is zero, and the trees' values are the honest ones at the sumcheck's point. -/
@@ -397,15 +353,6 @@ private theorem combineCheck_children (s : SumcheckRound.Stmt (LayerX X F nside 
   refine Finset.prod_congr rfl fun c _ ↦ ?_
   simp [children, below]
 
-omit [∀ i, OracleInterface (O i)] [SampleableType F] in
-/-- Typed completeness of the descendants' message. -/
-theorem childrenComplete : Typed.Complete (sendChildren nside μ leaves ρ m)
-    (SumcheckRound.rel (family nside μ leaves riders ρ m) m)
-    (childRel nside μ leaves riders ρ m 0) :=
-  Typed.sendCheckedComplete fun s o w h ↦ by
-    cases w
-    exact ⟨combineCheck_children nside μ leaves riders ρ m s o h, h.1, rfl⟩
-
 /-! ## The combination challenges -/
 
 /-- The statement after one more combination challenge: the challenge appended. -/
@@ -418,24 +365,6 @@ and each tree's values interpolated at `u`. -/
 def interpDone (s : InterpStmt X F nside m ρ ρ) : LayerStmt X F nside (m + ρ) :=
   (s.1.1, (Vector.cast (Nat.add_comm ρ m) (s.2 ++ s.1.2.1), fun t ↦ evalMle (s.1.2.2 t) s.2))
 
-/-- The first `i` combination challenges, as a typed component. -/
-def interpPrefix : (i : ℕ) →
-    Typed.Def O (InterpStmt X F nside m ρ 0) Unit (InterpStmt X F nside m ρ i) Unit
-      (Typed.drawsSlot F i)
-  | 0 => Typed.passThrough O id
-  | i + 1 =>
-    (interpPrefix i).append (Typed.sampleChallenge O F (fun _ ↦ true) (interpNext nside ρ m (i := i)))
-
-/-- The combination challenges, then the layer statement, as a typed component. -/
-def interpolate : Typed.Def O (InterpStmt X F nside m ρ 0) Unit (LayerStmt X F nside (m + ρ)) Unit
-    (Typed.drawsSlot F ρ) :=
-  match ρ with
-  | 0 => Typed.passThrough O (interpDone nside 0 m)
-  | ρ' + 1 =>
-    (interpPrefix nside (ρ' + 1) m ρ').append
-      (Typed.sampleChallenge O F (fun _ ↦ true) fun s u ↦
-        interpDone nside (ρ' + 1) m (interpNext nside (ρ' + 1) m s u))
-
 omit [DecidableEq F] [SampleableType F] [BEq F] [LawfulBEq F] [∀ i, OracleInterface (O i)] in
 /-- The values interpolated at `u` are the level below at the new point `(u, c)`. -/
 private theorem interpDone_mem (s : InterpStmt X F nside m ρ ρ) (o : ∀ i, O i)
@@ -446,52 +375,6 @@ private theorem interpDone_mem (s : InterpStmt X F nside m ρ ρ) (o : ∀ i, O 
   show _ = evalMle (s.1.2.2 t) s.2
   rw [hch]
   exact evalMle_cast_append ρ _ s.2 s.1.2.1
-
-omit [BEq F] [LawfulBEq F] [∀ i, OracleInterface (O i)] [DecidableEq F] in
-/-- Typed completeness of the first `i` combination challenges. -/
-theorem interpPrefixComplete : (i : ℕ) →
-    Typed.Complete (interpPrefix nside ρ m i) (childRel nside μ leaves riders ρ m 0)
-      (childRel nside μ leaves riders ρ m i)
-  | 0 => Typed.passThroughComplete fun _ _ _ h ↦ h
-  | i + 1 =>
-    (interpPrefixComplete i).append (Typed.sampleChallengeComplete fun _ _ _ h ↦ ⟨rfl, fun _ ↦ h⟩)
-
-omit [BEq F] [LawfulBEq F] [∀ i, OracleInterface (O i)] [DecidableEq F] in
-/-- Typed completeness of the combination challenges. -/
-theorem interpolateComplete : Typed.Complete (interpolate nside ρ m)
-    (childRel nside μ leaves riders ρ m 0) (layerRel nside μ leaves riders (m + ρ)) :=
-  match ρ with
-  | 0 => Typed.passThroughComplete fun s o w hin ↦ by
-    cases w
-    exact interpDone_mem nside μ leaves riders 0 m s o hin
-  | ρ' + 1 =>
-    (interpPrefixComplete nside μ leaves riders (ρ' + 1) m ρ').append
-      (Typed.sampleChallengeComplete fun s o w hin ↦ by
-        cases w
-        exact ⟨rfl, fun u ↦ interpDone_mem nside μ leaves riders (ρ' + 1) m _ o ⟨hin.1, hin.2⟩⟩)
-
-/-! ## A step down -/
-
-/-- A step, as a typed component. -/
-def layerStep : Typed.Def O S Unit (LayerStmt X F nside (m + ρ)) Unit
-    (Typed.stepSlot F nside ρ m) :=
-  (((lambdaStep nside m inp).append
-    (SumcheckRound.rounds (roundPoly nside μ leaves ρ m) (weights nside m) m m 0
-      (Nat.zero_add m))).append
-    (sendChildren nside μ leaves ρ m)).append
-    (interpolate nside ρ m)
-
-omit [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of a step whose level below exists. -/
-theorem layerStepComplete (hm : m + ρ ≤ μ) {relS : Set ((S × ∀ i, O i) × Unit)}
-    (hinp : ∀ s o w, ((s, o), w) ∈ relS → ((inp s, o), w) ∈ layerRel nside μ leaves riders m) :
-    Typed.Complete (layerStep nside μ leaves ρ m inp) relS
-      (layerRel nside μ leaves riders (m + ρ)) :=
-  (((lambdaComplete nside μ leaves riders ρ m inp hm hinp).append
-    (SumcheckRound.roundsComplete (family nside μ leaves riders ρ m) m
-      (family_honest nside μ leaves riders ρ m) m 0 (Nat.zero_add m))).append
-    (childrenComplete nside μ leaves riders ρ m)).append
-    (interpolateComplete nside μ leaves riders ρ m)
 
 end Layer
 
@@ -508,25 +391,6 @@ private theorem layerRel_subset_relOut :
   refine ⟨fun t ↦ by rw [← hval t, layerTable_self], fun r hr ↦ ?_⟩
   rw [evalMle_eq_sum]
   exact Finset.sum_eq_zero fun i _ ↦ by rw [hz r hr i, zero_mul]
-
-/-- The radix-four steps, as a typed component. -/
-def layerSteps : (k m : ℕ) → m + 2 * k = μ →
-    Typed.Def O (LayerStmt X F nside m) Unit (LayerStmt X F nside μ) Unit (Typed.stepsSlot F nside k m)
-  | 0, m, h => Typed.passThrough O fun s ↦ (s.1, (Vector.cast (by omega) s.2.1, s.2.2))
-  | k + 1, m, h => (layerStep nside μ leaves 2 m id).append (layerSteps k (m + 2) (by omega))
-
-omit [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of the radix-four steps. -/
-theorem layerStepsComplete : (k m : ℕ) → (h : m + 2 * k = μ) →
-    Typed.Complete (layerSteps nside μ leaves k m h) (layerRel nside μ leaves riders m)
-      (relOut nside μ leaves riders)
-  | 0, m, h => Typed.passThroughComplete fun s o w hin ↦ by
-    have hm : m = μ := by omega
-    subst hm
-    exact layerRel_subset_relOut nside m leaves riders (by simpa only [Vector.cast_rfl] using hin)
-  | k + 1, m, h =>
-    (layerStepComplete nside μ leaves riders 2 m id (by omega) fun _ _ _ h ↦ h).append
-      (layerStepsComplete k (m + 2) (by omega))
 
 /-- The roots as the statement at layer `0`, whose point is empty. -/
 def rootStmt (s : X × (Fin nside → F)) : LayerStmt X F nside 0 := (s.1, (#v[], s.2))
@@ -549,39 +413,7 @@ theorem relIn_iff_layerRel_zero (s : X × (Fin nside → F)) (o : ∀ i, O i) :
     rw [← h, ← layerTable_zero_getElem]
     rfl
 
-/-- The first step, as a typed component. -/
-def odd : (r : ℕ) → r ≤ 1 →
-    Typed.Def O (X × (Fin nside → F)) Unit (LayerStmt X F nside r) Unit (Typed.oddSlot F nside r)
-  | 0, _ => Typed.passThrough O (rootStmt nside)
-  | 1, _ => layerStep nside μ leaves 1 0 (rootStmt nside)
-  | _ + 2, h => absurd h (by omega)
-
-omit [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of the first step. -/
-theorem oddComplete : (r : ℕ) → (hr : r ≤ 1) → r ≤ μ →
-    Typed.Complete (odd nside μ leaves r hr) (relIn nside μ leaves riders)
-      (layerRel nside μ leaves riders r)
-  | 0, _, _ => Typed.passThroughComplete fun s o w h ↦ by
-    cases w
-    exact (relIn_iff_layerRel_zero nside μ leaves riders s o).mp h
-  | 1, _, hμ =>
-    layerStepComplete nside μ leaves riders 1 0 (rootStmt nside) hμ fun s o w h ↦ by
-      cases w
-      exact (relIn_iff_layerRel_zero nside μ leaves riders s o).mp h
-  | _ + 2, h, _ => absurd h (by omega)
-
 end Gkr
-
-variable {F : Type} [Field F] [BEq F] [LawfulBEq F] [DecidableEq F] [SampleableType F]
-  {X : Type} {ι : Type} {O : ι → Type} [∀ i, OracleInterface (O i)]
-  (nside μ : ℕ) (leaves : X → (∀ i, O i) → Fin nside → CMlPolynomialEval F μ)
-  (riders : X → (∀ i, O i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval F τ))
-
-/-- The grand-product argument, as a typed component at the slot `Typed.gkrSlot F nside μ`. -/
-def gkr : Typed.Def O (X × (Fin nside → F)) Unit (Gkr.LayerStmt X F nside μ) Unit
-    (Typed.gkrSlot F nside μ) :=
-  (Gkr.odd nside μ leaves (μ % 2) (Nat.le_of_lt_succ (Nat.mod_lt μ two_pos))).append
-    (Gkr.layerSteps nside μ leaves (μ / 2) (μ % 2) (Nat.mod_add_div μ 2))
 
 end
 end Snark

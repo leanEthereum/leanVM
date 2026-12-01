@@ -3,15 +3,16 @@
 
   The public-input phase: the verifier draws a challenge, the prover sends the values it claims
   for the public columns on the line through their first two cells whose value is sent, and the
-  verifier checks those values against the public statement and pools the claims. Both halves
-  proved, at the slot and its error.
+  verifier checks those values against the public statement and pools the claims. Completeness,
+  and soundness at `1/|E|`.
 -/
 
 module
 
-public import Snark.M3.Slots
+public import Snark.M3.Errors
+public import Snark.M3.Seams
+public import Snark.Bridges.ToVCVio.UniformSample
 import Iop.Bridges.ToCompPoly.Multilinear
-import Snark.Bridges.ToVCVio.UniformSample
 import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -37,9 +38,7 @@ is what makes the check load-bearing: a verifier that pooled the values it compu
 knowledge sound with no check at all. The length is not a check that can be dropped: a pool
 exists only for a message of that length (`pooledFrom` takes the proof), so no weakened check
 pools a value the prover did not send. When the check passes the verdict is the computed pool
-(`verdict_pooledFrom_of_check`), and the proofs reason about that one, `pooled`. The verifier
-reads the transcript and never the stack: it is a front verifier, `phaseWith` at the check
-and the pool, a shape the tests reuse for the verifiers that omit or weaken the check.
+(`verdict_pooledFrom_of_check`), and the proofs reason about that one, `pooled`. The verifier reads the transcript and never the stack.
 
 The leanISA instance sends no line, as the deployed verifiers do
 (`crates/verifier/src/lib.rs`): its message is
@@ -47,12 +46,7 @@ empty, the check is that it is, and every pooled claim is a value the verifier c
 specification and the deployed verifiers coincide; an earlier deployed check of one equation on
 the two public words, with the two low limbs sent, is gone upstream.
 
-Perfect completeness: on a stack whose lines hold, every pooled claim is true, by the identity
-`q̃(r, 0, …, 0) = (1 - r)·q(0) + r·q(1)` and `-1 = 1` in `E`. Knowledge soundness at `1/|E|`,
-the slot's error: the extractor keeps the trivial witness, since the stack is the oracle; if the
-pooled claims hold and some line's cells differ from the statement's, that line's claim is a
-nonzero polynomial of degree one in `r`, true at one challenge at most, whatever the number of
-lines.
+Perfect completeness: on a stack whose lines hold, every pooled claim is true (`pooled_mem_pub`), by the identity `q̃(r, 0, …, 0) = (1 - r)·q(0) + r·q(1)` and `-1 = 1` in `E`. Soundness at `1/|E|` (`pr_pub_le`): the stack is the oracle; if the pooled claims hold and some line's cells differ from the statement's, that line's claim is a nonzero polynomial of degree one in `r`, true at one challenge at most, whatever the number of lines.
 
 Written from the specification.
 -/
@@ -315,102 +309,17 @@ theorem verdict_pooledFrom_of_check {s : I.Stmt × TableOut I} {r : E} {cs : Lis
   obtain rfl := (check_eq_true_iff I s r cs).mp hc
   exact pooledFrom_expected I s r hl
 
-/-! ## The phase -/
+/-! ## The challenge -/
 
-/-- The verdict of a verifier of the phase's shape on a branch path: `pool` of the values sent,
-if `accept` passes. -/
-def verdictWith (s : I.Stmt × TableOut I) (p : pubTree.BranchPath) :
-    Option (I.Stmt × PubOut I) :=
-  if accepts I accept s p.1 p.2.1 then some (verdict I pool s p.1 p.2.1) else none
-
-/-- A message that passes `accept` is pooled. -/
-theorem verdictWith_of_accepts {s : I.Stmt × TableOut I} {r : E} {cs : List E}
-    (h : accepts I accept s r cs = true) :
-    verdictWith I accept pool s ⟨r, cs, PUnit.unit⟩ = some (verdict I pool s r cs) := by
-  simp [verdictWith, h]
-
-/-- A message that fails `accept` is rejected. -/
-theorem verdictWith_of_reject {s : I.Stmt × TableOut I} {r : E} {cs : List E}
-    (h : accepts I accept s r cs = false) : verdictWith I accept pool s ⟨r, cs, PUnit.unit⟩ = none := by
-  simp [verdictWith, h]
-
-/-- A component of the phase's shape: the honest prover, a verifier with `accept` and `pool`. -/
-def phaseWith :
-    Typed.Def (TheOracle I) (I.Stmt × TableOut I) Unit (I.Stmt × PubOut I) Unit pubSlot where
-  verdict := verdictWith I accept pool
-  prover := fun so w r ↦ pure (pure ⟨expectedValues I so.1.1 r, ((pooled I so.1 r, so.2), w)⟩)
-
-/-- The verdict on a branch path: the pool from the values sent, if the check passes. -/
-def verdictT (s : I.Stmt × TableOut I) (p : pubTree.BranchPath) : Option (I.Stmt × PubOut I) :=
-  if accepts I (check I) s p.1 p.2.1 then some (verdict I (pooledFrom I) s p.1 p.2.1) else none
-
-/-- The public-input phase as a typed component: the honest prover sends the expected values at
-the challenge and outputs the pool. -/
-def phase : Typed.Def (TheOracle I) (I.Stmt × TableOut I) Unit (I.Stmt × PubOut I) Unit pubSlot where
-  verdict := verdictT I
-  prover := fun so w r ↦ pure (pure ⟨expectedValues I so.1.1 r, ((pooled I so.1 r, so.2), w)⟩)
-
-/-- **Completeness on the typed framework**: from the table seam, the prover's values pass the
-check at every challenge and the pool lands in the public seam. -/
-theorem complete : Typed.Complete (phase I) (Seam.table I) (Seam.pub I) := by
-  rintro s o w hin ⟨r, cs, ⟨⟩⟩ a ⟨-, rest, hrest, rest', hrest', rfl⟩
-  have hrest := (mem_support_pure_iff _ _).mp hrest
-  subst hrest
-  have hrest' := (mem_support_pure_iff _ _).mp hrest'
-  obtain ⟨hcs, hrest'⟩ := Sigma.mk.inj_iff.mp hrest'
-  change cs = expectedValues I s.1 r at hcs
-  subst hcs
-  obtain rfl := eq_of_heq hrest'
-  have hc : check I s r (expectedValues I s.1 r) = true := decide_eq_true rfl
-  refine ⟨?_, rfl, ?_⟩
-  · change verdictT I s ⟨r, expectedValues I s.1 r, PUnit.unit⟩ = _
-    simp only [verdictT, (accepts_check_iff I _ _ _).mpr hc, ite_true,
-      verdict_pooledFrom_of_check I hc]
-  · cases w
-    exact pooled_mem_pub I s o hin r
-
-/-- The backward witness maps: the table seam before the challenge; after it, the public seam of
-the pool; after the values, that the check passes and the verdict is in the public seam. -/
-def extractor (s : I.Stmt × TableOut I) (o : ∀ i, TheOracle I i) :
-    Interaction.Oracle.Security.RoundExtractor pubTree
-      (Typed.inState (TheOracle I) (Seam.table I) s o) :=
-  fun r ↦ ⟨⟨Unit, fun _ ↦ ((pooled I s r, o), ()) ∈ Seam.pub I⟩, id, fun cs ↦
-    ⟨⟨Unit, fun _ ↦ accepts I (check I) s r cs = true ∧
-      ((verdict I (pooledFrom I) s r cs, o), ()) ∈ Seam.pub I⟩, id, PUnit.unit⟩⟩
-
-/-- **Round-by-round knowledge soundness on the typed framework**, at the slot's error `1/|E|`:
-a bad transition is a bad challenge, and there is at most one; the values sent that pass the
-check carry the public seam back to the pool. -/
-def security : Typed.Security (phase I) (Seam.table I) (Seam.pub I) pubErrors where
-  extractor := extractor I
-  prover_preserving s o := ⟨fun _ h ↦ (nomatch h), fun r ↦ ⟨fun cs _ _ h ↦ by
-    obtain ⟨hc, hp⟩ := h
-    rw [verdict_pooledFrom_of_check I ((accepts_check_iff I _ _ _).mp hc)] at hp
-    exact hp, fun _ ↦ trivial⟩⟩
-  local_bound s o := by
-    refine ⟨?_, fun _ ↦ fun _ ↦ trivial⟩
-    rw [_root_.RoundByRound.GameFamily.isBounded_iff]
-    intro _ _
-    change Pr{let r ← $ᵗ E}[∃ w : Unit, ¬ ((s, o), w) ∈ Seam.table I ∧
-      ((pooled I s r, o), ()) ∈ Seam.pub I] ≤ ((overE 1 : ℝ≥0) : ℝ≥0∞)
-    rw [overE, Nat.cast_one]
-    refine le_trans (prEvent_mono _ _ _ ?_) (prEvent_uniformSample_le_of_subsingleton (α := E)
-      (fun r ↦ ((s, o), ()) ∉ Seam.table I ∧ ((pooled I s r, o), ()) ∈ Seam.pub I)
-      fun r₁ r₂ h₁ h₂ ↦ bad_challenge_unique I s o h₁.1 h₁.2 h₂.2)
-    rintro r ⟨w, hin, hout⟩
-    cases w
-    exact ⟨hin, hout⟩
-  terminal s o :=
-    { witnessEquiv := fun _ ↦ Equiv.refl Unit
-      knowledge_iff := fun path w ↦ by
-        cases w
-        change (accepts I (check I) s path.1 path.2.1 = true ∧
-            ((verdict I (pooledFrom I) s path.1 path.2.1, o), ()) ∈ Seam.pub I) ↔
-          ∃ t, verdictT I s ⟨path.1, path.2.1, PUnit.unit⟩ = some t ∧ ((t, o), ()) ∈ Seam.pub I
-        simp only [verdictT]
-        by_cases hc : accepts I (check I) s path.1 path.2.1 = true
-        · simp [hc]
-        · simp [hc] }
+/-- **The challenge**: from a statement outside the table seam, the pool lands in the public seam
+with probability at most `1/|E|`. -/
+theorem pr_pub_le (s : I.Stmt × TableOut I) (o : ∀ i, TheOracle I i)
+    (hin : ((s, o), ()) ∉ Seam.table I) :
+    Pr{let r ← $ᵗ E}[((pooled I s r, o), ()) ∈ Seam.pub I] ≤ ((overE 1 : ℝ≥0) : ℝ≥0∞) := by
+  rw [overE, Nat.cast_one]
+  exact prEvent_uniformSample_le_of_subsingleton (α := E)
+    (fun r ↦ ((pooled I s r, o), ()) ∈ Seam.pub I)
+    fun r₁ r₂ h₁ h₂ ↦ bad_challenge_unique I s o hin h₁ h₂
 
 end PublicInput
 

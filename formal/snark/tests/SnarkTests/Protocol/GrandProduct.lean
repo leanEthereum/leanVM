@@ -1,7 +1,6 @@
 import Snark.Bridges.ToArkLib.GrandProduct
 import Snark.Bridges.ToArkLib.Oracles
 import Snark.Piop.Field
-import Snark.M3.Slots
 import SnarkTests.Protocol.Toy
 
 /-!
@@ -9,9 +8,6 @@ import SnarkTests.Protocol.Toy
 
 Over `E`, with no public data and no oracle, on trees of four, eight and sixteen leaves.
 
-* **The slot.** `gkr 3 4` is typed at `gkrSlot E 3 4`, and the errors `gkrErrors` charges along
-  every path are within their closed form. The bus slot takes the component at its type: the bus
-  phase's shape around `gkr 3 toy.μBus` is at `busSlot toy`.
 * **An honest run of `gkr 1 2`, by hand.** The roots satisfy the input relation; the combined
   claim, the descendants' check, the two combination challenges and the output relation.
 * **An honest run of `gkr 3 4`, by hand.** On three trees of sixteen leaves: the first step from
@@ -27,7 +23,6 @@ Over `E`, with no public data and no oracle, on trees of four, eight and sixteen
   output relation holds for a nonzero rider exactly when the point's low coordinate is a root of
   its extension, the escape its challenge is charged for. A nonzero rider on no variable fails
   both relations at every point.
-* **Completeness** has an inhabitant, with a zero rider and without riders.
 
 A plain file, so `#guard` evaluates the compiled definitions. Values of `E` written with numerals
 are named as definitions before a guard uses them.
@@ -60,36 +55,6 @@ def sixteen : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 4 :
 /-- No rider. -/
 def noRiders {μ : ℕ} : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ) :=
   fun _ _ ↦ []
-
-/-! ## The slot -/
-
--- The errors of `gkr 3 4` from a unit `u` along every path: `(nside - 1)·u` on each of the two
--- combiners, `4·u` on each of the two sumcheck rounds of radix four, `u` on each of the four
--- combination challenges, within the closed form `((μ + 1)(nside - 1) + 2μ² + 3μ + 3)·u`.
-example (u : ℝ≥0) : Typed.Errors.Bounded (Typed.gkrSlot E 3 4).tree (Typed.gkrSlot E 3 4).roles
-    (Typed.gkrErrors E u 3 4) ((((4 + 1) * (3 - 1) + 2 * 4 * 4 + 3 * 4 + 3 : ℕ) : ℝ≥0) * u) :=
-  Typed.gkrErrors_bounded E u 3 4
-
--- The component is typed at the slot.
-example : Typed.Def NoOracle (Unit × (Fin 3 → E)) Unit (LayerStmt Unit E 3 4) Unit
-    (Typed.gkrSlot E 3 4) :=
-  gkr 3 4 sixteen
-
-/-- The public data of the bus phase's argument: the statement and the fingerprint challenges. -/
-abbrev BusX : Type := toy.Stmt × ((Fin 16 → E) × E)
-
-/-- The bus phase's shape around the argument: the fingerprint challenges, the two roots, the
-argument for three trees of `2 ^ μ_bus` leaves read from the stack, and the boundary values. The
-bus slot takes it at the slot's type, by definitional equality of the slots. -/
-def busShape : Typed.Def (TheOracle toy) toy.Stmt Unit
-    (LayerStmt BusX E 3 toy.μBus × Vector E toy.busClaims) Unit (busSlot toy) :=
-  (((Typed.sampleChallenge (TheOracle toy) ((Fin 16 → E) × E) (fun _ ↦ true)
-      fun s ab ↦ (s, ab)).append
-    (Typed.sendChecked (TheOracle toy) (E × E) (fun _ ↦ (0, 0)) (fun _ _ ↦ true)
-      fun s r ↦ ((s, ![r.1, r.1, r.2]) : BusX × (Fin 3 → E)))).append
-    (gkr 3 toy.μBus fun _ _ _ ↦ Vector.replicate _ 1)).append
-    (Typed.sendChecked (TheOracle toy) (Vector E toy.busClaims) (fun _ ↦ Vector.replicate _ 0)
-      (fun _ _ ↦ true) fun s v ↦ (s, v))
 
 /-! ## The relations, decided by evaluation -/
 
@@ -328,29 +293,5 @@ def constRider : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin 3, CMlPolyno
 #guard ((((), root), noO), ()) ∉ relIn 1 2 four constRider
 #guard ((t1, noO), ()) ∉ relOut 1 2 four constRider
 #guard ((atRoot, noO), ()) ∉ relOut 1 2 four constRider
-
-/-! ## Completeness -/
-
-/-- **Perfect completeness of the grand-product argument on the typed framework**: its parts'
-halves compose. -/
-theorem gkrComplete {F : Type} [Field F] [BEq F] [LawfulBEq F] [DecidableEq F] [SampleableType F]
-    {X : Type} {ι : Type} {O : ι → Type} (nside μ : ℕ)
-    (leaves : X → (∀ i, O i) → Fin nside → CMlPolynomialEval F μ)
-    (riders : X → (∀ i, O i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval F τ)) :
-    Typed.Complete (gkr nside μ leaves) (Gkr.relIn nside μ leaves riders)
-      (Gkr.relOut nside μ leaves riders) :=
-  (Gkr.oddComplete nside μ leaves riders (μ % 2) _ (Nat.mod_le μ 2)).append
-    (Gkr.layerStepsComplete nside μ leaves riders (μ / 2) (μ % 2) _)
-
-/-- The completeness half of the whole argument, without riders. -/
-example : Typed.Complete (gkr 3 4 sixteen) (relIn 3 4 sixteen noRiders)
-    (relOut 3 4 sixteen noRiders) :=
-  gkrComplete 3 4 sixteen noRiders
-
-/-- The completeness half with a rider that is zero, so that the input relation is inhabited (a
-nonzero rider, such as `rider`, leaves it empty). -/
-example : Typed.Complete (gkr 1 2 four) (relIn 1 2 four zeroRider)
-    (relOut 1 2 four zeroRider) :=
-  gkrComplete 1 2 four zeroRider
 
 end SnarkTests.GrandProduct

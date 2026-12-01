@@ -265,7 +265,10 @@ theorem children_keep {C : Set (∀ i, Ω i)}
     (hpre : RelDoom C (SumcheckRound.rel (Gkr.familyT n μ leaves riders ρ m T) m) st)
     (ch : Fin n → CMlPolynomialEval E ρ) (hc : Gkr.combineCheck n ρ m st ch = true) :
     RelDoom C (Gkr.childRelT n μ leaves riders ρ m T 0) (Gkr.childNext n ρ m st ch) :=
-  say_keep (Gkr.childrenSecurity n μ leaves riders ρ m T) hpre ch hc
+  say_keep (chk := Gkr.combineCheck n ρ m) (f := Gkr.childNext n ρ m)
+    (fun s o w ch hc hout ↦ by
+      cases w
+      exact Gkr.combineCheck_sound n μ leaves riders ρ m T s o ch hc hout) hpre ch hc
 
 /-- The wire's check of the children is the protocol's. -/
 theorem combineCheck_eq (st : SumcheckRound.Stmt (Gkr.LayerX X E n m) E m)
@@ -295,8 +298,9 @@ theorem lambda_escape {ρ' m' : ℕ} (T' : Gkr.RiderTrack μ riders ρ' m') (hm 
         (Gkr.lambdaNext n m' ls c) (h₀ ++ [Ev.sample c])).card : ℝ≥0∞) ≤ lambdaError n L₀ := by
   obtain ⟨C, hC, hR⟩ := hD
   obtain ⟨hfin, hcard⟩ := hb h₀ C hC
-  refine le_trans ?_ (draw_escape_le (Gkr.lambdaSecurity n μ leaves riders ρ' m' id T' hm
-      (relS := Gkr.layerRel n μ leaves riders m') fun _ _ ↦ Iff.rfl) hfin hcard hR rfl)
+  refine le_trans ?_ (batch_escape_le (fun s : Gkr.LayerStmt X E n m' ↦ s.2.2)
+    (fun s l c ↦ ((s, l), (#v[], c))) (Gkr.lambda_batch n μ leaves riders ρ' m' id T' hm
+      (relS := Gkr.layerRel n μ leaves riders m') fun _ _ ↦ Iff.rfl) hfin hcard hR)
   gcongr with c _
   intro hD
   exact ⟨C, hs _ _ _ hC, hD⟩

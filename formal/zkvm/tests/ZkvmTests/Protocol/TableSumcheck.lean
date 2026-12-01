@@ -1,13 +1,12 @@
 import Snark.M3.PublicInput
 import SnarkTests.Protocol.Toy
 import Snark.Bridges.ToArkLib.Refinement
-import Snark.Bridges.ToArkLib.Typed.PassThrough
 import Iop.Stack
 import IopTests.Stacking
 import Snark.Bridges.ToArkLib.Sumcheck
 import Snark.Bridges.ToArkLib.Oracles
 import Snark.Piop.Field
-import Snark.M3.Slots
+import Snark.M3.Errors
 import Pcs.RingFields
 import Snark.M3.TableSumcheck
 import CompPoly.Multivariate.MvPolyEquiv.Eval
@@ -46,15 +45,13 @@ Every guard changes one thing.
 * **The pool reads the message.** A wrong value that passes no check is what the pool would
   carry; at the expected values the pool from the message is the pool of the lines' claims; a
   message without one value per sent line is rejected before any check.
-* **The phase** fills its slot: two rounds, a challenge then a message, its verdict a function of
-  the path alone, and its two halves typecheck against the spine's seams at the slot's errors.
 * **The check is load-bearing.** On a statement outside the table seam, a prover that sends its
   stack's true values is accepted with a pool inside the public seam by the verifier without
   the check, by the verifier that checks the first value only, by the verifier that pools an
   unsent line's claim at zero, and by the one that pools it at the constant zero where the line
-  is not zero; so none of them has a round-by-round knowledge error below one, whatever extractor
-  it is given. The verifier whose check swaps the two cells, and the one with an extra check on
-  the message's length, reject the honest prover: neither is complete. The bound `1/|E|` is attained at one challenge.
+  is not zero, at every challenge: no count of bad challenges bounds their escape. The verifier
+  whose check swaps the two cells, and the one with an extra check on the message's length,
+  reject the honest prover: neither is complete. The bound `1/|E|` is attained at one challenge.
 
 The toy's table seam carries three received claims, one per column of its table; the fixtures
 give them true values at a cube point. A plain file, so `#guard` evaluates the compiled
@@ -281,19 +278,6 @@ def atStar : List E := [rStar, 1 + rStar]
 #guard ¬ check twoLimbs stmtTwo y [0]
 #guard ¬ check twoLimbs stmtTwo y [0, 0, 0]
 
-/-! ## The phase in its slot -/
-
-/-- Two rounds: the challenge, then the prover's values, which the verdict reads and nothing
-else; the slot's error is `1/|E|` on the one challenge. -/
-example : pubSlot.tree = .public E fun _ ↦ .public (List E) fun _ ↦ .done := rfl
-
-example : pubErrors = (overE 1, fun _ _ ↦ PUnit.unit) := rfl
-
-/-- The two halves typecheck against the two seams, at the slot's errors. -/
-example : Typed.Complete (phase toy) (Seam.table toy) (Seam.pub toy) := complete toy
-
-example : Typed.Security (phase toy) (Seam.table toy) (Seam.pub toy) pubErrors := security toy
-
 /-! ## The check is load-bearing -/
 
 section Refutations
@@ -329,15 +313,7 @@ theorem aux_of_none {I : M3Instance} (h : I.keccak = none) (pt : List E) (q : Co
   rw [h] at hr
   exact (Option.not_mem_none r hr).elim
 
-/-- The path through the phase with challenge `c` and message `m`: no challenge after `c`. -/
-abbrev restOf (m : List E) :
-    (Interaction.Oracle.TypeTree.public (List E) fun _ ↦ .done).ExecutionPath :=
-  ⟨m, PUnit.unit⟩
-
 /-! ### The check removed -/
-
-/-- The phase that accepts every message and pools the values sent. -/
-abbrev noCheck := phaseWith toy (fun _ _ _ ↦ true) (pooledFrom toy)
 
 /-- The statement `1` with the received claims true of `badLine`, whose line fails. -/
 def stmtBad : K × TableOut toy :=
@@ -361,23 +337,17 @@ theorem noCheck_pub (c : E) :
     fin_cases i
     rfl
 
-/-- Without the check there is no round-by-round knowledge error below one: at `stmtBad`, a
-prover that sends its stack's true value at any challenge is accepted with a pool inside the
-public seam. Whatever the extractor. -/
-example {err : Typed.Errors pubSlot.tree pubSlot.roles}
-    (S : Typed.Security noCheck (Seam.table toy) (Seam.pub toy) err) : 1 ≤ err.1 :=
-  S.one_le_of_escape stmtBad (oracleOf badLine) (fun _ h ↦ stmtBad_not_table h) fun c ↦
-    ⟨restOf (trueValues toy badLine 1 c), trivial, _, (),
-      (@verdictWith_of_accepts toy (fun _ _ _ ↦ true) (pooledFrom toy) stmtBad c
-        (trueValues toy badLine 1 c) (by
-          simp only [accepts, Bool.and_true, decide_eq_true_eq]
-          exact trueValues_length toy badLine 1 c)), noCheck_pub c⟩
+/-- Without the check every challenge escapes: at `stmtBad`, outside the table seam, a prover
+that sends its stack's true value at any challenge is accepted with a pool inside the public
+seam. -/
+example (c : E) : accepts toy (fun _ _ _ ↦ true) stmtBad c (trueValues toy badLine 1 c) = true ∧
+    ((verdict toy (pooledFrom toy) stmtBad c (trueValues toy badLine 1 c), oracleOf badLine),
+      ()) ∈ Seam.pub toy :=
+  ⟨by
+    simp only [accepts, Bool.and_true, decide_eq_true_eq]
+    exact trueValues_length toy badLine 1 c, noCheck_pub c⟩
 
 /-! ### The check weakened to its first value -/
-
-/-- The phase that checks the first value only, on `twoLimbs`. -/
-abbrev firstOnly := phaseWith twoLimbs
-  (fun s r cs ↦ decide (cs.head? = (expectedValues twoLimbs s.1 r).head?)) (pooledFrom twoLimbs)
 
 /-- Limb 0 is `[0, 0]`, as its line says; limb 1 is `[1, 0]`, against its line. -/
 def oneBadLimb : Column 3 := ⟨#v[0, 0, 1, 0, 0, 0, 0, 0]⟩
@@ -420,17 +390,16 @@ theorem firstOnly_pub (c : E) :
       rw [eval₂Mle_linePoint, d0, d1]
       simp
 
-/-- Checking the first value only leaves no round-by-round knowledge error below one: the
-second value is pooled unchecked. -/
-example {err : Typed.Errors pubSlot.tree pubSlot.roles}
-    (S : Typed.Security firstOnly (Seam.table twoLimbs) (Seam.pub twoLimbs) err) : 1 ≤ err.1 :=
-  S.one_le_of_escape stmtOneBad (oracleOf oneBadLimb) (fun _ h ↦ stmtOneBad_not_table h)
-    fun c ↦ ⟨restOf (firstOnlyMsg c), trivial, _, (),
-      (@verdictWith_of_accepts twoLimbs
-        (fun s r cs ↦ decide (cs.head? = (expectedValues twoLimbs s.1 r).head?))
-        (pooledFrom twoLimbs) stmtOneBad c (firstOnlyMsg c) (by
-          simp only [accepts, Bool.and_eq_true, decide_eq_true_eq]
-          exact ⟨rfl, by simp [firstOnlyMsg, expectedValues]⟩)), firstOnly_pub c⟩
+/-- Checking the first value only lets every challenge escape: the second value is pooled
+unchecked. -/
+example (c : E) : accepts twoLimbs
+      (fun s r cs ↦ decide (cs.head? = (expectedValues twoLimbs s.1 r).head?)) stmtOneBad c
+      (firstOnlyMsg c) = true ∧
+    ((verdict twoLimbs (pooledFrom twoLimbs) stmtOneBad c (firstOnlyMsg c), oracleOf oneBadLimb),
+      ()) ∈ Seam.pub twoLimbs :=
+  ⟨by
+    simp only [accepts, Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨rfl, by simp [firstOnlyMsg, expectedValues]⟩, firstOnly_pub c⟩
 
 /-! ### An unsent line's claim dropped -/
 
@@ -439,9 +408,6 @@ example {err : Typed.Errors pubSlot.tree pubSlot.roles}
 def poolDropped (s : K × TableOut noneSent) (r : E) (cs : List E)
     (h : cs.length = sentCount noneSent (noneSent.publicLines s.1)) : K × PubOut noneSent :=
   (s.1, ⟨s.2.columns ++ claimsWith noneSent r (fun _ ↦ 0) (noneSent.publicLines s.1) cs h, s.2.point⟩)
-
-/-- The phase with the check and the dropped claim. -/
-abbrev dropped := phaseWith noneSent (check noneSent) poolDropped
 
 /-- The statement `1` with the received claims true of `goodLimbs`, whose column 2 is `[0, 0]`
 against the line's cells `(1, 0)`. -/
@@ -472,14 +438,12 @@ theorem dropped_pub (c : E) :
     rw [eval₂Mle_linePoint, c0, c1]
     simp
 
-/-- Dropping an unsent line's claim leaves no round-by-round knowledge error below one: the
-empty message passes the check and the pool says nothing of the line. -/
-example {err : Typed.Errors pubSlot.tree pubSlot.roles}
-    (S : Typed.Security dropped (Seam.table noneSent) (Seam.pub noneSent) err) : 1 ≤ err.1 :=
-  S.one_le_of_escape stmtDropped (oracleOf goodLimbs) (fun _ h ↦ stmtDropped_not_table h)
-    fun c ↦ ⟨restOf [], trivial, _, (),
-      (@verdictWith_of_accepts noneSent (check noneSent) poolDropped stmtDropped c [] rfl),
-      dropped_pub c⟩
+/-- Dropping an unsent line's claim lets every challenge escape: the empty message passes the
+check and the pool says nothing of the line. -/
+example (c : E) : accepts noneSent (check noneSent) stmtDropped c [] = true ∧
+    ((verdict noneSent poolDropped stmtDropped c [], oracleOf goodLimbs), ()) ∈
+      Seam.pub noneSent :=
+  ⟨rfl, dropped_pub c⟩
 
 /-! ### A check the honest prover fails -/
 
@@ -496,44 +460,20 @@ def swappedValues (input : K) (r : E) : List E :=
   ((toy.publicLines input).toList.filter (·.sent)).map fun l ↦
     (1 + r) * ofK l.cell1 + r * ofK l.cell0
 
-/-- The phase with the swapped check. -/
-abbrev swapped := phaseWith toy (fun s r cs ↦ decide (cs = swappedValues s.1 r)) (pooledFrom toy)
+/-- The swapped check rejects the honest prover at the challenge `y`, on a statement in the table
+seam: the line's value is `1 + y` and the swapped one `y`. So it is not complete. -/
+example : accepts toy (fun s r cs ↦ decide (cs = swappedValues s.1 r)) stmtHonest y
+    (expectedValues toy stmtHonest.1 y) = false := by
+  rw [accepts, show decide (expectedValues toy stmtHonest.1 y = swappedValues stmtHonest.1 y) =
+    false from decide_eq_false fun h ↦ by
+      simp [expectedValues, swappedValues, lineValue, stmtHonest] at h, Bool.and_false]
 
-/-- The honest run at challenge `r`: the expected values sent, the pool output. -/
-theorem honest_runs {I : M3Instance} (accept) (pool) (s : I.Stmt × TableOut I)
-    (o : ∀ i, TheOracle I i) (r : E) :
-    Typed.Runs pubSlot.tree pubSlot.roles pubSlot.samplers
-      ((phaseWith I accept pool).prover (s, o) ()) ⟨r, expectedValues I s.1 r, PUnit.unit⟩
-      ((pooled I s r, o), ()) :=
-  ⟨mem_support_uniformSample E, _, (mem_support_pure_iff _ _).mpr rfl, _,
-    (mem_support_pure_iff _ _).mpr rfl, rfl⟩
-
-/-- A phase of this shape whose check rejects the honest message at some challenge, on a
-statement in the table seam, is not complete. -/
-theorem not_complete_of_reject {I : M3Instance} (accept) (pool) (s : I.Stmt × TableOut I)
-    (o : ∀ i, TheOracle I i) (hin : ((s, o), ()) ∈ Seam.table I) (r : E)
-    (h : accepts I accept s r (expectedValues I s.1 r) = false) :
-    ¬ Typed.Complete (phaseWith I accept pool) (Seam.table I) (Seam.pub I) := fun C ↦
-  nomatch (verdictWith_of_reject I accept pool h).symm.trans
-    (C s o () hin _ _ (honest_runs accept pool s o r)).1
-
-/-- The swapped check rejects the honest prover at the challenge `y`: the line's value is
-`1 + y` and the swapped one `y`. So the phase is not complete. -/
-example : ¬ Typed.Complete swapped (Seam.table toy) (Seam.pub toy) :=
-  not_complete_of_reject _ _ stmtHonest (oracleOf honest) stmtHonest_table y (by
-    rw [accepts, show decide (expectedValues toy stmtHonest.1 y = swappedValues stmtHonest.1 y) =
-      false from decide_eq_false fun h ↦ by
-        simp [expectedValues, swappedValues, lineValue, stmtHonest] at h, Bool.and_false])
-
-/-- The phase with an extra check: the message has two values. -/
-abbrev extraCheck :=
-  phaseWith toy (fun s r cs ↦ check toy s r cs && decide (cs.length = 2)) (pooledFrom toy)
-
-/-- The extra check rejects the honest prover, whose message has one value. -/
-example : ¬ Typed.Complete extraCheck (Seam.table toy) (Seam.pub toy) :=
-  not_complete_of_reject _ _ stmtHonest (oracleOf honest) stmtHonest_table y (by
-    rw [accepts, show decide ((expectedValues toy stmtHonest.1 y).length = 2) = false from rfl,
-      Bool.and_false, Bool.and_false])
+/-- An extra check, that the message has two values, rejects the honest prover, whose message has
+one value. -/
+example : accepts toy (fun s r cs ↦ check toy s r cs && decide (cs.length = 2)) stmtHonest y
+    (expectedValues toy stmtHonest.1 y) = false := by
+  rw [accepts, show decide ((expectedValues toy stmtHonest.1 y).length = 2) = false from rfl,
+    Bool.and_false, Bool.and_false]
 
 /-! ### The unsent line pooled at the constant zero -/
 
@@ -567,10 +507,6 @@ abbrev topOne : M3Instance :=
     goodLimbs, #v[0]⟩) y [1, 1] rfl).2.columns.toList.map fun c ↦ c.value) ≠
   ((pooledFrom topOne (1, ⟨receivedTrue topOne (by decide) (by decide) (by decide) (by decide)
     goodLimbs, #v[0]⟩) y [1, 1] rfl).2.columns.toList.map fun c ↦ c.value)
-
-/-- The phase with the specification's check and that pool, on the statement with the top line
-`(1, 0)`. -/
-abbrev zeroTop := phaseWith topOne (check topOne) (poolZero topOne)
 
 /-- The statement `1` with the received claims true of `goodLimbs`, whose top column `[0, 0]`
 is not the top line's `(1, 0)`. -/
@@ -627,17 +563,14 @@ theorem zeroTop_pub (c : E) :
       rw [eval₂Mle_linePoint, e0, e1]
       simp
 
-/-- Pooling the unsent line at the constant zero leaves no round-by-round knowledge error below
-one when the line is not zero: the stack whose top column is `[0, 0]` against the line's
-`(1, 0)` is accepted at every challenge. It is sound where the line is zero, which is why the
-sources may pool the top limb at `0`, and that the adaptor's statements have a zero top line
-is the obligation behind it. -/
-example {err : Typed.Errors pubSlot.tree pubSlot.roles}
-    (S : Typed.Security zeroTop (Seam.table topOne) (Seam.pub topOne) err) : 1 ≤ err.1 :=
-  S.one_le_of_escape stmtTop (oracleOf goodLimbs) (fun _ h ↦ stmtTop_not_table h) fun c ↦
-    ⟨restOf [1, 1], trivial, _, (),
-      (@verdictWith_of_accepts topOne (check topOne) (poolZero topOne) stmtTop c [1, 1]
-        (zeroTop_accepts c)), zeroTop_pub c⟩
+/-- Pooling the unsent line at the constant zero lets every challenge escape when the line is not
+zero: the stack whose top column is `[0, 0]` against the line's `(1, 0)` is accepted at every
+challenge. It is sound where the line is zero, which is why the sources may pool the top limb at
+`0`, and that the adaptor's statements have a zero top line is the obligation behind it. -/
+example (c : E) : accepts topOne (check topOne) stmtTop c [1, 1] = true ∧
+    ((verdict topOne (poolZero topOne) stmtTop c [1, 1], oracleOf goodLimbs), ()) ∈
+      Seam.pub topOne :=
+  ⟨zeroTop_accepts c, zeroTop_pub c⟩
 
 -- The specification's verifier, which pools the value computed, as the deployed verifiers now
 -- do, is not fooled: the claim it pools for the top line is false of that stack.
@@ -649,7 +582,7 @@ example {err : Typed.Errors pubSlot.tree pubSlot.roles}
 -- On `oneBadLimb`, limb 1 holds the cells `(1, 0)` against `(0, 0)`. A prover that sends its
 -- stack's true values passes the check at `r = 1` and at no other challenge tried, and at that
 -- challenge every claim of the pool holds of its stack: the bound `1/|E|` of
--- `PublicInput.security` is attained, so it cannot be lowered.
+-- `PublicInput.pr_pub_le` is attained, so it cannot be lowered.
 #guard check twoLimbs stmtOneBad 1 (trueValues twoLimbs oneBadLimb 0 1)
 #guard ¬ check twoLimbs stmtOneBad y (trueValues twoLimbs oneBadLimb 0 y)
 #guard ¬ check twoLimbs stmtOneBad r₂ (trueValues twoLimbs oneBadLimb 0 r₂)
@@ -671,18 +604,12 @@ section
 a stack with one cell changed (the public line on either of its two cells), and balance is a
 multiset equality (a stack a field-summed balance would accept is rejected). The instance's
 closed forms on the toy: one sumcheck table of height 2 and width 3, one constraint, two push
-leaves, no boundary column, four pooled claims. The slots: the bus phase's errors are bounded on
-the toy; the public-input phase fills its slot; a pass-through that keeps the statement is
-knowledge sound at any seam; a refinement transports an extracted witness slot. (The typed
-composition of the phases, `Spine.Compose`, went with Flock: its five-phase bundle had a Flock
-slot, and the Keccak reduction has no typed phase.) A plain file, so `#guard` evaluates the compiled decision
-procedures and the kernel computes degrees.
+leaves, no boundary column, four pooled claims. The seams read the relations; a refinement transports an extracted witness slot. A plain file, so `#guard` evaluates the compiled decision procedures and the kernel computes degrees.
 -/
 
 namespace LeanVMTests.Protocol.Spine
 
 open LeanVM.Parameters LeanVM.Protocol Iop Snark SnarkTests.Toy CompPoly CPoly OracleComp
-  Interaction Interaction.Oracle Interaction.Oracle.Security Snark.Typed
 open scoped NNReal
 
 /-! ## The toy instance is honest -/
@@ -783,28 +710,7 @@ example : toy.boundaryColumns = [] := by decide
 example : toy.tableColumns = 3 := by decide
 example : toy.pubClaims = 4 := by decide
 
-/-! ## The slots -/
-
-/-- The bus phase's errors on the toy: `2` on `(α, β)` and the binary layer's `2 + 1`. -/
-example : Errors.Bounded (busSlot toy).tree (busSlot toy).roles (busErrors toy)
-    (overE (2 ^ 1 + ((1 + 1) * 2 + 2 * 1 * 1 + 3 * 1 + 3))) :=
-  busErrors_bounded toy
-
 /-! ## The seams -/
-
-/-- The public-input phase fills its slot: its two halves typecheck against the spine's seams
-and at the slot's errors. -/
-example : Typed.Complete (PublicInput.phase toy) (Seam.table toy) (Seam.pub toy) :=
-  PublicInput.complete toy
-
-example : Typed.Security (PublicInput.phase toy) (Seam.table toy) (Seam.pub toy) pubErrors :=
-  PublicInput.security toy
-
-/-- A pass-through that keeps the statement is knowledge sound at any seam, at no error: the
-identity at the public-input seam. -/
-example : Typed.Security (passThrough (TheOracle toy) (id : K × PubOut toy → K × PubOut toy))
-    (Seam.pub toy) (Seam.pub toy) doneErrors :=
-  passThroughSecurity fun _ _ _ ↦ Iff.rfl
 
 /-- The relation the protocol starts from is `M3Holds`, in ArkLib's shape. -/
 example (input : K) (q : Column 3) :
@@ -824,11 +730,6 @@ example (input : K) (q : Column 3) :
 
 /-- The last seam leaves nothing to check. -/
 example (o : ∀ i, TheOracle toy i) : (((), o), ()) ∈ Seam.done toy := trivial
-
-/-- Before the question, the opened seam is the final claim holding of the stack. -/
-example (c : WeightedClaim toy) (q : Column 3) :
-    ((c, fun _ : Fin 1 ↦ q), ()) ∈ Seam.opened toy ↔ c.Holds q :=
-  Seam.opened_iff toy c _ ()
 
 /-! ## The bus seam bounds the degree of its row polynomials -/
 
@@ -1102,21 +1003,13 @@ product of two tables' extensions.
   `crates/verifier/src/transcript.rs` at leanVM `127510d1`): the plain round drops
   `c_1`, recomputed as `claim + c_2 + … + c_d`; the normalized round drops `c_0`, recomputed as
   `claim + r · (c_1 + … + c_d)`. `decodeWire` agrees with both on honest messages of degree two
-  and three, and returns the honest message from the wire of `d` values; a round read on the wire
-  keeps its security at the same errors (`transport`).
-* **The final check is load-bearing.** Without it the last message has no security at any error,
-  whatever the extractor: a statement whose claim is not the summand at its point is carried
-  into the output relation by the true values.
+  and three, and returns the honest message from the wire of `d` values.
+* **The final check is load-bearing.** Without it a statement whose claim is not the summand at its point is carried into the output relation by the true values.
 * **Degree in each variable.** A summand of the table sumcheck's shape, a padding coordinate times
   an equality factor in another coordinate times a constraint of degree two on a lifted table, has
   degree three in each variable, though its factors' degrees add up to four.
-* **The slot.** The table sumcheck's slot `tableSlot` takes the batching challenge followed by the
-  rounds and the last message of a plain sumcheck of degree three, by definitional equality.
-* **Completeness** has an inhabitant for both variants.
-* **Knowledge soundness** has an inhabitant for both variants, at the slot's unit, as plain
-  definitions that compute at `E`; the rounds of a cubic plain sumcheck over the toy's stack meet
-  the table slot's per-round error `overE 3`; without its check, a round of the family has no
-  knowledge error below one.
+* **Completeness.** Both variants' families are honest, with and without a side condition.
+* **Soundness.** A round of the family lets at most `d` challenges escape; without its check, every challenge escapes.
 
 A plain file, so `#guard` evaluates the compiled definitions. Values of `E` written with numerals
 are named as definitions before a guard uses them.
@@ -1290,7 +1183,7 @@ def k0 : SumcheckRound.Message E 3 := roundPoly V3 wtOne nodes4 ctx 0 #v[]
 #guard decodeWire (domain wtOne () 0) 1 T3 #v[k0[0], k0[2], k0[3]] = k0
 #guard (decodeWire (domain wtOne () 0) 1 T3 #v[k0[0], k0[2], k0[3]])[1] = T3 + k0[2] + k0[3]
 
-/-! ## The slot of the table sumcheck -/
+/-! ## A summand of the table sumcheck's shape -/
 
 /-- The public data of the table sumcheck after its batching challenge. -/
 abbrev TableX : Type := (Toy.toy.Stmt × BusOut Toy.toy) × E
@@ -1301,20 +1194,6 @@ def Vtoy : Virtual E TableX (TheOracle Toy.toy) Unit Toy.toy.τmax Toy.toy.table
   tables := fun ctx i ↦ CMlPolynomialEval.map (algebraMap K E)
     (Toy.slice (ctx.1.2 0) ⟨0, ⟨i.val, i.isLt⟩⟩).values
   formula := fun _ _ v ↦ v[2] * v[2] + v[2]
-
-/-- The table phase's output, here the public statement and the values: the last message's output
-map makes the phase's own statement, not the sumcheck's. -/
-def tableOut (s : SumcheckRound.Stmt TableX E Toy.toy.τmax) (v : Vector E Toy.toy.tableColumns) :
-    Toy.toy.Stmt × Vector E Toy.toy.tableColumns :=
-  (s.1.1.1, v)
-
-/-- The table sumcheck's shape, at the table slot by definitional equality: the batching
-challenge, then the rounds and the last message of the plain sumcheck. -/
-def tableShape : Typed.Def (TheOracle Toy.toy) (Toy.toy.Stmt × BusOut Toy.toy) Unit
-    (Toy.toy.Stmt × Vector E Toy.toy.tableColumns) Unit (tableSlot Toy.toy) :=
-  ((Typed.sampleChallenge (TheOracle Toy.toy) E (fun _ ↦ true)
-      fun s ξ ↦ (((s, ξ), (#v[], 0)) : SumcheckRound.Stmt TableX E 0)).append
-    (rounds Vtoy unitWeights nodes4)).append (final Vtoy tableOut)
 
 /-! ## Completeness -/
 
@@ -1374,28 +1253,22 @@ theorem tableShaped_degree : IndividualDegreeLE tableShaped 3 := by
 
 /-! ## The final check is load-bearing -/
 
--- For every statement, the one with its claim moved off the summand at its point has no
--- security for the last message without its check, at any error: the true values carry it into
--- the output relation.
-example {err : Typed.Errors (Typed.sayTree (Vector E 2)) (Typed.sayRoles _)}
-    (S : Typed.Security (Typed.sendChecked NoOracle (Vector E 2)
-      (fun p ↦ V.values (SumcheckRound.ctxOf p) p.1.1.2.1.reverse) (fun _ _ ↦ true)
-      (finalOut (X := Unit) (F := E) (n := 2) (m := 2)))
-      (SumcheckRound.rel (family V wtOne nodes noSide) 2) (relOut V noSide) err)
-    (s : SumcheckRound.Stmt Unit E 2) : False :=
-  Typed.sendChecked_no_security S ((), (s.2.1, V.summand ctx s.2.1.reverse + 1)) noO
-    (fun _ h ↦ one_ne_zero (add_eq_left.mp ((mem_rel_self V wtOne nodes noSide _).mp h).2))
-    (V.values ctx s.2.1.reverse) rfl ()
-    ⟨rfl, trivial⟩
+-- For every statement, the one with its claim moved off the summand at its point is outside the
+-- last stage's relation, and without the final check the true values carry it into the output
+-- relation.
+example (s : SumcheckRound.Stmt Unit E 2) :
+    let s' : SumcheckRound.Stmt Unit E 2 := ((), (s.2.1, V.summand ctx s.2.1.reverse + 1))
+    ((s', noO), ()) ∉ SumcheckRound.rel (family V wtOne nodes noSide) 2 ∧
+      ((finalOut s' (V.values ctx s.2.1.reverse), noO), ()) ∈ relOut V noSide :=
+  ⟨fun h ↦ one_ne_zero (add_eq_left.mp ((mem_rel_self V wtOne nodes noSide _).mp h).2),
+    ⟨rfl, trivial⟩⟩
 
--- Completeness of both variants on `t₁ · t₂`.
-theorem completePlain :
-    Typed.Complete (plain V nodes) (relIn V unitWeights noSide) (relOut V noSide) :=
-  weightedComplete V unitWeights nodes noSide V_degree nodes_injective
+-- Both variants' families on `t₁ · t₂` are honest.
+example : (family V unitWeights nodes noSide).Honest 2 :=
+  family_honest V unitWeights nodes noSide V_degree nodes_injective
 
-theorem completeNormalized :
-    Typed.Complete (normalized V (fun _ ↦ p) nodes) (relIn V wtEq noSide) (relOut V noSide) :=
-  weightedComplete V (eqWeights fun _ ↦ p) nodes noSide V_degree nodes_injective
+example : (family V (eqWeights fun _ ↦ p) nodes noSide).Honest 2 :=
+  family_honest V (eqWeights fun _ ↦ p) nodes noSide V_degree nodes_injective
 
 /-- A side condition: the first entry of the first table is `a`. The sumcheck carries it, in its
 input and output relations, without reading it. -/
@@ -1404,33 +1277,13 @@ def firstIsA : SumcheckRound.Ctx Unit NoOracle Unit → Prop := fun ctx ↦ (V.t
 -- The honest statement meets the input relation with the side condition, which holds of `t₁`.
 example : ((((), (#v[], T)), noO), ()) ∈ relIn V wtOne firstIsA := ⟨rfl, rfl⟩
 
--- Completeness carries the side condition into the output relation.
-theorem completeSide :
-    Typed.Complete (plain V nodes) (relIn V unitWeights firstIsA) (relOut V firstIsA) :=
-  weightedComplete V unitWeights nodes firstIsA V_degree nodes_injective
+-- The family carrying the side condition is honest too.
+example : (family V unitWeights nodes firstIsA).Honest 2 :=
+  family_honest V unitWeights nodes firstIsA V_degree nodes_injective
 
 /-! ## Knowledge soundness -/
 
 open scoped NNReal
-
-/-- Knowledge soundness of the plain sumcheck on `t₁ · t₂`, at `overE 2` per round; a plain
-definition, so it computes. -/
-def securityPlain :
-    Typed.Security (plain V nodes) (relIn V unitWeights noSide) (relOut V noSide)
-      (Typed.Errors.append (Typed.roundsSlot E 2 2).tree (Typed.roundsSlot E 2 2).roles
-        (Typed.roundsErrors E 2 (overE 2) 2) (Typed.sayErrors (Vector E 2))) :=
-  (weightedSecurity V unitWeights nodes noSide V_degree nodes_injective).mono
-    (Typed.Errors.Le.append _ _ (Typed.roundsErrors_le E 2
-      (le_of_eq (natCast_div_card_eq_overE 2)) 2) (Typed.Errors.Le.refl _ _ _))
-
-/-- Knowledge soundness of the normalized sumcheck on `t₁ · t₂` against `eq(p, ·)`. -/
-def securityNormalized :
-    Typed.Security (normalized V (fun _ ↦ p) nodes) (relIn V wtEq noSide) (relOut V noSide)
-      (Typed.Errors.append (Typed.roundsSlot E 2 2).tree (Typed.roundsSlot E 2 2).roles
-        (Typed.roundsErrors E 2 (overE 2) 2) (Typed.sayErrors (Vector E 2))) :=
-  (weightedSecurity V (eqWeights fun _ ↦ p) nodes noSide V_degree nodes_injective).mono
-    (Typed.Errors.Le.append _ _ (Typed.roundsErrors_le E 2
-      (le_of_eq (natCast_div_card_eq_overE 2)) 2) (Typed.Errors.Le.refl _ _ _))
 
 theorem y_add_one_ne_zero : y + 1 ≠ 0 := fun h ↦
   y_ne_one ((add_eq_zero_iff_eq_neg.mp h).trans (CharTwo.neg_eq 1))
@@ -1454,15 +1307,6 @@ theorem Vtoy_degree : ∀ ctx, IndividualDegreeLE (Vtoy.summand ctx) 3 := fun ct
   rw [e]
   exact ((hv.mul hv).add (hv.mono (by omega))).mono (by omega)
 
-/-- The rounds of the cubic plain sumcheck over the toy's stack meet the table slot's per-round
-error, `overE 3`. -/
-def tableRoundsSecurity :
-    Typed.Security (rounds Vtoy unitWeights nodes4) (relIn Vtoy unitWeights fun _ ↦ True)
-      (SumcheckRound.rel (family Vtoy unitWeights nodes4 fun _ ↦ True) Toy.toy.τmax)
-      (Typed.roundsErrors E 3 (overE 3) Toy.toy.τmax) :=
-  (roundsSecurity Vtoy unitWeights nodes4 _ Vtoy_degree nodes4_injective).mono
-    (Typed.roundsErrors_le E 3 (le_of_eq (natCast_div_card_eq_overE 3)) _)
-
 /-- The family of the plain sumcheck on `t₁ · t₂`. -/
 abbrev Φ : SumcheckRound.Family E Unit NoOracle Unit 2 := family V wtOne nodes noSide
 
@@ -1470,26 +1314,26 @@ abbrev Φ : SumcheckRound.Family E Unit NoOracle Unit 2 := family V wtOne nodes 
 def nextClaim (p : SumcheckRound.MidStmt Unit E 0 2) (c : E) : SumcheckRound.Stmt Unit E 1 :=
   SumcheckRound.next 0 p.1 (SumcheckRound.evaluate 2 p.2 c) c
 
-/-- The round check is load-bearing: the first round's challenge drawn without checking the
-polynomial has no knowledge error below one, whatever the extractor, since from a running claim
-off by one the honest polynomial is carried into the next relation at every challenge. -/
-theorem unchecked_round_one_le {e : ℝ≥0}
-    (S : Typed.Security (Typed.sampleChallenge NoOracle E (fun _ ↦ true) nextClaim)
-      (SumcheckRound.relMid Φ 0) (SumcheckRound.rel Φ 1) (Typed.drawErrors E e)) : 1 ≤ e :=
-  Typed.sampleChallenge_one_le S
-    (((), (#v[], Φ.claim ctx 0 #v[] + 1)), Φ.poly ctx 0 #v[]) noO
-    (fun _ h ↦ one_ne_zero (add_eq_left.mp h.1.2)) rfl fun c ↦
-      ⟨(), trivial, (family_honest V wtOne nodes noSide V_degree nodes_injective).next ctx 0 #v[] c
-        (by decide)⟩
+/-- A round of the family lets at most `2` challenges escape: its invariant is the side
+condition, which no challenge restores. -/
+example (q : SumcheckRound.MidStmt Unit E 0 2) (o : ∀ i, NoOracle i)
+    (hc : SumcheckRound.check 0 Φ.weight q.1 q.2 = true) :=
+  SumcheckRound.card_badChallenge_le 0 Φ
+    (family_honest V wtOne nodes noSide V_degree nodes_injective).toConsistent
+    (fun _ _ _ _ h ↦ (Nat.card_eq_zero.mpr (Or.inl ⟨fun x ↦ h x.2⟩)).trans_le (Nat.zero_le 2))
+    (by decide) q o hc
 
-/-- The wire: a round read on the wire, `d` of its coefficients, keeps the round's security at
-the same errors. -/
-example (S : Typed.Security (SumcheckRound.round Φ.poly 0 Φ.weight) (SumcheckRound.rel Φ 0)
-      (SumcheckRound.rel Φ 1) (Typed.roundErrors E 2 (overE 2))) :
-    Nonempty (Typed.Security ((SumcheckRound.round Φ.poly 0 Φ.weight).decode
-        (fun s w ↦ decodeWire (Φ.weight s.1 0) 1 s.2.2 w) fun _ q ↦ encodeWire 1 q)
-      (SumcheckRound.rel Φ 0) (SumcheckRound.rel Φ 1) fun _ ↦ Typed.drawErrors E (overE 2)) :=
-  ⟨transport S 1⟩
+/-- The round check is load-bearing: without it, from a running claim off by one, outside the
+stage's relation, the honest polynomial is carried into the next relation at every challenge. -/
+theorem unchecked_round_escape :
+    let q : SumcheckRound.MidStmt Unit E 0 2 :=
+      (((), (#v[], Φ.claim ctx 0 #v[] + 1)), Φ.poly ctx 0 #v[])
+    ((q, noO), ()) ∉ SumcheckRound.relMid Φ 0 ∧
+      ∀ c, ((nextClaim q c, noO), ()) ∈ SumcheckRound.rel Φ 1 := by
+  intro q
+  exact ⟨fun h ↦ one_ne_zero (add_eq_left.mp h.1.2), fun c ↦
+    ⟨trivial, (family_honest V wtOne nodes noSide V_degree nodes_injective).next ctx 0 #v[] c
+      (by decide)⟩⟩
 
 end LeanVMTests.Protocol.Sumcheck
 
@@ -1530,11 +1374,8 @@ totals those forms reach on the honest stack.
 * **Column groups.** A table with no constraint, flush or count column
   takes no part: on an instance with a taller column group the number of rounds is the sumcheck
   tables' `τ_max`.
-* **Inhabitants.** The phase fills the slot `tableSlot` on the toy instance, and its parts'
-  completeness halves compose (`tableSumcheckComplete`), with inhabitants on both instances.
-* **The checks are load-bearing.** Without the final check the last message has no security at
-  any error, whatever the extractor; without the round check the first round's challenge has no
-  knowledge error below one.
+* **Completeness.** The rounds' family is honest on every instance of degree at most two.
+* **The checks are load-bearing.** Without the final check a statement off the summand escapes into the table seam (`final_unchecked_escape`); without the round check the first round's challenge escapes at every value (`round_unchecked_escape`).
 
 A plain file, so `#guard` evaluates the compiled definitions. Values of `E` written with numerals
 are named as definitions before a guard uses them.
@@ -1899,57 +1740,30 @@ def s0Toy : SumcheckRound.Stmt (Data Toy.toy) E 0 := start Toy.toy xToy.1 ξ TTo
   (tableOut Toy.toy s1 vals).2.columns.toList.all (fun c ↦ decide
     (eval₂Mle (Toy.toy.column Toy.honest c.col).values (algebraMap K E) c.point = c.value))
 
-/-! ## Inhabitants -/
+/-! ## Completeness -/
 
--- The phase fills the table slot.
-example : Typed.Def (TheOracle Toy.toy) (Toy.toy.Stmt × BusOut Toy.toy) Unit
-    (Toy.toy.Stmt × TableOut Toy.toy) Unit (tableSlot Toy.toy) :=
-  tableSumcheck Toy.toy
+/-- **Completeness of the parts**: the batching challenge lands the bus seam in the rounds' input
+relation at every `ξ`, the family is honest, and the true values land in the table seam. -/
+example (I : M3Instance) (hd : I.d ≤ 2) :
+    (Sumcheck.family (tableSummand I) Sumcheck.unitWeights nodes (side I)).Honest I.τmax :=
+  Sumcheck.family_honest (tableSummand I) Sumcheck.unitWeights nodes (side I)
+    (tableSummand_degree I hd) nodes_injective
 
-/-- **Completeness on the typed framework**: the phase's parts compose, from the bus seam to the
-table seam. -/
-theorem tableSumcheckComplete (I : M3Instance) (hd : I.d ≤ 2) :
-    Typed.Complete (tableSumcheck I) (Seam.bus I) (Seam.table I) :=
-  ((Typed.batchComplete (batch_complete I)).append
-    (Sumcheck.roundsComplete (tableSummand I) Sumcheck.unitWeights nodes (side I)
-      (tableSummand_degree I hd) nodes_injective)).append
-    (Sumcheck.finalComplete (tableSummand I) Sumcheck.unitWeights nodes (side I) (tableOut I)
-      fun s o w hside ↦ by
-        cases w
-        exact tableOut_mem_table I s o hside)
+/-! ## Soundness -/
 
-/-- Completeness on the toy instance. -/
-theorem completeToy :
-    Typed.Complete (tableSumcheck Toy.toy) (Seam.bus Toy.toy) (Seam.table Toy.toy) :=
-  tableSumcheckComplete Toy.toy le_rfl
-
-/-- Completeness on the two-table instance. -/
-theorem completeTwo : Typed.Complete (tableSumcheck twoTab) (Seam.bus twoTab) (Seam.table twoTab) :=
-  tableSumcheckComplete twoTab le_rfl
-
-/-! ## Knowledge soundness -/
-
-/-- The final check is load-bearing: the last message without it has no security from the end of
-the rounds to the table seam, at any error and whatever the extractor, once a statement meets the
-side condition and its running claim is not the summand at its point, since the true values then
-pass and land in the table seam. -/
-theorem final_unchecked_no_security {I : M3Instance}
-    {honest : (SumcheckRound.Stmt (Data I) E I.τmax × ∀ i, TheOracle I i) × Unit →
-      Vector E I.tableColumns}
-    {err : Typed.Errors (Typed.sayTree (Vector E I.tableColumns)) (Typed.sayRoles _)}
-    (S : Typed.Security (Typed.sendChecked (TheOracle I) (Vector E I.tableColumns) honest
-      (fun _ _ ↦ true) (tableOut I))
-      (SumcheckRound.rel (Sumcheck.family (tableSummand I) Sumcheck.unitWeights nodes (side I))
-        I.τmax) (Seam.table I) err)
-    (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀ i, TheOracle I i)
-    (hside : side I ((s.1, o), ()))
-    (hs : s.2.2 ≠ (tableSummand I).summand ((s.1, o), ()) s.2.1.reverse) : False :=
-  Typed.sendChecked_no_security S s o
-    (fun w h ↦ hs (by
-      cases w
-      exact ((Sumcheck.mem_rel_self (tableSummand I) Sumcheck.unitWeights nodes (side I) _).mp
-        h).2))
-    _ rfl () (tableOut_mem_table I s o hside)
+/-- The final check is load-bearing: once a statement meets the side condition and its running
+claim is not the summand at its point, it is outside the rounds' last relation, and the true
+values, which pass no check, land in the table seam. -/
+theorem final_unchecked_escape {I : M3Instance} (s : SumcheckRound.Stmt (Data I) E I.τmax)
+    (o : ∀ i, TheOracle I i) (hside : side I ((s.1, o), ()))
+    (hs : s.2.2 ≠ (tableSummand I).summand ((s.1, o), ()) s.2.1.reverse) :
+    ((s, o), ()) ∉
+        SumcheckRound.rel (Sumcheck.family (tableSummand I) Sumcheck.unitWeights nodes (side I))
+          I.τmax ∧
+      ((tableOut I s ((tableSummand I).values ((s.1, o), ()) s.2.1.reverse), o), ()) ∈
+        Seam.table I :=
+  ⟨fun h ↦ hs ((Sumcheck.mem_rel_self (tableSummand I) Sumcheck.unitWeights nodes (side I) _).mp
+      h).2, tableOut_mem_table I s o hside⟩
 
 /-- The side condition holds on the two-table instance's honest stack: no bus claim, no public
 line, no Flock region. -/
@@ -1961,40 +1775,28 @@ theorem side_twoTab (x : Data twoTab) (q : Column 3) (hx : x.1.2.columns = #v[])
   · simp at hl
   · simp at hr
 
-/-- On the two-table instance: a running claim off by one at the end of the rounds leaves the
-unchecked last message with no security. -/
-theorem final_unchecked_twoTab
-    {hp : (SumcheckRound.Stmt (Data twoTab) E twoTab.τmax × ∀ i, TheOracle twoTab i) × Unit →
-      Vector E twoTab.tableColumns}
-    {err : Typed.Errors (Typed.sayTree (Vector E twoTab.tableColumns)) (Typed.sayRoles _)}
-    (S : Typed.Security (Typed.sendChecked (TheOracle twoTab) (Vector E twoTab.tableColumns)
-      hp (fun _ _ ↦ true) (tableOut twoTab))
-      (SumcheckRound.rel (Sumcheck.family (tableSummand twoTab) Sumcheck.unitWeights nodes
-        (side twoTab)) twoTab.τmax) (Seam.table twoTab) err) : False :=
-  final_unchecked_no_security S
+/-- On the two-table instance: a running claim off by one at the end of the rounds escapes
+through the unchecked last message. -/
+example := final_unchecked_escape
     (x, (#v[c0, c1], (tableSummand twoTab).summand ctx (#v[c0, c1] : Vector E 2).reverse + 1))
     (oracles honest) (side_twoTab x honest rfl) fun h ↦ one_ne_zero (add_eq_left.mp h)
 
-open scoped NNReal in
-/-- The round check is load-bearing: on the two-table instance, the first round's challenge drawn
-without checking the polynomial has no knowledge error below one, whatever the extractor, since
-from a running claim off by one the honest polynomial is carried into the next relation at every
-challenge. -/
-theorem round_unchecked_one_le {e : ℝ≥0}
-    (S : Typed.Security (Typed.sampleChallenge (TheOracle twoTab) E (fun _ ↦ true)
-        (fun p : SumcheckRound.MidStmt (Data twoTab) E 0 3 ↦ fun c ↦
-          SumcheckRound.next 0 p.1 (SumcheckRound.evaluate 3 p.2 c) c))
-      (SumcheckRound.relMid (Sumcheck.family (tableSummand twoTab) Sumcheck.unitWeights nodes
-        (side twoTab)) 0)
-      (SumcheckRound.rel (Sumcheck.family (tableSummand twoTab) Sumcheck.unitWeights nodes
-        (side twoTab)) 1) (Typed.drawErrors E e)) : 1 ≤ e :=
-  Typed.sampleChallenge_one_le S
-    ((x, (#v[], Sumcheck.claim (tableSummand twoTab) Sumcheck.unitWeights ctx 0 #v[] + 1)),
-      Sumcheck.roundPoly (tableSummand twoTab) Sumcheck.unitWeights nodes ctx 0 #v[])
-    (oracles honest) (fun _ h ↦ one_ne_zero (add_eq_left.mp h.1.2)) rfl fun c ↦
-      ⟨(), side_twoTab x honest rfl,
-        (Sumcheck.family_honest (tableSummand twoTab) Sumcheck.unitWeights nodes (side twoTab)
-          (tableSummand_degree twoTab le_rfl) nodes_injective).next ctx 0 #v[] c (by decide)⟩
+/-- The round check is load-bearing: on the two-table instance, from a running claim off by one,
+outside the stage's relation, the honest polynomial is carried into the next relation at every
+challenge when the polynomial goes unchecked. -/
+theorem round_unchecked_escape :
+    let fam := Sumcheck.family (tableSummand twoTab) Sumcheck.unitWeights nodes (side twoTab)
+    let q : SumcheckRound.MidStmt (Data twoTab) E 0 3 :=
+      ((x, (#v[], Sumcheck.claim (tableSummand twoTab) Sumcheck.unitWeights ctx 0 #v[] + 1)),
+        Sumcheck.roundPoly (tableSummand twoTab) Sumcheck.unitWeights nodes ctx 0 #v[])
+    ((q, oracles honest), ()) ∉ SumcheckRound.relMid fam 0 ∧
+      ∀ c, ((SumcheckRound.next 0 q.1 (SumcheckRound.evaluate 3 q.2 c) c, oracles honest), ()) ∈
+        SumcheckRound.rel fam 1 := by
+  intro fam q
+  exact ⟨fun h ↦ one_ne_zero (add_eq_left.mp h.1.2), fun c ↦
+    ⟨side_twoTab x honest rfl,
+      (Sumcheck.family_honest (tableSummand twoTab) Sumcheck.unitWeights nodes (side twoTab)
+        (tableSummand_degree twoTab le_rfl) nodes_injective).next ctx 0 #v[] c (by decide)⟩⟩
 
 end LeanVMTests.Protocol.TableSumcheck
 

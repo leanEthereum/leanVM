@@ -23,9 +23,7 @@ section
 /-!
 # The table sumcheck's relations
 
-The table sumcheck phase's parts on the typed framework (`Snark.M3.TableSumcheck`): the
-batching challenge's and the final values' securities (`xiSecurity`, `finalValuesSecurity`) and
-the rounds' family. This module reads them as doom transitions:
+The table sumcheck phase's parts (`Snark.M3.TableSumcheck`): the batching challenge's hypothesis (`xi_batch`), the final values' reflection (`finalValues_reflect`) and the rounds' family. This module reads them as doom transitions:
 
 * `xi_escape`: the batching challenge `ξ` escapes doom on the bus seam with probability at most
   `L₀ · (B + 2) / |E|`;
@@ -58,7 +56,7 @@ theorem xi_escape {L₀ : ℕ} {C : Set (∀ i, TheOracle I i)} (hfin : C.Finite
     (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ξ ↦ ¬ RelDoom C
       (Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I))
       (start I s ξ (powerBatch (claimed I s) ξ))).card : ℝ≥0∞) ≤ xiError I L₀ :=
-  draw_escape_le (xiSecurity I) hfin hcard hpre rfl
+  batch_escape_le (claimed I) (start I) (xi_batch I) hfin hcard hpre
 
 /-- The rounds' family. -/
 noncomputable abbrev tableFamily : SumcheckRound.Family E (Data I) (TheOracle I) Unit 3 :=
@@ -87,7 +85,9 @@ theorem finalValues_keep {C : Set (∀ i, TheOracle I i)}
     (hpre : RelDoom C (SumcheckRound.rel (tableFamily I) I.τmax) s) (v : Vector E I.tableColumns)
     (hc : Sumcheck.finalCheck (tableSummand I) s v = true) :
     RelDoom C (Seam.table I) (tableOut I s v) :=
-  say_keep (finalValuesSecurity I) hpre v hc
+  say_keep (chk := Sumcheck.finalCheck (tableSummand I)) (f := tableOut I)
+    (Sumcheck.final_reflect_inv (tableSummand I) Sumcheck.unitWeights nodes (inv I) (tableOut I)
+      (finalValues_reflect I)) hpre v hc
 
 end
 end LeanVM.Protocol.EndToEnd.Front
@@ -190,7 +190,7 @@ section
 /-!
 # The bus phase on doom
 
-`verifyBusBalance layout` (`crates/verifier/src/bus.rs`) is the oracle protocol's `busPhase`
+`verifyBusBalance layout` (`crates/verifier/src/bus.rs`) is the oracle protocol's bus phase
 (`Snark.M3.Bus`) on the wire, with two parts the protocol does not have: the grind before
 the fingerprint challenges (`busGrindingBits`, the challenges' error `2^{μ_bus}/|E|` discounted by
 it) and the bytecode share's sumcheck (`BusShare`), which returns only the true share, the
@@ -201,7 +201,7 @@ on the protocol's relations, in the calculus of verifier programs:
   `0`, which the later `require` rejects);
 * `gkrSpec`: `verify_gkr_grand_products` (`bus.rs`), from doom on the relation after
   the fingerprint challenges (`Bus.afterChallenge`) to "the count root is `0`, or doom on the
-  argument's output relation": the roots' message is the protocol's (`Bus.rootsSecurity`), the
+  argument's output relation": the roots' message is the protocol's (`Bus.roots_reflect`), the
   roots are the layer-`0` statement (`Gkr.relIn_iff_layerRel_zero`), and the walk is the generic
   walk over three trees (`verifyGkrGrandProducts_walk`, `Snark.Piop.gkrLayersSpec` at the first
   word's candidates, `hDoom_iff_cDoom`).
@@ -365,22 +365,6 @@ variable (I : M3Instance) (cands : Word → Set (∀ i, TheOracle I i)) (input :
 `L₀ · 2^{μ_bus} / |E|` (Theorem 5.1). -/
 noncomputable def abError (L₀ : ℕ) : ℝ≥0∞ := L₀ * (overE (2 ^ I.μBus) : ℝ≥0∞)
 
-open Classical in
-/-- From a stack outside `M3Holds`, the fingerprint challenges that satisfy the relation after
-them are at most a fraction `2^{μ_bus} / |E|` (`Bus.challengeSecurity`). -/
-theorem ab_card_le (hI : Bus.Conditions I) (o : ∀ i, TheOracle I i)
-    (ho : ((input, o), ()) ∉ Seam.commit I) :
-    (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ab ↦
-      (((input, ab), o), ()) ∈ Bus.afterChallenge I).card : ℝ≥0∞) ≤
-        (overE (2 ^ I.μBus) : ℝ≥0∞) := by
-  have h := Typed.sample_escape (Bus.challengeSecurity hI) input o
-    (fun w hw ↦ by cases w; exact ho hw) rfl
-  have h : Pr{let c ← $ᵗ ((Fin 16 → E) × E)}[(((input, c), o), ()) ∈ Bus.afterChallenge I] ≤
-      (overE (2 ^ I.μBus) : ℝ≥0∞) :=
-    le_trans (prEvent_mono _ _ _ fun c hc ↦ ⟨(), hc⟩) h
-  rw [SampleableType.prEvent_uniformSample, div_eq_mul_inv, mul_comm] at h
-  exact h
-
 variable {εmax : ℝ≥0∞}
 
 open Classical in
@@ -425,7 +409,7 @@ noncomputable def abSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (ca
         _ ≤ L₀ * (overE (2 ^ I.μBus) : ℝ≥0∞) :=
             card_exists_le (hfin W) (hcard W)
               (fun o ab ↦ (((input, ab), o), ()) ∈ Bus.afterChallenge I)
-              fun o ho ↦ ab_card_le I input hI o (hR o ho)
+              fun o ho ↦ Bus.challenge_card_le hI input o (hR o ho)
 
 end Challenges
 
@@ -441,7 +425,8 @@ root makes doom on the grand product's input relation. -/
 theorem roots_keep (hI : Bus.Conditions I) {C : Set (∀ i, TheOracle I i)}
     (hpre : RelDoom C (Bus.afterChallenge I) data) (shared count : E) (hc : count ≠ 0) :
     RelDoom C (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)) (data, ![shared, shared, count]) :=
-  say_keep (Bus.rootsSecurity hI) hpre (shared, count) (by simpa using hc)
+  say_keep (chk := fun _ r ↦ decide (r.2 ≠ 0)) (f := fun x r ↦ (x, ![r.1, r.1, r.2]))
+    (Bus.roots_reflect hI) hpre (shared, count) (by simpa using hc)
 
 /-- The protocol's roots statement is the wire's GKR state at layer `0`. -/
 theorem rootStmt_eq (shared count : E) :
@@ -640,7 +625,8 @@ theorem values_keep {C : Set (∀ i, TheOracle I i)}
     {ℓ : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus}
     (hpre : RelDoom C (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)) ℓ)
     (vals : Vector E I.busClaims) : RelDoom C (Seam.bus I) (ℓ.1.1, Bus.busOut hI ℓ vals) :=
-  say_keep (Bus.valuesSecurity hI) hpre vals rfl
+  say_keep (chk := fun _ _ ↦ true) (f := fun ℓ vals ↦ (ℓ.1.1, Bus.busOut hI ℓ vals))
+    (Bus.values_reflect hI) hpre vals rfl
 
 /-- The grand product's last statement on what the bus phase read. -/
 def BusWit.layer (w : BusWit) : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus :=

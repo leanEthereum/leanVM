@@ -4,15 +4,16 @@
   The sumcheck of a virtual polynomial (a formula in the values of tables the verifier does not
   evaluate) over a weighted cube, binding the highest variable first, with the tables' values at
   the final point as its last message: the plain variant (unit weights) and the normalized one
-  (the weights of an equality polynomial). Definition, perfect completeness, round-by-round
-  knowledge soundness, and the decoding of a round message sent without one coefficient.
+  (the weights of an equality polynomial). Its family of claims, its honest rounds and the
+  reflection of its final check, and the decoding of a round message sent without one
+  coefficient.
   Candidate for ArkLib.
 -/
 
 module
 
 public import Snark.Bridges.ToArkLib.SumcheckRound
-public import Snark.Bridges.ToArkLib.Typed.Decode
+public import ArkLib.OracleReduction.OracleInterface
 public import Snark.Bridges.ToCompPoly.IndividualDegree
 public import Snark.Bridges.ToCompPoly.WeightedCube
 public import CompPoly.Univariate.Lagrange
@@ -31,41 +32,21 @@ claim is `Σ_x (∏_k w_k(x_k)) · summand(x) = T` (`relIn`), beside a side cond
 that the sumcheck carries unchanged, for a protocol that has more to say of its statement and
 oracles than the claim. Two choices of weights:
 
-* *plain* (`plain`, `unitWeights`): unit weights, the claim `Σ_x summand(x) = T`;
-* *normalized* (`normalized`, `eqWeights pt`): the weights `(1 - p_k, p_k)` of a point `p` of the
+* *plain* (`unitWeights`): unit weights, the claim `Σ_x summand(x) = T`;
+* *normalized* (`eqWeights pt`): the weights `(1 - p_k, p_k)` of a point `p` of the
   public data, the claim `Σ_x eq(p, x) · summand(x) = T`. The round message is then the cofactor
   of the equality factor, and the final check has none.
 
-The sumcheck (`weighted`) binds the highest variable first. After `j` rounds the challenges
-`c_0, …, c_{j-1}` hold the top `j` coordinates, `c_0` the highest (`point`), and the running
-claim (`claim`) is the weighted sum, over the free coordinates only, of the summand at the point
-they complete. Each round is `SumcheckRound.round`: the prover sends the `d + 1` coefficients of
-the round polynomial, and the verifier checks `w_k(0) · q(0) + w_k(1) · q(1)` against the running
-claim, `k` the coordinate the round binds (`domain`), and moves to `q(c)`. The honest round
-polynomial (`roundPoly`) interpolates the next claim at `d + 1` distinct nodes (`nodes`, a
-parameter: a field of characteristic two has no `0, 1, …, d`). The last message (`final`) is the
-tables' values at the final point, the challenges in coordinate order; the verifier checks that
-the formula at the point and the values is the running claim, and outputs them through an output
-map, by default the point and the values as claims on the tables (`finalOut`, `relOut`).
+The sumcheck binds the highest variable first. After `j` rounds the challenges `c_0, …, c_{j-1}` hold the top `j` coordinates, `c_0` the highest (`point`), and the running claim (`claim`) is the weighted sum, over the free coordinates only, of the summand at the point they complete. Each round is a `SumcheckRound` round of the family `family`: the prover sends the `d + 1` coefficients of the round polynomial, and the verifier checks `w_k(0) · q(0) + w_k(1) · q(1)` against the running claim, `k` the coordinate the round binds (`domain`), and moves to `q(c)`. The honest round polynomial (`roundPoly`) interpolates the next claim at `d + 1` distinct nodes (`nodes`, a parameter: a field of characteristic two has no `0, 1, …, d`). The last message is the tables' values at the final point, the challenges in coordinate order; the verifier checks that the formula at the point and the values is the running claim (`finalCheck`), and outputs them through an output map, by default the point and the values as claims on the tables (`finalOut`, `relOut`).
 
-Completeness (`weightedComplete`) holds when the summand has degree at most `d` in each variable
-(`IndividualDegreeLE`): the round polynomial is then a polynomial of degree at most `d`, which
-`d + 1` nodes determine. Knowledge soundness (`weightedSecurity`, for either weights) holds under
-the same hypotheses, at `d / |F|` on each round's challenge and with the extractor that keeps the
-witness, which carries no information: a recorded polynomial that passes the check at a wrong
-claim is not the true one, and two polynomials of degree `d` agree at `d` points at most; values
-that pass the final check and are the tables' values make the running claim the summand at the
-point. Without the final check the last message has no security at any error
-(`final_unchecked_no_security`).
+The family is honest (`family_honest`) when the summand has degree at most `d` in each variable (`IndividualDegreeLE`): the round polynomial is then a polynomial of degree at most `d`, which `d + 1` nodes determine. The true values pass the final check (`final_honest`), and values that pass it and are the tables' values make the running claim the summand at the point (`final_reflect`, `final_reflect_inv` with a moving invariant).
 
 *The wire.* A round sent with `d` of its `d + 1` coefficients (the coefficients but coefficient
 `k`: `encodeWire`) is decoded by deriving the missing one from the running claim, the
 value that makes the round's check hold (`decodeRound`, `decodeWire`); this needs the coefficient's
 weight in the check, `Σ_x w(x) · x^k` (`coeffWeight`), to be invertible, which is why a plain round
 drops `c_1` (the weight of `c_0` is `1 + 1`, zero in characteristic two) and a normalized round
-`c_0`. `transport`: the round reading its message on the wire and decoding it
-(`Typed.Def.decode`) is knowledge sound at the round's errors, with the extractor read on the
-decoded message (`Typed.Security.decode`).
+`c_0`.
 -/
 
 namespace Snark
@@ -196,13 +177,6 @@ def relOut (V : Virtual F X O W n m) (side : SumcheckRound.Ctx X O W → Prop) :
 
 variable [DecidableEq F] [SampleableType F] [∀ i, OracleInterface (O i)]
 
-/-- The `n` rounds, as a typed component. -/
-def rounds (V : Virtual F X O W n m) (wt : CoordWeights F X n) {d : ℕ}
-    (nodes : Fin (d + 1) → F) :
-    Typed.Def O (SumcheckRound.Stmt X F 0) W (SumcheckRound.Stmt X F n) W
-      (Typed.roundsSlot F d n) :=
-  SumcheckRound.rounds (roundPoly V wt nodes) (domain wt) n n 0 (Nat.zero_add n)
-
 /-- The final check: the formula at the final point and the values sent is the running claim. -/
 def finalCheck (V : Virtual F X O W n m) (s : SumcheckRound.Stmt X F n) (v : Vector F m) : Bool :=
   decide (V.formula s.1 s.2.1.reverse v = s.2.2)
@@ -210,33 +184,6 @@ def finalCheck (V : Virtual F X O W n m) (s : SumcheckRound.Stmt X F n) (v : Vec
 /-- The default output: the final point, in coordinate order, and the values sent. -/
 def finalOut (s : SumcheckRound.Stmt X F n) (v : Vector F m) : Out X F n m :=
   (s.1, (s.2.1.reverse, v))
-
-/-- The values at the final point, as a typed component. -/
-def final (V : Virtual F X O W n m) {T : Type} (out : SumcheckRound.Stmt X F n → Vector F m → T) :
-    Typed.Def O (SumcheckRound.Stmt X F n) W T W (Typed.saySlot (Vector F m)) :=
-  Typed.sendChecked O (Vector F m)
-    (fun p ↦ V.values (SumcheckRound.ctxOf p) p.1.1.2.1.reverse) (finalCheck V) out
-
-/-- The typed slot: `n` rounds of degree `d`, then the `m` values. -/
-abbrev slot (F : Type) [SampleableType F] (d n m : ℕ) : Typed.Slot :=
-  (Typed.roundsSlot F d n).append (Typed.saySlot (Vector F m))
-
-/-- The typed sumcheck over a weighted cube: the rounds, then the values. -/
-def weighted (V : Virtual F X O W n m) (wt : CoordWeights F X n) {d : ℕ}
-    (nodes : Fin (d + 1) → F) :
-    Typed.Def O (SumcheckRound.Stmt X F 0) W (Out X F n m) W (slot F d n m) :=
-  (rounds V wt nodes).append (final V finalOut)
-
-/-- The typed plain sumcheck. -/
-abbrev plain (V : Virtual F X O W n m) {d : ℕ} (nodes : Fin (d + 1) → F) :
-    Typed.Def O (SumcheckRound.Stmt X F 0) W (Out X F n m) W (slot F d n m) :=
-  weighted V unitWeights nodes
-
-/-- The typed normalized sumcheck. -/
-abbrev normalized (V : Virtual F X O W n m) (pt : X → Vector F n) {d : ℕ}
-    (nodes : Fin (d + 1) → F) :
-    Typed.Def O (SumcheckRound.Stmt X F 0) W (Out X F n m) W (slot F d n m) :=
-  weighted V (eqWeights pt) nodes
 
 end Def
 
@@ -437,15 +384,6 @@ theorem mem_rel_self (p : (SumcheckRound.Stmt X F n × ∀ i, O i) × W) :
 
 variable [DecidableEq F] [SampleableType F] [∀ i, OracleInterface (O i)]
 
-omit [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of the rounds. -/
-theorem roundsComplete (hV : ∀ ctx, IndividualDegreeLE (V.summand ctx) d)
-    (hnodes : Function.Injective nodes) :
-    Typed.Complete (rounds V wt nodes) (relIn V wt side)
-      (SumcheckRound.rel (family V wt nodes side) n) :=
-  rel_zero V wt nodes side ▸ SumcheckRound.roundsComplete (family V wt nodes side) n
-    (family_honest V wt nodes side hV hnodes) n 0 (Nat.zero_add n)
-
 omit [SampleableType F] [∀ i, OracleInterface (O i)] in
 /-- The true values at the final point pass the final check and land in an output relation they
 land in whenever the side condition holds. -/
@@ -461,23 +399,6 @@ theorem final_honest {T : Type} (out : SumcheckRound.Stmt X F n → Vector F m �
   refine ⟨?_, h s o w hside⟩
   rw [finalCheck, decide_eq_true_eq, hclaim]
   rfl
-
-omit [SampleableType F] [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of the last message. -/
-theorem finalComplete {T : Type} (out : SumcheckRound.Stmt X F n → Vector F m → T)
-    {relOut' : Set ((T × ∀ i, O i) × W)}
-    (h : ∀ s o w, side ((s.1, o), w) →
-      ((out s (V.values ((s.1, o), w) s.2.1.reverse), o), w) ∈ relOut') :
-    Typed.Complete (final V out) (SumcheckRound.rel (family V wt nodes side) n) relOut' :=
-  Typed.sendCheckedComplete fun s o w hin ↦ final_honest V wt nodes side out h s o w hin
-
-omit [∀ i, OracleInterface (O i)] in
-/-- Typed perfect completeness of the sumcheck. -/
-theorem weightedComplete (hV : ∀ ctx, IndividualDegreeLE (V.summand ctx) d)
-    (hnodes : Function.Injective nodes) :
-    Typed.Complete (weighted V wt nodes) (relIn V wt side) (relOut V side) :=
-  (roundsComplete V wt nodes side hV hnodes).append
-    (finalComplete V wt nodes side finalOut fun _ _ _ hside ↦ ⟨rfl, hside⟩)
 
 end Complete
 
@@ -506,37 +427,6 @@ theorem final_reflect {T : Type} (out : SumcheckRound.Stmt X F n → Vector F m 
   rw [← hc]
   exact congrArg (V.formula s.1 s.2.1.reverse) hv.symm
 
-omit [BEq F] [LawfulBEq F] [SampleableType F] [Finite F] [Subsingleton W] in
-/-- The typed security half of the last message, at error zero. -/
-def finalSecurity {T : Type} (out : SumcheckRound.Stmt X F n → Vector F m → T)
-    {relOut' : Set ((T × ∀ i, O i) × W)}
-    (h : ∀ s o w v, ((out s v, o), w) ∈ relOut' →
-      V.values ((s.1, o), w) s.2.1.reverse = v ∧ side ((s.1, o), w)) :
-    Typed.Security (final V out) (SumcheckRound.rel (family V wt nodes side) n) relOut'
-      (Typed.sayErrors (Vector F m)) :=
-  Typed.sendCheckedSecurity (final_reflect V wt nodes side out h)
-
-/-- The typed security half of the rounds, at `d / |F|` per round. -/
-def roundsSecurity (hV : ∀ ctx, IndividualDegreeLE (V.summand ctx) d)
-    (hnodes : Function.Injective nodes) :
-    Typed.Security (rounds V wt nodes) (relIn V wt side)
-      (SumcheckRound.rel (family V wt nodes side) n)
-      (Typed.roundsErrors F d ((d : ℝ≥0) / (Nat.card F : ℝ≥0)) n) :=
-  rel_zero V wt nodes side ▸ SumcheckRound.roundsSecurity (family V wt nodes side) n
-    (family_honest V wt nodes side hV hnodes).toConsistent
-    (fun _ _ _ _ h ↦ (Nat.card_eq_zero.mpr (Or.inl ⟨fun x ↦ h x.2⟩)).trans_le (Nat.zero_le d))
-    n 0 (Nat.zero_add n)
-
-/-- The typed security half of the sumcheck, at `d / |F|` per round. -/
-def weightedSecurity (hV : ∀ ctx, IndividualDegreeLE (V.summand ctx) d)
-    (hnodes : Function.Injective nodes) :
-    Typed.Security (weighted V wt nodes) (relIn V wt side) (relOut V side)
-      (Typed.Errors.append (Typed.roundsSlot F d n).tree (Typed.roundsSlot F d n).roles
-        (Typed.roundsErrors F d ((d : ℝ≥0) / (Nat.card F : ℝ≥0)) n)
-        (Typed.sayErrors (Vector F m))) :=
-  (roundsSecurity V wt nodes side hV hnodes).append
-    (finalSecurity V wt nodes side finalOut fun _ _ _ _ h ↦ h)
-
 variable (inv : SumcheckRound.Ctx X O W → (j : ℕ) → Vector F j → Prop)
 
 omit [SampleableType F] [Finite F] [∀ i, OracleInterface (O i)] [Subsingleton W] in
@@ -556,16 +446,6 @@ theorem final_reflect_inv {T : Type} (out : SumcheckRound.Stmt X F n → Vector 
   refine ⟨hinv, ?_⟩
   rw [← hc]
   exact congrArg (V.formula s.1 s.2.1.reverse) hv.symm
-
-omit [BEq F] [LawfulBEq F] [SampleableType F] [Finite F] [Subsingleton W] in
-/-- The typed security half of the last message with a moving invariant, at error zero. -/
-def finalSecurityInv {T : Type} (out : SumcheckRound.Stmt X F n → Vector F m → T)
-    {relOut' : Set ((T × ∀ i, O i) × W)}
-    (h : ∀ s o w v, ((out s v, o), w) ∈ relOut' →
-      V.values ((s.1, o), w) s.2.1.reverse = v ∧ inv ((s.1, o), w) n s.2.1) :
-    Typed.Security (final V out) (SumcheckRound.rel (familyInv V wt nodes inv) n) relOut'
-      (Typed.sayErrors (Vector F m)) :=
-  Typed.sendCheckedSecurity (final_reflect_inv V wt nodes inv out h)
 
 end Security
 
@@ -601,21 +481,6 @@ def expandWire (k : Fin (d + 1)) (w : Vector F d) : SumcheckRound.Message F d :=
 def decodeWire (dom : SumcheckRound.WeightedDomain F) (k : Fin (d + 1)) (claim : F)
     (w : Vector F d) : SumcheckRound.Message F d :=
   decodeRound dom k claim (expandWire k w)
-
-variable {W : Type} [∀ i, OracleInterface (O i)] [DecidableEq F] [SampleableType F]
-
-/-- The transport on the typed framework: a round that reads the wire, `d` of the `d + 1`
-coefficients, and decodes it keeps the round's security at the same errors, the extractor read on
-the decoded message. -/
-def transport {P : SumcheckRound.Polys F X O W d} {wt : SumcheckRound.Weights F X} {j : ℕ}
-    {relIn : Set ((SumcheckRound.Stmt X F j × ∀ i, O i) × W)}
-    {relOut : Set ((SumcheckRound.Stmt X F (j + 1) × ∀ i, O i) × W)} {e : ℝ≥0}
-    (S : Typed.Security (SumcheckRound.round P j wt) relIn relOut (Typed.roundErrors F d e))
-    (k : Fin (d + 1)) :
-    Typed.Security ((SumcheckRound.round P j wt).decode
-        (fun s w ↦ decodeWire (wt s.1 j) k s.2.2 w) fun _ q ↦ encodeWire k q)
-      relIn relOut fun _ ↦ Typed.drawErrors F e :=
-  Typed.Security.decode (e := Typed.drawErrors F e) S _ _
 
 end Wire
 

@@ -28,16 +28,16 @@ side has two leaves on a depth of two, so it is padded.
   sum to its total, the boundary claim holds, and the forms carry each flush's terms.
 * **The zero-count mutation.** A count cell `0` keeps the bus balanced but makes the count product
   `0`: the honest roots fail the check, and `M3Holds` fails at the counts alone. Without the
-  check, the roots step has no security at any error (`roots_unchecked_no_security`, over any
-  instance with such a stack and honest padding rows): the check is load-bearing.
+  check, the honest roots carry a statement outside `afterChallenge` into the grand-product
+  argument's input relation (`roots_unchecked_escape`, over any instance with such a stack and
+  honest padding rows): the check is load-bearing.
 * **The pad.** The count side padded with `0` instead of `1` has product `0`: the honest prover
   would be rejected.
 * **The spine's toy** meets the side conditions too; its public line makes the lines rider `0` at
-  the statement its stack satisfies and `1` at another; completeness has inhabitants on both.
+  the statement its stack satisfies and `1` at another.
 
 The phase runs here by parts (the challenges and roots, the leaves at a point, the last step): the
-grand-product argument between them is the one the grand-product tests run by hand, and the
-composed honest run is `busComplete`.
+grand-product argument between them is the one the grand-product tests run by hand.
 
 A plain file, so `#guard` evaluates the compiled definitions. Values of `E` written with numerals
 are named as definitions before a guard uses them.
@@ -252,27 +252,22 @@ def countZero : CMlPolynomialEval E busToy.μBus := countLeaves busToy zeroCount
 #guard (∏ x : Fin (2 ^ busToy.μBus), countZero[x]) = e0
 #guard ¬ decide ((rootsHonest busToy ((((), (α, β)), oracles zeroCount), ())).2 ≠ 0)
 
-/-- Without the check `R_c ≠ 0`, the roots step has no security from `afterChallenge` to the
-grand-product argument's input relation, at any error and whatever the extractor: a stack whose
-bus balances, whose constraints vanish and whose lines and Flock predicate hold, but with a zero
-count, has no witness, and its honest roots land in the argument's input relation, its padding
-rows honest. `zeroCount` is such a stack, by the guards above; the kernel cannot evaluate a
-constraint polynomial or the bus's permutation on a concrete stack, so the facts are hypotheses
-here. -/
-theorem roots_unchecked_no_security {I : M3Instance} (h : Conditions I) (s : I.Stmt)
+/-- Without the check `R_c ≠ 0`, a stack whose bus balances, whose constraints vanish and whose
+lines and Flock predicate hold, but with a zero count, is outside `afterChallenge`, and its honest
+roots land in the grand-product argument's input relation, its padding rows honest. `zeroCount`
+is such a stack, by the guards above; the kernel cannot evaluate a constraint polynomial or the
+bus's permutation on a concrete stack, so the facts are hypotheses here. -/
+theorem roots_unchecked_escape {I : M3Instance} (h : Conditions I) (s : I.Stmt)
     (q : Column I.μ) (hb : I.Balanced q) (hc : I.ConstraintsVanish q)
     (hl : I.PublicLinesHold s q) (ha : I.aux q) (hpad : I.PaddingHonest q)
-    (hz : ¬ I.CountsNonzero q) (α : Fin 16 → E)
-    (β : E) {hp : (Data I × ∀ i, TheOracle I i) × Unit → E × E}
-    {err : Typed.Errors (Typed.sayTree (E × E)) (Typed.sayRoles _)}
-    (S : Typed.Security (Typed.sendChecked (TheOracle I) (E × E) hp (fun _ _ ↦ true)
-      fun (x : Data I) (r : E × E) ↦ (x, ![r.1, r.1, r.2]))
-      (afterChallenge I) (Gkr.relIn 3 I.μBus (leaves I) (riders I)) err) : False := by
-  let o : ∀ i, TheOracle I i := fun _ ↦ q
-  refine Typed.sendChecked_no_security S (s, (α, β)) o
-    (fun _ hw ↦ hz (countsNonzero_of_prod h α β q hw.2.1))
-    (rootsHonest I (((s, (α, β)), o), ())) rfl ()
-    ⟨(ridersZero_iff h _ o).mpr ⟨hc, hl, ha⟩, fun t ↦ ?_⟩
+    (hz : ¬ I.CountsNonzero q) (α : Fin 16 → E) (β : E) :
+    let o : ∀ i, TheOracle I i := fun _ ↦ q
+    let r := rootsHonest I (((s, (α, β)), o), ())
+    (((s, (α, β)), o), ()) ∉ afterChallenge I ∧
+      ((((s, (α, β)), ![r.1, r.1, r.2]), o), ()) ∈ Gkr.relIn 3 I.μBus (leaves I) (riders I) := by
+  intro o r
+  refine ⟨fun hw ↦ hz (countsNonzero_of_prod h α β q hw.2.1),
+    (ridersZero_iff h _ o).mpr ⟨hc, hl, ha⟩, fun t ↦ ?_⟩
   fin_cases t
   · rfl
   · change ∏ x : Fin (2 ^ I.μBus), (pushLeaves I α β q)[x] =
@@ -287,21 +282,6 @@ theorem roots_unchecked_no_security {I : M3Instance} (h : Conditions I) (s : I.S
 #guard (∏ x : Fin (2 ^ busToy.μBus),
   ((blocks busToy 2).stackAt (tables busToy 2 α β honest) busToy.μBus 0)[x]) = e0
 
-/-! ## Completeness -/
-
-/-- **Perfect completeness of the bus phase on the typed framework**, from a stack whose padding
-rows are honest: its parts' halves compose. -/
-theorem busComplete (I : M3Instance) (h : Bus.Conditions I) :
-    Typed.Complete (busPhase I h) (Seam.commitHonest I) (Seam.bus I) :=
-  (((Bus.challengeComplete h).append (Bus.rootsComplete h)).append
-    (SnarkTests.GrandProduct.gkrComplete 3 I.μBus (Bus.leaves I) (Bus.riders I))).append
-    (Bus.valuesComplete h)
-
-example : Typed.Complete (busPhase busToy conditions) (Seam.commitHonest busToy)
-    (Seam.bus busToy) :=
-  busComplete busToy conditions
-
-/-- The spine's toy has two push leaves: `μ_bus = 1`. -/
 theorem toy_μBus_eq : Toy.toy.μBus = 1 := by
   change Nat.clog 2 Toy.toy.pushLeaves = 1
   rw [show Toy.toy.pushLeaves = 2 ^ 1 by decide, Nat.clog_pow _ _ one_lt_two]
@@ -325,9 +305,5 @@ def e1 : E := 1
 -- statement `1` and `1` at the statement `0`, which its stack fails.
 #guard (linesRider Toy.toy (1 : K) Toy.honest).2.toList = [e0]
 #guard (linesRider Toy.toy (0 : K) Toy.honest).2.toList = [e1]
-
-example : Typed.Complete (busPhase Toy.toy toyConditions) (Seam.commitHonest Toy.toy)
-    (Seam.bus Toy.toy) :=
-  busComplete Toy.toy toyConditions
 
 end SnarkTests.Bus

@@ -3,17 +3,17 @@
 
   The bus phase: the fingerprint challenges, the roots of the three product trees, the
   grand-product argument down to their leaves, and the boundary columns' values, after which the
-  leaf claims are owed by the tables' forms. Definition and perfect completeness.
+  leaf claims are owed by the tables' forms. Its leaves, riders and boundary claims, and the
+  honest prover's messages.
 -/
 
 module
 
 public import Snark.Piop.Fingerprint
-public import Snark.M3.Slots
+public import Snark.M3.Errors
+public import Snark.M3.Seams
 public import Iop.Stack
 public import Snark.Bridges.ToArkLib.GrandProduct
-public import Snark.Bridges.ToArkLib.Typed.SendChecked
-public import Snark.Bridges.ToArkLib.Typed.SampleChallenge
 import CompPoly.Multivariate.Operations
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import Iop.ToMathlib.List
@@ -41,7 +41,7 @@ side, each table's count columns), and padded with `1` to the depth `μ_bus` of 
 product of its blocks' leaves (`Blocks.prod_stackAt`), so the push and pull roots agree when the
 bus balances, and the count root is nonzero when every count cell is.
 
-The phase (`busPhase`), a typed front component at the slot `busSlot I`:
+The phase (the verifier program is `verifyBusBalance`, its soundness `Snark.M3.BusSecurity`):
 
 1. the verifier draws `(α, β)`;
 2. the prover sends the roots `(R, R_c)`: one scalar for push and pull, which share their root,
@@ -75,8 +75,7 @@ and count sides fit in `2 ^ μ_bus`, the push side's depth, which the deployed p
 its layouts (`crates/lean_vm_core/src/leaf.rs`; the verifier's own call,
 `leaf.rs` at `a386121f`, is removed at `127510d1`).
 
-Perfect completeness of the parts (`Bus.challengeComplete`, `Bus.rootsComplete`,
-`Bus.valuesComplete`), from `Seam.commitHonest` to `Seam.bus`: on a stack
+The honest prover's messages are complete (`Bus.challenge_honest`, `Bus.roots_honest`, `Bus.values_honest`), from `Seam.commitHonest` to `Seam.bus`: on a stack
 satisfying `M3Holds` with honest padding rows (their leaves `1`), the products of the push and
 pull sides agree at every `(α, β)` (balance is a permutation), the count root is nonzero (counts
 are nonzero), every rider is zero (constraints vanish, lines and Keccak predicate hold), and at
@@ -989,25 +988,6 @@ def rootsHonest (p : (Data I × ∀ i, TheOracle I i) × Unit) : E × E :=
   (∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 0)[x],
     ∏ x : Fin (2 ^ I.μBus), (leaves I p.1.1 p.1.2 2)[x])
 
-/-- The fingerprint challenges, as a typed component. -/
-def challengeStep :
-    Typed.Def (TheOracle I) I.Stmt Unit (Data I) Unit (Typed.drawSlot ((Fin 16 → E) × E)) :=
-  Typed.sampleChallenge (TheOracle I) ((Fin 16 → E) × E) (fun _ ↦ true) fun s ab ↦ (s, ab)
-
-/-- The roots, as a typed component. -/
-def rootsStep :
-    Typed.Def (TheOracle I) (Data I) Unit (Data I × (Fin 3 → E)) Unit (Typed.saySlot (E × E)) :=
-  Typed.sendChecked (TheOracle I) (E × E) (rootsHonest I) (fun _ r ↦ decide (r.2 ≠ 0))
-    fun x r ↦ (x, ![r.1, r.1, r.2])
-
-/-- The boundary values, as a typed component. -/
-def valuesStep (h : Conditions I) :
-    Typed.Def (TheOracle I) (Gkr.LayerStmt (Data I) E 3 I.μBus) Unit (I.Stmt × BusOut I) Unit
-      (Typed.saySlot (Vector E I.busClaims)) :=
-  Typed.sendChecked (TheOracle I) (Vector E I.busClaims)
-    (fun p ↦ honestValues h (theStack p.1.2) p.1.1.2.1) (fun _ _ ↦ true)
-    fun ℓ vals ↦ (ℓ.1.1, busOut h ℓ vals)
-
 end Bus
 
 /-- **The leaves at a point** (§5.4, equation (2)): a side's leaf stack at `ζ` is the sum over
@@ -1265,11 +1245,6 @@ theorem challenge_honest (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I
   rw [prod_pushLeaves, prod_pullLeaves h, padProduct_of_honest hp, padProduct_of_honest hp,
     Multiset.coe_eq_coe.mpr hb]
 
-/-- The challenges' typed completeness. -/
-theorem challengeComplete (h : Conditions I) :
-    Typed.Complete (challengeStep I) (Seam.commitHonest I) (afterChallenge I) :=
-  Typed.sampleChallengeComplete (challenge_honest h)
-
 /-- The honest roots are the products, the count root is nonzero, and every rider is zero. -/
 theorem roots_honest (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i) (w : Unit)
     (hin : ((x, o), w) ∈ afterChallenge I) :
@@ -1283,11 +1258,6 @@ theorem roots_honest (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i) 
   · rfl
   · exact hp
   · rfl
-
-/-- The roots' typed completeness. -/
-theorem rootsComplete (h : Conditions I) :
-    Typed.Complete (rootsStep I) (afterChallenge I) (Gkr.relIn 3 I.μBus (leaves I) (riders I)) :=
-  Typed.sendCheckedComplete (roots_honest h)
 
 /-- The honest values are the boundary columns' extensions. -/
 theorem honestValues_getElem (h : Conditions I) (q : Column I.μ) (ζ : Vector E I.μBus)
@@ -1318,18 +1288,7 @@ theorem values_honest (h : Conditions I) (ℓ : Gkr.LayerStmt (Data I) E 3 I.μB
     obtain ⟨i, rfl⟩ := List.mem_ofFn.mp (by simpa [busOut] using hc)
     exact (honestValues_getElem h (theStack o) ℓ.2.1 i).symm
 
-/-- The values' typed completeness. -/
-theorem valuesComplete (h : Conditions I) :
-    Typed.Complete (valuesStep I h) (Gkr.relOut 3 I.μBus (leaves I) (riders I)) (Seam.bus I) :=
-  Typed.sendCheckedComplete (values_honest h)
-
 end Bus
-
-/-- The bus phase on the typed framework, at its slot `busSlot I`. -/
-def busPhase (I : M3Instance) (h : Bus.Conditions I) :
-    Typed.Def (TheOracle I) I.Stmt Unit (I.Stmt × BusOut I) Unit (busSlot I) :=
-  (((Bus.challengeStep I).append (Bus.rootsStep I)).append
-    (gkr 3 I.μBus (Bus.leaves I))).append (Bus.valuesStep I h)
 
 end
 end Snark

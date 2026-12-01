@@ -331,7 +331,9 @@ theorem cDoom_relMid {j : ℕ} {s : SumcheckRound.Stmt X E j} {h : List Ev}
     (hD : CDoom cands (SumcheckRound.rel Φ j) s h) (q : SumcheckRound.Message E d) :
     CDoom cands (SumcheckRound.relMid Φ j) (s, q) h := by
   obtain ⟨C, hC, hR⟩ := hD
-  exact ⟨C, hC, say_keep (SumcheckRound.sendPolySecurity j Φ) hR q rfl⟩
+  exact ⟨C, hC, say_keep (chk := fun _ _ ↦ true) (f := fun s q ↦ (s, q))
+    (relIn := SumcheckRound.rel Φ j) (relOut := SumcheckRound.relMid Φ j)
+    (fun _ _ _ _ _ h ↦ h.1) hR q rfl⟩
 
 /-- What a round's wire polynomial gives: `d + 1` coefficients that pass the protocol's check at
 the running claim, and doom after the protocol's message. -/
@@ -397,8 +399,10 @@ noncomputable def roundChallengeSpecC {m : ℕ} (H : Φ.Consistent m) (S : Φ.So
   Spec.sampleE (roundError L₀ d) fun h₀ hpre ↦ by
     obtain ⟨hlen, hcheck, C, hC, hR⟩ := hpre
     obtain ⟨hfin, hcard⟩ := hb h₀ C hC
-    refine le_trans ?_ (draw_escape_le (SumcheckRound.drawChallengeSecurity j Φ H S hj) hfin hcard
-      hR (by rw [SumcheckRound.check, hw, hcheck]; exact decide_eq_true rfl))
+    refine le_trans ?_ (draw_escape_le
+      (fun p c ↦ SumcheckRound.next j p.1 (SumcheckRound.evaluate d p.2 c) c)
+      (fun o ↦ SumcheckRound.card_badChallenge_le j Φ H S hj _ o
+        (by rw [SumcheckRound.check, hw, hcheck]; exact decide_eq_true rfl)) hfin hcard hR)
     gcongr with c _
     intro hR'
     refine ⟨C, hs _ _ _ hC, ?_⟩

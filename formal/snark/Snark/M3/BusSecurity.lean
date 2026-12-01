@@ -1,8 +1,8 @@
 /-
   Snark.M3.BusSecurity
 
-  Round-by-round knowledge soundness of the bus phase's parts at the slot's errors: the
-  fingerprint challenges at `2^{μ_bus}/|E|`, the roots and the boundary values at none.
+  Round-by-round soundness of the bus phase's parts: the fingerprint challenges at
+  `2^{μ_bus}/|E|`, the roots and the boundary values at none.
 -/
 
 module
@@ -13,15 +13,12 @@ public import Snark.Bridges.ToArkLib.GrandProductSecurity
 /-!
 # Knowledge soundness of the bus phase
 
-The security halves of the bus phase's parts besides the grand-product argument (whose parts
-are in `Snark.Bridges.ToArkLib.GrandProductSecurity`), from `Seam.commit` to `Seam.bus`, at
-the errors the slot assigns them, between the same intermediate relations as the completeness
-halves (`Bus.challengeComplete`, `Bus.rootsComplete`, `Bus.valuesComplete`). The stack is the
+The soundness of the bus phase's parts besides the grand-product argument (whose parts are in `Snark.Bridges.ToArkLib.GrandProductSecurity`), from `Seam.commit` to `Seam.bus`, between the same intermediate relations as the honest prover's (`Bus.challenge_honest`, `Bus.roots_honest`, `Bus.values_honest`). The stack is the
 oracle and every witness is trivial, so it is round-by-round soundness: a stack outside `M3Holds`
 reaches `Seam.bus` only through a bad challenge. The verifier program's doom reads them
 (`EndToEnd.Front.BusPhase`):
 
-* **The challenges `(α, β)`** (`challengeSecurity`), at `2^{μ_bus}/|E|` (Theorem 5.1 and
+* **The challenges `(α, β)`** (`challenge_card_le`), at `2^{μ_bus}/|E|` (Theorem 5.1 and
   Proposition `prop:pad`, `doc/leanvm/body/08-end-to-end-protocol.tex` at leanVM `3a37fb6e1`).
   The state after them is `afterChallenge`: the push and pull products agree at `(α, β)`, the
   count product is nonzero, every constraint vanishes, and the public lines and the Keccak
@@ -33,20 +30,17 @@ reaches `Seam.bus` only through a bad challenge. The verifier program's doom rea
   sides of at most `2^{μ_bus}` leaves collide at no more than `2^{μ_bus}·|E|^16` of the `|E|^17`
   challenges (`card_paddedSideProduct_collision_le`). A zero executed count cell makes the count
   product zero at every challenge (`countsNonzero_of_prod`).
-* **The roots** (`rootsSecurity`), at no error: a root that passes the check `R_c ≠ 0` and is
+* **The roots** (`roots_reflect`), at no error: a root that passes the check `R_c ≠ 0` and is
   the product of its leaves makes the count product nonzero, and one root for push and pull makes
   their products agree. This is where the check is load-bearing: a zero count is otherwise
   balanced on the bus (§6.2, `06-bus-interactions.tex`; the deployed verifier's check is
   `crates/verifier/src/bus.rs`).
-* **The boundary values** (`valuesSecurity`), at no error: the claims of `Seam.bus` force the
+* **The boundary values** (`values_reflect`), at no error: the claims of `Seam.bus` force the
   values sent to be the boundary columns' extensions, and then the forms sum to the totals
   exactly when the leaf claims hold (`sum_forms_eq_total_iff`); the zerocheck clause gives the
   riders' vanishing.
 
-Every part takes no real number and no `Fintype` instance as an argument, so it computes, its
-extractor included. The count of bad challenges is a
-number the compiled security holds, so `|E|` is written `2^128` there (`card_E`): `Nat.card E` does
-not compute.
+The count of bad challenges is written with `|E|` as `2^128` (`card_E`): `Nat.card E` does not compute.
 
 Written from the specification and the protocol's relations; nothing is transcribed.
 -/
@@ -54,7 +48,7 @@ Written from the specification and the protocol's relations; nothing is transcri
 namespace Snark
 
 open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp OracleSpec LeanVM.Protocol
-open scoped NNReal
+open scoped NNReal ENNReal
 
 @[expose] public section
 
@@ -68,7 +62,7 @@ variable {I : M3Instance}
 `afterChallenge`: none if an executed count cell is zero (the count product is then zero) or a
 clause no challenge touches fails, a collision of the two products otherwise, whatever the padding
 rows hold (Proposition `prop:pad`). -/
-private theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
+theorem card_afterChallenge_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
     (hs : ¬ M3Holds I s (theStack o)) :
     Nat.card {ab : (Fin 16 → E) × E // (((s, ab), o), ()) ∈ afterChallenge I} ≤
       2 ^ I.μBus * (2 ^ 128) ^ 16 := by
@@ -113,14 +107,21 @@ private theorem challenge_error_eq :
   rw [mul_comm ((Nat.card E : ℝ≥0) ^ 16) (Nat.card E : ℝ≥0),
     mul_div_mul_right _ _ (pow_ne_zero 16 hE)]
 
-/-- The challenges' typed security half, at `2^{μ_bus}/|E|` (Theorem 5.1). -/
-def challengeSecurity (h : Conditions I) :
-    Typed.Security (challengeStep I) (Seam.commit I) (afterChallenge I)
-      (Typed.drawErrors _ (overE (2 ^ I.μBus))) :=
-  (Typed.sampleChallengeSecurity (2 ^ I.μBus * (2 ^ 128) ^ 16) fun s o _ ↦
-    Typed.card_badChallenge_le_of_unit _ s o fun hs ↦
-      by exact card_afterChallenge_le h s o hs).mono
-      (by exact ⟨le_of_eq challenge_error_eq, fun _ ↦ trivial⟩)
+open Classical in
+/-- From a stack outside `M3Holds`, the challenges `(α, β)` that lead into `afterChallenge` are
+at most a fraction `2^{μ_bus}/|E|` of them (Theorem 5.1). -/
+theorem challenge_card_le (h : Conditions I) (s : I.Stmt) (o : ∀ i, TheOracle I i)
+    (hs : ((s, o), ()) ∉ Seam.commit I) :
+    (Fintype.card ((Fin 16 → E) × E) : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun ab ↦
+      (((s, ab), o), ()) ∈ afterChallenge I).card : ℝ≥0∞) ≤ (overE (2 ^ I.μBus) : ℝ≥0∞) := by
+  have hle : (Finset.univ.filter fun ab : (Fin 16 → E) × E ↦
+      (((s, ab), o), ()) ∈ afterChallenge I).card ≤ 2 ^ I.μBus * (2 ^ 128) ^ 16 := by
+    rw [← Fintype.card_subtype, ← Nat.card_eq_fintype_card]
+    exact card_afterChallenge_le h s o hs
+  rw [← challenge_error_eq, ENNReal.coe_div (by
+      rw [Nat.card_eq_fintype_card]; exact_mod_cast Fintype.card_ne_zero),
+    Nat.card_eq_fintype_card, ENNReal.coe_natCast, ENNReal.coe_natCast, div_eq_mul_inv, mul_comm]
+  gcongr
 
 /-! ## The roots -/
 
@@ -139,12 +140,6 @@ theorem roots_reflect (h : Conditions I) (x : Data I) (o : ∀ i, TheOracle I i)
   have hnz : r.2 ≠ 0 := of_decide_eq_true hc
   rw [h2] at hnz
   exact ⟨h0.symm.trans h1, hnz, hcons, hl, ha⟩
-
-/-- The roots' typed security half, at no error. -/
-def rootsSecurity (h : Conditions I) :
-    Typed.Security (rootsStep I) (afterChallenge I)
-      (Gkr.relIn 3 I.μBus (leaves I) (riders I)) (Typed.sayErrors _) :=
-  Typed.sendCheckedSecurity (roots_reflect h)
 
 /-! ## The boundary values -/
 
@@ -167,12 +162,6 @@ theorem values_reflect (h : Conditions I) (ℓ : Gkr.LayerStmt (Data I) E 3 I.μ
     (riders_vanish_iff ℓ.1 o ℓ.2.1).mpr ⟨fun j hj C hC ↦ ?_, hl, ha⟩⟩
   have := hzero ⟨j, Or.inl (List.ne_nil_of_mem hC)⟩ C hC
   rwa [show (busOut h ℓ vals).point = point h ℓ.2.1 from rfl, lowPoint_point] at this
-
-/-- The values' typed security half, at no error. -/
-def valuesSecurity (h : Conditions I) :
-    Typed.Security (valuesStep I h) (Gkr.relOut 3 I.μBus (leaves I) (riders I))
-      (Seam.bus I) (Typed.sayErrors _) :=
-  Typed.sendCheckedSecurity (values_reflect h)
 
 end Bus
 

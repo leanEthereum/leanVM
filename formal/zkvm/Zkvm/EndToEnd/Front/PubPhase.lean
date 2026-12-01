@@ -44,10 +44,7 @@ reads a candidate as a stack of the instance:
 
 The challenge escapes with average at most `L₀ · 1/|E|` (`pub_escape`) for at most `L₀`
 candidates: for each candidate satisfying the earlier claims, the phase's statement whose
-received claims are true of it (`trueStmtWith`) is outside the table seam, and the phase's
-round-by-round knowledge soundness on ArkLib's typed framework (`PublicInput.security`, its
-local bound at the challenge) bounds by `1/|E|` the challenges at which its pool is in the
-public seam; a good challenge of the program makes it so (`good_imp_state`).
+received claims are true of it (`trueStmtWith`) is outside the table seam, and the phase's soundness at the challenge (`PublicInput.pr_pub_le`) bounds by `1/|E|` the challenges at which its pool is in the public seam; a good challenge of the program makes it so (`good_imp_state`).
 The phase makes no prover move, so its challenge joins the group of the challenges after it:
 the specification's lead is `L₀/|E|` plus the follower's.
 
@@ -232,7 +229,7 @@ theorem good_imp_state (hlayout : pubLayoutHypWith prog s fl layout toI H)
 
 /-- **The challenge's escape.** Under `PubPre`, the average over the challenge of "the challenge is
 good" is at most `L₀ / |E|`, `L₀` bounding the number of candidates: per candidate, the phase's
-round-by-round knowledge soundness at the slot's error `1/|E|`, and the union bound. -/
+soundness at the challenge, `1/|E|`, and the union bound. -/
 theorem pub_escape (hlayout : pubLayoutHypWith prog s fl layout toI H)
     {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
     {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀) {h₀ : List Ev}
@@ -255,10 +252,7 @@ theorem pub_escape (hlayout : pubLayoutHypWith prog s fl layout toI H)
         fun h ↦ hpre q hq ⟨hcl, h⟩
       refine (avgE_mono fun r ↦ indE_mono fun hP ↦ hP.2).trans ?_
       rw [avgE_indE_eq_prEvent]
-      have hb := ((PublicInput.security (leanIsaWith prog s fl)).local_bound
-        (trueStmtWith prog s fl input pt (toI q)) (stackOracleWith prog s fl (toI q))).1
-      rw [_root_.RoundByRound.GameFamily.isBounded_iff] at hb
-      exact le_trans (prEvent_mono _ _ _ fun r hr ↦ ⟨(), hnot, hr⟩) (hb () ())
+      exact PublicInput.pr_pub_le _ _ _ hnot
     · refine (avgE_mono fun r ↦ indE_mono (q := False) fun hP ↦ absurd hP.1 hcl).trans ?_
       refine (avgE_le_of_le fun r ↦ (indE_of_not not_false).le).trans ?_
       exact zero_le
@@ -282,8 +276,8 @@ theorem card_filter_le_sum_indE {p q : E → Prop} [DecidablePred p] (h : ∀ c,
 
 open Classical in
 /-- **The public-input phase's specification.** The program's public-input phase, from `PubPre` to
-`PubPost`, with lead `L₀ / |E|` (`L₀` bounding the number of candidates, `1/|E|` the slot's error
-`pubErrors`) plus the follower's `T`, given the layout's reading of the memory claims
+`PubPost`, with lead `L₀ / |E|` (`L₀` bounding the number of candidates, `1/|E|` the challenge's
+error) plus the follower's `T`, given the layout's reading of the memory claims
 (`pubLayoutHyp`), the instance's statement read off the digest, and candidates stable along the
 phase. -/
 noncomputable def pubPhaseSpecWith (hlayout : pubLayoutHypWith prog s fl layout toI H)

@@ -2,35 +2,25 @@
   Snark.Gadgets.BusDoom
 
   Doom on a relation: no candidate oracle puts the statement in the relation. The escape of a
-  challenge from it, bounded through a component's security and a union bound over the
+  challenge from it, bounded through a count of bad challenges and a union bound over the
   candidates, in the form the calculus of verifier programs takes it.
 -/
 
 module
 
-public import Snark.Bridges.ToArkLib.Typed.SampleChallenge
-public import Snark.Bridges.ToArkLib.Typed.SendChecked
+public import Iop.Bridges.ToCompPoly.PowerBatching
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import Snark.Piop.Field
 
 /-!
 # Doom on a relation
 
-A front phase's security is appended from one-round components on ArkLib's typed framework, a
-checked message (`Typed.sendChecked`) or a checked challenge (`Typed.sampleChallenge`), each
-between two relations on `(statement, oracles)`. The verifier program carries the statement in
-its variables (the GKR state, the sumcheck's claim and point), so its doom after a sub-program can
-be stated on the component's relation: `RelDoom C R x`, no oracle `o` of the candidate set `C` has
-`((x, o), ()) ∈ R`. A prover message that passes its check keeps it (`say_keep`, from any
-security of the message by `Typed.sendChecked_reflect`), and a challenge escapes it, over the
-candidates, with probability at most `|C|` times the component's error (`draw_escape_le`, from
-any security of the challenge by `Typed.sample_escape`): the count of bad challenges that
-`Spec.sampleE` asks for.
+A front phase's steps are a checked message or a checked challenge, each between two relations on `(statement, oracles)`. The verifier program carries the statement in its variables (the GKR state, the sumcheck's claim and point), so its doom after a sub-program can be stated on the step's relation: `RelDoom C R x`, no oracle `o` of the candidate set `C` has `((x, o), ()) ∈ R`. A prover message that passes its check keeps it when the check reflects the output relation (`say_keep`), and a challenge escapes it, over the candidates, with probability at most `|C|` times the fraction of bad challenges (`draw_escape_le`; for batching by powers, `batch_escape_le` from `card_badBatch_le`): the count of bad challenges that `Spec.sampleE` asks for.
 -/
 
 namespace Snark.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol OracleComp OracleSpec
+open LeanVM.Parameters LeanVM.Protocol OracleComp OracleSpec Iop
 open scoped NNReal ENNReal
 
 @[expose] public section
@@ -80,37 +70,35 @@ theorem card_exists_le {α β : Type} [Fintype α] {C : Set β} (hfin : C.Finite
 
 section Say
 
-variable {S T : Type} {ι : Type} {O : ι → Type} {M : Type} {honest : (S × ∀ i, O i) × Unit → M}
-  {chk : S → M → Bool} {f : S → M → T}
+variable {S T : Type} {ι : Type} {O : ι → Type} {M : Type} {chk : S → M → Bool} {f : S → M → T}
   {relIn : Set ((S × ∀ i, O i) × Unit)} {relOut : Set ((T × ∀ i, O i) × Unit)}
-  {err : Typed.Errors (Typed.sayTree M) (Typed.sayRoles M)}
 
-/-- **A checked message keeps doom**: a message that passes the check carries a doomed statement
-to a doomed statement. -/
-theorem say_keep (Sec : Typed.Security (Typed.sendChecked O M honest chk f) relIn relOut err)
+/-- **A checked message keeps doom**: when a message that passes the check and lands in the output
+relation comes from a statement in the input relation, a message that passes the check carries a
+doomed statement to a doomed statement. -/
+theorem say_keep (hrefl : ∀ (s : S) (o : ∀ i, O i) (w : Unit) (m : M), chk s m = true →
+      ((f s m, o), w) ∈ relOut → ((s, o), w) ∈ relIn)
     {C : Set (∀ i, O i)} {s : S} (hpre : RelDoom C relIn s) (m : M) (hchk : chk s m = true) :
-    RelDoom C relOut (f s m) := fun o ho hout ↦ by
-  obtain ⟨w, hw⟩ := Typed.sendChecked_reflect Sec s o m hchk () hout
-  cases w
-  exact hpre o ho hw
+    RelDoom C relOut (f s m) := fun o ho hout ↦ hpre o ho (hrefl s o () m hchk hout)
 
 end Say
 
 section Draw
 
-variable {S T : Type} {ι : Type} {O : ι → Type} {chk : S → Bool} {f : S → E → T}
-  {relIn : Set ((S × ∀ i, O i) × Unit)} {relOut : Set ((T × ∀ i, O i) × Unit)} {e : ℝ≥0}
+variable {S T : Type} {ι : Type} {O : ι → Type}
+  {relIn : Set ((S × ∀ i, O i) × Unit)} {relOut : Set ((T × ∀ i, O i) × Unit)}
 
 open Classical in
-/-- **A challenge escapes doom** with probability at most `L₀` times the component's error, over
-at most `L₀` candidates: the challenges that pass the check and carry the statement into the
-output relation for some candidate. -/
-theorem draw_escape_le
-    (Sec : Typed.Security (Typed.sampleChallenge O E chk f) relIn relOut (Typed.drawErrors E e))
-    {C : Set (∀ i, O i)} (hfin : C.Finite) {L₀ : ℕ} (hcard : C.ncard ≤ L₀) {s : S}
-    (hpre : RelDoom C relIn s) (hchk : chk s = true) :
+/-- **A challenge escapes doom** with probability at most `L₀` times the fraction `N / |E|` of
+bad challenges, over at most `L₀` candidates, when for every oracle at most `N` challenges carry
+the statement from outside the input relation into the output relation. -/
+theorem draw_escape_le (f : S → E → T) {N : ℕ} {s : S}
+    (hN : ∀ o, Nat.card {c // ∃ w, ((s, o), w) ∉ relIn ∧ ((f s c, o), w) ∈ relOut} ≤ N)
+    {C : Set (∀ i, O i)} (hfin : C.Finite) {L₀ : ℕ} (hcard : C.ncard ≤ L₀)
+    (hpre : RelDoom C relIn s) :
     (Fintype.card E : ℝ≥0∞)⁻¹ *
-        ((Finset.univ.filter fun c ↦ ¬ RelDoom C relOut (f s c)).card : ℝ≥0∞) ≤ L₀ * e := by
+        ((Finset.univ.filter fun c ↦ ¬ RelDoom C relOut (f s c)).card : ℝ≥0∞) ≤
+      L₀ * (((N : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞) := by
   classical
   have hev : (Finset.univ.filter fun c ↦ ¬ RelDoom C relOut (f s c)) =
       Finset.univ.filter fun c ↦ ∃ o ∈ C, ((f s c, o), ()) ∈ relOut := by
@@ -118,9 +106,55 @@ theorem draw_escape_le
     simp [RelDoom]
   rw [hev]
   refine card_exists_le hfin hcard (fun o c ↦ ((f s c, o), ()) ∈ relOut) fun o ho ↦ ?_
-  have h := Typed.sample_escape Sec s o (fun w hw ↦ by cases w; exact hpre o ho hw) hchk
-  rw [← prEvent_uniform_E]
-  exact le_trans (prEvent_mono _ _ _ fun c hc ↦ ⟨(), hc⟩) h
+  have hle : (Finset.univ.filter fun c ↦ ((f s c, o), ()) ∈ relOut).card ≤ N := by
+    rw [← Fintype.card_subtype, ← Nat.card_eq_fintype_card]
+    exact (Finite.card_le_of_embedding (Subtype.impEmbedding _ _ fun c hc ↦
+      ⟨(), hpre o ho, hc⟩)).trans (hN o)
+  rw [ENNReal.coe_div (by rw [Nat.card_eq_fintype_card]; exact_mod_cast Fintype.card_ne_zero),
+    Nat.card_eq_fintype_card, ENNReal.coe_natCast, ENNReal.coe_natCast, div_eq_mul_inv, mul_comm]
+  gcongr
+
+/-- **The count of bad combiners** of batching by powers: at most `k - 1`, whenever the statement
+has true values fixed before the challenge and the witness, which every bad combiner makes the
+combined claim's and which differ from the claimed values. -/
+theorem card_badBatch_le {F W : Type} [Field F] [Finite F] {k : ℕ} {value : S → Fin k → F}
+    {out : S → F → F → T} {relIn : Set ((S × ∀ i, O i) × W)} {relOut : Set ((T × ∀ i, O i) × W)}
+    (s : S) (o : ∀ i, O i)
+    (h : ∃ a : Fin k → F, ∀ w ρ, ((s, o), w) ∉ relIn →
+      ((out s ρ (powerBatch (value s) ρ), o), w) ∈ relOut →
+        a ≠ value s ∧ powerBatch (value s) ρ = powerBatch a ρ) :
+    Nat.card {ρ // ∃ w, ((s, o), w) ∉ relIn ∧
+      ((out s ρ (powerBatch (value s) ρ), o), w) ∈ relOut} ≤ k - 1 := by
+  have := Fintype.ofFinite F
+  classical
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
+  obtain ⟨a, ha⟩ := h
+  by_cases hgood : ∃ ρ w, ((s, o), w) ∉ relIn ∧
+      ((out s ρ (powerBatch (value s) ρ), o), w) ∈ relOut
+  · obtain ⟨ρ₀, w₀, hin₀, hρ₀⟩ := hgood
+    refine (Finset.card_le_card fun ρ hρ ↦ ?_).trans
+      (card_false_batch_le (value s) a (Function.ne_iff.mp (ha w₀ ρ₀ hin₀ hρ₀).1.symm))
+    obtain ⟨w', hw', hout⟩ := (Finset.mem_filter.mp hρ).2
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (ha w' ρ hw' hout).2⟩
+  · refine le_trans (le_of_eq ?_) (Nat.zero_le _)
+    rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+    rintro ρ - ⟨w', hw', hout⟩
+    exact hgood ⟨ρ, w', hw', hout⟩
+
+open Classical in
+/-- **A batching challenge escapes doom** with probability at most `L₀ · (k - 1) / |E|`, over at
+most `L₀` candidates, under the hypothesis of `card_badBatch_le` at every statement. -/
+theorem batch_escape_le {k : ℕ} (value : S → Fin k → E) (out : S → E → E → T)
+    (h : ∀ s o, ∃ a : Fin k → E, ∀ w ρ, ((s, o), w) ∉ relIn →
+      ((out s ρ (powerBatch (value s) ρ), o), w) ∈ relOut →
+        a ≠ value s ∧ powerBatch (value s) ρ = powerBatch a ρ)
+    {C : Set (∀ i, O i)} (hfin : C.Finite) {L₀ : ℕ} (hcard : C.ncard ≤ L₀) {s : S}
+    (hpre : RelDoom C relIn s) :
+    (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦
+        ¬ RelDoom C relOut (out s c (powerBatch (value s) c))).card : ℝ≥0∞) ≤
+      L₀ * ((((k - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞) :=
+  draw_escape_le (fun s ρ ↦ out s ρ (powerBatch (value s) ρ))
+    (fun o ↦ card_badBatch_le s o (h s o)) hfin hcard hpre
 
 end Draw
 

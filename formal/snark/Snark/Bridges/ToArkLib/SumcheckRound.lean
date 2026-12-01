@@ -1,18 +1,15 @@
 /-
   Snark.Bridges.ToArkLib.SumcheckRound
 
-  One round of a sumcheck as a component: the prover sends the coefficients of a univariate
-  polynomial, the verifier checks its weighted sum over a domain against the running claim,
-  draws a challenge and carries the polynomial's value there as the next claim. Generic over
-  the family of claims it reduces, with the rounds of a whole sumcheck composed from it.
-  Candidate for ArkLib.
+  One round of a sumcheck: the prover sends the coefficients of a univariate polynomial, the
+  verifier checks its weighted sum over a domain against the running claim, draws a challenge
+  and carries the polynomial's value there as the next claim. Generic over the family of claims
+  it reduces. Candidate for ArkLib.
 -/
 
 module
 
-public import Snark.Bridges.ToArkLib.Typed.SampleChallenge
-public import Snark.Bridges.ToArkLib.Typed.SendChecked
-public import Snark.Bridges.ToArkLib.Typed.Schedule
+public import VCVio.OracleComp.Constructions.SampleableType
 public import CompPoly.Univariate.ToPoly.Impl
 
 /-!
@@ -36,25 +33,7 @@ first (`Message`), read whole; `evaluate` is its value at a point,
 and `ofCPolynomial` reads the coefficients off a computable polynomial of that degree. The
 degree bound is the length of the message: a prover cannot send more coefficients.
 
-`round P wt j` is the round from stage `j` to stage `j + 1`, at the slot `Typed.roundSlot F d`,
-in two typed components: `sendPoly` (the prover's polynomial, which the verifier records in the
-statement) and `drawChallenge` (the verifier rejects unless the recorded polynomial's weighted
-sum over the domain is the running claim, draws the challenge, and carries the polynomial's
-value there as the next claim). It is built from the honest polynomials `P` and the weights
-`wt` alone, so that a family's claims and invariant, which only the relations mention, never
-enter a definition. `rounds P wt m i j` is the `i` rounds from stage `j` to stage `m = j + i`
-at `Typed.roundsSlot F d i`, so that a sumcheck of `m` rounds is `rounds P wt m m 0`. The relations
-are `rel Φ j`: the invariant holds and the running claim is the family's; between the two
-components of a round, `relMid Φ j` adds that the recorded polynomial is the honest one.
-Completeness needs the family to be honest (`Family.Honest`): the honest polynomial passes the
-check and evaluates to the next claim (`Family.Consistent`), and the invariant survives every
-challenge. Knowledge soundness (`roundSecurity`, `roundsSecurity`, at `d / |F|` per challenge,
-for a round that carries no witness) needs it consistent and sound (`Family.Sound`: a challenge
-restores a broken invariant at `d` values at most): a recorded polynomial that passes the check
-at a wrong claim is not the honest one, and two polynomials of degree `d` agree at `d` points at
-most (`card_filter_evaluate_eq_le`). Without the check, no extractor makes the challenge
-knowledge sound below error one (`unchecked_round_one_le`, `ZkvmTests/Protocol/TableSumcheck.lean`).
-The oracles and the witness are passed through untouched.
+The round from stage `j` to stage `j + 1` records the prover's polynomial in the statement (`MidStmt`), rejects unless its weighted sum over the domain is the running claim (`check`), draws the challenge, and carries the polynomial's value there as the next claim (`next`). The relations are `rel Φ j`: the invariant holds and the running claim is the family's; with the polynomial recorded, `relMid Φ j` adds that it is the honest one. Completeness needs the family to be honest (`Family.Honest`, `drawChallenge_honest`): the honest polynomial passes the check and evaluates to the next claim (`Family.Consistent`), and the invariant survives every challenge. Soundness needs it consistent and sound (`Family.Sound`: a challenge restores a broken invariant at `d` values at most): a recorded polynomial that passes the check at a wrong claim is not the honest one, and two polynomials of degree `d` agree at `d` points at most (`card_filter_evaluate_eq_le`), so at most `d` challenges are bad (`card_badChallenge_le`). The oracles and the witness are passed through untouched.
 
 ArkLib's computable sumcheck (`Sumcheck.Impl.Representation.Message`, a polynomial with a
 degree bound queried by evaluation) sums its message over a unit-weight domain and is not an
@@ -68,6 +47,13 @@ open CompPoly OracleComp OracleSpec
 open scoped NNReal
 
 @[expose] public section
+
+/-- The values satisfying `p`, counted as a subtype, are those of the filtered universe: errors
+count bad challenges with `Nat.card`, which needs no `Fintype` instance, and proofs count them
+with `Finset`. -/
+theorem natCard_subtype_eq_card_filter {α : Type} [Fintype α]
+    (p : α → Prop) [DecidablePred p] : Nat.card {a // p a} = (Finset.univ.filter p).card := by
+  rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
 
 namespace SumcheckRound
 
@@ -216,16 +202,11 @@ theorem card_filter_evaluate_eq_le [Fintype F] [DecidableEq F] (q q' : Message F
 
 /-! ## The round -/
 
-variable [∀ i, OracleInterface (O i)] (P : Polys F X O W d) (j : ℕ)
+variable (j : ℕ)
 
 /-- The next statement: the challenge appended, the claim replaced by the value `v` of the
 polynomial at the challenge. -/
 def next (s : Stmt X F j) (v c : F) : Stmt X F (j + 1) := (s.1, (s.2.1.push c, v))
-
-/-- The message, as a typed component. -/
-def sendPoly : Typed.Def O (Stmt X F j) W (MidStmt X F j d) W (Typed.saySlot (Message F d)) :=
-  Typed.sendChecked O (Message F d) (fun p ↦ P (ctxOf p) j p.1.1.2.1) (fun _ _ ↦ true)
-    (fun s q ↦ (s, q))
 
 variable [DecidableEq F] (wt : Weights F X)
 
@@ -234,18 +215,6 @@ claim. -/
 def check (s : Stmt X F j) (q : Message F d) : Bool :=
   decide (weightedSum d (wt s.1 j) q = s.2.2)
 
-variable [SampleableType F]
-
-/-- The challenge, as a typed component. -/
-def drawChallenge : Typed.Def O (MidStmt X F j d) W (Stmt X F (j + 1)) W (Typed.drawSlot F) :=
-  Typed.sampleChallenge O F (fun p ↦ check j wt p.1 p.2)
-    (fun p c ↦ next j p.1 (evaluate d p.2 c) c)
-
-/-- The round, as a typed component. -/
-def round : Typed.Def O (Stmt X F j) W (Stmt X F (j + 1)) W (Typed.roundSlot F d) :=
-  (sendPoly P j).append (drawChallenge j wt)
-
-omit [∀ i, OracleInterface (O i)] [SampleableType F] in
 /-- On an honest family, the recorded polynomial passes the check and the next statement is at
 stage `j + 1`, at every challenge. -/
 theorem drawChallenge_honest (Φ : Family F X O W d) {m : ℕ} (H : Φ.Honest m) (hj : j < m)
@@ -261,35 +230,8 @@ theorem drawChallenge_honest (Φ : Family F X O W d) {m : ℕ} (H : Φ.Honest m)
     rw [hq]
     exact H.next _ j _ c hj
 
-omit [∀ i, OracleInterface (O i)] [DecidableEq F] [SampleableType F] in
-/-- Typed completeness of the message: the honest polynomial is recorded. -/
-theorem sendPolyComplete (Φ : Family F X O W d) :
-    Typed.Complete (sendPoly Φ.poly j) (rel Φ j) (relMid Φ j) :=
-  Typed.sendCheckedComplete fun _ _ _ h ↦ ⟨rfl, h, rfl⟩
-
-omit [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of the challenge of an honest family. -/
-theorem drawChallengeComplete (Φ : Family F X O W d) {m : ℕ} (H : Φ.Honest m) (hj : j < m) :
-    Typed.Complete (drawChallenge (O := O) (W := W) (d := d) j Φ.weight) (relMid Φ j)
-      (rel Φ (j + 1)) :=
-  Typed.sampleChallengeComplete (drawChallenge_honest j Φ H hj)
-
-omit [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of a round. -/
-theorem roundComplete (Φ : Family F X O W d) {m : ℕ} (H : Φ.Honest m) (hj : j < m) :
-    Typed.Complete (round Φ.poly j Φ.weight) (rel Φ j) (rel Φ (j + 1)) :=
-  (sendPolyComplete j Φ).append (drawChallengeComplete j Φ H hj)
-
-/-! ## The round's knowledge soundness -/
-
-/-- The typed security half of the message: no challenge, the polynomial recorded. -/
-def sendPolySecurity (Φ : Family F X O W d) :
-    Typed.Security (sendPoly Φ.poly j) (rel Φ j) (relMid Φ j) (Typed.sayErrors (Message F d)) :=
-  Typed.sendCheckedSecurity fun _ _ _ _ _ h ↦ h.1
-
 variable [Finite F] [Subsingleton W]
 
-omit [∀ i, OracleInterface (O i)] [SampleableType F] in
 /-- From a recorded polynomial that passes the check, a challenge lands in the next relation
 while the stage's relation failed at `d` values at most: if the invariant failed, by the family's
 soundness; otherwise the polynomial is not the honest one, since the honest one sums to the
@@ -297,16 +239,16 @@ honest claim and the running claim differs or the polynomial does, and two disti
 agree at `d` points at most. The round carries no witness. -/
 theorem card_badChallenge_le (Φ : Family F X O W d) {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m)
     (hj : j < m) (p : MidStmt X F j d) (o : ∀ i, O i) (hc : check j Φ.weight p.1 p.2 = true) :
-    Nat.card {x // Typed.badChallenge (O := O) (C := F) (f := fun p c ↦ next j p.1 (evaluate d p.2 c) c)
-      (relIn := relMid Φ j) (relOut := rel Φ (j + 1)) p o x} ≤ d := by
+    Nat.card {x // ∃ w, ((p, o), w) ∉ relMid Φ j ∧
+      ((next j p.1 (evaluate d p.2 x) x, o), w) ∈ rel Φ (j + 1)} ≤ d := by
   have := Fintype.ofFinite F
   classical
   rw [natCard_subtype_eq_card_filter]
   by_cases hW : Nonempty W
   · obtain ⟨w⟩ := hW
     obtain ⟨s, q⟩ := p
-    have hbad : ∀ x, Typed.badChallenge (O := O) (C := F) (f := fun p c ↦ next j p.1 (evaluate d p.2 c) c)
-        (relIn := relMid Φ j) (relOut := rel Φ (j + 1)) (s, q) o x ↔
+    have hbad : ∀ x, (∃ w', ((((s, q), o), w') ∉ relMid Φ j ∧
+        ((next j (s, q).1 (evaluate d (s, q).2 x) x, o), w') ∈ rel Φ (j + 1))) ↔
         ((((s, q), o), w) ∉ relMid Φ j ∧
           ((next j s (evaluate d q x) x, o), w) ∈ rel Φ (j + 1)) := by
       intro x
@@ -345,53 +287,6 @@ theorem card_badChallenge_le (Φ : Family F X O W d) {m : ℕ} (H : Φ.Consisten
     rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
     rintro x _ ⟨w, -⟩
     exact hW ⟨w⟩
-
-/-- The typed security half of the challenge, at `d / |F|`. -/
-def drawChallengeSecurity (Φ : Family F X O W d) {m : ℕ} (H : Φ.Consistent m)
-    (S : Φ.Sound m) (hj : j < m) :
-    Typed.Security (drawChallenge (O := O) (W := W) (d := d) j Φ.weight) (relMid Φ j)
-      (rel Φ (j + 1)) (Typed.drawErrors F ((d : ℝ≥0) / (Nat.card F : ℝ≥0))) :=
-  Typed.sampleChallengeSecurity d fun p o hc ↦ card_badChallenge_le j Φ H S hj p o hc
-
-/-- The typed security half of a round of a consistent, sound family, the error on the
-challenge. -/
-def roundSecurity (Φ : Family F X O W d) {m : ℕ} (H : Φ.Consistent m)
-    (S : Φ.Sound m) (hj : j < m) :
-    Typed.Security (round Φ.poly j Φ.weight) (rel Φ j) (rel Φ (j + 1))
-      (Typed.roundErrors F d ((d : ℝ≥0) / (Nat.card F : ℝ≥0))) :=
-  (sendPolySecurity j Φ).append (drawChallengeSecurity j Φ H S hj)
-
-/-! ## The rounds of a sumcheck -/
-
-/-- The `i` rounds from stage `j` to stage `m = j + i`, as a typed component. -/
-def rounds (m : ℕ) : (i j : ℕ) → j + i = m →
-    Typed.Def O (Stmt X F j) W (Stmt X F m) W (Typed.roundsSlot F d i)
-  | 0, j, h => Typed.passThrough O fun s ↦ (s.1, (Vector.cast (by omega) s.2.1, s.2.2))
-  | i + 1, j, h => (round P j wt).append (rounds m i (j + 1) (by omega))
-
-omit [Finite F] [Subsingleton W] [∀ i, OracleInterface (O i)] in
-/-- Typed completeness of the rounds, from those of each round. -/
-theorem roundsComplete (Φ : Family F X O W d) (m : ℕ) (H : Φ.Honest m) :
-    (i j : ℕ) → (h : j + i = m) →
-      Typed.Complete (rounds Φ.poly Φ.weight m i j h) (rel Φ j) (rel Φ m)
-  | 0, j, h => Typed.passThroughComplete fun s o w hin ↦ by
-    have hjm : j = m := by omega
-    subst hjm
-    simpa only [Vector.cast_rfl] using hin
-  | i + 1, j, h =>
-    (roundComplete j Φ H (by omega)).append (roundsComplete Φ m H i (j + 1) (by omega))
-
-/-- The typed security half of the rounds, from each round's, at `d / |F|` per challenge. -/
-def roundsSecurity (Φ : Family F X O W d) (m : ℕ) (H : Φ.Consistent m) (S : Φ.Sound m) :
-    (i j : ℕ) → (h : j + i = m) →
-      Typed.Security (rounds Φ.poly Φ.weight m i j h) (rel Φ j) (rel Φ m)
-        (Typed.roundsErrors F d ((d : ℝ≥0) / (Nat.card F : ℝ≥0)) i)
-  | 0, j, h => Typed.passThroughSecurity fun s o w ↦ by
-    have hjm : j = m := by omega
-    subst hjm
-    simp only [Vector.cast_rfl]
-  | i + 1, j, h =>
-    (roundSecurity j Φ H S (by omega)).append (roundsSecurity Φ m H S i (j + 1) (by omega))
 
 end Data
 

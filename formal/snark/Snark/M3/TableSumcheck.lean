@@ -2,15 +2,16 @@
   Snark.M3.TableSumcheck
 
   The table sumcheck phase: the batching challenge `ξ`, one plain sumcheck over the rows of the
-  sumcheck tables, and the values of their columns at the final point. Definition, perfect
-  completeness and round-by-round knowledge soundness.
+  sumcheck tables, and the values of their columns at the final point. Its summand, family and
+  seams, perfect completeness and round-by-round soundness of the parts.
 -/
 
 module
 
-public import Snark.M3.Slots
-public import Snark.Bridges.ToArkLib.Typed.Batch
+public import Snark.M3.Errors
+public import Snark.M3.Seams
 public import Snark.Bridges.ToArkLib.Sumcheck
+public import Iop.Bridges.ToCompPoly.PowerBatching
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import Mathlib.Algebra.BigOperators.Fin
 
@@ -27,7 +28,7 @@ tables sum to the side's total at `ζ` (`Seam.bus`). Each is a sum over one tabl
 by `eq(ζ_{<τ_t}, ·)` of a polynomial of degree at most `d` in the table's columns, and one
 sumcheck proves them all:
 
-1. the verifier draws `ξ` and batches the claims by its powers (`batchStep`, `Typed.batch`):
+1. the verifier draws `ξ` and batches the claims by its powers (`claimed`, `start`, `powerBatch`):
    constraint `i` of table `t` gets `ξ^{o_t + i}`, with the constraints numbered table by table
    (`constraintPos`), and side `s` gets `ξ^{B + s}`, the three powers shared by the tables, so the
    target `Σ_s ξ^{B+s} · total_s` is derived by the verifier and never sent;
@@ -49,14 +50,13 @@ exactly when the bus seam's two claims hold (`trueValues_eq_claimed_iff`). In ch
 the factor `(1 − r)(1 − ζ) + rζ` of `eq` is the deployed `1 + ζ + r`.
 
 Perfect completeness of the parts (`batch_complete`, then the rounds' and the final values'),
-from `Seam.bus` to `Seam.table`, needs the degree bound `d ≤ 2`: the slot's rounds are cubic, and
+from `Seam.bus` to `Seam.table`, needs the degree bound `d ≤ 2`: the rounds are cubic, and
 the summand has degree `d + 1` in each variable (`tableSummand_degree`). The bus phase's column
 claims, the public lines and the Keccak predicate ride through the sumcheck as its side condition
 (`side`), and the Keccak predicate holds along every point (`M3Instance.auxAt_of_aux`), so at the
 final one.
 
-Round-by-round knowledge soundness of the parts (`xiSecurity`, the rounds' family's `inv_sound`,
-`finalValuesSecurity`), between the same seams and under the same bound, is at the slot's error:
+Round-by-round soundness of the parts (`xi_batch`, the rounds' family's `inv_sound`, `finalValues_reflect`), between the same seams and under the same bound:
 `(B + 2)/|E|` on `ξ`, since a false claim among the `B + 3` batched survives only at a root of a
 nonzero polynomial of degree at most `B + 2` in `ξ`, the true values being fixed before it
 (`trueValues`); `3/|E|` on each round's challenge; nothing on the final values, which the table seam
@@ -193,11 +193,6 @@ def claimed (s : I.Stmt × BusOut I) : Fin (I.B + 3) → E := Fin.append (fun _ 
 /-- The sumcheck's first statement: the data with `ξ`, no challenge yet, and the claim. -/
 def start (s : I.Stmt × BusOut I) (ξ c : E) : SumcheckRound.Stmt (Data I) E 0 :=
   ((s, ξ), (#v[], c))
-
-/-- The batching challenge `ξ`, as a typed component. -/
-def batchStep : Typed.Def (TheOracle I) (I.Stmt × BusOut I) Unit
-    (SumcheckRound.Stmt (Data I) E 0) Unit (Typed.drawSlot E) :=
-  Typed.batch (TheOracle I) E (claimed I) (start I)
 
 /-- Four distinct points of `E`, at which the honest prover interpolates its cubic round
 polynomials. -/
@@ -570,28 +565,6 @@ theorem finalValues_reflect (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀
     ⟨fun c hc ↦ hcols c (Or.inl hc), hlines⟩, ?_⟩
   rw [I.auxStage_full _ (by simp)]
   simpa [tableOut, Vector.toList_reverse] using haux
-
-/-- The table sumcheck phase on the typed framework, at its slot `tableSlot I`: the batching
-challenge, the rounds of the plain sumcheck, and the final values. -/
-def tableSumcheck : Typed.Def (TheOracle I) (I.Stmt × BusOut I) Unit (I.Stmt × TableOut I) Unit
-    (tableSlot I) :=
-  ((batchStep I).append (Sumcheck.rounds (tableSummand I) Sumcheck.unitWeights nodes)).append
-    (Sumcheck.final (tableSummand I) (tableOut I))
-
-/-- The batching challenge's security, the phase's first part, at `(B + 2)/|E|`. -/
-def xiSecurity :
-    Typed.Security (batchStep I) (Seam.bus I)
-      (Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I))
-      (Typed.drawErrors E (((I.B + 3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0))) :=
-  Typed.batchSecurity (xi_batch I)
-
-/-- The final values' security, the phase's last part, at no error. -/
-def finalValuesSecurity :
-    Typed.Security (Sumcheck.final (tableSummand I) (tableOut I))
-      (SumcheckRound.rel (Sumcheck.familyInv (tableSummand I) Sumcheck.unitWeights nodes (inv I))
-        I.τmax) (Seam.table I) (Typed.sayErrors _) :=
-  Sumcheck.finalSecurityInv (tableSummand I) Sumcheck.unitWeights nodes (inv I) (tableOut I)
-    (finalValues_reflect I)
 
 /-- The rounds' input relation for soundness is the batching challenge's output relation. -/
 theorem relIn_inv :

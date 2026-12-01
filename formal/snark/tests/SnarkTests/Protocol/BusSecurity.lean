@@ -19,7 +19,7 @@ import SnarkTests.Protocol.Bus
   tests' challenge. `withSep`, the same instance with a constant slot 0, meets the side
   conditions, its challenges sound at `2^{μ_bus}/|E|`.
 
-The refutation of the check `R_c ≠ 0` is in the bus tests (`roots_unchecked_no_security`).
+The refutation of the check `R_c ≠ 0` is in the bus tests (`roots_unchecked_escape`).
 -/
 
 namespace SnarkTests.BusSecurity
@@ -179,10 +179,9 @@ theorem withSep_conditions : Conditions withSep where
       simp [pullSep]
     · simp at hf
 
-/-- So its challenges are sound at the slot's error, `2^{μ_bus}/|E|`. -/
-example : Typed.Security (challengeStep withSep) (Seam.commit withSep) (afterChallenge withSep)
-    (Typed.drawErrors _ (overE (2 ^ withSep.μBus))) :=
-  challengeSecurity withSep_conditions
+/-- So its challenges are sound at `2^{μ_bus}/|E|`. -/
+example (s : withSep.Stmt) (o : ∀ i, TheOracle withSep i) (hs : ((s, o), ()) ∉ Seam.commit withSep) :=
+  challenge_card_le withSep_conditions s o hs
 
 -- On `withSep` the same stack is unbalanced and its padding differences are `(0, 1, …, 1)`: the
 -- products differ at the tests' challenge.
