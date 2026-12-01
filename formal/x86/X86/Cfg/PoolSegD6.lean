@@ -113,7 +113,7 @@ theorem seg_from44 (k : Nat) (s : MachineState) (hpc : s.pc = dA c.toEnv 44) (hB
     · unfold mq at s5 ⊢; rw [dB_fr h (by omega)] at s5 ⊢
       rw [DOut.loadInt h hf (by omega) (by decide)]; exact s5
 
-theorem seg_dStarted (hT : 0 < c.T) (d : DPh) (st : Bool)
+theorem seg_dStarted (d : DPh) (st : Bool)
     (hd : (∃ k, d = .spawn k) ∧ st = false ∨ d = .publish ∧ st = true) (s : MachineState)
     (hpc : s.pc = dA c.toEnv 35) (hB : DBase c 0 1 s) (hj : dJob c false s) (hk : ∀ k, d = .spawn k → k + 1 = c.T)
     (hax : rq s .rax = BitVec.ofNat 64 (if st then 1 else 0)) (hmap : Mapped s.data.dmem (dFrame c - 8#64) 152) :
