@@ -428,7 +428,7 @@ partial def callees : List Stmt → List FnId
 def isLoop (name : String) : Bool := name.startsWith "__loop"
 
 /-- Each function's stable name: its own, a loop's from its first caller (`{caller}_loop{k}`). -/
-partial def stableNames (names : Array String) (P : Core.Program) : Array String := Id.run do
+partial def stableNames (names : Array String) (P : LeanVM.Core.Program) : Array String := Id.run do
   -- a loop's first caller other than itself, and its place among that caller's loops
   let mut parent : Std.HashMap String (Nat × Nat) := {}
   for (f, j) in P.zipIdx do
@@ -442,7 +442,7 @@ partial def stableNames (names : Array String) (P : Core.Program) : Array String
     | _, _ => names.getD j ""
   return (List.range names.size).toArray.map (go names.size)
 
-def namesFile (names : Array String) (P : Core.Program) : String :=
+def namesFile (names : Array String) (P : LeanVM.Core.Program) : String :=
   let st := stableNames names P
   let rows (f : String → Nat → String) : String :=
     String.join ((P.zipIdx.map fun (_, j) => f (st.getD j "") j))
@@ -470,7 +470,7 @@ end
 end LeanVM.Guest.Data
 "
 
-def nameStringsFile (names : Array String) (P : Core.Program) : String :=
+def nameStringsFile (names : Array String) (P : LeanVM.Core.Program) : String :=
   let st := stableNames names P
   header "Data.NameStrings" "The core functions' names by their stable names." ++ "public import LeanVM.Guest.CoreRef
 
@@ -552,7 +552,7 @@ module
 # The aggregation guest's constants
 
 The guest's global constants (`guests/lean_ethereum.py`), `const_NAME`, at the deployed placeholders
-(`Data/Placeholders.lean`, at the bytecode's log size `bytecodeLog`), and its constant arrays, `arr_NAME`, as
+(`Data/Placeholders.txt`, at the bytecode's log size `bytecodeLog`), and its constant arrays, `arr_NAME`, as
 literals: what reads only constants does not see the guest's program.
 -/
 
@@ -578,7 +578,7 @@ def toIds (ids : Std.HashMap String Nat) (t : String) : String := Id.run do
   return out
 
 /-- The files, by path below `LeanVM/Guest`: the own packs', the packs', then the glue's and the constants' (`consts`). -/
-def files (names : Array String) (P : Core.Program) (consts : String) : List (String × String) :=
+def files (names : Array String) (P : LeanVM.Core.Program) (consts : String) : List (String × String) :=
   let st := stableNames names P
   let keys := (List.range P.length).map fun j => st.getD j ""
   let defs := (P.zip keys).map fun (f, key) => (key, pack [pFn names key f])
@@ -625,7 +625,7 @@ def main (args : List String) : IO UInt32 := do
   let placeholders ← LeanVM.Frontend.guestPlaceholders
   let parsed ← LeanVM.Frontend.load (LeanVM.Frontend.guestInput placeholders)
   let expanded ← LeanVM.Frontend.orThrow LeanVM.Frontend.guestFile (LeanVM.Frontend.Expand.expandAll parsed.program)
-  let P : Core.Program := expanded.map (·.fn.core)
+  let P : LeanVM.Core.Program := expanded.map (·.fn.core)
   let names : Array String := (expanded.map (·.fn.name)).toArray
   -- the function of a name
   let byName (name : String) : Option Fn := names.toList.idxOf? name |>.bind (P[·]?)

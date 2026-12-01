@@ -19,6 +19,7 @@ const INPUTS: &[&str] = &[
     "formal/lean_vm/scripts/guest-export/src",
     "formal/lean_vm/scripts/guest-export/build.rs",
     "formal/lean_vm/scripts/guest-export/Cargo.toml",
+    "formal/lean_vm/scripts/Cargo.toml",
     "formal/lean_vm/cli/GuestArtifact.lean",
     "formal/lean_vm/LeanVM/Frontend",
     "formal/lean_vm/LeanVM/Compiler",

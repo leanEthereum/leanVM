@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Core
+public import LeanVM.Core.Offset
 
 /-!
 # The back end's intermediate forms

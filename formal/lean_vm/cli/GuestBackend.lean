@@ -73,8 +73,9 @@ def atReference (ref : Reference) (P : List TracedFn) : IO Assembled := do
   let (fns, slots) ← orThrow (lowerProgram P)
   let (fns, _) := withTables fns slots
   let size := 2 ^ ref.logSize
-  let entry : SMap Nat := ref.fns.foldl (init := {}) fun m (name, e, _) => m.insert name e
-  let frame : SMap Nat := fns.foldl (init := {}) fun m f => m.insert f.name f.frameSize
+  -- the statement's function `j` is the one of index `j` (`__jump_tables` is `0`)
+  let entry : FMap Nat := ref.fns.toList.zipIdx.foldl (init := {}) fun m ((_, e, _), j) => m.insert j e
+  let frame : FMap Nat := fns.foldl (init := {}) fun m f => m.insert f.id f.frameSize
   let tablesBase := match (ref.code[0]? : Option OffsetInstruction) with
     | some (.set o _ _) => o
     | _ => 0
@@ -183,7 +184,7 @@ def «show» (name : String) : IO UInt32 := do
 /-- A function's core IR. -/
 def core (name : String) : IO UInt32 := do
   let P ← guestCore
-  let some f := P.find? (·.core.name == name) | do IO.eprintln s!"no function {name}"; return 1
+  let some f := P.find? (·.name == name) | do IO.eprintln s!"no function {name}"; return 1
   IO.println (Interp.showFn f.core)
   return 0
 
@@ -252,13 +253,13 @@ def moded : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let (pfns, _) ← orThrow (placeProgram P)
   let t1 ← IO.monoMsNow
-  let bad := (P.zip pfns).filterMap fun (tf, pf) => if modedB tf pf then none else some tf.core.name
+  let bad := (P.zip pfns).filterMap fun (tf, pf) => if modedB tf pf then none else some tf.name
   let t2 ← IO.monoMsNow
   IO.println s!"moded: {P.length - bad.length} of {P.length} functions pass, in {t2 - t1} ms (placement: {t1 - t0} ms)"
   for b in bad do IO.println s!"not moded: {b}"
   let (_, slots) ← orThrow (lowerProgram P)
   let badT := (P.zip pfns).filterMap fun (tf, pf) =>
-    if tablesB slots pf.fn.body then none else some tf.core.name
+    if tablesB slots pf.fn.body then none else some tf.name
   IO.println s!"tables: {P.length - badT.length} of {P.length} functions read their jump tables within the {slots.size} slots, a dispatch's slots its callees' entries"
   for b in badT do IO.println s!"table not in the slots: {b}"
   return (if bad.isEmpty && badT.isEmpty then 0 else 1)
@@ -271,7 +272,7 @@ def loops : IO UInt32 := do
   let lps := loopTable P
   let t0 ← IO.monoMsNow
   let bad := (P.zip pfns).filterMap fun (tf, pf) =>
-    if Complete.loopB lps tf pf then none else some tf.core.name
+    if Complete.loopB lps tf pf then none else some tf.name
   let t1 ← IO.monoMsNow
   IO.println s!"loops: {P.length - bad.length} of {P.length} functions pass, in {t1 - t0} ms"
   for b in bad do IO.println s!"loop shape fails: {b}"
@@ -301,7 +302,7 @@ def coverage : IO UInt32 := do
   let sel := P.filter fun tf => hasSelList tf.core.body
   IO.println s!"functions: {P.length}, none outside the theorem (fn_sound; main by program_sound)"
   IO.println s!"with a chain of matches: {chained.length}"
-  IO.println s!"  {chained.map (·.core.name)}"
+  IO.println s!"  {chained.map (·.name)}"
   IO.println s!"with a match or a dispatch (a selector obligation): {sel.length}"
   IO.println s!"with neither (fn_sound_plain, no obligation but the callees'): {P.length - sel.length}"
   return 0
