@@ -135,6 +135,95 @@ theorem At2H.leafLE (hA : At2H k m0 fsz O A P g st) (hm : Match (A.envAt k g st.
 
 end
 
+/-! ## Byte loops over two regions -/
+
+/-- `bytesOf` one byte longer. -/
+theorem bytesOf_succ (d : DataMem) (a : BitVec 64) (j : Nat) :
+    bytesOf d a (j + 1) = bytesOf d a j ++ [(d.get? (a + BitVec.ofNat 64 j)).getD 0] := by
+  unfold bytesOf
+  rw [List.range_succ, List.map_append]
+  rfl
+
+/-- **A byte loop's prefix extended** by one equal byte. -/
+theorem pfx_succ {d : DataMem} {a b : BitVec 64} {j : Nat} (h : bytesOf d a j = bytesOf d b j)
+    (he : (d.get? (a + BitVec.ofNat 64 j)).getD 0 = (d.get? (b + BitVec.ofNat 64 j)).getD 0) :
+    bytesOf d a (j + 1) = bytesOf d b (j + 1) := by
+  rw [bytesOf_succ, bytesOf_succ, h, he]
+
+/-- **A byte loop's exit on a differing byte**: the `n`-byte strings differ. -/
+theorem pfx_ne {d : DataMem} {a b : BitVec 64} {j n : Nat} (hj : j < n)
+    (he : (d.get? (a + BitVec.ofNat 64 j)).getD 0 ≠ (d.get? (b + BitVec.ofNat 64 j)).getD 0) :
+    bytesOf d a n ≠ bytesOf d b n := fun h => he (by
+  have := congrArg (fun l => l.getD j 0) h
+  simpa [bytesOf, hj] using this)
+
+/-- A byte of data memory as a one-byte load: below 256. -/
+theorem wordN1_lt {d : DataMem} {a : BitVec 64} (hm : Mapped d a 1) : (wordN d a 1).toNat < 256 := by
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hm 0 (by omega))
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hv
+  have h := loadInt_of_get? d a 1 (fun _ => v) (fun i hi => by
+    obtain rfl : i = 0 := by omega
+    rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
+    exact hv)
+  have : v.toNat < 256 := v.toBitVec.isLt
+  unfold wordN
+  rw [h, Option.getD_some]
+  simp [Int.ofBytes]
+  omega
+
+/-- Two bytes of data memory: their one-byte loads' low bytes are equal exactly when the bytes are. -/
+theorem low8_wordN1 {d : DataMem} {a b : BitVec 64} (ha : Mapped d a 1) (hb : Mapped d b 1) :
+    (low .W8 (wordN d a 1) == low .W8 (wordN d b 1)) = decide ((d.get? a).getD 0 = (d.get? b).getD 0) := by
+  have la := wordN1_lt ha
+  have lb := wordN1_lt hb
+  rw [byte_wordN1 ha, byte_wordN1 hb]
+  apply Bool.eq_iff_iff.mpr
+  rw [beq_iff_eq, decide_eq_true_eq]
+  constructor
+  · intro h
+    have := congrArg BitVec.toNat h
+    simp only [low, Width.bits, BitVec.toNat_setWidth] at this
+    rw [Nat.mod_eq_of_lt la, Nat.mod_eq_of_lt lb] at this
+    rw [this]
+  · intro h
+    have := congrArg UInt8.toNat h
+    simp only [UInt8.toNat_ofNat'] at this
+    apply BitVec.eq_of_toNat_eq
+    simp only [low, Width.bits, BitVec.toNat_setWidth]
+    omega
+
+/-- A byte loop's compare (`movb (%ra,%x), %bl; cmpb (%rb,%x), %bl`). -/
+theorem cmpB_eval [Labels] (env : Env) (r x : Sym) (ra rb : Nat) :
+    (SBool.cmp .eq .W8 (.bin .merge .W8 r (.un .trunc .W8 (.loadx ra 0 x 1))) (.loadx rb 0 x 1)).eval env =
+      (low .W8 (env.load ra (x.eval env).toNat 1) == low .W8 (env.load rb (x.eval env).toNat 1)) := by
+  rw [sev_cmp, ev_bin, ev_un]
+  simp only [CmpOp.apply, BinOp.apply, Gf2.low8_replaceLow, UnOp.apply, Sym.eval, Nat.zero_add]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp [low, ext, BitVec.toNat_setWidth]
+
+section
+variable [XHost] {k fsz : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {A : Cut2H}
+  {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+
+/-- **A byte loop's compare at a cut**: byte `x` of two regions (`n` bytes each, `x < n`) equal. -/
+theorem At2H.cmpB (hA : At2H k m0 fsz O A P g st) {ra rb ja jb n : Nat} (ha : A.rs[ra]? = some (ja, n))
+    (hb : A.rs[rb]? = some (jb, n)) (r : Sym) {x : Sym} (hx : (x.eval (A.envAt k g st.data)).toNat < n) :
+    (SBool.cmp .eq .W8 (.bin .merge .W8 r (.un .trunc .W8 (.loadx ra 0 x 1))) (.loadx rb 0 x 1)).eval
+      (A.envAt k g st.data) =
+    decide ((st.data.dmem.get? (g ja + BitVec.ofNat 64 (x.eval (A.envAt k g st.data)).toNat)).getD 0 =
+      (st.data.dmem.get? (g jb + BitVec.ofNat 64 (x.eval (A.envAt k g st.data)).toNat)).getD 0) := by
+  have hra : (A.regions g)[ra]? = some (g ja, n) := by rw [Cut.regions_get, ha]; rfl
+  have hrb : (A.regions g)[rb]? = some (g jb, n) := by rw [Cut.regions_get, hb]; rfl
+  have ma : Mapped st.data.dmem (g ja) n := hA.wf.mapped ra _ _ hra
+  have mb : Mapped st.data.dmem (g jb) n := hA.wf.mapped rb _ _ hrb
+  rw [cmpB_eval, show (A.envAt k g st.data).load ra _ 1 = (Sym.load ra _ 1).eval (A.envAt k g st.data) from rfl,
+    show (A.envAt k g st.data).load rb _ 1 = (Sym.load rb _ 1).eval (A.envAt k g st.data) from rfl,
+    ev_loadN (k := k) hra ma (by omega), ev_loadN (k := k) hrb mb (by omega)]
+  exact low8_wordN1 (ma.shift (by omega)) (mb.shift (by omega))
+
+end
+
 end
 
 open Lean Elab Tactic Meta

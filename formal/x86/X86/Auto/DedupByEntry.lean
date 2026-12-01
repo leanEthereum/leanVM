@@ -1,12 +1,16 @@
 module
 
-public import X86.Auto.DedupByKit
 public import X86.Auto.DedupByInv
-public import X86.Auto.ViewEntry
+public import X86.Auto.DedupByWalks
+public meta import X86.Auto.DedupByWalks
 public meta import X86.Sym
 
 /-!
-# `dedup_by_key`: the entry cut with the block and the claims as heap ranges
+# `dedup_by_key`: the entry, the return, the entry step
+
+`entryA`: the entry cut with the items and the claims as heap ranges (`At2H.entryH` over `PreV`'s views, the claims
+made owned). `retV`/`retF`: `PostV` at a return that stores the length word / keeps it (`VecV.ofHdr`, the header's
+first 16 bytes kept by `Sep.keepOut` after cutting the header cell). `entry`: the entry's walk.
 -/
 
 namespace X86.Auto.DedupBy
@@ -19,114 +23,174 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.PushKit X8
 section
 variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 
-omit [XHost] in
-theorem vlen_lt (hpre : PreV m) : 8 * vlen m < 2 ^ 64 := by
-  have h := hpre.sep.nw (vp m, 8 * vcap m) (by simp [own])
-  have := hpre.le
-  unfold NoWrap at h
-  have hz : (vp m).toNat ≠ 0 := fun e => hpre.nz (BitVec.eq_of_toNat_eq e)
-  dsimp only at h
-  omega
-
-omit [XHost] in
-theorem hdr_map (hpre : PreV m) : Mapped m.dmem (hdrOf m) 24 := hpre.sep.map (hdrOf m, 24) (by simp [own])
-
-theorem ev_ptr (hpre : PreV m) :
-    (Sym.load 1 8 8).eval ((cE : Cut2H).envAt k (entryG m 24 []) m) = vp m := by
-  rw [ev_load (b := m.regs.get64 .rdi) rfl (hdr_map hpre) (by decide)]
-  rfl
-
-theorem ev_len (hpre : PreV m) :
-    (Sym.load 1 16 8).eval ((cE : Cut2H).envAt k (entryG m 24 []) m) = BitVec.ofNat 64 (vlen m) := by
-  rw [ev_load (b := m.regs.get64 .rdi) rfl (hdr_map hpre) (by decide)]
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
-  · rfl
-  · have := vlen_lt hpre
-    omega
-
 omit [XHost] [AllocModel] in
 theorem ev_shl [Labels] (env : Env) (x : Sym) {c : Nat} (hc : c < 64) (h : (x.eval env).toNat * 2 ^ c < 2 ^ 64) :
     ((Sym.bin .shl .W64 x (.lit c)).eval env).toNat = (x.eval env).toNat * 2 ^ c := by
   rw [ev_bin, ev_lit, EqTableSerial.shlB _ hc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
-omit [XHost] in
-theorem ap_blk (hpre : PreV m) {i : Nat} {c : Rng} (hi : (own m)[i]? = some c) (hne : i ≠ 2) :
-    Ap c (vp m, 8 * vlen m) :=
-  ap_wi (wi_refl c) (X := c) (Y := (vp m, 8 * vcap m)) ⟨Nat.le_refl _, by
-    show _ + 8 * vlen m ≤ _ + 8 * vcap m
-    have := hpre.le
-    dsimp only
-    omega⟩ (hpre.sep.ap_own hi (j := 2) rfl hne)
+theorem ev_hdr (hpre : PreV m) {o : Nat} (ho : o + 8 ≤ 24) :
+    (Sym.load 1 o 8).eval ((cE : Cut2H).envAt k (entryG m 24 []) m) = word m.dmem (hdrOf m + BitVec.ofNat 64 o) :=
+  ev_load (b := m.regs.get64 .rdi) rfl (hpre.sep.map (hdrOf m, 24) (by simp [own])) ho
 
-/-- **The entry** with the vector's items and the claims as heap ranges. -/
-theorem entryA (hpre : PreV m) :
-    At2H k m 24 [] cE (fun _ _ => True) (entryG m 24 []) ⟨m, Host.addrOf k⟩ := by
-  have hS : Sep m.dmem (entryCells m 24 [(5, 24)]) [(vp m, 8 * vcap m), (clOf m, 64 * nOf m)] := by
-    rw [show entryCells m 24 [(5, 24)] = [(W m, 32), (hdrOf m, 24)] from rfl]
-    exact sepEntry hpre.sep
-  have h0 := V.At2H.entryV (k := k) (rest := [(5, 24)]) (ret := 0) hS (by decide) (O := []) (fun _ _ o ho => nomatch ho)
-    (fun _ ho => nomatch ho)
-  have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (({ toCut2 := Cut2.entry 24 [(5, 24)] [] [] } : Cut2H).regions
-      (entryG m 24 []))[r]? = some (b, n) → (b, n) = (W m, 32) ∨ (b, n) = (hdrOf m, 24) := by
-    intro r b n hb
-    rw [Cut.regions_get, show (Cut2.entry 24 [(5, 24)] [] []).rs = [(17, 32), (5, 24)] from rfl] at hb
-    rcases r with _ | _ | r
-    · simp only [List.getElem?_cons_zero, Option.map_some, Option.some.injEq] at hb
-      exact .inl hb.symm
-    · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq] at hb
-      exact .inr hb.symm
-    · simp at hb
-  have hlen := vlen_lt hpre
-  have hLN : ((Sym.load 1 16 8).eval ((cE : Cut2H).envAt k (entryG m 24 []) m)).toNat = vlen m := by
-    rw [ev_len hpre, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hblk : (vp m, 8 * vcap m) ∈ own m := by simp [own]
-  have hcl : (clOf m, 64 * nOf m) ∈ ro m := by simp [ro]
-  have hz : (vp m).toNat ≠ 0 := fun e => hpre.nz (BitVec.eq_of_toNat_eq e)
-  have hvw : Wi (vp m, 8 * vlen m) (vp m, 8 * vcap m) := ⟨Nat.le_refl _, by
-    show _ + 8 * vlen m ≤ _ + 8 * vcap m
-    have := hpre.le
-    dsimp only
-    omega⟩
-  have he1 : ((Sym.load 1 8 8).eval ((cE : Cut2H).envAt k (entryG m 24 []) m),
-      ((Sym.bin .shl .W64 (.load 1 16 8) (.lit 3)).eval ((cE : Cut2H).envAt k (entryG m 24 []) m)).toNat) =
-      (vp m, 8 * vlen m) :=
-    Prod.ext (ev_ptr hpre) (by rw [ev_shl _ _ (by decide) (by rw [hLN]; omega), hLN]; omega)
-  have h1 := At2H.addHeap h0 rfl (P' := fun _ _ => True) (e := (Sym.load 1 8 8, .bin .shl .W64 (.load 1 16 8) (.lit 3)))
-    (x := vp m) (l := 8 * vlen m) he1 (by
-      have h : (vp m).toNat + 8 * vcap m ≤ 2 ^ 64 := hpre.sep.nw _ (List.mem_append_left _ hblk)
-      show (vp m).toNat + 8 * vlen m ≤ 2 ^ 64
-      have := hpre.le
-      omega)
-    ((hpre.sep.map _ (List.mem_append_left _ hblk)).mono (by dsimp only; have := hpre.le; omega))
-    (fun _ _ h => nomatch h) (fun y hy => absurd hy (by simp [Cut2H.H, heapOf]))
-    (fun r b n hb => by
-      rcases hreg r b n hb with h | h <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-      · exact ap_blk hpre (i := 0) rfl (by decide)
-      · exact ap_blk hpre (i := 1) rfl (by decide)) trivial
-  have hn6 : 64 * nOf m < 2 ^ 64 := by have := hpre.n58; omega
-  have he2 : ((Sym.var 4).eval ((cE : Cut2H).envAt k (entryG m 24 []) m),
-      ((Sym.bin .shl .W64 (.var 3) (.lit 6)).eval ((cE : Cut2H).envAt k (entryG m 24 []) m)).toNat) =
-      (clOf m, 64 * nOf m) :=
-    Prod.ext (by rw [ev_var, vars_envAt]; rfl) (by
-      rw [ev_shl _ _ (by decide) (by rw [ev_var, vars_envAt]; show (reg m .rdx).toNat * 2 ^ 6 < 2 ^ 64
-                                     have := hpre.n58; unfold nOf at this; omega)]
-      rw [ev_var, vars_envAt]
-      show (reg m .rdx).toNat * 2 ^ 6 = 64 * nOf m
-      unfold nOf; omega)
-  have h2 := At2H.addHeap h1 rfl (P' := fun _ _ => True) (e := (.var 4, .bin .shl .W64 (.var 3) (.lit 6)))
-    (x := clOf m) (l := 64 * nOf m) he2 (hpre.sep.nw _ (List.mem_append_right _ hcl))
-    (hpre.sep.map _ (List.mem_append_right _ hcl)) (fun _ _ h => nomatch h)
-    (fun y hy => by
-      simp only [Cut2H.H, heapOf, List.nil_append, List.map_cons, List.map_nil, List.mem_singleton] at hy
-      have hy' : y = (vp m, 8 * vlen m) := hy.trans he1
-      subst hy'
-      exact ap_wi hvw (wi_refl _) (hpre.sep.ro _ hblk _ hcl))
-    (fun r b n hb => by
-      rcases hreg r b n hb with h | h <;> obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-      · exact hpre.sep.ro (W m, 32) (by simp [own]) _ hcl
-      · exact hpre.sep.ro (hdrOf m, 24) (by simp [own]) _ hcl) trivial
-  exact at2H_cut rfl h2
+/-- The heap ranges at a cut with the entry's named values. -/
+theorem H_heap (hpre : PreV m) {c : Cut2H} (hc : c.heap = heapN) {g : Nat → BitVec 64} {d : MachineData}
+    (hK : Keep m g) : c.H k g d = [(vp m, 8 * vlen m), (clOf m, 64 * nOf m)] := by
+  have hl := vlen_lt hpre
+  have hn := hpre.n58
+  unfold Cut2H.H heapOf nOf at *
+  rw [hc]
+  simp only [heapN, List.map_cons, List.map_nil, ev_var, vars_envAt]
+  rw [ev_shl _ _ (by decide)
+      (by rw [ev_var, vars_envAt, hK.2.2.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega),
+    ev_shl _ _ (by decide) (by rw [ev_var, vars_envAt, hK.2.1]; omega), ev_var, vars_envAt, ev_var, vars_envAt,
+    hK.2.2.1, hK.2.1, hK.2.2.2, hK.1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mul_comm (vlen m),
+    Nat.mul_comm (reg m Reg64.rdx).toNat]
+
+/-- **The entry** with the items and the claims as heap ranges. -/
+theorem entryA (hpre : PreV m) : At2H k m 24 [] cE (fun _ _ => True) (entryG m 24 []) ⟨m, Host.addrOf k⟩ := by
+  have hl := vlen_lt hpre
+  have hn := hpre.n58
+  have e16 : (word m.dmem (hdrOf m + BitVec.ofNat 64 16)).toNat = vlen m := rfl
+  have hH : heapOf heapE ((cE : Cut2H).envAt k (entryG m 24 []) m) = [(vp m, 8 * vlen m), (clOf m, 64 * nOf m)] := by
+    show [((Sym.load 1 8 8).eval _, ((Sym.bin .shl .W64 (.load 1 16 8) (.lit 3)).eval _).toNat),
+      ((Sym.var 4).eval _, ((Sym.bin .shl .W64 (.var 3) (.lit 6)).eval _).toNat)] = _
+    rw [ev_shl _ _ (by decide) (by rw [ev_hdr hpre (by decide), e16]; omega),
+      ev_shl _ _ (by decide) (by rw [ev_var, vars_envAt]; show (reg m .rdx).toNat * 2 ^ 6 < 2 ^ 64
+                                 unfold nOf at hn; omega),
+      ev_hdr hpre (by decide), ev_hdr hpre (by decide), e16, ev_var, vars_envAt, ev_var, vars_envAt]
+    simp only [List.cons.injEq, Prod.mk.injEq, and_true]
+    exact ⟨⟨rfl, by omega⟩, rfl, by show (reg m .rdx).toNat * 2 ^ 6 = 64 * nOf m; unfold nOf; omega⟩
+  refine At2H.entryH (rest := [(5, 24)]) (ro := []) ?_ (by simp) hH (by simp) (by simp)
+  exact hpre.sep.toOwn.sub (I := [0, 1, 2, 3]) (J := []) (by decide) (.cons ⟨_, rfl, wi_refl _⟩
+    (.cons ⟨_, rfl, wi_refl _⟩ (.cons ⟨_, rfl, wi_pfx (by have := hpre.le; omega)⟩ (.cons ⟨_, rfl, wi_refl _⟩ .nil))))
+    .nil (by simp)
+
+omit [XHost] in
+/-- **`PostV`** from the written cells, the length word `w` and the kept list at the return. -/
+theorem retW {d' : MachineData} {w : Nat} (hpre : PreV m)
+    (hW : SameOutside m.dmem d'.dmem fun a => ∃ c ∈ wrC m ++ [(hdrOf m + 16#64, 8)], In c a)
+    (hl : word d'.dmem (hdrOf m + 16#64) = BitVec.ofNat 64 w) (ho : out m = Kp m d' w) (hwl : w ≤ vlen m)
+    (h3 : Saved m d') : PostV m d' := by
+  have := hpre.le
+  have hlen : (out m).length = w := by rw [ho, Kp, lst_length]
+  have := vlen_lt hpre
+  refine ⟨⟨hW, h3⟩, ?_⟩
+  rw [hlen]
+  refine VecV.ret hpre.sep (i := 1) rfl hW (by
+    simp only [wrC, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+      forall_eq]
+    have hb : Wi (vp m, 8 * vlen m) (vp m, 8 * vcap m) := wi_pfx (by omega)
+    exact ⟨.inr ⟨0, _, by decide, rfl, Nat.le_refl _, by dsimp only; omega⟩, .inr ⟨2, _, by decide, rfl, hb⟩,
+      .inl trivial⟩)
+    rfl rfl hpre.nz hl (by omega) (by omega) fun i hi => ?_
+  show word d'.dmem (vp m + BitVec.ofNat 64 (8 * i)) = _
+  rw [ho, Kp, lst_getD hi]
+  exact (BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (cur m d' i).isLt]; rfl)).symm
+
+omit [XHost] in
+theorem nwH (hpre : PreV m) : NoWrap (hdrOf m + 16#64) 8 ∧ Wi (hdrOf m + 16#64, 8) (hdrOf m, 24) := by
+  have nh : NoWrap (hdrOf m) 24 := hpre.sep.nw (hdrOf m, 24) (by simp [own])
+  unfold NoWrap at nh
+  have e16 : (hdrOf m + 16#64).toNat = (hdrOf m).toNat + 16 := toNat_add_ofNat _ 16 (by omega)
+  exact ⟨by unfold NoWrap; omega, by dsimp only; omega, by dsimp only; omega⟩
+
+omit [XHost] in
+/-- The length word and an item apart. -/
+theorem apH (hpre : PreV m) {j : Nat} (hj : j < vcap m) : Ap (hdrOf m + 16#64, 8) (recs (vp m) 8 j 1) :=
+  ap_wi (nwH hpre).2 (recs_wi (nwB hpre) (c := 1) (by omega) (by omega) (by omega))
+    (hpre.sep.ap_own (i := 1) (j := 2) (x := (hdrOf m, 24)) (y := (vp m, 8 * vcap m)) rfl rfl (by decide))
+
+omit [XHost] in
+/-- **`PostV` at a return** that wrote the pushes' slots and the length word `w` after `Wr`, the kept list read at
+the cut. -/
+theorem retV {d d' : MachineData} {w : Nat} (hpre : PreV m) (hw : Wr m d.dmem)
+    (hs : SameOutside d.dmem d'.dmem fun a => ∃ c ∈ [(W m, 24), (hdrOf m + 16#64, 8)], In c a)
+    (hl : word d'.dmem (hdrOf m + 16#64) = BitVec.ofNat 64 w) (ho : out m = Kp m d w) (hwl : w ≤ vlen m)
+    (h3 : Saved m d') : PostV m d' := by
+  have := hpre.le
+  refine retW hpre (SameOutside.cells (hw.mono fun _ ⟨c, hc, h⟩ => ⟨c, List.mem_append_left _ hc, h⟩) hs ?_) hl
+    (ho.trans (lst_congr fun j hj => congrArg BitVec.toNat (cur_keep hpre (j := j) (by omega) hs ?_)).symm) hwl h3
+  · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, wrC, List.cons_append,
+      List.nil_append, exists_eq_or_imp, exists_eq_left]
+    exact ⟨.inl ⟨wi_refl _, nwW hpre⟩, .inr (.inr ⟨wi_refl _, (nwH hpre).1⟩)⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+    exact ⟨⟨apF hpre (by omega), nwW hpre⟩, apH hpre (by omega), (nwH hpre).1⟩
+
+omit [XHost] in
+/-- **`PostV` at a return** that wrote only the pushes' slots after `Wr`, every item read. -/
+theorem retF {d d' : MachineData} (hpre : PreV m) (hw : Wr m d.dmem)
+    (hs : SameOutside d.dmem d'.dmem fun a => ∃ c ∈ [(W m, 24)], In c a) (ho : out m = Kp m d (vlen m))
+    (h3 : Saved m d') : PostV m d' := by
+  have nh : NoWrap (hdrOf m) 24 := hpre.sep.nw (hdrOf m, 24) (by simp [own])
+  have hk := hpre.sep.keepOut (wrIn hpre) (SameOutside.cells hw hs (by simpa [wrC] using .inl ⟨wi_refl _, nwW hpre⟩))
+    1 _ rfl (by decide)
+  have := vlen_lt hpre
+  refine retV hpre hw (hs.mono fun _ ⟨c, hc, h⟩ => ⟨c, by simp at hc; simp [hc], h⟩) ?_ ho (Nat.le_refl _) h3
+  rw [hk.word nh (o := 16) (by dsimp only; omega)]
+  exact BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; rfl)
+
+/-- **A return leaf storing the length word** (the walk's term `t`) over `Wr`: `PostV`. -/
+theorem retAt {c : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+    {S : SState} {w : Nat} (hpre : PreV m) (hA : At2H k m 24 [] c P g st) (hr0 : c.rs[0]? = some (17, 32))
+    (hr1 : c.rs[1]? = some (5, 24)) (hw : Wr m st.data.dmem) (hm : Match (c.envAt k g st.data) S st'.data)
+    (hok : wrOkR 24 [(1, 16, 24)] S = true) {t : Sym} (ht : loadSym S.mem 1 16 8 = t)
+    (hv : t.eval (c.envAt k g st.data) = BitVec.ofNat 64 w) (ho : out m = Kp m st.data w) (hwl : w ≤ vlen m)
+    (h3 : Saved m st'.data) : PostV m st'.data := by
+  have hs := At2H.leafCells hA hr0 hm hok
+  have hl := At2H.leafWord hA hm hr1 (o := 16) (by decide) ht
+  have e5 : g 5 = hdrOf m := hA.fixed.regs .rdi
+  refine retV hpre hw (fun a ha => hs a fun ⟨c', hc', h⟩ => ha ?_) (by rw [← e5]; exact hl.trans hv) ho hwl h3
+  simp only [cellsOf, List.filterMap_cons, List.filterMap_nil, hr1, Option.map_some, List.mem_cons,
+    List.not_mem_nil, or_false] at hc'
+  rcases hc' with rfl | rfl
+  · exact ⟨_, List.mem_cons_self .., h⟩
+  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), by rw [← e5]; exact h⟩
+
+omit [XHost] [AllocModel] in
+theorem out_small (h : vlen m < 2) : out m = Kp m m (vlen m) := by
+  unfold out
+  rcases (by omega : vlen m = 0 ∨ vlen m = 1) with h0 | h1
+  · have : L m = [] := by unfold L; rw [h0]; rfl
+    rw [this, h0]
+    rfl
+  · have : L m = [idx m 0] := by unfold L; rw [h1]; rfl
+    rw [this, h1, idx_eq]
+    rfl
+
+theorem entry (hp : Placed code k) (hpre : PreV m) :
+    Eventually (stepX) (fun st => Ret m st ∨ ∃ g, At2H k m 24 [] c1 (Inv1 m) g st) ⟨m, Host.addrOf k⟩ := by
+  have hE := entryA (k := k) hpre
+  have hv := vlen_lt hpre
+  have e16 : (word m.dmem (hdrOf m + BitVec.ofNat 64 16)).toNat = vlen m := rfl
+  refine hE.walk hp wE (by walk_ret) ?_
+  auto_leaves
+    ret (auto_ret hE
+         have hs := At2H.leafFr hE rfl hm (by decide +kernel)
+         have h1' : _ = _ := hc.1
+         simp only [sev_cmp, ev_lit, cmp_ult, decide_eq_true_eq, ev_hdr hpre (o := 16) (by decide)] at h1'
+         exact .inl ⟨h1, h2, retF hpre (fun _ _ => rfl) hs (out_small (by rw [← e16]; simpa using h1')) h3⟩)
+    cut (auto_toH hE c1 (Inv1 m) [Inv1, Keep, iN] with named
+         pre (have hs := At2H.leafFr hE rfl hm (by decide +kernel)
+              have hv2 : 2 ≤ vlen m := by
+                have h1' : _ = _ := hc.1
+                simp only [sev_cmp, ev_lit, cmp_ult, decide_eq_false_iff_not, ev_hdr hpre (o := 16) (by decide)] at h1'
+                rw [← e16]
+                simpa using h1')
+         · refine (ev_hdr hpre (by decide)).trans (BitVec.eq_of_toNat_eq ?_)
+           rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+           rfl
+         · exact ev_hdr hpre (by decide)
+         · show Core m st'.data 1 1
+           have h0 : 0 < vlen m := by omega
+           refine ⟨SameOutside.cells (fun _ _ => rfl) hs (by simpa [wrC] using .inl ⟨wi_refl _, nwW hpre⟩),
+             Nat.le_refl _, Nat.le_refl _, by omega, ?_, fun j _ h2 => cur_fr hpre hs h2, ⟨0, by omega,
+             cur_fr hpre hs h0⟩⟩
+           show [(cur m st'.data 0).toNat] ++ _ = _
+           rw [cur_fr hpre hs h0, out_cons m h0, idx_eq]
+           rfl
+         · exact fun j hj => cur_fr hpre hs hj
+         · intro q hq
+           cases hq)
 
 end
 
