@@ -8,7 +8,7 @@
 
 module
 
-public import Guest.Statement.LeanVmGuestProver
+public import Guest.Statement.LeanVmGuestAdvice
 public import Guest.Facts.BytecodeShape
 
 namespace LeanVM.Guest.Batch

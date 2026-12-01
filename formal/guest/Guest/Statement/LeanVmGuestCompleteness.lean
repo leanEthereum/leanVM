@@ -1,7 +1,7 @@
 module
 
 public import Guest.Statement.LeanVmGuest
-public import Guest.Statement.LeanVmGuestProver
+public import Guest.Statement.LeanVmGuestAdvice
 
 /-!
 # The leanISA guest program: completeness
@@ -63,7 +63,7 @@ deployed limits, or a collision in a child's openings**: for every statement and
 `NodeRelation` under the deployed seed (so the deferring verifier accepts every child's proof),
 within the deployed limits (`DeployedLimits`), the executor's run of the guest program on the
 advice made from the statement and the witness (`LeanVM.Guest.guestExecution`,
-`LeanVmGuestProver.lean`) returns a valid execution of the guest program on the statement's digest,
+`LeanVmGuestAdvice.lean`) returns a valid execution of the guest program on the statement's digest,
 within leanVM's limits (`WithinLimits`) and of committed size at most `2^30`, the sizes the honest
 prover proves, or some child's proof exhibits a Keccak-256 collision (`OpeningsCollide`). Proved by
 `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/

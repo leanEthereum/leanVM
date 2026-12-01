@@ -8,7 +8,7 @@ public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.FieldTheory.Finite.Basic
 public import Common.Statement.RandomPermutation
-public import Zkvm.Statement.Prover.Witness
+public import Zkvm.Statement.AddressIndex
 public import Pcs.Extraction.NovelInv
 public import Snark.Statement.Compiler.Transcript
 
@@ -43,7 +43,7 @@ deterministic.
 **Not the statement.** The end statement takes the extractor as a cost-machine program within a
 size bound and a budget (`LeanVM.extractorComputedBy`, `Zkvm/Statement/CostMachine.lean`). The address
 indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
-`Zkvm/Statement/Prover/Witness.lean`) are the statement's, for the honest prover.
+`Zkvm/Statement/AddressIndex.lean`) are shared with the honest prover's run.
 
 **Credits.** `K` is CompPoly's `BF64` (github.com/Verified-zkEVM/CompPoly at
 `572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher).

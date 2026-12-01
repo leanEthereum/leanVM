@@ -7,11 +7,13 @@ public import Zkvm.EndToEnd.LeanVM
 public import Zkvm.EndToEnd.LeanVMRpm
 public import Zkvm.EndToEnd.LeanVMSoundAS
 public import Zkvm.Prover.Complete
+public import Zkvm.Prover.Executable
 public import Zkvm.Prover.ExecuteCompleteX
 public import Zkvm.Cost.End.ExtractorFacts
 public import Zkvm.Verifier.Defers
 public import Zkvm.Wire.OneEncoding
 public import Zkvm.Wire.Honest
+public import Zkvm.Wire.HonestProver
 public import Pcs.Bridge.StackedWhirRbr
 public import Zkvm.EndToEnd.SecurityLevel
 public import Zkvm.EndToEnd.BatchSoundness
@@ -39,7 +41,7 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   a script the verifier program accepts against every choice of challenges, compiled by the
   Fiat-Shamir runner, is complete;
 * `LeanVM.Prover.executableScript_isHonest` and `LeanVM.Prover.proveRunsExecutableScript_holds`
-  (`Zkvm/Prover/Complete.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
+  (`Zkvm/Prover/Executable.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
   its script making the specification's honest moves at the execution's witness.
 
 leanVM is `LeanVM.leanVmArgument` (`Zkvm/Statement/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`). Its linear Σ-IOP `leanVmLsi` (`Zkvm/Piop/Compose.lean`) is the generic stacked M3 (`Snark.M3.Generic.stacked`) at leanISA's wire: the M3 core, the Keccak reduction, ring switching beside the claims left, then stacking, sound by the generic `Snark.M3.Generic.stacked_sound` at the leanISA instance (`leanVmLsi_sound`); and the verifier after its announced sizes (`veBody`, `Zkvm/EndToEnd/Sound/Assemble.lean`) is its compilation with stacked WHIR (`veBody_eq_compile`; the scheme `Pcs/Bridge/StackedWhir.lean`, in WHIR's terms `Pcs/Bridge/StackedWhirRbr.lean`). The chain (`Zkvm/EndToEnd/Instance.lean`, the leanVM step of `formal/README.md`'s theorem chain): leanVM's polynomial IOP with stacked WHIR is an IOP (`LeanVM.leanVmIop`); the BCS transformation of it is leanVM's argument; it is knowledge sound for the extractor of leanVM's cut before the final query (`Snark.snarkArgumentKnowledgeSound_holds`) and complete for every script that always wins (`Snark.bcsComplete_holds`), the generic SNARK's theorems (`snark/Snark.lean`, `Snark.theorems_hold`).
@@ -147,7 +149,7 @@ proof:
 * `LeanVM.Wire.roundTrip : RoundTripStatement`: a proof whose phases one Merkle tree each opens,
   within the decoding's bounds (`WireDecodable`), decodes from its encoding;
 * `LeanVM.Wire.proveWithHash_wireDecodable`: the honest prover's proofs are such proofs, so the
-  round trip applies to them (`Zkvm/Wire/Honest.lean`);
+  round trip applies to them (`Zkvm/Wire/HonestProver.lean`);
 * `LeanVM.Wire.oneEncoding : OneEncodingStatement`: bytes that decode to a proof are its encoding.
 
 That `Proof.toBytes` and `Proof.fromBytes` are the Rust's is test evidence (`scripts/wire-diff.py`).

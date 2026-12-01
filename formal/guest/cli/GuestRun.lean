@@ -12,7 +12,7 @@ import Zkvm.Cli.Execute
 `lake exe guest-run [--rust DIR] [--prove | --prove-case NAME...] <case>...` reads cases written by the exporter's test
 `guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 5`: a real aggregation's seed,
 statement and witness) and, from the statement and the witness alone, runs the statement's
-witness generation and prover (`Guest/Statement/LeanVmGuestProver.lean`) on the guest program, as
+witness generation and prover (`Guest/Statement/LeanVmGuestAdvice.lean`, `LeanVmGuestProver.lean`) on the guest program, as
 `guestArray` (equal to `guestProgram`, its instructions read from an array):
 
 * checks that the case's seed is the deployed one (`deployedSeed guestProgram`), the seed the end

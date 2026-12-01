@@ -2,8 +2,7 @@
   Guest.AcceptableChild
 
   What the guest program checks of a child (`AcceptableChild`), and the guest program's
-  completeness stated with it (`GuestCompleteOnAcceptableChildren`, `GuestChildComplete`): an honest
-  child is an acceptable one (`HonestChildren.lean`).
+  completeness stated with it (`GuestCompleteOnAcceptableChildren`).
 -/
 
 module
@@ -30,8 +29,7 @@ its openings agreeing in the guest program's Merkle caps at every query step of 
 `GuestCompleteOnAcceptableChildren` is the guest program's completeness on nodes within the
 deployed limits whose children are acceptable, for every seed; `Child/Collision.lean` shows that
 the children of a node `NodeRelation` admits are acceptable, or a child's proof exhibits a
-collision (`Child.acceptableChildren_or_collide`). A child carrying the honest prover's proof
-(`HonestChild`) is acceptable too (`GuestChildComplete`, `HonestChildren.lean`).
+collision (`Child.acceptableChildren_or_collide`).
 -/
 
 @[expose] public section
@@ -171,29 +169,6 @@ abbrev GuestCompleteOnAcceptableChildren : Prop :=
       ValidExecution guestProgram (PublicInput.ofDigest (statementDigest seed statement))
         execution ∧
       execution.committedSize ≤ 2 ^ 30
-
-/-- **A child carrying an honest proof**: its fresh claim on the bytecode is true, and its proof
-is the honest prover's, with the deployed Keccak, of an execution of the guest program on its
-statement's digest under the deployed seed. Every such child that `NodeRelation` admits is
-acceptable (`acceptableChildren_of_honest`). -/
-def HonestChild (child : Child) : Prop :=
-  let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement)
-  child.freshClaim.Holds (bytecodeWords guestProgram) ∧
-    ∃ (execution : Execution guestProgram) (ρ : ℕ),
-      LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram input execution ρ (2 ^ 35) =
-        some child.proof
-
-/-- **A child carrying an honest proof is one the guest program accepts** under the deployed seed,
-wherever its deferred claim has the bytecode's shape and the deferring verifier accepts its proof
-with its fresh claim (`ChildrenProven`'s two conditions). Proved by
-`LeanVM.Guest.Budget.guest_child_complete`. -/
-def GuestChildComplete : Prop :=
-  ∀ child : Child, HonestChild child →
-    child.statement.deferredClaim.HasBytecodeShape (bytecodeWords guestProgram) →
-    verifyDeferred (bytecodeWords guestProgram) (deployedSeed guestProgram)
-      (statementDigest (deployedSeed guestProgram) child.statement) child.freshClaim child.proof =
-        true →
-    AcceptableChild (bytecodeWords guestProgram) (deployedSeed guestProgram) child
 
 end Completeness
 

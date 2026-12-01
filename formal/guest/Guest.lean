@@ -7,7 +7,8 @@ public import Guest.Batch.Transcript
 public import Guest.EndRpm
 public import Guest.CompletenessBounds.Closed
 public import Guest.Prover.EndChild
-public import Guest.HonestChildren
+public import Guest.FreshClaim
+public import Guest.Prover.EndExec
 public import Guest.EndExecHonest
 public import Guest.EndExecFinal
 public import Guest.Statement.Theorems
@@ -67,12 +68,12 @@ random-permutation model where an adversary is involved, except the memory-decod
   batching over the model's `π`, sound in the random-permutation model (`Batch/Transcript.lean`);
 * `LeanVM.Guest.EndExec.guestExecution_complete_holds : GuestExecutionComplete`
   (`Guest/Statement/LeanVmGuestCompleteness.lean`): the executor runs the guest program to completion on
-  the advice `Guest/Statement/LeanVmGuestProver.lean` makes from the statement and the witness, on every node
+  the advice `Guest/Statement/LeanVmGuestAdvice.lean` makes from the statement and the witness, on every node
   within the deployed limits whose children the verifier accepts, unless a child's proof exhibits a
   Keccak-256 collision (`OpeningsCollide`); with `LeanVM.completeness_holds` and the executable
   prover's honesty (`LeanVM.Prover.executableScript_isHonest`,
   `LeanVM.Prover.proveRunsExecutableScript_holds`) it gives `GuestProverComplete`
-  (`Guest/Statement/Corollaries.lean`), the guest's prover's proof accepted.
+  (`Guest/Statement/LeanVmGuestProver.lean`, a field of `Guest/Statement/Corollaries.lean`), the guest's prover's proof accepted.
 
 **The executor on the guest.** `LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children :
 ExecGaps Ks Km E0 X Pro → AdviceComplete honestAdvice` (`Guest/EndExecHonest.lean`): the
@@ -82,7 +83,7 @@ cells, on every node `GuestExecutionComplete` covers unless a child's proof exhi
 collision (`OpeningsCollide`), given `ExecGaps`
 (`Guest/EndExec.lean`), which `execGaps` proves (`Guest/EndExecFinal.lean`: the core
 route's certificates, kernel-checked, the reference run and its alignment, the hint tracks, the residuals
-and the termination facts). `Guest/Statement/LeanVmGuestProver.lean`'s advice is that advice
+and the termination facts). `Guest/Statement/LeanVmGuestAdvice.lean`'s advice is that advice
 (`LeanVM.Guest.ProverGuest.honestPushes_eq`, `EndExec.prover_guestAdvice_eq`), which gives
 `guestExecution_complete_holds`.
 

@@ -2,6 +2,7 @@ module
 
 public import Guest.Statement.Theorems
 public import Zkvm.Statement.Theorems
+public import Guest.Statement.LeanVmGuestProver
 
 /-!
 # Corollaries
@@ -69,33 +70,6 @@ def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
       knowledgeSoundnessBound Q
 
 end LeanVM.Node
-
-namespace LeanVM.Guest.Completeness
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Node
-
-open OracleComp OracleSpec in
-/-- **The guest's prover makes a proof the verifier accepts, or a child's proof exhibits a
-collision.** On every node `GuestExecutionComplete` covers (`NodeRelation` under the deployed seed,
-`DeployedLimits`), unless some child's proof exhibits a Keccak-256 collision (`OpeningsCollide`), in
-the random-permutation model, at an inverse rate `2^ρ`, `1 ≤ ρ ≤ 4`, with `2^35` nonces per proof
-of work: the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from
-the statement and the witness, the executor, then the honest prover) makes no proof, or the verifier
-rejects it, with probability at most `2^-256`. From `GuestExecutionComplete`, `Completeness` and
-the executable prover's honesty (`IsHonest Prover.executableScript`, `ProveRunsExecutableScript`). -/
-def GuestProverComplete : Prop :=
-  ∀ (statement : NodeStatement) (witness : NodeWitness),
-    NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement witness →
-    DeployedLimits statement witness →
-    (∀ ρ : ℕ, 1 ≤ ρ ∧ ρ ≤ 4 →
-      let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)
-      Pr{let accepted ← completenessExperiment guestProgram input
-          (guestProve Common.queryPermutation guestProgram statement witness ρ (2 ^ 35))}[
-          accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256) ∨
-    ∃ child ∈ witness.children, OpeningsCollide child.proof
-
-end LeanVM.Guest.Completeness
 
 namespace Guest.Statement
 

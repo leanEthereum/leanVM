@@ -1,13 +1,13 @@
 /-
   Guest.ProverGuest
 
-  `Guest/Statement/LeanVmGuestProver.lean`'s witness generation is the honest hint generator the proofs use
+  `Guest/Statement/LeanVmGuestAdvice.lean`'s witness generation is the honest hint generator the proofs use
   (`Guest.Hints`).
 -/
 
 module
 
-public import Guest.Statement.LeanVmGuestProver
+public import Guest.Statement.LeanVmGuestAdvice
 public import Guest.Hints
 public import Guest.AcceptableChild
 import Zkvm.Wire.ReadWrite
@@ -16,7 +16,7 @@ import Zkvm.Verifier.Load
 /-!
 # The statement's witness generation is the proofs' hint generator
 
-`Guest/Statement/LeanVmGuestProver.lean` writes the guest's witness generation with the statement's own
+`Guest/Statement/LeanVmGuestAdvice.lean` writes the guest's witness generation with the statement's own
 definitions; the proofs reason about `Guest.Hints`, the same pushes written with
 the proofs' helpers. They agree function by function (`honestPushes_eq`); `EndExecFinal.lean` takes
 the statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The only differences

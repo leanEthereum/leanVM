@@ -1,5 +1,5 @@
 import Guest.Hints
-import Guest.Statement.LeanVmGuestProver
+import Guest.Statement.LeanVmGuestAdvice
 import Guest.Limits
 import Guest.Interp
 import Guest.Renumber
@@ -23,7 +23,7 @@ each case it checks
 * that `w` holds `s` (`NodeRelation`'s computable parts: every child's proof verifies, every raw
   signature verifies and every signature claim is a raw signature's or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
-* (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Guest/Statement/LeanVmGuestProver.lean`)
+* (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Guest/Statement/LeanVmGuestAdvice.lean`)
   are the Rust streams, stream by stream and entry by entry;
 * (iii) that the public input is `statementDigest seed s`;
 * (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion

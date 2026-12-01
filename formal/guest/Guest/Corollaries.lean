@@ -4,7 +4,7 @@ public import Guest.Statement.Theorems
 public import Guest.Statement.Corollaries
 public import Zkvm.Statement.Theorems
 public import Guest.Batch.Node
-public import Guest.EndExecFinal
+public import Guest.Prover.EndExec
 
 public section
 

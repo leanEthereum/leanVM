@@ -1,32 +1,25 @@
 /-
-  Guest.HonestChildren
+  Guest.FreshClaim
 
-  Children carrying honest proofs are children the guest program accepts, and a child the deployed
-  verifier accepts has a true fresh claim.
+  A child the deployed verifier accepts has a true fresh claim.
 -/
 
 module
 
 public import Guest.Batch.Def
-public import Guest.CompletenessBounds.Fits
-public import Guest.Prover.EndChild
+public import Guest.Start
 public import Zkvm.Verifier.Defers
 
 @[expose] public section
 
 /-!
-# Completeness on honest children
-
-A child carrying an honest proof (`HonestChild`) is one the guest program accepts
-(`AcceptableChild`) under the deployed seed: `NodeRelation`'s `ChildrenProven` gives its deferred
-claim's shape and the deferring verifier's acceptance with its fresh claim, and
-`guest_child_complete` the rest (`acceptableChildren_of_honest`). `EndExecFinal.lean` uses it to
-run the guest program on honest children.
+# The fresh claim of an accepted child
 
 A child whose proof the deployed verifier accepts has a true fresh claim
 (`freshClaim_holds_of_leanVmVerifier`): the deferring verifier accepts the proof with exactly one
 claim, a true one (`verifyDeferred_of_leanVmVerifier`), and on a node `NodeRelation` admits under
-the deployed seed, `ChildrenProven` has it accept the proof with the fresh claim.
+the deployed seed, `ChildrenProven` (`childrenProven_of_nodeRelation`) has it accept the proof with
+the fresh claim.
 -/
 
 namespace LeanVM.Guest.Completeness
@@ -40,18 +33,6 @@ theorem childrenProven_of_nodeRelation {bytecode : List K} {seed : Digest256}
     (h : NodeRelation bytecode seed statement witness) : ChildrenProven bytecode seed witness := by
   unfold NodeRelation at h
   exact h.2.2.1
-
-/-- Children carrying honest proofs are children the guest program accepts, under the deployed
-seed. -/
-theorem acceptableChildren_of_honest {statement : NodeStatement} {witness : NodeWitness}
-    (hRelation : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement
-      witness)
-    (hHonest : ∀ child ∈ witness.children, HonestChild child) :
-    ∀ child ∈ witness.children,
-      AcceptableChild (bytecodeWords guestProgram) (deployedSeed guestProgram) child :=
-  fun child hc ↦
-    Budget.guest_child_complete child (hHonest child hc) (hRelation.child_shapes child hc).2
-      (childrenProven_of_nodeRelation hRelation child hc)
 
 /-- **A child the deployed verifier accepts has a true fresh claim**, on a node `NodeRelation`
 admits under the deployed seed. -/

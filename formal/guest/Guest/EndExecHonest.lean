@@ -8,7 +8,7 @@
 module
 
 public import Guest.EndExec
-public import Guest.HonestChildren
+public import Guest.FreshClaim
 public import Guest.Child.Collision
 
 @[expose] public section

@@ -6,7 +6,7 @@ public import Zkvm.FiatShamir.WithHash
 /-!
 # leanVM's statement functions are their hash forms
 
-leanVM's verifier, deferring verifier, seeding and prover are their forms with the hash
+leanVM's verifier, deferring verifier and seeding are their forms with the hash
 (`Zkvm/FiatShamir/WithHash.lean`, `Zkvm/FiatShamir/RunWithHash.lean`), by the generic bridges of
 `Snark/Sponge/WithHashBridge.lean`.
 -/
@@ -69,23 +69,5 @@ theorem verifyDeferred_eq_withHash (bytecode : List K) (iv publicInput : Digest2
 end Verifier
 
 end LeanVM.Protocol
-
-namespace LeanVM
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
-namespace Prover
-
-theorem prove_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
-    (prog : LeanIsaProgram)
-    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) :
-    prove F prog input t ρ fuel = proveWithHash (keccak256With F) F prog input t ρ fuel := by
-  simp only [prove, proveWithHash, seedWith_eq_withHash, runScript_eq_withHash]; rfl
-
-end Prover
-
-end LeanVM
 
 end

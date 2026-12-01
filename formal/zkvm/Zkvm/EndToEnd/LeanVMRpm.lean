@@ -16,7 +16,13 @@ public import Snark.Rpm.Duplex
 import Snark.Rpm.RomRelabel
 import Snark.Rpm.RpmRelabel
 public import Zkvm.FiatShamir.WithHash
-public import Zkvm.FiatShamir.ExperimentBridge
+public import Zkvm.FiatShamir.WithHashBridge
+public import Snark.Sponge.ExperimentBridge
+public import Snark.Rom.Bridge
+public import Mathlib.Algebra.Algebra.ZMod
+public import Mathlib.Analysis.Complex.ExponentialBounds
+public import Mathlib.LinearAlgebra.Lagrange
+public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 public import Snark.Rpm.Game
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Zkvm.FiatShamir.Rpm.Cost

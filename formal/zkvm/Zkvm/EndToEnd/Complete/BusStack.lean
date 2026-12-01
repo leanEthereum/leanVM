@@ -13,8 +13,8 @@ import Zkvm.EndToEnd.Front.LayoutStack
 public import Iop.Verifier.Tables
 import Snark.Gadgets.LayoutArith
 import Iop.ToMathlib.Finset
-public import Zkvm.Statement.Prover.Whir
 public import Pcs.Whir.NovelBasis
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # Stacked leaves

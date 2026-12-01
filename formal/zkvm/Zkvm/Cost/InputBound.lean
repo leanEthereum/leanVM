@@ -251,7 +251,7 @@ theorem proof_shape_of_accepts {program : LeanIsaProgram} {input : PublicInput} 
   obtain ⟨s', hr, hs, ho⟩ := consumed_of_runProof π h
   have hc := costLE_leanVmProgram (bytecodeWords program) (publicInputDigest input)
   have hw := Wire.wired_leanVmProgram (bytecodeWords program) (publicInputDigest input)
-  obtain ⟨h1, os, h2, h3, h4⟩ := run_consumes π _ _ _ _ hc hw hr
+  obtain ⟨h1, os, h2, h3, h4⟩ := run_consumes π _ _ _ _ hc (by exact hw) hr
   rw [hs] at h1
   rw [ho, List.append_nil] at h2
   have hcost : leanVmCost = 54825 := by decide
