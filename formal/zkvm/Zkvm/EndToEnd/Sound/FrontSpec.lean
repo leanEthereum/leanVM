@@ -115,14 +115,7 @@ section
 /-!
 # The front phases
 
-`m3FrontSpecAt` composes W3's phase specifications on a constant candidate set `S` of at most one
-stack (`L₀ = 1`), the M3 front that `Zkvm/Piop/Reductions.lean` reads as a claim reduction
-(`m3Front`):
-
-1. the bus phase and the table sumcheck (`busTableSpec_leanIsa`), from the commitment's doom read
-   on the candidates `toI '' S`, whatever the history (`CDoom`), to the table seam (`TablePost`);
-2. at the table sumcheck's point (`tablePost_pubPre`), the public input (`pubPhaseSpec`, `pubPart`),
-   ending in the Keccak phase's precondition (`KeccakPre`).
+The M3 front, which `Zkvm/Piop/Reductions.lean` reads as a claim reduction (`m3Front`), is the generic M3 core (`Snark.M3.Generic.core_sound`) at leanVM's wire, at one candidate stack (`L₀ = 1`). Its leanVM parts here: the errors at `L₀ = 1` (`frontErrors`), and the public input at the table sumcheck's point (`pubPart`: `pubPhaseSpec`, ending in the Keccak phase's precondition `KeccakPre`), reached from the table seam on the wire by `tablePost_pubPre`.
 
 The Keccak reduction that follows (`keccakPhaseSpec`) is read as a claim reduction in
 `Zkvm/Piop/Reductions.lean` (`keccakSub`).
@@ -139,7 +132,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open Snark.M3.Generic (abError xiError grindLead_le_of_discount)
+open Snark.M3.Generic (abError xiError)
 open scoped ENNReal NNReal
 
 @[expose] public section
@@ -223,20 +216,10 @@ section Front
 variable (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes)
   (S : Set (Column (verifierLayout prog s).stackLog))
 
-/-- The candidates as oracles of the instance, whatever the history. -/
-def candsS : List Ev → Option (Set (∀ i, TheOracle (leanIsaInstance prog s) i)) :=
-  fun _ ↦ some ((fun q ↦ fun _ ↦ toI prog s q) '' S)
-
 /-- The candidates on the stack, whatever the history. -/
 abbrev CS : List Ev → Set (Column (verifierLayout prog s).stackLog) := fun _ ↦ S
 
 variable {prog s S}
-
-theorem candsS_bounded (hS : S.Finite) (h1 : S.ncard ≤ 1) :
-    Snark.EndToEnd.Front.CandsBounded (candsS prog s S) 1 :=
-  fun _ C hC ↦ by
-    obtain rfl := (Option.some.inj hC).symm
-    exact ⟨hS.image _, (Set.ncard_image_le hS).trans h1⟩
 
 open Classical in
 /-- **The public input at the table sumcheck's point `pt`**, after the table phase's claims `cl`:
@@ -310,32 +293,6 @@ theorem frontErrors (hs : s.Admissible prog) :
     refine le_εmsg rfl ?_
     have : (leanIsaInstance prog s).toOracle.B = 2 := B_leanIsa prog s
     omega
-
-/-- **The bus, the table sumcheck and the public input**, from the commitment's doom on `S` to the
-Keccak phase's precondition, on at most `159` claims; its follower's allowance is the Keccak
-reduction's lead. -/
-noncomputable def m3FrontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : S.ncard ≤ 1) :
-    Spec (((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind
-        (tablePhaseClaims (verifierLayout prog s))).bind fun cl ↦
-          (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
-            fun pc ↦ .ret (cl ++ pc))
-      (fun _ ↦ ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
-      (fun cl h ↦ cl.length ≤ 159 ∧ KeccakPre prog s (CS prog s S) cl h) εmsg εmsg keccakLead :=
-  have he := frontErrors (prog := prog) (s := s) hs
-  ((Spec.retInv (busTableSpec_leanIsa prog s input (fl := some (keccakRegion prog s))
-      (candsS prog s S) (publicInputDigest input) (candsStable_const _) (candsS_bounded hS hS1)
-      he.1 he.2.1 he.2.2.1 he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1
-      he.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2)
-    (fun cl ↦ cl.length ≤ 157) (retOK_busTable _ _)).mono
-    (Pre' := fun _ ↦ ∀ q ∈ S, ¬ (leanIsaInstance prog s).toOracle.Holds input (toI prog s q))
-    (fun _ hd ↦ ⟨_, rfl, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
-    (fun _ _ h ↦ h) le_rfl (grindLead_le_of_discount he.2.1) le_rfl).bind fun cl ↦
-  if hcl : cl.length ≤ 157 then
-    (Spec.exPre fun pt ↦ pubPart input hS1 cl pt).mono
-      (fun h hp ↦ tablePost_pubPre prog s (publicInputDigest input) (candsS prog s S) input
-        (CS prog s S) (fun _ q hq _ hC ↦ by cases hC; exact ⟨q, hq, rfl⟩) cl h hp.1)
-      (fun _ _ h ↦ ⟨by have := h.1; omega, h.2⟩) le_rfl le_rfl le_rfl
-  else Spec.dead.mono (fun _ hp ↦ hcl hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 end Front
 

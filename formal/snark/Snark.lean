@@ -8,6 +8,7 @@ public import Snark.Compiler.FiatShamir.Complete
 public import Snark.Piop.GkrSound
 public import Snark.Piop.GkrComplete
 public import Snark.M3.Seams
+public import Snark.M3.Generic.Core
 public import Snark.Piop.Stacking
 public import Snark.Piop.Sumcheck
 public import Snark.Compiler.PaperIop
@@ -57,7 +58,7 @@ through (`Snark/Compiler/Bcs/Rom.lean`:
 `Snark.Argument.romKnowledgeSound`) is a proof step: its theorems are not pinned
 here. The build fails if the axiom footprint ever grows beyond Lean's three standard axioms.
 
-The generic PIOP blocks' theorems are pinned here too: stacking through a layout (`Snark.Piop.stacking_sound`, `Snark.Piop.stacking_complete`) and by any lift of claims (`Snark.Piop.stackBy_sound`, `Snark.Piop.stackBy_complete`), `Snark/Piop/Stacking.lean`; the sumcheck of a family of bounded degree (`Snark.Piop.sumcheck_sound`, `Snark.Piop.sumcheck_complete`, `Snark/Piop/Sumcheck.lean`); the grand-product GKR over `n` trees, sound (`Snark.Piop.gkrReduction_sound`, `Snark/Piop/GkrSound.lean`) and complete (`Snark.Piop.gkrReduction_complete`, `Snark/Piop/GkrComplete.lean`); and M3 over a tuple of columns, of which the relation of an oracle is the reading of its columns with its auxiliary predicate (`Snark.M3.Generic.OracleInstance.holds_iff`, `Snark/M3/Seams.lean`). -/
+The generic PIOP blocks' theorems are pinned here too: stacking through a layout (`Snark.Piop.stacking_sound`, `Snark.Piop.stacking_complete`) and by any lift of claims (`Snark.Piop.stackBy_sound`, `Snark.Piop.stackBy_complete`), `Snark/Piop/Stacking.lean`; the sumcheck of a family of bounded degree (`Snark.Piop.sumcheck_sound`, `Snark.Piop.sumcheck_complete`, `Snark/Piop/Sumcheck.lean`); the grand-product GKR over `n` trees, sound (`Snark.Piop.gkrReduction_sound`, `Snark/Piop/GkrSound.lean`) and complete (`Snark.Piop.gkrReduction_complete`, `Snark/Piop/GkrComplete.lean`); and M3 over a tuple of columns, of which the relation of an oracle is the reading of its columns with its auxiliary predicate (`Snark.M3.Generic.OracleInstance.holds_iff`, `Snark/M3/Seams.lean`), and the generic wire M3's core sound in every context from it, given the instance's table identities and hook specification (`Snark.M3.Generic.core_sound`, `Snark/M3/Generic/Core.lean`). -/
 
 /-- info: 'Snark.compiledComplete_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -174,6 +175,10 @@ theorem Snark.theorems_hold : Snark.Statement.Theorems where
 /-- info: 'Snark.M3.Generic.OracleInstance.holds_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.M3.Generic.OracleInstance.holds_iff
+
+/-- info: 'Snark.M3.Generic.core_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Snark.M3.Generic.core_sound
 
 /-- The end theorems' statement, pinned: no hypothesis. -/
 example : Snark.Statement.Theorems := Snark.theorems_hold

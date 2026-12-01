@@ -32,8 +32,8 @@ about the instance and the layout. This module proves them at the leanISA instan
   output is the program's (`busOut_columns_mem`, `finalClaims_mem`);
 * `μBus_ne_zero` and `busDepth_leanIsa`: the leaf stacks have a variable, and the push layout's
   depth is `μ_bus`;
-* `busTableSpec_leanIsa`: the bus phase, then the table sumcheck, at leanISA, with no fidelity
-  hypothesis left, only the error hypotheses.
+* `tableFid_leanIsa_gen`: the identities as the generic ones on leanVM's wire, the M3 core's
+  table fidelity (`Snark.M3.Generic.core_sound`, at `m3Front_sound`).
 
 **The slot weights are sixteen.** The boundary blocks' fingerprints are read sixteen weights at a
 time (`bnd_push`), so `TableFid` is proved at reads with sixteen; the wire always draws sixteen
@@ -41,7 +41,7 @@ time (`bnd_push`), so `TableFid` is proved at reads with sixteen; the wire alway
 (`Snark.M3.Generic.abSpecLen`, from `abProg_bind_guard`: guarding the wire's weights by their count changes
 nothing). The share is the bytecode's (`BusWit.Shaped`, from the hook's good return, `leanVmHookFid`).
 
-**At every Keccak region.** The identities, the depth conditions and `busTableSpec_leanIsa` are
+**At every Keccak region.** The identities and the depth conditions are
 stated at `leanIsaWith prog s fl` (`Front.InstanceWith`, the region implicit), which the bus and
 the table sumcheck do not read: at `fl = some (keccakRegion prog s)` they are the deployed
 instance's, at `fl = none` the reduction-blind instance's.
@@ -665,52 +665,25 @@ theorem logBytecode_le_μBus :
 def zeroOracle : ∀ i, TheOracle (leanIsaWith prog s fl) i :=
   fun _ ↦ ⟨Vector.replicate _ 0⟩
 
-variable {εmax : ℝ≥0∞} (cands : List Ev → Option (Set (∀ i, TheOracle (leanIsaWith prog s fl) i)))
-  (pd : Digest256)
+variable (pd : Digest256)
 
-/-- **The bus phase, then the table sumcheck, at leanISA**: the generic `busTableSpec` at leanVM's
-wire, the leanISA instance and the verifier's layout, with every fidelity hypothesis discharged
-(the hook by `leanVmHookSpec`, `TableFid` by `tableFid_leanIsa` read by `tableFid_gen`,
-`μ_bus ≠ 0` by `μBus_ne_zero`, the push layout's depth by `busDepth_leanIsa`, the bytecode's shape
-by `bytecode_length_leanIsa` and `logBytecode_le_μBus`). Only the error hypotheses remain: the
-fingerprint challenges' after their grind (`hab`), the GKR's, the bytecode share's (`hs`), `ξ`'s
-after its grind (`hxi`) and the table rounds'. -/
-noncomputable def busTableSpec_leanIsa {L₀ : ℕ} (hst : Snark.EndToEnd.Front.CandsStable cands)
-    (hbd : Snark.EndToEnd.Front.CandsBounded cands L₀) (hlt : Snark.M3.Generic.abError (leanIsaWith prog s fl) L₀ < 1)
-    (hab : (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits (leanIsaWith prog s fl).μBus *
-      (Snark.M3.Generic.abError (leanIsaWith prog s fl) L₀ + 0) ≤ εmax)
-    (he4 : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
-    (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) {T : ℝ≥0∞}
-    (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
-    (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (Snark.M3.Generic.xiError (leanIsaWith prog s fl) L₀ +
-      sumcheckLead (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) T)
-        ≤ εmax) :
-    Spec ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind
-        (tablePhaseClaims (verifierLayout prog s)))
-      (CDoom cands (Seam.commit (leanIsaWith prog s fl)) input)
-      (Snark.M3.Generic.TablePost (leanVmW pd) (leanIsaWith prog s fl) cands input
-        (refClaim (leanIsaWith prog s fl) refCol)) εmax
-      (if busGrindingBits (leanIsaWith prog s fl).μBus = 0 then
-        Snark.M3.Generic.abError (leanIsaWith prog s fl) L₀ + 0 else 0) T :=
-  Spec.congr (busTable_eq _ _ pd _).symm <|
-  Snark.M3.Generic.busTableSpec (leanVmW pd) (leanIsaWith prog s fl)
-    (leanIsaWith_conditions prog s fl) (leanVmHookFid (leanIsaWith prog s fl) pd) cands input
-    (verifierLayout prog s) (refClaim (leanIsaWith prog s fl) refCol) rfl
-    (leanVmHookSpec (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input
-      (verifierLayout prog s) cands pd hst (zeroOracle prog s) hs (bytecode_length_leanIsa prog s)
-      (logBytecode_le_μBus prog s))
-    (fun w hpl hvl hg h16 ↦ by
-      obtain ⟨memory, mf, bf, share, bytecodePoint, hm, hsh, hk⟩ := hg
-      obtain ⟨alphas, beta, point, values, hook⟩ := w
-      dsimp only at hpl hvl hsh hk h16 ⊢
-      subst hk
-      exact tableFid_gen (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input
-        (verifierLayout prog s) pd refCol ⟨alphas, beta, point, values, memory, mf, bf, share,
-          bytecodePoint⟩ hm
-        (tableFid_leanIsa prog s input (leanIsaWith_conditions prog s fl) _
-          ⟨hpl, hvl, hm, hsh⟩ h16))
-    le_rfl hst hbd (μBus_ne_zero prog s) (busDepth_leanIsa prog s) hlt hab he4 hT hlam he3 hTf
-    hxi
+/-- **The table identities at leanISA, on leanVM's wire**: at every good read of the bus phase of
+the right shape, `tableFid_leanIsa` read as the generic identities (`tableFid_gen`). -/
+theorem tableFid_leanIsa_gen (w : Snark.M3.Generic.BusWit (leanVmW pd))
+    (hpl : w.point.length = (leanIsaWith prog s fl).μBus) (hvl : w.values.length = 3)
+    (hg : (leanVmHookFid (leanIsaWith prog s fl) pd).Good (verifierLayout prog s) w.alphas w.point
+      w.hook) (h16 : w.alphas.length = 2 ^ (leanVmW pd).slotBits) :
+    Snark.M3.Generic.TableFid (leanVmW pd) (leanIsaWith prog s fl)
+      (leanIsaWith_conditions prog s fl) (leanVmHookFid (leanIsaWith prog s fl) pd) input
+      (verifierLayout prog s) (refClaim (leanIsaWith prog s fl) refCol) w := by
+  obtain ⟨memory, mf, bf, share, bytecodePoint, hm, hsh, hk⟩ := hg
+  obtain ⟨alphas, beta, point, values, hook⟩ := w
+  dsimp only at hpl hvl hsh hk h16 ⊢
+  subst hk
+  exact tableFid_gen (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input
+    (verifierLayout prog s) pd refCol ⟨alphas, beta, point, values, memory, mf, bf, share,
+      bytecodePoint⟩ hm
+    (tableFid_leanIsa prog s input (leanIsaWith_conditions prog s fl) _ ⟨hpl, hvl, hm, hsh⟩ h16)
 
 end LeanIsaSpec
 

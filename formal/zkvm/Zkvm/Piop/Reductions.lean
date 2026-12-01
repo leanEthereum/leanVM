@@ -12,13 +12,14 @@ public import Zkvm.EndToEnd.Sound.FrontSpec
 public import Snark.Piop.Stacking
 public import Snark.Piop.Sumcheck
 public import Zkvm.Piop.Wire
+public import Snark.M3.Generic.Core
 
 /-!
 # leanVM's pieces as claim reductions
 
 The verifier's program after the stack's commitment and its out-of-domain sample is `frontProg` (the bus, the table sumcheck, the public input, the Keccak reduction), then ring switching, then the stacked claims (`leanVmReduce`, `Zkvm/EndToEnd/Sound/Assemble.lean`). Its pieces other than ring switching, as claim reductions (`ClaimReduction`) on the one oracle, the committed stack `q`, each a program at any layout and public-input digest, sound at the verifier's layout of sizes `s`:
 
-* `m3Front layout pd : ClaimReduction Unit (List Verifier.ColumnClaim)`: the bus, the table sumcheck and the public input, returning the claims the table phase and the public input make. `m3Front_sound`: after any commitment (the front's doom is read off the first commitment, `HDoom`), from the valid stacks (`validOf`) to the Keccak phase's input relation (`KeccakIn`), lead and every round within `εmsg`, the follower's allowance the Keccak reduction's lead (`keccakLead`): the public input's challenge and the Keccak reduction's first challenges are one group. From `m3FrontSpecAt` (`busTableSpec_leanIsa`, then `pubPhaseSpec`) at the candidate set `{q}`.
+* `m3Front layout pd : ClaimReduction Unit (List Verifier.ColumnClaim)`: the bus, the table sumcheck and the public input, returning the claims the table phase and the public input make. `m3Front_sound`: in every context (the generic `Snark.M3.Generic.core_sound`, its doom read at one candidate stack), from the valid stacks (`validOf`) to the Keccak phase's input relation (`KeccakIn`), lead and every round within `εmsg`, the follower's allowance the Keccak reduction's lead (`keccakLead`): the public input's challenge and the Keccak reduction's first challenges are one group. Its leanVM parts: the hook (`leanVmHookSpec`), the table fidelity (`tableFid_leanIsa_gen`) and the public phase (`pubPart`).
 * `keccakSub layout : ClaimReduction (List Verifier.ColumnClaim) (List Verifier.ColumnClaim × List E × List E)`: the Keccak phase (`keccakPhaseClaims`), the derived-column hook. `keccakSub_sound`: in every context, from `KeccakIn` to `KeccakOutR` (where the point and the slices have their lengths, the claims left hold of the stack and the slices are those of its `q_keccak`), lead `keccakLead`, every round within `εmsg`, no allowance (ring switching starts with its proof of work). From `keccakPhaseSpec` at `{q}`.
 * `stackColumns layout`: stacking at a layout (`Snark.Piop.stackBy` by `ColumnClaim.stackClaim`), sound from `ColumnClaimsHold` to `StackClaims` and complete. On the claims of the instance's columns that are not output lanes it is the generic stacking through the instance's layout (`stackColumns_prog_map`, from `stackPoint_eq_extend`), and the reading of its input relation is the column claims read off the stack (`stackColumns_holds_iff`, the reading of `onStack_holds_iff`).
 * `stackRing layout`: the last step of `leanVmReduce`, the ring claim first (`ringSwitchClaim`) and then the column claims placed, sound from both holding of the stack.
@@ -80,21 +81,42 @@ def KeccakIn (cl : List Verifier.ColumnClaim) (q : Column (μs prog s)) : Prop :
     ClaimsHoldBy (WireHolds prog s) cl q ∧
       (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)
 
-/-- **The M3 front is sound** after any commitment, from the valid stacks to the Keccak phase's
-input relation: lead and every round within `εmsg`, the follower's allowance the Keccak
-reduction's lead. -/
+/-- **The M3 front is sound** in every context (in particular after any commitment), from the
+valid stacks to the Keccak phase's input relation: lead and every round within `εmsg`, the
+follower's allowance the Keccak reduction's lead. The generic M3 core's soundness
+(`Snark.M3.Generic.core_sound`) at leanVM's wire and the leanISA instance read off the stack
+(`toI`), its hook by `leanVmHookSpec`, its table fidelity by `tableFid_leanIsa_gen`, its public
+phase by `pubPart` from the table seam (`tablePost_pubPre`). -/
 theorem m3Front_sound (hs : s.Admissible prog) :
     (m3Front (verifierLayout prog s) (publicInputDigest input)).Sound (fun h ↦ commits h ≠ [])
       (fun _ q ↦ validOf prog input s q) (KeccakIn prog s) εmsg εmsg keccakLead :=
-  ClaimReduction.sound_of_spec
-    (fun _ q ↦ ((m3FrontSpecAt (S := {q}) input hs (Set.finite_singleton q) (by simp)).congr
-      (m3Front_prog _ _).symm).mono
-      (fun _ hp q' hq' ↦ by rw [Set.mem_singleton_iff.1 hq']; exact hp.2)
+  have he := frontErrors (prog := prog) (s := s) hs
+  (Snark.M3.Generic.core_sound (leanVmW (publicInputDigest input))
+    (leanIsaWith prog s (some (keccakRegion prog s)))
+    (leanIsaWith_conditions prog s _) (leanVmHookFid _ (publicInputDigest input)) input
+    (verifierLayout prog s) (toI prog s) (refClaim _ refCol) (T := pubLead) rfl le_rfl
+    (μBus_ne_zero prog s) (busDepth_leanIsa prog s) he.1 he.2.1 he.2.2.1 he.2.2.2.1
+    he.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.2
+    (fun _ ↦ leanVmHookSpec _ (leanIsaWith_conditions prog s _) input (verifierLayout prog s) _
+      (publicInputDigest input) (candsStable_const _) (zeroOracle prog s) he.2.2.2.2.2.1
+      (bytecode_length_leanIsa prog s) (logBytecode_le_μBus prog s))
+    (tableFid_leanIsa_gen prog s input (publicInputDigest input))
+    (fun q cl ↦ (Spec.exPre fun pt ↦ pubPart input (S := {q}) (Set.ncard_singleton q).le cl
+      pt).mono
+      (fun h hp ↦ tablePost_pubPre prog s (publicInputDigest input) _ input (CS prog s {q})
+        (fun _ q' hq' _ hC ↦ by
+          cases hC
+          rw [Set.mem_singleton_iff.1 hq']
+          exact Set.mem_singleton _) cl h hp)
       (fun _ _ ⟨_, pt, hout, hd⟩ hin ↦ hd q rfl (hin pt hout)) le_rfl le_rfl le_rfl)
+    (Snark.M3.Generic.grindLead_le_of_discount he.2.1)
     (fun _ _ _ _ h ↦ by
-      rw [m3Front_prog] at h
-      exact ((moves_m3FrontProg _ _).after h).1)
-    (ClaimReduction.TailCovers.of_le keccakLead_le_εmsg keccakLead_le_εmsg)
+      have h' : ((m3Front (verifierLayout prog s) (publicInputDigest input)).prog ()).after _ =
+        _ := h
+      rw [m3Front_prog] at h'
+      exact ((moves_m3FrontProg _ _).after h').1)
+    (ClaimReduction.TailCovers.of_le keccakLead_le_εmsg keccakLead_le_εmsg)).ctx
+    fun _ _ ↦ trivial
 
 /-! ## The Keccak reduction -/
 

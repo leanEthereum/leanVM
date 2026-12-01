@@ -285,6 +285,7 @@ snark() {
     Snark.paperCompiledKnowledgeSound_holds Snark.extractorsAgree_holds \
     Snark.Piop.stackBy_sound Snark.Piop.stackBy_complete Snark.Piop.stacking_sound \
     Snark.Piop.stacking_complete Snark.Piop.sumcheck_sound Snark.Piop.sumcheck_complete \
+    Snark.M3.Generic.OracleInstance.holds_iff Snark.M3.Generic.core_sound \
     Snark.compiledIopKnowledgeSound_holds Snark.compiledIopComplete_holds \
     Snark.bcsKnowledgeSound_holds Snark.extractorTransfer_holds Snark.bcsComplete_holds \
     Snark.paperSnarkKnowledgeSound_holds Snark.paperSnarkAgrees_holds Snark.paperSnarkArgument_holds \
