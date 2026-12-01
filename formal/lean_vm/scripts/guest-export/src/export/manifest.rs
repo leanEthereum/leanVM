@@ -2,7 +2,7 @@
 //! `guest` against (`tests/LeanVMTests/Guest/Manifest.lean`): the log size, the code length, the
 //! function count, the instructions of each opcode, the source's functions and constant arrays,
 //! and the guest's Fiat-Shamir IV
-//! (`fs_seed`, the Spec's `deployedSeed guest`), which hashes the stacked
+//! (`fiat_shamir_iv`, the Spec's `deployedIv guest`), which hashes the stacked
 //! bytecode and so pins every instruction.
 
 use super::*;
@@ -27,7 +27,7 @@ pub fn opcode_counts(prog: &[Op]) -> [usize; 6] {
 
 pub fn file() -> File {
     let g = guest();
-    let seed = fs_seed();
+    let iv = fiat_shamir_iv_scalars();
     let counts = opcode_counts(&g.prog);
     let (ast, _) =
         parse_with_constants(GUEST_SOURCE, &placeholders()).expect("the repository aggregation guest must parse");
@@ -42,13 +42,13 @@ pub fn file() -> File {
          def opcodeCounts : List Nat := {counts:?}\n\n\
          /-- The source's functions. -/\ndef sourceFunctionCount : Nat := {nsf}\n\n\
          /-- The source's constant arrays. -/\ndef constArrayCount : Nat := {nca}\n\n\
-         /-- `fs_seed`: the guest's Fiat-Shamir IV, two cells as `(c0, c1)` limbs. -/\n\
-         def fsSeed : List (Nat × Nat) := [({}, {}), ({}, {})]\n\n\
+         /-- `fiat_shamir_iv`: the guest's Fiat-Shamir IV, two cells as `(c0, c1)` limbs. -/\n\
+         def fiatShamirIv : List (Nat × Nat) := [({}, {}), ({}, {})]\n\n\
          end LeanVMTests.Guest.Manifest\n",
-        seed[0].c0,
-        seed[0].c1,
-        seed[1].c0,
-        seed[1].c1,
+        iv[0].c0,
+        iv[0].c1,
+        iv[1].c0,
+        iv[1].c1,
         log = g.prog.len().trailing_zeros(),
         code = g.code_len(),
         nf = g.fn_ranges.len(),

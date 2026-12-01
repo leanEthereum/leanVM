@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsCongr
 public import LeanVM.Guest.B1.Sig.MerkleComplete
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # A kit for completeness
@@ -23,6 +24,7 @@ public import LeanVM.Guest.B1.Sig.MerkleComplete
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Guest.B2C (allR)
 
 @[expose] public section
 
@@ -163,6 +165,80 @@ theorem kMsg_le {pad : Nat} {cells : List KC} {len : Nat} {tailRun : Bool} {b : 
 
 theorem numBelow_of_all {hi : Nat} {vs : List V} (h : vs.all (nbB hi) = true) : NumBelow hi vs :=
   fun v hv => nbB_ok (List.all_eq_true.mp h v hv)
+
+/-- `nbB` on the kernel's native tests, branched by the recursors. -/
+noncomputable def nbK (hi : Nat) (v : V) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) (Bool.rec false (Nat.blt v.idx hi) (Nat.beq v.tag 0))
+    (fun _ _ _ ↦ false) v.path
+
+theorem nbK_eq (hi : Nat) (v : V) : nbK hi v = nbB hi v := by
+  obtain ⟨p, t, i⟩ := v
+  cases p with
+  | cons _ _ => simp [nbK, nbB]
+  | nil =>
+    show Bool.rec (motive := fun _ ↦ Bool) false (Nat.blt i hi) (Nat.beq t 0) = _
+    by_cases ht : t = 0
+    · subst ht
+      have : Nat.blt i hi = decide (i < hi) := by rw [Bool.eq_iff_iff, Nat.blt_eq, decide_eq_true_iff]
+      simpa [nbB] using this
+    · rw [show Nat.beq t 0 = false from Bool.eq_false_iff.mpr fun h ↦ ht (Nat.eq_of_beq_eq_true h)]
+      simp [nbB, ht]
+
+theorem allR_nbK (hi : Nat) (vs : List V) : allR (nbK hi) vs = vs.all (nbB hi) := by
+  rw [B2C.allR_eq, show nbK hi = nbB hi from funext (nbK_eq hi)]
+
+/-- `(Stmt.valsList ss).all (nbB hi)` by `Stmt`'s recursor, each statement's values tested in place:
+`numBelow_of_nb`. -/
+noncomputable def nbList (hi : Nat) : List Stmt → Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ allR (nbK hi) a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
+    (fun _ args rets ↦ allR (nbK hi) args && allR (nbK hi) rets) (fun c _ args ↦ nbK hi c && allR (nbK hi) args)
+    (fun x _ args rets ↦ nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) (fun vs ↦ allR (nbK hi) vs)
+    true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has)
+
+theorem nbList_eq (hi : Nat) (l : List Stmt) : nbList hi l = (Stmt.valsList l).all (nbB hi) :=
+  Stmt.rec_1 (motive_1 := fun s ↦ Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool)
+      (motive_3 := fun _ ↦ Bool)
+      (fun a ↦ allR (nbK hi) a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
+      (fun _ args rets ↦ allR (nbK hi) args && allR (nbK hi) rets) (fun c _ args ↦ nbK hi c && allR (nbK hi) args)
+      (fun x _ args rets ↦ nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) (fun vs ↦ allR (nbK hi) vs)
+      true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has) s = (Stmt.vals s).all (nbB hi))
+    (motive_2 := fun l ↦ nbList hi l = (Stmt.valsList l).all (nbB hi))
+    (motive_3 := fun as ↦ Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool)
+      (motive_3 := fun _ ↦ Bool)
+      (fun a ↦ allR (nbK hi) a.vals) (fun c _ _ hz hn ↦ nbK hi c && hz && hn) (fun x _ ha ↦ nbK hi x && ha)
+      (fun _ args rets ↦ allR (nbK hi) args && allR (nbK hi) rets) (fun c _ args ↦ nbK hi c && allR (nbK hi) args)
+      (fun x _ args rets ↦ nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) (fun vs ↦ allR (nbK hi) vs)
+      true (fun _ _ hs hss ↦ hs && hss) true (fun _ _ ha has ↦ ha && has) as = (Stmt.valsArms as).all (nbB hi))
+    (fun a ↦ by show allR (nbK hi) a.vals = _; rw [allR_nbK]; rfl)
+    (fun c z n hz hn ↦ by
+      show (nbK hi c && nbList hi z && nbList hi n) = _
+      simp only [Stmt.vals, List.all_cons, List.all_append, nbK_eq, ← hz, ← hn, Bool.and_assoc])
+    (fun x arms ha ↦ by
+      show (nbK hi x && _) = _
+      simp only [Stmt.vals, List.all_cons, nbK_eq, ← ha])
+    (fun _ args rets ↦ by
+      show (allR (nbK hi) args && allR (nbK hi) rets) = _
+      simp only [Stmt.vals, List.all_append, allR_nbK])
+    (fun c _ args ↦ by
+      show (nbK hi c && allR (nbK hi) args) = _
+      simp only [Stmt.vals, List.all_cons, nbK_eq, allR_nbK])
+    (fun x _ args rets ↦ by
+      show (nbK hi x && allR (nbK hi) args && allR (nbK hi) rets) = _
+      simp only [Stmt.vals, List.all_cons, List.all_append, nbK_eq, allR_nbK, Bool.and_assoc])
+    (fun vs ↦ by show allR (nbK hi) vs = _; rw [allR_nbK]; rfl)
+    rfl
+    (fun s ss hs hss ↦ by
+      show (_ && nbList hi ss) = _
+      rw [hs, hss, Stmt.valsList, List.all_append])
+    rfl
+    (fun a as ha has ↦ by
+      show (nbList hi a && _) = _
+      rw [ha, has, Stmt.valsArms, List.all_append])
+    l
+
+theorem numBelow_of_nb {hi : Nat} {l : List Stmt} (h : nbList hi l = true) : NumBelow hi (Stmt.valsList l) :=
+  numBelow_of_all (nbList_eq hi l ▸ h)
 
 /-- **The message's values lie below its end.** -/
 theorem kMsg_numBelow {pad : Nat} {cells : List KC} {len : Nat} {tailRun : Bool} {b : Nat}

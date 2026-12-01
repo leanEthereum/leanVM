@@ -10,12 +10,12 @@ import LeanVM.Cli.Execute
 # `guest-run`: the guest's prover in Lean, from a node's statement and witness
 
 `lake exe guest-run [--rust DIR] [--prove | --prove-case NAME...] <case>...` reads cases written by the exporter's test
-`guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 5`: a real aggregation's seed,
+`guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 5`: a real aggregation's IV,
 statement and witness) and, from the statement and the witness alone, runs the statement's
 witness generation and prover (`Statement/LeanVmGuestProver.lean`) on the guest program, as
 `guestArray` (equal to `guestProgram`, its instructions read from an array):
 
-* checks that the case's seed is the deployed one (`deployedSeed guestProgram`), the seed the end
+* checks that the case's IV is the deployed one (`deployedIv guestProgram`), the IV the end
   theorem's prover runs at;
 * runs the guest (`LeanVM.Guest.guestExecution`: the honest streams, the compiler's hints, the
   statement's executor);
@@ -28,7 +28,7 @@ witness generation and prover (`Statement/LeanVmGuestProver.lean`) on the guest 
   (`Verifier.verify`) on the guest's bytecode and the statement's digest.
 
 It prints each stage's time and exits with `1` if a stage fails or differs. The guest's bytecode
-words, seed and decoded instructions are computed once (`guestExecutionWith`, equal to
+words, IV and decoded instructions are computed once (`guestExecutionWith`, equal to
 `guestExecution` by `guestExecution_eq`), and a case's proof is made from the execution already
 checked (`guestProve_eq`), so one run on every case, the cases to prove named, does each stage once.
 -/
@@ -38,18 +38,18 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest L
 
 namespace GuestRun
 
-/-- `guestExecution`, the guest's bytecode words, seed and decoded instructions given, so that a
+/-- `guestExecution`, the guest's bytecode words, IV and decoded instructions given, so that a
 run on several cases computes them once. -/
-def guestExecutionWith (bytecode : List K) (seed : Digest256)
+def guestExecutionWith (bytecode : List K) (iv : Digest256)
     (ops : Except (ℕ × LeanVM.Prover.Exec.Fault) (List LeanVM.Prover.Exec.Op))
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) :
     Except (ℕ × LeanVM.Prover.Exec.Fault) (Execution guest) :=
-  LeanVM.Cli.executeWith ops guest (PublicInput.ofDigest (statementDigest seed s))
-    (guestAdvice bytecode seed s w)
+  LeanVM.Cli.executeWith ops guest (PublicInput.ofDigest (statementDigest iv s))
+    (guestAdvice bytecode iv s w)
 
 theorem guestExecution_eq (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) :
     guestExecution guest s w =
-      guestExecutionWith (LeanVM.bytecodeWords guest) (deployedSeed guest) (LeanVM.Cli.opsOf guest)
+      guestExecutionWith (LeanVM.bytecodeWords guest) (deployedIv guest) (LeanVM.Cli.opsOf guest)
         guest s w := by
   simp only [guestExecution, guestExecutionWith, LeanVM.Cli.execute_eq]
 
@@ -58,7 +58,7 @@ theorem guestProve_eq {m : Type → Type} [Monad m] (π : KeccakState → m Kecc
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ)
     (t : Execution guest) (h : guestExecution guest s w = .ok t) :
     guestProve π guest s w ρ fuel =
-      LeanVM.Prover.prove π guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t
+      LeanVM.Prover.prove π guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t
         ρ fuel := by
   rw [guestProve, h]
 
@@ -95,8 +95,8 @@ def main (args : List String) : IO UInt32 := do
   if cases.isEmpty then IO.eprintln usage; return 2
   let proveAll := args.contains "--prove"
   let bytecode := LeanVM.bytecodeWords guestArray
-  -- `deployedSeed guestArray` unfolded, its bytecode words the ones above
-  let seed : Digest256 := fiatShamirIv bytecode
+  -- `deployedIv guestArray` unfolded, its bytecode words the ones above
+  let iv : Digest256 := fiatShamirIv bytecode
   let ops := LeanVM.Cli.opsOf guestArray
   let mut ok := true
   let mut named : List String := []
@@ -104,12 +104,12 @@ def main (args : List String) : IO UInt32 := do
     let c ← readCase path
     named := c.name :: named
     let prove := proveAll || proveNames.contains c.name
-    if c.seed != seed then
-      IO.println s!"{c.name}: FAIL: the seed is not deployedSeed guestProgram"
+    if c.iv != iv then
+      IO.println s!"{c.name}: FAIL: the IV is not deployedIv guestProgram"
       ok := false
       continue
-    let digest := statementDigest c.seed c.statement
-    let (r, time) ← timed fun _ => guestExecutionWith bytecode seed ops guestArray c.statement c.witness
+    let digest := statementDigest c.iv c.statement
+    let (r, time) ← timed fun _ => guestExecutionWith bytecode iv ops guestArray c.statement c.witness
     match r with
     | .error (pc, _) =>
       IO.println s!"{c.name}: FAIL: the guest stops at pc {pc} ({time} s)"

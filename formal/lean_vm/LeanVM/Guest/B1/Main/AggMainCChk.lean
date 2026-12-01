@@ -86,7 +86,9 @@ noncomputable def aggCOk : Bool :=
   (List.range 23).all (fun k => P.any (isAddAt (.n (180 + 3 * k)) (.n (178 + 3 * k)) (.n (179 + 3 * k))))
 
 set_option maxRecDepth 100000 in
-theorem aggc_ok : aggCOk = true := by decide +kernel
+theorem aggc_ok : aggCOk = true := by
+  simp only [aggCOk, aggA, decide_not, Digest.decide_mem_eq]
+  decide +kernel
 
 /-- `aggregate_claims`' atoms but the inlined grind's. -/
 noncomputable def aggA0 : List Atom := (atomsIn aggP).filter fun a => decide (a ∉ aggGrindA)
@@ -101,7 +103,9 @@ noncomputable def aggOk0 : Bool :=
   allIn aggA0 aggNonceA && aggA0.any (isKeccakAt aggNi aggNo false false)
 
 set_option maxRecDepth 100000 in
-theorem agg_ok0 : aggOk0 = true := by decide +kernel
+theorem agg_ok0 : aggOk0 = true := by
+  simp only [aggOk0, aggA0, decide_not, Digest.decide_mem_eq]
+  decide +kernel
 
 /-- The inlined grind's values are not stored into. -/
 theorem agg_stores_grind : ∀ a ∈ aggStores, loadInto aggGo (aggGo + (gcLen 2 - 2)) a = false := by

@@ -157,10 +157,10 @@ theorem lyc_keccak {ins : List V} {b : ℕ}
 
 /-- A statement of the body satisfies its equations. -/
 theorem vb_good (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS w σ s) (n : ℕ) (a : Atom)
-    (heq : stmtsEqb [.atom a] ((vbgPre.drop n).take 1) = true)
+    (heq : stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true)
     (hfix : fixNe (.atom a) = .atom a) : Good rd vbgS w σ a := by
-  have h := good_slice (G := fun s => GoodS rd vbgS w σ (fixNe s))
-    (fun s hs => hG _ (List.mem_map_of_mem hs)) n [.atom a] heq rfl _ List.mem_cons_self
+  have h := hG _ (List.mem_map_of_mem (f := fixNe)
+    (mem_flatIte_of (fun _ _ _ e => Stmt.noConfusion e) (vbg_atom_mem heq)))
   rw [hfix] at h
   exact h
 
@@ -219,8 +219,8 @@ theorem chc_val {b0 c0 c1 slot t b off : ℕ}
   have a8 : σ (.n (b + 8)) = σ (.n (b + 2)) + σ (.n (b + 7)) :=
     gb (.atom (.add (.n (b + 8)) _ _)) (by simp [chValT])
   have e8 : σ (.n (b + 8)) = multilinearEval (chWords σ b0 t) [σ (.n c0), σ (.n c1)] := by
-    rw [a8, m7, a6, a5, m4, a3, a2, m1, a0, cp 0 (by omega), cp 1 (by omega),
-      cp 2 (by omega), cp 3 (by omega), chWords_eq]
+    rw [a8, m7, a6, a5, m4, a3, a2, m1, a0, cp 0 (by decide), cp 1 (by decide),
+      cp 2 (by decide), cp 3 (by decide), chWords_eq]
     simp only [multilinearEval, List.foldl, foldPairs, List.headD]
     ring_nf
   simp only [chValT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
@@ -279,12 +279,12 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
     fun i hi v hv => (EV i hi).2.1.trans ((EV i hi).1.trans hv)
   have hp : ∀ i < 6, FsPackOk σ (.n (chB 288 i)) (chB 288 i + 1) dsObserve :=
     fun i hi => (EV i hi).2.2.1
-  have q0 : σ (.n 291) = w0 := q 0 (by omega) w0 rfl
-  have q1 : σ (.n 295) = w1 := q 1 (by omega) w1 rfl
-  have q2 : σ (.n 299) = w2 := q 2 (by omega) w2 rfl
-  have q3 : σ (.n 303) = w3 := q 3 (by omega) w3 rfl
-  have q4 : σ (.n 320) = w4 := q 4 (by omega) w4 rfl
-  have q5 : σ (.n 324) = w5 := q 5 (by omega) w5 rfl
+  have q0 : σ (.n 291) = w0 := q 0 (by decide) w0 rfl
+  have q1 : σ (.n 295) = w1 := q 1 (by decide) w1 rfl
+  have q2 : σ (.n 299) = w2 := q 2 (by decide) w2 rfl
+  have q3 : σ (.n 303) = w3 := q 3 (by decide) w3 rfl
+  have q4 : σ (.n 320) = w4 := q 4 (by decide) w4 rfl
+  have q5 : σ (.n 324) = w5 := q 5 (by decide) w5 rfl
   have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((rtTwo.drop n).take 1) = true →
       Good rd S w σ a := fun n a heq => rt2_goodB hA n [.atom a] heq (.atom a) List.mem_cons_self
   -- the first four children's permutation
@@ -295,27 +295,27 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
   have hw0 : chWords σ 288 0 = [w0, w1, w2, w3] := by
     rw [chWords_eq]
     simp only [show 4 * 0 = 0 from rfl, Nat.zero_add]
-    rw [ev 0 (by omega) w0 rfl, ev 1 (by omega) w1 rfl, ev 2 (by omega) w2 rfl,
-      ev 3 (by omega) w3 rfl]
+    rw [ev 0 (by decide) w0 rfl, ev 1 (by decide) w1 rfl, ev 2 (by decide) w2 rfl,
+      ev 3 (by decide) w3 rfl]
   rw [hw0] at B0
   -- the check
-  have m328 := good_mul (g 25 (.mul (.n 325) (.n 320) (.n 324)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m328 := good_mul (g 25 (.mul (.n 325) (.n 320) (.n 324)) (by decide +kernel)) (by decide)
+    (by decide)
   have c329 : σ (.n 326) = word 0 0 := g 26 (.const (.n 326) (word 0 0)) (by decide +kernel)
-  have m330 := good_mul (g 27 (.mul (.n 327) (.n 46) (.n 326)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m330 := good_mul (g 27 (.mul (.n 327) (.n 46) (.n 326)) (by decide +kernel)) (by decide)
+    (by decide)
   have a331 : σ (.n 328) = σ (.n 325) + σ (.n 327) :=
     g 28 (.add (.n 328) (.n 325) (.n 327)) (by decide +kernel)
-  have m332 := good_mul (g 29 (.mul (.n 329) (.n 299) (.n 303)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m333 := good_mul (g 30 (.mul (.n 330) (.n 46) (.n 328)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m332 := good_mul (g 29 (.mul (.n 329) (.n 299) (.n 303)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m333 := good_mul (g 30 (.mul (.n 330) (.n 46) (.n 328)) (by decide +kernel)) (by decide)
+    (by decide)
   have a334 : σ (.n 331) = σ (.n 329) + σ (.n 330) :=
     g 31 (.add (.n 331) (.n 329) (.n 330)) (by decide +kernel)
-  have m335 := good_mul (g 32 (.mul (.n 332) (.n 291) (.n 295)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m336 := good_mul (g 33 (.mul (.n 333) (.n 46) (.n 331)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m335 := good_mul (g 32 (.mul (.n 332) (.n 291) (.n 295)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m336 := good_mul (g 33 (.mul (.n 333) (.n 46) (.n 331)) (by decide +kernel)) (by decide)
+    (by decide)
   have a337 : σ (.n 334) = σ (.n 332) + σ (.n 333) :=
     g 34 (.add (.n 334) (.n 332) (.n 333)) (by decide +kernel)
   have e337 : σ (.n 334) = polyEval [prodE [w0, w1], prodE [w2, w3], prodE [w4, w5]]
@@ -329,11 +329,11 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
     rw [GkStepD.run, hpt]; rfl
   rw [hrun] at hchk
   -- the new coordinate
-  obtain ⟨e321, e322⟩ := Prod.ext_iff.mp (fsPackT_cells (hp 4 (by omega)))
-  obtain ⟨e325, e326⟩ := Prod.ext_iff.mp (fsPackT_cells (hp 5 (by omega)))
+  obtain ⟨e321, e322⟩ := Prod.ext_iff.mp (fsPackT_cells (hp 4 (by decide)))
+  obtain ⟨e325, e326⟩ := Prod.ext_iff.mp (fsPackT_cells (hp 5 (by decide)))
   norm_num [chB] at e321 e322 e325 e326
-  rw [show σ (.n 317) = w4 from ev 4 (by omega) w4 rfl] at e321 e322
-  rw [show σ (.n 321) = w5 from ev 5 (by omega) w5 rfl] at e325 e326
+  rw [show σ (.n 317) = w4 from ev 4 (by decide) w4 rfl] at e321 e322
+  rw [show σ (.n 321) = w5 from ev 5 (by decide) w5 rfl] at e325 e326
   set P2 := Fs.perm ⟨capOf s.perm, [w0, w1, w2, w3].map (·, dsObserve)⟩ with hP2
   have hr2 : (([.n 318, .n 319, .n 322, .n 323, .n 42, .n 43, .n 44, .n 45] ++ lyCap 304 :
       List V).map σ) = rateOf [(w4, dsObserve), (w5, dsObserve)] ++ capOf P2 := by
@@ -344,7 +344,7 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
       lyCap 304) (lyOuts 335) false false) (by decide +kernel))
   rw [hr2] at hP3 hC3
   have e351 : σ (.n 335) = challengeOf (permOf (rateOf [(w4, dsObserve), (w5, dsObserve)] ++
-      capOf P2)) := challengeT_value (s0 := .n 335) (b := 335) rfl (hP3 0 (by omega))
+      capOf P2)) := challengeT_value (s0 := .n 335) (b := 335) rfl (hP3 0 (by decide))
   -- the sponge after the children
   have hsb : GkStepD.sb ⟨[], [w0, w1], [w2, w3], [w4, w5]⟩ s st =
       ⟨capOf P2, [(w4, dsObserve), (w5, dsObserve)]⟩ := by
@@ -391,8 +391,8 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
       show 335 + 8 + k = 343 + k by omega] using this)
   have c352 : σ (.n 348) = word 0 0 := g 38 (.const (.n 348) (word 0 0)) (by decide +kernel)
   have c353 : σ (.n 349) = word 256 0 := g 45 (.const (.n 349) (word 256 0)) (by decide +kernel)
-  have m354 := good_mul (g 46 (.mul (.n 350) (.n 5) (.n 349)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m354 := good_mul (g 46 (.mul (.n 350) (.n 5) (.n 349)) (by decide +kernel)) (by decide)
+    (by decide)
   have w8 : word 256 0 = gen ^ 8 := by
     rw [show (256 : ℕ) = 2 ^ 8 by norm_num, word_two_pow (by norm_num)]
   have s354 : LoadHolds rd (σ (.n 139)) 5 (σ (.n 350)) := by
@@ -421,20 +421,20 @@ theorem rtc_two {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w σ
     convert h' using 1
     simp [multilinearEval, foldPairs]
     ring
-  have V0 := VAL 0 (by omega) 351 291 295 6 (by omega) (by omega) (by omega)
-    (rt2_goodB hA 48 _ (by decide +kernel)) (hv' 0 (by omega) 291 295 (by rw [q0, q1]; rfl))
-  have V1 := VAL 1 (by omega) 354 299 303 7 (by omega) (by omega) (by omega)
-    (rt2_goodB hA 52 _ (by decide +kernel)) (hv' 1 (by omega) 299 303 (by rw [q2, q3]; rfl))
-  have V2 := VAL 2 (by omega) 357 320 324 8 (by omega) (by omega) (by omega)
-    (rt2_goodB hA 56 _ (by decide +kernel)) (hv' 2 (by omega) 320 324 (by rw [q4, q5]; rfl))
+  have V0 := VAL 0 (by decide) 351 291 295 6 (by decide) (by decide) (by decide)
+    (rt2_goodB hA 48 _ (by decide +kernel)) (hv' 0 (by decide) 291 295 (by rw [q0, q1]; rfl))
+  have V1 := VAL 1 (by decide) 354 299 303 7 (by decide) (by decide) (by decide)
+    (rt2_goodB hA 52 _ (by decide +kernel)) (hv' 1 (by decide) 299 303 (by rw [q2, q3]; rfl))
+  have V2 := VAL 2 (by decide) 357 320 324 8 (by decide) (by decide) (by decide)
+    (rt2_goodB hA 56 _ (by decide +kernel)) (hv' 2 (by decide) 320 324 (by rw [q4, q5]; rfl))
   have c364 : σ (.n 360) = word 128 0 := g 60 (.const (.n 360) (word 128 0)) (by decide +kernel)
   rw [rtTwoL_eq]
   refine holdsList_straightN _ (by decide +kernel) ?_ trivial
   simp only [rtTwoL, List.forall_mem_append, List.forall_mem_cons, List.forall_mem_map,
     List.mem_range, List.not_mem_nil, IsEmpty.forall_iff, implies_true, and_true, and_assoc,
     keccakA]
-  refine ⟨forall_flatten_range fun i hi => (EV i (by omega)).2.2.2, k16, (EV 4 (by omega)).2.2.2,
-    (EV 5 (by omega)).2.2.2, m328, c329, m330, a331, m332, m333, a334, m335, m336, a337,
+  refine ⟨forall_flatten_range fun i hi => (EV i (by omega)).2.2.2, k16, (EV 4 (by decide)).2.2.2,
+    (EV 5 (by decide)).2.2.2, m328, c329, m330, a331, m332, m333, a334, m335, m336, a337,
     show σ (.n 62) + σ (.n 334) = 0 by rw [h63, e337, ← hchk, e_add_self], k36, s351,
     c352, show LoadHolds rd (σ (.n 22)) 41 (σ (.n 348)) by rw [c352, word_zero]; exact hz,
     fun k hk => s346 k hk, c353, m354, s354, V0, V1, V2,
@@ -484,15 +484,15 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
     rw [list4_eq h0, list4_eq h1, list4_eq h2] at hv ⊢
     rw [chWords_eq]
     interval_cases m
-    · rw [hv (4 * 0) (by omega), hv (4 * 0 + 1) (by omega), hv (4 * 0 + 2) (by omega),
-        hv (4 * 0 + 3) (by omega)]; rfl
-    · rw [hv (4 * 1) (by omega), hv (4 * 1 + 1) (by omega), hv (4 * 1 + 2) (by omega),
-        hv (4 * 1 + 3) (by omega)]; rfl
-    · rw [hv (4 * 2) (by omega), hv (4 * 2 + 1) (by omega), hv (4 * 2 + 2) (by omega),
-        hv (4 * 2 + 3) (by omega)]; rfl
-  have hc0 : chWords σ 142 0 = D.ch0 := hcw 0 (by omega)
-  have hc1 : chWords σ 142 1 = D.ch1 := hcw 1 (by omega)
-  have hc2 : chWords σ 142 2 = D.ch2 := hcw 2 (by omega)
+    · rw [hv (4 * 0) (by decide), hv (4 * 0 + 1) (by decide), hv (4 * 0 + 2) (by decide),
+        hv (4 * 0 + 3) (by decide)]; rfl
+    · rw [hv (4 * 1) (by decide), hv (4 * 1 + 1) (by decide), hv (4 * 1 + 2) (by decide),
+        hv (4 * 1 + 3) (by decide)]; rfl
+    · rw [hv (4 * 2) (by decide), hv (4 * 2 + 1) (by decide), hv (4 * 2 + 2) (by decide),
+        hv (4 * 2 + 3) (by decide)]; rfl
+  have hc0 : chWords σ 142 0 = D.ch0 := hcw 0 (by decide)
+  have hc1 : chWords σ 142 1 = D.ch1 := hcw 1 (by decide)
+  have hc2 : chWords σ 142 2 = D.ch2 := hcw 2 (by decide)
   have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((rtFour.drop n).take 1) = true →
       Good rd S w σ a := fun n a heq => rt4_goodB hA n [.atom a] heq (.atom a) List.mem_cons_self
   -- the permutations of the children
@@ -505,53 +505,53 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
   obtain ⟨-, B1⟩ := ch_perm_block (fun i hi => hp (4 * 1 + i) (by omega)) k33
   rw [B0, hc1] at B1
   -- the check
-  have m217 := good_mul (g 50 (.mul (.n 216) (.n 203) (.n 207)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m218 := good_mul (g 51 (.mul (.n 217) (.n 216) (.n 211)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m219 := good_mul (g 52 (.mul (.n 218) (.n 217) (.n 215)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m217 := good_mul (g 50 (.mul (.n 216) (.n 203) (.n 207)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m218 := good_mul (g 51 (.mul (.n 217) (.n 216) (.n 211)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m219 := good_mul (g 52 (.mul (.n 218) (.n 217) (.n 215)) (by decide +kernel)) (by decide)
+    (by decide)
   have c220 : σ (.n 219) = word 0 0 := g 53 (.const (.n 219) (word 0 0)) (by decide +kernel)
-  have m221 := good_mul (g 54 (.mul (.n 220) (.n 46) (.n 219)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m221 := good_mul (g 54 (.mul (.n 220) (.n 46) (.n 219)) (by decide +kernel)) (by decide)
+    (by decide)
   have a222 : σ (.n 221) = σ (.n 218) + σ (.n 220) :=
     g 55 (.add (.n 221) (.n 218) (.n 220)) (by decide +kernel)
-  have m223 := good_mul (g 56 (.mul (.n 222) (.n 174) (.n 178)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m224 := good_mul (g 57 (.mul (.n 223) (.n 222) (.n 182)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m225 := good_mul (g 58 (.mul (.n 224) (.n 223) (.n 186)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m226 := good_mul (g 59 (.mul (.n 225) (.n 46) (.n 221)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m223 := good_mul (g 56 (.mul (.n 222) (.n 174) (.n 178)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m224 := good_mul (g 57 (.mul (.n 223) (.n 222) (.n 182)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m225 := good_mul (g 58 (.mul (.n 224) (.n 223) (.n 186)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m226 := good_mul (g 59 (.mul (.n 225) (.n 46) (.n 221)) (by decide +kernel)) (by decide)
+    (by decide)
   have a227 : σ (.n 226) = σ (.n 224) + σ (.n 225) :=
     g 60 (.add (.n 226) (.n 224) (.n 225)) (by decide +kernel)
-  have m228 := good_mul (g 61 (.mul (.n 227) (.n 145) (.n 149)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m229 := good_mul (g 62 (.mul (.n 228) (.n 227) (.n 153)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m230 := good_mul (g 63 (.mul (.n 229) (.n 228) (.n 157)) (by decide +kernel)) (by omega)
-    (by omega)
-  have m231 := good_mul (g 64 (.mul (.n 230) (.n 46) (.n 226)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m228 := good_mul (g 61 (.mul (.n 227) (.n 145) (.n 149)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m229 := good_mul (g 62 (.mul (.n 228) (.n 227) (.n 153)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m230 := good_mul (g 63 (.mul (.n 229) (.n 228) (.n 157)) (by decide +kernel)) (by decide)
+    (by decide)
+  have m231 := good_mul (g 64 (.mul (.n 230) (.n 46) (.n 226)) (by decide +kernel)) (by decide)
+    (by decide)
   have a232 : σ (.n 231) = σ (.n 229) + σ (.n 230) :=
     g 65 (.add (.n 231) (.n 229) (.n 230)) (by decide +kernel)
   have e232 : σ (.n 231) = polyEval [prodE (chWords σ 142 0), prodE (chWords σ 142 1),
       prodE (chWords σ 142 2)] (σ (.n 46)) := by
     rw [a232, m231, a227, m226, a222, m221, c220, word_zero, m219, m218, m217, m225, m224, m223,
       m230, m229, m228,
-      show σ (.n 145) = σ (.n 142) from cp 0 (by omega),
-      show σ (.n 149) = σ (.n 146) from cp 1 (by omega),
-      show σ (.n 153) = σ (.n 150) from cp 2 (by omega),
-      show σ (.n 157) = σ (.n 154) from cp 3 (by omega),
-      show σ (.n 174) = σ (.n 171) from cp 4 (by omega),
-      show σ (.n 178) = σ (.n 175) from cp 5 (by omega),
-      show σ (.n 182) = σ (.n 179) from cp 6 (by omega),
-      show σ (.n 186) = σ (.n 183) from cp 7 (by omega),
-      show σ (.n 203) = σ (.n 200) from cp 8 (by omega),
-      show σ (.n 207) = σ (.n 204) from cp 9 (by omega),
-      show σ (.n 211) = σ (.n 208) from cp 10 (by omega),
-      show σ (.n 215) = σ (.n 212) from cp 11 (by omega)]
+      show σ (.n 145) = σ (.n 142) from cp 0 (by decide),
+      show σ (.n 149) = σ (.n 146) from cp 1 (by decide),
+      show σ (.n 153) = σ (.n 150) from cp 2 (by decide),
+      show σ (.n 157) = σ (.n 154) from cp 3 (by decide),
+      show σ (.n 174) = σ (.n 171) from cp 4 (by decide),
+      show σ (.n 178) = σ (.n 175) from cp 5 (by decide),
+      show σ (.n 182) = σ (.n 179) from cp 6 (by decide),
+      show σ (.n 186) = σ (.n 183) from cp 7 (by decide),
+      show σ (.n 203) = σ (.n 200) from cp 8 (by decide),
+      show σ (.n 207) = σ (.n 204) from cp 9 (by decide),
+      show σ (.n 211) = σ (.n 208) from cp 10 (by decide),
+      show σ (.n 215) = σ (.n 212) from cp 11 (by decide)]
     have hc0 : chWords σ 142 0 = [σ (.n 142), σ (.n 146), σ (.n 150), σ (.n 154)] := by
       rw [chWords_eq]; rfl
     have hc1 : chWords σ 142 1 = [σ (.n 171), σ (.n 175), σ (.n 179), σ (.n 183)] := by
@@ -571,7 +571,7 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
     D.ch1.map (·, dsObserve)⟩ with hP1
   set Q := Fs.perm ⟨capOf P1, D.ch2.map (·, dsObserve)⟩ with hQ
   have e246 : σ (.n 232) = challengeOf Q :=
-    challengeT_value (s0 := .n 232) (b := 232) rfl (P2 0 (by omega))
+    challengeT_value (s0 := .n 232) (b := 232) rfl (P2 0 (by decide))
   have hz : (([.n 42, .n 42, .n 42, .n 42, .n 42, .n 43, .n 44, .n 45] ++ lyCap 232 :
       List V).map σ) = rateOf [] ++ capOf Q := by
     rw [ly_zero_rate z42 z43 z44 z45, B2]
@@ -580,7 +580,7 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
       (lyOuts 245) false false) (by decide +kernel))
   rw [hz] at P3 B3
   have e260 : σ (.n 245) = challengeOf (permOf (rateOf [] ++ capOf Q)) :=
-    challengeT_value (s0 := .n 245) (b := 245) rfl (P3 0 (by omega))
+    challengeT_value (s0 := .n 245) (b := 245) rfl (P3 0 (by decide))
   -- the sponge after the children
   have hsb : D.sb s st = ⟨capOf P1, D.ch2.map (·, dsObserve)⟩ := by
     show (((D.run s st).2.2.absorbAll D.ch0 dsObserve).absorbAll D.ch1 dsObserve).absorbAll D.ch2
@@ -613,8 +613,8 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
     rw [hs'] at this
     exact ld k _ (by simpa [List.getD_eq_getElem?_getD, hk] using this)
   have c261 : σ (.n 258) = word 16384 0 := g 76 (.const (.n 258) (word 16384 0)) (by decide +kernel)
-  have m262 := good_mul (g 77 (.mul (.n 259) (.n 5) (.n 258)) (by decide +kernel)) (by omega)
-    (by omega)
+  have m262 := good_mul (g 77 (.mul (.n 259) (.n 5) (.n 258)) (by decide +kernel)) (by decide)
+    (by decide)
   have w14 : word 16384 0 = gen ^ 14 := by
     rw [show (16384 : ℕ) = 2 ^ 14 by norm_num, word_two_pow (by norm_num)]
   have s262 : LoadHolds rd (σ (.n 139)) 5 (σ (.n 259)) := by
@@ -633,11 +633,11 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
     rw [hv] at h
     exact ld _ _ h
   have V0 := chc_val (C := C) (rt4_goodB hA 79 (chValT 142 232 245 139 0 260 6) (by decide +kernel))
-    (by omega) (by omega) (fun i hi => cp (4 * 0 + i) (by omega)) (sv 0 (by omega))
+    (by decide) (by decide) (fun i hi => cp (4 * 0 + i) (by omega)) (sv 0 (by decide))
   have V1 := chc_val (C := C) (rt4_goodB hA 89 (chValT 142 232 245 139 1 269 7) (by decide +kernel))
-    (by omega) (by omega) (fun i hi => cp (4 * 1 + i) (by omega)) (sv 1 (by omega))
+    (by decide) (by decide) (fun i hi => cp (4 * 1 + i) (by omega)) (sv 1 (by decide))
   have V2 := chc_val (C := C) (rt4_goodB hA 99 (chValT 142 232 245 139 2 278 8) (by decide +kernel))
-    (by omega) (by omega) (fun i hi => cp (4 * 2 + i) (by omega)) (sv 2 (by omega))
+    (by decide) (by decide) (fun i hi => cp (4 * 2 + i) (by omega)) (sv 2 (by decide))
   have c290 : σ (.n 287) = word 128 0 := g 109 (.const (.n 287) (word 128 0)) (by decide +kernel)
   rw [rtFourL_eq]
   refine holdsList_straightN _ (by decide +kernel) ?_ trivial

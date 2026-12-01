@@ -1002,7 +1002,8 @@ theorem slotValues_entries (p : List E) (hp : prog.logSize ≤ p.length) (x : Fi
   simp only [slotValues, Fin.getElem_fin, Vector.getElem_ofFn]
   rw [hz, boolPoint_eq_toList_boolVec, show (verifierLayout prog s).bytecode = bytecodeWords prog
     from rfl, multilinearEval_bytecodeWords]
-  refine Finset.sum_congr rfl fun k _ ↦ congrArg (· * _) ?_
+  refine Finset.sum_congr rfl fun k _ ↦
+    congrArg (· * (entryColumn prog k).values.eval₂Mle (algebraMap K E) (vecOf prog.logSize p)) ?_
   have h := lagrangeBasis_boolVec (R := E) x ⟨k.val + 3, by omega⟩
   simp only at h
   rw [h]

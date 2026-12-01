@@ -37,17 +37,17 @@ theorem cellOf_mkT_eq {l : List ℕ} (h : l.length < 2 ^ indexDepth) (v : V) :
 
 /-- **A function's completeness from its pack's check.** -/
 theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} {A : Choices} {C : Cert}
-    {ss : List Sig} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
+    {ss : List Sig} {selfs : List (FnId × List ℕ)}
     (hX : CtxOf j X) (hl : A.locs = (certOf j).locs) (hfs : A.fs = fsN j)
     (hselfs : ∀ f o, o ∈ selfsOf selfs f → o ∈ selfCells f)
-    (h : emitOkK2C X glob.jt (coreOf j) A (fnOf j).code true C ss (plumbOf j) acs selfs = true) : CplOk j := by
-  obtain ⟨hK2, -, hlast, hfp0, hfin⟩ := emitOkK2C_spec h
-  simp only [emitOkK2, Bool.and_eq_true] at hK2
-  obtain ⟨hn, ⟨⟨hfo, -⟩, -⟩, -⟩ := hK2
+    (h : emitOkK2C X glob.jt (coreOf j) A (fnOf j).code true C ss (plumbOf j)
+      (listElementOrDefault Data.cplArms j []) selfs = true) : CplOk j := by
+  obtain ⟨hK2, hlast, hfp0, hfin⟩ := emitOkK2C_spec h
+  obtain ⟨hn, hfo⟩ := emitOkK2_final hK2
   have hlen : A.locs.length < 2 ^ indexDepth := by
     have := Nat.blt_eq.mp hn; unfold indexDepth; omega
   set cl := cellOf (mkT indexDepth A.locs) with hcl
-  set q := qOf (coreOf j) A (plumbOf j) selfs with hq
+  set q := qOf (coreOf j) A (plumbOf j) selfs (listElementOrDefault Data.cplArms j []) with hq
   set H := hooks X cl (coreOf j).params.length q with hH
   set st0 := init (coreOf j).params.length X.main A.fp0 A.sites with hst0
   set c0 := c0Of (coreOf j) A X q with hc0
@@ -90,10 +90,12 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
     stat := rfl
     sites := rfl
     arms := rfl
+    chains := rfl
     nx := by rw [hq]; show nextCells A.locs A.fs _ = _; rw [hl, hfs]
     loop := rfl
     name := rfl
     selfs := hselfs
+    acs := rfl
     walk := hw
     last := hlast
     j1 := hj1
@@ -105,7 +107,8 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
     rcases addN_bit (q := q) _ 0 i hi with h | ⟨v, hv, hn, rfl⟩
     · simp [bit_eq] at h
     · rw [← isN_eq hn]; simp [hv]
-  have key : ∀ σ es vs (hw : Memory.walk σ (coreOf j).body = .ret es vs), Concl j X σ es vs (st0, c0) R [] (.ret es vs) :=
+  have key : ∀ σ es vs (hw : Memory.walk σ (coreOf j).body = .ret es vs),
+      ConclW j X σ es vs (costW q.acs σ (coreOf j).body) (st0, c0) R [] (.ret es vs) :=
     fun σ es vs hw ↦ run_blk (S σ es vs hw) (coreOf j).body st0 c0 [] [] (.ret es vs) hw (by simp) (by simp [Out.evs])
       (fun e v h ↦ by cases h; exact ⟨rfl, rfl⟩) (Grows.refl _) hnm0 hWf hok0
   refine ⟨?_, hlast, fun σ es vs hw ↦ sitesApart_of_nodup (key σ es vs hw).2.1.1⟩
@@ -119,7 +122,7 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
       rwa [Nat.add_zero] at this
     · simp [hst0, init, getF_eq, Trie.get] at h
     · simp [hst0, init, getF_eq, Trie.get] at h
-  obtain ⟨r, c', hr, hbd, hd⟩ := (key σ es vs hw).2.2 L fp kfps hdr ck M hsc0
+  obtain ⟨r, c', hr, hbd, hd⟩ := (key σ es vs hw).2.2 L fp kfps hdr ck M hsc0 _ ((at_reg rfl).mpr rfl)
   rcases hd with hd | ⟨⟨e, he⟩, -⟩
   swap
   · cases he
@@ -134,7 +137,8 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
     have h3 : Eff R.2 R.1 op = R.2.cnt.f op := eff_base (endW_pc (walkLH_end q.fs _ _ st0 c0) hWf SE.nofail) op
     have h4 := C6.le_sound hle op
     have h5 := kS_le_sum ck (calls ([] ++ (Out.ret es vs).evs)).length op
-    have h6 : (plumbOf j).pmax.getD (opIdx op) 0 ≤ pathCount j σ op := by unfold pathCount; omega
+    have h6 : (plumbOf j).pmax.getD (opIdx op) 0 + costW q.acs σ (coreOf j).body op = pathCount j σ op := by
+      unfold pathCount; rfl
     have h7 : kS ck (calls []).length op = 0 := kS_zero ck op
     dsimp only at h1
     omega

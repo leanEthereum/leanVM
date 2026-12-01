@@ -2,7 +2,7 @@
 
 use super::cells::{cell_bytes, count, pack_16_bytes};
 use super::deferred::DeferredBytecodeClaim;
-use super::guest::fs_seed;
+use super::guest::fiat_shamir_iv_scalars;
 use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use primitives::field::F128;
@@ -55,7 +55,7 @@ pub(super) fn lean_sphincs_claim_cells((pk, message): &LeanSphincsClaim) -> [F12
     claim_cells(&pk.to_bytes(), message)
 }
 
-/// The statement's fixed header, ahead of the deferred cells: the seed, the two
+/// The statement's fixed header, ahead of the deferred cells: the IV, the two
 /// claim-list digests (leanXMSS then leanSPHINCS), and the DA digest ([`verifier::da::digest`]).
 /// Fed to the guest as `STMT_HEADER`, which pins where its deferred cells start;
 /// the header cells themselves are written out again there, and only the
@@ -80,7 +80,7 @@ fn cell_hash(cells: impl IntoIterator<Item = F128>) -> [F128; 2] {
 /// own length through the hash's padding, so the pair binds both lists whole.
 pub(super) fn statement_digest(claims: &AggregateClaims, defer: &DeferredBytecodeClaim) -> [F128; 2] {
     let header: [[F128; 2]; STATEMENT_HEADER / 2] = [
-        fs_seed(),
+        fiat_shamir_iv_scalars(),
         claim_list_digest(claims.lean_xmss.iter().map(lean_xmss_claim_cells)),
         claim_list_digest(claims.lean_sphincs.iter().map(lean_sphincs_claim_cells)),
         hash_to_scalars(&verifier::da::digest(claims.da_commitment)),

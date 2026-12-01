@@ -146,6 +146,35 @@ noncomputable def downWalk (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt
     allB (fun _ s ↦ stmtD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
       (pickB w.exp (spineE fn.body)) k s) ss (spineE fn.body)
 
+/-- **`stmtD` by the recursors** (`stmtDK_eq`): one dispatch on the statement and its atom, an atom but a hint passing
+at once, where `stmtD`, `witAtomC` and `nzAtom` each dispatch through their `match`es. -/
+noncomputable def stmtDK (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) :
+    Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
+    (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun h ↦ witAtomC fn spA (.hint h) && nzAtom kv spN (.hint h)) (fun _ _ ↦ true))
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun f args _ ↦ natSeq f (siteD D fn spA kv spN spX k f args))
+    (fun _ f args ↦ natSeq f (siteD D fn spA kv spN spX k f args))
+    (fun _ fs args _ ↦ fs.all fun f ↦ natSeq f (siteD D fn spA kv spN spX k f args)) (fun _ ↦ true)
+
+theorem stmtDK_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) :
+    stmtDK D fn spA kv spN spX k s = stmtD D fn spA kv spN spX k s := by
+  cases s with
+  | atom a => cases a <;> rfl
+  | _ => rfl
+
+/-- `downWalk` at `stmtDK` (`downWalkK_eq`). -/
+noncomputable def downWalkK (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt) : Bool :=
+  natSeq fn.id fun k ↦
+    allB (fun _ s ↦ stmtDK D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
+      (pickB w.exp (spineE fn.body)) k s) ss (spineE fn.body)
+
+theorem downWalkK_eq (D : DownT) (fn : Fn) (w : DownHints) (ss : List Stmt) :
+    downWalkK D fn w ss = downWalk D fn w ss := by
+  simp only [downWalkK, downWalk, stmtDK_eq]
+
 /-- **`downH`'s checks of the callee words and own values.** -/
 noncomputable def downRest (D : DownT) (fn : Fn) (w : DownHints) : Bool :=
   natSeq fn.id fun k ↦
@@ -154,6 +183,9 @@ noncomputable def downRest (D : DownT) (fn : Fn) (w : DownHints) : Bool :=
 
 /-- **The facts carried to callees, every family's check of one function**, at its hints `w`. -/
 noncomputable def downH (D : DownT) (fn : Fn) (w : DownHints) : Bool := downWalk D fn w fn.body && downRest D fn w
+
+theorem downH_eq_K (D : DownT) (fn : Fn) (w : DownHints) : downH D fn w = (downWalkK D fn w fn.body && downRest D fn w) := by
+  rw [downH, downWalkK_eq]
 
 /-- **`downH` over windows of the statements `ss`**, `ns` their lengths: a long body's walk in parts the kernel checks
 apart, then its other checks. -/

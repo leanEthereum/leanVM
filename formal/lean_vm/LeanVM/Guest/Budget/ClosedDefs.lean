@@ -48,8 +48,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 @[expose] public section
 
 /-- `verify_sub`'s honest entries for child `c`: its hints. -/
-def pvH (bc : List K) (seed : Digest256) (w : NodeWitness) (c : ℕ) : List Pop :=
-  (w.children[c]?.map fun ch => Hints.childHints bc seed ch).getD []
+def pvH (bc : List K) (iv : Digest256) (w : NodeWitness) (c : ℕ) : List Pop :=
+  (w.children[c]?.map fun ch => Hints.childHints bc iv ch).getD []
 
 end
 end LeanVM.Guest.B1.Main
@@ -66,21 +66,21 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 /-- **`main`'s callees' honest entries**: the claim lists', the duplicates', the raw signatures', the DA check's,
 the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the batching's. -/
-noncomputable def mainPopsD (seed : Digest256) (s : NodeStatement) (w : NodeWitness) : MainPops :=
+noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : MainPops :=
   B1.Main.mainPopsH
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2))
     (fun _ => Hints.listPushes "claims"
       (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2))
     (fun _ => B1.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
-      (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) (pvH bytecode seed w) s w) s w
+      (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) (pvH bytecode iv w) s w) s w
 
 /-- **The families still open, every node exact**: at the deployed instance, `main_loop2`, `main_loop3` and the children's loop
 complete by trees of their predicates whose every node is exact on the memory. -/
 def MainExactHyp : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-    B1.Main.MainGoalsRE B2C.fs B2C.cert 0 seed s w Count.wSK
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
+    B1.Main.MainGoalsRE B2C.fs B2C.cert 0 iv s w Count.wSK
       (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
-        (deployedVsT w) s w (mainPopsD seed s w))
+        (deployedVsT w) s w (mainPopsD iv s w))
       (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end

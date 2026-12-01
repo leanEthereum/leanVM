@@ -174,7 +174,7 @@ noncomputable def glPreK (p o : ℕ) : List Stmt := (glBody p o (glLoopName p o)
 /-- The layer's kernel facts: its `ret` last, flat, no dispatch, its loads through `glInTbl`,
 its one call the loop's. -/
 noncomputable def glInCheck (p o : ℕ) : Bool :=
-  stmtsEqb (glBody p o (glLoopName p o)) (glPreK p o ⧺ [.ret []]) &&
+  stmtsEndB (glBody p o (glLoopName p o)) (.ret []) &&
     (glPreK p o).all Stmt.flat && (glPreK p o).all noDispB && (glPreK p o).all noLoadIte &&
     (glPreK p o).all (loadsViaB (glInTbl p o)) &&
     stmtsEqb ((glPreK p o).filterMap Main.Stmt.callS |>.map fun x ↦ Stmt.callIf
@@ -192,7 +192,7 @@ theorem gl_inFacts {p o : ℕ} (hp : p < 4) (ho : o < 2) :
   have h := gl_inCheck p hp o ho
   simp only [glInCheck, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
-  refine ⟨stmtsEqb_sound h1, h2, h3, h4, h5, ?_⟩
+  refine ⟨eq_of_stmtsEndB h1, h2, h3, h4, h5, ?_⟩
   have e := stmtsEqb_sound h6
   generalize (glPreK p o).filterMap Main.Stmt.callS = l at e h7
   match l, e, h7 with

@@ -27,7 +27,7 @@ import LeanVM.Facts.Verifier
 /-!
 # `verify_sub` (TRIAGE G #71): the interface
 
-`verify_sub(pi_0, pi_1, seed_0, seed_1, g_squares, defer_out)` runs
+`verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out)` runs
 `verifyDeferredWith` on one child's proof: the seed `keccakF (seedInput iv pi)` by
 `keccak_cells(…, final=0)`, the announced sizes (`readAnnouncedSizes`), the stack's root
 (`commitStack`), the bus challenges and GKR (`verify_bus_gkr`), the bus leaves, the table

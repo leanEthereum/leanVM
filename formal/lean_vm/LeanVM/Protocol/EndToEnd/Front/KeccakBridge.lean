@@ -269,9 +269,8 @@ theorem state_eq_inState (q : Column (verifierLayout prog s).stackLog) (m : ℕ)
         (toI prog s q)) (25 * m) x =
       KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) m x.val := by
   unfold KeccakRegion.state laneState KeccakGkr.inState
-  congr 1
-  funext l
-  exact congrArg K.lane (word_eq_qkOf prog s q (25 * m + l) (by omega) x)
+  exact congrArg Vector.ofFn (funext fun l ↦
+    congrArg K.lane (word_eq_qkOf prog s q (25 * m + l) (by omega) x))
 
 /-- Cell `x` of a derived output lane of a candidate's reading is lane `l` of the second segment
 of the committed middle state `q_keccak` holds at step `x`. -/
@@ -287,8 +286,10 @@ theorem outCol_getD (q : Column (verifierLayout prog s).stackLog) (l : Fin 25) {
   exact h
 
 /-- The global column of output lane `l` is `106 + l`. -/
-theorem refCol_outCol : ∀ l : Fin 25, refCol (outCol l) = 106 + l.val := by
-  decide +kernel
+theorem refCol_outCol (l : Fin 25) : refCol (outCol l) = 106 + l.val := by
+  rw [outCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 66 by decide]
+  dsimp only
+  omega
 
 /-- **A lane's claim is the Keccak reduction's output claim**: the program's claim on output lane
 `l` at `inst` (on `τ_KECCAK` coordinates) holds of a candidate, read on the derived column, exactly
@@ -398,7 +399,7 @@ theorem qkHolds_iff (q : Column (verifierLayout prog s).stackLog) (c : Verifier.
   simp only at hc hl ⊢
   subst hc
   let z : Vector E (s.τ 5 + 6) := ⟨pt.toArray, by simpa using hl⟩
-  have hnm : refCol keccakCol ∉ keccakOutputColumns := by decide +kernel
+  have hnm : refCol keccakCol ∉ keccakOutputColumns := by rw [refCol_keccakCol]; decide +kernel
   have h := wireHolds_iff prog s keccakCol z v q
   rw [refCol_keccakCol, wireHolds_of_not_mem prog s hnm] at h
   refine (show StackClaim.Holds _ ((⟨qkeccak, pt, v⟩ : Verifier.ColumnClaim).stackClaim _) q ↔ _

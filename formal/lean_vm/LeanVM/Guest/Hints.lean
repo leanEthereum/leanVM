@@ -29,9 +29,9 @@ public import LeanVM.Facts.MerkleLeaf
 /-!
 # The honest hint generator
 
-`honestStreams bytecode seed s w` is every stream the guest pops with `hint_witness`, each a list
-of entries in the order the guest pops them, for a run on the statement `s` under the seed
-`seed` held by the witness `w`; `publicInput seed s` is the initial memory, the statement's digest
+`honestStreams bytecode iv s w` is every stream the guest pops with `hint_witness`, each a list
+of entries in the order the guest pops them, for a run on the statement `s` under the IV
+`iv` held by the witness `w`; `publicInput iv s` is the initial memory, the statement's digest
 at cells `g^0` and `g^1`. They mirror the Rust producers of
 `crates/rec_aggregation/src/aggregation/` (leanVM main `40f877dc`) push for push (`honestPushes`,
 grouped by stream as `Hints::push` does, `aggregation/hints.rs`): the node's streams
@@ -42,7 +42,7 @@ grouped by stream as `Hints::push` does, `aggregation/hints.rs`): the node's str
 
 Where the Rust reads a child's proof (`verifier::replay_unchecked`), this replays the Spec's
 deferring verifier (`verifyDeferredWith` over Keccak-f[1600], from
-`keccakF (seedInput seed publicInput)`): the layout is `readAnnouncedSizes`'s
+`keccakF (seedInput iv publicInput)`): the layout is `readAnnouncedSizes`'s
 (`Verifier.announcedLayoutAndRate`), and the query positions are those of the compiled run itself,
 recorded by `recordQueries`, which rewrites a program to return its queries and changes nothing
 else. The bytecode enters only through its length, as in `verifyDeferred`. A signature's hints are
@@ -301,11 +301,11 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferredWith`), each with
 the height of the commitment it opens. -/
-def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
+def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
+      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv
           c.statement)))
-      (childVerifierStart seed c)) with
+      (childVerifierStart iv c)) with
   | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
   | none => []
 
@@ -425,11 +425,11 @@ def colGroupOrder (layout : Layout) : Entry :=
 
 /-- A child's hints (`gen_verify`, `aggregation/child.rs`): its proof stream, padded; the Merkle
 caps; the tables' log heights; the two layout orders; and every query's leaf and path. -/
-def childHints (bytecode : List K) (seed : Digest256) (c : Child) : List (String × Entry) :=
+def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
-    let queries := merkleHints true (childQueries bytecode seed c) c.proof.openings
+    let queries := merkleHints true (childQueries bytecode iv c) c.proof.openings
     let rounds := layout.tableLogHeights.foldl max 0
     [("stream", c.proof.stream ++ List.replicate (childStreamCap - c.proof.stream.length) 0),
       ("zc_tau_max", [count rounds]),
@@ -473,7 +473,7 @@ def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
   else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
 
 /-- **Every push of an honest run**, in the order `aggregate` makes them. -/
-def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
@@ -485,7 +485,7 @@ def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w :
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
-    ("fs_seed", digestCells seed)] ++
+    ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
@@ -496,19 +496,19 @@ def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w :
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       slots xs ++ slots ss ++
       [("child_defer", c.statement.deferredClaim.cells), ("child_da", digestCells c.statement.claims.daDigest)] ++
-      childHints bytecode seed c) ++
+      childHints bytecode iv c) ++
   (if w.children = [] then [("leaf_defer", [s.deferredClaim.bytecodeValue])] else batchPushes w.batchingHints) ++
   (w.daMatrix.map (fun c ↦ daHints c.1 c.2)).getD [] ++
   [("da_pick", [count (daPick s w)])]
 
 /-- **The honest streams**: `honestPushes`, by stream. -/
-def honestStreams (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def honestStreams (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Streams :=
-  group (honestPushes bytecode seed s w)
+  group (honestPushes bytecode iv s w)
 
 /-- **The public input**, the initial memory at `g^0` and `g^1`: the statement's digest. -/
-def publicInput (seed : Digest256) (s : NodeStatement) : List E :=
-  [(digestHalves (statementDigest seed s)).1, (digestHalves (statementDigest seed s)).2]
+def publicInput (iv : Digest256) (s : NodeStatement) : List E :=
+  [(digestHalves (statementDigest iv s)).1, (digestHalves (statementDigest iv s)).2]
 
 end
 end LeanVM.Guest.Hints

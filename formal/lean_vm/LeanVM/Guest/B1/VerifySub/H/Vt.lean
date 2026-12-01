@@ -66,7 +66,7 @@ theorem tables_widths : tables.map (·.width) = Tables.vtW6 := by decide
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **`verify_tables`' honest data is accepted**: `S.H` is `Ok`, the tables' words are its words,
 and the segment ends with nothing waiting. -/
@@ -76,7 +76,7 @@ theorem H_run (hbl : bytecode.length = 2 ^ 23) :
   obtain ⟨-, h4, -, -, -, -⟩ := S.gkr_inv hbl
   have hc4 : ∃ sp, (⟨S.s4.cap, []⟩ : Fs).Carries sp := by rw [← h4]; exact S.c4
   have hrun : RunsTo (Tables.tablesSeg (claimedBytecodeValue c.freshClaim)
-      (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest seed c.statement) S.wb.1
+      (Tables.layoutOf bytecode S.logMem S.rowsN) (Node.statementDigest iv c.statement) S.wb.1
       S.wb.2 S.rG.2.1 S.rG.2.2) ⟨S.s4.cap, []⟩ S.xsT (S.bus, S.claims) S.s5 := by
     rw [← h4, ← S.hlayout]; exact S.runT
   obtain ⟨x4, bcW, xR, evs, hxs, l4, l10, lR, l153, hpend, hbv⟩ :=

@@ -222,10 +222,6 @@ theorem stOfK_keyOfSt {body : List Stmt} {hs : List (ℕ × List Prover.Exec.Hin
     conv_rhs => rw [← List.map_id tabs]
     exact List.map_congr_left fun t ht ↦ by simp only [Function.comp_apply, id]; rw [zipOf_key (htabs t ht)]
 
-theorem AlignCtx.seq_eq {β : Type} (X : AlignCtx) (k : AlignCtx → β) : X.seq k = k X := by
-  obtain ⟨loc, locOk, extra, entry, main, stat, sites, arms, pows, jt, ents, halt, len, fuel⟩ := X
-  simp only [AlignCtx.seq, Exec.Trie.seq_eq, natSeq_eq]
-
 end
 
 end LeanVM.Guest.Bridge

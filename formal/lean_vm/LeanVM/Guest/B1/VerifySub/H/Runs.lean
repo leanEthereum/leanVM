@@ -89,23 +89,23 @@ theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
 theorem fs_eta {s : Fs} (h : s.pend = []) : s = ⟨s.cap, []⟩ := by
   cases s; simp only at h; simp [h]
 
-/-- The seed's sponge is carried. -/
-theorem seedFs_carries (seed pi : Digest256) : ∃ sp, (seedFs seed pi).Carries sp :=
-  ⟨⟨keccakF1600 (seedInput seed pi), [], none⟩, rfl, rfl, rfl⟩
+/-- The iv's sponge is carried. -/
+theorem seedFs_carries (iv pi : Digest256) : ∃ sp, (seedFs iv pi).Carries sp :=
+  ⟨⟨keccakF1600 (seedInput iv pi), [], none⟩, rfl, rfl, rfl⟩
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-! ## The carried sponges -/
 
 theorem c1 : ∃ sp, S.s1.Carries sp := Tables.RunsTo.carries S.runS (seedFs_carries _ _)
 
-/-- **The announced sizes' run absorbs their words**: the sponge after it is the seed's with the
+/-- **The announced sizes' run absorbs their words**: the sponge after it is the IV's with the
 eight words absorbed. -/
-theorem s1_eq : S.s1 = (seedFs seed (Node.statementDigest seed c.statement)).absorbAll
+theorem s1_eq : S.s1 = (seedFs iv (Node.statementDigest iv c.statement)).absorbAll
     (sizeWords S.logMem S.rowsN S.rate) dsObserve := by
-  obtain ⟨sp, hsp⟩ := seedFs_carries seed (Node.statementDigest seed c.statement)
+  obtain ⟨sp, hsp⟩ := seedFs_carries iv (Node.statementDigest iv c.statement)
   have h := Tables.RunsTo.toT S.runS hsp []
   rw [List.append_nil] at h
   generalize hp : readAnnouncedSizes bytecode = p at h

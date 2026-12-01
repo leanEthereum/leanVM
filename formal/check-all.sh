@@ -309,8 +309,6 @@ lean_vm() {
   # checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
   bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
-  bg "lean_vm: the completeness checks reject their certificates' mutants (cplc-mut)" \
-    in_lean_vm python3 -I scripts/cplc-mut/run.py --set fixed --no-build
   # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
   bg "lean_vm: the tests' runs (test-runs)" in_lean_vm lake env .lake/build/bin/test-runs

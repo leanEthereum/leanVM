@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Memory.HintsCheck
+public import LeanVM.Guest.Memory.Static
 
 /-!
 # The computed hints' cells
@@ -121,10 +122,90 @@ noncomputable def armsAll (p : Atom → Bool) : List (List Stmt) → Bool :=
 noncomputable def pairChkAt (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (body : List Stmt) : Bool :=
   blockAll (pairAtomOk extra loc n (spine body)) body
 
+/-- `bufOk` over the spine's allocated pointers `pa` and heap destinations `ph`, each listed once. -/
+def bufOkL (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (pa : List V) (ph : List (V × ℕ × ℕ)) (b : V × ℕ × ℕ) :
+    Bool :=
+  Nat.beq b.2.1 0 && Nat.blt 0 b.2.2 && Nat.blt b.2.2 (2 ^ 30) &&
+    (cellOk extra loc n b.1 || (extra.lookup b.1.idx).isSome) &&
+    pa.any (fun p ↦ vBeq p b.1) && ph.any (fun q ↦ vBeq q.1 b.1 && Nat.beq q.2.1 b.2.1 && Nat.beq q.2.2 b.2.2)
+
+/-- `pairAtomOk` of a computed hint, over the spine's lists `pa`, `ph`. -/
+def pairHintL (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (pa : List V) (ph : List (V × ℕ × ℕ)) (h : Core.Hint) :
+    Bool :=
+  (hintFrame h).all (fun v ↦ cellOk extra loc n v || hintOnlyOk extra n v) &&
+    match hintBuf h with
+    | none => true
+    | some b => bufOkL extra loc n pa ph b
+
+/-- `pairAtomOk` of a hint, by the recursor: a witness or an allocation passes, a computed hint as
+`pairHintL`. -/
+noncomputable def pairHintK (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (pa : List V) (ph : List (V × ℕ × ℕ))
+    (h : Core.Hint) : Bool :=
+  Core.Hint.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ _ ↦ pairHintL extra loc n pa ph h)
+    (fun _ _ _ ↦ pairHintL extra loc n pa ph h) (fun _ _ _ _ _ _ _ ↦ pairHintL extra loc n pa ph h)
+    (fun _ _ _ _ _ ↦ pairHintL extra loc n pa ph h) (fun _ _ ↦ pairHintL extra loc n pa ph h)
+    (fun _ _ _ _ ↦ pairHintL extra loc n pa ph h) (fun _ _ ↦ pairHintL extra loc n pa ph h)
+    (fun _ _ ↦ true) (fun _ _ ↦ true) h
+
+/-- **`pairAtomOk` by the recursor**, the spine's allocated pointers and heap destinations listed once. -/
+noncomputable def pairAtomK (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (pa : List V) (ph : List (V × ℕ × ℕ))
+    (a : Atom) : Bool :=
+  Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (pairHintK extra loc n pa ph) (fun _ _ ↦ true) a
+
+/-- **`pairChkAt`'s kernel form**: the spine's lists computed once, when a buffer is read, the atoms by the
+recursor. -/
+noncomputable def pairChkK (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (body : List Stmt) : Bool :=
+  blockAll (pairAtomK extra loc n ((spine body).filterMap allocOf) ((spine body).filterMap atomHeapDest?)) body
+
 /-- **The computed hints' check of a function**: its hint-only cells, certificate cells, frame size
 and body. -/
 noncomputable def pairChk (extra : List (ℕ × ℕ)) (locs : List ℕ) (n : ℕ) (body : List Stmt) : Bool :=
   pairChkAt extra (locs.getD · 0) n body
+
+end
+
+public section
+
+private theorem any_alloc (v : V) : ∀ sp : List Atom,
+    (sp.filterMap allocOf).any (fun p ↦ vBeq p v) = sp.any (fun a ↦ allocOf a == some v)
+  | [] => rfl
+  | a :: sp => by
+    rw [List.filterMap_cons, List.any_cons, ← any_alloc v sp]
+    rcases allocOf a with _ | p
+    · simp
+    · have : vBeq p v = (some p == some v) := Bool.eq_iff_iff.mpr (by simp [vBeq_iff])
+      simp [this]
+
+private theorem any_heap (b : V × ℕ × ℕ) : ∀ sp : List Atom,
+    (sp.filterMap atomHeapDest?).any (fun q ↦ vBeq q.1 b.1 && Nat.beq q.2.1 b.2.1 && Nat.beq q.2.2 b.2.2) =
+      sp.any (fun a ↦ atomHeapDest? a == some b)
+  | [] => rfl
+  | a :: sp => by
+    rw [List.filterMap_cons, List.any_cons, ← any_heap b sp]
+    rcases atomHeapDest? a with _ | ⟨p, o, l⟩
+    · simp
+    · obtain ⟨p', o', l'⟩ := b
+      have : (vBeq p p' && Nat.beq o o' && Nat.beq l l') = (some (p, o, l) == some (p', o', l')) :=
+        Bool.eq_iff_iff.mpr (by simp [vBeq_iff, Nat.beq_eq, and_assoc])
+      simp only [List.any_cons, ← this]
+
+/-- **`pairChkAt` is its kernel form.** -/
+theorem pairChkAt_eq_K (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (body : List Stmt) :
+    pairChkAt extra loc n body = pairChkK extra loc n body := by
+  rw [pairChkAt, pairChkK]
+  congr 1
+  funext a
+  cases a <;> try rfl
+  rename_i h
+  cases h <;> simp only [pairAtomK, pairHintK, pairHintL, pairAtomOk, compHint, Bool.not_true, Bool.false_or, bufOk,
+    bufOkL, any_alloc, any_heap] <;> rfl
+
+/-- **`pairChk` from its kernel form.** -/
+theorem pairChk_of_K {extra : List (ℕ × ℕ)} {locs : List ℕ} {n : ℕ} {body : List Stmt}
+    (h : pairChkK extra (locs.getD · 0) n body = true) : pairChk extra locs n body = true := by
+  rwa [pairChk, pairChkAt_eq_K]
 
 end
 

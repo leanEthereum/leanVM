@@ -114,5 +114,20 @@ def bitsNodup : List ℕ → ℕ → Bool
 /-- The cells of the call sites: the callee frame pointers' and the fused dispatches' targets. -/
 def siteCells (P : Plumb) : List ℕ := P.sites.flatMap fun s ↦ s.q :: (bif Nat.beq s.tgt 0 then [] else [s.tgt])
 
+/-- The cells apart: the fixed cells, the temporaries' and runs', the call sites' and the table
+targets', each once; the values' cells are kept apart from the call sites' and the table targets'
+by the sharing check. -/
+noncomputable def apartOkL (C : Cert) (P : Plumb) (main : Bool) (mc : ℕ) : Bool :=
+  natSeq (Nat.lor (tmpCells P) (bitsOf (P.runs.map Prod.snd))) fun tr ↦
+  natSeq (bitsOf (P.stat.map Prod.fst)) fun st ↦
+  natSeq (Nat.lor tr st) fun trs ↦
+  natSeq (bitsOf (siteCells P)) fun sc ↦
+  natSeq (bitsOf (P.arms.map fun a ↦ a.2.1)) fun ac ↦
+  apart st (tmpCells P) && apart sc trs && apart ac (Nat.lor trs sc) &&
+    bitsNodup (P.stat.map Prod.fst) 0 && bitsNodup (siteCells P) 0 &&
+    bitsNodup (P.arms.map fun a ↦ a.2.1) 0 &&
+    C.facts.env.all (fun p ↦ P.stat.any fun q ↦ Nat.beq q.1 p.1 && q.2 == .fpg 0) &&
+    (bif main then Nat.blt (Nat.lor trs (Nat.lor sc ac)) (2 ^ mc) else true)
+
 end
 end LeanVM.Guest.B2C

@@ -132,7 +132,7 @@ theorem kid_segOf_sum : ∀ (ls : List ℕ) (c j : ℕ) (hc : c < ls.length), j 
 
 /-! ## A child -/
 
-variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
+variable (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Child `c` of the honest run**, as `main_loop4` reads it. -/
 def hKid (c : ℕ) : KidH where
@@ -173,11 +173,11 @@ theorem hKid_defer {c : ℕ} (hc : c < w.children.length) :
 
 /-- **Child `c`'s statement digest**, as `main_loop4` computes it, is the child's statement's. -/
 theorem hKid_pi {c : ℕ} (hc : c < w.children.length) :
-    (hKid s w c).pi (digestHalves seed).1 (digestHalves seed).2 =
-      digestHalves (statementDigest seed w.children[c].statement) := by
+    (hKid s w c).pi (digestHalves iv).1 (digestHalves iv).2 =
+      digestHalves (statementDigest iv w.children[c].statement) := by
   unfold KidH.pi
   rw [hKid_cx hc, hKid_cs hc, hKid_da hc, hKid_defer hc,
-    statementDigest_of_parts (digestBytes_eq_cells seed) (digestBytes_eq_cells _)
+    statementDigest_of_parts (digestBytes_eq_cells iv) (digestBytes_eq_cells _)
       (digestBytes_eq_cells _) (digestBytes_eq_cells _) rfl]
 
 end

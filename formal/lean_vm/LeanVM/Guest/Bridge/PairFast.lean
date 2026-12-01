@@ -16,7 +16,8 @@ public import LeanVM.Guest.Bridge.JumpCellsPack
 `pairChk extra locs n body` reads a value's cell as `locs.getD v.idx 0`, a walk of the certificate's cell
 list. `pairChkF` packs the list once into the trie the alignment context uses (`buildT`, `packGo`) and reads
 each cell from it (`locT`), after checking that every cell fits its digit; `pairChk_of_fast` gives
-`pairChk` from it, so that the generated checks (`Bridge/PairChk/`) run the trie's.
+`pairChk` from it, so that the generated checks (`Bridge/PairChk/`) run the trie's. Both read the atoms by the
+recursor (`pairAtomK`, `pairChk_of_K`).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -30,7 +31,7 @@ open LeanVM.Guest.Exec (Trie)
 packed cells' trie. -/
 noncomputable def pairChkF (extra : List (ℕ × ℕ)) (locs : List ℕ) (n : ℕ) (body : List Stmt) : Bool :=
   locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) &&
-    (buildT 32 (packGo locs 0 0)).seq fun t ↦ pairChkAt extra (locT t) n body
+    (buildT 32 (packGo locs 0 0)).seq fun t ↦ pairChkK extra (locT t) n body
 
 end
 
@@ -47,7 +48,7 @@ private theorem pairChkAt_congr {extra : List (ℕ × ℕ)} {loc₁ loc₂ : ℕ
 /-- **`pairChk` from the trie's check.** -/
 theorem pairChk_of_fast {extra : List (ℕ × ℕ)} {locs : List ℕ} {n : ℕ} {body : List Stmt}
     (h : pairChkF extra locs n body = true) : pairChk extra locs n body = true := by
-  simp only [pairChkF, Trie.seq_eq, Bool.and_eq_true] at h
+  simp only [pairChkF, Trie.seq_eq, Bool.and_eq_true, ← pairChkAt_eq_K] at h
   have hc : ∀ v, cellOk extra (locT (buildT 32 (packGo locs 0 0))) n v = cellOk extra (locs.getD · 0) n v := by
     intro v
     simp only [cellOk]

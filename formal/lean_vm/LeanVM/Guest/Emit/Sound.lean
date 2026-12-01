@@ -33,13 +33,15 @@ public section
 variable {E : Env}
 
 /-- **What a body's claims read beyond the emitter's run**, for callees among the signatures `ss`
-and returns of `nret` words: the function's bounds, each callee's contract (`CalleeOk`) at the
+and returns of `nret` words: the function's bounds, the bounds on memory known before the code's
+end (`memsAt`, which the selector tests read), each callee's contract (`CalleeOk`) at the
 arity a call names it with, the return's continuation (`RetFacts` outside `main`), `kret []` from a
 return to the caller (a tail call's, before `ret []`, the function returning nothing), and the
 cells' bound a frame address's claim reads (`blockSim_cons_fa`). -/
 structure BodyHyps (E : Env) (Kn : Prop) (ss : List Sig) (nret : ℕ) : Prop where
   ok : EnvOk E
   pre : Kn → BndHolds E.L E.fp E.X.pre
+  mem : Kn → ∀ pc < E.code.length, MemIf E.L E.fp (memsAt E.X pc)
   callee : ∀ f na nr, sigIs ss f na nr = true → CalleeOk E Kn f na nr
   ret : ∀ vs : List Core.V, vs.length = nret →
     (E.X.main = false → ∀ st k, RetFacts E st k vs → E.kret (vs.map E.σ)) ∧ (E.X.main = true → E.kret (vs.map E.σ))
@@ -71,14 +73,14 @@ theorem consSim_body (hB : BodyHyps E Kn ss nret) : ∀ (s : Core.Stmt) (b : Lis
     simp only [aritiesS, retsS, Bool.and_eq_true] at ha hr
     exact blockSim_cons (stmtSim_ite hB.ok (blockSim_body hB z ha.1 hr.1) (blockSim_body hB n ha.2 hr.2)) hb
   | .match_ x arms, _, ha, hr, _, hb =>
-    blockSim_cons (stmtSim_match hB.ok hB.pre (armsSim_body hB arms ha hr)) hb
+    blockSim_cons (stmtSim_match hB.ok hB.pre hB.mem (armsSim_body hB arms ha hr)) hb
   | .call f args rets, _, ha, _, _, hb => blockSim_cons (stmtSim_call hB.ok (hB.callee _ _ _ ha)) hb
   | .callIf c f args, _, ha, _, hrb, hb => blockSim_cons_callIf hB.ok hb (hB.callee _ _ _ ha) fun ⟨b', hb'⟩ ↦ by
     subst hb'
     simp only [retsL, retsS, Bool.and_eq_true, Nat.beq_eq, List.length_nil] at hrb
     exact hB.tail hrb.1.symm
   | .dispatch x fs args rets, _, ha, _, _, hb =>
-    blockSim_cons (stmtSim_dispatch hB.ok hB.pre fun j hj ↦
+    blockSim_cons (stmtSim_dispatch hB.ok hB.pre hB.mem fun j hj ↦
       hB.callee _ _ _ (List.all_eq_true.mp ha _ (List.getElem_mem hj))) hb
   | .ret vs, _, _, hr, _, hb => blockSim_cons (stmtSim_ret_of hB (Nat.eq_of_beq_eq_true hr)) hb
   termination_by s => sizeOf s

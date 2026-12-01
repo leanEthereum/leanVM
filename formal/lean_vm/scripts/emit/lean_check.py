@@ -1,7 +1,7 @@
 """The Lean emitter's check of the choices `gen.py` writes, test-only and outside the build: for each pack, a file
 stating `Emit.emitOk` (and `tablesOk`) of each of its functions at its choices, decided by the kernel
 (`decide +kernel`), compiled by `lean` against an existing build of `lean_vm` (`LEAN_PATH`, with
-`LeanVM.Guest.Emit.*` built). Prints the functions whose check fails. A function `conform.py` puts on the local pass
+`LeanVM.Guest.Emit.*` built). Prints the functions whose check fails. A function `conform.py` finds uncovered
 (a selector `Emit.selOk` does not bound) is left out and counted apart.
 
 Callees are written by their index (`Core.FnId`).
@@ -150,7 +150,7 @@ def main(argv):
                 print('== %s: %s fails' % (path, fns[i]))
                 bad.append(fns[i])
     n = sum(len(v) for v in files.values())
-    print('lean: %d of %d functions pass emitOk, %d on the local pass' % (n - len(bad), n, len(local)))
+    print('lean: %d of %d functions pass emitOk, %d uncovered' % (n - len(bad), n, len(local)))
     return 0 if not bad else 1
 
 

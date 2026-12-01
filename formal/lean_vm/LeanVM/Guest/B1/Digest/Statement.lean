@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `statement_digest`
 
-`statement_digest(seed_0, seed_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 32 cells: the
+`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 32 cells: the
 eight header cells, then the 24 deferred cells read at `defer`, and returns the first two cells of
 the digest. Its core function is its reference function (`sd_linked`), whose meaning is the
 statement's (`sdRef_sem`).

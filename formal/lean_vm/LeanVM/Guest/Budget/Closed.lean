@@ -20,7 +20,7 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 @[expose] public section
 
 /-- **The aggregation guest is complete within the deployed budget**: for
-every seed, statement and witness with `NodeRelation`, within the deployed limits, the caps
+every iv, statement and witness with `NodeRelation`, within the deployed limits, the caps
 agreeing, and the node's committed size at the budget
 at most `2^30`, there is a valid execution of the guest on the statement's digest within the
 verifier's size cap; each child's `verify_sub` charged `vsBoundAt Count.vsWordsOs vkBound` words
@@ -44,8 +44,8 @@ theorem guest_complete_numeric : GuestCompleteWithin (deployedBudget deployedBvA
 /-- **Every node within the deployed limits has a valid execution of the guest**
 (`GuestCompleteOnAcceptableChildren`). -/
 theorem guest_complete_on_acceptable_children : GuestCompleteOnAcceptableChildren :=
-  fun seed s w hrel hlim hok ↦
-    guest_complete_numeric seed s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
+  fun iv s w hrel hlim hok ↦
+    guest_complete_numeric iv s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
       (size_le (hlim.toB hrel) hrel.1)
 
 end
