@@ -157,11 +157,11 @@ def mz_parts(k, n, rs):
     chain = f'(Res.mnChainB_nil {f}.mzRun{len(rs)})'
     for i in reversed(range(len(rs))):
         chain = f'(Res.mnChainB_cons {f}.mzRun{i}\n    {chain})'
-    fam = fam_text(k, n, f'  rw [{f}.mz_eq]\n  exact Res.mulNzC_of_chain (List.cons_ne_nil _ _)\n    {chain}')
+    fam = fam_text(k, n, f' by\n  rw [{f}.mz_eq]\n  exact Res.mulNzC_of_chain (List.cons_ne_nil _ _)\n    {chain}')
     return data, groups, fam
 
 
-def fam_text(k, n, mul=DK):
+def fam_text(k, n, mul=' ' + DK):
     """`Fn.«k».famOk` by `EndExec.famB_of`, each of its checks one kernel evaluation (the conjunction in one evaluation
     costs several times their sum on a large body), the back-solved products' check by `mul`."""
     f = f'Fn.«{k}»'
@@ -171,7 +171,7 @@ def fam_text(k, n, mul=DK):
             f'theorem {f}.famKind : EndExec.kindB (hcertOf {n}) {n} {f}.core = true := {DK}\n'
             f'theorem {f}.famTerm : EndExec.termB (hcertOf {n}) {f}.core = true := {DK}\n'
             f'theorem {f}.famLink : EndExec.linkB hcertOf {n} {f}.core = true := {DK}\n'
-            f'theorem {f}.mulOk : Res.mulNzC (EndExec.nzOf {n}) {f}.core (mzOf {n}) = true :=\n{mul}\n'
+            f'theorem {f}.mulOk : Res.mulNzC (EndExec.nzOf {n}) {f}.core (mzOf {n}) = true :={mul}\n'
             f'theorem {f}.famOk : EndExec.famB hcertOf (xcOf {n}) (mzOf {n}) {n} {f}.core = true :=\n'
             f'  EndExec.famB_of {f}.famRes {f}.famXc {f}.famPar {f}.famKind {f}.famTerm {f}.mulOk {f}.famLink\n')
 
@@ -428,7 +428,7 @@ def emit(R, check):
                  '(`HeapModed.CertOk`).') + f'public import {NS}.Hc\n' + ''.join(f'public import {o}\n' for o in oks) +
             '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(cert) + 'end\n\nend LeanVM.Guest\n')
-        fam = ''.join(mzs[k][2] if k in mzs else fam_text(k, names[k], f'  {DK}') for k in ks)
+        fam = ''.join(mzs[k][2] if k in mzs else fam_text(k, names[k]) for k in ks)
         rmods = []
         for k in ks:
             for th in (mzs[k][1] if k in mzs else []):
