@@ -71,7 +71,7 @@ theorem step8 (hp : Placed code k) (hpre : PreV m) {g : Nat → BitVec 64} {st :
            exact h
          have hle : vlen m = iR g + 1 := by have h := hc.1; auto_vc [Keep, iR]
          have hk : ∀ j < iW g, cur m st'.data j = cur m st.data j := fun j hj => cur_keep hpre (by omega) hs (by
-           simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+           cells_simp []
            exact ⟨⟨apF hpre (by omega), nwW hpre⟩, ⟨recs_ap (nwB hpre) (a := 1) (b := 1) (by omega) (by omega)
              (by omega), nwI hpre (by omega)⟩, apH hpre (by omega), (nwH hpre).1⟩)
          have ho := Kp_store hC hRl hne' hk hst
@@ -79,8 +79,7 @@ theorem step8 (hp : Placed code k) (hpre : PreV m) {g : Nat → BitVec 64} {st :
            List.append_nil] at ho
          refine .inl ⟨h1, h2, retW hpre (SameOutside.cells (hC.wr.mono fun _ ⟨c, hc, h⟩ =>
            ⟨c, List.mem_append_left _ hc, h⟩) hs ?_) ?_ ho.symm (by omega) h3⟩
-         · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, wrC, List.cons_append,
-             List.nil_append, exists_eq_or_imp, exists_eq_left]
+         · cells_simp [wrC]
            exact ⟨.inl ⟨wi_refl _, nwW hpre⟩, .inr (.inl ⟨recs_wi (nwL hpre) (c := 1) (by omega) (by omega)
              (by omega), nwL hpre⟩), .inr (.inr ⟨wi_refl _, (nwH hpre).1⟩)⟩
          · have h := At2H.leafWord hA hm (r := 1) (j := 5) rfl (o := 16) (by decide)

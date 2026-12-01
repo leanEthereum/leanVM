@@ -241,6 +241,7 @@ public import X86.Auto.ViewFree
 public import X86.Auto.ViewInv
 public import X86.Auto.ViewKOf
 public import X86.Auto.ViewLoad
+public import X86.Auto.ViewLoop
 public import X86.Auto.ViewMatch
 public import X86.Auto.ViewMem
 public import X86.Auto.ViewSlice

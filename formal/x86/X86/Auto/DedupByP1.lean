@@ -9,7 +9,7 @@ public meta import X86.Sym
 
 At the head, the pair `v[w - 1], v[w]` carved as one 16-byte element (`carveA`), both items loaded and checked against
 the claims' count (the traps refuted), the two claims placed as the byte loop's elements (`cutB`: records of the
-claims' slice, apart since the indices differ).
+claims' slice, apart since the indices differ: `place2`, `apart2`, shared with the second phase's head).
 -/
 
 namespace X86.Auto.DedupBy
@@ -25,6 +25,27 @@ variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 omit [XHost] [AllocModel] in
 theorem cl_eq {g : Nat → BitVec 64} (hK : Keep m g) (x : BitVec 64) : g 18 + x * 64#64 = clA m x.toNat := by
   rw [hK.1]; exact rec_addr _ _ 64
+
+omit [XHost] in
+/-- Two claims placed as a byte loop's elements (regions 2 and 3), inside the claims (heap range 1). -/
+theorem place2 (hpre : PreV m) {B : Cut2H} {g' : Nat → BitVec 64} {H : List (BitVec 64 × Nat)} {j1 j2 a b : Nat}
+    (hh : B.hregs = [(2, 1), (3, 1)]) (h2 : B.rs[2]? = some (j1, 64)) (h3 : B.rs[3]? = some (j2, 64))
+    (hH : H[1]? = some (clOf m, 64 * nOf m)) (e1 : g' j1 = clA m a) (e2 : g' j2 = clA m b) (ha : a < nOf m)
+    (hb : b < nOf m) :
+    ∀ q ∈ B.hregs, ∀ b n, (B.regions g')[q.1]? = some (b, n) → ∃ x, H[q.2]? = some x ∧ Within b n x.1 x.2 :=
+  hregs_two hh h2 h3 hH (by rw [e1]; exact recs_wi (nwC hpre) (c := 1) (by omega) (by omega) (by omega))
+    (by rw [e2]; exact recs_wi (nwC hpre) (c := 1) (by omega) (by omega) (by omega))
+
+omit [XHost] in
+/-- The two claims apart. -/
+theorem apart2 (hpre : PreV m) {B : Cut2H} {g' : Nat → BitVec 64} {j1 j2 a b : Nat} (h2 : B.rs[2]? = some (j1, 64))
+    (h3 : B.rs[3]? = some (j2, 64)) (hl : B.rs.length = 4) (e1 : g' j1 = clA m a) (e2 : g' j2 = clA m b)
+    (ha : a < nOf m) (hb : b < nOf m) (hne : a ≠ b) :
+    ∀ b1 n1 b2 n2, (B.regions g')[B.rs.length - 2]? = some (b1, n1) →
+      (B.regions g')[B.rs.length - 1]? = some (b2, n2) → Apart b1 n1 b2 n2 :=
+  ap_two (by rw [hl]; exact h2) (by rw [hl]; exact h3) (by
+    rw [e1, e2]; exact recs_apart (nwC hpre) (a := 1) (b := 1) (by omega) (by omega) (by omega) (by omega)
+      (by omega) (by omega))
 
 /-- **The pair `v[w - 1], v[w]` carved** at the head, one 16-byte element. -/
 theorem carveA (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState} (hA : At2H k m 24 [] c1 (Inv1 m) g st) :
@@ -84,15 +105,8 @@ theorem cutB (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState} (hA : A
   · exact fun j hj => (cur_fr hpre hs hj).trans (hph j hj)
   · rw [cl_eq hK, hph _ hlt]; rfl
   · rw [cl_eq hK, hph _ (by omega)]; rfl
-  · exact hregs_two rfl rfl rfl (by rw [H_heap hpre rfl hK]; rfl)
-      (by rw [hF.e27]; exact recs_wi (nwC hpre) (c := 1) (by have := hF.a; omega) (by omega) (by omega))
-      (by rw [hF.e28]; exact recs_wi (nwC hpre) (c := 1) (by have := hF.b; omega) (by omega) (by omega))
-  · have hne := idx_ne hpre hlt (j := iN g - 1) (by omega) (by omega)
-    rw [idx_eq, idx_eq] at hne
-    exact ap_two rfl rfl (by
-      rw [hF.e27, hF.e28]
-      exact recs_apart (nwC hpre) (a := 1) (b := 1) (by have := hF.a; omega) (by have := hF.b; omega)
-        (by omega) (by omega) (by omega) (by omega))
+  · exact place2 hpre rfl rfl rfl (by rw [H_heap hpre rfl hK]; rfl) hF.e27 hF.e28 hF.a hF.b
+  · exact apart2 hpre rfl rfl rfl hF.e27 hF.e28 hF.a hF.b (idx_ne hpre hlt (j := iN g - 1) (by omega) (by omega))
 
 /-- **The pair's items checked, their claims placed** as the byte loop's elements. -/
 theorem stepB (hp : Placed code k) (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState}

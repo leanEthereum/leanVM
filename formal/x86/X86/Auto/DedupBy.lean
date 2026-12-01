@@ -7,7 +7,7 @@ public meta import X86.Auto.DedupByWalks
 # `Vec<usize>::dedup_by_key` (`Dedup_by_afb84cc7`): the contract
 
 The entry, then phase one's heads (`Q1`: the measure `2 len - w + 1`), then phase two's (`Q2`: `len - R`), each head's
-byte loop by its own measure (`loop1`, `loop2`).
+byte loop by `At2H.upLoop` on its counter.
 -/
 
 namespace X86.Auto.DedupBy
@@ -24,12 +24,15 @@ theorem phase1 (hp : Placed code k) (hpre : PreV m) {g : Nat → BitVec 64} {st 
   obtain ⟨g2, hA2, e2⟩ := carveA hpre hA
   refine (stepB hp hpre hA2).bind fun _ ⟨g3, hA3, e3⟩ => ?_
   rw [← e2, ← e3]
-  exact loop1 hp hpre hA3
+  exact At2H.upLoop (κ := iN) (f := fun g => (g 40).toNat) (N := 64) (Q1 k m) (fun _ _ h => h.2.2.2.1)
+    (fun _ _ => byte1 hp hpre) hA3
 
 theorem phase2 (hp : Placed code k) (hpre : PreV m) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k m 24 [] c4 (Inv4 m) g st) : Eventually (stepX) (Q2 k m (iR g)) st := by
   obtain ⟨g5, hA5, e5⟩ := carve5 hpre hA
-  refine (step5 hp hpre hA5).bind fun _ ⟨g6, hA6, e6⟩ => (loop2 hp hpre hA6).bind fun _ h => ?_
+  refine (step5 hp hpre hA5).bind fun _ ⟨g6, hA6, e6⟩ => (At2H.upLoop (κ := iR) (f := fun g => (g 41).toNat)
+    (N := 64) (fun R st => Q2 k m R st ∨ ∃ g', At2H k m 24 [] c7 (Inv7 m) g' st ∧ iR g' = R) (fun _ _ h => h.2.2.2.2.1)
+    (fun _ _ => byte2 hp hpre) hA6).bind fun _ h => ?_
   rw [← e5, ← e6]
   rcases h with q | ⟨g7, hA7, e7⟩
   · exact .done _ q

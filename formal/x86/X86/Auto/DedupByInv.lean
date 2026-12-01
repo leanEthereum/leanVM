@@ -4,6 +4,7 @@ public import X86.Auto.DedupByDefs
 public import X86.Auto.ViewFn
 public import X86.Auto.ViewSlice
 public import X86.Auto.ViewBytes
+public import X86.Auto.ViewLoop
 
 /-!
 # `dedup_by_key`: the invariants and the views kit
@@ -105,7 +106,8 @@ theorem out_cons (m : MachineData) (h : 0 < vlen m) :
 
 omit [XHost] in
 /-- Two items at different places are different indices (`L m` has no duplicates). -/
-theorem idx_ne (hpre : PreV m) {i j : Nat} (hi : i < vlen m) (hj : j < vlen m) (h : i ≠ j) : idx m i ≠ idx m j := by
+theorem idx_ne (hpre : PreV m) {i j : Nat} (hi : i < vlen m) (hj : j < vlen m) (h : i ≠ j) :
+    (cur m m i).toNat ≠ (cur m m j).toNat := by
   have hp := List.pairwise_iff_getElem.mp hpre.nd
   have e : ∀ t (ht : t < (L m).length), (L m)[t] = idx m t := fun t ht => lst_getElem ht
   rcases Nat.lt_or_gt_of_ne h with hl | hl
@@ -182,11 +184,8 @@ theorem wrIn (hpre : PreV m) : All2 (WIn (own m)) [0, 2] (wrC m) :=
     (.cons ⟨_, rfl, Nat.le_refl _, by dsimp only; have := hpre.le; omega⟩ .nil)
 
 omit [XHost] in
-theorem nwL (hpre : PreV m) : NoWrap (vp m) (8 * vlen m) := by
-  have h := nwB hpre
-  have := hpre.le
-  unfold NoWrap at h ⊢
-  omega
+theorem nwL (hpre : PreV m) : NoWrap (vp m) (8 * vlen m) :=
+  hpre.sep.nwIn (X := (vp m, 8 * vcap m)) (by simp [own]) (wi_pfx (by have := hpre.le; omega))
 
 omit [XHost] in
 /-- The pushes' slots and an item apart. -/
@@ -195,11 +194,7 @@ theorem apF (hpre : PreV m) {j : Nat} (hj : j < vcap m) : Ap (W m, 24) (recs (vp
     (hpre.sep.ap_own (i := 0) (j := 2) (x := (W m, 32)) (y := (vp m, 8 * vcap m)) rfl rfl (by decide))
 
 omit [XHost] in
-theorem nwW (hpre : PreV m) : NoWrap (W m) 24 := by
-  have := hpre.sep.nw (W m, 32) (by simp [own])
-  unfold NoWrap at this ⊢
-  dsimp only at this
-  omega
+theorem nwW (hpre : PreV m) : NoWrap (W m) 24 := hpre.sep.nwIn (X := (W m, 32)) (by simp [own]) (wi_pfx (by omega))
 
 omit [XHost] in
 theorem nwI (hpre : PreV m) {j : Nat} (hj : j < vcap m) : NoWrap (recs (vp m) 8 j 1).1 (recs (vp m) 8 j 1).2 :=
@@ -245,12 +240,11 @@ theorem Core.store {d d' : MachineData} {R w : Nat} (hC : Core m d R w) (hpre : 
   have := hpre.le
   have h1 := hC.w1
   have hk : ∀ j < vlen m, j ≠ w → cur m d' j = cur m d j := fun j hj hjw => cur_keep hpre (by omega) hs (by
-    simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+    cells_simp []
     exact ⟨⟨apF hpre (by omega), nwW hpre⟩, recs_ap (nwB hpre) (a := 1) (b := 1) (by omega) (by omega) (by omega),
       nwI hpre (by omega)⟩)
   refine ⟨SameOutside.cells hC.wr hs (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, wrC, exists_eq_or_imp,
-        exists_eq_left]
+      cells_simp [wrC]
       exact ⟨.inl ⟨wi_refl _, nwW hpre⟩, .inr ⟨recs_wi (nwL hpre) (c := 1) (by omega) (by omega) (by omega),
         nwL hpre⟩⟩), by omega, by omega, hR, ?_, fun j hj hj' => (hk j hj' (by omega)).trans (hC.tl j (by omega) hj'),
     ⟨R, by omega, hv⟩⟩

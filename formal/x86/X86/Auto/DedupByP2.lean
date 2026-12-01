@@ -65,8 +65,7 @@ theorem step5 (hp : Placed code k) (hpre : PreV m) {g : Nat → BitVec 64} {st :
   have ha : (cur m m (iR g)).toNat < nOf m := by rw [← idx_eq]; exact hpre.lt _ hRl
   have hb : (cur m st.data (iW g - 1)).toNat < nOf m := by rw [eq, ← idx_eq]; exact hpre.lt _ (by omega)
   have hne : (cur m m (iR g)).toNat ≠ (cur m st.data (iW g - 1)).toNat := by
-    have := idx_ne hpre hRl (j := q) (by omega) (by omega)
-    rwa [idx_eq, idx_eq, ← eq] at this
+    rw [eq]; exact idx_ne hpre hRl (j := q) (by omega) (by omega)
   refine hA.walk hp w5 (by walk_ret) ?_
   auto_leaves
     cut (auto_toH2 hA c6 (Inv6 m) [Inv6, Inv4, Keep, iR, iW, l2, l3]

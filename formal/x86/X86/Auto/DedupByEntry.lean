@@ -88,11 +88,8 @@ theorem retW {d' : MachineData} {w : Nat} (hpre : PreV m)
   exact (BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (cur m d' i).isLt]; rfl)).symm
 
 omit [XHost] in
-theorem nwH (hpre : PreV m) : NoWrap (hdrOf m + 16#64) 8 ∧ Wi (hdrOf m + 16#64, 8) (hdrOf m, 24) := by
-  have nh : NoWrap (hdrOf m) 24 := hpre.sep.nw (hdrOf m, 24) (by simp [own])
-  unfold NoWrap at nh
-  have e16 : (hdrOf m + 16#64).toNat = (hdrOf m).toNat + 16 := toNat_add_ofNat _ 16 (by omega)
-  exact ⟨by unfold NoWrap; omega, by dsimp only; omega, by dsimp only; omega⟩
+theorem nwH (hpre : PreV m) : NoWrap (hdrOf m + 16#64) 8 ∧ Wi (hdrOf m + 16#64, 8) (hdrOf m, 24) :=
+  hpre.sep.off (by simp [own]) (by omega) (by omega)
 
 omit [XHost] in
 /-- The length word and an item apart. -/
@@ -110,11 +107,9 @@ theorem retV {d d' : MachineData} {w : Nat} (hpre : PreV m) (hw : Wr m d.dmem)
   have := hpre.le
   refine retW hpre (SameOutside.cells (hw.mono fun _ ⟨c, hc, h⟩ => ⟨c, List.mem_append_left _ hc, h⟩) hs ?_) hl
     (ho.trans (lst_congr fun j hj => congrArg BitVec.toNat (cur_keep hpre (j := j) (by omega) hs ?_)).symm) hwl h3
-  · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, wrC, List.cons_append,
-      List.nil_append, exists_eq_or_imp, exists_eq_left]
+  · cells_simp [wrC]
     exact ⟨.inl ⟨wi_refl _, nwW hpre⟩, .inr (.inr ⟨wi_refl _, (nwH hpre).1⟩)⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-    exact ⟨⟨apF hpre (by omega), nwW hpre⟩, apH hpre (by omega), (nwH hpre).1⟩
+  · cells_simp []; exact ⟨⟨apF hpre (by omega), nwW hpre⟩, apH hpre (by omega), (nwH hpre).1⟩
 
 omit [XHost] in
 /-- **`PostV` at a return** that wrote only the pushes' slots after `Wr`, every item read. -/
@@ -165,17 +160,13 @@ theorem entry (hp : Placed code k) (hpre : PreV m) :
   refine hE.walk hp wE (by walk_ret) ?_
   auto_leaves
     ret (auto_ret hE
-         have hs := At2H.leafFr hE rfl hm (by decide +kernel)
-         have h1' : _ = _ := hc.1
-         simp only [sev_cmp, ev_lit, cmp_ult, decide_eq_true_eq, ev_hdr hpre (o := 16) (by decide)] at h1'
-         exact .inl ⟨h1, h2, retF hpre (fun _ _ => rfl) hs (out_small (by rw [← e16]; simpa using h1')) h3⟩)
+         conds hc [ev_hdr hpre (o := 16) (by decide), e16]
+         exact .inl ⟨h1, h2, retF hpre (fun _ _ => rfl) (At2H.leafFr hE rfl hm (by decide +kernel))
+           (out_small (by auto_bv)) h3⟩)
     cut (auto_toH hE c1 (Inv1 m) [Inv1, Keep, iN] with named
          pre (have hs := At2H.leafFr hE rfl hm (by decide +kernel)
-              have hv2 : 2 ≤ vlen m := by
-                have h1' : _ = _ := hc.1
-                simp only [sev_cmp, ev_lit, cmp_ult, decide_eq_false_iff_not, ev_hdr hpre (o := 16) (by decide)] at h1'
-                rw [← e16]
-                simpa using h1')
+              conds hc [ev_hdr hpre (o := 16) (by decide), e16]
+              have hv2 : 2 ≤ vlen m := by auto_bv)
          · refine (ev_hdr hpre (by decide)).trans (BitVec.eq_of_toNat_eq ?_)
            rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
            rfl
