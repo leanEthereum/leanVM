@@ -72,12 +72,12 @@ def pList (items : List String) : String :=
   if items.length < 32 then s!"[{", ".intercalate items}]"
   else s!"({" :: ".intercalate items} :: [])"
 
-def pStrs (ss : List String) : String := pList (ss.map String.quote)
+def pIds (fs : List FnId) : String := pList (fs.map toString)
 
 def pFills (o : FnOut) : List String := o.fills.map fun (a, b) => s!"({a}, {b})"
 
 def pFnOutWith (o : FnOut) (fills : String) : String :=
-  let sh := o.shared.map fun (cs, n) => s!"({pStrs cs}, {n})"
+  let sh := o.shared.map fun (cs, n) => s!"({pIds cs}, {n})"
   s!"⟨{o.len}, {pList sh}, {fills}, {o.frame}, {o.size}⟩"
 
 def pFnOut (o : FnOut) : String := pFnOutWith o (pList (pFills o))
@@ -102,13 +102,13 @@ def pLoopInfo (li : LoopInfo) : String :=
 def pKVal : KVal → String
   | .frameSize => "KVal.frameSize"
   | .const a b => s!"(KVal.const {a} {b})"
-  | .entry f => s!"(KVal.entry {f.quote})"
+  | .entry f => s!"(KVal.entry {f})"
   | .endSentinel => "KVal.endSentinel"
   | .local i => s!"(KVal.local {i})"
-  | .at f i => s!"(KVal.at {f.quote} {i})"
+  | .at f i => s!"(KVal.at {f} {i})"
 
 def pLayout (l : Layout) : String :=
-  s!"\{ entry := {pKMap String.quote toString l.entry},\n    frame := {pKMap String.quote toString l.frame},\n" ++
+  s!"\{ entry := {pKMap toString toString l.entry},\n    frame := {pKMap toString toString l.frame},\n" ++
   s!"    tablesBase := {l.tablesBase}, sentinel := {l.sentinel}, gpow := #[] }"
 
 /-- Data split into definitions: `name_c{i}`, and `name` their concatenation. -/
@@ -151,10 +151,10 @@ def outsOf (P : List TracedFn) : Except String (List FnOut) := do
     let e := emitFn pf.fn
     let fresh := t'.shared.length - t.shared.length
     unless t'.shared.drop fresh == t.shared do
-      throw s!"{tf.core.name}: the shared tables are not extended at the front"
+      throw s!"{tf.name}: the shared tables are not extended at the front"
     let fills ← e.2.toList.mapM fun (s, k) => match k with
-      | .at f i => if f == tf.core.name then pure (s, i) else throw s!"{tf.core.name}: a fill of {f}"
-      | _ => throw s!"{tf.core.name}: a fill that is no instruction of it"
+      | .at f i => if f == tf.core.id then pure (s, i) else throw s!"{tf.name}: a fill of {f}"
+      | _ => throw s!"{tf.name}: a fill that is no instruction of it"
     outs := outs.push ⟨t'.len, t'.shared.take fresh, fills, pf.fn.frameSize, e.1.code.size⟩
     t := t'
   return outs.toList
@@ -245,15 +245,15 @@ def outsFile (outs : List FnOut) : String :=
       if (pList (pFills o)).length ≤ maxDef then pFnOut o else pFnOutWith o s!"fillsG{j}") ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
-def tablesFile (loops : Loops) (sigs : SMap (Nat × Nat)) : String :=
+def tablesFile (loops : Loops) (sigs : FMap (Nat × Nat)) : String :=
   header "LeanVM.Guest.Compiled.Piece.Tables"
     "The guest's loop and signature tables, and the kernel's checks that they are the program's." ++
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Program\npublic import LeanVM.Compiler.Piece\n" ++
   "public meta import LeanVM.Compiler.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
   "set_option maxRecDepth 100000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Core\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
-  s!"/-- The guest's loop helpers. -/\ndata_lit loopsG : Loops :=\n  {pKMap String.quote pLoopInfo loops}\n\n" ++
-  s!"/-- The guest's functions' argument and return cells. -/\ndata_lit sigsG : SMap (Nat × Nat) :=\n  {pKMap String.quote pPair sigs}\n\n" ++
+  s!"/-- The guest's loop helpers. -/\ndata_lit loopsG : Loops :=\n  {pKMap toString pLoopInfo loops}\n\n" ++
+  s!"/-- The guest's functions' argument and return cells. -/\ndata_lit sigsG : FMap (Nat × Nat) :=\n  {pKMap toString pPair sigs}\n\n" ++
   "kernel_rfl loopsG_eq : loopTable guestTraced = loopsG\n\n" ++
   "kernel_rfl sigsG_eq : sigTable guestTraced = sigsG\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
@@ -441,17 +441,17 @@ def compiledFile (n : Nat) (rs : List (Nat × Nat)) (big : List Nat) (cuts : Lis
   "  rw [slotsOfOuts_eq] at hlow hfun hsize\n" ++
   "  rw [hf, show guestSlots = slotsG from rfl]\n" ++
   "  refine ⟨hlow, ?_, hsize⟩\n  rw [hfun]\n  exact functions_eq.symm\n\n" ++
-  "variable {κ : ℕ} {L : MemoryImage κ} {U : String → List E → Prop}\n\n" ++
+  "variable {κ : ℕ} {L : MemoryImage κ} {U : FnId → List E → Prop}\n\n" ++
   "/-- **At the guest**, `guest_program_sound` with the guest compiled: given every function's\nobligations, a halting run of the statement's `guestProgram` from `(g^0, 1)` makes `main`'s core body\nhold at frame `1`. -/\n" ++
   s!"theorem guest_program_sound_compiled {hb}(hκ : κ < 64)\n" ++
   "    (hobl : ∀ tf ∈ guestTraced, (guestWorld guestFns guestSlots L U).Obligations tf)\n" ++
-  "    (hU : ∀ tf ∈ guestTraced, tf.core.name = \"main\" → U \"main\" (frameWords L 1 2 (sigOf tf).1))\n" ++
+  "    (hU : ∀ tf ∈ guestTraced, tf.core.id = 1 → U 1 (frameWords L 1 2 (sigOf tf).1))\n" ++
   "    {k : ℕ} (hs : Safe guestProgram L k ⟨addressOfIndex 0, 1⟩) :\n" ++
   "    (guestWorld guestFns guestSlots L U).MainHolds :=\n" ++
   s!"  guest_program_sound (guest_compiles{hbArg}) hκ hobl hU hs\n\n" ++
   "/-- **Function `j`'s places in the guest's world** are `placedLocs j`. -/\n" ++
   s!"theorem guestWorld_locs {hb}\{j : ℕ} (hj : j < guestTraced.length) :\n" ++
-  "    (guestWorld guestFns guestSlots L U).locs (guestTraced.getD j default).core.name = placedLocs j :=\n" ++
+  "    (guestWorld guestFns guestSlots L U).locs (guestTraced.getD j default).core.id = placedLocs j :=\n" ++
   s!"  world_locs_of_pieces _ guestWorld_p loopsG_eq sigsG_eq checks_ok outs_length cfs_length (guest_pieces{hbArg}) hj\n\n" ++
   "end\nend LeanVM.Guest.Compiled\n\n" ++
   "/-- info: 'LeanVM.Guest.Compiled.guest_compiles' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n#guard_msgs in\n#print axioms LeanVM.Guest.Compiled.guest_compiles\n\n" ++
@@ -517,9 +517,9 @@ partial def pStmt : Stmt → String
   | .atom a => s!"(.atom ({pAtom a}))"
   | .ite c z nz => s!"(.ite {pV c} {pList (z.map pStmt)} {pList (nz.map pStmt)})"
   | .match_ x arms => s!"(.match_ {pV x} {pList (arms.map fun a => pList (a.map pStmt))})"
-  | .call f args rets => s!"(.call {f.quote} {pVs args} {pVs rets})"
-  | .callIf c f args => s!"(.callIf {pV c} {f.quote} {pVs args})"
-  | .dispatch x fs args rets => s!"(.dispatch {pV x} {pStrs fs} {pVs args} {pVs rets})"
+  | .call f args rets => s!"(.call {f} {pVs args} {pVs rets})"
+  | .callIf c f args => s!"(.callIf {pV c} {f} {pVs args})"
+  | .dispatch x fs args rets => s!"(.dispatch {pV x} {pIds fs} {pVs args} {pVs rets})"
   | .ret vs => s!"(.ret {pVs vs})"
 
 def pKind : Kind → String
@@ -540,7 +540,7 @@ def pTraced (tf : TracedFn) : String :=
   let loop := match tf.loop.2 with
     | some h => s!"some {h}"
     | none => "none"
-  s!"⟨⟨{tf.core.name.quote}, {pVs tf.core.params}, {pList (tf.core.body.map pStmt)}⟩,\n" ++
+  s!"⟨⟨{tf.core.id}, {pVs tf.core.params}, {pList (tf.core.body.map pStmt)}⟩, {tf.name.quote},\n" ++
   s!"    {pList (tf.trace.toList.map pEvent)}.toArray,\n    {tf.rets}, ({tf.loop.1}, {loop}),\n" ++
   s!"    {pList (tf.consts.map fun (k, c) => s!"({k}, {pE c})")}⟩"
 
@@ -592,7 +592,7 @@ def testFile (name : String) : IO String := do
     s!"/-- `{name}.py`, traced. -/\ndef prog : List TracedFn := {pList (P.map pTraced)}\n\n" ++
     s!"/-- What placement and emission give of its functions. -/\ndef outs : List FnOut := {pList (outs.map pFnOut)}\n\n" ++
     s!"/-- Its compiled functions. -/\ndef cfs : List CompiledFunction := {pList (cfs.map pCompiled)}\n\n" ++
-    "kernel_lit loops : Loops := loopTable prog\n\nkernel_lit sigs : SMap (Nat × Nat) := sigTable prog\n\n" ++
+    "kernel_lit loops : Loops := loopTable prog\n\nkernel_lit sigs : FMap (Nat × Nat) := sigTable prog\n\n" ++
     "kernel_lit lay : Layout := layoutInfo (infoOfOuts prog outs) (baseOf outs)\n\n" ++
     s!"theorem pieces : piecesIn loops sigs lay prog outs cfs.tail 0 {n} = true := by decide +kernel\n\n" ++
     s!"theorem jt : cfs.headD noFunction = ⟨\"__jump_tables\", 0, (slotsOfOuts prog outs).size,\n" ++
@@ -651,9 +651,9 @@ def pCount : LoopCount → String
 
 def pLHint : LHint → String
   | .nextFrameAddress => "LHint.nextFrameAddress"
-  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c.quote} {pCount n} {t})"
-  | .allocFrame p c => s!"(LHint.allocFrame {p} {c.quote})"
-  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {pStrs cs})"
+  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c} {pCount n} {t})"
+  | .allocFrame p c => s!"(LHint.allocFrame {p} {c})"
+  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {pIds cs})"
   | .resolved h => s!"(LHint.resolved {pRHint h})"
 
 def pHints (hs : List LHint) : String := pList (hs.map pLHint)
@@ -683,13 +683,13 @@ partial def pPStmt : PStmt → String
       s!"(PStmt.chain {pHints hs} {join} {x} {entry} {one} {sfp} {pNats firsts} " ++
       s!"{pList (stages.map fun st => pList (st.map fun a => pList (a.map pPStmt)))})"
   | .call hs c =>
-      s!"(PStmt.call {pHints hs} ⟨{c.callee.quote}, {c.nfp}, {c.entry}, {c.oc}, {pNats c.args}, " ++
+      s!"(PStmt.call {pHints hs} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {pNats c.args}, " ++
       s!"{pNats c.rets}, {pOpt pCount c.loop}, {c.tail}⟩)"
   | .loopNext hs callee nfp entry oc one args consts =>
-      s!"(PStmt.loopNext {pHints hs} {callee.quote} {nfp} {entry} {oc} {one} {pNats args} " ++
+      s!"(PStmt.loopNext {pHints hs} {callee} {nfp} {entry} {oc} {one} {pNats args} " ++
       s!"{pTriples consts})"
   | .dispatch hs callees nfp jc x entry one first args rets =>
-      s!"(PStmt.dispatch {pHints hs} {pStrs callees} {nfp} {jc} {x} {entry} {one} {first} {pNats args} {pNats rets})"
+      s!"(PStmt.dispatch {pHints hs} {pIds callees} {nfp} {jc} {x} {entry} {one} {first} {pNats args} {pNats rets})"
   | .ret hs one => s!"(PStmt.ret {pHints hs} {one})"
   | .halt hs one dest => s!"(PStmt.halt {pHints hs} {one} {dest})"
 
@@ -797,7 +797,7 @@ def planMatch (ctx : Ctx) (body : List Stmt) (i q : Nat) (st : St) : Except Stri
 /-- Function `tf`'s walk from the jump tables `t` in parts: top-level statements in runs of at most
 `maxPart` instructions, and a `match` larger than that, or a stage of a chain of `match`es, in parts
 of its own (`planMatch`). -/
-def planCuts (loops : Loops) (sigs : SMap (Nat × Nat)) (t : Tables) (tf : TracedFn) :
+def planCuts (loops : Loops) (sigs : FMap (Nat × Nat)) (t : Tables) (tf : TracedFn) :
     Except String CutPlan := do
   let ctx := ctxOf loops sigs tf
   let body := tf.core.body
@@ -890,7 +890,7 @@ def stateDef (j : Nat) (name prev : String) (prevSt st : St) (traceSize : Nat)
     chunkedDefs "Pooled loads." s!"{name}_pl" "((Nat × Nat) × Nat)" (pPool pl) ++
     chunkedDefs "Shifted pointers." s!"{name}_mats" "(Nat × List (Nat × Nat))"
       (mats.map fun (k, l) => s!"({k}, {pList (l.map pPair)})")
-  let sh := (st.tables.shared.take fresh).map fun (cs, n) => s!"({pStrs cs}, {n})"
+  let sh := (st.tables.shared.take fresh).map fun (cs, n) => s!"({pIds cs}, {n})"
   let pVOpt (o : Option (List V)) := pOpt (fun vs => pList (vs.map pV)) o
   return (defs,
     s!"/-- The walk's state at a cut. -/\nstate_lit {if name.endsWith "_end" then "full " else ""}{name} : St :=\n" ++
@@ -1018,13 +1018,13 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
     s!"public import LeanVM.Guest.Compiled.Piece.C{j}D{d}\n")
   let dataFiles := dataMods.toList.zipIdx.map fun (text, d) =>
     (s!"C{j}D{d}.lean", cutHeader s!"LeanVM.Guest.Compiled.Piece.C{j}D{d}"
-      s!"What the walk of `{tf.core.name}` adds at its cuts, part {d}."
+      s!"What the walk of `{tf.name}` adds at its cuts, part {d}."
       "public import LeanVM.Compiler.Cut\npublic meta import LeanVM.Compiler.DataLit\n" ++
       text ++ "end\nend LeanVM.Guest.Compiled.GuestPiece\n")
-  let ctxDef := s!"/-- The context `{tf.core.name}` is walked in, the length of its trace written out. -/\n" ++
+  let ctxDef := s!"/-- The context `{tf.name}` is walked in, the length of its trace written out. -/\n" ++
     s!"noncomputable def ctx{j} : Ctx := \{ ctxOf loopsG sigsG {tfT} with fuel := {tf.trace.size} }\n\n"
   let statesFile := cutHeader s!"LeanVM.Guest.Compiled.Piece.C{j}"
-    s!"The states of the walk of `{tf.core.name}` at its cuts."
+    s!"The states of the walk of `{tf.name}` at its cuts."
     (dataImports ++ "public import LeanVM.Guest.Compiled.Piece.Outs\npublic import LeanVM.Guest.Compiled.Piece.Tables\n" ++
       "public meta import LeanVM.Compiler.StateLit\n") ++
     ctxDef ++ states ++ "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
@@ -1060,19 +1060,19 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
     (match extra with | some x => s!"public import {x.mod}\n" | none => "")
   let checkFiles := groups.toList.zipIdx.map fun (g, m) =>
     (s!"C{j}P{m}.lean", cutHeader s!"LeanVM.Guest.Compiled.Piece.C{j}P{m}"
-      s!"The kernel's checks of some of the parts of the piece of `{tf.core.name}`." checkImports ++
+      s!"The kernel's checks of some of the parts of the piece of `{tf.name}`." checkImports ++
       String.join g ++ "end\nend LeanVM.Guest.Compiled.GuestPiece\n")
   if limit.isSome then
     return ((s!"C{j}.lean", statesFile) :: dataFiles ++ checkFiles, "")
   let pat := " | ".intercalate ((List.range chunks).map fun _ => "_") ++ " | c"
   let lastQ := nParts - 2
   let realCtx := s!"(ctxOf loopsG sigsG {tfT})"
-  let piece := s!"/-- The walk of function {j} (`{tf.core.name}`) to its last cut, from its parts. -/\n" ++
+  let piece := s!"/-- The walk of function {j} (`{tf.name}`) to its last cut, from its parts. -/\n" ++
     s!"theorem cut{j}_walk :\n    placeHead {tfT} {tailK} {realCtx} {initT} = .ok ((), cut{j}_{lastQ + 1}) := by\n" ++
     s!"  rw [cut{j}_ctx]\n  have h := {walk}\n  exact h\n\n" ++
     s!"theorem cut{j}_tailOk :\n    placeTail {tfT} {tailK} {realCtx} cut{j}_{lastQ + 1} = .ok ((), cut{j}_end) := by\n" ++
     s!"  rw [cut{j}_ctx]\n  exact cut{j}_p{nParts - 1}\n\n" ++
-    s!"/-- **The piece of function {j}** (`{tf.core.name}`), from its parts. -/\n" ++
+    s!"/-- **The piece of function {j}** (`{tf.name}`), from its parts. -/\n" ++
     (match extra with
       | some x => s!"theorem piece_{j} : pieceAtWith {x.name} {pieceArgs} {j} = true :=\n" ++
           s!"  pieceAtWith_of_cut cut{j}_walk cut{j}_tailOk cut{j}_head cut{j}_extra fun c hc => by\n"
@@ -1081,7 +1081,7 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
     s!"      have hn : (Data.functions.tail.getD {j} noFunction).chunks.length = {chunks} := rfl\n      rw [hn] at hc\n" ++
     s!"      rcases c with {pat}\n" ++
     s!"      exacts [{", ".intercalate ((List.range chunks).map fun c => s!"cut{j}_chunk{c}")}, absurd hc (by omega)]\n\n" ++
-    s!"/-- **Function {j}'s places** (`{tf.core.name}`): its walk's last state's. -/\n" ++
+    s!"/-- **Function {j}'s places** (`{tf.name}`): its walk's last state's. -/\n" ++
     s!"theorem placedLocs_{j} : placedLocs {j} = cut{j}_end.locs :=\n" ++
     s!"  placedLocsAt_of_cutWalk cut{j}_walk cut{j}_tailOk cut{j}_head\n\n"
   return ((s!"C{j}.lean", statesFile) :: dataFiles ++ checkFiles, piece)
@@ -1098,7 +1098,7 @@ def nativeCheck (P : List TracedFn) (outs : List FnOut) (big : List Nat) : IO Bo
   let mut ok := true
   for j in List.range P.length do
     unless big.contains j || pieceAt loops sigs l P outs cfs j do
-      IO.eprintln s!"the piece of function {j} ({(P.getD j default).core.name}) fails"
+      IO.eprintln s!"the piece of function {j} ({(P.getD j default).name}) fails"
       ok := false
   let slots := slotsOfOuts P outs
   let f0 := Data.functions.headD noFunction
@@ -1117,7 +1117,7 @@ def nativeCheck (P : List TracedFn) (outs : List FnOut) (big : List Nat) : IO Bo
 def files (P : List TracedFn) (outs : List FnOut) (extra : Option Extra) :
     Except String (List (System.FilePath × String) × List Nat) := do
   let sizes := outs.map (·.size)
-  let names := P.map (·.core.name)
+  let names := P.map (·.name)
   let (rs, big0) := ranges sizes fun j => bigNames.contains (names.getD j "")
   let cutJs := big0.filter fun j => cutNames.contains (names.getD j "")
   let big := big0.filter fun j => !cutJs.contains j
@@ -1192,7 +1192,7 @@ def main (args : List String) : IO UInt32 := do
       let nb := ((big.map fun j => outs.getD j default).map (·.size)).sum
       IO.println s!"{P.length} functions, {n} instructions; pieces of {P.length - big.length} functions, \
         {n - nb} instructions; {big.length} functions not written ({nb} instructions): \
-        {big.map fun j => (j, (P.getD j default).core.name, (outs.getD j default).size)}"
+        {big.map fun j => (j, (P.getD j default).name, (outs.getD j default).size)}"
       pure fs
   let mut bad := false
   if !test then

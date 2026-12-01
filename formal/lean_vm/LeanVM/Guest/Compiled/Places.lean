@@ -30,9 +30,9 @@ noncomputable def gWorld : World 0 :=
   ⟨guestTraced, [], #[], 0, Nat.zero_le _, fun _ => 0, fun _ _ => True⟩
 
 /-- **The places of the guest function `g`'s values**: `placeProgram guestTraced`'s. -/
-noncomputable def gLocs (g : String) : VMap Loc := gWorld.locs g
+noncomputable def gLocs (g : FnId) : VMap Loc := gWorld.locs g
 
-theorem locs_of_p {κ κ' : ℕ} {W : World κ} {W' : World κ'} (h : W.p = W'.p) (g : String) :
+theorem locs_of_p {κ κ' : ℕ} {W : World κ} {W' : World κ'} (h : W.p = W'.p) (g : FnId) :
     W.locs g = W'.locs g := by
   unfold World.locs World.placed
   rw [h]
@@ -40,12 +40,12 @@ theorem locs_of_p {κ κ' : ℕ} {W : World κ} {W' : World κ'} (h : W.p = W'.p
 theorem gWorld_p : gWorld.p = guestTraced := rfl
 
 theorem world_locs {κ : ℕ} {fns : List Lowered} {slots : Array KVal} {L : MemoryImage κ}
-    {U : String → List E → Prop} (g : String) : (guestWorld fns slots L U).locs g = gLocs g :=
+    {U : FnId → List E → Prop} (g : FnId) : (guestWorld fns slots L U).locs g = gLocs g :=
   locs_of_p (guestWorld_p.trans gWorld_p.symm) g
 
 /-- The guest world's valuation of `g` at `fp` is the valuation by `gLocs g`. -/
 theorem vf_eq {κ : ℕ} {fns : List Lowered} {slots : Array KVal} {L : MemoryImage κ}
-    {U : String → List E → Prop} (g : String) (fp : K) :
+    {U : FnId → List E → Prop} (g : FnId) (fp : K) :
     (guestWorld fns slots L U).vf g fp = valP L fp (gLocs g) := by
   unfold World.vf
   rw [world_locs]
