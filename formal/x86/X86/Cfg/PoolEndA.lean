@@ -11,7 +11,9 @@ byte of data memory, `RelP.mapped`, and the dispatcher returns with its `%fs` ba
 return (`DispatchPostA`) keeps the bytes data memory at its entry when `A` is them.
 
 `entryGhost`: an explicit ghost meeting `EntryOwn` at a dispatch's entry from the idle pool (`entryOwn_ghost`), so
-`entryG` holds of it with the entry's registry (`entryG_ghost`); `entryR_entryG`: the lift's `EntryR` of `entryG`.
+`entryGX` (`entryG` without its no-zero-sized-block clause, which only allocating families need) holds of it with the
+entry's registry (`entryGX_ghost`); `entryRX_entryGX`: the lift's `EntryRX` of `entryGX` for tasks that do not
+allocate; `entryR_entryG`: the lift's `EntryR` of `entryG`.
 -/
 
 namespace X86.Conc.Rel
@@ -23,6 +25,13 @@ open Std X86.End X86.Conc.Pool
 variable [Host]
 
 /-! ## Keeping data memory -/
+
+/-- **The entry ghost's predicate without its no-zero-sized-block clause**: `entryG` for families that do not
+allocate. -/
+def entryGX (e : Env) (F : TaskFamily) (R0 : MachineData → BitVec 64 → Option Nat) (σ : CState) (t : Thread)
+    (g : Ghost) : Prop :=
+  ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧ EntryOwn e F σ t g ws ∧
+    ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
 
 /-- **The pool's model keeping `A` data memory and the dispatcher's `%fs` base `fs`.** -/
 def poolMA (e : Env) (A : BitVec 64 → Prop) (fs : BitVec 64) : PoolModel where
@@ -48,10 +57,10 @@ theorem poolCode2R_A {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat} {R0 : Ma
     (hctx : ∀ σ t ws wk pub qw (T : Nat), DispatchPre (poolM e) F D σ e.i0 t → IdleP e σ ws wk pub qw →
       Mem.loadInt σ.mem numThreadsAddr 8 = some (T : Int) → T ≤ 2 ^ 32 →
       CtxOk (ctxOf e F D σ t ws T) ∧ PoolSegs (ctxOf e F D σ t ws T)) :
-    PoolCode2R (poolMA e A fs) (poolO e O2) e.errno D F (entryG e F R0) := by
+    PoolCode2R (poolMA e A fs) (poolO e O2) e.errno D F (entryGX e F R0) := by
   intro σ i t g hpreA hG
   have hpre := dispatchPre_ofA hpreA
-  obtain ⟨ws, wk, pub, qw, hI, hown, -, -⟩ := hG
+  obtain ⟨ws, wk, pub, qw, hI, hown, -⟩ := hG
   obtain rfl := dispatchPre_main he hpre
   obtain ⟨T, -, hT32, hTl, -⟩ := hI.num
   obtain ⟨hc, hs⟩ := hctx σ t ws wk pub qw T hpre hI hTl hT32
@@ -95,7 +104,7 @@ theorem poolCode2R_ofA {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat}
     (hX : ExtTraps (poolO e O2)) (hok : ProgStoresOk) (hf : FamCtx e F D)
     (hent : ∀ σ t, DispatchPre (poolM e) F D σ e.i0 t → EntryCtx F D (dstate σ t) ∧ StaticsCtx e F D σ t)
     (hseg : ∀ c : Ctx, c.toEnv = e → CtxOk c → PoolSegs c) :
-    PoolCode2R (poolMA e A fs) (poolO e O2) e.errno D F (entryG e F R0) :=
+    PoolCode2R (poolMA e A fs) (poolO e O2) e.errno D F (entryGX e F R0) :=
   poolCode2R_A A fs he hX hok (fun σ t ws _ _ _ _ hpre _ hTl hT32 ↦
     have hc := ctxOk_of hf hpre (hent σ t hpre).1 (hent σ t hpre).2 ws hTl hT32
     ⟨hc, hseg _ rfl hc⟩)
@@ -170,12 +179,19 @@ theorem entryOwn_ghost {e : Env} {F : TaskFamily} {D : Nat} {σ : CState} {t : T
     simp only [entryGhost, hm', h1, hc, ↓reduceIte]
     exact congrArg Owner.thread (wTid_none h4)
 
-/-- **`entryG` of the entry ghost**, the registry the entry's, no zero-sized block. -/
-theorem entryG_ghost {e : Env} {F : TaskFamily} {D : Nat} {σ : CState} {t : Thread} {ws : List WkD}
+/-- **`entryGX` of the entry ghost**, the registry the entry's. -/
+theorem entryGX_ghost {e : Env} {F : TaskFamily} {D : Nat} {σ : CState} {t : Thread} {ws : List WkD}
     {wk : List Wk} {pub : Nat} {qw : Nat → Nat} (hpre : DispatchPre (poolM e) F D σ e.i0 t)
-    (hI : IdleP e σ ws wk pub qw) (hPN : ∀ p, poolB p → ¬ InRange numThreadsAddr 8 p)
-    (hz : ∀ q, σ.live q ≠ some 0) : entryG e F (fun _ ↦ σ.live) σ t (entryGhost e F σ t ws) :=
-  ⟨ws, wk, pub, qw, hI, entryOwn_ghost hpre hI hPN, hz, fun _ _ _ ↦ rfl⟩
+    (hI : IdleP e σ ws wk pub qw) (hPN : ∀ p, poolB p → ¬ InRange numThreadsAddr 8 p) :
+    entryGX e F (fun _ ↦ σ.live) σ t (entryGhost e F σ t ws) :=
+  ⟨ws, wk, pub, qw, hI, entryOwn_ghost hpre hI hPN, fun _ _ _ ↦ rfl⟩
+
+/-- **The lift's entry facts of `entryGX`**, for tasks that do not allocate (no allocator entry). -/
+theorem entryRX_entryGX (e : Env) (F : TaskFamily) (R0 : MachineData → BitVec 64 → Option Nat) :
+    EntryRX (fun _ ↦ none) F R0 (entryGX e F R0) := by
+  rintro σ t g ⟨ws, wk, pub, qw, -, hown, hR⟩
+  exact ⟨fun p k hn ho ↦ (by rw [hown.2.1 p hn] at ho; cases ho), fun ⟨_, h⟩ ↦ absurd h Bool.false_ne_true,
+    hR⟩
 
 /-- **The lift's entry facts of `entryG`.** -/
 theorem entryR_entryG (e : Env) (F : TaskFamily) (R0 : MachineData → BitVec 64 → Option Nat) :

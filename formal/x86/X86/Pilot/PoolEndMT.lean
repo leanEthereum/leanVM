@@ -9,9 +9,9 @@ public import X86.Cfg.ConcLiftRNoAlloc
 # `dispatch` at thread 0's call on the multithreaded machine
 
 **The pool at thread 0's level** (`MTInv e fs σ`, thread 0's `%fs` base `fs`): the idle pool (`poolM`'s invariant),
-no zero-sized live block (the lift's `EntryR`), `POOL` data memory and apart from `NUM_THREADS`, thread 0's `%fs` base
-`fs`, its `IN_TASK` and `errno` apart from `POOL` and `NUM_THREADS`, its `errno` data memory. It holds at the end
-statement's entry (`mtInv_entry`, given `published` zero and no zero-sized block: neither is in `PreMT`), gives
+`POOL` data memory and apart from `NUM_THREADS`, thread 0's `%fs` base `fs`, its `IN_TASK` and `errno` apart from
+`POOL` and `NUM_THREADS`, its `errno` data memory. It holds at the end statement's entry (`mtInv_entry`, given
+`published` zero, which `PreMT` does not state), gives
 `StaticsCtx` at a dispatch entry (`MTInv.staticsCtx`), and is restored by `dispatch`'s return (`MTInv.post`).
 
 **What a call needs** (`MTEntry`), beyond `DispatchKit.Pre`: the tasks' contracts with their stores named
@@ -21,7 +21,8 @@ and the window apart from the pool's bytes (`usesFn`).
 
 **The contract** (`DispatchSpecMT O e D`): from thread 0 at `dispatch`'s entry with `Pre`, `MTEntry` and `MTInv`, the
 disciplined SC machine from the entry ghost (`entryGhost`) inevitably reaches `dispatch`'s return (`MTPost`:
-`DispatchPostA` for the pool model keeping the entry's data memory and `fs`, no zero-sized block) or Abort.
+`DispatchPostA` for the pool model keeping the entry's data memory and `fs`) or Abort. The families here do not
+allocate, so the lift runs with no allocator entry and asks no zero-sized-block fact (`EntryRX`).
 `dispatchSpecMT_end`: the binary meets it at `endOracle`, given stage 3's `PoolSegs`; `dispatchMT_tso`: the same on
 x86-TSO from the machine with empty buffers (`tsoReduction3`).
 -/
@@ -38,7 +39,6 @@ variable [Host]
 /-- **The pool at thread 0's level**, thread 0's `%fs` base `fs`. -/
 structure MTInv (e : Env) (fs : BitVec 64) (σ : CState) : Prop where
   idle : (poolM e).Inv σ
-  nozero : ∀ q, σ.live q ≠ some 0
   poolMapped : ∀ p, poolB p → (σ.mem.get? p).isSome
   poolNum : ∀ p, poolB p → ¬ InRange numThreadsAddr 8 p
   fsEq : ∀ t, σ.threads e.i0 = some t → t.fs = fs
@@ -57,15 +57,22 @@ theorem MTInv.staticsCtx {e : Env} {fs : BitVec 64} {σ : CState} (h : MTInv e f
 def mappedAt (σ : CState) (p : BitVec 64) : Prop := (σ.mem.get? p).isSome
 
 /-- **At `dispatch`'s return** from the entry `σ`, `t` with thread 0's `%fs` base `fs`: `DispatchPostA` for the pool
-model keeping the entry's data memory and `fs`, and no zero-sized live block. -/
+model keeping the entry's data memory and `fs`. -/
 def MTPost (e : Env) (D : Nat) (F : Family) (σ : CState) (t : Thread) (fs : BitVec 64) (σ' : CState) : Prop :=
-  DispatchPostA (poolMA e (mappedAt σ) fs) (toConc F (dstate σ t)) (D + F.S) σ e.i0 t σ' ∧ ∀ q, σ'.live q ≠ some 0
+  DispatchPostA (poolMA e (mappedAt σ) fs) (toConc F (dstate σ t)) (D + F.S) σ e.i0 t σ'
+
+omit [Host] in
+/-- **The pool's join is `DispatchKit`'s** (`toConc` families do not allocate: the fresh-block clause dropped). -/
+theorem joined_of_concA {F : Family} {m m' : MachineData} (h : JoinedA (toConc F m) m m') : Joined F m m' := by
+  obtain ⟨⟨ts, hts, r, hr, -⟩, -⟩ := h
+  exact ⟨ts, hts, fun t ht ↦ ⟨(r t).1, (r t).2, taskIn_of_view (hr t ht).1, (hr t ht).2.1,
+    fun p hp ↦ (hr t ht).2.2 p (.inl hp)⟩⟩
 
 /-- **`MTInv` after a dispatch.** -/
 theorem MTInv.post {e : Env} {fs : BitVec 64} {σ σ' : CState} (h : MTInv e fs σ) {D : Nat} {F : Family}
     {t : Thread} (hp : MTPost e D F σ t fs σ') : MTInv e fs σ' := by
-  obtain ⟨⟨_, _, _, _, _, _, _, hI, -⟩, hz⟩ := hp
-  exact ⟨hI.1, hz, fun p hb ↦ hI.2.1 p (h.poolMapped p hb), h.poolNum, hI.2.2, h.statics,
+  obtain ⟨_, _, _, _, _, _, _, hI, -⟩ := hp
+  exact ⟨hI.1, fun p hb ↦ hI.2.1 p (h.poolMapped p hb), h.poolNum, hI.2.2, h.statics,
     fun p hp ↦ hI.2.1 p (h.errMapped p hp)⟩
 
 end
@@ -84,11 +91,11 @@ theorem not_inRange_of_apart {a b p : BitVec 64} {n k : Nat} (h : Apart a n b k)
 section
 variable [Host] [AllocModel]
 
-/-- **`MTInv` at the multithreaded statement's entry**, thread 0 alone, given `published` zero and no zero-sized live
-block (neither is among `PreMT`'s facts). -/
+/-- **`MTInv` at the multithreaded statement's entry**, thread 0 alone, given `published` zero (not among `PreMT`'s
+facts). -/
 theorem mtInv_entry {T : Target} {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
     {stack : Nat} {σ : CState} {t : Thread} (hpre : PreMT T errno σ t) (hs : Single σ t)
-    (hpub : ∀ i < 4, σ.mem.get? (poolAddr + BitVec.ofNat 64 (0x34 + i)) = some 0) (hz : ∀ q, σ.live q ≠ some 0) :
+    (hpub : ∀ i < 4, σ.mem.get? (poolAddr + BitVec.ofNat 64 (0x34 + i)) = some 0) :
     MTInv (endEnv stk img errno stack) t.fs σ := by
   have ha := hpre.pre.1
   obtain ⟨hpm, hpn, -⟩ := ha.statics poolAddr 72 (by simp [staticsOf])
@@ -104,7 +111,6 @@ theorem mtInv_entry {T : Target} {stk : Nat} {img : List UInt8} {errno : BitVec 
   refine
     { idle := ⟨[], [], 0, fun _ ↦ 0, PoolGate.idleP_preMT (e := endEnv stk img errno stack) hpre hs.1 hs.2.1 hs.2.2
         hpub fun _ ↦ 0⟩
-      nozero := hz
       poolMapped := fun p hb ↦ mapped_inR hpm (hb72 p hb)
       poolNum := fun p hb ↦ not_inRange_of_apart hPN hpn hnn (hb72 p hb)
       fsEq := fun u hu ↦ by obtain rfl := Option.some.inj (hs.1.symm.trans hu); rfl
@@ -182,12 +188,14 @@ theorem dispatchSpecMT_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.stati
   obtain ⟨ws, wk, pub, qw, hIP⟩ := hI.idle
   have hpre := dispatchPre_mt ht hrun hpc hP hE hI
   have hX := extTraps_endOracle h stk img errno AllocModel.stack
-  have hAI := allocInA_endOracle (allocPoolApart_bin h) stk img errno AllocModel.stack
+  have hAI : AllocInA (endOracle stk img errno AllocModel.stack) AllocModel.stack (fun _ ↦ none) errno :=
+    fun _ h ↦ absurd h Bool.false_ne_true
   have hC := poolCode2R_end h hst hA hce hP hD hE.S hE.n hE.fn hE.mapped hE.ro0 rfl
     (hI.staticsCtx ht fun p hp ↦ ⟨hE.numWin p hp, hE.numOut p hp⟩) hseg (mappedAt σ) fs (fun _ ↦ σ.live)
-  exact ⟨_, dispatchLiftRZ (progStoresOk_bin h) hX (keepsRunning_endOracle stk img errno AllocModel.stack)
-    (invNorm_poolMA _ _ _) hAI ((MTLiftS.taskSpecsS_of_tasksWS hE.tasks).toSR hX hAI) (tileDisjoint_of_pre hP)
-    (entryR_entryG _ _ _) hC hpre (entryG_ghost (dispatchPre_ofA hpre) hIP hI.poolNum hI.nozero)⟩
+  exact ⟨_, eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_left And.left) (dispatchLiftRZ (progStoresOk_bin h) hX
+    (keepsRunning_endOracle stk img errno AllocModel.stack) (invNorm_poolMA _ _ _) hAI
+    ((MTLiftS.taskSpecsS_of_tasksWS hE.tasks).toSR hX hAI) (tileDisjoint_of_pre hP) (entryRX_entryGX _ _ _) hC hpre
+    (entryGX_ghost (dispatchPre_ofA hpre) hIP hI.poolNum))⟩
 
 omit [AllocModel] in
 /-- **The contract on x86-TSO**: from the machine with empty buffers, every schedule reaches a state coupled to an SC

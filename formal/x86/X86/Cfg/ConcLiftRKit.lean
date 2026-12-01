@@ -108,7 +108,8 @@ structure RelR (stack : Nat) (ext : Int64 → Option AllocFn) (errno : BitVec 64
   roOwn : RoOwn F m0 x.1.2
   clean : ∀ j q, pf j = some q → x.1.2.dirty j = false
   ufree : ∀ p k, σr.mem.get? p = none → gr.own p ≠ .thread k
-  nozero : ∀ r, σr.live r ≠ some 0
+  /-- No zero-sized block, when tasks may allocate. -/
+  nozero : HasAlloc ext → ∀ r, σr.live r ≠ some 0
   fown : ∀ j q p k, pf j = some q → freshR q p → x.1.2.own p ≠ .thread k
   entry : ∀ r, (F.ro m0 r ∨ F.out 0 F.n m0 r) → (m0.dmem.get? r).isSome →
     (x.1.1.mem.get? r).isSome ∧ σr.live r = R0 m0 r

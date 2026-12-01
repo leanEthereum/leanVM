@@ -137,7 +137,7 @@ theorem RelR.mem_congr (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {σ' 
       cases h : σr.mem.get? p with
       | none => rfl
       | some v => have := (hdom p).mpr (by rw [h]; rfl); rw [hn] at this; cases this)
-    nozero := fun r ↦ by rw [hl]; exact hrel.nozero r
+    nozero := fun hZ r ↦ by rw [hl]; exact hrel.nozero hZ r
     entry := fun r h1 h2 ↦ by rw [hl]; exact hrel.entry r h1 h2
     errB := fun j q hq p he ↦ by
       obtain ⟨e1, e2, e3⟩ := hrel.errB j q hq p he

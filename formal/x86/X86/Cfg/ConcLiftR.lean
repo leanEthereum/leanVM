@@ -218,6 +218,22 @@ def EntryR (F : TaskFamily) (R0 : MachineData → Reg) (G : CState → Thread �
   ∀ σ t g, G σ t g → (∀ p k, σ.mem.get? p = none → g.own p ≠ .thread k) ∧ (∀ q, σ.live q ≠ some 0) ∧
     ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
 
+omit [Host] in
+/-- The allocator has an entry: tasks may call it. -/
+def HasAlloc (ext : Int64 → Option AllocFn) : Prop := ∃ a, (ext a).isSome
+
+omit [Host] in
+/-- **`EntryR` for the allocator `ext`**: no zero-sized block asked only when tasks may allocate (`HasAlloc ext`). -/
+def EntryRX (ext : Int64 → Option AllocFn) (F : TaskFamily) (R0 : MachineData → Reg)
+    (G : CState → Thread → Ghost → Prop) : Prop :=
+  ∀ σ t g, G σ t g → (∀ p k, σ.mem.get? p = none → g.own p ≠ .thread k) ∧ (HasAlloc ext → ∀ q, σ.live q ≠ some 0) ∧
+    ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
+
+omit [Host] in
+theorem EntryR.x {F : TaskFamily} {R0 : MachineData → Reg} {G : CState → Thread → Ghost → Prop} (h : EntryR F R0 G)
+    (ext : Int64 → Option AllocFn) : EntryRX ext F R0 G := fun σ t g hg ↦
+  ⟨(h σ t g hg).1, fun _ ↦ (h σ t g hg).2.1, (h σ t g hg).2.2⟩
+
 /-- `dispatch`'s contract on the disciplined SC machine, tasks allocating: `ConcDispatchDA`, the goal reached or Abort
 (an allocation request failed). -/
 def ConcDispatchR (P : PoolModel) (O : Oracle) (D : Nat) (F : TaskFamily) (G : CState → Thread → Ghost → Prop) :
