@@ -318,8 +318,11 @@ after_tables=(count_vsos)
 after_decoder=(deployed tables)
 # `guest-oblgen` reads the core data and B1's `openingQueriesLoops` (written by `whir-queries`).
 after_backend_obl=(core_ir whir_queries)
-after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
-after_cpleval=(pieces_test) after_kernel=(pieces_test)
+# `guest-traced` and `guest-pieces` read the expanded guest and the exported functions; the pieces' modules
+# import `Traced.lean`, which `guest-cpleval` and `guest-kernel` import with the pieces' layout and the
+# back end's tables (`deployed`) and table of places (`decoder`).
+after_traced=(export) after_pieces=(export) after_pieces_test=(pieces)
+after_cpleval=(traced pieces deployed decoder) after_kernel=(traced pieces deployed decoder)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
   local mods
