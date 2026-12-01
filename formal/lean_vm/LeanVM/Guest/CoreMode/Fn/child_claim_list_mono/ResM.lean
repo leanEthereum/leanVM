@@ -43,7 +43,7 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1.Digest (mlNames ml_idx ml_all mlOk mono136_idx mono17_idx)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
