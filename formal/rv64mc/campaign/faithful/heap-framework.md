@@ -211,9 +211,11 @@ Lemmas that change:
 - `Env.Frame.trans`: becomes `FrameH.trans`.
 - `Windows.heap` (an access in `[NEXT, heapEnd)` is in a window): becomes "an access in `[alloc.bottom, alloc.top)`".
 - `Windows.nextAddr`: becomes `Windows.alloc`.
-- `Env.lowerHeap` and the `HoldsT.within` budget lemmas (`Core/HoldsB.lean`): restated over `Room`.
+- `Env.lowerHeap` and the `HoldsT.within` budget lemmas (`Core/HoldsB.lean`): dropped, not restated. With `τ` and `D` explicit in `HeapPost`, a contract states its bound itself, so the `lowerHeap` device that derived `NEXT`'s bound from a family of contracts is not needed (review F1, R2-3).
 
-What stays: `HoldsT`'s statement form, the `Stop` mechanism, `Windows.callee`, `stack`, `stackObj`, `heapObj`, `data`, `dataSub` and `noCodeAt`.
+What stays: the `Stop` mechanism and the windows lemmas `callee`, `stack`, `stackObj`, `heapObj`, `data`, `dataSub` and `noCodeAt`. `Holds` gains the write-set parameter `W`, so `HoldsT`'s signature changes: every combinator over it (`call`, `mono_need`, `mono_stop`, and `mono_post` for the write set) is re-proved over `W`, not reused (R2-3).
+
+**As built (pilot P0, deliverable 0).** New modules, today's `Core` untouched: `CoreH/Env.lean` (`EnvH`, `AllocEnv.Fields`, the image's `AllocEnv.image`), `CoreH/Holds.lean` (`FrameW`, `StackW`, `HoldsH`, `HoldsH.call`, `FrameW.refl`, `FrameW.setMem_stack`, `FrameW.trans`), `CoreH/HoldsT.lean` (`WindowsH`, `HoldsTH`, `HoldsTH.call`, `mono_need`, `mono_stop`, `mono_post`, `WindowsH.heap`, `WindowsH.alloc`), `CoreH/Contract.lean` (`HeapW`, `ContractH`, `ContractTH`), `CoreH/Tactic.lean` (`rv_frameW`, `rv_staticH`, `rv_windowsH`: what `rv_symT`'s closer does for `Env.Frame`, `Env.Static` and `Windows` by name), `Heap/Ghost.lean` (R2-1, R2-5). `AllocEnv.Ok` takes `stackLimit`, `staticLo`, `staticHi` (R2-2), and `MayWriteH`, `FrameH` take `stackLimit`, so `Heap/Frame.lean` no longer imports today's `Env`. `WindowsH` has `alloc_ge` and `heap_ge` for `NEXT`'s three fields; the static's alignment and its fields' offsets are `AllocEnv.Fields`, an `EnvH` field, so `WindowsH` holds only what depends on the windows.
 
 ### 5.4 A function's contract
 
@@ -226,7 +228,7 @@ With the changed `Holds` of 5.3, a function `f` with peak `P_f` and drift `D_f` 
   (W := fun regs m => MayWriteH env ae live own (regs .x2) (Out regs m))
 ```
 
-The total one replaces `Room` in the precondition by `Stop := HeapStop ae τ P_f`.
+The total one replaces `Room` in the precondition by `Stop := HeapStop ae τ P_f`. Sort-loop regions (`Bytecode::new` and what it inlines) get only the no-abort contract (review F1, R2-4): the total one's unconditional `D_f` needs room that a run without `Room` lacks, and it is not needed, because `main` enters `Bytecode::new` on the fresh heap with fewer than `2^24` words, where `Room` holds whether or not the rest of the input decodes.
 
 - **Room is distinct from the bound.**
   - `P_f` is what `Canon.alloc_ok` needs at every allocation inside.

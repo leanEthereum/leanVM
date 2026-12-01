@@ -45,7 +45,8 @@
   * `countingSortT_sortLoop`
 -/
 
-import Rv64mc.Core.HoldsB
+import LprogRiscV.Lsym
+import Mathlib.Algebra.BigOperators.Group.List.Basic
 import Rv64mc.Heap.SortLoop
 
 namespace Rv64mc.Heap
@@ -69,12 +70,13 @@ structure AllocEnv where
   bottom : Nat
   top : Nat
 
-/-- The allocator's layout is sane for `env`: the heap starts above `0`, the static lies outside the heap, below the
-stack and outside `env.Static`'s range. -/
-def AllocEnv.Ok (env : Env) (ae : AllocEnv) : Prop :=
+/-- The allocator's layout is sane for an environment whose stack reaches down to `stackLimit` and whose static data
+lie in `[staticLo, staticHi)`: the heap starts above `0`, the static lies outside the heap, below the stack and outside
+the static data. Over the three words rather than an `Env`, so that an `Env` can carry it as a field. -/
+def AllocEnv.Ok (stackLimit staticLo staticHi : Word) (ae : AllocEnv) : Prop :=
   0 < ae.bottom ∧ ae.bottom ≤ ae.top ∧ (ae.heap + ae.statSize ≤ ae.bottom ∨ ae.top ≤ ae.heap) ∧
-    ae.heap + ae.statSize ≤ env.stackLimit.toNat ∧
-    (ae.heap + ae.statSize ≤ env.staticLo.toNat ∨ env.staticHi.toNat ≤ ae.heap)
+    ae.heap + ae.statSize ≤ stackLimit.toNat ∧
+    (ae.heap + ae.statSize ≤ staticLo.toNat ∨ staticHi.toNat ≤ ae.heap)
 
 /-- The guest's heap. -/
 def AllocEnv.Guest (ae : AllocEnv) : Prop := ae.bottom = 0x20000000 ∧ ae.top = 0x78000000
@@ -238,25 +240,25 @@ theorem HeapPost.trans {ae : AllocEnv} {live own : List Hole} {τ D₁ D₂ : Na
 
 /-- The words a call may write: its own stack below the entry stack pointer `top`, `out`, the allocator's static,
 and the heap's words outside the protected blocks. -/
-def MayWriteH (env : Env) (ae : AllocEnv) (live own : List Hole) (top : Word) (out : Word → Prop) (a : Word) :
-    Prop :=
-  (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat) ∨ out a ∨
+def MayWriteH (stackLimit : Word) (ae : AllocEnv) (live own : List Hole) (top : Word) (out : Word → Prop)
+    (a : Word) : Prop :=
+  (stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat) ∨ out a ∨
     (ae.heap ≤ a.toNat ∧ a.toNat < ae.heap + ae.statSize) ∨
     (ae.bottom ≤ a.toNat ∧ a.toNat < ae.top ∧ ¬ Prot live own a.toNat)
 
 /-- **The memory frame**: every word outside the write set is kept. Outside the heap and the allocator's static this
 is `Env.Frame`'s; inside the heap only the protected blocks are kept. -/
-def FrameH (env : Env) (ae : AllocEnv) (live own : List Hole) (top : Word) (out : Word → Prop)
+def FrameH (stackLimit : Word) (ae : AllocEnv) (live own : List Hole) (top : Word) (out : Word → Prop)
     (m m' : MachineState) : Prop :=
-  ∀ a, ¬ MayWriteH env ae live own top out a → m'.getMem a = m.getMem a
+  ∀ a, ¬ MayWriteH stackLimit ae live own top out a → m'.getMem a = m.getMem a
 
 /-- **Frames compose**: a callee protecting at least what the caller protects, from a stack top no higher, writing
 `out'` within the caller's write set. -/
-theorem FrameH.trans {env : Env} {ae : AllocEnv} {live own live₁ own₁ : List Hole} {top top' : Word}
-    {out out' : Word → Prop} {m m₁ m₂ : MachineState} (h₁ : FrameH env ae live own top out m m₁)
-    (h₂ : FrameH env ae live₁ own₁ top' out' m₁ m₂) (hprot : ∀ a, Prot live own a → Prot live₁ own₁ a)
-    (htop : top'.toNat ≤ top.toNat) (hout : ∀ a, out' a → MayWriteH env ae live own top out a) :
-    FrameH env ae live own top out m m₂ := fun a ha => by
+theorem FrameH.trans {stackLimit : Word} {ae : AllocEnv} {live own live₁ own₁ : List Hole} {top top' : Word}
+    {out out' : Word → Prop} {m m₁ m₂ : MachineState} (h₁ : FrameH stackLimit ae live own top out m m₁)
+    (h₂ : FrameH stackLimit ae live₁ own₁ top' out' m₁ m₂) (hprot : ∀ a, Prot live own a → Prot live₁ own₁ a)
+    (htop : top'.toNat ≤ top.toNat) (hout : ∀ a, out' a → MayWriteH stackLimit ae live own top out a) :
+    FrameH stackLimit ae live own top out m m₂ := fun a ha => by
   rw [← h₁ a ha]
   refine h₂ a fun hw => ha ?_
   rcases hw with h | h | h | ⟨hl, hh, hp⟩
@@ -267,9 +269,9 @@ theorem FrameH.trans {env : Env} {ae : AllocEnv} {live own live₁ own₁ : List
 
 /-- A word outside the heap and the allocator's static, the stack below `top` and `out` is kept: `Env.Frame`'s
 guarantee for the caller's stack, the static data and the input region. -/
-theorem FrameH.keeps {env : Env} {ae : AllocEnv} {live own : List Hole} {top : Word} {out : Word → Prop}
-    {m m' : MachineState} (h : FrameH env ae live own top out m m') {a : Word}
-    (hs : ¬ (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat)) (ho : ¬ out a)
+theorem FrameH.keeps {stackLimit : Word} {ae : AllocEnv} {live own : List Hole} {top : Word}
+    {out : Word → Prop} {m m' : MachineState} (h : FrameH stackLimit ae live own top out m m') {a : Word}
+    (hs : ¬ (stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat)) (ho : ¬ out a)
     (hh : a.toNat < ae.bottom ∨ ae.top ≤ a.toNat) (hst : a.toNat < ae.heap ∨ ae.heap + ae.statSize ≤ a.toNat) :
     m'.getMem a = m.getMem a :=
   h a fun hw => by rcases hw with h | h | h | h <;> first | exact hs h | exact ho h | omega
