@@ -29,6 +29,7 @@ pub(super) fn coord_kind(c: &Coord) -> usize {
         Coord::Public(_) => 4,
         Coord::Prod(..) => 5,
         Coord::Sum(..) => 6,
+        Coord::Lin(..) | Coord::Quad(..) => unreachable!("only a circuit's tables carry an arbitrary coefficient"),
     }
 }
 
@@ -57,6 +58,7 @@ pub(super) fn push_coord_terms(c: &Coord, base: usize, terms: &mut Vec<Term>) {
             return;
         }
         Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
+        Coord::Lin(..) | Coord::Quad(..) => unreachable!("only a circuit's tables carry an arbitrary coefficient"),
     };
     terms.push(Term {
         kind: coord_kind(c),

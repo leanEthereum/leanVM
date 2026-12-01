@@ -26,13 +26,13 @@ use primitives::transcript::ProverState;
 pub struct Form {
     pub coeffs: Vec<F128>,
     /// `(a, b, q)`, in the table's local column indices.
-    pub(crate) prods: Vec<(usize, usize, F128)>,
+    pub prods: Vec<(usize, usize, F128)>,
     pub constant: F128,
 }
 
 impl Form {
     /// The zero form over `n_cols` columns.
-    pub(crate) fn new(n_cols: usize) -> Self {
+    pub fn new(n_cols: usize) -> Self {
         Self {
             coeffs: vec![F128::ZERO; n_cols],
             prods: Vec::new(),
@@ -85,13 +85,13 @@ impl Form {
 
 /// One table's columns' evaluations at the sumcheck's point `χ_{<τ_j}`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Claims {
+pub struct Claims {
     pub chi: Vec<F128>,
     pub evals: Vec<F128>,
 }
 
 /// One table in the batch.
-pub(crate) struct Air<'a> {
+pub struct Air<'a> {
     pub tau: usize,
     /// Its committed columns, `2^tau` values each, read in place.
     pub cols: &'a [&'a [F64]],
@@ -112,7 +112,7 @@ pub fn xi_offsets(n_constraints: impl Iterator<Item = usize>) -> Vec<usize> {
 
 /// Prove what every table's summand sums to against `eq(ζ_{<τ}, ·)`, as one sumcheck over `τ_max` variables, the `eq`
 /// point `zeta` (the bus GKR's `ζ`). Returns each table's column claims, in input order.
-pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Vec<Claims> {
+pub fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Vec<Claims> {
     let n = airs.iter().map(|a| a.tau).max().unwrap_or(0);
     debug_assert!(zeta.len() >= n, "the eq point must cover the tallest table");
     let mut tables: Vec<Table> = airs

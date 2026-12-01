@@ -16,6 +16,7 @@ use primitives::cast_slice;
 use primitives::field::{Acc8, F64, F64x8, F128, F128x8, g_pow, mul_by_g};
 use primitives::multilinear::eq_eval;
 use primitives::transcript::ProverState;
+use std::ops::Range;
 use verifier::N_BUS_TREES;
 use verifier::layout::{BUS_BITS, GLOBAL_COLUMN_BASES, TABLE_WIDTHS};
 
@@ -31,6 +32,10 @@ pub enum Coord {
     /// The product `g^k · col_a[z] · col_b[z]` of two committed columns: an address `fp·g^o` rides the bus as one,
     /// committed nowhere (§sec:m3).
     Prod(usize, usize, u32),
+    /// `c * col[z]`, a committed column scaled by any constant of `K` (a circuit's coefficient).
+    Lin(F64, usize),
+    /// `c * col_a[z] * col_b[z]`, the product of two committed columns scaled by any constant of `K`.
+    Quad(F64, usize, usize),
     /// The index column `g^z` (§sec:idxcol), free via the factored MLE.
     Index,
     /// Column `s` of the stacked bytecode (§sec:e2e-bc, [`isa::Program::stacked_bytecode`]): public, not committed,
@@ -53,6 +58,10 @@ pub struct Block {
     pub padding: Vec<F64>,
     /// The table whose flush this is, by index; `None` for a boundary block.
     pub owner: Option<usize>,
+    /// A boolean column that turns the flush on row by row: a row's leaf is its fingerprint where the gate is 1 and
+    /// the identity where it is 0, `1 + gate * (1 + fingerprint)`.
+    /// A gated block's coordinates are linear in its table's columns, so its leaf stays of degree two.
+    pub gate: Option<usize>,
 }
 
 impl Block {
@@ -64,6 +73,7 @@ impl Block {
             coords,
             padding: Vec::new(),
             owner: None,
+            gate: None,
         }
     }
 }
@@ -75,6 +85,8 @@ pub(crate) fn coord_at(c: &Coord, row: &[F64]) -> F64 {
         Coord::Col(i) => row[*i],
         Coord::GCol(i, k) => g_pow(*k as usize) * row[*i],
         Coord::Prod(i, j, k) => g_pow(*k as usize) * row[*i] * row[*j],
+        Coord::Lin(c, i) => *c * row[*i],
+        Coord::Quad(c, i, j) => *c * row[*i] * row[*j],
         Coord::Sum(cs) => cs.iter().map(|c| coord_at(c, row)).sum(),
         Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
     }
@@ -99,7 +111,7 @@ pub fn layout(blocks: &[Block]) -> Layout {
 
 /// An evaluation claim on a committed column, settled by the PCS opening.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ColumnClaim {
+pub struct ColumnClaim {
     pub col: usize,
     pub point: Vec<F128>,
     pub value: F128,
@@ -107,7 +119,7 @@ pub(crate) struct ColumnClaim {
 
 /// What the bus hands on: the boundary blocks' column claims, the GKR's point `ζ` (the table sumcheck's eq point),
 /// and per tree each table's form `B^s_j`. What the forms sum to is never sent: the verifier derives each tree's total.
-pub(crate) struct BusProof {
+pub struct BusProof {
     pub claims: Vec<ColumnClaim>,
     pub point: Vec<F128>,
     /// `forms[tree][table]`.
@@ -133,16 +145,35 @@ pub(crate) fn prove_balance(
     stacked_bytecode: &[u64],
     ps: &mut ProverState,
 ) -> BusProof {
-    // The columns [`Coord::Public`] names.
-    let public: Vec<&[F64]> = cast_slice(stacked_bytecode)
-        .chunks_exact(stacked_bytecode.len() >> BUS_BITS)
-        .collect();
-    let mut layouts = blocks.map(layout);
-    let mu = layouts[0].mu;
     assert_eq!(
-        layouts[1].mu, mu,
+        layout(blocks[0]).mu,
+        layout(blocks[1]).mu,
         "push and pull blocks are paired, so their layouts match"
     );
+    let tables: Vec<Range<usize>> = (GLOBAL_COLUMN_BASES.iter().zip(TABLE_WIDTHS))
+        .map(|(&base, width)| base..base + width)
+        .collect();
+    prove_balance_of(blocks, cols, &tables, Some(stacked_bytecode), ps)
+}
+
+/// The bus over any tables: `tables[t]` is the range of global columns table `t` owns, and `bytecode` the
+/// stacked public columns a public coordinate names, whose share of the push tree is proved after the leaves (the VM's
+/// bytecode), or `None` when no block names one.
+pub fn prove_balance_of(
+    blocks: [&[Block]; N_BUS_TREES],
+    cols: &[&[F64]],
+    tables: &[Range<usize>],
+    bytecode: Option<&[u64]>,
+    ps: &mut ProverState,
+) -> BusProof {
+    // The columns [`Coord::Public`] names.
+    let public: Vec<&[F64]> = bytecode.map_or_else(Vec::new, |bytecode| {
+        cast_slice(bytecode).chunks_exact(bytecode.len() >> BUS_BITS).collect()
+    });
+    let mut layouts = blocks.map(layout);
+    // The VM's push and pull blocks are paired, so their depths match; a circuit's need not, and the deeper sets the
+    // trees' common depth.
+    let mu = layouts[0].mu.max(layouts[1].mu);
     assert!(layouts[2].mu <= mu, "the count tree is the shortest");
     let widest = blocks.iter().flat_map(|b| b.iter()).map(|b| b.coords.len()).max();
     assert!(
@@ -159,7 +190,9 @@ pub(crate) fn prove_balance(
     let mut count_alpha = vec![F128::ZERO; 1 << BUS_BITS];
     count_alpha[0] = F128::ONE;
     let fingerprints = [(&alpha, beta), (&alpha, beta), (&count_alpha, F128::ZERO)];
-    layouts[2].mu = mu;
+    for layout in &mut layouts {
+        layout.mu = mu;
+    }
     let trees: [Tree; N_BUS_TREES] = std::array::from_fn(|s| Tree {
         blocks: blocks[s],
         layout: layouts[s].clone(),
@@ -174,12 +207,15 @@ pub(crate) fn prove_balance(
     let (zeta, _) = crate::stage!("Bus GKR", || gkr::prove_products(leaves, ones, ps));
 
     let mut claims = Vec::new();
-    let mut forms = std::array::from_fn(|_| TABLE_WIDTHS.map(Form::new).to_vec());
+    let mut forms: [Vec<Form>; N_BUS_TREES] =
+        std::array::from_fn(|_| tables.iter().map(|range| Form::new(range.len())).collect());
     crate::stage!("Bus decompose", || {
         for (tree, forms) in trees.iter().zip(&mut forms) {
-            decompose(tree, cols, &zeta, forms, &mut claims, ps);
+            decompose(tree, cols, &zeta, tables, forms, &mut claims, ps);
         }
-        prove_bytecode_share(blocks[0], &public, &zeta, &alpha, ps);
+        if bytecode.is_some() {
+            prove_bytecode_share(blocks[0], &public, &zeta, &alpha, ps);
+        }
     });
     BusProof {
         claims,
@@ -213,6 +249,17 @@ impl<'a> Formula<'a> {
         for (c, &w) in block.coords.iter().zip(alpha) {
             Self::add(c, w, public, &mut terms, &mut constant);
         }
+        if let Some(gate) = block.gate {
+            // `1 + gate * (1 + constant + sum_i w_i col_i)`: each linear term becomes a product with the gate.
+            let gated = terms.into_iter().map(|(term, w)| match term {
+                Term::Col(i) => (Term::Prod(gate, i), w),
+                _ => panic!("a gated block's coordinates are linear in its table's columns"),
+            });
+            terms = std::iter::once((Term::Col(gate), constant + F128::ONE))
+                .chain(gated)
+                .collect();
+            constant = F128::ONE;
+        }
         Self {
             offset,
             size: 1 << block.kappa,
@@ -229,13 +276,9 @@ impl<'a> Formula<'a> {
             Coord::Const(v) => *constant += w.mul_base(*v),
             Coord::Col(i) => terms.push((Term::Col(*i), w)),
             Coord::GCol(i, k) => terms.push((Term::Col(*i), w.mul_base(g_pow(*k as usize)))),
-            Coord::Prod(i, j, k) => {
-                let v = w.mul_base(g_pow(*k as usize));
-                match terms.last_mut() {
-                    Some((Term::Prod(a, b), u)) if (*a, *b) == (*i, *j) => *u += v,
-                    _ => terms.push((Term::Prod(*i, *j), v)),
-                }
-            }
+            Coord::Prod(i, j, k) => Self::add_prod(*i, *j, w.mul_base(g_pow(*k as usize)), terms),
+            Coord::Lin(c, i) => terms.push((Term::Col(*i), w.mul_base(*c))),
+            Coord::Quad(c, i, j) => Self::add_prod(*i, *j, w.mul_base(*c), terms),
             Coord::Index => terms.push((Term::Index, w)),
             Coord::Public(s) => terms.push((Term::Public(public[*s]), w)),
             Coord::Sum(cs) => {
@@ -243,6 +286,14 @@ impl<'a> Formula<'a> {
                     Self::add(c, w, public, terms, constant);
                 }
             }
+        }
+    }
+
+    /// A product term, merged into the previous one when it names the same pair (a gated count's).
+    fn add_prod(i: usize, j: usize, v: F128, terms: &mut Vec<(Term<'a>, F128)>) {
+        match terms.last_mut() {
+            Some((Term::Prod(a, b), u)) if (*a, *b) == (i, j) => *u += v,
+            _ => terms.push((Term::Prod(i, j), v)),
         }
     }
 
@@ -326,6 +377,7 @@ fn decompose(
     tree: &Tree,
     cols: &[&[F64]],
     zeta: &[F128],
+    tables: &[Range<usize>],
     forms: &mut [Form],
     claims: &mut Vec<ColumnClaim>,
     ps: &mut ProverState,
@@ -340,18 +392,25 @@ fn decompose(
                 .map(|k| F128::new(((sel >> k) & 1) as u64, 0))
                 .collect();
             let eq_sel = eq_eval(&sel_bits, zeta_hi);
-            let (form, base) = (&mut forms[t], GLOBAL_COLUMN_BASES[t]);
-            form.constant += eq_sel * beta;
+            let base = tables[t].start;
+            let mut fingerprint = Form::new(tables[t].len());
+            fingerprint.constant = beta;
             for (c, &w) in block.coords.iter().zip(alpha) {
-                add_to_form(c, eq_sel * w, base, form);
+                add_to_form(c, w, base, &mut fingerprint);
             }
+            let leaf = match block.gate {
+                None => fingerprint,
+                Some(gate) => gated(fingerprint, gate - base),
+            };
+            forms[t] = Form::sum([std::mem::replace(&mut forms[t], Form::new(0)), leaf.scaled(eq_sel)]);
             continue;
         }
+        assert!(block.gate.is_none(), "a boundary block flushes every row");
 
         // The block's columns not yet claimed at `ζ_lo`, in coordinate order, at `ζ_lo` in one pass.
         let mut fresh: Vec<usize> = Vec::new();
         for c in &block.coords {
-            if let Coord::Col(i) | Coord::GCol(i, _) = c
+            if let Coord::Col(i) | Coord::GCol(i, _) | Coord::Lin(_, i) = c
                 && !known_claim(claims, *i, zeta_lo)
                 && !fresh.contains(i)
             {
@@ -375,6 +434,8 @@ fn add_to_form(c: &Coord, w: F128, base: usize, form: &mut Form) {
         Coord::Col(i) => form.coeffs[*i - base] += w,
         Coord::GCol(i, k) => form.coeffs[*i - base] += w.mul_base(g_pow(*k as usize)),
         Coord::Prod(i, j, k) => form.prods.push((*i - base, *j - base, w.mul_base(g_pow(*k as usize)))),
+        Coord::Lin(c, i) => form.coeffs[*i - base] += w.mul_base(*c),
+        Coord::Quad(c, i, j) => form.prods.push((*i - base, *j - base, w.mul_base(*c))),
         Coord::Sum(cs) => {
             for c in cs {
                 add_to_form(c, w, base, form);
@@ -382,6 +443,22 @@ fn add_to_form(c: &Coord, w: F128, base: usize, form: &mut Form) {
         }
         Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
     }
+}
+
+/// A gated block's leaf as a form, `1 + gate * (1 + fingerprint)`, from its fingerprint's form, which is linear.
+fn gated(fingerprint: Form, gate: usize) -> Form {
+    assert!(
+        fingerprint.prods.is_empty(),
+        "a gated block's coordinates are linear in its table's columns"
+    );
+    let mut leaf = Form::new(fingerprint.coeffs.len());
+    leaf.constant = F128::ONE;
+    leaf.coeffs[gate] = fingerprint.constant + F128::ONE;
+    leaf.prods = (fingerprint.coeffs.iter().enumerate())
+        .filter(|(_, c)| !c.is_zero())
+        .map(|(i, &c)| (gate, i, c))
+        .collect();
+    leaf
 }
 
 /// Whether `(col, point)` is already claimed: push and pull share their point, so a column read by both, or by two
@@ -432,6 +509,8 @@ mod tests {
             Coord::Col(i) => cols[*i][z],
             Coord::GCol(i, k) => g_pow(*k as usize) * cols[*i][z],
             Coord::Prod(i, j, k) => g_pow(*k as usize) * cols[*i][z] * cols[*j][z],
+            Coord::Lin(c, i) => *c * cols[*i][z],
+            Coord::Quad(c, i, j) => *c * cols[*i][z] * cols[*j][z],
             Coord::Index => g_pow(z),
             Coord::Public(s) => public[*s][z],
             Coord::Sum(cs) => cs.iter().map(|c| coord_value(c, cols, public, z)).sum(),
@@ -469,6 +548,7 @@ mod tests {
             coords,
             padding: Vec::new(),
             owner: None,
+            gate: None,
         };
         use Coord::*;
         let wide = |count: Coord| {
