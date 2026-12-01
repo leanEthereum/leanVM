@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.KeccakGkr.KFormMath
 import LeanVM.ToMathlib.Finset
 
+open EthLib.Cryptography.Hash.Keccak (RHO piTarget)
+
 /-!
 # `keccak_form`
 
@@ -39,7 +41,7 @@ theorem addOpt_holds (o : Option ℕ) (v b : ℕ) {next : Prop} {kret : List E �
 
 /-- **One lane** of `keccak_form`. -/
 theorem formEnt_holds {lp : V} {sh f : ℕ → ℕ} {lane b : ℕ} {st : FAcc} {lanes : List E}
-    (hlanes : ReadsAt rd (σ lp) lanes) (hlen : lanes.length = 25) (hl : lane < 25)
+    (hlanes : ReadsAt rd (σ lp) lanes) (hlen : lanes.length = 25) (_hl : lane < 25)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (formEnt lp sh f lane b st).1 next kret) :
     ov σ (formEnt lp sh f lane b st).2.2.tot = ov σ st.tot +
@@ -56,7 +58,7 @@ theorem formEnt_holds {lp : V} {sh f : ℕ → ℕ} {lane b : ℕ} {st : FAcc} {
   obtain ⟨enx, h⟩ := h
   obtain ⟨r3, h⟩ := addOpt_holds _ _ _ h
   obtain ⟨r4, hn⟩ := addOpt_holds _ _ _ h
-  have hpi := keccakPi_lt lane hl
+  have hpi := (piTarget (Fin.ofNat 25 lane)).isLt
   have hlw : σ (.n b) = kLane lanes lane := by
     rw [kLane, List.getD_eq_getElem _ _ (by omega)]
     exact loadHolds_unique hld (hlanes _ (by omega))

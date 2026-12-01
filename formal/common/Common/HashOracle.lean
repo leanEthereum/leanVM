@@ -23,7 +23,7 @@ open scoped ENNReal
 
 namespace Common
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- The oracles of the model with a hash oracle: coins, Keccak-256 (its digest's 32 bytes), `π`
 and `π⁻¹`. -/

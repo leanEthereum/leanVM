@@ -24,7 +24,7 @@ public import LeanVM.Guest.Batch.Def
 public import LeanDa.WithHash
 import LeanDa.Commitment
 public import LeanVM.Guest.WithHash
-import LeanVM.Guest.Value.KeccakEval
+import Common.KeccakSponge
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
@@ -34,8 +34,8 @@ open EthLib.Cryptography.Hash.Keccak (State keccakF)
 The host bakes into the guest (`placeholder_map`,
 `crates/rec_aggregation/src/aggregation/placeholders.rs` at leanVM main `40f877dc`)
 constants that are permutations or hashes of fixed inputs. Each is an equation between closed
-terms, checked here by `decide +kernel` through the evaluator of `KeccakEval` (`keccakF_eq_iff`,
-`keccak256_eq_iff`): no compiled code is trusted.
+terms, checked here by `decide +kernel` on EthLib's `keccakF`, and on Keccak-256 block by block
+(`keccak256With_id`): no compiled code is trusted.
 
 * `keccakF_zero`: Keccak-f[1600] of the zero state, the `KECCAK` table's padding row
   (`Table.padding`, the guest's `COORD_PADDING`);
@@ -47,14 +47,15 @@ terms, checked here by `decide +kernel` through the evaluator of `KeccakEval` (`
   `crates/lean_da/src/commit.rs`), whose two cells are `DA_PAD_BLOB_0/1` (`hash_to_scalars`,
   `crates/aggregation/src/placeholders.rs`).
 
-Kernel cost (measured on the build machine): each permutation of the evaluator is milliseconds;
-Keccak-256 of the 2048-byte zero cell (16 permutations) about 6 s and 2 GB over the imports.
+Kernel cost (measured on the build machine): one permutation is under a second; Keccak-256 of
+the 2048-byte zero cell (16 permutations) about 11 s and 4 GB. Without `keccak256With_id`, the
+kernel reads the message's byte array one byte at a time from its start, and the same hash
+exceeds 8 GB.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section
 
@@ -72,7 +73,7 @@ def keccakFZero : State :=
 
 /-- **Keccak-f[1600] of the zero state**, the `KECCAK` table's padding row's output. -/
 theorem keccakF_zero : keccakF zeroState = keccakFZero := by
-  rw [keccakF_eq_iff]; decide +kernel
+  decide +kernel
 
 /-! ## The batching seed (`AGG_SEED_*`) -/
 
@@ -90,7 +91,7 @@ theorem batchLabel_eq : Node.batchingLabel = [108, 101, 97, 110, 118, 109, 47, 1
   decide +kernel
 
 theorem keccak256_batchLabel : keccak256 Node.batchingLabel = batchLabelDigest := by
-  rw [batchLabel_eq, keccak256_eq_iff]; decide +kernel
+  rw [batchLabel_eq, keccak256, keccak256With_id]; decide +kernel
 
 /-- The seed input of two digests, lane by lane. -/
 theorem seedInput_eq (iv pi : Digest256) :
@@ -110,7 +111,7 @@ def batchSeedValue : State :=
 
 /-- **The batching seed's value.** -/
 theorem batchSeed_eq : Batch.batchSeed = batchSeedValue := by
-  rw [Batch.batchSeed, keccak256_batchLabel, seedInput_eq, keccakF_eq_iff]; decide +kernel
+  rw [Batch.batchSeed, keccak256_batchLabel, seedInput_eq]; decide +kernel
 
 /-- `AGG_SEED_0 .. AGG_SEED_4` as the host bakes them (`dsl_u128` of the capacity cells). -/
 def aggSeed : List ℕ :=
@@ -139,7 +140,7 @@ def daPadCellDigest : Digest256 :=
 theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest := by
   rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
   refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
-  rw [keccak256_eq_iff]; decide +kernel
+  rw [keccak256, keccak256With_id]; decide +kernel
 
 /-- The zero codeword's blob root, level `7` of its tree. -/
 def daPadBlobDigest : Digest256 :=
@@ -161,7 +162,7 @@ def daPadLevel : ℕ → Digest256
 theorem daPadLevel_succ : ∀ k < 7, keccak256 (digestBytes (daPadLevel k) ++ digestBytes (daPadLevel k)) =
     daPadLevel (k + 1) := by
   intro k hk
-  interval_cases k <;> (rw [keccak256_eq_iff]; decide +kernel)
+  interval_cases k <;> (rw [keccak256, keccak256With_id]; decide +kernel)
 
 /-- The root of a tree over `2^k` copies of one leaf. -/
 theorem merkleRoot_const (H : List UInt8 → Common.DigestBytes) (d : Common.DigestBytes) :

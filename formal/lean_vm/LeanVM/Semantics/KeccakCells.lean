@@ -8,13 +8,13 @@
 module
 
 public import LeanVM.Semantics.Lemmas
-public import LeanVM.Semantics.KeccakRounds
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Rounds
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF rounds)
 
 /-!
 # The cells of `KECCAK`
@@ -128,15 +128,11 @@ theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {inOdd outOdd 
 
 /-- Segment `m` of Keccak-f[1600]: its rounds `12m` to `12m + 11` (the Keccak reduction's
 `KECCAK_DEPTH = 12`, `crates/verifier/src/layout.rs`). -/
-def keccakSegment (m : ℕ) (a : State) : State :=
-  ((keccakRC.drop (12 * m)).take 12).foldl Keccak.round a
+def keccakSegment (m : ℕ) (a : State) : State := rounds (12 * m) 12 a
 
 /-- **Keccak-f[1600] is its two segments.** -/
-theorem keccakF_eq_segments (a : State) : keccakF a = keccakSegment 1 (keccakSegment 0 a) := by
-  rw [keccakF1600_eq_foldl]
-  unfold keccakSegment
-  rw [← List.foldl_append]
-  rfl
+theorem keccakF_eq_segments (a : State) : keccakF a = keccakSegment 1 (keccakSegment 0 a) :=
+  EthLib.Cryptography.Hash.Keccak.keccakF_eq_halves a
 
 /-! ## Reading the cells -/
 

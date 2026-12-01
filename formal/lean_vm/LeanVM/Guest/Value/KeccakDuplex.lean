@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.Value.KeccakLayout
 public import Statement.Verifier.Transcript
 import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.KeccakEval
 import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)
@@ -37,7 +36,6 @@ cells (zeros past them) and whose cells `8..12` are `sp`'s last five.
 namespace LeanVM.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section
 

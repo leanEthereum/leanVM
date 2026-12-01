@@ -2,7 +2,7 @@ module
 
 public import Statement.Prover.KeccakTables
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF lambda rounds)
 
 /-!
 # The Keccak prover: a layer
@@ -25,25 +25,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol
 def inStateOf (col : ℕ → K) (h m x : ℕ) : State :=
   State.ofFn fun l ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
 
-/-- `e` rounds of `keccakF` from round `start`. -/
-def roundsOf (start e : ℕ) (a : State) : State :=
-  ((keccakRC.drop start).take e).foldl Keccak.round a
-
-/-- The linear map of a round: EthLib's θ, then ρ and π. -/
-def linearOf (a : State) : State :=
-  EthLib.Cryptography.Hash.Keccak.pi (EthLib.Cryptography.Hash.Keccak.rho
-    (EthLib.Cryptography.Hash.Keccak.theta a))
-
-/-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
-def bitOf (a : State) (j : ℕ) : Bool := (a.getD (j / 64)).toBitVec.getLsbD (j % 64)
-
 /-- The bits entering χ in pack `z` (segment `z / 2^P`, steps `16·(z mod 2^P) + i`), `e` rounds
 into the segment: per position `j`, the sixteen instances' bits as a mask. -/
 def packMasks (col : ℕ → K) (P e z : ℕ) : Array ℕ :=
   let m := z / 2 ^ P
   let ls : Array State := Array.ofFn (n := 16) fun i ↦
-    linearOf (roundsOf (12 * m) e (inStateOf col (P + 4) m (i.val + 16 * (z % 2 ^ P))))
-  Array.ofFn (n := 1600) fun j ↦ packBits (fun i ↦ bitOf (ls.getD i State.zero) j.val) 16
+    lambda (rounds (12 * m) e (inStateOf col (P + 4) m (i.val + 16 * (z % 2 ^ P))))
+  Array.ofFn (n := 1600) fun j ↦ packBits (fun i ↦ (ls.getD i State.zero).bit j) 16
 
 /-- The masks of every pack. -/
 def layerMasks (col : ℕ → K) (P e : ℕ) : Array (Array ℕ) :=

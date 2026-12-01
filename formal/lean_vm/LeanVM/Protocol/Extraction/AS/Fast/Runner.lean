@@ -99,7 +99,7 @@ theorem gLogD_powTableD {t : ℕ} (ht : t < 256) {κ : ℕ} (hκ : κ < 64) {d :
 /-- The step's constant tables, built once: Keccak-f's round constants, ρπ's sources and
 rotations, the cells. -/
 structure KConsts where
-  /-- The round constants (`keccakRC`). -/
+  /-- The round constants (`rcList`, EthLib's `RC`). -/
   rc : List UInt64
   /-- Each lane's source under π (`piTable`). -/
   pi : Array ℕ
@@ -109,7 +109,7 @@ structure KConsts where
   cells : List (Fin 13)
 
 /-- The tables. -/
-def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 13⟩
+def KConsts.std : KConsts := ⟨rcList, piTable, rhoTable, List.finRange 13⟩
 
 /-- The memory word at address `a`: its index from table `tagMem`, then the vector. -/
 def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
@@ -175,7 +175,7 @@ theorem keccakCellsOK_iff (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13
     keccakCellsOK KConsts.std input inOdd output outOdd outCells = true ↔
       KeccakCellsRelation input inOdd output outOdd outCells := by
   rw [keccakCellsOK, show KConsts.std.pi = piTable from rfl,
-    show KConsts.std.rho = rhoTable from rfl, show KConsts.std.rc = keccakRC from rfl,
+    show KConsts.std.rho = rhoTable from rfl, show KConsts.std.rc = rcList from rfl,
     show KConsts.std.cells = List.finRange 13 from rfl, keccakFD_eq, stateOfCellsD_eq,
     cellsAgree_iff, KeccakCellsRelation]
   simp

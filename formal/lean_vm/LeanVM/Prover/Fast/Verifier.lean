@@ -3,7 +3,7 @@ import Statement.Verifier.Lib
 import Statement.LeanVmVerifier
 import LeanVM.Facts.Verifier
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF RC)
 
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
@@ -38,7 +38,7 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
   -- iota flips known positions of lane 0 in every instance.
   let segments := eqKernel (claim.point.drop packBits)
   let iota := sumE ((List.range keccakSegments).map fun segment ↦
-    let constant := keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0
+    let constant := RC.toList.getD (keccakDepth * (segment + 1) - step - 1) 0
     segments.getD segment 0 * sumE ((List.range 64).filterMap fun z ↦
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)

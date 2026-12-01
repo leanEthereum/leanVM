@@ -8,7 +8,7 @@ import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.Protocol.Keccak.Gkr
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF lambda)
 
 -- LeanVM/Prover/Keccak/Tables.lean
 section
@@ -499,8 +499,8 @@ section
 /-!
 # The bits entering χ
 
-`packMasks col' P (11 - d) z` lists, per position `j`, the sixteen instances' bits of `L` of the
-states `11 - d` rounds into the segment: bit `i` of entry `j` is `Lb (stAt T P z i) j` for
+`packMasks col' P (11 - d) z` lists, per position `j`, the sixteen instances' bits of `λ` of the
+states `11 - d` rounds into the segment: bit `i` of entry `j` is bit `j` of `λ (stAt T P z i)` for
 `T = statesAt (P + 4) col (d + 1)`, the states layer `d` of the specification reads
 (`testBit_layerMasks`), when the column `col'` agrees with `col` on the words the states read.
 -/
@@ -531,18 +531,11 @@ theorem inStateOf_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' co
   funext l
   rw [hcol _ (slot_lt hx (by omega))]
 
-theorem bitOf_linearOf (a : State) {j : ℕ} (hj : j < 1600) :
-    bitOf (linearOf a) j = Lb (sbit a) j := by
-  rw [linearOf, Keccak.linear_eq_loops]
-  show sbit (Stage.rhoPi (Stage.theta a)) j = _
-  rw [Stage.sbit_rhoPi _ hj, Stage.sbit_theta _ rhoPiSrc_lt]
-  rfl
-
 /-- **The masks are the bits entering χ.** -/
 theorem testBit_packMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d z i j : ℕ}
     (hd : d < 12) (hz : z < 2 ^ (P + 1)) (hi : i < 16) (hj : j < 1600) :
     ((packMasks col' P (11 - d) z).getD j 0).testBit i =
-      Lb (stAt (statesAt (P + 4) col (d + 1)) P z i) j := by
+      (lambda (stAt (statesAt (P + 4) col (d + 1)) P z i)).bit (Fin.ofNat 1600 j) := by
   have hm : z / 2 ^ P < 2 := by
     rw [Nat.div_lt_iff_lt_mul (by positivity)]
     rw [pow_succ] at hz
@@ -552,7 +545,8 @@ theorem testBit_packMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P co
     rw [pow_add]
     omega
   rw [packMasks, array_getD_ofFn_lt _ hj, testBit_packBits, decide_eq_true hi, Bool.true_and,
-    array_getD_ofFn_lt _ hi, bitOf_linearOf _ hj, inStateOf_eq hcol hm hx, stAt]
+    array_getD_ofFn_lt _ hi, inStateOf_eq hcol hm hx, stAt,
+    show (⟨j, hj⟩ : Fin 1600) = Fin.ofNat 1600 j from Fin.ext (by simp [Nat.mod_eq_of_lt hj])]
   unfold statesAt
   rw [show 12 - (d + 1) = 11 - d by omega]
   rfl
@@ -560,7 +554,7 @@ theorem testBit_packMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P co
 theorem testBit_layerMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col) {d z i j : ℕ}
     (hd : d < 12) (hz : z < 2 ^ (P + 1)) (hi : i < 16) (hj : j < 1600) :
     (((layerMasks col' P (11 - d)).getD z #[]).getD j 0).testBit i =
-      Lb (stAt (statesAt (P + 4) col (d + 1)) P z i) j := by
+      (lambda (stAt (statesAt (P + 4) col (d + 1)) P z i)).bit (Fin.ofNat 1600 j) := by
   rw [layerMasks, array_getD_ofFn_lt _ hz]
   exact testBit_packMasks hcol hd hz hi hj
 
@@ -678,7 +672,7 @@ theorem phiTable_getD (hcol : ColAgree P col' col) (claim : KeccakClaim)
   have hx : i + 16 * (z % 2 ^ P) < 2 ^ (P + 4) := by rw [pow_add]; omega
   rw [eqTable_getD_lt _ (by rw [hpt]; exact hz'), sumRange_eq]
   refine congrArg (eqAt claim.point z * ·) ?_
-  rw [show 1600 = 25 * 64 from rfl, Finset.sum_range_mul]
+  rw [show range 1600 = range (25 * 64) from rfl, Finset.sum_range_mul]
   refine Finset.sum_congr rfl fun l hl ↦ ?_
   have hl' := Finset.mem_range.1 hl
   rw [array_getD_ofFn_lt _ hl', wordDot_laneTabs]
@@ -1212,9 +1206,10 @@ theorem coeff_mul_embed (a b : ℕ) (hb : b < 2 ^ 24) (c : ℕ) :
 
 /-- **χ's product** has the bits of `chiProduct` as coefficients. -/
 theorem coeff_Gterm {T : States} {P z j : ℕ} {m0 m1 m2 : ℕ}
-    (h0 : ∀ i < 16, m0.testBit i = Lb (stAt T P z i) j)
-    (h1 : ∀ i < 16, m1.testBit i = Lb (stAt T P z i) (keccakAlong j 1))
-    (h2 : ∀ i < 16, m2.testBit i = Lb (stAt T P z i) (keccakAlong j 2)) (c : ℕ) :
+    (h0 : ∀ i < 16, m0.testBit i = (lambda (stAt T P z i)).bit (Fin.ofNat 1600 j))
+    (h1 : ∀ i < 16, m1.testBit i = (lambda (stAt T P z i)).bit (Fin.ofNat 1600 (keccakAlong j 1)))
+    (h2 : ∀ i < 16,
+      m2.testBit i = (lambda (stAt T P z i)).bit (Fin.ofNat 1600 (keccakAlong j 2))) (c : ℕ) :
     (Gterm T P z j).coeff c =
       bitE ((chiProduct (embedMask m0) (embedMask m1) (embedMask m2)).testBit c) := by
   have hs0 : SP T P z j = polyOfBits (bitsFrom (embedMask m0) 24) := embSum_eq _ _ h0

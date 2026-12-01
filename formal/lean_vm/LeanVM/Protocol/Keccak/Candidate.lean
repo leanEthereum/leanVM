@@ -12,8 +12,10 @@ import LeanVM.Protocol.Keccak.Words
 import LeanVM.Protocol.Keccak.Layer
 public import LeanVM.Protocol.Keccak.LayerSum
 import LeanVM.ToMathlib.Finset
+import EthLib.Cryptography.Proofs.Hash.Keccak.Rounds
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF RC ROUNDS rounds rounds_add rounds_one
+  round_eq_iotaWith)
 
 /-!
 # Candidates
@@ -23,7 +25,7 @@ A candidate's `q_keccak` column is read as `col : ℕ → K` (word `n`, `0` past
 lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:segments`).
 
 * `inState col m x`: segment `m`'s committed input at step `x` (slots `25m .. 25m + 24`);
-  `statesAt col d`: the states `12 - d` rounds into each segment, as bits (depth `d`);
+  `statesAt col d`: the states `12 - d` rounds into each segment (depth `d`);
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
 * The statements: `outClaimsTrue` (the table's `25` output-lane claims at `inst`, against
@@ -55,24 +57,27 @@ def inState (col : ℕ → K) (m x : ℕ) : State :=
   State.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
 
 /-- The state `e` rounds into segment `m` at step `x`. -/
-def segState (col : ℕ → K) (m e x : ℕ) : State := roundsFrom (12 * m) e (inState h col m x)
+def segState (col : ℕ → K) (m e x : ℕ) : State := rounds (12 * m) e (inState h col m x)
 
-/-- The states at depth `d` (`12 - d` rounds into each segment), as bits. -/
-def statesAt (col : ℕ → K) (d : ℕ) : States := fun m x j ↦ sbit (segState h col m (12 - d) x) j
+/-- The states at depth `d` (`12 - d` rounds into each segment). -/
+def statesAt (col : ℕ → K) (d : ℕ) : States := fun m x ↦ segState h col m (12 - d) x
 
-theorem statesAt_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (m x j : ℕ) (hm : m < 2)
-    (hj : j < 1600) : statesAt h col d m x j = afterRound (statesAt h col (d + 1)) d m x j := by
+theorem statesAt_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (m x : ℕ) (hm : m < 2) :
+    statesAt h col d m x = afterRound (statesAt h col (d + 1)) d m x := by
   have e : 12 - d = (12 - (d + 1)) + 1 := by omega
-  rw [statesAt, segState, e, roundsFrom_succ (by omega), sbit_round _ _ hj, afterRound, layerRC]
-  have e2 : keccakDepth * (m + 1) - d - 1 = 12 * m + (12 - (d + 1)) := by
-    rw [show keccakDepth = 12 from rfl]; omega
-  rw [e2]
-  rfl
+  have hk : 12 * m + (12 - (d + 1)) < ROUNDS := by
+    simp only [EthLib.Cryptography.Hash.Keccak.ROUNDS]; omega
+  simp only [statesAt, segState, afterRound, layerRC]
+  rw [e, rounds_add, rounds_one hk, round_eq_iotaWith]
+  congr 1
+  rw [show keccakDepth * (m + 1) - d - 1 = 12 * m + (12 - (d + 1)) by
+    rw [show keccakDepth = 12 from rfl]; omega]
+  rw [List.getD_eq_getElem?_getD, Vector.getElem?_toList, getElem?_pos RC _ hk]; rfl
 
 theorem claimTrue_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (P : ℕ) (c : KeccakClaim) :
     ClaimTrue (statesAt h col d) P c ↔ ClaimTrue (afterRound (statesAt h col (d + 1)) d) P c := by
   unfold ClaimTrue
-  rw [claimSum_congr P (fun m x j hm hj ↦ statesAt_round h col hd m x j hm hj)]
+  rw [claimSum_congr P (fun m x hm ↦ statesAt_round h col hd m x hm)]
 
 /-! ## The statements -/
 
@@ -88,17 +93,17 @@ def outClaimsTrue (col : ℕ → K) (inst output : List E) : Prop :=
 
 /-- The output-lane claims against the second segment, from the committed middle state. -/
 def outClaimsTrueMid (col : ℕ → K) (inst output : List E) : Prop :=
-  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (roundsFrom 12 12 (inState h col 1 x)) l) =
+  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (rounds 12 12 (inState h col 1 x)) l) =
     output.getD l 0
 
 /-- The first segment's output and the committed middle state agree at `inst`, lane by lane. -/
 def midAgree (col : ℕ → K) (inst : List E) : Prop :=
-  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (roundsFrom 0 12 (inState h col 0 x)) l) =
+  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (rounds 0 12 (inState h col 0 x)) l) =
     stepMle h inst (fun x ↦ col (x + 2 ^ h * (25 + l)))
 
 /-- **The committed middle state is twelve rounds of the input**, at every step. -/
 def RegionValid (col : ℕ → K) : Prop :=
-  ∀ x < 2 ^ h, inState h col 1 x = roundsFrom 0 12 (inState h col 0 x)
+  ∀ x < 2 ^ h, inState h col 1 x = rounds 0 12 (inState h col 0 x)
 
 /-- A column claim on `q_keccak` holds: the column's multilinear extension (step bits low, the
 six slot bits high) at the claim's point. -/
@@ -114,7 +119,7 @@ def slicesTrue (col : ℕ → K) (point slices : List E) : Prop :=
 
 theorem lane_inState (col : ℕ → K) (m x : ℕ) {l : ℕ} (hl : l < 25) :
     State.getD (inState h col m x) l = K.lane (col (x + 2 ^ h * (25 * m + l))) := by
-  rw [lane_eq _ hl, inState, State.get_ofFn]
+  rw [show l = (⟨l, hl⟩ : Fin 25).val from rfl, State.getD_val, inState, State.get_ofFn]
 
 /-! ## A multilinear zero test -/
 

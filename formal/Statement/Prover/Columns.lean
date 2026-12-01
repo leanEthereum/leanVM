@@ -2,7 +2,7 @@ module
 
 public import Statement.Prover.Witness
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF rounds)
 
 /-!
 # The columns and the stack of an execution, executable
@@ -32,7 +32,7 @@ def tableColumn (R : Array (Array K)) (h i : ℕ) : Array K :=
 
 /-- Rounds `12m` to `12m + 11` of Keccak-f[1600]. -/
 def segment (m : ℕ) (a : State) : State :=
-  ((keccakRC.drop (12 * m)).take 12).foldl Keccak.round a
+  rounds (12 * m) 12 a
 
 /-- The zero state. -/
 def zeroState : State := State.zero

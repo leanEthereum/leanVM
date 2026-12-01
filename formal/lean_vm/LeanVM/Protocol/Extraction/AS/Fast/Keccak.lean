@@ -1,8 +1,10 @@
 module
 
 public import Statement.LeanIsa
-public import LeanVM.Protocol.Keccak.Bits
 public import LeanVM.Guest.Value.KeccakLayout
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Rounds
+import EthLib.Cryptography.Proofs.Hash.Keccak.Steps
+import EthLib.Cryptography.Proofs.Hash.Keccak.Permutation
 import Common.Lanes
 import LeanVM.ToMathlib.Array
 
@@ -11,21 +13,35 @@ open EthLib.Cryptography.Hash.Keccak (State keccakF)
 /-!
 # Keccak-f and the `KECCAK` cells, without array updates
 
-The round's loop form (`Keccak.round_eq_loops`) writes ρπ as updates of a vector, and the cells'
-state (`stateOfCells`) folds over the cells for each lane. Here each is one `State.ofFn`: ρπ
-reads lane `j`'s source and rotation from two arrays (`piTable`, `rhoTable`), ι is folded into χ, a cell state's lane `l` reads limb `laneLimb odd l` of cell
-`laneCell odd l`. `keccakFD piTable rhoTable keccakRC = keccakF` (`keccakFD_eq`; the constant
-tables are arguments, built once by the caller), and `stateOfCellsD = stateOfCells`
-(`stateOfCellsD_eq`).
+The extractor's executable Keccak-f: each step is one `State.ofFn`. ρπ reads lane `j`'s source
+and rotation from two arrays (`piTable`, `rhoTable`, from EthLib's `piSource` and `RHO`), ι is
+folded into χ, and the round constants are EthLib's `RC` (`rcList`). A cell state's lane `l`
+reads limb `laneLimb odd l` of cell `laneCell odd l`. `keccakFD piTable rhoTable rcList = keccakF`
+(`keccakFD_eq`; the constant tables are arguments, built once by the caller), and
+`stateOfCellsD = stateOfCells` (`stateOfCellsD_eq`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Semantics.Keccak
+open LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Guest.Value.Keccak (laneCell laneLimb lane_stateOfCells)
-open LeanVM.Protocol.KeccakGkr (piInv)
+open EthLib.Cryptography.Hash.Keccak (RC RHO ROUNDS piSource rotl round rounds theta rho pi chi
+  iotaWith laneIndex_val get_theta get_rho get_pi get_chi get_iotaWith RHO_lt keccakF_eq_rounds)
 
 @[expose] public section
+
+/-- Rotate a lane left by `n < 64` bits. -/
+def rot (x : UInt64) (n : ℕ) : UInt64 :=
+  if n = 0 then x else (x <<< n.toUInt64) ||| (x >>> (64 - n).toUInt64)
+
+/-- EthLib's round constants `RC`, as a list (a literal of the compiled program). -/
+def rcList : List UInt64 := RC.toList
+
+/-- EthLib's rotation offsets `RHO`, as a list (a literal of the compiled program). -/
+def rhoList : List ℕ := RHO.toList.map UInt64.toNat
+
+/-- The lane that π moves to lane `k < 25`: EthLib's `piSource k`, by its formula. -/
+def piInv (k : ℕ) : ℕ := (3 * (k / 5) + k % 5) % 5 + 5 * (k % 5)
 
 /-- θ. -/
 def thetaD (a : State) : State :=
@@ -37,8 +53,8 @@ def thetaD (a : State) : State :=
 /-- Lane `j`'s source under π, `piInv j`. -/
 def piTable : Array ℕ := Array.ofFn (n := 25) fun j ↦ piInv j
 
-/-- Lane `j`'s rotation, its source's (`keccakRho`). -/
-def rhoTable : Array ℕ := Array.ofFn (n := 25) fun j ↦ keccakRho.getD (piInv j) 0
+/-- Lane `j`'s rotation, its source's (`rhoList`). -/
+def rhoTable : Array ℕ := Array.ofFn (n := 25) fun j ↦ rhoList.getD (piInv j) 0
 
 /-- ρ and π: lane `j` is lane `pi[j]` rotated by `rho[j]` (`piTable`, `rhoTable`). -/
 def rhoPiD (pi rho : Array ℕ) (t : State) : State :=
@@ -50,66 +66,103 @@ def chiIotaD (b : State) (rc : UInt64) : State :=
     State.getD b i ^^^ (~~~ State.getD b (i.val - i.val % 5 + (i.val + 1) % 5) &&&
       State.getD b (i.val - i.val % 5 + (i.val + 2) % 5)) ^^^ (if i.val = 0 then rc else 0)
 
-/-- `Keccak.round`, each step one `Vector.ofFn`. -/
+/-- A round with the constant `rc`, each step one `State.ofFn`. -/
 def keccakRoundD (pi rho : Array ℕ) (a : State) (rc : UInt64) : State :=
   chiIotaD (rhoPiD pi rho (thetaD a)) rc
 
-/-- Keccak-f[1600] by `keccakRoundD`, the round constants `rcs` (`keccakRC`) given. -/
+/-- Keccak-f[1600] by `keccakRoundD`, the round constants `rcs` (`rcList`) given. -/
 def keccakFD (pi rho : Array ℕ) : List UInt64 → State → State
   | [], a => a
   | rc :: rcs, a => keccakFD pi rho rcs (keccakRoundD pi rho a rc)
 
-/-- Entry `j` after writes `f i` at `σ i`, for `i` of `l` in turn: the last write there. -/
-private theorem getElem_foldl_set {n : ℕ} (σ : ℕ → ℕ) (f : ℕ → UInt64) : ∀ (l : List ℕ)
-    (b : Vector UInt64 n) (j : ℕ) (hj : j < n),
-    (l.foldl (fun b i ↦ b.setIfInBounds (σ i) (f i)) b)[j] =
-      ((l.reverse.find? fun i ↦ σ i = j).map f).getD b[j]
-  | [], b, j, hj => rfl
-  | i :: l, b, j, hj => by
-    rw [List.foldl_cons, getElem_foldl_set σ f l _ j hj, List.reverse_cons, List.find?_append,
-      Vector.getElem_setIfInBounds]
-    cases l.reverse.find? (fun i ↦ σ i = j) with
-    | some _ => rfl
-    | none => by_cases h : σ i = j <;> simp [h]
-
-private theorem find_keccakPi : ∀ j < 25,
-    ((List.range 25).reverse.find? fun i ↦ keccakPi i = j) = some (piInv j) := by
-  decide
-
-theorem rhoPiD_eq (t : State) : rhoPiD piTable rhoTable t =
-    State.ofFn fun p ↦ ((List.range 25).foldl (fun b i ↦ b.setIfInBounds (keccakPi i)
-      (rot (State.getD t i) (keccakRho.getD i 0))) (Vector.replicate 25 0))[p] := by
-  ext ⟨j, hj⟩
-  rw [State.get_ofFn, Fin.getElem_fin,
-    getElem_foldl_set (fun i ↦ keccakPi i) (fun i ↦ rot (t.getD i) (keccakRho.getD i 0)) _ _ j hj,
-    find_keccakPi j hj, rhoPiD, State.get_ofFn, piTable, rhoTable, Array.getD_ofFn _ hj,
-    Array.getD_ofFn _ hj]
-  rfl
-
-theorem chiIotaD_eq (b : State) (rc : UInt64) : chiIotaD b rc =
-    let a : State := State.ofFn fun i ↦
-      State.getD b i ^^^ (~~~ State.getD b (i.val - i.val % 5 + (i.val + 1) % 5) &&&
-        State.getD b (i.val - i.val % 5 + (i.val + 2) % 5))
-    a.xorLane 0 rc := by
-  ext ⟨i, hi⟩
-  rw [chiIotaD, State.get_ofFn, State.get_xorLane, State.get_ofFn]
-  by_cases h : i = 0
-  · subst h
-    simp
-  · simp [h]
-
+/-- A round of `keccakRoundD` is EthLib's θ, ρ, π, χ, then ι with `rc`. -/
 theorem keccakRoundD_eq (a : State) (rc : UInt64) :
-    keccakRoundD piTable rhoTable a rc = Keccak.round a rc := by
-  rw [keccakRoundD, chiIotaD_eq, rhoPiD_eq, Keccak.round_eq_loops]
-  rfl
+    keccakRoundD piTable rhoTable a rc = iotaWith rc (chi (pi (rho (theta a)))) := by
+  -- Below `64`, `rot` is EthLib's `rotl`.
+  have hrot : ∀ (x : UInt64) (n : ℕ), n < 64 → rot x n = rotl x n.toUInt64 := by
+    intro x n h
+    unfold rot rotl
+    split
+    · subst_vars
+      apply UInt64.toBitVec_inj.1
+      simp
+    · congr 2
+      apply UInt64.toNat_inj.1
+      rw [UInt64.toNat_sub_of_le]
+      · simp; omega
+      · rw [UInt64.le_iff_toNat_le]; simp; omega
+  -- A lane read by its number is the lane of its coordinates.
+  have hlane : ∀ (s : State) (x y : Fin 5), s.lane x y = s.getD (x.val + 5 * y.val) :=
+    fun s x y ↦ by rw [State.lane_eq_get, ← State.getD_val, laneIndex_val]
+  -- A table built by `Vector.ofFn` reads `f k` below its size.
+  have hvec : ∀ (f : Fin 5 → UInt64) (k : ℕ) (hk : k < 5),
+      (Vector.ofFn f).toArray.getD k 0 = f ⟨k, hk⟩ := fun f k hk ↦ by
+    simp [Array.getD_eq_getD_getElem?, hk]
+  -- θ, lane by lane.
+  have hth : thetaD a = theta a := by
+    apply State.ext_get
+    intro i
+    have hx1 : (⟨i.val % 5, by omega⟩ - 1 : Fin 5) = ⟨(i.val + 4) % 5, by omega⟩ :=
+      Fin.ext (by simp [Fin.sub_def]; omega)
+    have hx2 : (⟨i.val % 5, by omega⟩ + 1 : Fin 5) = ⟨(i.val + 1) % 5, by omega⟩ :=
+      Fin.ext (by simp [Fin.add_def])
+    rw [get_theta, hx1, hx2]
+    simp only [thetaD, State.get_ofFn, hvec _ _ (Nat.mod_lt _ (by norm_num : 0 < 5)),
+      State.column, hlane, State.getD_val, hrot _ 1 (by norm_num)]
+    simp only [Fin.val_zero, Fin.val_one, Fin.val_two, mul_zero, add_zero, mul_one,
+      UInt64.xor_assoc]
+    rfl
+  -- ρ and π, lane by lane.
+  have hrp : ∀ t : State, rhoPiD piTable rhoTable t = pi (rho t) := by
+    intro t
+    apply State.ext_get
+    intro j
+    have hs : (piSource j).val = piInv j.val := by
+      simp only [piSource, laneIndex_val, piInv]
+      omega
+    rw [get_pi, get_rho]
+    have hk : ∀ (k : Fin 25) (h : k.val < EthLib.Cryptography.Hash.Keccak.LANES),
+        rhoList.getD k.val 0 = (RHO[k.val]'h).toNat := by decide
+    simp only [rhoPiD, State.get_ofFn, piTable, rhoTable]
+    rw [Array.getD_ofFn _ j.isLt, Array.getD_ofFn _ j.isLt, ← hs, State.getD_val,
+      hk _ (by simp only [EthLib.Cryptography.Hash.Keccak.LANES]; omega)]
+    refine (hrot _ _ (RHO_lt _ _)).trans ?_
+    simp only [Nat.toUInt64_eq, UInt64.ofNat_toNat]
+  -- χ and ι, lane by lane.
+  have hci : ∀ b : State, chiIotaD b rc = iotaWith rc (chi b) := by
+    intro b
+    apply State.ext_get
+    intro i
+    rw [get_iotaWith, get_chi]
+    have h1 : b.lane (⟨i.val % 5, by omega⟩ + 1) ⟨i.val / 5, by omega⟩ =
+        b.getD (i.val - i.val % 5 + (i.val + 1) % 5) := by
+      rw [hlane]; congr 1; simp [Fin.add_def]; omega
+    have h2 : b.lane (⟨i.val % 5, by omega⟩ + 2) ⟨i.val / 5, by omega⟩ =
+        b.getD (i.val - i.val % 5 + (i.val + 2) % 5) := by
+      rw [hlane]; congr 1; simp [Fin.add_def]; omega
+    rw [h1, h2, chiIotaD, State.get_ofFn, State.getD_val]
+    by_cases h : i.val = 0
+    · simp [h, UInt64.xor_assoc]
+    · simp [h]
+  rw [keccakRoundD, hth, hrp, hci]
 
-theorem keccakFD_foldl : ∀ (rcs : List UInt64) (a : State),
-    keccakFD piTable rhoTable rcs a = rcs.foldl Keccak.round a
-  | [], a => by rw [keccakFD, List.foldl_nil]
-  | rc :: rcs, a => by rw [keccakFD, List.foldl_cons, keccakRoundD_eq, keccakFD_foldl]
-
-theorem keccakFD_eq (a : State) : keccakFD piTable rhoTable keccakRC a = keccakF a := by
-  rw [keccakFD_foldl, keccakF1600_eq_foldl]
+/-- **The fast Keccak-f[1600] is EthLib's**, over EthLib's constants. -/
+theorem keccakFD_eq (a : State) : keccakFD piTable rhoTable rcList a = keccakF a := by
+  have hfold : ∀ (l : List (Fin ROUNDS)) (a : State),
+      keccakFD piTable rhoTable (l.map fun ir ↦ RC[ir]) a = l.foldl (fun A ir ↦ round ir A) a := by
+    intro l
+    induction l with
+    | nil => intro a; rfl
+    | cons ir l ih =>
+      intro a
+      rw [List.map_cons, keccakFD, List.foldl_cons, ih, keccakRoundD_eq]
+      rfl
+  have hrc : rcList = (List.finRange ROUNDS).map fun ir ↦ RC[ir] := by
+    apply List.ext_getElem (by simp [rcList])
+    intro n h1 h2
+    simp [rcList]
+  rw [hrc, hfold, EthLib.Cryptography.Hash.Keccak.keccakF_eq_rounds, rounds, List.drop_zero,
+    List.take_of_length_le (by simp)]
 
 /-! ## The cells' state -/
 

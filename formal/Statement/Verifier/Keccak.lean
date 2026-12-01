@@ -6,7 +6,7 @@ public import Statement.Verifier.Bus
 # Keccak, by GKR over its rounds
 
 The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; the round constants, rotations and lane
-permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`, EthLib's (FIPS 202). A claim
+permutation are EthLib's `RC`, `RHO` and `piTarget` (FIPS 202). A claim
 is a weighted sum of the bits of one state per segment, the weight of bit `j` of instance `i` of
 pack `y` (sixteen consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`;
 each layer turns a claim on the states after a round into one on the states before it.
@@ -19,6 +19,7 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
+open EthLib.Cryptography.Hash.Keccak (RC RHO piTarget)
 
 /-! ### Constants -/
 
@@ -79,9 +80,9 @@ def keccakAlong (j k : ℕ) : ℕ :=
 position of θ's output carries. -/
 def keccakLinearTranspose (w : List E) : List E :=
   let w := w.toArray
-  let g : Array E := (List.range 25).foldl (fun g lane ↦ (List.range 64).foldl (fun g z ↦
-    g.setIfInBounds (64 * lane + z)
-      (w.getD (64 * keccakPi lane + (z + keccakRho.getD lane 0) % 64) 0)) g)
+  let g : Array E := (List.finRange 25).foldl (fun g lane ↦ (List.range 64).foldl (fun g z ↦
+    g.setIfInBounds (64 * lane.val + z)
+      (w.getD (64 * (piTarget lane).val + (z + RHO[lane].toNat) % 64) 0)) g)
     (Array.replicate keccakBits 0)
   let columns : Array E := ((List.range 5).flatMap fun x ↦ (List.range 64).map fun z ↦
     sumE ((List.range 5).map fun y ↦ g.getD (64 * (x + 5 * y) + z) 0)).toArray
@@ -111,7 +112,7 @@ def verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) : VerifierProg
   -- iota flips known positions of lane 0 in every instance.
   let segments := eqKernel (claim.point.drop packBits)
   let iota := sumE ((List.range keccakSegments).map fun segment ↦
-    let constant := keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0
+    let constant := RC.toList.getD (keccakDepth * (segment + 1) - step - 1) 0
     segments.getD segment 0 * sumE ((List.range 64).filterMap fun z ↦
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)

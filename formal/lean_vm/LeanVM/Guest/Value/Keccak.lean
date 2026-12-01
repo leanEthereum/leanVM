@@ -23,7 +23,7 @@ with thirteen written cells, `KeccakCellsRelation (cells13 (ins.map σ)) inOdd (
 outOdd .all` (`keccak_holds_13`; a one- or two-cell write is its first cells, `keccak_holds_full`); the padding `XOR`s and
 the zero/padding run are ordinary atoms. What a call of `keccak` or `keccak_cells` computes is
 recovered here, on the words `I = cells13 (ins.map σ)`, `O = cells13 (outs.map σ)` of the atoms,
-generic in their cells. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for the evaluator).
+generic in their cells. Namespace `LeanVM.Guest.Value.Keccak`.
 
 ## API
 
@@ -79,16 +79,15 @@ generic in their cells. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for 
 * `challengeOf_cells : challengeOf S = cellsOfState S false 0`;
   `powLane_cells : State.getD S 2 = ((cellsOfState S false 1).limb 0).lane`.
 
-**Constants by kernel evaluation** (`KeccakConst`, `KeccakEval`)
+**Constants by kernel evaluation** (`KeccakConst`)
 * `keccakF_zero : keccakF zeroState = keccakFZero` (the `KECCAK` table's padding row).
 * `batchSeed_eq : Batch.batchSeed = batchSeedValue`;
   `aggSeed_cells : litField (aggSeed.getD c 0) = cellsOfState Batch.batchSeed false ⟨8 + c, _⟩`.
 * `paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest`,
   `paddingBlobRoot_eq` (the zero codeword's blob root, seven levels of `daPadLevel`),
   `daPadBlob_cells` (`DA_PAD_BLOB_0/1 = digestHalves daPadBlobDigest`).
-* For new constants: `keccakF_eq_iff : keccakF a = b ↔ keccakFN (toNats a) = toNats b` and
-  `keccak256_eq_iff : keccak256 data = d ↔ keccak256N (data.map UInt8.toNat) =
-  d.toList.map UInt64.toNat`, then `decide +kernel` (milliseconds a permutation; avoid
-  `Vector.ofFn` and `String.toUTF8` in the closed term: their bodies are not exposed to a
-  `module`'s kernel, rewrite them first as `seedInput_eq` and `batchLabel_eq` do).
+* For new constants: `decide +kernel` on `keccakF`, and on `keccak256` after
+  `rw [keccak256, keccak256With_id]` (block by block); avoid `Vector.ofFn` and `String.toUTF8`
+  in the closed term: their bodies are not exposed to a `module`'s kernel, rewrite them first as
+  `seedInput_eq` and `batchLabel_eq` do.
 -/

@@ -8,22 +8,26 @@ public import LeanVM.Protocol.Verifier.KeccakPack
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 import LeanVM.Protocol.Keccak.Linear
 
+open EthLib.Cryptography.Hash.Keccak (RC State lambda chi iotaWith bitIndex laneIndex_val bit_chi
+  bit_iotaWith)
+
 -- LeanVM/Protocol/Keccak/LayerAlg.lean
 section
 
 /-!
 # A layer: the product polynomial
 
-States are given by segment `m`, step `x` and position `j` (`States`). A claim
+States are given by segment `m` and step `x` (`States`); `st(m, x, j)` is bit `j` of a state,
+EthLib's `State.bit` at `j`. A claim
 `(value, μ, point, w)` on states `st` (`ClaimTrue`, `doc/leanvm` eq. `keccak:eq:claim` with the
 segment coordinate of §`keccak:segments`) is
 
   `value = Σ_{z < 2^(P+1)} eq(point, z) Σ_{i < 16} μ_i Σ_{j < 1600} w_j · st(m, x, j)`,
 
 `z = y + 2^P·m` (pack `y`, segment `m`), step `x = i + 16y`. For a layer at `step`, the states
-after the round are `roundB (layerRC step m)` of the states `T` before it (`afterRound`); with
-`b = L(T)` the bits entering χ and `S_{z,j} = Σ_i b(z, i, j)·emb_i` the honest product polynomial
-is (`Gpoly`, eq. `keccak:eq:product`)
+after the round are EthLib's λ, χ, then ι with `layerRC step m`, of the states `T` before it
+(`afterRound`); with `b = λ(T)` the bits entering χ and `S_{z,j} = Σ_i b(z, i, j)·emb_i` the
+honest product polynomial is (`Gpoly`, eq. `keccak:eq:product`)
 
   `G = Σ_z eq(point, z) Σ_j w_j (κ·S_{z,j} + (κ + S_{z,j+1})·S_{z,j+2})`,  `κ = Σ_i emb_i`.
 
@@ -42,24 +46,24 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complet
 
 /-! ## Claims -/
 
-/-- States by segment, step and position. -/
-abbrev States : Type := ℕ → ℕ → ℕ → Bool
+/-- States by segment and step. -/
+abbrev States : Type := ℕ → ℕ → State
 
 /-- The state of the index `z` (pack `z mod 2^P`, segment `z / 2^P`) and instance `i`. -/
-def stAt (st : States) (P z i : ℕ) : ℕ → Bool := st (z / 2 ^ P) (i + 16 * (z % 2 ^ P))
+def stAt (st : States) (P z i : ℕ) : State := st (z / 2 ^ P) (i + 16 * (z % 2 ^ P))
 
 /-- A claim's sum on the states `st`. -/
 def claimSum (st : States) (P : ℕ) (point mu w : List E) : E :=
   ∑ z ∈ range (2 ^ (P + 1)), eqAt point z * ∑ i ∈ range 16, mu.getD i 0 *
-    ∑ j ∈ range 1600, w.getD j 0 * bitE (stAt st P z i j)
+    ∑ j ∈ range 1600, w.getD j 0 * bitE ((stAt st P z i).bit (Fin.ofNat 1600 j))
 
 /-- **A true claim** on the states `st`. -/
 def ClaimTrue (st : States) (P : ℕ) (c : KeccakClaim) : Prop :=
   c.value = claimSum st P c.point c.mu c.weights
 
-/-- A claim's sum reads the states at segments `0, 1` and positions below `1600` only. -/
+/-- A claim's sum reads the states at segments `0, 1` only. -/
 theorem claimSum_congr {st st' : States} (P : ℕ)
-    (h : ∀ m x j, m < 2 → j < 1600 → st m x j = st' m x j) (point mu w : List E) :
+    (h : ∀ m x, m < 2 → st m x = st' m x) (point mu w : List E) :
     claimSum st P point mu w = claimSum st' P point mu w := by
   unfold claimSum
   refine Finset.sum_congr rfl fun z hz ↦ ?_
@@ -69,21 +73,22 @@ theorem claimSum_congr {st st' : States} (P : ℕ)
     rw [pow_succ] at this
     linarith
   refine congrArg (HMul.hMul _) (Finset.sum_congr rfl fun i _ ↦ congrArg (HMul.hMul _)
-    (Finset.sum_congr rfl fun j hj ↦ ?_))
-  rw [stAt, stAt, h _ _ _ hm (Finset.mem_range.1 hj)]
+    (Finset.sum_congr rfl fun j _ ↦ ?_))
+  rw [stAt, stAt, h _ _ hm]
 
 /-- The round constant of segment `m` at layer `step` (`crates/verifier/src/keccak.rs`): round
 `12(m + 1) - step - 1`. -/
-def layerRC (step m : ℕ) : UInt64 := keccakRC.getD (keccakDepth * (m + 1) - step - 1) 0
+def layerRC (step m : ℕ) : UInt64 := RC.toList.getD (keccakDepth * (m + 1) - step - 1) 0
 
-/-- The states after the layer's round. -/
-def afterRound (T : States) (step : ℕ) : States := fun m x j ↦ roundB (layerRC step m) (T m x) j
+/-- The states after the layer's round: EthLib's λ, χ, then ι with the layer's constant. -/
+def afterRound (T : States) (step : ℕ) : States := fun m x ↦
+  iotaWith (layerRC step m) (chi (lambda (T m x)))
 
 /-! ## The product polynomial -/
 
 /-- A pack's bits entering χ at position `j`, embedded: `Σ_i b(z, i, j)·emb_i`. -/
 noncomputable def SP (T : States) (P z j : ℕ) : E[X] :=
-  ∑ i ∈ range 16, C (bitE (Lb (stAt T P z i) j)) * embP i
+  ∑ i ∈ range 16, C (bitE ((lambda (stAt T P z i)).bit (Fin.ofNat 1600 j))) * embP i
 
 /-- `κ = emb(1, …, 1)`. -/
 noncomputable def kP : E[X] := ∑ i ∈ range 16, C 1 * embP i
@@ -98,26 +103,38 @@ noncomputable def Gpoly (T : States) (P : ℕ) (point w : List E) : E[X] :=
     ∑ j ∈ range 1600, C (w.getD j 0) * Gterm T P z j
 
 theorem kP_add_SP (T : States) (P z j : ℕ) :
-    kP + SP T P z j = ∑ i ∈ range 16, C (1 + bitE (Lb (stAt T P z i) j)) * embP i := by
+    kP + SP T P z j =
+      ∑ i ∈ range 16, C (1 + bitE ((lambda (stAt T P z i)).bit (Fin.ofNat 1600 j))) * embP i := by
   rw [kP, SP, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [C_add]; ring
 
 /-- The projection of χ on the embeddings is χ on bits. -/
-theorem projE_Gterm (T : States) (P z j : ℕ) {i : ℕ} (hi : i < 16) :
-    projE (rmfeProject.getD i 0) (Gterm T P z j) = bitE (chiB (Lb (stAt T P z i)) j) := by
-  rw [Gterm, projE_add, kP_add_SP, kP, SP, SP, projE_bilin hi, projE_bilin hi, chiB, bitE_xor,
-    bitE_and, bitE_not, one_mul]
+theorem projE_Gterm (T : States) (P z : ℕ) {j i : ℕ} (hj : j < 1600) (hi : i < 16) :
+    projE (rmfeProject.getD i 0) (Gterm T P z j) =
+      bitE ((chi (lambda (stAt T P z i))).bit (Fin.ofNat 1600 j)) := by
+  -- Position `j` is bit `(x, y, z)`; `keccakAlong j k` is bit `(x + k, y, z)`.
+  obtain ⟨x, y, c, hjv⟩ : ∃ (x y : Fin 5) (c : Fin 64), (bitIndex x y c).val = j :=
+    ⟨⟨j / 64 % 5, by omega⟩, ⟨j / 64 / 5, by omega⟩, ⟨j % 64, by omega⟩,
+      by simp only [bitIndex, laneIndex_val]; omega⟩
+  have hj' : Fin.ofNat 1600 j = bitIndex x y c := Fin.ext (by rw [Fin.val_ofNat, ← hjv]; omega)
+  have ha : ∀ k, Fin.ofNat 1600 (keccakAlong j k) = bitIndex (x + Fin.ofNat 5 k) y c := fun k ↦
+    Fin.ext (by rw [Fin.val_ofNat, ← hjv, keccakAlong_bitIndex]; omega)
+  rw [Gterm, projE_add, kP_add_SP, kP, SP, SP, projE_bilin hi, projE_bilin hi, hj', ha 1, ha 2,
+    bit_chi]
+  rw [bitE_xor, bitE_and, bitE_not, one_mul]
+  rfl
 
 theorem projE_Gpoly (T : States) (P : ℕ) (point w : List E) {i : ℕ} (hi : i < 16) :
     projE (rmfeProject.getD i 0) (Gpoly T P point w) =
       ∑ z ∈ range (2 ^ (P + 1)), eqAt point z *
-        ∑ j ∈ range 1600, w.getD j 0 * bitE (chiB (Lb (stAt T P z i)) j) := by
+        ∑ j ∈ range 1600, w.getD j 0 *
+            bitE ((chi (lambda (stAt T P z i))).bit (Fin.ofNat 1600 j)) := by
   rw [Gpoly, projE_sum]
   refine Finset.sum_congr rfl fun z _ ↦ ?_
   rw [projE_C_mul, projE_sum]
-  refine congrArg (HMul.hMul _) (Finset.sum_congr rfl fun j _ ↦ ?_)
-  rw [projE_C_mul, projE_Gterm T P z j hi]
+  refine congrArg (HMul.hMul _) (Finset.sum_congr rfl fun j hj ↦ ?_)
+  rw [projE_C_mul, projE_Gterm T P z (Finset.mem_range.1 hj) hi]
 
 theorem natDegree_SP (T : States) (P z j : ℕ) : (SP T P z j).natDegree ≤ 23 :=
   natDegree_sum_le_of_forall_le _ _ fun i _ ↦
@@ -147,15 +164,17 @@ def iotaW (rc : UInt64) (w : List E) : E :=
   ∑ z ∈ range 64, if rc.toNat.testBit z then w.getD z 0 else 0
 
 theorem sum_iotaB (rc : UInt64) (w : List E) :
-    ∑ j ∈ range 1600, w.getD j 0 * bitE (iotaB rc j) = iotaW rc w := by
+    ∑ j ∈ range 1600, w.getD j 0 * bitE (decide (j < 64) && rc.toBitVec.getLsbD j) =
+      iotaW rc w := by
   rw [show 1600 = 64 + 1536 from rfl, Finset.sum_range_add]
-  have h2 : ∑ x ∈ range 1536, w.getD (64 + x) 0 * bitE (iotaB rc (64 + x)) = 0 :=
-    Finset.sum_eq_zero fun x _ ↦ by simp [iotaB]
+  have h2 : ∑ x ∈ range 1536,
+      w.getD (64 + x) 0 * bitE (decide (64 + x < 64) && rc.toBitVec.getLsbD (64 + x)) = 0 :=
+    Finset.sum_eq_zero fun x _ ↦ by simp
   rw [h2, add_zero, iotaW]
   refine Finset.sum_congr rfl fun z hz ↦ ?_
   have hz' := Finset.mem_range.1 hz
   have e : rc.toNat.testBit z = rc.toBitVec.getLsbD z := rfl
-  rw [iotaB, e]
+  rw [e]
   cases rc.toBitVec.getLsbD z <;> simp [hz']
 
 /-- A sum over the (pack, segment) indices of a function of the segment. -/
@@ -189,34 +208,41 @@ theorem claimSum_round (T : States) (step P : ℕ) (point mu w : List E)
       ∑ i ∈ range 16, mu.getD i 0 * projE (rmfeProject.getD i 0) (Gpoly T P point w) +
         (∑ m ∈ range 2, eqAt (point.drop P) m * iotaW (layerRC step m) w) *
           ∑ i ∈ range 16, mu.getD i 0 := by
-  have hb : ∀ z i j, bitE (stAt (afterRound T step) P z i j) =
-      bitE (chiB (Lb (stAt T P z i)) j) + bitE (iotaB (layerRC step (z / 2 ^ P)) j) := by
-    intro z i j
-    rw [stAt, afterRound, roundB, bitE_xor]
-    rfl
+  have hb : ∀ z i j, j < 1600 → bitE ((stAt (afterRound T step) P z i).bit (Fin.ofNat 1600 j)) =
+      bitE ((chi (lambda (stAt T P z i))).bit (Fin.ofNat 1600 j)) +
+        bitE (decide (j < 64) && (layerRC step (z / 2 ^ P)).toBitVec.getLsbD j) := by
+    intro z i j hj
+    rw [show stAt (afterRound T step) P z i =
+      iotaWith (layerRC step (z / 2 ^ P)) (chi (lambda (stAt T P z i))) from rfl, bit_iotaWith,
+      bitE_xor, Fin.val_ofNat, Nat.mod_eq_of_lt hj]
   have e1 : claimSum (afterRound T step) P point mu w =
       ∑ z ∈ range (2 ^ (P + 1)), eqAt point z * ∑ i ∈ range 16, mu.getD i 0 *
-        ∑ j ∈ range 1600, w.getD j 0 * bitE (chiB (Lb (stAt T P z i)) j) +
+        ∑ j ∈ range 1600, w.getD j 0 *
+          bitE ((chi (lambda (stAt T P z i))).bit (Fin.ofNat 1600 j)) +
       ∑ z ∈ range (2 ^ (P + 1)), eqAt point z * (∑ i ∈ range 16, mu.getD i 0) *
         iotaW (layerRC step (z / 2 ^ P)) w := by
     rw [claimSum, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun z _ ↦ ?_
     have : ∑ i ∈ range 16, mu.getD i 0 * ∑ j ∈ range 1600, w.getD j 0 *
-          bitE (stAt (afterRound T step) P z i j) =
+          bitE ((stAt (afterRound T step) P z i).bit (Fin.ofNat 1600 j)) =
         ∑ i ∈ range 16, mu.getD i 0 * ∑ j ∈ range 1600, w.getD j 0 *
-          bitE (chiB (Lb (stAt T P z i)) j) +
+          bitE ((chi (lambda (stAt T P z i))).bit (Fin.ofNat 1600 j)) +
         (∑ i ∈ range 16, mu.getD i 0) * iotaW (layerRC step (z / 2 ^ P)) w := by
       rw [Finset.sum_mul, ← Finset.sum_add_distrib]
       refine Finset.sum_congr rfl fun i _ ↦ ?_
-      simp only [hb, mul_add, Finset.sum_add_distrib, sum_iotaB]
+      rw [← mul_add, ← sum_iotaB, ← Finset.sum_add_distrib]
+      exact congrArg (HMul.hMul _) (Finset.sum_congr rfl fun j hj ↦ by
+        rw [hb z i j (Finset.mem_range.1 hj), mul_add])
     rw [this]
     ring
   have p1 : ∑ i ∈ range 16, mu.getD i 0 * projE (rmfeProject.getD i 0) (Gpoly T P point w) =
       ∑ z ∈ range (2 ^ (P + 1)), eqAt point z * ∑ i ∈ range 16, mu.getD i 0 *
-        ∑ j ∈ range 1600, w.getD j 0 * bitE (chiB (Lb (stAt T P z i)) j) := by
+        ∑ j ∈ range 1600, w.getD j 0 *
+            bitE ((chi (lambda (stAt T P z i))).bit (Fin.ofNat 1600 j)) := by
     have h : ∀ i ∈ range 16, mu.getD i 0 * projE (rmfeProject.getD i 0) (Gpoly T P point w) =
         mu.getD i 0 * ∑ z ∈ range (2 ^ (P + 1)), eqAt point z *
-          ∑ j ∈ range 1600, w.getD j 0 * bitE (chiB (Lb (stAt T P z i)) j) :=
+          ∑ j ∈ range 1600, w.getD j 0 *
+              bitE ((chi (lambda (stAt T P z i))).bit (Fin.ofNat 1600 j)) :=
       fun i hi ↦ by rw [projE_Gpoly T P point w (Finset.mem_range.1 hi)]
     rw [Finset.sum_congr rfl h]
     simp_rw [Finset.mul_sum]
@@ -236,7 +262,7 @@ theorem iota_eq (step P : ℕ) (point w : List E) (hpt : point.length = P + 1) :
     sumE ((List.range keccakSegments).map fun segment ↦
       (eqKernel (point.drop P)).getD segment 0 *
         sumE ((List.range 64).filterMap fun z ↦
-          if (keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0).toNat.testBit z then
+          if (RC.toList.getD (keccakDepth * (segment + 1) - step - 1) 0).toNat.testBit z then
             some (w.getD z 0) else none)) =
       ∑ m ∈ range 2, eqAt (point.drop P) m * iotaW (layerRC step m) w := by
   have hl : (point.drop P).length = 1 := by simp [hpt]
@@ -249,7 +275,7 @@ theorem iota_eq (step P : ℕ) (point w : List E) (hpt : point.length = P + 1) :
 
 /-- A pack's state entering χ at `s`: `Σ_i emb_i(s)·b(z, i, j)`. -/
 noncomputable def Shat0 (T : States) (P : ℕ) (s : E) (z j : ℕ) : E :=
-  ∑ i ∈ range 16, (embP i).eval s * bitE (Lb (stAt T P z i) j)
+  ∑ i ∈ range 16, (embP i).eval s * bitE ((lambda (stAt T P z i)).bit (Fin.ofNat 1600 j))
 
 /-- `κ(s) = Σ_i emb_i(s)`. -/
 noncomputable def kappaAt (s : E) : E := ∑ i ∈ range 16, (embP i).eval s
@@ -851,7 +877,8 @@ theorem batch_eq (c p : List E) (hp : p.length = 11) (beta : E) :
     ring
   have step1 : ∑ j ∈ range 1600, (batchW p beta).getD j 0 * Shat T P s j c =
       ∑ z ∈ range (2 ^ (P + 1)), eqAt c z * ∑ i ∈ range 16, (embP i).eval s *
-        ∑ j ∈ range 1600, (batchW p beta).getD j 0 * bitE (Lb (stAt T P z i) j) := by
+        ∑ j ∈ range 1600, (batchW p beta).getD j 0 *
+            bitE ((lambda (stAt T P z i)).bit (Fin.ofNat 1600 j)) := by
     simp only [Shat, Shat0, Finset.mul_sum]
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl fun z _ ↦ ?_

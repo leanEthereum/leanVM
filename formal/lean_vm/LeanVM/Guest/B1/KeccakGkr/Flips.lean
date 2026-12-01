@@ -11,6 +11,8 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.FormT
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (RHO piTarget)
+
 /-!
 # The flips
 
@@ -33,9 +35,13 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-- A sum over `flipOffs`. -/
 theorem flipOffs_sum (i : ℕ) (F : ℕ × ℕ → E) :
-    ((flipOffs i).map F).sum = F (keccakPi 0, (2 ^ i - 1 + keccakRho.getD 0 0) % 64) +
-      ∑ y ∈ range 5, (F (keccakPi (1 + 5 * y), (2 ^ i - 1 + keccakRho.getD (1 + 5 * y) 0) % 64) +
-        F (keccakPi (4 + 5 * y), (2 ^ i + keccakRho.getD (4 + 5 * y) 0) % 64)) := by
+    ((flipOffs i).map F).sum =
+      F ((piTarget (Fin.ofNat 25 0)).val, (2 ^ i - 1 + (RHO[Fin.ofNat 25 0]).toNat) % 64) +
+      ∑ y ∈ range 5,
+        (F ((piTarget (Fin.ofNat 25 (1 + 5 * y))).val,
+            (2 ^ i - 1 + (RHO[Fin.ofNat 25 (1 + 5 * y)]).toNat) % 64) +
+          F ((piTarget (Fin.ofNat 25 (4 + 5 * y))).val,
+            (2 ^ i + (RHO[Fin.ofNat 25 (4 + 5 * y)]).toNat) % 64)) := by
   simp only [flipOffs, List.map_cons, List.sum_cons, List.map_flatMap]
   rw [← listSum_range]
   congr 1
@@ -67,7 +73,7 @@ theorem laterWeights_low (lanes a6 : List E) (ha : a6.length = 6) {i : ℕ} (hi 
   rw [add_assoc, ← Finset.sum_add_distrib]
   refine congrArg₂ (· + ·) rfl (Finset.sum_congr rfl fun y _ ↦ ?_)
   simp only [show (0 % 5 + 1) % 5 = 1 from rfl, show (0 % 5 + 4) % 5 = 4 from rfl]
-  rw [hs, Nat.mod_add_mod]
+  simp only [hs, Nat.mod_add_mod]
 
 theorem flipOffs_length (i : ℕ) : (flipOffs i).length = 11 := by
   simp [flipOffs, List.length_flatMap]
@@ -77,9 +83,9 @@ theorem flipOffs_lt (i : ℕ) : ∀ o ∈ flipOffs i, o.1 < 25 ∧ o.2 < 64 := b
   simp only [flipOffs, List.mem_cons, List.mem_flatMap, List.mem_range, List.not_mem_nil,
     or_false] at ho
   rcases ho with rfl | ⟨y, hy, rfl | rfl⟩
-  · exact ⟨keccakPi_lt 0 (by norm_num), Nat.mod_lt _ (by norm_num)⟩
-  · exact ⟨keccakPi_lt _ (by omega), Nat.mod_lt _ (by norm_num)⟩
-  · exact ⟨keccakPi_lt _ (by omega), Nat.mod_lt _ (by norm_num)⟩
+  · exact ⟨(piTarget (Fin.ofNat 25 0)).isLt, Nat.mod_lt _ (by norm_num)⟩
+  · exact ⟨(piTarget (Fin.ofNat 25 _)).isLt, Nat.mod_lt _ (by norm_num)⟩
+  · exact ⟨(piTarget (Fin.ofNat 25 _)).isLt, Nat.mod_lt _ (by norm_num)⟩
 
 /-- **The slice weight split at the top coordinate** (`slice_weight`). -/
 theorem eqAt_six (a6 : List E) (ha : a6.length = 6) {z : ℕ} (hz : z < 64) :

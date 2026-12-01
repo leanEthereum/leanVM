@@ -12,48 +12,14 @@ The Keccak state, Keccak-f[1600] and Keccak-256 are EthLib's (`EthLib.Cryptograp
 FIPS 202): `State`, `keccakF`, and `keccak256With π`, EthLib's Keccak-256 sponge over a permutation
 `π` in any monad, here with its digest read as four lanes; `keccak256` is it over Keccak-f[1600].
 
-The Keccak GKR circuit (`Verifier/Keccak.lean`, `Prover/`) runs the rounds one at a time, and reads
-the round constants, the rotation offsets and the lane permutation as data. They are EthLib's:
-`keccakRC` is `RC`, `keccakRho` is `RHO`, `keccakPi` is `piTarget`, and `Keccak.round` is EthLib's
-θ, ρ, π and χ, then ι with the round constant it is given.
+The Keccak GKR circuit (`Verifier/Keccak.lean`, `Prover/`) reads EthLib's round constants `RC`,
+rotation offsets `RHO`, lane permutation `piTarget`, runs of rounds `rounds` and linear layer
+`lambda`.
 
 Keccak-256 here is Keccak-256 as Ethereum computes it: rate `136` bytes, the message padded with
 `0x01 ‖ 0^* ‖ 0x80` (FIPS 202's SHA3-256 would put `0x06` first).
 -/
 @[expose] public section
-
-namespace LeanVM.Parameters
-
-open EthLib.Cryptography.Hash.Keccak (RC RHO piTarget)
-
-/-! ### The constants of the rounds -/
-
-/-- The round constants of the `24` rounds: EthLib's `RC`. -/
-def keccakRC : List UInt64 := RC.toList
-
-/-- The rotation of each lane in ρ, by index `x + 5y`: EthLib's `RHO`. -/
-def keccakRho : List ℕ := RHO.toList.map UInt64.toNat
-
-/-- Where π moves lane `i < 25`: EthLib's `piTarget`. Its value at `i ≥ 25` is never read. -/
-def keccakPi (i : ℕ) : ℕ :=
-  if h : i < 25 then (piTarget ⟨i, h⟩).val else 0
-
-end LeanVM.Parameters
-
-namespace LeanVM.Semantics
-
-open EthLib.Cryptography.Hash.Keccak (State theta rho pi chi iotaWith)
-
-namespace Keccak
-
-/-- One round with the round constant `rc`: EthLib's θ, ρ, π and χ, then ι with `rc`
-(`iotaWith`). With `rc` the constant of round `i` (`keccakRC`), it is EthLib's `round i`. -/
-def round (a : State) (rc : UInt64) : State :=
-  iotaWith rc (chi (pi (rho (theta a))))
-
-end Keccak
-
-end LeanVM.Semantics
 
 namespace LeanVM.Protocol
 

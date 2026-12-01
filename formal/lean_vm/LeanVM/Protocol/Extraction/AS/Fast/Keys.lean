@@ -22,7 +22,7 @@ table starts `Fresh` and is left alone by a function that `Keeps` it. The keys a
 
 namespace LeanVM.Extraction.AS.Direct
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Ram
+open LeanVM.Protocol LeanVM.Ram
 
 @[expose] public section
 

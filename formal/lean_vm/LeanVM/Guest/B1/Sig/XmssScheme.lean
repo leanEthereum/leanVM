@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.Shapes
-public import LeanVM.Guest.Value.KeccakEthLib
+public import Common.KeccakSponge
+public import Statement.LeanXmss
 public import EthLib.Cryptography.Proofs.Xmss.Verify
 public import EthLib.Cryptography.Proofs.Xmss.Ots
 public import EthLib.Cryptography.Proofs.Xmss.Tree
@@ -68,7 +69,9 @@ def xF (lanes : Array UInt64) : Lanes4 := Id.run (LeanXmss.xmssHash (m := Id) ke
 def XH (f : Array UInt64 → Lanes4) : Prop :=
   ∀ lanes, (f lanes).bytes = (keccak256 (lanesBytes lanes)).toBytes
 
-theorem xh_keccak : XH xF := KeccakEthLib.xmssHash_keccakF1600
+theorem xh_keccak : XH xF := fun lanes ↦
+  (Hash.Keccak.keccak256LanesWith_lanesBytes (m := Id) (fun s ↦ pure (keccakF s)) lanes).trans
+    (keccak256With_eq_ethLib (m := Id) (fun s ↦ pure (keccakF s)) _).symm
 
 theorem xmssHash_eq_pureHash :
     LeanXmss.xmssHash (m := Id) keccakF = Xmss.pureHash xF := rfl

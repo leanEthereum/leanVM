@@ -14,6 +14,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (RHO piTarget)
+
 /-!
 # `keccak_layer` as a template
 
@@ -380,7 +382,8 @@ def wrapOut (t B q : ℕ) : ℕ :=
 
 /-- The shifts `keccak_form` uses: `ρ` and `ρ + 1`, ascending (`KECCAK_SHIFT_USED`). -/
 def shiftUsed : List ℕ :=
-  ((List.range 64).filter fun r ↦ keccakRho.contains r || keccakRho.contains ((r + 63) % 64))
+  ((List.range 64).filter fun r ↦ (RHO.toList.map UInt64.toNat).contains r
+      || (RHO.toList.map UInt64.toNat).contains ((r + 63) % 64))
 
 /-- `shifts[r]` for the used `r` from `b`: `low0[r % 8]·high[r / 8]`, plus
 `low1[r % 8]·high[r / 8 + 1]` unless `r % 8 = 0`. -/
@@ -448,10 +451,11 @@ def formEnt (lp : V) (sh f : ℕ → ℕ) (lane b : ℕ) (st : FAcc) : List Stmt
   let r2 := addOpt st.acc (b + 1) r1.2.1
   let r3 := addOpt st.accn r2.2.1 (r2.2.1 + 1)
   let r4 := addOpt st.facc (f lane) r3.2.1
-  ([.atom (.load (.n b) lp (keccakPi lane)),
-    .atom (.mul (.n (b + 1)) (.n b) (.n (sh (keccakRho.getD lane 0)))),
+  ([.atom (.load (.n b) lp ((piTarget (Fin.ofNat 25 lane)).val)),
+    .atom (.mul (.n (b + 1)) (.n b) (.n (sh ((RHO[Fin.ofNat 25 lane]).toNat)))),
     .atom (.mul (.n (b + 2)) (.n (f lane)) (.n (b + 1)))] ⧺ r1.1 ++ r2.1 ⧺
-    [.atom (.mul (.n r2.2.1) (.n b) (.n (sh ((keccakRho.getD lane 0 + 1) % 64))))] ⧺ r3.1 ++ r4.1,
+    [.atom (.mul (.n r2.2.1) (.n b) (.n (sh (((RHO[Fin.ofNat 25 lane]).toNat + 1) % 64))))] ⧺
+      r3.1 ++ r4.1,
     r4.2.1, ⟨some r1.2.2, some r2.2.2, some r3.2.2, some r4.2.2⟩)
 
 /-- The lanes `x + 5y` of a column, `y ∈ ys`. -/
@@ -530,10 +534,12 @@ def eqfEnd (n count b : ℕ) : ℕ := eqfBase b (n - 1) + 3 + 2 ^ (n - 1) + eqfK
 /-- The lane and slice offsets of a later claim's weight at position `2^i - 1` of lane `0`: `θ`'s
 transpose through `ρ`, `π`. -/
 def flipOffs (i : ℕ) : List (ℕ × ℕ) :=
-  (keccakPi 0, (2 ^ i - 1 + keccakRho.getD 0 0) % 64) ::
+  ((piTarget (Fin.ofNat 25 0)).val, (2 ^ i - 1 + (RHO[Fin.ofNat 25 0]).toNat) % 64) ::
     (List.range 5).flatMap fun y ↦
-      [(keccakPi (1 + 5 * y), (2 ^ i - 1 + keccakRho.getD (1 + 5 * y) 0) % 64),
-        (keccakPi (4 + 5 * y), (2 ^ i + keccakRho.getD (4 + 5 * y) 0) % 64)]
+      [((piTarget (Fin.ofNat 25 (1 + 5 * y))).val,
+          (2 ^ i - 1 + (RHO[Fin.ofNat 25 (1 + 5 * y)]).toNat) % 64),
+        ((piTarget (Fin.ofNat 25 (4 + 5 * y))).val,
+          (2 ^ i + (RHO[Fin.ofNat 25 (4 + 5 * y)]).toNat) % 64)]
 
 /-- `slice_weight`'s factor for slice `z`: the top coordinate's (`top`) when `z ≥ 32`, else
 `1 + top` (`top1`). -/

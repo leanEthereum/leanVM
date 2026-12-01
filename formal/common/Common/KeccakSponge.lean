@@ -20,15 +20,9 @@ in any lawful monad (`keccak256With_eq_byBlocks`), through EthLib's absorbing ph
 
 @[expose] public section
 
-namespace LeanVM.Protocol.KeccakHash
-
-open LeanVM.Semantics
-
-end LeanVM.Protocol.KeccakHash
-
 namespace LeanVM.Rpm
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-! ## A lane and its bytes -/
 
@@ -166,8 +160,6 @@ theorem leLane_lanesBytes (l : List UInt64) (i : ℕ) (hi : i < l.length) :
 end LeanVM.Rpm
 
 namespace LeanVM.Protocol.KeccakHash
-
-open LeanVM.Semantics
 
 /-! ### The sponge, block by block -/
 

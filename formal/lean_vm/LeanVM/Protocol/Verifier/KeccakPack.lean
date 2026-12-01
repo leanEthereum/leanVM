@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Protocol.Compile.Prog
 
+open EthLib.Cryptography.Hash.Keccak (RC)
+
 /-!
 # A Keccak layer's pack rounds
 
@@ -56,7 +58,7 @@ def verifyKeccakLayerPacked (logSteps step : ℕ) (claim : KeccakClaim) : Verifi
   -- iota flips known positions of lane 0 in every instance.
   let segments := eqKernel (claim.point.drop packBits)
   let iota := sumE ((List.range keccakSegments).map fun segment ↦
-    let constant := keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0
+    let constant := RC.toList.getD (keccakDepth * (segment + 1) - step - 1) 0
     segments.getD segment 0 * sumE ((List.range 64).filterMap fun z ↦
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)

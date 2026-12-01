@@ -13,6 +13,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (RC)
+
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
@@ -27,7 +29,7 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-- The round constant bits of a step's segment are the positions `2^i - 1` of `iotaIdx`. -/
 theorem iota_bits : ∀ s < 12, ∀ m < 2,
-    (List.range 64).filter (fun z ↦ (keccakRC.getD (12 * (m + 1) - s - 1) 0).toNat.testBit z) =
+    (List.range 64).filter (fun z ↦ (RC.toList.getD (12 * (m + 1) - s - 1) 0).toNat.testBit z) =
       (iotaIdx s m).map (fun i ↦ 2 ^ i - 1) := by decide +kernel
 
 theorem iotaIdx_ne : ∀ s < 12, ∀ m < 2, iotaIdx s m ≠ [] := by decide +kernel
@@ -129,7 +131,7 @@ theorem keccakIota_eq {τ s : ℕ} (hs : s < 12) (hτ : 4 ≤ τ) {c : KeccakCla
     rw [List.drop_eq_getElem_cons (by omega), List.getD_eq_getElem _ _ (by omega)]
     simp [show τ - 4 + 1 = c.point.length by omega]
   have hm : ∀ m < 2, sumE ((List.range 64).filterMap fun z ↦
-      if (keccakRC.getD (keccakDepth * (m + 1) - s - 1) 0).toNat.testBit z then
+      if (RC.toList.getD (keccakDepth * (m + 1) - s - 1) 0).toNat.testBit z then
         some (c.weights.getD z 0) else none) =
       ((iotaIdx s m).map fun i ↦ c.weights.getD (2 ^ i - 1) 0).sum := by
     intro m hm

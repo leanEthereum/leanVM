@@ -35,7 +35,7 @@ squeezed (`ground`). The initial state is `spongeSeedWith`'s (`Lib.lean`). -/
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters
 
 /-- The tag of a scalar the prover sent. -/
 def dsObserve : ℕ := 1
@@ -112,7 +112,7 @@ end LeanVM.Protocol.Compile
 
 namespace LeanVM.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
 
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/

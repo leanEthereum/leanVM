@@ -112,7 +112,7 @@ end LeanVM.Parameters
 
 namespace LeanVM.Protocol.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters
 
 /-- The eight little-endian bytes of a `K` word. -/
 def _root_.LeanVM.Parameters.K.toBytes (a : K) : List UInt8 := wordBytes a.lane

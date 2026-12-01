@@ -13,6 +13,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (RC)
+
 /-!
 # `verify_keccak` as a template
 
@@ -98,7 +100,7 @@ def addChainV (vs : List ℕ) (b : ℕ) : ℕ := if vs.length ≤ 1 then vs.getD
 
 /-- The bits `i` whose positions `2^i - 1` of the round constant segment `m` of step `s` uses. -/
 def iotaIdx (s m : ℕ) : List ℕ :=
-  (List.range 7).filter fun i ↦ (keccakRC.getD (12 * (m + 1) - s - 1) 0).toNat.testBit (2 ^ i - 1)
+  (List.range 7).filter fun i ↦ (RC.toList.getD (12 * (m + 1) - s - 1) 0).toNat.testBit (2 ^ i - 1)
 
 /-- The bits either segment uses. -/
 def iotaUsed (s : ℕ) : List ℕ :=

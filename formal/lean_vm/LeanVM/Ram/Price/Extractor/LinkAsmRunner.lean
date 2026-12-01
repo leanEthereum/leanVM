@@ -299,15 +299,15 @@ theorem keccakCellsOK_price_le (input : Fin 13 → E) {pinput : Fin 13 → ℕ}
     keccakCellsOKC.price KConsts.std input pinput inOdd output poutput outOdd outCells ≤
       2070000 := by
   have := stateOfCells_price_le input hi inOdd
-  have := keccakFD_price_le_rounds piTable rotsBelow_rhoTable keccakRC (stateOfCellsD input inOdd)
-  have := cellsAgree_price_le (keccakFD piTable rhoTable keccakRC (stateOfCellsD input inOdd))
+  have := keccakFD_price_le_rounds piTable rotsBelow_rhoTable rcList (stateOfCellsD input inOdd)
+  have := cellsAgree_price_le (keccakFD piTable rhoTable rcList (stateOfCellsD input inOdd))
     outOdd output ho (count := outCells.cellCount) (by have := cellCount_le outCells; omega)
     (List.finRange 13)
   rw [keccakCellsOKC.price_eq]
   simp only [show KConsts.std.pi = piTable from rfl, show KConsts.std.rho = rhoTable from rfl,
-    show KConsts.std.rc = keccakRC from rfl,
+    show KConsts.std.rc = rcList from rfl,
     show KConsts.std.cells = List.finRange 13 from rfl, KeccakOutputCells.cellCount.c0.price_eq,
-    List.length_finRange, show keccakRC.length = 24 from rfl] at *
+    List.length_finRange, show rcList.length = 24 from rfl] at *
   cases outCells <;> dsimp only at * <;> kit_omega [run_atoms]
 
 /-- An input cell's offset (`keccakInputCellOffset`, the operand `om`'s entries read). -/

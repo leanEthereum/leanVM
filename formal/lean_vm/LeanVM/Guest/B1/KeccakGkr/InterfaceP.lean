@@ -16,6 +16,8 @@ import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (RC)
+
 /-!
 # The Keccak GKR reduction: the interface
 
@@ -177,7 +179,7 @@ weights where the segment's round constant has a bit, scaled by the segment's eq
 def keccakIota (logSteps step : ℕ) (c : KeccakClaim) : E :=
   let segments := eqKernel (c.point.drop (logSteps - 4))
   sumE ((List.range keccakSegments).map fun segment ↦
-    let constant := keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0
+    let constant := RC.toList.getD (keccakDepth * (segment + 1) - step - 1) 0
     segments.getD segment 0 * sumE ((List.range 64).filterMap fun z ↦
       if constant.toNat.testBit z then some (c.weights.getD z 0) else none))
 

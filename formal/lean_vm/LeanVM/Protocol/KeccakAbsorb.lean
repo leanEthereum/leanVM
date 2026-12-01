@@ -25,8 +25,6 @@ into the rate, then Keccak-f[1600]) and `absorb` (whole blocks, then the padded 
 
 namespace LeanVM.Protocol.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics
-
 @[expose] public section
 
 /-- Absorb one block of `136` bytes with Keccak-f[1600]: XOR its `17` lanes into the rate, then

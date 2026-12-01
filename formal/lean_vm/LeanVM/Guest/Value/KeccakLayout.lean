@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Protocol.KeccakAbsorb
 public import Statement.LeanIsa
-import LeanVM.Guest.Value.KeccakEval
+import Common.KeccakSponge
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Word
 import LeanVM.Semantics.KeccakCells
@@ -39,7 +39,6 @@ is `absorbBlock` (`keccak_block`).
 namespace LeanVM.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section
 
@@ -95,43 +94,11 @@ theorem cellsBytes_replicate_zero (n : ℕ) :
 
 /-! ## Lanes of bytes -/
 
-/-- Eight little-endian bytes, reassembled: the bytes of `n` below `2^(8m)`. -/
-private theorem foldl_bytes (n : ℕ) :
-    ∀ m, m ≤ 8 → (List.range m).foldl
-      (fun acc k ↦ acc ||| (((n >>> (8 * k)) % 256) <<< (8 * k)) % 2 ^ 64) 0 = n % 2 ^ (8 * m)
-  | 0, _ => by simp [Nat.mod_one]
-  | m + 1, hm => by
-    rw [List.range_succ, List.foldl_append, foldl_bytes n m (by omega), List.foldl_cons,
-      List.foldl_nil, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq]
-    have hlt : n / 2 ^ (8 * m) % 256 * 2 ^ (8 * m) < 2 ^ 64 := by
-      have h1 : n / 2 ^ (8 * m) % 256 < 2 ^ 8 := Nat.mod_lt _ (by norm_num)
-      calc n / 2 ^ (8 * m) % 256 * 2 ^ (8 * m) < 2 ^ 8 * 2 ^ (8 * m) :=
-            Nat.mul_lt_mul_of_pos_right h1 (Nat.two_pow_pos _)
-        _ = 2 ^ (8 + 8 * m) := (Nat.pow_add 2 8 (8 * m)).symm
-        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega)
-    rw [Nat.mod_eq_of_lt hlt, Nat.or_comm, Nat.mul_comm,
-      two_pow_mul_or (Nat.mod_lt _ (Nat.two_pow_pos _)),
-      show 8 * (m + 1) = 8 * m + 8 by ring, Nat.pow_add, Nat.mod_mul]
-    ring
-
 /-- **The lane of a word's bytes is the word.** -/
 theorem leLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
     littleEndianLane (wordBytes w ++ rest) 0 = w := by
-  apply UInt64.toNat_inj.mp
-  rw [leLane_toNat, leLaneN]
-  have hk : ∀ k ∈ List.range 8, ((wordBytes w ++ rest).map UInt8.toNat).getD (8 * 0 + k) 0 =
-      w.toNat >>> (8 * k) % 256 := by
-    intro k hk
-    have hk : k < 8 := List.mem_range.mp hk
-    have h8 : (8 * k).toUInt64.toNat = 8 * k := by simp; omega
-    rw [List.map_append, List.getD_append _ _ _ _ (by simp [wordBytes]; omega)]
-    simp only [wordBytes, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
-      List.getElem?_range hk, Option.map_some, Option.getD_some, Function.comp_apply,
-      UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, h8,
-      Nat.mod_eq_of_lt (show 8 * k < 64 by omega),
-      Nat.zero_add, Nat.mul_zero]
-  rw [List.foldl_ext _ (fun acc k ↦ acc ||| (((w.toNat >>> (8 * k)) % 256) <<< (8 * k)) % 2 ^ 64)
-    _ (fun acc k hm ↦ by rw [hk k hm]), foldl_bytes _ 8 le_rfl, Nat.mod_eq_of_lt w.toNat_lt]
+  rw [LeanVM.Rpm.leLane_eq_bytesLane, Nat.mul_zero, List.drop_zero,
+    LeanVM.Rpm.bytesLane_wordBytes_append]
 
 /-- A lane past the first reads the bytes past the first eight. -/
 theorem leLane_succ (bs : List UInt8) (l : ℕ) : littleEndianLane bs (l + 1) = littleEndianLane

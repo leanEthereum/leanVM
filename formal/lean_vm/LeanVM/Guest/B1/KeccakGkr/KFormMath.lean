@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.Algebra
 import LeanVM.ToMathlib.Finset
 
+open EthLib.Cryptography.Hash.Keccak (RHO piTarget)
+
 /-!
 # `keccak_form` as math
 
@@ -26,11 +28,11 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
-/-- `ρ` of a lane. -/
-def kRho (l : ℕ) : ℕ := keccakRho.getD l 0
+/-- `ρ` of a lane: its offset in EthLib's `RHO`. -/
+def kRho (l : ℕ) : ℕ := (RHO[Fin.ofNat 25 l]).toNat
 
-/-- The lane weight a lane moves to (`lanes[π(lane)]`). -/
-def kLane (lanes : List E) (l : ℕ) : E := lanes.getD (keccakPi l) 0
+/-- The lane weight a lane moves to (`lanes[π(lane)]`, EthLib's `piTarget`). -/
+def kLane (lanes : List E) (l : ℕ) : E := lanes.getD (piTarget (Fin.ofNat 25 l)).val 0
 
 /-- The shift sum `S(r)`. -/
 def kS (a6 b6 : List E) (r : ℕ) : E := ∑ z ∈ range 64, eqAt a6 ((z + r) % 64) * eqAt b6 z
@@ -47,19 +49,19 @@ def formVal (fL L S : ℕ → E) : E :=
     ∑ x ∈ range 5, (∑ y ∈ range 5, fL (x + 5 * y)) * (colS L S ((x + 1) % 5) + colN L S ((x + 4) % 5))
 
 /-- The weight θ's output position `64l + z` carries. -/
-theorem gOf_later (lanes a6 : List E) (ha : a6.length = 6) {l z : ℕ} (hl : l < 25) (hz : z < 64) :
+theorem gOf_later (lanes a6 : List E) (ha : a6.length = 6) {l z : ℕ} (_hl : l < 25) (hz : z < 64) :
     gOf ((List.range keccakBits).map fun j ↦ lanes.getD (j / 64) 0 * (eqKernel a6).getD (j % 64) 0)
       (64 * l + z) = kLane lanes l * eqAt a6 ((z + kRho l) % 64) := by
-  have hq : 64 * l + z < 1600 := by omega
-  have hd := rhoPiDst_lt hq
+  have hd := rhoPiDst_lt (64 * l + z)
   rw [gOf, List.getD_eq_getElem _ _ (by simp [keccakBits]; exact hd), List.getElem_map,
     List.getElem_range]
   have hd1 : (64 * l + z) / 64 = l := by omega
   have hm1 : (64 * l + z) % 64 = z := by omega
-  have h1 : rhoPiDst (64 * l + z) / 64 = keccakPi l := by
-    unfold rhoPiDst; rw [hd1, hm1]; omega
+  have hpt := (piTarget (Fin.ofNat 25 l)).isLt
+  have h1 : rhoPiDst (64 * l + z) / 64 = (piTarget (Fin.ofNat 25 l)).val := by
+    unfold rhoPiDst; simp only [hd1, hm1]; omega
   have h2 : rhoPiDst (64 * l + z) % 64 = (z + kRho l) % 64 := by
-    unfold rhoPiDst kRho; rw [hd1, hm1]; omega
+    unfold rhoPiDst kRho; simp only [hd1, hm1]; omega
   rw [h1, h2, eqKernel_getD, ha, kLane]
   simp [show (z + kRho l) % 64 < 64 from Nat.mod_lt _ (by norm_num)]
 

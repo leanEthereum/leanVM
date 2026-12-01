@@ -5,9 +5,10 @@ public import LeanVM.Protocol.Keccak.Candidate
 public import LeanVM.Protocol.Keccak.Layer
 import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
+import EthLib.Cryptography.Proofs.Hash.Keccak.Rounds
 import LeanVM.Protocol.Compile.SpecRules.Grind
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF rounds_zero)
 
 -- LeanVM/Protocol/Keccak/Start.lean
 section
@@ -107,9 +108,9 @@ theorem firstClaim_shape {P : ℕ} {inst segment lanesPt output : List E} (commi
 
 /-- The first claim's weights read a state's lanes as words. -/
 theorem sum_firstWeights {lanesPt : List E} (hl : lanesPt.length = 5) (a : State) :
-    ∑ j ∈ range 1600, (firstWeights lanesPt).getD j 0 * bitE (sbit a j) =
+    ∑ j ∈ range 1600, (firstWeights lanesPt).getD j 0 * bitE (a.bit (Fin.ofNat 1600 j)) =
       ∑ l ∈ range 25, eqAt lanesPt l * ofK (laneWord a l) := by
-  rw [show 1600 = 25 * 64 from rfl, Finset.sum_range_mul]
+  rw [show range 1600 = range (25 * 64) from rfl, Finset.sum_range_mul]
   refine Finset.sum_congr rfl fun l hl' ↦ ?_
   have hl'' := Finset.mem_range.1 hl'
   rw [laneWord, ofK_ofLane, Finset.mul_sum]
@@ -121,7 +122,11 @@ theorem sum_firstWeights {lanesPt : List E} (hl : lanesPt.length = 5) (a : State
   simp only [Option.map_some, Option.getD_some]
   have e1 : (64 * l + z) / 64 = l := by omega
   have e2 : (64 * l + z) % 64 = z := by omega
-  rw [e1, e2, eqKernel_getD, hl, ite_eq_left (by omega), sbit_lane a l hz']
+  have hb : a.bit (Fin.ofNat 1600 (64 * l + z)) = (State.getD a l).toBitVec.getLsbD z := by
+    rw [show Fin.ofNat 1600 (64 * l + z) =
+        ⟨64 * (⟨l, hl''⟩ : Fin 25).val + (⟨z, hz'⟩ : Fin 64).val, by omega⟩ from
+        Fin.ext (by simp only [Fin.val_ofNat]; omega), State.bit_get, ← State.getD_val]
+  rw [e1, e2, eqKernel_getD, hl, ite_eq_left (by omega), hb]
   ring
 
 variable (h : ℕ)
@@ -143,7 +148,8 @@ theorem firstClaim_sum (P : ℕ) (hP : h = P + 4) (col : ℕ → K) {inst segmen
       rw [eqKernel_getD, ha, ite_eq_left (show i < 2 ^ 4 by
         have := Finset.mem_range.1 hi'; simpa using this)]
   have e : ∀ z, ∑ i ∈ range 16, (eqKernel (inst.take 4)).getD i 0 * ∑ j ∈ range 1600,
-      (firstWeights lanesPt).getD j 0 * bitE (statesAt (P + 4) col 0 (z / 2 ^ P) (i + 16 * (z % 2 ^ P)) j) =
+      (firstWeights lanesPt).getD j 0 *
+        bitE ((statesAt (P + 4) col 0 (z / 2 ^ P) (i + 16 * (z % 2 ^ P))).bit (Fin.ofNat 1600 j)) =
       ∑ i ∈ range 16, eqAt (inst.take 4) i * (fun m x ↦ ∑ l ∈ range 25, eqAt lanesPt l *
         ofK (laneWord (segState (P + 4) col m 12 x) l)) (z / 2 ^ P) (i + 16 * (z % 2 ^ P)) := by
     intro z
@@ -536,7 +542,8 @@ variable (P : ℕ)
 /-- The claim at depth `12` restricted to instance `i`. -/
 noncomputable def PhiI (col : ℕ → K) (claim : KeccakClaim) (i : ℕ) : E :=
   ∑ z ∈ range (2 ^ (P + 1)), eqAt claim.point z *
-    ∑ j ∈ range 1600, claim.weights.getD j 0 * bitE (stAt (statesAt (P + 4) col 12) P z i j)
+    ∑ j ∈ range 1600, claim.weights.getD j 0 *
+      bitE ((stAt (statesAt (P + 4) col 12) P z i).bit (Fin.ofNat 1600 j))
 
 /-- The instance weights, extended over the four instance bits. -/
 noncomputable def MuT (mu pt : List E) : E := ∑ i ∈ range (2 ^ 4), eqAt pt i * mu.getD i 0
@@ -593,9 +600,12 @@ theorem Fs_plainFamily {β : Type} (qk : β → ℕ → K) (claim : KeccakClaim)
 
 /-- The states at depth `12` are the committed inputs' bits. -/
 theorem statesAt_12 (col : ℕ → K) (m x : ℕ) {j : ℕ} (hj : j < 1600) :
-    statesAt (P + 4) col 12 m x j =
+    (statesAt (P + 4) col 12 m x).bit (Fin.ofNat 1600 j) =
       (col (x + 2 ^ (P + 4) * (25 * m + j / 64))).toBitVec.getLsbD (j % 64) := by
-  rw [statesAt, Nat.sub_self, segState, roundsFrom_zero, sbit, lane_inState _ _ _ _ (by omega)]
+  rw [statesAt, Nat.sub_self, segState, rounds_zero,
+    show Fin.ofNat 1600 j = ⟨64 * (⟨j / 64, by omega⟩ : Fin 25).val +
+      (⟨j % 64, by omega⟩ : Fin 64).val, by omega⟩ from
+      Fin.ext (by simp only [Fin.val_ofNat]; omega), State.bit_get, inState, State.get_ofFn]
   rfl
 
 /-- The claim at depth `12` on segment `m` and step `x`. -/
@@ -621,7 +631,7 @@ theorem phi_eq (col : ℕ → K) (claim : KeccakClaim) (hshape : ClaimShape P cl
   have hb : (claim.point.take P).length = P := by simp [hshape.2.1]
   have hsd : (claim.point.drop P).length = 1 := by simp [hshape.2.1]
   have hX : ∀ z i, ∑ j ∈ range 1600, claim.weights.getD j 0 *
-      bitE (stAt (statesAt (P + 4) col 12) P z i j) =
+      bitE ((stAt (statesAt (P + 4) col 12) P z i).bit (Fin.ofNat 1600 j)) =
         Gin P col claim (z / 2 ^ P) (i + 16 * (z % 2 ^ P)) := fun z i ↦
     Finset.sum_congr rfl fun j hj ↦ by
       rw [stAt, statesAt_12 P col _ _ (Finset.mem_range.1 hj)]

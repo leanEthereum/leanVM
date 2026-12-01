@@ -11,7 +11,6 @@ public import Common.KeccakSponge
 public import LeanVM.Guest.Value.KeccakLayout
 public import Statement.Verifier.Transcript
 public import LeanVM.Guest.Word
-import LeanVM.Guest.Value.KeccakEval
 import LeanVM.ToMathlib.List
 import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
 
@@ -43,7 +42,6 @@ zero-extended to whole blocks.
 namespace LeanVM.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section
 

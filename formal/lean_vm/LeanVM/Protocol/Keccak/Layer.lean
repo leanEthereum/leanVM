@@ -10,6 +10,8 @@ module
 
 public import LeanVM.Protocol.Keccak.LayerSum
 
+open EthLib.Cryptography.Hash.Keccak (RC)
+
 /-!
 # One layer as a specification
 
@@ -53,7 +55,7 @@ def projectedOf (claim : KeccakClaim) (product : List E) : E :=
 /-- The verifier's `iota` (`keccak.rs`). -/
 def iotaOf (P step : ℕ) (claim : KeccakClaim) : E :=
   sumE ((List.range keccakSegments).map fun segment ↦
-    let constant := keccakRC.getD (keccakDepth * (segment + 1) - step - 1) 0
+    let constant := RC.toList.getD (keccakDepth * (segment + 1) - step - 1) 0
     (eqKernel (claim.point.drop P)).getD segment 0 * sumE ((List.range 64).filterMap fun z ↦
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
 
