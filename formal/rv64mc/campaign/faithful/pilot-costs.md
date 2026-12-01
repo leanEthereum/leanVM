@@ -66,3 +66,64 @@ At the pilot's 27 lines an agent-minute, 177,000 lines are about 110 agent-hours
 2. Executor support for the new framework, in `Tactic/` (one full rebuild): windows from `WindowsH` and the allocator's fields, `noCodeAt` from `WindowsH`, callee `WindowsH`, `HoldsTH.post` split as `HoldsT.post` is, `FrameW` and `EnvH.Static` walkers in place of `rv_frameW`/`rv_staticH` (whose `assumption` hits whnf timeouts on long store chains).
 3. A contract shape whose `Pre` can name `live`/`own` (`ContractH`'s cannot: every agent wrote `∀ live own τ, HoldsTH …` by hand), and a standard shape for a callee that allocates, frees what it allocates and may abort (`live ⊆ live'`).
 4. Sealed callee posts with `some`/`none` reading lemmas (`AffPost` is a `match` that each continuation splits).
+
+## Batch P1: `Bytecode::new` closed end to end (measured)
+
+Batch P1 (`campaign/briefs/taskP1.md`) closed one large function, `Bytecode::new` (951 instructions, 25 back-edges, 49 call sites of which 22 are allocator calls), from its entry to `newContract_image`: exact two-sided result (`newRust`), exact heap (`newFullT`), no abort under `Room`, every allocator contract proved. The figures below replace the projection above, which review P0 (R1-3) judged too low.
+
+### How it was measured
+
+As above: agent wall time is the harness's duration of each agent run; lines are `wc -l` of the committed modules; check times are `lake env lean` of one module (48 cores, 3.2 GB of it the imports); heartbeats `#count_heartbeats` under `Elab.async false`, except `FinishGrow`, `DoReserve`, `GrowOne` (bisected on `maxHeartbeats`: importing `CountHeartbeats` made them run over 15 minutes). One agent (P-B) ran three forks in parallel whose durations the harness did not report: their time is an estimate, marked as such.
+
+### Per package of `Bytecode::new`
+
+| package | regions (labels) | instr. | classes | lines | agent wall | heaviest declaration | slowest check |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| map and contract fuzz (C0) | all | 951 | | (Python, 938) | 35 min | | |
+| interface and model side (C-M) | | | `Cut`, `NewT`, `NewTSpec` | 668 + 359 + 1,013 | 41 min | under 200k | 3.5 s |
+| P-A front, outer loop, theorem | R0 to R7, R17 to R20 | 490 (133 dead stubs) | validation loop (149 instructions a pass), 6 allocator and callee sites, straight code | 2,095 | 137 min | `iv_ok` 2.47M (raise 3.7M) | 129 s, 8.6 GB |
+| P-B `group_by_word` | R8 to R11 | 186 new or re-proved, plus the pilot's 104-instruction sort reused | collect loop, idle passes, grouping loop with 4 allocator sites (a header inside a heap buffer) | 4,953 | 147 min, plus three forks (est. 1 to 3 h) | `grep_ok` 2.80M, `gnewA_ok` 2.53M | 120 s, 3.9 GB |
+| P-C `block_members`' second half | R12 to R16 | 211 | six loops (two with real invariants), 10 allocator sites | 3,192 | 114 min | `map_step` 565k (raise 850k) | 28 s, 4.3 GB |
+| composition and image theorem (C-Z) | | | `Block`, `Total` | 59 + 140 | 11 min | 7k | 3.3 s |
+| the pilot's sort passes, reused | R9 | 104 | | about 2,090 | (pilot: about 60 min) | `copy_ok` 235k | 12 s |
+
+**Totals for `Bytecode::new`:** about 14,570 lines (12,480 new in P1, 2,090 reused from the pilot) for 951 instructions: **15.3 lines an instruction**, against the previous campaign's 24.5 (`Rv64mc/Proof`: 511,678 lines for 20,888 instructions) and the pilot's composed 3.9. Agent time: 485 measured minutes in P1, plus P-B's forks (est. 60 to 180) and the pilot's 60 minutes on the reused sort: **about 10 to 12 agent-hours, 38 to 45 s an instruction** (the pilot's uniform rate was 26). Throughput: about 23 lines an agent-minute (the pilot's 27).
+
+### Per region class (from the packages' measurements)
+
+| class | examples | lines an instruction, or a site / loop |
+| --- | --- | --- |
+| straight code with computed values | prologue and validation setup (87 instr., 185 lines), `Err`/epilogue/`Ok` (33, 155) | 2 to 5 lines an instruction |
+| straight code with heap bookkeeping | outer loop head and push (24, 367) | about 15 lines an instruction |
+| allocator call sites (inlined `allocate_first_fit`/`deallocate` with the `used` store, `__rust_alloc`, `grow_one`) | IV (6 calls, 552 lines), `order` (199), drops (178, 321), `vec![position]` (332), the two `grow_one` sites (719) | 90 to 360 lines a site (median about 150), even with the shared `alloc_site`/`dealloc_site` |
+| loops with real invariants | validation (209 + 94), collect (963), count/prefix/place (816 for three), map (241) | 200 to 950 lines a loop (median about 300) |
+| per-function interface, model side, composition | `Cut`, `NewT`, `NewTSpec`, `Whole`, `Block`, `Total` | about 2,600 lines for this function (2.7 an instruction) |
+
+The allocator rate is far above the pilot's "7 lines with a macro": an exact contract (the model step's value, not a summary) makes each site carry the trace step, the exact live set and the stop's model `none`, and the summary call lemmas (`rustAlloc_call`) hide the value an exact proof needs. Loops cost most where the invariant is a functional prefix of the Model (collect: `pairsOf`, the trace prefix, `cap = memCap`).
+
+### Other measured costs
+
+- **The allocator** (Track B): `deallocate` 721 lines, 40 min (once the kernel's deep recursion was diagnosed); `__rust_alloc`, `finish_grow`, eight `grow_one` (one proof), `do_reserve`, `handle_error`: 2,129 lines, 148 min. `finish_grow` (97 instructions) needs 2M to 3M heartbeats and checks in 112 s at 8.9 GB.
+- **Infrastructure** (Track A): 1,678 lines added, 504 removed, 36 min.
+- **Review**: round 1 of tracks A and B: 8 min, clean (nine nits; their fix, 3 min for two small proofs and an agent, a few minutes for comments). Round 1 of track C: 10 min, one important finding (the defence did not cover the final commit) and eight nits; the fix round 10 min of agent time and one rebuild of the `BytecodeNew` cone (about 2 minutes). So review and fixes added about 5% to the batch's agent time; earlier waves' fix rounds were larger.
+- **Build**: a full rebuild of `Rv64mcFaithful` after a `CoreH` edit: 141 s wall, the heaviest modules about 2 minutes and at most 9 GB. Every executor run of 100 to 150 instructions stays under 30 s; the four declarations over 2M heartbeats are executor runs with several calls and up to 28 continuations, the signal to cut smaller.
+
+### Re-projection of the waves (answering review P0, R1-3)
+
+R1-3's critique, point by point:
+
+- **The previous campaign's rate.** `Bytecode::new` end to end came to 15.3 lines an instruction, 0.62 times the previous campaign's 24.5, with functional posts and exact stops included. The pilot's 3.9 was an artifact of safety-only parts.
+- **Functional posts.** Measured here, not guessed: every region states its Model value. Straight code with computed values cost 2 to 5 lines an instruction; the expensive classes are allocator sites and functional loops, as above.
+- **A function over 900 instructions composed from its parts.** Done: the cut invariants (`Cut.lean`, 668 lines) and the composition (`Whole`, `Block`, `Total`, about 540 lines) cost about 13% of the function.
+- **Review rounds and exact stops.** Exact stops are in the figures. Review: about 10 minutes a round for the reviewer and 5% of agent time with its fixes in this batch; earlier waves' fix rounds suggest 10 to 25% when a review finds a wrong contract (estimate from `REVIEW.md`'s record).
+- **`backT` and the allowance re-derivation.** `backT` is resolved (Track B1). The `verify_execution` allowance re-derivation (`heap-framework.md` 4.2) is not measured here and is not in the figures below.
+
+**Bytecode::new is denser than the image.** It has 2.3% allocator sites (22 of 951) against the image's 1.3% (598 of 44,997), and 2.6% back-edges (25) against 1.3% (587). So the uniform rate overstates the image; the class rates give a lower figure.
+
+| method | lines | agent-hours (at 23 lines a minute) |
+| --- | --- | --- |
+| uniform, `Bytecode::new`'s 15.3 lines and 40 s an instruction | 690,000 | 500 |
+| by class: straight code 44,997 × 3.5; 598 allocator sites × 150; about 180 natural loops × 300; per-function interface and model 2.7 an instruction | 157,000 + 90,000 + 54,000 + 121,000 = about 420,000 | 305 |
+| previous campaign's rate, for comparison | 1,100,000 | 800 |
+
+**Projection: 350 to 650 agent-hours** for phase P's proofs (the class estimate plus 10 to 25% for fix rounds at the low end, the uniform rate plus fix rounds at the high end), inside the review's 300 to 700 and two to three times the pilot's 150 to 250. With four to six agents in parallel and at most three heavy builds at once, 70 to 160 hours of wall time. Unmeasured and outside this range: the `verify_execution` allowance re-derivation, and long field-arithmetic kernels (`ring_switch`'s 17 chunks) whose functional values may cost more than the straight code measured here.
