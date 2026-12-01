@@ -3,11 +3,13 @@ module
 -- Every X86/Auto module, so that a name clash between two of them fails the build.
 public import X86.Auto.Align
 public import X86.Auto.AlignJ
+public import X86.Auto.BornHint
 public import X86.Auto.BytesOp
 public import X86.Auto.BytesOpCuts
 public import X86.Auto.BytesOpDefs
 public import X86.Auto.BytesOpKit
 public import X86.Auto.BytesOpWalks
+public import X86.Auto.CalleesV
 public import X86.Auto.CarveOff
 public import X86.Auto.Cases
 public import X86.Auto.Cmd
@@ -89,8 +91,16 @@ public import X86.Auto.GPowVCuts
 public import X86.Auto.GPowVarCode
 public import X86.Auto.GrZ
 public import X86.Auto.GrZWalks
+public import X86.Auto.GrindFrom
 public import X86.Auto.GrindFromCuts
 public import X86.Auto.GrindFromDefs
+public import X86.Auto.GrindFromHi
+public import X86.Auto.GrindFromInv
+public import X86.Auto.GrindFromLo
+public import X86.Auto.GrindFromSearch
+public import X86.Auto.GrindFromSetup
+public import X86.Auto.GrindFromTail
+public import X86.Auto.GrindFromVals
 public import X86.Auto.GrindFromWalks
 public import X86.Auto.HintCases
 public import X86.Auto.HintDefs
@@ -234,6 +244,7 @@ public import X86.Auto.RowsSpec
 public import X86.Auto.RowsT
 public import X86.Auto.RowsWalks
 public import X86.Auto.Rules
+public import X86.Auto.RulesCallW
 public import X86.Auto.RulesE
 public import X86.Auto.RulesH
 public import X86.Auto.RulesHD
@@ -270,6 +281,7 @@ public import X86.Auto.ViewLoad
 public import X86.Auto.ViewLoop
 public import X86.Auto.ViewMatch
 public import X86.Auto.ViewMem
+public import X86.Auto.ViewPieces
 public import X86.Auto.ViewSlice
 public import X86.Auto.ViewSpec
 public import X86.Auto.ViewVec

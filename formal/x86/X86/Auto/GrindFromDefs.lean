@@ -14,10 +14,10 @@ of 64 (`first_nonce`) below ten bits, else windows of batches (`find_first`, the
 again); the nonce absorbed into `self`, the permutation, the rate zeroed, the challenge held.
 
 `PreV`: owned the stack below the return address down to `find_first`'s window (3488 bytes, the return slot
-included) and `self`'s 232 bytes; read-only the round constants and `first_nonce`'s masks (`FirstNonce.Tabs`); no
-challenge held, at most four scalars pending, a passing nonce below `2 ^ 64 - 1`. `PostV`: only those 3488 bytes and
-`self` written; `Some(n)` for the least passing nonce `n` and the state `Ground` describes. With RDX zero it implies
-`GrindN.GFPost` (`grind`'s hypothesis on `grind_from`).
+included) and `self`'s 232 bytes; read-only the round constants and `first_nonce`'s masks (`FirstNonce.Tabs`); the
+stack aligned as at a call; no challenge held, at most four scalars pending, a passing nonce below `2 ^ 64 - 1`.
+`PostV`: only those 3488 bytes and `self` written; `Some(n)` for the least passing nonce `n` and the state `Ground`
+describes. With RDX zero it implies `GrindN.GFPost` (`grind`'s hypothesis on `grind_from`).
 -/
 
 namespace X86.Auto.GrindFrom
@@ -45,6 +45,7 @@ structure PreV (m : MachineData) : Prop where
   sep : Sep m.dmem (own m) ro
   tabs : FirstNonce.Tabs m.dmem
   sp : 3488 ≤ (rspOf m).toNat
+  al : (rspOf m).toNat % 16 = 8
   df : m.df = false
   bits0 : 0 < bitsOf m
   bits : bitsOf m < 64
