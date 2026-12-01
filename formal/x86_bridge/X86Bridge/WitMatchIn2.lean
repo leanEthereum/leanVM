@@ -54,6 +54,16 @@ theorem children_facts (hf : AggFacts bytecode table seed input node) :
         (Batch.bytecodeSums table a.2.bytecodePoint)) (fun a b hab => (childOf_ok hab).2.2.2.2.2.1) hf2
     simpa [Function.comp_def] using this
 
+/-- **`aggregate`'s children** have DA roots where the input's children do. -/
+theorem children_rooted (hf : AggFacts bytecode table seed input node) :
+    node.witness.children.map (·.daRooted) = input.children.map (·.1.daCommitment.isSome) := by
+  obtain ⟨chs, hfe, hwc, -, -⟩ := hf.children
+  rw [hwc, List.map_map]
+  have := forall₂_map (g := fun x : Child × Array E × Array E => x.1.daRooted)
+    (h := fun a : AggregateClaims × AggregateProof => a.1.daCommitment.isSome)
+    (fun a b hab => childOf_rooted hab) (firstError_forall₂ hfe)
+  simpa [Function.comp_def] using this
+
 end
 
 /-- **A region's fields** from `region_of`, once `formal/`'s statement's claims, raw claims and children's claims are

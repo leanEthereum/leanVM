@@ -104,7 +104,7 @@ noncomputable def kidStmtD (D : DiscreteLogTables) (rd : Reader) (σ : Val) (c :
 noncomputable def decKidD (D : DiscreteLogTables) (rd : Reader) (σ : Val)
     (wV : List E → LeanVM.Protocol.Compile.Proof) (c : ℕ) : Child :=
   ⟨kidStmtD D rd σ c, fixedOfCells (readCells rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) 24),
-    wV (subArgs rd σ c)⟩
+    wV (subArgs rd σ c), false⟩
 
 theorem slotOfD_tables : slotOfD discreteLogTables = slotOf := by
   funext rd σ lo len e; unfold slotOfD slotOf; rw [markOfD_tables]
@@ -231,7 +231,7 @@ noncomputable def decKidT (D : DiscreteLogTables) (rd : Reader) (σ : Val)
     (c : ℕ) : Child :=
   ⟨kidStmtT D rd σ w380 p52 p55 tx ts c,
     fixedOfCells (readCellsK rd ((σ (.n (val% «main» "child_fresh"))).limb 0 * Parameters.g ^ (24 * c)) 24),
-    wV (subArgsK rd σ c)⟩
+    wV (subArgsK rd σ c), false⟩
 
 /-- The two regions' tables, as `decWit`'s caller builds them. -/
 noncomputable abbrev lxTable (D : DiscreteLogTables) (rd : Reader) (σ : Val) : Array ℕ × Array ℕ :=

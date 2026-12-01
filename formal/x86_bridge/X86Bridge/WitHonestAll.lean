@@ -106,8 +106,8 @@ What ties it to the binary, and what is missing:
   theorem states it.
 * `Match` is not built from `aggregate`'s statement and witness. Its fields `count` (`countLt_of`), `iv` (`iv_of`),
   the region fields (`region_of`, under `PlanOk`), `defer` (`dcells_of`, under `DcellsPin`), `da` (`das_of`, under
-  `DaPin`) and `leaf` (`leaf_of`) have lemmas; `small`, `xLens`/`sLens`, `sigs`, `child`, `batch` and `pick` have
-  none (`daPick_of` needs `hnz`: the first child root's DA digest is not the zero digest, `NoZeroDa`).
+  `DaPin`) and `leaf` (`leaf_of`) have lemmas; `small`, `xLens`/`sLens`, `sigs`, `child` and `batch` have
+  none; `pick` has `pick_field`.
 * `hv` and `hb` have no lemma; `hsig` has only the per-signer `sigX_of`/`sigS_of`, under `WitPin` and `hex`.
 * Neither `EndModel.NodeRel` nor the end theorems use it. -/
 theorem allHints_honest {F : Fns} {I : In} {rx rs : Region} {sigs : List (List Strm)}

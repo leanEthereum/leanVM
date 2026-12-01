@@ -51,7 +51,7 @@ def mkStatement (xs : List LeanXmssClaim) (ss : List LeanSphincsClaim) (d : Lean
 cost_compile mkStatement := mkStatement
 
 def mkChild (s : NodeStatement) (f : LeanVM.Protocol.Verifier.BytecodeClaim)
-    (π : LeanVM.Protocol.Compile.Proof) : Child := ⟨s, f, π⟩
+    (π : LeanVM.Protocol.Compile.Proof) : Child := ⟨s, f, π, false⟩
 cost_compile mkChild := mkChild
 
 def raws (c : LeanXmssClaim) (σ : LeanXmss.Signature) : List (LeanXmssClaim × LeanXmss.Signature) :=

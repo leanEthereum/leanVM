@@ -19,13 +19,13 @@ open X86Bridge.EndOut (OutRel)
 open X86Bridge.BatchAD (vE)
 
 /-- **`NodeRel` from the model's pins**: the node model on a decoded input within the deployed limit and `formal/`'s
-`aggregate` and prove fail together or agree, given the pins on the callees, the deployed limits, `hnz` (`NoZeroDa`),
+`aggregate` and prove fail together or agree, given the pins on the callees, the deployed limits,
 and the prover's obligations. -/
 theorem nodeRel_of {hHost : XHost} {F : Fns} {c : CompiledV}
     (gf : GFacts c gTable (deployedSeed guestProgram))
     (P : NodePins hHost F gTable (deployedSeed guestProgram) (progOf c).nTable (progOf c).iv
       (X86.Pilot.NodeAggModel.tz (progOf c).nOps))
-    (Lm : NodeDeployed (hHost := hHost) c) (hnz : NoZeroDa c) (PO : ProveObl F (guestOfC c))
+    (Lm : NodeDeployed (hHost := hHost) c) (PO : ProveObl F (guestOfC c))
     (CV : ChildrenVerified F c) : NodeRel F c := by
   intro input i hdec hlen
   have hD : Decode.decodeW (varsOf c) input = some (EndDecode.inputOf i) := by
@@ -56,7 +56,7 @@ theorem nodeRel_of {hHost : XHost} {F : Fns} {c : CompiledV}
       obtain ⟨node, hn⟩ := agg_of_trace gf hdl P' (Lm.input input i hdec hlen) hchs ht hg
       rw [hagg] at hn
       cases hn
-  · have hL := nodeLimits_of Lm hnz hdec hlen hagg
+  · have hL := nodeLimits_of Lm hdec hlen hagg
     have hfo : formalOut (EndDecode.inputOf i).toInput =
         (guestProve (m := Id) keccakF1600 guestProgram node.statement node.witness
           (EndDecode.inputOf i).toInput.logInvRate (2 ^ 64 - 1)).map

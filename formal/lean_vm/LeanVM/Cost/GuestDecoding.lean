@@ -160,8 +160,8 @@ instance : MachineDecoding NodeStatement where
 
 instance : MachineDecoding Child where
   decodeValue
-    | .constructor 0 [s, f, p] =>
-      do pure ⟨← decodeValue s, ← decodeValue f, ← decodeValue p⟩
+    | .constructor 0 [s, f, p, r] =>
+      do pure ⟨← decodeValue s, ← decodeValue f, ← decodeValue p, ← decodeValue r⟩
     | _ => none
 
 instance : MachineDecoding BatchingHints where
@@ -332,8 +332,9 @@ instance : LawfulMachineDecoding NodeClaims := ⟨fun ⟨x, s, d⟩ ↦ by
 instance : LawfulMachineDecoding NodeStatement := ⟨fun ⟨c, d⟩ ↦ by
   show (do pure ⟨← decodeValue (encodeValue c), ← decodeValue (encodeValue d)⟩ : Option NodeStatement) = _; simp⟩
 
-instance : LawfulMachineDecoding Child := ⟨fun ⟨s, f, p⟩ ↦ by
-  show (do pure ⟨← decodeValue (encodeValue s), ← decodeValue (encodeValue f), ← decodeValue (encodeValue p)⟩ : Option Child) = _
+instance : LawfulMachineDecoding Child := ⟨fun ⟨s, f, p, r⟩ ↦ by
+  show (do pure ⟨← decodeValue (encodeValue s), ← decodeValue (encodeValue f), ← decodeValue (encodeValue p),
+    ← decodeValue (encodeValue r)⟩ : Option Child) = _
   simp⟩
 
 instance : LawfulMachineDecoding BatchingHints := ⟨fun ⟨n, m, v⟩ ↦ by

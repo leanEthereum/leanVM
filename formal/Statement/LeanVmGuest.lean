@@ -153,7 +153,8 @@ namespace LeanVM.Node
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-/-- A child of a node: its statement, its proof, and what the proof claims of the bytecode. -/
+/-- A child of a node: its statement, its proof, what the proof claims of the bytecode, and
+whether its claims carry a DA root. -/
 structure Child where
   /-- The child's node statement. -/
   statement : NodeStatement
@@ -161,6 +162,9 @@ structure Child where
   freshClaim : BytecodeClaim
   /-- Its proof. -/
   proof : Proof
+  /-- Whether its claims carry a DA root (`da_commitment.is_some()`, its statement's DA digest
+  that root's), which the node's prover reads (`da_pick`) and the guest does not. -/
+  daRooted : Bool
 
 /-- What a node holds its statement by: its children, its raw signatures with the claims they
 sign, the blob matrix it checks directly with the DA claim it opens (if any), and the batching's
@@ -406,7 +410,8 @@ instance : MachineEncoding NodeStatement :=
   ⟨fun s ↦ .constructor 0 [encodeValue s.claims, encodeValue s.deferredClaim]⟩
 
 instance : MachineEncoding Child :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.statement, encodeValue c.freshClaim, encodeValue c.proof]⟩
+  ⟨fun c ↦ .constructor 0 [encodeValue c.statement, encodeValue c.freshClaim, encodeValue c.proof,
+    encodeValue c.daRooted]⟩
 
 instance : MachineEncoding BatchingHints :=
   ⟨fun h ↦ .constructor 0 [encodeValue h.lambdaGrindNonce, encodeValue h.sumcheckMessages,

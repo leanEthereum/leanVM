@@ -8,8 +8,7 @@ public import X86Bridge.WitMatchIn10
 `NodePins` are the choices of the model `Fns` that `NodeRel` needs of its callees (each a statement about one callee
 model, as `CountOk` is): `count`, `plan`, the signer tasks, `DeferredBytecodeClaim::cells`, `da::digest`,
 `statement_digest`, `bytecode_sums` and `from_sums`, the batching, the child task. `NodeLimits` are the input's:
-the node's counts fit `u32`, the plan's claim list fits `u64`, a memory holds each signer's element, and the published
-(first) child root's DA digest is not zeros (`hnz`, where `formal/`'s `daPick` is the binary's `da_pick`).
+the node's counts fit `u32`, the plan's claim list fits `u64`, a memory holds each signer's element.
 
 `hints_honest`: for a successful `run` on the input read from `i` and `aggregate` returning `node` on the same input,
 the stream `run` hands to `prove` (`allHints` of its values, `run_hints`) read as `E` is `guestStreams` on `node`'s
@@ -51,8 +50,6 @@ structure NodeLimits {hHost : XHost} (i : X86.Pilot.FvPModel.InputW) (d : Input)
     X86.Pilot.ADCallees.bytesAt p.1.dmem p.2 2468 = xElem s
   hexS : ∀ s ∈ i.sphincs, ∃ p : MachineData × BitVec 64, X86.Code.ImageLoaded p.1 ∧ Mapped p.1.dmem p.2 7804 ∧
     X86.Pilot.ADCallees.bytesAt p.1.dmem p.2 7804 = sElem s
-  hnz : ∀ r, (d.children.find? fun x => x.1.daCommitment.isSome).bind (·.1.daCommitment) = some r →
-    daDigest (some r) ≠ zeroDigest
 
 theorem pick_map_fun {α β : Type} (f : α → β) (l : List α) :
     ∀ order : List ℕ, pick (l.map f) order = (pick l order).map f

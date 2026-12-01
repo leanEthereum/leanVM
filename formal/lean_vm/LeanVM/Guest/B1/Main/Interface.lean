@@ -213,10 +213,10 @@ noncomputable def subArgs (rd : Reader) (σ : Val) (c : ℕ) : List E :=
     σ (.n (val% «main» "g_squares")), σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)]
 
 /-- **Child `c`**: its statement (`kidStmt`), its fresh claim at `child_fresh · g^(24c)`, its
-proof `wV` at its `verify_sub` call's words. -/
+proof `wV` at its `verify_sub` call's words; no DA root (the guest does not read it). -/
 noncomputable def decKid (rd : Reader) (σ : Val) (wV : List E → Proof) (c : ℕ) : Child :=
   ⟨kidStmt rd σ c, fixedOfCells (readCells rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) 24),
-    wV (subArgs rd σ c)⟩
+    wV (subArgs rd σ c), false⟩
 
 /-- **The seed**: the cells `fs_seed`. -/
 def decSeed (σ : Val) : Digest := digestOfCells (σ (.n (val% «main» "fs_seed[0]"))) (σ (.n (val% «main» "fs_seed[1]")))

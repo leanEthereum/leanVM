@@ -58,12 +58,12 @@ theorem childOk_of_spec {A : HonestProverWithHash} {s : NodeStatement}
     (hA : ChildSpec A guestProgram (publicInputOf (statementDigest (deployedSeed guestProgram) s)) t ρ
       fuel)
     (hsh : s.deferredClaim.HasBytecodeShape bytecode) (hc : c.Holds bytecode)
-    {proof : Proof}
+    {proof : Proof} {rooted : Bool}
     (hsome : Budget.honestProofWithDeployedKeccakWithHash A guestProgram
       (publicInputOf (statementDigest (deployedSeed guestProgram) s)) t ρ fuel = some proof)
     (hV : verifyDeferred bytecode (deployedSeed guestProgram)
       (statementDigest (deployedSeed guestProgram) s) c proof = true) :
-    LeanVM.Guest.AcceptableChild bytecode (deployedSeed guestProgram) ⟨s, c, proof⟩ := by
+    LeanVM.Guest.AcceptableChild bytecode (deployedSeed guestProgram) ⟨s, c, proof, rooted⟩ := by
   set d := statementDigest (deployedSeed guestProgram) s with hd
   have hpd : publicInputDigest (publicInputOf d) = d := publicDigest_publicInputOf d
   -- the pure prover's proof

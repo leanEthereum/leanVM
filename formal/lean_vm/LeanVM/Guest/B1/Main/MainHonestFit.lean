@@ -138,51 +138,95 @@ theorem digestCells_zero : B1.Digest.digestCells zeroDigest = [0, 0] := by
   simp [B1.Digest.digestCells, digestHalves, zeroDigest]
   exact zero_eq_ofLimbs.symm
 
-theorem daPick_le : daPick s w ≤ w.children.length := by
+/-- `daPick`'s first child with a DA root, when its digest is the published one. -/
+def daRootedPick (s : NodeStatement) (w : NodeWitness) : Option ℕ :=
+  (w.children.findIdx? (·.daRooted)).filter fun i ↦
+    w.children[i]?.any fun c ↦ c.statement.claims.daDigest == s.claims.daDigest
+
+/-- `daPick` without a matrix and with no such child. -/
+def daPickOld (s : NodeStatement) (w : NodeWitness) : ℕ :=
+  if s.claims.daDigest == zeroDigest then w.children.length
+  else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
+
+theorem daPick_none (h : w.daMatrix = none) : daPick s w = (daRootedPick s w).getD (daPickOld s w) := by
   unfold daPick
+  rw [h]
+  show (match daRootedPick s w with | some i => i | none => daPickOld s w) = _
+  cases daRootedPick s w <;> rfl
+
+theorem daPick_da (h : w.daMatrix.isSome = true) : daPick s w = w.children.length := by
+  unfold daPick
+  simp [h]
+
+theorem daRootedPick_some {i : ℕ} (h : daRootedPick s w = some i) :
+    ∃ hi : i < w.children.length, w.children[i].statement.claims.daDigest = s.claims.daDigest := by
+  obtain ⟨hf, hp⟩ := Option.filter_eq_some_iff.mp h
+  obtain ⟨hi, -, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hf
+  refine ⟨hi, ?_⟩
+  rw [List.getElem?_eq_getElem hi] at hp
+  simpa using hp
+
+theorem daPickOld_le : daPickOld s w ≤ w.children.length := by
+  unfold daPickOld
   split
   · exact le_rfl
   · cases h : w.children.findIdx? (fun c ↦ c.statement.claims.daDigest == s.claims.daDigest) with
     | none => exact le_rfl
     | some i => exact (List.findIdx?_eq_some_iff_getElem.mp h).1.le
 
-theorem daPick_da (h : w.daMatrix.isSome = true) : daPick s w = w.children.length := by
-  simp [daPick, h]
+theorem daPick_le : daPick s w ≤ w.children.length := by
+  cases hw : w.daMatrix with
+  | some p => exact (daPick_da (by simp [hw])).le
+  | none =>
+    rw [daPick_none hw]
+    cases h : daRootedPick s w with
+    | none => exact daPickOld_le
+    | some i => exact (daRootedPick_some h).1.le
 
 /-- **The picked slot holds the published digest**: the children's DA digests, then the own. -/
 theorem daPick_digest (hr : NodeRelation bytecode seed s w) :
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD (daPick s w) 0 = s.claims.daDigest := by
   obtain ⟨-, hda, -, -⟩ := hr
-  have hown : daPick s w = w.children.length →
-      (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD (daPick s w) 0 = hOwnDa w := by
-    intro e
+  have hown : ∀ k, k = w.children.length →
+      (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD k 0 = hOwnDa w := by
+    intro k e
     rw [e, List.getD_eq_getElem _ _ (by simp), List.getElem_append_right (by simp)]
     simp
-  unfold daPick at hown ⊢
+  have hat : ∀ i (hi : i < w.children.length),
+      (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD i 0 =
+        w.children[i].statement.claims.daDigest := by
+    intro i hi
+    rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_append_left (by simp; omega),
+      List.getElem_map]
   cases hw : w.daMatrix with
   | some p =>
     rw [DaDigestHeld, hw] at hda
-    simp only [hw, Option.isSome_some, Bool.true_or, ↓reduceIte] at hown ⊢
-    rw [hown (by simp), hOwnDa, hw, hda.1]
+    rw [daPick_da (by simp [hw]), hown _ rfl, hOwnDa, hw, hda.1]
   | none =>
     rw [DaDigestHeld, hw] at hda
-    simp only [hw, Option.isSome_none, Bool.false_or] at hown ⊢
-    by_cases hz : (s.claims.daDigest == zeroDigest) = true
-    · simp only [hz, ↓reduceIte] at hown ⊢
-      rw [hown (by simp), hOwnDa, hw, (beq_iff_eq.mp hz)]
-    · simp only [hz, Bool.false_eq_true, ↓reduceIte] at hown ⊢
-      cases hf : w.children.findIdx? (fun c ↦ c.statement.claims.daDigest == s.claims.daDigest) with
-      | none =>
-        exfalso
-        rcases hda with h | ⟨c, hc, hcd⟩
-        · exact hz (beq_iff_eq.mpr h)
-        · have := List.findIdx?_eq_none_iff.mp hf c hc
-          simp [hcd] at this
-      | some i =>
-        obtain ⟨hi, hp, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hf
-        rw [Option.getD_some, List.getD_eq_getElem _ _ (by simp; omega),
-          List.getElem_append_left (by simp; omega), List.getElem_map]
-        exact beq_iff_eq.mp hp
+    rw [daPick_none hw]
+    cases hr' : daRootedPick s w with
+    | some i =>
+      obtain ⟨hi, hd⟩ := daRootedPick_some hr'
+      rw [Option.getD_some, hat i hi, hd]
+    | none =>
+      rw [Option.getD_none]
+      unfold daPickOld
+      by_cases hz : (s.claims.daDigest == zeroDigest) = true
+      · simp only [hz, ↓reduceIte]
+        rw [hown _ rfl, hOwnDa, hw, beq_iff_eq.mp hz]
+      · simp only [hz, Bool.false_eq_true, ↓reduceIte]
+        cases hf : w.children.findIdx? (fun c ↦ c.statement.claims.daDigest == s.claims.daDigest) with
+        | none =>
+          exfalso
+          rcases hda with h | ⟨c, hc, hcd⟩
+          · exact hz (beq_iff_eq.mpr h)
+          · have := List.findIdx?_eq_none_iff.mp hf c hc
+            simp [hcd] at this
+        | some i =>
+          obtain ⟨hi, hp, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hf
+          rw [Option.getD_some, hat i hi]
+          exact beq_iff_eq.mp hp
 
 theorem daCells_bytes (c : DaClaim) :
     cellsBytes (daCells c ++ [0]) = digestBytes c.daRoot ++ E.toBytes c.membershipChallenge ++

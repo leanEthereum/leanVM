@@ -95,7 +95,8 @@ def childR : R Child := do
   expect "proof"
   let stream ← many eR
   let openings ← many do many do return (⟨← nat, ← many kR, ← many digestR⟩ : Opening)
-  return ⟨statement, fresh, ⟨stream, openings⟩⟩
+  -- The case records no DA root: a nonzero DA digest stands for one.
+  return ⟨statement, fresh, ⟨stream, openings⟩, statement.claims.daDigest != zeroDigest⟩
 
 def fn128 {n : Nat} (xs : List (BitVec 128)) : Fin n → BitVec 128 := fun i => xs.getD i 0
 

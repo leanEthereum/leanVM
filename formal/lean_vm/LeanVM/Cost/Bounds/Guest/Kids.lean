@@ -255,7 +255,7 @@ variable {wV : List E → LeanVM.Protocol.Compile.Proof} {wVV : MachineValue}
 include hwV
 
 /-- A child's price. -/
-@[expose] def decKidPrice (G R S W N : ℕ) : ℕ := kidStmtPrice G R S N + W + 8 * S + 26 * R + 84828
+@[expose] def decKidPrice (G R S W N : ℕ) : ℕ := kidStmtPrice G R S N + W + 8 * S + 26 * R + 84830
 
 /-- **Child `c`** (`decKidC`), off good tables of at most `N` marks, `c < 2^34`: its statement, its
 proof's claim (24 reads), its proof (`wV` at its `verify_sub` words, at most `W` there): at most

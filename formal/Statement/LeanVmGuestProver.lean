@@ -24,8 +24,9 @@ query hints), each child's carried claim (`child_defer`: `c.statement.deferredCl
 batching's hints (`w.batchingHints`, `aggregate_deferred_claims`), a leaf's deferred value
 (`DeferredBytecodeClaim::leaf`), a blob matrix's membership challenge (`da_challenge`: the
 `DaClaim`'s `membershipChallenge`, which `aggregate` computes from the matrix's commitment) and the
-slot of the DA digest the node publishes (`da_pick`: `daPick`, from the statement's DA digest, which
-`aggregate` derives from the requested `OutputClaims`, its blobs and its children's claims). The raw
+slot of the DA digest the node publishes (`da_pick`: `daPick`, from the statement's DA digest and
+which children carry a DA root, `Child.daRooted`, as `aggregate` picks it with no blobs and no
+requested root). The raw
 signatures are taken in the witness's order, repeats included, where `aggregate` sorts them on their
 claims and keeps the first of each (`sorted_claims`). On the statement and witness an `aggregate`
 run builds, its raw signatures so sorted and deduplicated, and of children whose proofs the
@@ -493,11 +494,17 @@ def batchPushes (h : BatchingHints) : List (String × Entry) :=
     ("bc_star_hint", [h.finalBytecodeValue])]
 
 /-- The DA digest the node publishes, as the slot of `da_digests` it picks (`da_pick`): its own
-(`n`, the children's count) when it checks a matrix or publishes zeros, else the first child whose
-DA digest it publishes. -/
+(`n`, the children's count) when it checks a matrix; else the first child with a DA root
+(`daRooted`), as `aggregate` picks it with no blobs and no requested root, when that child's DA
+digest is the one published; else its own when it publishes zeros, else the first child whose DA
+digest it publishes. -/
 def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
-  if w.daMatrix.isSome || s.claims.daDigest == zeroDigest then w.children.length
-  else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
+  let published := fun (c : Child) ↦ c.statement.claims.daDigest == s.claims.daDigest
+  if w.daMatrix.isSome then w.children.length
+  else match (w.children.findIdx? (·.daRooted)).filter fun i ↦ w.children[i]?.any published with
+    | some i => i
+    | none => if s.claims.daDigest == zeroDigest then w.children.length
+      else (w.children.findIdx? published).getD w.children.length
 
 /-- **Every push of an honest run**, in the order `aggregate` makes them: the node's
 sizes (`meta`) and seed (`fs_seed`), the claim lists (`claims`) and the

@@ -6,7 +6,7 @@ public import X86Bridge.WitRelProve
 # `NodeRel` from the model's pins
 
 `nodeRel_of`: the node's obligation `NodeRel F c` follows from `NodePins` (a choice of each callee model, tied to its
-contract), the deployed limits, `NoZeroDa` (where `formal/`'s `daPick` is the binary's `da_pick`), the guest's values,
+contract), the deployed limits, the guest's values,
 and two obligations on the prover: `ProveObl` (`Prove_2`'s phases) and `ChildrenVerified` (where the node model returns,
 `formal/`'s `childOf` accepts every child).
 Nothing else of `NodeRel` is assumed: where `aggregate` returns, the model's checks pass and its callees return
@@ -41,19 +41,6 @@ structure NodeDeployed {hHost : XHost} (c : CompiledV) : Prop where
     aggregate gTable.toList gTable (deployedSeed guestProgram) (EndDecode.inputOf i).toInput = .ok node →
     Small node.statement node.witness
 
-/-- **`formal/`'s `daPick` is the binary's `da_pick`**: on a decoded input within the deployed limit that `formal/`
-aggregates, the DA root the node publishes (the first child's root) does not have the zero DA digest. Exactly there the
-two differ: the binary pushes that child's index, `formal/`'s `daPick` the children's count (it reads a zero digest as
-no root). This is not a computational assumption: a 32-byte root whose digest is zero may well exist (a random function
-has a preimage of zero with probability about `1 - 1/e`), and where a valid child with such a root exists the hypothesis
-is false. It goes once the two picks agree on every input: `formal/`'s `daPick` follows the binary (the first child with
-a root), or `__aggregate_with` picks the node's own slot where that root's digest is zero. -/
-def NoZeroDa (c : CompiledV) : Prop :=
-  ∀ (input : List UInt8) (i : InputW), decodeW (varsOf c) input = some i → input.length ≤ X86.End.maxInputBytes →
-    ∀ node, aggregate gTable.toList gTable (deployedSeed guestProgram) (EndDecode.inputOf i).toInput = .ok node →
-    ∀ r, ((EndDecode.inputOf i).toInput.children.find? fun x => x.1.daCommitment.isSome).bind (·.1.daCommitment) =
-      some r → daDigest (some r) ≠ zeroDigest
-
 /-- **Where the node model returns, `formal/`'s `childOf` accepts every child of the input** (no `InvalidChild` from
 `aggregate`, its deferring verifier included). Assumed exactly as stated, a deterministic claim about the model `F`
 on every decoded input; it is not "up to Keccak collisions" or any other computational qualification.
@@ -70,14 +57,14 @@ def ChildrenVerified (F : Fns) (c : CompiledV) : Prop :=
       (childOf gTable.toList gTable (deployedSeed guestProgram))) = .ok chs
 
 /-- The node's limits from the deployed ones. -/
-theorem nodeLimits_of {hHost : XHost} {c : CompiledV} (Lm : NodeDeployed (hHost := hHost) c) (hnz : NoZeroDa c)
+theorem nodeLimits_of {hHost : XHost} {c : CompiledV} (Lm : NodeDeployed (hHost := hHost) c)
     {input : List UInt8} {i : InputW} (hdec : decodeW (varsOf c) input = some i)
     (hlen : input.length ≤ X86.End.maxInputBytes) {node : Node}
     (hagg : aggregate gTable.toList gTable (deployedSeed guestProgram) (EndDecode.inputOf i).toInput =
       .ok node) :
     NodeLimits (hHost := hHost) i (EndDecode.inputOf i).toInput node.statement node.witness :=
   ⟨Lm.small input i hdec hlen node hagg, (Lm.input input i hdec hlen).nX, (Lm.input input i hdec hlen).nS,
-    (Lm.input input i hdec hlen).hexX, (Lm.input input i hdec hlen).hexS, hnz input i hdec hlen node hagg⟩
+    (Lm.input input i hdec hlen).hexX, (Lm.input input i hdec hlen).hexS⟩
 
 end X86Bridge.Wit
 

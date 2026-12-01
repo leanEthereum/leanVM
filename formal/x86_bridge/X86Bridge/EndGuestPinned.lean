@@ -28,8 +28,7 @@ open X86Bridge.Wit
 /-- **`FvEndStatement` for the canonical guest's bytes**, over the node model `pinned codeXHost H` whose other fields
 `H` are the batching (`batch`), the child task (`witC`) and the prover (`prove`). Assumed: `hKn`, `hKf` (the node's
 stack within the frame, numeric), `hx` (`leanvm_fv_prove`'s whole contract over that model), `hbatch` and `hwitC`
-(those two callees' models are `formal/`'s on their shapes), `hnz` (`NoZeroDa`: `formal/`'s `daPick` is the binary's
-`da_pick`; not a computational assumption, see its doc), `PO` (the prover's phases), `CV` (`ChildrenVerified`: where
+(those two callees' models are `formal/`'s on their shapes), `PO` (the prover's phases), `CV` (`ChildrenVerified`: where
 the model returns, `formal/`'s `childOf` accepts every child; false for today's child task, see its doc). -/
 theorem fvEndStatementP {Kn : Nat} (hKn : 1800 ≤ Kn) (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd) (H : NodeAggModel.Fns)
     (hx : ∀ (hX : XHost) (hAl : AllocModel), Host.prog = X86.Code.prog → Assumptions →
@@ -38,12 +37,12 @@ theorem fvEndStatementP {Kn : Nat} (hKn : 1800 ≤ Kn) (hKf : FvPDefs.frame + 8 
     (hwitC : WitCPin H gTable.toList gTable (deployedSeed guestProgram)
       (progOf (cvOf Decode.guestW)).nTable (progOf (cvOf Decode.guestW)).iv
       (NodeAggModel.tz (progOf (cvOf Decode.guestW)).nOps))
-    (hnz : NoZeroDa (cvOf Decode.guestW)) (PO : ProveObl H (guestOfC (cvOf Decode.guestW)))
+    (PO : ProveObl H (guestOfC (cvOf Decode.guestW)))
     (CV : ChildrenVerified (pinned X86.NonVacuity.codeXHost H) (cvOf Decode.guestW)) :
     FvEndStatement Decode.guestBytes :=
   fvEndStatementN (M := ⟨pinned X86.NonVacuity.codeXHost H⟩) hKn hKf hx
     (countOk_pinned _ _) (planOk_pinned _ _) (witPin_pinned _ _) (dcellsPin_pinned _ _) (daPin_pinned _ _)
-    (digest_pinned _ _) (sumsPin_pinned _ _ _) hbatch hwitC (nodeDeployed_of (nodeDeployedB _)) hnz
+    (digest_pinned _ _) (sumsPin_pinned _ _ _) hbatch hwitC (nodeDeployed_of (nodeDeployedB _))
     ⟨PO.exec, PO.defined, PO.stream, PO.openings, PO.shape⟩ CV
 
 end X86Bridge.EndSpec

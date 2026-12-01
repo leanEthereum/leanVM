@@ -137,7 +137,7 @@ theorem hints_honest {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV
         rw [hleaf hc]
         exact leaf_of hItab h0 _
       batch := fun h => by simp [h]
-      pick := ht.pickEq.trans (pick_field hf.noMatrix hcd hf.statementDa L.hnz R.da) }
+      pick := ht.pickEq.trans (pick_field hf.noMatrix hcd (children_rooted hf) hf.statementDa R.da) }
   -- the signers' streams
   have hordX := rawOrder_eq P.plan xmssKey X86Bridge.Plan.xmssKey_injective L.nX hrX
   have hordS := rawOrder_eq P.plan sphincsKey X86Bridge.Plan.sphincsKey_injective L.nS hrS

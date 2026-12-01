@@ -10,7 +10,7 @@ public import X86Bridge.WitPick
 * `SumsPin`, `carried_facts`: the model's `bytecode_sums` and `from_sums` are `formal/`'s on a point of the table's
   number of variables; the carried claims are then `claimFromSums` at each child's point, so `dcells_of` gives
   `Match.defer`.
-* `pick_field`: the binary's `da_pick` is `formal/`'s `daPick` (`daPick_of`, under `hnz`).
+* `pick_field`: the binary's `da_pick` is `formal/`'s `daPick` (`daPick_of`).
 -/
 
 @[expose] public section
@@ -147,13 +147,12 @@ theorem find_map_bind {α β : Type} (f : α → Option β) :
     | some b => simp [h]
 
 /-- **`Match.pick`**: the binary's `da_pick` (the first child with a root, else the children's count) is `formal/`'s
-`daPick`, where that root's DA digest is not zeros (`hnz`). -/
+`daPick`. -/
 theorem pick_field {s : NodeStatement} {w : NodeWitness} {d : Input} {I : In} (hm : w.daMatrix = none)
     (hch : w.children.map (·.statement.claims.daDigest) = d.children.map (daDigest ·.1.daCommitment))
+    (hrt : w.children.map (·.daRooted) = d.children.map (·.1.daCommitment.isSome))
     (hs : s.claims.daDigest = daDigest ((d.children.find? fun x => x.1.daCommitment.isSome).bind fun a =>
       a.1.daCommitment))
-    (hnz : ∀ r, (d.children.find? fun x => x.1.daCommitment.isSome).bind (fun a => a.1.daCommitment) = some r →
-      daDigest (some r) ≠ zeroDigest)
     (hI : d.children.map (·.1.daCommitment) = I.children.map fun c => c.da.map digestOfBytes) :
     (I.children.findIdx? (·.da.isSome)).getD I.children.length = daPick s w := by
   have hch' : w.children.map (·.statement.claims.daDigest) =
@@ -162,9 +161,10 @@ theorem pick_field {s : NodeStatement} {w : NodeWitness} {d : Input} {I : In} (h
     rfl
   have hs' : s.claims.daDigest = daDigest (((d.children.map (·.1.daCommitment)).find? Option.isSome).bind id) := by
     rw [hs, find_map_bind]
-  have hnz' : ∀ r, ((d.children.map (·.1.daCommitment)).find? Option.isSome).bind id = some r →
-      daDigest (some r) ≠ zeroDigest := fun r hr => hnz r (by rw [find_map_bind] at hr; exact hr)
-  rw [daPick_of _ hm hch' hs' hnz', hI, List.findIdx?_map, List.length_map]
+  have hrt' : w.children.map (·.daRooted) = (d.children.map (·.1.daCommitment)).map Option.isSome := by
+    rw [hrt, List.map_map]
+    rfl
+  rw [daPick_of _ hm hch' hrt' hs', hI, List.findIdx?_map, List.length_map]
   have e : (Option.isSome ∘ fun c : ChildV => c.da.map digestOfBytes) = fun x => x.da.isSome := by
     funext c
     simp

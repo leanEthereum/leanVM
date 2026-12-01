@@ -36,9 +36,14 @@ theorem findIdx_le {α : Type} (l : List α) (p : α → Bool) : (l.findIdx? p).
 
 theorem daPick_le (s : NodeStatement) (w : NodeWitness) : daPick s w ≤ w.children.length := by
   unfold daPick
+  dsimp only
   split
   · exact Nat.le_refl _
-  · exact findIdx_le _ _
+  · split
+    · next i hi => exact (List.findIdx?_eq_some_iff_findIdx_eq.mp (Option.filter_eq_some_iff.mp hi).1).1.le
+    · split
+      · exact Nat.le_refl _
+      · exact findIdx_le _ _
 
 theorem flatMap_range' {β γ : Type} (f : ℕ → List γ) (g : β → List γ) (l : List β) {n : ℕ} (hl : l.length = n)
     (h : ∀ i (hi : i < l.length), f i = g l[i]) : (List.range n).flatMap f = l.flatMap g := by

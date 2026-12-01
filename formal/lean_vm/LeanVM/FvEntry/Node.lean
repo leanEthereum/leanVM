@@ -235,7 +235,7 @@ def childOf (bytecode : List K) (table : Array K) (seed : Digest)
   let freshSums := Batch.bytecodeSums table fresh
   let freshClaim := Batch.claimFromSums fresh freshSums
   unless verifyDeferred bytecode seed publicInput freshClaim proof.proof do throw .invalidChild
-  return (⟨statement, freshClaim, proof.proof⟩, freshSums, carriedSums)
+  return (⟨statement, freshClaim, proof.proof, claims.daCommitment.isSome⟩, freshSums, carriedSums)
 
 /-- **`aggregate(children, xmss, sphincs, None, OutputClaims::All, log_inv_rate)`**, up to the prover's
 call: the node's statement, witness and published claims, or the Rust's error, over the guest's

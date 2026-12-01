@@ -60,6 +60,18 @@ theorem childOf_ok {bytecode : List K} {table : Array K} {seed : Digest} {ch : A
   subst h
   exact ⟨by assumption, rfl, rfl, rfl, rfl, rfl, _, rfl, rfl⟩
 
+/-- A child `childOf` accepts has a DA root exactly where its claims do. -/
+theorem childOf_rooted {bytecode : List K} {table : Array K} {seed : Digest} {ch : AggregateClaims × AggregateProof}
+    {x : Child × Array E × Array E} (h : childOf bytecode table seed ch = .ok x) :
+    x.1.daRooted = ch.1.daCommitment.isSome := by
+  unfold childOf at h
+  dsimp only [] at h
+  simp only [throw, throwThe, MonadExceptOf.throw, bind, Except.bind, pure, Except.pure] at h
+  repeat' (first | (exact absurd h (by simp only [reduceCtorEq, not_false_eq_true])) | (split at h))
+  simp only [Except.ok.injEq] at h
+  subst h
+  rfl
+
 end X86Bridge.Wit
 
 end

@@ -9,9 +9,8 @@ public import X86.Pilot.NonVacuity
 
 `fvEndStatementN` is `EndSpec.fvEndStatementG` with `hN : NodeRel M.F (cvOf Decode.guestW)` replaced by what
 `Wit.nodeRel_of` derives it from: a choice of each callee model of `M.F` (`hplan` to `hwitC`, each tied to its callee's
-contract), the input's deployed limits (`NodeDeployed`), `hnz` (`NoZeroDa`, where `formal/`'s `daPick` is the binary's
-`da_pick`), and the prover's obligations (`ProveObl`, `ChildrenVerified`). The guest's values (`GFacts`) are discharged
-from `GuestTable.progOf_guest`.
+contract), the input's deployed limits (`NodeDeployed`), and the prover's obligations (`ProveObl`,
+`ChildrenVerified`). The guest's values (`GFacts`) are discharged from `GuestTable.progOf_guest`.
 -/
 
 @[expose] public section
@@ -45,7 +44,7 @@ theorem gFacts_guest : GFacts (cvOf Decode.guestW) gTable (deployedSeed guestPro
 Assumed (beyond `fvEndStatementG`'s `hx`, `hC`, `hKn`, `hKf`): each callee model of `M.F` on its shape (`hplan` the
 plan, `hwit` the signer tasks, `hdc` the claim's cells, `hda` `da::digest`, `hdig` `statement_digest`, `hsums`
 `bytecode_sums` and `from_sums`, `hbatch` the batching, `hwitC` the child task); `hlim` the input's deployed limits;
-`hnz` that the published child root's DA digest is not zeros (`NoZeroDa`); `PO` the prover's phases; `CV` that where
+`PO` the prover's phases; `CV` that where
 the model returns `formal/`'s `childOf` accepts every child (`ChildrenVerified`). -/
 theorem fvEndStatementN {M : Ms} {Kn : Nat} (hKn : 1800 ≤ Kn) (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd)
     (hx : ∀ (hX : XHost) (hAl : AllocModel), Host.prog = X86.Code.prog → Assumptions → @X86Open hX hAl M kEnd Kn)
@@ -58,10 +57,10 @@ theorem fvEndStatementN {M : Ms} {Kn : Nat} (hKn : 1800 ≤ Kn) (hKf : FvPDefs.f
       (progOf (cvOf Decode.guestW)).nTable (progOf (cvOf Decode.guestW)).iv
       (NodeAggModel.tz (progOf (cvOf Decode.guestW)).nOps))
     (hlim : NodeDeployed (hHost := X86.NonVacuity.codeXHost) (cvOf Decode.guestW))
-    (hnz : NoZeroDa (cvOf Decode.guestW)) (PO : ProveObl M.F (guestOfC (cvOf Decode.guestW)))
+    (PO : ProveObl M.F (guestOfC (cvOf Decode.guestW)))
     (CV : ChildrenVerified M.F (cvOf Decode.guestW)) : FvEndStatement Decode.guestBytes :=
   fvEndStatementG hKn hKf hx hC
-    (nodeRel_of gFacts_guest ⟨countLt_of hC, hplan, hwit, hdc, hda, hdig, hsums, hbatch, hwitC⟩ hlim hnz PO CV)
+    (nodeRel_of gFacts_guest ⟨countLt_of hC, hplan, hwit, hdc, hda, hdig, hsums, hbatch, hwitC⟩ hlim PO CV)
 
 end X86Bridge.EndSpec
 

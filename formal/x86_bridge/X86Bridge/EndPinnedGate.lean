@@ -14,7 +14,7 @@ within it. A hypothesis that is false of every instance, as `NodeDeployedB.bound
 
 Not instantiated, each a claim about the binary or the protocol rather than a closed fact: `hx` (`leanvm_fv_prove`'s
 contract), `hbatch`, `hwitC` (two callee models), `PO` (the prover's phases), `CV` (`ChildrenVerified`, false for
-today's child task), `hnz` (`NoZeroDa`, which no proof can supply: see its doc).
+today's child task).
 -/
 
 @[expose] public section

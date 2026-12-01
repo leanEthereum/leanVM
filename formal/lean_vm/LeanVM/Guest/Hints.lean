@@ -469,11 +469,16 @@ def batchPushes (h : BatchingHints) : List (String × Entry) :=
     ("bc_star_hint", [h.finalBytecodeValue])]
 
 /-- The DA digest the node publishes, as the slot of `da_digests` it picks (`da_pick`,
-`aggregation/node.rs`): its own (`n`, the children's count) when it checks a matrix or
-publishes zeros, else the first child whose DA digest it publishes. -/
+`aggregation/node.rs`): its own (`n`, the children's count) when it checks a matrix; else the
+first child with a DA root (`daRooted`) when its DA digest is the one published; else its own when
+it publishes zeros, else the first child whose DA digest it publishes. -/
 def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
-  if w.daMatrix.isSome || s.claims.daDigest == zeroDigest then w.children.length
-  else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
+  let published := fun (c : Child) ↦ c.statement.claims.daDigest == s.claims.daDigest
+  if w.daMatrix.isSome then w.children.length
+  else match (w.children.findIdx? (·.daRooted)).filter fun i ↦ w.children[i]?.any published with
+    | some i => i
+    | none => if s.claims.daDigest == zeroDigest then w.children.length
+      else (w.children.findIdx? published).getD w.children.length
 
 /-- **Every push of an honest run**, in the order `aggregate` makes them. -/
 def honestPushes (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
