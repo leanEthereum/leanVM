@@ -1,14 +1,15 @@
 module
 
-public import Mathlib.Data.Nat.Notation
+public import Statement.Grinding
 
 /-!
 # The leanVM verifier: its constants
 
 The leanVM verifier, in reading order:
 
-* this file: the WHIR parameters, the security target and the grinding rule, the stacked claims'
-  cap; a test outside `formal/` reads `queryTable` and these constants from this file by path;
+* this file: the WHIR parameters and the stacked claims' cap; a test outside `formal/` reads
+  `queryTable` and these constants from this file by path; `Grinding.lean`: the security target and
+  the grinding rule;
 * `Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
   `π : KeccakState → m KeccakState` in any monad `m`;
@@ -149,22 +150,7 @@ def ladder (μ logInvRate : ℕ) : Option (List Level) :=
 
 end LeanVM.Parameters.Whir
 
-/-! ## The security target and the stacked claims' cap -/
-
-namespace LeanVM.Protocol.Compile
-
-open LeanVM.Parameters
-
-/-- Every verifier message's round-by-round error, after its grind, is at most
-`2^-securityBits`. -/
-def securityBits : ℕ := 125
-
-/-- The grind before a verifier message whose round-by-round error is `numerator / |E|`,
-`|E| = 2^128`: the fewest bits that bring it to `2^-securityBits`. -/
-def grindingBits (numerator : ℕ) : ℕ :=
-  (if numerator ≤ 1 then 0 else Nat.log2 (numerator - 1) + 1) - (128 - securityBits)
-
-end LeanVM.Protocol.Compile
+/-! ## The stacked claims' cap -/
 
 namespace LeanVM.Protocol.Verifier
 

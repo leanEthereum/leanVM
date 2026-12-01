@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.FieldTheory.Finite.Basic
 public import Statement.RandomPermutation
 public import Statement.Prover.Witness
+public import LeanVM.Protocol.Extraction.NovelInv
 
 /-!
 # The knowledge extractor's pieces
@@ -26,8 +27,8 @@ deterministic.
    through the evaluations, top down: a node's children are the two digests its unique answered
    64-byte preimage holds, a leaf the words of its unique answered preimage; an unanswered node
    gives zero leaves.
-3. **The subspace polynomials** (`subspacePoly`).
-4. **Novel-basis coefficients from evaluations** (`novelInv`): the inverse additive NTT of
+3. **The subspace polynomials** (`subspacePoly`, `Extraction/NovelInv.lean`).
+4. **Novel-basis coefficients from evaluations** (`novelInv`, `Extraction/NovelInv.lean`): the inverse additive NTT of
    Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ` words of `64`
    lanes' low parts.
 5. **The execution** (`candidateExecutionIn`): a stack's memory image run from the initial state
@@ -132,39 +133,6 @@ def committedLeaves (answers : Bytes → Option Digest256) (keys : List Bytes) (
 /-- Position `v` of the committed word: leaf `v mod 2^height` (`width` zeros if absent). -/
 def leafAt (leaves : Array (List K)) (height width v : ℕ) : List K :=
   leaves.getD (v % 2 ^ height) (List.replicate width 0)
-
-/-! ### 3. The subspace polynomials -/
-
-/-- The subspace polynomial `W_i(a) = ∏_{v < 2^i} (a + x_v)`, `x_v = K.ofBits v`: it vanishes
-exactly on `U_i = {x_v | v < 2^i}`. -/
-def subspacePoly (i : ℕ) (a : K) : K := ∏ v ∈ Finset.range (2 ^ i), (a + K.ofBits v)
-
-/-! ### 4. Novel-basis coefficients from evaluations
-
-The inverse additive NTT in the novel basis `X_j(a) = ∏_{i < 64, bit i of j} Ŵ_i(a)`, `Ŵ_i` the
-normalized subspace polynomial `W_i(a) / W_i(x_{2^i})`, on the points `x_v`. Stage `i` pairs the
-positions `p` and `p + 2^i` (bit `i` of `p` clear) with the twiddle
-`t = Ŵ_i(x_{⌊p/2^(i+1)⌋·2^(i+1)})` and maps `(lo, hi)` to `(lo + t·(lo + hi), lo + hi)`. -/
-
-/-- Stage `i`'s twiddles over a buffer of `2^m`: entry `w` is `Ŵ_i(x_{w·2^(i+1)})`. -/
-def novelTwiddles (m i : ℕ) : Array K :=
-  let nrm := (subspacePoly i (K.ofBits (2 ^ i)))⁻¹
-  Array.ofFn fun w : Fin (2 ^ (m - (i + 1))) ↦ subspacePoly i (K.ofBits (w.val * 2 ^ (i + 1))) * nrm
-
-/-- The inverse butterfly stage `i` over a buffer of `2^m`. -/
-def novelInvStage (m i : ℕ) (b : Array K) : Array K :=
-  let tw := novelTwiddles m i
-  Array.ofFn fun p : Fin (2 ^ m) ↦
-    let t := tw.getD (p.val / 2 ^ (i + 1)) 0
-    if p.val.testBit i then
-      b.getD (p.val - 2 ^ i) 0 + b.getD p.val 0
-    else
-      b.getD p.val 0 + t * (b.getD p.val 0 + b.getD (p.val + 2 ^ i) 0)
-
-/-- **The inverse transform** on `U_κ`: the evaluations `y_v`, `v < 2^κ`, through stages
-`0, …, κ − 1`, give the novel-basis coefficients. -/
-def novelInv (κ : ℕ) (y : Array K) : Array K :=
-  (List.range κ).foldl (fun b i ↦ novelInvStage κ i b) y
 
 end LeanVM.Extraction
 

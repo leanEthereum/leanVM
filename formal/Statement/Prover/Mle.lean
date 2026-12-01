@@ -1,6 +1,6 @@
 module
 
-public import Statement.Verifier.Lib
+public import Statement.Prover.Script
 
 /-!
 # Tables as arrays

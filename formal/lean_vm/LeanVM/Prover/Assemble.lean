@@ -3,7 +3,7 @@ module
 public import Statement.Prover.Bus
 public import LeanVM.Prover.Mle
 public import LeanVM.Protocol.EndToEnd.Complete.Bus
-public import Statement.Prover.Whir
+public import Statement.Prover.Opening
 public import LeanVM.Prover.Corr
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
 public import LeanVM.Protocol.RingVerifier

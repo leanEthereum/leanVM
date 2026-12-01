@@ -7,7 +7,7 @@
 module
 
 import LeanVM.Protocol.Whir.Sound.DescentT
-public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
+public import LeanVM.Protocol.Whir.Sound.DescentV
 public import LeanVM.Protocol.Whir.Sound.DescentT
 import LeanVM.Prover.Ntt
 import LeanVM.ToMathlib.Array
@@ -19,6 +19,23 @@ import LeanVM.ToMathlib.Array
 limb of lane `i / 2^κ`'s values on the first `2^κ` columns, `κ = μ − 6`; it is `stackV` on the
 tuple the array holds (`stackA_eq`).
 -/
+
+namespace LeanVM.Protocol.EndToEnd.Sound
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+
+@[expose] public section
+
+/-- **Level 0's stack from its values**: block `u` is the `K`-limb of the low part of lane `u`,
+the inverse transform of its values on `U_κ`. -/
+def stackV {μ : ℕ} (hμ : laneBits ≤ μ) {n : ℕ} (hn : 2 ^ (μ - laneBits) ≤ n)
+    (V : (Fin laneBits → Bool) → Fin n → E) : Column μ :=
+  stackOf hμ fun u x ↦ ((novelInvE (μ - laneBits) (Array.ofFn fun v : Fin (2 ^ (μ - laneBits)) ↦
+    V ((bitsEquiv laneBits).symm u) (Fin.castLE hn v))).getD (bitsToNat x) 0).limb 0
+
+end
+
+end LeanVM.Protocol.EndToEnd.Sound
 
 namespace LeanVM.Protocol.Whir.Sound
 

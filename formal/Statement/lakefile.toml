@@ -45,9 +45,9 @@ rev = "v4.36.0"
 name = "Statement"
 srcDir = ".."
 globs = ["Statement.Keccak", "Statement.RandomPermutation", "Statement.SufCma", "Statement.HashSignatures", "Statement.LeanXmss", "Statement.LeanSphincs",
-  "Statement.Field", "Statement.LeanDa", "Statement.LeanIsa", "Statement.LeanVmVerifier",
+  "Statement.Field", "Statement.LeanDa", "Statement.LeanIsa", "Statement.Grinding", "Statement.LeanVmVerifier",
   "Statement.LeanVm", "Statement.LeanVmGuestBatching", "Statement.LeanVmGuest",
-  "Statement.LeanVmGuestProver", "Statement.LeanVmGuestCompleteness", "Statement.CostMachine",
+  "Statement.LeanVmGuestProver", "Statement.LeanVmGuestCompleteness", "Statement.Machine", "Statement.CostMachine",
   "Statement.Theorems",
   "Statement.Corollaries",
   "Statement.Verifier.+", "Statement.Data.+", "Statement.Fast.+", "Statement.Lemmas.+", "Statement.Prover.+"]

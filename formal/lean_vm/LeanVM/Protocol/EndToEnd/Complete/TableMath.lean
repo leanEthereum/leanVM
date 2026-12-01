@@ -12,6 +12,7 @@ module
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.Whir.Complete.Tables
+public import Statement.Verifier.Bus
 import LeanVM.ToMathlib.Finset
 
 /-!

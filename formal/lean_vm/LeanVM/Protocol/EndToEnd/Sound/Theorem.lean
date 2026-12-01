@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Protocol.Compile.SpecRules.CommitStack
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble

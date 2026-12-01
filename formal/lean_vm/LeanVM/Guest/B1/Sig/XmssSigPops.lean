@@ -6,6 +6,7 @@
 
 module
 
+public import LeanXmss.WithHash
 public import LeanVM.Guest.B1.Sig.XmssSegPops
 public import LeanVM.Guest.B1.Sig.XmssPathPops
 

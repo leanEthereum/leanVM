@@ -11,6 +11,7 @@ import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Protocol.WithHash
 public import LeanVM.Facts.Verifier
+public import LeanVM.Protocol.Compile.Prover
 
 -- LeanVM/Protocol/EndToEnd/Complete/BusDepth.lean
 section

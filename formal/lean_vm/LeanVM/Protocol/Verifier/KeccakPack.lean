@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Protocol.Compile.Prog
+public import Statement.Verifier.Keccak
 
 /-!
 # A Keccak layer's pack rounds

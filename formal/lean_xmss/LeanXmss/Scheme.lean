@@ -1,5 +1,6 @@
 module
 
+public import LeanXmss.WithHash
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import Statement.LeanXmss

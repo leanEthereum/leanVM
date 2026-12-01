@@ -11,6 +11,7 @@ import LeanVM.Protocol.Keccak.Linear
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 import LeanVM.ToMathlib.Finset
 public import LeanVM.Protocol.Verifier.EqKernel
+public import Mathlib.Data.List.GetD
 
 /-!
 # Multilinear sums

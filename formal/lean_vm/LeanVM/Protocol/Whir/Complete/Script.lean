@@ -8,8 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prover
 public import Statement.Prover.Script
+public import LeanVM.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Strategy
 
 /-!
 # Honest prover scripts

@@ -2,6 +2,7 @@ module
 
 public import Statement.Prover.Script
 public import Statement.Prover.Mle
+public import Statement.Verifier.Bus
 
 /-!
 # The batched GKR over three product trees, executable

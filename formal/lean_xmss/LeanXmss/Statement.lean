@@ -1,5 +1,6 @@
 module
 
+public import LeanXmss.WithHash
 public import LeanXmss.Scheme
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import Statement.LeanXmss

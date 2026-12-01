@@ -8,7 +8,6 @@
 
 module
 
-public import Statement.Verifier.Lib
 public import Statement.Prover.Script
 import Statement.Fast.Keccak
 import FastFields.QuadExt

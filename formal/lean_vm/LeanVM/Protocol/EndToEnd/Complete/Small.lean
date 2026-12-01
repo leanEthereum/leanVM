@@ -18,6 +18,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Protocol.Compile.Prover
 
 /-!
 # Completeness for executions within the budget

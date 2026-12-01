@@ -11,6 +11,7 @@ module
 
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.Whir.Complete.Tables
+public import Statement.Verifier.Layout
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.Finset
 

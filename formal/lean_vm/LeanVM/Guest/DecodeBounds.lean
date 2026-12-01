@@ -1,5 +1,6 @@
 module
 
+import LeanVM.Facts.EncodeGuest
 public import LeanVM.Guest.Fast.Decode
 public import LeanVM.Guest.Fast.Main
 public import LeanVM.Guest.DecodeR.CoverFacts

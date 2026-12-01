@@ -15,6 +15,7 @@ import Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.Compile.Prog
+public import LeanVM.Protocol.Compile.Strategy
 public import Statement.Prover.Run
 public import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field
@@ -83,73 +84,6 @@ namespace LeanVM.Protocol.Compile
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
 
 @[expose] public section
-
-/-! ## The interactive honest prover -/
-
-/-- An interactive prover: the scalar it sends at a `read` node and the word it commits at a
-`commit` node, each from the history so far. -/
-structure Strategy where
-  /-- The scalar sent at a `read` node. -/
-  msg : List Ev → E
-  /-- The word committed at a `commit` node. -/
-  word : List Ev → Word
-  /-- Whether the proof of work at a `grind` node takes only a nonce whose challenge lies outside
-  `K` (`nonceUsable`, `grind_sample`). -/
-  outsideK : List Ev → Bool := fun _ ↦ false
-
-namespace Strategy
-
-/-- The interactive run of a program from a history, against the challenges `chal`: the
-strategy's moves, the challenge at each `sample`, a passed proof of work at each `grind`, and the
-rows the committed words give at each `query`; `none` on rejection or on an opening of a missing
-commitment. -/
-def runFrom (S : Strategy) (chal : List Ev → E) {α : Type} : VerifierProgram α → List Ev → Option α
-  | .ret a, _ => some a
-  | .fail, _ => none
-  | .read k, h => S.runFrom chal (k (S.msg h)) (h ++ [Ev.read (S.msg h)])
-  | .sample k, h => S.runFrom chal (k (chal h)) (h ++ [Ev.sample (chal h)])
-  | .grind b k, h => S.runFrom chal k (h ++ [Ev.grind b])
-  | .commit ht w k, h => S.runFrom chal k (h ++ [Ev.commit ht w (S.word h)])
-  | .query i ps k, h => match answer h i ps with
-    | some rows => S.runFrom chal (k rows) (h ++ [Ev.query rows])
-    | none => none
-
-/-- The words the strategy commits along the interactive run from a history, against the
-challenges `chal`, are well shaped: each has the width its `commit` node announces. -/
-def ShapedFrom (S : Strategy) (chal : List Ev → E) {α : Type} : VerifierProgram α → List Ev → Prop
-  | .ret _, _ => True
-  | .fail, _ => True
-  | .read k, h => S.ShapedFrom chal (k (S.msg h)) (h ++ [Ev.read (S.msg h)])
-  | .sample k, h => S.ShapedFrom chal (k (chal h)) (h ++ [Ev.sample (chal h)])
-  | .grind b k, h => S.ShapedFrom chal k (h ++ [Ev.grind b])
-  | .commit ht w k, h =>
-    WellShaped w (S.word h) ∧ S.ShapedFrom chal k (h ++ [Ev.commit ht w (S.word h)])
-  | .query i ps k, h => match answer h i ps with
-    | some rows => S.ShapedFrom chal (k rows) (h ++ [Ev.query rows])
-    | none => True
-
-/-- The strategy wins from a history for every choice of the remaining challenges: the
-program accepts, every committed word is well shaped, and every opening is answered. -/
-def AcceptsFrom (S : Strategy) : VerifierProgram Bool → List Ev → Prop
-  | .ret b, _ => b = true
-  | .fail, _ => False
-  | .read k, h => S.AcceptsFrom (k (S.msg h)) (h ++ [Ev.read (S.msg h)])
-  | .sample k, h => ∀ c, S.AcceptsFrom (k c) (h ++ [Ev.sample c])
-  | .grind b k, h => S.AcceptsFrom k (h ++ [Ev.grind b])
-  | .commit ht w k, h =>
-    WellShaped w (S.word h) ∧ S.AcceptsFrom k (h ++ [Ev.commit ht w (S.word h)])
-  | .query i ps k, h =>
-    ∃ rows, answer h i ps = some rows ∧ S.AcceptsFrom (k rows) (h ++ [Ev.query rows])
-
-end Strategy
-
-/-- The interactive run of a program from the empty history. -/
-def runI {α : Type} (P : VerifierProgram α) (S : Strategy) (chal : List Ev → E) : Option α :=
-  S.runFrom chal P []
-
-/-- The words the strategy commits along the interactive run of a program are well shaped. -/
-def shapedI {α : Type} (P : VerifierProgram α) (S : Strategy) (chal : List Ev → E) : Prop :=
-  S.ShapedFrom chal P []
 
 /-! ## The compiled honest prover -/
 

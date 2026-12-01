@@ -2,10 +2,11 @@
   LeanVMTests.Protocol.Whir.Params.Deployed
 
   Controls for the deployed WHIR parameters' check: level 0's list bound and threshold, the
-  query rows are tight, and the interface is filled.
+  query rows are tight.
 -/
 
-import LeanVM.Protocol.Whir.Params.Iface
+import LeanVM.Protocol.Whir.Params.Deployed
+import Statement.LeanVmVerifier
 
 /-!
 # Deployed WHIR parameter controls
@@ -14,7 +15,6 @@ import LeanVM.Protocol.Whir.Params.Iface
   on; the threshold at `(16, 1)` is `A₀ = 1478 − 6 = 1472`.
 * **Queries.** Level 0 of `(16, 1)` passes its checks, and with one query fewer, as at `(30, 4)`,
   its query row fails: the Rust's query counts are the smallest that pass.
-* **Use.** `openingIface` fills the soundness assembly's interface.
 -/
 
 namespace LeanVMTests.Protocol.Whir.Params
@@ -37,7 +37,5 @@ def dropOne (μ R : ℕ) : Bool :=
 #guard match Whir.ladder 16 1, levelsOf 16 1 with
   | some (c :: _), lv :: _ => levelChecks 16 lv c
   | _, _ => false
-
-noncomputable example : LeanVM.Protocol.EndToEnd.Sound.OpeningIface := openingIface
 
 end LeanVMTests.Protocol.Whir.Params

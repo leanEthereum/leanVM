@@ -1,8 +1,9 @@
 module
 
+public import LeanVM.Ram.LangVm
 public import LeanVM.Ram.Extractor.CompiledRunner
 public import LeanVM.Ram.Lang.Flat.Read
-public import LeanVM.Ram.Lang.Flat.Encode
+public import LeanVM.Ram.Lang.Flat.EncodeExec
 public import LeanVM.Protocol.KnowledgeSoundness
 
 /-!

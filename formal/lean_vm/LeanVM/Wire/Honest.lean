@@ -4,7 +4,6 @@ public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.Verifier.Deferred
 public import LeanVM.Wire.Spec
 public import LeanVM.Protocol.Compile.Prover
-public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Protocol.Compile.Rom.Prover
 public import LeanVM.Prover.Assemble
 

@@ -17,7 +17,8 @@ public import LeanVM.Protocol.Whir.Sound.Novel
 public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis
 import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.Phases
+public import LeanVM.Protocol.Verifier.StackedPhases
+public import LeanVM.Protocol.StackClaims
 
 -- LeanVM/Protocol/Whir/Sound/Candidates.lean
 section

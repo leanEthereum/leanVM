@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Rom
+public import LeanVM.Prover.End
 public import Statement.LeanVmGuest
 public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.WithHash
@@ -37,26 +38,10 @@ open Air.Flat (EnsembleWitness)
 
 @[expose] public section
 
-/-- The witness of a child's proof: an honest witness of the execution whose stacked size is the
-execution's committed size. -/
-def ChildFor (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ)
-    (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)) (s : Sizes) : Prop :=
-  HonestFor prog input t ρ w s ∧ (LeanIsa.blocks prog s).total = t.committedSize
-
 /-- `deployedKeccakCalls` is the total implementation at Keccak-256 and Keccak-f[1600]. -/
 theorem keccakImpl_eq : Budget.deployedKeccakCalls = totalImpl keccak256 keccakF1600 := by
   funext q
   rcases q with x | s <;> rfl
-
-/-- The specification's honest prover of a child at a witness: `Rom.honestComp?` at leanVM's
-seed, program and the witness's strategy, or no proof. -/
-abbrev ChildSpec (A : HonestProverWithHash) (prog : LeanIsaProgram) (input : PublicInput)
-    (t : Execution prog) (ρ fuel : ℕ) : Prop :=
-  A prog input t ρ fuel = pure none ∨ ∃ w s, ChildFor prog input t ρ w s ∧
-    A prog input t ρ fuel = Rom.honestComp? (leanVmSeed (bytecodeWords prog) (publicInputDigest
-        input))
-      (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-      (leanVmProver prog s ρ (stackOf prog s w)) fuel
 
 /-- **A prover's proof with Keccak**, where it is the specification's honest prover of a
 strategy: the pure prover's proof. -/

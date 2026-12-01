@@ -29,6 +29,8 @@ recorded (`Rpm.runAdversaryThen`).
   the lazy permutation, is its run with its permutation queries recorded, the coins left out.
 * `map_soundnessExperiment`: so the statement's soundness experiment, its transcript's coins left
   out, is the two-call experiment.
+* `logged_run_forget`: the adversary run with its permutation queries recorded, the record
+  forgotten, is its run against the lazy permutation.
 -/
 
 open OracleComp OracleSpec
@@ -167,6 +169,21 @@ theorem map_soundnessExperiment (A : RandomPermutationAdversary) :
   simp only [knowledgeSoundnessExperiment, soundnessExperimentWithHash, Rpm.runAdversaryThen,
     runWithRandomPermutation, simulateQ_bind, simulateQ_pure, StateT.run'_eq, StateT.run_bind,
     StateT.run_pure, map_bind, map_pure, hA, bind_map_left, hV]
+
+/-- **The adversary run with its permutation queries recorded, the record forgotten**, is its run
+against the lazy permutation. -/
+theorem logged_run_forget {α : Type} (A : OracleComp RandomPermutationOracles α) :
+    ∀ (E : PermutationEdges KeccakState) (T : PermutationTranscript),
+      (fun p : α × (PermutationEdges KeccakState × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
+        (simulateQ loggedRandomPermutationOracles A).run (E, T) =
+      (simulateQ lazyRandomPermutationOracles A).run E := by
+  induction A using OracleComp.inductionOn with
+  | pure x => intro E T; simp
+  | query_bind t k ih =>
+    intro E T
+    rcases t with n | q
+    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
+    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
 
 end LeanVM
 

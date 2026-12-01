@@ -1,3 +1,4 @@
+import LeanVM.Ram.LangGuest
 import LeanVM.Ram.Library
 import LeanVM.Ram.Rules.Flat
 import LeanVM.Ram.Lang.Flat.Read

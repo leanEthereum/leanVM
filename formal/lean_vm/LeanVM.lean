@@ -26,6 +26,7 @@ public import LeanVM.Guest.WithHash
 public import LeanVM.Ram.End.ExtractorFacts
 public import LeanVM.Ram.End.DecoderFacts
 public import LeanVM.Ram.End.Theorems
+public import LeanVM.Ram.Lang.Flat.ParseGuest
 public import LeanVM.Wire.OneEncoding
 public import LeanVM.Wire.Honest
 public import LeanVM.Guest.CoreMode.HeapLocSound

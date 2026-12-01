@@ -11,6 +11,7 @@ module
 public import LeanVM.Protocol.Whir.Complete.Script
 import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.Verifier
+public import Statement.Verifier.Sumcheck
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.BigOperators

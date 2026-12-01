@@ -23,6 +23,11 @@ open LeanVM.Ram.Lang (MachineProgram encodeValue)
 
 @[expose] public section
 
+/-- **The budget is the statement's.** -/
+theorem decoderBudget_le_statement {prog : Semantics.LeanIsaProgram} (t : Execution prog) :
+    decoderBudget t.stepCount t.logMemorySize ≤ Node.guestWitnessDecoderBudget t :=
+  le_rfl
+
 /-- **What the compiled decoder `P` must provide**, for a decoder of executions `decoder`: the
 compilation covers it, its size within the bound, its static cells and frames below `2^24`; on
 every valid execution of the guest, its function `0` runs from the input array to the encoding of

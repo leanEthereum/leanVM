@@ -7,8 +7,8 @@
 module
 
 import LeanVM.Protocol.Whir.Complete.Levels
-import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.Whir.Complete.Opening
+public import LeanVM.Protocol.Verifier.StackedPhases
 
 /-!
 # Completeness of the stacked opening

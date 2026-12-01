@@ -1,5 +1,6 @@
 module
 
+public import LeanXmss.WithHash
 public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.ConsistentQueryBound
 public import XmssSecurity.Proof.CappedEncodingGameTrace

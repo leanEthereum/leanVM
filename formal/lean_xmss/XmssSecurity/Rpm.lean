@@ -1,5 +1,7 @@
 module
 
+public import LeanXmss.WithHashBridge
+public import LeanXmss.WithHash
 public import XmssSecurity.Proof.CappedEncodingGameTrace
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.CappedExactFirstLaneSourceCoupling

@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Ram.LangGuest
 public import LeanVM.Guest.Fast.SpWots
 public import LeanVM.Guest.Fast.Common
 public import LeanVM.Guest.Fast.FunctionNames

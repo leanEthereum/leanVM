@@ -6,7 +6,7 @@ public import Statement.Prover.Ntt
 public import Statement.Prover.Bus
 public import Statement.Prover.Table
 public import Statement.Prover.Keccak
-public import Statement.Prover.Whir
+public import Statement.Prover.Opening
 
 /-!
 # The honest prover

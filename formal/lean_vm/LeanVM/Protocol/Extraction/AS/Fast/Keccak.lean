@@ -2,7 +2,7 @@ module
 
 public import Statement.LeanIsa
 public import LeanVM.Protocol.Keccak.Bits
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Semantics.KeccakLanes
 import Common.Lanes
 import LeanVM.ToMathlib.Array
 

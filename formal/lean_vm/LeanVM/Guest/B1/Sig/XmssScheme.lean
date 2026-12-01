@@ -6,6 +6,7 @@
 
 module
 
+public import LeanXmss.WithHash
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.Shapes
 public import Common.WithHash

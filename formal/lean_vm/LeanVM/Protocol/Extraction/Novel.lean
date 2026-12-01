@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Protocol.Extraction.Defs
 public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 import LeanVM.Parameters.Field
 import LeanVM.ToMathlib.Array
+public import LeanVM.Protocol.Extraction.NovelInv
 
 /-!
 # The inverse novel-basis transform is correct (proofs)

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Prover.Ntt
-public import LeanVM.Protocol.Extraction.Extractor
+public import LeanVM.Protocol.Extraction.NovelInv
 import LeanVM.Protocol.Extraction.Novel
 import LeanVM.ToMathlib.Array
 

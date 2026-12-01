@@ -1,5 +1,6 @@
 module
 
+public import LeanXmss.WithHash
 public import Statement.LeanXmss
 public import Common.WithHash
 

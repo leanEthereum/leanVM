@@ -9,6 +9,7 @@ module
 
 import LeanVM.Protocol.Keccak.Candidate
 public import LeanVM.Protocol.Keccak.Multilinear
+public import Statement.Verifier.Keccak
 
 /-!
 # The slot weights

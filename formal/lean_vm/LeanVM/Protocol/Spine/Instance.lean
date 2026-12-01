@@ -15,6 +15,7 @@ import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field
 public import LeanVM.Protocol.Field
+public import LeanVM.Protocol.Stack
 public import LeanVM.Semantics.KeccakCells
 public import LeanVM.Protocol.ToArkLib.Oracles
 public import LeanVM.Protocol.ToCompPoly.Multilinear
@@ -86,35 +87,6 @@ structure Shape where
 
 /-- A column: table `j`, column `i`. -/
 abbrev Shape.ColumnId (S : Shape) : Type := Σ j : Fin S.ntab, Fin (S.width j)
-
-/-! ## Layouts -/
-
-/-- Read column `c` off the stack through a lift of points: cell `x` of the column is the cell
-of the stack at the cube point the lift sends `x` to. -/
-def Layout.readWith {μ : ℕ} {ι : Type} {κ : ι → ℕ}
-    (extend : (c : ι) → Vector E (κ c) → Vector E μ) (q : Column μ) (c : ι) : Column (κ c) :=
-  ⟨Vector.ofFn fun x ↦ q.values.get (boolIndex (extend c (boolVec x)))⟩
-
-/-- How a point of a column of height `2 ^ κ c` lifts to a point of the stack of height `2 ^ μ`
-(for an aligned block at selector bits `sel`, `extend c z = (z, sel)`; for a strided slot, the
-slot's bits below the point), with the one law that reading the column through the lift and
-evaluating it equals evaluating the stack at the lifted point (§4.1, the stacking identity, and
-§5.4, equation (2)). It is a reading law, not a stacking law: it does not say the columns are
-disjoint slices of `q`. The weaker law "a cube point of the column lifts to a cube point of the
-stack" would not do: `z ↦ (z, z)` sends the cube to the cube and `q̃(z, z)` is no column's
-extension. -/
-structure Layout (μ : ℕ) (ι : Type) (κ : ι → ℕ) where
-  /-- Lift a point of column `c` to the point of the stack that reads the same value. -/
-  extend : (c : ι) → Vector E (κ c) → Vector E μ
-  /-- The reading law: reading then evaluating is lifting then evaluating. -/
-  read_eval : ∀ (q : Column μ) (c : ι) (z : Vector E (κ c)),
-    eval₂Mle (Layout.readWith extend q c).values (algebraMap K E) z =
-      eval₂Mle q.values (algebraMap K E) (extend c z)
-
-/-- Read column `c` off the stack. -/
-abbrev Layout.read {μ : ℕ} {ι : Type} {κ : ι → ℕ} (L : Layout μ ι κ) :
-    Column μ → (c : ι) → Column (κ c) :=
-  Layout.readWith L.extend
 
 /-! ## Boundary blocks, public lines, the Keccak region -/
 

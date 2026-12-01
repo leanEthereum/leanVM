@@ -7,6 +7,7 @@
 
 module
 
+public import LeanXmss.WithHash
 import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.WithHash
 import LeanDa.WithHashBridge

@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Ram.LangGuest
 public import LeanVM.Ram.Rules.CoreArrays
 public import LeanVM.Ram.Rules.CoreCall
 public import LeanVM.Ram.Rules.CoreData

@@ -8,6 +8,7 @@
 
 module
 
+public import LeanVM.Protocol.Compile.SpecRules.CommitStack
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Sound.Frame
 public import LeanVM.Protocol.EndToEnd.Sound.Moves

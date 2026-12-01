@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.VanishCert
 import LeanVM.ToMathlib.List
+public import Statement.Verifier.Whir
 
 /-!
 # The vanishing tables

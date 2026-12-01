@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Ram.Output
 public import LeanVM.Ram.InputBound
-public import Statement.LeanVmGuest
+public import Statement.CostMachine
 
 /-!
 # The end budgets on the RAM
@@ -142,11 +142,6 @@ theorem decoder_heap_le {P : MachineProgram} {steps κ n c : ℕ}
     unfold decoderBudget
     omega
   exact heapBound_le hL (by omega) (hc.trans hb)
-
-/-- **The budget is the statement's.** -/
-theorem decoderBudget_le_statement {prog : Semantics.LeanIsaProgram} (t : Execution prog) :
-    decoderBudget t.stepCount t.logMemorySize ≤ Node.guestWitnessDecoderBudget t :=
-  le_rfl
 
 end
 

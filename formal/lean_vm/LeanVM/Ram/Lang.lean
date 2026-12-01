@@ -1,6 +1,9 @@
 module
 
-public import Statement.LeanVmGuest
+public import Statement.Machine
+public import Statement.RandomPermutation
+public import Statement.HashSignatures
+public import Statement.Verifier.Transcript
 
 /-!
 # The compiler's language
@@ -307,44 +310,11 @@ instance {S : Type} [MachineEncoding S] : MachineEncoding (PermutationQuery S) w
     | .forward x => .constructor 0 [encodeValue x]
     | .inverse y => .constructor 1 [encodeValue y]
 
-instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
-
-instance : MachineEncoding DerefMode where
-  encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
-
-instance : MachineEncoding KeccakOutputCells where
-  encodeValue | .one => .constructor 0 [] | .two => .constructor 1 [] | .all => .constructor 2 []
-
-instance : MachineEncoding LeanIsaInstruction where
-  encodeValue
-    | .xor a b c => .constructor 0 [encodeValue a, encodeValue b, encodeValue c]
-    | .mulNative a b c => .constructor 1 [encodeValue a, encodeValue b, encodeValue c]
-    | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
-    | .deref a b c m => .constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]
-    | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om t b c o i j n =>
-      .constructor 5 [encodeFiniteFunction om, encodeValue t, encodeValue b, encodeValue c,
-        encodeValue o, encodeValue i, encodeValue j, encodeValue n]
-
-instance : MachineEncoding Semantics.LeanIsaProgram :=
-  ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩
-
 instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o.leafIndex,
     encodeValue o.leaf, encodeValue o.path]⟩
 
 instance : MachineEncoding Proof :=
   ⟨fun π ↦ .constructor 0 [encodeValue π.stream, encodeValue π.openings]⟩
-
-instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
-  ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
-    encodeFiniteFunction execution.memory, encodeValue execution.stepCount]⟩
-
-/-- **The extractor's input**: the program, the public input, the transcript's permutation
-queries, the proof. -/
-def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
-    (transcript : OracleQueryLog) (proof : Proof) : MachineValue :=
-  .constructor 0 [encodeValue program, encodeValue input,
-    encodeValue (permutationQueries transcript), encodeValue proof]
 
 end
 
@@ -352,8 +322,7 @@ end LeanVM.Ram.Lang
 
 namespace LeanVM.Ram.Lang
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node Common
+open Common
 
 @[expose] public section
 
@@ -361,65 +330,6 @@ open LeanVM.Node Common
 
 instance : MachineEncoding HashSig.PublicKey :=
   ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.parameter]⟩
-
-instance : MachineEncoding Sphincs.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.publicSeed, encodeValue k.root]⟩
-
-instance : MachineEncoding LeanXmss.LayerSignature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
-
-instance : MachineEncoding LeanXmss.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.layers]⟩
-
-instance : MachineEncoding Sphincs.ForsTreeOpening :=
-  ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩
-
-instance (layer : Sphincs.Layer) : MachineEncoding (Sphincs.LayerSignature layer) :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.counter, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
-
-/-- A signature; its layers, a dependent function of the layer, as the array of their values,
-bottom first. -/
-instance : MachineEncoding Sphincs.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.forsOpening,
-    .array (Array.ofFn fun layer ↦ encodeValue (σ.layers layer))]⟩
-
-instance : MachineEncoding BytecodeClaim :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.bytecodePoint, encodeValue c.bytecodeValue]⟩
-
-instance : MachineEncoding DaClaim :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.daRoot, encodeValue c.membershipChallenge]⟩
-
-instance : MachineEncoding Da.MatrixWitness :=
-  ⟨fun m ↦ .constructor 0 [encodeValue m.rows]⟩
-
-instance : MachineEncoding NodeClaims :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.xmss, encodeValue c.sphincs, encodeValue c.daDigest]⟩
-
-instance : MachineEncoding NodeStatement :=
-  ⟨fun s ↦ .constructor 0 [encodeValue s.claims, encodeValue s.deferredClaim]⟩
-
-instance : MachineEncoding Child :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.statement, encodeValue c.freshClaim, encodeValue c.proof]⟩
-
-instance : MachineEncoding BatchingHints :=
-  ⟨fun h ↦ .constructor 0 [encodeValue h.lambdaGrindNonce, encodeValue h.sumcheckMessages,
-    encodeValue h.finalBytecodeValue]⟩
-
-instance : MachineEncoding NodeWitness :=
-  ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
-    encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints]⟩
-
-instance : MachineEncoding Decoding :=
-  ⟨fun decoding ↦ .constructor 0 [encodeValue decoding.iv, encodeValue decoding.statement,
-    encodeValue decoding.witness]⟩
-
-/-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
-words, the steps). -/
-def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
-    (execution : Execution program) : MachineValue :=
-  .constructor 0 [encodeValue program, encodeValue execution]
 
 end
 

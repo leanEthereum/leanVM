@@ -2,6 +2,7 @@ import LeanVM.Prover.Fast.Copy
 import Statement.Verifier.Lib
 import Statement.LeanVmVerifier
 import LeanVM.Facts.Verifier
+import Statement.Machine
 
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic

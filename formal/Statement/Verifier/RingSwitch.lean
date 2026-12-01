@@ -1,6 +1,8 @@
 module
 
-public import Statement.Verifier.Layout
+public import Statement.Verifier.Multilinear
+public import Statement.Verifier.Stack
+public import Statement.LeanVmVerifier
 public import Statement.Verifier.Transcript
 
 /-!

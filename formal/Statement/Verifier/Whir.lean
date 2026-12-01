@@ -1,6 +1,8 @@
 module
 
-public import Statement.Verifier.Bus
+public import Statement.Verifier.Sumcheck
+public import Statement.Verifier.Stack
+public import Statement.LeanVmVerifier
 
 /-!
 # The WHIR opening

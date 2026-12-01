@@ -1,6 +1,7 @@
 module
 
 public import Statement.Prover.KeccakLayer
+public import Statement.Verifier.Keccak
 
 /-!
 # The Keccak prover

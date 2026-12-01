@@ -39,14 +39,6 @@ open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir
 
 /-! ## The code and the candidates -/
 
-/-- The normalized subspace polynomial `Ŵ_i(a) = W_i(a) / W_i(x_{2^i})`. -/
-def normSubspacePoly (i : ℕ) (a : K) : K :=
-  subspacePoly i a * (subspacePoly i (K.ofBits (2 ^ i)))⁻¹
-
-/-- The novel basis polynomial `X_j(a) = ∏_{i < 64, bit i of j} Ŵ_i(a)`. -/
-def novelBasis (j : ℕ) (a : K) : K :=
-  ∏ i ∈ Finset.range 64, if j.testBit i then normSubspacePoly i a else 1
-
 /-- **The encoding of a stack** of `2^μ` words, at lane `u` and column `v`: with `κ = μ − 6`,
 lane `u` is the message of the `2^κ` cells `j + 2^κ·u`, `j < 2^κ`, as coefficients of the novel
 basis, evaluated at the domain point `x_v`: `Σ_j q[j + 2^κ·u] · X_j(x_v)`. -/

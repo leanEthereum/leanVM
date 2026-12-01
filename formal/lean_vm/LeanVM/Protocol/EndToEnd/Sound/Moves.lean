@@ -13,6 +13,7 @@ public import LeanVM.Protocol.Compile.SpecRules.Grind
 import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.Verifier.KeccakPack
 public import LeanVM.Protocol.Compile.Spec
+public import Statement.Verifier.Lib
 import LeanVM.ToMathlib.List
 
 /-!

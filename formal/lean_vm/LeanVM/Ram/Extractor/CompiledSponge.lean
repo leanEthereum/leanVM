@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Ram.LangVm
 public import LeanVM.Ram.Extractor.CompiledKeccak
 
 /-!

@@ -11,8 +11,10 @@ module
 public import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Protocol.Whir.ColumnWeight
 public import LeanVM.Protocol.EndToEnd.Candidates
-import LeanVM.Protocol.Verifier
+public import Statement.Verifier.Whir
+public import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Protocol.Whir.Sound.Spec
 
 /-!
 # The honest words

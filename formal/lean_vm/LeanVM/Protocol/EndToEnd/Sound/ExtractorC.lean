@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 public import LeanVM.Protocol.Whir.Sound.DescentV
+public import LeanVM.Protocol.Whir.Sound.StackA
 
 /-!
 # The agreement-set extractor, computed
@@ -32,13 +33,6 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open Polynomial
 
 @[expose] public section
-
-/-- **Level 0's stack from its values**: block `u` is the `K`-limb of the low part of lane `u`,
-the inverse transform of its values on `U_κ`. -/
-def stackV {μ : ℕ} (hμ : laneBits ≤ μ) {n : ℕ} (hn : 2 ^ (μ - laneBits) ≤ n)
-    (V : (Fin laneBits → Bool) → Fin n → E) : Column μ :=
-  stackOf hμ fun u x ↦ ((novelInvE (μ - laneBits) (Array.ofFn fun v : Fin (2 ^ (μ - laneBits)) ↦
-    V ((bitsEquiv laneBits).symm u) (Fin.castLE hn v))).getD (bitsToNat x) 0).limb 0
 
 theorem stackV_valsT {μ : ℕ} (hμ : laneBits ≤ μ) (P : LevelCode) (hn : 2 ^ (μ - laneBits) ≤ P.n)
     (T : (Fin laneBits → Bool) → E[X]) : stackV hμ hn (valsT P.dom T) = tupleStack hμ T := by

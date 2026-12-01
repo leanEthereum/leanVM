@@ -1,7 +1,7 @@
 module
 
 public import Statement.LeanVm
-public import LeanVM.Prover.EndChild
+public import LeanVM.Prover.End
 public import LeanVM.Protocol.Rpm.Generic
 import Common.Linear
 import LeanVM.Protocol.EndToEnd.Complete.Theorem

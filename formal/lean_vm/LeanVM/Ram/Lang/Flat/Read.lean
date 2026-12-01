@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Ram.LangVm
 public import LeanVM.Ram.Lang.Flat.Parse
 import LeanVM.Facts.Encode
 
@@ -10,7 +11,7 @@ The readers of the extractor's and the decoder's inputs, written for `ram_compil
 per type (no type class), each a `match` on the reads it makes (no closure, so a proof field such as
 a program's `logSize_le` is never captured), `n` values in a row by recursion on `n`, a vector's
 size checked on its array (`Array.size`, one step). Each reads back an encoding in place
-(`readProgram_at`, …): **`readExtractorInput_encode`**, **`readDecoderInput_encode`**.
+(`readProgram_at`, …): **`readExtractorInput_encode`**; the decoder's input's is `ReadGuest.lean`'s.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
@@ -745,14 +746,6 @@ theorem readExecution_at {prog : LeanIsaProgram} {i : ℕ} {t : Execution prog}
   change _ = some (_, i + ((κ :: CostMachine.encode m) ++ [st]).length)
   simp only [List.length_cons, List.length_append, List.length_nil]
   congr 2
-
-/-- **The decoder's input reads back.** -/
-theorem readDecoderInput_encode (prog : LeanIsaProgram) (t : Execution prog) :
-    readDecoderInput (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray = some ⟨prog, t⟩ := by
-  have h := at_whole (CostMachine.encodeGuestWitnessDecoderInput prog t)
-  change At _ 0 (CostMachine.encode prog ++ CostMachine.encode t) at h
-  rw [At.append, Nat.zero_add] at h
-  simp only [readDecoderInput, readProgram_at h.1, Nat.zero_add, readExecution_at h.2]
 
 end
 

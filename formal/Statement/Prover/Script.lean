@@ -1,6 +1,8 @@
 module
 
-public import Statement.Verifier.Lib
+public import Statement.Verifier.Transcript
+public import Statement.Verifier.Multilinear
+public import Statement.Grinding
 
 /-!
 # The prover's language

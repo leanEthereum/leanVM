@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Wire.Encoding
 public import LeanVM.Wire.Spec
-public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Wire.ReadWrite
 import Mathlib.Data.List.GetD
 import Mathlib.Data.Nat.Bitwise

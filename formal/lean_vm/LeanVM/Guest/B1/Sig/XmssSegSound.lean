@@ -8,6 +8,7 @@
 
 module
 
+public import LeanXmss.WithHash
 public import LeanVM.Guest.B1.Sig.XmssSegArms
 public import LeanVM.Guest.B1.Sig.XmssSegPath
 public import LeanVM.Guest.B1.Sig.XmssLayer

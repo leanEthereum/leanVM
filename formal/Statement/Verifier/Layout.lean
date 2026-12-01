@@ -1,6 +1,7 @@
 module
 
 public import Statement.Verifier.Multilinear
+public import Statement.Verifier.Stack
 public import Statement.LeanIsa
 public import Statement.LeanVmVerifier
 
@@ -499,9 +500,6 @@ structure ColumnClaim where
   /-- The claimed value. -/
   value : E
   deriving Inhabited
-
-/-- A claim on the stack: the weight it puts on the stack, and the value it claims for it. -/
-abbrev StackClaim : Type := (List E → E) × E
 
 /-! ### The layout -/
 

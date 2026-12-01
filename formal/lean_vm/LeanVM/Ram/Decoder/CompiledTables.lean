@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Ram.LangGuest
 public import LeanVM.Ram.Decoder.CompiledFlat
 
 /-!

@@ -7,6 +7,7 @@
 
 module
 
+public import LeanXmss.WithHash
 public import LeanVM.Guest.B1.Sig.XmssSegLayerC
 public import LeanVM.Guest.B1.Sig.XmssSegDigestC
 public import LeanVM.Guest.B1.Sig.XmssSegWinSpec

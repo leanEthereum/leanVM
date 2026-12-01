@@ -1,5 +1,6 @@
 module
 
+public import LeanXmss.WithHash
 public import XmssSecurity.Proof.Bridge.Seed
 public import XmssSecurity.Proof.ForgeryCases
 public import LeanXmss.Statement

@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployedTable
 import LeanVM.Parameters.Whir
-public import Statement.Verifier.Lib
 import LeanVM.Protocol.Whir.Sound.Descent
 import LeanVM.Protocol.Whir.Sound.FoldRoundCwyz
 public import LeanVM.Protocol.Compile.SpecRules.Grind

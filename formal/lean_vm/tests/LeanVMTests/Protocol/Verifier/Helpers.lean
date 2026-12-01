@@ -2,6 +2,7 @@ import LeanVM.Protocol.Verifier.Cost
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.Verifier.DeferredShape
 import LeanVM.Protocol.Verifier
+import Statement.Machine
 
 -- tests/LeanVMTests/Protocol/Verifier/Cost.lean
 section

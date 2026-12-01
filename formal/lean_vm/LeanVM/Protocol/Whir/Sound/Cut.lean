@@ -14,6 +14,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
+public import LeanVM.Protocol.Verifier.StackedPhases
 
 /-!
 # The opening, cut at the final polynomial

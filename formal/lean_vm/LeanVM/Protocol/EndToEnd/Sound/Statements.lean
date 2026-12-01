@@ -11,6 +11,7 @@ public import LeanVM.Protocol.EndToEnd.Sound.Theorem
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.EndToEnd.Execution
+import LeanVM.Protocol.KeccakHash
 
 /-!
 # Soundness for adversarially chosen statements

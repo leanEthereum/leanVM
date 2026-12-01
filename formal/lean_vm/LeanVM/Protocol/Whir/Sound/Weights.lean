@@ -7,8 +7,7 @@ public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import LeanVM.Protocol.Whir.ColumnWeight
-public import LeanVM.Protocol.EndToEnd.Claims
-import LeanVM.Protocol.Verifier
+public import Statement.Verifier.Whir
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
 public import Mathlib.Tactic
@@ -130,7 +129,7 @@ oracle's lanes are the first variables of the current level's message.
 namespace LeanVM.Protocol.Whir.Sound
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
-  LeanVM.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
+  Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
 

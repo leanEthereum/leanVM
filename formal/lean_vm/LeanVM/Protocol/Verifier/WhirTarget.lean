@@ -7,7 +7,8 @@
 module
 
 import LeanVM.Parameters.Whir
-public import Statement.Verifier.Lib
+public import Statement.LeanVmVerifier
+public import Mathlib.Algebra.GroupWithZero.Nat
 
 /-!
 # The WHIR opening's program
