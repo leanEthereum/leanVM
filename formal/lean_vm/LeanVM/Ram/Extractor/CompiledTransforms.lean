@@ -7,7 +7,7 @@ public import LeanVM.Ram.Extractor.CompiledWords
 
 `Protocol/Whir/Fast/`'s tables (`hatTable`, `derivConsts`) and transforms: evaluation on the
 domain and interpolation in the novel basis, the derivative, the locator's values by the
-Walsh–Hadamard transforms, the final polynomial on the domain and the step up.
+Walsh-Hadamard transforms, the final polynomial on the domain and the step up.
 -/
 
 namespace LeanVM.Ram.Extractor

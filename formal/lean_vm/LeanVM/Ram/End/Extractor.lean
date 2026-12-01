@@ -99,8 +99,10 @@ theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Exe
 the verifier accepts, the announced stack is from `2^16` to `2^30`, the program and an extracted
 execution's memory fit in it. -/
 structure StackFacts : Prop where
-  stackLog_le : ∀ prog input π, Accepts prog input π → CostMachine.announcedStackLog prog π ≤ 30
-  stackLog_ge : ∀ prog input π, Accepts prog input π → 16 ≤ CostMachine.announcedStackLog prog π
+  stackLog_le : ∀ prog input π, Accepts prog input π →
+    CostMachine.announcedStackLog prog π ≤ Whir.maxLogStack
+  stackLog_ge : ∀ prog input π, Accepts prog input π →
+    Whir.minLogStack ≤ CostMachine.announcedStackLog prog π
   logSize_le : ∀ prog input π, Accepts prog input π →
     prog.logSize ≤ CostMachine.announcedStackLog prog π
   logMemory_le : ∀ prog input T π t, Accepts prog input π →

@@ -4,7 +4,7 @@ public import LeanVM.Ram.Price.Extractor.Transforms
 public import LeanVM.Protocol.Whir.Fast.LocatorWht
 
 /-!
-# Price models: the locator's values by the Walsh–Hadamard transforms
+# Price models: the locator's values by the Walsh-Hadamard transforms
 
 The models (`Price/Kit.lean`) of `locWht` (`Protocol/Whir/Fast/LocatorWht.lean`) on `2^N`
 columns and `z` points:
@@ -18,8 +18,7 @@ columns and `z` points:
   `powIn`), the quotients (`quotients`, an inverse each);
 * `locWht`.
 
-The bound (`locWhtM_le`): `O(N·2^N + N·z)`, against `O(L²·z + L·2^N)`, `L = ⌊log₂ z⌋ + 1`, for a
-product tree of the `z` factors.
+The bound (`locWhtM_le`): `O(N·2^N + N·z)`.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -59,9 +58,13 @@ def cntE : ℕ := testBit + call 2 + 4 * word + 3 * ctor 2 + 2 * arrGet + 4 * fi
 /-- `cntStage m s`: `2^m` entries. -/
 def cntStageM (m : ℕ) : ℕ := word + closure 3 + ofFn (2 ^ m) cntE + call 3 + body
 
-/-- `cntWht m`: the stages `0, …, m − 1` by `foldl` over `List.range m`. -/
-def cntWhtM (m : ℕ) : ℕ :=
-  closure 1 + range m + call 2 + loop m (call 3 + cntStageM m + body) + call 3 + body
+/-- A transform of stages within `stageM m`: the stages `0, …, m − 1` by `foldl` over
+`List.range m`. -/
+def whtM (stageM : ℕ → ℕ) (m : ℕ) : ℕ :=
+  closure 1 + range m + call 2 + loop m (call 3 + stageM m + body) + call 3 + body
+
+/-- `cntWht m`. -/
+def cntWhtM (m : ℕ) : ℕ := whtM cntStageM m
 
 /-- An entry of `mulStage`: its bit, the dearer branch (two reads, two products). -/
 def mulE : ℕ := testBit + call 2 + 4 * word + 3 * ctor 2 + 2 * arrGet + 4 * field + 2 * kmul +
@@ -70,9 +73,8 @@ def mulE : ℕ := testBit + call 2 + 4 * word + 3 * ctor 2 + 2 * arrGet + 4 * fi
 /-- `mulStage m s`: `2^m` entries. -/
 def mulStageM (m : ℕ) : ℕ := word + closure 3 + ofFn (2 ^ m) mulE + call 3 + body
 
-/-- `mulWht m`: the stages `0, …, m − 1`. -/
-def mulWhtM (m : ℕ) : ℕ :=
-  closure 1 + range m + call 2 + loop m (call 3 + mulStageM m + body) + call 3 + body
+/-- `mulWht m`. -/
+def mulWhtM (m : ℕ) : ℕ := whtM mulStageM m
 
 /-! ## The inputs and the outputs -/
 
@@ -128,9 +130,8 @@ def locWhtM (N z : ℕ) : ℕ :=
 theorem locWhtM_le (N z : ℕ) :
     locWhtM N z ≤ (5835 * N + 54288) * 2 ^ N + 1348 * N * z + 47450 * N + 4941 := by
   have := spanArrM_le N
-  unfold locWhtM indListM indA indB indE indK indLeaf cntInM cntInE cntWhtM cntStageM cntE
-    domPairsM domE rootRowM rootE mulWhtM mulStageM mulE powInM powInE powPairM quotientsM quotE
-    powSqM
+  unfold locWhtM indListM indA indB indE indK indLeaf cntInM cntInE cntWhtM mulWhtM whtM cntStageM
+    cntE domPairsM domE rootRowM rootE mulStageM mulE powInM powInE powPairM quotientsM quotE powSqM
   price_norm
   ring_nf at *
   omega

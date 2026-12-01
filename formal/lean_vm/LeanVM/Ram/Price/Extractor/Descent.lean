@@ -18,13 +18,12 @@ whatever the agreement set the descent passes (at least the round's threshold):
 `pdE` for `erasureDecWith`, valid where at most four subsets are tried (`erasureDecWithM_le_pdE`;
 `numSubsets_le_four` at every admissible shape).
 
-**`descendTraceEM_le`**: at every admissible shape (`μ ≤ 30`, `R ≤ 4`), on a trace of the shape's
-levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^17·μ·2^(μ+R)` and
-`≤ 1740000·μ·2^μ`, by a check of the levels' closed-form bounds (`levelB`) over the deployed table
-(`descentPriceOK_all`; the closest entry, `μ = 24, R = 4`, at `2^20.73·μ·2^μ`). Level `0`
-dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`, of which the decoder's rounds
-(`descRevB`) nearly all, the lanes' interpolations most of them (the locator's values, `locValsM`,
-once per subset and round, are `O(N·2^N)`).
+**`descendTraceEM_le`**: on the deployed table (every admissible shape, `μ ≤ 30`, `R ≤ 4`), on a
+trace of the shape's levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^17·μ·2^(μ+R)`
+and `≤ 1740000·μ·2^μ`, by a check of the levels' closed-form bounds (`levelB`) at each entry
+(`descentPriceOK_all`). Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`,
+of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them (the
+locator's values, `locValsM`, once per subset and round, are `O(N·2^N)`).
 -/
 
 namespace LeanVM.Ram.Price.Ext

@@ -11,8 +11,8 @@ public import LeanVM.Ram.Extractor.CompiledEntry
   round's threshold (`numSubsets_le_four`);
 * `descTraceF_le`: `descTraceFC.price … tr i ≤ descTraceFM pdE μ R wd tr i` on a trace of the
   shape's levels (`Shaped`) and words of rows at most `wd i`;
-* **`descTraceF_total`**: with rows of at most `2^ℓ_i` entries, `≤ 1740000·μ·2^μ` at every
-  admissible shape (`descTraceFM_le`, `descentPriceOK_all`);
+* **`descTraceF_total`**: with rows of at most `2^ℓ_i` entries, `≤ 1740000·μ·2^μ` on the deployed
+  table (every admissible shape, `μ ≤ 30`, `R ≤ 4`; `descTraceFM_le`, `descentPriceOK_all`);
 * **`stackA_le`**: `stackAC.price μ v ≤ stackLanesM μ ≤ 2500·μ·2^μ`;
 * **`tables_le`**: `hatTableC.price + derivConstsC.price ≤ 260325629`.
 -/

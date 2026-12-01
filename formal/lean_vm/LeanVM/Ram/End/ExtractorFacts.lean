@@ -129,7 +129,7 @@ of at least `2^16`. -/
 theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Proof}
     (h : Accepts prog input π) :
     ∃ L lm rows, buildLayoutLite (bytecodeWords prog) lm rows = some L ∧
-      CostMachine.announcedStackLog prog π = L.stackLog ∧ 16 ≤ L.stackLog := by
+      CostMachine.announcedStackLog prog π = L.stackLog ∧ Whir.minLogStack ≤ L.stackLog := by
   unfold Accepts leanVmVerifier verifyWith runProof at h
   rw [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
@@ -169,10 +169,9 @@ theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T
 /-- **The stack's facts.** -/
 public theorem stackFacts : StackFacts where
   stackLog_le prog _ π _ := announcedStackLog_le prog π
-  stackLog_ge _ _ _ h := by
-    obtain ⟨L, _, _, -, he, hge⟩ := built_of_accepts h
-    rw [he]
-    exact hge
+  stackLog_ge _ _ _ h :=
+    let ⟨_, _, _, _, he, hge⟩ := built_of_accepts h
+    he ▸ hge
   logSize_le _ _ _ h := by
     obtain ⟨L, _, _, hb, he, -⟩ := built_of_accepts h
     rw [he, ← logBytecode_of_built hb]

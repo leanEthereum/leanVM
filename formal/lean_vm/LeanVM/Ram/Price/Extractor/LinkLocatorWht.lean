@@ -10,8 +10,8 @@ public import LeanVM.Ram.Price.Extractor.LocatorWht
 `f.price ≤ fooM` (`Price/Extractor/LocatorWht.lean`) for the compiled `locWhtC`
 (`Ram/Extractor/CompiledTransforms.lean`) and its callees, on `2^N` columns, `N < 61`, and points
 below `2^64`: the indicator (`indList`, by induction on the halvings, the two halves' points adding
-up to the points), the stages and transforms, the powers by squaring (`powSq_le`), the inputs and
-the quotients. The counts of the counting transform stay below `2^N` (`cntFold_getD_le`), so its
+up to the points), the stages and transforms, the powers by squaring, the inputs and the
+quotients. The counts of the counting transform stay below `2^N` (`cntFold_getD_le`), so its
 sums and the powers' exponents are words.
 -/
 
@@ -23,55 +23,7 @@ open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
 
 public section
 
-/-! ## Powers by squaring -/
-
-/-- **`a ^ n` by squaring, `n < 2^k`**: at most `k` rounds. -/
-theorem powSq_le (a : K) {n k : ℕ} (hn : n < 2 ^ k) (hk : k ≤ 64) :
-    LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n ≤ powSqM k := by
-  unfold powSqM
-  induction k generalizing a n with
-  | zero =>
-    obtain rfl : n = 0 := by omega
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
-    simp only [↓reduceIte]
-    bound_ops
-    link_norm
-    omega
-  | succ k ih =>
-    have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
-    rcases Nat.eq_zero_or_pos n with rfl | hpos
-    · simp only [↓reduceIte]
-      bound_ops
-      link_norm
-      omega
-    · have := ih (a * a) (n := n / 2) (by rw [pow_succ] at hn; omega) (by omega)
-      simp only [show n ≠ 0 by omega, ↓reduceIte, show n / 2 < n by omega]
-      have : n % 2 < 2 := Nat.mod_lt _ (by omega)
-      bound_ops
-      link_norm
-      split <;> omega
-
 /-! ## The indicator -/
-
-theorem length_filter_add (T : List ℕ) (N : ℕ) :
-    (T.filter fun t ↦ !t.testBit N).length + (T.filter fun t ↦ t.testBit N).length =
-      T.length := by
-  induction T with
-  | nil => rfl
-  | cons a T ih =>
-    simp only [List.filter_cons, List.length_cons]
-    cases a.testBit N <;> simp <;> omega
-
-/-- A point's bit test, as `indList`'s filters run it. -/
-theorem testBit_le {t k : ℕ} (ht : t < 2 ^ 64) (hk : k < 64) :
-    Nat.testBit.c0.price t k ≤ testBit := by
-  rw [Nat.testBit.c0.price_eq]
-  have := Nat.shiftRight_le t k
-  have : 1 &&& t >>> k ≤ 1 := Nat.and_le_left
-  bound_ops
-  link_norm
-  link_omega
 
 /-- **The indicator** of `z` points on `2^N` positions, with a halving's constants to spare. -/
 theorem indList_le : ∀ (N : ℕ) (T : List ℕ), N < 64 → (∀ t ∈ T, t < 2 ^ 64) →
@@ -90,7 +42,6 @@ theorem indList_le : ∀ (N : ℕ) (T : List ℕ), N < 64 → (∀ t ∈ T, t < 
     set T1 := T.filter fun t ↦ t.testBit N
     have h0 := indList_le N T0 (by omega) fun t ht ↦ hT t (List.mem_filter.mp ht).1
     have h1 := indList_le N T1 (by omega) fun t ht ↦ hT t (List.mem_filter.mp ht).1
-    have hlen := length_filter_add T N
     have hf0 : List.filter.c0.price (fun t ↦ !t.testBit N)
         (fun t ↦ indList.c0.lam0.price N t + capture 1) T ≤ loop T.length indE :=
       filter_le _ _ T fun t ht ↦ by
@@ -117,7 +68,7 @@ theorem indList_le : ∀ (N : ℕ) (T : List ℕ), N < 64 → (∀ t ∈ T, t < 
       unfold indA; ring
     have hB : indB (N + 1) = 2 * indB N + 2 * step * 2 ^ N := by unfold indB; ring
     have hz : indA N * T0.length + indA N * T1.length = indA N * T.length := by
-      rw [← hlen]; ring
+      rw [List.length_eq_length_filter_add (l := T) fun t ↦ t.testBit N]; ring
     rw [hA, hB]
     unfold loop at hf0 hf1 happ
     unfold indK at h0 h1 ⊢
@@ -132,23 +83,6 @@ theorem indList_le : ∀ (N : ℕ) (T : List ℕ), N < 64 → (∀ t ∈ T, t < 
     link_omega
 
 /-! ## The transforms -/
-
-/-- `List.foldl` over `List.range' n k`, its accumulator under an invariant indexed by the next
-element: each element at most `c`. -/
-theorem foldl_range'_le {α : Type} (f : α → ℕ → α) (pf : α → ℕ → ℕ) (c b : ℕ)
-    (P : ℕ → α → Prop)
-    (h : ∀ acc x, x < b → P x acc → pf acc x ≤ c + room ∧ P (x + 1) (f acc x)) :
-    ∀ k n init, n + k ≤ b → P n init →
-      LeanVM.Ram.Library.listFoldl.price f pf init (List.range' n k) ≤ k * (c + step) + (case + body)
-  | 0, n, init, _, _ => by rw [List.range'_zero, LeanVM.Ram.Library.listFoldl.price_nil]; simp
-  | k + 1, n, init, hk, hP => by
-    obtain ⟨hx, hP'⟩ := h init n (by omega) hP
-    have := foldl_range'_le f pf c b P h k (n + 1) (f init n) (by omega) hP'
-    rw [List.range'_succ, LeanVM.Ram.Library.listFoldl.price_cons,
-      show (k + 1) * (c + step) = k * (c + step) + (c + step) by ring]
-    unfold step lam room at *
-    simp only [Price.apply, Price.capture, Price.fields, Price.call, Price.ctor, A] at *
-    omega
 
 /-- A counting stage on counts below `2^62`. -/
 theorem cntStage_le {m s : ℕ} (hm : m < 61) (hs : s < m) (v : Array (ℕ × ℕ))
@@ -175,21 +109,23 @@ theorem cntStage_le {m s : ℕ} (hm : m < 61) (hs : s < m) (v : Array (ℕ × �
 theorem cntWht_le {m : ℕ} (hm : m < 61) (v : Array (ℕ × ℕ))
     (hv : ∀ j, (v.getD j (0, 0)).1 ≤ 1 ∧ (v.getD j (0, 0)).2 ≤ 1) :
     cntWht.c0.price m v ≤ cntWhtM m := by
-  have hf := foldl_range'_le (fun b s ↦ cntStage m s b)
-    (fun b s ↦ cntWht.c0.lam0.price m b s + capture 1) (call 3 + cntStageM m + body) m
+  have hf := Sharp.foldl_le_inv (fun b s ↦ cntStage m s b)
+    (fun b s ↦ cntWht.c0.lam0.price m b s + capture 1) (c := call 3 + cntStageM m + body)
     (fun x acc ↦ ∀ j, (acc.getD j (0, 0)).1 ≤ 2 ^ x ∧ (acc.getD j (0, 0)).2 ≤ 2 ^ x)
-    (fun acc x hx hP ↦ by
+    (List.range m) v 0 (fun j ↦ by simpa using hv j) fun x acc s hx hs hP ↦ by
+      rw [List.length_range] at hx
       have h60 : 2 ^ x ≤ 2 ^ 60 := Nat.pow_le_pow_right (by omega) (by omega)
-      refine ⟨?_, fun j ↦ ?_⟩
-      · have := cntStage_le hm hx acc fun j ↦ by have := hP j; omega
+      refine ⟨fun j ↦ ?_, ?_⟩
+      · have := cntStage_getD_le (m := m) (s := s) acc hP j
+        rw [pow_succ, mul_comm]
+        exact this
+      · have := cntStage_le hm (List.mem_range.mp hs) acc fun j ↦ by have := hP j; omega
         rw [cntWht.c0.lam0.price_eq]
         unfold room
         link_norm
         link_omega
-      · have := cntStage_getD_le (m := m) (s := x) acc hP j
-        rw [pow_succ, mul_comm]
-        exact this) m 0 v (by omega) (fun j ↦ by simpa using hv j)
-  rw [cntWht.c0.price_eq, cntWhtM, List.range_eq_range']
+  rw [List.length_range] at hf
+  rw [cntWht.c0.price_eq, cntWhtM, whtM]
   grw [Sharp.rangeLoop_le (n := m) (by omega), hf]
   link_norm
   link_omega
@@ -214,7 +150,7 @@ theorem mulStage_le {m s : ℕ} (hm : m < 61) (hs : s < m) (v : Array (K × K)) 
 /-- **The multiplicative transform.** -/
 theorem mulWht_le {m : ℕ} (hm : m < 61) (v : Array (K × K)) :
     mulWht.c0.price m v ≤ mulWhtM m := by
-  rw [mulWht.c0.price_eq, mulWhtM]
+  rw [mulWht.c0.price_eq, mulWhtM, whtM]
   grw [Sharp.rangeLoop_le (n := m) (by omega),
     Sharp.foldl_le _ _ (fun _ ↦ call 3 + mulStageM m + body) _ _ fun b i hi ↦ by
       have := mulStage_le hm (List.mem_range.mp hi) b
@@ -282,7 +218,7 @@ theorem powPair_le {N : ℕ} (hN : N < 61) (a : K × K) {e o : ℕ} (he : e ≤ 
   have := powSq_le a.2 h2 (by omega)
   rw [powPair.c0.price_eq]
   bound_ops
-  unfold powPairM
+  unfold powPairM powSqM
   split <;> link_norm <;> link_omega
 
 theorem powIn_le {N : ℕ} (hN : N < 61) (H : Array (K × K)) (c : Array (ℕ × ℕ))

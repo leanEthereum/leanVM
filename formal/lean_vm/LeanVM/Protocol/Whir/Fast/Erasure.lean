@@ -17,7 +17,7 @@ import LeanVM.ToMathlib.Array
 
 On `U_N` (`x_p = K.ofBits p`, `N < 64`), the polynomial `f` of degree below `|T|` through values
 `w` on the columns `T` comes from transforms only. Let `L = ∏_{t ∈ T} (X − x_t)` (its values on
-`U_N` and those of `L'` on `T` by two multiplicative Walsh–Hadamard transforms, `locWht`,
+`U_N` and those of `L'` on `T` by two multiplicative Walsh-Hadamard transforms, `locWht`,
 `locVals`), `π = ∏_{e ∉ T} (X − x_e)` the erasures' locator and `Z = π·L = ∏_p (X − x_p)` the
 subspace polynomial `W_N`, whose derivative is a constant `z` (`W_N` is additive). Then
 `G = f·π/z` has degree below `2^N`, the value `w/L'` on `T` (where `z = π·L'`) and `0` off `T`,
@@ -40,9 +40,9 @@ open LeanVM.Prover (hatTable)
 
 /-! ## One limb -/
 
-/-- The values on `U_N` of `L = ∏_{t ∈ T} (X − x_t)`, and on `T` those of `L'`: `0` on `T` and
-`∏_{t ∈ T} (x_p − x_t)` off it, and `∏_{t ∈ T, t ≠ p} (x_p − x_t)` at `p` (`locWht`, two
-multiplicative Walsh–Hadamard transforms on `U_N`, `O(N·2^N)`). -/
+/-- The locator `L = ∏_{t ∈ T} (X − x_t)` on `U_N`: `L(x_p)` at every `p < 2^N`, and `L'(x_p)` at
+`p ∈ T` (`getD_locVals`), both from `∏_{t ∈ T, t ≠ p} (x_p − x_t)` (`locWht`, two multiplicative
+Walsh-Hadamard transforms on `U_N`, `O(N·2^N)`). -/
 def locVals (N : ℕ) (T : List ℕ) : Array K × Array K :=
   let r := locWht N T
   (Array.ofFn (n := 2 ^ N) fun p ↦ if r.1.getD p.val false then 0 else r.2.getD p.val 0, r.2)
@@ -59,14 +59,6 @@ def limbInterp (ht : Array (Array K)) (dc : Array K) (N : ℕ) (Lv dLv w : Array
   Array.ofFn (n := 2 ^ N) fun p ↦
     let l := Lv.getD p 0
     if l = 0 then w.getD p 0 else gd.getD p 0 * l
-
-theorem prod_range_getD (l : List K) :
-    ∏ i ∈ Finset.range l.length, (X - C (l.getD i 0)) = (l.map fun a ↦ X - C a).prod := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    rw [List.length_cons, Finset.prod_range_succ', List.map_cons, List.prod_cons, ← ih, mul_comm]
-    rfl
 
 theorem X_sub_C_eq (a : K) : (X - C a : K[X]) = X + C a := by
   rw [sub_eq_add_neg, ← C_neg, CharTwo.neg_eq]

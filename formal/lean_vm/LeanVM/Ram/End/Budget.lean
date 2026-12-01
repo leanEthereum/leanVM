@@ -13,9 +13,10 @@ program's whole RAM price (that run and `Price.io`) fits its budget (the stateme
 for the decoder), and its heap stays below `heapCap`.
 
 * extractor: function `0` within `extractorPriceBound μ N` (the descent and the stack
-  `1742500·μ·2^μ`, the run, the words and the seed `5242880·2^μ`, `147456` a permutation query),
-  at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at most `inputBoundAt μ N`
-  numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and an output of at most `2·2^μ + 2` (the memory within the stack);
+  `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5242880·2^μ`, `147456`
+  a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
+  most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
+  an output of at most `2·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
   `flat·o`), on an input of at most `6291459 + 2·2^κ` numbers and an output of at most
   `outBound` (`2189305 + 697·2^κ`); the constants are the proved ones

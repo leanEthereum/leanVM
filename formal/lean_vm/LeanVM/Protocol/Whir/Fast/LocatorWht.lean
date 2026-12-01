@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Whir.Fast.LocatorWht
 
-  The locator's values on the subspace by two multiplicative Walsh–Hadamard transforms, in
+  The locator's values on the subspace by two multiplicative Walsh-Hadamard transforms, in
   `O(N·2^N)` operations.
 -/
 
@@ -10,10 +10,12 @@ module
 public import LeanVM.Protocol.Whir.Fast.NovelPoly
 public import LeanVM.Protocol.Whir.Fast.Wht
 import Mathlib.LinearAlgebra.Lagrange
+import Mathlib.Data.LawfulXor.Basic
 import LeanVM.ToMathlib.Array
+import LeanVM.ToMathlib.Nat
 
 /-!
-# The locator's values by the Walsh–Hadamard transform
+# The locator's values by the Walsh-Hadamard transform
 
 On `U_N` (`x_p = K.ofBits p`, `N < 64`) the sum of two points is a point, `x_p + x_t = x_{p ⊕ t}`
 (`K.ofBits_xor`), so for columns `T ⊆ [0, 2^N)` the products
@@ -24,8 +26,8 @@ are a convolution over `⊕` in `K^×`: `F(p) = L(x_p)` off `T` and `F(p) = L'(x
 `L = ∏_{t ∈ T} (X − x_t)`. The transform of `Fast/Wht.lean` computes `F` without a discrete
 logarithm (`locWht`, `locWht_spec`):
 
-* `rootDom`: the roots `y_q = x_q^(2^(64−N))`, by doubling from the `N` basis words' (`spanArr`;
-  `q ↦ y_q` is additive, a power of the Frobenius);
+* `domPairs`: the roots `y_q = x_q^(2^(64−N))`, by doubling from the `N` basis words' (`rootRow`,
+  `spanArr`; `q ↦ y_q` is additive, a power of the Frobenius);
 * `mulWht N (domPairs N)`: the transform `H` of `h`, `h(q) = y_q` and `h(0) = 1`, on pairs
   `(a, b)` read as `a/b` (`pairVal`), so that no stage inverts;
 * `cntWht N`: the transform of `T`'s indicator (`indList`, by halving `T` on its bits), on pairs
@@ -35,8 +37,7 @@ logarithm (`locWht`, `locWht_spec`):
   `u = 0`: `F(p)`, one inverse a point.
 
 Every step is `O(N·2^N)` sums or products in `K` (and `O(N·|T|)` bit tests, `2^N` powers of at most
-`log₂|T| + 1` bits), against the `O(log²|T|·|T|)` products through the transform of a product tree
-of the `|T|` factors.
+`log₂|T| + 1` bits).
 -/
 
 namespace LeanVM.Protocol.Whir.Fast
@@ -133,15 +134,6 @@ theorem length_indList : ∀ (N : ℕ) (T : List ℕ), (indList N T).length = 2 
   | N + 1, T => by rw [indList, List.length_append, length_indList, length_indList, pow_succ,
       mul_two]
 
-/-- The low bits of `t` past bit `N`. -/
-theorem mod_two_pow_succ_eq (t N : ℕ) :
-    t % 2 ^ (N + 1) = t % 2 ^ N + if t.testBit N then 2 ^ N else 0 := by
-  have h2 : t.testBit N = decide (t / 2 ^ N % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
-  rw [Nat.mod_pow_succ, h2]
-  have : t / 2 ^ N % 2 < 2 := Nat.mod_lt _ (by norm_num)
-  generalize t / 2 ^ N % 2 = d at this ⊢
-  rcases (by omega : d = 0 ∨ d = 1) with rfl | rfl <;> simp
-
 /-- **The indicator**: position `p < 2^N` holds whether some `t ∈ T` has the low bits `p`. -/
 theorem getD_indList : ∀ (N : ℕ) (T : List ℕ) {p : ℕ}, p < 2 ^ N →
     (indList N T).getD p false = decide (∃ t ∈ T, t % 2 ^ N = p)
@@ -209,32 +201,10 @@ def pairVal (c : K × K) : K := c.1 * c.2⁻¹
 
 /-- Positions `p` and `p + 2^s` (bit `s` of `p` clear) are both below `2^m`. -/
 theorem add_two_pow_lt {m s p : ℕ} (hp : p < 2 ^ m) (hs : s < m) (hb : p.testBit s = false) :
-    p + 2 ^ s < 2 ^ m := by
-  have hX := Nat.two_pow_pos s
-  have hdec := Nat.div_add_mod p (2 ^ s)
-  have hr := Nat.mod_lt p hX
-  have hbit : p.testBit s = decide (p / 2 ^ s % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
-  have hd : p / 2 ^ s % 2 = 0 := by
-    rw [hbit] at hb
-    have := Nat.mod_lt (p / 2 ^ s) (by norm_num : 0 < 2)
-    generalize p / 2 ^ s % 2 = d at hb this ⊢
-    simp at hb
-    omega
-  have hm : 2 ^ m = 2 ^ s * 2 ^ (m - s) := by rw [← pow_add]; congr 1; omega
-  have hY : 2 ^ (m - s) = 2 * 2 ^ (m - s - 1) := by rw [← pow_succ']; congr 1; omega
-  have ha : p / 2 ^ s < 2 ^ (m - s) := by
-    rw [Nat.div_lt_iff_lt_mul hX, mul_comm, ← hm]
-    exact hp
-  have h2 : p / 2 ^ s + 2 ≤ 2 ^ (m - s) := by
-    rw [hY] at ha ⊢
-    generalize p / 2 ^ s = a at hd ha
-    generalize 2 ^ (m - s - 1) = Y at ha
-    omega
-  calc p + 2 ^ s = 2 ^ s * (p / 2 ^ s) + p % 2 ^ s + 2 ^ s := by rw [hdec]
-    _ < 2 ^ s * (p / 2 ^ s) + 2 ^ s + 2 ^ s := by omega
-    _ = 2 ^ s * (p / 2 ^ s + 2) := by ring
-    _ ≤ 2 ^ s * 2 ^ (m - s) := Nat.mul_le_mul_left _ h2
-    _ = 2 ^ m := hm.symm
+    p + 2 ^ s < 2 ^ m :=
+  Nat.lt_pow_two_of_testBit _ fun i hi ↦ by
+    simp [Nat.testBit_add_two_pow hb,
+      Nat.testBit_lt_two_pow (hp.trans_le (Nat.pow_le_pow_right two_pos hi)), show i ≠ s by omega]
 
 theorem cntVal_cntStage {m s : ℕ} (v : Array (ℕ × ℕ)) {p : ℕ} (hp : p < 2 ^ m) :
     cntVal ((cntStage m s v).getD p (0, 0)) =
@@ -302,7 +272,7 @@ theorem pairVal_powPair (a : K × K) (e o : ℕ) :
 
 /-! ## The values -/
 
-/-- The roots: `(rootDom N)[q] = x_q^(2^(64−N))`. -/
+/-- The roots: `(spanArr (rootRow N) 0 N)[q] = x_q^(2^(64−N))`. -/
 theorem getD_spanArr_rootRow {N q : ℕ} (hq : q < 2 ^ N) :
     (spanArr (rootRow N) 0 N).getD q 0 = K.ofBits q ^ 2 ^ (64 - N) := by
   rw [spanArr_getD _ _ _ hq, K.ofBits_eq_sum hq, sum_pow_char_pow]
@@ -312,23 +282,11 @@ theorem getD_spanArr_rootRow {N q : ℕ} (hq : q < 2 ^ N) :
   · rfl
   · rw [zero_pow (pow_ne_zero _ two_ne_zero)]
 
-/-- Every `a : K` has `a^(2^64) = a`. -/
-theorem K.pow_two_pow_64 (a : K) : a ^ 2 ^ 64 = a := by
-  let := Fintype.ofFinite K
-  have h := FiniteField.pow_card a
-  simp only [BF64.card_bf64] at h
-  exact h
-
-theorem K.ofBits_ne_zero {q : ℕ} (hq : q < 2 ^ 64) (h0 : q ≠ 0) : K.ofBits q ≠ 0 := by
-  intro h
-  rw [← K.ofBits_zero] at h
-  exact h0 (K.ofBits_injOn hq (by simp) h)
-
 /-- The first transform's input, a unit: `y_q`, `1` at `q = 0` and past `2^N`. -/
 noncomputable def domUnit (N q : ℕ) : Kˣ :=
   if h : q ≠ 0 ∧ q < 2 ^ N ∧ N < 64 then
-    Units.mk0 (K.ofBits q ^ 2 ^ (64 - N)) (pow_ne_zero _ (K.ofBits_ne_zero
-      (h.2.1.trans_le (Nat.pow_le_pow_right two_pos h.2.2.le)) h.1))
+    Units.mk0 (K.ofBits q ^ 2 ^ (64 - N)) (pow_ne_zero _ ((K.ofBits_eq_zero_iff
+      (h.2.1.trans_le (Nat.pow_le_pow_right two_pos h.2.2.le))).not.mpr h.1))
   else 1
 
 theorem pairVal_domPairs {N : ℕ} (hN : N < 64) {q : ℕ} (hq : q < 2 ^ N) :
@@ -348,7 +306,7 @@ theorem domUnit_pow {N : ℕ} (hN : N < 64) {u : ℕ} (hu : u < 2 ^ N) :
     Units.val_pow_eq_pow_val, domUnit]
   split_ifs with h h0 h0
   · exact absurd h0 h.1
-  · rw [Units.val_mk0, ← pow_mul, ← pow_add, Nat.sub_add_cancel hN.le, K.pow_two_pow_64]
+  · rw [Units.val_mk0, ← pow_mul, ← pow_add, Nat.sub_add_cancel hN.le, K.pow_two_pow_sixtyFour]
   · simp
   · exact absurd ⟨h0, hu, hN⟩ h
 
@@ -447,15 +405,9 @@ theorem locWht_spec {N : ℕ} (hN : N < 64) {T : List ℕ} (hTN : ∀ t ∈ T, t
       if p ^^^ t = 0 then 1 else K.ofBits (p ^^^ t) := fun t ht ↦
     domUnit_pow hN (Nat.xor_lt_two_pow hp (hTN t (List.mem_toFinset.mp ht)))
   rw [prod_congr rfl hf]
-  by_cases hpT : p ∈ T.toFinset
-  · rw [← prod_erase_mul _ _ hpT, Nat.xor_self, ite_eq_left rfl, mul_one]
-    refine prod_congr rfl fun t ht ↦ ?_
-    have htp : t ≠ p := ne_of_mem_erase ht
-    rw [ite_eq_right (fun h ↦ htp (nat_xor_eq_zero.mp h).symm), K.ofBits_xor, CharTwo.sub_eq_add]
-  · rw [erase_eq_of_notMem hpT]
-    refine prod_congr rfl fun t ht ↦ ?_
-    have htp : t ≠ p := fun h ↦ hpT (h ▸ ht)
-    rw [ite_eq_right (fun h ↦ htp (nat_xor_eq_zero.mp h).symm), K.ofBits_xor, CharTwo.sub_eq_add]
+  refine (prod_erase _ (by simp)).symm.trans (prod_congr rfl fun t ht ↦ ?_)
+  rw [ite_eq_right (fun h ↦ ne_of_mem_erase ht (xor_eq_zero_iff.mp h).symm), K.ofBits_xor,
+    CharTwo.sub_eq_add]
 
 end
 

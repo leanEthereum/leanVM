@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Whir.Fast.Wht
 
-  The Walsh–Hadamard transform in a commutative group, written multiplicatively, and its
+  The Walsh-Hadamard transform in a commutative group, written multiplicatively, and its
   convolution theorem.
 -/
 
@@ -14,9 +14,10 @@ import Mathlib.Tactic.NormNum
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 import Mathlib.Tactic.Ring
+import Mathlib.Data.LawfulXor.Basic
 
 /-!
-# The Walsh–Hadamard transform in a commutative group
+# The Walsh-Hadamard transform in a commutative group
 
 For `f : ℕ → G`, `G` a commutative group written multiplicatively, stage `s` (`whStage`) pairs
 the positions `p` and `p + 2^s` (bit `s` of `p` clear) and maps `(a, b)` to `(a·b, a/b)`; the
@@ -62,19 +63,11 @@ theorem whSign_congr_right {s b b' : ℕ} (a : ℕ) (h : ∀ i < s, b.testBit i 
     whSign s a b = whSign s a b' :=
   prod_congr rfl fun i hi ↦ by rw [h i (mem_range.mp hi)]
 
-/-- The bits below `s` of `2^s + a` are those of `a`. -/
-theorem testBit_two_pow_add_low {s i : ℕ} (hi : i < s) (a : ℕ) :
-    (2 ^ s + a).testBit i = a.testBit i := Nat.testBit_two_pow_add_gt hi a
-
 theorem whSign_two_pow_add_left (s a b : ℕ) : whSign s (2 ^ s + a) b = whSign s a b :=
-  whSign_congr_left (fun _ hi ↦ testBit_two_pow_add_low hi a) b
+  whSign_congr_left (fun _ hi ↦ Nat.testBit_two_pow_add_gt hi a) b
 
 theorem whSign_two_pow_add_right (s a b : ℕ) : whSign s a (2 ^ s + b) = whSign s a b :=
-  whSign_congr_right a fun _ hi ↦ testBit_two_pow_add_low hi b
-
-theorem whSign_mul_self (s a b : ℕ) : whSign s a b * whSign s a b = 1 := by
-  rw [whSign, ← prod_mul_distrib]
-  exact prod_eq_one fun i _ ↦ by split <;> norm_num
+  whSign_congr_right a fun _ hi ↦ Nat.testBit_two_pow_add_gt hi b
 
 /-- Signs multiply as the bits add. -/
 theorem whSign_mul_xor (s k a b : ℕ) : whSign s k a * whSign s k b = whSign s k (a ^^^ b) := by
@@ -83,15 +76,22 @@ theorem whSign_mul_xor (s k a b : ℕ) : whSign s k a * whSign s k b = whSign s 
   rw [Nat.testBit_xor]
   cases k.testBit i <;> cases a.testBit i <;> cases b.testBit i <;> norm_num
 
-theorem nat_xor_eq_zero {a b : ℕ} : a ^^^ b = 0 ↔ a = b := by
-  constructor
-  · intro h
-    refine Nat.eq_of_testBit_eq fun i ↦ ?_
-    have := congrArg (·.testBit i) h
-    simp only [Nat.testBit_xor, Nat.zero_testBit] at this
-    cases ha : a.testBit i <;> cases hb : b.testBit i <;> simp_all
-  · rintro rfl
-    exact Nat.xor_self a
+/-- The low bits of `t` past bit `N`. -/
+theorem mod_two_pow_succ_eq (t N : ℕ) :
+    t % 2 ^ (N + 1) = t % 2 ^ N + if t.testBit N then 2 ^ N else 0 := by
+  have h2 : t.testBit N = decide (t / 2 ^ N % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
+  rw [Nat.mod_pow_succ, h2]
+  have : t / 2 ^ N % 2 < 2 := Nat.mod_lt _ (by norm_num)
+  generalize t / 2 ^ N % 2 = d at this ⊢
+  rcases (by omega : d = 0 ∨ d = 1) with rfl | rfl <;> simp
+
+/-- The start of `p`'s block of `2^s` positions, from its block of `2^(s+1)`. -/
+theorem two_pow_mul_div_eq (s p : ℕ) :
+    2 ^ s * (p / 2 ^ s) = 2 ^ (s + 1) * (p / 2 ^ (s + 1)) + if p.testBit s then 2 ^ s else 0 := by
+  have := Nat.div_add_mod p (2 ^ s)
+  have := Nat.div_add_mod p (2 ^ (s + 1))
+  have := mod_two_pow_succ_eq p s
+  omega
 
 /-- **The signs of `u` sum to `2^s` if `u`'s bits below `s` vanish, to `0` otherwise.** -/
 theorem sum_whSign : ∀ (s u : ℕ), u < 2 ^ s →
@@ -120,34 +120,18 @@ theorem sum_whSign : ∀ (s u : ℕ), u < 2 ^ s →
     rw [sum_congr rfl h1, sum_congr rfl h2, ← sum_mul]
     have hmod : ∀ k ∈ range (2 ^ s), k % 2 ^ s = k := fun k hk ↦ Nat.mod_eq_of_lt (mem_range.mp hk)
     rw [sum_congr rfl fun k hk ↦ by rw [hmod k hk]]
-    have hs := sum_whSign s (u % 2 ^ s) (Nat.mod_lt _ (Nat.two_pow_pos s))
-    rw [hs]
-    have hdec := Nat.div_add_mod u (2 ^ s)
-    have hb : u / 2 ^ s < 2 := by
-      rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos s)]
-      rw [pow_succ] at hu
-      omega
-    have hbit : u.testBit s = decide (u / 2 ^ s % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
-    have hcase : u / 2 ^ s = 0 ∨ u / 2 ^ s = 1 := by
-      generalize u / 2 ^ s = a at hb
-      omega
-    rcases hcase with h0 | h1'
-    · have hbs : u.testBit s = false := by rw [hbit, h0]; decide
-      have hu' : u % 2 ^ s = u := by
-        rw [h0, mul_zero, zero_add] at hdec
-        exact hdec
-      rw [hbs, hu']
+    rw [sum_whSign s (u % 2 ^ s) (Nat.mod_lt _ (Nat.two_pow_pos s))]
+    have hu' := mod_two_pow_succ_eq u s
+    rw [Nat.mod_eq_of_lt hu] at hu'
+    cases hb : u.testBit s
+    · rw [hb, ite_eq_right Bool.false_ne_true, add_zero] at hu'
+      rw [← hu']
       by_cases hu0 : u = 0
       · simp only [hu0, ite_true, Bool.false_eq_true, ite_false, mul_one]
         ring
       · simp [hu0]
-    · have hbs : u.testBit s = true := by rw [hbit, h1']; decide
-      have hne : u ≠ 0 := by
-        intro h
-        rw [h, Nat.zero_div] at h1'
-        exact absurd h1' (by decide)
-      rw [hbs, ite_eq_right hne]
-      simp
+    · have hne : u ≠ 0 := fun h ↦ by simp [h] at hb
+      simp [hne]
 
 /-! ## The transform -/
 
@@ -177,38 +161,21 @@ theorem wht_eq : ∀ (s : ℕ) (f : ℕ → G) (p : ℕ),
   | 0, f, p => by simp [wht_zero, whSign_zero]
   | s + 1, f, p => by
     have ih := wht_eq s f
-    have hX := Nat.two_pow_pos s
-    have hdiv : p / 2 ^ (s + 1) = p / 2 ^ s / 2 := by
-      rw [pow_succ, Nat.div_div_eq_div_mul]
-    have hbit : p.testBit s = decide (p / 2 ^ s % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
+    have hblk := two_pow_mul_div_eq s p
     have hsplit : ∀ F : ℕ → G, ∏ j ∈ range (2 ^ (s + 1)), F j =
         (∏ j ∈ range (2 ^ s), F j) * ∏ j ∈ range (2 ^ s), F (2 ^ s + j) := fun F ↦ by
       rw [pow_succ, mul_two, prod_range_add]
-    rw [wht_succ, whStage, hsplit, hdiv]
+    rw [wht_succ, whStage, hsplit]
     by_cases hb : p.testBit s
     · -- `p` is the upper of its pair
-      rw [ite_eq_left hb]
-      have hd : p / 2 ^ s % 2 = 1 := by simpa [hbit] using hb
+      rw [ite_eq_left hb] at hblk ⊢
       have hge : 2 ^ s ≤ p := Nat.ge_two_pow_of_testBit hb
-      have hq : (p - 2 ^ s) / 2 ^ s = p / 2 ^ s - 1 := by
+      have hq : 2 ^ s * ((p - 2 ^ s) / 2 ^ s) = 2 ^ (s + 1) * (p / 2 ^ (s + 1)) := by
         have h := div_add_two_pow s (p - 2 ^ s)
         rw [Nat.sub_add_cancel hge] at h
-        generalize p / 2 ^ s = a at h ⊢
-        generalize (p - 2 ^ s) / 2 ^ s = b at h ⊢
-        omega
-      have hb1 : 2 ^ s * (p / 2 ^ s) = 2 ^ (s + 1) * (p / 2 ^ s / 2) + 2 ^ s := by
-        have : p / 2 ^ s = 2 * (p / 2 ^ s / 2) + 1 := by
-          generalize p / 2 ^ s = a at hd ⊢
-          omega
-        conv_lhs => rw [this]
-        ring
-      have hb0 : 2 ^ s * (p / 2 ^ s - 1) = 2 ^ (s + 1) * (p / 2 ^ s / 2) := by
-        have : p / 2 ^ s - 1 = 2 * (p / 2 ^ s / 2) := by
-          generalize p / 2 ^ s = a at hd ⊢
-          omega
-        rw [this]
-        ring
-      rw [ih, ih, hq, hb0, hb1, ← prod_inv_distrib]
+        rw [h, mul_add, mul_one] at hblk
+        exact Nat.add_right_cancel hblk
+      rw [ih, ih, hq, hblk, ← prod_inv_distrib]
       congr 1
       · refine prod_congr rfl fun j hj ↦ ?_
         have hj' := mem_range.mp hj
@@ -216,7 +183,7 @@ theorem wht_eq : ∀ (s : ℕ) (f : ℕ → G) (p : ℕ),
           mul_one]
         congr 1
         refine whSign_congr_left (fun i hi ↦ ?_) j
-        have := testBit_two_pow_add_low hi (p - 2 ^ s)
+        have := Nat.testBit_two_pow_add_gt hi (p - 2 ^ s)
         rw [Nat.add_sub_cancel' hge] at this
         exact this.symm
       · refine prod_congr rfl fun j hj ↦ ?_
@@ -225,20 +192,8 @@ theorem wht_eq : ∀ (s : ℕ) (f : ℕ → G) (p : ℕ),
           hb, Bool.true_and, ite_eq_left rfl, whSign_two_pow_add_right, mul_neg_one, zpow_neg,
           ← add_assoc]
     · -- `p` is the lower of its pair
-      rw [ite_eq_right hb]
-      have hd : p / 2 ^ s % 2 = 0 := by
-        have : ¬ (p / 2 ^ s % 2 = 1) := by simpa [hbit] using hb
-        generalize p / 2 ^ s = a at this ⊢
-        omega
-      have hb0 : 2 ^ s * (p / 2 ^ s) = 2 ^ (s + 1) * (p / 2 ^ s / 2) := by
-        have : p / 2 ^ s = 2 * (p / 2 ^ s / 2) := by
-          generalize p / 2 ^ s = a at hd ⊢
-          omega
-        conv_lhs => rw [this]
-        ring
-      have hb1 : 2 ^ s * (p / 2 ^ s + 1) = 2 ^ (s + 1) * (p / 2 ^ s / 2) + 2 ^ s := by
-        rw [mul_add, mul_one, hb0]
-      rw [ih, ih, div_add_two_pow, hb0, hb1]
+      rw [ite_eq_right hb, add_zero] at hblk
+      rw [ite_eq_right hb, ih, ih, div_add_two_pow, mul_add, mul_one, hblk]
       congr 1
       · refine prod_congr rfl fun j hj ↦ ?_
         have hj' := mem_range.mp hj
@@ -249,7 +204,7 @@ theorem wht_eq : ∀ (s : ℕ) (f : ℕ → G) (p : ℕ),
           ite_eq_right (by decide), mul_one, whSign_two_pow_add_right, ← add_assoc]
         congr 1
         exact whSign_congr_left (fun i hi ↦ by
-          rw [add_comm]; exact testBit_two_pow_add_low hi p) j
+          rw [add_comm]; exact Nat.testBit_two_pow_add_gt hi p) j
 
 /-- On `[0, 2^N)` the transform is one block. -/
 theorem wht_eq_of_lt {N : ℕ} (f : ℕ → G) {p : ℕ} (hp : p < 2 ^ N) :
@@ -296,7 +251,7 @@ theorem wht_conv {N : ℕ} (h : ℕ → G) (T : Finset ℕ) (hT : ∀ t ∈ T, t
       rw [whSign_comm N p k, whSign_mul_xor, whSign_mul_xor, Nat.xor_assoc, Nat.xor_comm t p]
     rw [sum_congr rfl hs, sum_whSign N _ (Nat.xor_lt_two_pow hq' (Nat.xor_lt_two_pow hp ht'))]
     congr 1
-    exact propext nat_xor_eq_zero
+    exact propext xor_eq_zero_iff
   rw [prod_congr rfl fun q hq ↦ by
     rw [prod_zpow_eq_zpow_sum, hexp q hq, ← prod_zpow_eq_zpow_sum]]
   rw [prod_comm]

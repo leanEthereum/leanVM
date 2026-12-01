@@ -10,7 +10,7 @@ The models of `erasureDecWith ht dc` (`Protocol/Whir/Fast/{Erasure,Subsets}.lean
 `2^(m+1)` lanes over `2^N` columns, decoded at degree `d` on an agreement set of `s` columns:
 `numSubsets s d` subsets tried (`firstNear`), each cut out of the columns (`subsetAt`), its
 `z = d + 1` columns interpolated (`erasureInterp`: the locator's values once, `locVals`, by the
-Walsh–Hadamard transforms on the `2^N` columns, then two limbs a lane, `laneLimb`, `limbInterp`),
+Walsh-Hadamard transforms on the `2^N` columns, then two limbs a lane, `laneLimb`, `limbInterp`),
 the candidate checked (`badCols`, `checkStage`).
 
 `scaledVals` inverts `L'` only at the zeros of `L`, the subset's `z` columns: its model takes
@@ -125,10 +125,6 @@ theorem laneLimbM_eq (N : ℕ) : laneLimbM N = 1783 * 2 ^ N + 308 := by
   unfold laneLimbM
   price_norm
   ring
-
-/-- `evalOn`'s bound. -/
-def evalOnB (m R : ℕ) : ℕ :=
-  1837 * 2 ^ (m + R) + m * (1359 * 2 ^ (m + R) + 559 * (m + R) + 2495) + 1058
 
 /-- The locator's values' bound. -/
 def locValsB (N z : ℕ) : ℕ := (5835 * N + 55925) * 2 ^ N + 1348 * N * z + 47450 * N + 5231
