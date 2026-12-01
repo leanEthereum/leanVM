@@ -251,13 +251,13 @@ def dSpawn (c : Ctx) (k : Nat) (s : MachineState) : Prop :=
 def dGoal (c : Ctx) (d : DPh) (q : Nat) (s : MachineState) : Prop :=
   match d with
   | .entry => s.pc = dA c.toEnv 14 ∧ DBase c 0 1 s ∧ rq s .rbx = c.F.fn.toBitVec ∧ rq s .r13 = c.F.data ∧
-      rq s .r14 = BitVec.ofNat 64 c.F.n
+      rq s .r14 = BitVec.ofNat 64 c.F.n ∧ rq s .rdi = BitVec.ofNat 64 c.F.n
   | .inlineTask => DBase c (if c.F.n = 0 then 0 else 8) 1 s ∧
       ((c.F.n = 0 ∧ s.pc = dA c.toEnv 197) ∨
         (0 < c.F.n ∧ s.pc = c.F.fn ∧ retOf s.data = dA c.toEnv 27 ∧ rq s .rdi = c.F.data ∧ rq s .rsi = 0#64 ∧
           rq s .rdx = BitVec.ofNat 64 c.F.n))
   | .lockAcq => s.pc = dA c.toEnv 31 ∧ DBase c 0 1 s ∧ dJob c false s ∧ rq s .rcx = 1#64 ∧ rq s .rax = 0#64
-  | .spawn k => (q = 34 ∧ s.pc = dA c.toEnv 34 ∧ DBase c 0 1 s ∧ dJob c false s) ∨
+  | .spawn k => (q = 34 ∧ k + 1 = c.T ∧ s.pc = dA c.toEnv 34 ∧ DBase c 0 1 s ∧ dJob c false s) ∨
       (q = 67 ∧ callAt "pthread_attr_destroy" (dA c.toEnv 68) s ∧ DBase c 8 1 s ∧ dSpawn c (k + 1) s ∧
         rq s .rdi = dFrame c + 32#64) ∨
       (k = 0 ∧ q = 44 ∧ s.pc = dA c.toEnv 44 ∧ DBase c 0 1 s ∧ dSpawn c 1 s) ∨
@@ -287,7 +287,7 @@ def dGoal (c : Ctx) (d : DPh) (q : Nat) (s : MachineState) : Prop :=
       futexRegs s (poolA 60) futexWaitOp (BitVec.ofNat 64 r) true
   | .blockedR => s.pc = dA c.toEnv 177 ∧ DBase c 0 1 s
   | .release => DBase c 0 1 s ∧ ((q = 182 ∧ s.pc = dA c.toEnv 182 ∧ rq s .rbx = 0#64) ∨
-      (q = 184 ∧ s.pc = dA c.toEnv 184 ∧ rq s .rax = 0#64))
+      (q = 184 ∧ s.pc = dA c.toEnv 184 ∧ rq s .rax = 0#64 ∧ rq s .rbx = 0#64))
   | .done => s.pc = retOf c.m0 ∧ rq s .rsp = rspOf c.m0 + 8#64 ∧
       (∀ r, calleeSaved r = true → s.data.regs.get64 r = c.m0.regs.get64 r) ∧
       s.data.regs.fsBase = c.m0.regs.fsBase ∧ s.data.df = false ∧ inTaskIs s 0

@@ -74,7 +74,7 @@ theorem words_wk {c : Ctx} {ps : PS} {a a' : Aux} {m : DataMem} (h : Words c ps 
 theorem ghost_same {c : Ctx} {ps ps' : PS} {a a' : Aux} {σ σ' : CState} {g g' : Ghost} (h : GhostOk c ps a σ g)
     (hown : g'.own = g.own) (hdom : ∀ p, (σ'.mem.get? p).isSome = (σ.mem.get? p).isSome)
     (hpost : ps'.d.post = ps.d.post) (hhold : a'.hold = a.hold) (hws : a'.ws = a.ws)
-    (hdirty : ∀ j, g'.dirty j = true → j = c.i0 ∧ ps'.d = .publish) : GhostOk c ps' a' σ' g' where
+    (hdirty : ∀ j, g'.dirty j = true → j = c.i0 ∧ ps'.d = .publish ∧ a'.qd ≠ 34) : GhostOk c ps' a' σ' g' where
   pool := hown ▸ h.pool
   num := hown ▸ h.num
   ro := fun p hp hm ↦ by rw [hown]; exact h.ro p hp hm

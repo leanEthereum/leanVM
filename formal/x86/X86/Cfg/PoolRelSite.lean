@@ -108,7 +108,8 @@ theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Au
     { words := words, len := by rw [hws, hlen]; exact h.len, nodup := by rw [hws]; exact h.nodup, disp := ?_,
       wk := ?_, none := ?_, budget := ?_, busyD := ?_, busyW := ?_, ghost := ghost, hold := hold, join := ?_,
       claimB := claimB, ctrLt := ctrLt, ctr := ctr, mapped := fun p hm ↦ (hdom p).trans (h.mapped p hm),
-      frame := ?_, apartW := by rw [hws, hdone, hruns]; exact h.apartW, newW := by rw [hws]; exact h.newW }
+      frame := ?_, apartW := by rw [hws, hdone, hruns]; exact h.apartW, newW := by rw [hws]; exact h.newW,
+      wOut := by rw [hws]; exact h.wOut, outKeep := ?_, wStk := by rw [hws]; exact h.wStk }
   · obtain ⟨t0, ht0, hs0, hr0⟩ := h.disp
     by_cases hj : j = c.i0
     · subst hj
@@ -197,6 +198,13 @@ theorem RelP.site {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : Au
       · exact hw hd
       · exact hu (.inr (.inl hd))
       · exact hu (.inr (.inr (.inr ⟨d, hd, hwd⟩)))
+  · intro p ho hnd
+    rw [hdone] at hnd
+    rw [← h.outKeep p ho hnd]
+    refine Classical.byContradiction fun hne ↦ ?_
+    rcases hmem p (hne' p hne) with hb | ⟨-, hW'⟩
+    · exact (hc.poolApart p hb).1 (.inr ho)
+    · exact (h.wOut p (hWj' p hW')).2 ho
 
 end
 

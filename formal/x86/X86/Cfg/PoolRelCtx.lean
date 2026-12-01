@@ -44,6 +44,8 @@ structure EnvOk (e : Env) (O : Oracle) : Prop where
   noExt : ∀ pc, poolPc e pc → ¬ O.isExt pc
   /-- A worker's pcs are not `dispatch`'s entry. -/
   wNotD : ∀ pc o, wDepth e pc o → pc ≠ Labels.label dispatchLabel
+  /-- `IN_TASK` lies in the TLS block. -/
+  itIn : ∀ fs, InRange (fs - BitVec.ofNat 64 e.img.length) e.img.length (inTaskOf fs)
 
 /-- **A dispatch's context.** Where each is discharged: `fn` from the placement (the task is the program's code,
 outside the pool's); `nT`, `T32` from the bridge's input-length bound and `NUM_THREADS`; `D` from the caller's stack
@@ -51,7 +53,7 @@ bound,
 `stk` from the oracle's thread stack size (`pthread_attr_setstacksize`'s 2 MiB); `sub`, `outMapped`, `roMapped` and
 `winApart` from `DispatchKit.Pre` (`sub`, `apart`, the footprint read by the caller at the entry); `poolApart` from
 `DispatchPre.apart` (the pool's words are `usesFn`'s) and the idle pool's words (data memory); `fam` from
-`PoolFamOk`. -/
+`PoolFamOk`; `disj` from `TileDisjoint`. -/
 structure CtxOk (c : Ctx) : Prop where
   fn : ∀ pc, poolPc c.toEnv pc → pc ≠ c.F.fn
   nT : c.F.n + 4096 * c.T < 2 ^ 64
@@ -64,6 +66,7 @@ structure CtxOk (c : Ctx) : Prop where
   winApart : ∀ p, InRange (stackWin c.D c.m0) (c.D + 8) p → ¬ (c.F.ro c.m0 p ∨ c.F.out 0 c.F.n c.m0 p)
   poolApart : ∀ p, poolB p → ¬ (c.F.ro c.m0 p ∨ c.F.out 0 c.F.n c.m0 p) ∧ (c.m0.dmem.get? p).isSome
   fam : FamOk c.F
+  disj : ∀ s1 e1 s2 e2 p, s1 < e1 → e1 ≤ s2 → s2 < e2 → e2 ≤ c.F.n → c.F.out s1 e1 c.m0 p → ¬ c.F.out s2 e2 c.m0 p
 
 /-! ## The pool's bytes -/
 
@@ -125,7 +128,7 @@ theorem idleP_norm {e : Env} {σ σ' : CState} (hm : σ'.mem = σ.mem)
     (ht : ∀ j, normT (σ'.threads j) = normT (σ.threads j)) {ws : List WkD} {wk : List Wk} {pub : Nat}
     {qw : Nat → Nat} (h : IdleP e σ ws wk pub qw) : IdleP e σ' ws wk pub qw := by
   refine
-    { len := h.len, nodup := h.nodup, unpub := h.unpub, lock := by rw [hm]; exact h.lock
+    { len := h.len, nodup := h.nodup, unpub := h.unpub, wstk := h.wstk, lock := by rw [hm]; exact h.lock
       pubW := by rw [hm]; exact h.pubW
       sleeping := by rw [hm]; exact h.sleeping
       running := by rw [hm]; exact h.running

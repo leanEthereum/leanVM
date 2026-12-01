@@ -93,7 +93,8 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
   refine
     { words := ?_, len := h.len, nodup := h.nodup, disp := ?_, wk := ?_, none := ?_, budget := ?_,
       busyD := h.busyD, busyW := h.busyW, ghost := ?_, hold := h.hold, join := ?_, claimB := h.claimB,
-      ctrLt := h.ctrLt, ctr := h.ctr, mapped := ?_, frame := ?_, apartW := h.apartW, newW := h.newW }
+      ctrLt := h.ctrLt, ctr := h.ctr, mapped := ?_, frame := ?_, apartW := h.apartW, newW := h.newW,
+      wOut := h.wOut, outKeep := ?_, wStk := h.wStk }
   · have hw := h.words
     exact
       { lock := hpool _ _ _ (by decide) (by decide) hw.lock
@@ -183,6 +184,13 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
     · exact hw hd
     · exact hu (.inr (.inl hd))
     · exact hu (.inr (.inr (.inr ⟨d, hd, hwd⟩)))
+  · intro p ho hnd
+    rw [← h.outKeep p ho hnd]
+    refine Classical.byContradiction fun hne ↦ ?_
+    have hne' : σ'.mem[p]? ≠ x.1.1.mem[p]? := by
+      rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
+      exact hne
+    exact (h.wOut p (hWj' p (hmem p hne').2)).2 ho
 
 end
 

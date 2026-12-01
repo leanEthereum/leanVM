@@ -17,13 +17,14 @@ each thread's position, the ranges each thread holds, the run of each range done
 * **Ghost** (`GhostOk`): the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`, the outputs the dispatcher's
   outside `publish`..`release` and else `shared` or held by the thread that claimed their range (`hold`); each
   worker's stack and TLS its own, the dispatcher's window, `IN_TASK` and `errno` its own; unmapped bytes `free`; only
-  the dispatcher dirty, inside `publish`.
+  the dispatcher dirty, inside `publish` past the load of `started`.
 * **Threads**: the dispatcher and the workers in spawn order, no other; each running, or blocked in the futex wait
   its control point is; the budget the sum of their spurious wake-ups; per thread a pending run (`RunOk`: its local
   state, the site of its control point and position, a derivation reaching it) unless it is inside a task (busy).
 * **The join** (`JoinOk`): each range done has a run, its outputs and new blocks in memory, its new bytes fresh at the
   dispatch entry and apart from other ranges'; the inputs and the registry as at the entry.
-* **Local writes**: the bytes the threads' local steps write (`dW`, `wW`) are no range's output or new byte.
+* **Local writes**: the bytes the threads' local steps write (`dW`, `wW`) are no input, output nor any range's new byte;
+  the outputs of the ranges not done are as at the entry; each worker's stack is aligned and does not wrap.
 * **Counts**: a claimed batch is at most 4096, and `counter` plus 4096 per pending claim stays within `n + 4096 T`.
 
 `PoolModel` (`poolM`): the idle pool (`IdleP`, ghost-free: each worker current, idle, at a site or on a run over its
@@ -115,7 +116,7 @@ structure GhostOk (c : Ctx) (ps : PS) (a : Aux) (σ : CState) (g : Ghost) : Prop
   wk : ∀ d ∈ a.ws, ∀ p, wRegion c.toEnv d p → g.own p = .thread d.tid
   disp : ∀ p, dRegion c p → g.own p = .thread c.i0
   free : ∀ p, σ.mem.get? p = none → g.own p = .free
-  dirty : ∀ j, g.dirty j = true → j = c.i0 ∧ ps.d = .publish
+  dirty : ∀ j, g.dirty j = true → j = c.i0 ∧ ps.d = .publish ∧ a.qd ≠ 34
 
 /-- **The ranges the threads hold**: claimed and not yet given back; a pending task's among its thread's. -/
 structure HoldOk (c : Ctx) (ps : PS) (a : Aux) : Prop where
@@ -175,6 +176,10 @@ structure RelP (c : Ctx) (x : DState) (ps : PS) (a : Aux) (f : Nat → Option Ru
   apartW : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → ∀ r ∈ ps.done, ¬ (c.F.out r.1 r.2 c.m0 p ∨
     ((a.runs r).1.dmem.get? p = Option.none ∧ ((a.runs r).2.dmem.get? p).isSome))
   newW : ∀ d ∈ a.ws, d ∈ c.ws0 ∨ ∀ p, wRegion c.toEnv d p → c.m0.dmem.get? p = Option.none
+  wOut : ∀ p, (dW c p ∨ ∃ d ∈ a.ws, wW c.toEnv d p) → ¬ c.F.ro c.m0 p ∧ ¬ c.F.out 0 c.F.n c.m0 p
+  outKeep : ∀ p, c.F.out 0 c.F.n c.m0 p → (∀ r ∈ ps.done, ¬ c.F.out r.1 r.2 c.m0 p) →
+    x.1.1.mem.get? p = c.m0.dmem.get? p
+  wStk : ∀ d ∈ a.ws, d.sp.toNat % 16 = 8 ∧ c.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64
 
 /-! ## The measure -/
 
@@ -201,7 +206,8 @@ def I (c : Ctx) (x : DState) (m : (Nat × Nat × Nat) × Nat) (f : Nat → Optio
 /-- **The idle pool**, ghost-free: the words (unlocked, `published` `pub`, `sleeping` the sleepers, `running` 0, the
 panic slot null, `started` iff a worker exists, then `NUM_THREADS` the worker count plus one), the main thread
 running with `IN_TASK` clear, each worker current and idle on a run over its bytes (`wRegion`) to its site (a
-context `c` with this environment: idle sites read none of the job), no other thread. -/
+context `c` with this environment: idle sites read none of the job), no other thread; each worker's initial RSP
+aligned, its stack not wrapping. -/
 structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Nat) (qw : Nat → Nat) : Prop where
   len : ws.length = wk.length
   nodup : (e.i0 :: ws.map WkD.tid).Nodup
@@ -221,6 +227,7 @@ structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Na
         r.goal = wGoal c d (seenOf pub w) w.ph (qw k) ∧ r.W = wW e d ∧ r.fr = wFr e d ∧ wFr e d r.s ∧
         Eventually (lstep e) Run.at r
   none : ∀ j, j ≠ e.i0 → (∀ d ∈ ws, d.tid ≠ j) → σ.threads j = none
+  wstk : ∀ d ∈ ws, d.sp.toNat % 16 = 8 ∧ e.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64
 
 /-- **The pool's bytes, read from the machine**: the pool's words, the main thread's `IN_TASK` and `errno`, and each
 other thread's stack and TLS, its initial RSP its RSP plus the depth at its pc (`wFr`). -/
