@@ -187,6 +187,13 @@ name = "guest-backend"
 root = "GuestBackend"
 srcDir = "cli"
 
+# A zkDSL program compiled by the port of the Rust back end (cli/ZkdslLower.lean,
+# `LeanVM/Frontend/Lower/`), in the line format of `crates/isa/src/text.rs`; not a default target.
+[[lean_exe]]
+name = "zkdsl-lower"
+root = "ZkdslLower"
+srcDir = "cli"
+
 # The guest the Rust prover loads (cli/GuestArtifact.lean): the back end's compilation of the Lean
 # guest at the fixed point on its own size, with its Fiat-Shamir IV, written to or checked against
 # `guests/lean_ethereum.compiled` (`scripts/guest-artifact` drives it); not a default target.
