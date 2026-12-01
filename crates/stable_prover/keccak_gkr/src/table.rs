@@ -164,7 +164,17 @@ pub(crate) fn prove_rounds(
     let [table, half] = &mut tables.0;
     let (mut src, mut dst) = (&mut table[..], &mut half[..]);
     for i in SKIP..claim.point.len() {
-        let challenge = sumcheck.round(ps, values.0, None, values.1, claim.point[i]);
+        // At a zero coordinate the claim is `h(0)` alone, so `h(1)` is summed over the rows the variable sets to 1.
+        let one = claim.point[i].is_zero().then(|| {
+            let eq = eq_table(&claim.point[i + 1..]);
+            let pairs = src.as_chunks::<{ 2 * BITS }>().0;
+            pairs
+                .iter()
+                .zip(eq)
+                .map(|(rows, eq)| eq * summand.pair(&rows[BITS..], &rows[BITS..]).0)
+                .sum()
+        });
+        let challenge = sumcheck.round(ps, values.0, one, values.1, claim.point[i]);
         let eq = eq_table(claim.point.get(i + 2..).unwrap_or(&[]));
         let len = src.len() / 2;
         values = fold_rows(summand, src, &mut dst[..len], challenge, &eq);
@@ -206,4 +216,49 @@ fn fold_rows(summand: &Summand, table: &[F128], out: &mut [F128], challenge: F12
         |a, b| (a.0 ^ b.0, a.1 ^ b.1),
     );
     (values.0.reduce(), values.1.reduce())
+}
+
+#[cfg(test)]
+mod tests {
+    use primitives::test_rng::Rng;
+
+    use super::*;
+
+    /// The rounds keep the claim on a random table, each coordinate after the skip zero in turn.
+    #[test]
+    fn rounds_keep_the_claim_at_zero_coordinates() {
+        let mut rng = Rng::new(3);
+        let (rows, kappa) = (8, rng.ext());
+        let table = rng.ext_vec(rows * BITS);
+        let mut claim = Claim {
+            mu: [F128::ZERO; PACK],
+            point: rng.ext_vec(SKIP + 3),
+            weights: rng.ext_vec(BITS),
+        };
+        for zero in SKIP..claim.point.len() {
+            claim.point[zero] = F128::ZERO;
+            let summand = Summand::new(&claim, kappa);
+            let rows: Vec<&[F128]> = table.chunks(BITS).collect();
+            let at = |row: &[F128]| summand.pair(row, row).0;
+            let value = eq_table(&claim.point[SKIP..])
+                .iter()
+                .zip(&rows)
+                .map(|(&eq, row)| eq * at(row))
+                .sum();
+            let eq = eq_table(&claim.point[SKIP + 1..]);
+            let pairs = eq.iter().zip(rows.chunks(2)).map(|(&eq, p)| {
+                let (zero, infinity) = summand.pair(p[0], p[1]);
+                (eq * zero, eq * infinity)
+            });
+            let values = pairs.fold((F128::ZERO, F128::ZERO), |a, b| (a.0 + b.0, a.1 + b.1));
+            let mut tables = Tables([table.clone(), vec![F128::ZERO; table.len() / 2]]);
+            let mut sumcheck = Sumcheck {
+                value,
+                point: Vec::new(),
+            };
+            let mut ps = ProverState::from_label(b"rounds");
+            let folded = prove_rounds(&mut ps, &claim, &summand, values, &mut tables, &mut sumcheck);
+            assert_eq!(sumcheck.value, at(&folded), "coordinate {zero}");
+        }
+    }
 }
