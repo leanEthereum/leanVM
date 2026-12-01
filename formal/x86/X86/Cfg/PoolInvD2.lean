@@ -238,6 +238,17 @@ theorem inv_release {n T : Nat} {s : PS} (h : Inv n T s) (hd : s.d = .release) :
     rel := fun h ↦ nomatch h
     fin := fun _ ↦ hfin }
 
+/-- A spurious return from the wait on `running`. -/
+theorem inv_waitR_spur {n T r b : Nat} {s : PS} (h : Inv n T s) (hd : s.d = .waitR r) :
+    Inv n T { s with d := .checkR, budget := b } := by
+  have hp : s.d.post = true := by rw [hd]; rfl
+  have hn : s.d.task? = none := by rw [hd]; rfl
+  have ns := h.noStale (by rw [hd]; simp) (by rw [hd]; simp)
+  have hdr := h.drained (by rw [hd]; rfl)
+  exact inv_budget (s := { s with d := .checkR }) (inv_post_g (c' := s.counter) (dn := s.done) h hp rfl
+    (fun w hw hb hc ↦ (ns w hw hb hc).elim) (fun h ↦ nomatch h) (by rw [pend_d rfl hn]; exact h.cover hp)
+    (fun _ ↦ hdr) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h) (fun h ↦ nomatch h))
+
 /-- **Every action of the dispatcher keeps the invariant.** -/
 theorem inv_disp {n T : Nat} {s s' : PS} (h : Inv n T s) (ha : dNext n T s s') : Inv n T s' := by
   unfold dNext at ha
@@ -245,7 +256,7 @@ theorem inv_disp {n T : Nat} {s s' : PS} (h : Inv n T s) (ha : dNext n T s s') :
   next hd => subst ha; exact inv_entry h hd
   next hd => subst ha; exact inv_inline h hd
   next hd => obtain ⟨_, rfl⟩ := ha; exact inv_lockAcq h hd
-  next hd => subst ha; exact inv_spawn h hd
+  next hd => obtain ⟨_, rfl⟩ := ha; exact inv_spawn h hd
   next hd => subst ha; exact inv_setStarted h hd
   next hd => subst ha; exact inv_publish h hd
   next hd => subst ha; exact inv_wakeCheck h hd
@@ -255,7 +266,10 @@ theorem inv_disp {n T : Nat} {s s' : PS} (h : Inv n T s) (ha : dNext n T s s') :
   next hd => subst ha; exact inv_task h hd
   next hd => subst ha; exact inv_spinR h hd
   next hd => subst ha; exact inv_checkR h hd
-  next hd => subst ha; exact inv_waitR h hd
+  next hd =>
+    rcases ha with rfl | ⟨_, rfl⟩
+    · exact inv_waitR h hd
+    · exact inv_waitR_spur h hd
   next => exact ha.elim
   next hd => subst ha; exact inv_release h hd
   next => exact ha.elim

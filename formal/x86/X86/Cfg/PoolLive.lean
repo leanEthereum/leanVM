@@ -5,12 +5,13 @@ public import X86.Cfg.PoolInvW2
 /-!
 # The pool terminates under every schedule: the measure, and the dispatcher's actions decrease it
 
-Every busy wait of the pool is bounded and then blocks on a futex word, and a blocked thread runs again only when
-woken, so no fairness is needed: a lexicographic measure `μ = (dM, S)` decreases at every action of every enabled
-thread (`pool-proof-plan.md`, section 4).
+Every busy wait of the pool is bounded and then blocks on a futex word, a blocked thread runs again only when woken,
+and spurious wake-ups are finitely many, so no fairness is needed: a lexicographic measure `μ = (dM, budget, S)`
+decreases at every action of every enabled thread (`pool-proof-plan.md`, section 4).
 
 * `dM`, the dispatcher's coarse phase: it decreases at the actions that make workers runnable or one behind
   (`spawn`, `publish`, `wakeP`).
+* `budget`, the spurious wake-ups left: a spurious return spends one; only `spawn`, which lowers `dM`, adds any.
 * `S`, the dispatcher's fine rank (`dFine`) plus every worker's (`wRank`): a drain's rank falls with every claim by
   anyone (`3 (n - min counter n)`); the wait on `running` falls with `running` (`spinR`, `checkR`) or is fixed by
   the value it expects (`waitR`); a blocked thread's rank is 0; a worker's `wakeR` pays the dispatcher's resumption
@@ -77,13 +78,15 @@ def wRank (n R c : Nat) (w : Wk) : Nat :=
 def S (n : Nat) (s : PS) : Nat := dFine n s + (s.ws.map (wRank n (resume s) s.counter)).sum
 
 /-- **The measure.** -/
-def μ (n T : Nat) (s : PS) : Nat × Nat := (dM T s.d, S n s)
+def μ (n T : Nat) (s : PS) : Nat × Nat × Nat := (dM T s.d, s.budget, S n s)
 
 /-- The lexicographic order. -/
-def Lt2 (p q : Nat × Nat) : Prop := p.1 < q.1 ∨ (p.1 = q.1 ∧ p.2 < q.2)
+def Lt3 (p q : Nat × Nat × Nat) : Prop :=
+  p.1 < q.1 ∨ (p.1 = q.1 ∧ (p.2.1 < q.2.1 ∨ (p.2.1 = q.2.1 ∧ p.2.2 < q.2.2)))
 
-theorem lt2_wf : WellFounded Lt2 :=
-  Subrelation.wf (fun h ↦ Prod.lex_def.2 h) (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf
+theorem lt3_wf : WellFounded Lt3 :=
+  Subrelation.wf (fun h ↦ Prod.lex_def.2 (h.imp_right fun ⟨e, h'⟩ ↦ ⟨e, Prod.lex_def.2 h'⟩))
+    (Prod.lex Nat.lt_wfRel (Prod.lex Nat.lt_wfRel Nat.lt_wfRel)).wf
 
 /-- **Inevitability from a well-founded measure**: if from every state of `I` outside `Q` the step leads to states of
 `I` below it, then from every state of `I` the machine inevitably reaches `Q`. -/
@@ -140,44 +143,47 @@ theorem enabled_of_inv {n T : Nat} {s : PS} (h : Inv n T s) (hd : s.d ≠ .done)
 
 /-! ## The dispatcher's actions -/
 
-theorem lt2_left {p q : Nat × Nat} (h : p.1 < q.1) : Lt2 p q := .inl h
+theorem lt3_left {p q : Nat × Nat × Nat} (h : p.1 < q.1) : Lt3 p q := .inl h
 
-theorem lt2_right {p q : Nat × Nat} (h1 : p.1 = q.1) (h2 : p.2 < q.2) : Lt2 p q := .inr ⟨h1, h2⟩
+theorem lt3_mid {p q : Nat × Nat × Nat} (h1 : p.1 = q.1) (h2 : p.2.1 < q.2.1) : Lt3 p q := .inr ⟨h1, .inl h2⟩
+
+theorem lt3_right {p q : Nat × Nat × Nat} (h1 : p.1 = q.1) (hb : p.2.1 = q.2.1) (h2 : p.2.2 < q.2.2) : Lt3 p q :=
+  .inr ⟨h1, .inr ⟨hb, h2⟩⟩
 
 /-- An action of the dispatcher that changes only its control point, within `dM`'s phase, its fine rank falling. -/
-theorem lt2_d {n T : Nat} {s : PS} {d' : DPh} (hm : dM T d' = dM T s.d)
-    (hf : dFine n { s with d := d' } < dFine n s) : Lt2 (μ n T { s with d := d' }) (μ n T s) :=
-  lt2_right hm (by show S n _ < S n s; unfold S; exact Nat.add_lt_add_right hf _)
+theorem lt3_d {n T : Nat} {s : PS} {d' : DPh} (hm : dM T d' = dM T s.d)
+    (hf : dFine n { s with d := d' } < dFine n s) : Lt3 (μ n T { s with d := d' }) (μ n T s) :=
+  lt3_right hm rfl (by show S n _ < S n s; unfold S; exact Nat.add_lt_add_right hf _)
 
 /-- **Every action of the dispatcher decreases the measure.** -/
-theorem rank_disp {n T : Nat} {s s' : PS} (h : Inv n T s) (ha : dNext n T s s') : Lt2 (μ n T s') (μ n T s) := by
+theorem rank_disp {n T : Nat} {s s' : PS} (h : Inv n T s) (ha : dNext n T s s') : Lt3 (μ n T s') (μ n T s) := by
   have hrw : s.ws.countP Wk.owes ≤ s.ws.length := List.countP_le_length
   unfold dNext at ha
   split at ha
   next hd =>
-    subst ha; apply lt2_left
+    subst ha; apply lt3_left
     by_cases hc : T ≤ 1 ∨ n ≤ 1 <;> simp [hc, μ, hd, dM]
-  next hd => subst ha; apply lt2_left; simp [μ, hd, dM]
+  next hd => subst ha; apply lt3_left; simp [μ, hd, dM]
   next hd =>
-    obtain ⟨_, rfl⟩ := ha; apply lt2_left
+    obtain ⟨_, rfl⟩ := ha; apply lt3_left
     by_cases hc : s.started = true <;> simp [hc, μ, hd, dM] <;> omega
   next k hd =>
-    subst ha; apply lt2_left
+    obtain ⟨_, rfl⟩ := ha; apply lt3_left
     by_cases hk : k = 0
     · simp [hk, μ, hd, dM]
     · simp only [hk, ↓reduceIte, μ, hd, dM]; omega
-  next hd => subst ha; apply lt2_left; simp [μ, hd, dM]
-  next hd => subst ha; apply lt2_left; simp [μ, hd, dM]
+  next hd => subst ha; apply lt3_left; simp [μ, hd, dM]
+  next hd => subst ha; apply lt3_left; simp [μ, hd, dM]
   next hd =>
     subst ha
     by_cases hz : s.sleeping = 0
-    · simp only [hz, ↓reduceIte]; apply lt2_left; simp [μ, hd, dM]
-    · simp only [hz, ↓reduceIte]; exact lt2_d (by simp [hd, dM]) (by simp [dFine, hd])
-  next hd => subst ha; apply lt2_left; simp [μ, hd, dM]
+    · simp only [hz, ↓reduceIte]; apply lt3_left; simp [μ, hd, dM]
+    · simp only [hz, ↓reduceIte]; exact lt3_d (by simp [hd, dM]) (by simp [dFine, hd])
+  next hd => subst ha; apply lt3_left; simp [μ, hd, dM]
   next hd =>
     rcases ha with ⟨_, rfl⟩ | ⟨_, b, _, rfl⟩
-    · exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
-    · exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd]; omega)
+    · exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
+    · exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd]; omega)
   next b hd =>
     subst ha
     have hb := h.claimD b hd
@@ -185,45 +191,47 @@ theorem rank_disp {n T : Nat} {s s' : PS} (h : Inv n T s) (ha : dNext n T s s') 
     simp only [resume] at hs
     by_cases hc : n ≤ s.counter
     · simp only [hc, ↓reduceIte]
-      refine lt2_right (by simp [μ, hd, dM]) ?_
+      refine lt3_right (by simp [μ, hd, dM]) rfl ?_
       simp only [μ, S, dFine, hd, left, PS.running, resume]
       omega
     · simp only [hc, ↓reduceIte]
-      refine lt2_right (by simp [μ, hd, dM]) ?_
+      refine lt3_right (by simp [μ, hd, dM]) rfl ?_
       simp only [μ, S, dFine, hd, left, resume]
       omega
   next a e hd =>
     subst ha
-    exact lt2_right (by simp [μ, hd, dM]) (by simp only [μ, S, dFine, hd, resume]; omega)
+    exact lt3_right (by simp [μ, hd, dM]) rfl (by simp only [μ, S, dFine, hd, resume]; omega)
   next b hd =>
     subst ha
     have hb := h.spinR b hd
     by_cases hc : s.running = 0 ∨ b ≤ 1
     · simp only [hc, ↓reduceIte]
-      exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
+      exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
     · simp only [hc, ↓reduceIte]
       have : ¬ b ≤ 1 := fun h ↦ hc (.inr h)
-      exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
+      exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
   next hd =>
     subst ha
     by_cases hc : s.running = 0
     · simp only [hc, ↓reduceIte]
-      exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
+      exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
     · simp only [hc, ↓reduceIte]
-      exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
+      exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
   next r hd =>
-    subst ha
+    rcases ha with rfl | ⟨hb, rfl⟩
+    rotate_left
+    · exact lt3_mid (by simp [μ, hd, dM]) (by show s.budget - 1 < s.budget; omega)
     have hr := h.waitR r hd
     by_cases hc : s.running = r
     · simp only [hc, ↓reduceIte]
-      exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd]; omega)
+      exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd]; omega)
     · simp only [hc, ↓reduceIte]
       have : s.ws.countP Wk.owes < r := Nat.lt_of_le_of_ne hr.1 hc
-      exact lt2_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
+      exact lt3_d (by simp [hd, dM]) (by simp only [dFine, hd, PS.running]; omega)
   next => exact ha.elim
   next hd =>
     subst ha
-    exact lt2_right (by simp [μ, hd, dM]) (by simp only [μ, S, dFine, hd, resume]; omega)
+    exact lt3_right (by simp [μ, hd, dM]) rfl (by simp only [μ, S, dFine, hd, resume]; omega)
   next => exact ha.elim
 
 end

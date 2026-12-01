@@ -22,7 +22,8 @@ batch `b >= 1`; the tiling does not depend on it); `release`'s `xchg` of the pan
 
 **The machine** (`pstep`), as `ConcState.cstep`: the scheduler is adversarial; some thread must be enabled, and every
 action of every enabled thread must lead to the goal. A blocked thread (`blocked`, `blockedR`) runs again only when
-woken (no spurious wake-up).
+woken. A futex wait (`wait`, `waitR`) may instead return at once, spending one unit of the threads' common
+spurious-wake-up budget (`budget`, the sum of the threads' `Thread.spur`); a new worker brings any budget.
 -/
 
 namespace X86.Conc.Pool
@@ -112,6 +113,8 @@ structure PS where
   d : DPh
   ws : List Wk
   done : List (Nat × Nat)
+  /-- The spurious wake-ups the threads have left. -/
+  budget : Nat
 
 /-- Idle control points: between jobs. -/
 def WPh.idle : WPh → Bool
@@ -181,7 +184,9 @@ def wNext (n : Nat) (s : PS) (w w' : Wk) (s' : PS) : Prop :=
   | .spin b => w' = ⟨if w.cur = false ∨ b ≤ 1 then .check else .spin (b - 1), w.cur⟩ ∧ s' = s
   | .check => w' = ⟨if w.cur then .inc else .pickup, w.cur⟩ ∧ s' = s
   | .inc => w' = ⟨.wait, w.cur⟩ ∧ s' = s
-  | .wait => w' = ⟨if w.cur then .blocked else .dec, w.cur⟩ ∧ s' = s
+  | .wait =>
+    w' = ⟨if w.cur then .blocked else .dec, w.cur⟩ ∧ s' = s ∨
+      0 < s.budget ∧ w' = ⟨.dec, w.cur⟩ ∧ s' = { s with budget := s.budget - 1 }
   | .blocked => False
   | .dec => w' = ⟨.check, w.cur⟩ ∧ s' = s
   | .pickup => w' = ⟨.observe, true⟩ ∧ s' = s
@@ -200,8 +205,8 @@ def dNext (n T : Nat) (s s' : PS) : Prop :=
   | .entry => s' = { s with d := if T ≤ 1 ∨ n ≤ 1 then .inlineTask else .lockAcq }
   | .inlineTask => s' = { s with d := .done, done := if n = 0 then s.done else s.done ++ [(0, n)] }
   | .lockAcq => s.lock = 0 ∧ s' = { s with lock := 1, d := if s.started then .publish else .spawn (T - 1) }
-  | .spawn k =>
-    s' = if k = 0 then { s with d := .setStarted } else { s with ws := s.ws ++ [⟨.boot, true⟩], d := .spawn (k - 1) }
+  | .spawn k => ∃ b, s' = if k = 0 then { s with d := .setStarted }
+      else { s with ws := s.ws ++ [⟨.boot, true⟩], d := .spawn (k - 1), budget := s.budget + b }
   | .setStarted => s' = { s with started := true, d := .publish }
   | .publish => s' = { s with jobCur := true, counter := 0, ws := s.ws.map staleW, d := .wakeCheck }
   | .wakeCheck => s' = { s with d := if s.sleeping = 0 then .observe else .wakeP }
@@ -215,7 +220,9 @@ def dNext (n T : Nat) (s s' : PS) : Prop :=
   | .task a e => s' = { s with done := s.done ++ [(a, e)], d := .observe }
   | .spinR b => s' = { s with d := if s.running = 0 ∨ b ≤ 1 then .checkR else .spinR (b - 1) }
   | .checkR => s' = { s with d := if s.running = 0 then .release else .waitR s.running }
-  | .waitR r => s' = { s with d := if s.running = r then .blockedR else .checkR }
+  | .waitR r =>
+    s' = { s with d := if s.running = r then .blockedR else .checkR } ∨
+      0 < s.budget ∧ s' = { s with d := .checkR, budget := s.budget - 1 }
   | .blockedR => False
   | .release => s' = { s with lock := 0, d := .done }
   | .done => False

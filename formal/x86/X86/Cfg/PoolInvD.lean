@@ -153,9 +153,9 @@ theorem inv_lockAcq {n T : Nat} {s : PS} (h : Inv n T s) (hd : s.d = .lockAcq) :
       waitR := fun _ h ↦ (nomatch h), spinR := fun _ h ↦ (nomatch h), claimD := fun _ h ↦ (nomatch h),
       rel := fun h ↦ (nomatch h), fin := fun h ↦ nomatch h }
 
-theorem inv_spawn {n T k : Nat} {s : PS} (h : Inv n T s) (hd : s.d = .spawn k) :
+theorem inv_spawn {n T k b : Nat} {s : PS} (h : Inv n T s) (hd : s.d = .spawn k) :
     Inv n T (if k = 0 then { s with d := .setStarted }
-      else { s with ws := s.ws ++ [⟨.boot, true⟩], d := .spawn (k - 1) }) := by
+      else { s with ws := s.ws ++ [⟨.boot, true⟩], d := .spawn (k - 1), budget := s.budget + b }) := by
   have ns := h.noStale (by rw [hd]; simp) (by rw [hd]; simp)
   have hw : ∀ w ∈ s.ws, WOk false w := by simpa [hd, DPh.post] using h.wok
   have hdn : s.done = [] := h.pre (by simp [hd, DPh.post]) (by simp [hd])

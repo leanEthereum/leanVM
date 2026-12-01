@@ -87,15 +87,18 @@ theorem inv_worker {n T k : Nat} {s s'' : PS} (h : Inv n T s) (ha : Act n T s (.
     exact inv_wk_idle h hws hw (by rw [hp]; rfl) rfl rfl (fun h ↦ (by simp at h)) (fun _ ↦ by rw [hp]; simp)
       (fun _ h ↦ (by simp at h))
   next hp =>
-    obtain ⟨rfl, hs⟩ := hn
-    subst s'
-    split
-    next hc =>
-      exact inv_wk_idle h hws hw (by rw [hp]; rfl) rfl rfl (fun _ ↦ hc) (fun _ ↦ by rw [hp]; simp)
-        (fun _ h ↦ (by simp at h))
-    next =>
-      exact inv_wk_idle h hws hw (by rw [hp]; rfl) rfl rfl (fun h ↦ (by simp at h)) (fun _ ↦ by rw [hp]; simp)
-        (fun _ h ↦ (by simp at h))
+    rcases hn with ⟨rfl, hs⟩ | ⟨_, rfl, rfl⟩
+    · subst s'
+      split
+      next hc =>
+        exact inv_wk_idle h hws hw (by rw [hp]; rfl) rfl rfl (fun _ ↦ hc) (fun _ ↦ by rw [hp]; simp)
+          (fun _ h ↦ (by simp at h))
+      next =>
+        exact inv_wk_idle h hws hw (by rw [hp]; rfl) rfl rfl (fun h ↦ (by simp at h)) (fun _ ↦ by rw [hp]; simp)
+          (fun _ h ↦ (by simp at h))
+    · exact inv_budget (s := { s with ws := l₁ ++ ⟨.dec, w.cur⟩ :: l₂ })
+        (inv_wk_idle h hws hw (by rw [hp]; rfl) rfl rfl (fun h ↦ (by simp at h)) (fun _ ↦ by rw [hp]; simp)
+          (fun _ h ↦ (by simp at h)))
   next => exact hn.elim
   next hp =>
     obtain ⟨rfl, hs⟩ := hn

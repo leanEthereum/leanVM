@@ -51,15 +51,15 @@ theorem S_wk {n : Nat} {s : PS} {l₁ l₂ : List Wk} {w w' : Wk} {c' : Nat} {d'
 theorem rank_wk_gen {n T : Nat} {s : PS} {l₁ l₂ : List Wk} {w w' : Wk} {c' : Nat} {dn : List (Nat × Nat)}
     (hws : s.ws = l₁ ++ w :: l₂) (hc : s.counter ≤ c') (ho : w'.owes = true → w.owes = true)
     (hw : wRank n (resume s) c' w' < wRank n (resume s) s.counter w) :
-    Lt2 (μ n T { s with counter := c', done := dn, ws := l₁ ++ w' :: l₂ }) (μ n T s) :=
-  lt2_right rfl (S_wk (d' := s.d) hws hc (Nat.add_lt_add_of_le_of_lt
+    Lt3 (μ n T { s with counter := c', done := dn, ws := l₁ ++ w' :: l₂ }) (μ n T s) :=
+  lt3_right rfl rfl (S_wk (d' := s.d) hws hc (Nat.add_lt_add_of_le_of_lt
     (dFine_le rfl (running_mid hws rfl ho) hc (by simp [hws])) hw))
 
 /-- A worker's action that changes only itself. -/
 theorem rank_wk_simple {n T : Nat} {s : PS} {l₁ l₂ : List Wk} {w w' : Wk} (hws : s.ws = l₁ ++ w :: l₂)
     (ho : w'.owes = true → w.owes = true)
     (hw : wRank n (resume s) s.counter w' < wRank n (resume s) s.counter w) :
-    Lt2 (μ n T { s with ws := l₁ ++ w' :: l₂ }) (μ n T s) :=
+    Lt3 (μ n T { s with ws := l₁ ++ w' :: l₂ }) (μ n T s) :=
   rank_wk_gen (c' := s.counter) (dn := s.done) hws (Nat.le_refl _) ho hw
 
 theorem owes_idle {w w' : Wk} (hi : w.ph.idle = true) (hi' : w'.ph.idle = true) (hc : w'.cur = w.cur) :
@@ -67,7 +67,7 @@ theorem owes_idle {w w' : Wk} (hi : w.ph.idle = true) (hi' : w'.ph.idle = true) 
 
 /-- **Every action of a worker decreases the measure.** -/
 theorem rank_worker {n T k : Nat} {s s'' : PS} (h : Inv n T s) (ha : Act n T s (.wk k) s'') :
-    Lt2 (μ n T s'') (μ n T s) := by
+    Lt3 (μ n T s'') (μ n T s) := by
   obtain ⟨l₁, w, l₂, w', s', hws, -, hn, rfl⟩ := ha
   have hw : WOk s.d.post w := h.wok w (by rw [hws]; exact List.mem_append_right _ List.mem_cons_self)
   unfold wNext at hn
@@ -108,7 +108,9 @@ theorem rank_worker {n T k : Nat} {s s'' : PS} (h : Inv n T s) (ha : Act n T s (
     refine rank_wk_simple hws (owes_idle (by rw [hp]; rfl) rfl rfl) ?_
     cases hc : w.cur <;> simp [wRank, hp, hc]
   next hp =>
-    obtain ⟨rfl, hs⟩ := hn
+    rcases hn with ⟨rfl, hs⟩ | ⟨hb, rfl, rfl⟩
+    rotate_left
+    · exact lt3_mid rfl (by show s.budget - 1 < s.budget; omega)
     subst s'
     split
     next hc =>
@@ -179,7 +181,7 @@ theorem rank_worker {n T k : Nat} {s s'' : PS} (h : Inv n T s) (ha : Act n T s (
       have hl : (l₁ ++ ({ ph := .spin spinLimit, cur := w.cur } : Wk) :: l₂).length = s.ws.length := by simp [hws]
       have hrw : (l₁ ++ ({ ph := .spin spinLimit, cur := w.cur } : Wk) :: l₂).countP Wk.owes ≤ s.ws.length :=
         hl ▸ List.countP_le_length
-      refine lt2_right (by simp [μ, hb, dM]) (S_wk (s := s) (c' := s.counter) (dn := s.done) hws (Nat.le_refl _) ?_)
+      refine lt3_right (by simp [μ, hb, dM]) rfl (S_wk (s := s) (c' := s.counter) (dn := s.done) hws (Nat.le_refl _) ?_)
       simp only [dFine, hb, PS.running, resume]
       generalize List.countP Wk.owes (l₁ ++ ({ ph := .spin spinLimit, cur := w.cur } : Wk) :: l₂) = r at hrw ⊢
       cases hc : w.cur <;> simp [wRank, hp, hc] <;> omega
@@ -189,7 +191,7 @@ theorem rank_worker {n T k : Nat} {s s'' : PS} (h : Inv n T s) (ha : Act n T s (
 
 /-- **Every action of every thread decreases the measure.** -/
 theorem rank_step {n T : Nat} {s s' : PS} {i : Tid} (h : Inv n T s) (ha : Act n T s i s') :
-    Lt2 (μ n T s') (μ n T s) := by
+    Lt3 (μ n T s') (μ n T s) := by
   cases i with
   | disp => exact rank_disp h ha
   | wk k => exact rank_worker h ha
@@ -197,7 +199,7 @@ theorem rank_step {n T : Nat} {s s' : PS} {i : Tid} (h : Inv n T s) (ha : Act n 
 /-- **The protocol terminates under every schedule**: from every state of the invariant the dispatcher inevitably
 returns, the invariant kept, with no deadlock on the way. -/
 theorem pool_live {n T : Nat} : ∀ s, Inv n T s → Eventually (pstep n T) (fun s ↦ s.d = .done ∧ Inv n T s) s :=
-  eventually_wf (InvImage.wf (μ n T) lt2_wf) fun _ hs hq ↦
+  eventually_wf (InvImage.wf (μ n T) lt3_wf) fun _ hs hq ↦
     ⟨enabled_of_inv hs fun hd ↦ hq ⟨hd, hs⟩, fun _ _ _ ha ↦ ⟨inv_step hs ha, rank_step hs ha⟩⟩
 
 /-- **A dispatch on the protocol**: from the dispatcher's entry with the invariant, under every schedule the

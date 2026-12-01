@@ -17,6 +17,8 @@ public import X86.Cfg.PoolProto
 * the claimed ranges, done or pending, tile `0..min(counter, n)` (`cover`); past the dispatcher's drain
   `n <= counter`; at `done` the ranges done tile `0..n` (`fin`).
 
+It does not read the spurious-wake-up budget (`inv_budget`).
+
 `inv_disp`: every action of the dispatcher keeps it (the workers' actions: `PoolInvW`).
 -/
 
@@ -58,6 +60,11 @@ structure Inv (n T : Nat) (s : PS) : Prop where
 
 /-- **Between dispatches**: the invariant at the dispatcher's entry, nothing done yet. -/
 def Idle (n T : Nat) (s : PS) : Prop := s.d = .entry ∧ Inv n T s
+
+/-- The invariant does not read the spurious-wake-up budget. -/
+theorem inv_budget {n T b : Nat} {s : PS} (h : Inv n T s) : Inv n T { s with budget := b } :=
+  ⟨h.lock, h.wok, h.job, h.stale, h.dblk, h.lockT, h.spawn, h.setSt, h.stPost, h.started, h.fresh, h.pre, h.cover,
+    h.drained, h.waitR, h.spinR, h.claimD, h.rel, h.fin⟩
 
 /-! ## Tilings -/
 
