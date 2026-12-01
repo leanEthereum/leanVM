@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Whir.CompleteIface
 public import LeanVM.Guest.B1.Whir.CInvLadder
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The stacked opening, backwards
 
@@ -79,7 +81,7 @@ def LvsRun (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E 
           (logN - (rsSt level s cap rw).alphas.length + level.logInvRate) level.queries).squeeze.2.cap
         (W.roots (logN - (rsSt level s cap rw).alphas.length) next R) xs' os' w
 
-theorem carries_capOf (S : KeccakState) : ∃ sp, (⟨capOf S, []⟩ : Fs).Carries sp :=
+theorem carries_capOf (S : State) : ∃ sp, (⟨capOf S, []⟩ : Fs).Carries sp :=
   ⟨⟨S, [], none⟩, rfl, rfl, rfl⟩
 
 theorem glued_alphas (s : WhirState) (lam : E) (mu : ℕ) (p : List E) (v : E) (qs : List ℕ) (ws : List E)
@@ -151,7 +153,7 @@ theorem ladderOk_of {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r
   exact ⟨h'.1.1, h'.1.2, h'.2⟩
 
 /-- **An accepting run, level by level.** -/
-theorem whirOpen_inv {μ r : ℕ} {target : E} {S : KeccakState} {xs : List E}
+theorem whirOpen_inv {μ r : ℕ} {target : E} {S : State} {xs : List E}
     {os : List (List Opening)} {root : Digest256} {w : WhirEnd} {s' : Fs}
     {roots' : List (Digest256 × ℕ × ℕ)} (hlad : LadderOk μ r)
     (h : RunsWith (whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, stackShape μ r)] w s' roots') :
@@ -168,7 +170,7 @@ theorem whirOpen_inv {μ r : ℕ} {target : E} {S : KeccakState} {xs : List E}
 
 /-- **An accepting run, level by level**, at every candidate. -/
 theorem whirOpen_honest {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4)
-    {target : E} {S : KeccakState} {xs : List E} {os : List (List Opening)} {root : Digest256}
+    {target : E} {S : State} {xs : List E} {os : List (List Opening)} {root : Digest256}
     {w : WhirEnd} {s' : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
     (hrun : RunsWith (whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, stackShape μ r)] w s' roots') :
     ∃ cfg, Whir.ladder μ r = some cfg ∧

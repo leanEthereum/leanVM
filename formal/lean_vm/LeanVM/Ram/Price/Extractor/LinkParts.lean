@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmNodes
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Compiled prices: the transcript's and the descent's bounds
 
@@ -43,14 +45,14 @@ def WordsShaped (μ ρ : ℕ) (words : List Whir.Sound.AV) : Prop :=
 /-- **The transcript's and the descent's bounds**, constants named. -/
 structure LinkParts (cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ cTables : ℕ) : Prop where
   /-- The forward index from the empty dictionary. -/
-  fwd : ∀ qs : List (PermutationQuery KeccakState × KeccakState), qs.length ≤ 2 ^ 128 →
+  fwd : ∀ qs : List (PermutationQuery State × State), qs.length ≤ 2 ^ 128 →
     fwdIndexDC.price qs Ram.Dict.empty ≤ cFwd * qs.length + cFwd₀
   /-- The transcript's index on the forward index, at a lookup cap of at most `512` bytes. -/
-  index : ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ),
+  index : ∀ (qs : List (PermutationQuery State × State)) (L : ℕ),
     qs.length ≤ 2 ^ 128 → L ≤ 512 →
     transcriptIndexDC.price qs L (fwdIndexD qs Ram.Dict.empty) ≤ cIdx * qs.length + cIdx₀
   /-- A preimage lookup on that index. -/
-  preimage : ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ) (dg : Digest256)
+  preimage : ∀ (qs : List (PermutationQuery State × State)) (L : ℕ) (dg : Digest256)
     (len : ℕ), qs.length ≤ 2 ^ 128 → L ≤ 512 →
     preimageInDC.price (transcriptIndexD qs L (fwdIndexD qs Ram.Dict.empty)) dg len ≤
       preimageInM len

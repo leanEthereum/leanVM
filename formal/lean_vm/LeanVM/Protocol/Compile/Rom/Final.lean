@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Compile.Rom.Potential
 public import LeanVM.Protocol.Compile.Rom.History
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/Compile/Rom/Known.lean
 section
 
@@ -70,7 +72,7 @@ theorem kinds_prefix (σ : Seeds X) (P : VerifierProgram Bool) (l r : Log) :
       exact ih.trans (List.prefix_append _ _)
 
 theorem kinds_mem_of_take (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (j : ℕ)
-    {κ : Shape × KeccakState} (h : κ ∈ (decode σ P (ℓ.take j)).kinds) :
+    {κ : Shape × State} (h : κ ∈ (decode σ P (ℓ.take j)).kinds) :
     κ ∈ (decode σ P ℓ).kinds := by
   have := kinds_prefix σ P (ℓ.take j) (ℓ.drop j)
   rw [List.take_append_drop] at this
@@ -80,18 +82,18 @@ theorem kinds_mem_of_take (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) 
 
 /-- A decoding in the middle of a commitment was set by an entry whose input ends with the
 root's first half. -/
-def HalfOk (s : KeccakState) (inf : Info) : Prop :=
+def HalfOk (s : State) (inf : Info) : Prop :=
   ∀ ht w k x₀, inf.2 = .half ht w k x₀ → slotE s 3 = x₀ ∧ slotTag s 3 = 1
 
 /-- The capacity `c` is the capacity of the output of the permutation entry `m` of `ℓ`, and every
 prefix of `ℓ` past that entry decodes it as `inf`. -/
 def Known (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (c : Fin 9 → UInt64) (inf : Info) :
     Prop :=
-  ∃ (m : ℕ) (hm : m < ℓ.length) (s u : KeccakState), ℓ[m] = .inr (s, u) ∧ capOf u = c ∧
+  ∃ (m : ℕ) (hm : m < ℓ.length) (s u : State), ℓ[m] = .inr (s, u) ∧ capOf u = c ∧
     HalfOk s inf ∧ ∀ j, m < j → j ≤ ℓ.length → (decode σ P (ℓ.take j)).info c = some inf
 
 /-- **Decodings are stable without failure.** -/
-theorem known_of_set {ℓ : Log} (hf : ¬ Fail σ ℓ) {m : ℕ} (hm : m < ℓ.length) {s u : KeccakState}
+theorem known_of_set {ℓ : Log} (hf : ¬ Fail σ ℓ) {m : ℕ} (hm : m < ℓ.length) {s u : State}
     (hem : ℓ[m] = .inr (s, u)) {inf : Info} (hh : HalfOk s inf)
     (h : (decode σ P (ℓ.take (m + 1))).info (capOf u) = some inf) :
     Known σ P ℓ (capOf u) inf := by
@@ -109,7 +111,7 @@ theorem known_of_set {ℓ : Log} (hf : ¬ Fail σ ℓ) {m : ℕ} (hm : m < ℓ.l
 /-! ## The waiting scalars of a permutation input -/
 
 /-- The slots of a permutation input up to its first zero tag are its parsed scalars. -/
-theorem slot_of_parsePending {t : KeccakState} {i : ℕ} (hi : i < (parsePending t).length) :
+theorem slot_of_parsePending {t : State} {i : ℕ} (hi : i < (parsePending t).length) :
     slotE t i = ((parsePending t)[i]).1 ∧ (slotTag t i).toNat = ((parsePending t)[i]).2 := by
   have hi' : i < ((List.range 4).takeWhile fun i ↦ slotTag t i ≠ 0).length := by
     simpa [parsePending] using hi
@@ -166,7 +168,7 @@ theorem consume_done_half {W : Digest256 → ℕ → ℕ → Word} :
 
 /-- Every decoding in the middle of a commitment comes from an input whose last slot is the
 root's first half. -/
-theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
+theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : State) {inf : Info}
     (h : (stepF σ P ℓ δ t).2 u = some inf) : HalfOk t inf := by
   intro ht w k x₀ hinf
   obtain ⟨hh, hpos⟩ := inf
@@ -335,7 +337,7 @@ theorem rootOf_of_mem_rootsList {ℓ' : Log} {c : Fin 9 → UInt64} {ps : List (
 
 /-- The predecessor of a permutation input is the input of the entry that produced its state. -/
 theorem predIn_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {m j : ℕ} (hm : m < ℓ.length) (hmj : m < j)
-    {s u t : KeccakState} (hem : ℓ[m] = .inr (s, u)) (hc : capOf t = capOf u) :
+    {s u t : State} (hem : ℓ[m] = .inr (s, u)) (hc : capOf t = capOf u) :
     predIn (ℓ.take j) t = some s := by
   unfold predIn
   refine Option.map_eq_some_iff.mpr ⟨(s, u), ?_, rfl⟩
@@ -364,7 +366,7 @@ known at `(h₀, pos₀)` and the log answers the permutation input of the valid
 `ps`, the entry is read by consuming `ps` from `(h₀, pos₀)`, with the words of the whole log:
 its record is among the log's records, and the output's decoding is known. -/
 theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h₀ : List Ev} {pos₀ : Pos}
-    (hk : Known σ P ℓ c (h₀, pos₀)) {ps : List (E × ℕ)} (hv : ValidPending ps) {v : KeccakState}
+    (hk : Known σ P ℓ c (h₀, pos₀)) {ps : List (E × ℕ)} (hv : ValidPending ps) {v : State}
     (hl : lookF ℓ (duplexOf c ps) = some v) :
     ((decodeAt (consume (extract (lookH ℓ)) h₀ pos₀ ps) ps).1, v) ∈ (decode σ P ℓ).kinds ∧
       ∀ inf, (decodeAt (consume (extract (lookH ℓ)) h₀ pos₀ ps) ps).2 v = some inf →
@@ -420,7 +422,7 @@ theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h�
 /-- **The seeding's hash entries come before its permutation entry.** Every hash answer of the
 seeding is answered by an entry before the `j`-th, the permutation entry of its input. -/
 theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest256}
-    (hans : Answered (lookH ℓ) (σ.seed x) ds) {j : ℕ} (hj : j < ℓ.length) {v : KeccakState}
+    (hans : Answered (lookH ℓ) (σ.seed x) ds) {j : ℕ} (hj : j < ℓ.length) {v : State}
     (hej : ℓ[j] = .inr ((σ.seed x).fin ds, v)) :
     Answered (lookH (ℓ.take j)) (σ.seed x) ds := by
   obtain ⟨hlen, hall⟩ := hans
@@ -451,8 +453,8 @@ theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest25
   exact lookH_take_of_first hk hek hn (key ds.length i hi (by omega) f hf' k hk hek)
 
 /-- The seed of a statement, computed through answers in `Option`. -/
-theorem seedRun_option {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {σ₀ : Seed}
-    {s₀ : KeccakState} (h : σ₀.run H F = some s₀) :
+theorem seedRun_option {H : Bytes → Option Digest256} {F : State → Option State} {σ₀ : Seed}
+    {s₀ : State} (h : σ₀.run H F = some s₀) :
     ∃ ds, Answered H σ₀ ds ∧ F (σ₀.fin ds) = some s₀ := by
   simp only [Seed.run, bind, Option.bind_eq_some_iff] at h
   obtain ⟨ds, hds, hF⟩ := h
@@ -461,7 +463,7 @@ theorem seedRun_option {H : Bytes → Option Digest256} {F : KeccakState → Opt
 /-- **The seed is decoded.** If the seeding of `x` computes `s₀` through the log's answers and
 its root is a root of the program, the record `st (root x)` of `s₀` is among the log's records
 and `s₀`'s decoding is known. -/
-theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : KeccakState}
+theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : State}
     (hs : (σ.seed x).run (lookH ℓ) (lookF ℓ) = some s₀) (hr : RootOk P (σ.root x)) :
     (Shape.st (σ.root x) (nodeAt P (σ.root x)) none, s₀) ∈ (decode σ P ℓ).kinds ∧
       Known σ P ℓ (capOf s₀) (σ.root x, .node (nodeAt P (σ.root x))) := by
@@ -551,13 +553,13 @@ open scoped ENNReal
 @[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest instFintypeKState
+attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 
 /-! ## The sponge in `Option` -/
 
-theorem absorb_option (F : KeccakState → Option KeccakState) (sp : Sponge) (x : E) (tag : ℕ)
+theorem absorb_option (F : State → Option State) (sp : Sponge) (x : E) (tag : ℕ)
     (sp' : Sponge) :
     Compile.absorb (m := Option) F sp x tag = some sp' ↔
       if sp.pending.length = 4 then ∃ u, F (duplexInput sp) = some u ∧ sp' = ⟨u, [(x, tag)], sp.ground⟩
@@ -574,7 +576,7 @@ theorem absorb_option (F : KeccakState → Option KeccakState) (sp : Sponge) (x 
     simp only [rateScalars] at h4
     simp [h4, pure, eq_comm]
 
-theorem squeeze_option (F : KeccakState → Option KeccakState) {sp : Sponge}
+theorem squeeze_option (F : State → Option State) {sp : Sponge}
     (hg : sp.ground = none) (r : E × Sponge) :
     squeeze (m := Option) F sp = some r ↔
       ∃ u, F (duplexInput sp) = some u ∧ r = (challengeOf u, ⟨u, [], none⟩) := by
@@ -586,7 +588,7 @@ theorem squeeze_option (F : KeccakState → Option KeccakState) {sp : Sponge}
   · rintro ⟨u, hu, rfl⟩; exact ⟨⟨u, [], none⟩, ⟨u, hu, rfl⟩, rfl⟩
 
 /-- A squeeze returns the challenge a grind drew, permuting nothing. -/
-theorem squeeze_ground (F : KeccakState → Option KeccakState) {sp : Sponge} {c : E}
+theorem squeeze_ground (F : State → Option State) {sp : Sponge} {c : E}
     (hg : sp.ground = some c) :
     squeeze (m := Option) F sp = some (c, { sp with ground := none }) := by
   unfold squeeze
@@ -595,12 +597,12 @@ theorem squeeze_ground (F : KeccakState → Option KeccakState) {sp : Sponge} {c
 
 /-- A grind's nonce: absorbed, then a permutation, whose third lane is the proof of work and whose
 first two lanes the challenge kept for the next squeeze. -/
-theorem absorbNonce_option (F : KeccakState → Option KeccakState) (sp : Sponge) (n : E)
+theorem absorbNonce_option (F : State → Option State) (sp : Sponge) (n : E)
     (r : UInt64 × Sponge) :
     absorbNonce (m := Option) F sp n = some r ↔
       ∃ sp1, Compile.absorb (m := Option) F sp n dsPowNonce = some sp1 ∧
         ∃ u, F (duplexInput sp1) = some u ∧
-          r = (Keccak.lane u 2, ⟨u, [], some (challengeOf u)⟩) := by
+          r = (State.getD u 2, ⟨u, [], some (challengeOf u)⟩) := by
   unfold absorbNonce duplex
   simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq]
   constructor
@@ -693,7 +695,7 @@ theorem esc_eq_of_qsteps (D : List Ev → Prop) {h h' : List Ev} {p p' : Verifie
   | refl => rfl
   | step ha _ ih => rw [esc_query, ha]; exact ih
 
-theorem gv1_eq_of_qsteps (D : List Ev → Prop) (ℓ : Log) (u : KeccakState) {h h' : List Ev}
+theorem gv1_eq_of_qsteps (D : List Ev → Prop) (ℓ : Log) (u : State) {h h' : List Ev}
     {p : VerifierProgram Bool} {k : E → VerifierProgram Bool} (hq : QSteps h p h' (.sample k)) :
     gv1 D ℓ u h p = gv D ℓ u (h' ++ [Ev.sample (challengeOf u)]) (k (challengeOf u)) := by
   generalize hs : (VerifierProgram.sample k : VerifierProgram Bool) = q at hq
@@ -701,7 +703,7 @@ theorem gv1_eq_of_qsteps (D : List Ev → Prop) (ℓ : Log) (u : KeccakState) {h
   | refl => subst hs; rfl
   | step ha _ ih => simp only [gv1, ha]; exact ih hs
 
-theorem gv1_eq_of_qsteps' (D : List Ev → Prop) (ℓ : Log) (u : KeccakState) {h h' : List Ev}
+theorem gv1_eq_of_qsteps' (D : List Ev → Prop) (ℓ : Log) (u : State) {h h' : List Ev}
     {p p' : VerifierProgram Bool} (hq : QSteps h p h' p') : gv1 D ℓ u h p = gv1 D ℓ u h' p' := by
   induction hq with
   | refl => rfl
@@ -816,7 +818,7 @@ theorem absorb_step {ℓ : Log} (hf : ¬ Fail σ ℓ) {sp : Sponge} {h₀ h₁ :
 
 /-- What the decoder knows of the state a grind's permutation left at `(h, p)`, its challenge
 waiting: after the openings, at the squeeze that returns that challenge. -/
-def GroundKnown (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (u : KeccakState)
+def GroundKnown (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (u : State)
     (h : List Ev) (p : VerifierProgram Bool) : Prop :=
   ∀ h₁ k, settle h p = some (h₁, .sample k) →
     Known σ P ℓ (capOf u) (h₁ ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u)))
@@ -1207,7 +1209,7 @@ theorem eq_take_of_prefix {h₀ h₁ hist : List Ev} (h0 : h₀ <+: hist) (h1 : 
     (hl : h₀.length ≤ h₁.length) : h₀ = h₁.take h₀.length :=
   List.prefix_iff_eq_take.mp (List.prefix_of_prefix_length_le h0 h1 hl)
 
-theorem term_le_termSum {κ : Shape × KeccakState} (hκ : κ ∈ (decode σ P ℓ).kinds) :
+theorem term_le_termSum {κ : Shape × State} (hκ : κ ∈ (decode σ P ℓ).kinds) :
     term C.D ℓ κ ≤ termSum C.D σ P ℓ :=
   List.single_le_sum (fun _ _ ↦ bot_le) _ (List.mem_map_of_mem hκ)
 

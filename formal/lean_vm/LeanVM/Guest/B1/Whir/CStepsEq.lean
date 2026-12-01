@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.CHonRun
 public import LeanVM.Guest.Child.Range
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The honest run's query steps
 
@@ -47,7 +49,7 @@ theorem qstT_nil_of_nc : ∀ (p : VerifierProgram α), NoCommitA p → ∀ st, q
     | [], _ => rfl
     | _ :: _, some _ => rfl
     | n :: xs, none =>
-      show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else []) = []
+      show (if powOk b (State.getD (s.nonceState n) 2) = true then _ else []) = []
       split
       · exact qstT_nil_of_nc k hp _
       · rfl
@@ -115,10 +117,10 @@ theorem rqe_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α} 
   | _ :: _, some _, h, _ => simp [runT] at h
   | n :: xs, none, h, hq =>
     simp only [runT] at h
-    by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+    by_cases hp : powOk b (State.getD (s.nonceState n) 2) = true
     · simp only [hp, ↓reduceIte] at h
       refine ⟨n, xs, rfl, rfl, h, ?_⟩
-      change (if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _) = T at hq
+      change (if powOk b (State.getD (s.nonceState n) 2) = true then _ else _) = T at hq
       simp only [hp, ↓reduceIte] at hq
       exact hq
     · simp [hp] at h

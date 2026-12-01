@@ -5,6 +5,8 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Words
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
 public import LeanVM.Protocol.Whir.Fast.Erasure
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The extractor, fast form
 
@@ -39,7 +41,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 /-- **The finish, fast form** (`finishL`): the transcript's index, the words, the descent, the
 run. -/
 def finishF (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (ht : Array (Array K))
+    (qs : List (PermutationQuery State × State)) (ht : Array (Array K))
     (dc : Array K) (kc : KConsts) (d : Dict) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
     (roots : List (Digest256 × ℕ × ℕ)) : Dict × Option (Execution prog) :=
   if laneBits ≤ lay.stackLog ∧ 2 ^ (lay.stackLog - laneBits) ≤
@@ -55,7 +57,7 @@ def finishF (prog : LeanIsaProgram) (input : PublicInput)
 /-- **The agreement-set extractor, fast form**, its tables in `d`: the dictionary it leaves, the
 execution. -/
 def extractFD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
+    (qs : List (PermutationQuery State × State)) (π : Proof) :
     Dict × Option (Execution prog) :=
   let ht := hatTable
   let dc := derivConsts
@@ -80,7 +82,7 @@ def extractFD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The agreement-set extractor, fast form**, from the empty dictionary. -/
 def extractF (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
+    (qs : List (PermutationQuery State × State)) (π : Proof) :
     Option (Execution prog) :=
   (extractFD Dict.empty prog input qs π).2
 
@@ -98,7 +100,7 @@ theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × 
   exact ⟨h3.1, h3.2, h2.1, h2.2⟩
 
 theorem finishF_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) {d : Dict}
+    (qs : List (PermutationQuery State × State)) {d : Dict}
     (hfr : ∀ t < 256, t ≠ tagFwd → Fresh d t) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
     (s : VerifierProgramState) (hadm : Whir.Admissible lay.stackLog ρ) :
     (finishF prog input qs hatTable derivConsts KConsts.std d lay ρ tr s.roots).2 =
@@ -125,7 +127,7 @@ theorem finishF_eq (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The fast extractor is `extractL`**, hence `transcriptExtractor`'s. -/
 theorem extractF_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
+    (qs : List (PermutationQuery State × State)) (π : Proof) :
     extractF prog input qs π = extractL prog input qs π := by
   have hF : fwdD (fwdIndexD qs Dict.empty) = fwdF (fwdIndex qs) :=
     fwdD_fwdIndexD qs fun _ ↦ rfl

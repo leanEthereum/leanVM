@@ -2,6 +2,8 @@ import Statement.LeanXmss
 import Statement.Keccak
 import LeanVM.Cli.Common
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `scheme-vectors`: EthLib's test vectors on the statement's leanXMSS, compiled
 
@@ -62,16 +64,16 @@ def runCase (kind : String) (text : String) : Verdict := Id.run do
   match kind with
   | "xmss/key_gen" =>
     let key := (Id.run (EthLib.Cryptography.Xmss.keyGenWith (LeanXmss.xmssHash (m
-        := Id) LeanVM.Semantics.keccakF1600)
+        := Id) keccakF)
       (LeanXmss.lanesOfBits (bitsLE 256 (bytes "seed"))))).1
     return if some key == publicKeyOf (hexBytes output) then .pass else .fail
   | "xmss/sign" =>
     let (_, secretKey) := Id.run (EthLib.Cryptography.Xmss.keyGenWith
-      (LeanXmss.xmssHash (m := Id) LeanVM.Semantics.keccakF1600)
+      (LeanXmss.xmssHash (m := Id) keccakF)
       (LeanXmss.lanesOfBits (bitsLE 256 (bytes "seed"))))
     let index := (field text "leaf_index").bind String.toNat? |>.getD 0
     let signature := (Id.run (EthLib.Cryptography.Xmss.signWith
-      (LeanXmss.xmssHash (m := Id) LeanVM.Semantics.keccakF1600) secretKey (UInt32.ofNat index)
+      (LeanXmss.xmssHash (m := Id) keccakF) secretKey (UInt32.ofNat index)
       (LeanXmss.lanesOfBits (bitsLE 256 (bytes "message"))))).1.toOption
     return if signature == xmssSignatureOf (hexBytes output) then .pass else .fail
   | "xmss/verify" =>

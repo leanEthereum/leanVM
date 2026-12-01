@@ -13,6 +13,8 @@ public import LeanVM.Protocol.Extraction.Merkle
 public import LeanVM.Protocol.EndToEnd.Sound.Theorem
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/EndToEnd/Sound/Avail.lean
 section
 
@@ -39,7 +41,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 /-- The seed of `spongeSeedWith` with answers in `Option`: the bytecode's hash, then the
 permutation of the initial state. -/
-theorem leanVmSeed_run_option (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+theorem leanVmSeed_run_option (H : Bytes → Option Digest256) (F : State → Option State)
     (bc : List K) (pd : Digest256) :
     (leanVmSeed bc pd).run H F =
       (H (versionTag ++ bc.flatMap K.toBytes)).bind fun d ↦ F (seedInput d pd) := by
@@ -50,7 +52,7 @@ variable {X : Type} {σs : Seeds X} {ℓ : Log}
 
 /-- **The seed's chain**: without failure, the seed is the answer of a permutation entry `i₀`,
 and a prefix of the log that does not give the seed ends at or before it. -/
-theorem seed_chain (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {seed : KeccakState}
+theorem seed_chain (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {seed : State}
     (h : (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed) :
     ∃ i₀, OutAt ℓ i₀ seed ∧
       ∀ m, (leanVmSeed bc pd).run (lookH (ℓ.take m)) (lookF (ℓ.take m)) ≠ some seed → m ≤ i₀ := by
@@ -66,12 +68,12 @@ theorem seed_chain (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {seed :
   exact (FirstAt.lookF_take ⟨hi₀, seed, hei, hin⟩ (by omega)).trans ht
 
 /-- The state the verifier starts from on the proof `π`, at the seed. -/
-def startState (π : Proof) (seed : KeccakState) : VerifierProgramState :=
+def startState (π : Proof) (seed : State) : VerifierProgramState :=
   ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩
 
 /-- **The first `k` entries answer the extractor's queries**: the seed, and every permutation
 input of the cut verifier's replay. -/
-def Avail (bc : List K) (pd : Digest256) (π : Proof) (ℓ : Log) (k : ℕ) (seed : KeccakState) : Prop :=
+def Avail (bc : List K) (pd : Digest256) (π : Proof) (ℓ : Log) (k : ℕ) (seed : State) : Prop :=
   (leanVmSeed bc pd).run (lookH (ℓ.take k)) (lookF (ℓ.take k)) = some seed ∧
     ∀ x ∈ replayIn (lookF ℓ) (leanVmProgramCut bc pd) (startState π seed),
       lookF (ℓ.take k) x = lookF ℓ x
@@ -80,7 +82,7 @@ def Avail (bc : List K) (pd : Digest256) (π : Proof) (ℓ : Log) (k : ℕ) (see
 verifier's replay and the nonce's absorption return; the permutation input that follows, the final
 level's query depth, the positions its first sample names and the phase they open. -/
 def grindData (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log) :
-    Option (KeccakState × ℕ × ℕ × List Opening) :=
+    Option (State × ℕ × ℕ × List Opening) :=
   ((leanVmSeed bc pd).run (lookH ℓ') (lookF ℓ')).bind fun seed ↦
   (replayU (lookF ℓ') (leanVmProgramCut bc pd) (startState π seed)).bind fun r ↦
   (Whir.ladder r.1.2.1.1.stackLog r.1.2.1.2).bind fun config ↦
@@ -93,7 +95,7 @@ def grindData (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log) :
 
 /-- **The answer `u` at the input `t` hits the final proof of work after the log `ℓ'`**: `t` is
 the final proof of work's permutation input after `ℓ'`, and `u` hits it. -/
-def FinalHit (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log) (t u : KeccakState) : Prop :=
+def FinalHit (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log) (t u : State) : Prop :=
   ∃ d n phase, grindData bc pd π ℓ' = some (t, d, n, phase) ∧
     GrindHit Whir.queryGrindingBits d n phase u
 
@@ -105,7 +107,7 @@ theorem avail_or_hit (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {π :
       some true) (k : ℕ) :
     ∃ seed, (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed ∧
       (Avail bc pd π ℓ k seed ∨
-        ∃ j, k ≤ j ∧ ∃ (hj : j < ℓ.length) (t u : KeccakState), ℓ[j] = .inr (t, u) ∧
+        ∃ j, k ≤ j ∧ ∃ (hj : j < ℓ.length) (t u : State), ℓ[j] = .inr (t, u) ∧
           FinalHit bc pd π (ℓ.take j) t u) := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv
   obtain ⟨d, hxg⟩ := xrun_leanVmProgramG hx
@@ -155,7 +157,7 @@ theorem avail_or_hit (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {π :
     Option.map_some]
 
 /-- The seed on a log's answers is the seed on any longer log's. -/
-theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : KeccakState}
+theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : State}
     (h : (leanVmSeed bc pd).run (lookH ℓ') (lookF ℓ') = some seed) (ℓ'' : Log) :
     (leanVmSeed bc pd).run (lookH (ℓ' ++ ℓ'')) (lookF (ℓ' ++ ℓ'')) = some seed := by
   rw [leanVmSeed_run_option] at h ⊢
@@ -164,7 +166,7 @@ theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : Kecc
 
 /-- **The final proof of work's data persists on a longer log.** -/
 theorem grindData_append {bc : List K} {pd : Digest256} {π : Proof} {ℓ' : Log}
-    {D : KeccakState × ℕ × ℕ × List Opening} (h : grindData bc pd π ℓ' = some D) (ℓ'' : Log) :
+    {D : State × ℕ × ℕ × List Opening} (h : grindData bc pd π ℓ' = some D) (ℓ'' : Log) :
     grindData bc pd π (ℓ' ++ ℓ'') = some D := by
   unfold grindData at h ⊢
   obtain ⟨seed, hseed, h⟩ := Option.bind_eq_some_iff.mp h
@@ -217,7 +219,7 @@ open scoped ENNReal
 @[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest instFintypeKState
+attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-! ## The positions' bits -/
 
@@ -317,7 +319,7 @@ theorem ind_and (p q : Prop) : ind (p ∧ q) = ind p * ind q := by
 /-- **A uniform answer hits a proof of work** of `bits` bits and `n` positions at `d` bits with
 probability at most `2^-min(bits, 64) · 2^-(n·d)`. -/
 theorem sum_grindHit_div_le (bits d n : ℕ) (hnd : n * d ≤ 128) (phase : List Opening) :
-    (∑ u : KeccakState, ind (GrindHit bits d n phase u)) / Fintype.card KeccakState ≤
+    (∑ u : State, ind (GrindHit bits d n phase u)) / Fintype.card State ≤
       2⁻¹ ^ min bits 64 * 2⁻¹ ^ (n * d) := by
   have h := sum_powOk_mul_challengeOf_div_le bits
     fun c ↦ ind (firstPositions d n c = (phase.map Opening.leafIndex).take n)
@@ -343,7 +345,7 @@ theorem admissible_of_ladder {μ R : ℕ} {config : List Whir.Level}
   simp [Whir.ladder, hn] at h
 
 /-- **The final proof of work's data has `110` to `128` position bits.** -/
-theorem grindData_bits {bc : List K} {pd : Digest256} {π : Proof} {ℓ' : Log} {t : KeccakState}
+theorem grindData_bits {bc : List K} {pd : Digest256} {π : Proof} {ℓ' : Log} {t : State}
     {d n : ℕ} {phase : List Opening} (h : grindData bc pd π ℓ' = some (t, d, n, phase)) :
     110 ≤ n * d ∧ n * d ≤ 128 := by
   unfold grindData at h
@@ -366,8 +368,8 @@ theorem grindData_bits {bc : List K} {pd : Digest256} {π : Proof} {ℓ' : Log} 
 /-- **A uniform answer hits the final proof of work after a log with probability at most
 `2^-127`.** -/
 theorem sum_finalHit_div_le (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log)
-    (t : KeccakState) :
-    (∑ u : KeccakState, ind (FinalHit bc pd π ℓ' t u)) / Fintype.card KeccakState ≤ 2⁻¹ ^ 127 := by
+    (t : State) :
+    (∑ u : State, ind (FinalHit bc pd π ℓ' t u)) / Fintype.card State ≤ 2⁻¹ ^ 127 := by
   rcases hD : grindData bc pd π ℓ' with _ | ⟨t', d, n, phase⟩
   · refine (avg_le_of_le fun u ↦ ?_).trans zero_le
     refine (ind_of_not ?_).le
@@ -381,8 +383,8 @@ theorem sum_finalHit_div_le (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : 
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨-, rfl, rfl, rfl⟩ := h
       exact hg
-    calc (∑ u, ind (FinalHit bc pd π ℓ' t u)) / Fintype.card KeccakState
-        ≤ (∑ u, ind (GrindHit Whir.queryGrindingBits d n phase u)) / Fintype.card KeccakState := by
+    calc (∑ u, ind (FinalHit bc pd π ℓ' t u)) / Fintype.card State
+        ≤ (∑ u, ind (GrindHit Whir.queryGrindingBits d n phase u)) / Fintype.card State := by
           gcongr with u
           exact hle u
       _ ≤ 2⁻¹ ^ min Whir.queryGrindingBits 64 * 2⁻¹ ^ (n * d) := sum_grindHit_div_le _ _ _ h128 _
@@ -395,7 +397,7 @@ theorem sum_finalHit_div_le (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : 
 /-- **A permutation entry at or past `k` answers a hit** of the final proof of work after the log
 before it. -/
 def HitPast (bc : List K) (pd : Digest256) (π : Proof) (k : ℕ) (ℓ : Log) : Prop :=
-  ∃ j, k ≤ j ∧ ∃ (hj : j < ℓ.length) (t u : KeccakState), ℓ[j] = .inr (t, u) ∧
+  ∃ j, k ≤ j ∧ ∃ (hj : j < ℓ.length) (t u : State), ℓ[j] = .inr (t, u) ∧
     FinalHit bc pd π (ℓ.take j) t u
 
 /-- The final proof of work's input is not a logged input yet. -/
@@ -478,12 +480,12 @@ theorem prEvent_logged2_hit_le {α : Type} (A : OracleComp KeccakCalls α)
           · simp only [Sum.inr.injEq, Prod.mk.injEq] at he
             obtain ⟨rfl, rfl⟩ := he
             exact Or.inl hh
-        calc (∑ u, Φ (ℓ ++ [.inr (s, u)])) / Fintype.card KeccakState
+        calc (∑ u, Φ (ℓ ++ [.inr (s, u)])) / Fintype.card State
             ≤ (∑ u, (ind (FinalHit B P Q ℓ s u) + ind (HitPast B P Q p.2.length ℓ))) /
-                Fintype.card KeccakState := by
+                Fintype.card State := by
               gcongr with u
               exact hstep u
-          _ = (∑ u, ind (FinalHit B P Q ℓ s u)) / Fintype.card KeccakState +
+          _ = (∑ u, ind (FinalHit B P Q ℓ s u)) / Fintype.card State +
                 ind (HitPast B P Q p.2.length ℓ) := avg_add_const _ _
           _ ≤ 2⁻¹ ^ 127 + ind (HitPast B P Q p.2.length ℓ) := by
               gcongr
@@ -723,7 +725,7 @@ Keccak-256 and Keccak-f answers `H`, `F` and the proof `π`, the seed and the cu
 on them, the roots' words through `H`, the descent of the replay's trace, and the run of level 0's
 stack. -/
 noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
-    (H : Bytes → Option Digest256) (keys : List Bytes) (F : KeccakState → Option KeccakState)
+    (H : Bytes → Option Digest256) (keys : List Bytes) (F : State → Option State)
     (π : Proof) : Option (Execution prog) :=
   ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run H F).bind fun seed ↦
   (replayU F (leanVmProgramCut (bytecodeWords prog) (publicInputDigest input))
@@ -743,7 +745,7 @@ noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : P
 theorem extractAS_keys_congr (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
     {H : Bytes → Option Digest256} {keys keys' : List Bytes}
     (hc : Extraction.MerkleProofs.KeysCover H keys) (hc' : Extraction.MerkleProofs.KeysCover H keys')
-    (F : KeccakState → Option KeccakState) (π : Proof) :
+    (F : State → Option State) (π : Proof) :
     extractAS D prog input H keys F π = extractAS D prog input H keys' F π := by
   simp only [extractAS, Extraction.committedWordC,
     Extraction.ExtractProofs.committedLeaves_keys_congr hc hc']

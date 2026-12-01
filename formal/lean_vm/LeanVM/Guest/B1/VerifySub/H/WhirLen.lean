@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.VerifySub.H.KidsB
 public import LeanVM.Protocol.Verifier.DeferredShape
 public import LeanVM.Protocol.Verifier.WhirTarget
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The opening
 
@@ -142,7 +144,7 @@ theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : L
     (h : B1.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
-  exact hp a (VerifierProgram.returns_of_run keccak256 keccakF1600 e)
+  exact hp a (VerifierProgram.returns_of_run keccak256 keccakF e)
 
 namespace ChildSegs
 

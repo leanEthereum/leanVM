@@ -295,6 +295,18 @@ instance {α : Type} [MachineEncoding α] : MachineEncoding (Option α) where
 instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Vector α n) :=
   ⟨fun v ↦ .array (v.toArray.map encodeValue)⟩
 
+/-- A Keccak state, as the array of its `25` lanes. -/
+instance : MachineEncoding EthLib.Cryptography.Hash.Keccak.State :=
+  ⟨fun s ↦ encodeValue (Vector.ofFn s.get)⟩
+
+/-- A Keccak state's lanes as a vector, which has the state's encoding (`Rule.lanesVector`). -/
+def lanesVector (s : EthLib.Cryptography.Hash.Keccak.State) : Vector UInt64 25 :=
+  Vector.ofFn s.get
+
+/-- The Keccak state of `25` lanes, which has the vector's encoding (`Rule.ofLanesVector`). -/
+def ofLanesVector (v : Vector UInt64 25) : EthLib.Cryptography.Hash.Keccak.State :=
+  EthLib.Cryptography.Hash.Keccak.State.ofFn v.get
+
 /-- A function of a finite domain, as the array of its values. -/
 def encodeFiniteFunction {α : Type} [MachineEncoding α] {n : ℕ} (f : Fin n → α) : MachineValue :=
   .array (Array.ofFn fun i ↦ encodeValue (f i))

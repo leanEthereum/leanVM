@@ -1,7 +1,10 @@
 module
 
 public import Common.QueryCost
+public import Common.KeccakSponge
 public import Statement.RandomPermutation
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 @[expose] public section
 
@@ -21,7 +24,7 @@ section Hash
 open LeanVM.Protocol
 
 /-- The statement's Keccak state, `25` lanes. -/
-local notation "LState" => LeanVM.Semantics.KeccakState
+local notation "LState" => State
 
 /-- Absorbing `n + 1` blocks over `π`, then `g`: within `Q' + (n + 1)` permutation calls when `g`
 is within `Q'` from every state. -/

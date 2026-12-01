@@ -16,6 +16,8 @@ public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.Batch.Bounded
 public import Common.DigestBytes
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 open scoped ENNReal
@@ -38,7 +40,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 from the seed `F(H(label) ‖ 0)` (`FiatShamirState::from_label`; the guest program bakes its
 capacity, `AGG_SEED_*`, `crates/aggregation/src/placeholders.rs`), the program on the proof. -/
 noncomputable def runBatchingWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState) (prog : VerifierProgram Bool) (proof : Proof) : m Bool := do
+    (F : State → m State) (prog : VerifierProgram Bool) (proof : Proof) : m Bool := do
   let seed ← F (seedInput (← H batchingLabel) (Vector.replicate 4 0))
   runProofWithHash H F prog seed proof
 
@@ -54,7 +56,7 @@ namespace Budget
 /-- Keccak-256 and Keccak-f[1600] answering the calls `KeccakCalls`. -/
 def deployedKeccakCalls : QueryImpl KeccakCalls Id
   | .inl x => keccak256 x
-  | .inr s => keccakF1600 s
+  | .inr s => keccakF s
 
 open OracleComp in
 /-- **An honest prover's proof with the deployed Keccak-256 and Keccak-f[1600].** -/

@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Replay and decoding on pairs
 
@@ -32,7 +34,7 @@ def Ev.pair (e : Ev) : EvP := (Ev.readVal e, Ev.sampleVal e)
 
 section Replay
 
-variable (F : KeccakState → Option KeccakState)
+variable (F : State → Option State)
 
 /-- **The replay of a skeleton, on pairs.** -/
 def skelReplayP : List Op → VerifierProgramState → Option (List EvP × VerifierProgramState)

@@ -38,7 +38,7 @@ open OracleComp OracleSpec
 @[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest instFintypeKState
+attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 variable {prog : LeanIsaProgram} {input : PublicInput}
 

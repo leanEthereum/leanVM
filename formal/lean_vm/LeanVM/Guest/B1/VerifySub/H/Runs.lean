@@ -18,6 +18,8 @@ public import LeanVM.Guest.B1.Gkr.VbgComplete
 public import LeanVM.Guest.B1.Bits.BusGrind
 public import LeanVM.Guest.B1.Placement.Kappas
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The segments read back
 
@@ -91,7 +93,7 @@ theorem fs_eta {s : Fs} (h : s.pend = []) : s = ⟨s.cap, []⟩ := by
 
 /-- The seed's sponge is carried. -/
 theorem seedFs_carries (seed pi : Digest256) : ∃ sp, (seedFs seed pi).Carries sp :=
-  ⟨⟨keccakF1600 (seedInput seed pi), [], none⟩, rfl, rfl, rfl⟩
+  ⟨⟨keccakF (seedInput seed pi), [], none⟩, rfl, rfl, rfl⟩
 
 namespace ChildSegs
 

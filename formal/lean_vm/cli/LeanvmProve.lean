@@ -4,6 +4,8 @@ import LeanVM.Protocol.Verifier
 import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `leanvm-prove`: the statement's honest prover on a program, an input and a trace
 
@@ -57,7 +59,7 @@ def main (args : List String) : IO UInt32 := do
     unless mem.size = 2 ^ κ do IO.eprintln "the memory is not 2^κ cells"; return 2
     let t : Execution prog := ⟨κ, fun i ↦ mem.getD i.val 0, steps⟩
     let start ← IO.monoMsNow
-    let some proof := LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ fuel
+    let some proof := LeanVM.Prover.prove (m := Id) keccakF prog input t ρ fuel
       | do
         IO.eprintln s!"{dir}: no proof (the trace is no valid execution within the cap, the rate \
           is invalid, or a proof of work found no nonce below {fuel})"

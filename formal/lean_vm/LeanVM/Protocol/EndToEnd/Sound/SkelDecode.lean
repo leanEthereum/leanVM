@@ -15,6 +15,8 @@ import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/EndToEnd/Sound/Skeleton.lean
 section
 
@@ -142,7 +144,7 @@ end Skel
 
 section Replay
 
-variable (F : KeccakState → Option KeccakState)
+variable (F : State → Option State)
 
 /-- **The replay of a skeleton**: the sponge driven by the operations, reading the stream and
 the openings, without the program's arithmetic; the history it performs (commitments with an

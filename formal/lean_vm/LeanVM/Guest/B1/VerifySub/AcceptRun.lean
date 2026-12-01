@@ -14,6 +14,8 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.B1.Whir.Split
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The deferring verifier's runs, split at the stacked opening
 
@@ -81,15 +83,15 @@ theorem verifyStackedOpening_split (μ r : ℕ) (cl : List StackClaim) :
 
 /-- The deferring verifier's start on a child's proof. -/
 def deferStart (seed pi : Digest256) (π : Proof) : VerifierProgramState :=
-  ⟨⟨keccakF1600 (seedInput seed pi), [], none⟩, π.stream, π.openings, []⟩
+  ⟨⟨keccakF (seedInput seed pi), [], none⟩, π.stream, π.openings, []⟩
 
-theorem runProof_accepts {P : VerifierProgram Bool} {seed : KeccakState} {π : Proof}
-    (h : Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 P seed π) = true) :
+theorem runProof_accepts {P : VerifierProgram Bool} {seed : State} {π : Proof}
+    (h : Id.run (runProofWithHash (m := Id) keccak256 keccakF P seed π) = true) :
     ∃ t : VerifierProgramState, runId P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ =
       some (true, t) ∧ t.stream = [] ∧ t.openings = [] := by
   unfold runProofWithHash at h
   revert h
-  match hr : Compile.runWithHash (m := Id) keccak256 keccakF1600 P
+  match hr : Compile.runWithHash (m := Id) keccak256 keccakF P
       ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) =>
     intro h
@@ -123,8 +125,8 @@ theorem accept_deferred {bytecode : List K} {seed pi : Digest256} {c : BytecodeC
     ∃ q stq t, runId (flatPre c bytecode pi) (deferStart seed pi π) = some (q, stq) ∧
       runId (verifyStackedOpening q.1.stackLog q.2.1 q.2.2) stq = some ((), t) ∧
       t.stream = [] ∧ t.openings = [] := by
-  have h' : Id.run (runProofWithHash (m := Id) keccak256 keccakF1600
-      (deferringVerifierProgram c bytecode pi) (keccakF1600 (seedInput seed pi)) π) = true := by
+  have h' : Id.run (runProofWithHash (m := Id) keccak256 keccakF
+      (deferringVerifierProgram c bytecode pi) (keccakF (seedInput seed pi)) π) = true := by
     rw [verifyDeferred_eq_withHash] at h
     exact h
   obtain ⟨t, hrun, ht1, ht2⟩ := runProof_accepts h'
@@ -136,8 +138,8 @@ theorem accept_deferred {bytecode : List K} {seed pi : Digest256} {c : BytecodeC
 /-- A sample's run. -/
 theorem runId_sample_bind {α : Type} (g : E → VerifierProgram α) (st : VerifierProgramState) :
     runId (VerifierProgram.sampleChallenge.bind g) st =
-      runId (g (Id.run (squeeze keccakF1600 st.sponge)).1)
-        { st with sponge := (Id.run (squeeze keccakF1600 st.sponge)).2 } := rfl
+      runId (g (Id.run (squeeze keccakF st.sponge)).1)
+        { st with sponge := (Id.run (squeeze keccakF st.sponge)).2 } := rfl
 
 /-- A requirement's run. -/
 theorem runId_require_bind {α : Type} {c : Prop} [Decidable c] {k : Unit → VerifierProgram α}
@@ -153,9 +155,9 @@ passing the terminal's check. -/
 theorem opening_run {μ r : ℕ} {cl : List StackClaim} {st t : VerifierProgramState} {u : Unit}
     (h : runId (verifyStackedOpening μ r cl) st = some (u, t)) :
     cl.length ≤ maxStackedClaims ∧ ∃ w,
-      runId (Whir.whirOpen μ r (batchTarget cl (Id.run (squeeze keccakF1600 st.sponge)).1))
-        { st with sponge := (Id.run (squeeze keccakF1600 st.sponge)).2 } = some (w, t) ∧
-      w.Accepts (batchBasis cl (Id.run (squeeze keccakF1600 st.sponge)).1) := by
+      runId (Whir.whirOpen μ r (batchTarget cl (Id.run (squeeze keccakF st.sponge)).1))
+        { st with sponge := (Id.run (squeeze keccakF st.sponge)).2 } = some (w, t) ∧
+      w.Accepts (batchBasis cl (Id.run (squeeze keccakF st.sponge)).1) := by
   rw [verifyStackedOpening_split] at h
   obtain ⟨hok, h⟩ := runId_require_bind h
   refine ⟨hok.length_le, ?_⟩

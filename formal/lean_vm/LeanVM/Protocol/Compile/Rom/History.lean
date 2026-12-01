@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.Compile.Rom.Extract
 public import LeanVM.Protocol.RunWithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The extracted history of a run
 
@@ -44,7 +46,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 
 /-- The verifier of the random-oracle theorem: seed the sponge by `σ`, then run `P` on the
 proof. -/
-def verify {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState) (σ : Seed)
+def verify {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State) (σ : Seed)
     (P : VerifierProgram Bool) (π : Proof) : m Bool := do
   let seed ← σ.run H F
   runProofWithHash H F P seed π
@@ -53,7 +55,7 @@ def verify {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : Keccak
 
 section XRun
 
-variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : State → Option State)
 
 /-- The compiled run under the answers `H` and `F`, with its extracted history: every commitment
 holds the word extracted for its root, every opening the rows it returned. `none` on rejection or
@@ -287,7 +289,7 @@ theorem rootsInv_append_commit {H : Bytes → Option Digest256} {s : VerifierPro
 
 /-- The extracted history of the seeded verifier's run of the node `p` on `π` from the history
 `h₀`, under the answers `H` and `F`; `[]` if the run stops before a verdict. -/
-noncomputable def extractedFrom (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+noncomputable def extractedFrom (H : Bytes → Option Digest256) (F : State → Option State)
     (σ : Seed) (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) : List Ev :=
   match σ.run H F with
   | some seed => match xrun H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ with
@@ -296,12 +298,12 @@ noncomputable def extractedFrom (H : Bytes → Option Digest256) (F : KeccakStat
   | none => []
 
 /-- The extracted history of the seeded verifier's run from the empty history. -/
-noncomputable def extractedHistory (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+noncomputable def extractedHistory (H : Bytes → Option Digest256) (F : State → Option State)
     (σ : Seed) (P : VerifierProgram Bool) (π : Proof) : List Ev :=
   extractedFrom H F σ P [] π
 
 /-- An accepting seeded run has an extracted history from any history, at the seed. -/
-theorem xrun_of_verify_from {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {σ : Seed}
+theorem xrun_of_verify_from {H : Bytes → Option Digest256} {F : State → Option State} {σ : Seed}
     {p : VerifierProgram Bool} {π : Proof} (h₀ : List Ev) (hv : verify H F σ p π = some true) :
     ∃ seed s, σ.run H F = some seed ∧
       xrun H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ =
@@ -318,7 +320,7 @@ theorem xrun_of_verify_from {H : Bytes → Option Digest256} {F : KeccakState �
     simp only [extractedFrom, hseed, hh]
 
 /-- An accepting seeded run has an extracted history from the empty history, at the seed. -/
-theorem xrun_of_verify {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {σ : Seed}
+theorem xrun_of_verify {H : Bytes → Option Digest256} {F : State → Option State} {σ : Seed}
     {P : VerifierProgram Bool} {π : Proof} (hv : verify H F σ P π = some true) :
     ∃ seed s, σ.run H F = some seed ∧
       xrun H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ [] =

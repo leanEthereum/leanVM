@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.CRecChild
 public import LeanVM.Guest.B1.VerifySub.CompleteBP
 public import LeanVM.Guest.B1.VerifySub.H.WhirLen
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `open_stacked`'s pops
 
@@ -27,7 +29,7 @@ open LeanVM.Guest.B1.Main (MemL)
 
 /-- **An `open_stacked` tree pops its levels' `level_queries` entries**, stream by stream, level 0 first, for the
 levels of an honest run whose query steps are theirs. -/
-def OsPopsT (μ r : ℕ) (target : E) (S : KeccakState) (root : Digest256) (xs : List E) (os : List (List Opening))
+def OsPopsT (μ r : ℕ) (target : E) (S : State) (root : Digest256) (xs : List E) (os : List (List Opening))
     (w : Whir.WhirEnd) (rd : Reader) (t : Tree) : Prop :=
   ∃ cfg Ls, Whir.HonRun μ r target S root xs os w cfg Ls ∧
     Limits.queryStepsOf (Whir.whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, Whir.stackShape μ r)]⟩ =

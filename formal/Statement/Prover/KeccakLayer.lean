@@ -2,6 +2,8 @@ module
 
 public import Statement.Prover.KeccakTables
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The Keccak prover: a layer
 
@@ -20,28 +22,28 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol
 /-! ## The states -/
 
 /-- Segment `m`'s committed input at step `x` (slots `25m .. 25m + 24` of `2^h` words). -/
-def inStateOf (col : ℕ → K) (h m x : ℕ) : KeccakState :=
-  Vector.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
+def inStateOf (col : ℕ → K) (h m x : ℕ) : State :=
+  State.ofFn fun l ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
 
-/-- `e` rounds of `keccakF1600` from round `start`. -/
-def roundsOf (start e : ℕ) (a : KeccakState) : KeccakState :=
+/-- `e` rounds of `keccakF` from round `start`. -/
+def roundsOf (start e : ℕ) (a : State) : State :=
   ((keccakRC.drop start).take e).foldl Keccak.round a
 
 /-- The linear map of a round: EthLib's θ, then ρ and π. -/
-def linearOf (a : KeccakState) : KeccakState :=
-  stateOfEthLib (EthLib.Cryptography.Hash.Keccak.pi (EthLib.Cryptography.Hash.Keccak.rho
-    (EthLib.Cryptography.Hash.Keccak.theta (stateToEthLib a))))
+def linearOf (a : State) : State :=
+  EthLib.Cryptography.Hash.Keccak.pi (EthLib.Cryptography.Hash.Keccak.rho
+    (EthLib.Cryptography.Hash.Keccak.theta a))
 
 /-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
-def bitOf (a : KeccakState) (j : ℕ) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)
+def bitOf (a : State) (j : ℕ) : Bool := (a.getD (j / 64)).toBitVec.getLsbD (j % 64)
 
 /-- The bits entering χ in pack `z` (segment `z / 2^P`, steps `16·(z mod 2^P) + i`), `e` rounds
 into the segment: per position `j`, the sixteen instances' bits as a mask. -/
 def packMasks (col : ℕ → K) (P e z : ℕ) : Array ℕ :=
   let m := z / 2 ^ P
-  let ls : Array KeccakState := Array.ofFn (n := 16) fun i ↦
+  let ls : Array State := Array.ofFn (n := 16) fun i ↦
     linearOf (roundsOf (12 * m) e (inStateOf col (P + 4) m (i.val + 16 * (z % 2 ^ P))))
-  Array.ofFn (n := 1600) fun j ↦ packBits (fun i ↦ bitOf (ls.getD i default) j.val) 16
+  Array.ofFn (n := 1600) fun j ↦ packBits (fun i ↦ bitOf (ls.getD i State.zero) j.val) 16
 
 /-- The masks of every pack. -/
 def layerMasks (col : ℕ → K) (P e : ℕ) : Array (Array ℕ) :=

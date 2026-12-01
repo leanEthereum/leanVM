@@ -15,6 +15,8 @@ public import LeanVM.Semantics.KeccakRounds
 import FastFields.QuadExt
 import FastFields.FieldWords
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Keccak-f on bits
 
@@ -46,17 +48,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 /-! ## Lanes and bits -/
 
 /-- A lane of a state is its entry. -/
-theorem lane_eq (v : KeccakState) {i : ℕ} (hi : i < 25) : Keccak.lane v i = v[i] := by
-  simp [Keccak.lane, Array.getD, hi]
+theorem lane_eq (v : State) {i : ℕ} (hi : i < 25) : State.getD v i = v.get ⟨i, hi⟩ :=
+  rfl
 
 /-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
-def sbit (a : KeccakState) (j : ℕ) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)
+def sbit (a : State) (j : ℕ) : Bool := (State.getD a (j / 64)).toBitVec.getLsbD (j % 64)
 
-theorem sbit_eq (a : KeccakState) (j : ℕ) :
-    sbit a j = (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64) := rfl
+theorem sbit_eq (a : State) (j : ℕ) :
+    sbit a j = (State.getD a (j / 64)).toBitVec.getLsbD (j % 64) := rfl
 
-theorem sbit_lane (a : KeccakState) (l : ℕ) {z : ℕ} (hz : z < 64) :
-    sbit a (64 * l + z) = (Keccak.lane a l).toBitVec.getLsbD z := by
+theorem sbit_lane (a : State) (l : ℕ) {z : ℕ} (hz : z < 64) :
+    sbit a (64 * l + z) = (State.getD a l).toBitVec.getLsbD z := by
   unfold sbit
   have h1 : (64 * l + z) / 64 = l := by omega
   have h2 : (64 * l + z) % 64 = z := by omega
@@ -185,46 +187,46 @@ def roundB (rc : UInt64) (f : ℕ → Bool) (j : ℕ) : Bool := chiB (Lb f) j ^^
 namespace Stage
 
 /-- θ's column parities. -/
-def colV (a : KeccakState) : Vector UInt64 5 := Vector.ofFn fun x ↦
-  Keccak.lane a x ^^^ Keccak.lane a (x + 5) ^^^ Keccak.lane a (x + 10) ^^^
-    Keccak.lane a (x + 15) ^^^ Keccak.lane a (x + 20)
+def colV (a : State) : Vector UInt64 5 := Vector.ofFn fun x ↦
+  State.getD a x ^^^ State.getD a (x + 5) ^^^ State.getD a (x + 10) ^^^
+    State.getD a (x + 15) ^^^ State.getD a (x + 20)
 
 /-- θ. -/
-def theta (a : KeccakState) : KeccakState :=
-  Vector.ofFn fun i ↦ Keccak.lane a i ^^^ (colV a).toArray.getD ((i.val + 4) % 5) 0 ^^^
+def theta (a : State) : State :=
+  State.ofFn fun i ↦ State.getD a i ^^^ (colV a).toArray.getD ((i.val + 4) % 5) 0 ^^^
     Keccak.rot ((colV a).toArray.getD ((i.val + 1) % 5) 0) 1
 
 /-- ρ and π. -/
-def rhoPi (a : KeccakState) : KeccakState :=
-  (List.range 25).foldl
-    (fun b i ↦ b.setIfInBounds (keccakPi i) (Keccak.rot (Keccak.lane a i) (keccakRho.getD i 0)))
-    (Vector.replicate 25 0)
+def rhoPi (a : State) : State :=
+  State.ofFn fun p ↦ ((List.range 25).foldl
+    (fun b i ↦ b.setIfInBounds (keccakPi i) (Keccak.rot (State.getD a i) (keccakRho.getD i 0)))
+    (Vector.replicate 25 0))[p]
 
 /-- χ. -/
-def chi (b : KeccakState) : KeccakState :=
-  Vector.ofFn fun i ↦ Keccak.lane b i ^^^ (~~~ Keccak.lane b (i.val - i.val % 5 + (i.val + 1) % 5) &&&
-    Keccak.lane b (i.val - i.val % 5 + (i.val + 2) % 5))
+def chi (b : State) : State :=
+  State.ofFn fun i ↦ State.getD b i ^^^ (~~~ State.getD b (i.val - i.val % 5 + (i.val + 1) % 5) &&&
+    State.getD b (i.val - i.val % 5 + (i.val + 2) % 5))
 
 /-- ι. -/
-def iota (a : KeccakState) (rc : UInt64) : KeccakState := a.setIfInBounds 0 (Keccak.lane a 0 ^^^ rc)
+def iota (a : State) (rc : UInt64) : State := a.xorLane 0 rc
 
 /-- `Keccak.round` is the composition of its stages. -/
-theorem round_eq (a : KeccakState) (rc : UInt64) :
+theorem round_eq (a : State) (rc : UInt64) :
     Keccak.round a rc = iota (chi (rhoPi (theta a))) rc :=
   (Keccak.round_eq_loops a rc).trans rfl
 
-theorem colV_bit (a : KeccakState) {x z : ℕ} (hx : x < 5) (hz : z < 64) :
+theorem colV_bit (a : State) {x z : ℕ} (hx : x < 5) (hz : z < 64) :
     ((colV a).toArray.getD x 0).toBitVec.getLsbD z = colB (sbit a) x z := by
   have h : (colV a).toArray.getD x 0 = (colV a)[x] := by simp [Array.getD, hx]
   rw [h]
   simp only [colV, Vector.getElem_ofFn, UInt64.toBitVec_xor, BitVec.getLsbD_xor, colB,
     sbit_lane a _ hz]
 
-theorem sbit_theta (a : KeccakState) {p : ℕ} (hp : p < 1600) : sbit (theta a) p = thetaB (sbit a) p := by
+theorem sbit_theta (a : State) {p : ℕ} (hp : p < 1600) : sbit (theta a) p = thetaB (sbit a) p := by
   have hl : p / 64 < 25 := by omega
   have hz : p % 64 < 64 := Nat.mod_lt _ (by omega)
   rw [sbit_eq (theta a) p, lane_eq _ hl]
-  simp only [theta, Vector.getElem_ofFn, UInt64.toBitVec_xor, BitVec.getLsbD_xor]
+  simp only [theta, State.get_ofFn, UInt64.toBitVec_xor, BitVec.getLsbD_xor]
   rw [rot_bit _ 1 _ (by omega) hz, colV_bit a (by omega) hz, colV_bit a (by omega) (by omega)]
   have e1 : (p / 64 + 4) % 5 = (p / 64 % 5 + 4) % 5 := by omega
   have e2 : (p / 64 + 1) % 5 = (p / 64 % 5 + 1) % 5 := by omega
@@ -234,7 +236,7 @@ theorem sbit_theta (a : KeccakState) {p : ℕ} (hp : p < 1600) : sbit (theta a) 
 
 /-- A fold of writes whose targets miss `k` leaves entry `k`. -/
 theorem foldl_set_miss (σ : ℕ → ℕ) (f : ℕ → UInt64) {k : ℕ} (hk : k < 25) :
-    ∀ (l : List ℕ) (b : KeccakState), (∀ i ∈ l, σ i ≠ k) →
+    ∀ (l : List ℕ) (b : Vector UInt64 25), (∀ i ∈ l, σ i ≠ k) →
       (l.foldl (fun b i ↦ b.setIfInBounds (σ i) (f i)) b)[k] = b[k]
   | [], _, _ => rfl
   | i :: l, b, h => by
@@ -243,7 +245,7 @@ theorem foldl_set_miss (σ : ℕ → ℕ) (f : ℕ → UInt64) {k : ℕ} (hk : k
 
 /-- A fold of writes hitting `k` once, at `i₀`, leaves `f i₀` there. -/
 theorem foldl_set_hit (σ : ℕ → ℕ) (f : ℕ → UInt64) {k i₀ : ℕ} (hk : k < 25) (hσ : σ i₀ = k) :
-    ∀ (l : List ℕ) (b : KeccakState), i₀ ∈ l → (∀ i ∈ l, σ i = k → i = i₀) →
+    ∀ (l : List ℕ) (b : Vector UInt64 25), i₀ ∈ l → (∀ i ∈ l, σ i = k → i = i₀) →
       (l.foldl (fun b i ↦ b.setIfInBounds (σ i) (f i)) b)[k] = f i₀
   | [], _, h, _ => by simp at h
   | i :: l, b, hmem, huniq => by
@@ -258,15 +260,15 @@ theorem foldl_set_hit (σ : ℕ → ℕ) (f : ℕ → UInt64) {k i₀ : ℕ} (hk
       rw [foldl_set_miss σ f hk l _ (fun i' hi' he ↦ hl (huniq i' (by simp [hi']) he ▸ hi')),
         Vector.getElem_setIfInBounds hk, ite_eq_left hσ]
 
-theorem lane_rhoPi (a : KeccakState) {k : ℕ} (hk : k < 25) :
-    Keccak.lane (rhoPi a) k =
-      Keccak.rot (Keccak.lane a (piInv k)) (keccakRho.getD (piInv k) 0) := by
-  rw [lane_eq _ hk, rhoPi]
-  exact foldl_set_hit keccakPi (fun i ↦ Keccak.rot (Keccak.lane a i) (keccakRho.getD i 0)) hk
+theorem lane_rhoPi (a : State) {k : ℕ} (hk : k < 25) :
+    State.getD (rhoPi a) k =
+      Keccak.rot (State.getD a (piInv k)) (keccakRho.getD (piInv k) 0) := by
+  rw [lane_eq _ hk, rhoPi, State.get_ofFn]
+  exact foldl_set_hit keccakPi (fun i ↦ Keccak.rot (State.getD a i) (keccakRho.getD i 0)) hk
     (keccakPi_piInv k hk) _ _ (List.mem_range.2 piInv_lt) fun i hi he ↦ by
       rw [← he, piInv_keccakPi i (List.mem_range.1 hi)]
 
-theorem sbit_rhoPi (a : KeccakState) {j : ℕ} (hj : j < 1600) : sbit (rhoPi a) j = sbit a (rhoPiSrc j) := by
+theorem sbit_rhoPi (a : State) {j : ℕ} (hj : j < 1600) : sbit (rhoPi a) j = sbit a (rhoPiSrc j) := by
   have hl : j / 64 < 25 := by omega
   have hz : j % 64 < 64 := Nat.mod_lt _ (by omega)
   have hr := keccakRho_lt (piInv (j / 64))
@@ -277,11 +279,11 @@ theorem sbit_rhoPi (a : KeccakState) {j : ℕ} (hj : j < 1600) : sbit (rhoPi a) 
     unfold rhoPiSrc; omega
   rw [h1, h2]
 
-theorem sbit_chi (b : KeccakState) {j : ℕ} (hj : j < 1600) : sbit (chi b) j = chiB (sbit b) j := by
+theorem sbit_chi (b : State) {j : ℕ} (hj : j < 1600) : sbit (chi b) j = chiB (sbit b) j := by
   have hl : j / 64 < 25 := by omega
   have hz : j % 64 < 64 := Nat.mod_lt _ (by omega)
   rw [sbit_eq (chi b) j, lane_eq _ hl]
-  simp only [chi, Vector.getElem_ofFn, UInt64.toBitVec_xor, UInt64.toBitVec_and,
+  simp only [chi, State.get_ofFn, UInt64.toBitVec_xor, UInt64.toBitVec_and,
     UInt64.toBitVec_not, BitVec.getLsbD_xor, BitVec.getLsbD_and, BitVec.getLsbD_not, hz,
     decide_true, Bool.true_and]
   unfold chiB
@@ -295,24 +297,24 @@ theorem sbit_chi (b : KeccakState) {j : ℕ} (hj : j < 1600) : sbit (chi b) j = 
   rw [e1, e2]
   rfl
 
-theorem sbit_iota (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
+theorem sbit_iota (a : State) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
     sbit (iota a rc) j = (sbit a j ^^ iotaB rc j) := by
   have hl : j / 64 < 25 := by omega
   unfold sbit iota iotaB
-  rw [lane_eq _ hl, Vector.getElem_setIfInBounds hl, ← lane_eq _ hl]
+  rw [lane_eq _ hl, State.get_xorLane, ← lane_eq _ hl]
   by_cases h0 : j < 64
   · have hj0 : j / 64 = 0 := by omega
     have hjz : j % 64 = j := by omega
-    simp only [hj0, ite_true, UInt64.toBitVec_xor, BitVec.getLsbD_xor, hjz, h0, decide_true,
-      Bool.true_and]
-  · have hj0 : ¬ 0 = j / 64 := by omega
+    simp only [hj0, ite_true, UInt64.toBitVec_xor, BitVec.getLsbD_xor, hjz, h0,
+      decide_true, Bool.true_and]
+  · have hj0 : ¬ j / 64 = 0 := by omega
     simp [hj0, h0]
 
 end Stage
 
 /-- **A round on bits.** Bit `j` of `Keccak.round a rc` is `ι ∘ χ ∘ L` of the bits of `a`
 (`doc/leanvm`, eq. `keccak:eq:round`). -/
-theorem sbit_round (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
+theorem sbit_round (a : State) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
     sbit (Keccak.round a rc) j = roundB rc (sbit a) j := by
   rw [Stage.round_eq, Stage.sbit_iota _ _ hj, Stage.sbit_chi _ hj]
   unfold roundB chiB Lb
@@ -322,14 +324,14 @@ theorem sbit_round (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
 
 /-! ## Segments of rounds -/
 
-/-- `e` rounds from round `start`: rounds `start, …, start + e - 1` of `keccakF1600`. -/
-def roundsFrom (start e : ℕ) (a : KeccakState) : KeccakState :=
+/-- `e` rounds from round `start`: rounds `start, …, start + e - 1` of `keccakF`. -/
+def roundsFrom (start e : ℕ) (a : State) : State :=
   ((keccakRC.drop start).take e).foldl Keccak.round a
 
-theorem roundsFrom_zero (start : ℕ) (a : KeccakState) : roundsFrom start 0 a = a := rfl
+theorem roundsFrom_zero (start : ℕ) (a : State) : roundsFrom start 0 a = a := rfl
 
 /-- One more round. -/
-theorem roundsFrom_succ {start e : ℕ} (h : start + e < 24) (a : KeccakState) :
+theorem roundsFrom_succ {start e : ℕ} (h : start + e < 24) (a : State) :
     roundsFrom start (e + 1) a =
       Keccak.round (roundsFrom start e a) (keccakRC.getD (start + e) 0) := by
   have hlen : keccakRC.length = 24 := rfl

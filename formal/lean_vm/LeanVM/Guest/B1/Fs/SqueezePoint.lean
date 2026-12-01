@@ -13,6 +13,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«squeeze_point_from__L»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `squeeze_point_from`
 
@@ -121,7 +123,7 @@ theorem sq_ins {z c : ℕ} (hz : ZeroRun σ z) :
   simp [run5, h0, h1, h2, h3]
 
 /-- The capacity a squeeze after the first reads: the previous outputs' cells `8 .. 12`. -/
-theorem run5_cells {b x : ℕ} {S : KeccakState}
+theorem run5_cells {b x : ℕ} {S : State}
     (h : ∀ c : Fin 13, σ (.n (b + 13 * x + c.val)) = cellsOfState S false c) :
     (run5 (b + 13 * x + 8)).map σ = capOf S := by
   have e : ∀ i (hi : i < 5), σ (.n (b + 13 * x + 8 + i)) = cellsOfState S false ⟨8 + i, by omega⟩ :=
@@ -196,7 +198,7 @@ theorem fin13_eq {x : ℕ} {c : Fin 13} (h : x % 13 = c.val) : fin13 x = c := Fi
 
 /-- The last capacity copied out twice: cells `8 .. 12` of the last squeeze's state, read from the
 chain's last block or either copy. -/
-theorem sp_copies {b m : ℕ} {S : KeccakState}
+theorem sp_copies {b m : ℕ} {S : State}
     (hB : ∀ c : Fin 13, σ (.n (b + 13 * m + c.val)) = cellsOfState S false c)
     (c1 : ∀ i < 5, σ (.n (b + 13 * (m + 1) + i)) = σ (.n (b + 13 * m + 8 + i)))
     (c2 : ∀ i < 5, σ (.n (b + 5 + 13 * (m + 1) + i)) = σ (.n (b + 13 * (m + 1) + i))) :

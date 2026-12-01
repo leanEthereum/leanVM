@@ -1,6 +1,8 @@
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.WithHashBridge
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
 
@@ -62,7 +64,7 @@ def prefixProgram : VerifierProgram (List E) := do
 
 /-- The compiled reading of `prefixProgram` on a stream, from the deployed seed. -/
 def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
-  Id.run (Compile.run (m := Id) keccakF1600 prefixProgram
+  Id.run (Compile.run (m := Id) keccakF prefixProgram
     ⟨⟨seed sampleBytecode samplePublicInput, [], none⟩, s, [], []⟩)
 
 /-! ## The sponge agrees with the pinned verifier's -/
@@ -94,7 +96,7 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
 
 /-- The deployed verifier is the one over a permutation, at `Id` and Keccak-f[1600]. -/
 example (π : Proof) :
-    Id.run (verifyWith (m := Id) keccakF1600 sampleBytecode samplePublicInput π) =
+    Id.run (verifyWith (m := Id) keccakF sampleBytecode samplePublicInput π) =
       verify sampleBytecode samplePublicInput π := by
   rw [verifyWith_eq_withHash, keccak256With_keccakF1600]
   rfl

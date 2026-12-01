@@ -10,6 +10,9 @@ module
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.Compile.Rom.Complete
 public import LeanVM.Protocol.WithHash
+import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 @[expose] public section
 
@@ -44,20 +47,21 @@ open OracleComp OracleSpec
 
 /-- A direct call at `x` is admissible after the answers `hist` of earlier direct calls: `x`
 keeps lanes `16..24` of the zero state or of an earlier answer. -/
-def AdmissibleVm (hist : List KeccakState) (x : KeccakState) : Prop :=
-  (∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) ∨ ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]
+def AdmissibleVm (hist : List State) (x : State) : Prop :=
+  (∀ i : Fin 25, 16 ≤ i.val → x.get i = 0) ∨
+    ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x.get i = y.get i
 
 /-- The duplex discipline of an oracle computation (as `Common.Duplex`,
 `common/Common/Keccak.lean`): along every run, every permutation query is admissible after
 the answers of the earlier ones (newest first). -/
-def DuplexVm {α : Type} : OracleComp KeccakCalls α → List KeccakState → Prop
+def DuplexVm {α : Type} : OracleComp KeccakCalls α → List State → Prop
   | .pure _, _ => True
   | .liftBind (.inr x) k, hist => AdmissibleVm hist x ∧ ∀ y, DuplexVm (k y) (y :: hist)
   | .liftBind _ k, hist => ∀ u, DuplexVm (k u) hist
 
 /-- The duplex discipline with a postcondition: every permutation query is admissible, and every
 outcome satisfies `Q` with the answers at the end of its run. -/
-def DuplexP {α : Type} : OracleComp KeccakCalls α → List KeccakState → (α → List KeccakState → Prop) → Prop
+def DuplexP {α : Type} : OracleComp KeccakCalls α → List State → (α → List State → Prop) → Prop
   | .pure a, hist, Q => Q a hist
   | .liftBind (.inr x) k, hist, Q => AdmissibleVm hist x ∧ ∀ y, DuplexP (k y) (y :: hist) Q
   | .liftBind _ k, hist, Q => ∀ u, DuplexP (k u) hist Q
@@ -72,19 +76,19 @@ section Rules
 
 variable {α β : Type}
 
-theorem admissibleVm_mono {h h' : List KeccakState} (hs : h ⊆ h') {x : KeccakState}
+theorem admissibleVm_mono {h h' : List State} (hs : h ⊆ h') {x : State}
     (hx : AdmissibleVm h x) : AdmissibleVm h' x := by
   rcases hx with hx | ⟨y, hy, hx⟩
   · exact Or.inl hx
   · exact Or.inr ⟨y, hs hy, hx⟩
 
-theorem duplexP_queryF_bind (x : KeccakState) (k : KeccakState → OracleComp KeccakCalls α) (h : List KeccakState)
-    (Q : α → List KeccakState → Prop) :
+theorem duplexP_queryF_bind (x : State) (k : State → OracleComp KeccakCalls α) (h : List State)
+    (Q : α → List State → Prop) :
     DuplexP (callKeccakF1600 x >>= k) h Q ↔ AdmissibleVm h x ∧ ∀ y, DuplexP (k y) (y :: h) Q :=
   Iff.rfl
 
 theorem duplexVm_query_bind (t : KeccakCalls.Domain) (k : KeccakCalls.Range t → OracleComp KeccakCalls α)
-    (h : List KeccakState) :
+    (h : List State) :
     DuplexVm (liftM (KeccakCalls.query t) >>= k) h ↔
       match t with
       | .inr x => AdmissibleVm h x ∧ ∀ y, DuplexVm (k y) (y :: h)
@@ -92,7 +96,7 @@ theorem duplexVm_query_bind (t : KeccakCalls.Domain) (k : KeccakCalls.Range t �
   rcases t with x | x <;> exact Iff.rfl
 
 theorem duplexP_query_bind (t : KeccakCalls.Domain) (k : KeccakCalls.Range t → OracleComp KeccakCalls α)
-    (h : List KeccakState) (Q : α → List KeccakState → Prop) :
+    (h : List State) (Q : α → List State → Prop) :
     DuplexP (liftM (KeccakCalls.query t) >>= k) h Q ↔
       match t with
       | .inr x => AdmissibleVm h x ∧ ∀ y, DuplexP (k y) (y :: h) Q
@@ -107,7 +111,7 @@ theorem hOnly_query_bind (t : KeccakCalls.Domain) (k : KeccakCalls.Range t → O
   rcases t with x | x <;> exact Iff.rfl
 
 /-- The discipline without postcondition is the discipline with the trivial one. -/
-theorem duplexVm_iff_duplexP (X : OracleComp KeccakCalls α) (h : List KeccakState) :
+theorem duplexVm_iff_duplexP (X : OracleComp KeccakCalls α) (h : List State) :
     DuplexVm X h ↔ DuplexP X h fun _ _ ↦ True := by
   induction X using OracleComp.inductionOn generalizing h with
   | pure a => exact Iff.rfl
@@ -118,8 +122,8 @@ theorem duplexVm_iff_duplexP (X : OracleComp KeccakCalls α) (h : List KeccakSta
     · exact and_congr Iff.rfl (forall_congr' fun y ↦ ih y _)
 
 /-- A weaker postcondition. -/
-theorem DuplexP.mono {X : OracleComp KeccakCalls α} {h : List KeccakState}
-    {Q R : α → List KeccakState → Prop} (hX : DuplexP X h Q) (hQR : ∀ a h', Q a h' → R a h') :
+theorem DuplexP.mono {X : OracleComp KeccakCalls α} {h : List State}
+    {Q R : α → List State → Prop} (hX : DuplexP X h Q) (hQR : ∀ a h', Q a h' → R a h') :
     DuplexP X h R := by
   induction X using OracleComp.inductionOn generalizing h with
   | pure a => exact hQR a h hX
@@ -130,10 +134,10 @@ theorem DuplexP.mono {X : OracleComp KeccakCalls α} {h : List KeccakState}
     · exact ⟨hX.1, fun y ↦ ih y (hX.2 y)⟩
 
 /-- **The answers only grow**: an outcome's answers contain the answers at the start. -/
-theorem DuplexP.grow {X : OracleComp KeccakCalls α} {h : List KeccakState}
-    {Q : α → List KeccakState → Prop} (hX : DuplexP X h Q) :
+theorem DuplexP.grow {X : OracleComp KeccakCalls α} {h : List State}
+    {Q : α → List State → Prop} (hX : DuplexP X h Q) :
     DuplexP X h fun a h' ↦ Q a h' ∧ h ⊆ h' := by
-  suffices ∀ h₀ : List KeccakState, h₀ ⊆ h → DuplexP X h fun a h' ↦ Q a h' ∧ h₀ ⊆ h' from
+  suffices ∀ h₀ : List State, h₀ ⊆ h → DuplexP X h fun a h' ↦ Q a h' ∧ h₀ ⊆ h' from
     this h (List.Subset.refl h)
   induction X using OracleComp.inductionOn generalizing h with
   | pure a => exact fun h₀ hs ↦ ⟨hX, hs⟩
@@ -146,7 +150,7 @@ theorem DuplexP.grow {X : OracleComp KeccakCalls α} {h : List KeccakState}
 
 /-- **Sequencing.** -/
 theorem DuplexP.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp KeccakCalls β}
-    {h : List KeccakState} {Q : α → List KeccakState → Prop} {R : β → List KeccakState → Prop}
+    {h : List State} {Q : α → List State → Prop} {R : β → List State → Prop}
     (hX : DuplexP X h Q) (hf : ∀ a h', Q a h' → DuplexP (f a) h' R) :
     DuplexP (X >>= f) h R := by
   induction X using OracleComp.inductionOn generalizing h with
@@ -159,8 +163,8 @@ theorem DuplexP.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp Kecc
     · exact ⟨hX.1, fun y ↦ ih y (hX.2 y)⟩
 
 /-- **Monotonicity in the earlier answers.** -/
-theorem DuplexP.of_subset {X : OracleComp KeccakCalls α} {h h' : List KeccakState}
-    {Q : α → List KeccakState → Prop} (hX : DuplexP X h Q) (hs : h ⊆ h')
+theorem DuplexP.of_subset {X : OracleComp KeccakCalls α} {h h' : List State}
+    {Q : α → List State → Prop} (hX : DuplexP X h Q) (hs : h ⊆ h')
     (hQ : ∀ a h₁ h₂, h₁ ⊆ h₂ → Q a h₁ → Q a h₂) : DuplexP X h' Q := by
   induction X using OracleComp.inductionOn generalizing h h' with
   | pure a => exact hQ a h h' hs hX
@@ -172,7 +176,7 @@ theorem DuplexP.of_subset {X : OracleComp KeccakCalls α} {h h' : List KeccakSta
         fun y ↦ ih y (hX.2 y) (List.cons_subset_cons y hs)⟩
 
 /-- **Monotonicity in the earlier answers**, without postcondition. -/
-theorem DuplexVm.of_subset {X : OracleComp KeccakCalls α} {h h' : List KeccakState} (hX : DuplexVm X h)
+theorem DuplexVm.of_subset {X : OracleComp KeccakCalls α} {h h' : List State} (hX : DuplexVm X h)
     (hs : h ⊆ h') : DuplexVm X h' := by
   rw [duplexVm_iff_duplexP] at hX ⊢
   exact hX.of_subset hs fun _ _ _ _ _ ↦ trivial
@@ -180,13 +184,13 @@ theorem DuplexVm.of_subset {X : OracleComp KeccakCalls α} {h h' : List KeccakSt
 /-- **Sequencing** without postcondition: a disciplined computation, then disciplined
 continuations from no answer. -/
 theorem DuplexVm.bind {X : OracleComp KeccakCalls α} {f : α → OracleComp KeccakCalls β}
-    {h : List KeccakState} (hX : DuplexVm X h) (hf : ∀ a, DuplexVm (f a) []) :
+    {h : List State} (hX : DuplexVm X h) (hf : ∀ a, DuplexVm (f a) []) :
     DuplexVm (X >>= f) h := by
   rw [duplexVm_iff_duplexP] at hX ⊢
   exact hX.bind fun a h' _ ↦ (duplexVm_iff_duplexP _ _).mp ((hf a).of_subset (List.nil_subset _))
 
 /-- A computation that only hashes keeps the discipline, and its answers. -/
-theorem HOnly.duplexP {X : OracleComp KeccakCalls α} (hX : HOnly X) (h : List KeccakState) :
+theorem HOnly.duplexP {X : OracleComp KeccakCalls α} (hX : HOnly X) (h : List State) :
     DuplexP X h fun _ h' ↦ h' = h := by
   induction X using OracleComp.inductionOn with
   | pure a => rfl
@@ -225,30 +229,27 @@ end Rules
 
 /-! ## The sponge -/
 
-theorem lane_eq_getElem_fin (a : KeccakState) (i : Fin 25) : Keccak.lane a i = a[i] := by
-  simp [Keccak.lane, Array.getD_eq_getD_getElem?]
-
 /-- A permutation of the sponge keeps lanes `16..24` of its state. -/
-theorem admissibleVm_duplexInput {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
+theorem admissibleVm_duplexInput {h : List State} {sp : Sponge} (hs : sp.state ∈ h) :
     AdmissibleVm h (duplexInput sp) := by
   refine Or.inr ⟨sp.state, hs, fun i hi ↦ ?_⟩
   have : ¬ (i.val < 16) := by omega
-  simp [duplexInput, lane_eq_getElem_fin, this]
+  simp [duplexInput, this]
 
-theorem duplexP_duplex {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
+theorem duplexP_duplex {h : List State} {sp : Sponge} (hs : sp.state ∈ h) :
     DuplexP (duplex callKeccakF1600 sp) h fun sp' h' ↦ sp'.state ∈ h' := by
   simp only [duplex]
   exact (duplexP_queryF_bind _ _ _ _).mpr
     ⟨admissibleVm_duplexInput hs, fun y ↦ List.mem_cons_self⟩
 
-theorem duplexP_absorb {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) (x : E) (tag : ℕ) :
+theorem duplexP_absorb {h : List State} {sp : Sponge} (hs : sp.state ∈ h) (x : E) (tag : ℕ) :
     DuplexP (Compile.absorb callKeccakF1600 sp x tag) h fun sp' h' ↦ sp'.state ∈ h' := by
   simp only [Compile.absorb]
   split
   · exact (duplexP_duplex hs).bind fun sp' h' hsp ↦ hsp
   · exact hs
 
-theorem duplexP_squeeze {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) :
+theorem duplexP_squeeze {h : List State} {sp : Sponge} (hs : sp.state ∈ h) :
     DuplexP (squeeze callKeccakF1600 sp) h fun r h' ↦ r.2.state ∈ h' := by
   simp only [squeeze]
   split
@@ -256,7 +257,7 @@ theorem duplexP_squeeze {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ 
   · exact (duplexP_duplex hs).bind fun sp' h' hsp ↦ hsp
 
 /-- A proof of work's nonce: an absorption, then one permutation of the sponge. -/
-theorem duplexP_absorbNonce {h : List KeccakState} {sp : Sponge} (hs : sp.state ∈ h) (n : E) :
+theorem duplexP_absorbNonce {h : List State} {sp : Sponge} (hs : sp.state ∈ h) (n : E) :
     DuplexP (absorbNonce callKeccakF1600 sp n) h fun r h' ↦ r.2.state ∈ h' := by
   simp only [absorbNonce]
   exact (duplexP_absorb hs _ _).bind fun sp' h' hsp ↦ (duplexP_duplex hsp).bind
@@ -298,7 +299,7 @@ theorem hOnly_openPhase (root : Digest256) (height width : ℕ) (ps : List ℕ) 
 
 /-- **The compiled run keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_run {α : Type} (P : VerifierProgram α) :
-    ∀ (s : VerifierProgramState) (h : List KeccakState), s.sponge.state ∈ h →
+    ∀ (s : VerifierProgramState) (h : List State), s.sponge.state ∈ h →
       DuplexP (Compile.runWithHash callKeccak256 callKeccakF1600 P s) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro s h _; trivial
@@ -340,7 +341,7 @@ theorem duplexP_run {α : Type} (P : VerifierProgram α) :
       · trivial
     · trivial
 
-theorem duplexP_runProof (P : VerifierProgram Bool) {seed : KeccakState} {h : List KeccakState} (hs
+theorem duplexP_runProof (P : VerifierProgram Bool) {seed : State} {h : List State} (hs
     : seed ∈ h)
     (π : Proof) : DuplexP (runProofWithHash callKeccak256 callKeccakF1600 P seed π) h fun _ _ ↦ True := by
   simp only [runProofWithHash]
@@ -353,14 +354,13 @@ theorem hOnly_fiatShamirIvWith (bytecode : List K) :
   exact hOnly_queryH _
 
 /-- The seed's input is zero from lane `8` on. -/
-theorem admissibleVm_seedInput (h : List KeccakState) (iv publicInput : Digest256) :
+theorem admissibleVm_seedInput (h : List State) (iv publicInput : Digest256) :
     AdmissibleVm h (seedInput iv publicInput) := by
   refine Or.inl fun i hi ↦ ?_
-  have h4 : ¬ (i.val < 4) := by omega
   have h8 : ¬ (i.val < 8) := by omega
-  simp [seedInput, h4, h8]
+  simp [seedInput, h8]
 
-theorem duplexP_seedWith (bytecode : List K) (publicInput : Digest256) (h : List KeccakState) :
+theorem duplexP_seedWith (bytecode : List K) (publicInput : Digest256) (h : List State) :
     DuplexP (seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput) h fun seed h' ↦ seed ∈ h' := by
   simp only [seedWithHash]
   refine ((hOnly_fiatShamirIvWith bytecode).duplexP h).bind fun iv h' hh ↦ ?_
@@ -395,7 +395,7 @@ theorem hOnly_buildTreeM (height : ℕ) (word : Word) : HOnly (buildTreeWithHash
     (hOnly_levelsM _ _).bind fun _ ↦ trivial
 
 /-- The nonce search keeps the discipline, and the sponge it searches at. -/
-theorem duplexP_searchM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
+theorem duplexP_searchM (bits : ℕ) (o : Bool) {h : List State} {sp : Sponge}
     (hs : sp.state ∈ h) :
     ∀ (count n : ℕ), DuplexP (searchM callKeccakF1600 bits o sp n count) h fun _ h' ↦ sp.state ∈ h'
   | 0, _ => hs
@@ -406,7 +406,7 @@ theorem duplexP_searchM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Spo
     · exact hr.2 hs
     · exact duplexP_searchM bits o (hr.2 hs) count (n + 1)
 
-theorem duplexP_findNonceM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : Sponge}
+theorem duplexP_findNonceM (bits : ℕ) (o : Bool) {h : List State} {sp : Sponge}
     (hs : sp.state ∈ h) (fuel : ℕ) :
     DuplexP (findNonceM callKeccakF1600 bits o sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
   simp only [findNonceM]
@@ -414,7 +414,7 @@ theorem duplexP_findNonceM (bits : ℕ) (o : Bool) {h : List KeccakState} {sp : 
 
 /-- **The honest prover keeps the discipline**, from a sponge whose state is an earlier answer. -/
 theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : VerifierProgram α) :
-    ∀ (sp : Sponge) (ev : List Ev) (cs : List Tree) (h : List KeccakState), sp.state ∈ h →
+    ∀ (sp : Sponge) (ev : List Ev) (cs : List Tree) (h : List State), sp.state ∈ h →
       DuplexP (proveFromM callKeccak256 callKeccakF1600 S fuel P sp ev cs) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro sp ev cs h _; trivial

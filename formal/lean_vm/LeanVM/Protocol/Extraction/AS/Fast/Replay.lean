@@ -4,6 +4,8 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Block
 import Common.Lanes
 import LeanVM.Protocol.KeccakHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The transcript's replay, in the dictionary
 
@@ -36,7 +38,7 @@ abbrev replayTags : List ℕ := [tagIn, tagOut, tagCap, tagNode]
 
 /-! ## Blocks -/
 
-theorem length_blockBytes (s x : KeccakState) : (blockBytes s x).length = rate := by
+theorem length_blockBytes (s x : State) : (blockBytes s x).length = rate := by
   simp [blockBytes, List.length_flatMap, wordBytes_length, rate]
 
 theorem flatMap_range_inj {α : Type} {f g : ℕ → List α} {k : ℕ} (hf : ∀ i, (f i).length = k)
@@ -52,21 +54,20 @@ theorem flatMap_range_inj {α : Type} {f g : ℕ → List α} {k : ℕ} (hf : �
     · exact h₂
 
 /-- Two inputs whose blocks from one state agree, and whose capacities agree, are equal. -/
-theorem eq_of_blockBytes {s x x' : KeccakState} (h : blockBytes s x = blockBytes s x')
+theorem eq_of_blockBytes {s x x' : State} (h : blockBytes s x = blockBytes s x')
     (hc : capKey x = capKey x') : x = x' := by
   have hl := flatMap_range_inj (fun _ ↦ wordBytes_length _) (fun _ ↦ wordBytes_length _) 17 h
   rw [capKey_inj] at hc
-  apply Vector.toList_inj.mp
-  apply List.ext_getElem?
-  intro i
+  apply State.ext_get
+  intro ⟨i, hi25⟩
   by_cases hi : i < 17
   · have h' := wordBytes_injective (hl i hi)
     simp only [UInt64.xor_right_inj] at h'
-    rw [Rpm.lane_eq_getElem _ _ (by omega), Rpm.lane_eq_getElem _ _ (by omega)] at h'
-    simp [h', show i < 25 by omega]
+    exact h'
   · have h' := congrArg (·[i - 17]?) hc
-    simp only [List.getElem?_drop] at h'
-    rwa [Nat.add_sub_cancel' (by omega)] at h'
+    simp only [List.getElem?_drop, List.getElem?_ofFn] at h'
+    rw [Nat.add_sub_cancel' (by omega)] at h'
+    simpa [hi25] using h'
 
 /-! ## Paths -/
 
@@ -74,16 +75,16 @@ theorem eq_of_blockBytes {s x x' : KeccakState} (h : blockBytes s x = blockBytes
 extends, and its length in bytes. -/
 structure Node where
   /-- The path's last state. -/
-  out : KeccakState
+  out : State
   /-- The input of the forward query that ended it. -/
-  inp : KeccakState
+  inp : State
   /-- The path it extends. -/
   parent : ℕ
   /-- The number of bytes it absorbed. -/
   len : ℕ
 
 /-- The empty path, at the zero state. -/
-def Node.root : Node := ⟨Vector.replicate 25 0, Vector.replicate 25 0, 0, 0⟩
+def Node.root : Node := ⟨State.zero, State.zero, 0, 0⟩
 
 /-- Field `f < 4` of path `j`: its state, its input, its parent, its length. -/
 def nodeKey (j f : ℕ) : ℕ := tagKey tagNode (4 * j + f)
@@ -97,8 +98,8 @@ def nodeD (d : Dict) (j : ℕ) : Node :=
 def writeNode (d : Dict) (j out inp parent len : ℕ) : Dict :=
   (((d.set (nodeKey j 0) out).set (nodeKey j 1) inp).set (nodeKey j 2) parent).set (nodeKey j 3) len
 
-theorem unpackState_zero : unpackState 0 = Vector.replicate 25 0 := by
-  ext i hi
+theorem unpackState_zero : unpackState 0 = State.zero := by
+  ext i
   simp [unpackState, laneOf]
 
 theorem nodeD_fresh {d : Dict} (h : Fresh d tagNode) (j : ℕ) : nodeD d j = Node.root := by
@@ -202,27 +203,27 @@ theorem pathBytesD_of_nodeD {d d' : Dict} (h : nodeD d' = nodeD d) :
 /-! ## The replay's writes -/
 
 /-- The edge `(x, y)` marked: `x` in table `tagIn`, `y` in table `tagOut`. -/
-def markEdge (d : Dict) (x y : KeccakState) : Dict :=
+def markEdge (d : Dict) (x y : State) : Dict :=
   (d.set (tagKey tagIn (packState x)) 1).set (tagKey tagOut (packState y)) 1
 
-theorem get_markEdge (d : Dict) (x y : KeccakState) {t : ℕ} (ht : t < 256) (k : ℕ) :
+theorem get_markEdge (d : Dict) (x y : State) {t : ℕ} (ht : t < 256) (k : ℕ) :
     (markEdge d x y).get (tagKey t k) =
       if t = tagOut ∧ k = packState y then 1
       else if t = tagIn ∧ k = packState x then 1 else d.get (tagKey t k) := by
   rw [markEdge, get_set_tagKey _ (by decide) ht, get_set_tagKey _ (by decide) ht]
 
-theorem get_markEdge_cap (d : Dict) (x y : KeccakState) (k : ℕ) :
+theorem get_markEdge_cap (d : Dict) (x y : State) (k : ℕ) :
     (markEdge d x y).get (tagKey tagCap k) = d.get (tagKey tagCap k) := by
   rw [get_markEdge _ _ _ (by decide)]
   rfl
 
-theorem markEdge_ne_zero {d : Dict} (x y : KeccakState) {k : ℕ} (h : d.get (tagKey tagIn k) ≠ 0) :
+theorem markEdge_ne_zero {d : Dict} (x y : State) {k : ℕ} (h : d.get (tagKey tagIn k) ≠ 0) :
     (markEdge d x y).get (tagKey tagIn k) ≠ 0 := by
   rw [get_markEdge _ _ _ (by decide)]
   split_ifs <;> simp_all
 
 /-- Marking `(x, y)` marks `x` as an input and `y` as an output. -/
-theorem markEdge_marks (d : Dict) (x y w : KeccakState) :
+theorem markEdge_marks (d : Dict) (x y w : State) :
     ((markEdge d x y).get (tagKey tagIn (packState w)) != 0) =
         (decide (x = w) || (d.get (tagKey tagIn (packState w)) != 0)) ∧
       ((markEdge d x y).get (tagKey tagOut (packState w)) != 0) =
@@ -231,45 +232,45 @@ theorem markEdge_marks (d : Dict) (x y w : KeccakState) :
     get_markEdge _ _ _ (by decide : tagOut < 256), packState_inj, eq_comm (a := w)]
   constructor <;> split_ifs <;> simp_all
 
-theorem nodeD_markEdge (d : Dict) (x y : KeccakState) : nodeD (markEdge d x y) = nodeD d := by
+theorem nodeD_markEdge (d : Dict) (x y : State) : nodeD (markEdge d x y) = nodeD d := by
   rw [markEdge, nodeD_set (by decide) (by decide), nodeD_set (by decide) (by decide)]
 
-theorem keeps_markEdge (d : Dict) (x y : KeccakState) : Keeps replayTags d (markEdge d x y) :=
+theorem keeps_markEdge (d : Dict) (x y : State) : Keeps replayTags d (markEdge d x y) :=
   (Keeps.set (by decide) (by simp) _ _ _).trans (Keeps.set (by decide) (by simp) _ _ _)
 
 /-- Path `n` written, extending path `p` by the block to `x` and ending at `y`: the newest path
 of `y`'s capacity. Path `p`'s length is read before any write. -/
-def extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) : Dict :=
+def extendD (d : Dict) (n : ℕ) (x y : State) (p : ℕ) : Dict :=
   (writeNode d n (packState y) (packState x) p (d.get (nodeKey p 3) + rate)).set
     (tagKey tagCap (capKey y)) (n + 1)
 
-theorem nodeD_extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p j : ℕ) :
+theorem nodeD_extendD (d : Dict) (n : ℕ) (x y : State) (p j : ℕ) :
     nodeD (extendD d n x y p) j =
       if j = n then ⟨y, x, p, (nodeD d p).len + rate⟩ else nodeD d j := by
   rw [extendD, nodeD_set (by decide) (by decide), nodeD_writeNode, unpackState_packState,
     unpackState_packState]
   rfl
 
-theorem get_extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) {t : ℕ} (ht : t < 256)
+theorem get_extendD (d : Dict) (n : ℕ) (x y : State) (p : ℕ) {t : ℕ} (ht : t < 256)
     (hn : t ≠ tagNode) (k : ℕ) : (extendD d n x y p).get (tagKey t k) =
       if t = tagCap ∧ k = capKey y then n + 1 else d.get (tagKey t k) := by
   rw [extendD, get_set_tagKey _ (by decide) ht,
     keeps_writeNode _ _ _ _ _ _ t ht (by simpa using hn) k]
 
-theorem get_extendD_of_ne (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) {t : ℕ} (ht : t < 256)
+theorem get_extendD_of_ne (d : Dict) (n : ℕ) (x y : State) (p : ℕ) {t : ℕ} (ht : t < 256)
     (hn : t ≠ tagNode) (hc : t ≠ tagCap) (k : ℕ) :
     (extendD d n x y p).get (tagKey t k) = d.get (tagKey t k) := by
   rw [get_extendD _ _ _ _ _ ht hn, ite_eq_right fun h ↦ hc h.1]
 
-theorem keeps_extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p : ℕ) :
+theorem keeps_extendD (d : Dict) (n : ℕ) (x y : State) (p : ℕ) :
     Keeps replayTags d (extendD d n x y p) :=
   ((keeps_writeNode _ _ _ _ _ _).mono (by simp)).trans (Keeps.set (by decide) (by simp) _ _ _)
 
-theorem pathBytesD_extendD_lt (d : Dict) {n : ℕ} (x y : KeccakState) (p : ℕ) {i : ℕ}
+theorem pathBytesD_extendD_lt (d : Dict) {n : ℕ} (x y : State) (p : ℕ) {i : ℕ}
     (hi : i < n) (acc : Bytes) : pathBytesD (extendD d n x y p) i acc = pathBytesD d i acc :=
   pathBytesD_congr (fun j hj ↦ by rw [nodeD_extendD, ite_eq_right (by omega)]) i hi acc
 
-theorem pathBytesD_extendD (d : Dict) {n : ℕ} (x y : KeccakState) {p : ℕ} (hp : p < n) :
+theorem pathBytesD_extendD (d : Dict) {n : ℕ} (x y : State) {p : ℕ} (hp : p < n) :
     pathBytesD (extendD d n x y p) n [] = pathBytesD d p [] ++ blockBytes (nodeD d p).out x := by
   have hn : nodeD (extendD d n x y p) n = ⟨y, x, p, (nodeD d p).len + rate⟩ := by
     rw [nodeD_extendD, ite_eq_left rfl]
@@ -281,7 +282,7 @@ theorem pathBytesD_extendD (d : Dict) {n : ℕ} (x y : KeccakState) {p : ℕ} (h
 
 /-- `ReplayFast.step` on the dictionary and the number of paths `n`. -/
 def replayStepD (d : Dict) (n : ℕ) :
-    PermutationQuery KeccakState × KeccakState → Dict × ℕ
+    PermutationQuery State × State → Dict × ℕ
   | (.forward x, y) =>
     if d.get (tagKey tagIn (packState x)) = 0 then
       let c := d.get (tagKey tagCap (capKey x))
@@ -296,7 +297,7 @@ def replayInitD (d : Dict) : Dict × ℕ :=
   (d.set (tagKey tagCap (capKey Node.root.out)) 1, 1)
 
 /-- **The replay of a transcript**, oldest query first. -/
-def replayD : List (PermutationQuery KeccakState × KeccakState) → Dict → ℕ → Dict × ℕ
+def replayD : List (PermutationQuery State × State) → Dict → ℕ → Dict × ℕ
   | [], d, n => (d, n)
   | q :: qs, d, n =>
     match replayStepD d n q with
@@ -305,23 +306,23 @@ def replayD : List (PermutationQuery KeccakState × KeccakState) → Dict → �
 /-! ## The simulation -/
 
 /-- Path `i` as `ReplayFast` keeps it: its state, its bytes cut at `B`. -/
-def view (d : Dict) (B i : ℕ) : KeccakState × Option Bytes :=
+def view (d : Dict) (B i : ℕ) : State × Option Bytes :=
   ((nodeD d i).out, cut B (pathBytesD d i []))
 
 /-- The newest path of `s`'s capacity, as `ReplayFast` keeps it. -/
-def capView (d : Dict) (B : ℕ) (s : KeccakState) : Option (KeccakState × Option Bytes) :=
+def capView (d : Dict) (B : ℕ) (s : State) : Option (State × Option Bytes) :=
   let c := d.get (tagKey tagCap (capKey s))
   if c = 0 then none else some (view d B (c - 1))
 
 /-- The first `n` paths, newest first, as `ReplayFast` keeps them. -/
-def views (d : Dict) (n B : ℕ) : List (KeccakState × Option Bytes) :=
+def views (d : Dict) (n B : ℕ) : List (State × Option Bytes) :=
   (List.range n).reverse.map (view d B)
 
 /-- The dictionary with `n` paths simulates `τ`, the bytes cut at `B`. -/
 structure Sim (B : ℕ) (τ : ReplayFast) (d : Dict) (n : ℕ) : Prop where
-  fwd : ∀ x : KeccakState, τ.fwd.contains x.toList = (d.get (tagKey tagIn (packState x)) != 0)
-  inv : ∀ y : KeccakState, τ.inv.contains y.toList = (d.get (tagKey tagOut (packState y)) != 0)
-  caps : ∀ s : KeccakState, τ.caps.get? (s.toList.drop 17) = capView d B s
+  fwd : ∀ x : State, τ.fwd.contains (List.ofFn x.get) = (d.get (tagKey tagIn (packState x)) != 0)
+  inv : ∀ y : State, τ.inv.contains (List.ofFn y.get) = (d.get (tagKey tagOut (packState y)) != 0)
+  caps : ∀ s : State, τ.caps.get? ((List.ofFn s.get).drop 17) = capView d B s
   paths : τ.paths = views d n B
 
 /-- The replay's invariant over `n` paths: every path but the root extends an earlier path by the
@@ -336,7 +337,7 @@ structure WF (d : Dict) (n : ℕ) : Prop where
     capKey (nodeD d (d.get (tagKey tagCap k) - 1)).out = k
   inj : ∀ i < n, ∀ j < n, pathBytesD d i [] = pathBytesD d j [] → i = j
 
-theorem WF.mark {d : Dict} {n : ℕ} (hw : WF d n) (x y : KeccakState) :
+theorem WF.mark {d : Dict} {n : ℕ} (hw : WF d n) (x y : State) :
     WF (markEdge d x y) n := by
   have hp := pathBytesD_of_nodeD (nodeD_markEdge d x y)
   refine ⟨fun i h0 hi ↦ ?_, ?_, ?_, ?_⟩ <;> simp only [nodeD_markEdge, hp, get_markEdge_cap]
@@ -348,7 +349,7 @@ theorem WF.mark {d : Dict} {n : ℕ} (hw : WF d n) (x y : KeccakState) :
 
 /-- A new path's bytes are no earlier path's: an earlier path with the same bytes would extend the
 same path by the same block, so its input would be `x`, which is not marked. -/
-theorem WF.fresh {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
+theorem WF.fresh {d : Dict} {n : ℕ} (hw : WF d n) {x : State}
     (hx : d.get (tagKey tagIn (packState x)) = 0) {p : ℕ} (hp : p < n)
     (hpc : capKey (nodeD d p).out = capKey x) :
     ∀ j < n, pathBytesD d j [] ≠ pathBytesD d p [] ++ blockBytes (nodeD d p).out x := by
@@ -367,8 +368,8 @@ theorem WF.fresh {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
     exact h3 (eq_of_blockBytes he₂ (h2.trans hpc) ▸ hx)
 
 /-- Extending path `p`, the newest of `x`'s capacity, by an unmarked input `x` keeps `WF`. -/
-theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
-    (hx : d.get (tagKey tagIn (packState x)) = 0) (z : KeccakState)
+theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : State}
+    (hx : d.get (tagKey tagIn (packState x)) = 0) (z : State)
     (hc : d.get (tagKey tagCap (capKey x)) ≠ 0) :
     WF (extendD (markEdge d x z) n x z (d.get (tagKey tagCap (capKey x)) - 1)) (n + 1) := by
   obtain ⟨hp, hpc⟩ := hw.cap _ hc
@@ -419,7 +420,7 @@ theorem WF.extend {d : Dict} {n : ℕ} (hw : WF d n) {x : KeccakState}
     · omega
 
 theorem WF.step {d : Dict} {n : ℕ} (hw : WF d n)
-    (q : PermutationQuery KeccakState × KeccakState) :
+    (q : PermutationQuery State × State) :
     WF (replayStepD d n q).1 (replayStepD d n q).2 := by
   obtain ⟨q, z⟩ := q
   cases q with
@@ -439,30 +440,30 @@ theorem WF.step {d : Dict} {n : ℕ} (hw : WF d n)
     · simp only [hx, ↓reduceIte]
       exact hw
 
-theorem view_extendD (d : Dict) {n : ℕ} (x y : KeccakState) (p B : ℕ) {i : ℕ} (h : i < n) :
+theorem view_extendD (d : Dict) {n : ℕ} (x y : State) (p B : ℕ) {i : ℕ} (h : i < n) :
     view (extendD d n x y p) B i = view d B i := by
   rw [view, view, nodeD_extendD, ite_eq_right (by omega), pathBytesD_extendD_lt _ _ _ _ h]
 
-theorem views_extendD (d : Dict) (n : ℕ) (x y : KeccakState) (p B : ℕ) :
+theorem views_extendD (d : Dict) (n : ℕ) (x y : State) (p B : ℕ) :
     views (extendD d n x y p) (n + 1) B = view (extendD d n x y p) B n :: views d n B := by
   rw [views, views, List.range_succ, List.reverse_append, List.map_append]
   refine congrArg _ (List.map_congr_left fun i hi ↦ view_extendD _ _ _ _ _ ?_)
   simpa using hi
 
-theorem view_markEdge (d : Dict) (x y : KeccakState) (B : ℕ) :
+theorem view_markEdge (d : Dict) (x y : State) (B : ℕ) :
     view (markEdge d x y) B = view d B := by
   funext i
   rw [view, view, nodeD_markEdge, pathBytesD_of_nodeD (nodeD_markEdge d x y)]
 
-theorem capView_markEdge (d : Dict) (x y : KeccakState) (B : ℕ) :
+theorem capView_markEdge (d : Dict) (x y : State) (B : ℕ) :
     capView (markEdge d x y) B = capView d B := by
   funext s
   simp only [capView, get_markEdge_cap, view_markEdge]
 
 /-- Marking an edge `(x, y)` simulates inserting it. -/
 theorem Sim.mark {B : ℕ} {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ d n)
-    (x y : KeccakState) :
-    Sim B ⟨τ.fwd.insert x.toList (), τ.inv.insert y.toList (), τ.caps, τ.paths⟩
+    (x y : State) :
+    Sim B ⟨τ.fwd.insert (List.ofFn x.get) (), τ.inv.insert (List.ofFn y.get) (), τ.caps, τ.paths⟩
       (markEdge d x y) n :=
   ⟨fun w ↦ by rw [contains_insert_toList, hs.fwd, (markEdge_marks d x y w).1],
     fun w ↦ by rw [contains_insert_toList, hs.inv, (markEdge_marks d x y w).2],
@@ -470,28 +471,28 @@ theorem Sim.mark {B : ℕ} {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ
     by simp only [hs.paths, views, view_markEdge]⟩
 
 theorem Sim.step {B : ℕ} {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ d n) (hw : WF d n)
-    (q : PermutationQuery KeccakState × KeccakState) :
+    (q : PermutationQuery State × State) :
     Sim B (τ.step B q) (replayStepD d n q).1 (replayStepD d n q).2 := by
   obtain ⟨q, z⟩ := q
   cases q with
   | inverse y =>
     by_cases hy : d.get (tagKey tagOut (packState y)) = 0
-    · have hτ : τ.inv.contains y.toList = false := by rw [hs.inv]; simp [hy]
+    · have hτ : τ.inv.contains (List.ofFn y.get) = false := by rw [hs.inv]; simp [hy]
       simp only [ReplayFast.step, hτ, replayStepD, hy, ↓reduceIte, Bool.false_eq_true]
       exact hs.mark z y
-    · have hτ : τ.inv.contains y.toList = true := by rw [hs.inv]; simp [hy]
+    · have hτ : τ.inv.contains (List.ofFn y.get) = true := by rw [hs.inv]; simp [hy]
       simp only [ReplayFast.step, hτ, replayStepD, hy, ↓reduceIte]
       exact hs
   | forward x =>
     by_cases hx : d.get (tagKey tagIn (packState x)) = 0
-    · have hτ : τ.fwd.contains x.toList = false := by rw [hs.fwd]; simp [hx]
+    · have hτ : τ.fwd.contains (List.ofFn x.get) = false := by rw [hs.fwd]; simp [hx]
       have hc := hs.caps x
       by_cases hc0 : d.get (tagKey tagCap (capKey x)) = 0
-      · have hn : τ.caps.get? (x.toList.drop 17) = none := by rw [hc, capView]; simp [hc0]
+      · have hn : τ.caps.get? ((List.ofFn x.get).drop 17) = none := by rw [hc, capView]; simp [hc0]
         simp only [ReplayFast.step, hτ, replayStepD, hx, hc0, hn, ↓reduceIte, Bool.false_eq_true]
         exact hs.mark x z
       · obtain ⟨hp, -⟩ := hw.cap _ hc0
-        have hv : τ.caps.get? (x.toList.drop 17) =
+        have hv : τ.caps.get? ((List.ofFn x.get).drop 17) =
             some (view d B (d.get (tagKey tagCap (capKey x)) - 1)) := by
           rw [hc, capView]; simp [hc0]
         simp only [ReplayFast.step, hτ, replayStepD, hx, hc0, hv, ↓reduceIte, Bool.false_eq_true]
@@ -510,7 +511,7 @@ theorem Sim.step {B : ℕ} {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ
         · rw [SortedMap.get?_insert, hs.caps s]
           unfold capView
           rw [get_extendD _ _ _ _ _ (by decide) (by decide), get_markEdge_cap]
-          by_cases hzs : z.toList.drop 17 = s.toList.drop 17
+          by_cases hzs : (List.ofFn z.get).drop 17 = (List.ofFn s.get).drop 17
           · have hk : capKey s = capKey z := capKey_inj.mpr hzs.symm
             simp only [hzs, ↓reduceIte, hk, and_self, Nat.add_one_ne_zero, Nat.add_sub_cancel, hN]
           · have hk : ¬capKey s = capKey z := fun h ↦ hzs (capKey_inj.mp h).symm
@@ -519,7 +520,7 @@ theorem Sim.step {B : ℕ} {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ
             · simp only [h0, ↓reduceIte]
             · simp only [h0, ↓reduceIte, view_extendD _ _ _ _ _ (hw.cap _ h0).1, view_markEdge]
         · rw [views_extendD, hN, hm.paths]
-    · have hτ : τ.fwd.contains x.toList = true := by rw [hs.fwd]; simp [hx]
+    · have hτ : τ.fwd.contains (List.ofFn x.get) = true := by rw [hs.fwd]; simp [hx]
       simp only [ReplayFast.step, hτ, replayStepD, hx, ↓reduceIte]
       exact hs
 
@@ -547,12 +548,15 @@ theorem Sim.init (B : ℕ) {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
     · have h := (capKey_inj.mp hk).symm
       simp only [Node.root] at h
       simp at h
-      simp [h, hk, view, hn, pathBytesD_zero, cut, Node.root]
-    · have h : ¬Node.root.out.toList.drop 17 = s.toList.drop 17 :=
+      obtain ⟨h17, h18, h19, h20, h21, h22, h23, h24⟩ := h
+      simp [← h17, ← h18, ← h19, ← h20, ← h21, ← h22, ← h23, ← h24, hk, view, hn,
+        pathBytesD_zero, cut, Node.root]
+    · have h : ¬(List.ofFn Node.root.out.get).drop 17 = (List.ofFn s.get).drop 17 :=
         fun h ↦ hk (capKey_inj.mpr h.symm)
       simp only [Node.root] at h
       simp at h
-      simp [h, hk]
+      simp [hk]
+      exact h
   · simp [ReplayFast.init, views, view, h1, hn, pathBytesD_zero, cut, Node.root]
 
 theorem WF.init {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
@@ -568,12 +572,12 @@ theorem WF.init {d : Dict} (hf : ∀ t ∈ replayTags, Fresh d t) :
     · simp [h, hn, h1]
     · simp [h] at hk
 
-theorem replayD_cons (q : PermutationQuery KeccakState × KeccakState)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict) (n : ℕ) :
+theorem replayD_cons (q : PermutationQuery State × State)
+    (qs : List (PermutationQuery State × State)) (d : Dict) (n : ℕ) :
     replayD (q :: qs) d n = replayD qs (replayStepD d n q).1 (replayStepD d n q).2 := rfl
 
 /-- **The replay simulates `ReplayFast`'s**, keeping the invariant. -/
-theorem replayD_sim {B : ℕ} (T : List (PermutationQuery KeccakState × KeccakState))
+theorem replayD_sim {B : ℕ} (T : List (PermutationQuery State × State))
     {τ : ReplayFast} {d : Dict} {n : ℕ} (hs : Sim B τ d n) (hw : WF d n) :
     Sim B (T.foldl (ReplayFast.step B) τ) (replayD T d n).1 (replayD T d n).2 ∧
       WF (replayD T d n).1 (replayD T d n).2 := by
@@ -583,7 +587,7 @@ theorem replayD_sim {B : ℕ} (T : List (PermutationQuery KeccakState × KeccakS
     rw [List.foldl_cons, replayD_cons]
     exact ih (hs.step hw q) (hw.step q)
 
-theorem keeps_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery KeccakState × KeccakState) :
+theorem keeps_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery State × State) :
     Keeps replayTags d (replayStepD d n q).1 := by
   obtain ⟨q, z⟩ := q
   cases q with
@@ -600,7 +604,7 @@ theorem keeps_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery KeccakState
       · exact (keeps_markEdge d x z).trans (keeps_extendD _ _ _ _ _)
     · exact Keeps.refl _ _
 
-theorem keeps_replayD (T : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
+theorem keeps_replayD (T : List (PermutationQuery State × State)) (d : Dict)
     (n : ℕ) : Keeps replayTags d (replayD T d n).1 := by
   induction T generalizing d n with
   | nil => exact Keeps.refl _ _

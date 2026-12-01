@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.CHonLvC
 public import LeanVM.Guest.B1.Whir.CHonMemFin
 public import LeanVM.Guest.B1.Whir.CHonNames
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `MidC` from `OsHA`
 
@@ -34,7 +36,7 @@ theorem getD_five2 {cap : List E} (hc : cap.length = 5) (x y : E) :
   obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
   exact ⟨rfl, rfl⟩
 
-theorem capOf_length (S : KeccakState) : (capOf S).length = 5 := rfl
+theorem capOf_length (S : State) : (capOf S).length = 5 := rfl
 
 theorem seg_eq {A B C : List E} {k : ℕ} (hk : k = A.length) : ((A ++ (B ++ C)).drop k).take B.length = B := by
   subst hk; simp

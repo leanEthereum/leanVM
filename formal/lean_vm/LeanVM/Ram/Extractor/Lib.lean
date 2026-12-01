@@ -68,6 +68,10 @@ theorem placement_index_eq (layout : LayoutLite) (column : ℕ) :
 
 ram_rewrite placement_index_eq
 
+/- The round constants and the rotation offsets (`keccakRC`, `keccakRho`: EthLib's `RC` and `RHO`
+read as lists) as literals of the program. -/
+ram_literal LeanVM.Parameters.keccakRC LeanVM.Parameters.keccakRho
+
 /-- `K`'s embedding in `E`: the limbs `(a, 0)`. -/
 theorem ofBase_eq (a : K) : (CompPoly.Extension.Ext.ofBase a : E) = E.ofLimbs a 0 :=
   ofK_eq_ofLimbs a

@@ -11,6 +11,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.H.TermCtx
 public import LeanVM.Guest.B1.KeccakGkr.VkCI
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The Keccak reduction
 
@@ -179,7 +181,7 @@ theorem keccak_run (hbl : bytecode.length = 2 ^ 23) :
   have hshape : ∃ op word, outputs = [⟨qkeccak, op, word⟩] := by
     obtain ⟨sp, hsp⟩ := c5
     obtain ⟨sp', -, e⟩ := r2 sp hsp [] [] []
-    have hr := VerifierProgram.returns_of_run keccak256 keccakF1600 e
+    have hr := VerifierProgram.returns_of_run keccak256 keccakF e
     rw [verifyKeccak_eq] at hr
     obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr
     obtain ⟨_, -, hr⟩ := VerifierProgram.returns_bind hr

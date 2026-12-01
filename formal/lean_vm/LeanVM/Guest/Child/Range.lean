@@ -16,6 +16,8 @@ public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Query positions in range
 
@@ -69,7 +71,7 @@ theorem queriesOf_le {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
       | none =>
         revert h
         simp only [Limits.queryStepsOf]
-        generalize Id.run (absorbNonce keccakF1600 ⟨S, pend, none⟩ n) = r
+        generalize Id.run (absorbNonce keccakF ⟨S, pend, none⟩ n) = r
         obtain ⟨pow, sp'⟩ := r
         dsimp only
         by_cases hc : powOk bits pow = true
@@ -95,7 +97,7 @@ theorem queriesOf_le {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
       | nil => simp [Limits.queryStepsOf, hr] at h
       | cons phase rest =>
         simp only [Limits.queryStepsOf, hr] at h ⊢
-        cases ho : Id.run (openPhase (m := Id) keccakF1600 root height width ps phase) with
+        cases ho : Id.run (openPhase (m := Id) keccakF root height width ps phase) with
         | none => simp [ho] at h
         | some rows =>
           simp only [ho] at h ⊢

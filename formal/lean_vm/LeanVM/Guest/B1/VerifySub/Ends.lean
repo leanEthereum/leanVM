@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.AcceptRun
 public import LeanVM.Protocol.Verifier.WhirTarget
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Runs ending with no ground challenge
 
@@ -65,12 +67,12 @@ theorem endsAny_bind_right {p : VerifierProgram α} {f : α → VerifierProgram 
 
 /-! ## The primitives -/
 
-theorem absorb_ground (π : KeccakState → Id KeccakState) (sp : Sponge) (x : E) (t : ℕ) :
+theorem absorb_ground (π : State → Id State) (sp : Sponge) (x : E) (t : ℕ) :
     (Id.run (Compile.absorb π sp x t)).ground = sp.ground := by
   unfold Compile.absorb
   split <;> rfl
 
-theorem squeeze_ground (π : KeccakState → Id KeccakState) (sp : Sponge) :
+theorem squeeze_ground (π : State → Id State) (sp : Sponge) :
     (Id.run (squeeze π sp)).2.ground = none := by
   obtain ⟨S, P, g⟩ := sp
   cases g <;> rfl
@@ -104,7 +106,7 @@ theorem endsAny_read_bind (k : E → VerifierProgram α) (hk : ∀ x, EndsClear 
   | _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
   | x :: xs, none, h =>
     refine hk x _ a st' ?_ h
-    show (Id.run (Compile.absorb keccakF1600 ⟨S, P, none⟩ x dsObserve)).ground = none
+    show (Id.run (Compile.absorb keccakF ⟨S, P, none⟩ x dsObserve)).ground = none
     rw [absorb_ground]
 
 theorem endsAny_readE : EndsAny VerifierProgram.readScalar :=

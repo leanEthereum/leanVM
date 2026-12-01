@@ -12,6 +12,8 @@ public import LeanVM.Guest.Value.KeccakDuplex
 public import LeanVM.Protocol.RunWithHash
 import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The sponge the guest carries
 
@@ -38,7 +40,7 @@ waiting scalars:
 * `Fs.nonceState s n`, `Fs.grindSqueeze s bits n`, `Fs.GrindOk s bits n`: a grind of `bits` then
   a challenge (`fs_grind_squeeze`): the permutation that absorbs the nonce `n`, its challenge and
   capacity, and its proof of work passing (`runsTo_grindSample`, `Common/Run.lean`);
-* `runId`: the deployed reading of a Spec program (`Compile.run` at `keccak256`, `keccakF1600`);
+* `runId`: the deployed reading of a Spec program (`Compile.run` at `keccak256`, `keccakF`);
 * `RunsTo p s xs a s'`: from any sponge the guest carries as `s`, the Spec program `p` reads
   exactly the stream words `xs`, returns `a` and leaves a sponge the guest carries as `s'`, on any
   rest of the stream, openings and roots; `RunsToG` ends, and `RunsFromG` starts, at a ground
@@ -60,7 +62,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The five capacity cells of a state: cells `8..12` of its even layout, lanes `16..24`
 (`fs0 .. fs4`, `sp[8] .. sp[12]`). -/
-def capOf (S : KeccakState) : List E :=
+def capOf (S : State) : List E :=
   [cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
     cellsOfState S false 11, cellsOfState S false 12]
 
@@ -69,7 +71,7 @@ def capOf (S : KeccakState) : List E :=
 def rateOf (pend : List (E × ℕ)) : List E := (List.range 8).map (Keccak.rateCell pend)
 
 /-- The state one `KECCAK` in the even layouts writes from the thirteen cells it reads. -/
-def permOf (cells : List E) : KeccakState := keccakF1600 (stateOfCells (cells13 cells) false)
+def permOf (cells : List E) : State := keccakF (stateOfCells (cells13 cells) false)
 
 /-! ## The carried sponge -/
 
@@ -85,7 +87,7 @@ namespace Fs
 
 /-- The state the next permutation writes: the waiting scalars over the rate, the capacity
 kept. -/
-def perm (s : Fs) : KeccakState := permOf (rateOf s.pend ++ s.cap)
+def perm (s : Fs) : State := permOf (rateOf s.pend ++ s.cap)
 
 /-- Absorb a scalar with a tag: a full queue is permuted first (`absorb`). -/
 def absorb (s : Fs) (x : E) (t : ℕ) : Fs :=
@@ -113,7 +115,7 @@ def CarriesGround (cap : List E) (c : E) (sp : Sponge) : Prop :=
 
 /-- The permutation a grind's nonce `n` takes (`fs_absorb_nonce`): `n` absorbed with
 `dsPowNonce`, a full queue permuted first, then the permutation. -/
-def nonceState (s : Fs) (n : E) : KeccakState := (s.absorb n dsPowNonce).perm
+def nonceState (s : Fs) (n : E) : State := (s.absorb n dsPowNonce).perm
 
 /-- **A grind of `bits` then a challenge** (`fs_grind_squeeze`): no grind at zero bits, a plain
 squeeze; otherwise the nonce's permutation, its challenge and its capacity. -/
@@ -124,7 +126,7 @@ def grindSqueeze (s : Fs) (bits : ℕ) (n : E) : E × Fs :=
 /-- The grind's proof of work passes: lane `2` of the nonce's permutation has its low `bits` bits
 zero (`powOk`), or there is no grind. -/
 def GrindOk (s : Fs) (bits : ℕ) (n : E) : Prop :=
-  bits = 0 ∨ powOk bits (Keccak.lane (s.nonceState n) 2) = true
+  bits = 0 ∨ powOk bits (State.getD (s.nonceState n) 2) = true
 
 theorem grindSqueeze_pos (s : Fs) {bits : ℕ} (h : bits ≠ 0) (n : E) :
     s.grindSqueeze bits n = (challengeOf (s.nonceState n), ⟨capOf (s.nonceState n), []⟩) := by
@@ -137,7 +139,7 @@ end Fs
 /-- The deployed reading of a Spec program: `Compile.run` at Keccak-256 and Keccak-f. -/
 abbrev runId {α : Type} (p : VerifierProgram α) (st : VerifierProgramState) : Option (α ×
     VerifierProgramState) :=
-  Compile.runWithHash (m := Id) keccak256 keccakF1600 p st
+  Compile.runWithHash (m := Id) keccak256 keccakF p st
 
 /-- From any Spec sponge the guest carries as `s`, the program `p` reads exactly the stream words
 `xs` and returns `a`, leaving a sponge the guest carries as `s'`, on any rest of the stream, any

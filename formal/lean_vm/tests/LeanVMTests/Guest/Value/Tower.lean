@@ -4,6 +4,8 @@ import LeanVM.Guest.Core
 import LeanVM.Guest.Batch.Def
 import LeanVM.Guest.Value.Tower
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- tests/LeanVMTests/Guest/Value/Bits.lean
 section
 
@@ -81,7 +83,7 @@ section
 /-!
 # Tests: the Keccak library
 
-* The natural-number evaluator (`KeccakEval`) against the Spec's compiled `keccakF1600` and
+* The natural-number evaluator (`KeccakEval`) against the Spec's compiled `keccakF` and
   `keccak256`, and Keccak-256 of the empty string against its published value.
 * **The theorems' hypotheses are the compiler's chain.** `chain` runs the `KECCAK`s exactly as
   `keccak_chain` and `keccak_final` describe them (block `k` reading the previous output plus the
@@ -105,9 +107,9 @@ open LeanVM.Guest.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Guest.Value
 /-! ## The evaluator -/
 
 /-- A state with every lane different. -/
-def s1 : KeccakState := Vector.ofFn fun i ↦ (i.val * 0x9E3779B97F4A7C15 + 7).toUInt64
+def s1 : State := Vector.ofFn fun i ↦ (i.val * 0x9E3779B97F4A7C15 + 7).toUInt64
 
-#guard keccakFN (toNats s1) = toNats (keccakF1600 s1)
+#guard keccakFN (toNats s1) = toNats (keccakF s1)
 #guard keccakFN (toNats zeroState) = toNats keccakFZero
 
 /-- `n` message bytes. -/
@@ -124,7 +126,7 @@ def bytes (n : ℕ) : List UInt8 := (List.range n).map fun i ↦ (i * 37 + 11).t
 
 /-- One `KECCAK`: the cells `KeccakCellsRelation` makes it write (cells as lists, computed once). -/
 def perm (I : List E) (inOdd outOdd : Bool) : List E :=
-  List.ofFn (cellsOfState (keccakF1600 (stateOfCells (fun c ↦ I.getD c 0) inOdd)) outOdd)
+  List.ofFn (cellsOfState (keccakF (stateOfCells (fun c ↦ I.getD c 0) inOdd)) outOdd)
 
 /-- `emit_keccak_message` over the cells `P`, `B` blocks from the cells `st0`: block `k` reads the
 previous output plus the cells from `17k / 2`, the capacity unchanged. -/
@@ -197,7 +199,7 @@ def d1 : Digest256 := keccak256 (bytes 5)
 def d2 : Digest256 := keccak256 (bytes 9)
 
 #guard toNats (absorbChunks 1 zeroState (cellsBytes [(digestHalves d1).1, (digestHalves d1).2,
-  (digestHalves d2).1, (digestHalves d2).2])) = toNats (keccakF1600 (Compile.seedInput d1 d2))
+  (digestHalves d2).1, (digestHalves d2).2])) = toNats (keccakF (Compile.seedInput d1 d2))
 
 /-- Two waiting scalars, an observed one and a nonce. -/
 def pending : List (E × ℕ) :=
@@ -207,7 +209,7 @@ def pending : List (E × ℕ) :=
 -- `keccak_duplex`: the rate cells, then the capacity of `s1`'s cells.
 #guard perm (List.ofFn fun c : Fin 13 ↦
     if c.val < 8 then rateCell pending c else cellsOfState s1 false c) false false =
-  List.ofFn (cellsOfState (keccakF1600 (Compile.duplexInput ⟨s1, pending, none⟩)) false)
+  List.ofFn (cellsOfState (keccakF (Compile.duplexInput ⟨s1, pending, none⟩)) false)
 -- `rateCell_scalar`: a scalar's cells are the scalar and its tag in the `y` limb.
 #guard (rateCell pending 2, rateCell pending 3) = scalarCells (pending.getD 1 (0, 0)).1 4
 #guard scalarCells (pending.getD 0 (0, 0)).1 1 = (E.ofLimbs (K.ofBits 5) (K.ofBits 6), y)
@@ -240,12 +242,12 @@ example (a0 a1 b0 b1 : E) (I O : Fin 13 → E)
   rwa [List.take_of_length_le (by simp)] at this
 
 -- `fs_pack(rate, 0, x, DS_OBSERVE)` then `keccak(rate[0:2], [0, 0], nxt, cap=sp)`.
-example (S : KeccakState) (x : E) (I O : Fin 13 → E)
+example (S : State) (x : E) (I O : Fin 13 → E)
     (hI : I = LeanVM.Guest.Core.cells13 [x, E.ofLimbs 0 (K.ofBits 1), 0, 0, 0, 0,
       0, 0, cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
       cellsOfState S false 11, cellsOfState S false 12])
     (hK : KeccakCellsRelation I false O false .all) :
-    O = cellsOfState (keccakF1600 (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) false := by
+    O = cellsOfState (keccakF (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) false := by
   have h01 := rateCell_scalar [(x, 1)] 0 (by simp)
   simp only [Nat.mul_zero, Nat.zero_add, List.getElem_cons_zero, scalarCells, Prod.mk.injEq] at h01
   refine keccak_duplex (fun c hc ↦ ?_) (fun c hc ↦ ?_) hK

@@ -13,6 +13,8 @@ import LeanVM.Arithmetization.Completeness.Satisfied
 public import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.LeanIsa.Relation
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The adaptor, completeness
 
@@ -209,7 +211,7 @@ output lane `l` is lane `l` of Keccak-f[1600] of its input lanes. -/
 theorem outLane_of_satisfiedBy {input : PublicInput} (h : SatisfiedBy prog input w)
     (hs : Sizes.ofWitness w = some s) (x : ℕ) (hx : x < s.rows 5) (l : Fin 25) :
     cellOf (tableAt w 5) x (40 + l) =
-      stateLanes (keccakF1600 (laneState (inLaneOf prog s w x))) l := by
+      stateLanes (keccakF (laneState (inLaneOf prog s w x))) l := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   have hx' : x < (tableAt w 5).table.length := hx
   have hv := congrFun (h.keccak_valid _ (List.getElem_mem hx')) l
@@ -407,7 +409,7 @@ theorem padRow_of_not_isOut (j : Fin 6) (i : Fin (width (opIdx j)))
 /-- **The padding row's output lanes** are Keccak-f[1600] of the zero state, the permutation of
 its input lanes. -/
 theorem padRow_outCol (l : Fin 25) :
-    padRow (opIdx 5) (outCol l).2 = stateLanes (keccakF1600 (laneState fun _ ↦ 0)) l := by
+    padRow (opIdx 5) (outCol l).2 = stateLanes (keccakF (laneState fun _ ↦ 0)) l := by
   refine (padRow_keccak (outCol l).2).trans ?_
   rw [dite_eq_left (by simp [outCol]; omega)]
   congr 1
@@ -448,7 +450,7 @@ theorem paddingHonest_stackOf (hs : Sizes.ofWitness w = some s) :
         refine (column_outCol_of_aux prog _ _ (aux_stackOf prog _ w) l x').trans ?_
         refine Eq.trans ?_ (padRow_outCol l).symm
         simp only [KeccakRegion.state, Nat.zero_add]
-        refine congrArg (fun st ↦ stateLanes (keccakF1600 (laneState st)) l) (funext fun l' ↦ ?_)
+        refine congrArg (fun st ↦ stateLanes (keccakF (laneState st)) l) (funext fun l' ↦ ?_)
         refine (word_stackOf prog _ w l' (by omega) _).trans ?_
         rw [keccakWitness_getElem prog _ w l' (by omega) _ x'.isLt, dite_eq_left l'.isLt, hzero]
       · obtain ⟨l, rfl⟩ : ∃ l : Fin 25,

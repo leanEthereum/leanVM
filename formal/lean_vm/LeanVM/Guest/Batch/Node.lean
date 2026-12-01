@@ -15,6 +15,8 @@ public import LeanVM.Guest.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A node's batching
 
@@ -120,7 +122,7 @@ theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} 
 `log₂ |bytecode|` rounds. -/
 theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : List K}
     {cs : List ChildClaims} {h : BatchingHints}
-    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram check bytecode cs)
+    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF (nodeBatchingProgram check bytecode cs)
       ⟨batchingStream cs h, []⟩) = true) :
     h.sumcheckMessages.length = Nat.log2 bytecode.length := by
   change (match runD (nodeBatchingProgram check bytecode cs)
@@ -129,7 +131,7 @@ theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : Li
     | _ => false) = true at hacc
   rw [batchStream_eq, runD_batchOf check, batchingAfterChildren,
     runD_grind_bind (by decide) _ (batchSponge_ground cs)] at hacc
-  by_cases hp : powOk batchLambdaGrindBits (powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce).1
+  by_cases hp : powOk batchLambdaGrindBits (powStep keccakF (batchSponge cs) h.lambdaGrindNonce).1
   swap
   · simp [hp] at hacc
   simp only [hp, ↓reduceIte] at hacc
@@ -151,7 +153,7 @@ defers `d`. -/
 theorem batchRun_iff_of_rounds {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim}
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
+    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF (nodeBatchingProgram (· = d) bytecode cs)
       ⟨batchingStream cs h, []⟩) = true ↔ batchCore cs h = some d := by
   change (match runD (nodeBatchingProgram (· = d) bytecode cs)
       ⟨⟨batchSeed, [], none⟩, batchingStream cs h, [], []⟩ with
@@ -159,7 +161,7 @@ theorem batchRun_iff_of_rounds {bytecode : List K} {cs : List ChildClaims} {h : 
     | _ => false) = true ↔ _
   rw [batchStream_eq, runD_batchOf _, batchingAfterChildren,
     runD_grind_bind (by decide) _ (batchSponge_ground cs), batch_eq']
-  rw [show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]
+  rw [show powStep keccakF (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]
   by_cases hp : powOk batchLambdaGrindBits (powB cs h).1
   · simp only [hp, ↓reduceIte]
     rw [← List.nil_append (List.flatMap _ _ ++ _),
@@ -185,7 +187,7 @@ theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : Byte
 `log₂ |bytecode|` challenges. -/
 theorem shape_of_batchRun {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim}
-    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600
+    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF
       (nodeBatchingProgram (· = d) bytecode cs) ⟨batchingStream cs h, []⟩) = true) :
     d.HasBytecodeShape bytecode := by
   have hr := rounds_length_of_accepts hacc
@@ -195,7 +197,7 @@ theorem shape_of_batchRun {bytecode : List K} {cs : List ChildClaims} {h : Batch
 program accepts the stream exactly where `batch` defers that claim. -/
 theorem batchRun_batchOf_iff {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim} (hd : d.HasBytecodeShape bytecode) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
+    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF (nodeBatchingProgram (· = d) bytecode cs)
       ⟨batchingStream cs h, []⟩) = true ↔ batchCore cs h = some d := by
   constructor
   · intro hacc

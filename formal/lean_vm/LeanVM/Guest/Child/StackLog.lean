@@ -14,6 +14,8 @@ public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The announced stack log of an honest proof
 
@@ -41,7 +43,7 @@ open Air.Flat (EnsembleWitness)
 
 /-- **The prover on a run of reads**: when the strategy sends `l` along the reads, the prover's
 stream starts with `l`. -/
-theorem proveFrom_readN {α : Type} (H : Bytes → Digest256) (F : KeccakState → KeccakState) (S : Strategy)
+theorem proveFrom_readN {α : Type} (H : Bytes → Digest256) (F : State → State) (S : Strategy)
     (fuel : ℕ) : ∀ (l : List E) (k : List E → VerifierProgram α) (sp : Sponge) (h : List Ev),
       (∀ i (hi : i < l.length), S.msg (h ++ (l.take i).map Ev.read) = l[i]) →
       ∃ sp', proveFrom H F S fuel ((VerifierProgram.readScalars l.length).bind k) sp h =
@@ -101,8 +103,8 @@ theorem honestProver_sendList (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   ⟨_, by simp only [honestProver, honestRun, Script.bind_eq, script_bind_assoc]; rfl⟩
 
 /-- **The honest proof's stream starts with the announcement.** -/
-theorem stream_prefix (H : Bytes → Digest256) (F : KeccakState → KeccakState) {prog : LeanIsaProgram} {s : Sizes}
-    {ρ : ℕ} {q : Column (leanIsaμ prog s)} {input : PublicInput} {sd : KeccakState} {fuel : ℕ}
+theorem stream_prefix (H : Bytes → Digest256) (F : State → State) {prog : LeanIsaProgram} {s : Sizes}
+    {ρ : ℕ} {q : Column (leanIsaμ prog s)} {input : PublicInput} {sd : State} {fuel : ℕ}
     {π : Proof}
     (h : prove H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (leanVmProver prog s ρ q) sd fuel = some π) :
@@ -128,7 +130,7 @@ theorem stream_prefix (H : Bytes → Digest256) (F : KeccakState → KeccakState
 /-- **A program met by sends runs on them**: if the script sending `l` follows `p`, then `p` run
 on a stream starting with `l` returns a value the relation admits, the rest of the stream left. -/
 theorem run_of_follows_sendList {β : Type} {R : Commits → Unit → β → Prop}
-    (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) :
+    (H : Bytes → Id Digest256) (F : State → Id State) :
     ∀ (l : List E) (p : VerifierProgram β) (cs : Commits), Follows R (Script.sendList l) p cs →
       ∀ (sp : Sponge), sp.ground = none → ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
         ∃ b sp', Compile.runWithHash H F p ⟨sp, l ++ rest, os, roots⟩ = some (b, ⟨sp', rest, os, roots⟩) ∧
@@ -155,7 +157,8 @@ theorem announced_honest {prog : LeanIsaProgram} {s : Sizes} (hs : s.Admissible 
     announcedLayoutAndRate (bytecodeWords prog) (announce s ρ ++ rest) = some (verifierLayout prog
         s, ρ) := by
   obtain ⟨b, sp', e, -, hb⟩ := run_of_follows_sendList (fun _ ↦ default)
-    (fun _ ↦ default) (announce s ρ) _ [] (follows_readSizes prog hs hρ []) ⟨default, [], none⟩ rfl
+    (fun _ ↦ State.zero) (announce s ρ) _ [] (follows_readSizes prog hs hρ [])
+    ⟨State.zero, [], none⟩ rfl
     rest [] []
   unfold announcedLayoutAndRate
   rw [Compile.runPure_eq_withHash, e, hb]

@@ -7,6 +7,8 @@ public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Algebra.Algebra.ZMod
 public import Mathlib.LinearAlgebra.Lagrange
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # LeanDA
 
@@ -42,7 +44,6 @@ namespace LeanDa
 
 export LeanVM.Parameters (K E K.ofBits K.ofLane K.lane)
 open LeanVM.Parameters (E.toBytes)
-open LeanVM.Semantics (KeccakState)
 open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.KeccakHash (keccak256With digestBytes)
 open LeanVM.Protocol.Compile (Sponge absorbNonce squeeze seedInput climb)
@@ -210,7 +211,7 @@ def membershipLabel : List UInt8 := "leanDA/rs-membership/v1".toUTF8.toList
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- One level up a Merkle tree: node `i` hashes nodes `2i` and `2i + 1`, their 64 bytes. -/
 def merkleLevelUpWith (nodeAt : ℕ → m Digest256) (i : ℕ) : m Digest256 := do
@@ -312,12 +313,12 @@ def membershipChallengeWith (root : Digest256) : m (Option E) := do
 end Monadic
 
 /-- **The commitment to a matrix** over a permutation `π` (`commitCellsWith` over `Id`). -/
-def commitCells (π : KeccakState → KeccakState) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) :
+def commitCells (π : State → State) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) :
     Digest256 :=
   Id.run (commitCellsWith (fun x ↦ pure (π x)) cells)
 
 /-- The honest opening of a position over a permutation `π` (`openCellWith` over `Id`). -/
-def openCell (π : KeccakState → KeccakState) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell)
+def openCell (π : State → State) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell)
     (p : Fin (r * cellsPerRow)) : CellOpening :=
   Id.run (openCellWith (fun x ↦ pure (π x)) cells p)
 
@@ -360,7 +361,7 @@ def IsCodewordMatrix {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : Prop :
 /-- **LeanDA's relation**, over a permutation `π` in any monad: the cells commit to the root and
 pass the membership test on the root's challenge (`membershipChallengeWith`), the hash
 Keccak-256 over `π`. In the games `π` is the model's (`queryPermutation`). -/
-noncomputable def relationWith {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) {r : ℕ}
+noncomputable def relationWith {m : Type → Type} [Monad m] (π : State → m State) {r : ℕ}
     (root : Digest256) (cells : Fin (r * cellsPerRow) → Cell) : m Bool := do
   let z ← membershipChallengeWith π root
   let d ← commitCellsWith π cells
@@ -410,7 +411,7 @@ opens and verifies, and the matrix of encoded payloads satisfies the relation at
 for each `π`, it holds for every outcome of the binding statements' random permutation. Proved by
 `LeanDa.leanDa_complete`. -/
 abbrev LeanDaComplete : Prop :=
-  ∀ (r : ℕ) (π : KeccakState → KeccakState), r ≤ maxRows →
+  ∀ (r : ℕ) (π : State → State), r ≤ maxRows →
     (∀ (cells : Fin (r * cellsPerRow) → Cell) (position : Fin (r * cellsPerRow)),
       Id.run (verifyCellWith (fun x ↦ pure (π x)) r (commitCells π cells) position (cells position)
         (openCell π cells position)) = true) ∧

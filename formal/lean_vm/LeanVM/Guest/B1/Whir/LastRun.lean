@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Whir.LevelRun
 public import LeanVM.Guest.B1.Whir.TailRun
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The final level's run (V: `whirLevels`, the `[]` arm)
 
@@ -50,7 +52,7 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
     (hb1 : Whir.queryGrindingBits ≠ 0)
     (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (hok1 : powOk Whir.queryGrindingBits
-      (Keccak.lane ((F.absorbAll fold dsObserve).nonceState nn) 2) = true)
+      (State.getD ((F.absorbAll fold dsObserve).nonceState nn) 2) = true)
     (qs : List ℕ) (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
       (sqSample (challengeOf ((F.absorbAll fold dsObserve).nonceState nn))
         (capOf ((F.absorbAll fold dsObserve).nonceState nn))) level.queries)

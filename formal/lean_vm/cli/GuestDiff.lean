@@ -11,6 +11,8 @@ import LeanVM.Guest.B1.Da.DualMath
 import LeanVM.Cli.Common
 import LeanVM.Cli.GuestCase
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
 
@@ -52,7 +54,7 @@ def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
   let dual := (List.range (2 ^ LeanDa.logM)).map (LeanVM.Guest.B1.Da.dualAt z)
   1 ≤ w.rows.length && w.rows.length ≤ LeanDa.maxRows &&
     w.rows.all (·.length == 2 ^ LeanDa.logM) &&
-    (LeanDa.commitCodewords keccakF1600 w.rows).toList == (LeanVM.Protocol.Digest256.toBytes root).toList &&
+    (LeanDa.commitCodewords keccakF w.rows).toList == (LeanVM.Protocol.Digest256.toBytes root).toList &&
     w.rows.all fun row => (dual.zip row).foldl (fun acc (v, x) => acc + v * x) 0 == 0
 
 /-- Every raw signature of a kind verifies, and every claim of the kind is held as often as it is

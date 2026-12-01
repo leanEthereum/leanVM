@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.CInv
 public import LeanVM.Guest.B1.Whir.CRounds
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Fold rounds, backwards
 
@@ -53,7 +55,7 @@ theorem runTc_sampleE_some {f : E → VerifierProgram α} {st : TSt} {r : α × 
 theorem runTc_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc ((VerifierProgram.grindProofOfWork b).bind f) st = some r) :
     ∃ n xs, st.stream = n :: xs ∧ st.ground = none ∧
-      powOk b (Keccak.lane (st.sponge.nonceState n) 2) = true ∧
+      powOk b (State.getD (st.sponge.nonceState n) 2) = true ∧
       runTc (f ()) ⟨⟨capOf (st.sponge.nonceState n), []⟩, some (challengeOf (st.sponge.nonceState n)),
         xs, st.openings, st.roots⟩ = some r := by
   unfold VerifierProgram.grindProofOfWork at h

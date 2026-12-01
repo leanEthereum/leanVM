@@ -11,6 +11,8 @@ public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.B1.Common.Basic
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The sponge, as commands
 
@@ -99,7 +101,7 @@ def blockIn (P : List E) (b : Nat) (S : Fin 13 → E) (c : Fin 13) : E :=
 permuted, in the next block's layout (the last in the even one). -/
 def spongeSt (P : List E) (B : Nat) : Nat → Fin 13 → E
   | 0 => 0
-  | b + 1 => cellsOfState (keccakF1600 (stateOfCells (blockIn P b (spongeSt P B b)) (inLayout b)))
+  | b + 1 => cellsOfState (keccakF (stateOfCells (blockIn P b (spongeSt P B b)) (inLayout b)))
       (outLayout B b)
 
 /-- The last state's first two cells are the digest's. -/
@@ -167,8 +169,8 @@ private theorem out_iff {vs : List E} (ho : vs.length = 1 ∨ vs.length = 2) {I 
     {i o : Bool} :
     (∃ oc : KeccakOutputCells, vs.length = oc.cellCount ∧
       KeccakCellsRelation I i (cells13 vs) o oc) ↔
-      vs = [cellsOfState (keccakF1600 (stateOfCells I i)) o 0,
-        cellsOfState (keccakF1600 (stateOfCells I i)) o 1].take vs.length := by
+      vs = [cellsOfState (keccakF (stateOfCells I i)) o 0,
+        cellsOfState (keccakF (stateOfCells I i)) o 1].take vs.length := by
   match vs, ho with
   | [_], _ =>
     refine ⟨fun ⟨_, h, hk⟩ => by simpa [cells13] using hk 0 (by omega), fun h => ⟨.one, rfl, ?_⟩⟩

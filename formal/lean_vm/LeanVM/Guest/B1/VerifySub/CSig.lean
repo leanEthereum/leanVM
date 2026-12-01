@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.VerifySub.H.KFacts
 public import LeanVM.Guest.B1.VerifySub.H.KidsB
 public import LeanVM.Guest.B1.VerifySub.H.Sig
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The honest valuation's data
 
@@ -250,7 +252,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Dige
   have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := vsStreamW c.proof.stream) (by omega)
     (fun k hk ↦ hws k (by omega))
   rw [vs_seedCap (rd := rd) (w := w) hl (seed := seed) (pi := statementDigest seed c.statement)
-    rfl rfl rfl rfl, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput seed (statementDigest seed
+    rfl rfl rfl rfl, st8, st8', st9, show (⟨capOf (keccakF (seedInput seed (statementDigest seed
     c.statement))), []⟩ : Fs) = seedFs seed (statementDigest seed c.statement) from rfl,
     ← S.sR_eq] at hroot
   have hOod : vsOodSt rd w (vsArgs seed c sqE outE) ((vsStreamW c.proof.stream).getD 10 0) =

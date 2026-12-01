@@ -4,6 +4,8 @@ public import Statement.Prover.Prove
 public import Statement.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanVM: knowledge soundness and completeness
 
@@ -37,7 +39,7 @@ open scoped ENNReal
 
 /-- **The leanVM verifier** over a permutation `π` in any monad `m`, Keccak-256 the sponge over
 `π`: does `proof` show that `program` runs on `input`? -/
-def leanVmVerifier {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+def leanVmVerifier {m : Type → Type} [Monad m] (π : State → m State)
     (program : LeanIsaProgram) (input : PublicInput) (proof : Proof) : m Bool :=
   verifyWith π (bytecodeWords program) (publicInputDigest input) proof
 
@@ -100,7 +102,7 @@ noncomputable def knowledgeSoundnessExperiment (adversary : RandomPermutationAdv
 
 /-- The permutation queries of a transcript and their answers, oldest first: its coins left out. -/
 def permutationQueries (transcript : OracleQueryLog) : List
-    (PermutationQuery KeccakState × KeccakState) :=
+    (PermutationQuery State × State) :=
   transcript.filterMap fun
     | ⟨.inl _, _⟩ => none
     | ⟨.inr q, y⟩ => some (q, y)

@@ -18,6 +18,8 @@ import FastFields.FieldWords
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Potential
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The verifier against the random oracles
 
@@ -61,12 +63,12 @@ variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakC
 def implH : Bytes → r Digest256 := fun x ↦ impl (.inl x)
 
 /-- The permutation an implementation answers. -/
-def implF : KeccakState → r KeccakState := fun s ↦ impl (.inr s)
+def implF : State → r State := fun s ↦ impl (.inr s)
 
 theorem simulateQ_queryH (x : Bytes) : simulateQ impl (callKeccak256 x) = implH impl x := by
   simp [callKeccak256, implH]
 
-theorem simulateQ_queryF (s : KeccakState) : simulateQ impl (callKeccakF1600 s) = implF impl s := by
+theorem simulateQ_queryF (s : State) : simulateQ impl (callKeccakF1600 s) = implF impl s := by
   simp [callKeccakF1600, implF]
 
 theorem simulateQ_climb :
@@ -170,7 +172,7 @@ theorem simulateQ_run :
       · simp
     · simp
 
-theorem simulateQ_runProof (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) :
+theorem simulateQ_runProof (P : VerifierProgram Bool) (seed : State) (π : Proof) :
     simulateQ impl (runProofWithHash callKeccak256 callKeccakF1600 P seed π) =
       runProofWithHash (implH impl) (implF impl) P seed π := by
   simp only [runProofWithHash, simulateQ_bind, simulateQ_run]
@@ -201,18 +203,18 @@ end Commute
 /-- The answers of a log, as an implementation of the oracles in `Option`. -/
 def lookImpl (ℓ : Log) : QueryImpl KeccakCalls Option := logLookup ℓ
 
-theorem logLookup_of_prefix {ℓ ℓ' : Log} (hp : ℓ <+: ℓ') {t : Bytes ⊕ KeccakState}
+theorem logLookup_of_prefix {ℓ ℓ' : Log} (hp : ℓ <+: ℓ') {t : Bytes ⊕ State}
     {v : KeccakCalls.Range t} (h : logLookup ℓ t = some v) : logLookup ℓ' t = some v := by
   rcases t with x | s
   · exact lookH_of_prefix hp h
   · exact lookF_of_prefix hp h
 
-theorem logLookup_logRecord_self {ℓ : Log} {t : Bytes ⊕ KeccakState} (h : logLookup ℓ t = none)
+theorem logLookup_logRecord_self {ℓ : Log} {t : Bytes ⊕ State} (h : logLookup ℓ t = none)
     (u : KeccakCalls.Range t) : logLookup (logRecord ℓ t u) t = some u := by
   rw [logLookup_logRecord ℓ t u h t]
   simp
 
-theorem prefix_logRecord (ℓ : Log) (t : Bytes ⊕ KeccakState) (u : KeccakCalls.Range t) :
+theorem prefix_logRecord (ℓ : Log) (t : Bytes ⊕ State) (u : KeccakCalls.Range t) :
     ℓ <+: logRecord ℓ t u := by
   rcases t with x | s <;> exact List.prefix_append _ _
 

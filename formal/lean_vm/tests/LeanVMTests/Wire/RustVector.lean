@@ -1,6 +1,8 @@
 import LeanVM.Wire.Spec
 import Statement.Keccak
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The wire encoding on the Rust test's vector
 
@@ -54,7 +56,7 @@ def fields (p : Proof) : List (List UInt8) × List (List (ℕ × List K × List 
 
 /-- Decoding with Keccak-256 over Keccak-f[1600], as the deployed verifier does. -/
 def decode (bytes : Bytes) : Option Proof :=
-  Proof.fromBytes (m := Id) (fun s ↦ pure (keccakF1600 s)) bytes
+  Proof.fromBytes (m := Id) (fun s ↦ pure (keccakF s)) bytes
 
 #guard proof.toBytes.length = (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32
 

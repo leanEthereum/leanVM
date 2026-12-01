@@ -11,6 +11,8 @@ module
 public import Statement.LeanVmGuestProver
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -20,12 +22,12 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- The batching transcript's initial state (`FiatShamirState::from_label`), as `batch` computes it
 over Keccak-f[1600]; the guest program bakes it (`AGG_SEED_*`). -/
-def batchSeed : KeccakState := keccakF1600 (seedInput (keccak256 batchingLabel) (Vector.replicate 4 0))
+def batchSeed : State := keccakF (seedInput (keccak256 batchingLabel) (Vector.replicate 4 0))
 
 /-- `batch`'s transcript over Keccak-f[1600] from `batchSeed`, without its checks on the children
 and the hints (`batch_eq_some_iff`). -/
 def batchCore (cs : List ChildClaims) (h : BatchingHints) : Option BytecodeClaim :=
-  Id.run ((batchWith.go (m := Id) keccakF1600 cs h).run' ⟨batchSeed, [], none⟩)
+  Id.run ((batchWith.go (m := Id) keccakF cs h).run' ⟨batchSeed, [], none⟩)
 
 /-- What `batch` checks of the children and the hints, for points of `vars` coordinates. -/
 def BatchChecks (vars : ℕ) (cs : List ChildClaims) (h : BatchingHints) : Prop :=
@@ -116,7 +118,7 @@ noncomputable def nodeBatchingProgram (deferredClaimCheck : BytecodeClaim → Pr
 /-- **The batching transcript run**, over a permutation `π` in any monad: from the seed
 `π(H(label) ‖ 0)`, `H` Keccak-256 over `π` (`FiatShamirState::from_label`; the guest program bakes
 its capacity, `AGG_SEED_*`, `crates/aggregation/src/placeholders.rs`), the program on the proof. -/
-noncomputable def runBatching {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+noncomputable def runBatching {m : Type → Type} [Monad m] (π : State → m State)
     (program : VerifierProgram Bool) (proof : Proof) : m Bool := do
   let seed ← π (seedInput (← keccak256With π batchingLabel) (Vector.replicate 4 0))
   runProof π program seed proof

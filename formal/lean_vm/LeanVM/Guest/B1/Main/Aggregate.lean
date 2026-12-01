@@ -16,6 +16,8 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `aggregate_claims` (TRIAGE G #97)
 
@@ -474,7 +476,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (hm : MemOk rd)
   have q1 : σ (.n (val% «aggregate_claims» "fs_perm.nxt[1]")) = cellsOfState (aggN cs (aggHints rd σ).lambdaGrindNonce) false 1 :=
     q 1 (by omega)
   have hpowOk : powOk Batch.batchLambdaGrindBits
-      (Keccak.lane (aggN cs (aggHints rd σ).lambdaGrindNonce) 2) = true := by
+      (State.getD (aggN cs (aggHints rd σ).lambdaGrindNonce) 2) = true := by
     have := (grindOk_iff (s := aggAbs cs) (bits := 2) (by omega)
       (aggHints rd σ).lambdaGrindNonce).mpr (by rw [← aggN, ← q1]; exact hpow)
     exact this.resolve_left (by omega)

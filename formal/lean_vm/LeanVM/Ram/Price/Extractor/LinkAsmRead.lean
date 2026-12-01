@@ -5,6 +5,8 @@ public import LeanVM.Ram.Extractor.CompiledEntry
 public meta import Lean.Elab.Tactic
 import LeanVM.Facts.Encode
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Compiled prices: the extractor's input read
 
@@ -266,17 +268,17 @@ theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (CostMachine.encode
   ops3
   kit_omega [read_atoms]
 
-theorem readState_price {i : ℕ} {x : KeccakState} (h : At A i (CostMachine.encode x))
+theorem readState_price {i : ℕ} {x : State} (h : At A i (CostMachine.encode x))
     (hA : A.size < 2 ^ 190) : readState.c0.price A i ≤ 23800 := by
-  have hl : (x.toList.flatMap CostMachine.encode).length = 25 := by
-    rw [← CostMachine.encode_vector]; exact len_state x
-  rw [CostMachine.encode_vector] at h
+  have hl : ((List.ofFn x.get).flatMap CostMachine.encode).length = 25 := by
+    rw [← CostMachine.encode_fun]; exact len_state x
+  rw [show CostMachine.encode x = CostMachine.encode x.get from rfl, CostMachine.encode_fun] at h
   have hs := at_le_size h
   have hr := readU64s_at h
   have hc := readU64s_price hA _ _ h
-  rw [Vector.length_toList] at hr hc
+  rw [List.length_ofFn] at hr hc
   rw [readState.c0.price_eq, hr]
-  simp only [List.size_toArray, Vector.length_toList, ↓reduceDIte]
+  simp only [List.size_toArray, List.length_ofFn, ↓reduceDIte]
   ops3
   kit_omega [read_atoms]
 
@@ -488,12 +490,12 @@ theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (CostMachin
 
 /-! ## The extractor's input -/
 
-theorem len_query (q : PermutationQuery KeccakState × KeccakState) :
+theorem len_query (q : PermutationQuery State × State) :
     (CostMachine.encode q).length = 51 := by
   obtain ⟨q, y⟩ := q
   cases q <;> simp [CostMachine.encode]
 
-theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakState}
+theorem readQuery_price {i : ℕ} {q : PermutationQuery State × State}
     (h : At A i (CostMachine.encode q)) (hA : A.size < 2 ^ 190) :
     readQuery.c0.price A i ≤ 48500 := by
   have hs := at_le_size h
@@ -524,12 +526,12 @@ theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakSta
     kit_omega [read_atoms]
 
 theorem readQueries_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List (PermutationQuery KeccakState × KeccakState)) i, At A i (l.flatMap CostMachine.encode) →
+    ∀ (l : List (PermutationQuery State × State)) i, At A i (l.flatMap CostMachine.encode) →
       readQueries.c0.price A l.length i ≤ 1000 * (l.flatMap CostMachine.encode).length + 200 :=
   loop_price (fun n i ↦ readQueries.c0.price A n i) 1000 200
     (fun i ↦ by rw [readQueries.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
-      have hl := length_le_flatMap (fun x : PermutationQuery KeccakState × KeccakState ↦ by
+      have hl := length_le_flatMap (fun x : PermutationQuery State × State ↦ by
         rw [len_query]; omega) xs
       rw [At.append, len_query] at h
       simp only [List.length_append, len_query] at hs
@@ -684,7 +686,7 @@ theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput
     rw [show ∀ a b : ℕ, a + 4 + 1 + b = a + 4 + (b + 1) from fun _ _ ↦ by omega]
     exact h4
   have hs := at_le_size h4'
-  have hq := length_le_flatMap (fun x : PermutationQuery KeccakState × KeccakState ↦ by
+  have hq := length_le_flatMap (fun x : PermutationQuery State × State ↦ by
     rw [len_query]; omega) (permutationQueries T)
   have c1 := readProgram_price h0 hA'
   have c2 := readK4_price h1 hA'

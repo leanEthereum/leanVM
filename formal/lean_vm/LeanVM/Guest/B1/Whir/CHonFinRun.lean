@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Whir.Vanish
 public import LeanVM.Guest.B1.Whir.HsScale
 public import LeanVM.Guest.B1.Whir.CHonFields0
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The finish's run facts
 
@@ -48,7 +50,7 @@ theorem sqCount_mul {P q : ℕ} (hP : 1 ≤ P) : q ≤ sqCount P q * P := by
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR

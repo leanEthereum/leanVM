@@ -17,6 +17,8 @@ import LeanVM.Guest.Data.ValNames.«claim_list_chain»
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `claim_list_digest`, placed
 
@@ -369,7 +371,7 @@ theorem chain_core {entries chain : E} {n : ℕ} (D : Digest256) (hz0 : StateAt 
 /-! ## The chain buffer -/
 
 /-- A state's thirteen cells. -/
-def stCells (S : KeccakState) : List E := List.ofFn (cellsOfState S false)
+def stCells (S : State) : List E := List.ofFn (cellsOfState S false)
 
 /-- **The chain buffer's honest words**: the state after each of the first `a + b + 1` frames
 (`a` big frames, then `b` groups). -/

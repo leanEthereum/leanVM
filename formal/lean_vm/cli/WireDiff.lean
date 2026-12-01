@@ -1,6 +1,8 @@
 import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `wire-diff`: the proof's wire encoding on byte files
 
@@ -42,7 +44,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Cli
 
 /-- Keccak-f[1600] in `Id`, the permutation decoding hashes with. -/
-def permutation (state : KeccakState) : Id KeccakState := pure (keccakF1600 state)
+def permutation (state : State) : Id State := pure (keccakF state)
 
 /-- The plain rendering of a proof. -/
 def plain (proof : Proof) : List UInt8 :=

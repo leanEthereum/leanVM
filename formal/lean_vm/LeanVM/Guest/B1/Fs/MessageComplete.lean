@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Fs.MessageSound
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«opening_message__L»
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `opening_message`: completeness
 
@@ -30,7 +32,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The tail's values, by offset from `omE n`; `S0` the last group's permutation, `S1` the
 nonce's. -/
-def omTailVal (n nonce : ℕ) (S0 S1 : KeccakState) (nn : E) (d : ℕ) : E :=
+def omTailVal (n nonce : ℕ) (S0 S1 : State) (nn : E) (d : ℕ) : E :=
   if nonce = 0 then
     if n - 4 * omK n = 4 then cellsOfState S0 false (fin13 d)
     else if d = 0 then word 1 0 else if d < 5 then 0 else cellsOfState S0 false (fin13 (d - 5))
@@ -45,7 +47,7 @@ def omTailVal (n nonce : ℕ) (S0 S1 : KeccakState) (nn : E) (d : ℕ) : E :=
     else if d < 8 then 0 else cellsOfState S1 false (fin13 (d - 8))
 
 /-- The returned values, by offset from the copies' start. -/
-def omFinVal (n nonce : ℕ) (S : KeccakState) (cur : E) (u : ℕ) : E :=
+def omFinVal (n nonce : ℕ) (S : State) (cur : E) (u : ℕ) : E :=
   if u = 0 then cellsOfState S false 0 else if u = 1 then cellsOfState S false 1
   else if u < 7 then cellsOfState S false (fin13 (u + 6))
   else if u = 7 then word (2 ^ (n + nonce)) 0 else cur * word (2 ^ (n + nonce)) 0

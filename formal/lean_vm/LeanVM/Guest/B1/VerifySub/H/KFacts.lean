@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.VerifySub.H.Keccak
 public import LeanVM.Guest.B1.KeccakGkr.VkCH
 public import LeanVM.Guest.B1.KeccakGkr.VkCHon
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The Keccak reduction's end, the deferred claim
 
@@ -85,7 +87,7 @@ theorem ringSt_eq (hbl : bytecode.length = 2 ^ 23) :
 theorem fresh_eq (hbl : bytecode.length = 2 ^ 23) :
     c.freshClaim = ⟨S.rG.2.1.take 19 ++ S.H.slots, S.H.bv⟩ := by
   obtain ⟨hok, -, -, -⟩ := S.H_run hbl
-  have h := hok.hbv ⟨⟨default, [], none⟩, [], [], []⟩
+  have h := hok.hbv ⟨⟨State.zero, [], none⟩, [], [], []⟩
   have hlb : S.H.L.logBytecode = 19 := logBytecode_eq hbl _ _
   rw [hlb] at h
   simp only [ChildSegs.H, claimedBytecodeValue, VerifierProgram.require] at h

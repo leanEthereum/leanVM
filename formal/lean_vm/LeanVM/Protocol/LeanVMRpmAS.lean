@@ -18,6 +18,8 @@ import Common.Linear
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Analysis.Complex.ExponentialBounds
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -48,7 +50,7 @@ open scoped ENNReal
 the ones it returned an execution on give the same execution. -/
 theorem Protocol.EndToEnd.Sound.extractAS_mono (D : NearDecoder) {prog : LeanIsaProgram}
     {input : PublicInput} {H : Bytes → Option Digest256} {keys : List Bytes}
-    {F F' : KeccakState → Option KeccakState}
+    {F F' : State → Option State}
     {π : Proof} {t : Execution prog}
     (h : Protocol.EndToEnd.Sound.extractAS D prog input H keys F π = some t)
     (hF : ∀ x y, F x = some y → F' x = some y) :

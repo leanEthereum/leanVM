@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Common.Run
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The inline Fiat-Shamir helpers
 
@@ -152,7 +154,7 @@ theorem holds_challengeT (s0 : V) (b : ℕ) (next : Prop) (kret : List E → Pro
 
 /-- **`challenge_from_state`**: on the cell `0` of a state, the template's challenge is
 `challengeOf` of the state. -/
-theorem challengeT_value {s0 : V} {b : ℕ} {S : KeccakState} (h : ChallengeOk σ s0 b)
+theorem challengeT_value {s0 : V} {b : ℕ} {S : State} (h : ChallengeOk σ s0 b)
     (h0 : σ s0 = cellsOfState S false 0) : σ (.n b) = challengeOf S := by
   rw [h, h0, Keccak.challengeOf_cells]
 
@@ -185,7 +187,7 @@ are. -/
 theorem keccak13_mk {ins outs : List V} {i o : Bool} (hi : ins.length = 13)
     (ho : outs.length = 13)
     (hw : ∀ c, cells13 (outs.map σ) c =
-      cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o c) :
+      cellsOfState (keccakF (stateOfCells (cells13 (ins.map σ)) i)) o c) :
     (Atom.keccak ins outs i o).Holds rd σ :=
   (keccak_holds_13 ho).mpr ⟨hi, ho, fun c _ => hw c⟩
 

@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Whir.Level
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A non-final level, soundly
 
@@ -146,7 +148,7 @@ theorem osLevelMid_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   have hgq := hcal.gc queryGrind m.2.k (.n m.2.pow0) (.n osTabs) (by decide) hwt hoG
   obtain ⟨gok, hch, -⟩ := grindSqueeze_cells (s := S) (bits := queryGrind) (by decide) nn _ _
     hC.word0 hC.pow0 hgq
-  have hpow1 : powOk queryGrind (Keccak.lane (S.nonceState nn) 2) = true :=
+  have hpow1 : powOk queryGrind (State.getD (S.nonceState nn) 2) = true :=
     gok.resolve_left (by decide)
   -- the positions
   have hsq5 := hF.sq5

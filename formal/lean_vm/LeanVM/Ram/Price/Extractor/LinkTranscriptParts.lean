@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkTranscript
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Compiled prices: the transcript's parts from the empty dictionary
 
@@ -26,7 +28,7 @@ open LeanVM.Protocol.KeccakHash (rate)
 
 public section
 
-variable (qs : List (PermutationQuery KeccakState × KeccakState))
+variable (qs : List (PermutationQuery State × State))
 
 theorem vals_fwdIndexD_empty : Vals (fwdIndexD qs Dict.empty) 2 :=
   vals_fwdIndexD qs (vals_empty 2)

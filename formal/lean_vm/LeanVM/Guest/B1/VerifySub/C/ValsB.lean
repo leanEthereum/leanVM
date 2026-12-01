@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.VerifySub.Lam
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The back, honestly
 
@@ -33,7 +35,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- The ring map grind's permutation: the nonce `n` absorbed into the capacity `cap`. -/
-def vsMapSt (cap : List E) (n : E) : KeccakState := (⟨cap, []⟩ : Fs).nonceState n
+def vsMapSt (cap : List E) (n : E) : State := (⟨cap, []⟩ : Fs).nonceState n
 
 /-- The ring map's sixteen challenges: the grind's challenge, then fifteen squeezed. -/
 def vsRchs (cap : List E) (n : E) : List E :=

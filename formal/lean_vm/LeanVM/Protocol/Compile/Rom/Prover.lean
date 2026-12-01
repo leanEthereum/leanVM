@@ -14,6 +14,8 @@ public import Statement.Prover.Run
 public import LeanVM.Protocol.WithHash
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The honest prover against the random oracles
 
@@ -54,7 +56,7 @@ open OracleComp OracleSpec
 
 section ProverM
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
 
 /-- The honest prover from a history `h` at sponge `sp`, the trees of the commitments so far `cs`
 (`proveFrom`): each commitment's tree built once, the openings read from it. -/
@@ -91,7 +93,7 @@ def proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
       pure (r.map fun t ↦ (t.1, ps.map tree.opening :: t.2))
 
 /-- **The honest prover**, with the hash and the permutation in any monad (`prove`). -/
-def proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ) : m (Option
+def proveM (P : VerifierProgram Bool) (S : Strategy) (seed : State) (fuel : ℕ) : m (Option
     Proof) := do
   let r ← proveFromM H F S fuel P ⟨seed, [], none⟩ [] []
   pure (r.map fun t ↦ ⟨t.1, t.2⟩)
@@ -106,7 +108,7 @@ def treesOf (H : Bytes → Digest256) (cs : List (ℕ × ℕ × Word)) : List Tr
 
 section Pure
 
-variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
+variable (H : Bytes → Digest256) (F : State → State)
 
 theorem parentsM_id (level : Array Digest256) (n : ℕ) :
     parentsWithHash (m := Id) H level n = (Array.range n).map fun j ↦
@@ -263,7 +265,7 @@ theorem proveFromM_id (S : Strategy) (fuel : ℕ) {α : Type} :
         proveFromM_id S fuel]
 
 /-- **The `Id` instance is the honest prover.** -/
-theorem proveM_id (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ) :
+theorem proveM_id (P : VerifierProgram Bool) (S : Strategy) (seed : State) (fuel : ℕ) :
     proveM (m := Id) H F P S seed fuel = prove H F P S seed fuel := by
   show (proveFromM (m := Id) H F S fuel P ⟨seed, [], none⟩ [] (treesOf H (commits []))).map _ = _
   rw [proveFromM_id]
@@ -358,7 +360,7 @@ theorem simulateQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
       rw [simulateQ_proveFromM S fuel]
 
 /-- **The prover commutes with simulation.** -/
-theorem simulateQ_proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ) :
+theorem simulateQ_proveM (P : VerifierProgram Bool) (S : Strategy) (seed : State) (fuel : ℕ) :
     simulateQ impl (proveM callKeccak256 callKeccakF1600 P S seed fuel) =
       proveM (implH impl) (implF impl) P S seed fuel := by
   simp only [proveM, simulateQ_bind, simulateQ_proveFromM, simulateQ_pure]
@@ -368,20 +370,20 @@ end Commute
 /-! ## From a log's answers to a hash function and a permutation -/
 
 /-- A hash function and a permutation, as an implementation of the oracles in `Id`. -/
-def totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) : QueryImpl KeccakCalls Id
+def totalImpl (H : Bytes → Digest256) (F : State → State) : QueryImpl KeccakCalls Id
   | .inl x => H x
   | .inr s => F s
 
-theorem implH_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
+theorem implH_totalImpl (H : Bytes → Digest256) (F : State → State) :
     implH (totalImpl H F) = H := rfl
 
-theorem implF_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
+theorem implF_totalImpl (H : Bytes → Digest256) (F : State → State) :
     implF (totalImpl H F) = F := rfl
 
 /-- **From the log to a hash function and a permutation.** A computation that returns `r` when
 every query is answered by the log `ℓ` returns `r` when every query is answered by a hash
 function and a permutation that agree with the log. -/
-theorem simulateQ_id_of_look {β : Type} (ℓ : Log) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
+theorem simulateQ_id_of_look {β : Type} (ℓ : Log) (H : Bytes → Digest256) (F : State → State)
     (hH : ∀ x u, lookH ℓ x = some u → H x = u) (hF : ∀ s u, lookF ℓ s = some u → F s = u)
     (oa : OracleComp KeccakCalls β) :
     ∀ r : β, simulateQ (lookImpl ℓ) oa = some r → simulateQ (totalImpl H F) oa = r := by
@@ -596,7 +598,7 @@ theorem isTotalQueryBound_proveFromM (S : Strategy) (fuel height : ℕ) {α : Ty
 /-- **The honest prover's queries**: at most `n · proverFactor height fuel` for a program of
 cost `n` at `height`. -/
 theorem isTotalQueryBound_proveM {P : VerifierProgram Bool} {height n : ℕ} (hP : P.CostLE height n)
-    (S : Strategy) (seed : KeccakState) (fuel : ℕ) :
+    (S : Strategy) (seed : State) (fuel : ℕ) :
     IsTotalQueryBound (proveM callKeccak256 callKeccakF1600 P S seed fuel) (n * proverFactor height fuel) := by
   unfold proveM
   rw [← Nat.add_zero (n * _)]

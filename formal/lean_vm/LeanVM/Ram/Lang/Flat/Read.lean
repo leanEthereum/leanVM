@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Lang.Flat.Parse
 import LeanVM.Facts.Encode
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The input readers, for the compiler
 
@@ -95,11 +97,11 @@ def readK4 (a : Array ℕ) (i : ℕ) : Option ((Fin 4 → K) × ℕ) :=
   | none => none
 
 /-- A Keccak state: `25` lanes. -/
-def readState (a : Array ℕ) (i : ℕ) : Option (KeccakState × ℕ) :=
+def readState (a : Array ℕ) (i : ℕ) : Option (State × ℕ) :=
   match readU64s a 25 i with
   | some (r, j) =>
     let v := r.toArray
-    if h : v.size = 25 then some (⟨v, h⟩, j) else none
+    if h : v.size = 25 then some (ofLanesVector ⟨v, h⟩, j) else none
   | none => none
 
 /-- A Keccak digest: `4` lanes. -/
@@ -241,7 +243,7 @@ def readProgram (a : Array ℕ) (i : ℕ) : Option (LeanIsaProgram × ℕ) :=
 /-! ## The extractor's input -/
 
 /-- A permutation query and its answer. -/
-def readQuery (a : Array ℕ) (i : ℕ) : Option ((PermutationQuery KeccakState × KeccakState) × ℕ) :=
+def readQuery (a : Array ℕ) (i : ℕ) : Option ((PermutationQuery State × State) × ℕ) :=
   match a[i]? with
   | some 0 =>
     match readState a (i + 1) with
@@ -261,7 +263,7 @@ def readQuery (a : Array ℕ) (i : ℕ) : Option ((PermutationQuery KeccakState 
 
 /-- `n` permutation queries. -/
 def readQueries (a : Array ℕ) :
-    ℕ → ℕ → Option (List (PermutationQuery KeccakState × KeccakState) × ℕ)
+    ℕ → ℕ → Option (List (PermutationQuery State × State) × ℕ)
   | 0, i => some ([], i)
   | n + 1, i =>
     match readQuery a i with
@@ -332,7 +334,7 @@ def readProof (a : Array ℕ) (i : ℕ) : Option (Proof × ℕ) :=
 /-- **The extractor's input**: the program, the public input, the permutation queries, the
 proof. -/
 def readExtractorInput (a : Array ℕ) :
-    Option (LeanIsaProgram × PublicInput × List (PermutationQuery KeccakState × KeccakState) ×
+    Option (LeanIsaProgram × PublicInput × List (PermutationQuery State × State) ×
       Proof) :=
   match readProgram a 0 with
   | some (prog, i₁) =>
@@ -398,9 +400,9 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
   cases x <;> rfl
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
 @[simp] theorem len_k3 (x : (K × K) × K) : (CostMachine.encode x).length = 3 := rfl
-@[simp] theorem len_state (x : KeccakState) : (CostMachine.encode x).length = 25 := by
-  rw [CostMachine.encode_vector]
-  simp [List.length_flatMap]
+@[simp] theorem len_state (x : State) : (CostMachine.encode x).length = 25 := by
+  rw [show CostMachine.encode x = CostMachine.encode x.get from rfl, CostMachine.encode_fun]
+  simp
 @[simp] theorem len_digest (x : Digest256) : (CostMachine.encode x).length = 4 := by
   rw [CostMachine.encode_vector]
   simp [List.length_flatMap]
@@ -493,12 +495,12 @@ theorem readMemory_at {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (Cos
   simp only [readMemory, hr, List.size_toArray, List.length_ofFn, dite_true, vector_get_ofFn]
   rfl
 
-theorem readState_at {s : KeccakState} {i : ℕ} (h : At A i (CostMachine.encode s)) :
+theorem readState_at {s : State} {i : ℕ} (h : At A i (CostMachine.encode s)) :
     readState A i = some (s, i + (CostMachine.encode s).length) := by
-  rw [CostMachine.encode_vector] at h ⊢
+  rw [show CostMachine.encode s = CostMachine.encode s.get from rfl, CostMachine.encode_fun] at h ⊢
   have hr := readU64s_at h
-  rw [Vector.length_toList] at hr
-  simp only [readState, hr, List.size_toArray, Vector.length_toList, dite_true]
+  rw [List.length_ofFn] at hr
+  simp only [readState, hr, List.size_toArray, List.length_ofFn, dite_true]
   rfl
 
 theorem readDigest_at {s : Digest256} {i : ℕ} (h : At A i (CostMachine.encode s)) :
@@ -625,7 +627,7 @@ theorem readProgram_at {i : ℕ} {p : LeanIsaProgram} (h : At A i (CostMachine.e
   congr 2
   omega
 
-theorem readQuery_at {i : ℕ} {q : PermutationQuery KeccakState × KeccakState}
+theorem readQuery_at {i : ℕ} {q : PermutationQuery State × State}
     (h : At A i (CostMachine.encode q)) :
     readQuery A i = some (q, i + (CostMachine.encode q).length) := by
   obtain ⟨q, y⟩ := q
@@ -643,7 +645,7 @@ theorem readQuery_at {i : ℕ} {q : PermutationQuery KeccakState × KeccakState}
       readState_at h.2]
     cursor_eq
 
-theorem readQueries_at {l : List (PermutationQuery KeccakState × KeccakState)} {i : ℕ}
+theorem readQueries_at {l : List (PermutationQuery State × State)} {i : ℕ}
     (h : At A i (l.flatMap CostMachine.encode)) :
     readQueries A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
   many_at _ _ (fun _ ↦ rfl)

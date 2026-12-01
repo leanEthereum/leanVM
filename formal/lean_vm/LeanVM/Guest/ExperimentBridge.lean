@@ -4,6 +4,8 @@ public import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Guest.WithHash
 import LeanVM.Prover.Refine
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -34,8 +36,8 @@ open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermu
 /-- **The adversary run with its permutation queries recorded, the record forgotten**, is its run
 against the lazy permutation. -/
 theorem logged_run_forget {α : Type} (A : OracleComp RandomPermutationOracles α) :
-    ∀ (E : PermutationEdges KeccakState) (T : PermutationTranscript),
-      (fun p : α × (PermutationEdges KeccakState × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
+    ∀ (E : PermutationEdges State) (T : PermutationTranscript),
+      (fun p : α × (PermutationEdges State × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
         (simulateQ loggedRandomPermutationOracles A).run (E, T) =
       (simulateQ lazyRandomPermutationOracles A).run E := by
   induction A using OracleComp.inductionOn with
@@ -50,7 +52,7 @@ namespace Guest
 
 namespace Batch
 
-theorem runBatching_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+theorem runBatching_eq_withHash {m : Type → Type} [Monad m] (F : State → m State)
     (prog : VerifierProgram Bool) (proof : Proof) :
     runBatching F prog proof = runBatchingWithHash (keccak256With F) F prog proof := by
   simp only [runBatching, runBatchingWithHash, runProof_eq_withHash]
@@ -101,12 +103,12 @@ namespace Budget
 Keccak-256 and Keccak-f[1600]. -/
 theorem honestProofWithDeployedKeccak_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
     (t : Execution prog) (ρ fuel : ℕ) :
-    LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ fuel =
+    LeanVM.Prover.prove (m := Id) keccakF prog input t ρ fuel =
       honestProofWithDeployedKeccakWithHash proverWithHash prog input t ρ fuel := by
   simp only [honestProofWithDeployedKeccakWithHash,
     Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]
-  have h1 : implH deployedKeccakCalls = keccak256With (m := Id) keccakF1600 := by funext x; rfl
-  have h2 : implF deployedKeccakCalls = keccakF1600 := by funext x; rfl
+  have h1 : implH deployedKeccakCalls = keccak256With (m := Id) keccakF := by funext x; rfl
+  have h2 : implF deployedKeccakCalls = keccakF := by funext x; rfl
   rw [h1, h2]
   rfl
 

@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.History
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The replay
 
@@ -31,7 +33,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 
 section Replay
 
-variable (F : KeccakState → Option KeccakState)
+variable (F : State → Option State)
 
 /-- **The replay**: `xrun` with the permutation answered by `F`, the openings unverified, no
 history. -/
@@ -59,17 +61,17 @@ def replayU {α : Type} : VerifierProgram α → VerifierProgramState → Option
     | _, _ => none
 
 /-- The permutation inputs of absorbing a scalar: the waiting queue's, if it is full. -/
-def absorbIn (sp : Sponge) : List KeccakState :=
+def absorbIn (sp : Sponge) : List State :=
   if sp.pending.length = rateScalars then [duplexInput sp] else []
 
 /-- The permutation inputs of a squeeze: none if a grind's challenge waits. -/
-def squeezeIn (sp : Sponge) : List KeccakState :=
+def squeezeIn (sp : Sponge) : List State :=
   match sp.ground with
   | some _ => []
   | none => [duplexInput sp]
 
 /-- **The replay's permutation inputs**, in order, up to where it stops. -/
-def replayIn {α : Type} : VerifierProgram α → VerifierProgramState → List KeccakState
+def replayIn {α : Type} : VerifierProgram α → VerifierProgramState → List State
   | .ret _, _ => []
   | .fail, _ => []
   | .read k, s => match s.stream, s.sponge.ground with
@@ -110,7 +112,7 @@ def replayIn {α : Type} : VerifierProgram α → VerifierProgramState → List 
 
 variable {F}
 
-theorem absorb_congr {F' : KeccakState → Option KeccakState} {sp : Sponge} (x : E) (tag : ℕ)
+theorem absorb_congr {F' : State → Option State} {sp : Sponge} (x : E) (tag : ℕ)
     (h : ∀ y ∈ absorbIn sp, F' y = F y) :
     absorb (m := Option) F' sp x tag = absorb (m := Option) F sp x tag := by
   unfold absorb absorbIn at *
@@ -118,7 +120,7 @@ theorem absorb_congr {F' : KeccakState → Option KeccakState} {sp : Sponge} (x 
   · simp only [duplex, h (duplexInput sp) (by simp [hp])]
   · rfl
 
-theorem squeeze_congr {F' : KeccakState → Option KeccakState} {sp : Sponge}
+theorem squeeze_congr {F' : State → Option State} {sp : Sponge}
     (h : ∀ y ∈ squeezeIn sp, F' y = F y) :
     squeeze (m := Option) F' sp = squeeze (m := Option) F sp := by
   unfold squeeze squeezeIn at *
@@ -128,7 +130,7 @@ theorem squeeze_congr {F' : KeccakState → Option KeccakState} {sp : Sponge}
     simp only [hg] at h
     simp only [duplex, h (duplexInput sp) (by simp)]
 
-theorem absorbNonce_congr {F' : KeccakState → Option KeccakState} {sp sp' : Sponge} (n : E)
+theorem absorbNonce_congr {F' : State → Option State} {sp sp' : Sponge} (n : E)
     (habs : absorb (m := Option) F sp n dsPowNonce = some sp')
     (h : ∀ y ∈ absorbIn sp ++ [duplexInput sp'], F' y = F y) :
     absorbNonce (m := Option) F' sp n = absorbNonce (m := Option) F sp n := by
@@ -184,7 +186,7 @@ theorem openPhaseWithHash_rows {H : Bytes → Option Digest256} {root : Digest25
   · simp [pure] at h
 
 /-- **Where the extracted run returns, the replay returns the same value and state.** -/
-theorem replayU_of_xrun (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+theorem replayU_of_xrun (H : Bytes → Option Digest256) (F : State → Option State)
     {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h : List Ev) {a : α}
       {s' : VerifierProgramState} {hist : List Ev},
@@ -246,7 +248,7 @@ theorem replayU_of_xrun (H : Bytes → Option Digest256) (F : KeccakState → Op
     · simp at hx
 
 /-- **Answers that agree on the replay's inputs give the same replay.** -/
-theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
+theorem replayU_congr {F F' : State → Option State} {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState),
       (∀ x ∈ replayIn F p s, F' x = F x) → replayU F' p s = replayU F p s
   | .ret _, _, _ => rfl
@@ -425,7 +427,7 @@ theorem replayU_answered {α : Type} :
     · simp at h
 
 /-- **A replay returns the same on answers that extend its own.** -/
-theorem replayU_mono {F' : KeccakState → Option KeccakState} {α : Type} {p : VerifierProgram α}
+theorem replayU_mono {F' : State → Option State} {α : Type} {p : VerifierProgram α}
     {s : VerifierProgramState} {r : α × VerifierProgramState} (h : replayU F p s = some r)
     (hF : ∀ x v, F x = some v → F' x = some v) : replayU F' p s = some r := by
   rw [replayU_congr p s fun x hx ↦ ?_]
@@ -433,7 +435,7 @@ theorem replayU_mono {F' : KeccakState → Option KeccakState} {α : Type} {p : 
   · obtain ⟨v, hv⟩ := replayU_answered p s h x hx
     rw [hv, hF x v hv]
 
-theorem absorb_mono {F' : KeccakState → Option KeccakState} {sp sp' : Sponge} {x : E} {tag : ℕ}
+theorem absorb_mono {F' : State → Option State} {sp sp' : Sponge} {x : E} {tag : ℕ}
     (h : absorb (m := Option) F sp x tag = some sp') (hF : ∀ y v, F y = some v → F' y = some v) :
     absorb (m := Option) F' sp x tag = some sp' := by
   rw [absorb_congr x tag fun y hy ↦ ?_]

@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.Run
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.WithHashBridge
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Acceptance from the phases' runs
 
@@ -36,7 +38,7 @@ theorem require_true {c : Prop} [Decidable c] (h : c) : VerifierProgram.require 
 
 /-- **The deferring verifier accepts**, given its phases' runs. -/
 theorem deferred_accepts {bytecode : List K} {seed pi : Digest256} {c : BytecodeClaim} {s0 : Fs}
-    (hs0 : s0.Carries ⟨keccakF1600 (seedInput seed pi), [], none⟩)
+    (hs0 : s0.Carries ⟨keccakF (seedInput seed pi), [], none⟩)
     {L : Layout} {lir : ℕ} {xs0 : List E} {s1 : Fs}
     (h1 : RunsTo (readAnnouncedSizes bytecode) s0 xs0 (L, lir) s1)
     {level : Whir.Level} {rest : List Whir.Level}
@@ -86,7 +88,7 @@ theorem deferred_accepts {bytecode : List K} {seed pi : Digest256} {c : Bytecode
   have hrun : RunsWith (deferredFlat c bytecode pi) s0
       (xs0 ++ [x0, x1] ++ xsO ++ xsB ++ xsG ++ xsT ++ xsK ++ xsR ++ xsW) os [] true s8 roots' :=
     RunsWith.of_eq hrun0 rfl (by simp) (by simp) rfl rfl rfl rfl
-  obtain ⟨sp, -, hsp⟩ := hrun ⟨keccakF1600 (seedInput seed pi), [], none⟩ hs0 [] []
+  obtain ⟨sp, -, hsp⟩ := hrun ⟨keccakF (seedInput seed pi), [], none⟩ hs0 [] []
   simp only [List.append_nil] at hsp
   rw [← deferred_eq] at hsp
   rw [verifyDeferred_eq_withHash]

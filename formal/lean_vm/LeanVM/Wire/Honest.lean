@@ -8,6 +8,8 @@ public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Protocol.Compile.Rom.Prover
 public import LeanVM.Prover.Assemble
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Wire/HonestShape.lean
 section
 
@@ -859,7 +861,7 @@ theorem commits_append_single_of {hist : List Ev} {e : Ev} (he : commits [e] = [
 
 section Pure
 
-variable (h : Bytes → Digest256) (F : KeccakState → KeccakState) (S : Strategy) (fuel : ℕ)
+variable (h : Bytes → Digest256) (F : State → State) (S : Strategy) (fuel : ℕ)
 
 /-- **The honest prover's phases**: each opens one committed word's tree at positions within the
 wire bounds, the word well shaped, and there are at most as many as openings left. -/
@@ -1066,7 +1068,7 @@ open LeanVM.Prover (proveWithHash witness? witness?_spec isSome_witness?_iff cor
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
   {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
 
 /-- **The honest prover is the specification's** at the execution's witness, in any monad: on a
@@ -1081,7 +1083,7 @@ theorem proveWithHash_eq_proveM (hv : ValidExecution prog input t)
             (stackOf prog (traceSizes prog input t) (traceWitness prog input t))) seed fuel := by
   obtain ⟨W, hW, hspec⟩ := witness?_spec hv hcap
   simp only [proveWithHash, hW, hρ, and_self, ↓reduceIte]
-  refine congrArg (fun k : KeccakState → m (Option Proof) ↦
+  refine congrArg (fun k : State → m (Option Proof) ↦
     seedWithHash H F (bytecodeWords prog) (publicInputDigest input) >>= k)
     (funext fun seed ↦ ?_)
   rw [runScript_corr H F fuel _ (corr_honestScript hv hcap hρ hspec) seed, runScript_eq_proveM]
@@ -1131,7 +1133,7 @@ theorem id_run_eq {α : Type} (x : Id α) : Id.run x = x := rfl
 
 /-- **The honest prover at `Id` is the pure prover** `prove` with the strategy `leanVmProver`,
 from the seed. -/
-theorem proveWithHash_id_eq_prove (h : Bytes → Digest256) (F : KeccakState → KeccakState)
+theorem proveWithHash_id_eq_prove (h : Bytes → Digest256) (F : State → State)
     {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
     (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
     (fuel : ℕ) :
@@ -1148,14 +1150,14 @@ theorem proveWithHash_id_eq_prove (h : Bytes → Digest256) (F : KeccakState →
 
 section Abstract
 
-variable {h : Bytes → Digest256} {F : KeccakState → KeccakState} {S : Strategy}
+variable {h : Bytes → Digest256} {F : State → State} {S : Strategy}
   {P : VerifierProgram Bool} {fuel : ℕ} {Q : Bool → List (ℕ × ℕ) → ℕ → Prop}
 
 /-- **A proof of the pure honest prover is decodable**, for a winning strategy against a program
 whose openings are within the wire bounds and whose cost is at most `leanVmCost`. -/
 theorem prove_wireDecodable (h1 : ∀ chal, runI P S chal = some true)
     (h2 : ∀ chal, shapedI P S chal) (hw : Wired P [] wireMaxPhases Q)
-    (hc : P.CostLE costHeight leanVmCost) {seed : KeccakState} {p : Proof}
+    (hc : P.CostLE costHeight leanVmCost) {seed : State} {p : Proof}
     (hp : prove h F P S seed fuel = some p) : WireDecodable h p := by
   have hacc : S.AcceptsFrom P [] := Strategy.acceptsFrom_of_runFrom P [] h1 h2
   obtain ⟨⟨xs, os⟩, hpf, rfl⟩ := Option.map_eq_some_iff.mp hp
@@ -1170,7 +1172,7 @@ theorem prove_wireDecodable (h1 : ∀ chal, runI P S chal = some true)
 end Abstract
 
 /-- **The honest prover's proofs are decodable** with the hash they were proved with. -/
-theorem proveWithHash_wireDecodable {h : Bytes → Digest256} {F : KeccakState → KeccakState}
+theorem proveWithHash_wireDecodable {h : Bytes → Digest256} {F : State → State}
     {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ fuel : ℕ} {p : Proof}
     (hp : Prover.proveWithHash (m := Id) h F prog input t ρ fuel = some p) : WireDecodable h p := by
   by_cases hcond : ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4

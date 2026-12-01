@@ -3,6 +3,8 @@ import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
 import LeanVM.Prover.Fast.Verifier
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `leanvm-verify`: the deployed verifier on a proof's files
 
@@ -59,7 +61,7 @@ def verifyStructured (bytecode publicInput stream : List UInt8) (phases : ByteAr
 (`Proof.fromBytes`), and run `verify`; anything that does not decode is rejected. -/
 def verifyWire (bytecode publicInput proof : List UInt8) : Bool :=
   match decodeWords bytecode, decodeDigest publicInput,
-      Id.run (Proof.fromBytes (m := Id) keccakF1600 proof) with
+      Id.run (Proof.fromBytes (m := Id) keccakF proof) with
   | some words, some digest, some π => verify words digest π
   | _, _, _ => false
 
@@ -80,24 +82,24 @@ def runLog {α : Type} (total : ℕ) : VerifierProgram α → VerifierProgramSta
   | .fail, _, log => (none, log)
   | .read k, s, log => match s.stream, s.sponge.ground with
     | x :: xs, none =>
-      let sp := Id.run (absorb keccakF1600 s.sponge x dsObserve)
+      let sp := Id.run (absorb keccakF s.sponge x dsObserve)
       runLog total (k x) { s with sponge := sp, stream := xs } log
     | _, _ => (none, log)
   | .sample k, s, log =>
-    let (c, sp) := Id.run (squeeze keccakF1600 s.sponge)
+    let (c, sp) := Id.run (squeeze keccakF s.sponge)
     runLog total (k c) { s with sponge := sp } log
   | .grind bits k, s, log => match s.stream, s.sponge.ground with
     | n :: xs, none =>
       let log := { log with nonces := log.nonces.push (total - s.stream.length, bits) }
-      let (pow, sp) := Id.run (absorbNonce keccakF1600 s.sponge n)
+      let (pow, sp) := Id.run (absorbNonce keccakF s.sponge n)
       if powOk bits pow then runLog total k { s with sponge := sp, stream := xs } log
       else (none, log)
     | _, _ => (none, log)
   | .commit height width k, s, log => match s.stream, s.sponge.ground with
     | x0 :: x1 :: xs, none =>
       let log := { log with roots := log.roots.push (total - s.stream.length) }
-      let sp := Id.run (absorb keccakF1600 s.sponge x0 dsObserve)
-      let sp := Id.run (absorb keccakF1600 sp x1 dsObserve)
+      let sp := Id.run (absorb keccakF s.sponge x0 dsObserve)
+      let sp := Id.run (absorb keccakF sp x1 dsObserve)
       let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width)]
       runLog total k { s with sponge := sp, stream := xs, roots := roots } log
     | _, _ => (none, log)

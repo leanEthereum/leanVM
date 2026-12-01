@@ -3,6 +3,8 @@ module
 public import Statement.HashSignatures
 public import EthLib.Cryptography.Xmss
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanXMSS
 
@@ -26,15 +28,14 @@ open EthLib.Cryptography.Xmss (PublicKey SecretKey Signature Message Seed LeafIn
   signWith verifyWith)
 open EthLib.Cryptography.Xmss.Constants (LOG_LIFETIME)
 open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256LanesWith)
-open LeanVM.Semantics (KeccakState keccakF1600 stateToEthLib stateOfEthLib)
 
 /-! ## The hash -/
 
 /-- **leanXMSS's hash `H` over `π`**: EthLib's Keccak-256 of lanes, its sponge over `π`, each
 state carried to leanVM's layout and back. -/
-def xmssHash {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) :
+def xmssHash {m : Type → Type} [Monad m] (π : State → m State) :
     Array UInt64 → m Lanes4 :=
-  keccak256LanesWith fun s ↦ stateToEthLib <$> π (stateOfEthLib s)
+  keccak256LanesWith π
 
 /-- A 256-bit value as four lanes, least significant first: a claim's message, the key's seed. -/
 def lanesOfBits (value : BitVec 256) : Lanes4 :=
@@ -44,7 +45,7 @@ def lanesOfBits (value : BitVec 256) : Lanes4 :=
 /-- **leanXMSS verification as deployed**: EthLib's, its hash Keccak-256 over Keccak-f[1600]. -/
 def verifyWithKeccak (publicKey : PublicKey) (message : Message)
     (signature : Signature) : Bool :=
-  Id.run (verifyWith (xmssHash (m := Id) keccakF1600) publicKey message signature)
+  Id.run (verifyWith (xmssHash (m := Id) keccakF) publicKey message signature)
 
 /-! ## Signing requests, forgeries and transcripts -/
 

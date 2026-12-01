@@ -12,6 +12,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The frames
 
@@ -228,7 +230,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : 
   have hseed := vs_seedCap (rd := rd) (w := w) hl (seed := seed)
     (pi := statementDigest seed c.statement) rfl rfl rfl rfl
   have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := ws) (by omega) (fun k hk ↦ hws k (by omega))
-  rw [hseed, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput seed (statementDigest seed
+  rw [hseed, st8, st8', st9, show (⟨capOf (keccakF (seedInput seed (statementDigest seed
     c.statement))), []⟩ : Fs) = seedFs seed (statementDigest seed c.statement) from rfl,
     ← S.sR_eq] at hroot
   -- the out-of-domain sample

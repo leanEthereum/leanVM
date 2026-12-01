@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.CHonInv
 public import LeanVM.Guest.B1.Whir.CHonFields0
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A level against its row
 
@@ -37,7 +39,7 @@ structure LvB (c : OsCfg) (logN l : ℕ) (L : LvAt) : Prop where
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR

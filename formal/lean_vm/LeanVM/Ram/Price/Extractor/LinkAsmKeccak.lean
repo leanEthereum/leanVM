@@ -4,6 +4,8 @@ public import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmKeccak
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Compiled prices within the models: Keccak-f
 
@@ -43,7 +45,7 @@ theorem rot_price_le (x : UInt64) {n : ℕ} (hn : n < 2 ^ 64) :
   split <;> kit_omega
 
 /-- θ's column sum `x`. -/
-theorem thetaLam0_price_le (a : KeccakState) (x : Fin 5) : thetaD.c0.lam0.price a x ≤ 406 := by
+theorem thetaLam0_price_le (a : State) (x : Fin 5) : thetaD.c0.lam0.price a x ≤ 406 := by
   have h {k : ℕ} (hk : k < 2 ^ 64) := op_le_word (o := .add) (a := x.val) (b := k) (by omega) hk
   have := h (k := 5) (by decide)
   have := h (k := 10) (by decide)
@@ -54,7 +56,7 @@ theorem thetaLam0_price_le (a : KeccakState) (x : Fin 5) : thetaD.c0.lam0.price 
   kit_omega
 
 /-- θ's lane `i`. -/
-theorem thetaLam1_price_le (a : KeccakState) (c : Vector UInt64 5) (i : Fin 25) :
+theorem thetaLam1_price_le (a : State) (c : Vector UInt64 5) (i : Fin 25) :
     thetaD.c0.lam1.price a c i ≤ 599 := by
   have hi := i.isLt
   have := op_le_word (o := .add) (a := i.val) (b := 4) (by omega) (by decide)
@@ -67,7 +69,7 @@ theorem thetaLam1_price_le (a : KeccakState) (c : Vector UInt64 5) (i : Fin 25) 
   kit_omega
 
 /-- θ. -/
-theorem theta_price_le (a : KeccakState) : thetaD.c0.price a ≤ 31718 := by
+theorem theta_price_le (a : State) : thetaD.c0.price a ≤ 31718 := by
   rw [thetaD.c0.price_eq, length_ofFnFrom, length_ofFnFrom]
   grw [ofFnFrom_zero_le _ _ (by decide) fun x ↦ add_capture_le (thetaLam0_price_le a x),
     ofFnFrom_zero_le _ _ (by decide) fun i ↦ add_capture_le (thetaLam1_price_le a _ i)]
@@ -87,15 +89,15 @@ theorem rotsBelow_rhoTable : RotsBelow rhoTable := by
   · decide
 
 /-- ρπ's lane `j`: its source and rotation read, the source lane, the rotation. -/
-theorem rhoPiLam0_price_le (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) (t : KeccakState)
+theorem rhoPiLam0_price_le (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) (t : State)
     (j : Fin 25) : rhoPiD.c0.lam0.price pi rho t j ≤ 467 := by
-  have := rot_price_le (Keccak.lane t (pi.getD j 0)) (hr j)
+  have := rot_price_le (State.getD t (pi.getD j 0)) (hr j)
   rw [rhoPiD.c0.lam0.price_eq]
   simp only [arrGet, fetch, put, A] at *
   kit_omega
 
 /-- ρπ. -/
-theorem rhoPi_price_le (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) (t : KeccakState) :
+theorem rhoPi_price_le (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) (t : State) :
     rhoPiD.c0.price pi rho t ≤ 23696 := by
   rw [rhoPiD.c0.price_eq, length_ofFnFrom]
   grw [ofFnFrom_zero_le _ _ (by decide) fun j ↦ add_capture_le (rhoPiLam0_price_le pi hr t j)]
@@ -103,7 +105,7 @@ theorem rhoPi_price_le (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) (
   kit_omega
 
 /-- χι's lane `i`. -/
-theorem chiIotaLam0_price_le (b : KeccakState) (rc : UInt64) (i : Fin 25) :
+theorem chiIotaLam0_price_le (b : State) (rc : UInt64) (i : Fin 25) :
     chiIotaD.c0.lam0.price b rc i ≤ 507 := by
   have hi := i.isLt
   have h {o : LeanVM.Ram.Lang.PrimitiveOperation} {x y : ℕ} (hx : x < 64) (hy : y < 64)
@@ -123,7 +125,7 @@ theorem chiIotaLam0_price_le (b : KeccakState) (rc : UInt64) (i : Fin 25) :
   kit_omega
 
 /-- χι. -/
-theorem chiIota_price_le (b : KeccakState) (rc : UInt64) : chiIotaD.c0.price b rc ≤ 24684 := by
+theorem chiIota_price_le (b : State) (rc : UInt64) : chiIotaD.c0.price b rc ≤ 24684 := by
   rw [chiIotaD.c0.price_eq, length_ofFnFrom]
   grw [ofFnFrom_zero_le _ _ (by decide) fun i ↦ add_capture_le (chiIotaLam0_price_le b rc i)]
   simp only [loop, arrOfList, closure, A]
@@ -167,7 +169,7 @@ theorem rhoTable_price_le : rhoTable.c0.price ≤ 324760 := by
       have := (getD_le LeanVM.Parameters.keccakRho (i := LeanVM.Protocol.KeccakGkr.piInv j)
         (by have := piInv_lt j; omega) 0).trans (nth_mono (Nat.le_of_lt_succ (piInv_lt j)))
       have : call 0 = 21 := rfl
-      rw [rhoTable.c0.lam0.price_eq, Auto.LeanVM.Parameters.keccakRho.c0.price_eq]
+      rw [rhoTable.c0.lam0.price_eq]
       simp only [nth_eq] at *
       kit_omega)]
   simp only [loop, arrOfList, closure, A]
@@ -177,7 +179,7 @@ theorem rhoTable_price_le : rhoTable.c0.price ≤ 324760 := by
 
 /-- **Keccak-f's rounds within the model**. -/
 theorem keccakFD_price_le_of (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) :
-    ∀ (rcs : List UInt64) (a : KeccakState), keccakFDC.price pi rho rcs a ≤ keccakFDM rcs.length
+    ∀ (rcs : List UInt64) (a : State), keccakFDC.price pi rho rcs a ≤ keccakFDM rcs.length
   | [], a => by
     rw [keccakFDC.price_eq, List.length_nil, keccakFDM]
     simp only [opt]
@@ -194,7 +196,7 @@ theorem keccakFD_price_le_of (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow 
 
 /-- Keccak-f's rounds, `80380` each. -/
 theorem keccakFD_price_le_rounds (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) :
-    ∀ (rcs : List UInt64) (a : KeccakState),
+    ∀ (rcs : List UInt64) (a : State),
       keccakFDC.price pi rho rcs a ≤ rcs.length * 80380 + 54
   | [], a => by
     rw [keccakFDC.price_eq]
@@ -212,7 +214,7 @@ theorem keccakFD_price_le_rounds (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBe
     kit_omega
 
 /-- **Keccak-f within its model** (`keccakFM`, about `2^21.1`). -/
-theorem keccakFD_price_le (a : KeccakState) :
+theorem keccakFD_price_le (a : State) :
     keccakFDC.price piTable rhoTable LeanVM.Parameters.keccakRC a ≤ keccakFM :=
   keccakFD_price_le_of piTable rotsBelow_rhoTable LeanVM.Parameters.keccakRC a
 

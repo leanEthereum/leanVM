@@ -17,6 +17,8 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The front, honestly
 
@@ -24,7 +26,7 @@ On the honest valuation `vsσ rd w args` (`ς`), each section's atoms satisfy th
 its values follow from the oracle's (`w`: the allocations and the callees' returns), the
 arguments and the words read. In the carried sponge's terms (`Fs`):
 
-* `vs_seedCap`: the seed's capacity is `keccakF1600 (seedInput seed pi)`'s;
+* `vs_seedCap`: the seed's capacity is `keccakF (seedInput seed pi)`'s;
 * `vs_word`, `vs_rootFs`: the stream's words `ws` at offsets `0 .. 9` read and absorbed: the root's
   sponge `vsRootFs` is the seed's capacity with the eight announced words, then the root's two,
   absorbed;
@@ -186,7 +188,7 @@ theorem vs_seedCap (hl : args.length = 6) {seed pi : Digest256}
     (h0 : args.getD 0 0 = (digestHalves pi).1) (h1 : args.getD 1 0 = (digestHalves pi).2)
     (h2 : args.getD 2 0 = (digestHalves seed).1) (h3 : args.getD 3 0 = (digestHalves seed).2) :
     [ς (.n (val% «verify_sub» "sp[8]")), ς (.n (val% «verify_sub» "sp[9]")), ς (.n (val% «verify_sub» "sp[10]")), ς (.n (val% «verify_sub» "sp[11]")), ς (.n (val% «verify_sub» "sp[12]"))] =
-      capOf (keccakF1600 (seedInput seed pi)) := by
+      capOf (keccakF (seedInput seed pi)) := by
   have hG := vsHeadT_good (rd := rd) (w := w) hl
   obtain ⟨z8, z9, z10, z11⟩ := vs_zero (rd := rd) (w := w) hl
   have hk : vsSeedAtom.Holds rd ς := vsg_atom (hG _ (by simp [vsHeadT, keccakA])) rfl
@@ -266,10 +268,10 @@ theorem vs_rootFs (hl : args.length = 6) {ws : List E} (hwl : 10 ≤ ws.length)
 /-! ## The out-of-domain sample -/
 
 /-- The out-of-domain grind's permutation: the nonce absorbed into the root's sponge. -/
-noncomputable def vsOodSt (rd : Reader) (w : ℕ → E) (args : List E) (n : E) : KeccakState :=
+noncomputable def vsOodSt (rd : Reader) (w : ℕ → E) (args : List E) (n : E) : State :=
   (vsRootFsV rd w args).nonceState n
 
-theorem vs_ood_cells {σ : Val} {S : KeccakState} (hc : cells13 ((vsRun 288 13).map σ) = cellsOfState S false) :
+theorem vs_ood_cells {σ : Val} {S : State} (hc : cells13 ((vsRun 288 13).map σ) = cellsOfState S false) :
     σ (.n (val% «verify_sub» "nxt[0]@3")) = cellsOfState S false 0 ∧ σ (.n (val% «verify_sub» "nxt[1]@3")) = cellsOfState S false 1 ∧
       [σ (.n (val% «verify_sub» "nxt[8]@3")), σ (.n (val% «verify_sub» "nxt[9]@3")), σ (.n (val% «verify_sub» "nxt[10]@3")), σ (.n (val% «verify_sub» "nxt[11]@3")), σ (.n (val% «verify_sub» "nxt[12]@3"))] = capOf S :=
   ⟨congrFun hc 0, congrFun hc 1, by

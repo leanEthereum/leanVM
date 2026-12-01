@@ -5,6 +5,8 @@ import LeanVM.Facts.Encode
 import LeanVM.Protocol.Verifier.Cost
 import LeanVM.Wire.Honest
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # An accepted proof's extractor input is short
 
@@ -50,7 +52,7 @@ def PhaseSmall (phase : List Opening) : Prop :=
 section Run
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
-  (π : KeccakState → m KeccakState)
+  (π : State → m State)
 
 theorem openPhase_shape {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)} (h : some rows ∈ support (openPhase π root height width ps phase)) :
@@ -190,7 +192,7 @@ theorem run_consumes {α : Type} {height : ℕ} :
       cases h
 
 /-- An accepting `runProof` ends with the stream and the openings consumed. -/
-theorem consumed_of_runProof {P : VerifierProgram Bool} {seed : KeccakState} {proof : Proof}
+theorem consumed_of_runProof {P : VerifierProgram Bool} {seed : State} {proof : Proof}
     (h : true ∈ support (runProof π P seed proof)) :
     ∃ s', some (true, s') ∈
         support (Compile.run π P ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩) ∧
@@ -233,7 +235,7 @@ abbrev Accepts (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) : Prop
 section Accepts
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
-  (π : KeccakState → m KeccakState)
+  (π : State → m State)
 
 /-- **An accepted proof's shape**: at most `54825` scalars, at most `8` phases, each of at most
 `256` openings with leaves of at most `64` words and paths of at most `32` siblings. -/
@@ -298,7 +300,7 @@ public theorem encode_program_length_le (program : LeanIsaProgram) :
 theorem encode_input_length (input : PublicInput) : (encode input).length = 4 := by
   simp [encode]
 
-theorem encode_queries_length (qs : List (Common.PermutationQuery KeccakState × KeccakState)) :
+theorem encode_queries_length (qs : List (Common.PermutationQuery State × State)) :
     (encode qs).length ≤ 1 + qs.length * 51 :=
   encode_list_length_le qs 51 fun q _ ↦ by
     rcases q with ⟨q | q, y⟩ <;> simp [encode]
@@ -317,7 +319,7 @@ theorem encode_opening_length_le (o : Opening) (hl : o.leaf.length ≤ 64)
 section Accepts
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
-  (π : KeccakState → m KeccakState)
+  (π : State → m State)
 
 /-- **An accepted proof is at most `509020` numbers.** -/
 theorem encode_proof_length_le {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}

@@ -12,6 +12,8 @@ module
 public import LeanVM.Guest.B1.Digest.Basic
 public import LeanVM.Guest.B2C.KernelList
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `KECCAK` chains, checked by evaluation
 
@@ -437,7 +439,7 @@ noncomputable def I (s : ChainSpec) (σ : Val) (k : ℕ) (c : Fin 13) : E := σ 
 first cells its written values are (`out_of_check`). -/
 noncomputable def O (s : ChainSpec) (σ : Val) (k : ℕ) (c : Fin 13) : E :=
   if k = 0 then s.initCell σ c
-  else cellsOfState (keccakF1600 (stateOfCells (s.I σ (k - 1)) (inLayout (k - 1))))
+  else cellsOfState (keccakF (stateOfCells (s.I σ (k - 1)) (inLayout (k - 1))))
     (outLayout s.nb (k - 1)) c
 
 theorem check_parts (h : s.check atoms = true) :

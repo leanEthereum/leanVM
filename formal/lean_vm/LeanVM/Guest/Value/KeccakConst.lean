@@ -26,6 +26,8 @@ import LeanDa.Commitment
 public import LeanVM.Guest.WithHash
 import LeanVM.Guest.Value.KeccakEval
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Baked Keccak constants
 
@@ -59,17 +61,17 @@ open LeanVM.Guest.Value.KeccakEval
 /-! ## Keccak-f of the zero state -/
 
 /-- Keccak-f[1600] of the zero state. -/
-def keccakFZero : KeccakState :=
-  #v[17376452488221285863, 9571781953733019530, 15391093639620504046, 13624874521033984333,
+def keccakFZero : State :=
+  ⟨17376452488221285863, 9571781953733019530, 15391093639620504046, 13624874521033984333,
     10027350355371872343, 18417369716475457492, 10448040663659726788, 10113917136857017974,
     12479658147685402012, 3500241080921619556, 16959053435453822517, 12224711289652453635,
     9342009439668884831, 4879704952849025062, 140226327413610143, 424854978622500449,
     7259519967065370866, 7004910057750291985, 13293599522548616907, 10105770293752443592,
     10668034807192757780, 1747952066141424100, 1654286879329379778, 8500057116360352059,
-    16929593379567477321]
+    16929593379567477321⟩
 
 /-- **Keccak-f[1600] of the zero state**, the `KECCAK` table's padding row's output. -/
-theorem keccakF_zero : keccakF1600 zeroState = keccakFZero := by
+theorem keccakF_zero : keccakF zeroState = keccakFZero := by
   rw [keccakF_eq_iff]; decide +kernel
 
 /-! ## The batching seed (`AGG_SEED_*`) -/
@@ -92,21 +94,19 @@ theorem keccak256_batchLabel : keccak256 Node.batchingLabel = batchLabelDigest :
 
 /-- The seed input of two digests, lane by lane. -/
 theorem seedInput_eq (iv pi : Digest256) :
-    Compile.seedInput iv pi = #v[iv[0], iv[1], iv[2], iv[3], pi[0], pi[1], pi[2], pi[3],
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
-  apply Vector.ext
-  intro i hi
-  interval_cases i <;> simp [Compile.seedInput]
+    Compile.seedInput iv pi = ⟨iv[0], iv[1], iv[2], iv[3], pi[0], pi[1], pi[2], pi[3],
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩ :=
+  rfl
 
 /-- The batching transcript's initial state. -/
-def batchSeedValue : KeccakState :=
-  #v[9731470080330201434, 13021276346064953969, 17641262088094796327, 15385747579934674281,
+def batchSeedValue : State :=
+  ⟨9731470080330201434, 13021276346064953969, 17641262088094796327, 15385747579934674281,
     16767942838229146784, 1929300249522848364, 2670637271811230429, 15973221218815429819,
     3410770349630169017, 12695776346224436678, 784848704834098333, 12002339076772184942,
     14464553134880188447, 12612206758652206804, 18205192014848753121, 1589440240854800282,
     1562680967124014521, 7666384441264927334, 11925545048015809408, 14528471851986820829,
     15194020773630548750, 6704907289165917069, 10885225211858021658, 10587785389206534793,
-    159208925504336485]
+    159208925504336485⟩
 
 /-- **The batching seed's value.** -/
 theorem batchSeed_eq : Batch.batchSeed = batchSeedValue := by

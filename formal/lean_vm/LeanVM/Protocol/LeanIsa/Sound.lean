@@ -12,6 +12,8 @@ public import LeanVM.Arithmetization.Soundness.Bus
 public import LeanVM.Protocol.LeanIsa.Bus
 import LeanVM.Protocol.LeanIsa.Read
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The adaptor, soundness
 
@@ -137,7 +139,7 @@ theorem keccakRowsValid_witnessOf (h : (leanIsaInstance prog s).aux q) :
   rw [hin]
   refine (column_outCol_of_aux prog s q h l (Fin.castLE (s.rows_le 5) x)).trans ?_
   simp only [KeccakRegion.state, Nat.zero_add]
-  exact congrArg (fun f ↦ stateLanes (keccakF1600 (laneState f)) l)
+  exact congrArg (fun f ↦ stateLanes (keccakF (laneState f)) l)
     (funext fun l' ↦ (column_inCol prog s q l' _).symm)
 
 /-! ## The witness agrees with its stack -/

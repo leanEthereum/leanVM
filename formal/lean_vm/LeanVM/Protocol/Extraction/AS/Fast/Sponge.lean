@@ -2,6 +2,9 @@ module
 
 public import LeanVM.Protocol.Extraction.AS.Fast.Forward
 public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
+import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 /-!
 # The seed and the skeleton's replay, on the dictionary
@@ -28,11 +31,12 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEn
 /-! ## The duplex -/
 
 /-- `duplexInput`, the waiting scalars' lanes built once. -/
-def duplexInputD (sp : Sponge) : KeccakState :=
+def duplexInputD (sp : Sponge) : State :=
   let lanes := (pendingLanes sp.pending).toArray
-  Vector.ofFn fun i ↦ if i.val < 16 then lanes.getD i 0 else Keccak.lane sp.state i
+  State.ofFn fun i ↦ if i.val < 16 then lanes.getD i 0 else State.getD sp.state i
 
 theorem duplexInputD_eq (sp : Sponge) : duplexInputD sp = duplexInput sp := by
+  ext i
   simp [duplexInputD, duplexInput, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
 /-- `duplex` at `fwdD d`. -/
@@ -86,7 +90,7 @@ def absorbNonceD (d : Dict) (sp : Sponge) (nonce : E) : Option (UInt64 × Sponge
   match absorbD d sp nonce dsPowNonce with
   | some sp =>
     match duplexD d sp with
-    | some sp => some (Keccak.lane sp.state 2, { sp with ground := some (challengeOf sp.state) })
+    | some sp => some (State.getD sp.state 2, { sp with ground := some (challengeOf sp.state) })
     | none => none
   | none => none
 
@@ -169,23 +173,23 @@ theorem littleEndianLane_take (bs : List UInt8) {i : ℕ} (hi : i < 17) :
     ite_eq_left_of_eq_true _ _ (eq_true (by simp only [rate]; omega))]
 
 /-- The permutation's input when absorbing a block whose lanes are `lane`. -/
-def blockInput (state : KeccakState) (lane : ℕ → UInt64) : KeccakState :=
-  Vector.ofFn fun i ↦ if i.val < 17 then Keccak.lane state i ^^^ lane i else Keccak.lane state i
+def blockInput (state : State) (lane : ℕ → UInt64) : State :=
+  State.ofFn fun i ↦ if i.val < 17 then State.getD state i ^^^ lane i else State.getD state i
 
-theorem blockInput_congr (state : KeccakState) {f g : ℕ → UInt64} (h : ∀ i < 17, f i = g i) :
+theorem blockInput_congr (state : State) {f g : ℕ → UInt64} (h : ∀ i < 17, f i = g i) :
     blockInput state f = blockInput state g := by
-  ext i hi
-  simp only [blockInput, Vector.getElem_ofFn]
+  ext i
+  simp only [blockInput, State.get_ofFn]
   split_ifs with h'
   · rw [h i h']
   · rfl
 
 /-- `absorbBlockWith` at `fwdD d`, the block's lanes read in one pass. -/
-def absorbBlockD (d : Dict) (state : KeccakState) (block : List UInt8) : Option KeccakState :=
+def absorbBlockD (d : Dict) (state : State) (block : List UInt8) : Option State :=
   let lanes := (blockLanes 17 block).toArray
   fwdD d (blockInput state fun i ↦ lanes.getD i 0)
 
-theorem absorbBlockD_eq (d : Dict) (state : KeccakState) (block : List UInt8) :
+theorem absorbBlockD_eq (d : Dict) (state : State) (block : List UInt8) :
     absorbBlockD d state block = absorbBlockWith (m := Option) (fwdD d) state block := by
   have h := blockInput_congr state (f := fun i ↦ (blockLanes 17 block).toArray.getD i 0)
     (g := littleEndianLane block) fun i hi ↦ by
@@ -195,20 +199,20 @@ theorem absorbBlockD_eq (d : Dict) (state : KeccakState) (block : List UInt8) :
   exact congrArg (fwdD d) h
 
 /-- `absorbWith` at `fwdD d`: a whole block read off the data, not cut off it. -/
-def absorbWithD (d : Dict) : ℕ → KeccakState → List UInt8 → Option KeccakState
+def absorbWithD (d : Dict) : ℕ → State → List UInt8 → Option State
   | 0, state, data => absorbBlockD d state (padBlock data)
   | n + 1, state, data =>
     match absorbBlockD d state data with
     | some state => absorbWithD d n state (data.drop rate)
     | none => none
 
-theorem absorbBlockWith_take (d : Dict) (state : KeccakState) (data : List UInt8) :
+theorem absorbBlockWith_take (d : Dict) (state : State) (data : List UInt8) :
     absorbBlockWith (m := Option) (fwdD d) state (data.take rate) =
       absorbBlockWith (m := Option) (fwdD d) state data :=
   congrArg (fwdD d) (blockInput_congr state fun _ hi ↦ littleEndianLane_take data hi)
 
 theorem absorbWithD_eq (d : Dict) :
-    ∀ (n : ℕ) (state : KeccakState) (data : List UInt8),
+    ∀ (n : ℕ) (state : State) (data : List UInt8),
       absorbWithD d n state data = absorbWith (m := Option) (fwdD d) n state data
   | 0, _, _ => absorbBlockD_eq _ _ _
   | n + 1, state, data => by
@@ -219,18 +223,19 @@ theorem absorbWithD_eq (d : Dict) :
 
 /-- `keccak256With` at `fwdD d`. -/
 def keccak256D (d : Dict) (data : List UInt8) : Option Digest256 :=
-  match absorbWithD d (data.length / rate) (Vector.replicate 25 0) data with
-  | some s => some #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3]
+  match absorbWithD d (data.length / rate) (State.zero) data with
+  | some s => some #v[State.getD s 0, State.getD s 1, State.getD s 2, State.getD s 3]
   | none => none
 
 theorem keccak256D_eq (d : Dict) (data : List UInt8) :
     keccak256D d data = keccak256With (m := Option) (fwdD d) data := by
-  unfold keccak256D keccak256With
+  rw [keccak256With_eq_byBlocks]
+  unfold keccak256D keccak256ByBlocks
   rw [absorbWithD_eq]
   cases absorbWith (m := Option) (fwdD d) _ _ data <;> rfl
 
 /-- `seedWithHash` at `keccak256With (fwdD d)` and `fwdD d`. -/
-def seedD (d : Dict) (bytecode : List K) (publicInput : Digest256) : Option KeccakState :=
+def seedD (d : Dict) (bytecode : List K) (publicInput : Digest256) : Option State :=
   match keccak256D d (versionTag ++ bytecode.flatMap K.toBytes) with
   | some iv => fwdD d (seedInput iv publicInput)
   | none => none

@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Prover.ExecuteCompleteOp
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The executor's `KECCAK` is complete
 
@@ -57,7 +59,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
   rw [readAllCells_eq_some_iff] at hinp
   obtain ⟨hf1, -⟩ := (readFirstCells_eq_some_iff _ _ _ _ _).mp hf
   unfold KeccakCellsRelation at hu
-  generalize hO : cellsOfState (keccakF1600 (stateOfCells inp inOdd)) outOdd = O at hu
+  generalize hO : cellsOfState (keccakF (stateOfCells inp inOdd)) outOdd = O at hu
   obtain ⟨hsmI, hout⟩ := hsm
   have hsmI' : ∀ i ∈ L, i < 2 ^ 28 := fun i hi ↦ hsmI i (by simpa using hi)
   have hmo' : ∀ i ∈ L, s.mem.written (s.fp + i) = true := fun i hi ↦ hmo i (by simpa using hi)

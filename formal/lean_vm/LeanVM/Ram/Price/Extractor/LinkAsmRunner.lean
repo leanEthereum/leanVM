@@ -6,6 +6,8 @@ public import LeanVM.Facts.LayoutBound
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public meta import Lean.Elab.Tactic
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Compiled prices within the models: the candidate run
 
@@ -266,14 +268,14 @@ theorem cellLanes_price_le (odd : Bool) {c : ℕ} (hc : c < 13) :
   split_ifs <;> kit_omega [run_atoms]
 
 /-- `cellsOfState s odd c`. -/
-theorem cellsOfState_price_le (s : KeccakState) (odd : Bool) (c : Fin 13) :
+theorem cellsOfState_price_le (s : State) (odd : Bool) (c : Fin 13) :
     cellsOfState.c0.price s odd c ≤ 1152 := by
   have := cellLanes_price_le odd c.isLt
   rw [cellsOfState.c0.price_eq]
   cases (cellLanes odd c).1 <;> cases (cellLanes odd c).2 <;> simp only [] <;> kit_omega [run_atoms]
 
 /-- `cellsAgree` over the cells `cs`, an output cell's read within `83`. -/
-theorem cellsAgree_price_le (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E)
+theorem cellsAgree_price_le (s : State) (outOdd : Bool) (output : Fin 13 → E)
     {poutput : Fin 13 → ℕ} (hp : ∀ c, poutput c ≤ 83) {count : ℕ} (hc : count < 2 ^ 64) :
     ∀ cs : List (Fin 13), cellsAgreeC.price s outOdd output poutput count cs ≤
       cs.length * 4985 + 54

@@ -3,6 +3,8 @@ import Statement.Verifier.Lib
 import Statement.LeanVmVerifier
 import LeanVM.Facts.Verifier
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
 
@@ -95,7 +97,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Semantics
 
 /-- `verify`, restated to compile with the copies. -/
 def verify.fast (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
-  Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 (leanVmVerifierProgram bytecode
+  Id.run (runProofWithHash (m := Id) keccak256 keccakF (leanVmVerifierProgram bytecode
       publicInput)
     (seed bytecode publicInput) π)
 

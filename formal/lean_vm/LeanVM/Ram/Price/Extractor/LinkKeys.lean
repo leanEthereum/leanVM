@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Extractor.CompiledEntry
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Compiled prices within the models: keys and bytes
 
@@ -20,9 +22,9 @@ open LeanVM.Extraction.AS.Direct LeanVM.Protocol LeanVM.Semantics LeanVM.Paramet
 
 @[expose] public section
 
-theorem packState_lt (s : KeccakState) : packState s < 2 ^ (64 * 25) := by
-  have := packLanes_lt s.toList
-  rwa [Vector.length_toList] at this
+theorem packState_lt (s : State) : packState s < 2 ^ (64 * 25) := by
+  have := packLanes_lt (List.ofFn s.get)
+  rwa [List.length_ofFn] at this
 
 /-- `packLanes l`, at most `25` lanes. -/
 theorem packLanes_price_le : ∀ l : List UInt64, l.length ≤ 25 →

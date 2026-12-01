@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.Verifier.Phases
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The stack's root, without the verifier's free monad
 
@@ -41,10 +43,10 @@ public section
 
 /-! ## The run's algebra -/
 
-/-- `runPure` without `Id.run`: the run with every permutation answered by `default`. -/
+/-- `runPure` without `Id.run`: the run with every permutation answered by the zero state. -/
 abbrev runDefault {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
     VerifierProgramState) :=
-  Compile.run (m := Id) (fun _ ↦ default) p s
+  Compile.run (m := Id) (fun _ ↦ State.zero) p s
 
 /-- A sequence runs as its first program, then the continuation on the first's value. -/
 theorem runDefault_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (s :
@@ -100,10 +102,11 @@ theorem runPure_liftOption {α : Type} (o : Option α) (s : VerifierProgramState
 
 /-! ## The sponge and the reads -/
 
-/-- `absorb` with every permutation answered by `default`: a full queue is replaced by the
-default state with an empty queue, then the scalar joins the queue. -/
+/-- `absorb` with every permutation answered by the zero state: a full queue is replaced by the
+zero state with an empty queue, then the scalar joins the queue. -/
 @[expose] def absorbPure (sp : Compile.Sponge) (x : E) (tag : ℕ) : Compile.Sponge :=
-  let sp : Compile.Sponge := if sp.pending.length = rateScalars then ⟨default, [], sp.ground⟩ else sp
+  let sp : Compile.Sponge :=
+    if sp.pending.length = rateScalars then ⟨State.zero, [], sp.ground⟩ else sp
   { sp with pending := sp.pending ++ [(x, tag)] }
 
 /-- Read `n` prover scalars, each absorbed with `dsObserve` (`VerifierProgram.readScalars`). -/
@@ -202,7 +205,7 @@ theorem runPure_commitStack (logN logInvRate : ℕ) (s : VerifierProgramState) :
       exact runPure_readCommitment (logN - level.fold + level.logInvRate) (2 ^ level.fold) s
 
 /-- The verifier's state at the start: the sponge's default state, the proof unread, no root. -/
-@[expose] def initialState (π : Proof) : VerifierProgramState := ⟨⟨default, [], none⟩, π.stream,
+@[expose] def initialState (π : Proof) : VerifierProgramState := ⟨⟨State.zero, [], none⟩, π.stream,
     π.openings, []⟩
 
 /-- **`afterRoot`, direct**: the announced sizes, then the stack's root. -/
@@ -273,7 +276,7 @@ theorem announced_of_afterRoot {bytecode : List K} {π : Proof} {layout : Layout
   obtain ⟨t, -, ht⟩ := Option.map_eq_some_iff.1 hc
   have h1 : r.1 = (layout, R) := congrArg Prod.fst ht
   unfold initialState at hr
-  rw [readSizesPure_carry bytecode ⟨default, [], none⟩ π.stream [] π.openings [] []] at hr
+  rw [readSizesPure_carry bytecode ⟨State.zero, [], none⟩ π.stream [] π.openings [] []] at hr
   obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.1 hr
   unfold announcedLayoutAndRate
   rw [runPure_readSizes, hr']

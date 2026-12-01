@@ -12,6 +12,8 @@ public import LeanVM.Guest.Core
 public import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Lemmas about the core semantics
 
@@ -393,8 +395,8 @@ theorem keccak_holds_13 {ins outs : List V} {i o : Bool} (ho : outs.length = 13)
 theorem keccak_holds_two {ins : List V} {v w : V} {i o : Bool} :
     (Atom.keccak ins [v, w] i o).Holds rd σ ↔
       ins.length = 13 ∧
-        σ v = cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o 0 ∧
-        σ w = cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o 1 := by
+        σ v = cellsOfState (keccakF (stateOfCells (cells13 (ins.map σ)) i)) o 0 ∧
+        σ w = cellsOfState (keccakF (stateOfCells (cells13 (ins.map σ)) i)) o 1 := by
   constructor
   · intro h
     obtain ⟨hi, -, O, hk, hw⟩ := keccak_holds_full h

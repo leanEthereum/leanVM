@@ -13,6 +13,8 @@ public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Batch.Bounded
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The batching as a verifier program
 
@@ -111,21 +113,21 @@ theorem headCells_eq (n : ℕ) : childCountCells n = [Verifier.gpow n, 0, 0, 0] 
 /-- The deployed compiled run: Keccak-256 and Keccak-f[1600]. -/
 abbrev runD {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
     VerifierProgramState) :=
-  Id.run (runWithHash keccak256 keccakF1600 p s)
+  Id.run (runWithHash keccak256 keccakF p s)
 
 /-- A proof of work with no challenge waiting: the nonce absorbed and permuted, its third lane
 checked. -/
-theorem runD_grind {α : Type} (b : ℕ) (k : VerifierProgram α) (st : KeccakState)
+theorem runD_grind {α : Type} (b : ℕ) (k : VerifierProgram α) (st : State)
     (pe : List (E × ℕ)) (n : E) (xs : List E) (os : List (List Opening))
     (roots : List (Digest256 × ℕ × ℕ)) :
     runD (.grind b k) ⟨⟨st, pe, none⟩, n :: xs, os, roots⟩ =
-      if powOk b (powStep keccakF1600 ⟨st, pe, none⟩ n).1 then
-        runD k ⟨(powStep keccakF1600 ⟨st, pe, none⟩ n).2, xs, os, roots⟩
+      if powOk b (powStep keccakF ⟨st, pe, none⟩ n).1 then
+        runD k ⟨(powStep keccakF ⟨st, pe, none⟩ n).2, xs, os, roots⟩
       else none := by
   simp only [runD, runWithHash]
-  rw [show powStep keccakF1600 ⟨st, pe, none⟩ n = absorbNonce (m := Id) keccakF1600 ⟨st, pe, none⟩ n
+  rw [show powStep keccakF ⟨st, pe, none⟩ n = absorbNonce (m := Id) keccakF ⟨st, pe, none⟩ n
     from rfl]
-  generalize absorbNonce (m := Id) keccakF1600 ⟨st, pe, none⟩ n = P
+  generalize absorbNonce (m := Id) keccakF ⟨st, pe, none⟩ n = P
   rfl
 
 /-- The compiled run of a sequence: the first program's, then the continuation's. -/
@@ -233,8 +235,8 @@ theorem runD_grind_bind {β : Type} {bits : ℕ} (hb : bits ≠ 0) (f : Unit →
     {sp : Sponge} (hg : sp.ground = none) (n : E) (rest : List E) (os : List (List Opening))
     (roots : List (Digest256 × ℕ × ℕ)) :
     runD (VerifierProgram.grindProofOfWork bits >>= f) ⟨sp, n :: rest, os, roots⟩ =
-      if powOk bits (powStep keccakF1600 sp n).1 then
-        runD (f ()) ⟨(powStep keccakF1600 sp n).2, rest, os, roots⟩
+      if powOk bits (powStep keccakF sp n).1 then
+        runD (f ()) ⟨(powStep keccakF sp n).2, rest, os, roots⟩
       else none := by
   obtain ⟨st, pe, g⟩ := sp
   cases hg
@@ -371,7 +373,7 @@ theorem runProof_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
     {cs : List ChildClaims} {h : BatchingHints} (hn : cs.length < M)
     (hs : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c)
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
-    Id.run (runProofWithHash keccak256 keccakF1600 (boundedBatchingProgram M bytecode) batchSeed
+    Id.run (runProofWithHash keccak256 keccakF (boundedBatchingProgram M bytecode) batchSeed
         ⟨batchingStream cs h, []⟩) = true ↔
       ∃ d, batchCore cs h = some d ∧ d.HoldsWithShape bytecode := by
   have hstream : batchingStream cs h = childCountCells cs.length ++ (cs.flatMap childCells ++
@@ -387,7 +389,7 @@ theorem runProof_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
   rw [hstream, boundedBatchingProgram, runD_bind_of_runsTo (runsTo_readCount hM hn rfl), batchingProgram,
     runD_bind_of_runsTo (runsTo_readChildren hs ((obsAll_ground _ _).trans rfl)), ← hsp,
     batchingAfterChildren, runD_grind_bind (by decide) _ (batchSponge_ground cs), batch_eq']
-  rw [show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]
+  rw [show powStep keccakF (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]
   by_cases hp : powOk batchLambdaGrindBits (powB cs h).1
   · simp only [hp, ↓reduceIte]
     rw [← List.nil_append (List.flatMap _ _ ++ _),

@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Arithmetization.Completeness.Messages
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -150,7 +152,7 @@ noncomputable def readsOf {κ : ℕ} (mem : MemoryImage κ) (fp : K) (cnt : ℕ 
 the state its input cells hold in the layout `inOdd` (`keccakRowOf`'s output lanes). -/
 noncomputable def keccakOutLanes {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
     (otail ob8 ocap : K) (inOdd : Bool) : Fin 25 → K :=
-  stateLanes (keccakF1600 (stateOfCells (keccakInputCells mem fp om otail ob8 ocap) inOdd))
+  stateLanes (keccakF (stateOfCells (keccakInputCells mem fp om otail ob8 ocap) inOdd))
 
 /-- The cancelled pairs of an instruction's row: for a `KECCAK`, each output cell `c` it does not
 write (`outCells.cellCount ≤ c`), at its address, with its count (`cnt (13 + c)`, the circuit's

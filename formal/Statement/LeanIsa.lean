@@ -2,6 +2,8 @@ module
 
 public import Statement.Field
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanISA
 
@@ -186,20 +188,16 @@ def cellLanes (odd : Bool) (c : ℕ) : Option ℕ × Option ℕ :=
 
 /-- The state thirteen cells hold in the layout `odd`: lane `l` is the limb of the cell that holds
 it. -/
-def stateOfCells (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
-  (List.finRange 13).foldl (fun s (c : Fin 13) ↦
+def stateOfCells (cells : Fin 13 → E) (odd : Bool) : State :=
+  State.ofFn fun l ↦ (List.finRange 13).foldl (fun v (c : Fin 13) ↦
     let (lo, hi) := cellLanes odd c.val
-    let s := match lo with
-      | some l => s.setIfInBounds l (cells c |>.limb 0).lane
-      | none => s
-    match hi with
-      | some l => s.setIfInBounds l (cells c |>.limb 1).lane
-      | none => s) (Vector.replicate 25 0)
+    let v := if lo = some l.val then (cells c |>.limb 0).lane else v
+    if hi = some l.val then (cells c |>.limb 1).lane else v) 0
 
 /-- The thirteen cells holding a state in the layout `odd`, a limb holding no lane zero. -/
-def cellsOfState (s : KeccakState) (odd : Bool) (c : Fin 13) : E :=
+def cellsOfState (s : State) (odd : Bool) (c : Fin 13) : E :=
   let limb := fun (l : Option ℕ) ↦ match l with
-    | some l => K.ofLane (Keccak.lane s l)
+    | some l => K.ofLane (s.getD l)
     | none => 0
   E.ofLimbs (limb (cellLanes odd c).1) (limb (cellLanes odd c).2)
 
@@ -209,7 +207,7 @@ is asked of a cell past them, which the instruction does not write. -/
 def KeccakCellsRelation (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E) (outOdd : Bool)
     (outCells : KeccakOutputCells) : Prop :=
   ∀ c : Fin 13, c.val < outCells.cellCount →
-      output c = cellsOfState (keccakF1600 (stateOfCells input inOdd)) outOdd c
+      output c = cellsOfState (keccakF (stateOfCells input inOdd)) outOdd c
 
 instance {input : Fin 13 → E} {inOdd : Bool} {output : Fin 13 → E} {outOdd : Bool}
     {outCells : KeccakOutputCells} :

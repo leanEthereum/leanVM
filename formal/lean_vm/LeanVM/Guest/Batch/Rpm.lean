@@ -22,6 +22,8 @@ import LeanVM.Guest.Start
 import VCVio.OracleComp.EvalDist.Sum
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -85,7 +87,7 @@ theorem hOnly_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Dige
     simp only [Seed.hsRun]
     exact (hOnly_queryH _).bind fun _ ↦ hOnly_hsRun fs _
 
-theorem duplexP_batchSeed (h : List KeccakState) :
+theorem duplexP_batchSeed (h : List State) :
     DuplexP (batchSeedOf.run callKeccak256 callKeccakF1600) h fun seed h' ↦ seed ∈ h' := by
   simp only [Seed.run, batchSeedOf]
   refine ((hOnly_hsRun _ _).duplexP h).bind fun ds h' hh ↦ ?_
@@ -139,7 +141,7 @@ shapes one of whose claims is false is at most `batch_rom`'s bound,
 `(QA + QV) · (batchε M + failBound (QA + QV))`, plus `rpmError (QA + QV · 2^32)`, `QV` the
 program's query bound. -/
 theorem batch_rpm (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
-    (A : OracleComp (Common.permutationOracleSpec KeccakState) (Unit × Proof)) (QA : ℕ) (hA : A.IsTotalQueryBound QA) :
+    (A : OracleComp (Common.permutationOracleSpec State) (Unit × Proof)) (QA : ℕ) (hA : A.IsTotalQueryBound QA) :
     Pr{let z ← detRun A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
       z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
@@ -186,7 +188,7 @@ adversary's queries to `π` and `π⁻¹` and the program's query bound), the pr
 than `M` children with a false claim with probability at most
 `(QA + QV) · max(2M - 3, 8) · 2^-128`. -/
 theorem batch_rpm_bits (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
-    (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp (Common.permutationOracleSpec KeccakState) (Unit × Proof)) (QA : ℕ)
+    (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp (Common.permutationOracleSpec State) (Unit × Proof)) (QA : ℕ)
     (hA : A.IsTotalQueryBound QA) (hQ : QA + batchingQueryBound bytecode M ≤ 2 ^ 64) :
     Pr{let z ← detRun A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
       z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2] ≤
@@ -294,7 +296,7 @@ theorem batch_stream_sound_holds : BatchingStreamSound :=
 
 /-- An absorption keeps the sponge's ground challenge. -/
 theorem absorb_eq_map_ground {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) (sp : Sponge) (x : E) (tag : ℕ) :
+    (π : State → m State) (sp : Sponge) (x : E) (tag : ℕ) :
     LeanVM.Protocol.Compile.absorb π sp x tag =
       (fun sp' : Sponge ↦ { sp' with ground := sp.ground }) <$>
         LeanVM.Protocol.Compile.absorb π sp x tag := by
@@ -304,7 +306,7 @@ theorem absorb_eq_map_ground {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- Two programs equal after reading `xs` run alike on a stream starting with `xs`. -/
 theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) {α : Type} (xs : List E) :
+    (π : State → m State) {α : Type} (xs : List E) :
     ∀ {P Q p : VerifierProgram α}, P.after (xs.map Ev.read) = some p →
       Q.after (xs.map Ev.read) = some p →
       ∀ (sp : Sponge) (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
@@ -331,9 +333,9 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- `run_eq_of_after` for a proof. -/
 theorem runProof_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) {P Q p : VerifierProgram Bool} {xs rest : List E}
+    (π : State → m State) {P Q p : VerifierProgram Bool} {xs rest : List E}
     (hP : P.after (xs.map Ev.read) = some p) (hQ : Q.after (xs.map Ev.read) = some p)
-    (proof : Proof) (hs : proof.stream = xs ++ rest) (seed : KeccakState) :
+    (proof : Proof) (hs : proof.stream = xs ++ rest) (seed : State) :
     runProof π P seed proof = runProof π Q seed proof := by
   unfold runProof
   rw [hs, run_eq_of_after π xs hP hQ ⟨seed, [], none⟩ rest proof.openings [] rfl]
@@ -358,7 +360,7 @@ theorem batchingStream_split (cs : List ChildClaims) (h : BatchingHints) :
 /-- **Given children are batched as the stream's**, for fewer than `M` of the bytecode's shapes,
 over any permutation. -/
 theorem runBatching_node_eq_bounded {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
+    (π : State → m State) {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
     {cs : List ChildClaims} (hn : cs.length < M)
     (hs : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c) (h : BatchingHints) :
     runBatching π (nodeBatchingProgram (BytecodeClaim.HoldsWithShape bytecode) bytecode cs)
@@ -395,14 +397,14 @@ theorem rpmGame_bind {α β : Type} (A : OracleComp Common.RandomPermutationOrac
     map_bind]
 
 theorem run'_bind_pure {β γ : Type} (R : OracleComp Common.RandomPermutationOracles β)
-    (s : Common.PermutationEdges KeccakState) (f : β → γ) :
+    (s : Common.PermutationEdges State) (f : β → γ) :
     (simulateQ Common.lazyRandomPermutationOracles (R >>= fun b ↦ pure (f b))).run' s =
       f <$> (simulateQ Common.lazyRandomPermutationOracles R).run' s := by
   simp [bind_pure_comp, StateT.run'_eq, Functor.map_map]
 
 /-- Equal runs with implied events, or an event that never occurs. -/
 theorem prEvent_run'_bind_pure_le {β γ δ : Type}
-    (R R' : OracleComp Common.RandomPermutationOracles β) (s : Common.PermutationEdges KeccakState)
+    (R R' : OracleComp Common.RandomPermutationOracles β) (s : Common.PermutationEdges State)
     (f : β → γ) (g : β → δ) (P : γ → Prop) (Q : δ → Prop)
     (h : (R = R' ∧ ∀ b, P (f b) → Q (g b)) ∨ ∀ b, ¬ P (f b)) :
     Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (R >>= fun b ↦ pure (f b))).run' s}[

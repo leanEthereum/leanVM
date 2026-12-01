@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Price.Extractor.AsmSponge
 public import LeanVM.Protocol.Extraction.AS.Fast.Preimage
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Price models: the replay's paths and the preimage index
 
@@ -160,7 +162,7 @@ theorem preIndexM_mono {n n' : ℕ} (h : n ≤ n') : preIndexM n ≤ preIndexM n
 
 open LeanVM.Extraction.AS.Direct Common LeanVM.Semantics in
 /-- The replay writes at most one path a query. -/
-theorem replayD_paths_le : ∀ (T : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
+theorem replayD_paths_le : ∀ (T : List (PermutationQuery State × State)) (d : Dict)
     (n : ℕ), (replayD T d n).2 ≤ n + T.length
   | [], _, _ => le_rfl
   | q :: T, d, n => by

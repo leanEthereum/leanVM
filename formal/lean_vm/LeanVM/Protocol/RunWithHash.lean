@@ -10,6 +10,8 @@ module
 
 public import Statement.Verifier.Lib
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The verifier with a hash of its own
 
@@ -26,7 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 section Run
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child (`MerklePath::root`, `crates/verifier/src/merkle.rs`). -/
@@ -108,7 +110,7 @@ def runWithHash {α : Type} : VerifierProgram α → VerifierProgramState → m 
 
 /-- Run a program on a proof from a seed state, and accept when it returns `true` with the
 stream and the openings fully consumed (`finish`, `transcript.rs`). -/
-def runProofWithHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) : m Bool := do
+def runProofWithHash (P : VerifierProgram Bool) (seed : State) (π : Proof) : m Bool := do
   match ← runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
   | _ => pure false
@@ -119,7 +121,7 @@ end Run
 
 section RunId
 
-variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState)
+variable (H : Bytes → Id Digest256) (F : State → Id State)
 
 /-- A sequence's run is the first part's, then the continuation's. -/
 theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)
@@ -198,7 +200,7 @@ open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section Hash
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
 
 /-- The IV with the hash `H`: the hash of the tag, then the bytecode as its little-endian words
 (`Bytecode::new`, `crates/verifier/src/bytecode.rs`). -/
@@ -207,7 +209,7 @@ def fiatShamirIvWithHash (bytecode : List K) : m Digest256 :=
 
 /-- The sponge's initial state with the hash `H` and the permutation `F`: `F` of the IV's and the
 public input's words, the other lanes zero (`Sponge::new`, `transcript.rs`). -/
-def seedWithHash (bytecode : List K) (publicInput : Digest256) : m KeccakState := do
+def seedWithHash (bytecode : List K) (publicInput : Digest256) : m State := do
   let fiatShamirIv ← fiatShamirIvWithHash H bytecode
   F (seedInput fiatShamirIv publicInput)
 

@@ -11,6 +11,8 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Statement.RandomPermutation
 public import Statement.Prover.Witness
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The knowledge extractor's pieces
 
@@ -74,7 +76,7 @@ exponent, and the state, whose first root is the stack's; `none` if the steps re
 and the rate are the ones the stream announces (`announced`, which the statement's budget reads):
 `LeanVM.Extraction.Fast.announced_of_afterRoot`. -/
 def afterRoot (bytecode : List K) (π : Proof) : Option ((Layout × ℕ) × VerifierProgramState) :=
-  runPure (announceSizesAndRoot bytecode) ⟨⟨default, [], none⟩, π.stream, π.openings, []⟩
+  runPure (announceSizesAndRoot bytecode) ⟨⟨State.zero, [], none⟩, π.stream, π.openings, []⟩
 
 /-! ### 2. The committed word -/
 
@@ -258,23 +260,24 @@ and the states that a chain of forward queries reaches from the zero state, each
 its path absorbed, newest first. -/
 structure TranscriptReplay where
   /-- The edges `(x, π x)` fixed so far, newest first. -/
-  edges : PermutationEdges KeccakState
+  edges : PermutationEdges State
   /-- The states reached from the zero state, with the bytes their paths absorbed. -/
-  spongePaths : List (KeccakState × Bytes)
+  spongePaths : List (State × Bytes)
 
 /-- One query and its answer. A forward query `π x` that fixes a new edge extends the chain of a
 state `s` with the capacity of `x` (lanes `17 … 24`), if there is one, by the block that takes
 `s` to `x`: the bytes of their rates' XOR, lanes `0 … 16`. An inverse query extends no chain. -/
 def TranscriptReplay.step (σ : TranscriptReplay) :
-    PermutationQuery KeccakState × KeccakState → TranscriptReplay
+    PermutationQuery State × State → TranscriptReplay
   | (.forward x, y) =>
     match Common.forwardLookup σ.edges x with
     | some _ => σ
     | none =>
-      match σ.spongePaths.find? (fun p ↦ p.1.toList.drop 17 = x.toList.drop 17) with
+      match σ.spongePaths.find?
+          (fun p ↦ (List.ofFn p.1.get).drop 17 = (List.ofFn x.get).drop 17) with
       | some (s, bs) =>
         ⟨(x, y) :: σ.edges, (y, bs ++ (List.range 17).flatMap fun i ↦
-          wordBytes (Keccak.lane s i ^^^ Keccak.lane x i)) :: σ.spongePaths⟩
+          wordBytes (State.getD s i ^^^ State.getD x i)) :: σ.spongePaths⟩
       | none => ⟨(x, y) :: σ.edges, σ.spongePaths⟩
   | (.inverse y, x) =>
     match Common.inverseLookup σ.edges y with
@@ -286,10 +289,10 @@ path the transcript (oldest first) holds as a chain of forward queries from the 
 query absorbing the next block into the answer of the one before and each the query that first
 fixed its edge (an edge first fixed by an inverse query extends no path), with the first four lanes
 of the path's last answer. -/
-def keccakEvaluationsOfTranscript (T : List (PermutationQuery KeccakState × KeccakState)) :
+def keccakEvaluationsOfTranscript (T : List (PermutationQuery State × State)) :
     List (Bytes × Digest256) :=
-  (T.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩).spongePaths.filterMap fun p ↦
-    (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]])
+  (T.foldl TranscriptReplay.step ⟨[], [(State.zero, [])]⟩).spongePaths.filterMap fun p ↦
+    (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3])
 
 /-- The Keccak-256 evaluation of `x` among the paths `P`, if `P` holds one. -/
 def lookupEvaluation (P : List (Bytes × Digest256)) (x : Bytes) : Option Digest256 :=

@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.Core
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The forward verification condition
 
@@ -468,7 +470,7 @@ variable {I : Fin 13 → E} {i o : Bool}
 
 theorem keccak_cells_one {y : E} :
     (∃ oc : KeccakOutputCells, 1 = oc.cellCount ∧ KeccakCellsRelation I i (cells13 [y]) o oc) ↔
-      y = cellsOfState (keccakF1600 (stateOfCells I i)) o 0 := by
+      y = cellsOfState (keccakF (stateOfCells I i)) o 0 := by
   constructor
   · rintro ⟨oc, h, hk⟩
     exact hk 0 (by omega)
@@ -479,8 +481,8 @@ theorem keccak_cells_one {y : E} :
 
 theorem keccak_cells_two {y₀ y₁ : E} :
     (∃ oc : KeccakOutputCells, 2 = oc.cellCount ∧ KeccakCellsRelation I i (cells13 [y₀, y₁]) o oc) ↔
-      y₀ = cellsOfState (keccakF1600 (stateOfCells I i)) o 0 ∧
-        y₁ = cellsOfState (keccakF1600 (stateOfCells I i)) o 1 := by
+      y₀ = cellsOfState (keccakF (stateOfCells I i)) o 0 ∧
+        y₁ = cellsOfState (keccakF (stateOfCells I i)) o 1 := by
   constructor
   · rintro ⟨oc, h, hk⟩
     exact ⟨hk 0 (by omega), hk 1 (by omega)⟩
@@ -493,7 +495,7 @@ theorem keccak_cells_two {y₀ y₁ : E} :
 
 theorem keccak_cells_all {O : List E} (hO : O.length = 13) :
     (∃ oc : KeccakOutputCells, 13 = oc.cellCount ∧ KeccakCellsRelation I i (cells13 O) o oc) ↔
-      let F := cellsOfState (keccakF1600 (stateOfCells I i)) o
+      let F := cellsOfState (keccakF (stateOfCells I i)) o
       O = [F 0, F 1, F 2, F 3, F 4, F 5, F 6, F 7, F 8, F 9, F 10, F 11, F 12] := by
   have hall : ∀ oc : KeccakOutputCells, 13 = oc.cellCount → oc = .all := by
     intro oc h; cases oc <;> simp [KeccakOutputCells.cellCount] at h ⊢
@@ -518,7 +520,7 @@ written cells stay words. Without `-keccak_cells_all`, that rule fires first and
 does. -/
 theorem keccak_cells_all_fn {O : List E} :
     (∃ oc : KeccakOutputCells, 13 = oc.cellCount ∧ KeccakCellsRelation I i (cells13 O) o oc) ↔
-      cells13 O = cellsOfState (keccakF1600 (stateOfCells I i)) o := by
+      cells13 O = cellsOfState (keccakF (stateOfCells I i)) o := by
   refine ⟨fun ⟨oc, h, hk⟩ => ?_, fun h => ⟨.all, rfl, fun c _ => congrFun h c⟩⟩
   obtain rfl : oc = .all := by cases oc <;> simp [KeccakOutputCells.cellCount] at h ⊢
   exact funext fun c => hk c c.isLt

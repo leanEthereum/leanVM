@@ -22,6 +22,8 @@ public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
 public import Mathlib.Tactic
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Extracted runs, the witness's memory image and the committed word
 
@@ -46,13 +48,13 @@ open scoped ENNReal
 @[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest instFintypeKState
+attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-! ## Extracted runs -/
 
 section XRun
 
-variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : State → Option State)
 
 /-- **The extracted run of a sequence** is the extracted run of its first part, then of the
 second from where the first stopped. -/

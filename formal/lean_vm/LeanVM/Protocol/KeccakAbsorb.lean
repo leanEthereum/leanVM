@@ -11,6 +11,8 @@ public import Statement.Keccak
 public import Common.KeccakSponge
 public import Mathlib.Tactic.IntervalCases
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Keccak-256 without the monad
 
@@ -29,27 +31,27 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- Absorb one block of `136` bytes with Keccak-f[1600]: XOR its `17` lanes into the rate, then
 permute (`absorbBlockWith` without the monad). -/
-def absorbBlock (state : KeccakState) (block : List UInt8) : KeccakState :=
-  keccakF1600 (Vector.ofFn fun i ↦
-    if i.val < 17 then Keccak.lane state i ^^^ littleEndianLane block i else Keccak.lane state i)
+def absorbBlock (state : State) (block : List UInt8) : State :=
+  keccakF (State.ofFn fun i ↦
+    if i.val < 17 then state.get i ^^^ littleEndianLane block i else state.get i)
 
 /-- Absorb `data` into `state` with Keccak-f[1600]: `blocks` whole blocks of `136` bytes, then the
 padded last block (`absorbWith` without the monad). -/
-def absorb : (blocks : ℕ) → KeccakState → List UInt8 → KeccakState
+def absorb : (blocks : ℕ) → State → List UInt8 → State
   | 0, state, data => absorbBlock state (padBlock data)
   | blocks + 1, state, data => absorb blocks (absorbBlock state (data.take rate)) (data.drop rate)
 
 /-- `absorbWith` over Keccak-f[1600] in `Id` is `absorb`. -/
-theorem absorbWith_keccakF : ∀ (blocks : ℕ) (state : KeccakState) (data : List UInt8),
-    absorbWith (m := Id) (fun s ↦ pure (keccakF1600 s)) blocks state data = absorb blocks state data
+theorem absorbWith_keccakF : ∀ (blocks : ℕ) (state : State) (data : List UInt8),
+    absorbWith (m := Id) (fun s ↦ pure (keccakF s)) blocks state data = absorb blocks state data
   | 0, _, _ => rfl
   | blocks + 1, _, _ => absorbWith_keccakF blocks _ _
 
 /-- **The deployed Keccak-256 through the pure absorption.** -/
 theorem keccak256_eq_absorb (data : List UInt8) :
     keccak256 data =
-      let state := absorb (data.length / rate) (Vector.replicate 25 0) data
-      #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3] := by
+      let state := absorb (data.length / rate) (State.zero) data
+      #v[State.getD state 0, State.getD state 1, State.getD state 2, State.getD state 3] := by
   rw [keccak256, KeccakHash.keccak256With_id, absorbWith_keccakF]
   rfl
 

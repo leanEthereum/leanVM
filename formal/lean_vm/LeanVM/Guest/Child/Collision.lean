@@ -14,6 +14,8 @@ public import LeanVM.Guest.Child.Range
 public import LeanVM.Guest.Limits
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Disagreeing openings give a Keccak-256 collision
 
@@ -64,7 +66,7 @@ theorem queryStepsOf_opened {α : Type} {Q : α → List ℕ → Prop} :
     ∀ (p : VerifierProgram α) (hs : List ℕ) (state : VerifierProgramState),
       InRange p hs Q → ∀ step ∈ Limits.queryStepsOf p state, state.roots.map (·.2.1) = hs →
       ∃ phase ∈ state.openings, ∃ root width ps rows,
-        openPhase (m := Id) keccakF1600 root step.1 width ps phase = some rows ∧
+        openPhase (m := Id) keccakF root step.1 width ps phase = some rows ∧
         (∀ q ∈ ps, q < 2 ^ step.1) ∧ step.2 = ps.zip phase
   | .ret _, _, _, _, _, h, _ => by simp [Limits.queryStepsOf] at h
   | .fail, _, _, _, _, h, _ => by simp [Limits.queryStepsOf] at h
@@ -77,8 +79,8 @@ theorem queryStepsOf_opened {α : Type} {Q : α → List ℕ → Prop} :
       exact h'
   | .sample k, hs, state, hir, step, h, hR => by
     have e : Limits.queryStepsOf (VerifierProgram.sample k) state =
-        Limits.queryStepsOf (k (Id.run (squeeze keccakF1600 state.sponge)).1)
-          { state with sponge := (Id.run (squeeze keccakF1600 state.sponge)).2 } := rfl
+        Limits.queryStepsOf (k (Id.run (squeeze keccakF state.sponge)).1)
+          { state with sponge := (Id.run (squeeze keccakF state.sponge)).2 } := rfl
     rw [e] at h
     have h' := queryStepsOf_opened _ hs _ (hir _) step h hR
     exact h'
@@ -88,7 +90,7 @@ theorem queryStepsOf_opened {α : Type} {Q : α → List ℕ → Prop} :
     | _ :: _, some _, h => simp [Limits.queryStepsOf] at h
     | n :: xs, none, h =>
       simp only [Limits.queryStepsOf] at h
-      generalize absorbNonce (m := Id) keccakF1600 ⟨S0, P0, none⟩ n = N at h
+      generalize absorbNonce (m := Id) keccakF ⟨S0, P0, none⟩ n = N at h
       obtain ⟨pw, sp'⟩ := N
       change step ∈ (if powOk bits pw = true then _ else _) at h
       split at h
@@ -113,7 +115,7 @@ theorem queryStepsOf_opened {α : Type} {Q : α → List ℕ → Prop} :
       | nil => simp [hr] at h
       | cons phase rest =>
         simp only [hr] at h
-        generalize ho : Id.run (openPhase (m := Id) keccakF1600 root height width ps phase) = o at h
+        generalize ho : Id.run (openPhase (m := Id) keccakF root height width ps phase) = o at h
         cases o with
         | none => simp at h
         | some rows =>
@@ -130,7 +132,7 @@ theorem queryStepsOf_opened {α : Type} {Q : α → List ℕ → Prop} :
 
 /-- An opening the verifier accepts climbs to the root. -/
 theorem climbTo_of_openOne {root : Digest256} {height width q : ℕ} {o : Opening}
-    (h : Id.run (openOne (m := Id) keccakF1600 root height width q o) = true) :
+    (h : Id.run (openOne (m := Id) keccakF root height width q o) = true) :
     Limits.climbTo (merkleLeafDigest o.leaf) q o.path = root := by
   unfold openOne at h
   split at h
@@ -141,12 +143,12 @@ theorem climbTo_of_openOne {root : Digest256} {height width q : ℕ} {o : Openin
 
 theorem openAll_climbs {root : Digest256} {height width : ℕ} :
     ∀ (phase : List Opening) {x : List (List K) × List Opening},
-      openAll (m := Id) keccakF1600 root height width (phase.map Opening.leafIndex) phase = some x →
+      openAll (m := Id) keccakF root height width (phase.map Opening.leafIndex) phase = some x →
       ∀ o ∈ phase, Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex o.path = root
   | [], _, _, o, ho => absurd ho List.not_mem_nil
   | o :: os, x, h, o', ho' => by
-    have h' : (if Id.run (openOne (m := Id) keccakF1600 root height width o.leafIndex o) = true then
-        (Id.run (openAll (m := Id) keccakF1600 root height width (os.map Opening.leafIndex) os)).map
+    have h' : (if Id.run (openOne (m := Id) keccakF root height width o.leafIndex o) = true then
+        (Id.run (openAll (m := Id) keccakF root height width (os.map Opening.leafIndex) os)).map
           (fun r ↦ (o.leaf :: r.1, r.2))
         else none) = some x := h
     split at h'
@@ -161,14 +163,14 @@ theorem openAll_climbs {root : Digest256} {height width : ℕ} :
 climbing to the root. -/
 theorem openPhase_climbs {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)}
-    (h : openPhase (m := Id) keccakF1600 root height width ps phase = some rows) :
+    (h : openPhase (m := Id) keccakF root height width ps phase = some rows) :
     (∀ o ∈ phase, o.path.length = height) ∧ ps = phase.map Opening.leafIndex ∧
       ∀ o ∈ phase, Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex o.path = root := by
   unfold openPhase at h
   split_ifs at h with hc
   refine ⟨fun o ho ↦ (hc.1 o ho).2, hc.2.symm, ?_⟩
   rw [← hc.2] at h
-  generalize hx : openAll (m := Id) keccakF1600 root height width (phase.map Opening.leafIndex)
+  generalize hx : openAll (m := Id) keccakF root height width (phase.map Opening.leafIndex)
     phase = r at h
   cases r with
   | none => cases h

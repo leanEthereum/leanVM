@@ -12,6 +12,8 @@ public import LeanVM.Guest.Budget.Fits
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -59,7 +61,7 @@ theorem freshClaim_holds_of_leanVmVerifier {statement : NodeStatement} {witness 
     (hRelation : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement
       witness)
     {child : Child} (hc : child ∈ witness.children)
-    (hAccept : leanVmVerifier (m := Id) keccakF1600 guestProgram
+    (hAccept : leanVmVerifier (m := Id) keccakF guestProgram
       (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement))
         child.proof = true) :
     child.freshClaim.Holds (bytecodeWords guestProgram) := by

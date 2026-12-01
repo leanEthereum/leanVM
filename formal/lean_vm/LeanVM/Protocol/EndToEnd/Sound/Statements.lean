@@ -12,6 +12,8 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.EndToEnd.Execution
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Soundness for adversarially chosen statements
 
@@ -362,13 +364,13 @@ theorem length_flatMap_kBytes (ws : List K) : (ws.flatMap K.toBytes).length = 8 
   | cons w ws ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
 /-- The public digest of a seeding's permutation input: its lanes `4 … 7`. -/
-def pdOf (t : KeccakState) : Digest256 :=
-  #v[Keccak.lane t 4, Keccak.lane t 5, Keccak.lane t 6, Keccak.lane t 7]
+def pdOf (t : State) : Digest256 :=
+  #v[State.getD t 4, State.getD t 5, State.getD t 6, State.getD t 7]
 
 theorem pdOf_seedInput (iv pd : Digest256) : pdOf (seedInput iv pd) = pd := by
   ext i hi
   simp only [pdOf]
-  interval_cases i <;> simp [seedInput, lane_ofFn]
+  interval_cases i <;> rfl
 
 /-- The leanVM seeding has one hash step, the IV's. -/
 theorem length_leanVmSeed_hs (bytecode : List K) (pd : Digest256) :
@@ -535,7 +537,7 @@ theorem isTotalQueryBound_leanVmFam (z : Statement × Proof) :
 /-! ## From a statement's doom to doom for every statement -/
 
 /-- A compiled run from a longer history extends the same history. -/
-theorem xrun_append_hist (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) {α : Type} :
+theorem xrun_append_hist (H : Bytes → Option Digest256) (F : State → Option State) {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h₀ h : List Ev),
       xrun H F p s (h₀ ++ h) = (xrun H F p s h).map fun r ↦ (r.1, r.2.1, h₀ ++ r.2.2)
   | .ret a, s, h₀, h => rfl
@@ -585,7 +587,7 @@ theorem xrun_append_hist (H : Bytes → Option Digest256) (F : KeccakState → O
 
 /-- The extracted history of a run from a statement's root is the root followed by the
 extracted history from the empty history. -/
-theorem extractedFrom_eq (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) (σ : Seed)
+theorem extractedFrom_eq (H : Bytes → Option Digest256) (F : State → Option State) (σ : Seed)
     (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) (hv : Rom.verify H F σ p π = some true) :
     extractedFrom H F σ p h₀ π = h₀ ++ extractedHistory H F σ p π := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv

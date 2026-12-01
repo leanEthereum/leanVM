@@ -2,6 +2,8 @@ module
 
 public import Statement.Prover.Script
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Running a prover's script against the verifier's program
 
@@ -48,7 +50,7 @@ def Tree.opening (t : Tree) (q : ℕ) : Opening :=
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : State → m State)
 
 /-- The leaf digests of the `2^height` rows of a matrix. -/
 def leafDigestsM (height : ℕ) (word : Word) : m (Array Digest256) :=
@@ -154,7 +156,7 @@ end Script
 
 section Run
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : State → m State)
 
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
 so far: the scalars and the openings the proof holds from there on, or `none` if a proof-of-work
@@ -194,7 +196,7 @@ def runFrom (fuel : ℕ) {α β : Type} :
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
 proof-of-work search finds no nonce below `fuel`. -/
-def runScript (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : KeccakState) (fuel : ℕ) :
+def runScript (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : State) (fuel : ℕ) :
     m (Option Proof) := do
   let r ← runFrom F fuel P (some S) ⟨seed, [], none⟩ []
   pure (r.map fun t ↦ (⟨t.1, t.2⟩ : Proof))

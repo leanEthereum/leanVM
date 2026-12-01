@@ -15,6 +15,8 @@ public import LeanVM.Protocol.FixedColumns
 public import LeanVM.Protocol.Stack
 public import Statement.Verifier.Lib
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The leanISA instance
 
@@ -443,7 +445,7 @@ theorem kappa_of_isLane {c : Col} (h : IsLane c) : kappa prog s c = s.τ 5 :=
 def keccakRegion : KeccakRegion (shape prog s) := ⟨keccakCol, s.τ 5, rfl⟩
 
 /-- The state after twelve rounds the stack commits at step `x`: slots `25 … 49` of `QKECCAK`. -/
-def midState (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : KeccakState :=
+def midState (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : State :=
   (keccakRegion prog s).state ((layout prog s).read q keccakCol) 25 x
 
 /-- The output column `c`: at row `x`, its lane of the last twelve rounds of Keccak-f[1600] of
@@ -499,7 +501,7 @@ Keccak-f[1600] of the zero state. -/
 def padRowK (t : Verifier.Table) : List K :=
   (List.range t.width).map fun i ↦
     if t.opcode = Verifier.opKeccak ∧ Verifier.keccakOut ≤ i ∧ i < Verifier.keccakOut + 25 then
-      K.ofBits (Keccak.lane (keccakF1600 (Vector.replicate 25 0)) (i - Verifier.keccakOut)).toNat
+      K.ofBits (State.getD (keccakF (State.zero)) (i - Verifier.keccakOut)).toNat
     else 0
 
 theorem padRowK_length (t : Verifier.Table) : (padRowK t).length = t.width := by
@@ -518,10 +520,9 @@ theorem padding_eq_map_ofK (t : Verifier.Table) : t.padding = (padRowK t).map of
 theorem keccakOut_eq : Verifier.keccakOut = 40 := by decide +kernel
 
 /-- The zero state's lanes. -/
-theorem laneState_zero : laneState (fun _ ↦ 0) = Vector.replicate 25 0 := by
-  apply Vector.ext
-  intro i hi
-  simp only [laneState, Vector.getElem_ofFn, Vector.getElem_replicate]
+theorem laneState_zero : laneState (fun _ ↦ 0) = State.zero := by
+  ext i
+  simp only [laneState, State.get_ofFn, State.get_zero]
   rfl
 
 /-- The `KECCAK` padding row, column by column: the output lanes hold Keccak-f[1600] of the zero
@@ -529,7 +530,7 @@ state, every other column zero. -/
 theorem padRowK_keccak_getD (i : ℕ) (hi : i < 92) :
     (padRowK (Verifier.tables.getD 5 default)).getD i 0 =
       if h : 40 ≤ i ∧ i < 65 then
-        stateLanes (keccakF1600 (laneState fun _ ↦ 0)) ⟨i - 40, by omega⟩
+        stateLanes (keccakF (laneState fun _ ↦ 0)) ⟨i - 40, by omega⟩
       else 0 := by
   have hw : (Verifier.tables.getD 5 default).width = 92 := by decide +kernel
   have ho : (Verifier.tables.getD 5 default).opcode = Verifier.opKeccak := rfl
@@ -541,6 +542,7 @@ theorem padRowK_keccak_getD (i : ℕ) (hi : i < 92) :
     congr 1
     apply BitVec.eq_of_toNat_eq
     simp
+    rfl
   · rw [ite_eq_right (fun h' ↦ h h'.2), dite_eq_right h]
 
 /-- The public row a padding row holds: the verifier's (`padRowK`) for an opcode table, zero for
@@ -557,7 +559,7 @@ theorem padRow_of_ne_keccak :
 elsewhere. -/
 theorem padRow_keccak (i : Fin (width (opIdx 5))) :
     padRow (opIdx 5) i = if h : 40 ≤ i.val ∧ i.val < 65 then
-      stateLanes (keccakF1600 (laneState fun _ ↦ 0)) ⟨i.val - 40, by omega⟩ else 0 :=
+      stateLanes (keccakF (laneState fun _ ↦ 0)) ⟨i.val - 40, by omega⟩ else 0 :=
   padRowK_keccak_getD i.val (width_keccak ▸ i.isLt)
 
 end LeanIsa

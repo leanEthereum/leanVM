@@ -1,6 +1,8 @@
 import LeanVM.Prover.Fast.Prover
 import Statement.LeanVmGuestProver
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The guest's prover, compiled with the fast prover
 
@@ -14,7 +16,7 @@ namespace LeanVM.Guest
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Node LeanVM.Prover
 
 /-- `guestProve`, copied. -/
-def guestProve.fast {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+def guestProve.fast {m : Type → Type} [Monad m] (π : State → m State)
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ) :
     m (Option Proof) :=
   match guestExecution guest s w with

@@ -16,6 +16,8 @@ public import LeanVM.Guest.WithHash
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The honest prover of a child
 
@@ -44,7 +46,7 @@ def ChildFor (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) 
   HonestFor prog input t ρ w s ∧ (LeanIsa.blocks prog s).total = t.committedSize
 
 /-- `deployedKeccakCalls` is the total implementation at Keccak-256 and Keccak-f[1600]. -/
-theorem keccakImpl_eq : Budget.deployedKeccakCalls = totalImpl keccak256 keccakF1600 := by
+theorem keccakImpl_eq : Budget.deployedKeccakCalls = totalImpl keccak256 keccakF := by
   funext q
   rcases q with x | s <;> rfl
 
@@ -66,7 +68,7 @@ theorem atKeccak_of_eq {A : HonestProverWithHash} {prog : LeanIsaProgram} {input
       (publicInputDigest input)) (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest
           input)) S fuel) :
     Budget.honestProofWithDeployedKeccakWithHash A prog input t ρ fuel =
-      prove keccak256 keccakF1600 (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest
+      prove keccak256 keccakF (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest
           input)) S
         (seed (bytecodeWords prog) (publicInputDigest input)) fuel := by
   unfold Budget.honestProofWithDeployedKeccakWithHash
@@ -82,7 +84,7 @@ theorem prove_of_some {A : HonestProverWithHash} {prog : LeanIsaProgram} {input 
     {t : Execution prog} {ρ fuel : ℕ} (hA : ChildSpec A prog input t ρ fuel) {proof : Proof}
     (hsome : Budget.honestProofWithDeployedKeccakWithHash A prog input t ρ fuel = some proof) :
     ∃ w s, ChildFor prog input t ρ w s ∧
-      prove keccak256 keccakF1600 (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest
+      prove keccak256 keccakF (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest
           input))
         (leanVmProver prog s ρ (stackOf prog s w)) (seed (bytecodeWords prog) (publicInputDigest
             input))

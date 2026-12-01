@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.CLvLam
 public import LeanVM.Guest.B1.Whir.CRoundsA
 public import LeanVM.Guest.B1.Whir.CDisp
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A level, honestly
 
@@ -89,13 +91,13 @@ def cl1 : E := (roundsTr lv.folds cap cl W.rw).2
 def cur1 : E := cur * gen ^ (5 * lv.folds)
 
 /-- The query nonce's permutation. -/
-def S2 : KeccakState := commitS (W.cap1 lv cap cl) W.msg W.n1 lv.logCols W.y0 W.nq
+def S2 : State := commitS (W.cap1 lv cap cl) W.msg W.n1 lv.logCols W.y0 W.nq
 
 /-- The capacity after the squeezes. -/
 def cap3 : List E := sqCapD (capOf (W.S2 lv cap cl)) (lv.squeezes - 1)
 
 /-- The squeeze's permutation, `λ`. -/
-def SL : KeccakState := lamS (W.cap3 lv cap cl)
+def SL : State := lamS (W.cap3 lv cap cl)
 def lam : E := rdCell (W.SL lv cap cl) 0
 
 /-- The claim after the glue. -/
@@ -615,7 +617,7 @@ def cap1 : List E := (roundsTr lv.folds cap cl W.rw).1
 def cl1 : E := (roundsTr lv.folds cap cl W.rw).2
 
 /-- The lane's and the query nonce's permutation. -/
-def S2 : KeccakState := omState (W.cap1 lv cap cl) W.lane (some W.nq)
+def S2 : State := omState (W.cap1 lv cap cl) W.lane (some W.nq)
 
 /-- The capacity after the squeezes. -/
 def cap3 : List E := sqCapD (capOf (W.S2 lv cap cl)) (lv.squeezes - 1)

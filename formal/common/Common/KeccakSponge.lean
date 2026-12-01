@@ -2,16 +2,19 @@ module
 
 public import Common.DigestBytes
 public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
+public import EthLib.Cryptography.Proofs.Hash.Keccak.State
 import Mathlib.Tactic
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 /-!
 # Keccak-256 block by block
 
 The statement's Keccak-256 over a permutation `π` (`keccak256With`) is EthLib's sponge. The proofs
-read it block by block on leanVM's state (`keccak256ByBlocks`): `⌊len/136⌋` whole blocks of `136`
-bytes, then the padded last one (`padBlock`), each XORed into the rate as `17` little-endian lanes
-and permuted (`absorbBlockWith`), from the zero state; the digest is the first four lanes. The two
-are equal, in any lawful monad (`keccak256With_eq_byBlocks`), through EthLib's absorbing phase
+read it block by block (`keccak256ByBlocks`): `⌊len/136⌋` whole blocks of `136` bytes, then the
+padded last one (`padBlock`), each XORed into the rate as `17` little-endian lanes and permuted
+(`absorbBlockWith`), from the zero state; the digest is the first four lanes. The two are equal,
+in any lawful monad (`keccak256With_eq_byBlocks`), through EthLib's absorbing phase
 (`byBlocks_eq_ethLib`).
 -/
 
@@ -173,13 +176,13 @@ theorem rate_eq : rate = EthLib.Cryptography.Hash.Keccak.RATE_256 := rfl
 
 section With
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- Absorb one block of `136` bytes with the permutation `π`: XOR its `17` lanes into the rate,
 then permute. -/
-def absorbBlockWith (state : KeccakState) (block : List UInt8) : m KeccakState :=
-  π (Vector.ofFn fun i ↦
-    if i.val < 17 then Keccak.lane state i ^^^ littleEndianLane block i else Keccak.lane state i)
+def absorbBlockWith (state : State) (block : List UInt8) : m State :=
+  π (State.ofFn fun i ↦
+    if i.val < 17 then state.get i ^^^ littleEndianLane block i else state.get i)
 
 /-- The last block: the remaining `0` to `135` bytes, `padFirst` after them, zeros, and `padLast`
 XORed into the block's last byte (one byte `0x81` when `135` bytes remain). -/
@@ -189,7 +192,7 @@ def padBlock (remainingBytes : List UInt8) : List UInt8 :=
 
 /-- Absorb `data` into `state` with `π`: `wholeBlockCount` whole blocks of `136` bytes, then the
 padded last block, which holds the remaining `0` to `135` bytes. -/
-def absorbWith : (wholeBlockCount : ℕ) → KeccakState → List UInt8 → m KeccakState
+def absorbWith : (wholeBlockCount : ℕ) → State → List UInt8 → m State
   | 0, state, data => absorbBlockWith π state (padBlock data)
   | wholeBlockCount + 1, state, data => do
     let state ← absorbBlockWith π state (data.take rate)
@@ -198,8 +201,8 @@ def absorbWith : (wholeBlockCount : ℕ) → KeccakState → List UInt8 → m Ke
 /-- Keccak-256 over `π`, block by block: `⌊len/136⌋` whole blocks, then the padded last one, from
 the zero state; the digest is the first four lanes. -/
 def keccak256ByBlocks (data : List UInt8) : m Digest256 := do
-  let state ← absorbWith π (data.length / rate) (Vector.replicate 25 0) data
-  pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
+  let state ← absorbWith π (data.length / rate) State.zero data
+  pure #v[State.getD state 0, State.getD state 1, State.getD state 2, State.getD state 3]
 
 end With
 
@@ -217,12 +220,12 @@ theorem laneAt_mk (l : List UInt8) (i : ℕ) :
     List.nil_append, List.foldl_append, List.foldl_cons, List.foldl_nil, UInt64.zero_or]
   simp
 
-/-- Absorbing a block into EthLib's state is leanVM's XOR of its lanes into the rate. -/
-theorem stateOfEthLib_absorbBlock (s : KeccakState) (read : ℕ → UInt64) (start : ℕ)
+/-- Absorbing a block into EthLib's state is XORing its lanes into the rate. -/
+theorem absorbBlock_eq_ofFn (s : State) (read : ℕ → UInt64) (start : ℕ)
     (block : List UInt8) (h : ∀ i < 17, read (start + 8 * i) = littleEndianLane block i) :
-    stateOfEthLib (Internal.absorbBlock 136 (stateToEthLib s) read start) =
-      Vector.ofFn fun i : Fin 25 ↦
-        if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i := by
+    Internal.absorbBlock 136 s read start =
+      State.ofFn fun i : Fin 25 ↦
+        if i.val < 17 then s.get i ^^^ littleEndianLane block i else s.get i := by
   have key : ∀ i : ℕ, Internal.blockLane 136 read start i =
       if i < 17 then littleEndianLane block i else 0 := by
     intro i
@@ -231,10 +234,10 @@ theorem stateOfEthLib_absorbBlock (s : KeccakState) (read : ℕ → UInt64) (sta
     · simp only [hi, show 8 * i + 8 ≤ 136 by omega, ite_true]
       exact h i hi
     · simp only [hi, show ¬ 8 * i + 8 ≤ 136 by omega, ite_false]
-  apply Vector.ext
-  intro i hi
+  ext ⟨i, hi⟩
+  rw [State.get_ofFn]
   interval_cases i <;>
-    simp [stateOfEthLib, Internal.absorbBlock, stateToEthLib, Keccak.lane, key]
+    simp [Internal.absorbBlock, State.get, State.getD, key]
 
 /-- A byte of the padded last block, by position. -/
 theorem getD_padBlock (r : List UInt8) (h : r.length < 136) (j : ℕ) (hj : j < 136) :
@@ -279,16 +282,16 @@ theorem getD_padBlock_eq_pad (data : List UInt8) (j : ℕ) (hj : j < 136) :
     by_cases h2 : r.length = j <;> by_cases h3 : 135 = j <;> simp [h2, h3]
 
 /-- The digest's bytes are those of the first four lanes of EthLib's state. -/
-theorem digest_toBytes_eq (st : KeccakState) :
-    Digest256.toBytes #v[Keccak.lane st 0, Keccak.lane st 1, Keccak.lane st 2, Keccak.lane st 3] =
-      EthLib.Cryptography.Hash.Keccak.Internal.squeeze256 (stateToEthLib st) := by
+theorem digest_toBytes_eq (st : State) :
+    Digest256.toBytes #v[State.getD st 0, State.getD st 1, State.getD st 2, State.getD st 3] =
+      EthLib.Cryptography.Hash.Keccak.Internal.squeeze256 st := by
   apply Vector.ext
   intro j hj
   interval_cases j <;>
     simp [Digest256.toBytes, KeccakHash.digestBytes, KeccakHash.wordBytes,
       EthLib.Cryptography.Hash.Keccak.Internal.squeeze256,
       EthLib.Cryptography.Hash.Keccak.Internal.squeezeLanes256,
-      EthLib.Cryptography.Hash.Keccak.Lanes4.bytes, stateToEthLib, Keccak.lane, List.range_succ]
+      EthLib.Cryptography.Hash.Keccak.Lanes4.bytes, State.getD, List.range_succ]
 
 /-- A whole block of the message reads the same lanes from leanVM's block and from `P`. -/
 theorem leLane_take_drop (data : List UInt8) (k : ℕ) (hk : 136 * k + 136 ≤ data.length)
@@ -314,38 +317,36 @@ theorem leLane_padBlock (data : List UInt8) (i : ℕ) (hi : i < 17) :
 
 /-- leanVM's absorbing, block by block, is EthLib's, from block `k` of the padded message. -/
 theorem absorbWith_eq_absorbBlocks {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) (data : List UInt8) (n : ℕ) :
-    ∀ (k : ℕ), k + n = data.length / 136 → ∀ s : KeccakState,
-      stateToEthLib <$> absorbWith π n s (data.drop (136 * k)) =
-        Internal.absorbBlocks (fun S ↦ stateToEthLib <$> π (stateOfEthLib S)) 136
-          (Internal.laneAt (pad 136 ⟨data.toArray⟩)) (n + 1) (136 * k) (stateToEthLib s) := by
+    (π : State → m State) (data : List UInt8) (n : ℕ) :
+    ∀ (k : ℕ), k + n = data.length / 136 → ∀ s : State,
+      absorbWith π n s (data.drop (136 * k)) =
+        Internal.absorbBlocks π 136
+          (Internal.laneAt (pad 136 ⟨data.toArray⟩)) (n + 1) (136 * k) s := by
   induction n with
   | zero =>
     intro k hk s
     obtain rfl : k = data.length / 136 := by omega
     simp only [absorbWith, absorbBlockWith, Internal.absorbBlocks, bind_pure]
-    rw [stateOfEthLib_absorbBlock s _ _ (padBlock (data.drop (136 * (data.length / 136))))
+    rw [absorbBlock_eq_ofFn s _ _ (padBlock (data.drop (136 * (data.length / 136))))
         (fun i hi ↦ (leLane_padBlock data i hi).symm)]
   | succ n ih =>
     intro k hk s
     have hk' : 136 * k + 136 ≤ data.length := by omega
-    rw [absorbWith, Internal.absorbBlocks, map_bind, bind_map_left,
+    rw [absorbWith, Internal.absorbBlocks,
       show (data.drop (136 * k)).take rate = (data.drop (136 * k)).take 136 from rfl]
-    rw [absorbBlockWith, stateOfEthLib_absorbBlock s _ _ ((data.drop (136 * k)).take 136)
+    rw [absorbBlockWith, absorbBlock_eq_ofFn s _ _ ((data.drop (136 * k)).take 136)
       (fun i hi ↦ (leLane_take_drop data k hk' i hi).symm)]
     refine bind_congr fun t ↦ ?_
     have := ih (k + 1) (by omega) t
     rw [show 136 * (k + 1) = 136 * k + 136 by ring, ← List.drop_drop] at this
     exact this
 
-/-- **Keccak-256 block by block is EthLib's**, over `π` carried to EthLib's layout. -/
+/-- **Keccak-256 block by block is EthLib's**, over the same `π`. -/
 theorem byBlocks_eq_ethLib {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) (data : List UInt8) :
+    (π : State → m State) (data : List UInt8) :
     Digest256.toBytes <$> keccak256ByBlocks π data =
-      EthLib.Cryptography.Hash.Keccak.keccak256With
-        (fun s ↦ stateToEthLib <$> π (stateOfEthLib s)) ⟨data.toArray⟩ := by
-  have h := absorbWith_eq_absorbBlocks π data (data.length / 136) 0 (by omega)
-    (Vector.replicate 25 0)
+      EthLib.Cryptography.Hash.Keccak.keccak256With π ⟨data.toArray⟩ := by
+  have h := absorbWith_eq_absorbBlocks π data (data.length / 136) 0 (by omega) State.zero
   rw [EthLib.Cryptography.Hash.Keccak.keccak256With_eq_squeeze256,
     EthLib.Cryptography.Hash.Keccak.spongeAbsorb_eq, EthLib.Cryptography.Hash.Keccak.blockCount,
     show (⟨data.toArray⟩ : ByteArray).size = data.length by simp [ByteArray.size],
@@ -353,8 +354,7 @@ theorem byBlocks_eq_ethLib {m : Type → Type} [Monad m] [LawfulMonad m]
   simp only [show EthLib.Cryptography.Hash.Keccak.RATE_256 = 136 from rfl,
     show rate = 136 from rfl]
   rw [List.drop_zero, Nat.mul_zero] at h
-  rw [← show stateToEthLib (Vector.replicate 25 0) = EthLib.Cryptography.Hash.Keccak.State.zero
-    from rfl, ← h]
+  rw [← h]
   simp only [bind_pure_comp, Functor.map_map]
   exact congrArg (· <$> _) (funext digest_toBytes_eq)
 
@@ -371,7 +371,7 @@ theorem ofFn_littleEndianLane_toBytes (d : Digest256) :
 /-- **The statement's Keccak-256 is Keccak-256 block by block**, over any `π` in any lawful
 monad. -/
 theorem keccak256With_eq_byBlocks {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) (data : List UInt8) :
+    (π : State → m State) (data : List UInt8) :
     keccak256With π data = keccak256ByBlocks π data := by
   have h := byBlocks_eq_ethLib π data
   simp only [keccak256With, bind_pure_comp]
@@ -383,19 +383,17 @@ theorem keccak256With_eq_byBlocks {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- **The statement's Keccak-256 over `π` is EthLib's**, its digest's bytes those of EthLib's. -/
 theorem keccak256With_eq_ethLib {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) (data : List UInt8) :
+    (π : State → m State) (data : List UInt8) :
     Digest256.toBytes <$> keccak256With π data =
-      EthLib.Cryptography.Hash.Keccak.keccak256With
-        (fun s ↦ stateToEthLib <$> π (stateOfEthLib s)) ⟨data.toArray⟩ := by
+      EthLib.Cryptography.Hash.Keccak.keccak256With π ⟨data.toArray⟩ := by
   rw [keccak256With_eq_byBlocks, byBlocks_eq_ethLib]
 
 /-- Keccak-256 over a function in `Id`, block by block. -/
-theorem keccak256With_id (f : KeccakState → KeccakState) (data : List UInt8) :
+theorem keccak256With_id (f : State → State) (data : List UInt8) :
     keccak256With (m := Id) (fun s ↦ pure (f s)) data =
-      pure ((fun state : KeccakState ↦
-        #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3])
-        (absorbWith (m := Id) (fun s ↦ pure (f s)) (data.length / rate) (Vector.replicate 25 0)
-          data)) := by
+      pure ((fun state : State ↦
+        #v[State.getD state 0, State.getD state 1, State.getD state 2, State.getD state 3])
+        (absorbWith (m := Id) (fun s ↦ pure (f s)) (data.length / rate) State.zero data)) := by
   rw [keccak256With_eq_byBlocks]
   rfl
 

@@ -18,6 +18,8 @@ public import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanVM.Protocol.LeanIsa.Complete
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Honest children at Keccak
 
@@ -70,7 +72,7 @@ theorem childOk_of_spec {A : HonestProverWithHash} {s : NodeStatement}
   -- the pure prover's proof
   obtain ⟨w, sz, hchild, hprove⟩ := prove_of_some hA hsome
   obtain ⟨⟨hρ, hw, hs, hadm, -⟩, -⟩ := id hchild
-  obtain ⟨rest, hrest⟩ := stream_prefix keccak256 keccakF1600 hprove
+  obtain ⟨rest, hrest⟩ := stream_prefix keccak256 keccakF hprove
   refine ⟨hsh, hV, ?_, stream_le_of_verifyDeferred hV, ?_⟩
   · -- the stack log
     show ∀ layout r, announcedLayoutAndRate bytecode proof.stream = some (layout, r) → _

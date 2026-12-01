@@ -6,6 +6,8 @@ import LeanVM.Prover.Fast.Guest
 import LeanVM.Facts.Verifier
 import LeanVM.Cli.Execute
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `guest-run`: the guest's prover in Lean, from a node's statement and witness
 
@@ -54,7 +56,7 @@ theorem guestExecution_eq (guest : LeanIsaProgram) (s : NodeStatement) (w : Node
   simp only [guestExecution, guestExecutionWith, LeanVM.Cli.execute_eq]
 
 /-- `guestProve` on a node whose execution is `t`: the honest prover on `t`. -/
-theorem guestProve_eq {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+theorem guestProve_eq {m : Type → Type} [Monad m] (π : State → m State)
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ)
     (t : Execution guest) (h : guestExecution guest s w = .ok t) :
     guestProve π guest s w ρ fuel =
@@ -122,7 +124,7 @@ def main (args : List String) : IO UInt32 := do
         | some d => IO.println s!"  as the Rust interpreter's: DIFFERS: {d}"; ok := false
       if prove then
         let (π, time) ← timed fun _ =>
-          LeanVM.Prover.prove (m := Id) keccakF1600 guestArray (PublicInput.ofDigest digest) t 2 (2 ^ 64)
+          LeanVM.Prover.prove (m := Id) keccakF guestArray (PublicInput.ofDigest digest) t 2 (2 ^ 64)
         match π with
         | none => IO.println s!"  proved: FAIL, no proof ({time} s)"; ok := false
         | some π =>

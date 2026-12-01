@@ -2,6 +2,8 @@ module
 
 public import Statement.LeanVm
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The leanISA guest program: the batching of the children's claims
 
@@ -101,7 +103,7 @@ def sumcheckRoundPolynomial (claim : E) (g : E × E) (x : E) : E :=
 
 section Transcript
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- Absorb a scalar. -/
 def observe (x : E) : StateT Sponge m Unit :=
@@ -157,7 +159,7 @@ end Transcript
 /-- **The deployed batching**: `batchWith` over Keccak-f[1600]. -/
 def batch (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
     Option BytecodeClaim :=
-  Id.run (batchWith keccakF1600 vars children h)
+  Id.run (batchWith keccakF vars children h)
 
 end LeanVM.Guest.Batch
 

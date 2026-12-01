@@ -4,6 +4,9 @@ public import LeanVM.Ram.Tables.Keys
 public import Statement.Keccak
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
+import EthLib.Cryptography.Proofs.Hash.Keccak.State
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 /-!
 # The transcript's dictionary: tables and keys
@@ -124,29 +127,28 @@ theorem packLanes_inj {l l' : List UInt64} (hl : l.length = l'.length)
 /-! ## States, capacities, digests -/
 
 /-- A state as one number, its `25` lanes little-endian. -/
-def packState (s : KeccakState) : ℕ := packLanes s.toList
+def packState (s : State) : ℕ := packLanes (List.ofFn s.get)
 
 /-- The state of a packed number's `25` low lanes. -/
-def unpackState (n : ℕ) : KeccakState := Vector.ofFn fun i : Fin 25 ↦ laneOf n i
+def unpackState (n : ℕ) : State := State.ofFn fun i : Fin 25 ↦ laneOf n i
 
 /-- **A state is read back from its number.** -/
-theorem unpackState_packState (s : KeccakState) : unpackState (packState s) = s := by
-  ext i hi
-  rw [unpackState, Vector.getElem_ofFn, packState, laneOf_packLanes _ _ (by simpa using hi),
-    Vector.getElem_toList]
+theorem unpackState_packState (s : State) : unpackState (packState s) = s := by
+  ext i
+  rw [unpackState, State.get_ofFn, packState, laneOf_packLanes _ _ (by simp), List.getElem_ofFn]
 
-theorem packState_inj {s s' : KeccakState} : packState s = packState s' ↔ s = s' :=
+theorem packState_inj {s s' : State} : packState s = packState s' ↔ s = s' :=
   ⟨fun h ↦ by rw [← unpackState_packState s, h, unpackState_packState], congrArg _⟩
 
 /-- A state's capacity, lanes `17 … 24`, as one number. -/
-def capKey (s : KeccakState) : ℕ := packState s >>> (64 * 17)
+def capKey (s : State) : ℕ := packState s >>> (64 * 17)
 
-theorem capKey_eq (s : KeccakState) : capKey s = packLanes (s.toList.drop 17) := by
-  have h := packLanes_append_shiftRight (s.toList.take 17) (s.toList.drop 17)
+theorem capKey_eq (s : State) : capKey s = packLanes ((List.ofFn s.get).drop 17) := by
+  have h := packLanes_append_shiftRight ((List.ofFn s.get).take 17) ((List.ofFn s.get).drop 17)
   rwa [List.take_append_drop, List.length_take_of_le (by simp)] at h
 
-theorem capKey_inj {s s' : KeccakState} :
-    capKey s = capKey s' ↔ s.toList.drop 17 = s'.toList.drop 17 := by
+theorem capKey_inj {s s' : State} :
+    capKey s = capKey s' ↔ (List.ofFn s.get).drop 17 = (List.ofFn s'.get).drop 17 := by
   rw [capKey_eq, capKey_eq]
   exact ⟨packLanes_inj (by simp), congrArg _⟩
 

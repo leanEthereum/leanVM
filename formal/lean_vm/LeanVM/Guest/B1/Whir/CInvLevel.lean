@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.CInvRound
 public import LeanVM.Guest.B1.Whir.LevelRun
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A non-final level, backwards
 
@@ -118,7 +120,7 @@ def F1 : Fs := F.absorbAll (W.x0 :: W.x1 :: W.high) dsObserve
 def ood : List E := (oodPt F (W.x0 :: W.x1 :: W.high) W.n1 mu).1
 
 /-- The query grind's permutation. -/
-def qS : KeccakState := oodQ F (W.x0 :: W.x1 :: W.high) W.n1 mu W.y0 W.nn
+def qS : State := oodQ F (W.x0 :: W.x1 :: W.high) W.n1 mu W.y0 W.nn
 
 /-- The positions, at the depth `d`, `Q` of them. -/
 def qs : List ℕ := sqPositions d (sqSample (challengeOf (W.qS F mu)) (capOf (W.qS F mu))) Q
@@ -143,7 +145,7 @@ structure NextOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (F : Fs
           level.queries)[k] W.phase[k]) = true)
   hlen : W.high.length = level.fold
   ok0 : (W.F1 F).GrindOk levelOodGrind W.n1
-  ok1 : powOk Whir.queryGrindingBits (Keccak.lane (W.qS F (logN - s.alphas.length)) 2) = true
+  ok1 : powOk Whir.queryGrindingBits (State.getD (W.qS F (logN - s.alphas.length)) 2) = true
   plen : W.phase.length = (W.qs F (logN - s.alphas.length)
     (logN - s.alphas.length + level.logInvRate) level.queries).length
   idx : W.phase.map Opening.leafIndex = W.qs F (logN - s.alphas.length)
@@ -204,7 +206,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
     show _ = ((oodPt F (x0 :: x1 :: high) n1 mu).2.absorbAll [y0] dsObserve).nonceState nn
     rw [hm, hPt]
     rfl
-  have hp1' : powOk Whir.queryGrindingBits (Keccak.lane (W0.qS F mu) 2) = true := by
+  have hp1' : powOk Whir.queryGrindingBits (State.getD (W0.qS F mu) 2) = true := by
     rw [← eS2]; exact hp1
   have hq2 := runTc_runT _ _ _ hq1
   rw [show xs5 = [] ++ xs5 from rfl] at hq2

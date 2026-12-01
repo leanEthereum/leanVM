@@ -217,7 +217,7 @@ def grindL {m : Type → Type} [Monad m] (P : Lanes → m Lanes) (y : Lanes) : L
   | [] => pure none
   | n :: L => do
     let o ← P (nonceInput y n)
-    if powValid o[2] then pure (some (chalOfState o)) else grindL P y L
+    if powValid (o.get 2) then pure (some (chalOfState o)) else grindL P y L
 
 /-- The selection over a list of draws: the first valid one's challenge. -/
 def selectList : List Draw → Option E
@@ -297,7 +297,7 @@ theorem run'_drawsL_select {β : Type} (y : Lanes) (K : Option E → OracleComp 
     rw [drawsL, List.mapM_cons, ← drawsL]
     simp only [grindL, bind_assoc, bind_map_left, pure_bind]
     refine run'_bind_congr _ _ _ c fun o c' ↦ ?_
-    have hv : (drawOfState o).2.lane = o[2] := rfl
+    have hv : (drawOfState o).2.lane = o.get 2 := rfl
     simp only [selectList, hv]
     split
     · exact run'_bind_const _ _ c'

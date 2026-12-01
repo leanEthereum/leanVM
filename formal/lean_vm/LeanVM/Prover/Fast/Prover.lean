@@ -1,6 +1,8 @@
 import LeanVM.Prover.Fast.Verifier
 import Statement.Prover.Prove
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The statement's prover, compiled with `E`'s word-level arithmetic
 
@@ -172,7 +174,7 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol
 
 section Run
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : State → m State)
 
 /-- `searchM`, copied. -/
 def searchM.fast (bits : ℕ) (outsideK : Bool) (sp : Sponge) : ℕ → ℕ → m (Option E)
@@ -200,7 +202,7 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol
 
 section Run
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : State → m State)
 
 /-- `runFrom`, copied. -/
 def runFrom.fast (fuel : ℕ) {α β : Type} :

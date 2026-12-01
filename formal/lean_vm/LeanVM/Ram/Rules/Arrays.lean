@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Rules.CoreArrays
 public import LeanVM.Ram.Rules.Words
 public import LeanVM.Ram.Lang.Rewrite
+import EthLib.Cryptography.Proofs.Hash.Keccak.State
 
 /-!
 # Rules: arrays, vectors, `Fin`, `E`, bit vectors, two lanes, bytes, 32-bit words
@@ -175,6 +176,23 @@ theorem vecGet {t : Term} {n : ℕ} {v : Vector α n} {c : ℕ}
 /-- A vector's array: the same value. -/
 theorem vecToArray {t : Term} {n : ℕ} {v : Vector α n} {c : ℕ}
     (h : Runs P env t (encodeValue v) c) : Runs P env t (encodeValue v.toArray) c := h
+
+/-- A Keccak state's lanes as a vector: the same value. -/
+theorem lanesVector {t : Term} {s : EthLib.Cryptography.Hash.Keccak.State} {c : ℕ}
+    (h : Runs P env t (encodeValue s) c) : Runs P env t (encodeValue (Lang.lanesVector s)) c := h
+
+/-- The Keccak state of a vector of lanes: the same value. -/
+theorem ofLanesVector {t : Term} {v : Vector UInt64 25} {c : ℕ}
+    (h : Runs P env t (encodeValue v) c) : Runs P env t (encodeValue (Lang.ofLanesVector v)) c := by
+  have hv : Lang.lanesVector (Lang.ofLanesVector v) = v := by
+    ext i hi
+    unfold Lang.lanesVector Lang.ofLanesVector
+    rw [Vector.getElem_ofFn, EthLib.Cryptography.Hash.Keccak.State.get_ofFn]
+    rfl
+  have : encodeValue (Lang.ofLanesVector v) = encodeValue v := by
+    conv_rhs => rw [← hv]
+    rfl
+  rw [this]; exact h
 
 /-- A vector of an array: the same value. -/
 theorem vecMk {t : Term} {n : ℕ} {a : Array α} {ha : a.size = n} {c : ℕ}

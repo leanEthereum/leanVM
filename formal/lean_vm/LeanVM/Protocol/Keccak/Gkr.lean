@@ -7,6 +7,8 @@ import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Compile.SpecRules.Grind
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/Keccak/Start.lean
 section
 
@@ -104,7 +106,7 @@ theorem firstClaim_shape {P : ℕ} {inst segment lanesPt output : List E} (commi
   · rw [firstClaim_weights]; exact firstWeights_length lanesPt
 
 /-- The first claim's weights read a state's lanes as words. -/
-theorem sum_firstWeights {lanesPt : List E} (hl : lanesPt.length = 5) (a : KeccakState) :
+theorem sum_firstWeights {lanesPt : List E} (hl : lanesPt.length = 5) (a : State) :
     ∑ j ∈ range 1600, (firstWeights lanesPt).getD j 0 * bitE (sbit a j) =
       ∑ l ∈ range 25, eqAt lanesPt l * ofK (laneWord a l) := by
   rw [show 1600 = 25 * 64 from rfl, Finset.sum_range_mul]
@@ -835,7 +837,7 @@ position rounds at `L₀·3/|E|` (`h3`), `β` at `L₀·2/|E|` after a grind of 
 `6 + 4 + 6` rounds at `L₀·2/|E|`. At `L₀ = 1` each is within `2^-125`.
 
 `gkrSpec` states it with `Pre := Doomed C (outClaimsTrueMid ∧ midAgree ∧ R)`. A statement in terms
-of `keccakF1600` of the inputs needs `RegionValid` (the committed middle state is twelve rounds of
+of `keccakF` of the inputs needs `RegionValid` (the committed middle state is twelve rounds of
 the input at every step), which cannot be dropped from the carried predicate: `inst` is drawn
 before this phase, and a middle state wrong at some step but agreeing with twelve rounds of the
 input at `inst` passes every check here (the phase drawing `inst` charges that, `zeroOn_escape`).

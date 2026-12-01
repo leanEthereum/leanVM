@@ -17,6 +17,8 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Statement.Verifier.Lib
 public import LeanVM.Protocol.RunWithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Semantics
@@ -56,13 +58,13 @@ def packBits : ℕ := 4
 def pack : ℕ := 16
 
 /-- The deployed seed, with Keccak. -/
-def seed (bytecode : List K) (publicInput : Digest256) : KeccakState :=
-  Id.run (seedWithHash (m := Id) keccak256 keccakF1600 bytecode publicInput)
+def seed (bytecode : List K) (publicInput : Digest256) : State :=
+  Id.run (seedWithHash (m := Id) keccak256 keccakF bytecode publicInput)
 
 /-- **The deployed leanVM verifier**: the program's compiled reading with Keccak-256 and
 Keccak-f[1600], from the deployed seed. -/
 def verify (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
-  Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 (leanVmVerifierProgram bytecode
+  Id.run (runProofWithHash (m := Id) keccak256 keccakF (leanVmVerifierProgram bytecode
       publicInput)
     (seed bytecode publicInput) π)
 

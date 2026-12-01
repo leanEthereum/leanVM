@@ -9,6 +9,8 @@ public import LeanVM.Guest.WithHash
 public import LeanVM.Guest.ExperimentBridge
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Prover/Complete.lean
 section
 
@@ -47,10 +49,10 @@ open scoped ENNReal
 section Empty
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
-  (F : KeccakState → m KeccakState)
+  (F : State → m State)
 
 /-- **No program reading first accepts the empty proof**: it rejects, with no call. -/
-theorem runProof_read_empty (k : E → VerifierProgram Bool) (sd : KeccakState) :
+theorem runProof_read_empty (k : E → VerifierProgram Bool) (sd : State) :
     runProofWithHash H F (VerifierProgram.read k) sd ⟨[], []⟩ = pure false := by
   simp only [runProofWithHash, runWithHash, pure_bind]
 
@@ -163,7 +165,7 @@ theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committ
   obtain ⟨W, hW, hspec⟩ := witness?_spec hv hcap
   simp only [proveWithHash, hW, hρ, and_self, ↓reduceIte, Rom.honestComp?,
     seedRun_leanVmSeed]
-  refine congrArg (fun k : KeccakState → OracleComp KeccakCalls (Option Proof) ↦
+  refine congrArg (fun k : State → OracleComp KeccakCalls (Option Proof) ↦
     seedWithHash callKeccak256 callKeccakF1600 (bytecodeWords prog) (publicInputDigest input) >>= k)
     (funext fun seed ↦ ?_)
   rw [runScript_corr callKeccak256 callKeccakF1600 fuel _ (corr_honestScript hv hcap hρ hspec) seed,

@@ -12,6 +12,8 @@ public import LeanVM.Protocol.Verifier.ClaimHolds
 public import Statement.LeanVm
 import LeanVM.Protocol.WithHashBridge
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The claim an accepted proof defers
 
@@ -150,7 +152,7 @@ theorem prefix_bytecode {bytecode : List K} {y : Pre}
 
 section Run
 
-variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) (bytecode : List K)
+variable (H : Bytes → Id Digest256) (F : State → Id State) (bytecode : List K)
   (publicInput : Digest256)
 
 /-- **A run with the computed value that returns is the run with a true claim**: the claim of the
@@ -205,7 +207,7 @@ theorem claim_of_run_claimed {c : BytecodeClaim} (k : Unit → VerifierProgram B
     simp [Compile.runWithHash] at h
 
 /-- **An accepted proof with the computed value is accepted with a true claim.** -/
-theorem runProof_claimed_of_computed {sd : KeccakState} {π : Proof}
+theorem runProof_claimed_of_computed {sd : State} {π : Proof}
     (h : Id.run (runProofWithHash H F ((verifyExecution computedBytecodeValue bytecode
         publicInput).bind fun _ ↦ VerifierProgram.ret true) sd π) = true) :
     ∃ c : BytecodeClaim, c.Holds bytecode ∧
@@ -226,7 +228,7 @@ theorem runProof_claimed_of_computed {sd : KeccakState} {π : Proof}
   | none => intro h; cases h
 
 /-- **An accepted proof with a claim has the prefix's point and value as its claim.** -/
-theorem claim_of_runProof_claimed {c : BytecodeClaim} {sd : KeccakState} {π : Proof}
+theorem claim_of_runProof_claimed {c : BytecodeClaim} {sd : State} {π : Proof}
     (h : Id.run (runProofWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
         publicInput).bind fun _ ↦ VerifierProgram.ret true) sd π) = true) :
     ∃ y s1, Compile.runWithHash H F (prefixProg bytecode)
@@ -255,7 +257,7 @@ open LeanVM.Protocol.KeccakHash Defers
 
 section Hash
 
-variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState)
+variable (H : Bytes → Id Digest256) (F : State → Id State)
 
 /-- **The deferring verifier accepts a proof with at most one claim**, at any hash and
 permutation, IV and public input. -/
@@ -306,7 +308,7 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 /-- **A proof the leanVM verifier accepts is deferred**: over any permutation function `π` in
 `Id`, the deferring verifier accepts it, under the IV the verifier hashes, with exactly one claim on
 the bytecode, and that claim is true. -/
-theorem verifyDeferredWith_of_leanVmVerifier (π : KeccakState → Id KeccakState)
+theorem verifyDeferredWith_of_leanVmVerifier (π : State → Id State)
     {prog : LeanIsaProgram} {input : PublicInput} {proof : Proof}
     (h : Id.run (leanVmVerifier π prog input proof) = true) :
     ∃ c : BytecodeClaim, c.Holds (bytecodeWords prog) ∧
@@ -327,13 +329,13 @@ theorem verifyDeferredWith_of_leanVmVerifier (π : KeccakState → Id KeccakStat
 accepts it, under the deployed IV, with exactly one claim on the bytecode, and that claim is
 true. -/
 theorem verifyDeferred_of_leanVmVerifier {prog : LeanIsaProgram} {input : PublicInput}
-    {proof : Proof} (h : leanVmVerifier (m := Id) keccakF1600 prog input proof = true) :
+    {proof : Proof} (h : leanVmVerifier (m := Id) keccakF prog input proof = true) :
     ∃ c : BytecodeClaim, c.Holds (bytecodeWords prog) ∧
       verifyDeferred (bytecodeWords prog) (fiatShamirIv (bytecodeWords prog))
         (publicInputDigest input) c proof = true ∧
       ∀ c', verifyDeferred (bytecodeWords prog) (fiatShamirIv (bytecodeWords prog))
         (publicInputDigest input) c' proof = true → c' = c :=
-  verifyDeferredWith_of_leanVmVerifier keccakF1600 h
+  verifyDeferredWith_of_leanVmVerifier keccakF h
 
 end
 end LeanVM

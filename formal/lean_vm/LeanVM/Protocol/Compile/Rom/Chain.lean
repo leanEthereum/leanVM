@@ -10,6 +10,8 @@ module
 public import LeanVM.Protocol.Compile.Rom.Replay
 public import LeanVM.Protocol.Compile.Rom.Extract
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The replay's chain of permutations
 
@@ -33,20 +35,20 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 @[expose] public section
 
 /-- The state `u` is the answer of the permutation entry `i` of the log. -/
-def OutAt (ℓ : Log) (i : ℕ) (u : KeccakState) : Prop :=
-  ∃ (hi : i < ℓ.length) (x : KeccakState), ℓ[i] = .inr (x, u)
+def OutAt (ℓ : Log) (i : ℕ) (u : State) : Prop :=
+  ∃ (hi : i < ℓ.length) (x : State), ℓ[i] = .inr (x, u)
 
 /-- The entry `j` of the log is the first to answer the permutation input `x`. -/
-def FirstAt (ℓ : Log) (j : ℕ) (x : KeccakState) : Prop :=
-  ∃ (hj : j < ℓ.length) (v : KeccakState), ℓ[j] = .inr (x, v) ∧ lookF (ℓ.take j) x = none
+def FirstAt (ℓ : Log) (j : ℕ) (x : State) : Prop :=
+  ∃ (hj : j < ℓ.length) (v : State), ℓ[j] = .inr (x, v) ∧ lookF (ℓ.take j) x = none
 
 /-- Every input of `ys` is first answered strictly after the entry `i` and at most at `i'`. -/
-def ChainIn (ℓ : Log) (i i' : ℕ) (ys : List KeccakState) : Prop :=
+def ChainIn (ℓ : Log) (i i' : ℕ) (ys : List State) : Prop :=
   ∀ y ∈ ys, ∃ j, i < j ∧ j ≤ i' ∧ FirstAt ℓ j y
 
 theorem ChainIn.nil (ℓ : Log) (i i' : ℕ) : ChainIn ℓ i i' [] := fun _ h ↦ by simp at h
 
-theorem ChainIn.append {ℓ : Log} {i i₁ i' : ℕ} {ys zs : List KeccakState} (h1 : ChainIn ℓ i i₁ ys)
+theorem ChainIn.append {ℓ : Log} {i i₁ i' : ℕ} {ys zs : List State} (h1 : ChainIn ℓ i i₁ ys)
     (h2 : ChainIn ℓ i₁ i' zs) (hi : i ≤ i₁) (hi' : i₁ ≤ i') : ChainIn ℓ i i' (ys ++ zs) := by
   intro y hy
   rcases List.mem_append.mp hy with hy | hy
@@ -56,7 +58,7 @@ theorem ChainIn.append {ℓ : Log} {i i₁ i' : ℕ} {ys zs : List KeccakState} 
     exact ⟨j, by omega, h2j, hj⟩
 
 /-- A first answer at `j` is the log's answer in every prefix past `j`. -/
-theorem FirstAt.lookF_take {ℓ : Log} {j : ℕ} {x : KeccakState} (h : FirstAt ℓ j x) {m : ℕ}
+theorem FirstAt.lookF_take {ℓ : Log} {j : ℕ} {x : State} (h : FirstAt ℓ j x) {m : ℕ}
     (hm : j < m) : lookF (ℓ.take m) x = lookF ℓ x := by
   obtain ⟨hj, v, hej, hn⟩ := h
   have h1 : lookF ℓ x = some v := (lookF_eq_some_iff ℓ x v).mpr ⟨j, hj, hej, hn⟩
@@ -67,7 +69,7 @@ variable {X : Type} {σ : Seeds X} {ℓ : Log}
 
 /-- **One link of the chain**: without failure, an input carrying the capacity of the answer of
 the entry `i` is first answered past `i`. -/
-theorem chain_step (hf : ¬ Fail σ ℓ) {i : ℕ} {u t v : KeccakState} (hu : OutAt ℓ i u)
+theorem chain_step (hf : ¬ Fail σ ℓ) {i : ℕ} {u t v : State} (hu : OutAt ℓ i u)
     (hc : capOf t = capOf u) (ht : lookF ℓ t = some v) :
     ∃ j, i < j ∧ FirstAt ℓ j t ∧ OutAt ℓ j v := by
   obtain ⟨j, hj, hej, hn⟩ := (lookF_eq_some_iff ℓ t v).mp ht
@@ -161,8 +163,8 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
       obtain ⟨i', hi', hout', hc'⟩ := replay_chain hf k _ h hout₂
       rw [hsp1]
       have hr2 : absorbNonce (m := Option) (lookF ℓ) s.sponge n =
-          some (Keccak.lane sp2.state 2, { sp2 with ground := some (challengeOf sp2.state) }) := hr
-      simp only [hr2, hp, ↓reduceIte]
+          some (State.getD sp2.state 2, { sp2 with ground := some (challengeOf sp2.state) }) := hr
+      simp only [hr2, show sp2.state.getD 2 = sp2.state.get 2 from rfl, hp, ↓reduceIte]
       refine ⟨i', by omega, hout', hc₁.append (ChainIn.append (i₁ := j₂) ?_ hc' hj₂.le hi')
         hi₁ (by omega)⟩
       intro y hy

@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.CStepsEq
 public import LeanVM.Guest.B1.Whir.CRecQueries
 public import LeanVM.Guest.B1.Whir.CHonLevelPops
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The levels' steps and their hints
 
@@ -27,7 +29,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- **Every accepting run has its honest data, its query steps its levels'.** -/
-theorem honRunS_of {μ r : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) {S : KeccakState}
+theorem honRunS_of {μ r : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) {S : State}
     {root : Digest256} {target : E} {xs : List E} {os : List (List Opening)} {w : WhirEnd} {s' : Fs}
     {roots' : List (Digest256 × ℕ × ℕ)}
     (hrun : RunsWith (whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, stackShape μ r)] w s' roots')
@@ -103,7 +105,7 @@ noncomputable def lvPops (Ls : List LvAt) (μ r l : ℕ) : List Pop :=
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
 
 /-- **The levels' steps' Merkle hints are their entries**, stream by stream, level 0 first. -/

@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.CHon
 public import LeanVM.Guest.B1.Whir.CLevel
 public import LeanVM.Guest.B1.Whir.FinishSound
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A level, in the guest's terms
 
@@ -46,7 +48,7 @@ def fw : FinW := match L.d with
   | .next _ _ => ⟨[], 0, [], []⟩
 
 /-- The query grind's permutation. -/
-def qS : KeccakState := match L.d with
+def qS : State := match L.d with
   | .next _ W => W.qS L.F (L.mu logN)
   | .fin _ W => W.qS L.F
 

@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Opening.NovelEval
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The final level and the closing rounds, soundly
 
@@ -294,7 +296,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   have hgq := hcal.gc queryGrind m.2.k (.n m.2.pow0) (.n osTabs) (by decide) hwt hoG
   obtain ⟨gok, -, -⟩ := grindSqueeze_cells (s := S) (bits := queryGrind) (by decide) nn _ _
     hM.word0 hM.pow0 hgq
-  have hpow1 : powOk queryGrind (Keccak.lane (S.nonceState nn) 2) = true :=
+  have hpow1 : powOk queryGrind (State.getD (S.nonceState nn) 2) = true :=
     gok.resolve_left (by decide)
   -- the positions, the normalized lane
   have hsq5 := hF.sq5

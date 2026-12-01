@@ -18,6 +18,8 @@ import LeanVM.Guest.Data.Consts
 public import LeanVM.Facts.BytecodeShape
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A child the guest program accepts
 
@@ -54,7 +56,7 @@ def minChildStackLog : ℕ := 20
 /-- The deferring verifier's initial state on a child's proof under the node's seed
 (`verifyDeferredWith`). -/
 def childVerifierStart (seed : Digest256) (child : Child) : VerifierProgramState :=
-  ⟨⟨keccakF1600 (seedInput seed (statementDigest seed child.statement)), [], none⟩,
+  ⟨⟨keccakF (seedInput seed (statementDigest seed child.statement)), [], none⟩,
     child.proof.stream,
     child.proof.openings, []⟩
 
@@ -98,28 +100,28 @@ def queryStepsOf {α : Type} : VerifierProgram α → VerifierProgramState → L
   | .read k, state => match state.stream, state.sponge.ground with
     | x :: xs, none =>
       queryStepsOf (k x) { state with
-        sponge := Id.run (absorb keccakF1600 state.sponge x dsObserve), stream := xs }
+        sponge := Id.run (absorb keccakF state.sponge x dsObserve), stream := xs }
     | _, _ => []
   | .sample k, state =>
-    let (c, sponge) := Id.run (squeeze keccakF1600 state.sponge)
+    let (c, sponge) := Id.run (squeeze keccakF state.sponge)
     queryStepsOf (k c) { state with sponge := sponge }
   | .grind bits k, state => match state.stream, state.sponge.ground with
     | n :: xs, none =>
-      let (pow, sponge) := Id.run (absorbNonce keccakF1600 state.sponge n)
+      let (pow, sponge) := Id.run (absorbNonce keccakF state.sponge n)
       if powOk bits pow then queryStepsOf k { state with sponge := sponge, stream := xs } else []
     | _, _ => []
   | .commit height width k, state => match state.stream, state.sponge.ground with
     | x0 :: x1 :: xs, none =>
       queryStepsOf k { state with
         sponge :=
-          Id.run (absorb keccakF1600
-            (Id.run (absorb keccakF1600 state.sponge x0 dsObserve)) x1 dsObserve)
+          Id.run (absorb keccakF
+            (Id.run (absorb keccakF state.sponge x0 dsObserve)) x1 dsObserve)
         stream := xs
         roots := state.roots ++ [(digestFromHalves (x0, x1), height, width)] }
     | _, _ => []
   | .query i ps k, state => match state.roots[i]?, state.openings with
     | some (root, height, width), phase :: rest =>
-      match Id.run (openPhase (m := Id) keccakF1600 root height width ps phase) with
+      match Id.run (openPhase (m := Id) keccakF root height width ps phase) with
       | some rows => (height, ps.zip phase) :: queryStepsOf (k rows) { state with openings := rest }
       | none => []
     | _, _ => []
@@ -180,7 +182,7 @@ def HonestChild (child : Child) : Prop :=
   let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement)
   child.freshClaim.Holds (bytecodeWords guestProgram) ∧
     ∃ (execution : Execution guestProgram) (ρ : ℕ),
-      LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram input execution ρ (2 ^ 35) =
+      LeanVM.Prover.prove (m := Id) keccakF guestProgram input execution ρ (2 ^ 35) =
         some child.proof
 
 /-- **A child carrying an honest proof is one the guest program accepts** under the deployed seed,

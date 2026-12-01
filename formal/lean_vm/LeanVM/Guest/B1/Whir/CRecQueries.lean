@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.CCapsRun
 public import LeanVM.Guest.Hints
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The recorded queries are the query steps
 
@@ -65,7 +67,7 @@ theorem runId_recordQueries : ∀ (p : VerifierProgram α) (st : VerifierProgram
       simp only [runId, Compile.runWithHash] at h
       unfold RecOk
       simp only [Hints.recordQueries, runId, Compile.runWithHash, Limits.queryStepsOf]
-      generalize absorbNonce (m := Id) keccakF1600 ⟨S0, P0, none⟩ n = N at h ⊢
+      generalize absorbNonce (m := Id) keccakF ⟨S0, P0, none⟩ n = N at h ⊢
       obtain ⟨pw, sp'⟩ := N
       change (if powOk bits pw = true then _ else _) = _ at h
       split at h
@@ -132,7 +134,7 @@ theorem childQueries_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : 
   obtain ⟨Q, h1, -, h3, -⟩ := runId_recordQueries _ _ _ _ h
   unfold Hints.childQueries
   rw [Compile.run_eq_withHash, keccak256With_keccakF1600]
-  have h1' : Id.run (Compile.runWithHash (m := Id) keccak256 keccakF1600 (Hints.recordQueries
+  have h1' : Id.run (Compile.runWithHash (m := Id) keccak256 keccakF (Hints.recordQueries
       (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement)))
       (Coverage.childVerifierStart seed c)) = some ((a, Q), st') := h1
   rw [h1']

@@ -12,6 +12,8 @@ import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Protocol.WithHash
 public import LeanVM.Facts.Verifier
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/EndToEnd/Complete/BusDepth.lean
 section
 
@@ -209,7 +211,7 @@ permutation `F`, a strategy whose compiled proof the compiled verifier accepts, 
 the bytecode and the public digest, as soon as every proof-of-work search finds its nonce below
 `fuel`. -/
 theorem exists_prove_verifyWith (H : Bytes → Digest256)
-    (F : KeccakState → KeccakState) {prog : LeanIsaProgram}
+    (F : State → State) {prog : LeanIsaProgram}
     {input : PublicInput} {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {s : Sizes} {ρ : ℕ}
     (h : SatisfiedBy prog input w) (hsz : Sizes.ofWitness w = some s) (hs : s.Admissible prog)
     (hρ : validRate ρ) (fuel : ℕ)
@@ -236,12 +238,12 @@ theorem exists_prove_verify {prog : LeanIsaProgram} {input : PublicInput}
     (hg : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist = some
           (.grind bits k) →
-        findNonce keccakF1600 bits o sp fuel ≠ none) :
-    ∃ S π, prove keccak256 keccakF1600 (leanVmVerifierProgram (bytecodeWords prog)
+        findNonce keccakF bits o sp fuel ≠ none) :
+    ∃ S π, prove keccak256 keccakF (leanVmVerifierProgram (bytecodeWords prog)
         (publicInputDigest input)) S
         (seed (bytecodeWords prog) (publicInputDigest input)) fuel = some π ∧
       Verifier.verify (bytecodeWords prog) (publicInputDigest input) π = true :=
-  exists_prove_verifyWith keccak256 keccakF1600 h hsz hs hρ fuel hg
+  exists_prove_verifyWith keccak256 keccakF h hsz hs hρ fuel hg
 
 /-- **From an execution.** A valid execution of at most `2^30` steps has a witness representing
 it at some sizes; when those sizes are admissible, for every valid rate the honest strategy makes

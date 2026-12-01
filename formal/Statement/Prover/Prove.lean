@@ -8,6 +8,8 @@ public import Statement.Prover.Table
 public import Statement.Prover.Keccak
 public import Statement.Prover.Whir
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The honest prover
 
@@ -64,7 +66,7 @@ def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest256) : Script Uni
 /-- **leanVM's honest prover.** The proof of the execution `t` of `prog` on `input` at the rate
 `2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution
 within the cap, an invalid rate, or a proof-of-work search that finds no nonce. -/
-def prove {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) (prog : LeanIsaProgram)
+def prove {m : Type → Type} [Monad m] (F : State → m State) (prog : LeanIsaProgram)
     (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option Proof) :=
   match witness? prog input t with
   | none => pure none

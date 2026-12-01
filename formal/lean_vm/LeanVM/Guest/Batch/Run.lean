@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.Batch.Bytecode
 public import LeanVM.Protocol.Compile.Prover
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The batching, run
 
@@ -32,13 +34,13 @@ open LeanVM.Protocol.Verifier LeanVM.Node
 /-! ## The sponge, in `Id` -/
 
 /-- Absorb a scalar the prover sent (tag `1`). -/
-abbrev obs (sp : Sponge) (x : E) : Sponge := absorbI keccakF1600 sp x dsObserve
+abbrev obs (sp : Sponge) (x : E) : Sponge := absorbI keccakF sp x dsObserve
 
 /-- Absorb scalars, in order. -/
 def obsAll (sp : Sponge) (xs : List E) : Sponge := xs.foldl obs sp
 
 /-- Squeeze a challenge: the challenge and the sponge after it. -/
-abbrev sq (sp : Sponge) : E × Sponge := squeezeI keccakF1600 sp
+abbrev sq (sp : Sponge) : E × Sponge := squeezeI keccakF sp
 
 theorem obsAll_append (sp : Sponge) (xs ys : List E) :
     obsAll sp (xs ++ ys) = obsAll (obsAll sp xs) ys := List.foldl_append ..
@@ -109,19 +111,19 @@ theorem length_rsRun (rounds : List (E × E)) (claim : E) (sp : Sponge) :
 
 /-! ## `batch`, unfolded -/
 
-theorem sample_run (sp : Sponge) : (sample (m := Id) keccakF1600).run sp = sq sp := rfl
+theorem sample_run (sp : Sponge) : (sample (m := Id) keccakF).run sp = sq sp := rfl
 
 theorem grind_run (bits : ℕ) (n : E) (sp : Sponge) :
-    (grind (m := Id) keccakF1600 bits n).run sp = (powOk bits (powStep keccakF1600 sp n).1, (powStep keccakF1600 sp n).2) := rfl
+    (grind (m := Id) keccakF bits n).run sp = (powOk bits (powStep keccakF sp n).1, (powStep keccakF sp n).2) := rfl
 
 theorem batchRounds_run (rounds : List (E × E)) (claim : E) {sp : Sponge} (hg : sp.ground = none) :
-    (batchRounds (m := Id) keccakF1600 claim rounds).run sp = rsRun rounds claim sp := by
+    (batchRounds (m := Id) keccakF claim rounds).run sp = rsRun rounds claim sp := by
   induction rounds generalizing claim sp with
   | nil => rfl
   | cons g rest ih =>
     obtain ⟨g1, gInf⟩ := g
     show (fun q ↦ (((sq (obs (obs sp g1) gInf)).1 :: q.1.1, q.1.2), q.2))
-      (StateT.run (batchRounds (m := Id) keccakF1600 (sumcheckRoundPolynomial claim (g1, gInf) (sq (obs (obs sp g1) gInf)).1) rest)
+      (StateT.run (batchRounds (m := Id) keccakF (sumcheckRoundPolynomial claim (g1, gInf) (sq (obs (obs sp g1) gInf)).1) rest)
         (sq (obs (obs sp g1) gInf)).2) = _
     rw [ih _ (squeezeI_ground _ _),
       sq_fst (((obs_ground' _ _).trans (obs_ground' _ _)).trans hg)]
@@ -137,7 +139,7 @@ theorem ite_run {α : Type} (c : Prop) [Decidable c] (p q : StateT Sponge Id α)
 
 theorem forIn_observe_run (xs : List E) (sp : Sponge) :
     (forIn xs PUnit.unit (fun x _ ↦ do
-        observe (m := Id) keccakF1600 x
+        observe (m := Id) keccakF x
         pure (ForInStep.yield PUnit.unit)) : StateT Sponge Id PUnit).run sp = ((), obsAll sp xs) := by
   induction xs generalizing sp with
   | nil => rfl
@@ -148,7 +150,7 @@ theorem forIn_observe_run (xs : List E) (sp : Sponge) :
 theorem forIn_children_run (cs : List ChildClaims) (sp : Sponge) :
     (forIn cs PUnit.unit (fun c _ ↦ do
         forIn (padToRate c.words) PUnit.unit fun x _ ↦ do
-          observe (m := Id) keccakF1600 x
+          observe (m := Id) keccakF x
           pure (ForInStep.yield PUnit.unit)
         pure (ForInStep.yield PUnit.unit)) : StateT Sponge Id PUnit).run sp =
       ((), obsAll sp (cs.flatMap childCells)) := by
@@ -162,7 +164,7 @@ theorem forIn_children_run (cs : List ChildClaims) (sp : Sponge) :
 /-- The proof of work on the hinted nonce at the batching's sponge: its third lane and the sponge
 after it, whose ground challenge is `λ`. -/
 def powB (cs : List ChildClaims) (h : BatchingHints) : UInt64 × Sponge :=
-  powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce
+  powStep keccakF (batchSponge cs) h.lambdaGrindNonce
 
 /-- **`batch` on the sponge.** -/
 theorem batch_eq (cs : List ChildClaims) (h : BatchingHints) :
@@ -176,11 +178,11 @@ theorem batch_eq (cs : List ChildClaims) (h : BatchingHints) :
       else none := by
   have hs : obsAll (obsAll ⟨batchSeed, [], none⟩ (childCountCells cs.length)) (cs.flatMap childCells) =
       batchSponge cs := (obsAll_append _ _ _).symm
-  show (batchWith.go (m := Id) keccakF1600 cs h).run' ⟨batchSeed, [], none⟩ = _
+  show (batchWith.go (m := Id) keccakF cs h).run' ⟨batchSeed, [], none⟩ = _
   rw [batchWith.go, StateT.run'_eq, StateT.run_bind, forIn_observe_run, id_bind, StateT.run_bind,
     forIn_children_run, id_bind, StateT.run_bind, grind_run, id_bind]
   rw [show padToRate [gpow cs.length] = childCountCells cs.length from rfl, hs,
-    show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl, ite_run]
+    show powStep keccakF (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl, ite_run]
   by_cases hp : powOk batchLambdaGrindBits (powB cs h).1 = true
   · simp only [hp, ↓reduceIte, StateT.run_bind, sample_run, batchRounds_run _ _ (squeezeI_ground _ _),
       id_bind, id_map, ite_run, StateT.run_pure, apply_ite Prod.fst]

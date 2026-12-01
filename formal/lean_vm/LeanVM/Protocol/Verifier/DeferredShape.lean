@@ -12,6 +12,8 @@ public import LeanVM.Protocol.Verifier.Deferred
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.WithHashBridge
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The shapes of the accepted claims
 
@@ -41,7 +43,7 @@ namespace VerifierProgram
 variable {α : Type}
 
 /-- A program's successful run returns what the program may return. -/
-theorem returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {p :
+theorem returns_of_run (H : Bytes → Id Digest256) (F : State → Id State) {p :
     VerifierProgram α} :
     ∀ {s : VerifierProgramState} {a : α} {s' : VerifierProgramState}, runWithHash H F p s = some (a, s') → Returns p a := by
   induction p with
@@ -89,8 +91,8 @@ theorem returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id Kecc
     exact .query i ps rows (ih rows hk)
 
 /-- An accepted proof's program may return `true`. -/
-theorem returns_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
-    {seed : KeccakState} {π : Proof} (h : runProofWithHash H F P seed π = true) : Returns P true := by
+theorem returns_of_runProof (H : Bytes → Id Digest256) (F : State → Id State) {P : VerifierProgram Bool}
+    {seed : State} {π : Proof} (h : runProofWithHash H F P seed π = true) : Returns P true := by
   unfold runProofWithHash at h
   revert h
   match hr : runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
@@ -308,7 +310,7 @@ theorem verifyDeferred_shaped {bytecode : List K} {iv publicInput : Digest256} {
     {π : Proof} (h : verifyDeferred bytecode iv publicInput c π = true) :
     c.bytecodePoint.length = Nat.log2 bytecode.length := by
   rw [verifyDeferred_eq_withHash] at h
-  have hP := VerifierProgram.returns_of_runProof keccak256 keccakF1600 h
+  have hP := VerifierProgram.returns_of_runProof keccak256 keccakF h
   rw [deferredProgram_eq] at hP
   obtain ⟨_, hu, -⟩ := VerifierProgram.returns_bind hP
   exact verifyExecution_shaped hu

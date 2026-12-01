@@ -8,6 +8,8 @@ import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.Protocol.Keccak.Gkr
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Prover/Keccak/Tables.lean
 section
 
@@ -529,7 +531,7 @@ theorem inStateOf_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' co
   funext l
   rw [hcol _ (slot_lt hx (by omega))]
 
-theorem bitOf_linearOf (a : KeccakState) {j : ℕ} (hj : j < 1600) :
+theorem bitOf_linearOf (a : State) {j : ℕ} (hj : j < 1600) :
     bitOf (linearOf a) j = Lb (sbit a) j := by
   rw [linearOf, Keccak.linear_eq_loops]
   show sbit (Stage.rhoPi (Stage.theta a)) j = _

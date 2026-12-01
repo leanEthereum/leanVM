@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.LevelSpec
 public import LeanVM.Guest.B1.Whir.Run
 public import LeanVM.Guest.B1.Whir.Squeezes
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A non-final level's run (V: `whirLevels`, the `next :: _` arm)
 
@@ -116,7 +118,7 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
     (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (hok0 : (F.absorbAll (x0 :: x1 :: high) dsObserve).GrindOk levelOodGrind n1)
     (hok1 : powOk Whir.queryGrindingBits
-      (Keccak.lane (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn) 2) = true)
+      (State.getD (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn) 2) = true)
     (qs : List ℕ) (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
       (sqSample (challengeOf (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn))
         (capOf (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn))) level.queries)

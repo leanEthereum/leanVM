@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Wire.Encoding
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The wire decoding, read in linear time
 
@@ -231,7 +233,7 @@ theorem readProofLinear_eq : readProofLinear = readProof := by
 /-! ## The decoding -/
 
 /-- `Proof.fromBytes`, reading with `readProofLinear`. -/
-def fromBytesLinear {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (bytes : Bytes) :
+def fromBytesLinear {m : Type → Type} [Monad m] (π : State → m State) (bytes : Bytes) :
     m (Option Proof) :=
   match readProofLinear bytes with
   | none => pure none

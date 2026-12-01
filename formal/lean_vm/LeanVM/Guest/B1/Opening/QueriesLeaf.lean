@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Opening.QueriesRow
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A query's leaf hash (`opening_query`)
 
@@ -186,7 +188,7 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {b pr kL : ℕ} {row : List K} {
   have hn9 : 9 ≤ s.ncells := by have := hL.mid 0 (by have := hL.B2; omega); omega
   -- each block's permutation: its written cells the first of its Keccak-f
   have hblk : ∀ k < s.B, ∀ c : Fin 13, c.val < oqOutN s k → σ (.n (oqOut s kL k c)) = cellsOfState
-        (keccakF1600 (stateOfCells (oqLeafI s b pr kL σ k) (Keccak.inLayout k)))
+        (keccakF (stateOfCells (oqLeafI s b pr kL σ k) (Keccak.inLayout k)))
         (Keccak.outLayout s.B k) c := by
     intro k hk
     rcases k with _ | k
@@ -227,7 +229,7 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {b pr kL : ℕ} {row : List K} {
       rw [this, hK c c.isLt]
   -- the true states: block `k - 1`'s Keccak-f; before the last block, its written cells
   let O' : ℕ → Fin 13 → E := fun k c => if k = 0 then 0 else
-    cellsOfState (keccakF1600 (stateOfCells (oqLeafI s b pr kL σ (k - 1)) (Keccak.inLayout (k - 1))))
+    cellsOfState (keccakF (stateOfCells (oqLeafI s b pr kL σ (k - 1)) (Keccak.inLayout (k - 1))))
       (Keccak.outLayout s.B (k - 1)) c
   have hOO : ∀ k < s.B, O' k = oqLeafO s kL σ k := by
     intro k hk

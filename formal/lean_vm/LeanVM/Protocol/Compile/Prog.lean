@@ -11,6 +11,7 @@ module
 public import Statement.Verifier.Lib
 public import Statement.Prover.Script
 import Statement.Keccak
+public import EthLib.Cryptography.Proofs.Hash.Keccak.OneBlock
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.Field
@@ -20,6 +21,8 @@ public import LeanVM.Parameters.Field
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 /-!
 # The interactive reading of the verifier language
@@ -102,13 +105,6 @@ object only: its element list has `2^256` entries, and compiled code would build
 program starts (a closed constant is evaluated at initialization), so it is `noncomputable`. -/
 noncomputable instance instFintypeDigest : Fintype Digest256 :=
   Fintype.ofEquiv (Fin 4 → UInt64)
-    { toFun := Vector.ofFn, invFun := fun v i ↦ v[i]
-      left_inv := fun _ ↦ funext fun _ ↦ Vector.getElem_ofFn _
-      right_inv := fun _ ↦ Vector.ext fun _ _ ↦ Vector.getElem_ofFn _ }
-
-/-- Keccak states are finite, as digests are (`2^1600` of them). -/
-noncomputable instance instFintypeKState : Fintype LeanVM.Semantics.KeccakState :=
-  Fintype.ofEquiv (Fin 25 → UInt64)
     { toFun := Vector.ofFn, invFun := fun v i ↦ v[i]
       left_inv := fun _ ↦ funext fun _ ↦ Vector.getElem_ofFn _
       right_inv := fun _ ↦ Vector.ext fun _ _ ↦ Vector.getElem_ofFn _ }

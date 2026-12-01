@@ -11,6 +11,8 @@ public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Complete.Small
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Prover/WitnessRun.lean
 section
 
@@ -1023,7 +1025,7 @@ theorem colsOf_getD {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List 
 /-- The column of an opcode table's column number: an output lane derived, the table's column
 otherwise. -/
 theorem columnAt_base {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids outs : Array KeccakState) (j : ℕ) (hj : j < 6) (i : ℕ) (hi : i < tableWidth j) :
+    (mids outs : Array State) (j : ℕ) (hj : j < 6) (i : ℕ) (hi : i < tableWidth j) :
     columnAt img acc logs mids outs (tableBase j + i) =
       if j = 5 ∧ 40 ≤ i ∧ i < 65 then
         Array.ofFn (n := 2 ^ logs.getD 5 0) fun x ↦ laneK (outs.getD x.val zeroState) (i - 40)
@@ -1040,18 +1042,18 @@ theorem columnAt_base {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : Lis
 
 /-- The memory's limb columns, by number. -/
 theorem columnAt_limb {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids outs : Array KeccakState) (k : ℕ) (hk : k < 2) :
+    (mids outs : Array State) (k : ℕ) (hk : k < 2) :
     columnAt img acc logs mids outs k = Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb ⟨k, hk⟩ := by
   interval_cases k <;> rfl
 
 theorem columnAt_two {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids outs : Array KeccakState) : columnAt img acc logs mids outs 2 = acc.mem := rfl
+    (mids outs : Array State) : columnAt img acc logs mids outs 2 = acc.mem := rfl
 
 theorem columnAt_three {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids outs : Array KeccakState) : columnAt img acc logs mids outs 3 = acc.bc := rfl
+    (mids outs : Array State) : columnAt img acc logs mids outs 3 = acc.bc := rfl
 
 theorem columnAt_four {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids outs : Array KeccakState) :
+    (mids outs : Array State) :
     columnAt img acc logs mids outs 4 = qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids :=
   rfl
 
@@ -1096,7 +1098,7 @@ theorem tabs_trace' (hv : ValidExecution prog input t) (hb : TraceBounds t) (j :
 
 /-- **The memory columns**, computed: the image's limbs and the finalize counts. -/
 theorem memColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (logs : List ℕ)
-    (mids outs : Array KeccakState) (k : Fin 3) :
+    (mids outs : Array State) (k : Fin 3) :
     columnAt t.memory (traceRows t) logs mids outs k =
       (witnessColumn prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
         (traceWitness prog input t) (memCol k)).toArray := by
@@ -1133,7 +1135,7 @@ theorem memColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) 
 
 /-- **The bytecode's finalize counts**, computed. -/
 theorem bfcntColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (logs : List ℕ)
-    (mids outs : Array KeccakState) :
+    (mids outs : Array State) :
     columnAt t.memory (traceRows t) logs mids outs 3 =
       (witnessColumn prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
         (traceWitness prog input t) bfcntCol).toArray := by

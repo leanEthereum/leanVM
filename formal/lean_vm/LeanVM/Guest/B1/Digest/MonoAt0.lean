@@ -13,6 +13,8 @@ meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The gap walk, the parts
 
@@ -255,10 +257,10 @@ theorem monoBody_core {entries region base limit chain : E} {a b c : ℕ} (D : D
 
 /-- A record's fifteen words: the state, the coverage pointer `region · g^O`, the table pointer
 `entries · g^(4O)`. -/
-def recCells (S : KeccakState) (region entries : E) (O : ℕ) : List E :=
+def recCells (S : State) (region entries : E) (O : ℕ) : List E :=
   stCells S ++ [region * gen ^ O, entries * gen ^ (4 * O)]
 
-theorem length_recCells (S : KeccakState) (region entries : E) (O : ℕ) :
+theorem length_recCells (S : State) (region entries : E) (O : ℕ) :
     (recCells S region entries O).length = 15 := by simp [recCells, stCells]
 
 /-- **The chain buffer's honest words**: after each of the first `a + b + 1` frames (`a` big
@@ -274,18 +276,18 @@ theorem length_monoCells (region entries : E) (o : ℕ → ℕ) (cells : List E)
     List.sum_replicate, smul_eq_mul]
   ring
 
-theorem recCells_st (S : KeccakState) (region entries : E) (O : ℕ) (c : Fin 13) :
+theorem recCells_st (S : State) (region entries : E) (O : ℕ) (c : Fin 13) :
     (recCells S region entries O).getD c 0 = cellsOfState S false c := by
   have hc := c.isLt
   rw [recCells, List.getD_eq_getElem _ _ (by simp [stCells]; omega),
     List.getElem_append_left (by simp [stCells])]
   simp only [stCells, List.getElem_ofFn]
 
-theorem recCells_13 (S : KeccakState) (region entries : E) (O : ℕ) :
+theorem recCells_13 (S : State) (region entries : E) (O : ℕ) :
     (recCells S region entries O).getD 13 0 = region * gen ^ O := by
   simp [recCells, stCells, List.getD_eq_getElem?_getD]
 
-theorem recCells_14 (S : KeccakState) (region entries : E) (O : ℕ) :
+theorem recCells_14 (S : State) (region entries : E) (O : ℕ) :
     (recCells S region entries O).getD 14 0 = entries * gen ^ (4 * O) := by
   simp [recCells, stCells, List.getD_eq_getElem?_getD]
 

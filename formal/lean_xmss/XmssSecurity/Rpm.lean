@@ -4,6 +4,8 @@ public import Common.EthLibModel
 public import XmssSecurity.Game
 import EthLib.Cryptography.Proofs.Xmss.Correctness
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanXMSS in the random-permutation model
 
@@ -44,7 +46,7 @@ theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStrongly
 
 /-- The hash `verifyWithKeccak` runs: EthLib's leanXMSS hash over Keccak-f[1600], in `Id`. -/
 abbrev deployedXmssHash : Array UInt64 → EthLib.Cryptography.Hash.Keccak.Lanes4 :=
-  fun lanes ↦ Id.run (LeanXmss.xmssHash (m := Id) LeanVM.Semantics.keccakF1600 lanes)
+  fun lanes ↦ Id.run (LeanXmss.xmssHash (m := Id) keccakF lanes)
 
 /-- **The statement's verifier accepts honest signatures**: a signature that the signer makes with
 the key of key generation, both over Keccak-f[1600], verifies under the public key. So the bound

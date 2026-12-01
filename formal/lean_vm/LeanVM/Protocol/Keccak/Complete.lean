@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Keccak.Layer
 public import LeanVM.Protocol.Keccak.Gkr
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/Keccak/CompleteLayer.lean
 section
 
@@ -192,7 +194,7 @@ section
 
 For a column `col` whose output-lane claims hold against the committed middle state
 (`outClaimsTrueMid`) and whose middle state agrees with twelve rounds of the input at `inst`
-(`midAgree`; both follow from `RegionValid` and the claims against `keccakF1600`), the honest
+(`midAgree`; both follow from `RegionValid` and the claims against `keccakF`), the honest
 prover `hKeccak` sends
 
 * `committed`, the middle state's value at the challenges (`committedOf`);

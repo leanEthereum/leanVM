@@ -18,6 +18,8 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCLift
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The callees
 
@@ -97,7 +99,7 @@ def oodN : E := S.xsO.getD 0 0
 def oodV : E := S.xsO.getD 1 0
 
 /-- The out-of-domain grind's permutation. -/
-def oodSt : KeccakState := S.sR.nonceState S.oodN
+def oodSt : State := S.sR.nonceState S.oodN
 
 /-- The out-of-domain point: the grind's challenge, then `m - 1` squeezes. -/
 def oodZ : List E := challengeOf S.oodSt :: ((⟨capOf S.oodSt, []⟩ : Fs).squeezeN (S.μs - 1)).1
@@ -109,7 +111,7 @@ def sZ : Fs := ((⟨capOf S.oodSt, []⟩ : Fs).squeezeN (S.μs - 1)).2
 def busN : E := S.xsB.getD 0 0
 
 /-- The bus grind's permutation: the value absorbed, then the nonce. -/
-def busSt : KeccakState := omState S.sZ.cap [S.oodV] (some S.busN)
+def busSt : State := omState S.sZ.cap [S.oodV] (some S.busN)
 
 /-- The tables' rounds: the largest height. -/
 def nT : ℕ := S.hs.foldl max 0
@@ -132,7 +134,7 @@ def outs : List E := (lanesOf S.claims).map (·.value)
 
 /-- The ring map's grind's nonce and permutation. -/
 def ringN : E := S.xsR.getD 0 0
-def ringSt : KeccakState := S.s6.nonceState S.ringN
+def ringSt : State := S.s6.nonceState S.ringN
 
 /-- The words the two inlined grinds check: the out-of-domain grind's, the ring map's. -/
 def gw : E × E := (cellsOfState S.oodSt false 1, cellsOfState S.ringSt false 1)

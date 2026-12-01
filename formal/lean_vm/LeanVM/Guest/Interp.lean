@@ -12,6 +12,8 @@ public import LeanVM.Guest.Core
 public import Statement.Keccak
 public import Std.Data.HashMap
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The core IR interpreter
 
@@ -269,7 +271,7 @@ def execAtom (fr : Nat) : Atom → IM Unit
       if ins.length != 13 || !(outs.length == 1 || outs.length == 2 || outs.length == 13) then
         throw "a KECCAK atom not of thirteen cells read and one, two or thirteen written"
       let xs ← ins.mapM (needV fr)
-      let out := keccakF1600 (stateOfCells (fun c => xs.getD c.val 0) inOdd)
+      let out := keccakF (stateOfCells (fun c => xs.getD c.val 0) inOdd)
       ((List.finRange 13).zip outs).forM fun (c, v) => setV fr v (cellsOfState out outOdd c)
   | .frameAddr p run => do
       let p' ← alloc run.length

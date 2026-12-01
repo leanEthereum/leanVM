@@ -8,6 +8,8 @@ import LeanVM.Facts.LayoutBound
 import LeanVM.Protocol.Extraction.AS.Announced
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The extractor's facts
 
@@ -64,7 +66,8 @@ theorem announced_eq {bc : List K} {stream : List E} {x : Verifier.Layout × ℕ
     (hx : sizesOf bc (stream.take (2 + tables.length)) = some x) :
     announcedLayoutAndRate bc stream = some x := by
   obtain ⟨r, hr, e⟩ := Option.map_eq_some_iff.1
-    (Extraction.AS.readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, stream, [], []⟩ rfl hn)
+    (Extraction.AS.readPure_of_ground (2 + tables.length)
+      ⟨⟨State.zero, [], none⟩, stream, [], []⟩ rfl hn)
   unfold announcedLayoutAndRate
   rw [runPure_readSizes]
   unfold readSizesPure
@@ -74,7 +77,7 @@ theorem announced_eq {bc : List K} {stream : List E} {x : Verifier.Layout × ℕ
 section Run
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
-  (π : KeccakState → m KeccakState)
+  (π : State → m State)
 
 /-- A run of `n` reads then `f` reads the stream's first `n` scalars. -/
 theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramState)

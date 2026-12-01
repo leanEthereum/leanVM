@@ -8,6 +8,8 @@ import Mathlib.Data.List.GetD
 import Mathlib.Data.Nat.Bitwise
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Wire/PruneList.lean
 section
 
@@ -1887,7 +1889,7 @@ open LeanVM.Protocol.Compile
 
 section Deployed
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 theorem climbLevel_eq_withHash (nodes carried : List (ℕ × Digest256)) :
     climbLevel π nodes carried = climbLevelWithHash (keccak256With π) nodes carried := rfl

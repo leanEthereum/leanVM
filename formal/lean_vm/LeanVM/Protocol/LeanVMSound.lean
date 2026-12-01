@@ -18,6 +18,8 @@ public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanVM in the random-oracle model: the verifier and the experiment
 
@@ -51,7 +53,7 @@ open scoped ENNReal
 /-- **The deployed verifier**: `verifier` with Keccak-256 and Keccak-f[1600] (moved here from
 `Statement/LeanVm.lean`; no end statement names it). -/
 def verify (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : Bool :=
-  Id.run (verifierWithHash (m := Id) keccak256 keccakF1600 prog input proof)
+  Id.run (verifierWithHash (m := Id) keccak256 keccakF prog input proof)
 
 /-- The verifier of the experiment, on a statement and a proof. -/
 abbrev expVerifier : ProgramAndInput × Proof → OracleComp KeccakCalls Bool :=
@@ -68,10 +70,11 @@ verifier's from the log it left (`Sound.logged2`), each log read as a cache. -/
 theorem experiment_eq (A : Adversary) :
     experiment A = (fun w ↦ ((w.1.1, w.2.1), cacheOf w.2.2, cacheOf w.1.2)) <$>
       Sound.logged2 A expVerifier := by
-  simp only [experiment, Sound.logged2, ← map_run_simulateQ_loggedRO_nil, bind_map_left,
-    map_bind, Functor.map_map]
+  simp only [experiment, Sound.logged2]
+  rw [← map_run_simulateQ_loggedRO_nil A]
+  simp only [bind_map_left, map_bind, Functor.map_map]
   refine bind_congr fun p ↦ ?_
-  rw [← map_run_simulateQ_loggedRO, bind_map_left]
+  rw [← map_run_simulateQ_loggedRO (expVerifier p.1), bind_map_left]
   simp [map_eq_bind_pure_comp]
 
 end

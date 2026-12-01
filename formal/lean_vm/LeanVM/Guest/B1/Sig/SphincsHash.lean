@@ -15,6 +15,8 @@ public import EthLib.Cryptography.Proofs.Sphincs.Address
 public import EthLib.Base.Proofs.ByteOrder
 public import EthLib.Cryptography.Proofs.HashSig.Bytes
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanSPHINCS's hash over cells
 
@@ -51,11 +53,11 @@ open EthLib.Cryptography.Sphincs (Adrs AdrsType OtsKey th thInput packDigests to
 /-! ## The hash -/
 
 theorem sphincsHash_eq_pureHash :
-    LeanSphincs.sphincsHash (m := Id) keccakF1600 = EthLib.Cryptography.Sphincs.pureHash sF := rfl
+    LeanSphincs.sphincsHash (m := Id) keccakF = EthLib.Cryptography.Sphincs.pureHash sF := rfl
 
 /-- **The hash of bytes is the guest's Keccak-256 of them.** -/
 theorem sF_bytes (l : List UInt8) : sF ⟨l.toArray⟩ = (keccak256 l).toBytes :=
-  (KeccakEthLib.keccak256With_eq_ethLib (m := Id) keccakF1600 l).symm
+  (KeccakHash.keccak256With_eq_ethLib (m := Id) keccakF l).symm
 
 theorem byteArray_eq_mk {b : ByteArray} {l : List UInt8} (h : b.data.toList = l) :
     b = ⟨l.toArray⟩ := by

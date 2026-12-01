@@ -2,6 +2,8 @@ import LeanVM.Protocol.EndToEnd.Complete.Statement
 import LeanVMTests.Arithmetization.Completeness.Fixture
 import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Completeness within the budget, locked
 
@@ -35,7 +37,7 @@ example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
       s.Admissible prog :=
   exists_admissible_witness hv hbudget
 
-example (H : Bytes → Digest256) (F : KeccakState → KeccakState) {prog : LeanIsaProgram} {input :
+example (H : Bytes → Digest256) (F : State → State) {prog : LeanIsaProgram} {input :
     PublicInput}
     {t : Execution prog} {ρ fuel : ℕ} {proof : Proof}
     (h : honestProofOf H F prog input t ρ fuel = some proof) :
@@ -44,7 +46,7 @@ example (H : Bytes → Digest256) (F : KeccakState → KeccakState) {prog : Lean
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu)
-    (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
+    (hρ : validRate ρ) (H : Bytes → Digest256) (F : State → State) (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
           some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :

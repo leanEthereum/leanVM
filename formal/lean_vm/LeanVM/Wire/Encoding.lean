@@ -10,6 +10,8 @@ module
 
 public import Statement.Verifier.Lib
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The proof's wire encoding
 
@@ -205,7 +207,7 @@ def readProof (bytes : Bytes) : Option (List E × List PrunedPhase) := do
 
 section Unprune
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- One level of the climb (`wire.rs`), from the level's nodes ascending with their
 digests and the siblings the phase carries at the level: each node's sibling, the level's node at

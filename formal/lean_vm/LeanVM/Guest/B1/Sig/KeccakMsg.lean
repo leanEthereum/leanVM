@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Sig.Shapes
 public import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Value.Keccak
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The Keccak message, sound
 
@@ -581,7 +583,7 @@ theorem kMsg_sound_cells {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len 
   let I : Nat → Fin 13 → E := fun j => cells13 ((tr.getD j ([], 0)).1.map σ)
   let O : Nat → Fin 13 → E := fun j => match j with
     | 0 => cellsOfState zeroState false
-    | j + 1 => cellsOfState (keccakF1600 (stateOfCells (I j) (j % 2 == 1)))
+    | j + 1 => cellsOfState (keccakF (stateOfCells (I j) (j % 2 == 1)))
         (!(j + 1 == B) && j % 2 == 0)
   have hblk : ∀ k < B, ∃ O' : Fin 13 → E, KeccakCellsRelation (I k) (k % 2 == 1) O'
       (!(k + 1 == B) && k % 2 == 0) .all ∧

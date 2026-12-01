@@ -14,6 +14,8 @@ import Common.Lemmas
 import Common.RomComm
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -44,7 +46,7 @@ theorem cmap_empty : cmap ∅ = ∅ := by
 @[simp] theorem cmap_inl (c : HFS.QueryCache) (m : Bytes) :
     cmap c (.inl m) = (c (.inl m)).map Digest256.ofRpm := rfl
 
-@[simp] theorem cmap_inr (c : HFS.QueryCache) (s : KeccakState) :
+@[simp] theorem cmap_inr (c : HFS.QueryCache) (s : State) :
     cmap c (.inr s) = (c (.inr (KState.toRpm s))).map KState.ofRpm := rfl
 
 theorem cmap_cacheQuery_inl (c : HFS.QueryCache) (m : Bytes) (u : Common.DigestBytes) :
@@ -73,7 +75,7 @@ theorem cmap_cacheQuery_inr (c : HFS.QueryCache) (x u : Common.KState) :
       rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using h), cmap_inr, cmap_inr,
         QueryCache.cacheQuery_of_ne _ _ (by simpa using h')]
 
-theorem cmap_cacheQuery_inr' (c : HFS.QueryCache) (x : KeccakState) (u : Common.KState) :
+theorem cmap_cacheQuery_inr' (c : HFS.QueryCache) (x : State) (u : Common.KState) :
     cmap (c.cacheQuery (.inr (KState.toRpm x)) u) =
       (cmap c).cacheQuery (.inr x) (KState.ofRpm u) := by
   have h := cmap_cacheQuery_inr c (KState.toRpm x) u

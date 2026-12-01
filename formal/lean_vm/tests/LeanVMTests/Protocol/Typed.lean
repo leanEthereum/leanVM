@@ -29,6 +29,8 @@ import LeanVM.Protocol.ToArkLib.Typed.SendChecked
 import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
 import LeanVM.Protocol.ToArkLib.Typed.Append
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- tests/LeanVMTests/Protocol/Batch.lean
 section
 
@@ -260,7 +262,7 @@ bytes), a padding block of its own (136, 272) and the multi-block path. The dige
 verifier's `keccak_hash` at leanVM `4af2cdddd7cd41b9df2cc7e123e314a91b0b4462` (at the pin
 `40f877dc`, `crates/verifier/src/hash.rs`), whose permutation is checked
 independently: run with FIPS 202's padding `0x06` it gives `hashlib.sha3_256` on the same ramps
-(script `vectors.py` of the port). Then `keccakF1600` on the zero state (Keccak-f[1600]'s
+(script `vectors.py` of the port). Then `keccakF` on the zero state (Keccak-f[1600]'s
 well-known `f1258f79…`) and on the lanes `0 … 24`; `hash_pair` and `hash_words` on known
 inputs; a 64-byte message as one permutation of its padded block; a hash chain
 (eight `hash_pair(d, d)` steps from the zero digest); and
@@ -316,7 +318,7 @@ example : keccak256 [0x61, 0x62, 0x63] = abcDigest := by decide +kernel
 /-! ## Keccak-f[1600] -/
 
 /-- The zero state's image. -/
-def keccakFZero : KeccakState :=
+def keccakFZero : State :=
   #v[0xf1258f7940e1dde7, 0x84d5ccf933c0478a, 0xd598261ea65aa9ee, 0xbd1547306f80494d,
     0x8b284e056253d057, 0xff97a42d7f8e6fd4, 0x90fee5a0a44647c4, 0x8c5bda0cd6192e76,
     0xad30a6f71b19059c, 0x30935ab7d08ffc64, 0xeb5aa93f2317d635, 0xa9a6e6260d712103,
@@ -325,11 +327,11 @@ def keccakFZero : KeccakState :=
     0x940c7922ae3a2614, 0x1841f924a2c509e4, 0x16f53526e70465c2, 0x75f644e97f30a13b,
     0xeaf1ff7b5ceca249]
 
-#guard keccakF1600 (Vector.replicate 25 0) = keccakFZero
+#guard keccakF (State.zero) = keccakFZero
 
-example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by decide +kernel
+example : keccakF (State.zero) = keccakFZero := by decide +kernel
 
-#guard keccakF1600 (Vector.ofFn fun i ↦ i.val.toUInt64) =
+#guard keccakF (Vector.ofFn fun i ↦ i.val.toUInt64) =
   #v[0x8374b05252ed8115, 0x1df7a676b6569400, 0xf765194b8a51797d, 0x20477b43d1760545,
     0xd15f8ba4f3f6606a, 0xa1d7144f7c8dd493, 0x30d193965138fd3f, 0x487e9472951be3be,
     0x0cf3a858cbda7a5a, 0x2fe54e389bb17f88, 0x0b7338de0d9f268f, 0x55efdff58b256d7f,
@@ -346,11 +348,11 @@ example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by decide +kernel
 
 /- A node is one permutation of its children's 64 bytes, padded, from the zero state. -/
 #guard hashPair abcDigest abcDigest =
-  let s := absorbBlock (Vector.replicate 25 0) (padBlock (digestBytes abcDigest ++ digestBytes abcDigest))
-  #v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3]
+  let s := absorbBlock (State.zero) (padBlock (digestBytes abcDigest ++ digestBytes abcDigest))
+  #v[State.getD s 0, State.getD s 1, State.getD s 2, State.getD s 3]
 
 /- `hash_words` of the words `1, 2`: the sixteen bytes `01 00 … 00 02 00 … 00`. -/
-#guard Id.run (LeanVM.Protocol.Compile.merkleLeafDigestWith (m := Id) LeanVM.Semantics.keccakF1600
+#guard Id.run (LeanVM.Protocol.Compile.merkleLeafDigestWith (m := Id) keccakF
     [K.ofBits 1, K.ofBits 2]) =
   #v[0x7f99c7cdf41edaab, 0xfd627cf8bdca2ecd, 0x82f07915d8dc54b2, 0x3a8f3df9f4f1347b]
 
@@ -684,7 +686,7 @@ open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
 open LeanVM.Protocol.KeccakHash
 
 example (prog : LeanIsaProgram) (input : PublicInput) (proof : LeanVM.Protocol.Compile.Proof) :
-    verify prog input proof = Id.run (verifierWithHash (m := Id) keccak256 keccakF1600 prog input proof) :=
+    verify prog input proof = Id.run (verifierWithHash (m := Id) keccak256 keccakF prog input proof) :=
   rfl
 
 /-- The query positions' proofs of work have `17` bits. -/

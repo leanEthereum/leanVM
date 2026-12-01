@@ -10,6 +10,8 @@ module
 public import Common.KeccakSponge
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The verifier and the prover over a permutation are the forms with a hash
 
@@ -29,24 +31,24 @@ namespace LeanVM.Protocol
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 /-- Keccak-256 over Keccak-f[1600] in `Id` is the deployed Keccak-256. -/
-theorem keccak256With_keccakF1600 : keccak256With (m := Id) keccakF1600 = keccak256 := rfl
+theorem keccak256With_keccakF1600 : keccak256With (m := Id) keccakF = keccak256 := rfl
 
-/-- Keccak-256 over the permutation that answers `default` is `default`: the last block's
+/-- Keccak-256 over the permutation that answers the zero state is `default`: the last block's
 permutation answers it, and its first four lanes are zero. -/
 theorem keccak256With_default (data : List UInt8) :
-    keccak256With (m := Id) (fun _ ↦ default) data = pure default := by
-  have h : ∀ (n : ℕ) (s : KeccakState) (d : List UInt8),
-      absorbWith (m := Id) (fun _ ↦ default) n s d = pure default := by
+    keccak256With (m := Id) (fun _ ↦ State.zero) data = pure default := by
+  have h : ∀ (n : ℕ) (s : State) (d : List UInt8),
+      absorbWith (m := Id) (fun _ ↦ State.zero) n s d = pure State.zero := by
     intro n
     induction n with
     | zero => intro s d; rfl
     | succ n ih => intro s d; exact ih _ _
   rw [keccak256With_eq_byBlocks]
   show (do
-      let state ← absorbWith (m := Id) (fun _ ↦ default) (data.length / rate)
-        (Vector.replicate 25 0)
+      let state ← absorbWith (m := Id) (fun _ ↦ State.zero) (data.length / rate)
+        (State.zero)
         data
-      pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]) =
+      pure #v[State.getD state 0, State.getD state 1, State.getD state 2, State.getD state 3]) =
     pure default
   rw [h]
   rfl
@@ -55,7 +57,7 @@ namespace Compile
 
 section Run
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : State → m State)
 
 theorem climb_eq_withHash (path : List Digest256) : ∀ (node : Digest256) (q : ℕ),
     climb F node q path = climbWithHash (keccak256With F) node q path := by
@@ -96,18 +98,18 @@ theorem run_eq_withHash {α : Type} (P : VerifierProgram α) : ∀ s : VerifierP
   | commit height width k ih => intro s; simp only [run, runWithHash, ih]; rfl
   | query i ps k ih => intro s; simp only [run, runWithHash, ih, openPhase_eq_withHash]; rfl
 
-theorem runProof_eq_withHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) :
+theorem runProof_eq_withHash (P : VerifierProgram Bool) (seed : State) (π : Proof) :
     runProof F P seed π = runProofWithHash (keccak256With F) F P seed π := by
   simp only [runProof, runProofWithHash, run_eq_withHash]; rfl
 
 end Run
 
-/-- The run with every permutation answered by `default` is the run with every hash and
-permutation answered by `default`. -/
+/-- The run with every permutation answered by the zero state is the run with every hash answered
+by `default` and every permutation by the zero state. -/
 theorem runPure_eq_withHash {α : Type} (P : VerifierProgram α) (s : VerifierProgramState) :
     runPure P s =
-      Id.run (runWithHash (m := Id) (fun _ ↦ default) (fun _ ↦ default) P s) := by
-  have : keccak256With (m := Id) (fun _ ↦ (default : KeccakState)) = fun _ ↦ default :=
+      Id.run (runWithHash (m := Id) (fun _ ↦ default) (fun _ ↦ State.zero) P s) := by
+  have : keccak256With (m := Id) (fun _ ↦ State.zero) = fun _ ↦ default :=
     funext keccak256With_default
   simp only [runPure, run_eq_withHash, this]
 
@@ -119,7 +121,7 @@ open Compile
 
 section Hash
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : State → m State)
 
 theorem seedWith_eq_withHash (bytecode : List K) (publicInput : Digest256) :
     spongeSeedWith F bytecode publicInput = seedWithHash (keccak256With F) F bytecode
@@ -143,7 +145,7 @@ end Hash
 theorem verifyDeferred_eq_withHash (bytecode : List K) (iv publicInput : Digest256) (c : BytecodeClaim)
     (π : Proof) :
     verifyDeferred bytecode iv publicInput c π =
-      Id.run (verifyDeferredWithHash (m := Id) keccak256 keccakF1600 bytecode iv publicInput c π) :=
+      Id.run (verifyDeferredWithHash (m := Id) keccak256 keccakF bytecode iv publicInput c π) :=
         by
   rw [verifyDeferred, verifyDeferredWith_eq_withHash, keccak256With_keccakF1600]
 
@@ -156,7 +158,7 @@ namespace LeanVM
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-theorem verifier_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+theorem verifier_eq_withHash {m : Type → Type} [Monad m] (F : State → m State)
     (prog : LeanIsaProgram)
     (input : PublicInput) (proof : Proof) :
     leanVmVerifier F prog input proof = verifierWithHash (keccak256With F) F prog input proof := by
@@ -166,7 +168,7 @@ namespace Prover
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (F : State → m State)
 
 theorem leafDigestsM_eq_withHash (height : ℕ) (word : Word) :
     leafDigestsM F height word = leafDigestsWithHash (keccak256With F) height word := rfl
@@ -199,13 +201,13 @@ theorem runFrom_eq_withHash (fuel : ℕ) {α β : Type} (P : VerifierProgram α)
 
 end Monadic
 
-theorem runScript_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+theorem runScript_eq_withHash {m : Type → Type} [Monad m] (F : State → m State)
     (P : VerifierProgram Bool)
-    {β : Type} (S : Script β) (seed : KeccakState) (fuel : ℕ) :
+    {β : Type} (S : Script β) (seed : State) (fuel : ℕ) :
     runScript F P S seed fuel = runScriptWithHash (keccak256With F) F P S seed fuel := by
   simp only [runScript, runScriptWithHash, runFrom_eq_withHash]
 
-theorem prove_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
+theorem prove_eq_withHash {m : Type → Type} [Monad m] (F : State → m State)
     (prog : LeanIsaProgram)
     (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) :
     prove F prog input t ρ fuel = proveWithHash (keccak256With F) F prog input t ρ fuel := by

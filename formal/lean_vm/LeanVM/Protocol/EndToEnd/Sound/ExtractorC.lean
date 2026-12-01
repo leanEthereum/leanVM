@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 public import LeanVM.Protocol.Whir.Sound.DescentV
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The agreement-set extractor, computed
 
@@ -74,7 +76,7 @@ def finishAS (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option
 
 /-- **The agreement-set extractor, computed.** -/
 def extractASC (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
-    (keys : List Bytes) (F : KeccakState → Option KeccakState) (π : Proof) :
+    (keys : List Bytes) (F : State → Option State) (π : Proof) :
     Option (Execution prog) :=
   ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run H F).bind fun seed ↦
   (replayU F (leanVmProgramCut (bytecodeWords prog) (publicInputDigest input))
@@ -82,7 +84,7 @@ def extractASC (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Opti
 
 /-- **The computed extractor is the extractor over the decoder.** -/
 theorem extractASC_eq (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
-    (keys : List Bytes) (F : KeccakState → Option KeccakState) (π : Proof) :
+    (keys : List Bytes) (F : State → Option State) (π : Proof) :
     extractASC W prog input H keys F π = extractAS D prog input H keys F π := by
   unfold extractASC extractAS finishAS
   refine congrArg _ (funext fun seed ↦ congrArg _ (funext fun r ↦ ?_))

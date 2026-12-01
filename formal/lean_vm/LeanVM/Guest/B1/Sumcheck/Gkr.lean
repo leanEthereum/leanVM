@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # GKR rounds between records
 
@@ -113,7 +115,7 @@ def gkSt (Cf : ℕ → List E) (ef : ℕ → E) (claim : E) (s : Fs) : ℕ → E
     (polyEval ((st.1 + ef q * sumE (Cf q)) :: Cf q) r.1, r.2)
 
 /-- Round `q`'s permutation. -/
-def gkP (Cf : ℕ → List E) (ef : ℕ → E) (claim : E) (s : Fs) (q : ℕ) : KeccakState :=
+def gkP (Cf : ℕ → List E) (ef : ℕ → E) (claim : E) (s : Fs) (q : ℕ) : State :=
   ((gkSt Cf ef claim s q).2.absorbAll (Cf q) dsObserve).perm
 
 theorem gkSt_shift (Cf : ℕ → List E) (ef : ℕ → E) (claim : E) (s : Fs) :
@@ -271,7 +273,7 @@ def gkWordVal (C : List E) (i : ℕ) : E :=
   if i % 3 = 2 then word 0 dsObserve else C.getD (i / 3) 0
 
 /-- The honest values of `gkPre lc n`, by index (the pad's zero is the default). -/
-def gkVals (as cap : List E) (cur : E) (Cf : ℕ → List E) (ef cl : ℕ → E) (P : ℕ → KeccakState)
+def gkVals (as cap : List E) (cur : E) (Cf : ℕ → List E) (ef cl : ℕ → E) (P : ℕ → State)
     (n k : ℕ) : E :=
   if k < 5 then as.getD k 0
   else if k < 10 then cap.getD (k - 5) 0
@@ -287,7 +289,7 @@ def gkVals (as cap : List E) (cur : E) (Cf : ℕ → List E) (ef cl : ℕ → E)
   else 0
 
 section
-variable (as cap : List E) (cur : E) (Cf : ℕ → List E) (ef cl : ℕ → E) (P : ℕ → KeccakState)
+variable (as cap : List E) (cur : E) (Cf : ℕ → List E) (ef cl : ℕ → E) (P : ℕ → State)
 
 theorem gkVals_word {n q t r : ℕ} (hq : q < n) (ht : t < 4) (hr : r < 3) :
     gkVals as cap cur Cf ef cl P n (11 + 39 * q + 3 * t + r) =

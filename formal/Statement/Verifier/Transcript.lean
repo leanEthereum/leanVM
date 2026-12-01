@@ -2,6 +2,8 @@ module
 
 public import Statement.Field
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The verifier's transcript
 
@@ -48,7 +50,7 @@ def rateScalars : ℕ := 4
 `rateScalars`), each with its tag, and the challenge a grind drew. -/
 structure Sponge where
   /-- The Keccak state the last permutation left. -/
-  state : KeccakState
+  state : State
   /-- The scalars waiting to be absorbed, each with its tag, in order. -/
   pending : List (E × ℕ)
   /-- The challenge a grind's permutation drew, which the next squeeze returns. -/
@@ -60,23 +62,21 @@ def pendingLanes (pending : List (E × ℕ)) : List UInt64 :=
 
 /-- The input of a permutation: the waiting scalars' lanes, zeros up to lane `16`, then the
 capacity, lanes `16..25` of the state. -/
-def duplexInput (sponge : Sponge) : KeccakState :=
-  Vector.ofFn fun i ↦
-    if i.val < 16 then (pendingLanes sponge.pending).getD i 0 else Keccak.lane sponge.state i
+def duplexInput (sponge : Sponge) : State :=
+  sponge.state.overwrite 16 fun i ↦ (pendingLanes sponge.pending).getD i 0
 
 /-- The challenge squeezed into a state: its first two lanes. -/
-def challengeOf (state : KeccakState) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane state 0)) (K.ofLane (Keccak.lane state 1))
+def challengeOf (state : State) : E :=
+  E.ofLimbs (K.ofLane (state.get 0)) (K.ofLane (state.get 1))
 
 /-- The initial state's input: the IV's four words, the public input's four words, then
 zeros. -/
-def seedInput (iv publicInput : Digest256) : KeccakState :=
-  Vector.ofFn fun i ↦
-    if h : i.val < 4 then iv[i.val] else if h' : i.val < 8 then publicInput[i.val - 4] else 0
+def seedInput (iv publicInput : Digest256) : State :=
+  State.zero.overwrite 8 fun i ↦ if h : i.val < 4 then iv[i.val] else publicInput[i.val - 4]
 
 section Duplex
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- A permutation: the waiting scalars over the rate, the capacity kept, then `π`; the queue
 empties. -/
@@ -104,7 +104,7 @@ for `squeeze`, and its third lane, the proof of work, is returned. -/
 def absorbNonce (sponge : Sponge) (nonce : E) : m (UInt64 × Sponge) := do
   let sponge ← absorb π sponge nonce dsPowNonce
   let sponge ← duplex π sponge
-  pure (Keccak.lane sponge.state 2, { sponge with ground := some (challengeOf sponge.state) })
+  pure (sponge.state.get 2, { sponge with ground := some (challengeOf sponge.state) })
 
 end Duplex
 
@@ -233,7 +233,7 @@ structure VerifierProgramState where
 
 section Run
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child. -/
@@ -319,7 +319,7 @@ def run {α : Type} : VerifierProgram α → VerifierProgramState → m (Option 
 
 /-- Run a program on a proof from a seed state, and accept when it returns `true` with the
 stream and the openings fully consumed. -/
-def runProof (program : VerifierProgram Bool) (seed : KeccakState) (proof : Proof) : m Bool := do
+def runProof (program : VerifierProgram Bool) (seed : State) (proof : Proof) : m Bool := do
   match ← run π program ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩ with
   | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
   | _ => pure false

@@ -9,12 +9,13 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import VCVio.EvalDist.Monad.UniformTable
 public import Statement.Keccak
+public import EthLib.Cryptography.Proofs.Hash.Keccak.OneBlock
 
 /-!
 # The random-permutation model
 
-The model (namespace `Common`) over the state of
-Keccak-f[1600] (`KeccakState`, `Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
+The model (namespace `Common`) over EthLib's Keccak state
+(`State`): `π` and `π⁻¹` lazily sampled, a query cost bounded
 on every path, the model's oracles and a game's run, and a computation's queries recorded.
 -/
 
@@ -96,13 +97,13 @@ def QueryCostAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type} (oa : 
 
 section
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open EthLib.Cryptography.Hash.Keccak (State)
 
 /-- **The oracles of the random-permutation model**: coins, `π` and `π⁻¹` on Keccak states, and
 nothing else. Every party hashes with Keccak-256 over `π`: `keccak256With queryPermutation`, or
 for leanXMSS and leanSPHINCS EthLib's sponge over `π` (`LeanXmss.xmssHash`,
 `LeanSphincs.sphincsHash`). -/
-abbrev RandomPermutationOracles := unifSpec + permutationOracleSpec KeccakState
+abbrev RandomPermutationOracles := unifSpec + permutationOracleSpec State
 
 /-- **The cost that counts permutation calls**: a call of `π` or `π⁻¹` costs one, a coin nothing. -/
 def permutationCallCost : RandomPermutationOracles.Domain → ℕ
@@ -111,12 +112,12 @@ def permutationCallCost : RandomPermutationOracles.Domain → ℕ
 
 /-- A call `π x` of the permutation. Keccak-256 over `π` makes one per block of the padded message
 (`⌊n / 136⌋ + 1` for `n` bytes). -/
-def queryPermutation (x : KeccakState) : OracleComp RandomPermutationOracles KeccakState :=
+def queryPermutation (x : State) : OracleComp RandomPermutationOracles State :=
   liftM (RandomPermutationOracles.query (.inr (.forward x)))
 
 /-- The model's answers: coins forwarded, `π` and `π⁻¹` the lazily sampled permutation. -/
 noncomputable def lazyRandomPermutationOracles :
-    QueryImpl RandomPermutationOracles (StateT (PermutationEdges KeccakState) ProbComp)
+    QueryImpl RandomPermutationOracles (StateT (PermutationEdges State) ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr q => lazyRandomPermutation q
 

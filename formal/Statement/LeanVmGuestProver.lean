@@ -5,6 +5,8 @@ public import Statement.Prover.Execute
 public import Statement.Prover.Prove
 public import Statement.Data.AdviceHints
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The guest's prover, from a node's statement and witness
 
@@ -172,7 +174,7 @@ def xmssLayer (parameter : EthLib.Cryptography.Xmss.PublicParam)
     (layer : EthLib.Cryptography.Xmss.Layer) (key : ℕ) (message : Array UInt64)
     (part : EthLib.Cryptography.Xmss.LayerSignature) :
     List (String × Entry) × EthLib.Cryptography.Xmss.Digest :=
-  let hash := LeanXmss.xmssHash (m := Id) keccakF1600
+  let hash := LeanXmss.xmssHash (m := Id) keccakF
   let digest := Id.run (EthLib.Cryptography.Xmss.messageDigest hash parameter layer
     (UInt32.ofNat key) message part.randomizer)
   let leaf := (Id.run (EthLib.Cryptography.Xmss.otsLeaf hash parameter layer (UInt32.ofNat key)
@@ -231,7 +233,7 @@ def sphincsCounterEntry (counter : UInt32) : Entry :=
 (`sp_fors_nodes`). -/
 def sphincsForsNodes (pkSeed : PkSeed) (idx : ℕ) (tree : Fin FORS_TREES)
     (leaf : Fin (2 ^ FORS_HEIGHT)) (opening : TreeOpening) : List (String × Entry) :=
-  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF
   let value := Id.run (forsLeafHash hash pkSeed idx tree leaf.val opening.secret)
   let fold := fun levels ↦ Id.run (EthLib.Cryptography.Merkle.climb
     (forsNodeHash hash pkSeed idx tree) ⟨0, leaf.val⟩ value (opening.path.toList.take levels))
@@ -244,7 +246,7 @@ node on the key's path (`siblings`); and the root the layer reaches, which the l
 def sphincsLayer (pkSeed : PkSeed) (idx : ℕ) (layer : Layer) (part : LayerSignature layer)
     (signed : EthLib.Cryptography.Sphincs.Digest) :
     List (String × Entry) × EthLib.Cryptography.Sphincs.Digest :=
-  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF
   let key := OtsKey.ofIndex layer idx
   let codeword := Id.run (encode hash pkSeed key signed part.counter)
   let digits := (List.range V).map fun i ↦
@@ -263,7 +265,7 @@ every FORS tree's secret (`sp_fors_secrets`), every tree's climb, then each laye
 the bottom one-time key signing the FORS key and each above the root below. -/
 def sphincsHints (pk : PublicKey) (message : HashSig.Message) (σ : Signature) :
     List (String × Entry) :=
-  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF
   let msg := LeanSphincs.bytesOfBits 32 message
   let calls := Id.run (hMsgCalls hash σ.randomizer pk.pkSeed pk.root msg)
   let digest := Id.run (hMsg hash σ.randomizer pk.pkSeed pk.root msg)
@@ -309,10 +311,10 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 `bytecode` and the seed `seed`), each with the height of the commitment it opens; none if it
 rejects the proof or its fresh claim. -/
 def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
-  match Id.run (Compile.run (m := Id) keccakF1600
+  match Id.run (Compile.run (m := Id) keccakF
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
           c.statement)))
-      ⟨⟨keccakF1600 (seedInput seed (statementDigest seed c.statement)), [], none⟩,
+      ⟨⟨keccakF (seedInput seed (statementDigest seed c.statement)), [], none⟩,
         c.proof.stream, c.proof.openings, []⟩) with
   | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
   | none => []
@@ -543,7 +545,7 @@ def guestExecution (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness
 /-- **The guest's prover**: the honest prover's (`prove`, over `π`, at the rate `2^-ρ`, `fuel`
 nonces per proof of work) proof of the guest's execution on the node; `none` if the executor
 stops. -/
-def guestProve {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+def guestProve {m : Type → Type} [Monad m] (π : State → m State)
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ) :
     m (Option Proof) :=
   match guestExecution guest s w with

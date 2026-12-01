@@ -11,6 +11,8 @@ import LeanVM.Arithmetization.Tables.Jump
 import LeanVM.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- tests/LeanVMTests/Arithmetization/Boundary.lean
 section
 
@@ -1271,7 +1273,7 @@ theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow fal
 /-- The permutation of the input lanes is the executor's, in one kernel evaluation of
 Keccak-f[1600], as its rounds (`keccakF1600_eq_foldl`). -/
 theorem keccak_lanes :
-    ∀ l : Fin 25, stateLanes (keccakF1600 (laneState keccakRow.inLanes)) l = kLout[l] := by
+    ∀ l : Fin 25, stateLanes (keccakF (laneState keccakRow.inLanes)) l = kLout[l] := by
   rw [keccakF1600_eq_foldl]
   decide +kernel
 
@@ -1375,8 +1377,8 @@ example (next : Registers K) : ¬ KeccakSpec keccakRowOne next (dataOf (kMemOf w
   · exact absurd ho (by decide +kernel)
   · revert hc
     show ¬ laneCells wrongLout.get true 0 0 =
-      laneCells (stateLanes (keccakF1600 (laneState keccakRow.inLanes))) true 0 0
-    rw [show stateLanes (keccakF1600 (laneState keccakRow.inLanes)) = kLout.get from
+      laneCells (stateLanes (keccakF (laneState keccakRow.inLanes))) true 0 0
+    rw [show stateLanes (keccakF (laneState keccakRow.inLanes)) = kLout.get from
       funext keccak_lanes]
     decide +kernel
 

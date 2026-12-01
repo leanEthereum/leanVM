@@ -25,6 +25,8 @@ public import LeanVM.Guest.Coverage
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The honest hint generator
 
@@ -172,7 +174,7 @@ Keccak-f[1600]. -/ def xmssLayer (parameter : EthLib.Cryptography.Xmss.PublicPar
     (layer : EthLib.Cryptography.Xmss.Layer) (key : ℕ) (message : Array UInt64)
     (part : EthLib.Cryptography.Xmss.LayerSignature) :
     List (String × Entry) × EthLib.Cryptography.Xmss.Digest :=
-  let hash := LeanXmss.xmssHash (m := Id) keccakF1600
+  let hash := LeanXmss.xmssHash (m := Id) keccakF
   let digest := Id.run (EthLib.Cryptography.Xmss.messageDigest hash parameter layer
     (UInt32.ofNat key) message part.randomizer)
   let leaf := (Id.run (EthLib.Cryptography.Xmss.otsLeaf hash parameter layer (UInt32.ofNat key)
@@ -232,7 +234,7 @@ def sphincsCounterEntry (counter : UInt32) : Entry :=
 (`fors_recover`'s visits, `fors.rs`). -/
 def sphincsForsNodes (pkSeed : PkSeed) (idx : ℕ) (tree : Fin FORS_TREES)
     (leaf : Fin (2 ^ FORS_HEIGHT)) (opening : TreeOpening) : List (String × Entry) :=
-  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF
   let value := Id.run (forsLeafHash hash pkSeed idx tree leaf.val opening.secret)
   let fold := fun levels ↦ Id.run (EthLib.Cryptography.Merkle.climb
     (forsNodeHash hash pkSeed idx tree) ⟨0, leaf.val⟩ value (opening.path.toList.take levels))
@@ -245,7 +247,7 @@ path; and the root the layer reaches, which the layer above signs. -/
 def sphincsLayer (pkSeed : PkSeed) (idx : ℕ) (layer : Layer) (part : LayerSignature layer)
     (signed : EthLib.Cryptography.Sphincs.Digest) :
     List (String × Entry) × EthLib.Cryptography.Sphincs.Digest :=
-  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF
   let key := OtsKey.ofIndex layer idx
   let codeword := Id.run (encode hash pkSeed key signed part.counter)
   let digits := (List.range V).map fun i ↦
@@ -265,7 +267,7 @@ layer's, bottom first, the bottom one-time key signing the FORS key and each abo
 below. -/
 def sphincsHints (pk : PublicKey) (message : HashSig.Message) (σ : Signature) :
     List (String × Entry) :=
-  let hash := LeanSphincs.sphincsHash (m := Id) keccakF1600
+  let hash := LeanSphincs.sphincsHash (m := Id) keccakF
   let msg := LeanSphincs.bytesOfBits 32 message
   let calls := Id.run (hMsgCalls hash σ.randomizer pk.pkSeed pk.root msg)
   let digest := Id.run (hMsg hash σ.randomizer pk.pkSeed pk.root msg)
@@ -310,7 +312,7 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferredWith`), each with
 the height of the commitment it opens. -/
 def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
-  match Id.run (Compile.run (m := Id) keccakF1600
+  match Id.run (Compile.run (m := Id) keccakF
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
           c.statement)))
       (childVerifierStart seed c)) with

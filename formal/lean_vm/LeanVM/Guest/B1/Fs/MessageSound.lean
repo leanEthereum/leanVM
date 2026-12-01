@@ -11,6 +11,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«opening_message__L»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `opening_message`: groups and soundness
 
@@ -158,7 +160,7 @@ theorem om_pend4 (a b c d : E) :
       [a, word 0 dsObserve, b, word 0 dsObserve, c, word 0 dsObserve, d, word 0 dsObserve] := rfl
 
 /-- The capacity a permutation's cells `8 .. 12` hold. -/
-theorem run5_cellsO {O : ℕ} {S : KeccakState}
+theorem run5_cellsO {O : ℕ} {S : State}
     (h : ∀ c : Fin 13, σ (.n (O + c.val)) = cellsOfState S false c) :
     (run5 (O + 8)).map σ = capOf S := by
   have e : ∀ i (hi : i < 5), σ (.n (O + 8 + i)) = cellsOfState S false ⟨8 + i, by omega⟩ :=
@@ -427,7 +429,7 @@ theorem om_final_holds {n nonce O f : ℕ} (h : ∀ a ∈ omFinal n nonce O f, a
   rw [e9, e8, e7]
 
 /-- A permutation's cells as the message returns them: cells `0`, `1`, then its capacity. -/
-theorem om_cells_ret {O : ℕ} {S : KeccakState}
+theorem om_cells_ret {O : ℕ} {S : State}
     (hO : ∀ c : Fin 13, σ (.n (O + c.val)) = cellsOfState S false c) :
     [σ (.n O), σ (.n (O + 1)), σ (.n (O + 8)), σ (.n (O + 9)), σ (.n (O + 10)), σ (.n (O + 11)),
       σ (.n (O + 12))] = [cellsOfState S false 0, cellsOfState S false 1] ++ capOf S := by

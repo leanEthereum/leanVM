@@ -4,11 +4,13 @@ public import Common.EthLibSufCma
 public import Statement.LeanXmss
 public import EthLib.Cryptography.Proofs.Xmss.Unforgeability.Stateless
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The statement's SUF-CMA game is EthLib's
 
 An adversary of the statement's game queries coins, leanVM's `π` and `π⁻¹`, and the signing oracle
-with the statement's requests. With its queries answered by EthLib's oracles at the same lanes and
+with the statement's requests. With its queries answered by EthLib's oracles and the same
 requests (`leanVmOracles`), the adversary is one of EthLib's game (`toEthLibAdversary`). The
 statement's game equals EthLib's game against the stateless signer, its oracles answered by
 leanVM's (`forgeryGame_eq`), with no probability argument. A bound on the adversary's permutation
@@ -32,26 +34,23 @@ namespace XmssSecurity
 
 /-- A query of the statement's adversary that is a call of `π` or `π⁻¹`. -/
 abbrev IsPermutationQuery :=
-  SignatureAlg.IsHashQuery (hs := permutationOracleSpec LeanVM.Semantics.KeccakState)
+  SignatureAlg.IsHashQuery (hs := permutationOracleSpec State)
     (M := LeanXmss.SigningRequest) (S := Option Xmss.Signature)
 
 /-- A query of the statement's adversary that is a signing request. -/
 abbrev IsRequestQuery :=
-  SignatureAlg.IsSignQuery (hs := permutationOracleSpec LeanVM.Semantics.KeccakState)
+  SignatureAlg.IsSignQuery (hs := permutationOracleSpec State)
     (M := LeanXmss.SigningRequest) (S := Option Xmss.Signature)
 
 
-/-- The statement's adversary's oracles answered by EthLib's: a coin by a coin, `π` and `π⁻¹` at a
-state by EthLib's at the same lanes, a signing request by EthLib's of the same leaf index and
-message. -/
+/-- The statement's adversary's oracles answered by EthLib's: a coin by a coin, `π` and `π⁻¹` by
+EthLib's, a signing request by EthLib's of the same leaf index and message. -/
 def leanVmOracles :
     QueryImpl (RandomPermutationOracles + LeanXmss.SigningOracleSpec)
       (OracleComp EthLibGameSpec)
   | .inl (.inl n) => liftM (EthLibGameSpec.query (.inl (.inl n)))
-  | .inl (.inr (.forward x)) => stateEquiv.symm <$> liftM (EthLibGameSpec.query
-        (.inl (.inr (.inl (stateEquiv x)))))
-  | .inl (.inr (.inverse y)) => stateEquiv.symm <$> liftM (EthLibGameSpec.query
-        (.inl (.inr (.inr (stateEquiv y)))))
+  | .inl (.inr (.forward x)) => liftM (EthLibGameSpec.query (.inl (.inr (.inl x))))
+  | .inl (.inr (.inverse y)) => liftM (EthLibGameSpec.query (.inl (.inr (.inr y))))
   | .inr request => liftM (EthLibGameSpec.query (.inr ⟨request.leafIndex, request.message⟩))
 
 /-- EthLib's sponge over `π`, answered by leanVM's oracles, is leanVM's leanXMSS hash. -/
@@ -168,16 +167,14 @@ theorem simulateQ_ethLibOracles_query (sk : Xmss.SecretKey)
       LawfulFunctor.id_map]
     rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
     simp [relabelLog, ethLibOracles]
-  · simp only [leanVmOracles, simulateQ_map, simulateQ_query, OracleQuery.input_query,
-      OracleQuery.cont_query, LawfulFunctor.id_map]
-    rw [WriterT.run_map, run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
+  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      LawfulFunctor.id_map]
+    rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
     simp [relabelLog, ethLibOracles]
-    rw [Equiv.symm_apply_apply]
-  · simp only [leanVmOracles, simulateQ_map, simulateQ_query, OracleQuery.input_query,
-      OracleQuery.cont_query, LawfulFunctor.id_map]
-    rw [WriterT.run_map, run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
+  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      LawfulFunctor.id_map]
+    rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
     simp [relabelLog, ethLibOracles]
-    rw [Equiv.symm_apply_apply]
   · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
       LawfulFunctor.id_map]
     rw [run_phaseOraclesEthLib_inr, run_phaseOraclesStatement_inr]

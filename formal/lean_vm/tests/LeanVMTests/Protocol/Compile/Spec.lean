@@ -5,6 +5,8 @@ import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Compile.SpecRules.Cert
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- tests/LeanVMTests/Protocol/Compile/Prover.lean
 section
 
@@ -49,7 +51,7 @@ def strat : Strategy where
   word := fun _ ↦ word0
 
 /-- The seed of the sponge. -/
-def seed : KeccakState := keccakF1600 (seedInput (keccak256 [0x6c, 0x65, 0x61, 0x6e]) default)
+def seed : State := keccakF (seedInput (keccak256 [0x6c, 0x65, 0x61, 0x6e]) default)
 
 /-! ## Interactive completeness -/
 
@@ -127,11 +129,11 @@ theorem grindThenSample (bits : ℕ) : GrindThenSample (prog bits) :=
 /-! ## The honest proof is accepted -/
 
 /-- The honest proof with a three-bit proof of work and a search of at most 1000 nonces. -/
-def proof? : Option Proof := prove keccak256 keccakF1600 (prog 3) strat seed 1000
+def proof? : Option Proof := prove keccak256 keccakF (prog 3) strat seed 1000
 
 /-- Accept a possibly missing proof. -/
 def accepts (bits : ℕ) : Option Proof → Bool
-  | some π => runProofWithHash (m := Id) keccak256 keccakF1600 (prog bits) seed π
+  | some π => runProofWithHash (m := Id) keccak256 keccakF (prog bits) seed π
   | none => false
 
 #guard proof?.isSome
@@ -141,19 +143,19 @@ def accepts (bits : ℕ) : Option Proof → Bool
 
 /-- Completeness at Keccak: every proof the prover produces is accepted. -/
 theorem proof_accepted {π : Proof} (h : proof? = some π) :
-    runProofWithHash (m := Id) keccak256 keccakF1600 (prog 3) seed π = true :=
-  runProof_prove keccak256 keccakF1600 (prog 3) strat seed 1000 (grindThenSample 3) (complete 3)
+    runProofWithHash (m := Id) keccak256 keccakF (prog 3) seed π = true :=
+  runProof_prove keccak256 keccakF (prog 3) strat seed 1000 (grindThenSample 3) (complete 3)
     (shaped 3) h
 
 /-! ## The nonce is the smallest that passes -/
 
 /-- The sponge at the proof of work: after the scalar and the root's two scalars. -/
 def grindState (π : Proof) : Sponge :=
-  π.stream.take 3 |>.foldl (fun sp x ↦ absorbI keccakF1600 sp x dsObserve) ⟨seed, [], none⟩
+  π.stream.take 3 |>.foldl (fun sp x ↦ absorbI keccakF sp x dsObserve) ⟨seed, [], none⟩
 
 /-- The nonce is the first `m` below the fuel that passes, and every smaller `m` fails. -/
 def smallestNonce (π : Proof) : Bool :=
-  let ok := fun m ↦ powOk 3 (powStep keccakF1600 (grindState π) (nonceOf m)).1
+  let ok := fun m ↦ powOk 3 (powStep keccakF (grindState π) (nonceOf m)).1
   match (List.range 1000).find? ok with
   | some m => π.stream[3]? == some (nonceOf m) && ok m && (List.range m).all (! ok ·)
   | none => false
@@ -196,8 +198,8 @@ def badStrat : Strategy where
   word := fun _ _ ↦ [w 9, w 9]
 
 /- Its honest proof authenticates, and the verdict rejects. -/
-#guard (prove keccak256 keccakF1600 (prog 3) badStrat seed 1000).isSome
-#guard !accepts 3 (prove keccak256 keccakF1600 (prog 3) badStrat seed 1000)
+#guard (prove keccak256 keccakF (prog 3) badStrat seed 1000).isSome
+#guard !accepts 3 (prove keccak256 keccakF (prog 3) badStrat seed 1000)
 
 /- A tampered root scalar. -/
 #guard !accepts 3 (proof?.map fun π ↦ { π with stream := π.stream.modify 1 (· + 1) })
@@ -211,14 +213,14 @@ def badStrat : Strategy where
 /-! ## When the prover fails -/
 
 /- No nonce below the fuel: the three-bit search with no fuel fails. -/
-#guard (prove keccak256 keccakF1600 (prog 3) strat seed 0).isNone
+#guard (prove keccak256 keccakF (prog 3) strat seed 0).isNone
 
 /- A zero-bit proof of work passes at the first nonce, `0`. -/
-#guard accepts 0 (prove keccak256 keccakF1600 (prog 0) strat seed 1)
+#guard accepts 0 (prove keccak256 keccakF (prog 0) strat seed 1)
 
 /-- The search fails exactly when no nonce below the fuel passes. -/
-example (o : Bool) (sp : Sponge) : findNonce keccakF1600 3 o sp 0 = none :=
-  (findNonce_eq_none_iff keccakF1600 3 o sp 0).mpr fun _ h ↦ absurd h (by omega)
+example (o : Bool) (sp : Sponge) : findNonce keccakF 3 o sp 0 = none :=
+  (findNonce_eq_none_iff keccakF 3 o sp 0).mpr fun _ h ↦ absurd h (by omega)
 
 end LeanVMTests.Protocol.Compile.Prover
 
@@ -259,24 +261,24 @@ open scoped ENNReal
 /-! ## Statement locks -/
 
 example (f : E → ℝ≥0∞) :
-    (∑ u : KeccakState, f (challengeOf u)) / Fintype.card KeccakState = (∑ c : E, f c) / Fintype.card E :=
+    (∑ u : State, f (challengeOf u)) / Fintype.card State = (∑ c : E, f c) / Fintype.card E :=
   sum_challengeOf_div f
 
 example (b : ℕ) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 2) = true)) / Fintype.card KeccakState ≤
+    (∑ u : State, ind (powOk b (State.getD u 2) = true)) / Fintype.card State ≤
       2⁻¹ ^ min b 64 :=
   sum_powOk_div_le b
 
 example : Fintype.card Digest256 = 2 ^ 256 := card_digest
 
-example : Fintype.card KeccakState = 2 ^ 1600 := card_kstate
+example : Fintype.card State = 2 ^ 1600 := card_kstate
 
 example {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
     ∑ u, ind (BadH σ ℓ x u) ≤ ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) :=
   sum_badH_le σ ℓ x
 
-example (ℓ : Log) (s : KeccakState) :
-    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤
+example (ℓ : Log) (s : State) :
+    (∑ u, ind (BadF ℓ s u)) / Fintype.card State ≤
       ((2 * ℓ.length + 2 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ 256 :=
   sum_badF_div_le ℓ s
 
@@ -287,9 +289,9 @@ example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds
   step_ineqH D ℓ x
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) {εmax : ℝ≥0∞}
-    (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : KeccakState)
+    (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : State)
     (ht : lookF ℓ t = none) :
-    (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
+    (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card State ≤
       pot C.D σ P ℓ + (εmax + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
   step_ineqF C hε ℓ t ht
 

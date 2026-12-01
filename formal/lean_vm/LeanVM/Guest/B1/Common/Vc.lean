@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.VcTactic
 public import LeanVM.Guest.B1.Common.Sponge
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Proofs by `vc`
 
@@ -39,7 +41,7 @@ theorem relN_succ_iff_fnSem {P : Program} {rd : Reader} {n : FnId} {f : Fn}
   simp only [Program.relN, h, Option.some.injEq, exists_eq_left']
 
 /-- A `KECCAK` in the even layouts permutes into `permOf` of the cells it reads. -/
-theorem keccakF_cells (l : List E) : keccakF1600 (stateOfCells (cells13 l) false) = permOf l := rfl
+theorem keccakF_cells (l : List E) : keccakF (stateOfCells (cells13 l) false) = permOf l := rfl
 
 /-- A waiting scalar's two rate cells, as the guest's constants. -/
 theorem scalarCells_eq (x : E) (t : ℕ) : Value.Keccak.scalarCells x t = (x, word 0 t) := rfl

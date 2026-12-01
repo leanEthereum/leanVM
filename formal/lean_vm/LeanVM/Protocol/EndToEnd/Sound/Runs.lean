@@ -16,6 +16,8 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Runs of the compiled verifier
 
@@ -41,7 +43,7 @@ attribute [local irreducible] instFintypeDigest
 
 section XRun
 
-variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : State → Option State)
 
 /-- **The extracted history of a compiled run is a run of the program**: it extends the
 starting history by a history along which the program returns the run's value, and every

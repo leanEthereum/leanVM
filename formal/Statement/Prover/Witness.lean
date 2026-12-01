@@ -2,6 +2,8 @@ module
 
 public import Statement.Verifier.Lib
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The witness of an execution, executable
 
@@ -151,7 +153,7 @@ def keccakInputIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImag
   (readIn memIdx img (fp * keccakInputCellOffset om otail ob8 ocap c)).getD 0
 
 /-- The lane `l` of a state, as a `K` word. -/
-def laneK (S : KeccakState) (l : ℕ) : K := K.ofLane (Keccak.lane S l)
+def laneK (S : State) (l : ℕ) : K := K.ofLane (S.getD l)
 
 /-- The raw row of an instruction executed from `(pc, fp)` (`rowOf`, computed): the typed row of
 its table as an array, with the read counts `c 0, c 1, …` and the bytecode count `rbc`. -/
@@ -174,7 +176,7 @@ def rowIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (p
   | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
     let input := keccakInputIn memIdx img fp om otail ob8 ocap
     let S := stateOfCells input inOdd
-    let out := keccakF1600 S
+    let out := keccakF S
     #[pc, fp, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, layoutFlagWord inOdd,
         layoutFlagWord outOdd, (keccakOutputFlags outCells).1, (keccakOutputFlags outCells).2,
         if inOdd then (input 0).limb 0 else (input 8).limb 1] ++

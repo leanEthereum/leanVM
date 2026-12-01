@@ -12,12 +12,14 @@ public import LeanVM.Guest.Batch.Def
 import LeanVM.Guest.B1.Common.Phase
 import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Runs on the carried sponge
 
 * `perm_eq`: the Spec's permutation input of a sponge the guest carries as `s` permutes to
   `s.perm`; `carries_absorb`, `carries_squeeze`: `Fs.absorb` and `Fs.squeeze` are `absorb` and
-  `squeeze` (`Statement/Verifier/Transcript.lean`, at `Id` and `keccakF1600`) on the carried cells.
+  `squeeze` (`Statement/Verifier/Transcript.lean`, at `Id` and `keccakF`) on the carried cells.
 * `RunsTo.bind`, `runsTo_ret`: runs compose (`RunsToG.bindFrom`, `RunsFromG.bind` through a ground challenge); `runsTo_readE`, `runsTo_readN`, `runsTo_sampleE`,
   `runsTo_sampleN`: the Spec's reads and samples as runs on the carried sponge
   (`Fs.absorb … dsObserve`, `Fs.squeeze`).
@@ -38,7 +40,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The cells of the permutation input: the rate cells of the waiting scalars, then the
 capacity's. -/
-theorem stateOfCells_carried (S : KeccakState) (pend : List (E × ℕ)) :
+theorem stateOfCells_carried (S : State) (pend : List (E × ℕ)) :
     stateOfCells (cells13 (rateOf pend ++ capOf S)) false = duplexInput ⟨S, pend, none⟩ := by
   apply Keccak.stateOfCells_duplex
   · intro c hc
@@ -50,7 +52,7 @@ theorem stateOfCells_carried (S : KeccakState) (pend : List (E × ℕ)) :
     fin_cases c <;> simp_all [cells13, rateOf, capOf]
 
 /-- **The carried sponge permutes as the Spec's.** -/
-theorem perm_eq {s : Fs} {sp : Sponge} (h : s.Carries sp) : keccakF1600 (duplexInput sp) = s.perm := by
+theorem perm_eq {s : Fs} {sp : Sponge} (h : s.Carries sp) : keccakF (duplexInput sp) = s.perm := by
   obtain ⟨st, p, g⟩ := sp
   obtain ⟨h1, h2, h3⟩ := h
   simp only at h1 h2 h3
@@ -59,7 +61,7 @@ theorem perm_eq {s : Fs} {sp : Sponge} (h : s.Carries sp) : keccakF1600 (duplexI
 
 /-- **`Fs.absorb` is `absorb`.** -/
 theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : ℕ) :
-    (s.absorb x t).Carries (Id.run (Compile.absorb (m := Id) keccakF1600 sp x t)) := by
+    (s.absorb x t).Carries (Id.run (Compile.absorb (m := Id) keccakF sp x t)) := by
   have hp := perm_eq h
   obtain ⟨h1, h2, h3⟩ := h
   unfold Fs.absorb
@@ -70,7 +72,7 @@ theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : �
   · obtain ⟨st, p, g⟩ := sp
     simp only at h1 h2 h3
     subst h2 h3
-    have : Compile.absorb (m := Id) keccakF1600 ⟨st, s.pend, none⟩ x t =
+    have : Compile.absorb (m := Id) keccakF ⟨st, s.pend, none⟩ x t =
         ⟨st, s.pend ++ [(x, t)], none⟩ := by
       unfold Compile.absorb
       rw [ite_eq_right (show ¬ s.pend.length = rateScalars from hl)]
@@ -80,8 +82,8 @@ theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : �
 
 /-- **`Fs.squeeze` is `squeeze`.** -/
 theorem carries_squeeze {s : Fs} {sp : Sponge} (h : s.Carries sp) :
-    (Id.run (Compile.squeeze (m := Id) keccakF1600 sp)).1 = s.squeeze.1 ∧
-      s.squeeze.2.Carries (Id.run (Compile.squeeze (m := Id) keccakF1600 sp)).2 := by
+    (Id.run (Compile.squeeze (m := Id) keccakF sp)).1 = s.squeeze.1 ∧
+      s.squeeze.2.Carries (Id.run (Compile.squeeze (m := Id) keccakF sp)).2 := by
   have hp := perm_eq h
   rw [Keccak.squeeze_id sp h.2.2, hp]
   simp only [Fs.squeeze]
@@ -96,7 +98,7 @@ theorem prog_bind_eq {α β : Type} (p : VerifierProgram α) (f : α → Verifie
 theorem run_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (st :
     VerifierProgramState) :
     runId (p.bind f) st = (runId p st).bind (fun r => runId (f r.1) r.2) :=
-  runWithHash_bind keccak256 keccakF1600 p f st
+  runWithHash_bind keccak256 keccakF p f st
 
 theorem runsTo_ret {α : Type} (a : α) (s : Fs) : RunsTo (pure a : VerifierProgram α) s [] a s :=
   fun sp h _ _ _ => ⟨sp, h, rfl⟩
@@ -186,11 +188,11 @@ theorem RunsFromG.bind {α β : Type} {p : VerifierProgram α} {f : α → Verif
 /-- The Spec's grind, at any hash and permutation: the nonce absorbed, the permutation, its lane
 `2` checked and its challenge ground (stated over a variable `F`, so that `rfl` cannot unfold
 Keccak-f). -/
-theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → KeccakState) (bits : ℕ)
-    {α : Type} (k : VerifierProgram α) (st : KeccakState) (p : List (E × ℕ)) (n : E)
+theorem runWithHash_grind (H : List UInt8 → Digest256) (F : State → State) (bits : ℕ)
+    {α : Type} (k : VerifierProgram α) (st : State) (p : List (E × ℕ)) (n : E)
     (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
     Compile.runWithHash (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
-      if powOk bits (Keccak.lane (F (duplexInput
+      if powOk bits (State.getD (F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
         Compile.runWithHash (m := Id) H F k ⟨⟨F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce))), [],
@@ -204,7 +206,7 @@ theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s :
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
     (roots : List (Digest256 × ℕ × ℕ)) :
     runId (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
-      if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
+      if powOk bits (State.getD (s.nonceState n) 2) = true then
         runId k ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, rest, os, roots⟩
       else none := by
   have ha := carries_absorb hs n dsPowNonce
@@ -217,7 +219,7 @@ theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s :
 /-- **A proof of work** of `bits ≠ 0`: the nonce read, absorbed with `dsPowNonce` and permuted,
 `powOk` of the permutation's lane `2`; the permutation's challenge is ground. -/
 theorem runsToG_grind {bits : ℕ} (hb : bits ≠ 0) (s : Fs) (n : E)
-    (hok : powOk bits (Keccak.lane (s.nonceState n) 2) = true) :
+    (hok : powOk bits (State.getD (s.nonceState n) 2) = true) :
     RunsToG (VerifierProgram.grindProofOfWork bits) s [n] () (capOf (s.nonceState n))
       (challengeOf (s.nonceState n)) := by
   intro sp hs rest os roots
@@ -252,7 +254,7 @@ theorem runsTo_grindSample (bits : ℕ) (s : Fs) (n : E) (hok : s.GrindOk bits n
   by_cases hb : bits = 0
   · subst hb
     exact runsTo_sampleE s
-  · have hok' : powOk bits (Keccak.lane (s.nonceState n) 2) = true := hok.resolve_left hb
+  · have hok' : powOk bits (State.getD (s.nonceState n) 2) = true := hok.resolve_left hb
     have h := (runsToG_grind hb s n hok').bindFrom
       (f := fun _ => VerifierProgram.sampleChallenge) (runsFromG_sample _ _)
     rw [Fs.grindSqueeze_pos s hb n]

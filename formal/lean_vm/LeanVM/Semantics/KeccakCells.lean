@@ -14,6 +14,8 @@ public import LeanVM.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The cells of `KECCAK`
 
@@ -49,19 +51,18 @@ def laneCells (L : Fin 25 → K) (odd : Bool) (free : K) (c : Fin 13) : E :=
   E.ofLimbs (laneLimb L free (cellLanes odd c).1) (laneLimb L free (cellLanes odd c).2)
 
 /-- The state of the lanes `L`, each as a 64-bit lane. -/
-def laneState (L : Fin 25 → K) : KeccakState := Vector.ofFn fun l ↦ (L l).lane
+def laneState (L : Fin 25 → K) : State := State.ofFn fun l ↦ (L l).lane
 
 /-- The lanes of a state, as `K` words. -/
-def stateLanes (S : KeccakState) (l : Fin 25) : K := K.ofLane (Keccak.lane S l)
+def stateLanes (S : State) (l : Fin 25) : K := K.ofLane (S.get l)
 
-theorem laneState_stateLanes (S : KeccakState) : laneState (stateLanes S) = S := by
-  apply Vector.ext
-  intro i hi
-  simp [laneState, stateLanes, Keccak.lane, Array.getD_eq_getD_getElem?]
+theorem laneState_stateLanes (S : State) : laneState (stateLanes S) = S := by
+  ext i
+  simp [laneState, stateLanes]
 
 theorem stateLanes_laneState (L : Fin 25 → K) : stateLanes (laneState L) = L := by
   funext l
-  simp [laneState, stateLanes, Keccak.lane, Array.getD_eq_getD_getElem?]
+  simp [laneState, stateLanes]
 
 /-! ## The three facts -/
 
@@ -69,17 +70,17 @@ theorem stateLanes_laneState (L : Fin 25 → K) : stateLanes (laneState L) = L :
 theorem stateOfCells_laneCells (L : Fin 25 → K) (odd : Bool) (free : K) :
     stateOfCells (laneCells L odd free) odd = laneState L := by
   cases odd <;>
-  · apply Vector.ext
-    intro i hi
-    simp only [stateOfCells, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.foldl,
+  · ext ⟨i, hi⟩
+    simp only [stateOfCells, laneState, State.get_ofFn, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.foldl,
       laneCells, cellLanes, laneLimb, limb_ofLimbs]
-    interval_cases i <;> simp [laneState]
+    interval_cases i <;> simp
 
 /-- **The cells `KECCAK` writes** are the cells of the state's lanes, the free limb zero. -/
-theorem cellsOfState_eq_laneCells (S : KeccakState) (odd : Bool) :
+theorem cellsOfState_eq_laneCells (S : State) (odd : Bool) :
     cellsOfState S odd = laneCells (stateLanes S) odd 0 := by
   funext c
-  cases odd <;> fin_cases c <;> simp [cellsOfState, laneCells, cellLanes, laneLimb, stateLanes]
+  cases odd <;> fin_cases c <;>
+    simp [cellsOfState, laneCells, cellLanes, laneLimb, stateLanes, State.get]
 
 /-- **Cells with the free limb zero are equal exactly when their lanes are**: every lane sits in
 one limb of one cell, in either layout. -/
@@ -106,7 +107,7 @@ theorem laneCells_stateOfCells (cells : Fin 13 → E) (odd : Bool) :
   intro i
   cases odd <;> fin_cases c <;> fin_cases i <;>
     simp [laneCells, cellLanes, laneLimb, stateLanes, stateOfCells, freeLimb, List.finRange,
-      List.ofFn, Fin.foldr, Fin.foldr.loop, Keccak.lane]
+      List.ofFn, Fin.foldr, Fin.foldr.loop, State.get_ofFn]
 
 /-- **The deployed check implies the reduction-blind one**: the cells Keccak-f writes have their
 free limb zero. -/
@@ -114,7 +115,7 @@ theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {inOdd outOdd 
     {outCells : KeccakOutputCells} (h : KeccakCellsRelation input inOdd output outOdd outCells) :
     FreeLimbZero output outOdd outCells := by
   have ho : ∀ c : Fin 13, c.val < outCells.cellCount →
-      output c = laneCells (stateLanes (keccakF1600 (stateOfCells input inOdd))) outOdd 0 c := by
+      output c = laneCells (stateLanes (keccakF (stateOfCells input inOdd))) outOdd 0 c := by
     intro c hc; rw [h c hc, cellsOfState_eq_laneCells]
   have h0 : 0 < outCells.cellCount := by cases outCells <;> decide
   cases outOdd
@@ -127,11 +128,11 @@ theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {inOdd outOdd 
 
 /-- Segment `m` of Keccak-f[1600]: its rounds `12m` to `12m + 11` (the Keccak reduction's
 `KECCAK_DEPTH = 12`, `crates/verifier/src/layout.rs`). -/
-def keccakSegment (m : ℕ) (a : KeccakState) : KeccakState :=
+def keccakSegment (m : ℕ) (a : State) : State :=
   ((keccakRC.drop (12 * m)).take 12).foldl Keccak.round a
 
 /-- **Keccak-f[1600] is its two segments.** -/
-theorem keccakF_eq_segments (a : KeccakState) : keccakF1600 a = keccakSegment 1 (keccakSegment 0 a) := by
+theorem keccakF_eq_segments (a : State) : keccakF a = keccakSegment 1 (keccakSegment 0 a) := by
   rw [keccakF1600_eq_foldl]
   unfold keccakSegment
   rw [← List.foldl_append]

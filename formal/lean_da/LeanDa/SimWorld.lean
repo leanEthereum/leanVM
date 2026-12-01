@@ -17,6 +17,8 @@ public import Common.Rerun
 import all Init.Data.Array.Basic
 public import Common.Linear
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanDa/Membership.lean
 section
 
@@ -272,7 +274,7 @@ alone. -/
 abbrev MembershipChallenge : Type := Fin nLabels → Draw
 
 /-- The draw of an answer: lanes `0, 1` as the challenge, lane `2` the proof of work. -/
-def drawOfState (y : LeanVM.Semantics.KeccakState) : Draw := (chalOfState y, K.ofLane y[2])
+def drawOfState (y : State) : Draw := (chalOfState y, K.ofLane (y.get 2))
 
 /-- The draw of label `j`, zero past the labels. -/
 def drawAt (v : MembershipChallenge) (j : ℕ) : Draw := if h : j < nLabels then v ⟨j, h⟩ else (0, 0)
@@ -291,8 +293,8 @@ def selectChal (v : MembershipChallenge) : Option E := selectFrom v 0 nonceCount
 
 /-- The draws of the nonces of the labels `js`, from the seeded sponge's answer `y`. -/
 def branchDrawsM {m : Type → Type} [Monad m]
-    (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
-    (y : LeanVM.Semantics.KeccakState) : List (Fin nLabels) → m (List Draw)
+    (P : State → m State)
+    (y : State) : List (Fin nLabels) → m (List Draw)
   | [] => pure []
   | j :: js => do
     let o ← P (nonceInput y (j.val - 1))
@@ -307,7 +309,7 @@ label's hash and the root (`Sponge::new`), its answer's draw, then every nonce's
 (`absorb_nonce` on a copy of the seeded sponge). The nonce search reads the deployed challenge
 off them (`selectChal`). -/
 def membershipChallengeVecM {m : Type → Type} [Monad m] (H : List UInt8 → m Common.DigestBytes)
-    (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (root : Common.DigestBytes) :
+    (P : State → m State) (root : Common.DigestBytes) :
     m MembershipChallenge := do
   let iv ← H membershipLabel
   let s ← Sponge.newWith P iv root
@@ -318,7 +320,7 @@ def membershipChallengeVecM {m : Type → Type} [Monad m] (H : List UInt8 → m 
 permutation `P` in any monad: the draws of the commitment's root from the deployed duplex over
 `P`, the argument's verification, and the opening's. -/
 def verifyRpm {m : Type → Type} [Monad m] (H : List UInt8 → m Common.DigestBytes)
-    (P : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
+    (P : State → m State)
     (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
     (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs Proof rel) (crs : Crs)
     (com : Common.DigestBytes × Proof) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) : m
@@ -402,13 +404,12 @@ theorem toBytes_eq_shift (a : K) :
 
 /-! ### Lanes and bytes
 
-The sponge's state is the statement's `KState` of `25` lanes of `u64`
-(`LeanVM.Semantics.KeccakState`); the proofs read it on the permutation's `200` bytes (`KState` of
-`common`), lane `i` at bytes `8 i … 8 i + 7`, little endian (`LeanVM.KState.toRpm`,
-`Common/Lanes.lean`). -/
+The sponge's state is the statement's Keccak state, `25` lanes of `u64` (`State`); the proofs
+read it on the permutation's `200` bytes (`KState` of `common`), lane `i` at bytes `8 i … 8 i + 7`,
+little endian (`LeanVM.KState.toRpm`, `Common/Lanes.lean`). -/
 
 /-- The sponge's lanes, the statement's Keccak state. -/
-abbrev Lanes := LeanVM.Semantics.KeccakState
+abbrev Lanes := State
 
 /-- **The permutation's state of 25 lanes**, on bytes: lane `i` at bytes `8 i … 8 i + 7`. -/
 def lanesToState (L : Lanes) : KState := LeanVM.KState.toRpm L
@@ -575,13 +576,13 @@ def bytesEquiv : KState ≃ (Fin 200 → UInt8) where
       (by rw [List.length_ofFn]; exact i.2), List.getElem_ofFn]
 
 theorem byteAt_lanesToState (L : Lanes) (p : ℕ) (hp : p < 200) :
-    byteAt (lanesToState L) p = (LeanVM.Protocol.KeccakHash.wordBytes (L[p / 8]'(by omega))).getD
-      (p % 8) 0 := by
+    byteAt (lanesToState L) p =
+      (LeanVM.Protocol.KeccakHash.wordBytes (L.get ⟨p / 8, by omega⟩)).getD (p % 8) 0 := by
   rw [byteAt, lanesToState, List.getD_eq_getElem _ _ (by simp; omega),
     LeanVM.Rpm.toBytes_toRpm_getElem _ _ hp]
 
 theorem byteAt_stateToLanes (y : KState) (p : ℕ) (hp : p < 200) :
-    (LeanVM.Protocol.KeccakHash.wordBytes ((stateToLanes y)[p / 8]'(by omega))).getD (p % 8) 0 =
+    (LeanVM.Protocol.KeccakHash.wordBytes ((stateToLanes y).get ⟨p / 8, by omega⟩)).getD (p % 8) 0 =
       byteAt y p := by
   rw [← byteAt_lanesToState _ p hp, lanesToState, stateToLanes, LeanVM.Rpm.toRpm_ofRpm]
 
@@ -660,9 +661,8 @@ def daNext (j : Fin nLabels) (y : KState) : KState :=
   lanesToState (nonceInput (stateToLanes y) (j.val - 1))
 
 theorem duplexInput_high (s : Sponge) (i : ℕ) (hi : 16 ≤ i) (hi' : i < 25) :
-    (duplexInput s)[i] = s.state[i] := by
-  simp only [duplexInput, Vector.getElem_ofFn, rateLanes, show ¬ i < 16 by omega, ↓reduceIte]
-  rfl
+    (duplexInput s).get ⟨i, hi'⟩ = s.state.get ⟨i, hi'⟩ := by
+  simp only [duplexInput, State.get_ofFn, rateLanes, show ¬ i < 16 by omega, ↓reduceIte]
 
 /-- A duplexing keeps the capacity bytes. -/
 theorem byteAt_duplexInput (y : KState) (pending : List (E × K)) (p : ℕ) (hp : 128 ≤ p)
@@ -678,7 +678,7 @@ theorem byteAt_freshSpongeInput (iv d d' : Common.DigestBytes) (p : ℕ) (hp : 1
     byteAt (lanesToState (freshSpongeInput iv d)) p =
       byteAt (lanesToState (freshSpongeInput iv d')) p := by
   rw [byteAt_lanesToState _ p hp', byteAt_lanesToState _ p hp']
-  simp only [freshSpongeInput, Vector.getElem_ofFn, show ¬ p / 8 < 4 by omega,
+  simp only [freshSpongeInput, State.get_ofFn, show ¬ p / 8 < 4 by omega,
     show ¬ p / 8 < 8 by omega, ↓reduceIte]
 
 theorem word_bytes (d : Common.DigestBytes) (p : ℕ) (hp : p < 32) :
@@ -708,8 +708,8 @@ theorem daFirst_injective (iv : Common.DigestBytes) : Function.Injective fun r �
   intro r r' h
   have h' := lanesToState_injective h
   refine eq_of_words fun i hi ↦ ?_
-  have := congrArg (fun L : Lanes ↦ L[4 + i]'(by omega)) h'
-  simp only [freshSpongeInput, Vector.getElem_ofFn, show ¬ 4 + i < 4 by omega,
+  have := congrArg (fun L : Lanes ↦ L.get ⟨4 + i, by omega⟩) h'
+  simp only [freshSpongeInput, State.get_ofFn, show ¬ 4 + i < 4 by omega,
     show 4 + i < 8 by omega, ↓reduceIte, show 4 + i - 4 = i by omega] at this
   exact congrArg K.ofLane this
 
@@ -737,7 +737,7 @@ theorem daDec_iff (iv : Common.DigestBytes) (x : KState) (r : Common.DigestBytes
 
 /-- Lane `0` of a nonce's state is the nonce. -/
 theorem nonceInput_lane0 (y : Lanes) (a : ℕ) :
-    (nonceInput y a)[0] = (K.ofBits a).lane := by
+    (nonceInput y a).get 0 = (K.ofBits a).lane := by
   have h : limb (LeanVM.Protocol.Verifier.eOfNat a) 0 = K.ofBits a := by
     rfl
   simp [nonceInput, duplexInput, rateLanes, rateWords, h]
@@ -749,7 +749,7 @@ theorem lane_ofBits_toNat (a : ℕ) : (K.ofBits a).lane.toNat = a % 2 ^ 64 := by
 /-- **Different nonces, different states.** -/
 theorem daNext_inj (j j' : Fin nLabels) (y : KState) (hj : j.val ≠ 0) (hj' : j'.val ≠ 0)
     (h : daNext j y = daNext j' y) : j = j' := by
-  have h' := congrArg (fun L : Lanes ↦ L[0]) (lanesToState_injective h)
+  have h' := congrArg (fun L : Lanes ↦ L.get 0) (lanesToState_injective h)
   simp only [nonceInput_lane0] at h'
   have e := congrArg UInt64.toNat h'
   rw [lane_ofBits_toNat, lane_ofBits_toNat] at e
@@ -847,13 +847,12 @@ open Polynomial OracleComp OracleSpec ENNReal Common MeasureTheory
 namespace LeanDa
 
 open PqDas
-open LeanVM.Semantics (KeccakState)
 
 /-- Keccak-256 among the oracles of the random-permutation model. -/
 abbrev hK (a : List UInt8) : OracleComp KSpecH DigestBytes := liftM (KSpecH.query (.inr (.inl a)))
 
 /-- A call `π x` of the permutation among the oracles. -/
-abbrev pK (x : KeccakState) : OracleComp KSpecH KeccakState := liftM (KSpecH.query (.inr (.inr (.forward x))))
+abbrev pK (x : State) : OracleComp KSpecH State := liftM (KSpecH.query (.inr (.inr (.forward x))))
 
 /-- **An argument in the random-permutation model** (Wagner's arguments of knowledge, Foundations
 Definition 18, with oracle access): its prover and verifier query the model's oracles (`KSpecH`:
@@ -1441,7 +1440,7 @@ theorem laneBytes_toList (a : K) : (laneBytes a).toList = LeanVM.Parameters.K.to
 /-- **The kept lanes keep the capacity and byte `135`**: a state whose lanes `16 … 24` are those of
 `y` has `y`'s capacity and byte `135`. -/
 theorem lanesToState_keep {L : Lanes} {y : KState}
-    (h : ∀ i : Fin 25, 16 ≤ (i : ℕ) → L[i] = (stateToLanes y)[i]) :
+    (h : ∀ i : Fin 25, 16 ≤ (i : ℕ) → L.get i = (stateToLanes y).get i) :
     (lanesToState L).2 = y.2 ∧ (lanesToState L).1.2[103] = y.1.2[103] := by
   obtain ⟨h1, h2⟩ := LeanVM.Rpm.toRpm_keep L (stateToLanes y) h
   rw [← lanesToState_stateToLanes y]
@@ -1540,7 +1539,7 @@ theorem duplexP_fQuery_bind {α : Type} {post : α → List KState → Prop} (x 
     DuplexP post (fQuery (Msg := List UInt8) (Dg := DigestBytes) x >>= k) hist :=
   (duplexP_query_bind_F x k hist).mpr ⟨hadm, hk⟩
 
-theorem stateToLanes_zero : stateToLanes KState.zero = Vector.replicate 25 0 :=
+theorem stateToLanes_zero : stateToLanes KState.zero = State.zero :=
   LeanVM.Rpm.ofRpm_zero
 
 /-- A sponge whose state is the lanes of an earlier answer. -/
@@ -1551,7 +1550,7 @@ theorem admissible_duplexInput {hist : List KState} {s : Sponge} (hs : SpongeOK 
     Admissible KState.zero keccakNF hist (lanesToState (duplexInput s)) := by
   obtain ⟨y, hy, hsy⟩ := hs
   have hk := lanesToState_keep (L := duplexInput s) (y := y) fun i hi ↦ by
-    simp only [duplexInput, Vector.getElem_ofFn, rateLanes, Fin.getElem_fin,
+    simp only [duplexInput, State.get_ofFn, rateLanes,
       show ¬ (i : ℕ) < 16 by omega, ↓reduceIte, hsy]
   exact Or.inr ⟨y, hy, hk.1, keccakNF_blockTo y _ hk.2⟩
 
@@ -1560,8 +1559,8 @@ theorem admissible_newInput (hist : List KState) (iv publicInput : Common.Digest
     Admissible KState.zero keccakNF hist (lanesToState (freshSpongeInput iv publicInput)) := by
   have hk := lanesToState_keep (L := freshSpongeInput iv publicInput) (y := KState.zero) fun i
       hi ↦ by
-    simp only [freshSpongeInput, Vector.getElem_ofFn, stateToLanes_zero, Vector.getElem_replicate,
-      Fin.getElem_fin, show ¬ (i : ℕ) < 4 by omega, show ¬ (i : ℕ) < 8 by omega, ↓reduceIte]
+    simp only [freshSpongeInput, State.get_ofFn, stateToLanes_zero, State.get_zero,
+      show ¬ (i : ℕ) < 4 by omega, show ¬ (i : ℕ) < 8 by omega, ↓reduceIte]
   exact Or.inl ⟨hk.1, keccakNF_blockTo KState.zero _ hk.2⟩
 
 /-- The postcondition of the sponge's steps: a good sponge, and the earlier answers kept. -/
@@ -1673,7 +1672,7 @@ theorem kBytes_ofLane (w : UInt64) : LeanVM.Parameters.K.toBytes (K.ofLane w) =
 /-- Lane `a` of a state, read as an element of `K`, from its eight bytes. -/
 theorem laneBytes_symm_bytes (y : KState) (a : ℕ) (ha : a < 25) :
     laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ byteAt y (8 * a + b)) =
-      K.ofLane ((stateToLanes y)[a]'ha) := by
+      K.ofLane ((stateToLanes y).get ⟨a, ha⟩) := by
   rw [Equiv.symm_apply_eq]
   apply Vector.toList_inj.mp
   rw [laneBytes_toList, kBytes_ofLane]
@@ -1689,7 +1688,7 @@ proof of work of lane `2` (`absorb_nonce`). -/
 theorem daBuild_symm_fst_eq (y : KState) : (daBuild.symm y).1 = drawOfState (stateToLanes y) := by
   rw [daBuild_symm_fst, limbsEquiv_apply]
   have key : ∀ a : Fin 3, laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦
-      byteAt y (finProdFinEquiv (a, b) : ℕ)) = K.ofLane (stateToLanes y)[(a : ℕ)] := by
+      byteAt y (finProdFinEquiv (a, b) : ℕ)) = K.ofLane ((stateToLanes y).get ⟨a, by omega⟩) := by
     intro a
     rw [← laneBytes_symm_bytes y a (by omega)]
     refine congrArg laneBytes.symm ?_

@@ -16,6 +16,8 @@ public import LeanVM.Guest.B1.Exact.VerifyTables
 public import LeanVM.Guest.B1.Place.ArmExactAll
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `verify_sub`, popping its hints, every node exact
 
@@ -47,7 +49,7 @@ def open_stacked_completeAtBPE_Spec : Prop :=
     ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bnd : FnId → ℕ),
       Lift.RunsFit fs cert → RunsConsec cert → 11 ≤ κ → OsLeafBounds fs Bnd →
       (∀ f, fs f < 2 ^ 32) → (∀ f, fs (tailKey f) ≤ fs f) →
-      ∀ (S : KeccakState) (root : Digest256) (target cur tabs : E) (xs : List E)
+      ∀ (S : State) (root : Digest256) (target cur tabs : E) (xs : List E)
         (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)),
         Whir.RunsWith (Whir.whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, Whir.stackShape μ r)] w s' roots' →
         Whir.CapsAgree μ r target S xs os root →

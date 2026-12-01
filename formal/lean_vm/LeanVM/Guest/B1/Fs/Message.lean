@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Bits.MeaningP
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Common.Spec
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Messages and challenge runs (TRIAGE G, `opening_message`, `squeeze_point_from`)
 
@@ -40,7 +42,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The permutation a message's last step takes: after the words `xs` absorbed on the capacity
 `cap`, the nonce's (`Fs.nonceState`), or, without one, the plain permutation of what waits. -/
-def omState (cap xs : List E) (nonce : Option E) : KeccakState :=
+def omState (cap xs : List E) (nonce : Option E) : State :=
   match nonce with
   | some nn => ((⟨cap, []⟩ : Fs).absorbAll xs dsObserve).nonceState nn
   | none => ((⟨cap, []⟩ : Fs).absorbAll xs dsObserve).perm

@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.CHonLvP
 public import LeanVM.Guest.B1.Whir.CHonMemLv
 public import LeanVM.Guest.B1.Fs.Templates
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A non-final level's calls, honestly
 
@@ -29,11 +31,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem rdCell_one (S : KeccakState) : rdCell S 1 = cellsOfState S false 1 := rfl
+theorem rdCell_one (S : State) : rdCell S 1 = cellsOfState S false 1 := rfl
 
 /-- **A grind's lane** from its proof of work. -/
 theorem grind_lane {s : Fs} {bits : ℕ} (hb : bits ≠ 0) {n : E}
-    (h : powOk bits (Keccak.lane (s.nonceState n) 2) = true) :
+    (h : powOk bits (State.getD (s.nonceState n) 2) = true) :
     ((cellsOfState (s.nonceState n) false 1).limb 0).lane.toNat % 2 ^ bits = 0 :=
   (grindOk_iff hb n).mp (Or.inr h)
 

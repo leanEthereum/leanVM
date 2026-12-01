@@ -13,6 +13,8 @@ import LeanVM.Protocol.Keccak.Layer
 public import LeanVM.Protocol.Keccak.LayerSum
 import LeanVM.ToMathlib.Finset
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Candidates
 
@@ -25,7 +27,7 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
 * The statements: `outClaimsTrue` (the table's `25` output-lane claims at `inst`, against
-  `keccakF1600` of the inputs), `outClaimsTrueMid` (against the second segment from the committed
+  `keccakF` of the inputs), `outClaimsTrueMid` (against the second segment from the committed
   middle state), `midAgree` (the first segment's output and the committed middle state agree at
   `inst`, lane by lane), `RegionValid` (they agree at every step); `colTrue`, `slicesTrue`: the
   claims the reduction leaves on `q_keccak`.
@@ -49,11 +51,11 @@ variable (h : ℕ)
 /-! ## States -/
 
 /-- Segment `m`'s committed input at step `x`: slots `25m .. 25m + 24`. -/
-def inState (col : ℕ → K) (m x : ℕ) : KeccakState :=
-  Vector.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
+def inState (col : ℕ → K) (m x : ℕ) : State :=
+  State.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
 
 /-- The state `e` rounds into segment `m` at step `x`. -/
-def segState (col : ℕ → K) (m e x : ℕ) : KeccakState := roundsFrom (12 * m) e (inState h col m x)
+def segState (col : ℕ → K) (m e x : ℕ) : State := roundsFrom (12 * m) e (inState h col m x)
 
 /-- The states at depth `d` (`12 - d` rounds into each segment), as bits. -/
 def statesAt (col : ℕ → K) (d : ℕ) : States := fun m x j ↦ sbit (segState h col m (12 - d) x) j
@@ -78,11 +80,11 @@ theorem claimTrue_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (P : ℕ) (c :
 def stepMle (pt : List E) (f : ℕ → K) : E := ∑ x ∈ range (2 ^ h), eqAt pt x * ofK (f x)
 
 /-- Lane `l` of a state as a word. -/
-def laneWord (a : KeccakState) (l : ℕ) : K := K.ofLane (Keccak.lane a l)
+def laneWord (a : State) (l : ℕ) : K := K.ofLane (State.getD a l)
 
-/-- **The table's output-lane claims** at `inst`: lane `l` of `keccakF1600` of each step's input. -/
+/-- **The table's output-lane claims** at `inst`: lane `l` of `keccakF` of each step's input. -/
 def outClaimsTrue (col : ℕ → K) (inst output : List E) : Prop :=
-  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (keccakF1600 (inState h col 0 x)) l) = output.getD l 0
+  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (keccakF (inState h col 0 x)) l) = output.getD l 0
 
 /-- The output-lane claims against the second segment, from the committed middle state. -/
 def outClaimsTrueMid (col : ℕ → K) (inst output : List E) : Prop :=
@@ -111,8 +113,8 @@ def slicesTrue (col : ℕ → K) (point slices : List E) : Prop :=
     slices.getD i 0 = ∑ n ∈ range (2 ^ (h + 6)), eqAt point n * bitE ((col n).toBitVec.getLsbD i)
 
 theorem lane_inState (col : ℕ → K) (m x : ℕ) {l : ℕ} (hl : l < 25) :
-    Keccak.lane (inState h col m x) l = K.lane (col (x + 2 ^ h * (25 * m + l))) := by
-  rw [lane_eq _ hl, inState, Vector.getElem_ofFn]
+    State.getD (inState h col m x) l = K.lane (col (x + 2 ^ h * (25 * m + l))) := by
+  rw [lane_eq _ hl, inState, State.get_ofFn]
 
 /-! ## A multilinear zero test -/
 

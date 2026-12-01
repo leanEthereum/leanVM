@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.Compile.Rom.Bridge
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The query cost of a verifier program
 
@@ -263,8 +265,8 @@ theorem isTotalQueryBound_queryH_bind {β : Type} (x : Bytes)
   isTotalQueryBound_query_bind_iff.mpr ⟨by omega, fun d ↦ by simpa using h d⟩
 
 /-- A query to the permutation, then a continuation of `n` queries, makes `n + 1`. -/
-theorem isTotalQueryBound_queryF_bind {β : Type} (s : KeccakState)
-    {f : KeccakState → OracleComp KeccakCalls β} {n : ℕ} (h : ∀ d, IsTotalQueryBound (f d) n) :
+theorem isTotalQueryBound_queryF_bind {β : Type} (s : State)
+    {f : State → OracleComp KeccakCalls β} {n : ℕ} (h : ∀ d, IsTotalQueryBound (f d) n) :
     IsTotalQueryBound (callKeccakF1600 s >>= f) (n + 1) :=
   isTotalQueryBound_query_bind_iff.mpr ⟨by omega, fun d ↦ by simpa using h d⟩
 
@@ -359,9 +361,10 @@ theorem absorbNonce_bind {β : Type} (sp : Sponge) (n : E)
     (absorbNonce callKeccakF1600 sp n >>= f) =
       Compile.absorb callKeccakF1600 sp n dsPowNonce >>= fun sp1 ↦
         callKeccakF1600 (duplexInput sp1) >>= fun st ↦
-          f (Keccak.lane st 2, ⟨st, [], some (challengeOf st)⟩) := by
+          f (State.getD st 2, ⟨st, [], some (challengeOf st)⟩) := by
   unfold absorbNonce duplex
   simp
+  rfl
 
 /-- **An absorption's queries.** An absorption costs a quarter: a continuation of cost `n - 1`
 from every sponge, run from the sponge after the absorption, gives cost `n` from the sponge
@@ -460,7 +463,7 @@ theorem isTotalQueryBound_run {α : Type} (height : ℕ) :
 /-- A program of cost `n`, run on a proof from any seed, makes at most `n / 4` queries. -/
 theorem isTotalQueryBound_runProof {P : VerifierProgram Bool} {height n : ℕ} (hP : P.CostLE
     height n)
-    (seed : KeccakState) (π : Proof) : IsTotalQueryBound (runProofWithHash callKeccak256 callKeccakF1600 P seed π) (n / 4) := by
+    (seed : State) (π : Proof) : IsTotalQueryBound (runProofWithHash callKeccak256 callKeccakF1600 P seed π) (n / 4) := by
   unfold runProofWithHash
   rw [← Nat.add_zero (n / 4)]
   refine isTotalQueryBound_bind ((isTotalQueryBound_run height P _ n _ hP

@@ -2,6 +2,8 @@ import LeanVM.Semantics.KeccakRounds
 import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Tests: the constraint statement
 
@@ -907,7 +909,7 @@ example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) : WellShapedData (walkW L
 /-- The executor's input lanes permute to its output lanes (the table tests' `keccak_lanes`):
 one kernel evaluation of Keccak-f[1600], as its rounds (`keccakF1600_eq_foldl`). -/
 theorem keccak_lanes :
-    ∀ l : Fin 25, stateLanes (keccakF1600 (laneState fun l ↦ kLin[l])) l = kLout[l] := by
+    ∀ l : Fin 25, stateLanes (keccakF (laneState fun l ↦ kLin[l])) l = kLout[l] := by
   rw [keccakF1600_eq_foldl]
   decide +kernel
 

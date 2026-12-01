@@ -11,6 +11,8 @@ public import LeanVM.Guest.Batch.Rpm
 public import LeanVM.Guest.Batch.Node
 import LeanVM.Guest.Start
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The batching's transcript is the verifier program
 
@@ -32,7 +34,7 @@ open scoped ENNReal
 
 section Generic
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : State → m State)
 
 /-- Absorb scalars, in order. -/
 def absorbAll : Sponge → List E → m Sponge
@@ -50,12 +52,12 @@ theorem absorbAll_append_bind {β : Type} (sp : Sponge) (xs ys : List E) (k : Sp
   rw [absorbAll_append, bind_assoc]
 
 /-- Absorbing into an empty queue permutes nothing. -/
-theorem absorb_nil (st : KeccakState) (x : E) (t : ℕ) :
+theorem absorb_nil (st : State) (x : E) (t : ℕ) :
     Compile.absorb F ⟨st, [], none⟩ x t = pure ⟨st, [(x, t)], none⟩ := by
   simp [Compile.absorb, rateScalars]
 
 /-- Nor into a queue of one. -/
-theorem absorb_single (st : KeccakState) (p : E × ℕ) (x : E) (t : ℕ) :
+theorem absorb_single (st : State) (p : E × ℕ) (x : E) (t : ℕ) :
     Compile.absorb F ⟨st, [p], none⟩ x t = pure ⟨st, [p, (x, t)], none⟩ := by
   simp [Compile.absorb, rateScalars]
 
@@ -130,7 +132,7 @@ theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgra
 
 /-- **The program's rounds are `batchRounds`**, from a sponge after a squeeze. -/
 theorem run_rounds {α : Type} :
-    ∀ (K : List E × E → VerifierProgram α) (msgs : List (E × E)) (claim : E) (st : KeccakState)
+    ∀ (K : List E × E → VerifierProgram α) (msgs : List (E × E)) (claim : E) (st : State)
       (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
       Compile.run F ((sumcheckRoundsProgram claim msgs.length).bind K)
           ⟨⟨st, [], none⟩, msgs.flatMap (fun g ↦ [g.1, g.2]) ++ rest, os, roots⟩ =
@@ -155,13 +157,13 @@ end Generic
 
 section Generic
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (F : State → m State)
 
 open Classical in
 /-- **The transcript is the program**: for hints of `log₂ |bytecode|` rounds, the batching's
 transcript from a seed defers a claim that holds exactly where the program accepts the stream, call
 for call. -/
-theorem batchWith_go_eq (seed : KeccakState) {bytecode : List K} (cs : List ChildClaims)
+theorem batchWith_go_eq (seed : State) {bytecode : List K} (cs : List ChildClaims)
     (h : BatchingHints) (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     (fun d ↦ decide (∃ c, d = some c ∧ c.HoldsWithShape bytecode)) <$>
         (batchWith.go F cs h).run' ⟨seed, [], none⟩ =

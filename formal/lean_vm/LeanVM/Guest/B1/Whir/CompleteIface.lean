@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `open_stacked`'s completeness: the interface
 
@@ -39,7 +41,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **The openings agree in the caps**: at every query step of the run of `whirOpen μ r target`
 from the sponge state `S` (nothing waiting) on `xs` and `os`, the root committed, the step's
 openings agree wherever they meet. -/
-def CapsAgree (μ r : ℕ) (target : E) (S : KeccakState) (xs : List E)
+def CapsAgree (μ r : ℕ) (target : E) (S : State) (xs : List E)
     (os : List (List Opening)) (root : Digest256) : Prop :=
   ∀ b ∈ Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackShape μ r)]⟩,
     Limits.OpeningsAgree b.1 b.2

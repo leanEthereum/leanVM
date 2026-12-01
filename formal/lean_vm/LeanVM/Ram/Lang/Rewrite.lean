@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Lang.Encoding
 public import LeanVM.Ram.Lang.FieldMul
+import EthLib.Cryptography.Proofs.Hash.Keccak.State
 
 /-!
 # The compiler's rewrites and encoding lemmas
@@ -185,6 +186,46 @@ theorem listOfFn {α : Type} {n : ℕ} (f : Fin n → α) : List.ofFn f = ofFnFr
   rw [ofFnFrom_eq f n 0 (by omega), List.drop_zero]
 
 theorem vecOfFn {α : Type} {n : ℕ} (f : Fin n → α) : Vector.ofFn f = ⟨Array.ofFn f, by simp⟩ := rfl
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- A Keccak state built lane by lane: the vector of its lanes. -/
+theorem stateOfFn (f : Fin 25 → UInt64) : State.ofFn f = ofLanesVector (Vector.ofFn f) := by
+  ext i
+  simp only [ofLanesVector, State.get_ofFn]
+  exact (Vector.getElem_ofFn i.isLt).symm
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- The zero Keccak state: the vector of `25` zeros. -/
+theorem stateZero :
+    State.zero = ofLanesVector ⟨Array.replicate 25 0, Array.size_replicate⟩ := by
+  ext i
+  simp [ofLanesVector, Vector.get]
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- A Keccak state's lanes: its vector's. -/
+theorem stateGet (s : State) : s.get = (lanesVector s).get := by
+  funext i
+  exact (Vector.getElem_ofFn i.isLt).symm
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `i` of a Keccak state: entry `i` of its vector. -/
+theorem stateGetApp (s : State) (i : Fin 25) : s.get i = (lanesVector s)[i.val]'i.isLt := by
+  simp [lanesVector]
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- A Keccak state's lanes as a list: its vector's. -/
+theorem stateToList (s : State) : List.ofFn s.get = (lanesVector s).toList := by
+  rw [lanesVector, Vector.toList_ofFn]
+
+open EthLib.Cryptography.Hash.Keccak in
+/-- Lane `n` of a Keccak state, `0` past the last: entry `n` of its lanes' array. -/
+theorem stateGetD (s : State) (n : ℕ) : s.getD n = (lanesVector s).toArray.getD n 0 := by
+  rcases Nat.lt_or_ge n 25 with h | h
+  · rw [show n = (⟨n, h⟩ : Fin 25).val from rfl, State.getD_val]
+    simp [lanesVector, h]
+  · rw [State.getD_of_le s h]
+    have : (lanesVector s).toArray.size ≤ n := by simpa using h
+    simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none this]
 
 theorem arrMap {α β : Type} (f : α → β) (a : Array α) : a.map f = (a.toList.map f).toArray := by
   apply Array.ext'; simp

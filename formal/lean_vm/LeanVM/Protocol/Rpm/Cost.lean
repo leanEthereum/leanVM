@@ -29,6 +29,8 @@ public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 public import Mathlib.Tactic
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -95,7 +97,7 @@ theorem isWeightBound_of_isTotalQueryBound {ι : Type} {spec : OracleSpec ι} {�
 
 /-! ## Short queries -/
 
-theorem allQ_queryF (s : KeccakState) : AllQueriesSatisfy (callKeccakF1600 s) Short :=
+theorem allQ_queryF (s : State) : AllQueriesSatisfy (callKeccakF1600 s) Short :=
   (allQueriesSatisfy_query_iff (spec := KeccakCalls) (.inr s) Short).mpr trivial
 
 theorem allQ_queryH {x : Bytes} (hx : x.length ≤ 2 ^ 37 + 9) :
@@ -425,7 +427,7 @@ theorem allQ_run {α : Type} : ∀ (P : VerifierProgram α) (s : VerifierProgram
       · exact allQueriesSatisfy_pure _ _
     · exact allQueriesSatisfy_pure _ _
 
-theorem allQ_runProof (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) (hP : WidthsLE
+theorem allQ_runProof (P : VerifierProgram Bool) (seed : State) (π : Proof) (hP : WidthsLE
     maxWidth P) :
     AllQueriesSatisfy (runProofWithHash callKeccak256 callKeccakF1600 P seed π) Short := by
   unfold runProofWithHash
@@ -683,7 +685,7 @@ theorem allQ_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
       exact allQueriesSatisfy_bind (allQ_proveFromM S fuel _ sp _ cs (hP _) hG'
           (histOK_append_of_nil _ rfl hh) (treesOK_append_of_nil _ rfl hT)) fun _ ↦ allQ_pure _
 
-theorem allQ_proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ)
+theorem allQ_proveM (P : VerifierProgram Bool) (S : Strategy) (seed : State) (fuel : ℕ)
     (hP : WidthsLE maxWidth P) (hs : ∀ chal, shapedI P S chal) :
     AllQueriesSatisfy (proveM callKeccak256 callKeccakF1600 P S seed fuel) Short :=
   allQueriesSatisfy_bind (allQ_proveFromM S fuel P _ [] [] hP hs

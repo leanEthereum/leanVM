@@ -5,6 +5,8 @@ import Common.Keccak
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rpm.Paths
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/Rpm/Extract.lean
 section
 
@@ -40,20 +42,20 @@ abbrev KSim := Common.SimState Common.DigestBytes Common.KRest Common.KCap
 abbrev RLog := List (Common.PermutationQuery Common.KState × Common.KState)
 
 /-- A transcript entry, on bytes. -/
-def entryToRpm (e : Common.PermutationQuery KeccakState × KeccakState) :
+def entryToRpm (e : Common.PermutationQuery State × State) :
     Common.PermutationQuery Common.KState × Common.KState :=
   (permQueryToRpm e.1, KState.toRpm e.2)
 
 /-- A byte transcript entry, on lanes. -/
 def entryOfRpm (e : Common.PermutationQuery Common.KState × Common.KState) :
-    Common.PermutationQuery KeccakState × KeccakState :=
+    Common.PermutationQuery State × State :=
   (permQueryOfRpm e.1, KState.ofRpm e.2)
 
 theorem permQueryToRpm_ofRpm (q : Common.PermutationQuery Common.KState) :
     permQueryToRpm (permQueryOfRpm q) = q := by
   cases q <;> simp [permQueryToRpm, permQueryOfRpm, toRpm_ofRpm]
 
-theorem permQueryOfRpm_toRpm (q : Common.PermutationQuery KeccakState) :
+theorem permQueryOfRpm_toRpm (q : Common.PermutationQuery State) :
     permQueryOfRpm (permQueryToRpm q) = q := by
   cases q <;> simp [permQueryToRpm, permQueryOfRpm, ofRpm_toRpm]
 
@@ -61,7 +63,7 @@ theorem entryToRpm_ofRpm (e : Common.PermutationQuery Common.KState × Common.KS
     entryToRpm (entryOfRpm e) = e := by
   simp [entryToRpm, entryOfRpm, permQueryToRpm_ofRpm, toRpm_ofRpm]
 
-theorem entryOfRpm_toRpm (e : Common.PermutationQuery KeccakState × KeccakState) :
+theorem entryOfRpm_toRpm (e : Common.PermutationQuery State × State) :
     entryOfRpm (entryToRpm e) = e := by
   simp [entryToRpm, entryOfRpm, permQueryOfRpm_toRpm, ofRpm_toRpm]
 
@@ -69,7 +71,7 @@ theorem entryOfRpm_toRpm (e : Common.PermutationQuery KeccakState × KeccakState
 
 /-- **The lane transcript is the byte log**: the adversary recording its transcript on lanes,
 with the simulator, is the adversary with the simulator logging the byte queries in its state. -/
-theorem advImpl2_logRel {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) (T : PermutationTranscript) (σ : KSim) :
+theorem advImpl2_logRel {α : Type} (A : OracleComp (Common.permutationOracleSpec State) α) (T : PermutationTranscript) (σ : KSim) :
     (fun x ↦ (x.1.1, (x.2, x.1.2.map entryToRpm))) <$>
         (simulateQ (Common.advImpl2 Common.keccakPadding) ((simulateQ logRel A).run T)).run σ =
       (simulateQ (Common.advImplLog2 Common.keccakPadding) (simulateQ relP A)).run
@@ -178,7 +180,7 @@ theorem cacheInv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (c
 
 /-- **The invariant along the adversary's run**: the adversary makes permutation queries only, so
 every cached hash answer is an evaluation of the simulator's rooted paths. -/
-theorem cacheInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+theorem cacheInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec State) α)
     (s : (KSim × RLog) × HFS.QueryCache) (hs : CacheInv s.1.1 s.2) :
     ∀ w ∈ support ((simulateQ (Common.foldRO
         (Common.advImplLog2 (Msg := Bytes) Common.keccakPadding)) (simulateQ relP A)).run s),
@@ -301,7 +303,7 @@ def firstFwdB (log : RLog) (x : Common.KState) : Option Common.KState :=
   (log.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
 
 /-- **The answer of the first forward query of a transcript at `x`.** -/
-def firstForward (T : PermutationTranscript) (x : KeccakState) : Option KeccakState :=
+def firstForward (T : PermutationTranscript) (x : State) : Option State :=
   (T.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
 
 theorem firstFwdB_append_of_some {log : RLog} {x y : Common.KState} (h : firstFwdB log x = some y)
@@ -454,7 +456,7 @@ theorem fInv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (log :
         exact hnew w.1 _ rfl w.2 (fun x' hx' ↦ hc _ (by simpa using hx')) (Or.inr hself)
 
 /-- **The invariant along the adversary's run.** -/
-theorem fInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+theorem fInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec State) α)
     (s : (KSim × RLog) × HFS.QueryCache) (hs : FInv s.1.1 s.1.2 s.2) :
     ∀ w ∈ support ((simulateQ (Common.foldRO
         (Common.advImplLog2 (Msg := Bytes) Common.keccakPadding)) (simulateQ relP A)).run s),
@@ -483,7 +485,7 @@ theorem fInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec Kecca
     obtain ⟨u, hu, rfl⟩ := hy
     exact fInv_step _ _ _ _ hs hu
 
-theorem permQueryOfRpm_eq_forward {q : Common.PermutationQuery Common.KState} {s : KeccakState} :
+theorem permQueryOfRpm_eq_forward {q : Common.PermutationQuery Common.KState} {s : State} :
     permQueryOfRpm q = .forward s ↔ q = .forward (KState.toRpm s) := by
   cases q with
   | forward x =>
@@ -500,7 +502,7 @@ theorem cacheF_firstForward (A : DetAdversary)
       (Common.hfSpec Bytes Common.DigestBytes Common.KState).QueryCache}
     (hz : z ∈ support ((simulateQ (Common.hfSpec Bytes Common.DigestBytes Common.KState).romImpl
       (Common.advS2 Common.keccakPadding Common.KState.zero (advR A))).run ∅))
-    (s y : KeccakState) (h : cmap z.2 (.inr s) = some y) : firstForward z.1.2 s = some y := by
+    (s y : State) (h : cmap z.2 (.inr s) = some y) : firstForward z.1.2 s = some y := by
   rw [advS2_advR, simulateQ_map, StateT.run_map, Common.run_simulateQ_foldRO, Functor.map_map,
     support_map] at hz
   obtain ⟨w, hw, rfl⟩ := hz

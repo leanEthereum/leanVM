@@ -14,6 +14,8 @@ public import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Children the verifier accepts
 
@@ -39,7 +41,7 @@ open LeanVM.Guest.Completeness LeanVM.Protocol.Verifier.Claims
 /-! ## The announced layout -/
 
 /-- **Every value a program returns, run, satisfies what every value it can return does.** -/
-theorem run_of_allRet {α : Type} {P : α → Prop} (π : KeccakState → Id KeccakState)
+theorem run_of_allRet {α : Type} {P : α → Prop} (π : State → Id State)
     {p : VerifierProgram α} (hp : AllRet p P) :
     ∀ {s : VerifierProgramState} {a : α} {s' : VerifierProgramState},
       Compile.run (m := Id) π p s = some (a, s') → P a := by

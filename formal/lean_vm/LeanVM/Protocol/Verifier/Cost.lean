@@ -16,6 +16,8 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Verifier.KeccakPack
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The query cost of the leanVM verifier
 
@@ -994,7 +996,7 @@ def leanVmSeed (bytecode : List K) (publicInput : Digest256) : Seed where
 
 /-- The seeding computes `spongeSeedWith`, with any hash and permutation in any lawful monad. -/
 theorem seedRun_leanVmSeed {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState) (bytecode : List K) (publicInput : Digest256) :
+    (F : State → m State) (bytecode : List K) (publicInput : Digest256) :
     (leanVmSeed bytecode publicInput).run H F = seedWithHash H F bytecode publicInput := by
   simp [Seed.run, Seed.hsRun, leanVmSeed, seedWithHash, fiatShamirIvWithHash]
 

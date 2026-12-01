@@ -3,6 +3,8 @@ module
 public import Statement.SufCma
 public import Common.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -25,7 +27,7 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-- The oracles of the model with a hash oracle: coins, Keccak-256 (its digest's 32 bytes), `π`
 and `π⁻¹`. -/
-abbrev KSpecH := unifSpec + ((List UInt8 →ₒ DigestBytes) + permutationOracleSpec KeccakState)
+abbrev KSpecH := unifSpec + ((List UInt8 →ₒ DigestBytes) + permutationOracleSpec State)
 
 /-- Calls of the permutation: a hash of `n` bytes costs `⌊n / 136⌋ + 1` (one per block of the
 padded message), a call of `π` or `π⁻¹` one. -/
@@ -36,7 +38,7 @@ def permCallsH : KSpecH.Domain → ℕ
 
 /-- The answers: coins forwarded, Keccak-256 over the lazily sampled permutation, `π` and `π⁻¹`
 the lazily sampled permutation. -/
-noncomputable def kImplH : QueryImpl KSpecH (StateT (PermutationEdges KeccakState) ProbComp)
+noncomputable def kImplH : QueryImpl KSpecH (StateT (PermutationEdges State) ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr (.inl m) => Digest256.toBytes <$> keccak256With (fun x ↦ lazyRandomPermutation (.forward x)) m
   | .inr (.inr q) => lazyRandomPermutation q

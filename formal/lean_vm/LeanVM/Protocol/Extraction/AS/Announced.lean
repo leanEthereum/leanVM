@@ -19,6 +19,8 @@ import all Statement.Verifier.Keccak
 import all Statement.Verifier.RingSwitch
 import all Statement.Verifier.Lib
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The announced stack size
 
@@ -53,7 +55,7 @@ theorem readPure_of_ground : ∀ (n : ℕ) (s : VerifierProgramState), s.sponge.
   | n + 1, ⟨sp, [], os, rs⟩, _, hn => by simp at hn
 
 /-- **A replay of reads reads the stream's head.** -/
-theorem replay_reads (F : KeccakState → Option KeccakState) :
+theorem replay_reads (F : State → Option State) :
     ∀ (n : ℕ) (s : VerifierProgramState) (r : List EvP × VerifierProgramState),
       skelReplayP F (List.replicate n .read) s = some r →
         n ≤ s.stream.length ∧ r.1.mapM (fun p : EvP ↦ p.1) = some (s.stream.take n)
@@ -75,8 +77,8 @@ theorem replay_reads (F : KeccakState → Option KeccakState) :
     · simp at h
 
 /-- **The stack size the decoded announced sizes give is the one the budget reads.** -/
-theorem announced_of_decSizesL (F : KeccakState → Option KeccakState) (prog : LeanIsaProgram)
-    (π : Proof) (seed : KeccakState) {r₁ : List EvP × VerifierProgramState} {lay : LayoutLite} {ρ : ℕ}
+theorem announced_of_decSizesL (F : State → Option State) (prog : LeanIsaProgram)
+    (π : Proof) (seed : State) {r₁ : List EvP × VerifierProgramState} {lay : LayoutLite} {ρ : ℕ}
     (hr : skelReplayP F skSizes (startState π seed) = some r₁)
     (hd : decSizesL (bytecodeWords prog) r₁.1 = some (lay, ρ)) :
     CostMachine.announcedStackLog prog π = lay.stackLog := by
@@ -88,8 +90,9 @@ theorem announced_of_decSizesL (F : KeccakState → Option KeccakState) (prog : 
   unfold CostMachine.announcedStackLog announcedLayoutAndRate
   rw [runPure_readSizes]
   unfold readSizesPure
-  have hrp := readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, π.stream, [], []⟩ rfl hn
-  rcases h : readPure (2 + tables.length) ⟨⟨default, [], none⟩, π.stream, [], []⟩ with _ | rp
+  have hrp :=
+    readPure_of_ground (2 + tables.length) ⟨⟨State.zero, [], none⟩, π.stream, [], []⟩ rfl hn
+  rcases h : readPure (2 + tables.length) ⟨⟨State.zero, [], none⟩, π.stream, [], []⟩ with _ | rp
   · rw [h] at hrp; simp at hrp
   · rw [h] at hrp
     simp only [Option.map_some, Option.some.injEq] at hrp

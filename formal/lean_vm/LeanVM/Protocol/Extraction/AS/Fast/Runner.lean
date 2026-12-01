@@ -5,6 +5,8 @@ public import LeanVM.Ram.Tables.Pow
 public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The candidate run, on the dictionary
 
@@ -147,7 +149,7 @@ theorem readCellsD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
   readCellsD_foldr d κ mem fp offset count _
 
 /-- The output cells of a `KECCAK` step agree with Keccak-f of its input on cells `cs`. -/
-def cellsAgree (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
+def cellsAgree (s : State) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
     List (Fin 13) → Bool
   | [] => true
   | c :: cs =>
@@ -160,7 +162,7 @@ def keccakCellsOK (kc : KConsts) (input : Fin 13 → E) (inOdd : Bool) (output :
   let s := keccakFD kc.pi kc.rho kc.rc (stateOfCellsD input inOdd)
   cellsAgree s outOdd output outCells.cellCount kc.cells
 
-theorem cellsAgree_iff (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
+theorem cellsAgree_iff (s : State) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
     ∀ cs : List (Fin 13), cellsAgree s outOdd output count cs = true ↔
       ∀ c ∈ cs, c.val < count → output c = cellsOfState s outOdd c
   | [] => by simp [cellsAgree]

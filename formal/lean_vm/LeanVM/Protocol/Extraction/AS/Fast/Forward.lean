@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Extraction.AS.Fast.Keys
 public import LeanVM.Protocol.Extraction.AS.TopC
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The first forward answers, in the dictionary
 
@@ -19,7 +21,7 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Ram Common
 @[expose] public section
 
 /-- One query: a forward query's answer kept unless its input has one. -/
-def fwdStepD (d : Dict) : PermutationQuery KeccakState × KeccakState → Dict
+def fwdStepD (d : Dict) : PermutationQuery State × State → Dict
   | (.forward x, y) =>
     if d.get (tagKey tagFwd (packState x)) = 0 then
       d.set (tagKey tagFwd (packState x)) (packState y + 1)
@@ -27,16 +29,16 @@ def fwdStepD (d : Dict) : PermutationQuery KeccakState × KeccakState → Dict
   | (.inverse _, _) => d
 
 /-- **The transcript's first forward answers**, into table `tagFwd`. -/
-def fwdIndexD : List (PermutationQuery KeccakState × KeccakState) → Dict → Dict
+def fwdIndexD : List (PermutationQuery State × State) → Dict → Dict
   | [], d => d
   | q :: qs, d => fwdIndexD qs (fwdStepD d q)
 
 /-- The permutation table `tagFwd` answers. -/
-def fwdD (d : Dict) (x : KeccakState) : Option KeccakState :=
+def fwdD (d : Dict) (x : State) : Option State :=
   let v := d.get (tagKey tagFwd (packState x))
   if v = 0 then none else some (unpackState (v - 1))
 
-theorem fwdD_set (d : Dict) (x x' y : KeccakState) :
+theorem fwdD_set (d : Dict) (x x' y : State) :
     fwdD (d.set (tagKey tagFwd (packState x)) (packState y + 1)) x' =
       if x = x' then some y else fwdD d x' := by
   unfold fwdD
@@ -46,8 +48,8 @@ theorem fwdD_set (d : Dict) (x x' y : KeccakState) :
     simp [unpackState_packState]
   · simp [packState_inj, Ne.symm h, h]
 
-theorem fwdD_fwdIndexD_or (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
-    (x : KeccakState) : fwdD (fwdIndexD qs d) x = (fwdD d x).or (Rpm.firstForward qs x) := by
+theorem fwdD_fwdIndexD_or (qs : List (PermutationQuery State × State)) (d : Dict)
+    (x : State) : fwdD (fwdIndexD qs d) x = (fwdD d x).or (Rpm.firstForward qs x) := by
   induction qs generalizing d with
   | nil => simp [fwdIndexD, Rpm.firstForward]
   | cons q qs ih =>
@@ -72,13 +74,13 @@ theorem fwdD_fwdIndexD_or (qs : List (PermutationQuery KeccakState × KeccakStat
         · simp [hx]
 
 /-- **The table answers as the index of first forward answers**, from an empty table. -/
-theorem fwdD_fwdIndexD (qs : List (PermutationQuery KeccakState × KeccakState)) {d : Dict}
+theorem fwdD_fwdIndexD (qs : List (PermutationQuery State × State)) {d : Dict}
     (hd : Fresh d tagFwd) : fwdD (fwdIndexD qs d) = fwdF (fwdIndex qs) := by
   funext x
   rw [fwdF_fwdIndex, fwdD_fwdIndexD_or]
   simp [fwdD, hd _]
 
-theorem keeps_fwdIndexD (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict) :
+theorem keeps_fwdIndexD (qs : List (PermutationQuery State × State)) (d : Dict) :
     Keeps [tagFwd] d (fwdIndexD qs d) := by
   induction qs generalizing d with
   | nil => exact Keeps.refl _ _

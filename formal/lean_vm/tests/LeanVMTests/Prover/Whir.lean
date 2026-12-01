@@ -3,6 +3,8 @@ import LeanVMTests.Runs
 import Statement.Prover.Whir
 import LeanVM.Protocol.Whir.Complete.Encoding
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- tests/LeanVMTests/Prover/Keccak.lean
 section
 
@@ -38,15 +40,15 @@ def el (n : ℕ) : E :=
 def chal (n : ℕ) : E := el (1000 + n)
 
 /-- Step `x`'s input state. -/
-def input (x : ℕ) : KeccakState :=
+def input (x : ℕ) : State :=
   Vector.ofFn fun l : Fin 25 ↦ (x * 6364136223846793005 + l.val * 1442695040888963407 + 3).toUInt64
 
 /-- The column: inputs, the middle state, zeros. -/
 def qk : Array K := Array.ofFn (n := 2 ^ 10) fun n ↦
   let x := n.val % 16
   let o := n.val / 16
-  if o < 25 then K.ofLane (Keccak.lane (input x) o)
-  else if o < 50 then K.ofLane (Keccak.lane (roundsOf 0 12 (input x)) (o - 25)) else 0
+  if o < 25 then K.ofLane (State.getD (input x) o)
+  else if o < 50 then K.ofLane (State.getD (roundsOf 0 12 (input x)) (o - 25)) else 0
 
 def col (n : ℕ) : K := qk.getD n 0
 
@@ -54,7 +56,7 @@ def inst : List E := [el 1, el 2, el 3, el 4]
 
 /-- The output lanes' true claims at `inst`. -/
 def output : List E := (List.range 25).map fun l ↦
-  sumRange 16 fun x ↦ (eqKernel inst).getD x 0 * ofK (K.ofLane (Keccak.lane (keccakF1600 (input x)) l))
+  sumRange 16 fun x ↦ (eqKernel inst).getD x 0 * ofK (K.ofLane (State.getD (keccakF (input x)) l))
 
 test_runs runs := [
   ("the verifier accepts the honest prover's proof", fun _ ↦

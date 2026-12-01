@@ -10,6 +10,8 @@ public import Mathlib.Analysis.Complex.ExponentialBounds
 public import Mathlib.LinearAlgebra.Lagrange
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -120,19 +122,19 @@ theorem permutationQueries_append_coin (log : OracleQueryLog) (n : ℕ) (u : Fin
   simp [permutationQueries, List.filterMap_append]
 
 theorem permutationQueries_append_query (log : OracleQueryLog)
-    (q : Common.PermutationQuery KeccakState)
-    (y : KeccakState) :
+    (q : Common.PermutationQuery State)
+    (y : State) :
     permutationQueries (log ++ [⟨.inr q, y⟩]) = permutationQueries log ++ [(q, y)] := by
   simp [permutationQueries, List.filterMap_append]
 
 /-- **The adversary run with its queries recorded, then against the lazy permutation**, is its run
 with its permutation queries recorded: the coins are left out of the transcript. -/
 theorem logged_run {α : Type} (A : OracleComp RandomPermutationOracles α) :
-    ∀ (log₀ : OracleQueryLog) (E : PermutationEdges KeccakState),
-      (fun p : (α × OracleQueryLog) × PermutationEdges KeccakState ↦
+    ∀ (log₀ : OracleQueryLog) (E : PermutationEdges State),
+      (fun p : (α × OracleQueryLog) × PermutationEdges State ↦
           (p.1.1, p.2, permutationQueries p.1.2)) <$>
         (simulateQ lazyRandomPermutationOracles ((simulateQ loggedOracles A).run log₀)).run E =
-      (fun p : α × (PermutationEdges KeccakState × PermutationTranscript) ↦ (p.1, p.2.1, p.2.2)) <$>
+      (fun p : α × (PermutationEdges State × PermutationTranscript) ↦ (p.1, p.2.1, p.2.2)) <$>
         (simulateQ loggedRandomPermutationOracles A).run (E, permutationQueries log₀) := by
   induction A using OracleComp.inductionOn with
   | pure x => intro log₀ E; simp
@@ -154,7 +156,7 @@ theorem map_soundnessExperiment (A : RandomPermutationAdversary) :
       knowledgeSoundnessExperiment A =
       soundnessExperimentWithHash A := by
   have hA : (simulateQ loggedRandomPermutationOracles A).run ([], []) =
-      (fun p : ((ProgramAndInput × Proof) × OracleQueryLog) × PermutationEdges KeccakState ↦
+      (fun p : ((ProgramAndInput × Proof) × OracleQueryLog) × PermutationEdges State ↦
           (p.1.1, p.2, permutationQueries p.1.2)) <$>
         (simulateQ lazyRandomPermutationOracles ((simulateQ loggedOracles A).run [])).run [] := by
     rw [logged_run A [] []]

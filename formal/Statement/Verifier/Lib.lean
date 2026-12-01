@@ -5,6 +5,8 @@ public import Statement.Verifier.Whir
 public import Statement.Verifier.Keccak
 public import Statement.Verifier.RingSwitch
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The leanVM verifier
 
@@ -155,7 +157,7 @@ def versionTag : Bytes := "leanvm-v1".toUTF8.toList
 
 section Hash
 
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- The IV over the permutation `π`: Keccak-256 over `π` of the tag, then the bytecode as its
 little-endian words. -/
@@ -167,7 +169,7 @@ the bytecode and the public input. As in Keccak-256's initial state, its input's
 are zero, and nothing separates its domain from a Keccak-256 block: in the random-permutation model
 the duplex and Keccak-256 query the one permutation from states of the same kind. This is harmless
 for the end statements, which are proved for exactly this experiment. -/
-def spongeSeedWith (bytecode : List K) (publicInput : Digest256) : m KeccakState := do
+def spongeSeedWith (bytecode : List K) (publicInput : Digest256) : m State := do
   let fiatShamirIv ← fiatShamirIvWith π bytecode
   π (seedInput fiatShamirIv publicInput)
 
@@ -188,12 +190,12 @@ end Hash
 
 /-- The deployed IV, over Keccak-f[1600]. -/
 def fiatShamirIv (bytecode : List K) : Digest256 :=
-  Id.run (fiatShamirIvWith (m := Id) keccakF1600 bytecode)
+  Id.run (fiatShamirIvWith (m := Id) keccakF bytecode)
 
 /-- The deployed deferring verifier, over Keccak-f[1600]. -/
 def verifyDeferred (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : Bool :=
-  Id.run (verifyDeferredWith (m := Id) keccakF1600 bytecode iv publicInput claim proof)
+  Id.run (verifyDeferredWith (m := Id) keccakF bytecode iv publicInput claim proof)
 
 end LeanVM.Protocol.Verifier
 
@@ -201,18 +203,18 @@ end LeanVM.Protocol.Verifier
 
 The verifier's first step reads the announced sizes and nothing else (`readAnnouncedSizes`): its
 reads only absorb, so no hash or permutation is consulted for a value, and running it with every
-permutation answered by `default` gives the layout the proof announces. The extractor's budget
+permutation answered by the zero state gives the layout the proof announces. The extractor's budget
 (`Statement/CostMachine.lean`) grows with the stack size it announces. -/
 
 namespace LeanVM.Protocol.Compile
 
 open LeanVM.Parameters
 
-/-- A run with every permutation answered by `default`, for the steps that only read scalars: what
-they read does not depend on the sponge. -/
+/-- A run with every permutation answered by the zero state, for the steps that only read
+scalars: what they read does not depend on the sponge. -/
 def runPure {α : Type} (program : VerifierProgram α) (s : VerifierProgramState) : Option
     (α × VerifierProgramState) :=
-  Id.run (run (m := Id) (fun _ ↦ default) program s)
+  Id.run (run (m := Id) (fun _ ↦ State.zero) program s)
 
 end LeanVM.Protocol.Compile
 
@@ -223,7 +225,7 @@ open LeanVM.Parameters LeanVM.Protocol.Compile
 /-- The announced layout and rate exponent of a stream, read by the program's own
 `readAnnouncedSizes` (`runPure`). -/
 def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
-  (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
+  (runPure (readAnnouncedSizes bytecode) ⟨⟨State.zero, [], none⟩, stream, [], []⟩).map (·.1)
 
 end LeanVM.Protocol.Verifier
 

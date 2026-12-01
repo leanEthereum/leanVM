@@ -91,7 +91,7 @@ open scoped ENNReal
 @[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest instFintypeKState
+attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-- The failure term: `(5 + |σ.offs|) · N / 2^256` bounds the probability that one fresh answer
 collides with or predicts one of the values a log of fewer than `N` entries refers to. -/

@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The batching's sponge
 
@@ -44,7 +46,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 /-- **`bsRun` is `Batch.batchRounds`** on a sponge the guest carries. -/
 theorem bsRun_run : ∀ (rounds : List (E × E)) (claim : E) (s : Fs) (sp : Sponge),
     s.Carries sp → ∃ sp', (bsRun rounds claim s).2.Carries sp' ∧
-      (Batch.batchRounds (m := Id) keccakF1600 claim rounds).run sp = ((bsRun rounds claim s).1, sp')
+      (Batch.batchRounds (m := Id) keccakF claim rounds).run sp = ((bsRun rounds claim s).1, sp')
   | [], claim, s, sp, h => ⟨sp, h, rfl⟩
   | (g1, gInf) :: rest, claim, s, sp, h => by
     have ha := carries_absorb (carries_absorb h g1 dsObserve) gInf dsObserve
@@ -54,16 +56,16 @@ theorem bsRun_run : ∀ (rounds : List (E × E)) (claim : E) (s : Fs) (sp : Spon
         (claim + g1 + g1 + gInf)) * ((s.absorb g1 dsObserve).absorb gInf dsObserve).squeeze.1 +
         (claim + g1)) _ _ e2
     refine ⟨sp', h', ?_⟩
-    set X := Id.run (Compile.absorb (m := Id) keccakF1600
-      (Id.run (Compile.absorb (m := Id) keccakF1600 sp g1 dsObserve)) gInf dsObserve) with hX
-    set c := (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).1 with hc
-    have key : (Batch.batchRounds (m := Id) keccakF1600 claim ((g1, gInf) :: rest)).run sp =
-        ((c :: ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
-          rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).1.1,
-          ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
-          rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).1.2),
-          ((Batch.batchRounds (m := Id) keccakF1600 ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
-          rest).run (Id.run (Compile.squeeze (m := Id) keccakF1600 X)).2).2) := rfl
+    set X := Id.run (Compile.absorb (m := Id) keccakF
+      (Id.run (Compile.absorb (m := Id) keccakF sp g1 dsObserve)) gInf dsObserve) with hX
+    set c := (Id.run (Compile.squeeze (m := Id) keccakF X)).1 with hc
+    have key : (Batch.batchRounds (m := Id) keccakF claim ((g1, gInf) :: rest)).run sp =
+        ((c :: ((Batch.batchRounds (m := Id) keccakF ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
+          rest).run (Id.run (Compile.squeeze (m := Id) keccakF X)).2).1.1,
+          ((Batch.batchRounds (m := Id) keccakF ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
+          rest).run (Id.run (Compile.squeeze (m := Id) keccakF X)).2).1.2),
+          ((Batch.batchRounds (m := Id) keccakF ((gInf * c + (claim + g1 + g1 + gInf)) * c + (claim + g1))
+          rest).run (Id.run (Compile.squeeze (m := Id) keccakF X)).2).2) := rfl
     rw [key, e1, hrun]
     rfl
 
@@ -86,7 +88,7 @@ theorem carries_obsAll : ∀ (xs : List E) {s : Fs} {sp : Sponge}, s.Carries sp 
 def aggAbs (cs : List ChildClaims) : Fs := aggS0.absorbAll (Batch.cellsBeforeChallenge cs) dsObserve
 
 /-- The permutation that absorbs the batching's grinding nonce `n`. -/
-def aggN (cs : List ChildClaims) (n : E) : KeccakState := (aggAbs cs).nonceState n
+def aggN (cs : List ChildClaims) (n : E) : State := (aggAbs cs).nonceState n
 
 /-- The lambdas (the powers of the challenge the nonce's permutation draws) and the sponge after
 them. -/
@@ -100,8 +102,8 @@ def aggRun (cs : List ChildClaims) (h : BatchingHints) : (List E × E) × Fs :=
 
 /-- The proof of work at any permutation `F` (a variable, so that `rfl` cannot unfold
 Keccak-f): the nonce absorbed, the permutation, its lane `2`, its challenge ground. -/
-theorem powStep_eq (F : KeccakState → KeccakState) (sp : Sponge) (n : E) :
-    powStep F sp n = (Keccak.lane (F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce)))) 2,
+theorem powStep_eq (F : State → State) (sp : Sponge) (n : E) :
+    powStep F sp n = (State.getD (F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce)))) 2,
       ⟨F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce))), [],
         some (challengeOf (F (duplexInput (Id.run (Compile.absorb (m := Id) F sp n dsPowNonce)))))⟩) :=
   rfl
@@ -109,7 +111,7 @@ theorem powStep_eq (F : KeccakState → KeccakState) (sp : Sponge) (n : E) :
 /-- The proof of work at a carried sponge: the nonce's permutation's lane `2`, and the sponge it
 leaves, its challenge ground. -/
 theorem powStep_carried {s : Fs} {sp : Sponge} (hs : s.Carries sp) (n : E) :
-    powStep keccakF1600 sp n = (Keccak.lane (s.nonceState n) 2,
+    powStep keccakF sp n = (State.getD (s.nonceState n) 2,
       ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩) := by
   rw [powStep_eq, perm_eq (carries_absorb hs n dsPowNonce)]
   rfl
@@ -117,14 +119,14 @@ theorem powStep_carried {s : Fs} {sp : Sponge} (hs : s.Carries sp) (n : E) :
 /-- **`Batch.batch` on the carried sponge.** -/
 theorem batch_fs (cs : List ChildClaims) (h : BatchingHints) :
     Batch.batchCore cs h =
-      if powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) then
+      if powOk Batch.batchLambdaGrindBits (State.getD (aggN cs h.lambdaGrindNonce) 2) then
         if (aggRun cs h).1.2 = h.finalBytecodeValue *
             Batch.batchedBytecodeWeight cs (aggLam cs h.lambdaGrindNonce).1 (aggRun cs h).1.1
         then some ⟨(aggRun cs h).1.1, h.finalBytecodeValue⟩ else none
       else none := by
   rw [Batch.batch_eq]
   have hc := carries_obsAll (Batch.cellsBeforeChallenge cs) carries_aggS0
-  have hpow : Batch.powB cs h = (Keccak.lane (aggN cs h.lambdaGrindNonce) 2,
+  have hpow : Batch.powB cs h = (State.getD (aggN cs h.lambdaGrindNonce) 2,
       ⟨aggN cs h.lambdaGrindNonce, [], some (challengeOf (aggN cs h.lambdaGrindNonce))⟩) :=
     powStep_carried hc h.lambdaGrindNonce
   have hsq : Batch.sqL cs.length ⟨aggN cs h.lambdaGrindNonce, [],

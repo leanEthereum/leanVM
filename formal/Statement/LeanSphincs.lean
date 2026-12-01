@@ -3,6 +3,8 @@ module
 public import Statement.HashSignatures
 public import EthLib.Cryptography.Sphincs
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanSPHINCS
 
@@ -27,15 +29,14 @@ namespace LeanSphincs
 open EthLib.Cryptography.Sphincs (PublicKey SecretKey Signature Message Seed keyGenWith signWith
   verifyWith)
 open EthLib.Cryptography.Sphincs.Constants (SIGNATURE_LIMIT)
-open LeanVM.Semantics (KeccakState keccakF1600 stateToEthLib stateOfEthLib)
 
 /-! ## The hash -/
 
 /-- **leanSPHINCS's hash `H` over `π`**: EthLib's Keccak-256, its sponge over `π`, each state
 carried to leanVM's layout and back. -/
-def sphincsHash {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) :
+def sphincsHash {m : Type → Type} [Monad m] (π : State → m State) :
     ByteArray → m (Vector UInt8 32) :=
-  EthLib.Cryptography.Hash.Keccak.keccak256With fun s ↦ stateToEthLib <$> π (stateOfEthLib s)
+  EthLib.Cryptography.Hash.Keccak.keccak256With π
 
 /-- A bit vector's `n` low bytes, least significant first. -/
 def bytesOfBits (n : Nat) {w : Nat} (value : BitVec w) : Vector UInt8 n :=
@@ -45,7 +46,7 @@ def bytesOfBits (n : Nat) {w : Nat} (value : BitVec w) : Vector UInt8 n :=
 A claim's 256-bit message is its 32 bytes, least significant first. -/
 def verifyWithKeccak (publicKey : PublicKey) (message : HashSig.Message)
     (signature : Signature) : Bool :=
-  Id.run (verifyWith (sphincsHash (m := Id) keccakF1600) publicKey (bytesOfBits 32 message)
+  Id.run (verifyWith (sphincsHash (m := Id) keccakF) publicKey (bytesOfBits 32 message)
     signature)
 
 /-! ## Forgeries -/

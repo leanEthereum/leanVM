@@ -23,6 +23,8 @@ public import LeanVM.Guest.B1.Bits.GPower
 public import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The plain callees, bounded
 
@@ -69,7 +71,7 @@ theorem le_busGrindMax {d : ℕ} (hd : d < 14) : fs (busGrindName d) ≤ busGrin
 
 /-- **`squeeze_point_from__L{n}`** from a permutation's challenge and capacity. -/
 theorem spf_kidB {n : ℕ} (hn : n ∈ spfDeployed) (κ : ℕ) {B : ℕ}
-    (hT : TotalLe coreProgram fs (spfName n) fun _ ↦ B) (S0 : KeccakState) (b : ℕ) :
+    (hT : TotalLe coreProgram fs (spfName n) fun _ ↦ B) (S0 : State) (b : ℕ) :
     CompleteAtB fs cert κ (spfName n)
       [(b, challengeOf S0 :: ((⟨capOf S0, []⟩ : Fs).squeezeN (n - 1)).1)]
       (capOf S0 ++ [challengeOf S0, ptr b])

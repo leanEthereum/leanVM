@@ -18,6 +18,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The front of `verify_sub`, assembled
 
@@ -46,7 +48,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hseed : (σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1"))) = digestHalves seed
   hpi : (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi
   hcap0 : [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] =
-    capOf (keccakF1600 (seedInput seed pi))
+    capOf (keccakF (seedInput seed pi))
   h8 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0
   h9 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0
   h10 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0

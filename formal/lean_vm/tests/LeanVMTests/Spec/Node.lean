@@ -10,6 +10,8 @@ import LeanVM.Facts.DaWith
 import LeanVMTests.Spec.NodeVectors
 import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The deferring verifier and the node's statement: inhabitants, known answers and mutations
 
@@ -62,7 +64,7 @@ example (words : List K) : claimedBytecodeValue c words [0, 0] c.bytecodeValue =
 
 /-- The deferring verifier's seed is the deployed verifier's, from the deployed IV. -/
 example (bytecode : List K) (publicInput : Digest256) :
-    seed bytecode publicInput = keccakF1600 (seedInput (fiatShamirIv bytecode) publicInput) := rfl
+    seed bytecode publicInput = keccakF (seedInput (fiatShamirIv bytecode) publicInput) := rfl
 
 /-- A bytecode of 32 words. -/
 def bytecode : List K := (List.range 32).map K.ofBits

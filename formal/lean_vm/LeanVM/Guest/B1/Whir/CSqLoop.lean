@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The squeeze loop's iteration, honestly
 
@@ -126,7 +128,7 @@ theorem osMat_ok {σ : Val} {b off k : ℕ} (hoff : off < u128Bound)
 /-! ## The iteration's values -/
 
 /-- The permutation an iteration squeezes. -/
-abbrev sqPerm (cap : List E) : KeccakState := (⟨cap, []⟩ : Fs).perm
+abbrev sqPerm (cap : List E) : State := (⟨cap, []⟩ : Fs).perm
 
 /-- The iteration's values from `6`: the row's power and pointer, the capacity cells, the
 padding, the permutation's cells (the challenge its cell `0`). -/

@@ -8,6 +8,8 @@ module
 
 public import Statement.LeanVmGuestCompleteness
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 namespace LeanVM.Protocol.KeccakHash
@@ -21,7 +23,7 @@ def merkleLeafDigest (words : List K) : Digest256 :=
 
 theorem merkleLeafDigest_eq (words : List K) :
     merkleLeafDigest words =
-      Id.run (merkleLeafDigestWith (m := Id) LeanVM.Semantics.keccakF1600 words) :=
+      Id.run (merkleLeafDigestWith (m := Id) keccakF words) :=
   rfl
 
 end LeanVM.Protocol.KeccakHash
@@ -32,7 +34,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 /-- The digest an opening's climb reaches from `node` at `leafPosition` over `path`. -/
 def climbTo (node : Digest256) (leafPosition : ℕ) (path : List Digest256) : Digest256 :=
-  Id.run (climb (m := Id) keccakF1600 node leafPosition path)
+  Id.run (climb (m := Id) keccakF node leafPosition path)
 
 end LeanVM.Guest.Limits
 

@@ -2,6 +2,8 @@ module
 
 public import Statement.LeanIsa
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The executor
 
@@ -570,7 +572,7 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let cells ← ins.toList.mapM (cellAt s.fp)
     let input ← cells.mapM s.mem.read
     let cellOf (c : Fin 13) : E := input.getD c.val 0
-    let output := cellsOfState (keccakF1600 (stateOfCells cellOf inOdd)) outOdd
+    let output := cellsOfState (keccakF (stateOfCells cellOf inOdd)) outOdd
     let outs ← (List.range count).mapM fun k ↦ cellAt s.fp (out + k)
     let s ← s.withMem fun m ↦ do
       let m ← outs.zipIdx.foldlM (fun m (c, k) ↦ m.put c (output ⟨k % 13, Nat.mod_lt _ (by decide)⟩)) m

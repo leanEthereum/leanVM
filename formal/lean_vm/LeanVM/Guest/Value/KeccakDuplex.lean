@@ -11,6 +11,9 @@ public import LeanVM.Guest.Value.KeccakLayout
 public import Statement.Verifier.Transcript
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.KeccakEval
+import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 /-!
 # The duplex sponge in cells
@@ -25,8 +28,8 @@ rate cells, `x` itself and `y·t` (`fs_pack`); a permutation is `keccak(a, b, ou
 (`fs_perm`), lowered as one `KECCAK` in the even layouts whose eight rate cells are the waiting
 cells (zeros past them) and whose cells `8..12` are `sp`'s last five.
 
-* `keccak_duplex`: that `KECCAK` writes the cells of `keccakF1600 (duplexInput ⟨S, pending⟩)`;
-* `squeeze_id`, `absorb_id_full`: the Spec's operations at `m = Id`, `F = keccakF1600`;
+* `keccak_duplex`: that `KECCAK` writes the cells of `keccakF (duplexInput ⟨S, pending⟩)`;
+* `squeeze_id`, `absorb_id_full`: the Spec's operations at `m = Id`, `F = keccakF`;
 * `challengeOf_cells`: `challenge_from_state` reads `challengeOf`, the state's cell `0`;
 * `powLane_cells`: the proof of work, lane `2`, is the low limb of cell `1` (`grind_check`).
 -/
@@ -98,20 +101,18 @@ theorem rateCell_past (ps : List (E × ℕ)) {c : ℕ} (hc : 2 * ps.length ≤ c
 /-! ## The duplex step -/
 
 /-- The cells of a duplex step's input hold `duplexInput`. -/
-theorem stateOfCells_duplex {S : KeccakState} {pending : List (E × ℕ)} {I : Fin 13 → E}
+theorem stateOfCells_duplex {S : State} {pending : List (E × ℕ)} {I : Fin 13 → E}
     (hrate : ∀ c : Fin 13, c.val < 8 → I c = rateCell pending c)
     (hcap : ∀ c : Fin 13, 8 ≤ c.val → I c = cellsOfState S false c) :
     stateOfCells I false = Compile.duplexInput ⟨S, pending, none⟩ := by
-  apply Vector.ext
-  intro i hi
-  have e := lane_fin (stateOfCells I false) ⟨i, hi⟩
-  simp only [Fin.getElem_fin] at e
-  rw [← e, lane_stateOfCells I false ⟨i, hi⟩, Compile.duplexInput, Vector.getElem_ofFn]
+  ext ⟨i, hi⟩
+  rw [← State.getD_val, lane_stateOfCells I false ⟨i, hi⟩, Compile.duplexInput,
+    State.get_overwrite]
   by_cases h : i < 16
   · have hc : (laneCell false ⟨i, hi⟩).val < 8 := by
       simp only [laneCell, laneCellIdx, Bool.false_eq_true, false_or]; split <;> omega
     rw [hrate _ hc]
-    simp only [h, ↓reduceIte, laneCell, laneLimb, laneCellIdx, laneLimbIdx,
+    simp only [h, ↓reduceDIte, ↓reduceIte, laneCell, laneLimb, laneCellIdx, laneLimbIdx,
       show ¬ (false = true ∨ 17 ≤ i) by simp; omega, rateCell]
     rcases Nat.mod_two_eq_zero_or_one i with h2 | h2
     · simp only [h2, Fin.zero_eta, limb_ofLimbs, Matrix.cons_val_zero, lane_ofLane,
@@ -121,33 +122,34 @@ theorem stateOfCells_duplex {S : KeccakState} {pending : List (E × ℕ)} {I : F
   · have hc : 8 ≤ (laneCell false ⟨i, hi⟩).val := by
       simp only [laneCell, laneCellIdx, Bool.false_eq_true, false_or]; split <;> omega
     rw [hcap _ hc, limb_cellsOfState, lane_ofLane]
-    simp [h]
+    simp only [h, ↓reduceDIte]
+    rfl
 
 /-- **The guest's duplex step is the Spec's** (`keccak(…, cap=sp)`, `fs_perm`,
 `fs_perm_pending`): a `KECCAK` in the even layouts whose rate cells `0..7` are the waiting
 scalars' (`rateCell`) and whose cells `8..12` are those of a state `S` writes the cells of
-`keccakF1600 (duplexInput ⟨S, pending⟩)`. -/
-theorem keccak_duplex {S : KeccakState} {pending : List (E × ℕ)} {I O : Fin 13 → E}
+`keccakF (duplexInput ⟨S, pending⟩)`. -/
+theorem keccak_duplex {S : State} {pending : List (E × ℕ)} {I O : Fin 13 → E}
     (hrate : ∀ c : Fin 13, c.val < 8 → I c = rateCell pending c)
     (hcap : ∀ c : Fin 13, 8 ≤ c.val → I c = cellsOfState S false c)
     (hK : KeccakCellsRelation I false O false .all) :
-    O = cellsOfState (keccakF1600 (Compile.duplexInput ⟨S, pending, none⟩)) false := by
+    O = cellsOfState (keccakF (Compile.duplexInput ⟨S, pending, none⟩)) false := by
   funext c
   rw [hK c c.isLt, stateOfCells_duplex hrate hcap]
 
 /-- `squeeze` with Keccak-f and no ground challenge: a permutation, its challenge. -/
 theorem squeeze_id (sp : Compile.Sponge) (hg : sp.ground = none) :
-    Compile.squeeze (m := Id) keccakF1600 sp =
-      (Compile.challengeOf (keccakF1600 (Compile.duplexInput sp)),
-        ⟨keccakF1600 (Compile.duplexInput sp), [], none⟩) := by
+    Compile.squeeze (m := Id) keccakF sp =
+      (Compile.challengeOf (keccakF (Compile.duplexInput sp)),
+        ⟨keccakF (Compile.duplexInput sp), [], none⟩) := by
   obtain ⟨st, p, g⟩ := sp
   subst hg
   rfl
 
 /-- `absorb` at a full queue permutes first. -/
 theorem absorb_id_full (sp : Compile.Sponge) (x : E) (t : ℕ) (h : sp.pending.length = 4) :
-    Compile.absorb (m := Id) keccakF1600 sp x t =
-      ⟨keccakF1600 (Compile.duplexInput sp), [(x, t)], sp.ground⟩ := by
+    Compile.absorb (m := Id) keccakF sp x t =
+      ⟨keccakF (Compile.duplexInput sp), [(x, t)], sp.ground⟩ := by
   obtain ⟨st, p, g⟩ := sp
   simp only at h
   simp only [Compile.absorb, Compile.duplex, Compile.rateScalars, h, ↓reduceIte]
@@ -156,12 +158,12 @@ theorem absorb_id_full (sp : Compile.Sponge) (x : E) (t : ℕ) (h : sp.pending.l
 /-! ## Reading a challenge, packing a scalar -/
 
 /-- **`challenge_from_state`**: the challenge of a state is its cell `0`. -/
-theorem challengeOf_cells (S : KeccakState) : Compile.challengeOf S = cellsOfState S false 0 := by
-  simp [Compile.challengeOf, cellsOfState, cellLanes]
+theorem challengeOf_cells (S : State) : Compile.challengeOf S = cellsOfState S false 0 := by
+  simp [Compile.challengeOf, cellsOfState, cellLanes, State.get]
 
 /-- **The proof of work** (`absorbNonce`'s lane `2`) is the low limb of cell `1` (`grind_check`
 reads it from `nxt[1]`). -/
-theorem powLane_cells (S : KeccakState) : Keccak.lane S 2 = ((cellsOfState S false 1).limb 0).lane := by
+theorem powLane_cells (S : State) : State.getD S 2 = ((cellsOfState S false 1).limb 0).lane := by
   simp [cellsOfState, cellLanes]
 
 /-- A `K` literal's lane. -/

@@ -5,12 +5,14 @@ public import Common.Keccak
 public import Common.HashOracle
 public import Common.Lemmas
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
 # Lanes and bytes
 
-The statement holds a Keccak state as `25` lanes of `64` bits (`LeanVM.Semantics.KeccakState`) and
+The statement holds a Keccak state as `25` lanes of `64` bits (`State`) and
 Keccak-256 as `keccak256With` over a permutation of the lanes; the proofs of `common` hold a state
 as bytes (`Common.KState`: 32 digest bytes, 104 more bytes of the rate, 64 bytes of capacity) and
 Keccak-256 as the sponge over a permutation of the bytes (`Common.keccak256With`). Byte `8i + k`
@@ -41,8 +43,8 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 /-- The 200 bytes of a Keccak state, as `common` splits them (32 digest bytes, 104 more bytes
 of the rate, 64 bytes of capacity): byte `8i + k` is byte `k` of lane `i`, little-endian
 (`keccak_hash`'s `u64::from_le_bytes`, `crates/verifier/src/hash.rs`). -/
-def KState.toRpm (s : KeccakState) : Common.KState :=
-  Common.KState.ofBytes (s.toList.flatMap wordBytes)
+def KState.toRpm (s : State) : Common.KState :=
+  Common.KState.ofBytes ((List.ofFn s.get).flatMap wordBytes)
 
 /-- A digest of 32 bytes as four little-endian words (`Digest::words`, `hash.rs`). -/
 def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
@@ -50,7 +52,7 @@ def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
       littleEndianLane d.toList 3]
 
 /-- A query on the bytes of the states. -/
-def permQueryToRpm : Common.PermutationQuery KeccakState → Common.PermutationQuery Common.KState
+def permQueryToRpm : Common.PermutationQuery State → Common.PermutationQuery Common.KState
   | .forward x => .forward (KState.toRpm x)
   | .inverse y => .inverse (KState.toRpm y)
 
@@ -124,40 +126,41 @@ theorem toBytes_ofBytes (bs : List UInt8) (h : bs.length = 200) :
       simp only [e]
 
 /-- The lane state of 200 bytes: lane `i` is bytes `8i` to `8i + 7`, little-endian. -/
-def KState.ofRpm (x : Common.KState) : KeccakState := Vector.ofFn fun i : Fin 25 ↦ littleEndianLane x.toBytes i
+def KState.ofRpm (x : Common.KState) : State :=
+  State.ofFn fun i : Fin 25 ↦ littleEndianLane x.toBytes i
 
-theorem toBytes_toRpm (s : KeccakState) : (KState.toRpm s).toBytes = lanesBytes s.toList :=
-  toBytes_ofBytes (lanesBytes s.toList) (by simp)
+theorem toBytes_toRpm (s : State) : (KState.toRpm s).toBytes = lanesBytes (List.ofFn s.get) :=
+  toBytes_ofBytes (lanesBytes (List.ofFn s.get)) (by rw [length_lanesBytes, List.length_ofFn])
 
-theorem ofRpm_toRpm (s : KeccakState) : KState.ofRpm (KState.toRpm s) = s := by
-  refine Vector.ext fun i hi ↦ ?_
-  rw [KState.ofRpm, Vector.getElem_ofFn, toBytes_toRpm, leLane_lanesBytes _ _ (by simpa)]
-  simp
+theorem ofRpm_toRpm (s : State) : KState.ofRpm (KState.toRpm s) = s := by
+  ext i
+  rw [KState.ofRpm, State.get_ofFn, toBytes_toRpm,
+    leLane_lanesBytes _ _ (by rw [List.length_ofFn]; exact i.2), List.getElem_ofFn]
 
 theorem toRpm_ofRpm (x : Common.KState) : KState.toRpm (KState.ofRpm x) = x := by
-  show Common.KState.ofBytes (lanesBytes (KState.ofRpm x).toList) = x
-  rw [KState.ofRpm, Vector.toList_ofFn, lanesBytes_ofFn_leLane _ 25 (by simp), ofBytes_toBytes]
+  show Common.KState.ofBytes (lanesBytes (List.ofFn (KState.ofRpm x).get)) = x
+  rw [KState.ofRpm, show (State.ofFn _).get = _ from funext (State.get_ofFn _),
+    lanesBytes_ofFn_leLane _ 25 (by simp), ofBytes_toBytes]
 
 /-- **The Keccak state as lanes and as bytes.** -/
-def stateEquiv : KeccakState ≃ Common.KState where
+def stateEquiv : State ≃ Common.KState where
   toFun := KState.toRpm
   invFun := KState.ofRpm
   left_inv := ofRpm_toRpm
   right_inv := toRpm_ofRpm
 
-@[simp] theorem stateEquiv_apply (s : KeccakState) : stateEquiv s = KState.toRpm s := rfl
+@[simp] theorem stateEquiv_apply (s : State) : stateEquiv s = KState.toRpm s := rfl
 
 @[simp] theorem stateEquiv_symm_apply (x : Common.KState) :
     stateEquiv.symm x = KState.ofRpm x := rfl
 
 /-- Byte `j` of a state is byte `j % 8` of lane `j / 8`. -/
-theorem toBytes_toRpm_getElem (s : KeccakState) (j : ℕ) (hj : j < 200) :
+theorem toBytes_toRpm_getElem (s : State) (j : ℕ) (hj : j < 200) :
     (KState.toRpm s).toBytes[j]'(by simp; omega) =
-      (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
-  have h := getD_lanesBytes s.toList j (by simp; omega)
+      (wordBytes (s.get ⟨j / 8, by omega⟩)).getD (j % 8) 0 := by
+  have h := getD_lanesBytes (List.ofFn s.get) j (by rw [List.length_ofFn]; omega)
   rw [← toBytes_toRpm, List.getD_eq_getElem _ _ (by simp; omega)] at h
-  rw [h]
-  simp
+  rw [h, List.getElem_ofFn]
 
 /-- The zero state. -/
 theorem lanesBytes_replicate_zero (n : ℕ) :
@@ -169,10 +172,11 @@ theorem lanesBytes_replicate_zero (n : ℕ) :
       ← List.replicate_append_replicate]
     rfl
 
-theorem toRpm_zero : KState.toRpm (Vector.replicate 25 0) = Common.KState.zero := by
+theorem toRpm_zero : KState.toRpm State.zero = Common.KState.zero := by
   rw [← ofBytes_toBytes Common.KState.zero]
-  show Common.KState.ofBytes (lanesBytes (Vector.replicate 25 0).toList) = _
-  rw [Vector.toList_replicate, lanesBytes_replicate_zero]
+  show Common.KState.ofBytes (lanesBytes (List.ofFn State.zero.get)) = _
+  rw [show State.zero.get = fun _ ↦ 0 from funext State.get_zero, List.ofFn_const,
+    lanesBytes_replicate_zero]
   simp only [Common.KState.zero, Common.KState.toBytes, Vector.toList_replicate,
     List.replicate_append_replicate]
 
@@ -234,49 +238,47 @@ theorem wordBytes_leLane_getD (bs : List UInt8) (i k : ℕ) (hk : k < 8) :
   rw [wordBytes_leLane, List.getD_eq_getElem _ _ (by simpa using hk)]
   simp
 
-theorem lane_eq_getElem (s : KeccakState) (i : ℕ) (hi : i < 25) : Keccak.lane s i = s[i] := by
-  simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
-
 /-- Byte `j` of a state, through `toRpm`. -/
-theorem lanesBytes_getD (s : KeccakState) (j : ℕ) (hj : j < 200) :
-    (lanesBytes s.toList).getD j 0 = (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
-  rw [getD_lanesBytes _ _ (by simp; omega)]
-  simp
+theorem lanesBytes_getD (s : State) (j : ℕ) (hj : j < 200) :
+    (lanesBytes (List.ofFn s.get)).getD j 0 =
+      (wordBytes (s.get ⟨j / 8, by omega⟩)).getD (j % 8) 0 := by
+  rw [getD_lanesBytes _ _ (by rw [List.length_ofFn]; omega), List.getElem_ofFn]
 
-theorem toRpm_fst_fst (s : KeccakState) (j : ℕ) (hj : j < 32) :
-    (KState.toRpm s).1.1[j] = (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
+theorem toRpm_fst_fst (s : State) (j : ℕ) (hj : j < 32) :
+    (KState.toRpm s).1.1[j] = (wordBytes (s.get ⟨j / 8, by omega⟩)).getD (j % 8) 0 := by
   rw [← lanesBytes_getD s j (by omega)]
   simp [KState.toRpm, Common.KState.ofBytes, lanesBytes]
 
-theorem toRpm_fst_snd (s : KeccakState) (j : ℕ) (hj : j < 104) :
+theorem toRpm_fst_snd (s : State) (j : ℕ) (hj : j < 104) :
     (KState.toRpm s).1.2[j] =
-      (wordBytes (s[(32 + j) / 8]'(by omega))).getD ((32 + j) % 8) 0 := by
+      (wordBytes (s.get ⟨(32 + j) / 8, by omega⟩)).getD ((32 + j) % 8) 0 := by
   rw [← lanesBytes_getD s (32 + j) (by omega)]
   simp [KState.toRpm, Common.KState.ofBytes, lanesBytes]
 
-theorem toRpm_snd (s : KeccakState) (j : ℕ) (hj : j < 64) :
+theorem toRpm_snd (s : State) (j : ℕ) (hj : j < 64) :
     (KState.toRpm s).2[j] =
-      (wordBytes (s[(136 + j) / 8]'(by omega))).getD ((136 + j) % 8) 0 := by
+      (wordBytes (s.get ⟨(136 + j) / 8, by omega⟩)).getD ((136 + j) % 8) 0 := by
   rw [← lanesBytes_getD s (136 + j) (by omega)]
   simp [KState.toRpm, Common.KState.ofBytes, lanesBytes]
 
 /-- **XORing a block's lanes into the rate is XORing its bytes** (`absorbBlock`, `absorb`). -/
-theorem toRpm_absorbInput (s : KeccakState) (block : List UInt8) :
-    KState.toRpm (Vector.ofFn fun i : Fin 25 ↦
-        if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i) =
+theorem toRpm_absorbInput (s : State) (block : List UInt8) :
+    KState.toRpm (State.ofFn fun i : Fin 25 ↦
+        if i.val < 17 then s.get i ^^^ littleEndianLane block i else s.get i) =
       Common.absorb (KState.toRpm s) (Common.KBlock.ofBytes block) := by
-  set v : KeccakState := Vector.ofFn fun i : Fin 25 ↦
-    if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i with hv
-  have hin : ∀ i (hi : i < 17), v[i]'(by omega) = s[i]'(by omega) ^^^ littleEndianLane block i := by
+  set v : State := State.ofFn fun i : Fin 25 ↦
+    if i.val < 17 then s.get i ^^^ littleEndianLane block i else s.get i with hv
+  have hin : ∀ i (hi : i < 17),
+      v.get ⟨i, by omega⟩ = s.get ⟨i, by omega⟩ ^^^ littleEndianLane block i := by
     intro i hi
-    rw [hv, Vector.getElem_ofFn]
-    simp only [hi, ↓reduceIte, lane_eq_getElem s i (by omega)]
-  have hout : ∀ i (hi : 17 ≤ i) (hi' : i < 25), v[i] = s[i] := by
+    rw [hv, State.get_ofFn]
+    simp only [hi, ↓reduceIte]
+  have hout : ∀ i (hi : 17 ≤ i) (hi' : i < 25), v.get ⟨i, hi'⟩ = s.get ⟨i, hi'⟩ := by
     intro i hi hi'
-    rw [hv, Vector.getElem_ofFn]
-    simp only [show ¬ i < 17 by omega, ↓reduceIte, lane_eq_getElem s i hi']
-  have hblk : ∀ j (hj : j < 136), (wordBytes (v[j / 8]'(by omega))).getD (j % 8) 0 =
-      (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 ^^^ block.getD j 0 := by
+    rw [hv, State.get_ofFn]
+    simp only [show ¬ i < 17 by omega, ↓reduceIte]
+  have hblk : ∀ j (hj : j < 136), (wordBytes (v.get ⟨j / 8, by omega⟩)).getD (j % 8) 0 =
+      (wordBytes (s.get ⟨j / 8, by omega⟩)).getD (j % 8) 0 ^^^ block.getD j 0 := by
     intro j hj
     rw [hin (j / 8) (by omega), wordBytes_xor_getD _ _ _ (by omega),
       wordBytes_leLane_getD _ _ _ (by omega)]
@@ -358,15 +360,15 @@ section Sponge
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : Common.KState → m Common.KState)
 
 /-- A permutation of the byte states, read on lane states. -/
-def lanePerm : KeccakState → m KeccakState := fun s ↦ KState.ofRpm <$> π (KState.toRpm s)
+def lanePerm : State → m State := fun s ↦ KState.ofRpm <$> π (KState.toRpm s)
 
 omit [LawfulMonad m] in
-theorem absorbBlockWith_lanePerm (s : KeccakState) (block : List UInt8) :
+theorem absorbBlockWith_lanePerm (s : State) (block : List UInt8) :
     absorbBlockWith (lanePerm π) s block =
       KState.ofRpm <$> π (Common.absorb (KState.toRpm s) (Common.KBlock.ofBytes block)) := by
   rw [absorbBlockWith, lanePerm, toRpm_absorbInput]
 
-theorem absorbWith_lanePerm : ∀ (n : ℕ) (s : KeccakState) (data : List UInt8), data.length / 136 = n →
+theorem absorbWith_lanePerm : ∀ (n : ℕ) (s : State) (data : List UInt8), data.length / 136 = n →
     absorbWith (lanePerm π) n s data =
       KState.ofRpm <$> Common.absorbAll π (KState.toRpm s)
         (Common.toBlocks (Common.keccakPadBytes data))
@@ -406,13 +408,14 @@ theorem keccak256With_rpm (data : List UInt8) :
   rw [keccak256With_eq_byBlocks, keccak256ByBlocks, absorbWith_lanePerm π (data.length / rate) _ data rfl, toRpm_zero, Common.keccak256With,
     Common.spongeWith, bind_map_left, Functor.map_map, map_eq_bind_pure_comp]
   refine bind_congr fun y ↦ ?_
-  have e : ∀ i (hi : i < 4), Keccak.lane (KState.ofRpm y) i = littleEndianLane y.1.1.toList i := by
+  have e : ∀ i (hi : i < 4), State.getD (KState.ofRpm y) i = littleEndianLane y.1.1.toList i := by
     intro i hi
-    rw [lane_eq_getElem _ _ (by omega), KState.ofRpm, Vector.getElem_ofFn]
+    rw [show i = (⟨i, by omega⟩ : Fin 25).val from rfl, State.getD_val, KState.ofRpm,
+      State.get_ofFn]
     show littleEndianLane (y.1.1.toList ++ y.1.2.toList ++ y.2.toList) i = _
     rw [List.append_assoc, leLane_append_left _ _ _ (by simp only [Vector.length_toList]; omega)]
-  have hv : (#v[Keccak.lane (KState.ofRpm y) 0, Keccak.lane (KState.ofRpm y) 1,
-      Keccak.lane (KState.ofRpm y) 2, Keccak.lane (KState.ofRpm y) 3] : Digest256) =
+  have hv : (#v[State.getD (KState.ofRpm y) 0, State.getD (KState.ofRpm y) 1,
+      State.getD (KState.ofRpm y) 2, State.getD (KState.ofRpm y) 3] : Digest256) =
         Digest256.ofRpm y.1.1 := by
     simp only [Digest256.ofRpm, e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num),
       e 3 (by norm_num)]
@@ -421,21 +424,21 @@ theorem keccak256With_rpm (data : List UInt8) :
 
 end Sponge
 
-/-- Keccak-256 over `keccakF1600` is the deployed Keccak-256. -/
+/-- Keccak-256 over `keccakF` is the deployed Keccak-256. -/
 theorem keccak256With_keccakF (data : List UInt8) :
-    keccak256With (m := Id) keccakF1600 data = keccak256 data := rfl
+    keccak256With (m := Id) keccakF data = keccak256 data := rfl
 
 /-- **The deployed Keccak-256 is `common`'s Keccak-256 sponge** (`Common.keccak256With`) over
 the deployed Keccak-f[1600] read on bytes. -/
 theorem keccak256_eq_rpm (data : List UInt8) :
     keccak256 data = Digest256.ofRpm
-      (Common.keccak256With (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) data) := by
-  have h : lanePerm (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) =
-      (keccakF1600 : KeccakState → Id KeccakState) := by
+      (Common.keccak256With (m := Id) (fun x ↦ KState.toRpm (keccakF (KState.ofRpm x))) data) := by
+  have h : lanePerm (m := Id) (fun x ↦ KState.toRpm (keccakF (KState.ofRpm x))) =
+      (keccakF : State → Id State) := by
     funext s
-    show KState.ofRpm (KState.toRpm (keccakF1600 (KState.ofRpm (KState.toRpm s)))) = keccakF1600 s
+    show KState.ofRpm (KState.toRpm (keccakF (KState.ofRpm (KState.toRpm s)))) = keccakF s
     rw [ofRpm_toRpm, ofRpm_toRpm]
-  have e := keccak256With_rpm (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) data
+  have e := keccak256With_rpm (m := Id) (fun x ↦ KState.toRpm (keccakF (KState.ofRpm x))) data
   rw [h, keccak256With_keccakF] at e
   exact e.trans (Id.run_map _ _)
 
@@ -443,11 +446,11 @@ theorem keccak256_eq_rpm (data : List UInt8) :
 
 /-- A state keeping lanes `16..24` of another keeps its capacity (lanes `17..24`, bytes
 `136..199`) and its byte `135` (the top byte of lane `16`). -/
-theorem toRpm_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]) :
+theorem toRpm_keep (x y : State) (h : ∀ i : Fin 25, 16 ≤ i.val → x.get i = y.get i) :
     (KState.toRpm x).2 = (KState.toRpm y).2 ∧
       (KState.toRpm x).1.2[103] = (KState.toRpm y).1.2[103] := by
-  have h' : ∀ i (hi : 16 ≤ i) (hi' : i < 25), x[i] = y[i] := fun i hi hi' ↦ by
-    simpa only [Fin.getElem_fin] using h ⟨i, hi'⟩ hi
+  have h' : ∀ i (hi : 16 ≤ i) (hi' : i < 25), x.get ⟨i, hi'⟩ = y.get ⟨i, hi'⟩ := fun i hi hi' ↦
+    h ⟨i, hi'⟩ hi
   refine ⟨Vector.ext fun j hj ↦ ?_, ?_⟩
   · rw [toRpm_snd _ _ hj, toRpm_snd _ _ hj, h' _ (by omega) (by omega)]
   · rw [toRpm_fst_snd _ _ (by norm_num), toRpm_fst_snd _ _ (by norm_num),
@@ -455,7 +458,7 @@ theorem toRpm_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → x[i
 
 /-- **A duplexing that keeps lanes `16..24` absorbs a non-final block**: from `y` to `x`, the
 capacity is kept and the block's last byte is zero (`Common.keccakNF_blockTo`). -/
-theorem keccakNF_of_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]) :
+theorem keccakNF_of_keep (x y : State) (h : ∀ i : Fin 25, 16 ≤ i.val → x.get i = y.get i) :
     (KState.toRpm x).2 = (KState.toRpm y).2 ∧
       Common.keccakNF (Common.blockTo (KState.toRpm y) (KState.toRpm x)) :=
   ⟨(toRpm_keep x y h).1, Common.keccakNF_blockTo _ _ (toRpm_keep x y h).2⟩
@@ -647,18 +650,19 @@ theorem absorbAll_rel {proj : σ₁ → σ₂} (π₁ : Common.KState → StateT
 
 end StRel
 
-theorem ofRpm_zero : KState.ofRpm Common.KState.zero = Vector.replicate 25 0 := by
+theorem ofRpm_zero : KState.ofRpm Common.KState.zero = State.zero := by
   rw [← toRpm_zero, ofRpm_toRpm]
 
 /-! ## The model on lanes and on bytes -/
 
 /-- The edges of a byte log, read on lanes. -/
-abbrev projLog : Common.PermutationEdges Common.KState → Common.PermutationEdges KeccakState := logMap stateEquiv.symm
+abbrev projLog : Common.PermutationEdges Common.KState → Common.PermutationEdges State :=
+  logMap stateEquiv.symm
 
 /-- A forward query on bytes is the forward query on lanes, read on bytes. -/
 theorem fwd_rel (x : Common.KState) :
     StRel projLog (Common.lazyRandomPermutation (.forward x))
-      (KState.toRpm <$> Common.lazyRandomPermutation (S := KeccakState) (.forward (KState.ofRpm x))) := by
+      (KState.toRpm <$> Common.lazyRandomPermutation (S := State) (.forward (KState.ofRpm x))) := by
   intro s
   have h := (lazyPerm_relabel stateEquiv (.forward (KState.ofRpm x)) s).map (Prod.map KState.toRpm id)
   simp only [mapQ, stateEquiv_apply, Functor.map_map] at h
@@ -697,9 +701,9 @@ def relabel : QueryImpl KSpecH (OracleComp KSpecB)
 
 /-- The lanes' lazily sampled permutation, through the bytes. -/
 theorem lazyPerm_eq_lanePerm :
-    (fun x ↦ Common.lazyRandomPermutation (.forward x) : LeanVM.Semantics.KeccakState →
-        StateT (PermutationEdges LeanVM.Semantics.KeccakState) ProbComp LeanVM.Semantics.KeccakState) =
-      lanePerm (fun x ↦ KState.toRpm <$> Common.lazyRandomPermutation (S := LeanVM.Semantics.KeccakState)
+    (fun x ↦ Common.lazyRandomPermutation (.forward x) : State →
+        StateT (PermutationEdges State) ProbComp State) =
+      lanePerm (fun x ↦ KState.toRpm <$> Common.lazyRandomPermutation (S := State)
         (.forward (KState.ofRpm x))) := by
   funext s
   simp only [lanePerm, Functor.map_map]

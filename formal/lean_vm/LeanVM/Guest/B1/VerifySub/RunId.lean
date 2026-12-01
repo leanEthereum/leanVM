@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Tables.RunF
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Protocol.WithHashBridge
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Deployed runs, for completeness
 
@@ -67,7 +69,7 @@ theorem runId_query_none (i : ℕ) (ps : List ℕ) (k : List (List K) → Verifi
 
 /-- The query steps' openings are the deployed run's. -/
 theorem openPhase_keccak (root : Digest256) (height width : ℕ) (ps : List ℕ) (phase : List Opening) :
-    Id.run (openPhase (m := Id) keccakF1600 root height width ps phase) =
+    Id.run (openPhase (m := Id) keccakF root height width ps phase) =
       Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) := by
   rw [openPhase_eq_withHash, keccak256With_keccakF1600]
 
@@ -106,7 +108,7 @@ theorem queryStepsOf_bind (f : α → VerifierProgram β) : ∀ (p : VerifierPro
     | n :: xs, none, h =>
       simp only [runId, Compile.runWithHash] at h
       simp only [VerifierProgram.bind, Limits.queryStepsOf]
-      generalize absorbNonce (m := Id) keccakF1600 ⟨S0, P0, none⟩ n = N at h ⊢
+      generalize absorbNonce (m := Id) keccakF ⟨S0, P0, none⟩ n = N at h ⊢
       obtain ⟨pw, sp'⟩ := N
       change (if powOk bits pw = true then _ else _) = _ at h
       split at h

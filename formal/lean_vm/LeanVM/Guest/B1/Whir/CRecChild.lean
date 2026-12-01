@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.CRecLevels
 public import LeanVM.Guest.B1.VerifySub.Segments
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The child's query steps
 
@@ -91,7 +93,7 @@ theorem queryStepsOf_nil_of_nq {α : Type} : ∀ (p : VerifierProgram α), NoQue
     | _ :: _, some _ => rfl
     | n :: xs, none =>
       simp only [Limits.queryStepsOf]
-      generalize absorbNonce (m := Id) keccakF1600 ⟨S0, P0, none⟩ n = N
+      generalize absorbNonce (m := Id) keccakF ⟨S0, P0, none⟩ n = N
       obtain ⟨pw, sp'⟩ := N
       change (if powOk b pw = true then _ else []) = []
       split
@@ -169,7 +171,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     exact (List.append_cancel_right this).symm
   subst exs1
   have hann : Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (L, r) :=
-    announced_eq (sp := ⟨keccakF1600 (seedInput seed (Node.statementDigest seed c.statement)), [],
+    announced_eq (sp := ⟨keccakF (seedInput seed (Node.statementDigest seed c.statement)), [],
       none⟩) rfl hA
   have hmu20 : 20 ≤ L.stackLog := hmu L r hann
   obtain ⟨u, st2, hB, h⟩ := runId_bind_some h
@@ -209,7 +211,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   set s7 := Tables.fsOfT st8.sponge with hs7
   have hc8 : s7.Carries st8.sponge := carries_fsOfT hg8
   obtain ⟨hlam, -⟩ := carries_squeeze hc8
-  have hsq : Id.run (squeeze keccakF1600 st8.sponge) = (s7.squeeze.1, ⟨s7.perm, [], none⟩) := by
+  have hsq : Id.run (squeeze keccakF st8.sponge) = (s7.squeeze.1, ⟨s7.perm, [], none⟩) := by
     rw [Keccak.squeeze_id st8.sponge hg8, perm_eq hc8]
     rfl
   rw [hsq] at hW hacc
@@ -247,8 +249,8 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
       rfl
     rw [verifyStackedOpening_split, queryStepsOf_bind _ _ _ _ _ hreq, queryStepsOf_require, List.nil_append]
     change Limits.queryStepsOf ((Whir.whirOpen L.stackLog r (batchTarget
-      (stackClaims L kc.1 rs.1 rs.2 ood) (Id.run (squeeze keccakF1600 sp8)).1)).bind _)
-      ⟨(Id.run (squeeze keccakF1600 sp8)).2, stream8, c.proof.openings, _⟩ = _
+      (stackClaims L kc.1 rs.1 rs.2 ood) (Id.run (squeeze keccakF sp8)).1)).bind _)
+      ⟨(Id.run (squeeze keccakF sp8)).2, stream8, c.proof.openings, _⟩ = _
     rw [hsq, queryStepsOf_bind _ _ _ _ _ hW, queryStepsOf_require, List.append_nil]
   have capsW : Whir.CapsAgree L.stackLog r
       (batchTarget (stackClaims L kc.1 rs.1 rs.2 ood) s7.squeeze.1) s7.perm stream8

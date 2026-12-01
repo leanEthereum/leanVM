@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Main.Aggregate
 public import LeanVM.Guest.B1.Fwd.Canon
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `aggregate_claims`' honest memory
 
@@ -119,7 +121,7 @@ theorem absSt_ok (m : ℕ) (cs : List ChildClaims) (c : ℕ) : StOk (absSt m cs 
 
 theorem aggAbs_ok (cs : List ChildClaims) : StOk (aggAbs cs) := stOk_absorbAll _ stOk_aggS0
 
-theorem capOf_length (S : KeccakState) : (capOf S).length = 5 := rfl
+theorem capOf_length (S : State) : (capOf S).length = 5 := rfl
 
 theorem rowW_length {s : Fs} (h : StOk s) : (rowW s).length = 13 := by
   obtain ⟨⟨S, hS⟩, -, -⟩ := h

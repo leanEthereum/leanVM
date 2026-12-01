@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Whir.CRunBack
 public import LeanVM.Guest.B1.VerifySub.RunId
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The caps agree, level by level
 
@@ -48,7 +50,7 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
     | none => qstT (k s.sponge.squeeze.1) { s with sponge := s.sponge.squeeze.2 }
   | .grind bits k, s => match s.stream, s.ground with
     | n :: xs, none =>
-      if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
+      if powOk bits (State.getD (s.sponge.nonceState n) 2) then
         qstT k { s with
           sponge := Fs.mk (capOf (s.sponge.nonceState n)) []
           ground := some (challengeOf (s.sponge.nonceState n))
@@ -74,7 +76,7 @@ theorem qs_grind_carried (bits : ℕ) (k : VerifierProgram α) {s : Fs} {sp : Sp
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
     (roots : List (Digest256 × ℕ × ℕ)) :
     Guest.Limits.queryStepsOf (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
-      if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
+      if powOk bits (State.getD (s.nonceState n) 2) = true then
         Guest.Limits.queryStepsOf k
           ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, rest, os, roots⟩
       else [] := by
@@ -119,8 +121,8 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
       have hs' : s.Carries ⟨S, P, none⟩ := ⟨h1, h2, rfl⟩
       obtain ⟨e1, e2⟩ := carries_squeeze hs'
       have c2 := ih s.squeeze.1 ⟨s.squeeze.2, none, stream, os, R⟩ _ e2
-      show Guest.Limits.queryStepsOf (k (Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
-        ⟨(Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).2, stream, os, R⟩ = _
+      show Guest.Limits.queryStepsOf (k (Id.run (Compile.squeeze (m := Id) keccakF ⟨S, P, none⟩)).1)
+        ⟨(Id.run (Compile.squeeze (m := Id) keccakF ⟨S, P, none⟩)).2, stream, os, R⟩ = _
       rw [e1]; exact c2
   | grind b k ih =>
     intro st sp hs
@@ -134,7 +136,7 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
     | _ :: _, some _ => rfl
     | n :: xs, none =>
       rw [qs_grind_carried b k (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ n xs os R]
-      show _ = if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _
+      show _ = if powOk b (State.getD (s.nonceState n) 2) = true then _ else _
       split
       · exact ih ⟨⟨capOf (s.nonceState n), []⟩, some (challengeOf (s.nonceState n)), xs, os, R⟩
           ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩
@@ -198,8 +200,8 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
       simp only [runT] at h
       split at h
       · rename_i hp
-        show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _) =
-          (if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _) ++ _
+        show (if powOk b (State.getD (s.nonceState n) 2) = true then _ else _) =
+          (if powOk b (State.getD (s.nonceState n) 2) = true then _ else _) ++ _
         simp only [hp, ↓reduceIte]
         exact qstT_bind f k _ a st' h
       · simp at h
@@ -289,10 +291,10 @@ theorem rq_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α} {
   | _ :: _, some _, h, _ => simp [runT] at h
   | n :: xs, none, h, hq =>
     simp only [runT] at h
-    by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+    by_cases hp : powOk b (State.getD (s.nonceState n) 2) = true
     · simp only [hp, ↓reduceIte] at h
       refine ⟨n, xs, rfl, rfl, h, fun x hx ↦ hq x ?_⟩
-      show x ∈ (if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _)
+      show x ∈ (if powOk b (State.getD (s.nonceState n) 2) = true then _ else _)
       simp only [hp, ↓reduceIte]
       exact hx
     · simp [hp] at h
@@ -573,7 +575,7 @@ theorem lvsAgree_of_run (logN lane : ℕ) :
   | _ :: _ :: _, _, _, _, _, _, _, _, LvD.fin _ _ :: _, _, _, _, hD, _, _ => by simp [LvsRunD] at hD
 
 /-- **`CapsAgree` at the honest run**: every level's openings agree wherever they meet. -/
-theorem whirOpen_agree {μ r : ℕ} {target : E} {S : KeccakState} {xs : List E}
+theorem whirOpen_agree {μ r : ℕ} {target : E} {S : State} {xs : List E}
     {os : List (List Opening)} {root : Digest256} {w w' : WhirEnd} {s' : Fs}
     {roots' : List (Digest256 × ℕ × ℕ)} {cfg : List Whir.Level} {ds : List LvD} (hlad : LadderOk μ r)
     (hcfg : Whir.ladder μ r = some cfg)

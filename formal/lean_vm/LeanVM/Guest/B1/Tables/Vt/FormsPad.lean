@@ -3,7 +3,7 @@
 
   The guest's baked `COORD_PADDING` is the value of every table block's coordinate on its table's
   padding row, on the push and count sides, and the pull side's flushes take the push side's
-  values there: kernel evaluation over `K`, `keccakF1600` of zeros replaced by its value.
+  values there: kernel evaluation over `K`, `keccakF` of zeros replaced by its value.
   `scripts/b1c-vt/all.py` writes the data `vtPads*` and `vtCountCols` (`regen-guest.sh`, step
   `vt`).
 -/
@@ -11,6 +11,8 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 namespace LeanVM.Guest.B1.Tables
 
@@ -24,7 +26,7 @@ open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC termsEval Coef)
 def paddingRowK (t : Table) : List K :=
   (List.range t.width).map fun i ↦
     if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + 25 then
-      K.ofBits (Keccak.lane Keccak.keccakFZero (i - keccakOut)).toNat
+      K.ofBits (State.getD Keccak.keccakFZero (i - keccakOut)).toNat
     else 0
 
 theorem paddingRow_eq (t : Table) : paddingRow t = (paddingRowK t).map ofK := by

@@ -9,6 +9,8 @@ import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/EndToEnd/Sound/CutRun.lean
 section
 
@@ -80,7 +82,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 @[expose] public section
 
-variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : State → Option State)
 
 /-! ## Programs without commitments -/
 
@@ -259,14 +261,14 @@ def firstPositions (depth n : ℕ) (c : E) : List ℕ :=
 
 /-- **A hit of a proof of work of `bits` bits**: the answer `u` passes it, and its challenge names
 the phase's first `n` positions at `depth` bits. -/
-def GrindHit (bits depth n : ℕ) (phase : List Opening) (u : KeccakState) : Prop :=
-  powOk bits (Keccak.lane u 2) = true ∧
+def GrindHit (bits depth n : ℕ) (phase : List Opening) (u : State) : Prop :=
+  powOk bits (State.getD u 2) = true ∧
     firstPositions depth n (challengeOf u) = (phase.map Opening.leafIndex).take n
 
 /-- **The final query's proof of work hits from the state `s`** on the answers `F`: the next
 scalar is its nonce, and the permutation that absorbs it answers a hit for the next phase, at the
 final level's query depth and count. -/
-def FinalOK (F : KeccakState → Option KeccakState) (depth count : ℕ) (s : VerifierProgramState) :
+def FinalOK (F : State → Option State) (depth count : ℕ) (s : VerifierProgramState) :
     Prop :=
   ∃ n xs sp1 sp2 phase rest, s.stream = n :: xs ∧ s.sponge.ground = none ∧
     absorb (m := Option) F s.sponge n dsPowNonce = some sp1 ∧
@@ -282,7 +284,7 @@ def finalCount (levels : List Whir.Level) : ℕ := (levels.getLast?.map (·.quer
 
 /-- **The final shape's hit**: the stack's size and rate have a ladder, at whose final level the
 final query's proof of work hits. -/
-def FinalShapeOK (F : KeccakState → Option KeccakState) (logN ρ : ℕ) (s : VerifierProgramState) :
+def FinalShapeOK (F : State → Option State) (logN ρ : ℕ) (s : VerifierProgramState) :
     Prop :=
   ∃ config, Whir.ladder logN ρ = some config ∧
     FinalOK F (finalDepth logN 0 config) (finalCount config) s
@@ -501,7 +503,7 @@ theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (pu
 
 /-- What the cut verifier's run ends with: the final query's proof of work hits at the announced
 shape. -/
-def CutEnd (F : KeccakState → Option KeccakState) (r : Bool × ((Verifier.Layout × ℕ) × WhirTrace))
+def CutEnd (F : State → Option State) (r : Bool × ((Verifier.Layout × ℕ) × WhirTrace))
     (s : VerifierProgramState) : Prop :=
   FinalShapeOK F r.2.1.1.stackLog r.2.1.2 s
 
@@ -530,7 +532,7 @@ theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest256} {s : VerifierPr
 extracted run returns, the cut's returns the same value, and so does the replay of the cut on
 permutation answers agreeing with `F` on its inputs, at the cut run's state; that state's roots
 hold the commitments of the ghost's whole history. -/
-theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K} {pd : Digest256}
+theorem replayU_cut {F' : State → Option State} {bytecode : List K} {pd : Digest256}
     {s : VerifierProgramState} {h : List Ev} {a : Bool × ((Verifier.Layout × ℕ) × WhirTrace)}
     {s' : VerifierProgramState} {hist : List Ev}
     (hx : xrun H F (leanVmProgramG bytecode pd) s h = some (a, s', hist))

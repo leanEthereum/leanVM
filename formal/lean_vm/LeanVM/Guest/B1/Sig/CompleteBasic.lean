@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.B1.Sig.KeccakMsg
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Complete atoms
 
@@ -144,7 +146,7 @@ theorem updRun_below (σ : Val) (b n : Nat) (f : Nat → E) {v : V} (hv : ∃ j 
 
 /-- The outputs of a `KECCAK` of the inputs' words. -/
 def kOut (ws : List E) (inOdd outOdd : Bool) (c : Nat) : E :=
-  if h : c < 13 then cellsOfState (keccakF1600 (stateOfCells (cells13 ws) inOdd)) outOdd ⟨c, h⟩ else 0
+  if h : c < 13 then cellsOfState (keccakF (stateOfCells (cells13 ws) inOdd)) outOdd ⟨c, h⟩ else 0
 
 /-- **A `KECCAK` completes**: its `n` outputs (one, two or thirteen, its `out_cells`) are `kOut`
 of its inputs. -/

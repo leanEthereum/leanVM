@@ -10,6 +10,8 @@ public import LeanVM.Protocol.Extraction.AS.TopC
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 public import LeanVM.Protocol.EndToEnd.Complete.Flushes
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The extractor on the lite layout
 
@@ -232,7 +234,7 @@ theorem wordsGo_eq (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) :
     rw [Nat.add_right_comm, Nat.add_assoc]
 
 /-- **One index for every root**: at the roots' longest lookup, the words are the per-root ones. -/
-theorem wordsGo_zero (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
+theorem wordsGo_zero (μ R : ℕ) (qs : List (PermutationQuery State × State))
     (roots : List (Digest256 × ℕ × ℕ)) :
     wordsGo μ R (transcriptIndex qs (capOf roots)) 0 roots = wordsC μ R qs roots := by
   rw [wordsGo_eq]
@@ -246,7 +248,7 @@ theorem wordsGo_zero (μ R : ℕ) (qs : List (PermutationQuery KeccakState × Ke
 
 /-- **The extractor's finish on the lite layout**, its candidate run the indexed runner. -/
 def finishL (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState))
+    (qs : List (PermutationQuery State × State))
     (r : (Bool × ((LayoutLite × ℕ) × WhirTrace)) × VerifierProgramState) :
     Option (Execution prog) :=
   if laneBits ≤ r.1.2.1.1.stackLog ∧ 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤
@@ -260,7 +262,7 @@ def finishL (prog : LeanIsaProgram) (input : PublicInput)
   else none
 
 theorem finishL_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (L : Layout) (ρ : ℕ) (tr : WhirTrace)
+    (qs : List (PermutationQuery State × State)) (L : Layout) (ρ : ℕ) (tr : WhirTrace)
     (s : VerifierProgramState) :
     finishL prog input qs ((true, ((layoutLite L, ρ), tr)), s) =
       finishC prog input qs ((true, ((L, ρ), tr)), s) := by
@@ -271,7 +273,7 @@ theorem finishL_eq (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The agreement-set extractor on the lite layout.** -/
 def extractL (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
+    (qs : List (PermutationQuery State × State)) (π : Proof) :
     Option (Execution prog) :=
   let M := fwdIndex qs
   let F := fwdF M
@@ -284,7 +286,7 @@ def extractL (prog : LeanIsaProgram) (input : PublicInput)
   finishL prog input qs ((true, (a, tr)), r₂.2)
 
 theorem extractL_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
+    (qs : List (PermutationQuery State × State)) (π : Proof) :
     extractL prog input qs π = extractP prog input qs π := by
   unfold extractL extractP
   dsimp only

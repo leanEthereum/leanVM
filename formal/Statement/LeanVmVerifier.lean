@@ -11,7 +11,7 @@ The leanVM verifier, in reading order:
   cap; a test outside `formal/` reads `queryTable` and these constants from this file by path;
 * `Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
-  `π : KeccakState → m KeccakState` in any monad `m`;
+  `π : State → m State` in any monad `m`;
 * `Verifier/Multilinear.lean`, `Verifier/Layout.lean`, `Verifier/Bus.lean`, `Verifier/Whir.lean`,
   `Verifier/Keccak.lean`, `Verifier/RingSwitch.lean`: the arithmetic, the layout, the sumchecks
   and the bus, the WHIR opening, Keccak by GKR, ring switching;

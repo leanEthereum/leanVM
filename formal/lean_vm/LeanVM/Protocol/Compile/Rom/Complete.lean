@@ -15,6 +15,8 @@ public import Mathlib.Analysis.Complex.Exponential
 public import Mathlib.Analysis.Complex.ExponentialBounds
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Completeness in the random-oracle model
 
@@ -66,7 +68,7 @@ open scoped ENNReal
 @[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest instFintypeKState
+attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-! ## The proof-of-work predicate, exactly -/
 
@@ -98,15 +100,15 @@ noncomputable def missK (b : ℕ) : ℝ≥0∞ := 1 - 2⁻¹ ^ b * qK
 
 /-- A nonce's permutation answer passes a `bits`-bit proof of work and draws a challenge outside
 `K`. -/
-def passK (bits : ℕ) (u : KeccakState) : Bool :=
-  powOk bits (Keccak.lane u 2) && LeanVM.Prover.nonceUsable true (challengeOf u)
+def passK (bits : ℕ) (u : State) : Bool :=
+  powOk bits (State.getD u 2) && LeanVM.Prover.nonceUsable true (challengeOf u)
 
 /-- **A nonce fails `passK` with probability exactly `1 - 2^-b (1 - 2^-64)`.** -/
 theorem avg_missK_eq {b : ℕ} (hb : b ≤ 64) :
-    (∑ u : KeccakState, ind (passK b u = false)) / Fintype.card KeccakState = missK b := by
-  have hc : (Fintype.card KeccakState : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  have hct : (Fintype.card KeccakState : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  have hpass : (∑ u : KeccakState, ind (passK b u = true)) / Fintype.card KeccakState =
+    (∑ u : State, ind (passK b u = false)) / Fintype.card State = missK b := by
+  have hc : (Fintype.card State : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
+  have hct : (Fintype.card State : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
+  have hpass : (∑ u : State, ind (passK b u = true)) / Fintype.card State =
       2⁻¹ ^ b * qK := by
     have h := sum_powOk_mul_challengeOf_div b
       fun c ↦ ind (LeanVM.Prover.nonceUsable true c = true)
@@ -116,14 +118,14 @@ theorem avg_missK_eq {b : ℕ} (hb : b ≤ 64) :
     refine Finset.sum_congr rfl fun u _ ↦ ?_
     simp only [passK, ind, Bool.and_eq_true]
     split_ifs <;> simp_all
-  have hadd : (∑ u : KeccakState, ind (passK b u = false)) +
-      (∑ u : KeccakState, ind (passK b u = true)) = Fintype.card KeccakState := by
+  have hadd : (∑ u : State, ind (passK b u = false)) +
+      (∑ u : State, ind (passK b u = true)) = Fintype.card State := by
     rw [← Finset.sum_add_distrib]
-    calc ∑ u : KeccakState, (ind (passK b u = false) + ind (passK b u = true))
-        = ∑ _u : KeccakState, (1 : ℝ≥0∞) := Finset.sum_congr rfl fun u _ ↦ by
+    calc ∑ u : State, (ind (passK b u = false) + ind (passK b u = true))
+        = ∑ _u : State, (1 : ℝ≥0∞) := Finset.sum_congr rfl fun u _ ↦ by
           cases passK b u <;> simp [ind]
       _ = _ := by rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
-  have hdiv := congrArg (· / (Fintype.card KeccakState : ℝ≥0∞)) hadd
+  have hdiv := congrArg (· / (Fintype.card State : ℝ≥0∞)) hadd
   simp only [ENNReal.add_div, ENNReal.div_self hc hct, hpass] at hdiv
   exact ENNReal.eq_sub_of_add_eq (ENNReal.mul_ne_top (ENNReal.pow_ne_top
     (ENNReal.inv_ne_top.2 two_ne_zero)) (ne_top_of_le_ne_top ENNReal.one_ne_top tsub_le_self)) hdiv
@@ -186,9 +188,9 @@ theorem powOk_mono {b B : ℕ} (hbB : b ≤ B) {w : UInt64} (h : powOk B w = tru
 
 /-- A nonce that passes `passK` at `bits` passes a proof of work of `b ≤ bits` bits, its
 challenge usable whatever the strategy asks. -/
-theorem nonceOk_of_passK {b bits : ℕ} (hb : b ≤ bits) (o : Bool) {u : KeccakState}
+theorem nonceOk_of_passK {b bits : ℕ} (hb : b ≤ bits) (o : Bool) {u : State}
     (h : passK bits u = true) :
-    (powOk b (Keccak.lane u 2) && LeanVM.Prover.nonceUsable o (challengeOf u)) = true := by
+    (powOk b (State.getD u 2) && LeanVM.Prover.nonceUsable o (challengeOf u)) = true := by
   simp only [passK, Bool.and_eq_true] at h ⊢
   refine ⟨powOk_mono hb h.1, ?_⟩
   have := h.2
@@ -198,7 +200,7 @@ theorem nonceOk_of_passK {b bits : ℕ} (hb : b ≤ bits) (o : Bool) {u : Keccak
 
 /-- The permutation input of the nonce `n` at the capacity `c` with the waiting scalars `ps`: the
 nonce absorbed with tag `4` after them, then the permutation (`absorbNonce`). -/
-def nonceInput (c : Fin 9 → UInt64) (ps : List (E × ℕ)) (n : ℕ) : KeccakState :=
+def nonceInput (c : Fin 9 → UInt64) (ps : List (E × ℕ)) (n : ℕ) : State :=
   duplexOf c (ps ++ [(nonceOf n, dsPowNonce)])
 
 /-- A position of a proof-of-work search: the capacity and the waiting scalars. -/
@@ -241,7 +243,7 @@ variable (bits fuel : ℕ)
 
 open Classical in
 /-- The position of a nonce input below `fuel`, if the input is one. -/
-noncomputable def keyOf (t : KeccakState) : Option PowKey :=
+noncomputable def keyOf (t : State) : Option PowKey :=
   if h : ∃ κ : PowKey, ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n then some h.choose
   else none
 
@@ -279,7 +281,7 @@ section Step
 
 variable {bits fuel : ℕ}
 
-theorem keyOf_spec {t : KeccakState} {κ : PowKey} (h : keyOf fuel t = some κ) :
+theorem keyOf_spec {t : State} {κ : PowKey} (h : keyOf fuel t = some κ) :
     ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n := by
   unfold keyOf at h
   split at h
@@ -320,7 +322,7 @@ theorem powTerm_append_of_ne {ℓ : Log} {e : Entry} {κ : PowKey}
 theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
     {κ : PowKey} (hκ : KeyOk κ) {n0 : ℕ} (hn0 : n0 < fuel)
     (ht : lookF ℓ (nonceInput κ.1 κ.2 n0) = none) :
-    (∑ u, powTerm bits fuel (ℓ ++ [.inr (nonceInput κ.1 κ.2 n0, u)]) κ) / Fintype.card KeccakState ≤
+    (∑ u, powTerm bits fuel (ℓ ++ [.inr (nonceInput κ.1 κ.2 n0, u)]) κ) / Fintype.card State ≤
       powTerm bits fuel ℓ κ := by
   set t := nonceInput κ.1 κ.2 n0
   by_cases hs : Solved bits fuel ℓ κ
@@ -388,8 +390,8 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
 /-- **The potential's step at the permutation**: a fresh query raises it by at most
 `(1 - 2^-bits (1 - 2^-64))^fuel` in expectation. -/
 theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
-    {t : KeccakState} (ht : lookF ℓ t = none) :
-    (∑ u, powPot bits fuel (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
+    {t : State} (ht : lookF ℓ t = none) :
+    (∑ u, powPot bits fuel (ℓ ++ [.inr (t, u)])) / Fintype.card State ≤
       powPot bits fuel ℓ + missK bits ^ fuel := by
   classical
   -- the terms of the positions other than `t`'s do not move
@@ -397,7 +399,7 @@ theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
       powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ = powTerm bits fuel ℓ κ := fun u κ hne ↦
     powTerm_append_of_ne fun n hn ↦ lookF_append_inr_of_ne (hne n hn) u
   have havg : ∀ (K : Finset PowKey), (∀ κ ∈ K, ∀ n < fuel, nonceInput κ.1 κ.2 n ≠ t) →
-      (∑ u, ∑ κ ∈ K, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ) / Fintype.card KeccakState =
+      (∑ u, ∑ κ ∈ K, powTerm bits fuel (ℓ ++ [.inr (t, u)]) κ) / Fintype.card State =
         ∑ κ ∈ K, powTerm bits fuel ℓ κ := by
     intro K hK
     rw [Finset.sum_comm, div_eq_mul_inv, Finset.sum_mul]
@@ -479,13 +481,13 @@ end Step
 
 section Failure
 
-variable {F : KeccakState → Option KeccakState}
+variable {F : State → Option State}
 
 /-- A proof-of-work step's third lane, in `Option`, is the answer's at the position's nonce
 input. -/
 theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
     (h : absorbNonce F sp (nonceOf n) = some r) :
-    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = Keccak.lane u 2 ∧ r.2.state = u ∧
+    ∃ c ps u, F (nonceInput c ps n) = some u ∧ r.1 = State.getD u 2 ∧ r.2.state = u ∧
       r.2.pending = [] ∧
       (if sp.pending.length = 4 then ps = [] ∧ ∃ v, F (duplexInput sp) = some v ∧ c = capOf v
         else ps = sp.pending ∧ c = capOf sp.state) := by
@@ -698,7 +700,7 @@ theorem one_le_powPot {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bit
     exfalso
     cases hA
     let Ht : Bytes → Digest256 := fun x ↦ (lookH ℓ x).getD default
-    let Ft : KeccakState → KeccakState := fun s ↦ (lookF ℓ s).getD default
+    let Ft : State → State := fun s ↦ (lookF ℓ s).getD State.zero
     have hH : ∀ x u, lookH ℓ x = some u → Ht x = u := fun x u hx ↦ by simp [Ht, hx]
     have hF : ∀ s u, lookF ℓ s = some u → Ft s = u := fun s u hs ↦ by simp [Ft, hs]
     have hseed' : σ.run (m := Id) Ht Ft = seed := by
@@ -732,7 +734,7 @@ theorem one_le_powPot {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bit
     have hbB := hg h' b' k ha hfo
     have hall' := findNonceM_eq_some_none hf
     have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (nonceOf n) = some r ∧
-        passK bits r.2.state = false ∧ r.1 = Keccak.lane r.2.state 2 := fun n hn ↦ by
+        passK bits r.2.state = false ∧ r.1 = State.getD r.2.state 2 := fun n hn ↦ by
       obtain ⟨r, hr, hp⟩ := hall' n hn
       obtain ⟨-, -, u, -, hru, hsu, -⟩ := absorbNonce_option' hr
       refine ⟨r, hr, ?_, by rw [hru, hsu]⟩
@@ -814,7 +816,8 @@ theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits 
   have hA := isTotalQueryBound_honestComp (σ := σ) hP S fuel
   have hV : ∀ π, IsTotalQueryBound (verifierComp σ P π) QV :=
     isTotalQueryBound_verifierComp hP σ
-  rw [prEvent_romExperiment_eq_logExperiment _ _ fun r _ ↦ r.2 = false]
+  rw [prEvent_romExperiment_eq_logExperiment (honestComp σ P S fuel) (verifierComp σ P)
+    fun r _ ↦ r.2 = false]
   have hstep : LogFreshStepBound (powPot bits fuel) (missK bits ^ fuel) := by
     rw [logFreshStepBound_iff]
     refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s hs' ↦ ?_⟩

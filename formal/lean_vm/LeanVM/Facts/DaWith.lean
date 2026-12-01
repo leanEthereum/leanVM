@@ -16,6 +16,8 @@ public import FastFields.FieldWords
 public import LeanDa.WithHashBridge
 public import LeanVM.Guest.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 namespace LeanVM.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -29,7 +31,7 @@ the root, then the smallest valid nonce's ground challenge; zero for a root with
 nonce, where the Rust search never ends. A DA claim's challenge is the root's where the outer
 verifier accepts it. -/
 def membershipChallengeOf (root : Digest256) : E :=
-  (Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)).getD 0
+  (Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF root)).getD 0
 
 end
 end LeanVM.Da

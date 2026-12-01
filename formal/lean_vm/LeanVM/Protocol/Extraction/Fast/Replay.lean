@@ -8,6 +8,8 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import Statement.LeanVm
 public import LeanVM.Protocol.Extraction.Fast.SortedMap
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- LeanVM/Protocol/Extraction/Fast/Unpad.lean
 section
 
@@ -90,8 +92,8 @@ public section
 @[expose] def cut (B : ℕ) (bs : Bytes) : Option Bytes := if bs.length ≤ B then some bs else none
 
 /-- The block that takes the state `s` to the state `x`: the bytes of their rates' XOR. -/
-@[expose] def blockBytes (s x : KeccakState) : Bytes :=
-  (List.range 17).flatMap fun i ↦ wordBytes (Keccak.lane s i ^^^ Keccak.lane x i)
+@[expose] def blockBytes (s x : State) : Bytes :=
+  (List.range 17).flatMap fun i ↦ wordBytes (State.getD s i ^^^ State.getD x i)
 
 /-- The replay's state, indexed: the edges' inputs and outputs, the newest path of each
 capacity, and the paths, newest first, with their bytes `cut`. -/
@@ -101,47 +103,49 @@ structure ReplayFast where
   /-- The outputs of the edges. -/
   inv : SortedMap (List UInt64) Unit
   /-- The newest path of each capacity (lanes `17 … 24`). -/
-  caps : SortedMap (List UInt64) (KeccakState × Option Bytes)
+  caps : SortedMap (List UInt64) (State × Option Bytes)
   /-- The paths, newest first. -/
-  paths : List (KeccakState × Option Bytes)
+  paths : List (State × Option Bytes)
 
 /-- `TranscriptReplay.step`, indexed, the paths' bytes cut at `B`. -/
 @[expose] def ReplayFast.step (B : ℕ) (τ : ReplayFast) :
-    PermutationQuery KeccakState × KeccakState → ReplayFast
+    PermutationQuery State × State → ReplayFast
   | (.forward x, y) =>
-    if τ.fwd.contains x.toList then τ
+    if τ.fwd.contains (List.ofFn x.get) then τ
     else
-      match τ.caps.get? (x.toList.drop 17) with
+      match τ.caps.get? ((List.ofFn x.get).drop 17) with
       | some (s, obs) =>
         let p := (y, obs.bind fun bs ↦ cut B (bs ++ blockBytes s x))
-        ⟨τ.fwd.insert x.toList (), τ.inv.insert y.toList (), τ.caps.insert (y.toList.drop 17) p,
+        ⟨τ.fwd.insert (List.ofFn x.get) (), τ.inv.insert (List.ofFn y.get) (),
+          τ.caps.insert ((List.ofFn y.get).drop 17) p,
           p :: τ.paths⟩
-      | none => ⟨τ.fwd.insert x.toList (), τ.inv.insert y.toList (), τ.caps, τ.paths⟩
+      | none =>
+        ⟨τ.fwd.insert (List.ofFn x.get) (), τ.inv.insert (List.ofFn y.get) (), τ.caps, τ.paths⟩
   | (.inverse y, x) =>
-    if τ.inv.contains y.toList then τ
-    else ⟨τ.fwd.insert x.toList (), τ.inv.insert y.toList (), τ.caps, τ.paths⟩
+    if τ.inv.contains (List.ofFn y.get) then τ
+    else ⟨τ.fwd.insert (List.ofFn x.get) (), τ.inv.insert (List.ofFn y.get) (), τ.caps, τ.paths⟩
 
 /-- The replay's start: no edge, the zero state's empty path. -/
 @[expose] def ReplayFast.init : ReplayFast :=
-  let p : KeccakState × Option Bytes := (Vector.replicate 25 0, some [])
-  ⟨.empty, .empty, SortedMap.empty.insert (p.1.toList.drop 17) p, [p]⟩
+  let p : State × Option Bytes := (State.zero, some [])
+  ⟨.empty, .empty, SortedMap.empty.insert ((List.ofFn p.1.get).drop 17) p, [p]⟩
 
 /-- **The Keccak-256 evaluations of at most `L` bytes a transcript holds**, indexed. -/
-@[expose] def keccakEvaluationsFast (T : List (PermutationQuery KeccakState × KeccakState))
+@[expose] def keccakEvaluationsFast (T : List (PermutationQuery State × State))
     (L : ℕ) : List (Bytes × Digest256) :=
   (T.foldl (ReplayFast.step (L + rate)) ReplayFast.init).paths.filterMap fun p ↦
     p.2.bind fun bs ↦ (keccakUnpaddedFast bs).bind fun m ↦
-      if m.length ≤ L then some (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]]) else none
+      if m.length ≤ L then some (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3]) else none
 
 /-! ## The simulation -/
 
 /-- The fast state `τ` simulates the statement's `σ`, the bytes cut at `B`. -/
 structure ReplayFast.Sim (B : ℕ) (σ : TranscriptReplay) (τ : ReplayFast) : Prop where
-  fwd : ∀ x : KeccakState, τ.fwd.contains x.toList = (forwardLookup σ.edges x).isSome
-  inv : ∀ y : KeccakState, τ.inv.contains y.toList = (inverseLookup σ.edges y).isSome
+  fwd : ∀ x : State, τ.fwd.contains (List.ofFn x.get) = (forwardLookup σ.edges x).isSome
+  inv : ∀ y : State, τ.inv.contains (List.ofFn y.get) = (inverseLookup σ.edges y).isSome
   paths : τ.paths = σ.spongePaths.map fun p ↦ (p.1, cut B p.2)
   caps : ∀ c, τ.caps.get? c =
-    (σ.spongePaths.find? fun p ↦ p.1.toList.drop 17 = c).map fun p ↦ (p.1, cut B p.2)
+    (σ.spongePaths.find? fun p ↦ (List.ofFn p.1.get).drop 17 = c).map fun p ↦ (p.1, cut B p.2)
 
 theorem cut_append_bind (B : ℕ) (bs blk : Bytes) :
     (cut B bs).bind (fun bs ↦ cut B (bs ++ blk)) = cut B (bs ++ blk) := by
@@ -151,38 +155,41 @@ theorem cut_append_bind (B : ℕ) (bs blk : Bytes) :
   · simp only [h, ↓reduceIte, Option.bind_none]
     rw [ite_eq_right_iff.2 fun h' ↦ absurd (by simp at h'; omega) h]
 
-theorem contains_insert_toList (s : SortedMap (List UInt64) Unit) (a b : KeccakState) :
-    (s.insert a.toList ()).contains b.toList = (decide (a = b) || s.contains b.toList) := by
+theorem contains_insert_toList (s : SortedMap (List UInt64) Unit) (a b : State) :
+    (s.insert (List.ofFn a.get) ()).contains (List.ofFn b.get) =
+      (decide (a = b) || s.contains (List.ofFn b.get)) := by
   rw [SortedMap.contains_insert]
-  congr 1
-  simp [Vector.toList_inj]
+  have hinj : List.ofFn a.get = List.ofFn b.get ↔ a = b :=
+    ⟨fun h ↦ State.ext_get (congrFun (List.ofFn_inj.mp h)), fun h ↦ h ▸ rfl⟩
+  simp only [hinj]
 
 theorem ReplayFast.Sim.step {B : ℕ} {σ : TranscriptReplay} {τ : ReplayFast} (h : Sim B σ τ)
-    (q : PermutationQuery KeccakState × KeccakState) :
+    (q : PermutationQuery State × State) :
     Sim B (σ.step q) (τ.step B q) := by
   obtain ⟨q, z⟩ := q
   cases q with
   | forward x =>
-    by_cases hx : τ.fwd.contains x.toList
+    by_cases hx : τ.fwd.contains (List.ofFn x.get)
     · have hσ : (forwardLookup σ.edges x).isSome := by rw [← h.fwd]; exact hx
       obtain ⟨y', hy'⟩ := Option.isSome_iff_exists.1 hσ
       simp only [ReplayFast.step, hx, ↓reduceIte, TranscriptReplay.step, hy']
       exact h
     · have hσ : forwardLookup σ.edges x = none := by
         rw [← Option.not_isSome_iff_eq_none, ← h.fwd]; exact hx
-      have hfwd : ∀ w : KeccakState, (τ.fwd.insert x.toList ()).contains w.toList =
+      have hfwd : ∀ w : State, (τ.fwd.insert (List.ofFn x.get) ()).contains (List.ofFn w.get) =
           (forwardLookup ((x, z) :: σ.edges) w).isSome := by
         intro w
         rw [contains_insert_toList, h.fwd, forwardLookup]
         by_cases hw : x = w <;> simp [hw]
-      have hinv : ∀ w : KeccakState, (τ.inv.insert z.toList ()).contains w.toList =
+      have hinv : ∀ w : State, (τ.inv.insert (List.ofFn z.get) ()).contains (List.ofFn w.get) =
           (inverseLookup ((x, z) :: σ.edges) w).isSome := by
         intro w
         rw [contains_insert_toList, h.inv, inverseLookup]
         by_cases hw : z = w <;> simp [hw]
-      have hc := h.caps (x.toList.drop 17)
+      have hc := h.caps ((List.ofFn x.get).drop 17)
       simp only [ReplayFast.step, hx, ↓reduceIte, TranscriptReplay.step, hσ, Bool.false_eq_true]
-      cases hfind : σ.spongePaths.find? (fun p ↦ p.1.toList.drop 17 = x.toList.drop 17) with
+      cases hfind : σ.spongePaths.find?
+          (fun p ↦ (List.ofFn p.1.get).drop 17 = (List.ofFn x.get).drop 17) with
       | none =>
         rw [hfind, Option.map_none] at hc
         simp only [hc]
@@ -193,11 +200,12 @@ theorem ReplayFast.Sim.step {B : ℕ} {σ : TranscriptReplay} {τ : ReplayFast} 
         simp only [hc, cut_append_bind]
         refine ⟨hfwd, hinv, by simp [h.paths, blockBytes], fun c ↦ ?_⟩
         rw [SortedMap.get?_insert, List.find?_cons]
-        by_cases hzc : z.toList.drop 17 = c
-        · simp [hzc, blockBytes]
-        · simp [hzc, h.caps c]
+        generalize (List.ofFn z.get).drop 17 = k
+        by_cases hzc : k = c
+        · simp only [hzc, ↓reduceIte, decide_true, Option.map_some, blockBytes]
+        · simp only [hzc, ↓reduceIte, decide_false, h.caps c]
   | inverse y =>
-    by_cases hy : τ.inv.contains y.toList
+    by_cases hy : τ.inv.contains (List.ofFn y.get)
     · have hσ : (inverseLookup σ.edges y).isSome := by rw [← h.inv]; exact hy
       obtain ⟨x', hx'⟩ := Option.isSome_iff_exists.1 hσ
       simp only [ReplayFast.step, hy, ↓reduceIte, TranscriptReplay.step, hx']
@@ -212,14 +220,14 @@ theorem ReplayFast.Sim.step {B : ℕ} {σ : TranscriptReplay} {τ : ReplayFast} 
         by_cases hw : y = w <;> simp [hw]
 
 theorem ReplayFast.Sim.init (B : ℕ) :
-    Sim B ⟨[], [(Vector.replicate 25 0, [])]⟩ ReplayFast.init := by
+    Sim B ⟨[], [(State.zero, [])]⟩ ReplayFast.init := by
   refine ⟨fun x ↦ by simp [ReplayFast.init, forwardLookup],
     fun y ↦ by simp [ReplayFast.init, inverseLookup], by simp [ReplayFast.init, cut], fun c ↦ ?_⟩
   simp only [ReplayFast.init, SortedMap.get?_insert, SortedMap.get?_empty,
     List.find?_cons, List.find?_nil]
   by_cases hc : ([0, 0, 0, 0, 0, 0, 0, 0] : List UInt64) = c <;> simp [hc, cut]
 
-theorem ReplayFast.Sim.foldl {B : ℕ} (T : List (PermutationQuery KeccakState × KeccakState))
+theorem ReplayFast.Sim.foldl {B : ℕ} (T : List (PermutationQuery State × State))
     {σ : TranscriptReplay} {τ : ReplayFast} (h : Sim B σ τ) :
     Sim B (T.foldl TranscriptReplay.step σ) (T.foldl (ReplayFast.step B) τ) := by
   induction T generalizing σ τ with
@@ -238,7 +246,7 @@ theorem length_le_of_keccakUnpadded {bs m : Bytes} (h : keccakUnpadded bs = some
   omega
 
 /-- **The indexed evaluations are the statement's of at most `L` bytes.** -/
-theorem keccakEvaluationsFast_eq (T : List (PermutationQuery KeccakState × KeccakState))
+theorem keccakEvaluationsFast_eq (T : List (PermutationQuery State × State))
     (L : ℕ) :
     keccakEvaluationsFast T L =
       (keccakEvaluationsOfTranscript T).filter fun e ↦ decide (e.1.length ≤ L) := by

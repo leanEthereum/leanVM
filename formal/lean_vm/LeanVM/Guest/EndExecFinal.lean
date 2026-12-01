@@ -25,6 +25,8 @@ public import LeanVM.Guest.Budget.MainExact
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResGaps
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -157,9 +159,9 @@ theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) 
     (hon : ∀ child ∈ w.children,
       let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement)
       (∃ (execution : Execution guestProgram) (ρ : ℕ),
-        LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram input execution ρ (2 ^ 35) =
+        LeanVM.Prover.prove (m := Id) keccakF guestProgram input execution ρ (2 ^ 35) =
           some child.proof) ∧
-      leanVmVerifier (m := Id) keccakF1600 guestProgram input child.proof = true) :
+      leanVmVerifier (m := Id) keccakF guestProgram input child.proof = true) :
     ∃ execution, guestExecution guestProgram s w = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧

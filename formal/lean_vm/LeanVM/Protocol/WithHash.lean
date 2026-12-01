@@ -14,6 +14,8 @@ public import LeanVM.Protocol.RunWithHash
 public import Statement.LeanVm
 public import CompPoly.Univariate.Basic
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The verifier, the prover and the experiments with a hash of their own
 
@@ -69,7 +71,7 @@ end Monadic
 
 section Run
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
 
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
 so far: the scalars and the openings the proof holds from there on, or `none` if a proof-of-work
@@ -109,7 +111,7 @@ def runFromWithHash (fuel : ℕ) {α β : Type} :
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
 proof-of-work search finds no nonce below `fuel`. -/
-def runScriptWithHash (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : KeccakState)
+def runScriptWithHash (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : State)
     (fuel : ℕ) :
     m (Option Proof) := do
   let r ← runFromWithHash H F fuel P (some S) ⟨seed, [], none⟩ []
@@ -121,7 +123,7 @@ end Run
 `2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution
 within the cap, an invalid rate, or a proof-of-work search that finds no nonce. -/
 def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState)
+    (F : State → m State)
     (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option
         Proof) :=
   match witness? prog input t with
@@ -148,7 +150,7 @@ open scoped ENNReal
 /-- **The leanVM verifier**, for a hash function `H` and a permutation `F` in any monad `m`: does
 `proof` show that `prog` runs on `input`? -/
 def verifierWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState)
+    (F : State → m State)
     (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : m Bool :=
   verifyWithHash H F (bytecodeWords prog) (publicInputDigest input) proof
 
@@ -158,14 +160,14 @@ def verifierWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
 digests (queries `.inl x`), and Keccak-f[1600], a function from states to states (queries
 `.inr s`). What answers them is the model's (`keccakCallsOverRandomPermutation`, below: the sponge
 over a random permutation, and the permutation). -/
-abbrev KeccakCalls : OracleSpec (Bytes ⊕ KeccakState) :=
-  (Bytes →ₒ Digest256) + (KeccakState →ₒ KeccakState)
+abbrev KeccakCalls : OracleSpec (Bytes ⊕ State) :=
+  (Bytes →ₒ Digest256) + (State →ₒ State)
 
 /-- A call to the hash. -/
 def callKeccak256 (x : Bytes) : OracleComp KeccakCalls Digest256 := liftM (KeccakCalls.query (.inl x))
 
 /-- A call to the permutation. -/
-def callKeccakF1600 (s : KeccakState) : OracleComp KeccakCalls KeccakState :=
+def callKeccakF1600 (s : State) : OracleComp KeccakCalls State :=
   liftM (KeccakCalls.query (.inr s))
 
 
@@ -188,29 +190,29 @@ def proverWithHash : HonestProverWithHash :=
 
 /-- `π x`: a forward query to the lazily sampled uniform permutation
 (`Common.lazyRandomPermutation`), whose state is the edges `(x, π x)` fixed so far, newest first.
-The model's oracle is `permutationOracleSpec KeccakState`: `π` and `π⁻¹` on Keccak states, a query
+The model's oracle is `permutationOracleSpec State`: `π` and `π⁻¹` on Keccak states, a query
 `.forward x` or `.inverse y`. -/
-noncomputable def lazyPermutationForward (x : KeccakState) :
-    StateT (PermutationEdges KeccakState) ProbComp KeccakState :=
+noncomputable def lazyPermutationForward (x : State) :
+    StateT (PermutationEdges State) ProbComp State :=
   Common.lazyRandomPermutation (.forward x)
 
 /-- **The verifier's calls (`KeccakCalls`) in the random-permutation model**: Keccak-256 is the
 sponge over the random permutation, Keccak-f[1600] is the random permutation. -/
 noncomputable def keccakCallsOverRandomPermutation :
-    QueryImpl KeccakCalls (StateT (PermutationEdges KeccakState) ProbComp)
+    QueryImpl KeccakCalls (StateT (PermutationEdges State) ProbComp)
   | .inl x => keccak256With lazyPermutationForward x
   | .inr s => lazyPermutationForward s
 
 /-! ### The experiment -/
 
 /-- A transcript: queries to `π` and `π⁻¹` with their answers, oldest first. -/
-abbrev PermutationTranscript : Type := List (Common.PermutationQuery KeccakState × KeccakState)
+abbrev PermutationTranscript : Type := List (Common.PermutationQuery State × State)
 
 /-- The adversary's oracles: a coin is uniform and not recorded; `π` and `π⁻¹` are the lazily
 sampled permutation, each query and its answer appended to the transcript. -/
 noncomputable def loggedRandomPermutationOracles :
     QueryImpl Common.RandomPermutationOracles
-      (StateT (PermutationEdges KeccakState × PermutationTranscript) ProbComp)
+      (StateT (PermutationEdges State × PermutationTranscript) ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr q => StateT.mk fun s ↦
     (fun r ↦ (r.1, (r.2, s.2 ++ [(q, r.1)]))) <$> (Common.lazyRandomPermutation q).run s.1

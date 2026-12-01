@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Whir.RoundSound
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A fold round, honestly
 
@@ -25,23 +27,23 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## The honest values -/
 
 /-- Cell `i` of a state. -/
-def rdCell (S : KeccakState) (i : ℕ) : E := cellsOfState S false ⟨i % 13, Nat.mod_lt _ (by omega)⟩
+def rdCell (S : State) (i : ℕ) : E := cellsOfState S false ⟨i % 13, Nat.mod_lt _ (by omega)⟩
 
 /-- The four scalars' permutation. -/
-def rdS1 (as xs : List E) : KeccakState :=
+def rdS1 (as xs : List E) : State :=
   (⟨as.take 5, [(xs.getD 0 0, dsObserve), (xs.getD 1 0, dsObserve), (xs.getD 2 0, dsObserve),
     (xs.getD 3 0, dsObserve)]⟩ : Fs).perm
 
 /-- The nonce's permutation. -/
-def rdS3 (as xs : List E) : KeccakState :=
+def rdS3 (as xs : List E) : State :=
   (⟨capOf (rdS1 as xs), [(xs.getD 4 0, dsPowNonce)]⟩ : Fs).perm
 
 /-- `β`'s permutation. -/
-def rdS4 (as xs : List E) : KeccakState := (⟨capOf (rdS3 as xs), []⟩ : Fs).perm
+def rdS4 (as xs : List E) : State := (⟨capOf (rdS3 as xs), []⟩ : Fs).perm
 
 /-! ## The meaning's sponges -/
 
-theorem rdCell_eq (S : KeccakState) (c : Fin 13) : rdCell S c.val = cellsOfState S false c := by
+theorem rdCell_eq (S : State) (c : Fin 13) : rdCell S c.val = cellsOfState S false c := by
   unfold rdCell
   congr 1
   exact Fin.ext (Nat.mod_eq_of_lt c.isLt)

@@ -2,11 +2,13 @@ module
 
 public import LeanVM.Ram.Price.Extractor.AsmKit
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Price models: Keccak-f
 
 The models (`AsmKit.lean`) of Keccak-f as the run computes it (`AS/Fast/Keccak.lean`): a lane
-(`Keccak.lane`, an array's entry), a rotation (`rot`), θ, ρπ, χι, a round, the `24` rounds.
+(`State.getD`, an array's entry), a rotation (`rot`), θ, ρπ, χι, a round, the `24` rounds.
 Every function here runs on a fixed shape, so each model is a constant (`keccak_eq`). ρπ reads
 each lane's source and rotation from two arrays (`piTable`, `rhoTable`), two entries a lane.
 -/
@@ -17,7 +19,7 @@ open LeanVM.Ram.Price
 
 @[expose] public section
 
-/-- `Keccak.lane a i`: the call, the entry. -/
+/-- `State.getD a i`: the call, the entry. -/
 def laneM : ℕ := call 2 + get + body
 
 /-- `rot x n`: the test, two conversions, the shifts (`3` and `2` words), the difference, the

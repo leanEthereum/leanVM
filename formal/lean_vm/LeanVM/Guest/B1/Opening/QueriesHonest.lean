@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Opening.QueriesMain
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # One query's honest values
 
@@ -265,7 +267,7 @@ def P (m : ℕ) : E :=
 /-- The leaf hash's state before block `k`, as the cells block `k - 1` writes. -/
 def leafO : ℕ → Fin 13 → E
   | 0, _ => 0
-  | k + 1, c => cellsOfState (keccakF1600 (stateOfCells (fun c' ↦
+  | k + 1, c => cellsOfState (keccakF (stateOfCells (fun c' ↦
       if k = 0 then (if c'.val < 9 then d.P c'.val else 0)
       else if c'.val < 9 then leafO k c' + d.P (17 * k / 2 + c'.val) else leafO k c')
       (inLayout k))) (outLayout d.s.B k) c

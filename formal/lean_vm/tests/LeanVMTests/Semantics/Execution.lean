@@ -1,6 +1,8 @@
 import LeanVM.Semantics.Lemmas
 import LeanVM.Semantics.KeccakCells
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Tests: steps, runs, and valid executions
 
@@ -485,7 +487,7 @@ theorem keccak_reads (out0 : E) :
 
 /-- Keccak-f[1600] of the row's input cells, in the odd layout, is `kOut`: one kernel evaluation
 of the permutation, which the four rows below share. -/
-theorem kOut_eq : ∀ c : Fin 13, cellsOfState (keccakF1600 (stateOfCells kIn false)) true c = kOut c := by
+theorem kOut_eq : ∀ c : Fin 13, cellsOfState (keccakF (stateOfCells kIn false)) true c = kOut c := by
   decide +kernel
 
 /-- The row steps: the cells are a Keccak-f[1600] permutation, even layout in, odd layout out. -/

@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.VerifySub.CompleteSpec
 public import LeanVM.Guest.B1.VerifySub.Sizes
 public import LeanVM.Protocol.Compile.RunPure
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The segments of an honest child's run
 
@@ -49,7 +51,7 @@ theorem runId_readE {st : VerifierProgramState} {x : E} {st' : VerifierProgramSt
   | _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
   | y :: ys, none, h =>
     have e : runId VerifierProgram.readScalar ⟨⟨S, P, none⟩, y :: ys, os, R⟩ =
-        some (y, ⟨Id.run (Compile.absorb keccakF1600 ⟨S, P, none⟩ y dsObserve), ys, os, R⟩) := rfl
+        some (y, ⟨Id.run (Compile.absorb keccakF ⟨S, P, none⟩ y dsObserve), ys, os, R⟩) := rfl
     rw [e, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨rfl, rfl⟩
@@ -201,7 +203,7 @@ theorem readOnly_readSizes (bytecode : List K) : ReadOnly (readAnnouncedSizes by
 /-- A run that only reads returns what the stream gives, whatever the hashes and the sponge with
 nothing waiting. -/
 theorem ReadOnlyA.run_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p →
-    ∀ (H H' : Bytes → Id Digest256) (F F' : KeccakState → Id KeccakState) (sp sp' : Sponge),
+    ∀ (H H' : Bytes → Id Digest256) (F F' : State → Id State) (sp sp' : Sponge),
       sp.ground = none → sp'.ground = none → ∀ (T : List E)
       (O O' : List (List Opening)) (R R' : List (Digest256 × ℕ × ℕ)),
       (Id.run (Compile.runWithHash (m := Id) H F p ⟨sp, T, O, R⟩)).map (·.1) =
@@ -231,7 +233,7 @@ theorem announced_eq {bytecode : List K} {sp : Sponge} (hg : sp.ground = none) {
     (h : runId (readAnnouncedSizes bytecode) ⟨sp, T, O, R⟩ = some ((L, r), st')) :
     Verifier.announcedLayoutAndRate bytecode T = some (L, r) := by
   have e := ReadOnlyA.run_eq _ ((readOnly_iff _).1 (readOnly_readSizes bytecode))
-    (fun _ ↦ default) keccak256 (fun _ ↦ default) keccakF1600 ⟨default, [], none⟩ sp rfl hg T [] O
+    (fun _ ↦ default) keccak256 (fun _ ↦ State.zero) keccakF ⟨State.zero, [], none⟩ sp rfl hg T [] O
     [] R
   unfold Verifier.announcedLayoutAndRate
   rw [runPure_eq_withHash, e]
@@ -245,8 +247,8 @@ theorem announced_eq {bytecode : List K} {sp : Sponge} (hg : sp.ground = none) {
 theorem commitStack_runId {μ r : ℕ} {st : VerifierProgramState} {u : Unit}
     {st' : VerifierProgramState} (h : runId (commitStack μ r) st = some (u, st')) :
     ∃ x0 x1 : E, st.stream = x0 :: x1 :: st'.stream ∧ st.sponge.ground = none ∧
-      st'.sponge = Id.run (Compile.absorb keccakF1600
-        (Id.run (Compile.absorb keccakF1600 st.sponge x0 dsObserve)) x1 dsObserve) ∧
+      st'.sponge = Id.run (Compile.absorb keccakF
+        (Id.run (Compile.absorb keccakF st.sponge x0 dsObserve)) x1 dsObserve) ∧
       st'.roots = st.roots ++ [(digestFromHalves (x0, x1), Whir.stackShape μ r)] ∧
       st'.openings = st.openings := by
   cases hc : Whir.ladder μ r with
@@ -270,7 +272,7 @@ theorem commitStack_runId {μ r : ℕ} {st : VerifierProgramState} {u : Unit}
       | x0 :: x1 :: xs, none, h =>
         have e : runId (VerifierProgram.readCommitment (Whir.stackShape μ r).1
             (Whir.stackShape μ r).2) ⟨⟨S, P, none⟩, x0 :: x1 :: xs, os, R⟩ =
-            some ((), ⟨Id.run (Compile.absorb keccakF1600 (Id.run (Compile.absorb keccakF1600
+            some ((), ⟨Id.run (Compile.absorb keccakF (Id.run (Compile.absorb keccakF
               ⟨S, P, none⟩ x0 dsObserve)) x1 dsObserve), xs, os,
               R ++ [(digestFromHalves (x0, x1), (Whir.stackShape μ r).1,
                 (Whir.stackShape μ r).2)]⟩) := rfl
@@ -281,7 +283,7 @@ theorem commitStack_runId {μ r : ℕ} {st : VerifierProgramState} {u : Unit}
 /-! ## The segments -/
 
 /-- The carried sponge the child's run starts from. -/
-def seedFs (seed pi : Digest256) : Fs := ⟨capOf (keccakF1600 (seedInput seed pi)), []⟩
+def seedFs (seed pi : Digest256) : Fs := ⟨capOf (keccakF (seedInput seed pi)), []⟩
 
 /-- The announced words: the memory's log-size, the six row counts, the rate. -/
 def sizeWords (logMem : ℕ) (rowsN : List ℕ) (rate : ℕ) : List E :=
@@ -425,7 +427,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (see
     exact (List.append_cancel_right this).symm
   subst exs1
   have hann : Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (L, r) :=
-    announced_eq (sp := ⟨keccakF1600 (seedInput seed (Node.statementDigest seed c.statement)), [],
+    announced_eq (sp := ⟨keccakF (seedInput seed (Node.statementDigest seed c.statement)), [],
       none⟩) rfl hA
   have hmu20 : 20 ≤ L.stackLog := hmu L r hann
   -- the stack's root
@@ -474,7 +476,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (see
   set s7 := Tables.fsOfT st8.sponge with hs7
   have hc8 : s7.Carries st8.sponge := carries_fsOfT hg8
   obtain ⟨hlam, -⟩ := carries_squeeze hc8
-  have hsq : Id.run (squeeze keccakF1600 st8.sponge) = (s7.squeeze.1, ⟨s7.perm, [], none⟩) := by
+  have hsq : Id.run (squeeze keccakF st8.sponge) = (s7.squeeze.1, ⟨s7.perm, [], none⟩) := by
     rw [Keccak.squeeze_id st8.sponge hg8, perm_eq hc8]
     rfl
   rw [hsq] at hW hacc
@@ -511,8 +513,8 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (see
     rw [verifyStackedOpening_split, queryStepsOf_bind _ _ _ _ _ hreq]
     refine List.mem_append_right _ ?_
     change b ∈ Limits.queryStepsOf ((Whir.whirOpen L.stackLog r (batchTarget
-      (stackClaims L kc.1 rs.1 rs.2 ood) (Id.run (squeeze keccakF1600 sp8)).1)).bind _)
-      ⟨(Id.run (squeeze keccakF1600 sp8)).2, stream8, c.proof.openings, _⟩
+      (stackClaims L kc.1 rs.1 rs.2 ood) (Id.run (squeeze keccakF sp8)).1)).bind _)
+      ⟨(Id.run (squeeze keccakF sp8)).2, stream8, c.proof.openings, _⟩
     rw [hsq, queryStepsOf_bind _ _ _ _ _ hW]
     exact List.mem_append_left _ hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,

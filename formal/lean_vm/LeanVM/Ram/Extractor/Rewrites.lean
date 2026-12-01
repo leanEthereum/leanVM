@@ -7,6 +7,8 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 import all LeanVM.Protocol.Extraction.Fast.Lookup
 import all LeanVM.Protocol.Extraction.Fast.Replay
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The fast extractor's data and rewrites
 
@@ -49,7 +51,7 @@ theorem decideKeccakCells (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13
     {inst : Decidable (KeccakCellsRelation input inOdd output outOdd outCells)} :
     @decide (KeccakCellsRelation input inOdd output outOdd outCells) inst =
       decide (∀ c : Fin 13, outCells.cellCount ≤ c.val ∨
-          output c = cellsOfState (keccakF1600 (stateOfCells input inOdd)) outOdd c) :=
+          output c = cellsOfState (keccakF (stateOfCells input inOdd)) outOdd c) :=
   decide_eq_decide.2 (forall_congr' fun _ ↦ by rw [imp_iff_not_or, Nat.not_lt])
 
 open LeanVM.Semantics LeanVM.Arithmetization in

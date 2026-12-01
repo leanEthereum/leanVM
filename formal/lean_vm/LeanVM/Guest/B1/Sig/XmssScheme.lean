@@ -23,6 +23,8 @@ public import Common.WithHash
 public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # leanXMSS over cells
 
@@ -60,7 +62,7 @@ def xv (x : E) : BitVec 128 := cellVal x
 /-! ## The hash -/
 
 /-- leanXMSS's hash over Keccak-f[1600], as a function of lanes. -/
-def xF (lanes : Array UInt64) : Lanes4 := Id.run (LeanXmss.xmssHash (m := Id) keccakF1600 lanes)
+def xF (lanes : Array UInt64) : Lanes4 := Id.run (LeanXmss.xmssHash (m := Id) keccakF lanes)
 
 /-- The hash `f` is Keccak-256 of the lanes' bytes. -/
 def XH (f : Array UInt64 → Lanes4) : Prop :=
@@ -69,7 +71,7 @@ def XH (f : Array UInt64 → Lanes4) : Prop :=
 theorem xh_keccak : XH xF := KeccakEthLib.xmssHash_keccakF1600
 
 theorem xmssHash_eq_pureHash :
-    LeanXmss.xmssHash (m := Id) keccakF1600 = Xmss.pureHash xF := rfl
+    LeanXmss.xmssHash (m := Id) keccakF = Xmss.pureHash xF := rfl
 
 /-- The layer of number `n`: the bottom for `0`, the top otherwise. -/
 def lyr (n : Nat) : Xmss.Layer := if n = 0 then .bottom else .top

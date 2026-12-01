@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.CLvMsg
 public import LeanVM.Guest.B1.Whir.CAtoms
 public import LeanVM.Guest.B1.Whir.CRoundsA
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A non-final level's message, honestly
 
@@ -35,7 +37,7 @@ def spfRets (cap msg : List E) (n1 : E) (n : ℕ) : List E :=
   ((⟨capOf (omState cap msg (some n1)), []⟩ : Fs).squeezeN (n - 1)).2.cap
 
 /-- The query nonce's permutation after the OOD value. -/
-def commitS (cap msg : List E) (n1 : E) (n : ℕ) (y0 nq : E) : KeccakState :=
+def commitS (cap msg : List E) (n1 : E) (n : ℕ) (y0 nq : E) : State :=
   ((⟨spfRets cap msg n1 n, []⟩ : Fs).absorbAll [y0] dsObserve).nonceState nq
 
 theorem squeezeN_cap_length : ∀ (n : ℕ) (s : Fs), s.cap.length = 5 →

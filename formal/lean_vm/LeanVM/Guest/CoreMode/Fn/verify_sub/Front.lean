@@ -14,6 +14,8 @@ public import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `verify_sub`'s front, read
 
@@ -49,7 +51,7 @@ theorem runsTo_reads {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List
     {Q : α → Prop} (hR : Child.Reads p n Q) (h : RunsTo p s xs a s') {sp : Sponge} (hc : s.Carries sp) :
     xs.length ≤ n ∧ ∃ sp', s'.Carries sp' := by
   obtain ⟨sp', hc', hrun⟩ := h sp hc [] [] []
-  obtain ⟨ys, hys, hl⟩ := Child.run_reads keccak256 keccakF1600 hR hrun
+  obtain ⟨ys, hys, hl⟩ := Child.run_reads keccak256 keccakF hR hrun
   simp only [List.append_nil] at hys
   rw [hys]
   exact ⟨hl, sp', hc'⟩
@@ -131,7 +133,7 @@ theorem front_carried {bytecode : List K} {C : CallRel} {rd : Reader} {σ : Val}
     (F : VerifySub.VsFront bytecode C rd σ) :
     ∃ sp, (⟨[σ (.n (val% «verify_sub» "nxt[8]@19")), σ (.n (val% «verify_sub» "nxt[9]@19")), σ (.n (val% «verify_sub» "nxt[10]@19")), σ (.n (val% «verify_sub» "nxt[11]@19")), σ (.n (val% «verify_sub» "nxt[12]@19"))], []⟩ : Fs).Carries sp := by
   have h0 : (⟨[σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))], []⟩ : Fs).Carries
-      ⟨keccakF1600 (seedInput F.seed F.pi), [], none⟩ := ⟨F.hcap0.symm, rfl, rfl⟩
+      ⟨keccakF (seedInput F.seed F.pi), [], none⟩ := ⟨F.hcap0.symm, rfl, rfl⟩
   obtain ⟨sp1, h1⟩ := carries_absorbAll (VerifySub.vsWords σ) dsObserve h0
   rw [F.habs1] at h1
   have h2 := carries_absorb (carries_absorb h1 (σ (.n (val% «verify_sub» "x@9"))) dsObserve) (σ (.n (val% «verify_sub» "x@10"))) dsObserve

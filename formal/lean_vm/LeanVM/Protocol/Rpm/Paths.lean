@@ -13,6 +13,8 @@ import Statement.LeanVm
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Extraction.Extractor
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -62,41 +64,40 @@ theorem getD_toBytes_cap (s : Common.KState) (j : ℕ) (hj : j < 64) :
   simp
 
 /-- **Two lane states share their bytes' capacity iff they share lanes `17 … 24`.** -/
-theorem cap_toRpm_iff (a b : KeccakState) :
-    (KState.toRpm a).2 = (KState.toRpm b).2 ↔ a.toList.drop 17 = b.toList.drop 17 := by
+theorem cap_toRpm_iff (a b : State) :
+    (KState.toRpm a).2 = (KState.toRpm b).2 ↔
+      (List.ofFn a.get).drop 17 = (List.ofFn b.get).drop 17 := by
+  have hea : ∀ (s : State) (i : ℕ) (hi : i < 25),
+      s.get ⟨i, hi⟩ = littleEndianLane (KState.toRpm s).toBytes i := fun s i hi ↦ by
+    calc s.get ⟨i, hi⟩ = (KState.ofRpm (KState.toRpm s)).get ⟨i, hi⟩ := by rw [ofRpm_toRpm]
+      _ = _ := by rw [KState.ofRpm, State.get_ofFn]
   constructor
   · intro h
-    have hl : ∀ i (hi : 17 ≤ i) (hi' : i < 25), a[i] = b[i] := by
+    have hl : ∀ i (hi : 17 ≤ i) (hi' : i < 25), a.get ⟨i, hi'⟩ = b.get ⟨i, hi'⟩ := by
       intro i hi hi'
-      have ea : a[i] = littleEndianLane (KState.toRpm a).toBytes i := by
-        conv_lhs => rw [← ofRpm_toRpm a]
-        simp [KState.ofRpm]
-      have eb : b[i] = littleEndianLane (KState.toRpm b).toBytes i := by
-        conv_lhs => rw [← ofRpm_toRpm b]
-        simp [KState.ofRpm]
-      rw [ea, eb]
+      rw [hea a i hi', hea b i hi']
       refine leLane_congr fun k hk ↦ ?_
       rw [show 8 * i + k = 136 + (8 * i + k - 136) by omega, getD_toBytes_cap _ _ (by omega),
         getD_toBytes_cap _ _ (by omega), h]
     refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
-    simp only [List.getElem_drop, Vector.getElem_toList]
-    simp only [List.length_drop, Vector.length_toList] at h1
+    simp only [List.length_drop, List.length_ofFn] at h1
+    simp only [List.getElem_drop, List.getElem_ofFn]
     exact hl (17 + j) (by omega) (by omega)
   · intro h
     refine Vector.ext fun j hj ↦ ?_
     rw [toRpm_snd _ _ hj, toRpm_snd _ _ hj]
-    have e : a[(136 + j) / 8] = b[(136 + j) / 8] := by
+    have e : a.get ⟨(136 + j) / 8, by omega⟩ = b.get ⟨(136 + j) / 8, by omega⟩ := by
       have := congrArg (fun l : List UInt64 ↦ l[(136 + j) / 8 - 17]?) h
-      simp only [List.getElem?_drop, Vector.getElem?_toList] at this
+      simp only [List.getElem?_drop, List.getElem?_ofFn] at this
       rw [show 17 + ((136 + j) / 8 - 17) = (136 + j) / 8 by omega] at this
-      simpa [Vector.getElem?_eq_getElem (show (136 + j) / 8 < 25 by omega)] using this
+      simpa [show (136 + j) / 8 < 25 by omega] using this
     rw [e]
 
 /-- Byte `j` of the block that takes `toRpm s` to `toRpm x`: the XOR of their bytes `j`. -/
-theorem toBytes_blockTo_getD (s x : KeccakState) (j : ℕ) (hj : j < 136) :
+theorem toBytes_blockTo_getD (s x : State) (j : ℕ) (hj : j < 136) :
     (Common.KBlock.toBytes (Common.blockTo (KState.toRpm s) (KState.toRpm x))).getD j 0 =
-      (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 ^^^
-        (wordBytes (x[j / 8]'(by omega))).getD (j % 8) 0 := by
+      (wordBytes (s.get ⟨j / 8, by omega⟩)).getD (j % 8) 0 ^^^
+        (wordBytes (x.get ⟨j / 8, by omega⟩)).getD (j % 8) 0 := by
   simp only [Common.KBlock.toBytes, Common.blockTo, Common.rxor]
   by_cases hj' : j < 32
   · rw [List.getD_append _ _ _ _ (by simpa using hj'), List.getD_eq_getElem _ _ (by simpa using hj'),
@@ -111,11 +112,11 @@ theorem toBytes_blockTo_getD (s x : KeccakState) (j : ℕ) (hj : j < 136) :
     simp only [show 32 + (j - 32) = j by omega]
 
 /-- The bytes of the block that takes `toRpm s` to `toRpm x`: the bytes of their rates' XOR. -/
-theorem toBytes_blockTo (s x : KeccakState) :
+theorem toBytes_blockTo (s x : State) :
     Common.KBlock.toBytes (Common.blockTo (KState.toRpm s) (KState.toRpm x)) =
-      (List.range 17).flatMap fun i ↦ wordBytes (Keccak.lane s i ^^^ Keccak.lane x i) := by
-  have hr : ((List.range 17).flatMap fun i ↦ wordBytes (Keccak.lane s i ^^^ Keccak.lane x i)) =
-      lanesBytes ((List.range 17).map fun i ↦ Keccak.lane s i ^^^ Keccak.lane x i) := by
+      (List.range 17).flatMap fun i ↦ wordBytes (State.getD s i ^^^ State.getD x i) := by
+  have hr : ((List.range 17).flatMap fun i ↦ wordBytes (State.getD s i ^^^ State.getD x i)) =
+      lanesBytes ((List.range 17).map fun i ↦ State.getD s i ^^^ State.getD x i) := by
     simp [lanesBytes, List.flatMap_map]
   rw [hr]
   refine List.ext_getElem (by simp [Common.KBlock.toBytes]) fun j h1 h2 ↦ ?_
@@ -123,19 +124,23 @@ theorem toBytes_blockTo (s x : KeccakState) :
   rw [← List.getD_eq_getElem _ (0 : UInt8) h1, ← List.getD_eq_getElem _ (0 : UInt8) h2,
     toBytes_blockTo_getD s x j hj, getD_lanesBytes _ _ (by simp; omega)]
   simp only [List.getElem_map, List.getElem_range]
-  rw [lane_eq_getElem s _ (by omega), lane_eq_getElem x _ (by omega),
-    wordBytes_xor_getD _ _ _ (by omega)]
+  rw [wordBytes_xor_getD _ _ _ (by omega)]
+  rfl
 
 /-- The digest of a path's last state: its first four lanes are the digest bytes read on lanes. -/
 theorem digest_ofRpm (s : Common.KState) :
-    (#v[(KState.ofRpm s)[0], (KState.ofRpm s)[1], (KState.ofRpm s)[2], (KState.ofRpm s)[3]] :
+    (#v[(KState.ofRpm s).get 0, (KState.ofRpm s).get 1, (KState.ofRpm s).get 2,
+        (KState.ofRpm s).get 3] :
       Digest256) = Digest256.ofRpm s.1.1 := by
-  have e : ∀ i (hi : i < 4), (KState.ofRpm s)[i] = littleEndianLane s.1.1.toList i := by
+  have e : ∀ i (hi : i < 4), (KState.ofRpm s).get ⟨i, by omega⟩ = littleEndianLane s.1.1.toList i := by
     intro i hi
-    rw [KState.ofRpm, Vector.getElem_ofFn]
+    rw [KState.ofRpm, State.get_ofFn]
     show littleEndianLane (s.1.1.toList ++ s.1.2.toList ++ s.2.toList) i = _
     rw [List.append_assoc, leLane_append_left _ _ _ (by simp only [Vector.length_toList]; omega)]
-  rw [e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num), e 3 (by norm_num)]
+  rw [show (KState.ofRpm s).get 0 = _ from e 0 (by norm_num),
+    show (KState.ofRpm s).get 1 = _ from e 1 (by norm_num),
+    show (KState.ofRpm s).get 2 = _ from e 2 (by norm_num),
+    show (KState.ofRpm s).get 3 = _ from e 3 (by norm_num)]
   rfl
 
 /-! ## The padding -/
@@ -249,7 +254,7 @@ def replayOf (σ : KSimB) : TranscriptReplay :=
   ⟨projLog σ.edges, σ.chains.map fun p ↦ (KState.ofRpm p.1, Common.blocksToBytes p.2)⟩
 
 /-- **One step of the lane bookkeeping is one step of the byte bookkeeping, read on lanes.** -/
-theorem step_replayOf (σ : KSimB) (e : Common.PermutationQuery KeccakState × KeccakState) :
+theorem step_replayOf (σ : KSimB) (e : Common.PermutationQuery State × State) :
     TranscriptReplay.step (replayOf σ) e =
       replayOf (Common.replayStep σ (permQueryToRpm e.1, KState.toRpm e.2)) := by
   obtain ⟨q, y⟩ := e
@@ -260,7 +265,7 @@ theorem step_replayOf (σ : KSimB) (e : Common.PermutationQuery KeccakState × K
     simp only [TranscriptReplay.step, replayOf, permQueryToRpm, Common.replayStep, projLog, hl]
     rcases hf : Common.forwardLookup σ.edges (KState.toRpm x) with _ | z
     · simp only [Option.map_none, List.find?_map]
-      have hP : ((fun p : KeccakState × Bytes ↦ decide (p.1.toList.drop 17 = x.toList.drop 17)) ∘
+      have hP : ((fun p : State × Bytes ↦ decide ((List.ofFn p.1.get).drop 17 = (List.ofFn x.get).drop 17)) ∘
           fun p : Common.KState × List Common.KBlock ↦ (KState.ofRpm p.1, Common.blocksToBytes p.2)) =
             fun p ↦ decide (p.1.2 = (KState.toRpm x).2) := by
         funext p
@@ -293,19 +298,19 @@ theorem foldl_replayOf (T : PermutationTranscript) (σ : KSimB) :
     simp only [List.foldl_cons, List.map_cons, step_replayOf, ih]
 
 theorem replayOf_init :
-    replayOf (Common.SimState.init Common.KState.zero) = ⟨[], [(Vector.replicate 25 0, [])]⟩ := by
+    replayOf (Common.SimState.init Common.KState.zero) = ⟨[], [(State.zero, [])]⟩ := by
   simp [replayOf, Common.SimState.init, projLog, logMap, ofRpm_zero, Common.blocksToBytes]
 
 theorem foldl_replay (T : PermutationTranscript) :
-    T.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩ =
+    T.foldl TranscriptReplay.step ⟨[], [(State.zero, [])]⟩ =
       replayOf (Common.replay Common.KState.zero
         (T.map fun e ↦ (permQueryToRpm e.1, KState.toRpm e.2))) := by
   rw [← replayOf_init, foldl_replayOf]
   rfl
 
 theorem transcriptPaths_def (T : PermutationTranscript) :
-    keccakEvaluationsOfTranscript T = (T.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩).spongePaths.filterMap
-      fun p ↦ (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]]) := rfl
+    keccakEvaluationsOfTranscript T = (T.foldl TranscriptReplay.step ⟨[], [(State.zero, [])]⟩).spongePaths.filterMap
+      fun p ↦ (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3]) := rfl
 
 theorem transcriptPathsB_def (T : PermutationTranscript) :
     transcriptPathsB T = (Common.replay Common.KState.zero
@@ -314,7 +319,7 @@ theorem transcriptPathsB_def (T : PermutationTranscript) :
 
 theorem chains_paths (σ : KSimB) :
     (replayOf σ).spongePaths.filterMap
-        (fun p ↦ (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]])) =
+        (fun p ↦ (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3])) =
       (σ.chains.filterMap fun p ↦ (Common.keccakUnpad p.2).map fun m ↦ (m, p.1.1.1)).map
         fun p ↦ (p.1, Digest256.ofRpm p.2) := by
   simp only [replayOf, List.filterMap_map, List.map_filterMap]

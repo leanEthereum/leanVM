@@ -15,6 +15,8 @@ import LeanVM.Guest.Word
 import LeanVM.Semantics.KeccakCells
 public import Mathlib.Data.List.GetD
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The cells of a Keccak state
 
@@ -188,23 +190,20 @@ def laneCell (odd : Bool) (l : Fin 25) : Fin 13 := ⟨laneCellIdx odd l, laneCel
 def laneLimb (odd : Bool) (l : ℕ) : Fin 2 := ⟨laneLimbIdx odd l, laneLimbIdx_lt odd l⟩
 
 private theorem lane_stateOfCells_nat (cells : Fin 13 → E) (odd : Bool) (l : ℕ) (hl : l < 25) :
-    Keccak.lane (stateOfCells cells odd) l =
+    State.getD (stateOfCells cells odd) l =
       ((cells ⟨laneCellIdx odd l, laneCellIdx_lt odd hl⟩).limb (laneLimb odd l)).lane := by
-  cases odd <;>
-  · simp only [stateOfCells, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.foldl,
-      cellLanes]
-    interval_cases l <;> simp [Keccak.lane, laneCellIdx, laneLimbIdx, laneLimb]
+  cases odd <;> interval_cases l <;> rfl
 
 /-- **Where the cells hold each lane**: lane `l` of the state thirteen cells hold is limb
 `laneLimb odd l` of cell `laneCell odd l`. -/
 theorem lane_stateOfCells (cells : Fin 13 → E) (odd : Bool) (l : Fin 25) :
-    Keccak.lane (stateOfCells cells odd) l =
+    State.getD (stateOfCells cells odd) l =
       ((cells (laneCell odd l)).limb (laneLimb odd l)).lane :=
   lane_stateOfCells_nat cells odd l l.isLt
 
 /-- The cells `KECCAK` writes hold lane `l` where `lane_stateOfCells` reads it. -/
-theorem limb_cellsOfState (S : KeccakState) (odd : Bool) (l : Fin 25) :
-    (cellsOfState S odd (laneCell odd l)).limb (laneLimb odd l) = K.ofLane (Keccak.lane S l) := by
+theorem limb_cellsOfState (S : State) (odd : Bool) (l : Fin 25) :
+    (cellsOfState S odd (laneCell odd l)).limb (laneLimb odd l) = K.ofLane (State.getD S l) := by
   cases odd <;> fin_cases l <;> rfl
 
 theorem laneCellIdx_lt_nine (odd : Bool) {l : ℕ} (hl : l < 17) : laneCellIdx odd l < 9 := by
@@ -231,12 +230,12 @@ def blockBytes (odd : Bool) (blk : List E) : List UInt8 :=
   if odd then (cellsBytes blk).drop 8 else cellsBytes blk
 
 /-- The state with a block's seventeen lanes XORed into the rate: what `absorbBlock` permutes. -/
-def xorRate (S : KeccakState) (block : List UInt8) : KeccakState :=
-  Vector.ofFn fun i ↦ if i.val < 17
-      then Keccak.lane S i ^^^ littleEndianLane block i else Keccak.lane S i
+def xorRate (S : State) (block : List UInt8) : State :=
+  State.ofFn fun i ↦ if i.val < 17
+      then S.get i ^^^ littleEndianLane block i else S.get i
 
-theorem absorbBlock_eq (S : KeccakState) (block : List UInt8) :
-    absorbBlock S block = keccakF1600 (xorRate S block) := rfl
+theorem absorbBlock_eq (S : State) (block : List UInt8) :
+    absorbBlock S block = keccakF (xorRate S block) := rfl
 
 /-- Lane `l` of a block is where its cells hold it in the block's layout. -/
 theorem leLane_blockBytes (odd : Bool) (blk : List E) {l : ℕ} (hl : l < 17) :
@@ -250,15 +249,12 @@ theorem leLane_blockBytes (odd : Bool) (blk : List E) {l : ℕ} (hl : l < 17) :
 
 /-- **The cells of a state plus a block's nine cells hold the state with the block XORed into
 its rate**, in the block's layout. -/
-theorem stateOfCells_xor {S : KeccakState} {odd : Bool} {blk : List E} {I : Fin 13 → E}
+theorem stateOfCells_xor {S : State} {odd : Bool} {blk : List E} {I : Fin 13 → E}
     (hI : ∀ c : Fin 13, I c = cellsOfState S odd c + if c.val < 9 then blk.getD c 0 else 0) :
     stateOfCells I odd = xorRate S (blockBytes odd blk) := by
-  apply Vector.ext
-  intro i hi
-  have e := lane_fin (stateOfCells I odd) ⟨i, hi⟩
-  simp only [Fin.getElem_fin] at e
-  rw [← e, lane_stateOfCells I odd ⟨i, hi⟩, xorRate, Vector.getElem_ofFn, hI, limb_add,
-    limb_cellsOfState, lane_add, lane_ofLane]
+  ext ⟨i, hi⟩
+  rw [← State.getD_val, lane_stateOfCells I odd ⟨i, hi⟩, xorRate, State.get_ofFn, hI, limb_add,
+    limb_cellsOfState, lane_add, lane_ofLane, State.getD_val]
   by_cases h : i < 17
   · have h9 := laneCellIdx_lt_nine odd h
     simp only [laneCell, h9, ↓reduceIte, h, leLane_blockBytes odd blk h]
@@ -269,7 +265,7 @@ theorem stateOfCells_xor {S : KeccakState} {odd : Bool} {blk : List E} {I : Fin 
 /-- **One `KECCAK` absorbs a block**: inputs that are the cells of `S` in the block's layout plus
 the block's nine cells (the capacity cells unchanged) permute to the cells of
 `absorbBlock S (blockBytes inOdd blk)`, in the output layout. -/
-theorem keccak_block {S : KeccakState} {inOdd outOdd : Bool} {blk : List E} {I O : Fin 13 → E}
+theorem keccak_block {S : State} {inOdd outOdd : Bool} {blk : List E} {I O : Fin 13 → E}
     (hI : ∀ c : Fin 13, I c = cellsOfState S inOdd c + if c.val < 9 then blk.getD c 0 else 0)
     (h : KeccakCellsRelation I inOdd O outOdd .all) :
     O = cellsOfState (absorbBlock S (blockBytes inOdd blk)) outOdd := by
@@ -278,7 +274,7 @@ theorem keccak_block {S : KeccakState} {inOdd outOdd : Bool} {blk : List E} {I O
 
 /-- The zero state's cells are zero. -/
 theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
-    cellsOfState (Vector.replicate 25 0) odd c = 0 := by
+    cellsOfState (State.zero) odd c = 0 := by
   apply E.ext
   intro i
   rw [limb_zero]

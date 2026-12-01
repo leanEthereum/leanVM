@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Extraction.AS.Fast.Preimage
 public import LeanVM.Protocol.Extraction.AS.Lite
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The committed words, on the dictionary
 
@@ -80,7 +82,7 @@ theorem wordsGoD_eq {d : Dict} {I : SortedMap (List UInt64 × ℕ) Hits}
     rw [wordsGoD, wordsGo, wordsGoD_eq hI μ R (i + 1) xs, wordArrD, wordArrOf, hI]
 
 /-- **The words on the dictionary's index are `wordsGo`'s on `transcriptIndex`.** -/
-theorem wordsGoD_transcriptIndexD (qs : List (PermutationQuery KeccakState × KeccakState))
+theorem wordsGoD_transcriptIndexD (qs : List (PermutationQuery State × State))
     {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (μ R : ℕ) (roots : List (Digest256 × ℕ × ℕ)) :
     wordsGoD (transcriptIndexD qs (capOf roots) d) μ R 0 roots =
       wordsGo μ R (transcriptIndex qs (capOf roots)) 0 roots :=

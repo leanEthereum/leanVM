@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Renumber
 import LeanVM.Guest.Value.KeccakLayout
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Forward evaluation
 
@@ -126,7 +128,7 @@ noncomputable def rdAt (rd : Reader) (p : E) (k : Nat) : E := (rd (p.limb 0 * ad
 
 /-- The outputs of a `KECCAK` of the words `ws`. -/
 def kecOut (ws : List E) (inOdd outOdd : Bool) (c : Nat) : E :=
-  if h : c < 13 then cellsOfState (keccakF1600 (stateOfCells (cells13 ws) inOdd)) outOdd ⟨c, h⟩ else 0
+  if h : c < 13 then cellsOfState (keccakF (stateOfCells (cells13 ws) inOdd)) outOdd ⟨c, h⟩ else 0
 
 /-- Limb `j` of a word, in `K`. -/
 def limbAt (x : E) (j : Nat) : E := if h : j < 2 then ofK (x.limb ⟨j, h⟩) else 0
@@ -190,7 +192,7 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .keccak ins outs i o => ins.length = 13 ∧
       (outs.length = 1 ∨ outs.length = 2 ∨ outs.length = 13) ∧
       ∀ (c : Fin 13) (hc : c.val < outs.length), σ outs[c.val] =
-        cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o c
+        cellsOfState (keccakF (stateOfCells (cells13 (ins.map σ)) i)) o c
   | .frameAddr p _ => σ p = w p.idx
   | .touch t p => σ t = rdAt rd (σ p) 0
   | .hint (.limbs v ds) => ∀ j (h : j < ds.length), σ ds[j] = limbAt (σ v) j
@@ -269,7 +271,7 @@ theorem holds_of_good {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {
   | keccak ins outs i o =>
     obtain ⟨h1, h2, h3⟩ := hg
     have hk : KeccakCellsRelation (cells13 (ins.map σ)) i
-        (cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o) o .all :=
+        (cellsOfState (keccakF (stateOfCells (cells13 (ins.map σ)) i)) o) o .all :=
       fun _ _ ↦ rfl
     rcases h2 with h2 | h2 | h2
     · exact keccak_holds_of (oc := .one) h1 h2 hk h3

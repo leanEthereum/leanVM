@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Runs on the carried sponge, split
 
@@ -58,7 +60,7 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | none => runT (k s.sponge.squeeze.1) { s with sponge := s.sponge.squeeze.2 }
   | .grind bits k, s => match s.stream, s.ground with
     | n :: xs, none =>
-      if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
+      if powOk bits (State.getD (s.sponge.nonceState n) 2) then
         runT k { s with
           sponge := Fs.mk (capOf (s.sponge.nonceState n)) []
           ground := some (challengeOf (s.sponge.nonceState n))
@@ -254,8 +256,8 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       obtain ⟨e1, e2⟩ := carries_squeeze hs'
       obtain ⟨sp', c1, c2⟩ := ih (s.squeeze.1) ⟨s.squeeze.2, none, stream, os, R⟩ _ e2 a st' h
       refine ⟨sp', c1, ?_⟩
-      show runId (k (Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
-        ⟨(Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).2, stream, os, R⟩ = _
+      show runId (k (Id.run (Compile.squeeze (m := Id) keccakF ⟨S, P, none⟩)).1)
+        ⟨(Id.run (Compile.squeeze (m := Id) keccakF ⟨S, P, none⟩)).2, stream, os, R⟩ = _
       rw [e1]; exact c2
   | grind b k ih =>
     intro st sp hs a st' h
@@ -356,7 +358,7 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | none =>
       have hs' : s.Carries ⟨S, P, none⟩ := ⟨h1, h2, rfl⟩
       obtain ⟨e1, e2⟩ := carries_squeeze hs'
-      have := ih ((Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨S, P, none⟩)).1)
+      have := ih ((Id.run (Compile.squeeze (m := Id) keccakF ⟨S, P, none⟩)).1)
         ⟨s.squeeze.2, none, stream, os, R⟩ _ e2 a t h
       simpa [runT, e1] using this
   | grind b k ih =>
@@ -372,11 +374,11 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | n :: xs, none, h =>
       have hs' : s.Carries ⟨S, P, none⟩ := ⟨h1, h2, rfl⟩
       rw [run_grind_carried b k hs' n xs os roots] at h
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (State.getD (s.nonceState n) 2) = true
       · simp only [hp, ↓reduceIte] at h
         have e := ih ⟨Fs.mk (capOf (s.nonceState n)) [], some (challengeOf (s.nonceState n)), xs, os,
           roots⟩ ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩ a t h
-        show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then
+        show (if powOk b (State.getD (s.nonceState n) 2) = true then
           runT k ⟨Fs.mk (capOf (s.nonceState n)) [], some (challengeOf (s.nonceState n)), xs, os,
             roots⟩ else none) = _
         simp only [hp, ↓reduceIte]

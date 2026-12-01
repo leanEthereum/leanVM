@@ -20,6 +20,8 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The deferring verifier, its claims true
 
@@ -139,7 +141,7 @@ end VerifierProgram
 
 section Run
 
-variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState)
+variable (H : Bytes → Id Digest256) (F : State → Id State)
 
 /-- A refining program's successful run is the refined program's. -/
 theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
@@ -189,7 +191,7 @@ theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.
 
 /-- A refining program's accepted proof is the refined program's. -/
 theorem runProof_of_le {P Q : VerifierProgram Bool} (hPQ : VerifierProgram.Le P Q) {seed :
-    KeccakState} {π : Proof}
+    State} {π : Proof}
     (h : runProofWithHash H F P seed π = true) : runProofWithHash H F Q seed π = true := by
   unfold runProofWithHash at h ⊢
   revert h
@@ -289,7 +291,7 @@ theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Digest256} {
     rw [deferredProgram_eq, leanVmProgram_eq]
     exact .bind (verifyExecution_le (claimed_le_computed hc) publicInput) fun _ ↦ .refl _
   rw [verifyDeferred_eq_withHash] at h
-  exact runProof_of_le keccak256 keccakF1600 hle h
+  exact runProof_of_le keccak256 keccakF hle h
 
 end
 end LeanVM.Protocol.Verifier

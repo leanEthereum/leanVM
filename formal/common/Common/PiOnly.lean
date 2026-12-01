@@ -4,6 +4,8 @@ public import Common.Signature
 public import Common.WithHash
 public import Common.CostCombinators
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -29,7 +31,7 @@ namespace Common
 open LeanVM.Protocol
 
 /-- The statement's Keccak state, `25` lanes (`Common.KState` is the bytes'). -/
-local notation "LState" => LeanVM.Semantics.KeccakState
+local notation "LState" => State
 
 /-! ## Keccak-256 over `π`, through a simulation and in permutation calls -/
 
@@ -60,26 +62,26 @@ end Absorb
 
 /-- A state whose first four lanes are the digest's words: Keccak-256's output can be any
 digest. -/
-def digestState (d : DigestBytes) : LState := Vector.ofFn fun i ↦ KeccakHash.littleEndianLane
+def digestState (d : DigestBytes) : LState := State.ofFn fun i ↦ KeccakHash.littleEndianLane
     d.toList i
 
 /-- The digest of a final state: the bytes of its first four lanes (`keccak256With`). -/
 def digestOf (s : LState) : DigestBytes :=
-  Digest256.toBytes #v[LeanVM.Semantics.Keccak.lane s 0, LeanVM.Semantics.Keccak.lane s 1,
-    LeanVM.Semantics.Keccak.lane s 2, LeanVM.Semantics.Keccak.lane s 3]
+  Digest256.toBytes #v[State.getD s 0, State.getD s 1,
+    State.getD s 2, State.getD s 3]
 
 theorem digestOf_digestState (d : DigestBytes) : digestOf (digestState d) = d := by
-  have h : (#v[LeanVM.Semantics.Keccak.lane (digestState d) 0,
-      LeanVM.Semantics.Keccak.lane (digestState d) 1,
-      LeanVM.Semantics.Keccak.lane (digestState d) 2,
-      LeanVM.Semantics.Keccak.lane (digestState d) 3] : Digest256) = LeanVM.Digest256.ofRpm d := by
-    simp [LeanVM.Semantics.Keccak.lane, digestState, LeanVM.Digest256.ofRpm]
+  have h : (#v[State.getD (digestState d) 0,
+      State.getD (digestState d) 1,
+      State.getD (digestState d) 2,
+      State.getD (digestState d) 3] : Digest256) = LeanVM.Digest256.ofRpm d := by
+    simp [State.getD, State.ofFn, digestState, LeanVM.Digest256.ofRpm]
   rw [digestOf, h, LeanVM.Rpm.toBytes_ofRpm]
 
 /-- The cost of Keccak-256 over `π` on `m`: one call per block of the padded message. -/
 theorem keccakK_bind {β : Type} (m : List UInt8) (f : DigestBytes → OracleComp RandomPermutationOracles β) :
     keccak256OverPermutation m >>= f = KeccakHash.absorbWith queryPermutation (m.length / KeccakHash.rate)
-      (Vector.replicate 25 0) m >>= fun s ↦ f (digestOf s) := by
+      State.zero m >>= fun s ↦ f (digestOf s) := by
   simp [keccak256OverPermutation, KeccakHash.keccak256With_eq_byBlocks, KeccakHash.keccak256ByBlocks, digestOf]
 
 /-- **Keccak-256 over `π` makes `⌊n / 136⌋ + 1` permutation calls.** -/

@@ -3,6 +3,8 @@ module
 public import LeanVM.Prover.ExecuteOp
 import Mathlib.Data.List.Forall2
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The executor's `KECCAK` is a step
 
@@ -46,7 +48,7 @@ theorem keccak_spec {C : Ctx} {s s' : St} {om : Fin 4 → K} {otail ob8 ocap : K
   simp only [runOp, bind_ok] at e
   obtain ⟨cells, hcells, input, hinput, outs, houts, s1, hs1, e⟩ := e
   simp only [pure_ok] at e; subst e
-  generalize hO : cellsOfState (keccakF1600 (stateOfCells (fun c : Fin 13 ↦ input.getD c.val 0)
+  generalize hO : cellsOfState (keccakF (stateOfCells (fun c : Fin 13 ↦ input.getD c.val 0)
     inOdd)) outOdd = O at hs1
   obtain ⟨m, hm, rfl⟩ := St.withMem_ok hs1
   rw [bind_ok] at hm

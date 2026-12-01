@@ -4,6 +4,8 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Replay
 public import LeanVM.Protocol.Extraction.Fast.Transcript
 import LeanVM.Protocol.Rpm.Paths
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The transcript's preimage index, in the dictionary
 
@@ -80,9 +82,9 @@ theorem keccakUnpadded_nil : keccakUnpadded [] = none := by
 
 /-- A path's evaluation of at most `L` bytes, as `keccakEvaluationsFast` reads it off a path of
 `ReplayFast`. -/
-def evalOf (L : ℕ) (p : KeccakState × Option Bytes) : Option (Bytes × Digest256) :=
+def evalOf (L : ℕ) (p : State × Option Bytes) : Option (Bytes × Digest256) :=
   p.2.bind fun bs ↦ (keccakUnpaddedFast bs).bind fun m ↦
-    if m.length ≤ L then some (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]]) else none
+    if m.length ≤ L then some (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3]) else none
 
 /-- The evaluation of at most `L` bytes of path `i`, read off its node `n` and its parent's `np`:
 the message's length and the digest, from the last block. -/
@@ -91,7 +93,7 @@ def evalOfNode (L i : ℕ) (n np : Node) : Option (ℕ × Digest256) :=
     match keccakUnpaddedFast (blockBytes np.out n.inp) with
     | some r =>
       if n.len - rate + r.length ≤ L then
-        some (n.len - rate + r.length, #v[n.out[0], n.out[1], n.out[2], n.out[3]])
+        some (n.len - rate + r.length, #v[n.out.get 0, n.out.get 1, n.out.get 2, n.out.get 3])
       else none
     | none => none
   else none
@@ -118,13 +120,15 @@ theorem evalAtD_eq_node (d : Dict) (L i : ℕ) :
   cases keccakUnpaddedFast (blockBytes (unpackState (d.get (nodeKey (d.get (nodeKey i 2)) 0)))
     (unpackState (d.get (nodeKey i 1)))) with
   | none => rfl
-  | some r => simp only [Option.map_some, unpackState, Vector.getElem_ofFn]
+  | some r =>
+    simp only [Option.map_some, unpackState, State.get_ofFn]
+    rfl
 
 theorem evalAtD_congr {d d' : Dict} (h : nodeD d' = nodeD d) : evalAtD d' = evalAtD d := by
   funext L i
   simp only [evalAtD_eq_node, h]
 
-theorem keccakEvaluationsFast_eq_views (T : List (PermutationQuery KeccakState × KeccakState))
+theorem keccakEvaluationsFast_eq_views (T : List (PermutationQuery State × State))
     (L : ℕ) {d : Dict} {n : ℕ}
     (hs : Sim (L + rate) (T.foldl (ReplayFast.step (L + rate)) ReplayFast.init) d n) :
     keccakEvaluationsFast T L = (views d n (L + rate)).filterMap (evalOf L) := by
@@ -215,14 +219,14 @@ def preimageInD (d : Dict) (dg : Digest256) (len : ℕ) : Option Bytes :=
   if c < 2 then none else some ((pathBytesD d (c - 2) []).take len)
 
 /-- **`transcriptIndex`, on the dictionary**: the replay, then the index of its paths. -/
-def transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
+def transcriptIndexD (T : List (PermutationQuery State × State)) (L : ℕ)
     (d : Dict) : Dict :=
   match replayInitD d with
   | (d, n) =>
     match replayD T d n with
     | (d, n) => preIndexD L n d
 
-theorem transcriptIndexD_eq (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
+theorem transcriptIndexD_eq (T : List (PermutationQuery State × State)) (L : ℕ)
     (d : Dict) : transcriptIndexD T L d = preIndexD L (replayD T (replayInitD d).1
       (replayInitD d).2).2 (replayD T (replayInitD d).1 (replayInitD d).2).1 := rfl
 
@@ -245,7 +249,7 @@ theorem keeps_preIndexD (L : ℕ) : ∀ (n : ℕ) (d : Dict), Keeps [tagPre] d (
     · exact Keeps.set (by decide) List.mem_cons_self _ _ _
     · exact Keeps.refl _ _
 
-theorem keeps_transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ)
+theorem keeps_transcriptIndexD (T : List (PermutationQuery State × State)) (L : ℕ)
     (d : Dict) : Keeps indexTags d (transcriptIndexD T L d) :=
   (((Keeps.set (by decide) (by simp) _ _ _).trans (keeps_replayD T _ _)).mono (by simp)).trans
     ((keeps_preIndexD _ _ _).mono (by simp))
@@ -353,7 +357,7 @@ theorem answerPairs_self {P : List (Bytes × Digest256)} (h : P.Pairwise fun a b
     simp [lookupEvaluation]
 
 /-- **The dictionary's preimage index answers as `transcriptIndex`.** -/
-theorem preimageInD_transcriptIndexD (T : List (PermutationQuery KeccakState × KeccakState))
+theorem preimageInD_transcriptIndexD (T : List (PermutationQuery State × State))
     (L : ℕ) {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (dg : Digest256) (len : ℕ) :
     preimageInD (transcriptIndexD T L d) dg len = preimageIn (transcriptIndex T L) dg len := by
   have hf' : ∀ t ∈ replayTags, Fresh d t := fun t ht ↦ hf t (List.mem_cons_of_mem _ ht)

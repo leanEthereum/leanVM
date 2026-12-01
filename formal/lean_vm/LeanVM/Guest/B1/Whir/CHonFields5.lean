@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.CHonFields4
 public import LeanVM.Guest.B1.Whir.HsScale
 import LeanVM.Guest.Value.FieldBits
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The queries' static facts
 
@@ -30,7 +32,7 @@ theorem word0_ofK (n : ℕ) : word n 0 = ofK (K.ofBits n) := by
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : KeccakState} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR

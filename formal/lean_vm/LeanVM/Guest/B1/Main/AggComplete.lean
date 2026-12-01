@@ -18,6 +18,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # `aggregate_claims`, completely
 
@@ -87,7 +89,7 @@ theorem guardOk_vals {σ : Val} {P : List Stmt} {gc : V} {f : FnId} {one N : V} 
 theorem batch_out {cs : List ChildClaims} {h : BatchingHints} {out : BytecodeClaim}
     (hb : Batch.batchCore cs h = some out) :
     out = aggOut cs h ∧
-      powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs h.lambdaGrindNonce) 2) = true ∧
+      powOk Batch.batchLambdaGrindBits (State.getD (aggN cs h.lambdaGrindNonce) 2) = true ∧
       (aggRun cs h).1.2 = h.finalBytecodeValue *
         Batch.batchedBytecodeWeight cs (aggLam cs h.lambdaGrindNonce).1 (aggRun cs h).1.1 := by
   rw [batch_fs] at hb
@@ -102,7 +104,7 @@ theorem batch_out {cs : List ChildClaims} {h : BatchingHints} {out : BytecodeCla
 /-- **The nonce's permutation passes the proof of work**: the inlined `grind_check`'s condition on its
 cell `1`. -/
 theorem agg_pow {cs : List ChildClaims} {n : E}
-    (h : powOk Batch.batchLambdaGrindBits (Keccak.lane (aggN cs n) 2) = true) :
+    (h : powOk Batch.batchLambdaGrindBits (State.getD (aggN cs n) 2) = true) :
     ((cellsOfState (aggN cs n) false 1).limb 0).lane.toNat % 2 ^ 2 = 0 :=
   (grindOk_iff (s := aggAbs cs) (bits := 2) (by omega) n).mp (Or.inr h)
 

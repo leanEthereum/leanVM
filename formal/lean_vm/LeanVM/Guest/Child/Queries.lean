@@ -13,6 +13,8 @@ public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The honest proof's query steps
 
@@ -43,7 +45,7 @@ theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
       S.AcceptsFrom p h → (∀ c ∈ commits h, WellShaped c.2.1 c.2.2) → GrindThenSample p →
       (sp.ground = none ∨ ∃ k, p = .sample k) →
       InRange p ((commits h).map (·.1)) (fun _ _ ↦ True) →
-      proveFrom keccak256 keccakF1600 S fuel p sp h = some (xs, os) →
+      proveFrom keccak256 keccakF S fuel p sp h = some (xs, os) →
       ∀ b ∈ Limits.queryStepsOf p ⟨sp, xs ++ restS, os ++ restO, rootsOf keccak256 (commits h)⟩,
         HonestBatch b := by
   intro p
@@ -68,22 +70,22 @@ theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
     simp only [List.cons_append, Limits.queryStepsOf, hg0] at hb
     refine ih _ _ _ t.1 t.2 restS restO hacc hws'
       (grindThenSample_after hP (l := [Ev.read (S.msg h)]) (by simp [VerifierProgram.after]))
-      (Or.inl ((absorbI_ground keccakF1600 _ _ _).trans hg0)) (hc ▸ hir _) ht b ?_
+      (Or.inl ((absorbI_ground keccakF _ _ _).trans hg0)) (hc ▸ hir _) ht b ?_
     rw [hc]
     exact hb
   | sample k ih =>
     intro h sp xs os restS restO hacc hws hP _ hir hp b hb
     simp only [proveFrom] at hp
-    have hc : commits (h ++ [Ev.sample (squeezeI keccakF1600 sp).1]) = commits h := by
+    have hc : commits (h ++ [Ev.sample (squeezeI keccakF sp).1]) = commits h := by
       simp [commits_append, commits]
-    have hws' : ∀ c ∈ commits (h ++ [Ev.sample (squeezeI keccakF1600 sp).1]),
+    have hws' : ∀ c ∈ commits (h ++ [Ev.sample (squeezeI keccakF sp).1]),
         WellShaped c.2.1 c.2.2 := by
       rw [hc]; exact hws
     simp only [Limits.queryStepsOf] at hb
     refine ih _ _ _ xs os restS restO (hacc _) hws'
-      (grindThenSample_after hP (l := [Ev.sample (squeezeI keccakF1600 sp).1])
+      (grindThenSample_after hP (l := [Ev.sample (squeezeI keccakF sp).1])
         (by simp [VerifierProgram.after]))
-      (Or.inl (squeezeI_ground keccakF1600 sp)) (hc ▸ hir _) hp b ?_
+      (Or.inl (squeezeI_ground keccakF sp)) (hc ▸ hir _) hp b ?_
     rw [hc]
     exact hb
   | grind bits k ih =>
@@ -101,9 +103,9 @@ theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
         simp [commits_append, commits]
       have hws' : ∀ c ∈ commits (h ++ [Ev.grind bits]), WellShaped c.2.1 c.2.2 := by
         rw [hc]; exact hws
-      have hpow := powOk_of_findNonce keccakF1600 hn
+      have hpow := powOk_of_findNonce keccakF hn
       simp only [List.cons_append, Limits.queryStepsOf, hg0] at hb
-      change b ∈ (if powOk bits (powStep keccakF1600 sp n).1 = true then _ else []) at hb
+      change b ∈ (if powOk bits (powStep keccakF sp n).1 = true then _ else []) at hb
       simp only [hpow, ↓reduceIte] at hb
       refine ih _ _ t.1 t.2 restS restO hacc hws'
         (grindThenSample_after hP (l := [Ev.grind bits]) (by simp [VerifierProgram.after]))
@@ -134,7 +136,7 @@ theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
     refine ih _ _ t.1 t.2 restS restO hacc hws'
       (grindThenSample_after hP (l := [Ev.commit ht w (S.word h)])
         (by simp [VerifierProgram.after]))
-      (Or.inl ((absorbI_ground keccakF1600 _ _ _).trans ((absorbI_ground keccakF1600 _ _ _).trans
+      (Or.inl ((absorbI_ground keccakF _ _ _).trans ((absorbI_ground keccakF _ _ _).trans
         hg0))) (hcm ▸ hir) htt b ?_
     rw [hroots]
     exact hb

@@ -7,6 +7,8 @@ public import Statement.LeanDa
 public import Statement.Data.Bytecode
 public import Statement.CostMachine
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The leanISA guest program: what a node proves
 
@@ -227,7 +229,7 @@ def _root_.LeanVM.Da.MatrixWitness.Opens (root : Digest256) (z : E)
     (witness : LeanVM.Da.MatrixWitness) : Prop :=
   1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
     (∀ row ∈ witness.rows, row.length = 2 ^ LeanDa.logM) ∧
-    LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows witness.rows) = root ∧
+    LeanDa.commitCells keccakF (LeanDa.cellsOfRows witness.rows) = root ∧
     ∀ row ∈ witness.rows, LeanDa.innerProduct (LeanDa.dualCodewordAt z) (fun b ↦ row.getD b 0) = 0
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here

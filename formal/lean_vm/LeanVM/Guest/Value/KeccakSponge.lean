@@ -13,6 +13,9 @@ public import Statement.Verifier.Transcript
 public import LeanVM.Guest.Word
 import LeanVM.Guest.Value.KeccakEval
 import LeanVM.ToMathlib.List
+import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 /-!
 # The sponge over message cells
@@ -47,26 +50,26 @@ open LeanVM.Guest.Value.KeccakEval
 /-! ## Absorbing whole blocks -/
 
 /-- `n` blocks of `136` bytes absorbed into `S`, without padding. -/
-def absorbChunks : ℕ → KeccakState → List UInt8 → KeccakState
+def absorbChunks : ℕ → State → List UInt8 → State
   | 0, S, _ => S
   | n + 1, S, bs => absorbChunks n (absorbBlock S (bs.take rate)) (bs.drop rate)
 
 /-- The zero state. -/
-abbrev zeroState : KeccakState := Vector.replicate 25 0
+abbrev zeroState : State := State.zero
 
 /-- A state's digest: its first four lanes. -/
-def digestOf (S : KeccakState) : Digest256 :=
-  #v[Keccak.lane S 0, Keccak.lane S 1, Keccak.lane S 2, Keccak.lane S 3]
+def digestOf (S : State) : Digest256 :=
+  #v[State.getD S 0, State.getD S 1, State.getD S 2, State.getD S 3]
 
 /-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block. -/
 def padBytes (data : List UInt8) : List UInt8 :=
   data.take (rate * (data.length / rate)) ++ padBlock (data.drop (rate * (data.length / rate)))
 
 /-- A block's permutation reads only its first `136` bytes. -/
-theorem absorbBlock_take (S : KeccakState) (bs : List UInt8) :
+theorem absorbBlock_take (S : State) (bs : List UInt8) :
     absorbBlock S (bs.take rate) = absorbBlock S bs := by
   rw [absorbBlock_eq, absorbBlock_eq, xorRate, xorRate]
-  refine congrArg keccakF1600 (congrArg Vector.ofFn (funext fun i ↦ ?_))
+  refine congrArg keccakF (congrArg State.ofFn (funext fun i ↦ ?_))
   split
   · rename_i hi
     congr 1
@@ -78,7 +81,7 @@ theorem absorbBlock_take (S : KeccakState) (bs : List UInt8) :
   · rfl
 
 /-- The last block of `n + 1`. -/
-theorem absorbChunks_succ (n : ℕ) (S : KeccakState) (bs : List UInt8) :
+theorem absorbChunks_succ (n : ℕ) (S : State) (bs : List UInt8) :
     absorbChunks (n + 1) S bs =
       absorbBlock (absorbChunks n S bs) ((bs.drop (rate * n)).take rate) := by
   induction n generalizing S bs with
@@ -89,7 +92,7 @@ theorem absorbChunks_succ (n : ℕ) (S : KeccakState) (bs : List UInt8) :
     ring
 
 /-- Blocks absorbed in two runs. -/
-theorem absorbChunks_append (n m : ℕ) (S : KeccakState) (bs cs : List UInt8)
+theorem absorbChunks_append (n m : ℕ) (S : State) (bs cs : List UInt8)
     (h : bs.length = rate * n) :
     absorbChunks (n + m) S (bs ++ cs) = absorbChunks m (absorbChunks n S bs) cs := by
   induction n generalizing S bs with
@@ -107,7 +110,7 @@ theorem absorbChunks_append (n m : ℕ) (S : KeccakState) (bs cs : List UInt8)
     omega
 
 /-- **The Spec's absorption with padding is `absorbChunks` of the padded bytes.** -/
-theorem absorb_eq_absorbChunks : ∀ (b : ℕ) (S : KeccakState) (data : List UInt8),
+theorem absorb_eq_absorbChunks : ∀ (b : ℕ) (S : State) (data : List UInt8),
     rate * b ≤ data.length →
       absorb b S data =
         absorbChunks (b + 1) S (data.take (rate * b) ++ padBlock (data.drop (rate * b)))
@@ -180,7 +183,7 @@ its nine rate cells the previous output `O k` plus the message cells from `17k /
 capacity cells `O k`'s; it writes `O (k + 1)`. From `O 0`, the cells of `S0` in the even layout
 (the zero state, or a previous output for `state=`), the last output is the cells of
 `absorbChunks B S0 (cellsBytes P)` in the even layout. A message cell past `P` reads `0`. -/
-theorem keccak_chain {P : List E} {S0 : KeccakState} {B : ℕ} {I O : ℕ → Fin 13 → E}
+theorem keccak_chain {P : List E} {S0 : State} {B : ℕ} {I O : ℕ → Fin 13 → E}
     (h0 : O 0 = cellsOfState S0 false)
     (hrate : ∀ k < B, ∀ c : Fin 13, c.val < 9 → I k c = O k c + P.getD (17 * k / 2 + c) 0)
     (hcap : ∀ k < B, ∀ c : Fin 13, 9 ≤ c.val → I k c = O k c)
@@ -456,7 +459,7 @@ theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.l
 /-! ## The hash computed by a chain -/
 
 /-- `absorbChunks` reads only the first `136 n` bytes. -/
-theorem absorbChunks_take (n : ℕ) (S : KeccakState) (bs : List UInt8) :
+theorem absorbChunks_take (n : ℕ) (S : State) (bs : List UInt8) :
     absorbChunks n S (bs.take (rate * n)) = absorbChunks n S bs := by
   induction n generalizing S bs with
   | zero => rfl
@@ -487,7 +490,7 @@ theorem keccak256_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rat
     absorbChunks_append _ _ _ _ _ h]
 
 /-- A digest's two cells are the first two cells of the state, in the even layout. -/
-theorem digestScalars_digestOf (S : KeccakState) :
+theorem digestScalars_digestOf (S : State) :
     digestHalves (digestOf S) = (cellsOfState S false 0, cellsOfState S false 1) := rfl
 
 /-- **A `final` chain computes Keccak-256** (`keccak(...)` and `keccak_cells(...)` with the
@@ -577,29 +580,28 @@ theorem keccak_whole {cells : List E} {pre : List UInt8} {n B : ℕ} {I O : ℕ 
   refine ⟨?_, by rw [List.length_append, hpre, length_cellsBytes, hB, Nat.mul_add]⟩
   rw [keccak_chain h0 hrate hcap hK, absorbChunks_append _ _ _ _ _ hpre]
 
-@[simp] theorem lane_zeroState (i : ℕ) : Keccak.lane zeroState i = 0 := by
-  simp only [Keccak.lane, Array.getD_eq_getD_getElem?]
-  by_cases h : i < 25
-  · simp [h]
-  · simp [h]
+@[simp] theorem lane_zeroState (i : ℕ) : State.getD zeroState i = 0 := by
+  rcases Nat.lt_or_ge i 25 with h | h
+  · exact State.get_zero ⟨i, h⟩
+  · exact State.getD_of_le _ h
 
 /-- **The Fiat-Shamir seed** (`keccak_cells([seed_0, seed_1, pi_0, pi_1], sp, final=0)` in
 `verify_sub`): one block of the digests' cells, zero-extended, is
 `keccakF (Compile.seedInput iv pi)`. -/
 theorem absorbChunks_seed (iv pi : Digest256) :
     absorbChunks 1 zeroState (cellsBytes [(digestHalves iv).1, (digestHalves iv).2,
-      (digestHalves pi).1, (digestHalves pi).2]) = keccakF1600 (Compile.seedInput iv pi) := by
+      (digestHalves pi).1, (digestHalves pi).2]) = keccakF (Compile.seedInput iv pi) := by
   rw [absorbChunks, absorbChunks, absorbBlock_take, absorbBlock_eq]
-  refine congrArg keccakF1600 ?_
-  apply Vector.ext
-  intro i hi
-  simp only [xorRate, Vector.getElem_ofFn, Compile.seedInput]
+  refine congrArg keccakF ?_
+  ext ⟨i, hi⟩
+  simp only [xorRate, State.get_ofFn, Compile.seedInput, State.get_overwrite, zeroState,
+    State.get_zero, UInt64.zero_xor]
   split
   · rename_i h17
-    rw [leLane_cellsBytes, lane_zeroState, UInt64.zero_xor]
+    rw [leLane_cellsBytes]
     interval_cases i <;> simp [digestHalves, limb_zero]
   · rename_i h17
-    rw [dite_eq_right (by omega), dite_eq_right (by omega), lane_zeroState]
+    rw [dite_eq_right (by omega)]
 
 end
 end LeanVM.Guest.Value.Keccak

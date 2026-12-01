@@ -17,6 +17,8 @@ public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The runner is the specification's prover
 
@@ -110,7 +112,7 @@ theorem ofScript_outsideK {β : Type} (Hs : Script β) (h : List Ev) :
 
 section Bridge
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
 
 /-- **The runner is the specification's honest prover**: along a history whose walk through the
 script ends at the runner's node, the run from there is the commit-once honest prover of the
@@ -171,7 +173,7 @@ theorem runFrom_eq_proveFromM (fuel : ℕ) {α β : Type} (Hs : Script β) :
 /-- **From a seed**: the runner's proof is the honest prover's of the script's replay, `none`
 where a proof of work fails. -/
 theorem runScript_eq_proveM (P : VerifierProgram Bool) {β : Type} (Hs : Script β) (seed :
-    KeccakState)
+    State)
     (fuel : ℕ) :
     runScriptWithHash H F P Hs seed fuel = proveM H F P (Strategy.ofScript Hs 0) seed fuel := by
   unfold runScriptWithHash proveM
@@ -187,7 +189,7 @@ variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakC
 
 /-- **The runner commutes with simulation.** -/
 theorem simulateQ_runScript (P : VerifierProgram Bool) {β : Type} (Hs : Script β) (seed :
-    KeccakState)
+    State)
     (fuel : ℕ) :
     simulateQ impl (runScriptWithHash callKeccak256 callKeccakF1600 P Hs seed fuel) =
       runScriptWithHash (implH impl) (implF impl) P Hs seed fuel := by

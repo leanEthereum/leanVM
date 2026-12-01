@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Bits.BusGrind
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The bus challenges
 
@@ -120,7 +122,7 @@ theorem vsBusFpw_holds {κ : ℕ} (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (
   have hb0 : busGrindingBits μ ≠ 0 := by rw [← hbits, busGrindBits_eq]; omega
   simp only [List.cons_append, List.nil_append, List.cons.injEq] at hS
   obtain ⟨e313, e314, ecap⟩ := hS
-  have hok : powOk (busGrindingBits μ) (Keccak.lane (s.nonceState nn) 2) = true :=
+  have hok : powOk (busGrindingBits μ) (State.getD (s.nonceState nn) 2) = true :=
     ((grindOk_iff (s := s) hb0 nn).2 (by rw [← e314, ← hbits]; exact hpow)).resolve_left hb0
   obtain ⟨S, hSd⟩ : ∃ S, s.nonceState nn = S := ⟨_, rfl⟩
   have hG := runsToG_grind hb0 s nn hok

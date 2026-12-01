@@ -4,6 +4,8 @@ public import Statement.Verifier.Multilinear
 public import Statement.LeanIsa
 public import Statement.LeanVmVerifier
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The verifier's layout
 -/
@@ -436,12 +438,12 @@ def tables : List Table :=
     ⟨opKeccak, keccakColumns, flushesKeccak, fun _ ↦ []⟩]
 
 /-- The row a padding row holds, zero but for `KECCAK`'s output lanes from `keccakOut` on, a
-padding row permuting zeros (`keccakF1600` of the zero state). -/
+padding row permuting zeros (`keccakF` of the zero state). -/
 def Table.padding (t : Table) : List E :=
-  let output := keccakF1600 (Vector.replicate 25 0)
+  let output := keccakF State.zero
   (List.range t.width).map fun i ↦
     if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + 25 then
-      eOfNat (Keccak.lane output (i - keccakOut)).toNat
+      eOfNat (output.getD (i - keccakOut)).toNat
     else 0
 
 /-- Each table's width. -/

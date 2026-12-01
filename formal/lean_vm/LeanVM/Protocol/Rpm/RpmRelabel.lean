@@ -11,6 +11,8 @@ public import LeanVM.Protocol.Rpm.Game
 import Common.Keccak
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -48,7 +50,7 @@ theorem hq_eq {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
     [∀ t : hs.Domain, SampleableType (hs.Range t)] (t : ι) :
     Common.hq (hs := hs) t = (liftM ((unifSpec + hs).query (.inr t)) : OracleComp _ _) := rfl
 
-theorem RR_hfEmbed_toRHF_F (x : KeccakState) :
+theorem RR_hfEmbed_toRHF_F (x : State) :
     (RR ∘ₛ Common.hfEmbed ∘ₛ toRHF) (.inr x) =
       KState.ofRpm <$> Common.lazyRandomPermutation (.forward (KState.toRpm x)) := by
   simp [toRHF, hq_eq, Common.hfEmbed, Common.toOne, Common.realImpl]
@@ -63,7 +65,7 @@ theorem RR_hfEmbed_toRHF_H (m : Bytes) :
 
 /-- `π` on lanes is the lane reading of `π` on bytes. -/
 theorem perm_eq_lanePerm :
-    (lazyPermutationForward : KeccakState → StateT (Common.PermutationEdges KeccakState) ProbComp KeccakState) =
+    (lazyPermutationForward : State → StateT (Common.PermutationEdges State) ProbComp State) =
       lanePerm (fun x ↦ KState.toRpm <$> lazyPermutationForward (KState.ofRpm x)) := by
   funext s
   simp only [lanePerm, Functor.map_map, ofRpm_toRpm, id_map']
@@ -96,7 +98,7 @@ theorem post_relabel {β : Type} (X : OracleComp KeccakCalls β) (s : Common.Per
 
 /-- **The adversary on bytes with its transcript, in the real world, is the adversary of the
 random-permutation experiment**, the permutation's edges read on lanes. -/
-theorem adv_relabel {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) (s : Common.PermutationEdges Common.KState)
+theorem adv_relabel {α : Type} (A : OracleComp (Common.permutationOracleSpec State) α) (s : Common.PermutationEdges Common.KState)
     (T : PermutationTranscript) :
     (fun p ↦ (p.1.1, (projLog p.2, p.1.2))) <$>
         (simulateQ (RR ∘ₛ Common.advEmbed) ((simulateQ logRel A).run T)).run s =ᵈ

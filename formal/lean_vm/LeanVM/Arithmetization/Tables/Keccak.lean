@@ -14,6 +14,8 @@ public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 public import Mathlib.Algebra.CharP.Two
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -117,7 +119,7 @@ def KeccakRow.oms (r : KeccakRow K) : Fin 4 → K := fun i ↦ r.om[i]
 /-- The permutation on a row's lanes, as the Keccak reduction proves it: the output lanes are
 Keccak-f[1600] of the input lanes. The named assumption of the table. -/
 def KeccakRelation (r : KeccakRow K) : Prop :=
-  r.outLanes = stateLanes (keccakF1600 (laneState r.inLanes))
+  r.outLanes = stateLanes (keccakF (laneState r.inLanes))
 
 /-! ## The relation -/
 
@@ -184,7 +186,7 @@ theorem KeccakRefines.relation_of_all {κ : ℕ} {mem : MemoryImage κ} {r : Kec
   unfold KeccakCellsRelation at h2
   rw [stateOfCells_laneCells] at h2
   have h3 : laneCells r.outLanes outOdd 0 =
-      laneCells (stateLanes (keccakF1600 (laneState r.inLanes))) outOdd 0 := by
+      laneCells (stateLanes (keccakF (laneState r.inLanes))) outOdd 0 := by
     funext c; rw [h2 c c.isLt, cellsOfState_eq_laneCells]
   exact laneCells_eq_iff.mp h3
 
@@ -465,7 +467,7 @@ noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om 
   let S := stateOfCells input inOdd
   ⟨pc, fp, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout, layoutFlagWord inOdd,
     layoutFlagWord outOdd, (keccakOutputFlags outCells).1, (keccakOutputFlags outCells).2,
-    freeLimb input inOdd, Vector.ofFn (stateLanes S), Vector.ofFn (stateLanes (keccakF1600 S)), cnt,
+    freeLimb input inOdd, Vector.ofFn (stateLanes S), Vector.ofFn (stateLanes (keccakF S)), cnt,
     rbc⟩
 
 /-- The operands of `keccakRowOf` are the instruction's. -/
@@ -505,7 +507,7 @@ theorem keccakRowOf_bindings {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om :
   set R := keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells cnt rbc with hR
   have hlanes : R.inLanes = stateLanes (stateOfCells input inOdd) := by
     funext l; simp [hR, keccakRowOf, KeccakRow.inLanes, hinput]
-  have hlout : R.outLanes = stateLanes (keccakF1600 (stateOfCells input inOdd)) := by
+  have hlout : R.outLanes = stateLanes (keccakF (stateOfCells input inOdd)) := by
     funext l; simp [hR, keccakRowOf, KeccakRow.outLanes, hinput]
   have hfree : R.free = freeLimb input inOdd := by
     simp [hR, keccakRowOf, hinput]

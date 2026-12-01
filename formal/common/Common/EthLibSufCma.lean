@@ -3,6 +3,8 @@ module
 public import Common.EthLibModel
 public import Statement.SufCma
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The statement's SUF-CMA game of an EthLib scheme is EthLib's
 
@@ -52,16 +54,16 @@ variable {Seed PublicKey SecretKey Message Signature Forgery : Type}
 abbrev EthLibGameSpec (Message Signature : Type) :=
   (unifSpec + PermSpec State) + EthLib.Cryptography.SufCma.SigningSpec Message Signature
 
-/-- The statement's adversary's oracles answered by EthLib's: a coin by a coin, `π` and `π⁻¹` at a
-state by EthLib's at the same lanes, a signing request by EthLib's of the same message. -/
+/-- The statement's adversary's oracles answered by EthLib's: a coin by a coin, `π` and `π⁻¹` by
+EthLib's, a signing request by EthLib's of the same message. -/
 def leanVmOracles :
     QueryImpl (RandomPermutationOracles + (Message →ₒ Option Signature))
       (OracleComp (EthLibGameSpec Message Signature))
   | .inl (.inl n) => liftM ((EthLibGameSpec Message Signature).query (.inl (.inl n)))
-  | .inl (.inr (.forward x)) => stateEquiv.symm <$>
-      liftM ((EthLibGameSpec Message Signature).query (.inl (.inr (.inl (stateEquiv x)))))
-  | .inl (.inr (.inverse y)) => stateEquiv.symm <$>
-      liftM ((EthLibGameSpec Message Signature).query (.inl (.inr (.inr (stateEquiv y)))))
+  | .inl (.inr (.forward x)) =>
+      liftM ((EthLibGameSpec Message Signature).query (.inl (.inr (.inl x))))
+  | .inl (.inr (.inverse y)) =>
+      liftM ((EthLibGameSpec Message Signature).query (.inl (.inr (.inr y))))
   | .inr message => liftM ((EthLibGameSpec Message Signature).query (.inr message))
 
 /-- **The statement's adversary as EthLib's**: its queries answered by EthLib's oracles, its
@@ -119,16 +121,14 @@ theorem simulateQ_ethLibOracles_query
       LawfulFunctor.id_map]
     rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
     simp [ethLibOracles]
-  · simp only [leanVmOracles, simulateQ_map, simulateQ_query, OracleQuery.input_query,
-      OracleQuery.cont_query, LawfulFunctor.id_map]
-    rw [WriterT.run_map, run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
+  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      LawfulFunctor.id_map]
+    rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
     simp [ethLibOracles]
-    rw [Equiv.symm_apply_apply]
-  · simp only [leanVmOracles, simulateQ_map, simulateQ_query, OracleQuery.input_query,
-      OracleQuery.cont_query, LawfulFunctor.id_map]
-    rw [WriterT.run_map, run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
+  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      LawfulFunctor.id_map]
+    rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
     simp [ethLibOracles]
-    rw [Equiv.symm_apply_apply]
   · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
       LawfulFunctor.id_map]
     simp [phaseOraclesEthLib, phaseOraclesStatement, QueryImpl.withLogging_apply, hsign]
@@ -232,7 +232,7 @@ theorem isQueryBoundP_toEthLibAdversary_hash
     IsQueryBoundP ((toEthLibAdversary forgeryOf adversary).main pk)
       (EthLib.Cryptography.SufCma.IsAdversaryHash (PermSpec State) Message Signature) q := by
   refine (isQueryBoundP_map_iff _ _ _).2 (IsQueryBoundP.simulateQ_of_step
-    (p := SignatureAlg.IsHashQuery (hs := permutationOracleSpec LeanVM.Semantics.KeccakState)
+    (p := SignatureAlg.IsHashQuery (hs := permutationOracleSpec State)
       (M := Message) (S := Option Signature))
     (isQueryBoundP_of_queryCostAtMost _ adversaryPermutationCost ?_ hq) ?_ ?_)
   · rintro ((n | (x | y)) | r) <;> rfl
@@ -248,7 +248,7 @@ theorem isQueryBoundP_toEthLibAdversary_request
     IsQueryBoundP ((toEthLibAdversary forgeryOf adversary).main pk)
       (EthLib.Cryptography.SufCma.IsAdversaryRequest (PermSpec State) Message Signature) n := by
   refine (isQueryBoundP_map_iff _ _ _).2 (IsQueryBoundP.simulateQ_of_step
-    (p := SignatureAlg.IsSignQuery (hs := permutationOracleSpec LeanVM.Semantics.KeccakState)
+    (p := SignatureAlg.IsSignQuery (hs := permutationOracleSpec State)
       (M := Message) (S := Option Signature))
     (isQueryBoundP_of_queryCostAtMost _ signingRequestCost ?_ hn) ?_ ?_)
   · rintro ((n | (x | y)) | r) <;> rfl

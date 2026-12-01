@@ -3,6 +3,8 @@ module
 public import Statement.LeanVmGuest
 public import Statement.LeanVmGuestProver
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The leanISA guest program: completeness
 
@@ -46,7 +48,7 @@ namespace Completeness
 the sibling its path carries, the left one first. -/
 def climbInput (opening : Opening) (level : ℕ) : Bytes :=
   let node := Id.run do
-    climb (m := Id) keccakF1600 (← merkleLeafDigestWith (m := Id) keccakF1600 opening.leaf)
+    climb (m := Id) keccakF (← merkleLeafDigestWith (m := Id) keccakF opening.leaf)
       opening.leafIndex (opening.path.take level)
   let sibling := opening.path.getD level default
   if opening.leafIndex / 2 ^ level % 2 = 0 then digestBytes node ++ digestBytes sibling

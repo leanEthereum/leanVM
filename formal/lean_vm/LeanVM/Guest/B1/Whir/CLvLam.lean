@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.CLvCommit
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The batching challenge, honestly
 
@@ -28,11 +30,11 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
 
 /-- The squeeze's permutation on the capacity `cap`. -/
-def lamS (cap : List E) : KeccakState := (⟨cap, []⟩ : Fs).perm
+def lamS (cap : List E) : State := (⟨cap, []⟩ : Fs).perm
 
 /-- The values after the squeeze's permutation (`λ` its cell `0`): one, `λ`'s zero flag, `λ` plus
 it and `μ`. -/
-def lamVals (S : KeccakState) : List E :=
+def lamVals (S : State) : List E :=
   [word 1 0, zeroOf (rdCell S 0), rdCell S 0 + zeroOf (rdCell S 0), lamInvOf (rdCell S 0)]
 
 /-- **The batching challenge, honestly**. -/

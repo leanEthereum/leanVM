@@ -20,6 +20,8 @@ public import LeanVM.Protocol.ToArkLib.Oracles
 public import LeanVM.Protocol.ToCompPoly.Multilinear
 public import CompPoly.Multivariate.Basic
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The M3 instance and the relation `M3Holds`
 
@@ -174,7 +176,7 @@ def KeccakRegion.word {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps +
 
 /-- The state a slot range of the region holds at step `x`: lane `l` is slot `base + l`. -/
 def KeccakRegion.state {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6))
-    (base : ℕ) (x : Fin (2 ^ r.logSteps)) : KeccakState :=
+    (base : ℕ) (x : Fin (2 ^ r.logSteps)) : State :=
   laneState fun l ↦ r.word c (base + l) x
 
 /-- What the Keccak reduction establishes of the region: at every step, the state committed

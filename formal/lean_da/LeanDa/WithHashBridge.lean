@@ -2,6 +2,9 @@ module
 
 public import LeanDa.WithHash
 public import Common.Lanes
+import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 /-!
 # The statement's LeanDA is the hash-parameter form, the hash over the permutation
@@ -25,7 +28,6 @@ open OracleComp OracleSpec ENNReal Common
 
 namespace LeanDa
 
-open LeanVM.Semantics (KeccakState)
 
 /-! ## Digests and their bytes
 
@@ -58,10 +60,10 @@ theorem toBytes_injective : Function.Injective LeanVM.Protocol.Digest256.toBytes
 
 section Pure
 
-variable (π : KeccakState → KeccakState)
+variable (π : State → State)
 
 /-- `π` as a permutation in `Id`. -/
-abbrev pureIn (x : KeccakState) : Id KeccakState := pure (π x)
+abbrev pureIn (x : State) : Id State := pure (π x)
 
 theorem hashOver_eq (bytes : List UInt8) :
     hashOver π bytes = (Id.run (keccak256With (pureIn π) bytes)).toBytes := rfl
@@ -143,21 +145,21 @@ theorem pendingLanes_toCompile (pending : List (E × K)) :
 
 theorem duplexInput_toCompile (s : Sponge) :
     LeanVM.Protocol.Compile.duplexInput s.toCompile = duplexInput s := by
-  apply Vector.ext
-  intro i hi
-  simp only [LeanVM.Protocol.Compile.duplexInput, duplexInput, Vector.getElem_ofFn]
-  by_cases h : i < 16
-  · simp only [h, ↓reduceIte, show i < rateLanes from h, Sponge.toCompile, pendingLanes_toCompile]
+  ext i
+  simp only [LeanVM.Protocol.Compile.duplexInput, duplexInput, State.get_overwrite,
+    State.get_ofFn]
+  by_cases h : i.val < 16
+  · simp only [h, dite_true, ↓reduceIte, show i.val < rateLanes from h, Sponge.toCompile,
+      pendingLanes_toCompile]
     rw [show (0 : UInt64) = K.lane 0 from rfl, List.getD_map]
-  · simp only [h, ↓reduceIte, show ¬ i < rateLanes from h, Sponge.toCompile]
-    simp [LeanVM.Semantics.Keccak.lane, hi]
+  · simp only [h, dite_false, ↓reduceIte, show ¬ i.val < rateLanes from h, Sponge.toCompile]
 
-theorem challengeOf_eq (state : KeccakState) : challengeOf state = chalOfState state := by
-  simp [challengeOf, chalOfState, LeanVM.Semantics.Keccak.lane]
+theorem challengeOf_eq (state : State) : challengeOf state = chalOfState state := by
+  simp [challengeOf, chalOfState]
   rfl
 
 /-- The state a nonce is permuted from, in the statement's sponge. -/
-theorem duplexInput_nonce (y : KeccakState) (nonce : ℕ) :
+theorem duplexInput_nonce (y : State) (nonce : ℕ) :
     LeanVM.Protocol.Compile.duplexInput
         ⟨y, [(LeanVM.Protocol.Verifier.eOfNat nonce, LeanVM.Protocol.Compile.dsPowNonce)], none⟩ =
       nonceInput y nonce := by
@@ -166,10 +168,10 @@ theorem duplexInput_nonce (y : KeccakState) (nonce : ℕ) :
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (P : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (P : State → m State)
 
 /-- **The statement's nonce search is the proofs'.** -/
-theorem grindWith_eq [LawfulMonad m] (y : KeccakState) : ∀ (fuel nonce : ℕ),
+theorem grindWith_eq [LawfulMonad m] (y : State) : ∀ (fuel nonce : ℕ),
     grindWith P ⟨y, [], none⟩ nonce fuel = grindMWithHash P y nonce fuel
   | 0, _ => rfl
   | fuel + 1, nonce => by
@@ -179,20 +181,18 @@ theorem grindWith_eq [LawfulMonad m] (y : KeccakState) : ∀ (fuel nonce : ℕ),
       show (0 = 4) = False from by decide, ite_false, pure_bind, bind_assoc, List.nil_append,
       duplexInput_nonce]
     refine bind_congr fun o ↦ ?_
-    have h2 : LeanVM.Semantics.Keccak.lane o 2 = o[2] := by
-      simp [LeanVM.Semantics.Keccak.lane]
-    simp only [h2, challengeOf_eq, grindWith_eq y fuel (nonce + 1)]
+    simp only [challengeOf_eq, grindWith_eq y fuel (nonce + 1)]
 
 /-- The IV's words are the words of its bytes, the root's those of `digestOfBytes`. -/
 theorem freshSpongeInput_toBytes (iv : LeanVM.Protocol.Digest256) (root : DigestBytes) :
     freshSpongeInput iv.toBytes root = seedInput iv (digestOfBytes root) := by
-  apply Vector.ext
-  intro i hi
+  ext ⟨i, hi⟩
   have hiv : iv.toBytes.toList = LeanVM.Rpm.lanesBytes iv.toList := by
     simp [LeanVM.Protocol.Digest256.toBytes, LeanVM.Protocol.KeccakHash.digestBytes,
       LeanVM.Rpm.lanesBytes, Vector.toList]
-  simp only [freshSpongeInput, seedInput, Vector.getElem_ofFn, digestWord, digestOfBytes]
-  split_ifs with h1 h2 <;> try rfl
+  simp only [freshSpongeInput, seedInput, State.get_overwrite, State.get_ofFn, State.get_zero,
+    Vector.getElem_ofFn, digestWord, digestOfBytes]
+  split_ifs with h1 h2 <;> try first | rfl | omega
   rw [hiv, LeanVM.Rpm.leLane_lanesBytes _ _ (by simpa using h1), Vector.getElem_toList]
   rfl
 

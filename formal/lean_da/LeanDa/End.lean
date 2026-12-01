@@ -5,6 +5,8 @@ public import LeanDa.StraightBound
 public import Common.PiOnly
 public import LeanDa.WithHashBridge
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -80,7 +82,7 @@ the same distribution (`Common.runK_expand`) and the same number of permutation 
 theorem expand_hK (a : List UInt8) : simulateQ expand (hK a) = keccak256OverPermutation a := by
   simp [hK, expand]
 
-theorem expand_pK (x : LeanVM.Semantics.KeccakState) :
+theorem expand_pK (x : State) :
     simulateQ expand (pK x) = queryPermutation x := by
   simp [pK, expand, queryPermutation]
 

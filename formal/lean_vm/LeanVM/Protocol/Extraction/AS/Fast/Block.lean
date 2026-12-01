@@ -6,6 +6,8 @@ import Common.Lanes
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Protocol.Rpm.Paths
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # A block, read off two packed states
 
@@ -43,8 +45,9 @@ theorem laneOf_xor (s x i : ℕ) : laneOf s i ^^^ laneOf x i = laneOf (s ^^^ x) 
     UInt64.toNat_ofNat', Nat.shiftRight_xor_distrib, Nat.xor_mod_two_pow]
 
 theorem lane_unpackState (n : ℕ) {i : ℕ} (hi : i < 25) :
-    Keccak.lane (unpackState n) i = laneOf n i := by
-  rw [Rpm.lane_eq_getElem _ _ hi, unpackState, Vector.getElem_ofFn]
+    State.getD (unpackState n) i = laneOf n i := by
+  unfold unpackState
+  exact State.get_ofFn _ ⟨i, hi⟩
 
 /-- **The block read off the packed states.** -/
 theorem blockBytesP_eq (s x : ℕ) :

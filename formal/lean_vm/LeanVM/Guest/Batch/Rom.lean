@@ -14,6 +14,8 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The batching in the random-oracle model
 
@@ -48,7 +50,7 @@ open scoped ENNReal
 @[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest instFintypeKState
+attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-! ## The seeding -/
 
@@ -59,7 +61,7 @@ def batchSeedOf : Seed where
   fin ds := seedInput (ds.getD 0 default) (Vector.replicate 4 0)
 
 /-- The seeding, deployed, is the batching's seed. -/
-theorem batchSeedOf_run : Id.run (batchSeedOf.run keccak256 keccakF1600) = batchSeed := rfl
+theorem batchSeedOf_run : Id.run (batchSeedOf.run keccak256 keccakF) = batchSeed := rfl
 
 /-- **The batching's statements**: one, its root the empty history. -/
 def batchSeeds : Seeds Unit where
@@ -451,7 +453,7 @@ theorem isTotalQueryBound_batchFam (M : ℕ) (bytecode : List K) (z : Unit × Pr
 
 /-- **An accepted run records the reads of its stream's first scalars**: along scalars the
 program reads, the extracted history extends the start by their reads. -/
-theorem xrun_reads (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) {α : Type} :
+theorem xrun_reads (H : Bytes → Option Digest256) (F : State → Option State) {α : Type} :
     ∀ (l : List E) (p : VerifierProgram α) {q : VerifierProgram α} (s : VerifierProgramState) (h : List Ev) {r : α × VerifierProgramState × List Ev},
       p.after (l.map Ev.read) = some q → l <+: s.stream → xrun H F p s h = some r →
       h ++ l.map Ev.read <+: r.2.2

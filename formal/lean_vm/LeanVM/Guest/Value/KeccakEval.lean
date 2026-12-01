@@ -12,22 +12,23 @@ public import LeanVM.Semantics.KeccakRounds
 public import Mathlib.Data.List.Basic
 public import LeanVM.Protocol.KeccakAbsorb
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Keccak by kernel evaluation
 
 The guest bakes constants that are Keccak-f[1600] or Keccak-256 of fixed inputs (`AGG_SEED_*`,
 `DA_PAD_*`, the Keccak table's padding row). Their equations are closed propositions, checked by
-`decide +kernel`. The Spec's `keccakF1600` evaluates in the kernel through `UInt64`, `BitVec` and
-`Vector` (lists walked by index), about 4 s and 1.2 GB per permutation; Keccak-256 of 2048 bytes
-took 113 s and 24 GB. Here a lane is a natural number below `2^64` and a state a list of
+`decide +kernel`. The Spec's `keccakF` evaluates in the kernel through `UInt64` and `BitVec`,
+which is slow on long inputs. Here a lane is a natural number below `2^64` and a state a list of
 `25`, the round has its lanes written out (`roundN`, as `Keccak.round_eq_lanes`), and
 every operation is one the kernel computes on literals by GMP (`Nat.xor`, `Nat.land`,
 `Nat.lor`, the shifts, `%`, `-`).
 
-* `keccakFN_toNats`: `keccakFN (toNats a) = toNats (keccakF1600 a)`, and `toNats_inj`;
+* `keccakFN_toNats`: `keccakFN (toNats a) = toNats (keccakF a)`, and `toNats_inj`;
 * `keccak256N_eq`: `toNats4 (keccak256 data) = keccak256N (data.map UInt8.toNat)`.
 
-A constant is then checked as `keccakF1600 a = b ↔ keccakFN (toNats a) = toNats b`
+A constant is then checked as `keccakF a = b ↔ keccakFN (toNats a) = toNats b`
 (`keccakF_eq_iff`), the right side by `decide +kernel`.
 -/
 
@@ -118,7 +119,7 @@ def keccakRCN : List ℕ := keccakRC.map UInt64.toNat
 def keccakFN (a : List ℕ) : List ℕ := keccakRCN.foldl roundN a
 
 /-- A state's lanes as natural numbers. -/
-def toNats (a : KeccakState) : List ℕ := a.toList.map UInt64.toNat
+def toNats (a : State) : List ℕ := (List.ofFn a.get).map UInt64.toNat
 
 /-! ## The round is `Keccak.round` -/
 
@@ -133,15 +134,15 @@ theorem rotN_toNat (x : UInt64) {n : ℕ} (hn : n < 64) :
       h1, h2, Nat.mod_eq_of_lt hn, Nat.mod_eq_of_lt (show 64 - n < 64 by omega)]
 
 /-- **The round on natural numbers is `Keccak.round`.** -/
-theorem roundN_toNats (a : KeccakState) (rc : UInt64) :
+theorem roundN_toNats (a : State) (rc : UInt64) :
     roundN (toNats a) rc.toNat = toNats (Keccak.round a rc) := by
-  rw [Keccak.round_eq_lanes]
-  obtain ⟨⟨l⟩, hl⟩ := a
-  rcases l with _ | ⟨a0, _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, _ | ⟨a4, _ | ⟨a5, _ | ⟨a6, _ | ⟨a7, _ | ⟨a8, _ |
-    ⟨a9, _ | ⟨a10, _ | ⟨a11, _ | ⟨a12, _ | ⟨a13, _ | ⟨a14, _ | ⟨a15, _ | ⟨a16, _ | ⟨a17, _ | ⟨a18, _
-    | ⟨a19, _ | ⟨a20, _ | ⟨a21, _ | ⟨a22, _ | ⟨a23, _ | ⟨a24, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
-  all_goals try (simp at hl; done)
-  simp only [toNats, Keccak.lane]
+  have hL : ∀ s : State, toNats s = [s.a0.toNat, s.a1.toNat, s.a2.toNat, s.a3.toNat, s.a4.toNat,
+      s.a5.toNat, s.a6.toNat, s.a7.toNat, s.a8.toNat, s.a9.toNat, s.a10.toNat, s.a11.toNat,
+      s.a12.toNat, s.a13.toNat, s.a14.toNat, s.a15.toNat, s.a16.toNat, s.a17.toNat, s.a18.toNat,
+      s.a19.toNat, s.a20.toNat, s.a21.toNat, s.a22.toNat, s.a23.toNat, s.a24.toNat] :=
+    fun _ ↦ rfl
+  rw [Keccak.round_eq_lanes, hL, hL]
+  simp only [State.getD]
   simp [roundN, notN, UInt64.toNat_xor, UInt64.toNat_and, rotN_toNat]
 
 /-! ## Keccak-f[1600] -/
@@ -155,8 +156,8 @@ theorem foldl_toNat {β : Type} (f : UInt64 → β → UInt64) (g : ℕ → β �
     rw [List.foldl_cons, List.foldl_cons, foldl_toNat f g l
       (fun u b hb ↦ h u b (List.mem_cons_of_mem _ hb)), h u b List.mem_cons_self]
 
-/-- **Keccak-f[1600] on natural numbers is `keccakF1600`.** -/
-theorem keccakFN_toNats (a : KeccakState) : keccakFN (toNats a) = toNats (keccakF1600 a) := by
+/-- **Keccak-f[1600] on natural numbers is `keccakF`.** -/
+theorem keccakFN_toNats (a : State) : keccakFN (toNats a) = toNats (keccakF a) := by
   rw [keccakF1600_eq_foldl]
   unfold keccakFN keccakRCN
   generalize keccakRC = rcs
@@ -164,14 +165,14 @@ theorem keccakFN_toNats (a : KeccakState) : keccakFN (toNats a) = toNats (keccak
   | nil => rfl
   | cons rc rcs ih => rw [List.map_cons, List.foldl_cons, List.foldl_cons, roundN_toNats, ih]
 
-theorem toNats_inj {a b : KeccakState} : toNats a = toNats b ↔ a = b := by
+theorem toNats_inj {a b : State} : toNats a = toNats b ↔ a = b := by
   refine ⟨fun h ↦ ?_, fun h ↦ h ▸ rfl⟩
-  apply Vector.toList_inj.mp
-  exact List.map_injective_iff.mpr (fun _ _ h ↦ UInt64.toNat_inj.mp h) h
+  exact State.ext_get (congrFun (List.ofFn_inj.mp
+    (List.map_injective_iff.mpr (fun _ _ h ↦ UInt64.toNat_inj.mp h) h)))
 
-/-- **A permutation's value, by evaluation**: `keccakF1600 a = b` is the equation of the natural
+/-- **A permutation's value, by evaluation**: `keccakF a = b` is the equation of the natural
 numbers, which `decide +kernel` checks. -/
-theorem keccakF_eq_iff (a b : KeccakState) : keccakF1600 a = b ↔ keccakFN (toNats a) = toNats b := by
+theorem keccakF_eq_iff (a b : State) : keccakF a = b ↔ keccakFN (toNats a) = toNats b := by
   rw [keccakFN_toNats, toNats_inj]
 
 /-! ## Keccak-256 -/
@@ -200,11 +201,13 @@ def keccak256N (data : List ℕ) : List ℕ :=
   let state := absorbN (data.length / rate) (List.replicate 25 0) data
   [state.getD 0 0, state.getD 1 0, state.getD 2 0, state.getD 3 0]
 
-theorem getD_toNats (a : KeccakState) (i : ℕ) : (toNats a).getD i 0 = (Keccak.lane a i).toNat := by
-  have h : a.toArray[i]? = a.toList[i]? := by simp [Vector.toList]
-  simp only [toNats, Keccak.lane, List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?,
-    List.getElem?_map, h]
-  rcases a.toList[i]? <;> rfl
+theorem getD_toNats (a : State) (i : ℕ) : (toNats a).getD i 0 = (State.getD a i).toNat := by
+  rcases Nat.lt_or_ge i 25 with hi | hi
+  · rw [toNats, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_ofFn]
+    simp [hi]
+    rfl
+  · rw [toNats, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_ofFn]
+    simp [show ¬i < 25 by omega, State.getD_of_le a hi]
 
 theorem leLane_toNat (bytes : List UInt8) (i : ℕ) :
     (littleEndianLane bytes i).toNat = leLaneN (bytes.map UInt8.toNat) i := by
@@ -220,17 +223,15 @@ theorem leLane_toNat (bytes : List UInt8) (i : ℕ) :
   congr 3
   rcases bytes[8 * i + k]? <;> rfl
 
-theorem lane_fin (a : KeccakState) (i : Fin 25) : Keccak.lane a i.val = a[i] := by
-  simp [Keccak.lane, Array.getD_eq_getD_getElem?]
-
-theorem absorbBlock_toNats (state : KeccakState) (block : List UInt8) :
+theorem absorbBlock_toNats (state : State) (block : List UInt8) :
     toNats (absorbBlock state block) = absorbBlockN (toNats state) (block.map UInt8.toNat) := by
   rw [absorbBlock, absorbBlockN, ← keccakFN_toNats]
   refine congrArg keccakFN ?_
-  simp only [toNats, Vector.toList_ofFn, List.map_ofFn]
+  simp only [getD_toNats]
+  rw [toNats, List.map_ofFn]
   congr 1
   funext i
-  simp only [Function.comp_apply, lane_fin]
+  simp only [Function.comp_apply, State.get_ofFn, State.getD_val]
   split <;> simp [UInt64.toNat_xor, leLane_toNat]
 
 theorem map_modify {α β : Type} (f : α → β) (g : α → α) (g' : β → β) (h : ∀ a, f (g a) = g' (f a)) :
@@ -246,7 +247,7 @@ theorem padBlock_toNat (rest : List UInt8) :
     map_modify _ _ (· ^^^ 1) (fun a ↦ by rw [UInt8.toNat_xor]; rfl)]
   simp
 
-theorem absorb_toNats : ∀ (blocks : ℕ) (state : KeccakState) (data : List UInt8),
+theorem absorb_toNats : ∀ (blocks : ℕ) (state : State) (data : List UInt8),
     toNats (absorb blocks state data) = absorbN blocks (toNats state) (data.map UInt8.toNat)
   | 0, state, data => by
     rw [absorb, absorbN, absorbBlock_toNats, padBlock_toNat]
@@ -256,7 +257,7 @@ theorem absorb_toNats : ∀ (blocks : ℕ) (state : KeccakState) (data : List UI
 /-- **Keccak-256 on natural numbers is `keccak256`.** -/
 theorem keccak256N_eq (data : List UInt8) :
     (keccak256 data).toList.map UInt64.toNat = keccak256N (data.map UInt8.toNat) := by
-  have hz : List.replicate 25 0 = toNats (Vector.replicate 25 0) := by decide
+  have hz : List.replicate 25 0 = toNats (State.zero) := rfl
   rw [keccak256_eq_absorb, keccak256N, List.length_map, hz, ← absorb_toNats]
   simp only [getD_toNats]
   rfl

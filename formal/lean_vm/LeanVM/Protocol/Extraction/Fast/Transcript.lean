@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Extraction.Fast.Replay
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The transcript's preimage index
 
@@ -73,14 +75,14 @@ theorem filter_answerPairs (P : List (Bytes × Digest256)) (L : ℕ) :
     cases lookupEvaluation P x <;> simp [Option.filter, hx]
 
 /-- The preimage index of the evaluations of at most `L` bytes a transcript holds. -/
-@[expose] def transcriptIndex (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ) :
+@[expose] def transcriptIndex (T : List (PermutationQuery State × State)) (L : ℕ) :
     SortedMap (List UInt64 × ℕ) Hits :=
   let P := keccakEvaluationsFast T L
   preimageIndex (answerPairs (firstAnswers P).get? (P.map (·.1)))
 
 /-- **A root's committed leaves**, its preimages read through the transcript's index of the
 evaluations of at most `max 64 (8·w)` bytes. -/
-@[expose] def leavesOf (qs : List (PermutationQuery KeccakState × KeccakState)) (w h : ℕ)
+@[expose] def leavesOf (qs : List (PermutationQuery State × State)) (w h : ℕ)
     (root : Digest256) : Array (List K) :=
   subtreeLeavesWith (preimageIn (transcriptIndex qs (max 64 (8 * w)))) w h root
 
@@ -91,7 +93,7 @@ evaluations of at most `max 64 (8·w)` bytes. -/
 
 /-- **An index of the evaluations of at most `L` bytes answers every lookup of at most `L' ≤ L`
 bytes as the index at `L'` does**, so one index at the largest length serves every root. -/
-theorem preimageIn_transcriptIndex_mono (T : List (PermutationQuery KeccakState × KeccakState))
+theorem preimageIn_transcriptIndex_mono (T : List (PermutationQuery State × State))
     {L L' len : ℕ} (hL : L' ≤ L) (hlen : len ≤ L') (d : Digest256) :
     preimageIn (transcriptIndex T L) d len = preimageIn (transcriptIndex T L') d len := by
   unfold transcriptIndex
@@ -110,7 +112,7 @@ theorem preimageIn_transcriptIndex_mono (T : List (PermutationQuery KeccakState 
   simp [hp, hlen]
 
 /-- One index at a length at least a root's lookups' gives its leaves. -/
-theorem leavesIn_transcriptIndex (T : List (PermutationQuery KeccakState × KeccakState)) {L : ℕ}
+theorem leavesIn_transcriptIndex (T : List (PermutationQuery State × State)) {L : ℕ}
     (w h : ℕ) (hL : max 64 (8 * w) ≤ L) (root : Digest256) :
     leavesIn (transcriptIndex T L) w h root = leavesOf T w h root :=
   subtreeLeavesWith_congr

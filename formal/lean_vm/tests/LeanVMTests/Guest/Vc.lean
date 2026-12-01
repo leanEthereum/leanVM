@@ -25,6 +25,8 @@ import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
 import LeanVM.Guest.VcTactic
 import LeanVM.Guest.Renumber
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 -- tests/LeanVMTests/Guest/AdviceData.lean
 section
 
@@ -106,7 +108,7 @@ open LeanVM.Guest.Batch
 #print axioms LeanVM.Rpm.detRun_le_rom
 
 /-- The seeding, deployed, is `batchSeed`; no hash answer is carried by a later step. -/
-example : Id.run (batchSeedOf.run keccak256 keccakF1600) = LeanVM.Guest.Batch.batchSeed ∧
+example : Id.run (batchSeedOf.run keccak256 keccakF) = LeanVM.Guest.Batch.batchSeed ∧
     batchSeeds.offs = [] :=
   ⟨batchSeedOf_run, rfl⟩
 
@@ -1458,7 +1460,7 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
           ∃ x11, IsInK x11 ∧
             (∀ k < 2, ∀ w, rd (x11.limb 0 * addressOfIndex k) = some w → w = [x2, x5].getD k 0) ∧
             ∃ x12, LoadHolds rd x11 0 x12 ∧
-              let S := keccakF1600 (stateOfCells (cells13 [x2, word 1 0, x2, word 1 0, x2,
+              let S := keccakF (stateOfCells (cells13 [x2, word 1 0, x2, word 1 0, x2,
                 word 1 0, x2, word 1 0, x2, word 1 0, x2, word 1 0, a]) false)
               IsInK (cellsOfState S false 0) ∧ (cellsOfState S false 0 ≠ 0 → C 2 [x2] []) ∧
               ∃ x15, (∃ j, cellsOfState S false 1 = ofK (addressOfIndex j) ∧
@@ -1543,11 +1545,11 @@ example (C : CallRel) (rd : Reader) (p : E) (rets : List E) :
     Fn.Sem C rd ⟨0, [.n 0], sponge⟩ [p] rets ↔
       ∃ x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13,
         cells13 [x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13] =
-          cellsOfState (keccakF1600 (stateOfCells (cells13 [p, p, p, p, p, p, p, p, p, p, p, p, p])
+          cellsOfState (keccakF (stateOfCells (cells13 [p, p, p, p, p, p, p, p, p, p, p, p, p])
             false)) true ∧
         ∃ x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27,
           cells13 [x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27] =
-            cellsOfState (keccakF1600 (stateOfCells
+            cellsOfState (keccakF (stateOfCells
               (cells13 [x1 + p, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13]) true)) false ∧
           [x15] = rets := by
   vc [-keccak_cells_all, keccak_cells_all_fn]

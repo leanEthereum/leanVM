@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.Folds
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.B1.Whir.SqLoop
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The level's message
 
@@ -34,7 +36,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-- An output cell of a permutation. -/
-theorem outCellK {k : ℕ} {S : KeccakState} (h : cells13 ((osRun k 13).map σ) = cellsOfState S false)
+theorem outCellK {k : ℕ} {S : State} (h : cells13 ((osRun k 13).map σ) = cellsOfState S false)
     (i : Fin 13) : σ (.n (k + i.val)) = cellsOfState S false i := by
   simpa [osRun] using outs_eq h i (by simp [osRun])
 
@@ -83,7 +85,7 @@ def oodPt (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) : List E × Fs :=
   ((oodG F xs n1).1 :: ((oodG F xs n1).2.squeezeN (mu - 1)).1, ((oodG F xs n1).2.squeezeN (mu - 1)).2)
 
 /-- The query nonce's permutation after the OOD value `y0`. -/
-def oodQ (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) (y0 nn : E) : KeccakState :=
+def oodQ (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) (y0 nn : E) : State :=
   ((oodPt F xs n1 mu).2.absorbAll [y0] dsObserve).nonceState nn
 
 /-- What a non-final level's message leaves: the root's two cells `x0, x1` and the

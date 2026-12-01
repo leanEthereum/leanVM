@@ -20,6 +20,8 @@ public import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Protocol.Rpm.Game
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 @[expose] public section
 
 /-!
@@ -59,12 +61,12 @@ open scoped ENNReal
 /-! ## The duplex discipline on bytes -/
 
 /-- An admissible permutation call on lanes is admissible on bytes. -/
-theorem admissible_toRpm {hist : List KeccakState} {x : KeccakState} (h : AdmissibleVm hist x) :
+theorem admissible_toRpm {hist : List State} {x : State} (h : AdmissibleVm hist x) :
     Common.Admissible Common.KState.zero Common.keccakNF (hist.map KState.toRpm)
       (KState.toRpm x) := by
   rcases h with h | ⟨y, hy, h⟩
   · left
-    have hk := keccakNF_of_keep x (Vector.replicate 25 0) fun i hi ↦ by simp [h i hi]
+    have hk := keccakNF_of_keep x (State.zero) fun i hi ↦ by simp [h i hi]
     rw [toRpm_zero] at hk
     exact hk
   · right
@@ -74,7 +76,7 @@ theorem admissible_toRpm {hist : List KeccakState} {x : KeccakState} (h : Admiss
 `Statement.lean` (`HashSpec`) whose permutation calls follow the duplex discipline on lanes, read
 on bytes, follows `common`'s duplex discipline (`Common.Duplex`, at the zero state, for the
 non-final blocks `Common.keccakNF`). -/
-theorem duplex_toRHF {β : Type} (V : OracleComp KeccakCalls β) (hist : List KeccakState)
+theorem duplex_toRHF {β : Type} (V : OracleComp KeccakCalls β) (hist : List State)
     (hV : DuplexVm V hist) :
     Common.Duplex Common.KState.zero Common.keccakNF (simulateQ toRHF V)
       (hist.map KState.toRpm) := by
@@ -299,9 +301,10 @@ namespace LeanVM
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
 Keccak-256 sponge over it, read on bytes. -/
 theorem keccak256_eq_rpm (data : Protocol.Compile.Bytes) :
-    Protocol.KeccakHash.keccak256With (m := Id) Semantics.keccakF1600 data = Protocol.KeccakHash.keccak256 data ∧
+    Protocol.KeccakHash.keccak256With (m := Id) keccakF data =
+      Protocol.KeccakHash.keccak256 data ∧
       Protocol.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
-        (fun x ↦ KState.toRpm (Semantics.keccakF1600 (Rpm.KState.ofRpm x))) data) :=
+        (fun x ↦ KState.toRpm (keccakF (Rpm.KState.ofRpm x))) data) :=
   ⟨Rpm.keccak256With_keccakF data, Rpm.keccak256_eq_rpm data⟩
 
 end LeanVM

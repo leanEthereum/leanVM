@@ -15,6 +15,8 @@ public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The stream an accepted proof carries
 
@@ -155,7 +157,7 @@ end Reads
 /-! ## A run reads at most its reads -/
 
 /-- **A run of a program of `n` reads consumes at most `n` scalars of the stream.** -/
-theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) :
+theorem run_reads (H : Bytes → Id Digest256) (F : State → Id State) :
     ∀ {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}, Reads p n Q → ∀ {s : VerifierProgramState} {r
         : α × VerifierProgramState},
       Compile.runWithHash H F p s = some r → ∃ xs, s.stream = xs ++ r.2.stream ∧ xs.length ≤ n := by
@@ -214,8 +216,8 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
     exact ⟨ys, hys, hl⟩
 
 /-- **An accepted proof's stream has at most the program's reads.** -/
-theorem stream_le_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
-    {n : ℕ} {Q : Bool → Prop} (hP : Reads P n Q) {seed : KeccakState} {π : Proof}
+theorem stream_le_of_runProof (H : Bytes → Id Digest256) (F : State → Id State) {P : VerifierProgram Bool}
+    {n : ℕ} {Q : Bool → Prop} (hP : Reads P n Q) {seed : State} {π : Proof}
     (h : runProofWithHash H F P seed π = true) : π.stream.length ≤ n := by
   unfold runProofWithHash at h
   revert h
@@ -844,7 +846,7 @@ theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Digest
     exact Reads.seq (reads_verifyExecution _ (reads_claimedBytecodeValue c) bytecode publicInput)
       (fun _ _ ↦ trivial) le_rfl
   rw [verifyDeferred_eq_withHash] at h
-  exact (stream_le_of_runProof keccak256 keccakF1600 hP h).trans childReads_le
+  exact (stream_le_of_runProof keccak256 keccakF hP h).trans childReads_le
 
 end
 end LeanVM.Guest.Child

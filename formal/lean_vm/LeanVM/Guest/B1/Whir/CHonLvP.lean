@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Whir.CTail
 public import LeanVM.Guest.B1.Whir.CInvLast
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # The guest's sponges are the Spec's
 
@@ -35,7 +37,7 @@ open LeanVM.Guest.Value
 
 @[expose] public section
 
-theorem rdCell_zero (S : KeccakState) : rdCell S 0 = challengeOf S := by
+theorem rdCell_zero (S : State) : rdCell S 0 = challengeOf S := by
   rw [Keccak.challengeOf_cells]; rfl
 
 /-- What a non-final level's guest data and the Spec agree on. -/

@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Tables.RunF
 public import LeanVM.Guest.B1.Whir.Run
 public import Statement.LeanVmGuestCompleteness
 
+open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 /-!
 # Runs, backwards
 
@@ -44,7 +46,7 @@ def runTc {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | none => runTc (k s.sponge.squeeze.1) { s with sponge := s.sponge.squeeze.2 }
   | .grind bits k, s => match s.stream, s.ground with
     | n :: xs, none =>
-      if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
+      if powOk bits (State.getD (s.sponge.nonceState n) 2) then
         runTc k { s with
           sponge := Fs.mk (capOf (s.sponge.nonceState n)) []
           ground := some (challengeOf (s.sponge.nonceState n))
@@ -93,7 +95,7 @@ theorem runTc_eq_runT (p : VerifierProgram α) : ∀ st, runTc p st = runT p st 
     | _ :: _, some _ => rfl
     | n :: xs, none =>
       simp only [runTc, runT]
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (State.getD (s.nonceState n) 2) = true
       · simp only [hp, ↓reduceIte]; exact ih _
       · simp only [hp, Bool.false_eq_true, ↓reduceIte]
   | commit hh ww k ih =>
@@ -147,7 +149,7 @@ theorem runTc_runT (p : VerifierProgram α) : ∀ st r, runTc p st = some r → 
     | n :: xs, none, h =>
       simp only [runTc] at h
       simp only [runT]
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (State.getD (s.nonceState n) 2) = true
       · simp only [hp, ↓reduceIte] at h ⊢
         exact ih _ r h
       · simp [hp] at h
@@ -202,7 +204,7 @@ theorem runTc_bind (p : VerifierProgram α) (f : α → VerifierProgram β) (st 
     | _ :: _, some _ => rfl
     | n :: xs, none =>
       show (if _ then _ else none) = (if _ then _ else none).bind _
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (State.getD (s.nonceState n) 2) = true
       · simp only [hp, ↓reduceIte]; exact ih _
       · simp only [hp]; rfl
   | commit hh ww k ih =>
@@ -265,7 +267,7 @@ theorem runTc_sample_some {k : E → VerifierProgram α} {st : TSt} {r : α × T
 theorem runTc_grind {b : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt}
     (h : runTc (.grind b k) st = some r) :
     ∃ n xs, st.stream = n :: xs ∧ st.ground = none ∧
-      powOk b (Keccak.lane (st.sponge.nonceState n) 2) = true ∧
+      powOk b (State.getD (st.sponge.nonceState n) 2) = true ∧
       runTc k ⟨⟨capOf (st.sponge.nonceState n), []⟩, some (challengeOf (st.sponge.nonceState n)), xs,
         st.openings, st.roots⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
