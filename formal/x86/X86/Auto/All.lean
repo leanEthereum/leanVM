@@ -42,6 +42,7 @@ public import X86.Auto.BytesOpDefs
 public import X86.Auto.BytesOpKit
 public import X86.Auto.BytesOpWalks
 public import X86.Auto.CallKit
+public import X86.Auto.CallV
 public import X86.Auto.CalleeKits
 public import X86.Auto.CalleesV
 public import X86.Auto.CarveOff
@@ -121,11 +122,10 @@ public import X86.Auto.FRecKey3
 public import X86.Auto.FRecKey4
 public import X86.Auto.FRecKey5
 public import X86.Auto.FRecPf1
-public import X86.Auto.FRecPf2
 public import X86.Auto.FRecPf3
-public import X86.Auto.FRecPf4
 public import X86.Auto.FRecPf6
 public import X86.Auto.FRecPfG
+public import X86.Auto.FRecPfV
 public import X86.Auto.FRecS1
 public import X86.Auto.FRecTail1
 public import X86.Auto.FRecTail2
@@ -435,6 +435,7 @@ public import X86.Auto.ViewFree
 public import X86.Auto.ViewGrp
 public import X86.Auto.ViewGrpB
 public import X86.Auto.ViewGrpCall
+public import X86.Auto.ViewGrpCallF
 public import X86.Auto.ViewInv
 public import X86.Auto.ViewKOf
 public import X86.Auto.ViewLoad

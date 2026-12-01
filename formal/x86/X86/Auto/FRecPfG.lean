@@ -250,7 +250,7 @@ theorem stepPf (hp : Placed code k) (hpre : PreV hs m)
        (resM := [(0, 96, 30), (0, 104, 31)]) (clim := [(0, 0, 8), (0, 96, 128)]) (K := stack + 1312) FRecC.okPath rfl
        (by show stack + 1312 ≤ stack + 1312; omega) (footPf hpre hA) (ro := ro m)
        (Cf := fun d => hintsCells d (hF m) (hintsC hs m (g 18).toNat)) (fun st1' hm => leafG hpre hA hm)
-       (fun st1' hm _ _ hdf hr _ _ _ _ => pfPre hpre hA hm hr (hdf.trans hpre.df))
+       (fun st1' hm _ _ hdf hr _ _ _ _ => pfPreV hpre hA hm hr (hdf.trans hpre.df))
        (fun st1' st2 hm hq => ?_) st1 hl).mono fun st2 ⟨J', hJ', h⟩ => ⟨J', hJ', _, h, by auto_ghosts⟩
      obtain ⟨hM, hV2, hM2, hK2, hrs⟩ := pfMovG hpre hA hm hq
      have hI := pfIL1 hpre hA hm

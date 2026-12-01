@@ -1,6 +1,7 @@
 module
 
-public import X86.Auto.FRecPf4
+public import X86.Auto.FRecPf3
+public import X86.Auto.FRecPfV
 
 /-!
 # `fors_recover`: the call to `path_fold`, its arguments as the model's

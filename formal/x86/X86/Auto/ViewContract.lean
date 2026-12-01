@@ -516,12 +516,12 @@ namespace X86.Auto.V
 open Lean Elab Command in
 /-- `view_contract N from Pre Post ro [f, …]`: `N.PreV`, `N.PreV.pre`, `N.PostV`, `N.PostV.of`, `N.specV` (module
 doc). `view_contract?` also prints the generated text. -/
-elab "view_contract " n:ident " from " pre:ident post:ident " ro " "[" ros:ident,* "]" : command =>
+elab "view_contract " n:ident " from " pre:ident post:ident &" ro " "[" ros:ident,* "]" : command =>
   X86.Auto.ViewC.viewContract false n pre post ros.getElems
 
 open Lean Elab Command in
 /-- `view_contract` printing the generated text. -/
-elab "view_contract? " n:ident " from " pre:ident post:ident " ro " "[" ros:ident,* "]" : command =>
+elab "view_contract? " n:ident " from " pre:ident post:ident &" ro " "[" ros:ident,* "]" : command =>
   X86.Auto.ViewC.viewContract true n pre post ros.getElems
 
 end X86.Auto.V
