@@ -199,12 +199,14 @@ theorem MCW.specT (hp : Placed W.code k) (hx : ExtFs) (hok : W.ok es cb task = t
     (hd : DispatchKit.DispatchSpecI D) (ht : Spec (Labels.label task) TP TQ)
     (hR : ∀ m i (d d' : DataMem) a, (∀ j < es, d'.get? (a + BitVec.ofNat 64 j) = d.get? (a + BitVec.ofNat 64 j)) →
       R m i d a → R m i d' a)
-    (hmal : W.rust = false → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
-    (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post)) :
+    (hmal : W.mallocUsed = true → Spec (Labels.label "malloc") MallocPre (Success MallocPost))
+    (hra : W.rust = true → Spec (Labels.label W.alloc) RustAlloc.Pre (NonNull RustAlloc.Post))
+    (hpm : W.pm = true → Spec (Labels.label "posix_memalign") PosixMemalignPre PmSuccess := by
+      intro h; exact absurd h (by decide)) :
     Spec (Host.addrOf k) (MCPreT W S es cb task ro TP TQ R D) (MCPostL es W.al W.fsz (D + S) R) :=
   MCW.specI (Q := SlotsFam.ofTask S es cb task ro TQ R W.cp) hp hx hok ⟨fun _ => rfl, fun _ _ _ _ _ => Iff.rfl, hR⟩
     hd (fun _ h => h.toPre) (fun _ h => SlotsFam.ofTask_ok h.toPre.toPre.w h.toPre.toPre.ro
-      (MCW.facts (Q := SlotsFam.ofTask S es cb task ro TQ R W.cp) hok).cbf ht h.tasks hR) hmal hra
+      (MCW.facts (Q := SlotsFam.ofTask S es cb task ro TQ R W.cp) hok).cbf ht h.tasks hR) hmal hra hpm
 
 end
 

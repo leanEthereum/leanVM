@@ -96,6 +96,7 @@ public import X86.Auto.Pool
 public import X86.Auto.PoolFam
 public import X86.Auto.PoolTask
 public import X86.Auto.PoolWrap
+public import X86.Auto.PoolNA
 public import X86.Auto.RowsCallees
 public import X86.Auto.RowsCuts
 public import X86.Auto.RowsDefs
