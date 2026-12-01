@@ -120,7 +120,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Dige
   set bs := bases b (vsSizes) with hbs
   set w := vsW S.gw bs outs with hw
   have own : ∀ i < 15, ReadsAt rd (ptr (bs.getD i 0)) (S.ownW.getD i []) :=
-    fun i hi ↦ hB _ (vs_own_mem S b hi)
+    fun i hi ↦ hB (_, _) (vs_own_mem S b hi)
   have hd := S.d_bounds hbl
   have hhs := S.hs_lt33 hbl
   have wa : ∀ {i a : ℕ}, i < 15 → vsAllocVars.getD i 0 = a → w a = ptr (bs.getD i 0) :=
@@ -189,7 +189,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Dige
   obtain ⟨hOk, -, -, hxl⟩ := S.H_run hbl
   have hcol : ∀ k < 153, ∃ v, LoadHolds rd (w 617) k v := by
     intro k hk
-    have hT : ReadsAt rd (ptr (S.cT bs)) S.xsT := subOf_memL hB (S.sub_xsT b hbl)
+    have hT := subOf_memL hB (S.sub_xsT b hbl)
     rw [wr (j := 9) (k := 9) (a := 617) (by norm_num) (by decide) rfl, O.o9]
     simp only [Tables.VtHonest.retsH, Fs.squeeze, capOf, List.cons_append, List.nil_append,
       List.getD_cons_succ, List.getD_cons_zero]

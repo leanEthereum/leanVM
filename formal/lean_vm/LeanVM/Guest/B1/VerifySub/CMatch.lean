@@ -207,7 +207,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : 
   set args := vsArgs seed c sqE outE with hargs
   have hl : args.length = 6 := rfl
   have own : ∀ i < 15, ReadsAt rd (ptr (bs.getD i 0)) (S.ownW.getD i []) :=
-    fun i hi ↦ hB _ (vs_own_mem S b hi)
+    fun i hi ↦ hB (_, _) (vs_own_mem S b hi)
   have wa : ∀ {i a : ℕ}, i < 15 → vsAllocVars.getD i 0 = a → w a = ptr (bs.getD i 0) :=
     fun hi ha ↦ vsW_a hi ha
   have wr : ∀ {j k a : ℕ}, j < 14 → k < (vsRetVars.getD j []).length →
@@ -314,7 +314,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : 
     rwa [List.length_append, List.length_replicate, hx4] at h2
   have hcew : ReadsAt rd (w 617) (((S.claims.drop 4).take 153).map (·.value)) := by
     rw [S.col_vals hbl, (S.evs_eq hbl).1, h582, show 13 + (3 * S.nT + 1) = 14 + 3 * S.nT by omega]
-    have hT : ReadsAt rd (ptr (S.cT bs)) S.xsT := subOf_memL hB (S.sub_xsT b hbl)
+    have hT := subOf_memL hB (S.sub_xsT b hbl)
     rw [← List.take_append_drop (14 + 3 * S.nT) S.xsT] at hT
     have h2 := (Main.readsAt_append'.1 hT).2
     rwa [List.length_take, Nat.min_eq_left (by omega), ← vs_ptr_add] at h2

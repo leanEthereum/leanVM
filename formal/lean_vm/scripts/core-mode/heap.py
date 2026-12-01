@@ -359,8 +359,8 @@ def lean_cert(f, pre=None):
         by_d[d].append(f'({p}, {off}, {lean_wit(w)})')
     reads = wrap(f'({d}, [{", ".join(rs)}])' for d, rs in sorted(by_d.items()))
     pre = wrap(lean_cell(c) for c in (f.pre if pre is None else pre))
-    return (f'  sig := {{ pre := [{pre}] }}\n'
-            f'  reads := [{reads}]\n'
+    return (f'  sig := {{ pre := data% [{pre}] }}\n'
+            f'  reads := data% [{reads}]\n'
             f'  res := []\n')
 
 
@@ -380,7 +380,7 @@ def emit(out_dir, res, check=False):
     for (pack, coremod), ks in sorted(packs.items()):
         ok = HEADER(f'LeanVM.Guest.CoreMode.GenOk.«{pack}»',
                     f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
-        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapPost\n'
+        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapPost\npublic import LeanVM.Guest.DataLit\n'
                f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
                '\nsection\n\nset_option maxRecDepth 100000\n')
         data = ''
@@ -390,7 +390,7 @@ def emit(out_dir, res, check=False):
             if k in R:
                 cells = wrap(f'({lean_cell(c)}, {lean_wit(w)})' for c, w in R[k]['post'])
                 post = (f'\n'
-                        f'noncomputable def hpost : List (CoreMode.CCell × CoreMode.Wit) :=\n  [{cells}]\n')
+                        f'noncomputable def hpost : List (CoreMode.CCell × CoreMode.Wit) :=\n  data% [{cells}]\n')
             data += (f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n'
                      f'noncomputable def hcert : CoreMode.HCert where\n'
                      f'{lean_cert(res[k], R[k]["pre"] if k in R else None)}{post}\nend\nend LeanVM.Guest.Fn.«{k}»\n')

@@ -265,7 +265,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     rw [← hOwn_lengths hlog hr hf, List.length_map]
   have hR : ∀ i < 10, ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0))
       ((hOwn seed s w).getD i []) := fun i hi =>
-    by rw [gen_pow_eq_ofK]; exact hM _ (mem_bufL_getD hlen (by simp [mSizes]; omega))
+    by rw [gen_pow_eq_ofK]; exact hM (_, _) (mem_bufL_getD hlen (by simp [mSizes]; omega))
   have hD : ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD 4 0))
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) :=
     hR 4 (by omega)

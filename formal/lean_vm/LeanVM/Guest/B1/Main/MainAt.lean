@@ -130,7 +130,7 @@ theorem mKids_lin (m : MainIn) (Lin : B1.Main.Layout) : ∀ k ∈ mKids m Lin, k
 
 theorem reads_of_memL' {rd : Reader} {L : B1.Main.Layout} (h : B1.Main.MemL rd L) {b : ℕ}
     {xs : List E} (hq : (b, xs) ∈ L) : ReadsAt rd (gen ^ b) xs := by
-  rw [gen_pow_eq_ofK]; exact h _ hq
+  rw [gen_pow_eq_ofK]; exact h (b, xs) hq
 
 theorem one_add_ne_iff {a : ℕ} (ha : a < 2 ^ 64 - 1) : ((1 : E) + gen ^ a ≠ 0) ↔ a ≠ 0 := by
   rw [Ne, e_add_eq_zero_iff, eq_comm, gen_pow_eq_one_iff ha]
