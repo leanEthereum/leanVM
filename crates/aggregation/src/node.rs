@@ -82,6 +82,13 @@ pub fn aggregate<P: Prover>(
             .map(|i| (i, root))
             .ok_or(AggregateError::InvalidInput("the requested DA root is not a child's"))?,
     };
+    // A root whose digest is zero is published from the node's own slot, which holds zeros without blobs, as
+    // `formal/`'s `daPick` does.
+    let da_pick = if verifier::da::digest(da_root) == [0; 32] {
+        own
+    } else {
+        da_pick
+    };
 
     // The request's checks, on the claim lists alone, before any costly work.
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
