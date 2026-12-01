@@ -51,6 +51,10 @@ inductive CutKind where
   /-- Cut `src` with an element region of `sz` bytes carved from heap range `h`, its base ghost `g` at address `x`
   (over the named values); walks start here, not at `src`. -/
   | carve (src : Nat) (g : Nat) (x : Sym) (sz : Nat) (h : Nat)
+  /-- Cut `src` with two element regions carved at once from heap range `h` (`At2H.carve2S`), base ghosts `g1` and
+  `g2` at `x1` and `x2`, of `n1` and `n2` bytes, apart; the template keeps both carves' aliases and element regions.
+  Walks start here. -/
+  | carve2 (src : Nat) (g1 : Nat) (x1 : Sym) (n1 : Nat) (g2 : Nat) (x2 : Sym) (n2 : Nat) (h : Nat)
 
 /-- A function's skeleton: its code, the entry's cut, the named values with their values at the entry, the heap
 ranges over the named values (from the first loop head on), the cuts. -/
@@ -98,6 +102,10 @@ structure Skel where
   `solveσ … words`; the edge decisions always compare them so). `false` keeps the templates of skeletons inferred
   before. -/
   wordsLin : Bool := false
+  /-- Bounds `(i, x, B)`: walks from a cut at directive `i` start with `x < B` (`SState.withBound`; the proof's walk is
+  `At2H.walkB`), so the inference walks through an indexed loop (`movb (%r9,%r11), %bl` with `r11 < 64`) and infers
+  the cuts reached only through it. -/
+  bounds : List (Nat × Sym × Nat) := []
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -188,6 +196,10 @@ def entryCut (code : List Directive) (jumps : List (Nat × Nat)) (fsz : Nat) (rs
   { toCut2 := Cut2.entry fsz rs [] []
       (retOf code jumps (stops.getD (stopsOf code jumps extra)) { toCut2 := Cut2.entry fsz rs [] [] } align) }
 
+/-- The bounds a walk from a cut at directive `i` starts with (`Skel.bounds`). -/
+def bndS (l : List (Nat × Sym × Nat)) (i : Nat) (S : SState) : SState :=
+  l.foldl (fun S q => if q.1 == i then S.withBound q.2.1 q.2.2 else S) S
+
 /-- A carve's template: `A` with region `(g, sz)` at `x` from heap range `h`, its aliases the register forms of
 `x + o` at offset `o`, `o = 0, 8, …, sz` (an element read through `base + 16 (j + 1)` with displacement `-16`). -/
 def carveTemplate (A : Cut2H) (g : Nat) (x : Sym) (sz h : Nat) : Cut2H :=
@@ -196,6 +208,13 @@ def carveTemplate (A : Cut2H) (g : Nat) (x : Sym) (sz h : Nat) : Cut2H :=
     (aliasCands A.toCut2.S (if i == 0 then x else .bin .add .W64 x (.lit (8 * i)))).map
       fun t => (t, r, ((8 * i : Nat) : Int))
   { A with rs := A.rs ++ [(g, sz)], hregs := [(r, h)], aliases := al.eraseDups }
+
+/-- Two carves' template (`.carve2`): `A` with regions `(g1, n1)` at `x1` and `(g2, n2)` at `x2` from heap range `h`,
+both element regions, both carves' aliases (`carveOk2S`). -/
+def carveTemplate2 (A : Cut2H) (g1 : Nat) (x1 : Sym) (n1 g2 : Nat) (x2 : Sym) (n2 h : Nat) : Cut2H :=
+  let c1 := carveTemplate A g1 x1 n1 h
+  let c2 := carveTemplate { A with rs := c1.rs } g2 x2 n2 h
+  { c2 with hregs := [(A.rs.length, h), (A.rs.length + 1, h)], aliases := (c1.aliases ++ c2.aliases).eraseDups }
 
 namespace Skel
 
@@ -209,13 +228,15 @@ def stops : List Nat := sk.stopList.getD (stopsOf sk.code sk.jumps (sk.cuts.filt
 /-- Cut `j`'s walk is run (not the source of a carve or a heap change). -/
 def walked (j : Nat) : Bool := !(sk.cuts.any fun c => match c with
   | .carve src _ _ _ _ => src == j
+  | .carve2 src .. => src == j
   | .heapAdd src _ => src == j
   | .heapDrop src => src == j
   | _ => false)
 
 /-- The leaves of the walk from a cut. -/
 def leaves (c : Cut2H) : List Leaf :=
-  ((run sk.code sk.jumps sk.stops c.i (alS sk.align c.toCut2.S)).getD []).map fun lf => { lf with S := alFold lf.S }
+  ((run sk.code sk.jumps sk.stops c.i (bndS sk.bounds c.i (alS sk.align c.toCut2.S))).getD []).map fun lf =>
+    { lf with S := alFold lf.S }
 
 /-- Every heap range the skeleton names. -/
 def heaps : List (Sym × Sym) := sk.heap ++ sk.cuts.flatMap fun c => match c with
@@ -239,6 +260,7 @@ def kept : List (Nat × Sym) := keepNamed (sk.live ++ sk.cuts.flatMap fun c => m
   | .callRet _ res _ born resM =>
     res.map (fun q => (q.2, Sym.var q.2)) ++ born ++ resM.map fun q => (q.2.2, .var q.2.2)
   | .carve _ g x _ _ => [(g, x)]
+  | .carve2 _ g1 x1 _ g2 x2 _ _ => [(g1, x1), (g2, x2)]
   | _ => [])
 
 /-- The regions every cut keeps and element regions, each reached through its base ghost. -/
@@ -258,7 +280,7 @@ give the named values their entry terms (an entry region made a heap element: `.
 def isEntry : Nat → Bool
   | 0 => true
   | j + 1 => match sk.cuts[j]? with
-    | some (.heapAdd src _) | some (.heapDrop src) | some (.carve src _ _ _ _) =>
+    | some (.heapAdd src _) | some (.heapDrop src) | some (.carve src _ _ _ _) | some (.carve2 src ..) =>
       if _h : src < j + 1 then isEntry src else false
     | _ => false
 
@@ -425,6 +447,10 @@ def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
   | .carve src g x sz h => do
     let A ← cs[src]?
     let c := carveTemplate A g x sz h
+    some { c with ret := retOf sk.code sk.jumps sk.stops c sk.align }
+  | .carve2 src g1 x1 n1 g2 x2 n2 h => do
+    let A ← cs[src]?
+    let c := carveTemplate2 A g1 x1 n1 g2 x2 n2 h
     some { c with ret := retOf sk.code sk.jumps sk.stops c sk.align }
 
 /-- The named values head `j` steps: its own `stepped`, else the skeleton's. -/

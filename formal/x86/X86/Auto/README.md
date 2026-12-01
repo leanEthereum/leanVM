@@ -49,6 +49,10 @@ Read first: `X86/Auto/GPowCuts.lean` + `GPow.lean` (a loop with a stack callee, 
 - An entry region the loop reaches again as an element of a symbolic-size slice (`write_phase`'s path 0): no entry region; `.heapAdd 0 slice0` (the slice over the entry's registers, `(.var 4, .var 3 * 56)`) then `.carve 1 g (.var 4) 56 0`, and walk the entry from that carve (cuts made from the entry with no instruction give the named values their entry terms, `isEntry`). Proof: `entryO`/`entryH`, `At2H.addHeap`, `At2H.carveH`.
 - `locs := [(j, regs, words)]`: location hints for the skeleton's head or `.stop` `j` (its index in `cuts`): registers `(Reg64, term)` and frame words `⟨0, off, n, term⟩` replacing what the defining edge inferred there. For values that coincide at the first edge (counters and accumulators all zero, `len` equal to `i`, `ps` equal to `ps + 56 i`): the template comes from the first edge and pruning can only drop a wrong location, so hint the right one (`locs := [(2, [(.r13, .var 30), (.r14, .var 31)], [⟨0, 24, 8, .var 32⟩])]`). Untrusted: a hint the back edge breaks is pruned, and every edge is decided. A hinted ghost must be named (`init` at that head, or kept).
 - An element read through a base reloaded from the frame after the cut (`movq 112(%rsp), %rcx; movq -24(%rcx,%rax,2), %r13`): a carve's aliases are the registers at the carve, so put a `.stop` at the instruction after the reload and carve from it (`.stop i`, then `.carve j g x sz h` with `j` that stop).
+- Adjacent elements read through one register sum (`v[w - 1]` at `-8(%r8,%rcx,8)`, `v[w]` at `(%r8,%rcx,8)`): carve them as ONE element of their total size (`.carve src g (v + 8 (w - 1)) 16 h`, the sum its alias at offset 8). Two carves would give the sum two aliases, and the executor (`SState.toPtr`) takes the first.
+- `.carve2 src g1 x1 n1 g2 x2 n2 h`: two elements of heap range `h` carved at once, sizes `n1` and `n2` (`v[read]` and the pair `v[write - 1], v[write]`): the template keeps both carves' aliases and element regions. Proof: `At2H.carve2S` (`RulesE.lean`, decided by `carveOk2S`), the two apart an obligation.
+- `bounds := [(i, x, B)]`: walks from the cut at directive `i` start with `x < B` (an indexed byte loop, `movb (%r9,%r11), %bl` with `r11 < 64`: the cut sits after the exit test). The inference walks through it, so cuts reached only from the loop are inferred; the walk file runs `c.toCut2.S.withBound x B`, the step `At2H.walkB hp hA hb w …` (`hb` the bound from the invariant).
+- A head or `.stop` placing elements (`elems`) whose pointers the code computes (`claims + 64 * v[w]` in `r9`): name each pointer register as the element's base ghost with a location hint, `locs := [(j, [(.r9, .var 27), (.r10, .var 28)], [])]`; the edge solves the ghost from the register.
 - A vector the function owns (header in the frame, block allocated in the function), grown by `grow_one`: `.heapDrop` its range before the call (`At2H.heapToOut`), the call by `At2H.callOJ` (`LinkCall.lean`, callee frees bytes of `J`) with `grown_effJ` (`StdGrow.lean`: `Grown` as `callOJ`'s effect; the header's 16 bytes in `clim`), the new pointer a `resM` word result, then `.heapAdd` the new block (`At2H.outToHeap`: it is in the new `J`).
 - `auto_cuts [c₁, …] := sk` prints each inferred template. Check the printed location maps against the Rust values; a wrong map is caught later anyway (every edge is a kernel decision).
 
@@ -78,6 +82,9 @@ auto_leaves (ret leaf) (cut leaf) (call leaf) (trap leaf)
 | `free` of any heap range | `At2H.heapPerm hA hr hperm` (bring it first; no element region), then `At2H.free` | none |
 | `Vec::push` fast path (slot + length written) | `At2H.pushVec hA hm (re := slot region) (rv := header region)` | `pushShape` |
 | trap or infeasible path | `auto_no [l…]` | none |
+| cut placing two element regions | `auto_toH2 hA B (Inv m) [l…]` (`RulesE.lean`; the regions' places by `hregs_two`, their apartness by `ap_two`, after the invariant's goals) | `nextOkH2` |
+| two elements of sizes `n1`, `n2` carved at once (`.carve2`) | `At2H.carve2S` | `carveOk2S` |
+| walk from a cut with a bounded index (`bounds`) | `At2H.walkB hp hA hb w` | none |
 | call that writes or moves the caller's blocks (`Mem::at`, `grow_one` on a `&mut` field), may allocate | `At2H.callO hA hJ (win hpre) (σ0 := born) …` (`X86/Auto/Outer.lean`) | `callOkO σ0 fsz res resM A B S clim` |
 | outer bytes (a block of the erased structure) as a heap range, at a cut | `At2H.outToHeap hA rfl hJ.2 …` | none (`.heapAdd`) |
 | a heap range given back to the outer bytes, before a mutating call | `At2H.heapToOut hA rfl hh he (by decide)` | none (`.heapDrop`) |
@@ -93,6 +100,7 @@ What a rule leaves is the target's invariant over the edge's ghosts with the lea
 - Facts about loads at the entry (`ev_load`), contract bounds (`have := hpre.n32`) go in the context before `auto_vc` (it rewrites `hc` into evaluated form). Put a definition naming a walk's term (`lenS`, `s32`) in the list so it is unfolded everywhere.
 - A definition whose body is a conjunction (`Within`) is not split: close it with the contract's lemma.
 - `auto_bv` for any `toNat` goal over executor terms; plain `bv_omega` misses `Width.bits`.
+- What a leaf writes (`RulesE.lean`, generic): `At2H.leafOut hA rfl hm (R := [(r, n), …]) (by decide +kernel)` (every byte outside the frame below the return slot and the first `n` bytes of each region `r` kept; `wrOk` decided), `At2H.leafFrame` (the frame only), `At2H.wrKeep` (a "written only in `Z`" invariant kept). No per-function `leaf_out`.
 - Unfold `reg` in facts from library contracts (`reg m r` and `m.regs.get64 r` are different atoms for `omega`).
 
 ### 6 Composition and checks

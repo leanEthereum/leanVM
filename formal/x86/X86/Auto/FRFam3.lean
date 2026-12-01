@@ -19,7 +19,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 @[expose] public section
 
 /-- `map_collect`'s window parameter: `D - 48` for `dispatch`, the task's 2928. -/
-abbrev cC (D : Nat) : Nat := D - 48 + 2928
+abbrev winC (D : Nat) : Nat := D - 48 + 2928
 
 /-- The frame's ranges the tasks read. -/
 def frR (m0 : MachineData) : List (BitVec 64 × Nat) :=
@@ -34,9 +34,9 @@ structure AtD (D : Nat) (m0 m d : MachineData) (G : BitVec 64) : Prop where
   h : FoldReduce.Pre D m0
   d192 : 192 ≤ D
   hL : Lk D m0 m
-  hW : MCWin 80 (cC D) m
-  hr : ROk 80 (cC D) m (roP m)
-  hS : SD (Q 2928) 80 (cC D) m d G
+  hW : MCWin 80 (winC D) m
+  hr : ROk 80 (winC D) m (roP m)
+  hS : SD (Q 2928) 80 (winC D) m d G
 
 variable {D : Nat} {m0 m d : MachineData} {G : BitVec 64}
 
