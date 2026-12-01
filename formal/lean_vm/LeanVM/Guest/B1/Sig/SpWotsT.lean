@@ -24,14 +24,12 @@ about the body read its reference function (`SpWotsRef`).
 `WOTS_HASH`, its key pair), and `encoding = n3`; `at = [a0, a1]` copies them into `n4`, `n5`; the
 powers `g^s` are `n(6 + s)`, `s < 10`.
 
-Its codeword is the shared WOTS+C dispatch (`walk_group`, `lx = 0`) of 21 groups of three digits and
-the last chain's, chained as leanXMSS's (`verify_lean_xmss`): the 22 digit words hinted at
-`n16 ..< n38` (`spDg`), their range checks (`rangeS`, the last below `g^3`), the padding run
-`[0x01, 0, 0, 0, 0]` the compiler sets above the first dispatch at `n126 ..< n131` (`spPad`), the
-hoisted `2^63`, then the 22 `match`es back to back, each over `64` arms (`armsM`: the last group's
-table as wide as the others, arm `k` walking its one chain at digit `k % 4`). Group `p`'s arms lie
-from its base `vb + 6`, the first group's base the padding run's; every chain step and the leaf
-read that run.
+Its codeword is the shared WOTS+C dispatch (`walk_group`, `lx = 0`): 21 groups of
+three digits and the last chain's, each a hinted digit word, its range check, the hoisted constant
+and a `match` over its `4^n` arms, written with the shared templates (`WotsT`, `groupD`). No `KECCAK`
+precedes the codeword, so the compiler sets the padding run `[0x01, 0, 0, 0, 0]` above the first
+group's dispatch, at `n21 ..< n26` (`spPad`), after its range check: the first group's arms are laid
+out from `n21` (`spL`), five above its digit word; every chain step and the leaf read that run.
 
 * `spStepC`, `spWp`, `spW`: the chain step (`walk`): the address `at[1] + (i·2^88 +
   s·2^120)` (the chain in `A1`'s byte 27, the step in its byte 31) and
@@ -41,25 +39,21 @@ read that run.
 * `spDigitPos`, `spDigitsC`: where the encoding digest holds digit `j`, most significant first in
   each byte (`base_2b`, two bits a digit), and the constant arm `k` adds to the encoding (the
   digits' fields `XOR`ed: they are apart);
-* `spDg`, `spPad`, `padRun`: the first digit word's cell, the padding run's base, the run;
-* `spN`, `spSlot`, `spProd`, `spEnc`, `spGroupArms`: a group's digits, a chain's slots, the group's
-  outputs, a group's `64` arms;
+* `spL`, `spPre`, `spSlot`, `spProd`, `spEnc`, `spGroupT`: a group's layout base, the run the
+  first group sets, a chain's slots, the group's outputs, a group;
 * `spTarget`, `spPkC`: `g^128` (`SP_TARGET_SUM`) and `SP_WOTS_PK`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 
-/-! ## The digit words and the padding run -/
+/-! ## The padding run -/
 
-/-- The first digit word's cell: the 22 are `n16 ..< n38`. -/
-def spDg : Nat := 16
-
-/-- The padding run's base, after the range checks: the first group's base. -/
-def spPad : Nat := 126
+/-- The padding run's base: the first group sets it after its range check. -/
+def spPad : Nat := 21
 
 /-- The padding run `[0x01, 0, 0, 0, 0]` at `P`. -/
 def padRun (P : Nat) : List Stmt :=
@@ -102,23 +96,26 @@ def spW : WotsT := spWp spPad
 
 /-! ## The groups -/
 
-/-- The digits of group `p`: three, the last chain's one. -/
-def spN (p : Nat) : Nat := if p < 21 then 3 else 1
+/-- A group's layout base from its digit word's cell `B`: the first group's arms lie above the
+padding run, five up. -/
+def spL (fold : Bool) (B : Nat) : Nat := if fold then B + 5 else B
 
-/-- The slot of chain `r`'s step `s` in a group from base `vb`. -/
-def spSlot (fold : Bool) (vb : Nat) : Nat → Nat → Nat := slotsT spW fold vb
+/-- What a group sets between its range check and its hoisted constant: the first, the padding run. -/
+def spPre (fold : Bool) (B : Nat) : List Stmt := if fold then padRun (B + 5) else []
+
+/-- The slot of chain `r`'s step `s` in a group from base `B`. -/
+def spSlot (fold : Bool) (B : Nat) : Nat → Nat → Nat := slotsT spW fold (spL fold B)
 
 /-- The group's running product, after arm `0`'s walks. -/
-def spProd (fold : Bool) (n vb : Nat) : Nat := groupStart fold vb + chainStride spW * n
+def spProd (fold : Bool) (n B : Nat) : Nat := groupStart fold (spL fold B) + chainStride spW * n
 
 /-- The group's running encoding. -/
-def spEnc (fold : Bool) (n vb : Nat) : Nat := spProd fold n vb + 1
+def spEnc (fold : Bool) (n B : Nat) : Nat := spProd fold n B + 1
 
-/-- The `64` arms of group `p`'s dispatch from its base `vb`, after the running product and
-encoding (`armsM`): arm `k` walks the group's chains at `k`'s own digits. -/
-def spGroupArms (p : Nat) (prodIn encIn : V) (vb : Nat) : List (List Stmt) × Nat :=
-  armsM spW (spSlot (p == 0) vb) (3 * p) (spN p) (p == 0) prodIn encIn (.n (spProd (p == 0) (spN p) vb))
-    (.n (spEnc (p == 0) (spN p) vb)) 64 0 (vb + 6)
+/-- A group of `n` digits, its digit word at `B`: the shared group, its arms laid out from
+`spL fold B`, the first setting the padding run; the statements and the next base. -/
+def spGroupT (first n : Nat) (fold : Bool) (prodIn encIn : V) (B : Nat) : List Stmt × Nat :=
+  groupD spW first n fold prodIn encIn B (spPre fold B) (spL fold B)
 
 /-! ## The constants -/
 

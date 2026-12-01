@@ -18,8 +18,6 @@ public import LeanVM.Core.Value.Bits
 
 namespace LeanVM.Guest.B1.Sig
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 

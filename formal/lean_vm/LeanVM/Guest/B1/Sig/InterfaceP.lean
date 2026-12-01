@@ -71,8 +71,6 @@ This module holds no guest data but `verify_sig_lean_sphincs`'s core module.
 
 namespace LeanVM.Guest.B1.Sig
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section

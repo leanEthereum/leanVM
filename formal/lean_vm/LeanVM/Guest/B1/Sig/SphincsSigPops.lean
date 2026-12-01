@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsSigPops
 
-  The witness-stream entries `verify_sig_lean_sphincs` (`lean_ethereum.py`) pops, its three `sp_wots` calls' spliced in, are the honest hint generator's pushes for the signature (`Hints.sphincsHints`), stream by stream.
+  The witness-stream entries `verify_sig_lean_sphincs` (`lean_ethereum.py:4143-4244`) pops, its three `sp_wots` calls' spliced in, are the honest hint generator's pushes for the signature (`Hints.sphincsHints`), stream by stream.
 -/
 
 module
@@ -337,16 +337,22 @@ theorem chainIdx_flatMap {α : Type} (F : Nat → α) :
   rw [← h, List.map_flatMap]
   simp only [List.map_map, Function.comp_def]
 
-/-- **`sp_wots`'s entries are its digit words' pushes, then its starts'.** -/
+/-- **`sp_wots`'s entries are its digit words' pushes, then its starts'**, stream by stream. -/
 theorem spWotsPops_sameStreams (digest : HashSig.Digest) (values : Sphincs.ChainIndex → HashSig.Digest) :
     SameStreams (spWotsPops digest values)
       (Hints.digitGroups ((List.range 64).map (spDigitsOf digest)) ++
         (List.range 64).map fun i => startPop (spValsOf values i)) := by
-  refine SameStreams.of_eq ?_
-  simp only [spWotsPops, spPopsT, spDigitPops]
-  rw [show spStartPops (spValsOf values) =
-      fun q => (List.range (spN q)).map fun t => startPop (spValsOf values (3 * q + t)) from rfl,
-    chainIdx_flatMap (fun i => startPop (spValsOf values i)), digitGroups_eq (spDigitsOf_lt digest)]
+  have hs := sameStreams_flatMap_split
+    (fun q => [(("digits" : String), [ofK (addressOfIndex (spK (spDigitsOf digest) q))])])
+    (fun q => (List.range (spN q)).map fun t => startPop (spValsOf values (3 * q + t)))
+    (fun x y p hp q hq => by
+      rw [List.mem_singleton] at hp
+      obtain ⟨t, -, rfl⟩ := List.mem_map.mp hq
+      rw [hp]
+      exact (by decide : ("digits" : String) ≠ "chain_starts")) (List.range 22)
+  rw [flatMap_singleton', chainIdx_flatMap (fun i => startPop (spValsOf values i)),
+    ← digitGroups_eq (spDigitsOf_lt digest)] at hs
+  exact hs
 
 theorem finRange_map_val {α : Type} (n : Nat) (f : Nat → α) :
     (List.finRange n).map (fun i => f i.val) = (List.range n).map f := by

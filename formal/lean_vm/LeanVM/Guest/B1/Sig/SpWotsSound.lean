@@ -58,35 +58,34 @@ theorem sp_wots_sound_cells {rets : List E}
   simp only [List.cons.injEq, and_true] at hp'
   obtain ⟨h0, h1, h2, h3⟩ := hp'
   obtain ⟨hg, hsum, henc, hleaf⟩ := spWotsRef_sat hsat
-  have mem : ∀ p < 22, ∀ k < 64, ∀ r < spN p,
-      (spBase.getD p 0 + spOff p r k, spStartN (3 * p + r) k) ∈ spPositions :=
+  have mem : ∀ p < 22, ∀ k < 4 ^ spN p, ∀ r < spN p,
+      (spSel.getD p 0 + offAt (spTabOf p) r k, spStartN (3 * p + r) k) ∈ spPositions :=
     fun p hp k hk r hr => by
       simp only [spPositions, List.mem_flatMap, List.mem_cons, List.mem_map, List.mem_range]
       exact ⟨p, hp, .inr ⟨k, hk, r, hr, rfl⟩⟩
-  have hsel : ∀ p < 22, σ (.n (spDg + p)) = ρ (.group p) := fun p hp =>
-    (hpos (spDg + p, .group p)
+  have hsel : ∀ p < 22, σ (.n (spSel.getD p 0)) = ρ (.group p) := fun p hp =>
+    (hpos (spSel.getD p 0, .group p)
       (List.mem_flatMap.mpr ⟨p, List.mem_range.mpr hp, List.mem_cons_self ..⟩)).symm
-  have hlog : ∀ p < 22, logG (σ (.n (spDg + p))) 64 = spArm ρ p := fun p hp => by
-    rw [hsel p hp, spArm]
   have harm : ∀ p < 22, spK σ p = spArm ρ p := fun p hp => by
-    rw [spK, spRen_n, spR_digit p hp, hlog p hp]
+    rw [spK, spRen_n, ← spSel_eq p hp, hsel p hp, spArm]
   have hdig : ∀ i < 64, spDigitR σ i = spDig ρ i := fun i hi => by
-    show spK σ (i / 3) % 4 ^ spN (i / 3) / 4 ^ (i % 3) % 4 = _
-    rw [harm _ (by omega), spDig]
-    exact mod_pow_div_mod _ _ _ (by unfold spN; split <;> omega)
+    rw [spDigitR, spDigit, spDig, ← harm (i / 3) (by omega)]
+    rfl
   have hst : ∀ i < 64, σ (spStartR σ i) = ρ (spStartN i (spArm ρ (i / 3))) := fun i hi => by
     have hp : i / 3 < 22 := by omega
     have hr : i % 3 < spN (i / 3) := by unfold spN; split <;> omega
-    have hc : cwCell 21 spDg spBase spFirst spRest σ i =
-        spBase.getD (i / 3) 0 + spOff (i / 3) (i % 3) (spArm ρ (i / 3)) := by
-      rw [← hlog _ hp, logG_eq_logGT _ (by norm_num)]
-      unfold cwCell spOff
+    have hc : cwCell 21 spSel spFirst spRest spLast σ i =
+        spSel.getD (i / 3) 0 + offAt (spTabOf (i / 3)) (i % 3) (spArm ρ (i / 3)) := by
+      rw [← harm _ hp]
+      unfold cwCell spTabOf spK
+      rw [spRen_n, ← spSel_eq _ hp]
       by_cases h21 : i / 3 < 21
-      · by_cases h0 : i / 3 = 0 <;> simp [h0, h21]
-      · simp [h21, show ¬i / 3 = 0 by omega]
+      · by_cases h0 : i / 3 = 0 <;> simp [h0, h21, spN, logG_eq_logGT]
+      · simp [h21, spN, logG_eq_logGT, show ¬i < 3 by omega]
     have e := hpos _ (mem _ hp _ (hg _ hp).1 _ hr)
     rw [Nat.div_add_mod] at e
-    rw [show spStartR σ i = spRen (spStartAt (spK σ) i) from rfl, spStartAt_eq_cwCell σ hi, hc, e]
+    rw [spStartR, spStart, show spDigitWord (σ ∘ spRen) = spK σ from rfl, spStartAt_eq_cwCell σ hi,
+      hc, e]
   refine ⟨ρ .leaf, hret.symm, fun i => Nat.mod_lt _ (by norm_num), ?_, ?_, ?_⟩
   · exact (Finset.sum_congr rfl fun i hi => hdig i (Finset.mem_range.mp hi)).trans hsum
   · rw [h3, henc, spX_congr hdig]

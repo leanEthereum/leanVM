@@ -30,10 +30,10 @@ elaboration, `sp_ref_pieces%`), which `spPiece_of` and `spPieceLast_of` tie to t
 function by a definitional equality the kernel checks (`kernel_rfl`): the kernel evaluates the
 reference function's template once, outside the check.
 
-`spPositions` are the values the decoder reads (each group's digit word at `spDg + p`, each arm's
-chains' starts at the group's base `spBase` plus `spOff`, as `Guest/Fast/` reads them), which own
-the names of the reference function's hints there. `SpWotsLinks0` to `SpWotsLinks2` check the
-pieces, one declaration each, and the owners; `SpWotsLinksAll` assembles them.
+`spPositions` are the values the decoder reads (each group's digit word at `spSel`, each arm's
+chains' starts at `spTabOf`, as `Guest/Fast/` reads them), which own the names of the reference
+function's hints there. `SpWotsLinks0` to `SpWotsLinks2` check the pieces, one declaration each,
+and the owners; `SpWotsLinksAll` assembles them.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -71,10 +71,8 @@ attribute [local term_elab spRefPiecesStx] elabSpRefPieces
 /-- `sp_wots`'s map, computed at elaboration. -/
 noncomputable def spMap : Map SpName := sp_wots_map%
 
-/-- The body's pieces: what precedes the dispatches with the first group's, each other group's,
-the rest: the copies (`2`), the powers (`10`), the hints (`22`), the range checks (`2` each), the
-padding run (`5`), the hoisted constant and the first `match`. -/
-def spCuts : List ℕ := 85 :: List.replicate 21 1
+/-- The body's pieces: the first group with what precedes it, each other group, the rest. -/
+def spCuts : List ℕ := 22 :: List.replicate 21 5
 
 /-- The values every group reads known: the first `27`. -/
 def spKc : ℕ := 2 ^ 27 - 1
@@ -116,11 +114,11 @@ theorem spPieceLast_of (hq : spQ 22 = (sfx spQs 22).headD [])
   rw [spPieceLast, hq, h]
 
 /-- The values the signature's decoder reads and the names they own: group `p`'s digit word, and
-in each of its `64` arms `k` each chain's start. -/
+in each arm `k` each chain's start. -/
 def spPositions : List (ℕ × SpName) :=
-  (List.range 22).flatMap fun p => (spDg + p, .group p) ::
-    (List.range 64).flatMap fun k => (List.range (spN p)).map fun r =>
-      (spBase.getD p 0 + spOff p r k, spStartN (3 * p + r) k)
+  (List.range 22).flatMap fun p => (spSel.getD p 0, .group p) ::
+    (List.range (4 ^ spN p)).flatMap fun k => (List.range (spN p)).map fun r =>
+      (spSel.getD p 0 + offAt (spTabOf p) r k, spStartN (3 * p + r) k)
 
 end
 end LeanVM.Guest.B1.Sig

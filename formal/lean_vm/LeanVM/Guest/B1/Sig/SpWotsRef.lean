@@ -10,25 +10,21 @@ public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.Ref.Verified
 public import LeanVM.Guest.B1.Sig.SpWotsGroups
 public import LeanVM.Guest.B1.Sig.CwComplete
-import LeanVM.Guest.B1.Sig.XmssCore
 
 /-!
 # `sp_wots`, from its source
 
 `spWotsRef` is `sp_wots(pp, a0, a1, encoding)` of `guests/lean_ethereum.py`, with `walk_group`
-`walk_group` and `walk` (`lx = 0`) inline (`LeanVM.Guest.Ref.Lang`): `at = [a0, a1]` is the
-parameters' names; `powers[s] = GEN ** s` an assertion on a name, `GEN ** s` evaluated; a hint a
-name; `keccak` and `keccak_cells` the sponge (`LeanVM.Guest.Ref.Keccak`); the 22 groups' range
-checks first, then their `match`es back to back, each over `64` arms whose arms assert the next
-group's `digit_product` and `encoded` (the last group's arm `k` walks its one chain at digit
-`k % 4`). What the compiler folds is folded in Lean: `1 * powers[s]` and `0 + digits` in the first
-group, `x + const(0)` (`addLit`), a group's digit constants into one (`spDigitsC`, their fields
-apart).
+and `walk` (`lx = 0`) inline (`LeanVM.Guest.Ref.Lang`): `at = [a0, a1]` is the parameters' names;
+`powers[s] = GEN ** s` an assertion on a name, `GEN ** s` evaluated; a hint a name; `keccak` and
+`keccak_cells` the sponge (`LeanVM.Guest.Ref.Keccak`); each `match` a `match` whose arms assert the
+next group's `digit_product` and `encoded`. What the compiler folds is folded in Lean:
+`1 * powers[s]` and `0 + digits` in the first group, `x + const(0)` (`addLit`), a group's digit
+constants into one (`spDigitsC`, their fields apart).
 
 * `MeaningSpWots`: what it checks: 64 digits below `4` of sum `128` whose encoding is the fourth
-  argument, each group's arm (a word below `64` whose `spN p` base-4 digits are the group's)
-  range-checked in the memory, and the one-time leaf of some chain starts at those digits as its
-  return;
+  argument, each group's digit word range-checked in the memory, and the one-time leaf of some
+  chain starts at those digits as its return;
 * `spWotsRef_sat`: what its commands give on the names, the digits the arms its `match`es take
   (soundness goes through it, at the names the decoder reads);
 * `spWotsRef_honest`, `spWotsRef_sem`: an honest run, each group's word and its arm's starts at
@@ -116,8 +112,8 @@ def spWotsRef : Func SpName where
     unroll 0 10 (fun s => [.eq (.v (.powers s)) (.const (word (2 ^ s) 0))]) ++
     unroll 0 22 (fun p =>
       [.range (.v (.group p)) (.v (.rc p 0)) (.v (.rc p 1)) (.v (.rc p 2))
-          (.const (word (2 ^ (4 ^ spN p - 1)) 0))]) ++
-    unroll 0 22 (fun p => [.match_ (.v (.group p)) ((List.range 64).map (spGroup p (spN p)))]) ++
+          (.const (word (2 ^ (4 ^ spN p - 1)) 0)),
+        .match_ (.v (.group p)) ((List.range (4 ^ spN p)).map (spGroup p (spN p)))]) ++
     [.eq (.v (.enc 22)) (.v .encoding), .eq (.v (.prod 22)) (.const spTarget)] ++
     sponge (fun b c => .v (.st b c))
       (.v .pp :: .v .a0 :: addLit (.v .a1) (2 ^ 24) ::
@@ -132,21 +128,21 @@ def spRefCuts : List ℕ := 12 :: List.replicate 21 2
 /-! ## The meaning -/
 
 /-- **What `sp_wots` relates**: 64 digits below `4`, of sum `128`, whose encoding (`spX`, each
-where the digest holds it) is the fourth argument; each group's `n` digits those of a word
-`w < 64`, range-checked in the memory against `4^n - 1` (`RangeChecked`: `g^w` and its complement
-to `g^(4^n - 1)` point to words); and the one-time leaf of some chain starts at those digits
-(`spLeafCell`) as the one return word. -/
+where the digest holds it) is the fourth argument; each group's `n` digits a base-4 word `w`,
+range-checked in the memory (`RangeChecked`: `g^w` and its complement to `g^(4^n - 1)` point to
+words); and the one-time leaf of some chain starts at those digits (`spLeafCell`) as the one
+return word. -/
 def MeaningSpWots (rd : Reader) (args rets : List E) : Prop :=
   ∃ (pp a0 a1 : E) (d : ℕ → ℕ) (starts : ℕ → E),
     args = [pp, a0, a1, eOfNat128 (spX d 64)] ∧ rets = [spLeafCell pp a0 a1 d starts] ∧
     (∀ i < 64, d i < 4) ∧ ∑ i ∈ Finset.range 64, d i = 128 ∧
-    ∀ p < 22, ∃ w < 64, (∀ r < spN p, d (3 * p + r) = w / 4 ^ r % 4) ∧
+    ∀ p < 22, ∃ w < 4 ^ spN p, (∀ r < spN p, d (3 * p + r) = w / 4 ^ r % 4) ∧
       RangeChecked rd (ofK (addressOfIndex w)) (ofK (addressOfIndex (4 ^ spN p - 1)))
 
 /-! ## Proofs -/
 
 /-- The arm group `p`'s `match` takes, on the names. -/
-noncomputable def spArm (ρ : SpName → E) (p : ℕ) : ℕ := logG (ρ (.group p)) 64
+noncomputable def spArm (ρ : SpName → E) (p : ℕ) : ℕ := logG (ρ (.group p)) (4 ^ spN p)
 
 /-- Chain `i`'s digit, on the names. -/
 noncomputable def spDig (ρ : SpName → E) (i : ℕ) : ℕ := spArm ρ (i / 3) / 4 ^ (i % 3) % 4
@@ -160,27 +156,6 @@ variable {rd : Reader} {ρ : SpName → E}
 private theorem eval_addLit {X : Type} (σ : X → E) (a : Tm X) (n : ℕ) :
     (addLit a n).eval σ = a.eval σ + lit n := by
   unfold addLit; split <;> simp [Tm.eval, *, lit_zero]
-
-private theorem digitSum_mod (k n : ℕ) : digitSum (k % 4 ^ n) n = digitSum k n := by
-  suffices h : ∀ m ≤ n, digitSum (k % 4 ^ n) m = digitSum k m from h n le_rfl
-  intro m hm
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-    show k % 4 ^ n / 4 ^ m % 4 + digitSum (k % 4 ^ n) m = k / 4 ^ m % 4 + digitSum k m
-    rw [mod_pow_div_mod _ _ _ (by omega), ih (by omega)]
-
-private theorem spDigitsC_mod (first n k : ℕ) : spDigitsC first n (k % 4 ^ n) = spDigitsC first n k := by
-  unfold spDigitsC
-  congr 1
-  exact List.map_congr_left fun r hr => by rw [mod_pow_div_mod _ _ _ (List.mem_range.mp hr)]
-
-private theorem spN_pos (p : ℕ) : 0 < 4 ^ spN p := by positivity
-
-/-- A chain's digit is its group's arm's, below the group's own digits. -/
-private theorem spDigit_mod (x : ℕ → ℕ) {i : ℕ} (hi : i < 64) :
-    x (i / 3) % 4 ^ spN (i / 3) / 4 ^ (i % 3) % 4 = x (i / 3) / 4 ^ (i % 3) % 4 :=
-  mod_pow_div_mod _ _ _ (by unfold spN; split <;> omega)
 
 private theorem satList_spWalk {i k a : ℕ} :
     Cmd.SatList rd ρ (spWalk i k a) ↔ ∀ s, k ≤ s → s < 3 → ρ (.walks (3 * i + s)) =
@@ -225,7 +200,7 @@ private theorem satList_spGroup {p n k : ℕ} :
 takes, its digit word's range check, the digits' sum and encoding, and the leaf of the chains
 from their starts. -/
 theorem spWotsRef_sat (h : Cmd.SatList rd ρ spWotsRef.body) :
-    (∀ p < 22, spArm ρ p < 64 ∧ ρ (.group p) = ofK (addressOfIndex (spArm ρ p)) ∧
+    (∀ p < 22, spArm ρ p < 4 ^ spN p ∧ ρ (.group p) = ofK (addressOfIndex (spArm ρ p)) ∧
       LoadHolds rd (ρ (.group p)) 0 (ρ (.rc p 1)) ∧
       word (2 ^ (4 ^ spN p - 1)) 0 = ρ (.group p) * ρ (.rc p 0) ∧
       LoadHolds rd (ρ (.rc p 0)) 0 (ρ (.rc p 2))) ∧
@@ -233,43 +208,27 @@ theorem spWotsRef_sat (h : Cmd.SatList rd ρ spWotsRef.body) :
     ρ .leaf = spLeafCell (ρ .pp) (ρ .a0) (ρ .a1) (spDig ρ)
       (fun i => ρ (spStartN i (spArm ρ (i / 3)))) := by
   simp only [spWotsRef, Cmd.satList_append] at h
-  obtain ⟨⟨⟨⟨hpow, hrng⟩, hmat⟩, hchk⟩, hleaf⟩ := h
-  simp only [ref_norm, and_true, zero_le, true_implies] at hpow hrng hmat hchk
+  obtain ⟨⟨⟨hpow, hgrp⟩, hchk⟩, hleaf⟩ := h
+  simp only [ref_norm, and_true, zero_le, true_implies] at hpow hgrp hchk
   obtain ⟨henc, hprod⟩ := hchk
-  have harm : ∀ p < 22, spArm ρ p < 64 ∧ ρ (.group p) = ofK (addressOfIndex (spArm ρ p)) ∧
+  have harm : ∀ p < 22, spArm ρ p < 4 ^ spN p ∧ ρ (.group p) = ofK (addressOfIndex (spArm ρ p)) ∧
       Cmd.SatList rd ρ (spGroup p (spN p) (spArm ρ p)) := by
     intro p hp
-    obtain ⟨i, hi, hx, ha⟩ := (Cmd.satArms_iff 0 _).mp (hmat p hp)
+    obtain ⟨i, hi, hx, ha⟩ := (Cmd.satArms_iff 0 _).mp (hgrp p hp).2
     simp only [List.length_map, List.length_range, Nat.zero_add, List.getElem_map,
       List.getElem_range] at hi hx ha
-    obtain rfl : spArm ρ p = i := logG_eq hi (by norm_num) hx
+    obtain rfl : spArm ρ p = i := logG_eq hi (by unfold spN; split <;> norm_num) hx
     exact ⟨hi, hx, ha⟩
   have hg := fun p (hp : p < 22) => satList_spGroup.mp (harm p hp).2.2
   have hpw : ∀ s < 10, ρ (.powers s) = gen ^ s := fun s hs => by
     rw [hpow s hs, word_eq_eOfNat, Value.gen_pow_eq_eOfNat (by omega)]
-  have hK : ∀ i < 64, spArm ρ (i / 3) % 4 ^ spN (i / 3) / 4 ^ (i % 3) % 4 = spDig ρ i :=
-    fun i hi => spDigit_mod (spArm ρ) hi
-  have hprod22 := spCodeword_prod (G := 21) (by norm_num) le_rfl (fun p => spArm ρ p % 4 ^ spN p)
-    (fun p _ => Nat.mod_lt _ (spN_pos p)) (fun s => ρ (.powers s)) hpw (fun p => ρ (.prod (p + 1)))
-    (by
-      show ρ (.prod (0 + 1)) = ρ (.powers (digitSum (spArm ρ 0 % 4 ^ spN 0) (spN 0)))
-      rw [digitSum_mod]
-      simpa using (hg 0 (by norm_num)).2.1)
-    (fun p hp => by
-      show ρ (.prod (p + 1 + 1)) =
-        ρ (.prod (p + 1)) * ρ (.powers (digitSum (spArm ρ (p + 1) % 4 ^ spN (p + 1)) (spN (p + 1))))
-      rw [digitSum_mod]
-      simpa using (hg (p + 1) (by omega)).2.1)
-  have henc22 := spCodeword_enc (fun p => spArm ρ p % 4 ^ spN p) (fun p => ρ (.enc (p + 1)))
-    (by
-      show ρ (.enc (0 + 1)) = lit (spDigitsC 0 (spN 0) (spArm ρ 0 % 4 ^ spN 0))
-      rw [spDigitsC_mod]
-      simpa using (hg 0 (by norm_num)).2.2)
-    (fun p hp => by
-      show ρ (.enc (p + 1 + 1)) =
-        ρ (.enc (p + 1)) + lit (spDigitsC (3 * (p + 1)) (spN (p + 1)) (spArm ρ (p + 1) % 4 ^ spN (p + 1)))
-      rw [spDigitsC_mod]
-      simpa using (hg (p + 1) (by omega)).2.2)
+  have hprod22 := spCodeword_prod (G := 21) (by norm_num) le_rfl (spArm ρ)
+    (fun p hp => (harm p (by omega)).1) (fun s => ρ (.powers s)) hpw (fun p => ρ (.prod (p + 1)))
+    (by simpa [spN, cwN] using (hg 0 (by norm_num)).2.1)
+    (fun p hp => by simpa [spN, cwN, hp] using (hg (p + 1) (by omega)).2.1)
+  have henc22 := spCodeword_enc (spArm ρ) (fun p => ρ (.enc (p + 1)))
+    (by simpa [spN] using (hg 0 (by norm_num)).2.2)
+    (fun p hp => by simpa using (hg (p + 1) (by omega)).2.2)
   have htip : ∀ i < 64, ρ (.walks (3 * i + 2)) = chainT (spStepCell (ρ .pp) (ρ .a0) (ρ .a1)) i
       (3 - spDig ρ i) (spDig ρ i) (ρ (spStartN i (spArm ρ (i / 3)))) := by
     intro i hi
@@ -277,12 +236,11 @@ theorem spWotsRef_sat (h : Cmd.SatList rd ρ spWotsRef.body) :
     have h4 := Nat.mod_lt (spArm ρ (i / 3) / 4 ^ (i % 3)) (show 0 < 4 by omega)
     have := spWalk_tip (by omega) ((hg (i / 3) (by omega)).1 (i % 3) hr)
     rwa [Nat.div_add_mod] at this
-  refine ⟨fun p hp => ⟨(harm p hp).1, (harm p hp).2.1, hrng p hp⟩, ?_, ?_, ?_⟩
-  · refine Value.gen_pow_inj (lt_of_le_of_lt (Finset.sum_le_sum (g := fun _ => 3) fun i _ =>
-      Nat.le_of_lt_succ (Nat.mod_lt _ (by norm_num))) (by norm_num)) (by norm_num) ?_
-    rw [← Finset.sum_congr rfl fun i hi => hK i (Finset.mem_range.mp hi)]
-    exact hprod22.symm.trans (hprod.trans spTarget_eq)
-  · exact henc.symm.trans (henc22.trans (congrArg _ (spX_congr hK)))
+  refine ⟨fun p hp => ⟨(harm p hp).1, (harm p hp).2.1, (hgrp p hp).1⟩, ?_, ?_, ?_⟩
+  · exact Value.gen_pow_inj (lt_of_le_of_lt (Finset.sum_le_sum (g := fun _ => 3) fun i _ =>
+      Nat.le_of_lt_succ (Nat.mod_lt _ (by norm_num))) (by norm_num)) (by norm_num)
+      (hprod22.symm.trans (hprod.trans spTarget_eq))
+  · exact henc.symm.trans henc22
   · refine (List.head_eq_of_cons_eq
       ((satList_sponge (m := 67) _ _ (by simp) _ (.inl rfl)).mp hleaf).2).trans ?_
     rw [spLeafCell, hcell, cellsBytes]
@@ -329,7 +287,7 @@ one-time leaf, each group's word `w p` at its name and each chain's start at the
 group takes hints it into. -/
 theorem spWotsRef_honest {pp a0 a1 : E} {d w : ℕ → ℕ} (starts : ℕ → E)
     (hsum : ∑ i ∈ Finset.range 64, d i = 128)
-    (hw : ∀ p < 22, w p < 64 ∧ (∀ r < spN p, d (3 * p + r) = w p / 4 ^ r % 4) ∧
+    (hw : ∀ p < 22, w p < 4 ^ spN p ∧ (∀ r < spN p, d (3 * p + r) = w p / 4 ^ r % 4) ∧
       RangeChecked rd (ofK (addressOfIndex (w p))) (ofK (addressOfIndex (4 ^ spN p - 1)))) :
     ∃ ρ : SpName → E, spWotsRef.params.map ρ = [pp, a0, a1, eOfNat128 (spX d 64)] ∧
       Cmd.SatList rd ρ spWotsRef.body ∧
@@ -340,8 +298,6 @@ theorem spWotsRef_honest {pp a0 a1 : E} {d w : ℕ → ℕ} (starts : ℕ → E)
   choose! hwlt hwd y t1 t2 hl1 hk hl2 using hw
   have hdig : ∀ i < 64, w (i / 3) / 4 ^ (i % 3) % 4 = d i := fun i hi => by
     rw [← hwd (i / 3) (by omega) (i % 3) (by unfold spN; split <;> omega), Nat.div_add_mod]
-  have hdig' : ∀ i < 64, w (i / 3) % 4 ^ spN (i / 3) / 4 ^ (i % 3) % 4 = d i := fun i hi => by
-    rw [spDigit_mod w hi, hdig i hi]
   set ρ := spVal pp a0 a1 d w starts y t1 t2
   have hmsg : (Tm.v SpName.pp :: Tm.v .a0 :: addLit (.v .a1) (2 ^ 24) ::
       (List.range 64).map fun i => Tm.v (SpName.walks (3 * i + 2))).map (Tm.eval ρ) =
@@ -358,8 +314,7 @@ theorem spWotsRef_honest {pp a0 a1 : E} {d w : ℕ → ℕ} (starts : ℕ → E)
       show (3 * i + 2) % 3 = 2 by omega]
     split_ifs with h3 <;> simp [h3, chainT]
   simp only [spWotsRef, ref_norm, and_true, zero_le, true_implies]
-  refine ⟨⟨⟨⟨fun s _ => rfl, fun p hp => ⟨hl1 p hp, ?rc, hl2 p hp⟩⟩, fun p hp => ?arm⟩, ?enc, ?prod⟩,
-    ?leaf⟩
+  refine ⟨⟨⟨fun s _ => rfl, fun p hp => ⟨⟨hl1 p hp, ?rc, hl2 p hp⟩, ?arm⟩⟩, ?enc, ?prod⟩, ?leaf⟩
   case rc => exact (word_two_pow_eq (by unfold spN; split <;> norm_num)).trans (hk p hp)
   case arm =>
     refine (Cmd.satArms_iff 0 _).mpr ⟨w p, by simpa using hwlt p hp, by simp [ρ, spVal], ?_⟩
@@ -380,29 +335,13 @@ theorem spWotsRef_honest {pp a0 a1 : E} {d w : ℕ → ℕ} (starts : ℕ → E)
     · rcases p with _ | p <;> simp [ρ, spVal, spProdOf, spN]
     · rcases p with _ | p <;> simp [ρ, spVal, spEncOf, spN]
   case enc =>
-    refine (spCodeword_enc (fun p => w p % 4 ^ spN p) (spEncOf w) ?_ fun p _ => ?_).trans
-      (congrArg _ (spX_congr hdig'))
-    · show spEncOf w 0 = lit (spDigitsC 0 (spN 0) (w 0 % 4 ^ spN 0))
-      rw [spDigitsC_mod]
-      rfl
-    · show spEncOf w (p + 1) =
-        spEncOf w p + lit (spDigitsC (3 * (p + 1)) (spN (p + 1)) (w (p + 1) % 4 ^ spN (p + 1)))
-      rw [spDigitsC_mod]
-      rfl
+    exact (spCodeword_enc w (spEncOf w) rfl fun p _ => rfl).trans (congrArg _ (spX_congr hdig))
   case prod =>
     rw [show ρ (.prod 22) = spProdOf w 21 from rfl, spCodeword_prod (G := 21) (by norm_num) le_rfl
-      (fun p => w p % 4 ^ spN p) (fun p _ => Nat.mod_lt _ (spN_pos p)) (fun s => word (2 ^ s) 0) hpw
-      (spProdOf w) (by
-        show spProdOf w 0 = word (2 ^ digitSum (w 0 % 4 ^ spN 0) (spN 0)) 0
-        rw [digitSum_mod]
-        rfl)
-      (fun p _ => by
-        show spProdOf w (p + 1) =
-          spProdOf w p * word (2 ^ digitSum (w (p + 1) % 4 ^ spN (p + 1)) (spN (p + 1))) 0
-        rw [digitSum_mod]
-        rfl), spTarget_eq]
+      w (fun p hp => hwlt p (by omega)) (fun s => word (2 ^ s) 0) hpw (spProdOf w) rfl
+      (fun p _ => rfl), spTarget_eq]
     exact congrArg (gen ^ ·)
-      ((Finset.sum_congr rfl fun i hi => hdig' i (Finset.mem_range.mp hi)).trans hsum)
+      ((Finset.sum_congr rfl fun i hi => hdig i (Finset.mem_range.mp hi)).trans hsum)
   case leaf =>
     rw [satList_sponge (m := 67) _ _ (by simp) _ (.inl rfl), hmsg]
     refine ⟨fun b _ _ c => by
