@@ -7,15 +7,15 @@ Prove, on the faithful image's machine code, the functions that decide whether t
 - **Worktree:** `/home/devops/leanEthereum/leanVM-t11`, branch `formal/rv64mc-faithful`.
 - **Image:** `guest/`'s faithful image (sha256 `8174ecc2...`, `imageF.sha256`), lifted to `Rv64mc/GenF/`.
 - **Inventory:** `campaign/faithful/inventory.md` on that branch; the rows this batch needs are copied below.
-- **Bring over first:** `formal/rv64mc/Rv64mc/Heap/` from `formal/rv64mc-heap-h0` (commits `7d0950803` to the F1 head). Use a `git checkout formal/rv64mc-heap-h0 -- formal/rv64mc/Rv64mc/Heap formal/rv64mc/campaign/faithful/heap-framework.md`, committed as its own commit. The modules are pure and import only `Rv64mc.Core.HoldsB` and Mathlib.
+- **Bring over first:** `formal/rv64mc/Rv64mc/Heap/` from `formal/rv64mc-heap-h0` (commits `7d0950803` to the F1b head). Use a `git checkout formal/rv64mc-heap-h0 -- formal/rv64mc/Rv64mc/Heap formal/rv64mc/campaign/faithful/heap-framework.md`, committed as its own commit. The modules are pure and import only `Rv64mc.Core.HoldsB` and Mathlib.
 - **Defence:** `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runP0/DEFENCE.md`.
 
 ## Read first
 
-- `heap-framework.md` sections 2, 3 and 5: the loops, the parametric block bound, the contract shape.
-- `Rv64mc/Heap/Frame.lean`: `AllocAt`, `HeapPre`, `HeapPost`, `FrameH`, `HeapStop`, `countingSortT`, `countingSortT_sortLoop`.
-- `Rv64mc/Heap/SortLoop.lean` (`sortLoop_hi`, `sortLoop_vtop`) and `Rv64mc/Heap/Budget.lean` (`blockBound`).
-- `campaign/faithful/review-h0.md`, majors M1 to M4.
+- `heap-framework.md` sections 2, 3 and 5: the loops, the parametric block bound and the room, the contract shape and how `Holds`, `HoldsT` and `Windows` change.
+- `Rv64mc/Heap/Frame.lean`: `GhostOk`, `AllocAt`, `AllocAt.unique`, `PostRel` and its lemmas, `HeapPre`, `HeapPost`, `HeapPost.trans`, `MayWriteH`, `FrameH`, `FrameH.trans`, `Room`, `HeapStop`, `countingSortT`, `countingSortT_sortLoop`.
+- `Rv64mc/Heap/SortLoop.lean` (`sortLoop_hi`, `sortLoop_vtop`, `sortLoop_some`) and `Rv64mc/Heap/Budget.lean` (`blockBound`, `roomBound`).
+- `campaign/faithful/review-h0.md` (majors M1 to M4) and `campaign/faithful/review-f1.md` (R1-1 to R1-4).
 - `crates/verifier/src/bytecode.rs`: `Bytecode::new`, `block_members`, `group_by_word`, `counting_sort`.
 
 ## The functions, from the inventory
@@ -46,32 +46,50 @@ Regenerate the call graph with `python3 -I campaign/scripts/callgraph.py . OUT.j
 
 ## Deliverables, in order
 
-1. **The framework's minimal `Core` adaptation, in new modules** (do not modify today's `Core`; today's proofs depend on it):
-   - an `Env` variant without `nextAddr` and with an `AllocEnv` (`heap-framework.md` 5.4);
-   - `HoldsT` contracts with `HeapPre`/`HeapPost`/`FrameH` conjoined, and `HeapStop` as `Stop`, in the exact shape of 5.2;
-   - `FrameH.trans` used at a call.
-   - Record the `AllocEnv` offsets of the image (the static `ALLOCATOR`, `HoleList`'s and `Hole`'s field offsets) from the lift and `type-layouts.sh` (owed to F1 by G0's inventory: adapt it to `guest/`).
-2. **Allocator hypotheses.** State the exact contracts of `allocate_first_fit`, `deallocate`, `__rust_alloc`, the dealloc and realloc paths (`finish_grow`), `grow_one` and `do_reserve_and_handle`, in one module, as named `Prop`s:
-   - their heap post is `HoleList.allocate`/`deallocate`/`grealloc`'s result;
-   - `ABORT` exactly where `allocate` returns `none`.
+0. **The framework in `Core`'s shape, in new modules** (`heap-framework.md` 5.3, which names every field and lemma that changes; do not modify today's `Core`, today's proofs depend on it):
+   - the `Env` variant without `nextAddr`, with an `AllocEnv` and `AllocEnv.Ok`;
+   - `Holds.pre` without `NEXT ≤ heapEnd`;
+   - `Holds.post` with `FrameW` over a write set `W` in place of `Env.Frame`;
+   - `Windows` with `alloc_in_window` and `heap_ge` in place of the three `NEXT` fields;
+   - `Holds.call`, `FrameW.refl`, `FrameW.setMem_stack` and `Windows.heap`/`Windows.alloc` re-proved.
 
-   They are F2's to prove. The pilot uses them as explicit hypotheses of its theorems, never as axioms. If F2 has landed, use its theorems instead.
-3. **The composition theorem on the model** (skipped in H1):
+   Use the model lemmas of F1b as they stand: `HeapPost.trans` and `FrameH.trans` at every call, `ghost_alloc` and `ghost_dealloc` at every allocator call, `PostRel.hi_le` for the top. Contracts take the form of 5.4: `Room` in the no-abort contract's precondition, `HeapStop` as the total contract's `Stop`. If any of these does not fit a machine proof, change it on the model first and say why.
+
+   Record the image's `AllocEnv`: the static `ALLOCATOR`'s address and size, the offsets of `HoleList`'s and `Hole`'s fields. Read them from the lift and `type-layouts.sh` (owed to F1 by G0's inventory: adapt it to `guest/`).
+1. **`allocate_first_fit` on the machine** (`LinkedListAllocator.Hole.HoleList.AllocateFirstFit`, 79 instructions, a leaf), against `AllocAt`/`HolesAt`.
+   - Its post is `HoleList.allocate` on the `h` that `AllocAt.unique` names, with `HolesAt` of the result and the statics updated.
+   - This is the pilot's test of `AllocAt`: offsets, `used`, and whether the code reads anything `AllocAt` does not pin.
+   - `deallocate` (166 instructions) is F2's; if time allows, start it.
+2. **Allocator hypotheses** for what is not proved in 1, in one module, as named `Prop`s:
+   - `deallocate`, `__rust_alloc`, the dealloc and realloc paths (`finish_grow`), `grow_one` and `do_reserve_and_handle`;
+   - each post is `HoleList.allocate`/`deallocate`/`grealloc`'s result;
+   - `ABORT` exactly where `allocate` returns `none`;
+   - for `RawVec`, also the `capacity_overflow` panic beyond `isize::MAX` (an `ABORT` that `HeapStop` covers with `P` in `Nat`, `heap-framework.md` 4.4).
+
+   They are F2's to prove. The pilot uses them as explicit hypotheses of its theorems, never as axioms.
+3. **The composition theorem on the model.**
    - Define `blockMembersT`, `block_members`' allocation trace on the model as a function of the block's words, in the order of `heap-framework.md` 3.1.
-   - Prove that from any `Canon` state with top at most `τ` its top stays at most `τ + blockBound m d L`, during and on return, with the exact live set (`new` = the result's buffer and the kept position vectors, `freed` = none of the caller's).
+   - Prove: from any `Canon` state with top at most `τ` and room `τ + blockBound m d L + 16m + 2144 + minSize ≤ top`, the trace succeeds (`sortLoop_some`, `Canon.alloc_ok`). Its top stays at most `τ + blockBound m d L`, during the call and on return. The result is a `PostRel` at `D = blockBound m d L` (`PostRel.trans` over the steps; the caller's blocks unowned).
+   - For `m = 0` the peak is `zeroPeak L = max 2056 (8 (L + 2))` and the drift `0`.
    - Use `copyLoop_hi`, `sortLoop_hi`, `sortLoop_vtop`, `Canon.alloc_hi`, `Canon.dealloc_hi`, and two amortized lemmas: a position vector of `c` positions allocates at most `min (16c) (8c + 24)` bytes, and `members` at most `64 cap(d) - 128`.
-   - Then `Bytecode::new`'s model bound `newBound` over the block classes the validity predicate gives (`Budget.lean`'s `blockAt`, with the classes derived from `is_valid_encoding_of_a_leanisa_program`'s model).
-4. **`Bytecode::new` on the machine** (total, no abort under `HeapStop`'s room condition, budget), in this order:
+   - Then prove `slotDMax`'s classes from the Model's `validEncodingRust` (`Model/Bytecode.lean`). With that, `Budget.newBound` bounds `Bytecode::new`'s model trace over every valid bytecode, which `Budget.lean` today only computes.
+4. **`Bytecode::new` on the machine** (total, no abort under `Room`, budget), in this order:
    - the `counting_sort` region, with the exact post `countingSortT`;
    - `group_by_word`'s region, iterating it with the caller's drop (`countingSortT_sortLoop`), then the grouping loop;
-   - `block_members`' region, with post `HeapPost` at `D = blockBound m d L`;
+   - `block_members`' region, with post `HeapPost` at `D = blockBound m d L` and room `+ 16m + 2144`;
    - the loop over blocks and the IV preimage, with post `HeapPost` at `newBound`.
 
    The functional half reuses the Model's `Bytecode::new` where the current `Spec/` has it.
-5. **One `drop_glue`:** `drop_glue::<Vec<Vec<Form>>>`, with post `HeapPost` (`freed` = every inner buffer and the outer one, `new = []`) and `FrameH`. It must rule out `deallocate`'s panics from ownership (`deallocate_canon`).
-6. **One function over 2,000 instructions:** `ring_switch`, its full `HoldsT` contract with its heap post (about 2.5 KB of allocations, a constant `D`).
-   - If it does not close in the time box, prove as many of its parts as you can and report the measured cost per part.
-   - S0's review M3 asks for this measurement, to choose between tiers A and C.
+5. **`main`'s decoding: the statement only.** State `main`'s decoding contract with `Stop` the disjunction of `HeapStop` and the input-exhaustion stop.
+   - `P` is a `Nat` function of the announced counts: the stream's `(0..n).map(..).collect()` allocates `16n` bytes before reading.
+   - State its link to `BoolVerdict`'s `v = 2 ∧ decodeInput words = none`: on a decodable input of fewer than `2^24` words, `Budget.room_le_heap` excludes `HeapStop`.
+   - Prove it only if time allows; the statement fixes the `Stop` shape for phase P.
+6. **One `drop_glue`:** `drop_glue::<Vec<Vec<Form>>>`, with post `HeapPost` (`PostRel` at `D = 0`, every inner buffer and the outer one owned) and `FrameH`. It must rule out `deallocate`'s panics from ownership (`ghost_dealloc`).
+7. **Large functions:**
+   - `ring_switch` (2,481 instructions, 8 back-edges): its full `HoldsT` contract with its heap post (about 2.5 KB of allocations, a constant `D`).
+   - Beside it, time-boxed, one loop-heavy region of `verify_stacked_opening` (2,127 instructions, 29 back-edges). `verify_bus_balance` (38) and `layout::tables` (37) are the alternatives.
+   - `ring_switch` alone would leave the cost per back-edge resting on `Bytecode::new`; this gives the projection a second point.
+   - If either does not close in its time box, prove as many parts as you can and report the measured cost per part (S0's review M3: the choice between tiers A and C).
 
 ## Measure and report
 
