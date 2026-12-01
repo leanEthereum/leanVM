@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.Compiled.Cpl.Static
 public import LeanVM.Guest.Compiled.Piece.Layout
 public import LeanVM.Guest.Deployed.Data
-public import LeanVM.Cost.Decoder.GuestPlaces
+public import LeanVM.Guest.Deployed.Places
 
 /-!
 # The guest's placed functions
@@ -25,8 +25,9 @@ jump tables the entries before it leave, as the pieces place it (`placedLocsAt`'
 (`staticOk`) against `fsWant i`; the placement-side hypotheses (`Complete.scopedB`,
 `Complete.noSelfCallB`, `Complete.tmpsApartB`, `Complete.alL`); the counts: `Complete.pmaxP` is
 the table's `pmax` and `Complete.armsP` its `arms`, keyed (counting arms apart) for the table's
-`armFn`, the arms' selectors distinct; and the places: the decoder's table of place codes
-(`Cost.Decoder.guestPlacesList`, `PlaceCode`) is the code of each value's place (`placesOk`).
+`armFn`, the arms' selectors distinct; and the places: the table of place codes
+(`Deployed.Places.rows`, `PlaceCode`) is the code of each value's place (`placesOk`), every place
+representable as a code.
 `cplOkAt i` runs the placement; `CplOkAll` says the test passes for every entry, which the kernel
 decides for runs of entries (`Eval/`).
 -/
@@ -54,16 +55,16 @@ def armsOf (i : ℕ) : List (ℕ × List (List ℕ)) := listElementOrDefault Dep
 /-- Whether function `i + 1`'s arms are counted separately: it is `Deployed.Data.armFn`. -/
 def keyedOf (i : ℕ) : Bool := i + 1 == Deployed.Data.armFn
 
-/-- Function `i + 1`'s place codes (`Cost.Decoder.guestPlacesList`). -/
-def placesRow (i : ℕ) : List ℕ := Cost.Decoder.guestPlacesList.getD (i + 1) []
+/-- Function `i + 1`'s place codes (`Deployed.Places.rows`). -/
+def placesRow (i : ℕ) : List ℕ := Deployed.Places.rows.getD (i + 1) []
 
-/-- **The code of a place** in the decoder's table (`placeWith`): `0` for no place, the cell `n`
-as `n`, the cell `n` shifted by `g^e` as `n + 2^20 * (e + 1)`; none for cell `0` or a cell past
-`2^20`. -/
+/-- **The code of a place**, a 16-bit lane (`placeWith`): `0` for no place, the cell `n` as `n`,
+the cell `n` shifted by `g^e` as `2^15 + 2^11 * e + n`; none for cell `0`, a cell from `2^15` on,
+or a shifted cell from `2^11` on or by `g^16` or more. -/
 def codeOf : Option Loc → Option ℕ
   | none => some 0
-  | some (.cell n) => if 0 < n ∧ n < 2 ^ 20 then some n else none
-  | some (.shifted n e) => if n < 2 ^ 20 then some (n + 2 ^ 20 * (e + 1)) else none
+  | some (.cell n) => if 0 < n ∧ n < 2 ^ 15 then some n else none
+  | some (.shifted n e) => if n < 2 ^ 11 ∧ e < 16 then some (2 ^ 15 + 2 ^ 11 * e + n) else none
 
 /-- Every key of the trie of a value map is a value `⟨[], 0, k⟩`. -/
 noncomputable def keysNumbered (t : Trie (List (V × Loc))) : Bool :=
