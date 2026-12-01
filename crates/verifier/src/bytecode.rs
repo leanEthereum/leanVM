@@ -5,6 +5,7 @@ use crate::hash::{Digest, keccak_hash};
 use crate::layout::{BUS_BITS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, TAG};
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
+use alloc::{vec, vec::Vec};
 
 /// The stacked bytecode multilinear, prepared to be evaluated, and the Fiat-Shamir IV it gives every transcript.
 ///
@@ -96,7 +97,7 @@ fn block_members(block: &[u64]) -> Vec<(K, Vec<u16>)> {
     let order = counting_sort(&order, block.len() + 1, |&index| members[index].1.len());
     order
         .into_iter()
-        .map(|index| (members[index].0, std::mem::take(&mut members[index].1)))
+        .map(|index| (members[index].0, core::mem::take(&mut members[index].1)))
         .collect()
 }
 

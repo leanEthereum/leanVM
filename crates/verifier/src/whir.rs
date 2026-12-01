@@ -6,6 +6,7 @@ use crate::layout::{MAX_STACKED_LOG, MIN_STACKED_LOG};
 use crate::multilinear::{eq_eval, log2_strict, multilinear_eval};
 use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
+use alloc::{vec, vec::Vec};
 
 /// The smallest `log_inv_rate` a proof can use, its code rate being `2^-log_inv_rate`.
 pub const MIN_LOG_INV_RATE: usize = 1;
