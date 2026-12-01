@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.«da_factors__L»
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

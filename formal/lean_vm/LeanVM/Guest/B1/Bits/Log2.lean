@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Bits.SmallGPower
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -29,7 +29,7 @@ Each specialization (`__L0_L34`, `__L16_L34`) is its forward condition `LcCond f
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

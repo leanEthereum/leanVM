@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

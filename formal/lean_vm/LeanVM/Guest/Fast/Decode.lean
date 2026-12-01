@@ -2,14 +2,14 @@ module
 
 public import LeanVM.Guest.Fast.FramesN
 public import LeanVM.Guest.Fast.DiscreteLog
-public import LeanVM.Guest.EndFinal
+public import LeanVM.Guest.EndDecode
 
 /-!
 # The guest's decoder, its frames by index
 
-`decode` (`Guest/EndFinal.lean`) reads `main`'s witness through the replayed frame map
+`decode` (`Guest/EndDecode.lean`) reads `main`'s witness through the replayed frame map
 `Located.frameVFast`, keyed by the callee's index: it looks the call up in the entry table and
-reads the frame through that function's certificate.
+reads the frame by that function's place codes.
 
 * `frameVFastN pre states rd j` (`Fast/FramesN.lean`): the same lookup at `canonIndex j`;
 * `decWitN_eq`: `main`'s witness off the restated readers, at the frame map read through
@@ -22,7 +22,7 @@ reads the frame through that function's certificate.
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Node
 open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd
@@ -48,7 +48,7 @@ theorem decode_eq_numbered {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl) {�
         replayFuel ⟨addressOfIndex 0, 1⟩
       let σ := End.mainValWith rd
       ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd,
-        decWitN σ rd (frameVFastN (preTest rd) states rd) (cursorLenWith dl)⟩ := by
+        decWitN σ rd (frameVFastN (selfTest rd) states rd) (cursorLenWith dl)⟩ := by
   have hV (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
       frameVFastN pre states rd = fun j ↦ frameVFast pre states rd (canonIndex j) :=
     funext (frameVFastN_eq pre states rd)

@@ -12,7 +12,7 @@ import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«plus_one_run__L»
 meta import LeanVM.Guest.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `plus_one_run`
@@ -22,7 +22,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

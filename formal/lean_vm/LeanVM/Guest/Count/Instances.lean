@@ -22,7 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # The budget's static hypotheses
 
-Words at `B2C.fs` by function (`Count.Words`): `wSB f`, `f`'s constant, and `wSK f`, a loop helper's
+Words at `Deployed.fs` by function (`Count.Words`): `wSB f`, `f`'s constant, and `wSK f`, a loop helper's
 words per iteration with its run's phantom frame, which every call site of `main`'s side charges
 once (`iterK_totalLeOn`), each function found by `wIdx` (a loop helper by `idx%`) and checked by
 `decide +kernel`, sums of words through the lookups by index (`Count.Fast`).
@@ -30,21 +30,21 @@ once (`iterK_totalLeOn`), each function found by `wIdx` (a loop helper by `idx%`
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 
 @[expose] public section
 
-/-- **A loop helper's run at `B2C.fs`**: `B1.Main.iterK` (`wSKt`) words per iteration and its
+/-- **A loop helper's run at `Deployed.fs`**: `B1.Main.iterK` (`wSKt`) words per iteration and its
 phantom frame once. -/
 theorem iterK_totalLeOn {j : ℕ} {f : FnId} (h : wOkK j f = true) :
-    TotalLeOn coreProgram B2C.fs f LoopPre
-      fun a => logG (a.getD 1 0) * B1.Main.iterK B2C.fs wSK f + B2C.fs f := by
+    TotalLeOn coreProgram Deployed.fs f LoopPre
+      fun a => logG (a.getD 1 0) * B1.Main.iterK Deployed.fs wSK f + Deployed.fs f := by
   unfold B1.Main.iterK
   rw [← wSKt_eq]
   exact wSKt_totalLeOn h
 
 /-- **`main`'s statically bounded callees' words.** -/
-theorem mainStaticsMain : B1.Main.MainStaticsMain B2C.fs wSB wSK where
+theorem mainStaticsMain : B1.Main.MainStaticsMain Deployed.fs wSB wSK where
   l1 := iterK_totalLeOn (j := idx% main_loop0) (by decide +kernel)
   l2 := iterK_totalLeOn (j := idx% main_loop1) (by decide +kernel)
   l3 := iterK_totalLeOn (j := idx% main_loop2) (by decide +kernel)
@@ -62,17 +62,17 @@ theorem offLoops_ok :
 
 /-- **`da_vector`'s words within its static bound**: its frame and buffers, its callees' frames
 and buffers, the doublings' iterations and their runs' phantom frames. -/
-theorem vec_le : B2C.fs fn_idx% «da_vector» + 28 + (B2C.fs fn_idx% «da_factors__L13_L7_L0» + 128 +
-    (B2C.fs fn_idx% «da_expand__L13_L7» + (B2C.fs fn_idx% «da_factors__L6_L7_L128» + 128 +
-      (B2C.fs fn_idx% «da_column_offsets» + 945 +
-        ((List.range 7).map fun b => 2 ^ b * B1.Main.iterK B2C.fs wSK (B1.Da.offLoopName b) +
-          B2C.fs (B1.Da.offLoopName b)).sum + 0)))) ≤
+theorem vec_le : Deployed.fs fn_idx% «da_vector» + 28 + (Deployed.fs fn_idx% «da_factors__L13_L7_L0» + 128 +
+    (Deployed.fs fn_idx% «da_expand__L13_L7» + (Deployed.fs fn_idx% «da_factors__L6_L7_L128» + 128 +
+      (Deployed.fs fn_idx% «da_column_offsets» + 945 +
+        ((List.range 7).map fun b => 2 ^ b * B1.Main.iterK Deployed.fs wSK (B1.Da.offLoopName b) +
+          Deployed.fs (B1.Da.offLoopName b)).sum + 0)))) ≤
     wSB fn_idx% «da_vector» := by
   unfold B1.Main.iterK
   rw [← fsFast_eq, ← wSBFast_eq, ← wSKFast_eq]
   decide +kernel
 
-theorem exp_le : B2C.fs fn_idx% «da_expand__L6_L7» ≤ wSB fn_idx% «da_expand__L6_L7» := by
+theorem exp_le : Deployed.fs fn_idx% «da_expand__L6_L7» ≤ wSB fn_idx% «da_expand__L6_L7» := by
   rw [← fsFast_eq, ← wSBFast_eq]
   decide +kernel
 
@@ -82,8 +82,8 @@ def cert128B : Cert → Bool
   | _ => false
 
 /-- **A blob's cell loop's words** from its first cell. -/
-theorem cell_le : TotalLeOn coreProgram B2C.fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
-    (fun _ => B1.Da.cellB B2C.fs wSK) := by
+theorem cell_le : TotalLeOn coreProgram Deployed.fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
+    (fun _ => B1.Da.cellB Deployed.fs wSK) := by
   have hn : (coreProgram[idx% «da_verify_blob_loop0»]?).map Fn.id = some fn_idx% «da_verify_blob_loop0» := by
     decide +kernel
   have hb : cert128B (Data.wcertJ idx% «da_verify_blob_loop0») = true := by decide +kernel
@@ -95,30 +95,30 @@ theorem cell_le : TotalLeOn coreProgram B2C.fs fn_idx% «da_verify_blob_loop0» 
     simp only [cert128B, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hb
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hb
     have hf : wcertOf fn_idx% «da_verify_blob_loop0» = .loop (some 128) [] ⟨K, []⟩ ks := hc.trans hw
-    have hk : B1.Main.iterK B2C.fs wSK fn_idx% «da_verify_blob_loop0» = K := by
+    have hk : B1.Main.iterK Deployed.fs wSK fn_idx% «da_verify_blob_loop0» = K := by
       unfold B1.Main.iterK; simp only [wSK, hf]; omega
     intro rd t args rets hnm ha hv hbo
     have := fs_total_le_of_loop hf hnm hv hbo (a := 0) (e := 128)
-      (by rw [ha, ← LeanVM.Guest.Value.gen_pow_eq_ofK, pow_zero]) rfl (by norm_num) (by norm_num)
+      (by rw [ha, ← LeanVM.Core.Value.gen_pow_eq_ofK, pow_zero]) rfl (by norm_num) (by norm_num)
       (fun _ h => (List.not_mem_nil h).elim)
     unfold B1.Da.cellB
     rw [hk]
     simpa [Aff.eval] using this
 
-theorem blob_le : B2C.fs fn_idx% «da_verify_loop0» + (B2C.fs fn_idx% «da_verify_blob» + 641 +
-    (B1.Da.cellB B2C.fs wSK + wSB fn_idx% «da_levels__L128_L7»)) ≤
-      B1.Main.iterK B2C.fs wSK fn_idx% «da_verify_loop0» := by
+theorem blob_le : Deployed.fs fn_idx% «da_verify_loop0» + (Deployed.fs fn_idx% «da_verify_blob» + 641 +
+    (B1.Da.cellB Deployed.fs wSK + wSB fn_idx% «da_levels__L128_L7»)) ≤
+      B1.Main.iterK Deployed.fs wSK fn_idx% «da_verify_loop0» := by
   unfold B1.Da.cellB B1.Main.iterK
   rw [← fsFast_eq, ← wSBFast_eq, ← wSKFast_eq]
   decide +kernel
 
-theorem ws_le : B2C.fs fn_idx% «da_weights» + 128 + 128 * B2C.fs fn_idx% «da_expand__L6_L7» ≤ wSB fn_idx% «da_weights» := by
+theorem ws_le : Deployed.fs fn_idx% «da_weights» + 128 + 128 * Deployed.fs fn_idx% «da_expand__L6_L7» ≤ wSB fn_idx% «da_weights» := by
   rw [← fsFast_eq, ← wSBFast_eq]
   decide +kernel
 
 /-- **`da_verify`'s static bounds**, at the deployed frame sizes. -/
-theorem dvStatic : B1.Da.DvStaticB B2C.fs wSB wSK where
-  tk := B2C.fs_tailKey_le
+theorem dvStatic : B1.Da.DvStaticB Deployed.fs wSB wSK where
+  tk := Deployed.fs_tailKey_le
   pad := iterK_totalLeOn (j := idx% da_pad_loop0) (by decide +kernel)
   cell := cell_le
   blob := blob_le
@@ -129,8 +129,8 @@ theorem dvStatic : B1.Da.DvStaticB B2C.fs wSB wSK where
   exp := exp_le
   ws := ws_le
 
-/-- **The words of the static callees of `main`'s non-static callees**, at `B2C.fs`. -/
-theorem mainStatics : B1.Main.MainStatics B2C.fs wSB wSK where
+/-- **The words of the static callees of `main`'s non-static callees**, at `Deployed.fs`. -/
+theorem mainStatics : B1.Main.MainStatics Deployed.fs wSB wSK where
   main := mainStaticsMain
   dv := dvStatic
   ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)

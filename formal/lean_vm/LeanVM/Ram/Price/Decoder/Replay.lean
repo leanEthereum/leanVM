@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.Key
-public import LeanVM.Ram.Price.Decoder.Pre
+public import LeanVM.Guest.DecodeR.Decode
 public import LeanVM.Guest.DecoderTables.Bounds
 
 /-!
@@ -62,8 +62,8 @@ theorem countP_pcCode_le_one (k : ℕ) :
 
 /-- **The functions filed so far at a pc's code**: at most one, each below `j`. -/
 theorem pcFold_getD_le {j : ℕ} (hj : j ≤ nFns) (k : ℕ) :
-    (((List.range j).foldl Guest.DecoderTables.addEntry .empty).getD k []).length ≤ 1 ∧
-      ∀ i ∈ ((List.range j).foldl Guest.DecoderTables.addEntry .empty).getD k [], i < j := by
+    (((List.range j).foldl addEntry .empty).getD k []).length ≤ 1 ∧
+      ∀ i ∈ ((List.range j).foldl addEntry .empty).getD k [], i < j := by
   rw [Guest.DecoderTables.pcFold_getD, SortedMap.getD_empty, List.append_nil]
   refine ⟨?_, fun i hi ↦ ?_⟩
   · rw [List.length_reverse, ← List.countP_eq_length_filter]
@@ -73,7 +73,6 @@ theorem pcFold_getD_le {j : ℕ} (hj : j ≤ nFns) (k : ℕ) :
 
 /-- **At most one function at a pc.** -/
 theorem pcTable_getD_length_le_one (k : ℕ) : (pcTable.getD k []).length ≤ 1 := by
-  rw [← Guest.DecoderTables.pcTableT_eq]
   exact (pcFold_getD_le le_rfl k).1
 
 /-- A word unpacking to at most one function below `N` is at most `N`. -/

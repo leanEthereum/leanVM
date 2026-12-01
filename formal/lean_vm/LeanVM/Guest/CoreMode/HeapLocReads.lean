@@ -20,7 +20,7 @@ values are written (`steps_postN`), its equation items (kind 22, `hv = 1`) give 
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.CoreMode
 open LeanVM.Guest.Local
 open LeanVM.Guest.Exec (natSeq_eq)
 

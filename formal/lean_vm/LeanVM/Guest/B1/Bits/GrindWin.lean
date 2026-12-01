@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Core.Exact
 
 /-!
 # `grind_check` inlined, exact at its honest values
@@ -19,7 +19,7 @@ above bit `b`, the executor's windows (`windowsExp`), and every other atom is no
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

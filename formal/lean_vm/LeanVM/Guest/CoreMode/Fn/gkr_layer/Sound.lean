@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
@@ -27,7 +27,7 @@ public section
 /-- **`gkr_layer`'s family holds** at an honest instance (`glQC`): `GlQ` puts its slot's cursor `q` words into its
 stream with room for the layer's `4L + 12`; the head rounds read past the slot's cursor (value `s4#0`), the tail past
 `8p + 32m` words on (`B1.Tables.gl_curs`). -/
-theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.glQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ glQC_inst hr hI ht hf r' h
@@ -55,7 +55,7 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hroom⟩ := glQ_all hr I hI p hp o ho σ bufs kids ht
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
     rw [hb'] at hb
     obtain ⟨e21, -, -, -, e77, -⟩ :=
       B1.Tables.gl_curs (fun _ _ _ h ↦ Res.KidRel.rel h) hp ho hb h3 h4 h5 (by omega) hsl
@@ -96,10 +96,10 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
@@ -108,7 +108,7 @@ open LeanVM.Prover.Exec
 public section
 
 /-- **A gkr layer's loop's cursor** in the stream: `GlLQ` and the iteration's load. -/
-theorem st_gl {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem st_gl {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {p o : ℕ} (hp : p < 4) (ho : o < 2) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node (B1.Tables.glLoopName p o) σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «gkr_layer» "stream") < maxCells ∧
@@ -125,7 +125,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layer
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

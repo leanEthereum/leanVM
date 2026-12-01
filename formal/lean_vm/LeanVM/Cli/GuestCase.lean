@@ -15,7 +15,7 @@ public import LeanVM.Cli.Common
 namespace LeanVM.Cli.GuestCase
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Cli
 
 /-! ## Reading a case -/

@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fn.open_stacked.Fam
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 
 public section
 
@@ -50,11 +50,11 @@ theorem selPts_holds (hw : walk σ fn.body = .ret es vs) {r : CRes} (h : selPts 
     · obtain ⟨e, he, hm⟩ := selPt_sound hw h
       refine ⟨_, hm, ?_⟩
       simp only [CCell.addrW, CCell.valW, prodW, vw, pow_one, mul_one, he]
-      rw [mul_assoc, Exec.ofK_gpow_mul, Nat.add_comm e o]
+      rw [mul_assoc, Res.ofK_gpow_add, Nat.add_comm e o]
     · obtain ⟨e, he, hm⟩ := selPt_sound hw h
       refine ⟨_, hm, ?_⟩
       simp only [CCell.addrW, CCell.valW, prodW, vw, pow_one, mul_one, he]
-      rw [← Exec.ofK_gpow_mul o e]
+      rw [← Res.ofK_gpow_add o e]
       ring_nf
   · cases h
 

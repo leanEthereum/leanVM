@@ -1,0 +1,8 @@
+# The compiled guest records a digest of the guest's source bytes, and `unified_guest()` refuses an artefact whose
+# digest differs: a CRLF checkout (Windows) would make every artefact built on Linux stale. Its `compiler` line is a
+# digest of the Lean sources that compiled it (`crates/aggregation/inputs.rs`), which `build.rs` checks likewise.
+guests/*.py text eol=lf
+formal/**/*.lean text eol=lf
+formal/lean_vm/lakefile.toml text eol=lf
+formal/lean_vm/lake-manifest.json text eol=lf
+formal/lean_vm/lean-toolchain text eol=lf

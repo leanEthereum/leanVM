@@ -15,10 +15,10 @@ import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 Every frame word the decoder's readers read (`Fast.decWitN`, `decIv`, `decStmt`, through
 the frame map `Fast.frameVFastN`), as sites (`Sites/Check.lean`): rows of reads, each row a
 function, a base value and the offsets its reader adds, by the reader's own index functions and
-tables. `Sites/Cells.lean` (generated) holds their cells and proves them the certificates'
-(`Site.Ok`).
+tables. `Sites/Cells.lean` (generated) holds their place codes and proves them the table of
+places' (`Site.Ok`).
 
-* `main`: its whole row (its cells are few, its readers many);
+* `main`: its whole row (its codes are few, its readers many);
 * `main_loop2` (leanXMSS): the windows' and digits' words, the randomizers, each chain's start
   at each arm of its group's dispatch (`lxChainCell`; its cells by class, `xmssStartsSplit`),
   each level's sibling (the same cell at every arm of its window);
@@ -39,7 +39,8 @@ names their cells by them.
 
 namespace LeanVM.Guest.Sites
 
-open LeanVM.Guest.Exec LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Compiler (natSeq natSeq_eq)
 
 @[expose] public section
 

@@ -10,7 +10,7 @@ public import LeanVM.Guest.Memory.GuestHints.Check
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 
 @[expose] public section
 

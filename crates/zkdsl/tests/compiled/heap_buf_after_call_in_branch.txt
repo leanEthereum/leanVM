@@ -1,0 +1,34 @@
+size 32
+main_frame 14
+F main 0 16
+F sq 16 3
+S 4 2 0
+X 2 4 5
+S 6 1 0
+S 7 2048 0
+J 5 7 6
+S 10 65536 0
+D 9 2 2 0
+D 9 1 0 2
+D 9 0 0 1
+J 6 10 9
+D 9 3 8 0
+S 12 5 0
+D 11 0 12 0
+D 3 0 12 0
+S 13 2147483648 0
+J 6 13 6
+M 2 2 3
+S 4 1 0
+J 4 0 1
+H 0 wstack a 2 1
+H 0 alloc 3 2
+H 3 alloc 11 2
+H 6 alloc 9 5
+P 1 crates/zkdsl/tests/fixes/heap_buf_after_call_in_branch.py
+L 0 6 1
+L 5 7 1
+L 11 9 1
+L 13 10 1
+L 14 11 1
+L 16 15 1

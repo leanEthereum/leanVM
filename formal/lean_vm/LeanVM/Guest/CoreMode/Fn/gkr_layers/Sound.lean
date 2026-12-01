@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layers
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

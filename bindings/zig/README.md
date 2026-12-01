@@ -101,7 +101,7 @@ A key is a 32-byte seed. `VrfKey.init(seed)` builds the `pq` specification's key
 
 ## Build from source
 
-Needs Rust, [Zig](https://ziglang.org/) 0.15.2 to stage the archive, and Zig 0.16+ to build. From the repository root, on Linux x86_64:
+Needs Rust (and the Lean toolchain: see [Build and test](../README.md#build-and-test)), [Zig](https://ziglang.org/) 0.15.2 to stage the archive, and Zig 0.16+ to build. From the repository root, on Linux x86_64:
 
 ```sh
 rustup target add x86_64-unknown-linux-gnu

@@ -8,11 +8,11 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_last_layers
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

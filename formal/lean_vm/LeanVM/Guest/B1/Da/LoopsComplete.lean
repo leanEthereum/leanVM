@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.Value.KeccakConst
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The loops, completely
@@ -27,7 +27,7 @@ The blocks (`LoopBlock`) of `da_verify_loop0` (blob `x`'s check, its root at `ro
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 

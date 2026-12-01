@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop3»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop4»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop5»
 import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop6»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `da_column_offsets`
@@ -35,7 +35,7 @@ words), `steps[j] = zs[j] · Ŵ_j(e_(7 + b))` (`DA_VHAT_COLUMN[7b + j]`, here `o
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (eOfNat gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 

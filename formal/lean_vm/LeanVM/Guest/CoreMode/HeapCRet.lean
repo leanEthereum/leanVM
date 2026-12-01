@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapCStmt
-public import LeanVM.Guest.Memory.StaticSound
+public import LeanVM.Core.Memory.StaticSound
 
 /-!
 # Frame run cells at return, continuations in each branch
@@ -22,7 +22,7 @@ branch walks as the body.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF)
 

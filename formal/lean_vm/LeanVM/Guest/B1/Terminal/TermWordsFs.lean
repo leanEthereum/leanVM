@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Terminal.TermWordsFs
 
-  The terminal's callees' words at the frame sizes `B2C.fs`, from the words certificates (and
+  The terminal's callees' words at the frame sizes `Deployed.fs`, from the words certificates (and
   `rs_eq_run`'s by hand).
 -/
 
@@ -13,39 +13,39 @@ public import LeanVM.Guest.Memory.GuestWords
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# The terminal's words at `B2C.fs`
+# The terminal's words at `Deployed.fs`
 
 The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and `rsw_completeAtB` at
-`B2C.fs`:
+`Deployed.fs`:
 
 * `eqc_totalLe_fs`: `eq_prefix_chain` within `184` (its certificate);
 * `l15_totalLeOn_fs`, `l6_totalLeOn_fs`: `check_opening_terminal_loop0`, `rs_eq_run_loop0` within
-  `19` (their certificate: `17`), `1641` words per iteration and their runs' one phantom frame,
-  `17`, `25`;
-* `rsRows_totalLe_fs`: each `rs_eq_rows__L{r}`, `r < 8`, within `1489` words (their certificates);
+  `19`, `1643` words per iteration (their certificates) and their runs' one phantom frame,
+  `19`, `27`;
+* `rsRows_totalLe_fs`: each `rs_eq_rows__L{r}`, `r < 8`, within `1423` words (their certificates);
 * `l14_totalLeOn_fs`: `ring_switch_target_loop0` from `1` (to its constant end `g^8`) within `3204`
-  (`8 · 354 + 354`);
+  (`8 · 356 + 356`);
 * `cs_fs_le`: each `column_selector__L{κ}`, `κ < 31`, within `157` words, its frame
   at most `157` (its certificate is its frame);
 * `rs_bound_fs`: `rs_eq_run` on `c ≤ 34` coordinates within `8526`
-  (`57 + (25 + 4 · 1641) + 1489 + 384`), as `RsBound`, what
+  (`57 + (27 + 4 · 1643) + 1423 + 384`), as `RsBound`, what
   `rsw_completeAtB` takes.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
 /-! ## The frame sizes -/
 
-/-- `B2C.fs` by core index. -/
+/-- `Deployed.fs` by core index. -/
 theorem fsB_idx {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
-    B2C.fs f = wfsJ j := by
+    Deployed.fs f = wfsJ j := by
   rcases hj : coreProgram[j]? with _ | fn
   · rw [hj] at h; cases h
   · rw [hj] at h
@@ -54,73 +54,68 @@ theorem fsB_idx {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) 
     rw [← h, ← hfn]
     exact wfs_eq hlt
 
-theorem fs_rs : B2C.fs fn_idx% «rs_eq_run» = 57 := by
+theorem fs_rs : Deployed.fs fn_idx% «rs_eq_run» = 57 := by
   rw [fsB_idx (j := idx% «rs_eq_run») (by decide +kernel)]; decide +kernel
 
-theorem fs_l6 : B2C.fs fn_idx% «rs_eq_run_loop0» = 25 := by
+theorem fs_l6 : Deployed.fs fn_idx% «rs_eq_run_loop0» = 27 := by
   rw [fsB_idx (j := idx% «rs_eq_run_loop0») (by decide +kernel)]; decide +kernel
 
-theorem fs_l15 : B2C.fs fn_idx% «check_opening_terminal_loop0» = 17 := by
+theorem fs_l15 : Deployed.fs fn_idx% «check_opening_terminal_loop0» = 19 := by
   rw [fsB_idx (j := idx% «check_opening_terminal_loop0») (by decide +kernel)]; decide +kernel
 
-theorem fs_l14 : B2C.fs fn_idx% «ring_switch_target_loop0» = 354 := by
+theorem fs_l14 : Deployed.fs fn_idx% «ring_switch_target_loop0» = 356 := by
   rw [fsB_idx (j := idx% «ring_switch_target_loop0») (by decide +kernel)]; decide +kernel
 
 /-! ## The callees' words -/
 
 /-- `eq_prefix_chain` within `184` words. -/
-theorem eqc_totalLe_fs : TotalLe coreProgram B2C.fs fn_idx% «eq_prefix_chain» fun _ => 184 :=
+theorem eqc_totalLe_fs : TotalLe coreProgram Deployed.fs fn_idx% «eq_prefix_chain» fun _ => 184 :=
   fs_totalLe (by rw [wcertOf_of_idx (j := idx% «eq_prefix_chain») (by decide +kernel)]; rfl :
     wcertOf fn_idx% «eq_prefix_chain» = .stat [] ⟨184, []⟩ [])
 
 /-- A loop helper ending at its argument `1`, `K` words per iteration by its certificate: its run
 from a start below its end within `K` per unit of its end's exponent and its one phantom frame,
-`B2C.fs f`. -/
+`Deployed.fs f`. -/
 theorem loopTotalLeOn_fs {f : FnId} {K : ℕ} {ks : List (V × ℕ)}
     (hcf : wcertOf f = .loop none [] ⟨K, []⟩ ks) :
-    TotalLeOn coreProgram B2C.fs f LoopPre fun a => logG (a.getD 1 0) * K + B2C.fs f := by
+    TotalLeOn coreProgram Deployed.fs f LoopPre fun a => logG (a.getD 1 0) * K + Deployed.fs f := by
   intro rd t args rets hn ⟨a, e, ha, he, hae, heo⟩ hv hb
   have := fs_total_le_of_loop hcf hn hv hb ha he hae heo (fun _ h => (List.not_mem_nil h).elim)
-  show _ ≤ logG (args.getD 1 0) * K + B2C.fs f
+  show _ ≤ logG (args.getD 1 0) * K + Deployed.fs f
   rw [he, logG_spec heo]
   simp only [Aff.eval, List.map_nil, List.sum_nil, add_zero] at this
   have h2 : (e - a) * K ≤ e * K := Nat.mul_le_mul_right _ (Nat.sub_le _ _)
   omega
 
-/-- `check_opening_terminal_loop0` within `19` words per iteration (its certificate: `17`) and its
-run's phantom frame, `17`. -/
+/-- `check_opening_terminal_loop0` within `19` words per iteration (its certificate) and its
+run's phantom frame, `19`. -/
 theorem l15_totalLeOn_fs :
-    TotalLeOn coreProgram B2C.fs fn_idx% «check_opening_terminal_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * 19 + B2C.fs fn_idx% «check_opening_terminal_loop0» := by
-  intro rd t args rets hn hp hv hb
-  have h := loopTotalLeOn_fs (by rw [wcertOf_of_idx (j := idx% «check_opening_terminal_loop0»)
-                         (by decide +kernel)]; rfl :
-    wcertOf fn_idx% «check_opening_terminal_loop0» = .loop none [] ⟨17, []⟩ []) rd t args rets hn hp hv hb
-  have := Nat.mul_le_mul_left (logG (args.getD 1 0)) (show 17 ≤ 19 by decide)
-  dsimp only at h ⊢
-  omega
+    TotalLeOn coreProgram Deployed.fs fn_idx% «check_opening_terminal_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * 19 + Deployed.fs fn_idx% «check_opening_terminal_loop0» :=
+  loopTotalLeOn_fs (by rw [wcertOf_of_idx (j := idx% «check_opening_terminal_loop0») (by decide +kernel)]; rfl :
+    wcertOf fn_idx% «check_opening_terminal_loop0» = .loop none [] ⟨19, []⟩ [])
 
-/-- `rs_eq_run_loop0` within `1641` words per iteration and its run's phantom frame, `25`. -/
+/-- `rs_eq_run_loop0` within `1643` words per iteration and its run's phantom frame, `27`. -/
 theorem l6_totalLeOn_fs :
-    TotalLeOn coreProgram B2C.fs fn_idx% «rs_eq_run_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * 1641 + B2C.fs fn_idx% «rs_eq_run_loop0» :=
+    TotalLeOn coreProgram Deployed.fs fn_idx% «rs_eq_run_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * 1643 + Deployed.fs fn_idx% «rs_eq_run_loop0» :=
   loopTotalLeOn_fs (by rw [wcertOf_of_idx (j := idx% «rs_eq_run_loop0») (by decide +kernel)]; rfl :
-    wcertOf fn_idx% «rs_eq_run_loop0» = .loop none [] ⟨1641, []⟩ [])
+    wcertOf fn_idx% «rs_eq_run_loop0» = .loop none [] ⟨1643, []⟩ [])
 
-/-- `ring_switch_target_loop0` from `1` (to its constant end `g^8`) within `3204` words (`8 · 354`
-and its run's phantom frame, `354`). -/
+/-- `ring_switch_target_loop0` from `1` (to its constant end `g^8`) within `3204` words (`8 · 356`
+and its run's phantom frame, `356`). -/
 theorem l14_totalLeOn_fs :
-    TotalLeOn coreProgram B2C.fs fn_idx% «ring_switch_target_loop0» (fun a => a.getD 0 0 = 1) fun _
+    TotalLeOn coreProgram Deployed.fs fn_idx% «ring_switch_target_loop0» (fun a => a.getD 0 0 = 1) fun _
         => 3204 := by
   intro rd t args rets hn ha hv hb
   have := fs_total_le_of_loop (by rw [wcertOf_of_idx (j := idx% «ring_switch_target_loop0»)
                                     (by decide +kernel)]; rfl :
-      wcertOf fn_idx% «ring_switch_target_loop0» = .loop (some 8) [] ⟨354,
+      wcertOf fn_idx% «ring_switch_target_loop0» = .loop (some 8) [] ⟨356,
           []⟩ []) hn hv hb (a := 0) (e := 8)
     (by rw [ha]; simp [Parameters.addressOfIndex]) rfl (by decide) (by decide)
     (fun _ h => (List.not_mem_nil h).elim)
   rw [fs_l14] at this
-  show t.total B2C.fs ≤ 3204
+  show t.total Deployed.fs ≤ 3204
   simp only [Aff.eval, List.map_nil, List.sum_nil, add_zero] at this
   omega
 
@@ -153,32 +148,32 @@ theorem cs_facts {κ : ℕ} (hκ : κ < 31) :
   exact ⟨h.1.1, h.1.2, h.2⟩
 
 /-- **Each `column_selector__L{κ}`'s frame at most `157` words.** -/
-theorem cs_fs_le : ∀ κ < 31, B2C.fs (Tables.lName columnSelectorS κ) ≤ 157 := by
+theorem cs_fs_le : ∀ κ < 31, Deployed.fs (Tables.lName columnSelectorS κ) ≤ 157 := by
   intro κ hκ
   obtain ⟨hname, -, hF⟩ := cs_facts hκ
   rw [fsB_idx hname]
   exact hF
 
 /-- The rows' specializations: core functions `idx% «rs_eq_rows__L0» + r`, constant words certificates within
-`1489`. -/
+`1423`. -/
 theorem rsRows_ok : (List.range 8).all (fun r =>
     decide ((coreProgram[idx% «rs_eq_rows__L0» + r]?).map Fn.id = some (rsEqRowsNames.getD r 0)) &&
-      certLe 1489 (Data.wcertJ (idx% «rs_eq_rows__L0» + r))) = true := by
+      certLe 1423 (Data.wcertJ (idx% «rs_eq_rows__L0» + r))) = true := by
   decide +kernel
 
-/-- **Each `rs_eq_rows__L{r}`, `r < 8`, within `1489` words.** -/
+/-- **Each `rs_eq_rows__L{r}`, `r < 8`, within `1423` words.** -/
 theorem rsRows_totalLe_fs : ∀ r < 8,
-    TotalLe coreProgram B2C.fs (rsEqRowsNames.getD r 0) fun _ => 1489 := by
+    TotalLe coreProgram Deployed.fs (rsEqRowsNames.getD r 0) fun _ => 1423 := by
   intro r hr rd t args rets hn hv hb
   have h := List.all_eq_true.mp rsRows_ok r (List.mem_range.mpr hr)
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨b, ks, hcb, hbB⟩ := certLe_spec h.2
   exact (fs_totalLe ((wcertOf_of_idx h.1).trans hcb) rd t args rets hn hv hb).trans hbB
 
-/-- **`rs_eq_run`'s callees' words at `B2C.fs`, its own on at most `34` coordinates within `8526`**
-(`RsBound`: `57 + (25 + 4 · 1641) + 1489 + 384 ≤ 8526`). -/
-theorem rs_bound_fs : RsBound B2C.fs 8526 :=
-  ⟨B2C.fs_tailKey_le, 1641, 1489, l6_totalLeOn_fs, rsRows_totalLe_fs, by rw [fs_rs, fs_l6]; decide⟩
+/-- **`rs_eq_run`'s callees' words at `Deployed.fs`, its own on at most `34` coordinates within `8526`**
+(`RsBound`: `57 + (27 + 4 · 1643) + 1423 + 384 ≤ 8526`). -/
+theorem rs_bound_fs : RsBound Deployed.fs 8526 :=
+  ⟨Deployed.fs_tailKey_le, 1643, 1423, l6_totalLeOn_fs, rsRows_totalLe_fs, by rw [fs_rs, fs_l6]; decide⟩
 
 end
 end LeanVM.Guest.B1.VerifySub

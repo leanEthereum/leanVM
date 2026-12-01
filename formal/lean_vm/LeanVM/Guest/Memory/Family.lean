@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticVec
-public import LeanVM.Guest.Memory.Walk
+public import LeanVM.Core.Memory.StaticVec
+public import LeanVM.Core.Memory.Walk
 public import LeanVM.Guest.Memory.GuestCallees
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.CoreIds
@@ -29,7 +29,9 @@ counts by opcode) and of a scalar one (`chkS`, the words) are `chkFnV` and `chkF
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core.Memory
+
+open LeanVM.Core
 
 @[expose] public section
 

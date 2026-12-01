@@ -21,7 +21,7 @@ def count_static(n, kind, N, certs, OPS, opdef, hcf):
 theorem kcAgg_le (op : Opcode) : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ),
     t.name = ''' + fnrules.fn_ids([n])[1:-1] + ''' → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       args.getD 0 0 = ofK (addressOfIndex n) → 0 < n → n < 2 ^ 64 - 1 →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ kcAggC op + kcAggD op * n := by
+        t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ kcAggC op + kcAggD op * n := by
   intro rd t args rets n hn hv hb ha h0 h1
   have hpre : ArgsPre [(0, 0)] args := by
     intro q hq
@@ -58,7 +58,7 @@ def deployed_value(W, name):
 def deployed_parts(W):
     """`DeployedC`'s `agA0_eq` and `agA1_eq`."""
     return [dict(mod='DeployedC', key=6, items=[
-        W.thm('agA0_eq', 'agA0 B2C.fs wSB', W.v('agA0')), W.thm('agA1_eq', 'agA1 B2C.fs wSK', W.v('agA1'))])]
+        W.thm('agA0_eq', 'agA0 Deployed.fs wSB', W.v('agA0')), W.thm('agA1_eq', 'agA1 Deployed.fs wSK', W.v('agA1'))])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

@@ -3,13 +3,14 @@
 `cached(name, f)`: `f()`, or, when `CORE_MEMO` names a directory and an earlier `f()` stored there read files whose
 contents (and directories whose listings) are still the same, its result. While `f` runs, every file it opens and
 every directory it lists is recorded with its digest when read: in this process and in its forks (`pmap.py`) through
-an audit hook, and in the interpreters it starts that call `follow()` (`fa_past.py`, `route.route_sub`), all through
+an audit hook, and in the interpreters it starts that call `follow()`, all through
 the log `CORE_MEMO_LOG`. What the process
 read before (from `memo`'s import on, `coreir.py` importing it first), the scripts (`scripts/**/*.py`), the guest's
 exported data (`Pack/`, `Data/`, the statement's), the parses the environment names and its `CORE_*`, `MODE_*`,
 `FRAME_*` variables count as inputs too. So a result is reused only when nothing it read changed: the regeneration's
-steps share one computation of the bodies with calls (`callc.results`), of the core route's pairings (`pair.collect`)
-and of the route (`route.route_sub`) instead of one each, and a step that wrote a file one read computes it again. A
+steps share one computation of the bodies with calls (`callc.results`), of the loop helpers (`loopcc.results`) and of
+every function's heap certificate (`heapall.results`) instead of one each, and a step that wrote a file one read
+computes it again. A
 computation inside another is stored on its own, its inputs the enclosing one's too.
 """
 import os

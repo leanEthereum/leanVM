@@ -23,7 +23,7 @@ the last slot, the values' buffer or `gkr_sizes`.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 
@@ -47,7 +47,7 @@ theorem vbg_loadOk : vbgEvL.all vbgLoadOk = true := by decide +kernel
 section
 variable {rd : Reader} {W : ℕ → E} {args : List E} {σ : Val}
 
-/-- **The pointers** of the honest valuation. -/
+/-- **The pointers** of the honest valuation, and the sizes from `loop_bounds[depth] = g^n`. -/
 theorem vbg_ptrs (hσ : σ = B1.Val.ofArgs (ev rd W args vbgEvL))
     (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS W σ s) {depth : ℕ} {cap0 : List E} {cur zeta tabs stream : E}
     (hcl : cap0.length = 5) (hargs : args = cap0 ++ [cur, gen ^ depth, zeta, tabs, stream])

@@ -12,15 +12,15 @@ public import LeanVM.Guest.B1.Gkr.Root
 public import LeanVM.Guest.B1.Gkr.EvalC
 public import LeanVM.Guest.B1.Gkr.LayerTail
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Compiler.KernelLit
+import LeanVM.Core.StmtsAppend
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 

@@ -24,7 +24,7 @@ def render():
     t = [header(mod, 'The gap walk\'s checks.')]
     t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
     t.append('public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR\n\n'
-             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Guest.Memory\n\n'
+             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
              'public section\n\n')
     app = 'monoCallers_0'
     for a, m in ranges[1:]: app = '(%s.append monoCallers_%d)' % (app, a)
@@ -32,7 +32,7 @@ def render():
              'theorem monoCallers_all : RangeOk (fun _ fn => callersG monoCallers fn) 0 coreProgram.length := by\n'
              '  have h := %s\n  rw [coreProgram_length]\n  exact h\n\n' % app)
     t.append('/-- **The gap walk\'s checks.** -/\ntheorem mono_ok : MonoOk where\n'
-             '  idx := by decide +kernel\n  origin := by decide +kernel\n  loop0 := by decide +kernel\n'
+             '  origin := by decide +kernel\n  loop0 := by decide +kernel\n'
              '  loop1 := by decide +kernel\n  ml := by decide +kernel\n  digest := by decide +kernel\n'
              '  callers := rangeOk_all monoCallers_all\n\nend\n\nend LeanVM.Guest.EndExec\n')
     files[mod] = ''.join(t)

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A layer's children (`gkr_children`)
@@ -20,7 +20,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

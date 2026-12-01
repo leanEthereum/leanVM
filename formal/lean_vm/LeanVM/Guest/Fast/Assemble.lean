@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Code
+public import LeanVM.Core.Code
 public import LeanVM.Guest.Fast.GPow
 
 /-!
@@ -25,7 +25,7 @@ with `gpowFast`, each compiling the original by `@[csimp]` where this module is 
 
 namespace LeanVM.Guest.Fast.Assemble
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Fast
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Fast
 
 /-- `OffsetInstruction.toLeanIsaInstruction`, its powers of `g` by `gpowFast`. -/
 def toLeanIsaInstructionFast : OffsetInstruction → LeanIsaInstruction

@@ -1,0 +1,37 @@
+size 32
+main_frame 18
+F __jump_tables 0 4
+F main 4 18
+S 14 2048 0
+S 15 8192 0
+S 16 32768 0
+S 17 131072 0
+S 3 3 0
+S 4 1 0
+S 5 0 0
+S 6 9223372036854775808 0
+S 7 262144 0
+D 2 14 8 0
+J 4 8 4
+D 2 16 9 0
+J 4 9 4
+D 2 16 9 0
+J 4 9 4
+M 3 3 10
+J 4 7 4
+M 3 3 10
+S 12 5 0
+D 11 0 12 0
+S 13 2147483648 0
+J 4 13 4
+H 4 wstack x 2 1
+H 18 alloc 11 2
+P 1 crates/zkdsl/tests/fixes/heap_buf_after_chain.py
+L 0 0
+L 4 5 1
+L 5 7 1
+L 15 16 1
+L 16 7 1
+L 17 16 1
+L 18 9 1
+L 20 10 1

@@ -1,131 +1,51 @@
-"""The guest's compiled code, read from the generated data (no inference): each compiled function's code, hints,
-arguments and returned words (`Pack/*/{Bundle,Sig}.lean`), the advice's hints (`data.advice`), the powers of `g`, the
-jump table; from them (`derive`) each function's operations, table jumps, callees, loop helpers and frame signature
-(its entry and return cells by the frame layout, a loop's self cell); and the Lean literals the core route's
-generators print."""
-import re, glob, os, sys, collections
+"""What the core route's generators read of the guest beyond its core IR (`coreir.py`): the powers of `g` its
+constants name; and the Lean literals the generators print and read back. The packs' one reader is
+`scripts/bridge-cert/data.py` (`BD`)."""
+import re, os, sys, functools
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-STATEMENT = os.path.normpath(os.path.join(LEAN_VM, '..', 'Statement'))
-# the bridge's readers (`scripts/bridge-cert/`: `data`, the packs' one reader, and `align`) after this directory's
-# modules, whose `pair.py` is not the bridge's
 BRIDGE = os.path.join(os.path.dirname(HERE), 'bridge-cert')
 if BRIDGE not in sys.path:
     sys.path.append(BRIDGE)
 import data as BD  # noqa: E402
 
-
-def load():
-    ins_re=re.compile(r'\(\.(\w+) ([^()]*)\)')
-    fns={}
-    for name, (pack, blk) in BD.bundle_blocks().items():
-        ds=BD.defs(blk)
-        nm,entry,cnt,cl=BD.code_of(blk)
-        code=[(im.group(1),im.group(2).split()) for c in cl for im in ins_re.finditer(ds[c])]
-        assert len(code)==cnt,(nm,len(code),cnt)
-        fns[nm]=dict(name=nm,entry=entry,count=cnt,code=code,pack=pack,ns=name)
-    for b in sorted(glob.glob(ROOT+'/Pack/*/Sig.lean')):
-        s=open(b).read()
-        # each signature by its function's index (`Check.Sig.id`)
-        for m in re.finditer(r'def sig : Check.Sig :=\s*⟨(\d+), (\d+|Fn\.«[^»]+»\.entry), (\d+), (\d+),',s):
-            nm=BD.fn_name(int(m.group(1)))
-            fns[nm]['nargs']=int(m.group(3)); fns[nm]['nret']=int(m.group(4))
-    # the hints by pc, as the bridge reads them (`data.isa_hint`)
-    hints = {pc: hs for A in BD.advice().values() for pc, hs in A['hints']}
-    g = open(os.path.join(ROOT, 'Data', 'Pows.lean')).read()
-    pows = {int(k): int(e) for k, e in re.findall(r'\.node (\d+) (\d+)', g)}
-    t = open(os.path.join(STATEMENT, 'Data', 'Bytecode00.lean')).read()
-    blk = t[t.index('def f0c0'):]
-    t0 = open(os.path.join(ROOT, 'Data', 'Functions.lean')).read()
-    n0 = int(re.search(r'def f0 : CompiledFunction :=\s*⟨"[^"]*", \d+, (\d+)', t0).group(1))
-    f0 = [(int(a), int(b)) for a, b, _ in re.findall(r'\.setConstant \(a (\d+)\) \(k (\d+) (\d+)\)', blk)][:n0]
-    assert len(f0) == n0, 'the jump table is not the first %d instructions of Bytecode00 as SETs' % n0
-    jt = {s: pows.get(k) for s, k in f0}
-    return dict(fns=fns, hints=hints, pows=pows, jt=jt)
+# `Exec.PowTree.OkW`'s bound on the exponents (`Core.Pow.gpowW`)
+POW_BOUND = 1 << 20
+WORD = re.compile(r'\(word (\d+) 0\)')
 
 
-def _jt_lo():
-    """The jump table's first cell: `main`'s frame size (`Data/FrameSizes.lean`'s `mainCells`)."""
-    t = open(os.path.join(ROOT, 'Data', 'FrameSizes.lean')).read()
-    return int(re.search(r'abbrev mainCells : ℕ := (\d+)', t).group(1))
+def gmul2(x):
+    """`x · g` in `K` (`g` the field's `X`, reduced by `X^64 + X^4 + X^3 + X + 1`, `Core/Pow.lean`'s `reduceN`)."""
+    x <<= 1
+    return x ^ ((1 << 64) | 0x1B) if x >> 64 else x
 
 
-JT_LO, HALT = _jt_lo(), BD.HALT
+@functools.cache
+def dlog():
+    """`{K.ofBits k: e}` for every `g^e`, `e < POW_BOUND`."""
+    out, x = {}, 1
+    for e in range(POW_BOUND):
+        out.setdefault(x, e)
+        x = gmul2(x)
+    return out
 
 
-def conv(op, a):
-    if op in ('xor', 'mul', 'set', 'jump'): return tuple(map(int, a))
-    if op == 'deref': return (int(a[0]), int(a[1]), int(a[2]), a[3])
-    if op == 'keccak': return tuple(map(int, a[:8])) + (a[8] == 'true', a[9] == 'true', a[10])
-    raise Exception(op)
+@functools.cache
+def fn_pows():
+    """Each function's constants that are powers of `g` (`word k 0`, `K.ofBits k = g^e`), `{key: {k: e}}`, and the
+    pack holding its core (`{key: pack}`)."""
+    L = dlog()
+    out, home = {}, {}
+    for k, bs in BD.core_blocks().items():
+        home[k] = bs[0][0]
+        out[k] = {x: L[x] for _, _, text in bs for x in map(int, WORD.findall(text)) if x in L}
+    return out, home
 
 
-def table_jump(c, i):
-    """Operation `i` a table call's `JUMP` through the cell the `DEREF` before it loaded."""
-    a, b = c[i - 1], c[i]
-    return a[0] == 'deref' and b[0] == 'jump' and a[1][3] == '.cell' and a[1][2] == b[1][1]
-
-
-def derive(P):
-    """The code's operations (`ops`), hints by offset (`hints`), table jumps with their regions' sizes (`tabs`),
-    callees (`calls`), loop helpers (`isloop`), and each function's frame signature `(entry, self, ret)` (`fsig`,
-    by entry pc): its header and argument cells, a loop's self cell (the cell its code sets to its own frame), its
-    returned words' cells."""
-    fns, HINTS, POWS, JT = P['fns'], P['hints'], P['pows'], P['jt']
-    byentry = {f['entry']: f for f in fns.values()}
-    JT_HI = max(JT) + 1
-    assert sorted(JT) == list(range(JT_LO, JT_HI))
-    for f in fns.values():
-        f['ops'] = [(op, conv(op, a)) for op, a in f['code']]
-        f['hints'] = {pc - f['entry']: hs for pc, hs in HINTS.items() if f['entry'] <= pc < f['entry'] + f['count']}
-    bl = sorted({f['ops'][i - 1][1][1] for f in fns.values() for i in range(1, len(f['ops'])) if table_jump(f['ops'], i)})
-    region = {t: (bl[k + 1] if k + 1 < len(bl) else JT_HI) - t for k, t in enumerate(bl)}
-    calls = collections.defaultdict(set)
-    for f in fns.values():
-        c = f['ops']
-        f['tabs'] = {i: region[c[i - 1][1][1]] for i in range(1, len(c)) if table_jump(c, i)}
-        # a call: an entry pc set in a cell one of the function's `JUMP`s targets (not a table's constant equal to one)
-        targets = {a[1] for op, a in c if op == 'jump'}
-        for op, a in c:
-            if op == 'set' and a[2] == 0 and POWS.get(a[1]) in byentry and a[0] in targets:
-                calls[f['name']].add(byentry[POWS[a[1]]]['name'])
-        for i, r in f['tabs'].items():
-            for j in range(r):
-                g = byentry.get(JT.get(c[i - 1][1][1] + j))
-                if g: calls[f['name']].add(g['name'])
-    isloop = {n for n in fns if n in calls[n]}
-    # a loop's self cell: the cell a `DEREF` stores its own frame through, before the `JUMP` to its own entry
-    selfc = {}
-    for f in fns.values():
-        c = f['ops']
-        for i, (op, a) in enumerate(c):
-            if op == 'deref' and a[3] == '.cell' and a[0] == a[2]:
-                for d in range(1, 5):
-                    if i + d < len(c) and c[i + d][0] == 'jump':
-                        od = c[i + d][1][1]
-                        for k in range(i - 1, max(-1, i - 300), -1):
-                            if c[k][0] == 'set' and c[k][1][0] == od:
-                                e = POWS.get(c[k][1][1])
-                                if e is not None: selfc[e] = a[1]
-                                break
-                        break
-    fsig = {}
-    for n, f in fns.items():
-        na, nr = f['nargs'], f['nret']
-        fsig[f['entry']] = ([0, 1] + list(range(2, 2 + na)), selfc.get(f['entry']) if n in isloop else None,
-                            list(range(2 + na, 2 + na + nr)))
-    return dict(P, calls=calls, isloop=isloop, fsig=fsig, jt_lo=JT_LO, jt_hi=JT_HI, halt=HALT)
-
-
-_CODE = []
-
-
-def code():
-    """`derive(load())`, once."""
-    if not _CODE:
-        _CODE.append(derive(load()))
-    return _CODE[0]
+def pows():
+    """The powers of `g` the guest's constants name, `{k: e}`."""
+    return {x: e for ps in fn_pows()[0].values() for x, e in ps.items()}
 
 
 # ---- Lean literals, and printed ones read back
@@ -273,16 +193,3 @@ def wrap(text, width=100):
             out.append(pre + line[p:k]); p, pre = k + 1, '    '
         out.append(pre + line[p:])
     return '\n'.join(out)
-
-
-def fnq(n): return 'Fn.«%s»' % code()['fns'][n]['ns']
-
-
-def packs():
-    """Each pack's functions (compiled names), by entry."""
-    by = collections.defaultdict(list)
-    for n, f in code()['fns'].items(): by[f['pack']].append(n)
-    return {p: sorted(ns, key=lambda n: code()['fns'][n]['entry']) for p, ns in by.items()}
-
-
-def calleesOf(n): return sorted(code()['calls'][n])

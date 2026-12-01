@@ -20,7 +20,7 @@ public import LeanVM.Protocol.Verifier.Defers
 A child carrying an honest proof (`HonestChild`) is one the guest program accepts
 (`AcceptableChild`) under the deployed IV: `NodeRelation`'s `ChildrenProven` gives its deferred
 claim's shape and the deferring verifier's acceptance with its fresh claim, and
-`guest_child_complete` the rest (`acceptableChildren_of_honest`). `EndExecFinal.lean` uses it to
+`guest_child_complete` the rest (`acceptableChildren_of_honest`). `ExecBackend.lean` uses it to
 run the guest program on honest children.
 
 A child whose proof the deployed verifier accepts has a true fresh claim
@@ -32,7 +32,7 @@ the deployed IV, `ChildrenProven` has it accept the proof with the fresh claim.
 namespace LeanVM.Guest.Completeness
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
+open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest LeanVM.Core
 
 /-- `NodeRelation`'s third condition: every child is proven. -/
 theorem childrenProven_of_nodeRelation {bytecode : List K} {iv : Digest256}

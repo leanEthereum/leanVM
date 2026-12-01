@@ -20,13 +20,13 @@ keeps the atoms in buckets by the index of the value each scan keys on, each buc
 (`bucketT`, built lazily, so the kernel builds it once per check and reads a bucket in the depth of
 the trie). A bucket is the atoms of its key in their order (`bkt_eq`), so a scan of it finds
 what the scan of all the atoms does (`findSome?_bkt`, `any_bkt`); `resFamX` is `resFam`
-over the buckets, and `resFamX_of` says it is the same check. The route's residual checks read it at hint `1`
+over the buckets, and `resFamX_of` says it is the same check. The residual checks read it at hint `1`
 (`resFamHint`, `ResTab.lean`).
 -/
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

@@ -111,7 +111,7 @@ def infer_hc(k, eqs=False):
         raise callc.No('recheck')
     if H.res:
         raise callc.No('residuals')
-    return dict(cert=H, cs={}, dsp=None, hc=True, hcs=[]), G0
+    return dict(cert=H, cs={}, hc=True, hcs=[]), G0
 
 
 def arity(body, f):
@@ -212,7 +212,7 @@ def infer_hc_calls(k, S, hcsig):
                 G0, H = G1, H1
             else:
                 i += 1
-    return dict(cert=H, cs={f: sigs[I.callee(f)] for f in cs}, dsp=callc.dsp_of(k, body), hc=True,
+    return dict(cert=H, cs={f: sigs[I.callee(f)] for f in cs}, hc=True,
                 hcs=sorted(hcs)), G0
 
 
@@ -232,7 +232,7 @@ def reinfer(c, S, hcsig):
             I.F.clear()
             I.F.update(feats)
             try:
-                return callc.infer_one(c, S, allow=lambda k, res: callcres.res_ok(k, res, S), hcsig=hcsig)
+                return callc.infer_one(c, S, allow=callcres.res_ok, hcsig=hcsig)
             except callc.No as e:
                 err = err or e
         raise err
@@ -273,19 +273,12 @@ def extend(out, why, S, verbose=False):
             lost['caller ' + str(e).split(':')[0]] += 1
             continue
         hcsig = trial
+        r['own'] = G0
         got[k] = r
         for c, rc in new.items():
             out[c] = rc
     for k, r in got.items():
         out[k] = r
-    # every caller's text at the final signatures
-    for k, r in out.items():
-        if k in got or r.get('hcs') or 'text' not in r:
-            try:
-                r['text'] = callc.ldata(k, r)
-            except callc.No:
-                # a callee's copy with auxiliary declarations: named only by the emission's shared copies
-                r['text'] = None
     if verbose:
         print('heap contracts: %d of %d candidates' % (len(got), len(cands)), dict(lost.most_common()))
     return got

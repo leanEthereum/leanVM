@@ -1,12 +1,11 @@
 import LeanVM.Guest.Hints
 import Statement.LeanVmGuestProver
 import LeanVM.Guest.Limits
-import LeanVM.Guest.Interp
-import LeanVM.Guest.Renumber
-import LeanVM.Guest.Expand
-import LeanVM.Guest.Data.Source
+import LeanVM.Core.Interp
+import LeanVM.Core.Renumber
+import LeanVM.Frontend.Load
 import LeanVM.Guest.Data.Functions
-import LeanVM.Guest.Code
+import LeanVM.Core.Code
 import LeanVM.Guest.B1.Da.DualMath
 import LeanVM.Cli.Common
 import LeanVM.Cli.GuestCase
@@ -27,15 +26,15 @@ each case it checks
   are the Rust streams, stream by stream and entry by entry;
 * (iii) that the public input is `statementDigest iv s`;
 * (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion
-  of the source, which `guest-core --check` keeps equal to the data) on `main`, with the honest
+  of the guest, which `guest-core --check` keeps equal to the data) on `main`, with the honest
   streams and that public input, and consumes every stream.
 
 It prints the first divergence of each check and exits with `1` if any check fails.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest
-open LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Guest.Interp LeanVM.Cli LeanVM.Cli.GuestCase
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Core
+open LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Core.Interp LeanVM.Cli LeanVM.Cli.GuestCase
 
 namespace GuestDiff
 
@@ -152,7 +151,7 @@ def smallLogs : Std.HashMap Nat Nat := Id.run do
   return m
 
 /-- (ii): run `main` of the core IR; the error, or the streams left unread. -/
-def runGuest (program : Core.Program) (c : Case) (streams : Streams) (pi : List E) :
+def runGuest (program : LeanVM.Core.Program) (c : Case) (streams : Streams) (pi : List E) :
     Option String :=
   let tables := DlogTables.build
   let small := smallLogs
@@ -186,9 +185,7 @@ def main (args : List String) : IO UInt32 := do
   if paths.isEmpty || flags.any (· ∉ ["--no-rel", "--no-run"]) then
     IO.eprintln "usage: guest-diff [--no-rel] [--no-run] <case>..."
     return 2
-  let program ← match Expand.expandProgram Data.guest with
-    | .ok fns => pure (fns.map Core.Fn.renumber)
-    | .error e => throw (IO.userError s!"expansion: {e}")
+  let program := (← LeanVM.Frontend.loadGuest).map (·.1.core.renumber)
   let mut failed := false
   for path in paths do
     let start ← IO.monoMsNow

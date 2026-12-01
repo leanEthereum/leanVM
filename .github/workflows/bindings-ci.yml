@@ -1,7 +1,7 @@
 name: Bindings CI
 
-# Changes to the bindings, or to the crates, guest and build settings they build from, run it, and
-# so does every update of the release pull request.
+# Changes to the bindings, or to the crates, guest and build settings they build from (the guest's Lean
+# compilation among them), run it, and so does every update of the release pull request.
 on:
   push:
     branches: [main]
@@ -15,6 +15,19 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - .github/workflows/bindings-ci.yml
+      - .github/workflows/guest-artifact.yml
+      - formal/lean_vm/LeanVM/Compiler/**
+      - formal/lean_vm/LeanVM/Core/**
+      - formal/lean_vm/LeanVM/Frontend/**
+      - formal/lean_vm/cli/GuestArtifact.lean
+      - formal/lean_vm/scripts/guest-artifact
+      - formal/lean_vm/scripts/Cargo.toml
+      - formal/lean_vm/scripts/guest-export/**
+      - formal/lean_vm/lakefile.toml
+      - formal/lean_vm/lake-manifest.json
+      - formal/lean_vm/lean-toolchain
+      - formal/Statement/**
+      - formal/fast_fields/**
   pull_request:
     paths:
       - bindings/**
@@ -26,6 +39,19 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - .github/workflows/bindings-ci.yml
+      - .github/workflows/guest-artifact.yml
+      - formal/lean_vm/LeanVM/Compiler/**
+      - formal/lean_vm/LeanVM/Core/**
+      - formal/lean_vm/LeanVM/Frontend/**
+      - formal/lean_vm/cli/GuestArtifact.lean
+      - formal/lean_vm/scripts/guest-artifact
+      - formal/lean_vm/scripts/Cargo.toml
+      - formal/lean_vm/scripts/guest-export/**
+      - formal/lean_vm/lakefile.toml
+      - formal/lean_vm/lake-manifest.json
+      - formal/lean_vm/lean-toolchain
+      - formal/Statement/**
+      - formal/fast_fields/**
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
   workflow_dispatch:
 
@@ -36,12 +62,26 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # The compiled guest, downloaded from the `guest-artifact` job by every job that builds `aggregation`.
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
+
 jobs:
+  # The compiled guest (guest-artifact.yml), written once from this tree and handed to every job that builds the
+  # bindings, which build `aggregation` (`LEANVM_GUEST_ARTIFACT`) and then run no Lean.
+  guest-artifact:
+    uses: ./.github/workflows/guest-artifact.yml
+
   rust:
+    needs: guest-artifact
     name: Rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -88,6 +128,7 @@ jobs:
         working-directory: bindings
 
   test:
+    needs: guest-artifact
     name: ${{ matrix.os }} / py${{ matrix.python }}
     strategy:
       fail-fast: false
@@ -101,6 +142,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       # A Windows host cannot run the wrapper.
       - name: Use the CPU tiers' rustc wrapper
         if: runner.os != 'Windows'
@@ -130,10 +175,15 @@ jobs:
         working-directory: bindings/python
 
   java:
+    needs: guest-artifact
     name: Java 25
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -165,6 +215,7 @@ jobs:
   # The release's Windows build: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships,
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
   java-windows:
+    needs: guest-artifact
     name: Java 25 / Windows
     runs-on: windows-latest
     defaults:
@@ -172,6 +223,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
 
       - uses: actions/setup-java@v5
         with:
@@ -195,10 +250,15 @@ jobs:
         run: sh bindings/java/scripts/consumer-smoke.sh -PleanPqNativeDir="$GITHUB_WORKSPACE/native"
 
   dotnet:
+    needs: guest-artifact
     name: .NET 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -226,6 +286,7 @@ jobs:
   # The tests against the host (MSVC) build, then a fresh consumer loading the release's Windows
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
   dotnet-windows:
+    needs: guest-artifact
     name: .NET 10 / Windows
     runs-on: windows-latest
     defaults:
@@ -233,6 +294,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -256,10 +321,15 @@ jobs:
         run: sh bindings/dotnet/scripts/consumer-smoke.sh -p:LeanPqNativeDir="$GITHUB_WORKSPACE/native"
 
   node:
+    needs: guest-artifact
     name: Node.js
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -307,6 +377,7 @@ jobs:
   # One static bridge archive per platform, built as the release builds them, for the Zig, Nim and
   # Go jobs.
   native:
+    needs: guest-artifact
     name: Native / ${{ matrix.platform.bundle_dir }}
     strategy:
       fail-fast: false
@@ -331,6 +402,10 @@ jobs:
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
 
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
       - uses: dtolnay/rust-toolchain@stable

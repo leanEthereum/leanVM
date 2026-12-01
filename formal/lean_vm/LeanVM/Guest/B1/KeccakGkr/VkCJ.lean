@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Compiler.KernelLit
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The body, flat
@@ -26,8 +26,8 @@ frame addresses, its seven buffers (`vkAllocs`); it dispatches nothing, so its c
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -41,7 +41,7 @@ def vkVs : List V := [.n (val% «verify_keccak» "s82#0"), .n (val% «verify_kec
 /-- The body but its return. -/
 def vkPre : List Stmt := vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOutT ⧺ vkInT ⧺ vkFinPre
 
-open LeanVM.Guest.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]
 
 theorem vkT_pre : vkT = vkPre ⧺ [.ret vkVs] := by

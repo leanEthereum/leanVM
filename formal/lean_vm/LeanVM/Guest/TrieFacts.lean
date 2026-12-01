@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Check
+public import LeanVM.Guest.CoreMode.HeapBase
 
 /-!
 # Reading a trie after a store
@@ -17,7 +17,7 @@ key reads after a store is the stored value at its key, or what it read before.
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.Exec
 
 public section
 

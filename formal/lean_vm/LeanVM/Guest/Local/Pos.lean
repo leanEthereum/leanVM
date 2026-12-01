@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Fresh
 
 /-!
 # Positions in a core body
@@ -57,7 +57,7 @@ never computes a size. `foldL_spec`: if it succeeds, there are states `f q` befo
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

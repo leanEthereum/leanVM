@@ -7,10 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Core.Exact
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `decode_query_windows`, complete (`guests/lean_ethereum.py`)
@@ -36,7 +36,7 @@ returning `[]` (`decode_query_windows_complete_SpecP`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

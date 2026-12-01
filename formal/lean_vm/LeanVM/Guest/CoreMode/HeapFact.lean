@@ -31,7 +31,7 @@ order, residual and path facts its witness uses (pairs of cells, not in the stat
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF setF)
 

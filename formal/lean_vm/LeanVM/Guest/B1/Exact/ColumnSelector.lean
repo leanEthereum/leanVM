@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Terminal.SelComplete
 public import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«column_selector__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `column_selector`, exact
@@ -23,9 +23,9 @@ other is pinned by the next atom (none is: `cs_sites`), so `cs_completeAtDTBRE`:
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier hiding gpow
-open LeanVM.Guest.Memory
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

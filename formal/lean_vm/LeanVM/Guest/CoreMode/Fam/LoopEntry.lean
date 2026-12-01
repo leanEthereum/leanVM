@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
-public import LeanVM.Guest.Memory.StaticSound
+public import LeanVM.Core.Memory.StaticSound
 
 /-!
 # Loop entries on a path
@@ -19,7 +19,7 @@ starts from are.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

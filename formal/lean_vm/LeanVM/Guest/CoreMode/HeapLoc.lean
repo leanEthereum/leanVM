@@ -405,7 +405,7 @@ recursors for the merge walk, the stream and the frames, and every kind's check 
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (natSeq PowTree)
 
 /-- `kif c t e`, `cond c t e` as the kernel reduces it at once: `Bool.rec e t c`. The kernel unfolds `cond` through

@@ -17,5 +17,4 @@ COUNT_OM = {'child_claim_list_any': ('VsCountData', 3)}
 OWN = [
     'LeanVM/Guest/CoreMode/Fam/ResA.lean',
     'LeanVM/Guest/CoreMode/Fam/LinkDefs.lean',
-    'LeanVM/Guest/EndExecCoreLink.lean',
 ]

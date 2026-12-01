@@ -29,7 +29,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol
 open LeanVM.Guest.End (Budget work bytecode)
 open LeanVM.Guest.B1.Main (hm hDvNH)

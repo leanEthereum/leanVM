@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.SphincsData
 public import LeanVM.Guest.B1.Sig.SphincsLoads
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `verify_sig_lean_sphincs`, complete
@@ -30,11 +30,11 @@ table's (`listLoadsB` of `loadPtrs sPre`, `sBody_loads`). `sPre_complete_vals` a
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (eOfNat)
 open LeanVM.Protocol.KeccakHash
 
-open LeanVM.Guest.Memory (FallPops SplicePops)
+open LeanVM.Core.Memory (FallPops SplicePops)
 
 @[expose] public section
 

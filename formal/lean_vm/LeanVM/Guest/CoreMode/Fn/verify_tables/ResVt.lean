@@ -38,7 +38,7 @@ returned, is `g^|chis|`, `|chis|` at most the bus point's length (`TCtx`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -128,7 +128,7 @@ variable {r : Ref}
 
 /-- **`verify_tables`' cursor passes down from `verify_sub`.** -/
 theorem vtQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) VtQ := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) VtQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -140,7 +140,7 @@ theorem vtQ_step (hr : r.Ok) :
   rw [hJt] at hJv
   have hcf : c.f = fn_idx% «verify_tables» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs := hr.fs_pos
   -- the callee's body
   obtain ⟨hpar, hbJ⟩ := Res.holds_of_valid hfs hJv VerifySub.find_vt
   obtain ⟨hJ, hrJ⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) VerifySub.find_vt hbJ
@@ -148,7 +148,7 @@ theorem vtQ_step (hr : r.Ok) :
   have hmem : (fn_idx% «verify_tables», fn_idx% «verify_sub») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := fn_name_of_find hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hvs : fI = fn_idx% «verify_sub» := by
@@ -178,7 +178,7 @@ theorem vtQ_step (hr : r.Ok) :
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin⟩ := hQ
@@ -211,7 +211,7 @@ theorem vtQ_step (hr : r.Ok) :
     omega
 
 /-- **`verify_tables`' cursor at every honest instance.** -/
-theorem vtQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VtQ J := by
+theorem vtQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VtQ J := by
   refine insts_all hr (vtQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.GuestConst
 
-  `guest_const% C`: the value of the guest's global constant `C`, as a literal.
+  `guest_const% C`: the value of the guest's constant `C`, as a literal.
 -/
 
 module
@@ -11,10 +11,12 @@ public meta import Lean.Elab.Term
 /-!
 # The guest's constants
 
-`guest-export` writes each top-level constant `C` of the guest to `Data/Consts.lean` as
-`Data.const_C`, a literal. `guest_const% C` elaborates to that literal, so a definition that mirrors
-`C` (`abbrev levelOodGrind : ℕ := guest_const% OOD_GRIND_BITS`) reads exactly as a hand copy of
-it, and a change to `C` in the guest reaches it by the export alone.
+`guest-core` writes each global constant `C` of the guest (`guests/lean_ethereum.py`) to
+`Data/Consts.lean` as `Data.const_C`, a literal at the deployed
+placeholders. `guest_const% C` elaborates to that literal, so a definition that mirrors `C`
+(`abbrev levelOodGrind : ℕ := guest_const% OOD_GRIND_BITS`) reads exactly as a hand copy of it, and
+a change to `C` in the guest reaches it by the regeneration alone. A module using it imports
+`Data/Consts.lean` privately: only the literal enters its terms.
 -/
 
 public meta section

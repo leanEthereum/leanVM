@@ -22,7 +22,7 @@ by kind); `walk_spec`: the walk's states. `okBody_params` and `okBody_loop` are 
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.CoreMode
 open LeanVM.Guest.Exec (natSeq natSeq_eq PowTree)
 
 @[expose] public noncomputable section

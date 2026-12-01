@@ -1,12 +1,17 @@
 import LeanVMTests.Guest.CoreDataCheck
 import LeanVMTests.Protocol.EndToEnd.Front.Layout
 import LeanVMTests.Prover.Whir
+import LeanVMTests.Programs.FixesRun
+import LeanVMTests.Compiler.LoopCheck
+import LeanVMTests.Compiler.Programs
+import LeanVMTests.Compiler.Hoist
 
 /-!
 # `test-runs`: the tests' runs, compiled
 
 `lake exe test-runs` evaluates the checks too slow for the interpreter (`LeanVMTests/Runs.lean`):
-toy protocol and prover runs, the guest's core data against its expansion.
+toy protocol and prover runs, the guest's core data against its expansion; and those that read the
+test programs (`FileRuns`), which read them when they run, from `lean_vm`.
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
 Run it under `lake env` (as `lake exe` does): the core data is read from its `.olean`. The exit
@@ -21,11 +26,20 @@ def modules : List (String × Runs) := [
   ("Prover.Keccak", Prover.Keccak.runs),
   ("Prover.Whir", Prover.Whir.runs)]
 
+/-- Every module's runs that read the test programs, by module. -/
+def fileModules : List (String × FileRuns) := [
+  ("Programs.Run", Programs.Run.fileRuns),
+  ("Programs.FixesRun", Programs.FixesRun.fileRuns),
+  ("Compiler.Moded", Compiler.Moded.fileRuns),
+  ("Compiler.LoopCheck", Compiler.LoopCheck.fileRuns),
+  ("Compiler.Programs", Compiler.Programs.fileRuns),
+  ("Compiler.Hoist", Compiler.Hoist.fileRuns)]
+
 /-- `Guest/CoreDataCheck.lean`'s check, on the environment of `LeanVM.Guest.CoreData`. -/
 def coreData : IO Bool := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `LeanVM.Guest.CoreData }] {} 0 (loadExts := false)
-  match Guest.CoreData.check env with
+  match Guest.CoreData.check env ((← LeanVM.Frontend.loadGuest).map (·.1)) with
   | .ok () => return true
   | .error e => IO.eprintln e; return false
 
@@ -35,6 +49,8 @@ def workers : Nat := 8
 /-- The driver. -/
 def main (args : List String) : IO UInt32 := do
   let runs := modules.flatMap fun (m, rs) ↦ rs.map fun (n, f) ↦ (s!"{m}: {n}", IO.lazyPure f)
+  let runs := runs ++ fileModules.flatMap fun (m, rs) ↦ rs.map fun (n, f) ↦ (s!"{m}: {n}",
+    tryCatch (f *> pure true) fun e ↦ do IO.eprintln s!"{m}: {n}: {e}"; pure false)
   let runs := runs ++ [("Guest.CoreData: the core data is the renumbered expansion", coreData)]
   let runs := (runs.filter fun (n, _) ↦ args.isEmpty || args.any fun a ↦ (n.splitOn a).length > 1).toArray
   -- Each worker takes the next run not yet taken, so a long run does not hold back the rest.

@@ -35,7 +35,7 @@ whose entry runs' exponent cells are powers, every residual of a family holds at
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw)
 
 public section
@@ -46,6 +46,13 @@ theorem ltF_of_pow {σ : Val} {x n e : ℕ} (hn : n < capE) (he : e < n) (hσ : 
   refine ⟨e, n, ?_, CoreMode.rep_const hn, he⟩
   simp only [idxC, CoreMode.valW_baseC, vw, hσ]
   exact rep_of (by omega)
+
+/-- A word of `K` dereferenced at offset `0` on a memory of at most `2^32` words is an address. -/
+theorem deref0_addr {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) {p v : E} (hpK : IsInK p)
+    (h : L.read (p.limb 0 * addressOfIndex 0) = some v) : ∃ i < 2 ^ κ, p = ofK (addressOfIndex i) := by
+  rw [show addressOfIndex 0 = 1 by simp [addressOfIndex], mul_one] at h
+  obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by omega) L).mp h
+  exact ⟨i, i.isLt, by rw [Core.eq_ofK_limb hpK, hi]⟩
 
 /-- A word read at offset `0` through `p` (on a memory of at most `2^28` words) is `p = g^i`, `i < 2^μ`. -/
 theorem expLd_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
@@ -60,7 +67,7 @@ theorem expLd_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val}
       simp only [decide_eq_true_eq] at hl
       subst hl
       obtain ⟨hk, hr⟩ := hh _ ha
-      exact Exec.deref0_addr (by omega) hk hr
+      exact deref0_addr (by omega) hk hr
     | succ => simp at hl
   | _ => simp at hl
 
@@ -104,13 +111,13 @@ theorem derefAt_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Va
       simp only [decide_eq_true_eq] at hl
       subst hl
       obtain ⟨hk, hr⟩ := hh _ ha
-      exact Exec.deref0_addr (by omega) hk hr
+      exact deref0_addr (by omega) hk hr
     | succ => simp at hl
   | touch t p' =>
     simp only [decide_eq_true_eq] at hl
     subst hl
     obtain ⟨hk, hr⟩ := hh _ ha
-    exact Exec.deref0_addr (by omega) hk hr
+    exact deref0_addr (by omega) hk hr
   | _ => simp at hl
 
 theorem mulOf_mem {as : List Atom} {x a b : V} (h : CoreMode.mulOf as x = some (a, b)) : Atom.mul x a b ∈ as := by
@@ -260,8 +267,8 @@ theorem resLtM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
       obtain ⟨rfl, rfl⟩ := hm
       obtain ⟨⟨hxK, hxr⟩, hk, ⟨hyK, hyr⟩⟩ := hal
-      obtain ⟨i, hi, hσx⟩ := Exec.deref0_addr (by omega) hxK hxr
-      obtain ⟨j, hj, hσy⟩ := Exec.deref0_addr (by omega) hyK hyr
+      obtain ⟨i, hi, hσx⟩ := deref0_addr (by omega) hxK hxr
+      obtain ⟨j, hj, hσy⟩ := deref0_addr (by omega) hyK hyr
       have h28 : (2 : ℕ) ^ μ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hμ
       have hcap : (2 : ℕ) ^ 28 + 2 ^ 28 + 1 < capE := by unfold capE; norm_num
       refine ⟨i, i + j + 1, ?_, ?_, by omega⟩
@@ -296,8 +303,8 @@ theorem resLtV_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hm
     obtain ⟨rfl, b, hb, hbm⟩ := hm
     obtain ⟨⟨hxK, hxr⟩, hk, ⟨hyK, hyr⟩⟩ := hall _ ha
-    obtain ⟨i, hi, hσx⟩ := Exec.deref0_addr (by omega) hxK hxr
-    obtain ⟨j, hj, hσy⟩ := Exec.deref0_addr (by omega) hyK hyr
+    obtain ⟨i, hi, hσx⟩ := deref0_addr (by omega) hxK hxr
+    obtain ⟨j, hj, hσy⟩ := deref0_addr (by omega) hyK hyr
     have h28 : (2 : ℕ) ^ μ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hμ
     have hcap : (2 : ℕ) ^ 28 + 2 ^ 28 + 1 < capE := by unfold capE; norm_num
     cases b with
@@ -737,7 +744,7 @@ theorem negFam_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
 
 /-- **A residual of a family holds** at an honest instance's valuation, in a frame `fp` holding its
 parameters whose entry runs' exponent cells are powers of `g` (`ExpW`). -/
-theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {xc : List ℕ} {fp : ℕ} (hx : CoreMode.ExpW r.img xc fp)
     (hpar : ∀ k < fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k))) :
@@ -745,15 +752,15 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
   | .lt (.val x) (.num n), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resLt_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hx hpar h
+    exact resLt_sound (hr.log28) r.img hw hh hx hpar h
   | .lt (.val x) (.mono c), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resLtM_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh h
+    exact resLtM_sound (hr.log28) r.img hw hh h
   | .lt (.mono c) (.num n), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resSelM_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh h
+    exact resSelM_sound (hr.log28) r.img hw hh h
   | .lt (.num j) (.mono c), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
@@ -764,7 +771,7 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     · exact resFam_inst hr hI ht hf hx hpar r' h
     · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
       obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-      exact negFam_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hcs h
+      exact negFam_sound (hr.log28) r.img hw hh hcs h
   | .subR q r', h => by
     simp only [resFam, Bool.or_eq_true] at h
     rcases h with h | h
@@ -773,7 +780,7 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
   | .lt (.val x) (.val p), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resLtV_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh h
+    exact resLtV_sound (hr.log28) r.img hw hh h
   | .lt (.num _) (.num _), h | .lt (.num _) (.val _), h | .lt (.mono _) (.val _), h
   | .lt (.mono _) (.mono _), h | .nz _, h | .sub _ _, h | .subP _ _, h => by simp [resFam] at h
 
@@ -988,7 +995,7 @@ end
 
 /-- **A split's residuals hold** at an honest instance of a function with that split (`SplitW`, `splitRes_sound` on
 its path). -/
-theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {sp : CoreMode.SplitC} (hs : SplitW fn sp) {x : CRes}
     (h : CoreMode.splitRes sp [] x = true) : x.Holds σ := by
@@ -1000,13 +1007,13 @@ theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts c
 /-! ## A range-checked index -/
 
 /-- **A cell at a range-checked index is one of the points it can be** (`rcPts`): the index `g^e`, `e < N`. -/
-theorem rcPts_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem rcPts_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.rcPts fn x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   have key : ∀ {B J o : ℕ} {cs : List CoreMode.CCell}, CoreMode.rcPtsAt fn B J o cs = true →
       ∃ c' ∈ cs, σ (V.n B) * σ (V.n J) * ofK (addressOfIndex o) = CoreMode.CCell.valW (vw σ) c' := by
     intro B J o cs hp
@@ -1168,7 +1175,7 @@ theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ R
   obtain ⟨N', hN, he⟩ := Option.map_eq_some_iff.mp h
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   exact rcBound_sound (by omega) r.img hall hN
 
 /-- **The exponents at a table's row** (`tabRowEv`) are the words' at an honest path whose index is `g^t`. -/
@@ -1193,7 +1200,7 @@ theorem tabRowEv_sound {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topA
     · cases h
 
 /-- **A range-checked table read's order holds** at an honest instance (`rcTab`): at the row its index names. -/
-theorem rcTab_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem rcTab_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.rcTab fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ rcTab_inst hr hI ht hf r' h

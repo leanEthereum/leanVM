@@ -25,7 +25,7 @@ certificate's preconditions hold and its bound is at most `B` at the assignment 
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

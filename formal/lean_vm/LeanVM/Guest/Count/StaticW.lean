@@ -3,7 +3,7 @@
 
   The instruction counts of `verify_tables`' and `check_opening_terminal`'s statically bounded
   callees, `verify_tables_loop0`, `shared_selector_tables_loop0` and `check_opening_terminal_loop0`, by index, read off the `W` count certificates
-  (`Memory/GuestCnt`), per opcode at `B2C.ωArm B2C.xmssArmC op`.
+  (`Memory/GuestCnt`), per opcode at `Deployed.ωArm Deployed.xmssArmC op`.
 -/
 
 module
@@ -22,7 +22,7 @@ then `kuSB_weightLe` (`kuSK_loop`) bounds `f`'s weight.
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Data
 
 @[expose] public section
@@ -33,9 +33,9 @@ noncomputable def kuCert (op : Opcode) : FnId → Cert := cntCert op
 /-- The `W` certificates counting `op`'s instructions, by core index. -/
 noncomputable def kuCertJ (op : Opcode) : ℕ → Cert := cntCertJ op
 
-/-- **The `W` certificates counting `op`'s instructions check** at `B2C.ωArm B2C.xmssArmC op`. -/
+/-- **The `W` certificates counting `op`'s instructions check** at `Deployed.ωArm Deployed.xmssArmC op`. -/
 theorem ku_checked (op : Opcode) :
-    Checked coreProgram false (kuCert op) (B2C.ωArm B2C.xmssArmC op) :=
+    Checked coreProgram false (kuCert op) (Deployed.ωArm Deployed.xmssArmC op) :=
   cnt_checked op
 
 theorem kuCert_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
@@ -85,7 +85,7 @@ noncomputable def kuOkK (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
 
 /-- **`f`'s instructions of `op` within `kuSB op f`.** -/
 theorem kuSB_weightLe {op : Opcode} {j : ℕ} {f : FnId} (h : kuOkB op j f = true) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) f fun _ => kuSB op f := by
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) f fun _ => kuSB op f := by
   simp only [kuOkB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h
   have hc := kuCert_idx (op := op) hn
@@ -102,7 +102,7 @@ theorem kuSB_weightLe {op : Opcode} {j : ℕ} {f : FnId} (h : kuOkB op j f = tru
 
 /-- **Loop helper `f`'s instructions of `op` within `kuSK op f` per iteration.** -/
 theorem kuSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kuOkK op j f = true) :
-    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) f (kuSK op f) := by
+    LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) f (kuSK op f) := by
   simp only [kuOkK, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h
   have hc := kuCert_idx (op := op) hn

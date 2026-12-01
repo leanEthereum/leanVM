@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Lmax
 public import LeanVM.Guest.B1.Gkr.VbgBound
 public import LeanVM.Guest.B1.Gkr.GlCLayers
 public import LeanVM.Guest.Budget.Static
-public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -24,9 +24,9 @@ radix-four layers' trees, `KL`; its loop's per iteration, `K8`); `vbgMax fs W`, 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node LeanVM.Guest.Memory
+open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

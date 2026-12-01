@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
+public import LeanVM.Guest.CoreMode.HeapCSig
+public import LeanVM.Guest.CoreMode.HeapCRun
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Selectors.ColumnSelector
 public import LeanVM.Guest.CoreMode.Gen.AnyLink
 public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.CoreMode.CoreGhost
-public import LeanVM.Guest.CoreMode.LoopLink
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
@@ -57,9 +57,9 @@ These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest v
 ghost words (`CRes.holds_congr`). One family names a ghost:
 * `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^4·g^(4jj+d)` lies in
   its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the caller's
-  cell `2`, `glOk`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
+  cell `2`, `ghostDs`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
-  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame, `stGl`)
+  `[ghost₀]·[0, 8192)` (its ghost the caller's stream, `ghostDs`)
   (`EndExecCoreSt`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
@@ -70,7 +70,7 @@ residuals true.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 
@@ -352,12 +352,6 @@ def stSub (fn : Fn) : CRes → Bool
       decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 
-/-- **A stream-cursor loop's links**: its caller's cell `D` to its first ghost slot, the caller's frame address to its
-second (`loopGl`); it names no ghost value. -/
-def stGl (Cf : CFun) : Bool :=
-  (stK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length [p.1])) && Nat.beq Cf.H.sig.ghosts 2 &&
-    ngB Cf.fn
-
 /-! ## The gap walk's frame loops -/
 
 /-- **The frame loops over a caller's table** (`cm`): their `(m, ent, gap, stride, cells)`, `m` claims a frame, the
@@ -373,12 +367,6 @@ def cmSub (fn : Fn) : CRes → Bool
       decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 4 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 4))
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
-
-/-- **A frame loop's links**: its caller's cells (`cmK`: the entries, `limit`) to its first two ghost slots, the
-caller's frame address to its third (`loopGl`); it names no ghost value. -/
-def cmGl (Cf : CFun) : Bool :=
-  (cmK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length p.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 3 &&
-    ngB Cf.fn
 
 theorem cmSub_none {fn : Fn} (h : cmK fn = none) (x : CRes) : cmSub fn x = false := by
   unfold cmSub
@@ -568,5 +556,23 @@ noncomputable def rcTab (fn : Fn) : CRes → Bool
   | _ => false
 
 end
+
+public theorem runSet_const {w : ℕ → E} {q : CRun} {a b : ℕ} (hlo : q.lo = .num a) (hhi : q.hi = .num b)
+    (ha : a < 2 ^ 62) (hb : b < 2 ^ 62) {x : K} :
+    q.Set w x ↔ ∃ j, a ≤ j ∧ j < b ∧ x = (q.base.valW w * ofK (addressOfIndex (q.stride * j))).limb 0 := by
+  have ha' : a < capE := by rw [capE_eq]; exact ha
+  have hb' : b < capE := by rw [capE_eq]; exact hb
+  unfold CRun.Set RunSet
+  rw [hlo, hhi]
+  simp only [idxC, rep_const ha', rep_const hb', Option.some.injEq]
+  constructor
+  · rintro ⟨ylo, yhi, j, rfl, rfl, h1, h2, h3⟩
+    exact ⟨j, h1, h2, h3⟩
+  · rintro ⟨j, h1, h2, h3⟩
+    exact ⟨a, b, j, rfl, rfl, h1, h2, h3⟩
+
+public theorem runSet_iff {w : ℕ → E} {q : CRun} {x : K} :
+    q.Set w x ↔ ∃ ylo yhi j, rep ((idxC q.lo).valW w) = some ylo ∧ rep ((idxC q.hi).valW w) = some yhi ∧
+      ylo ≤ j ∧ j < yhi ∧ x = (q.base.valW w * ofK (addressOfIndex (q.stride * j))).limb 0 := Iff.rfl
 
 end LeanVM.Guest.CoreMode

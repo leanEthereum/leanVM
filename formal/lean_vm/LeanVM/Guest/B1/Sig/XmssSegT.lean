@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Sig.XmssGroups
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The leanXMSS check in `main_loop2`, as a template
@@ -38,7 +38,7 @@ chain indices (`lx_tags`, `.n 5` to `.n 55`); its body checks the raw index and 
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

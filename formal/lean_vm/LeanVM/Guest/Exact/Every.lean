@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Exact.Defs
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Exact
+public import LeanVM.Core.Memory.SizeTotal
 
 /-!
 # Every node
@@ -22,9 +22,9 @@ satisfies `Q`. Then every valid tree of a function of `S` satisfies `Every Q` (`
 hypothesis on the instance.
 -/
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -39,10 +39,6 @@ def Tree.EveryKids (Q : FnId → Val → Prop) : List Tree → Prop
   | [] => True
   | k :: ks => k.Every Q ∧ Tree.EveryKids Q ks
 end
-
-/-- A node's events are exact: the node predicate of `Tree.Exact`. -/
-def ExactAt (P : Core.Program) (rd : Reader) (f : FnId) (σ : Val) : Prop :=
-  ∀ e ∈ (Tree.node f σ [] []).events P, e.Exact rd σ
 
 variable {Q Q' : FnId → Val → Prop}
 
@@ -94,11 +90,26 @@ theorem Tree.everyKids_true : ∀ (ks : List Tree), Tree.EveryKids (fun _ _ => T
   | k :: ks => by rw [Tree.EveryKids]; exact ⟨Tree.every_true k, Tree.everyKids_true ks⟩
 end
 
+end
+end LeanVM.Core.Memory
+
+namespace LeanVM.Guest.Memory
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+
+@[expose] public section
+
+/-- A node's events are exact: the node predicate of `Tree.Exact`. -/
+def ExactAt (P : Core.Program) (rd : Reader) (f : FnId) (σ : Val) : Prop :=
+  ∀ e ∈ (Core.Memory.Tree.node f σ [] []).events P, e.Exact rd σ
+
+variable {Q : FnId → Val → Prop}
+
 /-! ## Free on a call-closed set -/
 
 /-- **A call-closed set on whose paths `Q` holds**: each function of `S` calls only functions of `S`, and every path
 of it holding on `rd` satisfies `Q`. -/
-def _root_.LeanVM.Guest.Core.Program.EveryIn (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop)
+def _root_.LeanVM.Core.Program.EveryIn (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop)
     (S : FnId → Prop) : Prop :=
   ∀ f, S f → ∀ fn, P.find? f = some fn → (∀ g ∈ Stmt.blockCallees fn.body, S g) ∧
     ∀ σ es vs, walk σ fn.body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q f σ

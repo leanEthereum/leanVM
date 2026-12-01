@@ -9,8 +9,8 @@ module
 public import LeanVM.Guest.B1.Opening.Witness
 public import LeanVM.Guest.B1.Opening.QueriesMain
 public import LeanVM.Guest.AcceptableChild
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A query and an iteration, their witnesses named
@@ -23,7 +23,7 @@ hold at the frames `V f (g^j :: ps) []`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

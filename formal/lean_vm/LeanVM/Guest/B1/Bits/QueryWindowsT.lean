@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.WalkWindows
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -35,7 +35,7 @@ specializations against it by kernel evaluation.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

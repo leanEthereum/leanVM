@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Memory.CalleeIdx
 public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.CoreIds
 
@@ -36,7 +36,7 @@ the recursors, and a root `k` tested by its id `k + 1`.
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

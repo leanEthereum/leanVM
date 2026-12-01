@@ -6,9 +6,9 @@
 
 module
 
-public import LeanVM.Guest.Pops
+public import LeanVM.Core.Pops
 public import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Pops, generically
@@ -20,9 +20,9 @@ import LeanVM.Guest.StmtsAppend
 * `SameStreams.refl`, `.symm`, `.trans`, `sameStreams_flatMap_split`: stream-by-stream equality.
 -/
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1.Sig
 
 @[expose] public section
 
@@ -410,4 +410,4 @@ theorem sameStreams_flatMap_split {α : Type} (A B : α → List Pop)
 end Streams
 
 end
-end LeanVM.Guest.Memory
+end LeanVM.Core.Memory

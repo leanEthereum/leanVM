@@ -1,23 +1,35 @@
 /-
   LeanVM.Guest.CoreMode.ResTab
 
-  Tries the route's checks read instead of scanning lists, each built once per kernel evaluation: a body's range checks
-  and constants by value number, so that a residual a range check bounds (`Res.rcBound`) is two lookups, not two scans
-  of the body; and a function's values' cells (`B2C.cellJ`), so that a pointer's cell is a lookup, not a walk of the
-  certificate's cells. A residual's hint names the family that holds (`resFamHint`), `resFam` over the atoms indexed
-  by value (`ResIx.lean`).
+  A function's residuals checked with its body's range checks and constants in tries, built once per kernel
+  evaluation by one walk of the body by the recursors (`rcTK`, `constTS`), so that a residual a range check bounds
+  (`Res.rcBound`) is two lookups, not two scans of the body.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Route
 public import LeanVM.Guest.CoreMode.ResIx
-public import LeanVM.Guest.CoreMode.ResSplit
 public import LeanVM.Guest.TrieFacts
+
+/-!
+# The residuals' tries
+
+`firstGo f l t` stores in `t` each key's first entry among the atoms `l` (`f` gives an atom's key and entry), keys
+below the tries' depth: a first-atom trie (`TabOk`). `rcBndT R C x` reads a range check's bound of value `x` in the
+range checks' trie `R` and the constants' `C` (`rcBndT_spec'`: `Res.rcBound`'s answer). `cheapT` decides a residual
+`e(x) < n` by it, or by a top-level selector, and `resFamT` tries it before `resFamG` (`all_of_T'`). A generator's
+hint names the disjunct of `resFamG` that holds of each other residual (`resFamHint`), tried first (`resFamTH`).
+
+`firstGo` goes by structural recursion, which the kernel evaluates through its `brecOn` encoding and `match`es at
+every atom; `firstK` is the same walk over the body's statements by `List.rec`, `Stmt.casesOn` and `Option.casesOn`,
+the key bound a literal (`firstK_eq`). `rcTK` builds the range checks' trie by it, and `constTS` the constants' at
+the keys of a bitset only (`keyIn`): the range checks' bounds, which the generator names, not every constant of the
+body. A function's residuals are checked by `resOk_of_THK`.
+-/
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF setF)
 
@@ -166,9 +178,6 @@ theorem rcBound_first {as : List Atom} {x e : ℕ} {k : V} (h : FirstIn rcKey x 
       simp [hy]
     | _ => rfl
 
-/-- The body's first constant of each value, by number, from its top-level atoms. -/
-noncomputable def constT (body : List Stmt) : Trie E := firstGo constKey (Res.topAtoms body) .nil
-
 /-- A range check's bound of value `x`, by the tries `R` of range checks and `C` of constants. -/
 noncomputable def rcBndT (R : Trie V) (C : Trie E) (x : ℕ) : Option ℕ :=
   bif Nat.blt (x + 1) (2 ^ Exec.indexDepth) then
@@ -186,7 +195,7 @@ noncomputable def rcBndT (R : Trie V) (C : Trie E) (x : ℕ) : Option ℕ :=
   else none
 
 /-- **Each entry of `t` at a key `x` below the trie's depth comes from the first atom of `l` that `f` maps to `x`.**
-`firstGo` from the empty trie gives one (`tabOk_firstGo`); a check may build another. -/
+`firstGo` from the empty trie gives one (`tabOk_firstGo`). -/
 def TabOk {β : Type} (f : Atom → Option (ℕ × β)) (l : List Atom) (t : Trie β) : Prop :=
   ∀ x b, x + 1 < 2 ^ Exec.indexDepth → getF t x = some b → FirstIn f x b l
 
@@ -279,6 +288,8 @@ theorem all_of_T' {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {l : List
     (h : l.all (resFamT R C fn xc gw) = true) : l.all (resFamG fn xc gw) = true :=
   List.all_eq_true.2 fun r hr ↦ resFamG_of_T' hTR hTC (List.all_eq_true.1 h r hr)
 
+/-! ## Hints -/
+
 /-- **The disjunct of `resFamG` a hint names**: `1` `resFam` over the indexed atoms (`resFamX`, `ResIx.lean`) or `resQ`,
 `2` `resQ`, `3` `rcPts`, `4` `rcTab`, `5` `ownFam`, each with its values below `GB`; `6` the ghost families (`mlSub`,
 `stSub`, `cmSub`, `gwFam`); none for any other hint. A generator's hint skips the disjuncts before the one that holds. -/
@@ -314,39 +325,120 @@ theorem resFamTH_sound {R : Trie V} {C : Trie E} {fn : Fn} {xc : List ℕ} {gw :
   · exact Or.inr (resFamG_of_hint hr)
   · exact Or.inr hr
 
+/-- Each entry of `l` passes `q` at its hint, the entries of `hs` in order (`0` past them). -/
+def allH {α : Type} (q : ℕ → α → Bool) : List ℕ → List α → Bool
+  | _, [] => true
+  | [], a :: l => q 0 a && allH q [] l
+  | h :: hs, a :: l => q h a && allH q hs l
+
+theorem all_of_allH {α : Type} {p : α → Bool} {q : ℕ → α → Bool} (hq : ∀ h a, q h a = true → p a = true) :
+    ∀ (hs : List ℕ) (l : List α), allH q hs l = true → l.all p = true
+  | _, [], _ => rfl
+  | [], a :: l, h => by
+    simp only [allH, Bool.and_eq_true] at h
+    simp [hq 0 a h.1, all_of_allH hq [] l h.2]
+  | x :: hs, a :: l, h => by
+    simp only [allH, Bool.and_eq_true] at h
+    simp [hq x a h.1, all_of_allH hq hs l h.2]
+
 /-- The hints of the runs `rs`: each `(h, n)` is `n` residuals of hint `h`. -/
 def hintRuns (rs : List (ℕ × ℕ)) : List ℕ := rs.flatMap fun r ↦ List.replicate r.2 r.1
 
-/-! ## The values' cells -/
+/-! ## The tries by the recursors -/
 
-/-- The entries of `l` by position from `i`, positions below the tries' depth, over `t`. -/
-noncomputable def listGo : ℕ → List ℕ → Trie ℕ → Trie ℕ
-  | _, [], t => t
-  | i, c :: l, t => bif Nat.blt (i + 1) (2 ^ Exec.indexDepth) then (setF c Exec.indexDepth t i).seq fun t ↦ listGo (i + 1) l t
-    else t
+/-- `firstGo`'s step at atom `a`, the rest `k`. -/
+noncomputable def firstStep {β : Type} (f : Atom → Option (ℕ × β)) (a : Atom) (k : Trie β → Trie β)
+    (t : Trie β) : Trie β :=
+  Option.casesOn (motive := fun _ ↦ Trie β) (f a) (k t) fun p ↦
+    Prod.casesOn (motive := fun _ ↦ Trie β) p fun i b ↦
+    Bool.rec (motive := fun _ ↦ Trie β) (k t)
+      (Option.casesOn (motive := fun _ ↦ Trie β) (getF t i) ((setF b Exec.indexDepth t i).seq k)
+      fun _ ↦ k t) (Nat.blt (Nat.succ i) 1048576)
 
-theorem listGo_spec {k c : ℕ} : ∀ (i : ℕ) (l : List ℕ) (t : Trie ℕ), getF (listGo i l t) k = some c →
-    getF t k = some c ∨ (i ≤ k ∧ l[k - i]? = some c)
-  | _, [], t, h => Or.inl h
-  | i, c' :: l, t, h => by
-    unfold listGo at h
-    cases hb : Nat.blt (i + 1) (2 ^ Exec.indexDepth) <;> rw [hb] at h
-    · exact Or.inl h
-    rw [Bool.cond_true, Exec.Trie.seq_eq] at h
-    have hi : i + 1 < 2 ^ Exec.indexDepth := by rw [← Nat.blt_eq]; exact hb
-    have hs : getF (setF c' Exec.indexDepth t i) k = if k = i then some c' else getF t k := by
-      rw [Check.getF_eq, Check.setF_eq, Check.get_set_eq c' _ t i k hi, ← Check.getF_eq]
-    rcases listGo_spec (i + 1) l _ h with h | ⟨hk, h⟩
-    · rw [hs] at h
-      by_cases hki : k = i
-      · subst hki
-        simp only [↓reduceIte] at h
-        exact Or.inr ⟨le_refl _, by simpa using h⟩
-      · simp only [hki, ↓reduceIte] at h
-        exact Or.inl h
-    · refine Or.inr ⟨by omega, ?_⟩
-      rw [show k - i = k - (i + 1) + 1 by omega, List.getElem?_cons_succ]
-      exact h
+/-- **`firstGo f (Res.topAtoms body)`, by the recursors** (`firstK_eq`). -/
+noncomputable def firstK {β : Type} (f : Atom → Option (ℕ × β)) (body : List Stmt) : Trie β → Trie β :=
+  List.rec (motive := fun _ ↦ Trie β → Trie β) (fun t ↦ t)
+    (fun s _ ih t ↦ Stmt.casesOn (motive_1 := fun _ ↦ Trie β) s (fun a ↦ firstStep f a ih t)
+      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ _ _ _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))
+      (fun _ ↦ Bool.rec (motive := fun _ ↦ Trie β) t (ih t) (Memory.noRetR s))) body
+
+theorem firstStep_eq {β : Type} (f : Atom → Option (ℕ × β)) (a : Atom) (l : List Atom) (t : Trie β) :
+    firstStep f a (firstGo f l) t = firstGo f (a :: l) t := by
+  unfold firstStep
+  rw [firstGo]
+  rcases f a with _ | ⟨i, b⟩
+  · rfl
+  · have h : (2 : ℕ) ^ Exec.indexDepth = 1048576 := rfl
+    simp only [h]
+    cases Nat.blt (Nat.succ i) 1048576 <;> cases getF t i <;> rfl
+
+theorem firstK_eq {β : Type} (f : Atom → Option (ℕ × β)) :
+    ∀ (body : List Stmt) (t : Trie β), firstK f body t = firstGo f (Res.topAtoms body) t
+  | [], _ => rfl
+  | s :: ss, t => by
+    have ih := firstK_eq f ss
+    by_cases ha : ∃ a, s = .atom a
+    · obtain ⟨a, rfl⟩ := ha
+      exact (congrArg (firstStep f a · t) (funext ih)).trans (firstStep_eq f a _ t)
+    · have hs : ∀ a, s ≠ .atom a := fun a h ↦ ha ⟨a, h⟩
+      have e1 : firstK f (s :: ss) t = Bool.rec (motive := fun _ ↦ Trie β) t (firstK f ss t) (Memory.noRetR s) := by
+        cases s <;> first | exact absurd rfl (hs _) | rfl
+      have e2 : Res.topAtoms (s :: ss) = if Memory.noRetR s then Res.topAtoms ss else [] := by
+        cases s <;> first | exact absurd rfl (hs _) | rfl
+      rw [e1, e2]
+      cases Memory.noRetR s
+      · rfl
+      · exact ih t
+
+/-- `f` at the keys of the bitset `S` only. -/
+noncomputable def keyIn {β : Type} (S : ℕ) (f : Atom → Option (ℕ × β)) (a : Atom) : Option (ℕ × β) :=
+  Option.casesOn (motive := fun _ ↦ Option (ℕ × β)) (f a) none fun p ↦
+    Bool.rec (motive := fun _ ↦ Option (ℕ × β)) none (some p) (Nat.testBit S p.1)
+
+theorem FirstIn.of_keyIn {β : Type} {S x : ℕ} {f : Atom → Option (ℕ × β)} {b : β} {l : List Atom}
+    (h : FirstIn (keyIn S f) x b l) : FirstIn f x b l := by
+  obtain ⟨pre, a, post, rfl, ha, hpre⟩ := h
+  have hk : ∀ a' p, keyIn S f a' = some p → f a' = some p ∧ Nat.testBit S p.1 = true := fun a' p h ↦ by
+    unfold keyIn at h
+    cases hf : f a' with
+    | none => rw [hf] at h; cases h
+    | some q =>
+      rw [hf] at h
+      change Bool.rec (motive := fun _ ↦ Option (ℕ × β)) none (some q) (Nat.testBit S q.1) = some p at h
+      cases hb : Nat.testBit S q.1
+      · rw [hb] at h; cases h
+      · rw [hb] at h; cases h; exact ⟨rfl, hb⟩
+  obtain ⟨hfa, hx⟩ := hk a _ ha
+  have hx' : Nat.testBit S x = true := hx
+  refine ⟨pre, a, post, rfl, hfa, fun a' ha' b' hf ↦ hpre a' ha' b' ?_⟩
+  simp only [keyIn, hf]
+  rw [hx']
+
+/-- **The body's range checks' trie, by the recursors** (`tabOk_rcTK`). -/
+noncomputable def rcTK (body : List Stmt) : Trie V := firstK rcKey body .nil
+
+/-- **The body's constants' trie at the values of the bitset `S`**, by the recursors (`tabOk_constTS`): the bounds
+of the range checks a check reads, not every constant of the body. -/
+noncomputable def constTS (S : ℕ) (body : List Stmt) : Trie E := firstK (keyIn S constKey) body .nil
+
+theorem tabOk_rcTK (body : List Stmt) : TabOk rcKey (Res.topAtoms body) (rcTK body) := by
+  rw [rcTK, firstK_eq]
+  exact tabOk_firstGo _ _
+
+theorem tabOk_constTS (S : ℕ) (body : List Stmt) : TabOk constKey (Res.topAtoms body) (constTS S body) := by
+  rw [constTS, firstK_eq]
+  exact fun x b hx h ↦ (tabOk_firstGo _ _ x b hx h).of_keyIn
+
+/-- **A function's residuals of families, by the tries** (`rcTK`, `constTS` at the bitset `S`), each at its hint
+from `hs`. -/
+theorem resOk_of_THK {Cf : CFun} {S : ℕ} {hs : List ℕ}
+    (h : allH (resFamTH (rcTK Cf.fn.body) (constTS S Cf.fn.body) Cf.fn Cf.xc Cf.H.sig.gw) hs Cf.H.res = true) :
+    resOk Cf = true :=
+  all_of_T' (tabOk_rcTK _) (tabOk_constTS _ _) (all_of_allH resFamTH_sound hs _ h)
 
 end
 

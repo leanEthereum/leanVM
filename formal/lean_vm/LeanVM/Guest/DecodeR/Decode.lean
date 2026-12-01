@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Guest.DecodeR.Tables
 public import LeanVM.Guest.Fast.Decode
-public import LeanVM.Guest.Fast.PreTest
+import LeanVM.Guest.Bytecode
 
 /-!
 # The fast decoder
@@ -20,9 +20,9 @@ first-order with the dictionary an argument:
   each step only following a `JUMP` (`stepR`); a valid execution's steps all succeed, so each is
   `step`'s (`stepR_eq`);
 * **the entries, filed as the run goes** (`fileR`): each state, under the key of each function
-  entered at its pc (the pc table), its frame, unless the key has one, if the function's
-  precondition holds (`preR`, off the preconditions' table, `preR_eq`); the key packed as the
-  frame is read (`entryAddrR`, `entryAddrR_eq`); the frame map reads the map (`framesR`).
+  entered at its pc (the pc table), its frame, unless the key has one, if the function's self
+  test passes (`selfR`, `selfR_eq`); the key packed as the frame is read (`entryAddrR`,
+  `entryAddrR_eq`); the frame map reads the map by place codes (`framesR`).
 
 **`decodeR_eq`**: on a valid execution of the guest, `decodeR` is `End.decode`, for any fallback
 logarithm (`DiscreteLogSpec dl₀`) and any dictionary whose two tables are empty.
@@ -30,63 +30,12 @@ logarithm (`DiscreteLogSpec dl₀`) and any dictionary whose two tables are empt
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Located
 open LeanVM.Guest.Fast LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram
 
 attribute [local instance] lexOrd
 
 @[expose] public section
-
-/-! ## The precondition, from the table -/
-
-section Pre
-
-variable (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E) (fp : K)
-
-/-- `w` is `g^e` for some `e < n` (`isPowBelow`): for `n ≤ scanBound`, every bound of the
-preconditions' table, off the lane table alone, which holds the first `scanBound` powers
-(`isPowBelowR_eq`); else by the table's logarithm. -/
-def isPowBelowR (w : E) (n : ℕ) : Bool :=
-  decide (IsInK w) && if n ≤ scanBound then
-    match d.get (tagKey tagLanes (laneCode (w.limb 0))) with
-    | 0 => false
-    | c + 1 => decide (c < n)
-  else match dlR d dl₀ (w.limb 0) with
-    | some m => decide (m < n)
-    | none => false
-
-/-- The entry checks `(o, v)`: cell `o` of the frame holds `v` (`envOne`). -/
-def envR : List (ℕ × Exec.Sym) → Bool
-  | [] => true
-  | p :: ps => readIs (rdR d L (fp * gpowAt Pw p.1)) (symValAt Pw fp p.2) && envR ps
-
-/-- The bounds `(o, n)`: cell `o` of the frame holds `g^e`, `e < n` (`bndOne`). -/
-def bndR : List (ℕ × ℕ) → Bool
-  | [] => true
-  | p :: ps =>
-    (match rdR d L (fp * gpowAt Pw p.1) with
-      | some w => isPowBelowR d dl₀ w p.2
-      | none => false) && bndR ps
-
-/-- The memory bounds `(o, c, n)`: the word at cell `c` of the address in cell `o` is `g^e`,
-`e < n` (`memOne`). -/
-def memR : List (ℕ × ℕ × ℕ) → Bool
-  | [] => true
-  | m :: ms =>
-    (match rdR d L (fp * gpowAt Pw m.1) with
-      | some p => decide (IsInK p) && match rdR d L (p.limb 0 * gpowAt Pw m.2.1) with
-        | some w => isPowBelowR d dl₀ w m.2.2
-        | none => false
-      | none => false) && memR ms
-
-/-- **Function `j`'s precondition at the frame `fp`** (`preTestWith`), from its entry of the
-table (`preTable`), the powers `g^o` read off `Pw` (`genPows`). -/
-def preR (j : ℕ) : Bool :=
-  decide (2 ≤ j) && decide (j < nFns) && match preTable.getD j none with
-    | none => true
-    | some t => envR d L Pw fp t.env && bndR d dl₀ L Pw fp t.pre && memR d dl₀ L Pw fp t.mem
-
-end Pre
 
 /-! ## The algorithm -/
 
@@ -108,25 +57,31 @@ def entryAddrR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : �
   tagKey tagEntries
     (packWordsR d L p.2 (Guest.DecoderTables.guestRetCounts.getD j 0) (p.1 * keyBase + keySep)).1
 
+/-- **Function `j`'s self test at the frame `fp`** (`selfTest`), the frame read off the table. -/
+def selfR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : Bool :=
+  decide (2 ≤ j) && decide (j < nFns) &&
+    (Guest.DecoderTables.guestSelfCells.getD j 0 == 0 ||
+      decide (wordR d L (fp * addressOfIndex (Guest.DecoderTables.guestSelfCells.getD j 0)) = ofK fp))
+
+theorem selfR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) :
+    selfR d L fp j = selfTest (rdR d L) j fp := rfl
+
 /-- **Function `j` filed at state `r`**: under its key, unless the key has a frame, the frame if
-the precondition holds (`fileState`'s step). -/
-def fileOne (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
-    (r : Registers K) (j : ℕ) : Dict :=
+the self test passes (`fileState`'s step). -/
+def fileOne (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) : Dict :=
   let k := entryAddrR d L r.fp j
   if d.get k = 0 then
-    if preR d dl₀ L Pw r.fp j then d.set k (laneCode r.fp + 1) else d
+    if selfR d L r.fp j then d.set k (laneCode r.fp + 1) else d
   else d
 
 /-- The functions `js` filed at state `r`, in order. -/
-def fileFns (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
-    (r : Registers K) : List ℕ → Dict
+def fileFns (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) : List ℕ → Dict
   | [] => d
-  | j :: js => fileFns (fileOne d dl₀ L Pw r j) dl₀ L Pw r js
+  | j :: js => fileFns (fileOne d L r j) L r js
 
 /-- **State `r` filed**: the functions entered at its pc, off the pc table (`fileState`). -/
-def fileR (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
-    (r : Registers K) : Dict :=
-  fileFns d dl₀ L Pw r (unpackFns (d.get (pcKey (laneCode r.pc))))
+def fileR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) : Dict :=
+  fileFns d L r (unpackFns (d.get (pcKey (laneCode r.pc))))
 
 /-- **One step, unchecked**: a taken `JUMP` moves to its words `(d, f)`, any other instruction to
 the next; nothing is checked. -/
@@ -139,12 +94,11 @@ def stepR (d : Dict) (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ) (r 
   | _ => r.next
 
 /-- **The replay**: `n` unchecked steps from `r`, each state filed before its step, the last too. -/
-def replayR (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ)
-    (Pw : Array E) : ℕ → Dict → Registers K → Dict
-  | 0, d, r => fileR d dl₀ L Pw r
+def replayR (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ) : ℕ → Dict → Registers K → Dict
+  | 0, d, r => fileR d L r
   | n + 1, d, r =>
-    let d := fileR d dl₀ L Pw r
-    replayR dl₀ prog L Pw n d (stepR d prog L r)
+    let d := fileR d L r
+    replayR prog L n d (stepR d prog L r)
 
 /-- The tables the replay reads: the lane table of the first `2^max(κ, ℓ)` powers, the pc table. -/
 def tablesR (d : Dict) (κ : ℕ) (prog : LeanIsaProgram) : Dict :=
@@ -153,7 +107,7 @@ def tablesR (d : Dict) (κ : ℕ) (prog : LeanIsaProgram) : Dict :=
 /-- **The frame map off the entry map** (`frameVFastN`). -/
 noncomputable def framesR (d : Dict) {κ : ℕ} (L : MemoryImage κ) : NFrames :=
   fun j args rets ↦ match emGet d (callKey (canonIndex j) args rets) with
-    | some fp => fun v ↦ wordWith (rdR d L) fp ((certOf (canonIndex j)).locs.getD v.idx 0)
+    | some fp => fun v ↦ placeWith (rdR d L) fp (Sites.cellOf (canonIndex j) v.idx)
     | none => fun _ ↦ 0
 
 /-- **The fast decoder**, of a dictionary `d`, a memory `L` and a step count `S`: the tables,
@@ -161,81 +115,10 @@ the replay of `S` steps filing the entries, then `End.decode`'s readers (`decode
 the table's read, frame map and logarithm (the fallback `dl₀` past the table). -/
 noncomputable def decodeR (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
-  let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
+  let d := replayR prog L S (tablesR d κ prog) Registers.initial
   let rd := rdR d L
   let σ := End.mainValWith rd
   ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd, decWitN σ rd (framesR d L) (cursorLenWith (dlR d dl₀))⟩
-
-/-! ## The precondition is `preTestWith` -/
-
-section PreEq
-
-/-- **Off a lane table of the first `N ≥ scanBound` powers, the bound test is `isPowBelow`** by
-the table's logarithm: a power `g^m`, `m < n ≤ scanBound`, is in the table. -/
-theorem isPowBelowR_eq {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
-    (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) (w : E) (n : ℕ) :
-    isPowBelowR d dl₀ w n = isPowBelow (dlR d dl₀) w n := by
-  unfold isPowBelowR isPowBelow dlR
-  split_ifs with hn
-  · congr 1
-    rcases hg : d.get (tagKey tagLanes (laneCode (w.limb 0))) with _ | c
-    · rcases hm : dl₀ (w.limb 0) with _ | m
-      · rfl
-      · refine (decide_eq_false fun hmn ↦ ?_).symm
-        have := (hd _ m).mpr ⟨by omega, ((hdl _ _).mp hm).1⟩
-        rw [laneCode] at hg
-        omega
-    · rfl
-  · rfl
-
-theorem envR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E) (fp : K) :
-    ∀ l, envR d L Pw fp l = l.all (envOne Pw (rdR d L) fp)
-  | [] => rfl
-  | p :: ps => by rw [envR, envR_eq d L Pw fp ps]; rfl
-
-theorem bndR_eq {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
-    (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) {κ : ℕ} (L : MemoryImage κ) (fp : K) :
-    ∀ l, bndR d dl₀ L genPows fp l = bndTestWith (dlR d dl₀) (rdR d L) fp l
-  | [] => rfl
-  | p :: ps => by
-    rw [bndR, bndR_eq hd h34 hdl L fp ps, gpowAt_genPows]
-    simp only [isPowBelowR_eq hd h34 hdl]
-    rfl
-
-theorem memR_eq {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
-    (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) {κ : ℕ} (L : MemoryImage κ) (fp : K) :
-    ∀ l, memR d dl₀ L genPows fp l = memTestWith (dlR d dl₀) (rdR d L) fp l
-  | [] => rfl
-  | m :: ms => by
-    rw [memR, memR_eq hd h34 hdl L fp ms, gpowAt_genPows, gpowAt_genPows]
-    simp only [isPowBelowR_eq hd h34 hdl]
-    rfl
-
-variable {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
-  (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) {κ : ℕ} (L : MemoryImage κ) (fp : K)
-include hd h34 hdl
-
-/-- **The precondition off the table is `preTestWith`** at the table's read and logarithm. -/
-theorem preR_eq (j : ℕ) :
-    preR d dl₀ L genPows fp j = preTestWith (dlR d dl₀) (rdR d L) j fp := by
-  unfold preR preTestWith
-  have hg : glob.good j = (decide (2 ≤ j) && decide (j < nFns)) := by
-    show (Nat.ble 2 j && Nat.blt j nFns) = _
-    exact Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq, Nat.blt_eq])
-  rw [hg]
-  by_cases hj : 2 ≤ j ∧ j < nFns
-  · rw [preTable_getD hj.2, envTest_eq, ← envR_eq, ← bndR_eq hd h34 hdl, ← memR_eq hd h34 hdl]
-    simp only [hj.1, hj.2, decide_true, Bool.true_and, Bool.and_assoc]
-    unfold fnPreOf
-    cases h : (envChecks (glob.sig j).env).isEmpty && (glob.sig j).pre.isEmpty &&
-      (glob.sig j).mem.isEmpty
-    · rfl
-    · simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-      obtain ⟨⟨h1, h2⟩, h3⟩ := h
-      simp [h1, h2, h3, envR, bndR, memR]
-  · rcases not_and_or.mp hj with h | h <;> simp [h]
-
-end PreEq
 
 /-! ## The entry map's key, packed as read -/
 
@@ -256,37 +139,35 @@ theorem wordsWith_eq_wordsFrom (rd : Reader) (fp : K) (o n : ℕ) :
   rw [wordsFrom_gpow, List.range'_eq_map_range, List.map_map]
   rfl
 
-/-- **The key packed as read is the entry's** (`entryKeyT`). -/
+/-- **The key packed as read is the entry's** (`entryKey`). -/
 theorem entryAddrR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) :
-    entryAddrR d L r.fp j = callAddr (Guest.DecoderTables.entryKeyT (rdR d L) r j) := by
+    entryAddrR d L r.fp j = callAddr (entryKey (rdR d L) r j) := by
   have h2 : r.fp * Parameters.g * Parameters.g = r.fp * addressOfIndex 2 := by
     rw [mul_assoc, ← pow_two]
   have h3 : r.fp * addressOfIndex 2 * Parameters.g ^ Guest.DecoderTables.guestArgCounts.getD j 0 =
       r.fp * addressOfIndex (2 + Guest.DecoderTables.guestArgCounts.getD j 0) := by
     rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
-  simp only [entryAddrR, packWordsR_eq, h2, h3, Guest.DecoderTables.entryKeyT, callAddr, callKey,
+  simp only [entryAddrR, packWordsR_eq, h2, h3, entryKey, callAddr, callKey,
     keyDigits, wordsWith_eq_wordsFrom, packF, packF_append, Nat.one_mul]
 
 /-- **Function `j` filed is the map's filing if absent** at the entry's key. -/
-theorem fileOne_eq (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
-    (r : Registers K) (j : ℕ) :
-    fileOne d dl₀ L Pw r j =
-      if (emGet d (Guest.DecoderTables.entryKeyT (rdR d L) r j)).isSome then d
-      else if preR d dl₀ L Pw r.fp j then emSet d (Guest.DecoderTables.entryKeyT (rdR d L) r j) r.fp
+theorem fileOne_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) :
+    fileOne d L r j =
+      if (emGet d (entryKey (rdR d L) r j)).isSome then d
+      else if selfR d L r.fp j then emSet d (entryKey (rdR d L) r j) r.fp
       else d := by
   unfold fileOne emGet emSet
   rw [entryAddrR_eq]
-  rcases h : d.get (callAddr (Guest.DecoderTables.entryKeyT (rdR d L) r j)) with _ | c <;> simp [h]
+  rcases h : d.get (callAddr (entryKey (rdR d L) r j)) with _ | c <;> simp [h]
 
 /-! ## The tables survive -/
 
 section Survive
 
-variable {d : Dict} {N : ℕ} (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
-  (r : Registers K)
+variable {d : Dict} {N : ℕ} {κ : ℕ} (L : MemoryImage κ) (r : Registers K)
 
 theorem powsOK_fileFns (hd : PowsOK d tagLanes N) :
-    ∀ js, PowsOK (fileFns d dl₀ L Pw r js) tagLanes N := by
+    ∀ js, PowsOK (fileFns d L r js) tagLanes N := by
   intro js
   induction js generalizing d with
   | nil => exact hd
@@ -294,7 +175,7 @@ theorem powsOK_fileFns (hd : PowsOK d tagLanes N) :
     rw [fileFns, fileOne_eq]
     exact ih (powsOK_fileIf hd _ _ _)
 
-theorem pcsOK_fileFns (hd : PcsOK d) : ∀ js, PcsOK (fileFns d dl₀ L Pw r js) := by
+theorem pcsOK_fileFns (hd : PcsOK d) : ∀ js, PcsOK (fileFns d L r js) := by
   intro js
   induction js generalizing d with
   | nil => exact hd
@@ -307,21 +188,20 @@ theorem pcsOK_fileFns (hd : PcsOK d) : ∀ js, PcsOK (fileFns d dl₀ L Pw r js)
       · exact hd.set _ _
       · exact hd
 
-theorem powsOK_fileR (hd : PowsOK d tagLanes N) : PowsOK (fileR d dl₀ L Pw r) tagLanes N :=
-  powsOK_fileFns dl₀ L Pw r hd _
+theorem powsOK_fileR (hd : PowsOK d tagLanes N) : PowsOK (fileR d L r) tagLanes N :=
+  powsOK_fileFns L r hd _
 
-theorem pcsOK_fileR (hd : PcsOK d) : PcsOK (fileR d dl₀ L Pw r) :=
-  pcsOK_fileFns dl₀ L Pw r hd _
+theorem pcsOK_fileR (hd : PcsOK d) : PcsOK (fileR d L r) :=
+  pcsOK_fileFns L r hd _
 
 end Survive
 
-theorem tables_replayR (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (Pw : Array E) {N : ℕ} : ∀ (n : ℕ) {d : Dict} (r : Registers K),
-      PowsOK d tagLanes N → PcsOK d →
-        PowsOK (replayR dl₀ prog L Pw n d r) tagLanes N ∧ PcsOK (replayR dl₀ prog L Pw n d r)
-  | 0, _, _, hd, hc => ⟨powsOK_fileR dl₀ L Pw _ hd, pcsOK_fileR dl₀ L Pw _ hc⟩
+theorem tables_replayR (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ) {N : ℕ} :
+    ∀ (n : ℕ) {d : Dict} (r : Registers K), PowsOK d tagLanes N → PcsOK d →
+        PowsOK (replayR prog L n d r) tagLanes N ∧ PcsOK (replayR prog L n d r)
+  | 0, _, _, hd, hc => ⟨powsOK_fileR L _ hd, pcsOK_fileR L _ hc⟩
   | n + 1, _, _, hd, hc =>
-    tables_replayR dl₀ prog L Pw n _ (powsOK_fileR dl₀ L Pw _ hd) (pcsOK_fileR dl₀ L Pw _ hc)
+    tables_replayR prog L n _ (powsOK_fileR L _ hd) (pcsOK_fileR L _ hc)
 
 /-- **The tables**: off a dictionary whose two tables are empty, the lane table of the first
 `N = 2^max(κ, ℓ) ≤ 2^64 − 1` powers, the pc table, and an empty entry map. -/
@@ -391,7 +271,7 @@ theorem executeWith_next {read : K → Option E} {r r' : Registers K} {ins : Lea
 
 section Valid
 
-variable {N : ℕ} {dl₀ : K → Option ℕ} {prog : LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ}
+variable {N : ℕ} {prog : LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ}
 
 /-- On a valid step, the unchecked step is the step. -/
 theorem stepR_eq (hN : N ≤ 2 ^ 64 - 1) {d : Dict} (hd : PowsOK d tagLanes N) (hκ : 2 ^ κ ≤ N)
@@ -404,11 +284,10 @@ theorem stepR_eq (hN : N ≤ 2 ^ 64 - 1) {d : Dict} (hd : PowsOK d tagLanes N) (
   cases ins <;> exact hn.symm
 
 /-- **Filing a state is `fileState`**: the entry map gains what the state files (`stateHit`). -/
-theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀)
-    {d : Dict}
+theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) {d : Dict}
     (hd : PowsOK d tagLanes N) (hc : PcsOK d) (hκ : 2 ^ κ ≤ N) (r : Registers K) {k : CallKey}
     (hk : KeyOk k) :
-    emGet (fileR d dl₀ L genPows r) k = (emGet d k).or (stateHit (preTest L.read) L.read r k) := by
+    emGet (fileR d L r) k = (emGet d k).or (stateHit (selfTest L.read) L.read r k) := by
   unfold fileR stateHit
   rw [hc (laneCode r.pc) (UInt64.toNat_lt_size _)]
   have hjs : ∀ j ∈ pcTable.getD (laneCode r.pc) [], j < nFns := fun j hj ↦ (mem_pcTable.mp hj).1
@@ -417,13 +296,13 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (h34 : scanBound ≤ N) (hdl : Discr
   | nil => simp [fileFns]
   | cons j js ih =>
     have hj := hjs j List.mem_cons_self
-    have hpre : preR d dl₀ L genPows r.fp j = preTest L.read j r.fp := by
-      rw [preR_eq hd h34 hdl, rdR_eq hd hN hκ, preTestWith_eq (dlR_spec hd hN hdl)]
-    have hkey : Guest.DecoderTables.entryKeyT (rdR d L) r j = entryKey L.read r j := by
-      rw [Guest.DecoderTables.entryKeyT_eq _ _ hj, rdR_eq hd hN hκ]
-    have hd' := powsOK_fileIf hd (entryKey L.read r j) (preTest L.read j r.fp) r.fp
+    have hpre : selfR d L r.fp j = selfTest L.read j r.fp := by
+      rw [selfR_eq, rdR_eq hd hN hκ]
+    have hkey : entryKey (rdR d L) r j = entryKey L.read r j := by
+      rw [rdR_eq hd hN hκ]
+    have hd' := powsOK_fileIf hd (entryKey L.read r j) (selfTest L.read j r.fp) r.fp
     have hc' : PcsOK (if (emGet d (entryKey L.read r j)).isSome then d
-        else if preTest L.read j r.fp then emSet d (entryKey L.read r j) r.fp else d) := by
+        else if selfTest L.read j r.fp then emSet d (entryKey L.read r j) r.fp else d) := by
       split
       · exact hc
       · split
@@ -435,31 +314,30 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (h34 : scanBound ≤ N) (hdl : Discr
 
 /-- **The replay files the run's states**: from a state the run takes `S` steps to halt from, the
 entry map gains what each state of the checked replay (`statesIn`) files, in order. -/
-theorem emGet_replayR (hN : N ≤ 2 ^ 64 - 1) (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀)
-    (hκ : 2 ^ κ ≤ N)
+theorem emGet_replayR (hN : N ≤ 2 ^ 64 - 1) (hκ : 2 ^ κ ≤ N)
     (hp : 2 ^ prog.logSize ≤ N) {k : CallKey} (hk : KeyOk k) :
     ∀ (S : ℕ) {d : Dict} {r : Registers K} {fuel : ℕ}, PowsOK d tagLanes N → PcsOK d →
       run prog L S r = some (Registers.final prog) → S ≤ fuel →
-      emGet (replayR dl₀ prog L genPows S d r) k = (emGet d k).or
+      emGet (replayR prog L S d r) k = (emGet d k).or
         ((statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel r).findSome?
-          fun s ↦ stateHit (preTest L.read) L.read s k)
+          fun s ↦ stateHit (selfTest L.read) L.read s k)
   | 0, d, r, fuel, hd, hc, hrun, _ => by
     obtain rfl : r = Registers.final prog := Option.some.inj hrun
     have hs : statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel (Registers.final prog) =
         [Registers.final prog] := by
       cases fuel <;> simp [statesIn]
-    rw [hs, replayR, emGet_fileR hN h34 hdl hd hc hκ _ hk, findSome?_cons_or, List.findSome?_nil,
+    rw [hs, replayR, emGet_fileR hN hd hc hκ _ hk, findSome?_cons_or, List.findSome?_nil,
       Option.or_none]
   | S + 1, d, r, fuel, hd, hc, hrun, hS => by
     obtain ⟨fuel, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by omega⟩
     have hne := ne_final_of_run_succ hrun
     rw [run_succ_of_ne_final hne] at hrun
     obtain ⟨r', hr', hrun'⟩ := Option.bind_eq_some_iff.mp hrun
-    have hd' := powsOK_fileR dl₀ L genPows r hd
-    have hc' := pcsOK_fileR dl₀ L genPows r hc
+    have hd' := powsOK_fileR L r hd
+    have hc' := pcsOK_fileR L r hc
     rw [replayR, stepR_eq hN hd' hκ hp hr',
-      emGet_replayR hN h34 hdl hκ hp hk S (fuel := fuel) hd' hc' hrun' (by omega),
-      emGet_fileR hN h34 hdl hd hc hκ _ hk, statesIn, ite_eq_right hne,
+      emGet_replayR hN hκ hp hk S (fuel := fuel) hd' hc' hrun' (by omega),
+      emGet_fileR hN hd hc hκ _ hk, statesIn, ite_eq_right hne,
       Protocol.Halting.stepIn_powIndex (lt_64_of_pow_le hκ hN), hr', findSome?_cons_or,
       Option.or_assoc]
 
@@ -482,22 +360,20 @@ theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     Nat.pow_le_pow_right (by omega) (le_max_left _ _)
   have hpN : 2 ^ guestProgram.logSize ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
     Nat.pow_le_pow_right (by omega) (le_max_right _ _)
-  have h34 : scanBound ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
-    le_trans (by rw [hℓ]; decide) hpN
   obtain ⟨h0, hc0, he0⟩ := tablesR_ok hl he hN
-  generalize hd : replayR dl₀ guestProgram t.memory genPows t.stepCount
+  generalize hd : replayR guestProgram t.memory t.stepCount
     (tablesR d t.logMemorySize guestProgram) Registers.initial = d'
-  have hdF := hd ▸ (tables_replayR dl₀ _ _ _ _ _ h0 hc0).1
+  have hdF := hd ▸ (tables_replayR _ _ _ _ h0 hc0).1
   have hrd := rdR_eq hdF hN hκN t.memory
   have hκ64 : t.logMemorySize < 64 := by omega
   have hframes : framesR d' t.memory =
-      frameVFastN (preTest (readTable (powTable t.logMemorySize) t.memory))
+      frameVFastN (selfTest (readTable (powTable t.logMemorySize) t.memory))
         (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
           t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
         (readTable (powTable t.logMemorySize) t.memory) := by
     funext j args rets
     have hk := keyOk_callKey ((canonIndex_lt j).trans nFns_lt) args rets
-    have hre := emGet_replayR hN h34 hdl hκN hpN hk t.stepCount h0 hc0 hv.2
+    have hre := emGet_replayR hN hκN hpN hk t.stepCount h0 hc0 hv.2
       (steps_lt_replayFuel hv.2).le
     rw [hd, he0, Option.none_or] at hre
     rw [readTable_powTable hκ64, statesTable_eq hκ64, show (⟨addressOfIndex 0, 1⟩ : Registers K) =

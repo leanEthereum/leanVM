@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.EndFinal
+public import LeanVM.Guest.Located.Places
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
@@ -18,8 +19,8 @@ with `k` below the memory's size (`cover_gpow_valid`): each slot has its writer 
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Main LeanVM.Guest.B1.Digest LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Guest.B1.Main LeanVM.Guest.B1.Digest LeanVM.Guest.Located LeanVM.Ram
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -56,15 +57,14 @@ theorem total_lt {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ}
 
 variable {input : PublicInput} {t : Execution guestProgram}
 
-/-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s certificate). -/
+/-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s place codes). -/
 theorem mainFacts_valid (hv : ValidExecution guestProgram input t) :
     MainFacts (Located.RLg t.memory) t.memory.read (End.mainValWith t.memory.read) := by
   have hm : MemOk t.memory.read := ⟨t.logMemorySize, hv.1.1,
     (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
-  have hU := unfolds_of_V (Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv)
-  show MainFacts _ _ (valG t.memory 1 (certOf 1))
+  have hU := unfolds_of_V (Located.unfoldsV_replay Located.placesAgree hv)
   refine main_facts hU (Located.rlg_le_rel t.memory) hm exponent_tables_holds (fun args h ↦ ?_)
-    (End.mainBodyL_of (End.b2SoundL End.endPending_proved) hv).1
+    (End.mainBodyP_of Located.placesAgree hv).1
   obtain ⟨fn, σ, hf, hp, hb⟩ := hU _ _ _ h
   rw [find_loop2] at hf
   cases hf

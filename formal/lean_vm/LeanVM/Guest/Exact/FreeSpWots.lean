@@ -17,7 +17,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Core.Memory
 
 public section
 

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 
 /-!
 # Facts carried down a valid tree
@@ -26,7 +26,7 @@ top-level atom satisfying `p` before any statement that can return, so on every 
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

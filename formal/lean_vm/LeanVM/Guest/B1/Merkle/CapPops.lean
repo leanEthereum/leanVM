@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Merkle.CapBody
 public import LeanVM.Guest.B1.Whir.HelperT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_merkle_cap__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A level's cap pops
@@ -22,7 +22,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1.Whir
 
 @[expose] public section

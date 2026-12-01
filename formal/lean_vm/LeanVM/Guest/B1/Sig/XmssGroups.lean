@@ -28,7 +28,7 @@ product, in the exponent, and `(k % 4^n) · 4^(4p)` into the encoding.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

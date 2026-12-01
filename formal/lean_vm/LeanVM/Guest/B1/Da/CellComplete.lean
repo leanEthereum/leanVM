@@ -22,7 +22,7 @@ the symbols (`da_verify_cell_complete_vals`).
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
 open LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.Digest
 
 @[expose] public section

@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Memory.Eval
-public import LeanVM.Guest.Bridge.Track
+public import LeanVM.Guest.CoreMode.HeapBase
+public import LeanVM.Core.Memory.Eval
+public import LeanVM.Guest.CoreMode.Track
 public import LeanVM.Guest.CoreMode.Post
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 public section
 

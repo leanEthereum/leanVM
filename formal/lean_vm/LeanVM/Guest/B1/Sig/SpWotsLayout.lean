@@ -37,7 +37,7 @@ nothing is trusted of the tables, which are checked.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Guest LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

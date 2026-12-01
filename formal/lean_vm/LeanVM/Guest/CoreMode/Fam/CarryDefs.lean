@@ -9,12 +9,12 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.Bridge.WitDefs
+public import LeanVM.Guest.CoreMode.Fam.Spine
 public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.Memory.ScopeDefs
 public import LeanVM.Guest.CoreMode.Gen.CarryNzList
-public import LeanVM.Guest.Data.Pows
-public import LeanVM.Guest.Renumber
+public import LeanVM.Guest.CoreMode.Pows.Global
+public import LeanVM.Core.Renumber
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 
@@ -28,7 +28,7 @@ through, range checked, or a product of such on the spine; the tables' base when
 caller's carried values or the return of a top-level call of `exponent_tables` (`scanCall`).
 
 `carryG fn`: every call site of `fn` passes each listed callee's carried facts (`siteC`), and each
-heap witness pointer of `fn` its spine does not pin (`Bridge.ptrOk`) is in `K` by `kOf`, written
+heap witness pointer of `fn` its spine does not pin (`Res.ptrOk`) is in `K` by `kOf`, written
 from offset `0`.
 
 Nonzero values of `K` (powers of `g`, `g` generating `K^×`) are carried the same way, at the
@@ -45,8 +45,7 @@ pinned in its own body (`upChk`).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Bridge (spine allocOf loadPtr ptrOk blockAll)
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -174,7 +173,7 @@ def pinNz (v : V) : Ev → Bool
 
 /-- The exponent of a word of `K` the guest's powers name. -/
 noncomputable def powOf (w : LeanVM.Parameters.E) : Option ℕ :=
-  if w.limb 1 = 0 then Data.powTree.find (w.limb 0).toBitVec.toNat else none
+  if w.limb 1 = 0 then CoreMode.powTree.find (w.limb 0).toBitVec.toNat else none
 
 /-- **A table read at `T·J·g^off`** (`tabAt`): `J` range checked against the constant `g^m`, `m < 2^28`, and the
 context storing at each `T·g^(t + off)`, `t ≤ m`, a value `nz` pins. -/
@@ -217,14 +216,14 @@ noncomputable def armNzB (v : V) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with
       | .match_ _ (a :: as) => (a :: as).all fun b => nzOf [] (spineE b) nzDepth v
-      | _ => false) || (Bridge.noRet [s] && armNzB v ss)
+      | _ => false) || (Res.noRet [s] && armNzB v ss)
 
 /-- The selectors of the top-level `match`es before any statement that may return, with their numbers of arms. -/
 noncomputable def topSelsC : List Stmt → List (V × ℕ)
   | [] => []
   | s :: ss => (match s with
       | .match_ x arms => [(x, arms.length)]
-      | _ => []) ++ (bif Bridge.noRet [s] then topSelsC ss else [])
+      | _ => []) ++ (bif Res.noRet [s] then topSelsC ss else [])
 
 /-- **A table read at `T·J·g^off`, `J` a selector** (`selTabAt`): of `m` arms (`sels`), the spine storing at each
 `T·g^(t + off)`, `t < m`, a value it pins nonzero. -/

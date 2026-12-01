@@ -12,7 +12,7 @@ import LeanVM.Guest.Data.ValNames.«column_selector__L»
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 
@@ -30,7 +30,7 @@ end LeanVM.Guest.CoreMode
 
 namespace LeanVM.Guest.CoreMode.Own.column_selector
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

@@ -1,0 +1,319 @@
+/-
+  LeanVM.Core.Memory
+
+  The honest memory of an evaluation of the guest's core IR: frames and `HeapBuf`s by the bump
+  allocator, every frame cell holding its value, the public input in `main`'s header, and the
+  words the paths read; write-once consistent, of at most `2^32` words, and the evaluation
+  valid on it.
+-/
+
+module
+
+public import LeanVM.Core.Memory.Alloc
+public import LeanVM.Core.Memory.Tree
+public import LeanVM.Core.Memory.Placed
+public import LeanVM.Core.Code
+
+/-!
+# The honest memory
+
+B2's completeness direction runs the compiled guest on a memory built from an honest
+evaluation of its core IR (`Tree.Valid`, `Memory/Eval.lean`): a call tree with one valuation per
+call instance, which a derivation of `Program.Rel` is for a well-formed program
+(`Program.Rel.tree`, `Memory/Tree.lean`). This file builds that memory and states what the
+completeness proof consumes.
+
+**Inputs.** The evaluation `T` from `main`, valid on some reader `rd`; the frame sizes `fs`
+(the placement's); the header of each callee, `H I i` (`fp[0]`, `fp[1]`: the return pc and
+the caller's frame, or the caller's own header for a tail call); and the cells of each frame,
+`C I` (offset, word): the placed cell of each value with its word (`valueCells`), and
+whatever plumbing the compiled code writes (callee frame pointers, jump targets, a loop's next
+frame, `main`'s jump table).
+
+**The memory** (`honest`): the bump allocator places `T` from word `0` (`Tree.insts`, `main`'s
+frame at `fp = g^0 = 1`, its header the public input), and the image holds every frame's header
+and cells and every memory equation of the paths (`Tree.eqns`: what the loads, range checks and
+frame runs read), on `2^logMem n` words for the `n` words allocated.
+
+**Hypotheses** (`Honest`): the evaluation is valid, at most `2^32` words are allocated, the cells
+fit their frames past the header and agree at one offset (`CellsOk`; distinct values of one
+frame may share a cell when they hold one word, as the compiler's shared cells do), the
+equations name addresses of the memory, agree among themselves (`Tree.Valid.eqns_consistent`:
+they do on any memory the evaluation is valid on), and agree with the frames where they meet
+(`cross`: an equation in a `HeapBuf` meets no frame, `frameWrites_not_buf`; one in a frame,
+a `StackBuf` read through `frameAddr` or a range check landing there, reads what the frame
+holds).
+
+**Conclusions.** The image is consistent (`Honest.consistent`); every frame's header, cells
+and certificate values read back at `fp · g^o` (`Honest.read_hdr`, `read_C`); a callee is the instance at its caller's
+callee frame (`honest_kid`), a loop helper's tail call at `fp + fs f` (`honest_kidFps_getLast?`); the
+public input is in words `0`, `1` and `minLogMem ≤ κ ≤ maxLogMem` (`Honest.publicBoundary`).
+`Execution.committedSize ≤ 2^30` is the end theorem's: `logMem_le_iff` bounds `2^κ` by the words
+allocated.
+-/
+
+namespace LeanVM.Core.Memory
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+
+@[expose] public section
+
+/-! ## Validity of the instances -/
+
+section Valid
+
+variable {P : Core.Program} {rd : Reader} {fs : FnId → ℕ} {lp : FnId → Bool}
+  {H : Inst → ℕ → E × E}
+
+/-- An instance that runs is a valid tree; the others are phantoms. -/
+def Inst.Good (P : Core.Program) (rd : Reader) (I : Inst) : Prop :=
+  (∃ args rets, I.t.Valid P rd args rets) ∨ ∃ f σ, I.t = .phantom f σ
+
+mutual
+/-- Every instance of a valid tree is valid or a phantom. -/
+theorem insts_good : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E) {args rets : List E},
+    t.Valid P rd args rets → ∀ I ∈ t.insts fs lp H p hdr, I.Good P rd
+  | .node f σ bufs kids, p, hdr, args, rets, hv, I, hI => by
+      rw [insts_node, List.mem_cons] at hI
+      rcases hI with rfl | hI
+      · exact Or.inl ⟨args, rets, hv⟩
+      · obtain ⟨_, _, _, es, _, _, _, _, hk⟩ := hv
+        exact instsKids_good kids σ (calls es) _ 0 _ hk I hI
+  | .phantom .., _, _, _, _, hv, _, _ => hv.elim
+
+/-- `insts_good` for the callees. -/
+theorem instsKids_good : ∀ (ks : List Tree) (σ : Val) (cs : List Call) (I : Inst) (j : ℕ)
+    (ps : List (ℕ × ℕ)), Tree.KidsValid P rd σ cs ks →
+      ∀ J ∈ Tree.instsKids fs lp H I j ps ks, J.Good P rd
+  | [], _, _, _, _, _, _, J, hJ => by rw [instsKids_nil] at hJ; exact (List.not_mem_nil hJ).elim
+  | _ :: _, _, _, _, _, [], _, J, hJ => by
+      rw [instsKids_nil_left] at hJ; exact (List.not_mem_nil hJ).elim
+  | k :: ks, σ, c :: cs, I, j, p :: ps, ⟨_, hc, hks⟩, J, hJ => by
+      rw [instsKids_cons, List.mem_append] at hJ
+      rcases hJ with hJ | hJ
+      · by_cases ht : c.taken = true
+        · rw [ite_eq_left ht] at hc
+          exact insts_good k _ _ hc J hJ
+        · rw [ite_eq_right ht] at hc
+          obtain ⟨⟨f, σ', rfl⟩, -⟩ := hc
+          rw [insts_phantom, List.mem_singleton] at hJ
+          exact Or.inr ⟨f, σ', by rw [hJ]⟩
+      · exact instsKids_good ks σ cs I (j + 1) ps hks J hJ
+  | _ :: _, _, [], _, _, _ :: _, h, _, _ => h.elim
+end
+
+end Valid
+
+/-! ## Equations -/
+
+/-- **The equations are consistent** when the evaluation is valid on a memory holding their
+addresses. -/
+theorem Tree.Valid.eqns_consistent {P : Core.Program} {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ}
+    {T : Tree} {args rets : List E} (hv : T.Valid P M.read args rets)
+    (ha : ∀ q ∈ T.eqns P, ∃ i : Fin (2 ^ κ), q.1 = addressOfIndex i) : Consistent (T.eqns P) :=
+  consistent_of_read fun q hq => hv.eqns_read hκ T q hq (ha q hq)
+
+/-! ## The honest memory -/
+
+section Honest
+
+variable (P : Core.Program) (fs : FnId → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
+  (hdr : E × E) (T : Tree)
+
+/-- The placed call instances, `main` at word `0`. -/
+def honestInsts : List Inst := T.insts fs P.loop H (0, T.block fs P.loop) hdr
+
+/-- **The honest memory**: the frames' writes and the paths' equations, on `2^logMem` words for
+the words allocated. -/
+noncomputable def honest : MemoryImage (logMem (T.total fs)) :=
+  image (logMem (T.total fs)) (frameWrites C (honestInsts P fs H hdr T) ++ T.eqns P)
+
+/-- What the honest memory needs. -/
+structure Honest (rd : Reader) (args rets : List E) : Prop where
+  /-- The evaluation, on some reader. -/
+  valid : T.Valid P rd args rets
+  /-- At most `2^30` words are allocated. -/
+  size : T.total fs ≤ 2 ^ 30
+  /-- The cells fit their frames and agree. -/
+  cells : CellsOk fs C (honestInsts P fs H hdr T)
+  /-- The equations name addresses of the memory. -/
+  addr : ∀ q ∈ T.eqns P, ∃ i : Fin (2 ^ logMem (T.total fs)), q.1 = addressOfIndex i
+  /-- The equations agree among themselves. -/
+  eqns : Consistent (T.eqns P)
+  /-- The equations agree with the frames where they meet. -/
+  cross : ∀ a ∈ frameWrites C (honestInsts P fs H hdr T), ∀ b ∈ T.eqns P, a.1 = b.1 → a.2 = b.2
+
+/-- What the honest memory of a placed tree needs: `Honest`, every `HeapBuf` that of its path,
+and the tree placed from `main`'s frame at word `0` (`Tree.Placed`, the certificate `cert` placing
+the `frameAddr`s), so that every `HeapBuf` pointer is its instance's base and every `frameAddr`
+the address of its run (`HonestAt.nodeAt`). -/
+structure HonestAt (cert : FnId → V → ℕ) (rd : Reader) (args rets : List E) : Prop
+    extends Honest P fs H C hdr T rd args rets where
+  /-- The `HeapBuf`s are those of the paths. -/
+  bufsOk : T.BufsOk P
+  /-- The tree is placed from word `0`. -/
+  placed : T.Placed P fs cert (0, T.block fs P.loop)
+
+variable {P fs H C hdr T} {rd : Reader} {args rets : List E}
+
+theorem Honest.logMem_le (h : Honest P fs H C hdr T rd args rets) :
+    logMem (T.total fs) ≤ maxLogMem :=
+  logMem_le_maxLogMem h.size
+
+theorem Honest.lt_64 (h : Honest P fs H C hdr T rd args rets) : logMem (T.total fs) < 64 := by
+  have := h.logMem_le; unfold maxLogMem at this; omega
+
+/-- Every word an instance owns is in the allocation. -/
+theorem honest_owns {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {i : ℕ} (hi : I.Owns fs i) :
+    i < T.total fs := by
+  have h1 := insts_within T _ hdr (Nat.zero_add _).le I hI i hi
+  have := block_le_total (fs := fs) (lp := P.loop) T
+  unfold InReg Tree.sz at h1
+  simp only at h1
+  omega
+
+/-- Every instance's frame is in the allocation. -/
+theorem honest_within {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) (h0 : 0 < I.t.fsz fs) :
+    I.fp + I.t.fsz fs ≤ T.total fs := by
+  have := honest_owns hI (i := I.fp + I.t.fsz fs - 1) (Or.inl ⟨by omega, by omega⟩)
+  omega
+
+theorem fsz_of_node {t : Tree} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (ht : t = .node f σ bufs kids) : t.fsz fs = fs t.name := by
+  subst ht; rfl
+
+/-- A running instance's frame is in the allocation. -/
+theorem honest_within_node {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val}
+    {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) (h0 : 0 < I.t.fsz fs) :
+    I.fp + fs I.t.name ≤ T.total fs := by
+  rw [← fsz_of_node (fs := fs) ht]; exact honest_within hI h0
+
+/-- **Write-once consistency** of the honest memory's writes. -/
+theorem Honest.consistent (h : Honest P fs H C hdr T rd args rets) :
+    Consistent (frameWrites C (honestInsts P fs H hdr T) ++ T.eqns P) :=
+  (frameWrites_consistent (insts_pairwise T _ hdr (Nat.zero_add _).le) h.cells fun I hI => by
+    have := honest_within hI (by have := h.cells.two_le I hI; omega)
+    have := h.size
+    omega).append h.eqns h.cross
+
+/-- **Every frame cell reads back**: header and cells, at `fp · g^o`. -/
+theorem Honest.read_cell (h : Honest P fs H C hdr T rd args rets) {I : Inst}
+    (hI : I ∈ honestInsts P fs H hdr T) {q : ℕ × E} (hq : q ∈ I.cells C) :
+    (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex q.1) = some q.2 := by
+  have hlt := h.cells.cell_lt hI hq
+  have hw := honest_within hI (by omega)
+  have hle := le_two_pow_logMem (T.total fs)
+  rw [← pow_add]
+  exact image_read h.lt_64 h.consistent (q := (addressOfIndex (I.fp + q.1), q.2))
+    (List.mem_append_left _ (List.mem_flatMap.mpr ⟨I, hI, List.mem_map.mpr ⟨q, hq, rfl⟩⟩))
+    ⟨⟨I.fp + q.1, by omega⟩, rfl⟩
+
+/-- The header: `fp[0]`, `fp[1]`. -/
+theorem Honest.read_hdr (h : Honest P fs H C hdr T rd args rets) {I : Inst}
+    (hI : I ∈ honestInsts P fs H hdr T) :
+    (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex 0) = some I.hdr.1 ∧
+      (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex 1) = some I.hdr.2 :=
+  ⟨h.read_cell hI (q := (0, I.hdr.1)) List.mem_cons_self,
+    h.read_cell hI (q := (1, I.hdr.2)) (List.mem_cons_of_mem _ List.mem_cons_self)⟩
+
+/-- A cell of `C`. -/
+theorem Honest.read_C (h : Honest P fs H C hdr T rd args rets) {I : Inst}
+    (hI : I ∈ honestInsts P fs H hdr T) {o : ℕ} {w : E} (hq : (o, w) ∈ C I) :
+    (honest P fs H C hdr T).read (addressOfIndex I.fp * addressOfIndex o) = some w :=
+  h.read_cell hI (q := (o, w)) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hq))
+
+/-- `main`'s instance: the root, at frame `g^0`, with the header `hdr`. -/
+theorem root_inst : ∃ I ∈ honestInsts P fs H hdr T, I.t = T ∧ I.fp = 0 ∧ I.hdr = hdr := by
+  obtain ⟨I, rest, he, ht, hfp, -, hh⟩ :=
+    head_insts (fs := fs) (lp := P.loop) (H := H) T (0, T.block fs P.loop) hdr
+  exact ⟨I, by rw [honestInsts, he]; exact List.mem_cons_self, ht, hfp, hh⟩
+
+/-- **The public boundary**: with the public input as `main`'s header, the honest memory holds
+it in words `0`, `1`, and has between `2^16` and `2^32` words. -/
+theorem Honest.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaProgram}
+    (h : Honest P fs H C (input.word0, input.word1) T rd args rets) :
+    HoldsPublicInput input
+      (⟨logMem (T.total fs), honest P fs H C (input.word0, input.word1) T, 0⟩ : Execution prog) := by
+  obtain ⟨I, hI, -, hfp, hh⟩ := root_inst (fs := fs) (H := H) (hdr := (input.word0, input.word1))
+    (T := T)
+  obtain ⟨h0, h1⟩ := h.read_hdr hI
+  rw [hfp, hh, addressOfIndex, pow_zero, one_mul] at h0 h1
+  exact ⟨minLogMem_le_logMem _, h.logMem_le, h0, h1⟩
+
+/-- **The callees of an instance**: its `i`-th callee is an instance at its `i`-th callee frame,
+with the header `H I i`. -/
+theorem honest_kid {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {i : ℕ} {k : Tree}
+    (hk : I.t.kids[i]? = some k) :
+    ∃ J ∈ honestInsts P fs H hdr T, J.t = k ∧ I.kidFps[i]? = some J.fp ∧ J.hdr = H I i :=
+  insts_kid T _ hdr I hI i k hk
+
+/-- **A loop's next iteration**: a loop helper's last callee's frame is at `fp + fs f`, the frame
+its code addresses as `fp · g^S`. -/
+theorem honest_kidFps_getLast? {I : Inst} (hI : I ∈ honestInsts P fs H hdr T)
+    (hl : P.loop I.t.name = true) (hk : I.t.kids ≠ []) :
+    I.kidFps.getLast? = some (I.fp + fs I.t.name) :=
+  (insts_placed T _ hdr (Nat.zero_add _).le I hI).kidFps_getLast? hl hk
+
+/-- An instance's callees' frames, in call order. -/
+theorem honest_kidFps {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) :
+    I.kidFps = (kidPos fs P.loop (I.fp, I.cur) I.t.name I.t.bufs
+      (I.t.kids.map (Tree.sz fs P.loop))).map Prod.fst :=
+  (insts_placed T _ hdr (Nat.zero_add _).le I hI).1
+
+/-! ## Discharging the hypotheses -/
+
+/-- A frame write is at a word of an instance's frame. -/
+theorem frameWrites_addr (hok : CellsOk fs C (honestInsts P fs H hdr T)) {a : Write}
+    (ha : a ∈ frameWrites C (honestInsts P fs H hdr T)) :
+    ∃ I ∈ honestInsts P fs H hdr T, ∃ o < I.t.fsz fs, a.1 = addressOfIndex (I.fp + o) := by
+  obtain ⟨I, hI, q, hq, rfl⟩ := mem_frameWrites ha
+  exact ⟨I, hI, q.1, hok.cell_lt hI hq, rfl⟩
+
+/-- **No frame write is in a `HeapBuf`**: an equation there meets no frame. -/
+theorem frameWrites_not_buf (hok : CellsOk fs C (honestInsts P fs H hdr T))
+    (hsize : T.total fs ≤ 2 ^ 30) {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {i : ℕ}
+    (hi : I.Buf i) : ∀ a ∈ frameWrites C (honestInsts P fs H hdr T), a.1 ≠ addressOfIndex i := by
+  intro a ha he
+  obtain ⟨J, hJ, o, ho, hao⟩ := frameWrites_addr hok ha
+  have hiw := honest_owns hI (Or.inr hi)
+  have hJw := honest_within hJ (by omega)
+  have hio : J.fp + o = i :=
+    gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
+      (hao.symm.trans he)
+  have hF : J.Frame fs i := ⟨by omega, by omega⟩
+  by_cases hIJ : I = J
+  · subst hIJ
+    exact (insts_placed T _ hdr (Nat.zero_add _).le I hI).frame_buf hF hi
+  · exact (insts_pairwise T _ hdr (Nat.zero_add _).le).forall hI hJ hIJ i (Or.inr hi) (Or.inl hF)
+
+/-! ## A placed tree -/
+
+/-- **A placed instance**: its `HeapBuf` pointers are its `bufBases`, its `frameAddr`s the
+addresses of their runs in its frame. -/
+theorem HonestAt.nodeAt {cert : FnId → V → ℕ} (h : HonestAt P fs H C hdr T cert rd args rets)
+    {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
+    (allocDsts (I.t.events P)).map σ = I.bufBases.map (fun b => ofK (addressOfIndex b)) ∧
+      ∀ q ∈ addrs (I.t.events P), σ q.1 = ofK (addressOfIndex (I.fp + cert f q.2)) :=
+  Inst.nodeAt (insts_placedAt T _ hdr h.placed I hI) (insts_placed T _ hdr (Nat.zero_add _).le I hI) ht
+
+/-! ## Certificates -/
+
+/-- Cells from two sources, agreeing where they meet. -/
+theorem CellsOk.append {Is : List Inst} {C₁ C₂ : Inst → List (ℕ × E)} (h₁ : CellsOk fs C₁ Is)
+    (h₂ : CellsOk fs C₂ Is)
+    (hx : ∀ I ∈ Is, ∀ q ∈ C₁ I, ∀ q' ∈ C₂ I, q.1 = q'.1 → q.2 = q'.2) :
+    CellsOk fs (fun I => C₁ I ++ C₂ I) Is where
+  two_le := h₁.two_le
+  off I hI q hq := (List.mem_append.mp hq).elim (h₁.off I hI q) (h₂.off I hI q)
+  agree I hI q hq q' hq' he := by
+    rcases List.mem_append.mp hq with hq | hq <;> rcases List.mem_append.mp hq' with hq' | hq'
+    · exact h₁.agree I hI q hq q' hq' he
+    · exact hx I hI q hq q' hq' he
+    · exact (hx I hI q' hq' q hq he.symm).symm
+    · exact h₂.agree I hI q hq q' hq' he
+
+end Honest
+
+end
+end LeanVM.Core.Memory

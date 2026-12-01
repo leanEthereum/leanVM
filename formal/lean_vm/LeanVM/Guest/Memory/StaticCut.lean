@@ -12,7 +12,9 @@ public import LeanVM.Guest.Memory.Family
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core.Memory
+
+open LeanVM.Core
 
 @[expose] public section
 
@@ -84,7 +86,7 @@ noncomputable def stepV (cert : ℕ → CertV) (j : ℕ) (fn : Fn) :
     Stmt → Env × BEnv → Option (AccV × Option (Env × BEnv)) :=
   (cert j).guard (stmtRV (lookV cert) (cert j).ks fn.params fn.id)
 
-theorem chkS_of_run {α : Bool} {cert : ℕ → Cert} {om : ℕ → ℕ} {j : ℕ} {fn : Fn} {r : Acc}
+theorem chkS_of_run {α : Bool} {cert : ℕ → Cert} {om : ℕ → ℕ} {j : ℕ} {fn : Fn} {r : Memory.Acc}
     (ht : (cert j).tail fn = true)
     (hb : runB Acc.add Acc.zero (stepS α cert om j fn) ((cert j).walk fn) ([], []) = some r)
     (hc : (cert j).final (om j) r = true) : chkS α cert om j fn = true :=

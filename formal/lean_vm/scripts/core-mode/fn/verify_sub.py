@@ -59,18 +59,13 @@ def exp_bound(k, x):
 
 arg_bound_mono = exp_bound
 
-_SIGS = {}
-
 
 def res_filter(k, r):
     """The residuals the solver states at it are of a family (the pool's facts the solver may use there)."""
     if k != 'verify_sub':
         return True
     import callcres
-    if not _SIGS:
-        import route
-        _SIGS.update(route.sigs())
-    return callcres.res_ok(k, [r], _SIGS)
+    return callcres.res_ok(k, [r])
 
 
 # ---- its counts (`scripts/count`)

@@ -8,8 +8,8 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.Body
 public import LeanVM.Guest.B1.Tables.FlatLift
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Compiler.KernelLit
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -24,7 +24,7 @@ by a frame cell (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluat
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 
 @[expose] public section
@@ -32,7 +32,7 @@ open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 /-- `verify_sub`'s statements before its `ret`. -/
 def vsCPre : List Stmt := vsT.dropLast
 
-open LeanVM.Guest.KernelLit in
+open LeanVM.Compiler.KernelLit in
 kernel_rfl vsT_splitPre : vsT = vsCPre ⧺ [.ret []]
 
 theorem vs_cflat : vsCPre.all Stmt.flat = true := by decide +kernel

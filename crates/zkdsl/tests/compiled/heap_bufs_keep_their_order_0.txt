@@ -1,0 +1,39 @@
+size 32
+main_frame 7
+F main 0 9
+F f 9 10
+F sq 19 3
+S 2 1 0
+D 2 0 3 0
+S 5 512 0
+D 4 2 3 0
+D 4 1 0 2
+D 4 0 0 1
+J 2 5 4
+S 6 2147483648 0
+J 2 6 2
+D 3 0 2 0
+S 7 1 0
+S 6 524288 0
+D 5 2 2 0
+D 5 1 0 2
+D 5 0 0 1
+J 7 6 5
+D 5 3 4 0
+D 8 0 4 0
+J 7 0 1
+M 2 2 3
+S 4 1 0
+J 4 0 1
+H 3 alloc 4 9
+H 9 alloc 3 11
+H 12 alloc 8 13
+H 12 alloc 5 5
+P 1 crates/zkdsl/tests/fixes/heap_bufs_keep_their_order_0.py
+L 0 4 1
+L 7 5 1
+L 9 10 1
+L 10 11 1
+L 17 13 1
+L 18 14 1
+L 19 18 1

@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.Digest.CompleteSmall
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -24,7 +24,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtD Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

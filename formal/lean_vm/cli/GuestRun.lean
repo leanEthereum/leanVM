@@ -34,7 +34,7 @@ checked (`guestProve_eq`), so one run on every case, the cases to prove named, d
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Cli.GuestCase
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest LeanVM.Core LeanVM.Cli.GuestCase
 
 namespace GuestRun
 

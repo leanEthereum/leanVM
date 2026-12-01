@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsSound
-public import LeanVM.Guest.Pops
+public import LeanVM.Core.Pops
 
 /-!
 # The templates' pops
@@ -20,7 +20,7 @@ public import LeanVM.Guest.Pops
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

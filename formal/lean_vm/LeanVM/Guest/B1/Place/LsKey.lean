@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.LsLoops
 public import LeanVM.Guest.B1.Place.LrProof
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `level_residual_slow`, placed
@@ -23,7 +23,7 @@ states `(acc, pw)` from `(0, λ²)` (`resW`), its loops placed after it (`lrsLoo
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier (gen)

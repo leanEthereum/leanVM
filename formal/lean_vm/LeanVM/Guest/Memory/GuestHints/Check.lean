@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.HintsCheck
+public import LeanVM.Core.Memory.HintsCheck
 public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
@@ -24,7 +24,7 @@ its path (`hintsOkL`); it does not call `main`, and unless it is `main`, none of
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 
 @[expose] public section
 

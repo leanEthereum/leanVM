@@ -22,11 +22,11 @@ for k in range(CHUNKS):
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
-%smeta import LeanVM.Guest.KernelLit
+%smeta import LeanVM.Compiler.KernelLit
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core
 
 @[expose] public section
 ''' % (k, CHUNKS, k, gen.pack_imports(n for _, n, _ in part))]
@@ -57,7 +57,7 @@ one kernel evaluation each).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core
 
 @[expose] public section
 

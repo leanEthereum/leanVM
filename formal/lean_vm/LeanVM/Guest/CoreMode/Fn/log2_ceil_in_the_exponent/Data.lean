@@ -8,13 +8,13 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
 
 namespace LeanVM.Guest.CoreMode.Own.log2_ceil_in_the_exponent
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 @[expose] public section
 

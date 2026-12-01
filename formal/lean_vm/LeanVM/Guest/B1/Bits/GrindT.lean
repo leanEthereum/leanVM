@@ -6,10 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Renumber
+public import LeanVM.Core.Word
 public import LeanVM.Guest.Pow
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `grind_check`'s body (TRIAGE #21)
@@ -35,7 +35,7 @@ to `.n (o + k - 2)`, its own values from `o` on (`gcInlineT b o w tabs`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

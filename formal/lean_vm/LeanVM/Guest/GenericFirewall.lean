@@ -1,5 +1,5 @@
-import LeanVM.Guest.Pow
-import LeanVM.Guest.Memory
+import LeanVM.Core.Pow
+import LeanVM.Core.Memory
 import LeanVM.Guest.Memory.StaticRun
 import LeanVM.Guest.CoreMode.HeapCWinF
 
@@ -8,7 +8,7 @@ digit tables `Data.GTab`), the honest memory (`Memory`), the static checkers' wa
 (`Memory.StaticRun`) and the heap check in windows (`CoreMode.HeapCWin`, `HeapCWinF`)
 hold for every program, so that an edit of the guest rebuilds none of them nor the generated checks
 that import only them and one function's data. Their guest-specific parts are apart: the powers
-the guest names and its jump table (`Data.Pows`), `main`'s jump table cells (`Memory.TableCells`),
+the guest names and its jump table (`Data.Pows`), `main`'s jump table cells (`Memory.GuestTable`),
 the families' steps (`Memory.StaticCut`). This module fails to build if what an importer of those
 modules sees (by Lake's rule: the module and its public imports, transitively) reaches the guest's
 data. -/

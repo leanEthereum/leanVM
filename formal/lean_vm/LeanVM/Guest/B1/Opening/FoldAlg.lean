@@ -8,7 +8,7 @@
 module
 
 public import Statement.Verifier.Lib
-public import LeanVM.Guest.Value.Tower
+public import LeanVM.Core.Value.Tower
 
 /-!
 # A query's fold, algebraically
@@ -24,6 +24,7 @@ unnormalized subspace chain is `wsChain`.
 
 namespace LeanVM.Guest.B1
 
+open LeanVM.Core
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section

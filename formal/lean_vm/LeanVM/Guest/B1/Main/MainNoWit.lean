@@ -18,7 +18,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Memory
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

@@ -10,11 +10,11 @@ module
 public import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Fam
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.ValNames.«level_positions»
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
 
 public section
 

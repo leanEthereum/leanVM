@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesPlaced9
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # The loop's region
@@ -18,7 +18,7 @@ entered (`1 + g^N ≠ 0`) exactly when `N ≠ 0`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

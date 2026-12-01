@@ -12,8 +12,8 @@ public import LeanVM.Guest.CoreMode.HeapCSplit
 public import LeanVM.Guest.CoreMode.HeapCRet
 public import LeanVM.Guest.CoreMode.Fam.LoopTree
 public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.Memory.Tree
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.Memory.Tree
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The heap check with calls and loops is sound
@@ -40,7 +40,7 @@ tail and the function.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 

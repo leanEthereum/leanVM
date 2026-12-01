@@ -8,14 +8,14 @@ import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 
 /-!
-# The sites' cells, as the readers read them
+# The sites' place codes, as the readers read them
 
-The readers of `decodeSites` read a frame's words at the cells of the decoder's frame reads
-(`Guest/Sites/Inventory.lean`), never through a table of every function's cells: `cellTabs`, each
-site's packed cells (`Sites/Cells.lean`, four 16-bit cells a number) as an array, built once.
-They read them only by `siteAt` (one cell: a number, a shift and a mask, `siteAt_toArray`) and
-`siteList` (a site's first cells), and this module turns each site's fact (`Site.Ok`, its `_ok`,
-given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`, `siteAt_arms`,
+The readers of `decodeSites` read a frame's words at the place codes of the decoder's frame reads
+(`Guest/Sites/Inventory.lean`), never through a table of every function's codes: `cellTabs`, each
+site's packed codes (`Sites/Cells.lean`, four 16-bit codes a number) as an array, built once.
+They read them only by `siteAt` (one code: a number, a shift and a mask, `siteAt_toArray`) and
+`siteList` (a site's first codes), and this module turns each site's fact (`Site.Ok`, its `_ok`)
+into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`, `siteAt_arms`,
 `siteList_line`. A change of the sites' layout is a change here.
 -/
 
@@ -145,22 +145,18 @@ theorem row_val (j b : ℕ) (os : List ℕ) (k : ℕ) : (Row.mk j b os).val k = 
 
 /-! ## `main`'s and `aggregate_claims`' sites -/
 
-/-- Past `main`'s cells, its packed cells are `0`. -/
+/-- Past `main`'s codes, its packed codes are `0`. -/
 theorem main_pad :
-    ((List.range' (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length
-      (4 * mainRowCells.length)).all fun v ↦ cell mainRowCells v == 0) = true := by
+    ((List.range' (rowOf (fn_idx% «main»)).length (4 * mainRowCells.length)).all fun v ↦
+      cell mainRowCells v == 0) = true := by
   decide +kernel
 
 theorem main_at (k : ℕ) : siteAt cellTabs.main k = cellOf (fn_idx% «main») k := by
   rw [show cellTabs.main = mainRowCells.toArray from rfl, siteAt_toArray]
-  have hL : (certOf (fn_idx% «main»)).locs.length =
-      (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length := by
-    rw [LeanVM.Guest.DecoderTables.guestLocsList_eq _ (by decide)]
-  by_cases hk : k < (certOf (fn_idx% «main»)).locs.length
-  · exact ((mainRow_ok conts).whole hk).symm
-  · rw [cellOf, List.getD_eq_default _ _ (by omega)]
-    by_cases h4 : k < (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length +
-        4 * mainRowCells.length
+  by_cases hk : k < (rowOf (fn_idx% «main»)).length
+  · exact (mainRow_ok.whole hk).symm
+  · rw [cellOf, getN_eq, List.getD_eq_default _ _ (by omega)]
+    by_cases h4 : k < (rowOf (fn_idx% «main»)).length + 4 * mainRowCells.length
     · have := List.all_eq_true.mp main_pad k (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
       simpa using this
     · rw [cell, List.getD_eq_default _ _ (by omega), Nat.zero_shiftRight, Nat.zero_and]
@@ -170,8 +166,8 @@ theorem aggWords_at :
       cellOf (fn_idx% aggregate_claims) (val% «aggregate_claims» "bc_msgs") ∧
     siteAt cellTabs.aggWords 1 =
       cellOf (fn_idx% aggregate_claims) (val% «aggregate_claims» "bytecode_star") :=
-  ⟨siteAt_line (aggWords_ok conts) (k := 0) (by omega),
-    siteAt_line (aggWords_ok conts) (k := 1) (by omega)⟩
+  ⟨siteAt_line aggWords_ok (k := 0) (by omega),
+    siteAt_line aggWords_ok (k := 1) (by omega)⟩
 
 /-! ## leanXMSS's sites -/
 
@@ -189,17 +185,17 @@ theorem xmssStarts_at {q k : ℕ} (hq : q < 116) (hk : k < 256) :
 open LeanVM.Guest.Fast in
 theorem xmssWins_list : siteList cellTabs.xmssWins 4 =
     (List.range 4).map fun w ↦ cellOf (fn_idx% main_loop2) (71 + w) :=
-  siteList_line (xmssWins_ok conts)
+  siteList_line xmssWins_ok
 
 open LeanVM.Guest.Fast in
 theorem xmssRhos_list : siteList cellTabs.xmssRhos 2 =
     (List.range 2).map fun l ↦ cellOf (fn_idx% main_loop2) (lxRhoCell l) :=
-  siteList_line (xmssRhos_ok conts)
+  siteList_line xmssRhos_ok
 
 open LeanVM.Guest.Fast in
 theorem xmssDigits_list : siteList cellTabs.xmssDigits 30 =
     (List.range 30).map fun k ↦ cellOf (fn_idx% main_loop2) (lxDigitBase (k / 15) + k % 15) :=
-  siteList_line (xmssDigits_ok conts)
+  siteList_line xmssDigits_ok
 
 open LeanVM.Guest.Fast in
 /-- Window `k / 8`'s level `k % 8` sibling, at every arm. -/
@@ -218,13 +214,13 @@ open LeanVM.Guest.Fast LeanVM.Guest.Exec
 
 theorem sphincsWords_list : siteList cellTabs.sphincsWords 17 =
     (List.range 17).map fun k ↦ cellOf (fn_idx% verify_sig_lean_sphincs) (spWords.getD k 0) := by
-  refine (siteList_line (sphincsWords_ok conts)).trans ?_
+  refine (siteList_line sphincsWords_ok).trans ?_
   simp only [getN_eq]
   rfl
 
 theorem forsSecrets_list : siteList cellTabs.forsSecrets 24 =
     (List.range 24).map fun c ↦ cellOf (fn_idx% verify_sig_lean_sphincs) (spForsBase c) :=
-  siteList_line (forsSecrets_ok conts)
+  siteList_line forsSecrets_ok
 
 /-- A site of `n` rows of `10` reads, row `c` function `j`'s values `b` plus row `c` of `t`. -/
 theorem siteList_tab {n j b : ℕ} {t : List (List ℕ)} {cs : List ℕ}
@@ -239,39 +235,39 @@ theorem siteList_tab {n j b : ℕ} {t : List (List ℕ)} {cs : List ℕ}
 
 theorem forsBits_list : siteList cellTabs.forsBits 240 = (List.range 240).map fun k ↦
     cellOf (fn_idx% verify_sig_lean_sphincs) (offAt spForsBits (k / 10) (k % 10)) :=
-  (siteList_tab (n := 24) (b := 0) (forsBits_ok conts)).trans (by simp only [Nat.add_zero])
+  (siteList_tab (n := 24) (b := 0) forsBits_ok).trans (by simp only [Nat.add_zero])
 
 theorem forsKids_list : siteList cellTabs.forsKids 240 = (List.range 240).map fun k ↦
     cellOf (fn_idx% verify_sig_lean_sphincs) (offAt spForsKids (k / 10) (k % 10)) :=
-  (siteList_tab (n := 24) (b := 0) (forsKids_ok conts)).trans (by simp only [Nat.add_zero])
+  (siteList_tab (n := 24) (b := 0) forsKids_ok).trans (by simp only [Nat.add_zero])
 
 theorem forsKids1_list : siteList cellTabs.forsKids1 240 = (List.range 240).map fun k ↦
     cellOf (fn_idx% verify_sig_lean_sphincs) (offAt spForsKids (k / 10) (k % 10) + 1) :=
-  siteList_tab (n := 24) (b := 1) (forsKids1_ok conts)
+  siteList_tab (n := 24) (b := 1) forsKids1_ok
 
 theorem pathBits_list : siteList cellTabs.pathBits 30 = (List.range 30).map fun k ↦
     cellOf (fn_idx% verify_sig_lean_sphincs) (offAt spPathBits (k / 10) (k % 10)) :=
-  (siteList_tab (n := 3) (b := 0) (pathBits_ok conts)).trans (by simp only [Nat.add_zero])
+  (siteList_tab (n := 3) (b := 0) pathBits_ok).trans (by simp only [Nat.add_zero])
 
 theorem pathKids_list : siteList cellTabs.pathKids 30 = (List.range 30).map fun k ↦
     cellOf (fn_idx% verify_sig_lean_sphincs) (offAt spPathKids (k / 10) (k % 10)) :=
-  (siteList_tab (n := 3) (b := 0) (pathKids_ok conts)).trans (by simp only [Nat.add_zero])
+  (siteList_tab (n := 3) (b := 0) pathKids_ok).trans (by simp only [Nat.add_zero])
 
 theorem pathKids1_list : siteList cellTabs.pathKids1 30 = (List.range 30).map fun k ↦
     cellOf (fn_idx% verify_sig_lean_sphincs) (offAt spPathKids (k / 10) (k % 10) + 1) :=
-  siteList_tab (n := 3) (b := 1) (pathKids1_ok conts)
+  siteList_tab (n := 3) (b := 1) pathKids1_ok
 
 theorem wotsSels_list : siteList cellTabs.wotsSels 22 =
     (List.range 22).map fun p ↦ cellOf (fn_idx% sp_wots) (spSel.getD p 0) := by
-  refine (siteList_line (wotsSels_ok conts)).trans ?_
+  refine (siteList_line wotsSels_ok).trans ?_
   simp only [getN_eq]
 
 /-- Chain `i`'s start in `sp_wots`' frame at arm `k`. -/
 theorem wotsStarts_at {i k : ℕ} (hi : i < 64) (hk : k < 64) :
     siteAt cellTabs.wotsStarts (64 * i + k) = cellOf (fn_idx% sp_wots) (spStart i k) := by
   rw [show 64 * i + k = i * 64 + k by omega]
-  refine (siteAt_rows (wotsStarts_ok conts) hi hk).trans ?_
-  rw [spStartRow_val, show (spStartRow i).fn = fn_idx% sp_wots by rw [spStartRow, natSeq_eq]]
+  refine (siteAt_rows wotsStarts_ok hi hk).trans ?_
+  rw [spStartRow_val, show (spStartRow i).fn = fn_idx% sp_wots by rw [spStartRow, LeanVM.Compiler.natSeq_eq]]
 
 end Sphincs
 
@@ -294,22 +290,22 @@ theorem daWords_head :
     siteAt cellTabs.daWords 8 = cellOf (fn_idx% da_verify_blob_loop0) 5 ∧
     siteAt cellTabs.daWords 9 = cellOf (fn_idx% da_verify_blob_loop0) 6 ∧
     siteAt cellTabs.daWords 10 = cellOf (fn_idx% da_verify_blob_loop0) 7 :=
-  ⟨siteAt_pts (daWords_ok conts) (k := 0) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 1) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 2) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 3) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 4) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 5) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 6) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 7) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 8) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 9) (by simp),
-    siteAt_pts (daWords_ok conts) (k := 10) (by simp)⟩
+  ⟨siteAt_pts daWords_ok (k := 0) (by simp),
+    siteAt_pts daWords_ok (k := 1) (by simp),
+    siteAt_pts daWords_ok (k := 2) (by simp),
+    siteAt_pts daWords_ok (k := 3) (by simp),
+    siteAt_pts daWords_ok (k := 4) (by simp),
+    siteAt_pts daWords_ok (k := 5) (by simp),
+    siteAt_pts daWords_ok (k := 6) (by simp),
+    siteAt_pts daWords_ok (k := 7) (by simp),
+    siteAt_pts daWords_ok (k := 8) (by simp),
+    siteAt_pts daWords_ok (k := 9) (by simp),
+    siteAt_pts daWords_ok (k := 10) (by simp)⟩
 
 /-- The cell check's symbol `j`. -/
 theorem daWords_sym {j : ℕ} (hj : j < 128) :
     siteAt cellTabs.daWords (11 + j) = cellOf (fn_idx% da_verify_cell) (j + 1) := by
-  refine (siteAt_pts (daWords_ok conts) (by simp; omega)).trans ?_
+  refine (siteAt_pts daWords_ok (by simp; omega)).trans ?_
   simp only [getN_eq]
   rw [List.getD_append_right _ _ _ _ (by simp), List.getD_eq_getElem?_getD]
   simp [hj]
@@ -324,7 +320,7 @@ open LeanVM.Guest.Fast LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 theorem verifySubWords_list : siteList cellTabs.verifySubWords 20 =
     (List.range 20).map fun k ↦ cellOf (fn_idx% verify_sub) (vsWords.getD k 0) := by
-  refine (siteList_line (verifySubWords_ok conts)).trans ?_
+  refine (siteList_line verifySubWords_ok).trans ?_
   simp only [getN_eq]
   rfl
 
@@ -340,7 +336,7 @@ theorem key_div {j ci M : ℕ} (hci : ci < M) : (j * M + ci) / M = j ∧ (j * M 
 
 theorem osWord9_at {m : ℕ} (hm : m < ligNSizes) :
     siteAt cellTabs.osWord9 m = cellOf (openStackedIdx m) 9 :=
-  siteAt_pts (osWord9_ok conts) hm
+  siteAt_pts osWord9_ok hm
 
 /-- Every dispatch has six arguments. -/
 theorem osCallAt_args (j ci : ℕ) : (osCallAt j ci).args.length = 6 ∨ osCallAt j ci = osNone := by
@@ -367,8 +363,8 @@ theorem osCallWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < o
     siteAt cellTabs.osCallWords ((j * osMaxCalls + ci) * 10 + t) =
       cellOf (openStackedIdx (j % ligNSizes)) (osWord (osCallAt j ci) t) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
-  refine (siteAt_rows (osCallWords_ok conts) (key_lt hj hci) ht).trans ?_
-  simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add, osWord_eq _ (osCallAt_args j ci)]
+  refine (siteAt_rows osCallWords_ok (key_lt hj hci) ht).trans ?_
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, Nat.zero_add, osWord_eq _ (osCallAt_args j ci)]
 
 /-- The dispatch's `level_queries` words `13`, `15`, `18`, `7`. -/
 theorem lqWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMaxCalls)
@@ -376,52 +372,52 @@ theorem lqWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMax
     siteAt cellTabs.lqWords ((j * osMaxCalls + ci) * 4 + t) =
       cellOf (osCallAt j ci).lq ([13, 15, 18, 7].getD t 0) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
-  refine (siteAt_rows (lqWords_ok conts) (key_lt hj hci) ht).trans ?_
-  simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
+  refine (siteAt_rows lqWords_ok (key_lt hj hci) ht).trans ?_
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, Nat.zero_add]
 
 theorem oqFnHeads_at {sh : ℕ} (hsh : sh < nShapes) :
     siteAt cellTabs.oqFnHeads sh = cellOf (oqRep sh).fn 16 :=
-  siteAt_pts (oqFnHeads_ok conts) hsh
+  siteAt_pts oqFnHeads_ok hsh
 
 theorem getD_range_lt {n j : ℕ} (hj : j < n) : (List.range n).getD j 0 = j := by
   rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_range]
 
 theorem oqFnRows_at {sh j : ℕ} (hsh : sh < nShapes) (hj : j < oqRowMax) :
     siteAt cellTabs.oqFnRows (sh * oqRowMax + j) = cellOf (oqRep sh).fn (17 + j) := by
-  refine (siteAt_rows (oqFnRows_ok conts) hsh hj).trans ?_
+  refine (siteAt_rows oqFnRows_ok hsh hj).trans ?_
   rw [row_val, getD_range_lt hj]
 
 theorem oqFnSibs_at {sh j : ℕ} (hsh : sh < nShapes) (hj : j < oqSibMax) :
     siteAt cellTabs.oqFnSibs (sh * oqSibMax + j) =
       cellOf (oqRep sh).fn (oqCh (oqS sh) 17 true + j) := by
-  refine (siteAt_rows (oqFnSibs_ok conts) hsh hj).trans ?_
+  refine (siteAt_rows oqFnSibs_ok hsh hj).trans ?_
   rw [row_val, getD_range_lt hj]
 
 theorem oqFnArgs_at {sh t : ℕ} (hsh : sh < nShapes) (ht : t < 9) :
     siteAt cellTabs.oqFnArgs (sh * 9 + t) = cellOf (oqRep sh).fn (oqArgVal (oqS sh) t) := by
-  refine (siteAt_rows (oqFnArgs_ok conts) hsh ht).trans ?_
+  refine (siteAt_rows oqFnArgs_ok hsh ht).trans ?_
   rw [row_val, Nat.zero_add]
   rfl
 
 theorem oqLoopHeads_at {sh q : ℕ} (hsh : sh < nShapes) (hq : q < 2) :
     siteAt cellTabs.oqLoopHeads (sh * 2 + q) = cellOf (oqRep sh).loop (oqQ (oqS sh) q).1 := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
-  refine (siteAt_pts (oqLoopHeads_ok conts) (key_lt hsh hq)).trans ?_
-  simp only [natSeq_eq, h3, h4]
+  refine (siteAt_pts oqLoopHeads_ok (key_lt hsh hq)).trans ?_
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4]
 
 theorem oqLoopRows_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j < oqRowMax) :
     siteAt cellTabs.oqLoopRows ((sh * 2 + q) * oqRowMax + j) =
       cellOf (oqRep sh).loop ((oqQ (oqS sh) q).2.1 + j) := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
-  refine (siteAt_rows (oqLoopRows_ok conts) (key_lt hsh hq) hj).trans ?_
-  simp only [natSeq_eq, h3, h4, row_val, getD_range_lt hj]
+  refine (siteAt_rows oqLoopRows_ok (key_lt hsh hq) hj).trans ?_
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, getD_range_lt hj]
 
 theorem oqLoopSibs_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j < oqSibMax) :
     siteAt cellTabs.oqLoopSibs ((sh * 2 + q) * oqSibMax + j) =
       cellOf (oqRep sh).loop (oqCh (oqS sh) (oqQ (oqS sh) q).2.1 (oqQ (oqS sh) q).2.2 + j) := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
-  refine (siteAt_rows (oqLoopSibs_ok conts) (key_lt hsh hq) hj).trans ?_
-  simp only [natSeq_eq, h3, h4, row_val, getD_range_lt hj]
+  refine (siteAt_rows oqLoopSibs_ok (key_lt hsh hq) hj).trans ?_
+  simp only [LeanVM.Compiler.natSeq_eq, h3, h4, row_val, getD_range_lt hj]
 
 end Whir
 

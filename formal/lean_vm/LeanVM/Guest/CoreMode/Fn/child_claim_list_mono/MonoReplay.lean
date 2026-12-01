@@ -23,17 +23,18 @@ public import LeanVM.Guest.Data.NameStrings
 B1's `child_claim_list_mono_sound` goes through a fresh valuation, and so says nothing of the
 node's chain pointer (an `allocDyn`). `mono_replay` walks the body at the node's own valuation:
 the frame loops' counts `a`, `b` from their trees (`loopCount`: `a` frames within the node's
-words, so `136 a + 17 b + c` stays below `2^28` and the walk's end `O ≤ (136 a + 17 b + c)·2^32`
-does not wrap), the records at `chain · g^(15 q)` holding the pointers at offsets below the walk's
-end (`monoFramesU`, `monoFrames_sound` keeping every record), and the end equal to the exponent
-`e` of the bound (`region · g^O = g^e · region`, `region ≠ 0` where a claim is marked), below
-`L = e + e'`, `limit = g^L`; and `region ≠ 0` once one of the counts is not `g^0`.
+words), the records at `chain · g^(15 q)` holding the pointers at offsets below the walk's end
+(`monoFramesU`, `monoFrames_sound` keeping every record); the first and the last record are words
+of a memory of at most `2^28` words, so `15 a < 2^28` (`rec_span`), `136 a + 17 b + c < 2^32` and the
+walk's end `O ≤ (136 a + 17 b + c)·2^32` does not wrap; the end equals the exponent `e` of the bound
+(`region · g^O = g^e · region`, `region ≠ 0` where a claim is marked), below `L = e + e'`,
+`limit = g^L`; and `region ≠ 0` once one of the counts is not `g^0`.
 -/
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -109,13 +110,31 @@ theorem monoFramesU {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
       · obtain rfl : q' = q + 1 := by omega
         exact ⟨O', le_rfl, hc', he'⟩
 
+/-- **A walk's records span less than the memory**: its first record `chain` and its record
+`chain · g^(15 a)` are words of a memory whose words are at powers below `2^28`. -/
+theorem rec_span {rd : Reader} (hlo : ∀ {x t : E}, LoadHolds rd x 0 t → ∃ e < 2 ^ 28, x = gen ^ e)
+    {chain region entries : E} {a L : ℕ} (ha : a ≤ 2 ^ 28)
+    (h0 : RecAt rd (chain * gen ^ (15 * 0)) region entries L)
+    (h1 : RecAt rd (chain * gen ^ (15 * a)) region entries L) : 15 * a < 2 ^ 28 := by
+  obtain ⟨O0, -, l0, -⟩ := h0
+  obtain ⟨O1, -, l1, -⟩ := h1
+  rw [← Nat.add_zero 13, ← loadHolds_mul_gen_pow] at l0 l1
+  obtain ⟨e0, he0, hx0⟩ := hlo l0
+  obtain ⟨e1, he1, hx1⟩ := hlo l1
+  simp only [mul_zero, pow_zero, mul_one] at hx0
+  have he : gen ^ e1 = gen ^ (e0 + 15 * a) := by
+    rw [← hx1, pow_add, ← hx0]; ring
+  have := gen_pow_inj (by omega) (by omega) he
+  omega
+
 /-- **A frame loop's count from its tree**: called as `callIf (1 + N) f [1, N, chain, mark]`, its
 tree within `T` words, `N = g^a` with `a` frames of `f` within `T`. -/
-theorem loopCount {rd : Reader} {T : ℕ} {f : FnId} {j : ℕ} (hidx : coreProgram.find? f = some (coreProgram.getD j default))
+theorem loopCount {fs : FnId → ℕ} (hfs : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ fs f) {rd : Reader} {T : ℕ} {f : FnId} {j : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hl : (coreProgram.getD j default).loop = true) (hend : endOfFn (coreProgram.getD j default) = some none)
     (hpar : (coreProgram.getD j default).params = [.n 0, .n 1, .n 2, .n 3]) {N chain mark : E}
-    (hcall : 1 + N ≠ 0 → KidRel coreProgram rd B2C.fs T f [1, N, chain, mark] []) :
-    ∃ a, N = gen ^ a ∧ a * B2C.fs f ≤ T := by
+    (hcall : 1 + N ≠ 0 → KidRel coreProgram rd fs T f [1, N, chain, mark] []) :
+    ∃ a, N = gen ^ a ∧ a * fs f ≤ T := by
   by_cases h0 : 1 + N = 0
   · exact ⟨0, by rw [pow_zero]; exact (e_add_eq_zero_iff.mp h0).symm, by simp⟩
   obtain ⟨t, hv, hn, htot⟩ := hcall h0
@@ -125,7 +144,7 @@ theorem loopCount {rd : Reader} {T : ℕ} {f : FnId} {j : ℕ} (hidx : coreProgr
     subst hn
     obtain ⟨-, e, he, hs, -⟩ := EndExec.progOk_guest.loop f' _ hf hl
     obtain rfl : e = none := Option.some.inj (he.symm.trans hend)
-    obtain ⟨m, p0, prest, hps, -, hmf, hm⟩ := chainF fs_pos _ le_rfl hv hf hs
+    obtain ⟨m, p0, prest, hps, -, hmf, hm⟩ := chainF hfs _ le_rfl hv hf hs
     obtain ⟨fn', hf', hp, -⟩ := hv
     obtain rfl := Option.some.inj (hf.symm.trans hf')
     rw [hpar] at hps hp
@@ -139,16 +158,17 @@ theorem loopCount {rd : Reader} {T : ℕ} {f : FnId} {j : ℕ} (hidx : coreProgr
 
 /-- **A frame loop entered runs**: its tree at counter `1` and end `g^a`, within `2^28` words,
 makes `a ≥ 1` iterations. -/
-theorem loop_pos {rd : Reader} {f : FnId} {j : ℕ} (hidx : coreProgram.find? f = some (coreProgram.getD j default))
+theorem loop_pos {fs : FnId → ℕ} (hfs : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ fs f) {rd : Reader} {f : FnId} {j : ℕ}
+    (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hl : (coreProgram.getD j default).loop = true) (hend : endOfFn (coreProgram.getD j default) = some none)
     (hpar : (coreProgram.getD j default).params = [.n 0, .n 1, .n 2, .n 3]) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {args rets : List E} (hv : (Memory.Tree.node f σ bufs kids).Valid coreProgram rd args rets)
-    (htot : (Memory.Tree.node f σ bufs kids).total B2C.fs ≤ 2 ^ 28) (h0 : σ (.n 0) = 1) {a : ℕ}
+    (htot : (Memory.Tree.node f σ bufs kids).total fs ≤ 2 ^ 28) (h0 : σ (.n 0) = 1) {a : ℕ}
     (ha : a < 2 ^ 32) (h1 : σ (.n 1) = gen ^ a) : 1 ≤ a := by
   have hf := hidx
   obtain ⟨-, e, he, hs, -⟩ := EndExec.progOk_guest.loop f _ hf hl
   obtain rfl : e = none := Option.some.inj (he.symm.trans hend)
-  obtain ⟨m, p0, prest, hps, hm1, hmle, hm⟩ := chain fs_pos _ le_rfl hv hf hs
+  obtain ⟨m, p0, prest, hps, hm1, hmle, hm⟩ := chain hfs _ le_rfl hv hf hs
   rw [hpar] at hps
   obtain ⟨rfl, rfl⟩ := List.cons.inj hps
   simp only [endVal, hpar, h0, h1, one_mul, ← gen_pow_eq_ofK] at hm
@@ -157,24 +177,21 @@ theorem loop_pos {rd : Reader} {f : FnId} {j : ℕ} (hidx : coreProgram.find? f 
 
 theorem loop0_facts : (coreProgram.getD idx% «child_claim_list_mono_loop0» default).loop = true ∧
     endOfFn (coreProgram.getD idx% «child_claim_list_mono_loop0» default) = some none ∧
-    (coreProgram.getD idx% «child_claim_list_mono_loop0» default).params = [.n (val% «child_claim_list_mono_loop0» "xq"), .n (val% «child_claim_list_mono_loop0» "bound"), .n (val% «child_claim_list_mono_loop0» "chain"), .n (val% «child_claim_list_mono_loop0» "base")] ∧
-    512 ≤ B2C.fs fn_idx% «child_claim_list_mono_loop0» := by
-  rw [B2C.fs]
+    (coreProgram.getD idx% «child_claim_list_mono_loop0» default).params = [.n (val% «child_claim_list_mono_loop0» "xq"), .n (val% «child_claim_list_mono_loop0» "bound"), .n (val% «child_claim_list_mono_loop0» "chain"), .n (val% «child_claim_list_mono_loop0» "base")] := by
   decide +kernel
 
 theorem loop1_facts : (coreProgram.getD idx% «child_claim_list_mono_loop1» default).loop = true ∧
     endOfFn (coreProgram.getD idx% «child_claim_list_mono_loop1» default) = some none ∧
-    (coreProgram.getD idx% «child_claim_list_mono_loop1» default).params = [.n (val% «child_claim_list_mono_loop1» "xq"), .n (val% «child_claim_list_mono_loop1» "bound"), .n (val% «child_claim_list_mono_loop1» "mid"), .n (val% «child_claim_list_mono_loop1» "base")] ∧
-    64 ≤ B2C.fs fn_idx% «child_claim_list_mono_loop1» := by
-  rw [B2C.fs]
+    (coreProgram.getD idx% «child_claim_list_mono_loop1» default).params = [.n (val% «child_claim_list_mono_loop1» "xq"), .n (val% «child_claim_list_mono_loop1» "bound"), .n (val% «child_claim_list_mono_loop1» "mid"), .n (val% «child_claim_list_mono_loop1» "base")] := by
   decide +kernel
 
 /-- **`child_claim_list_mono` at its own valuation** `σ`, its calls as trees within `T ≤ 2^28`
-words: the frame loops' counts `a`, `b`; the bound `limit = g^L`; the records of the big frames
-from `chain = .n 16` and of the groups from `.n 39` (the last record `.n 49`) at offsets at most
-`L`. -/
-theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T ≤ 2 ^ 28) {rets : List E}
-    (hb : Stmt.HoldsList (KidRel coreProgram rd B2C.fs T) rd σ (Fn.body fn% «child_claim_list_mono»)
+words, on a memory whose words are at powers below `2^28`: the frame loops' counts `a`, `b`; the
+bound `limit = g^L`; the records of the big frames from `chain = .n 16` and of the groups from
+`.n 39` (the last record `.n 49`) at offsets at most `L`. -/
+theorem mono_replay {fs : FnId → ℕ} (hfs : ∀ f fn, coreProgram.find? f = some fn → 1 ≤ fs f) {rd : Reader} (hm : MemOk rd)
+    (hlo : ∀ {x t : E}, LoadHolds rd x 0 t → ∃ e < 2 ^ 28, x = gen ^ e) {σ : Val} {T : ℕ} (hT : T ≤ 2 ^ 28)
+    {rets : List E} (hb : Stmt.HoldsList (KidRel coreProgram rd fs T) rd σ (Fn.body fn% «child_claim_list_mono»)
       False (· = rets)) :
     ∃ a b L, σ (.n (val% «child_claim_list_mono» "bigs")) = gen ^ a ∧ σ (.n (val% «child_claim_list_mono» "groups")) = gen ^ b ∧ a < 2 ^ 32 ∧ b < 2 ^ 32 ∧ L < 2 ^ 33 ∧
       σ (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧ σ (.n (val% «child_claim_list_mono» "s4#2")) = 1 ∧ σ (.n (val% «child_claim_list_mono» "s6#2")) = 1 ∧ σ (.n (val% «child_claim_list_mono» "last")) = σ (.n (val% «child_claim_list_mono» "mid")) * gen ^ (15 * b) ∧
@@ -202,33 +219,30 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
   have he0 : LoadHolds rd (σ (.n (val% «child_claim_list_mono» "chain"))) 14 (σ (.n (val% «child_claim_list_mono» "entries_ptr")) * gen ^ (4 * 0)) := by
     rw [mul_zero, pow_zero, mul_one]; exact load_sound hl0 hat
   -- the big frames
-  have hcall19 : 1 + σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 0 → KidRel coreProgram rd B2C.fs T fn_idx% «child_claim_list_mono_loop0»
+  have hcall19 : 1 + σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 0 → KidRel coreProgram rd fs T fn_idx% «child_claim_list_mono_loop0»
       [1, σ (.n (val% «child_claim_list_mono» "bigs")), σ (.n (val% «child_claim_list_mono» "chain")), σ (.n (val% «child_claim_list_mono» "base"))] [] := fun hne ↦ by
     have := (callIf_of_flat hall hl19).2
       (by rw [add_sound h31 hat, const_sound h30 hat, word_one]; exact hne)
     simpa [hc32] using this
-  obtain ⟨l0, e0, p0, f0⟩ := loop0_facts
-  obtain ⟨a, h4, haf⟩ := loopCount mono136_idx l0 e0 p0 hcall19
-  have ha : a ≤ 2 ^ 19 := by
-    have : a * 512 ≤ 2 ^ 28 := le_trans (Nat.mul_le_mul_left a f0) (le_trans haf hT)
-    omega
+  obtain ⟨l0, e0, p0⟩ := loop0_facts
+  obtain ⟨a, h4, haf⟩ := loopCount hfs mono136_idx l0 e0 p0 hcall19
+  have ha0 : a ≤ 2 ^ 28 := le_trans (Nat.le_mul_of_pos_right a (hfs _ _ mono136_idx)) (le_trans haf hT)
   have hbig := monoFrames_of_loop hm mono136_idx mono136_ok word_g136 word_g544
     mono136_nb (chain := σ (.n (val% «child_claim_list_mono» "chain"))) (mark := σ (.n (val% «child_claim_list_mono» "base"))) (by omega) h4 fun hne ↦ (hcall19 hne).rel
   obtain ⟨osa, ca, Oa, hla, hwa, hata, hSa, hca, hea, hreca⟩ :=
     monoFramesU (by norm_num) (n0 := 0) (pre := []) rfl h0 hc0 he0 hbig a le_rfl
+  have ha : 15 * a < 2 ^ 28 := rec_span hlo ha0 (hreca 0 (Nat.zero_le _)) (hreca a le_rfl)
   -- the groups
   have h39 : σ (.n (val% «child_claim_list_mono» "mid")) = σ (.n (val% «child_claim_list_mono» "chain")) * gen ^ (15 * a) := by
     rw [monoIs_sound hm39 hat, h4, gen_pow_pow]
-  have hcall20 : 1 + σ (.n (val% «child_claim_list_mono» "groups")) ≠ 0 → KidRel coreProgram rd B2C.fs T fn_idx% «child_claim_list_mono_loop1»
+  have hcall20 : 1 + σ (.n (val% «child_claim_list_mono» "groups")) ≠ 0 → KidRel coreProgram rd fs T fn_idx% «child_claim_list_mono_loop1»
       [1, σ (.n (val% «child_claim_list_mono» "groups")), σ (.n (val% «child_claim_list_mono» "mid")), σ (.n (val% «child_claim_list_mono» "base"))] [] := fun hne ↦ by
     have := (callIf_of_flat hall hl20).2
       (by rw [add_sound h41 hat, const_sound h40 hat, word_one]; exact hne)
     simpa [hc42] using this
-  obtain ⟨l1, e1, p1, f1⟩ := loop1_facts
-  obtain ⟨b, h5, hbf⟩ := loopCount mono17_idx l1 e1 p1 hcall20
-  have hb' : b ≤ 2 ^ 22 := by
-    have : b * 64 ≤ 2 ^ 28 := le_trans (Nat.mul_le_mul_left b f1) (le_trans hbf hT)
-    omega
+  obtain ⟨l1, e1, p1⟩ := loop1_facts
+  obtain ⟨b, h5, hbf⟩ := loopCount hfs mono17_idx l1 e1 p1 hcall20
+  have hb0 : b ≤ 2 ^ 28 := le_trans (Nat.le_mul_of_pos_right b (hfs _ _ mono17_idx)) (le_trans hbf hT)
   have hgrp := monoFrames_of_loop hm mono17_idx mono17_ok word_g17 word_g68
     mono17_nb (chain := σ (.n (val% «child_claim_list_mono» "mid"))) (mark := σ (.n (val% «child_claim_list_mono» "base"))) (by omega) h5 fun hne ↦ (hcall20 hne).rel
   have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 64 * a) := by
@@ -238,6 +252,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
   obtain ⟨osb, cb, Ob, hlb, hwb, hatb, hSb, hcb, heb, hrecb⟩ :=
     monoFramesU (by norm_num) hpa (by rw [h39]; exact hSa) (by rw [h39]; exact hca)
       (by rw [h39]; exact hea) hgrp b le_rfl
+  have hb' : 15 * b < 2 ^ 28 := rec_span hlo hb0 (hrecb 0 (Nat.zero_le _)) (hrecb b le_rfl)
   -- the rest
   obtain ⟨j, hj, hsel, hcall⟩ := dispatch_of_flat hall hdis
   have hj17 : j < 17 := hj
@@ -260,7 +275,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
   -- the walk's end is the bound's exponent
   have hw := monoWalk_append (monoWalk_append hwa hwb) hwc
   have hat' := monoAt_append (monoAt_append hata hatb) hatc
-  have hlen : (osa ++ osb ++ osc).length < 2 ^ 28 := by
+  have hlen : (osa ++ osb ++ osc).length < 2 ^ 32 := by
     rw [List.length_append, List.length_append, hla, hlb, hlc]; omega
   have hOc : Oc ≤ e := by
     rcases Nat.eq_zero_or_pos (osa ++ osb ++ osc).length with h0 | h0
@@ -268,7 +283,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
     · have hr0 := ne_zero_of_load hm (hat'.2 0 h0).1
       have hOb : Oc < 2 ^ 64 - 1 := by
         have := hw.2.2.2
-        have : (osa ++ osb ++ osc).length * 2 ^ 32 ≤ 2 ^ 28 * 2 ^ 32 := Nat.mul_le_mul_right _ hlen.le
+        have : (osa ++ osb ++ osc).length * 2 ^ 32 < 2 ^ 32 * 2 ^ 32 := Nat.mul_lt_mul_of_pos_right hlen (by norm_num)
         omega
       rw [mul_comm (gen ^ e)] at hOc
       exact (gen_pow_inj hOb (by omega) (mul_left_cancel₀ hr0 hOc)).le

@@ -20,7 +20,7 @@ below its caller's, so every instance's words are at most the root's (`insts_dow
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -45,7 +45,7 @@ theorem kidsValid_kidRel {T : ℕ} : ∀ (σ : Val) (ks : List Tree) (cs : List 
   | _, _ :: _, [], h, _, _, _, _ => h.elim
 
 /-- **A valid node's body holds at its own valuation**, its calls as trees within its words. -/
-theorem holds_of_valid (hfs : ∀ f, 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem holds_of_valid (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} (hv : (Memory.Tree.node f σ bufs kids).Valid P rd args rets)
     (hf : P.find? f = some fn) :
     fn.params.map σ = args ∧ Stmt.HoldsList (KidRel P rd fs ((Memory.Tree.node f σ bufs kids).total fs)) rd σ
@@ -53,7 +53,7 @@ theorem holds_of_valid (hfs : ∀ f, 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : L
   obtain ⟨fn', hf', hp, es, vs, hw, hr, hes, hk⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   have hT : ∀ k ∈ kids, k.total fs < (Memory.Tree.node f σ bufs kids).total fs := fun k hk' ↦ by
-    have := kid_total_lt (σ := σ) (bufs := bufs) (f := f) hfs hk'
+    have := kid_total_lt (σ := σ) (bufs := bufs) hfs hf hk'
     omega
   refine ⟨hp, holdsList_of_walk fn.body ?_⟩
   rw [hw]
@@ -70,10 +70,10 @@ theorem KidRel.rel {T : ℕ} {g : FnId} {args rets : List E} (h : KidRel P rd fs
 variable {H : Inst → ℕ → E × E}
 
 /-- **Each callee's words are below its caller's.** -/
-theorem insts_total (hfs : ∀ f, 1 ≤ fs f) (S : List Inst) (T0 : ℕ) :
+theorem insts_total (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) (S : List Inst) (T0 : ℕ) :
     KidStep P rd H S (fun J ↦ J.t.total fs ≤ T0) := by
-  intro I _ f σ bufs kids hIt _ _ _ _ _ _ i c J _ _ hk _ _ _ _ _ hQ
-  have := kid_total_lt (σ := σ) (bufs := bufs) (f := f) hfs (List.mem_of_getElem? hk)
+  intro I _ f σ bufs kids hIt _ hf _ _ _ _ i c J _ _ hk _ _ _ _ _ hQ
+  have := kid_total_lt (σ := σ) (bufs := bufs) hfs hf (List.mem_of_getElem? hk)
   rw [hIt] at hQ
   omega
 

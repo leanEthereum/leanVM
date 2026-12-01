@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.KernelRfl
 meta import Lean.Elab.Term
 public import LeanVM.Guest.Data.NameStrings
@@ -27,7 +27,7 @@ against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 meta section
 

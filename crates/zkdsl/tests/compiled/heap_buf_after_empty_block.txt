@@ -1,0 +1,22 @@
+size 16
+main_frame 12
+F main 0 12
+S 3 2 0
+X 2 3 4
+S 5 1 0
+S 6 128 0
+J 4 6 5
+S 7 256 0
+J 5 7 5
+M 2 2 8
+S 10 5 0
+D 9 0 10 0
+S 11 32768 0
+J 5 11 5
+H 0 wstack x 2 1
+H 8 alloc 9 2
+P 1 crates/zkdsl/tests/fixes/heap_buf_after_empty_block.py
+L 0 4 1
+L 7 5 1
+L 8 7 1
+L 10 8 1

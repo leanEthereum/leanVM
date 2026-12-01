@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Template
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The finish, split
@@ -18,7 +18,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Protocol
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Protocol
 
 @[expose] public section
 

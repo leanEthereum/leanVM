@@ -4,7 +4,7 @@ public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Prover.EndChild
 public import LeanVM.Guest.Binding
-public import LeanVM.Guest.EndExecFinal
+public import LeanVM.Guest.ExecBackendGuest
 public import LeanVM.Guest.Batch.Transcript
 public import XmssSecurity.Rpm
 public import Sphincs.Security

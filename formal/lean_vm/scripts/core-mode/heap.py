@@ -1,4 +1,4 @@
-"""Heap certificates of the core IR (`formal/notes/core-mode.md`), the check without calls: inference and measurement.
+"""The heap check without calls of the core IR (`formal/notes/core-mode.md`): inference.
 
 For every core function with no call and no loop, the pass `CoreMode.heapOk` runs (`LeanVM/Guest/CoreMode/Heap.lean`),
 mirrored here step for step, and its certificate (`HCert`) is inferred:
@@ -11,14 +11,11 @@ mirrored here step for step, and its certificate (`HCert`) is inferred:
 * the cells: a value's monomial is the first of its defining atoms in scope (a constant power of `g`, a product,
   a copy or an `assert ==` either way), a value with none being its own base.
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/heap.py [--fn NAME] [--fails] [--emit DIR]
-  [--check] (with --emit: compare with the tree, write nothing)
+`callcres.py` (its leaves) and `callhc.py` (heap contracts) read it (`Fn(k).run()`, `scope_fns()`).
 """
 import sys, os, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import coreir
-import genfiles
 
 D = coreir.load()
 CORE, STABLE, POWS = D['core'], D['stable'], dict(D['pows'])
@@ -312,164 +309,3 @@ class Fn:
 
 def scope_fns():
     return [k for k, (p, b) in CORE.items() if not calls_or_loops(b)]
-
-
-# ---- Lean output: per pack, the certificates and their checks, by groups of packs (`CoreMode/GenOk/<group>.lean`,
-# `genfiles.group_packs`)
-
-GUEST = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'LeanVM', 'Guest'))
-HEADER = genfiles.header('core-mode/heap.py --emit')
-
-
-def pack_of():
-    """Each function's pack and the module of it that defines its `core` (`Pack/<pack>/Core*.lean`: a split body's
-    parts come first, in no order), `(pack, module)`."""
-    import re
-    out = {}
-    for k, bs in coreir.BD.core_blocks().items():
-        has = [(pack, mod) for pack, mod, text in bs if re.search(r'^noncomputable def core : Core\.Fn', text, re.M)]
-        out[k] = has[0] if has else bs[0][:2]
-    return out
-
-
-def lean_cell(c):
-    return '⟨[' + ', '.join(f'({b}, {e})' for b, e in c[0]) + f'], {c[1]}⟩'
-
-
-def lean_wit(w):
-    return f'.{w[0]} {w[1]}'
-
-
-def wrap(items, ind='    ', width=100):
-    """Comma-separated items, several to a line."""
-    lines, cur = [], ''
-    for it in items:
-        if cur and len(ind) + len(cur) + len(it) + 2 > width:
-            lines.append(cur + ',')
-            cur = ''
-        cur = f'{cur}, {it}' if cur else it
-    if cur:
-        lines.append(cur)
-    return ('\n' + ind).join(lines)
-
-
-def lean_cert(f, pre=None):
-    by_d = collections.defaultdict(list)
-    for (d, p, off), w in sorted(f.wit.items()):
-        by_d[d].append(f'({p}, {off}, {lean_wit(w)})')
-    reads = wrap(f'({d}, [{", ".join(rs)}])' for d, rs in sorted(by_d.items()))
-    pre = wrap(lean_cell(c) for c in (f.pre if pre is None else pre))
-    return (f'  sig := {{ pre := data% [{pre}] }}\n'
-            f'  reads := data% [{reads}]\n'
-            f'  res := []\n')
-
-
-def emit(out_dir, res, check=False):
-    """Each pack's part under `out_dir` (`CoreMode/GenOk`), in its group's module, a group with no function left
-    removed (`check`: compared, nothing written; what an older layout wrote, `Gen/<pack>/{Data,Ok}.lean`, is removed
-    too)."""
-    import glob
-    packs = collections.defaultdict(list)
-    po = pack_of()
-    import route
-    R = route.route_sub()
-    for k in sorted(res):
-        if res[k].fail is None:
-            packs[po[k]].append(k)
-    files = {}
-    for (pack, coremod), ks in sorted(packs.items()):
-        ok = HEADER(f'LeanVM.Guest.CoreMode.GenOk.«{pack}»',
-                    f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
-        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapPost\n'
-               f'public import LeanVM.Guest.DataLit\n'
-               f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
-               '\nsection\n\nset_option maxRecDepth 100000\n')
-        data = ''
-        oks = ''
-        for k in ks:
-            post = ''
-            if k in R:
-                cells = wrap(f'({lean_cell(c)}, {lean_wit(w)})' for c, w in R[k]['post'])
-                post = (f'\n'
-                        f'noncomputable def hpost : List (CoreMode.CCell × CoreMode.Wit) :=\n  data% [{cells}]\n')
-            data += (f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n'
-                     f'noncomputable def hcert : CoreMode.HCert where\n'
-                     f'{lean_cert(res[k], R[k]["pre"] if k in R else None)}{post}\nend\nend LeanVM.Guest.Fn.«{k}»\n')
-            st = f'theorem Fn.«{k}».heap_ok : CoreMode.heapOk Fn.«{k}».pows (fun _ ↦ .empty) core hcert = true := '
-            if k in R and R[k]['post']:
-                # its pass run once, to its `ret`, for its guarantees and its heap check (`heapOk_of_postOk`)
-                oks += (f'theorem Fn.«{k}».post_ok : CoreMode.postOk Fn.«{k}».pows hcert hpost core.body = true := '
-                        'by decide +kernel\n' + st + 'CoreMode.heapOk_of_postOk (by decide +kernel) rfl post_ok\n')
-            else:
-                oks += st + 'by decide +kernel\n'
-        ok += (data + '\nend\n\nset_option Elab.async false\n\n'
-               'namespace LeanVM.Guest\n\npublic section\n\n' + oks + '\nend\n\nend LeanVM.Guest\n')
-        files[os.path.join(out_dir, pack + '.lean')] = ok
-    files = genfiles.group_packs(files, out_dir, 'CoreMode.GenOk', HEADER,
-                                 'The heap certificates of the functions of the group\'s packs, and the kernel\'s checks of them.')
-    old = os.path.join(os.path.dirname(os.path.normpath(out_dir)), 'Gen')
-    have = (glob.glob(os.path.join(out_dir, '*.lean')) + glob.glob(os.path.join(old, '*', 'Data.lean')) +
-            glob.glob(os.path.join(old, '*', 'Ok.lean')))
-    stale = genfiles.sync(files, have, check)
-    lines = sum(t.count('\n') for t in files.values())
-    if check:
-        print(f'checked {len(packs)} packs: ' + (f'{len(stale)} stale: {stale[:5]}' if stale else 'up to date'))
-        genfiles.fail_if_stale(stale, check)
-    else:
-        print(f'emitted {len(packs)} packs, {sum(len(v) for v in packs.values())} functions, {lines} lines')
-
-
-def hc_fns():
-    """The functions whose contract is their own heap signature: `hcFlag` true in `callc.py`'s data (checked there,
-    by the check with calls, not here)."""
-    import glob
-    out = set()
-    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenDataC', '*.lean')):
-        for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
-            if 'def hcFlag : Bool := true\n' in blk:
-                out.add(blk.split('»', 1)[0])
-    return out
-
-
-def callc_fns():
-    """The straight functions whose certificate `callc.py` writes (`GenDataC/`; there, not here)."""
-    import glob
-    out = set()
-    for f in glob.glob(os.path.join(GUEST, 'CoreMode', 'GenDataC', '*.lean')):
-        for blk in open(f, encoding='utf-8').read().split('\nnamespace LeanVM.Guest.Fn.«')[1:]:
-            if 'def hcert : CoreMode.HCert' in blk:
-                out.add(blk.split('»', 1)[0])
-    return out
-
-
-def main():
-    only = sys.argv[sys.argv.index('--fn') + 1] if '--fn' in sys.argv else None
-    ks = [only] if only else sorted(set(scope_fns()) - hc_fns() - callc_fns())
-    # each function on its own, in worker processes (`pmap.py`)
-    from pmap import pmap
-    res = dict(zip(ks, pmap(lambda k: Fn(k).run(), ks)))
-    if '--emit' in sys.argv:
-        emit(sys.argv[sys.argv.index('--emit') + 1], res, '--check' in sys.argv)
-    ok = [k for k, f in res.items() if f.fail is None]
-    print(f'no call, no loop: {len(ks)} of {len(CORE)}; heapOk passes: {len(ok)}')
-    print('  failures by cause:', dict(collections.Counter(f.fail[0] + (':' + f.fail[1] if f.fail[0] == 'uncovered' else '')
-                                                          for f in res.values() if f.fail).most_common()))
-    fam = collections.Counter(k.split('__L')[0] for k, f in res.items() if f.fail)
-    print('  failures by family:', dict(fam.most_common()))
-    st = collections.Counter()
-    for f in res.values():
-        st.update(f.stats)
-    print('  events:', dict(st))
-    print('  preconditions:', sum(len(f.pre) for f in res.values() if f.fail is None),
-          'witnesses:', sum(len(f.wit) for f in res.values() if f.fail is None))
-    if '--fails' in sys.argv or only:
-        for k, f in sorted(res.items()):
-            if f.fail:
-                print(' ', k, f.fail)
-    if only:
-        f = res[only]
-        print(f.pre, f.wit)
-
-
-if __name__ == '__main__':
-    main()

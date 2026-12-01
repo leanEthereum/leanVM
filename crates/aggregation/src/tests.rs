@@ -1,9 +1,8 @@
 use super::cells::{count, pack_16_bytes};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
-use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
+use super::guest::{ARTIFACT, load, unified_guest};
 use super::hints::{FORGE, Forgery, Hints};
-use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{CLAIM_GROUP, claim_list_digest, list_split};
 use super::*;
@@ -19,7 +18,6 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
-use zkdsl_compiler::{compile, parse_with_replacements};
 
 use crate::signers_cache::{
     LeanSphincsSigner, LeanXmssSigner, get_lean_sphincs_signers, get_signers, get_signers_for, message, message_for,
@@ -90,13 +88,26 @@ fn assert_forgery_rejected(
     );
 }
 
-/// The guest's helpers under a `main` of their own, compiled at the bytecode size `2^kbc`.
-fn guest_snippet(main: &str, kbc: usize) -> Program {
-    let (helpers, _) = GUEST_SOURCE.split_once("\ndef main():").unwrap();
-    let source = format!("{helpers}\ndef main():\n{main}");
-    Program::from(compile(
-        &parse_with_replacements(&source, &placeholder_map(kbc)).unwrap(),
-    ))
+/// The guest's functions under a `main` of their own (`snippets/*.py`), as
+/// the Lean back end compiled them at the guest's placeholders (`lake exe guest-backend export snippets`).
+fn guest_snippet(name: &str) -> Program {
+    macro_rules! at {
+        ($($n:literal),*) => {
+            match name {
+                $($n => include_str!(concat!("../snippets/", $n, ".txt")),)*
+                _ => panic!("no snippet {name}"),
+            }
+        };
+    }
+    let text = at!(
+        "child_walk",
+        "column_selectors",
+        "da_membership",
+        "grind_check",
+        "level_residual_slow",
+        "list_split"
+    );
+    Program::__from_text(text).unwrap_or_else(|e| panic!("snippets/{name}.txt: {e}"))
 }
 
 #[test]
@@ -111,26 +122,6 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(decode(&le(u64::MAX)), None);
 }
 
-/// The guest compiles to one program, always.
-///
-/// `unified_guest` finds a fixed point by compiling repeatedly and comparing
-/// the result's log size, so a compiler that read a hash seed would not just
-/// produce two incompatible transcripts, it could fail to converge at all.
-/// The small programs in `zkdsl_compiler`'s `determinism` suite pin the
-/// digests; this pins the one program large enough to hit every path that
-/// walks a map. A fixed `kbc` is enough: reproducibility does not depend on
-/// the size being the fixed point.
-#[test]
-fn guest_compiles_reproducibly() {
-    let (one, two) = (compile_guest(20), compile_guest(20));
-    assert_eq!(
-        format!("{:?}", one.prog),
-        format!("{:?}", two.prog),
-        "two compilations of the guest produced different bytecode, \
-             so the compiler is reading a hash seed"
-    );
-}
-
 /// Changing the guest must bump [`PROTOCOL_VERSION`].
 #[test]
 fn protocol_version_pins_the_guest() {
@@ -142,7 +133,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (2, "1e2ebbeb81707552d1105b08c67fb663d162bfb4b416a03b39f8f93b375dc5dc"),
+        (3, "8aeafb11b8552bee806d63c6238ad92bb2a9ad0f29550e2840e7693ec8b9a87f"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -280,28 +271,8 @@ fn forged_opening_hints_are_rejected() {
 
 #[test]
 fn guest_column_selectors_match_native_eq() {
-    let kbc = 18;
-    let guest = guest_snippet(
-        r#"    # The selector tables read whole nibbles of coordinates, zero past the stack.
-    point = HeapBuf(4 * SEL_NIBBLES)
-    hint_witness(point[0:MAX_STACK_LOG], "point")
-    for k in unroll(MAX_STACK_LOG, 4 * SEL_NIBBLES):
-        point[GEN ** k] = 0
-    point1 = HeapBuf(4 * SEL_NIBBLES)
-    for k in unroll(0, 4 * SEL_NIBBLES):
-        point1[GEN ** k] = 1 + point[GEN ** k]
-    sel_eq = selector_tables(point, point1)
-    g_squares = exponent_tables()
-    sel_g = g_squares * GEN ** SIZE_BITS
-    offset = hint_witness("offset")
-    kappa_g = hint_witness("kappa")
-    weight = match(log(kappa_g), range(0, N_COLUMN_LOGS), lambda kappa: column_selector(offset, sel_eq, sel_g, kappa))
-    public = GEN ** 0
-    assert public[1] == weight
-    return
-"#,
-        kbc,
-    );
+    let guest = guest_snippet("column_selectors");
+    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     let mut rng = StdRng::seed_from_u64(813);
     for mu in verifier::min_execution_stacked_log(kbc)..=verifier::MAX_STACKED_LOG {
         let mut point: Vec<F128> = (0..mu)
@@ -466,16 +437,7 @@ fn a_node_passes_on_one_childs_da_root() {
 /// `list_split` itself, not reach the dispatch as a wild jump.
 #[test]
 fn list_split_rejects_a_negative_rest() {
-    let guest = guest_snippet(
-        r#"    n_g = hint_witness("n")
-    bigs, body, rest = list_split(n_g)
-    public = GEN ** 0
-    assert public[1] == body
-    assert public[GEN] == rest
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("list_split");
     let split = |body: F128, rest: F128| {
         let mut hints = Hints::default();
         hints.push("n", vec![count(6)]);
@@ -497,13 +459,7 @@ fn list_split_rejects_a_negative_rest() {
 /// is checked, so this pins that a set bit below the window fails and one at or above it passes.
 #[test]
 fn grind_check_reads_the_low_bits() {
-    let guest = guest_snippet(
-        r#"    word = hint_witness("w")
-    grind_check(word, exponent_tables() * GEN ** WIN_TAB_AT, 3)
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("grind_check");
     let check = |lane: u64| {
         let mut hints = Hints::default();
         hints.push("w", vec![F128::new(lane, 0x0123_4567_89AB_CDEF)]);
@@ -522,35 +478,7 @@ fn grind_check_reads_the_low_bits() {
 /// chain, for runtime query counts n = RES_BATCH b + r.
 #[test]
 fn level_residual_slow_is_the_factored_sum() {
-    let guest = guest_snippet(
-        r#"    lam = hint_witness("lam")
-    lam_n = hint_witness("lam_n")
-    batches_g = hint_witness("batches")
-    rest_g = hint_witness("rest")
-    seed = hint_witness("seed")
-    cs = HeapBuf(GEN ** 5)
-    hint_witness(cs[0:5], "cs")
-    positions = HeapBuf(GEN ** 64)
-    for xq in mul_range(1, batches_g ** RES_BATCH * rest_g):
-        positions[xq] = seed * xq + xq
-    row_d = HeapBuf(GEN ** 5)
-    scale = lam * lam * lam_n
-    for t in unroll(0, 5):
-        b = cs[GEN ** t] * VANISH_INVS_BY_COLS[15 + t]
-        row_d[GEN ** t] = (1 + cs[GEN ** t]) * (1 / b)
-        scale *= b
-    hs = HeapBuf(GEN)
-    hs[GEN ** 0] = 0
-    h, h_high = level_residual(positions, row_d, hs, 1 / lam, batches_g, rest_g, 5, 1, 0)
-    slow = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 1, batches_g, rest_g, 3, 2, 15)
-    off = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 0, batches_g, rest_g, 3, 2, 15)
-    public = GEN ** 0
-    assert public[1] == slow + scale * h
-    assert public[1] == off
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("level_residual_slow");
     let mut rng = StdRng::seed_from_u64(5);
     let mut random = || {
         let (c0, c1) = rand::Rng::random(&mut rng);
@@ -575,20 +503,7 @@ fn level_residual_slow_is_the_factored_sum() {
 /// one row flipped, in either limb, though its root and vector are that matrix's: the row is no codeword.
 #[test]
 fn da_guest_checks_codeword_membership() {
-    let guest = guest_snippet(
-        r#"    byte_bits = HeapBuf(SP_BYTE_VALUES)
-    for v in unroll(0, SP_BYTE_VALUES):
-        byte_bits[GEN ** v] = v
-    r0, r1, z = da_verify(byte_bits)
-    digest = StackBuf(2)
-    keccak([r0, r1], [z, 0], digest)
-    public = GEN ** 0
-    assert public[1] == digest[0]
-    assert public[GEN] == digest[1]
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("da_membership");
     let blobs = da_rows(3, 101);
     let witness = lean_da::BlobMatrix::build(&blobs).unwrap();
     let rows: Vec<Codeword> = (0..blobs.len()).map(|i| *witness.row(i).unwrap()).collect();
@@ -777,19 +692,7 @@ fn aggregate_two_messages() {
 /// would not see it: only the gap's `assert_gpow` does.
 #[test]
 fn a_child_walk_cannot_step_back() {
-    let guest = guest_snippet(
-        r#"    n_c = hint_witness("n")
-    table = HeapBuf(GEN ** 8)
-    hint_witness(table[0:8], "claims")
-    cover = HeapBuf(GEN ** 2)
-    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c)
-    public = GEN ** 0
-    assert public[1] == d0
-    assert public[GEN] == d1
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("child_walk");
     let claim = |i: u64| [1, 2, 3, 4].map(|k| F128::new(i * 7919 + k, k));
     let table: Vec<F128> = [claim(0), claim(1)].concat();
     let walk = |child: &[[F128; 4]], gaps: &[F128]| {
@@ -898,4 +801,16 @@ fn malformed_raw_signatures_are_errors() {
             Some(AggregateError::InvalidSignature)
         );
     }
+}
+
+/// An artefact compiled from other placeholders than its own size's, or whose IV is not its bytecode's, is refused.
+#[test]
+fn a_stale_or_altered_artefact_is_refused() {
+    let (compiler, rest) = ARTIFACT.split_once('\n').unwrap();
+    let (input, rest) = rest.split_once('\n').unwrap();
+    let stale = format!("{compiler}\ninput {}\n{rest}", "0".repeat(64));
+    assert!(load(&stale).unwrap_err().starts_with("stale"));
+    let (iv, rest) = rest.split_once('\n').unwrap();
+    let altered = format!("{compiler}\n{input}\n{iv}\n{}", rest.replacen("\nX ", "\nM ", 1));
+    assert!(load(&altered).unwrap_err().contains("`iv`"));
 }

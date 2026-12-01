@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Guest LeanVM.Core LeanVM.Guest.EndExec
 
 public section
 

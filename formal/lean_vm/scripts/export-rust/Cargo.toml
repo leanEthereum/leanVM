@@ -14,7 +14,6 @@ ignored = ["fiat_shamir", "keccak256"]
 [dependencies]
 isa = { path = "../../../../crates/isa" }
 lean_vm_core = { package = "stable_lean_vm_core", path = "../../../../crates/stable_prover/lean_vm_core" }
-zkdsl_compiler = { path = "../../../../crates/zkdsl_compiler" }
 primitives = { package = "stable_primitives", path = "../../../../crates/stable_prover/primitives" }
 verifier = { path = "../../../../crates/verifier" }
 fiat_shamir = { package = "fiat_shamir_prover", path = "../../../../crates/fiat_shamir_prover" }

@@ -14,7 +14,7 @@ import LeanVM.Guest.Data.ValNames.«sp_wots»
 
 namespace LeanVM.Guest.Lift
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

@@ -6,12 +6,11 @@ callee's its mode signature's (`CoreMode.fitB`, as `callc.py`). The certificate'
 solver (`emitc.solve`) in `infer.py`'s pass at those signatures, which must not grow.
 
 `results()` returns `{name: dict(cert, cs)}` for the functions whose certificate is complete, and the reasons of the
-others. Usage: python3 -I scripts/core-mode/loopcc.py --emit [--check] [--why]"""
+others (`heapall.py` takes them as its first round)."""
 import os, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
-import genfiles  # noqa: E402
 import infer as I  # noqa: E402
 sys.modules.setdefault('infer', I)
 import route, callc, loopc  # noqa: E402
@@ -50,8 +49,9 @@ def candidates(S=None):
     return out
 
 
-def infer_one(k, S):
-    EM = callc._em()
+def own_of(k, S, drop=(), extra=()):
+    """The loop helper's own heap signature (`CoreMode.sigOkLP`), with the guarantees `extra` stated besides and
+    `drop` left out, `(field, item)` (`callc.infer_one`'s)."""
     params, body = CORE[k]
     np = len(params)
     G = S.get(k)
@@ -70,7 +70,7 @@ def infer_one(k, S):
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     G2 = dict(G)
     G2['preP'], G2['postLP'] = [], []
-    # the caller's cells and frame as ghost slots (`CoreMode.loopGl`, `sigOkLP`'s `gl`)
+    # the caller's cells as ghost slots (`CoreMode.loopGl`, `sigOkLP`'s `gl`)
     own = loopc.own_sig(G2, np, ps, callc.gl_of(k) or None)
     # `sigOkLP`: the loop's pointer runs, its preconditions' and its loop's, translated, offsets as they are
     for f, src, kps in (('prePR', G['preP'], ps), ('postPR', G['postLP'], loopc.exp_cells(G))):
@@ -78,10 +78,25 @@ def infer_one(k, S):
             if list(offs) != sorted(set(offs)):
                 raise No('offsets')
             getattr(own, f).append((loopc.run(G, np, r, kps), tuple(offs)))
+    callc.add_guarantees(own, extra)
+    for fld in {f for f, _ in drop}:
+        setattr(own, fld, [x for x in getattr(own, fld) if (fld, x) not in drop])
     if any(p[0] not in own.preR for p in own.prePR) or any(p[0] not in own.postR for p in own.postPR):
         raise No('own pointer run cells')
     if I.loop_params(k)[0] != 0:
         raise No('counter not 0')
+    return own
+
+
+def infer_one(k, S, hcsig=None, drop=(), extra=()):
+    """`hcsig`: callees whose own heap signature their callers name (`callc.infer_one`'s), by stable name. `drop`,
+    `extra`: as `own_of`'s."""
+    EM = callc._em()
+    params, body = CORE[k]
+    np = len(params)
+    G = S[k]
+    own = own_of(k, S, drop, extra)
+    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
     cs = {}
     for s in I.stmts(body[:-2]):
         if s[0] == 'callIf':
@@ -95,6 +110,12 @@ def infer_one(k, S):
             raise No('callee without mode signature')
         if I.callee(f) == k:
             raise No('recursive')
+        if hcsig and I.callee(f) in hcsig:
+            h = hcsig[I.callee(f)].clone()
+            if f in cs and cs[f].key() != h.key():
+                raise No('callee arity')
+            cs[f] = h
+            continue
         # `CoreMode.fitBL`: `callc.py`'s `fitB`; no pointer cell guaranteed (`calleePtrOk`)
         h = callc.callee_sig(Gf, len(s[2]), len(s[3]), ext=False)
         # `fitBL` and `callChk`: no returned word's monomial at a loop's call
@@ -160,9 +181,9 @@ def infer_one(k, S):
             if any(b >= np for b, _ in q[3][0]) or not any(x[0] == 'lt' and x[2] == hi for x in H.res):
                 raise No('linked bound without residual')
     import callcres
-    if H.res and not callcres.res_ok(k, H.res, S):
+    if H.res and not callcres.res_ok(k, H.res):
         raise No('residuals')
-    return dict(cert=H, cs=hs)
+    return dict(cert=H, cs=hs, own=own)
 
 
 def results(verbose=False):
@@ -194,7 +215,6 @@ def _results(verbose=False):
                     finally:
                         I.F.clear()
                         I.F.update({'ptr', 'pfr'})
-                out[k]['text'] = callc.ldata(k, out[k], data=True)
             except No as e:
                 why[str(e).split(':')[0]] += 1
                 if verbose == 'why':
@@ -204,53 +224,3 @@ def _results(verbose=False):
     if verbose:
         print('loops with calls: %d of %d candidates' % (len(out), len(cs)), dict(why.most_common()))
     return out, why
-
-
-# ---- the certificates in `heapOkC`'s format: `GenDataLC/`, by groups of packs
-
-GEN = callc.GEN
-GENWL = os.path.join(os.path.dirname(GEN), 'GenWL')
-GENDLC = os.path.join(os.path.dirname(GEN), 'GenDataLC')
-head = genfiles.header('core-mode/loopcc.py --emit')
-HEADER = """public import LeanVM.Guest.CoreMode.Defs
-public meta import LeanVM.Guest.DataLit
-
-set_option maxRecDepth 100000
-"""
-
-
-def emit(R, check):
-    import heap, glob
-    po = heap.pack_of()
-    packs = collections.defaultdict(list)
-    for k in sorted(R):
-        packs[po[k][0]].append(k)
-    files = {}
-    for pack, ks in sorted(packs.items()):
-        out = [head(f'LeanVM.Guest.CoreMode.GenDataLC.«{pack}»', f'The heap certificates of `{ks[0]}` and '
-                    f"{len(ks) - 1} more (loop helpers with calls), their callees' heap signatures.") + HEADER]
-        for k in ks:
-            out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{R[k]["text"]}'
-                       f'\nend\nend LeanVM.Guest.Fn.«{k}»\n')
-        text = ''.join(out)
-        if 'CoreMode.evR ' in text or 'CoreMode.runR ' in text:
-            # runs of witnesses (`emitc.lwits`)
-            text = text.replace('public import LeanVM.Guest.CoreMode.Defs\n',
-                                'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.WitOf\n', 1)
-        files[os.path.join(GENDLC, pack + '.lean')] = callc.noncomputable(text)
-    # by groups of packs (`genfiles.pack_module`)
-    files = genfiles.group_packs(files, GENDLC, 'CoreMode.GenDataLC', head,
-                                 "The heap certificates of the packs' loop helpers with calls, their callees' heap signatures.")
-    # `Gen/*/DataLC.lean`: the packs' modules before their groups'
-    have = glob.glob(os.path.join(GENDLC, '*.lean')) + glob.glob(os.path.join(GEN, '*', 'DataLC.lean'))
-    # the loop windows this step wrote before the lean items (`GenWL/`): a tree regenerated since loses them
-    have += [q for q in glob.glob(os.path.join(GENWL, '**'), recursive=True) if os.path.isfile(q)]
-    stale = genfiles.sync(files, have, check)
-    print('loopcc: %d functions, %d files, %d lines' % (len(R), len(files), sum(t.count('\n') for t in files.values())) +
-          ((', stale: %d' % len(stale)) if check else ''))
-    genfiles.fail_if_stale(stale, check)
-
-
-if __name__ == '__main__' and '--emit' in sys.argv:
-    R, _ = results('why' if '--why' in sys.argv else True)
-    emit(R, '--check' in sys.argv)

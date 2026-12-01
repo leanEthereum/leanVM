@@ -1,13 +1,12 @@
-"""The guest's core IR and compiled code, read back from the generated data for the core route's
-generators (`formal/notes/core-mode.md`).
+"""The guest's core IR, read back from the generated data (`Pack/*/Core*.lean`) for the core route's generators
+(`formal/notes/core-mode.md`).
 
 `load()` returns a dict: `core`, each core function by stable name, `(params, body)`, statements as tuples
   ('a', atom)              atom = (kind, operands...) as `Core.Atom`, values by number
   ('ite', c, zero, nonzero) ('match', x, arms) ('call', f, args, rets) ('callIf', c, f, args)
   ('dispatch', x, fs, args, rets) ('ret', vs);
-`comp`, each compiled function's code `[(op, [operands])]`, entry, instruction count and certificate cells
-(`Cert.locs`, by value number); `stable`, the stable name of each compiler name; `pows`, the powers of `g`
-by their `K` bits; `jt`, the jump table's targets by cell. Parsed once and cached at `$CORE_MODE_CACHE` (default
+`stable`, the stable name of each function's name; `pows`, the powers of `g` its constants name, by their `K` bits
+(`compiled.pows`). Parsed once and cached at `$CORE_MODE_CACHE` (default
 this tree's `.lake/core-mode-cache.pkl`), with the digest of what the parse reads (`_inputs`): a cache of other inputs
 is parsed again.
 """
@@ -26,8 +25,8 @@ def _inputs():
     `memo.LATE`) and data, the statement's data, and the parsing scripts."""
     guest = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest')
     pats = [os.path.join(guest, 'Pack', '*', '*.lean'), os.path.join(guest, 'Data', '*.lean'),
-            os.path.join(HERE, '..', '..', '..', 'Statement', 'Data', '*.lean'), os.path.join(HERE, 'coreir.py'),
-            os.path.join(HERE, 'compiled.py'), os.path.join(HERE, '..', 'bridge-cert', 'data.py')]
+            os.path.join(HERE, 'coreir.py'), os.path.join(HERE, 'compiled.py'),
+            os.path.join(HERE, '..', 'bridge-cert', 'data.py')]
     h = hashlib.sha256()
     for p in sorted(f for pat in pats for f in glob.glob(pat) if not memo.LATE.search(os.path.abspath(f))):
         h.update(os.path.relpath(p, HERE).encode() + b'\0')
@@ -50,16 +49,7 @@ def load():
     for (k, _), (params, body, nm) in zip(texts.items(), pmap(BD.core_fn, list(texts.values()))):
         fns[k] = (params, body)
         names[nm] = k
-    md = compiled.load()
-    bund = BD.bundles()
-    comp = {}
-    byns = {m['ns']: m for m in md['fns'].values()}
-    for k, b in bund.items():
-        m = byns.get(k)
-        comp[k] = dict(entry=b['entry'], count=b['count'], locs=b['locs'], plumb=b['plumb'],
-                       code=[(op, [int(x) if x.isdigit() else x for x in args]) for op, args in m['code']] if m else None,
-                       nargs=m.get('nargs') if m else None)
-    out = dict(key=key, core=fns, stable=names, comp=comp, pows=md['pows'], hints=md['hints'], jt=md['jt'],
+    out = dict(key=key, core=fns, stable=names, pows=compiled.pows(),
                core_text_lines={k: t.count('\n') for k, t in texts.items()})
     # written whole, then renamed: generators running at once read a complete cache or none
     tmp = '%s.%d' % (CACHE, os.getpid())
@@ -67,5 +57,15 @@ def load():
     with open(tmp, 'wb') as f:
         pickle.dump(out, f)
     os.replace(tmp, CACHE)
+    return out
+
+
+def pack_of():
+    """Each function's pack and the module of it that defines its `core` (`Pack/<pack>/Core*.lean`: a split body's
+    parts come first, in no order), `(pack, module)`."""
+    out = {}
+    for k, bs in BD.core_blocks().items():
+        has = [(pack, mod) for pack, mod, text in bs if re.search(r'^noncomputable def core : Core\.Fn', text, re.M)]
+        out[k] = has[0] if has else bs[0][:2]
     return out
 

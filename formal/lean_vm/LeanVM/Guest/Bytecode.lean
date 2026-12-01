@@ -11,8 +11,8 @@ public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.Bytecode
 import LeanVM.Guest.Fast.Assemble
-meta import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Code
+meta import LeanVM.Compiler.KernelLit
+public import LeanVM.Core.Code
 public import LeanVM.Guest.FunctionTable
 public import Statement.LeanVmGuest
 
@@ -34,6 +34,10 @@ evaluating that one instruction, never the program.
 -/
 
 namespace LeanVM.Guest
+
+
+open LeanVM.Core
+open LeanVM.Core
 
 open LeanVM.Parameters LeanVM.Semantics
 

@@ -27,14 +27,14 @@ formula of them (`digits_exact`, `bitsExp_exact`), and the evaluation writes the
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Main (MemL)
 
 @[expose] public section
 
-attribute [local instance high] LeanVM.Guest.Core.instDecidableEqAtom
+attribute [local instance high] LeanVM.Core.instDecidableEqAtom
 
 /-- A table block's digits hint: block `b`, buffer `w`, table `t`. -/
 def vtDigA (b w t : ℕ) : Atom :=

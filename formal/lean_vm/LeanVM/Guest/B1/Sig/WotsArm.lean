@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsComplete
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The arms, complete
@@ -20,7 +20,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

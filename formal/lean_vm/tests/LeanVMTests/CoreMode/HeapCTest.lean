@@ -1,54 +1,5 @@
-import LeanVM.Guest.CoreMode.Core
 import LeanVM.Guest.CoreMode.HeapC
-import LeanVM.Guest.Data.Pows
-
--- tests/LeanVMTests/CoreMode/FitB.lean
-section
-
-/-!
-# A callee's mode signature against its heap signature, rejected
-
-`fitB G h na nr` (a call's callee on the function route) accepts a mode signature `G` of a callee of heap
-signature `h` only when every mode precondition over the arguments is one of `h`'s, the header cells are
-entry cells, and every heap guarantee is one `G` promises. Each case the kernel must reject sits beside the
-matching accepted one, so the check is not vacuous.
--/
-
-namespace LeanVM.Guest.CoreMode.Test
-
-open LeanVM.Guest LeanVM.Guest.Core
-
-/-- A callee's mode signature: its header and first argument written at entry, nothing else. -/
-def gNone : Mode.Sig :=
-  { pc := 0, entry := [0, 1, 2], self := none, pre := [], preR := [], term := [], ret := [], post := [],
-    postR := [], postL := [], preP := [], postP := [], postLP := [], retV := [], postT := [], postC := [] }
-
-/-- The cell `p·g^0` over the first argument's word, as a mode product and as a heap cell. -/
-def m0 : Mode.Mono := ⟨0, 0, [(.fr 2, 1)]⟩
-
-def c0 : CCell := ⟨[(0, 1)], 0⟩
-
-example : fitB gNone {} 1 0 = true := by decide +kernel
-
--- The header cells must be entry cells.
-example : fitB { gNone with entry := [1, 2] } {} 1 0 = false := by decide +kernel
-
--- A mode precondition over the argument: accepted when the heap signature has it, rejected when not.
-example : fitB { gNone with pre := [m0] } { pre := [c0] } 1 0 = true := by decide +kernel
-
-example : fitB { gNone with pre := [m0] } {} 1 0 = false := by decide +kernel
-
--- A heap guarantee: accepted when the mode signature promises it, rejected when not.
-example : fitB { gNone with post := [m0] } { post := [c0] } 1 0 = true := by decide +kernel
-
-example : fitB gNone { post := [c0] } 1 0 = false := by decide +kernel
-
--- A heap signature with ghost slots needs a pointer base per ghost.
-example : fitB gNone { ghosts := 1 } 1 0 = false := by decide +kernel
-
-end LeanVM.Guest.CoreMode.Test
-
-end
+import LeanVM.Guest.CoreMode.Pows.Global
 
 -- tests/LeanVMTests/CoreMode/HeapCTest.lean
 section
@@ -96,7 +47,7 @@ rejected.
 
 namespace LeanVM.Guest.CoreMode.Test
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Guest LeanVM.Core
 
 set_option linter.style.nameCheck false
 
@@ -269,12 +220,12 @@ def h7 : HCert where
   calls := [[.run 0 []]]
   rets := [[.ev 1]]
 
-theorem loop7_ok : heapOkC Data.powTree (fun _ ↦ h7.sig) loopCopy h7 = true := by
+theorem loop7_ok : heapOkC powTree (fun _ ↦ h7.sig) loopCopy h7 = true := by
   decide +kernel
 
 /-- The point at the counter not written: the store's serial is `1`, not `0`. -/
 theorem loop7_bad :
-    heapOkC Data.powTree (fun _ ↦ h7.sig) loopCopy { h7 with rets := [[.ev 0]] } = false := by
+    heapOkC powTree (fun _ ↦ h7.sig) loopCopy { h7 with rets := [[.ev 0]] } = false := by
   decide +kernel
 
 /-- `__loop0_da_pad`'s certificate. -/
@@ -287,7 +238,7 @@ def h23 : HCert where
   calls := [[]]
   rets := [[.ev 0, .ev 1]]
 
-theorem loop23_ok : heapOkC Data.powTree (fun _ ↦ h23.sig) loopPad h23 = true := by
+theorem loop23_ok : heapOkC powTree (fun _ ↦ h23.sig) loopPad h23 = true := by
   decide +kernel
 
 /-! ## A caller of the guest -/
@@ -304,7 +255,7 @@ def hOR : HCert where
   rets := [[.ev 5, .ev 6, .ev 7]]
 
 theorem openingRound_ok :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.opening_round then hOR.sig else .empty) openingRound hOR =
+    heapOkC powTree (fun g ↦ if g = Fid.opening_round then hOR.sig else .empty) openingRound hOR =
       true := by
   decide +kernel
 
@@ -346,12 +297,12 @@ where
   hFill : HSig := { postR := [⟨⟨[(2, 1)], 0⟩, 1, .val 0, .val 1⟩], «term» := [(.val 0, .val 1)] }
   hReadAll : HSig := { preR := [⟨⟨[(2, 1)], 0⟩, 1, .val 0, .val 1⟩] }
 
-theorem mk_ok : heapOkC Data.powTree sigs mk hMk = true := by decide +kernel
+theorem mk_ok : heapOkC powTree sigs mk hMk = true := by decide +kernel
 
-theorem useMk_ok : heapOkC Data.powTree sigs useMk hUseMk = true := by decide +kernel
+theorem useMk_ok : heapOkC powTree sigs useMk hUseMk = true := by decide +kernel
 
 /-- The second word is not the call's first guarantee. -/
-theorem useMk_bad : heapOkC Data.powTree sigs useMk { hUseMk with reads := [(2, [(1, 1, .ev 0)])] } = false := by
+theorem useMk_bad : heapOkC powTree sigs useMk { hUseMk with reads := [(2, [(1, 1, .ev 0)])] } = false := by
   decide +kernel
 
 /-- The same read after a dispatch of `mk` and `mk`: what both arms guarantee. -/
@@ -361,7 +312,7 @@ def useMk2 : Fn where
   body := [.dispatch (.n 1) [Fid.mk, Fid.mk] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret [.n 3]]
 
 theorem useMk2_ok :
-    heapOkC Data.powTree sigs useMk2 { hUseMk with reads := [(3, [(2, 1, .ev 1)])] } = true := by
+    heapOkC powTree sigs useMk2 { hUseMk with reads := [(3, [(2, 1, .ev 1)])] } = true := by
   decide +kernel
 
 /-- A dispatch of `mk` and an arm `nope` that guarantees nothing, ruled out by the residual `e(x) < 1`
@@ -372,14 +323,14 @@ def useMkX : Fn where
   body := [.dispatch (.n 1) [Fid.mk, Fid.nope] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret [.n 3]]
 
 theorem useMkX_ok :
-    heapOkC Data.powTree sigs useMkX
+    heapOkC powTree sigs useMkX
       { hUseMk with reads := [(3, [(2, 1, .ev 1)])], res := [.lt (.val 1) (.num 1)], calls := [[.skip [0]]] } =
       true := by
   decide +kernel
 
 /-- Without the arm ruled out, the meet is empty. -/
 theorem useMkX_bad :
-    heapOkC Data.powTree sigs useMkX
+    heapOkC powTree sigs useMkX
       { hUseMk with reads := [(3, [(2, 1, .ev 1)])], res := [.lt (.val 1) (.num 1)], calls := [[]] } = false := by
   decide +kernel
 
@@ -402,7 +353,7 @@ def hFill : HCert where
   calls := [[]]
   rets := [[.ev 0]]
 
-theorem fill_ok : heapOkC Data.powTree sigs fill hFill = true := by decide +kernel
+theorem fill_ok : heapOkC powTree sigs fill hFill = true := by decide +kernel
 
 /-- Reads `p·i` for the counter `i` from its start to `n`. -/
 def readAll : Fn where
@@ -422,7 +373,7 @@ def hReadAll : HCert where
   rets := [[]]
 
 theorem readAll_ok :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.readAll then hReadAll.sig else .empty) readAll hReadAll = true := by
+    heapOkC powTree (fun g ↦ if g = Fid.readAll then hReadAll.sig else .empty) readAll hReadAll = true := by
   decide +kernel
 
 /-- Fills `p` up to `n` from `g^0`, reads `p[3]`, then reads it all. -/
@@ -441,11 +392,11 @@ def hUseFill : HCert where
   calls := [[], [.run 0 []]]
   rets := [[]]
 
-theorem useFill_ok : heapOkC Data.powTree sigs useFill hUseFill = true := by decide +kernel
+theorem useFill_ok : heapOkC powTree sigs useFill hUseFill = true := by decide +kernel
 
 /-- The same read by a residual `sub` (the cell is one of the run's), and `readAll`'s `preR` by a `subR`. -/
 theorem useFill_sub :
-    heapOkC Data.powTree sigs useFill { hUseFill with
+    heapOkC powTree sigs useFill { hUseFill with
       reads := [(3, [(1, 3, .run 0 [0])])]
       res := [.sub ⟨[(1, 1)], 3⟩ ⟨⟨[(1, 1)], 0⟩, 1, .num 0, .val 0⟩,
         .subR ⟨⟨[(1, 1)], 0⟩, 1, .num 0, .val 0⟩ ⟨⟨[(1, 1)], 0⟩, 1, .num 0, .val 0⟩]
@@ -454,19 +405,19 @@ theorem useFill_sub :
 
 /-- A `sub` residual of another cell does not place it. -/
 theorem useFill_subBad :
-    heapOkC Data.powTree sigs useFill { hUseFill with
+    heapOkC powTree sigs useFill { hUseFill with
       reads := [(3, [(1, 3, .run 0 [0])])]
       res := [.sub ⟨[(1, 1)], 4⟩ ⟨⟨[(1, 1)], 0⟩, 1, .num 0, .val 0⟩] } = false := by
   decide +kernel
 
 /-- `readAll`'s `preR` split at index `3` (`cat`): the points below by `pts`, the rest by the run. -/
 theorem useFill_cat :
-    heapOkC Data.powTree sigs useFill
+    heapOkC powTree sigs useFill
       { hUseFill with calls := [[], [.cat 3, .pts, .run 0 [0], .run 0 [0], .run 0 [0], .run 0 [0]]] } = true := by
   decide +kernel
 
 /-- Without the residual the index is not known in the run. -/
-theorem useFill_bad : heapOkC Data.powTree sigs useFill { hUseFill with reads := [(3, [(1, 3, .run 0 [])])] } = false := by
+theorem useFill_bad : heapOkC powTree sigs useFill { hUseFill with reads := [(3, [(1, 3, .run 0 [])])] } = false := by
   decide +kernel
 
 /-- Enters `fill` through a `callIf` guarded by `c = g^0 + n`, then reads it all. -/
@@ -485,11 +436,11 @@ def hUseFillIf : HCert where
   calls := [[], [.run 0 []]]
   rets := [[]]
 
-theorem useFillIf_ok : heapOkC Data.powTree sigs useFillIf hUseFillIf = true := by decide +kernel
+theorem useFillIf_ok : heapOkC powTree sigs useFillIf hUseFillIf = true := by decide +kernel
 
 /-- A guard that is not the run's bounds' sum pushes nothing. -/
 theorem useFillIf_bad :
-    heapOkC Data.powTree sigs { useFillIf with body := [.atom (.const (.n 2) (word 1 0)),
+    heapOkC powTree sigs { useFillIf with body := [.atom (.const (.n 2) (word 1 0)),
       .atom (.add (.n 3) (.n 2) (.n 1)), .callIf (.n 3) Fid.fill [.n 2, .n 0, .n 1], .call Fid.readAll [.n 2, .n 0, .n 1] [],
       .ret []] } hUseFillIf = false := by
   decide +kernel
@@ -510,11 +461,11 @@ def hUseFillX : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem useFillX_ok : heapOkC Data.powTree sigs useFillX hUseFillX = true := by decide +kernel
+theorem useFillX_ok : heapOkC powTree sigs useFillX hUseFillX = true := by decide +kernel
 
 /-- `e(x) < e(n)` does not place `x + 3`. -/
 theorem useFillX_bad :
-    heapOkC Data.powTree sigs useFillX { hUseFillX with reads := [(5, [(4, 0, .run 0 [0])]), (6, [(4, 3, .run 0 [0])])] } =
+    heapOkC powTree sigs useFillX { hUseFillX with reads := [(5, [(4, 0, .run 0 [0])]), (6, [(4, 3, .run 0 [0])])] } =
       false := by
   decide +kernel
 
@@ -534,11 +485,11 @@ def hOff2 : HCert where
   res := []
   rets := [[]]
 
-theorem off2_ok : heapOkC Data.powTree (fun _ ↦ .empty) off2 hOff2 = true := by decide +kernel
+theorem off2_ok : heapOkC powTree (fun _ ↦ .empty) off2 hOff2 = true := by decide +kernel
 
 /-- The returned word is not `p·g^3`. -/
 theorem off2_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty) off2 { hOff2 with sig := { hOff2.sig with retM := [(0, ⟨[(0, 1)], 3⟩)] } } =
+    heapOkC powTree (fun _ ↦ .empty) off2 { hOff2 with sig := { hOff2.sig with retM := [(0, ⟨[(0, 1)], 3⟩)] } } =
       false := by
   decide +kernel
 
@@ -557,11 +508,11 @@ def hUseOff2 : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem useOff2_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.off2 then hOff2.sig else .empty) useOff2 hUseOff2 = true := by
+theorem useOff2_ok : heapOkC powTree (fun g ↦ if g = Fid.off2 then hOff2.sig else .empty) useOff2 hUseOff2 = true := by
   decide +kernel
 
 /-- Without `off2`'s `retM` the returned word is its own base. -/
-theorem useOff2_bad : heapOkC Data.powTree (fun _ ↦ .empty) useOff2 hUseOff2 = false := by decide +kernel
+theorem useOff2_bad : heapOkC powTree (fun _ ↦ .empty) useOff2 hUseOff2 = false := by decide +kernel
 
 /-- The same through a `dispatch` of `off2` and `off2`: the monomial both arms give. -/
 def useOff2D : Fn where
@@ -570,7 +521,7 @@ def useOff2D : Fn where
   body := [.dispatch (.n 1) [Fid.off2, Fid.off2] [.n 0] [.n 2], .atom (.load (.n 3) (.n 2) 1), .ret []]
 
 theorem useOff2D_ok :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.off2 then hOff2.sig else .empty) useOff2D
+    heapOkC powTree (fun g ↦ if g = Fid.off2 then hOff2.sig else .empty) useOff2D
       { hUseOff2 with reads := [(3, [(2, 1, .pre 0)])] } = true := by
   decide +kernel
 
@@ -590,14 +541,14 @@ def hHvf : HCert where
   rets := [[]]
   hvs := [3]
 
-theorem hvf_ok : heapOkC Data.powTree (fun _ ↦ .empty) hvf hHvf = true := by decide +kernel
+theorem hvf_ok : heapOkC powTree (fun _ ↦ .empty) hvf hHvf = true := by decide +kernel
 
 /-- Not listed, the word read is its own base. -/
-theorem hvf_unlisted : heapOkC Data.powTree (fun _ ↦ .empty) hvf { hHvf with hvs := [] } = false := by decide +kernel
+theorem hvf_unlisted : heapOkC powTree (fun _ ↦ .empty) hvf { hHvf with hvs := [] } = false := by decide +kernel
 
 /-- The read through the word read is not `p·g^2`. -/
 theorem hvf_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty) hvf { hHvf with sig := { pre := [⟨[(0, 1)], 2⟩] } } = false := by
+    heapOkC powTree (fun _ ↦ .empty) hvf { hHvf with sig := { pre := [⟨[(0, 1)], 2⟩] } } = false := by
   decide +kernel
 
 /-- Computes `d = p·g^3`, divides it by `g` (`mul d q g`), reads `q[0]`. -/
@@ -615,10 +566,10 @@ def hDivf : HCert where
   rets := [[]]
   divs := [4]
 
-theorem divf_ok : heapOkC Data.powTree (fun _ ↦ .empty) divf hDivf = true := by decide +kernel
+theorem divf_ok : heapOkC powTree (fun _ ↦ .empty) divf hDivf = true := by decide +kernel
 
 /-- Not listed, the quotient is its own base. -/
-theorem divf_bad : heapOkC Data.powTree (fun _ ↦ .empty) divf { hDivf with divs := [] } = false := by decide +kernel
+theorem divf_bad : heapOkC powTree (fun _ ↦ .empty) divf { hDivf with divs := [] } = false := by decide +kernel
 
 
 /-! ## Pointer facts -/
@@ -638,7 +589,7 @@ def hMkp : HCert where
   res := []
   rets := [[.ev 2, .word 2, .ev 0, .ev 1]]
 
-theorem mkp_ok : heapOkC Data.powTree (fun _ ↦ .empty) mkp hMkp = true := by decide +kernel
+theorem mkp_ok : heapOkC powTree (fun _ ↦ .empty) mkp hMkp = true := by decide +kernel
 
 /-- Calls `mkp`, loads `p[0]`, reads the second cell past it. -/
 def usep : Fn where
@@ -654,12 +605,12 @@ def hUsep : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem usep_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.mkp then hMkp.sig else .empty) usep hUsep = true := by
+theorem usep_ok : heapOkC powTree (fun g ↦ if g = Fid.mkp then hMkp.sig else .empty) usep hUsep = true := by
   decide +kernel
 
 /-- The third cell past the pointer is not in the fact. -/
 theorem usep_bad :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.mkp then hMkp.sig else .empty)
+    heapOkC powTree (fun g ↦ if g = Fid.mkp then hMkp.sig else .empty)
       { usep with body := [.call Fid.mkp [.n 0] [], .atom (.load (.n 1) (.n 0) 0), .atom (.load (.n 2) (.n 1) 2),
         .ret []] } { hUsep with reads := [(1, [(0, 0, .ev 0)]), (2, [(1, 2, .pf 1)])] } = false := by
   decide +kernel
@@ -677,7 +628,7 @@ def hRdp : HCert where
   res := []
   rets := [[]]
 
-theorem rdp_ok : heapOkC Data.powTree (fun _ ↦ .empty) rdp hRdp = true := by decide +kernel
+theorem rdp_ok : heapOkC powTree (fun _ ↦ .empty) rdp hRdp = true := by decide +kernel
 
 /-- A caller meeting `rdp`'s pointer run cell by cell (`pts`): each `p[j]` holds a pointer to a written
 cell, the words stored by the caller. -/
@@ -698,7 +649,7 @@ def hCallRdp : HCert where
   rets := [[]]
 
 theorem callRdp_ok :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.rdp then hRdp.sig else .empty) callRdp hCallRdp = true := by
+    heapOkC powTree (fun g ↦ if g = Fid.rdp then hRdp.sig else .empty) callRdp hCallRdp = true := by
   decide +kernel
 
 /-! ## Ghost words -/
@@ -718,15 +669,15 @@ def hRdg : HCert where
   res := [.subR ⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 2⟩ ⟨⟨[(1048576, 1)], 0⟩, 1, .num 0, .val 1048577⟩]
   rets := [[]]
 
-theorem rdg_ok : heapOkC Data.powTree (fun _ ↦ .empty) rdg hRdg = true := by decide +kernel
+theorem rdg_ok : heapOkC powTree (fun _ ↦ .empty) rdg hRdg = true := by decide +kernel
 
 /-- One ghost only: the run's bound (slot `2`) names no word. -/
-theorem rdg_one : heapOkC Data.powTree (fun _ ↦ .empty) rdg { hRdg with sig := { hRdg.sig with ghosts := 1 } } = false := by
+theorem rdg_one : heapOkC powTree (fun _ ↦ .empty) rdg { hRdg with sig := { hRdg.sig with ghosts := 1 } } = false := by
   decide +kernel
 
 /-- A body naming a ghost's value is refused. -/
 theorem rdg_named :
-    heapOkC Data.powTree (fun _ ↦ .empty) { rdg with body := [.atom (.load (.n 1) (.n 0) 0),
+    heapOkC powTree (fun _ ↦ .empty) { rdg with body := [.atom (.load (.n 1) (.n 0) 0),
       .atom (.load (.n 1048576) (.n 0) 1), .ret []] } hRdg = false := by
   decide +kernel
 
@@ -746,23 +697,23 @@ def hUseG : HCert where
   rets := [[]]
   gargs := [(Fid.rdg, [1], [⟨[(0, 1)], 0⟩, ⟨[(2, 1)], 0⟩])]
 
-theorem useG_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG hUseG = true := by
+theorem useG_ok : heapOkC powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG hUseG = true := by
   decide +kernel
 
 /-- Ghost words not named: `rdg`'s two ghosts get none. -/
 theorem useG_none :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG { hUseG with gargs := [] } = false := by
+    heapOkC powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG { hUseG with gargs := [] } = false := by
   decide +kernel
 
 /-- Ghost words named for another call (other arguments): none for this one. -/
 theorem useG_key :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG
+    heapOkC powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG
       { hUseG with gargs := [(Fid.rdg, [0], [⟨[(0, 1)], 0⟩, ⟨[(2, 1)], 0⟩])] } = false := by
   decide +kernel
 
 /-- Another object (`c`'s own run): not a run in scope. -/
 theorem useG_bad :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG
+    heapOkC powTree (fun g ↦ if g = Fid.rdg then hRdg.sig else .empty) useG
       { hUseG with gargs := [(Fid.rdg, [1], [⟨[(1, 1)], 0⟩, ⟨[(2, 1)], 0⟩])] } = false := by
   decide +kernel
 
@@ -786,12 +737,12 @@ def hRdl : HCert where
   rets := [[]]
   gargs := [(Fid.rdl, [9, 1, 2], [⟨[(1048576, 1)], 0⟩, ⟨[(1048577, 1)], 0⟩])]
 
-theorem rdl_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.rdl then hRdl.sig else .empty) rdl hRdl = true := by
+theorem rdl_ok : heapOkC powTree (fun g ↦ if g = Fid.rdl then hRdl.sig else .empty) rdl hRdl = true := by
   decide +kernel
 
 /-- The tail call's ghosts swapped: its precondition is another run. -/
 theorem rdl_bad :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.rdl then hRdl.sig else .empty) rdl
+    heapOkC powTree (fun g ↦ if g = Fid.rdl then hRdl.sig else .empty) rdl
       { hRdl with gargs := [(Fid.rdl, [9, 1, 2], [⟨[(1048577, 1)], 0⟩, ⟨[(1048576, 1)], 0⟩])] } = false := by
   decide +kernel
 
@@ -813,11 +764,11 @@ def hJoinf : HCert where
   res := []
   rets := [[]]
 
-theorem joinf_ok : heapOkC Data.powTree (fun _ ↦ .empty) joinf hJoinf = true := by decide +kernel
+theorem joinf_ok : heapOkC powTree (fun _ ↦ .empty) joinf hJoinf = true := by decide +kernel
 
 /-- `p[1]`, stored in the second branch only, is not written after the join. -/
 theorem joinf_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty)
+    heapOkC powTree (fun _ ↦ .empty)
       { joinf with body := [.atom (.const (.n 2) (word 0 0)),
         .ite (.n 1) [.atom (.load (.n 2) (.n 0) 0)] [.atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 2) (.n 0) 1)],
         .atom (.load (.n 3) (.n 0) 1), .ret []] }
@@ -840,11 +791,11 @@ def hJoinm : HCert where
   res := []
   rets := [[], []]
 
-theorem joinm_ok : heapOkC Data.powTree (fun _ ↦ .empty) joinm hJoinm = true := by decide +kernel
+theorem joinm_ok : heapOkC powTree (fun _ ↦ .empty) joinm hJoinm = true := by decide +kernel
 
 /-- `p[1]`, stored in the second arm only, is not written after the `match`. -/
 theorem joinm_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty)
+    heapOkC powTree (fun _ ↦ .empty)
       { joinm with body := [.atom (.const (.n 2) (word 0 0)),
         .match_ (.n 1) [[.atom (.load (.n 2) (.n 0) 0)], [.atom (.load (.n 2) (.n 0) 1), .atom (.load (.n 2) (.n 0) 0)],
           [.ret []]],
@@ -854,7 +805,7 @@ theorem joinm_bad :
 
 /-- An `if` whose first branch returns: the second branch's store is written after it. -/
 theorem joinr_ok :
-    heapOkC Data.powTree (fun _ ↦ .empty)
+    heapOkC powTree (fun _ ↦ .empty)
       { joinf with body := [.atom (.const (.n 2) (word 0 0)), .ite (.n 1) [.ret []] [.atom (.load (.n 2) (.n 0) 1)],
         .atom (.load (.n 3) (.n 0) 1), .ret []] }
       { hJoinf with reads := [(3, [(0, 1, .ev 0)])], rets := [[], []] } = true := by
@@ -881,11 +832,11 @@ def hUseDp : HCert where
 def sigsP (g : FnId) : HSig :=
   if g = Fid.mkp then hMkp.sig else if g = Fid.mkq then { post := [⟨[(0, 1)], 0⟩] } else .empty
 
-theorem useDp_ok : heapOkC Data.powTree sigsP useDp hUseDp = true := by decide +kernel
+theorem useDp_ok : heapOkC powTree sigsP useDp hUseDp = true := by decide +kernel
 
 /-- An arm without the pointer fact: not in the meet. -/
 theorem useDp_bad :
-    heapOkC Data.powTree sigsP { useDp with body := [.dispatch (.n 1) [Fid.mkp, Fid.mkq] [.n 0] [],
+    heapOkC powTree sigsP { useDp with body := [.dispatch (.n 1) [Fid.mkp, Fid.mkq] [.n 0] [],
       .atom (.load (.n 2) (.n 0) 0), .atom (.load (.n 3) (.n 2) 1), .ret []] } hUseDp = false := by
   decide +kernel
 
@@ -912,17 +863,17 @@ def hUseCd : HCert where
   calls := [[], [.ev 0, .ev 0]]
   rets := [[]]
 
-theorem useCd_ok : heapOkC Data.powTree sigsC useCd hUseCd = true := by decide +kernel
+theorem useCd_ok : heapOkC powTree sigsC useCd hUseCd = true := by decide +kernel
 
 /-- The arms swapped: arm `0` needs `p[1]`, which arm `0` of the first did not write. -/
 theorem useCd_swap :
-    heapOkC Data.powTree sigsC { useCd with body := [.dispatch (.n 1) [Fid.wa, Fid.wb] [.n 0] [],
+    heapOkC powTree sigsC { useCd with body := [.dispatch (.n 1) [Fid.wa, Fid.wb] [.n 0] [],
       .dispatch (.n 1) [Fid.rb, Fid.ra] [.n 0] [], .ret []] } hUseCd = false := by
   decide +kernel
 
 /-- Another selector: nothing under it. -/
 theorem useCd_other :
-    heapOkC Data.powTree sigsC { useCd with body := [.dispatch (.n 1) [Fid.wa, Fid.wb] [.n 0] [],
+    heapOkC powTree sigsC { useCd with body := [.dispatch (.n 1) [Fid.wa, Fid.wb] [.n 0] [],
       .dispatch (.n 2) [Fid.ra, Fid.rb] [.n 0] [], .ret []] } hUseCd = false := by
   decide +kernel
 
@@ -948,16 +899,16 @@ def hUseM : HCert where
   calls := [[], [.mrg 2 [0], .run 0 [], .run 1 []]]
   rets := [[]]
 
-theorem useM_ok : heapOkC Data.powTree sigsM useM hUseM = true := by decide +kernel
+theorem useM_ok : heapOkC powTree sigsM useM hUseM = true := by decide +kernel
 
 /-- Without a fact giving `n` an exponent, no merge. -/
 theorem useM_noexp :
-    heapOkC Data.powTree sigsM useM { hUseM with calls := [[], [.mrg 2 [], .run 0 [], .run 1 []]] } = false := by
+    heapOkC powTree sigsM useM { hUseM with calls := [[], [.mrg 2 [], .run 0 [], .run 1 []]] } = false := by
   decide +kernel
 
 /-- The residues in the wrong order. -/
 theorem useM_bad :
-    heapOkC Data.powTree sigsM useM { hUseM with calls := [[], [.mrg 2 [0], .run 1 [], .run 0 []]] } = false := by
+    heapOkC powTree sigsM useM { hUseM with calls := [[], [.mrg 2 [0], .run 1 [], .run 0 []]] } = false := by
   decide +kernel
 
 /-! ## Words at return -/
@@ -976,11 +927,11 @@ def hMkv : HCert where
   res := []
   rets := [[.ev 0]]
 
-theorem mkv_ok : heapOkC Data.powTree (fun _ ↦ .empty) mkv hMkv = true := by decide +kernel
+theorem mkv_ok : heapOkC powTree (fun _ ↦ .empty) mkv hMkv = true := by decide +kernel
 
 /-- The word stored is not `p·g^2`. -/
 theorem mkv_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty) mkv { hMkv with sig := { hMkv.sig with postV := [(0, ⟨[(0, 1)], 2⟩)] } } =
+    heapOkC powTree (fun _ ↦ .empty) mkv { hMkv with sig := { hMkv.sig with postV := [(0, ⟨[(0, 1)], 2⟩)] } } =
       false := by
   decide +kernel
 
@@ -1000,12 +951,12 @@ def hUseV : HCert where
   rets := [[]]
   hvs := [1]
 
-theorem useV_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.mkv then hMkv.sig else .empty) useV hUseV = true := by
+theorem useV_ok : heapOkC powTree (fun g ↦ if g = Fid.mkv then hMkv.sig else .empty) useV hUseV = true := by
   decide +kernel
 
 /-- Without `mkv`'s `postV`, the word read is its own base. -/
 theorem useV_bad :
-    heapOkC Data.powTree (fun g ↦ if g = Fid.mkv then { post := [⟨[(0, 1)], 0⟩] } else .empty) useV hUseV = false := by
+    heapOkC powTree (fun g ↦ if g = Fid.mkv then { post := [⟨[(0, 1)], 0⟩] } else .empty) useV hUseV = false := by
   decide +kernel
 
 /-! ## Branch paths (round 4) -/
@@ -1024,17 +975,17 @@ def hArmRd : HCert where
   res := []
   rets := [[]]
 
-theorem armRd_ok : heapOkC Data.powTree (fun _ ↦ .empty) armRd hArmRd = true := by decide +kernel
+theorem armRd_ok : heapOkC powTree (fun _ ↦ .empty) armRd hArmRd = true := by decide +kernel
 
 /-- `p[2]` in arm `2`: past the run. -/
 theorem armRd_past :
-    heapOkC Data.powTree (fun _ ↦ .empty) { armRd with body := [.match_ (.n 1) [[], [], [.atom (.load (.n 2) (.n 0) 2)]],
+    heapOkC powTree (fun _ ↦ .empty) { armRd with body := [.match_ (.n 1) [[], [], [.atom (.load (.n 2) (.n 0) 2)]],
       .ret []] } { hArmRd with reads := [(2, [(0, 2, .run 0 [])])] } = false := by
   decide +kernel
 
 /-- `p[1]` in arm `1`: past the run there. -/
 theorem armRd_arm1 :
-    heapOkC Data.powTree (fun _ ↦ .empty) { armRd with body := [.match_ (.n 1) [[], [.atom (.load (.n 2) (.n 0) 1)], []],
+    heapOkC powTree (fun _ ↦ .empty) { armRd with body := [.match_ (.n 1) [[], [.atom (.load (.n 2) (.n 0) 1)], []],
       .ret []] } hArmRd = false := by
   decide +kernel
 
@@ -1052,11 +1003,11 @@ def hIfRd : HCert where
   res := [.under [.zero 1] (.lt (.num 5) (.val 2))]
   rets := [[]]
 
-theorem ifRd_ok : heapOkC Data.powTree (fun _ ↦ .empty) ifRd hIfRd = true := by decide +kernel
+theorem ifRd_ok : heapOkC powTree (fun _ ↦ .empty) ifRd hIfRd = true := by decide +kernel
 
 /-- The read on the other side, where the residual is not asked. -/
 theorem ifRd_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty) { ifRd with body := [.ite (.n 1) [] [.atom (.load (.n 3) (.n 0) 5)], .ret []] }
+    heapOkC powTree (fun _ ↦ .empty) { ifRd with body := [.ite (.n 1) [] [.atom (.load (.n 3) (.n 0) 5)], .ret []] }
       hIfRd = false := by
   decide +kernel
 
@@ -1080,23 +1031,23 @@ def hZDup : HCert where
   rets := [[.empty], [.run 0 []]]
   dups := [3]
 
-theorem zDup_ok : heapOkC Data.powTree sigsZ zDup hZDup = true := by decide +kernel
+theorem zDup_ok : heapOkC powTree sigsZ zDup hZDup = true := by decide +kernel
 
 /-- Without `dups`, one `ret` after the join: neither branch's witness holds there. -/
-theorem zDup_nodup : heapOkC Data.powTree sigsZ zDup { hZDup with dups := [], rets := [[.empty]] } = false := by
+theorem zDup_nodup : heapOkC powTree sigsZ zDup { hZDup with dups := [], rets := [[.empty]] } = false := by
   decide +kernel
 
-theorem zDup_nodup2 : heapOkC Data.powTree sigsZ zDup { hZDup with dups := [], rets := [[.run 0 []]] } = false := by
+theorem zDup_nodup2 : heapOkC powTree sigsZ zDup { hZDup with dups := [], rets := [[.run 0 []]] } = false := by
   decide +kernel
 
 /-- The call in the zero branch: the other branch's run is not empty (no equation there). -/
-theorem zDup_bad : heapOkC Data.powTree sigsZ
+theorem zDup_bad : heapOkC powTree sigsZ
     { zDup with body := [.atom (.const (.n 2) (word 1 0)), .atom (.add (.n 3) (.n 1) (.n 2)),
       .ite (.n 3) [.call Fid.fillN [.n 0, .n 1] []] [], .ret []] } { hZDup with rets := [[.run 0 []], [.empty]] } = false := by
   decide +kernel
 
 /-- The guard's sum not over the bounds: `n + p = 0` makes no run of `p·g^[0, e(n))` empty. -/
-theorem zDup_bad2 : heapOkC Data.powTree sigsZ
+theorem zDup_bad2 : heapOkC powTree sigsZ
     { zDup with body := [.atom (.add (.n 3) (.n 1) (.n 0)), .ite (.n 3) [] [.call Fid.fillN [.n 0, .n 1] []], .ret []] }
     hZDup = false := by
   decide +kernel
@@ -1114,15 +1065,15 @@ def hAppRd : HCert where
   res := [.lt (.val 2) (.mono ⟨[(1, 1)], 1⟩)]
   rets := [[]]
 
-theorem appRd_ok : heapOkC Data.powTree (fun _ ↦ .empty) appRd hAppRd = true := by decide +kernel
+theorem appRd_ok : heapOkC powTree (fun _ ↦ .empty) appRd hAppRd = true := by decide +kernel
 
 /-- Without the next point. -/
-theorem appRd_nopt : heapOkC Data.powTree (fun _ ↦ .empty) appRd
+theorem appRd_nopt : heapOkC powTree (fun _ ↦ .empty) appRd
     { hAppRd with sig := { preR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .val 1⟩] } } = false := by
   decide +kernel
 
 /-- The index up to two past the run: `p·n·g` is not written. -/
-theorem appRd_far : heapOkC Data.powTree (fun _ ↦ .empty) appRd
+theorem appRd_far : heapOkC powTree (fun _ ↦ .empty) appRd
     { hAppRd with res := [.lt (.val 2) (.mono ⟨[(1, 1)], 2⟩)] } = false := by
   decide +kernel
 
@@ -1139,10 +1090,10 @@ def hMrgLe : HCert where
   res := [.lt (.val 2) (.mono ⟨[(1, 2)], 1⟩), .lt (.val 1) (.num 100)]
   rets := [[.mrgE 2 ⟨[(1, 1)], 0⟩ [0, 1], .run 0 [], .run 1 []]]
 
-theorem mrgLe_ok : heapOkC Data.powTree (fun _ ↦ .empty) mrgLe hMrgLe = true := by decide +kernel
+theorem mrgLe_ok : heapOkC powTree (fun _ ↦ .empty) mrgLe hMrgLe = true := by decide +kernel
 
 /-- `e(m) ≤ 2·e(n) + 1` is not enough. -/
-theorem mrgLe_bad : heapOkC Data.powTree (fun _ ↦ .empty) mrgLe
+theorem mrgLe_bad : heapOkC powTree (fun _ ↦ .empty) mrgLe
     { hMrgLe with res := [.lt (.val 2) (.mono ⟨[(1, 2)], 2⟩), .lt (.val 1) (.num 100)] } = false := by
   decide +kernel
 
@@ -1165,13 +1116,13 @@ def hKeepF : HCert where
   calls := [[.keep 0 ⟨[(0, 1)], 0⟩ ⟨[], 0⟩ ⟨[], 1⟩, .pts, .ev 0]]
   rets := [[.run 0 []]]
 
-theorem keepF_ok : heapOkC Data.powTree sigsFE keepF hKeepF = true := by decide +kernel
+theorem keepF_ok : heapOkC powTree sigsFE keepF hKeepF = true := by decide +kernel
 
 /-- Not kept: nothing in scope at the `ret`. -/
-theorem keepF_nokeep : heapOkC Data.powTree sigsFE keepF { hKeepF with calls := [[]] } = false := by decide +kernel
+theorem keepF_nokeep : heapOkC powTree sigsFE keepF { hKeepF with calls := [[]] } = false := by decide +kernel
 
 /-- Kept as another run: `p·g` is not `p·n` where `n = 1`. -/
-theorem keepF_bad : heapOkC Data.powTree sigsFE keepF
+theorem keepF_bad : heapOkC powTree sigsFE keepF
     { hKeepF with calls := [[.keep 0 ⟨[(0, 1)], 1⟩ ⟨[], 0⟩ ⟨[], 1⟩, .pts, .ev 0]] } = false := by
   decide +kernel
 
@@ -1187,10 +1138,10 @@ def hHintR : HCert where
   res := []
   rets := [[.run 0 []]]
 
-theorem hintR_ok : heapOkC Data.powTree (fun _ ↦ .empty) hintR hHintR = true := by decide +kernel
+theorem hintR_ok : heapOkC powTree (fun _ ↦ .empty) hintR hHintR = true := by decide +kernel
 
 /-- One cell more than written. -/
-theorem hintR_bad : heapOkC Data.powTree (fun _ ↦ .empty) hintR
+theorem hintR_bad : heapOkC powTree (fun _ ↦ .empty) hintR
     { hHintR with sig := { postR := [⟨⟨[(0, 1)], 0⟩, 1, .num 0, .num 2049⟩] } } = false := by
   decide +kernel
 
@@ -1213,18 +1164,18 @@ def hArmCall : HCert where
   calls := [[.run 0 [0]], [.run 0 [1]]]
   rets := [[]]
 
-theorem armCall_ok : heapOkC Data.powTree sigsB armCall hArmCall = true := by decide +kernel
+theorem armCall_ok : heapOkC powTree sigsB armCall hArmCall = true := by decide +kernel
 
 /-- The dispatch's residual asked in arm `0`: not in arm `1`. -/
 theorem armCall_bad :
-    heapOkC Data.powTree sigsB armCall
+    heapOkC powTree sigsB armCall
       { hArmCall with res := [.under [.arm 1 0] (.lt (.num 2) (.val 2)), .under [.nonzero 1] (.lt (.num 2) (.val 2))] } =
       false := by
   decide +kernel
 
 /-- The `callIf`'s residual asked where `x = 0`. -/
 theorem armCall_bad2 :
-    heapOkC Data.powTree sigsB armCall
+    heapOkC powTree sigsB armCall
       { hArmCall with res := [.under [.arm 1 1] (.lt (.num 2) (.val 2)), .under [.zero 1] (.lt (.num 2) (.val 2))] } =
       false := by
   decide +kernel
@@ -1245,16 +1196,16 @@ def hPm : HCert where
   res := [.subP ⟨[(0, 1)], 0⟩ [⟨[(0, 1), (1, 1)], 0⟩, ⟨[(0, 1), (2, 1)], 0⟩]]
   rets := [[]]
 
-theorem pm_ok : heapOkC Data.powTree (fun _ ↦ .empty) pm hPm = true := by decide +kernel
+theorem pm_ok : heapOkC powTree (fun _ ↦ .empty) pm hPm = true := by decide +kernel
 
 /-- The serials swapped. -/
-theorem pm_swap : heapOkC Data.powTree (fun _ ↦ .empty) pm { hPm with reads := [(6, [(0, 0, .perm 0 [1, 0])])] } =
+theorem pm_swap : heapOkC powTree (fun _ ↦ .empty) pm { hPm with reads := [(6, [(0, 0, .perm 0 [1, 0])])] } =
     false := by
   decide +kernel
 
 /-- A residual about another cell. -/
 theorem pm_other :
-    heapOkC Data.powTree (fun _ ↦ .empty) pm
+    heapOkC powTree (fun _ ↦ .empty) pm
       { hPm with res := [.subP ⟨[(0, 1)], 1⟩ [⟨[(0, 1), (1, 1)], 0⟩, ⟨[(0, 1), (2, 1)], 0⟩]] } = false := by
   decide +kernel
 
@@ -1278,16 +1229,16 @@ def hPrp : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem prp_ok : heapOkC Data.powTree sigsR prp hPrp = true := by decide +kernel
+theorem prp_ok : heapOkC powTree sigsR prp hPrp = true := by decide +kernel
 
 /-- No exponent for the upper bound. -/
-theorem prp_noexp : heapOkC Data.powTree sigsR prp { hPrp with reads := [(4, [(3, 0, .prep 0 (.ev 0) [])])] } =
+theorem prp_noexp : heapOkC powTree sigsR prp { hPrp with reads := [(4, [(3, 0, .prep 0 (.ev 0) [])])] } =
     false := by
   decide +kernel
 
 /-- The read one past: `p·n·g`. -/
 theorem prp_past :
-    heapOkC Data.powTree sigsR { prp with body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 0) 0),
+    heapOkC powTree sigsR { prp with body := [.atom (.const (.n 2) (word 0 0)), .atom (.load (.n 2) (.n 0) 0),
       .call Fid.fillR [.n 0, .n 1] [], .atom (.mul (.n 3) (.n 0) (.n 1)), .atom (.load (.n 4) (.n 3) 1), .ret []] }
       { hPrp with reads := [(4, [(3, 1, .prep 0 (.ev 0) [0])])] } = false := by
   decide +kernel
@@ -1315,17 +1266,17 @@ def hVpd : HCert where
   calls := [[.vp 0 [0, 1], .ev 0, .ev 1, .ev 2, .ev 3]]
   rets := [[.ev 4, .ev 5]]
 
-theorem vpd_ok : heapOkC Data.powTree sigsV vpd hVpd = true := by decide +kernel
+theorem vpd_ok : heapOkC powTree sigsV vpd hVpd = true := by decide +kernel
 
 /-- Three cells: arm `rb`'s `p[4]` is not written. -/
 theorem vpd_bad :
-    heapOkC Data.powTree sigsV vpd { hVpd with calls := [[.vp 0 [0, 1, 2], .ev 0, .ev 1, .ev 2, .ev 2, .ev 3, .ev 3]] } =
+    heapOkC powTree sigsV vpd { hVpd with calls := [[.vp 0 [0, 1, 2], .ev 0, .ev 1, .ev 2, .ev 2, .ev 3, .ev 3]] } =
       false := by
   decide +kernel
 
 /-- Arm `rb` witnessed by `ra`'s cells. -/
 theorem vpd_bad2 :
-    heapOkC Data.powTree sigsV vpd { hVpd with calls := [[.vp 0 [0, 1], .ev 0, .ev 1, .ev 0, .ev 1]] } = false := by
+    heapOkC powTree sigsV vpd { hVpd with calls := [[.vp 0 [0, 1], .ev 0, .ev 1, .ev 0, .ev 1]] } = false := by
   decide +kernel
 
 /-! ## Equations at return, a bound renamed (round 4) -/
@@ -1344,10 +1295,10 @@ def hDvd : HCert where
   rets := [[]]
   eqs := [1]
 
-theorem dvd_ok : heapOkC Data.powTree (fun _ ↦ .empty) dvd hDvd = true := by decide +kernel
+theorem dvd_ok : heapOkC powTree (fun _ ↦ .empty) dvd hDvd = true := by decide +kernel
 
 /-- Without the equation kept. -/
-theorem dvd_bad : heapOkC Data.powTree (fun _ ↦ .empty) dvd { hDvd with eqs := [] } = false := by decide +kernel
+theorem dvd_bad : heapOkC powTree (fun _ ↦ .empty) dvd { hDvd with eqs := [] } = false := by decide +kernel
 
 /-- `fillG` writes `r·g^j`, `j < e((gap·n)^2)`; `need64` needs `r·g^[0, 64)`. -/
 def sigsE (g : FnId) : HSig :=
@@ -1371,11 +1322,11 @@ def hUseDv : HCert where
   calls := [[], [], [.run 0 []]]
   rets := [[]]
 
-theorem useDv_ok : heapOkC Data.powTree sigsE useDv hUseDv = true := by decide +kernel
+theorem useDv_ok : heapOkC powTree sigsE useDv hUseDv = true := by decide +kernel
 
 /-- `g^65` is not `(gap·n)^2`. -/
 theorem useDv_bad :
-    heapOkC Data.powTree sigsE { useDv with body := [.call Fid.dvd [.n 1] [.n 2], .call Fid.fillG [.n 0, .n 2, .n 1] [],
+    heapOkC powTree sigsE { useDv with body := [.call Fid.dvd [.n 1] [.n 2], .call Fid.fillG [.n 0, .n 2, .n 1] [],
       .call Fid.need65 [.n 0] [], .ret []] } hUseDv = false := by
   decide +kernel
 
@@ -1400,11 +1351,11 @@ def hUseBig : HCert where
   calls := [[], .pts :: (List.range 2048).map .ev]
   rets := [[]]
 
-theorem useBig_ok : heapOkC Data.powTree sigsL useBig hUseBig = true := by decide +kernel
+theorem useBig_ok : heapOkC powTree sigsL useBig hUseBig = true := by decide +kernel
 
 /-- One point short. -/
 theorem useBig_bad :
-    heapOkC Data.powTree sigsL useBig { hUseBig with calls := [[], .pts :: (List.range 2047).map .ev] } = false := by
+    heapOkC powTree sigsL useBig { hUseBig with calls := [[], .pts :: (List.range 2047).map .ev] } = false := by
   decide +kernel
 
 /-! ## A selector's base under an arm (round 4) -/
@@ -1423,11 +1374,11 @@ def hSelB : HCert where
   res := []
   rets := [[]]
 
-theorem selB_ok : heapOkC Data.powTree (fun _ ↦ .empty) selB hSelB = true := by decide +kernel
+theorem selB_ok : heapOkC powTree (fun _ ↦ .empty) selB hSelB = true := by decide +kernel
 
 /-- `p[1]` in arm `3`: past `e(b) = 1`. -/
 theorem selB_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty) { selB with body := [.atom (.const (.n 2) (word 4 0)),
+    heapOkC powTree (fun _ ↦ .empty) { selB with body := [.atom (.const (.n 2) (word 4 0)),
       .atom (.mul (.n 3) (.n 1) (.n 2)), .match_ (.n 3) [[], [], [], [.atom (.load (.n 4) (.n 0) 1)]], .ret []] }
       { hSelB with reads := [(4, [(0, 1, .run 0 [])])] } = false := by
   decide +kernel
@@ -1455,10 +1406,10 @@ def hLastRec : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem lastRec_ok : heapOkC Data.powTree sigsQ lastRec hLastRec = true := by decide +kernel
+theorem lastRec_ok : heapOkC powTree sigsQ lastRec hLastRec = true := by decide +kernel
 
 /-- Without `e(h) ≥ 1`. -/
-theorem lastRec_bad : heapOkC Data.powTree sigsQ lastRec { hLastRec with reads := [(5, [(4, 1, .run 0 [])])] } =
+theorem lastRec_bad : heapOkC powTree sigsQ lastRec { hLastRec with reads := [(5, [(4, 1, .run 0 [])])] } =
     false := by
   decide +kernel
 
@@ -1476,9 +1427,9 @@ def hHiF : HCert where
   calls := [[.run 0 [0]]]
   rets := [[]]
 
-theorem hiF_ok : heapOkC Data.powTree sigsQ hiF hHiF = true := by decide +kernel
+theorem hiF_ok : heapOkC powTree sigsQ hiF hHiF = true := by decide +kernel
 
-theorem hiF_bad : heapOkC Data.powTree sigsQ hiF { hHiF with calls := [[.run 0 []]] } = false := by decide +kernel
+theorem hiF_bad : heapOkC powTree sigsQ hiF { hHiF with calls := [[.run 0 []]] } = false := by decide +kernel
 
 /-- `log2Ceil` of the 4 bits at `p[0..3]`. -/
 def lg : Fn where
@@ -1493,11 +1444,11 @@ def hLg : HCert where
   res := []
   rets := [[]]
 
-theorem lg_ok : heapOkC Data.powTree (fun _ ↦ .empty) lg hLg = true := by decide +kernel
+theorem lg_ok : heapOkC powTree (fun _ ↦ .empty) lg hLg = true := by decide +kernel
 
 /-- A bit without its witness. -/
 theorem lg_bad :
-    heapOkC Data.powTree (fun _ ↦ .empty) lg { hLg with reads := [(1, [(0, 0, .pre 0), (0, 1, .pre 1), (0, 2, .pre 2)])] } =
+    heapOkC powTree (fun _ ↦ .empty) lg { hLg with reads := [(1, [(0, 0, .pre 0), (0, 1, .pre 1), (0, 2, .pre 2)])] } =
       false := by
   decide +kernel
 
@@ -1523,11 +1474,11 @@ def hUseDV : HCert where
   rets := [[]]
   hvs := [2]
 
-theorem useDV_ok : heapOkC Data.powTree sigsDV useDV hUseDV = true := by decide +kernel
+theorem useDV_ok : heapOkC powTree sigsDV useDV hUseDV = true := by decide +kernel
 
 /-- An arm naming another word. -/
 theorem useDV_bad :
-    heapOkC Data.powTree sigsDV { useDV with body := [.dispatch (.n 0) [Fid.wa, Fid.wc] [.n 1] [],
+    heapOkC powTree sigsDV { useDV with body := [.dispatch (.n 0) [Fid.wa, Fid.wc] [.n 1] [],
       .atom (.load (.n 2) (.n 1) 0), .atom (.load (.n 3) (.n 2) 0), .ret []] } hUseDV = false := by
   decide +kernel
 
@@ -1548,7 +1499,7 @@ def hFa1 : HCert where
   rets := [[.ev 0, .word 0, .ev 1, .ev 2]]
   fas := [(1, 0), (1, 1)]
 
-theorem fa1_ok : heapOkC Data.powTree (fun _ ↦ .empty) fa1 hFa1 = true := by decide +kernel
+theorem fa1_ok : heapOkC powTree (fun _ ↦ .empty) fa1 hFa1 = true := by decide +kernel
 
 /-- The caller reads through the stored pointer (`usep`'s pattern). -/
 def useFa1 : Fn where
@@ -1563,27 +1514,27 @@ def hUseFa1 : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem useFa1_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.fa1 then hFa1.sig else .empty) useFa1 hUseFa1 = true := by
+theorem useFa1_ok : heapOkC powTree (fun g ↦ if g = Fid.fa1 then hFa1.sig else .empty) useFa1 hUseFa1 = true := by
   decide +kernel
 
 /-- Cell `2` of the run: its value `v₄` is defined by no atom. -/
 theorem fa1_bad_undef :
-    heapOkC Data.powTree (fun _ ↦ .empty) fa1
+    heapOkC powTree (fun _ ↦ .empty) fa1
       { hFa1 with sig := { post := [⟨[(0, 1)], 0⟩], postP := [(⟨[(0, 1)], 0⟩, [0, 2])] }, fas := [(1, 0), (1, 2)] } =
       false := by
   decide +kernel
 
 /-- No `fas`: the run's cells are not written. -/
-theorem fa1_bad_none : heapOkC Data.powTree (fun _ ↦ .empty) fa1 { hFa1 with fas := [] } = false := by decide +kernel
+theorem fa1_bad_none : heapOkC powTree (fun _ ↦ .empty) fa1 { hFa1 with fas := [] } = false := by decide +kernel
 
 /-- A `fas` naming a value that is no `frameAddr`'s pointer. -/
 theorem fa1_bad_ptr :
-    heapOkC Data.powTree (fun _ ↦ .empty) fa1 { hFa1 with fas := [(0, 0), (1, 1)] } = false := by
+    heapOkC powTree (fun _ ↦ .empty) fa1 { hFa1 with fas := [(0, 0), (1, 1)] } = false := by
   decide +kernel
 
 /-- The `frameAddr` under a branch: not on every path that returns. -/
 theorem fa1_bad_branch :
-    heapOkC Data.powTree (fun _ ↦ .empty)
+    heapOkC powTree (fun _ ↦ .empty)
       { fa1 with body := [.ite (.n 0) [.atom (.frameAddr (.n 1) [.n 2, .n 3, .n 4])] [],
         .atom (.hint (.witness "s" (.stack [.n 2]))), .atom (.const (.n 3) (word 0 0)), .atom (.load (.n 1) (.n 0) 0),
         .ret []] } hFa1 = false := by
@@ -1591,7 +1542,7 @@ theorem fa1_bad_branch :
 
 /-- The defining atoms past a statement with a `ret`: not on every path that returns. -/
 theorem fa1_bad_ret :
-    heapOkC Data.powTree (fun _ ↦ .empty)
+    heapOkC powTree (fun _ ↦ .empty)
       { fa1 with body := [.atom (.frameAddr (.n 1) [.n 2, .n 3, .n 4]), .ite (.n 0) [.ret []] [],
         .atom (.hint (.witness "s" (.stack [.n 2]))), .atom (.const (.n 3) (word 0 0)), .atom (.load (.n 1) (.n 0) 0),
         .ret []] } { hFa1 with rets := [[], [.ev 0, .word 0, .ev 1, .ev 2]] } = false := by
@@ -1614,10 +1565,10 @@ def hFa2 : HCert where
   rets := [[.ev 0]]
   fas := [(3, 1)]
 
-theorem fa2_ok : heapOkC Data.powTree (fun _ ↦ .empty) fa2 hFa2 = true := by decide +kernel
+theorem fa2_ok : heapOkC powTree (fun _ ↦ .empty) fa2 hFa2 = true := by decide +kernel
 
 /-- The run's cell `0` is not the returned word's cell `0`. -/
-theorem fa2_bad : heapOkC Data.powTree (fun _ ↦ .empty) fa2 { hFa2 with fas := [(3, 0)] } = false := by decide +kernel
+theorem fa2_bad : heapOkC powTree (fun _ ↦ .empty) fa2 { hFa2 with fas := [(3, 0)] } = false := by decide +kernel
 
 /-! ## Words at cells (round 6, E11) -/
 
@@ -1635,11 +1586,11 @@ def hRdd : HCert where
   res := [.subR ⟨⟨[(1, 1)], 0⟩, 1, .num 0, .num 2⟩ ⟨⟨[(1048576, 1)], 0⟩, 1, .num 0, .num 2⟩]
   rets := [[]]
 
-theorem rdd_ok : heapOkC Data.powTree (fun _ ↦ .empty) rdd hRdd = true := by decide +kernel
+theorem rdd_ok : heapOkC powTree (fun _ ↦ .empty) rdd hRdd = true := by decide +kernel
 
 /-- A body naming a word at a cell's value (`DB`) is refused. -/
 theorem rdd_named :
-    heapOkC Data.powTree (fun _ ↦ .empty) { rdd with body := [.atom (.load (.n 1) (.n 0) 0),
+    heapOkC powTree (fun _ ↦ .empty) { rdd with body := [.atom (.load (.n 1) (.n 0) 0),
       .atom (.load (.n 524288) (.n 1) 0), .atom (.load (.n 3) (.n 1) 1), .ret []] } hRdd = false := by
   decide +kernel
 
@@ -1664,24 +1615,24 @@ def hUseD : HCert where
   gargs := [(Fid.rdd, [0], [⟨[(524288, 1)], 0⟩])]
   ders := [⟨[(0, 1)], 0⟩]
 
-theorem useD_ok : heapOkC Data.powTree sigsD useD hUseD = true := by decide +kernel
+theorem useD_ok : heapOkC powTree sigsD useD hUseD = true := by decide +kernel
 
 /-- The cell of the word at a cell not witnessed. -/
-theorem useD_nowit : heapOkC Data.powTree sigsD useD { hUseD with calls := [[], [.ev 0, .pts, .pf 1, .pf 1]] } = false := by
+theorem useD_nowit : heapOkC powTree sigsD useD { hUseD with calls := [[], [.ev 0, .pts, .pf 1, .pf 1]] } = false := by
   decide +kernel
 
 /-- No such word at a cell. -/
-theorem useD_noders : heapOkC Data.powTree sigsD useD { hUseD with ders := [] } = false := by decide +kernel
+theorem useD_noders : heapOkC powTree sigsD useD { hUseD with ders := [] } = false := by decide +kernel
 
 /-- The ghost named by `p` itself: no pointer fact holds `p`'s cells. -/
 theorem useD_self :
-    heapOkC Data.powTree sigsD useD
+    heapOkC powTree sigsD useD
       { hUseD with calls := [[], [.ev 0, .pts, .pf 1, .pf 1]], gargs := [(Fid.rdd, [0], [⟨[(0, 1)], 0⟩])] } = false := by
   decide +kernel
 
 /-- A word at a cell over a word at a cell is refused. -/
 theorem useD_nested :
-    heapOkC Data.powTree sigsD useD { hUseD with ders := [⟨[(524288, 1)], 0⟩] } = false := by
+    heapOkC powTree sigsD useD { hUseD with ders := [⟨[(524288, 1)], 0⟩] } = false := by
   decide +kernel
 
 /-! ## A run split at a symbolic index (round 6, E10) -/
@@ -1705,20 +1656,20 @@ def hCatk : HCert where
   rets := [[]]
   eqs := [3]
 
-theorem catk_ok : heapOkC Data.powTree sigsK catk hCatk = true := by decide +kernel
+theorem catk_ok : heapOkC powTree sigsK catk hCatk = true := by decide +kernel
 
 /-- Without the equation kept. -/
-theorem catk_noeq : heapOkC Data.powTree sigsK catk { hCatk with eqs := [] } = false := by decide +kernel
+theorem catk_noeq : heapOkC powTree sigsK catk { hCatk with eqs := [] } = false := by decide +kernel
 
 /-- Without the exponents' facts. -/
 theorem catk_noexp :
-    heapOkC Data.powTree sigsK catk { hCatk with calls := [[.catM ⟨[(1, 1)], 0⟩ ⟨[(2, 1)], 0⟩ [], .run 0 [], .run 1 []]] } =
+    heapOkC powTree sigsK catk { hCatk with calls := [[.catM ⟨[(1, 1)], 0⟩ ⟨[(2, 1)], 0⟩ [], .run 0 [], .run 1 []]] } =
       false := by
   decide +kernel
 
 /-- The parts swapped. -/
 theorem catk_bad :
-    heapOkC Data.powTree sigsK catk { hCatk with calls := [[.catM ⟨[(1, 1)], 0⟩ ⟨[(2, 1)], 0⟩ [0, 1], .run 1 [], .run 0 []]] } =
+    heapOkC powTree sigsK catk { hCatk with calls := [[.catM ⟨[(1, 1)], 0⟩ ⟨[(2, 1)], 0⟩ [0, 1], .run 1 [], .run 0 []]] } =
       false := by
   decide +kernel
 
@@ -1745,14 +1696,14 @@ def hUseME : HCert where
   rets := [[]]
   eqs := [2]
 
-theorem useME_ok : heapOkC Data.powTree sigsME useME hUseME = true := by decide +kernel
+theorem useME_ok : heapOkC powTree sigsME useME hUseME = true := by decide +kernel
 
 /-- Without the equation. -/
-theorem useME_noeq : heapOkC Data.powTree sigsME useME { hUseME with eqs := [] } = false := by decide +kernel
+theorem useME_noeq : heapOkC powTree sigsME useME { hUseME with eqs := [] } = false := by decide +kernel
 
 /-- `mrg` takes the root of `q` itself, which has no square root. -/
 theorem useME_mrg :
-    heapOkC Data.powTree sigsME useME { hUseME with calls := [[], [.mrg 2 [0], .run 0 [], .run 1 []]] } = false := by
+    heapOkC powTree sigsME useME { hUseME with calls := [[], [.mrg 2 [0], .run 0 [], .run 1 []]] } = false := by
   decide +kernel
 
 /-! ## A block growing with the arm (round 6, E8) -/
@@ -1778,17 +1729,17 @@ def hUseAb : HCert where
   calls := [[.ab ⟨[(0, 1)], 0⟩ 1 1, .pts, .ev 0, .pts, .ev 0, .ev 1], [.run 0 []]]
   rets := [[]]
 
-theorem useAb_ok : heapOkC Data.powTree sigsAb useAb hUseAb = true := by decide +kernel
+theorem useAb_ok : heapOkC powTree sigsAb useAb hUseAb = true := by decide +kernel
 
 /-- Arm `1`'s second cell not witnessed. -/
 theorem useAb_bad :
-    heapOkC Data.powTree sigsAb useAb { hUseAb with calls := [[.ab ⟨[(0, 1)], 0⟩ 1 1, .pts, .ev 0, .pts, .ev 0, .ev 0],
+    heapOkC powTree sigsAb useAb { hUseAb with calls := [[.ab ⟨[(0, 1)], 0⟩ 1 1, .pts, .ev 0, .pts, .ev 0, .ev 0],
       [.run 0 []]] } = false := by
   decide +kernel
 
 /-- A block one longer (`d = 2`): arm `0` writes one cell only. -/
 theorem useAb_long :
-    heapOkC Data.powTree sigsAb useAb { hUseAb with calls := [[.ab ⟨[(0, 1)], 0⟩ 1 2, .pts, .ev 0, .pts, .ev 0, .ev 1],
+    heapOkC powTree sigsAb useAb { hUseAb with calls := [[.ab ⟨[(0, 1)], 0⟩ 1 2, .pts, .ev 0, .pts, .ev 0, .ev 1],
       [.run 0 []]] } = false := by
   decide +kernel
 
@@ -1815,11 +1766,11 @@ def hUseAbx : HCert where
   calls := [[.abx ⟨[(0, 1)], 0⟩ 2 1 ⟨[], 1⟩ 0, .pts, .ev 0, .pts, .ev 0], [.run 0 []]]
   rets := [[]]
 
-theorem useAbx_ok : heapOkC Data.powTree sigsAbx useAbx hUseAbx = true := by decide +kernel
+theorem useAbx_ok : heapOkC powTree sigsAbx useAbx hUseAbx = true := by decide +kernel
 
 /-- The base moving by `1` an arm: arm `1`'s cell `p·g` not written. -/
 theorem useAbx_bad :
-    heapOkC Data.powTree sigsAbx useAbx { hUseAbx with calls := [[.abx ⟨[(0, 1)], 0⟩ 1 1 ⟨[], 1⟩ 0, .pts, .ev 0,
+    heapOkC powTree sigsAbx useAbx { hUseAbx with calls := [[.abx ⟨[(0, 1)], 0⟩ 1 1 ⟨[], 1⟩ 0, .pts, .ev 0,
       .pts, .ev 0], [.run 0 []]] } = false := by
   decide +kernel
 
@@ -1838,10 +1789,10 @@ def hPubRd : HCert where
   res := []
   rets := [[]]
 
-theorem pubRd_ok : heapOkC Data.powTree (fun _ ↦ .empty) pubRd hPubRd = true := by decide +kernel
+theorem pubRd_ok : heapOkC powTree (fun _ ↦ .empty) pubRd hPubRd = true := by decide +kernel
 
 /-- Without them. -/
-theorem pubRd_bad : heapOkC Data.powTree (fun _ ↦ .empty) pubRd { hPubRd with sig := {} } = false := by decide +kernel
+theorem pubRd_bad : heapOkC powTree (fun _ ↦ .empty) pubRd { hPubRd with sig := {} } = false := by decide +kernel
 
 /-! ## A loop's accumulated pointer run (round 6: `aggregate_claims_loop0`'s guarantee) -/
 
@@ -1869,10 +1820,10 @@ def hFillP : HCert where
   calls := [[.run 0 []]]
   rets := [[.word 0, .run 0 []]]
 
-theorem fillP_ok : heapOkC Data.powTree (fun _ ↦ sigFillP) fillP hFillP = true := by decide +kernel
+theorem fillP_ok : heapOkC powTree (fun _ ↦ sigFillP) fillP hFillP = true := by decide +kernel
 
 /-- The pointed cell witnessed by the store of the counter's cell. -/
-theorem fillP_bad : heapOkC Data.powTree (fun _ ↦ sigFillP) fillP { hFillP with rets := [[.word 0, .ev 0]] } = false := by
+theorem fillP_bad : heapOkC powTree (fun _ ↦ sigFillP) fillP { hFillP with rets := [[.word 0, .ev 0]] } = false := by
   decide +kernel
 
 /-- `fillP`, and `needP` needing `q`'s cells `[0, e(n))` pointing to written cells at offset `0`. -/
@@ -1896,7 +1847,7 @@ def hUseFillP : HCert where
   calls := [[.run 0 []], [.pfr 1 []]]
   rets := [[]]
 
-theorem useFillP_ok : heapOkC Data.powTree sigsP2 useFillP hUseFillP = true := by decide +kernel
+theorem useFillP_ok : heapOkC powTree sigsP2 useFillP hUseFillP = true := by decide +kernel
 
 /-- Allocates two cells, writes them, stores the buffer's pointer at `o[0]`. -/
 def mkq : Fn where
@@ -1913,7 +1864,7 @@ def hMkq : HCert where
   res := []
   rets := [[.ev 2, .word 2, .pts, .ev 0, .ev 1]]
 
-theorem mkq_ok : heapOkC Data.powTree (fun _ ↦ .empty) mkq hMkq = true := by decide +kernel
+theorem mkq_ok : heapOkC powTree (fun _ ↦ .empty) mkq hMkq = true := by decide +kernel
 
 /-- A run of three cells at the word: its third cell is not written. -/
 def hMkq3 : HCert where
@@ -1922,10 +1873,10 @@ def hMkq3 : HCert where
   res := []
   rets := [[.ev 2, .word 2, .pts, .ev 0, .ev 1, .ev 1]]
 
-theorem mkq_bad : heapOkC Data.powTree (fun _ ↦ .empty) mkq hMkq3 = false := by decide +kernel
+theorem mkq_bad : heapOkC powTree (fun _ ↦ .empty) mkq hMkq3 = false := by decide +kernel
 
 /-- The run's word stored elsewhere (`word 0`: the store of `b[0]`, not of `o[0]`). -/
-theorem mkq_bad2 : heapOkC Data.powTree (fun _ ↦ .empty) mkq
+theorem mkq_bad2 : heapOkC powTree (fun _ ↦ .empty) mkq
     { hMkq with rets := [[.ev 2, .word 0, .pts, .ev 0, .ev 1]] } = false := by decide +kernel
 
 /-- Calls `mkq`, loads `o[0]`, reads the second cell past it. -/
@@ -1943,11 +1894,11 @@ def hUseq : HCert where
   calls := [[]]
   rets := [[]]
 
-theorem useq_ok : heapOkC Data.powTree (fun g ↦ if g = Fid.mkq then hMkq.sig else .empty) useq hUseq = true := by
+theorem useq_ok : heapOkC powTree (fun g ↦ if g = Fid.mkq then hMkq.sig else .empty) useq hUseq = true := by
   decide +kernel
 
 /-- Without the load of `o[0]`, no run at its word is in scope. -/
-theorem useq_bad : heapOkC Data.powTree (fun g ↦ if g = Fid.mkq then hMkq.sig else .empty)
+theorem useq_bad : heapOkC powTree (fun g ↦ if g = Fid.mkq then hMkq.sig else .empty)
     { useq with body := [.call Fid.mkq [.n 0] [], .atom (.load (.n 2) (.n 1) 1), .ret []] }
     { hUseq with reads := [(2, [(1, 1, .run 0 [])])] } = false := by
   decide +kernel
@@ -1972,10 +1923,10 @@ def hCatq : HCert where
   calls := [[.catM ⟨[(1, 1)], 0⟩ ⟨[], 4⟩ [0], .run 0 [], .catM ⟨[], 2⟩ ⟨[], 2⟩ [], .run 1 [], .run 2 []]]
   rets := [[]]
 
-theorem catq_ok : heapOkC Data.powTree sigsCq catq hCatq = true := by decide +kernel
+theorem catq_ok : heapOkC powTree sigsCq catq hCatq = true := by decide +kernel
 
 /-- Two levels only: the last part split a third time. -/
-theorem catq_bad : heapOkC Data.powTree sigsCq catq
+theorem catq_bad : heapOkC powTree sigsCq catq
     { hCatq with calls := [[.catM ⟨[(1, 1)], 0⟩ ⟨[], 4⟩ [0], .run 0 [], .catM ⟨[], 2⟩ ⟨[], 2⟩ [], .run 1 [],
       .catM ⟨[], 1⟩ ⟨[], 1⟩ [], .pts, .pts]] } = false := by decide +kernel
 
@@ -2002,10 +1953,10 @@ def hRdw : HCert where
   res := []
   rets := [[]]
 
-theorem rdw_ok : heapOkC Data.powTree (fun _ ↦ .empty) rdw hRdw = true := by decide +kernel
+theorem rdw_ok : heapOkC powTree (fun _ ↦ .empty) rdw hRdw = true := by decide +kernel
 
 /-- Without the own parameter word, the word loaded is no ghost's. -/
-theorem rdw_bad : heapOkC Data.powTree (fun _ ↦ .empty) rdw { hRdw with sig := { sRdw with gw := [] } } = false := by
+theorem rdw_bad : heapOkC powTree (fun _ ↦ .empty) rdw { hRdw with sig := { sRdw with gw := [] } } = false := by
   decide +kernel
 
 /-- Writes `p·g^[0, 3)` then reads `p·i`, `e(i) < 3` by a residual: the run of the three write events (`evs`). -/
@@ -2021,15 +1972,15 @@ def hEvsRd : HCert where
   res := [.lt (.val 1) (.num 3)]
   rets := [[]]
 
-theorem evsRd_ok : heapOkC Data.powTree (fun _ ↦ .empty) evsRd hEvsRd = true := by decide +kernel
+theorem evsRd_ok : heapOkC powTree (fun _ ↦ .empty) evsRd hEvsRd = true := by decide +kernel
 
 /-- `e(i) < 4`: `p·g^3` is not written. -/
-theorem evsRd_far : heapOkC Data.powTree (fun _ ↦ .empty) evsRd
+theorem evsRd_far : heapOkC powTree (fun _ ↦ .empty) evsRd
     { hEvsRd with reads := [(6, [(5, 0, .evs 0 4 [0])])], res := [.lt (.val 1) (.num 4)] } = false := by
   decide +kernel
 
 /-- From the second event: its cells are `p·g^[1, 3)`, not from `p`. -/
-theorem evsRd_shift : heapOkC Data.powTree (fun _ ↦ .empty) evsRd
+theorem evsRd_shift : heapOkC powTree (fun _ ↦ .empty) evsRd
     { hEvsRd with reads := [(6, [(5, 0, .evs 1 2 [0])])], res := [.lt (.val 1) (.num 2)] } = false := by
   decide +kernel
 
@@ -2047,14 +1998,14 @@ def hBackRd : HCert where
   res := [.lt (.val 1) (.num 100)]
   rets := [[]]
 
-theorem backRd_ok : heapOkC Data.powTree (fun _ ↦ .empty) backRd hBackRd = true := by decide +kernel
+theorem backRd_ok : heapOkC powTree (fun _ ↦ .empty) backRd hBackRd = true := by decide +kernel
 
 /-- Without the point for `e(n) = 1`. -/
-theorem backRd_short : heapOkC Data.powTree (fun _ ↦ .empty) backRd
+theorem backRd_short : heapOkC powTree (fun _ ↦ .empty) backRd
     { hBackRd with reads := [(5, [(4, 0, .back 0 [0] [0])])] } = false := by decide +kernel
 
 /-- The points in the wrong order. -/
-theorem backRd_swap : heapOkC Data.powTree (fun _ ↦ .empty) backRd
+theorem backRd_swap : heapOkC powTree (fun _ ↦ .empty) backRd
     { hBackRd with reads := [(5, [(4, 0, .back 0 [1, 0] [0])])] } = false := by decide +kernel
 
 /-- Guarantees `p·g^[0, e(n))` from `p·g^[0, 40)`, `e(n) < 41` by a fact (`hiOk`, the upper bound's next). -/
@@ -2069,10 +2020,10 @@ def hHiLe : HCert where
   res := [.lt (.val 1) (.num 41)]
   rets := [[.run 0 [0]]]
 
-theorem hiLe_ok : heapOkC Data.powTree (fun _ ↦ .empty) hiLe hHiLe = true := by decide +kernel
+theorem hiLe_ok : heapOkC powTree (fun _ ↦ .empty) hiLe hHiLe = true := by decide +kernel
 
 /-- `e(n) < 42` is not enough. -/
-theorem hiLe_bad : heapOkC Data.powTree (fun _ ↦ .empty) hiLe { hHiLe with res := [.lt (.val 1) (.num 42)] } =
+theorem hiLe_bad : heapOkC powTree (fun _ ↦ .empty) hiLe { hHiLe with res := [.lt (.val 1) (.num 42)] } =
     false := by
   decide +kernel
 

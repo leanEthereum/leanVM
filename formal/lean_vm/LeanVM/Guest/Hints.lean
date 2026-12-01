@@ -17,7 +17,7 @@ public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.Verifier
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.GuestConst
@@ -63,6 +63,10 @@ What the bump allocator hands out is not a hint: the interpreter's allocator cho
 -/
 
 namespace LeanVM.Guest.Hints
+
+
+open LeanVM.Core
+open LeanVM.Core
 
 open LeanVM.Guest.Coverage
 

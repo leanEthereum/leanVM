@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.KernelLit
+public import LeanVM.Compiler.KernelLit
 
 /-!
 # Families of core functions
@@ -26,7 +26,7 @@ each by its index (`coreProgram_find?_at`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

@@ -9,7 +9,8 @@
 module
 
 public import LeanVM.Guest.Memory.ScopeDefs
-public import LeanVM.Guest.Bridge.Pair
+public import LeanVM.Guest.CoreMode.Fam.Spine
+public import LeanVM.Core.Memory.Fresh
 
 /-!
 # Statements in their context, on a path
@@ -22,8 +23,8 @@ path ends at.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core
-open LeanVM.Guest.Bridge (noRet noRetArms walk1_noRet pick_ne_ret seq_eq_ret pre_eq_ret)
+open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Res (noRet noRetArms walk1_noRet pick_ne_ret seq_eq_ret pre_eq_ret)
 
 @[expose] public section
 
@@ -81,7 +82,7 @@ theorem pre_ne_stuck {o : Out} {pre : List Ev} (h : o.pre pre ≠ .stuck) :
 theorem spineE_sub : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → ∀ x ∈ spineE ss, x ∈ (walk σ ss).evs
   | [], _, x, hx => by simp [spineE] at hx
   | .atom b :: ss, h, x, hx => by
-    rw [Bridge.walk_atom_cons] at h ⊢
+    rw [Res.walk_atom_cons] at h ⊢
     obtain ⟨h', he⟩ := pre_ne_stuck h
     rw [he]
     simp only [spineE, List.mem_cons] at hx
@@ -89,7 +90,7 @@ theorem spineE_sub : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → ∀ x ∈ s
     · exact List.mem_cons_self
     · exact List.mem_append_right _ (spineE_sub ss h' x hx)
   | .call f args rets :: ss, h, x, hx => by
-    rw [Bridge.walk_call_cons] at h ⊢
+    rw [Res.walk_call_cons] at h ⊢
     obtain ⟨h', he⟩ := pre_ne_stuck h
     rw [he]
     simp only [spineE, List.mem_cons] at hx
@@ -97,12 +98,12 @@ theorem spineE_sub : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → ∀ x ∈ s
     · exact List.mem_cons_self
     · exact List.mem_append_right _ (spineE_sub ss h' x hx)
   | .callIf c f args :: ss, h, x, hx => by
-    rw [Bridge.walk_callIf_cons] at h ⊢
+    rw [Res.walk_callIf_cons] at h ⊢
     obtain ⟨h', he⟩ := pre_ne_stuck h
     rw [he]
     exact List.mem_append_right _ (spineE_sub ss h' x hx)
   | .dispatch y fs args rets :: ss, h, x, hx => by
-    rw [Bridge.walk_dispatch_cons] at h ⊢
+    rw [Res.walk_dispatch_cons] at h ⊢
     obtain ⟨es1, -, h', he⟩ := seq_ne_stuck h (fun es vs ↦ pick_ne_ret fs 0)
     rw [he]
     exact List.mem_append_right _ (spineE_sub ss h' x hx)

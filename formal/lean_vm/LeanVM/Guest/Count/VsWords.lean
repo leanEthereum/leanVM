@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Count.VsWords
 
-  `verify_sub`'s callees' words at the deployed frame sizes (`VsWords B2C.fs`), from the words
+  `verify_sub`'s callees' words at the deployed frame sizes (`VsWords Deployed.fs`), from the words
   certificates (`wSB`, `wSK`), B1-d's terminal words (`TermWordsFs`) and `verify_bus_gkr`'s and
   `verify_tables`' words interfaces (`Count/Fn/verify_bus_gkr`, `Count/Fn/verify_tables`), and the terminal's
   callees' weights (`Count/Fn/check_opening_terminal`).
@@ -22,7 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest
 
 @[expose] public section
 
@@ -33,11 +33,11 @@ theorem ratio_le {w A t B : ℕ} (h : 1000 * w ≤ A * t) (ht : t ≤ B) : w ≤
 /-- `verify_sub`'s statically bounded callees (`vsStaticS`), each found by `wIdx` and checked. -/
 theorem st_ok : (B1.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := by decide +kernel
 
-theorem st_totalLe : ∀ g ∈ B1.VerifySub.vsStaticS, TotalLe coreProgram B2C.fs g (fun _ => wSB g) :=
+theorem st_totalLe : ∀ g ∈ B1.VerifySub.vsStaticS, TotalLe coreProgram Deployed.fs g (fun _ => wSB g) :=
   fun g hg => wSB_totalLe (List.all_eq_true.mp st_ok g hg)
 
-/-- **`verify_sub`'s callees' words at `B2C.fs`.** -/
-noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
+/-- **`verify_sub`'s callees' words at `Deployed.fs`.** -/
+noncomputable def vsWords : B1.VerifySub.VsWords Deployed.fs where
   Bg := wSB fn_idx% «g_power_of_word»
   hg := wSB_totalLe (j := wIdx fn_idx% «g_power_of_word») (by decide +kernel)
   Kst := wSB
@@ -54,7 +54,7 @@ noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   hL15 := B1.VerifySub.l15_totalLeOn_fs
   hCsF := B1.VerifySub.cs_fs_le
   hrs := B1.VerifySub.rs_bound_fs
-  ωv := fun op => B2C.ωArm B2C.xmssArmC op
+  ωv := fun op => Deployed.ωArm Deployed.xmssArmC op
   vtW := vtWeights
   Weqc := termWeqc
   W15 := termW15

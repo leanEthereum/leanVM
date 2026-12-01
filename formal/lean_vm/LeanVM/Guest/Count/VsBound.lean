@@ -12,7 +12,7 @@ module
 public import LeanVM.Guest.Count.VsOsAll
 public import LeanVM.Guest.Count.VsMax
 public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.KernelLit
+public import LeanVM.Compiler.KernelLit
 public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
@@ -36,9 +36,9 @@ kernel_lit fsRst : ℕ := fsFast fn_idx% «ring_switch_target»
 kernel_lit fsCp : ℕ := fsFast fn_idx% «certify_placement»
 kernel_lit fsL16 : ℕ := fsFast fn_idx% «log2_ceil_in_the_exponent__L16_L34»
 
-theorem vs_frames : B2C.fs fn_idx% «verify_sub» = fsVs ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
-    B2C.fs fn_idx% «assert_small_g_power» = fsAsg ∧ B2C.fs fn_idx% «ring_switch_target» = fsRst ∧
-    B2C.fs fn_idx% «certify_placement» = fsCp ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 := by
+theorem vs_frames : Deployed.fs fn_idx% «verify_sub» = fsVs ∧ Deployed.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
+    Deployed.fs fn_idx% «assert_small_g_power» = fsAsg ∧ Deployed.fs fn_idx% «ring_switch_target» = fsRst ∧
+    Deployed.fs fn_idx% «certify_placement» = fsCp ∧ Deployed.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 := by
   rw [← fsVs_eq, ← fsL0_eq, ← fsAsg_eq, ← fsRst_eq, ← fsCp_eq, ← fsL16_eq, fsFast_eq]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
@@ -55,7 +55,7 @@ theorem vs_static : wSB fn_idx% «opening_message__L1_L1» = wOm ∧
 /-- The bus grind dispatch's largest arm. -/
 kernel_lit busGrindMaxV : ℕ := B1.VerifySub.busGrindMax fsFast
 
-theorem busGrindMax_eq : B1.VerifySub.busGrindMax B2C.fs = busGrindMaxV := by
+theorem busGrindMax_eq : B1.VerifySub.busGrindMax Deployed.fs = busGrindMaxV := by
   rw [← busGrindMaxV_eq, fsFast_eq]
 
 /-- **`verify_sub`'s words per child but `open_stacked`'s**: its frame and buffers, and its

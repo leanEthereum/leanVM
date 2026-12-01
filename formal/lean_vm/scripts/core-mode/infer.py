@@ -284,6 +284,11 @@ class Sig:
         G.retIn, G.narrow = dict(self.retIn), dict(self.narrow)
         G.retP = dict(self.retP)
         G.noptr = set(self.noptr)
+        # the heap signature's fields `callc.own_sig` sets besides (own parameter words, guarantees over the body's
+        # values)
+        for f in ('gw', 'nv', 'postN', 'postRN'):
+            if hasattr(self, f):
+                setattr(G, f, list(getattr(self, f)))
         return G
 
     def size(self):
@@ -1209,10 +1214,13 @@ class Pass:
         ws = []
         site = ('call', f)
         self.ginst = None
-        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw') for a in G.ghosts):
-            # a callee's caller cells, the caller's own parameters' words; the words at its arguments' cells, the values
-            # a top-level `load` names (`CoreMode.hpArgOk`)
-            self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] == 'hp1' else self.argword(st, args, a) for a in G.ghosts]
+        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw', 'link', 'gw') for a in G.ghosts):
+            # a callee's caller cells (`hp1`; a loop's or a ghost family's linked cells, `link`), the caller's own
+            # parameters' words; the words at its arguments' cells (`hpw`; the callee's own parameter words, `gw`,
+            # `HSig.gw`), the values a top-level `load` names (`CoreMode.hpArgOk`)
+            self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] in ('hp1', 'link') else
+                          self.argword(st, args, ('hpw', a[1][0] + 2, a[1][1]) if a[0] == 'gw' else a)
+                          for a in G.ghosts]
             if None in self.ginst:
                 self.ginst = None
         elif G is not None and G.ghosts and 'obj' in F:
@@ -1428,8 +1436,8 @@ class Pass:
         if G.ghosts and 'obj' in F:
             import objs
             self.ginst = objs.inst(self, st, G, args, None, tail=True)
-        elif G.ghosts and all(a[0] in ('link', 'fp') for a in G.ghosts):
-            # a loop's caller's cells and frame (`CoreMode.loopGl`): its tail call names its own ghosts (`tailG`)
+        elif G.ghosts and all(a[0] == 'link' for a in G.ghosts):
+            # a loop's linked caller's cells (`CoreMode.loopGl`): its tail call names its own ghosts (`tailG`)
             self.ginst = [mk(((GB + j, 1),), 0) for j in range(len(G.ghosts))]
         for c in G.pre:
             t = self.tr(st, c, args, None)
