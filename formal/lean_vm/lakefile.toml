@@ -231,9 +231,9 @@ name = "guest-kernel"
 root = "GuestKernel"
 srcDir = "cli"
 
-# The back end's tables of the guest (cli/GuestTables.lean): writes LeanVM/Guest/Deployed/Data.lean
-# (`--check` compares) and the input of `scripts/decoder-tables` (`--decoder-inputs FILE`). Not a
-# default target.
+# The back end's tables of the guest (cli/GuestTables.lean): writes LeanVM/Guest/Deployed/Data.lean, or
+# with `--decoder` the decoder's tables and the table of places (`--check` compares). Not a default
+# target.
 [[lean_exe]]
 name = "guest-tables"
 root = "GuestTables"
