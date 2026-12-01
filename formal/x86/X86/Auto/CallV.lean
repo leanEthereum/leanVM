@@ -204,6 +204,8 @@ namespace X86.Auto.CallV
 
 open Lean Meta Elab Tactic X86 X86.Auto.V
 
+public section
+
 /-- `k` of an offset `BitVec.ofNat 64 k` or a numeral. -/
 meta def offOf? (b : Expr) : MetaM (Option Expr) := do
   let b ← instantiateMVars b
@@ -508,14 +510,11 @@ meta partial def preFields (h : Term) (ss : Array (TSyntax ``Lean.Parser.Tactic.
   if ty.isAppOf ``X86.Auto.V.Sep then
     evalTactic (← `(tactic| sep_c $h [$ss,*] facts [$fs,*]))
     return ← getGoals
-  for u in us do
-    let s ← saveState
-    try
-      evalTactic (← `(tactic| first | exact $u | (simpa only [$ss,*] using $u)))
-      if (← getGoals).isEmpty then return []
-      s.restore
-    catch _ => s.restore
-  for t in [← `(tactic| assumption), ← `(tactic| omega), ← `(tactic| (simp only [$ss,*]; bv_lin [$fs,*]))] do
+  let mut ts : Array (TSyntax `tactic) := #[]
+  for u in us do ts := ts.push (← `(tactic| exact $u))
+  ts := ts ++ #[← `(tactic| assumption), ← `(tactic| omega), ← `(tactic| (simp only [$ss,*]; bv_lin [$fs,*]))]
+  for u in us do ts := ts.push (← `(tactic| simpa only [$ss,*] using $u))
+  for t in ts do
     let s ← saveState
     try
       Term.withoutErrToSorry (evalTactic t)
@@ -591,5 +590,7 @@ elab_rules : tactic
     let fs := (fs?.map (·.getElems)).getD #[]
     let us := (us?.map (·.getElems)).getD #[]
     evalTactic (← `(tactic| call_pre $h [$all,*] facts [$fs,*] using [$us,*]))
+
+end
 
 end X86.Auto.CallV

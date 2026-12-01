@@ -1,6 +1,7 @@
 module
 
 public import X86.Auto.ProjNewTurn
+public import X86.Auto.SiteRet
 public meta import X86.Auto.ProjNewTurn
 public meta import X86.Sym
 
@@ -16,40 +17,6 @@ namespace X86.Auto.ProjNew
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Auto.V X86.Pilot X86.Code.F.New_354f5ef1
 
 @[expose] public section
-
-section
-variable [AllocModel]
-
-/-- Two changes in turn: inside `F`, then inside `G`. Meant for X86/Auto. -/
-theorem Eff.trans' {a b c : DataMem} {F G : List Rng} (h1 : Eff a b F) (h2 : Eff b c G) : Eff a c (F ++ G) := by
-  refine ⟨fun p hp => ?_, h1.kept.trans h2.kept⟩
-  have hF : ¬ ((∃ c ∈ F, In c p) ∨ InRange base size p ∨ a.get? p = none) := fun h => hp (by
-    rcases h with ⟨c, hc, hin⟩ | h | h
-    · exact .inl ⟨c, List.mem_append_left _ hc, hin⟩
-    · exact .inr (.inl h)
-    · exact .inr (.inr h))
-  have hG : ¬ ((∃ c ∈ G, In c p) ∨ InRange base size p ∨ b.get? p = none) := fun h => by
-    have e1 := h1.same p hF
-    refine hp ?_
-    rcases h with ⟨c, hc, hin⟩ | h | h
-    · exact .inl ⟨c, List.mem_append_right _ hc, hin⟩
-    · exact .inr (.inl h)
-    · exact absurd (by rw [e1] at h; exact h) (fun h' => hp (.inr (.inr h')) |>.elim)
-  rw [h2.same p hG, h1.same p hF]
-
-/-- A change inside `L` is one inside `F` when each cell of `L` lies in `F` or was not data memory. Meant for
-X86/Auto. -/
-theorem Eff.mono' {a b : DataMem} {L F : List Rng} (h : Eff a b L)
-    (hs : ∀ x ∈ L, ∀ p, In x p → (∃ y ∈ F, In y p) ∨ a.get? p = none) : Eff a b F := by
-  refine ⟨fun p hp => h.same p fun hc => hp ?_, h.kept⟩
-  rcases hc with ⟨x, hx, hin⟩ | hc | hc
-  · rcases hs x hx p hin with h' | h'
-    · exact .inl h'
-    · exact .inr (.inr h')
-  · exact .inr (.inl hc)
-  · exact .inr (.inr hc)
-
-end
 
 section
 variable [XHostV] [AllocModel] {m : MachineData}
@@ -83,7 +50,7 @@ theorem postOf (hp : PreV m) {g : Nat → BitVec 64} {d1 d' : MachineData} (hI1 
     omega_only [hon]
   -- every cell of the change lies in the contract's cells or was not data memory
   have hEffF : Eff m.dmem d'.dmem [(W m, stack + 400), (outP m, 592)] := by
-    refine Eff.mono' (Eff.trans' hEffM hEff) ?_
+    refine Eff.mono' (Eff.trans hEffM hEff) ?_
     intro x hx p hin
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, Wc] at hx
     rcases hx with (rfl | rfl) | rfl | rfl | rfl | rfl
@@ -109,61 +76,40 @@ theorem postOf (hp : PreV m) {g : Nat → BitVec 64} {d1 d' : MachineData} (hI1 
   have hn520 : NoWrap (outP m + BitVec.ofNat 64 520) 24 := by unfold NoWrap; omega_only [ho520, hoN']
   have hn544 : NoWrap (outP m + BitVec.ofNat 64 544) 48 := by unfold NoWrap; omega_only [ho544, hoN']
   have hnO8 : NoWrap (outP m) 8 := by unfold NoWrap; omega_only [hoN']
-  have hq_unch : ∀ a, (In (outP m + BitVec.ofNat 64 520, 24) a ∨ (qc ≠ 0 ∧ In (qp, qc * 16) a)) →
-      d'.dmem.get? a = d1.dmem.get? a := by
-    intro a ha
-    refine hEff.same a ?_
-    have hmq : ∀ h0 : qc ≠ 0, In (qp, qc * 16) a → m.dmem.get? a = none := fun h0 h =>
-      fresh_none (hqf h0).2.1.1 (hqf h0).2.1.2.1 h
-    rintro (⟨c, hc, hin⟩ | hr | hnone)
-    · simp only [Wc, List.mem_cons, List.not_mem_nil, or_false] at hc
-      rcases hc with rfl | rfl | rfl | rfl
-      · rcases ha with h | ⟨h0, h⟩
-        · exact not_in_ap hap hoN hwN (in_wi (hwo 520 24 (by omega) (by omega)) hoN h) hin
-        · have := hmapW a hin
-          rw [hmq h0 h] at this
-          cases this
-      · rcases ha with h | ⟨h0, h⟩
-        · have h1 := (inRange_iff hn520).mp h
-          have h2 := (inRange_iff hnO8).mp hin
-          omega_only [h1, h2, ho520]
-        · have := hmapO a (in_wi (by
-            show (outP m).toNat ≤ (outP m).toNat ∧ (outP m).toNat + 8 ≤ (outP m).toNat + 592
-            omega) hoN hin)
-          rw [hmq h0 h] at this
-          cases this
-      · rcases ha with h | ⟨h0, h⟩
-        · have h1 := (inRange_iff hn520).mp h
-          have h2 := (inRange_iff hn544).mp hin
-          omega_only [h1, h2, ho520, ho544]
-        · have := hmapO a (in_wi (hwo 544 48 (by omega) (by omega)) hoN hin)
-          rw [hmq h0 h] at this
-          cases this
-      · by_cases hn : rn m = 0
-        · rw [hn] at hin
-          exact absurd hin (by unfold In InRange; omega)
-        · rcases ha with h | ⟨h0, h⟩
-          · have := hmapO a (in_wi (hwo 520 24 (by omega) (by omega)) hoN h)
-            rw [fresh_none (hRing hn).2.1.1 (hRing hn).2.1.2.1 hin] at this
-            cases this
-          · have hm1 := (hqf h0).2.1.2.2.1
-            have := mapped_at hm1 (hqN h0) h
-            rw [fresh_none (hRing hn).2.2.1.1 (hRing hn).2.2.1.2.1 hin] at this
-            cases this
-    · rcases ha with h | ⟨h0, h⟩
-      · have hoReg : Apart (outP m) 592 base size := hoc.2.2
-        have hA2 : Apart (outP m + BitVec.ofNat 64 520) 24 base size := by
-          unfold Apart at hoReg ⊢
-          omega_only [hoReg, ho520, hoN']
-        exact (not_in_apart hn520 base_nw hA2 h hr).elim
-      · exact not_in_apart (hqN h0) base_nw (hqf h0).2.1.2.2.2 h hr
-    · rcases ha with h | ⟨h0, h⟩
-      · have := hEffM.kept a (hmapO a (in_wi (hwo 520 24 (by omega) (by omega)) hoN h))
-        rw [hnone] at this
-        cases this
-      · have := mapped_at (hqf h0).2.1.2.2.1 (hqN h0) h
-        rw [hnone] at this
-        cases this
+  -- the result's `q` header and block are unchanged since `from_elem`
+  have hrpN : NoWrap rp (3136 * rn m) := by
+    by_cases hn : rn m = 0
+    · rw [hn]; unfold NoWrap; have := rp.isLt; omega
+    · exact (hRing hn).2.1.1
+  have hapR : ∀ c : Rng, Mapped m.dmem c.1 c.2 → Ap c (rp, 3136 * rn m) := fun c hc => by
+    by_cases hn : rn m = 0
+    · exact .inr (.inl (by simp [hn]))
+    · exact sep_fresh hc (hRing hn).2.1.2.1
+  have hm520 : Mapped m.dmem (outP m + BitVec.ofNat 64 520) 24 := mapped_sub hoc.1 hoN (by omega_only [ho520])
+    (by omega_only [ho520])
+  have hs1 : SameOn d1.dmem d'.dmem (outP m + BitVec.ofNat 64 520, 24) := by
+    refine hEff.keepOn (hm520.of_kept hEffM.kept) hn520 (by
+      have hoReg : Apart (outP m) 592 base size := hoc.2.2
+      unfold Apart at hoReg ⊢
+      omega_only [hoReg, ho520, hoN']) fun x hx => ?_
+    simp only [Wc, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl
+    · exact ⟨hwN, ap_wi (hwo 520 24 (by omega) (by omega)) (wi_refl _) hap⟩
+    · exact ⟨hnO8, by bv_lin [hoN']⟩
+    · exact ⟨hn544, by bv_lin [hoN']⟩
+    · exact ⟨hrpN, hapR _ hm520⟩
+  have hs2 : ∀ h0 : qc ≠ 0, SameOn d1.dmem d'.dmem (qp, qc * 16) := fun h0 => by
+    have hnq := (hqf h0).2.1.2.1
+    refine hEff.keepOn (hqf h0).2.1.2.2.1 (hqN h0) (hqf h0).2.1.2.2.2 fun x hx => ?_
+    simp only [Wc, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl
+    · exact ⟨hwN, ap_symm (sep_fresh hwc.1 hnq)⟩
+    · exact ⟨hnO8, ap_symm (sep_fresh (show Mapped m.dmem (outP m) 8 from hoc.1.mono (by omega)) hnq)⟩
+    · exact ⟨hn544, ap_symm (sep_fresh (mapped_sub hoc.1 hoN (by omega_only [ho544]) (by omega_only [ho544])) hnq)⟩
+    · refine ⟨hrpN, ?_⟩
+      by_cases hn : rn m = 0
+      · exact .inr (.inl (by simp [hn]))
+      · exact sep_fresh (hqf h0).2.1.2.2.1 (hRing hn).2.2.1.2.1
   have hqmap : ∀ h0 : qc ≠ 0, Mapped d1.dmem qp (qc * 16) := fun h0 => (hqf h0).2.1.2.2.1
   have hqne : ∀ h0 : qc ≠ 0, rn m ≠ 0 → qp ≠ rp := by
     intro h0 hn hq
@@ -185,11 +131,11 @@ theorem postOf (hp : PreV m) {g : Nat → BitVec 64} {d1 d' : MachineData} (hI1 
     rw [hci, ho520]
     omega_only [h1, h2]
   have hcapw : word d'.dmem (outP m + BitVec.ofNat 64 520) = word d1.dmem (outP m + BitVec.ofNat 64 520) :=
-    word_congr fun i hi => hq_unch _ (.inl (hmemh 520 i (by omega) (by omega)))
+    word_congr fun i hi => hs1 _ (hmemh 520 i (by omega) (by omega))
   have hptrw : word d'.dmem (outP m + BitVec.ofNat 64 528) = word d1.dmem (outP m + BitVec.ofNat 64 528) :=
-    word_congr fun i hi => hq_unch _ (.inl (hmemh 528 i (by omega) (by omega)))
+    word_congr fun i hi => hs1 _ (hmemh 528 i (by omega) (by omega))
   have hlenw : word d'.dmem (outP m + BitVec.ofNat 64 536) = word d1.dmem (outP m + BitVec.ofNat 64 536) :=
-    word_congr fun i hi => hq_unch _ (.inl (hmemh 536 i (by omega) (by omega)))
+    word_congr fun i hi => hs1 _ (hmemh 536 i (by omega) (by omega))
   have hmemb : ∀ h0 : qc ≠ 0, ∀ c i : Nat, c + i < qc * 16 →
       In (qp, qc * 16) (qp + BitVec.ofNat 64 c + BitVec.ofNat 64 i) := by
     intro h0 c i h2
@@ -223,7 +169,7 @@ theorem postOf (hp : PreV m) {g : Nat → BitVec 64} {d1 d' : MachineData} (hI1 
     have h0 : qc ≠ 0 := by omega_only [hqn, ht]
     have hw : ∀ c : Nat, c + 8 ≤ qc * 16 → word d'.dmem (qp + BitVec.ofNat 64 c) = word d1.dmem (qp
         + BitVec.ofNat 64 c) :=
-      fun c hc => word_congr fun i hi => hq_unch _ (.inr ⟨h0, hmemb h0 c i (by omega_only [hc, hi])⟩)
+      fun c hc => word_congr fun i hi => hs2 h0 _ (hmemb h0 c i (by omega_only [hc, hi]))
     have hz := hqz t ht
     rw [hw (16 * t) (by omega_only [hqn, ht]), hw (16 * t + 8) (by omega_only [hqn, ht])]
     exact hz

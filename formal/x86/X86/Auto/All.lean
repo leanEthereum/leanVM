@@ -412,6 +412,9 @@ public import X86.Auto.SBlockP1
 public import X86.Auto.SBlockP2
 public import X86.Auto.SBlockWalks
 public import X86.Auto.SampleV
+public import X86.Auto.SiteAlloc
+public import X86.Auto.SiteMem
+public import X86.Auto.SiteRet
 public import X86.Auto.StackArgs
 public import X86.Auto.StdAlloc
 public import X86.Auto.StdCall
@@ -449,6 +452,7 @@ public import X86.Auto.ViewGrp
 public import X86.Auto.ViewGrpB
 public import X86.Auto.ViewGrpCall
 public import X86.Auto.ViewGrpCallF
+public import X86.Auto.ViewGrpL
 public import X86.Auto.ViewInv
 public import X86.Auto.ViewKOf
 public import X86.Auto.ViewLoad
