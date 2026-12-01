@@ -37,7 +37,7 @@ theorem relR_init (σ : CState) (t : Thread) (g : Ghost) (hro : RoOwn F (dstate 
     RelR stack ext F (dstate σ t) R0 ((σ, g), fun _ ↦ false) σ g (fun _ ↦ none) 0 :=
   ⟨fun _ _ ↦ rfl, fun _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ h ↦ (by cases h), fun _ _ ↦ rfl, fun _ ↦ .inl rfl,
     fun _ ↦ .inl rfl, rfl, fun _ _ _ ↦ rfl, hro, fun _ _ h ↦ (by cases h), hu, hz, fun _ _ _ _ h ↦ (by cases h),
-    fun r h1 h2 ↦ ⟨h2, he r h1 h2⟩⟩
+    fun r h1 h2 ↦ ⟨h2, he r h1 h2⟩, fun _ _ h ↦ (by cases h)⟩
 
 /-- **The goal**: with no busy thread the machines agree up to the threads' memory field. -/
 theorem goal_ofR {P : PoolModel} {D : Nat} {σ : CState} {i : Nat} {t : Thread} {m0 : MachineData} {x : DState}

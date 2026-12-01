@@ -128,7 +128,7 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
     · exact ⟨a', by rw [upd_ne _ _ hjk]; exact ha', rfl, rfl, fun _ ↦ Iff.rfl⟩
   refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
     hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_, fun p k' hn ↦ ?_, hrel.nozero, fun j a p k' ha hf ↦ ?_,
-    hrel.entry⟩
+    hrel.entry, fun j a ha p hp ↦ ?_⟩
   · have hjk : j ≠ k := fun h ↦ by subst h; rw [hrel.bound _ hj] at hk; cases hk
     rw [upd_ne _ _ hjk]; exact hrel.bound j hj
   · by_cases hjk : j = k
@@ -191,6 +191,9 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
     · subst hjk; rw [upd_self] at ha; cases ha; rw [hk] at ha'; cases ha'
       exact hrel.fown j q p k' hk ((hfr p).mp hf)
     · rw [upd_ne _ _ hjk] at ha; exact hrel.fown j a p k' ha hf
+  · obtain ⟨a', ha', h1, -, -⟩ := hkey j a ha
+    rw [h1]
+    exact hrel.vmem j a' ha' p (by unfold privR at hp ⊢; rw [← h1]; exact hp)
 
 end
 

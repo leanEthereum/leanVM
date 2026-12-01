@@ -107,6 +107,8 @@ structure RelR (stack : Nat) (ext : Int64 → Option AllocFn) (F : TaskFamily) (
   fown : ∀ j q p k, pf j = some q → freshR q p → x.1.2.own p ≠ .thread k
   entry : ∀ r, (F.ro m0 r ∨ F.out 0 F.n m0 r) → (m0.dmem.get? r).isSome →
     (x.1.1.mem.get? r).isSome ∧ σr.live r = R0 m0 r
+  /-- The two-phase memory keeps each task in progress its private bytes as at its entry. -/
+  vmem : ∀ j q, pf j = some q → ∀ p, privR F m0 q p → x.1.1.mem.get? p = q.1.dmem.get? p
 
 /-! ## Facts -/
 

@@ -31,6 +31,7 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
   have he : eOf q.1 = eOf ta.cpu := by rw [← hp.cpu]; rfl
   have hreg : ta.cpu.regs = q.1.regs := by have e := congrArg MachineData.regs hp.cpu; exact e
   have hpr : ∀ p, privOf F m0 ta.cpu p ↔ privOf F m0 q.1 p := privOf_congr hreg
+  have hpr' := hpr
   have hheld : ∀ p, heldR F m0 q p ↔ ((privOf F m0 ta.cpu p ∧ (q.1.dmem.get? p).isSome) ∨
       (q.1.dmem.get? p = none ∧ (q.2.1.data.dmem.get? p).isSome)) := fun p ↦ by
     unfold heldR privR freshR; rw [hpr]
@@ -56,6 +57,7 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
   have hg1 : ∀ p, freshR q p → g'.own p = .thread k := fun p h ↦ by simp [g', h]
   have hg2 : ∀ p, ¬ freshR q p → g'.own p = x.1.2.own p := fun p h ↦ by simp [g', h]
   have hP := hend ta hp.hta q.1 q.2.1.data tr.cpu hp.cpu (by rw [← hs, ← he]; exact hp.view)
+    (fun p hpr hm ↦ (hrel.vmem k q hk p ⟨(hpr' p).mp hpr, hm⟩).symm)
     (by rw [← hs, ← he]; exact hq.2.2) hq.2.1 hp.dom
     (fun p h ↦ by
       cases h1 : q.1.dmem.get? p with
@@ -71,7 +73,7 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
     (fun p h ↦ hσ2 p fun h' ↦ h ((hheld p).mp h')) rfl
     (fun p hne ↦ by
       by_cases hf : freshR q p
-      · exact ⟨(hp.fresh p hf).2.1, hg1 p hf⟩
+      · exact ⟨hf.1, hf.2, (hp.fresh p hf).2.1, hg1 p hf⟩
       · exact absurd (hg2 p hf) hne)
   have hcj : ∀ j a r, j ≠ k → pf j = some a → a.2.2 r ≠ regStart F m0 R0 a.1 r →
       ¬ (q.2.2 r ≠ regStart F m0 R0 q.1 r) := by
@@ -93,7 +95,7 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
       rw [hk] at ha; cases ha; exact hn hh
   refine ⟨_, hP, ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_,
     fun p ↦ ?_, hrel.dirty, fun p hro hm ↦ ?_, fun p hro hm ↦ ?_, fun j a ha ↦ ?_, hrel.ufree, hrel.nozero,
-    fun j a p k' ha hf ↦ ?_, fun r h1 h2 ↦ ?_⟩⟩
+    fun j a p k' ha hf ↦ ?_, fun r h1 h2 ↦ ?_, fun j a ha p hpd ↦ ?_⟩⟩
   · by_cases hjk : j = k
     · rw [hjk]; exact upd_self _ _ _
     · rw [upd_ne _ _ hjk]; exact hrel.bound j hj
@@ -182,6 +184,11 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext F
     by_cases hh : heldR F m0 q r
     · rw [hσ1 r hh]; exact hrmap r hh
     · rw [hσ2 r hh]; exact hx
+  · have hjk : j ≠ k := fun h ↦ by rw [h, upd_self] at ha; cases ha
+    rw [upd_ne _ _ hjk] at ha
+    show σ'.mem.get? p = _
+    rw [hσ2 p (hrel.held_disj hjk ha hk p (.inl hpd))]
+    exact hrel.vmem j a ha p hpd
 
 end
 

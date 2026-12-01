@@ -140,12 +140,14 @@ def PoolStepA (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x y 
   SameOutside x.1.mem y.1.mem (fun p ↦ U p ∧ ¬ F.out 0 F.n m0 p) ∧ RoOwn F m0 y.2 ∧ y.1.live = x.1.live ∧
     ∀ p k, y.1.mem.get? p = none → y.2.own p = .thread k → x.1.mem.get? p = none ∧ x.2.own p = .thread k
 
-/-- **A task's end by the busy thread `i` at `t`, its allocations taken in**: as `TileEnd`, but the result may hold
+/-- **A task's end by the busy thread `i` at `t`, its allocations taken in**: as `TileEnd` (the entry `m1` the
+two-phase memory on its private bytes of data memory), but the result may hold
 bytes that were not data memory at the task's entry, which are not data memory of the machine; they become data
 memory with the result's values, and the ghost gives them to the thread. The registry changes only at addresses that
-are not data memory, the ghost only at such bytes, to the thread. -/
+are not data memory, the ghost only at the result's new bytes, to the thread. -/
 def TileEndR (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat) (t : Thread) (P : DState → Prop) : Prop :=
   ∀ m1 m1' c', { t.cpu with dmem := m1.dmem } = m1 → TaskView F (sOf t.cpu) (eOf t.cpu) m0 m1 →
+    (∀ p, privOf F m0 t.cpu p → (m1.dmem.get? p).isSome → m1.dmem.get? p = x.1.1.mem.get? p) →
     F.post (sOf t.cpu) (eOf t.cpu) m1 m1' → rspOf m1' = rspOf m1 + 8#64 →
     (∀ p, (m1.dmem.get? p).isSome → (m1'.dmem.get? p).isSome) →
     (∀ p, (m1'.dmem.get? p).isSome → (m1.dmem.get? p).isSome ∨ x.1.1.mem.get? p = none) →
@@ -157,7 +159,8 @@ def TileEndR (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat) (t : Thr
         σ'.mem.get? p = m1'.dmem.get? p) →
       (∀ p, ¬ ((privOf F m0 t.cpu p ∧ (m1.dmem.get? p).isSome) ∨
         (m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome)) → σ'.mem.get? p = x.1.1.mem.get? p) →
-      g'.dirty = x.1.2.dirty → (∀ p, g'.own p ≠ x.1.2.own p → x.1.1.mem.get? p = none ∧ g'.own p = .thread i) →
+      g'.dirty = x.1.2.dirty → (∀ p, g'.own p ≠ x.1.2.own p → m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome ∧
+        x.1.1.mem.get? p = none ∧ g'.own p = .thread i) →
       P ((σ', g'), setB x.2 i false)
 
 /-- **A step of thread `i` on the two-phase machine, tasks allocating with their registry**. -/

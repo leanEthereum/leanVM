@@ -407,7 +407,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
       rw [hmv p (.inl h.2), G]; exact hs'
   refine ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha' ↦ ?_, fun p hno ↦ ?_, fun r ↦ ?_, fun p ↦ ?_,
     hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha' ↦ ?_, fun p k' hn ↦ ?_, fun r hr ↦ ?_, fun j a p k' ha' hf' ↦ ?_,
-    fun r h1 h2 ↦ ?_⟩
+    fun r h1 h2 ↦ ?_, fun j a ha' p hp' ↦ ?_⟩
   · have hjk : j ≠ k := fun h ↦ by subst h; rw [hrel.bound _ hj] at hk; cases hk
     rw [upd_ne _ _ hjk]; exact hrel.bound j hj
   · by_cases hjk : j = k
@@ -548,6 +548,9 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk⟩
     · have := hrel.mapped hx; rw [G, h0] at this; cases this
     · rw [(hp.fresh _ hfk).2.1] at hx; cases hx
+  · by_cases hjk : j = k
+    · subst hjk; rw [upd_self] at ha'; cases ha'; exact hrel.vmem j q hk p hp'
+    · rw [upd_ne _ _ hjk] at ha'; exact hrel.vmem j a ha' p hp'
 
 end
 
