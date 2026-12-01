@@ -346,7 +346,9 @@ after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
 after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
 after_walk_known=(whir_mat_plan cert_run) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
-after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos) after_decoder=(cert)
+after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
+# `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
+after_decoder=(cert tables)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
   local mods
