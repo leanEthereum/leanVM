@@ -3,21 +3,20 @@ module
 public import LeanVM.Guest.Fast.LogG
 public import LeanVM.Guest.Fast.Numbers
 public import LeanVM.Guest.Fast.Common
-public import LeanVM.Guest.Fast.SpWotsTables
+public import LeanVM.Guest.B1.Sig.CodewordComplete
 import LeanVM.ToMathlib.List
 
 /-!
-# `sp_wots`' codeword's chain starts, as numbers
+# A codeword's chain starts, as numbers
 
-`sp_wots`' codeword (`B1/Sig/SpWotsT.lean`) has `G` groups of three digits and a last chain, its
-dispatches back to back: group `p`'s digit word at the cell `dg + p`, its arm `k < 64` the word's
-exponent, and chain `3p + r`'s start in arm `k` at the group's base plus an offset, the same for
-every group but the first (whose arms fold the encoding) and the last (one digit). So the starts
-are the bases `base` plus two small tables (`first`, `rest`: row `r`, arm `k`) and the last
-chain's offset (`spLastOff`, arithmetic):
+The cell holding chain `i`'s hinted start is read
+off the template generators (`armBase`, `armT`, a `WotsT` of functions). It is arithmetic in the
+step's size `W.size`, the group's selector cell and the digit value its dispatch takes:
 
-* `cwCell`: the start's cell off the bases, the tables and the exponent search `logGT`;
-* `cwCellA`: the same off arrays and the lanes of `g^k`, built once by the caller (`cwCellA_eq`).
+* `walkBaseN` (`Fast/Numbers.lean`): the walks' bases, in numbers (`walkBase_eq`);
+* `cwCell`: the start's cell off the groups' selector cells, three small tables (one for
+  the first group, one for the others, one for the last chain) and the exponent search `logGT`;
+  `cwCellA`, its form over arrays (`cwCellA_eq`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -26,23 +25,35 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Guest.B1.Sig
 
 @[expose] public section
 
-/-- **Chain `i`'s start cell**, off the bases `base` of the `G + 1` groups, the first digit word's
-cell `dg` and the tables. -/
-def cwCell (G dg : ℕ) (base : List ℕ) (first rest : List (List ℕ)) (σ : Val) (i : ℕ) : ℕ :=
-  let p := i / 3
-  let k := logGT (σ (.n (dg + p))) 64
-  base.getD p 0 + if p < G then offAt (if p = 0 then first else rest) (i % 3) k else spLastOff k
+/-! ## Equal to the generators -/
 
-/-- **Chain `i`'s start cell, off arrays** (`cwCell`): the bases `base`, the tables `first`,
-`rest` (`tabA`) and the lanes of `g^k` (`gLanes`), built once by the caller. -/
-def cwCellA (lanes : List ℕ) (G dg : ℕ) (base : Array ℕ) (first rest : Array (Array ℕ)) (σ : Val)
-    (i : ℕ) : ℕ :=
-  let p := i / 3
-  let k := logGTWith lanes (σ (.n (dg + p))) 64
-  base.getD p 0 + if p < G then offAtA (if p = 0 then first else rest) (i % 3) k else spLastOff k
+theorem walkBase_eq (stride k : ℕ) :
+    ∀ (r j b : ℕ), walkBase stride k r j b = walkBaseN stride k r j b
+  | _, 0, _ => rfl
+  | r, j + 1, _ => walkBase_eq stride k (r + 1) j _
 
-theorem cwCellA_eq (G dg : ℕ) (base : List ℕ) (first rest : List (List ℕ)) (σ : Val) (i : ℕ) :
-    cwCellA gLanes G dg base.toArray (tabA first) (tabA rest) σ i = cwCell G dg base first rest σ i := by
+/-! ## Off tables -/
+
+/-- **Chain `i`'s start cell**, off the selector cells `sel` of the `G + 1` groups and the
+tables. -/
+def cwCell (G : ℕ) (sel : List ℕ) (first rest last : List (List ℕ)) (σ : Val) (i : ℕ) : ℕ :=
+  let s := sel.getD (i / 3) 0
+  if i / 3 < G then
+    s + offAt (if i / 3 = 0 then first else rest) (i % 3) (logGT (σ (.n s)) 64)
+  else s + offAt last (i % 3) (logGT (σ (.n s)) 4)
+
+/-- **Chain `i`'s start cell, off arrays** (`cwCell`): the selectors `sel`, the tables `first`,
+`rest`, `last` (`tabA`) and the lanes of `g^k` (`gLanes`), built once by the caller. -/
+def cwCellA (lanes : List ℕ) (G : ℕ) (sel : Array ℕ) (first rest last : Array (Array ℕ))
+    (σ : Val) (i : ℕ) : ℕ :=
+  let s := sel.getD (i / 3) 0
+  if i / 3 < G then
+    s + offAtA (if i / 3 = 0 then first else rest) (i % 3) (logGTWith lanes (σ (.n s)) 64)
+  else s + offAtA last (i % 3) (logGTWith lanes (σ (.n s)) 4)
+
+theorem cwCellA_eq (G : ℕ) (sel : List ℕ) (first rest last : List (List ℕ)) (σ : Val) (i : ℕ) :
+    cwCellA gLanes G sel.toArray (tabA first) (tabA rest) (tabA last) σ i =
+      cwCell G sel first rest last σ i := by
   unfold cwCellA cwCell
   simp only [List.getD_toArray, logGTWith_gLanes]
   split_ifs <;> simp only [offAtA_tabA]
