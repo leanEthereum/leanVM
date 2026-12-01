@@ -31,7 +31,7 @@ def runs (t : TestProgram) (i : Inputs) : IO Bool := do
     initMem := fun a => if a == gpowK 0 then pi[0]? else if a == gpowK 1 then pi[1]? else none,
     dlog := fun a => logs[keyOf a]?,
     streams := i.streams }
-  return (run cfg "main" []).toBool
+  return (run cfg 1 []).toBool
 
 /-- Fails, naming `what`, unless `b`: a check that an `#eval` runs. -/
 def check (what : String) (b : Bool) : IO Unit :=

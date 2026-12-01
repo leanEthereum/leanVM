@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
 public import LeanVM.Guest.B1.Lmax
-public import LeanVM.Protocol.Whir.Sound.LowMsgC
+public import LeanVM.Protocol.Whir.Sound.DescentV
 public import LeanVM.Guest.B1.Tables.Vt.ZcCert
 public import LeanVM.Guest.B1.Tables.Vt.SelsAll
 public import LeanVM.Guest.CoreMode.CoreRes
