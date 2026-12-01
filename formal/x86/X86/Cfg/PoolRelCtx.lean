@@ -172,6 +172,7 @@ theorem idleP_norm {e : Env} {σ σ' : CState} (hm : σ'.mem = σ.mem)
       counter := by rw [hm]; exact h.counter
       num := by rw [hm]; exact h.num
       wmap := by rw [hm]; exact h.wmap
+      wapart := h.wapart
       main := ?_, wks := ?_, none := ?_ }
   · obtain ⟨t, h1, h2, h3, h5⟩ := h.main
     obtain ⟨t', h1', h2', -, h4', -⟩ := normT_inv (ht e.i0) h1

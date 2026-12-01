@@ -219,7 +219,8 @@ panic slot null), `NUM_THREADS` some count of at most `2^32`, `started` a flag (
 `NUM_THREADS - 1`; before, none and `published` 0), the main thread running with `IN_TASK` clear, its `IN_TASK` and
 `errno` in no worker's bytes, each worker current and idle on a run over its bytes (`wRegion`) to its site (a context
 `c` with this environment: idle sites read none of the job), no other thread; each worker's initial RSP aligned, its
-stack not wrapping, its bytes data memory. -/
+stack not wrapping, its bytes data memory and apart from `POOL`,
+`NUM_THREADS` and the other workers'. -/
 structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Nat) (qw : Nat → Nat) : Prop where
   len : ws.length = wk.length
   nodup : (e.i0 :: ws.map WkD.tid).Nodup
@@ -245,6 +246,9 @@ structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Na
     ∀ p, InRange (d.sp - BitVec.ofNat 64 e.stk) (e.stk + 8) p →
       ¬ InRange (d.fs - BitVec.ofNat 64 e.img.length) e.img.length p
   wmap : ∀ d ∈ ws, ∀ p, wRegion e d p → (σ.mem.get? p).isSome
+  /-- A worker's bytes miss `POOL`, `NUM_THREADS` and every other worker's. -/
+  wapart : ∀ d ∈ ws, ∀ p, wRegion e d p → ¬ poolB p ∧ ¬ InRange numThreadsAddr 8 p ∧
+    ∀ d' ∈ ws, wRegion e d' p → d'.tid = d.tid
 
 /-- **The pool's bytes, read from the machine**: the pool's words, the main thread's `IN_TASK` and `errno`, and each
 other thread's stack and TLS, its initial RSP its RSP plus the depth at its pc (`wFr`). -/

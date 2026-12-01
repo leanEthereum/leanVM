@@ -112,7 +112,7 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
     ∀ x, Eventually (astepR O errno F (dstate σ t) (poolU P F D σ t))
       (fun x ↦ (DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ∨ Aborted x.1.1) x →
       ∀ pf N σr gr, RelR stack ext errno F (dstate σ t) R0 x σr gr pf N →
-        DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr, gr) := by
+        DEventually3 O (fun y ↦ (DispatchPostA P F D σ i t y.1 ∧ ∀ q, y.1.live q ≠ some 0) ∨ Aborted y.1) (σr, gr) := by
   have hd : F.dpre (dstate σ t) := hpre.dpre
   have hU : ∀ p, F.ro (dstate σ t) p → ¬ poolU P F D σ t p := fun _ hro hu ↦ hu.2 hro
   intro x hx
@@ -120,13 +120,14 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
   | done x hg =>
     intro pf N σr gr hrel
     rcases hg with hg | hg
-    · exact .done _ (.inl (goal_ofR hN hrel hg.2 hg.1))
+    · exact .done _ (.inl ⟨goal_ofR hN hrel hg.2 hg.1, hrel.nozero⟩)
     · exact .done _ (.inr (hrel.aborted hg))
   | step x mid hstep _ ih =>
   intro pf N σr gr hrel
   refine funEv (step := pstepR stack ext F (dstate σ t)) (Q := pQR F)
     (fun pf ↦ ∀ σr gr, RelR stack ext errno F (dstate σ t) R0 x σr gr pf N →
-      DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr, gr)) ?_ N pf hrel.bound
+      DEventually3 O (fun y ↦ (DispatchPostA P F D σ i t y.1 ∧ ∀ q, y.1.live q ≠ some 0) ∨ Aborted y.1) (σr, gr))
+    ?_ N pf hrel.bound
     (fun k q hq ↦ by obtain ⟨_, _, hp⟩ := hrel.pend k q hq; exact hp.ev) σr gr hrel
   intro pf _ hst σr gr hrel
   by_cases hdone : ∃ k q, pf k = some q ∧ pQR F q
@@ -144,8 +145,9 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
     obtain ⟨x', _, hx', hrel', -⟩ := startR hT hTD hd hrel hk hta hrun hpc hsd.1 hsd.2
     exact ih x' hx' _ _ σr gr hrel'
   have hnd : ∀ k q, pf k = some q → ¬ pQR F q := fun k q hk hq ↦ hdone ⟨k, q, hk, hq⟩
-  refine .step (σr, gr) (DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1)) ⟨?_, fun k hen ↦ ?_⟩
-    fun _ h ↦ h
+  refine .step (σr, gr)
+    (DEventually3 O (fun y ↦ (DispatchPostA P F D σ i t y.1 ∧ ∀ q, y.1.live q ≠ some 0) ∨ Aborted y.1))
+    ⟨?_, fun k hen ↦ ?_⟩ fun _ h ↦ h
   · obtain ⟨j, ta, hta, hrun⟩ := hstep.1
     cases hpj : pf j with
     | none =>
@@ -209,7 +211,7 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
     obtain ⟨hloc, hdx⟩ := ((hstep.2 k ⟨ta, hta, hrun'⟩) ta hta hrun').2.2 hb hfn
     obtain ⟨hdE, hdL, hdU⟩ := hdx ta hta hrun'
     have hQ : ∀ x', mid x' → ∀ σr' gr', RelR stack ext errno F (dstate σ t) R0 x' σr' gr' pf N →
-        DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr', gr') :=
+        DEventually3 O (fun y ↦ (DispatchPostA P F D σ i t y.1 ∧ ∀ q, y.1.live q ≠ some 0) ∨ Aborted y.1) (σr', gr') :=
       fun x' hx' σr' gr' hr ↦ ih x' hx' pf N σr' gr' hr
     have hidle : (∀ j, x.2 j = false) → ∀ j, pf j = none := fun h j ↦ by
       have := hrel.busy j
@@ -238,6 +240,19 @@ lemmas (proved). -/
 theorem dispatchLiftR (P : PoolModel) (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (D stack : Nat)
     (ext : Int64 → Option AllocFn) : DispatchLiftR P O errno D stack ext := by
   intro F G R0 hok hX hKR hN hAI hT hTD hE hC σ i t g hpre hg
+  obtain ⟨hro, hev⟩ := hC σ i t g hpre hg
+  obtain ⟨hu, hz, he⟩ := hE σ t g hg
+  exact eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_left And.left) (lift_mainR krakenFrame krakenSameDom
+    (krakenStores hok) hX hKR hN hAI hT hTD hpre _ hev (fun _ ↦ none) 0 σ g (relR_init σ t g hro hu hz he))
+
+/-- **The lifting theorem, the real registry's no zero-sized block kept**: `dispatchLiftR` with `RelR.nozero` at the
+return. -/
+theorem dispatchLiftRZ {P : PoolModel} {O : Oracle} {errno : BitVec 64 → BitVec 64 → Prop} {D stack : Nat}
+    {ext : Int64 → Option AllocFn} {F : TaskFamily} {G : CState → Thread → Ghost → Prop} {R0 : MachineData → Reg}
+    (hok : ProgStoresOk) (hX : ExtTraps O) (hKR : KeepsRunning O) (hN : InvNorm P) (hAI : AllocInA O stack ext errno)
+    (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hE : EntryR F R0 G) (hC : PoolCode2R P O errno D F G)
+    {σ : CState} {i : Nat} {t : Thread} {g : Ghost} (hpre : DispatchPre P F D σ i t) (hg : G σ t g) :
+    DEventually3 O (fun y ↦ (DispatchPostA P F D σ i t y.1 ∧ ∀ q, y.1.live q ≠ some 0) ∨ Aborted y.1) (σ, g) := by
   obtain ⟨hro, hev⟩ := hC σ i t g hpre hg
   obtain ⟨hu, hz, he⟩ := hE σ t g hg
   exact lift_mainR krakenFrame krakenSameDom (krakenStores hok) hX hKR hN hAI hT hTD hpre _ hev (fun _ ↦ none) 0 σ g

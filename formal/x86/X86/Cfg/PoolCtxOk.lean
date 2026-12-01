@@ -156,7 +156,8 @@ theorem idleP_start {e : Env} {σ : CState} {t : Thread} (ht : σ.threads e.i0 =
       wks := fun k d w hk ↦ by simp at hk
       none := fun j hj _ ↦ hnone j hj
       wstk := fun _ h ↦ by cases h
-      wmap := fun _ h ↦ by cases h }
+      wmap := fun _ h ↦ by cases h
+      wapart := fun _ h ↦ by cases h }
 
 /-! ## Workers and the dispatcher's window -/
 

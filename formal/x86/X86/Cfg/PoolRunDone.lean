@@ -158,7 +158,13 @@ theorem done_post {c : Ctx} (hc : CtxOk c) {σ0 : CState} {t0 : Thread} (hm0 : c
           exact locOf_exact (hex d hdm) tw
         none := fun j hj hd' ↦ (h.none j hj hd').1
         wstk := h.wStk
-        wmap := fun d hd' p hp ↦ (h.wreg hd' p hp).2 }
+        wmap := fun d hd' p hp ↦ (h.wreg hd' p hp).2
+        wapart := fun d hd' p hp ↦ by
+          have ho := h.ghost.wk d hd' p hp
+          refine ⟨fun hb ↦ ?_, fun hn ↦ ?_, fun d' hd'' hp' ↦ ?_⟩
+          · rw [h.ghost.pool p hb] at ho; cases ho
+          · rw [h.ghost.num p hn] at ho; cases ho
+          · rw [h.ghost.wk d' hd'' p hp'] at ho; exact Owner.thread.inj ho }
   refine ⟨t', ht', by rw [hst', hd]; rfl, ?_, ?_, ?_, ?_, ⟨_, _, _, _, hIdle⟩, ?_, ?_, ?_⟩
   · rw [← hm0]; exact hpc
   · rw [hm0] at hrsp; exact hrsp
