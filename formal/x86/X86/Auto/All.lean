@@ -162,15 +162,8 @@ public import X86.Auto.LinkS0o
 public import X86.Auto.LinkS0p
 public import X86.Auto.LinkSpec
 public import X86.Auto.LinkSpec2
-public import X86.Auto.LinkT1a
-public import X86.Auto.LinkT1b
-public import X86.Auto.LinkT1c
-public import X86.Auto.LinkT1d
-public import X86.Auto.LinkT1e
-public import X86.Auto.LinkT1f
 public import X86.Auto.LinkTCuts
 public import X86.Auto.LinkTWalks
-public import X86.Auto.LinkTurn
 public import X86.Auto.LinkV
 public import X86.Auto.MCBuildLeaves
 public import X86.Auto.MCBuildLeavesCuts
@@ -258,6 +251,7 @@ public import X86.Auto.PoolFam
 public import X86.Auto.PoolNA
 public import X86.Auto.PoolTask
 public import X86.Auto.PoolWrap
+public import X86.Auto.RgPieces
 public import X86.Auto.RowsCallees
 public import X86.Auto.RowsCuts
 public import X86.Auto.RowsDefs

@@ -168,14 +168,14 @@ macro_rules
       | (refine ⟨$h, ?_⟩; auto_vcl [$ls,*]; done)
       | (refine ⟨by assumption, ?_⟩; auto_closeL $h [$ls,*]))
 
-/-- `auto_toL hA B P' [l…] (with σ)? (pre (tac))?`: a leaf at cut `B` (`leafToH`): `tac` first (facts for the
-invariant and the continuation), no element region closed by `nomatch` (one left first), `auto_vcl [l…]` on `B`'s
-invariant, the continuation by `auto_closeL`. -/
-syntax "auto_toL " term:max term:max term:max " [" term,* "]" (" with " term:max)? (&" pre " "(" tacticSeq ")")? :
-  tactic
+/-- `auto_toL hA B P' [l…] (with σ)? (keep e)? (pre (tac))?`: a leaf at cut `B` (`leafToH`): `tac` first (facts for
+the invariant and the continuation), `e hA hm` (what the function keeps, moved by the leaf), no element region closed
+by `nomatch` (one left first), `auto_vcl [l…]` on `B`'s invariant, the continuation by `auto_closeL`. -/
+syntax "auto_toL " term:max term:max term:max " [" term,* "]" (" with " term:max)? (&" keep " term:max)?
+  (&" pre " "(" tacticSeq ")")? : tactic
 
 macro_rules
-  | `(tactic| auto_toL $hA $B $P [$ls,*] $[with $σ]? $[pre ($t)]?) => do
+  | `(tactic| auto_toL $hA $B $P [$ls,*] $[with $σ]? $[keep $e]? $[pre ($t)]?) => do
     let σ ← match σ with
       | some s => pure s
       | none => `([])
@@ -186,6 +186,9 @@ macro_rules
     `(tactic| (
       refine (leafToH $hA (σ0 := $σ) (B := $B) (P' := $P) (by decide +kernel) fun $st' $hm $hc => ?_)
       ($t)
+      $(← match e with
+        | some e => `(tactic| have := $e $hA $hm)
+        | none => `(tactic| skip))
       refine ⟨?el, ?inv, fun $hB => ?cont⟩
       case' el => try exact fun $q $hq => nomatch $hq
       case' cont => try auto_closeL $hB [$ls,*]

@@ -4,7 +4,7 @@ public import X86.Auto.LinkS0l
 public meta import X86.Auto.LinkTWalks
 
 /-!
-# `Mem::link` by autoproof, turn 0: the chain's tail, the slots given back
+# `Mem::link` by autoproof: the chain's tail, the slots given back
 The chain's slot (a heap range already) is carved again, its tail written (`Ef.vec`), and the two slots given back
 to the outer ranges.
 -/
@@ -38,11 +38,15 @@ theorem mF_eq (m : MachineData) : mF m 0 = (mwOf m).link1 (aOf m) (bOf m) := by
   rw [link1_eq]
   rfl
 
-omit [AllocModel] in
-theorem daEq0 : cDa0 = { cB0 with heap := [(edS 0, .lit 8)], hregs := [] } := rfl
+attribute [local irreducible] mOf
 
+per_turn [0, 1] shift 20 in
 omit [AllocModel] in
-theorem dbEq0 : cDb0 = { cDa0 with heap := [], hregs := [] } := rfl
+theorem daEqₜ : cDaₜ = { cBₜ with heap := [(edS tₜ, .lit 8)], hregs := [] } := rfl
+
+per_turn [0, 1] shift 20 in
+omit [AllocModel] in
+theorem dbEqₜ : cDbₜ = { cDaₜ with heap := [], hregs := [] } := rfl
 
 end
 

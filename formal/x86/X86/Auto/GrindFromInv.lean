@@ -247,6 +247,14 @@ theorem kpLeaf (hpre : PreV m) {A : Cut2H} {P : (Nat → BitVec 64) → MachineD
   have hfr := frLeaf hpre h.1 h.2.1 (At2H.leafFr hA hr hm hw)
   exact ⟨hfr.1, hfr.2, FrLocal.leaf hA hm hr (ctLoc hpre) hav h.2.2⟩
 
+/-- `kpLeaf` with the leaf last and the decisions by default (`auto_toL`'s `keep`). -/
+theorem kpLeafK (hpre : PreV m) {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} {S' : SState} (h : Kp m st.data.dmem) (hA : At2H k m 3488 [] A P g st)
+    (hm : Match (A.envAt k g st.data) S' st'.data) (hr : A.rs[0]? = some (17, 3496) := by rfl)
+    (hw : wrOkR 3488 [] S' = true := by decide +kernel)
+    (hav : [(3008, 432)].all (fun p => decide (p.1 + p.2 ≤ 3488 + 8) && avoid A.toCut 0 p.1 (p.1 + p.2) (limOf S'))
+      = true := by decide +kernel) : Kp m st'.data.dmem := kpLeaf hpre hA hr hm hw hav h
+
 /-- **An effect inside frame pieces `L`** apart from the copy and the template (decided) keeps `Kp`. -/
 theorem kpEff (hpre : PreV m) {d d' : DataMem} {L : List (Nat × Nat)} (hL : frOk L = true)
     (hd : frApart 3496 [(3008, 432)] L = true) (hF : SameOutside d d' (FrP (S m) L)) (h : Kp m d) : Kp m d' := by

@@ -4,7 +4,7 @@ public import X86.Auto.LinkS0c
 public meta import X86.Auto.LinkTWalks
 
 /-!
-# `Mem::link` by autoproof, turn 0: a new chain's room
+# `Mem::link` by autoproof: a new chain's room
 
 Back from `get_or_insert`: the chain is new (`i = n`) or not; a new one needs room (`grow_one` on the chains when
 full). The cut after the chains' block is loaded (`IS`) knows the chains' length (25) and block (33).

@@ -4,7 +4,7 @@ public import X86.Auto.LinkS0f
 public meta import X86.Auto.LinkTWalks
 
 /-!
-# `Mem::link` by autoproof, turn 0: the new edge's room
+# `Mem::link` by autoproof: the new edge's room
 After the chains: the edges' length against their capacity, `grow_one` on the edges when full, then the edges' block
 loaded (`IE`).
 -/
@@ -31,21 +31,24 @@ def IE (t : Nat) (m : MachineData) (g : Nat → BitVec 64) (d : MachineData) : P
 
 variable [XHost] {k : Nat} {m : MachineData}
 
+attribute [local irreducible] mOf
+
+per_turn [0, 1] shift 20 in
 /-- **The edges' room**: to the edges' block loaded, or `grow_one` on the edges first. -/
-theorem stepT0 (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (BitVec 64 × Nat)}
+theorem stepTₜ (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hJ : J1 (E0 m) J)
-    (hA : At2H k (E0 m) 96 (OA m ++ J) cT0 (IF 0 m) g st) :
-    Eventually (stepX) (fun st => (∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cE0 (IE 0 m) g st) ∨
-      (∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cRe0 (IRe 0 m) g st)) st := by
+    (hA : At2H k (E0 m) 96 (OA m ++ J) cTₜ (IF tₜ m) g st) :
+    Eventually (stepX) (fun st => (∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cEₜ (IE tₜ m) g st) ∨
+      (∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cReₜ (IRe tₜ m) g st)) st := by
   have hM := hpre.1.memAt
-  have hok := okT hpre (t := 0) (by decide)
+  have hok := okT hpre (t := tₜ) (by decide)
   obtain ⟨he, h23⟩ := id hA.p
-  replace h23 : (g 23).toNat = iOf m 0 := h23
-  have hned : (mC m 0).ned = (mOf m 0).ned := by
+  replace h23 : (g gₜ(23)).toNat = iOf m tₜ := h23
+  have hned : (mC m tₜ).ned = (mOf m tₜ).ned := by
     unfold mC
     rw [lkC_ned]
-    exact mA_ned m 0
-  have hlen : (word st.data.dmem (at' (MOf m) 96)).toNat = (mC m 0).ned := by
+    exact mA_ned m tₜ
+  have hlen : (word st.data.dmem (at' (MOf m) 96)).toNat = (mC m tₜ).ned := by
     rw [← he.dec]
     exact len_w.symm
   have hl96 := hdrW hpre hA rfl he (o := 96) (by decide)
@@ -57,11 +60,11 @@ theorem stepT0 (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (
     exact this
   have hcap : capAt st.data.dmem (at' (MOf m) 80) = (word st.data.dmem (at' (MOf m) 80)).toNat := rfl
   have hed32 := ok_ned hok
-  refine hA.walk hp wT0 (by walk_ret) ?_
+  refine hA.walk hp wTₜ (by walk_ret) ?_
   auto_leaves (fail "no return")
-    (refine leafToH hA (σ0 := []) (B := cE0) (P' := IE 0 m) teOk0 fun st' hm hc =>
+    (refine leafToH hA (σ0 := []) (B := cEₜ) (P' := IE tₜ m) teOkₜ fun st' hm hc =>
         ⟨fun q hq => ?_, ?_, fun hB => Or.inl ⟨_, hJ, _, hB⟩⟩
-     · rw [show cE0.hregs = [] from rfl] at hq; cases hq
+     · rw [show cEₜ.hregs = [] from rfl] at hq; cases hq
      · have hc1 := hc.1
        simp only [SBool.eval, cmp_eq, hl96, hl80, Bool.not_eq_true', beq_eq_false_iff_ne] at hc1
        have hd := dmem_of hm hA.wf (by decide +kernel)
@@ -71,10 +74,10 @@ theorem stepT0 (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (
        · show MemEff m.dmem st'.data.dmem _ _ _
          rw [hd]
          exact he
-       · show (edgeG [] cT0 cE0 wT0.S0 _ 23).toNat = _
+       · show (edgeG [] cTₜ cEₜ wTₜ.S0 _ gₜ(23)).toNat = _
          auto_ghosts
          exact h23
-       · show (edgeG [] cT0 cE0 wT0.S0 _ 27).toNat = _
+       · show (edgeG [] cTₜ cEₜ wTₜ.S0 _ gₜ(27)).toNat = _
          auto_ghosts
          rw [hl96]
          exact hlen
@@ -82,11 +85,11 @@ theorem stepT0 (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (
          rw [show st'.data.dmem = st.data.dmem from hd, len_w, hcap]
          show (word st.data.dmem (at' (MOf m) 96)).toNat < _
          omega
-       · show edgeG [] cT0 cE0 wT0.S0 _ 32 = _
+       · show edgeG [] cTₜ cEₜ wTₜ.S0 _ gₜ(32) = _
          auto_ghosts
          rw [hl88, show st'.data.dmem = st.data.dmem from hd, ptr_w])
-    (refine fun st1 hl => (At2H.callOJ hA hJ (allocWin hpre) hgr (σ0 := [(27, .load 1 96 8)])
-       (res := []) (resM := []) (clim := [(0, 0, 8), (1, 0, 144)]) trOk0 rfl (K := stack + cW)
+    (refine fun st1 hl => (At2H.callOJ hA hJ (allocWin hpre) hgr (σ0 := [(gₜ(27), .load 1 96 8)])
+       (res := []) (resM := []) (clim := [(0, 0, 8), (1, 0, 144)]) trOkₜ rfl (K := stack + cW)
        (Nat.le_refl _) ?_ ?_ st1 hl).mono fun st2 ⟨J', hJ', h⟩ => Or.inr ⟨J', hJ', _, h⟩
      all_goals obtain ⟨_, hc, _⟩ := hl
      all_goals have hc1 := hc.1
@@ -94,12 +97,12 @@ theorem stepT0 (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (
      all_goals have heq := congrArg BitVec.toNat hc1
      all_goals rw [hlen] at heq
      · intro st1' hm _ _ hdf hr _ _ _ _
-       have he1 : Ef m (MOf m) st1'.data (mC m 0) := Ef.walk hM he
+       have he1 : Ef m (MOf m) st1'.data (mC m tₜ) := Ef.walk hM he
          (hm.sameOutside_within hA.wf (writesWithin_limOf _)) (fun q h => inLimWin hpre hA rfl
            (by decide +kernel) h) (hm.kept hA.wf)
        have hdi := regM hA rfl hm (r := .rdi) (o := 80) (by decide +kernel)
        have hcp := hdrKeep hpre hA rfl hm (by decide +kernel) (o := 80) (by decide)
-       have hln : lenAt st1'.data.dmem (at' (MOf m) 80) = (mC m 0).ned := by rw [← he1.dec]; rfl
+       have hln : lenAt st1'.data.dmem (at' (MOf m) 80) = (mC m tₜ).ned := by rw [← he1.dec]; rfl
        refine ⟨MOf m, 80, .inr rfl, hdi, Ef.callAt hM he1 hdf hr, ?_, ?_⟩
        · rw [hln]
          show _ = (word st1'.data.dmem (at' (MOf m) 80)).toNat
@@ -109,8 +112,8 @@ theorem stepT0 (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (
          rw [hcp]
          omega
      · intro st1' st2 hm hfoot hq
-       have hr := At2H.rsp_call hA hm (by decide +kernel : frameCall cT0.toCut wT0.S1 96 = true)
-       have he1 : Ef m (MOf m) st1'.data (mC m 0) := Ef.walk hM he
+       have hr := At2H.rsp_call hA hm (by decide +kernel : frameCall cTₜ.toCut wTₜ.S1 96 = true)
+       have he1 : Ef m (MOf m) st1'.data (mC m tₜ) := Ef.walk hM he
          (hm.sameOutside_within hA.wf (writesWithin_limOf _)) (fun q h => inLimWin hpre hA rfl
            (by decide +kernel) h) (hm.kept hA.wf)
        have hdi := regM hA rfl hm (r := .rdi) (o := 80) (by decide +kernel)
@@ -118,42 +121,43 @@ theorem stepT0 (hp : Placed code k) (hpre : Pre m) (hgr : GrowPSpec) {J : List (
        rw [he1.dec] at he2
        obtain ⟨c1, c2, c3, c4⟩ := callFrame hpre hA rfl rfl rfl (by decide +kernel) hfoot he1 hr he2 hregs
        refine ⟨c1, c2, c3, c4, Ef.call hM he1 hr he2, ?_, ?_, hroom⟩
-       · show (gCH _ [] [] cT0 cRe0 _ _ st2.data 23).toNat = _
+       · show (gCH _ [] [] cTₜ cReₜ _ _ st2.data gₜ(23)).toNat = _
          auto_ghosts
          exact h23
-       · show (gCH _ [] [] cT0 cRe0 _ _ st2.data 27).toNat = _
+       · show (gCH _ [] [] cTₜ cReₜ _ _ st2.data gₜ(27)).toNat = _
          auto_ghosts
          rw [hl96]
          exact hlen)
 
+per_turn [0, 1] shift 20 in
 /-- **Back from `grow_one` on the edges**: the edges' block loaded. -/
-theorem stepRe0 (hp : Placed code k) (hpre : Pre m) {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
-    {st : MachineState} (hJ : J1 (E0 m) J) (hA : At2H k (E0 m) 96 (OA m ++ J) cRe0 (IRe 0 m) g st) :
-    Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cE0 (IE 0 m) g st) st := by
+theorem stepReₜ (hp : Placed code k) (hpre : Pre m) {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
+    {st : MachineState} (hJ : J1 (E0 m) J) (hA : At2H k (E0 m) 96 (OA m ++ J) cReₜ (IRe tₜ m) g st) :
+    Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cEₜ (IE tₜ m) g st) st := by
   obtain ⟨he, h23, h27, hroom⟩ := id hA.p
-  replace h23 : (g 23).toNat = iOf m 0 := h23
-  replace h27 : (g 27).toNat = (mC m 0).ned := h27
+  replace h23 : (g gₜ(23)).toNat = iOf m tₜ := h23
+  replace h27 : (g gₜ(27)).toNat = (mC m tₜ).ned := h27
   have hl88 := hdrW hpre hA rfl he (o := 88) (by decide)
-  refine hA.walk hp wRe0 (by walk_ret) ?_
+  refine hA.walk hp wReₜ (by walk_ret) ?_
   auto_leaves (fail "no return")
-    (refine leafToH hA (σ0 := []) (B := cE0) (P' := IE 0 m) reOk0 fun st' hm hc =>
+    (refine leafToH hA (σ0 := []) (B := cEₜ) (P' := IE tₜ m) reOkₜ fun st' hm hc =>
        ⟨fun q hq => ?_, ?_, fun hB => ⟨_, hJ, _, hB⟩⟩
-     · rw [show cE0.hregs = [] from rfl] at hq; cases hq
+     · rw [show cEₜ.hregs = [] from rfl] at hq; cases hq
      · have hd := dmem_of hm hA.wf (by decide +kernel)
        refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩
        · show MemEff m.dmem st'.data.dmem _ _ _
          rw [hd]
          exact he
-       · show (edgeG [] cRe0 cE0 wRe0.S0 _ 23).toNat = _
+       · show (edgeG [] cReₜ cEₜ wReₜ.S0 _ gₜ(23)).toNat = _
          auto_ghosts
          exact h23
-       · show (edgeG [] cRe0 cE0 wRe0.S0 _ 27).toNat = _
+       · show (edgeG [] cReₜ cEₜ wReₜ.S0 _ gₜ(27)).toNat = _
          auto_ghosts
          exact h27
        · show lenAt st'.data.dmem _ < capAt st'.data.dmem _
          rw [show st'.data.dmem = st.data.dmem from hd]
          exact hroom
-       · show edgeG [] cRe0 cE0 wRe0.S0 _ 32 = _
+       · show edgeG [] cReₜ cEₜ wReₜ.S0 _ gₜ(32) = _
          auto_ghosts
          rw [hl88, show st'.data.dmem = st.data.dmem from hd, ptr_w])
     (fail "no call")

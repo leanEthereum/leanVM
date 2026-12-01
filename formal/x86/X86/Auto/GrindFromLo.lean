@@ -51,7 +51,7 @@ theorem step4 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     all_goals
       auto_args hA hm [.rdi, .rsi, .rsp] with (S m)
       rw [h21] at hsi
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+      have hK1 := kpLeafK hpre hK hA hm
     case pre => exact fnPreS hpre hk hK1 hdi hsp hsi (hdf.trans hpre.df)
     case foot => exact ⟨hq.2.1.mono fun _ h => .inl h, hq.2.2⟩
     case post =>
@@ -71,13 +71,12 @@ theorem step5 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0) {g 
   refine hA.walk hp w5 (by walk_ret) ?_
   auto_leaves cut (
     cut_to [c4 => (
-      auto_toL hA c4 (I4 m n0) [I4, Srch, bN] with (Skel.idσ [21]) pre (
+      auto_toL hA c4 (I4 m n0) [I4, Srch, bN] with (Skel.idσ [21]) keep (kpLeafK hpre hK) pre (
         have hb : bN g < n0 / 64 := by
           rcases hres with ⟨h1, -, -⟩ | ⟨-, h⟩
           · exact absurd (hc.1.symm.trans (tag1 (env := c5.envAt k g st.data) h1)) (by decide)
           · exact h
-        have h6 : 64 * bN g + 64 < 2 ^ 64 := by have := hN.lt; omega
-        have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK)),
+        have h6 : 64 * bN g + 64 < 2 ^ 64 := by have := hN.lt; omega)),
     c11 => (
       auto_toL hA c11 (I11 m n0) [I11] with [(34, .var 24)] pre (
         have hfr := frLeaf hpre hK.1 hK.2.1 (At2H.leafFr hA rfl hm (by decide +kernel))

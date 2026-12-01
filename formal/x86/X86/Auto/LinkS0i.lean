@@ -4,7 +4,7 @@ public import X86.Auto.LinkS0h
 public meta import X86.Auto.LinkTWalks
 
 /-!
-# `Mem::link` by autoproof, turn 0: the chain's tail
+# `Mem::link` by autoproof: the chain's tail
 The chain's slot (`ciS`) becomes a heap range beside the new edge's, is carved, and its last edge is read: none
 (the chain's head is written, to the join), or one (to the last edge's slot).
 -/

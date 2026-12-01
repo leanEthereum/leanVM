@@ -1,6 +1,7 @@
 module
 
 public import X86.Auto.GrindFromSearch
+public import X86.Auto.RgPieces
 
 /-!
 # `grind_from`: the tail (`absorb` of the nonce into `self`, `keccak_f`, the rate zeroed and the challenge held)
@@ -36,8 +37,19 @@ theorem wrStep (hpre : PreV m) {d d' : DataMem} {F : List Rng} (hw : Wr m d)
     · exact ⟨_, List.mem_cons_self, in_wi hw' (by have := nwS hpre; unfold NoWrap at this ⊢; dsimp only; omega) h'⟩
     · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, in_wi hw' (nwSelf hpre) h'⟩)).trans (hw a ha)
 
-theorem self_wi (hpre : PreV m) {o l : Nat} (h : o + l ≤ 232) (hl : 0 < l) :
-    Wi (selfOf m + BitVec.ofNat 64 o, l) (selfOf m, 232) := wi_off (nwSelf hpre) h hl
+omit [AllocModel] in
+/-- **Writes in pieces of the frame (region 0) and `self` (region 1)** keep `Wr` (`limCells`, decided). -/
+theorem wrStepL {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2H k m 3488 [] A P g st) {L : List (Nat × Nat × Nat)}
+    (hL : limCells A.toCut [(0, 17, 3488), (1, 5, 232)] L = true) {d d' : DataMem} (hw : Wr m d)
+    (hF : SameOutside d d' (InLim (A.envAt k g st.data) L)) : Wr m d' := by
+  refine fun a ha => (hF a fun h => ha ?_).trans (hw a ha)
+  obtain ⟨c, hc, h⟩ := At2H.inCells hA hL h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  · exact ⟨_, List.mem_cons_self, by rw [show g 17 = S m from At2H.frameBase hA] at h; exact h⟩
+  · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by
+      rw [show g 5 = selfOf m from Fixed.rdi hA.fixed] at h; exact h⟩
 
 /-- **`absorb` of the nonce into `self`.** -/
 theorem step11 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
@@ -57,6 +69,7 @@ theorem step11 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
       have hF : FsAbsorb.F st1.data = S m + BitVec.ofNat 64 2592 := by
         unfold FsAbsorb.F; rw [show rspOf st1.data = _ from hsp, sub_off _ (by decide)]
       have hfr := frLeaf hpre hW hSK (At2H.leafFr hA rfl hm (by decide +kernel))
+      have hs : FsAbsorb.selfOf st1.data = g 5 := hdi.trans (Fixed.rdi hA.fixed).symm
     · refine absorbPreV (((sepAt hpre hk).pieces (ns := [3496, 232, 192, 32, 32]) (no := 2) rfl rfl
         (P := [(1, 0, 232), (0, 2592, 344)]) (Q := [(2, 0, 192)]) (by decide +kernel)).congr ?_ ?_)
         (tabs hpre hfr.1).rcAt ?_ ?_ ?_
@@ -69,10 +82,7 @@ theorem step11 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
         omega
       · rw [show rspOf st1.data = _ from hsp, toNat_add_ofNat _ _ (by omega)]
         omega
-    · obtain ⟨-, -, hf, hs⟩ := hq
-      refine ⟨hf.mono fun a h => h.elim (fun h => .inr (At2H.inLimR hA (r := 1) (j := 5) (sz := 232) rfl
-        (List.mem_singleton_self _) (by decide) (by rw [FsAbsorb.selfOf, hdi] at h; rw [Fixed.rdi hA.fixed]; exact h)))
-        .inl, hs⟩
+    · exact ⟨limFoot (absorbEffL hA (r := 1) rfl (by decide) hs hq) (by decide), hq.2.2.2⟩
     · have ht : TAt st1.data.dmem (FsAbsorb.selfOf st1.data) (tIn m) := by
         have := tAt_tCut st1.data.dmem (selfOf m)
         rw [tCut_congr fun o ho => hfr.2.word hpre ho] at this
@@ -81,13 +91,8 @@ theorem step11 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
       auto_args hA hm [.rsi, .rdx, .rcx] with (S m)
       have h2 := fsAbsorb_tAt ht h4 hq
       simp only [FsAbsorb.selfOf, FsAbsorb.c0Of, FsAbsorb.c1Of, FsAbsorb.tagOf, hdi, hsi, hdx, hcx] at h2
-      have hw2 := wrStep hpre hfr.1 (F := [(selfOf m + BitVec.ofNat 64 24, 208), (S m + BitVec.ofNat 64 2592, 336)])
-        (hq.2.2.1.mono fun a h => h.elim (fun h => ⟨_, List.mem_cons_self, by rw [FsAbsorb.selfOf, hdi] at h; exact h⟩)
-          fun h => ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by rw [hF] at h; exact h⟩) (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false]
-        rintro c (rfl | rfl)
-        · exact .inr (self_wi hpre (by decide) (by decide))
-        · exact .inl (fr_wi hpre (by decide) (by decide)))
+      have hw2 := wrStepL hA (by decide +kernel) hfr.1
+        (At2H.effL hA rfl hsp (by decide) (by decide) (absorbEffL hA (r := 1) rfl (by decide) hs hq))
       refine ⟨hw2, ?_, ?_⟩
       · rw [h34] at h2
         exact h2
@@ -96,16 +101,15 @@ theorem step11 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
 
 
 omit [AllocModel] in
-/-- Words of `self` in bytes `[lo, hi)` a leaf misses (`avoid` on region 1, decided). -/
-theorem selfKeep {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} {S' : SState} (hA : At2H k m 3488 [] A P g st) (hr : A.rs[1]? = some (5, 232))
-    (hm : Match (A.envAt k g st.data) S' st'.data) {lo hi : Nat} (hav : avoid A.toCut 1 lo hi (limOf S') = true)
+/-- Words of `self` in bytes `[lo, hi)` an effect's pieces avoid (`avoid` on region 1, decided). -/
+theorem selfKeepL {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2H k m 3488 [] A P g st) (hr : A.rs[1]? = some (5, 232)) {L : List (Nat × Nat × Nat)} {d d' : DataMem}
+    (hF : SameOutside d d' (InLim (A.envAt k g st.data) L)) {lo hi : Nat} (hav : avoid A.toCut 1 lo hi L = true)
     (hhi : hi ≤ 232) {o : Nat} (hlo : lo ≤ o) (ho : o + 8 ≤ hi) :
-    X86.word st'.data.dmem (selfOf m + BitVec.ofNat 64 o) = X86.word st.data.dmem (selfOf m + BitVec.ofNat 64 o) := by
-  have hk := At2H.leafKeep hA hm hr hhi hav
+    X86.word d' (selfOf m + BitVec.ofNat 64 o) = X86.word d (selfOf m + BitVec.ofNat 64 o) := by
+  have hk := At2H.keepL hA hF hr hhi hav
   rw [Fixed.rdi hA.fixed] at hk
-  have hk' : ∀ a, InRange (selfOf m + BitVec.ofNat 64 lo) (hi - lo) a →
-      st'.data.dmem.get? a = st.data.dmem.get? a := hk
+  have hk' : ∀ a, InRange (selfOf m + BitVec.ofNat 64 lo) (hi - lo) a → d'.get? a = d.get? a := hk
   have hn : NoWrap (selfOf m) 232 := by
     have := hA.wf.noWrap 1 (g 5) 232 (by show (A.regions g)[1]? = _; rw [Cut.regions_get, hr]; rfl)
     rw [Fixed.rdi hA.fixed] at this
@@ -115,6 +119,15 @@ theorem selfKeep {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} 
   rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
     ← add_ofNat_add, toNat_add_ofNat _ _ (by omega)]
   omega
+
+omit [AllocModel] in
+/-- Words of `self` in bytes `[lo, hi)` a leaf misses (`avoid` on region 1, decided). -/
+theorem selfKeep {A : Cut2H} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} {S' : SState} (hA : At2H k m 3488 [] A P g st) (hr : A.rs[1]? = some (5, 232))
+    (hm : Match (A.envAt k g st.data) S' st'.data) {lo hi : Nat} (hav : avoid A.toCut 1 lo hi (limOf S') = true)
+    (hhi : hi ≤ 232) {o : Nat} (hlo : lo ≤ o) (ho : o + 8 ≤ hi) :
+    X86.word st'.data.dmem (selfOf m + BitVec.ofNat 64 o) = X86.word st.data.dmem (selfOf m + BitVec.ofNat 64 o) :=
+  selfKeepL hA hr (hm.sameOutside_within hA.wf (writesWithin_limOf _)) hav hhi hlo ho
 
 /-- **`keccak_f` on `self`'s lanes.** -/
 theorem step12 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
@@ -139,6 +152,7 @@ theorem step12 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
           (by omega)).trans (hT.1 j hj),
           (selfKeep hA rfl hm (lo := 0) (hi := 232) (by decide +kernel) (by decide) (by omega) (by omega)).trans hT.2⟩
       have ha1 : Pilot.KeccakF.a st1.data = selfOf m + BitVec.ofNat 64 24 := hdi
+      have ha : Pilot.KeccakF.a st1.data = g 5 + BitVec.ofNat 64 24 := by rw [ha1, Fixed.rdi hA.fixed]; rfl
     · refine permutePreV (((sepAt hpre hk).pieces (ns := [3496, 232, 192, 32, 32]) (no := 2) rfl rfl
         (P := [(1, 24, 200), (0, 2640, 296)]) (Q := [(2, 0, 192)]) (by decide +kernel)).congr ?_ ?_)
         (tabs hpre hw1).rcAt ?_
@@ -146,38 +160,15 @@ theorem step12 (hp : Placed code k) (hpre : PreV m) {n0 : Nat}
       · simp [pc, own, ro]
       · rw [show rspOf st1.data = _ from hsp, toNat_add_ofNat _ _ (by omega)]
         omega
-    · obtain ⟨-, hf, hs⟩ := hq
-      refine ⟨hf.mono fun a h => h.elim (fun h => .inr (At2H.inLimR hA (r := 1) (j := 5) (sz := 232) rfl
-        (List.mem_singleton_self _) (by decide) (by rw [ha1] at h; rw [Fixed.rdi hA.fixed]; exact h)))
-        .inl, hs⟩
-    · obtain ⟨hl, hf, hs⟩ := hq
+    · exact ⟨limFoot (permuteEffL hA (r := 1) rfl (by decide) ha hq) (by decide), hq.2.2⟩
+    · have hl := hq.1
       have hA1 : Pilot.KeccakF.A st1.data = stT (absorb (tIn m) (BitVec.ofNat 64 n0) 0 4) := by
         rw [Pilot.KeccakF.A, ha1]; exact tAt_lanes hT1
-      have hw2 := wrStep hpre hw1 (F := [(selfOf m + BitVec.ofNat 64 24, 200), (S m + BitVec.ofNat 64 2640, 288)])
-        (hf.mono fun a h => h.elim (fun h => ⟨_, List.mem_cons_self, by rw [ha1] at h; exact h⟩)
-          fun h => ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, by rw [hG] at h; exact h⟩) (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false]
-        rintro c (rfl | rfl)
-        · exact .inr (self_wi hpre (by decide) (by decide))
-        · exact .inl (fr_wi hpre (by decide) (by decide)))
+      have hE := At2H.effL hA rfl hsp (by decide) (by decide) (permuteEffL hA (r := 1) rfl (by decide) ha hq)
+      have hw2 := wrStepL hA (by decide +kernel) hw1 hE
       have hcnt : X86.word st2.data.dmem (selfOf m + BitVec.ofNat 64 224) =
-          X86.word st1.data.dmem (selfOf m + BitVec.ofNat 64 224) := word_congr fun i hi => hf _ fun h => by
-        rcases h with h | h
-        · rw [ha1] at h
-          have := nwSelf hpre
-          unfold NoWrap at this
-          rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
-            ← add_ofNat_add, toNat_add_ofNat _ _ (by omega)] at h
-          omega
-        · rw [hG] at h
-          have hap := (hpre.sep.ap_own (i := 0) (j := 1) rfl rfl (by decide)).apart (by dsimp only; omega)
-            (by dsimp only; omega)
-          have := nwSelf hpre
-          unfold NoWrap Apart at *
-          dsimp only at hap
-          rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
-            ← add_ofNat_add, toNat_add_ofNat _ _ (by omega)] at h
-          omega
+          X86.word st1.data.dmem (selfOf m + BitVec.ofNat 64 224) :=
+        selfKeepL hA rfl hE (lo := 224) (hi := 232) (by decide +kernel) (by decide) (by omega) (by omega)
       refine ⟨hw2, fun j hj => ?_, hcnt.trans hT1.2, ?_⟩
       · rw [add_ofNat_add, ← ha1, hl j hj, hA1]
         rfl

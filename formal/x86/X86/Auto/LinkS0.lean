@@ -1,13 +1,16 @@
 module
 
 public import X86.Auto.LinkCallK
+public import X86.Auto.PerTurn
 public meta import X86.Auto.LinkTWalks
 
 /-!
 # `Mem::link` by autoproof: the turn's invariants, `Mem::at`
 
 Turn `t`'s model, step by step (`mA` .. `mE`, `ExecScalarsLinkModel`'s `lkA` .. `lkE`), the invariants of its cuts
-(`IA` .. `IK`), and turn 0's call of `Mem::at`.
+(`IA` .. `IK`), and the call of `Mem::at`. Each step is written once for both turns (`per_turn`: cuts, walks and
+decisions `cXₜ`, the turn `tₜ`, its named values `gₜ(j)`, 20 apart; the turn's key `a` in RSI at turn 0, `b` in RDX at
+turn 1); `mOf` is irreducible from the first step on (turn 1's `link1` is not unfolded).
 -/
 
 namespace X86.Auto.Link
@@ -79,35 +82,39 @@ theorem regM {O : List (BitVec 64 × Nat)} {A : Cut2H} {P : (Nat → BitVec 64) 
   have e5 : g 5 = reg m .rdi := hA.fixed.regs .rdi
   rw [Env.base_eq hb, e5]
 
-/-! ## Turn 0: `Mem::at(a)` -/
+/-! ## `Mem::at(x)` -/
 
+attribute [local irreducible] mOf
+
+per_turn [0, 1] shift 20 with [xg := [4, 3], xr := [.rsi, .rdx]] in
 /-- At the call of `Mem::at`: the `Mem` so far, RDI the header, ESI the cell. -/
-theorem pre0 {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState} (hpre : Pre m)
-    (hA : At2H k (E0 m) 96 (OA m ++ J) cH0 (IH 0 m) g st) (hm : Match (cH0.envAt k g st.data) wH0.S0 st1.data) :
-    Ef m (MOf m) st1.data (mOf m 0) ∧ st1.data.regs.get64 .rdi = reg m .rdi ∧
-      (reg st1.data .rsi).toNat = xOf m 0 := by
+theorem preₜ {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st st1 : MachineState} (hpre : Pre m)
+    (hA : At2H k (E0 m) 96 (OA m ++ J) cHₜ (IH tₜ m) g st) (hm : Match (cHₜ.envAt k g st.data) wHₜ.S0 st1.data) :
+    Ef m (MOf m) st1.data (mOf m tₜ) ∧ st1.data.regs.get64 .rdi = reg m .rdi ∧
+      (reg st1.data .rsi).toNat = xOf m tₜ := by
   have hdi := regM hA rfl hm (r := .rdi) (o := 0) (by decide +kernel)
   rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] at hdi
   refine ⟨Ef.walk hpre.1.memAt hA.p (hm.sameOutside_within hA.wf (writesWithin_limOf _))
     (fun q h => inLimWin hpre hA rfl (by decide +kernel) h) (hm.kept hA.wf), hdi, ?_⟩
   unfold reg
-  have e4 : g 4 = reg m .rsi := hA.fixed.regs .rsi
-  rw [hm.regs .rsi (.un .trunc .W32 (.var 4)) (by decide +kernel), ev_un, trunc_toNat, ev_var, vars_envAt, e4]
+  have e4 : g xg = reg m xr := hA.fixed.regs xr
+  rw [hm.regs .rsi (.un .trunc .W32 (.var xg)) (by decide +kernel), ev_un, trunc_toNat, ev_var, vars_envAt, e4]
   rfl
 
+per_turn [0, 1] shift 20 in
 /-- **`Mem::at(a)`**: from the head, back with the cell's address. -/
-theorem stepH0 (hp : Placed code k) (hpre : Pre m) (hat : AtSpec) {J : List (BitVec 64 × Nat)}
+theorem stepHₜ (hp : Placed code k) (hpre : Pre m) (hat : AtSpec) {J : List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hJ : J1 (E0 m) J)
-    (hA : At2H k (E0 m) 96 (OA m ++ J) cH0 (IH 0 m) g st) :
-    Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cA0 (IA 0 m) g st) st := by
+    (hA : At2H k (E0 m) 96 (OA m ++ J) cHₜ (IH tₜ m) g st) :
+    Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cAₜ (IA tₜ m) g st) st := by
   have hM := hpre.1.memAt
-  refine hA.walk hp wH0 (by walk_ret) ?_
+  refine hA.walk hp wHₜ (by walk_ret) ?_
   auto_leaves (fail "no return") (fail "no cut")
-    (refine fun st1 hl => (At2H.callOJ hA hJ (allocWin hpre) hat (σ0 := []) (res := [(.rax, 21)]) (resM := [])
-       (clim := [(0, 0, 8), (1, 0, 144)]) atOk0 rfl (K := stack + cW) (Nat.le_refl _) ?_ ?_ st1 hl).mono
+    (refine fun st1 hl => (At2H.callOJ hA hJ (allocWin hpre) hat (σ0 := []) (res := [(.rax, gₜ(21))]) (resM := [])
+       (clim := [(0, 0, 8), (1, 0, 144)]) atOkₜ rfl (K := stack + cW) (Nat.le_refl _) ?_ ?_ st1 hl).mono
        fun st2 ⟨J', hJ', h⟩ => ⟨J', hJ', _, h⟩
      · intro st1 hm _ _ hdf hr _ _ _ _
-       obtain ⟨he1, hdi, hsi⟩ := pre0 hpre hA hm
+       obtain ⟨he1, hdi, hsi⟩ := preₜ hpre hA hm
        refine ⟨?_, ?_⟩
        · unfold reg
          rw [hdi]
@@ -116,17 +123,16 @@ theorem stepH0 (hp : Placed code k) (hpre : Pre m) (hat : AtSpec) {J : List (Bit
          exact Nat.mod_lt _ (by decide)
      · intro st1 st2 hm hfoot hq
        obtain ⟨he2, hlt, hrax, hregs⟩ := hq
-       have hr := At2H.rsp_call hA hm (by decide +kernel : frameCall cH0.toCut wH0.S0 96 = true)
-       obtain ⟨he1, hdi, hsi⟩ := pre0 hpre hA hm
+       have hr := At2H.rsp_call hA hm (by decide +kernel : frameCall cHₜ.toCut wHₜ.S0 96 = true)
+       obtain ⟨he1, hdi, hsi⟩ := preₜ hpre hA hm
        have hdi' : reg st1.data .rdi = MOf m := hdi
        rw [hdi', hsi, he1.dec] at he2
        rw [hdi', hsi] at hlt hrax
        obtain ⟨c1, c2, c3, c4⟩ := callFrame hpre hA rfl rfl rfl (by decide +kernel) hfoot he1 hr he2 hregs
        refine ⟨c1, c2, c3, c4, Ef.call hM he1 hr he2, ?_, hlt⟩
-       show gCH [] [(.rax, 21)] [] cH0 cA0 _ _ st2.data 21 = _
+       show gCH [] [(.rax, gₜ(21))] [] cHₜ cAₜ _ _ st2.data gₜ(21) = _
        rw [gCH_res]
        exact hrax)
-
 
 end
 

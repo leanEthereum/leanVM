@@ -5,7 +5,7 @@ public import X86.Auto.LinkHeapK
 public meta import X86.Auto.LinkTWalks
 
 /-!
-# `Mem::link` by autoproof, turn 0: the cell's state byte
+# `Mem::link` by autoproof: the cell's state byte
 
 Back from `Mem::at`, the cell (24 bytes of its page) becomes a heap range and is carved; the walk writes its state
 byte `Linked` if it is `Unwritten` (`lkA`); at the join the cell is given back to the outer ranges.
@@ -59,52 +59,59 @@ theorem cellSt {d : DataMem} {x : Nat} (hx : x / 65536 < lenAt d (MOf m)) :
   simp only [hx, ↓reduceIte]
   rfl
 
-omit [AllocModel] [XHost] in
-theorem oEq0 : cO0 = { cA0 with heap := cA0.heap ++ [(.var 21, .lit 24)], hregs := [] } := rfl
+attribute [local irreducible] mOf
 
+per_turn [0, 1] shift 20 in
 omit [AllocModel] [XHost] in
-theorem dEq0 : cD0 = { cJ0 with heap := [], hregs := [] } := rfl
+theorem oEqₜ : cOₜ = { cAₜ with heap := cAₜ.heap ++ [(.var gₜ(21), .lit 24)], hregs := [] } := rfl
 
+per_turn [0, 1] shift 20 in
+omit [AllocModel] [XHost] in
+theorem dEqₜ : cDₜ = { cJₜ with heap := [], hregs := [] } := rfl
+
+per_turn [0, 1] shift 20 in
 /-- A leaf at the join after the state byte: the cell given back to the outer ranges. -/
-theorem leafJ0 {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState} (hJ : J1 (E0 m) J)
-    (hC : At2H k (E0 m) 96 (OA m ++ J) cC0 (IC 0 m) g st)
-    (hE : ∀ i < 24, (E0 m).dmem.get? (g 21 + BitVec.ofNat 64 i) = none) {cs : List (SBool × Bool)} {S S0 : SState}
-    (hok : nextOkH [] cC0 cJ0 S0 = true) (hS : S = S0) (he21 : edgeG [] cC0 cJ0 S (cC0.envAt k g st.data) 21 = g 21)
-    (hP : ∀ st' : MachineState, Match (cC0.envAt k g st.data) S st'.data → CondsOk (cC0.envAt k g st.data) cs →
-      IJ 0 m (edgeG [] cC0 cJ0 S (cC0.envAt k g st.data)) st'.data) :
-    ∀ st', Leaf.Holds (cC0.envAt k g st.data) k ⟨cs, S, .at cJ0.i⟩ st' →
-      Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cD0 (IJ 0 m) g st)
+theorem leafJₜ {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState} (hJ : J1 (E0 m) J)
+    (hC : At2H k (E0 m) 96 (OA m ++ J) cCₜ (IC tₜ m) g st)
+    (hE : ∀ i < 24, (E0 m).dmem.get? (g gₜ(21) + BitVec.ofNat 64 i) = none) {cs : List (SBool × Bool)} {S S0 : SState}
+    (hok : nextOkH [] cCₜ cJₜ S0 = true) (hS : S = S0)
+    (he21 : edgeG [] cCₜ cJₜ S (cCₜ.envAt k g st.data) gₜ(21) = g gₜ(21))
+    (hP : ∀ st' : MachineState, Match (cCₜ.envAt k g st.data) S st'.data → CondsOk (cCₜ.envAt k g st.data) cs →
+      IJ tₜ m (edgeG [] cCₜ cJₜ S (cCₜ.envAt k g st.data)) st'.data) :
+    ∀ st', Leaf.Holds (cCₜ.envAt k g st.data) k ⟨cs, S, .at cJₜ.i⟩ st' →
+      Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cDₜ (IJ tₜ m) g st)
         st' := by
   subst hS
   refine leafToH hC hok fun st' hm hc => ⟨fun q hq => ?_, hP st' hm hc, fun hB => ?_⟩
-  · rw [show cJ0.hregs = [] from rfl] at hq
+  · rw [show cJₜ.hregs = [] from rfl] at hq
     cases hq
-  have hD := At2H.heapToOut hB rfl (T := []) (e := (.var 21, .lit 24)) rfl
-    (x := edgeG [] cC0 cJ0 S (cC0.envAt k g st.data) 21) (l := 24) rfl (by decide +kernel)
-  rw [← dEq0, List.append_assoc] at hD
+  have hD := At2H.heapToOut hB rfl (T := []) (e := (.var gₜ(21), .lit 24)) rfl
+    (x := edgeG [] cCₜ cJₜ S (cCₜ.envAt k g st.data) gₜ(21)) (l := 24) rfl (by decide +kernel)
+  rw [← dEqₜ, List.append_assoc] at hD
   refine ⟨_, hJ.append (J1.bytes fun i hi => ?_), _, hD⟩
   rw [he21]
   exact hE i hi
 
+per_turn [0, 1] shift 20 in
 /-- **The cell's state byte**: from back at `Mem::at` to the join, the cell given back. -/
-theorem stepA0 (hp : Placed code k) (hpre : Pre m) {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
-    {st : MachineState} (hJ : J1 (E0 m) J) (hA : At2H k (E0 m) 96 (OA m ++ J) cA0 (IA 0 m) g st) :
-    Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cD0 (IJ 0 m) g st) st := by
+theorem stepAₜ (hp : Placed code k) (hpre : Pre m) {J : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
+    {st : MachineState} (hJ : J1 (E0 m) J) (hA : At2H k (E0 m) 96 (OA m ++ J) cAₜ (IA tₜ m) g st) :
+    Eventually (stepX) (fun st => ∃ J, J1 (E0 m) J ∧ ∃ g, At2H k (E0 m) 96 (OA m ++ J) cDₜ (IJ tₜ m) g st) st := by
   have hM := hpre.1.memAt
   obtain ⟨he, hc, hx⟩ := id hA.p
-  replace hc : g 21 = cellAddr st.data.dmem (MOf m) (xOf m 0) := hc
+  replace hc : g gₜ(21) = cellAddr st.data.dmem (MOf m) (xOf m tₜ) := hc
   obtain ⟨hpg, hw⟩ := cellIn he hx
   obtain ⟨cn, cm, cO, cF, cH, cE⟩ := slotOK hpre he hpg hw (by decide)
-  have hO := At2H.outToHeap hA rfl hJ.2 (e := (.var 21, .lit 24)) (x := cellAddr st.data.dmem (MOf m) (xOf m 0))
+  have hO := At2H.outToHeap hA rfl hJ.2 (e := (.var gₜ(21), .lit 24)) (x := cellAddr st.data.dmem (MOf m) (xOf m tₜ))
     (l := 24) (by rw [← hc]; rfl) cn cm (fun _ o ho => cO o ho) (fun y hy => by cases hy)
     (fun r b n hb => by
       have hb' : [(g 17, 104), (g 5, 144)][r]? = some (b, n) := hb
       rcases r with _ | _ | r <;> simp at hb' <;> obtain ⟨rfl, rfl⟩ := hb'
       · rw [hA.fixed.base_eq]; exact .inr (.inr (apart_symm cF))
       · rw [show g 5 = MOf m from hA.fixed.regs .rdi]; exact .inr (.inr (apart_symm cH))) hA.p
-  rw [← oEq0] at hO
-  have hC := At2H.carveH hO 22 24 0 (.var 21) (B := cC0) (P' := IC 0 m) cellOk0
-    (y := (cellAddr st.data.dmem (MOf m) (xOf m 0), 24)) (by rw [← hc]; rfl) (by
+  rw [← oEqₜ] at hO
+  have hC := At2H.carveH hO gₜ(22) 24 0 (.var gₜ(21)) (B := cCₜ) (P' := IC tₜ m) cellOkₜ
+    (y := (cellAddr st.data.dmem (MOf m) (xOf m tₜ), 24)) (by rw [← hc]; rfl) (by
       auto_ghosts
       rw [hc]
       exact ⟨Nat.le_refl _, Nat.le_refl _⟩) (by
@@ -112,54 +119,54 @@ theorem stepA0 (hp : Placed code k) (hpre : Pre m) {J : List (BitVec 64 × Nat)}
       · auto_ghosts
         exact hA.p
       · auto_ghosts)
-  have h21 : carveG cO0 cC0 22 (.var 21) (cO0.envAt k g st.data) 21 = g 21 := by auto_ghosts
-  have h22 : carveG cO0 cC0 22 (.var 21) (cO0.envAt k g st.data) 22 = g 21 := by auto_ghosts
-  have hE : ∀ i < 24, (E0 m).dmem.get? (carveG cO0 cC0 22 (.var 21) (cO0.envAt k g st.data) 21 +
+  have h21 : carveG cOₜ cCₜ gₜ(22) (.var gₜ(21)) (cOₜ.envAt k g st.data) gₜ(21) = g gₜ(21) := by auto_ghosts
+  have h22 : carveG cOₜ cCₜ gₜ(22) (.var gₜ(21)) (cOₜ.envAt k g st.data) gₜ(22) = g gₜ(21) := by auto_ghosts
+  have hE : ∀ i < 24, (E0 m).dmem.get? (carveG cOₜ cCₜ gₜ(22) (.var gₜ(21)) (cOₜ.envAt k g st.data) gₜ(21) +
       BitVec.ofNat 64 i) = none := fun i hi => by rw [h21, hc]; exact cE i hi
-  have hb2 : (cC0.regions (carveG cO0 cC0 22 (.var 21) (cO0.envAt k g st.data)))[2]? =
-      some (cellAddr st.data.dmem (MOf m) (xOf m 0), 24) := by
+  have hb2 : (cCₜ.regions (carveG cOₜ cCₜ gₜ(22) (.var gₜ(21)) (cOₜ.envAt k g st.data)))[2]? =
+      some (cellAddr st.data.dmem (MOf m) (xOf m tₜ), 24) := by
     rw [Cut.regions_get]
     show some (_, 24) = _
     rw [h22, hc]
-  have hst : (((mOf m 0).ensure (xOf m 0)).cell (xOf m 0)).st = ((Sym.load 2 20 1).eval
-      (cC0.envAt k (carveG cO0 cC0 22 (.var 21) (cO0.envAt k g st.data)) st.data)).toNat := by
+  have hst : (((mOf m tₜ).ensure (xOf m tₜ)).cell (xOf m tₜ)).st = ((Sym.load 2 20 1).eval
+      (cCₜ.envAt k (carveG cOₜ cCₜ gₜ(22) (.var gₜ(21)) (cOₜ.envAt k g st.data)) st.data)).toNat := by
     rw [ev_loadN hb2 cm (by decide), ← he.dec, cellSt hx]
   have h8 := (hC.m.loadSym hC.wf hb2 (o := 20) (n := 1) (by decide) (by decide)).2
-  rw [show loadSym cC0.toCut2.S.mem 2 20 1 = .load 2 20 1 from rfl] at h8
-  have hcw : Within (cellAddr st.data.dmem (MOf m) (xOf m 0)) 24 (cellAddr st.data.dmem (MOf m) (xOf m 0)) 24 :=
+  rw [show loadSym cCₜ.toCut2.S.mem 2 20 1 = .load 2 20 1 from rfl] at h8
+  have hcw : Within (cellAddr st.data.dmem (MOf m) (xOf m tₜ)) 24 (cellAddr st.data.dmem (MOf m) (xOf m tₜ)) 24 :=
     ⟨Nat.le_refl _, Nat.le_refl _⟩
-  refine hC.walk hp wC0 (by walk_ret) ?_
+  refine hC.walk hp wCₜ (by walk_ret) ?_
   auto_leaves (fail "no return")
     (first
-      | refine leafJ0 (hJ.filter _) hC hE joinOk0a rfl (by auto_ghosts) fun st' hm hcd => ?_
+      | refine leafJₜ (hJ.filter _) hC hE joinOkₜa rfl (by auto_ghosts) fun st' hm hcd => ?_
         have hcd' := hcd.1
         simp only [SBool.eval, ev_lit, cmp8_zero, Bool.not_eq_true', decide_eq_false_iff_not] at hcd'
-        show Ef m (MOf m) st'.data (lkA (mOf m 0) (xOf m 0))
+        show Ef m (MOf m) st'.data (lkA (mOf m tₜ) (xOf m tₜ))
         rw [lkA_ne (by rw [hst]; omega)]
         exact Ef.walk hM he (hm.sameOutside_within hC.wf (writesWithin_limOf _))
           (fun q h => by obtain ⟨_, hq, _⟩ := h; cases hq) (hm.kept hC.wf)
-      | refine leafJ0 (hJ.filter _) hC hE joinOk0b rfl (by auto_ghosts) fun st' hm hcd => ?_
+      | refine leafJₜ (hJ.filter _) hC hE joinOkₜb rfl (by auto_ghosts) fun st' hm hcd => ?_
         have hcd' := hcd.1
         simp only [SBool.eval, ev_lit, cmp8_zero, Bool.not_eq_false', decide_eq_true_eq] at hcd'
-        show Ef m (MOf m) st'.data (lkA (mOf m 0) (xOf m 0))
+        show Ef m (MOf m) st'.data (lkA (mOf m tₜ) (xOf m tₜ))
         rw [lkA_eq (by rw [hst]; omega)]
         refine Ef.st hM he hx (fun q hq => (hm.sameOutside_within hC.wf (writesWithin_limOf _)) q fun h => hq ?_)
           (hm.kept hC.wf) ?_
         · refine .inr ?_
-          rw [show limOf wC0.S1 = [(2, 20, 21)] by decide +kernel] at h
+          rw [show limOf wCₜ.S1 = [(2, 20, 21)] by decide +kernel] at h
           have hq := inLim_one hb2 h
-          have cn' : (cellAddr st.data.dmem (reg m .rdi) (xOf m 0)).toNat + 24 ≤ 2 ^ 64 := cn
-          change (cellAddr st.data.dmem (reg m .rdi) (xOf m 0)).toNat + 20 ≤ q.toNat ∧
-            q.toNat < (cellAddr st.data.dmem (reg m .rdi) (xOf m 0)).toNat + 21 at hq
-          have e20 : (cellAddr st.data.dmem (reg m .rdi) (xOf m 0) + BitVec.ofNat 64 20).toNat =
-              (cellAddr st.data.dmem (reg m .rdi) (xOf m 0)).toNat + 20 := X86.Sym.toNat_add_ofNat _ _ (by omega)
-          show InRange (cellAddr st.data.dmem (reg m .rdi) (xOf m 0) + BitVec.ofNat 64 20) 1 q
+          have cn' : (cellAddr st.data.dmem (reg m .rdi) (xOf m tₜ)).toNat + 24 ≤ 2 ^ 64 := cn
+          change (cellAddr st.data.dmem (reg m .rdi) (xOf m tₜ)).toNat + 20 ≤ q.toNat ∧
+            q.toNat < (cellAddr st.data.dmem (reg m .rdi) (xOf m tₜ)).toNat + 21 at hq
+          have e20 : (cellAddr st.data.dmem (reg m .rdi) (xOf m tₜ) + BitVec.ofNat 64 20).toNat =
+              (cellAddr st.data.dmem (reg m .rdi) (xOf m tₜ)).toNat + 20 := X86.Sym.toNat_add_ofNat _ _ (by omega)
+          show InRange (cellAddr st.data.dmem (reg m .rdi) (xOf m tₜ) + BitVec.ofNat 64 20) 1 q
           rw [X86.Sym.inRange_iff (by rw [e20]; omega), e20]
           omega
-        · rw [show at' (cellAddr st.data.dmem (MOf m) (xOf m 0)) 20 =
-            cellAddr st.data.dmem (MOf m) (xOf m 0) + BitVec.ofNat 64 20 from rfl,
+        · rw [show at' (cellAddr st.data.dmem (MOf m) (xOf m tₜ)) 20 =
+            cellAddr st.data.dmem (MOf m) (xOf m tₜ) + BitVec.ofNat 64 20 from rfl,
             wordN_leaf hm hC.wf hb2 (by decide) (by decide)]
-          rw [show loadSym wC0.S1.mem 2 20 1 = .lit 1 by decide +kernel]
+          rw [show loadSym wCₜ.S1.mem 2 20 1 = .lit 1 by decide +kernel]
           rfl)
     (fail "no call")
 

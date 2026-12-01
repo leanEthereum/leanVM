@@ -115,6 +115,33 @@ theorem ffCaps {d : MachineData} {b : BitVec 64} {o : Nat} (hbc : FindFirst.bc d
   · rw [FindFirst.fromP, hbc, ← add_ofNat_add, h2]
   · rw [FindFirst.bitsP, hbc, ← add_ofNat_add, h3]
 
+/-- `ff_caps hA hm hsi hl (: t)?`: `find_first`'s captures at a call leaf from the frame words at 2968 to 3000 (the
+lane word's term `t` kept named if given, `hl` evaluating it): `htp`, `hlp`, `hfp`, `hbp`, the lane `hl25`, the bits
+`hbits`. -/
+syntax "ff_caps " term:max term:max term:max term:max (" : " term:max)? : tactic
+
+macro_rules
+  | `(tactic| ff_caps $hA $hm $hsi $hl $[: $t]?) => do
+    let i := Lean.mkIdent
+    let (htp, hlp, hfp, hbp, hl25, hbits) := (i `htp, i `hlp, i `hfp, i `hbp, i `hl25, i `hbits)
+    let (d, n4, hpre, m) := (i `st1.data, i `hpre.n4, i `hpre, i `m)
+    let wl ← match t with
+      | some t => `(tactic| fr_word $hA $hm 3000 : $t as wl with (S $m))
+      | none => `(tactic| fr_word $hA $hm 3000 as wl with (S $m))
+    `(tactic| (
+      fr_word $hA $hm 2968 as w0 with (S $m)
+      fr_word $hA $hm 2976 as w1 with (S $m)
+      fr_word $hA $hm 2984 as w2 with (S $m)
+      fr_word $hA $hm 2992 as w3 with (S $m)
+      $wl:tactic
+      obtain ⟨$htp:ident, $hlp:ident, $hfp:ident, $hbp:ident⟩ := ffCaps $hsi w0 w1 w2 w3
+      have $hl25 : FindFirst.lane $d = laneN (tIn $m) := by
+        rw [FindFirst.lane, $hlp:ident, wl, $hl:term, BitVec.toNat_ofNat,
+          Nat.mod_eq_of_lt (by have := laneN_lt $n4; omega)]
+      have $hbits : FindFirst.bits $d = bitsOf $m := by
+        rw [FindFirst.bits, $hbp:ident]
+        exact knownBits $hpre $hA rfl $hm (by decide +kernel) (by decide +kernel)))
+
 /-- **The choice of loop**: below ten bits the batch loop's head, else `find_first` on window 0. -/
 theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     (hff : Spec (Labels.label X86.Code.F.Find_first_c2cd4347.sym) FindFirst.PreV FindFirst.PostV)
@@ -133,26 +160,14 @@ theorem step3 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     rw [vars_envAt, Fixed.rsi hA.fixed]; rfl
   refine hA.walk hp w3 (by walk_ret) ?_
   auto_leaves cut (
-    auto_toL hA c4 (I4 m n0) [I4, Srch, bN, laneT] with [(22, .lit 0), (21, laneT)] pre (
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK))
+    auto_toL hA c4 (I4 m n0) [I4, Srch, bN, laneT] with [(22, .lit 0), (21, laneT)] keep (kpLeafK hpre hK))
     call (
     auto_callW hA hff ok36 (I6 m n0)
     all_goals
       auto_args hA hm [.rsi, .rsp] with (S m)
-      fr_word hA hm 2968 as w0 with (S m)
-      fr_word hA hm 2976 as w1 with (S m)
-      fr_word hA hm 2984 as w2 with (S m)
-      fr_word hA hm 2992 as w3 with (S m)
-      fr_word hA hm 3000 : laneT as wl with (S m)
-      obtain ⟨htp, hlp, hfp, hbp⟩ := ffCaps hsi w0 w1 w2 w3
+      ff_caps hA hm hsi hlane : laneT
       have h10 := b_ge10 _ hv4 hl.2.1.2.1
-      have hl25 : FindFirst.lane st1.data = laneN (tIn m) := by
-        rw [FindFirst.lane, hlp, wl, hlane, BitVec.toNat_ofNat,
-          Nat.mod_eq_of_lt (by have := laneN_lt hpre.n4; omega)]
-      have hbits : FindFirst.bits st1.data = bitsOf m := by
-        rw [FindFirst.bits, hbp]
-        exact knownBits hpre hA rfl hm (by decide +kernel) (by decide +kernel)
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+      have hK1 := kpLeafK hpre hK hA hm
     case pre => exact ffPreV hpre hk hK1.1 hsp hsi hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
     case foot =>
       exact ⟨hq.1.same.mono fun a ⟨c, hc, h⟩ => .inl (by rw [List.mem_singleton.mp hc] at h; exact h), hq.1.saved⟩

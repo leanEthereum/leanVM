@@ -37,19 +37,8 @@ theorem step8 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     auto_callW hA hff ok89 (fun g' d => I9 m n0 g' d ∧ wN g' = wN g)
     all_goals
       auto_args hA hm [.rsi, .rsp] with (S m)
-      fr_word hA hm 2968 as w0 with (S m)
-      fr_word hA hm 2976 as w1 with (S m)
-      fr_word hA hm 2984 as w2 with (S m)
-      fr_word hA hm 2992 as w3 with (S m)
-      fr_word hA hm 3000 as wl with (S m)
-      obtain ⟨htp, hlp, hfp, hbp⟩ := ffCaps hsi w0 w1 w2 w3
-      have hl25 : FindFirst.lane st1.data = laneN (tIn m) := by
-        rw [FindFirst.lane, hlp, wl, h21, BitVec.toNat_ofNat,
-          Nat.mod_eq_of_lt (show laneN (tIn m) < 2 ^ 64 by have := laneN_lt hpre.n4; omega)]
-      have hbits : FindFirst.bits st1.data = bitsOf m := by
-        rw [FindFirst.bits, hbp]
-        exact knownBits hpre hA rfl hm (by decide +kernel) (by decide +kernel)
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+      ff_caps hA hm hsi h21
+      have hK1 := kpLeafK hpre hK hA hm
     case pre => exact ffPreV hpre hk hK1.1 hsp hsi hfp hlp hbp htp hl25 hbits (hdf.trans hpre.df)
     case foot =>
       exact ⟨hq.1.same.mono fun a ⟨c, hc, h⟩ => .inl (by rw [List.mem_singleton.mp hc] at h; exact h), hq.1.saved⟩
@@ -96,12 +85,11 @@ theorem step6 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
   have hn0 := hN.lt
   refine hA.walk hp w6 (by walk_ret) ?_
   auto_leaves cut (
-    auto_toL hA c8 (I8 m n0) [I8, Hi, Srch, wN] with ((29, .var 20) :: Skel.idσ [20, 21]) pre (
+    auto_toL hA c8 (I8 m n0) [I8, Hi, Srch, wN] with ((29, .var 20) :: Skel.idσ [20, 21]) keep (kpLeafK hpre hK) pre (
       have hmiss : Wb m ≤ n0 / 64 := by
         refine Nat.le_of_not_lt fun hc' => ?_
         have := (enc_tag henc).1 (by simp only [show n0 / 64 < 0 + Wb m by omega, ite_true]; rfl)
-        exact absurd (hc.1.symm.trans (tag1 (env := c6.envAt k g st.data) this)) (by decide)
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK))
+        exact absurd (hc.1.symm.trans (tag1 (env := c6.envAt k g st.data) this)) (by decide)))
     call (
     auto_callW hA hfn ok67 (I7 m n0) pre (
       have hhit : n0 / 64 < Wb m ∧ g 26 = BitVec.ofNat 64 (n0 / 64) := by
@@ -114,7 +102,7 @@ theorem step6 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     all_goals
       auto_args hA hm [.rdi, .rsi, .rsp] with (S m)
       rw [h21] at hsi
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+      have hK1 := kpLeafK hpre hK hA hm
     case pre => exact fnPreS hpre hk hK1 hdi hsp hsi (hdf.trans hpre.df)
     case foot => exact ⟨hq.2.1.mono fun _ h => .inl h, hq.2.2⟩
     case post =>
@@ -160,12 +148,11 @@ theorem step9 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
   have hg29 : g 29 = BitVec.ofNat 64 (wN g) := by rw [wN, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine hA.walk hp w9 (by walk_ret) ?_
   auto_leaves cut (
-    auto_toL hA c8 (I8 m n0) [I8, Hi, Srch, wN] with (Skel.idσ [20, 21]) pre (
+    auto_toL hA c8 (I8 m n0) [I8, Hi, Srch, wN] with (Skel.idσ [20, 21]) keep (kpLeafK hpre hK) pre (
       have hmiss : wN g + Wb m ≤ n0 / 64 := by
         refine Nat.le_of_not_lt fun hc' => ?_
         have := (enc_tag henc).1 (by simp only [hc', ite_true]; rfl)
-        exact absurd (hc.1.symm.trans (tag1 (env := c9.envAt k g st.data) this)) (by decide)
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK))
+        exact absurd (hc.1.symm.trans (tag1 (env := c9.envAt k g st.data) this)) (by decide)))
     call (
     auto_callW hA hfn ok910 (fun g' d => I10 m n0 g' d ∧ wN g' = wN g) pre (
       have hhit : n0 / 64 < wN g + Wb m ∧ g 31 = BitVec.ofNat 64 (n0 / 64 - wN g) := by
@@ -178,7 +165,7 @@ theorem step9 (hp : Placed code k) (hpre : PreV m) {n0 : Nat} (hN : N0 m n0)
     all_goals
       auto_args hA hm [.rdi, .rsi, .rsp] with (S m)
       rw [h21] at hsi
-      have hK1 := kpLeaf hpre hA rfl hm (by decide +kernel) (by decide +kernel) hK
+      have hK1 := kpLeafK hpre hK hA hm
     case pre => exact fnPreS hpre hk hK1 hdi hsp hsi (hdf.trans hpre.df)
     case foot => exact ⟨hq.2.1.mono fun _ h => .inl h, hq.2.2⟩
     case post =>

@@ -1,6 +1,6 @@
 module
 
-public import X86.Auto.LinkT1f
+public import X86.Auto.LinkS0p
 public import X86.Auto.ViewFn
 public meta import X86.Auto.LinkTWalks
 
