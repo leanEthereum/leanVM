@@ -24,23 +24,23 @@ theorem wW36_ok : (keepsR wW36.S0 [.rsp, .rbx, .r15] && wW36.S0.mem == []) = tru
 
 variable [Host]
 
-theorem seg_wDec {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
+theorem seg_wDec {c : Ctx} (hstk : 80 ≤ c.stk) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
     (s : MachineState) (_ : wFr c.toEnv d s) (hpc : s.pc = wA c.toEnv 34) (hW : WBase d (seenOf pub w) 0 s) :
     Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf pub w) .check 35, wW c.toEnv d, wFr c.toEnv d⟩ := by
   letI : XHost := xhOf ‹_›
-  have hs : 80 ≤ c.stk := by have := hc.stk; omega
+  have hs : 80 ≤ c.stk := hstk
   ok_split wW34_ok with hk hm0
   refine ev_lstep (wsegP (reg := false) hs hp hpc nofun nofun hW.rsp hW.fs (L := []) (by simp) 0 wW34
     ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hcs, hpc'⟩ hfs ↦ .done _ ?_, trivial⟩)
   exact ⟨hpc', WBase.leaf0 hW hm hfs (by simp [keepsR] at hk ⊢; simp_all) hm0⟩
 
-theorem seg_wCheck {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
+theorem seg_wCheck {c : Ctx} (hstk : 80 ≤ c.stk) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
     (s : MachineState) (_ : wFr c.toEnv d s) (hpc : s.pc = wA c.toEnv 36) (hW : WBase d (seenOf pub w) 0 s)
     (hax : rq s .rax = BitVec.ofNat 64 (pub % 2 ^ 32)) :
     Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf pub w) (if w.cur then .inc else .pickup)
       (if w.cur then 25 else 38), wW c.toEnv d, wFr c.toEnv d⟩ := by
   letI : XHost := xhOf ‹_›
-  have hs : 80 ≤ c.stk := by have := hc.stk; omega
+  have hs : 80 ≤ c.stk := hstk
   have hsl := seen_lt pub w
   ok_split wW36_ok with hk hm0
   have hx := hW.rbx
@@ -64,12 +64,12 @@ theorem seg_wCheck {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) (d : WkD) (p
     simp only [hcur, Bool.false_eq_true, ite_false]
     exact ⟨hpc', WBase.leaf0 hW hm hfs (by simp [keepsR] at hk ⊢; simp_all) hm0⟩
 
-theorem seg_wWake {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
+theorem seg_wWake {c : Ctx} (hstk : 80 ≤ c.stk) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
     (s : MachineState) (_ : wFr c.toEnv d s) (hpc : s.pc = wA c.toEnv 102) (hW : WBase d (seenOf pub w) 0 s) :
     Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf pub w) (.spin spinLimit) 16, wW c.toEnv d,
       wFr c.toEnv d⟩ := by
   letI : XHost := xhOf ‹_›
-  have hs : 80 ≤ c.stk := by have := hc.stk; omega
+  have hs : 80 ≤ c.stk := hstk
   ok_split wW102_ok with hk hm0 hax
   refine ev_lstep (wsegP (reg := false) hs hp hpc nofun nofun hW.rsp hW.fs (L := []) (by simp) 0 wW102
     ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hcs, hpc'⟩ hfs ↦ .done _ ?_, trivial⟩)

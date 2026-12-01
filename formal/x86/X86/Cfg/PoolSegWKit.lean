@@ -71,6 +71,9 @@ theorem wR_cov {c : Ctx} (hs : 80 ≤ c.stk) (d : WkD) {a : BitVec 64} (ha : InR
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
   omega
 
+/-- The stack bound the worker segments need. -/
+theorem CtxOk.stk80 [Host] {c : Ctx} (hc : CtxOk c) : 80 ≤ c.stk := by have := hc.stk; omega
+
 variable [XHost]
 
 /-- The environment of a worker's walk from `s`. -/

@@ -38,7 +38,7 @@ theorem seen_eq_iff (pub : Nat) (w : Wk) : seenOf pub w = pub % 2 ^ 32 ↔ w.cur
 
 variable [Host]
 
-theorem seg_wSpin {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk) (b : Nat)
+theorem seg_wSpin {c : Ctx} (hstk : 80 ≤ c.stk) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk) (b : Nat)
     (hb : 1 ≤ b) (s : MachineState) (_ : wFr c.toEnv d s) (hpc : s.pc = wA c.toEnv 17)
     (hW : WBase d (seenOf pub w) 0 s) (hax : rq s .rax = BitVec.ofNat 64 b) (hbl : b ≤ spinLimit)
     (hcx : rq s .rcx = BitVec.ofNat 64 (pub % 2 ^ 32)) :
@@ -46,7 +46,7 @@ theorem seg_wSpin {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) (d : WkD) (pu
       (if w.cur = false ∨ b ≤ 1 then .check else .spin (b - 1)) (if w.cur = false ∨ b ≤ 1 then 35 else 16),
       wW c.toEnv d, wFr c.toEnv d⟩ := by
   letI : XHost := xhOf ‹_›
-  have hs : 80 ≤ c.stk := by have := hc.stk; omega
+  have hs : 80 ≤ c.stk := hstk
   have hsl := seen_lt pub w
   have hsp : spinLimit = 4096 := rfl
   ok_split wW17_ok with hk17 hm17

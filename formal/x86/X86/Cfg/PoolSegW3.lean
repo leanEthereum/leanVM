@@ -24,14 +24,14 @@ theorem wW26_ok : (keepsR wW26.S0 [.rbx, .r15] && writesWithin wW26.S0 [(0, 0, 8
 
 variable [Host]
 
-theorem seg_wInc {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
+theorem seg_wInc {c : Ctx} (hstk : 80 ≤ c.stk) (hp : Placed code c.kw) (d : WkD) (pub : Nat) (w : Wk)
     (s : MachineState) (_ : wFr c.toEnv d s) (hpc : s.pc = wA c.toEnv 26) (hW : WBase d (seenOf pub w) 0 s)
     (hmap : Mapped s.data.dmem (d.sp - 80#64) 8) (hnw : NoWrap (d.sp - 80#64) 8)
     (hit : ¬ InRange (d.sp - 80#64) 8 (inTaskOf d.fs)) (hi : SegImg) :
     Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf pub w) .wait 32, wW c.toEnv d, wFr c.toEnv d⟩ := by
   letI : XHost := xhOf ‹_›
   have hlow := hi.pool52
-  have hs : 80 ≤ c.stk := by have := hc.stk; omega
+  have hs : 80 ≤ c.stk := hstk
   have hsl := seen_lt pub w
   ok_split wW26_ok with hk hw hrsp hdi hsi hdx hcx hr8
   refine ev_lstep (wsegP (reg := true) hs hp hpc (fun _ ↦ hmap) (fun _ ↦ hnw) hW.rsp hW.fs (L := [])

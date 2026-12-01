@@ -58,15 +58,15 @@ theorem poolSegs {c : Ctx} (hc : CtxOk c) (hpd : Placed X86.Code.F.Stable_parall
   dUnlock := seg_dUnlock hc hpd
   wBoot := fun d q s hg hm hnw hit ↦ by
     letI : XHost := xhOf ‹_›
-    exact seg_wBoot hc hpw hps d q s hg hm hnw hit (Or.inr (itIn d.fs))
-  wSpin := seg_wSpin hc hpw
-  wCheck := seg_wCheck hc hpw
-  wInc := fun d pub w s h1 h2 h3 hm hnw hit ↦ seg_wInc hc hpw d pub w s h1 h2 h3 hm hnw hit hi
-  wDec := seg_wDec hc hpw
+    exact seg_wBoot hc.stk80 hpw hps d q s hg hm hnw hit (Or.inr (itIn d.fs))
+  wSpin := seg_wSpin hc.stk80 hpw
+  wCheck := seg_wCheck hc.stk80 hpw
+  wInc := fun d pub w s h1 h2 h3 hm hnw hit ↦ seg_wInc hc.stk80 hpw d pub w s h1 h2 h3 hm hnw hit hi
+  wDec := seg_wDec hc.stk80 hpw
   wCtr := fun hT ↦ seg_wCtr hc hT hpw
   wClaim := seg_wClaim hc hpw
   wFin := fun d pub w rn s h1 h2 h3 hz hm hnw hit ↦ seg_wFin hc hpw d pub w rn s h1 h2 h3 hz hm hnw hit hi
-  wWake := seg_wWake hc hpw
+  wWake := seg_wWake hc.stk80 hpw
 
 /-- **The pool's segments of the ingested program**, its placements the functions' offsets. -/
 theorem poolSegs_bin (h : Host.prog = X86.Code.prog) {c : Ctx} (hc : CtxOk c)

@@ -120,13 +120,13 @@ theorem wBootTail {c : Ctx} (hs : 80 ≤ c.stk) (hp : Placed code c.kw) {d : WkD
   rw [hi.fs]
   exact hdm
 
-theorem seg_wBoot {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw)
+theorem seg_wBoot {c : Ctx} (hstk : 80 ≤ c.stk) (hp : Placed code c.kw)
     (hps : Placed X86.Code.F.Spawn_start_32824ac5.code c.ks) (d : WkD) (q : Nat) (s : MachineState)
     (hg : wGoal c d 0 .boot q s) (hmap : Mapped s.data.dmem (d.sp - 72#64) 72) (_hnw : NoWrap (d.sp - 72#64) 72)
     (hit : (s.data.dmem.get? (inTaskOf d.fs)).isSome) (hIT : wW c.toEnv d (inTaskOf d.fs)) :
     lstep c.toEnv ⟨s, wGoal c d 0 (.spin spinLimit) 16, wW c.toEnv d, wFr c.toEnv d⟩
       (Eventually (lstep c.toEnv) Run.at) := by
-  have hs : 80 ≤ c.stk := by have := hc.stk; omega
+  have hs : 80 ≤ c.stk := hstk
   obtain ⟨hpc, hrsp, hfs, hdf, -⟩ := hg
   obtain ⟨m, pc⟩ := s
   simp only at hpc hfs hdf hmap hit
