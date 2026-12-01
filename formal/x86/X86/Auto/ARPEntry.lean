@@ -16,63 +16,39 @@ namespace X86.Auto.ARP
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit X86.Pilot.PushKit
   X86.Pilot.ProverTr X86.Auto.V X86.Code.F.Add_round_poly_7884dce4
-open X86.Pilot.RoundPoly (selfOf xsP nOf vOf lenM capM ptrM blkM eqOf t0 Tr doneL fixOf geo)
+open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 
 @[expose] public section
 
 section
 variable [XHost] [AllocModel] {k : Nat} {m : MachineData}
 
-/-- A byte of the erased set: in `self`'s last 232 bytes or the entry's block. -/
-theorem inX (hc : RoundPoly.Pre m) {a : BitVec 64} (h : XB m a) :
-    ((selfOf m).toNat + 24 ≤ a.toNat ∧ a.toNat < (selfOf m).toNat + 256) ∨
-      (capM m ≠ 0 ∧ (ptrM m).toNat ≤ a.toNat ∧ a.toNat < (ptrM m).toNat + capM m * 16) := by
-  rcases h with h | h
-  · have hn := hc.sN
-    unfold NoWrap at hn
-    have e : (selfOf m + BitVec.ofNat 64 24).toNat = (selfOf m).toNat + 24 := RoundPoly.add_nat (by omega_only [hn])
-    rw [inRange_iff (by rw [e]; omega_only [hn]), e] at h
-    omega_only [h]
-  · by_cases hcap : capM m = 0
-    · unfold blkM blkAt at h
-      have : capAt m.dmem (vOf m) = 0 := hcap
-      simp only [this, ↓reduceIte] at h
-      unfold InRange at h
-      omega
-    · obtain ⟨-, -, -, o4, -, -⟩ := hc.vec.own hcap
-      unfold NoWrap at o4
-      unfold blkM blkAt ptrM at h
-      simp only [show capAt m.dmem (vOf m) ≠ 0 from hcap, ↓reduceIte] at h
-      rw [inRange_iff o4] at h
-      exact .inr ⟨hcap, h⟩
+/-- **The erased set misses every other cell**: the stack's, the coefficients', the round constants'. -/
+theorem xbOut (hv : PreV m) {c : Rng} (hc : (∃ i, (own m)[i]? = some c ∧ i ≠ 1) ∨ c ∈ ro m) {a : BitVec 64}
+    (h : In c a) : ¬XB m a := by
+  have hout := hv.ps.outX (iS := 1) rfl hc h
+  rintro (h' | h')
+  · exact hout.1 (in_wi (wi_off (geoV hv).s0 (by decide) (by decide)) (geoV hv).s0 h')
+  · exact hout.2 h'
 
-/-- The window and the frame hold no erased byte. -/
-theorem winOut (hc : RoundPoly.Pre m) {a : BitVec 64} (h : InRange (W 648 m) (stack + 656) a) : ¬XB m a := by
-  intro hx
-  obtain ⟨hW, h0, w0, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, hv, hB⟩ := geo hc
-  rw [inRange_iff (by omega_only [w0])] at h
-  rcases inX hc hx with h1 | ⟨hcap, h1, h2⟩
-  · omega_only [h, h1, sW]
-  · have := hc.bW hcap
-    unfold Apart at this
-    omega_only [h, h1, h2, this]
+theorem winOut (hv : PreV m) {a : BitVec 64} (h : In (W 648 m, stack + 656) a) : ¬XB m a :=
+  xbOut hv (.inl ⟨0, rfl, by decide⟩) h
 
 /-- The window below the frame, at the erased entry. -/
-theorem allocWin (hc : RoundPoly.Pre m) : AllocWin (E0 m) 48 600 := by
-  have hs := hc.stk
+theorem allocWin (hv : PreV m) : AllocWin (E0 m) 48 600 := by
+  have hS := hv.ps.sepO
+  have hWm : (W 648 m, stack + 656) ∈ own m ++ ro m := by simp [own]
   have e : winBase (E0 m) 48 600 = W 648 m := winBase_eq m
-  refine ⟨?_, ?_, ?_, ?_, hs.df⟩
-  · show stack + 600 + 48 ≤ (rspOf m).toNat
-    have := hs.sp
-    omega_only [this]
+  have h0 := hv.sp
+  refine ⟨by show stack + 600 + 48 ≤ (rspOf m).toNat; omega_only [h0], ?_, ?_, ?_, hv.df⟩
   · rw [e]
     intro i hi
-    rw [eraseM_out (winOut hc (DispatchKit.inRange_self hs.wNw (by omega_only [hi])))]
-    exact hs.wMap i (by omega_only [hi])
+    rw [eraseM_out (winOut hv (in_off _ (by omega_only [hi])))]
+    exact hS.map _ hWm i (by dsimp only; omega_only [hi])
   · rw [e]
-    exact hs.wNw.mono (by omega)
+    exact (hS.nw _ hWm).mono (by omega)
   · rw [e]
-    exact hs.wG.mono (by omega) (Nat.le_refl _)
+    exact (hS.reg _ hWm).mono (by dsimp only; omega) (Nat.le_refl _)
 
 omit [XHost] [AllocModel] in
 theorem ev_shl4 [Labels] (env : Env) (x : Sym) (h : (x.eval env).toNat * 2 ^ 4 < 2 ^ 64) :
@@ -82,8 +58,7 @@ theorem ev_shl4 [Labels] (env : Env) (x : Sym) (h : (x.eval env).toNat * 2 ^ 4 <
 /-- The heap ranges at the entry: the coefficients. -/
 theorem heapAt (hv : PreV m) :
     heapOf heapE ((Cut2.entry 48 [] [] []).envAt k (entryG m 48 []) m) = [(xsP m, 16 * nOf m)] := by
-  have hc := hv.toClassic
-  have hn := hc.fit
+  have hn := hv.fit
   have e : Skel.substV named (.var 18) = Sym.bin .shl .W64 (.var 3) (.lit 4) := rfl
   have hb : (reg m .rdx).toNat * 2 ^ 4 < 2 ^ 64 := by
     unfold nOf at hn
@@ -95,17 +70,16 @@ theorem heapAt (hv : PreV m) :
 
 /-- **The entry as views**: the frame and the coefficients owned cells, the coefficients the heap range. -/
 theorem entryA (hv : PreV m) : At2H k m 48 (OA m) cE (fun _ _ => True) (entryG m 48 []) ⟨m, Host.addrOf k⟩ := by
-  have hc := hv.toClassic
-  obtain ⟨hW, h0, w0, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, hvv, hB⟩ := geo hc
+  obtain ⟨hW, h0, w0, wG, b0, s0, sW, sG, x0, xS, xW, xG, -⟩ := geoV hv
   have hF : (rspOf m - BitVec.ofNat 64 48).toNat = (rspOf m).toNat - 48 := toNat_below (by omega_only [h0])
   have hS : Sep m.dmem (entryCells m 48 [] ++ [(xsP m, 16 * nOf m)]) [] := by
-    refine Sep.toOwn (hv.sep.sub (own' := entryCells m 48 []) (ro' := [(xsP m, 16 * nOf m)]) (I := [0]) (J := [3])
-      (by decide) (.cons ⟨_, rfl, ?_⟩ .nil) (.cons ⟨_, rfl, wi_refl _⟩ .nil) (by decide))
+    refine Sep.toOwn (hv.ps.sepO.sub (own' := entryCells m 48 []) (ro' := [(xsP m, 16 * nOf m)]) (I := [0])
+      (J := [2]) (by decide) (.cons ⟨_, rfl, ?_⟩ .nil) (.cons ⟨_, rfl, wi_refl _⟩ .nil) (by decide))
     show Within (rspOf m - BitVec.ofNat 64 48) 56 (W 648 m) (stack + 656)
     unfold Within
     omega_only [hF, hW, h0]
   refine At2H.entryH (rest := []) (ro := []) (H := [(xsP m, 16 * nOf m)]) (hs := heapE) hS (by simp) ?_ ?_
-    (allocWin hc).onw
+    (allocWin hv).onw
   · exact heapAt hv
   · have e17 : entryG m 48 [] 17 = rspOf m - BitVec.ofNat 64 48 := rfl
     intro c hc _ o ho
@@ -148,21 +122,21 @@ theorem fixT_eval [Labels] {E : Env} (h : (E.vars 2).toNat % 256 ≤ 1) :
     fixT.eval E = BitVec.ofNat 64 (16 * (if (E.vars 2).toNat % 256 = 0 then 1 else 0)) :=
   fix_val _ h
 
-/-- The classic transcript through writes in the frame. -/
-theorem trFr (hc : RoundPoly.Pre m) {d d' : DataMem} {ds : List (List (BitVec 64))} (h : Tr m d ds)
-    (hf : SameOutside d d' fun a => ∃ c ∈ [(fb (E0 m) 48, 48)], In c a) (hk : Kept d d') : Tr m d' ds := by
-  obtain ⟨hW, h0, -⟩ := geo hc
-  exact RoundPoly.trKeep hc h (a := rspOf m - BitVec.ofNat 64 48) (len := 48)
-    (by rw [toNat_below (by omega_only [h0])]; omega_only [hW, h0])
-    (by rw [toNat_below (by omega_only [h0])]; omega_only [h0])
-    (hf.mono fun a ⟨c, hc, h⟩ => by rw [List.mem_singleton.mp hc] at h; exact h) hk
+/-- The frame below the return slot is in the stack below it. -/
+theorem frWi (hv : PreV m) : Wi (fb (E0 m) 48, 48) (W 648 m, stack + 648) := by
+  obtain ⟨hW, h0, -⟩ := geoV hv
+  have hF : (rspOf m - BitVec.ofNat 64 48).toNat = (rspOf m).toNat - 48 := toNat_below (by omega_only [h0])
+  show Within (rspOf m - BitVec.ofNat 64 48) 48 (W 648 m) (stack + 648)
+  unfold Within
+  omega_only [hF, hW, h0]
 
 /-- The frame and the return slot are in the window. -/
-theorem frameW (hc : RoundPoly.Pre m) {a : BitVec 64} (h : InRange (rspOf m - BitVec.ofNat 64 48) 56 a) :
-    InRange (W 648 m) (stack + 656) a := by
-  obtain ⟨hW, h0, w0, -⟩ := geo hc
+theorem frameW (hv : PreV m) {a : BitVec 64} (h : InRange (rspOf m - BitVec.ofNat 64 48) 56 a) :
+    In (W 648 m, stack + 656) a := by
+  obtain ⟨hW, h0, w0, -⟩ := geoV hv
   have hF : (rspOf m - BitVec.ofNat 64 48).toNat = (rspOf m).toNat - 48 := toNat_below (by omega_only [h0])
   rw [inRange_iff (by omega_only [hF, h0, hW, w0])] at h
+  show InRange _ _ _
   rw [inRange_iff (by omega_only [w0])]
   omega_only [h, hF, hW, h0]
 
@@ -170,40 +144,34 @@ theorem frameW (hc : RoundPoly.Pre m) {a : BitVec 64} (h : InRange (rspOf m - Bi
 theorem entryE (hp : Placed code k) (hv : PreV m) :
     Eventually stepX (fun st => ∃ g, At2H k (E0 m) 48 (OA m ++ xJ m (XB m)) c1 (I m 0 0) g st)
       ⟨m, Host.addrOf k⟩ := by
-  have hcl := hv.toClassic
   have hX : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (cE.regions (entryG m 48 []))[r]? = some (b, n) →
       ∀ a, InRange b n a → ¬XB m a := fun r b n hb a ha => by
     have hb' : [(rspOf m - BitVec.ofNat 64 48, 56)][r]? = some (b, n) := hb
     rcases r with _ | r <;> simp at hb'
     obtain ⟨rfl, rfl⟩ := hb'
-    exact winOut hcl (frameW hcl ha)
-  have hXr : ∀ i < 8, ¬XB m (rspOf m + BitVec.ofNat 64 i) := fun i hi hx => by
-    obtain ⟨hW, h0, w0, -⟩ := geo hcl
-    refine winOut hcl ?_ hx
+    exact winOut hv (frameW hv ha)
+  have hXr : ∀ i < 8, ¬XB m (rspOf m + BitVec.ofNat 64 i) := fun i hi => by
+    obtain ⟨hW, h0, w0, -⟩ := geoV hv
+    refine winOut hv ?_
+    show InRange _ _ _
     rw [inRange_iff (by omega_only [w0]), toNat_add_ofNat _ _ (by omega_only [w0, hW, h0, hi])]
     omega_only [hW, h0, hi]
-  have hXH : ∀ x ∈ cE.H k (entryG m 48 []) m, ∀ a, InRange x.1 x.2 a → ¬XB m a := fun x hx a ha hxa => by
+  have hXH : ∀ x ∈ cE.H k (entryG m 48 []) m, ∀ a, InRange x.1 x.2 a → ¬XB m a := fun x hx a ha => by
     have hx' : x ∈ [(xsP m, 16 * nOf m)] := heapAt (k := k) hv ▸ hx
     obtain rfl := List.mem_singleton.mp hx'
-    obtain ⟨hW, h0, w0, wG, b0, s0, sW, sG, x0, xS, xW, xG, -⟩ := geo hcl
-    rw [inRange_iff x0] at ha
-    rcases inX hcl hxa with h1 | ⟨hcap, h1, h2⟩
-    · omega_only [ha, h1, xS]
-    · have := hcl.xB hcap
-      unfold Apart at this
-      omega_only [ha, h1, h2, this]
+    exact xbOut hv (.inr (by simp [ro])) ha
   have hE := At2H.erase (entryA (k := k) hv) hX hXr hXH
   have hfix : fixT.eval (cE.envAt k (entryG m 48 []) m) = BitVec.ofNat 64 (16 * fixOf m) := by
-    have h1 := hcl.eq1
+    have h1 := hv.eq1
     unfold RoundPoly.eqOf at h1
     rw [fixT_eval (by show (reg m .rcx).toNat % 256 ≤ 1; exact h1)]
     rfl
   refine hE.walk hp wE (by walk_ret) ?_
   auto_leaves cut (
     auto_toL hE c1 (I m 0 0) [I, hfix] with named pre (
-      have hfr := At2H.leafFr hE rfl hm (by decide +kernel)
-      have hTr : Tr m st'.data.dmem (doneL m 0) := trFr hcl (RoundPoly.tr_zero hcl) hfr (hm.kept hE.wf)
-      have hn := hcl.n1
+      have hPs : Ps m (doneL m 0) st'.data.dmem :=
+        psLeaf hv (ps_zero hv) (frWi hv) (At2H.leafFr hE rfl hm (by decide +kernel)) (hm.kept hE.wf)
+      have hn := hv.n1
       have hn18 : (E0 m).regs.get64 .rdx * 16#64 = BitVec.ofNat 64 (16 * nOf m) := by
         apply BitVec.eq_of_toNat_eq
         rw [BitVec.toNat_mul, BitVec.toNat_ofNat]

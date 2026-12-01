@@ -15,7 +15,7 @@ namespace X86.Auto.ARP
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit X86.Pilot.PushKit
   X86.Pilot.ProverTr X86.Auto.V X86.Code.F.Add_round_poly_7884dce4
-open X86.Pilot.RoundPoly (selfOf xsP nOf vOf lenM capM ptrM blkM eqOf t0 Tr doneL fixOf geo)
+open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL fixOf)
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ theorem heapC (hv : PreV m) {c : Cut2H} (hh : c.heap = [(Sym.var 4, Sym.var 18)]
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2H k (E0 m) 48 (OA m ++ J) c P g st) (h18 : g 18 = BitVec.ofNat 64 (16 * nOf m)) :
     c.H k g st.data = [(xsP m, 16 * nOf m)] := by
-  have hfit := hv.toClassic.fit
+  have hfit := hv.fit
   have hb : 16 * nOf m < 2 ^ 64 := by omega_only [hfit]
   have e4 : g 4 = xsP m := Fixed.rsi (m0 := E0 m) hA.fixed
   unfold Cut2H.H heapOf
@@ -50,9 +50,8 @@ theorem carve (hv : PreV m) {j l : Nat} {J : List (BitVec 64 × Nat)} {g : Nat �
     (hA : At2H k (E0 m) 48 (OA m ++ J) c1 (I m j l) g st) :
     At2H k (E0 m) 48 (OA m ++ J) c2 (I m j l) (carveG c1 c2 21 elemX (c1.envAt k g st.data)) st := by
   obtain ⟨h18, h19, h20, hj, htr⟩ := id hA.p
-  have hcl := hv.toClassic
-  obtain ⟨hW, h0, w0, wG, b0, s0, sW, sG, x0, xS, xW, xG, -⟩ := geo hcl
-  have hfit := hcl.fit
+  obtain ⟨hW, h0, w0, wG, b0, s0, sW, sG, x0, xS, xW, xG, -⟩ := geoV hv
+  have hfit := hv.fit
   have hn : nOf m < 2 ^ 64 := by unfold nOf; exact (reg m .rdx).isLt
   have e4 : g 4 = xsP m := Fixed.rsi (m0 := E0 m) hA.fixed
   have e16 : (16 * j) < 2 ^ 64 := by omega_only [hj, hfit]

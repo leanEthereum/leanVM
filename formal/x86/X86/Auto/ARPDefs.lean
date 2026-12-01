@@ -2,6 +2,7 @@ module
 
 public import X86.Auto.ViewSpec
 public import X86.Auto.ViewAt
+public import X86.Auto.AddScalarV
 public import X86.Pilot.RoundPolySpec
 
 /-!
@@ -9,19 +10,17 @@ public import X86.Pilot.RoundPolySpec
 
 `add_round_poly(&mut self, coeffs, eq)` (`crates/fiat_shamir_prover/src/transcript.rs:98`): `add_scalar(c)` for each
 coefficient but the fixed one (`!eq`), then `grind(0)`. `self` in RDI, `coeffs` at RSI, its length in RDX, `eq` in CL.
-`PreV`: the stack (`add_scalar`'s and `grind`'s windows with the allocator's, the return slot included), `self`'s 256
-bytes (the Fiat-Shamir state, then the stream's header) and the stream's block owned, `coeffs` read-only, apart;
-the round constants' bytes and places (apart from the others and the registry); the classic facts (aligned, no
-challenge held, at most four scalars pending, the stream a vector, its
-length bound). `PostV` is the classic postcondition (`RoundPoly.Post`: the state `observeAll` of the sent scalars, the
-stream the entry's with them pushed, its block reallocated, the effects outside `Fr`). `PreV.toClassic`: `PreV` gives
-`RoundPoly.Pre`.
+`PreV`: `self` holding the transcript `t0` and the stream `ys0` as views (`PSV`) over the stack (`add_scalar`'s and
+`grind`'s windows with the allocator's, the return slot included) and `self`'s 256 bytes, `coeffs` and the round
+constants read-only; at most four scalars pending, the stream's length bound. `PostV`: `self` holding the transcript
+`observeAll` of the sent coefficients (`doneL`) and the stream with them pushed (`PSAt`), the stream's move writing
+`self`'s last 232 bytes and the stack below the return slot (`VecMov`), the callee-saved registers and DF kept.
 -/
 
 namespace X86.Auto.ARP
 
-open X86 X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ProverTr X86.Auto.V
-open X86.Pilot.RoundPoly (selfOf xsP nOf vOf lenM capM ptrM blkM eqOf t0)
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ProverTr X86.Auto.V
+open X86.Pilot.RoundPoly (selfOf xsP nOf vOf eqOf t0 doneL)
 open X86.Pilot.KeccakF (rcL rcBytes tbl)
 
 @[expose] public section
@@ -29,70 +28,70 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl)
 section
 variable [XHost] [AllocModel]
 
-/-- The owned cells: the stack with the return slot, `self`, the stream's block. -/
-def own (m : MachineData) : List Rng := [(W 648 m, stack + 656), (selfOf m, 256), (ptrM m, blkM m)]
+/-- The owned cells: the stack with the return slot, `self`. -/
+def own (m : MachineData) : List Rng := [(W 648 m, stack + 656), (selfOf m, 256)]
 
-/-- The read-only cells: the coefficients. -/
-def ro (m : MachineData) : List Rng := [(xsP m, 16 * nOf m)]
+/-- The read-only cells: the coefficients, the round constants. -/
+def ro (m : MachineData) : List Rng := [(xsP m, 16 * nOf m), (tbl rcL, 192)]
+
+/-- The stream at the entry. -/
+def ys0 (m : MachineData) : List (List (BitVec 64)) := RustStd.items (RustStd.Dec.words 2) m.dmem (vOf m)
+
+/-- What the function writes besides the stream's block: `self`'s last 232 bytes, the stack below the return slot. -/
+def Fw (m : MachineData) : List Rng := [(selfOf m + BitVec.ofNat 64 24, 232), (W 648 m, stack + 648)]
 
 /-- **The precondition as views.** -/
 structure PreV (m : MachineData) : Prop where
-  sep : Sep m.dmem (own m) (ro m)
+  ps : PSV m.dmem (own m) (ro m) (selfOf m) (t0 m) (ys0 m)
   sp : stack + 648 ≤ (rspOf m).toNat
   df : m.df = false
   al : (rspOf m).toNat % 16 = 8
-  ground : word m.dmem (selfOf m) = 0
-  n4 : (t0 m).n ≤ 4
-  vec : VecAt m.dmem (vOf m) 16
   rcAt : BytesAt m.dmem (tbl rcL) rcBytes
-  rcNw : NoWrap (tbl rcL) 192
-  rcS : Apart (tbl rcL) 192 (selfOf m) 256
-  rcW : Apart (tbl rcL) 192 (W 648 m) (stack + 656)
-  rcG : Apart (tbl rcL) 192 base size
-  rcB : capM m ≠ 0 → Apart (tbl rcL) 192 (ptrM m) (capM m * 16)
-  fit : lenM m + nOf m < 2 ^ 58
+  fit : (ys0 m).length + nOf m < 2 ^ 58
   eq1 : eqOf m ≤ 1
   n1 : 0 < nOf m
 
-/-- **The postcondition**: the classic one. -/
-abbrev PostV (m m' : MachineData) : Prop := RoundPoly.Post m m'
+/-- **The postcondition as views.** -/
+structure PostV (m m' : MachineData) : Prop where
+  ps : PSAt m'.dmem (selfOf m) (observeAll (t0 m) (doneL m (nOf m))) (ys0 m ++ doneL m (nOf m))
+  mov : VecMov m.dmem m'.dmem (vOf m) 16 (Fw m)
+  regs : ∀ r, calleeSaved r = true → reg m' r = reg m r
+  df : m'.df = m.df
 
-omit [XHost] [AllocModel] in
-theorem blk_eq {m : MachineData} (h : capM m ≠ 0) : blkM m = capM m * 16 := by
-  unfold blkM capM at *
-  unfold blkAt
-  simp [h]
-
-theorem PreV.toClassic {m : MachineData} (h : PreV m) : RoundPoly.Pre m := by
-  have hS := h.sep
-  have c0 := hS.cell (c := (W 648 m, stack + 656)) (by simp [own])
-  have c1 := hS.cell (c := (selfOf m, 256)) (by simp [own])
-  have c2 := hS.cell (c := (xsP m, 16 * nOf m)) (by simp [ro])
-  have hn := h.n1
-  have hSW : Apart (selfOf m) 256 (W 648 m) (stack + 656) :=
-    (hS.ap_own (i := 1) (j := 0) rfl rfl (by decide)).apart (by omega) (by omega)
-  have hB : ∀ {y : Rng}, capM m ≠ 0 → Ap (ptrM m, blkM m) y → 0 < y.2 →
-      Apart (ptrM m) (capM m * 16) y.1 y.2 :=
-    fun hc h1 h2 => by
-    have := h1.apart (by dsimp only; rw [blk_eq hc]; omega) h2
-    rwa [blk_eq hc] at this
-  have hBW : capM m ≠ 0 → Apart (ptrM m) (capM m * 16) (W 648 m) (stack + 656) := fun hc =>
-    hB hc (hS.ap_own (i := 2) (j := 0) rfl rfl (by decide)) (by dsimp only; omega)
-  have hBS : capM m ≠ 0 → Apart (ptrM m) (capM m * 16) (selfOf m) 256 := fun hc =>
-    hB hc (hS.ap_own (i := 2) (j := 1) rfl rfl (by decide)) (by dsimp only; omega)
-  have hRO : ∀ {x : Rng} {y : Rng}, x ∈ own m → y ∈ ro m → 0 < x.2 → 0 < y.2 → Apart y.1 y.2 x.1 x.2 :=
-    fun hx hy h1 h2 => hS.apart_ro hx hy h1 h2
-  have hRB : ∀ {y : Rng}, y ∈ ro m → 0 < y.2 → capM m ≠ 0 → Apart y.1 y.2 (ptrM m) (capM m * 16) :=
-    fun hy h2 hc => by
-    have := hRO (x := (ptrM m, blkM m)) (by simp [own]) hy (by dsimp only; rw [blk_eq hc]; omega) h2
-    rwa [blk_eq hc] at this
-  have hcW : (W 648 m, stack + 656) ∈ own m := by simp [own]
-  have hcS : (selfOf m, 256) ∈ own m := by simp [own]
-  have hx : (xsP m, 16 * nOf m) ∈ ro m := by simp [ro]
-  exact ⟨⟨h.sp, c0.1, c0.2.1, c0.2.2, h.df⟩, h.al, h.ground, h.n4, c1.1, c1.2.1, c1.2.2, hSW, h.vec, hBW, hBS,
-    h.rcAt, h.rcNw, h.rcS, h.rcW, h.rcG, h.rcB, c2.1, c2.2.1, hRO hcS hx (by dsimp only; omega) (by dsimp only; omega),
-    hRO hcW hx (by dsimp only; omega) (by dsimp only; omega), c2.2.2, fun hc => hRB hx (by dsimp only; omega) hc,
-    h.fit, h.eq1, h.n1⟩
+/-- The numbers the views give. -/
+theorem geoV {m : MachineData} (hv : PreV m) : RoundPoly.Geo m := by
+  have hS := hv.ps.sepO
+  have cW := hS.cell (c := (W 648 m, stack + 656)) (by simp [own])
+  have cS := hS.cell (c := (selfOf m, 256)) (by simp [own])
+  have cX := hS.cell (c := (xsP m, 16 * nOf m)) (by simp [ro])
+  have cR := hS.cell (c := (tbl rcL, 192)) (by simp [ro])
+  have hn := hv.n1
+  have h0 := hv.sp
+  have sW : Apart (selfOf m) 256 (W 648 m) (stack + 656) :=
+    (hS.ap_own (i := 1) (j := 0) rfl rfl (by decide)).apart (by dsimp only; omega) (by dsimp only; omega)
+  have xS : Apart (xsP m) (16 * nOf m) (selfOf m) 256 := hS.apart_ro (x := (selfOf m, 256))
+    (y := (xsP m, 16 * nOf m)) (by simp [own]) (by simp [ro]) (by dsimp only; omega) (by dsimp only; omega)
+  have xW : Apart (xsP m) (16 * nOf m) (W 648 m) (stack + 656) := hS.apart_ro (x := (W 648 m, stack + 656))
+    (y := (xsP m, 16 * nOf m)) (by simp [own]) (by simp [ro]) (by dsimp only; omega) (by dsimp only; omega)
+  have rS : Apart (tbl rcL) 192 (selfOf m) 256 := hS.apart_ro (x := (selfOf m, 256)) (y := (tbl rcL, 192))
+    (by simp [own]) (by simp [ro]) (by dsimp only; omega) (by dsimp only; omega)
+  have rW : Apart (tbl rcL) 192 (W 648 m) (stack + 656) := hS.apart_ro (x := (W 648 m, stack + 656))
+    (y := (tbl rcL, 192)) (by simp [own]) (by simp [ro]) (by dsimp only; omega) (by dsimp only; omega)
+  have w0 : NoWrap (W 648 m) (stack + 656) := cW.2.1
+  have wG : Apart (W 648 m) (stack + 656) base size := cW.2.2
+  have s0 : NoWrap (selfOf m) 256 := cS.2.1
+  have sG : Apart (selfOf m) 256 base size := cS.2.2
+  have x0 : NoWrap (xsP m) (16 * nOf m) := cX.2.1
+  have xG : Apart (xsP m) (16 * nOf m) base size := cX.2.2
+  have r0 : NoWrap (tbl rcL) 192 := cR.2.1
+  have rG : Apart (tbl rcL) 192 base size := cR.2.2
+  have b0 := base_nw
+  unfold NoWrap at w0 s0 x0 r0 b0
+  unfold Apart at sW xS xW rS rW wG sG xG rG
+  refine ⟨toNat_below h0, h0, w0, wG, b0, s0, sW, sG, x0, xS, xW, xG, r0, rS, rW, rG, ?_,
+    toNat_below (by omega_only [h0])⟩
+  unfold vOf
+  rw [toNat_add_ofNat _ _ (by omega_only [s0])]
 
 end
 

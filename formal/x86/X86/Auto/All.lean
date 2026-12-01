@@ -11,6 +11,8 @@ public import X86.Auto.ARPLoop
 public import X86.Auto.ARPStep
 public import X86.Auto.ARPTail
 public import X86.Auto.ARPWalks
+public import X86.Auto.AddScalarV
+public import X86.Auto.AddScalarsV
 public import X86.Auto.Align
 public import X86.Auto.AlignJ
 public import X86.Auto.BornHint
@@ -246,6 +248,7 @@ public import X86.Auto.PE
 public import X86.Auto.PECuts
 public import X86.Auto.PEDefs
 public import X86.Auto.PEWalks
+public import X86.Auto.PSVKit
 public import X86.Auto.PVDefs
 public import X86.Auto.PerTurn
 public import X86.Auto.PfFB
@@ -279,6 +282,7 @@ public import X86.Auto.PoolFam
 public import X86.Auto.PoolNA
 public import X86.Auto.PoolTask
 public import X86.Auto.PoolWrap
+public import X86.Auto.ProverStateV
 public import X86.Auto.RgPieces
 public import X86.Auto.RowsCallees
 public import X86.Auto.RowsCuts
@@ -295,12 +299,14 @@ public import X86.Auto.RulesCallW
 public import X86.Auto.RulesE
 public import X86.Auto.RulesH
 public import X86.Auto.RulesHD
+public import X86.Auto.SampleV
 public import X86.Auto.StdAlloc
 public import X86.Auto.StdCall
 public import X86.Auto.StdGrow
 public import X86.Auto.StdPush
 public import X86.Auto.StdVec
 public import X86.Auto.Tac
+public import X86.Auto.TailKit
 public import X86.Auto.ThSV
 public import X86.Auto.ThV
 public import X86.Auto.TransportGrow
@@ -309,6 +315,7 @@ public import X86.Auto.TransportRen
 public import X86.Auto.TransportReserve
 public import X86.Auto.Vc
 public import X86.Auto.VcL
+public import X86.Auto.VecMovV
 public import X86.Auto.View
 public import X86.Auto.ViewAt
 public import X86.Auto.ViewBytes
