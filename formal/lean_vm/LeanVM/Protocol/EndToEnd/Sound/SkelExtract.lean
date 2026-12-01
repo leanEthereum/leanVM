@@ -131,21 +131,21 @@ variable {D : NearDecoder} (W : ValsDecoder D)
 the layout and the rate read off it; the body's skeleton, the opening's trace read off it; then
 the extractor's finish. -/
 def extractASF (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Lanes4)
-    (keys : List Bytes) (F : State → Option State) (π : Proof) :
+    (pre : Lanes4 → ℕ → Option Bytes) (F : State → Option State) (π : Proof) :
     Option (Execution prog) :=
   ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run H F).bind fun seed ↦
   (skelReplay F skSizes (startState π seed)).bind fun r₁ ↦
   (decSizes (bytecodeWords prog) r₁.1).bind fun a ↦
   (skelReplay F (skBody a.1 a.2) r₁.2).bind fun r₂ ↦
   (decBody a.1 a.2 r₂.1).bind fun tr ↦
-  finishAS W prog input H keys ((true, (a, tr)), r₂.2)
+  finishAS W prog input pre ((true, (a, tr)), r₂.2)
 
 /-- **Where the computed extractor returns an execution, the extractor over the skeleton returns
 it.** -/
 theorem extractASF_of_extractASC {prog : LeanIsaProgram} {input : PublicInput}
-    {H : Bytes → Option Lanes4} {keys : List Bytes} {F : State → Option State}
-    {π : Proof} {t : Execution prog} (h : extractASC W prog input H keys F π = some t) :
-    extractASF W prog input H keys F π = some t := by
+    {H : Bytes → Option Lanes4} {pre : Lanes4 → ℕ → Option Bytes} {F : State → Option State}
+    {π : Proof} {t : Execution prog} (h : extractASC W prog input H pre F π = some t) :
+    extractASF W prog input H pre F π = some t := by
   unfold extractASC at h
   obtain ⟨seed, hseed, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨a, s'⟩, hr, hfin⟩ := Option.bind_eq_some_iff.mp h

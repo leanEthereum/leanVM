@@ -493,6 +493,11 @@ theorem byteArrayAppend (a b : ByteArray) :
 theorem arrMap {α β : Type} (f : α → β) (a : Array α) : a.map f = (a.toList.map f).toArray := by
   apply Array.ext'; simp
 
+/-- An array with an entry set: through its list. -/
+theorem arrSetIfInBounds {α : Type} (a : Array α) (i : ℕ) (v : α) :
+    a.setIfInBounds i v = (a.toList.set i v).toArray := by
+  apply Array.ext'; simp
+
 theorem arrFoldl {α β : Type} (f : β → α → β) (b : β) (a : Array α) :
     a.foldl f b = a.toList.foldl f b := by simp [Array.foldl_toList]
 
@@ -596,6 +601,15 @@ theorem decideEqArray {α : Type} [DecidableEq α] (a b : Array α) {inst : Deci
   by_cases h : a = b
   · subst h; simp
   · simp [h]
+
+/-- Equality of byte strings: of their lists. -/
+theorem decideEqByteArray (a b : ByteArray) [inst : Decidable (a = b)] :
+    @decide (a = b) inst = decide (a.data.toList = b.data.toList) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_iff]
+  constructor
+  · rintro rfl; rfl
+  · intro h; exact ByteArray.ext (Array.ext' h)
 
 end Rewrite
 

@@ -1,6 +1,5 @@
 module
 
-public import EthLib.Cryptography.Proofs.Hash.Keccak.Transcript
 public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 import Statement.LeanVm
 public import CompPoly.Univariate.Basic
@@ -12,25 +11,24 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Statement.RandomPermutation
 public import Statement.Prover.Witness
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 transcriptPaths256 lanes4BytesEquiv)
-open EthLib.Cryptography.Sponge (PermEntry)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The knowledge extractor's pieces
 
 The pieces of the straight-line extractor the agreement-set extractor (`Extraction/AS/Lite.lean`,
 `LeanVM.transcriptExtractor`, `Ram/End/Extractor.lean`) is built from and proved against. They read
-the statement (the program, its bytecode and the public input), the proof and the Keccak-256
-evaluations of the adversary's transcript, and nothing else; every definition is computable and
-deterministic.
+the statement (the program, its bytecode and the public input), the proof and a resolver of
+Keccak-256 preimages, and nothing else; every definition is computable and deterministic.
 
 1. **The announced sizes and the stack's root** (`afterRoot`): read off the proof as the
    verifier's steps 1 and 2 read them (`crates/verifier/src/lib.rs`), with every hash and
    permutation answered by a constant (`runPure`): what they read does not depend on the sponge.
-2. **A committed word** (`committedLeaves`, `leafAt`): the Merkle tree under a root inverted
-   through the evaluations, top down: a node's children are the two digests its unique answered
-   64-byte preimage holds, a leaf the words of its unique answered preimage; an unanswered node
-   gives zero leaves.
+2. **A committed word** (`subtreeLeaves`, `leafAt`): the Merkle tree under a root inverted
+   through a resolver of preimages by digest and length, top down: a node's children are the two
+   digests its 64-byte preimage holds, a leaf the words of its preimage; a node without one gives
+   zero leaves. On answers and their keys, the resolver is the unique answered preimage
+   (`committedLeaves`).
 3. **The subspace polynomials** (`subspacePoly`).
 4. **Novel-basis coefficients from evaluations** (`novelInv`): the inverse additive NTT of
    Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ` words of `64`
@@ -40,8 +38,6 @@ deterministic.
    repeats a state and each of its steps takes a row of its own, so a valid execution a stack
    represents halts within the cap, proved), kept if it halts with the public input at its
    boundary.
-6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): EthLib's
-   transcript paths, the messages whose whole padded sponge path the transcript roots.
 
 **Not the statement.** The end statement takes the extractor as a cost-machine program within a
 size bound and a budget (`LeanVM.extractorComputedBy`, `Statement/CostMachine.lean`). The address
@@ -115,26 +111,28 @@ def preimage (pairs : List (Bytes × Lanes4)) (d : Lanes4) (len : ℕ) : Option 
   | none => none
   | some p => if pairs.all (fun p' ↦ !hit p' || decide (p'.1 = p.1)) then some p.1 else none
 
-/-- The leaf under a digest: the `w` words of its preimage of `8w` bytes, zeros if there is none. -/
-def leafOf (pairs : List (Bytes × Lanes4)) (w : ℕ) (d : Lanes4) : List K :=
-  match preimage pairs d (8 * w) with
+/-- The leaf under a digest: the `w` words of its preimage of `8w` bytes that the resolver `pre`
+returns, zeros if it returns none. -/
+def leafOf (pre : Lanes4 → ℕ → Option Bytes) (w : ℕ) (d : Lanes4) : List K :=
+  match pre d (8 * w) with
   | some x => bytesWords w x
   | none => List.replicate w 0
 
-/-- The `2^h` leaves under the digest `d` at height `h`, left to right: a node's children are the
-halves of its 64-byte preimage; zero leaves under a node without one. -/
-def subtreeLeaves (pairs : List (Bytes × Lanes4)) (w : ℕ) : ℕ → Lanes4 → Array (List K)
-  | 0, d => #[leafOf pairs w d]
+/-- The `2^h` leaves under the digest `d` at height `h`, left to right, through the resolver
+`pre`: a node's children are the halves of its 64-byte preimage; zero leaves under a node without
+one. -/
+def subtreeLeaves (pre : Lanes4 → ℕ → Option Bytes) (w : ℕ) : ℕ → Lanes4 → Array (List K)
+  | 0, d => #[leafOf pre w d]
   | h + 1, d =>
-    match preimage pairs d 64 with
-    | some x => subtreeLeaves pairs w h (splitNode x).1 ++ subtreeLeaves pairs w h (splitNode x).2
+    match pre d 64 with
+    | some x => subtreeLeaves pre w h (splitNode x).1 ++ subtreeLeaves pre w h (splitNode x).2
     | none => Array.replicate (2 ^ (h + 1)) (List.replicate w 0)
 
 /-- **The committed leaves**: the `2^height` leaves of `width` words under `root`, read off the
 answers to the keys. -/
 def committedLeaves (answers : Bytes → Option Lanes4) (keys : List Bytes) (root : Lanes4)
     (height width : ℕ) : Array (List K) :=
-  subtreeLeaves (answerPairs answers keys) width height root
+  subtreeLeaves (preimage (answerPairs answers keys)) width height root
 
 /-- Position `v` of the committed word: leaf `v mod 2^height` (`width` zeros if absent). -/
 def leafAt (leaves : Array (List K)) (height width v : ℕ) : List K :=
@@ -240,25 +238,5 @@ def candidateExecutionIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanI
     (boundaryOK input)
 
 end LeanVM.Extraction
-
-namespace LeanVM
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open Common
-
-/-! ## The transcript's extractor -/
-
-/-- **The Keccak-256 evaluations a transcript holds**: EthLib's transcript paths
-(`transcriptPaths256`), each message as a list of bytes and its digest as four lanes. -/
-def keccakEvaluationsOfTranscript (T : List (PermEntry State)) :
-    List (Bytes × Lanes4) :=
-  (transcriptPaths256 T).map fun p ↦ (p.1.data.toList, lanes4BytesEquiv.symm p.2)
-
-/-- The Keccak-256 evaluation of `x` among the paths `P`, if `P` holds one. -/
-def lookupEvaluation (P : List (Bytes × Lanes4)) (x : Bytes) : Option Lanes4 :=
-  (P.find? (·.1 = x)).map (·.2)
-
-end LeanVM
 
 end

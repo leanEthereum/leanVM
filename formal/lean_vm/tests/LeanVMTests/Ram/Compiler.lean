@@ -545,63 +545,9 @@ def sumSlots {M : Type} [DMap M Slot SlotVal] (m : M) (xs : List ℕ) : Option �
   sumTwice (fun x ↦ DMap.get? m (Slot.slot x)) xs
 ram_compile sumSlots := sumSlots (M := Dict)
 
-/-! ## The fast extractor's and decoder's tables
+/-! ## A lane table
 
-Faithful copies: `AS/Fast/Forward.lean`'s `fwdStepD`, `fwdIndexD` and `AS/Fast/Replay.lean`'s
-`replayStep`, `replayD` (a state packed to a number, the paths' array a list), and
-`Guest/DecodeR/Tables.lean`'s `fillLanes` (on `Dict`). -/
-
-/-- A permutation query. -/
-inductive Query where
-  | fwd (x : ℕ)
-  | inv (y : ℕ)
-
-instance : LeanVM.Ram.Lang.MachineEncoding Query := ⟨fun
-  | .fwd x => .constructor 0 [LeanVM.Ram.Lang.encodeValue x]
-  | .inv y => .constructor 1 [LeanVM.Ram.Lang.encodeValue y]⟩
-
-/-- Key `k` of table `t < 256`. -/
-def tagKey (t k : ℕ) : ℕ := k <<< 8 ||| t
-
-/-- One query: a forward query's answer kept unless its input has one. -/
-def fwdStepD (d : Dict) : Query × ℕ → Dict
-  | (.fwd x, y) => if d.get (tagKey 0 x) = 0 then d.set (tagKey 0 x) (y + 1) else d
-  | (.inv _, _) => d
-ram_compile fwdStepD := fwdStepD
-
-/-- The transcript's first forward answers. -/
-def fwdIndexD : List (Query × ℕ) → Dict → Dict
-  | [], d => d
-  | q :: qs, d => fwdIndexD qs (fwdStepD d q)
-ram_compile fwdIndexD measure fun qs _ ↦ qs.length := fwdIndexD
-
-/-- One query of the replay, on the dictionary and the paths. -/
-def replayStep (d : Dict) (ns : List ℕ) : Query × ℕ → Dict × List ℕ
-  | (.fwd x, y) =>
-    if d.get (tagKey 1 x) = 0 then
-      let c := d.get (tagKey 3 x)
-      let d := (d.set (tagKey 1 x) 1).set (tagKey 2 y) 1
-      if c = 0 then (d, ns)
-      else (d.set (tagKey 3 y) (ns.length + 1), y :: ns)
-    else (d, ns)
-  | (.inv y, x) =>
-    if d.get (tagKey 2 y) = 0 then ((d.set (tagKey 1 x) 1).set (tagKey 2 y) 1, ns)
-    else (d, ns)
-ram_compile replayStep := replayStep
-
-/-- The replay of a transcript. -/
-def replayD : List (Query × ℕ) → Dict → List ℕ → Dict × List ℕ
-  | [], d, ns => (d, ns)
-  | q :: qs, d, ns =>
-    match replayStep d ns q with
-    | (d, ns) => replayD qs d ns
-ram_compile replayD measure fun qs _ _ ↦ qs.length := replayD
-
-/-- The replay from its start, then the forward answers. -/
-def indexD (T : List (Query × ℕ)) (d : Dict) : Dict × List ℕ :=
-  match replayD T (d.set (tagKey 3 0) 1) [0] with
-  | (d, ns) => (fwdIndexD T d, ns)
-ram_compile indexD := indexD
+A table filled at the lanes of `x, 3·x, …`, a recursion on a counter (on `Dict`). -/
 
 open LeanVM.Parameters (K) in
 /-- The lane table's key of `x`. -/
@@ -614,12 +560,6 @@ def fillLanes : ℕ → Dict → K → ℕ → Dict
   | n + 1, d, x, i => fillLanes n (d.set (laneKey x) (i + 1)) (3 * x) (i + 1)
 ram_compile fillLanes measure fun n _ _ _ ↦ n := fillLanes
 
-#check @fwdStepD.costSpec
-#check @fwdIndexD.price_cons
-#check @fwdIndexD.costSpec
-#check @replayStep.costSpec
-#check @replayD.costSpec
-#check @indexD.costSpec
 #check @fillLanes.price_succ
 #check @fillLanes.costSpec
 

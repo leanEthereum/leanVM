@@ -2,7 +2,12 @@ module
 
 public import LeanVM.Ram.Library
 public import LeanVM.Ram.Extractor.Rewrites
-public import LeanVM.Protocol.Extraction.AS.Fast.Extract
+public import LeanVM.Protocol.Extraction.AS.LiteLayout
+public import LeanVM.Protocol.Extraction.AS.Fast.Runner
+public import LeanVM.Protocol.Whir.Fast.Erasure
+public import LeanVM.Protocol.Whir.Fast.Descent
+public import LeanVM.Protocol.Whir.Sound.StackA
+import EthLib.Base.Proofs.ByteList
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Statement.LeanVmVerifier
 
@@ -10,7 +15,11 @@ import all Statement.LeanVmVerifier
 # The fast extractor's library, for `ram_compile`
 
 The encodings of the fast extractor's types and its rewrites (`Ram/Extractor/Rewrites.lean`),
-registered for `ram_compile` over the compiler's library (`Ram/Library.lean`).
+registered for `ram_compile` over the compiler's library (`Ram/Library.lean`). It starts the chain
+that the extractor and the decoder share, so it imports the lite layout's decoders
+(`AS/LiteLayout.lean`), the runner's constants, the descent and the stack, and not the extractor
+on the store (`AS/Fast/Extract.lean`); that, and the store's and Keccak's registrations, which
+only the extractor needs, are in `Ram/Extractor/GraphLib.lean`.
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -32,7 +41,6 @@ ram_enc LeanVM.Parameters.Opcode
 ram_enc LeanVM.Protocol.EndToEnd.Sound.Op
 ram_enc LeanVM.Extraction.Fast.LayoutLite
 ram_enc LeanVM.Protocol.Verifier.FoldRound
-ram_enc LeanVM.Extraction.AS.Direct.Node
 ram_enc LeanVM.Extraction.AS.Direct.KConsts
 
 /-- A trace's encoding, constructor by constructor. -/
@@ -44,7 +52,6 @@ def encTrace : WhirTrace → MachineValue
 
 ram_rewrite LeanVM.Ram.Extractor.decideEqRegisters
 ram_rewrite LeanVM.Ram.Extractor.decideIsInK
-ram_rewrite LeanVM.Ram.Extractor.decideKeccakCells
 ram_rewrite LeanVM.Ram.Extractor.keccakOutputFlagsCases
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
 ram_rewrite LeanVM.Ram.Extractor.tablesLength
@@ -68,9 +75,15 @@ theorem placement_index_eq (layout : LayoutLite) (column : ℕ) :
 
 ram_rewrite placement_index_eq
 
-/- The round constants and the rotation offsets (`rcList`, `rhoList`: EthLib's `RC` and `RHO`
-read as lists) as literals of the program. -/
-ram_literal LeanVM.Extraction.AS.Direct.rcList LeanVM.Extraction.AS.Direct.rhoList
+/- The deployed fold table (`AffineCombiner.foldTable`), a literal of the program and not code
+that builds it entry by entry. -/
+ram_literal LeanVM.Protocol.Whir.AffineCombiner.foldTable
+
+/-- A byte string's list: its array's. -/
+theorem byteArrayToList (a : ByteArray) : a.toList = a.data.toList :=
+  EthLib.Base.toList_eq_data_toList a
+
+ram_rewrite byteArrayToList
 
 /-- `K`'s embedding in `E`: the limbs `(a, 0)`. -/
 theorem ofBase_eq (a : K) : (CompPoly.Extension.Ext.ofBase a : E) = E.ofLimbs a 0 :=
@@ -85,24 +98,6 @@ theorem vecZero {α : Type} [Zero α] {n : ℕ} :
   exact (Vector.getElem_zero i hi).trans (by simp)
 
 ram_rewrite vecZero
-
-/-- The version tag's bytes, `"leanvm-v1"`. -/
-theorem versionTag_eq : versionTag = [108, 101, 97, 110, 118, 109, 45, 118, 49] := by
-  unfold versionTag
-  rw [String.toUTF8_eq_toByteArray, ← String.utf8Encode_toList]
-  have hc : "leanvm-v1".toList = [Char.ofNat 108, Char.ofNat 101, Char.ofNat 97, Char.ofNat 110,
-      Char.ofNat 118, Char.ofNat 109, Char.ofNat 45, Char.ofNat 118, Char.ofNat 49] := by
-    simp
-  rw [hc]
-  simp [List.utf8Encode, String.utf8EncodeChar]
-  have hb : ([108, 101, 97, 110, 118, 109, 45, 118, 49] : List UInt8).toByteArray =
-      ⟨#[108, 101, 97, 110, 118, 109, 45, 118, 49]⟩ := by
-    cases h : ([108, 101, 97, 110, 118, 109, 45, 118, 49] : List UInt8).toByteArray with
-    | mk d => rw [← List.data_toByteArray, h]
-  rw [hb]
-  decide +kernel
-
-ram_rewrite versionTag_eq
 
 end
 

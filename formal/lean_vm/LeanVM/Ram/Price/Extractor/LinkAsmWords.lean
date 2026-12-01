@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmWords
+public import LeanVM.Ram.Price.Extractor.LinkPreimage
 public import LeanVM.Ram.Price.Extractor.LinkLevels
 
 open EthLib.Cryptography.Hash.Keccak (Lanes4)
@@ -11,7 +12,8 @@ open EthLib.Cryptography.Hash.Keccak (Lanes4)
 # Compiled prices within the models: the committed words
 
 `wordsGoD`'s compiled price (`Ram/Extractor/CompiledWords.lean`) within the models of
-`AsmWords.lean`, the preimage lookup's within its model (`preimageInM`, a hypothesis `hpre`).
+`AsmWords.lean`, the store's preimage lookup's within its model (`Gr.preimageM`, a hypothesis
+`hpre`, for messages of fewer than `2^50` bytes).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -113,17 +115,15 @@ theorem bytesLanes_length : ∀ (w : ℕ) (b : List UInt8), (bytesLanes w b).len
 /-- `bytesDigest b`: the model and the compiled entry's call and return. -/
 theorem bytesDigest_le (b : List UInt8) : bytesDigest.c0.price b ≤ bytesDigestM + 56 := by
   have hl := bytesLanes_le 4 b (by decide)
-  have h := ofFnFrom_zero_le (n := 4) (fun i ↦ (bytesLanes 4 b).getD (↑i) 0)
-    (fun i ↦ bytesDigest.c0.lam0.price b i + capture 1) (c := bytesLanesM 4 + nth 4)
-    (by decide) fun i ↦ by
-      have := getD_le (bytesLanes 4 b) (i := i) (by omega) 0
-      have := nth_mono (show (i : ℕ) ≤ 4 by omega)
-      rw [bytesDigest.c0.lam0.price_eq]
-      words_omega
-  have hn : (LeanVM.Ram.Lang.Rewrite.ofFnFrom (fun i : Fin 4 ↦ (bytesLanes 4 b).getD (↑i) 0)
-      0).length = 4 := by
-    rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom_eq _ 4 0 rfl]; simp
-  rw [bytesDigest.c0.price_eq, hn]
+  have h0 := getD_le (bytesLanes 4 b) (i := 0) (by omega) 0
+  have h1 := getD_le (bytesLanes 4 b) (i := 1) (by omega) 0
+  have h2 := getD_le (bytesLanes 4 b) (i := 2) (by omega) 0
+  have h3 := getD_le (bytesLanes 4 b) (i := 3) (by omega) 0
+  have := nth_mono (show 0 ≤ 4 by omega)
+  have := nth_mono (show 1 ≤ 4 by omega)
+  have := nth_mono (show 2 ≤ 4 by omega)
+  have := nth_mono (show 3 ≤ 4 by omega)
+  rw [bytesDigest.c0.price_eq]
   unfold bytesDigestM ofFn
   words_omega
 
@@ -132,7 +132,7 @@ theorem bytesDigest_le (b : List UInt8) : bytesDigest.c0.price b ≤ bytesDigest
 theorem leafOfD_length (d : LeanVM.Ram.Dict) (w : ℕ) (dg : Lanes4) :
     (leafOfD d w dg).length = w := by
   unfold leafOfD
-  cases preimageInD d dg (8 * w) <;>
+  cases graphPreimage d dg (8 * w) <;>
     simp [bytesWords, bytesLanes_length]
 
 theorem leavesGo_length (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Lanes4)
@@ -140,7 +140,7 @@ theorem leavesGo_length (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : La
   | 0, dg, acc => by simp [leavesGo]; omega
   | h + 1, dg, acc => by
     rw [leavesGo]
-    cases preimageInD d dg 64 with
+    cases graphPreimage d dg 64 with
     | none => simp
     | some x =>
       simp only []
@@ -157,7 +157,7 @@ theorem leavesGo_rows (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Lane
     · exact .inl hr
   | h + 1, dg, acc, r, hr => by
     rw [leavesGo] at hr
-    cases hp : preimageInD d dg 64 with
+    cases hp : graphPreimage d dg 64 with
     | none =>
       rw [hp] at hr
       simp only [List.mem_append, List.mem_replicate] at hr
@@ -187,17 +187,17 @@ theorem leafAt_leavesD_length (d : LeanVM.Ram.Dict) (x : Lanes4 × ℕ × ℕ) (
 
 section Leaves
 
-variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len)
+variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, len < 2 ^ 50 → graphPreimageC.price d dg len ≤ Gr.preimageM len)
 include hpre
 
 /-- **`leafOfD d w dg`**. -/
 theorem leafOfD_le {w : ℕ} (hw : w < 2 ^ 32) (dg : Lanes4) :
-    leafOfD.c0.price d w dg ≤ leafOfM w := by
-  have := hpre dg (8 * w)
+    leafOfDC.price d w dg ≤ leafOfM w := by
+  have := hpre dg (8 * w) (by omega)
   have := op_le_word (o := .multiply) (a := 8) (b := w) (by decide) (by omega) (by decide)
-  rw [leafOfD.c0.price_eq]
+  rw [leafOfDC.price_eq]
   unfold leafOfM bytesWordsM
-  cases preimageInD d dg (8 * w) with
+  cases graphPreimage d dg (8 * w) with
   | none =>
     have := replicate_le (0 : K) w (by omega)
     simp only []
@@ -205,8 +205,8 @@ theorem leafOfD_le {w : ℕ} (hw : w < 2 ^ 32) (dg : Lanes4) :
     words_omega
   | some x =>
     have := bytesLanes_le w x (by omega)
-    have hm := map_le K.ofLane (fun w ↦ leafOfD.c0.lam0.price w + capture 0) (c := 0)
-      (bytesLanes w x) fun y _ ↦ by rw [leafOfD.c0.lam0.price_eq]; words_omega
+    have hm := map_le K.ofLane (fun w ↦ leafOfDC.lam0.price w + capture 0) (c := 0)
+      (bytesLanes w x) fun y _ ↦ by rw [leafOfDC.lam0.price_eq]; words_omega
     rw [bytesLanes_length] at hm
     simp only []
     have := le_max_left (call 2 + (call 2 + bytesLanesM w + loop w word + body)) (loop w 0)
@@ -214,21 +214,21 @@ theorem leafOfD_le {w : ℕ} (hw : w < 2 ^ 32) (dg : Lanes4) :
 
 /-- **`leavesGo d w h dg acc`**: within `leavesGoM`. -/
 theorem leavesGo_le {w : ℕ} (hw : w < 2 ^ 32) :
-    ∀ h, h < 64 → ∀ dg acc, leavesGo.c0.price d w h dg acc ≤ leavesGoM w h
+    ∀ h, h < 64 → ∀ dg acc, leavesGoC.price d w h dg acc ≤ leavesGoM w h
   | 0, _, dg, acc => by
     have := leafOfD_le hpre hw dg
     have := op_eq0_le_word (a := 0) (by decide)
-    rw [leavesGo.c0.price_eq, leavesGoM]
+    rw [leavesGoC.price_eq, leavesGoM]
     simp only [Nat.rec_zero]
     words_omega
   | h + 1, hh, dg, acc => by
-    have := hpre dg 64
+    have := hpre dg 64 (by norm_num)
     have := op_eq0_le_word (a := h + 1) (by omega)
     have := op_le_word (o := .truncatedSubtract) (a := h + 1) (b := 1) (by omega) (by decide)
-    rw [leavesGo.c0.price_eq, leavesGoM]
+    rw [leavesGoC.price_eq, leavesGoM]
     simp only [Nat.lt_add_one, ↓reduceIte]
     have hp : 2 ^ (h + 1) < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
-    cases preimageInD d dg 64 with
+    cases graphPreimage d dg 64 with
     | none =>
       have := op_le_word (o := .add) (a := h) (b := 1) (by omega) (by decide) (by decide)
       have := op_shl_one_le_word (k := h + 1) (by omega)
@@ -357,7 +357,7 @@ abbrev lvN (μ R i : ℕ) : ℕ := (Whir.Sound.lvC μ R i).1 + (Whir.Sound.lvC �
 words, its `2^(κ + R)` columns, `2^20`. -/
 def wordsCostM (μ R : ℕ) : ℕ → List (ℕ × ℕ) → ℕ
   | _, [] => 54
-  | i, (h, w) :: ss => 2 ^ h * (35587 * w + 1895236) + 2 ^ lvN μ R i * (1342 * w + 1674) +
+  | i, (h, w) :: ss => 2 ^ h * (29189 * w + 1868069) + 2 ^ lvN μ R i * (1342 * w + 1674) +
       2 ^ 20 + wordsCostM μ R (i + 1) ss
 
 /-- The shapes the price bounds need: at most `64` roots, heights and levels below `64`, widths
@@ -369,14 +369,14 @@ def shapesOK (μ R : ℕ) : ℕ → List (ℕ × ℕ) → Bool
 
 section Words
 
-variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len)
+variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, len < 2 ^ 50 → graphPreimageC.price d dg len ≤ Gr.preimageM len)
 include hpre
 
 /-- **`wordArrD d μ R i x`**: the leaves, level `i`'s shape twice, the columns. -/
 theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
     (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) (x : Lanes4 × ℕ × ℕ) (hh : x.2.1 < 64)
     (hw : x.2.2 < 2 ^ 32) (hN : lvN μ R i < 64) :
-    wordArrD.c0.price d μ R i x ≤ 2 ^ x.2.1 * (35587 * x.2.2 + 1895236) +
+    wordArrD.c0.price d μ R i x ≤ 2 ^ x.2.1 * (29189 * x.2.2 + 1868069) +
       2 ^ lvN μ R i * (1342 * x.2.2 + 1674) + 911488 := by
   have hl := leavesD_le hpre x hh hw
   have hg := (leavesGoM_le x.2.2 x.2.1).trans' (Nat.le_add_right _ (nodeM x.2.2))
@@ -391,7 +391,7 @@ theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
     (b := (Whir.Sound.lvC μ R i).2.1) (by omega) (by omega) (by decide)
   have := op_shl_one_le_word hN
   rw [wordArrD.c0.price_eq]
-  have e : 2 ^ x.2.1 * (35587 * x.2.2 + 1895236) = 2 ^ x.2.1 * (x.2.2 * 35587 + 1895211) +
+  have e : 2 ^ x.2.1 * (29189 * x.2.2 + 1868069) = 2 ^ x.2.1 * (x.2.2 * 29189 + 1868044) +
     25 * 2 ^ x.2.1 := by ring
   have := kit_atoms; have := words_link_atoms
   simp only [lvN] at *
@@ -415,31 +415,6 @@ theorem wordsGoD_le_cost {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
     words_omega
 
 end Words
-
-/-! ## The roots' longest lookup -/
-
-/-- **`capOf roots`**, widths below `2^32`. -/
-theorem capOf_price_le : ∀ roots : List (Lanes4 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 < 2 ^ 32) →
-    AS.capOf.c0.price roots ≤ 320 * roots.length + 54
-  | [], _ => by rw [AS.capOf.c0.price_eq]; words_omega
-  | x :: xs, hw => by
-    have ih := capOf_price_le xs fun y hy ↦ hw y (List.mem_cons_of_mem _ hy)
-    have hx := hw x List.mem_cons_self
-    have := op_le_word (o := .multiply) (a := 8) (b := x.2.2) (by decide) (by omega) (by decide)
-    have := op_lt_le_word (a := AS.capOf xs) (b := 8 * x.2.2) (by omega)
-    rw [AS.capOf.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    split <;> words_omega
-
-/-- `capOf roots`: the longest lookup, at most `8·w` for widths at most `w` (and `64`). -/
-theorem capOf_le {w : ℕ} : ∀ roots : List (Lanes4 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 ≤ w) →
-    AS.capOf roots ≤ max 64 (8 * w)
-  | [], _ => le_max_left _ _
-  | x :: xs, hw => by
-    have := capOf_le xs fun y hy ↦ hw y (List.mem_cons_of_mem _ hy)
-    have := hw x List.mem_cons_self
-    simp only [AS.capOf]
-    omega
 
 /-! ## The body's commitments -/
 

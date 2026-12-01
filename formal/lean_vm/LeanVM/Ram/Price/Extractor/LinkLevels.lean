@@ -7,8 +7,8 @@ public import LeanVM.Ram.Price.Extractor.Descent
 # Compiled prices within the models: the levels
 
 `lvC μ R i`, level `i`'s shape read from the fold table, at an admissible shape: its levels are
-small (`levelsSmall_all`, a kernel check over the deployed table), the table's literal costs
-`4·2496·ctor 2` (`foldTable_price_le`, a kernel check), so **`lvC_price_le`**: at most
+small (`levelsSmall_all`, a kernel check over the deployed table), the table is a literal of the
+program (`ram_literal`, `Ram/Extractor/Lib.lean`), so **`lvC_price_le`**: at most
 `lvCM = 455177`.
 -/
 
@@ -28,11 +28,6 @@ def levelsSmall (μ R : ℕ) : Bool :=
 /-- **Every admissible shape's levels are small.** -/
 theorem levelsSmall_all : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissible μ R →
     levelsSmall μ R = true := by
-  decide +kernel
-
-/-- The fold table's literal: `2496` cells of `ctor 2`. -/
-theorem foldTable_price_le :
-    LeanVM.Protocol.Whir.AffineCombiner.foldTable.c0.price ≤ 4 * 2496 * ctor 2 := by
   decide +kernel
 
 /-- A level's shape, as `lvC` reads it, at an admissible shape. -/
@@ -57,12 +52,11 @@ theorem lvC_small {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
 
 theorem lvCM_eq : lvCM = 455177 := rfl
 
-/-- **`lvC μ R i`**: the fold table built, three walks, the tests. -/
+/-- **`lvC μ R i`**: the fold table read, three walks, the tests. -/
 theorem lvC_price_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) :
     LeanVM.Protocol.Whir.Sound.lvC.c0.price μ R i ≤ 455177 := by
   have h : Whir.Admissible μ R := ⟨hμ.1, hμ.2, hR.1, hR.2⟩
   obtain ⟨-, h1, h2, h3⟩ := lvC_small h i
-  have := foldTable_price_le
   rw [LeanVM.Protocol.Whir.Sound.lvC.c0.price_eq,
     LeanVM.Protocol.Whir.Params.levelsOf.c0.price_eq,
     LeanVM.Protocol.Whir.Params.junkLv.c0.price_eq]

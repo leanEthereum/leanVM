@@ -27,15 +27,6 @@ ram_compile finishFC := finishF
 
 ram_compile extractFDC := extractFD
 
-ram_measure readKs := fun _ n _ ↦ n
-ram_measure readU64s := fun _ n _ ↦ n
-ram_measure readEs := fun _ n _ ↦ n
-ram_measure readDigests := fun _ n _ ↦ n
-ram_measure readInstrs := fun _ n _ ↦ n
-ram_measure readQueries := fun _ n _ ↦ n
-ram_measure readOpenings := fun _ n _ ↦ n
-ram_measure readPhases := fun _ n _ ↦ n
-
 ram_compile readExtractorInputC := readExtractorInput
 
 ram_measure flatMemoryFrom := fun n _ i _ ↦ n - i
@@ -65,7 +56,7 @@ theorem extractorFlatD_encode (prog : LeanIsaProgram) (input : PublicInput) (T :
       | none => [] := by
   have h := extractF_eq prog input (permutationQueries T) π
   unfold extractF at h
-  change _ = match extractL prog input (permutationQueries T) π with
+  change _ = match extractL prog input (transcriptGraph (permutationQueries T)) π with
     | some t => CostMachine.encode t
     | none => []
   rw [extractorFlatD, readExtractorInput_encode, ← h]

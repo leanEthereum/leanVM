@@ -1,11 +1,11 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledSponge
+public import LeanVM.Ram.Extractor.Lib
 
 /-!
 # The fast extractor compiled: the sizes' and the body's decoders
 
-`AS/Lite.lean`'s decoders of the announced sizes (`decSizesL`) and of the opening's trace
+`AS/LiteLayout.lean`'s decoders of the announced sizes (`decSizesL`) and of the opening's trace
 (`decBodyL`), and the body's skeleton (`skBodyL`).
 -/
 

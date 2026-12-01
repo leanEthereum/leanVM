@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Located.Replay
 public import LeanVM.Guest.B1.Main.Facts
-public import LeanVM.Protocol.Extraction.Fast.Lookup
+public import LeanVM.Protocol.Extraction.Fast.SortedMap
 public import LeanVM.Protocol.Extraction.Fast.Address
 
 /-!
@@ -29,7 +29,7 @@ B1's `gLog` searches the `2^34` powers. Here:
   `entryTable pre states rd`: from the call key `(j, args, rets)` (the callee by its index,
   the words by their limbs, `callKey`) to the frame of the first state at which
   function `j` was entered on those words with `pre` holding, a sorted map
-  (`Extraction.Fast.SortedMap`, the extractor's) built in one pass over the states.
+  (`Extraction.Fast.SortedMap`) built in one pass over the states.
   `entryTable_get?`: with `pre = preTest rd` it answers as `firstEntered`. `frameVFast`, the frame
   map reading the table, and **`frameVWith_eq_frameVFast`**: it is `frameVWith`.
 * **A discrete logarithm.** `DiscreteLogSpec dl`: `dl x = some n` exactly when `x = g^n`,

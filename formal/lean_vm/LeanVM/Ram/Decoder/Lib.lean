@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledEntry
+public import LeanVM.Ram.Extractor.CompiledShared
 public import LeanVM.Guest.DecodeR.DecodeSites
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.Fast.DiscreteLog
@@ -16,9 +16,10 @@ The encodings of the fast decoder's types, its tables as literals of the program
 the preconditions, `open_stacked`'s tables, the sites' cells, the queries' shapes), the forms the
 compiler reads (the entry map's constants and `osMaxCalls` as numbers, a query shape from its
 table, a cell's bits as their number), and the measures of the recursions the compiler cannot
-find. It extends the extractor's chain (`Ram/Extractor/CompiledEntry.lean`): the decoder's
-functions follow the extractor's, share its compiled library and its rewrites, and their chains'
-names (`f.c<k>`) do not collide with its.
+find. It extends the chain the extractor shares (`Ram/Extractor/CompiledShared.lean`), not the
+extractor's own (EthLib's store, Keccak-f, the sponge), so no module it imports reaches the store
+of the sponge graph: the decoder's functions reuse the shared compiled library and rewrites, and
+their chains' names (`f.c<k>`) do not collide with the extractor's.
 -/
 
 namespace LeanVM.Ram.Decoder

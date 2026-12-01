@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkLanes
-public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
+public import LeanVM.Ram.Price.Extractor.LinkAsmTables
 public import LeanVM.Ram.Price.Extractor.LinkAsmRead
 
 /-!

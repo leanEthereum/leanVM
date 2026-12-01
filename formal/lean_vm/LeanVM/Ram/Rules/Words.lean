@@ -132,6 +132,21 @@ theorem wXor {t u : Term} {a b : UInt64} {c d : ℕ} (h : Runs P env t (encodeVa
     Runs P env (.primitive .bitwiseXor [t, u]) (encodeValue (a ^^^ b)) (c + d + Price.word) :=
   word₂ h hb a.toNat_lt b.toNat_lt (by rw [enc_word, UInt64.toNat_xor]; rfl)
 
+/-- `a - b` of words: `(a + (2^64 - b)) &&& (2^64 - 1)`. -/
+theorem wSub {t u : Term} {a b : UInt64} {c d : ℕ} (h : Runs P env t (encodeValue a) c)
+    (hb : Runs P env u (encodeValue b) d) :
+    Runs P env (.primitive .bitwiseAnd [.primitive .add [t, .primitive .truncatedSubtract
+        [.literal (.nat 18446744073709551616), u]], .literal (.nat 18446744073709551615)])
+      (encodeValue (a - b))
+      (c + (0 + d + Price.op .truncatedSubtract 18446744073709551616 b.toNat) +
+        Price.op .add a.toNat (18446744073709551616 - b.toNat) + 0 +
+        Price.op .bitwiseAnd (a.toNat + (18446744073709551616 - b.toNat)) 18446744073709551615) :=
+  nat₂ (nat₂ h (nat₂ (Runs.val (.nat 18446744073709551616)) hb rfl) rfl)
+    (Runs.val (.nat 18446744073709551615)) (by
+      show some (MachineValue.nat _) = some (MachineValue.nat _)
+      rw [UInt64.toNat_sub, show (18446744073709551615 : ℕ) = 2 ^ 64 - 1 from rfl,
+        Nat.and_two_pow_sub_one_eq_mod, Nat.add_comm])
+
 theorem wAnd {t u : Term} {a b : UInt64} {c d : ℕ} (h : Runs P env t (encodeValue a) c)
     (hb : Runs P env u (encodeValue b) d) :
     Runs P env (.primitive .bitwiseAnd [t, u]) (encodeValue (a &&& b)) (c + d + Price.word) :=

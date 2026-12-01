@@ -93,9 +93,7 @@ theorem novelDom_le (ht : Array (Array K)) {N : ℕ} (hN : N < 61) :
 theorem polyBitsC_le {L : ℕ} (hL : L < 128) :
     polyBits.c0.price L ≤ 2 * (7 * (word + step) + (word + 2 * case + body)) + 2 * call 1 +
       4 * word + 2 * case + body := by
-  have h7 := log2Rec_le 7 L (by omega) (by omega)
-  have hl : LeanVM.Ram.Lang.Rewrite.log2Rec L ≤ L := by
-    rw [← LeanVM.Ram.Lang.Rewrite.natLog2]; exact Nat.log2_le_self _
+  have h7 := log2Fast_price_le_of (t := 3) (m := L) (by omega) (by simp; omega)
   have hl' : L.log2 ≤ L := Nat.log2_le_self _
   rw [polyBits.c0.price_eq]
   bound_ops

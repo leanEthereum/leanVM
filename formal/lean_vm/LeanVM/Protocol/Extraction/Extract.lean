@@ -20,8 +20,7 @@ open EthLib.Cryptography.Hash.Keccak (Lanes4)
 * `committedLeaves_keys_congr`: two key lists that cover the answers give the same committed leaves
   (no injectivity needed);
 * `keysCover_supportKeys`: `supportKeys` covers a finite support, and any covering list makes the
-  support finite (`finite_of_keysCover`);
-* `keysCover_hashesOf`: the paths' byte strings cover their evaluations.
+  support finite (`finite_of_keysCover`).
 -/
 
 namespace LeanVM.Extraction.ExtractProofs
@@ -37,7 +36,7 @@ theorem committedLeaves_keys_congr {answers : Bytes → Option Lanes4} {keys key
     (height width : ℕ) :
     committedLeaves answers keys root height width =
       committedLeaves answers keys' root height width := by
-  simp only [committedLeaves, subtreeLeaves_congr (preimage_keys_congr hc hc')]
+  rw [committedLeaves, committedLeaves, preimage_keys_congr hc hc']
 
 /-- A covering key list makes the answers' support finite. -/
 theorem finite_of_keysCover {answers : Bytes → Option Lanes4} {keys : List Bytes}
@@ -53,16 +52,6 @@ theorem keysCover_supportKeys {answers : Bytes → Option Lanes4}
   simp only [supportKeys, h, ↓reduceDIte, Finset.mem_toList, Set.Finite.mem_toFinset,
     Set.mem_ofPred_eq, hx]
   exact Option.some_ne_none d
-
-/-- The paths' byte strings cover their evaluations. -/
-theorem keysCover_hashesOf (P : List (Bytes × Lanes4)) :
-    KeysCover (LeanVM.lookupEvaluation P) (P.map (·.1)) := by
-  intro x d h
-  simp only [LeanVM.lookupEvaluation, Option.map_eq_some_iff] at h
-  obtain ⟨p, hp, -⟩ := h
-  have hpx := List.find?_some hp
-  simp only [decide_eq_true_eq] at hpx
-  exact List.mem_map.mpr ⟨p, List.mem_of_find?_eq_some hp, hpx⟩
 
 end
 end LeanVM.Extraction.ExtractProofs

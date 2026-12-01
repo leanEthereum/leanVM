@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Extraction.Fast.RunVec
-public import LeanVM.Protocol.Extraction.AS.Lite
+public import LeanVM.Protocol.Extraction.AS.LiteLayout
 import LeanVM.Facts.Layout
 import LeanVM.ToMathlib.List
 

@@ -163,7 +163,7 @@ theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ
 theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
     {π : Proof} {t : Execution prog} (ht : transcriptExtractor prog input T π = some t) :
     t.logMemorySize < CostMachine.announcedStackLog prog π := by
-  change extractL prog input (permutationQueries T) π = some t at ht
+  change extractL prog input (transcriptGraph (permutationQueries T)) π = some t at ht
   rw [← Direct.extractF_eq] at ht
   exact (Ram.Price.Ext.extractFD_logMemory_lt ht).1
 

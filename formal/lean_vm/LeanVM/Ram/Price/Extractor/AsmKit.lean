@@ -80,18 +80,10 @@ theorem nth_eq (i : ℕ) : nth i = (i + 1) * step + stop := by
 Each is the price of a function `extractF` calls on a fixed shape, which its own link prices:
 the assembly proves the function's price below the cap. -/
 
-/-- `fwdD d x`: a packed key, a read, an unpacked state. -/
-def gFwd : ℕ := 2 ^ 15
 /-- `packState`. -/
 def gPack : ℕ := 2 ^ 13
-/-- `unpackState`. -/
-def gUnpack : ℕ := 2 ^ 15
-/-- `capKey`. -/
-def gCapKey : ℕ := 2 ^ 14
 /-- `tagKey t k`, on every key `extractF` builds. -/
 def gTagKey : ℕ := 2 ^ 8
-/-- `digestKey`. -/
-def gDigestKey : ℕ := 2 ^ 12
 /-- `prog.instructions i`. -/
 def gInstr : ℕ := 2 ^ 8
 /-- `instructionSlots`. -/

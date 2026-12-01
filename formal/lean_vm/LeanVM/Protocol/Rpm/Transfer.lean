@@ -22,11 +22,12 @@ EthLib moves a game from the random permutation to two random oracles, Keccak-25
 and the duplexing calls (`Hash.Keccak.keccak256_prEvent_duplexGame_le`,
 `Hash.Keccak.keccak256_exists_prEvent_duplexVerifierGame_le`). leanVM's verifier and honest prover
 ask its own two calls (`KeccakCalls`: a hash of a list of bytes into four lanes, the permutation).
-Here they are EthLib's calls read through a lens (`romLens`, `ethLens`): a message as its byte
-array, the 32 bytes of a digest as four lanes (`lanes4BytesEquiv`). Over the lazy permutation the
-lensed computation is leanVM's (`lazy_romLens`), its duplex discipline and its cost are leanVM's
-(`duplexCallsRom_romLens`, `withinDuplexCost_romLens`), and over the random oracles it is leanVM's
-random-oracle run (`romImpl_romLens_run`, EthLib's `romImpl_mapLens_relabel_run_evalDistEq`).
+Here they are EthLib's calls read through a lens (`romLens`, `ethLens`, `Rpm/Duplex.lean`): a
+message as its byte array, the 32 bytes of a digest as four lanes (`lanes4BytesEquiv`). Over the
+lazy permutation the lensed computation is leanVM's (`lazy_romLens`), its cost is leanVM's
+(`withinDuplexCost_romLens`; its duplex discipline is stated on it, `Rpm/Duplex.lean`), and over
+the random oracles it is leanVM's random-oracle run (`romImpl_romLens_run`, EthLib's
+`romImpl_mapLens_relabel_run_evalDistEq`).
 
 Completeness moves with `rpm_le_of_rom`. Soundness moves with `runAdversaryThen_le_rom`: leanVM's
 adversary of the coins and the permutation is an adversary of EthLib's game (`advGame`), and a
@@ -43,29 +44,6 @@ open EthLib.Cryptography EthLib.Cryptography.Sponge EthLib.Cryptography.Indiffer
 open EthLib.Cryptography.LazyPermutation
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-- EthLib's two random oracles of a duplex game on Keccak states: Keccak-256 on byte strings, and
-the duplexing calls. -/
-abbrev EthCalls : OracleSpec (ByteArray ⊕ State) :=
-  DuplexOracleSpec ByteArray (Vector UInt8 DIGEST_LEN_256) State
-
-/-- EthLib's two random oracles with coins. -/
-abbrev EthRom : OracleSpec (ℕ ⊕ (ByteArray ⊕ State)) :=
-  DuplexRomSpec ByteArray (Vector UInt8 DIGEST_LEN_256) State
-
-/-- **leanVM's two calls as EthLib's**: a hash of `x` asks Keccak-256 of the byte array of `x`
-and reads its 32 bytes as four lanes; a permutation call is a duplexing call. -/
-def ethLens : PFunctor.Lens KeccakCalls.toPFunctor EthCalls.toPFunctor where
-  toFunA
-    | .inl x => .inl ⟨x.toArray⟩
-    | .inr s => .inr s
-  toFunB
-    | .inl _ => fun d ↦ Lanes4.read (EthLib.Base.packBytes d) 0
-    | .inr _ => id
-
-/-- leanVM's two calls as EthLib's, among the oracles with coins. -/
-def romLens : PFunctor.Lens KeccakCalls.toPFunctor EthRom.toPFunctor :=
-  PFunctor.Lens.comp ⟨Sum.inr, fun _ ↦ id⟩ ethLens
 
 /-- Lifting a lensed computation among the oracles with coins is the lens with coins. -/
 theorem liftComp_mapLens_ethLens {α : Type} (X : OracleComp KeccakCalls α) :
@@ -109,21 +87,10 @@ theorem lazy_romLens {α : Type} (X : OracleComp KeccakCalls α) :
       simulateQ keccakCallsOverRandomPermutation X := by
   rw [keccakDuplexToPerm_romLens, simulateQ_lazy_keccakCallsOverQueryPermutation]
 
-/-! ## The duplex discipline and the cost -/
+/-! ## The cost -/
 
-/-- **The lensed computation follows EthLib's duplex discipline** when leanVM's does. -/
-theorem duplexCallsRom_romLens {α : Type} (X : OracleComp KeccakCalls α) {hist : List State}
-    (h : DuplexVm X hist) : DuplexCallsRom IsDuplexCall256 (X.mapLens romLens) hist := by
-  induction X using OracleComp.inductionOn generalizing hist with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [duplexVm_query_bind] at h
-    rcases t with x | s
-    · exact fun u ↦ ih _ (h _)
-    · exact ⟨h.1, fun y ↦ ih y (h.2 y)⟩
-
-/-- **The lensed computation, as a game, costs what leanVM's computation costs**: a hash of `n`
-bytes `⌊n / 136⌋ + 1` (`keccak256Cost`), a permutation call one (`hashBlocks`). -/
+/-- **The lensed computation, as a game, costs what leanVM's computation costs**: a hash its
+`keccak256Cost`, a permutation call one (`hashBlocks`). -/
 theorem withinDuplexCost_romLens {α : Type} {X : OracleComp KeccakCalls α} {N : ℕ}
     (h : Common.QueryCostAtMost X hashBlocks N) :
     WithinDuplexCost keccak256Cost (simulateQ duplexRomToGame (X.mapLens romLens)) N := by
@@ -139,10 +106,8 @@ theorem withinDuplexCost_romLens {α : Type} {X : OracleComp KeccakCalls α} {N 
       have hc : duplexQueryCost keccak256Cost
           (Sum.inl (Sum.inr (⟨x.toArray⟩ : ByteArray)) :
             (DuplexGameSpec State ByteArray (Vector UInt8 DIGEST_LEN_256)).Domain) =
-          hashBlocks (.inl x) := by
-        show EthLib.Cryptography.Hash.Keccak.blockCount 136 (⟨x.toArray⟩ : ByteArray).size =
-          x.length / 136 + 1
-        simp [EthLib.Cryptography.Hash.Keccak.blockCount, ByteArray.size]
+          hashBlocks (.inl x) :=
+        rfl
       rw [hc]
       exact ⟨h.1, fun u ↦ ih _ (h.2 _)⟩
     · simp only [mapLens_bind, mapLens_liftM_query, simulateQ_bind, romLens, ethLens, ethQuery,
@@ -194,7 +159,8 @@ verifier** (EthLib's `Hash.Keccak.keccak256_prEvent_duplexGame_le`): if they fol
 discipline and make at most `N` permutation calls, the rejection probability over the lazy
 permutation is at most the random-oracle experiment's plus `N^2 / 2^510 ≤ rpmError N`. -/
 theorem rpm_le_of_rom (X : OracleComp KeccakCalls Proof) (V : Proof → OracleComp KeccakCalls Bool)
-    {N : ℕ} (hd : DuplexVm (X >>= V) []) (hN : Common.QueryCostAtMost (X >>= V) hashBlocks N)
+    {N : ℕ} (hd : DuplexCallsRom IsDuplexCall256 ((X >>= V).mapLens romLens) [])
+    (hN : Common.QueryCostAtMost (X >>= V) hashBlocks N)
     {ε : ℝ≥0∞} (hrom : Pr{let z ← romExperiment X V}[z.1.2 = false] ≤ ε) :
     Pr{let v ← (simulateQ keccakCallsOverRandomPermutation (X >>= V)).run' []}[v = false] ≤
       ε + rpmError N := by
@@ -205,7 +171,7 @@ theorem rpm_le_of_rom (X : OracleComp KeccakCalls Proof) (V : Proof → OracleCo
     simp [duplexGame]
   obtain ⟨h1, -⟩ := EthLib.Cryptography.Hash.Keccak.keccak256_prEvent_duplexGame_le (pure ())
     (fun _ ↦ (pure () : OracleComp (GameSpec State ByteArray (Vector UInt8 DIGEST_LEN_256)) Unit))
-    (fun _ _ ↦ Y.mapLens romLens) (fun _ _ ↦ duplexCallsRom_romLens Y hd)
+    (fun _ _ ↦ Y.mapLens romLens) (fun _ _ ↦ hd)
     (by rw [hgame]; exact withinDuplexCost_romLens hN) (· = false)
   rw [hgame] at h1
   -- The real world is leanVM's run over the lazy permutation.
@@ -261,7 +227,6 @@ theorem lazy_advGame {α : Type} (B : OracleComp Common.RandomPermutationOracles
       refine bind_congr fun a ↦ ?_
       simpa [PFunctor.Lens.inl, keccakDuplexToPerm, Sponge.duplexToPerm] using ih _ _ _
 
-
 /-- **The real world of the verifier game is leanVM's experiment** (`Rpm.runAdversaryThen`). -/
 theorem duplexRealRun_verifierGame {α β : Type} (B : OracleComp Common.RandomPermutationOracles α)
     (V : α → OracleComp KeccakCalls β) :
@@ -277,7 +242,6 @@ theorem duplexRealRun_verifierGame {α β : Type} (B : OracleComp Common.RandomP
     lazy_romLens, Rpm.runAdversaryThen, bind_map_left, map_bind, StateT.run_map, Functor.map_map,
     bind_pure_comp]
   exact EvalDistEq.rfl
-
 
 /-- A message of EthLib's calls as leanVM's: its list of bytes. -/
 def kcQuery : ByteArray ⊕ State → Bytes ⊕ State := Sum.map (fun b ↦ b.data.toList) id
@@ -336,7 +300,6 @@ theorem relabelCache_kc (c : KeccakCalls.QueryCache) :
     simp
     rcases c.toFn (.inr s) with _ | l <;> rfl
 
-
 /-- **The random-oracle experiment of an adversary, then a computation**: the adversary over
 leanVM's random oracles from no answer returns an output and a transcript, then the computation
 on the output continues from the adversary's answers. -/
@@ -369,17 +332,20 @@ The adversary `B` flips coins and makes at most `Q` permutation calls. The compu
 the duplex discipline and makes at most `Nv` permutation calls. Then an adversary `A` of leanVM's
 random oracles, with at most `Q` queries, does as well up to `(Q + Nv)^2 / 2^510`. On each run of
 `A`, the hashes of its transcript are the cached hashes, and each cached permutation answer is the
-first forward answer of its transcript. -/
+first forward answer of its transcript. `A` is not built: EthLib's theorem finds it by maximizing
+over the adversaries of the random oracles, and the bounds downstream use only its query bound. -/
 theorem runAdversaryThen_le_rom {α β : Type} (B : OracleComp Common.RandomPermutationOracles α)
     {Q : ℕ} (hB : Common.QueryCostAtMost B Common.permutationCallCost Q)
-    (V : α → OracleComp KeccakCalls β) (hV : ∀ a, DuplexVm (V a) []) {Nv : ℕ}
+    (V : α → OracleComp KeccakCalls β)
+    (hV : ∀ a, DuplexCallsRom IsDuplexCall256 ((V a).mapLens romLens) []) {Nv : ℕ}
     (hVN : ∀ a, Common.QueryCostAtMost (V a) hashBlocks Nv)
     (E : (α × β) × PermutationTranscript → Prop) :
     ∃ A : OracleComp KeccakCalls (α × PermutationTranscript), A.IsTotalQueryBound Q ∧
       Pr{let z ← Rpm.runAdversaryThen B V}[E z] ≤
         Pr{let z ← romThen A V}[E z] + ((Q + Nv : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 510 ∧
       ∀ p ∈ support ((simulateQ KeccakCalls.randomOracle A).run ∅),
-        (∀ x, lookupEvaluation (keccakEvaluationsOfTranscript p.1.2) x = p.2 (.inl x)) ∧
+        (∀ (m : ByteArray) (d : Vector UInt8 DIGEST_LEN_256), (m, d) ∈ transcriptPaths256 p.1.2 ↔
+          (p.2 (.inl m.data.toList)).map lanes4BytesEquiv = some d) ∧
         ∀ s y, p.2 (.inr s) = some y → Sponge.firstForward p.1.2 s = some y := by
   have hadv := isQueryBoundP_mapLens_inl_isRight (Msg := ByteArray)
     (Dg := Vector UInt8 DIGEST_LEN_256) B
@@ -399,10 +365,8 @@ theorem runAdversaryThen_le_rom {α β : Type} (B : OracleComp Common.RandomPerm
     rw [verGame, liftComp_map, liftComp_mapLens_ethLens]
   have hVd : ∀ z, DuplexCallsRom IsDuplexCall256 (liftComp (verGame V z) EthRom) [] := by
     intro z
-    rw [hVg, ← mapLens_map]
-    refine duplexCallsRom_romLens _ ?_
-    rw [map_eq_bind_pure_comp]
-    exact (hV z.1).bind fun _ ↦ trivial
+    rw [hVg]
+    exact DuplexCallsRom.map _ (hV z.1)
   have hN : WithinDuplexCost keccak256Cost (duplexVerifierGame (advGame B) (verGame V)) (Q + Nv) := by
     have h := withinDuplexCost_duplexGame keccak256Cost (pre := pure ())
       (adv := fun _ ↦ duplexLoggedAdversary (advGame B))
@@ -421,42 +385,14 @@ theorem runAdversaryThen_le_rom {α β : Type} (B : OracleComp Common.RandomPerm
     simpa using hle
   · -- The run of `A` reads back as a run of EthLib's adversary, whose cache EthLib describes.
     have hp' := mem_support_kcLens adv' hp
-    have hiff : ∀ (m : ByteArray) (d : Vector UInt8 DIGEST_LEN_256),
-        (m, d) ∈ transcriptPaths256 p.1.2 ↔
-          (p.2 (.inl m.data.toList)).map lanes4BytesEquiv = some d := fun m d ↦
+    refine ⟨fun m d ↦
       (EthLib.Cryptography.Hash.Keccak.keccak256_cache_eq_iff_mem_transcriptPaths256_of_mem_support
-        (advGame B) hadv hsim hp').symm
-    refine ⟨fun x ↦ ?_, fun s y hsy ↦
+        (advGame B) hadv hsim hp').symm, fun s y hsy ↦
       EthLib.Cryptography.Hash.Keccak.keccak256_firstForward_eq_of_cache_eq_of_mem_support
         (advGame B) hsim hp' (x := s) (y := y) ?_⟩
-    · -- The transcript's evaluations are functional, and hold every cached hash.
-      unfold lookupEvaluation keccakEvaluationsOfTranscript
-      rw [List.find?_map]
-      rcases hf : (transcriptPaths256 p.1.2).find?
-          ((fun q ↦ decide (q.1 = x)) ∘ fun q ↦ (q.1.data.toList, lanes4BytesEquiv.symm q.2))
-        with _ | ⟨m, d⟩
-      · simp only [hf, Option.map_none]
-        rcases hc : p.2 (.inl x) with _ | l
-        · rfl
-        · have hm : ((⟨x.toArray⟩ : ByteArray), (l.bytes : Vector UInt8 DIGEST_LEN_256)) ∈
-              transcriptPaths256 p.1.2 := by
-            refine (hiff _ _).2 ?_
-            show Option.map lanes4BytesEquiv (p.2 (.inl x.toArray.toList)) = some l.bytes
-            rw [List.toList_toArray, hc]
-            rfl
-          have := List.find?_eq_none.mp hf _ hm
-          exact absurd (decide_eq_true List.toList_toArray) this
-      · simp only [hf, Option.map_some]
-        have hx := List.find?_some hf
-        simp only [Function.comp_apply, decide_eq_true_eq] at hx
-        subst hx
-        obtain ⟨l, hl, hld⟩ :=
-          Option.map_eq_some_iff.mp ((hiff m d).mp (List.mem_of_find?_eq_some hf))
-        rw [hl, ← hld]
-        exact congrArg some (lanes4BytesEquiv.symm_apply_apply l)
-    · show (p.2 (.inr s)).map (Equiv.refl State) = some y
-      rw [hsy]
-      rfl
+    show (p.2 (.inr s)).map (Equiv.refl State) = some y
+    rw [hsy]
+    rfl
 
 end LeanVM.Rpm
 

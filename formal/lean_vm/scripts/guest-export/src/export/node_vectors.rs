@@ -162,7 +162,7 @@ pub fn file() -> File {
          /-- A `128`-bit number as EthLib's two lanes. -/\n\
          def lanes (n : ℕ) : EthLib.Cryptography.Hash.Keccak.Lanes2 := ⟨n.toUInt64, (n / 2 ^ 64).toUInt64⟩\n\n\
          /-- A `128`-bit number as EthLib's `16` little-endian bytes. -/\n\
-         def bytes16 (n : ℕ) : EthLib.Cryptography.Sphincs.Digest := LeanSphincs.bytesOfBits 16 (BitVec.ofNat 128 n)\n\n"
+         def bytes16 (n : ℕ) : EthLib.Cryptography.Sphincs.Digest :=\n  LeanSphincs.bytesOfBits 16 (BitVec.ofNat 128 n)\n\n"
     );
     let list = |items: Vec<String>| format!("[{}]", items.join(",\n  "));
     writeln!(out, "/-- The deployed seed (`fs_seed`). -/\ndef seed : Lanes4 := {}\n", cells_digest(&seed)).unwrap();

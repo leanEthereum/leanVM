@@ -1,25 +1,25 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledEntry
-public import LeanVM.Ram.Price.Extractor.AsmNodes
+public import LeanVM.Ram.Price.Extractor.LinkPreimage
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Compiled prices: the transcript's and the descent's bounds
 
-The bounds of the compiled extractor's parts that the transcript's index and the descent provide,
+The bounds of the compiled extractor's parts that the transcript's store and the descent provide,
 on the arguments `extractFD` passes from the empty dictionary (`N` queries, `N ≤ 2^128`):
 
-* the forward index `fwdIndexD` and the transcript's index `transcriptIndexD`: linear in `N`;
-* a preimage lookup on that index: `preimageInM len` (`AsmNodes.lean`);
+* the store of the transcript's sponge graph (EthLib's replay): linear in `N`;
+* a preimage lookup on that store: `preimageM len` (`LinkPreimage.lean`);
 * the descent `descTraceF` with erasure decoding: `C·μ²·2^μ + C₀` on an admissible shape, a
   trace and words of its shape (`TraceShaped`, `WordsShaped`);
 * the stack `stackA`: `C·μ·2^μ + C₀` on an admissible shape;
 * the constant tables `hatTable`, `derivConsts`.
 
-`LinkParts` collects them, its constants named; the extractor's total
-(`LinkAsmEntry.lean`) takes an instance.
+`LinkParts` collects them, its constants named; the extractor's total (`LinkAsmTotal.lean`)
+takes an instance.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -43,19 +43,13 @@ def WordsShaped (μ ρ : ℕ) (words : List Whir.Sound.AV) : Prop :=
   ∀ i x, ((words.getD i #[]).getD x #[]).size ≤ 2 ^ (Whir.Sound.lvC μ ρ i).2.2.1
 
 /-- **The transcript's and the descent's bounds**, constants named. -/
-structure LinkParts (cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ cTables : ℕ) : Prop where
-  /-- The forward index from the empty dictionary. -/
-  fwd : ∀ qs : List (PermutationQuery State × State), qs.length ≤ 2 ^ 128 →
-    fwdIndexDC.price qs Ram.Dict.empty ≤ cFwd * qs.length + cFwd₀
-  /-- The transcript's index on the forward index, at a lookup cap of at most `512` bytes. -/
-  index : ∀ (qs : List (PermutationQuery State × State)) (L : ℕ),
-    qs.length ≤ 2 ^ 128 → L ≤ 512 →
-    transcriptIndexDC.price qs L (fwdIndexD qs Ram.Dict.empty) ≤ cIdx * qs.length + cIdx₀
-  /-- A preimage lookup on that index. -/
-  preimage : ∀ (qs : List (PermutationQuery State × State)) (L : ℕ) (dg : Lanes4)
-    (len : ℕ), qs.length ≤ 2 ^ 128 → L ≤ 512 →
-    preimageInDC.price (transcriptIndexD qs L (fwdIndexD qs Ram.Dict.empty)) dg len ≤
-      preimageInM len
+structure LinkParts (cG cG₀ cDesc cDesc₀ cStack cStack₀ cTables : ℕ) : Prop where
+  /-- The store of the transcript's sponge graph from the empty dictionary. -/
+  graph : ∀ T : PermutationTranscript, T.length ≤ 2 ^ 128 →
+    transcriptGraphOn256C.price Ram.Dict.empty T ≤ cG * T.length + cG₀
+  /-- A preimage lookup on that store. -/
+  preimage : ∀ (T : PermutationTranscript) (dg : Lanes4) (len : ℕ), T.length ≤ 2 ^ 128 →
+    len < 2 ^ 50 → graphPreimageC.price (transcriptGraph T) dg len ≤ Gr.preimageM len
   /-- The descent with erasure decoding, on an admissible shape, a trace and words of its
   shape. -/
   desc : ∀ (μ ρ : ℕ) (words : List Whir.Sound.AV) (tr : Whir.Sound.WhirTrace),

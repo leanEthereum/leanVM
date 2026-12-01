@@ -278,6 +278,44 @@ theorem bvOfNat {w : ℕ} [MachineEncoding (BitVec w)]
     show some (MachineValue.nat _) = _
     rw [Nat.and_two_pow_sub_one_eq_mod])).of_eq (by omega)
 
+/-- `UInt64.toBitVec`: the same number. -/
+theorem uint64ToBitVec {t : Term} {a : UInt64} {c : ℕ} (h : Runs P env t (encodeValue a) c) :
+    Runs P env t (encodeValue a.toBitVec) c := h
+
+/-- `UInt64.ofBitVec`: the same number. -/
+theorem uint64OfBitVec {t : Term} {v : BitVec 64} {c : ℕ} (h : Runs P env t (encodeValue v) c) :
+    Runs P env t (encodeValue (UInt64.ofBitVec v)) c := h
+
+/-- `a ++ b` of bit vectors, `b` of width `m`: `a <<< m ||| b`. -/
+theorem bvAppend {n m : ℕ} {t u : Term} {a : BitVec n} {b : BitVec m} {c d : ℕ}
+    (h : Runs P env t (encodeValue a) c) (hb : Runs P env u (encodeValue b) d) :
+    Runs P env (.primitive .bitwiseOr [.primitive .shiftLeft [t, .literal (.nat m)], u])
+      (encodeValue (a ++ b))
+      (c + 0 + Price.op .shiftLeft a.toNat m + d + Price.op .bitwiseOr (a.toNat <<< m) b.toNat) :=
+  (nat₂ (nat₂ h (Runs.val (.nat m)) rfl) hb (by
+    show some (MachineValue.nat _) = some (MachineValue.nat _)
+    rw [BitVec.toNat_append])).of_eq (by omega)
+
+/-- `x.extractLsb' s l`: `(x >>> s) &&& (2^l - 1)`. -/
+theorem bvExtractLsb' {n s l : ℕ} {t u : Term} {x : BitVec n} {c d : ℕ}
+    (h : Runs P env t (encodeValue x) c) (hs : Runs P env u (encodeValue s) d) :
+    Runs P env (.primitive .bitwiseAnd [.primitive .shiftRight [t, u], .literal (.nat (2 ^ l - 1))])
+      (encodeValue (x.extractLsb' s l))
+      (c + d + Price.op .shiftRight x.toNat s + 0 +
+        Price.op .bitwiseAnd (x.toNat >>> s) (2 ^ l - 1)) :=
+  (nat₂ (nat₂ h hs rfl) (Runs.val (.nat (2 ^ l - 1))) (by
+    show some (MachineValue.nat _) = some (MachineValue.nat _)
+    rw [BitVec.extractLsb'_toNat, Nat.and_two_pow_sub_one_eq_mod])).of_eq (by omega)
+
+/-- `^^^` of bit vectors: of their numbers. -/
+theorem bvXor {n : ℕ} {t u : Term} {a b : BitVec n} {c d : ℕ}
+    (h : Runs P env t (encodeValue a) c) (hb : Runs P env u (encodeValue b) d) :
+    Runs P env (.primitive .bitwiseXor [t, u]) (encodeValue (a ^^^ b))
+      (c + d + Price.op .bitwiseXor a.toNat b.toNat) :=
+  nat₂ h hb (by
+    show some (MachineValue.nat _) = some (MachineValue.nat _)
+    rw [BitVec.toNat_xor])
+
 /-! ## Two lanes, bytes, 32-bit words
 
 The machine encodes two lanes as the number they make (`lanes2Nat`), bytes as their little-endian

@@ -45,7 +45,8 @@ open scoped ENNReal
 on the adversary's cached answers. -/
 noncomputable def extractorAS (D : NearDecoder) : Extractor := fun prog input answers π ↦
   Sound.extractAS D prog input (fun x ↦ answers (.inl x))
-    (Extraction.supportKeys fun x ↦ answers (.inl x)) (fun t ↦ answers (.inr t)) π
+    (Extraction.preimage (Extraction.answerPairs (fun x ↦ answers (.inl x))
+      (Extraction.supportKeys fun x ↦ answers (.inl x)))) (fun t ↦ answers (.inr t)) π
 
 /-- **The knowledge-soundness error for the agreement-set extractor**: the random-oracle theorem's,
 a fresh hit of the final proof of work (`2^-127`, once), and a fresh hash answer of the verifier

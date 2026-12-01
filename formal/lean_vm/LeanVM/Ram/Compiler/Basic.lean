@@ -148,7 +148,10 @@ def rewrites : List (Name × Name) := [
   (``Array.any, ``Rewrite.arrAny), (``Array.isEqv, ``Rewrite.arrIsEqv),
   (``BEq.beq, ``Rewrite.arrBEq), (``Array.all, ``Rewrite.arrAll),
   (``Array.mapIdx, ``Rewrite.arrMapIdx), (``List.mapIdx, ``Rewrite.listMapIdx),
-  (``LeanVM.Parameters.ofK, ``LeanVM.Parameters.ofK_eq_ofLimbs)
+  (``LeanVM.Parameters.ofK, ``LeanVM.Parameters.ofK_eq_ofLimbs),
+  (``ByteArray.extract, ``Rewrite.byteArrayExtract), (``HAppend.hAppend, ``Rewrite.byteArrayAppend),
+  (``Array.setIfInBounds, ``Rewrite.arrSetIfInBounds),
+  (``Decidable.decide, ``Rewrite.decideEqByteArray)
 ]
 
 /-- Measures registered by `ram_measure`, by function: over all its parameters. -/

@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledWords
+public import LeanVM.Ram.Extractor.CompiledDecode
 
 /-!
 # The fast extractor compiled: the transforms

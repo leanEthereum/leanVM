@@ -3,12 +3,12 @@ module
 /-!
 # A map in sorted arrays
 
-The extractor's replay and lookups need a map that grows one key at a time. `SortedMap` keeps its
-entries in levels, each an array sorted by key (strictly, so a key occurs once per level), newest
-first, the levels' weights (insertions merged into them) distinct powers of two as in a binary
-counter (`carry`). A lookup searches each level by binary search (`searchIn`) and takes the
-newest hit. With `n` insertions there are at most `log₂ n + 1` levels, so a lookup costs
-`O(log² n)` comparisons and the `n` insertions `O(n log n)` merged entries, worst-case.
+The guest's replays and the decoder's tables need a map that grows one key at a time. `SortedMap`
+keeps its entries in levels, each an array sorted by key (strictly, so a key occurs once per level),
+newest first, the levels' weights (insertions merged into them) distinct powers of two as in a
+binary counter (`carry`). A lookup searches each level by binary search (`searchIn`) and takes the
+newest hit. With `n` insertions there are at most `log₂ n + 1` levels, so a lookup costs `O(log² n)`
+comparisons and the `n` insertions `O(n log n)` merged entries, worst-case.
 
 * `searchIn_eq`: on an array sorted by key, the binary search is `lookup`, a scan of the entries;
 * `lookup_mergeNewer`: two levels merged answer as the newer, then the older;
@@ -315,6 +315,11 @@ omit [Std.TransOrd α] [Std.LawfulEqOrd α] in
 @[simp] theorem getD_empty (k : α) (d : β) : (empty : SortedMap α β).getD k d = d := rfl
 
 end SortedMap
+
+/-- `m` with `v` at `k`, unless `m` has a value at `k`. -/
+@[expose] def insertIfNew {α β : Type} [Ord α] [Std.TransOrd α] [Std.LawfulEqOrd α]
+    (m : SortedMap α β) (k : α) (v : β) : SortedMap α β :=
+  if m.contains k then m else m.insert k v
 
 end
 

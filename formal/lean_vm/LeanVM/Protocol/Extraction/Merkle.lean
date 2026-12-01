@@ -28,7 +28,6 @@ open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes getElem_toLEBytes)
 * **`committedWordC_eq`**: with `AnswersInj answers` and keys covering the support,
   `committedWordC answers keys root height width = committedWord answers root height width`.
   It replaces the classical choice.
-* `subtreeLeaves_congr`: the computed leaves depend on the pairs only through the lookup.
 
 `AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanVM/Protocol/Compile/Rom/Extract.lean`
 (`mumbai`, `935b9d40`).
@@ -379,15 +378,16 @@ theorem openOne_eq_some_true (H : Bytes → Option Lanes4) (root : Lanes4) (h w 
 /-! ## Top-down descent -/
 
 /-- The descent to position `v` from `d` at height `h`, following `v`'s bits from bit `h − 1`. -/
-@[expose] def descend (pairs : List (Bytes × Lanes4)) (w : ℕ) : ℕ → Lanes4 → ℕ → Option (List K)
-  | 0, d, _ => (preimage pairs d (8 * w)).map (bytesWords w)
-  | h + 1, d, v => (preimage pairs d 64).bind fun x ↦
-      descend pairs w h (if v.testBit h then (splitNode x).2 else (splitNode x).1) v
+@[expose] def descend (pre : Lanes4 → ℕ → Option Bytes) (w : ℕ) :
+    ℕ → Lanes4 → ℕ → Option (List K)
+  | 0, d, _ => (pre d (8 * w)).map (bytesWords w)
+  | h + 1, d, v => (pre d 64).bind fun x ↦
+      descend pre w h (if v.testBit h then (splitNode x).2 else (splitNode x).1) v
 
 /-- The descent reads only the low `h` bits of the position. -/
-theorem descend_congr_bits (pairs : List (Bytes × Lanes4)) (w : ℕ) {h : ℕ} (d : Lanes4)
+theorem descend_congr_bits (pre : Lanes4 → ℕ → Option Bytes) (w : ℕ) {h : ℕ} (d : Lanes4)
     {v v' : ℕ} (hv : ∀ i < h, v.testBit i = v'.testBit i) :
-    descend pairs w h d v = descend pairs w h d v' := by
+    descend pre w h d v = descend pre w h d v' := by
   induction h generalizing d with
   | zero => rfl
   | succ h ih =>
@@ -397,8 +397,8 @@ theorem descend_congr_bits (pairs : List (Bytes × Lanes4)) (w : ℕ) {h : ℕ} 
     funext x
     exact ih _ fun i hi ↦ hv i (by omega)
 
-theorem size_subtreeLeaves (pairs : List (Bytes × Lanes4)) (w h : ℕ) (d : Lanes4) :
-    (subtreeLeaves pairs w h d).size = 2 ^ h := by
+theorem size_subtreeLeaves (pre : Lanes4 → ℕ → Option Bytes) (w h : ℕ) (d : Lanes4) :
+    (subtreeLeaves pre w h d).size = 2 ^ h := by
   induction h generalizing d with
   | zero => rfl
   | succ h ih =>
@@ -408,10 +408,10 @@ theorem size_subtreeLeaves (pairs : List (Bytes × Lanes4)) (w h : ℕ) (d : Lan
     · simp
 
 /-- **The computed leaves are the descents' results.** -/
-theorem subtreeLeaves_getD (pairs : List (Bytes × Lanes4)) (w h : ℕ) (d : Lanes4) {v : ℕ}
+theorem subtreeLeaves_getD (pre : Lanes4 → ℕ → Option Bytes) (w h : ℕ) (d : Lanes4) {v : ℕ}
     (hv : v < 2 ^ h) :
-    (subtreeLeaves pairs w h d).getD v (List.replicate w 0) =
-      (descend pairs w h d v).getD (List.replicate w 0) := by
+    (subtreeLeaves pre w h d).getD v (List.replicate w 0) =
+      (descend pre w h d v).getD (List.replicate w 0) := by
   induction h generalizing d v with
   | zero =>
     obtain rfl : v = 0 := by simpa using hv
@@ -434,7 +434,7 @@ theorem subtreeLeaves_getD (pairs : List (Bytes × Lanes4)) (w h : ℕ) (d : Lan
           rw [hv', Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hr]; rfl
         rw [hbit, ite_eq_left rfl]
         congr 1
-        refine descend_congr_bits pairs w _ fun i hi ↦ ?_
+        refine descend_congr_bits pre w _ fun i hi ↦ ?_
         conv_rhs => rw [hv']
         exact (Nat.testBit_two_pow_add_gt hi _).symm
     · rename_i hx
@@ -447,7 +447,7 @@ theorem subtreeLeaves_getD (pairs : List (Bytes × Lanes4)) (w h : ℕ) (d : Lan
 theorem descend_of_openOne {answers : Bytes → Option Lanes4} {keys : List Bytes}
     (hinj : AnswersInj answers) (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Lanes4}
     {o : Opening} (ho : openOneWithHash answers d h w v o = some true) :
-    descend (answerPairs answers keys) w h d v = some o.leaf := by
+    descend (preimage (answerPairs answers keys)) w h d v = some o.leaf := by
   induction h generalizing d o with
   | zero =>
     obtain ⟨hw, hpath, ld, hld, hclimb⟩ := (openOne_eq_some_true ..).mp ho
@@ -485,7 +485,7 @@ theorem descend_of_openOne {answers : Bytes → Option Lanes4} {keys : List Byte
 /-- **What the descent finds is the leaf of an accepted opening** (keys covering). -/
 theorem openOne_of_descend {answers : Bytes → Option Lanes4} {keys : List Bytes}
     (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Lanes4} {l : List K}
-    (hl : descend (answerPairs answers keys) w h d v = some l) :
+    (hl : descend (preimage (answerPairs answers keys)) w h d v = some l) :
     ∃ o : Opening, openOneWithHash answers d h w v o = some true ∧ o.leaf = l := by
   induction h generalizing d l with
   | zero =>
@@ -526,8 +526,8 @@ theorem committedWordC_eq {answers : Bytes → Option Lanes4} {keys : List Bytes
     committedWordC answers keys root height width = committedWord answers root height width := by
   funext v
   have hmod : v % 2 ^ height < 2 ^ height := Nat.mod_lt _ (Nat.two_pow_pos _)
-  have hdesc : descend (answerPairs answers keys) width height root (v % 2 ^ height) =
-      descend (answerPairs answers keys) width height root v :=
+  have hdesc : descend (preimage (answerPairs answers keys)) width height root (v % 2 ^ height) =
+      descend (preimage (answerPairs answers keys)) width height root v :=
     descend_congr_bits _ _ _ fun i hi ↦ by rw [Nat.testBit_mod_two_pow]; simp [hi]
   simp only [committedWordC, committedLeaves, leafAt, committedWord]
   rw [subtreeLeaves_getD _ _ _ _ hmod, hdesc]
@@ -536,19 +536,11 @@ theorem committedWordC_eq {answers : Bytes → Option Lanes4} {keys : List Bytes
     rw [descend_of_openOne hinj hc width v h.choose_spec]
     rfl
   · rename_i h
-    cases hd : descend (answerPairs answers keys) width height root v with
+    cases hd : descend (preimage (answerPairs answers keys)) width height root v with
     | none => rfl
     | some l =>
       obtain ⟨o, ho, -⟩ := openOne_of_descend hc width v hd
       exact absurd ⟨o, ho⟩ h
-
-/-- The computed leaves depend on the pairs only through the lookup. -/
-theorem subtreeLeaves_congr {pairs pairs' : List (Bytes × Lanes4)}
-    (h : preimage pairs = preimage pairs') (w ht : ℕ) (d : Lanes4) :
-    subtreeLeaves pairs w ht d = subtreeLeaves pairs' w ht d := by
-  induction ht generalizing d with
-  | zero => simp only [subtreeLeaves, leafOf, h]
-  | succ ht ih => simp only [subtreeLeaves, h, ih]
 
 end
 end LeanVM.Extraction.MerkleProofs

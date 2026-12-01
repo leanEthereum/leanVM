@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Keys
+public import LeanVM.Ram.Tables.Keys
 public import LeanVM.Ram.Tables.Pow
-public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
+public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)
@@ -14,8 +14,9 @@ open EthLib.Cryptography.Hash.Keccak (State keccakF)
 maps the lane of `g^i` to `i + 1` for the memory's `2^κ` indices, table `tagCode` likewise for the
 bytecode's (`powTableD`), so a lookup is one read (`gLogD`, the statement's `addressIndex?`:
 `gLogD_powTableD`). The step is written first-order, the dictionary read and never captured
-(`readD`, `readCellsD`, `execD`, `stepD`), a `KECCAK` step computing Keccak-f once, without
-array updates (`keccakCellsOK`, `Keccak.lean`); the halting loop is `haltLoopD`.
+(`readD`, `readCellsD`, `execD`, `stepD`), a `KECCAK` step computing EthLib's Keccak-f once
+(`keccakCellsOK`); the halting loop is `haltLoopD`. The two tables come after the store of the
+transcript's sponge graph (`Ram/Tables/SpongeStore.lean`, tables `0` to `9`).
 
 **`candidateD_eq`**: from a dictionary whose two tables are empty, the run is `candidateRunner`'s;
 the other tables are kept (`keeps_candidateD`).
@@ -25,6 +26,7 @@ namespace LeanVM.Extraction.AS.Direct
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Halting
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram
+open LeanVM.Guest.Value.Keccak (laneCell laneLimb lane_stateOfCells)
 
 @[expose] public section
 
@@ -40,9 +42,9 @@ theorem gLogD_congr {d d' : Dict} {t : ℕ} (h : ∀ k, d'.get (tagKey t k) = d.
   simp only [gLogD, h]
 
 theorem keeps_powTableD {t : ℕ} (ht : t < 256) :
-    ∀ (d : Dict) (n i : ℕ) (x : K), Keeps [t] d (powTableD t d n i x)
-  | _, 0, _, _ => Keeps.refl _ _
-  | d, n + 1, _, _ => (Keeps.set ht List.mem_cons_self d _ _).trans (keeps_powTableD ht _ n _ _)
+    ∀ (d : Dict) (n i : ℕ) (x : K), KeepsTags [t] d (powTableD t d n i x)
+  | _, 0, _, _ => KeepsTags.refl _ _
+  | d, n + 1, _, _ => (KeepsTags.set ht List.mem_cons_self d _ _).trans (keeps_powTableD ht _ n _ _)
 
 theorem addressOfIndex_mul_g (i : ℕ) : addressOfIndex i * g = addressOfIndex (i + 1) :=
   (pow_succ g i).symm
@@ -96,20 +98,22 @@ theorem gLogD_powTableD {t : ℕ} (ht : t < 256) {κ : ℕ} (hκ : κ < 64) {d :
 
 /-! ## The step -/
 
-/-- The step's constant tables, built once: Keccak-f's round constants, ρπ's sources and
-rotations, the cells. -/
+/-- The step's constant table, built once: the cells. -/
 structure KConsts where
-  /-- The round constants (`rcList`, EthLib's `RC`). -/
-  rc : List UInt64
-  /-- Each lane's source under π (`piTable`). -/
-  pi : Array ℕ
-  /-- Each lane's rotation (`rhoTable`). -/
-  rho : Array ℕ
   /-- The thirteen cells (`List.finRange 13`). -/
   cells : List (Fin 13)
 
-/-- The tables. -/
-def KConsts.std : KConsts := ⟨rcList, piTable, rhoTable, List.finRange 13⟩
+/-- The table. -/
+def KConsts.std : KConsts := ⟨List.finRange 13⟩
+
+/-- `stateOfCells`, lane `l` read from limb `laneLimb odd l` of cell `laneCell odd l`. -/
+def stateOfCellsD (cells : Fin 13 → E) (odd : Bool) : State :=
+  State.ofFn fun l ↦ ((cells (laneCell odd l)).limb (laneLimb odd l)).lane
+
+theorem stateOfCellsD_eq (cells : Fin 13 → E) (odd : Bool) :
+    stateOfCellsD cells odd = stateOfCells cells odd := by
+  ext l
+  rw [stateOfCellsD, State.get_ofFn, ← State.getD_val, lane_stateOfCells cells odd l]
 
 /-- The memory word at address `a`: its index from table `tagMem`, then the vector. -/
 def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
@@ -159,7 +163,7 @@ def cellsAgree (s : State) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ)
 /-- `KeccakCellsRelation`, Keccak-f computed once. -/
 def keccakCellsOK (kc : KConsts) (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E)
     (outOdd : Bool) (outCells : KeccakOutputCells) : Bool :=
-  let s := keccakFD kc.pi kc.rho kc.rc (stateOfCellsD input inOdd)
+  let s := keccakF (stateOfCellsD input inOdd)
   cellsAgree s outOdd output outCells.cellCount kc.cells
 
 theorem cellsAgree_iff (s : State) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
@@ -174,9 +178,7 @@ theorem keccakCellsOK_iff (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13
     (outOdd : Bool) (outCells : KeccakOutputCells) :
     keccakCellsOK KConsts.std input inOdd output outOdd outCells = true ↔
       KeccakCellsRelation input inOdd output outOdd outCells := by
-  rw [keccakCellsOK, show KConsts.std.pi = piTable from rfl,
-    show KConsts.std.rho = rhoTable from rfl, show KConsts.std.rc = rcList from rfl,
-    show KConsts.std.cells = List.finRange 13 from rfl, keccakFD_eq, stateOfCellsD_eq,
+  rw [keccakCellsOK, show KConsts.std.cells = List.finRange 13 from rfl, stateOfCellsD_eq,
     cellsAgree_iff, KeccakCellsRelation]
   simp
 
@@ -332,8 +334,8 @@ def candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (input : Public
 
 theorem keeps_candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (input : PublicInput)
     (layout : LayoutLite) (q : Vector K (2 ^ layout.stackLog)) :
-    Keeps [tagMem, tagCode] d (candidateD d kc prog input layout q).1 := by
-  have h : Keeps [tagMem, tagCode] d (powTableD tagCode (powTableD tagMem d (2 ^ layout.logMemory)
+    KeepsTags [tagMem, tagCode] d (candidateD d kc prog input layout q).1 := by
+  have h : KeepsTags [tagMem, tagCode] d (powTableD tagCode (powTableD tagMem d (2 ^ layout.logMemory)
       0 1) (2 ^ prog.logSize) 0 1) :=
     ((keeps_powTableD (by decide) _ _ _ _).mono (by simp)).trans
       ((keeps_powTableD (by decide) _ _ _ _).mono (by simp))
@@ -342,8 +344,8 @@ theorem keeps_candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (inpu
   · split
     · dsimp only
       split <;> exact h
-    · exact Keeps.refl _ _
-  · exact Keeps.refl _ _
+    · exact KeepsTags.refl _ _
+  · exact KeepsTags.refl _ _
 
 /-- **The run on the dictionary is `candidateRunner`'s**, from empty tables `tagMem`,
 `tagCode`. -/

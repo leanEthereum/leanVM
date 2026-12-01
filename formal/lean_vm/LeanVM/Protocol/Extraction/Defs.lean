@@ -24,7 +24,8 @@ not part of the statement:
 * `committedWord`: leaf `v` of the word a Merkle root commits to under `answers` is the leaf of an
   opening at position `v` that `openOne` accepts, if there is one (a classical choice), and zeros
   otherwise; `committedWordC` is the extractor's computed word as a function
-  (`leafAt (committedLeaves …)`), equal to it without collisions (`MerkleProofs.committedWordC_eq`);
+  (`leafAt (committedLeaves …)`), equal to it without collisions (`MerkleProofs.committedWordC_eq`),
+  and `committedWordR` the same word through any resolver of preimages;
 * `haltingRun`: the run of a memory image for the least number of steps after which it is in the
   final state (`Nat.find`); `haltingRunC` is the extractor's capped search with fresh indices,
   equal to it when the cap is large enough (`Halting.haltingRunC_eq_haltingRun`);
@@ -98,6 +99,16 @@ noncomputable def committedWord (answers : Bytes → Option Lanes4) (root : Lane
 def committedWordC (answers : Bytes → Option Lanes4) (keys : List Bytes) (root : Lanes4)
     (height width : ℕ) : ℕ → List K :=
   leafAt (committedLeaves answers keys root height width) height width
+
+/-- **The committed word through a resolver** `pre` of preimages by digest and length: leaf
+`v mod 2^height` of the leaves the resolver inverts under `root`. -/
+def committedWordR (pre : Lanes4 → ℕ → Option Bytes) (root : Lanes4) (height width : ℕ) :
+    ℕ → List K :=
+  leafAt (subtreeLeaves pre width height root) height width
+
+/-- On answers and their keys, the resolver is the unique answered preimage. -/
+theorem committedWordC_eq_committedWordR (answers : Bytes → Option Lanes4) (keys : List Bytes) :
+    committedWordC answers keys = committedWordR (preimage (answerPairs answers keys)) := rfl
 
 open Classical in
 /-- The byte strings `answers` answers, when they are finitely many (a classical enumeration);

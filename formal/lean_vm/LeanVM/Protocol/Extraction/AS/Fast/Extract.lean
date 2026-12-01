@@ -5,22 +5,23 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Words
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
 public import LeanVM.Protocol.Whir.Fast.Erasure
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 transcriptGraphOn256)
 
 /-!
 # The extractor, fast form
 
 `extractL` (`AS/Lite.lean`, what `transcriptExtractor` runs) with every table in one dictionary,
-threaded through: the first forward answers (`fwdIndexD`, table `tagFwd`), the seed and the
-skeleton's replay reading them (`seedD`, `skelReplayD`), the transcript's preimage index
-(`transcriptIndexD`, tables `indexTags`), the words read from it (`wordsGoD`), the descent with
-erasure decoding (`descTraceF (erasureDecWith ht dc)`, its tables `ht`, `dc` built once), and the
+threaded through: the store of the transcript's sponge graph (EthLib's `transcriptGraphOn256`,
+tables `0` to `9`), the seed and the skeleton's replay reading its first forward answers
+(`seedD`, `skelReplayD`), the words read from its preimages (`wordsGoD`), the descent with erasure
+decoding (`descTraceF (erasureDecWith ht dc)`, its tables `ht`, `dc` built once), and the
 candidate run on the address tables `tagMem`, `tagCode` (`candidateD`). The sizes' and the body's
 decoders are `extractL`'s.
 
-**`extractF_eq`**: `extractF = extractL`, unconditionally. The descent's equality needs an
-admissible shape (`descTraceF_eq`), which the sizes' check gives wherever the descent runs
-(`admissible_of_decSizesL`); every table starts empty (`Dict.empty`, then `Keeps`).
+**`extractF_eq`**: `extractF = extractL` on the store from the empty dictionary, unconditionally.
+The descent's equality needs an admissible shape (`descTraceF_eq`), which the sizes' check gives
+wherever the descent runs (`Direct.admissible_of_decSizesL`, `AS/LiteLayout.lean`); the address tables
+start empty, since the store's replay keeps them (`keepsTags_transcriptGraphOn256`).
 
 `extractFD` runs it from a given dictionary and returns the one it leaves (what the RAM's entry
 compiles, `Ram/Extractor/CompiledEntry.lean`); `extractF` is it from `Dict.empty`.
@@ -38,15 +39,12 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
 
-/-- **The finish, fast form** (`finishL`): the transcript's index, the words, the descent, the
-run. -/
-def finishF (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery State × State)) (ht : Array (Array K))
+/-- **The finish, fast form** (`finishL`): the words, the descent, the run. -/
+def finishF (prog : LeanIsaProgram) (input : PublicInput) (ht : Array (Array K))
     (dc : Array K) (kc : KConsts) (d : Dict) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
     (roots : List (Lanes4 × ℕ × ℕ)) : Dict × Option (Execution prog) :=
   if laneBits ≤ lay.stackLog ∧ 2 ^ (lay.stackLog - laneBits) ≤
       2 ^ ((lvC lay.stackLog ρ 0).1 + (lvC lay.stackLog ρ 0).2.1) then
-    let d := transcriptIndexD qs (capOf roots) d
     match descTraceF (erasureDecWith ht dc) ht lay.stackLog ρ (wordsGoD d lay.stackLog ρ 0 roots)
         tr 0 with
     | some T =>
@@ -57,12 +55,12 @@ def finishF (prog : LeanIsaProgram) (input : PublicInput)
 /-- **The agreement-set extractor, fast form**, its tables in `d`: the dictionary it leaves, the
 execution. -/
 def extractFD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery State × State)) (π : Proof) :
+    (qs : PermutationTranscript) (π : Proof) :
     Dict × Option (Execution prog) :=
   let ht := hatTable
   let dc := derivConsts
   let kc := KConsts.std
-  let d := fwdIndexD qs d
+  let d := transcriptGraphOn256 d qs
   let bc := bytecodeWordsF prog
   match seedD d bc (publicInputDigest input) with
   | none => (d, none)
@@ -78,68 +76,48 @@ def extractFD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
         | some r₂ =>
           match decBodyL a.1 a.2 r₂.1 with
           | none => (d, none)
-          | some tr => finishF prog input qs ht dc kc d a.1 a.2 tr r₂.2.roots
+          | some tr => finishF prog input ht dc kc d a.1 a.2 tr r₂.2.roots
 
 /-- **The agreement-set extractor, fast form**, from the empty dictionary. -/
 def extractF (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery State × State)) (π : Proof) :
+    (qs : PermutationTranscript) (π : Proof) :
     Option (Execution prog) :=
   (extractFD Dict.empty prog input qs π).2
 
-/-- The sizes' check admits only admissible shapes. -/
-theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × ℕ}
-    (ha : decSizesL bc h = some a) : Whir.Admissible a.1.stackLog a.2 := by
-  unfold decSizesL at ha
-  obtain ⟨ann, -, ha⟩ := Option.bind_eq_some_iff.mp ha
-  unfold sizesOfL at ha
-  dsimp only at ha
-  split_ifs at ha with h1 h2
-  obtain ⟨lay, -, ha⟩ := Option.bind_eq_some_iff.mp ha
-  split_ifs at ha with h3
-  cases ha
-  exact ⟨h3.1, h3.2, h2.1, h2.2⟩
-
-theorem finishF_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery State × State)) {d : Dict}
-    (hfr : ∀ t < 256, t ≠ tagFwd → Fresh d t) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
+theorem finishF_eq (prog : LeanIsaProgram) (input : PublicInput) {d : Dict}
+    (hm : Fresh d tagMem) (hc : Fresh d tagCode) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
     (s : VerifierProgramState) (hadm : Whir.Admissible lay.stackLog ρ) :
-    (finishF prog input qs hatTable derivConsts KConsts.std d lay ρ tr s.roots).2 =
-      finishL prog input qs ((true, ((lay, ρ), tr)), s) := by
-  have hk := keeps_transcriptIndexD qs (capOf s.roots) d
-  have hfi : ∀ t ∈ indexTags, Fresh d t := fun t ht ↦ by
-    simp only [List.mem_cons, List.not_mem_nil, or_false, tagPre, tagIn, tagOut, tagCap, tagNode]
-      at ht
-    exact hfr t (by omega) (by simp only [tagFwd]; omega)
+    (finishF prog input hatTable derivConsts KConsts.std d lay ρ tr s.roots).2 =
+      finishL prog input d ((true, ((lay, ρ), tr)), s) := by
   unfold finishF finishL
   dsimp only
   split_ifs
-  · rw [wordsGoD_transcriptIndexD qs hfi,
+  · rw [wordsGoD_eq,
       descTraceF_eq (decSpec_erasureDecWith rfl rfl) (LeanVM.Protocol.Whir.Params.lvC_lt64 hadm)]
     cases descendTraceC lay.stackLog ρ _ tr 0 with
     | none => rfl
     | some T =>
       simp only [Option.bind_some]
       split_ifs
-      · exact candidateD_eq (hk.fresh (by decide) (by decide) (hfr tagMem (by decide) (by decide)))
-          (hk.fresh (by decide) (by decide) (hfr tagCode (by decide) (by decide))) _ _ _ _
+      · exact candidateD_eq hm hc _ _ _ _
       · rfl
   · rfl
 
-/-- **The fast extractor is `extractL`**, hence `transcriptExtractor`'s. -/
+/-- **The fast extractor is `extractL` on the transcript's store**, hence `transcriptExtractor`'s. -/
 theorem extractF_eq (prog : LeanIsaProgram) (input : PublicInput)
-    (qs : List (PermutationQuery State × State)) (π : Proof) :
-    extractF prog input qs π = extractL prog input qs π := by
-  have hF : fwdD (fwdIndexD qs Dict.empty) = fwdF (fwdIndex qs) :=
-    fwdD_fwdIndexD qs fun _ ↦ rfl
-  have hfr : ∀ t < 256, t ≠ tagFwd → Fresh (fwdIndexD qs Dict.empty) t := fun t ht hn ↦
-    (keeps_fwdIndexD qs Dict.empty).fresh ht (by simpa using hn) fun _ ↦ rfl
+    (qs : PermutationTranscript) (π : Proof) :
+    extractF prog input qs π = extractL prog input (transcriptGraph qs) π := by
+  have hk := SpongeStore.keepsTags_transcriptGraphOn256 Dict.empty qs
+  have hm : Fresh (transcriptGraph qs) tagMem := hk.fresh (by decide) (by decide) (fresh_empty _)
+  have hc : Fresh (transcriptGraph qs) tagCode := hk.fresh (by decide) (by decide) (fresh_empty _)
   unfold extractF extractFD extractL
-  simp only [← hF, ← seedD_eq, ← skelReplayD_eq, bytecodeWordsF_eq]
-  cases seedD (fwdIndexD qs Dict.empty) (bytecodeWords prog) (publicInputDigest input) with
+  simp only [← seedD_eq, ← skelReplayD_eq, bytecodeWordsF_eq]
+  simp only [transcriptGraph] at hm hc ⊢
+  cases seedD (transcriptGraphOn256 Dict.empty qs) (bytecodeWords prog) (publicInputDigest input) with
   | none => rfl
   | some seed =>
     simp only [Option.bind_some]
-    cases skelReplayD (fwdIndexD qs Dict.empty) skSizes (startState π seed) with
+    cases skelReplayD (transcriptGraphOn256 Dict.empty qs) skSizes (startState π seed) with
     | none => rfl
     | some r₁ =>
       simp only [Option.bind_some]
@@ -147,14 +125,14 @@ theorem extractF_eq (prog : LeanIsaProgram) (input : PublicInput)
       | none => rfl
       | some a =>
         simp only [Option.bind_some]
-        cases skelReplayD (fwdIndexD qs Dict.empty) (skBodyL a.1 a.2) r₁.2 with
+        cases skelReplayD (transcriptGraphOn256 Dict.empty qs) (skBodyL a.1 a.2) r₁.2 with
         | none => rfl
         | some r₂ =>
           simp only [Option.bind_some]
           cases decBodyL a.1 a.2 r₂.1 with
           | none => rfl
           | some tr =>
-            exact finishF_eq prog input qs hfr a.1 a.2 tr r₂.2 (admissible_of_decSizesL ha)
+            exact finishF_eq prog input hm hc a.1 a.2 tr r₂.2 (admissible_of_decSizesL ha)
 
 end
 

@@ -216,6 +216,12 @@ end LeanVM.Ram.Price.Ext
 
 /-! ## Tactics -/
 
+/-- The store's tags (`Ram/Tables/Keys.lean`) as their numerals everywhere, for `omega`. -/
+macro "tag_unfold" : tactic => `(tactic| try simp only [LeanVM.Ram.tagInput,
+  LeanVM.Ram.tagOutput, LeanVM.Ram.tagNewest, LeanVM.Ram.tagNodeState, LeanVM.Ram.tagNodeDepth,
+  LeanVM.Ram.tagNodeParent, LeanVM.Ram.tagNodeBlock, LeanVM.Ram.tagSize, LeanVM.Ram.tagForward,
+  LeanVM.Ram.tagIndex] at *)
+
 /-- `kit_omega [h, …]`: `omega` with the constructs' values at `A = 3` (`kit_atoms`) and the
 facts `h, …`. -/
 syntax "kit_omega" (" [" term,* "]")? : tactic
@@ -227,6 +233,13 @@ macro_rules
     for h in hs.getElems.reverse do
       t ← `(tactic| (have := $h; $t))
     `(tactic| (have := LeanVM.Ram.Price.Ext.kit_atoms; $t))
+
+/-- `tag_omega [h, …]`: `kit_omega [h, …]` with the store's tags as numerals (`tag_unfold`). -/
+syntax "tag_omega" (" [" term,* "]")? : tactic
+
+macro_rules
+  | `(tactic| tag_omega) => `(tactic| (tag_unfold; kit_omega))
+  | `(tactic| tag_omega [$hs,*]) => `(tactic| (tag_unfold; kit_omega [$hs,*]))
 
 public section
 
@@ -873,57 +886,126 @@ theorem mapMLoop_le {α β : Type} (f : α → Option β) (pf : α → ℕ) {c :
         by omega] at ih ⊢
       kit_omega
 
-/-- `List.modifyHead f l`. -/
-theorem modifyHead_le {α : Type} (f : α → α) (pf : α → ℕ) {c : ℕ} (l : List α)
-    (h : ∀ x, pf x ≤ c) : List.modifyHead.c0.price f pf l ≤ c + 2 * step := by
-  rw [List.modifyHead.c0.price_eq]
-  cases l with
-  | nil => simp only []; kit_omega
-  | cons x l => have := h x; simp only []; kit_omega
+/-- `log2Below k n` is below `2 ^ k`. -/
+theorem log2Below_lt : ∀ k n, LeanVM.Ram.Lang.Rewrite.log2Below k n < 2 ^ k
+  | 0, n => by simp [LeanVM.Ram.Lang.Rewrite.log2Below]
+  | k + 1, n => by
+    have h1 := log2Below_lt k n
+    have h2 := log2Below_lt k (n >>> 2 ^ k)
+    rw [LeanVM.Ram.Lang.Rewrite.log2Below, pow_succ]
+    split <;> omega
 
-/-- `List.modifyTailIdx`'s walk to index `n`, then `f` on the tail. -/
-theorem modifyTailIdxGo_le {α : Type} (f : List α → List α) (pf : List α → ℕ) {c : ℕ}
-    (h : ∀ x, pf x ≤ c) : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
-      List.modifyTailIdx.go.c0.price f pf n l ≤ loop n 0 + c + step
-  | 0, l, _ => by
+/-- The halvings of `log2Below` on a number below `2^64`, from width `2 ^ k`, `k ≤ 6`. -/
+theorem log2Below_price_le {n : ℕ} (hn : n < 2 ^ 64) : ∀ k, k ≤ 6 →
+    LeanVM.Ram.Lang.Rewrite.log2Below.c0.price k n ≤ 400 * k + 120
+  | 0, _ => by
     have := op_eq0_le_word (a := 0) (by decide)
-    have := h l
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    simp only [Nat.rec_zero, loop]
+    rw [LeanVM.Ram.Lang.Rewrite.log2Below.c0.price_eq]
+    simp only [Nat.rec_zero]
     kit_omega
-  | n + 1, l, hn => by
-    have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    cases l with
-    | nil => simp only [loop_succ]; simp only [loop]; kit_omega
-    | cons x l =>
-      have ih := modifyTailIdxGo_le f pf h n l (by omega)
-      simp only [Nat.lt_add_one, ↓reduceIte, loop_succ]
+  | k + 1, hk => by
+    have hpk : 2 ^ k < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
+    have hs : n >>> 2 ^ k < 2 ^ 64 := (Nat.shiftRight_le n _).trans_lt hn
+    have := op_eq0_le_word (a := k + 1) (by omega)
+    have := op_le_word (o := .truncatedSubtract) (a := k + 1) (b := 1) (by omega) (by decide)
+    have := op_shl_one_le_word (k := k) (by omega)
+    have := op_le_word (o := .shiftRight) hn hpk
+    have := op_eq0_le_word hs
+    have := op_le_word (o := .add) hpk
+      ((log2Below_lt k (n >>> 2 ^ k)).trans hpk)
+    have ih₁ := log2Below_price_le hn k (by omega)
+    have ih₂ := log2Below_price_le hs k (by omega)
+    rw [LeanVM.Ram.Lang.Rewrite.log2Below.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    split <;> kit_omega
+
+/-- The width search of `log2Width` on a number below `2 ^ 2 ^ t` stops by `t`. -/
+theorem log2Width_le {t m : ℕ} (hm : m < 2 ^ 2 ^ t) : ∀ fuel k, k ≤ t →
+    LeanVM.Ram.Lang.Rewrite.log2Width m k fuel ≤ t
+  | 0, k, hk => by simpa [LeanVM.Ram.Lang.Rewrite.log2Width] using hk
+  | fuel + 1, k, hk => by
+    rw [LeanVM.Ram.Lang.Rewrite.log2Width]
+    split
+    · exact hk
+    · rename_i h
+      have : k < t := by
+        by_contra hkt
+        have ht : k = t := by omega
+        subst ht
+        exact h (by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt hm)
+      exact log2Width_le hm fuel (k + 1) (by omega)
+
+/-- The width search of `log2Width` on a number below `2 ^ 2 ^ t`, `t ≤ 6`, from `k ≤ t`. -/
+theorem log2Width_price_le {t m : ℕ} (ht : t ≤ 6) (hm : m < 2 ^ 2 ^ t) :
+    ∀ fuel k, k ≤ t → fuel < 2 ^ 64 →
+      LeanVM.Ram.Lang.Rewrite.log2Width.c0.price m k fuel ≤ 320 * (t + 1 - k) + 120
+  | 0, k, hk, _ => by
+    have := op_eq0_le_word (a := 0) (by decide)
+    rw [LeanVM.Ram.Lang.Rewrite.log2Width.c0.price_eq]
+    simp only [Nat.rec_zero]
+    kit_omega
+  | fuel + 1, k, hk, hf => by
+    have hm64 : m < 2 ^ 64 :=
+      hm.trans_le (Nat.pow_le_pow_right (by omega) (Nat.pow_le_pow_right (by omega) ht))
+    have hpk : 2 ^ k < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
+    have := op_eq0_le_word hf
+    have := op_le_word (o := .truncatedSubtract) hf (b := 1) (by decide)
+    have := op_shl_one_le_word (k := k) (by omega)
+    have := op_le_word (o := .shiftRight) hm64 hpk
+    have := op_eq0_le_word ((Nat.shiftRight_le m (2 ^ k)).trans_lt hm64)
+    have := op_le_word (o := .add) (a := k) (b := 1) (by omega) (by decide)
+    rw [LeanVM.Ram.Lang.Rewrite.log2Width.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    split
+    · kit_omega
+    · rename_i h
+      have : k < t := by
+        by_contra hkt
+        have ht : k = t := by omega
+        subst ht
+        exact h (by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt hm)
+      have ih := log2Width_price_le ht hm fuel (k + 1) (by omega) (by omega)
       kit_omega
 
-/-- `Nat.log2`'s recursion on numbers below `2^k`, `k ≤ 64`. -/
-theorem log2Rec_le : ∀ (k m : ℕ), k ≤ 64 → m < 2 ^ k →
-    LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price m ≤ 182 * k + 105
-  | 0, m, _, hm => by
-    have := op_lt_le_word (a := m) (b := 2) (by decide)
-    rw [LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
-    simp only [show ¬ 2 ≤ m by simp at hm; omega, ↓reduceIte]
-    kit_omega
-  | k + 1, m, hk, hm => by
-    have := op_lt_le_word (a := m) (b := 2) (by decide)
-    rw [LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price_eq]
-    by_cases h2 : 2 ≤ m
-    · have h64 : m < 2 ^ 64 := hm.trans_le (Nat.pow_le_pow_right (by decide) hk)
-      have ih := log2Rec_le k (m / 2) (by omega) (by rw [pow_succ] at hm; omega)
-      have := op_le_word (o := .divide) h64 (b := 2) (by decide)
-      have hl : LeanVM.Ram.Lang.Rewrite.log2Rec (m / 2) < 2 ^ 64 := by
-        rw [← LeanVM.Ram.Lang.Rewrite.natLog2]; exact (Nat.log2_le_self _).trans_lt (by omega)
-      have := op_le_word (o := .add) hl (b := 1) (by decide)
-      simp only [h2, show m / 2 < m by omega, ↓reduceIte]
-      kit_omega
-    · simp only [h2, ↓reduceIte]
-      kit_omega
+/-- **`Nat.log2` of a number below `2 ^ 2 ^ t`, `t ≤ 6`**, as the compiler runs it
+(`log2Fast`): the width search, then the halvings. -/
+theorem log2Fast_price_le_of {t m : ℕ} (ht : t ≤ 6) (hm : m < 2 ^ 2 ^ t) :
+    LeanVM.Ram.Lang.Rewrite.log2Width.c0.price m 0 m + call 3 +
+      LeanVM.Ram.Lang.Rewrite.log2Below.c0.price (LeanVM.Ram.Lang.Rewrite.log2Width m 0 m) m +
+      call 2 ≤ 720 * t + 680 := by
+  have hm64 : m < 2 ^ 64 :=
+    hm.trans_le (Nat.pow_le_pow_right (by omega) (Nat.pow_le_pow_right (by omega) ht))
+  have h1 := log2Width_price_le ht hm m 0 (by omega) hm64
+  have h3 := log2Width_le hm m 0 (by omega)
+  have h2 := log2Below_price_le hm64 _ (h3.trans ht)
+  kit_omega
+
+/-- The width search of `Nat.log2` on a number below `2^64`, as the compiler runs it. -/
+theorem log2Width_price_le0 {m : ℕ} (hm : m < 2 ^ 64) :
+    LeanVM.Ram.Lang.Rewrite.log2Width.c0.price m 0 m ≤ 2360 :=
+  log2Width_price_le (t := 6) le_rfl hm m 0 (by omega) hm
+
+/-- The halvings of `Nat.log2` on a number below `2^64`, as the compiler runs it. -/
+theorem log2Below_price_le0 {m : ℕ} (hm : m < 2 ^ 64) :
+    LeanVM.Ram.Lang.Rewrite.log2Below.c0.price (LeanVM.Ram.Lang.Rewrite.log2Width m 0 m) m ≤
+      2520 := by
+  have := log2Width_le (t := 6) hm m 0 (by omega)
+  have := log2Below_price_le hm _ this
+  omega
+
+/-- **`Nat.log2` of a number below `2^64`**, as the compiler runs it. -/
+theorem log2Fast_price_le {m : ℕ} (hm : m < 2 ^ 64) :
+    LeanVM.Ram.Lang.Rewrite.log2Width.c0.price m 0 m + call 3 +
+      LeanVM.Ram.Lang.Rewrite.log2Below.c0.price (LeanVM.Ram.Lang.Rewrite.log2Width m 0 m) m +
+      call 2 ≤ 5000 :=
+  (log2Fast_price_le_of (t := 6) le_rfl hm).trans (by omega)
+
+/-- An element's price with its closure's `k ≤ cap` captured values. -/
+theorem add_capture_le {x c k : ℕ} (h : x ≤ c) (hk : k ≤ cap := by decide) :
+    x + capture k ≤ c + capture cap := by
+  unfold capture
+  have := Nat.mul_le_mul_left (5 * A + 2) hk
+  omega
 
 /-! ## Skeletons -/
 

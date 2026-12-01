@@ -15,8 +15,8 @@ fits the levels (`ladderOK`) and folds fewer than `32` rounds a level. Hence, wh
 decode:
 
 * **`wordsGoD_total_le`**: the compiled words cost at most `2^21·2^μ` on the roots the body's
-  replay appends; their widths are at most `64` (`commitShapes_width_le`), so their longest
-  lookup is at most `512` (`capOf_body_le`) and costs at most `20534` (`capOf_total_le`);
+  replay appends, the store's preimage lookups within `Gr.preimageM`; their widths are at most
+  `64` (`commitShapes_width_le`);
 * the words the extractor reads are shaped (**`wordsGoD_shaped`**) and so is the body's trace
   (**`decBodyL_shaped`**), as the descent's bound (`LinkParts.desc`) needs;
 * every level of the ladder folds fewer than `32` rounds (**`ladder_fold_lt`**).
@@ -68,7 +68,8 @@ theorem admissible_bounds {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {
 /-- **The words on the body's roots**: at most `2^21·2^μ`, the preimage lookups on `d` within
 their model. -/
 theorem wordsGoD_total_le {d : LeanVM.Ram.Dict}
-    (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len) {bc : List K}
+    (hpre : ∀ dg len, len < 2 ^ 50 → graphPreimageC.price d dg len ≤ Gr.preimageM len)
+    {bc : List K}
     {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ} (hd : AS.decSizesL bc h = some (lay, ρ))
     {roots : List (Lanes4 × ℕ × ℕ)} (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) :
     wordsGoDC.price d lay.stackLog ρ 0 roots ≤ 2 ^ 21 * 2 ^ lay.stackLog := by
@@ -84,29 +85,6 @@ theorem commitShapes_width_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLit
   obtain ⟨-, hok, -⟩ := shapeOK_of_admissible hμ hρ
   rw [commitShapes_skBodyL]
   exact (shapesOK_spec 0 _ hok).2
-
-/-- **The body's roots' longest lookup is at most `512`.** -/
-theorem capOf_body_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Lanes4 × ℕ × ℕ)}
-    (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) : AS.capOf roots ≤ 512 := by
-  have hw := commitShapes_width_le hd
-  rw [← hr] at hw
-  exact (capOf_le (w := 64) roots fun x hx ↦ hw x.2 (List.mem_map_of_mem hx)).trans (by decide)
-
-/-- **The body's roots' longest lookup** (`capOf`): its price. -/
-theorem capOf_total_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Lanes4 × ℕ × ℕ)}
-    (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) :
-    AS.capOf.c0.price roots ≤ 20534 := by
-  obtain ⟨hμ, hρ⟩ := admissible_bounds hd
-  obtain ⟨-, hok, -⟩ := shapeOK_of_admissible hμ hρ
-  rw [commitShapes_skBodyL, ← bodyShapes, ← hr] at *
-  obtain ⟨hl, hw⟩ := shapesOK_spec 0 _ hok
-  have := capOf_price_le roots fun x hx ↦ by have := hw x.2 (List.mem_map_of_mem hx); omega
-  simp only [List.length_map] at hl
-  rcases hl with hl | hl
-  · simp only [List.map_eq_nil_iff] at hl; subst hl; simp at this; omega
-  · omega
 
 /-- **The words the extractor reads are shaped**: on the roots the body's replay appends. -/
 theorem wordsGoD_shaped {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}

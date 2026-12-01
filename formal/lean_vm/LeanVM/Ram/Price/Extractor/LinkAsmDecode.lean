@@ -34,7 +34,7 @@ theorem dec_atoms : field = 18 ∧ ctor 0 = 13 ∧ ctor 3 = 49 ∧ ctor 4 = 61 �
 theorem bitLength_le {n : ℕ} (hn : n < 2 ^ 64) :
     LeanVM.Protocol.Verifier.bitLength.c0.price n ≤ 12000 := by
   have := op_eq0_le_word hn
-  have := log2Rec_le 64 n le_rfl hn
+  have := log2Fast_price_le hn
   have := op_le_word (o := .add) ((Nat.log2_le_self n).trans_lt hn) (b := 1) (by decide)
   rw [LeanVM.Protocol.Verifier.bitLength.c0.price_eq]
   split <;> kit_omega [dec_atoms]
@@ -43,7 +43,7 @@ theorem bitLength_le {n : ℕ} (hn : n < 2 ^ 64) :
 theorem grindingBits_le {n : ℕ} (hn : n < 2 ^ 64) :
     LeanVM.Protocol.Compile.grindingBits.c0.price n ≤ 12000 := by
   have := op_lt_le_word (a := 1) hn
-  have := log2Rec_le 64 (n - 1) le_rfl (by omega)
+  have := log2Fast_price_le (m := n - 1) (by omega)
   have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
   have := op_le_word (o := .add) ((Nat.log2_le_self (n - 1)).trans_lt (by omega : n - 1 < 2 ^ 64))
     (b := 1) (by decide)

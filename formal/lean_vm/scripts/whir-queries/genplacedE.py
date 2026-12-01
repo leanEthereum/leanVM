@@ -50,6 +50,8 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
 public import LeanVM.Guest.B1.Place.HelperAt
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `opening_queries`, exact trees
 

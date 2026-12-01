@@ -425,8 +425,8 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ### The guest decoder's size bound and budget -/
 
-/-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): the compiled
-decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/
+/-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): a bound on
+the compiled decoder's size (`LeanVM.Ram.End.decoderProgram_size`), with room to spare. -/
 def guestWitnessDecoderSizeBound : ℕ := 165890
 
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's

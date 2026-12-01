@@ -1,13 +1,13 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledKeccak
+public import LeanVM.Ram.Extractor.CompiledGraph
 
 /-!
-# The fast extractor compiled: the forward answers, the seed, the skeleton's replay
+# The fast extractor compiled: the seed, the skeleton's replay
 
-`AS/Fast/Forward.lean` and `AS/Fast/Sponge.lean`: the transcript's first forward answers into the
-dictionary (`fwdIndexD`), the bytecode's words, the seed (Keccak-256 through the answers) and the
-skeleton's replay through them.
+`AS/Fast/Sponge.lean`: the bytecode's words, the seed (EthLib's Keccak-256 over the store's first
+forward answers, its closure over the dictionary specialized) and the skeleton's replay through
+them.
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -18,8 +18,6 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct
 
 @[expose] public section
-
-ram_compile fwdIndexDC measure fun qs _ ↦ qs.length := fwdIndexD
 
 ram_compile bytecodeWordsFC := bytecodeWordsF
 

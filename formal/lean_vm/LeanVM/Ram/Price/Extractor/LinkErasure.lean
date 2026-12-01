@@ -179,7 +179,8 @@ theorem locVals_le (ht : Array (Array K)) (dc : Array K) {N : ℕ} (hN : N < 61)
       link_omega),
     Sharp.ofFnFrom_le_const (n := 2 ^ (T.length.log2 + 1)) (c := arrGet) (by omega) _ _ (fun j ↦ by
       rw [locVals.c0.lam1.price_eq]; link_norm; link_omega),
-    length_le T (by omega), log2Rec_le 64 T.length le_rfl (by omega)]
+    length_le T (by omega), log2Width_price_le0 (m := T.length) (by omega),
+    log2Below_price_le0 (m := T.length) (by omega)]
   have := locator_le ht (L := T.length.log2 + 1) hL (List.map K.ofBits T).toArray
     (by simp; omega)
   simp only [List.size_toArray, List.length_map] at this
@@ -207,7 +208,7 @@ theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) 
           (by omega) _ _ (fun p ↦ by
         rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam2.price_eq]; link_norm; link_omega)]
       bound_by [laneLimb_le hN, limbInterp_le (z := T.length) LeanVM.Prover.hatTable dc hN _ _ _ hz]
-      rw [Fin.ofNat.c2.price_eq, Fin.ofNat.c2.price_eq]
+      rw [Fin.ofNat.c0.price_eq, Fin.ofNat.c0.price_eq]
       bound_ops
       unfold interpLaneM
       link_norm
@@ -326,7 +327,7 @@ theorem erasureDecWith_le (dc : Array K) {N d m : ℕ} (hN : N < 61) (hm : m < 6
       erasureDecWithM N d m cols.length := by
   have : 2 ^ N < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
   rw [LeanVM.Ram.Extractor.erasureDecWithC.price_eq, Nat.log2_two_pow, erasureDecWithM]
-  grw [log2Rec_le 64 (2 ^ N) le_rfl this,
+  grw [log2Width_price_le0 this, log2Below_price_le0 this,
     subsetDec_le (n := 2 ^ N) (N := N) (L := (d + 1).log2 + 1) (d := d) (m := m) _ _ hm QA cols
     hs (by omega) hr (fun (T : List (Fin (2 ^ N))) hT ↦ by
       have := erasureInterp_le dc hN hm QA T (by omega)

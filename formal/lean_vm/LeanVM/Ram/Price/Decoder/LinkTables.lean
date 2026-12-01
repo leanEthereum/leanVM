@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkReplay
-public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
+public import LeanVM.Ram.Price.Extractor.LinkAsmTables
 
 /-!
 # The decoder compiled: the tables
@@ -86,7 +86,7 @@ theorem fillPcs_c0_le : ∀ (n j : ℕ) (d : Dict), j + n ≤ LeanVM.Guest.nFns 
 /-- **The tables**: the lane table of `2^max(κ, ℓ)` powers, the pc table. -/
 theorem tablesRC_le {d : Dict} (he : Fresh d tagEntries) {κ : ℕ} {prog : LeanIsaProgram}
     (hm : max κ prog.logSize < 64) :
-    tablesRC.price d κ prog ≤ 698 * 2 ^ max κ prog.logSize + 14900 * LeanVM.Guest.nFns + 453 := by
+    tablesRC.price d κ prog ≤ 698 * 2 ^ max κ prog.logSize + 14900 * LeanVM.Guest.nFns + 465 := by
   have hp : 2 ^ max κ prog.logSize < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hm
   have h1 := powTableD_price_le (t := tagLanes) (by decide) (2 ^ max κ prog.logSize) d 0 1
     (by omega)

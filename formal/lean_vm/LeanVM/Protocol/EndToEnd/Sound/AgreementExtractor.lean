@@ -653,12 +653,14 @@ section
 /-!
 # The agreement-set extractor
 
-`extractAS D prog input H F π`, from the adversary's answers `H`, `F` and its proof `π`:
+`extractAS D prog input H pre F π`, from the adversary's answers `H`, `F`, a resolver `pre` of
+preimages by digest and length, and its proof `π`:
 
 1. the seed, on `ℓ₀`'s answers;
 2. the cut verifier's replay (`replayU` on `leanVmProgramCut`), which returns the announced layout
    and rate and the opening's trace, at a state holding the roots read;
-3. every root's word, inverted through `ℓ₀`'s hash answers (`Extraction.committedWord`);
+3. every root's word, inverted through the resolver (`Extraction.committedWordR`; on `ℓ₀`'s hash
+   answers, the unique answered preimage gives `Extraction.committedWord`);
 4. the descent from the final polynomial (`descendTrace`), each round's near tuple decoded by `D`
    on the agreement set;
 5. the stack whose blocks are level 0's tuple's low parts (`tupleStack`), run as the list
@@ -723,10 +725,10 @@ theorem descend_good {μ R : ℕ} (h : Whir.Admissible μ R) (D : NearDecoder)
 
 /-- **The agreement-set extractor**, over the near-tuple decoder `D`: from the adversary's
 Keccak-256 and Keccak-f answers `H`, `F` and the proof `π`, the seed and the cut verifier's replay
-on them, the roots' words through `H`, the descent of the replay's trace, and the run of level 0's
-stack. -/
+on them, the roots' words through the resolver `pre`, the descent of the replay's trace, and the
+run of level 0's stack. -/
 noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
-    (H : Bytes → Option Lanes4) (keys : List Bytes) (F : State → Option State)
+    (H : Bytes → Option Lanes4) (pre : Lanes4 → ℕ → Option Bytes) (F : State → Option State)
     (π : Proof) : Option (Execution prog) :=
   ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run H F).bind fun seed ↦
   (replayU F (leanVmProgramCut (bytecodeWords prog) (publicInputDigest input))
@@ -734,22 +736,13 @@ noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : P
   if hμ : laneBits ≤ r.1.2.1.1.stackLog then
     if 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤ (codesOf r.1.2.1.1.stackLog r.1.2.1.2 0).n then
       (descendTrace D (codesOf r.1.2.1.1.stackLog r.1.2.1.2)
-        (r.2.roots.map fun x ↦ (x.2.1, x.2.2, Extraction.committedWordC H keys x.1 x.2.1 x.2.2))
+        (r.2.roots.map fun x ↦ (x.2.1, x.2.2, Extraction.committedWordR pre x.1 x.2.1 x.2.2))
         r.1.2.2 0).bind fun T ↦
       if hm : T.1 = laneBits then
         Extraction.candidateExecution prog input r.1.2.1.1 (tupleStack hμ (hm ▸ T.2)).values
       else none
     else none
   else none
-
-/-- **The extraction does not depend on which covering keys it is given.** -/
-theorem extractAS_keys_congr (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
-    {H : Bytes → Option Lanes4} {keys keys' : List Bytes}
-    (hc : Extraction.MerkleProofs.KeysCover H keys) (hc' : Extraction.MerkleProofs.KeysCover H keys')
-    (F : State → Option State) (π : Proof) :
-    extractAS D prog input H keys F π = extractAS D prog input H keys' F π := by
-  simp only [extractAS, Extraction.committedWordC,
-    Extraction.ExtractProofs.committedLeaves_keys_congr hc hc']
 
 /-- The candidate execution of a stack read on equal variables is the stack's. -/
 theorem candidateExecution_cast {prog : LeanIsaProgram} {input : PublicInput} {L : Verifier.Layout}
@@ -777,7 +770,8 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
       Avail (bytecodeWords prog) (publicInputDigest input) π ℓ ℓ₀.length seed)
     (hroots : ¬ RootsAnswered (bytecodeWords prog) (publicInputDigest input) π ℓ₀ ℓ)
     {keys : List Bytes} (hkeys : Extraction.MerkleProofs.KeysCover (lookH ℓ₀) keys) :
-    ∃ t, extractAS D prog input (lookH ℓ₀) keys (lookF ℓ₀) π = some t ∧
+    ∃ t, extractAS D prog input (lookH ℓ₀) (Extraction.preimage (Extraction.answerPairs (lookH ℓ₀) keys))
+      (lookF ℓ₀) π = some t ∧
       ValidExecution prog input t := by
   have hℓ₀ : ℓ₀ = ℓ.take ℓ₀.length := List.prefix_iff_eq_take.mp hpre
   have hinj : Extraction.MerkleProofs.AnswersInj (lookH ℓ₀) := by
@@ -835,7 +829,7 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
     rw [LevelCode.n, F.hκ₀]
     exact Nat.pow_le_pow_right (by norm_num) (Nat.le_add_right _ _)
   simp only [μs] at hdesc hμ hn
-  simp only [extractAS, hseedk, Option.bind_some, hrep']
+  simp only [extractAS, hseedk, Option.bind_some, hrep', ← Extraction.committedWordC_eq_committedWordR]
   rw [hlay, dite_eq_left hμ, ite_eq_left hn, hdesc, Option.bind_some, dite_eq_left hm]
   exact hct
 

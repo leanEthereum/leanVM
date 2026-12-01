@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.AsmNodes
+public import LeanVM.Ram.Price.Extractor.LinkPreimage
 
 /-!
 # Price models: the committed words
@@ -8,11 +8,12 @@ public import LeanVM.Ram.Price.Extractor.AsmNodes
 The models (`AsmKit.lean`) of `AS/Fast/Words.lean` and the byte decoders it calls (`bytesWord`,
 `bytesLanes`, `bytesWords`, `bytesDigest`, `splitNode`, `leafAt`, `lanesOf`, `laneRow`,
 `laneRows`). A root is read as its shape `(n, w, h)`: `n` columns, `2^h` leaves of `w` words.
+The store's lookup is `Gr.preimageM` (`LinkPreimage.lean`).
 
 * **`leavesGoM_le`**: a root's leaves cost at most `2^h·leafUnitM w`, a unit per leaf: its
-  lookup and decoding, and its share of the internal nodes' (`nodeM`);
-* **`leafUnitM_le`**: `2^20.9` per leaf and `2^15.1` per word: the lookup walks its path's
-  ancestors, each read once, its block's bytes off the packed states (`pathBytesM`);
+  lookup and decoding, and the lookup and split of the internal node above it (`nodeM`);
+* **`leafUnitM_le`**: `2^20.8` per leaf and `2^14.8` per word: a leaf's lookup is `260000` a
+  block of `136` bytes and `445000`, a node's `705000` and a split;
 * **`wordsM_le`**: linear in the roots' leaves, leaf words, columns and column words
   (`leafCount`, `leafWords`, `colCount`, `colWords`).
 -/
@@ -50,47 +51,51 @@ def splitNodeM : ℕ := call 1 + 2 * (call 1 + bytesDigestM) + nth 32 + ctor 2 +
 
 /-- `leafOfD d w dg`: a lookup of `8w` bytes, its words or `w` zeros. -/
 def leafOfM (w : ℕ) : ℕ :=
-  call 3 + num + preimageInM (8 * w) + opt + max (call 2 + bytesWordsM w) (loop w 0) + body
+  call 3 + num + Gr.preimageM (8 * w) + opt + max (call 2 + bytesWordsM w) (loop w 0) + body
 
 /-- `leavesGo d w h dg acc`: a node's lookup and split, or `2^h` zero leaves. -/
 def leavesGoM (w : ℕ) : ℕ → ℕ
   | 0 => natCase + call 3 + leafOfM w + ctor 2 + body
-  | h + 1 => natCase + call 3 + preimageInM 64 + opt +
+  | h + 1 => natCase + call 3 + Gr.preimageM 64 + opt +
       max (call 1 + splitNodeM + opt + 2 * call 5 + 2 * leavesGoM w h)
         (pow2 + loop (2 ^ (h + 1)) 0 + loop w 0 + nth (2 ^ (h + 1))) + body
 
 /-- An internal node's own price, with the zero branch's but its walks. -/
 def nodeM (w : ℕ) : ℕ :=
-  natCase + call 3 + preimageInM 64 + 2 * opt + call 1 + splitNodeM + 2 * call 5 + pow2 +
+  natCase + call 3 + Gr.preimageM 64 + 2 * opt + call 1 + splitNodeM + 2 * call 5 + pow2 +
     loop w 0 + step + 2 * stop + body
 
-/-- A leaf's unit: its own price, twice an internal node's, two walk rounds. -/
-def leafUnitM (w : ℕ) : ℕ := leavesGoM w 0 + 2 * nodeM w + 2 * step
+/-- A leaf's unit: its own price, an internal node's. -/
+def leafUnitM (w : ℕ) : ℕ := leavesGoM w 0 + nodeM w
 
-/-- **A root's leaves**: a unit per leaf. -/
+/-- **A root's leaves**: a unit per leaf, the leaf and the node above it. -/
 theorem leavesGoM_le (w : ℕ) : ∀ h, leavesGoM w h + nodeM w ≤ 2 ^ h * leafUnitM w
   | 0 => by simp only [pow_zero, one_mul, leafUnitM]; omega
   | h + 1 => by
     have ih := leavesGoM_le w h
     have hx : 1 ≤ 2 ^ h := Nat.one_le_two_pow
-    have hn := Nat.mul_le_mul_right (4 * nodeM w) hx
+    have hl : 878 + 1000 ≤ leavesGoM w 0 := by
+      simp only [leavesGoM, leafOfM, Gr.preimageM, Gr.preimageBlockM, Gr.preimageBaseM]; omega
     rw [leavesGoM, pow_succ]
     unfold leafUnitM at ih ⊢
-    have hA : call 1 + splitNodeM + opt + 2 * call 5 + natCase + call 3 + preimageInM 64 + opt +
+    have hA : call 1 + splitNodeM + opt + 2 * call 5 + natCase + call 3 + Gr.preimageM 64 + opt +
         body ≤ nodeM w := by unfold nodeM; omega
-    have hB : natCase + call 3 + preimageInM 64 + opt + body + pow2 + loop w 0 + step +
+    have hB : natCase + call 3 + Gr.preimageM 64 + opt + body + pow2 + loop w 0 + step +
         2 * stop ≤ nodeM w := by unfold nodeM; omega
-    simp only [loop, nth_eq, zero_add] at hB ⊢
-    generalize 2 ^ h = x at ih hx hn ⊢
+    simp only [loop, nth_eq, zero_add, show step = 439 from rfl, show stop = 249 from rfl] at hB ⊢
+    generalize 2 ^ h = x at ih hx ⊢
     generalize leavesGoM w h = L at ih ⊢
-    generalize nodeM w = M at ih hn hA hB ⊢
+    generalize leavesGoM w 0 = G at ih hl ⊢
+    generalize nodeM w = M at ih hA hB ⊢
+    have hxG := Nat.mul_le_mul_left x hl
+    have hxM := Nat.mul_le_mul_left M hx
     rcases le_total (call 1 + splitNodeM + opt + 2 * call 5 + 2 * L)
-      (pow2 + (x * 2 * step + stop) + (w * step + stop) + ((x * 2 + 1) * step + stop)) with hm | hm
+      (pow2 + (x * 2 * 439 + 249) + (w * 439 + 249) + ((x * 2 + 1) * 439 + 249)) with hm | hm
     · rw [max_eq_right hm]
-      ring_nf at ih hn hA hB ⊢
-      nlinarith
+      ring_nf at ih hxG hxM hA hB ⊢
+      omega
     · rw [max_eq_left hm]
-      ring_nf at ih hn hA hB ⊢
+      ring_nf at ih hxG hxM hA hB ⊢
       omega
 
 /-! ## A root's word -/
@@ -123,25 +128,24 @@ def wordsM : List (ℕ × ℕ × ℕ) → ℕ
 /-- The constants a leaf's unit and a column read. -/
 theorem words_atoms : natCase = 85 ∧ call 1 = 33 ∧ call 2 = 45 ∧ call 3 = 57 ∧
     call 4 = 69 ∧ call 5 = 81 ∧ num = 24 ∧ opt = 53 ∧ ctor 2 = 37 ∧ ctor 1 = 25 ∧ body = 25 ∧
-    step = 439 ∧ stop = 249 ∧ word = 22 ∧ gDigestKey = 4096 ∧ gTagKey = 256 ∧ dget = 103 ∧
-    letIn = 12 ∧ case = 29 ∧ splitNodeM = 455531 ∧ pow2 = 22 ∧ entryM = 477 ∧
-    blockBytesPM = 239595 ∧ bytesWordM = 8569 ∧ get = 63 ∧ A = 3 := by
+    step = 439 ∧ stop = 249 ∧ word = 22 ∧ letIn = 12 ∧ case = 29 ∧ splitNodeM = 455531 ∧
+    pow2 = 22 ∧ bytesWordM = 8569 ∧ get = 63 ∧ A = 3 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    rfl, rfl, rfl⟩
 
-/-- **A leaf of `w` words**: about `2^15.1` a word, `2^20.9` a leaf (`2^22` at `w = 64`). -/
-theorem leafUnitM_le (w : ℕ) : leafUnitM w ≤ w * 35587 + 1895211 := by
-  obtain ⟨h1, h2, h3, h4, -, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18,
-    h19, h20, h21, h22, h23, -, -⟩ := words_atoms
-  simp only [leafUnitM, leavesGoM, nodeM, leafOfM, preimageInM, pathBytesM_eq, bytesWordsM,
-    bytesLanesM_eq, loop, nth_eq, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15,
-    h16, h17, h18, h19, h20, h21, h22, h23]
+/-- **A leaf of `w` words**: about `2^14.8` a word, `2^20.8` a leaf (`2^21.9` at `w = 64`). -/
+theorem leafUnitM_le (w : ℕ) : leafUnitM w ≤ w * 29189 + 1868044 := by
+  obtain ⟨h1, h2, h3, h4, -, h5, h6, h7, h8, -, h10, h11, h12, h13, -, -, h16, h17, h18, -, -⟩ :=
+    words_atoms
+  simp only [leafUnitM, leavesGoM, nodeM, leafOfM, Gr.preimageM, Gr.preimageBlockM,
+    Gr.preimageBaseM, bytesWordsM, bytesLanesM_eq, loop, nth_eq, h1, h2, h3, h4, h5, h6, h7, h8,
+    h10, h11, h12, h13, h16, h17, h18]
   omega
 
 /-- **A column of `w` words.** -/
 theorem colM_le (w : ℕ) : colM w ≤ w * 1518 + 1258 := by
-  obtain ⟨-, -, h2, -, h4, h5, h6, -, h8, -, h10, h11, h12, h13, -, -, -, -, h18, -, h20, -, -, -,
-    h24, h25⟩ := words_atoms
+  obtain ⟨-, -, h2, -, h4, h5, h6, -, h8, -, h10, h11, h12, h13, -, h18, -, h20, -, h24, h25⟩ :=
+    words_atoms
   simp only [colM, leafAtM, lanesOfM, loop, arrOfList, h2, h4, h5, h6, h8, h10, h11, h12, h13,
     h18, h20, h24, h25]
   omega
@@ -174,12 +178,11 @@ def rootM : ℕ :=
 
 theorem wordArrM_le (n w h : ℕ) :
     opt + wordArrM n w h + num + call 5 + ctor 2 + body ≤
-      2 ^ h * (w * 35587 + 1895236) + n * (w * 1518 + 1803) + rootM := by
+      2 ^ h * (w * 29189 + 1868069) + n * (w * 1518 + 1803) + rootM := by
   have hl := (leavesGoM_le w h).trans' (Nat.le_add_right _ (nodeM w))
   have hu := Nat.mul_le_mul_left (2 ^ h) (leafUnitM_le w)
   have hc := Nat.mul_le_mul_left n (colM_le w)
-  obtain ⟨-, -, -, -, -, h5, -, -, -, -, -, h11, -, -, -, -, -, -, -, -, -, -, -, -, -, h25⟩ :=
-    words_atoms
+  obtain ⟨-, -, -, -, -, h5, -, -, -, -, -, h11, -, -, -, -, -, -, -, -, h25⟩ := words_atoms
   unfold wordArrM leavesM rootM
   simp only [ofFn, loop, arrOfList, h5, h11, h25] at hc ⊢
   generalize 2 ^ h = x at hl hu ⊢
@@ -189,7 +192,7 @@ theorem wordArrM_le (n w h : ℕ) :
 /-- **The words**: per leaf `2^20.9` and `2^15.1` a word, per column `2^10.8` and `2^10.6` a
 word, per root `rootM`. -/
 theorem wordsM_le : ∀ rs : List (ℕ × ℕ × ℕ),
-    wordsM rs ≤ 35587 * leafWords rs + 1895236 * leafCount rs + 1518 * colWords rs +
+    wordsM rs ≤ 29189 * leafWords rs + 1868069 * leafCount rs + 1518 * colWords rs +
       1803 * colCount rs + rs.length * rootM + (opt + body)
   | [] => le_rfl
   | x :: xs => by

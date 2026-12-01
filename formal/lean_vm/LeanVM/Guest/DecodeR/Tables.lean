@@ -30,11 +30,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Ram LeanVM.E
 
 @[expose] public section
 
-/-- The lane table's tag. -/
-abbrev tagLanes : ℕ := 0
-/-- The entry map's tag. -/
-abbrev tagEntries : ℕ := 1
-
 /-! ## The lane table -/
 
 section Index

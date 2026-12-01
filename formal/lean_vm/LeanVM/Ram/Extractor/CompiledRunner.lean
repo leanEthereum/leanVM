@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledDescent
+public import LeanVM.Ram.Extractor.CompiledWords
 
 /-!
 # The fast extractor compiled: the candidate run
@@ -17,8 +17,6 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct
 
 @[expose] public section
-
-ram_compile powTableDC measure fun _ _ n _ _ ↦ n := powTableD
 
 ram_compile readCellsDC measure fun _ _ _ _ _ _ cs ↦ cs.length := readCellsD
 

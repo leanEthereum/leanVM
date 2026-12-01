@@ -1,11 +1,9 @@
 module
 
 public import LeanVM.Ram.Lang.Encoding
-public import LeanVM.Protocol.Extraction.Fast.Transcript
 public import LeanVM.Protocol.Extraction.Fast.Address
-import all LeanVM.Protocol.Extraction.Fast.SortedMap
-import all LeanVM.Protocol.Extraction.Fast.Lookup
-import all LeanVM.Protocol.Extraction.Fast.Replay
+public import LeanVM.Protocol.Extraction.AS.Fast.Runner
+public import LeanVM.Protocol.Extraction.Fast.SortedMap
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
@@ -23,16 +21,11 @@ open LeanVM.Ram.Lang LeanVM.Extraction.Fast LeanVM.Parameters
 
 @[expose] public section
 
-instance : MachineEncoding Hits where
-  encodeValue | .none => .constructor 0 [] | .one x => .constructor 1 [encodeValue x] | .many => .constructor 2 []
-
 instance {α β : Type} [Ord α] [MachineEncoding α] [MachineEncoding β] : MachineEncoding (Level α β) :=
   ⟨fun l ↦ .constructor 0 [encodeValue l.weight, encodeValue l.entries]⟩
 
 instance {α β : Type} [Ord α] [MachineEncoding α] [MachineEncoding β] : MachineEncoding (SortedMap α β) :=
   ⟨fun m ↦ .constructor 0 [encodeValue m.levels]⟩
-
-instance : MachineEncoding ReplayFast := ⟨fun τ ↦ .constructor 0 [encodeValue τ.fwd, encodeValue τ.inv, encodeValue τ.caps, encodeValue τ.paths]⟩
 
 /-- Equality of registers: of both fields. -/
 theorem decideEqRegisters {F : Type} [DecidableEq F] (x y : LeanVM.Semantics.Registers F)

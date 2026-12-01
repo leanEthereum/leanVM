@@ -31,6 +31,15 @@ def keccak256Bytes (input : List UInt8) : Vector UInt8 32 :=
 
 end LeanVM.Da
 
+namespace LeanVM.Protocol.Compile
+
+/-- The seed's input state: the IV's and the public input's words, then zero lanes. -/
+theorem seedInput_eq (iv publicInput : Lanes4) :
+    seedInput iv publicInput = ⟨iv.w0, iv.w1, iv.w2, iv.w3, publicInput.w0, publicInput.w1,
+      publicInput.w2, publicInput.w3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩ := rfl
+
+end LeanVM.Protocol.Compile
+
 namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

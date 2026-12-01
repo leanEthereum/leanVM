@@ -93,12 +93,6 @@ theorem keccak256_batchLabel : keccak256ToLanes ⟨Node.batchingLabel.toArray⟩
   = batchLabelDigest := by
   rw [batchLabel_eq]; decide +kernel
 
-/-- The seed input of two digests, lane by lane. -/
-theorem seedInput_eq (iv pi : Lanes4) :
-    Compile.seedInput iv pi = ⟨iv.w0, iv.w1, iv.w2, iv.w3, pi.w0, pi.w1, pi.w2, pi.w3,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩ :=
-  rfl
-
 /-- The batching transcript's initial state. -/
 def batchSeedValue : State :=
   ⟨9731470080330201434, 13021276346064953969, 17641262088094796327, 15385747579934674281,
@@ -111,7 +105,7 @@ def batchSeedValue : State :=
 
 /-- **The batching seed's value.** -/
 theorem batchSeed_eq : Batch.batchSeed = batchSeedValue := by
-  rw [Batch.batchSeed, keccak256_batchLabel, seedInput_eq]; decide +kernel
+  rw [Batch.batchSeed, keccak256_batchLabel, Compile.seedInput_eq]; decide +kernel
 
 /-- `AGG_SEED_0 .. AGG_SEED_4` as the host bakes them (`dsl_u128` of the capacity cells). -/
 def aggSeed : List ℕ :=
