@@ -74,13 +74,14 @@ theorem fsB_eq {i : ℕ} (hi : i < coreProgram.length) :
   have hframe := (factsG hi).sfacts.frame
   have hid : (guestTraced.getD i default).core.id = i + 1 := by
     rw [traced_core hi, coreProgram_getElem_id hi]
-  conv_lhs => rw [← hid]
   by_cases h0 : i = 0
   · subst h0
+    show W0.fsB 1 = _
     rw [(Complete.fsB_main W0_compiled hpa hid).2, hframe, show W0.slots = slotsG from rfl,
       slotsG_size_deployed]
     rfl
-  · rw [Complete.fsB_fn W0_compiled (tf_mem hi') hpa (by omega), hframe]
+  · conv_lhs => rw [← hid]
+    rw [Complete.fsB_fn W0_compiled (tf_mem hi') hpa (by omega), hframe]
     simp only [fsWant, h0, ↓reduceIte]
 
 /-- **Each placed function's path maxima are the back end's table's** (`Deployed.Data.pmax`). -/
@@ -161,16 +162,15 @@ theorem core_places {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   rw [gLocs_eq hi]
   exact hp
 
-/-- **The place codes are the back end's places**: the word code `k` of function `j`'s row names
-in the frame at `fp` is the valuation by `gLocs j` of value `⟨[], 0, k⟩`, for every `k` below the
-row (every value the core function names is such a value, `core_vals`). -/
-theorem places_val {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) {κ : ℕ} (L : MemoryImage κ) (fp : K) {k : ℕ}
-    (hk : k < (rowOf j).length) :
-    placeWith L.read fp ((rowOf j).getD k 0) = valP L fp (gLocs j) ⟨[], 0, k⟩ := by
-  have hc := (core_places h1 h2).codes k hk
+/-- **Reading a row's code is the valuation by places**, on a function whose places are the row's
+codes (`PlacesAre`), for every value index below the row. -/
+theorem placeWith_row {κ : ℕ} (L : MemoryImage κ) (fp : K) {f : Fn} {locs : VMap Loc} {row : List ℕ}
+    (hp : PlacesAre f locs row) {k : ℕ} (hk : k < row.length) :
+    placeWith L.read fp (row.getD k 0) = valP L fp locs ⟨[], 0, k⟩ := by
+  have hc := hp.codes k hk
   rw [List.getD_eq_getElem _ _ hk]
   unfold valP
-  cases hl : (gLocs j)[(⟨[], 0, k⟩ : V)]? with
+  cases hl : locs[(⟨[], 0, k⟩ : V)]? with
   | none =>
     rw [hl] at hc
     simp only [codeOf, Option.some.injEq] at hc
@@ -179,6 +179,14 @@ theorem places_val {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) {κ : ℕ} (L : Memo
   | some l =>
     rw [hl] at hc
     exact placeWith_code L fp hc
+
+/-- **The place codes are the back end's places**: the word code `k` of function `j`'s row names
+in the frame at `fp` is the valuation by `gLocs j` of value `⟨[], 0, k⟩`, for every `k` below the
+row (every value the core function names is such a value, `core_vals`). -/
+theorem places_val {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) {κ : ℕ} (L : MemoryImage κ) (fp : K) {k : ℕ}
+    (hk : k < (rowOf j).length) :
+    placeWith L.read fp ((rowOf j).getD k 0) = valP L fp (gLocs j) ⟨[], 0, k⟩ :=
+  placeWith_row L fp (core_places h1 h2) hk
 
 /-- **A value with a place is numbered**: `⟨[], 0, k⟩`. -/
 theorem places_keys {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) {v : V} {l : Loc}
