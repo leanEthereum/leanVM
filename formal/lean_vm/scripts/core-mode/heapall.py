@@ -52,11 +52,9 @@ def solver_res():
 
 
 def feat_sets(k):
-    """The feature sets `callcres.extend` tries, in its order."""
+    """The feature sets `callcres.extend` tries, in its order (the check with calls' own `ptr`, `pfr` second)."""
     import callcres
-    F = callcres.FEATURES
-    return ((F, {'ptr', 'pfr'}, F | {'armblock'}, F | {'dup'}, F | {'dup', 'nohs'}, F | {'retP', 'retM', 'callIfR'}) +
-            callcres.VT_FEATS.get(k, ()))
+    return callcres.feature_sets(k, {'ptr', 'pfr'})
 
 
 def infer_fn(k, S, hcsig=None, drop=(), extra=()):

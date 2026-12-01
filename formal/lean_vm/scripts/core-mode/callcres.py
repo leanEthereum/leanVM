@@ -824,7 +824,7 @@ def param_exp(L, k, params, v, lo, hi):
 
 def carry_misses(L):
     """`CoreMode.carryExpB` over the whole program: the call sites of a listed `(callee, parameter, lo, hi)` whose argument
-    its caller neither pins so nor carries so from its own parameter."""
+    its caller neither pins so (`val_exp`, `rc_exp`) nor carries so from its own parameter (`param_exp`)."""
     out = []
     for k, (params, body) in sorted(I.CORE.items()):
         for s in I.stmts(body):
@@ -832,8 +832,8 @@ def carry_misses(L):
                 [(f, s[3]) for f in s[2]] if s[0] == 'dispatch' else []
             for f, args in sites:
                 for g, p, lo, hi in L:
-                    if g == f and not (p < len(args) and (val_exp(body, args[p], lo, hi) or
-                                                           param_exp(L, k, params, args[p], lo, hi))):
+                    if g == f and not (p < len(args) and (val_exp(body, args[p], lo, hi) or rc_exp(body, args[p], lo, hi)
+                                                           or param_exp(L, k, params, args[p], lo, hi))):
                         out.append((k, f, p))
     return out
 
@@ -858,8 +858,8 @@ def feature_sets(k, saved):
     (`saved`: `ptr`, `pfr`), then the arms' growing blocks (`armblock`, `ab`), each with residuals of families; `nohs`:
     no upper bound met by its next's fact, whose residual is of no family; a dispatch's returned pointer (`retP`,
     `retM`: `vp`) with a loop's runs at its conditional entry (`callIfR`); then its rule file's."""
-    return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
-            FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ())
+    return (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'dup', 'nohs'},
+            FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ())
 
 
 @contextlib.contextmanager
@@ -926,17 +926,15 @@ def extend(out, why, S, verbose=False):
         I.F.clear()
         I.F.update(tries(k)[i])
         try:
-            r = callc.infer_one(k, S, allow=lambda k, res: res_ok(k, res, S))
+            r = callc.infer_one(k, S, allow=res_ok)
         except callc.No as e:
             return None, e, time.monotonic() - t
         finally:
             I.F.clear()
             I.F.update(FEATURES)
-        r['text'] = callc.ldata(k, r)
         return r, None, time.monotonic() - t
     try:
         cands = [k for k in callc.candidates() if k not in out] + [k for k in leaf_candidates() if k not in out]
-        callc.fa_past_all(cands)
         # each candidate at its first feature set, then each one left open at each of its others (the slowest
         # candidates' first, by their first attempt, so that the longest attempts do not start last), every attempt on
         # its own in a worker process (`pmap.py`); a candidate takes its first attempt that closes it, as if tried in turn
