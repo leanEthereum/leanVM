@@ -842,7 +842,7 @@ theorem cnt_retemp (hfr : coreProgram.Fresh) (fs₀ : FnId → ℕ) (ν : ℕ �
   funext op
   simp only [cnt, weightV_retemp hfr]
 
-/-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
+/-- **The instruction counts do not see the temporaries' values**, the tree placed from `0`. -/
 theorem cntRetemp (hfr : coreProgram.Fresh) :
     ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree),
       cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t :=
