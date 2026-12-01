@@ -28,15 +28,18 @@ lean_lib X86Ingest where
 @[default_target]
 lean_lib X86Sym where
   globs := #[.one `X86.Basic, .one `X86.ExtLocal, .one `X86.Tables, .one `X86.Infix, .one `X86.Labels,
-    .submodules `X86.Spec, .submodules `X86.Model, .andSubmodules `X86.Sym]
+    .submodules `X86.Spec, .one `X86.Model.Keccak, .one `X86.Model.Lanes, .one `X86.Model.Sponge,
+    .andSubmodules `X86.Sym]
 
 /-- The program, as `lake exe ingest` writes it. -/
 lean_lib X86Code where
   globs := #[.andSubmodules `X86.Code]
 
-/-- Proofs about the program, as `lake exe ingest` writes it. -/
+/-- Proofs about the program, as `lake exe ingest` writes it, and the Rust models (`X86/Model/<Crate>`; the executor's
+three models in `X86/Model` are `X86Sym`'s too). -/
 lean_lib X86Pilot where
-  globs := #[.submodules `X86.Pilot, .submodules `X86.Cfg, .submodules `X86.Auto, .submodules `X86.Std]
+  globs := #[.submodules `X86.Pilot, .submodules `X86.Cfg, .submodules `X86.Auto, .submodules `X86.Std,
+    .submodules `X86.Model]
 
 lean_exe ingest where
   root := `cli.Ingest

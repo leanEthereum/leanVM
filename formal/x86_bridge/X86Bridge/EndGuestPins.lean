@@ -33,12 +33,16 @@ theorem gFacts_guest : GFacts (cvOf Decode.guestW) gTable (deployedSeed guestPro
   have hn : (progOf (cvOf Decode.guestW)).nTable = gTable.size := by
     rw [← e, ht]
     exact List.size_toArray.symm
-  refine ⟨?_, ?_, hn, ?_⟩
+  have hs : gTable.size = 2 ^ 23 := by
+    rw [← hn, h]
+    show 16 * 2 ^ 19 = 2 ^ 23
+    norm_num
+  refine ⟨?_, ?_, hn, ?_, ?_⟩
   · rw [h]
   · rw [h, gTable_toList]
-  · rw [← hn, h]
-    show 0 < 16 * 2 ^ 19
+  · rw [hs]
     norm_num
+  · refine ⟨?_, ?_, ?_⟩ <;> rw [hs, Nat.log2_two_pow] <;> norm_num
 
 /-- **`FvEndStatement` for the canonical guest's bytes** with the node's obligation derived from the model's pins.
 Assumed (beyond `fvEndStatementG`'s `hx`, `hC`, `hKn`, `hKf`): each callee model of `M.F` on its shape (`hplan` the

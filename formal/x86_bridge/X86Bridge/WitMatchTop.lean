@@ -1,6 +1,7 @@
 module
 
 public import X86Bridge.WitMatchAll
+public import X86Bridge.PinBatchDims
 
 /-!
 # `hints_honest`
@@ -25,7 +26,7 @@ theorem sigs_claims {α β γ : Type} (xs : List (α × β × γ)) (order : List
 theorem hints_honest {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV}
     {i : X86.Pilot.FvPModel.InputW} {table : Array K} {seed : Digest} {node : Node}
     (hiv : (progOf c).iv = digestBytes seed) (htab : (progOf c).table = table.toList.map (·.toBitVec))
-    (hnT : (progOf c).nTable = table.size) (h0 : 0 < table.size)
+    (hnT : (progOf c).nTable = table.size) (h0 : 0 < table.size) (hdim : TableDims table)
     (hdl : Decode.DecLens (EndDecode.inputOf i))
     (hagg : aggregate table.toList table seed (EndDecode.inputOf i).toInput = .ok node)
     (P : NodePins hHost F table seed (progOf c).nTable (progOf c).iv (kbc (nodeIn (progOf c) i)))
@@ -246,8 +247,11 @@ theorem hints_honest {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV
         have ept := getElem_map_eq R.pt (by omega : k < (EndDecode.inputOf i).toInput.children.length) hkI
         rw [hs1, hss, ept]
       have shape := batch_shape (seed := seed) hpl hpisF hfrl (by omega) hf' hcc hfsl (by omega) hs' hcs''
+      have dims := Pin.batch_dims_chs (seed := seed) hdim hchne (by have := ht.nChildren; omega)
+        (fun k hk => ⟨_, hco k hk⟩) hfrl (by omega) hfsl (by omega) (fun k hk => ⟨_, (witF k hk).1, (witF k hk).2.1⟩)
+        (fun k hk => (hf' k hk).1) (fun k hk => (hcc k hk).1) hs' hcs''
       rw [hItab] at hbat1
-      obtain ⟨hA, -, -⟩ := batch_of P.batch shape hbat1 (hbat hchne)
+      obtain ⟨hA, -, -⟩ := batch_of P.batch shape dims hbat1 (hbat hchne)
       rw [ite_neg' _ _ hn]
       exact hA
   exact allHints_honest hm hsig hv hb
@@ -259,7 +263,7 @@ theorem run_streams {hHost : XHost} {F : Fns} {G : X86.Pilot.NodeAggModel.Guest}
     {i : X86.Pilot.FvPModel.InputW} {table : Array K} {seed : Digest} {node : Node}
     {o : X86.Pilot.NodeAggModel.Out}
     (hiv : (progOf c).iv = digestBytes seed) (htab : (progOf c).table = table.toList.map (·.toBitVec))
-    (hnT : (progOf c).nTable = table.size) (h0 : 0 < table.size)
+    (hnT : (progOf c).nTable = table.size) (h0 : 0 < table.size) (hdim : TableDims table)
     (hdl : Decode.DecLens (EndDecode.inputOf i))
     (hagg : aggregate table.toList table seed (EndDecode.inputOf i).toInput = .ok node)
     (P : NodePins hHost F table seed (progOf c).nTable (progOf c).iv (kbc (nodeIn (progOf c) i)))
@@ -270,7 +274,7 @@ theorem run_streams {hHost : XHost} {F : Fns} {G : X86.Pilot.NodeAggModel.Guest}
       strmE hints = (LeanVM.Guest.guestStreams table.toList seed node.statement node.witness).map
         fun p => (X86.Pilot.NewCall0XModel.nm p.1, p.2) := by
   obtain ⟨rx, rs, csums, carried, pis, ws, das, bh, pick', defer, pi, ht, hp, -⟩ := run_hints h
-  exact ⟨_, pi, hp, hints_honest hiv htab hnT h0 hdl hagg P L ht⟩
+  exact ⟨_, pi, hp, hints_honest hiv htab hnT h0 hdim hdl hagg P L ht⟩
 
 end X86Bridge.Wit
 

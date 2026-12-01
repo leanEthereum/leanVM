@@ -53,9 +53,10 @@ theorem trace_defer {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV}
     exact defer_leaf (i := i) gf (hleaf hc0)
   · have hchne : chs ≠ [] := fun h => hn (List.length_eq_zero_iff.mp (by rw [hlc2, ← hlc1, h]; rfl))
     obtain ⟨fsums, fresh, hfs, hfr, hb⟩ := ht.batch hn
-    have shape := shape_core gf P R hpts ht.csumsEq ht.carriedEq ht.pisEq ht.wsEq hfs hfr
+    obtain ⟨shape, dims⟩ := shape_core gf P R hpts ht.csumsEq ht.carriedEq ht.pisEq ht.wsEq hfs hfr hchne
+      ht.nChildren
     rw [hItab] at hb
-    obtain ⟨-, hdp, hdv⟩ := batch_of P.batch shape hb (hbat hchne)
+    obtain ⟨-, hdp, hdv⟩ := batch_of P.batch shape dims hb (hbat hchne)
     exact defer_batch (s := node.statement) rfl hdp hdv
 
 /-- **The digest `run` hands to `prove`** is `statementDigest` of the node's statement, as elements, and the claim's

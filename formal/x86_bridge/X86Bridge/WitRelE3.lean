@@ -182,9 +182,9 @@ theorem trace_of_agg {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV
     have hfs : ((ws.take I.children.length).mapM fun w => F.sums I.table w.1) = some fsums := by
       rw [hItab]
       exact e1
-    have shape := shape_core gf P R hpts hcs hcl hpis hws hfs e2
-    obtain ⟨bh, defer, hb⟩ := batch_some P.batch shape (hbat hchne)
-    obtain ⟨-, hdp, hdv⟩ := batch_of P.batch shape hb (hbat hchne)
+    obtain ⟨shape, dims⟩ := shape_core gf P R hpts hcs hcl hpis hws hfs e2 hchne hnch
+    obtain ⟨bh, defer, hb⟩ := batch_some P.batch shape dims (hbat hchne)
+    obtain ⟨-, hdp, hdv⟩ := batch_of P.batch shape dims hb (hbat hchne)
     have hdef := defer_batch (s := node.statement) rfl hdp hdv
     have hdig := digest_fields gf hdl hf P R L.nX L.nS hrX hrS hdef
     exact ⟨rx, rs, csums, carried, pis, ws, _, bh, _, defer, _,

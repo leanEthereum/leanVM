@@ -1,14 +1,16 @@
 module
 
 public import X86Bridge.WitRelParts
+public import X86Bridge.PinBatchDims
 
 /-!
 # The batching's shape from the node's values
 
 `GFacts`: what the deployed guest gives (`GuestTable.progOf_guest`): its IV is the seed's, its table the stacked
-bytecode. `shape_core`: from the values `run` computes for the children (the carried sums and claims, their digests,
-the pool's results, the fresh sums and claims) and `aggregate`'s accepted children `chs`, the batching's arguments have
-`BatchShape`, so under `BatchPin` the model's batching and `formal/`'s agree.
+bytecode, of `2^23` words (`TableDims`). `shape_core`: from the values `run` computes for the children (the carried sums
+and claims, their digests, the pool's results, the fresh sums and claims) and `aggregate`'s accepted children `chs`, the
+batching's arguments have `BatchShape` and `BatchDims`, so under `BatchPin` the model's batching and `formal/`'s
+agree.
 -/
 
 @[expose] public section
@@ -27,8 +29,9 @@ structure GFacts (c : X86.Pilot.FvPModel.CompiledV) (table : Array K) (seed : Di
   tab : (progOf c).table = table.toList.map (·.toBitVec)
   nT : (progOf c).nTable = table.size
   pos : 0 < table.size
+  dims : TableDims table
 
-/-- **`BatchShape` of the batching's arguments**, from the values `run` computed for the children. -/
+/-- **`BatchShape` and `BatchDims` of the batching's arguments**, from the values `run` computed for the children. -/
 theorem shape_core {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV} {i : X86.Pilot.FvPModel.InputW}
     {table : Array K} {seed : Digest} (gf : GFacts c table seed)
     (P : NodePins hHost F table seed (progOf c).nTable (progOf c).iv (kbc (nodeIn (progOf c) i)))
@@ -46,9 +49,12 @@ theorem shape_core {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV} 
     (hfs : ((ws.take (nodeIn (progOf c) i).children.length).mapM fun w =>
       F.sums (nodeIn (progOf c) i).table w.1) = some fsums)
     (hfr : (((ws.take (nodeIn (progOf c) i).children.length).zip fsums).mapM fun (w, s) =>
-      (F.value w.1 s).map fun v => (w.1, v)) = some fresh) :
+      (F.value w.1 s).map fun v => (w.1, v)) = some fresh)
+    (hne : chs ≠ []) (h16 : (nodeIn (progOf c) i).children.length ≤ 16) :
     BatchShape (chs.map fun x => ⟨statementDigest seed x.1.statement, x.1.freshClaim, x.1.statement.deferredClaim⟩)
       (chs.flatMap fun x => [x.2.1, x.2.2]) pis ((fresh.zip carried).flatMap fun (f, c) => [f, c])
+      ((fsums.zip csums).flatMap fun (f, c) => f ++ c) ∧
+    BatchDims table ((fresh.zip carried).flatMap fun (f, c) => [f, c])
       ((fsums.zip csums).flatMap fun (f, c) => f ++ c) := by
   set I := nodeIn (progOf c) i with hI
   have hItab : I.table = table.toList.map (·.toBitVec) := gf.tab
@@ -96,7 +102,10 @@ theorem shape_core {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV} 
     obtain ⟨-, -, -, -, hss, -, -⟩ := childOf_ok (hco k hk)
     have ept := getElem_map_eq R.pt (by omega : k < (EndDecode.inputOf i).toInput.children.length) hkI
     rw [hs1, hss, ept]
-  exact batch_shape (seed := seed) hpl hpisF hfrl (by omega) hf' hcc hfsl (by omega) hs' hcs''
+  refine ⟨batch_shape (seed := seed) hpl hpisF hfrl (by omega) hf' hcc hfsl (by omega) hs' hcs'', ?_⟩
+  exact Pin.batch_dims_chs (seed := seed) gf.dims hne (by omega) (fun k hk => ⟨_, hco k hk⟩) hfrl (by omega) hfsl
+    (by omega) (fun k hk => ⟨_, (witF k hk).1, (witF k hk).2.1⟩) (fun k hk => (hf' k hk).1) (fun k hk => (hcc k hk).1)
+    hs' hcs''
 
 end X86Bridge.Wit
 

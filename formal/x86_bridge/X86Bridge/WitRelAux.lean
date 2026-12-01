@@ -176,10 +176,11 @@ theorem witS_some {hHost : XHost} {F : Fns} (hp : WitPin hHost F) {s : List UInt
 /-- **The batching is defined** where `formal/`'s is, on the shape. -/
 theorem batch_some {F : Fns} (hp : BatchPin F) {table : Array K} {children : List ChildClaims}
     {sums : List (Array E)} {pis : List (List X86.Model.V)} {claims : List Defer} {ss : List X86.Model.V}
-    (hs : BatchShape children sums pis claims ss) {hints : BatchingHints} {reduced : DeferredBytecodeClaim}
+    (hs : BatchShape children sums pis claims ss) (hd : BatchDims table claims ss)
+    {hints : BatchingHints} {reduced : DeferredBytecodeClaim}
     (hf : Batch.aggregateDeferredClaims table children sums = some (hints, reduced)) :
     ∃ bh defer, F.batch (table.toList.map (·.toBitVec)) pis claims ss = some (bh, defer) := by
-  have e := hp table children sums pis claims ss hs
+  have e := hp table children sums pis claims ss hs hd
   rw [hf, Option.map_some] at e
   cases h : F.batch (table.toList.map (·.toBitVec)) pis claims ss with
   | none => simp [h] at e
@@ -189,10 +190,11 @@ theorem batch_some {F : Fns} (hp : BatchPin F) {table : Array K} {children : Lis
 returns, `formal/` does. -/
 theorem batch_agg_some {F : Fns} (hp : BatchPin F) {table : Array K} {children : List ChildClaims}
     {sums : List (Array E)} {pis : List (List X86.Model.V)} {claims : List Defer} {ss : List X86.Model.V}
-    (hs : BatchShape children sums pis claims ss) {bh : List X86.Pilot.ADCallees.Strm} {defer : Defer}
+    (hs : BatchShape children sums pis claims ss) (hd : BatchDims table claims ss)
+    {bh : List X86.Pilot.ADCallees.Strm} {defer : Defer}
     (hb : F.batch (table.toList.map (·.toBitVec)) pis claims ss = some (bh, defer)) :
     ∃ hints reduced, Batch.aggregateDeferredClaims table children sums = some (hints, reduced) := by
-  have e := hp table children sums pis claims ss hs
+  have e := hp table children sums pis claims ss hs hd
   rw [hb, Option.map_some] at e
   cases h : Batch.aggregateDeferredClaims table children sums with
   | none => simp [h] at e

@@ -197,9 +197,10 @@ theorem agg_of_trace {hHost : XHost} {F : Fns} {c : X86.Pilot.FvPModel.CompiledV
   · intro hchne
     have hne : I.children ≠ [] := fun h => hchne (List.length_eq_zero_iff.mp (by rw [hlc1, ← hlc2, h]; rfl))
     obtain ⟨fsums, fresh, hfs, hfr, hb⟩ := ht.batch hne
-    have shape := shape_core gf P R hpts ht.csumsEq ht.carriedEq ht.pisEq ht.wsEq hfs hfr
+    obtain ⟨shape, dims⟩ := shape_core gf P R hpts ht.csumsEq ht.carriedEq ht.pisEq ht.wsEq hfs hfr hchne
+      ht.nChildren
     rw [hItab] at hb
-    exact batch_agg_some P.batch shape hb
+    exact batch_agg_some P.batch shape dims hb
 
 end X86Bridge.Wit
 

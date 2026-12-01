@@ -71,7 +71,7 @@ theorem nodeRel_of {hHost : XHost} {F : Fns} {c : CompiledV}
     | none =>
       have T := trace_of_agg gf hdl hagg P' hL
       obtain ⟨rx, rs, csums, carried, pis, ws, das, bh, pick', defer, pi, ht, hg⟩ := T
-      have hh := hints_honest gf.iv gf.tab gf.nT gf.pos hdl hagg P' hL ht
+      have hh := hints_honest gf.iv gf.tab gf.nT gf.pos gf.dims hdl hagg P' hL ht
       obtain ⟨hpi, -⟩ := trace_out gf hagg hdl P' hL ht
       rw [gTable_toList] at hh
       have PR' := PR _ pi (EndDecode.inputOf i).toInput.logInvRate node.statement node.witness hh hpi
@@ -88,7 +88,7 @@ theorem nodeRel_of {hHost : XHost} {F : Fns} {c : CompiledV}
     | some o =>
       obtain ⟨rx, rs, csums, carried, pis, ws, das, bh, pick', defer, pi, ht, hg, hp, hxo, hso, hdo, hpo⟩ :=
         run_hints' hr
-      have hh := hints_honest gf.iv gf.tab gf.nT gf.pos hdl hagg P' hL ht
+      have hh := hints_honest gf.iv gf.tab gf.nT gf.pos gf.dims hdl hagg P' hL ht
       obtain ⟨hpi, hpt⟩ := trace_out gf hagg hdl P' hL ht
       obtain ⟨hsx, hss, hda⟩ := trace_claims hagg hdl h32 P' hL ht.planX ht.planS
       rw [gTable_toList] at hh
