@@ -155,7 +155,7 @@ theorem coreProgram_exactIn (rd : Reader) :
       rcases hks k (List.mem_of_find?_eq_some hk) with rfl | h
       · exact ⟨d + 1, k, hs, hj⟩
       · exact ⟨d, k, hs, h⟩
-    · have hev : (Tree.node fn.id σ [] []).events coreProgram = es := by
+    · have hev : (Core.Memory.Tree.node fn.id σ [] []).events coreProgram = es := by
         simp only [Tree.events, Tree.name, Tree.val, hf, hw]
       rw [hev] at he
       exact exact_of_pinned hb hw hes rd' e he

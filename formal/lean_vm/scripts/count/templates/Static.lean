@@ -113,12 +113,12 @@ theorem kc_loopWeightLe_of {op : Opcode} {f : FnId} {K : ℕ} {ks : List (V × �
 /-- A loop helper ending at its argument `1`, with a constant certificate per iteration counting
 words: its run within `K` words per iteration and its phantom frame. -/
 theorem kw_loopRunLe_of {f : FnId} {K : ℕ} {ks : List (V × ℕ)}
-    (hcf : wcertOf f = .loop none [] ⟨K, []⟩ ks) : LoopRunLe B2C.fs f K := by
+    (hcf : wcertOf f = .loop none [] ⟨K, []⟩ ks) : LoopRunLe Deployed.fs f K := by
   intro rd t args rets a e hn hv hb ha he hae heo
   have := fs_total_le_of_loop hcf hn hv hb ha he hae heo (fun _ h => (List.not_mem_nil h).elim)
   simpa [Aff.eval] using this
 
-/-- The same, its run's phantom charged to each iteration: `K + B2C.fs f` words per iteration. -/
+/-- The same, its run's phantom charged to each iteration: `K + Deployed.fs f` words per iteration. -/
 theorem kw_loopTotalLe_of {f : FnId} {K : ℕ} {ks : List (V × ℕ)}
-    (hcf : wcertOf f = .loop none [] ⟨K, []⟩ ks) : LoopTotalLe B2C.fs f (K + B2C.fs f) :=
+    (hcf : wcertOf f = .loop none [] ⟨K, []⟩ ks) : LoopTotalLe Deployed.fs f (K + Deployed.fs f) :=
   (kw_loopRunLe_of hcf).loopTotalLe

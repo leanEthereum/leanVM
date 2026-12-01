@@ -31,8 +31,8 @@ open LeanVM.Protocol.KeccakGkr
 frame. -/
 theorem loop_totalLeOn_at {j K : ℕ} {f : FnId} (h : wOkK j f = true) (he : wSKtJ j ≤ K)
     (hj : (coreProgram[j]?).map Fn.id = some f) :
-    TotalLeOn coreProgram LeanVM.Guest.B2C.fs f LoopPre fun a ↦
-      logG (a.getD 1 0) * K + LeanVM.Guest.B2C.fs f := by
+    TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre fun a ↦
+      logG (a.getD 1 0) * K + LeanVM.Guest.Deployed.fs f := by
   have h1 := wSKt_totalLeOn h
   rw [wSKt_idx hj] at h1
   intro rd t args rets hn hp hv hb

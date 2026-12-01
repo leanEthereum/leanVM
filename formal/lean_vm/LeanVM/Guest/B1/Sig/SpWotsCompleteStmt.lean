@@ -32,7 +32,7 @@ statement's (`wotsLeafOf_cells`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Value
 open HashSig
 
 @[expose] public section
@@ -53,13 +53,13 @@ theorem spDn_digit {d : Nat → Nat} (hd : ∀ i, d i < 4) {i : Nat} (hi : i < 6
 
 /-- **Group `p`'s digit word holds its digits and is range-checked**, on a memory of `64` words. -/
 theorem spK_ok {d : Nat → Nat} (hd : ∀ i, d i < 4) (hm : MemOK rd 64) {p : Nat} (hp : p < 22) :
-    spK d p < 64 ∧ (∀ r < spN p, d (3 * p + r) = spK d p / 4 ^ r % 4) ∧
+    spK d p < 4 ^ spN p ∧ (∀ r < spN p, d (3 * p + r) = spK d p / 4 ^ r % 4) ∧
       RangeChecked rd (ofK (addressOfIndex (spK d p))) (ofK (addressOfIndex (4 ^ spN p - 1))) := by
   have hn : 4 ^ spN p ≤ 64 := by unfold spN; split <;> norm_num
   have hw := spK_lt d p
   obtain ⟨t1, h1⟩ := load_gpow hm (show spK d p < 64 by omega)
   obtain ⟨t2, h2⟩ := load_gpow hm (show 4 ^ spN p - 1 - spK d p < 64 by omega)
-  refine ⟨by omega, fun r hr => ?_, _, t1, t2, h1, ?_, h2⟩
+  refine ⟨hw, fun r hr => ?_, _, t1, t2, h1, ?_, h2⟩
   · obtain ⟨m, e⟩ : ∃ m, spN p = r + (m + 1) := ⟨spN p - r - 1, by omega⟩
     rw [spK, e, pow_add, Nat.mod_mul_right_div_self, Nat.div_div_eq_div_mul, ← pow_add, pow_succ,
       Nat.mod_mul_left_mod, spDn_digit hd (by unfold spN at hr; split at hr <;> omega)]

@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Core.Renumber
 public import LeanVM.Core.Word
-public import LeanVM.Core.Pow
+public import LeanVM.Guest.Pow
 import LeanVM.Core.StmtsAppend
 
 /-!
@@ -35,10 +35,6 @@ to `.n (o + k - 2)`, its own values from `o` on (`gcInlineT b o w tabs`).
 
 namespace LeanVM.Guest.B1
 
-
-
-open LeanVM.Core
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section

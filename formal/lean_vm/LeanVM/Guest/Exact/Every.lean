@@ -40,10 +40,6 @@ def Tree.EveryKids (Q : FnId → Val → Prop) : List Tree → Prop
   | k :: ks => k.Every Q ∧ Tree.EveryKids Q ks
 end
 
-/-- A node's events are exact: the node predicate of `Tree.Exact`. -/
-def ExactAt (P : Core.Program) (rd : Reader) (f : FnId) (σ : Val) : Prop :=
-  ∀ e ∈ (Tree.node f σ [] []).events P, e.Exact rd σ
-
 variable {Q Q' : FnId → Val → Prop}
 
 theorem Tree.every_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
@@ -104,10 +100,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 @[expose] public section
 
 /-- A node's events are exact: the node predicate of `Tree.Exact`. -/
-def ExactAt (P : Core.Program) (rd : Reader) (f : String) (σ : Val) : Prop :=
+def ExactAt (P : Core.Program) (rd : Reader) (f : FnId) (σ : Val) : Prop :=
   ∀ e ∈ (Core.Memory.Tree.node f σ [] []).events P, e.Exact rd σ
 
-variable {Q : String → Val → Prop}
+variable {Q : FnId → Val → Prop}
 
 /-! ## Free on a call-closed set -/
 

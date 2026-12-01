@@ -446,7 +446,7 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     have hl6 : S.sZ.cap.length = 5 := vs_squeezeN_capLen _ _ (by simp [capOf])
     refine ⟨?_, rfl, fun _ ↦ ⟨?_, vs_rets' hl _ bs outs (j := 5) (by norm_num) rfl (by rw [O.o5, hl6]; simp)⟩⟩
     · show vsSqpNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) 0 = squeezeNames.getD (S.μs - 20) 0
-      rw [V.e278, LeanVM.Guest.Memory.logG_gen_pow (by have := S.hmu30; show S.layout.stackLog - 20 < _; omega)]
+      rw [V.e278, LeanVM.Core.Memory.logG_gen_pow (by have := S.hmu30; show S.layout.stackLog - 20 < _; omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "nxt[8]@3")), σ (.n (val% «verify_sub» "nxt[9]@3")), σ (.n (val% «verify_sub» "nxt[10]@3")), σ (.n (val% «verify_sub» "nxt[11]@3")), σ (.n (val% «verify_sub» "nxt[12]@3")), σ (.n (val% «verify_sub» "nxt[0]@3")), σ (.n (val% «verify_sub» "ood_z"))] =
         capOf S.oodSt ++ [challengeOf S.oodSt, ptr (vb bs 6)]
@@ -462,7 +462,7 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
   · -- `bus_grind_check`
     refine ⟨?_, rfl, fun _ ↦ ⟨?_, vs_rets' hl _ bs outs (j := 7) (by norm_num) rfl (by rw [O.o7]; simp)⟩⟩
     · show vsBgNames.getD (logG (σ (.n (val% «verify_sub» "bus_grind")))) 0 = busGrindNames.getD (S.d - 20) 0
-      rw [V.e322, LeanVM.Guest.Memory.logG_gen_pow (by omega)]
+      rw [V.e322, LeanVM.Core.Memory.logG_gen_pow (by omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "pow_word")), σ (.n (val% «verify_sub» "done~2"))] = [cellsOfState S.busSt false 1, ptr sqE * gen ^ winTabAt]
       rw [pr (j := 6) (k := 1) (a := 365) (by norm_num) (by decide) rfl, O.o6, V.tabs 379 (by simp)]
@@ -561,7 +561,7 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
       (by rw [hr14]; simp)⟩⟩
     · show vsOpenNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) 0 = Whir.openName S.μs
       have := S.hmu30
-      rw [V.e278, LeanVM.Guest.Memory.logG_gen_pow (by
+      rw [V.e278, LeanVM.Core.Memory.logG_gen_pow (by
         show S.layout.stackLog - 20 < _; omega), vsOpenNames_getD (by show S.layout.stackLog - 20 < 11; omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36")),

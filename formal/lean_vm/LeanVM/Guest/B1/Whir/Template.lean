@@ -12,7 +12,7 @@ module
 public import LeanVM.Guest.B1.Whir.Config
 public import LeanVM.Guest.B1.Whir.Split
 public import LeanVM.Core.Word
-public import LeanVM.Core.Pow
+public import LeanVM.Guest.Pow
 public import LeanVM.Core.Renumber
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.Bits.GrindT

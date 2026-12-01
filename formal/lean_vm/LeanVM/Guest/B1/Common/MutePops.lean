@@ -211,7 +211,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-variable {P : Core.Program} {rd : Reader} {S : String → Bool}
+variable {P : Core.Program} {rd : Reader} {S : FnId → Bool}
 
 mutual
 /-- **A valid tree of a function of a mute set pops nothing.** -/
@@ -255,7 +255,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 section Trees
 
-variable {P : Core.Program} {rd : Reader} {S : String → Bool}
+variable {P : Core.Program} {rd : Reader} {S : FnId → Bool}
 
 /-- **Callees of a mute set pop nothing.** -/
 theorem popsKids_flatten_mute (hS : MuteIn P S) {σ : Val} {cs : List Call} {ks : List Tree}

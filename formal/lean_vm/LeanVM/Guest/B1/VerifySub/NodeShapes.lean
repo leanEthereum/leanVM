@@ -40,14 +40,14 @@ open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 /-- The block of `n` statements from `a` of function `j`'s body `l` cannot return and has no witness hint in its subtree,
 its callees in the bit set `G`. -/
 noncomputable def segOk (j G : ℕ) (l : List Stmt) (a n : ℕ) : Bool :=
-  noRetLR ((B2C.dropR l a).take n) && Arm.noWitBlockG j G ((B2C.dropR l a).take n)
+  noRetLR ((KernelList.dropR l a).take n) && Arm.noWitBlockG j G ((KernelList.dropR l a).take n)
 
 /-- Statement `a` of `l` is `s`. -/
-noncomputable def stmtAt (l : List Stmt) (a : ℕ) (s : Stmt) : Bool := stmtsEqb ((B2C.dropR l a).take 1) [s]
+noncomputable def stmtAt (l : List Stmt) (a : ℕ) (s : Stmt) : Bool := stmtsEqb ((KernelList.dropR l a).take 1) [s]
 
 theorem stmtAt_sound {l : List Stmt} {a : ℕ} {s : Stmt} (h : stmtAt l a s = true) : l[a]? = some s := by
   have e := congrArg (·[0]?) (stmtsEqb_sound h)
-  simpa [B2C.dropR_eq, List.getElem?_take, List.getElem?_drop] using e
+  simpa [KernelList.dropR_eq, List.getElem?_take, List.getElem?_drop] using e
 
 /-- The `open_stacked` arms. -/
 def vsOpen : List FnId :=

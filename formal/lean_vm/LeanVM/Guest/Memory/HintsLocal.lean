@@ -535,7 +535,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Gue
 
 @[expose] public section
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 mutual
 /-- **Every node of `t` placed from `p` is `NodeHints Q`.** -/
@@ -562,7 +562,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Co
 
 section Tree
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **A set of functions passing the check, closed under calls.** -/
 def HintsClosed (S : FnId → Prop) : Prop :=
@@ -571,8 +571,8 @@ def HintsClosed (S : FnId → Prop) : Prop :=
 variable {P fs cert}
 
 theorem hintsQ_node {Q : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
-    (Tree.node f σ bufs kids).HintsQ P fs cert Q p ↔
-      NodeHints cert Q p f σ bufs ((Tree.node f σ bufs kids).events P) ∧
+    (Core.Memory.Tree.node f σ bufs kids).HintsQ P fs cert Q p ↔
+      NodeHints cert Q p f σ bufs ((Core.Memory.Tree.node f σ bufs kids).events P) ∧
         Tree.HintsQKids P fs cert Q (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids := by
   rw [Tree.HintsQ]
 
@@ -621,8 +621,8 @@ variable {rd : Reader} {S : FnId → Prop}
 
 /-- **A node of a function passing the check is `NodeHints`.** -/
 theorem nodeHints_of_check {Q : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ}
-    {kids : List Tree} {args rets : List E} (hv : (Tree.node f σ bufs kids).Valid P rd args rets)
-    (hb : (Tree.node f σ bufs kids).BufsOk P) (hp : (Tree.node f σ bufs kids).Placed P fs cert p)
+    {kids : List Tree} {args rets : List E} (hv : (Core.Memory.Tree.node f σ bufs kids).Valid P rd args rets)
+    (hb : (Core.Memory.Tree.node f σ bufs kids).BufsOk P) (hp : (Core.Memory.Tree.node f σ bufs kids).Placed P fs cert p)
     (hck : ∀ fn, P.find? f = some fn → hintsOkL [] fn.body = true) :
     NodeHints cert Q p f σ bufs ((Core.Memory.Tree.node f σ bufs kids).events P) := by
   obtain ⟨fn, hf, -, es, vs, hw, -, hes, -⟩ := hv

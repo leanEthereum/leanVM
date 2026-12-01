@@ -32,8 +32,6 @@ The rows from the chunks and back: `rows_of_chunks`, `chunks_of_rows` (chunk `t`
 
 namespace LeanVM.Guest.B1
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

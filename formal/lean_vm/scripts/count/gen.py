@@ -210,7 +210,7 @@ def cmd_loops(g):
     data = family.header('LeanVM.Guest.Memory.GuestLoops.Data',
                          'Each function of the guest\'s core IR\'s loop flag and end, by index.',
                          'public import LeanVM.Core.Memory.Static\n')
-    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
+    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('loopT', 'Bool × Option (Option ℕ)', [(i, f) for i, f in enumerate(facts) if f[0]], lit,
                              'The loop helpers\' loop flags and ends, by index.') + '\n'
     data += ('/-- Function `j`\'s loop flag and end (`Res.loopFacts`). -/\n'
@@ -234,7 +234,7 @@ def cmd_words(g):
     data = family.header('LeanVM.Guest.Memory.GuestWords.Data',
                          'The certificates counting words of the guest\'s core IR by index, and the frame sizes.',
                          'public import LeanVM.Core.Memory.Static\npublic import LeanVM.Core.Renumber\n')
-    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
+    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('wcertT', 'Cert', [(i, cert[g.fns[i]['name']]) for i in range(g.N) if g.fns[i]['name'] in cert],
                              lit, 'The certificates, by index.') + '\n'
     data += family.tree_defs('womegaT', 'ℕ', [(i, fs[g.fns[i]['name']]) for i in range(g.N)], str,
@@ -311,7 +311,7 @@ def cmd_cnt(g):
                          'The certificates counting each opcode\'s instructions of the guest\'s core IR by index, a\n'
                          '  coordinate per opcode in `Opcode`\'s order, and the frames\' weights.',
                          'public import LeanVM.Core.Memory.StaticVec\npublic import LeanVM.Core.Renumber\n')
-    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
+    data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Core.Memory\n\n@[expose] public section\n\n'
     items = [(i, g.fns[i]['name']) for i in range(g.N) if g.fns[i]['name'] in S]
     data += family.tree_defs('cntT', 'CertV × Vec', items,
                              lambda n: '%s, %s' % (lean_certv([c[n] for c in certs]), vec([om[n] for om in oms])),
@@ -364,7 +364,7 @@ def cmd_static(g, wcert=None, fams=None):
             c = certs[P][n]; assert c[0] == 'stat' and c[1] == [] and c[2][1] == [], (n, c); vals[k] = c[2][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_weightLe (op : Opcode) :\n'
-             '    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) %d fun _ => kc%s op := by\n  cases op\n' % (n, N, g.fid(n), N))
+             '    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) %d fun _ => kc%s op := by\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += '  · exact cnt_weightLe %s\n' % hcf(P, n, certs[P][n])
         o.append(s)
@@ -376,7 +376,7 @@ def cmd_static(g, wcert=None, fams=None):
             assert c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == [], (n, c); vals[k] = c[3][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions per iteration.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_loop (op : Opcode) :\n'
-             '    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) %d (kc%s op) := by\n'
+             '    LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) %d (kc%s op) := by\n'
              '  intro rd t args rets a e hn hv hb ha he hae heo\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += ('  · exact cnt_weight_le_of_loop %s hn hv hb ha he hae heo\n'
@@ -391,7 +391,7 @@ def cmd_static(g, wcert=None, fams=None):
         c = wcert.get(n)
         if c is None or not (c[0] == 'stat' and c[1] == [] and c[2][1] == []):
             o.append('-- `%s`: no constant words certificate.\n' % n); continue
-        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram B2C.fs %d fun _ => %d :=\n'
+        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram Deployed.fs %d fun _ => %d :=\n'
                  '  fs_totalLe %s\n' % (n, c[2][0], N, g.fid(n), c[2][0], hcf(None, n, c, 'w')))
     for n, kind, N in roots:
         if kind != 'loop': continue
@@ -399,7 +399,7 @@ def cmd_static(g, wcert=None, fams=None):
         if c is None or not (c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == []):
             o.append('-- `%s`: no words certificate per iteration.\n' % n); continue
         o.append('/-- **`%s`**: at most %d words per iteration and its run\'s phantom frame. -/\n'
-                 'theorem kw%s_loopRunLe : LoopRunLe B2C.fs %d %d :=\n'
+                 'theorem kw%s_loopRunLe : LoopRunLe Deployed.fs %d %d :=\n'
                  '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, g.fid(n), c[3][0], hcf(None, n, c, 'w')))
     o.append('end\nend LeanVM.Guest.Count\n')
     path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Static.lean')

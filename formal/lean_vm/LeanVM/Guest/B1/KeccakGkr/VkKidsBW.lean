@@ -32,11 +32,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 
-/-- **The copy loops' runs' words at `B2C.fs`**: at most `17` per iteration and their frame. -/
+/-- **The copy loops' runs' words at `Deployed.fs`**: at most `17` per iteration and their frame. -/
 theorem copyLoop_totalLeOn_fs : ∀ name ∈ [fn_idx% «verify_keccak_loop0», fn_idx% «verify_keccak_loop1»,
     fn_idx% «verify_keccak_loop2»],
-    TotalLeOn coreProgram LeanVM.Guest.B2C.fs name LoopPre
-      fun a ↦ logG (a.getD 1 0) * 17 + LeanVM.Guest.B2C.fs name := by
+    TotalLeOn coreProgram LeanVM.Guest.Deployed.fs name LoopPre
+      fun a ↦ logG (a.getD 1 0) * 17 + LeanVM.Guest.Deployed.fs name := by
   intro name hn
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl | rfl
@@ -102,9 +102,9 @@ theorem kidsB_fs_le (h : D.Ok) :
     rw [D.layer_y h (by omega)]
     exact (layerWords_fs_le_y (first := firstOf s) (by unfold firstOf; split <;> omega) _).trans
       (Nat.le_add_right _ _)
-  have hF : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» + LeanVM.Guest.B2C.fs
+  have hF : LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» + LeanVM.Guest.Deployed.fs
       fn_idx% «verify_keccak_loop1» +
-      LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop2» ≤ 51 := by
+      LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop2» ≤ 51 := by
     rw [fs_idx (j := idx% «verify_keccak_loop0») (f := fn_idx% «verify_keccak_loop0»)
         (by decide +kernel),
       fs_idx (j := idx% «verify_keccak_loop1») (f := fn_idx% «verify_keccak_loop1»)

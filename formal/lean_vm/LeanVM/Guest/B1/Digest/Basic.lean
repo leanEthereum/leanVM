@@ -21,10 +21,6 @@ public import LeanVM.Core.Value.KeccakSponge
 
 namespace LeanVM.Guest.B1.Digest
 
-
-
-open LeanVM.Core
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

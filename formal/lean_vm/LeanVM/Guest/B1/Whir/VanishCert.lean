@@ -22,7 +22,7 @@ on its own (`stepOk`, `step_all`): a step is `26 - k` multiplications. `Vanish.l
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Core LeanVM.Protocol.Verifier
 
 @[expose] public section
 
