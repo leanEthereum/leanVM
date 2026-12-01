@@ -151,7 +151,7 @@ def firstDifference (ours : Assembled) : Option Nat :=
 
 /-- The back end on the renamed guest against `Data.functions` and `assemble Data.functions 19`. -/
 def identity (P : List TracedFn) : IO Bool := do
-  let (fns, slots) ← orThrow (lowerProgram P)
+  let (fns, slots) ← IO.ofExcept (lowerProgram P)
   let ours := assemble fns slots
   let same := sameFunctions ours && ours.size == 2 ^ Data.logSize
   let slotsSame := (firstDifference ours).isNone

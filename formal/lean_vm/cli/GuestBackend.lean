@@ -64,13 +64,9 @@ def reference : Reference :=
 def guestCore : IO (List TracedFn) := do
   return withConstTable ((← LeanVM.Frontend.loadGuest).map (·.1))
 
-def orThrow {α : Type} : Except String α → IO α
-  | .ok a => pure a
-  | .error e => throw (IO.userError e)
-
 /-- The guest compiled, each function resolved at the statement's layout. -/
 def atReference (ref : Reference) (P : List TracedFn) : IO Assembled := do
-  let (fns, slots) ← orThrow (lowerProgram P)
+  let (fns, slots) ← IO.ofExcept (lowerProgram P)
   let (fns, _) := withTables fns slots
   let size := 2 ^ ref.logSize
   -- the statement's function `j` is the one of index `j` (`__jump_tables` is `0`)
@@ -114,7 +110,7 @@ def report (ref : Reference) (ours : Assembled) (limit : Nat) : IO Bool := do
 
 /-- The checks that need no reference: the back end's invariants. -/
 def selfChecks (name : String) (traced : List TracedFn) : IO Bool := do
-  let checks ← orThrow (invariants (withConstTable traced))
+  let checks ← IO.ofExcept (invariants (withConstTable traced))
   for (what, ok) in checks do
     unless ok do IO.println s!"{name}: FAILED: {what}"
   return checks.all (·.2)
@@ -138,7 +134,7 @@ def check : IO UInt32 := do
   let P ← LeanVM.Frontend.loadGuest
   let sound ← selfChecks "guest" (P.map (·.1))
   if sound then IO.println "the back end's invariants hold"
-  let ours ← orThrow (compileTraced (P.map (·.1)))
+  let ours ← IO.ofExcept (compileTraced (P.map (·.1)))
   let same ← report ref ours 20
   let sized := ours.size == 2 ^ Data.logSize && ours.code.size == Data.codeLen && sameFunctions ours
   match firstDifference ours with
@@ -230,7 +226,7 @@ def time : IO UInt32 := do
   let P ← guestCore
   let t1 ← IO.monoMsNow
   IO.println s!"expand: {t1 - t0} ms, {P.length} functions"
-  let (pfns, tables) ← orThrow (placeProgram P)
+  let (pfns, tables) ← IO.ofExcept (placeProgram P)
   let t2 ← IO.monoMsNow
   IO.println s!"place: {t2 - t1} ms, {tables.len} jump table slots"
   let (lowered, fills) := pfns.foldl (init := (#[], #[])) fun (ls, fills) pf =>
@@ -251,13 +247,13 @@ tables' check (`Compiler.tablesB`, `compileChecked`'s last clause) at the lowere
 def moded : IO UInt32 := do
   let P ← guestCore
   let t0 ← IO.monoMsNow
-  let (pfns, _) ← orThrow (placeProgram P)
+  let (pfns, _) ← IO.ofExcept (placeProgram P)
   let t1 ← IO.monoMsNow
   let bad := (P.zip pfns).filterMap fun (tf, pf) => if modedB tf pf then none else some tf.name
   let t2 ← IO.monoMsNow
   IO.println s!"moded: {P.length - bad.length} of {P.length} functions pass, in {t2 - t1} ms (placement: {t1 - t0} ms)"
   for b in bad do IO.println s!"not moded: {b}"
-  let (_, slots) ← orThrow (lowerProgram P)
+  let (_, slots) ← IO.ofExcept (lowerProgram P)
   let badT := (P.zip pfns).filterMap fun (tf, pf) =>
     if tablesB slots pf.fn.body then none else some tf.name
   IO.println s!"tables: {P.length - badT.length} of {P.length} functions read their jump tables within the {slots.size} slots, a dispatch's slots its callees' entries"
@@ -268,7 +264,7 @@ def moded : IO UInt32 := do
 the guest as placed: the functions that fail it, and its time. -/
 def loops : IO UInt32 := do
   let P ← guestCore
-  let (pfns, _) ← orThrow (placeProgram P)
+  let (pfns, _) ← IO.ofExcept (placeProgram P)
   let lps := loopTable P
   let t0 ← IO.monoMsNow
   let bad := (P.zip pfns).filterMap fun (tf, pf) =>

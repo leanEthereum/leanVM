@@ -573,8 +573,8 @@ def testFile (name : String) : IO String := do
   let some t := (← LeanVMTests.Programs.basic).find? (·.name == name)
     | throw (IO.userError s!"no test program {name}")
   let P := withConstTable (renamed ((← t.expand).map (·.1)))
-  let outs ← orThrow (outsOf P)
-  let (fns, slots) ← orThrow (lowerProgram P)
+  let outs ← IO.ofExcept (outsOf P)
+  let (fns, slots) ← IO.ofExcept (lowerProgram P)
   let a := assemble fns slots
   let cfs := a.toFunctions
   let k := logOf a.size
@@ -1163,16 +1163,16 @@ def main (args : List String) : IO UInt32 := do
     | ["cut", j, n] =>
         -- The first `n` parts of function `j`'s cut piece, for measuring: written to `Piece/`.
         let P ← input
-        let outs ← orThrow (outsOf P)
+        let outs ← IO.ofExcept (outsOf P)
         let j := j.toNat!
         let tf := P.getD j default
-        let plan ← orThrow (planCuts (loopTable P) (sigTable P) (tablesAt outs j) tf)
+        let plan ← IO.ofExcept (planCuts (loopTable P) (sigTable P) (tablesAt outs j) tf)
         let kind : Part → String
           | .head k => s!"head {k}" | .seg a m => s!"seg {a}+{m}" | .pre i _ => s!"pre {i}"
           | .arms i a m _ _ _ => s!"arms {i}:{a}+{m}" | .post i _ _ _ => s!"post {i}" | .tail k => s!"tail {k}"
         for ((part, st, size), q) in plan.zipIdx do
           IO.println s!"part {q}: {kind part}, {size} instructions, locs {(trieEntries st.locs.t).length}"
-        let (fs, _) ← orThrow (cutFiles j tf (tablesAt outs j) (loopTable P) plan 0 none (some n.toNat!))
+        let (fs, _) ← IO.ofExcept (cutFiles j tf (tablesAt outs j) (loopTable P) plan 0 none (some n.toNat!))
         for (name, text) in fs do IO.FS.writeFile (pieceDir / name) text
         return 0
     | _ =>
@@ -1185,8 +1185,8 @@ def main (args : List String) : IO UInt32 := do
       pure [(testPath, ← testFile "match_arms")]
     else
       let P ← input
-      let outs ← orThrow (outsOf P)
-      let (fs, big) ← orThrow (files P outs extra)
+      let outs ← IO.ofExcept (outsOf P)
+      let (fs, big) ← IO.ofExcept (files P outs extra)
       unless ← nativeCheck P outs big do return 1
       let n := (outs.map (·.size)).sum
       let nb := ((big.map fun j => outs.getD j default).map (·.size)).sum
