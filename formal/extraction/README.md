@@ -141,7 +141,7 @@ Then `formal/extraction/repair.py extract crates/<crate>`, which fills the two l
 
 ## What the extraction trusts
 
-`report.sh` counts, per extraction, the definitions extracted, the Rust items left opaque, the bodies Aeneas could not translate (`sorry`), and the patches. CI prints it on every run. Between the Lean and the Rust that runs stand:
+`report.sh` counts, per extraction, the definitions extracted, the Rust items left opaque, the bodies Aeneas could not translate (`sorry`), and the patches. CI prints it on every run. `TCB.md` goes through what the proofs about the extraction rest on, layer by layer, the compiler included. Between the Lean and the Rust that runs stand:
 
 - **The toolchain.** Charon, Aeneas, and the hax Lean library's models of `core` and `alloc` are trusted to translate faithfully.
 - **The assumptions.** Opaque items are axioms with no body; the models in `CoreModelsExt` are as good as their definitions, and its `opaque`s are assumptions too.
