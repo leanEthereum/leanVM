@@ -56,7 +56,7 @@ theorem mwList_eq (d : Dict) (L : MemoryImage κ) (ks : List ℕ) :
 /-! ## The memory's cells -/
 
 theorem limb0_mul_gen_pow (p : E) (n : ℕ) : (p * gen ^ n).limb 0 = p.limb 0 * addressOfIndex n := by
-  rw [mul_gen_pow_eq, LeanVM.Guest.Value.ofLimbs_limb0]
+  rw [mul_gen_pow_eq, LeanVM.Core.Value.ofLimbs_limb0]
 
 theorem readCells_eq (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
     readCells (rdR d L) p n = wordsFromR d L (p.limb 0) n := by

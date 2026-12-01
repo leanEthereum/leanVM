@@ -23,7 +23,7 @@ names (`f.c<k>`) do not collide with its.
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR
 
 @[expose] public section
 
@@ -165,7 +165,7 @@ theorem cellPairVal_eq (lo hi : E) : B1.Sig.cellPairVal lo hi =
       have := B1.Sig.cellNat_lt lo; have := B1.Sig.cellNat_lt hi; omega⟩ := by
   apply BitVec.eq_of_toNat_eq
   rw [B1.Sig.cellPairVal, BitVec.toNat_append, B1.Sig.toNat_cellVal, B1.Sig.toNat_cellVal,
-    Nat.shiftLeft_eq, mul_comm, Value.two_pow_mul_or (B1.Sig.cellNat_lt lo)]
+    Nat.shiftLeft_eq, mul_comm, LeanVM.Core.Value.two_pow_mul_or (B1.Sig.cellNat_lt lo)]
   simp only [BitVec.toNat_ofFin]; omega
 
 ram_rewrite cellVal_eq

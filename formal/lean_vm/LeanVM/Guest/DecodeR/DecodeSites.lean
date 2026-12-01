@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.DecodeR.Whir
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Bytecode
 import LeanVM.Guest.Data.ValNames.«main»
 
 /-!

@@ -320,8 +320,8 @@ theorem mem_siteList_lt {a : Array ℕ} (ha : Small a) {n c : ℕ} (h : c ∈ si
 
 /-- **A cell's number** (`B1.Sig.cellNat`): its two limbs, `2^64` and its product, the sum. -/
 theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127 := by
-  have h0 := Guest.Value.kToNat_lt (x.limb 0)
-  have h1 := Guest.Value.kToNat_lt (x.limb 1)
+  have h0 := LeanVM.Core.Value.kToNat_lt (x.limb 0)
+  have h1 := LeanVM.Core.Value.kToNat_lt (x.limb 1)
   have := op_shl_le_128 (a := 1) (b := 64) (by norm_num) (by norm_num) (by norm_num)
   have := op_mul_le_128 (a := 2 ^ 64) (b := Protocol.Verifier.kToNat (x.limb 1)) (by norm_num)
     (by omega) (by omega)
