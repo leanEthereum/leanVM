@@ -460,7 +460,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
   let mut files : List (String × String) := []
   for (dm, d) in hdMods.toList.zipIdx do
     files := files ++ [(s!"HD{j}D{d}", header s!"HD{j}D{d}" s!"The hints by position of entry {j}'s hoisted code." ++ dataImp ++ openingD ++ dm ++ closing)]
-  files := files ++ [(s!"H{j}", header s!"H{j}" s!"Entry {j} (`{tf.core.name}`) placed and what the checks read of its hoisted code." ++ hImp ++ opening ++ hText ++ closing)]
+  files := files ++ [(s!"H{j}", header s!"H{j}" s!"Entry {j} (`{tf.name}`) placed and what the checks read of its hoisted code." ++ hImp ++ opening ++ hText ++ closing)]
   -- the checks by parts
   let mut B : Big := {}
   let (dlc, flc) := chunkedDefs s!"The cells of entry {j}'s loads." s!"lcd{j}" "(Nat × Unit)" ((nmapKeys cells.1).map fun c => s!"({c}, ())")
@@ -610,7 +610,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
   let okText :=
     s!"\n/-- **Entry {j}'s modedness walk.** -/\ntheorem walk{j} : chkLK {cxs} {hks} {pbs} 0 0 {cbs} (entryS {tfs}) = some {stName} := by\n  have h := {walkChain}\n  rw [List.drop_zero, List.drop_zero] at h\n  exact h\n" ++
     s!"\n/-- **Entry {j} is moded.** -/\ntheorem mod{j} : modedBK {tfs} pfK{j} = true :=\n  modedBWith_of sg{j} pt{j} hhK{j} szK{j}.symm lc{j} ht{j} walk{j}\n" ++
-    s!"\n/-- The checks of entry {j} (`{tf.core.name}`). -/\ntheorem mOk_{j}_{j + 1} : (List.range' {j} 1).all mOkAt = true :=\n  CplEval.range_one (f := mOkAt) (mOkAt_of placeK{j} (mOkWith_of mod{j} lp{j} lb{j} tb{j}))\n"
+    s!"\n/-- The checks of entry {j} (`{tf.name}`). -/\ntheorem mOk_{j}_{j + 1} : (List.range' {j} 1).all mOkAt = true :=\n  CplEval.range_one (f := mOkAt) (mOkAt_of placeK{j} (mOkWith_of mod{j} lp{j} lb{j} tb{j}))\n"
   -- modules
   let dmods := groupBy (B.data.map fun d => (d.length, d)) maxData
   for (dm, d) in dmods.toList.zipIdx do
@@ -636,7 +636,7 @@ def entriesOf (names : Array String) (ns : List String) : List Nat :=
 /-- **The `M*` and `H*` modules** of the guest `P` placed as `pls`: (basename, text). -/
 def files (P : List TracedFn) (pls : List Placed) : Except String (List (String × String)) := do
   let sizes := (pls.map fun pf => blockSize pf.fn.body).toArray
-  let names := (P.map (·.core.name)).toArray
+  let names := (P.map (·.name)).toArray
   let cutEntries := entriesOf names cutNames
   let cplBig := entriesOf names cplBigNames
   if cutEntries.length != cutNames.length || cplBig.length != cplBigNames.length then

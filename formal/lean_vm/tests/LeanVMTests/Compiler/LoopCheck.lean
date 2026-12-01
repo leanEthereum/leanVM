@@ -21,7 +21,7 @@ def counts (t : List LeanVM.Frontend.Expand.Elab) : List LoopCount :=
   (placed t).flatMap fun (_, pf) => (Complete.callSites pf.fn.body).filterMap (·.loop)
 
 /-- A call of `f` reserving a constant run of two frames. -/
-def loopCall (f : String) : PStmt :=
+def loopCall (f : FnId) : PStmt :=
   .call [] ⟨f, 0, 0, 0, [], [], some (.constant 2), false⟩
 
 /-- A conditional call of each callee of a loop count of `pf`, its guard no sum of its start and
@@ -39,7 +39,7 @@ def badSkips (pf : Placed) : List Stmt :=
   check "a constant count" (ps.any fun t => (counts t).any fun | .constant _ => true | .bound .. => false)
   check "a bound count" (ps.any fun t => (counts t).any fun | .constant _ => false | .bound .. => true)
   check "a loop count at no loop helper is rejected" (ps.all fun t => (placed t).all fun (tf, pf) =>
-    !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall "f" :: pf.fn.body } })
+    !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall 1 :: pf.fn.body } })
   -- An untaken loop call the check cannot bound is rejected.
   check "some loop call to skip" (ps.any fun t => (placed t).any fun (_, pf) => !(badSkips pf).isEmpty)
   check "an unbounded skip is rejected" (ps.all fun t => (placed t).all fun (tf, pf) => (badSkips pf).isEmpty ||
