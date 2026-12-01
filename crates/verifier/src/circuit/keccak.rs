@@ -17,8 +17,10 @@ use crate::hash::STATE_LANES;
 /// The five channels of the Keccak component.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct KeccakChannels {
-    inputs: [crate::field::K; 2],
-    outputs: [crate::field::K; 3],
+    /// The two input channels (`lanes 0..14` and `lanes 14..25`).
+    pub inputs: [crate::field::K; 2],
+    /// The three output channels (`lanes 0..2`, `lanes 2..16`, `lanes 16..25`).
+    pub outputs: [crate::field::K; 3],
 }
 
 /// The component's committed columns, after its 25 input and 25 output lanes: the request identifier, then the gates

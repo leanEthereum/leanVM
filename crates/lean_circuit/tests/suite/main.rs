@@ -1,5 +1,6 @@
 //! The crate's integration tests, one binary.
 
+mod clean;
 mod da;
 mod negative;
 mod recursion;

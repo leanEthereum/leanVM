@@ -1,0 +1,141 @@
+//! Round-trip, prove, verify, and negative tests for the Clean circuit IR (`LCIR1` / `LCWT1`).
+
+use lean_circuit::clean::{CleanError, decode_circuit, decode_witness, encode_circuit, encode_witness};
+use lean_circuit::{CircuitWitness, check, prove};
+use verifier::K;
+use verifier::circuit::{
+    CallOutput, Channels, Circuit, Expr, KeccakChannels, KeccakSpec, Structure, TableBuilder, gpow, keccak_call,
+    keccak_component, verify_circuit,
+};
+
+fn sample_circuit_and_witness() -> (Circuit, CircuitWitness, [u8; 32]) {
+    let mut channels = Channels::default();
+    let public_channel = channels.fresh();
+    let wire_channel = channels.fresh();
+    let keccak_channels = KeccakChannels::new(&mut channels);
+
+    let rows = 4u64;
+    let mut mul_tb = TableBuilder::new("clean_mul", rows);
+    let bits = mul_tb.log_height();
+    let idx = mul_tb.structure("idx", Structure::gpow_index(0, 1, bits));
+    let a = mul_tb.committed("a");
+    let b = mul_tb.committed("b");
+    let c = mul_tb.committed("c");
+    mul_tb.constrain(&(&a * &b + c.clone()));
+    mul_tb.push("prod", vec![Expr::constant(wire_channel), idx, c.clone()]);
+    let mul_table = mul_tb.build();
+
+    let mut hash_tb = TableBuilder::new("clean_hash", 1);
+    let req = hash_tb.structure("req", Structure::constant(gpow(1)));
+    let vals: [Expr; 4] = hash_tb.committed_array("v");
+    let out: [Expr; 16] = hash_tb.committed_array("out");
+    for (i, v) in vals.iter().enumerate() {
+        hash_tb.pull(
+            "read_prod",
+            vec![Expr::constant(wire_channel), Expr::constant(gpow(i as u64)), v.clone()],
+        );
+    }
+    let input: [Expr; 25] = std::array::from_fn(|i| match i {
+        0..=3 => vals[i].clone(),
+        4 => Expr::constant(K(0x01)),
+        16 => Expr::constant(K(0x8000_0000_0000_0000)),
+        _ => Expr::zero(),
+    });
+    keccak_call(
+        &mut hash_tb,
+        &keccak_channels,
+        "hash_prods",
+        &req,
+        &input,
+        &CallOutput::Wide(Box::new(out.clone())),
+        None,
+    );
+    hash_tb.pull(
+        "public",
+        vec![
+            Expr::constant(public_channel),
+            out[0].clone(),
+            out[1].clone(),
+            out[2].clone(),
+            out[3].clone(),
+        ],
+    );
+    let hash_table = hash_tb.build();
+
+    let keccak_table = keccak_component(&keccak_channels, 1);
+    let circuit = Circuit {
+        name: "clean_roundtrip_toy".into(),
+        tables: vec![mul_table, hash_table, keccak_table],
+        keccak: KeccakSpec {
+            table: 2,
+            channels: keccak_channels,
+        },
+        public_channel,
+    };
+
+    let mut witness = CircuitWitness::zeros(&circuit);
+    let pairs = [(3u64, 5u64), (7, 11), (13, 17), (19, 23)];
+    let mut prods = [0u64; 4];
+    for (row, &(x, y)) in pairs.iter().enumerate() {
+        let z = (K(x) * K(y)).0;
+        prods[row] = z;
+        witness.tables[0].set(row, &a, x);
+        witness.tables[0].set(row, &b, y);
+        witness.tables[0].set(row, &c, z);
+    }
+    let mut k_in = [0u64; 25];
+    k_in[..4].copy_from_slice(&prods);
+    k_in[4] = 0x01;
+    k_in[16] = 0x8000_0000_0000_0000;
+    let k_out = witness.keccak(gpow(1).0, k_in, true, false);
+    for i in 0..4 {
+        witness.tables[1].set(0, &vals[i], prods[i]);
+    }
+    for i in 0..16 {
+        witness.tables[1].set(0, &out[i], k_out[i]);
+    }
+    witness.finish_keccak(&circuit);
+
+    let mut public_input = [0u8; 32];
+    for i in 0..4 {
+        public_input[i * 8..(i + 1) * 8].copy_from_slice(&k_out[i].to_le_bytes());
+    }
+
+    (circuit, witness, public_input)
+}
+
+#[test]
+fn lcir_roundtrip_prove_and_verify() {
+    let (circuit, witness, public_input) = sample_circuit_and_witness();
+    let circuit_bytes = encode_circuit(&circuit).expect("encode circuit");
+    let decoded_circuit = decode_circuit(&circuit_bytes).expect("decode circuit");
+    assert_eq!(decoded_circuit, circuit);
+    assert_eq!(decoded_circuit.fiat_shamir_iv(), circuit.fiat_shamir_iv());
+
+    let witness_bytes = encode_witness(&circuit, &witness, &public_input).expect("encode witness");
+    let (decoded_witness, decoded_pi) = decode_witness(&decoded_circuit, &witness_bytes).expect("decode witness");
+    assert_eq!(decoded_pi, public_input);
+
+    check(&decoded_circuit, &decoded_witness, &decoded_pi).expect("witness checks");
+    let (proof, _) = prove(&decoded_circuit, &decoded_witness, &decoded_pi, 1).expect("proves");
+    verify_circuit(&decoded_circuit, &decoded_pi, &proof).expect("verifies");
+}
+
+#[test]
+fn lcir_rejects_bad_magic_and_trailing_bytes() {
+    let (circuit, witness, public_input) = sample_circuit_and_witness();
+    let mut circuit_bytes = encode_circuit(&circuit).unwrap();
+    let mut bad_magic = circuit_bytes.clone();
+    bad_magic[0] = b'X';
+    assert_eq!(decode_circuit(&bad_magic), Err(CleanError::BadMagic));
+
+    circuit_bytes.push(0);
+    assert_eq!(decode_circuit(&circuit_bytes), Err(CleanError::TrailingBytes(1)));
+
+    let mut witness_bytes = encode_witness(&circuit, &witness, &public_input).unwrap();
+    witness_bytes.pop();
+    assert_eq!(
+        decode_witness(&circuit, &witness_bytes).unwrap_err(),
+        CleanError::UnexpectedEof
+    );
+}

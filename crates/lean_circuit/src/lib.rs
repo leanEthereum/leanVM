@@ -8,6 +8,7 @@
 //! The programs are circuits of their own, each with the witness it takes: leanXMSS, leanSPHINCS and leanDA.
 
 mod check;
+pub mod clean;
 pub mod programs;
 mod prove;
 pub mod recursion;
