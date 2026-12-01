@@ -17,15 +17,15 @@ section
 /-!
 # Completeness for a prover that is the specification at a witness
 
-The completeness theorem (`LeanVM.completeness_holds`) is proved for a prover that chooses a
+Completeness on a fixed statement (`LeanVM.fixedCompleteness_holds`) is proved for a prover that chooses a
 witness classically (`honestComp`). Its proof needs of the prover only that, on the executions it
 speaks of, it is the specification's honest prover (`Rom.honestComp?` at leanVM's seed and
 program, with the strategy `leanVmProver prog s ρ (stackOf prog s w)`) at some witness `w` at
 sizes `s` that is honest (`HonestFor`). Here it is restated for any such prover `A`:
 
 * `completeness_of_spec`: if on every valid execution within the cap, at a valid rate, `A` is the
-  specification at an honest witness, then the body of `LeanVM.Completeness` holds for `A`, with
-  the same bound `2^-256` (`completenessRpm_at`, `completenessRpm_le`).
+  specification at an honest witness, then the body of `LeanVM.FixedCompleteness` holds for `A`,
+  with the same bound `2^-256` (`completenessRpm_at`, `completenessRpm_le`).
 
 The prover may make no proof (`none`); the experiments count that a rejection. The verifier
 rejects the empty proof too, once it has its seed (`verifierWithHash_empty`), so in distribution an experiment is the one with the empty
@@ -102,7 +102,7 @@ def SpecOnValid (A : HonestProverWithHash) : Prop :=
         (leanVmProver prog s ρ (stackOf prog s w)) fuel
 
 /-- **Completeness for a prover that is the specification at an honest witness**: the body of
-`LeanVM.Completeness` for `A`. No proof is a rejection, as the empty proof's is
+`LeanVM.FixedCompleteness` for `A`. No proof is a rejection, as the empty proof's is
 (`noProof_evalDistEq`). -/
 theorem completeness_of_spec (A : HonestProverWithHash) (hA : SpecOnValid A) :
     ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ),
@@ -133,8 +133,8 @@ section
 `LeanVM.Prover.prove`, the statement's executable honest prover with the oracle calls, is the
 specification's honest prover at the execution's witness (`prove_eq_honestComp`, from
 `corr_honestScript`, `LeanVM/Prover/Assemble.lean`), so the completeness theorem for such a prover
-(`completeness_of_spec`, `LeanVM/Prover/EndChild.lean`) proves the end statement
-`LeanVM.completeness_holds : Completeness`. The guest's, `GuestChildComplete`, is in
+(`completeness_of_spec`, `LeanVM/Prover/EndChild.lean`) proves
+`LeanVM.fixedCompleteness_holds : FixedCompleteness`. The guest's, `GuestChildComplete`, is in
 `EndChild.lean`.
 -/
 
@@ -191,10 +191,10 @@ open LeanVM.Prover
 theorem completenessWithHash_holds : CompletenessWithHash :=
   completeness_of_spec LeanVM.proverWithHash specOnValid_prove_honest
 
-/-- **Completeness holds** (in the random-permutation model), for the honest prover
-`LeanVM.Prover.prove`: its experiment is the one with the two calls
+/-- **Completeness on a fixed statement holds** (in the random-permutation model), for the honest
+prover `LeanVM.Prover.prove`: its experiment is the one with the two calls
 (`completeness_of_withHash`). -/
-theorem completeness_holds : Completeness :=
+theorem fixedCompleteness_holds : FixedCompleteness :=
   completeness_of_withHash completenessWithHash_holds
 
 end LeanVM

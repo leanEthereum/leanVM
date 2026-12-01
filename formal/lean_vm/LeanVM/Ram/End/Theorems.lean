@@ -31,7 +31,6 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
       (guestWitnessDecoder := compile PD) where
   leanVmKnowledgeSoundness := knowledgeSoundness_of_facts FE hS
   leanVmCompleteness := LeanVM.completeness_holds
-  leanVmAdaptiveCompleteness := LeanVM.adaptiveCompleteness_holds
   guestKnowledgeSoundness := guestKnowledge_of_decode FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds

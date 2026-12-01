@@ -578,7 +578,7 @@ section
 # The leanVM front page, locked: completeness
 
 Statement locks of `LeanVM/Protocol/LeanVM.lean`: completeness in the two-oracle random-oracle
-model (a step of the proof of `LeanVM.Completeness`, locked in `LeanVMTests.Protocol.Typed`)
+model (a step of the proof of `LeanVM.FixedCompleteness`, locked in `LeanVMTests.Protocol.Typed`)
 and its numbers, with the axioms each depends on. Knowledge soundness is locked in
 `LeanVMTests.Protocol.Typed`.
 -/
@@ -643,7 +643,7 @@ example : verifierPermCalls = 13708 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundness transcriptExtractor := knowledgeSoundness_holds
 
-example : Completeness := completeness_holds
+example : FixedCompleteness := fixedCompleteness_holds
 
 /--
 info: 'LeanVM.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -651,9 +651,9 @@ info: 'LeanVM.knowledgeSoundness_holds' depends on axioms: [propext, Classical.c
 #guard_msgs in #print axioms knowledgeSoundness_holds
 
 /--
-info: 'LeanVM.completeness_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'LeanVM.fixedCompleteness_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms completeness_holds
+#guard_msgs in #print axioms fixedCompleteness_holds
 
 /--
 info: 'LeanVM.Guest.Budget.guest_child_complete' depends on axioms: [propext, Classical.choice, Quot.sound]

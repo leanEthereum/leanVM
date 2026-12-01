@@ -4,6 +4,7 @@ public import Statement.Theorems
 public import Statement.Corollaries
 public import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.EndExecFinal
+public import LeanVM.Protocol.EndToEnd.Complete.Adaptive
 
 public section
 
@@ -35,6 +36,7 @@ theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM
     · exact Or.inr hc
   guestProverComplete s w hrel hlim :=
     (h.guestExecutionComplete s w hrel hlim).imp_left fun ⟨_, he, hv, hsz⟩ _ hρ ↦
-      LeanVM.Guest.EndExec.guestProve_complete he hv hsz hρ h.leanVmCompleteness
+      LeanVM.Guest.EndExec.guestProve_complete he hv hsz hρ
+        (LeanVM.fixedCompleteness_of_completeness h.leanVmCompleteness)
 
 end

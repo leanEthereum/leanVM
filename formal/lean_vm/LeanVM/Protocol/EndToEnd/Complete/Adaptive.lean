@@ -13,9 +13,9 @@ import LeanVM.Protocol.LeanIsa.Complete
 /-!
 # Adaptive completeness
 
-`LeanVM.adaptiveCompleteness_holds : AdaptiveCompleteness` (`Statement/LeanVm.lean`): an
-adversary querying `π` and `π⁻¹` chooses the statement, the execution and the rate. The proof is
-that of `completeness_holds` with the adversary in front:
+`LeanVM.completeness_holds : Completeness` (`Statement/LeanVm.lean`): an adversary querying `π`
+and `π⁻¹` chooses the statement, the execution and the rate. The proof is that of
+`fixedCompleteness_holds` with the adversary in front:
 
 * the experiment is, in distribution, the adversary's run followed by the honest prover and the
   verifier with the two calls (`adaptiveExperiment_evalDistEq`), no proof the empty proof
@@ -30,10 +30,10 @@ that of `completeness_holds` with the adversary in front:
   `Q + completenessQueries` queries raises it by at most `missK 27 ^ 2^35`
   (`Rom.prEvent_romExperiment_le_powPot`).
 
-The bound is `adaptiveCompletenessBound Q` (`adaptiveError_le`); it is at most `2^-256`
-at `Q = 0` (`adaptiveCompletenessBound_zero_le`), so adaptive completeness implies completeness
-(`completeness_of_adaptiveCompleteness`), and below `1` for `Q ≤ 2^252`
-(`adaptiveCompletenessBound_lt_one`).
+The bound is `completenessBound Q` (`adaptiveError_le`); it is at most `2^-256` at `Q = 0`
+(`completenessBound_zero_le`), so completeness implies completeness on a fixed statement
+(`fixedCompleteness_of_completeness`), and below `1` for `Q ≤ 2^252`
+(`completenessBound_lt_one`).
 -/
 
 open OracleComp OracleSpec
@@ -163,12 +163,10 @@ def proveThenVerify? (c : CompletenessChoice) : OracleComp KeccakCalls Bool := d
 /-- The prover then the verifier over `π`, against the lazy permutation, is `proveThenVerify?`
 against the model's answers to the two calls. -/
 private theorem lazy_proveThenVerify (c : CompletenessChoice) :
-    simulateQ lazyRandomPermutationOracles (do
-        match ← Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35) with
-        | none => pure false
-        | some proof => leanVmVerifier queryPermutation c.program c.input proof) =
+    simulateQ lazyRandomPermutationOracles (proveAndVerify c.program c.input
+        (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35))) =
       simulateQ keccakCallsOverRandomPermutation (proveThenVerify? c) := by
-  rw [← simulateQ_lazy_keccakCallsOverQueryPermutation, proveThenVerify?, prover_queryPermutation]
+  rw [proveAndVerify, ← simulateQ_lazy_keccakCallsOverQueryPermutation, proveThenVerify?, prover_queryPermutation]
   congr 1
   rw [simulateQ_bind]
   congr 1
@@ -178,25 +176,17 @@ private theorem lazy_proveThenVerify (c : CompletenessChoice) :
 /-- The experiment's body on a choice `c` is `(c, ·)` mapped over the verdict. -/
 private theorem bind_return_choice_eq (c : CompletenessChoice) :
     (do
-      let accepted ← match ← Prover.prove queryPermutation c.program c.input c.execution c.ρ
-          (2 ^ 35) with
-        | none => pure false
-        | some proof => leanVmVerifier queryPermutation c.program c.input proof
+      let accepted ← proveAndVerify c.program c.input
+        (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35))
       return (c, accepted) : OracleComp RandomPermutationOracles (CompletenessChoice × Bool)) =
-    (fun v ↦ (c, v)) <$> (do
-      match ← Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35) with
-      | none => pure false
-      | some proof => leanVmVerifier queryPermutation c.program c.input proof) := by
-  rw [map_bind]
-  congr 1
-  funext x
-  cases x <;> simp only [map_pure, bind_pure_comp]
+    (fun v ↦ (c, v)) <$> proveAndVerify c.program c.input
+      (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35)) :=
+  bind_pure_comp _ _
 
 /-- **The experiment over `π` is the adversary's run, then the honest prover and the verifier with
 the two calls.** -/
 private theorem adaptiveExperiment_eq (B : CompletenessAdversary) :
-    adaptiveCompletenessExperiment B (fun c ↦
-        Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35)) =
+    completenessExperiment B =
       (simulateQ loggedRandomPermutationOracles B).run ([], []) >>= fun p ↦
         (fun v ↦ (p.1, v)) <$>
           (simulateQ keccakCallsOverRandomPermutation (proveThenVerify? p.1)).run' p.2.1 := by
@@ -206,7 +196,7 @@ private theorem adaptiveExperiment_eq (B : CompletenessAdversary) :
           (simulateQ lazyRandomPermutationOracles (f p.1)).run' p.2 := by
     intro f
     simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
-  rw [adaptiveCompletenessExperiment, runWithRandomPermutation, hsplit,
+  rw [completenessExperiment, runWithRandomPermutation, hsplit,
     ← logged_run_forget B [] [], bind_map_left]
   refine bind_congr fun p ↦ ?_
   dsimp only
@@ -218,8 +208,7 @@ private theorem adaptiveExperiment_eq (B : CompletenessAdversary) :
 /-- **The experiment over `π` is, in distribution, the adversary then `proveThenVerify`**: no
 proof is a rejection, as the empty proof's is (`noProof_evalDistEq`). -/
 theorem adaptiveExperiment_evalDistEq (B : CompletenessAdversary) :
-    adaptiveCompletenessExperiment B (fun c ↦
-        Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35)) =ᵈ
+    completenessExperiment B =ᵈ
       Prod.fst <$> runAdversaryThen B proveThenVerify := by
   rw [adaptiveExperiment_eq]
   have hR : Prod.fst <$> runAdversaryThen B proveThenVerify =
@@ -248,22 +237,22 @@ theorem inv_two_pow_add_self (n : ℕ) :
 
 /-- The bound where `Q + 2^52 ≤ 2^a` and `Q + 2^82 ≤ 2^b`: at most
 `2^-(320 - a) + 2^-(508 - 2b)`. -/
-private theorem adaptiveCompletenessBound_le_of {Q a b : ℕ} (ha : Q + 2 ^ 52 ≤ 2 ^ a)
+private theorem completenessBound_le_of {Q a b : ℕ} (ha : Q + 2 ^ 52 ≤ 2 ^ a)
     (ha' : a ≤ 320) (hb : Q + 2 ^ 82 ≤ 2 ^ b) (hb' : 2 * b ≤ 508) :
-    adaptiveCompletenessBound Q ≤ (2 : ℝ≥0∞)⁻¹ ^ (320 - a) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * b) := by
+    completenessBound Q ≤ (2 : ℝ≥0∞)⁻¹ ^ (320 - a) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * b) := by
   have ha2 : (Q + 2 ^ 52 : ℝ≥0∞) ≤ 2 ^ a := by exact_mod_cast ha
   have hb2 : (Q + 2 ^ 82 : ℝ≥0∞) ≤ 2 ^ b := by exact_mod_cast hb
-  calc adaptiveCompletenessBound Q
+  calc completenessBound Q
       ≤ (2 : ℝ≥0∞) ^ a * (2 : ℝ≥0∞)⁻¹ ^ 320 + ((2 : ℝ≥0∞) ^ b) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 508 := by
-        unfold adaptiveCompletenessBound
+        unfold completenessBound
         gcongr
     _ = (2 : ℝ≥0∞)⁻¹ ^ (320 - a) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * b) := by
         rw [← pow_mul, mul_comm b 2, ← two_pow_mul_inv_pow a (320 - a), Nat.add_sub_cancel' ha',
           ← two_pow_mul_inv_pow (2 * b) (508 - 2 * b), Nat.add_sub_cancel' hb']
 
 /-- **The bound is at most `2^-256` at `Q = 0`.** -/
-theorem adaptiveCompletenessBound_zero_le : adaptiveCompletenessBound 0 ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  refine (adaptiveCompletenessBound_le_of (a := 52) (b := 82) (by norm_num) (by norm_num)
+theorem completenessBound_zero_le : completenessBound 0 ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
+  refine (completenessBound_le_of (a := 52) (b := 82) (by norm_num) (by norm_num)
     (by norm_num) (by norm_num)).trans ?_
   calc (2 : ℝ≥0∞)⁻¹ ^ (320 - 52) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * 82)
       ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 + (2 : ℝ≥0∞)⁻¹ ^ 257 :=
@@ -271,12 +260,12 @@ theorem adaptiveCompletenessBound_zero_le : adaptiveCompletenessBound 0 ≤ (2 :
     _ = (2 : ℝ≥0∞)⁻¹ ^ 256 := inv_two_pow_add_self 256
 
 /-- **The bound is below `1` for `Q ≤ 2^252`.** -/
-theorem adaptiveCompletenessBound_lt_one {Q : ℕ} (hQ : Q ≤ 2 ^ 252) :
-    adaptiveCompletenessBound Q < 1 := by
+theorem completenessBound_lt_one {Q : ℕ} (hQ : Q ≤ 2 ^ 252) :
+    completenessBound Q < 1 := by
   have h : ∀ k ≤ 252, Q + 2 ^ k ≤ 2 ^ 253 := fun k hk ↦ by
     rw [pow_succ, mul_two]
     exact Nat.add_le_add hQ (Nat.pow_le_pow_right two_pos hk)
-  refine (adaptiveCompletenessBound_le_of (h 52 (by norm_num)) (by norm_num) (h 82 (by norm_num))
+  refine (completenessBound_le_of (h 52 (by norm_num)) (by norm_num) (h 82 (by norm_num))
     (by norm_num)).trans_lt ?_
   calc (2 : ℝ≥0∞)⁻¹ ^ (320 - 253) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * 253)
       ≤ (2 : ℝ≥0∞)⁻¹ ^ 2 + (2 : ℝ≥0∞)⁻¹ ^ 2 :=
@@ -289,7 +278,7 @@ theorem adaptiveCompletenessBound_lt_one {Q : ℕ} (hQ : Q ≤ 2 ^ 252) :
 theorem adaptiveError_le (Q : ℕ) :
     ((Q + completenessQueries (2 ^ 35) : ℕ) : ℝ≥0∞) * missK 27 ^ (2 ^ 35) +
         rpmError (Q + completenessPermCalls (2 ^ 35)) ≤
-      adaptiveCompletenessBound Q := by
+      completenessBound Q := by
   have hq : completenessQueries (2 ^ 35) ≤ 2 ^ 52 := by norm_num [completenessQueries]
   have hp : completenessPermCalls (2 ^ 35) ≤ 2 ^ 82 := by
     norm_num [completenessPermCalls, completenessQueries]
@@ -297,7 +286,7 @@ theorem adaptiveError_le (Q : ℕ) :
     exact_mod_cast Nat.add_le_add_left hq Q
   have hp' : ((Q + completenessPermCalls (2 ^ 35) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
     exact_mod_cast Nat.add_le_add_left hp Q
-  rw [adaptiveCompletenessBound, rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
+  rw [completenessBound, rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
     mul_comm _ (_ ^ 2)]
   exact add_le_add (mul_le_mul' hq' missK_pow_le)
     (mul_le_mul' (pow_le_pow_left₀ bot_le hp' 2) le_rfl)
@@ -311,26 +300,21 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.EndToEn
 open LeanVM.Rpm
 open Common (RandomPermutationOracles queryPermutation lazyRandomPermutationOracles)
 
-/-- **Adaptive completeness holds** (in the random-permutation model), for the honest prover
+/-- **Completeness holds** (in the random-permutation model), for the honest prover
 `LeanVM.Prover.prove`. -/
-theorem adaptiveCompleteness_holds : AdaptiveCompleteness := by
+theorem completeness_holds : Completeness := by
   intro B Q hB
-  -- the choice is valid
-  let good : CompletenessChoice → Prop := fun c ↦ ValidExecution c.program c.input c.execution ∧
-    c.execution.committedSize ≤ 2 ^ 30 ∧ 1 ≤ c.ρ ∧ c.ρ ≤ 4
   -- the statement's event
-  let E : CompletenessChoice × Bool → Prop := fun z ↦
-    ValidExecution z.1.program z.1.input z.1.execution ∧ z.1.execution.committedSize ≤ 2 ^ 30 ∧
-      1 ≤ z.1.ρ ∧ z.1.ρ ≤ 4 ∧ z.2 = false
+  let E : CompletenessChoice × Bool → Prop := fun z ↦ z.1.Valid ∧ z.2 = false
   rw [(adaptiveExperiment_evalDistEq B).prEvent_eq, prEvent_map]
   obtain ⟨A, hA, h1⟩ := rpmRun_le_det hB proveThenVerify E
   obtain ⟨A', hA', h2⟩ := detRun_le_rom A proveThenVerify duplexVm_proveThenVerify hA
     isWeightBound_proveThenVerify E
   have hE : (fun w : (CompletenessChoice × Bool) × KeccakCalls.QueryCache ↦ E w.1) =
-      fun w ↦ good w.1.1 ∧ w.1.2 = false :=
-    funext fun w ↦ propext (by simp only [E, good, and_assoc])
+      fun w ↦ w.1.1.Valid ∧ w.1.2 = false :=
+    rfl
   have h3 := Rom.prEvent_romExperiment_le_powPot (bits := 27) (fuel := 2 ^ 35) (by norm_num)
-    (by norm_num) A' proveThenVerify hA' isTotalQueryBound_proveThenVerify good
+    (by norm_num) A' proveThenVerify hA' isTotalQueryBound_proveThenVerify CompletenessChoice.Valid
     fun ℓ c hc _ hrej ↦ by
       rw [proveThenVerify_valid hc.1 hc.2.1 hc.2.2, simulateQ_bind] at hrej
       obtain ⟨π, hπ, hrej⟩ := Option.bind_eq_some_iff.mp hrej
@@ -340,25 +324,24 @@ theorem adaptiveCompleteness_holds : AdaptiveCompleteness := by
   rw [← hE, ← prEvent_map, ← romStep_eq] at h3
   exact h1.trans (h2.trans ((add_le_add h3 le_rfl).trans (adaptiveError_le Q)))
 
-/-- **Adaptive completeness implies completeness**: the adversary that outputs the statement,
-the execution and the rate without a query, at `Q = 0`, where the bound is at most `2^-256`. -/
-theorem completeness_of_adaptiveCompleteness (h : AdaptiveCompleteness) : Completeness := by
+/-- **Completeness implies completeness on a fixed statement**: the adversary that outputs the
+statement, the execution and the rate without a query, at `Q = 0`, where the bound is at most
+`2^-256`. -/
+theorem fixedCompleteness_of_completeness (h : Completeness) : FixedCompleteness := by
   intro program input execution ρ hv hcap hρ
-  have hexp : adaptiveCompletenessExperiment (pure ⟨program, input, execution, ρ⟩) (fun choice ↦
-      Prover.prove queryPermutation choice.program choice.input choice.execution choice.ρ
-        (2 ^ 35)) =
-      (fun v ↦ (⟨program, input, execution, ρ⟩, v)) <$> completenessExperiment program input
-        (Prover.prove queryPermutation program input execution ρ (2 ^ 35)) := by
-    unfold adaptiveCompletenessExperiment completenessExperiment Common.runWithRandomPermutation
+  have hexp : completenessExperiment (pure ⟨program, input, execution, ρ⟩) =
+      (fun v ↦ (⟨program, input, execution, ρ⟩, v)) <$> Common.runWithRandomPermutation
+        (proveAndVerify program input
+          (Prover.prove queryPermutation program input execution ρ (2 ^ 35))) := by
+    unfold completenessExperiment Common.runWithRandomPermutation
     rw [pure_bind, StateT.run'_eq, StateT.run'_eq, Functor.map_map]
     refine (congrArg (fun X ↦ (fun x ↦ x.1) <$> (simulateQ lazyRandomPermutationOracles X).run [])
       (bind_return_choice_eq ⟨program, input, execution, ρ⟩)).trans ?_
     rw [simulateQ_map, StateT.run_map, Functor.map_map]
-    rfl
   have h0 := h (pure ⟨program, input, execution, ρ⟩) 0 trivial
   rw [hexp, prEvent_map] at h0
-  refine le_trans (le_of_eq ?_) (h0.trans adaptiveCompletenessBound_zero_le)
-  simp only [hv, hcap, hρ.1, hρ.2, true_and]
+  refine le_trans (le_of_eq ?_) (h0.trans completenessBound_zero_le)
+  simp only [CompletenessChoice.Valid, hv, hcap, hρ.1, hρ.2, true_and]
 
 end LeanVM
 

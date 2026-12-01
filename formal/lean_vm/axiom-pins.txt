@@ -6,10 +6,10 @@ LeanVM.corollaries_of_theorems
 LeanVM.knowledgeSoundness_holds
 LeanVM.soundnessRpmAS_le_statement
 LeanVM.completeness_holds
-LeanVM.adaptiveCompleteness_holds
-LeanVM.completeness_of_adaptiveCompleteness
-LeanVM.Rpm.adaptiveCompletenessBound_zero_le
-LeanVM.Rpm.adaptiveCompletenessBound_lt_one
+LeanVM.fixedCompleteness_holds
+LeanVM.fixedCompleteness_of_completeness
+LeanVM.Rpm.completenessBound_zero_le
+LeanVM.Rpm.completenessBound_lt_one
 LeanVM.CostMachine.knowledgeExtractorProgram_sound
 LeanVM.Ram.End.extractorComputedBy_eq
 LeanVM.Ram.End.extractor_price_le

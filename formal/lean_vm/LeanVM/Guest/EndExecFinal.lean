@@ -170,14 +170,14 @@ theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) 
 open OracleComp OracleSpec in
 /-- **The guest's prover makes the honest prover's proof of its execution**: where `guestExecution`
 returns `t`, `guestProve`'s proof is rejected or not made exactly as the honest prover's proof of
-`t` (`Completeness`), for any program `guest`. -/
+`t` (`FixedCompleteness`), for any program `guest`. -/
 theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : NodeWitness}
     {t : Execution guest} (he : guestExecution guest s w = .ok t)
     (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t)
-    (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hC : LeanVM.Completeness) :
+    (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hC : LeanVM.FixedCompleteness) :
     let input := PublicInput.ofDigest (statementDigest (deployedIv guest) s)
-    Pr{let accepted ← completenessExperiment guest input
-        (guestProve Common.queryPermutation guest s w ρ (2 ^ 35))}[accepted = false] ≤
+    Pr{let accepted ← Common.runWithRandomPermutation (proveAndVerify guest input
+        (guestProve Common.queryPermutation guest s w ρ (2 ^ 35)))}[accepted = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   have hp : guestProve Common.queryPermutation guest s w ρ (2 ^ 35) =
       LeanVM.Prover.prove Common.queryPermutation guest

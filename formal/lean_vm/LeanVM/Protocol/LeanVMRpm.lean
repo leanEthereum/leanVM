@@ -2,7 +2,7 @@
   LeanVM.Protocol.LeanVMRpm
 
   The random-permutation model's transfer from the two-oracle random-oracle model, and the proof
-  of `LeanVM.Completeness` (`Statement/LeanVm.lean`); knowledge soundness is assembled from it in
+  of completeness on a fixed statement (`LeanVM.FixedCompleteness`); knowledge soundness is assembled from it in
   `LeanVM/Protocol/LeanVMRpmAS.lean`.
 -/
 
@@ -293,7 +293,7 @@ namespace LeanVM
 
 /-! ## The statements of `Statement/LeanVm.lean` -/
 
--- `LeanVM.completeness_holds`, for the statement's prover `LeanVM.Prover.prove`, is proved in
+-- `LeanVM.fixedCompleteness_holds`, for the statement's prover `LeanVM.Prover.prove`, is proved in
 -- `LeanVM/Prover/EndChild.lean` from `completeness_of_spec` (`LeanVM/Prover/EndChild.lean`).
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
