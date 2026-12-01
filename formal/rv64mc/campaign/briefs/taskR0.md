@@ -1,0 +1,20 @@
+# Raising `maxInputWords` to `2^24`, batch R0: scope (read-only)
+
+The user chose `maxInputWords = 2^24` (from `2^16`) for `SafeVerdict`, `BoolVerdict`, `CompleteVerdict` (`EndStatement.lean`), and wants it proved: all three end theorems (`Final/MainSpecWRProof.lean`, `Final/CompleteImage.lean`, `rv64_haltsSafely_image`) with no hypothesis at the new bound. This batch is the scope: no Lean edits, no commits. Write `campaign/scope-input-bound.md` in the main checkout's tree (uncommitted; the coordinator commits it) and a defence at `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runR0/DEFENCE.md`.
+
+## The measurement (production)
+
+The production guest (`guests/lean_ethereum.py`) compiles to `kbc = 19`: bytecode `16 * 2^19 = 2^23` words; real inputs are 8.41M to 8.44M words. Natively, under a simulated bump allocator, the guest's `main` allocates about 556 MB of the 1.48 GB heap (`0x20000000..0x78000000`): `Bytecode::new` 553.6 MB (the IV preimage 67 MB, `block_members`' 512 blocks of `2^14` words with 8 radix `counting_sort` copies each), proof decoding under 0.5 MB, `verify_execution` about 2.4 MB. Scripts and data: `scratchpad/measure/` (`ws/measure/src/main.rs`, `run.sh`, `words/*.words`).
+
+## Questions, in order
+
+1. **Worst case, the deciding question.** `BoolVerdict` needs no heap exhaustion on every input under `2^24` words that decodes (`decodeInput ≠ none`); `CompleteVerdict` on every program's bytecode with an accepted proof; `SafeVerdict` allows exit 2 and needs none. Bound rigorously, by reading `crates/verifier` (the `no_std` copy the image runs) and `guest/src/main.rs`, the bump heap use over **all** decodable inputs under `2^24` words: the worst bytecode (all nonzero words where the validity check, if it runs first, permits; the order of `is_valid_encoding` against the allocations), the worst proof (the stream and openings' `Vec`s from the parse, capacity growth, `collect`), and `verify_execution` with adversarial sizes (its checked bounds: `stack_log ≤ 30`, ≤ 512 claims, …). Confirm with native runs on synthetic worst-case inputs (the measure crate) where you can. Verdict per theorem: fits the 1.48 GB heap at `2^24`, or not; if `BoolVerdict` does not fit, the largest bound at which it does, and options.
+2. **Every use of the bound.** Grep `maxInputWords`, `2 ^ 16`, `2^16`, `65536`, `0x10000` and their consequences (`collect` counts below `2^16`, `Tb`, `nbMax`, `nb_le`, `64 * 2 ^ 16`, `MainSpecWR`, `CtxB`, `Bytecode::new`'s `min(len, 2^14)`, `u64` overflow arguments, `decodeInput_leafIndex`, the completeness glue, docstrings). For each: what changes at `2^24`, and whether it is a constant edit or a re-proof.
+3. **The budgets.** Today: parse `64` bytes per word, `Bytecode::new` `32 n + 58 + nbTail n` (`2100` per word), `walk` `wB` 974 MB (`verify_bus_balance` 850 MB of it), all in `Proof/MainB/Budget.lean`, `Proof/Bytecode/BytecodeNew*B.lean`, `Proof/WalkB/Defs.lean`, `Proof/Bus/BusBalB/Defs.lean`. Propose new budgets whose sum at the worst case of question 1 fits `heapEnd - heapStart`, each with the argument it needs (which loop invariants change), and which existing contracts' budgets are already closed forms in a size that stays valid.
+4. **Plan**: batches (R1, R2, …) with parallel tracks, what each re-proves, its size, and the order; the trusted change (one line plus docstrings) lands last, after the budgets are proved, so nothing is stated before it is provable. Name every proof the change of `maxInputWords` breaks (`lake build` cone: `python3 -I ../tools/deps.py cone FILE` from `formal/` if it applies to rv64mc; else grep importers).
+
+## Rules
+
+- Read-only on the repository except `campaign/scope-input-bound.md`. Native experiments in the scratchpad (`scratchpad/measure/` exists; the worktree `leanVM-t11` is detached at `cd0486e8e` and may be used for builds). No commits, pushes, git config changes.
+- Release builds under `timeout`; wait on PIDs, never `pgrep -f`; leave nothing running.
+- No em or en dashes; one paragraph per line in Markdown.
