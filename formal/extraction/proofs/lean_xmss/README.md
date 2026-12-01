@@ -60,7 +60,7 @@ They are total, and injective (`toDigest_inj`, `toMessage_inj`, `toPublicKey_inj
 
 ## To do: EthLib's specification
 
-The theorem's right-hand side is leanVM's own statement, `formal/Statement/LeanXmss.lean`. [#885](https://github.com/leanEthereum/leanVM/pull/885) replaces that statement by [EthLib](https://github.com/ethereum/EthLib)'s. When it lands, this theorem is to be restated against EthLib's verifier and the proofs repaired. `../lean_sphincs/README.md` says how EthLib's specifications differ in shape: bytes for little-endian bit vectors, `Vector` for functions on `Fin`, a hash on bytes for a permutation with the sponge around it.
+The theorem's right-hand side is leanVM's own statement, `formal/Statement/LeanXmss.lean`. [#918](https://github.com/leanEthereum/leanVM/pull/918) replaces that statement by [EthLib](https://github.com/ethereum/EthLib)'s. When it lands, this theorem is to be restated against EthLib's verifier and the proofs repaired. `../lean_sphincs/README.md` says how EthLib's specifications differ in shape: bytes for little-endian bit vectors, `Vector` for functions on `Fin`, a hash on bytes for a permutation with the sponge around it.
 
 ## What the proofs found
 

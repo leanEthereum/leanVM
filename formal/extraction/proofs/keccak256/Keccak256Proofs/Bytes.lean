@@ -92,7 +92,7 @@ theorem leNat_take (l : List UInt8) (k : ℕ) : leNat (l.take k) = leNat l % 256
       rw [show b.toNat + 256 * (M * q + r) = (b.toNat + 256 * r) + (256 * M) * q by ring,
         Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
 
-theorem digestBytes_length (d : LeanVM.Protocol.Digest) : (digestBytes d).length = 32 := by
+theorem digestBytes_length (d : LeanVM.Protocol.Digest256) : (digestBytes d).length = 32 := by
   simp [digestBytes, LeanVM.Protocol.KeccakHash.wordBytes, List.length_flatMap]
 
 theorem leNat_cons (b : UInt8) (l : List UInt8) : leNat (b :: l) = b.toNat + 256 * leNat l := rfl

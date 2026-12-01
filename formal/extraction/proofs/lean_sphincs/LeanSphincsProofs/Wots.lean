@@ -344,7 +344,7 @@ theorem codeword_eq (a : Array Std.U8 16#usize) :
   obtain ⟨s, hs, hsv⟩ := codeword_loop_eq x (fun n hn => by
     rw [hxn n hn, digitU8_val]
     exact Nat.mod_lt _ (by decide))
-  have hsum : s.val = TargetSum.sum (TargetSum.base2bDigits (toDigest a)) := by
+  have hsum : s.val = digitSum (TargetSum.base2bDigits (toDigest a)) := by
     rw [hsv, ← Fin.sum_univ_eq_sum_range (fun j => (x.val[j]!).val) 64]
     exact Finset.sum_congr rfl (fun i _ => hdig i)
   have hrun : wots.codeword a = ok (if s = 128#usize then some x else none) := by
@@ -354,7 +354,7 @@ theorem codeword_eq (a : Array Std.U8 16#usize) :
   have h128 : (128#usize).val = 128 := by decide
   by_cases hv : s = 128#usize
   · have hvalid : TargetSum.Valid (TargetSum.base2bDigits (toDigest a)) := by
-      show TargetSum.sum _ = targetSum
+      show digitSum _ = targetSum
       rw [← hsum, hv, h128]; rfl
     have hdec : TargetSum.decodeDigest (toDigest a) =
         some (TargetSum.base2bDigits (toDigest a)) := by
@@ -366,7 +366,7 @@ theorem codeword_eq (a : Array Std.U8 16#usize) :
     simp only [hv, ↓reduceIte, ofOption, Option.map_some]
     exact congrArg some (funext hdig)
   · have hinvalid : ¬ TargetSum.Valid (TargetSum.base2bDigits (toDigest a)) := by
-      show ¬ TargetSum.sum _ = targetSum
+      show ¬ digitSum _ = targetSum
       rw [← hsum]
       intro h
       exact hv ((UScalar.eq_equiv _ _).2 (by rw [h, h128]; rfl))

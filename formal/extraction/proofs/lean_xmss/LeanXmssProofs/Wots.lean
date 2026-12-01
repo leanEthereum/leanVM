@@ -369,9 +369,9 @@ theorem codeword_eq (a : Array Std.U8 16#usize) :
   have hvalid : ((Aeneas.Std.core.num.U128.from_le_bytes a).val / 2 ^ 116 = 0 ∧
       ∑ i ∈ Finset.range 58, (Aeneas.Std.core.num.U128.from_le_bytes a).val / 2 ^ (2 * i) % 4 = 106) ↔
       Codeword.Valid (toDigest a) := by
-    have hs : Codeword.sum (digestDigits (toDigest a)) =
+    have hs : digitSum (digestDigits (toDigest a) : Encoding) =
         ∑ i ∈ Finset.range 58, (toDigest a).toNat / 2 ^ (2 * i) % 4 := by
-      unfold Codeword.sum
+      unfold digitSum
       rw [← Fin.sum_univ_eq_sum_range (fun i => (toDigest a).toNat / 2 ^ (2 * i) % 4) 58]
       apply Finset.sum_congr rfl
       intro i _

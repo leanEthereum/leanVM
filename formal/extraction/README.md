@@ -150,4 +150,4 @@ Then `formal/extraction/repair.py extract crates/<crate>`, which fills the two l
 
 ## Versions
 
-The root `hax.toml` pins Charon, Aeneas, the Lean toolchain and the hax Lean library, and `hax.sh` pins `cargo-hax`. They move together: an Aeneas build fixes the Lean library its output needs, and that library fixes the Lean toolchain and Mathlib. The toolchain here is therefore the one Aeneas targets, v4.35.0, one behind the rest of `formal/`: Aeneas's Lean library does not compile on v4.36.0 (`AeneasMeta/BvEnumToBitVec.lean`), at the pinned build or at its latest. Move it when an Aeneas build does.
+The root `hax.toml` pins Charon, Aeneas, the Lean toolchain and the hax Lean library, and `hax.sh` pins `cargo-hax`. They move together: an Aeneas build fixes the Lean library its output needs, and that library fixes the Lean toolchain and Mathlib. The toolchain here is v4.36.0, the one `formal/` uses. Aeneas's Lean library at the pinned build does not compile on it, so each `lakefile.toml` takes that library from a fork carrying the fixes Aeneas made for v4.36.0. Return to Aeneas's own when the pinned build includes them.
