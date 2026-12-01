@@ -35,6 +35,7 @@ of `VerifierProgram.Reach p h₀` (`Iop.Statement.Verifier.RoundByRound`):
 * **round-by-round soundness** (`RbrSound p h₀ Lang ε`): the same with an unbounded extractor
   (WHIR: "if et is unbounded, then we omit the word knowledge"), which finds a witness exactly
   when the instance is in the language: a flip above the error implies `Lang`.
+* **round-by-round soundness of a reduction** (`RbrSoundRel p h₀ Lang Out ε T`), the extension of `RbrSound` to a program that returns the statement it reduces to: the state function (`StateFunctionRel`) has state `1` at a return only where the returned value satisfies the output relation `Out` (the ArkLib/WHIR reduction convention), and a return at state `0` counts `min 1 T` in the flip probability (`flipProbLead`), `T` the follower's allowance: the chance that whatever runs next flips within the same group of challenges. Like the discount for proofs of work, the allowance is an extension of WHIR's definition; it is how a group of challenges straddling two reductions (WHIR Theorem 7.5's last PIOP round with the batching challenge) is charged to the earlier one. At `Out` true and `T = 0` it is `RbrSound`.
 
 **Rounds.** A round is a maximal run of the verifier's challenges between two prover moves (and
 the openings among them, which are no moves): consecutive challenges with no prover message
@@ -91,6 +92,20 @@ noncomputable def flipProb (St : List Ev → Prop) (h₀ : List Ev) :
     | none => 0
   | _, l => if St l then 1 else 0
 
+open Classical in
+/-- **The flip probability with a follower's allowance** `T`: `flipProb`, except that a return at
+state `0` counts `min 1 T`, the probability that whatever runs after `q` flips within the same
+group of challenges. -/
+noncomputable def flipProbLead (St : List Ev → Prop) (T : ENNReal) (h₀ : List Ev) :
+    VerifierProgram α → List Ev → ENNReal
+  | sample k, l =>
+    (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, flipProbLead St T h₀ (k c) (l ++ [Ev.sample c])
+  | query i ps k, l => match answer (h₀ ++ l) i ps with
+    | some rows => flipProbLead St T h₀ (k rows) (l ++ [Ev.query rows])
+    | none => 0
+  | ret _, l => if St l then 1 else min 1 T
+  | _, l => if St l then 1 else 0
+
 end VerifierProgram
 
 /-- **A state function** of `p` run after `h₀`, for the language `Lang` (WHIR §3): the state is
@@ -134,6 +149,35 @@ def RbrSound (p : VerifierProgram α) (h₀ : List Ev) (Lang : Prop) (ε : List 
   ∃ S : StateFunction p h₀ Lang, ∀ {l : List Ev} {q : VerifierProgram α}, p.Reach h₀ l →
     (l = [] ∨ EndsMove l) → p.after l = some q → ¬ S.St l →
     ε l < grindDiscount l * VerifierProgram.flipProb S.St h₀ q l → Lang
+
+/-! ## Reductions -/
+
+/-- **A state function of a reduction** `p` run after `h₀`, from the language `Lang` to the output
+relation `Out` on its returned values: `StateFunction`, except that a return has state `1` only
+where its value satisfies `Out` (the reduction's full transcript at state `0` has a false output
+claim). At `Out` true it is a `StateFunction`. -/
+structure StateFunctionRel (p : VerifierProgram α) (h₀ : List Ev) (Lang : Prop) (Out : α → Prop)
+    where
+  /-- The state is `1` where `St` holds. -/
+  St : List Ev → Prop
+  /-- Empty transcript. -/
+  empty : St [] ↔ Lang
+  /-- The prover moves keep the state `0`. -/
+  move : ∀ {l : List Ev} {e : Ev}, p.Reach h₀ (l ++ [e]) → EndsMove [e] → ¬ St l →
+    ¬ St (l ++ [e])
+  /-- A return satisfying `Out` has state `1`. -/
+  full : ∀ {l : List Ev} {a : α}, p.Reach h₀ l → p.after l = some (.ret a) → Out a → St l
+
+/-- **Round-by-round soundness of a reduction** `p` run after `h₀`, from the language `Lang` to the
+output relation `Out`, with per-round errors `ε` after the discount and the follower's allowance
+`T`: `RbrSound` with a `StateFunctionRel`, a return at state `0` counting `min 1 T` in the flip
+probability (`flipProbLead`), the chance that whatever runs next flips within the same group of
+challenges. At `Out` true and `T = 0` it is `RbrSound`. -/
+def RbrSoundRel (p : VerifierProgram α) (h₀ : List Ev) (Lang : Prop) (Out : α → Prop)
+    (ε : List Ev → ENNReal) (T : ENNReal) : Prop :=
+  ∃ S : StateFunctionRel p h₀ Lang Out, ∀ {l : List Ev} {q : VerifierProgram α}, p.Reach h₀ l →
+    (l = [] ∨ EndsMove l) → p.after l = some q → ¬ S.St l →
+    ε l < grindDiscount l * VerifierProgram.flipProbLead S.St T h₀ q l → Lang
 
 end
 end Iop

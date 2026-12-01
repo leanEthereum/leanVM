@@ -1,8 +1,8 @@
 # The interactive oracle proof toolkit between `common` and the schemes built on it: the verifier
 # language and its run on a proof, its round-by-round calculus, the prover's scripts, the stack
-# claims, and the interfaces a polynomial commitment scheme (`PolyCommitment`) and a polynomial IOP
-# (`Reduction`) meet. `pcs` (stacked WHIR, a `PolyCommitment`) and `snark` (the compiler) require it;
-# neither requires the other.
+# claims, the interfaces a polynomial commitment scheme (`PolyCommitment`) and a polynomial IOP
+# (`Reduction`) meet, and claim reductions (`ClaimReduction`) and their composition. `pcs` (stacked
+# WHIR, a `PolyCommitment`) and `snark` (the compiler) require it; neither requires the other.
 name = "iop"
 version = "0.1.0"
 defaultTargets = ["IopStatement", "IopProofs"]

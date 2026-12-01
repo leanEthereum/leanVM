@@ -14,7 +14,7 @@ One Lake project per component, each with its statement (`Statement/`: definitio
 |---|---|
 | `common` | Keccak-256, the random-permutation model, the fields, the duplex sponge and the Merkle openings, the grinding rule, the SUF-CMA game, what the hash-based signatures share |
 | `cost` | the cost machine, a RAM over natural numbers with prices, and `ram_compile`, the compiler of Lean definitions to its programs (the knowledge extractor is compiled in `zkvm`, the guest decoder in `guest`) |
-| `iop` | the interactive oracle proof toolkit: the verifier language and its run on a proof, its round-by-round language and calculus, the prover's scripts, the stack claims, and the interfaces a polynomial IOP (`Reduction`) and a polynomial commitment scheme (`PolyCommitment`) meet |
+| `iop` | the interactive oracle proof toolkit: the verifier language and its run on a proof, its round-by-round language and calculus, the prover's scripts, the stack claims, the interfaces a polynomial IOP (`Reduction`) and a polynomial commitment scheme (`PolyCommitment`) meet, and claim reductions (`ClaimReduction`) with their round-by-round soundness between relations and their composition |
 | `isa` | the leanISA machine and its executor: nothing about proofs |
 | `pcs` | the polynomial commitment scheme: the stacked WHIR opening with ring switching, its completeness and round-by-round knowledge soundness, and stacked WHIR as `iop`'s `PolyCommitment` |
 | `snark` | the generic SNARK: PIOP + PCS -> SNARK (the polynomial IOP compiler over any `iop` polynomial commitment scheme, the Fiat-Shamir transform of a compiled IOP with its knowledge soundness and completeness), PIOP building blocks, the M3 model |

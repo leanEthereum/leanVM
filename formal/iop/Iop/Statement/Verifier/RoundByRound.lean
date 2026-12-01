@@ -31,6 +31,7 @@ round-by-round soundness contract on it.
   (`Script.lean`) after the history `h`, the challenge drawn after a history
   `h'` being `chal h'`; completeness statements quantify over every `chal`, and
   `VerifierProgram.AlwaysAccepts p S` says `S` makes `p` accept for every `chal`.
+* `VerifierProgram.MayReturnFrom p l`: the round from `l` may return, some events with no prover move among them leading from `l` to a return.
 * `Spec p Pre Post εmax L T`: a specification of the sub-program `p` run after any history `h₀`.
   It carries a doom predicate `D h₀ l` on the local history ("the prover has lost") and an
   escape potential `V h₀ l ≤ 1`, an upper bound on the probability, over the challenges still to
@@ -162,6 +163,11 @@ empty history accepts for every choice of the verifier's challenges, perfect int
 completeness. -/
 def AlwaysAccepts {β : Type} (p : VerifierProgram Bool) (S : Iop.Prover.Script β) : Prop :=
   ∀ chal : List Ev → E, p.interact chal S [] = some true
+
+/-- **The round from `l` may return**: some events after `l` with no prover move among them (only
+challenges and openings) reach a return of `p`. -/
+def MayReturnFrom (p : VerifierProgram α) (l : List Ev) : Prop :=
+  ∃ m a, (∀ e ∈ m, ¬ EndsMove [e]) ∧ p.after (l ++ m) = some (.ret a)
 
 end VerifierProgram
 
