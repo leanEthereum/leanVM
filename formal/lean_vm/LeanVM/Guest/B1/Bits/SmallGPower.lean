@@ -34,10 +34,6 @@ the running product `asgAcc j`), the check, and its honest valuation (`asg_holds
 
 namespace LeanVM.Guest.B1
 
-
-
-open LeanVM.Core
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

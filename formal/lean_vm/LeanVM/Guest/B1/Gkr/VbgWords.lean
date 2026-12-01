@@ -24,8 +24,6 @@ radix-four layers' trees, `KL`; its loop's per iteration, `K8`); `vbgMax fs W`, 
 
 namespace LeanVM.Guest.B1.Tables
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory

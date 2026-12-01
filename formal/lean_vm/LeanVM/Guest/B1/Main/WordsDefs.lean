@@ -17,11 +17,10 @@ public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core.Memory
 
 @[expose] public section
 

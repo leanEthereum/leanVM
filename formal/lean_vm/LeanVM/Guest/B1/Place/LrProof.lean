@@ -34,8 +34,6 @@ memory holding their words (`lr_relAtIn_pure_uniform`, `lr_guarded_uniform`).
 
 namespace LeanVM.Guest.B1
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir

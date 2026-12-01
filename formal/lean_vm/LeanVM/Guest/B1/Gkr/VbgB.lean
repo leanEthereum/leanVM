@@ -26,8 +26,6 @@ frame), and the frames of its conditional calls (`flat_completeAtOutTB`).
 
 namespace LeanVM.Guest.B1.Tables
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)

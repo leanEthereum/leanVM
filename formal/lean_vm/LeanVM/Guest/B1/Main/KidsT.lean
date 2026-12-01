@@ -26,11 +26,7 @@ from an iteration on, its frames at any `fp` and the rest at any `c` past them, 
 
 namespace LeanVM.Guest.Memory
 
-
-open LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Core.Memory
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -75,7 +71,7 @@ theorem RelAtInT.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : Fn
   let ⟨t, ht, _⟩ := h
   ⟨t, ht⟩
 
-theorem RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
+theorem _root_.LeanVM.Core.Memory.RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn P fs cert rd R D fp n f args rets) :
     RelAtInT P fs cert rd R D fp n f args rets fun _ => True :=
   let ⟨t, ht⟩ := h

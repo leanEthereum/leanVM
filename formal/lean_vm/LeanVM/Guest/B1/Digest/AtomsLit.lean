@@ -10,7 +10,7 @@ module
 public meta import LeanVM.Guest.Ref.Elab
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Core
-public import LeanVM.Guest.ExecCore
+public import LeanVM.Guest.CoreMode.HeapBase
 
 /-!
 # A loop helper's atoms, as a literal

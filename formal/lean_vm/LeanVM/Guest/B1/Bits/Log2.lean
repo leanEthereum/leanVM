@@ -29,10 +29,6 @@ Each specialization (`__L0_L34`, `__L16_L34`) is its forward condition `LcCond f
 
 namespace LeanVM.Guest.B1
 
-
-
-open LeanVM.Core
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

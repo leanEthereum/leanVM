@@ -22,17 +22,17 @@ namespace LeanVM.Guest.Count
 
 @[expose] public section
 
-theorem vbgWordsMax_eq : B1.Tables.vbgMax B2C.fs vbgWords = vbgMaxV := by
+theorem vbgWordsMax_eq : B1.Tables.vbgMax Deployed.fs vbgWords = vbgMaxV := by
   unfold B1.Tables.vbgMax
   rw [← vbgMaxV_eq, fsFast_eq, wSKFast_eq]; rfl
 
-theorem vbgMax_eq : B1.Tables.vbgMax B2C.fs vsWords.vbg = vbgMaxV := vbgWordsMax_eq
+theorem vbgMax_eq : B1.Tables.vbgMax Deployed.fs vsWords.vbg = vbgMaxV := vbgWordsMax_eq
 
-theorem vtWordsMax_eq : B1.Tables.vtMax B2C.fs vtWords = vtMaxV := by
+theorem vtWordsMax_eq : B1.Tables.vtMax Deployed.fs vtWords = vtMaxV := by
   unfold B1.Tables.vtMax
   rw [← vtMaxV_eq, fsFast_eq, wSBFast_eq, wSKFast_eq]; dsimp only [vtWords, kSp]
 
-theorem vtMax_eq : B1.Tables.vtMax B2C.fs vsWords.vt = vtMaxV := vtWordsMax_eq
+theorem vtMax_eq : B1.Tables.vtMax Deployed.fs vsWords.vt = vtMaxV := vtWordsMax_eq
 
 /-- `verify_keccak`'s bound. -/
 kernel_lit vkBoundV : ℕ := B1.VerifySub.vkBound

@@ -145,9 +145,9 @@ def RetKids (P : Core.Program) (rd : Reader) (σ : Val) (xs : List Stmt) (ks : L
     splice rd σ es (Tree.popsKids P rd ks) = ps
 
 /-- **A valid node's body** returns with its callees, popping the node's entries. -/
-theorem Tree.retKids {f : FnId} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {args rets : List E}
-    (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) :
-    RetKids P rd σ fn.body kids ((Tree.node f σ bufs kids).pops P rd) := by
+theorem _root_.LeanVM.Core.Memory.Tree.retKids {f : FnId} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {args rets : List E}
+    (hv : (Core.Memory.Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) :
+    RetKids P rd σ fn.body kids ((Core.Memory.Tree.node f σ bufs kids).pops P rd) := by
   obtain ⟨fn', hf', -, es, vs, hw, -, -, hk⟩ := hv
   rw [hf] at hf'
   cases hf'

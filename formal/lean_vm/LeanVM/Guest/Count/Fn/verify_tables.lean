@@ -31,7 +31,7 @@ theorem vtPairs_names : B1.Tables.vtKidS.filter (fun g => g != (fn_idx% verify_t
 
 theorem vt_kids_totalLe : ∀ g ∈ B1.Tables.vtKidS, g ≠ (fn_idx% verify_tables_loop0) →
     g ≠ (fn_idx% shared_selector_tables_loop0) →
-    g ≠ fn_idx% «shared_selector_tables» → TotalLe coreProgram B2C.fs g (fun _ => wSB g) := by
+    g ≠ fn_idx% «shared_selector_tables» → TotalLe coreProgram Deployed.fs g (fun _ => wSB g) := by
   intro g hg h1 h3 h2
   have hm : g ∈ vtPairs.map Prod.fst := by
     rw [← vtPairs_names, List.mem_filter]
@@ -44,12 +44,12 @@ noncomputable def kSp : ℕ :=
   max (max (wSB fn_idx% «sel_partial_nibble__L0») (wSB fn_idx% «sel_partial_nibble__L1»))
     (max (wSB fn_idx% «sel_partial_nibble__L2») (wSB fn_idx% «sel_partial_nibble__L3»))
 
-theorem totalLe_mono {f : FnId} {B B' : ℕ} (h : TotalLe coreProgram B2C.fs f fun _ => B)
-    (hB : B ≤ B') : TotalLe coreProgram B2C.fs f fun _ => B' :=
+theorem totalLe_mono {f : FnId} {B B' : ℕ} (h : TotalLe coreProgram Deployed.fs f fun _ => B)
+    (hB : B ≤ B') : TotalLe coreProgram Deployed.fs f fun _ => B' :=
   fun rd t args rets hn hv hb => (h rd t args rets hn hv hb).trans hB
 
 theorem sp_totalLe : ∀ j < 4,
-    TotalLe coreProgram B2C.fs (B1.Tables.lName B1.selPartialNibbleS j) (fun _ => kSp) := by
+    TotalLe coreProgram Deployed.fs (B1.Tables.lName B1.selPartialNibbleS j) (fun _ => kSp) := by
   intro j hj
   interval_cases j
   · rw [show B1.Tables.lName B1.selPartialNibbleS 0 = fn_idx% «sel_partial_nibble__L0» by decide]
@@ -75,7 +75,7 @@ theorem vtPairs_okW (op : Opcode) : (vtPairs.all fun p => kuOkB op p.2 p.1) = tr
 theorem vt_kids_weightLe (op : Opcode) : ∀ g ∈ B1.Tables.vtKidS, g ≠ (fn_idx% verify_tables_loop0) →
     g ≠ (fn_idx% shared_selector_tables_loop0) →
     g ≠ fn_idx% «shared_selector_tables» →
-      WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) g (fun _ => kuSB op g) := by
+      WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) g (fun _ => kuSB op g) := by
   intro g hg h1 h3 h2
   have hm : g ∈ vtPairs.map Prod.fst := by
     rw [← vtPairs_names, List.mem_filter]
@@ -97,7 +97,7 @@ theorem weightLe_mono {ω : FnId → ℕ} {f : FnId} {B B' : ℕ}
     (h : WeightLe coreProgram ω f fun _ => B) (hB : B ≤ B') : WeightLe coreProgram ω f fun _ => B' :=
   fun rd t args rets hn hv hb => (h rd t args rets hn hv hb).trans hB
 
-theorem sp_weightLe (op : Opcode) : ∀ j < 4, WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op)
+theorem sp_weightLe (op : Opcode) : ∀ j < 4, WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op)
     (B1.Tables.lName B1.selPartialNibbleS j) (fun _ => kSpW op) := by
   intro j hj
   interval_cases j
@@ -113,11 +113,11 @@ theorem sp_weightLe (op : Opcode) : ∀ j < 4, WeightLe coreProgram (B2C.ωArm B
 /-- **`verify_tables`' words facts at `Deployed.fs`.** -/
 noncomputable def vtWords : B1.Tables.VtWords Deployed.fs where
   Kf := wSB
-  Ksh := B2C.fs fn_idx% «shared_selector_tables» +
-    (B2C.fs (fn_idx% shared_selector_tables_loop0) + 15 * (wSK (fn_idx% shared_selector_tables_loop0) - B2C.fs (fn_idx% shared_selector_tables_loop0))) + kSp
-  K10 := wSK (fn_idx% verify_tables_loop0) - B2C.fs (fn_idx% verify_tables_loop0)
+  Ksh := Deployed.fs fn_idx% «shared_selector_tables» +
+    (Deployed.fs (fn_idx% shared_selector_tables_loop0) + 15 * (wSK (fn_idx% shared_selector_tables_loop0) - Deployed.fs (fn_idx% shared_selector_tables_loop0))) + kSp
+  K10 := wSK (fn_idx% verify_tables_loop0) - Deployed.fs (fn_idx% verify_tables_loop0)
   hKf := vt_kids_totalLe
-  hsh := B1.Tables.ss_totalLeOn (wSK (fn_idx% shared_selector_tables_loop0) - B2C.fs (fn_idx% shared_selector_tables_loop0)) kSp
+  hsh := B1.Tables.ss_totalLeOn (wSK (fn_idx% shared_selector_tables_loop0) - Deployed.fs (fn_idx% shared_selector_tables_loop0)) kSp
     (by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% shared_selector_tables_loop0) (by decide +kernel)) sp_totalLe
     (Deployed.fs_tailKey_le _)
   h10 := by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% verify_tables_loop0) (by decide +kernel)
@@ -125,7 +125,7 @@ noncomputable def vtWords : B1.Tables.VtWords Deployed.fs where
 /-- **`verify_tables`' weights facts at the xmss arm's weights.** -/
 noncomputable def vtWeights : B1.Tables.VtWeights fun op => Deployed.ωArm Deployed.xmssArmC op where
   Kvw := kuSB
-  Wss := fun op => B2C.ωArm B2C.xmssArmC op fn_idx% «shared_selector_tables» + 15 * kuSK op (fn_idx% shared_selector_tables_loop0) +
+  Wss := fun op => Deployed.ωArm Deployed.xmssArmC op fn_idx% «shared_selector_tables» + 15 * kuSK op (fn_idx% shared_selector_tables_loop0) +
     kSpW op
   Kw10 := fun op => kuSK op (fn_idx% verify_tables_loop0)
   hKvw := vt_kids_weightLe

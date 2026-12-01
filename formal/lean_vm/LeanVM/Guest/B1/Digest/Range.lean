@@ -23,8 +23,6 @@ offset `0` is a power of `g` below `2^32` (`load_gpow`), so a range check
 
 namespace LeanVM.Guest.B1.Digest
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

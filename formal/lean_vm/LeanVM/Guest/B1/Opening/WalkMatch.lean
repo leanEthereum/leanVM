@@ -27,8 +27,6 @@ keccaks, constants and copies (`walk_window`): no load, no `HeapBuf`, no `frameA
 
 namespace LeanVM.Guest.B1
 
-
-open LeanVM.Core
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 
 @[expose] public section

@@ -87,19 +87,19 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ} (hκ : 11 ≤ κ) :
     (D.lin curE chiE olE zvE slE tbE) (D.args curE chiE olE zvE slE tbE stE)
     (capOf D.sF.perm ++ [ptr curE * gen ^ D.xs.length, D.word]) (vk_body.trans vkT_pre)
     vkPre_kernel.1 vkPre_kernel.2.1 vk_noLoadIte D.sizes
-    (fun fp fps ↦ D.own (fp + LeanVM.Guest.B2C.fs fn_idx% «verify_keccak») (D.lsOf LeanVM.Guest.B2C.fs fps))
+    (fun fp fps ↦ D.own (fp + LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak») (D.lsOf LeanVM.Guest.Deployed.fs fps))
     (fun fp fps ↦ own_fit h _ _)
-    (fun fp ↦ D.kids LeanVM.Guest.B2C.fs (fp + LeanVM.Guest.B2C.fs fn_idx% «verify_keccak») curE chiE olE
+    (fun fp ↦ D.kids LeanVM.Guest.Deployed.fs (fp + LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak») curE chiE olE
       zvE slE tbE stE)
     (D.kidsB LeanVM.Guest.Deployed.fs 17 374 77 201 145) 52659
     (fun fp ↦ kids_completeBE_fs h hκ _ curE chiE olE zvE slE tbE stE)
     (fun fp ↦ (kids_boundB _ curE chiE olE zvE slE tbE stE 17 374 77 201 145).trans (kidsB_fs_le h).2)
     (fun fp fps outs hlen _ hout rd _ hB hLin hto ↦
       vk_obl h curE chiE olE zvE slE tbE stE fp fps outs hlen hout rd hB hLin hto)).mono ?_ fun _ _ h ↦ h
-  show _ ≤ LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + 440 + 52659
+  show _ ≤ LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» + 440 + 52659
   rw [sizes_sum h]
   have := h.2.1
-  generalize LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» = a
+  generalize LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» = a
   omega
 
 end
