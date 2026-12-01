@@ -724,16 +724,25 @@ pub fn decode_blueprints(bytes: &[u8]) -> Result<BlueprintBundle, CleanError> {
         return Err(CleanError::BadMagic);
     }
     let n_tables = r.u32()? as usize;
+    if n_tables > r.remaining() / 16 {
+        return Err(CleanError::UnexpectedEof);
+    }
     let mut tables = Vec::with_capacity(n_tables);
     for _ in 0..n_tables {
         let name = r.string()?;
         let width = r.u32()? as usize;
         let n_constraints = r.u32()? as usize;
+        if n_constraints > r.remaining() / 4 {
+            return Err(CleanError::UnexpectedEof);
+        }
         let mut constraints = Vec::with_capacity(n_constraints);
         for _ in 0..n_constraints {
             constraints.push(r.expr()?);
         }
         let n_flushes = r.u32()? as usize;
+        if n_flushes > r.remaining() / 11 {
+            return Err(CleanError::UnexpectedEof);
+        }
         let mut flushes = Vec::with_capacity(n_flushes);
         for _ in 0..n_flushes {
             let direction = match r.u8()? {
@@ -749,6 +758,9 @@ pub fn decode_blueprints(bytes: &[u8]) -> Result<BlueprintBundle, CleanError> {
             let label = r.string()?;
             let channel = ChannelTag::from_u8(r.u8()?)?;
             let n_coords = r.u32()? as usize;
+            if n_coords > r.remaining() / 4 {
+                return Err(CleanError::UnexpectedEof);
+            }
             let mut coords = Vec::with_capacity(n_coords);
             for _ in 0..n_coords {
                 coords.push(r.expr()?);

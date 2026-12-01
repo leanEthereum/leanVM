@@ -153,6 +153,7 @@ pub struct ClaimBlock {
     emit_a: Expr,
     emit_b: Expr,
     emit_c: Expr,
+    step_inv: Expr,
 }
 
 impl ClaimBlock {
@@ -216,6 +217,7 @@ impl ClaimBlock {
         let emit_a = t.committed("emit_a");
         let emit_b = t.committed("emit_b");
         let emit_c = t.committed("emit_c");
+        let step_inv = t.committed("step_inv");
 
         let bp = recursion_blueprints()
             .get("claim block")
@@ -275,6 +277,7 @@ impl ClaimBlock {
             emit_a,
             emit_b,
             emit_c,
+            step_inv,
         };
         (table, cb)
     }
@@ -398,6 +401,7 @@ impl ClaimBlock {
                 w.set(row, &self.can_emit, u64::from(!stream.is_parent && stream.can_emit));
                 w.set(row, &self.stream_id, stream.stream_id.0);
                 w.set(row, &self.step_id, gpow(b_idx as u64).0);
+                w.set(row, &self.step_inv, gpow(u64::MAX - (b_idx as u64 % u64::MAX)).0);
                 w.set(row, &self.prev_req, prev_req);
 
                 let (b0, b1, b2) = ((phase & 1) as u64, ((phase >> 1) & 1) as u64, ((phase >> 2) & 1) as u64);
@@ -678,5 +682,136 @@ mod tests {
             pi[l * 8..(l + 1) * 8].copy_from_slice(&digests[3][l].to_le_bytes());
         }
         check(&circuit, &witness, &pi).expect("empty claim_block witness checks");
+    }
+
+    #[test]
+    fn claim_block_exhaustive_phases_and_step_nonzero() {
+        let mut ch = Channels::default();
+        let pub_c = ch.fresh();
+        let kc = KeccakChannels::new(&mut ch);
+        let cp = ClaimPoolChannels::new(&mut ch);
+        let mut reqs = Requests::default();
+        let (cb_table, cb) = ClaimBlock::build(32, cp, &kc, &mut reqs);
+
+        let stream_ids = [gpow(1), gpow(2)];
+        let mut head = TableBuilder::with_height("head", 1, 0);
+        let d_cols: [[Expr; 4]; 2] = std::array::from_fn(|i| head.committed_array(&format!("d{i}")));
+        head.push(
+            "start 0",
+            vec![
+                Expr::constant(cp.start),
+                Expr::constant(stream_ids[0]),
+                Expr::zero(),
+                Expr::zero(),
+                Expr::one(),
+            ],
+        );
+        head.pull(
+            "done 0",
+            vec![
+                Expr::constant(cp.done),
+                Expr::constant(stream_ids[0]),
+                d_cols[0][0].clone(),
+                d_cols[0][1].clone(),
+                d_cols[0][2].clone(),
+                d_cols[0][3].clone(),
+            ],
+        );
+        head.push(
+            "start 1",
+            vec![
+                Expr::constant(cp.start),
+                Expr::constant(stream_ids[1]),
+                Expr::zero(),
+                Expr::one(),
+                Expr::zero(),
+            ],
+        );
+        head.pull(
+            "done 1",
+            vec![
+                Expr::constant(cp.done),
+                Expr::constant(stream_ids[1]),
+                d_cols[1][0].clone(),
+                d_cols[1][1].clone(),
+                d_cols[1][2].clone(),
+                d_cols[1][3].clone(),
+            ],
+        );
+        head.pull(
+            "public",
+            vec![
+                Expr::constant(pub_c),
+                d_cols[1][0].clone(),
+                d_cols[1][1].clone(),
+                d_cols[1][2].clone(),
+                d_cols[1][3].clone(),
+            ],
+        );
+        let head_table = head.build();
+        let keccak_table = keccak_component(&kc, 32);
+        let circuit = Circuit {
+            name: "claim_block_phase_sweep".into(),
+            tables: vec![cb_table, head_table, keccak_table],
+            keccak: KeccakSpec { table: 2, channels: kc },
+            public_channel: pub_c,
+        };
+        circuit.validate().expect("circuit valid");
+
+        // Sweep every claim count 0..=20 (covers every phase 0..=7, end0/end1/end2, has_c at phase 7, and 17-claim wrap).
+        for n in 0..=20usize {
+            let claims: Vec<_> = (0..n).map(|i| make_claim(i as u64 + 1)).collect();
+            let emits = vec![true; n];
+            let streams = [
+                ClaimStreamSpec {
+                    stream_id: stream_ids[0],
+                    scheme: 0,
+                    is_parent: false,
+                    can_emit: true,
+                    claims: &claims,
+                    emit: &emits,
+                },
+                ClaimStreamSpec {
+                    stream_id: stream_ids[1],
+                    scheme: 0,
+                    is_parent: true,
+                    can_emit: false,
+                    claims: &claims,
+                    emit: &[],
+                },
+            ];
+            let (cb_w, k_calls, digests) = cb.fill(&circuit.tables[0], &streams);
+            let expected = if n == 0 {
+                empty_list_digest()
+            } else {
+                list_digest(&claims)
+            };
+            assert_eq!(digests[0], expected, "digest mismatch for n={n}");
+            assert_eq!(digests[1], expected, "parent digest mismatch for n={n}");
+
+            let mut head_w = TableWitness::zeros(&circuit.tables[1]);
+            for (i, d) in digests.iter().enumerate() {
+                for l in 0..4 {
+                    head_w.set(0, &d_cols[i][l], d[l]);
+                }
+            }
+            let mut witness = CircuitWitness {
+                tables: vec![cb_w, head_w, TableWitness::zeros(&circuit.tables[2])],
+                keccak: k_calls,
+            };
+            witness.finish_keccak(&circuit);
+            let mut pi = [0u8; 32];
+            for l in 0..4 {
+                pi[l * 8..(l + 1) * 8].copy_from_slice(&digests[1][l].to_le_bytes());
+            }
+            check(&circuit, &witness, &pi).unwrap_or_else(|e| panic!("phase sweep failed at n={n}: {e:?}"));
+
+            // Adversarial check at n = 5: zeroing `step_id` on an active row must fail `step_id * step_inv + active = 0`.
+            if n == 5 {
+                let mut bad = witness.clone();
+                bad.tables[0].set(1, &cb.step_id, 0);
+                assert!(check(&circuit, &bad, &pi).is_err(), "step_id = 0 must be rejected");
+            }
+        }
     }
 }

@@ -17,6 +17,7 @@ pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
 use crate::programs::common::{CLAIM_LANES, claim_lanes, empty_list_digest, lanes, list_digest};
 use crate::prove_with_iv;
+use crate::recursion::claim_pool::blocks_for_claims;
 use crate::recursion::deferred::DeferredWiringClaim;
 use crate::recursion::universal::{
     DaPick, LeafChildInput, RecChildInput, UniversalKey, UniversalNodeInput, default_universal_key,
@@ -210,14 +211,35 @@ impl OwnedRecNode {
     }
 }
 
+fn node_claim_blocks(input: &UniversalNodeInput) -> usize {
+    let r0_x = input.rec0.as_ref().map_or(0, |c| c.xmss_claims.len());
+    let r0_s = input.rec0.as_ref().map_or(0, |c| c.sphincs_claims.len());
+    let r1_x = input.rec1.as_ref().map_or(0, |c| c.xmss_claims.len());
+    let r1_s = input.rec1.as_ref().map_or(0, |c| c.sphincs_claims.len());
+    let lx = input.xmss_leaf.as_ref().map_or(0, |c| c.claims.len());
+    let ls = input.sphincs_leaf.as_ref().map_or(0, |c| c.claims.len());
+    let px = input.parent_xmss.len();
+    let ps = input.parent_sphincs.len();
+    [r0_x, r0_s, r1_x, r1_s, lx, ls, px, ps]
+        .into_iter()
+        .map(blocks_for_claims)
+        .sum()
+}
+
 fn prove_universal_node(
     key: &UniversalKey,
     input: &UniversalNodeInput,
     out_claims: AggregateClaims,
     log_inv_rate: usize,
 ) -> Result<OwnedRecNode, AggregateError> {
+    if node_claim_blocks(input) > key.profile.claim_cap_blocks {
+        return Err(AggregateError::InvalidInput("claim stream exceeds ClaimBlock capacity"));
+    }
     let built = key.build_witness(input);
     if !built.failures.is_empty() {
+        if built.failures.iter().any(|f| f.contains("framing mismatch")) {
+            return Err(AggregateError::InvalidChild);
+        }
         return Err(AggregateError::ProvingFailed);
     }
     let (proof, _) = prove_with_iv(&key.circuit, key.iv, &built.witness, &built.public_input, log_inv_rate)
@@ -273,7 +295,10 @@ pub fn aggregate(
     let key = default_universal_key();
     let mut rec_nodes = Vec::with_capacity(children.len());
     for (c_claims, c_proof) in children {
-        if !is_sorted(c_claims) || c_proof.w_point.len() != key.reg_stack.vars {
+        if !is_sorted(c_claims)
+            || (c_claims.lean_xmss.is_empty() && c_claims.lean_sphincs.is_empty() && c_claims.da_commitment.is_none())
+            || c_proof.w_point.len() != key.reg_stack.vars
+        {
             return Err(AggregateError::InvalidChild);
         }
         let Some(rate) = child_rate_of(&c_proof.proof) else {
@@ -489,11 +514,20 @@ pub fn aggregate(
         rec_nodes.push(node);
     }
 
-    // 5] Fold `rec_nodes` in pairs until at most two remain, preserving any child DA commitment needed by `out_claims`.
+    // 5] Fold `rec_nodes` in pairs until at most two remain, preserving any child DA commitment needed by `out_claims`
+    //    and pruning claims dropped by `OutputClaims::Only` so intermediate nodes stay within `ClaimBlock` capacity.
     let wanted_da = if da_leaf.is_some() {
         None
     } else {
         out_claims.da_commitment
+    };
+    let wanted_xmss: Option<BTreeSet<LeanXmssClaim>> = match output {
+        OutputClaims::All => None,
+        OutputClaims::Only(d) => Some(d.lean_xmss.iter().cloned().collect()),
+    };
+    let wanted_sphincs: Option<BTreeSet<LeanSphincsClaim>> = match output {
+        OutputClaims::All => None,
+        OutputClaims::Only(d) => Some(d.lean_sphincs.iter().cloned().collect()),
     };
     while rec_nodes.len() > 2 {
         let mut next_round = Vec::with_capacity(rec_nodes.len().div_ceil(2));
@@ -511,7 +545,13 @@ pub fn aggregate(
                 } else {
                     (DaPick::None, None)
                 };
-                let merged = merge_claims(&a.claims, &b_node.claims, da_comm);
+                let mut merged = merge_claims(&a.claims, &b_node.claims, da_comm);
+                if let Some(ref keep) = wanted_xmss {
+                    merged.lean_xmss.retain(|c| keep.contains(c));
+                }
+                if let Some(ref keep) = wanted_sphincs {
+                    merged.lean_sphincs.retain(|c| keep.contains(c));
+                }
                 let mx = xmss_claims_to_lanes(&merged.lean_xmss);
                 let ms = sphincs_claims_to_lanes(&merged.lean_sphincs);
                 let folded = prove_universal_node(

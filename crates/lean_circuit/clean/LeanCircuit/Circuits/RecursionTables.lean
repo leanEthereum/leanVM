@@ -283,9 +283,9 @@ def claimsBody : Circuit K Unit := do
   flushDynamic .pull (#[rVar nc 0, rVar nc 1] ++ ls) none
   flushDynamic .pull (#[rVar nc 3, rVar nc 2] ++ ls) none
 
-/-! ## Clean `ClaimBlock` blueprint (`claim_pool.rs`, width = 134) -/
+/-! ## Clean `ClaimBlock` blueprint (`claim_pool.rs`, width = 135) -/
 
-def claimBlockWidth : Nat := 134
+def claimBlockWidth : Nat := 135
 
 def claimBlockBody : Circuit K Unit := do
   let req := colVar 0
@@ -316,6 +316,7 @@ def claimBlockBody : Circuit K Unit := do
   let hasC := colVar 127
   let pullA := colVar 128; let pullB := colVar 129; let pullC := colVar 130
   let emitA := colVar 131; let emitB := colVar 132; let emitC := colVar 133
+  let stepInv := colVar 134
 
   let assertBool (x : Expression K) : Circuit K Unit := assertZero (x * x + x)
 
@@ -327,6 +328,8 @@ def claimBlockBody : Circuit K Unit := do
   assertZero (contIn + active + isFirst)
   assertZero (contOut + active + isLast)
   assertZero (pullPart0Self + notExpr contOut)
+  -- Active rows must have non-zero `step_id`, algebraically preventing phantom `step_id = 0` carry cycles.
+  assertZero (stepId * stepInv + active)
 
   assertBool scheme; assertBool isParent; assertBool canEmit
   assertZero (isParent * canEmit)
@@ -565,6 +568,23 @@ theorem claimBlockControl_sound (env : Environment K)
   · rintro ⟨hp, hc⟩
     rw [hp, hc, mul_one] at hpc
     exact one_ne_zero hpc
+
+/-- Clean subcircuit enforcing `step_id ≠ 0` whenever `active = 1`. -/
+def claimBlockStepNonzeroBody : Circuit K Unit := do
+  let active := colVar 0
+  let stepId := colVar 1
+  let stepInv := colVar 2
+  assertZero (stepId * stepInv + active)
+
+/-- Any active row of `ClaimBlock` has `step_id ≠ 0`, preventing `step_id = 0` carry cycles. -/
+theorem claimBlockStepNonzero_sound (env : Environment K)
+    (h : Operations.ConstraintsHold env (claimBlockStepNonzeroBody.operations 3))
+    (hact : env.get 0 = 1) :
+    env.get 1 ≠ 0 := by
+  simp only [claimBlockStepNonzeroBody, colVar, circuit_norm, forall_eq] at h
+  intro hz
+  rw [hz, zero_mul, zero_add, hact] at h
+  exact one_ne_zero h
 
 /-! ## Export full `BlueprintBundle` (`LCTB1`) for all recursion tables + `ClaimBlock` -/
 

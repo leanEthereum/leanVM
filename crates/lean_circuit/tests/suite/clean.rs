@@ -245,3 +245,42 @@ fn clean_artifacts_match_circuits_and_fresh_export() {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }
+
+#[test]
+fn lctb_rejects_oom_bombs_and_malformed_inputs() {
+    use lean_circuit::clean::BLUEPRINT_MAGIC;
+
+    // Bad magic.
+    assert_eq!(decode_blueprints(b"BADMAGIC\0\0\0\0"), Err(CleanError::BadMagic));
+
+    // OOM bomb: u32::MAX table count in 12 bytes must return UnexpectedEof without allocating.
+    let mut oom_tables = BLUEPRINT_MAGIC.to_vec();
+    oom_tables.extend_from_slice(&u32::MAX.to_le_bytes());
+    assert_eq!(decode_blueprints(&oom_tables), Err(CleanError::UnexpectedEof));
+
+    // OOM bomb: valid 1 table header with u32::MAX constraints.
+    let mut oom_constraints = BLUEPRINT_MAGIC.to_vec();
+    oom_constraints.extend_from_slice(&1u32.to_le_bytes());
+    oom_constraints.extend_from_slice(&1u32.to_le_bytes()); // name len
+    oom_constraints.push(b'a'); // name
+    oom_constraints.extend_from_slice(&1u32.to_le_bytes()); // width
+    oom_constraints.extend_from_slice(&u32::MAX.to_le_bytes()); // n_constraints
+    oom_constraints.extend_from_slice(&[0u8; 16]);
+    assert_eq!(decode_blueprints(&oom_constraints), Err(CleanError::UnexpectedEof));
+
+    // OOM bomb: valid 1 table with 0 constraints and u32::MAX flushes.
+    let mut oom_flushes = BLUEPRINT_MAGIC.to_vec();
+    oom_flushes.extend_from_slice(&1u32.to_le_bytes());
+    oom_flushes.extend_from_slice(&1u32.to_le_bytes());
+    oom_flushes.push(b'a');
+    oom_flushes.extend_from_slice(&1u32.to_le_bytes());
+    oom_flushes.extend_from_slice(&0u32.to_le_bytes()); // 0 constraints
+    oom_flushes.extend_from_slice(&u32::MAX.to_le_bytes()); // n_flushes
+    oom_flushes.extend_from_slice(&[0u8; 16]);
+    assert_eq!(decode_blueprints(&oom_flushes), Err(CleanError::UnexpectedEof));
+
+    // Trailing byte on valid LCTB1 rejected.
+    let mut with_trailing = RECURSION_TABLES_LCTB.to_vec();
+    with_trailing.push(0x42);
+    assert_eq!(decode_blueprints(&with_trailing), Err(CleanError::TrailingBytes(1)));
+}

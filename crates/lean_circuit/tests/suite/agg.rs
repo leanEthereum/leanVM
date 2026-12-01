@@ -171,8 +171,141 @@ fn dropin_api_rejects_invalid_inputs_and_tampered_children() {
     if let Some(tampered) = AggregateProof::from_bytes(&bad_bytes) {
         assert!(!tampered.verify(&leaf.0));
         assert_eq!(
-            aggregate(&[(leaf.0, tampered)], vec![], vec![], None, OutputClaims::All, 1).unwrap_err(),
+            aggregate(
+                &[(leaf.0.clone(), tampered)],
+                vec![],
+                vec![],
+                None,
+                OutputClaims::All,
+                1
+            )
+            .unwrap_err(),
             AggregateError::ProvingFailed
         );
     }
+
+    // Tampered `w_point` fails deferred-wiring check and returns `ProvingFailed`.
+    let mut bad_wpoint = leaf.1.to_bytes();
+    bad_wpoint[8] ^= 1; // flip bit 0 of `w_point[0].c0`
+    let bad_wp_proof = AggregateProof::from_bytes(&bad_wpoint).expect("still decodes");
+    assert!(!bad_wp_proof.verify(&leaf.0));
+    assert_eq!(
+        aggregate(
+            &[(leaf.0.clone(), bad_wp_proof)],
+            vec![],
+            vec![],
+            None,
+            OutputClaims::All,
+            1
+        )
+        .unwrap_err(),
+        AggregateError::ProvingFailed
+    );
+
+    // Empty child claims rejected as `InvalidChild`.
+    let empty_claims = AggregateClaims {
+        lean_xmss: vec![],
+        lean_sphincs: vec![],
+        da_commitment: None,
+    };
+    assert_eq!(
+        aggregate(
+            &[(empty_claims, leaf.1.clone())],
+            vec![],
+            vec![],
+            None,
+            OutputClaims::All,
+            1
+        )
+        .unwrap_err(),
+        AggregateError::InvalidChild
+    );
+
+    // Duplicate `(pk, msg)` where the second signature is invalid must still be rejected.
+    let sig_valid = lean_xmss::sign(&sk, &MSG_0, 1);
+    let sig_wrong_msg = lean_xmss::sign(&sk, &MSG_1, 2);
+    assert_eq!(
+        aggregate(
+            &[],
+            vec![(pk, MSG_0, sig_valid), (pk, MSG_0, sig_wrong_msg)],
+            vec![],
+            None,
+            OutputClaims::All,
+            1,
+        )
+        .unwrap_err(),
+        AggregateError::InvalidSignature
+    );
+}
+
+#[test]
+fn dropin_api_multichunk_and_three_child_binary_tree_folding() {
+    setup(0);
+
+    // 18 unique leanXMSS signatures (> xmss_cap = 16 -> 2 Clean xmss_16.lcir leaf chunks)
+    // + 5 unique leanSPHINCS signatures (> sphincs_cap = 4 -> 2 Clean sphincs_4.lcir leaf chunks).
+    let (sk_x, pk_x) = lean_xmss::key_gen(&[11u8; lean_xmss::SECRET_KEY_LEN]);
+    sk_x.set_bottom_tree_cache_size(4);
+    sk_x.prepare(0);
+    let xmss_18: Vec<_> = (0..18u8)
+        .map(|i| {
+            let msg = [i; lean_xmss::MESSAGE_LEN];
+            let sig = lean_xmss::sign(&sk_x, &msg, u32::from(i));
+            (pk_x, msg, sig)
+        })
+        .collect();
+    let sphincs_5: Vec<_> = (0..5u8)
+        .map(|i| {
+            let sk = [100 + i; lean_sphincs::SECRET_KEY_LEN];
+            let pk = lean_sphincs::key_gen(&sk);
+            let msg = [200 + i; lean_sphincs::MESSAGE_LEN];
+            let sig = lean_sphincs::sign(&sk, &msg);
+            (pk, msg, sig)
+        })
+        .collect();
+
+    let (multi_claims, multi_proof) = aggregate(&[], xmss_18, sphincs_5, None, OutputClaims::All, 1).unwrap();
+    assert_eq!(multi_claims.lean_xmss.len(), 18);
+    assert_eq!(multi_claims.lean_sphincs.len(), 5);
+    assert!(multi_proof.verify(&multi_claims));
+
+    // Three children at different rates (1, 2, 3), with DA on child #2 (index 2), folded via binary tree
+    // and narrowed via `OutputClaims::Only` keeping child #2's DA and a subset of claims from all three children.
+    let (sk2, pk2) = lean_xmss::key_gen(&[22u8; lean_xmss::SECRET_KEY_LEN]);
+    let s_a = lean_xmss::sign(&sk2, &MSG_0, 0);
+    let s_b = lean_xmss::sign(&sk2, &MSG_1, 1);
+    let s_c = lean_xmss::sign(&sk2, &MSG_2, 2);
+    let blobs_c: Vec<lean_da::Blob> = vec![std::array::from_fn(|i| (i as u128).wrapping_mul(7))];
+    let matrix_c = lean_da::BlobMatrix::build(&blobs_c).unwrap();
+    let comm_c = matrix_c.commitment();
+
+    let child0 = aggregate(&[], vec![(pk2, MSG_0, s_a)], vec![], None, OutputClaims::All, 1).unwrap();
+    let child1 = aggregate(&[], vec![(pk2, MSG_1, s_b)], vec![], None, OutputClaims::All, 2).unwrap();
+    let child2 = aggregate(
+        &[],
+        vec![(pk2, MSG_2, s_c)],
+        vec![],
+        Some(&matrix_c),
+        OutputClaims::All,
+        3,
+    )
+    .unwrap();
+
+    let wanted = AggregateClaims {
+        lean_xmss: vec![(pk2, MSG_0), (pk2, MSG_2)],
+        lean_sphincs: vec![],
+        da_commitment: Some(comm_c),
+    };
+    let (folded_claims, folded_proof) = aggregate(
+        &[child0, child1, child2],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::Only(&wanted),
+        4,
+    )
+    .unwrap();
+    assert_eq!(folded_claims, wanted);
+    let rt = AggregateProof::from_bytes(&folded_proof.to_bytes()).unwrap();
+    assert!(rt.verify(&folded_claims));
 }

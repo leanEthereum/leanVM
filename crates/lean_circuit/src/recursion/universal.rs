@@ -573,9 +573,11 @@ fn build_r_instance(
     let mut carried_vars = Vec::with_capacity(2);
     let mut fresh_inputs = Vec::with_capacity(2);
     let mut carried_inputs = Vec::with_capacity(2);
+    let mut framing_failures: Vec<String> = Vec::new();
 
     let rec_specs = [
         (
+            "rec0",
             input.and_then(|i| i.rec0.as_ref()),
             &act_r0,
             &r0_xmss,
@@ -583,6 +585,7 @@ fn build_r_instance(
             &r0_da,
         ),
         (
+            "rec1",
             input.and_then(|i| i.rec1.as_ref()),
             &act_r1,
             &r1_xmss,
@@ -590,7 +593,7 @@ fn build_r_instance(
             &r1_da,
         ),
     ];
-    for (rec_opt, act, cx, cs, cda) in rec_specs {
+    for (slot_name, rec_opt, act, cx, cs, cda) in rec_specs {
         let carried_point: Vec<Var> = (0..k_reg)
             .map(|j| {
                 let v = rec_opt.map_or(ZERO, |c| c.carried_defer.point[j]);
@@ -613,25 +616,38 @@ fn build_r_instance(
             child_pi_lanes[2].clone() + child_pi_lanes[3].scale(Y),
         ];
 
-        let mut proof_source;
-        let mut shape_source = ShapeSource;
-        let (source, active_rate): (&mut dyn Source, Option<usize>) = match rec_opt {
+        let fresh: FreshRegistered = match rec_opt {
             Some(c) => {
-                proof_source = ProofSource::new(c.proof);
-                (&mut proof_source, Some(c.log_inv_rate))
+                let mut proof_source = ProofSource::new(c.proof);
+                let fresh = verify_child_any_rate(
+                    &mut b,
+                    r_skeleton,
+                    parent_iv_e.clone(),
+                    child_pi_e,
+                    child_pi_lanes,
+                    act.clone(),
+                    Some(c.log_inv_rate),
+                    &mut proof_source,
+                );
+                if !proof_source.framed() {
+                    framing_failures.push(format!("{slot_name} proof framing mismatch"));
+                }
+                fresh
             }
-            None => (&mut shape_source, None),
+            None => {
+                let mut shape_source = ShapeSource;
+                verify_child_any_rate(
+                    &mut b,
+                    r_skeleton,
+                    parent_iv_e.clone(),
+                    child_pi_e,
+                    child_pi_lanes,
+                    act.clone(),
+                    None,
+                    &mut shape_source,
+                )
+            }
         };
-        let fresh: FreshRegistered = verify_child_any_rate(
-            &mut b,
-            r_skeleton,
-            parent_iv_e.clone(),
-            child_pi_e,
-            child_pi_lanes,
-            act.clone(),
-            active_rate,
-            source,
-        );
 
         fresh_inputs.push(FreshWiringInput {
             active: Some(act.value()),
@@ -661,12 +677,13 @@ fn build_r_instance(
     let empty_vars: [Var; 4] = empty_list_digest().map(|w| Var::constant(E::new(w, 0)));
     let zero_lanes: [Var; 4] = std::array::from_fn(|_| Var::zero());
 
-    let verify_leaf_slot = |b: &mut Builder,
-                            leaf_circuit: &Circuit,
-                            leaf_iv: Digest,
-                            parts: [&[Var; 4]; 3],
-                            act: &Var,
-                            leaf_opt: Option<&LeafChildInput>| {
+    let mut verify_leaf_slot = |b: &mut Builder,
+                                slot_name: &str,
+                                leaf_circuit: &Circuit,
+                                leaf_iv: Digest,
+                                parts: [&[Var; 4]; 3],
+                                act: &Var,
+                                leaf_opt: Option<&LeafChildInput>| {
         let mut k_lanes = Vec::with_capacity(16);
         k_lanes.extend_from_slice(&seed_vars);
         k_lanes.extend_from_slice(parts[0]);
@@ -679,23 +696,30 @@ fn build_r_instance(
             pi_lanes[2].clone() + pi_lanes[3].scale(Y),
         ];
         let iv_e = digest_to_scalars(leaf_iv).map(Var::constant);
-        let mut proof_source;
-        let mut shape_source = ShapeSource;
-        let source: &mut dyn Source = match leaf_opt {
+        match leaf_opt {
             Some(c) => {
-                proof_source = ProofSource::new(c.proof);
-                &mut proof_source
+                let mut proof_source = ProofSource::new(c.proof);
+                let mut tx = Transcript::from_wires(b, &mut proof_source, iv_e, pi_e);
+                tx.set_active(act.clone());
+                let fresh = verify_child_with_tx(b, leaf_circuit, profile.leaf_rate, &mut tx, pi_lanes);
+                debug_assert!(fresh.evals.is_empty(), "leaf circuits have no registered columns");
+                if !proof_source.framed() {
+                    framing_failures.push(format!("{slot_name} proof framing mismatch"));
+                }
             }
-            None => &mut shape_source,
-        };
-        let mut tx = Transcript::from_wires(b, source, iv_e, pi_e);
-        tx.set_active(act.clone());
-        let fresh = verify_child_with_tx(b, leaf_circuit, profile.leaf_rate, &mut tx, pi_lanes);
-        debug_assert!(fresh.evals.is_empty(), "leaf circuits have no registered columns");
+            None => {
+                let mut shape_source = ShapeSource;
+                let mut tx = Transcript::from_wires(b, &mut shape_source, iv_e, pi_e);
+                tx.set_active(act.clone());
+                let fresh = verify_child_with_tx(b, leaf_circuit, profile.leaf_rate, &mut tx, pi_lanes);
+                debug_assert!(fresh.evals.is_empty(), "leaf circuits have no registered columns");
+            }
+        }
     };
 
     verify_leaf_slot(
         &mut b,
+        "xmss_leaf",
         &leaves.xmss.circuit,
         leaves.xmss_iv,
         [&leaf_xmss, &empty_vars, &zero_lanes],
@@ -704,6 +728,7 @@ fn build_r_instance(
     );
     verify_leaf_slot(
         &mut b,
+        "sphincs_leaf",
         &leaves.sphincs.circuit,
         leaves.sphincs_iv,
         [&empty_vars, &leaf_sphincs, &zero_lanes],
@@ -712,6 +737,7 @@ fn build_r_instance(
     );
     verify_leaf_slot(
         &mut b,
+        "da_leaf",
         &leaves.da.circuit,
         leaves.da_iv,
         [&empty_vars, &empty_vars, &leaf_da],
@@ -744,7 +770,8 @@ fn build_r_instance(
     let (pub_table, pub_w, public_input) = build_public_pull(&b.shared, &parent_call);
 
     // 9] Append `ClaimBlock`'s Keccak calls and finish with fixed row padding.
-    let failures = b.failures().to_vec();
+    let mut failures = b.failures().to_vec();
+    failures.extend(framing_failures);
     for call in cb_calls {
         b.record_call(call);
     }
