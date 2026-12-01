@@ -89,7 +89,7 @@ def proveThenVerify (c : CompletenessChoice) : OracleComp KeccakCalls Bool :=
 
 /-- On a valid choice within the cap, the honest prover is the specification's at the execution's
 witness. -/
-theorem proveThenVerify_valid {c : CompletenessChoice}
+private theorem proveThenVerify_valid {c : CompletenessChoice}
     (hv : ValidExecution c.program c.input c.execution) (hcap : c.execution.committedSize ≤ 2 ^ 30)
     (hρ : 1 ≤ c.ρ ∧ c.ρ ≤ 4) :
     proveThenVerify c =
@@ -120,7 +120,8 @@ theorem proveThenVerify_cases (c : CompletenessChoice) :
         from h, ← honestComp_eq_getD]⟩
 
 /-- The honest prover then the verifier follow the duplex discipline. -/
-theorem duplexVm_proveThenVerify (c : CompletenessChoice) : DuplexVm (proveThenVerify c) [] := by
+private theorem duplexVm_proveThenVerify (c : CompletenessChoice) :
+    DuplexVm (proveThenVerify c) [] := by
   rcases proveThenVerify_cases c with h | ⟨w, s, -, h⟩
   · exact (congrArg (DuplexVm · []) h).mpr (duplexVm_verifier c.program c.input _)
   · exact (congrArg (DuplexVm · []) h).mpr
@@ -128,7 +129,7 @@ theorem duplexVm_proveThenVerify (c : CompletenessChoice) : DuplexVm (proveThenV
         duplexVm_verifier c.program c.input proof)
 
 /-- The honest prover then the verifier make at most `completenessPermCalls` permutation calls. -/
-theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
+private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
     Common.QueryCostAtMost (proveThenVerify c) hashBlocks (completenessPermCalls (2 ^ 35)) := by
   rcases proveThenVerify_cases c with h | ⟨w, s, hw, h⟩
   · refine (congrArg (Common.QueryCostAtMost · hashBlocks _) h).mpr
@@ -138,7 +139,7 @@ theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
   · exact (congrArg (Common.QueryCostAtMost · hashBlocks _) h).mpr (isWeightBound_romHonest hw.1 _)
 
 /-- The honest prover then the verifier make at most `completenessQueries` oracle calls. -/
-theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
+private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 35)) := by
   have hV : ∀ proof, IsTotalQueryBound
       (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13708 := by
@@ -161,7 +162,7 @@ def proveThenVerify? (c : CompletenessChoice) : OracleComp KeccakCalls Bool := d
 
 /-- The prover then the verifier over `π`, against the lazy permutation, is `proveThenVerify?`
 against the model's answers to the two calls. -/
-theorem lazy_proveThenVerify (c : CompletenessChoice) :
+private theorem lazy_proveThenVerify (c : CompletenessChoice) :
     simulateQ lazyRandomPermutationOracles (do
         match ← Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35) with
         | none => pure false
@@ -193,7 +194,7 @@ private theorem bind_return_choice_eq (c : CompletenessChoice) :
 
 /-- **The experiment over `π` is the adversary's run, then the honest prover and the verifier with
 the two calls.** -/
-theorem adaptiveExperiment_eq (B : CompletenessAdversary) :
+private theorem adaptiveExperiment_eq (B : CompletenessAdversary) :
     adaptiveCompletenessExperiment B (fun c ↦
         Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35)) =
       (simulateQ loggedRandomPermutationOracles B).run ([], []) >>= fun p ↦
@@ -235,7 +236,7 @@ theorem adaptiveExperiment_evalDistEq (B : CompletenessAdversary) :
 
 /-- `(1 - 2^-27 (1 - 2^-64))^(2^35) ≤ 2^-320`: `missK 27 ≤ (1 - 2^-28)^2` and
 `(1 - 2^-28)^(2^36) ≤ 2^-320`. -/
-theorem missK_pow_le : missK 27 ^ (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 := by
+private theorem missK_pow_le : missK 27 ^ (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 := by
   have h := missProb_pow_four_le 28 64
   rw [show 2 ^ 28 * 4 * 64 = 2 * 2 ^ 35 by norm_num, pow_mul (missProb 28) 2 (2 ^ 35)] at h
   exact (pow_le_pow_left₀ bot_le missK_le_sq _).trans h
@@ -247,8 +248,8 @@ theorem inv_two_pow_add_self (n : ℕ) :
 
 /-- The bound where `Q + 2^52 ≤ 2^a` and `Q + 2^82 ≤ 2^b`: at most
 `2^-(320 - a) + 2^-(508 - 2b)`. -/
-theorem adaptiveCompletenessBound_le_of {Q a b : ℕ} (ha : Q + 2 ^ 52 ≤ 2 ^ a) (ha' : a ≤ 320)
-    (hb : Q + 2 ^ 82 ≤ 2 ^ b) (hb' : 2 * b ≤ 508) :
+private theorem adaptiveCompletenessBound_le_of {Q a b : ℕ} (ha : Q + 2 ^ 52 ≤ 2 ^ a)
+    (ha' : a ≤ 320) (hb : Q + 2 ^ 82 ≤ 2 ^ b) (hb' : 2 * b ≤ 508) :
     adaptiveCompletenessBound Q ≤ (2 : ℝ≥0∞)⁻¹ ^ (320 - a) + (2 : ℝ≥0∞)⁻¹ ^ (508 - 2 * b) := by
   have ha2 : (Q + 2 ^ 52 : ℝ≥0∞) ≤ 2 ^ a := by exact_mod_cast ha
   have hb2 : (Q + 2 ^ 82 : ℝ≥0∞) ≤ 2 ^ b := by exact_mod_cast hb
