@@ -23,6 +23,10 @@ import LeanVM.Guest.Value.FieldBits
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (keccakF RATE_256 State keccak256ToLanes)
+
 /-!
 # `claim_list_digest`
 
@@ -62,10 +66,10 @@ theorem cl_idx : ∀ k < 17, coreProgram.find? (clNames.getD k 0) = some
 returns the digest of `pre ++` the `4k` cells at its second. -/
 theorem claimLast_sound {k : ℕ} (hk : k < 17) {rd : Reader} {args rets : List E}
     (h : coreProgram.Rel rd (clNames.getD k 0) args rets) :
-    ∃ sp blk, args = [sp, blk] ∧ ∀ (n : ℕ) (pre : List UInt8), pre.length = rate * n →
-      StateAt rd sp 0 (absorbChunks n zeroState pre) →
+    ∃ sp blk, args = [sp, blk] ∧ ∀ (n : ℕ) (pre : List UInt8), pre.length = RATE_256 * n →
+      StateAt rd sp 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) →
       ∃ cells : List E, cells.length = 4 * k ∧ ReadsAt rd blk cells ∧
-        rets = digestCells (keccak256 (pre ++ cellsBytes cells)) := by
+        rets = digestCells (keccak256ToLanes ⟨(pre ++ cellsBytes cells).toArray⟩) := by
   have hf := cl_idx k hk
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem hf args rets).mp h
   have hok := cl_all k hk
@@ -133,10 +137,10 @@ theorem tail_sound {rd : Reader} {args rets : List E} (h : coreProgram.Rel rd fn
 `pre`, the `4m` cells at `entries · x^(4m)` absorbed, the state written at
 `chain · x^13 · g^13`. -/
 def GroupStep (rd : Reader) (m nb : ℕ) (chain entries x : E) : Prop :=
-  ∀ (n : ℕ) (pre : List UInt8), pre.length = rate * n →
-    StateAt rd (chain * x ^ 13) 0 (absorbChunks n zeroState pre) →
+  ∀ (n : ℕ) (pre : List UInt8), pre.length = RATE_256 * n →
+    StateAt rd (chain * x ^ 13) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) →
     ∃ cells : List E, cells.length = 4 * m ∧ ReadsAt rd (entries * x ^ (4 * m)) cells ∧
-      StateAt rd (chain * x ^ 13) 13 (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))
+      StateAt rd (chain * x ^ 13) 13 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n + nb) 0 State.zero))
 
 theorem grp_step {rd : Reader} {f : FnId} {j m c0 st0 ep nb : ℕ}
     (hidx : coreProgram.find? f = some (coreProgram.getD j default))
@@ -218,12 +222,12 @@ theorem gen_pow_pow (q e : ℕ) : (gen ^ q) ^ e = gen ^ (e * q) := by rw [← po
 /-- **The frames**: after `q ≤ a` frames of `m` claims (`nb` blocks each, `64 m = 136 nb`), the
 state at `chain · g^(13q)` is the sponge after the `4mq` cells at `entries`. -/
 theorem groups_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb) {chain entries : E}
-    {a n0 : ℕ} {pre : List UInt8} (hpre0 : pre.length = rate * n0)
-    (h0 : StateAt rd chain 0 (absorbChunks n0 zeroState pre))
+    {a n0 : ℕ} {pre : List UInt8} (hpre0 : pre.length = RATE_256 * n0)
+    (h0 : StateAt rd chain 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n0 0 State.zero)))
     (hstep : ∀ q < a, GroupStep rd m nb chain entries (gen ^ q)) :
     ∀ q ≤ a, ∃ cells : List E, cells.length = 4 * m * q ∧ ReadsAt rd entries cells ∧
       StateAt rd (chain * gen ^ (13 * q)) 0
-        (absorbChunks (n0 + nb * q) zeroState (pre ++ cellsBytes cells)) := by
+        (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n0 + nb * q) 0 State.zero)) := by
   intro q
   induction q with
   | zero =>
@@ -233,7 +237,7 @@ theorem groups_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb) {chain
   | succ q ih =>
     intro hq
     obtain ⟨cells, hlen, hreads, hS⟩ := ih (by omega)
-    have hpre : (pre ++ cellsBytes cells).length = rate * (n0 + nb * q) := by
+    have hpre : (pre ++ cellsBytes cells).length = RATE_256 * (n0 + nb * q) := by
       rw [List.length_append, length_cellsBytes, hlen, hpre0]
       show 136 * n0 + 16 * (4 * m * q) = 136 * (n0 + nb * q)
       have : 16 * (4 * m * q) = (64 * m) * q := by ring
@@ -324,7 +328,7 @@ theorem claim_list_chain_sound {rd : Reader} {args rets : List E}
     ∃ entries ng bigs groups rest, args = [entries, ng, bigs, groups, rest] ∧
       ∀ a b c, a < 2 ^ 34 → b < 2 ^ 34 → c < 17 → bigs = gen ^ a → groups = gen ^ b → rest = gen ^ c →
         ∃ cells : List E, cells.length = 4 * (136 * a + 17 * b + c) ∧ ReadsAt rd entries cells ∧
-          rets = digestCells (keccak256 (cellsBytes cells)) := by
+          rets = digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩) := by
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem find_claim_list_chain args rets).mp h
   refine ⟨σ (.n (val% «claim_list_chain» "entries_ptr")), σ (.n (val% «claim_list_chain» "n_g")), σ (.n (val% «claim_list_chain» "bigs")), σ (.n (val% «claim_list_chain» "groups")), σ (.n (val% «claim_list_chain» "rest")),
     by rw [← hp]; rfl, fun a b c ha hb' hc h23 h24 h25 => ?_⟩
@@ -337,11 +341,11 @@ theorem claim_list_chain_sound {rd : Reader} {args rets : List E}
   simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hret
   have hat := atoms_of_flat hall
   -- the zero state
-  have h0 : StateAt rd (σ (.n (val% «claim_list_chain» "chain"))) 0 (absorbChunks 0 zeroState []) := by
+  have h0 : StateAt rd (σ (.n (val% «claim_list_chain» "chain"))) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨([] : List UInt8).toArray⟩) 0 0 State.zero)) := by
     intro c
     have hl := load_sound (hzs c c.isLt).1 hat
     rw [const_sound (hzs c c.isLt).2 hat, word_zero] at hl
-    rw [Nat.zero_add, absorbChunks, cellsOfState_zero]
+    simp only [Nat.zero_add, absorbBlocks, Id.run_pure, cellsOfState_zero]
     exact hl
   -- the big frames
   have hbig := frames_of_loop big_idx big_ok big_nb (chain := σ (.n (val% «claim_list_chain» "chain")))
@@ -361,7 +365,7 @@ theorem claim_list_chain_sound {rd : Reader} {args rets : List E}
       have := (callIf_of_flat hall hlp2).2
         (by rw [add_sound h69 hat, const_sound h68 hat, word_one]; exact hne)
       simpa [const_sound h70 hat, word_one] using this)
-  have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 64 * a) := by
+  have hpa : ([] ++ cellsBytes ca).length = RATE_256 * (0 + 64 * a) := by
     rw [List.nil_append, length_cellsBytes, hla]; show 16 * (4 * 136 * a) = 136 * (0 + 64 * a)
     ring
   obtain ⟨cb, hlb, hrb, hSb⟩ := groups_sound (by norm_num) hpa
@@ -384,7 +388,7 @@ theorem claim_list_chain_sound {rd : Reader} {args rets : List E}
     rw [mono2Is_sound hm76 hat, h56, h23, h24]; simp only [gen_pow_pow]
   have h84 : σ (.n (val% «claim_list_chain» "d0~9")) = σ (.n (val% «claim_list_chain» "mid_entries")) * gen ^ (68 * b) := by
     rw [mono2Is_sound hm84 hat, h67, h23, h24]; simp only [gen_pow_pow]
-  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 64 * a + 8 * b) := by
+  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = RATE_256 * (0 + 64 * a + 8 * b) := by
     rw [List.length_append, List.nil_append, length_cellsBytes, length_cellsBytes, hla, hlb]
     show 16 * (4 * 136 * a) + 16 * (4 * 17 * b) = 136 * (0 + 64 * a + 8 * b)
     ring

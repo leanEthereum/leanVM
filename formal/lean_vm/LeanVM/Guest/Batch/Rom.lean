@@ -14,7 +14,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The batching in the random-oracle model
@@ -49,8 +49,9 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
+/- The enumerations of `Lanes4` and `KState` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
+  EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-! ## The seeding -/
 
@@ -58,10 +59,11 @@ attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.
 input (`FiatShamirState::from_label`). -/
 def batchSeedOf : Seed where
   hs := [fun _ ↦ batchingLabel]
-  fin ds := seedInput (ds.getD 0 default) (Vector.replicate 4 0)
+  fin ds := seedInput (ds.getD 0 default) ⟨0, 0, 0, 0⟩
 
 /-- The seeding, deployed, is the batching's seed. -/
-theorem batchSeedOf_run : Id.run (batchSeedOf.run keccak256 keccakF) = batchSeed := rfl
+theorem batchSeedOf_run : Id.run (batchSeedOf.run (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF)
+  = batchSeed := rfl
 
 /-- **The batching's statements**: one, its root the empty history. -/
 def batchSeeds : Seeds Unit where
@@ -453,7 +455,7 @@ theorem isTotalQueryBound_batchFam (M : ℕ) (bytecode : List K) (z : Unit × Pr
 
 /-- **An accepted run records the reads of its stream's first scalars**: along scalars the
 program reads, the extracted history extends the start by their reads. -/
-theorem xrun_reads (H : Bytes → Option Digest256) (F : State → Option State) {α : Type} :
+theorem xrun_reads (H : Bytes → Option Lanes4) (F : State → Option State) {α : Type} :
     ∀ (l : List E) (p : VerifierProgram α) {q : VerifierProgram α} (s : VerifierProgramState) (h : List Ev) {r : α × VerifierProgramState × List Ev},
       p.after (l.map Ev.read) = some q → l <+: s.stream → xrun H F p s h = some r →
       h ++ l.map Ev.read <+: r.2.2

@@ -3,7 +3,7 @@ module
 public import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.Verifier.Phases
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The stack's root, without the verifier's free monad
@@ -233,7 +233,7 @@ theorem afterRootDirect_eq (bytecode : List K) (π : Proof) :
 
 /-- `readPure` reads only the sponge and the stream: the openings and the roots are carried. -/
 theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : List (List Opening))
-    (rs rs' : List (Digest256 × ℕ × ℕ)) :
+    (rs rs' : List (Lanes4 × ℕ × ℕ)) :
     readPure n ⟨sp, st, os', rs'⟩ =
       (readPure n ⟨sp, st, os, rs⟩).map fun r ↦ (r.1, ⟨r.2.sponge, r.2.stream, os', rs'⟩) := by
   induction n generalizing sp st with
@@ -253,7 +253,7 @@ theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : L
 
 /-- `readSizesPure` reads only the sponge and the stream. -/
 theorem readSizesPure_carry (bytecode : List K) (sp : Compile.Sponge) (st : List E)
-    (os os' : List (List Opening)) (rs rs' : List (Digest256 × ℕ × ℕ)) :
+    (os os' : List (List Opening)) (rs rs' : List (Lanes4 × ℕ × ℕ)) :
     readSizesPure bytecode ⟨sp, st, os', rs'⟩ =
       (readSizesPure bytecode ⟨sp, st, os, rs⟩).map
         fun r ↦ (r.1, ⟨r.2.sponge, r.2.stream, os', rs'⟩) := by

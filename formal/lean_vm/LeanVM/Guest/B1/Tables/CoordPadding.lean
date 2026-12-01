@@ -36,7 +36,7 @@ def paddingRow (t : Table) : List E :=
 
 theorem padding_eq (t : Table) : t.padding = paddingRow t := by
   unfold Table.padding paddingRow
-  rw [show State.zero = Keccak.zeroState from rfl, Keccak.keccakF_zero]
+  rw [show State.zero = EthLib.Cryptography.Hash.Keccak.State.zero from rfl, Keccak.keccakF_zero]
 
 end
 end LeanVM.Guest.B1.Tables

@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Sig.Merkle
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256)
+
 /-!
 # The 80-byte digest
 
@@ -28,7 +30,7 @@ variable {rd : Reader} {σ : Val}
 
 theorem padCells_five (a b c d e : E) :
     padCells [a, b, c, d, e] 80 = [a, b, c, d, e, word 1 0, 0, 0, word (2 ^ 63) 0] := by
-  simp [padCells, xorByte, padRead, rate, byteCell]
+  simp [padCells, xorByte, padRead, RATE_256, byteCell]
 
 /-- **The 80-byte digest**, into a one-cell `out`. -/
 theorem kec80_sound {pp adr m0 m1 r t1 t2 t3 t4 z1 z2 z3 z4 : V} {o : Nat}
@@ -38,7 +40,7 @@ theorem kec80_sound {pp adr m0 m1 r t1 t2 t3 t4 z1 z2 z3 z4 : V} {o : Nat}
     σ (.n o) = (hcell [σ pp, σ adr, σ m0, σ m1, σ r]).1 := by
   have hk := hK.atom (List.mem_singleton_self _)
   obtain ⟨-, -, O, hk, hw⟩ := keccak_holds_full hk
-  have := keccak_one (cells := [σ pp, σ adr, σ m0, σ m1, σ r]) (len := 80) (by simp) (by simp [rate])
+  have := keccak_one (cells := [σ pp, σ adr, σ m0, σ m1, σ r]) (len := 80) (by simp) (by simp [RATE_256])
     (fun j hj => by
       simp only [List.getD_eq_getElem?_getD]
       rw [List.getElem?_eq_none (by simp [cellsBytes]; omega)]

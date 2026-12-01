@@ -15,6 +15,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«open_stacked__L»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # A candidate, soundly
 
@@ -113,7 +115,7 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (
     (hlane : (cfg.head?.map (·.fold)).getD 0 = (c.levels.headD default).folds)
     (hLOk : LevelsOk rd C σ c μ 0 c.levels cfg) (hFS : FinStaticS rd C c)
     {fn : Fn} (hfp : fn.params = osParams 11) (hfb : fn.body = osBody c)
-    {root : Digest256} {sel : E} {fs : List E} {target root0 root1 cur tabs : E} {rets : List E}
+    {root : Lanes4} {sel : E} {fs : List E} {target root0 root1 cur tabs : E} {rets : List E}
     (hfs : fs.length = 5) (hroot : (root0, root1) = digestHalves root) (hwt : WinTabs rd tabs)
     (hp : fn.params.map σ = sel :: fs ++ [target, root0, root1, cur, tabs])
     (hh : Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets)) :

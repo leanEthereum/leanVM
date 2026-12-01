@@ -8,9 +8,10 @@
 module
 
 public import Statement.LeanVmGuest
+import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 public import Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
@@ -18,13 +19,15 @@ public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes)
+
 /-!
 # The statement's digest binds
 
 `statementDigest seed s` hashes the seed, the two claim lists' digests, the DA digest and the
 deferred claim's cells, each as its two lanes (`statement_digest`,
 `crates/aggregation/src/statement.rs`). Every encoding on the way is injective at a fixed width
-(`digestBytes`, 32 bytes; `claimBytesOf`, 64; `E.toBytes`, 16). So
+(`Lanes4.bytes`, 32 bytes; `claimBytesOf`, 64; `E.toBytes`, 16). So
 two statements with the same digest are equal, or one of the three Keccak-256
 hashes on the way was given two different inputs with the same output: the pairs
 `collisionCandidates` lists (`statementDigest_binds_of_length`, and
@@ -69,8 +72,11 @@ theorem flatMap_inj {α β : Type} {f : α → List β} {n : ℕ} (hn : 0 < n)
     obtain ⟨h1, h2⟩ := List.append_inj h (by rw [hlen, hlen])
     rw [hf a b h1, flatMap_inj hn hlen hf h2]
 
-theorem kBytes_inj {a b : K} (h : K.toBytes a = K.toBytes b) : a = b :=
-  K.lane_injective (wordBytes_injective h)
+theorem kBytes_inj {a b : K} (h : K.toBytes a = K.toBytes b) : a = b := by
+  have h' : toLEBytes a.lane = toLEBytes b.lane := Vector.toList_inj.mp h
+  have := congrArg EthLib.Cryptography.Hash.Keccak.ofLEBytes h'
+  simp only [EthLib.Cryptography.Hash.Keccak.ofLEBytes_toLEBytes] at this
+  exact K.lane_injective this
 
 theorem length_eBytes (x : E) : (E.toBytes x).length = 16 := rfl
 
@@ -145,7 +151,7 @@ theorem cells_inj {c c' : BytecodeClaim}
 
 /-- The outer preimage determines the seed, the two claim lists' digests, the DA digest and, at a
 fixed point length, the deferred claim. -/
-theorem statementPreimage_inj {seed seed' : Digest256} {s s' : NodeStatement}
+theorem statementPreimage_inj {seed seed' : Lanes4} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementPreimage seed s = statementPreimage seed' s') :
     seed = seed' ∧
@@ -155,19 +161,19 @@ theorem statementPreimage_inj {seed seed' : Digest256} {s s' : NodeStatement}
         claimListDigest sphincsPublicKeyBytes s'.claims.sphincs ∧
       s.claims.daDigest = s'.claims.daDigest ∧ s.deferredClaim = s'.deferredClaim := by
   unfold statementPreimage at h
-  obtain ⟨h1234, h5⟩ := List.append_inj h (by simp [digestBytes_length])
-  obtain ⟨h123, h4⟩ := List.append_inj h1234 (by simp [digestBytes_length])
-  obtain ⟨h12, h3⟩ := List.append_inj h123 (by simp [digestBytes_length])
-  obtain ⟨h1, h2⟩ := List.append_inj h12 (by simp [digestBytes_length])
+  obtain ⟨h1234, h5⟩ := List.append_inj h (by simp)
+  obtain ⟨h123, h4⟩ := List.append_inj h1234 (by simp)
+  obtain ⟨h12, h3⟩ := List.append_inj h123 (by simp)
+  obtain ⟨h1, h2⟩ := List.append_inj h12 (by simp)
   have hcells := flatMap_inj (n := 16) (by decide) length_eBytes (fun _ _ ↦ eBytes_inj) h5
-  exact ⟨digestBytes_injective h1, digestBytes_injective h2, digestBytes_injective h3,
-    digestBytes_injective h4, cells_inj hb hcells⟩
+  exact ⟨Lanes4.bytes_injective (Vector.toList_inj.mp h1), Lanes4.bytes_injective (Vector.toList_inj.mp h2), Lanes4.bytes_injective (Vector.toList_inj.mp h3),
+    Lanes4.bytes_injective (Vector.toList_inj.mp h4), cells_inj hb hcells⟩
 
 /-! ## The binding -/
 
 /-- **The statement's digest binds**, at point lengths equal on both sides: the seeds and the
 statements are equal, or a candidate pair is a Keccak-256 collision. -/
-theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeStatement}
+theorem statementDigest_binds_of_length {seed seed' : Lanes4} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementDigest seed s = statementDigest seed' s') :
     (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 := by
@@ -201,7 +207,7 @@ theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeSta
 deferred claims have the shape of one bytecode: the seeds and the statements are equal, or one
 of the candidate pairs is a Keccak-256 collision. The shape fixes the length of the deferred
 claim's point, which its cells do not record. -/
-theorem statementDigest_binds {b : List K} {seed seed' : Digest256} {s s' : NodeStatement}
+theorem statementDigest_binds {b : List K} {seed seed' : Lanes4} {s s' : NodeStatement}
     (hs : s.deferredClaim.HasBytecodeShape b) (hs' : s'.deferredClaim.HasBytecodeShape b)
     (h : statementDigest seed s = statementDigest seed' s') :
     (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 :=
@@ -217,7 +223,7 @@ theorem digest_binds : StatementDigestBinds :=
 statement `s₀`'s under the deployed seed `iv`; an execution decodes a seed and a statement `s` of
 the same digest. Then the decoded seed is `iv` and `s` is `s₀`, or a candidate pair is a
 Keccak-256 collision. -/
-theorem decoded_binds {b : List K} {iv seed : Digest256} {s₀ s : NodeStatement}
+theorem decoded_binds {b : List K} {iv seed : Lanes4} {s₀ s : NodeStatement}
     {input : PublicInput} (hs₀ : s₀.deferredClaim.HasBytecodeShape b) (hs : s.deferredClaim.HasBytecodeShape b)
     (hpub : publicInputDigest input = statementDigest iv s₀)
     (hdec : statementDigest seed s = publicInputDigest input) :

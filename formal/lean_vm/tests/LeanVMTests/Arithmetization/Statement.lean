@@ -1,4 +1,3 @@
-import LeanVM.Semantics.KeccakRounds
 import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
 
@@ -907,10 +906,9 @@ example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) : WellShapedData (walkW L
   (walk_caps L c rA cnt).well_shaped
 
 /-- The executor's input lanes permute to its output lanes (the table tests' `keccak_lanes`):
-one kernel evaluation of Keccak-f[1600], as its rounds (`keccakF1600_eq_foldl`). -/
+one kernel evaluation of EthLib's Keccak-f[1600]. -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF (laneState fun l ↦ kLin[l])) l = kLout[l] := by
-  rw [keccakF1600_eq_foldl]
   decide +kernel
 
 /-- The honest `KECCAK` row satisfies the relation. -/

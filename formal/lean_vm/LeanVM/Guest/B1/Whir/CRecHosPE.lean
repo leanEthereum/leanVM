@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Exact.VerifyTables
 public import LeanVM.Guest.B1.Place.ArmExactAll
 public import LeanVM.Guest.Data.NameStrings
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # `verify_sub`, popping its hints, every node exact
@@ -49,8 +49,8 @@ def open_stacked_completeAtBPE_Spec : Prop :=
     ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bnd : FnId → ℕ),
       Lift.RunsFit fs cert → RunsConsec cert → 11 ≤ κ → OsLeafBounds fs Bnd →
       (∀ f, fs f < 2 ^ 32) → (∀ f, fs (tailKey f) ≤ fs f) →
-      ∀ (S : State) (root : Digest256) (target cur tabs : E) (xs : List E)
-        (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)),
+      ∀ (S : State) (root : Lanes4) (target cur tabs : E) (xs : List E)
+        (os : List (List Opening)) (w : Whir.WhirEnd) (s' : Fs) (roots' : List (Lanes4 × ℕ × ℕ)),
         Whir.RunsWith (Whir.whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, Whir.stackShape μ r)] w s' roots' →
         Whir.CapsAgree μ r target S xs os root →
         ∀ Lin : Main.Layout, (∀ rd, LowDef κ rd → Main.MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs) →
@@ -97,7 +97,7 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`verify_sub_completeBTPE`'s `hos`**, from `open_stacked_completeAtBPE_Spec`. -/
-theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {seed : Digest256} {c : Child}
+theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {seed : Lanes4} {c : Child}
     (S : ChildSegs bytecode seed c) (hS : SegSteps S)
     (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
       c.freshClaim c.proof = true)
@@ -137,7 +137,7 @@ theorem vs_kids_exact_of_vk {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ 
 every node**, given its `open_stacked` callee's trees popping the child's Merkle hints and
 its other callees with computed hints exact. -/
 theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (W : VsWordsOs fs) {Bvk κ : ℕ}
-    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {seed : Digest256} {c : Child}
+    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {seed : Lanes4} {c : Child}
     (S : ChildSegs bytecode seed c) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
@@ -178,7 +178,7 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
 every node**, on segments whose query steps are the child's. -/
 theorem verify_sub_completeBTSE {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (W : VsWordsOs fs) {Bvk κ : ℕ}
-    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {seed : Digest256} {c : Child}
+    (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) {seed : Lanes4} {c : Child}
     (S : ChildSegs bytecode seed c) (hS : SegSteps S)
     (hvd : verifyDeferred bytecode seed (Node.statementDigest seed c.statement)
       c.freshClaim c.proof = true) (sqE outE : ℕ) (Lin : Main.Layout)

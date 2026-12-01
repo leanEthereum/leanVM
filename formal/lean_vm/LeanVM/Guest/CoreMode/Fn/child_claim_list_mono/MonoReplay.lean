@@ -17,6 +17,10 @@ import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop0»
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_loop1»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccakF State)
+
 /-!
 # `child_claim_list_mono` at its own valuation
 
@@ -59,13 +63,13 @@ theorem ne_zero_of_load {rd : Reader} (hm : MemOk rd) {p v : E} {o : ℕ} (h : L
 holds the pointers at an offset at most the walk's. -/
 theorem monoFramesU {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
     {chain entries region mark : E} {a n0 O0 : ℕ} {pre : List UInt8}
-    (hpre0 : pre.length = rate * n0) (h0 : StateAt rd chain 0 (absorbChunks n0 zeroState pre))
+    (hpre0 : pre.length = RATE_256 * n0) (h0 : StateAt rd chain 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n0 0 State.zero)))
     (hc0 : LoadHolds rd chain 13 (region * gen ^ O0))
     (he0 : LoadHolds rd chain 14 (entries * gen ^ (4 * O0)))
     (hstep : ∀ q < a, MonoStep rd m nb chain mark (gen ^ q)) :
     ∀ q ≤ a, ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = m * q ∧ MonoWalk O0 os O ∧
       MonoAt rd region entries mark os cells ∧ StateAt rd (chain * gen ^ (15 * q)) 0
-        (absorbChunks (n0 + nb * q) zeroState (pre ++ cellsBytes cells)) ∧
+        (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n0 + nb * q) 0 State.zero)) ∧
       LoadHolds rd (chain * gen ^ (15 * q)) 13 (region * gen ^ O) ∧
       LoadHolds rd (chain * gen ^ (15 * q)) 14 (entries * gen ^ (4 * O)) ∧
       ∀ q' ≤ q, RecAt rd (chain * gen ^ (15 * q')) region entries O := by
@@ -80,7 +84,7 @@ theorem monoFramesU {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
   | succ q ih =>
     intro hq
     obtain ⟨os, cells, O, hlen, hw, hat, hS, hc, he, hrec⟩ := ih (by omega)
-    have hpre : (pre ++ cellsBytes cells).length = rate * (n0 + nb * q) := by
+    have hpre : (pre ++ cellsBytes cells).length = RATE_256 * (n0 + nb * q) := by
       rw [List.length_append, length_cellsBytes, hat.1, hlen, hpre0]
       show 136 * n0 + 16 * (4 * (m * q)) = 136 * (n0 + nb * q)
       have : 16 * (4 * (m * q)) = (64 * m) * q := by ring
@@ -191,11 +195,11 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
   have hc32 : σ (.n (val% «child_claim_list_mono» "s4#2")) = 1 := by rw [const_sound h32 hat, word_one]
   have hc42 : σ (.n (val% «child_claim_list_mono» "s6#2")) = 1 := by rw [const_sound h42 hat, word_one]
   -- the zero record
-  have h0 : StateAt rd (σ (.n (val% «child_claim_list_mono» "chain"))) 0 (absorbChunks 0 zeroState []) := by
+  have h0 : StateAt rd (σ (.n (val% «child_claim_list_mono» "chain"))) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨([] : List UInt8).toArray⟩) 0 0 State.zero)) := by
     intro c
     have hl := load_sound (hzs c c.isLt).1 hat
     rw [const_sound (hzs c c.isLt).2 hat, word_zero] at hl
-    rw [Nat.zero_add, absorbChunks, cellsOfState_zero]
+    simp only [Nat.zero_add, absorbBlocks, Id.run_pure, cellsOfState_zero]
     exact hl
   have hc0 : LoadHolds rd (σ (.n (val% «child_claim_list_mono» "chain"))) 13 (σ (.n (val% «child_claim_list_mono» "region")) * gen ^ 0) := by
     rw [pow_zero, mul_one]; exact load_sound hl1 hat
@@ -231,7 +235,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
     omega
   have hgrp := monoFrames_of_loop hm mono17_idx mono17_ok word_g17 word_g68
     mono17_nb (chain := σ (.n (val% «child_claim_list_mono» "mid"))) (mark := σ (.n (val% «child_claim_list_mono» "base"))) (by omega) h5 fun hne ↦ (hcall20 hne).rel
-  have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 64 * a) := by
+  have hpa : ([] ++ cellsBytes ca).length = RATE_256 * (0 + 64 * a) := by
     rw [List.nil_append, length_cellsBytes, hata.1, hla]
     show 16 * (4 * (136 * a)) = 136 * (0 + 64 * a)
     ring
@@ -248,7 +252,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
   obtain ⟨hrec, hreg, hmk, hlim⟩ := hargs
   have h49 : σ (.n (val% «child_claim_list_mono» "last")) = σ (.n (val% «child_claim_list_mono» "mid")) * gen ^ (15 * b) := by
     rw [mono2Is_sound hm49 hat, h39, h4, h5]; simp only [gen_pow_pow]
-  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 64 * a + 8 * b) := by
+  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = RATE_256 * (0 + 64 * a + 8 * b) := by
     rw [List.length_append, List.nil_append, length_cellsBytes, length_cellsBytes, hata.1, hla,
       hatb.1, hlb]
     show 16 * (4 * (136 * a)) + 16 * (4 * (17 * b)) = 136 * (0 + 64 * a + 8 * b)

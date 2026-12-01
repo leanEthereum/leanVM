@@ -16,8 +16,8 @@ pp.unicode.fun = true
 name = "statement"
 path = "../Statement"
 
-# The proofs shared by the projects: the random-permutation model's indifferentiability and the
-# ROM-to-RPM transfers for Keccak-256, the duplex lemma.
+# Generic random-oracle tools shared by the projects, and the statement's SUF-CMA game of an EthLib
+# scheme as EthLib's.
 [[require]]
 name = "common"
 path = "../common"

@@ -12,6 +12,8 @@ public import LeanVM.Guest.Executor
 public import LeanVM.Guest.Memory.GuestExtra
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
@@ -25,7 +27,7 @@ open LeanVM.Prover.Exec (Advice)
 valid on; the honest tree `T`; the words `X` its hints write beyond its frames' cells; the run's
 steps. -/
 structure Ref where
-  seed : Digest256
+  seed : Lanes4
   s : NodeStatement
   w : NodeWitness
   rd0 : Reader

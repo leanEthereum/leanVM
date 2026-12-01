@@ -17,6 +17,8 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`, its witness decoded from the frame map, the leanXMSS reader a parameter
 
@@ -68,7 +70,7 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
     {sigOf : Val → EthLib.Cryptography.Xmss.Signature} (hx : Sig.verify_lean_xmss_sound_Spec sigOf)
     (hv : SubSoundW bytecode piOf) :
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap),
-      UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),
+      UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Lanes4) (σ : Val),
         LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
           statementDigest (decSeed σ) (decStmt σ rd) = D ∧

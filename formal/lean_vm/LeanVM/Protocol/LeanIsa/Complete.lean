@@ -13,7 +13,7 @@ import LeanVM.Arithmetization.Completeness.Satisfied
 public import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.LeanIsa.Relation
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF rounds)
 
 /-!
 # The adaptor, completeness
@@ -98,7 +98,7 @@ theorem keccakWitness_getElem (slot : ℕ) (hslot : slot < 64) (x : ℕ) (hx : x
     (keccakWitness prog s w)[x + 2 ^ s.τ 5 * slot]'h =
       if h : slot < 25 then inLaneOf prog s w x ⟨slot, h⟩
       else if h' : slot < 50 then
-        stateLanes (keccakSegment 0 (laneState (inLaneOf prog s w x))) ⟨slot - 25, by omega⟩
+        stateLanes (rounds 0 12 (laneState (inLaneOf prog s w x))) ⟨slot - 25, by omega⟩
       else cellOf (tableAt w 5) x (spareColumn (slot - 50)) := by
   have hp : 0 < 2 ^ s.τ 5 := Nat.two_pow_pos _
   have hd : (x + 2 ^ s.τ 5 * slot) / 2 ^ s.τ 5 = slot := by
@@ -123,7 +123,7 @@ theorem keccakHolds_stackOf :
     rw [keccakWitness_getElem prog s w l (by omega) _ x.isLt, dite_eq_left l.isLt]
   have hmid : (fun l : Fin 25 ↦ (keccakRegion prog s).word
       ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (stackOf prog s w)) (25 + l)
-        x) = stateLanes (keccakSegment 0 (laneState (inLaneOf prog s w x))) := by
+        x) = stateLanes (rounds 0 12 (laneState (inLaneOf prog s w x))) := by
     funext l
     refine (word_stackOf prog s w (25 + l) (by omega) x).trans ?_
     rw [keccakWitness_getElem prog s w (25 + l) (by omega) _ x.isLt,

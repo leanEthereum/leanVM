@@ -14,6 +14,10 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (keccakF RATE_256 State keccak256ToLanes)
+
 /-!
 # The last claims and a group of claims, completely
 
@@ -79,10 +83,10 @@ set_option maxRecDepth 20000 in
 /-- **`claim_list_last__L{k}` is complete**: from the state after whole blocks `pre` at `sp` and
 `4k` cells at `blk`, it returns the digest of `pre ++` the cells. -/
 theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre : List UInt8}
-    (hpre : pre.length = rate * n) (hS : StateAt rd sp 0 (absorbChunks n zeroState pre))
+    (hpre : pre.length = RATE_256 * n) (hS : StateAt rd sp 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)))
     {cells : List E} (hl : cells.length = 4 * k) (hr : ReadsAt rd blk cells) :
     coreProgram.Rel rd (clNames.getD k 0) [sp, blk]
-      (digestCells (keccak256 (pre ++ cellsBytes cells))) := by
+      (digestCells (keccak256ToLanes ⟨(pre ++ cellsBytes cells).toArray⟩)) := by
   have hf := cl_idx k hk
   have hok := cl_all k hk
   have hcok := clc_all hk
@@ -107,7 +111,7 @@ theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre :
     have e0 : σ (.n (valf% «claim_list_last» "state")) = sp := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
     have e1 : σ (.n (valf% «claim_list_last» "blk")) = blk := by rw [hσ]; exact ev_params rd _ (l := args) hchk (by simp [args])
     have vst : ∀ c : Fin 13, σ ((clSt k).getD c default) =
-        cellsOfState (absorbChunks n zeroState pre) false c := by
+        cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false c := by
       intro c
       simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
       rw [load_val (hst.2 c c.isLt) hg (by simp), e0, rdAt_of_load (hS c)]
@@ -180,11 +184,11 @@ theorem grp_block {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
     (hcok : grpcOk (coreProgram.getD j default) f m c0 st0 ep = true)
     (hnb : (grpSpec m c0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb) (hep : ep ≠ 9)
     {x N chain entries : E} {n : ℕ} {pre : List UInt8}
-    (hpre : pre.length = rate * n) (hS : StateAt rd (chain * x ^ 13) 0 (absorbChunks n zeroState pre))
+    (hpre : pre.length = RATE_256 * n) (hS : StateAt rd (chain * x ^ 13) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)))
     {cells : List E} (hl : cells.length = 4 * m) (hr : ReadsAt rd (entries * x ^ (4 * m)) cells)
    
     (hS' : StateAt rd (chain * x ^ 13) 13
-      (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))) :
+      (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n + nb) 0 State.zero))) :
     LoopBlock rd (coreProgram.getD j default) x N [chain, entries] := by
   set fn := coreProgram.getD j default
   set A := loopAtoms fn with hAdef
@@ -236,7 +240,7 @@ theorem grp_block {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
     obtain ⟨c, -, rfl⟩ := hSof a hm
     simp [isLoadB] at ha
   have vst : ∀ c : Fin 13, σ ((grpSt st0).getD c default) =
-      cellsOfState (absorbChunks n zeroState pre) false c := by
+      cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false c := by
     intro c
     simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
     have hc13 := c.isLt
@@ -274,7 +278,7 @@ theorem grp_block {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
       have hchk' : (grpSpec m c0 st0 A).check (A.filter (fun a => decide (a ∉ S))) = true := by
         rw [check_filter hq]; exact hck
       have h0 := initCell_of_loads (s := grpSpec m c0 st0 A) rfl hstF hF
-        (S := absorbChunks n zeroState pre) (by rw [v9]; exact hS)
+        (S := Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) (by rw [v9]; exact hS)
       obtain ⟨hw, -⟩ := chain_whole hchk' rfl hF hpre h0
       have hv : (grpSpec m c0 st0 A).vals σ = cells := by
         refine List.ext_getElem (by simp [grpSpec, ChainSpec.vals, hl]) fun i h1 h2 => ?_

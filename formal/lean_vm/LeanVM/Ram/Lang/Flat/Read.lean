@@ -3,7 +3,7 @@ module
 public import LeanVM.Ram.Lang.Flat.Parse
 import LeanVM.Facts.Encode
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The input readers, for the compiler
@@ -105,15 +105,13 @@ def readState (a : Array ℕ) (i : ℕ) : Option (State × ℕ) :=
   | none => none
 
 /-- A Keccak digest: `4` lanes. -/
-def readDigest (a : Array ℕ) (i : ℕ) : Option (Digest256 × ℕ) :=
+def readDigest (a : Array ℕ) (i : ℕ) : Option (Lanes4 × ℕ) :=
   match readU64s a 4 i with
-  | some (r, j) =>
-    let v := r.toArray
-    if h : v.size = 4 then some (⟨v, h⟩, j) else none
-  | none => none
+  | some ([w0, w1, w2, w3], j) => some (⟨w0, w1, w2, w3⟩, j)
+  | _ => none
 
 /-- `n` digests. -/
-def readDigests (a : Array ℕ) : ℕ → ℕ → Option (List Digest256 × ℕ)
+def readDigests (a : Array ℕ) : ℕ → ℕ → Option (List Lanes4 × ℕ)
   | 0, i => some ([], i)
   | n + 1, i =>
     match readDigest a i with
@@ -243,27 +241,27 @@ def readProgram (a : Array ℕ) (i : ℕ) : Option (LeanIsaProgram × ℕ) :=
 /-! ## The extractor's input -/
 
 /-- A permutation query and its answer. -/
-def readQuery (a : Array ℕ) (i : ℕ) : Option ((PermutationQuery State × State) × ℕ) :=
+def readQuery (a : Array ℕ) (i : ℕ) : Option (((State ⊕ State) × State) × ℕ) :=
   match a[i]? with
   | some 0 =>
     match readState a (i + 1) with
     | some (x, j) =>
       match readState a j with
-      | some (y, k) => some ((.forward x, y), k)
+      | some (y, k) => some ((.inl x, y), k)
       | none => none
     | none => none
   | some (_ + 1) =>
     match readState a (i + 1) with
     | some (x, j) =>
       match readState a j with
-      | some (y, k) => some ((.inverse x, y), k)
+      | some (y, k) => some ((.inr x, y), k)
       | none => none
     | none => none
   | none => none
 
 /-- `n` permutation queries. -/
 def readQueries (a : Array ℕ) :
-    ℕ → ℕ → Option (List (PermutationQuery State × State) × ℕ)
+    ℕ → ℕ → Option (List ((State ⊕ State) × State) × ℕ)
   | 0, i => some ([], i)
   | n + 1, i =>
     match readQuery a i with
@@ -334,7 +332,7 @@ def readProof (a : Array ℕ) (i : ℕ) : Option (Proof × ℕ) :=
 /-- **The extractor's input**: the program, the public input, the permutation queries, the
 proof. -/
 def readExtractorInput (a : Array ℕ) :
-    Option (LeanIsaProgram × PublicInput × List (PermutationQuery State × State) ×
+    Option (LeanIsaProgram × PublicInput × List ((State ⊕ State) × State) ×
       Proof) :=
   match readProgram a 0 with
   | some (prog, i₁) =>
@@ -403,9 +401,7 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_state (x : State) : (CostMachine.encode x).length = 25 := by
   rw [show CostMachine.encode x = CostMachine.encode x.get from rfl, CostMachine.encode_fun]
   simp
-@[simp] theorem len_digest (x : Digest256) : (CostMachine.encode x).length = 4 := by
-  rw [CostMachine.encode_vector]
-  simp [List.length_flatMap]
+@[simp] theorem len_digest (x : Lanes4) : (CostMachine.encode x).length = 4 := rfl
 
 /-- A read's cursor is its start plus the encoding's length. -/
 macro "cursor_eq" : tactic => `(tactic| (
@@ -503,15 +499,14 @@ theorem readState_at {s : State} {i : ℕ} (h : At A i (CostMachine.encode s)) :
   simp only [readState, hr, List.size_toArray, List.length_ofFn, dite_true]
   rfl
 
-theorem readDigest_at {s : Digest256} {i : ℕ} (h : At A i (CostMachine.encode s)) :
+theorem readDigest_at {s : Lanes4} {i : ℕ} (h : At A i (CostMachine.encode s)) :
     readDigest A i = some (s, i + (CostMachine.encode s).length) := by
-  rw [CostMachine.encode_vector] at h ⊢
-  have hr := readU64s_at h
-  rw [Vector.length_toList] at hr
-  simp only [readDigest, hr, List.size_toArray, Vector.length_toList, dite_true]
+  have hr := readU64s_at (l := [s.w0, s.w1, s.w2, s.w3]) h
+  simp only [readDigest, List.length_cons, List.length_nil] at hr ⊢
+  rw [hr]
   rfl
 
-theorem readDigests_at {l : List Digest256} {i : ℕ} (h : At A i (l.flatMap CostMachine.encode)) :
+theorem readDigests_at {l : List Lanes4} {i : ℕ} (h : At A i (l.flatMap CostMachine.encode)) :
     readDigests A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
   many_at _ _ (fun _ ↦ rfl)
     (fun n _ _ j hx ↦ by rw [readDigests, hx]; dsimp only; cases readDigests A n j <;> rfl)
@@ -627,25 +622,25 @@ theorem readProgram_at {i : ℕ} {p : LeanIsaProgram} (h : At A i (CostMachine.e
   congr 2
   omega
 
-theorem readQuery_at {i : ℕ} {q : PermutationQuery State × State}
+theorem readQuery_at {i : ℕ} {q : (State ⊕ State) × State}
     (h : At A i (CostMachine.encode q)) :
     readQuery A i = some (q, i + (CostMachine.encode q).length) := by
   obtain ⟨q, y⟩ := q
   cases q with
-  | forward x =>
+  | inl x =>
     change At A i ((0 :: CostMachine.encode x) ++ CostMachine.encode y) at h
     simp only [At.append, At.cons, List.length_cons, len_state, Nat.reduceAdd] at h
     simp only [readQuery, h.1.1, readState_at h.1.2, len_state, Nat.add_assoc, Nat.reduceAdd,
       readState_at h.2]
     cursor_eq
-  | inverse x =>
+  | inr x =>
     change At A i ((1 :: CostMachine.encode x) ++ CostMachine.encode y) at h
     simp only [At.append, At.cons, List.length_cons, len_state, Nat.reduceAdd] at h
     simp only [readQuery, h.1.1, readState_at h.1.2, len_state, Nat.add_assoc, Nat.reduceAdd,
       readState_at h.2]
     cursor_eq
 
-theorem readQueries_at {l : List (PermutationQuery State × State)} {i : ℕ}
+theorem readQueries_at {l : List ((State ⊕ State) × State)} {i : ℕ}
     (h : At A i (l.flatMap CostMachine.encode)) :
     readQueries A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
   many_at _ _ (fun _ ↦ rfl)

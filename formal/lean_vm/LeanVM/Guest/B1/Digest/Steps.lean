@@ -10,7 +10,9 @@ module
 public import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF RATE_256 keccak256ToLanes)
 
 /-!
 # Steps: memory, loops, chains between states
@@ -387,11 +389,11 @@ theorem chain_whole_mem {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainS
     (hinit : s.init = some st) (hst : stLoadsOk atoms sp st 0 = true)
     (hmsg : loadsOk atoms mp s.msg = true)
     (hout : stLoadsOk atoms op ((List.range 13).map (s.outV (s.nb - 1))) oo = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hS : StateAt rd (σ sp) 0 (absorbChunks n zeroState pre)) :
+    (hat : ∀ a ∈ atoms, a.Holds rd σ) {n : ℕ} {pre : List UInt8} (hpre : pre.length = RATE_256 * n)
+    (hS : StateAt rd (σ sp) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero))) :
     ReadsAt rd (σ mp) (s.vals σ) ∧
-      StateAt rd (σ op) oo (absorbChunks (n + s.nb) zeroState (pre ++ cellsBytes (s.vals σ))) ∧
-      (pre ++ cellsBytes (s.vals σ)).length = rate * (n + s.nb) := by
+      StateAt rd (σ op) oo (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes (s.vals σ)).toArray⟩) (n + s.nb) 0 State.zero)) ∧
+      (pre ++ cellsBytes (s.vals σ)).length = RATE_256 * (n + s.nb) := by
   obtain ⟨hw, hl⟩ := chain_whole hc hfin hat hpre (initCell_of_loads hinit hst hat hS)
   refine ⟨loads_sound hmsg hat, fun c => ?_, hl⟩
   have := stLoads_sound hout hat c
@@ -403,10 +405,11 @@ theorem chain_final_mem {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainS
     {sp mp : V} {r0 r1 : V} (hc : s.check atoms = true) (hfin : s.final = true)
     (hinit : s.init = some st) (hst : stLoadsOk atoms sp st 0 = true)
     (hmsg : loadsOk atoms mp s.msg = true) (hr : retOk atoms s r0 r1 = true)
-    (hat : ∀ a ∈ atoms, a.Holds rd σ) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hS : StateAt rd (σ sp) 0 (absorbChunks n zeroState pre)) :
+    (hat : ∀ a ∈ atoms, a.Holds rd σ) {n : ℕ} {pre : List UInt8} (hpre : pre.length = RATE_256 * n)
+    (hS : StateAt rd (σ sp) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero))) :
     ReadsAt rd (σ mp) (s.vals σ) ∧
-      [σ r0, σ r1] = digestCells (keccak256 (pre ++ cellsBytes ((s.vals σ).take (s.len / 16)))) := by
+      [σ r0, σ r1] = digestCells
+        (keccak256ToLanes ⟨(pre ++ cellsBytes ((s.vals σ).take (s.len / 16))).toArray⟩) := by
   have hd := chain_final hc hfin hat hpre (initCell_of_loads hinit hst hat hS)
   simp only [retOk, Bool.and_eq_true] at hr
   refine ⟨loads_sound hmsg hat, ?_⟩

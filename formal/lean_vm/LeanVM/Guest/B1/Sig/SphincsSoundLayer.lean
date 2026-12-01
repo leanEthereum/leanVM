@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Sig.SphincsSoundFors
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # A layer, sound
 
@@ -88,8 +90,8 @@ bytes. -/
 theorem sLayerEnc_sound {pad : Nat} (hp : PadOK σ pad) {pp a0 : V} {ac : Option E}
     {key signed ctr : V} {b N : Nat} (hN : N < 2 ^ 32) (hctr : σ ctr = eOfNat N)
     (h : AtomsHold rd σ (layerPre pad pp a0 ac key signed ctr b)) :
-    σ (.n (b + 9 + a0W ac)) = (digestHalves (keccak256 (cellsBytes [σ pp, a0Val σ a0 ac,
-      σ key + lit (7 * 2 ^ 24), σ signed] ++ leBytes N 4))).1 := by
+    σ (.n (b + 9 + a0W ac)) = (digestHalves (keccak256ToLanes ⟨(cellsBytes [σ pp, a0Val σ a0 ac,
+      σ key + lit (7 * 2 ^ 24), σ signed] ++ leBytes N 4).toArray⟩)).1 := by
   have c0 : σ (.n b) = lit (7 * 2 ^ 24) := h.left.left.atom (a := .const (.n b) _) (by simp [cst])
   have a1 : σ (.n (b + 1)) = σ key + σ (.n b) :=
     h.left.left.atom (a := .add (.n (b + 1)) _ _) (by simp [addS])

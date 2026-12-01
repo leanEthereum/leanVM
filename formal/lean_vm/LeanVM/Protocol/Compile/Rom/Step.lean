@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.Potential
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The step inequality
@@ -19,7 +19,7 @@ For the potential `pot C.D σ P` of a certificate `C : Cert P` and the family of
 every log `ℓ`:
 
 * `step_ineqH`: for a hash input `x` the log does not answer,
-  `(∑ u, pot (ℓ ++ [(x, u)])) / |Digest256| ≤ pot ℓ + (5 + |σ.offs|)(|ℓ| + 1) / 2^256`;
+  `(∑ u, pot (ℓ ++ [(x, u)])) / |Lanes4| ≤ pot ℓ + (5 + |σ.offs|)(|ℓ| + 1) / 2^256`;
 * `step_ineqF`: for a permutation input `s` the log does not answer,
   `(∑ u, pot (ℓ ++ [(s, u)])) / |KState| ≤ pot ℓ + (εmax + (5 + |σ.offs|)(|ℓ| + 1) / 2^256)`,
 
@@ -49,8 +49,9 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
+/- The enumerations of `Lanes4` and `KState` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
+  EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 
@@ -139,9 +140,9 @@ theorem list_sum_div {β : Type} (L : List β) (f : β → ℝ≥0∞) (c : ℝ�
 
 /-- The failure bound of one hash answer, over `2^256`. -/
 theorem sum_badH_div_le (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    (∑ u, ind (BadH σ ℓ x u)) / Fintype.card Digest256 ≤
+    (∑ u, ind (BadH σ ℓ x u)) / Fintype.card Lanes4 ≤
       ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 := by
-  rw [card_digest, Nat.cast_pow, Nat.cast_ofNat]
+  rw [EthLib.Cryptography.Hash.Keccak.card_lanes4, Nat.cast_pow, Nat.cast_ofNat]
   exact ENNReal.div_le_div_right (sum_badH_le σ ℓ x) _
 
 /-- The failure bound of one permutation answer, over `2^256`. -/
@@ -155,7 +156,7 @@ theorem sum_badF_div_le' (σ : Seeds X) (ℓ : Log) (s : State) :
     _ ≤ (5 + σ.offs.length) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
 
 /-- A hash entry raises the potential only by failing. -/
-theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Digest256) :
+theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Lanes4) :
     pot D σ P (ℓ ++ [.inl (x, u)]) ≤ ind (BadH σ ℓ x u) + pot D σ P ℓ := by
   by_cases hb : BadH σ ℓ x u
   · rw [ind_of hb]; exact (pot_le_one D σ P _).trans le_self_add
@@ -170,10 +171,10 @@ theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Di
 /-- **The step inequality for the hash.** A fresh hash answer raises the potential only by
 failing. -/
 theorem step_ineqH (D : List Ev → Prop) (ℓ : Log) (x : Bytes) :
-    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
+    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Lanes4 ≤
       pot D σ P ℓ + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 := by
-  have h1 : (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
-      (∑ u, (ind (BadH σ ℓ x u) + pot D σ P ℓ)) / Fintype.card Digest256 :=
+  have h1 : (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Lanes4 ≤
+      (∑ u, (ind (BadH σ ℓ x u) + pot D σ P ℓ)) / Fintype.card Lanes4 :=
     ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ pot_append_inl_le D ℓ x u) _
   rw [avg_add_const] at h1
   refine h1.trans ?_

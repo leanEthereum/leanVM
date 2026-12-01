@@ -14,9 +14,8 @@ public import Statement.LeanVmGuest
 public import LeanVM.Protocol.WithHash
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.Batch.Bounded
-public import Common.DigestBytes
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 @[expose] public section
 
@@ -26,8 +25,9 @@ namespace LeanVM.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
-/-- Keccak-256 as LeanDA's hash: the digest's 32 bytes (`Digest256.toBytes`). -/
-def keccak256Bytes (input : List UInt8) : Common.DigestBytes := (keccak256 input).toBytes
+/-- Keccak-256 as LeanDA's hash: EthLib's `keccak256` of the bytes. -/
+def keccak256Bytes (input : List UInt8) : Vector UInt8 32 :=
+  EthLib.Cryptography.Hash.Keccak.keccak256 ⟨input.toArray⟩
 
 end LeanVM.Da
 
@@ -39,9 +39,9 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 /-- **The batching transcript run**, for a hash function `H` and a permutation `F` in any monad:
 from the seed `F(H(label) ‖ 0)` (`FiatShamirState::from_label`; the guest program bakes its
 capacity, `AGG_SEED_*`, `crates/aggregation/src/placeholders.rs`), the program on the proof. -/
-noncomputable def runBatchingWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
+noncomputable def runBatchingWithHash {m : Type → Type} [Monad m] (H : Bytes → m Lanes4)
     (F : State → m State) (prog : VerifierProgram Bool) (proof : Proof) : m Bool := do
-  let seed ← F (seedInput (← H batchingLabel) (Vector.replicate 4 0))
+  let seed ← F (seedInput (← H batchingLabel) ⟨0, 0, 0, 0⟩)
   runProofWithHash H F prog seed proof
 
 end LeanVM.Guest.Batch
@@ -55,7 +55,7 @@ namespace Budget
 
 /-- Keccak-256 and Keccak-f[1600] answering the calls `KeccakCalls`. -/
 def deployedKeccakCalls : QueryImpl KeccakCalls Id
-  | .inl x => keccak256 x
+  | .inl x => keccak256ToLanes ⟨x.toArray⟩
   | .inr s => keccakF s
 
 open OracleComp in

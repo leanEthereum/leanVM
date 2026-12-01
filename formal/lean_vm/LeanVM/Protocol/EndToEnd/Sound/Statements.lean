@@ -12,7 +12,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.EndToEnd.Execution
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Soundness for adversarially chosen statements
@@ -55,8 +55,8 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest256` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest
+/- The enumeration of `Lanes4` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
 
 /-! ## Histories of reads -/
 
@@ -364,16 +364,15 @@ theorem length_flatMap_kBytes (ws : List K) : (ws.flatMap K.toBytes).length = 8 
   | cons w ws ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
 /-- The public digest of a seeding's permutation input: its lanes `4 … 7`. -/
-def pdOf (t : State) : Digest256 :=
-  #v[State.getD t 4, State.getD t 5, State.getD t 6, State.getD t 7]
+def pdOf (t : State) : Lanes4 :=
+  ⟨State.getD t 4, State.getD t 5, State.getD t 6, State.getD t 7⟩
 
-theorem pdOf_seedInput (iv pd : Digest256) : pdOf (seedInput iv pd) = pd := by
-  ext i hi
-  simp only [pdOf]
-  interval_cases i <;> rfl
+theorem pdOf_seedInput (iv pd : Lanes4) : pdOf (seedInput iv pd) = pd := by
+  cases pd
+  rfl
 
 /-- The leanVM seeding has one hash step, the IV's. -/
-theorem length_leanVmSeed_hs (bytecode : List K) (pd : Digest256) :
+theorem length_leanVmSeed_hs (bytecode : List K) (pd : Lanes4) :
     (leanVmSeed bytecode pd).hs.length = 1 := rfl
 
 /-- **The seedings of the statements**: the statement's seeding (the IV, the hash of the version
@@ -537,7 +536,7 @@ theorem isTotalQueryBound_leanVmFam (z : Statement × Proof) :
 /-! ## From a statement's doom to doom for every statement -/
 
 /-- A compiled run from a longer history extends the same history. -/
-theorem xrun_append_hist (H : Bytes → Option Digest256) (F : State → Option State) {α : Type} :
+theorem xrun_append_hist (H : Bytes → Option Lanes4) (F : State → Option State) {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h₀ h : List Ev),
       xrun H F p s (h₀ ++ h) = (xrun H F p s h).map fun r ↦ (r.1, r.2.1, h₀ ++ r.2.2)
   | .ret a, s, h₀, h => rfl
@@ -587,7 +586,7 @@ theorem xrun_append_hist (H : Bytes → Option Digest256) (F : State → Option 
 
 /-- The extracted history of a run from a statement's root is the root followed by the
 extracted history from the empty history. -/
-theorem extractedFrom_eq (H : Bytes → Option Digest256) (F : State → Option State) (σ : Seed)
+theorem extractedFrom_eq (H : Bytes → Option Lanes4) (F : State → Option State) (σ : Seed)
     (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) (hv : Rom.verify H F σ p π = some true) :
     extractedFrom H F σ p h₀ π = h₀ ++ extractedHistory H F σ p π := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv

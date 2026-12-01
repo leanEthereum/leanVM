@@ -12,7 +12,7 @@ public import LeanVM.Protocol.Verifier.Deferred
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.WithHashBridge
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The shapes of the accepted claims
@@ -43,7 +43,7 @@ namespace VerifierProgram
 variable {α : Type}
 
 /-- A program's successful run returns what the program may return. -/
-theorem returns_of_run (H : Bytes → Id Digest256) (F : State → Id State) {p :
+theorem returns_of_run (H : Bytes → Id Lanes4) (F : State → Id State) {p :
     VerifierProgram α} :
     ∀ {s : VerifierProgramState} {a : α} {s' : VerifierProgramState}, runWithHash H F p s = some (a, s') → Returns p a := by
   induction p with
@@ -91,7 +91,7 @@ theorem returns_of_run (H : Bytes → Id Digest256) (F : State → Id State) {p 
     exact .query i ps rows (ih rows hk)
 
 /-- An accepted proof's program may return `true`. -/
-theorem returns_of_runProof (H : Bytes → Id Digest256) (F : State → Id State) {P : VerifierProgram Bool}
+theorem returns_of_runProof (H : Bytes → Id Lanes4) (F : State → Id State) {P : VerifierProgram Bool}
     {seed : State} {π : Proof} (h : runProofWithHash H F P seed π = true) : Returns P true := by
   unfold runProofWithHash at h
   revert h
@@ -292,7 +292,7 @@ theorem verifyBusBalance_bytecodePoint {c : BytecodeClaim} {layout : Layout} {b 
 
 /-- **The verifier's claims, of the verifier's shapes**: a run of the verifier on the claimed
 evaluator that may return makes claims of the lengths the program fixes. -/
-theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicInput : Digest256}
+theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicInput : Lanes4}
     {u : Unit} (h : VerifierProgram.Returns (verifyExecutionClaims (claimedBytecodeValue c) bytecode
         publicInput) u) :
     c.bytecodePoint.length = Nat.log2 bytecode.length := by
@@ -306,11 +306,11 @@ theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicIn
 
 /-- **An accepted proof's claims are of the verifier's shapes**: a proof the deferring verifier
 accepts claims the bytecode at a point of the bytecode's log-length. -/
-theorem verifyDeferred_shaped {bytecode : List K} {iv publicInput : Digest256} {c : BytecodeClaim}
+theorem verifyDeferred_shaped {bytecode : List K} {iv publicInput : Lanes4} {c : BytecodeClaim}
     {π : Proof} (h : verifyDeferred bytecode iv publicInput c π = true) :
     c.bytecodePoint.length = Nat.log2 bytecode.length := by
   rw [verifyDeferred_eq_withHash] at h
-  have hP := VerifierProgram.returns_of_runProof keccak256 keccakF h
+  have hP := VerifierProgram.returns_of_runProof (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF h
   rw [deferredProgram_eq] at hP
   obtain ⟨_, hu, -⟩ := VerifierProgram.returns_bind hP
   exact verifyExecution_shaped hu

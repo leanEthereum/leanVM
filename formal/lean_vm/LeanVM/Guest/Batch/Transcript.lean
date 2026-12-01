@@ -11,7 +11,7 @@ public import LeanVM.Guest.Batch.Rpm
 public import LeanVM.Guest.Batch.Node
 import LeanVM.Guest.Start
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The batching's transcript is the verifier program
@@ -113,7 +113,7 @@ theorem forIn_children (cs : List ChildClaims) (sp : Sponge) :
 
 /-- **The program's reads absorb the scalars read.** -/
 theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgram α) (sp : Sponge)
-    (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)), sp.ground = none →
+    (rest : List E) (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)), sp.ground = none →
     Compile.run F ((VerifierProgram.readScalars xs.length).bind k) ⟨sp, xs ++ rest, os, roots⟩ =
       absorbAll F sp xs >>= fun sp' ↦ Compile.run F (k xs) ⟨sp', rest, os, roots⟩
   | [], k, sp, rest, os, roots, _ => by
@@ -133,7 +133,7 @@ theorem run_reads {α : Type} : ∀ (xs : List E) (k : List E → VerifierProgra
 /-- **The program's rounds are `batchRounds`**, from a sponge after a squeeze. -/
 theorem run_rounds {α : Type} :
     ∀ (K : List E × E → VerifierProgram α) (msgs : List (E × E)) (claim : E) (st : State)
-      (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
+      (rest : List E) (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)),
       Compile.run F ((sumcheckRoundsProgram claim msgs.length).bind K)
           ⟨⟨st, [], none⟩, msgs.flatMap (fun g ↦ [g.1, g.2]) ++ rest, os, roots⟩ =
         (batchRounds F claim msgs).run ⟨st, [], none⟩ >>= fun p ↦

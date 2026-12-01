@@ -8,7 +8,7 @@ import Mathlib.Data.List.GetD
 import Mathlib.Data.Nat.Bitwise
 import LeanVM.ToMathlib.List
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanesWith)
 
 -- LeanVM/Wire/PruneList.lean
 section
@@ -217,21 +217,21 @@ theorem readStream_of_readWords (s : List E) (rest : Bytes) : ∃ ws,
     regroup_limbWords s⟩
 
 /-- The siblings a level writes: the filter of nodes paired with their values. -/
-theorem filter_flatMap_pairs (N : List ℕ) (v : ℕ → Digest256) (nodes : List (ℕ × Digest256))
+theorem filter_flatMap_pairs (N : List ℕ) (v : ℕ → Lanes4) (nodes : List (ℕ × Lanes4))
     (hnodes : nodes = N.map fun n ↦ (n, v n)) :
     (nodes.filter fun (node, _) ↦ node ^^^ 1 ∉ nodes.map Prod.fst).flatMap
-        (fun (_, sibling) ↦ digestBytes sibling) =
-      ((carriedSiblings N).map v).flatMap digestBytes := by
+        (fun (_, sibling) ↦ sibling.bytes.toList) =
+      ((carriedSiblings N).map v).flatMap (fun d ↦ d.bytes.toList) := by
   subst hnodes
   simp [carriedSiblings, List.filter_map, List.flatMap_map, Function.comp_def]
 
 /-- `readCarriedSiblings` reads back the carried siblings level by level, whatever their values. -/
 theorem readCarriedSiblings_bytes (positions : List ℕ)
-    (v : ℕ → ℕ → Digest256) (rest : Bytes) :
+    (v : ℕ → ℕ → Lanes4) (rest : Bytes) :
     ∀ (remaining level : ℕ),
       readCarriedSiblings positions level remaining
           ((List.range' level remaining).flatMap
-            (fun l ↦ ((carriedSiblings (levelNodes positions l)).map (v l)).flatMap digestBytes)
+            (fun l ↦ ((carriedSiblings (levelNodes positions l)).map (v l)).flatMap (fun d ↦ d.bytes.toList))
             ++ rest) =
         some ((List.range' level remaining).map
           (fun l ↦ (carriedSiblings (levelNodes positions l)).map fun n ↦ (n, v l n)), rest)
@@ -241,7 +241,7 @@ theorem readCarriedSiblings_bytes (positions : List ℕ)
     have hd := readDigests_digestBytes
       ((carriedSiblings (levelNodes positions level)).map (v level))
       ((List.range' (level + 1) remaining).flatMap
-            (fun l ↦ ((carriedSiblings (levelNodes positions l)).map (v l)).flatMap digestBytes)
+            (fun l ↦ ((carriedSiblings (levelNodes positions l)).map (v l)).flatMap (fun d ↦ d.bytes.toList))
             ++ rest)
     rw [List.length_map] at hd
     simp only [List.range'_succ, List.flatMap_cons, List.map_cons, List.append_assoc,
@@ -287,7 +287,7 @@ def zerosOf (paths : List Opening) : ℕ :=
 
 /-- The nodes of a level with the first distinct path's sibling at each, as the encoder pairs
 them. -/
-def levelPairs (paths : List Opening) (level : ℕ) : List (ℕ × Digest256) :=
+def levelPairs (paths : List Opening) (level : ℕ) : List (ℕ × Lanes4) :=
   dedupByKey Prod.fst ((distinctPaths paths).map fun path ↦
     (path.leafIndex >>> level, path.path.getD level default))
 
@@ -295,10 +295,10 @@ def levelPairs (paths : List Opening) (level : ℕ) : List (ℕ × Digest256) :=
 def levelBytes (paths : List Opening) (level : ℕ) : List UInt8 :=
   let nodes := levelPairs paths level
   (nodes.filter fun (node, _) ↦ node ^^^ 1 ∉ nodes.map Prod.fst).flatMap
-    fun (_, sibling) ↦ digestBytes sibling
+    fun (_, sibling) ↦ sibling.bytes.toList
 
 /-- The sibling `prunePhase` keys by a node of a level. -/
-def valueAt (paths : List Opening) (level node : ℕ) : Digest256 :=
+def valueAt (paths : List Opening) (level node : ℕ) : Lanes4 :=
   (((distinctPaths paths).find? fun path ↦ path.leafIndex >>> level = node).map
     fun path ↦ path.path.getD level default).getD default
 
@@ -339,7 +339,7 @@ theorem distinctPaths_ne_nil {paths : List Opening} (h : paths ≠ []) :
   rw [hs] at this
   exact h (List.eq_nil_of_length_eq_zero this.symm)
 
-variable {h : Bytes → Digest256} {paths : List Opening} {height leafWords : ℕ}
+variable {h : Bytes → Lanes4} {paths : List Opening} {height leafWords : ℕ}
 
 theorem headHeight_eq (hp : PhaseDecodable h paths height leafWords) :
     headHeight paths = height := by
@@ -410,15 +410,15 @@ theorem levelBytes_eq (hp : PhaseDecodable h paths height leafWords) {level : �
     (hlevel : level < height) :
     levelBytes paths level =
       ((carriedSiblings (levelNodes (distinctPositions (paths.map Opening.leafIndex)) level)).map
-        (valueAt paths level)).flatMap digestBytes :=
+        (valueAt paths level)).flatMap (fun d ↦ d.bytes.toList) :=
   filter_flatMap_pairs _ _ _ (levelPairs_eq hp hlevel)
 
 end Prune
 
-variable {h : Bytes → Digest256} {paths : List Opening} {height leafWords : ℕ}
+variable {h : Bytes → Lanes4} {paths : List Opening} {height leafWords : ℕ}
 
 /-- **`readPhase` reads back a decodable phase's encoding.** -/
-theorem readPhase_phaseToBytes (h : Bytes → Digest256)
+theorem readPhase_phaseToBytes (h : Bytes → Lanes4)
     (hp : PhaseDecodable h paths height leafWords) (rest : Bytes) :
     readPhase (Prover.phaseToBytes paths ++ rest) = some (prunePhase paths, rest) := by
   have hH := headHeight_eq hp
@@ -475,7 +475,7 @@ theorem readPhase_phaseToBytes (h : Bytes → Digest256)
   have hsiblings : (List.range height).flatMap (levelBytes paths) =
       (List.range' 0 height).flatMap (fun l ↦ ((carriedSiblings (levelNodes
         (distinctPositions (paths.map Opening.leafIndex)) l)).map (valueAt paths l)).flatMap
-          digestBytes) := by
+          (fun d ↦ d.bytes.toList)) := by
     rw [← List.range_eq_range']
     simp only [List.flatMap]
     congr 1
@@ -552,15 +552,15 @@ structure ReadWriteFacts : Prop where
     readU32 (Prover.u32Bytes n ++ rest) = some (n, rest)
   readU32s_u32Bytes : ∀ (ns : List ℕ) (rest : Bytes), (∀ n ∈ ns, n < 2 ^ 32) →
     readU32s ns.length (ns.flatMap Prover.u32Bytes ++ rest) = some (ns, rest)
-  readDigests_digestBytes : ∀ (ds : List Digest256) (rest : Bytes),
-    readDigests ds.length (ds.flatMap digestBytes ++ rest) = some (ds, rest)
+  readDigests_digestBytes : ∀ (ds : List Lanes4) (rest : Bytes),
+    readDigests ds.length (ds.flatMap (fun d ↦ d.bytes.toList) ++ rest) = some (ds, rest)
   readRows_toBytes : ∀ (w : ℕ) (rows : List (List K)) (rest : Bytes), (∀ r ∈ rows, r.length = w) →
     readRows w rows.length (rows.flatMap (·.flatMap K.toBytes) ++ rest) = some (rows, rest)
   readWords_toBytes : ∀ (ws : List K) (rest : Bytes),
     readWords ws.length (ws.flatMap K.toBytes ++ rest) = some (ws, rest)
 
 /-- `readProof_toBytes` under the hypothesis `ReadWriteFacts`, which it no longer needs. -/
-theorem ReadWriteFacts.readProof_toBytes (_F : ReadWriteFacts) {h : Bytes → Digest256}
+theorem ReadWriteFacts.readProof_toBytes (_F : ReadWriteFacts) {h : Bytes → Lanes4}
     {proof : Proof} (hw : WireDecodable h proof) :
     readProof proof.toBytes = some (proof.stream, proof.openings.map prunePhase) :=
   LeanVM.Wire.readProof_toBytes hw
@@ -617,7 +617,7 @@ def encodePhase (ph : PrunedPhase) : Bytes :=
     Prover.u32Bytes ph.height ++ Prover.u32Bytes ph.leafWords ++
     Prover.u32Bytes (ph.leafWords - zeros) ++
     ph.leaves.flatMap (fun leaf ↦ (leaf.drop zeros).flatMap K.toBytes) ++
-    ph.carried.flatMap fun level ↦ level.flatMap fun carried ↦ digestBytes carried.2
+    ph.carried.flatMap fun level ↦ level.flatMap fun carried ↦ carried.2.bytes.toList
 
 /-- The bytes of a pruned proof, as `Proof.toBytes` writes them: the stream's length, then each
 element as its two words; the number of phases, then each phase (`encodePhase`). -/
@@ -767,7 +767,7 @@ theorem carriedSiblings_eq (positions : List ℕ) : ∀ level remaining bytes ca
     readCarriedSiblings positions level remaining bytes = some (carried, rest) →
       carried.map (·.map Prod.fst) =
           (List.range' level remaining).map (fun l ↦ carriedSiblings (levelNodes positions l)) ∧
-        bytes = carried.flatMap (fun lvl ↦ lvl.flatMap fun x ↦ digestBytes x.2) ++ rest
+        bytes = carried.flatMap (fun lvl ↦ lvl.flatMap fun x ↦ x.2.bytes.toList) ++ rest
   | _, 0, bytes, carried, rest, h => by
     simp only [readCarriedSiblings, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
@@ -784,7 +784,7 @@ theorem carriedSiblings_eq (positions : List ℕ) : ∀ level remaining bytes ca
     · have hsnd := List.map_snd_zip (l₁ := carriedSiblings (levelNodes positions level))
         (l₂ := digests) (by omega)
       have : (List.zip (carriedSiblings (levelNodes positions level)) digests).flatMap
-          (fun x ↦ digestBytes x.2) = digests.flatMap digestBytes := by
+          (fun x ↦ x.2.bytes.toList) = digests.flatMap (fun d ↦ d.bytes.toList) := by
         conv_rhs => rw [← hsnd]
         rw [List.flatMap_map]
       simp only [List.flatMap_cons, this, List.append_assoc]
@@ -1189,7 +1189,7 @@ def distinctPaths (paths : List Opening) : List Opening :=
   dedupByKey Opening.leafIndex (paths.mergeSort fun a b ↦ a.leafIndex ≤ b.leafIndex)
 
 /-- The siblings `prunePhase` carries at level `level`. -/
-def carriedAt (paths : List Opening) (level : ℕ) : List (ℕ × Digest256) :=
+def carriedAt (paths : List Opening) (level : ℕ) : List (ℕ × Lanes4) :=
   (carriedSiblings (levelNodes (distinctPositions (paths.map Opening.leafIndex)) level)).map
     fun node ↦ (node, (((distinctPaths paths).find? fun path ↦ path.leafIndex >>> level = node).map
       fun path ↦ path.path.getD level default).getD default)
@@ -1231,13 +1231,13 @@ theorem distinctPaths_map_leafIndex (paths : List Opening) :
 
 /-- After `k` levels: the nodes are `levelNodes positions k`, each with the digest every path
 through it climbs to. -/
-def NodesAt (h : Bytes → Digest256) (paths : List Opening) (k : ℕ) (nodes : List (ℕ × Digest256)) :
+def NodesAt (h : Bytes → Lanes4) (paths : List Opening) (k : ℕ) (nodes : List (ℕ × Lanes4)) :
     Prop :=
   nodes.map Prod.fst = levelNodes (distinctPositions (paths.map Opening.leafIndex)) k ∧
     ∀ x ∈ nodes, ∀ p ∈ paths, p.leafIndex >>> k = x.1 → x.2 = climbTo h p k
 
 /-- The siblings of level `k`: every path's sibling there, at its node. -/
-def SiblingsAt (paths : List Opening) (k : ℕ) (siblings : List (ℕ × Digest256)) : Prop :=
+def SiblingsAt (paths : List Opening) (k : ℕ) (siblings : List (ℕ × Lanes4)) : Prop :=
   ∀ p ∈ paths, siblings.lookup (p.leafIndex >>> k) = some (p.path.getD k default)
 
 theorem mem_levelNodes_of_mem {paths : List Opening} {p : Opening} (hp : p ∈ paths) (k : ℕ) :
@@ -1251,18 +1251,18 @@ theorem exists_of_mem_levelNodes {paths : List Opening} {k n : ℕ}
   obtain ⟨p, hp, rfl⟩ := List.mem_map.1 (mem_distinctPositions.1 hq)
   exact ⟨p, hp, rfl⟩
 
-variable {h : Bytes → Digest256} {paths : List Opening} {height leafWords : ℕ}
+variable {h : Bytes → Lanes4} {paths : List Opening} {height leafWords : ℕ}
 
 /-- The sibling `climbLevel` gives the node `node`. -/
-def siblingAt (nodes carried : List (ℕ × Digest256)) (node : ℕ) : Digest256 :=
+def siblingAt (nodes carried : List (ℕ × Lanes4)) (node : ℕ) : Lanes4 :=
   (nodes.lookup (node ^^^ 1)).getD ((carried.lookup node).getD default)
 
 /-- The parent `climbLevel` hashes from the node `node`, its digest and its sibling. -/
-def parentDigest (h : Bytes → Digest256) (node : ℕ) (digest sibling : Digest256) : Digest256 :=
-  if node % 2 = 0 then h (digestBytes digest ++ digestBytes sibling)
-  else h (digestBytes sibling ++ digestBytes digest)
+def parentDigest (h : Bytes → Lanes4) (node : ℕ) (digest sibling : Lanes4) : Lanes4 :=
+  if node % 2 = 0 then h ((digest.bytes ++ sibling.bytes).toList)
+  else h ((sibling.bytes ++ digest.bytes).toList)
 
-theorem climbLevelWithHash_id (nodes carried : List (ℕ × Digest256)) :
+theorem climbLevelWithHash_id (nodes carried : List (ℕ × Lanes4)) :
     climbLevelWithHash (m := Id) h nodes carried =
       (nodes.map fun x ↦ (x.1, siblingAt nodes carried x.1),
         (nodes.filter fun x ↦ x.1 % 2 = 0 ∨ x.1 ^^^ 1 ∉ nodes.map Prod.fst).map fun x ↦
@@ -1275,15 +1275,15 @@ theorem climbLevelWithHash_id (nodes carried : List (ℕ × Digest256)) :
     simp only [parentDigest, siblingAt]
     split <;> simp [*] <;> rfl
 
-theorem lookup_map_fst_key {β : Type} (f : ℕ → Digest256) {l : List (ℕ × β)} {a : ℕ}
+theorem lookup_map_fst_key {β : Type} (f : ℕ → Lanes4) {l : List (ℕ × β)} {a : ℕ}
     (ha : a ∈ l.map Prod.fst) : (l.map fun x ↦ (x.1, f x.1)).lookup a = some (f a) := by
   have : (l.map fun x ↦ (x.1, f x.1)) = (l.map Prod.fst).map fun n ↦ (n, f n) := by
     rw [List.map_map]; rfl
   rw [this]
   exact lookup_map_key f ha
 
-theorem climbLevelsWithHash_cons_id (carried : List (ℕ × Digest256))
-    (above : List (List (ℕ × Digest256))) (nodes : List (ℕ × Digest256)) :
+theorem climbLevelsWithHash_cons_id (carried : List (ℕ × Lanes4))
+    (above : List (List (ℕ × Lanes4))) (nodes : List (ℕ × Lanes4)) :
     climbLevelsWithHash (m := Id) h (carried :: above) nodes =
       (climbLevelWithHash (m := Id) h nodes carried).1 ::
         climbLevelsWithHash (m := Id) h above (climbLevelWithHash (m := Id) h nodes carried).2 :=
@@ -1308,7 +1308,7 @@ variable (hp : PhaseDecodable h paths height leafWords)
 include hp
 
 /-- The sibling the climb gives a path's node at a level is the path's sibling there. -/
-theorem siblingAt_eq {k : ℕ} (hk : k < height) {nodes : List (ℕ × Digest256)}
+theorem siblingAt_eq {k : ℕ} (hk : k < height) {nodes : List (ℕ × Lanes4)}
     (hn : NodesAt h paths k nodes) {p : Opening} (hpm : p ∈ paths) :
     siblingAt nodes (carriedAt paths k) (p.leafIndex >>> k) = p.path.getD k default := by
   unfold siblingAt
@@ -1341,8 +1341,8 @@ theorem siblingAt_eq {k : ℕ} (hk : k < height) {nodes : List (ℕ × Digest256
       exact (hp.same_node r (mem_of_mem_distinctPaths hr) p hpm k hk hrp).2
 
 /-- The parent the climb hashes at a first child is the digest every path through it climbs to. -/
-theorem parentDigest_eq {k : ℕ} (hk : k < height) {nodes : List (ℕ × Digest256)}
-    (hn : NodesAt h paths k nodes) {x : ℕ × Digest256} (hx : x ∈ nodes)
+theorem parentDigest_eq {k : ℕ} (hk : k < height) {nodes : List (ℕ × Lanes4)}
+    (hn : NodesAt h paths k nodes) {x : ℕ × Lanes4} (hx : x ∈ nodes)
     (hfirst : x.1 % 2 = 0 ∨ x.1 ^^^ 1 ∉ nodes.map Prod.fst) {p : Opening} (hpm : p ∈ paths)
     (hpx : p.leafIndex >>> (k + 1) = x.1 >>> 1) :
     parentDigest h x.1 x.2 (siblingAt nodes (carriedAt paths k) x.1) = climbTo h p (k + 1) := by
@@ -1354,8 +1354,8 @@ theorem parentDigest_eq {k : ℕ} (hk : k < height) {nodes : List (ℕ × Digest
   have hdx : x.2 = climbTo h p' k := hn.2 x hx p' hp' hp'k
   rw [Nat.shiftRight_add, shiftRight_one_eq_iff] at hpx
   show _ = if (p.leafIndex >>> k) % 2 = 0 then
-      h (digestBytes (climbTo h p k) ++ digestBytes (p.path.getD k default))
-    else h (digestBytes (p.path.getD k default) ++ digestBytes (climbTo h p k))
+      h (((climbTo h p k).bytes ++ (p.path.getD k default).bytes).toList)
+    else h (((p.path.getD k default).bytes ++ (climbTo h p k).bytes).toList)
   rcases hpx with hc | hc
   · have hsame := hp.same_node p' hp' p hpm k hk (hp'k.trans hc.symm)
     rw [parentDigest, hsx, hdx, hc, hsame.1, hsame.2]
@@ -1377,7 +1377,7 @@ theorem parentDigest_eq {k : ℕ} (hk : k < height) {nodes : List (ℕ × Digest
 
 /-- **One level of the climb**: from the nodes of level `k`, the siblings are every path's at
 level `k`, and the parents are the nodes of level `k + 1`. -/
-theorem climbLevel_spec {k : ℕ} (hk : k < height) {nodes : List (ℕ × Digest256)}
+theorem climbLevel_spec {k : ℕ} (hk : k < height) {nodes : List (ℕ × Lanes4)}
     (hn : NodesAt h paths k nodes) :
     SiblingsAt paths k (climbLevelWithHash (m := Id) h nodes (carriedAt paths k)).1 ∧
       NodesAt h paths (k + 1) (climbLevelWithHash (m := Id) h nodes (carriedAt paths k)).2 := by
@@ -1395,7 +1395,7 @@ theorem climbLevel_spec {k : ℕ} (hk : k < height) {nodes : List (ℕ × Digest
 
 /-- **The climb**: from the nodes of level `k`, the `i`-th level's siblings are every path's at
 level `k + i`. -/
-theorem climbLevels_spec : ∀ (r k : ℕ) (nodes : List (ℕ × Digest256)), k + r ≤ height →
+theorem climbLevels_spec : ∀ (r k : ℕ) (nodes : List (ℕ × Lanes4)), k + r ≤ height →
     NodesAt h paths k nodes → ∀ i < r, SiblingsAt paths (k + i)
       ((climbLevelsWithHash (m := Id) h ((List.range' k r).map (carriedAt paths)) nodes).getD
         i [])
@@ -1535,7 +1535,7 @@ def phaseSiblingBytes (paths : List Opening) : Bytes :=
     let nodes := dedupByKey Prod.fst (distinct.map fun path ↦
       (path.leafIndex >>> level, path.path.getD level default))
     (nodes.filter fun (node, _) ↦ node ^^^ 1 ∉ nodes.map Prod.fst).flatMap
-      fun (_, sibling) ↦ digestBytes sibling
+      fun (_, sibling) ↦ sibling.bytes.toList
 
 /-- **The split**: a phase's encoding is its header and rows, then its siblings. -/
 theorem phaseToBytes_eq_append (paths : List Opening) :
@@ -1559,7 +1559,7 @@ def encodePhaseHeaderAndRows (phase : PrunedPhase) : Bytes :=
 /-- The siblings a pruned phase carries, as `encodePhase` writes them: their digests, level by
 level, in order. -/
 def encodePhaseSiblings (phase : PrunedPhase) : Bytes :=
-  phase.carried.flatMap fun level ↦ level.flatMap fun carried ↦ digestBytes carried.2
+  phase.carried.flatMap fun level ↦ level.flatMap fun carried ↦ carried.2.bytes.toList
 
 /-- **The split** of a pruned phase's bytes: its header and rows, then its siblings. -/
 theorem encodePhase_eq_append (phase : PrunedPhase) :
@@ -1625,7 +1625,7 @@ theorem phaseHeaderAndRows_map (phase : PrunedPhase) (g : ℕ → Opening)
 /-- **The header and rows of an unpruned phase**: for a phase whose positions are its queries'
 distinct ones, at least one, with a leaf of `leafWords` words at each, the paths it unprunes to
 with any hash are written with its header and rows. -/
-theorem phaseHeaderAndRows_unprunePhase_of (h : Bytes → Digest256) {phase : PrunedPhase}
+theorem phaseHeaderAndRows_unprunePhase_of (h : Bytes → Lanes4) {phase : PrunedPhase}
     (hpos : phase.positions = distinctPositions phase.queries) (hne : phase.queries ≠ [])
     (hlen : phase.leaves.length = phase.positions.length)
     (hwidth : ∀ leaf ∈ phase.leaves, leaf.length = phase.leafWords) :
@@ -1642,7 +1642,7 @@ paths it unprunes to with any hash `h` are written (`Prover.phaseToBytes`) with 
 (`encodePhase`'s): as many queries at the same positions, its height, leaf width and row width, and
 its leaves at its distinct positions. -/
 theorem PhaseRead.phaseHeaderAndRows_unprunePhase {phase : PrunedPhase} (hr : PhaseRead phase)
-    (h : Bytes → Digest256) :
+    (h : Bytes → Lanes4) :
     phaseHeaderAndRows (unprunePhaseWithHash (m := Id) h phase) = encodePhaseHeaderAndRows phase :=
   phaseHeaderAndRows_unprunePhase_of h hr.positions_eq
     (fun hq ↦ hr.positions_ne_nil (by
@@ -1653,7 +1653,7 @@ theorem PhaseRead.phaseHeaderAndRows_unprunePhase {phase : PrunedPhase} (hr : Ph
 for the paths it unprunes to with `h` are the ones it carries (`LeanVM.Wire.OneEncoding`), the
 paths are written as the phase's bytes. -/
 theorem PhaseRead.phaseToBytes_unprunePhase {phase : PrunedPhase} (hr : PhaseRead phase)
-    (h : Bytes → Digest256)
+    (h : Bytes → Lanes4)
     (hsib : phaseSiblingBytes (unprunePhaseWithHash (m := Id) h phase) =
       encodePhaseSiblings phase) :
     Prover.phaseToBytes (unprunePhaseWithHash (m := Id) h phase) = encodePhase phase := by
@@ -1719,13 +1719,13 @@ theorem flatMap_lookup_of_nodup {β γ : Type} (f : β → List γ) (d : β) :
 
 section Climb
 
-variable (h : Bytes → Digest256) (positions : List ℕ)
+variable (h : Bytes → Lanes4) (positions : List ℕ)
 
 /-- **The climb gives each carried node its carried sibling**: climbing from nodes keyed by
 `levelNodes positions k`, with siblings carried keyed by `carriedSiblings` at each level, the
 sibling given at level `k + j` to a carried node is the carried one. -/
 theorem climbLevelsWithHash_carried (hpos : positions.Pairwise (· ≤ ·)) :
-    ∀ (carried : List (List (ℕ × Digest256))) (k : ℕ) (nodes : List (ℕ × Digest256)),
+    ∀ (carried : List (List (ℕ × Lanes4))) (k : ℕ) (nodes : List (ℕ × Lanes4)),
       nodes.map Prod.fst = levelNodes positions k →
       (∀ j (hj : j < carried.length),
         carried[j].map Prod.fst = carriedSiblings (levelNodes positions (k + j))) →
@@ -1765,17 +1765,17 @@ whose positions are its distinct queries ascending, with a leaf at each, and who
 are keyed, level by level, by `carriedSiblings (levelNodes ph.positions level)`, the siblings
 `Prover.phaseToBytes` writes of the paths it unprunes to, with any hash `h`, are its carried
 digests, level by level, in order. -/
-theorem phaseSiblingBytes_unprunePhase_of (h : Bytes → Digest256) (ph : PrunedPhase)
+theorem phaseSiblingBytes_unprunePhase_of (h : Bytes → Lanes4) (ph : PrunedPhase)
     (hpositions : ph.positions = distinctPositions ph.queries) (hne : ph.positions ≠ [])
     (hleaves : ph.leaves.length = ph.positions.length)
     (hkeys : ph.carried.map (·.map Prod.fst) =
       (List.range ph.height).map fun level ↦ carriedSiblings (levelNodes ph.positions level)) :
     phaseSiblingBytes (unprunePhaseWithHash (m := Id) h ph) =
-      ph.carried.flatMap fun level ↦ level.flatMap fun carried ↦ digestBytes carried.2 := by
+      ph.carried.flatMap fun level ↦ level.flatMap fun carried ↦ carried.2.bytes.toList := by
   set P := ph.positions
   set R := climbLevelsWithHash (m := Id) h ph.carried
     (P.zip (ph.leaves.map fun leaf ↦ h (leaf.flatMap K.toBytes)))
-  set sib : ℕ → ℕ → Digest256 := fun level n ↦ ((R.getD level []).lookup n).getD default
+  set sib : ℕ → ℕ → Lanes4 := fun level n ↦ ((R.getD level []).lookup n).getD default
   set mk : ℕ → Opening := fun query ↦
     ⟨query, ((P.zip ph.leaves).lookup query).getD [],
       (List.range ph.height).map fun level ↦ sib level (query >>> level)⟩ with hmk
@@ -1818,7 +1818,7 @@ theorem phaseSiblingBytes_unprunePhase_of (h : Bytes → Digest256) (ph : Pruned
     refine List.map_congr_left fun q _ ↦ ?_
     simp [hmk, List.getD_eq_getElem?_getD, hlh]
   rw [hnodes, dedupByKey_map]
-  rw [show dedupByKey (fun n ↦ ((n, sib level n) : ℕ × Digest256).1) (P.map (· >>> level)) = L
+  rw [show dedupByKey (fun n ↦ ((n, sib level n) : ℕ × Lanes4).1) (P.map (· >>> level)) = L
     from rfl]
   rw [show (L.map fun n ↦ (n, sib level n)).map Prod.fst = L by simp [Function.comp_def],
     List.filter_map, List.flatMap_map]
@@ -1833,13 +1833,13 @@ theorem phaseSiblingBytes_unprunePhase_of (h : Bytes → Digest256) (ph : Pruned
       (by rw [List.map_fst_zip (by simp [hleaves]), levelNodes_zero hlt])
       (fun j hj ↦ by rw [Nat.zero_add]; exact hkey j hj) level hl
     simpa only [Nat.zero_add] using this
-  rw [show (carriedSiblings L).flatMap (fun n ↦ digestBytes (sib level n)) =
+  rw [show (carriedSiblings L).flatMap (fun n ↦ (sib level n).bytes.toList) =
       (carriedSiblings L).flatMap
-        (fun n ↦ digestBytes (((ph.carried.getD level []).lookup n).getD default)) from
+        (fun n ↦ (((ph.carried.getD level []).lookup n).getD default).bytes.toList) from
     List.flatMap_congr fun n hn ↦ by rw [hclimb n hn]]
   -- the carried digests in order
   rw [List.getD_eq_getElem _ _ hl, hL, ← hkey level hl]
-  refine flatMap_lookup_of_nodup digestBytes default ?_
+  refine flatMap_lookup_of_nodup (fun d : Lanes4 ↦ d.bytes.toList) default ?_
   rw [hkey level hl]
   exact ((pairwise_lt_levelNodes (hlt.imp le_of_lt) level).filter _).imp ne_of_lt
 
@@ -1847,7 +1847,7 @@ theorem phaseSiblingBytes_unprunePhase_of (h : Bytes → Digest256) (ph : Pruned
 and written back by `Prover.phaseToBytes`, are the siblings it carried, as `encodePhase` writes
 them. -/
 theorem PhaseRead.phaseSiblingBytes_unprunePhase {ph : PrunedPhase} (hr : PhaseRead ph)
-    (h : Bytes → Digest256) :
+    (h : Bytes → Lanes4) :
     phaseSiblingBytes (unprunePhaseWithHash (m := Id) h ph) = encodePhaseSiblings ph :=
   phaseSiblingBytes_unprunePhase_of h ph hr.positions_eq hr.positions_ne_nil hr.leaves_length
     hr.carried_keys
@@ -1891,29 +1891,31 @@ section Deployed
 
 variable {m : Type → Type} [Monad m] (π : State → m State)
 
-theorem climbLevel_eq_withHash (nodes carried : List (ℕ × Digest256)) :
-    climbLevel π nodes carried = climbLevelWithHash (keccak256With π) nodes carried := rfl
+theorem climbLevel_eq_withHash (nodes carried : List (ℕ × Lanes4)) :
+    climbLevel π nodes carried =
+      climbLevelWithHash (fun b ↦ keccak256ToLanesWith π ⟨b.toArray⟩) nodes carried := by
+  simp only [climbLevel, climbLevelWithHash, Vector.toArray_toList]
 
-theorem climbLevels_eq_withHash (carried : List (List (ℕ × Digest256))) (nodes : List (ℕ × Digest256)) :
-    climbLevels π carried nodes = climbLevelsWithHash (keccak256With π) carried nodes := by
+theorem climbLevels_eq_withHash (carried : List (List (ℕ × Lanes4))) (nodes : List (ℕ × Lanes4)) :
+    climbLevels π carried nodes = climbLevelsWithHash ((fun b ↦ keccak256ToLanesWith π ⟨b.toArray⟩)) carried nodes := by
   induction carried generalizing nodes with
   | nil => rfl
   | cons level above ih =>
     simp only [climbLevels, climbLevelsWithHash, climbLevel_eq_withHash, ih]
 
 theorem unprunePhase_eq_withHash (phase : PrunedPhase) :
-    unprunePhase π phase = unprunePhaseWithHash (keccak256With π) phase := by
+    unprunePhase π phase = unprunePhaseWithHash ((fun b ↦ keccak256ToLanesWith π ⟨b.toArray⟩)) phase := by
   simp only [unprunePhase, unprunePhaseWithHash, climbLevels_eq_withHash]
 
 /-- **The transcribed decoding is the decoding with Keccak-256 over `π`.** -/
 theorem fromBytes_eq_withHash (bytes : Bytes) :
-    Proof.fromBytes π bytes = fromBytesWithHash (keccak256With π) bytes := by
+    Proof.fromBytes π bytes = fromBytesWithHash ((fun b ↦ keccak256ToLanesWith π ⟨b.toArray⟩)) bytes := by
   unfold Proof.fromBytes fromBytesWithHash
   cases readProof bytes with
   | none => rfl
   | some x =>
     obtain ⟨stream, phases⟩ := x
-    rw [show unprunePhase π = unprunePhaseWithHash (keccak256With π) from
+    rw [show unprunePhase π = unprunePhaseWithHash ((fun b ↦ keccak256ToLanesWith π ⟨b.toArray⟩)) from
       funext (unprunePhase_eq_withHash π)]
 
 end Deployed
@@ -1922,7 +1924,7 @@ end Deployed
 
 /-- Decoding bytes that read back as `(stream, phases)`, with any hash in any monad: each phase
 unpruned in order. -/
-theorem fromBytesWithHash_of_readProof {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
+theorem fromBytesWithHash_of_readProof {m : Type → Type} [Monad m] (H : Bytes → m Lanes4)
     {bytes : Bytes} {stream : List E} {phases : List PrunedPhase}
     (hread : readProof bytes = some (stream, phases)) :
     fromBytesWithHash H bytes = (do
@@ -1933,7 +1935,7 @@ theorem fromBytesWithHash_of_readProof {m : Type → Type} [Monad m] (H : Bytes 
 
 /-- In `Id`, unpruning each phase of a proof pruned by `prunePhase` gives its phases back, where
 each phase is one a tree over `h` opens. -/
-theorem mapM_unprunePhase_prunePhase (h : Bytes → Digest256)
+theorem mapM_unprunePhase_prunePhase (h : Bytes → Lanes4)
     (unprune_prune : ∀ paths height leafWords, PhaseDecodable h paths height leafWords →
       unprunePhaseWithHash (m := Id) h (prunePhase paths) = paths)
     (phases : List (List Opening))
@@ -1947,9 +1949,9 @@ theorem mapM_unprunePhase_prunePhase (h : Bytes → Digest256)
 /-- **The round trip from its two steps**: the reading of the encoding (`readProof_toBytes`) and
 the unpruning of a pruned phase (`unprunePhase_prunePhase`). -/
 theorem roundTrip_of
-    (read_toBytes : ∀ (h : Bytes → Digest256) (proof : Proof), WireDecodable h proof →
+    (read_toBytes : ∀ (h : Bytes → Lanes4) (proof : Proof), WireDecodable h proof →
       readProof proof.toBytes = some (proof.stream, proof.openings.map prunePhase))
-    (unprune_prune : ∀ (h : Bytes → Digest256) paths height leafWords,
+    (unprune_prune : ∀ (h : Bytes → Lanes4) paths height leafWords,
       PhaseDecodable h paths height leafWords →
         unprunePhaseWithHash (m := Id) h (prunePhase paths) = paths) :
     RoundTripStatement := by
@@ -2009,7 +2011,7 @@ open LeanVM.Protocol.Compile
 /-- **One encoding from the siblings' step**: for a phase `readPhase` accepted, the siblings
 written for the paths it unprunes to are the ones it carries. -/
 theorem oneEncoding_of
-    (siblings : ∀ (h : Bytes → Digest256) (phase : PrunedPhase), PhaseRead phase →
+    (siblings : ∀ (h : Bytes → Lanes4) (phase : PrunedPhase), PhaseRead phase →
       phaseSiblingBytes (unprunePhaseWithHash (m := Id) h phase) = encodePhaseSiblings phase) :
     OneEncodingStatement := by
   intro h bytes proof hdecode

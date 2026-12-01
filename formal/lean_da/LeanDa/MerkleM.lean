@@ -1,7 +1,6 @@
 module
 
-public import LeanDa.SimWorld
-public import Common.Lemmas
+public import Common.QueryCost
 public import LeanDa.WithHash
 
 @[expose] public section
@@ -31,15 +30,15 @@ section Eval
 variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad n]
   (φ : ∀ {α}, m α → n α) (hpure : ∀ {α} (a : α), φ (pure a) = pure a)
   (hbind : ∀ {α β} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-  (H : List UInt8 → m Common.DigestBytes) (H' : List UInt8 → Common.DigestBytes) (hH : ∀ a, φ (H a) = pure (H' a))
+  (H : List UInt8 → m (Vector UInt8 32)) (H' : List UInt8 → Vector UInt8 32) (hH : ∀ a, φ (H a) = pure (H' a))
 
 include hpure hbind hH
 
-theorem upM_eval (f : ℕ → m Common.DigestBytes) (f' : ℕ → Common.DigestBytes) (hf : ∀ i, φ (f i) = pure (f' i))
+theorem upM_eval (f : ℕ → m (Vector UInt8 32)) (f' : ℕ → Vector UInt8 32) (hf : ∀ i, φ (f i) = pure (f' i))
     (i : ℕ) : φ (upMWithHash H f i) = pure (upWithHash H' f' i) := by
   simp only [upMWithHash, hbind, hf, pure_bind, hH, upWithHash]
 
-theorem merkleRootM_eval (d : ℕ) : ∀ (f : ℕ → m Common.DigestBytes) (f' : ℕ → Common.DigestBytes),
+theorem merkleRootM_eval (d : ℕ) : ∀ (f : ℕ → m (Vector UInt8 32)) (f' : ℕ → Vector UInt8 32),
     (∀ i, φ (f i) = pure (f' i)) → φ (merkleRootMWithHash H d f) = pure (merkleRootWithHash H' d f') := by
   induction d with
   | zero => intro f f' hf; exact hf 0
@@ -84,18 +83,18 @@ theorem IsWeightBound.bind_of_mem_support {oa : OracleComp spec α} {ob : α →
       exact ⟨u, by simp, hx⟩)
     exact this.mono (by omega)
 
-variable (H : List UInt8 → OracleComp spec Common.DigestBytes) (w : ι → ℕ) (cP cC : ℕ)
+variable (H : List UInt8 → OracleComp spec (Vector UInt8 32)) (w : ι → ℕ) (cP cC : ℕ)
   (hP : ∀ a b, QueryCostAtMost (H (pairBytes a b)) w cP)
   (hC : ∀ x, QueryCostAtMost (H (cellBytes x)) w cC)
 
 include hP in
-theorem isWeightBound_upM (f : ℕ → OracleComp spec Common.DigestBytes) (c : ℕ)
+theorem isWeightBound_upM (f : ℕ → OracleComp spec (Vector UInt8 32)) (c : ℕ)
     (hf : ∀ i, QueryCostAtMost (f i) w c) (i : ℕ) :
     QueryCostAtMost (upMWithHash H f i) w (2 * c + cP) :=
   ((hf _).bind fun _ ↦ (hf _).bind fun _ ↦ hP _ _).mono (by omega)
 
 include hP in
-theorem isWeightBound_merkleRootM (d : ℕ) : ∀ (f : ℕ → OracleComp spec Common.DigestBytes) (c : ℕ),
+theorem isWeightBound_merkleRootM (d : ℕ) : ∀ (f : ℕ → OracleComp spec (Vector UInt8 32)) (c : ℕ),
     (∀ i, QueryCostAtMost (f i) w c) →
       QueryCostAtMost (merkleRootMWithHash H d f) w (2 ^ d * c + (2 ^ d - 1) * cP) := by
   induction d with

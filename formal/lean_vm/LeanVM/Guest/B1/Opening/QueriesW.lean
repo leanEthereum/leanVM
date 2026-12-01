@@ -12,6 +12,8 @@ public import LeanVM.Guest.AcceptableChild
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # A query and an iteration, their witnesses named
 
@@ -77,13 +79,13 @@ theorem winPosOf_eq {bp : E} {d cd q : ℕ} (hcd : cd ≤ 8) (hq : q < 2 ^ d)
     exact (Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hq
       (Nat.pow_le_pow_right (by norm_num) (by omega)))).symm
 
-theorem digestOfCells_scalars (d : Digest256) :
+theorem digestOfCells_scalars (d : Lanes4) :
     digestOfCells (digestHalves d).1 (digestHalves d).2 = d := by
   unfold digestOfCells
   rw [Prod.mk.eta, digestOfScalars_digestScalars]
 
 /-- **Hinted cells holding siblings give them.** -/
-theorem oqSibsOf_eq {pd ch : ℕ} {sibs : List Digest256} (hl : sibs.length = pd)
+theorem oqSibsOf_eq {pd ch : ℕ} {sibs : List Lanes4} (hl : sibs.length = pd)
     (h : ∀ l < pd, SibAt σ ch l (sibs.getD l default)) : oqSibsOf pd ch σ = sibs := by
   apply List.ext_getElem (by simp [oqSibsOf, hl])
   intro l h1 h2

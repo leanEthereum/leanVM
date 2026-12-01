@@ -9,13 +9,15 @@ module
 
 public import Statement.LeanVm
 public import LeanVM.Facts.Verifier
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Protocol.EndToEnd.Front.PubPhase
 public import LeanVM.Guest.JumpTable
 public import Statement.LeanVmGuest
 public import LeanVM.Facts.Guest
+
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
 
 /-!
 # The run's start
@@ -40,10 +42,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 theorem bytecode_length : bytecode.length = 2 ^ 23 := by
   simp [bytecode, bytecodeWords, guest_logSize]
 
-theorem publicDigest_publicInputOf (d : Digest256) : publicInputDigest (publicInputOf d) = d := by
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [_, _, _, _], _ => rfl
+theorem publicDigest_publicInputOf (d : Lanes4) : publicInputDigest (publicInputOf d) = d := rfl
 
 end
 end LeanVM.Guest.End

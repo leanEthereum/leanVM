@@ -26,8 +26,8 @@ What the compiler computes in `F128` while folding (`crates/zkdsl_compiler/src/l
 * the shape of a `KECCAK` state in cells (`stateCells`, `blockCells`) and the padding's words:
   `byteWord pos v`, the byte `v` at byte `pos` of a message cell (`xor_byte`), and
   `keccakPadValue`, the padding's first byte at the start of a cell (`keccak_pad_value`,
-  `crates/zkdsl_compiler/src/lower/builtins.rs`); the bytes themselves are the Spec's
-  (`Protocol.KeccakHash.padFirst`, `padLast`, `rate`).
+  `crates/zkdsl_compiler/src/lower/builtins.rs`); the bytes themselves are EthLib's
+  (`paddingByte`, `RATE_256`).
 -/
 
 namespace LeanVM.Guest
@@ -120,7 +120,7 @@ def byteWord (pos v : Nat) : E :=
   if byte < 8 then word w 0 else word 0 w
 
 /-- A cell holding the padding's first byte at its start (`keccak_pad_value`). -/
-def keccakPadValue : E := word Protocol.KeccakHash.padFirst.toNat 0
+def keccakPadValue : E := word 0x01 0
 
 end
 end LeanVM.Guest

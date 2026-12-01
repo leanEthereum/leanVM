@@ -1,7 +1,7 @@
 import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # `wire-diff`: the proof's wire encoding on byte files
@@ -96,10 +96,10 @@ def vectorProof : Proof :=
   let rows : List (List K) :=
     [[0, 0, 1], [0, 2, 3], [0, 0, 4], [0, 5, 0]].map (·.map fun w ↦ K.ofLane (UInt64.ofNat w))
   let row (q : ℕ) : List K := rows.getD q []
-  let leaf (q : ℕ) : Digest256 := keccak256 ((row q).flatMap K.toBytes)
-  let node : ℕ → ℕ → Digest256
+  let leaf (q : ℕ) : Lanes4 := keccak256ToLanes ⟨((row q).flatMap K.toBytes).toArray⟩
+  let node : ℕ → ℕ → Lanes4
     | 0, i => leaf i
-    | _, i => keccak256 (digestBytes (leaf (2 * i)) ++ digestBytes (leaf (2 * i + 1)))
+    | _, i => keccak256ToLanes ⟨((leaf (2 * i)).bytes ++ (leaf (2 * i + 1)).bytes).toArray⟩
   let path (q : ℕ) : Opening :=
     ⟨q, row q, (List.range 2).map fun level ↦ node level ((q >>> level) ^^^ 1)⟩
   ⟨[E.ofLimbs (K.ofLane 1) (K.ofLane 2)], [[3, 1, 3].map path]⟩

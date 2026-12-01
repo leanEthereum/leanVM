@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main_loop3`, every node exact
 
@@ -68,7 +70,7 @@ theorem main_loop3_exactAt {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
     ExactAt coreProgram rd fn_idx% «main_loop3» σ :=
   exactAt_of_walk l4_find hw (exact_of_pinned main_loop3_pinned hw hes rd)
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Lanes4} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`main_loop3` on an honest run, by trees popping its iterations' entries, every node exact.** -/

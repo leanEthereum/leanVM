@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Merkle.QueryPops
 import LeanVM.ToMathlib.List
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The honest cap is the generator's
 
@@ -83,10 +85,10 @@ theorem xor_one_odd (m : ℕ) : (2 * m + 1) ^^^ 1 = 2 * m := by
 def atIdx (phase : List Opening) : List (ℕ × Opening) := phase.map fun o => (o.leafIndex, o)
 
 /-- The generator's steps above the path depth `pd`. -/
-def capStepsOf (depth pd : ℕ) (phase : List Opening) : List (ℕ × Digest256 × Digest256) :=
+def capStepsOf (depth pd : ℕ) (phase : List Opening) : List (ℕ × Lanes4 × Lanes4) :=
   phase.flatMap fun o => (Hints.climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path).1.drop pd
 
-theorem climbSteps_snd : ∀ (ss : List Digest256) (idx : ℕ) (node : Digest256),
+theorem climbSteps_snd : ∀ (ss : List Lanes4) (idx : ℕ) (node : Lanes4),
     (Hints.climbSteps idx node ss).2 = climbD node idx ss
   | [], _, _ => rfl
   | s :: ss, idx, node => by
@@ -117,7 +119,7 @@ theorem sib_ge {D q l : ℕ} (hl : l < D) : 2 ^ (D - l) ≤ Guest.Limits.sibling
 
 /-- **The cap's steps** are the openings' climbs' levels from `pd`: the node, its climbed digest, its sibling. -/
 theorem mem_capStepsOf {depth pd : ℕ} {phase : List Opening}
-    (hq : ∀ o ∈ phase, o.path.length = depth) (x : ℕ × Digest256 × Digest256) :
+    (hq : ∀ o ∈ phase, o.path.length = depth) (x : ℕ × Lanes4 × Lanes4) :
     x ∈ capStepsOf depth pd phase ↔ ∃ o ∈ phase, ∃ l, pd ≤ l ∧ l < depth ∧
       x = (heapNode depth o.leafIndex l, climbD (merkleLeafDigest o.leaf) o.leafIndex (o.path.take l),
         o.path.getD l default) := by
@@ -128,7 +130,7 @@ theorem mem_capStepsOf {depth pd : ℕ} {phase : List Opening}
   simp only [List.length_map, List.length_range, List.getElem_map, List.getElem_range]
   have key : ∀ l, l < depth → ((2 ^ depth + o.leafIndex) / 2 ^ l,
       climbD (merkleLeafDigest o.leaf) (2 ^ depth + o.leafIndex) (o.path.take l),
-      o.path.getD l (Vector.replicate 4 0)) = (heapNode depth o.leafIndex l,
+      o.path.getD l ⟨0, 0, 0, 0⟩) = (heapNode depth o.leafIndex l,
       climbD (merkleLeafDigest o.leaf) o.leafIndex (o.path.take l), o.path.getD l default) := by
     intro l hl
     rw [index_div hl.le, climbD_mod _ _ _ o.leafIndex (by
@@ -181,7 +183,7 @@ theorem touched_iff (hq : ∀ o ∈ phase, o.leafIndex < 2 ^ depth ∧ o.path.le
       exact ⟨_, ha, _, this⟩
 
 /-- A digest's cells: zero on the zero digest. -/
-theorem digestCells_zero : digestCells (Vector.replicate 4 0) = [0, 0] := by
+theorem digestCells_zero : digestCells ⟨0, 0, 0, 0⟩ = [0, 0] := by
   simp [digestCells, digestHalves, Value.zero_eq_ofLimbs]
 
 /-- **The generator's cap and flags are the honest cap's**, at openings that climb from their leaf indices and agree. -/
@@ -196,11 +198,11 @@ theorem levelCapPushes_eq {count : ℕ}
   have hq' : ∀ o ∈ phase, o.path.length = depth := fun o ho => (hq o ho).2
   generalize hcd : Hints.capDepthOf count depth = cd
   have e : levelCapPushes depth count phase =
-      [("merkle_caps", (phase.foldl (fun (a : Array Digest256) o => a.set! 1
+      [("merkle_caps", (phase.foldl (fun (a : Array Lanes4) o => a.set! 1
           (Hints.climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path).2)
-        ((capStepsOf depth (depth - cd) phase).foldl (fun (a : Array Digest256) step ↦
+        ((capStepsOf depth (depth - cd) phase).foldl (fun (a : Array Lanes4) step ↦
           (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
-          (Array.replicate (2 * 2 ^ cd) (Vector.replicate 4 0)))).toList.flatMap digestCells),
+          (Array.replicate (2 * 2 ^ cd) (⟨0, 0, 0, 0⟩ : Lanes4)))).toList.flatMap digestCells),
        ("merkle_cap_active", ((capStepsOf depth (depth - cd) phase).foldl
           (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1) (Array.replicate (2 ^ cd) 0)).toList)] := by
     rw [levelCapPushes, hcd, List.foldl_map, capStepsOf, List.flatMap_map]
@@ -209,10 +211,10 @@ theorem levelCapPushes_eq {count : ℕ}
   set S := capStepsOf depth (depth - cd) phase
   have hmemB : ∀ o ∈ phase, (o.leafIndex, o) ∈ B := fun o ho => List.mem_map.mpr ⟨o, ho, rfl⟩
   -- the nodes
-  have hsteps : ArrInv (2 * 2 ^ cd) (Vector.replicate 4 0) (nodeD depth B)
-      (fun v => False ∨ ∃ x ∈ S, v = x.1 ∨ v = x.1 ^^^ 1) (S.foldl (fun (a : Array Digest256) step ↦
-        (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2) (Array.replicate (2 * 2 ^ cd) (Vector.replicate 4 0))) :=
-    ArrInv.foldl _ (fun (x : ℕ × Digest256 × Digest256) v => v = x.1 ∨ v = x.1 ^^^ 1) S _ _ (fun x hx P a ha => by
+  have hsteps : ArrInv (2 * 2 ^ cd) ⟨0, 0, 0, 0⟩ (nodeD depth B)
+      (fun v => False ∨ ∃ x ∈ S, v = x.1 ∨ v = x.1 ^^^ 1) (S.foldl (fun (a : Array Lanes4) step ↦
+        (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2) (Array.replicate (2 * 2 ^ cd) (⟨0, 0, 0, 0⟩ : Lanes4))) :=
+    ArrInv.foldl _ (fun (x : ℕ × Lanes4 × Lanes4) v => v = x.1 ∨ v = x.1 ^^^ 1) S _ _ (fun x hx P a ha => by
       obtain ⟨o, ho, l, -, hl, rfl⟩ := (mem_capStepsOf hq' _).mp hx
       have h1 := nodeD_eq hag (hmemB o ho) (nodeIs_climb (a := (o.leafIndex, o)) hl.le)
       have h2 := nodeD_eq hag (hmemB o ho) (nodeIs_sib (a := (o.leafIndex, o)) hl)
@@ -220,7 +222,7 @@ theorem levelCapPushes_eq {count : ℕ}
       have := (ha.set (heapNode depth o.leafIndex l)).set (heapNode depth o.leafIndex l ^^^ 1)
       rw [h1, h2] at this
       exact this.congr fun v => by simp only [or_assoc]) (arrInv_replicate _ _ _)
-  have hroot := ArrInv.foldl (fun (a : Array Digest256) o => a.set! 1
+  have hroot := ArrInv.foldl (fun (a : Array Lanes4) o => a.set! 1
       (Hints.climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path).2)
     (fun _ v => v = 1) phase _ _ (fun o ho P a ha => by
       have := nodeD_eq hag (hmemB o ho) (nodeIs_climb (a := (o.leafIndex, o)) (l := depth) le_rfl)
@@ -231,7 +233,7 @@ theorem levelCapPushes_eq {count : ℕ}
       exact h) hsteps
   have hact : ArrInv (2 ^ cd) (0 : E) (fun _ => 1) (fun v => False ∨ ∃ x ∈ S, v = x.1 / 2)
       (S.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1) (Array.replicate (2 ^ cd) 0)) :=
-    ArrInv.foldl _ (fun (x : ℕ × Digest256 × Digest256) v => v = x.1 / 2) S _ _ (fun x _ P a ha => ha.set (x.1 / 2))
+    ArrInv.foldl _ (fun (x : ℕ × Lanes4 × Lanes4) v => v = x.1 / 2) S _ _ (fun x _ P a ha => ha.set (x.1 / 2))
       (arrInv_replicate _ _ _)
   obtain ⟨F, hF, hFP⟩ := hroot
   obtain ⟨Fa, hFa, hFaP⟩ := hact

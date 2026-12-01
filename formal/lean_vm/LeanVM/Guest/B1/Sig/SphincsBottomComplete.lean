@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Sig.SphincsStagesComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # The digest and FORS, complete
 
@@ -81,8 +83,8 @@ theorem sDigestBlock_pops (σ : Val) :
 
 /-- The second `H_msg` call's unused bytes, as a number: its low limb's bits from `16`. -/
 def spUnusedN (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (R : EthLib.Cryptography.Sphincs.Randomizer) : Nat :=
-  unusedOf (digestHalves (keccak256
-    (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 1))).1
+  unusedOf (digestHalves (keccak256ToLanes
+        ⟨(hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 1).toArray⟩)).1
 
 /-- **The entries of the stages up to FORS**: the randomizer, the unused bytes, FORS's. -/
 def bottomPops (pk : EthLib.Cryptography.Sphincs.PublicKey) (m : HashSig.Message) (sig : EthLib.Cryptography.Sphincs.Signature) : List Pop :=

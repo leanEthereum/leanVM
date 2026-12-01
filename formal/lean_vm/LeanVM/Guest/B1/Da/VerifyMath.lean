@@ -12,7 +12,9 @@ public import LeanVM.Guest.B1.Da.DualMath
 public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Value.KeccakConst
 import LeanVM.ToMathlib.Finset
-import LeanDa.WithHashBridge
+import LeanDa.WithHash
+
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
 
 /-!
 # The claim `da_verify` returns is opened
@@ -72,8 +74,8 @@ theorem block_eq {α : Type} [Inhabited α] (f : ℕ → List α) (m : ℕ) (hf 
     rw [← List.getD_eq_getElem _ d hk, show j * m + e = m * j + e by ring, this,
       List.getD_eq_getElem _ _ (by rw [hf]; exact h2)]
 
-theorem merkleRoot_congr (H : List UInt8 → Common.DigestBytes) :
-    ∀ (d : ℕ) {f g : ℕ → Common.DigestBytes}, (∀ i < 2 ^ d, f i = g i) →
+theorem merkleRoot_congr (H : List UInt8 → Vector UInt8 32) :
+    ∀ (d : ℕ) {f g : ℕ → Vector UInt8 32}, (∀ i < 2 ^ d, f i = g i) →
       LeanDa.merkleRootWithHash H d f = LeanDa.merkleRootWithHash H d g
   | 0, f, g, h => h 0 (by norm_num)
   | d + 1, f, g, h => by
@@ -88,16 +90,17 @@ section
 variable (r L : ℕ) (syms : ℕ → ℕ → List E)
 
 /-- Cell `(i, h)`'s digest. -/
-def cellD (i h : ℕ) : Digest256 := keccak256 ((syms i h).flatMap E.toBytes)
+def cellD (i h : ℕ) : Lanes4 := keccak256ToLanes ⟨((syms i h).flatMap E.toBytes).toArray⟩
 
 /-- Blob `i`'s root among the padded rows: its tree over its cell digests, or the padding blob's. -/
-def blobLeaf (i : ℕ) : Digest256 := if i < r then mRoot 7 (cellD syms i) else daPadBlobDigest
+def blobLeaf (i : ℕ) : Lanes4 := if i < r then mRoot 7 (cellD syms i) else daPadBlobDigest
 
 /-- The tree over the blob roots. -/
-def daTree : Digest256 := mRoot L (blobLeaf r syms)
+def daTree : Lanes4 := mRoot L (blobLeaf r syms)
 
 /-- The root: the tree's, hashed with the row count (`mix_in_count`). -/
-def daRoot : Digest256 := keccak256 (digestBytes (daTree r L syms) ++ (LeanDa.countBytes r).toList)
+def daRoot : Lanes4 := keccak256ToLanes
+  ⟨((daTree r L syms).bytes.toList ++ (LeanDa.countBytes r).toList).toArray⟩
 
 /-- The rows: each the concatenation of its `128` cells. -/
 def daRows : List (List E) := (List.range r).map fun i => (List.range 128).flatMap (syms i)
@@ -107,7 +110,7 @@ end
 /-! ## The witness -/
 
 theorem keccak_eq (l : List UInt8) :
-    LeanVM.Da.keccak256Bytes l = LeanVM.Protocol.Digest256.toBytes (keccak256 l) := rfl
+    LeanVM.Da.keccak256Bytes l = Lanes4.bytes (keccak256ToLanes ⟨l.toArray⟩) := rfl
 
 theorem countCells_bytes_all :
     (List.range (LeanDa.maxRows + 1)).all
@@ -123,8 +126,9 @@ theorem countCells_bytes {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
 /-- **The root's digest from the tree's cells and the count's**: the hash of the cells `da_verify`
 hashes last. -/
 theorem daRoot_cells {r L : ℕ} {syms : ℕ → ℕ → List E} (hr : r ≤ LeanDa.maxRows) :
-    keccak256 (cellsBytes [(digestHalves (daTree r L syms)).1, (digestHalves (daTree r L syms)).2,
-      word r 0, 0]) = daRoot r L syms := by
+    keccak256ToLanes
+      ⟨(cellsBytes [(digestHalves (daTree r L syms)).1, (digestHalves (daTree r L syms)).2,
+      word r 0, 0]).toArray⟩ = daRoot r L syms := by
   rw [daRoot, ← countCells_bytes hr, LeanVM.Guest.B1.Main.digestBytes_eq_cells]
   simp [cellsBytes]
 
@@ -146,7 +150,7 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
     exact hrow i
   -- a row's blob root
   have hblob : ∀ i < r, LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes
-      ((List.range 128).flatMap (syms i)) = LeanVM.Protocol.Digest256.toBytes (mRoot 7 (cellD syms i)) := by
+      ((List.range 128).flatMap (syms i)) = Lanes4.bytes (mRoot 7 (cellD syms i)) := by
     intro i hi
     rw [LeanDa.listBlobRootWithHash, show LeanDa.cellsPerRow = 2 ^ 7 from rfl, treeRoot_range,
       toBytes_mRoot]
@@ -156,12 +160,12 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
   refine ⟨by rw [hlen]; exact hr1, by rw [hlen]; exact hr, hrows, ?_, ?_⟩
   · -- the commitment
     have hrL : r ≤ 2 ^ L := hL ▸ hr
-    apply LeanDa.toBytes_injective
+    apply Lanes4.bytes_injective
     rw [LeanVM.Da.commitCells_keccakF1600 _ hrows (by rw [hlen]; exact hr), LeanDa.commitCodewordsWithHash,
       hlen, hL]
     have hlist : (daRows r syms).map (LeanDa.listBlobRootWithHash LeanVM.Da.keccak256Bytes) ++
         List.replicate (2 ^ L - r) (LeanDa.paddingBlobRootWithHash LeanVM.Da.keccak256Bytes) =
-        (List.range (2 ^ L)).map (LeanVM.Protocol.Digest256.toBytes ∘ blobLeaf r syms) := by
+        (List.range (2 ^ L)).map (Lanes4.bytes ∘ blobLeaf r syms) := by
       refine List.ext_getElem (by simp [hlen]; omega) fun i h1 h2 => ?_
       simp only [List.length_map, List.length_range] at h2
       rw [List.getElem_map, List.getElem_range, Function.comp_apply, blobLeaf]

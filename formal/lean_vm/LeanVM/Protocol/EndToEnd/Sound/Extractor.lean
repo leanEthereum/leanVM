@@ -22,7 +22,7 @@ public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
 public import Mathlib.Tactic
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Extracted runs, the witness's memory image and the committed word
@@ -47,14 +47,15 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
+/- The enumerations of `Lanes4` and `KState` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
+  EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-! ## Extracted runs -/
 
 section XRun
 
-variable (H : Bytes → Option Digest256) (F : State → Option State)
+variable (H : Bytes → Option Lanes4) (F : State → Option State)
 
 /-- **The extracted run of a sequence** is the extracted run of its first part, then of the
 second from where the first stopped. -/
@@ -233,7 +234,7 @@ theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsem
 
 /-- **The word the specification reads from a prefix of the log is the word extracted from the
 whole log**, without failure and when no hash entry past the prefix answers the root. -/
-theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log} {k : ℕ} {r : Digest256}
+theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log} {k : ℕ} {r : Lanes4}
     (hf : ¬ Fail σ ℓ) (hr : ∀ x, .inl (x, r) ∉ ℓ.drop k) (ht w : ℕ) :
     Extraction.committedWord (lookH (ℓ.take k)) r ht w = extract (lookH ℓ) r ht w := by
   have hbefore : HEntriesBefore ℓ r k := by

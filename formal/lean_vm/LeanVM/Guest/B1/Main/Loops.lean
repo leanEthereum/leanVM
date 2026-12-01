@@ -17,6 +17,8 @@ import LeanVM.Guest.Data.ValNames.«main_loop4»
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.Lists
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `main`'s loops
 
@@ -135,8 +137,10 @@ noncomputable def pairHashOk (atoms : List Atom) (a b c d p : V) : Bool :=
 
 theorem pairHash_sound {rd : Reader} {σ : Val} {atoms : List Atom} {a b c d p : V}
     (h : pairHashOk atoms a b c d p = true) (hat : ∀ x ∈ atoms, x.Holds rd σ) :
-    LoadHolds rd (σ p) 0 (digestHalves (keccak256 (cellsBytes [σ a, σ b, σ c, σ d]))).1 ∧
-      LoadHolds rd (σ p) 1 (digestHalves (keccak256 (cellsBytes [σ a, σ b, σ c, σ d]))).2 := by
+    LoadHolds rd (σ p) 0 (digestHalves
+        (keccak256ToLanes ⟨(cellsBytes [σ a, σ b, σ c, σ d]).toArray⟩)).1 ∧
+      LoadHolds rd (σ p) 1 (digestHalves
+          (keccak256ToLanes ⟨(cellsBytes [σ a, σ b, σ c, σ d]).toArray⟩)).2 := by
   simp only [pairHashOk, Bool.and_eq_true] at h
   obtain ⟨⟨hc, h0⟩, h1⟩ := h
   have hd := chain_final hc rfl hat (pre := []) (n := 0) rfl

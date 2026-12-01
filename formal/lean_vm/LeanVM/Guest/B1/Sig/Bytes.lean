@@ -32,6 +32,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open EthLib.Cryptography.Hash.Keccak (Lanes2 Lanes4 toLEBytes)
 
 @[expose] public section
 
@@ -96,14 +97,16 @@ theorem bytesLE_eq (k : Nat) (v : BitVec (8 * k)) : HashSig.littleEndianBytes k 
   norm_num
 
 /-- A 64-bit word's bytes. -/
-theorem wordBytes_eq (w : UInt64) : wordBytes w = leBytes w.toNat 8 := by
-  apply List.ext_getElem (by simp [wordBytes])
+theorem wordBytes_eq (w : UInt64) : (toLEBytes w).toList = leBytes w.toNat 8 := by
+  apply List.ext_getElem (by simp [])
   intro i h1 h2
   simp only [length_leBytes] at h2
   simp only [getElem_leBytes]
   apply UInt8.toNat_inj.mp
   have hw := w.toNat_lt
-  interval_cases i <;> simp [wordBytes, Nat.shiftRight_eq_div_pow, UInt64.toNat_shiftRight]
+  interval_cases i <;>
+    simp [EthLib.Cryptography.Hash.Keccak.Internal.bytesOfLane, Nat.shiftRight_eq_div_pow,
+      UInt64.toNat_shiftRight]
 
 /-- A `K` word's bytes. -/
 theorem kBytes_eq (a : K) : K.toBytes a = leBytes (kToNat a) 8 := by
@@ -209,18 +212,15 @@ theorem leNat_leBytes (n k : Nat) : leNat (leBytes n k) = n % 256 ^ k := by
       rw [ih, toNat_uint8_ofNat, pow_succ', Nat.mod_mul]
 
 /-- A digest's bytes are its two cells'. -/
-theorem digestBytes_eq (d : Digest256) :
-    digestBytes d = cellBytes (digestHalves d).1 ++ cellBytes (digestHalves d).2 := by
-  rw [digestBytes, digestHalves]
-  simp only [cellBytes, K.toBytes, ofLimbs_limb0, ofLimbs_limb1, lane_ofLane]
-  rcases d with ⟨⟨l⟩, hl⟩
-  simp only [List.size_toArray] at hl
-  match l, hl with
-  | [a, b, c, e], _ => rfl
+theorem digestBytes_eq (d : Lanes4) :
+    d.bytes.toList = cellBytes (digestHalves d).1 ++ cellBytes (digestHalves d).2 := by
+  rw [digestHalves, Lanes4.bytes_eq_toLEBytes]
+  simp only [cellBytes, K.toBytes, ofLimbs_limb0, ofLimbs_limb1, lane_ofLane, Vector.toList_append,
+    List.append_assoc]
 
 /-- The number of a digest's 32 bytes: its two cells'. -/
-theorem leNat_digestBytes (d : Digest256) :
-    leNat (digestBytes d) = cellNat (digestHalves d).1 + 2 ^ 128 * cellNat (digestHalves d).2 := by
+theorem leNat_digestBytes (d : Lanes4) :
+    leNat (d.bytes.toList) = cellNat (digestHalves d).1 + 2 ^ 128 * cellNat (digestHalves d).2 := by
   rw [digestBytes_eq, leNat_append, cellBytes_eq_leBytes, cellBytes_eq_leBytes, leNat_leBytes,
     leNat_leBytes, length_leBytes,
     Nat.mod_eq_of_lt (by have := cellNat_lt (digestHalves d).1; norm_num; omega),
@@ -255,11 +255,10 @@ theorem cellBytes_address {a : EthLib.Cryptography.Xmss.Address} {N : Nat}
 
 /-! ## Cells as EthLib's lanes -/
 
-open EthLib.Cryptography.Hash.Keccak (Lanes2 Lanes4)
-
 /-- A cell's bytes are its two lanes'. -/
 theorem bytes_xl (x : E) : (xl x).bytes.toList = cellBytes x := by
-  simp [xl, Lanes2.bytes, cellBytes, K.toBytes, wordBytes, List.range_succ]
+  rw [Lanes2.bytes_eq_toLEBytes, Vector.toList_append]
+  rfl
 
 theorem toNat_xl (x : E) : (xl x).toNat = cellNat x := rfl
 

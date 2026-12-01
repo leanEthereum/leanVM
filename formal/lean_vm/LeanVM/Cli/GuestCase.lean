@@ -11,6 +11,8 @@ public import LeanVM.Guest.Hints
 public import LeanVM.Cli.Common
 public import EthLib.Cryptography.Proofs.HashSig.Lanes
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 @[expose] public section
 
 namespace LeanVM.Cli.GuestCase
@@ -66,7 +68,7 @@ def bytesR : R (List UInt8) := do
     let some lo := hexDigit? cs[2 * i + 1]! | throw s!"`{t}` is not bytes"
     return (16 * hi + lo).toUInt8
 
-def digestR : R Digest256 := do return digestOfBytes (← bytesR)
+def digestR : R Lanes4 := do return digestOfBytes (← bytesR)
 
 def d128 : R (BitVec 128) := do return bitsLE 128 ((← bytesR).map (·.toNat))
 
@@ -165,7 +167,7 @@ def daR : R (Option (DaClaim × LeanVM.Da.MatrixWitness)) := do
 /-- A case. -/
 structure Case where
   name : String
-  seed : Digest256
+  seed : Lanes4
   logMemory : Nat
   publicInput : List E
   statement : NodeStatement

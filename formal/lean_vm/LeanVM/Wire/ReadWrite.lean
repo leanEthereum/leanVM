@@ -9,8 +9,12 @@
 module
 
 public import LeanVM.Wire.Encoding
+import LeanVM.Protocol.KeccakHash
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
+
+open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes)
+open LeanVM.Protocol.KeccakHash (kBytes_length)
 
 /-!
 # Readers and writers of the wire encoding
@@ -21,9 +25,10 @@ conversely, what a reader accepts is its writer's bytes of what it returns
 (`readU32_eq_some_iff`, `readWords_eq_some_iff`, …: the one encoding of each field). The stream
 travels as its elements' limbs, regrouped in twos as `readProof` does (`streamOfWords`).
 
-The base facts are about one 64-bit lane: `littleEndianLane` of a word's bytes is the word
-(`littleEndianLane_wordBytes_append`), and the bytes of the lane of eight bytes are those bytes
-(`wordBytes_littleEndianLane`).
+The base facts are about one word, `Verifier.kOfBytes` of a word's bytes is the word
+(`Verifier.kOfBytes_kBytes_append`), and the bytes of the word of eight bytes are those bytes
+(`Verifier.kBytes_kOfBytes`); here they are lifted to runs of words (`words_flatMap_kBytes`,
+`flatMap_kBytes_words`).
 
 The pruning idea and its formalization on leanerVM's main branch are scaraven's
 (https://github.com/scaraven).
@@ -35,120 +40,37 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protoco
 
 public section
 
-/-! ## One lane -/
+/-! ## Runs of words -/
 
-/-- The bytes `b_k` from `8 i` on, as the number `∑ b_k 256^k` below `2 ^ (8 m)`. -/
-private theorem sum_bytes_lt (f : ℕ → UInt8) :
-    ∀ m, ∑ k ∈ Finset.range m, (f k).toNat * 2 ^ (8 * k) < 2 ^ (8 * m)
-  | 0 => by simp
-  | m + 1 => by
-    rw [Finset.sum_range_succ]
-    have ih := sum_bytes_lt f m
-    have hf := (f m).toNat_lt
-    calc _ < 2 ^ (8 * m) + (f m).toNat * 2 ^ (8 * m) := by omega
-      _ = (1 + (f m).toNat) * 2 ^ (8 * m) := by ring
-      _ ≤ 2 ^ 8 * 2 ^ (8 * m) := Nat.mul_le_mul_right _ (by omega)
-      _ = 2 ^ (8 * (m + 1)) := by rw [← pow_add]; ring_nf
-
-private theorem toNat_foldl_lane (bs : List UInt8) (i : ℕ) :
-    ∀ m, m ≤ 8 → ((List.range m).foldl (fun acc k ↦ acc ||| ((bs.getD (8 * i + k) 0).toUInt64 <<<
-      (8 * k).toUInt64)) 0).toNat =
-        ∑ k ∈ Finset.range m, (bs.getD (8 * i + k) 0).toNat * 2 ^ (8 * k)
-  | 0, _ => rfl
-  | m + 1, hm => by
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Finset.sum_range_succ,
-      UInt64.toNat_or, toNat_foldl_lane bs i m (by omega), UInt64.toNat_shiftLeft]
-    have h8 : (8 * m).toUInt64.toNat % 64 = 8 * m := by simp; omega
-    have hb := (bs.getD (8 * i + m) 0).toNat_lt
-    have hlt : (bs.getD (8 * i + m) 0).toNat * 2 ^ (8 * m) < 2 ^ 64 :=
-      calc _ < 2 ^ 8 * 2 ^ (8 * m) := Nat.mul_lt_mul_of_pos_right (by simpa using hb)
-            (Nat.two_pow_pos _)
-        _ = 2 ^ (8 * m + 8) := by rw [← pow_add]; ring_nf
-        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega)
-    rw [h8, UInt8.toNat_toUInt64, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hlt, Nat.lor_comm,
-      ← Nat.shiftLeft_eq, ← Nat.shiftLeft_add_eq_or_of_lt
-        (sum_bytes_lt (fun k ↦ bs.getD (8 * i + k) 0) m), Nat.shiftLeft_eq, Nat.add_comm]
-
-/-- **Lane `i` of bytes, as a number:** `∑ b_(8i+k) 256^k`, the bytes past the end zero. -/
-theorem toNat_littleEndianLane (bs : List UInt8) (i : ℕ) :
-    (littleEndianLane bs i).toNat =
-      ∑ k ∈ Finset.range 8, (bs.getD (8 * i + k) 0).toNat * 2 ^ (8 * k) :=
-  toNat_foldl_lane bs i 8 le_rfl
-
-/-- Lane `i` of bytes is lane `0` of the bytes from `8 i`. -/
-theorem littleEndianLane_eq_drop (bs : List UInt8) (i : ℕ) :
-    littleEndianLane bs i = littleEndianLane (bs.drop (8 * i)) 0 := by
-  apply UInt64.toNat_inj.mp
-  simp only [toNat_littleEndianLane, List.getD_eq_getElem?_getD, List.getElem?_drop,
-    Nat.mul_zero, Nat.zero_add]
-
-/-- **The lane of a word's bytes is the word.** -/
-theorem littleEndianLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
-    littleEndianLane (wordBytes w ++ rest) 0 = w := by
-  apply UInt64.toNat_inj.mp
-  have hw := w.toNat_lt
-  simp only [toNat_littleEndianLane, Finset.sum_range_succ, Finset.sum_range_zero, wordBytes,
-    List.range_succ, List.range_zero, List.nil_append, List.map_cons, List.map_nil,
-    List.cons_append, List.getD_eq_getElem?_getD, List.getElem?_cons_zero,
-    List.getElem?_cons_succ, Option.getD_some, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
-    Nat.shiftRight_eq_div_pow]
-  norm_num
-  omega
-
-/-- **The bytes of the lane of eight bytes are those bytes.** -/
-theorem wordBytes_littleEndianLane {bs : List UInt8} (h : 8 ≤ bs.length) :
-    wordBytes (littleEndianLane bs 0) = bs.take 8 := by
-  match bs, h with
-  | b0 :: b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: rest, _ =>
-    have hl := toNat_littleEndianLane (b0 :: b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: rest) 0
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero, List.getD_eq_getElem?_getD,
-      List.getElem?_cons_zero, List.getElem?_cons_succ, Option.getD_some, Nat.mul_zero,
-      Nat.zero_add] at hl
-    have h0 := b0.toNat_lt
-    have h1 := b1.toNat_lt
-    have h2 := b2.toNat_lt
-    have h3 := b3.toNat_lt
-    have h4 := b4.toNat_lt
-    have h5 := b5.toNat_lt
-    have h6 := b6.toNat_lt
-    have h7 := b7.toNat_lt
-    generalize littleEndianLane _ 0 = w at hl ⊢
-    simp only [wordBytes, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
-      List.map_nil, List.cons_append, List.take_succ_cons, List.take_zero, List.cons.injEq,
-      and_true]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
-      simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] <;>
-      norm_num at hl h0 h1 h2 h3 h4 h5 h6 h7 ⊢ <;> omega
-
-/-- The lanes of words' bytes are the words, whatever follows. -/
-theorem lanes_flatMap_wordBytes (rest : List UInt8) :
-    ∀ ws : List UInt64,
-      (List.range ws.length).map (littleEndianLane (ws.flatMap wordBytes ++ rest)) = ws
+/-- The words of words' bytes are the words, whatever follows. -/
+theorem words_flatMap_kBytes (rest : List UInt8) :
+    ∀ ws : List K, (List.range ws.length).map
+      (fun i ↦ Verifier.kOfBytes ((ws.flatMap K.toBytes ++ rest).drop (8 * i))) = ws
   | [] => rfl
   | w :: ws => by
     rw [List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map,
-      List.flatMap_cons, List.append_assoc, littleEndianLane_wordBytes_append]
+      List.flatMap_cons, List.append_assoc, Nat.mul_zero, List.drop_zero,
+      Verifier.kOfBytes_kBytes_append]
     congr 1
-    conv_rhs => rw [← lanes_flatMap_wordBytes rest ws]
+    conv_rhs => rw [← words_flatMap_kBytes rest ws]
     refine List.map_congr_left fun i _ ↦ ?_
-    rw [Function.comp_apply, littleEndianLane_eq_drop, littleEndianLane_eq_drop _ i,
-      show 8 * i.succ = 8 + 8 * i by rw [Nat.succ_eq_add_one]; ring, ← List.drop_drop,
-      List.drop_left' (by simp [wordBytes])]
+    rw [Function.comp_apply, show 8 * i.succ = 8 + 8 * i by rw [Nat.succ_eq_add_one]; ring,
+      ← List.drop_drop, List.drop_left' (kBytes_length w)]
 
-/-- Bytes of length `8 c` are the bytes of their `c` lanes. -/
-theorem flatMap_wordBytes_lanes :
+/-- Bytes of length `8 c` are the bytes of their `c` words. -/
+theorem flatMap_kBytes_words :
     ∀ (c : ℕ) {bs : List UInt8}, bs.length = 8 * c →
-      ((List.range c).map (littleEndianLane bs)).flatMap wordBytes = bs
+      ((List.range c).map fun i ↦ Verifier.kOfBytes (bs.drop (8 * i))).flatMap K.toBytes = bs
   | 0, bs, h => by simp_all
   | c + 1, bs, h => by
-    rw [List.range_succ_eq_map, List.map_cons, List.map_map, List.flatMap_cons,
-      wordBytes_littleEndianLane (by omega)]
-    have hmap : (List.range c).map (littleEndianLane bs ∘ Nat.succ) =
-        (List.range c).map (littleEndianLane (bs.drop 8)) := by
+    rw [List.range_succ_eq_map, List.map_cons, List.map_map, List.flatMap_cons, Nat.mul_zero,
+      List.drop_zero, Verifier.kBytes_kOfBytes (by omega)]
+    have hmap : (List.range c).map ((fun i ↦ Verifier.kOfBytes (bs.drop (8 * i))) ∘ Nat.succ) =
+        (List.range c).map (fun i ↦ Verifier.kOfBytes ((bs.drop 8).drop (8 * i))) := by
       refine List.map_congr_left fun i _ ↦ ?_
-      rw [Function.comp_apply, littleEndianLane_eq_drop, littleEndianLane_eq_drop _ i,
-        List.drop_drop, Nat.add_comm, show 8 * i.succ = 8 * i + 8 by rw [Nat.succ_eq_add_one]; ring]
-    rw [hmap, flatMap_wordBytes_lanes c (by simp; omega), List.take_append_drop]
+      rw [Function.comp_apply, List.drop_drop,
+        show 8 * i.succ = 8 + 8 * i by rw [Nat.succ_eq_add_one]; ring]
+    rw [hmap, flatMap_kBytes_words c (by simp; omega), List.take_append_drop]
 
 /-! ## `readBytes` -/
 
@@ -176,11 +98,19 @@ theorem readBytes_append (l rest : List UInt8) : readBytes l.length (l ++ rest) 
 @[simp] theorem length_u32Bytes (n : ℕ) : (Prover.u32Bytes n).length = 4 := by
   simp [Prover.u32Bytes]
 
-private theorem toNat_littleEndianLane_four (b0 b1 b2 b3 : UInt8) :
-    (littleEndianLane [b0, b1, b2, b3] 0).toNat =
+private theorem toNat_laneOfBytes_four (b0 b1 b2 b3 : UInt8) :
+    (Verifier.laneOfBytes [b0, b1, b2, b3]).toNat =
       b0.toNat + b1.toNat * 2 ^ 8 + b2.toNat * 2 ^ 16 + b3.toNat * 2 ^ 24 := by
-  rw [toNat_littleEndianLane]
-  simp [Finset.sum_range_succ, List.getD_eq_getElem?_getD]
+  have h0 := b0.toNat_lt
+  have h1 := b1.toNat_lt
+  have h2 := b2.toNat_lt
+  have h3 := b3.toNat_lt
+  simp only [Verifier.laneOfBytes, List.range_succ, List.range_zero, List.nil_append,
+    List.foldr_append, List.foldr_cons, List.foldr_nil, List.getD_eq_getElem?_getD,
+    List.getElem?_cons_zero, List.getElem?_cons_succ, List.getElem?_nil, Option.getD_some,
+    Option.getD_none]
+  norm_num
+  omega
 
 /-- **What `readU32` accepts:** the four bytes of a number below `2 ^ 32`, then the rest. -/
 theorem readU32_eq_some_iff {input rest : List UInt8} {n : ℕ} :
@@ -194,7 +124,7 @@ theorem readU32_eq_some_iff {input rest : List UInt8} {n : ℕ} :
     obtain ⟨hlen, rfl⟩ := readBytes_eq_some_iff.mp hread
     match head, hlen with
     | [b0, b1, b2, b3], _ =>
-      rw [toNat_littleEndianLane_four]
+      rw [toNat_laneOfBytes_four]
       have h0 := b0.toNat_lt
       have h1 := b1.toNat_lt
       have h2 := b2.toNat_lt
@@ -209,7 +139,7 @@ theorem readU32_eq_some_iff {input rest : List UInt8} {n : ℕ} :
     refine ⟨(Prover.u32Bytes n, rest), by rw [← length_u32Bytes n, readBytes_append], ?_⟩
     simp only [Prod.mk.injEq, and_true]
     simp only [Prover.u32Bytes, List.range_succ, List.range_zero, List.nil_append,
-      List.map_cons, List.map_nil, List.cons_append, toNat_littleEndianLane_four,
+      List.map_cons, List.map_nil, List.cons_append, toNat_laneOfBytes_four,
       UInt8.toNat_ofNat']
     norm_num
     omega
@@ -288,18 +218,12 @@ theorem readU32s_u32Bytes {ns : List ℕ} (hns : ∀ n ∈ ns, n < 2 ^ 32) (rest
 
 /-! ## `readWords` -/
 
-theorem flatMap_kToBytes (ws : List K) :
-    ws.flatMap K.toBytes = (ws.map K.lane).flatMap wordBytes := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih => simp only [List.flatMap_cons, List.map_cons, ih]; rfl
-
-@[simp] theorem length_flatMap_wordBytes (ws : List UInt64) :
-    (ws.flatMap wordBytes).length = 8 * ws.length := by
+@[simp] theorem length_flatMap_kBytes (ws : List K) :
+    (ws.flatMap K.toBytes).length = 8 * ws.length := by
   induction ws with
   | nil => rfl
   | cons w ws ih => simp only [List.flatMap_cons, List.length_append, ih, List.length_cons,
-      wordBytes, List.length_map, List.length_range]; ring
+      kBytes_length]; ring
 
 /-- **What `readWords` accepts:** `count` words' bytes, then the rest. -/
 theorem readWords_eq_some_iff {count : ℕ} {input rest : List UInt8} {ws : List K} :
@@ -313,20 +237,14 @@ theorem readWords_eq_some_iff {count : ℕ} {input rest : List UInt8} {ws : List
     obtain ⟨rfl, rfl⟩ := heq
     obtain ⟨hlen, rfl⟩ := readBytes_eq_some_iff.mp hread
     refine ⟨by simp, ?_⟩
-    rw [flatMap_kToBytes, List.map_map]
     congr 1
-    exact (flatMap_wordBytes_lanes count hlen).symm
+    exact (flatMap_kBytes_words count hlen).symm
   · rintro ⟨rfl, rfl⟩
     refine ⟨(ws.flatMap K.toBytes, rest), ?_, ?_⟩
     · rw [show 8 * ws.length = (ws.flatMap K.toBytes).length by
-        rw [flatMap_kToBytes, length_flatMap_wordBytes, List.length_map], readBytes_append]
+        rw [length_flatMap_kBytes], readBytes_append]
     · simp only [Prod.mk.injEq, and_true]
-      have h := lanes_flatMap_wordBytes [] (ws.map K.lane)
-      rw [List.append_nil, ← flatMap_kToBytes, List.length_map] at h
-      calc _ = ((List.range ws.length).map
-            (littleEndianLane (ws.flatMap K.toBytes))).map K.ofLane := by
-            rw [List.map_map]; rfl
-        _ = ws := by rw [h, List.map_map]; exact List.map_id' _ |>.trans rfl
+      simpa using words_flatMap_kBytes [] ws
 
 /-- `readWords` reads back words. -/
 theorem readWords_toBytes (ws : List K) (rest : List UInt8) :
@@ -335,11 +253,16 @@ theorem readWords_toBytes (ws : List K) (rest : List UInt8) :
 
 /-! ## Digests -/
 
-theorem digestBytes_eq (d : Digest256) : digestBytes d = d.toList.flatMap wordBytes := rfl
+/-- A digest's 32 bytes are its four lanes' bytes, as `K` words. -/
+theorem digestBytes_eq (d : Lanes4) :
+    d.bytes.toList =
+      [K.ofLane d.w0, K.ofLane d.w1, K.ofLane d.w2, K.ofLane d.w3].flatMap K.toBytes := by
+  rw [Lanes4.bytes_eq_toLEBytes, Vector.toList_append, Vector.toList_append, Vector.toList_append]
+  simp [K.toBytes]
 
 /-- **What `readDigest` accepts:** a digest's 32 bytes, then the rest. -/
-theorem readDigest_eq_some_iff {input rest : List UInt8} {d : Digest256} :
-    readDigest input = some (d, rest) ↔ input = digestBytes d ++ rest := by
+theorem readDigest_eq_some_iff {input rest : List UInt8} {d : Lanes4} :
+    readDigest input = some (d, rest) ↔ input = d.bytes.toList ++ rest := by
   unfold readDigest
   rw [Option.map_eq_some_iff]
   constructor
@@ -348,17 +271,24 @@ theorem readDigest_eq_some_iff {input rest : List UInt8} {d : Digest256} :
     obtain ⟨rfl, rfl⟩ := heq
     obtain ⟨hlen, rfl⟩ := readBytes_eq_some_iff.mp hread
     congr 1
-    exact (flatMap_wordBytes_lanes 4 hlen).symm
+    rw [digestBytes_eq]
+    exact (flatMap_kBytes_words 4 hlen).symm
   · rintro rfl
-    refine ⟨(digestBytes d, rest), ?_, ?_⟩
-    · rw [show 32 = (digestBytes d).length by
-        rw [digestBytes_eq, length_flatMap_wordBytes, Vector.length_toList], readBytes_append]
+    refine ⟨(d.bytes.toList, rest), ?_, ?_⟩
+    · simpa using readBytes_append d.bytes.toList rest
     · simp only [Prod.mk.injEq, and_true]
-      have h := lanes_flatMap_wordBytes [] d.toList
-      rw [List.append_nil, ← digestBytes_eq, Vector.length_toList] at h
-      apply Vector.toList_inj.mp
-      rw [← h]
-      rfl
+      have hb : d.bytes.toList = (toLEBytes d.w0).toList ++ ((toLEBytes d.w1).toList ++
+          ((toLEBytes d.w2).toList ++ ((toLEBytes d.w3).toList ++ []))) := by
+        rw [Lanes4.bytes_eq_toLEBytes, Vector.toList_append, Vector.toList_append,
+          Vector.toList_append]
+        simp
+      have e8 : ∀ (w : UInt64) (r : List UInt8), ((toLEBytes w).toList ++ r).drop 8 = r :=
+        fun w r ↦ List.drop_left' (by simp)
+      have d16 : ∀ l : List UInt8, l.drop 16 = (l.drop 8).drop 8 := fun l ↦ by simp [List.drop_drop]
+      have d24 : ∀ l : List UInt8, l.drop 24 = ((l.drop 8).drop 8).drop 8 := fun l ↦ by
+        simp [List.drop_drop]
+      rw [hb, Verifier.digestOfBytes, d16, d24, e8, e8, e8]
+      ext <;> exact Verifier.laneOfBytes_wordBytes_append _ _
 
 theorem readDigests_eq_readList : readDigests = readList readDigest := by
   funext count input
@@ -367,16 +297,17 @@ theorem readDigests_eq_readList : readDigests = readList readDigest := by
   | succ count ih => simp only [readDigests, readList, ih]
 
 /-- **What `readDigests` accepts:** `count` digests' bytes, then the rest. -/
-theorem readDigests_eq_some_iff {count : ℕ} {input rest : List UInt8} {ds : List Digest256} :
+theorem readDigests_eq_some_iff {count : ℕ} {input rest : List UInt8} {ds : List Lanes4} :
     readDigests count input = some (ds, rest) ↔
-      ds.length = count ∧ input = ds.flatMap digestBytes ++ rest := by
+      ds.length = count ∧ input = ds.flatMap (fun d ↦ d.bytes.toList) ++ rest := by
   rw [readDigests_eq_readList,
-    readList_eq_some_iff digestBytes (fun _ ↦ True) (by simp [readDigest_eq_some_iff])]
+    readList_eq_some_iff (fun d : Lanes4 ↦ d.bytes.toList) (fun _ ↦ True)
+      (by simp [readDigest_eq_some_iff])]
   simp
 
 /-- `readDigests` reads back digests. -/
-theorem readDigests_digestBytes (ds : List Digest256) (rest : List UInt8) :
-    readDigests ds.length (ds.flatMap digestBytes ++ rest) = some (ds, rest) :=
+theorem readDigests_digestBytes (ds : List Lanes4) (rest : List UInt8) :
+    readDigests ds.length (ds.flatMap (fun d ↦ d.bytes.toList) ++ rest) = some (ds, rest) :=
   readDigests_eq_some_iff.mpr ⟨rfl, rfl⟩
 
 /-! ## Rows -/

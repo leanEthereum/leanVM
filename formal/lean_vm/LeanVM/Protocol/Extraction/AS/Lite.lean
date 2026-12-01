@@ -10,7 +10,7 @@ public import LeanVM.Protocol.Extraction.AS.TopC
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 public import LeanVM.Protocol.EndToEnd.Complete.Flushes
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The extractor on the lite layout
@@ -191,13 +191,13 @@ def laneRows (n i : ℕ) (lv : Array (List K)) (h w : ℕ) : AV :=
   Array.ofFn fun v : Fin n ↦ laneRow i lv h w v
 
 /-- The longest lookup of the roots' leaves: a node's `64` bytes, a leaf's `8w`. -/
-def capOf : List (Digest256 × ℕ × ℕ) → ℕ
+def capOf : List (Lanes4 × ℕ × ℕ) → ℕ
   | [] => 64
   | x :: xs =>
     let c := capOf xs
     max (8 * x.2.2) c
 
-theorem le_capOf : ∀ (roots : List (Digest256 × ℕ × ℕ)) (x : Digest256 × ℕ × ℕ), x ∈ roots →
+theorem le_capOf : ∀ (roots : List (Lanes4 × ℕ × ℕ)) (x : Lanes4 × ℕ × ℕ), x ∈ roots →
     max 64 (8 * x.2.2) ≤ capOf roots
   | [], _, h => absurd h List.not_mem_nil
   | y :: ys, x, h => by
@@ -210,21 +210,21 @@ theorem le_capOf : ∀ (roots : List (Digest256 × ℕ × ℕ)) (x : Digest256 �
     · have := le_capOf ys x h; simp only [capOf]; omega
 
 /-- A root's leaves, read through the roots' shared index `I`. -/
-def leavesAt (I : SortedMap (List UInt64 × ℕ) Hits) (x : Digest256 × ℕ × ℕ) : Array (List K) :=
+def leavesAt (I : SortedMap (List UInt64 × ℕ) Hits) (x : Lanes4 × ℕ × ℕ) : Array (List K) :=
   Fast.leavesIn I x.2.2 x.2.1 x.1
 
 /-- Root `i`'s word, column by column. -/
-def wordArrOf (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) (i : ℕ) (x : Digest256 × ℕ × ℕ) : AV :=
+def wordArrOf (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) (i : ℕ) (x : Lanes4 × ℕ × ℕ) : AV :=
   laneRows (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) i (leavesAt I x) x.2.1 x.2.2
 
 /-- Every root's word from root `i` on. -/
 def wordsGo (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) :
-    ℕ → List (Digest256 × ℕ × ℕ) → List AV
+    ℕ → List (Lanes4 × ℕ × ℕ) → List AV
   | _, [] => []
   | i, x :: xs => wordArrOf μ R I i x :: wordsGo μ R I (i + 1) xs
 
 theorem wordsGo_eq (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) :
-    ∀ (roots : List (Digest256 × ℕ × ℕ)) (i : ℕ),
+    ∀ (roots : List (Lanes4 × ℕ × ℕ)) (i : ℕ),
       wordsGo μ R I i roots = roots.mapIdx fun j x ↦ wordArrOf μ R I (j + i) x
   | [], _ => rfl
   | x :: xs, i => by
@@ -235,7 +235,7 @@ theorem wordsGo_eq (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) :
 
 /-- **One index for every root**: at the roots' longest lookup, the words are the per-root ones. -/
 theorem wordsGo_zero (μ R : ℕ) (qs : List (PermutationQuery State × State))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     wordsGo μ R (transcriptIndex qs (capOf roots)) 0 roots = wordsC μ R qs roots := by
   rw [wordsGo_eq]
   unfold wordsC

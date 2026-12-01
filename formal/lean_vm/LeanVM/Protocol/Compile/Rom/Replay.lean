@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.History
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The replay
@@ -141,7 +141,7 @@ theorem absorbNonce_congr {F' : State → Option State} {sp sp' : Sponge} (n : E
 
 /-! ## The replay of an extracted run -/
 
-theorem openAllWithHash_rows {H : Bytes → Option Digest256} {root : Digest256} {height width : ℕ} :
+theorem openAllWithHash_rows {H : Bytes → Option Lanes4} {root : Lanes4} {height width : ℕ} :
     ∀ (qs : List ℕ) (os : List Opening) {rows : List (List K)} {rest : List Opening},
       openAllWithHash (m := Option) H root height width qs os = some (some (rows, rest)) →
       rows = (os.take qs.length).map (·.leaf)
@@ -167,7 +167,7 @@ theorem openAllWithHash_rows {H : Bytes → Option Digest256} {root : Digest256}
             simp
       · simp at h
 
-theorem openPhaseWithHash_rows {H : Bytes → Option Digest256} {root : Digest256} {height width : ℕ}
+theorem openPhaseWithHash_rows {H : Bytes → Option Lanes4} {root : Lanes4} {height width : ℕ}
     {ps : List ℕ} {phase : List Opening} {rows : List (List K)}
     (h : openPhaseWithHash (m := Option) H root height width ps phase = some (some rows)) :
     rows = phase.map (·.leaf) := by
@@ -186,7 +186,7 @@ theorem openPhaseWithHash_rows {H : Bytes → Option Digest256} {root : Digest25
   · simp [pure] at h
 
 /-- **Where the extracted run returns, the replay returns the same value and state.** -/
-theorem replayU_of_xrun (H : Bytes → Option Digest256) (F : State → Option State)
+theorem replayU_of_xrun (H : Bytes → Option Lanes4) (F : State → Option State)
     {α : Type} :
     ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h : List Ev) {a : α}
       {s' : VerifierProgramState} {hist : List Ev},

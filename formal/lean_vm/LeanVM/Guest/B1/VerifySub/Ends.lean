@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.VerifySub.AcceptRun
 public import LeanVM.Protocol.Verifier.WhirTarget
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Runs ending with no ground challenge
@@ -246,7 +246,7 @@ theorem endsClear_gkrPhase (depth : ℕ) : EndsClear (Tables.gkrPhase depth) := 
   ends
 
 theorem endsAny_tablesSeg (ev : List K → List E → E → VerifierProgram Unit) (L : Layout)
-    (pi : Digest256) (weights : List E) (beta : E) (point tv : List E) :
+    (pi : Lanes4) (weights : List E) (beta : E) (point tv : List E) :
     EndsAny (Tables.tablesSeg ev L pi weights beta point tv) := by
   unfold Tables.tablesSeg
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]

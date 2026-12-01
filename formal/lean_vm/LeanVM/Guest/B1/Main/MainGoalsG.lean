@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Main.KidCoverAt
 public import LeanVM.Guest.B1.Da.Witness
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`'s raw signatures and checked DA claim, honestly
 
@@ -38,7 +40,7 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
 
-variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
 
 /-! ## Bounds -/
 

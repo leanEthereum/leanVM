@@ -1,11 +1,17 @@
 module
 
-public import Statement.Keccak
+public import EthLib.Cryptography.Hash.Keccak
+public import EthLib.Cryptography.Hash.Keccak.Lanes
+public import EthLib.Cryptography.Hash.Keccak.Rounds
+public import EthLib.Cryptography.Hash.Keccak.State
+public import EthLib.Cryptography.Hash.Keccak.Steps
 public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Extension
 public import FastFields.FieldWords
 public import FastFields.QuadExt
 public import Statement.Lemmas.FieldModulus
+
+open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes)
 
 /-!
 # The fields
@@ -115,7 +121,7 @@ namespace LeanVM.Protocol.KeccakHash
 open LeanVM.Parameters
 
 /-- The eight little-endian bytes of a `K` word. -/
-def _root_.LeanVM.Parameters.K.toBytes (a : K) : List UInt8 := wordBytes a.lane
+def _root_.LeanVM.Parameters.K.toBytes (a : K) : List UInt8 := (toLEBytes a.lane).toList
 
 /-- The 16 bytes of an `E` word: its two limbs' bytes, `y^0` first. -/
 def _root_.LeanVM.Parameters.E.toBytes (x : E) : List UInt8 :=
@@ -123,17 +129,17 @@ def _root_.LeanVM.Parameters.E.toBytes (x : E) : List UInt8 :=
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves
 `E(w0, w1)`, `E(w2, w3)`. -/
-def digestHalves (digest : Digest256) : E × E :=
-  (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]),
-    E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]))
+def digestHalves (digest : Lanes4) : E × E :=
+  (E.ofLimbs (K.ofLane digest.w0) (K.ofLane digest.w1),
+    E.ofLimbs (K.ofLane digest.w2) (K.ofLane digest.w3))
 
 /-- A digest's two cells, `digestHalves`'s. -/
-def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
+def digestCells (digest : Lanes4) : List E := [(digestHalves digest).1, (digestHalves digest).2]
 
 /-- The digest two field elements encode, the inverse of `digestHalves`. -/
-def digestFromHalves (halves : E × E) : Digest256 :=
-  #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
-    (halves.2.limb 1).lane]
+def digestFromHalves (halves : E × E) : Lanes4 :=
+  ⟨(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
+    (halves.2.limb 1).lane⟩
 
 end LeanVM.Protocol.KeccakHash
 

@@ -12,12 +12,11 @@ module
 public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Statement.Keccak
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Statement.Verifier.Lib
 public import LeanVM.Protocol.RunWithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 namespace LeanVM.Protocol.Verifier
 
@@ -58,13 +57,15 @@ def packBits : ℕ := 4
 def pack : ℕ := 16
 
 /-- The deployed seed, with Keccak. -/
-def seed (bytecode : List K) (publicInput : Digest256) : State :=
-  Id.run (seedWithHash (m := Id) keccak256 keccakF bytecode publicInput)
+def seed (bytecode : List K) (publicInput : Lanes4) : State :=
+  Id.run (seedWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF bytecode
+      publicInput)
 
 /-- **The deployed leanVM verifier**: the program's compiled reading with Keccak-256 and
 Keccak-f[1600], from the deployed seed. -/
-def verify (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
-  Id.run (runProofWithHash (m := Id) keccak256 keccakF (leanVmVerifierProgram bytecode
+def verify (bytecode : List K) (publicInput : Lanes4) (π : Proof) : Bool :=
+  Id.run (runProofWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+      (leanVmVerifierProgram bytecode
       publicInput)
     (seed bytecode publicInput) π)
 

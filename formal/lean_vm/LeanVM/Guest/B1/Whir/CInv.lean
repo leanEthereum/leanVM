@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Tables.RunF
 public import LeanVM.Guest.B1.Whir.Run
 public import Statement.LeanVmGuestCompleteness
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State Lanes4 keccak256ToLanes)
 
 /-!
 # Runs, backwards
@@ -62,7 +62,8 @@ def runTc {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width), phase :: rest =>
-      match Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
+      match Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root
+          height width ps phase) with
       | some rows => runTc (k rows) { s with openings := rest }
       | none => none
     | _, _ => none
@@ -117,7 +118,8 @@ theorem runTc_eq_runT (p : VerifierProgram α) : ∀ st, runTc p st = runT p st 
       | nil => simp [runTc, runT, hR]
       | cons phase rest =>
         simp only [runTc, runT, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => simp only
         | some rows => simp only; exact ih rows _
@@ -173,7 +175,8 @@ theorem runTc_runT (p : VerifierProgram α) : ∀ st r, runTc p st = some r → 
       | cons phase rest =>
         simp only [runTc, hR] at h
         simp only [runT, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -224,7 +227,8 @@ theorem runTc_bind (p : VerifierProgram α) (f : α → VerifierProgram β) (st 
       | nil => simp [VerifierProgram.bind, runTc, hR]
       | cons phase rest =>
         simp only [VerifierProgram.bind, runTc, hR]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => simp only; rfl
         | some rows => simp only; exact ih rows _
@@ -289,7 +293,8 @@ theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierPro
     {r : α × TSt} (h : runTc (.query i ps k) st = some r) :
     ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps phase) = some rows ∧
       runTc (k rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   cases hR : R[i]? with
@@ -300,7 +305,8 @@ theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierPro
     | nil => simp [runTc, hR] at h
     | cons phase rest =>
       simp only [runTc, hR] at h
-      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)
+          root height width ps
           phase) with
       | none => simp [hop] at h
       | some rows =>
@@ -371,7 +377,7 @@ theorem runTc_sampleChallenges {f : List E → VerifierProgram α} :
 
 /-- **A forward run is the carried run** on any rest, from a sponge some state carries. -/
 theorem runT_of_runsWith {p : VerifierProgram α} {F F' : Fs} {xs : List E}
-    {os : List (List Opening)} {R R' : List (Digest256 × ℕ × ℕ)} {a : α}
+    {os : List (List Opening)} {R R' : List (Lanes4 × ℕ × ℕ)} {a : α}
     (h : RunsWith p F xs os R a F' R') (hc : ∃ sp, F.Carries sp) (rest : List E)
     (orest : List (List Opening)) :
     runT p ⟨F, none, xs ++ rest, os ++ orest, R⟩ = some (a, ⟨F', none, rest, orest, R'⟩) := by
@@ -383,7 +389,7 @@ theorem runT_of_runsWith {p : VerifierProgram α} {F F' : Fs} {xs : List E}
 
 /-- **An accepting `runTc` returns what a forward run of the same program does.** -/
 theorem runTc_det {p : VerifierProgram α} {F F' : Fs} {xs : List E}
-    {os : List (List Opening)} {R R' : List (Digest256 × ℕ × ℕ)} {a b : α} {rest : List E}
+    {os : List (List Opening)} {R R' : List (Lanes4 × ℕ × ℕ)} {a b : α} {rest : List E}
     {orest : List (List Opening)} {st1 : TSt}
     (h : runTc p ⟨F, none, xs ++ rest, os ++ orest, R⟩ = some (b, st1))
     (hf : RunsWith p F xs os R a F' R') (hc : ∃ sp, F.Carries sp) :

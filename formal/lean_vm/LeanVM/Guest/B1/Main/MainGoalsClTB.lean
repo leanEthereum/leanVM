@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Digest.ClaimListAtTB
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`'s claim lists, within bounds
 
@@ -32,7 +34,7 @@ open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Lanes4) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **The leanXMSS list's digest**, within `clB` of its declared length. -/

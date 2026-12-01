@@ -14,6 +14,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # A child's claim list, placed with its pops
 
@@ -69,7 +71,7 @@ def ccTsP (mono : Bool) (n : ℕ) (rd : Reader) (ls wp : List Pop) : List (Tree 
 /-- **The nonempty list placed on either arm, with its pops**: its callees' trees popping `ls`, `wp` on each
 memory, its tree pops `ls`, the hint, `wp`. -/
 theorem cc_nonemptyMP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {Lin : Main.Layout}
-    {eP rg L n : ℕ} {base : E} {D : Digest256} (hn0 : n ≠ 0) (hn : n < claimBig * bigFramesCap)
+    {eP rg L n : ℕ} {base : E} {D : Lanes4} (hn0 : n ≠ 0) (hn : n < claimBig * bigFramesCap)
     {mono : Bool} {h : E} (hm : mono = true → h = gen)
     (ha : mono = false → h + word 2 0 ≠ 0 ∧ IsInK (h + word 2 0))
     {P : ℕ → Prop} (fp : ℕ) {ls wp : List Pop}
@@ -224,7 +226,7 @@ theorem cc_emptyP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.La
     {eP rg L : ℕ} {base : E} (fp : ℕ) (rd : Reader) :
     RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL []) fp (fs fn_idx% «child_claim_list_digest»)
       fn_idx% «child_claim_list_digest» [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ 0]
-      (digestCells (keccak256 (cellsBytes [])))
+      (digestCells (keccak256ToLanes ⟨(cellsBytes []).toArray⟩))
       (fun t => NodeHonest coreProgram fn_idx% «child_claim_list_digest» (ccQ 0) (ccCalls 0) (ccBufs 0) (ccTs 0) t ∧
         t.pops coreProgram rd = []) := by
   have mH : ∀ s ∈ ccdHead, isAtomS s = true := by decide
@@ -272,7 +274,7 @@ theorem cc_emptyP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.La
   have h := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Dk := fun _ => False) (N := 0) (fp := fp)
     (args := [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ 0])
-    (rets := digestCells (keccak256 (cellsBytes [])))
+    (rets := digestCells (keccak256ToLanes ⟨(cellsBytes []).toArray⟩))
     coreProgram_wf find_child_claim_list_digest (Or.inl ccd_loop) (by rw [ccd_param]; exact hpar)
     hw hret hev
     (by
@@ -331,7 +333,7 @@ theorem child_claim_list_digest_completeAtTBP_any (fs : FnId → ℕ) (cert : Fn
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
-      (Returns (digestCells (keccak256 (cellsBytes cells))))
+      (Returns (digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)))
       (fun rd t => ccHonestH n false h t ∧ t.pops coreProgram rd = ccPopsW n h (idxPops o 0 n))
       (ccBM fs SB false n) := by
   intro fp
@@ -342,7 +344,8 @@ theorem child_claim_list_digest_completeAtTBP_any (fs : FnId → ℕ) (cert : Fn
       fun q hq => by simp at hq, B1.disj_nil, fun rd _ _ => ?_⟩
     exact (cc_emptyP fs cert fp rd).mono fun _ ht => ⟨ccHonestH_zero (nodeHonest_cc_eq 0 ▸ ht.1), by
       rw [ht.2]; rfl⟩
-  have hok : KidsDTBR fs cert κ (ccKidsM Lin eP rg L n base (keccak256 (cellsBytes cells)) false)
+  have hok : KidsDTBR fs cert κ
+    (ccKidsM Lin eP rg L n base (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩) false)
       (fun rd => ccTsP false n rd (lsPops n) (idxPops o 0 n)) [SB fn_idx% «list_split», anyB fs n] :=
     ⟨fun _ => list_split_nBP fs cert hκ hn hLS,
       fun _ => child_claim_list_any_completeAtTBP fs cert hκ hn hl hL33 hLκ hrec hR2 hR3, trivial⟩
@@ -369,7 +372,7 @@ theorem child_claim_list_digest_completeAtTBP_mono (fs : FnId → ℕ) (cert : F
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_digest» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n]
-      (Returns (digestCells (keccak256 (cellsBytes cells))))
+      (Returns (digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)))
       (fun rd t => ccHonestH n true gen t ∧ t.pops coreProgram rd = ccPopsW n gen (gapPops o 0 n))
       (ccBM fs SB true n) := by
   intro fp
@@ -380,7 +383,8 @@ theorem child_claim_list_digest_completeAtTBP_mono (fs : FnId → ℕ) (cert : F
       fun q hq => by simp at hq, B1.disj_nil, fun rd _ _ => ?_⟩
     exact (cc_emptyP fs cert fp rd).mono fun _ ht => ⟨ccHonestH_zero (nodeHonest_cc_eq 0 ▸ ht.1), by
       rw [ht.2]; rfl⟩
-  have hok : KidsDTBR fs cert κ (ccKidsM Lin eP rg L n base (keccak256 (cellsBytes cells)) true)
+  have hok : KidsDTBR fs cert κ
+    (ccKidsM Lin eP rg L n base (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩) true)
       (fun rd => ccTsP true n rd (lsPops n) (gapPops o 0 n)) [SB fn_idx% «list_split», monoB fs n] :=
     ⟨fun _ => list_split_nBP fs cert hκ hn hLS,
       fun _ => child_claim_list_mono_completeAtTBP fs cert hκ hn hl hLκ hinc hend hrec hR2 hR3, trivial⟩

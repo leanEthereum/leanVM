@@ -5,7 +5,7 @@ public import LeanVM.Ram.Extractor.CompiledEntry
 public meta import Lean.Elab.Tactic
 import LeanVM.Facts.Encode
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Compiled prices: the extractor's input read
@@ -282,7 +282,7 @@ theorem readState_price {i : ℕ} {x : State} (h : At A i (CostMachine.encode x)
   ops3
   kit_omega [read_atoms]
 
-theorem readDigest_price {i : ℕ} {x : Digest256} (h : At A i (CostMachine.encode x))
+theorem readDigest_price {i : ℕ} {x : Lanes4} (h : At A i (CostMachine.encode x))
     (hA : A.size < 2 ^ 190) : readDigest.c0.price A i ≤ 4300 := by
   have hl : (x.toList.flatMap CostMachine.encode).length = 4 := by
     rw [← CostMachine.encode_vector]; exact len_digest x
@@ -297,12 +297,12 @@ theorem readDigest_price {i : ℕ} {x : Digest256} (h : At A i (CostMachine.enco
   kit_omega [read_atoms]
 
 theorem readDigests_price (hA : A.size < 2 ^ 190) :
-    ∀ (l : List Digest256) i, At A i (l.flatMap CostMachine.encode) →
+    ∀ (l : List Lanes4) i, At A i (l.flatMap CostMachine.encode) →
       readDigests.c0.price A l.length i ≤ 1300 * (l.flatMap CostMachine.encode).length + 200 :=
   loop_price (fun n i ↦ readDigests.c0.price A n i) 1300 200
     (fun i ↦ by rw [readDigests.c0.price_eq]; loop_zero) fun x xs i h ↦ by
       have hs := at_le_size h
-      have hl := length_le_flatMap (fun x : Digest256 ↦ by simp) xs
+      have hl := length_le_flatMap (fun x : Lanes4 ↦ by simp) xs
       rw [At.append, len_digest] at h
       simp only [List.length_append, len_digest] at hs
       rw [readDigests.c0.price_eq]
@@ -563,7 +563,7 @@ theorem readOpening_price {i : ℕ} {o : Opening} (h : At A i (CostMachine.encod
   obtain ⟨h0, ⟨h1, h2⟩, h3, h4⟩ := h
   simp only [List.length_cons] at h3 h4
   have hl := length_le_flatMap (fun x : K ↦ by simp) leaf
-  have hp := length_le_flatMap (fun x : Digest256 ↦ by simp) path
+  have hp := length_le_flatMap (fun x : Lanes4 ↦ by simp) path
   have h2' : At A (i + 2) (leaf.flatMap CostMachine.encode) := by simpa [Nat.add_assoc] using h2
   have h3' : A[i + 2 + (leaf.flatMap CostMachine.encode).length]? = some path.length := by
     rw [show i + 2 + (leaf.flatMap CostMachine.encode).length =

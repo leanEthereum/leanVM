@@ -2,19 +2,21 @@
   LeanVM.Guest.Value.KeccakSponge
 
   A chain of `KECCAK` atoms absorbing message cells, as the compiler lowers `keccak` and
-  `keccak_cells`, computes Keccak-256 of the message bytes.
+  `keccak_cells`, computes EthLib's Keccak-256 of the message bytes.
 -/
 
 module
 
-public import Common.KeccakSponge
 public import LeanVM.Guest.Value.KeccakLayout
 public import Statement.Verifier.Transcript
 public import LeanVM.Guest.Word
 import LeanVM.ToMathlib.List
 import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 toLEBytes keccak256ToLanesWith RATE_256
+  pad paddingByte laneAt_lanesBytes absorbBlocks_add absorbBlocks_congr_read spongeAbsorb_eq
+  laneAt_congr byteAtOrZero_pad_of_lt byteAtOrZero_pad_of_le lanes_rate getElem_toLEBytes)
+open EthLib.Cryptography.Hash.Keccak.Internal (laneAt absorbBlock absorbBlocks squeezeLanes256)
 
 /-!
 # The sponge over message cells
@@ -29,14 +31,14 @@ default) the message is the cells' first `len` bytes, padded by XORing `0x01` in
 cells the last block reads: `padCells`); with `final=0` there is no padding and the cells are
 zero-extended to whole blocks.
 
-* `absorbChunks n S bytes`: `n` blocks of `136` bytes absorbed into `S`, no padding;
-* `keccak256_eq_absorbChunks`: Keccak-256 is `absorbChunks` of the padded message (`padBytes`)
-  from the zero state;
-* `keccak_chain`: the `KECCAK` chain over cells `P` computes `absorbChunks B S0 (cellsBytes P)`;
-* `padCells_bytes`: the compiler's padded cells hold the padded message;
+The blocks absorbed are EthLib's: `absorbBlocks` over Keccak-f[1600] at `RATE_256`, reading the
+message a lane at a time (`laneAt`), and Keccak-256 is EthLib's `keccak256ToLanesWith`.
+
+* `keccak_chain`: the `KECCAK` chain over cells `P` absorbs the blocks of `cellsBytes P`;
+* `padCells_lanes`: the compiler's padded cells hold the lanes of EthLib's padded message;
 * `keccak_final`, `keccak_final_digest`: a `final` chain (after a prefix of whole blocks, the
-  `state=` continuation) computes the state, and the digest cells `0`, `1` are
-  `digestHalves (keccak256 (prefix ++ message))`.
+  `state=` continuation) computes the state, and the digest cells `0`, `1` are the digest halves
+  of Keccak-256 of `prefix ++ message`.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
@@ -44,98 +46,6 @@ namespace LeanVM.Guest.Value.Keccak
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
-
-/-! ## Absorbing whole blocks -/
-
-/-- `n` blocks of `136` bytes absorbed into `S`, without padding. -/
-def absorbChunks : ℕ → State → List UInt8 → State
-  | 0, S, _ => S
-  | n + 1, S, bs => absorbChunks n (absorbBlock S (bs.take rate)) (bs.drop rate)
-
-/-- The zero state. -/
-abbrev zeroState : State := State.zero
-
-/-- A state's digest: its first four lanes. -/
-def digestOf (S : State) : Digest256 :=
-  #v[State.getD S 0, State.getD S 1, State.getD S 2, State.getD S 3]
-
-/-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block. -/
-def padBytes (data : List UInt8) : List UInt8 :=
-  data.take (rate * (data.length / rate)) ++ padBlock (data.drop (rate * (data.length / rate)))
-
-/-- A block's permutation reads only its first `136` bytes. -/
-theorem absorbBlock_take (S : State) (bs : List UInt8) :
-    absorbBlock S (bs.take rate) = absorbBlock S bs := by
-  rw [absorbBlock_eq, absorbBlock_eq, xorRate, xorRate]
-  refine congrArg keccakF (congrArg State.ofFn (funext fun i ↦ ?_))
-  split
-  · rename_i hi
-    congr 1
-    unfold littleEndianLane
-    refine List.foldl_ext _ _ _ fun acc k hk ↦ ?_
-    have hk := List.mem_range.mp hk
-    have h8 : 8 * i.val + k < rate := by simp only [rate]; omega
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_take, h8, ↓reduceIte]
-  · rfl
-
-/-- The last block of `n + 1`. -/
-theorem absorbChunks_succ (n : ℕ) (S : State) (bs : List UInt8) :
-    absorbChunks (n + 1) S bs =
-      absorbBlock (absorbChunks n S bs) ((bs.drop (rate * n)).take rate) := by
-  induction n generalizing S bs with
-  | zero => simp [absorbChunks]
-  | succ n ih =>
-    rw [absorbChunks, ih, absorbChunks, List.drop_drop]
-    congr 3
-    ring
-
-/-- Blocks absorbed in two runs. -/
-theorem absorbChunks_append (n m : ℕ) (S : State) (bs cs : List UInt8)
-    (h : bs.length = rate * n) :
-    absorbChunks (n + m) S (bs ++ cs) = absorbChunks m (absorbChunks n S bs) cs := by
-  induction n generalizing S bs with
-  | zero =>
-    rw [Nat.mul_zero, List.length_eq_zero_iff] at h
-    subst h
-    simp [absorbChunks]
-  | succ n ih =>
-    rw [show n + 1 + m = (n + m) + 1 by ring, absorbChunks, absorbChunks,
-      List.take_append_of_le_length (by rw [h]; simp only [rate]; nlinarith),
-      List.drop_append_of_le_length (by rw [h]; simp only [rate]; nlinarith), ih]
-    rw [List.length_drop, h]
-    simp only [rate]
-    ring_nf
-    omega
-
-/-- **The Spec's absorption with padding is `absorbChunks` of the padded bytes.** -/
-theorem absorb_eq_absorbChunks : ∀ (b : ℕ) (S : State) (data : List UInt8),
-    rate * b ≤ data.length →
-      absorb b S data =
-        absorbChunks (b + 1) S (data.take (rate * b) ++ padBlock (data.drop (rate * b)))
-  | 0, S, data, _ => by
-    simp [absorb, absorbChunks, absorbBlock_take]
-  | b + 1, S, data, h => by
-    have h' : rate ≤ data.length := le_trans (by simp only [rate]; omega) h
-    rw [absorb,
-      absorb_eq_absorbChunks b _ _ (by rw [List.length_drop]; simp only [rate] at h ⊢; omega)]
-    rw [show ∀ S bs, absorbChunks (b + 1 + 1) S bs =
-      absorbChunks (b + 1) (absorbBlock S (bs.take rate)) (bs.drop rate) from fun _ _ ↦ rfl]
-    rw [List.take_append_of_le_length
-        (by simp only [List.length_take]; simp only [rate] at h ⊢; omega),
-      List.drop_append_of_le_length
-        (by simp only [List.length_take]; simp only [rate] at h ⊢; omega),
-      List.take_take, List.drop_take, List.drop_drop]
-    have e1 : min rate (rate * (b + 1)) = rate := by simp only [rate]; omega
-    have e2 : rate * (b + 1) - rate = rate * b := by simp only [rate]; omega
-    have e3 : rate + rate * b = rate * (b + 1) := by ring
-    rw [e1, e2, e3]
-
-/-- **Keccak-256 is `absorbChunks` of the padded message from the zero state.** -/
-theorem keccak256_eq_absorbChunks (data : List UInt8) :
-    keccak256 data =
-      digestOf (absorbChunks (data.length / rate + 1) zeroState (padBytes data)) := by
-  rw [keccak256_eq_absorb, absorb_eq_absorbChunks _ _ _ (Nat.mul_div_le _ _)]
-  rfl
 
 /-! ## The chain of `KECCAK`s -/
 
@@ -159,36 +69,39 @@ theorem outLayout_eq {blocks k : ℕ} (hk : k < blocks) :
   · rw [ite_eq_right h, show k + 1 = blocks by omega]
     simp
 
-/-- Block `k` of cells `P` read from cell `17k / 2` in its layout is bytes `136k` on. -/
-theorem blockBytes_drop (P : List E) (k : ℕ) :
-    blockBytes (inLayout k) (P.drop (17 * k / 2)) = (cellsBytes P).drop (rate * k) := by
-  rcases Nat.even_or_odd' k with ⟨t, rfl | rfl⟩
-  · have : 17 * (2 * t) / 2 = 17 * t := by omega
-    simp only [blockBytes, inLayout, this, cellsBytes_drop]
-    simp only [rate]
-    rw [show (2 * t) % 2 = 0 by omega]
-    simp only [beq_iff_eq, zero_ne_one, ↓reduceIte]
-    congr 1; ring
-  · have : 17 * (2 * t + 1) / 2 = 17 * t + 8 := by omega
-    simp only [blockBytes, inLayout, this, cellsBytes_drop, List.drop_drop]
-    simp only [rate]
-    rw [show (2 * t + 1) % 2 = 1 by omega]
-    simp only [beq_self_eq_true, ↓reduceIte]
-    congr 1; ring
+/-- Rate lane `l` of block `k` of cells `P`, read from the cells' bytes, is where the nine cells
+from `P[17k / 2]` hold it in the layout of `k`. -/
+theorem laneAt_cellsBytes_block (P : List E) (k : ℕ) {l : ℕ} (hl : l < 17) :
+    laneAt ⟨(cellsBytes P).toArray⟩ (RATE_256 * k + 8 * l) =
+      (((P.drop (17 * k / 2)).getD (laneCellIdx (inLayout k) l) 0).limb
+        (laneLimb (inLayout k) l)).lane := by
+  have hl' : ¬ 17 ≤ l := by omega
+  have hidx : 17 * k / 2 + laneCellIdx (inLayout k) l = (17 * k + l) / 2 := by
+    rcases Nat.mod_two_eq_zero_or_one k with h | h <;>
+      simp only [laneCellIdx, inLayout, h, hl', or_false] <;> simp <;> omega
+  have hlimb : laneLimb (inLayout k) l = ⟨(17 * k + l) % 2, by omega⟩ := by
+    apply Fin.ext
+    show laneLimbIdx (inLayout k) l = (17 * k + l) % 2
+    rcases Nat.mod_two_eq_zero_or_one k with h | h <;>
+      simp only [laneLimbIdx, inLayout, h, hl', or_false] <;> simp <;> omega
+  rw [show RATE_256 * k + 8 * l = 8 * (17 * k + l) by simp only [RATE_256]; ring,
+    leLane_cellsBytes, List.getD_drop, hidx, hlimb]
 
-/-- **A chain of `KECCAK`s over message cells is `absorbChunks`.** Block `k < B` reads `I k`:
+/-- **A chain of `KECCAK`s over message cells absorbs their blocks.** Block `k < B` reads `I k`:
 its nine rate cells the previous output `O k` plus the message cells from `17k / 2`, its four
 capacity cells `O k`'s; it writes `O (k + 1)`. From `O 0`, the cells of `S0` in the even layout
-(the zero state, or a previous output for `state=`), the last output is the cells of
-`absorbChunks B S0 (cellsBytes P)` in the even layout. A message cell past `P` reads `0`. -/
+(the zero state, or a previous output for `state=`), the last output is the cells, in the even
+layout, of EthLib's absorption of the first `B` blocks of `cellsBytes P` into `S0`. A message cell
+past `P` reads `0`. -/
 theorem keccak_chain {P : List E} {S0 : State} {B : ℕ} {I O : ℕ → Fin 13 → E}
     (h0 : O 0 = cellsOfState S0 false)
     (hrate : ∀ k < B, ∀ c : Fin 13, c.val < 9 → I k c = O k c + P.getD (17 * k / 2 + c) 0)
     (hcap : ∀ k < B, ∀ c : Fin 13, 9 ≤ c.val → I k c = O k c)
     (hK : ∀ k < B, KeccakCellsRelation (I k) (inLayout k) (O (k + 1)) (outLayout B k) .all) :
-    O B = cellsOfState (absorbChunks B S0 (cellsBytes P)) false := by
-  have inv : ∀ j ≤ B, O j =
-      cellsOfState (absorbChunks j S0 (cellsBytes P)) (if j < B then inLayout j else false) := by
+    O B = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨(cellsBytes P).toArray⟩) B 0 S0)) false := by
+  have inv : ∀ j ≤ B, O j = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S))
+      RATE_256 (laneAt ⟨(cellsBytes P).toArray⟩) j 0 S0)) (if j < B then inLayout j else false) := by
     intro j
     induction j with
     | zero =>
@@ -200,13 +113,14 @@ theorem keccak_chain {P : List E} {S0 : State} {B : ℕ} {I O : ℕ → Fin 13 �
       have hjB : j < B := by omega
       have hO := ih (by omega)
       rw [ite_eq_left hjB] at hO
-      have hb := keccak_block (S := absorbChunks j S0 (cellsBytes P)) (blk := P.drop (17 * j / 2))
+      have hb := keccak_block (blk := P.drop (17 * j / 2)) (start := RATE_256 * j)
         (fun c ↦ by
           by_cases hc : c.val < 9
           · rw [ite_eq_left hc, hrate j hjB c hc, hO, List.getD_drop]
           · rw [ite_eq_right hc, hcap j hjB c (by omega), hO, add_zero])
-        (hK j hjB)
-      rw [hb, blockBytes_drop, ← absorbBlock_take, ← absorbChunks_succ, outLayout_eq hjB]
+        (fun l hl ↦ laneAt_cellsBytes_block P j hl) (hK j hjB)
+      rw [hb, outLayout_eq hjB, absorbBlocks_add, Nat.zero_add]
+      rfl
   have := inv B le_rfl
   rwa [ite_eq_right (lt_irrefl B)] at this
 
@@ -224,14 +138,14 @@ def byteCell (pos v : ℕ) : E :=
 def xorByte (cs : List E) (pos v : ℕ) : List E := cs.modify (pos / 16) (· + byteCell pos v)
 
 /-- The cells the last of the `len / 136 + 1` blocks reads up to (`read`, `builtins.rs`). -/
-def padRead (len : ℕ) : ℕ := 17 * (len / rate) / 2 + 9
+def padRead (len : ℕ) : ℕ := 17 * (len / RATE_256) / 2 + 9
 
 /-- **`emit_keccak_message`'s cells for a message of `len` bytes**: the cells zero-extended to
 `padRead len`, `0x01` XORed into byte `len` and `0x80` into the last block's last byte
 (`builtins.rs`). -/
 def padCells (cells : List E) (len : ℕ) : List E :=
   xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len 0x01)
-    (rate * (len / rate + 1) - 1) 0x80
+    (RATE_256 * (len / RATE_256 + 1) - 1) 0x80
 
 /-! ## Bytes of cells, one at a time -/
 
@@ -277,20 +191,20 @@ theorem getD_cellsBytes (cs : List E) (j : ℕ) :
         simp [Nat.div_eq_of_lt h8]
       · rw [getD_append_right' (by simp [K.toBytes]; omega)]
         have : j / 8 % 2 = 1 := by omega
-        simp only [this, K.toBytes, length_wordBytes]
+        simp only [this, K.toBytes, Vector.length_toList]
         congr 1; omega
     · rw [getD_append_right' (by simp; omega), ih, length_cellBytes,
         show (c :: cs).getD (j / 16) 0 = cs.getD ((j - 16) / 16) 0 by
           rw [show j / 16 = (j - 16) / 16 + 1 by omega]; rfl]
       congr 1; omega
 
-theorem getD_wordBytes (w : UInt64) {k : ℕ} (hk : k < 8) :
-    (wordBytes w).getD k 0 = (w >>> (8 * k).toUInt64).toUInt8 := by
-  simp [wordBytes, List.getD_eq_getElem?_getD, List.getElem?_range hk]
-
 /-- A byte of a sum of cells is the `XOR` of their bytes. -/
 theorem cellByte_add (c d : E) (b : ℕ) : cellByte (c + d) b = cellByte c b ^^^ cellByte d b := by
-  simp only [cellByte, limb_add, K.toBytes, lane_add, getD_wordBytes _ (Nat.mod_lt b (by norm_num))]
+  have hw : ∀ w : UInt64, ((toLEBytes w).toList).getD (b % 8) 0 =
+      (w >>> (8 * (b % 8)).toUInt64).toUInt8 := fun w ↦ by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega), Option.getD_some,
+      Vector.getElem_toList, getElem_toLEBytes _ _ (by omega)]
+  simp only [cellByte, limb_add, K.toBytes, lane_add, hw]
   apply UInt8.toNat_inj.mp
   simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_xor, UInt8.toNat_xor,
     Nat.shiftRight_xor_distrib, Nat.xor_mod_two_pow]
@@ -343,90 +257,27 @@ theorem getD_xorByte_pad (cs : List E) {pos v : ℕ} (hv : v = 1 ∨ v = 0x80)
 theorem length_xorByte (cs : List E) (pos v : ℕ) : (xorByte cs pos v).length = cs.length := by
   simp [xorByte]
 
-/-- Byte `i` of the padded last block. -/
-theorem getD_padBlock (rest : List UInt8) (hr : rest.length < rate) {i : ℕ} (hi : i < rate) :
-    (padBlock rest).getD i 0 =
-      rest.getD i 0 ^^^ (if i = rest.length then 1 else 0) ^^^
-        (if i = rate - 1 then 0x80 else 0) := by
-  have hbase : (rest ++ List.replicate (rate - rest.length) 0)[i]? = some (rest.getD i 0) := by
-    by_cases h : i < rest.length
-    · rw [List.getElem?_append_left h, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-      rfl
-    · rw [List.getElem?_append_right (by omega), List.getElem?_replicate,
-        ite_eq_left (by omega), getD_of_length_le (by omega)]
-  simp only [padBlock, List.getD_eq_getElem?_getD (l := List.modify _ _ _), List.getElem?_modify,
-    hbase, Option.map_eq_map, Option.map_some, Option.getD_some, padFirst, padLast]
-  have e1 : i = rest.length ↔ rest.length = i := eq_comm
-  have e2 : i = rate - 1 ↔ rate - 1 = i := eq_comm
-  simp only [e1, e2]
-  by_cases h1 : rest.length = i <;> by_cases h2 : rate - 1 = i <;>
-    simp [h1, h2]
 
-theorem length_padBlock (rest : List UInt8) (hr : rest.length ≤ rate) :
-    (padBlock rest).length = rate := by
-  simp [padBlock]; omega
-
-/-- Byte `j` of the padded message: the message's, `0x01` at its length, `0x80` at the end. -/
-theorem getD_padBytes (data : List UInt8) {j : ℕ} (hj : j < rate * (data.length / rate + 1)) :
-    (padBytes data).getD j 0 = data.getD j 0 ^^^ (if j = data.length then 1 else 0) ^^^
-      (if j = rate * (data.length / rate + 1) - 1 then 0x80 else 0) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hq' : data.length < rate * (data.length / rate + 1) := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at this ⊢; nlinarith
-  rw [padBytes]
-  by_cases hjq : j < rate * (data.length / rate)
-  · rw [getD_append_left' (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_take,
-      ite_eq_left hjq, ← List.getD_eq_getElem?_getD,
-      ite_eq_right (show ¬ j = data.length by omega),
-      ite_eq_right (show ¬ j = rate * (data.length / rate + 1) - 1 by simp only [rate] at *; omega)]
-    simp
-  · rw [getD_append_right' (by simp; omega), List.length_take, min_eq_left (by omega),
-      getD_padBlock _ (by simp only [List.length_drop, rate] at *; omega)
-        (by simp only [rate] at *; omega)]
-    rw [List.getD_drop, List.length_drop,
-      show rate * (data.length / rate) + (j - rate * (data.length / rate)) = j by omega]
-    have c1 : j - rate * (data.length / rate) = data.length - rate * (data.length / rate) ↔
-        j = data.length := by omega
-    have c2 : j - rate * (data.length / rate) = rate - 1 ↔
-        j = rate * (data.length / rate + 1) - 1 := by simp only [rate] at *; omega
-    simp only [c1, c2]
-
-theorem length_padBytes (data : List UInt8) :
-    (padBytes data).length = rate * (data.length / rate + 1) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hr : data.length - rate * (data.length / rate) < rate := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at *; omega
-  rw [padBytes, List.length_append, List.length_take, length_padBlock _ (by simp; omega)]
-  simp only [rate] at *; omega
-
-/-- Lists of equal length agreeing at every index are equal. -/
-theorem ext_getD {l l' : List UInt8} (hl : l.length = l'.length)
-    (h : ∀ j < l.length, l.getD j 0 = l'.getD j 0) : l = l' := by
-  apply List.ext_getElem hl
-  intro j h1 h2
-  have := h j h1
-  rwa [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
-    List.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at this
-
-/-- **The compiler's padded cells hold the padded message**: for `len ≤ 16 · n` bytes of `n`
+/-- **The compiler's padded cells hold EthLib's padded message**: for `len ≤ 16 · n` bytes of `n`
 cells whose bytes past `len` are zero (the compiler requires a cell wholly past `len` to be a
-literal `0`; the bytes past `len` in the last cell are the caller's), the first
-`136 (len / 136 + 1)` bytes of `padCells cells len` are `padBytes` of the message. -/
-theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.length)
-    (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
-    (cellsBytes (padCells cells len)).take (rate * (len / rate + 1)) =
-      padBytes ((cellsBytes cells).take len) := by
+literal `0`; the bytes past `len` in the last cell are the caller's), the lanes of
+`padCells cells len` in the `len / 136 + 1` blocks are those of `pad RATE_256` of the message. -/
+theorem padCells_lanes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.length)
+    (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) {q : ℕ}
+    (hq : q < 17 * (len / RATE_256 + 1)) :
+    laneAt ⟨(cellsBytes (padCells cells len)).toArray⟩ (8 * q) =
+      laneAt (pad RATE_256 ⟨((cellsBytes cells).take len).toArray⟩) (8 * q) := by
+  have byteAt_list : ∀ (l : List UInt8) (i : ℕ), EthLib.Base.byteAtOrZero ⟨l.toArray⟩ i =
+      l.getD i 0 := fun l i ↦ by
+    rw [EthLib.Base.byteAtOrZero_eq_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+      List.getD_eq_getElem?_getD]
   set ext := cells ++ List.replicate (padRead len - cells.length) 0 with hext
   have hextl : ext.length = max cells.length (padRead len) := by
     simp [hext]; omega
-  have hread : rate * (len / rate + 1) ≤ 16 * padRead len := by
-    simp only [padRead, rate]; omega
-  have hlast : (rate * (len / rate + 1) - 1) / 16 < padRead len := by
-    simp only [padRead, rate]; omega
-  have hdata : ((cellsBytes cells).take len).length = len := by simp; omega
-  have hextb : ∀ j, (cellsBytes ext).getD j 0 = ((cellsBytes cells).take len).getD j 0 := by
+  have hlast : (RATE_256 * (len / RATE_256 + 1) - 1) / 16 < padRead len := by
+    simp only [padRead, RATE_256]; omega
+  have hextb : ∀ j, (cellsBytes ext).getD j 0 = if j < len then (cellsBytes cells).getD j 0
+      else 0 := by
     intro j
     have h1 : (cellsBytes ext).getD j 0 = (cellsBytes cells).getD j 0 := by
       rw [hext, cellsBytes_append, cellsBytes_replicate_zero]
@@ -435,127 +286,166 @@ theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.l
       · rw [getD_append_right' (by simp; omega), getD_of_length_le (l := cellsBytes cells)
           (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_replicate]
         split <;> rfl
-    rw [h1, List.getD_eq_getElem?_getD (l := List.take _ _), List.getElem?_take]
-    by_cases hj : j < len
-    · rw [ite_eq_left hj, List.getD_eq_getElem?_getD]
-    · rw [ite_eq_right hj, Option.getD_none, hz j (by omega)]
-  apply ext_getD
-  · rw [length_padBytes, hdata, List.length_take, length_cellsBytes, padCells, length_xorByte,
-      length_xorByte, hextl]
-    simp only [rate] at *
-    omega
-  · intro j hj
-    rw [List.length_take] at hj
-    have hj : j < rate * (len / rate + 1) := lt_of_lt_of_le hj (min_le_left _ _)
-    rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj,
-      ← List.getD_eq_getElem?_getD, getD_padBytes _ (by rw [hdata]; exact hj), hdata, padCells,
-      getD_xorByte_pad _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
-      getD_xorByte_pad _ (Or.inl rfl) (by rw [hextl]; simp only [padRead, rate] at *; omega),
-      hextb]
-    rfl
+    rw [h1]
+    split
+    · rfl
+    · exact hz j (by omega)
+  have hsize : (ByteArray.mk ((cellsBytes cells).take len).toArray).size = len := by
+    simp [ByteArray.size]; omega
+  refine laneAt_congr fun k hk ↦ ?_
+  have h136 : RATE_256 = 136 := rfl
+  have hq8 : 8 * q + k < RATE_256 * (len / RATE_256 + 1) := by simp only [h136] at *; omega
+  rw [byteAt_list, padCells, getD_xorByte_pad _ (Or.inr rfl)
+      (by rw [length_xorByte, hextl]; omega),
+    getD_xorByte_pad _ (Or.inl rfl) (by rw [hextl]; simp only [padRead, h136]; omega),
+    hextb]
+  by_cases hj : 8 * q + k < len
+  · rw [byteAtOrZero_pad_of_lt _ (by rw [hsize]; exact hj), byteAt_list, ite_eq_left hj,
+      ite_eq_right (show ¬ 8 * q + k = len by simp only [h136] at *; omega),
+      ite_eq_right (show ¬ 8 * q + k = RATE_256 * (len / RATE_256 + 1) - 1 by simp only [h136] at *; omega)]
+    simp [List.getD_eq_getElem?_getD, hj]
+  · rw [byteAtOrZero_pad_of_le _ (by rw [hsize]; omega), hsize, ite_eq_right hj, paddingByte,
+      ite_eq_left (show 8 * q + k - len < RATE_256 - len % RATE_256 by simp only [h136] at *; omega)]
+    have c1 : (8 * q + k - len = 0) = (8 * q + k = len) := propext (by simp only [h136] at *; omega)
+    have c2 : (8 * q + k - len + 1 = RATE_256 - len % RATE_256) =
+        (8 * q + k = RATE_256 * (len / RATE_256 + 1) - 1) := propext (by simp only [h136] at *; omega)
+    simp only [c1, c2]
+    by_cases h1 : 8 * q + k = len <;> by_cases h2 : 8 * q + k = RATE_256 * (len / RATE_256 + 1) - 1
+    · rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left h1, ite_eq_left h2]; decide
+    · rw [ite_eq_left h1, ite_eq_right h2, ite_eq_left h1, ite_eq_right h2]; decide
+    · rw [ite_eq_right h1, ite_eq_left h2, ite_eq_right h1, ite_eq_left h2]; decide
+    · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h1, ite_eq_right h2]; decide
 
 /-! ## The hash computed by a chain -/
 
-/-- `absorbChunks` reads only the first `136 n` bytes. -/
-theorem absorbChunks_take (n : ℕ) (S : State) (bs : List UInt8) :
-    absorbChunks n S (bs.take (rate * n)) = absorbChunks n S bs := by
-  induction n generalizing S bs with
-  | zero => rfl
-  | succ n ih =>
-    rw [absorbChunks, absorbChunks, List.take_take, min_eq_left (by simp only [rate]; omega),
-      List.drop_take, show rate * (n + 1) - rate = rate * n by simp only [rate]; omega, ih]
+/-- A digest's two cells are the first two cells of the state it is squeezed from, in the even
+layout. -/
+theorem digestHalves_squeezeLanes256 (S : State) :
+    digestHalves (squeezeLanes256 S) = (cellsOfState S false 0, cellsOfState S false 1) := rfl
 
-/-- A prefix of whole blocks passes through the padding. -/
-theorem padBytes_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rate * n) :
-    padBytes (pre ++ data) = pre ++ padBytes data := by
-  have hl : (pre ++ data).length / rate = n + data.length / rate := by
-    rw [List.length_append, h, Nat.mul_comm, Nat.add_comm,
-      Nat.add_mul_div_right _ _ (by simp [rate]),
-      Nat.add_comm]
-  rw [padBytes, padBytes, hl, Nat.mul_add, ← h, List.take_length_add_append,
-    List.drop_length_add_append, List.append_assoc]
-
-/-- **Keccak-256 after a prefix of whole blocks**: the prefix's blocks, then the padded rest. -/
-theorem keccak256_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rate * n) :
-    keccak256 (pre ++ data) =
-      digestOf (absorbChunks (data.length / rate + 1) (absorbChunks n zeroState pre)
-        (padBytes data)) := by
-  have hl : (pre ++ data).length / rate = n + data.length / rate := by
-    rw [List.length_append, h, Nat.mul_comm, Nat.add_comm,
-      Nat.add_mul_div_right _ _ (by simp [rate]),
-      Nat.add_comm]
-  rw [keccak256_eq_absorbChunks, hl, padBytes_append pre data n h, Nat.add_assoc,
-    absorbChunks_append _ _ _ _ _ h]
-
-/-- A digest's two cells are the first two cells of the state, in the even layout. -/
-theorem digestScalars_digestOf (S : State) :
-    digestHalves (digestOf S) = (cellsOfState S false 0, cellsOfState S false 1) := rfl
-
-/-- **A `final` chain computes Keccak-256** (`keccak(...)` and `keccak_cells(...)` with the
-default `final`, `builtins.rs`). The message is the first `len` bytes of `cells`, its
-bytes past `len` zero; it is absorbed after `pre`, whole blocks already absorbed into `O 0`
-(the zero state, `pre = []`, or a `state=` run); the chain is `keccak_chain`'s over
-`padCells cells len`, `len / 136 + 1` blocks. Then the last output is the cells of the state, and
-its cells `0` and `1` the digest of `pre ++ message`. -/
+/-- **A `final` chain computes the padded message's blocks** (`keccak(...)` and
+`keccak_cells(...)` with the default `final`, `builtins.rs`). The message is the first `len`
+bytes of `cells`, its bytes past `len` zero; it is absorbed after `pre`, whole blocks already
+absorbed into `O 0` (the zero state, `pre = []`, or a `state=` run); the chain is
+`keccak_chain`'s over `padCells cells len`, `len / 136 + 1` blocks. Then the last output is the
+cells of EthLib's absorption of every block of `pad RATE_256 (pre ++ message)`. -/
 theorem keccak_final {cells : List E} {len : ℕ} {pre : List UInt8} {n : ℕ}
     {I O : ℕ → Fin 13 → E}
-    (hpre : pre.length = rate * n) (hlen : len ≤ 16 * cells.length)
+    (hpre : pre.length = RATE_256 * n) (hlen : len ≤ 16 * cells.length)
     (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0)
-    (h0 : O 0 = cellsOfState (absorbChunks n zeroState pre) false)
-    (hrate : ∀ k < len / rate + 1, ∀ c : Fin 13, c.val < 9 →
+    (h0 : O 0 = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false)
+    (hrate : ∀ k < len / RATE_256 + 1, ∀ c : Fin 13, c.val < 9 →
       I k c = O k c + (padCells cells len).getD (17 * k / 2 + c) 0)
-    (hcap : ∀ k < len / rate + 1, ∀ c : Fin 13, 9 ≤ c.val → I k c = O k c)
-    (hK : ∀ k < len / rate + 1,
-      KeccakCellsRelation (I k) (inLayout k) (O (k + 1)) (outLayout (len / rate + 1) k) .all) :
-    O (len / rate + 1) = cellsOfState (absorbChunks (n + (len / rate + 1)) zeroState
-      (pre ++ padBytes ((cellsBytes cells).take len))) false := by
-  rw [keccak_chain h0 hrate hcap hK, ← absorbChunks_take, padCells_bytes cells len hlen hz,
-    absorbChunks_append _ _ _ _ _ hpre]
+    (hcap : ∀ k < len / RATE_256 + 1, ∀ c : Fin 13, 9 ≤ c.val → I k c = O k c)
+    (hK : ∀ k < len / RATE_256 + 1,
+      KeccakCellsRelation (I k) (inLayout k) (O (k + 1)) (outLayout (len / RATE_256 + 1) k) .all) :
+    O (len / RATE_256 + 1) = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S))
+      RATE_256 (laneAt (pad RATE_256 ⟨(pre ++ (cellsBytes cells).take len).toArray⟩))
+      (n + (len / RATE_256 + 1)) 0 State.zero)) false := by
+  have byteAt_list : ∀ (l : List UInt8) (i : ℕ), EthLib.Base.byteAtOrZero ⟨l.toArray⟩ i =
+      l.getD i 0 := fun l i ↦ by
+    rw [EthLib.Base.byteAtOrZero_eq_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+      List.getD_eq_getElem?_getD]
+  have hdata : ((cellsBytes cells).take len).length = len := by simp; omega
+  have hsize : (ByteArray.mk (pre ++ (cellsBytes cells).take len).toArray).size =
+      RATE_256 * n + len := by
+    simp [ByteArray.size, hpre, hdata]
+  rw [keccak_chain h0 hrate hcap hK, absorbBlocks_add _ _ _ n (len / RATE_256 + 1), Nat.zero_add]
+  -- The prefix's blocks read the prefix's bytes.
+  have hpre' : absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt (pad RATE_256 ⟨(pre ++ (cellsBytes cells).take len).toArray⟩)) n 0 State.zero =
+      absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero := by
+    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ laneAt_congr fun k hk ↦ ?_
+    obtain ⟨r, rfl⟩ := h8
+    simp only [RATE_256] at hp hpre hsize
+    rw [Nat.zero_add, byteAtOrZero_pad_of_lt _ (by rw [hsize]; omega), byteAt_list, byteAt_list,
+      getD_append_left' (by rw [hpre]; omega)]
+  -- The message's blocks read the padded cells' lanes.
+  have hmsg : ∀ T, absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt (pad RATE_256 ⟨(pre ++ (cellsBytes cells).take len).toArray⟩)) (len / RATE_256 + 1)
+      (RATE_256 * n) T =
+      absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+        (laneAt ⟨(cellsBytes (padCells cells len)).toArray⟩) (len / RATE_256 + 1) 0 T := by
+    intro T
+    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ ?_
+    obtain ⟨r, rfl⟩ := h8
+    rw [Nat.zero_add, padCells_lanes cells len hlen hz (by simp only [RATE_256] at hp ⊢; omega)]
+    refine laneAt_congr fun k hk ↦ ?_
+    have hsize' : (ByteArray.mk ((cellsBytes cells).take len).toArray).size = len := by
+      simp [ByteArray.size, hdata]
+    by_cases hj : 8 * r + k < len
+    · rw [byteAtOrZero_pad_of_lt _ (by rw [hsize]; omega),
+        byteAtOrZero_pad_of_lt _ (by rw [hsize']; exact hj), byteAt_list, byteAt_list,
+        getD_append_right' (by rw [hpre]; omega), hpre, Nat.add_assoc, Nat.add_sub_cancel_left]
+    · rw [byteAtOrZero_pad_of_le _ (by rw [hsize]; omega),
+        byteAtOrZero_pad_of_le _ (by rw [hsize']; omega), hsize, hsize',
+        show RATE_256 * n + 8 * r + k - (RATE_256 * n + len) = 8 * r + k - len by omega,
+        paddingByte, paddingByte,
+        show (RATE_256 * n + len) % RATE_256 = len % RATE_256 by simp [Nat.add_mod]]
+  rw [hpre']
+  exact congrArg (cellsOfState · false) (hmsg _).symm
 
 /-- **The digest cells of a `final` chain** (`keccak_final`): cells `0` and `1` of the last
-output are `digestHalves (keccak256 (pre ++ message))`. -/
+output are the digest halves of Keccak-256 of `pre ++ message`. -/
 theorem keccak_final_digest {cells : List E} {len : ℕ} {pre : List UInt8} {n : ℕ}
     {I O : ℕ → Fin 13 → E}
-    (hpre : pre.length = rate * n) (hlen : len ≤ 16 * cells.length)
+    (hpre : pre.length = RATE_256 * n) (hlen : len ≤ 16 * cells.length)
     (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0)
-    (h0 : O 0 = cellsOfState (absorbChunks n zeroState pre) false)
-    (hrate : ∀ k < len / rate + 1, ∀ c : Fin 13, c.val < 9 →
+    (h0 : O 0 = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false)
+    (hrate : ∀ k < len / RATE_256 + 1, ∀ c : Fin 13, c.val < 9 →
       I k c = O k c + (padCells cells len).getD (17 * k / 2 + c) 0)
-    (hcap : ∀ k < len / rate + 1, ∀ c : Fin 13, 9 ≤ c.val → I k c = O k c)
-    (hK : ∀ k < len / rate + 1,
-      KeccakCellsRelation (I k) (inLayout k) (O (k + 1)) (outLayout (len / rate + 1) k) .all) :
-    (O (len / rate + 1) 0, O (len / rate + 1) 1) =
-      digestHalves (keccak256 (pre ++ (cellsBytes cells).take len)) := by
+    (hcap : ∀ k < len / RATE_256 + 1, ∀ c : Fin 13, 9 ≤ c.val → I k c = O k c)
+    (hK : ∀ k < len / RATE_256 + 1,
+      KeccakCellsRelation (I k) (inLayout k) (O (k + 1)) (outLayout (len / RATE_256 + 1) k) .all) :
+    (O (len / RATE_256 + 1) 0, O (len / RATE_256 + 1) 1) =
+      digestHalves (Id.run (keccak256ToLanesWith (fun S ↦ pure (keccakF S))
+        ⟨(pre ++ (cellsBytes cells).take len).toArray⟩)) := by
   have hdata : ((cellsBytes cells).take len).length = len := by simp; omega
-  rw [keccak_final hpre hlen hz h0 hrate hcap hK, keccak256_append _ _ _ hpre, hdata,
-    ← absorbChunks_append _ _ _ _ _ hpre, digestScalars_digestOf]
+  have hsize : (ByteArray.mk (pre ++ (cellsBytes cells).take len).toArray).size =
+      RATE_256 * n + len := by
+    simp [ByteArray.size, hpre, hdata]
+  have hblocks : (RATE_256 * n + len) / RATE_256 + 1 = n + (len / RATE_256 + 1) := by
+    simp only [RATE_256]; omega
+  rw [keccak_final hpre hlen hz h0 hrate hcap hK, EthLib.Cryptography.Hash.Keccak.keccak256ToLanesWith,
+    EthLib.Cryptography.Hash.Keccak.Internal.keccak256Read]
+  change _ = digestHalves (squeezeLanes256 (Id.run (EthLib.Cryptography.Hash.Keccak.Internal.spongeAbsorb
+    (fun S ↦ pure (keccakF S)) RATE_256 _ _)))
+  rw [spongeAbsorb_eq, hsize, EthLib.Cryptography.Hash.Keccak.blockCount, hblocks,
+    digestHalves_squeezeLanes256]
 
 /-- **One block from the zero state** (`keccak(a, b, out, tail=, len=)`, at most `128` bytes, one
-`KECCAK` in the even layouts, its capacity cells the zero run `keccak_pad_run() + 1`): the
-digest cells are `digestHalves (keccak256 message)`, the output the state's cells. -/
+`KECCAK` in the even layouts, its capacity cells the zero run `keccak_pad_run() + 1`): the output
+is the cells of the padded message's one block absorbed, the digest cells the digest halves of
+Keccak-256 of the message. -/
 theorem keccak_one {cells : List E} {len : ℕ} {I O : Fin 13 → E}
-    (hlen : len ≤ 16 * cells.length) (hlt : len < rate)
+    (hlen : len ≤ 16 * cells.length) (hlt : len < RATE_256)
     (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0)
     (hrate : ∀ c : Fin 13, c.val < 9 → I c = (padCells cells len).getD c 0)
     (hcap : ∀ c : Fin 13, 9 ≤ c.val → I c = 0)
     (hK : KeccakCellsRelation I false O false .all) :
-    O = cellsOfState (absorbChunks 1 zeroState (padBytes ((cellsBytes cells).take len))) false ∧
-      (O 0, O 1) = digestHalves (keccak256 ((cellsBytes cells).take len)) := by
-  have hB : len / rate + 1 = 1 := by rw [Nat.div_eq_of_lt hlt]
-  let O' : ℕ → Fin 13 → E := fun k ↦ if k = 0 then cellsOfState zeroState false else O
+    O = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt (pad RATE_256 ⟨((cellsBytes cells).take len).toArray⟩)) 1 0 State.zero)) false ∧
+      (O 0, O 1) = digestHalves (Id.run (keccak256ToLanesWith (fun S ↦ pure (keccakF S))
+        ⟨((cellsBytes cells).take len).toArray⟩)) := by
+  have hB : len / RATE_256 + 1 = 1 := by rw [Nat.div_eq_of_lt hlt]
+  let O' : ℕ → Fin 13 → E := fun k ↦ if k = 0 then cellsOfState State.zero false else O
   let I' : ℕ → Fin 13 → E := fun _ ↦ I
-  have h0 : O' 0 = cellsOfState (absorbChunks 0 zeroState []) false := rfl
-  have hrate' : ∀ k < len / rate + 1, ∀ c : Fin 13, c.val < 9 →
+  have h0 : O' 0 = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨([] : List UInt8).toArray⟩) 0 0 State.zero)) false := rfl
+  have hrate' : ∀ k < len / RATE_256 + 1, ∀ c : Fin 13, c.val < 9 →
       I' k c = O' k c + (padCells cells len).getD (17 * k / 2 + c) 0 := by
     intro k hk c hc
     obtain rfl : k = 0 := by omega
     simp [I', O', cellsOfState_zero, hrate c hc]
-  have hcap' : ∀ k < len / rate + 1, ∀ c : Fin 13, 9 ≤ c.val → I' k c = O' k c := by
+  have hcap' : ∀ k < len / RATE_256 + 1, ∀ c : Fin 13, 9 ≤ c.val → I' k c = O' k c := by
     intro k hk c hc
     obtain rfl : k = 0 := by omega
     simp [I', O', cellsOfState_zero, hcap c hc]
-  have hK' : ∀ k < len / rate + 1,
-      KeccakCellsRelation (I' k) (inLayout k) (O' (k + 1)) (outLayout (len / rate + 1) k) .all := by
+  have hK' : ∀ k < len / RATE_256 + 1,
+      KeccakCellsRelation (I' k) (inLayout k) (O' (k + 1)) (outLayout (len / RATE_256 + 1) k)
+        .all := by
     intro k hk
     obtain rfl : k = 0 := by omega
     rw [hB]
@@ -568,38 +458,62 @@ theorem keccak_one {cells : List E} {len : ℕ} {I O : Fin 13 → E}
 /-- **A `final=0` chain over whole blocks** (`keccak_cells(cells, out, state=, final=0)` with
 `16 n = 136 B`): the state after `pre ++ cells`, ready for a later `state=` continuation. -/
 theorem keccak_whole {cells : List E} {pre : List UInt8} {n B : ℕ} {I O : ℕ → Fin 13 → E}
-    (hpre : pre.length = rate * n) (hB : 16 * cells.length = rate * B)
-    (h0 : O 0 = cellsOfState (absorbChunks n zeroState pre) false)
+    (hpre : pre.length = RATE_256 * n) (hB : 16 * cells.length = RATE_256 * B)
+    (h0 : O 0 = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false)
     (hrate : ∀ k < B, ∀ c : Fin 13, c.val < 9 → I k c = O k c + cells.getD (17 * k / 2 + c) 0)
     (hcap : ∀ k < B, ∀ c : Fin 13, 9 ≤ c.val → I k c = O k c)
     (hK : ∀ k < B, KeccakCellsRelation (I k) (inLayout k) (O (k + 1)) (outLayout B k) .all) :
-    O B = cellsOfState (absorbChunks (n + B) zeroState (pre ++ cellsBytes cells)) false ∧
-      (pre ++ cellsBytes cells).length = rate * (n + B) := by
+    O B = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n + B) 0 State.zero)) false ∧
+      (pre ++ cellsBytes cells).length = RATE_256 * (n + B) := by
+  have byteAt_list : ∀ (l : List UInt8) (i : ℕ), EthLib.Base.byteAtOrZero ⟨l.toArray⟩ i =
+      l.getD i 0 := fun l i ↦ by
+    rw [EthLib.Base.byteAtOrZero_eq_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+      List.getD_eq_getElem?_getD]
   refine ⟨?_, by rw [List.length_append, hpre, length_cellsBytes, hB, Nat.mul_add]⟩
-  rw [keccak_chain h0 hrate hcap hK, absorbChunks_append _ _ _ _ _ hpre]
-
-@[simp] theorem lane_zeroState (i : ℕ) : State.getD zeroState i = 0 := by
-  rcases Nat.lt_or_ge i 25 with h | h
-  · exact State.get_zero ⟨i, h⟩
-  · exact State.getD_of_le _ h
+  rw [keccak_chain h0 hrate hcap hK, absorbBlocks_add _ _ _ n B, Nat.zero_add]
+  have hpre' : absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) n 0 State.zero =
+      absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero := by
+    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ laneAt_congr fun k hk ↦ ?_
+    obtain ⟨r, rfl⟩ := h8
+    simp only [RATE_256] at hp hpre
+    rw [byteAt_list, byteAt_list, getD_append_left' (by rw [hpre]; omega)]
+  have hmsg : ∀ T, absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) B (RATE_256 * n) T =
+      absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(cellsBytes cells).toArray⟩) B 0
+        T := by
+    intro T
+    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ laneAt_congr fun k hk ↦ ?_
+    rw [Nat.zero_add, byteAt_list, byteAt_list, getD_append_right' (by rw [hpre]; omega), hpre,
+      Nat.add_assoc, Nat.add_sub_cancel_left]
+  rw [hpre']
+  exact congrArg (cellsOfState · false) (hmsg _).symm
 
 /-- **The Fiat-Shamir seed** (`keccak_cells([seed_0, seed_1, pi_0, pi_1], sp, final=0)` in
-`verify_sub`): one block of the digests' cells, zero-extended, is
+`verify_sub`): one block of the digests' cells, zero-extended, absorbed into the zero state, is
 `keccakF (Compile.seedInput iv pi)`. -/
-theorem absorbChunks_seed (iv pi : Digest256) :
-    absorbChunks 1 zeroState (cellsBytes [(digestHalves iv).1, (digestHalves iv).2,
-      (digestHalves pi).1, (digestHalves pi).2]) = keccakF (Compile.seedInput iv pi) := by
-  rw [absorbChunks, absorbChunks, absorbBlock_take, absorbBlock_eq]
+theorem absorbBlocks_seed (iv pi : Lanes4) :
+    Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨(cellsBytes [(digestHalves iv).1, (digestHalves iv).2, (digestHalves pi).1,
+        (digestHalves pi).2]).toArray⟩) 1 0 State.zero) = keccakF (Compile.seedInput iv pi) := by
   refine congrArg keccakF ?_
   ext ⟨i, hi⟩
-  simp only [xorRate, State.get_ofFn, Compile.seedInput, State.get_overwrite, zeroState,
-    State.get_zero, UInt64.zero_xor]
+  rw [show (absorbBlock RATE_256 State.zero (laneAt ⟨(cellsBytes [(digestHalves iv).1,
+      (digestHalves iv).2, (digestHalves pi).1, (digestHalves pi).2]).toArray⟩) 0).get ⟨i, hi⟩ =
+      State.zero.get ⟨i, hi⟩ ^^^ EthLib.Cryptography.Hash.Keccak.Internal.blockLane RATE_256
+        (laneAt ⟨(cellsBytes [(digestHalves iv).1, (digestHalves iv).2, (digestHalves pi).1,
+          (digestHalves pi).2]).toArray⟩) 0 i by
+      interval_cases i <;> rfl]
+  simp only [EthLib.Cryptography.Hash.Keccak.Internal.blockLane, Compile.seedInput,
+    State.get_overwrite, State.get_zero, UInt64.zero_xor, Nat.zero_add]
   split
   · rename_i h17
     rw [leLane_cellsBytes]
     interval_cases i <;> simp [digestHalves, limb_zero]
   · rename_i h17
-    rw [dite_eq_right (by omega)]
+    rw [dite_eq_right (by simp only [RATE_256] at h17; omega)]
 
 end
 end LeanVM.Guest.Value.Keccak

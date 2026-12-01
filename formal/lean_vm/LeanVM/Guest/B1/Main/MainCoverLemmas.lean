@@ -16,6 +16,8 @@ public import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # Reading `main`'s honest words
 
@@ -50,7 +52,7 @@ theorem idxOf_slot {α : Type} [BEq α] [LawfulBEq α] (D R : List α) (Cs : Lis
     (slotsOf (coveragePlan D R Cs)).idxOf (slotsOf (coveragePlan D R Cs))[k] = k :=
   (plan_nodup D R Cs).idxOf_getElem k hk
 
-variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
+variable (seed : Lanes4) (s : NodeStatement) (w : NodeWitness)
 
 theorem hMarkX_raw {k : ℕ} (hk : k < (hRawX s w).length) : hMarkX s w k = k := by
   simp [hMarkX, hk]

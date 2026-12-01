@@ -126,14 +126,6 @@ theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {inOdd outOdd 
 
 /-! ## Segments of the permutation -/
 
-/-- Segment `m` of Keccak-f[1600]: its rounds `12m` to `12m + 11` (the Keccak reduction's
-`KECCAK_DEPTH = 12`, `crates/verifier/src/layout.rs`). -/
-def keccakSegment (m : ℕ) (a : State) : State := rounds (12 * m) 12 a
-
-/-- **Keccak-f[1600] is its two segments.** -/
-theorem keccakF_eq_segments (a : State) : keccakF a = keccakSegment 1 (keccakSegment 0 a) :=
-  EthLib.Cryptography.Hash.Keccak.keccakF_eq_halves a
-
 /-! ## Reading the cells -/
 
 /-- The fold of `readFirstCells` over a list of cells: it succeeds with `f` exactly when every

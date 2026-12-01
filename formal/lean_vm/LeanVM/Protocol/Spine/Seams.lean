@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Spine.Instance
 import LeanVM.ToMathlib.Finset
 
+open EthLib.Cryptography.Hash.Keccak (rounds)
+
 -- LeanVM/Protocol/Spine/KeccakZero.lean
 section
 
@@ -174,7 +176,7 @@ variable {S : Shape} (r : KeccakRegion S)
 state, minus the committed word in slot `25 + l`; zero past the steps. -/
 def delta (c : Column (r.logSteps + 6)) (l : Fin 25) (x : ℕ) : E :=
   if hx : x < 2 ^ r.logSteps then
-    ofK (stateLanes (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) l) - ofK (r.word c (25 + l) ⟨x, hx⟩)
+    ofK (stateLanes (rounds 0 12 (r.state c 0 ⟨x, hx⟩)) l) - ofK (r.word c (25 + l) ⟨x, hx⟩)
   else 0
 
 /-- The Keccak predicate along the bound coordinates `acc` (high first): every lane's difference
@@ -188,12 +190,12 @@ theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c
   simp only [zeroOnHi_nil, delta]
   constructor
   · intro h x
-    have hl : ∀ l : Fin 25, r.word c (25 + l) x = stateLanes (keccakSegment 0 (r.state c 0 x)) l :=
+    have hl : ∀ l : Fin 25, r.word c (25 + l) x = stateLanes (rounds 0 12 (r.state c 0 x)) l :=
       fun l ↦ by
         have := h l x.val x.isLt
         rw [dite_eq_left x.isLt, sub_eq_zero] at this
         exact (ofK_injective this).symm
-    rw [← laneState_stateLanes (keccakSegment 0 (r.state c 0 x))]
+    rw [← laneState_stateLanes (rounds 0 12 (r.state c 0 x))]
     unfold state
     refine congrArg laneState ?_
     funext l

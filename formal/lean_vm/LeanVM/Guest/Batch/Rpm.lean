@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Guest.Batch.Rom
-public import LeanVM.Protocol.Rpm.Generic
+public import LeanVM.Protocol.Rpm.Transfer
 public import Common.Linear
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.ExperimentBridge
@@ -22,32 +22,33 @@ import LeanVM.Guest.Start
 import VCVio.OracleComp.EvalDist.Sum
 public import LeanVM.Facts.BytecodeShape
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 IsDuplexCall256)
+open EthLib.Cryptography.LazyPermutation (PermCache lazyPermImpl)
 
 @[expose] public section
 
 /-!
 # The batching in the random-permutation model
 
-`batch_rom` bounds the batching with Keccak-256 and Keccak-f[1600] independent random oracles.
-Here both are built from one random permutation `π`, which the adversary queries forward and
-inverse (`Rpm.runAdversaryThen`; `Rpm.detRun` for a deterministic adversary): `batch_rpm` bounds the probability that the batching program
-(`boundedBatchingProgram M bytecode`, from its seeding `batchSeedOf`) accepts a proof that begins with fewer than
-`M` children of the bytecode's shapes one of whose claims is false (`StreamChildClaimFalse`) by
-`batch_rom`'s bound at the adversary's `QA` queries, plus `rpmError (QA + QV · 2^32)`, `QV` the
-program's query bound, each query at most `2^32` permutation calls. `batch_rpm_bits`: for
-`QA + QV ≤ 2^64`, at most `(QA + QV) · max(2M - 3, 8) · 2^-128`. `batch_bound_le`: for `QA ≤ 2^128`
-and `QV ≤ 2^96`, at most `(QA + QV + 1) · max(2M - 3, 8) · 2^-130 + 5 (QA + QV)² · 2^-256`, the
-per-query `max(2M - 3, 8) · 2^-130` being `batchε M`: a round's `2/|E|`, or `λ`'s `(2M - 3)/|E|`
-through its proof of work of `2` bits (`RomSpec.lean`); `batch_stream_sound_holds` is it as
+`batch_rom` bounds the batching with Keccak-256 and Keccak-f[1600] independent random oracles. Here
+both are built from one random permutation `π`, which the adversary queries forward and inverse,
+flipping coins (`Rpm.runAdversaryThen`): `batch_rpm` bounds the probability that the batching
+program (`boundedBatchingProgram M bytecode`, from its seeding `batchSeedOf`) accepts a proof that
+begins with fewer than `M` children of the bytecode's shapes one of whose claims is false
+(`StreamChildClaimFalse`) by `batch_rom`'s bound at the adversary's `QA` queries, plus
+`rpmError (QA + QV · 2^32)`, `QV` the program's query bound, each query at most `2^32` permutation
+calls. `batch_rpm_bits`: for `QA + QV ≤ 2^64`, at most `(QA + QV) · max(2M - 3, 8) · 2^-128`.
+`batch_bound_le`: for `QA ≤ 2^128` and `QV ≤ 2^96`, at most
+`(QA + QV + 1) · max(2M - 3, 8) · 2^-130 + 5 (QA + QV)² · 2^-256`, the per-query
+`max(2M - 3, 8) · 2^-130` being `batchε M`: a round's `2/|E|`, or `λ`'s `(2M - 3)/|E|` through its
+proof of work of `2` bits (`RomSpec.lean`); `batch_stream_sound_holds` is it as
 `BatchingStreamSound`. `batch_sound_holds`, the end statement `BatchingSound`, follows: given
 children are batched as the stream's (`runBatching_node_eq_bounded`).
 
-The proof is `Rpm.detRun_le_rom` with `batch_rom` (and, for an adversary with coins, first
-`Rpm.rpmRun_le_det`, `Game.lean`): the program follows the duplex discipline (its
-seed is the permutation of `seedInput`, zero from lane `8` on, then the duplex sponge,
-`duplexVm_batch`), it hashes only its label (`31` bytes) and commits nothing, so each of its
-queries costs at most `2^32` permutation calls (`isWeightBound_batch`).
+The proof is EthLib's transfer `Rpm.runAdversaryThen_le_rom` with `batch_rom`: the program follows
+the duplex discipline (its seed is the permutation of `seedInput`, zero from lane `8` on, then the
+duplex sponge, `duplexVm_batch`), it hashes only its label (`31` bytes) and commits nothing, so each
+of its queries costs at most `2^32` permutation calls (`isWeightBound_batch`).
 -/
 
 namespace LeanVM.Guest.Batch
@@ -55,6 +56,7 @@ namespace LeanVM.Guest.Batch
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node LeanVM.Rpm OracleComp OracleSpec
+open EthLib.Cryptography.Sponge (DuplexCallsRomP DuplexCallsRom)
 open scoped ENNReal
 
 /-! ## The program commits nothing -/
@@ -80,7 +82,7 @@ theorem movesOK_batchAny (M : ℕ) (bytecode : List K) : BMoves (boundedBatching
 
 /-! ## The duplex discipline -/
 
-theorem hOnly_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
+theorem hOnly_hsRun : ∀ (fs : List (List Lanes4 → Bytes)) (ds : List Lanes4),
     HOnly (Seed.hsRun callKeccak256 fs ds)
   | [], _ => hOnly_pure _
   | f :: fs, ds => by
@@ -88,21 +90,25 @@ theorem hOnly_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Dige
     exact (hOnly_queryH _).bind fun _ ↦ hOnly_hsRun fs _
 
 theorem duplexP_batchSeed (h : List State) :
-    DuplexP (batchSeedOf.run callKeccak256 callKeccakF1600) h fun seed h' ↦ seed ∈ h' := by
+    DuplexCallsRomP IsDuplexCall256
+      ((batchSeedOf.run callKeccak256 callKeccakF1600).mapLens romLens) h
+      fun seed h' ↦ seed ∈ h' := by
   simp only [Seed.run, batchSeedOf]
-  refine ((hOnly_hsRun _ _).duplexP h).bind fun ds h' hh ↦ ?_
+  refine duplexP_bind ((hOnly_hsRun _ _).duplexP h) fun ds h' hh ↦ ?_
   subst hh
   exact (duplexP_queryF_bind _ _ _ _).mpr
     ⟨admissibleVm_seedInput _ _ _, fun y ↦ List.mem_cons_self⟩
 
 /-- **The batching program follows the duplex discipline.** -/
 theorem duplexVm_batch (M : ℕ) (bytecode : List K) (z : Unit × Proof) :
-    DuplexVm (verifierFam batchSeeds (boundedBatchingProgram M bytecode) z) [] := by
-  rw [duplexVm_iff_duplexP, verifierFam_batch]
-  change DuplexP (do
+    DuplexCallsRom IsDuplexCall256
+      ((verifierFam batchSeeds (boundedBatchingProgram M bytecode) z).mapLens romLens) [] := by
+  rw [verifierFam_batch]
+  change DuplexCallsRomP IsDuplexCall256 ((do
     let seed ← batchSeedOf.run callKeccak256 callKeccakF1600
-    runProofWithHash callKeccak256 callKeccakF1600 (boundedBatchingProgram M bytecode) seed z.2) [] _
-  exact (duplexP_batchSeed []).bind fun seed h' hs ↦ duplexP_runProof _ hs _
+    runProofWithHash callKeccak256 callKeccakF1600 (boundedBatchingProgram M bytecode) seed z.2)
+      |>.mapLens romLens) [] _
+  exact duplexP_bind (duplexP_batchSeed []) fun seed h' hs ↦ duplexP_runProof _ hs _
 
 /-! ## The permutation calls -/
 
@@ -141,17 +147,28 @@ shapes one of whose claims is false is at most `batch_rom`'s bound,
 `(QA + QV) · (batchε M + failBound (QA + QV))`, plus `rpmError (QA + QV · 2^32)`, `QV` the
 program's query bound. -/
 theorem batch_rpm (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
-    (A : OracleComp (Common.permutationOracleSpec State) (Unit × Proof)) (QA : ℕ) (hA : A.IsTotalQueryBound QA) :
-    Pr{let z ← detRun A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
-      z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2] ≤
+    (A : OracleComp Common.RandomPermutationOracles (Unit × Proof)) (QA : ℕ)
+    (hA : Common.QueryCostAtMost A Common.permutationCallCost QA) :
+    Pr{let z ← runAdversaryThen A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
+      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
           (batchε M + failBound batchSeeds (QA + batchingQueryBound bytecode M)) +
         rpmError (QA + batchingQueryBound bytecode M * 2 ^ 32) := by
-  obtain ⟨A', hA', hle⟩ := detRun_le_rom A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))
-    (duplexVm_batch M bytecode) hA (isWeightBound_batch M bytecode)
-    (fun z ↦ z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2)
-  refine hle.trans (add_le_add (le_of_eq_of_le ?_ (batch_rom hb hM A' QA hA')) le_rfl)
-  rw [romStep_eq, prEvent_map]
+  obtain ⟨A', hA', hle, -⟩ := runAdversaryThen_le_rom A hA
+    (verifierFam batchSeeds (boundedBatchingProgram M bytecode)) (duplexVm_batch M bytecode)
+    (isWeightBound_batch M bytecode) (fun z ↦ z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2)
+  refine hle.trans (add_le_add (le_trans ?_ (batch_rom hb hM (Prod.fst <$> A') QA
+    ((isQueryBound_map_iff _ _ _ _ _).mpr hA'))) ?_)
+  · -- The random-oracle experiment of the transfer is `batch_rom`'s, the transcript dropped.
+    rw [romThen, LeanVM.Protocol.Rom.romExperiment_eq, simulateQ_map, StateT.run_map,
+      bind_map_left]
+    refine prEvent_bind_mono_of_forall_le_of_support _ _ _ _ _ fun p _ ↦ le_of_eq ?_
+    simp only [StateT.run'_eq, bind_pure_comp, Functor.map_map]
+  · -- The transfer's `(QA + QV)^2 / 2^510` is within `rpmError (QA + QV)`.
+    unfold rpmError
+    push_cast
+    gcongr
+    all_goals norm_num
 
 /-- `batchε M + failBound` at `N ≤ 2^64` queries is at most `max(2M - 3, 8) · 2^-129`. -/
 theorem batchε_add_failBound_le {N : ℕ} (M : ℕ) (hN : N ≤ 2 ^ 64) :
@@ -188,10 +205,11 @@ adversary's queries to `π` and `π⁻¹` and the program's query bound), the pr
 than `M` children with a false claim with probability at most
 `(QA + QV) · max(2M - 3, 8) · 2^-128`. -/
 theorem batch_rpm_bits (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
-    (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp (Common.permutationOracleSpec State) (Unit × Proof)) (QA : ℕ)
-    (hA : A.IsTotalQueryBound QA) (hQ : QA + batchingQueryBound bytecode M ≤ 2 ^ 64) :
-    Pr{let z ← detRun A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
-      z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2] ≤
+    (hM : M ≤ 2 ^ 64 - 1) (A : OracleComp Common.RandomPermutationOracles (Unit × Proof))
+    (QA : ℕ) (hA : Common.QueryCostAtMost A Common.permutationCallCost QA)
+    (hQ : QA + batchingQueryBound bytecode M ≤ 2 ^ 64) :
+    Pr{let z ← runAdversaryThen A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
+      z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) *
         ((max (2 * M - 3) 8 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128) := by
   refine (batch_rpm hb hM A QA hA).trans ?_
@@ -275,17 +293,13 @@ theorem verifierFam_eq_batchRun (M : ℕ) (bytecode : List K) :
   simp only [verifierComp, Rom.verify, Seed.run, batchSeedOf, Seed.hsRun, runBatchingWithHash,
     bind_assoc, pure_bind, List.nil_append, List.getD_cons_zero]
 
-/-- **`BatchingStreamSound`** with the two calls: the adversary's coins do not
-help (`rpmRun_le_det`), then `batch_rpm` and `batch_bound_le`; past `2^128` adversary queries the
-bound exceeds one (`one_le_batchingBound`). -/
+/-- **`BatchingStreamSound`** with the two calls: `batch_rpm` and `batch_bound_le`; past `2^128`
+adversary queries the bound exceeds one (`one_le_batchingBound`). -/
 theorem batchingSoundWithHash_holds : BatchingSoundWithHash := by
   intro M bytecode hb hM B QA hB hQV
   rcases le_or_gt QA (2 ^ 128) with hQA | hQA
   · rw [← verifierFam_eq_batchRun]
-    obtain ⟨A, hA, hle⟩ := rpmRun_le_det hB
-      (verifierFam batchSeeds (boundedBatchingProgram M bytecode))
-      (fun z ↦ z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2)
-    exact hle.trans ((batch_rpm hb hM A QA hA).trans (batch_bound_le hQA hQV))
+    exact (batch_rpm hb hM B QA hB).trans (batch_bound_le hQA hQV)
   · exact (prEvent_le_one _).trans (one_le_batchingBound hQA)
 
 /-- **`BatchingStreamSound`**: the game over `π` is the experiment with the two calls. -/
@@ -309,7 +323,7 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
     (π : State → m State) {α : Type} (xs : List E) :
     ∀ {P Q p : VerifierProgram α}, P.after (xs.map Ev.read) = some p →
       Q.after (xs.map Ev.read) = some p →
-      ∀ (sp : Sponge) (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
+      ∀ (sp : Sponge) (rest : List E) (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)),
         sp.ground = none →
         LeanVM.Protocol.Compile.run π P ⟨sp, xs ++ rest, os, roots⟩ =
           LeanVM.Protocol.Compile.run π Q ⟨sp, xs ++ rest, os, roots⟩ := by
@@ -391,25 +405,25 @@ theorem prEvent_bind_le_of_pointwise {α β γ : Type} (mx : ProbComp α) (f : �
 theorem rpmGame_bind {α β : Type} (A : OracleComp Common.RandomPermutationOracles α)
     (k : α → OracleComp Common.RandomPermutationOracles β) :
     Common.runWithRandomPermutation (A >>= k) =
-      (simulateQ Common.lazyRandomPermutationOracles A).run [] >>= fun p ↦
-        (simulateQ Common.lazyRandomPermutationOracles (k p.1)).run' p.2 := by
+      (simulateQ lazyPermImpl A).run [] >>= fun p ↦
+        (simulateQ lazyPermImpl (k p.1)).run' p.2 := by
   simp only [Common.runWithRandomPermutation, simulateQ_bind, StateT.run'_eq, StateT.run_bind,
     map_bind]
 
 theorem run'_bind_pure {β γ : Type} (R : OracleComp Common.RandomPermutationOracles β)
-    (s : Common.PermutationEdges State) (f : β → γ) :
-    (simulateQ Common.lazyRandomPermutationOracles (R >>= fun b ↦ pure (f b))).run' s =
-      f <$> (simulateQ Common.lazyRandomPermutationOracles R).run' s := by
+    (s : PermCache State) (f : β → γ) :
+    (simulateQ lazyPermImpl (R >>= fun b ↦ pure (f b))).run' s =
+      f <$> (simulateQ lazyPermImpl R).run' s := by
   simp [bind_pure_comp, StateT.run'_eq, Functor.map_map]
 
 /-- Equal runs with implied events, or an event that never occurs. -/
 theorem prEvent_run'_bind_pure_le {β γ δ : Type}
-    (R R' : OracleComp Common.RandomPermutationOracles β) (s : Common.PermutationEdges State)
+    (R R' : OracleComp Common.RandomPermutationOracles β) (s : PermCache State)
     (f : β → γ) (g : β → δ) (P : γ → Prop) (Q : δ → Prop)
     (h : (R = R' ∧ ∀ b, P (f b) → Q (g b)) ∨ ∀ b, ¬ P (f b)) :
-    Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (R >>= fun b ↦ pure (f b))).run' s}[
+    Pr{let y ← (simulateQ lazyPermImpl (R >>= fun b ↦ pure (f b))).run' s}[
         P y] ≤
-      Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles
+      Pr{let y ← (simulateQ lazyPermImpl
           (R' >>= fun b ↦ pure (g b))).run' s}[Q y] := by
   rw [run'_bind_pure, run'_bind_pure, prEvent_map, prEvent_map]
   rcases h with ⟨rfl, h⟩ | h

@@ -3,7 +3,7 @@ module
 public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Extraction.Fast.Replay
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The transcript's preimage index
@@ -27,7 +27,7 @@ public section
 
 attribute [local instance] lexOrd
 
-theorem hitsOf_filter (l : List (Bytes × Digest256)) (f : Bytes × Digest256 → Bool)
+theorem hitsOf_filter (l : List (Bytes × Lanes4)) (f : Bytes × Lanes4 → Bool)
     (k : List UInt64 × ℕ) (hf : ∀ p ∈ l, hitKey p = k → f p = true) :
     hitsOf (l.filter f) k = hitsOf l k := by
   induction l with
@@ -41,7 +41,7 @@ theorem hitsOf_filter (l : List (Bytes × Digest256)) (f : Bytes × Digest256 �
       simp only [hk, ↓reduceIte, Hits.none_merge]
 
 /-- `preimage pairs d len` reads only the pairs of `len` bytes. -/
-theorem preimage_filter (pairs : List (Bytes × Digest256)) (f : Bytes × Digest256 → Bool) (d : Digest256)
+theorem preimage_filter (pairs : List (Bytes × Lanes4)) (f : Bytes × Lanes4 → Bool) (d : Lanes4)
     (len : ℕ) (hf : ∀ p ∈ pairs, p.1.length = len → f p = true) :
     preimage (pairs.filter f) d len = preimage pairs d len := by
   rw [preimage_eq_hitsOf, preimage_eq_hitsOf, hitsOf_filter]
@@ -49,7 +49,7 @@ theorem preimage_filter (pairs : List (Bytes × Digest256)) (f : Bytes × Digest
   exact hf p hp (by simp only [hitKey, Prod.mk.injEq] at hk; exact hk.2)
 
 /-- The answered pairs of at most `L` bytes are those of the paths of at most `L` bytes. -/
-theorem filter_answerPairs (P : List (Bytes × Digest256)) (L : ℕ) :
+theorem filter_answerPairs (P : List (Bytes × Lanes4)) (L : ℕ) :
     (answerPairs (lookupEvaluation P) (P.map (·.1))).filter (fun e ↦ decide (e.1.length ≤ L)) =
       let P' := P.filter fun e ↦ decide (e.1.length ≤ L)
       answerPairs (lookupEvaluation P') (P'.map (·.1)) := by
@@ -83,18 +83,18 @@ theorem filter_answerPairs (P : List (Bytes × Digest256)) (L : ℕ) :
 /-- **A root's committed leaves**, its preimages read through the transcript's index of the
 evaluations of at most `max 64 (8·w)` bytes. -/
 @[expose] def leavesOf (qs : List (PermutationQuery State × State)) (w h : ℕ)
-    (root : Digest256) : Array (List K) :=
+    (root : Lanes4) : Array (List K) :=
   subtreeLeavesWith (preimageIn (transcriptIndex qs (max 64 (8 * w)))) w h root
 
 /-- A root's committed leaves, read through a preimage index `I`. -/
-@[expose] def leavesIn (I : SortedMap (List UInt64 × ℕ) Hits) (w h : ℕ) (root : Digest256) :
+@[expose] def leavesIn (I : SortedMap (List UInt64 × ℕ) Hits) (w h : ℕ) (root : Lanes4) :
     Array (List K) :=
   subtreeLeavesWith (preimageIn I) w h root
 
 /-- **An index of the evaluations of at most `L` bytes answers every lookup of at most `L' ≤ L`
 bytes as the index at `L'` does**, so one index at the largest length serves every root. -/
 theorem preimageIn_transcriptIndex_mono (T : List (PermutationQuery State × State))
-    {L L' len : ℕ} (hL : L' ≤ L) (hlen : len ≤ L') (d : Digest256) :
+    {L L' len : ℕ} (hL : L' ≤ L) (hlen : len ≤ L') (d : Lanes4) :
     preimageIn (transcriptIndex T L) d len = preimageIn (transcriptIndex T L') d len := by
   unfold transcriptIndex
   simp only [preimageIn_preimageIndex, answerPairs_firstAnswers]
@@ -113,7 +113,7 @@ theorem preimageIn_transcriptIndex_mono (T : List (PermutationQuery State × Sta
 
 /-- One index at a length at least a root's lookups' gives its leaves. -/
 theorem leavesIn_transcriptIndex (T : List (PermutationQuery State × State)) {L : ℕ}
-    (w h : ℕ) (hL : max 64 (8 * w) ≤ L) (root : Digest256) :
+    (w h : ℕ) (hL : max 64 (8 * w) ≤ L) (root : Lanes4) :
     leavesIn (transcriptIndex T L) w h root = leavesOf T w h root :=
   subtreeLeavesWith_congr
     (fun d ↦ preimageIn_transcriptIndex_mono T hL (le_max_left _ _) d)

@@ -17,6 +17,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # A leanSPHINCS signature's pops are its hints
 
@@ -52,7 +54,7 @@ open EthLib.Cryptography.Sphincs.Constants (FORS_TREES FORS_HEIGHT)
 
 theorem spCellOfBytes_cellBytes (x : E) : Hints.cellOfBytes (cellBytes x) = x := by
   have hl : ∀ a : K, (K.toBytes a).length = 8 := fun a => by
-    simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
+    simp [K.toBytes]
   conv_rhs => rw [eq_ofLimbs x]
   rw [Hints.cellOfBytes, cellBytes, LeanVM.Protocol.Verifier.kOfBytes_kBytes_append, List.drop_left' (hl _),
     ← List.append_nil (K.toBytes (x.limb 1)), LeanVM.Protocol.Verifier.kOfBytes_kBytes_append]
@@ -104,10 +106,12 @@ theorem hMsgCalls_bytes (pk : PublicKey) (m : HashSig.Message)
     (R : EthLib.Cryptography.Sphincs.Randomizer) :
     (Id.run (hMsgCalls sH R pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m))).toList.flatMap
         Vector.toList =
-      digestBytes (keccak256 (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 0)) ++
-        digestBytes (keccak256 (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 1)) := by
+      (keccak256ToLanes
+          ⟨(hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 0).toArray⟩).bytes.toList ++
+        (keccak256ToLanes
+            ⟨(hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat 1).toArray⟩).bytes.toList := by
   have hc : ∀ i, i < 2 → sF (hMsgInput R pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m) i) =
-      (keccak256 (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat i)).toBytes :=
+      (keccak256ToLanes ⟨(hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) m.toNat i).toArray⟩).bytes :=
     fun i hi => by rw [byteArray_eq_mk (hMsgInput_dc pk m R (by omega)), sF_bytes]
   show (hMsgCalls sH R pk.pkSeed pk.root (LeanSphincs.bytesOfBits 32 m)).run.toList.flatMap
     Vector.toList = _
@@ -118,7 +122,6 @@ theorem hMsgCalls_bytes (pk : PublicKey) (m : HashSig.Message)
   dsimp only
   rw [hc 0 (by norm_num), hc 1 (by norm_num)]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
-  rfl
 
 /-- **The unused bytes' entry** is `spUnusedN`'s bytes, each in the exponent. -/
 theorem unusedEntry_eq (pk : PublicKey) (m : HashSig.Message) (sig : Signature) :
@@ -128,11 +131,13 @@ theorem unusedEntry_eq (pk : PublicKey) (m : HashSig.Message) (sig : Signature) 
         ofK (addressOfIndex (spUnusedN pk m sig.randomizer / 256 ^ j % 256)) := by
   unfold Hints.sphincsUnusedEntry
   rw [hMsgCalls_bytes, spUnusedN, unusedOf]
-  generalize keccak256 (hmsgBytes (dc sig.randomizer) (dc pk.pkSeed) (dc pk.root) m.toNat 0) = k0
-  generalize keccak256 (hmsgBytes (dc sig.randomizer) (dc pk.pkSeed) (dc pk.root) m.toNat 1) = k1
+  generalize keccak256ToLanes
+    ⟨(hmsgBytes (dc sig.randomizer) (dc pk.pkSeed) (dc pk.root) m.toNat 0).toArray⟩ = k0
+  generalize keccak256ToLanes
+    ⟨(hmsgBytes (dc sig.randomizer) (dc pk.pkSeed) (dc pk.root) m.toNat 1).toArray⟩ = k1
   refine List.map_congr_left fun j hj => ?_
   have hj6 := List.mem_range.mp hj
-  have hl0 : (digestBytes k0).length = 32 := by
+  have hl0 : (k0.bytes.toList).length = 32 := by
     rw [digestBytes_eq, List.length_append, cellBytes_eq_leBytes, cellBytes_eq_leBytes]; simp
   rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl0,
     show 34 + j - 32 = 2 + j by omega, digestBytes_eq, List.getElem?_append_left (by

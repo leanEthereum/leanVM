@@ -10,12 +10,13 @@ module
 public import LeanVM.Guest.Batch.Prog
 public import LeanVM.Protocol.Verifier.DeferredShape
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHashBridge
+public import LeanDa.WithHash
+public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # A node's batching
@@ -43,7 +44,7 @@ theorem rsRun_length : ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge),
 reads `2k` scalars and runs the continuation on the rest. -/
 theorem runD_roundsProg_bind {β : Type} (f : List E × E → VerifierProgram β) :
     ∀ (k : ℕ) (claim : E) (sp : Sponge) (zs : List E) (os : List (List Opening))
-      (roots : List (Digest256 × ℕ × ℕ)) {r : β × VerifierProgramState},
+      (roots : List (Lanes4 × ℕ × ℕ)) {r : β × VerifierProgramState},
       runD ((sumcheckRoundsProgram claim k).bind f) ⟨sp, zs, os, roots⟩ = some r →
         2 * k ≤ zs.length ∧ ∃ x sp', runD (f x) ⟨sp', zs.drop (2 * k), os, roots⟩ = some r
   | 0, claim, sp, zs, os, roots, r, h => ⟨by omega, _, _, h⟩
@@ -122,7 +123,8 @@ theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} 
 `log₂ |bytecode|` rounds. -/
 theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : List K}
     {cs : List ChildClaims} {h : BatchingHints}
-    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF (nodeBatchingProgram check bytecode cs)
+    (hacc : Id.run (runBatchingWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+          (nodeBatchingProgram check bytecode cs)
       ⟨batchingStream cs h, []⟩) = true) :
     h.sumcheckMessages.length = Nat.log2 bytecode.length := by
   change (match runD (nodeBatchingProgram check bytecode cs)
@@ -153,7 +155,8 @@ defers `d`. -/
 theorem batchRun_iff_of_rounds {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim}
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF (nodeBatchingProgram (· = d) bytecode cs)
+    Id.run (runBatchingWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+        (nodeBatchingProgram (· = d) bytecode cs)
       ⟨batchingStream cs h, []⟩) = true ↔ batchCore cs h = some d := by
   change (match runD (nodeBatchingProgram (· = d) bytecode cs)
       ⟨⟨batchSeed, [], none⟩, batchingStream cs h, [], []⟩ with
@@ -187,7 +190,7 @@ theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : Byte
 `log₂ |bytecode|` challenges. -/
 theorem shape_of_batchRun {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim}
-    (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF
+    (hacc : Id.run (runBatchingWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
       (nodeBatchingProgram (· = d) bytecode cs) ⟨batchingStream cs h, []⟩) = true) :
     d.HasBytecodeShape bytecode := by
   have hr := rounds_length_of_accepts hacc
@@ -197,7 +200,8 @@ theorem shape_of_batchRun {bytecode : List K} {cs : List ChildClaims} {h : Batch
 program accepts the stream exactly where `batch` defers that claim. -/
 theorem batchRun_batchOf_iff {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim} (hd : d.HasBytecodeShape bytecode) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF (nodeBatchingProgram (· = d) bytecode cs)
+    Id.run (runBatchingWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+        (nodeBatchingProgram (· = d) bytecode cs)
       ⟨batchingStream cs h, []⟩) = true ↔ batchCore cs h = some d := by
   constructor
   · intro hacc
@@ -212,7 +216,7 @@ theorem batchRun_batchOf_iff {bytecode : List K} {cs : List ChildClaims} {h : Ba
 
 /-- `NodeRelation` with the batching as its checks and the guest program's transcript
 (`batchCore`), and the deferred claim's shape. -/
-def _root_.LeanVM.Node.NodeRelB (bytecode : List K) (seed : Digest256) (s : NodeStatement)
+def _root_.LeanVM.Node.NodeRelB (bytecode : List K) (seed : Lanes4) (s : NodeStatement)
     (w : NodeWitness) : Prop :=
   s.deferredClaim.HasBytecodeShape bytecode ∧
   ChildrenProven bytecode seed w ∧
@@ -225,7 +229,7 @@ def _root_.LeanVM.Node.NodeRelB (bytecode : List K) (seed : Digest256) (s : Node
     batchCore (w.childClaims seed) w.batchingHints = some s.deferredClaim
 
 /-- `DeferredClaimBatched` with `batch`'s checks and transcript apart. -/
-theorem _root_.LeanVM.Node.deferredClaimBatched_iff {bytecode : List K} {seed : Digest256}
+theorem _root_.LeanVM.Node.deferredClaimBatched_iff {bytecode : List K} {seed : Lanes4}
     {s : NodeStatement} {w : NodeWitness} :
     DeferredClaimBatched bytecode seed s w ↔
       if w.children = [] then s.deferredClaim.HasZeroPoint bytecode
@@ -239,7 +243,7 @@ theorem _root_.LeanVM.Node.deferredClaimBatched_iff {bytecode : List K} {seed : 
 /-- **The batched deferred claim has the bytecode's shape**: the zero point's, or the batching
 sumcheck's `log₂ |bytecode|` challenges. -/
 theorem _root_.LeanVM.Node.DeferredClaimBatched.hasBytecodeShape {bytecode : List K}
-    {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+    {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
     (hb : DeferredClaimBatched bytecode seed s w) : s.deferredClaim.HasBytecodeShape bytecode := by
   rw [deferredClaimBatched_iff] at hb
   split at hb
@@ -247,7 +251,7 @@ theorem _root_.LeanVM.Node.DeferredClaimBatched.hasBytecodeShape {bytecode : Lis
   · rw [BytecodeClaim.HasBytecodeShape, batch_point_length hb.2, hb.1.2.1]
 
 /-- **A node's deferred claim has the bytecode's shape**, under `NodeRelation`. -/
-theorem _root_.LeanVM.Node.NodeRelation.hasBytecodeShape {bytecode : List K} {seed : Digest256}
+theorem _root_.LeanVM.Node.NodeRelation.hasBytecodeShape {bytecode : List K} {seed : Lanes4}
     {s : NodeStatement} {w : NodeWitness} (h : NodeRelation bytecode seed s w) :
     s.deferredClaim.HasBytecodeShape bytecode :=
   DeferredClaimBatched.hasBytecodeShape h.2.2.2
@@ -259,7 +263,7 @@ theorem _root_.LeanVM.Protocol.Verifier.BytecodeClaim.HoldsWithShape.hasBytecode
   rw [BytecodeClaim.HasBytecodeShape, ← h.1, Nat.log2_two_pow]
 
 /-- **`NodeRelation` is `NodeRelB`**, its conditions reordered. -/
-theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {seed : Digest256} {s : NodeStatement}
+theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {seed : Lanes4} {s : NodeStatement}
     {w : NodeWitness} : NodeRelation bytecode seed s w ↔ NodeRelB bytecode seed s w := by
   constructor
   · intro h

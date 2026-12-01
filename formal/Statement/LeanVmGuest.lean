@@ -7,7 +7,7 @@ public import Statement.LeanDa
 public import Statement.Data.Bytecode
 public import Statement.CostMachine
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 toLEBytes keccak256ToLanes)
 
 /-!
 # The leanISA guest program: what a node proves
@@ -49,7 +49,7 @@ abbrev LeanSphincsClaim : Type := EthLib.Cryptography.Sphincs.PublicKey × HashS
 its rows are orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
 structure DaClaim where
   /-- The commitment to the matrix's codewords. -/
-  daRoot : Digest256
+  daRoot : Lanes4
   /-- The membership challenge `z`, which the guest program reads as a hint (`da_challenge`,
   `lean_ethereum.py`); the deployed outer verifier derives it from the root
   (`LeanDa.membershipChallengeWith`). -/
@@ -64,7 +64,7 @@ structure NodeClaims where
   /-- The leanSPHINCS claims. -/
   sphincs : List LeanSphincsClaim
   /-- The DA digest. -/
-  daDigest : Digest256
+  daDigest : Lanes4
 
 /-- A node's statement: its claims and its deferred claim. -/
 structure NodeStatement where
@@ -103,34 +103,35 @@ def claimListPreimage {PublicKey : Type} (publicKeyBytes : PublicKey → List UI
 leanSPHINCS claims (`sphincsPublicKeyBytes`) (the guest program's `claim_list_digest`,
 `lean_ethereum.py`). -/
 def claimListDigest {PublicKey : Type} (publicKeyBytes : PublicKey → List UInt8)
-    (claims : List (PublicKey × HashSig.Message)) : Digest256 :=
-  keccak256 (claimListPreimage publicKeyBytes claims)
+    (claims : List (PublicKey × HashSig.Message)) : Lanes4 :=
+  keccak256ToLanes ⟨(claimListPreimage publicKeyBytes claims).toArray⟩
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
 its two limbs and two zero words, little-endian (the guest program's
 `keccak([root_0, root_1], [z, 0])`, `lean_ethereum.py`). -/
-def daClaimDigest (claim : DaClaim) : Digest256 :=
-  keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 16 0)
+def daClaimDigest (claim : DaClaim) : Lanes4 :=
+  keccak256ToLanes ⟨(claim.daRoot.bytes.toList ++ E.toBytes claim.membershipChallenge ++
+      List.replicate 16 0).toArray⟩
 
 /-- The DA digest of a statement without a DA claim: zeros (`own_da`'s zero cells,
 `lean_ethereum.py`). -/
-def zeroDigest : Digest256 := Vector.replicate 4 0
+def zeroDigest : Lanes4 := ⟨0, 0, 0, 0⟩
 
 /-- The bytes `statementDigest seed statement` hashes: the seed, the leanXMSS and leanSPHINCS
 claims' digests, the DA digest, then the deferred claim's cells, each as its two lanes. Each list's
 digest binds its length through Keccak's padding. -/
-def statementPreimage (seed : Digest256) (statement : NodeStatement) : List UInt8 :=
-  digestBytes seed ++
-    digestBytes (claimListDigest xmssPublicKeyBytes statement.claims.xmss) ++
-    digestBytes (claimListDigest sphincsPublicKeyBytes statement.claims.sphincs) ++
-    digestBytes statement.claims.daDigest ++
+def statementPreimage (seed : Lanes4) (statement : NodeStatement) : List UInt8 :=
+  seed.bytes.toList ++
+    (claimListDigest xmssPublicKeyBytes statement.claims.xmss).bytes.toList ++
+    (claimListDigest sphincsPublicKeyBytes statement.claims.sphincs).bytes.toList ++
+    statement.claims.daDigest.bytes.toList ++
     statement.deferredClaim.cells.flatMap E.toBytes
 
 /-- **The statement's digest under `seed`**, a node's public input (`statement_digest`,
 `lean_ethereum.py`). The cells carry no lengths: the digest tells two deferred claims apart only
 at one shape. -/
-def statementDigest (seed : Digest256) (statement : NodeStatement) : Digest256 :=
-  keccak256 (statementPreimage seed statement)
+def statementDigest (seed : Lanes4) (statement : NodeStatement) : Lanes4 :=
+  keccak256ToLanes ⟨(statementPreimage seed statement).toArray⟩
 
 end LeanVM.Node
 
@@ -178,7 +179,7 @@ structure NodeWitness where
 
 /-- What the node batches of each child under `seed`: its public input, its proof's claim and its
 statement's deferred claim. -/
-def NodeWitness.childClaims (witness : NodeWitness) (seed : Digest256) : List ChildClaims :=
+def NodeWitness.childClaims (witness : NodeWitness) (seed : Lanes4) : List ChildClaims :=
   witness.children.map fun child ↦
     ⟨statementDigest seed child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
@@ -225,7 +226,7 @@ the deployed outer verifier derives it (no end statement here assumes it), does 
 LeanDA's relation (`LeanDa.relationWith`, at the deployed Keccak-f[1600]);
 `LeanDa.LeanDaMembershipSound` makes such rows codewords over the model's permutation, and no
 statement composes the two. -/
-def _root_.LeanVM.Da.MatrixWitness.Opens (root : Digest256) (z : E)
+def _root_.LeanVM.Da.MatrixWitness.Opens (root : Lanes4) (z : E)
     (witness : LeanVM.Da.MatrixWitness) : Prop :=
   1 ≤ witness.rows.length ∧ witness.rows.length ≤ LeanDa.maxRows ∧
     (∀ row ∈ witness.rows, row.length = 2 ^ LeanDa.logM) ∧
@@ -247,14 +248,14 @@ def DaDigestHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
 /-- **Every child is proven**: the deferring verifier (`verifyDeferred`, the guest program's
 `verify_sub`) accepts its proof with its `freshClaim` for its statement's digest under the same
 seed. The batching folds the fresh claims into the node's deferred claim. -/
-def ChildrenProven (bytecode : List K) (seed : Digest256) (witness : NodeWitness) : Prop :=
+def ChildrenProven (bytecode : List K) (seed : Lanes4) (witness : NodeWitness) : Prop :=
   ∀ child ∈ witness.children,
     verifyDeferred bytecode seed (statementDigest seed child.statement) child.freshClaim
       child.proof = true
 
 /-- **The deferred claim batches the children's**: the zero point without children, else `batch`'s
 output on the children's claims, with points of `log₂ |bytecode|` coordinates. -/
-def DeferredClaimBatched (bytecode : List K) (seed : Digest256) (statement : NodeStatement)
+def DeferredClaimBatched (bytecode : List K) (seed : Lanes4) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
   if witness.children = [] then statement.deferredClaim.HasZeroPoint bytecode
   else Guest.Batch.batch (Nat.log2 bytecode.length) (witness.childClaims seed)
@@ -263,7 +264,7 @@ def DeferredClaimBatched (bytecode : List K) (seed : Digest256) (statement : Nod
 /-- **What the witness `witness` establishes of the statement `statement`**, for the guest
 program's bytecode `bytecode` and under the seed `seed`: the witnesses cover the claims (the four
 conditions above). -/
-def NodeRelation (bytecode : List K) (seed : Digest256) (statement : NodeStatement)
+def NodeRelation (bytecode : List K) (seed : Lanes4) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
   SignatureClaimsHeld statement witness ∧ DaDigestHeld statement witness ∧
     ChildrenProven bytecode seed witness ∧ DeferredClaimBatched bytecode seed statement witness
@@ -273,7 +274,7 @@ def NodeRelation (bytecode : List K) (seed : Digest256) (statement : NodeStateme
 /-- What a decoder names on an execution: a seed, a statement and a witness. -/
 structure Decoding where
   /-- The seed of the statement's digest. -/
-  seed : Digest256
+  seed : Lanes4
   /-- The node statement. -/
   statement : NodeStatement
   /-- Its witness. -/
@@ -282,7 +283,7 @@ structure Decoding where
 /-- **The candidate collisions** of two statements' digests: the pairs of inputs of the three
 hashes the digests compute, the outer one and the two claim lists'. The DA digest enters the
 preimage as it is. -/
-def collisionCandidates (seed : Digest256) (statement : NodeStatement) (seed' : Digest256)
+def collisionCandidates (seed : Lanes4) (statement : NodeStatement) (seed' : Lanes4)
     (statement' : NodeStatement) : List (List UInt8 × List UInt8) :=
   [(statementPreimage seed statement, statementPreimage seed' statement'),
     (claimListPreimage xmssPublicKeyBytes statement.claims.xmss,
@@ -291,21 +292,23 @@ def collisionCandidates (seed : Digest256) (statement : NodeStatement) (seed' : 
       claimListPreimage sphincsPublicKeyBytes statement'.claims.sphincs)]
 
 /-- **A Keccak-256 collision**: two different inputs with one digest. -/
-def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak256 input = keccak256 input'
+def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧
+    keccak256ToLanes ⟨input.toArray⟩ =
+      keccak256ToLanes ⟨input'.toArray⟩
 
 /-- **The statement's digest binds the seed and the statement**: two statements whose deferred
 claims' points have the same length and whose digests (under two seeds) are equal are the same
 statement under the same seed, or one of the candidate pairs is a Keccak-256 collision. The
 digest does not record the point's length. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
 def StatementDigestBinds : Prop :=
-  ∀ (seed seed' : Digest256) (statement statement' : NodeStatement),
+  ∀ (seed seed' : Lanes4) (statement statement' : NodeStatement),
     statement.deferredClaim.bytecodePoint.length = statement'.deferredClaim.bytecodePoint.length →
     statementDigest seed statement = statementDigest seed' statement' →
     (seed = seed' ∧ statement = statement') ∨
       ∃ p ∈ collisionCandidates seed statement seed' statement', Collides p.1 p.2
 
 /-- The guest program's deployed seed: its Fiat-Shamir IV. -/
-abbrev deployedSeed (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
+abbrev deployedSeed (guest : LeanIsaProgram) : Lanes4 := fiatShamirIv (bytecodeWords guest)
 
 end LeanVM.Node
 

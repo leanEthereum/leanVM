@@ -14,12 +14,14 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.ChildShape
 public import LeanVM.Semantics.KeccakCells
 public import LeanVM.Facts.Verifier
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
+
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
 
 /-!
 # Completeness
@@ -68,7 +70,7 @@ open scoped ENNReal
 @[expose] public section
 
 /-- `main`'s header: the public input's two words. -/
-abbrev hdrOf (d : Digest256) : E × E := ((publicInputOf d).word0, (publicInputOf d).word1)
+abbrev hdrOf (d : Lanes4) : E × E := ((publicInputOf d).word0, (publicInputOf d).word1)
 
 /-! ## The budget -/
 

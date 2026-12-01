@@ -1,7 +1,11 @@
 module
 
 public import Statement.SufCma
-public import Statement.Keccak
+public import EthLib.Cryptography.Hash.Keccak
+public import EthLib.Cryptography.Hash.Keccak.Lanes
+public import EthLib.Cryptography.Hash.Keccak.Rounds
+public import EthLib.Cryptography.Hash.Keccak.State
+public import EthLib.Cryptography.Hash.Keccak.Steps
 
 /-!
 # Hash-based signatures

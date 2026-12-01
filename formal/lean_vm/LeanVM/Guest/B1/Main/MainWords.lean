@@ -18,6 +18,8 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.LitRef
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`'s words, linear in the work
 
@@ -270,7 +272,7 @@ theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (Bv : ℕ → ℕ) {s : No
 
 /-! ## `da_verify` at the direct witness, `aggregate_claims` -/
 
-theorem hDvB_le {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+theorem hDvB_le {bytecode : List K} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
     (hr : NodeRelation bytecode seed s w) :
     hDvB fs SB SK w ≤ (End.work s w).rawDa * dvC fs SB + (End.work s w).rawDaRows * dvS fs SK +
       (End.work s w).rawDaPad * dvP fs SB SK := by
@@ -340,7 +342,7 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
   childClaims := l5A2 fs
   childShape := Bvf
 
-theorem mSizes_sum (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+theorem mSizes_sum (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) :
     (mSizes (hData seed s w)).sum = 5 * Coverage.planSlots s w + 53 * w.children.length + 283 := by
   rw [coverage_eq]
   simp only [mSizes, MainData.T, MainData.X, MainData.Y, hData, List.sum_cons,
@@ -374,7 +376,7 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
 
 /-- **`main`'s words on the honest run within the budget**, child `c`'s `verify_sub` within
 `childBv Bvf w c`. -/
-theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs f) {bytecode : List K} {seed : Digest256} {s : NodeStatement}
+theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs f) {bytecode : List K} {seed : Lanes4} {s : NodeStatement}
     {w : NodeWitness} (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w) :
     Bmain fs SB SK (childBv Bvf w) 0 seed s w ≤ (mainWords fs SB SK Bvf).eval (End.work s w) := by
   have hmsz := mSizes_sum seed s w

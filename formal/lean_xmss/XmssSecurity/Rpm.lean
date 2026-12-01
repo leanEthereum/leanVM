@@ -1,7 +1,8 @@
 module
 
-public import Common.EthLibModel
-public import XmssSecurity.Game
+public import Common.EthLibSufCma
+public import Statement.LeanXmss
+public import EthLib.Cryptography.Proofs.Xmss.Unforgeability.Stateless
 import EthLib.Cryptography.Proofs.Xmss.Correctness
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)
@@ -9,40 +10,48 @@ open EthLib.Cryptography.Hash.Keccak (State keccakF)
 /-!
 # leanXMSS in the random-permutation model
 
-The statement's leanXMSS is EthLib's, and so is its theorem. With the stateless signer, an
-adversary making at most `q` own calls of a random permutation of EthLib's Keccak state and at most
-`2^32` requests forges with probability at most `(q + 319) · 2^-127`
+The statement's leanXMSS is EthLib's, and so is its model. With the stateless signer, an adversary
+making at most `q` own calls of a random permutation of EthLib's Keccak state and at most `2^32`
+requests forges with probability at most `(q + 319) · 2^-127`
 (`EthLib.Cryptography.Xmss.Unforgeability.stronglyUnforgeable_randomPermutationModel_stateless`).
-The statement's adversary, its oracles relabelled, is an adversary of EthLib's game
-(`toEthLibAdversary`): its game is EthLib's (`forgeryGame_eq`), run in leanVM's model with the law
-of EthLib's (`runWithRandomPermutation_simulateQ_ethLibOracles`), its bounds carry over, and
-`319 ≤ 2^10`.
+The statement's scheme runs EthLib's algorithms, a request read as EthLib's (`runsEthLib`), so the
+bound is the statement's, and `319 ≤ 2^10`.
 -/
 
 @[expose] public section
 
 open OracleComp OracleSpec ENNReal Common Common.SufCma
-open EthLib.Cryptography.Hash.Keccak (State)
+open EthLib.Cryptography
 
 namespace XmssSecurity
 
+/-- **The statement's leanXMSS runs EthLib's with the stateless signer**: one key generation, one
+signer and one verifier, a request read as EthLib's of the same leaf index and message. -/
+theorem runsEthLib :
+    EthLibGame.RunsEthLib Xmss.Unforgeability.schemeRpmStateless
+      LeanXmss.RandomPermutationModel.sufCmaScheme
+      (fun request => ⟨request.leafIndex, request.message⟩)
+      (fun forgery => ⟨forgery.message, forgery.signature⟩) where
+  keyGen := rfl
+  sign secretKey := ⟨fun request => (fun result => result.1.toOption) <$>
+      Xmss.signWith (Hash.Keccak.keccak256LanesWith (LazyPermutation.forward (A := State)))
+        secretKey request.leafIndex request.message,
+    fun _ => by simp only [Xmss.Unforgeability.schemeRpmStateless, Functor.map_map],
+    fun _ => rfl⟩
+  verify _ _ := rfl
+  winningCondition log forgery := by
+    refine decide_eq_decide.mpr ?_
+    simp [EthLibGame.relabelLog, Xmss.Unforgeability.schemeRpmStateless,
+      Xmss.Unforgeability.schemeRpm, Xmss.Unforgeability.scheme, Xmss.Unforgeability.Valid,
+      SufCma.Returned, SignerReturnedForgery, LeanXmss.SigningTranscript.NoLeafIndexReused,
+      Function.comp_def]
+
 /-- **leanXMSS is strongly unforgeable in the random-permutation model**
 (`LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable`). -/
-theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable := by
-  intro q adversary hq hn
-  -- The statement's game is EthLib's game of the relabelled adversary, run in EthLib's model.
-  have hmodel := runWithRandomPermutation_simulateQ_ethLibOracles
-    (EthLib.Cryptography.SufCma.game EthLib.Cryptography.Xmss.Unforgeability.schemeRpmStateless
-      (toEthLibAdversary adversary))
-  rw [forgeryGame_eq, (EvalDistEq.of_evalDist_eq hmodel).prEvent_eq (fun b => b = true),
-    ← EthLib.Cryptography.SufCma.advantage]
-  -- EthLib's bound, and `319 ≤ 2^10`.
-  refine
-      (EthLib.Cryptography.Xmss.Unforgeability.stronglyUnforgeable_randomPermutationModel_stateless
-    q _ (fun pk => isQueryBoundP_toEthLibAdversary_hash (hq pk))
-    (fun pk => isQueryBoundP_toEthLibAdversary_request (hn pk))).trans ?_
-  gcongr
-  norm_num [LeanXmss.RandomPermutationModel.securitySlack]
+theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
+  EthLibGame.stronglyUnforgeable_of_ethLib runsEthLib
+    Xmss.Unforgeability.stronglyUnforgeable_randomPermutationModel_stateless
+    (by norm_num [LeanXmss.RandomPermutationModel.securitySlack])
 
 /-- The hash `verifyWithKeccak` runs: EthLib's leanXMSS hash over Keccak-f[1600], in `Id`. -/
 abbrev deployedXmssHash : Array UInt64 → EthLib.Cryptography.Hash.Keccak.Lanes4 :=

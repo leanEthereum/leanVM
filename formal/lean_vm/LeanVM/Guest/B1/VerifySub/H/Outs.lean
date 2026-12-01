@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.H.Kids
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The callees' results
 
@@ -25,7 +27,7 @@ open LeanVM.Node LeanVM.Guest.Memory
 @[expose] public section
 
 /-- **The callees' results.** -/
-structure VsOuts {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+structure VsOuts {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
     (bs : List ℕ) (sqE : ℕ) (outs : List (List E × Main.Layout)) : Prop where
   len : outs.length = 14
   o0 : (outs.getD 0 ([], [])).1 = [gen ^ S.rate]
@@ -52,7 +54,7 @@ theorem take_getD {α : Type} (l : List α) (d : α) {m n : ℕ} (h : m < n) :
     (l.take n).getD m d = l.getD m d := by
   simp [List.getD_eq_getElem?_getD, h]
 
-theorem vs_outs {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+theorem vs_outs {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
     (bs : List ℕ) (sqE : ℕ) (outs : List (List E × Main.Layout)) (hl : outs.length = 14)
     (ho : OutsOk (kidsAt (S.kids bs sqE) [] outs) outs) : VsOuts S bs sqE outs := by
   have h := fun m (hm : m < 13) ↦ outsOk_at ho m (by rw [S.kids_length]; omega) (by omega)

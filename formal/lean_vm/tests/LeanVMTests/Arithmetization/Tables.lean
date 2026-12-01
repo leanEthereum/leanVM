@@ -1,4 +1,3 @@
-import LeanVM.Semantics.KeccakRounds
 import LeanVM.Arithmetization.Boundary
 import LeanVM.Arithmetization.Channels
 import LeanVM.Semantics.Lemmas
@@ -1271,10 +1270,9 @@ theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow fal
     fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
 
 /-- The permutation of the input lanes is the executor's, in one kernel evaluation of
-Keccak-f[1600], as its rounds (`keccakF1600_eq_foldl`). -/
+EthLib's Keccak-f[1600]. -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF (laneState keccakRow.inLanes)) l = kLout[l] := by
-  rw [keccakF1600_eq_foldl]
   decide +kernel
 
 /-- The named assumption holds of the honest row. -/

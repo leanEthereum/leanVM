@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # `verify_sub`'s front, read
@@ -51,7 +51,7 @@ theorem runsTo_reads {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List
     {Q : α → Prop} (hR : Child.Reads p n Q) (h : RunsTo p s xs a s') {sp : Sponge} (hc : s.Carries sp) :
     xs.length ≤ n ∧ ∃ sp', s'.Carries sp' := by
   obtain ⟨sp', hc', hrun⟩ := h sp hc [] [] []
-  obtain ⟨ys, hys, hl⟩ := Child.run_reads keccak256 keccakF hR hrun
+  obtain ⟨ys, hys, hl⟩ := Child.run_reads (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF hR hrun
   simp only [List.append_nil] at hys
   rw [hys]
   exact ⟨hl, sp', hc'⟩
@@ -101,7 +101,7 @@ theorem reads_tablePhase' (layout : Layout) (hh : ∀ h ∈ layout.tableLogHeigh
 binding. -/
 theorem reads_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout)
-    (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (publicInput : Digest256) (weights : List E) (beta : E)
+    (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (publicInput : Lanes4) (weights : List E) (beta : E)
     (point treeValues : List E) :
     Child.Reads (Tables.tablesSeg ev layout publicInput weights beta point treeValues)
       (busRestReads + Child.tableReads) fun _ ↦ True := by

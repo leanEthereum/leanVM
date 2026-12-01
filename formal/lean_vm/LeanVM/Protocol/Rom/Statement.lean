@@ -12,7 +12,7 @@ public import Statement.LeanVm
 public import LeanVM.Protocol.Errors
 import LeanVM.Facts.Verifier
 import LeanVM.Protocol.Extraction.Defs
-import Statement.Keccak
+import Statement.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
@@ -27,9 +27,10 @@ The statements are in the random-permutation model (`Statement/LeanVm.lean`: `Kn
 `Completeness`). Their proofs (`LeanVM/Protocol/LeanVMRpm.lean`) go through the model defined here,
 in which Keccak-256 is a lazily sampled random function from byte strings to digests and
 Keccak-f[1600] an independent lazily sampled random function from states to states (the calls
-`HashSpec` of `Statement/LeanVm.lean`, answered by `HashSpec.randomOracle`): `common`'s
-sponge indifferentiability moves an event of the random-permutation experiment to this model at
-a cost of `q² / 2^508` for `q` permutation calls (`Common.keccak256_transfer2`).
+`HashSpec` of `Statement/LeanVm.lean`, answered by `HashSpec.randomOracle`): EthLib's
+duplex indifferentiability (`Hash.Keccak.keccak256_prEvent_duplexGame_le`) moves an event of the
+random-permutation experiment to this model at a cost of `N² / 2^510` for `N` permutation calls,
+which `rpmError N = N² / 2^508` bounds.
 
 An adversary here is any computation with access to both oracles that outputs a statement and a
 proof (`Adversary`). The experiment runs the adversary, then the verifier on its output, against

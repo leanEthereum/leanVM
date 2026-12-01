@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.InterfaceW
 public import LeanVM.Guest.B1.Whir.Calls
 public import LeanVM.Guest.B1.Opening.Witness
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `open_stacked`'s witness
 
@@ -60,7 +62,7 @@ def capSib (D p j : ℕ) : ℕ :=
 
 /-- **The cap's siblings** of its leaf `p` (of `2^D`), from the cap's cells at `cap` (node `v`'s
 cells `2v`, `2v + 1`). -/
-def capSibsOf (rd : Reader) (cap : E) (D p : ℕ) : List Digest256 :=
+def capSibsOf (rd : Reader) (cap : E) (D p : ℕ) : List Lanes4 :=
   (List.range D).map fun j ↦
     digestOfCells (memRead rd cap (2 * capSib D p j)) (memRead rd cap (2 * capSib D p j + 1))
 

@@ -14,7 +14,7 @@ public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The announced stack log of an honest proof
@@ -43,7 +43,7 @@ open Air.Flat (EnsembleWitness)
 
 /-- **The prover on a run of reads**: when the strategy sends `l` along the reads, the prover's
 stream starts with `l`. -/
-theorem proveFrom_readN {α : Type} (H : Bytes → Digest256) (F : State → State) (S : Strategy)
+theorem proveFrom_readN {α : Type} (H : Bytes → Lanes4) (F : State → State) (S : Strategy)
     (fuel : ℕ) : ∀ (l : List E) (k : List E → VerifierProgram α) (sp : Sponge) (h : List Ev),
       (∀ i (hi : i < l.length), S.msg (h ++ (l.take i).map Ev.read) = l[i]) →
       ∃ sp', proveFrom H F S fuel ((VerifierProgram.readScalars l.length).bind k) sp h =
@@ -79,7 +79,7 @@ theorem msgAt_sendList {α : Type} : ∀ (l : List E) (f : Unit → Script α) (
     simpa [Script.msgAt, Script.walk, Script.step, Script.sendList, Script.bind] using this
 
 /-- The verifier program reads eight scalars first. -/
-theorem leanVmProgram_readN (bytecode : List K) (publicInput : Digest256) :
+theorem leanVmProgram_readN (bytecode : List K) (publicInput : Lanes4) :
     ∃ k, leanVmVerifierProgram bytecode publicInput = (VerifierProgram.readScalars 8).bind k :=
   ⟨_, by
     simp only [leanVmProgram_eq, verifyExecutionClaims, readAnnouncedSizes, VerifierProgram.bind_eq,
@@ -103,7 +103,7 @@ theorem honestProver_sendList (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   ⟨_, by simp only [honestProver, honestRun, Script.bind_eq, script_bind_assoc]; rfl⟩
 
 /-- **The honest proof's stream starts with the announcement.** -/
-theorem stream_prefix (H : Bytes → Digest256) (F : State → State) {prog : LeanIsaProgram} {s : Sizes}
+theorem stream_prefix (H : Bytes → Lanes4) (F : State → State) {prog : LeanIsaProgram} {s : Sizes}
     {ρ : ℕ} {q : Column (leanIsaμ prog s)} {input : PublicInput} {sd : State} {fuel : ℕ}
     {π : Proof}
     (h : prove H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
@@ -130,9 +130,9 @@ theorem stream_prefix (H : Bytes → Digest256) (F : State → State) {prog : Le
 /-- **A program met by sends runs on them**: if the script sending `l` follows `p`, then `p` run
 on a stream starting with `l` returns a value the relation admits, the rest of the stream left. -/
 theorem run_of_follows_sendList {β : Type} {R : Commits → Unit → β → Prop}
-    (H : Bytes → Id Digest256) (F : State → Id State) :
+    (H : Bytes → Id Lanes4) (F : State → Id State) :
     ∀ (l : List E) (p : VerifierProgram β) (cs : Commits), Follows R (Script.sendList l) p cs →
-      ∀ (sp : Sponge), sp.ground = none → ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
+      ∀ (sp : Sponge), sp.ground = none → ∀ (rest : List E) (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)),
         ∃ b sp', Compile.runWithHash H F p ⟨sp, l ++ rest, os, roots⟩ = some (b, ⟨sp', rest, os, roots⟩) ∧
           R cs () b
   | [], p, cs, hf, sp, _, rest, os, roots => by

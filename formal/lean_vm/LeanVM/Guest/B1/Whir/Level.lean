@@ -16,6 +16,8 @@ public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # A non-final level
 
@@ -247,7 +249,7 @@ def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) l
 
 /-- **A level's start**: the guest's state against the Spec's. -/
 structure LvIn (rd : Reader) (σ : Val) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
-    (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ)) (root : Digest256) : Prop where
+    (recs : List OsRec) (R : List (Lanes4 × ℕ × ℕ)) (root : Lanes4) : Prop where
   fs : st.fs.length = 5
   co : st.co ≤ 2
   pad : PadOk σ st.pad

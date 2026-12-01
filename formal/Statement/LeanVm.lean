@@ -4,7 +4,7 @@ public import Statement.Prover.Prove
 public import Statement.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # leanVM: knowledge soundness and completeness
@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open Common
-  (RandomPermutationOracles OracleQueryLog PermutationQuery PermutationEdges queryPermutation)
+  (RandomPermutationOracles OracleQueryLog queryPermutation)
 open scoped ENNReal
 
 /-! ### The verifier on a statement -/
@@ -100,12 +100,13 @@ noncomputable def knowledgeSoundnessExperiment (adversary : RandomPermutationAdv
 
 /-! ### The extractor -/
 
-/-- The permutation queries of a transcript and their answers, oldest first: its coins left out. -/
-def permutationQueries (transcript : OracleQueryLog) : List
-    (PermutationQuery State × State) :=
+/-- The permutation queries of a transcript and their answers, oldest first: its coins left out.
+A query is `.inl x` for `π x` and `.inr y` for `π⁻¹ y`. -/
+def permutationQueries (transcript : OracleQueryLog) : List ((State ⊕ State) × State) :=
   transcript.filterMap fun
     | ⟨.inl _, _⟩ => none
-    | ⟨.inr q, y⟩ => some (q, y)
+    | ⟨.inr (.inl x), y⟩ => some (.inl x, y)
+    | ⟨.inr (.inr y), x⟩ => some (.inr y, x)
 
 /-- **A straight-line extractor**: from the statement (a program and a public input), the
 adversary's transcript and the proof, an execution of the program, or none. It reads nothing

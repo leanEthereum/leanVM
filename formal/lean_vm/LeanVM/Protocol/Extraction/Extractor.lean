@@ -1,6 +1,7 @@
 module
 
-public import Common.KeccakSponge
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Transcript
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 import Statement.LeanVm
 public import CompPoly.Univariate.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -11,7 +12,8 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Statement.RandomPermutation
 public import Statement.Prover.Witness
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 transcriptPaths256 lanes4BytesEquiv)
+open EthLib.Cryptography.Sponge (PermEntry)
 
 /-!
 # The knowledge extractor's pieces
@@ -38,8 +40,8 @@ deterministic.
    repeats a state and each of its steps takes a row of its own, so a valid execution a stack
    represents halts within the cap, proved), kept if it halts with the public input at its
    boundary.
-6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): the
-   byte strings whose whole padded sponge path the transcript holds as a chain of forward queries.
+6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): EthLib's
+   transcript paths, the messages whose whole padded sponge path the transcript roots.
 
 **Not the statement.** The end statement takes the extractor as a cost-machine program within a
 size bound and a budget (`LeanVM.extractorComputedBy`, `Statement/CostMachine.lean`). The address
@@ -90,36 +92,38 @@ def bytesLanes : ℕ → Bytes → List UInt64
   | L + 1, b => bytesWord b :: bytesLanes L (b.drop 8)
 
 /-- The digest of the first 32 bytes (the inverse of `digestBytes`). -/
-def bytesDigest (b : Bytes) : Digest256 := Vector.ofFn fun i : Fin 4 ↦ (bytesLanes 4 b).getD i.val 0
+def bytesDigest (b : Bytes) : Lanes4 :=
+  ⟨(bytesLanes 4 b).getD 0 0, (bytesLanes 4 b).getD 1 0, (bytesLanes 4 b).getD 2 0,
+    (bytesLanes 4 b).getD 3 0⟩
 
 /-- The `w` words of `K` of the first `8w` bytes (the inverse of `flatMap kBytes`). -/
 def bytesWords (w : ℕ) (b : Bytes) : List K := (bytesLanes w b).map K.ofLane
 
 /-- The two children of a node, from the 64 bytes it hashes. -/
-def splitNode (b : Bytes) : Digest256 × Digest256 := (bytesDigest b, bytesDigest (b.drop 32))
+def splitNode (b : Bytes) : Lanes4 × Lanes4 := (bytesDigest b, bytesDigest (b.drop 32))
 
 /-- The answered pairs `(x, answers x)` of the keys, one call of `answers` per key. -/
-def answerPairs (answers : Bytes → Option Digest256) (keys : List Bytes) :
-    List (Bytes × Digest256) :=
+def answerPairs (answers : Bytes → Option Lanes4) (keys : List Bytes) :
+    List (Bytes × Lanes4) :=
   keys.filterMap fun x ↦ (answers x).map (x, ·)
 
 /-- The byte string of length `len` answered by `d`, if exactly one is; `none` otherwise. -/
-def preimage (pairs : List (Bytes × Digest256)) (d : Digest256) (len : ℕ) : Option Bytes :=
-  let hit : Bytes × Digest256 → Bool := fun p ↦
-    decide (p.2.toList = d.toList) && decide (p.1.length = len)
+def preimage (pairs : List (Bytes × Lanes4)) (d : Lanes4) (len : ℕ) : Option Bytes :=
+  let hit : Bytes × Lanes4 → Bool := fun p ↦
+    decide (p.2 = d) && decide (p.1.length = len)
   match pairs.find? hit with
   | none => none
   | some p => if pairs.all (fun p' ↦ !hit p' || decide (p'.1 = p.1)) then some p.1 else none
 
 /-- The leaf under a digest: the `w` words of its preimage of `8w` bytes, zeros if there is none. -/
-def leafOf (pairs : List (Bytes × Digest256)) (w : ℕ) (d : Digest256) : List K :=
+def leafOf (pairs : List (Bytes × Lanes4)) (w : ℕ) (d : Lanes4) : List K :=
   match preimage pairs d (8 * w) with
   | some x => bytesWords w x
   | none => List.replicate w 0
 
 /-- The `2^h` leaves under the digest `d` at height `h`, left to right: a node's children are the
 halves of its 64-byte preimage; zero leaves under a node without one. -/
-def subtreeLeaves (pairs : List (Bytes × Digest256)) (w : ℕ) : ℕ → Digest256 → Array (List K)
+def subtreeLeaves (pairs : List (Bytes × Lanes4)) (w : ℕ) : ℕ → Lanes4 → Array (List K)
   | 0, d => #[leafOf pairs w d]
   | h + 1, d =>
     match preimage pairs d 64 with
@@ -128,7 +132,7 @@ def subtreeLeaves (pairs : List (Bytes × Digest256)) (w : ℕ) : ℕ → Digest
 
 /-- **The committed leaves**: the `2^height` leaves of `width` words under `root`, read off the
 answers to the keys. -/
-def committedLeaves (answers : Bytes → Option Digest256) (keys : List Bytes) (root : Digest256)
+def committedLeaves (answers : Bytes → Option Lanes4) (keys : List Bytes) (root : Lanes4)
     (height width : ℕ) : Array (List K) :=
   subtreeLeaves (answerPairs answers keys) width height root
 
@@ -245,57 +249,14 @@ open Common
 
 /-! ## The transcript's extractor -/
 
-/-- The bytes Keccak-256 absorbs for the message `m`: its whole blocks of `136` bytes, then the
-padded last block (`padBlock`, as `keccak256With` absorbs them). -/
-def keccakPadded (m : Bytes) : Bytes :=
-  m.take (rate * (m.length / rate)) ++ padBlock (m.drop (rate * (m.length / rate)))
-
-/-- The message whose padding is `bs`, if any: the prefix of `bs` short of `1` to `136` bytes
-that pads to `bs` (there is at most one). -/
-def keccakUnpadded (bs : Bytes) : Option Bytes :=
-  ((List.range rate).map fun k ↦ bs.take (bs.length - 1 - k)).find? (keccakPadded · = bs)
-
-/-- The extractor's bookkeeping of a transcript: the edges `(x, π x)` fixed so far, newest first,
-and the states that a chain of forward queries reaches from the zero state, each with the bytes
-its path absorbed, newest first. -/
-structure TranscriptReplay where
-  /-- The edges `(x, π x)` fixed so far, newest first. -/
-  edges : PermutationEdges State
-  /-- The states reached from the zero state, with the bytes their paths absorbed. -/
-  spongePaths : List (State × Bytes)
-
-/-- One query and its answer. A forward query `π x` that fixes a new edge extends the chain of a
-state `s` with the capacity of `x` (lanes `17 … 24`), if there is one, by the block that takes
-`s` to `x`: the bytes of their rates' XOR, lanes `0 … 16`. An inverse query extends no chain. -/
-def TranscriptReplay.step (σ : TranscriptReplay) :
-    PermutationQuery State × State → TranscriptReplay
-  | (.forward x, y) =>
-    match Common.forwardLookup σ.edges x with
-    | some _ => σ
-    | none =>
-      match σ.spongePaths.find?
-          (fun p ↦ (List.ofFn p.1.get).drop 17 = (List.ofFn x.get).drop 17) with
-      | some (s, bs) =>
-        ⟨(x, y) :: σ.edges, (y, bs ++ (List.range 17).flatMap fun i ↦
-          wordBytes (State.getD s i ^^^ State.getD x i)) :: σ.spongePaths⟩
-      | none => ⟨(x, y) :: σ.edges, σ.spongePaths⟩
-  | (.inverse y, x) =>
-    match Common.inverseLookup σ.edges y with
-    | some _ => σ
-    | none => ⟨(x, y) :: σ.edges, σ.spongePaths⟩
-
-/-- **The Keccak-256 evaluations a transcript holds**: the byte strings whose whole padded sponge
-path the transcript (oldest first) holds as a chain of forward queries from the zero state, each
-query absorbing the next block into the answer of the one before and each the query that first
-fixed its edge (an edge first fixed by an inverse query extends no path), with the first four lanes
-of the path's last answer. -/
-def keccakEvaluationsOfTranscript (T : List (PermutationQuery State × State)) :
-    List (Bytes × Digest256) :=
-  (T.foldl TranscriptReplay.step ⟨[], [(State.zero, [])]⟩).spongePaths.filterMap fun p ↦
-    (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3])
+/-- **The Keccak-256 evaluations a transcript holds**: EthLib's transcript paths
+(`transcriptPaths256`), each message as a list of bytes and its digest as four lanes. -/
+def keccakEvaluationsOfTranscript (T : List (PermEntry State)) :
+    List (Bytes × Lanes4) :=
+  (transcriptPaths256 T).map fun p ↦ (p.1.data.toList, lanes4BytesEquiv.symm p.2)
 
 /-- The Keccak-256 evaluation of `x` among the paths `P`, if `P` holds one. -/
-def lookupEvaluation (P : List (Bytes × Digest256)) (x : Bytes) : Option Digest256 :=
+def lookupEvaluation (P : List (Bytes × Lanes4)) (x : Bytes) : Option Lanes4 :=
   (P.find? (·.1 = x)).map (·.2)
 
 end LeanVM

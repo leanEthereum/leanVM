@@ -17,7 +17,9 @@ import LeanVM.Guest.Data.ValNames.«claim_list_chain»
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 RATE_256 keccak256ToLanes)
 
 /-!
 # `claim_list_digest`, placed
@@ -151,7 +153,7 @@ theorem clz_core (entries : E) (hlow : LowDef 20 rd) :
       clzσ rd entries (.n (val% «claim_list_digest» "n_g")) = gen ^ 0 ∧ clzσ rd entries (.n (val% «claim_list_digest» "s1#1")) = 0 ∧
       clzσ rd entries (.n (val% «claim_list_digest» "s1#1")) = gen ^ 0 + gen ^ 0 ∧
       [clzσ rd entries (.n (val% «claim_list_digest» "s3#0")), clzσ rd entries (.n (val% «claim_list_digest» "s3#0[1]"))] =
-        digestCells (keccak256 (cellsBytes [])) := by
+        digestCells (keccak256ToLanes ⟨(cellsBytes []).toArray⟩) := by
   have hz1 := cz_ok
   have hb1 := clbr_ok
   simp only [czOk, Bool.and_eq_true, decide_eq_true_eq] at hz1
@@ -203,18 +205,18 @@ theorem clz_core (entries : E) (hlow : LowDef 20 rd) :
   rw [v87, v88, digestCells, ← hd]
 
 /-- The oracle of `claim_list_chain`'s valuation: the chain buffer, the digest. -/
-noncomputable def chw (chain : E) (D : Digest256) (i : ℕ) : E :=
+noncomputable def chw (chain : E) (D : Lanes4) (i : ℕ) : E :=
   if i = val% «claim_list_chain» "chain" then chain
   else if i = val% «claim_list_chain» "d0" then (digestHalves D).1
   else if i = val% «claim_list_chain» "d1" then (digestHalves D).2
   else 0
 
 /-- `claim_list_chain`'s valuation on `n = 136a + 17b + c` claims at `entries`. -/
-noncomputable def chσ (rd : Reader) (entries : E) (n : ℕ) (chain : E) (D : Digest256) : Val :=
+noncomputable def chσ (rd : Reader) (entries : E) (n : ℕ) (chain : E) (D : Lanes4) : Val :=
   B1.Val.ofArgs (ev rd (chw chain D) [entries, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)] chainFlat)
 
 /-- **What `claim_list_chain`'s valuation is** (`a = n / 136`, `b = n % 136 / 17`, `c = n % 17`). -/
-structure ChVals (rd : Reader) (σ : Val) (entries : E) (n : ℕ) (chain : E) (D : Digest256) : Prop where
+structure ChVals (rd : Reader) (σ : Val) (entries : E) (n : ℕ) (chain : E) (D : Lanes4) : Prop where
   atoms : ∀ a ∈ atomsIn chainFlat, a.Holds rd σ
   v0 : σ (.n (val% «claim_list_chain» "entries_ptr")) = entries
   v1 : σ (.n (val% «claim_list_chain» "n_g")) = gen ^ n
@@ -251,7 +253,7 @@ theorem ch_id_ok : mono2Is ((atomsIn chainFlat).filter pureB) (.n (val% «claim_
 set_option maxRecDepth 20000 in
 /-- **`claim_list_chain`'s valuation**: on a memory holding the zero state at the chain buffer and defined below
 `2^23`, where its checks of `g^a`, `g^b`, `g^c` and `g^n`, `n < 2^23`, read. -/
-theorem chain_core {entries chain : E} {n : ℕ} (D : Digest256) (hz0 : StateAt rd chain 0 zeroState)
+theorem chain_core {entries chain : E} {n : ℕ} (D : Lanes4) (hz0 : StateAt rd chain 0 State.zero)
     (hlow : LowDef 23 rd) (hn23 : n < 2 ^ 23) :
     ChVals rd (chσ rd entries n chain D) entries n chain D := by
   have he1 := chainBody_ok
@@ -377,7 +379,7 @@ def stCells (S : State) : List E := List.ofFn (cellsOfState S false)
 (`a` big frames, then `b` groups). -/
 def chainCells (cells : List E) (a b : ℕ) : List E :=
   (List.range (a + b + 1)).flatMap fun t =>
-    stCells (absorbChunks (8 * clU a t) zeroState (cellsBytes (cells.take (68 * clU a t))))
+    stCells (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(cellsBytes (cells.take (68 * clU a t))).toArray⟩) (8 * clU a t) 0 State.zero))
 
 theorem length_chainCells (cells : List E) (a b : ℕ) :
     (chainCells cells a b).length = 13 * (a + b + 1) := by
@@ -388,7 +390,7 @@ theorem length_chainCells (cells : List E) (a b : ℕ) :
 theorem state_of_reads {chain : E} {cells : List E} {a b : ℕ}
     (h : ReadsAt rd chain (chainCells cells a b)) {t : ℕ} (ht : t ≤ a + b) :
     StateAt rd (chain * gen ^ (13 * t)) 0
-      (absorbChunks (8 * clU a t) zeroState (cellsBytes (cells.take (68 * clU a t)))) := by
+      (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(cellsBytes (cells.take (68 * clU a t))).toArray⟩) (8 * clU a t) 0 State.zero)) := by
   intro c
   have := Main.readsAt_range_flatMap (w := 13) (fun q _ => by simp [stCells]) h t (by omega) c c.isLt
   rw [loadHolds_mul_gen_pow, Nat.zero_add]
@@ -492,7 +494,7 @@ def clTs (n : ℕ) : List (Tree → Prop) := [fun _ => True, chHonest n]
 /-! ## `claim_list_digest`, placed -/
 
 /-- The nonempty list's valuation, written out (`n = 136a + 17b + c`, the digest `D`, the touch of `g^n`). -/
-noncomputable def clEσ (rd : Reader) (eP n : ℕ) (D : Digest256) : Val :=
+noncomputable def clEσ (rd : Reader) (eP n : ℕ) (D : Lanes4) : Val :=
   B1.Val.ofArgs [gen ^ eP, gen ^ n, word 1 0, gen ^ n + word 1 0, 0, 0, 0, 0, 0, 0,
     (digestHalves D).1, (digestHalves D).2, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17),
     (digestHalves D).1, (digestHalves D).2, rdAt rd (gen ^ n) 0, (digestHalves D).1, (digestHalves D).2]

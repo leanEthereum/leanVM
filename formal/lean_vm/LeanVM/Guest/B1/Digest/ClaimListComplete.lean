@@ -13,6 +13,10 @@ public import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_digest»
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccakF State)
+
 /-!
 # `claim_list_digest`, completely
 
@@ -41,8 +45,9 @@ def clU (a t : ℕ) : ℕ := 8 * min t a + (t - a)
 `68 · clU a t` cells at `entries`, at `chain · g^(13t)`. -/
 def ClaimChainMem (rd : Reader) (chain entries : E) (n : ℕ) : Prop :=
   ∀ t ≤ n / 136 + n % 136 / 17, StateAt rd (chain * gen ^ (13 * t)) 0
-    (absorbChunks (8 * clU (n / 136) t) zeroState
-      (cellsBytes (memRun rd entries (68 * clU (n / 136) t))))
+    (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt ⟨(cellsBytes (memRun rd entries (68 * clU (n / 136) t))).toArray⟩)
+      (8 * clU (n / 136) t) 0 State.zero))
 
 theorem readsAt_take' {p : E} {cells : List E} (hr : ReadsAt rd p cells) (k : ℕ) :
     ReadsAt rd p (cells.take k) := fun i hi => by
@@ -72,12 +77,12 @@ theorem frame_block {j : ℕ} {f : FnId} {m c0 st0 ep nb d : ℕ}
     {cells : List E} (hr : ReadsAt rd entries cells)
     (hu : 68 * (u + d) ≤ cells.length)
     (hS : StateAt rd (chain' * x ^ 13) 0
-      (absorbChunks (8 * u) zeroState (cellsBytes (cells.take (68 * u)))))
+      (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(cellsBytes (cells.take (68 * u))).toArray⟩) (8 * u) 0 State.zero)))
     (hS1 : StateAt rd (chain' * x ^ 13) 13
-      (absorbChunks (8 * (u + d)) zeroState (cellsBytes (cells.take (68 * (u + d))))))
+      (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(cellsBytes (cells.take (68 * (u + d)))).toArray⟩) (8 * (u + d)) 0 State.zero)))
     (hE : entries' * x ^ (4 * m) = entries * gen ^ (68 * u)) :
     LoopBlock rd (coreProgram.getD j default) x N [chain', entries'] := by
-  have hpre : (cellsBytes (cells.take (68 * u))).length = rate * (8 * u) := by
+  have hpre : (cellsBytes (cells.take (68 * u))).length = RATE_256 * (8 * u) := by
     rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
     show 16 * (68 * u) = 136 * (8 * u); omega
   refine grp_block hok hcok hnb hep hpre hS (cells := (cells.drop (68 * u)).take (4 * m))

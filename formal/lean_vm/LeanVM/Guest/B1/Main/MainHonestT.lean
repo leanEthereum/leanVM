@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Main.MainHonestEnd
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The predicates on `main`'s callees' trees
 
@@ -43,7 +45,7 @@ def mTs (m : MainIn) (p : MainPreds) : List (Tree → Prop) :=
     (if m.nd = 1 then [p.Pd] else []) ++ [p.T5] ++
     (if m.nc = 0 then [] else [p.Pa]) ++ [fun _ => True]
 
-variable {fp : ℕ} {seed : Digest256} {s : NodeStatement} {w : NodeWitness} {bytecode : List K}
+variable {fp : ℕ} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness} {bytecode : List K}
 
 end
 end LeanVM.Guest.B1.Main

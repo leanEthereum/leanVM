@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Opening.NovelEval
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.Data.NameStrings
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The final level and the closing rounds, soundly
@@ -212,7 +212,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hwt : WinTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv : OsLv} {level : Whir.Level}
     (hF : FinFacts c logN lvl lv level) (hcal : FinCalls rd C σ c lvl lv)
-    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
+    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Lanes4 × ℕ × ℕ)} {root : Lanes4}
     (hin : LvIn rd σ lvl lv st ws recs R root)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1)
     (hokT : AllOk C rd σ (osTail c (osLevel c lvl lv st).2).1) (lane : ℕ) :

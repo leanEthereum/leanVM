@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Whir.LevelSpec
 public import LeanVM.Guest.B1.Whir.Run
 public import LeanVM.Guest.B1.Whir.Squeezes
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State Lanes4 keccak256ToLanes)
 
 /-!
 # A non-final level's run (V: `whirLevels`, the `next :: _` arm)
@@ -37,14 +37,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 `os`, the commitments growing from `roots` to `roots'`, and returns `a`, leaving a sponge with
 `Q`: `RunsWith`, `RunsTo`, `RunsToG`, `RunsFromG` with their sponges' predicates. -/
 def RunsW {α : Type} (P : Sponge → Prop) (p : VerifierProgram α) (xs : List E)
-    (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) (a : α) (Q : Sponge → Prop)
-    (roots' : List (Digest256 × ℕ × ℕ)) : Prop :=
+    (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)) (a : α) (Q : Sponge → Prop)
+    (roots' : List (Lanes4 × ℕ × ℕ)) : Prop :=
   ∀ sp, P sp → ∀ (rest : List E) (orest : List (List Opening)),
     ∃ sp', Q sp' ∧ runId p ⟨sp, xs ++ rest, os ++ orest, roots⟩ = some (a, ⟨sp', rest, orest, roots'⟩)
 
 theorem RunsW.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {P Q T : Sponge → Prop} {xs ys : List E} {os1 os2 : List (List Opening)}
-    {r0 r1 r2 : List (Digest256 × ℕ × ℕ)} {a : α} {b : β}
+    {r0 r1 r2 : List (Lanes4 × ℕ × ℕ)} {a : α} {b : β}
     (h1 : RunsW P p xs os1 r0 a Q r1) (h2 : RunsW Q (f a) ys os2 r1 b T r2) :
     RunsW P (p >>= f) (xs ++ ys) (os1 ++ os2) r0 b T r2 := by
   intro sp hs rest orest
@@ -55,32 +55,32 @@ theorem RunsW.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierP
   exact e2
 
 theorem RunsW.of_eq {α : Type} {P Q : Sponge → Prop} {p : VerifierProgram α} {xs xs' : List E}
-    {os os' : List (List Opening)} {r r' q q' : List (Digest256 × ℕ × ℕ)} {a a' : α}
+    {os os' : List (List Opening)} {r r' q q' : List (Lanes4 × ℕ × ℕ)} {a a' : α}
     (h : RunsW P p xs os r a Q q) (hx : xs = xs') (ho : os = os') (hr : r = r') (ha : a = a')
     (hq : q = q') : RunsW P p xs' os' r' a' Q q' := by
   subst hx ho hr ha hq; exact h
 
 theorem RunsTo.toW {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') (roots : List (Digest256 × ℕ × ℕ)) :
+    (h : RunsTo p s xs a s') (roots : List (Lanes4 × ℕ × ℕ)) :
     RunsW s.Carries p xs [] roots a s'.Carries roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsToG.toW {α : Type} {p : VerifierProgram α} {s : Fs} {xs : List E} {a : α}
-    {cap : List E} {c : E} (h : RunsToG p s xs a cap c) (roots : List (Digest256 × ℕ × ℕ)) :
+    {cap : List E} {c : E} (h : RunsToG p s xs a cap c) (roots : List (Lanes4 × ℕ × ℕ)) :
     RunsW s.Carries p xs [] roots a (Fs.CarriesGround cap c) roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsFromG.toW {α : Type} {p : VerifierProgram α} {cap : List E} {c : E} {xs : List E}
-    {a : α} {s' : Fs} (h : RunsFromG p cap c xs a s') (roots : List (Digest256 × ℕ × ℕ)) :
+    {a : α} {s' : Fs} (h : RunsFromG p cap c xs a s') (roots : List (Lanes4 × ℕ × ℕ)) :
     RunsW (Fs.CarriesGround cap c) p xs [] roots a s'.Carries roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsWith.toW {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {r r' : List (Digest256 × ℕ × ℕ)} {a : α}
+    {os : List (List Opening)} {r r' : List (Lanes4 × ℕ × ℕ)} {a : α}
     (h : RunsWith p s xs os r a s' r') : RunsW s.Carries p xs os r a s'.Carries r' := h
 
 theorem RunsW.toWith {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {r r' : List (Digest256 × ℕ × ℕ)} {a : α}
+    {os : List (List Opening)} {r r' : List (Lanes4 × ℕ × ℕ)} {a : α}
     (h : RunsW s.Carries p xs os r a s'.Carries r') : RunsWith p s xs os r a s' r' := h
 
 /-! ## The level -/
@@ -111,7 +111,7 @@ grinds passing; the positions sampled from the query grind's challenge and `λ` 
 one phase of openings at the positions, each passing `openOne` against commitment `index`'s root.
 It returns the glued state. -/
 theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ)) {root : Digest256}
+    (rounds : List FoldRound) (F : Fs) (R : List (Lanes4 × ℕ × ℕ)) {root : Lanes4}
     {height width : ℕ} (hi : R[index]? = some (root, height, width))
     (x0 x1 : E) (high : List E) (hhl : high.length = level.fold) (n1 y0 nn : E)
     (hmu : 1 ≤ logN - s.alphas.length)
@@ -127,7 +127,8 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
           level.queries - 1)).2)
     (os : List Opening) (hl : os.length = qs.length)
     (hopen : ∀ k (hk : k < qs.length) (ho : k < os.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width qs[k] os[k]) = true)
+      Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width qs[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = qs) :
     RunsWith (levelNext logN index level next s rounds) F
       (x0 :: x1 :: high ++ [n1, y0, nn]) [os] R

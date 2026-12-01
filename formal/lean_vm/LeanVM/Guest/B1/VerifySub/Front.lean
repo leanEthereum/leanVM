@@ -16,7 +16,7 @@ public import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The front of `verify_sub`
@@ -111,7 +111,7 @@ theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
 the atom writes is the seed state's. -/
 theorem vs_seed (hk : vsSeedAtom.Holds rd σ) (h10 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h11 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0)
     (h12 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0) (h13 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0) :
-    ∃ seed pi : Digest256, (σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1"))) = digestHalves seed ∧
+    ∃ seed pi : Lanes4, (σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1"))) = digestHalves seed ∧
       (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi ∧
       [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] =
         capOf (keccakF (seedInput seed pi)) := by
@@ -119,10 +119,10 @@ theorem vs_seed (hk : vsSeedAtom.Holds rd σ) (h10 : σ (.n (val% «verify_sub»
     (digestScalars_digestOfScalars _).symm, (digestScalars_digestOfScalars _).symm, ?_⟩
   obtain ⟨-, -, hK⟩ := (keccak_holds_13 (outs := vsRun 12 13) (by simp [vsRun])).mp hk
   have hch := Keccak.keccak_chain (P := [σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))])
-    (S0 := Keccak.zeroState) (B := 1)
+    (S0 := EthLib.Cryptography.Hash.Keccak.State.zero) (B := 1)
     (I := fun _ ↦ cells13 ([.n (val% «verify_sub» "seed_0"), .n (val% «verify_sub» "seed_1"), .n (val% «verify_sub» "pi_0"), .n (val% «verify_sub» "pi_1"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]"), .n (val% «verify_sub» "s3#0[1]"), .n (val% «verify_sub» "s3#0[1]"),
       .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "s3#0[3]"), .n (val% «verify_sub» "s3#0[4]")].map σ))
-    (O := fun k ↦ if k = 0 then cellsOfState Keccak.zeroState false else cells13 ((vsRun 12 13).map σ))
+    (O := fun k ↦ if k = 0 then cellsOfState EthLib.Cryptography.Hash.Keccak.State.zero false else cells13 ((vsRun 12 13).map σ))
     (by simp)
     (fun k hk c hc ↦ by
       obtain rfl : k = 0 := by omega
@@ -140,7 +140,7 @@ theorem vs_seed (hk : vsSeedAtom.Holds rd σ) (h10 : σ (.n (val% «verify_sub»
         (digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))))).1,
         (digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))))).2] by
       simp only [digestScalars_digestOfScalars],
-    Keccak.absorbChunks_seed] at hch
+    Keccak.absorbBlocks_seed] at hch
   simp only [capOf]
   rw [← congrFun hch 8, ← congrFun hch 9, ← congrFun hch 10, ← congrFun hch 11, ← congrFun hch 12]
   rfl

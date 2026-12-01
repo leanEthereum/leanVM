@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.Main.FramesP
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `open_stacked`, its witness named
 
@@ -36,9 +38,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## What a call establishes, at given words and openings -/
 
 /-- **What a call establishes, at the words `xs` and the openings `os`.** -/
-def OpenOutW (rd : Reader) (μ r : ℕ) (root : Digest256) (fs : List E) (target cur : E)
+def OpenOutW (rd : Reader) (μ r : ℕ) (root : Lanes4) (fs : List E) (target cur : E)
     (rets : List E) (xs : List E) (os : List (List Opening)) : Prop :=
-  ∃ (w : WhirEnd) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)),
+  ∃ (w : WhirEnd) (s' : Fs) (roots' : List (Lanes4 × ℕ × ℕ)),
     ReadsAt rd cur xs ∧
     RunsWith (whirOpen μ r target) ⟨fs, []⟩ xs os [(root, stackShape μ r)] w s' roots' ∧
     w.point.length = μ ∧
@@ -60,7 +62,7 @@ def open_stacked_sound_w_SpecP (P : Program)
     UnfoldsVP P L.read C V →
     CallRel.Le C (P.Rel L.read) →
     ∀ (μ r : ℕ), minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 →
-      ∀ (root : Digest256) (fs : List E) (target root0 root1 cur tabs : E) (rets : List E) (fn : Fn)
+      ∀ (root : Lanes4) (fs : List E) (target root0 root1 cur tabs : E) (rets : List E) (fn : Fn)
         (σ : Val), fs.length = 5 → (root0, root1) = digestHalves root →
         WinTabs L.read tabs → P.find? (openName μ) = some fn →
         fn.params.map σ = rateSel r :: fs ++ [target, root0, root1, cur, tabs] →

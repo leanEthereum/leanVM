@@ -295,6 +295,10 @@ instance {α : Type} [MachineEncoding α] : MachineEncoding (Option α) where
 instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Vector α n) :=
   ⟨fun v ↦ .array (v.toArray.map encodeValue)⟩
 
+/-- A digest, by its constructor: its four lanes. -/
+instance : MachineEncoding EthLib.Cryptography.Hash.Keccak.Lanes4 :=
+  ⟨fun d ↦ .constructor 0 [encodeValue d.w0, encodeValue d.w1, encodeValue d.w2, encodeValue d.w3]⟩
+
 /-- A Keccak state, as the array of its `25` lanes. -/
 instance : MachineEncoding EthLib.Cryptography.Hash.Keccak.State :=
   ⟨fun s ↦ encodeValue (Vector.ofFn s.get)⟩
@@ -315,10 +319,10 @@ def encodeFiniteFunction {α : Type} [MachineEncoding α] {n : ℕ} (f : Fin n �
 instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n → α) :=
   ⟨encodeFiniteFunction⟩
 
-instance {S : Type} [MachineEncoding S] : MachineEncoding (PermutationQuery S) where
+instance {S T : Type} [MachineEncoding S] [MachineEncoding T] : MachineEncoding (S ⊕ T) where
   encodeValue
-    | .forward x => .constructor 0 [encodeValue x]
-    | .inverse y => .constructor 1 [encodeValue y]
+    | .inl x => .constructor 0 [encodeValue x]
+    | .inr y => .constructor 1 [encodeValue y]
 
 instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
 

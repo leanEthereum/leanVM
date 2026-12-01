@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Digest.CoverComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # `main`'s honest valuation
 
@@ -48,7 +50,7 @@ structure MainIn where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  seed : Digest256
+  seed : Lanes4
   et : E
   a77 : E
   a80 : E
@@ -60,11 +62,11 @@ structure MainIn where
   a406 : E
   a409 : E
   a417 : E
-  xd : Digest256
-  sd : Digest256
-  sdg : Digest256
+  xd : Lanes4
+  sd : Lanes4
+  sdg : Lanes4
   daR : List E
-  dap : Digest256
+  dap : Lanes4
   leaf : E
 
 /-- The counts of `meta`. -/
@@ -75,7 +77,7 @@ def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd)
 
 /-- The own DA digest's cells: the checked claim's digest, or zeros. -/
 noncomputable def MainIn.ownDa (m : MainIn) : List E :=
-  if m.nd = 1 then digestCells (keccak256 (cellsBytes (m.daR ++ [0]))) else [0, 0]
+  if m.nd = 1 then digestCells (keccak256ToLanes ⟨(cellsBytes (m.daR ++ [0])).toArray⟩) else [0, 0]
 
 /-- **`main`'s oracle**: hints, `HeapBuf`s, calls' returns. -/
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=

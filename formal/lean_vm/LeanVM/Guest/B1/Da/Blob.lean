@@ -16,6 +16,8 @@ import LeanVM.Guest.Data.ValNames.«da_verify_blob»
 import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
 import LeanVM.ToMathlib.Finset
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `da_verify_blob`
 
@@ -123,7 +125,8 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
     (∀ h < 128, (blobSyms Vm w c0 c1 h).length = 128) ∧
       ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
         dualAt z (128 * h + e) * (blobSyms Vm w c0 c1 h).getD e 0 = 0 ∧
-      (c0, c1) = digestHalves (mRoot 7 fun h => keccak256 ((blobSyms Vm w c0 c1 h).flatMap E.toBytes)) := by
+      (c0, c1) = digestHalves (mRoot 7 fun h => keccak256ToLanes
+          ⟨((blobSyms Vm w c0 c1 h).flatMap E.toBytes).toArray⟩) := by
   have hok := blob_ok
   unfold blobOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -150,9 +153,11 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
       LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (h + 512) a ∧
       LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (h + 513) (a + ∑ e ∈ Finset.range 128, dualAt z (128 * h + e) *
         (blobSyms Vm w c0 c1 h).getD e 0) ∧
-      LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * h) (digestHalves (keccak256 ((blobSyms Vm w c0 c1 h).flatMap E.toBytes))).1 ∧
+      LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * h)
+        (digestHalves (keccak256ToLanes ⟨((blobSyms Vm w c0 c1 h).flatMap E.toBytes).toArray⟩)).1 ∧
       LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * h + 1)
-        (digestHalves (keccak256 ((blobSyms Vm w c0 c1 h).flatMap E.toBytes))).2 := by
+        (digestHalves (keccak256ToLanes
+              ⟨((blobSyms Vm w c0 c1 h).flatMap E.toBytes).toArray⟩)).2 := by
     intro h hh
     obtain ⟨hwl, hc, a, ha, has, hd0, hd1⟩ := L h hh
     obtain ⟨lv, hlv0, hlvv⟩ := hw h hh
@@ -202,12 +207,14 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
     have hl7 : coreProgram.Rel rd (daLevelsName 7) [σ (.n (val% «da_verify_blob» "base"))] [σ (.n (val% «da_verify_blob» "b0")), σ (.n (val% «da_verify_blob» "b1"))] := hle _ _ _ hlv
     have hk7 : ofK (Parameters.addressOfIndex 7) = gen ^ 7 := (gen_pow_eq_ofK 7).symm
     have hf : ∀ i < 2 ^ 7, LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * i)
-        (digestHalves (keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))).1 ∧
+        (digestHalves (keccak256ToLanes ⟨((blobSyms Vm w c0 c1 i).flatMap E.toBytes).toArray⟩)).1 ∧
         LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (2 * i + 1)
-          (digestHalves (keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))).2 := fun i hi => by
+          (digestHalves (keccak256ToLanes
+                ⟨((blobSyms Vm w c0 c1 i).flatMap E.toBytes).toArray⟩)).2 := fun i hi => by
       obtain ⟨-, -, -, -, k0, k1⟩ := cell i (by norm_num at hi; omega)
       exact ⟨k0, k1⟩
-    exact levels_root_of (k := 7) (L := 7) (g := fun i => keccak256 ((blobSyms Vm w c0 c1 i).flatMap E.toBytes))
+    exact levels_root_of (k := 7) (L := 7)
+      (g := fun i => keccak256ToLanes ⟨((blobSyms Vm w c0 c1 i).flatMap E.toBytes).toArray⟩)
       (Or.inr rfl) (by norm_num) hk7 hl7 hf
 
 end

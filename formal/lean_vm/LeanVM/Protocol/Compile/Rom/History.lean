@@ -11,7 +11,7 @@ module
 public import LeanVM.Protocol.Compile.Rom.Extract
 public import LeanVM.Protocol.RunWithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The extracted history of a run
@@ -21,7 +21,7 @@ whose *extracted history* passes through a doomed boundary. The extracted histor
 interactive history (`List Ev`, `LeanVM.Protocol.Compile.VerifierProgram`) of the compiled run, with
 every
 commitment's word read off the oracles' answers (`extract`): `xrun` is `run` with the hash and
-the permutation answered by partial functions `H : Bytes → Option Digest256` and
+the permutation answered by partial functions `H : Bytes → Option Lanes4` and
 `F : KState → Option KState` (the oracles' answers, a missing answer stopping the run), recording the scalars read, the challenges squeezed, the proofs of
 work, the commitments with their extracted words, and the rows the openings return.
 
@@ -46,7 +46,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 
 /-- The verifier of the random-oracle theorem: seed the sponge by `σ`, then run `P` on the
 proof. -/
-def verify {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State) (σ : Seed)
+def verify {m : Type → Type} [Monad m] (H : Bytes → m Lanes4) (F : State → m State) (σ : Seed)
     (P : VerifierProgram Bool) (π : Proof) : m Bool := do
   let seed ← σ.run H F
   runProofWithHash H F P seed π
@@ -55,7 +55,7 @@ def verify {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State 
 
 section XRun
 
-variable (H : Bytes → Option Digest256) (F : State → Option State)
+variable (H : Bytes → Option Lanes4) (F : State → Option State)
 
 /-- The compiled run under the answers `H` and `F`, with its extracted history: every commitment
 holds the word extracted for its root, every opening the rows it returned. `none` on rejection or
@@ -199,7 +199,7 @@ end XRun
 
 /-- With injective answers, the rows of an accepted run of openings are the rows the extracted
 word holds at the positions. -/
-theorem rows_of_openAll {H : Bytes → Option Digest256} (hH : AnswersInj H) (root : Digest256)
+theorem rows_of_openAll {H : Bytes → Option Lanes4} (hH : AnswersInj H) (root : Lanes4)
     (ht w : ℕ) :
     ∀ (ps : List ℕ) (os : List Opening) {rows : List (List K)} {rest : List Opening},
       openAllWithHash (m := Option) H root ht w ps os = some (some (rows, rest)) →
@@ -223,7 +223,7 @@ theorem rows_of_openAll {H : Bytes → Option Digest256} (hH : AnswersInj H) (ro
 
 /-- With injective answers, the rows of an accepted phase are the rows the extracted word holds
 at the positions. -/
-theorem rows_of_openPhase {H : Bytes → Option Digest256} (hH : AnswersInj H) (root : Digest256)
+theorem rows_of_openPhase {H : Bytes → Option Lanes4} (hH : AnswersInj H) (root : Lanes4)
     (ht w : ℕ) (ps : List ℕ) (phase : List Opening) {rows : List (List K)}
     (h : openPhaseWithHash (m := Option) H root ht w ps phase = some (some rows)) :
     rows = ps.map fun q ↦ extract H root ht w (q % 2 ^ ht) := by
@@ -239,14 +239,14 @@ theorem rows_of_openPhase {H : Bytes → Option Digest256} (hH : AnswersInj H) (
   · simp [pure] at h
 
 /-- The roots a run holds, as the commitments of its extracted history. -/
-def RootsInv (H : Bytes → Option Digest256) (s : VerifierProgramState) (h : List Ev) : Prop :=
+def RootsInv (H : Bytes → Option Lanes4) (s : VerifierProgramState) (h : List Ev) : Prop :=
   commits h = s.roots.map fun r ↦ (r.2.1, r.2.2, extract H r.1 r.2.1 r.2.2)
 
 /-- **Openings answer from the extracted words.** With injective answers, an accepted phase
 of openings of the `i`-th root returns the rows the `i`-th commitment of the extracted history
 holds. -/
-theorem answer_of_openPhase {H : Bytes → Option Digest256} (hH : AnswersInj H)
-    {s : VerifierProgramState} {h : List Ev} (hR : RootsInv H s h) {i : ℕ} {root : Digest256}
+theorem answer_of_openPhase {H : Bytes → Option Lanes4} (hH : AnswersInj H)
+    {s : VerifierProgramState} {h : List Ev} (hR : RootsInv H s h) {i : ℕ} {root : Lanes4}
     {ht w : ℕ} (hi : s.roots[i]? = some (root, ht, w)) {ps : List ℕ} {rows : List (List K)}
     {phase : List Opening}
     (ho : openPhaseWithHash (m := Option) H root ht w ps phase = some (some rows)) :
@@ -254,32 +254,32 @@ theorem answer_of_openPhase {H : Bytes → Option Digest256} (hH : AnswersInj H)
   rw [answer, hR, List.getElem?_map, hi, rows_of_openPhase hH root ht w ps phase ho]
   rfl
 
-theorem rootsInv_append_query {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
+theorem rootsInv_append_query {H : Bytes → Option Lanes4} {s : VerifierProgramState} {h : List Ev}
     (hR : RootsInv H s h) (rows : List (List K)) (rest : List (List Opening)) :
     RootsInv H { s with openings := rest } (h ++ [Ev.query rows]) := by
   simp only [RootsInv, commits_append, commits, List.append_nil]
   exact hR
 
-theorem rootsInv_append_sample {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
+theorem rootsInv_append_sample {H : Bytes → Option Lanes4} {s : VerifierProgramState} {h : List Ev}
     (hR : RootsInv H s h) (c : E) (sp : Sponge) :
     RootsInv H { s with sponge := sp } (h ++ [Ev.sample c]) := by
   simp only [RootsInv, commits_append, commits, List.append_nil]
   exact hR
 
-theorem rootsInv_append_read {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
+theorem rootsInv_append_read {H : Bytes → Option Lanes4} {s : VerifierProgramState} {h : List Ev}
     (hR : RootsInv H s h) (x : E) (sp : Sponge) (xs : List E) :
     RootsInv H { s with sponge := sp, stream := xs } (h ++ [Ev.read x]) := by
   simp only [RootsInv, commits_append, commits, List.append_nil]
   exact hR
 
-theorem rootsInv_append_grind {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
+theorem rootsInv_append_grind {H : Bytes → Option Lanes4} {s : VerifierProgramState} {h : List Ev}
     (hR : RootsInv H s h) (b : ℕ) (sp : Sponge) (xs : List E) :
     RootsInv H { s with sponge := sp, stream := xs } (h ++ [Ev.grind b]) := by
   simp only [RootsInv, commits_append, commits, List.append_nil]
   exact hR
 
-theorem rootsInv_append_commit {H : Bytes → Option Digest256} {s : VerifierProgramState} {h : List Ev}
-    (hR : RootsInv H s h) (root : Digest256) (ht w : ℕ) (sp : Sponge) (xs : List E) :
+theorem rootsInv_append_commit {H : Bytes → Option Lanes4} {s : VerifierProgramState} {h : List Ev}
+    (hR : RootsInv H s h) (root : Lanes4) (ht w : ℕ) (sp : Sponge) (xs : List E) :
     RootsInv H { s with sponge := sp, stream := xs, roots := s.roots ++ [(root, ht, w)] }
       (h ++ [Ev.commit ht w (extract H root ht w)]) := by
   simp only [RootsInv, commits_append, commits, List.map_append, List.map_cons, List.map_nil]
@@ -289,7 +289,7 @@ theorem rootsInv_append_commit {H : Bytes → Option Digest256} {s : VerifierPro
 
 /-- The extracted history of the seeded verifier's run of the node `p` on `π` from the history
 `h₀`, under the answers `H` and `F`; `[]` if the run stops before a verdict. -/
-noncomputable def extractedFrom (H : Bytes → Option Digest256) (F : State → Option State)
+noncomputable def extractedFrom (H : Bytes → Option Lanes4) (F : State → Option State)
     (σ : Seed) (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) : List Ev :=
   match σ.run H F with
   | some seed => match xrun H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ with
@@ -298,12 +298,12 @@ noncomputable def extractedFrom (H : Bytes → Option Digest256) (F : State → 
   | none => []
 
 /-- The extracted history of the seeded verifier's run from the empty history. -/
-noncomputable def extractedHistory (H : Bytes → Option Digest256) (F : State → Option State)
+noncomputable def extractedHistory (H : Bytes → Option Lanes4) (F : State → Option State)
     (σ : Seed) (P : VerifierProgram Bool) (π : Proof) : List Ev :=
   extractedFrom H F σ P [] π
 
 /-- An accepting seeded run has an extracted history from any history, at the seed. -/
-theorem xrun_of_verify_from {H : Bytes → Option Digest256} {F : State → Option State} {σ : Seed}
+theorem xrun_of_verify_from {H : Bytes → Option Lanes4} {F : State → Option State} {σ : Seed}
     {p : VerifierProgram Bool} {π : Proof} (h₀ : List Ev) (hv : verify H F σ p π = some true) :
     ∃ seed s, σ.run H F = some seed ∧
       xrun H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ =
@@ -320,7 +320,7 @@ theorem xrun_of_verify_from {H : Bytes → Option Digest256} {F : State → Opti
     simp only [extractedFrom, hseed, hh]
 
 /-- An accepting seeded run has an extracted history from the empty history, at the seed. -/
-theorem xrun_of_verify {H : Bytes → Option Digest256} {F : State → Option State} {σ : Seed}
+theorem xrun_of_verify {H : Bytes → Option Lanes4} {F : State → Option State} {σ : Seed}
     {P : VerifierProgram Bool} {π : Proof} (hv : verify H F σ P π = some true) :
     ∃ seed s, σ.run H F = some seed ∧
       xrun H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ [] =

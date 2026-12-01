@@ -19,6 +19,8 @@ public import CompPoly.Univariate.Lagrange
 public import Mathlib.Tactic
 import LeanVM.Protocol.EndToEnd.Complete.Public
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The hash inputs of a log
 
@@ -37,8 +39,9 @@ open OracleComp OracleSpec
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
+/- The enumerations of `Lanes4` and `KState` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
+  EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 variable {prog : LeanIsaProgram} {input : PublicInput}
 

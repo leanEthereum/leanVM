@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkTranscript
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Compiled prices: the transcript's parts from the empty dictionary
@@ -54,7 +54,7 @@ theorem transcriptIndexD_empty_price_le (L : ℕ) (hq : qs.length ≤ 2 ^ 128) (
     (by simp only [show rate = 136 from rfl]; omega)
 
 /-- **A preimage lookup on that index.** -/
-theorem preimageInD_empty_price_le (L : ℕ) (dg : Digest256) (len : ℕ) (hq : qs.length ≤ 2 ^ 128)
+theorem preimageInD_empty_price_le (L : ℕ) (dg : Lanes4) (len : ℕ) (hq : qs.length ≤ 2 ^ 128)
     (hL : L ≤ 512) :
     preimageInDC.price (transcriptIndexD qs L (fwdIndexD qs Dict.empty)) dg len ≤
       preimageInM len := by

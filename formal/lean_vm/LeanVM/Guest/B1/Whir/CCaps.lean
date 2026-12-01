@@ -13,6 +13,8 @@ public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # The honest cap
 
@@ -43,30 +45,33 @@ open LeanVM.Guest.Value.Keccak
 
 /-- **An opening that passes `openOne`** has its shape and climbs from its leaf's digest to the
 root. -/
-theorem openOne_facts {root : Digest256} {height width q : ℕ} {o : Opening}
-    (h : Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width q o) = true) :
+theorem openOne_facts {root : Lanes4} {height width q : ℕ} {o : Opening}
+    (h : Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root
+          height width q o) = true) :
     o.leaf.length = width ∧ o.path.length = height ∧ climbD (merkleLeafDigest o.leaf) q o.path = root := by
   unfold Compile.openOneWithHash at h
   split at h
   · rename_i hs
     refine ⟨hs.1, hs.2, ?_⟩
-    have h' : decide ((climbD (merkleLeafDigest o.leaf) q o.path).toList = root.toList) = true := h
-    exact Vector.toList_inj.mp (of_decide_eq_true h')
+    have h' : decide (Id.run (climbD (merkleLeafDigest o.leaf) q o.path) = root) = true := h
+    exact of_decide_eq_true h'
   · simp [Id.run, pure] at h
 
 /-- `Limits.climbTo` is `climbD`. -/
-theorem climbTo_eq (node : Digest256) (q : ℕ) (path : List Digest256) :
+theorem climbTo_eq (node : Lanes4) (q : ℕ) (path : List Lanes4) :
     Guest.Limits.climbTo node q path = climbD node q path := by
-  rw [Guest.Limits.climbTo, climb_eq_withHash, keccak256With_keccakF1600]
+  rw [Guest.Limits.climbTo, climb_eq_withHash]
   rfl
 
 /-- A parent's cells hash its children's. -/
-theorem hashesPair_of (dl dr : Digest256) :
+theorem hashesPair_of (dl dr : Lanes4) :
     HashesPair (digestHalves dl).1 (digestHalves dl).2 (digestHalves dr).1 (digestHalves dr).2
       (digestHalves (hashPair dl dr)).1 (digestHalves (hashPair dl dr)).2 := by
   show _ = _
-  rw [hashPair, ← cellsBytes_digestScalars, ← cellsBytes_digestScalars, ← cellsBytes_append]
-  rfl
+  rw [hashPair, show [(digestHalves dl).1, (digestHalves dl).2, (digestHalves dr).1,
+    (digestHalves dr).2] = [(digestHalves dl).1, (digestHalves dl).2] ++
+      [(digestHalves dr).1, (digestHalves dr).2] from rfl, cellsBytes_append,
+    cellsBytes_digestScalars, cellsBytes_digestScalars, ← Vector.toList_append, Vector.toArray_toList]
 
 /-! ## The tree's nodes -/
 
@@ -100,13 +105,12 @@ theorem heapNode_top {depth q : ℕ} (hq : q < 2 ^ depth) : heapNode depth q dep
 
 /-! ## The honest digests -/
 
-instance : Nonempty Digest256 := ⟨Vector.replicate 4 0⟩
 
 variable (depth : ℕ) (batch : List (ℕ × Opening))
 
 open Classical in
 /-- **The digest the openings give the node `v`** (any, when none touches it). -/
-noncomputable def nodeD (v : ℕ) : Digest256 :=
+noncomputable def nodeD (v : ℕ) : Lanes4 :=
   Classical.epsilon fun d ↦ ∃ a ∈ batch, Guest.Limits.OpeningGivesNode depth a v d
 
 /-- Some opening gives the node `v` a digest. -/
@@ -129,7 +133,7 @@ noncomputable def capFl (cd k : ℕ) : E :=
 variable {depth batch}
 
 theorem nodeD_eq (hag : Guest.Limits.OpeningsAgree depth batch) {a : ℕ × Opening} (ha : a ∈ batch)
-    {v : ℕ} {d : Digest256} (h : Guest.Limits.OpeningGivesNode depth a v d) : nodeD depth batch v = d := by
+    {v : ℕ} {d : Lanes4} (h : Guest.Limits.OpeningGivesNode depth a v d) : nodeD depth batch v = d := by
   have hex : ∃ d, ∃ a ∈ batch, Guest.Limits.OpeningGivesNode depth a v d := ⟨d, a, ha, h⟩
   obtain ⟨a', ha', h'⟩ := Classical.epsilon_spec hex
   exact hag a' ha' a ha v _ _ h' h
@@ -215,11 +219,11 @@ theorem isInK_one : IsInK (1 : E) := by
   rwa [pow_zero] at this
 
 /-- The openings of a query step, each at a position below `2^depth` climbing to `root`. -/
-def BatchOpens (depth : ℕ) (root : Digest256) (batch : List (ℕ × Opening)) : Prop :=
+def BatchOpens (depth : ℕ) (root : Lanes4) (batch : List (ℕ × Opening)) : Prop :=
   ∀ a ∈ batch, a.1 < 2 ^ depth ∧ a.2.path.length = depth ∧
     climbD (merkleLeafDigest a.2.leaf) a.1 a.2.path = root
 
-theorem nodeD_root {root : Digest256} (hq : BatchOpens depth root batch)
+theorem nodeD_root {root : Lanes4} (hq : BatchOpens depth root batch)
     (hag : Guest.Limits.OpeningsAgree depth batch) {a : ℕ × Opening} (ha : a ∈ batch) :
     nodeD depth batch 1 = root := by
   obtain ⟨hlt, hlen, hcl⟩ := hq a ha
@@ -229,7 +233,7 @@ theorem nodeD_root {root : Digest256} (hq : BatchOpens depth root batch)
 
 /-- **The honest cap is checked**: on a memory holding the honest cells at `cap` and flags at
 `flags`, `verify_merkle_cap`'s meaning holds, its returns the root's cells. -/
-theorem cap_meaning {cd : ℕ} (hcd : 2 ≤ cd) (hcdd : cd ≤ depth) {root : Digest256}
+theorem cap_meaning {cd : ℕ} (hcd : 2 ≤ cd) (hcdd : cd ≤ depth) {root : Lanes4}
     (hq : BatchOpens depth root batch) (hag : Guest.Limits.OpeningsAgree depth batch) (hne : batch ≠ [])
     {rd : Reader} {cap flags : E}
     (hcap : ∀ k, 2 ≤ k → k < 2 ^ (cd + 2) → LoadHolds rd cap k (capCell depth batch k))
@@ -312,10 +316,11 @@ noncomputable def capFlH (height cd : ℕ) (ps : List ℕ) (phase : List Opening
   capFl height (ps.zip phase) cd
 
 /-- What an accepted phase gives: one opening per position, each passing `openOne`. -/
-theorem batchOpens_of {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem batchOpens_of {root : Lanes4} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
+      Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps[k] phase[k]) = true)
     (hps : ∀ q ∈ ps, q < 2 ^ height) :
     BatchOpens height root (ps.zip phase) := by
   intro a ha
@@ -327,10 +332,11 @@ theorem batchOpens_of {root : Digest256} {height width : ℕ} {ps : List ℕ} {p
   exact ⟨hps _ (List.getElem_mem hk'), h2, h3⟩
 
 /-- **`verify_merkle_cap`'s meaning on the honest cap** of an accepted phase. -/
-theorem capH_meaning {root : Digest256} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem capH_meaning {root : Lanes4} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
+      Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps[k] phase[k]) = true)
     (hps : ∀ q ∈ ps, q < 2 ^ height) (hag : Guest.Limits.OpeningsAgree height (ps.zip phase))
     (hcd : 2 ≤ cd) (hcdd : cd ≤ height) (hne : 0 < ps.length) {rd : Reader} {cp fp : E}
     (hc : ∀ k, 2 ≤ k → k < 2 ^ (cd + 2) → LoadHolds rd cp k (capCellH height ps phase k))
@@ -340,10 +346,11 @@ theorem capH_meaning {root : Digest256} {height width cd : ℕ} {ps : List ℕ} 
     (List.ne_nil_of_length_pos (by simp; omega)) hc hf
 
 /-- **A query's cap leaf and flag in the honest cap.** -/
-theorem capH_query {root : Digest256} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem capH_query {root : Lanes4} {height width cd : ℕ} {ps : List ℕ} {phase : List Opening}
     (hlen : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] phase[k]) = true)
+      Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps[k] phase[k]) = true)
     (hps : ∀ q ∈ ps, q < 2 ^ height) (hag : Guest.Limits.OpeningsAgree height (ps.zip phase))
     (hcd : 2 ≤ cd) (hcdd : cd ≤ height) (k : ℕ) (hk : k < ps.length) :
     capCellH height ps phase (2 * (2 ^ cd + ps[k] / 2 ^ (height - cd))) =

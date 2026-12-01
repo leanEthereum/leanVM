@@ -14,13 +14,13 @@ public import Statement.Prover.Run
 public import LeanVM.Protocol.WithHash
 import LeanVM.ToMathlib.List
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The honest prover against the random oracles
 
 `proveM H F P S seed fuel` is the honest prover `prove` (`LeanVM.Protocol.Compile.Prover`) with
-the hash `H : Bytes → m Digest256` and the permutation `F : KState → m KState` in any monad `m`, as
+the hash `H : Bytes → m Lanes4` and the permutation `F : KState → m KState` in any monad `m`, as
 the verifier `run` is. Its `Id` instance is `prove` (`proveM_id`); at `H = callKeccak256` and
 `F = callKeccakF1600` it is an oracle computation, the honest prover of the random-oracle model.
 
@@ -56,7 +56,7 @@ open OracleComp OracleSpec
 
 section ProverM
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Lanes4) (F : State → m State)
 
 /-- The honest prover from a history `h` at sponge `sp`, the trees of the commitments so far `cs`
 (`proveFrom`): each commitment's tree built once, the openings read from it. -/
@@ -101,23 +101,22 @@ def proveM (P : VerifierProgram Bool) (S : Strategy) (seed : State) (fuel : ℕ)
 end ProverM
 
 /-- The trees of a list of commitments, as `buildTreeM` builds them in `Id`. -/
-def treesOf (H : Bytes → Digest256) (cs : List (ℕ × ℕ × Word)) : List Tree :=
+def treesOf (H : Bytes → Lanes4) (cs : List (ℕ × ℕ × Word)) : List Tree :=
   cs.map fun c ↦ buildTreeWithHash (m := Id) H c.1 c.2.2
 
 /-! ## The `Id` instance is the pure prover -/
 
 section Pure
 
-variable (H : Bytes → Digest256) (F : State → State)
+variable (H : Bytes → Lanes4) (F : State → State)
 
-theorem parentsM_id (level : Array Digest256) (n : ℕ) :
+theorem parentsM_id (level : Array Lanes4) (n : ℕ) :
     parentsWithHash (m := Id) H level n = (Array.range n).map fun j ↦
-      H (digestBytes (level.getD (2 * j) default) ++
-        digestBytes (level.getD (2 * j + 1) default)) :=
+      H ((level.getD (2 * j) default).bytes ++ (level.getD (2 * j + 1) default).bytes).toList :=
   Array.idRun_mapM
 
 /-- The parents of a level, as arrays. -/
-theorem parentsM_id_toArray {k : ℕ} (level : Vector Digest256 (2 ^ (k + 1))) :
+theorem parentsM_id_toArray {k : ℕ} (level : Vector Lanes4 (2 ^ (k + 1))) :
     parentsWithHash (m := Id) H level.toArray (2 ^ k) =
       (MerkleTree.parents (nodeHash H) level).toArray := by
   rw [parentsM_id]
@@ -131,12 +130,12 @@ theorem parentsM_id_toArray {k : ℕ} (level : Vector Digest256 (2 ^ (k + 1))) :
     Array.getElem?_eq_getElem (by simpa using hj1), Array.getElem?_eq_getElem (by simpa using hj2)]
   simp
 
-theorem levelsM_id_succ (k : ℕ) (level : Array Digest256) :
+theorem levelsM_id_succ (k : ℕ) (level : Array Lanes4) :
     levelsWithHash (m := Id) H (k + 1) level =
       level :: levelsWithHash (m := Id) H k (parentsWithHash (m := Id) H level (2 ^ k)) := rfl
 
 /-- The last level is the root. -/
-theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)),
+theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Lanes4 (2 ^ k)),
     ((levelsWithHash (m := Id) H k level.toArray).getD k #[]).getD 0 default =
       MerkleTree.rootOfLevel (nodeHash H) k level
   | 0, level => by
@@ -148,7 +147,7 @@ theorem levelsM_id_root : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)),
     rfl
 
 /-- The siblings read off the levels are the authentication path. -/
-theorem levelsM_id_path : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)) (i : Fin (2 ^ k)),
+theorem levelsM_id_path : ∀ (k : ℕ) (level : Vector Lanes4 (2 ^ k)) (i : Fin (2 ^ k)),
     (List.range k).map (fun l ↦ ((levelsWithHash (m := Id) H k level.toArray).getD l #[]).getD
       (LeanVM.Prover.sibling (i.val / 2 ^ l)) default) =
       MerkleTree.pathOfLevel (nodeHash H) k level i
@@ -290,12 +289,12 @@ theorem simulateQ_arrayMapM {α β : Type} (f : α → OracleComp KeccakCalls β
     simulateQ impl (xs.mapM f) = xs.mapM fun a ↦ simulateQ impl (f a) := by
   rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList, simulateQ_map, simulateQ_mapM]
 
-theorem simulateQ_parentsM (level : Array Digest256) (n : ℕ) :
+theorem simulateQ_parentsM (level : Array Lanes4) (n : ℕ) :
     simulateQ impl (parentsWithHash callKeccak256 level n) = parentsWithHash (implH impl) level n := by
   simp only [parentsWithHash, simulateQ_arrayMapM, simulateQ_queryH]
 
 theorem simulateQ_levelsM :
-    ∀ (k : ℕ) (level : Array Digest256),
+    ∀ (k : ℕ) (level : Array Lanes4),
       simulateQ impl (levelsWithHash callKeccak256 k level) = levelsWithHash (implH impl) k level
   | 0, _ => by simp [levelsWithHash]
   | k + 1, level => by
@@ -370,20 +369,20 @@ end Commute
 /-! ## From a log's answers to a hash function and a permutation -/
 
 /-- A hash function and a permutation, as an implementation of the oracles in `Id`. -/
-def totalImpl (H : Bytes → Digest256) (F : State → State) : QueryImpl KeccakCalls Id
+def totalImpl (H : Bytes → Lanes4) (F : State → State) : QueryImpl KeccakCalls Id
   | .inl x => H x
   | .inr s => F s
 
-theorem implH_totalImpl (H : Bytes → Digest256) (F : State → State) :
+theorem implH_totalImpl (H : Bytes → Lanes4) (F : State → State) :
     implH (totalImpl H F) = H := rfl
 
-theorem implF_totalImpl (H : Bytes → Digest256) (F : State → State) :
+theorem implF_totalImpl (H : Bytes → Lanes4) (F : State → State) :
     implF (totalImpl H F) = F := rfl
 
 /-- **From the log to a hash function and a permutation.** A computation that returns `r` when
 every query is answered by the log `ℓ` returns `r` when every query is answered by a hash
 function and a permutation that agree with the log. -/
-theorem simulateQ_id_of_look {β : Type} (ℓ : Log) (H : Bytes → Digest256) (F : State → State)
+theorem simulateQ_id_of_look {β : Type} (ℓ : Log) (H : Bytes → Lanes4) (F : State → State)
     (hH : ∀ x u, lookH ℓ x = some u → H x = u) (hF : ∀ s u, lookF ℓ s = some u → F s = u)
     (oa : OracleComp KeccakCalls β) :
     ∀ r : β, simulateQ (lookImpl ℓ) oa = some r → simulateQ (totalImpl H F) oa = r := by
@@ -429,16 +428,16 @@ theorem isTotalQueryBound_arrayMapM {α β : Type} (f : α → OracleComp Keccak
   exact isTotalQueryBound_bind (isTotalQueryBound_mapM f c hf xs.toList) fun _ ↦
     isTotalQueryBound_pure' _ 0
 
-theorem isTotalQueryBound_parentsM (level : Array Digest256) (n : ℕ) :
+theorem isTotalQueryBound_parentsM (level : Array Lanes4) (n : ℕ) :
     IsTotalQueryBound (parentsWithHash callKeccak256 level n) n := by
-  have := isTotalQueryBound_arrayMapM (β := Digest256) (fun j : ℕ ↦ callKeccak256 (digestBytes
-    (level.getD (2 * j) default) ++ digestBytes (level.getD (2 * j + 1) default))) 1
+  have := isTotalQueryBound_arrayMapM (β := Lanes4) (fun j : ℕ ↦ callKeccak256
+    ((level.getD (2 * j) default).bytes ++ (level.getD (2 * j + 1) default).bytes).toList) 1
     (fun _ ↦ isTotalQueryBound_queryH_bind (f := pure) _ fun _ ↦ isTotalQueryBound_pure' _ 0
       |>.mono (by simp)) (Array.range n)
   simpa [parentsWithHash, callKeccak256] using this
 
 theorem isTotalQueryBound_levelsM :
-    ∀ (k : ℕ) (level : Array Digest256), IsTotalQueryBound (levelsWithHash callKeccak256 k level) (2 ^ k)
+    ∀ (k : ℕ) (level : Array Lanes4), IsTotalQueryBound (levelsWithHash callKeccak256 k level) (2 ^ k)
   | 0, _ => trivial
   | k + 1, level => by
     simp only [levelsWithHash]
@@ -448,7 +447,7 @@ theorem isTotalQueryBound_levelsM :
 
 theorem isTotalQueryBound_leafDigestsM (height : ℕ) (word : Word) :
     IsTotalQueryBound (leafDigestsWithHash callKeccak256 height word) (2 ^ height) := by
-  have := isTotalQueryBound_arrayMapM (β := Digest256) (fun i : ℕ ↦ callKeccak256 ((word i).flatMap K.toBytes))
+  have := isTotalQueryBound_arrayMapM (β := Lanes4) (fun i : ℕ ↦ callKeccak256 ((word i).flatMap K.toBytes))
     1 (fun _ ↦ isTotalQueryBound_queryH_bind (f := pure) _ fun _ ↦ isTotalQueryBound_pure' _ 0
       |>.mono (by simp)) (Array.range (2 ^ height))
   simpa [leafDigestsWithHash, callKeccak256] using this

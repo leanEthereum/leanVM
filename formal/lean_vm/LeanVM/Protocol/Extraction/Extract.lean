@@ -12,6 +12,8 @@ import LeanVM.Protocol.Extraction.Run
 import Statement.LeanVm
 import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The keys of the extractor's evaluations
 
@@ -30,22 +32,22 @@ open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.MerkleProofs
 @[expose] public section
 
 /-- **The computed leaves do not depend on the covering keys.** -/
-theorem committedLeaves_keys_congr {answers : Bytes → Option Digest256} {keys keys' : List Bytes}
-    (hc : KeysCover answers keys) (hc' : KeysCover answers keys') (root : Digest256)
+theorem committedLeaves_keys_congr {answers : Bytes → Option Lanes4} {keys keys' : List Bytes}
+    (hc : KeysCover answers keys) (hc' : KeysCover answers keys') (root : Lanes4)
     (height width : ℕ) :
     committedLeaves answers keys root height width =
       committedLeaves answers keys' root height width := by
   simp only [committedLeaves, subtreeLeaves_congr (preimage_keys_congr hc hc')]
 
 /-- A covering key list makes the answers' support finite. -/
-theorem finite_of_keysCover {answers : Bytes → Option Digest256} {keys : List Bytes}
+theorem finite_of_keysCover {answers : Bytes → Option Lanes4} {keys : List Bytes}
     (hc : KeysCover answers keys) : {x | answers x ≠ none}.Finite := by
   refine (List.finite_toSet keys).subset fun x hx ↦ ?_
   obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.mp hx
   exact hc x d hd
 
 /-- **The keys of a finite support cover it.** -/
-theorem keysCover_supportKeys {answers : Bytes → Option Digest256}
+theorem keysCover_supportKeys {answers : Bytes → Option Lanes4}
     (h : {x | answers x ≠ none}.Finite) : KeysCover answers (supportKeys answers) := by
   intro x d hx
   simp only [supportKeys, h, ↓reduceDIte, Finset.mem_toList, Set.Finite.mem_toFinset,
@@ -53,7 +55,7 @@ theorem keysCover_supportKeys {answers : Bytes → Option Digest256}
   exact Option.some_ne_none d
 
 /-- The paths' byte strings cover their evaluations. -/
-theorem keysCover_hashesOf (P : List (Bytes × Digest256)) :
+theorem keysCover_hashesOf (P : List (Bytes × Lanes4)) :
     KeysCover (LeanVM.lookupEvaluation P) (P.map (·.1)) := by
   intro x d h
   simp only [LeanVM.lookupEvaluation, Option.map_eq_some_iff] at h

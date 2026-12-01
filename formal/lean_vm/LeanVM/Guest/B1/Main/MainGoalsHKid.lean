@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Main.KidsAt
 public import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # The honest children
 
@@ -73,24 +75,25 @@ theorem cellsBytes_claimCells (r p : BitVec 128) (m : BitVec 256) :
 /-! ## The lists' digests are their cells' -/
 
 theorem xmssList_cells (l : List LeanXmssClaim) :
-    claimListDigest xmssPublicKeyBytes l = keccak256 (cellsBytes (l.flatMap fun c => claimCells
-        (xmssRoot c) (xmssParam c) c.2)) := by
+    claimListDigest xmssPublicKeyBytes l
+      = keccak256ToLanes ⟨(cellsBytes (l.flatMap fun c => claimCells
+        (xmssRoot c) (xmssParam c) c.2)).toArray⟩ := by
   unfold claimListDigest claimListPreimage
-  congr 1
-  simp only [cellsBytes, List.flatMap_assoc]
-  congr 1
-  funext c
-  exact (claimBytes_xmss c).trans (cellsBytes_claimCells _ _ _).symm
+  have e : cellsBytes (l.flatMap fun c => claimCells (xmssRoot c) (xmssParam c) c.2) =
+      l.flatMap fun c => cellsBytes (claimCells (xmssRoot c) (xmssParam c) c.2) := by
+    simp only [cellsBytes, List.flatMap_assoc]
+  rw [e, List.flatMap_congr fun c _ ↦ (claimBytes_xmss c).trans (cellsBytes_claimCells _ _ _).symm]
 
 theorem sphincsList_cells (l : List LeanSphincsClaim) :
     claimListDigest sphincsPublicKeyBytes l =
-      keccak256 (cellsBytes (l.flatMap fun c => claimCells (sphincsSeed c) (sphincsRoot c) c.2)) := by
+      keccak256ToLanes
+        ⟨(cellsBytes (l.flatMap fun c => claimCells (sphincsSeed c) (sphincsRoot c)
+              c.2)).toArray⟩ := by
   unfold claimListDigest claimListPreimage
-  congr 1
-  simp only [cellsBytes, List.flatMap_assoc]
-  congr 1
-  funext c
-  exact (claimBytes_sphincs c).trans (cellsBytes_claimCells _ _ _).symm
+  have e : cellsBytes (l.flatMap fun c => claimCells (sphincsSeed c) (sphincsRoot c) c.2) =
+      l.flatMap fun c => cellsBytes (claimCells (sphincsSeed c) (sphincsRoot c) c.2) := by
+    simp only [cellsBytes, List.flatMap_assoc]
+  rw [e, List.flatMap_congr fun c _ ↦ (claimBytes_sphincs c).trans (cellsBytes_claimCells _ _ _).symm]
 
 /-! ## Lists -/
 
@@ -133,7 +136,7 @@ theorem kid_segOf_sum : ∀ (ls : List ℕ) (c j : ℕ) (hc : c < ls.length), j 
 
 /-! ## A child -/
 
-variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
+variable (seed : Lanes4) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Child `c` of the honest run**, as `main_loop4` reads it. -/
 def hKid (c : ℕ) : KidH where

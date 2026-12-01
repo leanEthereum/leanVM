@@ -1,22 +1,19 @@
 module
 
-public import Common.EthLibModel
 public import Statement.SufCma
-
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+public import EthLib.Cryptography.Proofs.SufCma.Permutation
 
 /-!
 # The statement's SUF-CMA game of an EthLib scheme is EthLib's
 
-A scheme of the statement (`Common.SufCma.Scheme`) whose algorithms are an EthLib scheme's, its
-queries answered by leanVM's oracles (`ethLibOracles`), is as secure as the EthLib scheme in
-EthLib's random-permutation model (`stronglyUnforgeable_of_ethLib`). The signer must keep its key,
-and a request must be the message it signs.
+The statement's model is EthLib's: its oracles are coins and EthLib's `π` and `π⁻¹`, and a run is
+EthLib's lazy random permutation from no pair. A scheme of the statement whose algorithms are an
+EthLib scheme's is as secure as the EthLib scheme in EthLib's random-permutation model
+(`stronglyUnforgeable_of_ethLib`). The signer must keep its key.
 
-An adversary of the statement's game, its queries relabelled (`leanVmOracles`), is an adversary of
-EthLib's game (`toEthLibAdversary`). The two games are one computation (`forgeryGame_eq_ethLib`),
-so they have one law in leanVM's model, which is EthLib's (`EthLibModel.lean`). The adversary's
-bounds carry over.
+An adversary of the statement's game, its requests read as EthLib's (`requestOf`), is an adversary
+of EthLib's game (`toEthLibAdversary`). The two games are one computation (`forgeryGame_eq_ethLib`),
+and the adversary's bounds carry over.
 -/
 
 @[expose] public section
@@ -48,159 +45,140 @@ namespace EthLibGame
 
 open Common.SufCma
 
-variable {Seed PublicKey SecretKey Message Signature Forgery : Type}
+variable {Seed PublicKey SecretKey Request Request' Message Signature Forgery : Type}
 
 /-- The oracles of EthLib's game: coins, `π` and `π⁻¹`, and the signing oracle. -/
-abbrev EthLibGameSpec (Message Signature : Type) :=
-  (unifSpec + PermSpec State) + EthLib.Cryptography.SufCma.SigningSpec Message Signature
+abbrev EthLibGameSpec (Request Signature : Type) :=
+  RandomPermutationOracles + EthLib.Cryptography.SufCma.SigningSpec Request Signature
 
-/-- The statement's adversary's oracles answered by EthLib's: a coin by a coin, `π` and `π⁻¹` by
-EthLib's, a signing request by EthLib's of the same message. -/
-def leanVmOracles :
-    QueryImpl (RandomPermutationOracles + (Message →ₒ Option Signature))
-      (OracleComp (EthLibGameSpec Message Signature))
-  | .inl (.inl n) => liftM ((EthLibGameSpec Message Signature).query (.inl (.inl n)))
-  | .inl (.inr (.forward x)) =>
-      liftM ((EthLibGameSpec Message Signature).query (.inl (.inr (.inl x))))
-  | .inl (.inr (.inverse y)) =>
-      liftM ((EthLibGameSpec Message Signature).query (.inl (.inr (.inr y))))
-  | .inr message => liftM ((EthLibGameSpec Message Signature).query (.inr message))
+/-- The statement's adversary's queries as EthLib's: a coin, `π` and `π⁻¹` as they are, a request
+read by `requestOf`. -/
+def relabelQueries (requestOf : Request' → Request) :
+    QueryImpl (RandomPermutationOracles + (Request' →ₒ Option Signature))
+      (OracleComp (EthLibGameSpec Request Signature))
+  | .inl t => liftM ((EthLibGameSpec Request Signature).query (.inl t))
+  | .inr request => liftM ((EthLibGameSpec Request Signature).query (.inr (requestOf request)))
 
-/-- **The statement's adversary as EthLib's**: its queries answered by EthLib's oracles, its
-forgery read by `forgeryOf`. -/
-def toEthLibAdversary (forgeryOf : Forgery → EthLib.Cryptography.SufCma.Forgery Message Signature)
+/-- A signing transcript of the statement as EthLib's: each request read by `requestOf`. -/
+def relabelLog (requestOf : Request' → Request)
+    (log : QueryLog (Request' →ₒ Option Signature)) :
+    QueryLog (EthLib.Cryptography.SufCma.SigningSpec Request Signature) :=
+  log.map fun entry => ⟨requestOf entry.1, entry.2⟩
+
+/-- **The statement's adversary as EthLib's**: its requests read by `requestOf`, its forgery read
+by `forgeryOf`. -/
+def toEthLibAdversary (requestOf : Request' → Request)
+    (forgeryOf : Forgery → EthLib.Cryptography.SufCma.Forgery Message Signature)
     (adversary : PublicKey →
-      OracleComp (RandomPermutationOracles + (Message →ₒ Option Signature)) Forgery) :
-    EthLib.Cryptography.SufCma.Adversary (PermSpec State) Message Message PublicKey Signature :=
-  ⟨fun pk ↦ forgeryOf <$> simulateQ leanVmOracles (adversary pk)⟩
+      OracleComp (RandomPermutationOracles + (Request' →ₒ Option Signature)) Forgery) :
+    EthLib.Cryptography.SufCma.Adversary (PermSpec State) Request Message PublicKey Signature :=
+  ⟨fun pk ↦ forgeryOf <$> simulateQ (relabelQueries requestOf) (adversary pk)⟩
 
 /-- The adversary's oracles in EthLib's game after key generation, the signer keeping its key. -/
 noncomputable def phaseOraclesEthLib
-    (signer : Message → OracleComp (unifSpec + PermSpec State) (Option Signature)) :
-    QueryImpl (EthLibGameSpec Message Signature)
-      (WriterT (QueryLog (EthLib.Cryptography.SufCma.SigningSpec Message Signature))
-        (OracleComp (unifSpec + PermSpec State))) :=
-  QueryImpl.ofLift (unifSpec + PermSpec State)
-    (WriterT (QueryLog (EthLib.Cryptography.SufCma.SigningSpec Message Signature))
-      (OracleComp (unifSpec + PermSpec State))) + QueryImpl.withLogging signer
+    (signer : Request → OracleComp RandomPermutationOracles (Option Signature)) :
+    QueryImpl (EthLibGameSpec Request Signature)
+      (WriterT (QueryLog (EthLib.Cryptography.SufCma.SigningSpec Request Signature))
+        (OracleComp RandomPermutationOracles)) :=
+  QueryImpl.ofLift RandomPermutationOracles
+    (WriterT (QueryLog (EthLib.Cryptography.SufCma.SigningSpec Request Signature))
+      (OracleComp RandomPermutationOracles)) + QueryImpl.withLogging signer
 
 /-- The adversary's oracles in the statement's game after key generation. -/
 noncomputable def phaseOraclesStatement
-    (signer : Message → OracleComp RandomPermutationOracles (Option Signature)) :
-    QueryImpl (RandomPermutationOracles + (Message →ₒ Option Signature))
-      (WriterT (QueryLog (Message →ₒ Option Signature)) (OracleComp RandomPermutationOracles)) :=
+    (signer : Request' → OracleComp RandomPermutationOracles (Option Signature)) :
+    QueryImpl (RandomPermutationOracles + (Request' →ₒ Option Signature))
+      (WriterT (QueryLog (Request' →ₒ Option Signature)) (OracleComp RandomPermutationOracles)) :=
   QueryImpl.ofLift RandomPermutationOracles
-    (WriterT (QueryLog (Message →ₒ Option Signature)) (OracleComp RandomPermutationOracles)) +
-    QueryImpl.withLogging (spec := Message →ₒ Option Signature) signer
+    (WriterT (QueryLog (Request' →ₒ Option Signature)) (OracleComp RandomPermutationOracles)) +
+    QueryImpl.withLogging (spec := Request' →ₒ Option Signature) signer
 
 section Phase
 
-variable (signer : Message → OracleComp (unifSpec + PermSpec State) (Option Signature))
-  (signer' : Message → OracleComp RandomPermutationOracles (Option Signature))
+variable (requestOf : Request' → Request)
+  (signer : Request → OracleComp RandomPermutationOracles (Option Signature))
+  (signer' : Request' → OracleComp RandomPermutationOracles (Option Signature))
 
-/-- EthLib's adversary phase answers a coin or a permutation call, logging nothing. -/
-theorem run_phaseOraclesEthLib_inl (q : (unifSpec + PermSpec State).Domain) :
-    (phaseOraclesEthLib (Message := Message) (Signature := Signature) signer (.inl q)).run =
-      (fun x => (x, ∅)) <$> (liftM ((unifSpec + PermSpec State).query q) :
-        OracleComp (unifSpec + PermSpec State) _) := rfl
+/-- One query of the statement's adversary, relabelled then answered in EthLib's game. -/
+theorem run_simulateQ_phaseOraclesEthLib_relabelQueries
+    (hsign : ∀ request, signer (requestOf request) = signer' request)
+    (t : (RandomPermutationOracles + (Request' →ₒ Option Signature)).Domain) :
+    (simulateQ (phaseOraclesEthLib signer) (relabelQueries requestOf t)).run =
+      (fun x => (x.1, relabelLog requestOf x.2)) <$> (phaseOraclesStatement signer' t).run := by
+  rcases t with t | request
+  · simp only [relabelQueries, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      LawfulFunctor.id_map]
+    -- A coin or a permutation call is answered as it is, and logs nothing.
+    change (fun x => (x, ∅)) <$>
+        (liftM (RandomPermutationOracles.query t) : OracleComp RandomPermutationOracles _) =
+      (fun x => (x.1, relabelLog requestOf x.2)) <$> ((fun x => (x, ∅)) <$>
+        (liftM (RandomPermutationOracles.query t) : OracleComp RandomPermutationOracles _))
+    simp [relabelLog]
+  · simp only [relabelQueries, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      LawfulFunctor.id_map]
+    simp [phaseOraclesEthLib, phaseOraclesStatement, QueryImpl.withLogging_apply, hsign,
+      relabelLog]
 
-/-- The statement's adversary phase answers a coin or a permutation call, logging nothing. -/
-theorem run_phaseOraclesStatement_inl (q : RandomPermutationOracles.Domain) :
-    (phaseOraclesStatement (Message := Message) (Signature := Signature) signer' (.inl q)).run =
-      (fun x => (x, ∅)) <$> (liftM (RandomPermutationOracles.query q) :
-        OracleComp RandomPermutationOracles _) := rfl
-
-/-- One query of the statement's adversary, answered by EthLib's oracles then leanVM's. -/
-theorem simulateQ_ethLibOracles_query
-    (hsign : ∀ message, simulateQ ethLibOracles (signer message) = signer' message)
-    (t : (RandomPermutationOracles + (Message →ₒ Option Signature)).Domain) :
-    simulateQ ethLibOracles (simulateQ (phaseOraclesEthLib signer) (leanVmOracles t)).run =
-      (phaseOraclesStatement signer' t).run := by
-  rcases t with (n | x | y) | message
-  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      LawfulFunctor.id_map]
-    rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
-    simp [ethLibOracles]
-  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      LawfulFunctor.id_map]
-    rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
-    simp [ethLibOracles]
-  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      LawfulFunctor.id_map]
-    rw [run_phaseOraclesEthLib_inl, run_phaseOraclesStatement_inl]
-    simp [ethLibOracles]
-  · simp only [leanVmOracles, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      LawfulFunctor.id_map]
-    simp [phaseOraclesEthLib, phaseOraclesStatement, QueryImpl.withLogging_apply, hsign]
-
-/-- The adversary's phase of the statement's game is that of EthLib's. -/
-theorem simulateQ_ethLibOracles_phase
-    (hsign : ∀ message, simulateQ ethLibOracles (signer message) = signer' message) {α : Type}
-    (oa : OracleComp (RandomPermutationOracles + (Message →ₒ Option Signature)) α) :
-    simulateQ ethLibOracles
-        (simulateQ (phaseOraclesEthLib signer) (simulateQ leanVmOracles oa)).run =
-      (simulateQ (phaseOraclesStatement signer') oa).run := by
+/-- The adversary's phase of the statement's game is that of EthLib's, its transcript relabelled. -/
+theorem run_simulateQ_phaseOraclesEthLib
+    (hsign : ∀ request, signer (requestOf request) = signer' request) {α : Type}
+    (oa : OracleComp (RandomPermutationOracles + (Request' →ₒ Option Signature)) α) :
+    (simulateQ (phaseOraclesEthLib signer) (simulateQ (relabelQueries requestOf) oa)).run =
+      (fun x => (x.1, relabelLog requestOf x.2)) <$>
+        (simulateQ (phaseOraclesStatement signer') oa).run := by
   induction oa using OracleComp.inductionOn with
-  | pure x => simp
+  | pure x => simp [relabelLog]
   | query_bind t k ih =>
     simp only [simulateQ_bind, OracleQuery.input_query,
-      OracleQuery.cont_query, simulateQ_query, WriterT.run_bind', simulateQ_map,
-      ih, bind_map_left]
-    rw [simulateQ_ethLibOracles_query signer signer' hsign t]
+      OracleQuery.cont_query, simulateQ_query, WriterT.run_bind', ih, Functor.map_map,
+      bind_map_left]
+    rw [run_simulateQ_phaseOraclesEthLib_relabelQueries requestOf signer signer' hsign t]
+    simp [bind_map_left, Functor.map_map, Prod.map, relabelLog, List.map_append]
 
 end Phase
-
-/-- Coins pass through leanVM's answers to EthLib's oracles. -/
-theorem simulateQ_ethLibOracles_liftM {α : Type} (oa : ProbComp α) :
-    simulateQ ethLibOracles (liftM oa : OracleComp (unifSpec + PermSpec State) α) =
-      (liftM oa : OracleComp RandomPermutationOracles α) := by
-  rw [QueryImpl.simulateQ_liftM_eq_of_query _ (fun t => liftM (unifSpec.query t)) fun _ => rfl]
-  rfl
 
 variable [DecidableEq Message] [DecidableEq Signature]
 
 /-- **A statement scheme that runs an EthLib scheme's algorithms.** Key generation, the signer and
-the verifier of `scheme`, its queries answered by leanVM's oracles, are those of `scheme'`. The
-signer keeps its key, a request is the message it signs, and `scheme'` wins when `scheme` does
-on the forgery `forgeryOf` reads. -/
+the verifier of `scheme` are those of `scheme'`, a request of `scheme'` read by `requestOf`. The
+signer keeps its key, and `scheme'` wins when `scheme` does on the forgery `forgeryOf` reads. -/
 structure RunsEthLib
-    (scheme : EthLib.Cryptography.SufCma.Scheme (PermSpec State) Message Message PublicKey
+    (scheme : EthLib.Cryptography.SufCma.Scheme (PermSpec State) Request Message PublicKey
       SecretKey Signature)
-    (scheme' : Scheme Seed PublicKey SecretKey Message (Option Signature) Forgery)
+    (scheme' : Scheme Seed PublicKey SecretKey Request' (Option Signature) Forgery)
+    (requestOf : Request' → Request)
     (forgeryOf : Forgery → EthLib.Cryptography.SufCma.Forgery Message Signature) : Prop where
   /-- Key generation is the seed's, then the statement's key generation. -/
-  keyGen : simulateQ ethLibOracles scheme.keyGen =
+  keyGen : scheme.keyGen =
     (liftM scheme'.sampleSeed : OracleComp RandomPermutationOracles _) >>= scheme'.generateKeys
-  /-- A request is the message it signs. -/
-  message : ∀ request, scheme.message request = request
   /-- The signer keeps its key, and signs as the statement's. -/
   sign : ∀ secretKey,
-    ∃ signer : Message → OracleComp (unifSpec + PermSpec State) (Option Signature),
+    ∃ signer : Request → OracleComp RandomPermutationOracles (Option Signature),
     (∀ request, scheme.sign secretKey request = (fun s => (s, secretKey)) <$> signer request) ∧
-    ∀ request, simulateQ ethLibOracles (signer request) = scheme'.sign secretKey request
+    ∀ request, signer (requestOf request) = scheme'.sign secretKey request
   /-- The verifier is the statement's. -/
-  verify : ∀ publicKey forgery, simulateQ ethLibOracles
-    (scheme.verify publicKey (forgeryOf forgery).message (forgeryOf forgery).signature) =
+  verify : ∀ publicKey forgery,
+    scheme.verify publicKey (forgeryOf forgery).message (forgeryOf forgery).signature =
       scheme'.verify publicKey forgery
   /-- The statement's win is EthLib's. -/
   winningCondition : ∀ log forgery, scheme'.winningCondition log forgery =
-    decide (scheme.Admissible log ∧
-      ¬EthLib.Cryptography.SufCma.Returned scheme log (forgeryOf forgery))
+    decide (scheme.Admissible (relabelLog requestOf log) ∧
+      ¬EthLib.Cryptography.SufCma.Returned scheme (relabelLog requestOf log) (forgeryOf forgery))
 
-variable {scheme : EthLib.Cryptography.SufCma.Scheme (PermSpec State) Message Message PublicKey
+variable {scheme : EthLib.Cryptography.SufCma.Scheme (PermSpec State) Request Message PublicKey
     SecretKey Signature}
-  {scheme' : Scheme Seed PublicKey SecretKey Message (Option Signature) Forgery}
+  {scheme' : Scheme Seed PublicKey SecretKey Request' (Option Signature) Forgery}
+  {requestOf : Request' → Request}
   {forgeryOf : Forgery → EthLib.Cryptography.SufCma.Forgery Message Signature}
 
-/-- The statement's game is EthLib's, as computations over the model's oracles. -/
-theorem forgeryGame_eq_ethLib (h : RunsEthLib scheme scheme' forgeryOf)
+/-- The statement's game is EthLib's game of the relabelled adversary. -/
+theorem forgeryGame_eq_ethLib (h : RunsEthLib scheme scheme' requestOf forgeryOf)
     (adversary : PublicKey →
-      OracleComp (RandomPermutationOracles + (Message →ₒ Option Signature)) Forgery) :
+      OracleComp (RandomPermutationOracles + (Request' →ₒ Option Signature)) Forgery) :
     forgeryGame scheme' adversary =
-      simulateQ ethLibOracles
-        (EthLib.Cryptography.SufCma.game scheme (toEthLibAdversary forgeryOf adversary)) := by
+      EthLib.Cryptography.SufCma.game scheme (toEthLibAdversary requestOf forgeryOf adversary) := by
   unfold EthLib.Cryptography.SufCma.game
-  rw [simulateQ_bind, h.keyGen]
+  rw [h.keyGen]
   unfold forgeryGame
   rw [bind_assoc]
   refine bind_congr fun seed => ?_
@@ -208,67 +186,65 @@ theorem forgeryGame_eq_ethLib (h : RunsEthLib scheme scheme' forgeryOf)
   obtain ⟨pk, sk⟩ := keys
   obtain ⟨signer, hsign, hsign'⟩ := h.sign sk
   dsimp only
-  rw [EthLib.Cryptography.SufCma.gameAfterKeys_of_sign_eq _ _ _ _ signer hsign, simulateQ_bind]
-  change (simulateQ (phaseOraclesStatement (scheme'.sign sk)) (adversary pk)).run >>= _ = _
-  change _ = simulateQ ethLibOracles (simulateQ (phaseOraclesEthLib signer) _).run >>= _
-  have hmain : (toEthLibAdversary forgeryOf adversary).main pk =
-      forgeryOf <$> simulateQ leanVmOracles (adversary pk) := rfl
-  rw [hmain, simulateQ_map, WriterT.run_map, simulateQ_map,
-    simulateQ_ethLibOracles_phase signer (scheme'.sign sk) hsign', bind_map_left]
+  rw [EthLib.Cryptography.SufCma.gameAfterKeys_of_sign_eq _ _ _ _ signer hsign]
+  change (simulateQ (phaseOraclesStatement (scheme'.sign sk)) (adversary pk)).run >>= _ =
+    (simulateQ (phaseOraclesEthLib signer) _).run >>= _
+  have hmain : (toEthLibAdversary requestOf forgeryOf adversary).main pk =
+      forgeryOf <$> simulateQ (relabelQueries requestOf) (adversary pk) := rfl
+  rw [hmain, simulateQ_map, WriterT.run_map,
+    run_simulateQ_phaseOraclesEthLib requestOf signer (scheme'.sign sk) hsign', Functor.map_map,
+    bind_map_left]
   refine bind_congr fun x => ?_
   obtain ⟨forgery, log⟩ := x
   dsimp only
   unfold EthLib.Cryptography.SufCma.checkForgery
-  rw [simulateQ_bind, h.verify pk forgery]
+  rw [h.verify pk forgery]
   refine bind_congr fun verified => ?_
-  rw [simulateQ_pure, h.winningCondition]
+  rw [h.winningCondition]
 
 omit [DecidableEq Message] [DecidableEq Signature] in
 /-- **The adversary's permutation calls**: bounded in the statement's game, so in EthLib's. -/
 theorem isQueryBoundP_toEthLibAdversary_hash
     {adversary : PublicKey →
-      OracleComp (RandomPermutationOracles + (Message →ₒ Option Signature)) Forgery}
+      OracleComp (RandomPermutationOracles + (Request' →ₒ Option Signature)) Forgery}
     {pk : PublicKey} {q : ℕ} (hq : QueryCostAtMost (adversary pk) adversaryPermutationCost q) :
-    IsQueryBoundP ((toEthLibAdversary forgeryOf adversary).main pk)
-      (EthLib.Cryptography.SufCma.IsAdversaryHash (PermSpec State) Message Signature) q := by
+    IsQueryBoundP ((toEthLibAdversary requestOf forgeryOf adversary).main pk)
+      (EthLib.Cryptography.SufCma.IsAdversaryHash (PermSpec State) Request Signature) q := by
   refine (isQueryBoundP_map_iff _ _ _).2 (IsQueryBoundP.simulateQ_of_step
-    (p := SignatureAlg.IsHashQuery (hs := permutationOracleSpec State)
-      (M := Message) (S := Option Signature))
+    (p := SignatureAlg.IsHashQuery (hs := PermSpec State) (M := Request') (S := Option Signature))
     (isQueryBoundP_of_queryCostAtMost _ adversaryPermutationCost ?_ hq) ?_ ?_)
   · rintro ((n | (x | y)) | r) <;> rfl
-  · rintro ((n | (x | y)) | r) hp <;> simp_all [leanVmOracles, SignatureAlg.IsHashQuery]
-  · rintro ((n | (x | y)) | r) hp <;> simp_all [leanVmOracles, SignatureAlg.IsHashQuery]
+  · rintro ((n | (x | y)) | r) hp <;> simp_all [relabelQueries, SignatureAlg.IsHashQuery]
+  · rintro ((n | (x | y)) | r) hp <;> simp_all [relabelQueries, SignatureAlg.IsHashQuery]
 
 omit [DecidableEq Message] [DecidableEq Signature] in
 /-- **The adversary's signing requests**: bounded in the statement's game, so in EthLib's. -/
 theorem isQueryBoundP_toEthLibAdversary_request
     {adversary : PublicKey →
-      OracleComp (RandomPermutationOracles + (Message →ₒ Option Signature)) Forgery}
+      OracleComp (RandomPermutationOracles + (Request' →ₒ Option Signature)) Forgery}
     {pk : PublicKey} {n : ℕ} (hn : QueryCostAtMost (adversary pk) signingRequestCost n) :
-    IsQueryBoundP ((toEthLibAdversary forgeryOf adversary).main pk)
-      (EthLib.Cryptography.SufCma.IsAdversaryRequest (PermSpec State) Message Signature) n := by
+    IsQueryBoundP ((toEthLibAdversary requestOf forgeryOf adversary).main pk)
+      (EthLib.Cryptography.SufCma.IsAdversaryRequest (PermSpec State) Request Signature) n := by
   refine (isQueryBoundP_map_iff _ _ _).2 (IsQueryBoundP.simulateQ_of_step
-    (p := SignatureAlg.IsSignQuery (hs := permutationOracleSpec State)
-      (M := Message) (S := Option Signature))
+    (p := SignatureAlg.IsSignQuery (hs := PermSpec State) (M := Request') (S := Option Signature))
     (isQueryBoundP_of_queryCostAtMost _ signingRequestCost ?_ hn) ?_ ?_)
   · rintro ((n | (x | y)) | r) <;> rfl
-  · rintro ((n | (x | y)) | r) hp <;> simp_all [leanVmOracles, SignatureAlg.IsSignQuery]
-  · rintro ((n | (x | y)) | r) hp <;> simp_all [leanVmOracles, SignatureAlg.IsSignQuery]
+  · rintro ((n | (x | y)) | r) hp <;> simp_all [relabelQueries, SignatureAlg.IsSignQuery]
+  · rintro ((n | (x | y)) | r) hp <;> simp_all [relabelQueries, SignatureAlg.IsSignQuery]
 
 /-- **An EthLib bound is the statement's.** If the statement's scheme runs EthLib's scheme's
 algorithms, EthLib's bound in its random-permutation model, at a slack at most `slack'`, is the
-statement's bound in leanVM's model, at the same signature limit and bits. -/
-theorem stronglyUnforgeable_of_ethLib (h : RunsEthLib scheme scheme' forgeryOf)
+statement's bound, at the same signature limit and bits. -/
+theorem stronglyUnforgeable_of_ethLib (h : RunsEthLib scheme scheme' requestOf forgeryOf)
     {maxSignings slack slack' bits : ℕ}
     (hEthLib : EthLib.Cryptography.SufCma.StronglyUnforgeable scheme
       (EthLib.Cryptography.SufCma.randomPermutationModel State) maxSignings slack bits)
     (hslack : slack ≤ slack') :
     StronglyUnforgeable scheme' maxSignings slack' bits := by
   intro q adversary hq hn
-  -- The statement's game is EthLib's game of the relabelled adversary, run in EthLib's model.
-  have hmodel := runWithRandomPermutation_simulateQ_ethLibOracles
-    (EthLib.Cryptography.SufCma.game scheme (toEthLibAdversary forgeryOf adversary))
-  rw [forgeryGame_eq_ethLib h, (EvalDistEq.of_evalDist_eq hmodel).prEvent_eq (fun b => b = true),
+  -- The statement's run is EthLib's run in its random-permutation model.
+  rw [forgeryGame_eq_ethLib h, runWithRandomPermutation,
+    ← EthLib.Cryptography.SufCma.runIn_randomPermutationModel,
     ← EthLib.Cryptography.SufCma.advantage]
   refine (hEthLib q _ (fun pk => isQueryBoundP_toEthLibAdversary_hash (hq pk))
     (fun pk => isQueryBoundP_toEthLibAdversary_request (hn pk))).trans ?_

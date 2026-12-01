@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Whir.CHonFields2
 public import LeanVM.Guest.B1.Whir.CHonStaticAll
 public import LeanVM.Guest.B1.Whir.CHonMemFin
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # OsHonest's simpler fields
@@ -47,7 +47,7 @@ theorem oq_hsBits (sh : OqShape) : sh.oq.hsBits = sh.hsBits := rfl
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Lanes4} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR

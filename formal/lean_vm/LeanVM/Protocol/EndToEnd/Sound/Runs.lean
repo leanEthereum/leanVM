@@ -16,7 +16,7 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Runs of the compiled verifier
@@ -36,14 +36,14 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest256` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest
+/- The enumeration of `Lanes4` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
 
 /-! ## The extracted history of an accepted run -/
 
 section XRun
 
-variable (H : Bytes → Option Digest256) (F : State → Option State)
+variable (H : Bytes → Option Lanes4) (F : State → Option State)
 
 /-- **The extracted history of a compiled run is a run of the program**: it extends the
 starting history by a history along which the program returns the run's value, and every

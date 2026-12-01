@@ -7,6 +7,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`'s readers, off the sites
 
@@ -142,14 +144,14 @@ theorem gpow_four_zero (a : K) : a * addressOfIndex (4 * 0) = a := by
   rw [Nat.mul_zero, pow_zero, mul_one]
 
 /-- The DA digest of slot `k` of the digests at `p` (`daDigestAt`). -/
-def daDigestR (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) : Digest256 :=
+def daDigestR (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) : Lanes4 :=
   Main.digestOfCells (wordR d L (p.limb 0 * addressOfIndex (2 * k)))
     (wordR d L (p.limb 0 * addressOfIndex (2 * k + 1)))
 
 /-! ## The seed and the statement -/
 
 /-- **The seed** (`decSeed`). -/
-def decSeedR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : Digest256 :=
+def decSeedR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : Lanes4 :=
   Main.digestOfCells (mw T d L (val% «main» "fs_seed[0]")) (mw T d L (val% «main» "fs_seed[1]"))
 
 /-- **The statement** (`decStmt`). -/

@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.VerifySub.C.Hon
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Bits.GrindFwd
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The own buffers and the oracle
 
@@ -45,7 +47,7 @@ theorem vs_count_eq_gen {n : ℕ} (_h : n < 2 ^ 64) : Hints.count n = gen ^ n :=
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- The ring map's coefficients. -/
 noncomputable def ctab : List E :=
@@ -74,7 +76,7 @@ theorem bases_length : ∀ (b : ℕ) (sizes : List ℕ), (bases b sizes).length 
   | b, s :: sizes => by simp [bases, bases_length (b + s) sizes]
 
 /-- **The own buffers at the bump allocator's positions.** -/
-theorem vs_own_mem {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+theorem vs_own_mem {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
     (b : ℕ) {i : ℕ} (hi : i < 15) :
     ((bases b (vsSizes)).getD i 0, S.ownW.getD i []) ∈ bufL b (vsSizes) S.ownW := by
   have hl : (bases b (vsSizes)).length = 15 := by rw [bases_length]; rfl

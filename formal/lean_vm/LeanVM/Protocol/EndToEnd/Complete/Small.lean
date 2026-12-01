@@ -10,7 +10,7 @@ module
 import LeanVM.Protocol.EndToEnd.Completeness
 public import Statement.LeanVm
 import LeanVM.Facts.Verifier
-import Statement.Keccak
+import Statement.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.WithHash
@@ -19,7 +19,7 @@ import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Protocol.EndToEnd.Sound.Moves
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Completeness for executions within the budget
@@ -170,7 +170,7 @@ open Classical in
 and the permutation `F`, of a witness for `t` at rate `ρ` (`HonestFor`, chosen classically);
 `none` when there is none, or when a proof-of-work search finds no nonce below `fuel`. A
 specification. -/
-noncomputable def honestProofOf (H : Bytes → Digest256) (F : State → State) (prog : LeanIsaProgram)
+noncomputable def honestProofOf (H : Bytes → Lanes4) (F : State → State) (prog : LeanIsaProgram)
     (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : Option Proof :=
   if h : ∃ w s, HonestFor prog input t ρ w s then
     prove H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
@@ -180,7 +180,7 @@ noncomputable def honestProofOf (H : Bytes → Digest256) (F : State → State) 
 
 /-- **The honest proof is accepted**, for every hash function and permutation: whenever the
 honest prover outputs a proof, the verifier accepts it. -/
-theorem verify_honestProofOf (H : Bytes → Digest256) (F : State → State) {prog :
+theorem verify_honestProofOf (H : Bytes → Lanes4) (F : State → State) {prog :
     LeanIsaProgram}
     {input : PublicInput} {t : Execution prog} {ρ fuel : ℕ} {proof : Proof}
     (h : honestProofOf H F prog input t ρ fuel = some proof) :
@@ -201,7 +201,7 @@ verifier program asks for finds a nonce below `fuel`. -/
 theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
-    (hρ : validRate ρ) (H : Bytes → Digest256) (F : State → State) (fuel : ℕ)
+    (hρ : validRate ρ) (H : Bytes → Lanes4) (F : State → State) (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
           some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
@@ -218,7 +218,7 @@ a proof, and the verifier accepts it, for every hash function and permutation. -
 theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
     (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ completeMu)
-    (hρ : validRate ρ) (H : Bytes → Digest256) (F : State → State) (fuel : ℕ)
+    (hρ : validRate ρ) (H : Bytes → Lanes4) (F : State → State) (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
           some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :

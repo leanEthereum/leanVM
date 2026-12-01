@@ -10,6 +10,8 @@ public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # A path's siblings are the hint generator's
 
@@ -25,9 +27,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 @[expose] public section
 
 /-- **The generator's steps**: level `l`'s index, node and sibling. -/
-theorem climbSteps_fst : ∀ (ss : List Digest256) (idx : ℕ) (node : Digest256),
+theorem climbSteps_fst : ∀ (ss : List Lanes4) (idx : ℕ) (node : Lanes4),
     (Hints.climbSteps idx node ss).1 = (List.range ss.length).map fun l =>
-      (idx / 2 ^ l, climbD node idx (ss.take l), ss.getD l (Vector.replicate 4 0))
+      (idx / 2 ^ l, climbD node idx (ss.take l), ss.getD l ⟨0, 0, 0, 0⟩)
   | [], _, _ => rfl
   | s :: ss, idx, node => by
     simp only [Hints.climbSteps, List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map]
@@ -39,7 +41,7 @@ theorem climbSteps_fst : ∀ (ss : List Digest256) (idx : ℕ) (node : Digest256
       Nat.div_div_eq_div_mul, pow_succ']
 
 /-- **`climbD` reads the position's low bits only.** -/
-theorem climbD_mod : ∀ (ss : List Digest256) (x : Digest256) (q q' : ℕ),
+theorem climbD_mod : ∀ (ss : List Lanes4) (x : Lanes4) (q q' : ℕ),
     q % 2 ^ ss.length = q' % 2 ^ ss.length → climbD x q ss = climbD x q' ss
   | [], _, _, _, _ => rfl
   | s :: ss, x, q, q', h => by
@@ -54,7 +56,7 @@ theorem climbD_mod : ∀ (ss : List Digest256) (x : Digest256) (q q' : ℕ),
 
 /-- **A path's sibling cells are the generator's steps**: the first `pd` levels of the path from
 leaf `q` of a depth-`D` tree, `pd ≤ D`. -/
-theorem pathCells_eq_steps {D pd q : ℕ} (leaf : Digest256) (path : List Digest256) (hl : pd ≤ path.length) :
+theorem pathCells_eq_steps {D pd q : ℕ} (leaf : Lanes4) (path : List Lanes4) (hl : pd ≤ path.length) :
     (List.range (2 * pd)).map (pathCell (path.take pd)) =
       ((Hints.climbSteps (2 ^ D + q) leaf path).1.take pd).flatMap Hints.stepSibling := by
   rw [climbSteps_fst, ← List.map_take, List.take_range, min_eq_left hl, List.flatMap_map,

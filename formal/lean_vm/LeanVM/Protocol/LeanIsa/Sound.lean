@@ -12,7 +12,7 @@ public import LeanVM.Arithmetization.Soundness.Bus
 public import LeanVM.Protocol.LeanIsa.Bus
 import LeanVM.Protocol.LeanIsa.Read
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccakF_eq_halves)
 
 /-!
 # The adaptor, soundness
@@ -37,7 +37,7 @@ from admissibility, or from how the witness is read:
   is derived, the second segment of the middle state `QKECCAK` commits for the row
   (`column_outCol`). The Keccak clause says every middle state is the first segment of its input
   state, so an output lane is the permutation of the input lanes (`column_outCol_of_aux`,
-  `keccakF_eq_segments`). The permutation is proved, not assumed.
+  `keccakF_eq_halves`). The permutation is proved, not assumed.
 
 `satisfiedByB_witnessOf` gives every conjunct but the `KECCAK` validity; `satisfiedBy_witnessOf`
 adds it.

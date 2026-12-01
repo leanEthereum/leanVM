@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.LevelRun
 public import LeanVM.Guest.B1.Whir.TailRun
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State Lanes4 keccak256ToLanes)
 
 /-!
 # The final level's run (V: `whirLevels`, the `[]` arm)
@@ -30,7 +30,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 theorem runsWith_require {c : Prop} [Decidable c] (hc : c) (s : Fs)
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     RunsWith (VerifierProgram.require c) s [] [] roots () s roots := by
   have h := runsWith_ret () s roots
   simpa [VerifierProgram.require, hc, VerifierProgram.pure_eq] using h
@@ -46,7 +46,7 @@ theorem squeezeN_mk (cap : List E) (n : ℕ) :
 
 /-- **The final level after its folds runs** (`levelLast`). -/
 theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ)) {root : Digest256}
+    (rounds : List FoldRound) (F : Fs) (R : List (Lanes4 × ℕ × ℕ)) {root : Lanes4}
     {height width : ℕ} (hi : R[index]? = some (root, height, width))
     (fold : List E) (hfl : fold.length = 2 ^ (logN - s.alphas.length) + level.fold) (nn : E)
     (hb1 : Whir.queryGrindingBits ≠ 0)
@@ -60,7 +60,8 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
         (sqCount (128 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
     (os : List Opening) (hl : os.length = qs.length)
     (hopen : ∀ k (hk : k < qs.length) (ho : k < os.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width qs[k] os[k]) = true)
+      Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width qs[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = qs)
     (hreq : ∀ k (hk : k < qs.length) (ho : k < os.length),
       foldRow (specLanes index os[k].leaf) (K.ofBits qs[k]) rounds =

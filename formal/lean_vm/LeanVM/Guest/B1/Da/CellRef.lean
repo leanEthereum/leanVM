@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Da.Interface
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Source
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `da_verify_cell`, from its source
 
@@ -86,7 +88,7 @@ def wsOf (ρ : CellName → E) : List E :=
 are the symbols' digest and their dot product with the weights. -/
 theorem cellRef_sat {rd : Reader} {ρ : CellName → E} (h : Cmd.SatList rd ρ cellRef.body) :
     ReadsAt rd (ρ .lvals) (wsOf ρ) ∧ cellRef.rets.map (Tm.eval ρ) =
-      digestCells (keccak256 ((symsOf ρ).flatMap E.toBytes)) ++
+      digestCells (keccak256ToLanes ⟨((symsOf ρ).flatMap E.toBytes).toArray⟩) ++
         [((List.range LeanDa.cellSymbols).map fun e ↦
           (wsOf ρ).getD e 0 * (symsOf ρ).getD e 0).sum] := by
   rw [cellRef, Cmd.satList_append, Cmd.satList_unroll,
@@ -94,7 +96,8 @@ theorem cellRef_sat {rd : Reader} {ρ : CellName → E} (h : Cmd.SatList rd ρ c
   refine ⟨fun k hk => ?_, ?_⟩
   · simpa [Cmd.SatList, Cmd.Sat, Tm.eval, wsOf] using
       h.1 k (Nat.zero_le _) (by simpa [wsOf] using hk)
-  · have hd : [ρ (.out 0), ρ (.out 1)] = digestCells (keccak256 ((symsOf ρ).flatMap E.toBytes)) :=
+  · have hd : [ρ (.out 0), ρ (.out 1)]
+      = digestCells (keccak256ToLanes ⟨((symsOf ρ).flatMap E.toBytes).toArray⟩) :=
       h.2.2
     rw [← hd]
     simp only [cellRef, List.map_cons, List.map_nil, Tm.eval, eval_dotTm, List.cons_append,
@@ -109,7 +112,7 @@ private def cellVal (lv : E) (syms ws : List E) : CellName → E
   | .w e => ws.getD e 0
   | .state b c => if h : c < 13 then
       spongeSt (padCells syms (16 * syms.length)) (blocks syms.length) b ⟨c, h⟩ else 0
-  | .out j => (digestCells (keccak256 (syms.flatMap E.toBytes))).getD j 0
+  | .out j => (digestCells (keccak256ToLanes ⟨(syms.flatMap E.toBytes).toArray⟩)).getD j 0
 
 /-- **An honest run of `da_verify_cell`'s reference function**: for `128` symbols and the `128`
 weights read at `lv`, a valuation of the names satisfies the commands with the argument `lv`,
@@ -118,7 +121,8 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
     (hsl : syms.length = LeanDa.cellSymbols) (hr : ReadsAt rd lv ws)
     (hwl : ws.length = LeanDa.cellSymbols) :
     ∃ ρ : CellName → E, cellRef.params.map ρ = [lv] ∧ Cmd.SatList rd ρ cellRef.body ∧
-      cellRef.rets.map (Tm.eval ρ) = digestCells (keccak256 (syms.flatMap E.toBytes)) ++
+      cellRef.rets.map (Tm.eval ρ)
+        = digestCells (keccak256ToLanes ⟨(syms.flatMap E.toBytes).toArray⟩) ++
         [((List.range LeanDa.cellSymbols).map fun e ↦ ws.getD e 0 * syms.getD e 0).sum] ∧
       ∀ j, ρ (.sym j) = syms.getD j 0 := by
   simp only [LeanDa.cellSymbols] at hsl hwl

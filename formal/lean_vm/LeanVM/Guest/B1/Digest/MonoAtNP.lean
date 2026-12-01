@@ -12,6 +12,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccak256ToLanes)
+
 /-!
 # The gap walk, placed with its pops
 
@@ -93,7 +95,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
     (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_mono» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
-      (Returns (digestCells (keccak256 (cellsBytes cells))))
+      (Returns (digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)))
       (fun rd t => monoHonest n t ∧ t.pops coreProgram rd = gapPops o 0 n) (monoB fs n) := by
   intro fp
   simp only [claimBig, bigFramesCap] at hn
@@ -107,7 +109,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
   set b0 := fp + fs fn_idx% «child_claim_list_mono» with hb0
   set chain : E := gen ^ b0 with hchain
   set Own : Main.Layout := [(b0, monoCells (gen ^ rg) (gen ^ eP) o cells a b)] with hOwn
-  set D := keccak256 (cellsBytes cells) with hD
+  set D := keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ with hD
   have hWo : Within Own b0 (15 * (a + b + 1)) := by
     intro q hq; simp only [hOwn, List.mem_singleton] at hq; subst hq
     simp [length_monoCells]
@@ -174,7 +176,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
     · show CompleteAtDTBR fs cert κ mlNames[r]! (Lin ++ Own) _ _ _ _
       rw [mlNames_get hr17]
       have hpre : (cellsBytes (cells.take (68 * (8 * a + b)))).length =
-          rate * (8 * (8 * a + b)) := by
+          RATE_256 * (8 * (8 * a + b)) := by
         rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
         show 16 * (68 * (8 * a + b)) = 136 * (8 * (8 * a + b)); ring
       have := mlc_completeAtBP fs cert hr17 (Lin := Lin ++ Own) (rP := b0 + 15 * (a + b))

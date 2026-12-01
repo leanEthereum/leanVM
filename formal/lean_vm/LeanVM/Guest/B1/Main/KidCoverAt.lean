@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Digest.Statement
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # A child's statement digest, placed
 
@@ -42,13 +44,14 @@ theorem sd_pure : coreProgram.PureIn [fn_idx% «statement_digest»] := by
   decide +kernel
 
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
-theorem statementDigest_of_parts {seed : Digest256} {s : NodeStatement}
-    {s0 s1 x0 x1 y0 y1 d0 d1 : E} {defer : List E} (hseed : digestBytes seed = cellsBytes [s0, s1])
-    (hx : digestBytes (claimListDigest xmssPublicKeyBytes s.claims.xmss) = cellsBytes [x0, x1])
-    (hs : digestBytes (claimListDigest sphincsPublicKeyBytes s.claims.sphincs) = cellsBytes [y0, y1])
-    (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
+theorem statementDigest_of_parts {seed : Lanes4} {s : NodeStatement}
+    {s0 s1 x0 x1 y0 y1 d0 d1 : E} {defer : List E} (hseed : seed.bytes.toList = cellsBytes [s0, s1])
+    (hx : (claimListDigest xmssPublicKeyBytes s.claims.xmss).bytes.toList = cellsBytes [x0, x1])
+    (hs : (claimListDigest sphincsPublicKeyBytes s.claims.sphincs).bytes.toList = cellsBytes [y0, y1])
+    (hda : s.claims.daDigest.bytes.toList = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.cells = defer) :
-    statementDigest seed s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
+    statementDigest seed s = keccak256ToLanes
+      ⟨(stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer).toArray⟩ := by
   unfold statementDigest statementPreimage stmtBytes
   rw [hseed, hx, hs, hda, hdef,
     show cellsBytes [s0, s1, x0, x1, y0, y1, d0, d1] = cellsBytes [s0, s1] ++ cellsBytes [x0, x1] ++

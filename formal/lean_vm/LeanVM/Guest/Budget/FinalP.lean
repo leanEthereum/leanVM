@@ -11,6 +11,8 @@ public import LeanVM.Guest.EndComplete
 public import LeanVM.Guest.B1.Main.MainHonestBR
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main` within the budget, with its pops
 
@@ -45,7 +47,7 @@ def MainCompleteP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree �
 
 /-- **`main`'s callees' entries against their segments of the honest pushes** on the memory `rd`, a loop not
 entered popping `[]`. -/
-structure MainSegs (fs : FnId → ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
+structure MainSegs (fs : FnId → ℕ) (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
     (rd : Reader) : Prop where
   cx : SameStreams (q.px rd) (Hints.listPushes "claims"
     (s.claims.xmss.map fun c ↦ Hints.claimCells (xmssRoot c) (xmssParam c) c.2))

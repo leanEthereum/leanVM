@@ -10,7 +10,9 @@ public import LeanVM.Guest.B1.Opening.QueriesRow
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.MerkleLeaf
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks)
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF RATE_256)
 
 /-!
 # A query's leaf hash (`opening_query`)
@@ -58,23 +60,23 @@ structure LeafShape (s : Oq) : Prop where
   last : s.lc = s.ncells + 1 ∨ s.lc = s.ncells
   mid : ∀ k, k + 1 < s.B → 17 * k / 2 + 8 < s.ncells
   read : padRead (16 * s.ncells) = s.lc + 1
-  w80 : (rate * (16 * s.ncells / rate + 1) - 1) / 16 = s.lc
-  w80c : byteCell (rate * (16 * s.ncells / rate + 1) - 1) 0x80 = oqW80 s
+  w80 : (RATE_256 * (16 * s.ncells / RATE_256 + 1) - 1) / 16 = s.lc
+  w80c : byteCell (RATE_256 * (16 * s.ncells / RATE_256 + 1) - 1) 0x80 = oqW80 s
   pad1 : byteCell (16 * s.ncells) 1 = word 1 0
   w81 : oqW81 s = word 1 0 + oqW80 s
 
 theorem leafShape_of (s : Oq) (hs : s.RowShape) : LeafShape s := by
   have key : (s.ncells = 32 ∧ s.B = 4) ∨ (s.ncells = 16 ∧ s.B = 2) := by
     rcases hs with ⟨hb, hI⟩ | ⟨hb, hI⟩
-    · left; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, rate]
-    · right; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, rate]
-  have hB : s.B = 16 * s.ncells / rate + 1 := rfl
+    · left; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, RATE_256]
+    · right; simp [Oq.B, Oq.ncells, Oq.I, hb, hI, RATE_256]
+  have hB : s.B = 16 * s.ncells / RATE_256 + 1 := rfl
   rcases key with ⟨hn, hB'⟩ | ⟨hn, hB'⟩
   all_goals
     refine ⟨by omega, by simp [Oq.lc, hB', hn], fun k hk => by
       have hk' : k < 4 := by omega
       interval_cases k <;> omega, ?_, ?_, ?_, ?_, ?_⟩
-    all_goals simp only [hn, rate, oqW80, oqW81, padRead, byteCell, hB', Oq.lc]
+    all_goals simp only [hn, RATE_256, oqW80, oqW81, padRead, byteCell, hB', Oq.lc]
     all_goals norm_num
   all_goals (rw [word, word, word, add_limbs]; congr 1)
 
@@ -238,7 +240,7 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {b pr kL : ℕ} {row : List K} {
     · rfl
     · simp only [O', Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, oqLeafO]
       exact (hblk k (by omega) c (by simp [oqOutN, show k + 1 ≠ s.B by omega])).symm
-  have hB : 16 * s.ncells / rate + 1 = s.B := rfl
+  have hB : 16 * s.ncells / RATE_256 + 1 = s.B := rfl
   have hcg : ∀ m < s.ncells, cs.getD m 0 = σ (.n (oqPk s b m)) := fun m hm => (hpk m hm).symm
   -- the cell a block reads, by where it lies
   have hpos : ∀ k, k + 1 < s.B + 1 → ∀ c < 9, 17 * k / 2 + c < s.ncells ∨
@@ -254,7 +256,7 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {b pr kL : ℕ} {row : List K} {
   have key := keccak_final_digest (cells := cs) (len := 16 * s.ncells) (pre := []) (n := 0)
     (I := oqLeafI s b pr kL σ) (O := O') (by rfl) (by rw [hcl])
     (getD_cellsBytes_of_le (by rw [hcl]))
-    (by funext c; simp [O', absorbChunks, cellsOfState_zero])
+    (by funext c; simp [O', absorbBlocks, cellsOfState_zero])
     (by
       intro k hk c hc
       rw [hB] at hk

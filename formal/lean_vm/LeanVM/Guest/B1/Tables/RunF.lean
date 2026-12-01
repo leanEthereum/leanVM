@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Protocol.WithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # Runs on the carried sponge, split
@@ -40,7 +40,7 @@ structure TSt where
   ground : Option E
   stream : List E
   openings : List (List Opening)
-  roots : List (Digest256 × ℕ × ℕ)
+  roots : List (Lanes4 × ℕ × ℕ)
 
 /-- The Spec's sponge `sp` is the one the guest carries as `s`, with the ground challenge `g`. -/
 def TCar (s : Fs) (g : Option E) (sp : Sponge) : Prop :=
@@ -76,7 +76,8 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width), phase :: rest =>
-      match Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
+      match Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root
+          height width ps phase) with
       | some rows => runT (k rows) { s with openings := rest }
       | none => none
     | _, _ => none
@@ -194,7 +195,8 @@ theorem runT_frame {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -302,7 +304,8 @@ theorem runId_of_runT {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -413,7 +416,8 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
       | nil => simp [hr, pure] at h
       | cons phase rest =>
         simp only [hr] at h ⊢
-        cases ho : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases ho : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none =>
           simp only [Id.run] at ho
@@ -479,7 +483,8 @@ theorem runT_roots {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (a : α
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -551,7 +556,7 @@ ground challenge `g'`, on any rest of the stream, openings and roots. `RunsTo` i
 def RunsG {α : Type} (p : VerifierProgram α) (s : Fs) (g : Option E) (xs : List E) (a : α)
     (s' : Fs) (g' : Option E) : Prop :=
   ∀ sp : Sponge, TCar s g sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, TCar s' g' sp' ∧
+    (roots : List (Lanes4 × ℕ × ℕ)), ∃ sp' : Sponge, TCar s' g' sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 /-- `RunsTo` from a carried sponge to a sponge carried with the ground challenge `g`. -/

@@ -11,7 +11,7 @@ public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.B1.Common.Basic
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF RATE_256 keccak256ToLanes)
 
 /-!
 # The sponge, as commands
@@ -43,7 +43,7 @@ variable {X : Type}
 def padTail (m : Nat) : List E := (padCells (List.replicate m 0) (16 * m)).drop m
 
 /-- The blocks a message of `m` cells takes. -/
-def blocks (m : Nat) : Nat := 16 * m / rate + 1
+def blocks (m : Nat) : Nat := 16 * m / RATE_256 + 1
 
 /-- `a + P`, as the compiler emits it: `a` itself where the padded cell `P` is the constant zero
 (`sponge_xor`). -/
@@ -108,7 +108,7 @@ def spongeSt (P : List E) (B : Nat) : Nat → Fin 13 → E
 theorem spongeSt_digest (cs : List E) :
     (spongeSt (padCells cs (16 * cs.length)) (blocks cs.length) (blocks cs.length) 0,
       spongeSt (padCells cs (16 * cs.length)) (blocks cs.length) (blocks cs.length) 1) =
-      digestHalves (keccak256 (cellsBytes cs)) := by
+      digestHalves (keccak256ToLanes ⟨(cellsBytes cs).toArray⟩) := by
   have h := keccak_final_digest (pre := []) (n := 0) (cells := cs) (len := 16 * cs.length)
     (I := fun b => blockIn (padCells cs (16 * cs.length)) b
       (spongeSt (padCells cs (16 * cs.length)) (blocks cs.length) b))
@@ -126,12 +126,12 @@ private theorem modify_append_ge {α : Type} (r : List α) (f : α → α) :
 
 theorem padCells_eq (cs : List E) : padCells cs (16 * cs.length) = cs ++ padTail cs.length := by
   have h1 : cs.length ≤ 16 * cs.length / 16 := by omega
-  have h2 : cs.length ≤ (rate * (16 * cs.length / rate + 1) - 1) / 16 := by simp only [rate]; omega
+  have h2 : cs.length ≤ (RATE_256 * (16 * cs.length / RATE_256 + 1) - 1) / 16 := by simp only [RATE_256]; omega
   have e : ∀ l : List E, l.length = cs.length → padCells l (16 * cs.length) = l ++
       ((List.replicate (padRead (16 * cs.length) - cs.length) 0).modify
         (16 * cs.length / 16 - cs.length) (· + byteCell (16 * cs.length) 1)).modify
-          ((rate * (16 * cs.length / rate + 1) - 1) / 16 - cs.length)
-          (· + byteCell (rate * (16 * cs.length / rate + 1) - 1) 0x80) := fun l hl => by
+          ((RATE_256 * (16 * cs.length / RATE_256 + 1) - 1) / 16 - cs.length)
+          (· + byteCell (RATE_256 * (16 * cs.length / RATE_256 + 1) - 1) 0x80) := fun l hl => by
     rw [padCells, xorByte, xorByte, hl, modify_append_ge _ _ _ (hl ▸ h1), modify_append_ge _ _ _ (by
       simpa [hl] using h2), hl]
   rw [padTail, e cs rfl, e _ (List.length_replicate ..), List.drop_left' (List.length_replicate ..)]
@@ -192,8 +192,9 @@ theorem satList_sponge {rd : Reader} {ρ : X → E} (st : Nat → Nat → Tm X) 
       (∀ b, 0 < b → b < blocks msg.length → ∀ c : Fin 13, (st b c).eval ρ =
           spongeSt (padCells (msg.map (Tm.eval ρ)) (16 * msg.length)) (blocks msg.length) b c) ∧
         out.map (Tm.eval ρ) =
-          [(digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).1,
-            (digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).2].take out.length := by
+          [(digestHalves (keccak256ToLanes ⟨(cellsBytes (msg.map (Tm.eval ρ))).toArray⟩)).1,
+            (digestHalves (keccak256ToLanes ⟨(cellsBytes (msg.map (Tm.eval ρ))).toArray⟩)).2].take
+              out.length := by
   subst hm
   simp only [sponge, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
     KeccakWords, List.length_map, length_spongeIn, true_and, zero_le, forall_const]

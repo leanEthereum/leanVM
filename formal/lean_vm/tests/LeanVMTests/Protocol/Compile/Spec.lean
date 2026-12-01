@@ -5,7 +5,7 @@ import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Compile.SpecRules.Cert
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 -- tests/LeanVMTests/Protocol/Compile/Prover.lean
 section
@@ -51,7 +51,8 @@ def strat : Strategy where
   word := fun _ ↦ word0
 
 /-- The seed of the sponge. -/
-def seed : State := keccakF (seedInput (keccak256 [0x6c, 0x65, 0x61, 0x6e]) default)
+def seed : State := keccakF
+  (seedInput ((fun b ↦ keccak256ToLanes ⟨b.toArray⟩) [0x6c, 0x65, 0x61, 0x6e]) default)
 
 /-! ## Interactive completeness -/
 
@@ -129,11 +130,13 @@ theorem grindThenSample (bits : ℕ) : GrindThenSample (prog bits) :=
 /-! ## The honest proof is accepted -/
 
 /-- The honest proof with a three-bit proof of work and a search of at most 1000 nonces. -/
-def proof? : Option Proof := prove keccak256 keccakF (prog 3) strat seed 1000
+def proof? : Option Proof :=
+  prove (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF (prog 3) strat seed 1000
 
 /-- Accept a possibly missing proof. -/
 def accepts (bits : ℕ) : Option Proof → Bool
-  | some π => runProofWithHash (m := Id) keccak256 keccakF (prog bits) seed π
+  | some π => runProofWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+    (prog bits) seed π
   | none => false
 
 #guard proof?.isSome
@@ -143,8 +146,10 @@ def accepts (bits : ℕ) : Option Proof → Bool
 
 /-- Completeness at Keccak: every proof the prover produces is accepted. -/
 theorem proof_accepted {π : Proof} (h : proof? = some π) :
-    runProofWithHash (m := Id) keccak256 keccakF (prog 3) seed π = true :=
-  runProof_prove keccak256 keccakF (prog 3) strat seed 1000 (grindThenSample 3) (complete 3)
+    runProofWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF (prog 3) seed π
+      = true :=
+  runProof_prove (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF (prog 3) strat seed 1000
+    (grindThenSample 3) (complete 3)
     (shaped 3) h
 
 /-! ## The nonce is the smallest that passes -/
@@ -185,7 +190,7 @@ def mapOpening (f : Opening → Opening) (π : Proof) : Proof :=
 
 /- A tampered sibling. -/
 #guard !accepts 3 (proof?.map (mapOpening fun o ↦
-  { o with path := o.path.modifyHead fun d ↦ d.set 0 (d[0] + 1) }))
+  { o with path := o.path.modifyHead fun d ↦ { d with w0 := d.w0 + 1 } }))
 
 /- The other row in place of the opened one, with the opened row's path. -/
 #guard !accepts 3 (proof?.map (mapOpening fun o ↦
@@ -198,8 +203,8 @@ def badStrat : Strategy where
   word := fun _ _ ↦ [w 9, w 9]
 
 /- Its honest proof authenticates, and the verdict rejects. -/
-#guard (prove keccak256 keccakF (prog 3) badStrat seed 1000).isSome
-#guard !accepts 3 (prove keccak256 keccakF (prog 3) badStrat seed 1000)
+#guard (prove (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF (prog 3) badStrat seed 1000).isSome
+#guard !accepts 3 (prove (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF (prog 3) badStrat seed 1000)
 
 /- A tampered root scalar. -/
 #guard !accepts 3 (proof?.map fun π ↦ { π with stream := π.stream.modify 1 (· + 1) })
@@ -213,10 +218,10 @@ def badStrat : Strategy where
 /-! ## When the prover fails -/
 
 /- No nonce below the fuel: the three-bit search with no fuel fails. -/
-#guard (prove keccak256 keccakF (prog 3) strat seed 0).isNone
+#guard (prove (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF (prog 3) strat seed 0).isNone
 
 /- A zero-bit proof of work passes at the first nonce, `0`. -/
-#guard accepts 0 (prove keccak256 keccakF (prog 0) strat seed 1)
+#guard accepts 0 (prove (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF (prog 0) strat seed 1)
 
 /-- The search fails exactly when no nonce below the fuel passes. -/
 example (o : Bool) (sp : Sponge) : findNonce keccakF 3 o sp 0 = none :=
@@ -269,7 +274,7 @@ example (b : ℕ) :
       2⁻¹ ^ min b 64 :=
   sum_powOk_div_le b
 
-example : Fintype.card Digest256 = 2 ^ 256 := card_digest
+example : Fintype.card Lanes4 = 2 ^ 256 := EthLib.Cryptography.Hash.Keccak.card_lanes4
 
 example : Fintype.card State = 2 ^ 1600 := card_kstate
 
@@ -284,7 +289,7 @@ example (ℓ : Log) (s : State) :
 
 example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds X) (ℓ : Log) (x :
     Bytes) :
-    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
+    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Lanes4 ≤
       pot D σ P ℓ + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
   step_ineqH D ℓ x
 
@@ -467,7 +472,7 @@ example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.
 example : powOk 70 0 = true := by decide
 
 /-- Extraction from no answers gives the zero row of the width. -/
-example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.replicate w 0 := by
+example (r : Lanes4) (ht w p : ℕ) : extract (lookH []) r ht w p = List.replicate w 0 := by
   have : ¬ ∃ o : Opening, openOneWithHash (m := Option) (lookH []) r ht w p o = some true := by
     rintro ⟨o, ho⟩
     obtain ⟨-, -, ld, hld, -⟩ := (openOne_eq_some_true_iff _ _ _ _ _ _).mp ho

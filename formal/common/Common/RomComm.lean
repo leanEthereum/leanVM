@@ -1,7 +1,6 @@
 module
 
 public import Common.Prob
-public import Common.Defs
 import VCVio.OracleComp.QueryTracking.RandomOracle.CachePartial
 
 @[expose] public section
@@ -16,9 +15,9 @@ sampled random oracle), a hash query whose answer is not used can be moved anywh
 for random oracles: the random function is fixed from the start, and *when* a point is first
 queried does not matter.
 
-Consequences used by the indifferentiability proof: any two steps of the random oracle model
-commute (`romStep_romStep_comm`), a query commutes with any computation that does not use its
-answer (`run_query_bind_comm`), and so do two independent computations (`run_bind_bind_comm`).
+Consequences: any two steps of the random oracle model commute (`romStep_romStep_comm`), a query
+commutes with any computation that does not use its answer (`run_query_bind_comm`), and so do two
+independent computations (`run_bind_bind_comm`).
 -/
 
 open OracleComp OracleSpec MeasureTheory
@@ -28,6 +27,10 @@ namespace Common
 
 variable {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
   [∀ t : hs.Domain, SampleableType (hs.Range t)] {α : Type}
+
+/-- A query of `hs` among coins and `hs`. -/
+abbrev hq (t : ι) : OracleComp (unifSpec + hs) (hs.Range t) :=
+  hs.query t
 
 /-- One step of the lazy random oracle at `t` from the cache `c`: the cached answer, or a fresh
 uniform answer recorded in the cache. -/

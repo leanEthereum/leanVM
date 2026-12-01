@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Opening.Meaning
 public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes)
+
 /-!
 # Climbing at the deployed hash
 
@@ -31,15 +33,13 @@ open LeanVM.Guest.Value.Keccak
 
 /-! ## Digests in cells -/
 
-theorem kBytes_ofLane (w : UInt64) : K.toBytes (K.ofLane w) = wordBytes w := rfl
+theorem kBytes_ofLane (w : UInt64) : K.toBytes (K.ofLane w) = (toLEBytes w).toList := rfl
 
 /-- A digest's two cells are its 32 bytes. -/
-theorem cellsBytes_digestScalars (d : Digest256) :
-    cellsBytes [(digestHalves d).1, (digestHalves d).2] = digestBytes d := by
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [a, b, c, e], _ =>
-    simp [cellsBytes, cellBytes, digestHalves, digestBytes, limb_ofLimbs, kBytes_ofLane]
+theorem cellsBytes_digestScalars (d : Lanes4) :
+    cellsBytes [(digestHalves d).1, (digestHalves d).2] = d.bytes.toList := by
+  rw [Lanes4.bytes_eq_toLEBytes, Vector.toList_append, Vector.toList_append, Vector.toList_append]
+  simp [cellsBytes, cellBytes, digestHalves, limb_ofLimbs, kBytes_ofLane]
 
 /-- Two cells encode a digest. -/
 theorem exists_digest (a b : E) : ∃ d, (a, b) = digestHalves d :=
@@ -58,23 +58,24 @@ theorem hashesPair_digests {l0 l1 r0 r1 p0 p1 : E} (h : HashesPair l0 l1 r0 r1 p
   obtain ⟨dl, hl⟩ := exists_digest l0 l1
   obtain ⟨dr, hr⟩ := exists_digest r0 r1
   refine ⟨dl, dr, hl, hr, ?_⟩
-  rw [hd, hashPair, ← cellsBytes_digestScalars, ← cellsBytes_digestScalars, ← cellsBytes_append]
+  rw [hd, hashPair, show (dl.bytes ++ dr.bytes).toArray = (dl.bytes.toList ++ dr.bytes.toList).toArray
+      by rw [← Vector.toList_append, Vector.toArray_toList], ← cellsBytes_digestScalars, ← cellsBytes_digestScalars, ← cellsBytes_append]
   simp only [Prod.ext_iff] at hl hr
   rw [hl.1, hl.2, hr.1, hr.2]
   rfl
 
 /-! ## `climb` at the deployed hash -/
 
-theorem climbD_nil (x : Digest256) (q : ℕ) : climbD x q [] = x := rfl
+theorem climbD_nil (x : Lanes4) (q : ℕ) : climbD x q [] = x := rfl
 
-theorem climbD_cons (x : Digest256) (q : ℕ) (s : Digest256) (ss : List Digest256) :
+theorem climbD_cons (x : Lanes4) (q : ℕ) (s : Lanes4) (ss : List Lanes4) :
     climbD x q (s :: ss) =
       climbD (if q % 2 = 0 then hashPair x s else hashPair s x) (q / 2) ss := by
   unfold climbD
-  simp only [Compile.climbWithHash]
+  simp only [Compile.climbWithHash, Vector.toArray_toList]
   split <;> rfl
 
-theorem climbD_append (ss ts : List Digest256) (x : Digest256) (q : ℕ) :
+theorem climbD_append (ss ts : List Lanes4) (x : Lanes4) (q : ℕ) :
     climbD x q (ss ++ ts) = climbD (climbD x q ss) (q / 2 ^ ss.length) ts := by
   induction ss generalizing x q with
   | nil => simp [climbD_nil]
@@ -82,7 +83,7 @@ theorem climbD_append (ss ts : List Digest256) (x : Digest256) (q : ℕ) :
     rw [List.cons_append, climbD_cons, climbD_cons, ih, List.length_cons, Nat.div_div_eq_div_mul,
       pow_succ, Nat.mul_comm]
 
-theorem climbD_snoc (cs : List Digest256) (s x : Digest256) (q : ℕ) :
+theorem climbD_snoc (cs : List Lanes4) (s x : Lanes4) (q : ℕ) :
     climbD x q (cs ++ [s]) =
       if q / 2 ^ cs.length % 2 = 0 then hashPair (climbD x q cs) s
       else hashPair s (climbD x q cs) := by

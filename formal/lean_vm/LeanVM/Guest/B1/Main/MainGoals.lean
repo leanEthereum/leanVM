@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Main.MainHonest
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`'s callees on an honest run
 
@@ -25,7 +27,7 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Lanes4) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- `main`'s honest oracle at `fp`. -/

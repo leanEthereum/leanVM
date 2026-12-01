@@ -12,7 +12,7 @@ public import LeanVM.Guest.Batch.Def
 import LeanVM.Guest.B1.Common.Phase
 import LeanVM.Protocol.WithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # Runs on the carried sponge
@@ -98,7 +98,7 @@ theorem prog_bind_eq {α β : Type} (p : VerifierProgram α) (f : α → Verifie
 theorem run_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (st :
     VerifierProgramState) :
     runId (p.bind f) st = (runId p st).bind (fun r => runId (f r.1) r.2) :=
-  runWithHash_bind keccak256 keccakF p f st
+  runWithHash_bind (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF p f st
 
 theorem runsTo_ret {α : Type} (a : α) (s : Fs) : RunsTo (pure a : VerifierProgram α) s [] a s :=
   fun sp h _ _ _ => ⟨sp, h, rfl⟩
@@ -188,9 +188,9 @@ theorem RunsFromG.bind {α β : Type} {p : VerifierProgram α} {f : α → Verif
 /-- The Spec's grind, at any hash and permutation: the nonce absorbed, the permutation, its lane
 `2` checked and its challenge ground (stated over a variable `F`, so that `rfl` cannot unfold
 Keccak-f). -/
-theorem runWithHash_grind (H : List UInt8 → Digest256) (F : State → State) (bits : ℕ)
+theorem runWithHash_grind (H : List UInt8 → Lanes4) (F : State → State) (bits : ℕ)
     {α : Type} (k : VerifierProgram α) (st : State) (p : List (E × ℕ)) (n : E)
-    (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
+    (rest : List E) (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)) :
     Compile.runWithHash (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
       if powOk bits (State.getD (F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
@@ -204,7 +204,7 @@ theorem runWithHash_grind (H : List UInt8 → Digest256) (F : State → State) (
 its lane `2` checked and its challenge ground. -/
 theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     runId (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (State.getD (s.nonceState n) 2) = true then
         runId k ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, rest, os, roots⟩

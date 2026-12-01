@@ -28,6 +28,8 @@ public import LeanVM.Guest.B1.Main.Frames
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `verify_sub` is sound
 
@@ -60,7 +62,7 @@ theorem runsTo_require_true {c : Prop} [Decidable c] (h : c) (s : Fs) :
 `whirOpen` on the batched target and the terminal's check. -/
 theorem runsWith_stacked {m lir : ℕ} {claims : List StackClaim} (hlen : claims.length ≤ 512)
     {s s1 s2 : Fs} {lam : E} (hs : s.squeeze = (lam, s1)) {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {w : Whir.WhirEnd}
+    {os : List (List Opening)} {roots roots' : List (Lanes4 × ℕ × ℕ)} {w : Whir.WhirEnd}
     (hW : Whir.RunsWith (Whir.whirOpen m lir (dot (powers lam claims.length) (claims.map (·.2))))
       s1 xs os roots w s2 roots')
     (hacc : w.Accepts fun x ↦ dot (powers lam claims.length) (claims.map fun c ↦ c.1 x)) :

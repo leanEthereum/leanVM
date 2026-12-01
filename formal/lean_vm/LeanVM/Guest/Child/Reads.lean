@@ -15,7 +15,7 @@ public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.ToMathlib.List
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The stream an accepted proof carries
@@ -157,7 +157,7 @@ end Reads
 /-! ## A run reads at most its reads -/
 
 /-- **A run of a program of `n` reads consumes at most `n` scalars of the stream.** -/
-theorem run_reads (H : Bytes → Id Digest256) (F : State → Id State) :
+theorem run_reads (H : Bytes → Id Lanes4) (F : State → Id State) :
     ∀ {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}, Reads p n Q → ∀ {s : VerifierProgramState} {r
         : α × VerifierProgramState},
       Compile.runWithHash H F p s = some r → ∃ xs, s.stream = xs ++ r.2.stream ∧ xs.length ≤ n := by
@@ -216,7 +216,7 @@ theorem run_reads (H : Bytes → Id Digest256) (F : State → Id State) :
     exact ⟨ys, hys, hl⟩
 
 /-- **An accepted proof's stream has at most the program's reads.** -/
-theorem stream_le_of_runProof (H : Bytes → Id Digest256) (F : State → Id State) {P : VerifierProgram Bool}
+theorem stream_le_of_runProof (H : Bytes → Id Lanes4) (F : State → Id State) {P : VerifierProgram Bool}
     {n : ℕ} {Q : Bool → Prop} (hP : Reads P n Q) {seed : State} {π : Proof}
     (h : runProofWithHash H F P seed π = true) : π.stream.length ≤ n := by
   unfold runProofWithHash at h
@@ -511,7 +511,7 @@ theorem reads_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
     (by unfold tableReads; omega)
 
 /-- **The public-input phase**: one challenge; its claims are on the memory's columns. -/
-theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest256) :
+theorem reads_publicInputPhase (layout : Layout) (publicInput : Lanes4) :
     Reads (publicInputPhase layout publicInput) 0 fun cl ↦ ClaimsShort
         cl := by
   rw [publicInputPhase_eq]
@@ -801,7 +801,7 @@ theorem ladder_reads (μ logInvRate : ℕ) (levels : List Whir.Level)
 nothing. -/
 theorem reads_verifyExecution (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, Reads (ev w p v) 0 fun _ ↦ True)
-    (bytecode : List K) (publicInput : Digest256) :
+    (bytecode : List K) (publicInput : Lanes4) :
     Reads (verifyExecutionClaims ev bytecode publicInput) childReads
       fun _ ↦ True := by
   unfold childReads
@@ -838,7 +838,7 @@ end Phases
 theorem childReads_le : childReads ≤ LeanVM.Guest.Coverage.childStreamCap := by decide
 
 /-- **A proof the deferring verifier accepts has a stream of at most `8192` scalars.** -/
-theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Digest256}
+theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Lanes4}
     {c : BytecodeClaim} {π : Proof} (h : verifyDeferred bytecode iv publicInput c π = true) :
     π.stream.length ≤ LeanVM.Guest.Coverage.childStreamCap := by
   have hP : Reads (deferringVerifierProgram c bytecode publicInput) childReads fun _ ↦ True := by
@@ -846,7 +846,8 @@ theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Digest
     exact Reads.seq (reads_verifyExecution _ (reads_claimedBytecodeValue c) bytecode publicInput)
       (fun _ _ ↦ trivial) le_rfl
   rw [verifyDeferred_eq_withHash] at h
-  exact (stream_le_of_runProof keccak256 keccakF hP h).trans childReads_le
+  exact (stream_le_of_runProof (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF hP h).trans
+    childReads_le
 
 end
 end LeanVM.Guest.Child

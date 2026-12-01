@@ -13,6 +13,8 @@ public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.Exact.FreeMain
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main` on an honest run, every node exact
 
@@ -91,7 +93,7 @@ theorem main_every {m : MainIn} {p : MainPredsR} {rd : Reader} {σ : Val} {bufs 
 
 /-! ## The callees with computed hints -/
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Lanes4) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`MainGoalsRR`'s fields still given in E form**: `main_loop2` (free, its whole-body check too heavy),

@@ -14,6 +14,8 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # What the compiled decoder's end theorem takes from `decode`
 
@@ -77,7 +79,7 @@ theorem length_encode_fin {α : Type} [Encode α] {n : ℕ} (f : Fin n → α) (
 
 theorem length_encode_E (x : E) : (encode x).length = 2 := rfl
 
-theorem length_encode_digest (d : Digest256) : (encode d).length = 4 := by
+theorem length_encode_digest (d : Lanes4) : (encode d).length = 4 := by
   rw [← List.append_nil (encode d), ← flatDigest_eq]
   rfl
 

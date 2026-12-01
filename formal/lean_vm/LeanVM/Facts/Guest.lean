@@ -13,6 +13,8 @@ public import Statement.LeanVmGuest
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Coverage
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 namespace LeanVM.Guest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -37,7 +39,7 @@ noncomputable abbrev bytecode : List K := bytecodeWords guestProgram
 
 /-- The public input a digest is: its four words, the digest's halves in memory words `0` and `1`
 (`PublicInput.ofDigest`). -/
-abbrev publicInputOf (d : Digest256) : PublicInput := PublicInput.ofDigest d
+abbrev publicInputOf (d : Lanes4) : PublicInput := PublicInput.ofDigest d
 
 /-- **A node's work**: what the size of its run grows with. -/
 structure Work where

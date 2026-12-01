@@ -10,11 +10,13 @@ module
 
 public import LeanVM.Wire.Encoding
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The wire encoding: definitions and statements for the proofs
 
 The decoding `Proof.fromBytes π` (`LeanVM.Wire.Encoding`) hashes with
-`keccak256With π`; `fromBytesWithHash H` is the same with any hash `H : Bytes → m Digest256`
+`keccak256With π`; `fromBytesWithHash H` is the same with any hash `H : Bytes → m Lanes4`
 (`fromBytes_eq_withHash`), the form the proofs reason in (as `LeanVM.Protocol.WithHash` is for the
 verifier). The encoding `Proof.toBytes` (`LeanVM.Wire.Encoding`) hashes nothing.
 
@@ -41,24 +43,24 @@ open LeanVM.Protocol.Compile
 
 section WithHash
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Lanes4)
 
 /-- `climbLevel` with the hash `H`. -/
-def climbLevelWithHash (nodes carried : List (ℕ × Digest256)) :
-    m (List (ℕ × Digest256) × List (ℕ × Digest256)) := do
-  let siblingOf (node : ℕ) : Digest256 :=
+def climbLevelWithHash (nodes carried : List (ℕ × Lanes4)) :
+    m (List (ℕ × Lanes4) × List (ℕ × Lanes4)) := do
+  let siblingOf (node : ℕ) : Lanes4 :=
     ((nodes.lookup (node ^^^ 1)).orElse fun _ ↦ carried.lookup node).getD default
   let firstChildren := nodes.filter fun (node, _) ↦ node % 2 = 0 ∨ (node ^^^ 1) ∉ nodes.map (·.1)
   let parents ← firstChildren.mapM fun (node, digest) ↦ do
     let (left, right) :=
       if node % 2 = 0 then (digest, siblingOf node) else (siblingOf node, digest)
-    let parent ← H (digestBytes left ++ digestBytes right)
+    let parent ← H ((left.bytes ++ right.bytes).toList)
     pure (node >>> 1, parent)
   pure (nodes.map fun (node, _) ↦ (node, siblingOf node), parents)
 
 /-- `climbLevels` with the hash `H`. -/
-def climbLevelsWithHash : List (List (ℕ × Digest256)) → List (ℕ × Digest256) →
-    m (List (List (ℕ × Digest256)))
+def climbLevelsWithHash : List (List (ℕ × Lanes4)) → List (ℕ × Lanes4) →
+    m (List (List (ℕ × Lanes4)))
   | [], _ => pure []
   | carried :: above, nodes => do
     let (siblings, parents) ← climbLevelWithHash H nodes carried
@@ -105,17 +107,17 @@ def prunePhase (paths : List Opening) : PrunedPhase :=
 
 /-- The digest a path climbs to at level `level` with the hash `h`: its leaf's at level `0`, then
 each parent of the node and the sibling, the position's bit choosing the side. -/
-def climbTo (h : Bytes → Digest256) (path : Opening) : ℕ → Digest256
+def climbTo (h : Bytes → Lanes4) (path : Opening) : ℕ → Lanes4
   | 0 => h (path.leaf.flatMap K.toBytes)
   | level + 1 =>
     let node := climbTo h path level
     let sibling := path.path.getD level default
-    if (path.leafIndex >>> level) % 2 = 0 then h (digestBytes node ++ digestBytes sibling)
-    else h (digestBytes sibling ++ digestBytes node)
+    if (path.leafIndex >>> level) % 2 = 0 then h ((node.bytes ++ sibling.bytes).toList)
+    else h ((sibling.bytes ++ node.bytes).toList)
 
 /-- **A phase one Merkle tree over `h` opens**, within the decoding's bounds (see the module
 docstring). -/
-structure PhaseDecodable (h : Bytes → Digest256) (paths : List Opening) (height leafWords : ℕ) :
+structure PhaseDecodable (h : Bytes → Lanes4) (paths : List Opening) (height leafWords : ℕ) :
     Prop where
   nonempty : paths ≠ []
   queries_le : paths.length ≤ wireMaxQueries
@@ -133,7 +135,7 @@ structure PhaseDecodable (h : Bytes → Digest256) (paths : List Opening) (heigh
 
 /-- **A proof that survives its encoding** with the hash `h`: at most `wireMaxPhases` phases, each
 one a Merkle tree over `h` opens, and fewer than `2 ^ 32` stream elements. -/
-structure WireDecodable (h : Bytes → Digest256) (proof : Proof) : Prop where
+structure WireDecodable (h : Bytes → Lanes4) (proof : Proof) : Prop where
   stream_lt : proof.stream.length < 2 ^ 32
   phases_le : proof.openings.length ≤ wireMaxPhases
   phases : ∀ phase ∈ proof.openings, ∃ height leafWords, PhaseDecodable h phase height leafWords
@@ -143,13 +145,13 @@ structure WireDecodable (h : Bytes → Digest256) (proof : Proof) : Prop where
 /-- **The round trip** (`LeanVM.Wire.OneEncoding`): a proof that survives its encoding with `h`
 decodes from it, with the hash `h`. -/
 def RoundTripStatement : Prop :=
-  ∀ (h : Bytes → Digest256) (proof : Proof), WireDecodable h proof →
+  ∀ (h : Bytes → Lanes4) (proof : Proof), WireDecodable h proof →
     fromBytesWithHash (m := Id) h proof.toBytes = some proof
 
 /-- **One encoding** (`LeanVM.Wire.OneEncoding`): bytes that decode, with any hash, to a proof are
 that proof's encoding. -/
 def OneEncodingStatement : Prop :=
-  ∀ (h : Bytes → Digest256) (bytes : Bytes) (proof : Proof),
+  ∀ (h : Bytes → Lanes4) (bytes : Bytes) (proof : Proof),
     fromBytesWithHash (m := Id) h bytes = some proof → proof.toBytes = bytes
 
 end LeanVM.Wire

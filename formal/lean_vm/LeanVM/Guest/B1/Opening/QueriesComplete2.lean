@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesHonest
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256)
+
 /-!
 # A query's leaf hash, completeness
 
@@ -35,8 +37,8 @@ theorem shape_nums {s : Oq} (hs : s.RowShape) :
     (s.base = 1 ∧ s.I = 64 ∧ s.ncells = 32 ∧ s.B = 4 ∧ s.chainLen = 69 ∧ s.lc = 33) ∨
     (s.base = 0 ∧ s.I = 16 ∧ s.ncells = 16 ∧ s.B = 2 ∧ s.chainLen = 25 ∧ s.lc = 16) := by
   rcases hs with ⟨hb, hI⟩ | ⟨hb, hI⟩
-  · left; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, rate, hb, hI]
-  · right; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, rate, hb, hI]
+  · left; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, RATE_256, hb, hI]
+  · right; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, RATE_256, hb, hI]
 
 theorem oqTwo_iff (s : Oq) (k c : ℕ) :
     oqTwo s k c = true ↔ s.ncells < 17 * k / 2 + c ∨ (17 * k / 2 + c = s.ncells ∧ c = 8) := by

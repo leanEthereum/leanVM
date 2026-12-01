@@ -15,6 +15,8 @@ import LeanVM.ToMathlib.List
 meta import LeanVM.Guest.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `child_claim_list_digest`
 
@@ -68,7 +70,7 @@ theorem cc25z_ok : cc25ZOk = true := by decide +kernel
 theorem childListOut_of_any {rd : Reader} {entries region base limit : E} {n : ℕ}
     {os : List ℕ} {cells : List E} {rets : List E}
     (h : ClaimsAt rd region limit entries base n os cells)
-    (hr : rets = digestCells (keccak256 (cellsBytes cells))) :
+    (hr : rets = digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)) :
     ChildListOut rd entries region base limit n rets := by
   obtain ⟨-, hl, hc⟩ := h
   refine ⟨false, fun j => os.getD j 0, cells, hl, fun h => absurd h (by simp),
@@ -82,7 +84,7 @@ theorem childListOut_of_any {rd : Reader} {entries region base limit : E} {n : �
 theorem childListOut_of_mono {rd : Reader} (hm : MemOk rd) {entries region base limit : E}
     {n : ℕ} (hn : n < 2 ^ 32) {os : List ℕ} {cells : List E} {O : ℕ} {rets : List E}
     (hlen : os.length = n) (hw : MonoWalk 0 os O) (hat : MonoAt rd region entries base os cells)
-    (hr : rets = digestCells (keccak256 (cellsBytes cells)))
+    (hr : rets = digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩))
     (hb : ∃ e e', e < 2 ^ 32 ∧ e' < 2 ^ 32 ∧ region * gen ^ O = gen ^ e * region ∧
       limit = gen ^ (e + e')) :
     ChildListOut rd entries region base limit n rets := by

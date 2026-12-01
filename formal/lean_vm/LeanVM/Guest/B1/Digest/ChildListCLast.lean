@@ -17,6 +17,10 @@ public import LeanVM.Guest.B1.Digest.PlacedLib
 public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccakF State)
+
 /-!
 # A frame of child claims, completely
 
@@ -108,13 +112,13 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     (hnb : (anySpec m o0 st0 (loopAtoms (coreProgram.getD j default))).nb = nb)
     {x N chain entries region base last : E} {xj chP eP rg L : ℕ}
     (hx : x = gen ^ xj) (hch : chain = gen ^ chP) (hen : entries = gen ^ eP)
-    (hrg : region = gen ^ rg) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hS : StateAt rd (chain * x ^ 13) 0 (absorbChunks n zeroState pre))
+    (hrg : region = gen ^ rg) {n : ℕ} {pre : List UInt8} (hpre : pre.length = RATE_256 * n)
+    (hS : StateAt rd (chain * x ^ 13) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)))
     {os : ℕ → ℕ} {cells : List E} (hl : cells.length = 4 * m)
     (hrec : RecMem rd region (gen ^ L) entries (base * x ^ m) m os cells)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hdef : BoundMem rd L)
     (hS' : StateAt rd (chain * x ^ 13) 13
-      (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells))) :
+      (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n + nb) 0 State.zero))) :
     ∃ σ : Val, (coreProgram.getD j default).params.map σ =
         [x, N, chain, entries, region, base, last] ∧
       (∀ a ∈ atomsIn (loopPre (coreProgram.getD j default)), a.Holds rd σ) ∧
@@ -169,7 +173,7 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
   have hnSl : ∀ {d p : V} {off : ℕ}, p.idx = 12 → off < 13 → Atom.load d p off ∉ S :=
     fun hp ho => notS_of_ptr hSt (by rw [hp]; exact hst12) ho
   have vst : ∀ c : Fin 13, σ ((anySt st0).getD c default) =
-      cellsOfState (absorbChunks n zeroState pre) false c := by
+      cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false c := by
     intro c
     simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
     rw [load_val (hst.2 c c.isLt) hg (hnSl rfl (by have := c.isLt; omega)), v12,

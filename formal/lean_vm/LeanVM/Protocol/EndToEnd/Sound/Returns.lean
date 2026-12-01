@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.Compile.SpecRules.Basic
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The returns of the leanVM verifier
 
@@ -183,7 +185,7 @@ theorem retOK_busTable (ev : List K → List E → E → VerifierProgram Unit) (
     (retOK_tablePhase layout bus).mono fun _ h ↦ by omega
 
 /-- The public-input phase returns two claims. -/
-theorem retOK_publicInputPhase (layout : Layout) (publicInput : Digest256) :
+theorem retOK_publicInputPhase (layout : Layout) (publicInput : Lanes4) :
     RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 2)
       (publicInputPhase layout publicInput) := by
   rw [publicInputPhase_eq]

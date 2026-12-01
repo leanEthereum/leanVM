@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCLift
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.Data.NameStrings
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The callees
@@ -72,7 +72,7 @@ def vsChunks : List ℕ → List E → List (List E)
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-! ## The honest values -/
 

@@ -5,7 +5,7 @@ import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.WithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 -- tests/LeanVMTests/Protocol/EndToEnd/Complete/Basic.lean
 section
@@ -324,7 +324,7 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : Ense
         shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal :=
   leanVm_complete
 
-example : ∀ (H : Bytes → Digest256) (F : State → State)
+example : ∀ (H : Bytes → Lanes4) (F : State → State)
     {prog : LeanIsaProgram} {input : PublicInput}
     {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {s : Sizes} {ρ : ℕ},
     SatisfiedBy prog input w → Sizes.ofWitness w = some s → s.Admissible prog → validRate ρ →
@@ -348,7 +348,8 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : Ense
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist = some
           (.grind bits k) →
         findNonce keccakF bits o sp fuel ≠ none) →
-    ∃ S π, prove keccak256 keccakF (leanVmVerifierProgram (bytecodeWords prog)
+    ∃ S π, prove (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+      (leanVmVerifierProgram (bytecodeWords prog)
         (publicInputDigest input)) S
         (seed (bytecodeWords prog) (publicInputDigest input)) fuel = some π ∧
       verify (bytecodeWords prog) (publicInputDigest input) π = true :=

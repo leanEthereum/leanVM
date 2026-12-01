@@ -13,6 +13,8 @@ public import LeanVM.Guest.AcceptableChild
 import LeanVM.Wire.ReadWrite
 import LeanVM.Protocol.Verifier.Load
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes)
+
 /-!
 # The statement's witness generation is the proofs' hint generator
 
@@ -20,7 +22,7 @@ import LeanVM.Protocol.Verifier.Load
 definitions; the proofs reason about `LeanVM.Guest.Hints`, the same pushes written with
 `lean_vm`'s helpers. They agree function by function (`honestPushes_eq`); `EndExecFinal.lean` takes
 the statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The only differences
-are of form: a cell of 16 bytes read lane by lane (`littleEndianLane`) rather than by
+are of form: a cell of 16 bytes read as two lanes (EthLib's `Lanes2.read`) rather than by
 `laneOfBytes` (equal for 16 bytes or more, `cellOfBytes_eq`), and the coverage plan's own
 structure (`coveragePlan_eq`).
 -/
@@ -34,16 +36,24 @@ public section
 
 /-! ## Cells -/
 
-theorem lane_eq {b : List UInt8} (h : 8 ≤ b.length) : littleEndianLane b 0 = laneOfBytes b := by
-  have hb : b = wordBytes (laneOfBytes b) ++ b.drop 8 := by
-    rw [wordBytes_laneOfBytes h, List.take_append_drop]
-  conv_lhs => rw [hb]
-  exact LeanVM.Wire.littleEndianLane_wordBytes_append _ _
+theorem lane_eq {b : List UInt8} {s : ℕ} (h : s + 8 ≤ b.length) :
+    EthLib.Cryptography.Hash.Keccak.Internal.laneAt ⟨b.toArray⟩ s = laneOfBytes (b.drop s) := by
+  rw [EthLib.Cryptography.Hash.Keccak.laneAt_eq_ofLEBytes,
+    ← EthLib.Cryptography.Hash.Keccak.ofLEBytes_toLEBytes (laneOfBytes (b.drop s))]
+  congr 1
+  apply Vector.toList_inj.mp
+  rw [wordBytes_laneOfBytes (by simp; omega)]
+  apply List.ext_getElem (by simp; omega)
+  intro k h1 h2
+  simp only [Vector.toList_ofFn, List.getElem_ofFn, List.getElem_take, List.getElem_drop,
+    EthLib.Base.byteAtOrZero_eq_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray]
+  rw [List.getElem?_eq_getElem (by simp at h1 h2; omega), Option.getD_some]
 
 theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
     Prover.cellOfBytes b = Hints.cellOfBytes b := by
-  rw [Prover.cellOfBytes, Hints.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
-    LeanVM.Wire.littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
+  rw [Prover.cellOfBytes, Hints.cellOfBytes, kOfBytes, kOfBytes,
+    EthLib.Cryptography.Hash.Keccak.Lanes2.read, lane_eq (by omega), lane_eq (by omega),
+    List.drop_zero]
 
 theorem cellOfLanes_eq : Prover.cellOfLanes = Hints.cellOfLanes := by
   funext w
@@ -209,7 +219,7 @@ theorem childSlotPushes_eq : Prover.childSlotPushes = Hints.childSlotPushes := b
   rfl
 
 /-- **The statement's honest pushes are the proofs'.** -/
-theorem honestPushes_eq (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+theorem honestPushes_eq (bytecode : List K) (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) :
     Prover.honestPushes bytecode seed s w = Hints.honestPushes bytecode seed s w := by
   simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, cellsOfBytes_eq,
     claimBytes_xmss, claimBytes_sphincs, xmssHints_eq, sphincsHints_eq, childSlotPushes_eq,

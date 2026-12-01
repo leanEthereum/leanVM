@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Main.Decode
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # Decoded digests
 
@@ -76,7 +78,8 @@ theorem claims_digest {α : Type} (dec : E → E → E → E → α) (bytes : α
   rfl
 
 theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells) :
-    claimListDigest xmssPublicKeyBytes ((List.range n).map fun j => xmssAt rd p (o j)) = keccak256 (cellsBytes cells) := by
+    claimListDigest xmssPublicKeyBytes ((List.range n).map fun j => xmssAt rd p (o j))
+      = keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ := by
   unfold claimListDigest claimListPreimage
   rw [← claims_digest Sig.xmssClaimOf (fun c : LeanXmssClaim => claimBytesOf (xmssRoot c) (xmssParam
       c) c.2)
@@ -88,7 +91,7 @@ theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : Sl
 
 theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells) :
     claimListDigest sphincsPublicKeyBytes ((List.range n).map fun j => sphincsAt rd p (o j)) =
-      keccak256 (cellsBytes cells) := by
+      keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ := by
   unfold claimListDigest claimListPreimage
   rw [← claims_digest Sig.sphincsClaimOf
     (fun c : LeanSphincsClaim => claimBytesOf (sphincsSeed c) (sphincsRoot c) c.2)
@@ -102,11 +105,13 @@ theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h :
   rfl
 
 theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
-    claimListDigest xmssPublicKeyBytes ((List.range n).map (xmssAt rd p)) = keccak256 (cellsBytes cells) :=
+    claimListDigest xmssPublicKeyBytes ((List.range n).map (xmssAt rd p))
+      = keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ :=
   xmss_digest h
 
 theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
-    claimListDigest sphincsPublicKeyBytes ((List.range n).map (sphincsAt rd p)) = keccak256 (cellsBytes cells) :=
+    claimListDigest sphincsPublicKeyBytes ((List.range n).map (sphincsAt rd p))
+      = keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ :=
   sphincs_digest h
 
 /-! ## DA digests -/
@@ -121,7 +126,7 @@ bytes are theirs. -/
 theorem daDigestAt_of_loads {σ : Val} {k : ℕ} {d0 d1 : E}
     (h0 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * k) d0) (h1 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * k + 1) d1) :
     daDigestAt rd σ k = digestOfCells d0 d1 ∧
-      digestBytes (daDigestAt rd σ k) = cellsBytes [d0, d1] := by
+      (daDigestAt rd σ k).bytes.toList = cellsBytes [d0, d1] := by
   have e : daDigestAt rd σ k = digestOfCells d0 d1 := by
     unfold daDigestAt
     rw [cellAt_eq_memAt, memAt_of_load h0, memAt_of_load h1]
@@ -129,8 +134,8 @@ theorem daDigestAt_of_loads {σ : Val} {k : ℕ} {d0 d1 : E}
 
 /-! ## The statement -/
 
-theorem digestBytes_of_cells {d : Digest256} {a b : E} (h : [a, b] = digestCells d) :
-    digestBytes d = cellsBytes [a, b] := by
+theorem digestBytes_of_cells {d : Lanes4} {a b : E} (h : [a, b] = digestCells d) :
+    d.bytes.toList = cellsBytes [a, b] := by
   rw [digestBytes_eq_cells]
   simp only [digestCells, List.cons.injEq, and_true] at h
   rw [h.1, h.2]
@@ -141,13 +146,14 @@ theorem cellsBytes_eight (a b c d e f g h : E) :
   simp [cellsBytes]
 
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
-theorem statementDigest_parts {seed : Digest256} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
-    {defer : List E} (hseed : digestBytes seed = cellsBytes [s0, s1])
-    (hx : digestBytes (claimListDigest xmssPublicKeyBytes s.claims.xmss) = cellsBytes [x0, x1])
-    (hs : digestBytes (claimListDigest sphincsPublicKeyBytes s.claims.sphincs) = cellsBytes [y0, y1])
-    (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
+theorem statementDigest_parts {seed : Lanes4} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
+    {defer : List E} (hseed : seed.bytes.toList = cellsBytes [s0, s1])
+    (hx : (claimListDigest xmssPublicKeyBytes s.claims.xmss).bytes.toList = cellsBytes [x0, x1])
+    (hs : (claimListDigest sphincsPublicKeyBytes s.claims.sphincs).bytes.toList = cellsBytes [y0, y1])
+    (hda : s.claims.daDigest.bytes.toList = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.cells = defer) :
-    statementDigest seed s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
+    statementDigest seed s = keccak256ToLanes
+      ⟨(stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer).toArray⟩ := by
   unfold statementDigest statementPreimage stmtBytes
   rw [hseed, hx, hs, hda, hdef, cellsBytes_eight]
 

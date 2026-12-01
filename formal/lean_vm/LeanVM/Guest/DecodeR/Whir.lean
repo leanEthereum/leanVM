@@ -5,6 +5,8 @@ import LeanVM.ToMathlib.List
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `verify_sub`'s child proof, off the sites
 
@@ -69,7 +71,7 @@ def oqItersR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : OsCall) (s : Oq
       else [loopQueryR T d L s c.sh c.cd 0 fl]) ++ oqItersR T d L c s la n (x * gen)
 
 /-- The cap's siblings of its leaf `p`, levels `j, j + 1, …`, `n` of them (`capSibsOf`). -/
-def capSibsR (d : Dict) (L : MemoryImage κ) (cap : E) (D p : ℕ) : ℕ → ℕ → List Digest256
+def capSibsR (d : Dict) (L : MemoryImage κ) (cap : E) (D p : ℕ) : ℕ → ℕ → List Lanes4
   | 0, _ => []
   | n + 1, j =>
     digestOfCells (wordR d L (cap.limb 0 * addressOfIndex (2 * capSib D p j)))

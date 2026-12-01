@@ -21,11 +21,11 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 namespace LeanDa
 
-variable (H : List UInt8 → Common.DigestBytes)
+variable (H : List UInt8 → Vector UInt8 32)
 
 /-! ## Trees built level by level -/
 
-theorem treeLevel_map_range (d : ℕ) (f : ℕ → Common.DigestBytes) :
+theorem treeLevel_map_range (d : ℕ) (f : ℕ → Vector UInt8 32) :
     treeLevelWithHash H ((List.range (2 ^ (d + 1))).map f) = (List.range (2 ^ d)).map (upWithHash H f) := by
   have hlen : 2 ^ (d + 1) / 2 = 2 ^ d := by rw [pow_succ, Nat.mul_div_cancel _ (by norm_num)]
   rw [treeLevelWithHash, List.length_map, List.length_range, hlen]
@@ -37,7 +37,7 @@ theorem treeLevel_map_range (d : ℕ) (f : ℕ → Common.DigestBytes) :
     List.getElem?_range h2, Option.map_some, Option.getD_some]
 
 /-- **A tree built level by level has the model's root.** -/
-theorem treeRoot_map_range (d : ℕ) (f : ℕ → Common.DigestBytes) :
+theorem treeRoot_map_range (d : ℕ) (f : ℕ → Vector UInt8 32) :
     treeRootWithHash H ((List.range (2 ^ d)).map f) = merkleRootWithHash H d f := by
   induction d generalizing f with
   | zero => rw [treeRootWithHash]; simp [merkleRootWithHash]

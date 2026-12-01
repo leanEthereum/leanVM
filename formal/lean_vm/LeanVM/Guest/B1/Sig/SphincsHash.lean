@@ -15,7 +15,7 @@ public import EthLib.Cryptography.Proofs.Sphincs.Address
 public import EthLib.Base.Proofs.ByteOrder
 public import EthLib.Cryptography.Proofs.HashSig.Bytes
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # leanSPHINCS's hash over cells
@@ -56,8 +56,9 @@ theorem sphincsHash_eq_pureHash :
     LeanSphincs.sphincsHash (m := Id) keccakF = EthLib.Cryptography.Sphincs.pureHash sF := rfl
 
 /-- **The hash of bytes is the guest's Keccak-256 of them.** -/
-theorem sF_bytes (l : List UInt8) : sF ⟨l.toArray⟩ = (keccak256 l).toBytes :=
-  (KeccakHash.keccak256With_eq_ethLib (m := Id) keccakF l).symm
+theorem sF_bytes (l : List UInt8) :
+    sF ⟨l.toArray⟩ = (keccak256ToLanes ⟨l.toArray⟩).bytes :=
+  rfl
 
 theorem byteArray_eq_mk {b : ByteArray} {l : List UInt8} (h : b.data.toList = l) :
     b = ⟨l.toArray⟩ := by
@@ -183,15 +184,16 @@ theorem toList_keyAdrs_cells (type : AdrsType) (key : OtsKey) (w2 w3 : Nat) :
 
 /-! ## The tweakable hash of cells -/
 
-theorem digestBytes_take16 (d : LeanVM.Protocol.Digest256) :
-    (LeanVM.Protocol.Digest256.toBytes d).toList.take 16 = cellBytes (digestHalves d).1 := by
+theorem digestBytes_take16 (d : Lanes4) :
+    (Lanes4.bytes d).toList.take 16 = cellBytes (digestHalves d).1 := by
   rw [toBytes_toList, digestBytes_eq, List.take_left' (length_cellBytes _)]
 
 /-- **The tweakable hash of bytes**: the cell of the first half of the guest's Keccak-256 of
 `PK.seed ‖ ADRS ‖ M`. -/
 theorem thS_bytes (pp : E) (adr : Adrs) (payload : ByteArray) :
     (th (EthLib.Cryptography.Sphincs.pureHash sF) (sd pp) adr payload).run =
-      sd (digestHalves (keccak256 (cellBytes pp ++ adr.toList ++ payload.data.toList))).1 := by
+      sd (digestHalves (keccak256ToLanes
+            ⟨(cellBytes pp ++ adr.toList ++ payload.data.toList).toArray⟩)).1 := by
   apply Vector.toList_inj.mp
   rw [EthLib.Cryptography.Sphincs.th_run, EthLib.Cryptography.Sphincs.toList_trunc, toList_sd,
     byteArray_eq_mk (EthLib.Cryptography.Sphincs.toList_data_thInput (sd pp) adr payload),
@@ -265,10 +267,11 @@ theorem thS_encoding {pp a0 a1 : E} {adr : Adrs} (ha : adr.toList = cellBytes a0
     (m : E) (ctr : UInt32) :
     (th (EthLib.Cryptography.Sphincs.pureHash sF) (sd pp) adr
         (EthLib.Base.packBytes (sd m) ++ EthLib.Base.packBytes (toByte 4 ctr.toNat))).run =
-      sd (digestHalves (keccak256 ((cellsBytes [pp, a0, a1, m,
-        eOfNat (beWordAt 0 ctr.toNat)]).take 68))).1 := by
+      sd (digestHalves (keccak256ToLanes ⟨((cellsBytes [pp, a0, a1, m,
+        eOfNat (beWordAt 0 ctr.toNat)]).take 68).toArray⟩)).1 := by
   rw [thS_bytes, ha]
-  congr 4
+  refine congrArg (fun l : List UInt8 ↦
+    sd (digestHalves (keccak256ToLanes ⟨l.toArray⟩)).1) ?_
   rw [show (68 : Nat) = 16 * [pp, a0, a1, m].length + 4 from rfl,
     show [pp, a0, a1, m, eOfNat (beWordAt 0 ctr.toNat)] =
       [pp, a0, a1, m] ++ [eOfNat (beWordAt 0 ctr.toNat)] from rfl,

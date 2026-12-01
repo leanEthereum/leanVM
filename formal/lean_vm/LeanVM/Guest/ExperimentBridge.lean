@@ -4,7 +4,7 @@ public import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Guest.WithHash
 import LeanVM.Prover.Refine
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccak256ToLanesWith)
 
 @[expose] public section
 
@@ -30,23 +30,25 @@ namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
-open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
-  loggedOracles lazyRandomPermutationOracles runWithRandomPermutation)
+open Common (RandomPermutationOracles OracleQueryLog queryPermutation loggedOracles
+  runWithRandomPermutation)
+open EthLib.Cryptography.LazyPermutation (PermCache lazyPermImpl lazyPermOracle)
 
 /-- **The adversary run with its permutation queries recorded, the record forgotten**, is its run
 against the lazy permutation. -/
 theorem logged_run_forget {α : Type} (A : OracleComp RandomPermutationOracles α) :
-    ∀ (E : PermutationEdges State) (T : PermutationTranscript),
-      (fun p : α × (PermutationEdges State × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
+    ∀ (E : PermCache State) (T : PermutationTranscript),
+      (fun p : α × (PermCache State × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
         (simulateQ loggedRandomPermutationOracles A).run (E, T) =
-      (simulateQ lazyRandomPermutationOracles A).run E := by
+      (simulateQ lazyPermImpl A).run E := by
   induction A using OracleComp.inductionOn with
   | pure x => intro E T; simp
   | query_bind t k ih =>
     intro E T
-    rcases t with n | q
-    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
-    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
+    rcases t with n | x | y
+    · simp [loggedRandomPermutationOracles, lazyPermImpl, ih]
+    · simp [loggedRandomPermutationOracles, lazyPermImpl, ih]
+    · simp [loggedRandomPermutationOracles, lazyPermImpl, ih]
 
 namespace Guest
 
@@ -54,7 +56,7 @@ namespace Batch
 
 theorem runBatching_eq_withHash {m : Type → Type} [Monad m] (F : State → m State)
     (prog : VerifierProgram Bool) (proof : Proof) :
-    runBatching F prog proof = runBatchingWithHash (keccak256With F) F prog proof := by
+    runBatching F prog proof = runBatchingWithHash ((fun b ↦ keccak256ToLanesWith F ⟨b.toArray⟩)) F prog proof := by
   simp only [runBatching, runBatchingWithHash, runProof_eq_withHash]
 
 theorem simulateQ_runBatchingWithHash {r : Type → Type} [Monad r] [LawfulMonad r]
@@ -75,7 +77,7 @@ theorem batchingGame_eq_withHash (A : OracleComp RandomPermutationOracles (Unit 
       Prod.fst <$> Rpm.runAdversaryThen A fun z ↦
         runBatchingWithHash callKeccak256 callKeccakF1600 prog z.2 := by
   have hB : ∀ proof : Proof,
-      simulateQ lazyRandomPermutationOracles (runBatching queryPermutation prog proof) =
+      simulateQ lazyPermImpl (runBatching queryPermutation prog proof) =
         simulateQ keccakCallsOverRandomPermutation
           (runBatchingWithHash callKeccak256 callKeccakF1600 prog proof) := by
     intro proof
@@ -83,7 +85,7 @@ theorem batchingGame_eq_withHash (A : OracleComp RandomPermutationOracles (Unit 
         (runBatchingWithHash callKeccak256 callKeccakF1600 prog proof) := by
       rw [runBatching_eq_withHash, simulateQ_runBatchingWithHash]; rfl
     rw [e, simulateQ_lazy_keccakCallsOverQueryPermutation]
-  have hA : (simulateQ lazyRandomPermutationOracles A).run [] =
+  have hA : (simulateQ lazyPermImpl A).run [] =
       (fun p ↦ (p.1, p.2.1)) <$> (simulateQ loggedRandomPermutationOracles A).run ([], []) :=
     (logged_run_forget A [] []).symm
   simp only [runWithRandomPermutation, Rpm.runAdversaryThen, simulateQ_bind, simulateQ_pure,
@@ -107,7 +109,7 @@ theorem honestProofWithDeployedKeccak_eq_withHash (prog : LeanIsaProgram) (input
       honestProofWithDeployedKeccakWithHash proverWithHash prog input t ρ fuel := by
   simp only [honestProofWithDeployedKeccakWithHash,
     Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]
-  have h1 : implH deployedKeccakCalls = keccak256With (m := Id) keccakF := by funext x; rfl
+  have h1 : implH deployedKeccakCalls = (fun b ↦ keccak256ToLanesWith keccakF ⟨b.toArray⟩) := by funext x; rfl
   have h2 : implF deployedKeccakCalls = keccakF := by funext x; rfl
   rw [h1, h2]
   rfl

@@ -8,80 +8,30 @@ public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import VCVio.EvalDist.Monad.UniformTable
-public import Statement.Keccak
-public import EthLib.Cryptography.Proofs.Hash.Keccak.OneBlock
+public import EthLib.Cryptography.Hash.Keccak
+public import EthLib.Cryptography.Hash.Keccak.Lanes
+public import EthLib.Cryptography.Hash.Keccak.Rounds
+public import EthLib.Cryptography.Hash.Keccak.State
+public import EthLib.Cryptography.Hash.Keccak.Steps
+public import EthLib.Cryptography.Proofs.Hash.Keccak.StateSpace
+public import EthLib.Cryptography.Proofs.LazyPermutation
 
 /-!
 # The random-permutation model
 
-The model (namespace `Common`) over EthLib's Keccak state
-(`State`): `π` and `π⁻¹` lazily sampled, a query cost bounded
-on every path, the model's oracles and a game's run, and a computation's queries recorded.
+The model (namespace `Common`) over EthLib's Keccak state (`State`): EthLib's permutation oracles
+`π` and `π⁻¹` (`PermSpec`), sampled lazily (`lazyPermImpl`), a query cost bounded on every path,
+the model's oracles and a game's run, and a computation's queries recorded.
 -/
 
 @[expose] public section
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
-
-/-! ## The random permutation: `π` and `π⁻¹`, lazily sampled -/
+open EthLib.Cryptography.Hash.Keccak (State)
+open EthLib.Cryptography.LazyPermutation (PermSpec lazyPermImpl)
 
 namespace Common
-
-/-- A query to a permutation `π` of `S`: forward `π x` or inverse `π⁻¹ y`. -/
-inductive PermutationQuery (S : Type) where
-  /-- The forward query `π x`. -/
-  | forward (x : S)
-  /-- The inverse query `π⁻¹ y`. -/
-  | inverse (y : S)
-  deriving DecidableEq
-
-/-- The oracle specification of the random-permutation model: both kinds of query answer a state.
--/
-abbrev permutationOracleSpec (S : Type) : OracleSpec (PermutationQuery S) := PermutationQuery S →ₒ S
-
-/-- The state of a lazily sampled permutation: the edges `(x, π x)` fixed so far, newest first. -/
-abbrev PermutationEdges (S : Type) := List (S × S)
-
-variable {S : Type} [DecidableEq S]
-
-/-- The recorded forward answer at `x`: the output of the first edge with input `x`. -/
-def forwardLookup : PermutationEdges S → S → Option S
-  | [], _ => none
-  | (a, b) :: E, x => if a = x then some b else forwardLookup E x
-
-/-- The recorded inverse answer at `y`: the input of the first edge with output `y`. -/
-def inverseLookup : PermutationEdges S → S → Option S
-  | [], _ => none
-  | (a, b) :: E, y => if b = y then some a else inverseLookup E y
-
-variable [Fintype S] [SampleableType S]
-
-/-- A uniform draw from the points outside the list `excludedPoints`, or from all of `S` when
-`excludedPoints` covers `S` (which the lazy permutation never needs: a full range is a full domain).
--/
-noncomputable def uniformAvoiding (excludedPoints : List S) : ProbComp S :=
-  if h : ∃ y, y ∉ excludedPoints then
-    letI : Nonempty {y // y ∉ excludedPoints} := ⟨⟨h.choose, h.choose_spec⟩⟩
-    letI : SampleableType {y // y ∉ excludedPoints} :=
-      SampleableType.subtype S (· ∉ excludedPoints)
-    Subtype.val <$> ($ᵗ {y // y ∉ excludedPoints})
-  else $ᵗ S
-
-/-- **The lazily sampled random permutation.** A recorded point is answered from the log; a
-fresh forward query `π x` draws `π x` uniformly outside the current range and records `(x, π x)`;
-a fresh inverse query `π⁻¹ y` draws `π⁻¹ y` uniformly outside the current domain and records
-`(π⁻¹ y, y)`. -/
-noncomputable def lazyRandomPermutation :
-    QueryImpl (permutationOracleSpec S) (StateT (PermutationEdges S) ProbComp)
-  | .forward x => StateT.mk fun E =>
-      match forwardLookup E x with
-      | some y => pure (y, E)
-      | none => (fun y ↦ (y, (x, y) :: E)) <$> uniformAvoiding (E.map Prod.snd)
-  | .inverse y => StateT.mk fun E =>
-      match inverseLookup E y with
-      | some x => pure (x, E)
-      | none => (fun x ↦ (x, (x, y) :: E)) <$> uniformAvoiding (E.map Prod.fst)
 
 /-! ## A query cost bounded on every path of a computation -/
 
@@ -95,15 +45,12 @@ def QueryCostAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type} (oa : 
 
 /-! ## The oracles of the model and a game's run -/
 
-section
-
-open EthLib.Cryptography.Hash.Keccak (State)
-
-/-- **The oracles of the random-permutation model**: coins, `π` and `π⁻¹` on Keccak states, and
-nothing else. Every party hashes with Keccak-256 over `π`: `keccak256With queryPermutation`, or
-for leanXMSS and leanSPHINCS EthLib's sponge over `π` (`LeanXmss.xmssHash`,
+/-- **The oracles of the random-permutation model**: coins, then EthLib's `π` and `π⁻¹` on the
+Keccak state (`PermSpec`: a query `.inl x` asks `π x`, a query `.inr y` asks `π⁻¹ y`), and nothing
+else. Every party hashes with Keccak-256 over `π`: `keccak256ToLanesWith queryPermutation`, or for
+leanXMSS and leanSPHINCS EthLib's sponge over `π` (`LeanXmss.xmssHash`,
 `LeanSphincs.sphincsHash`). -/
-abbrev RandomPermutationOracles := unifSpec + permutationOracleSpec State
+abbrev RandomPermutationOracles := unifSpec + PermSpec State
 
 /-- **The cost that counts permutation calls**: a call of `π` or `π⁻¹` costs one, a coin nothing. -/
 def permutationCallCost : RandomPermutationOracles.Domain → ℕ
@@ -113,19 +60,13 @@ def permutationCallCost : RandomPermutationOracles.Domain → ℕ
 /-- A call `π x` of the permutation. Keccak-256 over `π` makes one per block of the padded message
 (`⌊n / 136⌋ + 1` for `n` bytes). -/
 def queryPermutation (x : State) : OracleComp RandomPermutationOracles State :=
-  liftM (RandomPermutationOracles.query (.inr (.forward x)))
+  liftM (RandomPermutationOracles.query (.inr (.inl x)))
 
-/-- The model's answers: coins forwarded, `π` and `π⁻¹` the lazily sampled permutation. -/
-noncomputable def lazyRandomPermutationOracles :
-    QueryImpl RandomPermutationOracles (StateT (PermutationEdges State) ProbComp)
-  | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
-  | .inr q => lazyRandomPermutation q
-
-/-- **A game in the random-permutation model, run** against the lazily sampled random
-permutation from no edge. -/
+/-- **A game in the random-permutation model, run** against EthLib's lazily sampled random
+permutation (`lazyPermImpl`), from no pair. -/
 noncomputable def runWithRandomPermutation {α : Type}
     (game : OracleComp RandomPermutationOracles α) : ProbComp α :=
-  (simulateQ lazyRandomPermutationOracles game).run' []
+  (simulateQ lazyPermImpl game).run' []
 
 /-- A transcript: the queries of the model's oracles with their answers, in order (VCVio's
 `QueryLog`): coins, `π` and `π⁻¹`. -/
@@ -139,7 +80,5 @@ def loggedOracles :
   let u ← liftM (RandomPermutationOracles.query t)
   modify (· ++ [⟨t, u⟩])
   pure u
-
-end
 
 end Common

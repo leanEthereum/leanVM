@@ -13,7 +13,7 @@ public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Batch.Bounded
 public import LeanVM.Facts.BytecodeShape
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The batching as a verifier program
@@ -113,13 +113,13 @@ theorem headCells_eq (n : ℕ) : childCountCells n = [Verifier.gpow n, 0, 0, 0] 
 /-- The deployed compiled run: Keccak-256 and Keccak-f[1600]. -/
 abbrev runD {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
     VerifierProgramState) :=
-  Id.run (runWithHash keccak256 keccakF p s)
+  Id.run (runWithHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF p s)
 
 /-- A proof of work with no challenge waiting: the nonce absorbed and permuted, its third lane
 checked. -/
 theorem runD_grind {α : Type} (b : ℕ) (k : VerifierProgram α) (st : State)
     (pe : List (E × ℕ)) (n : E) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     runD (.grind b k) ⟨⟨st, pe, none⟩, n :: xs, os, roots⟩ =
       if powOk b (powStep keccakF ⟨st, pe, none⟩ n).1 then
         runD k ⟨(powStep keccakF ⟨st, pe, none⟩ n).2, xs, os, roots⟩
@@ -163,7 +163,8 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
     · simp only [runD, VerifierProgram.bind, Compile.runWithHash, h, hs]
       rfl
     · simp only [runD, VerifierProgram.bind, Compile.runWithHash, h, hs]
-      rcases ho : Id.run (openPhaseWithHash keccak256 root height width ps phase) with _ | rows
+      rcases ho : Id.run (openPhaseWithHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width
+          ps phase) with _ | rows
       · simp only [Id.run] at ho
         simp only [id_bind, ho]
         rfl
@@ -175,7 +176,7 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
 whatever follows in the proof. -/
 def RunsTo {α : Type} (p : VerifierProgram α) (sp : Sponge) (xs : List E) (a : α) (sp' : Sponge) :
     Prop :=
-  ∀ (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
+  ∀ (rest : List E) (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)),
     runD p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 theorem runsTo_ret {α : Type} (a : α) (sp : Sponge) : RunsTo (VerifierProgram.ret a) sp [] a sp :=
@@ -202,7 +203,7 @@ theorem runsTo_readE {sp : Sponge} (hg : sp.ground = none) (x : E) :
 /-- A read with no challenge waiting absorbs the stream's first scalar. -/
 theorem runD_read_cons {β : Type} (g : E → VerifierProgram β) {sp : Sponge}
     (hg : sp.ground = none) (x : E) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     runD ((VerifierProgram.read VerifierProgram.ret).bind g) ⟨sp, x :: xs, os, roots⟩ =
       runD (g x) ⟨obs sp x, xs, os, roots⟩ := by
   obtain ⟨st, pe, g⟩ := sp
@@ -211,7 +212,7 @@ theorem runD_read_cons {β : Type} (g : E → VerifierProgram β) {sp : Sponge}
 
 /-- A sample squeezes the sponge. -/
 theorem runD_sample {β : Type} (g : E → VerifierProgram β) (sp : Sponge) (xs : List E)
-    (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
+    (os : List (List Opening)) (roots : List (Lanes4 × ℕ × ℕ)) :
     runD ((VerifierProgram.sample VerifierProgram.ret).bind g) ⟨sp, xs, os, roots⟩ =
       runD (g (sq sp).1) ⟨(sq sp).2, xs, os, roots⟩ := rfl
 
@@ -233,7 +234,7 @@ theorem rsRun_ground : ∀ (rounds : List (E × E)) (claim : E) {sp : Sponge}, s
 /-- The proof of work on a nonce: the nonce absorbed and permuted, its third lane checked. -/
 theorem runD_grind_bind {β : Type} {bits : ℕ} (hb : bits ≠ 0) (f : Unit → VerifierProgram β)
     {sp : Sponge} (hg : sp.ground = none) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     runD (VerifierProgram.grindProofOfWork bits >>= f) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (powStep keccakF sp n).1 then
         runD (f ()) ⟨(powStep keccakF sp n).2, rest, os, roots⟩
@@ -361,7 +362,7 @@ theorem runD_require_true (c : Prop) [Decidable c] (s : VerifierProgramState) :
 theorem runD_bind_of_runsTo {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β} {sp sp'
     : Sponge}
     {xs : List E} {a : α} (hp : RunsTo p sp xs a sp') (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     runD (p >>= f) ⟨sp, xs ++ rest, os, roots⟩ = runD (f a) ⟨sp', rest, os, roots⟩ := by
   show runD (p.bind f) _ = _
   rw [runD_bind, hp]
@@ -373,7 +374,8 @@ theorem runProof_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
     {cs : List ChildClaims} {h : BatchingHints} (hn : cs.length < M)
     (hs : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c)
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
-    Id.run (runProofWithHash keccak256 keccakF (boundedBatchingProgram M bytecode) batchSeed
+    Id.run (runProofWithHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+        (boundedBatchingProgram M bytecode) batchSeed
         ⟨batchingStream cs h, []⟩) = true ↔
       ∃ d, batchCore cs h = some d ∧ d.HoldsWithShape bytecode := by
   have hstream : batchingStream cs h = childCountCells cs.length ++ (cs.flatMap childCells ++

@@ -398,6 +398,15 @@ instance : Parse E where
   parse := parseE
   parse_encode := parseE_encode
 
+/-- A digest: its four lanes. -/
+def parseLanes4 : Array ℕ → ℕ → Option (EthLib.Cryptography.Hash.Keccak.Lanes4 × ℕ) :=
+  via (fun d : EthLib.Cryptography.Hash.Keccak.Lanes4 ↦ (d.w0, d.w1, d.w2, d.w3))
+    fun y ↦ ⟨y.1, y.2.1, y.2.2.1, y.2.2.2⟩
+
+instance : Parse EthLib.Cryptography.Hash.Keccak.Lanes4 where
+  parse := parseLanes4
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+
 /-- A Merkle opening: the leaf's index, the leaf, the path. -/
 def parseOpening : Array ℕ → ℕ → Option (Opening × ℕ) :=
   via (fun o : Opening ↦ ((o.leafIndex, o.leaf), o.path)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩

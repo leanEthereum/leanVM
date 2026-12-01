@@ -3,7 +3,7 @@ module
 public import Statement.LeanVmGuest
 public import Statement.LeanVmGuestProver
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # The leanISA guest program: completeness
@@ -51,8 +51,8 @@ def climbInput (opening : Opening) (level : ℕ) : Bytes :=
     climb (m := Id) keccakF (← merkleLeafDigestWith (m := Id) keccakF opening.leaf)
       opening.leafIndex (opening.path.take level)
   let sibling := opening.path.getD level default
-  if opening.leafIndex / 2 ^ level % 2 = 0 then digestBytes node ++ digestBytes sibling
-  else digestBytes sibling ++ digestBytes node
+  if opening.leafIndex / 2 ^ level % 2 = 0 then node.bytes.toList ++ sibling.bytes.toList
+  else sibling.bytes.toList ++ node.bytes.toList
 
 /-- **A proof's openings exhibit a Keccak-256 collision**: two openings of one phase whose climbs
 hash, at one level of their paths, different bytes to one digest. -/

@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Sig.SphincsForsComplete
 public import LeanVM.Guest.B1.Sig.SphincsSoundLayer
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # A layer, complete
 
@@ -36,8 +38,8 @@ variable {C : CallRel} {rd : Reader}
 
 /-- A layer's encoding digest (`sLayerEnc_sound`). -/
 def encOf (pp a0 key signed : E) (N : Nat) : E :=
-  (digestHalves (keccak256 (cellsBytes [pp, a0, key + lit (7 * 2 ^ 24), signed] ++
-    leBytes N 4))).1
+  (digestHalves (keccak256ToLanes ⟨(cellsBytes [pp, a0, key + lit (7 * 2 ^ 24), signed] ++
+    leBytes N 4).toArray⟩)).1
 
 /-- **A call returning one word completes** when the call relation holds of its arguments. -/
 theorem call_complete {f : FnId} {args : List V} {d : Nat} (σ : Val) (w : E)

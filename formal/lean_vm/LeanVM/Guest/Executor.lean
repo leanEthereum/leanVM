@@ -11,6 +11,8 @@ public import Statement.Data.AdviceHints
 public import LeanVM.Guest.Hints
 public import LeanVM.Facts.Guest
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The guest's execution
 
@@ -34,7 +36,7 @@ open LeanVM.Prover LeanVM.Prover.Exec
 def bytecodeShape : List K := List.replicate (2 ^ 23) 0
 
 /-- The guest's advice on a node. -/
-def honestAdvice (seed : Digest256) (s : NodeStatement) (w : NodeWitness) : Advice :=
+def honestAdvice (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) : Advice :=
   ⟨Data.adviceMainFrame, Data.adviceHints, Hints.honestStreams bytecodeShape seed s w⟩
 
 end LeanVM.Guest

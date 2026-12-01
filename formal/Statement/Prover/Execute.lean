@@ -2,7 +2,7 @@ module
 
 public import Statement.LeanIsa
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # The executor

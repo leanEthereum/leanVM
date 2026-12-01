@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Main.RawAtP
 public import LeanVM.Guest.B1.Main.RawAtSP
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The raw loops' entries against the honest pushes
 
@@ -46,7 +48,7 @@ theorem flatMap_range_getD {α β γ : Type} (l : List α) (ds : List β) (a0 : 
       List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ (lt_of_lt_of_le hk hd)]
   rw [e, List.flatMap_map]
 
-variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
 
 /-- **Raw signature `i`'s slot is `coveragePlan`'s direct slot.** -/
 theorem rawXD_slot {i : ℕ} (hi : i < (hRawX s w).length) :

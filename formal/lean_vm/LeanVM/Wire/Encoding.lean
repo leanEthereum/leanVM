@@ -9,8 +9,9 @@
 module
 
 public import Statement.Verifier.Lib
+public import LeanVM.Protocol.Verifier
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanesWith)
 
 /-!
 # The proof's wire encoding
@@ -96,7 +97,7 @@ def readBytes (length : ℕ) (input : Bytes) : Option (Bytes × Bytes) :=
 
 /-- `Reader::u32`: a little-endian 32-bit word. -/
 def readU32 (input : Bytes) : Option (ℕ × Bytes) :=
-  (readBytes 4 input).map fun (head, rest) ↦ ((KeccakHash.littleEndianLane head 0).toNat, rest)
+  (readBytes 4 input).map fun (head, rest) ↦ ((Verifier.laneOfBytes head).toNat, rest)
 
 /-- `count` little-endian 32-bit words, in order. -/
 def readU32s : (count : ℕ) → Bytes → Option (List ℕ × Bytes)
@@ -109,16 +110,15 @@ def readU32s : (count : ℕ) → Bytes → Option (List ℕ × Bytes)
 /-- `Reader::words`: `count` words of `K`, each eight little-endian bytes. -/
 def readWords (count : ℕ) (input : Bytes) : Option (List K × Bytes) :=
   (readBytes (8 * count) input).map fun (head, rest) ↦
-    ((List.range count).map fun i ↦ K.ofLane (KeccakHash.littleEndianLane head i), rest)
+    ((List.range count).map fun i ↦ Verifier.kOfBytes (head.drop (8 * i)), rest)
 
 /-- `Reader::hash`: a digest, its 32 bytes. -/
-def readDigest (input : Bytes) : Option (Digest256 × Bytes) :=
+def readDigest (input : Bytes) : Option (Lanes4 × Bytes) :=
   (readBytes 32 input).map fun (head, rest) ↦
-    (#v[KeccakHash.littleEndianLane head 0, KeccakHash.littleEndianLane head 1,
-      KeccakHash.littleEndianLane head 2, KeccakHash.littleEndianLane head 3], rest)
+    (Verifier.digestOfBytes head, rest)
 
 /-- `count` digests, in order. -/
-def readDigests : (count : ℕ) → Bytes → Option (List Digest256 × Bytes)
+def readDigests : (count : ℕ) → Bytes → Option (List Lanes4 × Bytes)
   | 0, input => some ([], input)
   | count + 1, input => do
     let (digest, input) ← readDigest input
@@ -136,7 +136,7 @@ def readRows (rowWords : ℕ) : (count : ℕ) → Bytes → Option (List (List K
 /-- The siblings a phase carries, from level `level` up for `remaining` levels: at each level, the
 sibling of each node of `carriedSiblings` in order, keyed by its node (`wire.rs`). -/
 def readCarriedSiblings (positions : List ℕ) :
-    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Digest256)) × Bytes)
+    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Lanes4)) × Bytes)
   | _, 0, input => some ([], input)
   | level, remaining + 1, input => do
     let carried := carriedSiblings (levelNodes positions level)
@@ -159,7 +159,7 @@ structure PrunedPhase where
   /-- The leaf at each distinct position, whole. -/
   leaves : List (List K)
   /-- Level by level from the leaves, the siblings the phase carries, keyed by their node. -/
-  carried : List (List (ℕ × Digest256))
+  carried : List (List (ℕ × Lanes4))
 
 /-- `read_phase` up to the hashing (`wire.rs`): the queries' count, at most
 `wireMaxQueries`, and positions; the height, the leaf width and the row width; refused unless the
@@ -213,21 +213,21 @@ variable {m : Type → Type} [Monad m] (π : State → m State)
 digests and the siblings the phase carries at the level: each node's sibling, the level's node at
 `node ^^^ 1` if there is one, else the carried one; and the parents ascending, each hashed once, at
 its first child, the left child's digest first (`hash_pair`). -/
-def climbLevel (nodes carried : List (ℕ × Digest256)) :
-    m (List (ℕ × Digest256) × List (ℕ × Digest256)) := do
-  let siblingOf (node : ℕ) : Digest256 :=
+def climbLevel (nodes carried : List (ℕ × Lanes4)) :
+    m (List (ℕ × Lanes4) × List (ℕ × Lanes4)) := do
+  let siblingOf (node : ℕ) : Lanes4 :=
     ((nodes.lookup (node ^^^ 1)).orElse fun _ ↦ carried.lookup node).getD default
   let firstChildren := nodes.filter fun (node, _) ↦ node % 2 = 0 ∨ (node ^^^ 1) ∉ nodes.map (·.1)
   let parents ← firstChildren.mapM fun (node, digest) ↦ do
     let (left, right) :=
       if node % 2 = 0 then (digest, siblingOf node) else (siblingOf node, digest)
-    let parent ← keccak256With π (digestBytes left ++ digestBytes right)
+    let parent ← keccak256ToLanesWith π ⟨(left.bytes ++ right.bytes).toArray⟩
     pure (node >>> 1, parent)
   pure (nodes.map fun (node, _) ↦ (node, siblingOf node), parents)
 
 /-- Climb the levels from the nodes of the lowest, the carried siblings level by level: each
 level's siblings keyed by their node. -/
-def climbLevels : List (List (ℕ × Digest256)) → List (ℕ × Digest256) → m (List (List (ℕ × Digest256)))
+def climbLevels : List (List (ℕ × Lanes4)) → List (ℕ × Lanes4) → m (List (List (ℕ × Lanes4)))
   | [], _ => pure []
   | carried :: above, nodes => do
     let (siblings, parents) ← climbLevel π nodes carried
@@ -238,7 +238,7 @@ def climbLevels : List (List (ℕ × Digest256)) → List (ℕ × Digest256) →
 order, climb the levels, and give each query the opening at its position: the leaf there and, at
 each level, the sibling of the node its position is under. -/
 def unprunePhase (phase : PrunedPhase) : m (List Opening) := do
-  let leafDigests ← phase.leaves.mapM fun leaf ↦ keccak256With π (leaf.flatMap K.toBytes)
+  let leafDigests ← phase.leaves.mapM fun leaf ↦ keccak256ToLanesWith π ⟨(leaf.flatMap K.toBytes).toArray⟩
   let siblings ← climbLevels π phase.carried (phase.positions.zip leafDigests)
   pure (phase.queries.map fun query ↦
     ⟨query, ((phase.positions.zip phase.leaves).lookup query).getD [],
@@ -297,7 +297,7 @@ def phaseToBytes (paths : List Opening) : List UInt8 :=
       let nodes := dedupByKey Prod.fst (distinct.map fun path ↦
         (path.leafIndex >>> level, path.path.getD level default))
       (nodes.filter fun (node, _) ↦ node ^^^ 1 ∉ nodes.map Prod.fst).flatMap
-        fun (_, sibling) ↦ digestBytes sibling
+        fun (_, sibling) ↦ sibling.bytes.toList
 
 /-- **The proof's one encoding** (`Proof::to_bytes`, `wire.rs`): the stream's length, then
 each element as its two words; the number of phases, then each phase pruned (`phaseToBytes`). -/

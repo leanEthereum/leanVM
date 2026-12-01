@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Main.RawAtP
 public import LeanVM.Guest.Budget.BoundedR
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main_loop2` with its pops
 
@@ -25,7 +27,7 @@ open LeanVM.Guest.B1 (CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
 
 @[expose] public section
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Lanes4} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`main_loop2` on an honest run, by trees popping its iterations' entries.** -/

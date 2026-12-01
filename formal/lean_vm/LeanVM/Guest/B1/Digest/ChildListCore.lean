@@ -12,6 +12,10 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (keccakF RATE_256 State keccak256ToLanes)
+
 /-!
 # The last child claims' honest valuation
 
@@ -72,8 +76,8 @@ set_option maxHeartbeats 4000000 in
 where its loads read. -/
 theorem ccl_core {k : ℕ} (hk : k < 17) {sp entries region marks last : E} {sP eP rg L : ℕ}
     (hsp : sp = gen ^ sP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hS : StateAt rd sp 0 (absorbChunks n zeroState pre)) {os : ℕ → ℕ} {cells : List E}
+    {n : ℕ} {pre : List UInt8} (hpre : pre.length = RATE_256 * n)
+    (hS : StateAt rd sp 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero))) {os : ℕ → ℕ} {cells : List E}
     (hl : cells.length = 4 * k)
     (hrec : RecMem rd region (gen ^ L) entries marks k os cells)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hdef : BoundMem rd L) :
@@ -83,7 +87,7 @@ theorem ccl_core {k : ℕ} (hk : k < 17) {sp entries region marks last : E} {sP 
       (coreProgram.getD (idx% «child_claim_list_last__L0» + k) default).params.map σ = [sp,
           entries, region, marks, last] ∧
       (∀ a ∈ cclAtoms k, a.Holds rd σ) ∧
-      vs.map σ = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
+      vs.map σ = digestCells (keccak256ToLanes ⟨(pre ++ cellsBytes cells).toArray⟩) ∧
       (∀ q ∈ (cclAtoms k).filterMap Memory.atomLoad?,
         (∃ o < 13, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (sP + o)) ∨
         (∃ j < k, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + os j)) ∨
@@ -134,7 +138,7 @@ theorem ccl_core {k : ℕ} (hk : k < 17) {sp entries region marks last : E} {sP 
     have hnSl : ∀ {d p : V} {off : ℕ}, p.idx = 0 → off < 13 → Atom.load d p off ∉ S :=
       fun hp ho => notS_of_ptr hSt (by rw [hp]; exact hst0) ho
     have vst : ∀ c : Fin 13, σ ((cclSt k).getD c default) =
-        cellsOfState (absorbChunks n zeroState pre) false c := by
+        cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false c := by
       intro c
       simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
       rw [load_val (hst.2 c c.isLt) hg (hnSl rfl (by have := c.isLt; omega)), e0,

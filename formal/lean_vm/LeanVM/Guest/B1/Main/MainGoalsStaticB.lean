@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Main.MainStaticB
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`'s static callees on an honest run, bounded
 
@@ -36,7 +38,7 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 /-! ## The goals, bounded -/
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Lanes4) (s : NodeStatement)
   (w : NodeWitness) (SB SK : FnId → ℕ)
 
 def MainGoalL1B : Prop :=

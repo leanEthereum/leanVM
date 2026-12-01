@@ -15,20 +15,19 @@ public import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.KnowledgeSoundness
 public import Statement.LeanVmGuest
 public import Statement.Corollaries
-public import Common.Transfer
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import Statement.LeanXmss
-public import Common.WithHash
 public import Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Statement.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
+
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
 
 @[expose] public section
 
@@ -172,7 +171,7 @@ an execution of the guest on the statement's digest whose honest proof, at an in
 `1 ≤ ρ ≤ 4`, and a fuel of at most `2^64` nonces, the verifier rejects with probability at most
 `completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`). -/
 theorem aggregate_complete_of {budget : NodeStatement → NodeWitness → ℕ}
-    (h : GuestComplete budget) {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (h : GuestComplete budget) {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
     (hrel : NodeRelation bytecode seed s w) (hlim : GuestLimits s w)
     (hok : ChildrenOk bytecode seed w) (hbudget : budget s w ≤ 2 ^ 30) :
     ∃ t : Execution guestProgram, ValidExecution guestProgram (publicInputOf (statementDigest seed s)) t ∧

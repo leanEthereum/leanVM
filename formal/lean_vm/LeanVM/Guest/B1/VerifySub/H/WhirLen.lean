@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.VerifySub.H.KidsB
 public import LeanVM.Protocol.Verifier.DeferredShape
 public import LeanVM.Protocol.Verifier.WhirTarget
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The opening
@@ -140,15 +140,15 @@ theorem always_whirOpen (μ r : ℕ) (target : E) :
 
 /-- **A run with openings returns one of the values.** -/
 theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {a : α} {P : α → Prop}
+    {os : List (List Opening)} {roots roots' : List (Lanes4 × ℕ × ℕ)} {a : α} {P : α → Prop}
     (h : B1.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
-  exact hp a (VerifierProgram.returns_of_run keccak256 keccakF e)
+  exact hp a (VerifierProgram.returns_of_run (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF e)
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **The honest opening's terminal point has the stack's log of coordinates.** -/
 theorem w_point_length : S.w.point.length = S.μs :=

@@ -59,7 +59,7 @@ def runCase (last : IO.Ref (Option (ByteArray × Decoded))) (dir : String) : IO 
   let (prog, ops) := decoded
   let some digest := decodeDigest (← read "public_input.bin")
     | throw (IO.userError "bad public input")
-  let input : PublicInput := ⟨fun i ↦ K.ofLane digest[i]⟩
+  let input : PublicInput := LeanVM.Semantics.PublicInput.ofDigest digest
   let adv ← IO.ofExcept (parseAdvice (← IO.FS.readFile (dir ++ "/advice.txt")))
   let some mem := scalarsOfBytes (← IO.FS.readBinFile (dir ++ "/memory.bin"))
     | throw (IO.userError "bad memory")

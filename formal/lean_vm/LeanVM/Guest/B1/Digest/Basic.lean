@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Digest.Interface
 public import LeanVM.Guest.Value.KeccakSponge
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256)
+
 /-!
 # Digests: shared lemmas
 
@@ -58,7 +60,7 @@ theorem forall_mem_flatMap_range {α : Type} {n : ℕ} {f : ℕ → List α} {P 
 /-- The padding cell of a message of whole cells, `len = 16 m` with `16 m ≡ 8 (mod 136)`, … in
 general `byteCell len 1 + byteCell (136 B - 1) 0x80` when both bytes fall in cell `m`. -/
 theorem padCells_getD_lt (cells : List E) (len : ℕ) {i : ℕ} (hi : i < cells.length)
-    (h1 : i ≠ len / 16) (h2 : i ≠ (rate * (len / rate + 1) - 1) / 16) :
+    (h1 : i ≠ len / 16) (h2 : i ≠ (RATE_256 * (len / RATE_256 + 1) - 1) / 16) :
     (padCells cells len).getD i 0 = cells.getD i 0 := by
   unfold padCells xorByte
   rw [List.getD_eq_getElem?_getD, List.getElem?_modify, List.getElem?_modify,

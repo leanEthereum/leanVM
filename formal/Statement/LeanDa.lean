@@ -7,7 +7,7 @@ public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Algebra.Algebra.ZMod
 public import Mathlib.LinearAlgebra.Lagrange
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # LeanDA
@@ -44,8 +44,6 @@ namespace LeanDa
 
 export LeanVM.Parameters (K E K.ofBits K.ofLane K.lane)
 open LeanVM.Parameters (E.toBytes)
-open LeanVM.Protocol (Digest256)
-open LeanVM.Protocol.KeccakHash (keccak256With digestBytes)
 open LeanVM.Protocol.Compile (Sponge absorbNonce squeeze seedInput climb)
 
 /-- An enumeration of `K` through its bits, for proofs only: compiled, it would list `2^64`
@@ -98,9 +96,10 @@ matrix of `r` rows.
 The row count `r` is a parameter: the deployed algorithms take `1 ≤ r ≤ maxRows`; position binding
 holds for every `r`, completeness for `r ≤ maxRows`, the membership test's soundness for
 `r ≤ maxRows`. The algorithms take a permutation `π` of the Keccak state as a parameter and hash
-with Keccak-256 over it (`keccak256With`, the hash `H` below): the deployed `π` is Keccak-f[1600],
-the hash Keccak-256; in the end statements `π` is the random permutation. A digest is leanVM's
-(`Digest256`, four 64-bit words), hashed and climbed as its 32 little-endian bytes (`digestBytes`).
+with Keccak-256 over it (EthLib's `keccak256ToLanesWith`, the hash `H` below): the deployed `π`
+is Keccak-f[1600], the hash Keccak-256; in the end statements `π` is the random permutation. A
+digest is EthLib's (`Lanes4`, four 64-bit words), hashed and climbed as its 32 little-endian
+bytes (`Lanes4.bytes`).
 -/
 
 /-! ### Shapes -/
@@ -190,7 +189,9 @@ def cellBytes (cell : Cell) : List UInt8 := (List.ofFn cell).flatMap E.toBytes
 
 /-- The row count as the commitment hashes it: a 32-byte little-endian word, as the digest of those
 bytes. -/
-def countDigest (r : ℕ) : Digest256 := Vector.ofFn fun i : Fin 4 ↦ UInt64.ofNat (r / 2 ^ (64 * (i : ℕ)))
+def countDigest (r : ℕ) : Lanes4 :=
+  ⟨UInt64.ofNat r, UInt64.ofNat (r / 2 ^ 64), UInt64.ofNat (r / 2 ^ 128),
+    UInt64.ofNat (r / 2 ^ 192)⟩
 
 /-- Cell `j` of row `i` of the matrix padded to `maxRows` rows: zero below the `r` rows. -/
 def paddedCell {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i j : ℕ) : Cell :=
@@ -203,7 +204,7 @@ def sibling (index : ℕ) : ℕ := if index % 2 = 0 then index + 1 else index - 
 blob roots. -/
 structure CellOpening where
   /-- The siblings from the cell's leaf up to the commitment, `7 + logMaxRows` of them. -/
-  path : List Digest256
+  path : List Lanes4
 deriving Inhabited
 
 /-- `leanDA/rs-membership/v1`, the label of the challenge's transcript. -/
@@ -214,18 +215,18 @@ section Monadic
 variable {m : Type → Type} [Monad m] (π : State → m State)
 
 /-- One level up a Merkle tree: node `i` hashes nodes `2i` and `2i + 1`, their 64 bytes. -/
-def merkleLevelUpWith (nodeAt : ℕ → m Digest256) (i : ℕ) : m Digest256 := do
+def merkleLevelUpWith (nodeAt : ℕ → m Lanes4) (i : ℕ) : m Lanes4 := do
   let a ← nodeAt (2 * i)
   let b ← nodeAt (2 * i + 1)
-  keccak256With π (digestBytes a ++ digestBytes b)
+  keccak256ToLanesWith π ⟨(a.bytes ++ b.bytes).toArray⟩
 
 /-- The root of the Merkle tree over the leaves `nodeAt 0 … nodeAt (2^d - 1)`. -/
-def merkleRootWith : ℕ → (ℕ → m Digest256) → m Digest256
+def merkleRootWith : ℕ → (ℕ → m Lanes4) → m Lanes4
   | 0, nodeAt => nodeAt 0
   | d + 1, nodeAt => merkleRootWith d (merkleLevelUpWith π nodeAt)
 
 /-- The authentication path of leaf `index`, siblings from the bottom. -/
-def merklePathWith : ℕ → (ℕ → m Digest256) → ℕ → m (List Digest256)
+def merklePathWith : ℕ → (ℕ → m Lanes4) → ℕ → m (List Lanes4)
   | 0, _, _ => pure []
   | d + 1, nodeAt, index => do
     let s ← nodeAt (sibling index)
@@ -233,19 +234,19 @@ def merklePathWith : ℕ → (ℕ → m Digest256) → ℕ → m (List Digest256
     pure (s :: rest)
 
 /-- The leaves of padded row `i`'s tree: its `128` cell digests, `e_{i,j} = H(W_{i,j})`. -/
-def cellLeavesWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i j : ℕ) : m Digest256 :=
-  keccak256With π (cellBytes (paddedCell cells i j))
+def cellLeavesWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i j : ℕ) : m Lanes4 :=
+  keccak256ToLanesWith π ⟨(cellBytes (paddedCell cells i j)).toArray⟩
 
 /-- **The blob root of padded row `i`**: the Merkle root of its cell digests (for a padding row,
 those of the zero codeword). -/
-def blobRootWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i : ℕ) : m Digest256 :=
+def blobRootWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) (i : ℕ) : m Lanes4 :=
   merkleRootWith π 7 (cellLeavesWith π cells i)
 
 /-- **The commitment to a matrix**: the Merkle root of the padded rows' blob roots, hashed with the
 row count (`countDigest`). -/
-def commitCellsWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : m Digest256 := do
+def commitCellsWith {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : m Lanes4 := do
   let tree ← merkleRootWith π logMaxRows (blobRootWith π cells)
-  keccak256With π (digestBytes tree ++ digestBytes (countDigest r))
+  keccak256ToLanesWith π ⟨(tree.bytes ++ (countDigest r).bytes).toArray⟩
 
 /-- The honest opening of a position: the cell's path in its blob's tree, then its blob root's in
 the tree over the blob roots. -/
@@ -260,9 +261,9 @@ word, climbs (`climb`, the verifier's Merkle climb) from the cell's digest, at i
 (the position: `j` in its blob's tree, then `i` in the tree over the blob roots), to the
 commitment. For `r ≤ maxRows` rows the last step is at index `0`, the hash of the tree's root with
 the row count. The deployed verifier also refuses `r > maxRows` rows. -/
-def verifyCellWith (r : ℕ) (commitment : Digest256) (position : Fin (r * cellsPerRow)) (cell : Cell)
+def verifyCellWith (r : ℕ) (commitment : Lanes4) (position : Fin (r * cellsPerRow)) (cell : Cell)
     (opening : CellOpening) : m Bool := do
-  let d ← keccak256With π (cellBytes cell)
+  let d ← keccak256ToLanesWith π ⟨(cellBytes cell).toArray⟩
   let root ← climb π d position (opening.path ++ [countDigest r])
   pure (decide (opening.path.length = 7 + logMaxRows) && decide (root = commitment))
 
@@ -305,8 +306,8 @@ end Search
 
 /-- **The challenge `z` of a root**, as this section draws it: the sponge seeded with the label's
 hash and the root, then `grindWith` from nonce `0`. -/
-def membershipChallengeWith (root : Digest256) : m (Option E) := do
-  let iv ← keccak256With π membershipLabel
+def membershipChallengeWith (root : Lanes4) : m (Option E) := do
+  let iv ← keccak256ToLanesWith π ⟨membershipLabel.toArray⟩
   let state ← π (seedInput iv root)
   grindWith π ⟨state, [], none⟩ 0 nonceCount
 
@@ -314,7 +315,7 @@ end Monadic
 
 /-- **The commitment to a matrix** over a permutation `π` (`commitCellsWith` over `Id`). -/
 def commitCells (π : State → State) {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) :
-    Digest256 :=
+    Lanes4 :=
   Id.run (commitCellsWith (fun x ↦ pure (π x)) cells)
 
 /-- The honest opening of a position over a permutation `π` (`openCellWith` over `Id`). -/
@@ -362,7 +363,7 @@ def IsCodewordMatrix {r : ℕ} (cells : Fin (r * cellsPerRow) → Cell) : Prop :
 pass the membership test on the root's challenge (`membershipChallengeWith`), the hash
 Keccak-256 over `π`. In the games `π` is the model's (`queryPermutation`). -/
 noncomputable def relationWith {m : Type → Type} [Monad m] (π : State → m State) {r : ℕ}
-    (root : Digest256) (cells : Fin (r * cellsPerRow) → Cell) : m Bool := do
+    (root : Lanes4) (cells : Fin (r * cellsPerRow) → Cell) : m Bool := do
   let z ← membershipChallengeWith π root
   let d ← commitCellsWith π cells
   pure (decide (d = root) && membershipCheckOpt z cells)
@@ -370,7 +371,7 @@ noncomputable def relationWith {m : Type → Type} [Monad m] (π : State → m S
 /-! ## The games in the random-permutation model
 
 The adversary queries coins, `π` and `π⁻¹` (`RandomPermutationOracles`), and LeanDA's verifier
-hashes with Keccak-256 over `π` (`keccak256With queryPermutation`). A game is run against the
+hashes with Keccak-256 over `π` (`keccak256ToLanesWith queryPermutation`). A game is run against the
 lazily sampled permutation (`runWithRandomPermutation`). No argument system appears: these are the
 guarantees of LeanDA's commitment and of its membership test. An argument that proves the relation
 with knowledge, over the same `π`, composes them into Wagner's code binding, which is not stated
@@ -379,7 +380,7 @@ here; leanVM's, whose relation uses the deployed Keccak-f[1600], does not. -/
 /-- A position-binding adversary: a commitment, a position, and two cells with their openings. -/
 abbrev PositionBindingAdversary (r : ℕ) :=
   OracleComp RandomPermutationOracles
-    (Digest256 × Fin (r * cellsPerRow) × Cell × CellOpening × Cell × CellOpening)
+    (Lanes4 × Fin (r * cellsPerRow) × Cell × CellOpening × Cell × CellOpening)
 
 /-- **The position-binding game**: the adversary, then the two openings' verifications; it wins
 when both verify, at two different cells. -/
@@ -392,7 +393,7 @@ def positionBindingGame (r : ℕ) (adversary : PositionBindingAdversary r) :
 
 /-- A membership adversary: a root and a matrix. -/
 abbrev MembershipAdversary (r : ℕ) :=
-  OracleComp RandomPermutationOracles (Digest256 × (Fin (r * cellsPerRow) → Cell))
+  OracleComp RandomPermutationOracles (Lanes4 × (Fin (r * cellsPerRow) → Cell))
 
 /-- **The membership game**: the adversary, then the relation's check of its root and matrix
 (`relationWith` over `π`); the verdict and the matrix. -/

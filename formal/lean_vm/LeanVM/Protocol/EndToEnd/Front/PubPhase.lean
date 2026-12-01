@@ -17,6 +17,8 @@ public import LeanVM.Protocol.LeanIsa
 public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
 public import ArkLib.Data.CodingTheory.ReedSolomon
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The public-input phase as a specification
 
@@ -77,25 +79,25 @@ def pubPoint (layout : Verifier.Layout) (r : E) : List E :=
 
 /-- The program's value of memory limb `ℓ` at the challenge: the line through limb `ℓ` of the
 digest's two halves, `multilinear_eval([first.c_ℓ, second.c_ℓ], [r])` (`lib.rs`). -/
-def pubLimb (publicInput : Digest256) (r : E) (ℓ : Fin 2) : E :=
+def pubLimb (publicInput : Lanes4) (r : E) (ℓ : Fin 2) : E :=
   multilinearEval [ofK ((digestHalves publicInput).1.limb ℓ),
     ofK ((digestHalves publicInput).2.limb ℓ)] [r]
 
 /-- The program's claims: the two limbs on the two memory columns at the public point
 (`lib.rs`). -/
-def pubClaims (layout : Verifier.Layout) (publicInput : Digest256) (r : E) :
+def pubClaims (layout : Verifier.Layout) (publicInput : Lanes4) (r : E) :
     List Verifier.ColumnClaim :=
   List.zipWith (fun column value ↦ ⟨column, pubPoint layout r, value⟩)
     [memory0, memory1] (([0, 1] : List (Fin 2)).map (pubLimb publicInput r))
 
 /-- The public-input phase is a challenge, then the claims. -/
-theorem publicInputPhase_eq (layout : Verifier.Layout) (publicInput : Digest256) :
+theorem publicInputPhase_eq (layout : Verifier.Layout) (publicInput : Lanes4) :
     Verifier.publicInputPhase layout publicInput =
       VerifierProgram.sampleChallenge >>= fun r ↦ VerifierProgram.ret (pubClaims layout publicInput
           r) := rfl
 
 /-- The limb, computed: `(1 + r)·h₀,ℓ + r·h₁,ℓ`. -/
-theorem pubLimb_eq (publicInput : Digest256) (r : E) (ℓ : Fin 2) :
+theorem pubLimb_eq (publicInput : Lanes4) (r : E) (ℓ : Fin 2) :
     pubLimb publicInput r ℓ =
       (1 + r) * ofK ((digestHalves publicInput).1.limb ℓ) +
         r * ofK ((digestHalves publicInput).2.limb ℓ) := by
@@ -112,7 +114,7 @@ variable (prog : LeanIsaProgram) (s : LeanIsa.Sizes)
 /-- **The phase's line values are the program's limbs.** When the statement is the digest's, the
 value the ArkLib phase computes for line `j` (`MEMORY_0, MEMORY_1`) is the program's limb
 `j`. -/
-theorem lineValue_eq_pubLimb {publicInput : Digest256} {input : PublicInput}
+theorem lineValue_eq_pubLimb {publicInput : Lanes4} {input : PublicInput}
     (hinput : digestHalves publicInput = (input.word0, input.word1)) (r : E) (j : Fin 2) :
     PublicInput.lineValue (leanIsaWith prog s fl) r
       ((leanIsaWith prog s fl).publicLines input)[j] = pubLimb publicInput r j := by
@@ -122,7 +124,7 @@ theorem lineValue_eq_pubLimb {publicInput : Digest256} {input : PublicInput}
 
 /-- The phase's claim on line `j` is the program's claim on memory column `j`, read on the
 instance: `MEM_j` at `linePoint r`, at the program's limb. -/
-theorem lineClaim_eq {publicInput : Digest256} {input : PublicInput}
+theorem lineClaim_eq {publicInput : Lanes4} {input : PublicInput}
     (hinput : digestHalves publicInput = (input.word0, input.word1)) (r : E) (j : Fin 2) :
     PublicInput.lineClaim (leanIsaWith prog s fl) r
       ((leanIsaWith prog s fl).publicLines input)[j] =
@@ -170,7 +172,7 @@ def pubLayoutHypWith : Prop :=
 
 /-- A good challenge of the program: some candidate satisfies the earlier claims, the public
 claims and the Keccak predicate at `pt`. -/
-def PubGoodWith (publicInput : Digest256) (h₀ : List Ev) (r : E) : Prop :=
+def PubGoodWith (publicInput : Lanes4) (h₀ : List Ev) (r : E) : Prop :=
   ∃ q ∈ C h₀, ClaimsHoldBy H (claims ++ pubClaims layout publicInput r) q ∧
     (leanIsaWith prog s fl).auxAt pt.toList (toI q)
 
@@ -208,7 +210,7 @@ theorem trueStmt_not_table (q : Column (leanIsaWith prog s fl).μ)
 the public claims at `r` and the Keccak predicate at `pt`, the phase's pool at `r` is in the
 public seam. -/
 theorem good_imp_state (hlayout : pubLayoutHypWith prog s fl layout toI H)
-    {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
+    {publicInput : Lanes4} (hinput : digestHalves publicInput = (input.word0, input.word1))
     {q : Column layout.stackLog} {r : E}
     (hcl : ClaimsHoldBy H (pubClaims layout publicInput r) q)
     (haux : (leanIsaWith prog s fl).auxAt pt.toList (toI q)) :
@@ -233,7 +235,7 @@ theorem good_imp_state (hlayout : pubLayoutHypWith prog s fl layout toI H)
 good" is at most `L₀ / |E|`, `L₀` bounding the number of candidates: per candidate, the phase's
 round-by-round knowledge soundness at the slot's error `1/|E|`, and the union bound. -/
 theorem pub_escape (hlayout : pubLayoutHypWith prog s fl layout toI H)
-    {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
+    {publicInput : Lanes4} (hinput : digestHalves publicInput = (input.word0, input.word1))
     {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀) {h₀ : List Ev}
     (hpre : PubPreWith prog s fl layout C toI H claims input pt h₀) :
     avgE (fun r ↦ indE (PubGoodWith prog s fl layout C toI H claims pt publicInput h₀ r)) ≤
@@ -286,7 +288,7 @@ open Classical in
 (`pubLayoutHyp`), the instance's statement read off the digest, and candidates stable along the
 phase. -/
 noncomputable def pubPhaseSpecWith (hlayout : pubLayoutHypWith prog s fl layout toI H)
-    {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
+    {publicInput : Lanes4} (hinput : digestHalves publicInput = (input.word0, input.word1))
     (hstable : CandsStable layout C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} :
     Spec (Verifier.publicInputPhase layout publicInput)
@@ -336,7 +338,7 @@ abbrev pubLayoutHyp : Prop :=
 open Classical in
 /-- **The public-input phase's specification** at the deployed instance (`pubPhaseSpecWith`). -/
 noncomputable def pubPhaseSpec (hlayout : pubLayoutHyp prog s layout toI H)
-    {publicInput : Digest256} (hinput : digestHalves publicInput = (input.word0, input.word1))
+    {publicInput : Lanes4} (hinput : digestHalves publicInput = (input.word0, input.word1))
     (hstable : CandsStable layout C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} :
     Spec (Verifier.publicInputPhase layout publicInput)

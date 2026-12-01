@@ -5,13 +5,15 @@ public import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
 import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes getElem_toLEBytes)
+
 /-!
 # The computed committed word is the statement's (proofs)
 
-* **Byte encodings.** `bytesWord_wordBytes_append`: `bytesWord` reads back the word of
-  `wordBytes w` whatever follows; `wordBytes_bytesWord`: on eight bytes it is a right inverse.
-  Hence `bytesDigest` inverts `digestBytes` (`bytesDigest_digestBytes_append`,
-  `digestBytes_bytesDigest`), `bytesWords` inverts `flatMap kBytes` (`bytesWords_flatMap_kBytes`,
+* **Byte encodings.** `bytesWord_toLEBytes_append`: `bytesWord` reads back the word of
+  `toLEBytes w` whatever follows; `toLEBytes_bytesWord`: on eight bytes it is a right inverse.
+  Hence `bytesDigest` inverts the bytes of a digest (`bytesDigest_bytes_append`,
+  `bytes_bytesDigest`), `bytesWords` inverts `flatMap kBytes` (`bytesWords_flatMap_kBytes`,
   `flatMap_kBytes_bytesWords`), and `splitNode` inverts the concatenation of two digests.
   The proofs go through the base-256 digits of a natural number (`digits`).
 * **The answer table.** With `KeysCover answers keys` (`answers x = some d → x ∈ keys`),
@@ -90,27 +92,26 @@ theorem toNat_wordByte (w : UInt64) {k : ℕ} (hk : k < 8) :
   norm_num
 
 /-- The bytes of a word are its eight base-256 digits. -/
-theorem map_toNat_wordBytes (w : UInt64) : (wordBytes w).map UInt8.toNat = digits 8 w.toNat := by
-  simp only [wordBytes, List.map_map]
+theorem map_toNat_toLEBytes (w : UInt64) :
+    (toLEBytes w).toList.map UInt8.toNat = digits 8 w.toNat := by
   apply List.ext_getElem (by simp [digits])
   intro k hk _
-  simp only [List.length_map, List.length_range] at hk
-  simp only [List.getElem_map, List.getElem_range, Function.comp_apply]
+  simp only [List.length_map, Vector.length_toList] at hk
+  simp only [List.getElem_map, Vector.getElem_toList, getElem_toLEBytes _ _ hk]
   rw [toNat_wordByte w hk]
   interval_cases k <;> simp [digits, Nat.div_div_eq_div_mul]
 
-theorem length_wordBytes (w : UInt64) : (wordBytes w).length = 8 := by simp [wordBytes]
-
 /-- **`bytesWord` reads back a word**, whatever follows its bytes. -/
-theorem bytesWord_wordBytes_append (w : UInt64) (rest : Bytes) :
-    bytesWord (wordBytes w ++ rest) = w := by
-  rw [bytesWord, List.take_left' (length_wordBytes w),
-    ← List.foldr_map (f := UInt8.toNat) (g := fun x acc ↦ x + 256 * acc), map_toNat_wordBytes,
+theorem bytesWord_toLEBytes_append (w : UInt64) (rest : Bytes) :
+    bytesWord ((toLEBytes w).toList ++ rest) = w := by
+  rw [bytesWord, List.take_left' Vector.length_toList,
+    ← List.foldr_map (f := UInt8.toNat) (g := fun x acc ↦ x + 256 * acc), map_toNat_toLEBytes,
     foldr_digits, Nat.mod_eq_of_lt (by simpa using w.toNat_lt)]
   exact UInt64.ofNat_toNat
 
-/-- **`wordBytes` reads back eight bytes.** -/
-theorem wordBytes_bytesWord {b : Bytes} (hb : b.length = 8) : wordBytes (bytesWord b) = b := by
+/-- **`toLEBytes` reads back eight bytes.** -/
+theorem toLEBytes_bytesWord {b : Bytes} (hb : b.length = 8) :
+    (toLEBytes (bytesWord b)).toList = b := by
   have hlt : ∀ x ∈ b.map UInt8.toNat, x < 256 := by
     intro x hx
     obtain ⟨y, _, rfl⟩ := List.mem_map.mp hx
@@ -118,7 +119,7 @@ theorem wordBytes_bytesWord {b : Bytes} (hb : b.length = 8) : wordBytes (bytesWo
   have hN := foldr_lt _ hlt
   rw [List.length_map, hb] at hN
   apply List.map_injective_iff.mpr (fun _ _ h ↦ UInt8.toNat.inj h)
-  rw [map_toNat_wordBytes, bytesWord, List.take_of_length_le (by omega),
+  rw [map_toNat_toLEBytes, bytesWord, List.take_of_length_le (by omega),
     ← List.foldr_map (f := UInt8.toNat) (g := fun x acc ↦ x + 256 * acc), UInt64.toNat_ofNat',
     Nat.mod_eq_of_lt (by norm_num at hN ⊢; omega)]
   have := digits_foldr _ hlt
@@ -129,76 +130,90 @@ theorem bytesWord_take (b : Bytes) : bytesWord (b.take 8) = bytesWord b := by
 
 /-! ## Lanes, digests, words, nodes -/
 
-theorem length_flatMap_wordBytes (ws : List UInt64) :
-    (ws.flatMap wordBytes).length = 8 * ws.length := by
+theorem length_flatMap_toLEBytes (ws : List UInt64) :
+    (ws.flatMap fun w ↦ (toLEBytes w).toList).length = 8 * ws.length := by
   induction ws with
   | nil => rfl
-  | cons w ws ih => rw [List.flatMap_cons, List.length_append, ih, length_wordBytes]; simp; ring
+  | cons w ws ih =>
+    rw [List.flatMap_cons, List.length_append, ih, Vector.length_toList]; simp; ring
 
 theorem length_bytesLanes (L : ℕ) (b : Bytes) : (bytesLanes L b).length = L := by
   induction L generalizing b with
   | zero => rfl
   | succ L ih => simp [bytesLanes, ih]
 
-/-- `bytesLanes` reads back the words of `flatMap wordBytes`. -/
+/-- `bytesLanes` reads back the words of their bytes. -/
 theorem bytesLanes_flatMap_append (ws : List UInt64) (rest : Bytes) :
-    bytesLanes ws.length (ws.flatMap wordBytes ++ rest) = ws := by
+    bytesLanes ws.length ((ws.flatMap fun w ↦ (toLEBytes w).toList) ++ rest) = ws := by
   induction ws with
   | nil => rfl
   | cons w ws ih =>
     rw [List.length_cons, bytesLanes, List.flatMap_cons, List.append_assoc,
-      bytesWord_wordBytes_append, List.drop_left' (length_wordBytes w), ih]
+      bytesWord_toLEBytes_append, List.drop_left' Vector.length_toList, ih]
 
-/-- `flatMap wordBytes` reads back the first `8L` bytes. -/
+/-- The bytes of the words read back are the first `8L` bytes. -/
 theorem flatMap_bytesLanes (L : ℕ) (b : Bytes) (hb : 8 * L ≤ b.length) :
-    (bytesLanes L b).flatMap wordBytes = b.take (8 * L) := by
+    (bytesLanes L b).flatMap (fun w ↦ (toLEBytes w).toList) = b.take (8 * L) := by
   induction L generalizing b with
   | zero => simp [bytesLanes]
   | succ L ih =>
     rw [bytesLanes, List.flatMap_cons, ih _ (by simp; omega), ← bytesWord_take,
-      wordBytes_bytesWord (by simp; omega), show 8 * (L + 1) = 8 + 8 * L by ring, List.take_add]
+      toLEBytes_bytesWord (by simp; omega), show 8 * (L + 1) = 8 + 8 * L by ring, List.take_add]
 
-theorem length_digestBytes (d : Digest256) : (digestBytes d).length = 32 := by
-  rw [digestBytes, length_flatMap_wordBytes, Vector.length_toList]
-
-theorem toList_bytesDigest (b : Bytes) : (bytesDigest b).toList = bytesLanes 4 b := by
-  rw [bytesDigest, Vector.toList_ofFn]
-  apply List.ext_getElem (by simp [length_bytesLanes])
-  intro i h1 h2
-  rw [List.getElem_ofFn, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
+/-- The four lanes of `bytesDigest b` are the first four words of `b`. -/
+theorem lanes_bytesDigest (b : Bytes) :
+    [(bytesDigest b).w0, (bytesDigest b).w1, (bytesDigest b).w2, (bytesDigest b).w3] =
+      bytesLanes 4 b := by
+  have h := length_bytesLanes 4 b
+  unfold bytesDigest
+  generalize bytesLanes 4 b = l at h ⊢
+  match l, h with
+  | [_, _, _, _], _ => rfl
 
 /-- **`bytesDigest` reads back a digest**, whatever follows its bytes. -/
-theorem bytesDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
-    bytesDigest (digestBytes d ++ rest) = d := by
-  apply Vector.toList_inj.mp
-  have key := bytesLanes_flatMap_append d.toList rest
-  rw [Vector.length_toList] at key
-  rw [toList_bytesDigest, digestBytes, key]
+theorem bytesDigest_bytes_append (d : Lanes4) (rest : Bytes) :
+    bytesDigest (d.bytes.toList ++ rest) = d := by
+  have key : bytesLanes 4 (d.bytes.toList ++ rest) = [d.w0, d.w1, d.w2, d.w3] := by
+    have := bytesLanes_flatMap_append [d.w0, d.w1, d.w2, d.w3] rest
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc,
+      List.length_cons, List.length_nil] at this
+    rw [Lanes4.bytes_eq_toLEBytes]
+    simp only [Vector.toList_append, List.append_assoc]
+    exact this
+  unfold bytesDigest
+  rw [key]
+  rfl
 
-/-- **`digestBytes` reads back 32 bytes.** -/
-theorem digestBytes_bytesDigest (b : Bytes) (hb : 32 ≤ b.length) :
-    digestBytes (bytesDigest b) = b.take 32 := by
-  rw [digestBytes, toList_bytesDigest, flatMap_bytesLanes 4 b (by omega)]
+/-- **The bytes of a digest are read back** from 32 bytes. -/
+theorem bytes_bytesDigest (b : Bytes) (hb : 32 ≤ b.length) :
+    (bytesDigest b).bytes.toList = b.take 32 := by
+  have key := flatMap_bytesLanes 4 b (by omega)
+  rw [← lanes_bytesDigest] at key
+  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at key
+  rw [Lanes4.bytes_eq_toLEBytes]
+  simp only [Vector.toList_append, List.append_assoc]
+  exact key
 
 /-- `splitNode` inverts the concatenation of two digests. -/
-theorem splitNode_append (c s : Digest256) : splitNode (digestBytes c ++ digestBytes s) = (c, s) := by
-  rw [splitNode, bytesDigest_digestBytes_append, List.drop_left' (length_digestBytes c),
-    ← List.append_nil (digestBytes s), bytesDigest_digestBytes_append]
+theorem splitNode_append (c s : Lanes4) :
+    splitNode (c.bytes.toList ++ s.bytes.toList) = (c, s) := by
+  rw [splitNode, bytesDigest_bytes_append, List.drop_left' Vector.length_toList,
+    ← List.append_nil s.bytes.toList, bytesDigest_bytes_append]
 
 /-- A node's 64 bytes are its two children's. -/
 theorem append_splitNode (x : Bytes) (hx : x.length = 64) :
-    digestBytes (splitNode x).1 ++ digestBytes (splitNode x).2 = x := by
-  rw [splitNode, digestBytes_bytesDigest _ (by omega), digestBytes_bytesDigest _ (by simp; omega),
+    (splitNode x).1.bytes.toList ++ (splitNode x).2.bytes.toList = x := by
+  rw [splitNode, bytes_bytesDigest _ (by omega), bytes_bytesDigest _ (by simp; omega),
     List.take_of_length_le (show (x.drop 32).length ≤ 32 by simp; omega), List.take_append_drop]
 
 theorem flatMap_kBytes (leaf : List K) :
-    leaf.flatMap K.toBytes = (leaf.map K.lane).flatMap wordBytes := by
+    leaf.flatMap K.toBytes = (leaf.map K.lane).flatMap fun w ↦ (toLEBytes w).toList := by
   rw [List.flatMap_map]
   rfl
 
 theorem length_flatMap_kBytes (leaf : List K) : (leaf.flatMap K.toBytes).length = 8 *
     leaf.length := by
-  rw [flatMap_kBytes, length_flatMap_wordBytes, List.length_map]
+  rw [flatMap_kBytes, length_flatMap_toLEBytes, List.length_map]
 
 theorem length_bytesWords (w : ℕ) (b : Bytes) : (bytesWords w b).length = w := by
   rw [bytesWords, List.length_map, length_bytesLanes]
@@ -206,7 +221,8 @@ theorem length_bytesWords (w : ℕ) (b : Bytes) : (bytesWords w b).length = w :=
 /-- **`bytesWords` reads back a leaf.** -/
 theorem bytesWords_flatMap_kBytes (leaf : List K) :
     bytesWords leaf.length (leaf.flatMap K.toBytes) = leaf := by
-  rw [bytesWords, flatMap_kBytes, ← List.append_nil ((leaf.map K.lane).flatMap wordBytes),
+  rw [bytesWords, flatMap_kBytes,
+    ← List.append_nil ((leaf.map K.lane).flatMap fun w ↦ (toLEBytes w).toList),
     show leaf.length = (leaf.map K.lane).length by simp, bytesLanes_flatMap_append, List.map_map]
   exact List.map_id'' (fun _ ↦ rfl) leaf
 
@@ -222,15 +238,15 @@ theorem flatMap_kBytes_bytesWords (w : ℕ) (b : Bytes) (hb : b.length = 8 * w) 
 
 /-- No two byte strings have the same answer (verbatim, leanerVM
 `lean_vm/LeanVM/Protocol/Compile/Rom/Extract.lean`). -/
-@[expose] def AnswersInj (H : Bytes → Option Digest256) : Prop :=
+@[expose] def AnswersInj (H : Bytes → Option Lanes4) : Prop :=
   ∀ x y v, H x = some v → H y = some v → x = y
 
 /-- The keys cover the answers' support. -/
-@[expose] def KeysCover (answers : Bytes → Option Digest256) (keys : List Bytes) : Prop :=
+@[expose] def KeysCover (answers : Bytes → Option Lanes4) (keys : List Bytes) : Prop :=
   ∀ x d, answers x = some d → x ∈ keys
 
-theorem mem_answerPairs {answers : Bytes → Option Digest256} {keys : List Bytes} {x : Bytes}
-    {d : Digest256} : (x, d) ∈ answerPairs answers keys ↔ x ∈ keys ∧ answers x = some d := by
+theorem mem_answerPairs {answers : Bytes → Option Lanes4} {keys : List Bytes} {x : Bytes}
+    {d : Lanes4} : (x, d) ∈ answerPairs answers keys ↔ x ∈ keys ∧ answers x = some d := by
   simp only [answerPairs, List.mem_filterMap, Option.map_eq_some_iff, Prod.mk.injEq]
   constructor
   · rintro ⟨a, ha, d', hd', rfl, rfl⟩
@@ -240,18 +256,18 @@ theorem mem_answerPairs {answers : Bytes → Option Digest256} {keys : List Byte
 
 /-- **The preimage lookup**: with covering keys, `preimage` returns `x` exactly when `x` is the
 unique byte string of length `len` answered by `d`. -/
-theorem preimage_eq_some_iff {answers : Bytes → Option Digest256} {keys : List Bytes}
-    (hc : KeysCover answers keys) {d : Digest256} {len : ℕ} {x : Bytes} :
+theorem preimage_eq_some_iff {answers : Bytes → Option Lanes4} {keys : List Bytes}
+    (hc : KeysCover answers keys) {d : Lanes4} {len : ℕ} {x : Bytes} :
     preimage (answerPairs answers keys) d len = some x ↔
       answers x = some d ∧ x.length = len ∧ ∀ y, answers y = some d → y.length = len → y = x := by
   have hpair : ∀ p ∈ answerPairs answers keys, answers p.1 = some p.2 := fun p hp ↦
     (mem_answerPairs.mp (show (p.1, p.2) ∈ _ from hp)).2
   have hin : ∀ y, answers y = some d → (y, d) ∈ answerPairs answers keys := fun y hy ↦
     mem_answerPairs.mpr ⟨hc y d hy, hy⟩
-  have hhit : ∀ p : Bytes × Digest256, (decide (p.2.toList = d.toList) && decide (p.1.length = len))
-      = true ↔ p.2 = d ∧ p.1.length = len := by
+  have hhit : ∀ p : Bytes × Lanes4, (decide (p.2 = d) && decide (p.1.length = len)) = true ↔
+      p.2 = d ∧ p.1.length = len := by
     intro p
-    simp [Vector.toList_inj]
+    simp
   unfold preimage
   dsimp only
   split
@@ -284,7 +300,7 @@ theorem preimage_eq_some_iff {answers : Bytes → Option Digest256} {keys : List
       apply hall
       rw [List.all_eq_true]
       intro p' hp'
-      by_cases h : (decide (p'.2.toList = d.toList) && decide (p'.1.length = len)) = true
+      by_cases h : (decide (p'.2 = d) && decide (p'.1.length = len)) = true
       · obtain ⟨hp'd, hp'len⟩ := (hhit p').mp h
         have e1 := huniq p'.1 (hp'd ▸ hpair p' hp') hp'len
         have e2 := huniq p.1 hpa hplen
@@ -293,7 +309,7 @@ theorem preimage_eq_some_iff {answers : Bytes → Option Digest256} {keys : List
         simp [h]
 
 /-- **The lookup does not depend on the keys**, as long as they cover the support. -/
-theorem preimage_keys_congr {answers : Bytes → Option Digest256} {keys keys' : List Bytes}
+theorem preimage_keys_congr {answers : Bytes → Option Lanes4} {keys keys' : List Bytes}
     (hc : KeysCover answers keys) (hc' : KeysCover answers keys') :
     preimage (answerPairs answers keys) = preimage (answerPairs answers keys') := by
   funext d len
@@ -302,16 +318,16 @@ theorem preimage_keys_congr {answers : Bytes → Option Digest256} {keys keys' :
   rw [preimage_eq_some_iff hc, preimage_eq_some_iff hc']
 
 /-- Without collisions, an answered byte string is the lookup's preimage. -/
-theorem preimage_of_answer {answers : Bytes → Option Digest256} {keys : List Bytes}
-    (hinj : AnswersInj answers) (hc : KeysCover answers keys) {x : Bytes} {d : Digest256}
+theorem preimage_of_answer {answers : Bytes → Option Lanes4} {keys : List Bytes}
+    (hinj : AnswersInj answers) (hc : KeysCover answers keys) {x : Bytes} {d : Lanes4}
     (hx : answers x = some d) : preimage (answerPairs answers keys) d x.length = some x :=
   (preimage_eq_some_iff hc).mpr ⟨hx, rfl, fun y hy _ ↦ hinj y x d hy hx⟩
 
 /-! ## Climbing -/
 
 /-- A climb's last step. -/
-theorem climb_append (H : Bytes → Option Digest256) (node : Digest256) (q : ℕ) (ss : List Digest256)
-    (s : Digest256) :
+theorem climb_append (H : Bytes → Option Lanes4) (node : Lanes4) (q : ℕ) (ss : List Lanes4)
+    (s : Lanes4) :
     climbWithHash H node q (ss ++ [s]) =
       (climbWithHash H node q ss).bind fun c ↦ climbWithHash H c (q / 2 ^ ss.length) [s] := by
   induction ss generalizing node q with
@@ -327,10 +343,11 @@ theorem climb_append (H : Bytes → Option Digest256) (node : Digest256) (q : �
       funext c
       simp only [pow_succ', Nat.div_div_eq_div_mul]
 
-theorem climb_single (H : Bytes → Option Digest256) (c : Digest256) (q : ℕ) (s : Digest256) :
+theorem climb_single (H : Bytes → Option Lanes4) (c : Lanes4) (q : ℕ) (s : Lanes4) :
     climbWithHash H c q [s] =
-      if q % 2 = 0 then H (digestBytes c ++ digestBytes s) else H (digestBytes s ++ digestBytes c) := by
-  simp only [climbWithHash]
+      if q % 2 = 0 then H (c.bytes.toList ++ s.bytes.toList)
+      else H (s.bytes.toList ++ c.bytes.toList) := by
+  simp only [climbWithHash, Vector.toList_append]
   split <;> cases H _ <;> rfl
 
 theorem div_two_pow_mod_two (q h : ℕ) : q / 2 ^ h % 2 = 0 ↔ q.testBit h = false := by
@@ -339,7 +356,7 @@ theorem div_two_pow_mod_two (q h : ℕ) : q / 2 ^ h % 2 = 0 ↔ q.testBit h = fa
   omega
 
 /-- When an opening is accepted. -/
-theorem openOne_eq_some_true (H : Bytes → Option Digest256) (root : Digest256) (h w q : ℕ)
+theorem openOne_eq_some_true (H : Bytes → Option Lanes4) (root : Lanes4) (h w q : ℕ)
     (o : Opening) : openOneWithHash H root h w q o = some true ↔
       o.leaf.length = w ∧ o.path.length = h ∧
         ∃ ld, H (o.leaf.flatMap K.toBytes) = some ld ∧ climbWithHash H ld q o.path = some root := by
@@ -348,7 +365,7 @@ theorem openOne_eq_some_true (H : Bytes → Option Digest256) (root : Digest256)
   · rename_i hlen
     rw [and_iff_right hlen.1, and_iff_right hlen.2]
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq,
-      decide_eq_true_eq, Vector.toList_inj]
+      decide_eq_true_eq]
     constructor
     · rintro ⟨ld, hld, top, htop, rfl⟩
       exact ⟨ld, hld, htop⟩
@@ -362,13 +379,13 @@ theorem openOne_eq_some_true (H : Bytes → Option Digest256) (root : Digest256)
 /-! ## Top-down descent -/
 
 /-- The descent to position `v` from `d` at height `h`, following `v`'s bits from bit `h − 1`. -/
-@[expose] def descend (pairs : List (Bytes × Digest256)) (w : ℕ) : ℕ → Digest256 → ℕ → Option (List K)
+@[expose] def descend (pairs : List (Bytes × Lanes4)) (w : ℕ) : ℕ → Lanes4 → ℕ → Option (List K)
   | 0, d, _ => (preimage pairs d (8 * w)).map (bytesWords w)
   | h + 1, d, v => (preimage pairs d 64).bind fun x ↦
       descend pairs w h (if v.testBit h then (splitNode x).2 else (splitNode x).1) v
 
 /-- The descent reads only the low `h` bits of the position. -/
-theorem descend_congr_bits (pairs : List (Bytes × Digest256)) (w : ℕ) {h : ℕ} (d : Digest256)
+theorem descend_congr_bits (pairs : List (Bytes × Lanes4)) (w : ℕ) {h : ℕ} (d : Lanes4)
     {v v' : ℕ} (hv : ∀ i < h, v.testBit i = v'.testBit i) :
     descend pairs w h d v = descend pairs w h d v' := by
   induction h generalizing d with
@@ -380,7 +397,7 @@ theorem descend_congr_bits (pairs : List (Bytes × Digest256)) (w : ℕ) {h : �
     funext x
     exact ih _ fun i hi ↦ hv i (by omega)
 
-theorem size_subtreeLeaves (pairs : List (Bytes × Digest256)) (w h : ℕ) (d : Digest256) :
+theorem size_subtreeLeaves (pairs : List (Bytes × Lanes4)) (w h : ℕ) (d : Lanes4) :
     (subtreeLeaves pairs w h d).size = 2 ^ h := by
   induction h generalizing d with
   | zero => rfl
@@ -391,7 +408,7 @@ theorem size_subtreeLeaves (pairs : List (Bytes × Digest256)) (w h : ℕ) (d : 
     · simp
 
 /-- **The computed leaves are the descents' results.** -/
-theorem subtreeLeaves_getD (pairs : List (Bytes × Digest256)) (w h : ℕ) (d : Digest256) {v : ℕ}
+theorem subtreeLeaves_getD (pairs : List (Bytes × Lanes4)) (w h : ℕ) (d : Lanes4) {v : ℕ}
     (hv : v < 2 ^ h) :
     (subtreeLeaves pairs w h d).getD v (List.replicate w 0) =
       (descend pairs w h d v).getD (List.replicate w 0) := by
@@ -427,8 +444,8 @@ theorem subtreeLeaves_getD (pairs : List (Bytes × Digest256)) (w h : ℕ) (d : 
 /-! ## Top-down = bottom-up -/
 
 /-- **An accepted opening's leaf is what the descent finds** (no collision, keys covering). -/
-theorem descend_of_openOne {answers : Bytes → Option Digest256} {keys : List Bytes}
-    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Digest256}
+theorem descend_of_openOne {answers : Bytes → Option Lanes4} {keys : List Bytes}
+    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Lanes4}
     {o : Opening} (ho : openOneWithHash answers d h w v o = some true) :
     descend (answerPairs answers keys) w h d v = some o.leaf := by
   induction h generalizing d o with
@@ -456,18 +473,18 @@ theorem descend_of_openOne {answers : Bytes → Option Digest256} {keys : List B
     split at hc2
     · rename_i hbit
       rw [div_two_pow_mod_two] at hbit
-      rw [show 64 = (digestBytes c ++ digestBytes s).length by simp [length_digestBytes],
+      rw [show 64 = (c.bytes.toList ++ s.bytes.toList).length by simp,
         preimage_of_answer hinj hc hc2, Option.bind_some, splitNode_append, hbit]
       exact ihc
     · rename_i hbit
       rw [div_two_pow_mod_two, Bool.not_eq_false] at hbit
-      rw [show 64 = (digestBytes s ++ digestBytes c).length by simp [length_digestBytes],
+      rw [show 64 = (s.bytes.toList ++ c.bytes.toList).length by simp,
         preimage_of_answer hinj hc hc2, Option.bind_some, splitNode_append, hbit]
       exact ihc
 
 /-- **What the descent finds is the leaf of an accepted opening** (keys covering). -/
-theorem openOne_of_descend {answers : Bytes → Option Digest256} {keys : List Bytes}
-    (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Digest256} {l : List K}
+theorem openOne_of_descend {answers : Bytes → Option Lanes4} {keys : List Bytes}
+    (hc : KeysCover answers keys) (w v : ℕ) {h : ℕ} {d : Lanes4} {l : List K}
     (hl : descend (answerPairs answers keys) w h d v = some l) :
     ∃ o : Opening, openOneWithHash answers d h w v o = some true ∧ o.leaf = l := by
   induction h generalizing d l with
@@ -503,8 +520,8 @@ theorem openOne_of_descend {answers : Bytes → Option Digest256} {keys : List B
 
 /-- **The computed committed word is the statement's**: without collisions among the
 answers and with keys covering their support, `committedWordC = committedWord`. -/
-theorem committedWordC_eq {answers : Bytes → Option Digest256} {keys : List Bytes}
-    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (root : Digest256)
+theorem committedWordC_eq {answers : Bytes → Option Lanes4} {keys : List Bytes}
+    (hinj : AnswersInj answers) (hc : KeysCover answers keys) (root : Lanes4)
     (height width : ℕ) :
     committedWordC answers keys root height width = committedWord answers root height width := by
   funext v
@@ -526,8 +543,8 @@ theorem committedWordC_eq {answers : Bytes → Option Digest256} {keys : List By
       exact absurd ⟨o, ho⟩ h
 
 /-- The computed leaves depend on the pairs only through the lookup. -/
-theorem subtreeLeaves_congr {pairs pairs' : List (Bytes × Digest256)}
-    (h : preimage pairs = preimage pairs') (w ht : ℕ) (d : Digest256) :
+theorem subtreeLeaves_congr {pairs pairs' : List (Bytes × Lanes4)}
+    (h : preimage pairs = preimage pairs') (w ht : ℕ) (d : Lanes4) :
     subtreeLeaves pairs w ht d = subtreeLeaves pairs' w ht d := by
   induction ht generalizing d with
   | zero => simp only [subtreeLeaves, leafOf, h]

@@ -41,14 +41,14 @@ def chal (n : ℕ) : E := el (1000 + n)
 
 /-- Step `x`'s input state. -/
 def input (x : ℕ) : State :=
-  Vector.ofFn fun l : Fin 25 ↦ (x * 6364136223846793005 + l.val * 1442695040888963407 + 3).toUInt64
+  State.ofFn fun l : Fin 25 ↦ (x * 6364136223846793005 + l.val * 1442695040888963407 + 3).toUInt64
 
 /-- The column: inputs, the middle state, zeros. -/
 def qk : Array K := Array.ofFn (n := 2 ^ 10) fun n ↦
   let x := n.val % 16
   let o := n.val / 16
   if o < 25 then K.ofLane (State.getD (input x) o)
-  else if o < 50 then K.ofLane (State.getD (roundsOf 0 12 (input x)) (o - 25)) else 0
+  else if o < 50 then K.ofLane (State.getD (EthLib.Cryptography.Hash.Keccak.rounds 0 12 (input x)) (o - 25)) else 0
 
 def col (n : ℕ) : K := qk.getD n 0
 

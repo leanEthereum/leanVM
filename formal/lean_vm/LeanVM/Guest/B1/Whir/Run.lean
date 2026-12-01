@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Common.Phase
 public import LeanVM.Guest.B1.Whir.Interface
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # Runs of the stacked opening (TRIAGE G #42)
 
@@ -35,16 +37,16 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- A run reading no opening, at any commitments. -/
 theorem RunsTo.withRoots {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') (roots : List (Digest256 × ℕ × ℕ)) : RunsWith p s xs [] roots a s' roots :=
+    (h : RunsTo p s xs a s') (roots : List (Lanes4 × ℕ × ℕ)) : RunsWith p s xs [] roots a s' roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
-theorem runsWith_ret {α : Type} (a : α) (s : Fs) (roots : List (Digest256 × ℕ × ℕ)) :
+theorem runsWith_ret {α : Type} (a : α) (s : Fs) (roots : List (Lanes4 × ℕ × ℕ)) :
     RunsWith (pure a : VerifierProgram α) s [] [] roots a s roots :=
   fun sp h _ _ ↦ ⟨sp, h, rfl⟩
 
 theorem RunsWith.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {s s1 s2 : Fs} {xs ys : List E} {os1 os2 : List (List Opening)}
-    {r0 r1 r2 : List (Digest256 × ℕ × ℕ)} {a : α} {b : β}
+    {r0 r1 r2 : List (Lanes4 × ℕ × ℕ)} {a : α} {b : β}
     (h1 : RunsWith p s xs os1 r0 a s1 r1) (h2 : RunsWith (f a) s1 ys os2 r1 b s2 r2) :
     RunsWith (p >>= f) s (xs ++ ys) (os1 ++ os2) r0 b s2 r2 := by
   intro sp hs rest orest
@@ -57,12 +59,12 @@ theorem RunsWith.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
 /-- `RunsWith.bind` on `VerifierProgram.bind`. -/
 theorem RunsWith.bind' {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     {s s1 s2 : Fs} {xs ys : List E} {os1 os2 : List (List Opening)}
-    {r0 r1 r2 : List (Digest256 × ℕ × ℕ)} {a : α} {b : β}
+    {r0 r1 r2 : List (Lanes4 × ℕ × ℕ)} {a : α} {b : β}
     (h1 : RunsWith p s xs os1 r0 a s1 r1) (h2 : RunsWith (f a) s1 ys os2 r1 b s2 r2) :
     RunsWith (p.bind f) s (xs ++ ys) (os1 ++ os2) r0 b s2 r2 := RunsWith.bind h1 h2
 
 theorem RunsWith.of_eq {α : Type} {p : VerifierProgram α} {s s' t t' : Fs} {xs xs' : List E}
-    {os os' : List (List Opening)} {r r' q q' : List (Digest256 × ℕ × ℕ)} {a a' : α}
+    {os os' : List (List Opening)} {r r' q q' : List (Lanes4 × ℕ × ℕ)} {a a' : α}
     (h : RunsWith p s xs os r a t q) (hs : s = s') (hx : xs = xs') (ho : os = os') (hr : r = r')
     (ha : a = a') (ht : t = t') (hq : q = q') : RunsWith p s' xs' os' r' a' t' q' := by
   subst hs hx ho hr ha ht hq; exact h
@@ -72,7 +74,7 @@ theorem RunsWith.of_eq {α : Type} {p : VerifierProgram α} {s s' t t' : Fs} {xs
 /-- **A commitment** reads the root's two scalars, absorbs them, and appends the root they encode
 with its shape. -/
 theorem runsWith_commitP (s : Fs) (x0 x1 : E) (height width : ℕ)
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     RunsWith (VerifierProgram.readCommitment height width) s [x0, x1] [] roots ()
       ((s.absorb x0 dsObserve).absorb x1 dsObserve)
       (roots ++ [(digestFromHalves (x0, x1), height, width)]) := by
@@ -87,16 +89,17 @@ theorem runsWith_commitP (s : Fs) (x0 x1 : E) (height width : ℕ)
 
 /-- **A query** consumes one phase: one opening per position, at the position, each passing
 `openOne` against commitment `i`'s root; it returns their leaves. -/
-theorem runsWith_queryP (s : Fs) (roots : List (Digest256 × ℕ × ℕ)) {i : ℕ} {root : Digest256}
+theorem runsWith_queryP (s : Fs) (roots : List (Lanes4 × ℕ × ℕ)) {i : ℕ} {root : Lanes4}
     {height width : ℕ} (hi : roots[i]? = some (root, height, width)) (ps : List ℕ)
     (os : List Opening) (hl : os.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < os.length),
-      Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width ps[k] os[k]) = true)
+      Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = ps) :
     RunsWith (VerifierProgram.queryOpenings i ps) s [] [os] roots (os.map (·.leaf)) s roots := by
   intro sp hs rest orest
   refine ⟨sp, hs, ?_⟩
-  have := openPhase_eq_leaves keccak256 hl hok hidx
+  have := openPhase_eq_leaves (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) hl hok hidx
   simp only [Id.run] at this
   simp only [runId, VerifierProgram.queryOpenings, Compile.runWithHash, hi, List.nil_append,
       List.cons_append, bind, this]

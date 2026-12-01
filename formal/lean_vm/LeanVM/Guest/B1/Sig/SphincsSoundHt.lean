@@ -18,6 +18,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # A layer, sound
 
@@ -70,8 +72,8 @@ theorem sLayerPre_cells {κ : Nat} (hκ : κ ≤ 32) {L : MemoryImage κ}
     (hbb : ByteBits L.read (σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")))) (hp : PadOK σ sPad) {l : Nat} {a0 a1 signed : V}
     (h : AtomsHold L.read σ (sLayerPre l a0 a1 signed)) :
     ∃ N < 2 ^ 32, σ (sCtrOf l) = eOfNat N ∧
-      σ (sEncOf l) = (digestHalves (keccak256 ((cellsBytes [σ sPP, a0Val σ a0 (sAcOf l),
-        σ a1 + lit (7 * 2 ^ 24), σ signed, eOfNat N]).take 68))).1 := by
+      σ (sEncOf l) = (digestHalves (keccak256ToLanes ⟨((cellsBytes [σ sPP, a0Val σ a0 (sAcOf l),
+        σ a1 + lit (7 * 2 ^ 24), σ signed, eOfNat N]).take 68).toArray⟩)).1 := by
   have hC : AtomsHold L.read σ (sLayerCtr l).1 := h.left.left.left.left.right
   obtain ⟨N, hN, hlt⟩ := sFromMarks_sound hκ hbb (b := sLayerBase l) (n := 4) (x := sLayerBase l + 4)
     (by norm_num) (by norm_num) hC

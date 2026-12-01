@@ -11,7 +11,7 @@ public import Statement.LeanVmGuest
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.Batch.Def
 public import LeanDa.Scheme
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
@@ -25,7 +25,7 @@ public import LeanVM.Guest.Coverage
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Facts.MerkleLeaf
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The honest hint generator
@@ -311,7 +311,7 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferredWith`), each with
 the height of the commitment it opens. -/
-def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
+def childQueries (bytecode : List K) (seed : Lanes4) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
           c.statement)))
@@ -321,7 +321,7 @@ def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ 
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
-def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256 × Digest256) × Digest256
+def climbSteps : ℕ → Lanes4 → List Lanes4 → List (ℕ × Lanes4 × Lanes4) × Lanes4
   | _, node, [] => ([], node)
   | index, node, s :: ss =>
     let parent := if index % 2 = 0 then hashPair node s else hashPair s node
@@ -329,7 +329,7 @@ def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256
     ((index, node, s) :: steps, root)
 
 /-- The sibling of a step's node. -/
-def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
+def stepSibling (step : ℕ × Lanes4 × Lanes4) : Entry := digestCells step.2.2
 
 /-- A leaf's lanes as the guest's cells: level `0`'s a `K` lane each, a deeper level's an `E` word
 of two lanes each (`aggregation/child.rs`). -/
@@ -361,10 +361,10 @@ def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List 
     [("merkle_leaf_rows", leafCells first o.leaf),
       ("merkle_children", (steps.take pathDepth).flatMap stepSibling)]
   let capSteps := climbs.flatMap fun (_, steps, _) ↦ steps.drop pathDepth
-  let nodes := capSteps.foldl (fun (a : Array Digest256) step ↦
+  let nodes := capSteps.foldl (fun (a : Array Lanes4) step ↦
       (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
-    (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 4 0))
-  let nodes := climbs.foldl (fun (a : Array Digest256) (_, _, root) ↦ a.set! 1 root) nodes
+    (Array.replicate (2 * 2 ^ capDepth) (⟨0, 0, 0, 0⟩ : Lanes4))
+  let nodes := climbs.foldl (fun (a : Array Lanes4) (_, _, root) ↦ a.set! 1 root) nodes
   let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
     (Array.replicate (2 ^ capDepth) 0)
   pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
@@ -435,7 +435,7 @@ def colGroupOrder (layout : Layout) : Entry :=
 
 /-- A child's hints (`gen_verify`, `aggregation/child.rs`): its proof stream, padded; the Merkle
 caps; the tables' log heights; the two layout orders; and every query's leaf and path. -/
-def childHints (bytecode : List K) (seed : Digest256) (c : Child) : List (String × Entry) :=
+def childHints (bytecode : List K) (seed : Lanes4) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
@@ -483,7 +483,7 @@ def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
   else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
 
 /-- **Every push of an honest run**, in the order `aggregate` makes them. -/
-def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def honestPushes (bytecode : List K) (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) :
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
@@ -512,12 +512,12 @@ def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w :
   [("da_pick", [count (daPick s w)])]
 
 /-- **The honest streams**: `honestPushes`, by stream. -/
-def honestStreams (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def honestStreams (bytecode : List K) (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) :
     Streams :=
   group (honestPushes bytecode seed s w)
 
 /-- **The public input**, the initial memory at `g^0` and `g^1`: the statement's digest. -/
-def publicInput (seed : Digest256) (s : NodeStatement) : List E :=
+def publicInput (seed : Lanes4) (s : NodeStatement) : List E :=
   [(digestHalves (statementDigest seed s)).1, (digestHalves (statementDigest seed s)).2]
 
 end

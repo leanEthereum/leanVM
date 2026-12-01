@@ -5,7 +5,7 @@ public import Statement.Prover.Execute
 public import Statement.Prover.Prove
 public import Statement.Data.AdviceHints
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 toLEBytes keccak256ToLanes)
 
 /-!
 # The guest's prover, from a node's statement and witness
@@ -77,7 +77,7 @@ def count (n : ℕ) : E := gpow n
 
 /-- 16 bytes as a cell, limb `0` the first 8. -/
 def cellOfBytes (b : List UInt8) : E :=
-  E.ofLimbs (K.ofLane (littleEndianLane b 0)) (K.ofLane (littleEndianLane b 1))
+  E.ofLimbs (K.ofLane (Lanes2.read ⟨b.toArray⟩ 0).lo) (K.ofLane (Lanes2.read ⟨b.toArray⟩ 0).hi)
 
 /-- A byte string's 16-byte cells. -/
 def cellsOfBytes (b : List UInt8) : List E :=
@@ -310,7 +310,7 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferred` over the bytecode
 `bytecode` and the seed `seed`), each with the height of the commitment it opens; none if it
 rejects the proof or its fresh claim. -/
-def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
+def childQueries (bytecode : List K) (seed : Lanes4) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
           c.statement)))
@@ -321,16 +321,18 @@ def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ 
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
-def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256 × Digest256) × Digest256
+def climbSteps : ℕ → Lanes4 → List Lanes4 → List (ℕ × Lanes4 × Lanes4) × Lanes4
   | _, node, [] => ([], node)
   | index, node, s :: ss =>
-    let parent := if index % 2 = 0 then keccak256 (digestBytes node ++ digestBytes s)
-      else keccak256 (digestBytes s ++ digestBytes node)
+    let parent := if index % 2 = 0 then
+        keccak256ToLanes ⟨(node.bytes ++ s.bytes).toArray⟩
+      else
+        keccak256ToLanes ⟨(s.bytes ++ node.bytes).toArray⟩
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
 
 /-- The sibling of a step's node. -/
-def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
+def stepSibling (step : ℕ × Lanes4 × Lanes4) : Entry := digestCells step.2.2
 
 /-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's an `E` word
 of two `K` words each. -/
@@ -353,15 +355,16 @@ def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List 
   let capDepth := capDepthOf count depth
   let pathDepth := depth - capDepth
   let climbs := phase.map fun o ↦
-    (o, climbSteps (2 ^ depth + o.leafIndex) (keccak256 (o.leaf.flatMap K.toBytes)) o.path)
+    (o, climbSteps (2 ^ depth + o.leafIndex)
+      (keccak256ToLanes ⟨(o.leaf.flatMap K.toBytes).toArray⟩) o.path)
   let pushes := climbs.flatMap fun (o, steps, _) ↦
     [("merkle_leaf_rows", leafCells first o.leaf),
       ("merkle_children", (steps.take pathDepth).flatMap stepSibling)]
   let capSteps := climbs.flatMap fun (_, steps, _) ↦ steps.drop pathDepth
-  let nodes := capSteps.foldl (fun (a : Array Digest256) step ↦
+  let nodes := capSteps.foldl (fun (a : Array Lanes4) step ↦
       (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
-    (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 4 0))
-  let nodes := climbs.foldl (fun (a : Array Digest256) (_, _, root) ↦ a.set! 1 root) nodes
+    (Array.replicate (2 * 2 ^ capDepth) ⟨0, 0, 0, 0⟩)
+  let nodes := climbs.foldl (fun (a : Array Lanes4) (_, _, root) ↦ a.set! 1 root) nodes
   let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
     (Array.replicate (2 ^ capDepth) 0)
   pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
@@ -431,7 +434,7 @@ def colGroupOrder (layout : Layout) : Entry :=
 /-- A child's hints: its proof stream zero-padded to `streamCap` (`stream`); the
 tables' rounds (`zc_tau_max`) and log heights (`table_logs`); the two layout orders; and every
 query's leaf and path. Nothing for a proof whose sizes do not read. -/
-def childHints (bytecode : List K) (seed : Digest256) (c : Child) : List (String × Entry) :=
+def childHints (bytecode : List K) (seed : Lanes4) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
@@ -485,7 +488,7 @@ duplicates (`dup_claims`), each raw signature's slot (`raw_index`, `sp_raw_index
 child's sizes (`child_meta`), slots, carried claim (`child_defer`), DA digest (`child_da`) and
 hints, the batching's hints or a leaf's deferred value (`leaf_defer`), the blob matrix's hints and
 the DA digest's pick. -/
-def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def honestPushes (bytecode : List K) (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) :
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
@@ -522,13 +525,13 @@ open LeanVM.Node LeanVM.Prover
 
 /-- **The witness streams** on the statement `s`, from the witness `w`, under the seed `seed`: the
 honest pushes, by stream. Of the bytecode `bytecode`, the deferring verifier reads only the length. -/
-def guestStreams (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def guestStreams (bytecode : List K) (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) :
     Prover.Streams :=
   Prover.group (Prover.honestPushes bytecode seed s w)
 
 /-- **The guest's advice** on a node: `main`'s frame size and the compiler's hints by `pc`,
 generated (`Statement/Data/AdviceHints*.lean`), and the witness streams. -/
-def guestAdvice (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
+def guestAdvice (bytecode : List K) (seed : Lanes4) (s : NodeStatement) (w : NodeWitness) :
     Exec.Advice :=
   ⟨Data.adviceMainFrame, Data.adviceHints, guestStreams bytecode seed s w⟩
 

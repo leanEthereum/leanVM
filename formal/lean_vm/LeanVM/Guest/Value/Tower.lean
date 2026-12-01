@@ -11,7 +11,7 @@ module
 public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
 public import Statement.Verifier.Lib
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 import CompPoly.Fields.Binary.BF64.Impl

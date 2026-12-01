@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Opening.QueriesW
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # The queries' openings
 
@@ -47,9 +49,9 @@ theorem take_capSibsOf_succ {cap : E} {D p j : ℕ} (hj : j < D) :
 /-- **Up the cap by the siblings its cells hold**: under `verify_merkle_cap`'s meaning, a digest
 written at the cap's leaf `p` whose parent is flagged climbs to the root by `D` siblings of the
 cap. -/
-theorem cap_climb_w {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E} {root : Digest256}
+theorem cap_climb_w {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E} {root : Lanes4}
     (hcap : MeaningVerifyMerkleCap D rd [cap, flags] [r0, r1])
-    (hroot : (r0, r1) = digestHalves root) {p : ℕ} (hp : p < 2 ^ D) {x : Digest256}
+    (hroot : (r0, r1) = digestHalves root) {p : ℕ} (hp : p < 2 ^ D) {x : Lanes4}
     (hx0 : LoadHolds rd cap (2 * (2 ^ D + p)) (digestHalves x).1)
     (hx1 : LoadHolds rd cap (2 * (2 ^ D + p) + 1) (digestHalves x).2)
     (hfl : LoadHolds rd flags (2 ^ (D - 1) + p / 2) 1) :
@@ -163,16 +165,17 @@ theorem cap_climb_w {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E} {root : Diges
 /-- **A query's opening passes `openOne`**: its row, its siblings below the cap, then the cap's
 siblings its cells hold. -/
 theorem query_openOne_w {D depth width : ℕ} (hD : 2 ≤ D) (hDd : D ≤ depth)
-    {cap flags r0 r1 : E} {root : Digest256}
+    {cap flags r0 r1 : E} {root : Lanes4}
     (hcap : MeaningVerifyMerkleCap D rd [cap, flags] [r0, r1])
     (hroot : (r0, r1) = digestHalves root) {q : ℕ} (hq : q < 2 ^ depth) {row : List K}
-    (hw : row.length = width) {sibs : List Digest256} (hsl : sibs.length = depth - D)
+    (hw : row.length = width) {sibs : List Lanes4} (hsl : sibs.length = depth - D)
     (h0 : LoadHolds rd cap (2 * (2 ^ D + q / 2 ^ (depth - D)))
       (digestHalves (climbD (merkleLeafDigest row) q sibs)).1)
     (h1 : LoadHolds rd cap (2 * (2 ^ D + q / 2 ^ (depth - D)) + 1)
       (digestHalves (climbD (merkleLeafDigest row) q sibs)).2)
     (hfl : LoadHolds rd flags (2 ^ (D - 1) + q / 2 ^ (depth - D + 1)) 1) :
-    Id.run (Compile.openOneWithHash (m := Id) keccak256 root depth width q
+    Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root
+        depth width q
       (toOpening rd cap D depth (q, row, sibs))) = true := by
   have hp : q / 2 ^ (depth - D) < 2 ^ D := by
     rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← pow_add, Nat.add_sub_cancel' hDd]
@@ -183,8 +186,8 @@ theorem query_openOne_w {D depth width : ℕ} (hD : 2 ≤ D) (hDd : D ≤ depth)
   have hc := cap_climb_w hD hcap hroot hp h0 h1 hfl
   unfold Compile.openOneWithHash toOpening
   rw [ite_pos' ⟨hw, by simp [hsl, capSibsOf_length]; omega⟩]
-  show decide ((climbD (merkleLeafDigest row) q (sibs ++ capSibsOf rd cap D (q / 2 ^ (depth - D)))).toList =
-    root.toList) = true
+  show decide (Id.run (climbD (merkleLeafDigest row) q
+    (sibs ++ capSibsOf rd cap D (q / 2 ^ (depth - D)))) = root) = true
   rw [climbD_append, hsl, hc]
   exact decide_eq_true rfl
 
@@ -209,7 +212,7 @@ positions `qs` and pass `openOne` against the root; the rounds and the final coe
 meaning reads; each query's fold. -/
 theorem queries_open {sh : OqShape} {cd : ℕ}
     {cap flags capL flagsL lamInv coefs hs positions qptrs nG oddG r0 r1 : E}
-    {rets : List E} {root : Digest256} {ws : List QW} {N0 odd0 Q : ℕ}
+    {rets : List E} {root : Lanes4} {ws : List QW} {N0 odd0 Q : ℕ}
     (hm : MeaningOpeningQueriesW sh cd rd ws
       [capL, flagsL, lamInv, coefs, hs, positions, qptrs, nG, oddG] rets)
     (hcapL : capL = cap * gen ^ (2 ^ (cd + 1))) (hflagsL : flagsL = flags * gen ^ (2 ^ (cd - 1)))
@@ -224,7 +227,8 @@ theorem queries_open {sh : OqShape} {cd : ℕ}
       RoundsAt rd coefs rounds ∧ (sh.final = 1 → WordsAt rd hs hsv) ∧
       (ws.map (toOpening rd cap cd (sh.pd + cd))).length = Q ∧
       (∀ k (hk : k < qs.length) (ho : k < (ws.map (toOpening rd cap cd (sh.pd + cd))).length),
-        Id.run (Compile.openOneWithHash (m := Id) keccak256 root (sh.pd + cd) (rowLen sh.base sh.folds)
+        Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root
+            (sh.pd + cd) (rowLen sh.base sh.folds)
           qs[k] (ws.map (toOpening rd cap cd (sh.pd + cd)))[k]) = true) ∧
       (ws.map (toOpening rd cap cd (sh.pd + cd))).map Opening.leafIndex = qs ∧
       (∀ k < Q, (ws.getD k default).1 = qs.getD k 0) ∧

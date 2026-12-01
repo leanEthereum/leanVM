@@ -16,6 +16,8 @@ public import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The executor on the guest
 
@@ -110,7 +112,7 @@ theorem execute_guest_complete (G : ExecGaps Ks Km E0 X Pro) :
   exact execute_ref G hr
 
 /-- **A node within the deployed limits is within the budget**, its children acceptable. -/
-theorem budget_of_limits {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+theorem budget_of_limits {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
     (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (hok : ChildrenOk bytecode seed w) :
     (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 :=
   (Budget.deployedBudget_size_mono (work s w) fun (p : ℕ × ℕ) hp ↦ by
@@ -124,7 +126,7 @@ the execution the executor returns on the guest's advice, proved by the honest p
 rate `2^ρ`, `1 ≤ ρ ≤ 4`, with at most `2^64` nonces, is rejected with probability at most
 `completenessError fuel + rpmError (completenessPermCalls fuel)` (`End.aggregate_complete_of`'s
 form). -/
-theorem aggregate_complete_exec (G : ExecGaps Ks Km E0 X Pro) {seed : Digest256} {s : NodeStatement}
+theorem aggregate_complete_exec (G : ExecGaps Ks Km E0 X Pro) {seed : Lanes4} {s : NodeStatement}
     {w : NodeWitness} (hrel : NodeRelation bytecode seed s w) (hlim : GuestLimits s w)
     (hok : ChildrenOk bytecode seed w)
     (hbudget : (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30) :
@@ -145,7 +147,7 @@ end
 
 /-- The guest program's run on a node: the executor on the statement's digest, with the advice the
 generator makes from the statement and the witness. -/
-def guestRun (advice : Digest256 → NodeStatement → NodeWitness → Advice) (statement : NodeStatement)
+def guestRun (advice : Lanes4 → NodeStatement → NodeWitness → Advice) (statement : NodeStatement)
     (witness : NodeWitness) : Except (ℕ × Fault) (Execution guestProgram) :=
   execute guestProgram (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement))
     (advice (deployedSeed guestProgram) statement witness)
@@ -153,7 +155,7 @@ def guestRun (advice : Digest256 → NodeStatement → NodeWitness → Advice) (
 /-- **The executor runs the guest program to completion on the advice**, within `2^30` committed
 cells, on every node `GuestExecutionComplete` covers, or a child's proof exhibits a Keccak-256
 collision. -/
-def AdviceComplete (advice : Digest256 → NodeStatement → NodeWitness → Advice) : Prop :=
+def AdviceComplete (advice : Lanes4 → NodeStatement → NodeWitness → Advice) : Prop :=
   ∀ statement witness,
     NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement witness →
     DeployedLimits statement witness →

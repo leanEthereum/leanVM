@@ -10,7 +10,7 @@ public import Mathlib.Tactic.NormNum
 /-!
 # A quadratic transfer term, linear under a query cap
 
-The random-permutation transfers and the sponge's indifferentiability cost `q² / 2^n` for `q`
+EthLib's random-permutation transfers and the sponge's indifferentiability cost `q² / 2^n` for `q`
 permutation calls, with `n` about `508`. Under a cap `q ≤ 2^k` this is at most `q · 2^-(n - k)`, a
 term linear in `q` (`sq_div_le_mul_inv_pow`, with `n = k + e`). The end statements state their
 bounds in bits: `sq_add_sq_le` folds a birthday bound and a transfer term into them.

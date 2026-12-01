@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.Gkr.InterfaceP
 public import LeanVM.Guest.B1.Tables.InterfaceP
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The deferring verifier, regrouped
 
@@ -68,7 +70,7 @@ def busChallenges (depth : ℕ) : VerifierProgram (List E × E) :=
   VerifierProgram.sampleChallenge.bind fun beta ↦ VerifierProgram.ret (weights, beta)
 
 /-- **The deferring verifier's program, regrouped.** -/
-def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : VerifierProgram Bool :=
+def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Lanes4) : VerifierProgram Bool :=
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
@@ -81,7 +83,7 @@ def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : Veri
   (verifyStackedOpening ls.1.stackLog ls.2 (stackClaims ls.1 kc.1 rs.1 rs.2 ood)).bind fun _ ↦
   VerifierProgram.ret true
 
-theorem deferred_eq (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
+theorem deferred_eq (c : BytecodeClaim) (bytecode : List K) (pi : Lanes4) :
     deferringVerifierProgram c bytecode pi = deferredFlat c bytecode pi := by
   rw [deferredProgram_eq]
   simp only [verifyExecutionClaims, deferredFlat, verifyBusBalance_split, busChallenges,

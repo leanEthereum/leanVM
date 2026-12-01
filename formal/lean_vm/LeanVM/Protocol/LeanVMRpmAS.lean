@@ -10,15 +10,14 @@ module
 
 import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.LeanVMSoundAS
-public import LeanVM.Protocol.Rpm.ExtractF
-import LeanVM.Protocol.Rpm.RpmRelabel
-import LeanVM.Protocol.Rpm.RomRelabel
+public import LeanVM.Protocol.Rpm.Transfer
+import LeanVM.Protocol.ErrorBounds
 import LeanVM.Protocol.Extraction.Extract
 import Common.Linear
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Analysis.Complex.ExponentialBounds
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 @[expose] public section
 
@@ -27,15 +26,15 @@ open EthLib.Cryptography.Hash.Keccak (State keccakF)
 
 `transcriptExtractorAS D`: the agreement-set extractor (`Sound.extractAS`, over the near-tuple
 decoder `D`) on the Keccak-256 evaluations of the adversary's transcript and the answers of its
-first forward queries (`Rpm.firstForward`). `knowledgeSoundnessAS_holds`: it satisfies the end
-statement `KnowledgeSoundness`, with its bound unchanged.
+first forward queries (EthLib's `Sponge.firstForward`). `knowledgeSoundnessAS_holds`: it satisfies
+the end statement `KnowledgeSoundness`, with its bound unchanged.
 
-The proof uses the transfer of `LeanVM.Protocol.LeanVMRpm`. The transcript's evaluations are the cache's hash answers (`Rpm.transcriptHashes_eq_of_mem_support`)
-and its first forward answers extend the cache's `F` answers (`Rpm.cacheF_firstForward`); the
-extractor is monotone in its permutation answers (`Sound.extractAS_mono`), so wherever the
-random-oracle extractor returns an execution, the transcript's returns it too (`Rpm.romGame_leAS`).
-Then `knowledgeSoundnessRomAS` and the transfer, within the statement's bound
-(`soundnessRpmAS_le_statement`).
+The proof uses EthLib's transfer (`Rpm.runAdversaryThen_le_rom`, `Rpm/Transfer.lean`). On each run
+of the random-oracle adversary it gives, the transcript's evaluations are the cache's hash answers
+and its first forward answers extend the cache's permutation answers; the extractor is monotone in
+its permutation answers (`Sound.extractAS_mono`), so wherever the random-oracle extractor returns
+an execution, the transcript's returns it too (`Rpm.romGame_leAS`). Then `knowledgeSoundnessRomAS`
+and the transfer, within the statement's bound (`soundnessRpmAS_le_statement`).
 -/
 
 namespace LeanVM
@@ -49,7 +48,7 @@ open scoped ENNReal
 /-- **The agreement-set extractor is monotone in its permutation answers**: answers that extend
 the ones it returned an execution on give the same execution. -/
 theorem Protocol.EndToEnd.Sound.extractAS_mono (D : NearDecoder) {prog : LeanIsaProgram}
-    {input : PublicInput} {H : Bytes → Option Digest256} {keys : List Bytes}
+    {input : PublicInput} {H : Bytes → Option Lanes4} {keys : List Bytes}
     {F F' : State → Option State}
     {π : Proof} {t : Execution prog}
     (h : Protocol.EndToEnd.Sound.extractAS D prog input H keys F π = some t)
@@ -72,7 +71,7 @@ evaluations and the answers of its first forward queries. -/
 noncomputable def transcriptExtractorASWithHash (D : NearDecoder) (prog : LeanIsaProgram)
     (input : PublicInput) (T : PermutationTranscript) (proof : Proof) : Option (Execution prog) :=
   Protocol.EndToEnd.Sound.extractAS D prog input (lookupEvaluation (keccakEvaluationsOfTranscript T))
-    ((keccakEvaluationsOfTranscript T).map (·.1)) (Rpm.firstForward T) proof
+    ((keccakEvaluationsOfTranscript T).map (·.1)) (EthLib.Cryptography.Sponge.firstForward T) proof
 
 /-- **The agreement-set extractor in the random-permutation model**, on the adversary's
 transcript, its coins left out. -/
@@ -87,88 +86,56 @@ def BreaksASWithHash (D : NearDecoder) (z : ExperimentOutcomeWithHash) : Prop :=
 
 namespace Rpm
 
-/-- Coins do not help against the agreement-set extractor in the random-oracle model. -/
-theorem knowledgeSoundnessAS_coins (D : NearDecoder)
-    {B : OracleComp (unifSpec + KeccakCalls) (ProgramAndInput × Proof)} {Q : ℕ}
-    (hB : Common.QueryCostAtMost B hashCalls Q) :
-    Pr{let z ← experimentCoins B}[Breaks (extractorAS D) z] ≤ soundnessErrorAS Q := by
-  obtain ⟨A, hA, hle⟩ := exists_det (fun p ↦ do
-      let (verdict, cache) ←
-        (simulateQ KeccakCalls.randomOracle (verifierWithHash callKeccak256 callKeccakF1600 p.1.1.1 p.1.1.2 p.1.2)).run p.2
-      return ((p.1, verdict), cache, p.2)) (Breaks (extractorAS D)) B Q hB ∅
-  exact hle.trans (knowledgeSoundnessRomAS D hA)
-
-/-- **The random-oracle game of the transfer is bounded by the random-oracle experiment** of the
-transfer's adversary, for the agreement-set extractor: the transcript's evaluations are the
-cache's hash answers, and its first forward answers extend the cache's `F` answers, so wherever
-the random-oracle extractor returns a valid execution, the transcript's returns it. -/
-theorem romGame_leAS (D : NearDecoder) (A : DetAdversary) :
-    Pr{let a ← Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
-        Common.advS2 Common.keccakPadding Common.KState.zero ((fun _ ↦ advR A) x) >>= fun a ↦
-          (fun _ z ↦ postR z) x a)}[BreaksASWithHash D a] ≤
-      Pr{let z ← experimentCoins (romAdv A)}[Breaks (extractorAS D) z] := by
-  set X := Common.advS2 Common.keccakPadding Common.KState.zero (advR A)
-  set J := (simulateQ HFS.romImpl X).run ∅ with hJ
-  have e1 : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
-      Common.advS2 Common.keccakPadding Common.KState.zero ((fun _ ↦ advR A) x) >>= fun a ↦
-        (fun _ z ↦ postR z) x a) =
-      J >>= fun p ↦ (simulateQ HFS.romImpl (postR p.1)).run' p.2 := by
-    simp only [Common.romRun2, simulateQ_pure, pure_bind, simulateQ_bind, StateT.run'_eq,
-      StateT.run_bind, map_bind, hJ, X]
-  rw [e1]
-  have e2 : experimentCoins (romAdv A) =ᵈ J >>= fun p ↦ verifierPhase p.1.1 (cmap p.2) := by
-    rw [experimentCoins_eq, romAdv, simulateQ_map, StateT.run_map]
-    have h := run_ofRHF X ∅
-    rw [cmap_empty] at h
-    rw [bind_map_left]
-    refine (EvalDistEq.bind_left h _).trans ?_
-    rw [bind_map_left]
-    exact EvalDistEq.rfl
-  rw [e2.prEvent_eq]
+/-- **The random-oracle side of the transfer is bounded by the random-oracle experiment**, for the
+agreement-set extractor. On each run of the adversary, the transcript's evaluations are the
+cache's hash answers, and its first forward answers extend the cache's permutation answers, so
+wherever the random-oracle extractor returns a valid execution, the transcript's returns it. -/
+theorem romGame_leAS (D : NearDecoder)
+    (A : OracleComp KeccakCalls ((ProgramAndInput × Proof) × PermutationTranscript))
+    (hA : ∀ p ∈ support ((simulateQ KeccakCalls.randomOracle A).run ∅),
+      (∀ x, lookupEvaluation (keccakEvaluationsOfTranscript p.1.2) x = p.2 (.inl x)) ∧
+      ∀ s y, p.2 (.inr s) = some y → EthLib.Cryptography.Sponge.firstForward p.1.2 s = some y) :
+    Pr{let z ← romThen A fun z ↦
+        verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2}[BreaksASWithHash D z] ≤
+      Pr{let z ← experiment (Prod.fst <$> A)}[Breaks (extractorAS D) z] := by
+  have e : experiment (Prod.fst <$> A) = (simulateQ KeccakCalls.randomOracle A).run ∅ >>= fun p ↦
+      (fun r ↦ ((p.1.1, r.1), r.2, p.2)) <$> (simulateQ KeccakCalls.randomOracle
+        (verifierWithHash callKeccak256 callKeccakF1600 p.1.1.1.1 p.1.1.1.2 p.1.1.2)).run p.2 := by
+    simp only [experiment, simulateQ_map, StateT.run_map, bind_map_left, bind_pure_comp]
+  rw [e, romThen]
   refine prEvent_bind_mono_of_forall_le_of_support _ _ _ _ _ fun p hp ↦ ?_
-  have ht := transcriptHashes_eq_of_mem_support A hp
-  have hf := cacheF_firstForward A hp
-  rw [postR, simulateQ_map, StateT.run'_eq, StateT.run_map, prEvent_map, prEvent_map,
-    verifierPhase, prEvent_map]
-  have h := (run'_toRHF (verifierWithHash callKeccak256 callKeccakF1600 p.1.1.1.1 p.1.1.1.2
-    p.1.1.2) p.2).prEvent_eq (fun v ↦ BreaksASWithHash D ((p.1.1, v), p.1.2))
-  rw [StateT.run'_eq, StateT.run'_eq, prEvent_map, prEvent_map] at h
-  refine h.le.trans (prEvent_mono _ _ _ fun r hr ↦ ?_)
+  obtain ⟨hH, hF⟩ := hA p hp
+  simp only [StateT.run'_eq, bind_pure_comp, prEvent_map]
+  refine prEvent_mono _ _ _ fun r hr ↦ ?_
   refine ⟨hr.1, fun ⟨t, hte, htv⟩ ↦ hr.2 ⟨t, ?_, htv⟩⟩
-  have hH : lookupEvaluation (keccakEvaluationsOfTranscript p.1.2) =
-      fun x ↦ cmap p.2 (.inl x) := by
-    rw [ht]
-    funext m
-    rw [cmap_inl]
-  unfold transcriptExtractorASWithHash
-  have hc : Extraction.MerkleProofs.KeysCover (lookupEvaluation (keccakEvaluationsOfTranscript p.1.2))
+  have hc : Extraction.MerkleProofs.KeysCover
+      (lookupEvaluation (keccakEvaluationsOfTranscript p.1.2))
       ((keccakEvaluationsOfTranscript p.1.2).map (·.1)) :=
     Extraction.ExtractProofs.keysCover_hashesOf _
+  have hH' : lookupEvaluation (keccakEvaluationsOfTranscript p.1.2) = fun x ↦ p.2 (.inl x) :=
+    funext hH
+  unfold transcriptExtractorASWithHash
   rw [Protocol.EndToEnd.Sound.extractAS_keys_congr D _ _ hc
     (Extraction.ExtractProofs.keysCover_supportKeys (Extraction.ExtractProofs.finite_of_keysCover hc)),
-    hH]
-  exact Protocol.EndToEnd.Sound.extractAS_mono D hte fun s y hs ↦ hf s y hs
+    hH']
+  exact Protocol.EndToEnd.Sound.extractAS_mono D hte hF
 
 /-- **Knowledge soundness in the random-permutation model, for the agreement-set extractor**, for
-a deterministic adversary of at most `Q` queries to `π` and `π⁻¹`. -/
-theorem knowledgeSoundnessRpmAS (D : NearDecoder) {A : DetAdversary} {Q : ℕ}
-    (hA : A.IsTotalQueryBound Q) :
-    Pr{let z ← detExperiment A}[BreaksASWithHash D z] ≤
-      soundnessErrorAS Q + rpmError (Q + verifierPermCalls) := by
-  rw [(detExperiment_evalDistEq A).prEvent_eq, game]
-  obtain ⟨h1, -⟩ := Common.keccak256_transfer2 (pure ()) (fun _ ↦ advR A) (fun _ z ↦ postR z)
-    (fun _ z ↦ duplex_postR z) (Q + verifierPermCalls) (isWeightBound_game hA)
-    (BreaksASWithHash D)
-  refine h1.trans (add_le_add ((romGame_leAS D A).trans ?_) le_rfl)
-  exact knowledgeSoundnessAS_coins D (isWeightBound_romAdv hA)
-
-/-- The same, for an adversary with coins. -/
+an adversary with coins of at most `Q` queries to `π` and `π⁻¹`. -/
 theorem knowledgeSoundnessRpmAS_coins (D : NearDecoder) {B : RandomPermutationAdversary} {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) :
     Pr{let z ← soundnessExperimentWithHash B}[BreaksASWithHash D z] ≤
       soundnessErrorAS Q + rpmError (Q + verifierPermCalls) := by
-  obtain ⟨A, hA, hle⟩ := rpmExperiment_le_det hB (BreaksASWithHash D)
-  exact hle.trans (knowledgeSoundnessRpmAS D hA)
+  obtain ⟨A, hA, hle, hsupp⟩ := runAdversaryThen_le_rom B hB
+    (fun z ↦ verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)
+    (fun z ↦ duplexVm_verifier _ _ _) (fun z ↦ isWeightBound_verifier _ _ _) (BreaksASWithHash D)
+  refine hle.trans (add_le_add ((romGame_leAS D A hsupp).trans
+    (knowledgeSoundnessRomAS D ((isQueryBound_map_iff _ _ _ _ _).mpr hA))) ?_)
+  -- The transfer's `(Q + N)^2 / 2^510` is within `rpmError (Q + N)`.
+  unfold rpmError
+  push_cast
+  gcongr
+  all_goals norm_num
 
 end Rpm
 

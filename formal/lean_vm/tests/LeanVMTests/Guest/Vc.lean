@@ -25,7 +25,7 @@ import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
 import LeanVM.Guest.VcTactic
 import LeanVM.Guest.Renumber
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 -- tests/LeanVMTests/Guest/AdviceData.lean
 section
@@ -54,7 +54,7 @@ section
 
 * `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`,
   `batch_rom_bits`, and in the random-permutation model `batch_rpm`, `batch_rpm_bits` and the
-  transfer they use, `LeanVM.Rpm.detRun_le_rom`, rest on Lean's three standard axioms.
+  transfer they use, `LeanVM.Rpm.runAdversaryThen_le_rom`, rest on Lean's three standard axioms.
 * The random-oracle theorem's seeding is the batching's seed (`FiatShamirState::from_label`), and
   has no hash answer carried by a later hash step (so `failBound` is `5N / 2^256`).
 * The count is absorbed as `g^n` and three zeros, a whole rate.
@@ -103,12 +103,13 @@ open LeanVM.Guest.Batch
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rpm_bits
 
-/-- info: 'LeanVM.Rpm.detRun_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Rpm.runAdversaryThen_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Rpm.detRun_le_rom
+#print axioms LeanVM.Rpm.runAdversaryThen_le_rom
 
 /-- The seeding, deployed, is `batchSeed`; no hash answer is carried by a later step. -/
-example : Id.run (batchSeedOf.run keccak256 keccakF) = LeanVM.Guest.Batch.batchSeed ∧
+example : Id.run (batchSeedOf.run (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF)
+  = LeanVM.Guest.Batch.batchSeed ∧
     batchSeeds.offs = [] :=
   ⟨batchSeedOf_run, rfl⟩
 
@@ -606,7 +607,7 @@ def layerSignature (randomizer : Nat) : EthLib.Cryptography.Xmss.LayerSignature 
 
 def signature : EthLib.Cryptography.Xmss.Signature := ⟨0x10002, layerSignature 7, layerSignature 8⟩
 
-def seed : Digest256 := keccak256 [1, 2, 3]
+def seed : Lanes4 := (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) [1, 2, 3]
 
 def leaf : NodeStatement := ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
@@ -760,7 +761,7 @@ def emptyStatement (v : E) : NodeStatement :=
 
 /-- A witness holds the empty statement, whatever the seed and the deferred value: its digest
 ranges over a seed and a field element, so almost every public input is one's. -/
-example (seed : Digest256) (v : E) (hints : BatchingHints) :
+example (seed : Lanes4) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode seed (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], none, hints⟩, ?_⟩

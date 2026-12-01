@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Whir.Run
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.WithHashBridge
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Acceptance from the phases' runs
@@ -37,7 +37,7 @@ theorem require_true {c : Prop} [Decidable c] (h : c) : VerifierProgram.require 
   simp [VerifierProgram.require, h]
 
 /-- **The deferring verifier accepts**, given its phases' runs. -/
-theorem deferred_accepts {bytecode : List K} {seed pi : Digest256} {c : BytecodeClaim} {s0 : Fs}
+theorem deferred_accepts {bytecode : List K} {seed pi : Lanes4} {c : BytecodeClaim} {s0 : Fs}
     (hs0 : s0.Carries ⟨keccakF (seedInput seed pi), [], none⟩)
     {L : Layout} {lir : ℕ} {xs0 : List E} {s1 : Fs}
     (h1 : RunsTo (readAnnouncedSizes bytecode) s0 xs0 (L, lir) s1)
@@ -56,7 +56,7 @@ theorem deferred_accepts {bytecode : List K} {seed pi : Digest256} {c : Bytecode
     (h6 : RunsTo (keccakPhaseClaims L bc.2) s5 xsK kc s6)
     {xsR : List E} {rs : E × (List E → E)} {s7 : Fs}
     (h7 : RunsTo (ringSwitch kc.2.1 kc.2.2) s6 xsR rs s7)
-    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
+    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Lanes4 × ℕ × ℕ)}
     (h8 : RunsWith (verifyStackedOpening L.stackLog lir (stackClaims L kc.1 rs.1 rs.2 ood)) s7 xsW os
       [(digestFromHalves (x0, x1), stackShape L.stackLog lir)] () s8 roots') :
     verifyDeferred bytecode seed pi c

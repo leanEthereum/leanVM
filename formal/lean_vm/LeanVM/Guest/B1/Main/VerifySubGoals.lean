@@ -16,6 +16,8 @@ public import LeanVM.Guest.B1.Whir.Split
 public import LeanVM.Guest.B1.VerifySub.Segments
 public import LeanVM.Guest.ChildShape
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The children's `verify_sub` calls
 
@@ -33,13 +35,13 @@ open LeanVM.Guest.B1.VerifySub (vsExpLin)
 
 @[expose] public section
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Lanes4} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- What `verify_sub`'s completeness asks of a child `c` under the seed `seed`: its announced stack
 log at least `22`, its stream within the cap, its deferring verifier accepting, and its openings
 agreeing in the caps. -/
-def VsChildOk (bytecode : List K) (seed : Digest256) (c : Child) : Prop :=
+def VsChildOk (bytecode : List K) (seed : Lanes4) (c : Child) : Prop :=
   (∀ layout r, Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (layout, r) →
       Coverage.minChildStackLog ≤ layout.stackLog) ∧
     c.proof.stream.length ≤ Coverage.childStreamCap ∧

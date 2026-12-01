@@ -3,7 +3,7 @@ module
 public import LeanVM.Ram.Price.Extractor.LinkKeys
 public import LeanVM.Ram.Price.Extractor.AsmNodes
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Compiled prices: the transcript's dictionary
@@ -113,7 +113,7 @@ theorem dictSet_tag_le {t k K : ℕ} (ht : t < 256) (hk : k < 2 ^ (64 * K)) :
 theorem packLanes_state_le (s : State) : packLanes.c0.price (List.ofFn s.get) ≤ 6304 := by
   simpa using packLanes_price_le (List.ofFn s.get) (by simp)
 
-theorem packLanes_digest_le (dg : Digest256) : packLanes.c0.price dg.toList ≤ 1054 := by
+theorem packLanes_digest_le (dg : Lanes4) : packLanes.c0.price dg.toList ≤ 1054 := by
   simpa using packLanes_price_le dg.toList (by simp)
 
 theorem capKey_lt (s : State) : capKey s < 2 ^ (64 * 25) :=
@@ -127,14 +127,14 @@ theorem capKey_price_le (s : State) : capKey.c0.price s ≤ 7256 := by
   rw [capKey.c0.price_eq]
   kit_omega [tr_atoms]
 
-theorem digestKey_lt (dg : Digest256) (len : ℕ) :
+theorem digestKey_lt (dg : Lanes4) (len : ℕ) :
     digestKey dg len < 2 ^ (64 * (limbs len + 4)) := by
   have h := packLanes_lt dg.toList
   rw [Vector.length_toList] at h
   exact Nat.or_lt_two_pow (shl_lt (lt_limbs len) (by omega)) (lt_pow h (by omega))
 
 /-- `digestKey dg len`: a few limb operations a limb of `len`. -/
-theorem digestKey_price_le (dg : Digest256) (len : ℕ) :
+theorem digestKey_price_le (dg : Lanes4) (len : ℕ) :
     digestKey.c0.price dg len ≤ 1343 + 4 * limbs len := by
   have h := packLanes_lt dg.toList
   rw [Vector.length_toList] at h
@@ -673,7 +673,7 @@ theorem evalAtD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {L i : ℕ} (hL : L 
   all_goals kit_omega [tr_atoms]
 
 /-- What `evalAtD` finds: a length at most `L`, of a path's at most `rate` bytes less. -/
-theorem evalAtD_some {L i len : ℕ} {dg : Digest256} (h : evalAtD d L i = some (len, dg)) :
+theorem evalAtD_some {L i len : ℕ} {dg : Lanes4} (h : evalAtD d L i = some (len, dg)) :
     len ≤ L ∧ d.get (nodeKey i 3) ≤ len + rate := by
   unfold evalAtD at h
   dsimp only at h
@@ -777,7 +777,7 @@ def PathsOK (d : Dict) (n : ℕ) : Prop :=
 /-- The preimage table names, at a digest and a length `len`, a path below `n` of at most
 `len + rate` bytes, `len ≤ L`. -/
 def PreOK (d : Dict) (n L : ℕ) : Prop :=
-  ∀ (dg : Digest256) (len : ℕ), 2 ≤ d.get (tagKey tagPre (digestKey dg len)) → len ≤ L ∧
+  ∀ (dg : Lanes4) (len : ℕ), 2 ≤ d.get (tagKey tagPre (digestKey dg len)) → len ≤ L ∧
     d.get (tagKey tagPre (digestKey dg len)) - 2 < n ∧
       d.get (nodeKey (d.get (tagKey tagPre (digestKey dg len)) - 2) 3) ≤ len + rate
 
@@ -892,7 +892,7 @@ theorem pathBytesD_price_le {n : ℕ} (hv : Vals d m) (hm : m < 2 ^ 188) (hn : n
       kit_omega [tr_atoms]
 
 /-- A lookup's key: the digest's key, tagged, read; a few limb operations a limb of `len`. -/
-theorem preKey_le (dg : Digest256) (len : ℕ) :
+theorem preKey_le (dg : Lanes4) (len : ℕ) :
     digestKey.c0.price dg len + tagKey.c0.price tagPre (digestKey dg len) +
       dictGet (tagKey tagPre (digestKey dg len)) ≤ 1458 + 11 * limbs len := by
   have hdk := digestKey_lt dg len
@@ -916,7 +916,7 @@ theorem preimageInM_eq (len : ℕ) :
 names, at a length `len ≤ L`, paths of at most `len + rate` bytes: the walk up the path, at most
 `len / rate + 1` blocks, and the message's `len` bytes. -/
 theorem preimageInD_price_le {n L : ℕ} (hv : Vals d m) (hm : m < 2 ^ 188) (hn : n < 2 ^ 188)
-    (hP : PathsOK d n) (hQ : PreOK d n L) (hL : L < 2 ^ 64) (dg : Digest256) (len : ℕ) :
+    (hP : PathsOK d n) (hQ : PreOK d n L) (hL : L < 2 ^ 64) (dg : Lanes4) (len : ℕ) :
     preimageInDC.price d dg len ≤ preimageInM len := by
   have hr : rate = 136 := rfl
   have hk := preKey_le dg len

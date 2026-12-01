@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Whir.CHonLv
 public import LeanVM.Guest.B1.Whir.CFinA
 public import LeanVM.Guest.B1.Place.OsBos
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The buffers' honest words
 
@@ -117,7 +119,7 @@ def li (i : ℕ) : E := lamInvOf ((h.L i).lam h.logN)
 def allRounds : List FoldRound := h.Ls.flatMap (·.rounds)
 
 /-- Level `i`'s root. -/
-def root (i : ℕ) : Digest256 := ((h.L i).R.getD i default).1
+def root (i : ℕ) : Lanes4 := ((h.L i).R.getD i default).1
 
 /-! ## The head's buffers -/
 

@@ -10,7 +10,6 @@ module
 
 public import Statement.Verifier.Lib
 import LeanVM.Facts.Verifier
-import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.Compile.Prog
@@ -20,7 +19,7 @@ import LeanVM.Protocol.Field
 public import EthLib.Cryptography.Proofs.Hash.Keccak.State
 import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 ofLEBytes)
 
 /-!
 # Encodings and uniformity for the random-oracle theorem
@@ -115,8 +114,9 @@ theorem flatMap_inj_of_length {α β : Type} {f : α → List β} {n : ℕ}
     obtain ⟨h1, h2⟩ := List.append_inj h (by rw [hlen, hlen])
     rw [hf h1, ih (by simpa using hl) h2]
 
-theorem kBytes_injective : Function.Injective K.toBytes := fun _ _ h ↦
-  K.lane_injective (wordBytes_injective h)
+theorem kBytes_injective : Function.Injective K.toBytes := fun a b h ↦ by
+  apply K.lane_injective
+  simpa using congrArg ofLEBytes (Vector.toList_inj.mp h)
 
 /-- Two lists of `K` words of one length with the same bytes are equal. -/
 theorem flatMap_kBytes_inj {ws ws' : List K} (hl : ws.length = ws'.length)
@@ -124,21 +124,23 @@ theorem flatMap_kBytes_inj {ws ws' : List K} (hl : ws.length = ws'.length)
   flatMap_inj_of_length kBytes_length kBytes_injective hl h
 
 /-- The input of a Merkle node: two digests. -/
-theorem pairInput_inj {a b a' b' : Digest256}
-    (h : digestBytes a ++ digestBytes b = digestBytes a' ++ digestBytes b') : a = a' ∧ b = b' := by
-  obtain ⟨h1, h2⟩ := List.append_inj h (by rw [digestBytes_length, digestBytes_length])
-  exact ⟨digestBytes_injective h1, digestBytes_injective h2⟩
+theorem pairInput_inj {a b a' b' : Lanes4}
+    (h : a.bytes.toList ++ b.bytes.toList = a'.bytes.toList ++ b'.bytes.toList) :
+    a = a' ∧ b = b' := by
+  obtain ⟨h1, h2⟩ := List.append_inj h (by rw [Vector.length_toList, Vector.length_toList])
+  exact ⟨Lanes4.bytes_injective (Vector.toList_inj.mp h1),
+    Lanes4.bytes_injective (Vector.toList_inj.mp h2)⟩
 
 /-- The 32 bytes at offset `o` of an input. -/
 def chunkAt (o : ℕ) (x : Bytes) : Bytes := (x.drop o).take 32
 
-theorem chunkAt_zero_append (c : Digest256) (b : Bytes) :
-    chunkAt 0 (digestBytes c ++ b) = digestBytes c := by
-  simp [chunkAt, digestBytes_length]
+theorem chunkAt_zero_append (c : Lanes4) (b : Bytes) :
+    chunkAt 0 (c.bytes.toList ++ b) = c.bytes.toList := by
+  simp [chunkAt, Vector.length_toList]
 
-theorem chunkAt_32_append (c c' : Digest256) :
-    chunkAt 32 (digestBytes c ++ digestBytes c') = digestBytes c' := by
-  simp [chunkAt, digestBytes_length]
+theorem chunkAt_32_append (c c' : Lanes4) :
+    chunkAt 32 (c.bytes.toList ++ c'.bytes.toList) = c'.bytes.toList := by
+  simp [chunkAt, Vector.length_toList]
 
 /-! ## Permutation inputs -/
 
@@ -279,15 +281,14 @@ theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv 
   rcases htag ps[i] (List.getElem_mem hi) with h | h <;> ext <;> simp [h]
 
 /-- The first four lanes of a state, as a digest (the IV of the seed's input). -/
-def laneDigest (t : State) : Digest256 :=
-  #v[State.getD t 0, State.getD t 1, State.getD t 2, State.getD t 3]
+def laneDigest (t : State) : Lanes4 :=
+  ⟨State.getD t 0, State.getD t 1, State.getD t 2, State.getD t 3⟩
 
-theorem laneDigest_seedInput (iv pd : Digest256) : laneDigest (seedInput iv pd) = iv := by
-  ext i hi
-  simp only [laneDigest]
-  interval_cases i <;> rfl
+theorem laneDigest_seedInput (iv pd : Lanes4) : laneDigest (seedInput iv pd) = iv := by
+  cases iv
+  rfl
 
-theorem capOf_seedInput (iv pd : Digest256) : capOf (seedInput iv pd) = 0 := by
+theorem capOf_seedInput (iv pd : Lanes4) : capOf (seedInput iv pd) = 0 := by
   funext i
   fin_cases i <;> rfl
 
@@ -305,21 +306,6 @@ theorem card_uint64 : Fintype.card UInt64 = 2 ^ 64 := by
 
 theorem card_K : Fintype.card K = 2 ^ 64 := by
   rw [← Fintype.card_congr LeanVM.Protocol.finEquivK, Fintype.card_fin]
-
-/-- A vector of words as a function. -/
-def vecEquiv (n : ℕ) : Vector UInt64 n ≃ (Fin n → UInt64) where
-  toFun v i := v[i]
-  invFun f := Vector.ofFn f
-  left_inv _ := Vector.ext fun _ _ ↦ Vector.getElem_ofFn _
-  right_inv _ := funext fun _ ↦ Vector.getElem_ofFn _
-
-theorem card_vec (n : ℕ) (inst : Fintype (Vector UInt64 n)) :
-    @Fintype.card (Vector UInt64 n) inst = 2 ^ (64 * n) := by
-  rw [@Fintype.card_congr _ _ inst _ (vecEquiv n), Fintype.card_fun, Fintype.card_fin,
-    card_uint64, ← pow_mul]
-
-/-- `|Digest256| = 2^256`. -/
-theorem card_digest : Fintype.card Digest256 = 2 ^ 256 := card_vec 4 _
 
 /-- `|State| = 2^1600`. -/
 theorem card_kstate : Fintype.card State = 2 ^ 1600 := by

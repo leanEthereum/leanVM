@@ -12,6 +12,8 @@ import LeanVM.Guest.B1.Da.CellLink
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_cell»
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `da_verify_cell`, completely
 
@@ -29,7 +31,7 @@ open LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.Digest
 
 /-- The cell's returns: its symbols' digest's cells, then their dot product with the weights. -/
 def cellRets (syms ws : List E) : List E :=
-  digestCells (keccak256 (syms.flatMap E.toBytes)) ++
+  digestCells (keccak256ToLanes ⟨(syms.flatMap E.toBytes).toArray⟩) ++
     [((List.range LeanDa.cellSymbols).map fun e ↦ ws.getD e 0 * syms.getD e 0).sum]
 
 /-- A checked map's backward direction, as `Map.pieces_bwd_at` in one piece. -/

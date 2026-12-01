@@ -11,7 +11,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Complete.Small
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF rounds)
 
 -- LeanVM/Prover/WitnessRun.lean
 section
@@ -665,11 +665,11 @@ theorem state_mid_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5)) :
     (keccakRegion prog (witnessSizes w hp)).state
         ((leanIsaInstance prog (witnessSizes w hp)).keccakColumn
           (keccakRegion prog (witnessSizes w hp)) (stackOf prog (witnessSizes w hp) w)) 25 x =
-      keccakSegment 0 (laneState (inLaneOf prog (witnessSizes w hp) w x)) := by
+      rounds 0 12 (laneState (inLaneOf prog (witnessSizes w hp) w x)) := by
   have hmid : (fun l : Fin 25 ↦ (keccakRegion prog (witnessSizes w hp)).word
       ((leanIsaInstance prog (witnessSizes w hp)).keccakColumn
         (keccakRegion prog (witnessSizes w hp)) (stackOf prog (witnessSizes w hp) w)) (25 + l)
-        x) = stateLanes (keccakSegment 0 (laneState (inLaneOf prog (witnessSizes w hp) w x))) := by
+        x) = stateLanes (rounds 0 12 (laneState (inLaneOf prog (witnessSizes w hp) w x))) := by
     funext l
     refine (word_stackOf prog _ w (25 + l) (by omega) x).trans ?_
     rw [keccakWitness_getElem prog _ w (25 + l) (by omega) _ x.isLt,
@@ -685,7 +685,7 @@ the row's input lanes. -/
 theorem column_getElem_out (l : Fin 25) (x : ℕ) (hx : x < 2 ^ (witnessSizes w hp).τ 5) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
         (outCol l)).values[x]'hx =
-      stateLanes (keccakSegment 1 (keccakSegment 0
+      stateLanes (rounds 12 12 (rounds 0 12
         (laneState fun l' : Fin 25 ↦ cellOf (tableAt w 5) x (15 + l'.val)))) l := by
   have h1 := column_outCol prog (witnessSizes w hp) (stackOf prog (witnessSizes w hp) w) l
     ⟨x, hx⟩
@@ -904,8 +904,8 @@ theorem cellAt_eq {R : Array (Array K)} {T : Air.Flat.Table K} (h : R.toList = T
 
 /-- The twelve-round states of the pass. -/
 theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
-    (midStates R h).getD x zeroState =
-      keccakSegment 0 (laneState fun l : Fin 25 ↦ cellAt R x (15 + l.val)) := by
+    (midStates R h).getD x State.zero =
+      rounds 0 12 (laneState fun l : Fin 25 ↦ cellAt R x (15 + l.val)) := by
   simp only [midStates, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hx, dite_true,
     Option.getD_some]
   split_ifs with hr
@@ -917,13 +917,13 @@ theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
 
 /-- The twenty-four-round states of the pass. -/
 theorem outStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
-    (outStates R (midStates R h)).getD x zeroState =
-      keccakSegment 1 (keccakSegment 0 (laneState fun l : Fin 25 ↦ cellAt R x (15 + l.val))) := by
+    (outStates R (midStates R h)).getD x State.zero =
+      rounds 12 12 (rounds 0 12 (laneState fun l : Fin 25 ↦ cellAt R x (15 + l.val))) := by
   have hm := midStates_getD R h x hx
   have hsize : (midStates R h).size = 2 ^ h := by simp [midStates]
   have hx' : x < (midStates R h).size := by rw [hsize]; exact hx
   have hm' : (midStates R h)[x]'hx' =
-      keccakSegment 0 (laneState fun l : Fin 25 ↦ cellAt R x (15 + l.val)) := by
+      rounds 0 12 (laneState fun l : Fin 25 ↦ cellAt R x (15 + l.val)) := by
     rw [← hm, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hx', Option.getD_some]
   simp only [outStates, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hx', dite_true,
     Option.getD_some, Fin.getElem_fin]
@@ -1028,7 +1028,7 @@ theorem columnAt_base {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : Lis
     (mids outs : Array State) (j : ℕ) (hj : j < 6) (i : ℕ) (hi : i < tableWidth j) :
     columnAt img acc logs mids outs (tableBase j + i) =
       if j = 5 ∧ 40 ≤ i ∧ i < 65 then
-        Array.ofFn (n := 2 ^ logs.getD 5 0) fun x ↦ laneK (outs.getD x.val zeroState) (i - 40)
+        Array.ofFn (n := 2 ^ logs.getD 5 0) fun x ↦ laneK (outs.getD x.val State.zero) (i - 40)
       else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i := by
   have hb : 5 ≤ tableBase j := by interval_cases j <;> decide
   have hidx : tableIndexOf (tableBase j + i) = j := by
@@ -1038,7 +1038,7 @@ theorem columnAt_base {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : Lis
   unfold columnAt
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
     ite_eq_right (by omega), ite_eq_right (by omega)]
-  simp only [hidx, hg, Nat.add_sub_cancel_left]
+  simp only [hidx, hg, Nat.add_sub_cancel_left, zeroState]
 
 /-- The memory's limb columns, by number. -/
 theorem columnAt_limb {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
@@ -1070,7 +1070,7 @@ theorem column_toArray_out (c : Col) (h : IsOut c) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
         c).values.toArray =
       Array.ofFn (n := 2 ^ (witnessSizes w hp).τ 5) fun x ↦
-        stateLanes (keccakSegment 1 (keccakSegment 0
+        stateLanes (rounds 12 12 (rounds 0 12
           (laneState fun l : Fin 25 ↦ cellOf (tableAt w 5) x (15 + l.val))))
           ⟨c.2.val - 40, by have := h.2.2; omega⟩ := by
   obtain ⟨j, i⟩ := c
@@ -1174,14 +1174,14 @@ theorem qkeccak_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) {l
   split_ifs with h1 h2
   · rw [inLaneOf_eq _ (traceWitness_pos hv hb)]
     exact cellAt_eq hR _ _
-  · rw [midStates_getD _ _ _ hx]
+  · rw [zeroState, midStates_getD _ _ _ hx]
     have hin : (fun l : Fin 25 ↦ cellAt ((traceRows t).tabs.getD 5 #[])
         (i.val % 2 ^ (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).τ 5)
         (15 + l.val)) = inLaneOf prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
           (traceWitness prog input t)
           (i.val % 2 ^ (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).τ 5) :=
       funext fun l ↦ by rw [inLaneOf_eq _ (traceWitness_pos hv hb)]; exact cellAt_eq hR _ _
-    exact congrArg (fun L ↦ laneK (keccakSegment 0 (laneState L))
+    exact congrArg (fun L ↦ laneK (rounds 0 12 (laneState L))
       (i.val / 2 ^ (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb)).τ 5 - 25)) hin
   · exact cellAt_eq hR _ _
 
@@ -1244,7 +1244,7 @@ theorem cols_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (c : 
       have hin : (fun l : Fin 25 ↦ cellAt ((traceRows t).tabs.getD 5 #[]) x.val (15 + l.val)) =
           fun l : Fin 25 ↦ cellOf (tableAt (traceWitness prog input t) 5) x (15 + l.val) :=
         funext fun l ↦ cellAt_eq (tabs_trace' hv hb 5 (by omega)) _ _
-      exact congrArg (fun L ↦ laneK (keccakSegment 1 (keccakSegment 0 (laneState L)))
+      exact congrArg (fun L ↦ laneK (rounds 12 12 (rounds 0 12 (laneState L)))
         (i - 40)) hin
     · rw [ite_eq_right hout]
       have hO : ¬ IsOut ⟨opIdx ⟨j, hj6⟩, ⟨i, hi⟩⟩ := fun h ↦ hout ⟨by

@@ -13,7 +13,7 @@ public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.AcceptableChild
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccak256ToLanes)
 
 /-!
 # The honest proof's query steps
@@ -36,7 +36,8 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 /-- A query step of honest openings: one tree of height `ht`, positions below `2^ht`. -/
 def HonestBatch (b : ℕ × List (ℕ × Opening)) : Prop :=
   ∃ (ht : ℕ) (word : Word) (ps : List ℕ),
-    b = (ht, ps.zip (ps.map (openingAt keccak256 ht word))) ∧ ∀ q ∈ ps, q < 2 ^ ht
+    b = (ht, ps.zip (ps.map (openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word))) ∧ ∀ q ∈ ps,
+      q < 2 ^ ht
 
 /-- **The honest proof's query steps are honest batches.** -/
 theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
@@ -45,8 +46,9 @@ theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
       S.AcceptsFrom p h → (∀ c ∈ commits h, WellShaped c.2.1 c.2.2) → GrindThenSample p →
       (sp.ground = none ∨ ∃ k, p = .sample k) →
       InRange p ((commits h).map (·.1)) (fun _ _ ↦ True) →
-      proveFrom keccak256 keccakF S fuel p sp h = some (xs, os) →
-      ∀ b ∈ Limits.queryStepsOf p ⟨sp, xs ++ restS, os ++ restO, rootsOf keccak256 (commits h)⟩,
+      proveFrom (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF S fuel p sp h = some (xs, os) →
+      ∀ b ∈ Limits.queryStepsOf p
+        ⟨sp, xs ++ restS, os ++ restO, rootsOf (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) (commits h)⟩,
         HonestBatch b := by
   intro p
   induction p with
@@ -125,8 +127,10 @@ theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
       rintro c (hc | rfl)
       · exact hws c hc
       · exact hw
-    have hroots : rootsOf keccak256 (commits (h ++ [Ev.commit ht w (S.word h)])) =
-        rootsOf keccak256 (commits h) ++ [(treeRoot keccak256 ht (S.word h), ht, w)] := by
+    have hroots : rootsOf (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)
+      (commits (h ++ [Ev.commit ht w (S.word h)])) =
+        rootsOf (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) (commits h)
+          ++ [(treeRoot (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht (S.word h), ht, w)] := by
       simp [rootsOf, commits_append, commits]
     have hcm : (commits (h ++ [Ev.commit ht w (S.word h)])).map (·.1) =
         (commits h).map (·.1) ++ [ht] := by
@@ -162,15 +166,17 @@ theorem queriesOf_proveFrom (S : Strategy) (fuel : ℕ) :
           WellShaped c.2.1 c.2.2 := by
         rw [hcq]; exact hws
       have hw : WellShaped w word := hws _ (List.mem_of_getElem? hc)
-      have hroot : (rootsOf keccak256 (commits h))[i]? = some (treeRoot keccak256 ht word, ht, w) := by
+      have hroot : (rootsOf (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) (commits h))[i]?
+        = some (treeRoot (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word, ht, w) := by
         simp [rootsOf, hc]
-      have hopen := openPhase_openingAt keccak256 hw (height := ht) ps
+      have hopen := openPhase_openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) hw (height := ht) ps
       have hgi : ((commits h).map (·.1)).getD i 0 = ht := by
         simp [List.getD_eq_getElem?_getD, hc]
       simp only [Limits.queryStepsOf, hroot, List.cons_append, openPhase_eq_withHash,
-        keccak256With_keccakF1600] at hb
-      rw [show Id.run (openPhaseWithHash (m := Id) keccak256 (treeRoot keccak256 ht word) ht w ps
-        (ps.map (openingAt keccak256 ht word))) =
+        keccak256ToLanesWith_keccakF] at hb
+      rw [show Id.run (openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)
+            (treeRoot (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word) ht w ps
+        (ps.map (openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word))) =
           some (ps.map fun q ↦ word (q % 2 ^ ht)) from hopen] at hb
       simp only at hb
       rcases List.mem_cons.mp hb with rfl | hb

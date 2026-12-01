@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Sig.Shifts
 public import LeanVM.Guest.B1.Sig.Digest80
 public import LeanVM.Guest.B1.Sig.XmssT
 public import LeanVM.Guest.B1.Sig.XmssScheme
-public import Common.WithHash
 public import LeanVM.Guest.WithHash
 
 /-!

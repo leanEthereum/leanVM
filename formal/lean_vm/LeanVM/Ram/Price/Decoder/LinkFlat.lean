@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Price.Decoder.LinkLanes
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The decoder compiled: its output flattened
 
@@ -42,7 +44,7 @@ theorem flatE_c0_le (x : E) (tail : List ℕ) :
     flatE.c0.price x tail + 500 + 600 * tail.length ≤ 600 * (flatE x tail).length := by
   rw [flatE.c0.price_eq]; simp only [flatE, List.length_cons]; dl_omega
 
-theorem flatDigest_c0_le (d : Digest256) (tail : List ℕ) :
+theorem flatDigest_c0_le (d : Lanes4) (tail : List ℕ) :
     flatDigest.c0.price d tail + 500 + 600 * tail.length ≤ 600 * (flatDigest d tail).length := by
   rw [flatDigest.c0.price_eq]; simp only [flatDigest, List.length_cons]; dl_omega
 
@@ -84,7 +86,7 @@ theorem flatKs_c0_le : ∀ (l : List K) (tail : List ℕ),
     simp only [flatKs, List.length_cons, Nat.lt_add_one, ↓reduceIte]
     constructor <;> dl_omega
 
-theorem flatDigests_c0_le : ∀ (l : List Digest256) (tail : List ℕ),
+theorem flatDigests_c0_le : ∀ (l : List Lanes4) (tail : List ℕ),
     flatDigests.c0.price l tail + 150 * l.length + 600 * tail.length ≤
         600 * (flatDigests l tail).length + 54 ∧
       l.length + tail.length ≤ (flatDigests l tail).length

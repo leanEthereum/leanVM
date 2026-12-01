@@ -15,7 +15,7 @@ public import LeanVM.Protocol.FixedColumns
 public import LeanVM.Protocol.Stack
 public import Statement.Verifier.Lib
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccakF_eq_halves rounds)
 
 /-!
 # The leanISA instance
@@ -64,15 +64,16 @@ read at slot `l` of `QKECCAK`, and its columns `0 … 13` at slots `50 … 63` (
 `Blocks.sliceLayout`; `qkeccak_slot`, `crates/verifier/src/layout.rs`): cell `x`
 of the column at slot `k` is cell `x + k · 2^τ_KECCAK` of the region. The output lanes are *derived*
 (`derived`): lane `l` at row `x` is lane `l` of the
-last twelve rounds of Keccak-f[1600] (`keccakSegment 1`) of the state after twelve rounds that
+last twelve rounds of Keccak-f[1600] (`rounds 12 12`) of the state after twelve rounds that
 `QKECCAK` commits for step `x` (slots `25 … 49`, `midState`), so a stack carries no output lane, as
 the Rust commits none. This is what the Keccak reduction proves of the claims on them: its first
 claim checks the output against the second segment of the committed middle state and the middle
 state against the first segment of the input, at the point the table sumcheck drew. With the
 Keccak predicate of `M3Holds` (every step's middle state is the first segment of its input), an
-output lane is the lane of Keccak-f[1600] of the row's input lanes (`keccakF_eq_segments`). The layout is `Layout.piecewise` of the blocks and the
-slices, renamed to the instance's columns; an output lane is routed to its input lane's slice,
-a reading no one makes, since the instance reads a derived column through `derived`.
+output lane is the lane of Keccak-f[1600] of the row's input lanes (`keccakF_eq_halves`). The layout
+is `Layout.piecewise` of the blocks and the slices, renamed to the instance's columns; an output
+lane is routed to its input lane's slice, a reading no one makes, since the instance reads a derived
+column through `derived`.
 
 **The public lines** (§8.2). Two: cells `0, 1` of `MEMORY_0` are `input₀, input₂`, of
 `MEMORY_1` are `input₁, input₃`. None is sent: the verifier computes every limb's value on its line
@@ -451,10 +452,10 @@ def midState (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : State :=
 /-- The output column `c`: at row `x`, its lane of the last twelve rounds of Keccak-f[1600] of
 the state after twelve rounds committed at step `x` (`midState`). With the Keccak predicate (the
 committed state is the first twelve rounds of the row's input lanes), this is the lane of
-Keccak-f[1600] of the input lanes (`keccakF_eq_segments`). -/
+Keccak-f[1600] of the input lanes (`keccakF_eq_halves`). -/
 def outColumn (q : Column (leanIsaμ prog s)) (c : Col) (h : IsOut c) : Column (kappa prog s c) :=
   ⟨Vector.ofFn fun x ↦
-    stateLanes (keccakSegment 1 (midState prog s q
+    stateLanes (rounds 12 12 (midState prog s q
       (Fin.cast (congrArg (2 ^ ·) (kappa_of_isLane prog s ⟨h.1, by have := h.2.1; omega, h.2.2⟩))
         x))) ⟨c.2.val - 40, by have := h.2.2; omega⟩⟩
 
@@ -904,7 +905,7 @@ def keccakWitness (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Vector K (2 
   Vector.ofFn fun i ↦
     if h : i.val / 2 ^ s.τ 5 < 25 then inLaneOf prog s w (i.val % 2 ^ s.τ 5) ⟨_, h⟩
     else if h' : i.val / 2 ^ s.τ 5 < 50 then
-      stateLanes (keccakSegment 0 (laneState (inLaneOf prog s w (i.val % 2 ^ s.τ 5))))
+      stateLanes (rounds 0 12 (laneState (inLaneOf prog s w (i.val % 2 ^ s.τ 5))))
         ⟨i.val / 2 ^ s.τ 5 - 25, by omega⟩
     else cellOf (tableAt w 5) (i.val % 2 ^ s.τ 5) (spareColumn (i.val / 2 ^ s.τ 5 - 50))
 

@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.Consts
 public import LeanVM.Facts.BytecodeShape
 public import LeanVM.Facts.MerkleLeaf
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # A child the guest program accepts
@@ -55,7 +55,7 @@ def minChildStackLog : ℕ := 20
 
 /-- The deferring verifier's initial state on a child's proof under the node's seed
 (`verifyDeferredWith`). -/
-def childVerifierStart (seed : Digest256) (child : Child) : VerifierProgramState :=
+def childVerifierStart (seed : Lanes4) (child : Child) : VerifierProgramState :=
   ⟨⟨keccakF (seedInput seed (statementDigest seed child.statement)), [], none⟩,
     child.proof.stream,
     child.proof.openings, []⟩
@@ -75,7 +75,7 @@ def siblingHeapIndex (depth leafPosition level : ℕ) : ℕ :=
 
 /-- **The opening `queryOpening` gives the heap node `heapNode` the digest `digest`**: the node is
 on its climb, with the climb's digest there, or is the sibling it carries at a level. -/
-def OpeningGivesNode (depth : ℕ) (queryOpening : ℕ × Opening) (heapNode : ℕ) (digest : Digest256) :
+def OpeningGivesNode (depth : ℕ) (queryOpening : ℕ × Opening) (heapNode : ℕ) (digest : Lanes4) :
     Prop :=
   (∃ level ≤ depth, heapNode = merkleHeapIndex depth queryOpening.1 level ∧
     digest = climbTo (merkleLeafDigest queryOpening.2.leaf) queryOpening.1
@@ -136,7 +136,7 @@ each child, `ChildrenProven`'s two conditions and the deployed ones:
 * its openings agree in the guest program's Merkle caps: at every query step of its deferring
   verifier, run under the node's seed, the step's openings agree wherever they meet (one tree's
   openings, the honest prover's, agree). -/
-structure AcceptableChild (bytecode : List K) (seed : Digest256) (child : Child) : Prop where
+structure AcceptableChild (bytecode : List K) (seed : Lanes4) (child : Child) : Prop where
   /-- Its deferred claim has the bytecode's shape. -/
   deferredClaimShaped : child.statement.deferredClaim.HasBytecodeShape bytecode
   /-- The deferring verifier accepts its proof. -/
@@ -165,7 +165,7 @@ opening arms, its openings agreeing in the caps), there is a valid execution of 
 on the statement's digest of committed size at most `2^30`. Proved by
 `LeanVM.Guest.Budget.guest_complete_on_acceptable_children`. -/
 abbrev GuestCompleteOnAcceptableChildren : Prop :=
-  ∀ (seed : Digest256) (statement : NodeStatement) (witness : NodeWitness),
+  ∀ (seed : Lanes4) (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) seed statement witness →
     DeployedLimits statement witness →
     (∀ child ∈ witness.children, AcceptableChild (bytecodeWords guestProgram) seed child) →

@@ -113,7 +113,7 @@ theorem permutationQueries_append_length (T : OracleQueryLog) (t : RandomPermuta
     (u : RandomPermutationOracles.Range t) :
     (permutationQueries (T ++ [⟨t, u⟩])).length =
       (permutationQueries T).length + if t.isRight = true then 1 else 0 := by
-  rcases t with t | t <;> simp [permutationQueries, List.filterMap_append]
+  rcases t with t | t | t <;> simp [permutationQueries, List.filterMap_append]
 
 /-- A permutation-call cost bound is a bound on the queries to `π` and `π⁻¹`. -/
 theorem isQueryBoundP_of_queryCostAtMost {α : Type} {oa : OracleComp RandomPermutationOracles α}

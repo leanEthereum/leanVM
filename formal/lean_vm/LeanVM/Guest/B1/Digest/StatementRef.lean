@@ -10,6 +10,8 @@ public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.B1.Digest.Interface
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `statement_digest`, from its source
 
@@ -77,7 +79,8 @@ private def sdVal (args cells : List E) : SdName → E
   | .cell i => cells.getD i 0
   | .state b c => if h : c < 13 then
       spongeSt (padCells (args.take 8 ++ cells) (16 * 32)) (blocks 32) b ⟨c, h⟩ else 0
-  | .out j => (digestCells (keccak256 (cellsBytes (args.take 8 ++ cells)))).getD j 0
+  | .out j => (digestCells (keccak256ToLanes
+        ⟨(cellsBytes (args.take 8 ++ cells)).toArray⟩)).getD j 0
 
 /-- **`statement_digest`'s reference function is its meaning.** -/
 theorem sdRef_sem (rd : Reader) (args rets : List E) :

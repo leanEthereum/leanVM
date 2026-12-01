@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Exact.VtOwn
 public import LeanVM.Guest.B1.VerifySub.CompleteB
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `verify_tables`, every node exact
 
@@ -88,7 +90,7 @@ theorem CompleteAtDTBR.monoVM {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : L
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **`verify_tables` on the honest child, within `vtMax` by a tree within its weights popping its group order and
 its round count, exact at every node**, given its own computed hints exact. -/

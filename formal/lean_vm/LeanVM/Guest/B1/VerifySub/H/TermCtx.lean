@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.H.Claims
 import LeanVM.ToMathlib.List
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The terminal's context
 
@@ -155,7 +157,7 @@ open LeanVM.Node
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- The table sumcheck has at most `28` rounds. -/
 theorem nT_le (hbl : bytecode.length = 2 ^ 23) : S.nT ≤ 30 := by

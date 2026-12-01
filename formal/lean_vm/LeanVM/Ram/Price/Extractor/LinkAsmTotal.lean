@@ -11,7 +11,7 @@ public import LeanVM.Protocol.Extraction.AS.Announced
 public import LeanVM.Ram.InputBound
 import LeanVM.Facts.Encode
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Compiled prices: the extractor's total
@@ -184,7 +184,7 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
     (P : LinkParts cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ cTables)
     {cLv cCap cW cW₀ cRun cRun₀ : ℕ} (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery State × State)) (hN : qs.length ≤ 2 ^ 128)
-    (lay : LayoutLite) (ρ : ℕ) (tr : Whir.Sound.WhirTrace) (roots : List (Digest256 × ℕ × ℕ))
+    (lay : LayoutLite) (ρ : ℕ) (tr : Whir.Sound.WhirTrace) (roots : List (Lanes4 × ℕ × ℕ))
     (hadm : LeanVM.Parameters.Whir.Admissible lay.stackLog ρ) (htr : (topRounds tr).length < 32)
     (hts : TraceShaped lay.stackLog ρ tr 0)
     (hws : WordsShaped lay.stackLog ρ

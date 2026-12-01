@@ -25,7 +25,7 @@ public import LeanVM.Guest.Budget.MainExact
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResGaps
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 @[expose] public section
 
@@ -114,7 +114,7 @@ theorem honestAdvice_complete : AdviceComplete honestAdvice :=
 /-! ## The statement's witness generation -/
 
 /-- **The statement's advice is `honestAdvice`**, on a bytecode of the guest's length. -/
-theorem prover_guestAdvice_eq {bytecode : List K} (h : bytecode.length = 2 ^ 23) (seed : Digest256)
+theorem prover_guestAdvice_eq {bytecode : List K} (h : bytecode.length = 2 ^ 23) (seed : Lanes4)
     (s : NodeStatement) (w : NodeWitness) :
     guestAdvice bytecode seed s w = honestAdvice seed s w := by
   rw [guestAdvice, honestAdvice, guestStreams, ProverGuest.honestPushes_eq,

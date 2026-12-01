@@ -15,6 +15,8 @@ public import LeanVM.Protocol.Compile.Rom.Bridge
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Potential
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The random-oracle theorem of the compiled verifier
 
@@ -23,7 +25,7 @@ with a doom certificate `C : Cert P`, and `σ : Seeds X` a family of seedings of
 sponge, one per statement `x : X`, each with the root history `σ.root x` at which its seed puts `P`.
 The verifier of a statement and a proof (`verifierFam σ P`, `LeanVM.Protocol.Compile.Rom.Bridge`)
 seeds the sponge by `σ.seed x`, then runs `P` from its root node on the proof, every hash a query
-to a random oracle `Bytes →ₒ Digest256` and every permutation of the sponge a query to an
+to a random oracle `Bytes →ₒ Lanes4` and every permutation of the sponge a query to an
 independent random oracle `KState →ₒ KState` (`HashSpec`).
 
 In the experiment `romExperiment A (verifierFam σ P)` the adversary `A`, an oracle computation
@@ -90,8 +92,9 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest EthLib.Cryptography.Hash.Keccak.instFinEnumState
+/- The enumerations of `Lanes4` and `KState` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
+  EthLib.Cryptography.Hash.Keccak.instFinEnumState
 
 /-- The failure term: `(5 + |σ.offs|) · N / 2^256` bounds the probability that one fresh answer
 collides with or predicts one of the values a log of fewer than `N` entries refers to. -/

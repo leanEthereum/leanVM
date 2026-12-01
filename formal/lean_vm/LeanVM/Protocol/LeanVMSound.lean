@@ -18,14 +18,14 @@ public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # leanVM in the random-oracle model: the verifier and the experiment
 
 The verifier is leanVM's (`crates/verifier`), its Fiat-Shamir sponge a duplex sponge over
 Keccak-f[1600] and its Merkle hash Keccak-256, both modelled as independent random oracles
-(`HashSpec = (Bytes →ₒ Digest256) + (KState →ₒ KState)`, `LeanVM/Protocol/Rom/Statement.lean`).
+(`HashSpec = (Bytes →ₒ Lanes4) + (KState →ₒ KState)`, `LeanVM/Protocol/Rom/Statement.lean`).
 Here: the deployed verifier (`verify`), the experiment over the ordered log of fresh queries, the
 adversary's part first (`experiment_eq`, `expVerifier_eq`), and the bound on level 0's list
 (`candidates_ncard_le`). Knowledge soundness in this model, for the agreement-set extractor, is
@@ -53,7 +53,8 @@ open scoped ENNReal
 /-- **The deployed verifier**: `verifier` with Keccak-256 and Keccak-f[1600] (moved here from
 `Statement/LeanVm.lean`; no end statement names it). -/
 def verify (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : Bool :=
-  Id.run (verifierWithHash (m := Id) keccak256 keccakF prog input proof)
+  Id.run (verifierWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF prog
+      input proof)
 
 /-- The verifier of the experiment, on a statement and a proof. -/
 abbrev expVerifier : ProgramAndInput × Proof → OracleComp KeccakCalls Bool :=

@@ -13,6 +13,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop4»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The children loop, its callees' predicates of the memory
 
@@ -324,7 +326,7 @@ theorem l5_completeAtTBR (SB : FnId → ℕ)
 variable {fs cert}
 
 /-- **Each child's `verify_sub` call complete within `Bv c`, by a tree satisfying `Pvs rd c` on the memory `rd`.** -/
-def VerifySubGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256)
+def VerifySubGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Lanes4)
     (s : NodeStatement) (w : NodeWitness) (Pvs : Reader → ℕ → Tree → Prop) (Bv : ℕ → ℕ) : Prop :=
   ∀ c (hc : c < w.children.length), CompleteAtDTBR fs cert 20 fn_idx% «verify_sub» (hLmain fs fp seed s w)
     [(digestHalves (statementDigest seed w.children[c].statement)).1,
@@ -332,14 +334,14 @@ def VerifySubGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
       (digestHalves seed).1, (digestHalves seed).2, (hm fs fp seed s w).et,
       (hm fs fp seed s w).a400 * gen ^ (24 * c)] (Returns []) (fun rd => Pvs rd c) (Bv c)
 
-theorem VerifySubGoalsTBR.goals {fp : ℕ} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+theorem VerifySubGoalsTBR.goals {fp : ℕ} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
     {Pvs : Reader → ℕ → Tree → Prop} {Bv : ℕ → ℕ} (h : VerifySubGoalsTBR fs cert fp seed s w Pvs Bv) :
     VerifySubGoals fs cert fp seed s w :=
   fun c hc => ((h c hc).toDTB (T' := fun _ => True) fun _ _ _ => trivial).toDT.toD
 
 /-- **Each child's claim lists' digests complete within `Bxs c`, `Bss c` words, by trees satisfying `Pxs rd c`,
 `Pss rd c` on the memory `rd`.** -/
-def ChildListGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256)
+def ChildListGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Lanes4)
     (s : NodeStatement) (w : NodeWitness) (Pxs Pss : Reader → ℕ → Tree → Prop) (Bxs Bss : ℕ → ℕ) : Prop :=
   ∀ c, c < w.children.length →
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp seed s w)
@@ -359,7 +361,7 @@ variable (fs cert)
 each child's callees by trees satisfying predicates of the memory. -/
 theorem mainGoalL5TBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
-    {Bv Bxs Bss : ℕ → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+    {Bv Bxs Bss : ℕ → ℕ} {fp : ℕ} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
     {bytecode : List K} {Pxs Pss Pvs : Reader → ℕ → Tree → Prop} (hbl : bytecode.length = 2 ^ bytecodeVars)
     (hrel : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
     (hV : VerifySubGoalsTBR fs cert fp seed s w Pvs Bv)

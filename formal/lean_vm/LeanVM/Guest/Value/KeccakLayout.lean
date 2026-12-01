@@ -7,15 +7,15 @@
 
 module
 
-public import LeanVM.Protocol.KeccakAbsorb
 public import Statement.LeanIsa
-import Common.KeccakSponge
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Word
 import LeanVM.Semantics.KeccakCells
 public import Mathlib.Data.List.GetD
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF toLEBytes RATE_256 lanesBytes laneAt_lanesBytes)
+open EthLib.Cryptography.Hash.Keccak.Internal (laneAt absorbBlock blockLane laneOfArray)
 
 /-!
 # The cells of a Keccak state
@@ -28,8 +28,8 @@ limb `laneLimbIdx odd l` of cell `laneCellIdx odd l` (`lane_stateOfCells`). The 
 reads block `k` of a message from its cell `17k/2` in the layout of `k`'s parity: a block of `136`
 bytes is `8.5` cells, so an odd block starts in its first cell's limb `1`, which the odd layout
 places at lane `0`. XORing the block's nine cells into the previous output, which `KECCAK` wrote in
-that same layout, XORs its seventeen lanes into the rate (`stateOfCells_xor`), and the instruction
-is `absorbBlock` (`keccak_block`).
+that same layout, XORs its seventeen lanes into the rate, and the instruction is EthLib's
+`absorbBlock` followed by Keccak-f[1600] (`keccak_block`).
 
 * `leLane_cellsBytes`: lane `l` of the bytes of cells is limb `l % 2` of cell `l / 2`;
 * `lane_stateOfCells`, `limb_cellsOfState`: where each lane sits;
@@ -50,9 +50,6 @@ def cellBytes (c : E) : List UInt8 := K.toBytes (c.limb 0) ++ K.toBytes (c.limb 
 
 /-- The bytes of a run of cells, in order. -/
 def cellsBytes (cs : List E) : List UInt8 := cs.flatMap cellBytes
-
-@[simp] theorem length_wordBytes (w : UInt64) : (wordBytes w).length = 8 := by
-  simp [wordBytes]
 
 @[simp] theorem length_cellBytes (c : E) : (cellBytes c).length = 16 := by
   simp [cellBytes, K.toBytes]
@@ -94,47 +91,47 @@ theorem cellsBytes_replicate_zero (n : ℕ) :
 
 /-! ## Lanes of bytes -/
 
-/-- **The lane of a word's bytes is the word.** -/
-theorem leLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
-    littleEndianLane (wordBytes w ++ rest) 0 = w := by
-  rw [LeanVM.Rpm.leLane_eq_bytesLane, Nat.mul_zero, List.drop_zero,
-    LeanVM.Rpm.bytesLane_wordBytes_append]
+/-- The lanes of a run of cells: each cell's limb `0`, then its limb `1`. -/
+def cellsLanes (cs : List E) : List UInt64 := cs.flatMap fun c ↦ [(c.limb 0).lane, (c.limb 1).lane]
 
-/-- A lane past the first reads the bytes past the first eight. -/
-theorem leLane_succ (bs : List UInt8) (l : ℕ) : littleEndianLane bs (l + 1) = littleEndianLane
-    (bs.drop 8) l := by
-  unfold littleEndianLane
+/-- The bytes of cells are the bytes of their lanes. -/
+theorem cellsBytes_eq_lanesBytes (cs : List E) :
+    cellsBytes cs = lanesBytes (cellsLanes cs).toArray := by
+  simp only [cellsBytes, cellsLanes, lanesBytes, List.flatMap_assoc, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil]
   congr 1
-  funext acc k
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_drop,
-    show 8 * (l + 1) + k = 8 + (8 * l + k) by ring]
 
-theorem leLane_nil (l : ℕ) : littleEndianLane [] l = 0 := by
-  simp [littleEndianLane]
+/-- The bytes of cells past their first lane are the bytes of their lanes past the first. -/
+theorem cellsBytes_drop_eight (cs : List E) :
+    (cellsBytes cs).drop 8 = lanesBytes ((cellsLanes cs).drop 1).toArray := by
+  cases cs with
+  | nil => rfl
+  | cons c cs =>
+    simp only [cellsBytes_eq_lanesBytes, cellsLanes, List.flatMap_cons, List.cons_append,
+      List.nil_append, List.drop_succ_cons, List.drop_zero, lanesBytes, List.flatMap_cons]
+    exact List.drop_left' (by simp)
 
-/-- Lane `l` of a byte string is the bytes from `8l`. -/
-theorem leLane_eq_drop (bs : List UInt8) (l : ℕ) : littleEndianLane bs l = littleEndianLane (bs.drop
-    (8 * l)) 0 := by
-  induction l generalizing bs with
-  | zero => rfl
-  | succ l ih => rw [leLane_succ, ih, List.drop_drop]; congr 2; ring
+/-- Lane `l` of the cells' lanes is limb `l % 2` of cell `l / 2`, zero past the end. -/
+theorem getD_cellsLanes (cs : List E) (l : ℕ) :
+    (cellsLanes cs).getD l 0 = ((cs.getD (l / 2) 0).limb ⟨l % 2, by omega⟩).lane := by
+  induction cs generalizing l with
+  | nil => simp [cellsLanes, limb_zero]; rfl
+  | cons c cs ih =>
+    rcases l with _ | _ | l
+    · rfl
+    · rfl
+    · have h1 : (cellsLanes (c :: cs)).getD (l + 1 + 1) 0 = (cellsLanes cs).getD l 0 := by
+        simp [cellsLanes]
+      have e2 : (⟨(l + 1 + 1) % 2, by omega⟩ : Fin 2) = ⟨l % 2, by omega⟩ := Fin.ext (show (l + 1 + 1) % 2 = l % 2 by omega)
+      rw [h1, ih]
+      simp only [show (l + 1 + 1) / 2 = l / 2 + 1 by omega, List.getD_cons_succ, e2]
 
 /-- **Lane `l` of the bytes of cells** is limb `l % 2` of cell `l / 2` (zero past the end). -/
 theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
-    littleEndianLane (cellsBytes cs) l = ((cs.getD (l / 2) 0).limb ⟨l % 2, by omega⟩).lane := by
-  rw [leLane_eq_drop, show 8 * l = 16 * (l / 2) + 8 * (l % 2) by omega, ← List.drop_drop,
-    ← cellsBytes_drop]
-  rw [List.getD_eq_getElem?_getD, show cs[l / 2]? = (cs.drop (l / 2))[0]? by simp]
-  generalize cs.drop (l / 2) = ds
-  rcases ds with _ | ⟨d, ds⟩
-  · simp only [cellsBytes_nil, List.drop_nil, leLane_nil, List.getElem?_nil, Option.getD_none]
-    rw [limb_zero]; rfl
-  · rcases Nat.mod_two_eq_zero_or_one l with h | h <;>
-      simp only [h, cellsBytes_cons, cellBytes, K.toBytes, List.append_assoc, Nat.mul_zero,
-        List.drop_zero, Nat.mul_one, leLane_wordBytes_append, List.getElem?_cons_zero,
-        Option.getD_some, List.drop_left' (length_wordBytes _)]
-    · rfl
-    · rfl
+    laneAt ⟨(cellsBytes cs).toArray⟩ (8 * l) = ((cs.getD (l / 2) 0).limb ⟨l % 2, by omega⟩).lane := by
+  rw [cellsBytes_eq_lanesBytes, laneAt_lanesBytes, laneOfArray, Nat.mul_div_cancel_left _ (by omega),
+    Array.getD_eq_getD_getElem?, List.getElem?_toArray, ← List.getD_eq_getElem?_getD,
+    getD_cellsLanes]
 
 /-! ## Lanes in the two layouts -/
 
@@ -196,48 +193,52 @@ layout the block starts at the first cell's limb `1`. -/
 def blockBytes (odd : Bool) (blk : List E) : List UInt8 :=
   if odd then (cellsBytes blk).drop 8 else cellsBytes blk
 
-/-- The state with a block's seventeen lanes XORed into the rate: what `absorbBlock` permutes. -/
-def xorRate (S : State) (block : List UInt8) : State :=
-  State.ofFn fun i ↦ if i.val < 17
-      then S.get i ^^^ littleEndianLane block i else S.get i
-
-theorem absorbBlock_eq (S : State) (block : List UInt8) :
-    absorbBlock S block = keccakF (xorRate S block) := rfl
-
 /-- Lane `l` of a block is where its cells hold it in the block's layout. -/
 theorem leLane_blockBytes (odd : Bool) (blk : List E) {l : ℕ} (hl : l < 17) :
-    littleEndianLane (blockBytes odd blk) l =
+    laneAt ⟨(blockBytes odd blk).toArray⟩ (8 * l) =
       ((blk.getD (laneCellIdx odd l) 0).limb (laneLimb odd l)).lane := by
   cases odd
   · simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, leLane_cellsBytes, laneCellIdx,
       laneLimb, laneLimbIdx, false_or, show ¬ 17 ≤ l by omega]
-  · simp only [blockBytes, ↓reduceIte, ← leLane_succ, leLane_cellsBytes, laneCellIdx, laneLimb,
-      laneLimbIdx, true_or]
+  · rw [blockBytes, ite_eq_left rfl, cellsBytes_drop_eight, laneAt_lanesBytes, laneOfArray,
+      Nat.mul_div_cancel_left _ (by omega), Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+      List.getElem?_drop, ← List.getD_eq_getElem?_getD, getD_cellsLanes]
+    simp only [laneCellIdx, laneLimb, laneLimbIdx, true_or, ↓reduceIte, Nat.add_comm 1 l]
 
-/-- **The cells of a state plus a block's nine cells hold the state with the block XORed into
-its rate**, in the block's layout. -/
+/-- **The cells of a state plus a block's nine cells hold the state with the block absorbed**, in
+the block's layout, for a reader whose rate lanes are the block's. -/
 theorem stateOfCells_xor {S : State} {odd : Bool} {blk : List E} {I : Fin 13 → E}
-    (hI : ∀ c : Fin 13, I c = cellsOfState S odd c + if c.val < 9 then blk.getD c 0 else 0) :
-    stateOfCells I odd = xorRate S (blockBytes odd blk) := by
+    {read : ℕ → UInt64} {start : ℕ}
+    (hI : ∀ c : Fin 13, I c = cellsOfState S odd c + if c.val < 9 then blk.getD c 0 else 0)
+    (hread : ∀ l < 17, read (start + 8 * l) =
+      ((blk.getD (laneCellIdx odd l) 0).limb (laneLimb odd l)).lane) :
+    stateOfCells I odd = absorbBlock RATE_256 S read start := by
   ext ⟨i, hi⟩
-  rw [← State.getD_val, lane_stateOfCells I odd ⟨i, hi⟩, xorRate, State.get_ofFn, hI, limb_add,
-    limb_cellsOfState, lane_add, lane_ofLane, State.getD_val]
+  rw [← State.getD_val, lane_stateOfCells I odd ⟨i, hi⟩, hI, limb_add, limb_cellsOfState, lane_add,
+    lane_ofLane, State.getD_val,
+    show (absorbBlock RATE_256 S read start).get ⟨i, hi⟩ =
+        S.get ⟨i, hi⟩ ^^^ blockLane RATE_256 read start i by
+      interval_cases i <;> rfl, blockLane]
   by_cases h : i < 17
   · have h9 := laneCellIdx_lt_nine odd h
-    simp only [laneCell, h9, ↓reduceIte, h, leLane_blockBytes odd blk h]
+    simp only [laneCell, h9, ↓reduceIte, show 8 * i + 8 ≤ RATE_256 by simp [RATE_256]; omega,
+      hread i h]
   · have h9 := nine_le_laneCellIdx odd (Nat.le_of_not_lt h)
-    simp only [laneCell, show ¬ laneCellIdx odd i < 9 by omega, ↓reduceIte, h, limb_zero,
-      lane_zero, UInt64.xor_zero]
+    simp only [laneCell, show ¬ laneCellIdx odd i < 9 by omega, ↓reduceIte, limb_zero,
+      lane_zero, UInt64.xor_zero, show ¬ 8 * i + 8 ≤ RATE_256 by simp [RATE_256]; omega]
 
 /-- **One `KECCAK` absorbs a block**: inputs that are the cells of `S` in the block's layout plus
-the block's nine cells (the capacity cells unchanged) permute to the cells of
-`absorbBlock S (blockBytes inOdd blk)`, in the output layout. -/
+the block's nine cells (the capacity cells unchanged) permute to the cells of EthLib's block
+absorption, for a reader whose rate lanes are the block's, in the output layout. -/
 theorem keccak_block {S : State} {inOdd outOdd : Bool} {blk : List E} {I O : Fin 13 → E}
+    {read : ℕ → UInt64} {start : ℕ}
     (hI : ∀ c : Fin 13, I c = cellsOfState S inOdd c + if c.val < 9 then blk.getD c 0 else 0)
+    (hread : ∀ l < 17, read (start + 8 * l) =
+      ((blk.getD (laneCellIdx inOdd l) 0).limb (laneLimb inOdd l)).lane)
     (h : KeccakCellsRelation I inOdd O outOdd .all) :
-    O = cellsOfState (absorbBlock S (blockBytes inOdd blk)) outOdd := by
+    O = cellsOfState (keccakF (absorbBlock RATE_256 S read start)) outOdd := by
   funext c
-  rw [h c c.isLt, stateOfCells_xor hI, absorbBlock_eq]
+  rw [h c c.isLt, stateOfCells_xor hI hread]
 
 /-- The zero state's cells are zero. -/
 theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :

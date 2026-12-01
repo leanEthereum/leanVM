@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Whir.CCapsRun
 public import LeanVM.Guest.Hints
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The recorded queries are the query steps
@@ -35,7 +35,7 @@ variable {α : Type}
 def stepQ (s : ℕ × List (ℕ × Opening)) : ℕ × List ℕ := (s.1, s.2.map Prod.fst)
 
 /-- Recorded queries with their commitments' heights at the roots `R`. -/
-def heightsAt (R : List (Digest256 × ℕ × ℕ)) (Q : List (ℕ × List ℕ)) : List (ℕ × List ℕ) :=
+def heightsAt (R : List (Lanes4 × ℕ × ℕ)) (Q : List (ℕ × List ℕ)) : List (ℕ × List ℕ) :=
   Q.map fun q => ((R[q.1]?.map (·.2.1)).getD 0, q.2)
 
 /-- **What `recordQueries` records on a run of `p` from `st` to `(a, st')`.** -/
@@ -125,7 +125,7 @@ theorem runId_recordQueries : ∀ (p : VerifierProgram α) (st : VerifierProgram
         · exact absurd h (by rintro ⟨⟩)
 
 /-- **A child's queries are its deferring verifier's query steps**, on an accepting run. -/
-theorem childQueries_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : Bool}
+theorem childQueries_eq {bytecode : List K} {seed : Lanes4} {c : Child} {a : Bool}
     {st' : VerifierProgramState}
     (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement))
       (Coverage.childVerifierStart seed c) = some (a, st')) :
@@ -133,8 +133,10 @@ theorem childQueries_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : 
       (statementDigest seed c.statement)) (Coverage.childVerifierStart seed c)).map stepQ := by
   obtain ⟨Q, h1, -, h3, -⟩ := runId_recordQueries _ _ _ _ h
   unfold Hints.childQueries
-  rw [Compile.run_eq_withHash, keccak256With_keccakF1600]
-  have h1' : Id.run (Compile.runWithHash (m := Id) keccak256 keccakF (Hints.recordQueries
+  rw [Compile.run_eq_withHash]
+  simp only [Compile.keccak256ToLanesWith_keccakF]
+  have h1' : Id.run (Compile.runWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
+      (Hints.recordQueries
       (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement)))
       (Coverage.childVerifierStart seed c)) = some ((a, Q), st') := h1
   rw [h1']
@@ -156,7 +158,7 @@ theorem merkleHints_steps : ∀ (first : Bool) (steps : List (ℕ × List (ℕ �
 
 
 /-- **A child's Merkle hints are its query steps' levels**, on an accepting run. -/
-theorem childMerkleHints_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : Bool}
+theorem childMerkleHints_eq {bytecode : List K} {seed : Lanes4} {c : Child} {a : Bool}
     {st' : VerifierProgramState}
     (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement))
       (Coverage.childVerifierStart seed c) = some (a, st')) :

@@ -3,7 +3,7 @@ import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
 import LeanVM.Prover.Fast.Verifier
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # `leanvm-verify`: the deployed verifier on a proof's files
@@ -105,7 +105,8 @@ def runLog {α : Type} (total : ℕ) : VerifierProgram α → VerifierProgramSta
     | _, _ => (none, log)
   | .query i ps k, s, log => match s.roots[i]?, s.openings with
     | some (root, height, width), phase :: rest =>
-      match Id.run (openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
+      match Id.run (openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps phase) with
       | some rows => runLog total (k rows) { s with openings := rest } log
       | none => (none, log)
     | _, _ => (none, log)
@@ -156,7 +157,7 @@ def tracedKeccak (total logSteps : ℕ) (inst output : List E) :
 /-- `verifyExecution computedBytecodeValue`'s sequencing, each phase marked where the fuzz cuts the
 stream (the table sumcheck's end is the public input's start; the stack root and its
 out-of-domain sample are the fuzz's own phase, from the root's offset). -/
-def tracedExecution (total : ℕ) (bytecode : List K) (publicInput : Digest256) : Traced Unit := do
+def tracedExecution (total : ℕ) (bytecode : List K) (publicInput : Lanes4) : Traced Unit := do
   mark total "sizes"
   let (layout, logInverseRate) ← exec total (readAnnouncedSizes bytecode)
   exec total (commitStack layout.stackLog logInverseRate)

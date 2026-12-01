@@ -8,7 +8,7 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import Statement.LeanVm
 public import LeanVM.Protocol.Extraction.Fast.SortedMap
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 -- LeanVM/Protocol/Extraction/Fast/Unpad.lean
 section
@@ -132,7 +132,7 @@ structure ReplayFast where
 
 /-- **The Keccak-256 evaluations of at most `L` bytes a transcript holds**, indexed. -/
 @[expose] def keccakEvaluationsFast (T : List (PermutationQuery State × State))
-    (L : ℕ) : List (Bytes × Digest256) :=
+    (L : ℕ) : List (Bytes × Lanes4) :=
   (T.foldl (ReplayFast.step (L + rate)) ReplayFast.init).paths.filterMap fun p ↦
     p.2.bind fun bs ↦ (keccakUnpaddedFast bs).bind fun m ↦
       if m.length ≤ L then some (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3]) else none

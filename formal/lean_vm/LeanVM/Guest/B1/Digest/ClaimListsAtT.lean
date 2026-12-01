@@ -15,6 +15,8 @@ import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # A child's claim list, placed
 
@@ -134,7 +136,9 @@ theorem ccz_core (entries region base limit : E) :
     (∀ a ∈ atomsIn ccZEval, a.Holds rd σ) ∧
       [σ (.n (val% «child_claim_list_digest» "entries_ptr")), σ (.n (val% «child_claim_list_digest» "region")), σ (.n (val% «child_claim_list_digest» "base")), σ (.n (val% «child_claim_list_digest» "limit_g")), σ (.n (val% «child_claim_list_digest» "n_g"))] = [entries, region, base, limit, gen ^ 0] ∧
       σ (.n (val% «child_claim_list_digest» "s1#1")) = 0 ∧ σ (.n (val% «child_claim_list_digest» "s1#1")) = gen ^ 0 + gen ^ 0 ∧
-      [σ (.n (val% «child_claim_list_digest» "s2#0")), σ (.n (val% «child_claim_list_digest» "s2#0[1]"))] = digestCells (keccak256 (cellsBytes [])) := by
+      [σ (.n (val% «child_claim_list_digest» "s2#0")),
+          σ (.n (val% «child_claim_list_digest» "s2#0[1]"))]
+        = digestCells (keccak256ToLanes ⟨(cellsBytes []).toArray⟩) := by
   intro σ
   have hz1 := cc25z_ok
   have hb1 := ccz_ok

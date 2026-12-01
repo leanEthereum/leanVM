@@ -10,8 +10,8 @@ module
 
 public import Statement.Verifier.Lib
 public import Statement.Prover.Script
-import Statement.Keccak
 public import EthLib.Cryptography.Proofs.Hash.Keccak.OneBlock
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.Field
@@ -22,7 +22,7 @@ public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The interactive reading of the verifier language
@@ -99,15 +99,6 @@ instance : LawfulMonad VerifierProgram := LawfulMonad.mk'
   (bind_assoc := fun p f g ↦ bind_assoc p f g)
 
 end VerifierProgram
-
-/-- Digests are finite: the uniform distribution of the random oracle ranges over them. A proof
-object only: its element list has `2^256` entries, and compiled code would build it when the
-program starts (a closed constant is evaluated at initialization), so it is `noncomputable`. -/
-noncomputable instance instFintypeDigest : Fintype Digest256 :=
-  Fintype.ofEquiv (Fin 4 → UInt64)
-    { toFun := Vector.ofFn, invFun := fun v i ↦ v[i]
-      left_inv := fun _ ↦ funext fun _ ↦ Vector.getElem_ofFn _
-      right_inv := fun _ ↦ Vector.ext fun _ _ ↦ Vector.getElem_ofFn _ }
 
 /-! ## The interactive reading -/
 

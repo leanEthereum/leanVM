@@ -12,7 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
 public import LeanVM.Protocol.WithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Scripts that make the same moves
@@ -229,7 +229,7 @@ theorem OCorr.after {S₁ : Option (Script α)} {S₂ : Option (Script β)} (h :
         | exact ⟨trivial, fun _ ↦ trivial, trivial, trivial, h⟩
         | exact ⟨trivial, fun _ ↦ trivial, trivial, trivial, fun _ ↦ trivial⟩
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Lanes4) (F : State → m State)
 
 /-- **The run sees only the moves**: related script states give the same proof. -/
 theorem runFrom_ocorr (fuel : ℕ) {γ : Type} :

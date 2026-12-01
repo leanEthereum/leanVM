@@ -17,7 +17,7 @@ public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The runner is the specification's prover
@@ -112,7 +112,7 @@ theorem ofScript_outsideK {β : Type} (Hs : Script β) (h : List Ev) :
 
 section Bridge
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Lanes4) (F : State → m State)
 
 /-- **The runner is the specification's honest prover**: along a history whose walk through the
 script ends at the runner's node, the run from there is the commit-once honest prover of the
@@ -196,13 +196,13 @@ theorem simulateQ_runScript (P : VerifierProgram Bool) {β : Type} (Hs : Script 
   rw [runScript_eq_proveM, runScript_eq_proveM, simulateQ_proveM]
 
 /-- The seed commutes with simulation. -/
-theorem simulateQ_seedWith (bytecode : List K) (publicInput : Digest256) :
+theorem simulateQ_seedWith (bytecode : List K) (publicInput : Lanes4) :
     simulateQ impl (seedWithHash callKeccak256 callKeccakF1600 bytecode publicInput) =
       seedWithHash (implH impl) (implF impl) bytecode publicInput := by
   rw [← seedRun_leanVmSeed, ← seedRun_leanVmSeed, simulateQ_seedRun]
 
 /-- **The seed, then the runner, commute with simulation.** -/
-theorem simulateQ_seedRunScript (bytecode : List K) (publicInput : Digest256) (P :
+theorem simulateQ_seedRunScript (bytecode : List K) (publicInput : Lanes4) (P :
     VerifierProgram Bool)
     {β : Type} (Hs : Script β) (fuel : ℕ) :
     simulateQ impl (do

@@ -14,7 +14,7 @@ public import LeanVM.Guest.Value.Keccak
 public import LeanVM.Guest.Value.Bits
 public import LeanVM.Protocol.WithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccak256ToLanes)
 
 /-!
 # B1 of the bus and the tables: vocabulary
@@ -40,7 +40,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- `Compile.run` with the deployed hash and permutation. -/
 abbrev tbRun {α : Type} (p : VerifierProgram α) (s : VerifierProgramState) : Option (α ×
     VerifierProgramState) :=
-  Compile.runWithHash (m := Id) keccak256 keccakF p s
+  Compile.runWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF p s
 
 /-- The check `ev` of the fixed polynomial of `words` accepts `value` at `point`, consuming
 nothing (`computedBytecodeValue` where the value is the polynomial's, `claimedBytecodeValue` where

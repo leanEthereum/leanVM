@@ -2,7 +2,7 @@ module
 
 public import Statement.Prover.Script
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # Running a prover's script against the verifier's program
@@ -33,13 +33,13 @@ open LeanVM.Protocol.Compile
 structure Tree where
   height : ℕ
   word : Word
-  levels : Array (Array Digest256)
+  levels : Array (Array Lanes4)
 
 /-- The sibling of node `i` of a level. -/
 def sibling (i : ℕ) : ℕ := if i % 2 = 0 then i + 1 else i - 1
 
 /-- The root of a tree. -/
-def Tree.root (t : Tree) : Digest256 := (t.levels.getD t.height #[]).getD 0 default
+def Tree.root (t : Tree) : Lanes4 := (t.levels.getD t.height #[]).getD 0 default
 
 /-- The opening of a tree at position `q`: the position, the row at `q`'s low `height` bits and
 its authentication path, leaf level first. -/
@@ -53,17 +53,18 @@ section Monadic
 variable {m : Type → Type} [Monad m] (F : State → m State)
 
 /-- The leaf digests of the `2^height` rows of a matrix. -/
-def leafDigestsM (height : ℕ) (word : Word) : m (Array Digest256) :=
-  (Array.range (2 ^ height)).mapM fun i ↦ keccak256With F ((word i).flatMap K.toBytes)
+def leafDigestsM (height : ℕ) (word : Word) : m (Array Lanes4) :=
+  (Array.range (2 ^ height)).mapM fun i ↦
+    keccak256ToLanesWith F ⟨((word i).flatMap K.toBytes).toArray⟩
 
 /-- The first `n` parents of a level: parent `j` hashes nodes `2j` and `2j + 1`. -/
-def parentsM (level : Array Digest256) (n : ℕ) : m (Array Digest256) :=
+def parentsM (level : Array Lanes4) (n : ℕ) : m (Array Lanes4) :=
   (Array.range n).mapM fun j ↦
-    keccak256With F
-      (digestBytes (level.getD (2 * j) default) ++ digestBytes (level.getD (2 * j + 1) default))
+    keccak256ToLanesWith F
+      ⟨((level.getD (2 * j) default).bytes ++ (level.getD (2 * j + 1) default).bytes).toArray⟩
 
 /-- The levels of a tree from a level of `2^k` nodes up to the root. -/
-def levelsM : ℕ → Array Digest256 → m (List (Array Digest256))
+def levelsM : ℕ → Array Lanes4 → m (List (Array Lanes4))
   | 0, level => pure [level]
   | k + 1, level => do
     let up ← parentsM F level (2 ^ k)

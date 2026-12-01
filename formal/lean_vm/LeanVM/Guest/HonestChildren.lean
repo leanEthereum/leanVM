@@ -12,7 +12,7 @@ public import LeanVM.Guest.Budget.Fits
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 @[expose] public section
 
@@ -37,7 +37,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 
 /-- `NodeRelation`'s third condition: every child is proven. -/
-theorem childrenProven_of_nodeRelation {bytecode : List K} {seed : Digest256}
+theorem childrenProven_of_nodeRelation {bytecode : List K} {seed : Lanes4}
     {statement : NodeStatement} {witness : NodeWitness}
     (h : NodeRelation bytecode seed statement witness) : ChildrenProven bytecode seed witness := by
   unfold NodeRelation at h

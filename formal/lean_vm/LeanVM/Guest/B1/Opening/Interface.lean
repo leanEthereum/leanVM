@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Opening.QueriesT
 public import LeanVM.Protocol.RunWithHash
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # The WHIR queries: the interface
 
@@ -53,17 +55,17 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## The Merkle path -/
 
 /-- `climb` at the deployed hash: the node a path reaches. -/
-def climbD (leaf : Digest256) (q : ℕ) (sibs : List Digest256) : Digest256 :=
-  Id.run (Compile.climbWithHash (m := Id) keccak256 leaf q sibs)
+def climbD (leaf : Lanes4) (q : ℕ) (sibs : List Lanes4) : Lanes4 :=
+  Id.run (Compile.climbWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) leaf q sibs)
 
 /-- The node a path reaches after its first `l` levels. -/
-def climbNode (leaf : Digest256) (q : ℕ) (sibs : List Digest256) (l : ℕ) : Digest256 :=
+def climbNode (leaf : Lanes4) (q : ℕ) (sibs : List Lanes4) (l : ℕ) : Lanes4 :=
   climbD leaf q (sibs.take l)
 
 /-- Cell `k` of a path's hinted run (`walk_path`'s `path`): level `k / 2`'s sibling, two cells
 each. -/
-def pathCell (sibs : List Digest256) (k : ℕ) : E :=
-  let d := sibs.getD (k / 2) (Vector.replicate 4 0)
+def pathCell (sibs : List Lanes4) (k : ℕ) : E :=
+  let d := sibs.getD (k / 2) ⟨0, 0, 0, 0⟩
   if k % 2 = 0 then (digestHalves d).1 else (digestHalves d).2
 
 /-! ## The row and its fold -/
@@ -88,7 +90,7 @@ def WordsAt (rd : Reader) (p : E) (xs : List E) : Prop :=
 /-! ## One query -/
 
 /-- A query's witness: its position, its row and its siblings below the cap. -/
-abbrev QW : Type := ℕ × List K × List Digest256
+abbrev QW : Type := ℕ × List K × List Lanes4
 
 /-- **One query opens** at the position `q`, with the siblings `sibs`, into the cap's leaves at
 `capL` and their parents' flags at `flagsL` (the cap and flags offset by the caller past the levels
@@ -97,7 +99,7 @@ above, `cap·g^(2^(cd+1))`, `flags·g^(2^(cd-1))`): the row of `rowLen base fold
 position's low bits); the node reached is written at leaf `q / 2^pd`'s cells and its parent
 flagged. -/
 def QueryOpensS (rd : Reader) (base folds pd : ℕ) (capL flagsL : E) (q : ℕ) (row : List K)
-    (sibs : List Digest256) : Prop :=
+    (sibs : List Lanes4) : Prop :=
   row.length = rowLen base folds ∧ sibs.length = pd ∧
     LoadHolds rd capL (2 * (q / 2 ^ pd)) (digestHalves (climbD (merkleLeafDigest row) q sibs)).1 ∧
     LoadHolds rd capL (2 * (q / 2 ^ pd) + 1) (digestHalves (climbD (merkleLeafDigest row) q sibs)).2 ∧

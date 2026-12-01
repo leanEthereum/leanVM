@@ -15,6 +15,8 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # LeanDA: meanings
 
@@ -47,7 +49,8 @@ open LeanVM.Guest.B1.Digest
 /-! ## Shared vocabulary -/
 
 /-- The two cells of a tree node from its children's: their digest. -/
-def nodeCells (l r : E × E) : E × E := digestHalves (keccak256 (cellsBytes [l.1, l.2, r.1, r.2]))
+def nodeCells (l r : E × E) : E × E :=
+  digestHalves (keccak256ToLanes ⟨(cellsBytes [l.1, l.2, r.1, r.2]).toArray⟩)
 
 /-- One level of a tree of cell pairs. -/
 def cellLevel (nodes : List (E × E)) : List (E × E) :=
@@ -70,7 +73,7 @@ def CountWords (rd : Reader) (bb : E) : Prop := ∀ v ≤ LeanDa.maxRows, LoadHo
 /-- **`da_verify(byte_bits)`**: on the count table, a witness opens the claim of the returned root
 and challenge `z` (`Da.MatrixWitness.Opens`), the three returned words the root's cells and `z`. -/
 def MeaningDaVerify (rd : Reader) : List E → List E → Prop
-  | [bb], rets => CountWords rd bb → ∃ (w : LeanVM.Da.MatrixWitness) (root : Digest256) (z : E),
+  | [bb], rets => CountWords rd bb → ∃ (w : LeanVM.Da.MatrixWitness) (root : Lanes4) (z : E),
       w.Opens root z ∧ rets = digestCells root ++ [z]
   | _, _ => False
 

@@ -10,6 +10,8 @@ public import LeanVM.Wire.Encoding
 public import LeanVM.Cli.WireRead
 public import LeanVM.Cli.FastBytecode
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 toLEBytes)
+
 /-!
 # What the drivers share
 
@@ -55,12 +57,12 @@ def readK : Read K := fun bytes offset ↦
   (readLE 8 bytes offset).map fun (w, offset) ↦ (K.ofLane (UInt64.ofNat w), offset)
 
 /-- A digest, its 32 bytes: four little-endian words. -/
-def readDigest : Read Digest256 := fun bytes offset ↦ do
+def readDigest : Read Lanes4 := fun bytes offset ↦ do
   let (w0, offset) ← readLE 8 bytes offset
   let (w1, offset) ← readLE 8 bytes offset
   let (w2, offset) ← readLE 8 bytes offset
   let (w3, offset) ← readLE 8 bytes offset
-  some (#v[UInt64.ofNat w0, UInt64.ofNat w1, UInt64.ofNat w2, UInt64.ofNat w3], offset)
+  some (⟨UInt64.ofNat w0, UInt64.ofNat w1, UInt64.ofNat w2, UInt64.ofNat w3⟩, offset)
 
 /-- A Merkle path: its `u64` position, its leaf's `u32` length and words, its siblings' `u32`
 count and digests. -/
@@ -78,9 +80,9 @@ def readPhases : Read (List (List Opening)) := readCounted (readCounted readOpen
 def phasesBytes (openings : List (List Opening)) : List UInt8 :=
   LeanVM.Prover.u32Bytes openings.length ++ openings.flatMap fun phase ↦
     LeanVM.Prover.u32Bytes phase.length ++ phase.flatMap fun opening ↦
-      wordBytes (UInt64.ofNat opening.leafIndex) ++ LeanVM.Prover.u32Bytes opening.leaf.length ++
+      (toLEBytes (UInt64.ofNat opening.leafIndex)).toList ++ LeanVM.Prover.u32Bytes opening.leaf.length ++
         opening.leaf.flatMap K.toBytes ++ LeanVM.Prover.u32Bytes opening.path.length ++
-        opening.path.flatMap digestBytes
+        opening.path.flatMap (fun d ↦ d.bytes.toList)
 
 /-! ## The Rust's files, read into arrays
 

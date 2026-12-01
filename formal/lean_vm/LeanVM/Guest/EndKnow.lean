@@ -16,6 +16,8 @@ public import LeanVM.Guest.Binding
 public import LeanVM.Protocol.LeanVMSound
 public import LeanVM.Facts.BytecodeShape
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The guest's witness, named
 
@@ -120,7 +122,7 @@ coordinates, which the outer verifier's check that it holds implies) decodes to
 `iv` and `s₀`, or its memory and `s₀` give a Keccak-256 collision among the explicit
 candidates. -/
 theorem decode_binds_of (h : SoundHyps W) {input : PublicInput} {t : Execution guestProgram}
-    (hv : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
+    (hv : ValidExecution guestProgram input t) {iv : Lanes4} {s₀ : NodeStatement}
     (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decodeWith W t.memory).seed = iv ∧ (decodeWith W t.memory).statement = s₀) ∨
       ∃ p ∈ collisionCandidates (decodeWith W t.memory).seed
@@ -161,7 +163,7 @@ theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Protocol.Compi
 /-- **What a consumer learns**, from B2 and `verify_sub`'s statement. -/
 theorem decode_binds_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
     (hv : B1.Main.SubSoundW bytecode piOf) {input : PublicInput} {t : Execution guestProgram}
-    (hvt : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
+    (hvt : ValidExecution guestProgram input t) {iv : Lanes4} {s₀ : NodeStatement}
     (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decodeV piOf t.memory).seed = iv ∧ (decodeV piOf t.memory).statement = s₀) ∨
       ∃ p ∈ collisionCandidates (decodeV piOf t.memory).seed

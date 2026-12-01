@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Wire.Encoding
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The wire decoding, read in linear time
@@ -55,23 +55,18 @@ theorem readBytesLinear_eq : readBytesLinear = readBytes := by
   funext length input
   simp [readBytesLinear, splitGo_eq, readBytes]
 
-theorem littleEndianLane_drop (bytes : Bytes) (i : ℕ) :
-    littleEndianLane (bytes.drop 8) i = littleEndianLane bytes (i + 1) := by
-  have h : ∀ k, 8 + (8 * i + k) = 8 * (i + 1) + k := fun k ↦ by omega
-  simp only [littleEndianLane, List.getD_eq_getElem?_getD, List.getElem?_drop, h]
-
 /-- `count` words of `K`, eight little-endian bytes each from the head of `bytes`, after the
 words `acc` holds reversed. -/
 def wordsGo : ℕ → Bytes → List K → List K
   | 0, _, acc => acc.reverse
-  | count + 1, bytes, acc => wordsGo count (bytes.drop 8) (K.ofLane (littleEndianLane bytes 0) :: acc)
+  | count + 1, bytes, acc => wordsGo count (bytes.drop 8) (Verifier.kOfBytes bytes :: acc)
 
 theorem wordsGo_eq : ∀ (count : ℕ) (bytes : Bytes) (acc : List K), wordsGo count bytes acc =
-    acc.reverse ++ (List.range count).map fun i ↦ K.ofLane (littleEndianLane bytes i)
+    acc.reverse ++ (List.range count).map fun i ↦ Verifier.kOfBytes (bytes.drop (8 * i))
   | 0, bytes, acc => by simp [wordsGo]
   | count + 1, bytes, acc => by
     rw [wordsGo, wordsGo_eq count, List.range_succ_eq_map]
-    simp [littleEndianLane_drop]
+    simp [List.drop_drop, Nat.mul_succ, Nat.add_comm]
 
 /-- `readWords`, the words read eight bytes at a time. -/
 def readWordsLinear (count : ℕ) (input : Bytes) : Option (List K × Bytes) :=
@@ -102,7 +97,7 @@ theorem pairsGo_eq : ∀ (count : ℕ) (words : List K) (acc : List E), pairsGo 
 
 /-- `readU32`. -/
 def readU32Linear (input : Bytes) : Option (ℕ × Bytes) :=
-  (readBytesLinear 4 input).map fun (head, rest) ↦ ((littleEndianLane head 0).toNat, rest)
+  (readBytesLinear 4 input).map fun (head, rest) ↦ ((Verifier.laneOfBytes head).toNat, rest)
 
 theorem readU32Linear_eq : readU32Linear = readU32 := by
   funext input
@@ -123,17 +118,16 @@ theorem readU32sLinear_eq : readU32sLinear = readU32s := by
   | succ count ih => funext input; simp only [readU32sLinear, readU32s, readU32Linear_eq, ih]
 
 /-- `readDigest`. -/
-def readDigestLinear (input : Bytes) : Option (Digest256 × Bytes) :=
+def readDigestLinear (input : Bytes) : Option (Lanes4 × Bytes) :=
   (readBytesLinear 32 input).map fun (head, rest) ↦
-    (#v[littleEndianLane head 0, littleEndianLane head 1, littleEndianLane head 2,
-      littleEndianLane head 3], rest)
+    (Verifier.digestOfBytes head, rest)
 
 theorem readDigestLinear_eq : readDigestLinear = readDigest := by
   funext input
   simp only [readDigestLinear, readDigest, readBytesLinear_eq]
 
 /-- `readDigests`. -/
-def readDigestsLinear : (count : ℕ) → Bytes → Option (List Digest256 × Bytes)
+def readDigestsLinear : (count : ℕ) → Bytes → Option (List Lanes4 × Bytes)
   | 0, input => some ([], input)
   | count + 1, input => do
     let (digest, input) ← readDigestLinear input
@@ -162,7 +156,7 @@ theorem readRowsLinear_eq : readRowsLinear = readRows := by
 
 /-- `readCarriedSiblings`. -/
 def readCarriedSiblingsLinear (positions : List ℕ) :
-    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Digest256)) × Bytes)
+    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Lanes4)) × Bytes)
   | _, 0, input => some ([], input)
   | level, remaining + 1, input => do
     let carried := carriedSiblings (levelNodes positions level)

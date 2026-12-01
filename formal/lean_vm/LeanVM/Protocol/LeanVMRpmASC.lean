@@ -35,7 +35,7 @@ def transcriptExtractorASCWithHash (prog : Semantics.LeanIsaProgram) (input : Pu
     (T : PermutationTranscript) (proof : Compile.Proof) : Option (Execution prog) :=
   let paths := keccakEvaluationsOfTranscript T
   EndToEnd.Sound.extractASC W prog input (lookupEvaluation paths) (paths.map (·.1))
-    (Rpm.firstForward T) proof
+    (EthLib.Cryptography.Sponge.firstForward T) proof
 
 /-- **The computable agreement-set extractor in the random-permutation model**, on the
 adversary's transcript, its coins left out. -/
@@ -52,7 +52,7 @@ def transcriptExtractorASF : StraightLineExtractor :=
   fun prog input T proof ↦
     let paths := keccakEvaluationsOfTranscript (permutationQueries T)
     EndToEnd.Sound.extractASF W prog input (lookupEvaluation paths) (paths.map (·.1))
-      (Rpm.firstForward (permutationQueries T)) proof
+      (EthLib.Cryptography.Sponge.firstForward (permutationQueries T)) proof
 
 end LeanVM
 

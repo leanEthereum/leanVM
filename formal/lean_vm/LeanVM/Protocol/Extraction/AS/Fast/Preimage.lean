@@ -4,7 +4,7 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Replay
 public import LeanVM.Protocol.Extraction.Fast.Transcript
 import LeanVM.Protocol.Rpm.Paths
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The transcript's preimage index, in the dictionary
@@ -82,13 +82,13 @@ theorem keccakUnpadded_nil : keccakUnpadded [] = none := by
 
 /-- A path's evaluation of at most `L` bytes, as `keccakEvaluationsFast` reads it off a path of
 `ReplayFast`. -/
-def evalOf (L : ℕ) (p : State × Option Bytes) : Option (Bytes × Digest256) :=
+def evalOf (L : ℕ) (p : State × Option Bytes) : Option (Bytes × Lanes4) :=
   p.2.bind fun bs ↦ (keccakUnpaddedFast bs).bind fun m ↦
     if m.length ≤ L then some (m, #v[p.1.get 0, p.1.get 1, p.1.get 2, p.1.get 3]) else none
 
 /-- The evaluation of at most `L` bytes of path `i`, read off its node `n` and its parent's `np`:
 the message's length and the digest, from the last block. -/
-def evalOfNode (L i : ℕ) (n np : Node) : Option (ℕ × Digest256) :=
+def evalOfNode (L i : ℕ) (n np : Node) : Option (ℕ × Lanes4) :=
   if n.parent < i ∧ n.len ≤ L + rate then
     match keccakUnpaddedFast (blockBytes np.out n.inp) with
     | some r =>
@@ -100,7 +100,7 @@ def evalOfNode (L i : ℕ) (n np : Node) : Option (ℕ × Digest256) :=
 
 /-- Path `i`'s evaluation of at most `L` bytes: its entries and its parent's state read once, the
 states left packed. -/
-def evalAtD (d : Dict) (L i : ℕ) : Option (ℕ × Digest256) :=
+def evalAtD (d : Dict) (L i : ℕ) : Option (ℕ × Lanes4) :=
   let p := d.get (nodeKey i 2)
   let len := d.get (nodeKey i 3)
   if p < i ∧ len ≤ L + rate then
@@ -136,7 +136,7 @@ theorem keccakEvaluationsFast_eq_views (T : List (PermutationQuery State × Stat
   rfl
 
 /-- An evaluation's message pads to its path's bytes. -/
-theorem padded_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Digest256}
+theorem padded_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Lanes4}
     (h : evalOf L (view d B i) = some e) : keccakPadded e.1 = pathBytesD d i [] := by
   obtain ⟨bs, hbs, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨m, hm, h⟩ := Option.bind_eq_some_iff.mp h
@@ -151,7 +151,7 @@ theorem padded_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Digest256}
 
 /-- Distinct paths have distinct evaluations' messages. -/
 theorem WF.evalOf_inj {d : Dict} {n : ℕ} (hw : WF d n) {L B i j : ℕ}
-    (hi : i < n) (hj : j < n) {e e' : Bytes × Digest256}
+    (hi : i < n) (hj : j < n) {e e' : Bytes × Lanes4}
     (h : evalOf L (view d B i) = some e) (h' : evalOf L (view d B j) = some e')
     (he : e.1 = e'.1) : i = j :=
   hw.inj i hi j hj (by rw [← padded_of_evalOf h, ← padded_of_evalOf h', he])
@@ -194,7 +194,7 @@ theorem WF.evalAtD_eq {d : Dict} {n : ℕ} (hw : WF d n) (L : ℕ) {i : ℕ} (hi
     simp [hp, cut, keccakUnpaddedFast_eq, keccakUnpadded_nil]
 
 /-- An evaluation's message is its path's bytes' prefix. -/
-theorem take_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Digest256}
+theorem take_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Lanes4}
     (h : evalOf L (view d B i) = some e) : (pathBytesD d i []).take e.1.length = e.1 := by
   rw [← padded_of_evalOf h, Rpm.padded_prefix]
 
@@ -214,7 +214,7 @@ def preIndexD (L : ℕ) : ℕ → Dict → Dict
   | n + 1, d => preIndexD L n (preStepD L n d)
 
 /-- **`preimageIn`, on the dictionary**: the message of the one path at a digest and a length. -/
-def preimageInD (d : Dict) (dg : Digest256) (len : ℕ) : Option Bytes :=
+def preimageInD (d : Dict) (dg : Lanes4) (len : ℕ) : Option Bytes :=
   let c := d.get (tagKey tagPre (digestKey dg len))
   if c < 2 then none else some ((pathBytesD d (c - 2) []).take len)
 
@@ -256,7 +256,7 @@ theorem keeps_transcriptIndexD (T : List (PermutationQuery State × State)) (L :
 
 /-! ## Correctness -/
 
-theorem hitsOf_append_singleton (l : List (Bytes × Digest256)) (e : Bytes × Digest256)
+theorem hitsOf_append_singleton (l : List (Bytes × Lanes4)) (e : Bytes × Lanes4)
     (k : List UInt64 × ℕ) :
     hitsOf (l ++ [e]) k = (hitsOf l k).merge (if hitKey e = k then .one e.1 else .none) := by
   induction l with
@@ -265,17 +265,17 @@ theorem hitsOf_append_singleton (l : List (Bytes × Digest256)) (e : Bytes × Di
 
 /-- What code `c` of table `tagPre` stands for at a digest and a length, the paths `m` to `n - 1`
 of `d` visited: nothing, several paths, or path `j` alone. -/
-def IndexRep (d : Dict) (n L m c : ℕ) (h : Hits) (dg : Digest256) (len : ℕ) : Prop :=
+def IndexRep (d : Dict) (n L m c : ℕ) (h : Hits) (dg : Lanes4) (len : ℕ) : Prop :=
   (c = 0 ∧ h = .none) ∨ (c = 1 ∧ h = .many) ∨
     ∃ j msg, c = j + 2 ∧ m ≤ j ∧ j < n ∧ evalOf L (view d (L + rate) j) = some (msg, dg) ∧
       msg.length = len ∧ h = .one msg
 
 /-- Table `tagPre` of `d'` indexes the evaluations `Q` of the paths `m` to `n - 1` of `d`. -/
-def IndexInv (d : Dict) (n L m : ℕ) (d' : Dict) (Q : List (Bytes × Digest256)) : Prop :=
+def IndexInv (d : Dict) (n L m : ℕ) (d' : Dict) (Q : List (Bytes × Lanes4)) : Prop :=
   ∀ dg len, IndexRep d n L m (d'.get (tagKey tagPre (digestKey dg len)))
     (hitsOf Q (dg.toList, len)) dg len
 
-theorem IndexRep.mono {d : Dict} {n L m c : ℕ} {h : Hits} {dg : Digest256} {len : ℕ}
+theorem IndexRep.mono {d : Dict} {n L m c : ℕ} {h : Hits} {dg : Lanes4} {len : ℕ}
     (hr : IndexRep d n L (m + 1) c h dg len) : IndexRep d n L m c h dg len := by
   rcases hr with hr | hr | ⟨j, msg, h1, h2, h3⟩
   · exact .inl hr
@@ -283,7 +283,7 @@ theorem IndexRep.mono {d : Dict} {n L m c : ℕ} {h : Hits} {dg : Digest256} {le
   · exact .inr (.inr ⟨j, msg, h1, by omega, h3⟩)
 
 theorem IndexInv.step {d : Dict} {n : ℕ} (hw : WF d n) {L m : ℕ} (hm : m < n) {d' : Dict}
-    (hd : nodeD d' = nodeD d) {Q : List (Bytes × Digest256)} (hI : IndexInv d n L (m + 1) d' Q) :
+    (hd : nodeD d' = nodeD d) {Q : List (Bytes × Lanes4)} (hI : IndexInv d n L (m + 1) d' Q) :
     IndexInv d n L m (preStepD L m d') (Q ++ (evalOf L (view d (L + rate) m)).toList) := by
   intro dg len
   unfold preStepD
@@ -320,7 +320,7 @@ theorem IndexInv.step {d : Dict} {n : ℕ} (hw : WF d n) {L m : ℕ} (hm : m < n
       exact (hI dg len).mono
 
 theorem IndexInv.preIndexD {d : Dict} {n : ℕ} (hw : WF d n) (L : ℕ) :
-    ∀ m ≤ n, ∀ (d' : Dict) (Q : List (Bytes × Digest256)), nodeD d' = nodeD d →
+    ∀ m ≤ n, ∀ (d' : Dict) (Q : List (Bytes × Lanes4)), nodeD d' = nodeD d →
       IndexInv d n L m d' Q → IndexInv d n L 0 (Direct.preIndexD L m d')
         (Q ++ (List.range m).reverse.filterMap fun i ↦ evalOf L (view d (L + rate) i))
   | 0, _, d', Q, _, hI => by simpa [Direct.preIndexD] using hI
@@ -342,7 +342,7 @@ theorem WF.pairwise {d : Dict} {n : ℕ} (hw : WF d n) (L : ℕ) :
   exact hw.evalOf_inj hi hj he he' hee
 
 /-- Messages that are distinct answer themselves. -/
-theorem answerPairs_self {P : List (Bytes × Digest256)} (h : P.Pairwise fun a b ↦ a.1 ≠ b.1) :
+theorem answerPairs_self {P : List (Bytes × Lanes4)} (h : P.Pairwise fun a b ↦ a.1 ≠ b.1) :
     answerPairs (lookupEvaluation P) (P.map (·.1)) = P := by
   induction P with
   | nil => rfl
@@ -358,7 +358,7 @@ theorem answerPairs_self {P : List (Bytes × Digest256)} (h : P.Pairwise fun a b
 
 /-- **The dictionary's preimage index answers as `transcriptIndex`.** -/
 theorem preimageInD_transcriptIndexD (T : List (PermutationQuery State × State))
-    (L : ℕ) {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (dg : Digest256) (len : ℕ) :
+    (L : ℕ) {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (dg : Lanes4) (len : ℕ) :
     preimageInD (transcriptIndexD T L d) dg len = preimageIn (transcriptIndex T L) dg len := by
   have hf' : ∀ t ∈ replayTags, Fresh d t := fun t ht ↦ hf t (List.mem_cons_of_mem _ ht)
   obtain ⟨hs, hw⟩ := replayD_sim (B := L + rate) T (Sim.init _ hf') (WF.init hf')

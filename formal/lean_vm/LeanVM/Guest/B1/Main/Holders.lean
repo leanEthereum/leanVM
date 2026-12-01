@@ -331,7 +331,8 @@ theorem da_rel {bytecode : List K} {wX : List E → EthLib.Cryptography.Xmss.Sig
     rw [eD, hp1 hd, (daDigestAt_of_loads l0 l1).1, digestOfCells_scalars]
     unfold daClaimDigest
     rw [hdv]
-    congr 1
+    refine congrArg (fun l : List UInt8 ↦
+      EthLib.Cryptography.Hash.Keccak.keccak256ToLanes ⟨l.toArray⟩) ?_
     rw [show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), 0] =
       [(digestHalves root).1, (digestHalves root).2] ++ [z, 0] by rw [r0, r1, r2]; rfl,
       cellsBytes, List.flatMap_append, ← cellsBytes, ← digestBytes_eq_cells]

@@ -4,7 +4,7 @@ public import LeanVM.Ram.Price.Extractor.LinkKeys
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmSponge
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Compiled prices within the models: the sponge, the seed, the skeleton's replay
@@ -819,7 +819,7 @@ theorem keccak256D_price_le {d : Dict} (hd : FwdOK d) {data : List UInt8}
   price_omega
 
 /-- The seed's word `i`: a lane of the identifier or of the public input. -/
-theorem seedInput_lam0_le (iv pd : Digest256) (i : Fin 8) :
+theorem seedInput_lam0_le (iv pd : Lanes4) (i : Fin 8) :
     LeanVM.Ram.Auto.LeanVM.Protocol.Compile.seedInput.c0.lam0.price iv pd i + capture 2 ≤
       88 + capture cap := by
   have hi := i.isLt
@@ -830,7 +830,7 @@ theorem seedInput_lam0_le (iv pd : Digest256) (i : Fin 8) :
   split_ifs <;> price_omega
 
 /-- `seedInput iv pd`: the zero state with its first eight lanes overwritten. -/
-theorem seedInput_price_le (iv pd : Digest256) :
+theorem seedInput_price_le (iv pd : Lanes4) :
     LeanVM.Ram.Auto.LeanVM.Protocol.Compile.seedInput.c0.price iv pd ≤ 19500 := by
   rw [LeanVM.Ram.Auto.LeanVM.Protocol.Compile.seedInput.c0.price_eq,
     LeanVM.Ram.Auto.EthLib.Cryptography.Hash.Keccak.State.overwrite.c0.price_eq, length_ofFnFrom]
@@ -880,7 +880,7 @@ theorem seedLen_eq (prog : LeanIsaProgram) :
 
 /-- **The seed**: within the model (`seedM_le`'s bound), on every dictionary whose forward table
 holds packed states. -/
-theorem seedD_price_le {d : Dict} (hd : FwdOK d) (prog : LeanIsaProgram) (pd : Digest256) :
+theorem seedD_price_le {d : Dict} (hd : FwdOK d) (prog : LeanIsaProgram) (pd : Lanes4) :
     seedDC.price d (bytecodeWordsF prog) pd ≤ 2 ^ prog.logSize * seedPerM + seedBaseM := by
   refine le_trans ?_ (seedM_le prog.logSize)
   have hN := bytecodeWordsF_length prog

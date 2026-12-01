@@ -12,8 +12,7 @@ relaxedAutoImplicit = false
 name = "statement"
 path = "../Statement"
 
-# The proofs shared by the projects: the random-permutation model's indifferentiability and
-# transfers, the duplex lemma.
+# Generic random-oracle tools shared by the projects (query costs, reruns, probability bounds).
 [[require]]
 name = "common"
 path = "../common"

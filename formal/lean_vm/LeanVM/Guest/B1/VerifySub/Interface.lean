@@ -15,7 +15,7 @@ import Statement.LeanVmGuest
 public import Statement.LeanSphincs
 public import Statement.LeanXmss
 import LeanDa.Scheme
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Guest.B1.Common.Basic

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.VerifySub.CompleteSpec
 public import LeanVM.Guest.B1.VerifySub.Sizes
 public import LeanVM.Protocol.Compile.RunPure
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The segments of an honest child's run
@@ -203,9 +203,9 @@ theorem readOnly_readSizes (bytecode : List K) : ReadOnly (readAnnouncedSizes by
 /-- A run that only reads returns what the stream gives, whatever the hashes and the sponge with
 nothing waiting. -/
 theorem ReadOnlyA.run_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p →
-    ∀ (H H' : Bytes → Id Digest256) (F F' : State → Id State) (sp sp' : Sponge),
+    ∀ (H H' : Bytes → Id Lanes4) (F F' : State → Id State) (sp sp' : Sponge),
       sp.ground = none → sp'.ground = none → ∀ (T : List E)
-      (O O' : List (List Opening)) (R R' : List (Digest256 × ℕ × ℕ)),
+      (O O' : List (List Opening)) (R R' : List (Lanes4 × ℕ × ℕ)),
       (Id.run (Compile.runWithHash (m := Id) H F p ⟨sp, T, O, R⟩)).map (·.1) =
         (Id.run (Compile.runWithHash (m := Id) H' F' p ⟨sp', T, O', R'⟩)).map (·.1) := by
   induction p with
@@ -228,12 +228,13 @@ theorem ReadOnlyA.run_eq {α : Type} (p : VerifierProgram α) : ReadOnlyA p →
 
 /-- **The run's sizes are `Verifier.announcedLayoutAndRate`'s.** -/
 theorem announced_eq {bytecode : List K} {sp : Sponge} (hg : sp.ground = none) {T : List E}
-    {O : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {L : Layout} {r : ℕ}
+    {O : List (List Opening)} {R : List (Lanes4 × ℕ × ℕ)} {L : Layout} {r : ℕ}
     {st' : VerifierProgramState}
     (h : runId (readAnnouncedSizes bytecode) ⟨sp, T, O, R⟩ = some ((L, r), st')) :
     Verifier.announcedLayoutAndRate bytecode T = some (L, r) := by
   have e := ReadOnlyA.run_eq _ ((readOnly_iff _).1 (readOnly_readSizes bytecode))
-    (fun _ ↦ default) keccak256 (fun _ ↦ State.zero) keccakF ⟨State.zero, [], none⟩ sp rfl hg T [] O
+    (fun _ ↦ default) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) (fun _ ↦ State.zero) keccakF
+      ⟨State.zero, [], none⟩ sp rfl hg T [] O
     [] R
   unfold Verifier.announcedLayoutAndRate
   rw [runPure_eq_withHash, e]
@@ -283,7 +284,7 @@ theorem commitStack_runId {μ r : ℕ} {st : VerifierProgramState} {u : Unit}
 /-! ## The segments -/
 
 /-- The carried sponge the child's run starts from. -/
-def seedFs (seed pi : Digest256) : Fs := ⟨capOf (keccakF (seedInput seed pi)), []⟩
+def seedFs (seed pi : Lanes4) : Fs := ⟨capOf (keccakF (seedInput seed pi)), []⟩
 
 /-- The announced words: the memory's log-size, the six row counts, the rate. -/
 def sizeWords (logMem : ℕ) (rowsN : List ℕ) (rate : ℕ) : List E :=
@@ -293,7 +294,7 @@ def sizeWords (logMem : ℕ) (rowsN : List ℕ) (rate : ℕ) : List E :=
 statement's digest): the announced sizes, the stack's root, the out-of-domain sample, the bus's
 challenges, its GKR, the tables, the Keccak reduction, the ring switch, then the stacked opening
 from the batching challenge's state. -/
-structure ChildSegs (bytecode : List K) (seed : Digest256) (c : Node.Child) : Type where
+structure ChildSegs (bytecode : List K) (seed : Lanes4) (c : Node.Child) : Type where
   /-- The memory's log-size, the six tables' row counts, the rate. -/
   logMem : ℕ
   rowsN : List ℕ
@@ -316,7 +317,7 @@ structure ChildSegs (bytecode : List K) (seed : Digest256) (c : Node.Child) : Ty
   /-- The stack's root. -/
   x0 : E
   x1 : E
-  root : Digest256
+  root : Lanes4
   hroot : digestFromHalves (x0, x1) = root
   /-- The out-of-domain sample. -/
   xsO : List E
@@ -357,7 +358,7 @@ structure ChildSegs (bytecode : List K) (seed : Digest256) (c : Node.Child) : Ty
   xsW : List E
   w : Whir.WhirEnd
   s' : Fs
-  roots' : List (Digest256 × ℕ × ℕ)
+  roots' : List (Lanes4 × ℕ × ℕ)
   runW : Whir.RunsWith (Whir.whirOpen layout.stackLog rate
     (batchTarget (stackClaims layout kc.1 rs.1 rs.2 ood) s7.squeeze.1))
     ⟨capOf s7.perm, []⟩ xsW c.proof.openings [(root, Whir.stackShape layout.stackLog rate)] w s'
@@ -397,12 +398,12 @@ theorem fs_eq_of_carries {s : Fs} {sp : Sponge} (h : s.Carries sp) : s = Tables.
   (Tables.eq_fsOfT h).1
 
 /-- The stack's log-size (`hmu30` weakened). -/
-theorem ChildSegs.hmu32 {bytecode : List K} {seed : Digest256} {c : Node.Child}
+theorem ChildSegs.hmu32 {bytecode : List K} {seed : Lanes4} {c : Node.Child}
     (S : ChildSegs bytecode seed c) : S.layout.stackLog ≤ 32 := by have := S.hmu30; omega
 
 /-- **An honest child's run, in segments** (the per-child hypotheses; the guest's bytecode of
 `2^23` words). -/
-theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (seed : Digest256)
+theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (seed : Lanes4)
     (c : Node.Child)
     (hmu : ∀ layout r, Verifier.announcedLayoutAndRate bytecode c.proof.stream = some (layout, r) →
       Coverage.minChildStackLog ≤ layout.stackLog)

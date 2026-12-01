@@ -15,6 +15,8 @@ public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # `main`'s honest run fits
 
@@ -62,7 +64,7 @@ theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : 
       ih fun b hb => h b (List.mem_cons_of_mem _ hb), List.length_cons]
     ring
 
-variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
 
 theorem length_hCover : (hCover s w).length = (hData seed s w).T := by
   simp only [hCover, hData, MainData.T, MainData.X, MainData.Y, List.length_append,
@@ -154,10 +156,10 @@ theorem daPick_da (h : w.daMatrix.isSome = true) : daPick s w = w.children.lengt
 
 /-- **The picked slot holds the published digest**: the children's DA digests, then the own. -/
 theorem daPick_digest (hr : NodeRelation bytecode seed s w) :
-    (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD (daPick s w) 0 = s.claims.daDigest := by
+    (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD (daPick s w) ⟨0, 0, 0, 0⟩ = s.claims.daDigest := by
   obtain ⟨-, hda, -, -⟩ := hr
   have hown : daPick s w = w.children.length →
-      (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD (daPick s w) 0 = hOwnDa w := by
+      (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD (daPick s w) ⟨0, 0, 0, 0⟩ = hOwnDa w := by
     intro e
     rw [e, List.getD_eq_getElem _ _ (by simp), List.getElem_append_right (by simp)]
     simp
@@ -188,7 +190,7 @@ theorem daPick_digest (hr : NodeRelation bytecode seed s w) :
         exact beq_iff_eq.mp hp
 
 theorem daCells_bytes (c : DaClaim) :
-    cellsBytes (daCells c ++ [0]) = digestBytes c.daRoot ++ E.toBytes c.membershipChallenge ++
+    cellsBytes (daCells c ++ [0]) = c.daRoot.bytes.toList ++ E.toBytes c.membershipChallenge ++
       List.replicate 16 0 := by
   have e0 : Keccak.cellBytes (0 : E) = List.replicate 16 0 := by decide +kernel
   rw [digestBytes_eq_cells]
@@ -197,9 +199,9 @@ theorem daCells_bytes (c : DaClaim) :
   rfl
 
 /-- A run of digests' cells: digest `k`'s at `2k`. -/
-theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}
+theorem readsAt_digests {rd : Reader} {p : E} {L : List Lanes4}
     (h : ReadsAt rd p (L.flatMap digestCells)) {k : ℕ} (hk : k < L.length) :
-    ReadsAt rd (p * gen ^ (2 * k)) (digestCells (L.getD k 0)) := by
+    ReadsAt rd (p * gen ^ (2 * k)) (digestCells (L.getD k ⟨0, 0, 0, 0⟩)) := by
   have hL : L = L.take k ++ L[k] :: L.drop (k + 1) := by simp
   rw [hL, List.flatMap_append, List.flatMap_cons, B1.Digest.readsAt_append,
     B1.Digest.readsAt_append] at h
@@ -286,7 +288,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     simp only [List.length_append] at this
     exact this
   · have := readsAt_digests hD (k := w.children.length) (by simp)
-    have e : (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD w.children.length 0 =
+    have e : (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).getD w.children.length ⟨0, 0, 0, 0⟩ =
         hOwnDa w := by
       simp [List.getD_eq_getElem?_getD]
     rw [e] at this
@@ -295,7 +297,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     | some p =>
       have e1 : hOwnDa w = daClaimDigest p.1 := by simp [hOwnDa, hw]
       have e2 : MainIn.ownDa ((hData seed s w).toIn fs fp) =
-          digestCells (keccak256 (cellsBytes (daCells p.1 ++ [0]))) := by
+          digestCells (keccak256ToLanes ⟨(cellsBytes (daCells p.1 ++ [0])).toArray⟩) := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
       rw [e1, daClaimDigest, ← daCells_bytes] at this
       rw [e2]; exact this

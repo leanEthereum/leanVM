@@ -5,6 +5,8 @@ public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmWords
 public import LeanVM.Ram.Price.Extractor.LinkLevels
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # Compiled prices within the models: the committed words
 
@@ -127,13 +129,13 @@ theorem bytesDigest_le (b : List UInt8) : bytesDigest.c0.price b ≤ bytesDigest
 
 /-! ## A root's leaves -/
 
-theorem leafOfD_length (d : LeanVM.Ram.Dict) (w : ℕ) (dg : Digest256) :
+theorem leafOfD_length (d : LeanVM.Ram.Dict) (w : ℕ) (dg : Lanes4) :
     (leafOfD d w dg).length = w := by
   unfold leafOfD
   cases preimageInD d dg (8 * w) <;>
     simp [bytesWords, bytesLanes_length]
 
-theorem leavesGo_length (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
+theorem leavesGo_length (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Lanes4)
     (acc : List (List K)), (leavesGo d w h dg acc).length = 2 ^ h + acc.length
   | 0, dg, acc => by simp [leavesGo]; omega
   | h + 1, dg, acc => by
@@ -146,7 +148,7 @@ theorem leavesGo_length (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Di
       omega
 
 /-- Every leaf `leavesGo` adds has `w` words. -/
-theorem leavesGo_rows (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
+theorem leavesGo_rows (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Lanes4)
     (acc : List (List K)), ∀ r ∈ leavesGo d w h dg acc, r ∈ acc ∨ r.length = w
   | 0, dg, acc, r, hr => by
     rw [leavesGo, List.mem_cons] at hr
@@ -170,7 +172,7 @@ theorem leavesGo_rows (d : LeanVM.Ram.Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Dige
       · exact .inr hr
 
 /-- A row of a root's leaves has `w` words. -/
-theorem leafAt_leavesD_length (d : LeanVM.Ram.Dict) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
+theorem leafAt_leavesD_length (d : LeanVM.Ram.Dict) (x : Lanes4 × ℕ × ℕ) (v : ℕ) :
     (leafAt (leavesD d x) x.2.1 x.2.2 v).length = x.2.2 := by
   unfold leafAt leavesD
   rw [Array.getD_eq_getD_getElem?]
@@ -189,7 +191,7 @@ variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len �
 include hpre
 
 /-- **`leafOfD d w dg`**. -/
-theorem leafOfD_le {w : ℕ} (hw : w < 2 ^ 32) (dg : Digest256) :
+theorem leafOfD_le {w : ℕ} (hw : w < 2 ^ 32) (dg : Lanes4) :
     leafOfD.c0.price d w dg ≤ leafOfM w := by
   have := hpre dg (8 * w)
   have := op_le_word (o := .multiply) (a := 8) (b := w) (by decide) (by omega) (by decide)
@@ -261,7 +263,7 @@ theorem leavesGo_le {w : ℕ} (hw : w < 2 ^ 32) :
       omega
 
 /-- **`leavesD d x`**: the leaves within `leavesGoM`, the array. -/
-theorem leavesD_le (x : Digest256 × ℕ × ℕ) (hh : x.2.1 < 64)
+theorem leavesD_le (x : Lanes4 × ℕ × ℕ) (hh : x.2.1 < 64)
     (hw : x.2.2 < 2 ^ 32) :
     leavesD.c0.price d x ≤ leavesGoM x.2.2 x.2.1 + 25 * 2 ^ x.2.1 + 242 := by
   have := leavesGo_le hpre hw x.2.1 hh x.1 []
@@ -372,7 +374,7 @@ include hpre
 
 /-- **`wordArrD d μ R i x`**: the leaves, level `i`'s shape twice, the columns. -/
 theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
-    (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) (x : Digest256 × ℕ × ℕ) (hh : x.2.1 < 64)
+    (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) (x : Lanes4 × ℕ × ℕ) (hh : x.2.1 < 64)
     (hw : x.2.2 < 2 ^ 32) (hN : lvN μ R i < 64) :
     wordArrD.c0.price d μ R i x ≤ 2 ^ x.2.1 * (35587 * x.2.2 + 1895236) +
       2 ^ lvN μ R i * (1342 * x.2.2 + 1674) + 911488 := by
@@ -397,7 +399,7 @@ theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
 
 /-- **`wordsGoD d μ R i roots`**: within `wordsCostM` of the roots' shapes. -/
 theorem wordsGoD_le_cost {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
-    (hR : 1 ≤ R ∧ R ≤ 4) : ∀ (i : ℕ) (roots : List (Digest256 × ℕ × ℕ)),
+    (hR : 1 ≤ R ∧ R ≤ 4) : ∀ (i : ℕ) (roots : List (Lanes4 × ℕ × ℕ)),
       shapesOK μ R i (roots.map Prod.snd) = true →
       wordsGoDC.price d μ R i roots ≤ wordsCostM μ R i (roots.map Prod.snd)
   | i, [], _ => by rw [wordsGoDC.price_eq]; simp only [List.map_nil, wordsCostM]; words_omega
@@ -417,7 +419,7 @@ end Words
 /-! ## The roots' longest lookup -/
 
 /-- **`capOf roots`**, widths below `2^32`. -/
-theorem capOf_price_le : ∀ roots : List (Digest256 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 < 2 ^ 32) →
+theorem capOf_price_le : ∀ roots : List (Lanes4 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 < 2 ^ 32) →
     AS.capOf.c0.price roots ≤ 320 * roots.length + 54
   | [], _ => by rw [AS.capOf.c0.price_eq]; words_omega
   | x :: xs, hw => by
@@ -430,7 +432,7 @@ theorem capOf_price_le : ∀ roots : List (Digest256 × ℕ × ℕ), (∀ x ∈ 
     split <;> words_omega
 
 /-- `capOf roots`: the longest lookup, at most `8·w` for widths at most `w` (and `64`). -/
-theorem capOf_le {w : ℕ} : ∀ roots : List (Digest256 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 ≤ w) →
+theorem capOf_le {w : ℕ} : ∀ roots : List (Lanes4 × ℕ × ℕ), (∀ x ∈ roots, x.2.2 ≤ w) →
     AS.capOf roots ≤ max 64 (8 * w)
   | [], _ => le_max_left _ _
   | x :: xs, hw => by

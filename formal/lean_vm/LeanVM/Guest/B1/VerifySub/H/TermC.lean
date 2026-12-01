@@ -16,6 +16,8 @@ public import LeanVM.Guest.B1.Terminal.TermCompleteB
 public import LeanVM.Guest.B1.Terminal.TermWeight
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The terminal, honestly
 
@@ -75,7 +77,7 @@ theorem committed_lt31 {kappas : List ℕ} (h : Tables.stackTotal kappas ≤ 2 ^
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **The WHIR terminal equation**, on the honest child. -/
 theorem fin (hbl : bytecode.length = 2 ^ 23) :

@@ -8,7 +8,7 @@ module
 
 import Statement.Verifier.Lib
 import LeanVM.Facts.Verifier
-import Statement.Keccak
+import Statement.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Protocol.Compile.Prog
@@ -20,7 +20,7 @@ public import LeanVM.Protocol.ToArkLib.Oracles
 public import LeanVM.Protocol.ToCompPoly.Multilinear
 public import CompPoly.Multivariate.Basic
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF rounds)
 
 /-!
 # The M3 instance and the relation `M3Holds`
@@ -182,10 +182,10 @@ def KeccakRegion.state {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps 
 /-- What the Keccak reduction establishes of the region: at every step, the state committed
 after twelve rounds is the first segment of Keccak-f[1600] of the input state. -/
 def KeccakRegion.Holds {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) : Prop :=
-  ∀ x, r.state c 25 x = keccakSegment 0 (r.state c 0 x)
+  ∀ x, r.state c 25 x = rounds 0 12 (r.state c 0 x)
 
 instance {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6)) : Decidable (r.Holds c) :=
-  inferInstanceAs (Decidable (∀ y, r.state c 25 y = keccakSegment 0 (r.state c 0 y)))
+  inferInstanceAs (Decidable (∀ y, r.state c 25 y = rounds 0 12 (r.state c 0 y)))
 
 /-! ## The instance -/
 

@@ -3,7 +3,7 @@ import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.Verifier.DeferredShape
 import LeanVM.Protocol.Verifier
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 -- tests/LeanVMTests/Protocol/Verifier/Cost.lean
 section
@@ -50,7 +50,7 @@ theorem small_cost : small.CostLE 3 35 :=
 
 /-- Its query bound against the random oracles, with a seed of one permutation. -/
 example (π : Proof) :
-    OracleComp.IsTotalQueryBound (verifierComp ⟨[], fun _ ↦ default⟩ small π) (0 + 1 + 35 / 4) :=
+    OracleComp.IsTotalQueryBound (verifierComp ⟨[], fun _ ↦ State.zero⟩ small π) (0 + 1 + 35 / 4) :=
   isTotalQueryBound_verifierComp small_cost _ π
 
 /-- One short of the budget is refuted. -/
@@ -85,7 +85,7 @@ example : stackHeightLE (costHeight - 1) 30 ((Whir.ladder 30 4).getD []) = false
 example : gkrCost 36 0 = gkrBound := by decide
 
 /-- The seed has `1` hash, the IV's. -/
-example (bytecode : List K) (publicInput : Digest256) :
+example (bytecode : List K) (publicInput : Lanes4) :
     (leanVmSeed bytecode publicInput).hs.length = 1 := rfl
 
 /-! ## An executed run -/
@@ -101,7 +101,8 @@ def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
 def sampleBytecode : List K := (List.range 32).map fun i ↦ K.ofBits (fw i 9)
 
 /-- The public input. -/
-def samplePublicInput : Digest256 := Vector.ofFn fun j : Fin 4 ↦ (fw j 10).toUInt64
+def samplePublicInput : Lanes4 :=
+  ⟨(fw 0 10).toUInt64, (fw 1 10).toUInt64, (fw 2 10).toUInt64, (fw 3 10).toUInt64⟩
 
 /-- The sizes (memory `2^16`, small tables, rate `4`), two root halves, then `n` scalars. -/
 def stream (n : ℕ) : List E :=
@@ -110,9 +111,9 @@ def stream (n : ℕ) : List E :=
     (List.range n).map fun k ↦ e (fw (10 + k) 0) (fw (10 + k) 1)
 
 /-- Keccak-256, counting its calls. -/
-def countingHash (x : Bytes) : StateM ℕ Digest256 := do
+def countingHash (x : Bytes) : StateM ℕ Lanes4 := do
   modify (· + 1)
-  return keccak256 x
+  return keccak256ToLanes ⟨x.toArray⟩
 
 /-- Keccak-f[1600], counting its calls. -/
 def countingPerm (s : State) : StateM ℕ State := do
@@ -193,7 +194,7 @@ section
 Every expected value below is the Rust verifier's (`crates/verifier`), on inputs drawn from the word generator `fw`, which the driver mirrors exactly; the
 driver is the verifier crate's sources with their items made crate-visible and a module printing
 each probe, kept in the port's scratch, not in the repository. Values that no change of the
-protocol touched (the RMFE, the carry-less arithmetic, Keccak-f, Keccak-256, the IV and the seed)
+protocol touched (the RMFE, the carry-less arithmetic, the IV and the seed)
 are those of the earlier pins (`4af2cdddd`, `990b93526`), the others the driver's at `afe891a73`
 but `fold_row` (at `71205cca4`) and `derive_config`'s query counts: nothing else they
 read changed since. The line citations are to
@@ -212,8 +213,8 @@ stack log-size, every placement, every bus block's shape and flushed tuple at a 
 `bus_layout` of the three sides; `derive_config` on all 56 admissible pairs; `along`,
 `linear_transpose`, `instance_weights`, the slot weights of `open`,
 `RMFE_EMBED`, `RMFE_PROJECT`, the carry-less product and the Keccak reduction's
-constants; `KECCAK_RC`, `KECCAK_RHO`, `KECCAK_PI`, `keccak_f`, `keccak_hash` across the block
-boundary, the sponge's `duplex`, `sample` and `absorb_nonce`; `TAG` (`versionTag`), the IV
+constants; the sponge's `duplex`, `sample` and `absorb_nonce` (Keccak-f[1600] and Keccak-256 are
+EthLib's, with EthLib's vectors); `TAG` (`versionTag`), the IV
 (`fiatShamirIv`), the public input's halves, and the Fiat-Shamir seed (`Sponge::new`: Keccak-f of
 `iv ‖ pi ‖ 0`). `build_layout`'s rejections are checked against what the verifier rejects on the
 same inputs.
@@ -276,26 +277,29 @@ def busProbe (frameworkLogRows : List ℕ) (blocks : List BusBlock) : ℕ × Lis
   (bl.depth, (bl.framework ++ bl.tables).map fun q ↦ (q.variableCount, q.index))
 
 /-- The sample public input: the 32 bytes `fw(i, 10) mod 256`. -/
-def samplePublicInput : Digest256 :=
+def samplePublicInput : Lanes4 :=
   digestOfBytes ((List.range 32).map fun i ↦ (fw i 10 % 256).toUInt8)
 
-/-- The `n` bytes `fw(i, 15) mod 256`, hashed across Keccak-256's block boundary. -/
-def sampleBytes (n : ℕ) : List UInt8 := (List.range n).map fun i ↦ (fw i 15 % 256).toUInt8
-
 /-- A sponge state: the lanes `fw(i, 12)`. -/
-def sampleState : State := Vector.ofFn fun i : Fin 25 ↦ (fw i 12).toUInt64
+def sampleState : State := State.ofFn fun i : Fin 25 ↦ (fw i 12).toUInt64
+
+/-- A digest's lanes, in order. -/
+def digestLanes (d : Lanes4) : List UInt64 := [d.w0, d.w1, d.w2, d.w3]
+
+/-- A state's lanes, in order. -/
+def stateLanes (s : State) : List UInt64 := List.ofFn s.get
 
 /-- `Sponge::duplex` from `sampleState` with these scalars waiting, and the challenge
 `sample` reads off the result. -/
 def duplexProbe (pending : List (E × ℕ)) : List UInt64 × E :=
   let s := keccakF (duplexInput ⟨sampleState, pending, none⟩)
-  (s.toList, challengeOf s)
+  (stateLanes s, challengeOf s)
 
 /-- `Sponge::absorb_nonce` from `sampleState` with these scalars waiting: the proof of work, the
 state, and the challenge it leaves for the next `sample`. -/
 def nonceProbe (pending : List (E × ℕ)) (nonce : E) : UInt64 × List UInt64 × Option E :=
   let (pow, sponge) := Id.run (absorbNonce keccakF ⟨sampleState, pending, none⟩ nonce)
-  (pow, sponge.state.toList, sponge.ground)
+  (pow, stateLanes sponge.state, sponge.ground)
 
 /-- The `(j, k)` pairs `along` is probed at. -/
 def alongPairs : List (ℕ × ℕ) :=
@@ -962,55 +966,7 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
 
 #guard (ringMapWidth) = 8
 
-/-! ## Keccak-f, Keccak-256 and the sponge (`hash.rs`, `transcript.rs`) -/
-
-#guard (keccakRC) =
-    [0x1, 0x8082, 0x800000000000808a, 0x8000000080008000, 0x808b, 0x80000001, 0x8000000080008081,
-     0x8000000000008009, 0x8a, 0x88, 0x80008009, 0x8000000a, 0x8000808b, 0x800000000000008b,
-     0x8000000000008089, 0x8000000000008003, 0x8000000000008002, 0x8000000000000080, 0x800a,
-     0x800000008000000a, 0x8000000080008081, 0x8000000000008080, 0x80000001, 0x8000000080008008]
-
-#guard (keccakRho) =
-    [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14]
-
-#guard ((List.range 25).map keccakPi) =
-    [0, 10, 20, 5, 15, 16, 1, 11, 21, 6, 7, 17, 2, 12, 22, 23, 8, 18, 3, 13, 14, 24, 9, 19, 4]
-
-#guard ((keccakF (State.zero)).toList) =
-    [0xf1258f7940e1dde7, 0x84d5ccf933c0478a, 0xd598261ea65aa9ee, 0xbd1547306f80494d,
-     0x8b284e056253d057, 0xff97a42d7f8e6fd4, 0x90fee5a0a44647c4, 0x8c5bda0cd6192e76,
-     0xad30a6f71b19059c, 0x30935ab7d08ffc64, 0xeb5aa93f2317d635, 0xa9a6e6260d712103,
-     0x81a57c16dbcf555f, 0x43b831cd0347c826, 0x1f22f1a11a5569f, 0x5e5635a21d9ae61,
-     0x64befef28cc970f2, 0x613670957bc46611, 0xb87c5a554fd00ecb, 0x8c3ee88a1ccf32c8,
-     0x940c7922ae3a2614, 0x1841f924a2c509e4, 0x16f53526e70465c2, 0x75f644e97f30a13b,
-     0xeaf1ff7b5ceca249]
-
-#guard ((keccakF sampleState).toList) =
-    [0xbbe1405ddfd4d06, 0x7f37a0e9b1a487eb, 0x195143c6ce53241d, 0xb8a443fd55d7d522,
-     0x89514f07bdba7312, 0xca68843d05b5aac6, 0x802928c9e382be60, 0xe4bb1d37351316a2,
-     0xed82178ba36c6c44, 0x668e7096d504c916, 0xb1ac7a0875df7f9b, 0x3e479b5291050c73,
-     0xb1573b6dd3be8144, 0x74420236af80cfa3, 0x2769a953a41029d6, 0x1f86b6fbc1404d8e,
-     0xccbe7b0f314596d9, 0xfe2296c7376aa897, 0xb16409a354083080, 0xcd78dd9c6eeca6bd,
-     0xf02b5b250b1d4ac0, 0x6b047a98a5cb1964, 0x2bcbc7b0dfad862a, 0x9e0ba50e8f8fae6f,
-     0xe7d070bfdd49fed4]
-
-#guard ((keccak256 (sampleBytes 0)).toList) =
-    [0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
-
-#guard ((keccak256 (sampleBytes 1)).toList) =
-    [0x6b6b97284816509f, 0x748c719ca39e47aa, 0xfd7db621250dbc5b, 0x571071c9bd4c47e8]
-
-#guard ((keccak256 (sampleBytes 135)).toList) =
-    [0x4c3a6cdb4861e7b4, 0x8e3fb7d478522d60, 0xd0abd178b425d805, 0xf6683088fdcbb3bf]
-
-#guard ((keccak256 (sampleBytes 136)).toList) =
-    [0x2459abe9e2ad4dc9, 0xcc4da5f34f87f824, 0xf5a2b9fc81c9e5ec, 0x722aa2b67cb704de]
-
-#guard ((keccak256 (sampleBytes 137)).toList) =
-    [0xb8195730b3e8b689, 0x1913cb375b2aeda0, 0x7ee5d01df31a5914, 0xe16d946a453d8461]
-
-#guard ((keccak256 (sampleBytes 300)).toList) =
-    [0xf25b66e14591a877, 0x90835b86e8868d1, 0xbc3230d92c88bc08, 0x7aeb3db2a1ec8e09]
+/-! ## The sponge (`transcript.rs`) -/
 
 /- `Sponge::duplex` from `sampleState`, and `sample`'s challenge -/
 #guard (duplexProbe []) =
@@ -1067,19 +1023,19 @@ them first) -/
 #guard (versionTag) =
     [108, 101, 97, 110, 118, 109, 45, 118, 49]
 
-#guard ((keccak256 (sampleBytecode.flatMap K.toBytes)).toList) =
+#guard (digestLanes (keccak256ToLanes ⟨(sampleBytecode.flatMap K.toBytes).toArray⟩)) =
     [0x5ee1b7ed85bd7f40, 0xe30f235e90f241ba, 0x2c5175ed6d0af92b, 0x99aaaff5bf8937b8]
 
-#guard ((fiatShamirIv sampleBytecode).toList) =
+#guard (digestLanes (fiatShamirIv sampleBytecode)) =
     [0x388a48ed64bdc88, 0xc56fdc9a5bbfc60b, 0x9177eb91e2b31ac9, 0x60b15bff515ffc9a]
 
-#guard (samplePublicInput.toList) =
+#guard (digestLanes samplePublicInput) =
     [0xdfcab5a08b76614c, 0x87725d48331e09f4, 0x2f1a05f0dbc6b19c, 0xd7c2ad98836e5944]
 
 #guard ([(digestHalves samplePublicInput).1, (digestHalves samplePublicInput).2]) =
     [(e 0xdfcab5a08b76614c 0x87725d48331e09f4), (e 0x2f1a05f0dbc6b19c 0xd7c2ad98836e5944)]
 
-#guard ((seed sampleBytecode samplePublicInput).toList) =
+#guard (stateLanes (seed sampleBytecode samplePublicInput)) =
     [0x9d7d4eb7cc97e374, 0xb724b7ba8b1c3421, 0x14d14d64d9182a28, 0x1c1a4bc2a316a26c,
      0xe410600d8d0706c8, 0x4dd78f280a2db761, 0x50dc9d77b0f34b74, 0x2d2743bc3e4da033,
      0xf266f7f60648d489, 0xa55b889e0f5c5da7, 0x2f671d6a94b8c6aa, 0xcda35ca721ea79e1,

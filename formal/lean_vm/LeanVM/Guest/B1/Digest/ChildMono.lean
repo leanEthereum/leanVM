@@ -23,6 +23,10 @@ import LeanVM.ToMathlib.List
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (keccakF RATE_256 State keccak256ToLanes)
+
 /-!
 # `child_claim_list_mono`
 
@@ -252,13 +256,13 @@ theorem outOk_sound {rd : Reader} {σ : Val} {atoms : List Atom} {rec : V} {off 
 walking from `O` to `O'`, absorbed, the next record at offset 15 (the state, the pointers at
 `O'`). -/
 def MonoStep (rd : Reader) (m nb : ℕ) (chain mark x : E) : Prop :=
-  ∀ (region entries : E) (n O : ℕ) (pre : List UInt8), pre.length = rate * n →
-    StateAt rd (chain * x ^ 15) 0 (absorbChunks n zeroState pre) →
+  ∀ (region entries : E) (n O : ℕ) (pre : List UInt8), pre.length = RATE_256 * n →
+    StateAt rd (chain * x ^ 15) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) →
     LoadHolds rd (chain * x ^ 15) 13 (region * gen ^ O) →
     LoadHolds rd (chain * x ^ 15) 14 (entries * gen ^ (4 * O)) →
     ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = m ∧ MonoWalk O os O' ∧
       MonoAt rd region entries mark os cells ∧
-      StateAt rd (chain * x ^ 15) 15 (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells)) ∧
+      StateAt rd (chain * x ^ 15) 15 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n + nb) 0 State.zero)) ∧
       LoadHolds rd (chain * x ^ 15) 28 (region * gen ^ O') ∧
       LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (4 * O'))
 
@@ -310,13 +314,13 @@ theorem mono_step {rd : Reader} (hm : MemOk rd) {f : FnId} {j m p0 st0 cw ew nb 
 holds the sponge after their cells and the pointers at `O`. -/
 theorem monoFrames_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
     {chain entries region mark : E} {a n0 O0 : ℕ} {pre : List UInt8}
-    (hpre0 : pre.length = rate * n0) (h0 : StateAt rd chain 0 (absorbChunks n0 zeroState pre))
+    (hpre0 : pre.length = RATE_256 * n0) (h0 : StateAt rd chain 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n0 0 State.zero)))
     (hc0 : LoadHolds rd chain 13 (region * gen ^ O0))
     (he0 : LoadHolds rd chain 14 (entries * gen ^ (4 * O0)))
     (hstep : ∀ q < a, MonoStep rd m nb chain mark (gen ^ q)) :
     ∀ q ≤ a, ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = m * q ∧ MonoWalk O0 os O ∧
       MonoAt rd region entries mark os cells ∧ StateAt rd (chain * gen ^ (15 * q)) 0
-        (absorbChunks (n0 + nb * q) zeroState (pre ++ cellsBytes cells)) ∧
+        (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n0 + nb * q) 0 State.zero)) ∧
       LoadHolds rd (chain * gen ^ (15 * q)) 13 (region * gen ^ O) ∧
       LoadHolds rd (chain * gen ^ (15 * q)) 14 (entries * gen ^ (4 * O)) := by
   intro q
@@ -328,7 +332,7 @@ theorem monoFrames_sound {rd : Reader} {m nb : ℕ} (hmn : 64 * m = 136 * nb)
   | succ q ih =>
     intro hq
     obtain ⟨os, cells, O, hlen, hw, hat, hS, hc, he⟩ := ih (by omega)
-    have hpre : (pre ++ cellsBytes cells).length = rate * (n0 + nb * q) := by
+    have hpre : (pre ++ cellsBytes cells).length = RATE_256 * (n0 + nb * q) := by
       rw [List.length_append, length_cellsBytes, hat.1, hlen, hpre0]
       show 136 * n0 + 16 * (4 * (m * q)) = 136 * (n0 + nb * q)
       have : 16 * (4 * (m * q)) = (64 * m) * q := by ring
@@ -455,12 +459,12 @@ theorem endOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {ce t : V}
 theorem monoLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {args rets : List E}
     (h : coreProgram.Rel rd (mlNames.getD k 0) args rets) :
     ∃ rec region mark limit, args = [rec, region, mark, limit] ∧
-      ∀ (entries : E) (n O : ℕ) (pre : List UInt8), pre.length = rate * n →
-      StateAt rd rec 0 (absorbChunks n zeroState pre) →
+      ∀ (entries : E) (n O : ℕ) (pre : List UInt8), pre.length = RATE_256 * n →
+      StateAt rd rec 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) →
       LoadHolds rd rec 13 (region * gen ^ O) → LoadHolds rd rec 14 (entries * gen ^ (4 * O)) →
       ∃ (os : List ℕ) (cells : List E) (O' : ℕ), os.length = k ∧ MonoWalk O os O' ∧
         MonoAt rd region entries mark os cells ∧
-        rets = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
+        rets = digestCells (keccak256ToLanes ⟨(pre ++ cellsBytes cells).toArray⟩) ∧
         ∃ e e', e < 2 ^ 32 ∧ e' < 2 ^ 32 ∧ region * gen ^ O' = gen ^ e * region ∧
           limit = gen ^ (e + e') := by
   have hf := ml_idx k hk
@@ -496,7 +500,8 @@ theorem monoLast_sound {rd : Reader} (hm : MemOk rd) {k : ℕ} (hk : k < 17) {ar
       rw [List.take_of_length_le]
       rw [hlen]; simp only [mlSpec]; omega
     rw [htake] at hd
-    have hdig : rets = digestCells (keccak256 (pre ++ cellsBytes ((mlSpec k atoms).vals σ))) := by
+    have hdig : rets = digestCells
+      (keccak256ToLanes ⟨(pre ++ cellsBytes ((mlSpec k atoms).vals σ)).toArray⟩) := by
       simp only [retOk, Bool.and_eq_true] at hr
       rw [← hret, List.map_cons, List.map_cons, List.map_nil, copy_sound hr.1 hat,
         copy_sound hr.2 hat, digestCells, ← hd]
@@ -576,7 +581,7 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
       ∀ a b c, a < 2 ^ 32 → b < 8 → c < 17 → bigs = gen ^ a → groups = gen ^ b → rest = gen ^ c →
         ∃ (os : List ℕ) (cells : List E) (O : ℕ), os.length = 136 * a + 17 * b + c ∧
           MonoWalk 0 os O ∧ MonoAt rd region entries base os cells ∧
-          rets = digestCells (keccak256 (cellsBytes cells)) ∧
+          rets = digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩) ∧
           ∃ e e', e < 2 ^ 32 ∧ e' < 2 ^ 32 ∧ region * gen ^ O = gen ^ e * region ∧
             limit = gen ^ (e + e') := by
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem find_child_claim_list_mono args rets).mp h
@@ -591,11 +596,11 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
   simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hret
   have hat := atoms_of_flat hall
   -- the zero record
-  have h0 : StateAt rd (σ (.n (val% «child_claim_list_mono» "chain"))) 0 (absorbChunks 0 zeroState []) := by
+  have h0 : StateAt rd (σ (.n (val% «child_claim_list_mono» "chain"))) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨([] : List UInt8).toArray⟩) 0 0 State.zero)) := by
     intro c
     have hl := load_sound (hzs c c.isLt).1 hat
     rw [const_sound (hzs c c.isLt).2 hat, word_zero] at hl
-    rw [Nat.zero_add, absorbChunks, cellsOfState_zero]
+    simp only [Nat.zero_add, absorbBlocks, Id.run_pure, cellsOfState_zero]
     exact hl
   have hc0 : LoadHolds rd (σ (.n (val% «child_claim_list_mono» "chain"))) 13 (σ (.n (val% «child_claim_list_mono» "region")) * gen ^ 0) := by
     rw [pow_zero, mul_one]; exact load_sound hl1 hat
@@ -617,7 +622,7 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
       have := (callIf_of_flat hall hl20).2
         (by rw [add_sound h41 hat, const_sound h40 hat, word_one]; exact hne)
       simpa [const_sound h42 hat, word_one] using this)
-  have hpa : ([] ++ cellsBytes ca).length = rate * (0 + 64 * a) := by
+  have hpa : ([] ++ cellsBytes ca).length = RATE_256 * (0 + 64 * a) := by
     rw [List.nil_append, length_cellsBytes, hata.1, hla]
     show 16 * (4 * (136 * a)) = 136 * (0 + 64 * a)
     ring
@@ -639,7 +644,7 @@ theorem child_claim_list_mono_sound {rd : Reader} (hm : MemOk rd) {args rets : L
   obtain ⟨hrec, hreg, hmk, hlim⟩ := hargs
   have h49 : σ (.n (val% «child_claim_list_mono» "last")) = σ (.n (val% «child_claim_list_mono» "mid")) * gen ^ (15 * b) := by
     rw [mono2Is_sound hm49 hat, h39, h4, h5]; simp only [gen_pow_pow]
-  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = rate * (0 + 64 * a + 8 * b) := by
+  have hpre : ([] ++ cellsBytes ca ++ cellsBytes cb).length = RATE_256 * (0 + 64 * a + 8 * b) := by
     rw [List.length_append, List.nil_append, length_cellsBytes, length_cellsBytes, hata.1, hla,
       hatb.1, hlb]
     show 16 * (4 * (136 * a)) + 16 * (4 * (17 * b)) = 136 * (0 + 64 * a + 8 * b)

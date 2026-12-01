@@ -11,7 +11,9 @@ public import LeanVM.Guest.B1.Sig.Shapes
 public import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Value.Keccak
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks)
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF RATE_256 keccak256ToLanes)
 
 /-!
 # The Keccak message, sound
@@ -561,9 +563,11 @@ theorem kMsg_sound_cells {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len 
     (hlen : len ≤ 16 * cells.length)
     (hz : ∀ j, len ≤ j → (cellsBytes (cells.map (KC.val σ))).getD j 0 = 0) :
     (1 ≤ n → σ (.n (kMsg pad cells len tailRun out b n).2.2) =
-        (digestHalves (keccak256 ((cellsBytes (cells.map (KC.val σ))).take len))).1) ∧
+        (digestHalves (keccak256ToLanes
+              ⟨((cellsBytes (cells.map (KC.val σ))).take len).toArray⟩)).1) ∧
       (2 ≤ n → σ (.n ((kMsg pad cells len tailRun out b n).2.2 + 1)) =
-        (digestHalves (keccak256 ((cellsBytes (cells.map (KC.val σ))).take len))).2) := by
+        (digestHalves (keccak256ToLanes
+              ⟨((cellsBytes (cells.map (KC.val σ))).take len).toArray⟩)).2) := by
   simp only [kMsg] at h ⊢
   simp only [kMsgCells] at htr
   set B := kBlocksOf len with hB
@@ -575,14 +579,14 @@ theorem kMsg_sound_cells {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len 
   have e2 := kXorByte_sound (h.left.right : AtomsHold rd σ x2.1)
   have hP : cs.map (KC.val σ) = padCells (cells.map (KC.val σ)) len := by
     rw [hcs, e2, e1, hcs0, List.map_append, List.map_replicate]
-    simp only [padCells, padRead, hB, kBlocksOf, rate, KC.val, List.length_map, Nat.add_sub_cancel]
+    simp only [padCells, padRead, hB, kBlocksOf, RATE_256, KC.val, List.length_map, Nat.add_sub_cancel]
   set tr := kTrace pad cs B tailRun out n B 0 none x2.2.2 with htr'
   have hbl := kBlocks_sound (rd := rd) hp B 0 none x2.2.2 (fun _ => htr) h.right
   have hB1 : 0 < B := by simp [hB, kBlocksOf]
-  have hlenB : len / rate + 1 = B := by simp [hB, kBlocksOf, rate]
+  have hlenB : len / RATE_256 + 1 = B := by simp [hB, kBlocksOf, RATE_256]
   let I : Nat → Fin 13 → E := fun j => cells13 ((tr.getD j ([], 0)).1.map σ)
   let O : Nat → Fin 13 → E := fun j => match j with
-    | 0 => cellsOfState zeroState false
+    | 0 => cellsOfState State.zero false
     | j + 1 => cellsOfState (keccakF (stateOfCells (I j) (j % 2 == 1)))
         (!(j + 1 == B) && j % 2 == 0)
   have hblk : ∀ k < B, ∃ O' : Fin 13 → E, KeccakCellsRelation (I k) (k % 2 == 1) O'
@@ -614,7 +618,7 @@ theorem kMsg_sound_cells {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len 
     · rename_i hc; rw [blockOf_getD _ _ _ hc, hP]
     · rfl
   have hfinal := keccak_final_digest (pre := []) (n := 0) (I := I) (O := O) (by simp)
-    (by simpa using hlen) hz (by simp [O, absorbChunks])
+    (by simpa using hlen) hz (by simp [O, absorbBlocks])
     (fun k hk c hc => by rw [hlenB] at hk; rw [hin k hk c]; simp [hc])
     (fun k hk c hc => by
       rw [hlenB] at hk
@@ -646,7 +650,8 @@ theorem kMsg_sound {pad : Nat} (hp : PadOK σ pad) {cells : List KC} {len : Nat}
     (hz : ∀ j, len ≤ j → (cellsBytes (cells.map (KC.val σ))).getD j 0 = 0)
     (hn : 1 ≤ n := by decide) :
     σ (.n (kMsg pad cells len tailRun out b n).2.2) =
-      (digestHalves (keccak256 ((cellsBytes (cells.map (KC.val σ))).take len))).1 :=
+      (digestHalves (keccak256ToLanes
+            ⟨((cellsBytes (cells.map (KC.val σ))).take len).toArray⟩)).1 :=
   (kMsg_sound_cells hp htr h hlen hz).1 hn
 
 /-! ## Atoms only -/

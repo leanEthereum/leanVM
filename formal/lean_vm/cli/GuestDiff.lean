@@ -11,7 +11,7 @@ import LeanVM.Guest.B1.Da.DualMath
 import LeanVM.Cli.Common
 import LeanVM.Cli.GuestCase
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
@@ -50,11 +50,11 @@ def bytecode : List K := List.replicate (2 ^ (Data.logSize + busBits)) 0
 the crate does (`lean_da`'s `LeanDa.commitCodewords`, on codewords of `2^14` symbols the statement's
 `commitCells` of the matrix they form: `LeanDa.commitCodewords_eq_commitCells`), the dual codeword
 of `z` as `dualAt` (`LeanDa.dualCodewordAt`: `Guest.B1.Da.dualAt_eq`). -/
-def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
+def daOpens (root : Lanes4) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
   let dual := (List.range (2 ^ LeanDa.logM)).map (LeanVM.Guest.B1.Da.dualAt z)
   1 ≤ w.rows.length && w.rows.length ≤ LeanDa.maxRows &&
     w.rows.all (·.length == 2 ^ LeanDa.logM) &&
-    (LeanDa.commitCodewords keccakF w.rows).toList == (LeanVM.Protocol.Digest256.toBytes root).toList &&
+    (LeanDa.commitCodewords keccakF w.rows).toList == (Lanes4.bytes root).toList &&
     w.rows.all fun row => (dual.zip row).foldl (fun acc (v, x) => acc + v * x) 0 == 0
 
 /-- Every raw signature of a kind verifies, and every claim of the kind is held as often as it is
@@ -67,7 +67,7 @@ def held {α W : Type} [BEq α] (children : List Child) (kind : String) (claims 
       claims.count claim ≤ (raws.map (·.1)).count claim +
         (children.map fun ch => (listOf ch).count claim).sum)
 
-def digestEq (a b : Digest256) : Bool := a.toList == b.toList
+def digestEq (a b : Lanes4) : Bool := decide (a = b)
 
 /-- `NodeRelation`'s computable parts, each by name. -/
 def nodeRel (c : Case) : List (String × Bool) :=

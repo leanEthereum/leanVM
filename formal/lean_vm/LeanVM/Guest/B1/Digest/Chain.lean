@@ -12,7 +12,9 @@ module
 public import LeanVM.Guest.B1.Digest.Basic
 public import LeanVM.Guest.B2C.KernelList
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (State keccakF RATE_256 keccak256ToLanes)
 
 /-!
 # `KECCAK` chains, checked by evaluation
@@ -254,7 +256,7 @@ def byteNat (pos v i : ℕ) : ℕ × ℕ :=
 block's last byte. -/
 def padNat (len i : ℕ) : ℕ × ℕ :=
   let a := byteNat len 1 i
-  let b := byteNat (rate * (len / rate + 1) - 1) 0x80 i
+  let b := byteNat (RATE_256 * (len / RATE_256 + 1) - 1) 0x80 i
   (a.1 ^^^ b.1, a.2 ^^^ b.2)
 
 theorem word_xor (a b c d : ℕ) : word (a ^^^ c) (b ^^^ d) = word a b + word c d := by
@@ -271,7 +273,7 @@ theorem word_byteNat (pos v i : ℕ) :
 theorem word_padNat (len i : ℕ) :
     word (padNat len i).1 (padNat len i).2 =
       (if i = len / 16 then byteCell len 1 else 0) +
-        (if i = (rate * (len / rate + 1) - 1) / 16 then byteCell (rate * (len / rate + 1) - 1) 0x80
+        (if i = (RATE_256 * (len / RATE_256 + 1) - 1) / 16 then byteCell (RATE_256 * (len / RATE_256 + 1) - 1) 0x80
           else 0) := by
   rw [padNat, word_xor, word_byteNat, word_byteNat]
 
@@ -296,7 +298,7 @@ theorem padCells_getD (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead l
   unfold padCells xorByte
   rw [getD_modify' _ _ _ _ _ (by rw [List.length_modify]; exact hlen), getD_modify' _ _ _ _ _ hlen,
     hbase]
-  by_cases h1 : len / 16 = i <;> by_cases h2 : (rate * (len / rate + 1) - 1) / 16 = i
+  by_cases h1 : len / 16 = i <;> by_cases h2 : (RATE_256 * (len / RATE_256 + 1) - 1) / 16 = i
   · rw [ite_pos' h2, ite_pos' h1, ite_pos' h1.symm, ite_pos' h2.symm, add_assoc]
   · rw [ite_neg' h2, ite_pos' h1, ite_pos' h1.symm, ite_neg' (Ne.symm h2), add_zero]
   · rw [ite_pos' h2, ite_neg' h1, ite_neg' (Ne.symm h1), ite_pos' h2.symm, zero_add]
@@ -368,9 +370,9 @@ noncomputable def capAt (atoms : List Atom) (k c : ℕ) : Bool :=
 def shapeOk : Bool :=
   (match s.init with | none => true | some st => st.length == 13) &&
   if s.final then
-    s.nb == s.len / rate + 1 && s.len % 16 == 0 && decide (s.len ≤ 16 * s.msg.length) &&
+    s.nb == s.len / RATE_256 + 1 && s.len % 16 == 0 && decide (s.len ≤ 16 * s.msg.length) &&
       (s.msg.drop (s.len / 16)).all Option.isNone
-  else 16 * s.msg.length == rate * s.nb && decide (0 < s.nb)
+  else 16 * s.msg.length == RATE_256 * s.nb && decide (0 < s.nb)
 
 /-- **The checker.** -/
 noncomputable def check (atoms : List Atom) : Bool :=
@@ -557,10 +559,11 @@ open ChainSpec in
 absorbed into the initial state. -/
 theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = true)
     (hfin : s.final = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) {pre : List UInt8} {n : ℕ}
-    (hpre : pre.length = rate * n)
-    (h0 : ∀ c : Fin 13, s.initCell σ c = cellsOfState (absorbChunks n zeroState pre) false c) :
+    (hpre : pre.length = RATE_256 * n)
+    (h0 : ∀ c : Fin 13, s.initCell σ c = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false c) :
     (σ (s.outV (s.nb - 1) 0), σ (s.outV (s.nb - 1) 1)) =
-        digestHalves (keccak256 (pre ++ cellsBytes ((s.vals σ).take (s.len / 16)))) := by
+        digestHalves (keccak256ToLanes
+            ⟨(pre ++ cellsBytes ((s.vals σ).take (s.len / 16))).toArray⟩) := by
   obtain ⟨hs, -⟩ := check_parts h
   have hs' := hs
   simp only [shapeOk, hfin, ↓reduceIte, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq,
@@ -571,17 +574,17 @@ theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = tru
   have hzero := hs'.2.2
   have hvl : (s.vals σ).length = s.msg.length := by simp [vals]
   have hpad : ∀ i, s.pad i = padNat s.len i := fun i => by simp [pad, hfin]
-  have hrate : ∀ k < s.len / rate + 1, ∀ c : Fin 13, c.val < 9 →
+  have hrate : ∀ k < s.len / RATE_256 + 1, ∀ c : Fin 13, c.val < 9 →
       s.I σ k c = s.O σ k c + (padCells (s.vals σ) s.len).getD (17 * k / 2 + c) 0 := by
     intro k hk c hc
     rw [← hnb] at hk
     rw [rate_of_check h hat hk c hc, padCells_getD _ _ (by unfold padRead; rw [hnb] at hk; omega),
       hpad, srcVal_getD]
     rfl
-  have hcap : ∀ k < s.len / rate + 1, ∀ c : Fin 13, 9 ≤ c.val → s.I σ k c = s.O σ k c :=
+  have hcap : ∀ k < s.len / RATE_256 + 1, ∀ c : Fin 13, 9 ≤ c.val → s.I σ k c = s.O σ k c :=
     fun k hk c hc => cap_of_check h hat (by rw [hnb]; exact hk) c hc
-  have hK : ∀ k < s.len / rate + 1,
-      KeccakCellsRelation (s.I σ k) (inLayout k) (s.O σ (k + 1)) (outLayout (s.len / rate + 1) k)
+  have hK : ∀ k < s.len / RATE_256 + 1,
+      KeccakCellsRelation (s.I σ k) (inLayout k) (s.O σ (k + 1)) (outLayout (s.len / RATE_256 + 1) k)
         .all :=
     fun k hk => by rw [← hnb]; exact keccak_of_check h hat (by rw [hnb]; exact hk)
   have hz : ∀ j, s.len ≤ j → (cellsBytes (s.vals σ)).getD j 0 = 0 := by
@@ -595,11 +598,11 @@ theorem chain_final {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = tru
       simp only [vals, List.getElem_map, hn, srcVal, Option.getD_some, cellByte_zero]
     · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [hvl]; exact hl)]
       exact cellByte_zero _
-  have hO0 : s.O σ 0 = cellsOfState (absorbChunks n zeroState pre) false := by
+  have hO0 : s.O σ 0 = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false := by
     funext c; simp only [O, ↓reduceIte]; exact h0 c
   have hlen : s.len ≤ 16 * (s.vals σ).length := by rw [hvl]; exact hle
   have hdig := keccak_final_digest hpre hlen hz hO0 hrate hcap hK
-  have hout : ∀ c : Fin 13, c.val < 2 → s.O σ (s.len / rate + 1) c = σ (s.outV (s.nb - 1) c) :=
+  have hout : ∀ c : Fin 13, c.val < 2 → s.O σ (s.len / RATE_256 + 1) c = σ (s.outV (s.nb - 1) c) :=
     fun c hc => by
       have hpos : 0 < s.nb := by rw [hnb]; exact Nat.succ_pos _
       have hk1 : s.nb - 1 < s.nb := by omega
@@ -617,11 +620,11 @@ open ChainSpec in
 `pre ++` its cells' bytes. -/
 theorem chain_whole {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = true)
     (hfin : s.final = false) (hat : ∀ a ∈ atoms, a.Holds rd σ) {pre : List UInt8} {n : ℕ}
-    (hpre : pre.length = rate * n)
-    (h0 : ∀ c : Fin 13, s.initCell σ c = cellsOfState (absorbChunks n zeroState pre) false c) :
+    (hpre : pre.length = RATE_256 * n)
+    (h0 : ∀ c : Fin 13, s.initCell σ c = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false c) :
     (∀ c : Fin 13, σ (s.outV (s.nb - 1) c) =
-        cellsOfState (absorbChunks (n + s.nb) zeroState (pre ++ cellsBytes (s.vals σ))) false c) ∧
-      (pre ++ cellsBytes (s.vals σ)).length = rate * (n + s.nb) := by
+        cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes (s.vals σ)).toArray⟩) (n + s.nb) 0 State.zero)) false c) ∧
+      (pre ++ cellsBytes (s.vals σ)).length = RATE_256 * (n + s.nb) := by
   obtain ⟨hs, -⟩ := check_parts h
   have hs' := hs
   simp only [shapeOk, hfin, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq,
@@ -640,9 +643,9 @@ theorem chain_whole {s : ChainSpec} {atoms : List Atom} (h : s.check atoms = tru
   have hK : ∀ k < s.nb, KeccakCellsRelation (s.I σ k) (inLayout k) (s.O σ (k + 1)) (outLayout s.nb k)
       .all :=
     fun k hk => keccak_of_check h hat hk
-  have hO0 : s.O σ 0 = cellsOfState (absorbChunks n zeroState pre) false := by
+  have hO0 : s.O σ 0 = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false := by
     funext c; simp only [O, ↓reduceIte]; exact h0 c
-  have hB' : 16 * (s.vals σ).length = rate * s.nb := by rw [hvl]; exact hB
+  have hB' : 16 * (s.vals σ).length = RATE_256 * s.nb := by rw [hvl]; exact hB
   obtain ⟨hw, hl⟩ := keccak_whole hpre hB' hO0 hrate hcap hK
   refine ⟨fun c => ?_, hl⟩
   have : s.O σ s.nb c = σ (s.outV (s.nb - 1) c) := by

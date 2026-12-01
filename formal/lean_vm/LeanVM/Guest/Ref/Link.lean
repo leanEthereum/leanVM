@@ -14,6 +14,8 @@ public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.Renumber
 import LeanVM.Guest.Value.FieldBits
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccak256ToLanes)
+
 /-!
 # Linking a core function to a reference function
 
@@ -476,11 +478,11 @@ def Linked [Coded X] (f : Fn) (r : Func X) : Bool := (infer f r).check f r
 theorem pair_digest (a0 a1 b0 b1 : E) (O : Fin 13 → E)
     (hK : KeccakCellsRelation (cells13 [a0, a1, b0, b1, word 1 0, 0, 0, 0,
       word 9223372036854775808 0, 0, 0, 0, 0]) false O false .all) :
-    (O 0, O 1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) := by
+    (O 0, O 1) = digestHalves (keccak256ToLanes ⟨(cellsBytes [a0, a1, b0, b1]).toArray⟩) := by
   have := (keccak_one (cells := [a0, a1, b0, b1]) (len := 64) (by simp) (by decide)
     (getD_cellsBytes_of_le (by simp))
     (fun c hc ↦ by
-      fin_cases c <;> simp_all [padCells, xorByte, padRead, rate, byteCell, cells13])
+      fin_cases c <;> simp_all [padCells, xorByte, padRead, RATE_256, byteCell, cells13])
     (fun c hc ↦ by fin_cases c <;> simp_all [cells13]) hK).2
   rwa [List.take_of_length_le (by simp)] at this
 

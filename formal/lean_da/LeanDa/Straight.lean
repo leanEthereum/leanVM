@@ -5,7 +5,8 @@ public import LeanDa.WithHash
 import all Init.Data.String.Defs
 public import Mathlib.Data.Set.Finite.List
 public import LeanDa.MerkleM
-public import Common.Duplex.Calls
+import Mathlib.Data.List.GetD
+import EthLib.Cryptography.Proofs.Merkle.RandomOracle.Collision
 
 -- LeanDa/RelCheck.lean
 section
@@ -17,9 +18,9 @@ section
 
 The membership game's check (`relationWith`) commits to the matrix and runs the nonce search. Its
 hash and permutation calls are bounded (`relCalls`, `ksCalls` and the `isWeightBound_` lemmas), and
-the nonce search over the duplex is the selection of the first valid draw among all the root's
-draws (`grindM_eq_grindL`, `membershipChallengeM_eq_grindL`, `run'_drawsL_select`), the form the
-straight-line argument reads (`LeanDa.Straight`).
+the nonce search over the duplexing calls is the selection of the first valid draw among all the
+root's draws (`grindM_eq_grindL`, `membershipChallengeM_eq_grindL`, `run'_drawsL_select`), the
+form the straight-line argument reads (`LeanDa.Straight`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -27,8 +28,10 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common Common.SeedDuplex PqDas
-open Common.Duplex (GSpec hP gaP)
+open OracleComp OracleSpec Common PqDas
+open EthLib.Cryptography.Sponge EthLib.Cryptography.Indifferentiability
+open EthLib.Cryptography.Hash.Keccak (State keccak256Cost IsDuplexCall256 lanes4BytesEquiv)
+open LeanVM.Protocol.Compile (seedInput challengeOf dsPowNonce duplexInput)
 open scoped ENNReal
 
 namespace LeanDa
@@ -57,121 +60,89 @@ end Congr
 
 /-! ## Permutation calls -/
 
-/-- Permutation calls of the verifier's oracles: a hash of `n` bytes `⌊n / 136⌋ + 1`, a direct
-call one. -/
-def rCalls : Rom2.Domain → ℕ
+/-- The verifier's queries counted in permutation calls: a hash its Keccak-256 blocks
+(`keccak256Cost`), a duplexing call one, a coin none. -/
+def rCalls : (DuplexRomSpec ByteArray (Vector UInt8 32) State).Domain → ℕ
   | .inl _ => 0
-  | .inr (.inl m) => m.length / 136 + 1
+  | .inr (.inl m) => keccak256Cost m
   | .inr (.inr _) => 1
 
-theorem isWeightBound_hfEmbed {α : Type} {X : OracleComp Rom2 α} {N : ℕ}
+/-- **The verifier's calls are the game's**: a verifier of `N` permutation calls, moved into the
+game (`duplexRomToGame`), costs at most `N`. -/
+theorem isWeightBound_hfEmbed {α : Type}
+    {X : OracleComp (DuplexRomSpec ByteArray (Vector UInt8 32) State) α} {N : ℕ}
     (h : QueryCostAtMost X rCalls N) :
-    QueryCostAtMost (simulateQ (hfEmbed (Msg := List UInt8) (Dg := DigestBytes) (E := KRest) (C := KCap)) X)
-      permCalls2 N :=
-  isWeightBound_simulateQ _ rCalls permCalls2 (fun t ↦ by
+    WithinDuplexCost keccak256Cost
+      (simulateQ (duplexRomToGame (Msg := ByteArray) (Dg := Vector UInt8 32) (S := State)) X) N :=
+  isWeightBound_simulateQ _ rCalls (duplexQueryCost keccak256Cost) (fun t ↦ by
     rcases t with n | m | x
-    · exact isWeightBound_query permCalls2 (.inl n)
-    · exact isWeightBound_query permCalls2 (.inr (.inl m))
-    · exact isWeightBound_query permCalls2 (.inr (.inr (.inr x)))) h
-
-theorem isWeightBound_advEmbed {α : Type} {X : OracleComp AdvSpec α} {N : ℕ}
-    (h : QueryCostAtMost X permCallsB N) :
-    QueryCostAtMost (simulateQ (advEmbed (Msg := List UInt8) (Dg := DigestBytes) (E := KRest) (C := KCap)) X)
-      permCalls2 N :=
-  isWeightBound_simulateQ _ permCallsB permCalls2 (fun t ↦ by
-    rcases t with n | m | q
-    · exact isWeightBound_query permCalls2 (.inl n)
-    · exact isWeightBound_query permCalls2 (.inr (.inl m))
-    · exact isWeightBound_query permCalls2 (.inr (.inr (.inl q)))) h
-
-theorem isWeightBound_hEmbed2_setup {Crs : Type} (setup : ProbComp Crs) :
-    QueryCostAtMost (simulateQ (hEmbed2 (Msg := List UInt8) (Dg := DigestBytes) (E := KRest) (C := KCap))
-      (liftM setup : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) Crs)) permCalls2 0 := by
-  let w₁ : (unifSpec + roSpec (List UInt8) DigestBytes).Domain → ℕ := fun t ↦ match t with
-    | .inl _ => 0
-    | .inr m => m.length / 136 + 1
-  refine isWeightBound_simulateQ _ w₁ permCalls2 (fun t ↦ ?_)
-    (isWeightBound_liftM_probComp w₁ (fun _ ↦ rfl) setup)
-  rcases t with n | m
-  · exact isWeightBound_query permCalls2 (.inl n)
-  · exact isWeightBound_query permCalls2 (.inr (.inl m))
+    · exact isWeightBound_query (duplexQueryCost keccak256Cost) (.inl (.inl (.inl n)))
+    · exact isWeightBound_query (duplexQueryCost keccak256Cost) (.inl (.inr m))
+    · exact isWeightBound_query (duplexQueryCost keccak256Cost) (.inr x)) h
 
 section ChalWeight
 
-variable {ι : Type} {spec : OracleSpec ι} (w : ι → ℕ) (H : List UInt8 → OracleComp spec Common.DigestBytes)
-  (P : Lanes → OracleComp spec Lanes) (hH : QueryCostAtMost (H membershipLabel) w 1)
+variable {ι : Type} {spec : OracleSpec ι} (w : ι → ℕ) (H : List UInt8 → OracleComp spec (Vector UInt8 32))
+  (P : State → OracleComp spec State) (hH : QueryCostAtMost (H membershipLabel) w 1)
   (hP : ∀ L, QueryCostAtMost (P L) w 1)
 
 include hP in
-theorem isWeightBound_grindM (y : Lanes) : ∀ fuel nonce,
-    QueryCostAtMost (grindMWithHash P y nonce fuel) w fuel
+theorem isWeightBound_grindM (y : State) : ∀ fuel nonce,
+    QueryCostAtMost (grindWith P ⟨y, [], none⟩ nonce fuel) w fuel
   | 0, _ => isWeightBound_pure _ _ _
   | fuel + 1, nonce => by
-    unfold grindMWithHash
+    simp only [grindWith, LeanVM.Protocol.Compile.absorbNonce, LeanVM.Protocol.Compile.absorb,
+      LeanVM.Protocol.Compile.duplex, LeanVM.Protocol.Compile.squeeze,
+      LeanVM.Protocol.Compile.rateScalars, List.length_nil, List.nil_append, bind_assoc,
+      pure_bind]
     refine ((hP _).bind (b := fuel) fun o ↦ ?_).mono (by omega)
     split
     · exact (isWeightBound_pure _ _ 0).mono (Nat.zero_le _)
     · exact isWeightBound_grindM y fuel (nonce + 1)
 
 include hH hP in
-/-- **The nonce search takes at most `nLabels + 1` calls**: the label's hash, the fresh sponge
+/-- **The nonce search takes at most `nLabels + 1` calls**: the label's hash, the seeded sponge
 and one per nonce. -/
-theorem isWeightBound_membershipChallengeM (root : Common.DigestBytes) :
+theorem isWeightBound_membershipChallengeM (root : Vector UInt8 32) :
     QueryCostAtMost (membershipChallengeMWithHash H P root) w (nLabels + 1) := by
-  unfold membershipChallengeMWithHash Sponge.newWith
-  exact (hH.bind fun _ ↦ ((hP _).bind fun _ ↦ isWeightBound_pure _ _ 0).bind fun _ ↦
+  unfold membershipChallengeMWithHash
+  exact (hH.bind fun _ ↦ (hP _).bind fun _ ↦
     isWeightBound_grindM w P hP _ _ _).mono (by simp only [nLabels]; omega)
 
 end ChalWeight
 
-theorem label_calls : membershipLabel.length / 136 + 1 = 1 := by decide +kernel
-
-section ChainW
-
-variable (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
-  (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs
-      Proof rel)
-  (A : CodeBindingAdvB r Crs Proof)
+/-- The label is one block of Keccak-256. -/
+theorem label_calls : keccak256Cost ⟨membershipLabel.toArray⟩ = 1 := by decide +kernel
 
 /-- The permutation calls of the relation's check: at most `2176` per padded row (`128` cells of
 `16` calls and `128` pairs of one). -/
 abbrev relCalls (_r : ℕ) : ℕ := 2176 * maxRows
 
-theorem isWeightBound_advEmbed_A (Q : ℕ) (hQ : QueryCostAtMost (codeBindingGame2 r ps A) permCalls2 Q)
-    (x : Crs) (hx : x ∈ support (simulateQ (hEmbed2 (Msg := List UInt8) (Dg := DigestBytes)
-      (E := KRest) (C := KCap)) (liftM ps.setup : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) Crs))) :
-    QueryCostAtMost (simulateQ (advEmbed (Msg := List UInt8) (Dg := DigestBytes) (E := KRest) (C := KCap))
-      (A ((), x))) permCalls2 Q :=
-  (hQ.of_bind_mem_support hx).of_bind
-
 /-- The permutation calls of the membership game: the adversary's, the challenge's and the relation's check. -/
 abbrev ksCalls (r Q : ℕ) : ℕ := Q + (nLabels + 1 + relCalls r)
-
-end ChainW
 
 /-! ## The nonce search as a selection over the root's draws -/
 
 section Chain2
 
-variable (r : ℕ) {Crs Proof : Type}
-  (A : CodeBindingAdvB r Crs Proof)
-
-theorem duplexP_embH {α : Type} (X : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) α)
-    (hist : List KState) :
-    DuplexP (fun _ _ ↦ True) (simulateQ (embH (Msg := List UInt8) (Dg := DigestBytes) (St := KState)) X) hist := by
+/-- A computation over the hash alone, moved to the verifier's oracles, makes no duplexing call. -/
+theorem duplexP_embH {α : Type} (X : OracleComp (RomSpec ByteArray (Vector UInt8 32)) α)
+    (hist : List State) :
+    DuplexCallsRomP IsDuplexCall256 (simulateQ (romToDuplexRom (S := State)) X) hist
+      (fun _ _ ↦ True) := by
   induction X using OracleComp.inductionOn generalizing hist with
-  | pure a => exact duplexP_pure trivial
+  | pure a => trivial
   | query_bind t k ih =>
     rw [simulateQ_query_bind]
     rcases t with n | m
-    · exact (duplexP_query_bind_other (.inl n) (by simp) _ hist).mpr fun u ↦ ih u hist
-    · exact (duplexP_query_bind_other (.inr (.inl m)) (by simp) _ hist).mpr fun u ↦ ih u hist
+    · exact (duplexCallsRomP_coin_bind n _ hist _).mpr fun u ↦ ih u hist
+    · exact (duplexCallsRomP_hash_bind m _ hist _).mpr fun u ↦ ih u hist
 
-/-! ### The draws and the nonce search agree in the two-oracle model
+/-! ### The draws and the nonce search agree over the duplexing calls
 
 The verifier's part of Wagner's game reads all the draws of the root and selects the challenge
 (`selectChal`); the statement's relation runs the nonce search, which stops at the first valid
-draw. Over the random function `F` the two give the same distribution: the search's calls are the
+draw. Over the random oracles the two give the same distribution: the search's calls are the
 draws' first ones, and the draws past the selected one are never read again
 (`run'_bind_const`). -/
 
@@ -180,7 +151,7 @@ theorem run'_bind_const {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
     [∀ t : hs.Domain, SampleableType (hs.Range t)] {β γ : Type}
     (X : OracleComp (unifSpec + hs) β) (Y : OracleComp (unifSpec + hs) γ) (c : hs.QueryCache) :
     (simulateQ hs.romImpl (X >>= fun _ ↦ Y)).run' c =ᵈ (simulateQ hs.romImpl Y).run' c := by
-  have h := run_bind_bind_comm X Y (fun _ r ↦ pure r) c
+  have h := EthLib.Cryptography.run_bind_bind_comm X Y (fun _ r ↦ pure r) c
   simp only [bind_pure] at h
   rw [StateT.run'_eq, StateT.run'_eq]
   refine (h.map Prod.fst).trans ?_
@@ -208,59 +179,65 @@ theorem run'_bind_congr {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
   exact EvalDistEq.bind_right _ fun p ↦ h p.1 p.2
 
 /-- The draws of a list of nonces from the seeded answer `y`. -/
-def drawsL {m : Type → Type} [Monad m] (P : Lanes → m Lanes) (y : Lanes) (L : List ℕ) :
+def drawsL {m : Type → Type} [Monad m] (P : State → m State) (y : State) (L : List ℕ) :
     m (List Draw) :=
-  L.mapM fun n ↦ drawOfState <$> P (nonceInput y n)
+  L.mapM fun n ↦ drawOfState <$>
+    P (duplexInput ⟨y, [(LeanVM.Protocol.Verifier.eOfNat n, dsPowNonce)], none⟩)
 
 /-- The nonce search over a list of nonces from the seeded answer `y`. -/
-def grindL {m : Type → Type} [Monad m] (P : Lanes → m Lanes) (y : Lanes) : List ℕ → m (Option E)
+def grindL {m : Type → Type} [Monad m] (P : State → m State) (y : State) : List ℕ → m (Option E)
   | [] => pure none
   | n :: L => do
-    let o ← P (nonceInput y n)
-    if powValid (o.get 2) then pure (some (chalOfState o)) else grindL P y L
+    let o ← P (duplexInput ⟨y, [(LeanVM.Protocol.Verifier.eOfNat n, dsPowNonce)], none⟩)
+    if powValid (o.get 2) then pure (some (challengeOf o)) else grindL P y L
 
 /-- The selection over a list of draws: the first valid one's challenge. -/
 def selectList : List Draw → Option E
   | [] => none
   | d :: ds => if powValid d.2.lane then some d.1 else selectList ds
 
-theorem grindM_eq_grindL {m : Type → Type} [Monad m] (P : Lanes → m Lanes) (y : Lanes) :
-    ∀ fuel nonce, grindMWithHash P y nonce fuel = grindL P y (List.range' nonce fuel)
+theorem grindM_eq_grindL {m : Type → Type} [Monad m] [LawfulMonad m] (P : State → m State)
+    (y : State) : ∀ fuel nonce, grindWith P ⟨y, [], none⟩ nonce fuel = grindL P y (List.range' nonce fuel)
   | 0, _ => rfl
   | fuel + 1, nonce => by
-    rw [List.range'_succ, grindMWithHash, grindL, grindM_eq_grindL P y fuel (nonce + 1)]
+    rw [List.range'_succ, grindL, ← grindM_eq_grindL P y fuel (nonce + 1)]
+    simp only [grindWith, LeanVM.Protocol.Compile.absorbNonce, LeanVM.Protocol.Compile.absorb,
+      LeanVM.Protocol.Compile.duplex, LeanVM.Protocol.Compile.squeeze,
+      LeanVM.Protocol.Compile.rateScalars, List.length_nil, List.nil_append, bind_assoc,
+      pure_bind]
+    simp
 
-theorem branchDrawsM_eq_drawsL {m : Type → Type} [Monad m] [LawfulMonad m] (P : Lanes → m Lanes)
-    (y : Lanes) : ∀ js : List (Fin nLabels),
+theorem branchDrawsM_eq_drawsL {m : Type → Type} [Monad m] [LawfulMonad m] (P : State → m State)
+    (y : State) : ∀ js : List (Fin nLabels),
       branchDrawsM P y js = drawsL P y (js.map fun j ↦ j.val - 1)
   | [] => rfl
   | j :: js => by
     rw [branchDrawsM, List.map_cons, drawsL, List.mapM_cons, ← drawsL,
       ← branchDrawsM_eq_drawsL P y js]
     simp only [bind_map_left]
+    rfl
 
 theorem branchIdx_map (n : ℕ) :
-    (Common.SeedDuplex.branchIdx (n + 1)).map (fun j : Fin (n + 1) ↦ j.val - 1) = List.range' 0 n := by
-  refine List.ext_getElem (by simp [Common.SeedDuplex.branchIdx_length]) fun i h1 h2 ↦ ?_
-  rw [List.getElem_map, Common.SeedDuplex.branchIdx_getElem, List.getElem_range']
-  simp
+    (SeededDuplex.branchIdx (n + 1)).map (fun j : Fin (n + 1) ↦ j.val - 1) = List.range' 0 n := by
+  refine List.ext_getElem (by simp [SeededDuplex.branchIdx]) fun i h1 h2 ↦ ?_
+  simp [SeededDuplex.branchIdx]
 
 theorem membershipChallengeVecM_eq_drawsL {m : Type → Type} [Monad m] [LawfulMonad m]
-    (H : List UInt8 → m Common.DigestBytes) (P : Lanes → m Lanes) (root : Common.DigestBytes) :
+    (H : List UInt8 → m (Vector UInt8 32)) (P : State → m State) (root : Vector UInt8 32) :
     membershipChallengeVecM H P root = (do
       let iv ← H membershipLabel
-      let s ← Sponge.newWith P iv root
-      let zs ← drawsL P s.state (List.range' 0 nonceCount)
-      pure (drawsVec (drawOfState s.state :: zs))) := by
+      let y ← P (seedInput (lanes4BytesEquiv.symm iv) (lanes4BytesEquiv.symm root))
+      let zs ← drawsL P y (List.range' 0 nonceCount)
+      pure (drawsVec (drawOfState y :: zs))) := by
   unfold membershipChallengeVecM
   simp only [branchDrawsM_eq_drawsL, branchIdx_map]
 
-theorem membershipChallengeM_eq_grindL {m : Type → Type} [Monad m]
-    (H : List UInt8 → m Common.DigestBytes) (P : Lanes → m Lanes) (root : Common.DigestBytes) :
+theorem membershipChallengeM_eq_grindL {m : Type → Type} [Monad m] [LawfulMonad m]
+    (H : List UInt8 → m (Vector UInt8 32)) (P : State → m State) (root : Vector UInt8 32) :
     membershipChallengeMWithHash H P root = (do
       let iv ← H membershipLabel
-      let s ← Sponge.newWith P iv root
-      grindL P s.state (List.range' 0 nonceCount)) := by
+      let y ← P (seedInput (lanes4BytesEquiv.symm iv) (lanes4BytesEquiv.symm root))
+      grindL P y (List.range' 0 nonceCount)) := by
   unfold membershipChallengeMWithHash
   simp only [grindM_eq_grindL]
 
@@ -286,12 +263,15 @@ theorem selectChal_drawsVec (d0 : Draw) (zs : List Draw) (hz : zs.length = nonce
       rw [selectFrom, hd, List.drop_eq_getElem_cons hn, selectList, ih (nonce + 1) (by omega)]
   exact key nonceCount 0 (by omega)
 
-/-- **The draws then their selection, or the nonce search**, over the random function `F`. -/
-theorem run'_drawsL_select {β : Type} (y : Lanes) (K : Option E → OracleComp Rom2 β) :
-    ∀ (L : List ℕ) (c : Cache2),
-      (simulateQ (hfSpec (List UInt8) DigestBytes KState).romImpl
-          (drawsL pR y L >>= fun zs ↦ K (selectList zs))).run' c =ᵈ
-        (simulateQ (hfSpec (List UInt8) DigestBytes KState).romImpl (grindL pR y L >>= K)).run' c
+/-- **The draws then their selection, or the nonce search**, over the random oracles. -/
+theorem run'_drawsL_select {β : Type} (y : State)
+    (K : Option E → OracleComp (DuplexRomSpec ByteArray (Vector UInt8 32) State) β) :
+    ∀ (L : List ℕ) (c : (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache),
+      (simulateQ (DuplexOracleSpec ByteArray (Vector UInt8 32) State).romImpl
+          (drawsL (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) y L >>= fun zs ↦
+            K (selectList zs))).run' c =ᵈ
+        (simulateQ (DuplexOracleSpec ByteArray (Vector UInt8 32) State).romImpl
+          (grindL (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) y L >>= K)).run' c
   | [], c => by simp [drawsL, grindL, selectList]
   | n :: L, c => by
     rw [drawsL, List.mapM_cons, ← drawsL]
@@ -344,11 +324,11 @@ namespace LeanDa
 /-! ## The digests an input carries -/
 
 /-- Block `t` of a string: its bytes `32 t … 32 t + 31`, as a digest. -/
-def chunkAt (b : List UInt8) (t : ℕ) : Common.DigestBytes := Vector.ofFn fun i : Fin 32 ↦ b.getD (32 * t + i) 0
+def chunkAt (b : List UInt8) (t : ℕ) : Vector UInt8 32 := Vector.ofFn fun i : Fin 32 ↦ b.getD (32 * t + i) 0
 
 /-- **The digests a hash input carries**: its 32-byte blocks, for the inputs of `64` bytes (a
 node's two children) and `2048` bytes (a row's leaf, its `64` cell digests). -/
-def chunks (b : List UInt8) : Finset Common.DigestBytes :=
+def chunks (b : List UInt8) : Finset (Vector UInt8 32) :=
   if b.length = 64 ∨ b.length = 2048 then (Finset.range (b.length / 32)).image (chunkAt b) else ∅
 
 theorem card_chunks_le (b : List UInt8) : (chunks b).card ≤ 64 := by
@@ -360,14 +340,14 @@ theorem card_chunks_le (b : List UInt8) : (chunks b).card ≤ 64 := by
     omega
   · simp
 
-theorem chunkAt_append_left (a : Common.DigestBytes) (l : List UInt8) : chunkAt (a.toList ++ l) 0 = a := by
+theorem chunkAt_append_left (a : Vector UInt8 32) (l : List UInt8) : chunkAt (a.toList ++ l) 0 = a := by
   apply Vector.ext
   intro i hi
   simp only [chunkAt, Vector.getElem_ofFn, Nat.mul_zero, Nat.zero_add]
   rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_append_left (by simpa using hi),
     Vector.getElem_toList]
 
-theorem chunkAt_append_succ (a : Common.DigestBytes) (l : List UInt8) (t : ℕ) :
+theorem chunkAt_append_succ (a : Vector UInt8 32) (l : List UInt8) (t : ℕ) :
     chunkAt (a.toList ++ l) (t + 1) = chunkAt l t := by
   apply Vector.ext
   intro i hi
@@ -378,42 +358,42 @@ theorem chunkAt_append_succ (a : Common.DigestBytes) (l : List UInt8) (t : ℕ) 
   simp only [Vector.length_toList]
   omega
 
-theorem chunkAt_pairBytes_zero (a b : Common.DigestBytes) : chunkAt (pairBytes a b) 0 = a :=
+theorem chunkAt_pairBytes_zero (a b : Vector UInt8 32) : chunkAt (pairBytes a b) 0 = a :=
   chunkAt_append_left a _
 
-theorem chunkAt_pairBytes_one (a b : Common.DigestBytes) : chunkAt (pairBytes a b) 1 = b := by
+theorem chunkAt_pairBytes_one (a b : Vector UInt8 32) : chunkAt (pairBytes a b) 1 = b := by
   rw [pairBytes, chunkAt_append_succ, ← List.append_nil b.toList, chunkAt_append_left]
 
-theorem mem_chunks_pairBytes_left (a b : Common.DigestBytes) : a ∈ chunks (pairBytes a b) := by
+theorem mem_chunks_pairBytes_left (a b : Vector UInt8 32) : a ∈ chunks (pairBytes a b) := by
   unfold chunks
   rw [ite_eq_left (Or.inl (length_pairBytes a b))]
   exact Finset.mem_image.mpr ⟨0, by simp [length_pairBytes], chunkAt_pairBytes_zero a b⟩
 
-theorem mem_chunks_pairBytes_right (a b : Common.DigestBytes) : b ∈ chunks (pairBytes a b) := by
+theorem mem_chunks_pairBytes_right (a b : Vector UInt8 32) : b ∈ chunks (pairBytes a b) := by
   unfold chunks
   rw [ite_eq_left (Or.inl (length_pairBytes a b))]
   exact Finset.mem_image.mpr ⟨1, by simp [length_pairBytes], chunkAt_pairBytes_one a b⟩
 
 /-! ## The inputs of a Merkle tree -/
 
-variable (f : List UInt8 → Common.DigestBytes)
+variable (f : List UInt8 → Vector UInt8 32)
 
 /-- **The inputs a Merkle tree of depth `d` over the leaves `L` hashes**, level by level. -/
-def merkleIn : ℕ → (ℕ → Common.DigestBytes) → Set (List UInt8)
+def merkleIn : ℕ → (ℕ → Vector UInt8 32) → Set (List UInt8)
   | 0, _ => ∅
   | d + 1, L => {a | ∃ i < 2 ^ d, a = pairBytes (L (2 * i)) (L (2 * i + 1))} ∪ merkleIn d (upWithHash f L)
 
-theorem merkleIn_succ (d : ℕ) (L : ℕ → Common.DigestBytes) :
+theorem merkleIn_succ (d : ℕ) (L : ℕ → Vector UInt8 32) :
     merkleIn f (d + 1) L =
       {a | ∃ i < 2 ^ d, a = pairBytes (L (2 * i)) (L (2 * i + 1))} ∪ merkleIn f d (upWithHash f L) := rfl
 
-theorem pair_mem_merkleIn (d : ℕ) (L : ℕ → Common.DigestBytes) (i : ℕ) (hi : i < 2 ^ d) :
+theorem pair_mem_merkleIn (d : ℕ) (L : ℕ → Vector UInt8 32) (i : ℕ) (hi : i < 2 ^ d) :
     pairBytes (L (2 * i)) (L (2 * i + 1)) ∈ merkleIn f (d + 1) L :=
   Or.inl ⟨i, hi, rfl⟩
 
 /-- **The tree depends on the hash only on its inputs**, and on the leaves only on its own. -/
-theorem merkleIn_congr (f' : List UInt8 → Common.DigestBytes) (d : ℕ) :
-    ∀ L L' : ℕ → Common.DigestBytes, (∀ i < 2 ^ d, L i = L' i) → (∀ a ∈ merkleIn f d L, f a = f' a) →
+theorem merkleIn_congr (f' : List UInt8 → Vector UInt8 32) (d : ℕ) :
+    ∀ L L' : ℕ → Vector UInt8 32, (∀ i < 2 ^ d, L i = L' i) → (∀ a ∈ merkleIn f d L, f a = f' a) →
       merkleIn f' d L' = merkleIn f d L ∧ merkleRootWithHash f' d L' = merkleRootWithHash f d L := by
   induction d with
   | zero =>
@@ -437,7 +417,7 @@ theorem merkleIn_congr (f' : List UInt8 → Common.DigestBytes) (d : ℕ) :
     · rintro ⟨i, hi, rfl⟩; exact ⟨i, hi, by rw [(hL2 i hi).1, (hL2 i hi).2]⟩
 
 /-- **A leaf is the root or a digest an input carries.** -/
-theorem leaf_mem (d : ℕ) (L : ℕ → Common.DigestBytes) (i : ℕ) (hi : i < 2 ^ d) :
+theorem leaf_mem (d : ℕ) (L : ℕ → Vector UInt8 32) (i : ℕ) (hi : i < 2 ^ d) :
     L i = merkleRootWithHash f d L ∨ ∃ b ∈ merkleIn f d L, L i ∈ chunks b := by
   rcases d with _ | d
   · obtain rfl : i = 0 := by simpa using hi
@@ -449,7 +429,7 @@ theorem leaf_mem (d : ℕ) (L : ℕ → Common.DigestBytes) (i : ℕ) (hi : i < 
 
 /-- **An input hashes to the root or to a digest an input carries.** -/
 theorem merkleIn_parent (d : ℕ) :
-    ∀ (L : ℕ → Common.DigestBytes) (a : List UInt8), a ∈ merkleIn f d L →
+    ∀ (L : ℕ → Vector UInt8 32) (a : List UInt8), a ∈ merkleIn f d L →
       f a = merkleRootWithHash f d L ∨ ∃ b ∈ merkleIn f d L, f a ∈ chunks b := by
   induction d with
   | zero => intro L a ha; exact ha.elim
@@ -467,7 +447,7 @@ variable {f}
 
 /-- **Two trees of one root over an injective hash have the same leaves.** -/
 theorem merkleRoot_inj {S : Set (List UInt8)} (hinj : Set.InjOn f S) (d : ℕ) :
-    ∀ L L' : ℕ → Common.DigestBytes, merkleIn f d L ⊆ S → merkleIn f d L' ⊆ S →
+    ∀ L L' : ℕ → Vector UInt8 32, merkleIn f d L ⊆ S → merkleIn f d L' ⊆ S →
       merkleRootWithHash f d L = merkleRootWithHash f d L' → ∀ i < 2 ^ d, L i = L' i := by
   induction d with
   | zero =>
@@ -488,7 +468,7 @@ theorem merkleRoot_inj {S : Set (List UInt8)} (hinj : Set.InjOn f S) (d : ℕ) :
 variable (f)
 
 /-- The inputs a climb hashes, as a set. -/
-def walkIn : ℕ → Common.DigestBytes → List Common.DigestBytes → Set (List UInt8)
+def walkIn : ℕ → Vector UInt8 32 → List (Vector UInt8 32) → Set (List UInt8)
   | _, _, [] => ∅
   | idx, node, s :: rest =>
     insert (if idx % 2 = 0 then pairBytes node s else pairBytes s node)
@@ -497,8 +477,8 @@ def walkIn : ℕ → Common.DigestBytes → List Common.DigestBytes → Set (Lis
 variable {f}
 
 /-- **A climb that reaches a tree's root over an injective hash starts at the tree's leaf.** -/
-theorem walk_eq_leaf {S : Set (List UInt8)} (hinj : Set.InjOn f S) (path : List Common.DigestBytes) :
-    ∀ (d : ℕ) (L : ℕ → Common.DigestBytes) (idx : ℕ) (leaf : Common.DigestBytes), path.length = d → idx < 2 ^ d →
+theorem walk_eq_leaf {S : Set (List UInt8)} (hinj : Set.InjOn f S) (path : List (Vector UInt8 32)) :
+    ∀ (d : ℕ) (L : ℕ → Vector UInt8 32) (idx : ℕ) (leaf : Vector UInt8 32), path.length = d → idx < 2 ^ d →
       walkIn f idx leaf path ⊆ S → merkleIn f d L ⊆ S → walk f idx leaf path = merkleRootWithHash f d L →
         leaf = L idx := by
   induction path with
@@ -526,7 +506,7 @@ theorem walk_eq_leaf {S : Set (List UInt8)} (hinj : Set.InjOn f S) (path : List 
 variable (f)
 
 /-- A climb's inputs along two paths in turn. -/
-theorem walkIn_append : ∀ (l₁ l₂ : List Common.DigestBytes) (idx : ℕ) (node : Common.DigestBytes),
+theorem walkIn_append : ∀ (l₁ l₂ : List (Vector UInt8 32)) (idx : ℕ) (node : Vector UInt8 32),
     walkIn f idx node (l₁ ++ l₂) =
       walkIn f idx node l₁ ∪ walkIn f (idx / 2 ^ l₁.length) (walk f idx node l₁) l₂
   | [], l₂, idx, node => by simp [walkIn, walk]
@@ -535,7 +515,7 @@ theorem walkIn_append : ∀ (l₁ l₂ : List Common.DigestBytes) (idx : ℕ) (n
       pow_succ', Nat.div_div_eq_div_mul, Set.insert_union]
 
 /-- A climb's inputs read the index's low bits only, one per sibling. -/
-theorem walkIn_mod : ∀ (path : List Common.DigestBytes) (idx : ℕ) (node : Common.DigestBytes),
+theorem walkIn_mod : ∀ (path : List (Vector UInt8 32)) (idx : ℕ) (node : Vector UInt8 32),
     walkIn f idx node path = walkIn f (idx % 2 ^ path.length) node path
   | [], _, _ => rfl
   | s :: rest, idx, node => by
@@ -585,7 +565,7 @@ theorem cellLeaves_eq (c : Fin (r * 128) → Cell) (i j : ℕ) :
     cellLeavesWithHash f c i j = f (cellBytes (paddedCell c i j)) := rfl
 
 /-- **The commitment depends on the hash only on its inputs.** -/
-theorem commitIn_congr (f' : List UInt8 → Common.DigestBytes) (c : Fin (r * 128) → Cell)
+theorem commitIn_congr (f' : List UInt8 → Vector UInt8 32) (c : Fin (r * 128) → Cell)
     (h : ∀ a ∈ commitIn f c, f a = f' a) :
     commitIn f' c = commitIn f c ∧ commitCellsWithHash f' c = commitCellsWithHash f c := by
   have hblob : ∀ i < maxRows,
@@ -725,11 +705,11 @@ end Commit
 
 section Partial
 
-variable {g : List UInt8 → Option Common.DigestBytes} (hg : ∀ a u, g a = some u → u = f a)
+variable {g : List UInt8 → Option (Vector UInt8 32)} (hg : ∀ a u, g a = some u → u = f a)
 include hg
 
-theorem upM_some (Lm : ℕ → Option Common.DigestBytes) (L : ℕ → Common.DigestBytes) (hL : ∀ i u, Lm i = some u → u = L i)
-    (i : ℕ) (v : Common.DigestBytes) (hv : upMWithHash g Lm i = some v) :
+theorem upM_some (Lm : ℕ → Option (Vector UInt8 32)) (L : ℕ → Vector UInt8 32) (hL : ∀ i u, Lm i = some u → u = L i)
+    (i : ℕ) (v : Vector UInt8 32) (hv : upMWithHash g Lm i = some v) :
     v = upWithHash f L i ∧ Lm (2 * i) ≠ none ∧ Lm (2 * i + 1) ≠ none ∧
       g (pairBytes (L (2 * i)) (L (2 * i + 1))) ≠ none := by
   simp only [upMWithHash, Option.bind_eq_bind', Option.bind_eq_some_iff] at hv
@@ -738,7 +718,7 @@ theorem upM_some (Lm : ℕ → Option Common.DigestBytes) (L : ℕ → Common.Di
   exact ⟨hg _ _ hab, by simp [ha], by simp [hb], by simp [hab]⟩
 
 theorem merkleRootM_some (d : ℕ) :
-    ∀ (Lm : ℕ → Option Common.DigestBytes) (L : ℕ → Common.DigestBytes), (∀ i u, Lm i = some u → u = L i) →
+    ∀ (Lm : ℕ → Option (Vector UInt8 32)) (L : ℕ → Vector UInt8 32), (∀ i u, Lm i = some u → u = L i) →
       ∀ v, merkleRootMWithHash g d Lm = some v →
         v = merkleRootWithHash f d L ∧ (∀ i < 2 ^ d, Lm i ≠ none) ∧ ∀ a ∈ merkleIn f d L, g a ≠ none := by
   induction d with
@@ -769,7 +749,7 @@ theorem merkleRootM_some (d : ℕ) :
 
 /-- **A commitment over a partial hash that returns** returns the pure commitment, its inputs in
 the hash's domain. -/
-theorem commitCellsM_some {r : ℕ} (c : Fin (r * 128) → Cell) (v : Common.DigestBytes)
+theorem commitCellsM_some {r : ℕ} (c : Fin (r * 128) → Cell) (v : Vector UInt8 32)
     (hv : commitCellsMWithHash g c = some v) :
     v = commitCellsWithHash f c ∧ ∀ a ∈ commitIn f c, g a ≠ none := by
   have hblob : ∀ i u, blobRootMWithHash g c i = some u →
@@ -793,8 +773,8 @@ theorem commitCellsM_some {r : ℕ} (c : Fin (r * 128) → Cell) (v : Common.Dig
   · exact htop a ha
   · simp [hv]
 
-theorem walkM_some (path : List Common.DigestBytes) :
-    ∀ (idx : ℕ) (node v : Common.DigestBytes), walkMWithHash g idx node path = some v →
+theorem walkM_some (path : List (Vector UInt8 32)) :
+    ∀ (idx : ℕ) (node v : Vector UInt8 32), walkMWithHash g idx node path = some v →
       v = walk f idx node path ∧ ∀ a ∈ walkIn f idx node path, g a ≠ none := by
   induction path with
   | nil =>
@@ -815,7 +795,7 @@ theorem walkM_some (path : List Common.DigestBytes) :
 
 /-- **An opening's check over a partial hash that returns** returns the pure check, its inputs
 in the hash's domain. -/
-theorem verifyCellM_some {r : ℕ} (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening)
+theorem verifyCellM_some {r : ℕ} (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening)
     (b : Bool) (hb : verifyCellMWithHash g r com p x τ = some b) :
     b = verifyCell f r com p x τ ∧ ∀ a ∈ verifyIn f p x τ, g a ≠ none := by
   simp only [verifyCellMWithHash, Option.bind_eq_bind', Option.pure_def, Option.bind_eq_some_iff, Option.some.injEq] at hb
@@ -844,12 +824,14 @@ section
 /-!
 # The straight-line world and its bad events
 
-The world of the straight-line proof of the membership test's soundness (`LeanDa.Straight`): `H` and the draws `G`
-two lazily sampled random oracles, `G` on a root and a label (`GSpec`, the duplex lemma's world).
-Its caches are **good** (`Good`) when `H` is injective on its cached inputs and, for every root
-`d` and the draw the nonce search would select so far (`FirstValid`: the first cached nonce's draw
-with a valid proof of work), every matrix whose commitment's inputs are all cached, which commits
-to `d` and passes the membership test on its challenge, is a codeword.
+The world of the straight-line proof of the membership test's soundness (`LeanDa.Straight`): the
+seeded duplex's simulated world (EthLib's `SeededDuplex.ChallengeSpec`, run by VCVio's
+`SecretEncoding.idealImpl`): coins, `H` and the draws two lazily sampled random oracles, `H` on
+bytes and the draws on a root and a label, in a split cache (`GCache`: `H`'s part, then the
+draws'). Its caches are **good** (`Good`) when `H` is injective on its cached inputs and, for
+every root `d` and the draw the nonce search would select so far (`FirstValid`: the first cached
+nonce's draw with a valid proof of work), every matrix whose commitment's inputs are all cached,
+which commits to `d` and passes the membership test on its challenge, is a codeword.
 
 * **A fresh answer of `H` keeps a cache good** unless it collides with a cached answer, is a
   digest a cached input or the query carries (`chunks`), or is a root a draw is cached for
@@ -877,8 +859,8 @@ his membership test's soundness.
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common Common.SeedDuplex MeasureTheory PqDas
-open Common.Duplex (GSpec hP gaP)
+open OracleComp OracleSpec Common MeasureTheory PqDas
+open EthLib.Cryptography.Sponge.SeededDuplex (ChallengeSpec challengeQuery oracleChallenges)
 open scoped ENNReal
 
 namespace LeanDa
@@ -886,26 +868,33 @@ namespace LeanDa
 /-! ## The world -/
 
 /-- **The straight-line world's oracles**: coins, `H`, and the challenges as a random oracle of
-the draws, one per root and label (`GSpec`, the duplex lemma's world). -/
-abbrev GW := GSpec (List UInt8) DigestBytes Common.DigestBytes Draw nLabels
+the draws, one per root and label (the seeded duplex's simulated world). -/
+abbrev GW := ChallengeSpec ByteArray (Vector UInt8 32) (Vector UInt8 32) Draw nLabels
 
-/-- Its cache. -/
-abbrev GCache := GW.QueryCache
+/-- Its cache, split: `H`'s part, then the draws'. -/
+abbrev GCache := SecretEncoding.SplitCache (ByteArray →ₒ Vector UInt8 32) (Vector UInt8 32 × Fin nLabels) Draw
+
+/-- The world's oracles, lazily sampled in the split cache. -/
+noncomputable abbrev gImpl : QueryImpl GW (StateT GCache ProbComp) :=
+  SecretEncoding.idealImpl (ByteArray →ₒ Vector UInt8 32) (Vector UInt8 32 × Fin nLabels) Draw
+
+/-- `H` among coins and `H`, moved to the world. -/
+abbrev embG := (ByteArray →ₒ Vector UInt8 32).withDerivationsLift (Vector UInt8 32 × Fin nLabels) Draw
 
 /-- The hash function of a cache: its cached answers, `default` elsewhere. -/
-def fOf (c : GCache) (a : List UInt8) : Common.DigestBytes := (c (.inl a)).getD default
+def fOf (c : GCache) (a : List UInt8) : Vector UInt8 32 := (c.1 ⟨a.toArray⟩).getD default
 
 /-- The inputs of `H` a cache holds. -/
-def domH (c : GCache) : Set (List UInt8) := {a | c (.inl a) ≠ none}
+def domH (c : GCache) : Set (List UInt8) := {a | c.1 ⟨a.toArray⟩ ≠ none}
 
 /-- The roots a cache holds a draw of. -/
-def domG (c : GCache) : Set Common.DigestBytes := {d | ∃ j, c (.inr (d, j)) ≠ none}
+def domG (c : GCache) : Set (Vector UInt8 32) := {d | ∃ j, c.2 (d, j) ≠ none}
 
 /-- **The draw the nonce search would select so far**: label `j` of root `d`, a nonce's, is
 cached with a valid proof of work, and no earlier nonce's cached draw has one. -/
-def FirstValid (c : GCache) (d : Common.DigestBytes) (j : Fin nLabels) (x : Draw) : Prop :=
-  j.val ≠ 0 ∧ c (.inr (d, j)) = some x ∧ powValid x.2.lane = true ∧
-    ∀ i : Fin nLabels, i.val ≠ 0 → i.val < j.val → ∀ y, c (.inr (d, i)) = some y →
+def FirstValid (c : GCache) (d : Vector UInt8 32) (j : Fin nLabels) (x : Draw) : Prop :=
+  j.val ≠ 0 ∧ c.2 (d, j) = some x ∧ powValid x.2.lane = true ∧
+    ∀ i : Fin nLabels, i.val ≠ 0 → i.val < j.val → ∀ y, c.2 (d, i) = some y →
       powValid y.2.lane = false
 
 /-- **A good cache**: `H` injective on its cached inputs, and for every root and the draw the
@@ -916,62 +905,70 @@ def Good (r : ℕ) (c : GCache) : Prop :=
     ∀ w : Fin (r * 128) → Cell, commitIn (fOf c) w ⊆ domH c → commitCellsWithHash (fOf c) w = d →
       membershipCheck x.1 w = true → w ∈ (leanDaErasureCode r).code
 
-theorem good_empty (r : ℕ) : Good r ∅ :=
+theorem good_empty (r : ℕ) : Good r (∅, ∅) :=
   ⟨fun a ha ↦ (ha rfl).elim, fun _ _ _ h ↦ absurd h.2.1 (by simp)⟩
 
-theorem fOf_of_mem {c : GCache} {a : List UInt8} {u : Common.DigestBytes} (h : c (.inl a) = some u) :
-    fOf c a = u := by simp [fOf, h]
+theorem fOf_of_mem {c : GCache} {a : List UInt8} {u : Vector UInt8 32}
+    (h : c.1 ⟨a.toArray⟩ = some u) : fOf c a = u := by simp [fOf, h]
+
+/-- A cache with a fresh answer `u` of `H` at `a`. -/
+def insertH (c : GCache) (a : List UInt8) (u : Vector UInt8 32) : GCache :=
+  (c.1.cacheQuery ⟨a.toArray⟩ u, c.2)
+
+/-- A cache with a fresh draw `x` at the root and label `e`. -/
+def insertG (c : GCache) (e : Vector UInt8 32 × Fin nLabels) (x : Draw) : GCache :=
+  (c.1, c.2.cacheQuery e x)
+
+/-- Every message is a list's bytes. -/
+theorem exists_bytes_eq (m : ByteArray) : ∃ a : List UInt8, m = ⟨a.toArray⟩ :=
+  ⟨m.data.toList, by cases m; simp⟩
 
 section Insert
 
 variable (c : GCache)
 
-theorem gcache_inl_inl (a b : List UInt8) (u : Common.DigestBytes) :
-    (c.cacheQuery (.inl a) u) (.inl b) = if b = a then some u else c (.inl b) := by
+theorem gcache_inl_inl (a b : List UInt8) (u : Vector UInt8 32) :
+    (insertH c a u).1 ⟨b.toArray⟩ = if b = a then some u else c.1 ⟨b.toArray⟩ := by
   by_cases h : b = a
-  · subst h; simp
-  · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using h)]; simp [h]
+  · subst h; simp [insertH]
+  · have hne : (⟨b.toArray⟩ : ByteArray) ≠ ⟨a.toArray⟩ := by simpa using h
+    rw [insertH, QueryCache.cacheQuery_of_ne _ _ hne]; simp [h]
 
-theorem gcache_inl_inr (a : List UInt8) (u : Common.DigestBytes) (e : Common.DigestBytes × Fin nLabels) :
-    (c.cacheQuery (.inl a) u) (.inr e) = c (.inr e) :=
-  QueryCache.cacheQuery_of_ne _ _ (by simp)
+theorem gcache_inl_inr (a : List UInt8) (u : Vector UInt8 32) :
+    (insertH c a u).2 = c.2 := rfl
 
-theorem gcache_inr_inr (e e' : Common.DigestBytes × Fin nLabels) (x : Draw) :
-    (c.cacheQuery (.inr e) x) (.inr e') = if e' = e then some x else c (.inr e') := by
+theorem gcache_inr_inr (e e' : Vector UInt8 32 × Fin nLabels) (x : Draw) :
+    (insertG c e x).2 e' = if e' = e then some x else c.2 e' := by
   by_cases h : e' = e
-  · subst h; simp
-  · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using h)]; simp [h]
+  · subst h; simp [insertG]
+  · rw [insertG, QueryCache.cacheQuery_of_ne _ _ h]; simp [h]
 
-theorem fOf_insertH (a : List UInt8) (u : Common.DigestBytes) (b : List UInt8) :
-    fOf (c.cacheQuery (.inl a) u) b = if b = a then u else fOf c b := by
+theorem fOf_insertH (a : List UInt8) (u : Vector UInt8 32) (b : List UInt8) :
+    fOf (insertH c a u) b = if b = a then u else fOf c b := by
   simp only [fOf, gcache_inl_inl]
   split_ifs <;> rfl
 
-theorem domH_insertH (a : List UInt8) (u : Common.DigestBytes) :
-    domH (c.cacheQuery (.inl a) u) = insert a (domH c) := by
+theorem domH_insertH (a : List UInt8) (u : Vector UInt8 32) :
+    domH (insertH c a u) = insert a (domH c) := by
   ext b
   simp only [domH, Set.mem_ofPred_eq, Set.mem_insert_iff, gcache_inl_inl]
   by_cases h : b = a <;> simp [h]
 
-theorem domG_insertH (a : List UInt8) (u : Common.DigestBytes) :
-    domG (c.cacheQuery (.inl a) u) = domG c := by
-  ext d; simp [domG]
+theorem domG_insertH (a : List UInt8) (u : Vector UInt8 32) :
+    domG (insertH c a u) = domG c := rfl
 
-theorem firstValid_insertH (a : List UInt8) (u : Common.DigestBytes) (d : Common.DigestBytes)
+theorem firstValid_insertH (a : List UInt8) (u : Vector UInt8 32) (d : Vector UInt8 32)
     (j : Fin nLabels) (x : Draw) :
-    FirstValid (c.cacheQuery (.inl a) u) d j x ↔ FirstValid c d j x := by
-  simp only [FirstValid, gcache_inl_inr]
+    FirstValid (insertH c a u) d j x ↔ FirstValid c d j x := Iff.rfl
 
-theorem fOf_insertG (e : Common.DigestBytes × Fin nLabels) (x : Draw) :
-    fOf (c.cacheQuery (.inr e) x) = fOf c := by
-  funext a; simp [fOf]
+theorem fOf_insertG (e : Vector UInt8 32 × Fin nLabels) (x : Draw) :
+    fOf (insertG c e x) = fOf c := rfl
 
-theorem domH_insertG (e : Common.DigestBytes × Fin nLabels) (x : Draw) :
-    domH (c.cacheQuery (.inr e) x) = domH c := by
-  ext a; simp [domH]
+theorem domH_insertG (e : Vector UInt8 32 × Fin nLabels) (x : Draw) :
+    domH (insertG c e x) = domH c := rfl
 
-theorem domG_insertG (e : Common.DigestBytes × Fin nLabels) (x : Draw) :
-    domG (c.cacheQuery (.inr e) x) = insert e.1 (domG c) := by
+theorem domG_insertG (e : Vector UInt8 32 × Fin nLabels) (x : Draw) :
+    domG (insertG c e x) = insert e.1 (domG c) := by
   ext d
   simp only [domG, Set.mem_ofPred_eq, Set.mem_insert_iff, gcache_inr_inr]
   constructor
@@ -989,10 +986,10 @@ end Insert
 
 /-- **A fresh answer of `H` keeps a cache good** unless it collides with a cached answer, is a
 digest the query or a cached input carries, or is a root a draw is cached for. -/
-theorem good_insertH {r : ℕ} {c : GCache} (hc : Good r c) {a : List UInt8} (ha : c (.inl a) = none)
-    {u : Common.DigestBytes} (hran : ∀ b ∈ domH c, fOf c b ≠ u)
+theorem good_insertH {r : ℕ} {c : GCache} (hc : Good r c) {a : List UInt8}
+    (ha : c.1 ⟨a.toArray⟩ = none) {u : Vector UInt8 32} (hran : ∀ b ∈ domH c, fOf c b ≠ u)
     (hch : ∀ b, (b = a ∨ b ∈ domH c) → u ∉ chunks b) (hG : u ∉ domG c) :
-    Good r (c.cacheQuery (.inl a) u) := by
+    Good r (insertH c a u) := by
   have haD : a ∉ domH c := fun h ↦ h ha
   refine ⟨?_, ?_⟩
   · rw [domH_insertH]
@@ -1010,7 +1007,7 @@ theorem good_insertH {r : ℕ} {c : GCache} (hc : Good r c) {a : List UInt8} (ha
       exact hc.1 (m₁.resolve_left h1) (m₂.resolve_left h2) he
   · intro d j x hd w hw hroot hcheck
     rw [firstValid_insertH] at hd
-    set f' := fOf (c.cacheQuery (.inl a) u)
+    set f' := fOf (insertH c a u)
     have hnot : a ∉ commitIn f' w := by
       intro hmem
       have hfa : f' a = u := by simp [f', fOf_insertH]
@@ -1036,20 +1033,20 @@ theorem good_insertH {r : ℕ} {c : GCache} (hc : Good r c) {a : List UInt8} (ha
 
 /-- The condition under which a fresh draw is the one the nonce search would select so far: a
 nonce's, with a valid proof of work, and no earlier nonce's cached draw valid. -/
-def NewFirst (c : GCache) (d : Common.DigestBytes) (j : Fin nLabels) (x : Draw) : Prop :=
+def NewFirst (c : GCache) (d : Vector UInt8 32) (j : Fin nLabels) (x : Draw) : Prop :=
   j.val ≠ 0 ∧ powValid x.2.lane = true ∧
-    ∀ i : Fin nLabels, i.val ≠ 0 → i.val < j.val → ∀ y, c (.inr (d, i)) = some y →
+    ∀ i : Fin nLabels, i.val ≠ 0 → i.val < j.val → ∀ y, c.2 (d, i) = some y →
       powValid y.2.lane = false
 
 /-- **A fresh draw keeps a cache good** when, if the nonce search would select it, every matrix
 whose commitment's inputs are cached and which commits to the root passes the test on its
 challenge only if it is a codeword. -/
-theorem good_insertG {r : ℕ} {c : GCache} (hc : Good r c) {d : Common.DigestBytes} {j : Fin nLabels}
-    (hfresh : c (.inr (d, j)) = none) {x : Draw}
+theorem good_insertG {r : ℕ} {c : GCache} (hc : Good r c) {d : Vector UInt8 32} {j : Fin nLabels}
+    (hfresh : c.2 (d, j) = none) {x : Draw}
     (hv : NewFirst c d j x → ∀ w : Fin (r * 128) → Cell, commitIn (fOf c) w ⊆ domH c →
       commitCellsWithHash (fOf c) w = d → membershipCheck x.1 w = true →
         w ∈ (leanDaErasureCode r).code) :
-    Good r (c.cacheQuery (.inr (d, j)) x) := by
+    Good r (insertG c (d, j) x) := by
   rw [Good, fOf_insertG, domH_insertG]
   refine ⟨hc.1, fun e k y hk ↦ ?_⟩
   obtain ⟨hk0, hky, hkv, hkpre⟩ := hk
@@ -1076,24 +1073,46 @@ theorem good_insertG {r : ℕ} {c : GCache} (hc : Good r c) {d : Common.DigestBy
 /-! ## One step -/
 
 /-- The caches one step of the world can reach. -/
-theorem gStep (t : (unifSpec + GW).Domain) (c : GCache) {z} (hz : z ∈ support
-    ((GW.romImpl t).run c)) :
-    z.2 = c ∨ (∃ a u, t = .inr (.inl a) ∧ c (.inl a) = none ∧ z.2 = c.cacheQuery (.inl a) u) ∨
-      (∃ e x, t = .inr (.inr e) ∧ c (.inr e) = none ∧ z.2 = c.cacheQuery (.inr e) x) := by
-  rcases romImpl_step t c hz with h | ⟨s, u, rfl, hs, h⟩
-  · exact Or.inl h
-  · rcases s with a | e
-    · exact Or.inr (Or.inl ⟨a, u, rfl, hs, h⟩)
-    · exact Or.inr (Or.inr ⟨e, u, rfl, hs, h⟩)
+theorem gStep (t : GW.Domain) (c : GCache) {z} (hz : z ∈ support ((gImpl t).run c)) :
+    z.2 = c ∨ (∃ a u, t = .inl (.inr ⟨a.toArray⟩) ∧ c.1 ⟨a.toArray⟩ = none ∧ z.2 = insertH c a u) ∨
+      (∃ e x, t = .inr e ∧ c.2 e = none ∧ z.2 = insertG c e x) := by
+  rcases t with (n | m) | e
+  · left
+    simp only [gImpl, SecretEncoding.idealImpl, StateT.run_mk, support_map, Set.mem_image] at hz
+    obtain ⟨_, -, rfl⟩ := hz
+    rfl
+  · obtain ⟨a, rfl⟩ := exists_bytes_eq m
+    rcases h : c.1 ⟨a.toArray⟩ with _ | v
+    · rw [gImpl, SecretEncoding.idealImpl_run_pub_none h, support_map] at hz
+      obtain ⟨u, -, rfl⟩ := hz
+      exact Or.inr (Or.inl ⟨a, u, rfl, h, rfl⟩)
+    · rw [gImpl, SecretEncoding.idealImpl_run_pub_some h] at hz
+      simp only [support_pure, Set.mem_singleton_iff] at hz
+      subst hz
+      exact Or.inl rfl
+  · rcases h : c.2 e with _ | v
+    · rw [gImpl, SecretEncoding.idealImpl_run_derive_none h, support_map] at hz
+      obtain ⟨u, -, rfl⟩ := hz
+      exact Or.inr (Or.inr ⟨e, u, rfl, h, rfl⟩)
+    · rw [gImpl, SecretEncoding.idealImpl_run_derive_some h] at hz
+      simp only [support_pure, Set.mem_singleton_iff] at hz
+      subst hz
+      exact Or.inl rfl
 
-/-- Queries of the world's oracles, one each. -/
-def hgCalls : (unifSpec + GW).Domain → ℕ
-  | .inl _ => 0
-  | .inr _ => 1
+/-- Queries of the world's oracles: every query but a coin's. -/
+def hgCalls : GW.Domain → Bool
+  | .inl (.inl _) => false
+  | _ => true
 
-/-- Queries of the draws, one each. -/
-abbrev gwCalls : (unifSpec + GW).Domain → ℕ :=
-  gCalls (Msg := List UInt8) (Dg := DigestBytes) (Root := Common.DigestBytes) (Z := Draw) (n := nLabels)
+/-- Queries of the draws. -/
+abbrev gwCalls (t : GW.Domain) : Bool := t.isRight
+
+/-- **A count of queries is their cost at one each**, the others free. -/
+theorem isWeightBound_of_isQueryBoundP {ι : Type} {spec : OracleSpec ι} {α : Type}
+    {oa : OracleComp spec α} {p : ι → Bool} {Q : ℕ} (h : IsQueryBoundP oa (p · = true) Q) :
+    QueryCostAtMost oa (fun t ↦ if p t then 1 else 0) Q :=
+  (isQueryBound_congr (fun t b ↦ by cases h : p t <;> simp [h]; omega)
+    (fun t b ↦ by cases h : p t <;> simp [h])).mpr h
 
 /-- The world's side invariant: finitely many cached inputs of `H` and roots of draws. -/
 def GFin (c : GCache) : Prop := (domH c).Finite ∧ (domG c).Finite
@@ -1101,8 +1120,8 @@ def GFin (c : GCache) : Prop := (domH c).Finite ∧ (domG c).Finite
 /-- The cached inputs of `H` and roots of draws. -/
 noncomputable def gSize (c : GCache) : ℕ := (domH c).ncard + (domG c).ncard
 
-theorem gFin_step (t : (unifSpec + GW).Domain) (c : GCache) (hc : GFin c) {z}
-    (hz : z ∈ support ((GW.romImpl t).run c)) : GFin z.2 := by
+theorem gFin_step (t : GW.Domain) (c : GCache) (hc : GFin c) {z}
+    (hz : z ∈ support ((gImpl t).run c)) : GFin z.2 := by
   rcases gStep t c hz with h | ⟨a, u, -, -, h⟩ | ⟨e, x, -, -, h⟩
   · rw [h]; exact hc
   · rw [h]
@@ -1110,29 +1129,33 @@ theorem gFin_step (t : (unifSpec + GW).Domain) (c : GCache) (hc : GFin c) {z}
   · rw [h]
     exact ⟨by rw [domH_insertG]; exact hc.1, by rw [domG_insertG]; exact hc.2.insert e.1⟩
 
-theorem gSize_step (t : (unifSpec + GW).Domain) (c : GCache) (_hc : GFin c) {z}
-    (hz : z ∈ support ((GW.romImpl t).run c)) : gSize z.2 ≤ gSize c + hgCalls t := by
+theorem gSize_step (t : GW.Domain) (c : GCache) (_hc : GFin c) {z}
+    (hz : z ∈ support ((gImpl t).run c)) :
+    gSize z.2 ≤ gSize c + (if hgCalls t then 1 else 0) := by
   rcases gStep t c hz with h | ⟨a, u, rfl, -, h⟩ | ⟨e, x, rfl, -, h⟩
   · rw [h]; omega
   · rw [h]
     have := Set.ncard_insert_le a (domH c)
-    simp only [gSize, hgCalls, domH_insertH, domG_insertH]
+    simp only [gSize, hgCalls, domH_insertH, domG_insertH, ite_true]
     omega
   · rw [h]
     have := Set.ncard_insert_le e.1 (domG c)
-    simp only [gSize, hgCalls, domH_insertG, domG_insertG]
+    simp only [gSize, hgCalls, domH_insertG, domG_insertG, ite_true]
     omega
+
+theorem card_digest : Fintype.card (Vector UInt8 32) = 2 ^ 256 := by
+  rw [← Nat.card_eq_fintype_card, EthLib.Cryptography.Merkle.RandomOracle.card_bytes32]
 
 /-- **The probability that a fresh answer of `H` spoils a good cache** is at most `65 N / 2^256`
 for a cache of fewer than `N` cached inputs and roots. -/
 theorem prob_insertH_le {r : ℕ} {c : GCache} (hc : Good r c) (hfin : GFin c) {a : List UInt8}
-    (ha : c (.inl a) = none) (N : ℕ) (hN : gSize c + 1 ≤ N) :
-    Pr{let u ← ($ᵗ DigestBytes : ProbComp DigestBytes)}[¬ Good r (c.cacheQuery (.inl a) u)] ≤
+    (ha : c.1 ⟨a.toArray⟩ = none) (N : ℕ) (hN : gSize c + 1 ≤ N) :
+    Pr{let u ← ($ᵗ (Vector UInt8 32) : ProbComp (Vector UInt8 32))}[¬ Good r (insertH c a u)] ≤
       65 * N / 2 ^ 256 := by
   classical
-  let V : Finset Common.DigestBytes := hfin.1.toFinset.image (fOf c) ∪
+  let V : Finset (Vector UInt8 32) := hfin.1.toFinset.image (fOf c) ∪
     (insert a hfin.1.toFinset).biUnion chunks ∪ hfin.2.toFinset
-  have hmem : ∀ u : Common.DigestBytes, ¬ Good r (c.cacheQuery (.inl a) u) → u ∈ V := by
+  have hmem : ∀ u : Vector UInt8 32, ¬ Good r (insertH c a u) → u ∈ V := by
     intro u hu
     by_contra hV
     refine hu (good_insertH hc ha (fun b hb he ↦ hV ?_) (fun b hb hch ↦ hV ?_) ?_)
@@ -1160,8 +1183,9 @@ theorem prob_insertH_le {r : ℕ} {c : GCache} (hc : Good r c) (hfin : GFin c) {
       unfold gSize at hN
       omega
     exact_mod_cast hcard
-  calc Pr{let u ← ($ᵗ DigestBytes : ProbComp DigestBytes)}[¬ Good r (c.cacheQuery (.inl a) u)]
-      ≤ Pr{let u ← ($ᵗ DigestBytes : ProbComp DigestBytes)}[u ∈ V] := prEvent_mono _ _ _ fun u hu ↦ hmem u hu
+  calc Pr{let u ← ($ᵗ (Vector UInt8 32) : ProbComp (Vector UInt8 32))}[¬ Good r (insertH c a u)]
+      ≤ Pr{let u ← ($ᵗ (Vector UInt8 32) : ProbComp (Vector UInt8 32))}[u ∈ V] :=
+        prEvent_mono _ _ _ fun u hu ↦ hmem u hu
     _ = V.card / 2 ^ 256 := by
         rw [SampleableType.prEvent_uniformSample, card_digest, Finset.filter_mem_eq_inter,
           Finset.univ_inter]
@@ -1171,16 +1195,16 @@ theorem prob_insertH_le {r : ℕ} {c : GCache} (hc : Good r c) (hfin : GFin c) {
 /-- **A fresh draw spoils a good cache** only if the nonce search would select it and its
 challenge accepts the one non-codeword matrix committed to the root: a valid proof of work and an
 accepting challenge, at most `2^-10 · (2^13 - 1) / 2^128` (`prob_valid_accept_le`). -/
-theorem prob_insertG_le {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r c) {d : Common.DigestBytes}
-    {j : Fin nLabels} (hfresh : c (.inr (d, j)) = none) :
-    Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ Good r (c.cacheQuery (.inr (d, j)) x)] ≤
+theorem prob_insertG_le {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r c) {d : Vector UInt8 32}
+    {j : Fin nLabels} (hfresh : c.2 (d, j) = none) :
+    Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ Good r (insertG c (d, j) x)] ≤
       (2 ^ 13 - 1) / 2 ^ 138 := by
   classical
   by_cases hS : ∃ w : Fin (r * 128) → Cell, commitIn (fOf c) w ⊆ domH c ∧
       commitCellsWithHash (fOf c) w = d ∧ w ∉ (leanDaErasureCode r).code
   · obtain ⟨w₀, hw₀, hd₀, hn₀⟩ := hS
     obtain ⟨i, hi⟩ := not_mem_code_row hn₀
-    calc Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ Good r (c.cacheQuery (.inr (d, j)) x)]
+    calc Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ Good r (insertG c (d, j) x)]
         ≤ Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[
             powValid x.2.lane = true ∧ x.1 ∈ acceptSet (matrixRow w₀ i)] := by
           refine prEvent_mono _ _ _ fun x hx ↦ ?_
@@ -1201,15 +1225,18 @@ theorem prob_insertG_le {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r
 /-- **The budget of a run of the world**: from a good cache of at most `N - Q₁` cached inputs and
 roots, a run of at most `Q₁` queries, `Q₂` of them of draws, ends in a bad cache with probability
 at most `Q₁ · 65 N / 2^256 + Q₂ · 2^-10 · (2^13 - 1) / 2^128`. -/
-theorem prob_run_not_good_le (r : ℕ) (hr : r ≤ maxRows) {α : Type} (Y : OracleComp (unifSpec + GW) α) (c₀ : GCache)
-    (hg : Good r c₀) (hf : GFin c₀) (N Q₁ Q₂ : ℕ) (h1 : QueryCostAtMost Y hgCalls Q₁)
-    (h2 : QueryCostAtMost Y gwCalls Q₂) (hN : gSize c₀ + Q₁ ≤ N) :
-    Pr{let z ← (simulateQ GW.romImpl Y).run c₀}[¬ Good r z.2] ≤
+theorem prob_run_not_good_le (r : ℕ) (hr : r ≤ maxRows) {α : Type} (Y : OracleComp GW α)
+    (c₀ : GCache) (hg : Good r c₀) (hf : GFin c₀) (N Q₁ Q₂ : ℕ)
+    (h1 : IsQueryBoundP Y (hgCalls · = true) Q₁) (h2 : IsQueryBoundP Y (gwCalls · = true) Q₂)
+    (hN : gSize c₀ + Q₁ ≤ N) :
+    Pr{let z ← (simulateQ gImpl Y).run c₀}[¬ Good r z.2] ≤
       Q₁ * (65 * N / 2 ^ 256) + Q₂ * ((2 ^ 13 - 1) / 2 ^ 138) := by
   classical
-  have h := prEvent_run_bad_le₂ GW.romImpl (fun c ↦ ¬ Good r c) GFin hgCalls gwCalls gSize N
+  have h := prEvent_run_bad_le₂ gImpl (fun c ↦ ¬ Good r c) GFin
+    (fun t ↦ if hgCalls t then 1 else 0) (fun t ↦ if gwCalls t then 1 else 0) gSize N
     (65 * N / 2 ^ 256) ((2 ^ 13 - 1) / 2 ^ 138) (fun t c hc z hz ↦ gFin_step t c hc hz)
-    (fun t c hc z hz ↦ gSize_step t c hc hz) ?_ Y Q₁ Q₂ h1 h2 c₀ hf hN
+    (fun t c hc z hz ↦ gSize_step t c hc hz) ?_ Y Q₁ Q₂ (isWeightBound_of_isQueryBoundP h1)
+    (isWeightBound_of_isQueryBoundP h2) c₀ hf hN
   · refine h.trans (le_of_eq ?_)
     simp [hg]
   · intro t c hfin hgood hN
@@ -1217,34 +1244,35 @@ theorem prob_run_not_good_le (r : ℕ) (hr : r ≤ maxRows) {α : Type} (Y : Ora
     have hkeep : ∀ {β : Type} (X : ProbComp (β × GCache)), (∀ z ∈ support X, z.2 = c) →
         Pr{let z ← X}[¬ Good r z.2] = 0 := fun X hX ↦
       prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hb ↦ hb ((hX z hz).symm ▸ hgood)
-    rcases t with n | a | e
+    rcases t with (n | m) | e
     · refine le_of_eq_of_le (hkeep _ fun z hz ↦ ?_) zero_le
       rcases gStep _ c hz with h | ⟨a, u, h, -, -⟩ | ⟨e, x, h, -, -⟩
       · exact h
       · cases h
       · cases h
-    · rw [romImpl_inr_run]
-      rcases h : c (.inl a) with _ | u
-      · rw [roStep_of_none h, bind_pure_comp, prEvent_map]
+    · obtain ⟨a, rfl⟩ := exists_bytes_eq m
+      rcases h : c.1 ⟨a.toArray⟩ with _ | u
+      · rw [gImpl, SecretEncoding.idealImpl_run_pub_none h, prEvent_map]
         refine (prob_insertH_le hgood hfin h N (by simpa [hgCalls] using hN)).trans ?_
-        simp [hgCalls, gwCalls, gCalls]
-      · rw [roStep_of_some h]
+        simp [hgCalls, gwCalls]
+      · rw [gImpl, SecretEncoding.idealImpl_run_pub_some h]
         simp only [prEvent_pure]
         simp [hgood]
-    · rw [romImpl_inr_run]
-      rcases h : c (.inr e) with _ | x
-      · rw [roStep_of_none h, bind_pure_comp, prEvent_map]
+    · rcases h : c.2 e with _ | x
+      · rw [gImpl, SecretEncoding.idealImpl_run_derive_none h, prEvent_map]
         obtain ⟨d, j⟩ := e
         refine (prob_insertG_le hr hgood h).trans ?_
-        simp [hgCalls, gwCalls, gCalls]
-      · rw [roStep_of_some h]
+        simp [hgCalls, gwCalls]
+      · rw [gImpl, SecretEncoding.idealImpl_run_derive_some h]
         simp only [prEvent_pure]
         simp [hgood]
 
 /-- **A run of the world keeps the side invariant and grows by at most its queries.** -/
-theorem run_gFin_gSize {α : Type} (Y : OracleComp (unifSpec + GW) α) (Q₁ : ℕ)
-    (h1 : QueryCostAtMost Y hgCalls Q₁) (c₀ : GCache) (hf : GFin c₀) :
-    ∀ z ∈ support ((simulateQ GW.romImpl Y).run c₀), GFin z.2 ∧ gSize z.2 ≤ gSize c₀ + Q₁ := by
+theorem run_gFin_gSize {α : Type} (Y : OracleComp GW α) (Q₁ : ℕ)
+    (h1 : IsQueryBoundP Y (hgCalls · = true) Q₁) (c₀ : GCache) (hf : GFin c₀) :
+    ∀ z ∈ support ((simulateQ gImpl Y).run c₀), GFin z.2 ∧ gSize z.2 ≤ gSize c₀ + Q₁ := by
+  have h1' := isWeightBound_of_isQueryBoundP h1
+  clear h1
   induction Y using OracleComp.inductionOn generalizing Q₁ c₀ with
   | pure a =>
     intro z hz
@@ -1253,31 +1281,31 @@ theorem run_gFin_gSize {α : Type} (Y : OracleComp (unifSpec + GW) α) (Q₁ : �
     exact ⟨hf, Nat.le_add_right _ _⟩
   | query_bind t k ih =>
     intro z hz
-    rw [isWeightBound_query_bind_iff] at h1
+    rw [isWeightBound_query_bind_iff] at h1'
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
       OracleQuery.cont_query, id_map, StateT.run_bind, mem_support_bind_iff] at hz
     obtain ⟨w, hw, hz⟩ := hz
     have hfw := gFin_step t c₀ hf hw
     have hsw := gSize_step t c₀ hf hw
-    obtain ⟨hfz, hsz⟩ := ih w.1 (Q₁ - hgCalls t) (h1.2 w.1) w.2 hfw z hz
+    obtain ⟨hfz, hsz⟩ := ih w.1 (Q₁ - (if hgCalls t then 1 else 0)) w.2 hfw (h1'.2 w.1) z hz
     exact ⟨hfz, by omega⟩
 
 /-! ## The verifier's nonce search: one fresh try
 
-The challenges of the adversary's root are read label by label (`readVec`), as the nonce search
-tries the nonces. A fresh draw spoils a good cache only if it is the one the search selects, a
-valid proof of work after invalid ones, and its challenge accepts the one non-codeword matrix
-committed to the root; the search stops at its first valid draw, so along the reading at most one
-fresh draw is selected, and its challenge is uniform whatever the proofs of work: the reading
-spoils a good cache with probability at most `(2^13 - 1) / 2^128` (`prob_readVec_not_good_le`),
-however many draws it samples. -/
+The challenges of the adversary's root are read label by label (`oracleChallenges`), as the nonce
+search tries the nonces. A fresh draw spoils a good cache only if it is the one the search
+selects, a valid proof of work after invalid ones, and its challenge accepts the one non-codeword
+matrix committed to the root; the search stops at its first valid draw, so along the reading at
+most one fresh draw is selected, and its challenge is uniform whatever the proofs of work: the
+reading spoils a good cache with probability at most `(2^13 - 1) / 2^128`
+(`prob_readVec_not_good_le`), however many draws it samples. -/
 
 /-- **The draws that can spoil a good cache**: if a fresh draw spoils it, the search would select
 it and its challenge lies in a set of at most `2^13 - 1` challenges. -/
-theorem not_good_insertG_sub {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r c) {d : Common.DigestBytes}
-    {j : Fin nLabels} (hfresh : c (.inr (d, j)) = none) :
+theorem not_good_insertG_sub {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r c)
+    {d : Vector UInt8 32} {j : Fin nLabels} (hfresh : c.2 (d, j) = none) :
     ∃ A : Finset E, A.card ≤ 2 ^ 13 - 1 ∧ ∀ x : Draw,
-      ¬ Good r (c.cacheQuery (.inr (d, j)) x) → NewFirst c d j x ∧ x.1 ∈ A := by
+      ¬ Good r (insertG c (d, j) x) → NewFirst c d j x ∧ x.1 ∈ A := by
   classical
   by_cases hS : ∃ w : Fin (r * 128) → Cell, commitIn (fOf c) w ⊆ domH c ∧
       commitCellsWithHash (fOf c) w = d ∧ w ∉ (leanDaErasureCode r).code
@@ -1297,26 +1325,26 @@ theorem not_good_insertG_sub {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : G
     refine ⟨∅, by simp, fun x hx ↦ absurd (good_insertG hc hfresh fun _ w hw hd _ ↦ hS w hw hd) hx⟩
 
 /-- No cached nonce's draw of root `d` below label `k` has a valid proof of work. -/
-def OpenBelow (c : GCache) (d : Common.DigestBytes) (k : ℕ) : Prop :=
-  ∀ i : Fin nLabels, i.val ≠ 0 → i.val < k → ∀ y, c (.inr (d, i)) = some y →
+def OpenBelow (c : GCache) (d : Vector UInt8 32) (k : ℕ) : Prop :=
+  ∀ i : Fin nLabels, i.val ≠ 0 → i.val < k → ∀ y, c.2 (d, i) = some y →
     powValid y.2.lane = false
 
-noncomputable instance (c : GCache) (d : Common.DigestBytes) (k : ℕ) :
+noncomputable instance (c : GCache) (d : Vector UInt8 32) (k : ℕ) :
     Decidable (OpenBelow c d k) := Classical.propDecidable _
 
 /-- The labels of root `d` below `k` are cached. -/
-def CoveredBelow (c : GCache) (d : Common.DigestBytes) (k : ℕ) : Prop :=
-  ∀ i : Fin nLabels, i.val < k → c (.inr (d, i)) ≠ none
+def CoveredBelow (c : GCache) (d : Vector UInt8 32) (k : ℕ) : Prop :=
+  ∀ i : Fin nLabels, i.val < k → c.2 (d, i) ≠ none
 
-theorem openBelow_mono {c : GCache} {d : Common.DigestBytes} {k k' : ℕ} (hk : k' ≤ k)
+theorem openBelow_mono {c : GCache} {d : Vector UInt8 32} {k k' : ℕ} (hk : k' ≤ k)
     (h : OpenBelow c d k) : OpenBelow c d k' :=
   fun i hi0 hik ↦ h i hi0 (by omega)
 
 /-- A bad final cache ignores a pure last step. -/
-theorem prEvent_run_bind_pure {α β : Type} (r : ℕ) (X : OracleComp (unifSpec + GW) α) (f : α → β)
+theorem prEvent_run_bind_pure {α β : Type} (r : ℕ) (X : OracleComp GW α) (f : α → β)
     (c : GCache) :
-    Pr{let z ← (simulateQ GW.romImpl (X >>= fun a ↦ pure (f a))).run c}[¬ Good r z.2] =
-      Pr{let z ← (simulateQ GW.romImpl X).run c}[¬ Good r z.2] := by
+    Pr{let z ← (simulateQ gImpl (X >>= fun a ↦ pure (f a))).run c}[¬ Good r z.2] =
+      Pr{let z ← (simulateQ gImpl X).run c}[¬ Good r z.2] := by
   rw [simulateQ_bind, StateT.run_bind]
   simp only [simulateQ_pure, StateT.run_pure]
   rw [bind_pure_comp, prEvent_map]
@@ -1333,11 +1361,12 @@ theorem prEvent_bind_le_tsum {α β : Type} (mx : ProbComp α) (f : α → ProbC
 
 /-- **A fresh draw at label `k`, then the rest of the reading**: at most `(2^13 - 1) / 2^128` when
 no earlier nonce's draw is valid, nothing otherwise. -/
-theorem prob_fresh_step_le {β : Type} {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r c) {d : Common.DigestBytes}
-    {j : Fin nLabels} (hfresh : c (.inr (d, j)) = none) (F : Draw → ProbComp (β × GCache))
-    (hF : ∀ x, Good r (c.cacheQuery (.inr (d, j)) x) →
+theorem prob_fresh_step_le {β : Type} {r : ℕ} (hr : r ≤ maxRows) {c : GCache} (hc : Good r c)
+    {d : Vector UInt8 32} {j : Fin nLabels} (hfresh : c.2 (d, j) = none)
+    (F : Draw → ProbComp (β × GCache))
+    (hF : ∀ x, Good r (insertG c (d, j) x) →
       Pr{let z ← F x}[¬ Good r z.2] ≤
-        if OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1) then (2 ^ 13 - 1) / 2 ^ 128 else 0) :
+        if OpenBelow (insertG c (d, j) x) d (j.val + 1) then (2 ^ 13 - 1) / 2 ^ 128 else 0) :
     Pr{let z ← ($ᵗ Draw : ProbComp Draw) >>= F}[¬ Good r z.2] ≤
       if OpenBelow c d j.val then (2 ^ 13 - 1) / 2 ^ 128 else 0 := by
   classical
@@ -1346,10 +1375,10 @@ theorem prob_fresh_step_le {β : Type} {r : ℕ} (hr : r ≤ maxRows) {c : GCach
   -- the continuation's bound
   let g : Draw → ℝ≥0∞ := fun x ↦
     (if NewFirst c d j x ∧ x.1 ∈ A then 1 else 0) +
-      (if OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1) then ε else 0)
+      (if OpenBelow (insertG c (d, j) x) d (j.val + 1) then ε else 0)
   have hFg : ∀ x ∈ support ($ᵗ Draw : ProbComp Draw), Pr{let z ← F x}[¬ Good r z.2] ≤ g x := by
     intro x _
-    by_cases hg : Good r (c.cacheQuery (.inr (d, j)) x)
+    by_cases hg : Good r (insertG c (d, j) x)
     · exact (hF x hg).trans le_add_self
     · refine (prEvent_le_one _).trans (le_add_right ?_)
       rw [ite_eq_left (hsub x hg)]
@@ -1358,20 +1387,20 @@ theorem prob_fresh_step_le {β : Type} {r : ℕ} (hr : r ≤ maxRows) {c : GCach
   have hsplit : ∑' x, Pr{let z ← ($ᵗ Draw : ProbComp Draw)}[z = x] * g x =
       Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[NewFirst c d j x ∧ x.1 ∈ A] +
         ε * Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[
-          OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1)] := by
+          OpenBelow (insertG c (d, j) x) d (j.val + 1)] := by
     rw [prEvent_eq_tsum_ite _ (fun x : Draw ↦ NewFirst c d j x ∧ x.1 ∈ A),
-      prEvent_eq_tsum_ite _ (fun x : Draw ↦ OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1)),
+      prEvent_eq_tsum_ite _ (fun x : Draw ↦ OpenBelow (insertG c (d, j) x) d (j.val + 1)),
       ← ENNReal.tsum_mul_left, ← tsum_add]
     refine tsum_congr fun x ↦ ?_
     simp only [g]
     split_ifs <;> ring
   rw [hsplit]
   -- an open prefix and a new invalid draw keep it open
-  have hopen : ∀ x, OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1) →
+  have hopen : ∀ x, OpenBelow (insertG c (d, j) x) d (j.val + 1) →
       OpenBelow c d j.val ∧ (j.val ≠ 0 → powValid x.2.lane = false) := by
     intro x hx
     refine ⟨fun i hi0 hik y hy ↦ hx i hi0 (by omega) y ?_, fun hj0 ↦ hx j hj0 (by omega) x
-      (by simp)⟩
+      (by simp [insertG])⟩
     have hne : (d, i) ≠ (d, j) := fun h ↦ by
       have := congrArg Prod.snd h
       simp only at this
@@ -1392,25 +1421,24 @@ theorem prob_fresh_step_le {β : Type} {r : ℕ} (hr : r ≤ maxRows) {c : GCach
           Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true ∧ x.1 ∈ A] :=
         prEvent_mono _ _ _ fun x hx ↦ ⟨hx.1.2.1, hx.2⟩
       have h2 : Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[
-          OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1)] ≤
+          OpenBelow (insertG c (d, j) x) d (j.val + 1)] ≤
           Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ powValid x.2.lane = true] :=
         prEvent_mono _ _ _ fun x hx h ↦ by rw [(hopen x hx).2 hj0] at h; cases h
-      have hAε : (A.card : ℝ≥0∞) / Fintype.card E ≤ ε := by
-        rw [card_E, Nat.cast_pow, Nat.cast_ofNat]
-        refine ENNReal.div_le_div_right ?_ _
-        calc (A.card : ℝ≥0∞) ≤ ((2 ^ 13 - 1 : ℕ) : ℝ≥0∞) := Nat.cast_le.mpr hA
-          _ = 2 ^ 13 - 1 := by rw [ENNReal.natCast_sub]; norm_num
       have hone : Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true] +
           Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ powValid x.2.lane = true] ≤ 1 := by
         rw [OracleComp.prEvent_not_eq_one_sub, add_tsub_cancel_of_le (prEvent_le_one _)]
       calc Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[NewFirst c d j x ∧ x.1 ∈ A] +
             ε * Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[
-              OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1)]
+              OpenBelow (insertG c (d, j) x) d (j.val + 1)]
           ≤ Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true] * ε +
             ε * Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ powValid x.2.lane = true] := by
             refine add_le_add (h1.trans ?_) (by gcongr)
             rw [prob_valid_accept_eq]
             gcongr
+            rw [card_E, Nat.cast_pow, Nat.cast_ofNat]
+            refine ENNReal.div_le_div_right ?_ _
+            calc (A.card : ℝ≥0∞) ≤ ((2 ^ 13 - 1 : ℕ) : ℝ≥0∞) := Nat.cast_le.mpr hA
+              _ = 2 ^ 13 - 1 := by rw [ENNReal.natCast_sub]; norm_num
         _ = ε * (Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[powValid x.2.lane = true] +
             Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ powValid x.2.lane = true]) := by ring
         _ ≤ ε * 1 := by gcongr
@@ -1420,22 +1448,24 @@ theorem prob_fresh_step_le {β : Type} {r : ℕ} (hr : r ≤ maxRows) {c : GCach
       prEvent_eq_zero_of_forall_mem_support _ _ fun x _ hx ↦ hO fun i hi0 hik y hy ↦
         hx.1.2.2 i hi0 hik y hy
     have h1 : Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[
-        OpenBelow (c.cacheQuery (.inr (d, j)) x) d (j.val + 1)] = 0 :=
+        OpenBelow (insertG c (d, j) x) d (j.val + 1)] = 0 :=
       prEvent_eq_zero_of_forall_mem_support _ _ fun x _ hx ↦ hO (hopen x hx).1
     rw [h0, h1, mul_zero, add_zero]
 
-theorem run_gaP (d : Common.DigestBytes) (j : Fin nLabels) (c : GCache) :
-    (simulateQ GW.romImpl (gaP (Msg := List UInt8) (Dg := DigestBytes) d j)).run c =
-      roStep (hs := GW) (.inr (d, j)) c :=
-  run_hq (hs := GW) (.inr (d, j)) c
+theorem run_gaP (d : Vector UInt8 32) (j : Fin nLabels) (c : GCache) :
+    (simulateQ gImpl (challengeQuery (Msg := ByteArray) (Dg := Vector UInt8 32) (Z := Draw) d j)).run c =
+      (gImpl (.inr (d, j))).run c := by
+  rw [challengeQuery, simulateQ_spec_query]
 
 /-- **Reading root `d`'s draws from label `k` on** spoils a good cache whose labels below `k` are
 cached with probability at most `(2^13 - 1) / 2^128` if no earlier nonce's draw is valid, and
 not at all otherwise. -/
-theorem prob_readFrom_le (r : ℕ) (hr : r ≤ maxRows) (d : Common.DigestBytes) : ∀ (m k : ℕ), k + m = nLabels →
+theorem prob_readFrom_le (r : ℕ) (hr : r ≤ maxRows) (d : Vector UInt8 32) :
+    ∀ (m k : ℕ), k + m = nLabels →
     ∀ c : GCache, Good r c → CoveredBelow c d k →
-      Pr{let z ← (simulateQ GW.romImpl (((List.finRange nLabels).drop k).mapM
-          (gaP (Msg := List UInt8) (Dg := DigestBytes) d))).run c}[¬ Good r z.2] ≤
+      Pr{let z ← (simulateQ gImpl (((List.finRange nLabels).drop k).mapM
+          (challengeQuery (Msg := ByteArray) (Dg := Vector UInt8 32) (Z := Draw) d))).run c}[
+          ¬ Good r z.2] ≤
         if OpenBelow c d k then (2 ^ 13 - 1) / 2 ^ 128 else 0
   | 0, k, hk, c, hc, _ => by
     classical
@@ -1452,13 +1482,13 @@ theorem prob_readFrom_le (r : ℕ) (hr : r ≤ maxRows) (d : Common.DigestBytes)
       rfl
     rw [hdrop, List.mapM_cons, simulateQ_bind, StateT.run_bind, run_gaP]
     set j : Fin nLabels := ⟨k, hlt⟩ with hj
-    rcases hcj : c (.inr (d, j)) with _ | y
+    rcases hcj : c.2 (d, j) with _ | y
     · -- a fresh draw
-      rw [roStep_of_none hcj, bind_assoc]
-      simp only [pure_bind]
+      rw [gImpl, SecretEncoding.idealImpl_run_derive_none hcj, bind_map_left]
       refine prob_fresh_step_le hr hc hcj _ fun x hgx ↦ ?_
       rw [prEvent_run_bind_pure]
       refine prob_readFrom_le r hr d m (k + 1) (by omega) _ hgx fun i hi ↦ ?_
+      change (insertG c (d, j) x).2 (d, i) ≠ none
       rw [gcache_inr_inr]
       split_ifs
       · simp
@@ -1467,7 +1497,7 @@ theorem prob_readFrom_le (r : ℕ) (hr : r ≤ maxRows) (d : Common.DigestBytes)
           have : i.val ≠ k := fun h ↦ this (Fin.ext h)
           omega)
     · -- a cached draw
-      rw [roStep_of_some hcj, pure_bind, prEvent_run_bind_pure]
+      rw [gImpl, SecretEncoding.idealImpl_run_derive_some hcj, pure_bind, prEvent_run_bind_pure]
       refine (prob_readFrom_le r hr d m (k + 1) (by omega) c hc fun i hi ↦ ?_).trans ?_
       · by_cases hik : i.val = k
         · rw [show i = j from Fin.ext hik, hcj]; simp
@@ -1478,18 +1508,19 @@ theorem prob_readFrom_le (r : ℕ) (hr : r ≤ maxRows) (d : Common.DigestBytes)
 
 /-- **The verifier's reading of the root's draws spoils a good cache** with probability at most
 `(2^13 - 1) / 2^128`: one fresh try, however many nonces it tries. -/
-theorem prob_readVec_not_good_le (r : ℕ) (hr : r ≤ maxRows) (d : Common.DigestBytes) (c : GCache) (hc : Good r c) :
-    Pr{let z ← (simulateQ GW.romImpl (readVec (Msg := List UInt8) (Dg := DigestBytes)
-        (n := nLabels) d)).run c}[¬ Good r z.2] ≤ (2 ^ 13 - 1) / 2 ^ 128 := by
-  rw [readVec, simulateQ_map, StateT.run_map, prEvent_map]
+theorem prob_readVec_not_good_le (r : ℕ) (hr : r ≤ maxRows) (d : Vector UInt8 32) (c : GCache)
+    (hc : Good r c) :
+    Pr{let z ← (simulateQ gImpl (oracleChallenges (Msg := ByteArray) (Dg := Vector UInt8 32)
+        (Z := Draw) (n := nLabels) d)).run c}[¬ Good r z.2] ≤ (2 ^ 13 - 1) / 2 ^ 128 := by
   have h := prob_readFrom_le r hr d nLabels 0 (by omega) c hc fun i hi ↦ absurd hi (Nat.not_lt_zero _)
   rw [List.drop_zero] at h
   refine h.trans ?_
   split_ifs <;> simp
 
 /-- **Reading a root's draws** caches draws of that root alone. -/
-theorem mapM_gaP_support (d : Common.DigestBytes) : ∀ (L : List (Fin nLabels)) (c : GCache) {z},
-    z ∈ support ((simulateQ GW.romImpl (L.mapM (gaP (Msg := List UInt8) (Dg := DigestBytes) d))).run c) →
+theorem mapM_gaP_support (d : Vector UInt8 32) : ∀ (L : List (Fin nLabels)) (c : GCache) {z},
+    z ∈ support ((simulateQ gImpl (L.mapM (challengeQuery (Msg := ByteArray)
+      (Dg := Vector UInt8 32) (Z := Draw) d))).run c) →
       domH z.2 = domH c ∧ fOf z.2 = fOf c ∧ domG z.2 ⊆ insert d (domG c)
   | [], c, z, hz => by
     simp only [List.mapM_nil, simulateQ_pure, StateT.run_pure, support_pure,
@@ -1505,13 +1536,13 @@ theorem mapM_gaP_support (d : Common.DigestBytes) : ∀ (L : List (Fin nLabels))
     subst hz
     obtain ⟨h1, h2, h3⟩ := mapM_gaP_support d L p.2 hq
     have hp' : domH p.2 = domH c ∧ fOf p.2 = fOf c ∧ domG p.2 ⊆ insert d (domG c) := by
-      rcases hcj : c (.inr (d, j)) with _ | y
-      · rw [roStep_of_none hcj, mem_support_bind_iff] at hp
-        obtain ⟨x, -, hp⟩ := hp
-        simp only [support_pure, Set.mem_singleton_iff] at hp
-        subst hp
-        exact ⟨domH_insertG _ _ _, fOf_insertG _ _ _, by rw [domG_insertG]⟩
-      · rw [roStep_of_some hcj] at hp
+      rcases hcj : c.2 (d, j) with _ | y
+      · rw [gImpl, SecretEncoding.idealImpl_run_derive_none hcj, support_map] at hp
+        obtain ⟨x, -, rfl⟩ := hp
+        exact ⟨domH_insertG c _ x, fOf_insertG c _ x, by
+          change domG (insertG c (d, j) x) ⊆ _
+          rw [domG_insertG]⟩
+      · rw [gImpl, SecretEncoding.idealImpl_run_derive_some hcj] at hp
         simp only [support_pure, Set.mem_singleton_iff] at hp
         subst hp
         exact ⟨rfl, rfl, Set.subset_insert _ _⟩
@@ -1519,18 +1550,18 @@ theorem mapM_gaP_support (d : Common.DigestBytes) : ∀ (L : List (Fin nLabels))
     rw [Set.insert_subset_iff]
     exact ⟨Set.mem_insert _ _, hp'.2.2⟩
 
-/-- The draws of root `d` at the labels `L`, as `readVec` reads them at all labels. -/
-noncomputable def readL (L : List (Fin nLabels)) (d : Common.DigestBytes) :
-    OracleComp (unifSpec + GW) MembershipChallenge :=
-  (fun l j ↦ l.getD j default) <$> L.mapM (gaP (Msg := List UInt8) (Dg := DigestBytes) d)
+/-- The draws of root `d` at the labels `L`, as `oracleChallenges` reads them at all labels. -/
+noncomputable def readL (L : List (Fin nLabels)) (d : Vector UInt8 32) :
+    OracleComp GW MembershipChallenge :=
+  drawsVec <$> L.mapM (challengeQuery (Msg := ByteArray) (Dg := Vector UInt8 32) (Z := Draw) d)
 
-theorem readVec_eq_readL (d : Common.DigestBytes) :
-    readVec (Msg := List UInt8) (Dg := DigestBytes) (n := nLabels) d =
-      readL (List.finRange nLabels) d := rfl
+theorem readVec_eq_readL (d : Vector UInt8 32) :
+    drawsVec <$> oracleChallenges (Msg := ByteArray) (Dg := Vector UInt8 32) (Z := Draw)
+      (n := nLabels) d = readL (List.finRange nLabels) d := rfl
 
 /-- After reading a root's draws, the side invariant holds and the cache grew by one root. -/
-theorem readL_gFin_gSize (L : List (Fin nLabels)) (d : Common.DigestBytes) (c : GCache)
-    (hf : GFin c) {z} (hz : z ∈ support ((simulateQ GW.romImpl (readL L d)).run c)) :
+theorem readL_gFin_gSize (L : List (Fin nLabels)) (d : Vector UInt8 32) (c : GCache)
+    (hf : GFin c) {z} (hz : z ∈ support ((simulateQ gImpl (readL L d)).run c)) :
     GFin z.2 ∧ gSize z.2 ≤ gSize c + 1 := by
   rw [readL, simulateQ_map, StateT.run_map, support_map] at hz
   obtain ⟨p, hp, rfl⟩ := hz
@@ -1545,14 +1576,45 @@ theorem readL_gFin_gSize (L : List (Fin nLabels)) (d : Common.DigestBytes) (c : 
 /-! ## Replaying a coin-free run against its final cache -/
 
 /-- **A cache as a partial function**: the oracles answered by its entries, coins by none. -/
-def replayImpl (c : GCache) : QueryImpl (unifSpec + GW) Option
-  | .inl _ => none
-  | .inr t => c t
+def replayImpl (c : GCache) : QueryImpl GW Option
+  | .inl (.inl _) => none
+  | .inl (.inr m) => c.1 m
+  | .inr e => c.2 e
+
+theorem replayImpl_mono {c c' : GCache} (h : c ≤ c') {t : GW.Domain} {v : GW.Range t}
+    (hv : replayImpl c t = some v) : replayImpl c' t = some v := by
+  rcases t with (n | m) | e
+  · cases hv
+  · exact h.1 hv
+  · exact h.2 hv
+
+/-- One step of the world, not a coin, keeps the cache and records its answer. -/
+theorem le_of_mem_support_gImpl (t : GW.Domain) (ht : hgCalls t = true) (c : GCache) {w}
+    (hw : w ∈ support ((gImpl t).run c)) : c ≤ w.2 ∧ replayImpl w.2 t = some w.1 := by
+  rcases t with (n | m) | e
+  · cases ht
+  · rcases h : c.1 m with _ | v
+    · rw [gImpl, SecretEncoding.idealImpl_run_pub_none h, support_map] at hw
+      obtain ⟨u, -, rfl⟩ := hw
+      exact ⟨⟨QueryCache.le_cacheQuery _ h, le_rfl⟩, by simp [replayImpl]⟩
+    · rw [gImpl, SecretEncoding.idealImpl_run_pub_some h] at hw
+      simp only [support_pure, Set.mem_singleton_iff] at hw
+      subst hw
+      exact ⟨le_rfl, h⟩
+  · rcases h : c.2 e with _ | v
+    · rw [gImpl, SecretEncoding.idealImpl_run_derive_none h, support_map] at hw
+      obtain ⟨u, -, rfl⟩ := hw
+      exact ⟨⟨le_rfl, QueryCache.le_cacheQuery _ h⟩, by simp [replayImpl]⟩
+    · rw [gImpl, SecretEncoding.idealImpl_run_derive_some h] at hw
+      simp only [support_pure, Set.mem_singleton_iff] at hw
+      subst hw
+      exact ⟨le_rfl, h⟩
 
 /-- **A coin-free run is read off its final cache**: replayed against it, the computation
 returns the run's result. -/
-theorem replay_of_mem_support {α : Type} (X : OracleComp (unifSpec + GW) α) (hX : NoCoins X)
-    (c : GCache) {z : α × GCache} (hz : z ∈ support ((simulateQ GW.romImpl X).run c)) :
+theorem replay_of_mem_support {α : Type} (X : OracleComp GW α)
+    (hX : AllQueriesSatisfy X (hgCalls · = true)) (c : GCache) {z : α × GCache}
+    (hz : z ∈ support ((simulateQ gImpl X).run c)) :
     c ≤ z.2 ∧ simulateQ (replayImpl z.2) X = some z.1 := by
   induction X using OracleComp.inductionOn generalizing c with
   | pure a =>
@@ -1560,19 +1622,15 @@ theorem replay_of_mem_support {α : Type} (X : OracleComp (unifSpec + GW) α) (h
     subst hz
     exact ⟨le_rfl, rfl⟩
   | query_bind t k ih =>
-    rcases t with n | t
-    · exact hX.elim
-    have hk : ∀ u, NoCoins (k u) := hX
-    change z ∈ support ((simulateQ GW.romImpl (hq t >>= k)).run c) at hz
-    rw [simulateQ_bind, StateT.run_bind, run_hq, mem_support_bind_iff] at hz
+    rw [allQueriesSatisfy_query_bind_iff] at hX
+    rw [simulateQ_bind, StateT.run_bind, simulateQ_spec_query, mem_support_bind_iff] at hz
     obtain ⟨w, hw, hz⟩ := hz
-    obtain ⟨hcw, hwt⟩ := le_of_mem_support_roStep t c hw
-    obtain ⟨hwz, hrep⟩ := ih w.1 (hk w.1) w.2 hz
+    obtain ⟨hcw, hwt⟩ := le_of_mem_support_gImpl t hX.1 c hw
+    obtain ⟨hwz, hrep⟩ := ih w.1 (hX.2 w.1) w.2 hz
     refine ⟨hcw.trans hwz, ?_⟩
-    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      id_map]
-    change (z.2 t >>= fun u ↦ simulateQ (replayImpl z.2) (k u)) = some z.1
-    rw [hwz hwt]
+    rw [simulateQ_bind, simulateQ_spec_query]
+    change (replayImpl z.2 t >>= fun u ↦ simulateQ (replayImpl z.2) (k u)) = some z.1
+    rw [replayImpl_mono hwz hwt]
     exact hrep
 
 end LeanDa
@@ -1588,14 +1646,15 @@ section
 /-!
 # The membership test's soundness by a straight-line argument
 
-The simulated world (`idealT`, `LeanDa.StraightBound`: `H` and the challenges random oracles, the
-adversary's permutation calls simulated) is bounded without Benedikt Wagner's forking step. It is
-stated for a code-binding adversary, an oracle-free argument `ps` and an extractor `ext`; the
-membership game is the case of an adversary that opens no cell, the argument that accepts
-everything and the extractor that returns its proof (`LeanDa.End`). After the adversary
-and the challenges of its root, the straight-line verdict (`tailH`) commits to the extracted
-matrix `w` with `H` and, when the argument's proof verifies and `w` satisfies the relation, returns
-whether `w` is not a codeword, or else whether the first opening that disagrees with `w` verifies.
+The simulated world (the seeded duplex's, `LeanDa.StraightBound`: `H` and the challenges random
+oracles, the adversary's permutation calls simulated) is bounded without Benedikt Wagner's
+forking step. It is stated for a code-binding adversary, an oracle-free argument `ps` and an
+extractor `ext`; the membership game is the case of an adversary that opens no cell, the argument
+that accepts everything and the extractor that returns its proof (`LeanDa.End`). After the
+adversary and the challenges of its root, the straight-line verdict (`tailH`) commits to the
+extracted matrix `w` with `H` and, when the argument's proof verifies and `w` satisfies the
+relation, returns whether `w` is not a codeword, or else whether the first opening that disagrees
+with `w` verifies.
 
 * **The verdict is a bad cache** (`not_good_of_tail`): in the world of `LeanDa.Straight`, a
   true verdict leaves a cache that is not good: either the draw the nonce search selects was drawn
@@ -1603,8 +1662,7 @@ whether `w` is not a codeword, or else whether the first opening that disagrees 
   check is on every challenge, which only codewords pass), or `H` collides (the disagreeing
   opening verifies, `verifyCell_agree`), or a fresh answer of `H` hit a digest already carried
   (the matrix's tree completed after the root's draws).
-* **The bad cache's probability** is at most `N · 65 N / 2^256 + Q · 2^-10 · (2^13 - 1) / 2^128 +
-  (2^13 - 1) / 2^128` (`prT_idealT_tailH_le`, `LeanDa.StraightBound`), `N = 2 Q + 2^20`.
+* **The bad cache's probability** is bounded in `LeanDa.StraightBound`.
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA. The
@@ -1613,8 +1671,9 @@ straight-line argument replaces his forking step; it is built on his framework a
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common Common.SeedDuplex PqDas
-open Common.Duplex (GSpec hP gaP)
+open OracleComp OracleSpec Common PqDas
+open EthLib.Cryptography.Indifferentiability (RomSpec)
+open EthLib.Cryptography.Sponge.SeededDuplex (challengeQuery)
 open scoped ENNReal
 
 namespace LeanDa
@@ -1622,16 +1681,18 @@ namespace LeanDa
 attribute [local irreducible] logMaxRows
 
 /-- A code-binding adversary's output: a commitment with its proof, and the opened cells. -/
-abbrev CbOut (r : ℕ) (Proof : Type) := (Common.DigestBytes × Proof) × List (Fin (r * 128) × Cell × ByteOpening)
+abbrev CbOut (r : ℕ) (Proof : Type) :=
+  (Vector UInt8 32 × Proof) × List (Fin (r * 128) × Cell × ByteOpening)
 
 /-! ## The straight-line verdict -/
 
 section Tail
 
-variable (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
-  (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs
+variable (r : ℕ) {Crs Proof : Type}
+  {rel : Unit × Vector UInt8 32 × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
+  (ps : Nark (Unit × Vector UInt8 32 × MembershipChallenge) (Fin (r * 128) → Cell) Crs
       Proof rel)
-  (ext : Nark.Extractor (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell)
+  (ext : Nark.Extractor (Unit × Vector UInt8 32 × MembershipChallenge) (Fin (r * 128) → Cell)
       Crs Proof)
 
 /-- The first opened cell that disagrees with a matrix. -/
@@ -1644,7 +1705,7 @@ open Classical in
 verifies and the matrix satisfies the relation, whether it is not a codeword, or else whether the
 first opening that disagrees with it verifies (with a path of the tree's height). -/
 noncomputable def tailH (crs : Crs) (out : CbOut r Proof) (l : MembershipChallenge) :
-    OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) Bool := do
+    OracleComp (RomSpec ByteArray (Vector UInt8 32)) Bool := do
   let root ← commitCellsMWithHash hH (ext crs ((), out.1.1, l) out.1.2)
   if ps.verify crs ((), out.1.1, l) out.1.2 = true ∧ root = out.1.1 ∧
       membershipCheckOpt (selectChal l) (ext crs ((), out.1.1, l) out.1.2) = true then
@@ -1659,60 +1720,66 @@ noncomputable def tailH (crs : Crs) (out : CbOut r Proof) (l : MembershipChallen
 
 /-! ### Coin-free -/
 
-variable {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
-  [∀ t : hs.Domain, SampleableType (hs.Range t)]
+variable {ι : Type} {spec : OracleSpec ι} (P : ι → Prop)
 
-theorem noCoins_mapM {β γ : Type} (F : β → OracleComp (unifSpec + hs) γ) (hF : ∀ b, NoCoins (F b))
-    (l : List β) : NoCoins (l.mapM F) := by
+theorem noCoins_mapM {β γ : Type} (F : β → OracleComp spec γ)
+    (hF : ∀ b, AllQueriesSatisfy (F b) P) (l : List β) : AllQueriesSatisfy (l.mapM F) P := by
   induction l with
-  | nil => exact noCoins_pure _
+  | nil => exact allQueriesSatisfy_pure _ _
   | cons b l ih =>
     rw [List.mapM_cons]
-    exact noCoins_bind (hF b) fun _ ↦ noCoins_bind ih fun _ ↦ noCoins_pure _
+    exact allQueriesSatisfy_bind (hF b) fun _ ↦ allQueriesSatisfy_bind ih fun _ ↦
+      allQueriesSatisfy_pure _ _
 
-variable (H : List UInt8 → OracleComp (unifSpec + hs) Common.DigestBytes) (hHc : ∀ a, NoCoins (H a))
+variable (H : List UInt8 → OracleComp spec (Vector UInt8 32))
+  (hHc : ∀ a, AllQueriesSatisfy (H a) P)
 include hHc
 
 theorem noCoins_merkleRootM (d : ℕ) :
-    ∀ L : ℕ → OracleComp (unifSpec + hs) Common.DigestBytes, (∀ i, NoCoins (L i)) →
-      NoCoins (merkleRootMWithHash H d L) := by
+    ∀ L : ℕ → OracleComp spec (Vector UInt8 32), (∀ i, AllQueriesSatisfy (L i) P) →
+      AllQueriesSatisfy (merkleRootMWithHash H d L) P := by
   induction d with
   | zero => intro L hL; exact hL 0
   | succ d ih =>
     intro L hL
-    exact ih _ fun i ↦ noCoins_bind (hL _) fun _ ↦ noCoins_bind (hL _) fun _ ↦ hHc _
+    exact ih _ fun i ↦ allQueriesSatisfy_bind (hL _) fun _ ↦
+      allQueriesSatisfy_bind (hL _) fun _ ↦ hHc _
 
-theorem noCoins_commitCellsM {r : ℕ} (c : Fin (r * 128) → Cell) : NoCoins (commitCellsMWithHash H c) :=
-  noCoins_bind (noCoins_merkleRootM H hHc _ _ fun _ ↦ noCoins_merkleRootM H hHc _ _ fun _ ↦ hHc _)
-    fun _ ↦ hHc _
+theorem noCoins_commitCellsM {r : ℕ} (c : Fin (r * 128) → Cell) :
+    AllQueriesSatisfy (commitCellsMWithHash H c) P :=
+  allQueriesSatisfy_bind (noCoins_merkleRootM P H hHc _ _ fun _ ↦
+    noCoins_merkleRootM P H hHc _ _ fun _ ↦ hHc _) fun _ ↦ hHc _
 
-theorem noCoins_walkM (path : List Common.DigestBytes) :
-    ∀ (idx : ℕ) (node : Common.DigestBytes), NoCoins (walkMWithHash H idx node path) := by
+theorem noCoins_walkM (path : List (Vector UInt8 32)) :
+    ∀ (idx : ℕ) (node : Vector UInt8 32), AllQueriesSatisfy (walkMWithHash H idx node path) P := by
   induction path with
-  | nil => intro idx node; exact noCoins_pure _
-  | cons s rest ih => intro idx node; exact noCoins_bind (hHc _) fun _ ↦ ih _ _
+  | nil => intro idx node; exact allQueriesSatisfy_pure _ _
+  | cons s rest ih => intro idx node; exact allQueriesSatisfy_bind (hHc _) fun _ ↦ ih _ _
 
-theorem noCoins_verifyCellM (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
-    NoCoins (verifyCellMWithHash H r com p x τ) :=
-  noCoins_bind (hHc _) fun _ ↦ noCoins_bind (noCoins_walkM H hHc _ _ _) fun _ ↦ noCoins_pure _
+theorem noCoins_verifyCellM (r : ℕ) (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell)
+    (τ : ByteOpening) : AllQueriesSatisfy (verifyCellMWithHash H r com p x τ) P :=
+  allQueriesSatisfy_bind (hHc _) fun _ ↦ allQueriesSatisfy_bind (noCoins_walkM P H hHc _ _ _)
+    fun _ ↦ allQueriesSatisfy_pure _ _
 
 omit hHc
 
-theorem noCoins_hH (a : List UInt8) : NoCoins (LeanDa.hH a) := fun _ ↦ trivial
+/-- `H` among coins and `H` is no coin. -/
+theorem noCoins_hH (a : List UInt8) : AllQueriesSatisfy (LeanDa.hH a) (·.isRight = true) :=
+  (allQueriesSatisfy_query_iff _ _).mpr rfl
 
 theorem noCoins_tailH (crs : Crs) (out : CbOut r Proof) (l : MembershipChallenge) :
-    NoCoins (tailH r ps ext crs out l) := by
+    AllQueriesSatisfy (tailH r ps ext crs out l) (·.isRight = true) := by
   classical
   unfold tailH
-  refine noCoins_bind (noCoins_commitCellsM _ noCoins_hH _) fun root ↦ ?_
+  refine allQueriesSatisfy_bind (noCoins_commitCellsM _ _ noCoins_hH _) fun root ↦ ?_
   split_ifs
   · split
     · split_ifs
-      · exact noCoins_verifyCellM _ noCoins_hH _ _ _ _ _
-      · exact noCoins_pure _
-    · exact noCoins_pure _
-  · exact noCoins_pure _
-  · exact noCoins_pure _
+      · exact noCoins_verifyCellM _ _ noCoins_hH _ _ _ _ _
+      · exact allQueriesSatisfy_pure _ _
+    · exact allQueriesSatisfy_pure _ _
+  · exact allQueriesSatisfy_pure _ _
+  · exact allQueriesSatisfy_pure _ _
 
 end Tail
 
@@ -1721,56 +1788,54 @@ end Tail
 section World
 
 /-- `H` as the straight-line world queries it. -/
-theorem noCoins_embG {α : Type} (Y : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) α)
-    (hY : NoCoins Y) : NoCoins (simulateQ (embG (Root := Common.DigestBytes) (Z := Draw)
-      (n := nLabels)) Y : OracleComp (unifSpec + GW) α) := by
+theorem noCoins_embG {α : Type} (Y : OracleComp (RomSpec ByteArray (Vector UInt8 32)) α)
+    (hY : AllQueriesSatisfy Y (·.isRight = true)) :
+    AllQueriesSatisfy (simulateQ embG Y) (hgCalls · = true) := by
   induction Y using OracleComp.inductionOn with
-  | pure a => exact noCoins_pure _
+  | pure a => exact allQueriesSatisfy_pure _ _
   | query_bind t k ih =>
-    rcases t with n | a
-    · exact hY.elim
-    have hk : ∀ u, NoCoins (k u) := hY
+    rw [allQueriesSatisfy_query_bind_iff] at hY
     rw [simulateQ_bind, simulateQ_spec_query]
-    simp only [embG, hP]
-    exact (noCoins_hq_bind (hs := GW) (.inl a) _).mpr fun u ↦ ih u (hk u)
+    rcases t with n | a
+    · exact absurd hY.1 (by simp)
+    · exact (allQueriesSatisfy_query_bind_iff _ _ _).mpr ⟨rfl, fun u ↦ ih u (hY.2 u)⟩
 
-theorem noCoins_readL (L : List (Fin nLabels)) (d : Common.DigestBytes) : NoCoins (readL L d) := by
-  rw [readL]
-  refine noCoins_map _ (noCoins_mapM _ (fun j ↦ ?_) _)
-  exact noCoins_hq (hs := GW) (.inr (d, j))
+theorem noCoins_readL (L : List (Fin nLabels)) (d : Vector UInt8 32) :
+    AllQueriesSatisfy (readL L d) (hgCalls · = true) := by
+  rw [readL, map_eq_bind_pure_comp]
+  refine allQueriesSatisfy_bind (noCoins_mapM _ _ (fun j ↦ ?_) _) fun _ ↦ allQueriesSatisfy_pure _ _
+  exact (allQueriesSatisfy_query_iff _ _).mpr rfl
 
-/-- A cache's `H` as a partial function on the simulated world's computations with coins and
-`H`. -/
-def lookupH (c : GCache) : QueryImpl (unifSpec + roSpec (List UInt8) DigestBytes) Option
+/-- A cache's `H` as a partial function on the computations with coins and `H`. -/
+def lookupH (c : GCache) : QueryImpl (RomSpec ByteArray (Vector UInt8 32)) Option
   | .inl _ => none
-  | .inr a => c (.inl a)
+  | .inr m => c.1 m
 
 theorem replay_embG (c : GCache) {α : Type}
-    (Y : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) α) :
-    simulateQ (replayImpl c) (simulateQ (embG (Root := Common.DigestBytes) (Z := Draw)
-      (n := nLabels)) Y) = simulateQ (lookupH c) Y := by
+    (Y : OracleComp (RomSpec ByteArray (Vector UInt8 32)) α) :
+    simulateQ (replayImpl c) (simulateQ embG Y) = simulateQ (lookupH c) Y := by
   rw [← QueryImpl.simulateQ_compose]
   congr 1
   funext t
   rcases t with n | a
-  · simp only [QueryImpl.apply_compose, embG, simulateQ_spec_query]
+  · simp only [QueryImpl.apply_compose, embG, withDerivationsLift, simulateQ_spec_query]
     rfl
-  · simp only [QueryImpl.apply_compose, embG, hP, simulateQ_spec_query]
-    simp [replayImpl, lookupH]
+  · simp only [QueryImpl.apply_compose, embG, withDerivationsLift, simulateQ_spec_query]
+    rfl
 
 /-- **The draws a replay reads** are the cache's. -/
-theorem replay_mapM_gaP (c : GCache) (d : Common.DigestBytes) : ∀ (L : List (Fin nLabels))
-    (ls : List Draw), simulateQ (replayImpl c) (L.mapM (gaP (Msg := List UInt8)
-      (Dg := DigestBytes) d)) = some ls →
-      ∃ h : ls.length = L.length, ∀ i (hi : i < L.length), c (.inr (d, L[i])) = some (ls[i]'(h ▸ hi))
+theorem replay_mapM_gaP (c : GCache) (d : Vector UInt8 32) : ∀ (L : List (Fin nLabels))
+    (ls : List Draw), simulateQ (replayImpl c) (L.mapM (challengeQuery (Msg := ByteArray)
+      (Dg := Vector UInt8 32) (Z := Draw) d)) = some ls →
+      ∃ h : ls.length = L.length, ∀ i (hi : i < L.length), c.2 (d, L[i]) = some (ls[i]'(h ▸ hi))
   | [], ls, h => by
     simp only [List.mapM_nil, simulateQ_pure] at h
     cases h
     exact ⟨rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩
   | j :: L, ls, h => by
     simp only [List.mapM_cons, simulateQ_bind, simulateQ_pure] at h
-    rw [show simulateQ (replayImpl c) (gaP (Msg := List UInt8) (Dg := DigestBytes) d j) =
-      c (.inr (d, j)) from by simp [gaP, replayImpl]] at h
+    rw [show simulateQ (replayImpl c) (challengeQuery (Msg := ByteArray) (Dg := Vector UInt8 32)
+      (Z := Draw) d j) = c.2 (d, j) from by simp [challengeQuery, replayImpl]] at h
     simp only [Option.bind_eq_bind', Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨x, hj, ls', hL, rfl⟩ := h
@@ -1781,13 +1846,13 @@ theorem replay_mapM_gaP (c : GCache) (d : Common.DigestBytes) : ∀ (L : List (F
     | succ i => simpa using hval i (by simpa using hi)
 
 /-- **A replay of the reading of all labels** reads the cache's draws. -/
-theorem replay_readL (c : GCache) (d : Common.DigestBytes) (L : List (Fin nLabels))
+theorem replay_readL (c : GCache) (d : Vector UInt8 32) (L : List (Fin nLabels))
     (hlen : L.length = nLabels) (hidx : ∀ i (hi : i < L.length), (L[i]).val = i)
     (l : MembershipChallenge) (h : simulateQ (replayImpl c) (readL L d) = some l) :
-    ∀ j : Fin nLabels, c (.inr (d, j)) = some (l j) := by
+    ∀ j : Fin nLabels, c.2 (d, j) = some (l j) := by
   rw [readL, simulateQ_map] at h
-  rcases hL : simulateQ (replayImpl c) (L.mapM (gaP (Msg := List UInt8) (Dg := DigestBytes) d))
-    with _ | ls
+  rcases hL : simulateQ (replayImpl c) (L.mapM (challengeQuery (Msg := ByteArray)
+    (Dg := Vector UInt8 32) (Z := Draw) d)) with _ | ls
   · rw [hL] at h; cases h
   · rw [hL] at h
     simp only [Option.map_eq_map, Option.map_some, Option.some.injEq] at h
@@ -1803,8 +1868,8 @@ theorem replay_readL (c : GCache) (d : Common.DigestBytes) (L : List (Fin nLabel
     rw [List.getD_eq_getElem _ _ (by rw [hl]; exact hj)]
 
 /-- **A cached draw selected by the nonce search is the first cached valid one.** -/
-theorem firstValid_of_selectChal {c : GCache} {d : Common.DigestBytes} {l : MembershipChallenge}
-    (hall : ∀ j : Fin nLabels, c (.inr (d, j)) = some (l j)) {z : E} (hs : selectChal l = some z) :
+theorem firstValid_of_selectChal {c : GCache} {d : Vector UInt8 32} {l : MembershipChallenge}
+    (hall : ∀ j : Fin nLabels, c.2 (d, j) = some (l j)) {z : E} (hs : selectChal l = some z) :
     ∃ j x, FirstValid c d j x ∧ x.1 = z := by
   rw [selectChal, selectFrom_eq] at hs
   rcases hsi : selIdxFrom (fun j ↦ (l j).2) 0 nonceCount with _ | j₀
@@ -1825,42 +1890,44 @@ theorem firstValid_of_selectChal {c : GCache} {d : Common.DigestBytes} {l : Memb
     · rw [← hs]
       simp [drawAt, hj]
 
-variable (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
-  (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs
+variable (r : ℕ) {Crs Proof : Type}
+  {rel : Unit × Vector UInt8 32 × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
+  (ps : Nark (Unit × Vector UInt8 32 × MembershipChallenge) (Fin (r * 128) → Cell) Crs
       Proof rel)
-  (ext : Nark.Extractor (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell)
+  (ext : Nark.Extractor (Unit × Vector UInt8 32 × MembershipChallenge) (Fin (r * 128) → Cell)
       Crs Proof)
 
 /-- The tail of the simulated world, the draws read at the labels `L`: then the straight-line
 verdict. -/
 noncomputable def tailL (L : List (Fin nLabels)) (crs : Crs) (out : CbOut r Proof) :
-    OracleComp (unifSpec + GW) Bool :=
+    OracleComp GW Bool :=
   readL L out.1.1 >>= fun l ↦ simulateQ embG (tailH r ps ext crs out l)
 
 /-- **A true verdict leaves a bad cache**, the draws read at all labels. -/
 theorem not_good_of_tail (hr : r ≤ maxRows) (L : List (Fin nLabels)) (hlen : L.length = nLabels)
     (hidx : ∀ i (hi : i < L.length), (L[i]).val = i) (crs : Crs) (out : CbOut r Proof)
     (c : GCache) {z : Bool × GCache}
-    (hz : z ∈ support ((simulateQ GW.romImpl (tailL r ps ext L crs out)).run c))
+    (hz : z ∈ support ((simulateQ gImpl (tailL r ps ext L crs out)).run c))
     (htrue : z.1 = true) : ¬ Good r z.2 := by
   classical
   intro hgood
-  have hnc : NoCoins (tailL r ps ext L crs out) :=
-    noCoins_bind (noCoins_readL L _) fun l ↦ noCoins_embG _ (noCoins_tailH r ps ext crs out l)
+  have hnc : AllQueriesSatisfy (tailL r ps ext L crs out) (hgCalls · = true) :=
+    allQueriesSatisfy_bind (noCoins_readL L _) fun l ↦
+      noCoins_embG _ (noCoins_tailH r ps ext crs out l)
   obtain ⟨-, hrep⟩ := replay_of_mem_support _ hnc c hz
   rw [htrue, tailL, simulateQ_bind] at hrep
   simp only [Option.bind_eq_bind', Option.bind_eq_some_iff] at hrep
   obtain ⟨l, hl, hrep⟩ := hrep
   have hall := replay_readL z.2 out.1.1 L hlen hidx l hl
   rw [replay_embG] at hrep
-  set g : List UInt8 → Option Common.DigestBytes := fun a ↦ z.2 (.inl a)
+  set g : List UInt8 → Option (Vector UInt8 32) := fun a ↦ z.2.1 ⟨a.toArray⟩
   have hg : ∀ a u, g a = some u → u = fOf z.2 a := fun a u hu ↦ (fOf_of_mem hu).symm
   have hHg : ∀ a, simulateQ (lookupH z.2) (LeanDa.hH a) = g a := fun a ↦ by
     rw [LeanDa.hH, simulateQ_spec_query]; rfl
   have hpO : ∀ {α} (a : α), simulateQ (lookupH z.2) (pure a :
-      OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) α) = pure a := fun a ↦ simulateQ_pure _ a
-  have hbO : ∀ {α β} (x : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) α)
-      (f : α → OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) β),
+      OracleComp (RomSpec ByteArray (Vector UInt8 32)) α) = pure a := fun a ↦ simulateQ_pure _ a
+  have hbO : ∀ {α β} (x : OracleComp (RomSpec ByteArray (Vector UInt8 32)) α)
+      (f : α → OracleComp (RomSpec ByteArray (Vector UInt8 32)) β),
       simulateQ (lookupH z.2) (x >>= f) =
         simulateQ (lookupH z.2) x >>= fun a ↦ simulateQ (lookupH z.2) (f a) :=
     fun x f ↦ simulateQ_bind _ x f

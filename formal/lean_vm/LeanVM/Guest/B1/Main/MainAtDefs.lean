@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Main.MainCore
 public import LeanVM.Guest.B1.Main.ExpTablesAt
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`, placed: the definitions
 
@@ -43,12 +45,12 @@ structure MainData where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  seed : Digest256
-  xd : Digest256
-  sd : Digest256
-  sdg : Digest256
+  seed : Lanes4
+  xd : Lanes4
+  sd : Lanes4
+  sdg : Lanes4
   daR : List E
-  dap : Digest256
+  dap : Lanes4
   leaf : E
 
 variable (d : MainData)

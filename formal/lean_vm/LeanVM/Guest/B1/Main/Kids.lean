@@ -14,6 +14,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # The children's records
 
@@ -67,19 +69,21 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
     LoadHolds rd (σ (.n (val% «main» "cover"))) (k.ox j) (k.base * gen ^ (if k.mx then 0 else j)) ∧
     ∀ i < 4, LoadHolds rd (σ (.n (val% «main» "lx_table"))) (4 * k.ox j + i) (k.cellsx.getD (4 * j + i) 0)
   xmono : k.mx = true → ∀ i j, i < j → j < k.ex → k.ox i < k.ox j
-  xdig : [k.cx0, k.cx1] = digestCells (keccak256 (cellsBytes k.cellsx))
+  xdig : [k.cx0, k.cx1] = digestCells (keccak256ToLanes ⟨(cellsBytes k.cellsx).toArray⟩)
   slen : k.cellss.length = 4 * k.es
   srec : ∀ j < k.es, SlotBelow (σ (.n (val% «main» "lean_sphincs_slots_g"))) (k.os j) ∧
     LoadHolds rd (σ (.n (val% «main» "sp_cover"))) (k.os j) (k.base * gen ^ k.ex * gen ^ (if k.ms then 0 else j)) ∧
     ∀ i < 4, LoadHolds rd (σ (.n (val% «main» "lean_sphincs_table"))) (4 * k.os j + i) (k.cellss.getD (4 * j + i) 0)
   smono : k.ms = true → ∀ i j, i < j → j < k.es → k.os i < k.os j
-  sdig : [k.cs0, k.cs1] = digestCells (keccak256 (cellsBytes k.cellss))
+  sdig : [k.cs0, k.cs1] = digestCells (keccak256ToLanes ⟨(cellsBytes k.cellss).toArray⟩)
   da0 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c) k.d0
   da1 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c + 1) k.d1
   deflen : k.defer.length = 24
   defreads : ReadsAt rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) k.defer
-  pdig : [k.p0, k.p1] = digestCells (keccak256
-    (stmtBytes [σ (.n (val% «main» "fs_seed[0]")), σ (.n (val% «main» "fs_seed[1]")), k.cx0, k.cx1, k.cs0, k.cs1, k.d0, k.d1] k.defer))
+  pdig : [k.p0, k.p1] = digestCells
+    (keccak256ToLanes
+      ⟨(stmtBytes [σ (.n (val% «main» "fs_seed[0]")), σ (.n (val% «main» "fs_seed[1]")), k.cx0,
+          k.cx1, k.cs0, k.cs1, k.d0, k.d1] k.defer).toArray⟩)
   pi0 : LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c) k.p0
   pi1 : LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1) k.p1
   sub : C fn_idx% «verify_sub»

@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Digest.LoopAtP
 public import LeanVM.Guest.B1.Digest.ValidPops
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccak256ToLanes)
+
 /-!
 # The gap walk's helpers, with their pops
 
@@ -134,7 +136,7 @@ theorem monoLoop_blocksP {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (h64 : 64 * m = 136 * nb) (hm0 : 0 < m) {κ : ℕ} {Lin : Main.Layout}
     {chain entries region mark : E} {chP eP rg L M n0 s0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ}
     {cells : List E} (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
+    (hpre0 : pre0.length = RATE_256 * n0) (hl : 4 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
     (hinc : ∀ i < m * M, mStart o (s0 + i) ≤ o (s0 + i))
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, MonoRecAt rd (chain * gen ^ (15 * q)) (n0 + nb * q)
         (pre0 ++ cellsBytes (cells.take (4 * m * q))) region entries (mStart o (s0 + m * q))) ∧
@@ -151,7 +153,7 @@ theorem monoLoop_blocksP {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
   have hmq : m * q + m ≤ m * M := by nlinarith
   have h1 : 4 * m * q ≤ cells.length := le_trans (by nlinarith) hl
   have h2 : 4 * m * q + 4 * m ≤ cells.length := le_trans (by nlinarith) hl
-  have hpre : (pre0 ++ cellsBytes (cells.take (4 * m * q))).length = rate * (n0 + nb * q) := by
+  have hpre : (pre0 ++ cellsBytes (cells.take (4 * m * q))).length = RATE_256 * (n0 + nb * q) := by
     rw [List.length_append, length_cellsBytes, List.length_take, Nat.min_eq_left h1, hpre0]
     show 136 * n0 + 16 * (4 * m * q) = 136 * (n0 + nb * q)
     have : 16 * (4 * m * q) = (64 * m) * q := by ring
@@ -202,7 +204,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {j
     (h64 : 64 * m = 136 * nb) (hm0 : 0 < m) {κ : ℕ} {Lin : Main.Layout}
     {chain entries region mark : E} {chP eP rg L M n0 s0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ}
     {cells : List E} (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
+    (hpre0 : pre0.length = RATE_256 * n0) (hl : 4 * m * M ≤ cells.length) (hLκ : L ≤ 2 ^ κ)
     (hM : M < 2 ^ 34) (hM0 : 0 < M)
     (hinc : ∀ i < m * M, mStart o (s0 + i) ≤ o (s0 + i))
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, MonoRecAt rd (chain * gen ^ (15 * q)) (n0 + nb * q)
@@ -231,7 +233,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {j
 theorem mlc_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : ℕ} (hk : k < 17) {κ : ℕ}
     {Lin : Main.Layout} {rec region mark limit entries : E} {rP eP rg L s n : ℕ} {o : ℕ → ℕ}
     {pre : List UInt8} {cells : List E} (hrc : rec = gen ^ rP) (hen : entries = gen ^ eP)
-    (hrg : region = gen ^ rg) (hlim : limit = gen ^ L) (hpre : pre.length = rate * n)
+    (hrg : region = gen ^ rg) (hlim : limit = gen ^ L) (hpre : pre.length = RATE_256 * n)
     (hl : cells.length = 4 * k) (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i))
     (hend : mStart o (s + k) ≤ L) (hLκ : L < 2 ^ κ)
     (hmem : ∀ rd, MemL rd Lin → MonoRecAt rd rec n pre region entries (mStart o s) ∧
@@ -239,7 +241,7 @@ theorem mlc_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : �
     (hR1 : ∀ c < 15, RegionL Lin (rP + c)) (hR2 : ∀ j < k, RegionL Lin (rg + o (s + j)))
     (hR3 : ∀ j < k, ∀ c < 4, RegionL Lin (eP + 4 * o (s + j) + c)) :
     CompleteAtDTBR fs cert κ (mlNames.getD k 0) Lin [rec, region, mark, limit]
-      (Returns (digestCells (keccak256 (pre ++ cellsBytes cells))))
+      (Returns (digestCells (keccak256ToLanes ⟨(pre ++ cellsBytes cells).toArray⟩)))
       (fun rd t => t.pops coreProgram rd = gapPops o s k) (fs (mlNames.getD k 0)) := by
   intro fp
   refine ⟨fs (mlNames.getD k 0), [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq,

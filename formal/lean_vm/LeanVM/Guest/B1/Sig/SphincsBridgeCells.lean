@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
 public import EthLib.Cryptography.Proofs.Sphincs.Fors
 public import EthLib.Cryptography.Proofs.Sphincs.Ots
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # leanSPHINCS's stages over cells
 
@@ -183,7 +185,7 @@ instance (d : EthLib.Cryptography.Sphincs.Digest) : Decidable (CodewordDigest d)
 /-- **The encoding's digest cell**: the first cell of the hash of the 68 bytes of `[P, A0, A1,
 M, counter]`. -/
 def encDigestCell (pp a0 a1 msg ctr : E) : E :=
-  (digestHalves (keccak256 ((cellsBytes [pp, a0, a1, msg, ctr]).take 68))).1
+  (digestHalves (keccak256ToLanes ⟨((cellsBytes [pp, a0, a1, msg, ctr]).take 68).toArray⟩)).1
 
 /-- **The encoding over cells**: the counter's cell holds `BE_32(c)` reversed. -/
 theorem encode_cellsS (pp msg : E) (key : OtsKey) (ctr : UInt32) :

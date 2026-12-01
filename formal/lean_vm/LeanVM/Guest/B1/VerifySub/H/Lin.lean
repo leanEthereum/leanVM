@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.H.Own
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The callees' words
 
@@ -135,7 +137,7 @@ def streamPad (stream : List E) : List E :=
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **The stream buffer's words**: the segments, then the padding. -/
 theorem stream_eq (hbl : bytecode.length = 2 ^ 23) : vsStreamW c.proof.stream =

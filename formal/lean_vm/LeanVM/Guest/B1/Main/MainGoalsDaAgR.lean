@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Da.DvAtP
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `da_verify` and `aggregate_claims`, route R
 
@@ -49,7 +51,7 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.with_total {fs : FnId → ℕ} {ce
     let ⟨t, ⟨hn', hv, hb, hp, ht, hrest⟩, hT⟩ := hr rd hl hm
     ⟨t, ⟨hn', hv, hb, hp, ht, hrest⟩, hT, ht ▸ hn⟩⟩
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) {seed : Digest256} {s : NodeStatement}
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) {seed : Lanes4} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`da_verify` on an honest run, by a tree of its honest shape whose valid instances pop `daPopsH w`, within

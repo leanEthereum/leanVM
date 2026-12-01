@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Sig.SphincsForsT
 public import LeanVM.Guest.B1.Sig.Merkle
 public import LeanVM.Guest.B1.Sig.MerkleComplete
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256)
+
 /-!
 # `sp_path`, sound
 
@@ -278,7 +280,7 @@ theorem kNode_shape (pad : Nat) (pp a0 adr k0 k1 : V) (y : Nat) :
 
 theorem padCells_five (a b c d e : E) :
     padCells [a, b, c, d, e] 80 = [a, b, c, d, e, word 1 0, 0, 0, word (2 ^ 63) 0] := by
-  simp [padCells, xorByte, padRead, rate, byteCell]
+  simp [padCells, xorByte, padRead, RATE_256, byteCell]
 
 /-- **A node's 80-byte hash** of `P`, `A0`, its address and its two children: the right child read
 in place, the three cells after it set to the padding (`pad_tail=1`). -/
@@ -300,7 +302,7 @@ theorem kNode_sound {pad : Nat} (hp : PadOK σ pad) {pp a0 adr k0 k1 : V} {y : N
     rw [List.getElem?_eq_getElem (by simp [hins])]
     rfl
   have := keccak_one (cells := [σ pp, σ a0, σ adr, σ k0, σ k1]) (len := 80) (by simp)
-    (by simp [rate])
+    (by simp [RATE_256])
     (fun j hj => by
       rw [cellsBytes_eq_flatMap, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by
         rw [flatMap_cellBytes_length]; simp; omega)]

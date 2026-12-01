@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.B1.Digest.Steps
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`: claims, digests and cells
 
@@ -36,11 +38,12 @@ theorem toNat_byteOfBitVec {n : ℕ} (v : BitVec n) (i : ℕ) :
     (UInt8.ofBitVec (v.extractLsb' (8 * i) 8)).toNat = v.toNat / 2 ^ (8 * i) % 256 := by
   simp [BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
 
-theorem length_kBytes (a : K) : (K.toBytes a).length = 8 := by simp [K.toBytes, wordBytes]
+theorem length_kBytes (a : K) : (K.toBytes a).length = 8 := by simp [K.toBytes]
 
 theorem toNat_kBytes (a : K) (k : ℕ) (hk : k < 8) :
     ((K.toBytes a)[k]'(by rw [length_kBytes]; exact hk)).toNat = kToNat a / 2 ^ (8 * k) % 256 := by
-  simp only [K.toBytes, wordBytes, List.getElem_map, List.getElem_range]
+  simp only [K.toBytes, Vector.getElem_toList,
+    EthLib.Cryptography.Hash.Keccak.getElem_toLEBytes _ _ hk]
   rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight]
   have : (8 * k).toUInt64.toNat % 64 = 8 * k := by
     rw [Nat.toUInt64_eq]; simp; omega
@@ -131,25 +134,24 @@ theorem claimBytes_cells_xmss (a b c d : E) :
 
 /-! ## Digests in cells -/
 
-theorem digestBytes_ofCells (a b : E) : digestBytes (digestOfCells a b) = cellsBytes [a, b] := by
-  simp [digestBytes, digestOfCells, cellsBytes, cellBytes, K.toBytes, List.append_assoc]
+theorem digestBytes_ofCells (a b : E) : (digestOfCells a b).bytes.toList = cellsBytes [a, b] := by
+  rw [EthLib.Cryptography.Hash.Keccak.Lanes4.bytes_eq_toLEBytes, Vector.toList_append,
+    Vector.toList_append, Vector.toList_append]
+  simp [digestOfCells, cellsBytes, cellBytes, K.toBytes, List.append_assoc]
 
-theorem digestOfCells_scalars (d : Digest256) :
+theorem digestOfCells_scalars (d : Lanes4) :
     digestOfCells (digestHalves d).1 (digestHalves d).2 = d := by
-  apply Vector.ext
-  intro i hi
-  simp only [digestOfCells, digestHalves]
-  interval_cases i <;> simp [K.ofLane, K.lane]
+  simp [digestOfCells, digestHalves, K.ofLane, K.lane]
 
-theorem digestBytes_eq_cells (d : Digest256) :
-    digestBytes d = cellsBytes [(digestHalves d).1, (digestHalves d).2] := by
+theorem digestBytes_eq_cells (d : Lanes4) :
+    d.bytes.toList = cellsBytes [(digestHalves d).1, (digestHalves d).2] := by
   conv_lhs => rw [← digestOfCells_scalars d]
   exact digestBytes_ofCells _ _
 
-theorem digestScalars_inj {d d' : Digest256} (h : digestHalves d = digestHalves d') : d = d' := by
+theorem digestScalars_inj {d d' : Lanes4} (h : digestHalves d = digestHalves d') : d = d' := by
   rw [← digestOfCells_scalars d, ← digestOfCells_scalars d', h]
 
-theorem digestCells_inj {d d' : Digest256} (h : digestCells d = digestCells d') : d = d' := by
+theorem digestCells_inj {d d' : Lanes4} (h : digestCells d = digestCells d') : d = d' := by
   simp only [digestCells, List.cons.injEq, and_true] at h
   exact digestScalars_inj (Prod.ext h.1 h.2)
 

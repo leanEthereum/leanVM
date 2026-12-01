@@ -4,7 +4,7 @@ public import Statement.Verifier.Multilinear
 public import Statement.LeanIsa
 public import Statement.LeanVmVerifier
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # The verifier's layout

@@ -5,7 +5,7 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Words
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
 public import LeanVM.Protocol.Whir.Fast.Erasure
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The extractor, fast form
@@ -43,7 +43,7 @@ run. -/
 def finishF (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery State × State)) (ht : Array (Array K))
     (dc : Array K) (kc : KConsts) (d : Dict) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
-    (roots : List (Digest256 × ℕ × ℕ)) : Dict × Option (Execution prog) :=
+    (roots : List (Lanes4 × ℕ × ℕ)) : Dict × Option (Execution prog) :=
   if laneBits ≤ lay.stackLog ∧ 2 ^ (lay.stackLog - laneBits) ≤
       2 ^ ((lvC lay.stackLog ρ 0).1 + (lvC lay.stackLog ρ 0).2.1) then
     let d := transcriptIndexD qs (capOf roots) d

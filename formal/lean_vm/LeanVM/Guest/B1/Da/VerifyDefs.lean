@@ -20,6 +20,8 @@ import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
 import LeanVM.Guest.Data.ValNames.«da_weights»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `da_verify`, checked
 
@@ -89,7 +91,7 @@ noncomputable def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
 
 theorem pairHashV_sound {rd : Reader} {σ : Val} {atoms : List Atom} {a b c d o0 o1 : V}
     (h : pairHashVOk atoms a b c d o0 o1 = true) (hat : ∀ x ∈ atoms, x.Holds rd σ) :
-    (σ o0, σ o1) = digestHalves (keccak256 (cellsBytes [σ a, σ b, σ c, σ d])) := by
+    (σ o0, σ o1) = digestHalves (keccak256ToLanes ⟨(cellsBytes [σ a, σ b, σ c, σ d]).toArray⟩) := by
   simp only [pairHashVOk, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨hc, rfl⟩, rfl⟩ := h
   have hd := chain_final hc rfl hat (pre := []) (n := 0) rfl

@@ -14,6 +14,10 @@ public import LeanVM.Guest.B1.Digest.ChildMono
 public import LeanVM.Guest.B1.Digest.ChildListComplete
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccakF State)
+
 /-!
 # A frame of the gap walk, completely
 
@@ -88,15 +92,15 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (hnb : (monoSpec m st0 (loopAtoms (coreProgram.getD j default))).nb = nb) (hm0 : 0 < m)
     {x N chain mark region entries : E} {xj chP eP rg L s : ℕ} {o : ℕ → ℕ}
     (hx : x = gen ^ xj) (hch : chain = gen ^ chP) (hen : entries = gen ^ eP)
-    (hrg : region = gen ^ rg) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
-    (hS : StateAt rd (chain * x ^ 15) 0 (absorbChunks n zeroState pre))
+    (hrg : region = gen ^ rg) {n : ℕ} {pre : List UInt8} (hpre : pre.length = RATE_256 * n)
+    (hS : StateAt rd (chain * x ^ 15) 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)))
     (h13 : LoadHolds rd (chain * x ^ 15) 13 (region * gen ^ mStart o s))
     (h14 : LoadHolds rd (chain * x ^ 15) 14 (entries * gen ^ (4 * mStart o s)))
     {cells : List E} (hl : cells.length = 4 * m)
     (hinc : ∀ i < m, mStart o (s + i) ≤ o (s + i))
     (hrec : MRec rd region L entries mark m (fun i => o (s + i)) cells) (hdef : BoundMem rd L)
     (hS' : StateAt rd (chain * x ^ 15) 15
-      (absorbChunks (n + nb) zeroState (pre ++ cellsBytes cells)))
+      (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n + nb) 0 State.zero)))
     (h28 : LoadHolds rd (chain * x ^ 15) 28 (region * gen ^ mStart o (s + m)))
     (h29 : LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (4 * mStart o (s + m)))) :
     ∃ σ : Val, (coreProgram.getD j default).params.map σ = [x, N, chain, mark] ∧
@@ -167,7 +171,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
       · exact ⟨_, h28⟩
       · exact ⟨_, h29⟩
   have vst : ∀ c : Fin 13, σ ((anySt st0).getD c default) =
-      cellsOfState (absorbChunks n zeroState pre) false c := by
+      cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) false c := by
     intro c
     simp only [stLoadsOk, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hst
     rw [load_val (hst.2 c c.isLt) hg (hnSl rfl (by have := c.isLt; omega)), v10,
@@ -303,7 +307,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
 `region · g^O` at `13` and the table pointer `entries · g^(4O)` at `14`. -/
 def MonoRecAt (rd : Reader) (p : E) (n : ℕ) (pre : List UInt8) (region entries : E) (O : ℕ) :
     Prop :=
-  StateAt rd p 0 (absorbChunks n zeroState pre) ∧ LoadHolds rd p 13 (region * gen ^ O) ∧
+  StateAt rd p 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) ∧ LoadHolds rd p 13 (region * gen ^ O) ∧
     LoadHolds rd p 14 (entries * gen ^ (4 * O))
 
 /-- The claims `s, …, s + k - 1` of honest claims. -/

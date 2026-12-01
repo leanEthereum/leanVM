@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesComplete2
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `walk_path`, completeness (lean_ethereum.py)
 
@@ -68,8 +70,8 @@ theorem At.capv' (hv : w.At σ ch kN pr bp cap flags) {o : ℕ} (ho : o < 9) :
 /-! ## The path's values -/
 
 theorem pc_sib (l : ℕ) :
-    w.pc (2 * l) = (digestHalves (w.sibs.getD l (Vector.replicate 4 0))).1 ∧
-      w.pc (2 * l + 1) = (digestHalves (w.sibs.getD l (Vector.replicate 4 0))).2 := by
+    w.pc (2 * l) = (digestHalves (w.sibs.getD l ⟨0, 0, 0, 0⟩)).1 ∧
+      w.pc (2 * l + 1) = (digestHalves (w.sibs.getD l ⟨0, 0, 0, 0⟩)).2 := by
   unfold pc pathCell
   simp [show 2 * l / 2 = l by omega, show (2 * l + 1) / 2 = l by omega]
 
@@ -82,8 +84,8 @@ theorem level_out {l : ℕ} (hl : l < w.sibs.length) {o0 o1 : E}
           (w.pc (2 * l + 1)) o0 o1) :
     (o0, o1) = digestHalves (climbNode w.leaf w.q w.sibs (l + 1)) := by
   have hcs : climbNode w.leaf w.q w.sibs (l + 1) =
-      if w.q / 2 ^ l % 2 = 0 then hashPair (climbNode w.leaf w.q w.sibs l) (w.sibs.getD l (Vector.replicate 4 0))
-      else hashPair (w.sibs.getD l (Vector.replicate 4 0)) (climbNode w.leaf w.q w.sibs l) := by
+      if w.q / 2 ^ l % 2 = 0 then hashPair (climbNode w.leaf w.q w.sibs l) (w.sibs.getD l ⟨0, 0, 0, 0⟩)
+      else hashPair (w.sibs.getD l ⟨0, 0, 0, 0⟩) (climbNode w.leaf w.q w.sibs l) := by
     rw [climbNode, List.take_add_one, List.getElem?_eq_getElem hl, Option.toList_some, climbD_snoc,
       List.length_take, min_eq_left (by omega)]
     simp [climbNode, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl]
@@ -94,7 +96,7 @@ theorem level_out {l : ℕ} (hl : l < w.sibs.length) {o0 o1 : E}
       rw [Nat.testBit_eq_decide_div_mod_eq] at hb; simpa using hb
     simp only [hb, ↓reduceIte] at h
     obtain ⟨dl, dr, hl', hr', hp⟩ := hashesPair_digests h
-    have edl : dl = w.sibs.getD l (Vector.replicate 4 0) :=
+    have edl : dl = w.sibs.getD l ⟨0, 0, 0, 0⟩ :=
       capDigestScalars_injective (by rw [← hl', c0, c1])
     have edr : dr = climbNode w.leaf w.q w.sibs l := capDigestScalars_injective (by rw [← hr']; rfl)
     rw [hp, edl, edr]
@@ -104,7 +106,7 @@ theorem level_out {l : ℕ} (hl : l < w.sibs.length) {o0 o1 : E}
     simp only [hb, Bool.false_eq_true, ↓reduceIte] at h
     obtain ⟨dl, dr, hl', hr', hp⟩ := hashesPair_digests h
     have edl : dl = climbNode w.leaf w.q w.sibs l := capDigestScalars_injective (by rw [← hl']; rfl)
-    have edr : dr = w.sibs.getD l (Vector.replicate 4 0) :=
+    have edr : dr = w.sibs.getD l ⟨0, 0, 0, 0⟩ :=
       capDigestScalars_injective (by rw [← hr', c0, c1])
     rw [hp, edl, edr]
     simp [hb']
@@ -188,7 +190,7 @@ theorem At.target_val (hv : w.At σ ch kN pr bp cap flags) {i c : ℕ} (hi : i <
   rcases (show c = 0 ∨ c = 1 by omega) with rfl | rfl
   all_goals split_ifs <;> first | rfl | (exfalso; omega)
 
-theorem climbNode_zero (leaf : Digest256) (q : ℕ) (sibs : List Digest256) :
+theorem climbNode_zero (leaf : Lanes4) (q : ℕ) (sibs : List Lanes4) :
     climbNode leaf q sibs 0 = leaf := by
   simp [climbNode, climbD_nil]
 
@@ -346,7 +348,7 @@ theorem At.oqPath_complete (hsl : w.sibs.length = w.s.pd) (hv : w.At σ ch kN pr
 
 /-! ## The cap leaf -/
 
-theorem climbNode_length (leaf : Digest256) (q : ℕ) (sibs : List Digest256) :
+theorem climbNode_length (leaf : Lanes4) (q : ℕ) (sibs : List Lanes4) :
     climbNode leaf q sibs sibs.length = climbD leaf q sibs := by
   simp [climbNode]
 

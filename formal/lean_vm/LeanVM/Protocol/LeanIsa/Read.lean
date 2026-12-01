@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Protocol.LeanIsa
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccakF_eq_halves rounds)
 
 /-!
 # Reading the leanISA stack
@@ -213,7 +213,7 @@ output lane `l` is lane `l` of the last twelve rounds of Keccak-f[1600] of the s
 slots `25 … 49` hold at step `x`. -/
 theorem column_outCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (outCol l)).values.get x =
-      stateLanes (keccakSegment 1 ((keccakRegion prog s).state
+      stateLanes (rounds 12 12 ((keccakRegion prog s).state
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 25 x)) l := by
   have ho : IsOut (outCol l) := ⟨rfl, by simp [outCol], by simp [outCol]; omega⟩
   have hd : (leanIsaInstance prog s).derived (outCol l) =
@@ -240,7 +240,7 @@ theorem column_outCol_of_aux (h : (leanIsaInstance prog s).aux q) (l : Fin 25)
     ((leanIsaInstance prog s).column q (outCol l)).values.get x =
       stateLanes (keccakF ((keccakRegion prog s).state
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)) l := by
-  rw [column_outCol, h (keccakRegion prog s) rfl x, keccakF_eq_segments]
+  rw [column_outCol, h (keccakRegion prog s) rfl x, keccakF_eq_halves]
 
 end
 

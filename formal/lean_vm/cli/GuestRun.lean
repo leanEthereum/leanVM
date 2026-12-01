@@ -6,7 +6,7 @@ import LeanVM.Prover.Fast.Guest
 import LeanVM.Facts.Verifier
 import LeanVM.Cli.Execute
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # `guest-run`: the guest's prover in Lean, from a node's statement and witness
@@ -42,7 +42,7 @@ namespace GuestRun
 
 /-- `guestExecution`, the guest's bytecode words, seed and decoded instructions given, so that a
 run on several cases computes them once. -/
-def guestExecutionWith (bytecode : List K) (seed : Digest256)
+def guestExecutionWith (bytecode : List K) (seed : Lanes4)
     (ops : Except (ℕ × LeanVM.Prover.Exec.Fault) (List LeanVM.Prover.Exec.Op))
     (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) :
     Except (ℕ × LeanVM.Prover.Exec.Fault) (Execution guest) :=
@@ -98,7 +98,7 @@ def main (args : List String) : IO UInt32 := do
   let proveAll := args.contains "--prove"
   let bytecode := LeanVM.bytecodeWords guestArray
   -- `deployedSeed guestArray` unfolded, its bytecode words the ones above
-  let seed : Digest256 := fiatShamirIv bytecode
+  let seed : Lanes4 := fiatShamirIv bytecode
   let ops := LeanVM.Cli.opsOf guestArray
   let mut ok := true
   let mut named : List String := []

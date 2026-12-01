@@ -16,6 +16,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop4»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # The children, placed
 
@@ -58,8 +60,8 @@ namespace KidH
 
 /-- The child's statement's digest. -/
 def pi (k : KidH) (s0 s1 : E) : E × E :=
-  digestHalves (keccak256
-    (stmtBytes [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2] k.defer))
+  digestHalves (keccak256ToLanes
+      ⟨(stmtBytes [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2] k.defer).toArray⟩)
 
 end KidH
 

@@ -163,11 +163,14 @@ instance : Encode K := .via (·.lane)
 instance : Encode E := .via (·.limb)
 instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
 instance : Encode EthLib.Cryptography.Hash.Keccak.State := .via (·.get)
+instance : Encode EthLib.Cryptography.Hash.Keccak.Lanes4 := .via fun d ↦ (d.w0, d.w1, d.w2, d.w3)
 instance : Encode (Option α) := .via (·.toList)
 instance : Encode DerefMode := .via (·.ctorIdx)
 instance : Encode KeccakOutputCells := .via (·.ctorIdx)
-instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
-  .via fun | .forward x => (0, x) | .inverse y => (1, y)
+instance : Encode (α ⊕ β) where
+  encode
+    | .inl a => 0 :: encode a
+    | .inr b => 1 :: encode b
 
 instance : Encode LeanIsaInstruction where
   encode

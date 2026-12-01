@@ -3,16 +3,16 @@ module
 public import Statement.HashSignatures
 public import EthLib.Cryptography.Xmss
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # leanXMSS
 
 leanXMSS is EthLib's (`EthLib.Cryptography.Xmss`, at the commit `Statement/lakefile.toml` pins):
 its key generation (`keyGenWith`), signer (`signWith`) and verifier (`verifyWith`), each over a hash
-`H` of lanes. Here `H` is EthLib's Keccak-256 sponge over a permutation `π` of leanVM's Keccak state
+`H` of lanes. Here `H` is EthLib's Keccak-256 sponge over a permutation `π` of EthLib's Keccak state
 (`xmssHash`): in the end statement `π` is the random permutation, in the aggregation's claims
-leanVM's Keccak-f[1600] (`verifyWithKeccak`). This file holds what leanVM's statement adds around
+EthLib's Keccak-f[1600] (`verifyWithKeccak`). This file holds what leanVM's statement adds around
 EthLib's scheme: the request and the forgery of the SUF-CMA game of `Statement/SufCma.lean`, and
 the end statement `LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable`, which `lean_xmss`
 proves from EthLib's theorem.
@@ -31,8 +31,7 @@ open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256LanesWith)
 
 /-! ## The hash -/
 
-/-- **leanXMSS's hash `H` over `π`**: EthLib's Keccak-256 of lanes, its sponge over `π`, each
-state carried to leanVM's layout and back. -/
+/-- **leanXMSS's hash `H` over `π`**: EthLib's Keccak-256 of lanes, its sponge over `π`. -/
 def xmssHash {m : Type → Type} [Monad m] (π : State → m State) :
     Array UInt64 → m Lanes4 :=
   keccak256LanesWith π

@@ -3,7 +3,7 @@ module
 public import LeanVM.Protocol.Extraction.AS.Fast.Preimage
 public import LeanVM.Protocol.Extraction.AS.Lite
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The committed words, on the dictionary
@@ -29,14 +29,14 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Ram Co
 attribute [local instance] lexOrd
 
 /-- `leafOfWith` at `preimageInD d`. -/
-def leafOfD (d : Dict) (w : ℕ) (dg : Digest256) : List K :=
+def leafOfD (d : Dict) (w : ℕ) (dg : Lanes4) : List K :=
   match preimageInD d dg (8 * w) with
   | some x => bytesWords w x
   | none => List.replicate w 0
 
 /-- The `2^h` leaves of `w` words under `dg`, then `acc`. -/
 def leavesGo (d : Dict) (w : ℕ) :
-    ℕ → Digest256 → List (List K) → List (List K)
+    ℕ → Lanes4 → List (List K) → List (List K)
   | 0, dg, acc => leafOfD d w dg :: acc
   | h + 1, dg, acc =>
     match preimageInD d dg 64 with
@@ -45,7 +45,7 @@ def leavesGo (d : Dict) (w : ℕ) :
       | (l, r) => leavesGo d w h l (leavesGo d w h r acc)
     | none => List.replicate (2 ^ (h + 1)) (List.replicate w 0) ++ acc
 
-theorem leavesGo_eq (d : Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
+theorem leavesGo_eq (d : Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Lanes4)
     (acc : List (List K)),
     leavesGo d w h dg acc = (subtreeLeavesWith (preimageInD d) w h dg).toList ++ acc
   | 0, dg, acc => by
@@ -58,32 +58,32 @@ theorem leavesGo_eq (d : Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
     | some x => simp only [leavesGo_eq d w h, Array.toList_append, List.append_assoc]
 
 /-- A root's leaves, `(root, height, width)`. -/
-def leavesD (d : Dict) (x : Digest256 × ℕ × ℕ) : Array (List K) :=
+def leavesD (d : Dict) (x : Lanes4 × ℕ × ℕ) : Array (List K) :=
   (leavesGo d x.2.2 x.2.1 x.1 []).toArray
 
-theorem leavesD_eq (d : Dict) (x : Digest256 × ℕ × ℕ) :
+theorem leavesD_eq (d : Dict) (x : Lanes4 × ℕ × ℕ) :
     leavesD d x = subtreeLeavesWith (preimageInD d) x.2.2 x.2.1 x.1 := by
   rw [leavesD, leavesGo_eq, List.append_nil, Array.toArray_toList]
 
 /-- Root `i`'s word, column by column (`wordArrOf`). -/
-def wordArrD (d : Dict) (μ R i : ℕ) (x : Digest256 × ℕ × ℕ) : AV :=
+def wordArrD (d : Dict) (μ R i : ℕ) (x : Lanes4 × ℕ × ℕ) : AV :=
   laneRows (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) i (leavesD d x) x.2.1 x.2.2
 
 /-- **Every root's word from root `i` on** (`wordsGo`). -/
-def wordsGoD (d : Dict) (μ R : ℕ) : ℕ → List (Digest256 × ℕ × ℕ) → List AV
+def wordsGoD (d : Dict) (μ R : ℕ) : ℕ → List (Lanes4 × ℕ × ℕ) → List AV
   | _, [] => []
   | i, x :: xs => wordArrD d μ R i x :: wordsGoD d μ R (i + 1) xs
 
 theorem wordsGoD_eq {d : Dict} {I : SortedMap (List UInt64 × ℕ) Hits}
     (hI : ∀ x, leavesD d x = leavesAt I x) (μ R : ℕ) :
-    ∀ (i : ℕ) (roots : List (Digest256 × ℕ × ℕ)), wordsGoD d μ R i roots = wordsGo μ R I i roots
+    ∀ (i : ℕ) (roots : List (Lanes4 × ℕ × ℕ)), wordsGoD d μ R i roots = wordsGo μ R I i roots
   | _, [] => rfl
   | i, x :: xs => by
     rw [wordsGoD, wordsGo, wordsGoD_eq hI μ R (i + 1) xs, wordArrD, wordArrOf, hI]
 
 /-- **The words on the dictionary's index are `wordsGo`'s on `transcriptIndex`.** -/
 theorem wordsGoD_transcriptIndexD (qs : List (PermutationQuery State × State))
-    {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (μ R : ℕ) (roots : List (Digest256 × ℕ × ℕ)) :
+    {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (μ R : ℕ) (roots : List (Lanes4 × ℕ × ℕ)) :
     wordsGoD (transcriptIndexD qs (capOf roots) d) μ R 0 roots =
       wordsGo μ R (transcriptIndex qs (capOf roots)) 0 roots :=
   wordsGoD_eq (fun x ↦ by

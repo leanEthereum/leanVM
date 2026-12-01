@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Whir.CHonRun
 public import LeanVM.Guest.Child.Range
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State Lanes4 keccak256ToLanes)
 
 /-!
 # The honest run's query steps
@@ -148,7 +148,8 @@ theorem rqe_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProg
     (hq : qstT ((VerifierProgram.queryOpenings i ps).bind f) st = T) :
     ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps phase) = some rows ∧
       runT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r ∧
       T = (height, ps.zip phase) :: qstT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ := by
   obtain ⟨s, g, stream, os, R⟩ := st
@@ -161,7 +162,8 @@ theorem rqe_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProg
     | cons phase rest =>
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, runT, hR] at h
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, qstT, hR] at hq
-      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)
+          root height width ps
           phase) with
       | none => simp [hop] at h
       | some rows =>
@@ -258,7 +260,7 @@ theorem getD_of_getElem? {β : Type} {l : List β} {i : ℕ} {d b : β} (h : l[i
 /-- **The honest run's steps are its levels'**: the equality version of `lvsAgree_of_run`. -/
 theorem lvSteps_of_run (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Lanes4 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD) (r : WhirEnd × TSt), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
       (∀ l ∈ levels, LvOk logN l) → LvsRunD logN lane index levels s cap R xs os w ds →
       runT (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some r →

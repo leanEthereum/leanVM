@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Da.DvAt
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `da_verify` on an honest run, its honest shape
 
@@ -34,7 +36,7 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 def hDvNH (w : NodeWitness) : Tree → Prop :=
   (w.daMatrix.map fun p => Da.dvNH p.2.rows.length (wLog p.2)).getD fun _ => True
 
-variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Lanes4} {s : NodeStatement} {w : NodeWitness}
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
 

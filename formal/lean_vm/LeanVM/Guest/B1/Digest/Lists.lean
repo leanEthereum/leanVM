@@ -9,6 +9,10 @@ module
 public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.CoreIds
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (keccakF RATE_256 State keccak256ToLanes)
+
 /-!
 # Chains over loaded cells
 
@@ -116,9 +120,10 @@ noncomputable def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :
 theorem straight_digest {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainSpec} {r0 r1 : V}
     (hc : s.check atoms = true) (hfin : s.final = true) (hinit : s.init = none)
     (hr : retOk atoms s r0 r1 = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
-    [σ r0, σ r1] = digestCells (keccak256 (cellsBytes ((s.vals σ).take (s.len / 16)))) := by
+    [σ r0, σ r1] = digestCells
+      (keccak256ToLanes ⟨(cellsBytes ((s.vals σ).take (s.len / 16))).toArray⟩) := by
   have h0 : ∀ c : Fin 13, s.initCell σ c =
-      cellsOfState (absorbChunks 0 zeroState []) false c := fun c => by
+      cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨([] : List UInt8).toArray⟩) 0 0 State.zero)) false c := fun c => by
     rw [ChainSpec.initCell, hinit]
     exact (cellsOfState_zero false c).symm
   have hd := chain_final hc hfin hat (pre := []) (n := 0) rfl h0

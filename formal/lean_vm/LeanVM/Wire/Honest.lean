@@ -8,7 +8,7 @@ public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Protocol.Compile.Rom.Prover
 public import LeanVM.Prover.Assemble
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 -- LeanVM/Wire/HonestShape.lean
 section
@@ -219,7 +219,7 @@ theorem noOpen_tablePhase (layout : Layout) (bus : BusResult) :
   obtain ⟨_, _⟩ := y
   exact NoOpen.bind (noOpen_require _) fun _ ↦ noOpen_ret _
 
-theorem noOpen_publicInputPhase (layout : Layout) (pi : Digest256) :
+theorem noOpen_publicInputPhase (layout : Layout) (pi : Lanes4) :
     NoOpen (publicInputPhase layout pi) := by
   unfold publicInputPhase
   no_open
@@ -296,7 +296,7 @@ theorem noOpen_ringSwitch (point s : List E) : NoOpen (ringSwitch point s) := by
   exact NoOpen.bind (noOpen_grind _) fun _ ↦ NoOpen.bind (noOpen_sampleN _) fun _ ↦ noOpen_liftOption _
 
 /-- The phases between the stack's commitment and the stacked opening. -/
-def claimsPhase (layout : Layout) (publicInput : Digest256) : VerifierProgram (List StackClaim) := do
+def claimsPhase (layout : Layout) (publicInput : Lanes4) : VerifierProgram (List StackClaim) := do
   let bus ← verifyBusBalance computedBytecodeValue layout
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
@@ -304,7 +304,7 @@ def claimsPhase (layout : Layout) (publicInput : Digest256) : VerifierProgram (L
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   return ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout)
 
-theorem noOpen_claimsPhase (layout : Layout) (pi : Digest256) : NoOpen (claimsPhase layout pi) := by
+theorem noOpen_claimsPhase (layout : Layout) (pi : Lanes4) : NoOpen (claimsPhase layout pi) := by
   unfold claimsPhase
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoOpen.bind (noOpen_verifyBusBalance _) fun _ ↦ ?_
@@ -321,7 +321,7 @@ theorem noOpen_readOod (stackLog : ℕ) : NoOpen (readOod stackLog) := by
 
 /-- The verifier program, regrouped: the sizes, the stack's commitment, its out-of-domain sample,
 the claims, the stacked opening. -/
-theorem leanVmProgram_regroup (bytecode : List K) (publicInput : Digest256) :
+theorem leanVmProgram_regroup (bytecode : List K) (publicInput : Lanes4) :
     leanVmVerifierProgram bytecode publicInput =
       (readAnnouncedSizes bytecode).bind fun ls ↦
       (commitStack ls.1.stackLog ls.2).bind fun _ ↦
@@ -635,7 +635,7 @@ theorem wired_commitStack (μ r : ℕ) (shapes : List (ℕ × ℕ)) (n : ℕ) :
 
 /-- **The verifier program's openings are within the wire bounds**, from no commitment, with
 `wireMaxPhases` openings left. -/
-theorem wired_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
+theorem wired_leanVmProgram (bytecode : List K) (publicInput : Lanes4) :
     Wired (leanVmVerifierProgram bytecode publicInput) [] wireMaxPhases fun _ _ _ ↦ True := by
   rw [leanVmProgram_regroup]
   refine Wired.no_bind (noOpen_readSizes _) fun ls _ ↦ ?_
@@ -726,11 +726,11 @@ theorem getD_pathOfLevel_honest (d0 : D) :
 
 end Generic
 
-variable (h : Bytes → Digest256)
+variable (h : Bytes → Lanes4)
 
 /-- The node at level `l` and position `j` of the tree of `word` over `h` (leaves at level
 `0`). -/
-def honestNode (word : Word) : ℕ → ℕ → Digest256
+def honestNode (word : Word) : ℕ → ℕ → Lanes4
   | 0, j => leafHash h (word j)
   | l + 1, j => nodeHash h (honestNode word l (2 * j)) (honestNode word l (2 * j + 1))
 
@@ -861,7 +861,7 @@ theorem commits_append_single_of {hist : List Ev} {e : Ev} (he : commits [e] = [
 
 section Pure
 
-variable (h : Bytes → Digest256) (F : State → State) (S : Strategy) (fuel : ℕ)
+variable (h : Bytes → Lanes4) (F : State → State) (S : Strategy) (fuel : ℕ)
 
 /-- **The honest prover's phases**: each opens one committed word's tree at positions within the
 wire bounds, the word well shaped, and there are at most as many as openings left. -/
@@ -1068,7 +1068,7 @@ open LeanVM.Prover (proveWithHash witness? witness?_spec isSome_witness?_iff cor
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Lanes4) (F : State → m State)
   {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
 
 /-- **The honest prover is the specification's** at the execution's witness, in any monad: on a
@@ -1133,7 +1133,7 @@ theorem id_run_eq {α : Type} (x : Id α) : Id.run x = x := rfl
 
 /-- **The honest prover at `Id` is the pure prover** `prove` with the strategy `leanVmProver`,
 from the seed. -/
-theorem proveWithHash_id_eq_prove (h : Bytes → Digest256) (F : State → State)
+theorem proveWithHash_id_eq_prove (h : Bytes → Lanes4) (F : State → State)
     {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
     (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
     (fuel : ℕ) :
@@ -1150,7 +1150,7 @@ theorem proveWithHash_id_eq_prove (h : Bytes → Digest256) (F : State → State
 
 section Abstract
 
-variable {h : Bytes → Digest256} {F : State → State} {S : Strategy}
+variable {h : Bytes → Lanes4} {F : State → State} {S : Strategy}
   {P : VerifierProgram Bool} {fuel : ℕ} {Q : Bool → List (ℕ × ℕ) → ℕ → Prop}
 
 /-- **A proof of the pure honest prover is decodable**, for a winning strategy against a program
@@ -1172,7 +1172,7 @@ theorem prove_wireDecodable (h1 : ∀ chal, runI P S chal = some true)
 end Abstract
 
 /-- **The honest prover's proofs are decodable** with the hash they were proved with. -/
-theorem proveWithHash_wireDecodable {h : Bytes → Digest256} {F : State → State}
+theorem proveWithHash_wireDecodable {h : Bytes → Lanes4} {F : State → State}
     {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ fuel : ℕ} {p : Proof}
     (hp : Prover.proveWithHash (m := Id) h F prog input t ρ fuel = some p) : WireDecodable h p := by
   by_cases hcond : ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4

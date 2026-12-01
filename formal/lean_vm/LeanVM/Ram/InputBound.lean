@@ -5,7 +5,7 @@ import LeanVM.Facts.Encode
 import LeanVM.Protocol.Verifier.Cost
 import LeanVM.Wire.Honest
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # An accepted proof's extractor input is short
@@ -37,10 +37,10 @@ open LeanVM.CostMachine (Encode encode)
 /-! ## The run consumes a bounded proof -/
 
 /-- The shapes (height, width) of the roots read so far. -/
-def rootShapes (roots : List (Digest256 × ℕ × ℕ)) : List (ℕ × ℕ) :=
+def rootShapes (roots : List (Lanes4 × ℕ × ℕ)) : List (ℕ × ℕ) :=
   roots.map fun r ↦ (r.2.1, r.2.2)
 
-theorem rootShapes_append (roots : List (Digest256 × ℕ × ℕ)) (r : Digest256 × ℕ × ℕ) :
+theorem rootShapes_append (roots : List (Lanes4 × ℕ × ℕ)) (r : Lanes4 × ℕ × ℕ) :
     rootShapes (roots ++ [r]) = rootShapes roots ++ [(r.2.1, r.2.2)] := by
   simp [rootShapes]
 
@@ -54,7 +54,7 @@ section Run
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : State → m State)
 
-theorem openPhase_shape {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem openPhase_shape {root : Lanes4} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)} (h : some rows ∈ support (openPhase π root height width ps phase)) :
     (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧
       phase.map Opening.leafIndex = ps := by
@@ -300,7 +300,7 @@ public theorem encode_program_length_le (program : LeanIsaProgram) :
 theorem encode_input_length (input : PublicInput) : (encode input).length = 4 := by
   simp [encode]
 
-theorem encode_queries_length (qs : List (Common.PermutationQuery State × State)) :
+theorem encode_queries_length (qs : List ((State ⊕ State) × State)) :
     (encode qs).length ≤ 1 + qs.length * 51 :=
   encode_list_length_le qs 51 fun q _ ↦ by
     rcases q with ⟨q | q, y⟩ <;> simp [encode]

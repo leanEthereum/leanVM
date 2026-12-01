@@ -11,6 +11,8 @@ public import LeanVM.Guest.Ref.Verified
 public import LeanVM.Guest.B1.Sig.SpWotsGroups
 public import LeanVM.Guest.B1.Sig.CwComplete
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256)
+
 /-!
 # `sp_wots`, from its source
 
@@ -166,7 +168,7 @@ private theorem satList_spWalk {i k a : ℕ} :
   rw [satList_sponge (m := 4) _ _ rfl _ (.inl rfl)]
   simp only [Tm.eval, List.map_cons, List.map_nil, eval_addLit, apply_ite (Tm.eval ρ), apply_ite ρ,
     spStepCell, hcell, cellsBytes, List.length_singleton, List.take, List.cons.injEq, and_true]
-  exact ⟨fun h => h.2, fun h => ⟨fun b h0 h1 => absurd h1 (by simp [blocks, rate]; omega), h⟩⟩
+  exact ⟨fun h => h.2, fun h => ⟨fun b h0 h1 => absurd h1 (by simp [blocks, RATE_256]; omega), h⟩⟩
 
 /-- **A walk reaches its tip** from its start. -/
 private theorem spWalk_tip {i k a : ℕ} (hk : k ≤ 3) (h : Cmd.SatList rd ρ (spWalk i k a)) :

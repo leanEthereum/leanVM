@@ -6,7 +6,7 @@ import LeanVMTests.Guest.Programs
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Interp
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccak256ToLanes)
 
 -- tests/LeanVMTests/Guest/Data.lean
 section
@@ -265,8 +265,8 @@ cells. A wrong digest fails. -/
 open LeanVM.Protocol.KeccakHash in
 /-- The digest of the first `len` bytes of the cells, as two cells. -/
 def cellsDigest (cells : List E) (len : Nat) : List E :=
-  let d := keccak256 ((cells.flatMap fun c
-      => K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).take len)
+  let d := keccak256ToLanes ⟨((cells.flatMap fun c
+      => K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).take len).toArray⟩
   [(digestHalves d).1, (digestHalves d).2]
 
 /-- Source literals as words. -/

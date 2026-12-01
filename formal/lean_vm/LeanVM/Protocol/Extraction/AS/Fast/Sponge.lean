@@ -4,7 +4,7 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Forward
 public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
 import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The seed and the skeleton's replay, on the dictionary
@@ -222,7 +222,7 @@ theorem absorbWithD_eq (d : Dict) :
     | some s => exact absorbWithD_eq d n s _
 
 /-- `keccak256With` at `fwdD d`. -/
-def keccak256D (d : Dict) (data : List UInt8) : Option Digest256 :=
+def keccak256D (d : Dict) (data : List UInt8) : Option Lanes4 :=
   match absorbWithD d (data.length / rate) (State.zero) data with
   | some s => some #v[State.getD s 0, State.getD s 1, State.getD s 2, State.getD s 3]
   | none => none
@@ -235,12 +235,12 @@ theorem keccak256D_eq (d : Dict) (data : List UInt8) :
   cases absorbWith (m := Option) (fwdD d) _ _ data <;> rfl
 
 /-- `seedWithHash` at `keccak256With (fwdD d)` and `fwdD d`. -/
-def seedD (d : Dict) (bytecode : List K) (publicInput : Digest256) : Option State :=
+def seedD (d : Dict) (bytecode : List K) (publicInput : Lanes4) : Option State :=
   match keccak256D d (versionTag ++ bytecode.flatMap K.toBytes) with
   | some iv => fwdD d (seedInput iv publicInput)
   | none => none
 
-theorem seedD_eq (d : Dict) (bytecode : List K) (publicInput : Digest256) :
+theorem seedD_eq (d : Dict) (bytecode : List K) (publicInput : Lanes4) :
     seedD d bytecode publicInput =
       seedWithHash (KeccakHash.keccak256With (m := Option) (fwdD d)) (fwdD d) bytecode
         publicInput := by

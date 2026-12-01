@@ -20,7 +20,7 @@ public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The deferring verifier, its claims true
@@ -141,7 +141,7 @@ end VerifierProgram
 
 section Run
 
-variable (H : Bytes → Id Digest256) (F : State → Id State)
+variable (H : Bytes → Id Lanes4) (F : State → Id State)
 
 /-- A refining program's successful run is the refined program's. -/
 theorem run_of_le {α : Type} {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
@@ -271,7 +271,7 @@ theorem verifyBusBalance_le {ev ev' : List K → List E → E → VerifierProgra
 
 /-- **The verifier's run refines with its evaluations.** -/
 theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram Unit} {bytecode : List K}
-    (hev : Evaluations.Le bytecode ev ev') (publicInput : Digest256) :
+    (hev : Evaluations.Le bytecode ev ev') (publicInput : Lanes4) :
     VerifierProgram.Le (verifyExecutionClaims ev bytecode publicInput) (verifyExecutionClaims ev' bytecode publicInput) := by
   unfold verifyExecutionClaims
   refine (VerifierProgram.Le.refl _).bind_of fun x hx ↦ ?_
@@ -283,7 +283,7 @@ theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram
 /-- **The deferring verifier, its claims true, is the deployed verifier**: a proof the deferring
 verifier accepts under the deployed IV, with a true claim of the bytecode,
 the deployed verifier accepts. -/
-theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Digest256} {c : BytecodeClaim}
+theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Lanes4} {c : BytecodeClaim}
     {π : Proof} (hc : c.Holds bytecode)
     (h : verifyDeferred bytecode (fiatShamirIv bytecode) publicInput c π = true) :
     verify bytecode publicInput π = true := by
@@ -291,7 +291,7 @@ theorem verify_of_verifyDeferred {bytecode : List K} {publicInput : Digest256} {
     rw [deferredProgram_eq, leanVmProgram_eq]
     exact .bind (verifyExecution_le (claimed_le_computed hc) publicInput) fun _ ↦ .refl _
   rw [verifyDeferred_eq_withHash] at h
-  exact runProof_of_le keccak256 keccakF hle h
+  exact runProof_of_le (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF hle h
 
 end
 end LeanVM.Protocol.Verifier

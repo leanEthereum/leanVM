@@ -10,7 +10,7 @@ module
 public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The extractor over the skeleton
@@ -103,7 +103,7 @@ end
 /-- **The cut verifier's replay, through its skeleton**: where the replay returns, the replay of
 the announced sizes' and the body's skeletons returns the same state, along a history the decoder
 reads the same value off. -/
-theorem replay_cut_skel (F : State → Option State) (bytecode : List K) (pd : Digest256)
+theorem replay_cut_skel (F : State → Option State) (bytecode : List K) (pd : Lanes4)
     {s : VerifierProgramState} {a : Bool × ((Verifier.Layout × ℕ) × WhirTrace)}
     {s' : VerifierProgramState}
     (h : replayU F (leanVmProgramCut bytecode pd) s = some (a, s')) :
@@ -130,7 +130,7 @@ variable {D : NearDecoder} (W : ValsDecoder D)
 /-- **The agreement-set extractor over the skeleton**: the seed; the announced sizes' skeleton,
 the layout and the rate read off it; the body's skeleton, the opening's trace read off it; then
 the extractor's finish. -/
-def extractASF (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
+def extractASF (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Lanes4)
     (keys : List Bytes) (F : State → Option State) (π : Proof) :
     Option (Execution prog) :=
   ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run H F).bind fun seed ↦
@@ -143,7 +143,7 @@ def extractASF (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Opti
 /-- **Where the computed extractor returns an execution, the extractor over the skeleton returns
 it.** -/
 theorem extractASF_of_extractASC {prog : LeanIsaProgram} {input : PublicInput}
-    {H : Bytes → Option Digest256} {keys : List Bytes} {F : State → Option State}
+    {H : Bytes → Option Lanes4} {keys : List Bytes} {F : State → Option State}
     {π : Proof} {t : Execution prog} (h : extractASC W prog input H keys F π = some t) :
     extractASF W prog input H keys F π = some t := by
   unfold extractASC at h

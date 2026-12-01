@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CHonFinRun
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The terminal at the honest data
@@ -28,7 +28,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Lanes4} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR

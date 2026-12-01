@@ -15,6 +15,8 @@ import LeanVM.Guest.Data.ValNames.«main»
 public import LeanVM.Guest.B1.Bits.Meaning
 public import LeanVM.Guest.B1.Digest.Loops
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `main`'s facts
 
@@ -92,9 +94,13 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   da : lg σ 7 = 1 →
     C fn_idx% «da_verify» [σ (.n (val% «main» "byte_bits"))] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] ∧
     LoadHolds rd (σ (.n (val% «main» "own_da"))) 0
-      (digestHalves (keccak256 (cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), 0]))).1 ∧
+      (digestHalves (keccak256ToLanes
+            ⟨(cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
+              σ (.n (val% «main» "z")), 0]).toArray⟩)).1 ∧
     LoadHolds rd (σ (.n (val% «main» "own_da"))) 1
-      (digestHalves (keccak256 (cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), 0]))).2
+      (digestHalves (keccak256ToLanes
+            ⟨(cellsBytes [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
+              σ (.n (val% «main» "z")), 0]).toArray⟩)).2
   daz : lg σ 7 = 0 → LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 0 ∧ LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 0
   written0 : LoadHolds rd (σ (.n (val% «main» "written"))) 0 (gen ^ (lg σ 2 + lg σ 5))
   children : ∀ c < lg σ 6, KidStepC C rd (σ (.n (val% «main» "written"))) (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "cover"))) (σ (.n (val% «main» "lx_slots_g")))

@@ -6,7 +6,7 @@ import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 import EthLib.Cryptography.Proofs.Hash.Keccak.State
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The transcript's dictionary: tables and keys
@@ -153,15 +153,15 @@ theorem capKey_inj {s s' : State} :
   exact ⟨packLanes_inj (by simp), congrArg _⟩
 
 /-- A digest and a length as one number, the length above the digest's `256` bits. -/
-def digestKey (d : Digest256) (len : ℕ) : ℕ := len <<< (64 * 4) ||| packLanes d.toList
+def digestKey (d : Lanes4) (len : ℕ) : ℕ := len <<< (64 * 4) ||| packLanes d.toList
 
-theorem digestKey_eq (d : Digest256) (len : ℕ) :
+theorem digestKey_eq (d : Lanes4) (len : ℕ) :
     digestKey d len = len * 2 ^ (64 * 4) + packLanes d.toList := by
   have h := packLanes_lt d.toList
   rw [Vector.length_toList] at h
   rw [digestKey, ← Nat.shiftLeft_add_eq_or_of_lt h, Nat.shiftLeft_eq]
 
-theorem digestKey_inj {d d' : Digest256} {len len' : ℕ} :
+theorem digestKey_inj {d d' : Lanes4} {len len' : ℕ} :
     digestKey d len = digestKey d' len' ↔ d = d' ∧ len = len' := by
   refine ⟨fun h ↦ ?_, fun ⟨hd, hl⟩ ↦ by rw [hd, hl]⟩
   have hd := packLanes_lt d.toList

@@ -1,7 +1,7 @@
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.WithHashBridge
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
@@ -45,7 +45,7 @@ def fe (i : ℕ) : E := e (fw i 0) (fw i 1)
 def sampleBytecode : List K := (List.range 32).map fun i ↦ K.ofBits (fw i 9)
 
 /-- The public input: the 32 bytes `fw(i, 10) mod 256`. -/
-def samplePublicInput : Digest256 :=
+def samplePublicInput : Lanes4 :=
   digestOfBytes ((List.range 32).map fun i ↦ (fw i 10 % 256).toUInt8)
 
 /-- The sample row counts: `xor, mul, set, deref, jump, keccak`. -/
@@ -74,7 +74,7 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
      (e 0xfb6dc5c12b3900be 0xb2092b8150b236f5), (e 0x73259fba69ae5358 0x11bfca90fb00349b),
      (e 0x9b3200d078d47019 0x62b965389bbb4e49)]
 
-#guard ((prefixRun (stream 4 0)).map fun r ↦ (r.2.sponge.state.toList, r.2.sponge.pending.length)) =
+#guard ((prefixRun (stream 4 0)).map fun r ↦ (List.ofFn r.2.sponge.state.get, r.2.sponge.pending.length)) =
     some ([0x9b3200d078d47019, 0x62b965389bbb4e49, 0xf57085b9e4651c61, 0xb1484e8bde27e39d,
       0x44efeab650789cde, 0x4e27247d2d610549, 0xd92c47fef3c79ed, 0xc9d261e57715fe8b,
       0x42ee445bb8e2f3a6, 0xf3fa10fa300924da, 0xb0b97f2d3e92fdb4, 0xf7639b34004e4baf,
@@ -98,7 +98,7 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
 example (π : Proof) :
     Id.run (verifyWith (m := Id) keccakF sampleBytecode samplePublicInput π) =
       verify sampleBytecode samplePublicInput π := by
-  rw [verifyWith_eq_withHash, keccak256With_keccakF1600]
+  rw [verifyWith_eq_withHash]
   rfl
 
 end LeanVMTests.Protocol.Verifier.Compiled

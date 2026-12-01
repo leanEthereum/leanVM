@@ -13,6 +13,8 @@ public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Opening.QueriesLoops
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `opening_queries`' witness, named
 
@@ -55,7 +57,7 @@ def memRead (rd : Reader) (p : E) (off : ℕ) : E := (rd (p.limb 0 * Parameters.
 def readN (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (memRead rd p)
 
 /-- The digest of two cells. -/
-def digestOfCells (a b : E) : Digest256 := digestFromHalves (a, b)
+def digestOfCells (a b : E) : Lanes4 := digestFromHalves (a, b)
 
 /-- The exponent `n < 128` of `x = g^n` (`0` for any other word). -/
 def gLog7 (x : E) : ℕ := ((List.range 128).find? fun n ↦ decide (gen ^ n = x)).getD 0
@@ -72,7 +74,7 @@ def winPosOf (rd : Reader) (bp : E) (d cd : ℕ) : ℕ :=
 
 /-- The siblings below the cap, read off the hinted cells `ch ..` (`walk_path`, inline): level `l`'s
 at `ch + 2l`, `ch + 2l + 1`. -/
-def oqSibsOf (pd ch : ℕ) (σ : Val) : List Digest256 :=
+def oqSibsOf (pd ch : ℕ) (σ : Val) : List Lanes4 :=
   (List.range pd).map fun l ↦ digestOfCells (σ (.n (ch + 2 * l))) (σ (.n (ch + 2 * l + 1)))
 
 /-- The query hinted at `b` (window pointer `bp`) of a level of cap depth `cd`, from its frame `σ`:

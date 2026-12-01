@@ -14,7 +14,7 @@ public import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Facts.BytecodeShape
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # Children the verifier accepts
@@ -164,7 +164,7 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
 /-- **A child the deferring verifier accepts, its openings agreeing at every query step, is one the
 guest program accepts**, for a bytecode of `2^23` words. -/
 theorem acceptableChild_of_accepted {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
-    {seed : Digest256} {child : Child}
+    {seed : Lanes4} {child : Child}
     (hshape : child.statement.deferredClaim.HasBytecodeShape bytecode)
     (hv : verifyDeferred bytecode seed (statementDigest seed child.statement) child.freshClaim
       child.proof = true)

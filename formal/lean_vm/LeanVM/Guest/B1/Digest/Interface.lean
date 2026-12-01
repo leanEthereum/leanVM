@@ -13,7 +13,7 @@ import Statement.LeanVmGuest
 public import Statement.LeanSphincs
 public import Statement.LeanXmss
 import LeanDa.Scheme
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Guest.B1.Common.Basic
@@ -25,6 +25,8 @@ import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
+
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
 
 /-!
 # The digests: meanings (TRIAGE G #86-89, #94, #95)
@@ -86,7 +88,8 @@ header cells and the deferred cells. -/
 def MeaningStatementDigest (rd : Reader) : List E → List E → Prop
   | [s0, s1, x0, x1, y0, y1, a0, a1, dp], rets => ∃ cells : List E,
       cells.length = deferStmtCells ∧ ReadsAt rd dp cells ∧
-      rets = digestCells (keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, a0, a1] cells))
+      rets = digestCells (keccak256ToLanes
+          ⟨(stmtBytes [s0, s1, x0, x1, y0, y1, a0, a1] cells).toArray⟩)
   | _, _ => False
 
 /-- `statement_digest`'s core IR gives its meaning. -/
@@ -140,7 +143,7 @@ def list_split_sound_Spec : Prop :=
 (an empty list: the empty string's). -/
 def ClaimListOut (rd : Reader) (entries : E) (n : ℕ) (rets : List E) : Prop :=
   ∃ cells : List E, cells.length = 4 * n ∧ ReadsAt rd entries cells ∧
-    rets = digestCells (keccak256 (cellsBytes cells))
+    rets = digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)
 
 /-- **`claim_list_digest(entries, n_g)`**: `n_g = g^n` for a count `n < 136 · 2^32`, and the
 function returns the digest of the `n` claims at `entries` (`ClaimListOut`). -/
@@ -170,7 +173,7 @@ def ChildListOut (rd : Reader) (entries region base limit : E) (n : ℕ) (rets :
     (∀ j < n, SlotBelow limit (o j) ∧
       LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
       ∀ c < 4, LoadHolds rd entries (4 * o j + c) (cells.getD (4 * j + c) 0)) ∧
-    rets = digestCells (keccak256 (cellsBytes cells))
+    rets = digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)
 
 /-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`**: at `n_g = g^n`,
 `n < 2^32` (the caller's `assert_gpow`), the function returns the digest of the claims rebuilt at

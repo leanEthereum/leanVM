@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main`'s honest run
 
@@ -39,7 +41,7 @@ open LeanVM.Guest.Hints (claimCells daPick)
 
 @[expose] public section
 
-variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
+variable (seed : Lanes4) (s : NodeStatement) (w : NodeWitness)
 
 /-! ## Counts -/
 
@@ -101,7 +103,7 @@ def hCover : List E :=
 def daCells (c : DaClaim) : List E := digestCells c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/
-def hOwnDa : Digest256 := match w.daMatrix with
+def hOwnDa : Lanes4 := match w.daMatrix with
   | some p => daClaimDigest p.1
   | none => zeroDigest
 

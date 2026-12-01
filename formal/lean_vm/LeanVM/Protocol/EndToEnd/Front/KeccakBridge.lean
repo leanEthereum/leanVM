@@ -337,7 +337,7 @@ theorem delta_eq (q : Column (verifierLayout prog s).stackLog) (l : Fin 25) {w :
   have h1 := word_eq_qkOf prog s q (25 + l.val) (by omega) ⟨w, hw⟩
   simp only [Nat.mul_zero] at h0
   refine congrArg₂ (fun a b ↦ ofK a - ofK b) ?_ ?_
-  · exact congrArg (fun S ↦ stateLanes (keccakSegment 0 S) l) h0
+  · exact congrArg (fun S ↦ stateLanes (rounds 0 12 S) l) h0
   · exact h1
 
 /-- **The Keccak predicate at the table sumcheck's point is the Keccak reduction's `midAgree`**

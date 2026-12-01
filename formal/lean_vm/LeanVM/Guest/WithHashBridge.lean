@@ -9,21 +9,19 @@ module
 
 import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Guest.WithHash
-import LeanDa.WithHashBridge
 import LeanDa.Commitment
-public import Common.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanDa.WithHash
 public import LeanVM.Facts.MerkleLeaf
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanesWith keccak256ToLanes)
 
 /-!
 # The guest's deployed definitions are the forms with a hash
 
-The statement's guest specification computes over Keccak-f[1600], Keccak-256 the sponge over it;
-the proofs' forms take Keccak-256 as a function of its own. With Keccak-f[1600] in `Id` the sponge
-is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
+The statement's guest specification computes over Keccak-f[1600], with EthLib's Keccak-256 over it;
+the proofs' forms take Keccak-256 as a function of its own. At the deployed hash
+(`keccak256ToLanesWith keccakF` in `Id`):
 
 * the batching's run and the openings' climb (`runBatching_deployed`, `climbTo_eq_withHash`);
 * LeanDA's commitment (`commitCells_keccakF1600`).
@@ -45,7 +43,7 @@ theorem hashOver_keccakF1600 : LeanDa.hashOver keccakF = keccak256Bytes := rfl
 level by level (`LeanDa.commitCodewords_eq_commitCells`). -/
 theorem commitCells_keccakF1600 (rows : List (List E))
     (hrows : ∀ row ∈ rows, row.length = 2 ^ LeanDa.logM) (hle : rows.length ≤ LeanDa.maxRows) :
-    (LeanDa.commitCells keccakF (LeanDa.cellsOfRows rows)).toBytes =
+    (LeanDa.commitCells keccakF (LeanDa.cellsOfRows rows)).bytes =
       LeanDa.commitCodewordsWithHash keccak256Bytes rows := by
   rw [LeanDa.commitCells_eq_withHash, hashOver_keccakF1600,
     LeanDa.commitCodewords_eq_commitCells _ rows hrows hle]
@@ -56,13 +54,17 @@ namespace Guest
 
 theorem Batch.runBatching_deployed (prog : VerifierProgram Bool) (proof : Proof) :
     Batch.runBatching (m := Id) keccakF prog proof =
-      Batch.runBatchingWithHash (m := Id) keccak256 keccakF prog proof := by
-  simp only [Batch.runBatching, Batch.runBatchingWithHash, runProof_eq_withHash,
-    keccak256With_keccakF1600]
+      Batch.runBatchingWithHash (m := Id)
+          (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)
+        keccakF prog proof := by
+  simp only [Batch.runBatching, Batch.runBatchingWithHash, runProof_eq_withHash]
+  rfl
 
-theorem Limits.climbTo_eq_withHash (node : Digest256) (q : ℕ) (path : List Digest256) :
-    Limits.climbTo node q path = Id.run (climbWithHash (m := Id) keccak256 node q path) := by
-  rw [Limits.climbTo, climb_eq_withHash, keccak256With_keccakF1600]
+theorem Limits.climbTo_eq_withHash (node : Lanes4) (q : ℕ) (path : List Lanes4) :
+    Limits.climbTo node q path = Id.run (climbWithHash (m := Id)
+      (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) node q path) := by
+  rw [Limits.climbTo, climb_eq_withHash]
+  rfl
 
 end Guest
 

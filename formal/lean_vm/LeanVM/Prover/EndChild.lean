@@ -9,7 +9,7 @@ public import LeanVM.Guest.WithHash
 public import LeanVM.Guest.ExperimentBridge
 public import LeanVM.Guest.AcceptableChild
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 -- LeanVM/Prover/Complete.lean
 section
@@ -48,7 +48,7 @@ open scoped ENNReal
 
 section Empty
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Lanes4)
   (F : State → m State)
 
 /-- **No program reading first accepts the empty proof**: it rejects, with no call. -/
@@ -57,7 +57,7 @@ theorem runProof_read_empty (k : E → VerifierProgram Bool) (sd : State) :
   simp only [runProofWithHash, runWithHash, pure_bind]
 
 /-- The verifier's program reads first. -/
-theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest256) :
+theorem leanVmProgram_read (bytecode : List K) (publicInput : Lanes4) :
     ∃ k, leanVmVerifierProgram bytecode publicInput = VerifierProgram.read k :=
   ⟨_, rfl⟩
 

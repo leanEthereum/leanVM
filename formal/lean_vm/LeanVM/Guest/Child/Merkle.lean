@@ -12,6 +12,8 @@ public import LeanVM.Guest.Child.Queries
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4 keccak256ToLanes)
+
 /-!
 # Honest openings agree
 
@@ -91,26 +93,33 @@ theorem climb_pathOfLevel_take :
 end Generic
 
 /-- The node at level `l` and position `j` of the tree of `word` (leaves at level `0`). -/
-def nodeAt (word : Word) : ℕ → ℕ → Digest256
-  | 0, j => leafHash keccak256 (word j)
-  | l + 1, j => nodeHash keccak256 (nodeAt word l (2 * j)) (nodeAt word l (2 * j + 1))
+def nodeAt (word : Word) : ℕ → ℕ → Lanes4
+  | 0, j => leafHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) (word j)
+  | l + 1, j => nodeHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) (nodeAt word l (2 * j))
+    (nodeAt word l (2 * j + 1))
 
 theorem nodeAt_succ (word : Word) (l j : ℕ) :
     nodeAt word (l + 1) j =
-      nodeHash keccak256 (nodeAt word l (2 * j)) (nodeAt word l (2 * j + 1)) := rfl
+      nodeHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) (nodeAt word l (2 * j))
+        (nodeAt word l (2 * j + 1)) := rfl
 
 theorem leaves_nodeAt (ht : ℕ) (word : Word) :
-    ∀ j (hj : j < 2 ^ ht), ((leavesOf ht word).map (leafHash keccak256))[j] = nodeAt word 0 j := by
+    ∀ j (hj : j < 2 ^ ht), ((leavesOf ht word).map
+        (leafHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)))[j] = nodeAt word 0 j := by
   intro j hj
   simp [leavesOf, nodeAt]
 
 /-- **An honest opening's climb** reaches the tree's node. -/
 theorem climbTo_openingAt {ht : ℕ} {word : Word} {q : ℕ} (hq : q < 2 ^ ht) {l : ℕ} (hl : l ≤ ht) :
-    Limits.climbTo (merkleLeafDigest (openingAt keccak256 ht word q).leaf) q
-      ((openingAt keccak256 ht word q).path.take l) = nodeAt word l (q / 2 ^ l) := by
+    Limits.climbTo (merkleLeafDigest
+        (openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word q).leaf) q
+      ((openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word q).path.take l)
+        = nodeAt word l (q / 2 ^ l) := by
   have hmod : q % 2 ^ ht = q := Nat.mod_eq_of_lt hq
-  have := climb_pathOfLevel_take (nodeHash keccak256) (nodeAt word) (nodeAt_succ word) ht
-    ((leavesOf ht word).map (leafHash keccak256)) 0 ⟨q, hq⟩ (leaves_nodeAt ht word) l hl
+  have := climb_pathOfLevel_take (nodeHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)) (nodeAt word)
+    (nodeAt_succ word) ht
+    ((leavesOf ht word).map (leafHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩))) 0 ⟨q, hq⟩
+      (leaves_nodeAt ht word) l hl
   simp only [Nat.zero_add] at this
   rw [Limits.climbTo_eq_withHash, climb_eq_merkleClimb]
   simp only [openingAt, hmod]
@@ -118,11 +127,13 @@ theorem climbTo_openingAt {ht : ℕ} {word : Word} {q : ℕ} (hq : q < 2 ^ ht) {
 
 /-- **An honest opening's siblings** are the tree's nodes. -/
 theorem getD_openingAt {ht : ℕ} {word : Word} {q : ℕ} (hq : q < 2 ^ ht) {l : ℕ} (hl : l < ht) :
-    (openingAt keccak256 ht word q).path.getD l default =
+    (openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word q).path.getD l default =
       nodeAt word l (sibling (q / 2 ^ l)) := by
   have hmod : q % 2 ^ ht = q := Nat.mod_eq_of_lt hq
-  have := getD_pathOfLevel (nodeHash keccak256) (nodeAt word) (nodeAt_succ word) default ht
-    ((leavesOf ht word).map (leafHash keccak256)) 0 ⟨q, hq⟩ (leaves_nodeAt ht word) l hl
+  have := getD_pathOfLevel (nodeHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)) (nodeAt word)
+    (nodeAt_succ word) default ht
+    ((leavesOf ht word).map (leafHash (fun b ↦ keccak256ToLanes ⟨b.toArray⟩))) 0 ⟨q, hq⟩
+      (leaves_nodeAt ht word) l hl
   simp only [Nat.zero_add] at this
   simp only [openingAt, path, hmod]
   exact this
@@ -143,8 +154,9 @@ theorem heap_inj {a b j j' : ℕ} (hj : j < 2 ^ a) (hj' : j' < 2 ^ b)
   exact ⟨rfl, by omega⟩
 
 /-- **Every node an honest opening gives a digest** is the tree's node at its heap index. -/
-theorem nodeIs_honest {ht : ℕ} {word : Word} {q : ℕ} (hq : q < 2 ^ ht) {v : ℕ} {d : Digest256}
-    (h : Limits.OpeningGivesNode ht (q, openingAt keccak256 ht word q) v d) :
+theorem nodeIs_honest {ht : ℕ} {word : Word} {q : ℕ} (hq : q < 2 ^ ht) {v : ℕ} {d : Lanes4}
+    (h : Limits.OpeningGivesNode ht
+        (q, openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word q) v d) :
     ∃ l ≤ ht, ∃ j < 2 ^ (ht - l), v = 2 ^ (ht - l) + j ∧ d = nodeAt word l j := by
   rcases h with ⟨l, hl, rfl, rfl⟩ | ⟨l, hl, rfl, rfl⟩
   · refine ⟨l, hl, q / 2 ^ l, ?_, rfl, climbTo_openingAt hq hl⟩
@@ -185,10 +197,12 @@ theorem mem_zip_map {ps : List ℕ} {f : ℕ → Opening} {x : ℕ × Opening}
 
 /-- **One tree's honest openings agree** wherever they meet, at positions below its leaf count. -/
 theorem batchAgrees_honest {ht : ℕ} {word : Word} {ps : List ℕ} (hps : ∀ q ∈ ps, q < 2 ^ ht) :
-    Limits.OpeningsAgree ht (ps.zip (ps.map (openingAt keccak256 ht word))) := by
+    Limits.OpeningsAgree ht (ps.zip
+        (ps.map (openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word))) := by
   intro a ha b hb v d d' hd hd'
-  have hzip : ∀ x ∈ ps.zip (ps.map (openingAt keccak256 ht word)),
-      x = (x.1, openingAt keccak256 ht word x.1) ∧ x.1 ∈ ps := fun x hx ↦ mem_zip_map hx
+  have hzip : ∀ x ∈ ps.zip (ps.map (openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word)),
+      x = (x.1, openingAt (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) ht word x.1) ∧ x.1 ∈ ps :=
+        fun x hx ↦ mem_zip_map hx
   obtain ⟨ea, hqa⟩ := hzip a ha
   obtain ⟨eb, hqb⟩ := hzip b hb
   rw [ea] at hd

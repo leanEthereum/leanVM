@@ -22,6 +22,8 @@ public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.WinEx
 public import LeanVM.Facts.MerkleLeaf
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The body at honest values, as the lift takes it
 
@@ -308,7 +310,7 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
   hsv : ℕ → List E
   qs : ℕ → ℕ → ℕ
   rows : ℕ → ℕ → List K
-  sibs : ℕ → ℕ → List Digest256
+  sibs : ℕ → ℕ → List Lanes4
   rounds_len : ∀ l < c.levels.length, (rounds l).length = (oqSA c l).folds
   hsv_len : ∀ l < c.levels.length, (oqSA c l).final = 1 → (hsv l).length = (oqSA c l).nHs
   static : ∀ l < c.levels.length,

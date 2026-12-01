@@ -11,7 +11,7 @@ module
 public import Statement.LeanVmGuestProver
 public import LeanVM.Facts.BytecodeShape
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanesWith keccak256ToLanes)
 
 namespace LeanVM.Guest.Batch
 
@@ -22,7 +22,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- The batching transcript's initial state (`FiatShamirState::from_label`), as `batch` computes it
 over Keccak-f[1600]; the guest program bakes it (`AGG_SEED_*`). -/
-def batchSeed : State := keccakF (seedInput (keccak256 batchingLabel) (Vector.replicate 4 0))
+def batchSeed : State := keccakF (seedInput (keccak256ToLanes ⟨batchingLabel.toArray⟩) ⟨0, 0, 0, 0⟩)
 
 /-- `batch`'s transcript over Keccak-f[1600] from `batchSeed`, without its checks on the children
 and the hints (`batch_eq_some_iff`). -/
@@ -55,7 +55,7 @@ theorem batch_eq_some_iff {vars : ℕ} {cs : List ChildClaims} {h : BatchingHint
     exact fun e ↦ Option.some_ne_none d e.symm
 
 /-- A node's children, its relation holding, have claims of the bytecode's shape. -/
-theorem _root_.LeanVM.Node.NodeRelation.child_shapes {bytecode : List K} {seed : Digest256}
+theorem _root_.LeanVM.Node.NodeRelation.child_shapes {bytecode : List K} {seed : Lanes4}
     {s : NodeStatement} {w : NodeWitness} (hN : NodeRelation bytecode seed s w) :
     ∀ c ∈ w.children, c.freshClaim.bytecodePoint.length = Nat.log2 bytecode.length ∧
       c.statement.deferredClaim.bytecodePoint.length = Nat.log2 bytecode.length := by
@@ -120,7 +120,7 @@ noncomputable def nodeBatchingProgram (deferredClaimCheck : BytecodeClaim → Pr
 its capacity, `AGG_SEED_*`, `crates/aggregation/src/placeholders.rs`), the program on the proof. -/
 noncomputable def runBatching {m : Type → Type} [Monad m] (π : State → m State)
     (program : VerifierProgram Bool) (proof : Proof) : m Bool := do
-  let seed ← π (seedInput (← keccak256With π batchingLabel) (Vector.replicate 4 0))
+  let seed ← π (seedInput (← keccak256ToLanesWith π ⟨batchingLabel.toArray⟩) ⟨0, 0, 0, 0⟩)
   runProof π program seed proof
 
 /-- The stream of a node's batching: the count's and the children's cells, the proof of work's

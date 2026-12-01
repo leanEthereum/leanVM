@@ -2,7 +2,7 @@ module
 
 public import Statement.LeanVm
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # The leanISA guest program: the batching of the children's claims
@@ -31,7 +31,7 @@ def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.cells (claim : BytecodeClaim) 
 /-- What a node knows of one child. -/
 structure ChildClaims where
   /-- The child's public input. -/
-  publicInput : Digest256
+  publicInput : Lanes4
   /-- The claim the child's proof makes. -/
   freshClaim : BytecodeClaim
   /-- The claim the child's statement defers. -/
@@ -137,7 +137,7 @@ def batchWith (vars : ℕ) (children : List ChildClaims) (h : BatchingHints) :
   if children.length ≤ maxRecursions ∧ h.sumcheckMessages.length = vars ∧
       ∀ c ∈ children, c.freshClaim.bytecodePoint.length = vars ∧
         c.carriedClaim.bytecodePoint.length = vars then do
-    let seed ← π (seedInput (← keccak256With π batchingLabel) (Vector.replicate 4 0))
+    let seed ← π (seedInput (← keccak256ToLanesWith π ⟨batchingLabel.toArray⟩) ⟨0, 0, 0, 0⟩)
     go.run' ⟨seed, [], none⟩
   else pure none
 where

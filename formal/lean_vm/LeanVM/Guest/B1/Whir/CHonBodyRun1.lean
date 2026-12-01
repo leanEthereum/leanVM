@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Whir.CHonAllocAll
 public import LeanVM.Guest.B1.Whir.CHonStaticAll
 public import LeanVM.Guest.B1.Whir.CHonNamesAll
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The body on a run
@@ -50,7 +50,7 @@ theorem osLoadsIn_of {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} 
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Lanes4} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR

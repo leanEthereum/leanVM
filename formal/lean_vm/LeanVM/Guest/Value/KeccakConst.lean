@@ -12,21 +12,21 @@ import Statement.LeanVmGuest
 import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 import Statement.LeanXmss
-import Common.WithHash
 public import Statement.LeanSphincs
 public import Statement.LeanXmss
 import LeanDa.Scheme
-public import Statement.Keccak
+public import Statement.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 import LeanVM.Facts.Verifier
 public import LeanVM.Guest.Batch.Def
 public import LeanDa.WithHash
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 import LeanDa.Commitment
 public import LeanVM.Guest.WithHash
-import Common.KeccakSponge
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanesWith
+  keccak256LanesWith_lanesBytes lanesBytes keccak256ToLanes)
 
 /-!
 # Baked Keccak constants
@@ -34,8 +34,8 @@ open EthLib.Cryptography.Hash.Keccak (State keccakF)
 The host bakes into the guest (`placeholder_map`,
 `crates/rec_aggregation/src/aggregation/placeholders.rs` at leanVM main `40f877dc`)
 constants that are permutations or hashes of fixed inputs. Each is an equation between closed
-terms, checked here by `decide +kernel` on EthLib's `keccakF`, and on Keccak-256 block by block
-(`keccak256With_id`): no compiled code is trusted.
+terms, checked here by `decide +kernel` on EthLib's `keccakF` and Keccak-256: no compiled code is
+trusted.
 
 * `keccakF_zero`: Keccak-f[1600] of the zero state, the `KECCAK` table's padding row
   (`Table.padding`, the guest's `COORD_PADDING`);
@@ -47,10 +47,9 @@ terms, checked here by `decide +kernel` on EthLib's `keccakF`, and on Keccak-256
   `crates/lean_da/src/commit.rs`), whose two cells are `DA_PAD_BLOB_0/1` (`hash_to_scalars`,
   `crates/aggregation/src/placeholders.rs`).
 
-Kernel cost (measured on the build machine): one permutation is under a second; Keccak-256 of
-the 2048-byte zero cell (16 permutations) about 11 s and 4 GB. Without `keccak256With_id`, the
-kernel reads the message's byte array one byte at a time from its start, and the same hash
-exceeds 8 GB.
+Kernel cost: reading a long byte array, the kernel walks it from its start at each byte, so the
+2048-byte zero cell is hashed as the 256 lanes it is (EthLib's `keccak256LanesWith_lanesBytes`),
+which the kernel reads directly.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
@@ -72,14 +71,14 @@ def keccakFZero : State :=
     16929593379567477321⟩
 
 /-- **Keccak-f[1600] of the zero state**, the `KECCAK` table's padding row's output. -/
-theorem keccakF_zero : keccakF zeroState = keccakFZero := by
+theorem keccakF_zero : keccakF State.zero = keccakFZero := by
   decide +kernel
 
 /-! ## The batching seed (`AGG_SEED_*`) -/
 
 /-- Keccak-256 of the batching label. -/
-def batchLabelDigest : Digest256 :=
-  #v[3225554803577962359, 10440387594429029835, 3141269080130101615, 2858618447650156248]
+def batchLabelDigest : Lanes4 :=
+  ⟨3225554803577962359, 10440387594429029835, 3141269080130101615, 2858618447650156248⟩
 
 /-- The batching label's bytes. -/
 theorem batchLabel_eq : Node.batchingLabel = [108, 101, 97, 110, 118, 109, 47, 114, 101, 99, 117, 114,
@@ -90,12 +89,13 @@ theorem batchLabel_eq : Node.batchingLabel = [108, 101, 97, 110, 118, 109, 47, 1
     String.toUTF8_eq_toByteArray, String.toByteArray_ofList]
   decide +kernel
 
-theorem keccak256_batchLabel : keccak256 Node.batchingLabel = batchLabelDigest := by
-  rw [batchLabel_eq, keccak256, keccak256With_id]; decide +kernel
+theorem keccak256_batchLabel : keccak256ToLanes ⟨Node.batchingLabel.toArray⟩
+  = batchLabelDigest := by
+  rw [batchLabel_eq]; decide +kernel
 
 /-- The seed input of two digests, lane by lane. -/
-theorem seedInput_eq (iv pi : Digest256) :
-    Compile.seedInput iv pi = ⟨iv[0], iv[1], iv[2], iv[3], pi[0], pi[1], pi[2], pi[3],
+theorem seedInput_eq (iv pi : Lanes4) :
+    Compile.seedInput iv pi = ⟨iv.w0, iv.w1, iv.w2, iv.w3, pi.w0, pi.w1, pi.w2, pi.w3,
       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩ :=
   rfl
 
@@ -133,54 +133,60 @@ theorem aggSeed_cells (c : Fin 5) :
 /-! ## LeanDA's padding blob root (`DA_PAD_BLOB_*`) -/
 
 /-- The digest of the zero cell. -/
-def daPadCellDigest : Digest256 :=
-  #v[15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807]
+def daPadCellDigest : Lanes4 :=
+  ⟨15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807⟩
 
 /-- **LeanDA's padding cell digest.** -/
-theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest := by
-  rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
-  refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
-  rw [keccak256, keccak256With_id]; decide +kernel
+theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = Lanes4.bytes daPadCellDigest := by
+  have hl : (List.replicate LeanDa.cellSymbols (0 : E)).flatMap E.toBytes =
+      lanesBytes (Array.replicate 256 0) := by
+    decide +kernel
+  rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes, hl]
+  change Id.run (Lanes4.bytes <$> keccak256ToLanesWith (fun S ↦ pure (keccakF S)) _) = _
+  rw [EthLib.Cryptography.Hash.Keccak.map_bytes_keccak256ToLanesWith,
+    ← keccak256LanesWith_lanesBytes]
+  exact congrArg Lanes4.bytes (by decide +kernel)
 
 /-- The zero codeword's blob root, level `7` of its tree. -/
-def daPadBlobDigest : Digest256 :=
-  #v[8002054802297438051, 4108169256045952147, 12830724869163462953, 1721925254677230945]
+def daPadBlobDigest : Lanes4 :=
+  ⟨8002054802297438051, 4108169256045952147, 12830724869163462953, 1721925254677230945⟩
 
 /-- Level `k` of the zero codeword's blob tree, `k < 7`: every node is the digest of two copies
 of the level below; level `0` is the zero cell's digest. -/
-def daPadLevel : ℕ → Digest256
-  | 0 => #v[15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807]
-  | 1 => #v[14369258901718716213, 1148698013832551171, 11114768001093208614, 4024475884843678426]
-  | 2 => #v[16384331582733952155, 4872841518684838795, 4963418389712070825, 5657312520029772919]
-  | 3 => #v[4325506311329920960, 3990153883492882141, 15991342632079755805, 15556484451381276208]
-  | 4 => #v[14516598363330464605, 6536086711024295040, 16323196108830172471, 1631986071079656599]
-  | 5 => #v[16566772253878538657, 13661756115384085219, 18376426559722138097, 7791538171676559580]
-  | 6 => #v[2520529203033256297, 13966105018950953778, 17342732538992512079, 14513495305663590460]
+def daPadLevel : ℕ → Lanes4
+  | 0 => ⟨15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807⟩
+  | 1 => ⟨14369258901718716213, 1148698013832551171, 11114768001093208614, 4024475884843678426⟩
+  | 2 => ⟨16384331582733952155, 4872841518684838795, 4963418389712070825, 5657312520029772919⟩
+  | 3 => ⟨4325506311329920960, 3990153883492882141, 15991342632079755805, 15556484451381276208⟩
+  | 4 => ⟨14516598363330464605, 6536086711024295040, 16323196108830172471, 1631986071079656599⟩
+  | 5 => ⟨16566772253878538657, 13661756115384085219, 18376426559722138097, 7791538171676559580⟩
+  | 6 => ⟨2520529203033256297, 13966105018950953778, 17342732538992512079, 14513495305663590460⟩
   | _ => daPadBlobDigest
 
 /-- One level up the zero codeword's blob tree. -/
-theorem daPadLevel_succ : ∀ k < 7, keccak256 (digestBytes (daPadLevel k) ++ digestBytes (daPadLevel k)) =
-    daPadLevel (k + 1) := by
+theorem daPadLevel_succ : ∀ k < 7,
+    keccak256ToLanes ⟨(LeanDa.pairBytes (daPadLevel k).bytes (daPadLevel k).bytes).toArray⟩ =
+      daPadLevel (k + 1) := by
   intro k hk
-  interval_cases k <;> (rw [keccak256, keccak256With_id]; decide +kernel)
+  interval_cases k <;> decide +kernel
 
 /-- The root of a tree over `2^k` copies of one leaf. -/
-theorem merkleRoot_const (H : List UInt8 → Common.DigestBytes) (d : Common.DigestBytes) :
+theorem merkleRoot_const (H : List UInt8 → Vector UInt8 32) (d : Vector UInt8 32) :
     ∀ k, LeanDa.merkleRootWithHash H (k + 1) (fun _ ↦ d) =
       LeanDa.merkleRootWithHash H k (fun _ ↦ H (LeanDa.pairBytes d d)) := fun _ ↦ rfl
 
 theorem daPadLevel_toBytes_succ {k : ℕ} (hk : k < 7) :
-    Da.keccak256Bytes (LeanDa.pairBytes (daPadLevel k).toBytes (daPadLevel k).toBytes) =
-      (daPadLevel (k + 1)).toBytes := by
-  rw [Da.keccak256Bytes, ← daPadLevel_succ k hk]
-  rfl
+    Da.keccak256Bytes (LeanDa.pairBytes (daPadLevel k).bytes (daPadLevel k).bytes) =
+      (daPadLevel (k + 1)).bytes := by
+  rw [Da.keccak256Bytes, ← EthLib.Cryptography.Hash.Keccak.bytes_keccak256ToLanes,
+    daPadLevel_succ k hk]
 
 /-- **LeanDA's padding blob root** (`root_of_padding_blob`, `commit.rs`): the zero codeword's blob
 root is `daPadBlobDigest`. -/
 theorem paddingBlobRoot_eq :
-    LeanDa.paddingBlobRootWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadBlobDigest := by
+    LeanDa.paddingBlobRootWithHash Da.keccak256Bytes = Lanes4.bytes daPadBlobDigest := by
   have hrep : List.replicate LeanDa.cellsPerRow (LeanDa.paddingCellWithHash Da.keccak256Bytes) =
-      (List.range (2 ^ 7)).map fun _ ↦ (daPadLevel 0).toBytes := by
+      (List.range (2 ^ 7)).map fun _ ↦ (daPadLevel 0).bytes := by
     rw [paddingCell_eq, List.map_const', List.length_range]; rfl
   rw [LeanDa.paddingBlobRootWithHash, hrep, LeanDa.treeRoot_map_range]
   rw [merkleRoot_const, daPadLevel_toBytes_succ (by norm_num), merkleRoot_const,

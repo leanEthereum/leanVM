@@ -4,7 +4,7 @@ import LeanVM.Guest.Core
 import LeanVM.Guest.Batch.Def
 import LeanVM.Guest.Value.Tower
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 -- tests/LeanVMTests/Guest/Value/Bits.lean
 section
@@ -83,16 +83,14 @@ section
 /-!
 # Tests: the Keccak library
 
-* The natural-number evaluator (`KeccakEval`) against the Spec's compiled `keccakF` and
-  `keccak256`, and Keccak-256 of the empty string against its published value.
 * **The theorems' hypotheses are the compiler's chain.** `chain` runs the `KECCAK`s exactly as
   `keccak_chain` and `keccak_final` describe them (block `k` reading the previous output plus the
   padded cells from `17k / 2`, in the layouts `inLayout k` and `outLayout B k`) on messages of
   every shape the guest hashes: lengths `0`, `48`, `64`, `80`, `128` (one block), `136`, `272`,
   `292` (`SP_ENCODING_BYTES`, ending four bytes into a cell), `1088` (a claim group, whole
-  blocks) and `2000`; its digest cells are `digestHalves (keccak256 message)`. A nonzero byte
-  past `len` in the last cell breaks it (the hypothesis `hz` is needed).
-* `padCells_bytes` on the same shapes; the `state=` continuation after a whole-block prefix.
+  blocks) and `2000`; its digest cells are the digest halves of Keccak-256 of the message. A
+  nonzero byte past `len` in the last cell breaks it (the hypothesis `hz` is needed).
+* `padCells_lanes` on the same shapes; the `state=` continuation after a whole-block prefix.
 * The duplex step against the Spec's `duplex`, and a scalar's cells.
 * **Templates for B1**: `keccak_one` on a lowered `keccak(a, b, out)` and `keccak_duplex` on a
   lowered `fs_pack` + `fs_perm`, the atoms' cells given as `cells13` lists, discharged by `simp`.
@@ -102,25 +100,17 @@ section
 namespace LeanVMTests.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Guest.Value
+open LeanVM.Guest.Value.Keccak LeanVM.Guest.Value
+open EthLib.Cryptography.Hash.Keccak (RATE_256 pad)
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
 
-/-! ## The evaluator -/
+/-! ## Sample inputs -/
 
 /-- A state with every lane different. -/
-def s1 : State := Vector.ofFn fun i ↦ (i.val * 0x9E3779B97F4A7C15 + 7).toUInt64
-
-#guard keccakFN (toNats s1) = toNats (keccakF s1)
-#guard keccakFN (toNats zeroState) = toNats keccakFZero
+def s1 : State := State.ofFn fun i ↦ (i.val * 0x9E3779B97F4A7C15 + 7).toUInt64
 
 /-- `n` message bytes. -/
 def bytes (n : ℕ) : List UInt8 := (List.range n).map fun i ↦ (i * 37 + 11).toUInt8
-
-#guard [0, 1, 135, 136, 137, 271, 272, 500].all fun n ↦
-  keccak256N ((bytes n).map UInt8.toNat) = (keccak256 (bytes n)).toList.map UInt64.toNat
--- Keccak-256 of the empty string,
--- `c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470`.
-#guard (keccak256 []).toList =
-  [4333579421379646149, 13836122230913597074, 4262519377828905189, 8116759062988257915]
 
 /-! ## The compiler's chain -/
 
@@ -158,23 +148,25 @@ def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1088, 2000]
 
 -- The bytes past `len` are zero, and `len` fits.
 #guard lens.all fun len ↦ (cellsBytes (msgCells len)).drop len |>.all (· = 0)
--- `padCells_bytes`.
-#guard lens.all fun len ↦
-  (cellsBytes (padCells (msgCells len) len)).take (rate * (len / rate + 1)) = padBytes (msg len)
+-- `padCells_lanes`.
+#guard lens.all fun len ↦ (List.range (17 * (len / RATE_256 + 1))).all fun q ↦
+  laneAt ⟨(cellsBytes (padCells (msgCells len) len)).toArray⟩ (8 * q) =
+    laneAt (pad RATE_256 ⟨(msg len).toArray⟩) (8 * q)
 -- `keccak_final_digest` with no prefix: the chain's digest cells are the hash.
 #guard lens.all fun len ↦
-  let O := chain (padCells (msgCells len) len) zeroCells (len / rate + 1)
-  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256 (msg len))
+  let O := chain (padCells (msgCells len) len) zeroCells (len / RATE_256 + 1)
+  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256ToLanes ⟨(msg len).toArray⟩)
 -- And the chain's whole output is `keccak_final`'s state.
 #guard lens.all fun len ↦
-  chain (padCells (msgCells len) len) zeroCells (len / rate + 1) =
-    List.ofFn (cellsOfState (absorbChunks (len / rate + 1) zeroState (padBytes (msg len))) false)
+  chain (padCells (msgCells len) len) zeroCells (len / RATE_256 + 1) =
+    List.ofFn (cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+      (laneAt (pad RATE_256 ⟨(msg len).toArray⟩)) (len / RATE_256 + 1) 0 State.zero)) false)
 -- A nonzero byte past `len` in the last cell changes the digest.
 #guard
   let cells := msgCells 292 ++ []
   let bad := cells.set 18 (cells.getD 18 0 + E.ofLimbs (K.ofBits (2 ^ 40)) 0)
   let O := chain (padCells bad 292) zeroCells 3
-  (O.getD 0 0, O.getD 1 0) ≠ digestHalves (keccak256 (msg 292))
+  (O.getD 0 0, O.getD 1 0) ≠ digestHalves (keccak256ToLanes ⟨(msg 292).toArray⟩)
 
 /-! ## `state=` after a whole-block prefix (`claim_list_digest`) -/
 
@@ -184,22 +176,23 @@ def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1088, 2000]
   let pre := msgCells 1088
   let st := chain pre zeroCells 8
   let O := chain (padCells (msgCells 80) 80) st 1
-  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256 (cellsBytes pre ++ msg 80))
+  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256ToLanes ⟨(cellsBytes pre ++ msg 80).toArray⟩)
 -- `keccak_cells([0], digest, state=, len=0)`: the padding alone.
 #guard
   let pre := msgCells 1088
   let st := chain pre zeroCells 8
   let O := chain (padCells [0] 0) st 1
-  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256 (cellsBytes pre))
+  (O.getD 0 0, O.getD 1 0) = digestHalves (keccak256ToLanes ⟨(cellsBytes pre).toArray⟩)
 
 /-! ## The seed and the duplex -/
 
 /-- Two digests. -/
-def d1 : Digest256 := keccak256 (bytes 5)
-def d2 : Digest256 := keccak256 (bytes 9)
+def d1 : Lanes4 := keccak256ToLanes ⟨(bytes 5).toArray⟩
+def d2 : Lanes4 := keccak256ToLanes ⟨(bytes 9).toArray⟩
 
-#guard toNats (absorbChunks 1 zeroState (cellsBytes [(digestHalves d1).1, (digestHalves d1).2,
-  (digestHalves d2).1, (digestHalves d2).2])) = toNats (keccakF (Compile.seedInput d1 d2))
+#guard Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
+  (laneAt ⟨(cellsBytes [(digestHalves d1).1, (digestHalves d1).2, (digestHalves d2).1,
+    (digestHalves d2).2]).toArray⟩) 1 0 State.zero) = keccakF (Compile.seedInput d1 d2)
 
 /-- Two waiting scalars, an observed one and a nonce. -/
 def pending : List (E × ℕ) :=
@@ -218,7 +211,7 @@ def pending : List (E × ℕ) :=
 
 /-! ## The baked constants -/
 
-#guard toNats LeanVM.Guest.Batch.batchSeed = toNats batchSeedValue
+#guard LeanVM.Guest.Batch.batchSeed = batchSeedValue
 #guard (List.range 5).all fun c ↦
   LeanVM.Guest.litField (aggSeed.getD c 0) =
     cellsOfState LeanVM.Guest.Batch.batchSeed false (Fin.ofNat 13 (8 + c))
@@ -231,12 +224,12 @@ example (a0 a1 b0 b1 : E) (I O : Fin 13 → E)
     (hI : I = LeanVM.Guest.Core.cells13 [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
       LeanVM.Guest.word 9223372036854775808 0, 0, 0, 0, 0])
     (hK : KeccakCellsRelation I false O false .all) :
-    (O 0, O 1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) := by
+    (O 0, O 1) = digestHalves (keccak256ToLanes ⟨(cellsBytes [a0, a1, b0, b1]).toArray⟩) := by
   have := (keccak_one (cells := [a0, a1, b0, b1]) (len := 64) (by simp) (by decide)
     (getD_cellsBytes_of_le (by simp))
     (fun c hc ↦ by
       subst hI
-      fin_cases c <;> simp_all [padCells, xorByte, padRead, rate, byteCell,
+      fin_cases c <;> simp_all [padCells, xorByte, padRead, RATE_256, byteCell,
         LeanVM.Guest.Core.cells13])
     (fun c hc ↦ by subst hI; fin_cases c <;> simp_all [LeanVM.Guest.Core.cells13]) hK).2
   rwa [List.take_of_length_le (by simp)] at this
@@ -289,7 +282,7 @@ example (S : State) (x : E) (I O : Fin 13 → E)
 #guard_msgs in
 #print axioms aggSeed_cells
 
-/-- info: 'LeanVM.Guest.Value.Keccak.keccakF_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Value.Keccak.keccakF_zero' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms keccakF_zero
 

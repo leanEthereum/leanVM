@@ -7,8 +7,8 @@ import XmssSecurity.Rpm
 random-permutation model, an adversary that itself makes at most `q` calls of `π` and `π⁻¹` and at
 most `2^32` signing requests forges with probability at most `(q + 2^10) · 2^-127`; key
 generation, the signer's hashing (its randomizer grinding included) and the forgery's verification
-are not charged to `q`. The statement's leanXMSS is EthLib's, and the proof is EthLib's theorem,
-carried to leanVM's oracles. -/
+are not charged to `q`. The statement's leanXMSS and its model are EthLib's, and the proof is
+EthLib's theorem. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security

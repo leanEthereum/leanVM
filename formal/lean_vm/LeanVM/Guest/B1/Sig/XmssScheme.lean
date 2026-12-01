@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.Shapes
-public import Common.KeccakSponge
 public import Statement.LeanXmss
 public import EthLib.Cryptography.Proofs.Xmss.Verify
 public import EthLib.Cryptography.Proofs.Xmss.Ots
@@ -20,11 +19,12 @@ public import EthLib.Cryptography.Proofs.Xmss.Address
 public import EthLib.Cryptography.Proofs.Xmss.Words
 public import EthLib.Cryptography.Proofs.Xmss.Constants
 public import EthLib.Cryptography.Proofs.Merkle.Completeness
-public import Common.WithHash
-public import LeanVM.Guest.WithHashBridge
+public import LeanVM.Guest.AcceptableChild
+public import LeanDa.WithHash
+public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.WithHash
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF keccak256ToLanes)
 
 /-!
 # leanXMSS over cells
@@ -53,7 +53,7 @@ open EthLib.Cryptography.Hash.Keccak (Lanes2 Lanes4 lanesBytes)
 @[expose] public section
 
 /-- The digest cells of the Keccak-256 hash of cells. -/
-def hcell (cs : List E) : E × E := digestHalves (keccak256 (cs.flatMap cellBytes))
+def hcell (cs : List E) : E × E := digestHalves (keccak256ToLanes ⟨(cs.flatMap cellBytes).toArray⟩)
 
 theorem cellsBytes_eq_flatMap (cs : List E) : cellsBytes cs = cs.flatMap cellBytes := rfl
 
@@ -67,11 +67,12 @@ def xF (lanes : Array UInt64) : Lanes4 := Id.run (LeanXmss.xmssHash (m := Id) ke
 
 /-- The hash `f` is Keccak-256 of the lanes' bytes. -/
 def XH (f : Array UInt64 → Lanes4) : Prop :=
-  ∀ lanes, (f lanes).bytes = (keccak256 (lanesBytes lanes)).toBytes
+  ∀ lanes, (f lanes).bytes =
+    (keccak256ToLanes ⟨(lanesBytes lanes).toArray⟩).bytes
 
 theorem xh_keccak : XH xF := fun lanes ↦
   (Hash.Keccak.keccak256LanesWith_lanesBytes (m := Id) (fun s ↦ pure (keccakF s)) lanes).trans
-    (keccak256With_eq_ethLib (m := Id) (fun s ↦ pure (keccakF s)) _).symm
+    (Hash.Keccak.map_bytes_keccak256ToLanesWith (m := Id) (fun s ↦ pure (keccakF s)) _).symm
 
 theorem xmssHash_eq_pureHash :
     LeanXmss.xmssHash (m := Id) keccakF = Xmss.pureHash xF := rfl
@@ -101,8 +102,8 @@ theorem xmssVerify_iff (pk : Xmss.PublicKey) (msg : Xmss.Message) (σ : Xmss.Sig
 
 /-! ## A hash of cells -/
 
-theorem toBytes_toList (d : LeanVM.Protocol.Digest256) :
-    (LeanVM.Protocol.Digest256.toBytes d).toList = digestBytes d := rfl
+theorem toBytes_toList (d : Lanes4) :
+    (Lanes4.bytes d).toList = d.bytes.toList := rfl
 
 theorem bytes_halfOf_zero (w : Lanes4) :
     (Lanes2.mk w.w0 w.w1).bytes.toList = w.bytes.toList.take 16 := by

@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Value.KeccakSponge
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256)
+
 /-!
 # The templates of `opening_queries`
 
@@ -87,7 +89,7 @@ def I (s : Oq) : ℕ := 2 ^ s.folds
 def ncells (s : Oq) : ℕ := if s.base = 1 then s.I / 2 else s.I
 
 /-- The leaf hash's blocks. -/
-def B (s : Oq) : ℕ := 16 * s.ncells / rate + 1
+def B (s : Oq) : ℕ := 16 * s.ncells / RATE_256 + 1
 
 /-- The values of the leaf hash (`B ≥ 2`): block `0` writes 13, a middle block XORs 9 and writes 13,
 the last XORs 9 with one padding constant and writes the digest's 2 (`out_cells` two). -/
@@ -144,11 +146,11 @@ def oqOutN (s : Oq) (k : ℕ) : ℕ := if k + 1 = s.B then 2 else 13
 
 /-- The `0x80` padding constant of the last block's cell `8` (`byteCell (136B - 1) 0x80`). -/
 def oqW80 (s : Oq) : E :=
-  if (rate * s.B - 1) % 16 < 8 then word (2 ^ 63) 0 else word 0 (2 ^ 63)
+  if (RATE_256 * s.B - 1) % 16 < 8 then word (2 ^ 63) 0 else word 0 (2 ^ 63)
 
 /-- The last block's cell `8` when it holds both paddings, `0x01` at its first byte. -/
 def oqW81 (s : Oq) : E :=
-  if (rate * s.B - 1) % 16 < 8 then word (2 ^ 63 + 1) 0 else word 1 (2 ^ 63)
+  if (RATE_256 * s.B - 1) % 16 < 8 then word (2 ^ 63 + 1) 0 else word 1 (2 ^ 63)
 
 /-- Whether block `k`'s input cell `c` is a constant XORed in (two values): the `0x80` cell. -/
 def oqTwo (s : Oq) (k c : ℕ) : Bool := s.ncells < 17 * k / 2 + c || (17 * k / 2 + c = s.ncells && c = 8)

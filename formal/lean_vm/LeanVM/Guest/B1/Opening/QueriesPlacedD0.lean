@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesPlacedDP
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `opening_queries`, `CompleteAtB`
 
@@ -34,7 +36,7 @@ theorem oqMain1_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ 
     {Lin : Main.Layout} {N : ℕ} (hN : N + 1 < ordG) {ecap eflags ecoefs ehs epos eqp : ℕ}
     {lamInv : E} {rounds : List FoldRound} {hsv : List E} (hrl : rounds.length = s.folds)
     (hhl : s.final = 1 → hsv.length = s.nHs) {eb qs : ℕ → ℕ} {rows : ℕ → List K}
-    {sibs : ℕ → List Digest256}
+    {sibs : ℕ → List Lanes4}
     (hst : OqStatic s cd rounds hsv qs rows sibs (odd + 2 * N))
     (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs (odd + 2 * N))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
@@ -62,7 +64,7 @@ theorem oqMain0_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ 
     {Lin : Main.Layout} {N : ℕ} (hN : N + 1 < ordG) {ecap eflags ecoefs ehs epos eqp : ℕ}
     {lamInv : E} {rounds : List FoldRound} {hsv : List E} (hrl : rounds.length = s.folds)
     (hhl : s.final = 1 → hsv.length = s.nHs) {eb qs : ℕ → ℕ} {rows : ℕ → List K}
-    {sibs : ℕ → List Digest256}
+    {sibs : ℕ → List Lanes4}
     (hst : OqStatic s cd rounds hsv qs rows sibs N)
     (hreg : OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs N)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →

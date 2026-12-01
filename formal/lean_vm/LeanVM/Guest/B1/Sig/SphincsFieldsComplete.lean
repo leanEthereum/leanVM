@@ -14,6 +14,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # The digest's fields and check, complete
 
@@ -289,8 +291,8 @@ def DigestPtrs (σ : Val) (bb : E) : Prop := ∀ k ≤ 5, BytePtr bb (σ (.n (fb
 /-- The digest's number of `H_msg` on the cells of a randomizer, a key and a message: the number
 `hmsgNat` of its two calls. -/
 def hmsgT (R seed root : E) (M : Nat) : Nat :=
-  hmsgNat (digestHalves (keccak256 (hmsgBytes R seed root M 0)))
-    (digestHalves (keccak256 (hmsgBytes R seed root M 1)))
+  hmsgNat (digestHalves (keccak256ToLanes ⟨(hmsgBytes R seed root M 0).toArray⟩))
+    (digestHalves (keccak256ToLanes ⟨(hmsgBytes R seed root M 1).toArray⟩))
 
 /-- **The message digest's block completes** on a claim: the keys and message loaded, the
 randomizer `R` hinted, and the block's fields those of the digest's number `hmsgT` of the claim
@@ -304,8 +306,11 @@ theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd 
     Completes C rd (val% «verify_sig_lean_sphincs» "pp") (val% «verify_sig_lean_sphincs» "a0_b~0") sDigestBlock σ (fun σ' => σ' sPP = dc pk.pkSeed ∧
       σ' sRoot = dc pk.root ∧ σ' sRand = dc R ∧ PadOK σ' sPad ∧
       DigestAt σ' (hmsgT (dc R) (dc pk.pkSeed) (dc pk.root) msg.toNat) ∧ DigestPtrs σ' bb ∧
-      (∀ j < 6, σ' (.n ((val% «verify_sig_lean_sphincs» "unused_bytes[0]") + j)) = ofK (addressOfIndex (unusedOf (digestHalves (keccak256
-        (hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) msg.toNat 1))).1 / 256 ^ j % 256))) ∧
+      (∀ j < 6, σ' (.n ((val% «verify_sig_lean_sphincs» "unused_bytes[0]") + j))
+          = ofK (addressOfIndex (unusedOf
+            (digestHalves (keccak256ToLanes
+            ⟨(hmsgBytes (dc R) (dc pk.pkSeed) (dc pk.root) msg.toNat 1).toArray⟩)).1 / 256 ^ j %
+        256))) ∧
       SBits σ') := by
   set M := msg.toNat with hMdef
   have hM : M < 2 ^ 256 := msg.isLt

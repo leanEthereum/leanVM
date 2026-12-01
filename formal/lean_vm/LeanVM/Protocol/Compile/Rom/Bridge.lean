@@ -12,18 +12,17 @@ import LeanVM.Protocol.Compile.Rom.Potential
 public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
 import Statement.LeanVm
 import LeanVM.Facts.Verifier
-import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Potential
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The verifier against the random oracles
 
-The hash of the compiled verifier is a random oracle `Bytes →ₒ Digest256` and its permutation a
+The hash of the compiled verifier is a random oracle `Bytes →ₒ Lanes4` and its permutation a
 random oracle `KState →ₒ KState` (`HashSpec`); the verifier is the generic `verify` of
 `LeanVM.Protocol.Compile.Rom.History` at the queries `callKeccak256` and `callKeccakF1600` (`verifierComp`).
 
@@ -60,7 +59,7 @@ section Commute
 variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakCalls r)
 
 /-- The hash an implementation answers. -/
-def implH : Bytes → r Digest256 := fun x ↦ impl (.inl x)
+def implH : Bytes → r Lanes4 := fun x ↦ impl (.inl x)
 
 /-- The permutation an implementation answers. -/
 def implF : State → r State := fun s ↦ impl (.inr s)
@@ -72,7 +71,7 @@ theorem simulateQ_queryF (s : State) : simulateQ impl (callKeccakF1600 s) = impl
   simp [callKeccakF1600, implF]
 
 theorem simulateQ_climb :
-    ∀ (node : Digest256) (q : ℕ) (path : List Digest256),
+    ∀ (node : Lanes4) (q : ℕ) (path : List Lanes4),
       simulateQ impl (climbWithHash callKeccak256 node q path) = climbWithHash (implH impl) node q path
   | _, _, [] => by simp [climbWithHash]
   | node, q, s :: ss => by
@@ -81,14 +80,14 @@ theorem simulateQ_climb :
     · simp only [simulateQ_bind, simulateQ_queryH]
       congr 1; funext p; exact simulateQ_climb p _ ss
 
-theorem simulateQ_openOne (root : Digest256) (ht w q : ℕ) (o : Opening) :
+theorem simulateQ_openOne (root : Lanes4) (ht w q : ℕ) (o : Opening) :
     simulateQ impl (openOneWithHash callKeccak256 root ht w q o) = openOneWithHash (implH impl) root ht w q o := by
   simp only [openOneWithHash]
   split
   · simp only [simulateQ_bind, simulateQ_queryH, simulateQ_climb, simulateQ_pure]
   · simp
 
-theorem simulateQ_openAll (root : Digest256) (ht w : ℕ) :
+theorem simulateQ_openAll (root : Lanes4) (ht w : ℕ) :
     ∀ (ps : List ℕ) (os : List Opening),
       simulateQ impl (openAllWithHash callKeccak256 root ht w ps os) = openAllWithHash (implH impl) root ht w ps os
   | [], _ => by simp [openAllWithHash]
@@ -100,7 +99,7 @@ theorem simulateQ_openAll (root : Digest256) (ht w : ℕ) :
     · simp only [simulateQ_bind, simulateQ_openAll root ht w qs os, simulateQ_pure]
     · simp
 
-theorem simulateQ_openPhase (root : Digest256) (ht w : ℕ) (ps : List ℕ) (phase : List Opening) :
+theorem simulateQ_openPhase (root : Lanes4) (ht w : ℕ) (ps : List ℕ) (phase : List Opening) :
     simulateQ impl (openPhaseWithHash callKeccak256 root ht w ps phase) =
       openPhaseWithHash (implH impl) root ht w ps phase := by
   simp only [openPhaseWithHash]
@@ -180,7 +179,7 @@ theorem simulateQ_runProof (P : VerifierProgram Bool) (seed : State) (π : Proof
   split <;> simp
 
 theorem simulateQ_hsRun :
-    ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
+    ∀ (fs : List (List Lanes4 → Bytes)) (ds : List Lanes4),
       simulateQ impl (Seed.hsRun callKeccak256 fs ds) = Seed.hsRun (implH impl) fs ds
   | [], ds => by simp [Seed.hsRun]
   | f :: fs, ds => by

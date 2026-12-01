@@ -11,6 +11,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256 State keccak256ToLanes)
+
 /-!
 # The walk by hinted indices, placed with its pops
 
@@ -58,7 +60,7 @@ theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → 
     (hR3 : ∀ j < n, ∀ c < 4, RegionL Lin (eP + 4 * o j + c)) :
     CompleteAtDTBR fs cert κ fn_idx% «child_claim_list_any» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
-      (Returns (digestCells (keccak256 (cellsBytes cells))))
+      (Returns (digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)))
       (fun rd t => anyHonest n t ∧ t.pops coreProgram rd = idxPops o 0 n) (anyB fs n) := by
   intro fp
   simp only [claimBig, bigFramesCap] at hn
@@ -72,7 +74,7 @@ theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → 
   set b0 := fp + fs fn_idx% «child_claim_list_any» with hb0
   set chain : E := gen ^ b0 with hchain
   set Own : Main.Layout := [(b0, chainCells cells a b)] with hOwn
-  set D := keccak256 (cellsBytes cells) with hD
+  set D := keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ with hD
   set last : E := gen ^ L * gen⁻¹ with hlastdef
   have hlast : last * gen = gen ^ L := by
     rw [hlastdef, mul_assoc, inv_mul_cancel₀ gen_ne_zero, mul_one]
@@ -140,7 +142,7 @@ theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → 
         exact hOR _ (by omega)
     · show CompleteAtDTBR fs cert κ cclNames[r]! (Lin ++ Own) _ _ _ _
       rw [cclNames_get hr17]
-      have hpre : (cellsBytes (cells.take (68 * (8 * a + b)))).length = rate * (8 * (8 * a + b)) := by
+      have hpre : (cellsBytes (cells.take (68 * (8 * a + b)))).length = RATE_256 * (8 * (8 * a + b)) := by
         rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
         show 16 * (68 * (8 * a + b)) = 136 * (8 * (8 * a + b)); ring
       have := ccl_completeAtBP fs cert hr17 (Lin := Lin ++ Own) (sP := b0 + 13 * (a + b))
@@ -182,7 +184,7 @@ theorem child_claim_list_any_completeAtTBP (fs : FnId → ℕ) (cert : FnId → 
   obtain ⟨hm1, hLin'⟩ := memL_append.mp hm
   obtain ⟨hmO, hLk⟩ := memL_append.mp hm1
   have hch := hmOwn rd hmO
-  have hz0 : StateAt rd chain 0 zeroState := by
+  have hz0 : StateAt rd chain 0 State.zero := by
     have := state_of_reads hch (Nat.zero_le (a + b))
     rw [Nat.mul_zero, pow_zero, mul_one, show clU a 0 = 0 by simp [clU]] at this
     exact this

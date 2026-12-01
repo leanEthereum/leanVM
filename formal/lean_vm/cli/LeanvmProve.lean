@@ -51,7 +51,7 @@ def main (args : List String) : IO UInt32 := do
     let prog ← match LeanVM.Cli.decodeProgram words with
       | .ok p => pure p
       | .error e => do IO.eprintln e; return 2
-    let input : PublicInput := ⟨fun i ↦ K.ofLane digest[i]⟩
+    let input : PublicInput := LeanVM.Semantics.PublicInput.ofDigest digest
     let some mem := LeanVM.Cli.scalarsOfBytes (← IO.FS.readBinFile (dir ++ "/memory.bin"))
       | do IO.eprintln "bad memory"; return 2
     let nums := (((← IO.FS.readFile (dir ++ "/trace.txt")).trimAscii.toString.splitOn " ")).filterMap String.toNat?

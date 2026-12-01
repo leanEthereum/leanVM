@@ -8,6 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Whir.LevelLast
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The levels
 
@@ -62,11 +64,11 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hwt : WinTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN : ℕ} (lane : ℕ) :
     ∀ (lvl : ℕ) (lv : OsLv) (lvs : List OsLv) (cfg : List Whir.Level) (st : OsSt) (ws : WhirState)
-      (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ)) (root : Digest256),
+      (recs : List OsRec) (R : List (Lanes4 × ℕ × ℕ)) (root : Lanes4),
       LevelsOk rd C σ c logN lvl (lv :: lvs) cfg → LvIn rd σ lvl lv st ws recs R root →
       AllOk C rd σ (osLevels c lvl (lv :: lvs) st).1 →
       AllOk C rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).1 →
-      ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ)),
+      ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Lanes4 × ℕ × ℕ)),
         xs.length = lvsWords c lvl (lv :: lvs) + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
         RunsWith (whirLevelsOpen logN lane lvl cfg ws) (st.F σ) xs
           (osLevelsW rd V σ c lvl (lv :: lvs) st) R

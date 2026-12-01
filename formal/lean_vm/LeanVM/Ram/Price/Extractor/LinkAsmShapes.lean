@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Price.Extractor.LinkParts
 public import LeanVM.Ram.Price.Extractor.LinkAsmWords
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The descent's shapes from the extractor's
 
@@ -41,7 +43,7 @@ theorem extRow_length_half : ∀ l : List K, (Verifier.extRow l).length ≤ l.le
     omega
 
 /-- A row of word `i` of a root of width `w`. -/
-theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ) (v : ℕ) :
+theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Lanes4 × ℕ × ℕ) (v : ℕ) :
     (AS.laneRow i (leavesD d x) x.2.1 x.2.2 v).size ≤ if i = 0 then x.2.2 else x.2.2 / 2 := by
   have hl := leafAt_leavesD_length d x v
   unfold AS.laneRow Whir.Sound.lanesOf
@@ -51,7 +53,7 @@ theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ ×
 
 /-- **The words' rows**, from root `i` on. -/
 theorem wordsGoD_rows_le (d : LeanVM.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)
-    (roots : List (Digest256 × ℕ × ℕ)), rowsOK μ R i (roots.map Prod.snd) = true →
+    (roots : List (Lanes4 × ℕ × ℕ)), rowsOK μ R i (roots.map Prod.snd) = true →
     ∀ j x, (((wordsGoD d μ R i roots).getD j #[]).getD x #[]).size ≤
       2 ^ (Whir.Sound.lvC μ R (i + j)).2.2.1
   | i, [], _, j, x => by simp [wordsGoD]

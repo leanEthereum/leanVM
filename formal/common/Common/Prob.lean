@@ -6,8 +6,6 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 public import VCVio.OracleComp.SimSemantics.StateT.StateProjection
 public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-public import Common.Defs
-public import Common.Game2
 public import Common.QueryCost
 
 @[expose] public section
@@ -16,7 +14,7 @@ public import Common.QueryCost
 # Game-playing lemmas for stateful simulations
 
 Three generic tools for comparing and bounding runs `(simulateQ impl oa).run s` of a computation
-`oa` against stateful oracle implementations, used by the indifferentiability proof:
+`oa` against stateful oracle implementations:
 
 * **identical until bad** (`prEvent_run_le_add_bad`): two implementations over the same state
   that give every event the same probability on steps that start and end in good states, and keep

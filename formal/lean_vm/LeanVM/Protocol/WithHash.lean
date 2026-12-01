@@ -9,17 +9,17 @@
 
 module
 
-import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.RunWithHash
 public import Statement.LeanVm
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Lanes
 public import CompPoly.Univariate.Basic
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanesWith)
 
 /-!
 # The verifier, the prover and the experiments with a hash of their own
 
-Each definition here is the statement's with a hash `H : Bytes → m Digest256` beside the permutation
+Each definition here is the statement's with a hash `H : Bytes → m Lanes4` beside the permutation
 `F`, where the statement hashes with `keccak256With F`: the compiled verifier (`runWithHash`,
 `runProofWithHash`, `verifyWithHash`, `verifyDeferredWithHash`, in
 `LeanVM.Protocol.RunWithHash`), the honest prover
@@ -41,20 +41,20 @@ open LeanVM.Protocol.Verifier
 
 section Monadic
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Lanes4)
 
 /-- The leaf digests of the `2^height` rows of a matrix (`hash_words`). -/
-def leafDigestsWithHash (height : ℕ) (word : Word) : m (Array Digest256) :=
+def leafDigestsWithHash (height : ℕ) (word : Word) : m (Array Lanes4) :=
   (Array.range (2 ^ height)).mapM fun i ↦ H ((word i).flatMap K.toBytes)
 
 /-- The first `n` parents of a level: parent `j` hashes nodes `2j` and `2j + 1`
 (`hash_pair`). -/
-def parentsWithHash (level : Array Digest256) (n : ℕ) : m (Array Digest256) :=
+def parentsWithHash (level : Array Lanes4) (n : ℕ) : m (Array Lanes4) :=
   (Array.range n).mapM fun j ↦
-    H (digestBytes (level.getD (2 * j) default) ++ digestBytes (level.getD (2 * j + 1) default))
+    H (((level.getD (2 * j) default).bytes ++ (level.getD (2 * j + 1) default).bytes).toList)
 
 /-- The levels of a tree from a level of `2^k` nodes up to the root. -/
-def levelsWithHash : ℕ → Array Digest256 → m (List (Array Digest256))
+def levelsWithHash : ℕ → Array Lanes4 → m (List (Array Lanes4))
   | 0, level => pure [level]
   | k + 1, level => do
     let up ← parentsWithHash H level (2 ^ k)
@@ -71,7 +71,7 @@ end Monadic
 
 section Run
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : State → m State)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Lanes4) (F : State → m State)
 
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
 so far: the scalars and the openings the proof holds from there on, or `none` if a proof-of-work
@@ -122,7 +122,7 @@ end Run
 /-- **leanVM's honest prover.** The proof of the execution `t` of `prog` on `input` at the rate
 `2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution
 within the cap, an invalid rate, or a proof-of-work search that finds no nonce. -/
-def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
+def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Lanes4)
     (F : State → m State)
     (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option
         Proof) :=
@@ -142,14 +142,14 @@ namespace LeanVM
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
-open Common (permutationOracleSpec PermutationEdges)
+open EthLib.Cryptography.LazyPermutation (PermCache lazyPermOracle)
 open scoped ENNReal
 
 /-! ### The verifier with a hash, and the oracle calls -/
 
 /-- **The leanVM verifier**, for a hash function `H` and a permutation `F` in any monad `m`: does
 `proof` show that `prog` runs on `input`? -/
-def verifierWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
+def verifierWithHash {m : Type → Type} [Monad m] (H : Bytes → m Lanes4)
     (F : State → m State)
     (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : m Bool :=
   verifyWithHash H F (bytecodeWords prog) (publicInputDigest input) proof
@@ -161,10 +161,10 @@ digests (queries `.inl x`), and Keccak-f[1600], a function from states to states
 `.inr s`). What answers them is the model's (`keccakCallsOverRandomPermutation`, below: the sponge
 over a random permutation, and the permutation). -/
 abbrev KeccakCalls : OracleSpec (Bytes ⊕ State) :=
-  (Bytes →ₒ Digest256) + (State →ₒ State)
+  (Bytes →ₒ Lanes4) + (State →ₒ State)
 
 /-- A call to the hash. -/
-def callKeccak256 (x : Bytes) : OracleComp KeccakCalls Digest256 := liftM (KeccakCalls.query (.inl x))
+def callKeccak256 (x : Bytes) : OracleComp KeccakCalls Lanes4 := liftM (KeccakCalls.query (.inl x))
 
 /-- A call to the permutation. -/
 def callKeccakF1600 (s : State) : OracleComp KeccakCalls State :=
@@ -188,34 +188,30 @@ def proverWithHash : HonestProverWithHash :=
 
 /-! ### The random permutation -/
 
-/-- `π x`: a forward query to the lazily sampled uniform permutation
-(`Common.lazyRandomPermutation`), whose state is the edges `(x, π x)` fixed so far, newest first.
-The model's oracle is `permutationOracleSpec State`: `π` and `π⁻¹` on Keccak states, a query
-`.forward x` or `.inverse y`. -/
-noncomputable def lazyPermutationForward (x : State) :
-    StateT (PermutationEdges State) ProbComp State :=
-  Common.lazyRandomPermutation (.forward x)
-
 /-- **The verifier's calls (`KeccakCalls`) in the random-permutation model**: Keccak-256 is the
-sponge over the random permutation, Keccak-f[1600] is the random permutation. -/
+sponge over the random permutation, Keccak-f[1600] is the random permutation, both EthLib's lazily
+sampled permutation's forward query (`lazyPermOracle (.inl x)`), whose state is the pairs
+`(x, π x)` fixed so far, newest first. -/
 noncomputable def keccakCallsOverRandomPermutation :
-    QueryImpl KeccakCalls (StateT (PermutationEdges State) ProbComp)
-  | .inl x => keccak256With lazyPermutationForward x
-  | .inr s => lazyPermutationForward s
+    QueryImpl KeccakCalls (StateT (PermCache State) ProbComp)
+  | .inl x => keccak256ToLanesWith (fun s ↦ lazyPermOracle (.inl s)) ⟨x.toArray⟩
+  | .inr s => lazyPermOracle (.inl s)
 
 /-! ### The experiment -/
 
 /-- A transcript: queries to `π` and `π⁻¹` with their answers, oldest first. -/
-abbrev PermutationTranscript : Type := List (Common.PermutationQuery State × State)
+abbrev PermutationTranscript : Type := List ((State ⊕ State) × State)
 
 /-- The adversary's oracles: a coin is uniform and not recorded; `π` and `π⁻¹` are the lazily
 sampled permutation, each query and its answer appended to the transcript. -/
 noncomputable def loggedRandomPermutationOracles :
     QueryImpl Common.RandomPermutationOracles
-      (StateT (PermutationEdges State × PermutationTranscript) ProbComp)
+      (StateT (PermCache State × PermutationTranscript) ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
-  | .inr q => StateT.mk fun s ↦
-    (fun r ↦ (r.1, (r.2, s.2 ++ [(q, r.1)]))) <$> (Common.lazyRandomPermutation q).run s.1
+  | .inr (.inl x) => StateT.mk fun s ↦
+    (fun r ↦ (r.1, (r.2, s.2 ++ [(.inl x, r.1)]))) <$> (lazyPermOracle (.inl x)).run s.1
+  | .inr (.inr y) => StateT.mk fun s ↦
+    (fun r ↦ (r.1, (r.2, s.2 ++ [(.inr y, r.1)]))) <$> (lazyPermOracle (.inr y)).run s.1
 
 /-- An outcome of the experiment: the statement (`program`, `input`) and the `proof`, the
 verdict (`accepted`), and the adversary's `transcript`. -/

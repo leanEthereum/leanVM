@@ -13,6 +13,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.StmtsAppend
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256 keccak256ToLanes)
+
 /-!
 # The walk's last claims, completely
 
@@ -123,7 +125,7 @@ theorem mlcSide_load {k : ℕ} {t : Option V} {d p : V} {off : ℕ}
 loads read. -/
 theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP eP rg L s : ℕ}
     {o : ℕ → ℕ} (hrc : rec = gen ^ rP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hlim : limit = gen ^ L) {n : ℕ} {pre : List UInt8} (hpre : pre.length = rate * n)
+    (hlim : limit = gen ^ L) {n : ℕ} {pre : List UInt8} (hpre : pre.length = RATE_256 * n)
     (hR : MonoRecAt rd rec n pre region entries (mStart o s)) {cells : List E}
     (hl : cells.length = 4 * k) (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i))
     (hrec : MRec rd region L entries mark k (fun i => o (s + i)) cells)
@@ -134,7 +136,7 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
       (coreProgram.getD (idx% «child_claim_list_mono_last__L0» + k) default).params.map σ =
           [rec, region, mark, limit] ∧
       (∀ a ∈ mlAtoms k, a.Holds rd σ) ∧
-      vs.map σ = digestCells (keccak256 (pre ++ cellsBytes cells)) ∧
+      vs.map σ = digestCells (keccak256ToLanes ⟨(pre ++ cellsBytes cells).toArray⟩) ∧
       (∀ q ∈ (mlAtoms k).filterMap Memory.atomLoad?,
         (∃ c < 15, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rP + c)) ∨
         (∃ i < k, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + o (s + i))) ∨

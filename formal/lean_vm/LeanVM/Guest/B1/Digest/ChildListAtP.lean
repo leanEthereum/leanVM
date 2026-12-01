@@ -9,6 +9,10 @@ module
 
 public import LeanVM.Guest.B1.Digest.MonoAtNP
 
+open EthLib.Cryptography.Hash.Keccak.Internal (absorbBlocks laneAt)
+
+open EthLib.Cryptography.Hash.Keccak (keccakF RATE_256 State keccak256ToLanes)
+
 /-!
 # The walk by hinted indices' helpers, with their pops
 
@@ -89,10 +93,10 @@ theorem anyLoop_blocksP {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     (h64 : 64 * m = 136 * nb) {κ : ℕ} {Lin : Main.Layout} {chain entries region base last : E}
     {chP eP rg L M n0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ} {cells : List E}
     (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length)
+    (hpre0 : pre0.length = RATE_256 * n0) (hl : 4 * m * M ≤ cells.length)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ)
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, StateAt rd (chain * gen ^ (13 * q)) 0
-        (absorbChunks (n0 + nb * q) zeroState (pre0 ++ cellsBytes (cells.take (4 * m * q))))) ∧
+        (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre0 ++ cellsBytes (cells.take (4 * m * q))).toArray⟩) (n0 + nb * q) 0 State.zero))) ∧
       RecMem rd region (gen ^ L) entries base (m * M) o cells)
     (hR1 : ∀ q < M, ∀ c < 26, RegionL Lin (chP + 13 * q + c))
     (hR2 : ∀ i < m * M, RegionL Lin (rg + o i))
@@ -106,7 +110,7 @@ theorem anyLoop_blocksP {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
   have hmq : m * q + m ≤ m * M := by nlinarith
   have h1 : 4 * m * q ≤ cells.length := le_trans (by nlinarith) hl
   have h2 : 4 * m * q + 4 * m ≤ cells.length := le_trans (by nlinarith) hl
-  have hpre : (pre0 ++ cellsBytes (cells.take (4 * m * q))).length = rate * (n0 + nb * q) := by
+  have hpre : (pre0 ++ cellsBytes (cells.take (4 * m * q))).length = RATE_256 * (n0 + nb * q) := by
     rw [List.length_append, length_cellsBytes, List.length_take, Nat.min_eq_left h1, hpre0]
     show 136 * n0 + 16 * (4 * m * q) = 136 * (n0 + nb * q)
     have : 16 * (4 * m * q) = (64 * m) * q := by ring
@@ -150,11 +154,11 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {j 
     (h64 : 64 * m = 136 * nb) {κ : ℕ} {Lin : Main.Layout} {chain entries region base last : E}
     {chP eP rg L M n0 : ℕ} {pre0 : List UInt8} {o : ℕ → ℕ} {cells : List E}
     (hch : chain = gen ^ chP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre0 : pre0.length = rate * n0) (hl : 4 * m * M ≤ cells.length)
+    (hpre0 : pre0.length = RATE_256 * n0) (hl : 4 * m * M ≤ cells.length)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ) (hM : M < 2 ^ 34)
     (hM0 : 0 < M)
     (hmem : ∀ rd, MemL rd Lin → (∀ q ≤ M, StateAt rd (chain * gen ^ (13 * q)) 0
-        (absorbChunks (n0 + nb * q) zeroState (pre0 ++ cellsBytes (cells.take (4 * m * q))))) ∧
+        (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(pre0 ++ cellsBytes (cells.take (4 * m * q))).toArray⟩) (n0 + nb * q) 0 State.zero))) ∧
       RecMem rd region (gen ^ L) entries base (m * M) o cells)
     (hR1 : ∀ q < M, ∀ c < 26, RegionL Lin (chP + 13 * q + c))
     (hR2 : ∀ i < m * M, RegionL Lin (rg + o i))
@@ -181,14 +185,14 @@ theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : �
     {Lin : Main.Layout} {sp entries region marks last : E} {sP eP rg L n : ℕ}
     {pre : List UInt8} {os : ℕ → ℕ} {cells : List E}
     (hsp : sp = gen ^ sP) (hen : entries = gen ^ eP) (hrg : region = gen ^ rg)
-    (hpre : pre.length = rate * n) (hl : cells.length = 4 * k)
+    (hpre : pre.length = RATE_256 * n) (hl : cells.length = 4 * k)
     (hlast : last * gen = gen ^ L) (hL33 : L < 2 ^ 33) (hLκ : L ≤ 2 ^ κ)
-    (hmem : ∀ rd, MemL rd Lin → StateAt rd sp 0 (absorbChunks n zeroState pre) ∧
+    (hmem : ∀ rd, MemL rd Lin → StateAt rd sp 0 (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero)) ∧
       RecMem rd region (gen ^ L) entries marks k os cells)
     (hR1 : ∀ o < 13, RegionL Lin (sP + o)) (hR2 : ∀ j < k, RegionL Lin (rg + os j))
     (hR3 : ∀ j < k, ∀ c < 4, RegionL Lin (eP + 4 * os j + c)) :
     CompleteAtDTBR fs cert κ (cclNames.getD k 0) Lin [sp, entries, region, marks, last]
-      (Returns (digestCells (keccak256 (pre ++ cellsBytes cells))))
+      (Returns (digestCells (keccak256ToLanes ⟨(pre ++ cellsBytes cells).toArray⟩)))
       (fun rd t => t.pops coreProgram rd = idxPops os 0 k) (fs (cclNames.getD k 0)) := by
   intro fp
   refine ⟨fs (cclNames.getD k 0), [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq,

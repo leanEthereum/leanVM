@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Level
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # A non-final level, soundly
@@ -63,10 +63,10 @@ theorem osLevelMid_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hwt : WinTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir.Level}
     (hF : MidFacts c logN lvl lv level next lv') (hcal : MidCalls rd C σ c lvl lv)
-    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ)} {root : Digest256}
+    {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Lanes4 × ℕ × ℕ)} {root : Lanes4}
     (hin : LvIn rd σ lvl lv st ws recs R root)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1) :
-    ∃ (xs : List E) (ws' : WhirState) (r : OsRec) (root' : Digest256),
+    ∃ (xs : List E) (ws' : WhirState) (r : OsRec) (root' : Lanes4),
       xs.length = lvWords c lvl lv ∧ ReadsAt rd (st.cur σ) xs ∧
       RunsWith ((foldRounds level.fold ws).bind fun p ↦ levelNext logN lvl level next p.1 p.2)
         (st.F σ) xs

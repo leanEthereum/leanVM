@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Main.MainGoalsStaticB
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `main` on an honest run, within its words
 
@@ -59,7 +61,7 @@ def MainPreds.withTotal (p : MainPreds) (fs : FnId → ℕ) (b : MainBs) : MainP
     fun t => p.Pd t ∧ t.total fs ≤ b.Bd, fun t => p.Pa t ∧ t.total fs ≤ b.Ba,
     fun t => p.T5 t ∧ t.total fs ≤ b.B5⟩
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Lanes4) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`main`'s static callees within their bounds.** -/

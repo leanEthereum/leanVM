@@ -14,6 +14,8 @@ import LeanVM.Guest.Data.ValNames.«certify_placement»
 public import LeanVM.Guest.B1.Tables.VtC.AWeight
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `verify_sub`'s pops
 
@@ -41,7 +43,7 @@ def vsPvt (lm : ℕ) (rows : List ℕ) (n : ℕ) (rd : Reader) (t : Tree) : Prop
   t.pops coreProgram rd = [("block_group_order", Tables.vtGOrdW lm (Tables.vtHt rows)), ("zc_tau_max", [gen ^ n])]
 
 /-- `open_stacked`'s entries: the child's Merkle hints, stream by stream. -/
-def vsPos (bytecode : List K) (seed : Digest256) (c : Child) (rd : Reader) (t : Tree) : Prop :=
+def vsPos (bytecode : List K) (seed : Lanes4) (c : Child) (rd : Reader) (t : Tree) : Prop :=
   SameStreams (t.pops coreProgram rd) (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings)
 
 theorem cpσ_136 {lm : ℕ} {hs : List ℕ} {ekb esq e10 e11 e136 e137 e293 : ℕ} {rd : Reader} :
@@ -86,7 +88,7 @@ theorem vt_honest_vsPvt {H : Tables.VtHonest} {B : Tables.VtBases} {rd : Reader}
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **`certify_placement` on the honest child, by a tree popping its group order.** -/
 theorem cp_kidBP (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 14 ≤ κ) (e1 e2 : ℕ) :

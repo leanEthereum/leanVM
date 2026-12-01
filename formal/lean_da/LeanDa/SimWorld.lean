@@ -2,22 +2,21 @@ module
 
 public import LeanDa.ReedSolomon
 public import PqDas.Defs
-public import Common.SimDefs
-public import Common.Duplex.Calls
-public import Common.Lanes
 public import LeanDa.WithHash
 public import Statement.Field
 public import Statement.LeanDa
-public import Common.HashOracle
 public import LeanDa.Scheme
 public import LeanDa.Commitment
-public import Common.Keccak
-public import Common.Lemmas
 public import Common.Rerun
-import all Init.Data.Array.Basic
 public import Common.Linear
+public import EthLib.Cryptography.Proofs.Sponge.Duplex.Seeded.Bound
+public import EthLib.Cryptography.Proofs.Sponge.Duplex.Rules
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Duplex
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Unfold
+import all Init.Data.Array.Basic
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)
+
 
 -- LeanDa/Membership.lean
 section
@@ -240,10 +239,10 @@ section
 
 LeanDA's erasure code (`leanDaErasureCode`), the draws of the membership challenge and their
 selection by the nonce search (`selectChal`), the scheme's verification (`verifyRpm`), the
-opening's check with a pure hash (`verifyCell`), the collision of two openings, the lanes and bytes
-of the sponge's state, the challenge's duplex (`daDuplex`, a `Common.SeedDuplex.DuplexSpec`), the
-two-oracle code-binding game the straight-line argument runs (`codeBindingGame2`) and its simulated
-adversary (`advSim`). No end statement names them.
+opening's check with a pure hash (`verifyCell`), the collision of two openings, the challenge's
+seeded duplex (`daDuplex`, an EthLib `Sponge.SeededDuplex`), the code-binding game in EthLib's
+three-part form (`codeBindingGame2`) and its simulated adversary (`advSim`). No end statement
+names them.
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -256,6 +255,8 @@ section
 namespace LeanDa
 
 open PqDas
+open LeanVM.Protocol.Compile (challengeOf dsPowNonce)
+open EthLib.Cryptography.Hash.Keccak (lanes4BytesEquiv)
 
 /-- **LeanDA's erasure code**: `r` payloads, encoded row by row and cut into cells. -/
 noncomputable def leanDaErasureCode (r : ℕ) : ErasureCode Payload Cell r (r * 128) := ⟨encodeMatrix⟩
@@ -273,13 +274,14 @@ every nonce's answer (label `nonce + 1`). The deployed challenge of the membersh
 alone. -/
 abbrev MembershipChallenge : Type := Fin nLabels → Draw
 
-/-- The draw of an answer: lanes `0, 1` as the challenge, lane `2` the proof of work. -/
-def drawOfState (y : State) : Draw := (chalOfState y, K.ofLane (y.get 2))
+/-- The draw of an answer: lanes `0, 1` as the challenge (`challengeOf`), lane `2` the proof of
+work. -/
+def drawOfState (y : State) : Draw := (challengeOf y, K.ofLane (y.get 2))
 
 /-- The draw of label `j`, zero past the labels. -/
 def drawAt (v : MembershipChallenge) (j : ℕ) : Draw := if h : j < nLabels then v ⟨j, h⟩ else (0, 0)
 
-/-- **The nonce search over the draws** (`grindMWithHash` read off the draws): from `nonce`, with
+/-- **The nonce search over the draws** (`grindWith` read off the draws): from `nonce`, with
 `fuel` nonces left, the first nonce whose draw has a valid proof of work gives its challenge; past
 the last nonce, none. -/
 def selectFrom (v : MembershipChallenge) : ℕ → ℕ → Option E
@@ -291,13 +293,19 @@ def selectFrom (v : MembershipChallenge) : ℕ → ℕ → Option E
 /-- **The deployed challenge of a root's draws**: the nonce search from nonce `0`. -/
 def selectChal (v : MembershipChallenge) : Option E := selectFrom v 0 nonceCount
 
+/-- **The state permuted for label `j` from the seeded answer `y`**: the nonce `j - 1` and its
+tag over the rate, the capacity kept (`absorbNonce` on a copy of the seeded sponge). -/
+def daNext (j : Fin nLabels) (y : State) : State :=
+  LeanVM.Protocol.Compile.duplexInput
+    ⟨y, [(LeanVM.Protocol.Verifier.eOfNat (j.val - 1), dsPowNonce)], none⟩
+
 /-- The draws of the nonces of the labels `js`, from the seeded sponge's answer `y`. -/
 def branchDrawsM {m : Type → Type} [Monad m]
     (P : State → m State)
     (y : State) : List (Fin nLabels) → m (List Draw)
   | [] => pure []
   | j :: js => do
-    let o ← P (nonceInput y (j.val - 1))
+    let o ← P (daNext j y)
     let zs ← branchDrawsM P y js
     pure (drawOfState o :: zs)
 
@@ -305,26 +313,28 @@ def branchDrawsM {m : Type → Type} [Monad m]
 def drawsVec (zs : List Draw) : MembershipChallenge := fun j ↦ zs.getD j default
 
 /-- **The duplex's draws of a root**, in any monad: the transcript's sponge seeded with the
-label's hash and the root (`Sponge::new`), its answer's draw, then every nonce's
-(`absorb_nonce` on a copy of the seeded sponge). The nonce search reads the deployed challenge
-off them (`selectChal`). -/
-def membershipChallengeVecM {m : Type → Type} [Monad m] (H : List UInt8 → m Common.DigestBytes)
-    (P : State → m State) (root : Common.DigestBytes) :
+label's hash and the root (`seedInput`), its answer's draw, then every nonce's (`absorbNonce` on a
+copy of the seeded sponge). The nonce search reads the deployed challenge off them
+(`selectChal`). -/
+def membershipChallengeVecM {m : Type → Type} [Monad m] (H : List UInt8 → m (Vector UInt8 32))
+    (P : State → m State) (root : Vector UInt8 32) :
     m MembershipChallenge := do
   let iv ← H membershipLabel
-  let s ← Sponge.newWith P iv root
-  let zs ← branchDrawsM P s.state (Common.SeedDuplex.branchIdx nLabels)
-  pure (drawsVec (drawOfState s.state :: zs))
+  let y ← P (LeanVM.Protocol.Compile.seedInput (lanes4BytesEquiv.symm iv)
+    (lanes4BytesEquiv.symm root))
+  let zs ← branchDrawsM P y (EthLib.Cryptography.Sponge.SeededDuplex.branchIdx nLabels)
+  pure (drawsVec (drawOfState y :: zs))
 
 /-- **Verification of an opening** in Wagner's scheme, with a hash `H` and the sponge's
 permutation `P` in any monad: the draws of the commitment's root from the deployed duplex over
 `P`, the argument's verification, and the opening's. -/
-def verifyRpm {m : Type → Type} [Monad m] (H : List UInt8 → m Common.DigestBytes)
+def verifyRpm {m : Type → Type} [Monad m] (H : List UInt8 → m (Vector UInt8 32))
     (P : State → m State)
-    (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
-    (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs Proof rel) (crs : Crs)
-    (com : Common.DigestBytes × Proof) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) : m
-        Bool := do
+    (r : ℕ) {Crs Proof : Type}
+    {rel : Unit × Vector UInt8 32 × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
+    (ps : Nark (Unit × Vector UInt8 32 × MembershipChallenge) (Fin (r * 128) → Cell) Crs Proof rel)
+    (crs : Crs) (com : Vector UInt8 32 × Proof) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
+    m Bool := do
   let z ← membershipChallengeVecM H P com.1
   let v ← verifyCellMWithHash H r com.1 p x τ
   pure (ps.verify crs ((), com.1, z) com.2 && v)
@@ -345,10 +355,10 @@ instance : SampleableType K := SampleableType.ofEquiv BF64.equivFin.symm
 /-- Uniform sampling of `E` limb by limb. -/
 instance : SampleableType E := SampleableType.ofEquiv (CompPoly.Extension.Ext.equivFn _).symm
 
-variable (H : List UInt8 → Common.DigestBytes)
+variable (H : List UInt8 → Vector UInt8 32)
 
 /-- Climb from `node` at index `idx` along the siblings `path`. -/
-def walk : ℕ → Common.DigestBytes → List Common.DigestBytes → Common.DigestBytes
+def walk : ℕ → Vector UInt8 32 → List (Vector UInt8 32) → Vector UInt8 32
   | _, node, [] => node
   | idx, node, s :: rest =>
     walk (idx / 2) (if idx % 2 = 0 then H (pairBytes node s) else H (pairBytes s node)) rest
@@ -356,13 +366,14 @@ def walk : ℕ → Common.DigestBytes → List Common.DigestBytes → Common.Dig
 /-- **Verification of a cell opening** with a pure hash (`verifyCellWith` over `Id`): a path of
 `7 + logMaxRows` siblings, then the row count's word, that climbs from the cell's digest, at index
 the position, to the commitment. -/
-def verifyCell (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) : Bool :=
+def verifyCell (r : ℕ) (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
+    Bool :=
   decide (τ.path.length = 7 + logMaxRows) &&
     decide (walk H p (cellDigestWithHash H x) (τ.path ++ [countBytes r]) = com)
 
 /-- The hash inputs from a cell's bytes `a` at index `idx` up to the root, the last one the
 root's. -/
-def hashInputs : ℕ → List UInt8 → List Common.DigestBytes → List (List UInt8)
+def hashInputs : ℕ → List UInt8 → List (Vector UInt8 32) → List (List UInt8)
   | _, a, [] => [a]
   | idx, a, s :: rest =>
     a :: hashInputs (idx / 2) (if idx % 2 = 0 then pairBytes (H a) s else pairBytes s (H a)) rest
@@ -384,108 +395,65 @@ end
 
 section
 
-open PqDas OracleComp OracleSpec ENNReal Common
+open PqDas OracleComp OracleSpec ENNReal
+open EthLib.Cryptography.Sponge EthLib.Cryptography.Indifferentiability
 open LeanVM.Parameters (K.toBytes)
 
 namespace LeanDa
 
-/-- A `K` word's eight little-endian bytes (`K.toBytes`; a symbol's limb, or a digest word), byte
-`t` its bits `8 t … 8 t + 7`. -/
+/-- A `K` word's eight little-endian bytes (`K.toBytes`; a symbol's limb), byte `t` its bits
+`8 t … 8 t + 7`. -/
 theorem toBytes_eq_shift (a : K) :
     K.toBytes a = (List.range 8).map fun t ↦ (a.toBitVec.toNat >>> (8 * t)).toUInt8 := by
-  unfold LeanVM.Parameters.K.toBytes LeanVM.Protocol.KeccakHash.wordBytes
-  refine List.map_congr_left fun t ht => ?_
-  have ht8 : t < 8 := List.mem_range.mp ht
+  refine List.ext_getElem (by simp [LeanVM.Parameters.K.toBytes]) fun t h1 h2 ↦ ?_
+  have ht8 : t < 8 := by simpa using h2
+  simp only [LeanVM.Parameters.K.toBytes, Vector.getElem_toList,
+    EthLib.Cryptography.Hash.Keccak.getElem_toLEBytes _ _ ht8, List.getElem_map,
+    List.getElem_range]
   refine UInt8.toNat_inj.mp ?_
   simp only [Nat.toUInt8, UInt8.toNat_ofNat', UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
     Nat.toUInt64, UInt64.toNat_ofNat', LeanVM.Parameters.K.lane]
   rw [Nat.mod_eq_of_lt (show 8 * t < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show 8 * t < 64 by omega)]
   rfl
 
-/-! ### Lanes and bytes
-
-The sponge's state is the statement's Keccak state, `25` lanes of `u64` (`State`); the proofs
-read it on the permutation's `200` bytes (`KState` of `common`), lane `i` at bytes `8 i … 8 i + 7`,
-little endian (`LeanVM.KState.toRpm`, `Common/Lanes.lean`). -/
-
-/-- The sponge's lanes, the statement's Keccak state. -/
-abbrev Lanes := State
-
-/-- **The permutation's state of 25 lanes**, on bytes: lane `i` at bytes `8 i … 8 i + 7`. -/
-def lanesToState (L : Lanes) : KState := LeanVM.KState.toRpm L
-
-/-- **The lanes of a permutation's state.** -/
-def stateToLanes (s : KState) : Lanes := LeanVM.Rpm.KState.ofRpm s
-
-/-- **The permutation on lanes** from a permutation of the bytes, in any monad. -/
-def lanePerm {m : Type → Type} [Monad m] (π : KState → m KState) (L : Lanes) : m Lanes :=
-  stateToLanes <$> π (lanesToState L)
-
-/-- **A lane's bytes**, little endian. -/
-def laneBytes : K ≃ Vector UInt8 8 :=
-  BF64.equivFin.trans <| (finCongr (show 2 ^ 64 = 256 ^ 8 by norm_num)).trans <|
-    finFunctionFinEquiv.symm.trans <|
-      (Equiv.arrowCongr (Equiv.refl _) Common.uInt8EquivFin.symm).trans
-        (arrayVectorEquivFin UInt8 8).symm
-
-/-- The statement's games on byte states: the oracles `KSpecB`, Keccak-256 `hKB` and the
-permutation `pKB` read on lanes (`lanePerm`). -/
-abbrev hKB (a : List UInt8) : OracleComp KSpecB Common.DigestBytes := liftM (KSpecB.query (.inr (.inl a)))
-
-/-- A call `π x` among the oracles on byte states, on lanes. -/
-abbrev pKB (L : Lanes) : OracleComp KSpecB Lanes :=
-  lanePerm (fun x ↦ liftM (KSpecB.query (.inr (.inr (.forward x))))) L
-
-/-- A code-binding adversary on byte states. -/
+/-- A code-binding adversary: it queries coins, `π`, `π⁻¹` and Keccak-256 (EthLib's `GameSpec`). -/
 abbrev CodeBindingAdvB (r : ℕ) (Crs Proof : Type) :=
-  Unit × Crs → OracleComp KSpecB ((Common.DigestBytes × Proof) × List (Fin (r * 128) × Cell × ByteOpening))
+  Unit × Crs → OracleComp (GameSpec State ByteArray (Vector UInt8 32))
+    ((Vector UInt8 32 × Proof) × List (Fin (r * 128) × Cell × ByteOpening))
 
-/-! ### The games in the two-oracle form
+/-! ### The games in EthLib's three-part form
 
-The games of `Statement/LeanDa.lean` query `π` for the verifier's sponge (`hK`, `pK`); the proofs
-take them in the two-oracle form of `Common.rpmGame2`, the verifier's calls of the permutation
-direct calls `F` (`hR`, `pR`), which `Common.toOne` turns into `π` queries
-(`LeanDa.SimWorld`). -/
+The games of `Statement/LeanDa.lean` query `π` for the verifier's sponge; the proofs take them in
+the form of EthLib's `Sponge.duplexGame`, the verifier's calls of the permutation direct
+duplexing calls (`Sponge.duplexCallQuery`) and its hashes queries of the hash oracle (`hR`). -/
 
-/-- The verifier's oracles: coins, Keccak-256 `H` and the direct calls `F` of the permutation. -/
-abbrev Rom2 := unifSpec + hfSpec (List UInt8) DigestBytes KState
-
-/-- Keccak-256 among the verifier's oracles. -/
-abbrev hR (a : List UInt8) : OracleComp Rom2 Common.DigestBytes :=
-  hQuery (Msg := List UInt8) (Dg := DigestBytes) (E := KRest) (C := KCap) a
-
-/-- The direct calls `F` of the permutation, on lanes. -/
-abbrev pR (L : Lanes) : OracleComp Rom2 Lanes :=
-  lanePerm (fun x ↦ fQuery (Msg := List UInt8) (Dg := DigestBytes) x) L
-
-/-- The adversary's oracles: coins, Keccak-256, `π` and `π⁻¹`. -/
-abbrev AdvSpec := KSpecB
-
-/-- **Calls of the permutation** in the two-oracle form: a hash of `n` bytes costs
-`⌊n / 136⌋ + 1`, a query of `π` or `π⁻¹` and a direct call one. -/
-def permCalls2 : (dSpec2 (List UInt8) DigestBytes KState).Domain → ℕ
-  | .inl _ => 0
-  | .inr (.inl m) => m.length / 136 + 1
-  | .inr (.inr _) => 1
+/-- Keccak-256 among the verifier's oracles, LeanDA's bytes as EthLib's message. -/
+abbrev hR (a : List UInt8) :
+    OracleComp (DuplexRomSpec ByteArray (Vector UInt8 32) State) (Vector UInt8 32) :=
+  duplexHashQuery ⟨a.toArray⟩
 
 section Games
 
-variable (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
-  (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs
+variable (r : ℕ) {Crs Proof : Type}
+  {rel : Unit × Vector UInt8 32 × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
+  (ps : Nark (Unit × Vector UInt8 32 × MembershipChallenge) (Fin (r * 128) → Cell) Crs
       Proof rel)
 
 /-- The verifier's part of the code-binding game: every opening verifies, and no codeword agrees
 with the opened cells. -/
 noncomputable def codeBindingPost (crs : Crs)
-    (out : (Common.DigestBytes × Proof) × List (Fin (r * 128) × Cell × ByteOpening)) : OracleComp Rom2 Bool := do
-  let verdicts ← out.2.mapM fun o ↦ verifyRpm hR pR r ps crs out.1 o.1 o.2.1 o.2.2
+    (out : (Vector UInt8 32 × Proof) × List (Fin (r * 128) × Cell × ByteOpening)) :
+    OracleComp (DuplexRomSpec ByteArray (Vector UInt8 32) State) Bool := do
+  let verdicts ← out.2.mapM fun o ↦
+    verifyRpm hR (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) r ps crs out.1 o.1
+      o.2.1 o.2.2
   pure (verdicts.all id && !decide ((leanDaErasureCode r).Consistent (out.2.map fun o ↦ (o.1,
       o.2.1))))
 
-/-- The code-binding game in the two-oracle form. -/
+/-- The code-binding game in EthLib's three-part form. -/
 noncomputable def codeBindingGame2 (A : CodeBindingAdvB r Crs Proof) :
-    OracleComp (dSpec2 (List UInt8) DigestBytes KState) Bool :=
-  rpmGame2 (liftM ps.setup) (fun crs ↦ A ((), crs)) (codeBindingPost r ps)
+    OracleComp (DuplexGameSpec State ByteArray (Vector UInt8 32)) Bool :=
+  duplexGame (liftM ps.setup) (fun crs ↦ A ((), crs)) (codeBindingPost r ps)
 
 end Games
 
@@ -499,258 +467,96 @@ section
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common Common.SeedDuplex
-open Common.Duplex (GSpec hP gaP)
+open OracleComp OracleSpec
+open EthLib.Cryptography.Sponge
+open EthLib.Cryptography.Hash.Keccak (lanes4BytesEquiv Lanes4)
+open LeanVM.Protocol.Compile (seedInput dsPowNonce challengeOf)
 open scoped ENNReal
-open LeanVM.Parameters (K.toBytes)
 
 namespace LeanDa
 
-/-- Byte `p` of a state. -/
-def byteAt (y : KState) (p : ℕ) : UInt8 := y.toBytes.getD p 0
+/-- The rest of an answer after its draw: lanes `3 … 15`, and the capacity, lanes `16 … 24`. -/
+abbrev DaW := (Fin 13 → UInt64) × (Fin 9 → UInt64)
 
-theorem toBytes_length (y : KState) : y.toBytes.length = 200 := by
-  simp only [KState.toBytes, List.length_append, Vector.length_toList]
+/-- The capacity: lanes `16 … 24`, `576` bits. -/
+abbrev DaCp := Fin 9 → UInt64
 
-theorem getD_toBytes_lt32 (y : KState) (p : ℕ) (hp : p < 32) :
-    y.toBytes.getD p 0 = y.1.1[p] := by
-  rw [List.getD_eq_getElem?_getD, KState.toBytes, List.append_assoc,
-    List.getElem?_append_left (by rw [Vector.length_toList]; exact hp),
-    Vector.getElem?_toList, Vector.getElem?_eq_getElem hp, Option.getD_some]
+/-- The lanes of a draw: the challenge's two limbs, then the proof of work. -/
+def drawLanes (d : Draw) : Fin 3 → UInt64 := ![(d.1.limb 0).lane, (d.1.limb 1).lane, d.2.lane]
 
-theorem getD_toBytes_lt136 (y : KState) (p : ℕ) (hp : 32 ≤ p) (hp' : p < 136) :
-    y.toBytes.getD p 0 = y.1.2[p - 32]'(by omega) := by
-  rw [List.getD_eq_getElem?_getD, KState.toBytes, List.append_assoc,
-    List.getElem?_append_right (by rw [Vector.length_toList]; exact hp), Vector.length_toList,
-    List.getElem?_append_left (by rw [Vector.length_toList]; omega),
-    Vector.getElem?_toList, Vector.getElem?_eq_getElem (by omega), Option.getD_some]
-
-theorem getD_toBytes_lt200 (y : KState) (p : ℕ) (hp : 136 ≤ p) (hp' : p < 200) :
-    y.toBytes.getD p 0 = y.2[p - 136]'(by omega) := by
-  have hlen : (y.1.1.toList ++ y.1.2.toList).length = 136 := by
-    rw [List.length_append, Vector.length_toList, Vector.length_toList]
-  rw [List.getD_eq_getElem?_getD, KState.toBytes, List.getElem?_append_right (by rw [hlen]; exact hp),
-    hlen, Vector.getElem?_toList, Vector.getElem?_eq_getElem (by omega), Option.getD_some]
-
-theorem ofBytes_toBytes (y : KState) : KState.ofBytes y.toBytes = y := by
-  obtain ⟨⟨a, b⟩, c⟩ := y
-  refine Prod.ext (Prod.ext ?_ ?_) ?_ <;> apply Vector.ext <;> intro i hi <;>
-    simp only [KState.ofBytes, Vector.getElem_ofFn]
-  · exact getD_toBytes_lt32 ((a, b), c) i hi
-  · rw [getD_toBytes_lt136 ((a, b), c) (32 + i) (by omega) (by omega)]
-    simp only [Nat.add_sub_cancel_left]
-  · rw [getD_toBytes_lt200 ((a, b), c) (136 + i) (by omega) (by omega)]
-    simp only [Nat.add_sub_cancel_left]
-
-theorem toBytes_ofBytes {l : List UInt8} (hl : l.length = 200) : (KState.ofBytes l).toBytes = l := by
-  apply List.ext_getElem (by rw [toBytes_length, hl])
-  intro p h1 h2
-  rw [toBytes_length] at h1
-  rw [← List.getD_eq_getElem _ 0]
-  by_cases hp : p < 32
-  · rw [getD_toBytes_lt32 _ p hp]
-    simp only [KState.ofBytes, Vector.getElem_ofFn]
-    rw [List.getD_eq_getElem _ 0 h2]
-  · by_cases hp' : p < 136
-    · rw [getD_toBytes_lt136 _ p (by omega) hp']
-      simp only [KState.ofBytes, Vector.getElem_ofFn]
-      rw [show 32 + (p - 32) = p by omega, List.getD_eq_getElem _ 0 h2]
-    · rw [getD_toBytes_lt200 _ p (by omega) (by omega)]
-      simp only [KState.ofBytes, Vector.getElem_ofFn]
-      rw [show 136 + (p - 136) = p by omega, List.getD_eq_getElem _ 0 h2]
-
-/-- **A state is its 200 bytes.** -/
-def bytesEquiv : KState ≃ (Fin 200 → UInt8) where
-  toFun y i := byteAt y i
-  invFun f := KState.ofBytes (List.ofFn f)
-  left_inv y := by
-    have : List.ofFn (fun i : Fin 200 ↦ byteAt y i) = y.toBytes :=
-      List.ext_getElem (by rw [List.length_ofFn, toBytes_length]) fun p h1 h2 ↦ by
-        rw [List.getElem_ofFn]; exact List.getD_eq_getElem _ 0 h2
-    show KState.ofBytes (List.ofFn _) = y
-    rw [this, ofBytes_toBytes]
-  right_inv f := by
-    funext i
-    show byteAt (KState.ofBytes (List.ofFn f)) i = f i
-    rw [byteAt, toBytes_ofBytes (List.length_ofFn), List.getD_eq_getElem _ 0
-      (by rw [List.length_ofFn]; exact i.2), List.getElem_ofFn]
-
-theorem byteAt_lanesToState (L : Lanes) (p : ℕ) (hp : p < 200) :
-    byteAt (lanesToState L) p =
-      (LeanVM.Protocol.KeccakHash.wordBytes (L.get ⟨p / 8, by omega⟩)).getD (p % 8) 0 := by
-  rw [byteAt, lanesToState, List.getD_eq_getElem _ _ (by simp; omega),
-    LeanVM.Rpm.toBytes_toRpm_getElem _ _ hp]
-
-theorem byteAt_stateToLanes (y : KState) (p : ℕ) (hp : p < 200) :
-    (LeanVM.Protocol.KeccakHash.wordBytes ((stateToLanes y).get ⟨p / 8, by omega⟩)).getD (p % 8) 0 =
-      byteAt y p := by
-  rw [← byteAt_lanesToState _ p hp, lanesToState, stateToLanes, LeanVM.Rpm.toRpm_ofRpm]
-
-theorem stateToLanes_lanesToState (L : Lanes) : stateToLanes (lanesToState L) = L :=
-  LeanVM.Rpm.ofRpm_toRpm L
-
-theorem lanesToState_stateToLanes (y : KState) : lanesToState (stateToLanes y) = y :=
-  LeanVM.Rpm.toRpm_ofRpm y
-
-theorem lanesToState_injective : Function.Injective lanesToState := fun L L' h ↦ by
-  rw [← stateToLanes_lanesToState L, h, stateToLanes_lanesToState]
-
-/-- Bytes `0 … m-1` and `m … m+k-1`. -/
-def splitEquiv (m k : ℕ) : (Fin (m + k) → UInt8) ≃ (Fin m → UInt8) × (Fin k → UInt8) :=
-  (Equiv.arrowCongr finSumFinEquiv.symm (Equiv.refl _)).trans (Equiv.sumArrowEquivProdArrow _ _ _)
-
-theorem splitEquiv_snd {m k : ℕ} (f : Fin (m + k) → UInt8) (j : Fin k) :
-    (splitEquiv m k f).2 j = f (Fin.natAdd m j) := by
-  simp [splitEquiv, Equiv.sumArrowEquivProdArrow, Equiv.arrowCongr]
-
-/-- Three lanes as a draw: the first two the limbs of the challenge, the third the proof of work. -/
-def lanesDrawEquiv : (Fin 3 → K) ≃ Draw where
-  toFun g := (ofLimbs (g 0) (g 1), g 2)
-  invFun d := ![limb d.1 0, limb d.1 1, d.2]
-  left_inv g := by
-    funext a
-    fin_cases a <;> rfl
-  right_inv d := by
-    obtain ⟨x, k⟩ := d
-    refine Prod.ext (CompPoly.Extension.Ext.ext fun i ↦ ?_) rfl
+/-- **An answer from its draw and its rest**: the draw in lanes `0 … 2`, the rest in lanes
+`3 … 24`. -/
+def daBuild : Draw × DaW ≃ State where
+  toFun x := State.ofFn fun i ↦
+    if h : i.val < 3 then drawLanes x.1 ⟨i.val, h⟩
+    else if h' : i.val < 16 then x.2.1 ⟨i.val - 3, by omega⟩ else x.2.2 ⟨i.val - 16, by omega⟩
+  invFun y := (drawOfState y, fun j ↦ y.get ⟨3 + j.val, by omega⟩,
+    fun j ↦ y.get ⟨16 + j.val, by omega⟩)
+  left_inv x := by
+    obtain ⟨⟨z, k⟩, w, c⟩ := x
+    refine Prod.ext (Prod.ext ?_ ?_) (Prod.ext ?_ ?_)
+    · refine CompPoly.Extension.Ext.ext fun i ↦ ?_
+      obtain ⟨i, hi⟩ := i
+      have hi' : i < 2 := hi
+      interval_cases i <;> rfl
+    · rfl
+    · funext j
+      simp only [State.get_ofFn, show ¬ 3 + j.val < 3 by omega, show 3 + j.val < 16 by omega,
+        ↓reduceDIte, show 3 + j.val - 3 = j.val from by omega]
+    · funext j
+      simp only [State.get_ofFn, show ¬ 16 + j.val < 3 by omega, show ¬ 16 + j.val < 16 by omega,
+        ↓reduceDIte, show 16 + j.val - 16 = j.val from by omega]
+  right_inv y := by
+    refine State.ext_get fun i ↦ ?_
     obtain ⟨i, hi⟩ := i
-    have hi' : i < 2 := hi
-    interval_cases i <;> rfl
+    simp only [State.get_ofFn]
+    by_cases h3 : i < 3
+    · simp only [h3, ↓reduceDIte]
+      interval_cases i <;> rfl
+    · by_cases h16 : i < 16
+      · simp only [h3, h16, ↓reduceDIte]
+        congr 1
+        exact Fin.ext (by simp only; omega)
+      · simp only [h3, h16, ↓reduceDIte]
+        congr 1
+        exact Fin.ext (by simp only; omega)
 
-/-- **The draw of 24 bytes**: three lanes, the limbs of the challenge and the proof of work. -/
-def limbsEquiv : (Fin 24 → UInt8) ≃ Draw :=
-  (Equiv.arrowCongr (finProdFinEquiv (m := 3) (n := 8)).symm (Equiv.refl UInt8)).trans <|
-    (Equiv.curry _ _ _).trans <|
-      (Equiv.arrowCongr (Equiv.refl _)
-        ((arrayVectorEquivFin UInt8 8).symm.trans laneBytes.symm)).trans
-        lanesDrawEquiv
-
-/-- The rest of an answer after its challenge: bytes `24 … 127`, and the capacity, bytes
-`128 … 199`. -/
-abbrev DaW := (Fin 104 → UInt8) × (Fin 72 → UInt8)
-
-/-- The capacity: bytes `128 … 199`, lanes `16 … 24`. -/
-abbrev DaCp := Fin 72 → UInt8
-
-/-- **An answer from its draw and its rest.** -/
-def daBuild : Draw × DaW ≃ KState :=
-  (Equiv.prodCongr limbsEquiv.symm (splitEquiv 104 72).symm).trans
-    ((splitEquiv 24 176).symm.trans bytesEquiv.symm)
-
-theorem daBuild_symm_cap (y : KState) (j : Fin 72) :
-    (daBuild.symm y).2.2 j = byteAt y (128 + j) := by
-  simp only [daBuild, Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.prodCongr_symm,
-    Equiv.prodCongr_apply, Prod.map_snd]
-  rw [splitEquiv_snd, splitEquiv_snd]
-  show byteAt y (24 + (104 + (j : ℕ))) = _
-  congr 1
-  omega
-
-/-- A state with the chains' first capacity, zero: the label's hash in lanes `0 … 3`, the rest
-zero. -/
-def daInit (iv : Common.DigestBytes) : KState := lanesToState (freshSpongeInput iv
-    (Vector.replicate 32 0))
-
-/-- **The first state of a root's chain** (`Sponge::new`): the label's hash in lanes `0 … 3`,
-the root's words in lanes `4 … 7`, the rest zero. -/
-def daFirst (root iv : Common.DigestBytes) : KState := lanesToState (freshSpongeInput iv root)
-
-/-- **The state of label `j`'s nonce, `j - 1`, after the seeded sponge's answer `y`**: the nonce
-and its tag over the rate, the capacity kept (`absorb_nonce` on a copy of the seeded sponge). -/
-def daNext (j : Fin nLabels) (y : KState) : KState :=
-  lanesToState (nonceInput (stateToLanes y) (j.val - 1))
-
-theorem duplexInput_high (s : Sponge) (i : ℕ) (hi : 16 ≤ i) (hi' : i < 25) :
-    (duplexInput s).get ⟨i, hi'⟩ = s.state.get ⟨i, hi'⟩ := by
-  simp only [duplexInput, State.get_ofFn, rateLanes, show ¬ i < 16 by omega, ↓reduceIte]
-
-/-- A duplexing keeps the capacity bytes. -/
-theorem byteAt_duplexInput (y : KState) (pending : List (E × K)) (p : ℕ) (hp : 128 ≤ p)
-    (hp' : p < 200) : byteAt (lanesToState (duplexInput ⟨stateToLanes y, pending⟩)) p = byteAt y p := by
-  rw [byteAt_lanesToState _ p hp', ← byteAt_stateToLanes y p hp']
-  have := duplexInput_high ⟨stateToLanes y, pending⟩ (p / 8) (by omega) (by omega)
-  simp only at this
-  rw [this]
-
-/-- A fresh sponge's capacity bytes are zero, whatever its public input. -/
-theorem byteAt_freshSpongeInput (iv d d' : Common.DigestBytes) (p : ℕ) (hp : 128 ≤ p)
-    (hp' : p < 200) :
-    byteAt (lanesToState (freshSpongeInput iv d)) p =
-      byteAt (lanesToState (freshSpongeInput iv d')) p := by
-  rw [byteAt_lanesToState _ p hp', byteAt_lanesToState _ p hp']
-  simp only [freshSpongeInput, State.get_ofFn, show ¬ p / 8 < 4 by omega,
-    show ¬ p / 8 < 8 by omega, ↓reduceIte]
-
-theorem word_bytes (d : Common.DigestBytes) (p : ℕ) (hp : p < 32) :
-    d.toList[p]'(by simpa using hp) =
-      (K.toBytes (digestWord d (p / 8)))[p % 8]'(by simp [toBytes_eq_shift]; omega) := by
-  have e : K.toBytes (digestWord d (p / 8)) =
-      (List.range 8).map fun k ↦ d.toList.getD (8 * (p / 8) + k) 0 :=
-    LeanVM.Rpm.wordBytes_leLane d.toList (p / 8)
-  simp only [e, List.getElem_map, List.getElem_range]
-  rw [List.getD_eq_getElem _ _ (by simp; omega)]
-  congr 1
-  omega
-
-/-- **A digest is its four words.** -/
-theorem eq_of_words {d d' : Common.DigestBytes} (h : ∀ i < 4, digestWord d i = digestWord d' i) : d
-    = d' := by
-  apply Vector.toList_inj.mp
-  apply List.ext_getElem (by simp)
-  intro p h1 h2
-  have hp : p < 32 := by simpa using h1
-  rw [word_bytes d p hp, word_bytes d' p hp]
-  congr 2
-  exact h (p / 8) (by omega)
+/-- **The first state of a root's chain** (`seedInput`): the label's hash in lanes `0 … 3`, the
+root in lanes `4 … 7`, the rest zero. -/
+def daFirst (root iv : Vector UInt8 32) : State :=
+  seedInput (lanes4BytesEquiv.symm iv) (lanes4BytesEquiv.symm root)
 
 /-- **Different roots start different chains.** -/
-theorem daFirst_injective (iv : Common.DigestBytes) : Function.Injective fun r ↦ daFirst r iv := by
+theorem daFirst_injective (iv : Vector UInt8 32) : Function.Injective fun r ↦ daFirst r iv := by
   intro r r' h
-  have h' := lanesToState_injective h
-  refine eq_of_words fun i hi ↦ ?_
-  have := congrArg (fun L : Lanes ↦ L.get ⟨4 + i, by omega⟩) h'
-  simp only [freshSpongeInput, State.get_ofFn, show ¬ 4 + i < 4 by omega,
-    show 4 + i < 8 by omega, ↓reduceIte, show 4 + i - 4 = i by omega] at this
-  exact congrArg K.ofLane this
+  have hl : ∀ i : Fin 4, (daFirst r iv).get ⟨4 + i.val, by omega⟩ =
+      (daFirst r' iv).get ⟨4 + i.val, by omega⟩ := fun i ↦ by
+    simp only at h
+    rw [h]
+  apply lanes4BytesEquiv.symm.injective
+  have h0 := hl 0
+  have h1 := hl 1
+  have h2 := hl 2
+  have h3 := hl 3
+  simp [daFirst, seedInput] at h0 h1 h2 h3
+  exact Lanes4.ext h0 h1 h2 h3
 
-/-- The root whose chain a state starts, if any. -/
-noncomputable def daDec (iv : Common.DigestBytes) (x : KState) : Option Common.DigestBytes := by
-  classical
-  exact if h : ∃ r, daFirst r iv = x then some h.choose else none
-
-theorem daDec_iff (iv : Common.DigestBytes) (x : KState) (r : Common.DigestBytes) :
-    daDec iv x = some r ↔ daFirst r iv = x := by
-  classical
-  unfold daDec
-  constructor
-  · intro h
-    split at h
-    · next hx =>
-      cases h
-      exact hx.choose_spec
-    · cases h
-  · intro h
-    have hx : ∃ r, daFirst r iv = x := ⟨r, h⟩
-    simp only [hx, ↓reduceDIte]
-    congr 1
-    exact daFirst_injective iv (hx.choose_spec.trans h.symm)
-
-/-- Lane `0` of a nonce's state is the nonce. -/
-theorem nonceInput_lane0 (y : Lanes) (a : ℕ) :
-    (nonceInput y a).get 0 = (K.ofBits a).lane := by
-  have h : limb (LeanVM.Protocol.Verifier.eOfNat a) 0 = K.ofBits a := by
-    rfl
-  simp [nonceInput, duplexInput, rateLanes, rateWords, h]
+/-- Lane `0` of a nonce's state is the nonce's limb `0`. -/
+theorem daNext_lane0 (j : Fin nLabels) (y : State) :
+    (daNext j y).get 0 = (K.ofBits (j.val - 1)).lane := by
+  simp [daNext, LeanVM.Protocol.Compile.duplexInput, LeanVM.Protocol.Compile.pendingLanes,
+    LeanVM.Protocol.Verifier.eOfNat]
+  rfl
 
 theorem lane_ofBits_toNat (a : ℕ) : (K.ofBits a).lane.toNat = a % 2 ^ 64 := by
   show (BitVec.ofNat 64 a).toNat = a % 2 ^ 64
   simp
 
 /-- **Different nonces, different states.** -/
-theorem daNext_inj (j j' : Fin nLabels) (y : KState) (hj : j.val ≠ 0) (hj' : j'.val ≠ 0)
+theorem daNext_inj (j j' : Fin nLabels) (y : State) (hj : j.val ≠ 0) (hj' : j'.val ≠ 0)
     (h : daNext j y = daNext j' y) : j = j' := by
-  have h' := congrArg (fun L : Lanes ↦ L.get 0) (lanesToState_injective h)
-  simp only [nonceInput_lane0] at h'
+  have h' := congrArg (fun L : State ↦ L.get 0) h
+  simp only [daNext_lane0] at h'
   have e := congrArg UInt64.toNat h'
   rw [lane_ofBits_toNat, lane_ofBits_toNat] at e
   have h1 := j.isLt
@@ -759,30 +565,28 @@ theorem daNext_inj (j j' : Fin nLabels) (y : KState) (hj : j.val ≠ 0) (hj' : j
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at e
   exact Fin.ext (by omega)
 
-/-- **LeanDA's challenge as a duplex** (`membership_challenge`): a root's derivation starts at
-`daFirst r iv`, the label's hash and the root, and branches from its answer, label `j` absorbing
-the nonce `j - 1` (`daNext`); the deployed challenge is read off the nonces' draws by the nonce
-search (`selectChal`). Every state has the capacity of `daInit iv`, zero, or keeps the seeded
-answer's. -/
+/-- **LeanDA's challenge as a seeded duplex** (`membership_challenge`): a root's derivation starts
+at `daFirst r iv`, the label's hash and the root, and branches from its answer, label `j`
+absorbing the nonce `j - 1` (`daNext`); a draw is lanes `0 … 2` of an answer; the deployed
+challenge is read off the nonces' draws by the nonce search (`selectChal`). Every first state
+has the zero capacity, and a branch keeps the seeded answer's lanes `16 … 24`. -/
 noncomputable def daDuplex :
-    DuplexSpec (List UInt8) DigestBytes KState Common.DigestBytes Draw DaW DaCp nLabels where
-  label := membershipLabel
-  init := daInit
+    SeededDuplex ByteArray (Vector UInt8 32) State (Vector UInt8 32) Draw DaW DaCp nLabels where
+  label := ⟨membershipLabel.toArray⟩
+  capInit _ := 0
   first := daFirst
   next := daNext
   build := daBuild
   capW := Prod.snd
-  dec := daDec
-  dec_iff := daDec_iff
+  first_inj := daFirst_injective
   n_pos := by simp
   cap_first r d := by
     funext j
-    rw [daBuild_symm_cap, daBuild_symm_cap]
-    exact byteAt_freshSpongeInput d r _ _ (by omega) (by omega)
-  cap_next _ y := by
-    funext j
-    rw [daBuild_symm_cap, daBuild_symm_cap]
-    exact byteAt_duplexInput y _ _ (by omega) (by omega)
+    simp [daBuild, daFirst, seedInput]
+    omega
+  cap_next j y := by
+    funext j'
+    simp [daBuild, daNext, LeanVM.Protocol.Compile.duplexInput]
   next_inj := daNext_inj
 
 end LeanDa
@@ -795,8 +599,10 @@ section
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common Common.SeedDuplex PqDas
-open Common.Duplex (GSpec hP gaP)
+open OracleComp OracleSpec PqDas
+open EthLib.Cryptography.Sponge EthLib.Cryptography.Sponge.SeededDuplex
+open EthLib.Cryptography.Indifferentiability
+open EthLib.Cryptography.Hash.Keccak (duplexSimulator256 duplexSimInit256)
 open scoped ENNReal
 
 namespace LeanDa
@@ -805,13 +611,14 @@ section Adversary
 
 variable (r : ℕ) {Crs Proof : Type}
 
-/-- The adversary in the simulated world: `H` queried at the label, then the RPM adversary with
-its permutation queries simulated from `H` and `F`, `F` answered by the duplex lemma's simulator. -/
+/-- The adversary in the simulated world: the label hashed, then the code-binding adversary with
+its permutation queries answered by EthLib's simulator (`duplexAdversary`), and the duplexing
+calls by the seeded duplex's simulator (`seedSim`). -/
 noncomputable def advSim (A : CodeBindingAdvB r Crs Proof) (crs : Crs) :
-    OracleComp (unifSpec + GSpec (List UInt8) DigestBytes Common.DigestBytes Draw nLabels)
-      ((Common.DigestBytes × Proof) × List (Fin (r * 128) × Cell × ByteOpening)) :=
-  (simulateQ (simImpl daDuplex hP gaP) (hQ (St := KState) daDuplex.label >>= fun _ ↦
-    advS2 keccakPadding KState.zero (A ((), crs)))).run' SimSt.init
+    OracleComp (ChallengeSpec ByteArray (Vector UInt8 32) (Vector UInt8 32) Draw nLabels)
+      ((Vector UInt8 32 × Proof) × List (Fin (r * 128) × Cell × ByteOpening)) :=
+  (simulateQ daDuplex.seedSim (duplexHashQuery daDuplex.label >>= fun _ ↦
+    duplexAdversary duplexSimulator256 duplexSimInit256 (A ((), crs)))).run' SeedState.init
 
 end Adversary
 
@@ -831,60 +638,69 @@ section
 # LeanDA's position binding with a Keccak-256 oracle, a proof device
 
 The statement's model has coins, `π` and `π⁻¹` and nothing else (`Common.RandomPermutationOracles`),
-and LeanDA's verifier hashes with Keccak-256 over `π` (`Common.keccak256OverPermutation`). The
-proofs reason with Keccak-256 as one more oracle (`Common.KSpecH`): here is the position-binding
-game in that model, with an argument that queries the oracles and whose verification the game runs
+and LeanDA's verifier hashes with Keccak-256 over `π`. The proofs reason with Keccak-256 as one
+more oracle (EthLib's `Indifferentiability.GameSpec`): here is the position-binding game in that
+model, with an argument that queries the oracles and whose verification the game runs
 (`NarkRpmH`, `posBindingGameH`, `PositionBindingRpmH`). The statement's game, which has no
-argument, is this game for the argument that accepts everything, each hash call expanded into its
-permutation calls (`positionBindingGame_eq_expand`, `LeanDa.End`).
+argument, is this game for the argument that accepts everything, each hash call unfolded into its
+permutation calls (EthLib's `Hash.Keccak.keccakToPerm`, `LeanDa.End`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
 -/
 
 open Polynomial OracleComp OracleSpec ENNReal Common MeasureTheory
+open EthLib.Cryptography.Indifferentiability
+open EthLib.Cryptography.Hash.Keccak (keccak256Cost keccakToPerm)
 
 namespace LeanDa
 
 open PqDas
 
-/-- Keccak-256 among the oracles of the random-permutation model. -/
-abbrev hK (a : List UInt8) : OracleComp KSpecH DigestBytes := liftM (KSpecH.query (.inr (.inl a)))
+/-- Keccak-256 among the oracles of the random-permutation model, LeanDA's bytes as EthLib's
+message. -/
+abbrev hK (a : List UInt8) : OracleComp (GameSpec State ByteArray (Vector UInt8 32)) (Vector UInt8 32) :=
+  liftM ((GameSpec State ByteArray (Vector UInt8 32)).query (.inr ⟨a.toArray⟩))
 
 /-- A call `π x` of the permutation among the oracles. -/
-abbrev pK (x : State) : OracleComp KSpecH State := liftM (KSpecH.query (.inr (.inr (.forward x))))
+abbrev pK (x : State) : OracleComp (GameSpec State ByteArray (Vector UInt8 32)) State :=
+  liftM ((GameSpec State ByteArray (Vector UInt8 32)).query (.inl (.inr (.inl x))))
 
 /-- **An argument in the random-permutation model** (Wagner's arguments of knowledge, Foundations
-Definition 18, with oracle access): its prover and verifier query the model's oracles (`KSpecH`:
-coins, Keccak-256, `π` and `π⁻¹`), the oracles the adversary and LeanDA's verifier query. -/
+Definition 18, with oracle access): its prover and verifier query the model's oracles (`GameSpec`:
+coins, `π`, `π⁻¹` and Keccak-256), the oracles the adversary and LeanDA's verifier query. -/
 structure NarkRpmH (Stmt Wit Crs Proof : Type) where
   /-- Sample a common reference string. -/
   setup : ProbComp Crs
   /-- Produce a proof for `stmt` from witness `wit`, querying the oracles. -/
-  prove : Crs → Stmt → Wit → OracleComp KSpecH Proof
+  prove : Crs → Stmt → Wit → OracleComp (GameSpec State ByteArray (Vector UInt8 32)) Proof
   /-- Verify a proof, querying the oracles. -/
-  verify : Crs → Stmt → Proof → OracleComp KSpecH Bool
+  verify : Crs → Stmt → Proof → OracleComp (GameSpec State ByteArray (Vector UInt8 32)) Bool
 
 /-- An argument for LeanDA's relation: the statement a root, the witness the cells. -/
-abbrev ArgumentRpmH (r : ℕ) (Crs Proof : Type) := NarkRpmH DigestBytes (Fin (r * 128) → Cell) Crs Proof
+abbrev ArgumentRpmH (r : ℕ) (Crs Proof : Type) :=
+  NarkRpmH (Vector UInt8 32) (Fin (r * 128) → Cell) Crs Proof
 
 /-! ## The position-binding game
 
-Every party queries the same oracles (`KSpecH`): the adversary and the argument's verifier
-Keccak-256, `π` and `π⁻¹`; LeanDA's verifier Keccak-256. The game is run against the lazily sampled
-permutation (`runKH`), and its cost counts every party's calls (`permCallsH`). -/
+Every party queries the same oracles (`GameSpec`): the adversary and the argument's verifier
+coins, `π`, `π⁻¹` and Keccak-256; LeanDA's verifier Keccak-256. The game is run against the lazily
+sampled permutation, each hash unfolded into its permutation calls (`keccakToPerm`), and its cost
+counts every party's calls (`WithinCost keccak256Cost`). -/
 
 variable (r : ℕ) {Crs Proof : Type} (ps : ArgumentRpmH r Crs Proof)
 
 /-- A position-binding adversary: from the commitment key, a commitment, a position, and two cells
 with their openings. -/
 abbrev PosBindingAdvRpmH (Crs Proof : Type) :=
-  Unit × Crs → OracleComp KSpecH ((DigestBytes × Proof) × Fin (r * 128) × Cell × ByteOpening × Cell × ByteOpening)
+  Unit × Crs → OracleComp (GameSpec State ByteArray (Vector UInt8 32))
+    ((Vector UInt8 32 × Proof) × Fin (r * 128) × Cell × ByteOpening × Cell × ByteOpening)
 
 /-- **The position-binding game**: the argument's setup, the adversary, then the verifications:
 the argument's of the root's proof and the two openings'; it wins when all verify, at two
 different cells. -/
-def posBindingGameH (A : PosBindingAdvRpmH r Crs Proof) : OracleComp KSpecH Bool := do
+def posBindingGameH (A : PosBindingAdvRpmH r Crs Proof) :
+    OracleComp (GameSpec State ByteArray (Vector UInt8 32)) Bool := do
   let crs ← liftM ps.setup
   let (com, p, x, τ, x', τ') ← A ((), crs)
   let ok ← ps.verify crs com.1 com.2
@@ -895,16 +711,16 @@ def posBindingGameH (A : PosBindingAdvRpmH r Crs Proof) : OracleComp KSpecH Bool
 /-! ### The propositions, in the model with the hash oracle -/
 
 /-- **LeanDA is position binding in the random-permutation model.** For every argument `ps` (any
-prover and verifier) and every adversary whose game, verifications included, makes at most `Q`
-calls of the permutation on every path (`permCallsH`: a hash of `n` bytes costs `⌊n / 136⌋ + 1`, a
-call of `π` or `π⁻¹` one, the argument's verifier's included), the probability of opening a
-position to two different cells is at most `(Q + 1)² · 2^-256`, for every `Q` (past `2^128` the
-bound exceeds one). Proved by
-`LeanDa.leanDa_positionBinding_rpmH`. -/
+prover and verifier) and every adversary whose game, verifications included, costs at most `Q`
+calls of the permutation on every path (`WithinCost keccak256Cost`: a hash of `n` bytes costs
+`⌊n / 136⌋ + 1`, a call of `π` or `π⁻¹` one, the argument's verifier's included), the probability
+of opening a position to two different cells is at most `(Q + 1)² · 2^-256`, for every `Q` (past
+`2^128` the bound exceeds one). Proved by `LeanDa.leanDa_positionBinding_rpmH`. -/
 abbrev PositionBindingRpmH : Prop :=
   ∀ (r : ℕ) {Crs Proof : Type} (ps : ArgumentRpmH r Crs Proof) (A : PosBindingAdvRpmH r Crs Proof)
-    (Q : ℕ), QueryCostAtMost (posBindingGameH r ps A) permCallsH Q →
-      Pr{let b ← runKH (posBindingGameH r ps A)}[b = true] ≤
+    (Q : ℕ), WithinCost keccak256Cost (posBindingGameH r ps A) Q →
+      Pr{let b ← runWithRandomPermutation (simulateQ keccakToPerm (posBindingGameH r ps A))}[
+          b = true] ≤
         ((Q : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end LeanDa
@@ -933,11 +749,11 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 namespace LeanDa
 
-variable (H : List UInt8 → Common.DigestBytes)
+variable (H : List UInt8 → Vector UInt8 32)
 
 /-! ## Byte encodings are injective -/
 
-theorem pairBytes_injective {a b c d : Common.DigestBytes} (h : pairBytes a b = pairBytes c d) :
+theorem pairBytes_injective {a b c d : Vector UInt8 32} (h : pairBytes a b = pairBytes c d) :
     a = c ∧ b = d := by
   obtain ⟨h1, h2⟩ := List.append_inj h (by simp)
   exact ⟨Vector.toList_inj.mp h1, Vector.toList_inj.mp h2⟩
@@ -972,7 +788,7 @@ theorem length_cellBytes (x : Cell) : (cellBytes x).length = 2048 := by
   rw [cellBytes, List.length_flatMap]
   simp only [length_eBytes, List.map_const', List.length_ofFn, List.sum_replicate, smul_eq_mul, cellSymbols]
 
-theorem length_pairBytes (a b : Common.DigestBytes) : (pairBytes a b).length = 64 := by
+theorem length_pairBytes (a b : Vector UInt8 32) : (pairBytes a b).length = 64 := by
   simp [pairBytes]
 
 /-- A symbol's bytes, its two limbs' in turn, determine it. -/
@@ -1003,7 +819,7 @@ theorem cellBytes_injective : Function.Injective cellBytes := by
 
 /-! ## Completeness -/
 
-theorem walk_merklePath (d : ℕ) (f : ℕ → Common.DigestBytes) (idx : ℕ) (h : idx < 2 ^ d) :
+theorem walk_merklePath (d : ℕ) (f : ℕ → Vector UInt8 32) (idx : ℕ) (h : idx < 2 ^ d) :
     walk H idx (f idx) (merklePathWithHash H d f idx) = merkleRootWithHash H d f := by
   induction d generalizing f idx with
   | zero =>
@@ -1020,14 +836,14 @@ theorem walk_merklePath (d : ℕ) (f : ℕ → Common.DigestBytes) (idx : ℕ) (
       simp only [h2', ↓reduceIte]
       rw [show 2 * (idx / 2) + 1 = idx by omega, show 2 * (idx / 2) = idx - 1 by omega]
 
-theorem length_merklePath (d : ℕ) (f : ℕ → Common.DigestBytes) (idx : ℕ) :
+theorem length_merklePath (d : ℕ) (f : ℕ → Vector UInt8 32) (idx : ℕ) :
     (merklePathWithHash H d f idx).length = d := by
   induction d generalizing f idx with
   | zero => rfl
   | succ d ih => simp [merklePathWithHash, ih]
 
 /-- A climb reads the index's low bits only, one per sibling. -/
-theorem walk_mod : ∀ (path : List Common.DigestBytes) (idx : ℕ) (node : Common.DigestBytes),
+theorem walk_mod : ∀ (path : List (Vector UInt8 32)) (idx : ℕ) (node : Vector UInt8 32),
     walk H idx node path = walk H (idx % 2 ^ path.length) node path
   | [], _, _ => rfl
   | s :: rest, idx, node => by
@@ -1038,7 +854,7 @@ theorem walk_mod : ∀ (path : List Common.DigestBytes) (idx : ℕ) (node : Comm
     rw [List.length_cons, walk, walk, h2, walk_mod rest (idx / 2), walk_mod rest (idx % _ / 2), hd]
 
 /-- A climb along two paths in turn. -/
-theorem walk_append : ∀ (l₁ l₂ : List Common.DigestBytes) (idx : ℕ) (node : Common.DigestBytes),
+theorem walk_append : ∀ (l₁ l₂ : List (Vector UInt8 32)) (idx : ℕ) (node : Vector UInt8 32),
     walk H idx node (l₁ ++ l₂) = walk H (idx / 2 ^ l₁.length) (walk H idx node l₁) l₂
   | [], _, _, _ => by simp [walk]
   | s :: rest, l₂, idx, node => by
@@ -1079,7 +895,7 @@ theorem verifyCell_openCell {r : ℕ} (hr : r ≤ maxRows) (c : Fin (r * 128) �
 
 /-! ## Collisions from two openings -/
 
-theorem findCollision_spec (idx : ℕ) (a b : List UInt8) (p q : List Common.DigestBytes)
+theorem findCollision_spec (idx : ℕ) (a b : List UInt8) (p q : List (Vector UInt8 32))
     (hlen : p.length = q.length) (hab : a ≠ b)
     (hroot : walk H idx (H a) p = walk H idx (H b) q) :
     (findCollision H (hashInputs H idx a p) (hashInputs H idx b q)).1 ≠
@@ -1109,7 +925,7 @@ theorem findCollision_spec (idx : ℕ) (a b : List UInt8) (p q : List Common.Dig
         rwa [← apply_ite H, ← apply_ite H] at hroot
 
 /-- **Two verifying openings of one position to different cells give a collision.** -/
-theorem openingsCollision_spec {r : ℕ} {com : Common.DigestBytes} {p : Fin (r * 128)} {x x' : Cell}
+theorem openingsCollision_spec {r : ℕ} {com : Vector UInt8 32} {p : Fin (r * 128)} {x x' : Cell}
     {τ τ' : ByteOpening} (hx : x ≠ x') (hτ : verifyCell H r com p x τ = true)
     (hτ' : verifyCell H r com p x' τ' = true) :
     (openingsCollision H r p x τ x' τ').1 ≠ (openingsCollision H r p x τ x' τ').2 ∧
@@ -1392,24 +1208,15 @@ section
 @[expose] public section
 
 /-!
-# LeanDA's hashing and challenges over a permutation oracle
+# LeanDA's hashing and challenges over oracles
 
-The random-permutation model (`Common`) instantiates LeanDA's hash `H` with Keccak-256, the
-sponge over a permutation `π` of the 200-byte Keccak-f[1600] state, and the challenges' duplex
-sponge `P` with `π` itself. The definitions of `LeanDa.Scheme` take `H` and `P` as functions; here
-they are transcribed for oracles, in any monad (`Sponge.newWith`, `grindMWithHash`,
-`membershipChallengeMWithHash`, `walkMWithHash`, `verifyCellMWithHash`), and are the scheme's own
-for pure ones (`verifyCellM_id`).
-
-**Lanes and bytes.** The sponge's state is the statement's `KState`, `25` lanes of `u64`, read
-on the permutation's `200` bytes: lane `i` is bytes `8 i … 8 i + 7`, little endian
-(`LeanVM.KState.toRpm`), as in Keccak-f[1600]; a lane read as
-an element of `K` has the bytes `laneBytes` gives it (`laneBytes_toList`). `lanesToState` and
-`stateToLanes` convert, and a duplexing writes the rate lanes `0 … 15` and keeps lanes `16 … 24`, that is bytes
-`128 … 199`: the capacity and the last rate byte `135`, whose top bit no padded block has clear
-(`Common.keccakNF`). So every permutation call of the challenges' sponge absorbs a non-final
-block into the zero state or into an earlier answer (`duplexP_membershipChallengeR`): the duplex
-discipline of the two-oracle transfer (`Common.keccak256_transfer2`).
+The definitions of `LeanDa.Scheme` take the hash `H` and the sponge's permutation `P` as
+functions; over pure ones they are the scheme's own (`verifyCellM_id`). Over EthLib's random
+oracles with duplexing calls, every permutation call of the challenges' sponge is a duplexing call
+of Keccak-256 (EthLib's `Hash.Keccak.IsDuplexCall256`): the seeded sponge overwrites eight lanes of
+the zero state, and each nonce sixteen lanes of the seeded answer
+(`duplexP_membershipChallengeR`). That is the discipline of EthLib's transfer
+(`Hash.Keccak.keccak256_prEvent_duplexGame_le`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -1417,42 +1224,20 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common
+open OracleComp OracleSpec
+open EthLib.Cryptography.Sponge
+open EthLib.Cryptography.Hash.Keccak (IsDuplexCall256 isDuplexCall256_iff lanes4BytesEquiv)
+open LeanVM.Protocol.Compile (seedInput challengeOf dsPowNonce)
 
 namespace LeanDa
-
-/-! ## Lanes and bytes -/
-
-/-- A lane's bytes are the crate's (`K.toBytes`, `as_bytes`). -/
-theorem laneBytes_toList (a : K) : (laneBytes a).toList = LeanVM.Parameters.K.toBytes a := by
-  apply List.ext_getElem
-  · simp [toBytes_eq_shift]
-  intro t h1 h2
-  simp only [Vector.getElem_toList, toBytes_eq_shift, List.getElem_map, List.getElem_range]
-  apply UInt8.toNat_inj.mp
-  simp only [laneBytes, Equiv.trans_apply, arrayVectorEquivFin, Equiv.coe_fn_symm_mk,
-    Vector.getElem_ofFn, Equiv.arrowCongr_apply, Function.comp_apply]
-  change ((finFunctionFinEquiv (m := 256) (n := 8)).symm _ ⟨t, _⟩ : ℕ) = _
-  rw [finFunctionFinEquiv_symm_apply_val]
-  simp only [Nat.toUInt8_eq, UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow, pow_mul]
-  rfl
-
-/-- **The kept lanes keep the capacity and byte `135`**: a state whose lanes `16 … 24` are those of
-`y` has `y`'s capacity and byte `135`. -/
-theorem lanesToState_keep {L : Lanes} {y : KState}
-    (h : ∀ i : Fin 25, 16 ≤ (i : ℕ) → L.get i = (stateToLanes y).get i) :
-    (lanesToState L).2 = y.2 ∧ (lanesToState L).1.2[103] = y.1.2[103] := by
-  obtain ⟨h1, h2⟩ := LeanVM.Rpm.toRpm_keep L (stateToLanes y) h
-  rw [← lanesToState_stateToLanes y]
-  exact ⟨h1, h2⟩
 
 /-! ## The challenges and the openings' verification, over oracles -/
 
 section Pure
 
-variable (H : List UInt8 → Common.DigestBytes) (P : Lanes → Lanes)
+variable (H : List UInt8 → Vector UInt8 32)
 
-theorem walkM_id (idx : ℕ) (node : Common.DigestBytes) (path : List Common.DigestBytes) :
+theorem walkM_id (idx : ℕ) (node : Vector UInt8 32) (path : List (Vector UInt8 32)) :
     walkMWithHash (m := Id) (fun a ↦ pure (H a)) idx node path = walk H idx node path := by
   induction path generalizing idx node with
   | nil => rfl
@@ -1461,155 +1246,61 @@ theorem walkM_id (idx : ℕ) (node : Common.DigestBytes) (path : List Common.Dig
     exact ih _ _
 
 /-- **Over a pure function, the verification is `verifyCell`.** -/
-theorem verifyCellM_id (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
+theorem verifyCellM_id (r : ℕ) (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell)
+    (τ : ByteOpening) :
     verifyCellMWithHash (m := Id) (fun a ↦ pure (H a)) r com p x τ = verifyCell H r com p x τ := by
   simp only [verifyCellMWithHash, verifyCell, walkM_id, cellDigestWithHash]
   rfl
 
 end Pure
 
-/-! ## The duplex discipline -/
+/-! ## The duplex discipline of the challenges -/
 
-/-- **The duplex discipline with a postcondition**: along every run, every direct call is
-admissible after the earlier answers (`Duplex`), and every result satisfies `post` with the
-answers so far. -/
-def DuplexP {α : Type} (post : α → List KState → Prop) :
-    OracleComp Rom2 α → List KState → Prop
-  | .pure a, hist => post a hist
-  | .liftBind (.inr (.inr x)) k, hist =>
-      Admissible KState.zero keccakNF hist x ∧ ∀ y, DuplexP post (k y) (y :: hist)
-  | .liftBind _ k, hist => ∀ u, DuplexP post (k u) hist
+/-- **One step of the nonce search over duplexing calls**: the call at the nonce's state, then a
+valid proof of work returns the ground challenge, and otherwise the search goes on. -/
+theorem grindWith_succ (y : State) (nonce fuel : ℕ) :
+    grindWith (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) ⟨y, [], none⟩ nonce
+        (fuel + 1) =
+      duplexCallQuery (LeanVM.Protocol.Compile.duplexInput
+          ⟨y, [(LeanVM.Protocol.Verifier.eOfNat nonce, dsPowNonce)], none⟩) >>= fun o ↦
+        if powValid (o.get 2) then pure (some (challengeOf o))
+        else grindWith (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32))
+          ⟨y, [], none⟩ (nonce + 1) fuel := by
+  simp only [grindWith, LeanVM.Protocol.Compile.absorbNonce, LeanVM.Protocol.Compile.absorb,
+    LeanVM.Protocol.Compile.duplex, LeanVM.Protocol.Compile.squeeze,
+    LeanVM.Protocol.Compile.rateScalars, List.length_nil, List.nil_append, bind_assoc,
+    pure_bind]
+  simp
 
-theorem duplexP_pure {α : Type} {post : α → List KState → Prop} {a : α} {hist : List KState}
-    (h : post a hist) : DuplexP post (pure a : OracleComp Rom2 α) hist := h
+/-- **The nonce search follows the duplex discipline**: each nonce's call keeps lanes `16 … 24`
+of the seeded answer `y`, an earlier answer. -/
+theorem duplexP_grindR (y : State) : ∀ (fuel nonce : ℕ) (hist : List State), y ∈ hist →
+    DuplexCallsRomP IsDuplexCall256
+      (grindWith (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) ⟨y, [], none⟩ nonce
+        fuel) hist (fun _ hist' ↦ hist ⊆ hist')
+  | 0, _, hist, _ => List.Subset.refl hist
+  | fuel + 1, nonce, hist, hy => by
+    rw [grindWith_succ]
+    refine (duplexCallsRomP_call_bind _ _ _ _).mpr ⟨?_, fun o ↦ ?_⟩
+    · refine isDuplexCall256_iff.mpr ⟨y, List.mem_cons_of_mem _ hy, fun i hi ↦ ?_⟩
+      simp [LeanVM.Protocol.Compile.duplexInput, show ¬ i.val < 16 by omega]
+    · split
+      · exact List.subset_cons_self _ _
+      · exact (duplexP_grindR y fuel (nonce + 1) (o :: hist) (List.mem_cons_of_mem _ hy)).mono
+          fun _ _ hs ↦ List.Subset.trans (List.subset_cons_self _ _) hs
 
-theorem duplexP_query_bind_F {α : Type} {post : α → List KState → Prop} (x : KState)
-    (k : KState → OracleComp Rom2 α) (hist : List KState) :
-    DuplexP post (liftM (Rom2.query (.inr (.inr x))) >>= k) hist ↔
-      Admissible KState.zero keccakNF hist x ∧ ∀ y, DuplexP post (k y) (y :: hist) := Iff.rfl
-
-theorem duplexP_query_bind_other {α : Type} {post : α → List KState → Prop}
-    (t : Rom2.Domain) (ht : ∀ x, t ≠ .inr (.inr x)) (k : Rom2.Range t → OracleComp Rom2 α)
-    (hist : List KState) :
-    DuplexP post (liftM (Rom2.query t) >>= k) hist ↔ ∀ u, DuplexP post (k u) hist := by
-  rcases t with n | a | x
-  · exact Iff.rfl
-  · exact Iff.rfl
-  · exact absurd rfl (ht x)
-
-/-- **Sequencing**: a computation with postcondition `Q`, then one with postcondition `R` from
-every result and history satisfying `Q`. -/
-theorem duplexP_bind {α β : Type} {Q : α → List KState → Prop} {R : β → List KState → Prop}
-    {X : OracleComp Rom2 α} {f : α → OracleComp Rom2 β} {hist : List KState}
-    (hX : DuplexP Q X hist) (hf : ∀ a hist', Q a hist' → DuplexP R (f a) hist') :
-    DuplexP R (X >>= f) hist := by
-  induction X using OracleComp.inductionOn generalizing hist with
-  | pure a => simpa using hf a hist hX
-  | query_bind t k ih =>
-    rw [bind_assoc]
-    rcases t with n | a | x
-    · exact (duplexP_query_bind_other (.inl n) (by simp) _ hist).mpr fun u ↦
-        ih u ((duplexP_query_bind_other (.inl n) (by simp) _ hist).mp hX u)
-    · exact (duplexP_query_bind_other (.inr (.inl a)) (by simp) _ hist).mpr fun u ↦
-        ih u ((duplexP_query_bind_other (.inr (.inl a)) (by simp) _ hist).mp hX u)
-    · obtain ⟨hadm, hk⟩ := (duplexP_query_bind_F x k hist).mp hX
-      exact (duplexP_query_bind_F x _ hist).mpr ⟨hadm, fun y ↦ ih y (hk y)⟩
-
-/-- The duplex discipline is the discipline with the trivial postcondition. -/
-theorem duplex_of_duplexP {α : Type} {X : OracleComp Rom2 α} {hist : List KState}
-    {Q : α → List KState → Prop} (hX : DuplexP Q X hist) :
-    Duplex KState.zero keccakNF X hist := by
-  induction X using OracleComp.inductionOn generalizing hist with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rcases t with n | a | x
-    · exact fun u ↦ ih u ((duplexP_query_bind_other (.inl n) (by simp) _ hist).mp hX u)
-    · exact fun u ↦ ih u ((duplexP_query_bind_other (.inr (.inl a)) (by simp) _ hist).mp hX u)
-    · obtain ⟨hadm, hk⟩ := (duplexP_query_bind_F x k hist).mp hX
-      exact ⟨hadm, fun y ↦ ih y (hk y)⟩
-
-theorem duplexP_hR_bind {α : Type} {post : α → List KState → Prop} (a : List UInt8)
-    (k : Common.DigestBytes → OracleComp Rom2 α) (hist : List KState) (hk : ∀ d, DuplexP post (k d) hist) :
-    DuplexP post (hR a >>= k) hist :=
-  (duplexP_query_bind_other (.inr (.inl a)) (by simp) k hist).mpr hk
-
-theorem duplexP_fQuery_bind {α : Type} {post : α → List KState → Prop} (x : KState)
-    (k : KState → OracleComp Rom2 α) (hist : List KState)
-    (hadm : Admissible KState.zero keccakNF hist x) (hk : ∀ y, DuplexP post (k y) (y :: hist)) :
-    DuplexP post (fQuery (Msg := List UInt8) (Dg := DigestBytes) x >>= k) hist :=
-  (duplexP_query_bind_F x k hist).mpr ⟨hadm, hk⟩
-
-theorem stateToLanes_zero : stateToLanes KState.zero = State.zero :=
-  LeanVM.Rpm.ofRpm_zero
-
-/-- A sponge whose state is the lanes of an earlier answer. -/
-def SpongeOK (hist : List KState) (s : Sponge) : Prop := ∃ y ∈ hist, s.state = stateToLanes y
-
-/-- A duplexing permutes an admissible state. -/
-theorem admissible_duplexInput {hist : List KState} {s : Sponge} (hs : SpongeOK hist s) :
-    Admissible KState.zero keccakNF hist (lanesToState (duplexInput s)) := by
-  obtain ⟨y, hy, hsy⟩ := hs
-  have hk := lanesToState_keep (L := duplexInput s) (y := y) fun i hi ↦ by
-    simp only [duplexInput, State.get_ofFn, rateLanes,
-      show ¬ (i : ℕ) < 16 by omega, ↓reduceIte, hsy]
-  exact Or.inr ⟨y, hy, hk.1, keccakNF_blockTo y _ hk.2⟩
-
-/-- A fresh sponge permutes an admissible state. -/
-theorem admissible_newInput (hist : List KState) (iv publicInput : Common.DigestBytes) :
-    Admissible KState.zero keccakNF hist (lanesToState (freshSpongeInput iv publicInput)) := by
-  have hk := lanesToState_keep (L := freshSpongeInput iv publicInput) (y := KState.zero) fun i
-      hi ↦ by
-    simp only [freshSpongeInput, State.get_ofFn, stateToLanes_zero, State.get_zero,
-      show ¬ (i : ℕ) < 4 by omega, show ¬ (i : ℕ) < 8 by omega, ↓reduceIte]
-  exact Or.inl ⟨hk.1, keccakNF_blockTo KState.zero _ hk.2⟩
-
-/-- The postcondition of the sponge's steps: a good sponge, and the earlier answers kept. -/
-def SpongePost (hist : List KState) (s : Sponge) (hist' : List KState) : Prop :=
-  SpongeOK hist' s ∧ hist ⊆ hist'
-
-theorem duplexP_pR {hist : List KState} {L : Lanes}
-    (hadm : Admissible KState.zero keccakNF hist (lanesToState L)) :
-    DuplexP (fun L' hist' ↦ (∃ y ∈ hist', L' = stateToLanes y) ∧ hist ⊆ hist') (pR L) hist := by
-  rw [pR, lanePerm, map_eq_bind_pure_comp]
-  exact duplexP_fQuery_bind _ _ hist hadm fun y ↦
-    duplexP_pure ⟨⟨y, List.mem_cons_self, rfl⟩, List.subset_cons_self _ _⟩
-
-theorem duplexP_newM (hist : List KState) (iv publicInput : Common.DigestBytes) :
-    DuplexP (SpongePost hist) (Sponge.newWith pR iv publicInput) hist := by
-  refine duplexP_bind (duplexP_pR (admissible_newInput hist iv publicInput)) fun L hist' h ↦ ?_
-  obtain ⟨⟨y, hy, rfl⟩, hsub⟩ := h
-  exact duplexP_pure ⟨⟨y, hy, rfl⟩, hsub⟩
-
-/-- A nonce's state is permuted from an earlier answer's lanes. -/
-theorem duplexP_nonceR {hist : List KState} {y : Lanes} (hy : ∃ y' ∈ hist, y = stateToLanes y')
-    (nonce : ℕ) :
-    DuplexP (fun L' hist' ↦ (∃ y ∈ hist', L' = stateToLanes y) ∧ hist ⊆ hist')
-      (pR (nonceInput y nonce)) hist :=
-  duplexP_pR (admissible_duplexInput (s := ⟨y, _⟩) hy)
-
-/-- **The nonce search follows the duplex discipline**: each nonce's call permutes the seeded
-answer's lanes with the nonce over the rate. -/
-theorem duplexP_grindR (y : Lanes) : ∀ (fuel nonce : ℕ) (hist₀ hist : List KState),
-    hist₀ ⊆ hist → (∃ y' ∈ hist, y = stateToLanes y') →
-      DuplexP (fun _ hist' ↦ hist₀ ⊆ hist') (grindMWithHash pR y nonce fuel) hist
-  | 0, _, _, _, h0, _ => duplexP_pure h0
-  | fuel + 1, nonce, hist₀, hist, h0, hy => by
-    unfold grindMWithHash
-    refine duplexP_bind (duplexP_nonceR hy nonce) fun o h₁ ho ↦ ?_
-    split
-    · exact duplexP_pure fun _ ha ↦ ho.2 (h0 ha)
-    · obtain ⟨y', hy', rfl⟩ := hy
-      exact duplexP_grindR _ fuel (nonce + 1) hist₀ h₁ (fun _ ha ↦ ho.2 (h0 ha))
-        ⟨y', ho.2 hy', rfl⟩
-
-/-- **The challenge's sponge follows the duplex discipline**: its first call permutes a fresh
-sponge, a non-final block into the zero state, and each nonce's call an earlier answer's lanes. -/
-theorem duplexP_membershipChallengeR (root : Common.DigestBytes) (hist : List KState) :
-    DuplexP (fun _ hist' ↦ hist ⊆ hist') (membershipChallengeMWithHash hR pR root) hist := by
+/-- **The challenge's sponge follows the duplex discipline**: its first call overwrites eight lanes
+of the zero state, and each nonce's call the rate of the seeded answer. -/
+theorem duplexP_membershipChallengeR (root : Vector UInt8 32) (hist : List State) :
+    DuplexCallsRomP IsDuplexCall256
+      (membershipChallengeMWithHash hR (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32))
+        root) hist (fun _ hist' ↦ hist ⊆ hist') := by
   unfold membershipChallengeMWithHash
-  refine duplexP_hR_bind _ _ hist fun iv ↦ ?_
-  refine duplexP_bind (duplexP_newM hist iv _) fun s₁ h₁ hs₁ ↦ ?_
-  exact duplexP_grindR _ _ _ hist h₁ hs₁.2 hs₁.1
+  refine (duplexCallsRomP_hash_bind _ _ _ _).mpr fun iv ↦ ?_
+  refine (duplexCallsRomP_call_bind _ _ _ _).mpr ⟨⟨State.zero, List.mem_cons_self, 8,
+    by omega, _, rfl⟩, fun y ↦ ?_⟩
+  exact (duplexP_grindR y _ _ (y :: hist) List.mem_cons_self).mono
+    fun _ _ hs ↦ List.Subset.trans (List.subset_cons_self _ _) hs
 
 end LeanDa
 end
@@ -1622,20 +1313,17 @@ section
 @[expose] public section
 
 /-!
-# LeanDA's challenges as a duplex
+# LeanDA's challenges as a seeded duplex
 
 The challenge's sponge (`membershipChallengeMWithHash`, and the draws of all its nonces,
-`membershipChallengeVecM`) over the direct calls `F` of the two-oracle model is a duplex challenge
-derivation in the sense of `Common.SeedDuplex` (`daDuplex`, `2^64 + 1` labels): a root's
-derivation starts at the fresh sponge of the label's hash and the root (`first`, `Sponge::new`:
-lanes `0 … 3` the hash, `4 … 7` the root's words, the rest zero), label `j` writes the nonce
-`j - 1` and its tag over the rate of the seeded answer (`next`), and a draw is the three lanes
-`0 … 2` of an answer (`out`: the challenge and the proof of work); the nonce search reads the
-deployed challenge off the draws. The fresh sponges have the zero capacity, and a nonce keeps lanes
-`16 … 24`, the bytes `128 … 199` of the seeded answer (`cap_first`, `cap_next`), which the duplex
-lemma calls the capacity: `72` bytes, so a uniform state has a given capacity with probability
-`2^-576` (`daDuplex_cap`). Over `F`, the draws are the duplex's challenges
-(`membershipChallengeVecM_eq_chalP`).
+`membershipChallengeVecM`) over EthLib's duplexing calls is a seeded duplex in the sense of
+EthLib's `Sponge.SeededDuplex` (`daDuplex`, `2^64 + 1` labels): a root's derivation starts at
+the seeded sponge of the label's hash and the root (`daFirst`), label `j` writes the nonce `j - 1`
+and its tag over the rate of the seeded answer (`daNext`), and a draw is the three lanes `0 … 2`
+of an answer (`out`: the challenge and the proof of work). The first states have the zero
+capacity, and a nonce keeps lanes `16 … 24` of the seeded answer: `576` bits, so a uniform rest
+has a given capacity with probability `2^-576` (`daDuplex_cap`). Over the duplexing calls, the
+draws are the duplex's challenges (`membershipChallengeVecM_eq_chalP`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -1643,67 +1331,11 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common Common.SeedDuplex
-open Common.Duplex (GSpec hP gaP)
+open OracleComp OracleSpec
+open EthLib.Cryptography.Sponge EthLib.Cryptography.Sponge.SeededDuplex
 open scoped ENNReal
 
 namespace LeanDa
-
-/-! ## Splitting the bytes -/
-
-theorem daBuild_symm_fst (y : KState) :
-    (daBuild.symm y).1 = limbsEquiv fun j : Fin 24 ↦ byteAt y j := by
-  simp only [daBuild, Equiv.symm_trans_apply, Equiv.symm_symm, Equiv.prodCongr_symm,
-    Equiv.prodCongr_apply, Prod.map_fst]
-  congr 1
-
-/-! ## The challenge of an answer -/
-
-theorem limbsEquiv_apply (f : Fin 24 → UInt8) :
-    limbsEquiv f = lanesDrawEquiv fun a : Fin 3 ↦
-      laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ f (finProdFinEquiv (a, b))) := rfl
-
-theorem lanesDrawEquiv_apply (g : Fin 3 → K) : lanesDrawEquiv g = (ofLimbs (g 0) (g 1), g 2) := rfl
-
-theorem kBytes_ofLane (w : UInt64) : LeanVM.Parameters.K.toBytes (K.ofLane w) =
-    LeanVM.Protocol.KeccakHash.wordBytes w :=
-  rfl
-
-/-- Lane `a` of a state, read as an element of `K`, from its eight bytes. -/
-theorem laneBytes_symm_bytes (y : KState) (a : ℕ) (ha : a < 25) :
-    laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦ byteAt y (8 * a + b)) =
-      K.ofLane ((stateToLanes y).get ⟨a, ha⟩) := by
-  rw [Equiv.symm_apply_eq]
-  apply Vector.toList_inj.mp
-  rw [laneBytes_toList, kBytes_ofLane]
-  refine List.ext_getElem (by simp [LeanVM.Protocol.KeccakHash.wordBytes]) fun b h1 h2 ↦ ?_
-  have hb : b < 8 := by simpa using h1
-  simp only [Vector.toList_ofFn, List.getElem_ofFn]
-  have e := byteAt_stateToLanes y (8 * a + b) (by omega)
-  simp only [show (8 * a + b) / 8 = a from by omega, show (8 * a + b) % 8 = b from by omega] at e
-  rw [← e, List.getD_eq_getElem _ _ h2]
-
-/-- **The draw an answer carries is its lanes `0 … 2`**: the challenge of lanes `0, 1` and the
-proof of work of lane `2` (`absorb_nonce`). -/
-theorem daBuild_symm_fst_eq (y : KState) : (daBuild.symm y).1 = drawOfState (stateToLanes y) := by
-  rw [daBuild_symm_fst, limbsEquiv_apply]
-  have key : ∀ a : Fin 3, laneBytes.symm (Vector.ofFn fun b : Fin 8 ↦
-      byteAt y (finProdFinEquiv (a, b) : ℕ)) = K.ofLane ((stateToLanes y).get ⟨a, by omega⟩) := by
-    intro a
-    rw [← laneBytes_symm_bytes y a (by omega)]
-    refine congrArg laneBytes.symm ?_
-    apply Vector.ext
-    intro b hb
-    simp only [Vector.getElem_ofFn, finProdFinEquiv_apply_val]
-    congr 1
-    ring
-  rw [lanesDrawEquiv_apply, key 0, key 1, key 2]
-  rfl
-
-/-! ## LeanDA's duplex -/
-
-theorem card_bytes (k : ℕ) : Fintype.card (Fin k → UInt8) = 256 ^ k := by
-  rw [Fintype.card_fun, card_uInt8, Fintype.card_fin]
 
 /-- **A capacity is hit with probability `2^-576`.** -/
 theorem daDuplex_cap (c : DaCp) :
@@ -1711,46 +1343,45 @@ theorem daDuplex_cap (c : DaCp) :
   classical
   rw [SampleableType.prEvent_uniformSample]
   have hf : (Finset.univ.filter fun w : DaW ↦ daDuplex.capW w = c) =
-      (Finset.univ : Finset (Fin 104 → UInt8)) ×ˢ {c} := by
+      (Finset.univ : Finset (Fin 13 → UInt64)) ×ˢ {c} := by
     ext w
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_product,
       Finset.mem_singleton]
     exact Iff.rfl
-  simp only [hf, Finset.card_product, Finset.card_singleton, mul_one, Finset.card_univ, Fintype.card_prod, card_bytes, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
-  have h256 : (256 : ℝ≥0∞) ^ 72 = 2 ^ 576 := by
-    rw [show (256 : ℝ≥0∞) = 2 ^ 8 by norm_num, ← pow_mul]
-  have ha : (256 : ℝ≥0∞) ^ 104 ≠ 0 := pow_ne_zero _ (by norm_num)
-  have ha' : (256 : ℝ≥0∞) ^ 104 ≠ ⊤ := ENNReal.pow_ne_top ENNReal.ofNat_ne_top
+  have hU : Fintype.card UInt64 = 2 ^ 64 := by
+    rw [← FinEnum.card_eq_fintypeCard, FinEnum.card_UInt64]
+  simp only [hf, Finset.card_product, Finset.card_singleton, mul_one, Finset.card_univ,
+    Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, hU, Nat.cast_mul, Nat.cast_pow,
+    Nat.cast_ofNat]
+  have h576 : ((2 : ℝ≥0∞) ^ 64) ^ 9 = 2 ^ 576 := by rw [← pow_mul]
+  have ha : ((2 : ℝ≥0∞) ^ 64) ^ 13 ≠ 0 := pow_ne_zero _ (pow_ne_zero _ (by norm_num))
+  have ha' : ((2 : ℝ≥0∞) ^ 64) ^ 13 ≠ ⊤ := ENNReal.pow_ne_top (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
   refine le_of_eq ?_
-  rw [h256, ENNReal.div_eq_inv_mul, ENNReal.mul_inv (Or.inl ha) (Or.inl ha'),
-    mul_comm ((256 : ℝ≥0∞) ^ 104)⁻¹, mul_assoc, ENNReal.inv_mul_cancel ha ha', mul_one]
+  rw [h576, ENNReal.div_eq_inv_mul, ENNReal.mul_inv (Or.inl ha) (Or.inl ha'),
+    mul_comm (((2 : ℝ≥0∞) ^ 64) ^ 13)⁻¹, mul_assoc, ENNReal.inv_mul_cancel ha ha', mul_one]
 
-/-! ## The challenges over `F` are the duplex's -/
+/-! ## The challenges over the duplexing calls are the duplex's -/
 
-theorem daDuplex_out (y : KState) : daDuplex.out y = drawOfState (stateToLanes y) :=
-  daBuild_symm_fst_eq y
+theorem daDuplex_out (y : State) : daDuplex.out y = drawOfState y := rfl
 
-/-- Over `F`, the nonces' draws are the duplex's branches. -/
-theorem branchDrawsM_eq_branchesP (y₀ : KState) : ∀ js : List (Fin nLabels),
-    branchDrawsM pR (stateToLanes y₀) js = branchesP daDuplex y₀ js
+/-- Over the duplexing calls, the nonces' draws are the duplex's branches. -/
+theorem branchDrawsM_eq_mapM (y : State) : ∀ js : List (Fin nLabels),
+    branchDrawsM (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) y js =
+      js.mapM fun j ↦ daDuplex.out <$> duplexCallQuery (Msg := ByteArray)
+        (Dg := Vector UInt8 32) (daDuplex.next j y)
   | [] => rfl
   | j :: js => by
-    simp only [branchDrawsM, branchesP, pR, lanePerm, map_eq_bind_pure_comp, bind_assoc,
-      pure_bind, Function.comp_apply, branchDrawsM_eq_branchesP y₀ js, daDuplex_out]
+    simp only [branchDrawsM, List.mapM_cons, branchDrawsM_eq_mapM y js, map_eq_bind_pure_comp,
+      bind_assoc, pure_bind, Function.comp_apply, daDuplex_out]
     rfl
 
-/-- **Over `F`, LeanDA's draws are the duplex's challenges** (`n = nLabels`): the fresh sponge's
-answer at `daFirst root iv`, then each nonce's at `daNext`. -/
-theorem membershipChallengeVecM_eq_chalP (root : Common.DigestBytes) :
-    membershipChallengeVecM hR pR root = toVec <$> chalP daDuplex root := by
-  unfold membershipChallengeVecM chalP
-  generalize Common.SeedDuplex.branchIdx nLabels = js
-  simp only [Sponge.newWith, pR, lanePerm, map_eq_bind_pure_comp, bind_assoc, pure_bind,
-    Function.comp_apply]
-  refine bind_congr fun iv ↦ bind_congr fun y₀ ↦ ?_
-  rw [branchDrawsM_eq_branchesP]
-  refine bind_congr fun zs ↦ ?_
-  rw [daDuplex_out]
+/-- **Over the duplexing calls, LeanDA's draws are the duplex's challenges** (`n = nLabels`): the
+seeded sponge's answer at `daFirst root iv`, then each nonce's at `daNext`. -/
+theorem membershipChallengeVecM_eq_chalP (root : Vector UInt8 32) :
+    membershipChallengeVecM hR (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) root =
+      drawsVec <$> daDuplex.challenges root := by
+  unfold membershipChallengeVecM challenges
+  simp only [map_bind, map_pure, branchDrawsM_eq_mapM]
   rfl
 
 end LeanDa
@@ -1764,16 +1395,13 @@ section
 @[expose] public section
 
 /-!
-# The verifier's oracle programs through simulations and relabelings
+# The verifier's oracle programs through simulations
 
 The verifier's oracle programs are written for any monad, so they commute with a monad morphism
 such as a simulation (`grindM_map`, `membershipChallengeM_map`, `walkM_map`, `verifyCellM_map`,
-`merkleRootM_map`, `commitCellsM_map`). Read on byte states (`Common.relabel`), they are the same
-programs (`relabel_hK`, `relabel_pK`, `relabel_commitCellsM`, `relabel_verifyCellM`,
-`relabel_membershipChallengeM`), and in the two-oracle form of `Common.rpmGame2` the verifier's
-calls of the permutation are direct calls `F` (`toK`), which `Common.toOne` turns back into `π`
-queries (`toOne_rpmGame2`, `isWeightBound_toOne_iff`): the form of the two-oracle transfer
-(`Common.keccak256_transfer2`).
+`merkleRootM_map`, `commitCellsM_map`). Over EthLib's random oracles with duplexing calls, a
+duplexing call read as a forward query (EthLib's `Sponge.Duplex.toOne`) gives back the programs
+over the hash oracle and `π` (`toK`, `toK_membershipChallengeM`, `toK_commitCellsM`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -1781,7 +1409,8 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common PqDas
+open OracleComp OracleSpec PqDas
+open EthLib.Cryptography.Sponge EthLib.Cryptography.Indifferentiability
 
 namespace LeanDa
 
@@ -1792,39 +1421,38 @@ section Map
 variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad n]
   (φ : ∀ {α}, m α → n α) (hpure : ∀ {α} (a : α), φ (pure a) = pure a)
   (hbind : ∀ {α β} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-  (H : List UInt8 → m Common.DigestBytes) (P : Lanes → m Lanes)
+  (H : List UInt8 → m (Vector UInt8 32)) (P : State → m State)
 
 include hpure hbind
 
 /-- **The nonce search through a monad morphism.** -/
-theorem grindM_map (y : Lanes) : ∀ (fuel nonce : ℕ),
-    φ (grindMWithHash P y nonce fuel) = grindMWithHash (fun L ↦ φ (P L)) y nonce fuel
+theorem grindM_map (s : LeanVM.Protocol.Compile.Sponge) : ∀ (fuel nonce : ℕ),
+    φ (grindWith P s nonce fuel) = grindWith (fun L ↦ φ (P L)) s nonce fuel
   | 0, _ => hpure _
   | fuel + 1, nonce => by
-    simp only [grindMWithHash, hbind]
-    refine bind_congr fun o ↦ ?_
-    split
-    · exact hpure _
-    · exact grindM_map y fuel (nonce + 1)
+    simp only [grindWith, LeanVM.Protocol.Compile.absorbNonce, LeanVM.Protocol.Compile.absorb,
+      LeanVM.Protocol.Compile.duplex, LeanVM.Protocol.Compile.squeeze, bind_assoc, pure_bind,
+      hbind, hpure, apply_ite φ, grindM_map s fuel (nonce + 1)]
 
 /-- **The challenge's sponge through a monad morphism.** -/
-theorem membershipChallengeM_map (root : Common.DigestBytes) :
+theorem membershipChallengeM_map (root : Vector UInt8 32) :
     φ (membershipChallengeMWithHash H P root) =
       membershipChallengeMWithHash (fun a ↦ φ (H a)) (fun L ↦ φ (P L)) root := by
-  simp only [membershipChallengeMWithHash, Sponge.newWith, hbind, hpure, grindM_map φ hpure hbind P]
+  simp only [membershipChallengeMWithHash, hbind, grindM_map φ hpure hbind P]
 
-theorem walkM_map (idx : ℕ) (node : Common.DigestBytes) (path : List Common.DigestBytes) :
+theorem walkM_map (idx : ℕ) (node : Vector UInt8 32) (path : List (Vector UInt8 32)) :
     φ (walkMWithHash H idx node path) = walkMWithHash (fun a ↦ φ (H a)) idx node path := by
   induction path generalizing idx node with
   | nil => exact hpure _
   | cons s rest ih =>
     simp only [walkMWithHash, hbind, ih]
 
-theorem verifyCellM_map (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
+theorem verifyCellM_map (r : ℕ) (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell)
+    (τ : ByteOpening) :
     φ (verifyCellMWithHash H r com p x τ) = verifyCellMWithHash (fun a ↦ φ (H a)) r com p x τ := by
   simp only [verifyCellMWithHash, hbind, hpure, walkM_map φ hpure hbind]
 
-theorem merkleRootM_map (d : ℕ) : ∀ f : ℕ → m Common.DigestBytes,
+theorem merkleRootM_map (d : ℕ) : ∀ f : ℕ → m (Vector UInt8 32),
     φ (merkleRootMWithHash H d f) = merkleRootMWithHash (fun a ↦ φ (H a)) d fun i ↦ φ (f i) := by
   induction d with
   | zero => intro f; rfl
@@ -1846,114 +1474,40 @@ theorem commitCellsM_map {r : ℕ} (c : Fin (r * 128) → Cell) :
 
 end Map
 
-/-! ## Direct calls as `π` queries -/
+/-! ## Duplexing calls as `π` queries -/
 
-/-- The verifier's oracles as those of the games on byte states: `F` a `π` query. -/
-abbrev toK : QueryImpl Rom2 (OracleComp KSpecB) :=
-  toOne (E := KRest) (C := KCap) ∘ₛ hfEmbed (Msg := List UInt8)
+/-- The verifier's oracles as the adversary's: a duplexing call a forward query of `π`. -/
+abbrev toK : QueryImpl (DuplexRomSpec ByteArray (Vector UInt8 32) State)
+    (OracleComp (GameSpec State ByteArray (Vector UInt8 32))) :=
+  Duplex.toOne ∘ₛ duplexRomToGame
 
-theorem toK_hR (a : List UInt8) : simulateQ toK (hR a) = hKB a := by
-  simp [toK, hR, hQuery, hq]
-  rfl
+theorem toK_hR (a : List UInt8) : simulateQ toK (hR a) = hK a := by
+  simp [toK, hR, duplexRomToGame, Duplex.toOne]
 
-theorem toK_pR (L : Lanes) : simulateQ toK (pR L) = pKB L := by
-  simp [toK, pR, pKB, lanePerm, fQuery, hq]
-  rfl
+theorem toK_pR (x : State) :
+    simulateQ toK (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32) x) = pK x := by
+  simp [toK, duplexRomToGame, Duplex.toOne]
 
-theorem toK_membershipChallengeM (root : Common.DigestBytes) :
-    simulateQ toK (membershipChallengeMWithHash hR pR root) =
-      membershipChallengeMWithHash hKB pKB root := by
+theorem toK_membershipChallengeM (root : Vector UInt8 32) :
+    simulateQ toK (membershipChallengeMWithHash hR
+        (duplexCallQuery (Msg := ByteArray) (Dg := Vector UInt8 32)) root) =
+      membershipChallengeMWithHash hK pK root := by
   rw [membershipChallengeM_map (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   simp only [toK_hR, toK_pR]
 
-theorem toK_commitCellsM {r : ℕ} (c : Fin (r * 128) → Cell) :
-    simulateQ toK (commitCellsMWithHash hR c) = commitCellsMWithHash hKB c := by
-  rw [commitCellsM_map (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
+theorem toK_verifyCellM (r : ℕ) (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell)
+    (τ : ByteOpening) :
+    simulateQ toK (verifyCellMWithHash hR r com p x τ) = verifyCellMWithHash hK r com p x τ := by
+  rw [verifyCellM_map (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
   simp only [toK_hR]
 
-theorem toOne_advEmbed {α : Type} (X : OracleComp KSpecB α) :
-    simulateQ (toOne (E := KRest) (C := KCap) ∘ₛ advEmbed (Msg := List UInt8)) X = X := by
-  induction X using OracleComp.inductionOn with
-  | pure a => simp
-  | query_bind t k ih =>
-    rw [simulateQ_query_bind]
-    simp only [ih]
-    rcases t with n | a | q <;> rfl
-
-/-- **A two-oracle game through `toOne`**: the honest part, the adversary as it is, and the
-verifier's part through `toK`. -/
-theorem toOne_rpmGame2 {β γ δ : Type} (p : ProbComp β) (A : β → OracleComp KSpecB γ)
-    (post : β → γ → OracleComp Rom2 δ) :
-    simulateQ (toOne (E := KRest) (C := KCap)) (rpmGame2 (liftM p) A post) =
-      (liftM p : OracleComp KSpecB β) >>= fun x ↦ A x >>= fun a ↦ simulateQ toK (post x a) := by
-  simp only [rpmGame2, simulateQ_bind, ← QueryImpl.simulateQ_compose, toOne_advEmbed]
-  rw [simulateQ_liftM_of_coins _ (fun n ↦ rfl)]
-
-/-! ## The games -/
-
-/-- **The cost of a game through `toOne`** is its cost in the two-oracle form: each query is
-renamed to one of the same cost. -/
-theorem isWeightBound_toOne_iff {α : Type} (D : OracleComp (dSpec2 (List UInt8) DigestBytes KState) α)
-    (q : ℕ) :
-    QueryCostAtMost (simulateQ (toOne (E := KRest) (C := KCap)) D) permCallsB q ↔
-      QueryCostAtMost D permCalls2 q := by
-  induction D using OracleComp.inductionOn generalizing q with
-  | pure a => exact Iff.rfl
-  | query_bind t k ih =>
-    rw [simulateQ_query_bind, isWeightBound_query_bind_iff]
-    rcases t with n | a | x | x
-    · change QueryCostAtMost (liftM (KSpecB.query (.inl n)) >>= fun u ↦ simulateQ toOne (k u))
-        permCallsB q ↔ _
-      simp only [isWeightBound_query_bind_iff, permCallsB, permCalls2, ih]
-      exact Iff.rfl
-    · change QueryCostAtMost (liftM (KSpecB.query (.inr (.inl a))) >>= fun u ↦ simulateQ toOne (k u))
-        permCallsB q ↔ _
-      simp only [isWeightBound_query_bind_iff, permCallsB, permCalls2, ih]
-      exact Iff.rfl
-    · change QueryCostAtMost (liftM (KSpecB.query (.inr (.inr x))) >>= fun u ↦ simulateQ toOne (k u))
-        permCallsB q ↔ _
-      simp only [isWeightBound_query_bind_iff, permCallsB, permCalls2, ih]
-      exact Iff.rfl
-    · change QueryCostAtMost
-        (liftM (KSpecB.query (.inr (.inr (.forward x)))) >>= fun u ↦ simulateQ toOne (k u))
-          permCallsB q ↔ _
-      simp only [isWeightBound_query_bind_iff, permCallsB, permCalls2, ih]
-      exact Iff.rfl
-
-section Games
-
-variable (r : ℕ) {Crs Proof : Type}
-
-/-! ### The statement's oracles, read on byte states -/
-
-theorem relabel_hK (a : List UInt8) : simulateQ relabel (hK a) = hKB a := by
-  simp [hK, hKB, relabel]
-
-theorem relabel_pK (x : Lanes) : simulateQ relabel (pK x) = pKB x := by
-  simp [pK, pKB, relabel, lanePerm, lanesToState, LeanVM.Rpm.mapQ]
-  rfl
-
-theorem relabel_commitCellsM (c : Fin (r * 128) → Cell) :
-    simulateQ relabel (commitCellsMWithHash hK c) = commitCellsMWithHash hKB c := by
-  rw [commitCellsM_map (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
+theorem toK_commitCellsM {r : ℕ} (c : Fin (r * 128) → Cell) :
+    simulateQ toK (commitCellsMWithHash hR c) = commitCellsMWithHash hK c := by
+  rw [commitCellsM_map (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
     (fun _ _ ↦ simulateQ_bind _ _ _)]
-  simp only [relabel_hK]
-
-theorem relabel_verifyCellM (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
-    simulateQ relabel (verifyCellMWithHash hK r com p x τ) = verifyCellMWithHash hKB r com p x τ := by
-  rw [verifyCellM_map (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
-    (fun _ _ ↦ simulateQ_bind _ _ _)]
-  simp only [relabel_hK]
-
-theorem relabel_membershipChallengeM (root : Common.DigestBytes) :
-    simulateQ relabel (membershipChallengeMWithHash hK pK root) = membershipChallengeMWithHash hKB pKB root := by
-  rw [membershipChallengeM_map (fun x ↦ simulateQ relabel x) (fun _ ↦ simulateQ_pure _ _)
-    (fun _ _ ↦ simulateQ_bind _ _ _)]
-  simp only [relabel_hK, relabel_pK]
-
-end Games
+  simp only [toK_hR]
 
 end LeanDa
 end
@@ -1966,17 +1520,14 @@ section
 @[expose] public section
 
 /-!
-# Hashing in the two-oracle random-oracle model
+# Hashing among EthLib's random oracles with duplexing calls
 
-With Keccak-f[1600] idealized as a uniformly random permutation `π` (`Common`), LeanDA's hash `H` is
-Keccak-256, the sponge over `π`, and its membership challenges are the deployed duplex over `π`.
-The verifier's permutation calls in the challenges' duplex follow the duplex discipline, so the
-two-oracle transfer (`keccak256_transfer2`) moves a game to the two-oracle random-oracle model (`H`
-a random oracle, `F` an independent random function) within `Q² / 2^508` for `Q` permutation
-calls. Here is that model's hashing: the climbs' cached inputs (`walkInputs`, `hashInputs_eq`),
-their collisions (`findCollision_mem`, `HCollision`), and the probability of a collision of `H`
-among the cached answers, at most `Q² / 2^256` (`prob_hCollision_le`), position binding's bound
-(`LeanDa.PositionBinding`).
+After EthLib's transfer (`Hash.Keccak.keccak256_prEvent_duplexGame_le`), LeanDA's hash is a random
+oracle beside the duplexing calls. Here is its hashing there: the climbs' cached inputs
+(`walkInputs`, `hashInputs_eq`, `run_walkM`, `run_verifyCellM`) in the hash part of the cache
+(VCVio's `QueryCache.fst`), where two openings that verify give a collision (`findCollision_mem`;
+EthLib's `Merkle.RandomOracle.Collision`, whose probability `Sponge.prEvent_hashCollision_le`
+bounds), and the verifier's duplex discipline (`duplexP_verifyCellM`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -1984,45 +1535,56 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common PqDas MeasureTheory
+open OracleComp OracleSpec PqDas MeasureTheory
+open EthLib.Cryptography.Sponge
+open EthLib.Cryptography.Hash.Keccak (IsDuplexCall256)
 open scoped ENNReal
 
 namespace LeanDa
 
-/-! ## Hashing in the two-oracle random-oracle model -/
-
-/-- The cache of the two-oracle random oracle. -/
-abbrev Cache2 := (hfSpec (List UInt8) DigestBytes KState).QueryCache
+/-! ## Hashing in the random-oracle model -/
 
 /-- The hash function a cache gives: its cached answers, `default` elsewhere. -/
-def hOf (c : Cache2) (a : List UInt8) : Common.DigestBytes := (c (.inl a)).getD default
+def hOf (c : (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache) (a : List UInt8) :
+    Vector UInt8 32 :=
+  (c.fst ⟨a.toArray⟩).getD default
 
-theorem hOf_of_le {c c' : Cache2} (h : c ≤ c') {a : List UInt8} {d : Common.DigestBytes}
-    (ha : c (.inl a) = some d) : hOf c' a = d := by
+theorem hOf_of_le {c c' : (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache}
+    (h : c ≤ c') {a : List UInt8} {d : Vector UInt8 32} (ha : c.fst ⟨a.toArray⟩ = some d) :
+    hOf c' a = d := by
+  rw [QueryCache.fst_apply] at ha
   simp [hOf, h ha]
 
-/-- An `H` query caches its answer. -/
-theorem mem_support_run_hR (a : List UInt8) (c : Cache2) {z : Common.DigestBytes × Cache2}
-    (hz : z ∈ support ((simulateQ (hfSpec (List UInt8) DigestBytes KState).romImpl (hR a)).run c)) :
-    c ≤ z.2 ∧ z.2 (.inl a) = some z.1 := by
-  rw [hR, hQuery, run_hq] at hz
-  exact le_of_mem_support_roStep _ c hz
+/-- A hash query caches its answer. -/
+theorem mem_support_run_hR (a : List UInt8)
+    (c : (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache)
+    {z : Vector UInt8 32 × (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache}
+    (hz : z ∈ support ((simulateQ (DuplexOracleSpec ByteArray (Vector UInt8 32) State).romImpl
+      (hR a)).run c)) :
+    c ≤ z.2 ∧ z.2.fst ⟨a.toArray⟩ = some z.1 := by
+  have e : hR a = EthLib.Cryptography.queryRight
+      (hs := DuplexOracleSpec ByteArray (Vector UInt8 32) State) (.inl ⟨a.toArray⟩) := rfl
+  rw [e, EthLib.Cryptography.run_queryRight] at hz
+  obtain ⟨h1, h2, -⟩ := EthLib.Cryptography.caches_of_mem_support_randomOracle_run _ c hz
+  exact ⟨h1, by rw [QueryCache.fst_apply]; exact h2⟩
 
 /-- The inputs a climb hashes. -/
-def walkInputs (H : List UInt8 → Common.DigestBytes) : ℕ → Common.DigestBytes → List Common.DigestBytes → List (List UInt8)
+def walkInputs (H : List UInt8 → Vector UInt8 32) :
+    ℕ → Vector UInt8 32 → List (Vector UInt8 32) → List (List UInt8)
   | _, _, [] => []
   | idx, node, s :: rest =>
     (if idx % 2 = 0 then pairBytes node s else pairBytes s node) ::
       walkInputs H (idx / 2) (H (if idx % 2 = 0 then pairBytes node s else pairBytes s node)) rest
 
-theorem walk_cons (H : List UInt8 → Common.DigestBytes) (idx : ℕ) (node s : Common.DigestBytes) (rest : List Common.DigestBytes) :
+theorem walk_cons (H : List UInt8 → Vector UInt8 32) (idx : ℕ) (node s : Vector UInt8 32)
+    (rest : List (Vector UInt8 32)) :
     walk H idx node (s :: rest) =
       walk H (idx / 2) (H (if idx % 2 = 0 then pairBytes node s else pairBytes s node)) rest := by
   rw [walk, apply_ite H]
 
 /-- The inputs of an opening's climb are the cell's bytes and the climb's. -/
-theorem hashInputs_eq (H : List UInt8 → Common.DigestBytes) (idx : ℕ) (a : List UInt8)
-    (path : List Common.DigestBytes) :
+theorem hashInputs_eq (H : List UInt8 → Vector UInt8 32) (idx : ℕ) (a : List UInt8)
+    (path : List (Vector UInt8 32)) :
     hashInputs H idx a path = a :: walkInputs H idx (H a) path := by
   induction path generalizing idx a with
   | nil => rfl
@@ -2031,12 +1593,13 @@ theorem hashInputs_eq (H : List UInt8 → Common.DigestBytes) (idx : ℕ) (a : L
 
 /-- **A climb's run**: the cache grows, and in every later cache the climb's result and inputs
 are those of the cache's hash function, its inputs cached. -/
-theorem run_walkM (idx : ℕ) (node : Common.DigestBytes) (path : List Common.DigestBytes) (c : Cache2)
-    {z : Common.DigestBytes × Cache2}
-    (hz : z ∈ support ((simulateQ (hfSpec (List UInt8) DigestBytes KState).romImpl
+theorem run_walkM (idx : ℕ) (node : Vector UInt8 32) (path : List (Vector UInt8 32))
+    (c : (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache)
+    {z : Vector UInt8 32 × (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache}
+    (hz : z ∈ support ((simulateQ (DuplexOracleSpec ByteArray (Vector UInt8 32) State).romImpl
       (walkMWithHash hR idx node path)).run c)) :
     c ≤ z.2 ∧ ∀ c', z.2 ≤ c' → z.1 = walk (hOf c') idx node path ∧
-      ∀ a ∈ walkInputs (hOf c') idx node path, c' (.inl a) ≠ none := by
+      ∀ a ∈ walkInputs (hOf c') idx node path, c'.fst ⟨a.toArray⟩ ≠ none := by
   induction path generalizing idx node c with
   | nil =>
     simp only [walkMWithHash, simulateQ_pure, StateT.run_pure, support_pure,
@@ -2056,17 +1619,20 @@ theorem run_walkM (idx : ℕ) (node : Common.DigestBytes) (path : List Common.Di
     · intro a ha
       rw [walkInputs, hval] at ha
       rcases List.mem_cons.mp ha with rfl | ha
-      · rw [(hwz.trans hc') hwa]; simp
+      · rw [QueryCache.fst_apply] at hwa ⊢
+        rw [(hwz.trans hc') hwa]; simp
       · exact h2 a ha
 
 /-- **An opening's verification run**: the cache grows, and in every later cache the result is
 `verifyCell` of the cache's hash function, the opening's hash inputs cached. -/
-theorem run_verifyCellM (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening)
-    (c : Cache2) {z : Bool × Cache2}
-    (hz : z ∈ support ((simulateQ (hfSpec (List UInt8) DigestBytes KState).romImpl
+theorem run_verifyCellM (r : ℕ) (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell)
+    (τ : ByteOpening) (c : (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache)
+    {z : Bool × (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache}
+    (hz : z ∈ support ((simulateQ (DuplexOracleSpec ByteArray (Vector UInt8 32) State).romImpl
       (verifyCellMWithHash hR r com p x τ)).run c)) :
     c ≤ z.2 ∧ ∀ c', z.2 ≤ c' → z.1 = verifyCell (hOf c') r com p x τ ∧
-      ∀ a ∈ hashInputs (hOf c') p (cellBytes x) (τ.path ++ [countBytes r]), c' (.inl a) ≠ none := by
+      ∀ a ∈ hashInputs (hOf c') p (cellBytes x) (τ.path ++ [countBytes r]),
+        c'.fst ⟨a.toArray⟩ ≠ none := by
   simp only [verifyCellMWithHash, simulateQ_bind, StateT.run_bind, mem_support_bind_iff,
     simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
   obtain ⟨w₁, hw₁, w₂, hw₂, rfl⟩ := hz
@@ -2080,11 +1646,12 @@ theorem run_verifyCellM (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128))
   · intro a ha
     rw [hashInputs_eq, hval1] at ha
     rcases List.mem_cons.mp ha with rfl | ha
-    · rw [(hc2.trans hc') hd]; simp
+    · rw [QueryCache.fst_apply] at hd ⊢
+      rw [(hc2.trans hc') hd]; simp
     · exact hin a ha
 
 /-- `findCollision` returns inputs of its two lists, unless it returns two equal ones. -/
-theorem findCollision_mem (H : List UInt8 → Common.DigestBytes) (l₁ l₂ : List (List UInt8))
+theorem findCollision_mem (H : List UInt8 → Vector UInt8 32) (l₁ l₂ : List (List UInt8))
     (h : (findCollision H l₁ l₂).1 ≠ (findCollision H l₁ l₂).2) :
     (findCollision H l₁ l₂).1 ∈ l₁ ∧ (findCollision H l₁ l₂).2 ∈ l₂ := by
   induction l₁ generalizing l₂ with
@@ -2099,224 +1666,29 @@ theorem findCollision_mem (H : List UInt8 → Common.DigestBytes) (l₁ l₂ : L
       · obtain ⟨h1, h2⟩ := ih bs h
         exact ⟨List.mem_cons_of_mem _ h1, List.mem_cons_of_mem _ h2⟩
 
-/-- A collision of `H` in a cache: two different inputs with the same cached answer. -/
-def HCollision (c : Cache2) : Prop :=
-  ∃ a b, a ≠ b ∧ c (.inl a) ≠ none ∧ c (.inl a) = c (.inl b)
-
-/-! ## The games -/
-
-theorem permCalls2_eq :
-    permCalls2 = queryCost2 (Dg := DigestBytes) (St := KState) keccakPadding := by
-  funext t
-  rcases t with n | m | q
-  · rfl
-  · exact (keccakPad_length m).symm
-  · rfl
-
-section Games
-
-variable (r : ℕ) {Crs Proof : Type}
-
 /-- A cached answer is the cache's hash. -/
-theorem cache_eq_hOf {c : Cache2} {a : List UInt8} (h : c (.inl a) ≠ none) :
-    c (.inl a) = some (hOf c a) := by
-  rcases hc : c (.inl a) with _ | d
+theorem cache_eq_hOf {c : (DuplexOracleSpec ByteArray (Vector UInt8 32) State).QueryCache}
+    {a : List UInt8} (h : c.fst ⟨a.toArray⟩ ≠ none) :
+    c.fst ⟨a.toArray⟩ = some (hOf c a) := by
+  rcases hc : c.fst ⟨a.toArray⟩ with _ | d
   · exact absurd hc h
-  · simp [hOf, hc]
+  · rw [hOf, hc]
+    rfl
 
-/-! ### The duplex discipline of the verifier -/
+/-! ## The duplex discipline of the verifier -/
 
-theorem duplexP_walkM (idx : ℕ) (node : Common.DigestBytes) (path : List Common.DigestBytes) (hist : List KState) :
-    DuplexP (fun _ _ ↦ True) (walkMWithHash hR idx node path) hist := by
+theorem duplexP_walkM (idx : ℕ) (node : Vector UInt8 32) (path : List (Vector UInt8 32))
+    (hist : List State) :
+    DuplexCallsRomP IsDuplexCall256 (walkMWithHash hR idx node path) hist fun _ _ ↦ True := by
   induction path generalizing idx node with
-  | nil => exact duplexP_pure trivial
-  | cons s rest ih => exact duplexP_hR_bind _ _ hist fun d ↦ ih _ _
+  | nil => trivial
+  | cons s rest ih => exact (duplexCallsRomP_hash_bind _ _ _ _).mpr fun d ↦ ih _ _
 
-theorem duplexP_verifyCellM (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ :
-    ByteOpening)
-    (hist : List KState) : DuplexP (fun _ _ ↦ True) (verifyCellMWithHash hR r com p x τ) hist :=
-  duplexP_hR_bind _ _ hist fun _ ↦ duplexP_bind (duplexP_walkM _ _ _ hist) fun _ _ _ ↦
-    duplexP_pure trivial
-
-end Games
-
-/-! ## Hash calls in the two-oracle model -/
-
-/-- Calls of `H` in the two-oracle random-oracle model, one each. -/
-def hCalls : Rom2.Domain → ℕ
-  | .inr (.inl _) => 1
-  | _ => 0
-
-/-- **Each step of the shadow world weighs at most its query's cost**, in a weight that charges
-nothing for coins and at most one for a call of `H` or of `F`. -/
-theorem isWeightBound_shadowImpl_of (w : Rom2.Domain → ℕ) (hu : ∀ n, w (.inl n) = 0)
-    (hH : ∀ a, w (.inr (.inl a)) ≤ 1) (hF : ∀ x, w (.inr (.inr x)) ≤ 1)
-    (t : (dSpec2 (List UInt8) DigestBytes KState).Domain) (s : SimState DigestBytes KRest KCap) :
-    QueryCostAtMost ((shadowImpl keccakPadding t).run s) w
-      (queryCost2 (Dg := DigestBytes) keccakPadding t) := by
-  have hu' : ∀ {β : Type} (p : ProbComp β), QueryCostAtMost (liftM p : OracleComp Rom2 β) w 0 :=
-    fun p ↦ isWeightBound_liftM_probComp w hu p
-  have hF' : ∀ x : KState, QueryCostAtMost (fQuery (Msg := List UInt8) (Dg := DigestBytes) x) w 1 :=
-    fun x ↦ (isWeightBound_query w (.inr (.inr x))).mono (hF x)
-  have hH' : ∀ a : List UInt8, QueryCostAtMost (hR a) w 1 :=
-    fun a ↦ (isWeightBound_query w (.inr (.inl a))).mono (hH a)
-  rcases t with n | m | q | x
-  · simp only [shadowImpl, StateT.run_monadLift, monadLift_self]
-    exact (hu' _).bind fun _ ↦ isWeightBound_pure _ _ 0
-  · simp only [shadowImpl, StateT.run_monadLift, monadLift_self]
-    refine ((hH' m).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
-    simp only [queryCost2]
-    exact List.length_pos_iff.mpr (keccakPadding.pad_ne_nil m)
-  · cases q with
-    | forward x =>
-      simp only [shadowImpl, simulator2, StateT.run_mk]
-      split
-      · trivial
-      · split
-        · refine (QueryCostAtMost.bind (b := 0) ?_ fun _ ↦ isWeightBound_pure _ _ 0)
-          unfold rootedAnswer2
-          split
-          · exact ((hH' _).bind fun _ ↦ (hu' _).bind fun _ ↦ isWeightBound_pure _ _ 0)
-          · exact hF' _
-        · exact (hF' _).bind fun _ ↦ isWeightBound_pure _ _ 0
-    | inverse y =>
-      simp only [shadowImpl, simulator2, StateT.run_mk]
-      split
-      · trivial
-      · exact ((hu' _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono (Nat.zero_le _)
-  · simp only [shadowImpl, StateT.run_mk]
-    exact (hF' _).bind fun _ ↦ isWeightBound_pure _ _ 0
-
-/-- **Each step of the shadow world makes at most one `H` call**, none for a coin or a direct
-call. -/
-theorem isWeightBound_shadowImpl (t : (dSpec2 (List UInt8) DigestBytes KState).Domain)
-    (s : SimState DigestBytes KRest KCap) :
-    QueryCostAtMost ((shadowImpl keccakPadding t).run s) hCalls
-      (queryCost2 (Dg := DigestBytes) keccakPadding t) :=
-  isWeightBound_shadowImpl_of hCalls (fun _ ↦ rfl) (fun _ ↦ le_rfl) (fun _ ↦ Nat.zero_le _) t s
-
-/-! ## Collisions of `H` in the two-oracle model -/
-
-/-- The inputs of `H` a cache holds. -/
-def hDom (c : Cache2) : Set (List UInt8) := {a | c (.inl a) ≠ none}
-
-theorem card_digest : Fintype.card Common.DigestBytes = 2 ^ 256 := by
-  rw [card_vector_uInt8]; norm_num
-
-/-- The caches of one step of the two-oracle random oracle. -/
-theorem romImpl2_step (t : Rom2.Domain) (c : Cache2) {z} (hz : z ∈ support
-    (((hfSpec (List UInt8) DigestBytes KState).romImpl t).run c)) :
-    z.2 = c ∨ (∃ x u, z.2 = c.cacheQuery (.inr x) u) ∨
-      (∃ a u, t = .inr (.inl a) ∧ c (.inl a) = none ∧ z.2 = c.cacheQuery (.inl a) u) := by
-  rcases romImpl_step t c hz with h | ⟨s, u, rfl, hs, h⟩
-  · exact Or.inl h
-  · rcases s with a | x
-    · exact Or.inr (Or.inr ⟨a, u, rfl, hs, h⟩)
-    · exact Or.inr (Or.inl ⟨x, u, h⟩)
-
-theorem cacheQuery_inr_inl (c : Cache2) (x : KState) (u : KState) (a : List UInt8) :
-    (c.cacheQuery (.inr x) u) (.inl a) = c (.inl a) :=
-  QueryCache.cacheQuery_of_ne _ _ (by simp)
-
-theorem cacheQuery_inl_inl (c : Cache2) (a b : List UInt8) (u : Common.DigestBytes) :
-    (c.cacheQuery (.inl a) u) (.inl b) = if b = a then some u else c (.inl b) := by
-  by_cases h : b = a
-  · subst h; simp
-  · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using h)]
-    simp [h]
-
-/-- **The birthday bound for `H`**: a computation making at most `Q` calls of `H` in the
-two-oracle random-oracle model ends with a collision of `H` in its cache with probability at most
-`Q · Q / 2^256`. -/
-theorem prob_hCollision_le {α : Type} (X : OracleComp Rom2 α) (Q : ℕ)
-    (hX : QueryCostAtMost X hCalls Q) :
-    Pr{let z ← (simulateQ (hfSpec (List UInt8) DigestBytes KState).romImpl X).run ∅}[HCollision z.2] ≤
-      Q * ((Q : ℝ≥0∞) / 2 ^ 256) := by
-  classical
-  have h := prEvent_run_bad_le (hfSpec (List UInt8) DigestBytes KState).romImpl HCollision
-    (fun c ↦ (hDom c).Finite) hCalls (fun c ↦ (hDom c).ncard) Q ((Q : ℝ≥0∞) / 2 ^ 256)
-    ?_ ?_ ?_ X Q hX ∅ (by simp [hDom]) (by simp [hDom])
-  · refine h.trans (le_of_eq ?_)
-    have : ¬ HCollision (∅ : Cache2) := fun ⟨a, _, _, ha, _⟩ ↦ ha rfl
-    simp [this]
-  · -- the cache's inputs of `H` stay finite
-    intro t c hc z hz
-    rcases romImpl2_step t c hz with h | ⟨x, u, h⟩ | ⟨a, u, -, -, h⟩
-    · rw [h]; exact hc
-    · rw [h]; simpa [hDom, cacheQuery_inr_inl] using hc
-    · rw [h]
-      refine (hc.insert a).subset fun b hb ↦ ?_
-      simp only [hDom, Set.mem_ofPred_eq, cacheQuery_inl_inl] at hb
-      by_cases hba : b = a
-      · exact Or.inl hba
-      · exact Or.inr (by simpa [hDom, hba] using hb)
-  · -- one step adds at most one input of `H`, and only an `H` call adds one
-    intro t c hc z hz
-    rcases romImpl2_step t c hz with h | ⟨x, u, h⟩ | ⟨a, u, rfl, -, h⟩
-    · rw [h]; omega
-    · rw [h]; simp [hDom]
-    · rw [h]
-      have : hDom (c.cacheQuery (.inl a) u) = insert a (hDom c) := by
-        ext b
-        by_cases hba : b = a
-        · subst hba; simp [hDom]
-        · simp [hDom, cacheQuery_inl_inl, hba]
-      rw [this]
-      exact (Set.ncard_insert_le a _).trans (by simp [hCalls])
-  · -- a fresh `H` answer collides with one of the cached ones with probability at most `Q / 2^256`
-    intro t c hc hbad hN
-    have hkeep : ∀ c' : Cache2, (∀ b, c' (.inl b) = c (.inl b)) → ¬ HCollision c' := by
-      rintro c' hc' ⟨a, b, hab, ha, he⟩
-      exact hbad ⟨a, b, hab, by rwa [← hc'], by rwa [← hc', ← hc']⟩
-    rcases t with n | a | x
-    · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz ↦ ?_) zero_le
-      rcases romImpl2_step _ c hz with h | ⟨x, u, h⟩ | ⟨a, u, h, -, -⟩
-      · exact hkeep _ fun b ↦ by rw [h]
-      · exact hkeep _ fun b ↦ by rw [h, cacheQuery_inr_inl]
-      · cases h
-    · rw [romImpl_inr_run]
-      rcases h : c (.inl a) with _ | v
-      · rw [roStep_of_none h, bind_pure_comp, prEvent_map]
-        let V : Finset Common.DigestBytes := hc.toFinset.image (hOf c)
-        have hmem : ∀ u : Common.DigestBytes, HCollision (c.cacheQuery (.inl a) u) → u ∈ V := by
-          rintro u ⟨a₁, b₁, hne, h₁, he⟩
-          simp only [cacheQuery_inl_inl] at h₁ he
-          by_cases ha₁ : a₁ = a
-          · subst ha₁
-            have hb₁ : b₁ ≠ a₁ := Ne.symm hne
-            simp only [hb₁, ↓reduceIte] at he
-            refine Finset.mem_image.mpr ⟨b₁, hc.mem_toFinset.mpr (by simp [hDom, ← he]), ?_⟩
-            simp [hOf, ← he]
-          · by_cases hb₁ : b₁ = a
-            · subst hb₁
-              simp only [ha₁, ↓reduceIte] at he h₁
-              refine Finset.mem_image.mpr ⟨a₁, hc.mem_toFinset.mpr (by simp [hDom, he]), ?_⟩
-              simp [hOf, he]
-            · simp only [ha₁, hb₁, ↓reduceIte] at h₁ he
-              exact absurd ⟨a₁, b₁, hne, h₁, he⟩ hbad
-        have hV : (V.card : ℝ≥0∞) ≤ Q := by
-          have h1 : V.card ≤ hc.toFinset.card := Finset.card_image_le
-          rw [← Set.ncard_eq_toFinset_card _ hc] at h1
-          have h2 : (hDom c).ncard + 1 ≤ Q := by simpa [hCalls] using hN
-          exact_mod_cast (h1.trans (by omega))
-        calc Pr{let x ← ($ᵗ Common.DigestBytes : ProbComp Common.DigestBytes)}[HCollision (c.cacheQuery (.inl a) x)]
-            ≤ Pr{let x ← ($ᵗ Common.DigestBytes : ProbComp Common.DigestBytes)}[x ∈ V] :=
-              prEvent_mono _ _ _ fun u hu ↦ hmem u hu
-          _ = V.card / 2 ^ 256 := by
-              rw [SampleableType.prEvent_uniformSample, card_digest, Finset.filter_mem_eq_inter,
-                Finset.univ_inter]
-              norm_num
-          _ ≤ hCalls (.inr (.inl a)) * ((Q : ℝ≥0∞) / 2 ^ 256) := by
-              simp only [hCalls, Nat.cast_one, one_mul]
-              gcongr
-      · rw [roStep_of_some h]
-        simp only [prEvent_pure]
-        simp [hbad]
-    · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz ↦ ?_) zero_le
-      rcases romImpl2_step _ c hz with h | ⟨x, u, h⟩ | ⟨a, u, h, -, -⟩
-      · exact hkeep _ fun b ↦ by rw [h]
-      · exact hkeep _ fun b ↦ by rw [h, cacheQuery_inr_inl]
-      · cases h
+theorem duplexP_verifyCellM (r : ℕ) (com : Vector UInt8 32) (p : Fin (r * 128)) (x : Cell)
+    (τ : ByteOpening) (hist : List State) :
+    DuplexCallsRomP IsDuplexCall256 (verifyCellMWithHash hR r com p x τ) hist fun _ _ ↦ True :=
+  (duplexCallsRomP_hash_bind _ _ _ _).mpr fun _ ↦
+    (duplexP_walkM _ _ _ hist).bind fun _ _ _ ↦ trivial
 
 end LeanDa
 end
@@ -2329,12 +1701,10 @@ section
 @[expose] public section
 
 /-!
-# The simulated world: the root's challenges and the adversary's calls
+# The simulated world: the hash among coins
 
-Helpers of the straight-line argument's simulated world (`LeanDa.StraightBound`): `H` among coins
-(`hH`), the root's challenges computed once by the duplex (`chalR`), the calls of `F` and of `H`
-the simulated adversary makes (`isWeightBound_shadowImpl_f`, `isWeightBound_advS2`,
-`isWeightBound_advS2_h`, `isWeightBound_simImpl_h`), and the probability of `true` (`prT`).
+A helper of the straight-line argument's simulated world (`LeanDa.StraightBound`): the hash among
+coins (`hH`, EthLib's `Indifferentiability.RomSpec`), and the probability of `true` (`prT`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -2342,116 +1712,20 @@ commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanD
 
 set_option linter.unusedSectionVars false
 
-open OracleComp OracleSpec Common Common.SeedDuplex PqDas
-open Common.Duplex (GSpec hP gaP)
+open OracleComp OracleSpec PqDas
+open EthLib.Cryptography.Sponge EthLib.Cryptography.Indifferentiability
 open scoped ENNReal
 
 namespace LeanDa
 
-/-! ## The verification with `H` alone -/
-
-/-- `H` among coins and `H`. -/
-abbrev hH (a : List UInt8) : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) Common.DigestBytes :=
-  liftM ((unifSpec + roSpec (List UInt8) DigestBytes).query (.inr a))
-
-section Post
-
-variable (r : ℕ) {Crs Proof : Type}
+/-- The hash among coins, LeanDA's bytes as EthLib's message. -/
+abbrev hH (a : List UInt8) : OracleComp (RomSpec ByteArray (Vector UInt8 32)) (Vector UInt8 32) :=
+  liftM ((RomSpec ByteArray (Vector UInt8 32)).query (.inr ⟨a.toArray⟩))
 
 theorem simulateQ_embH_hH (a : List UInt8) :
-    simulateQ (embH (Msg := List UInt8) (Dg := DigestBytes) (St := KState)) (hH a) = hR a := by
+    simulateQ (romToDuplexRom (S := State)) (hH a) = hR a := by
   rw [hH, simulateQ_spec_query]
   rfl
-
-/-- The challenges of the root, the duplex's. -/
-noncomputable abbrev chalR (root : Common.DigestBytes) : OracleComp Rom2 (List Draw) := chalP daDuplex root
-
-end Post
-
-/-! ## Calls of `F` -/
-
-/-- **Each step of the shadow world makes at most one call of `F`**, and only for a query of `π`
-or a direct call. -/
-theorem isWeightBound_shadowImpl_f (t : (dSpec2 (List UInt8) DigestBytes KState).Domain)
-    (s : SimState DigestBytes KRest KCap) :
-    QueryCostAtMost ((shadowImpl keccakPadding t).run s)
-      (fCalls (Msg := List UInt8) (Dg := DigestBytes) (St := KState))
-      (queryCost2 (Dg := DigestBytes) keccakPadding t) :=
-  isWeightBound_shadowImpl_of _ (fun _ ↦ rfl) (fun _ ↦ Nat.zero_le _) (fun _ ↦ le_rfl) t s
-
-section Calls
-
-variable (r : ℕ) {Crs Proof : Type} {rel : Unit × Common.DigestBytes × MembershipChallenge → (Fin (r * 128) → Cell) → Bool}
-  (ps : Nark (Unit × Common.DigestBytes × MembershipChallenge) (Fin (r * 128) → Cell) Crs
-      Proof rel)
-
-/-- **The simulated adversary weighs at most `Q`** in a weight `w` that each step of the shadow
-world keeps within its query's cost, for every crs the setup can output, when the RPM game makes
-at most `Q` permutation calls. -/
-theorem isWeightBound_advS2_of (w : Rom2.Domain → ℕ)
-    (hw : ∀ t s, QueryCostAtMost ((shadowImpl keccakPadding t).run s) w
-      (queryCost2 (Dg := DigestBytes) keccakPadding t))
-    (A : CodeBindingAdvB r Crs Proof) (Q : ℕ)
-    (hQ : QueryCostAtMost (codeBindingGame2 r ps A) permCalls2 Q) (crs : Crs)
-    (hcrs : crs ∈ support ps.setup) :
-    QueryCostAtMost (advS2 keccakPadding KState.zero (A ((), crs))) w Q := by
-  rw [permCalls2_eq] at hQ
-  have hX : QueryCostAtMost (simulateQ (hInF (E := KRest) (C := KCap)) (liftM ps.setup) >>= fun x ↦
-      advS2 keccakPadding KState.zero (A ((), x)) >>= fun a ↦ codeBindingPost r ps x a) w Q := by
-    rw [← shadow_rpmGame2, StateT.run'_eq]
-    exact isWeightBound_map _ (isWeightBound_run_simulateQ _ _ _ hw hQ _)
-  rw [simulateQ_liftM_of_coins _ (fun _ ↦ rfl)] at hX
-  have hmem : crs ∈ support (liftM ps.setup : OracleComp Rom2 Crs) := by
-    change crs ∈ support (OracleComp.liftComp ps.setup _)
-    rwa [OracleComp.support_liftComp]
-  exact (hX.of_bind_mem_support hmem).of_bind
-
-/-- **The simulated adversary calls `F` at most `Q` times.** -/
-theorem isWeightBound_advS2 (A : CodeBindingAdvB r Crs Proof) (Q : ℕ)
-    (hQ : QueryCostAtMost (codeBindingGame2 r ps A) permCalls2 Q) (crs : Crs)
-    (hcrs : crs ∈ support ps.setup) :
-    QueryCostAtMost (advS2 keccakPadding KState.zero (A ((), crs)))
-      (fCalls (Msg := List UInt8) (Dg := DigestBytes) (St := KState)) Q :=
-  isWeightBound_advS2_of r ps _ isWeightBound_shadowImpl_f A Q hQ crs hcrs
-
-/-! ## Calls of `H` -/
-
-/-- Calls of `H` in the simulated world. -/
-def hCallsG : (unifSpec + GSpec (List UInt8) DigestBytes Common.DigestBytes Draw nLabels).Domain → ℕ
-  | .inr (.inl _) => 1
-  | _ => 0
-
-/-- **The simulated adversary calls `H` at most `Q` times.** -/
-theorem isWeightBound_advS2_h (A : CodeBindingAdvB r Crs Proof) (Q : ℕ)
-    (hQ : QueryCostAtMost (codeBindingGame2 r ps A) permCalls2 Q) (crs : Crs)
-    (hcrs : crs ∈ support ps.setup) :
-    QueryCostAtMost (advS2 keccakPadding KState.zero (A ((), crs))) hCalls Q :=
-  isWeightBound_advS2_of r ps _ isWeightBound_shadowImpl A Q hQ crs hcrs
-
-theorem isWeightBound_simImpl_h (t : Rom2.Domain) (s : SimSt Common.DigestBytes KState Common.DigestBytes nLabels) :
-    QueryCostAtMost ((simImpl daDuplex hP gaP t).run s) hCallsG (hCalls t) := by
-  have hu : ∀ {β : Type} (p : ProbComp β),
-      QueryCostAtMost (liftM p : OracleComp (unifSpec + GSpec (List UInt8) DigestBytes Common.DigestBytes Draw nLabels) β)
-        hCallsG 0 :=
-    fun p ↦ isWeightBound_liftM_probComp hCallsG (fun _ ↦ rfl) p
-  rcases t with k | m | x
-  · simp only [simImpl, StateT.run_monadLift, monadLift_self]
-    exact (hu _).bind fun _ ↦ isWeightBound_pure _ _ 0
-  · simp only [simImpl, StateT.run_mk]
-    exact ((isWeightBound_query hCallsG (.inr (.inl m))).bind fun _ ↦ isWeightBound_pure _ _ 0)
-  · simp only [simImpl, StateT.run_mk]
-    split
-    · trivial
-    · refine (QueryCostAtMost.bind (b := 0) ?_ fun _ ↦ isWeightBound_pure _ _ 0)
-      unfold freshAns
-      split
-      · split
-        · exact (isWeightBound_map _ (hu _)).mono (Nat.zero_le _)
-        · exact ((isWeightBound_query hCallsG (.inr (.inr _))).bind fun _ ↦
-            (hu _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono (Nat.zero_le _)
-      · exact (isWeightBound_map _ (hu _)).mono (Nat.zero_le _)
-
-end Calls
 
 /-- The probability that a computation returns `true`. -/
 noncomputable abbrev prT (x : ProbComp Bool) : ℝ≥0∞ := Pr{let b ← x}[b = true]

@@ -10,12 +10,17 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsFields
 public import LeanVM.Guest.B1.Sig.SphincsBytes
-public import LeanVM.Guest.WithHashBridge
+public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.AcceptableChild
+public import LeanDa.WithHash
+public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.B1.Sig.SphincsHash
 public import EthLib.Cryptography.Proofs.Sphincs.Digest
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 import LeanVM.Guest.StmtsAppend
+
+open EthLib.Cryptography.Hash.Keccak (Lanes4 RATE_256 keccak256ToLanes)
 
 /-!
 # The message digest, sound
@@ -47,11 +52,12 @@ variable {rd : Reader} {σ : Val}
 /-! ## An 84-byte `keccak` -/
 
 /-- The digest cells of the Keccak-256 hash of the first `len` bytes of cells. -/
-def hcellLen (cs : List E) (len : Nat) : E × E := digestHalves (keccak256 ((cellsBytes cs).take len))
+def hcellLen (cs : List E) (len : Nat) : E × E :=
+  digestHalves (keccak256ToLanes ⟨((cellsBytes cs).take len).toArray⟩)
 
 theorem padCells_six (a b c d e f : E) :
     padCells [a, b, c, d, e, f] 84 = [a, b, c, d, e, f + word (2 ^ 32) 0, 0, 0, word (2 ^ 63) 0] := by
-  simp [padCells, xorByte, padRead, rate, byteCell]
+  simp [padCells, xorByte, padRead, RATE_256, byteCell]
 
 /-- A counter cell's bytes past its fourth: `i · 2^24` with `i < 256` spells `[0, 0, 0, i]` then
 zeros. -/
@@ -90,7 +96,7 @@ theorem kec84_sound {ins : List V} {o n : Nat} {a b c d e : E} {i : Nat} (hi : i
       [a, b, c, d, e, word (i * 2 ^ 24 + 2 ^ 32) 0, 0, 0, word (2 ^ 63) 0] := by
     rw [padCells_six, word_ctr_pad hi]
   have := keccak_one (cells := [a, b, c, d, e, word (i * 2 ^ 24) 0]) (len := 84) (by simp)
-    (by simp [rate])
+    (by simp [RATE_256])
     (fun j hj => by
       simp only [cellsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil]
       rw [show cellBytes a ++ (cellBytes b ++ (cellBytes c ++ (cellBytes d ++ (cellBytes e ++
@@ -473,10 +479,10 @@ theorem sDigestBlock_sound {κ : Nat} (hκ : κ ≤ 32) {L : MemoryImage κ}
     PadOK σ sPad ∧ LoadHolds L.read (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) 0 (σ sPP) ∧ LoadHolds L.read (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) 1 (σ sRoot) ∧
       LoadHolds L.read (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) 2 (σ sM0) ∧ LoadHolds L.read (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) 3 (σ sM1) ∧
         ∃ T, DigestAt σ T ∧
-          T = hmsgNat (digestHalves (keccak256 (hmsgBytes (σ sRand) (σ sPP) (σ sRoot)
-              (msgNat (σ sM0) (σ sM1)) 0)))
-            (digestHalves (keccak256 (hmsgBytes (σ sRand) (σ sPP) (σ sRoot)
-              (msgNat (σ sM0) (σ sM1)) 1))) := by
+          T = hmsgNat (digestHalves (keccak256ToLanes ⟨(hmsgBytes (σ sRand) (σ sPP) (σ sRoot)
+              (msgNat (σ sM0) (σ sM1)) 0).toArray⟩))
+            (digestHalves (keccak256ToLanes ⟨(hmsgBytes (σ sRand) (σ sPP) (σ sRoot)
+              (msgNat (σ sM0) (σ sM1)) 1).toArray⟩)) := by
   have hCk : AtomsHold L.read σ sCheck := h.right
   have hMd : AtomsHold L.read σ sMdBytes := h.left.right
   have hLs : AtomsHold L.read σ sLeafShifts := h.left.left.right
@@ -547,10 +553,10 @@ theorem toList_digestOf (T : Nat) : (digestOf T).toList = leBytes T 34 := by
   rfl
 
 /-- The first 34 bytes of two hashes are the number `hmsgNat` of their halves. -/
-theorem take_hmsg (k0 k1 : LeanVM.Protocol.Digest256) :
-    (digestBytes k0 ++ digestBytes k1).take 34 =
+theorem take_hmsg (k0 k1 : Lanes4) :
+    ((k0.bytes ++ k1.bytes).toList).take 34 =
       leBytes (hmsgNat (digestHalves k0) (digestHalves k1)) 34 := by
-  rw [digestBytes_eq, digestBytes_eq, hmsgNat]
+  rw [Vector.toList_append, digestBytes_eq, digestBytes_eq, hmsgNat]
   have a := cellNat_lt (digestHalves k0).1
   have b := cellNat_lt (digestHalves k0).2
   generalize (digestHalves k0).1 = A at *
@@ -579,9 +585,12 @@ theorem toList_hMsg (rho : EthLib.Cryptography.Sphincs.Randomizer)
     (pkSeed pkRoot : EthLib.Cryptography.Sphincs.Digest) (mv : EthLib.Cryptography.Sphincs.Message)
     (b : Nat → List UInt8) (h : ∀ i, i < 2 → (hMsgInput rho pkSeed pkRoot mv i).data.toList = b i) :
     (hMsg sH rho pkSeed pkRoot mv).run.toList =
-      (digestBytes (keccak256 (b 0)) ++ digestBytes (keccak256 (b 1))).take 34 := by
-  rw [EthLib.Cryptography.Sphincs.hMsg_run, EthLib.Cryptography.Sphincs.toList_trunc]
-  have hc : ∀ i, i < 2 → sF (hMsgInput rho pkSeed pkRoot mv i) = (keccak256 (b i)).toBytes :=
+      (((keccak256ToLanes ⟨(b 0).toArray⟩).bytes
+            ++ (keccak256ToLanes ⟨(b 1).toArray⟩).bytes).toList).take 34 := by
+  rw [EthLib.Cryptography.Sphincs.hMsg_run, EthLib.Cryptography.Sphincs.toList_trunc,
+    Vector.toList_append]
+  have hc : ∀ i, i < 2 → sF (hMsgInput rho pkSeed pkRoot mv i)
+    = (keccak256ToLanes ⟨(b i).toArray⟩).bytes :=
     fun i hi => by rw [byteArray_eq_mk (h i hi), sF_bytes]
   simp only [Vector.toList, Vector.flatten, Array.toList_flatten, Array.toList_map,
     Vector.toArray_ofFn, Array.toList_ofFn]
@@ -595,8 +604,9 @@ theorem toList_hMsg (rho : EthLib.Cryptography.Sphincs.Randomizer)
 is the number `hmsgNat` of `H_msg`'s two calls on `hmsgBytes`. -/
 theorem hmsgDigest_cells (R seed root : E) (msg : BitVec 256) :
     (hMsg sH (sd R) (sd seed) (sd root) (LeanSphincs.bytesOfBits 32 msg)).run =
-      digestOf (hmsgNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0)))
-        (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1)))) :=
+      digestOf (hmsgNat (digestHalves
+            (keccak256ToLanes ⟨(hmsgBytes R seed root msg.toNat 0).toArray⟩))
+        (digestHalves (keccak256ToLanes ⟨(hmsgBytes R seed root msg.toNat 1).toArray⟩))) :=
   Vector.toList_inj.mp ((toList_hMsg _ _ _ _ _ fun _ hi => hmsgBytes_eq R seed root msg
     (by omega)).trans (by rw [toList_digestOf, take_hmsg]))
 

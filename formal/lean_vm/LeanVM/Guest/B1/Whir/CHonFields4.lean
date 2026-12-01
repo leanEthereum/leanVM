@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Whir.CHonBodyRun0
 public import LeanVM.Guest.B1.Whir.CHonBodyRun
 public import LeanVM.Facts.MerkleLeaf
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State Lanes4 keccak256ToLanes)
 
 /-!
 # The levels' openings, and OsHonest's memory fields
@@ -57,7 +57,7 @@ theorem cap_idx {q pd cd : ℕ} (hq : q < 2 ^ (pd + cd)) (hcd : 2 ≤ cd) :
 
 namespace HonRun
 
-variable {μ r : ℕ} {target : E} {S : State} {root : Digest256} {xs : List E}
+variable {μ r : ℕ} {target : E} {S : State} {root : Lanes4} {xs : List E}
   {os : List (List Opening)} {w : WhirEnd} {cfg : List Whir.Level} {Ls : List LvAt}
   (hR : HonRun μ r target S root xs os w cfg Ls)
 include hR
@@ -94,7 +94,8 @@ theorem roots : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
 theorem opens {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
     ∃ (qs : List ℕ) (ph : List Opening), (Ls.getD l default).qs μ = qs ∧ (Ls.getD l default).phase = ph ∧
       ph.length = qs.length ∧ ∀ k (hk : k < qs.length) (ho : k < ph.length),
-        Id.run (Compile.openOneWithHash (m := Id) keccak256 ((Ls.getD l default).R.getD l default).1
+        Id.run (Compile.openOneWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)
+            ((Ls.getD l default).R.getD l default).1
           (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default)).depth (lvWidth l (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default))) qs[k] ph[k]) =
           true := by
   have hy := hR.yr

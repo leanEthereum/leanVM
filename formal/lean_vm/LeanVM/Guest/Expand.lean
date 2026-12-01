@@ -868,8 +868,8 @@ first byte and zeros (`padTailInPlace`). -/
 def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state : Option (List V))
     (out : List V) (padded : Bool) : M Unit := do
   let blocks := match finalLen with
-    | some len => len / Protocol.KeccakHash.rate + 1
-    | none => (16 * cells.length + Protocol.KeccakHash.rate - 1) / Protocol.KeccakHash.rate
+    | some len => len / EthLib.Cryptography.Hash.Keccak.RATE_256 + 1
+    | none => (16 * cells.length + EthLib.Cryptography.Hash.Keccak.RATE_256 - 1) / EthLib.Cryptography.Hash.Keccak.RATE_256
   let read := 17 * (blocks - 1) / 2 + blockCells
   let mut cells := cells ++ List.replicate (read - cells.length) SpongeCell.zero
   if let some len := finalLen then
@@ -878,8 +878,8 @@ def emitKeccakMessage (cells : List SpongeCell) (finalLen : Option Nat) (state :
       if let some k := (List.range' past (cells.length - past)).find? fun k =>
           !(cells.getD k .zero).isZero then
         fail s!"keccak len= {len} ends before message cell {k}, which is not a literal 0"
-      cells ← xorByte cells len Protocol.KeccakHash.padFirst.toNat
-    cells ← xorByte cells (blocks * Protocol.KeccakHash.rate - 1) Protocol.KeccakHash.padLast.toNat
+      cells ← xorByte cells len 0x01
+    cells ← xorByte cells (blocks * EthLib.Cryptography.Hash.Keccak.RATE_256 - 1) 0x80
   let mut state := state
   for k in List.range blocks do
     let last := k + 1 == blocks

@@ -14,7 +14,7 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.B1.Whir.Split
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The deferring verifier's runs, split at the stacked opening
@@ -39,7 +39,7 @@ open LeanVM.Protocol.Verifier.Claims
 /-! ## The prefix -/
 
 /-- **The deferring verifier up to its stacked opening**, grouped as `verify_sub` runs it. -/
-def flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
+def flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Lanes4) :
     VerifierProgram (Layout × ℕ × List StackClaim) :=
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2).bind fun _ ↦
@@ -53,7 +53,7 @@ def flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
   VerifierProgram.ret (ls.1, ls.2, stackClaims ls.1 kc.1 rs.1 rs.2 ood)
 
 /-- **The deferring verifier: the prefix, then the stacked opening.** -/
-theorem deferred_pre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
+theorem deferred_pre (c : BytecodeClaim) (bytecode : List K) (pi : Lanes4) :
     deferringVerifierProgram c bytecode pi = (flatPre c bytecode pi).bind fun q ↦
       (verifyStackedOpening q.1.stackLog q.2.1 q.2.2).bind fun _ ↦ VerifierProgram.ret true := by
   rw [deferred_eq]
@@ -82,16 +82,17 @@ theorem verifyStackedOpening_split (μ r : ℕ) (cl : List StackClaim) :
 /-! ## From the child's acceptance -/
 
 /-- The deferring verifier's start on a child's proof. -/
-def deferStart (seed pi : Digest256) (π : Proof) : VerifierProgramState :=
+def deferStart (seed pi : Lanes4) (π : Proof) : VerifierProgramState :=
   ⟨⟨keccakF (seedInput seed pi), [], none⟩, π.stream, π.openings, []⟩
 
 theorem runProof_accepts {P : VerifierProgram Bool} {seed : State} {π : Proof}
-    (h : Id.run (runProofWithHash (m := Id) keccak256 keccakF P seed π) = true) :
+    (h : Id.run (runProofWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF P seed π)
+        = true) :
     ∃ t : VerifierProgramState, runId P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ =
       some (true, t) ∧ t.stream = [] ∧ t.openings = [] := by
   unfold runProofWithHash at h
   revert h
-  match hr : Compile.runWithHash (m := Id) keccak256 keccakF P
+  match hr : Compile.runWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF P
       ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) =>
     intro h
@@ -120,12 +121,12 @@ theorem runId_bind_ret {α β : Type} {p : VerifierProgram α} {b : β}
 
 /-- **A proof the deferring verifier accepts**: a run of the prefix, then of its stacked opening,
 to the stream's and the openings' end. -/
-theorem accept_deferred {bytecode : List K} {seed pi : Digest256} {c : BytecodeClaim} {π : Proof}
+theorem accept_deferred {bytecode : List K} {seed pi : Lanes4} {c : BytecodeClaim} {π : Proof}
     (h : verifyDeferred bytecode seed pi c π = true) :
     ∃ q stq t, runId (flatPre c bytecode pi) (deferStart seed pi π) = some (q, stq) ∧
       runId (verifyStackedOpening q.1.stackLog q.2.1 q.2.2) stq = some ((), t) ∧
       t.stream = [] ∧ t.openings = [] := by
-  have h' : Id.run (runProofWithHash (m := Id) keccak256 keccakF
+  have h' : Id.run (runProofWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) keccakF
       (deferringVerifierProgram c bytecode pi) (keccakF (seedInput seed pi)) π) = true := by
     rw [verifyDeferred_eq_withHash] at h
     exact h

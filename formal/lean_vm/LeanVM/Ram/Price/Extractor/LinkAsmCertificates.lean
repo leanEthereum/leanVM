@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkAsmShapes
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The deployed shapes' certificate
 
@@ -68,7 +70,7 @@ their model. -/
 theorem wordsGoD_total_le {d : LeanVM.Ram.Dict}
     (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len) {bc : List K}
     {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ} (hd : AS.decSizesL bc h = some (lay, ρ))
-    {roots : List (Digest256 × ℕ × ℕ)} (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) :
+    {roots : List (Lanes4 × ℕ × ℕ)} (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) :
     wordsGoDC.price d lay.stackLog ρ 0 roots ≤ 2 ^ 21 * 2 ^ lay.stackLog := by
   obtain ⟨hμ, hρ⟩ := admissible_bounds hd
   obtain ⟨-, hok, hc, -⟩ := shapeOK_of_admissible hμ hρ
@@ -85,7 +87,7 @@ theorem commitShapes_width_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLit
 
 /-- **The body's roots' longest lookup is at most `512`.** -/
 theorem capOf_body_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ)}
+    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Lanes4 × ℕ × ℕ)}
     (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) : AS.capOf roots ≤ 512 := by
   have hw := commitShapes_width_le hd
   rw [← hr] at hw
@@ -93,7 +95,7 @@ theorem capOf_body_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ :
 
 /-- **The body's roots' longest lookup** (`capOf`): its price. -/
 theorem capOf_total_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ)}
+    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Lanes4 × ℕ × ℕ)}
     (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) :
     AS.capOf.c0.price roots ≤ 20534 := by
   obtain ⟨hμ, hρ⟩ := admissible_bounds hd
@@ -108,7 +110,7 @@ theorem capOf_total_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ 
 
 /-- **The words the extractor reads are shaped**: on the roots the body's replay appends. -/
 theorem wordsGoD_shaped {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ)}
+    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Lanes4 × ℕ × ℕ)}
     (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) (d : LeanVM.Ram.Dict) :
     WordsShaped lay.stackLog ρ (wordsGoD d lay.stackLog ρ 0 roots) := by
   obtain ⟨hμ, hρ⟩ := admissible_bounds hd

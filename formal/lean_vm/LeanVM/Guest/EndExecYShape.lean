@@ -10,6 +10,8 @@ public import LeanVM.Guest.EndExecY
 public import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.Extraction.Fast.AfterRoot
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The honest pushes and the bytecode's length
 
@@ -66,7 +68,7 @@ theorem announced_len (h : b.length = b'.length) (st : List E) :
   cases runPure (readAnnouncedSizes b') _ <;> rfl
 
 /-- **The deferring verifier on a bytecode of the same length** is the same program. -/
-theorem deferring_len (h : b.length = b'.length) (claim : BytecodeClaim) (pi : Digest256) :
+theorem deferring_len (h : b.length = b'.length) (claim : BytecodeClaim) (pi : Lanes4) :
     deferringVerifierProgram claim b pi = deferringVerifierProgram claim b' pi := by
   unfold deferringVerifierProgram verifyExecution
   rw [readAnnouncedSizes_len h]
@@ -74,7 +76,7 @@ theorem deferring_len (h : b.length = b'.length) (claim : BytecodeClaim) (pi : D
     VerifierProgram.ret_bind]
   congr 1
 
-theorem childHints_len (h : b.length = b'.length) (seed : Digest256) (c : Node.Child) :
+theorem childHints_len (h : b.length = b'.length) (seed : Lanes4) (c : Node.Child) :
     Hints.childHints b seed c = Hints.childHints b' seed c := by
   have hq : Hints.childQueries b seed c = Hints.childQueries b' seed c := by
     unfold Hints.childQueries
@@ -86,7 +88,7 @@ theorem childHints_len (h : b.length = b'.length) (seed : Digest256) (c : Node.C
   | some x => obtain ⟨L, r⟩ := x; rfl
 
 /-- **The honest pushes on a bytecode of the same length.** -/
-theorem honestPushes_len (h : b.length = b'.length) (seed : Digest256) (s : Node.NodeStatement)
+theorem honestPushes_len (h : b.length = b'.length) (seed : Lanes4) (s : Node.NodeStatement)
     (w : Node.NodeWitness) : Hints.honestPushes b seed s w = Hints.honestPushes b' seed s w := by
   unfold Hints.honestPushes
   simp only [childHints_len h]

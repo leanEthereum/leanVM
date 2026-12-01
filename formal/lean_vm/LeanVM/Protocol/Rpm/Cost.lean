@@ -10,13 +10,12 @@ module
 import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.LeanVM
 import Statement.LeanVm
-import Common.Transfer
 import LeanVM.Facts.Verifier
-import Statement.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Prob
 public import LeanVM.Protocol.WithHash
+public import EthLib.Cryptography.Proofs.Hash.Keccak.Indifferentiability
 import Common.ByteArray
 public import LeanVM.Protocol.EndToEnd.Complete.Rom
 import LeanVM.Protocol.LeanIsa.Complete
@@ -29,7 +28,7 @@ public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 public import Mathlib.Tactic
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256Cost blockCount RATE_256)
 
 @[expose] public section
 
@@ -37,9 +36,9 @@ open EthLib.Cryptography.Hash.Keccak (State keccakF)
 # The permutation calls of the verifier and the honest prover
 
 In the random-permutation model a Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1` calls of the
-permutation, one per block of the padded message, and a direct permutation call costs one
-(`hashBlocks`). Every hash the verifier and the honest prover compute has at most `2^37 + 9`
-bytes (`Short`): the IV's preimage (the `9`-byte version tag, then the bytecode, `16 · 2^logSize`
+permutation, one per block of the padded message (EthLib's `keccak256Cost`), and a direct
+permutation call costs one (`hashBlocks`). Every hash the verifier and the honest prover compute
+has at most `2^37 + 9` bytes (`Short`): the IV's preimage (the `9`-byte version tag, then the bytecode, `16 · 2^logSize`
 words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leaves (`8 · width`
 bytes, every commitment of the leanVM verifier program having width at most `192`, `WidthsLE`).
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
@@ -58,10 +57,10 @@ open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 open OracleComp OracleSpec
 
-/-- The permutation calls of a query: a Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1`
-(one per block of the padded message), a permutation one. -/
+/-- The permutation calls of a query: a Keccak-256 hash costs EthLib's `keccak256Cost` (one call
+per block of the padded message), a permutation one. -/
 def hashBlocks : KeccakCalls.Domain → ℕ
-  | .inl x => x.length / 136 + 1
+  | .inl x => keccak256Cost ⟨x.toArray⟩
   | .inr _ => 1
 
 /-- A short query: a hash of at most `2^37 + 9` bytes, or a permutation. -/
@@ -73,7 +72,7 @@ def Short : KeccakCalls.Domain → Prop
 theorem hashBlocks_le_of_short {t : KeccakCalls.Domain} (h : Short t) : hashBlocks t ≤ 2 ^ 30 := by
   rcases t with x | s
   · simp only [Short] at h
-    simp only [hashBlocks]
+    simp only [hashBlocks, keccak256Cost, blockCount, RATE_256, ByteArray.size, List.size_toArray]
     omega
   · simp [hashBlocks]
 
@@ -115,8 +114,8 @@ theorem flatMap_kBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * 
   | nil => rfl
   | cons a l ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
-theorem pair_length (a b : Digest256) : (digestBytes a ++ digestBytes b).length ≤ 2 ^ 37 := by
-  simp [digestBytes_length]
+theorem pair_length (a b : Lanes4) : (a.bytes ++ b.bytes).toList.length ≤ 2 ^ 37 := by
+  simp
 
 theorem bytecodeWords_length (prog : LeanIsaProgram) :
     (bytecodeWords prog).length = 16 * 2 ^ prog.logSize := by
@@ -286,7 +285,7 @@ theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
       (Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
         Moves.pure (Q := fun _ ↦ True) trivial)
 
-theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
+theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Lanes4) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
   refine WidthsLE.seq (WidthsLE.of_moves (moves_readSizes bytecode)) fun p ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
@@ -310,7 +309,7 @@ theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
 end Phases
 
 /-- **Every commitment of the leanVM verifier program has width at most `128`.** -/
-theorem widthsLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
+theorem widthsLE_leanVmProgram (bytecode : List K) (publicInput : Lanes4) :
     WidthsLE maxWidth (leanVmVerifierProgram bytecode publicInput) :=
   WidthsLE.seq (widthsLE_verifyExecution bytecode publicInput) fun _ ↦ trivial
 
@@ -339,7 +338,7 @@ theorem allQ_absorbNonce (sp : Sponge) (n : E) :
   allQueriesSatisfy_bind (allQ_absorb _ _ _) fun _ ↦
     allQueriesSatisfy_bind (allQ_duplex _) fun _ ↦ allQ_pure _
 
-theorem allQ_climb : ∀ (node : Digest256) (q : ℕ) (ss : List Digest256),
+theorem allQ_climb : ∀ (node : Lanes4) (q : ℕ) (ss : List Lanes4),
     AllQueriesSatisfy (climbWithHash callKeccak256 node q ss) Short
   | _, _, [] => allQueriesSatisfy_pure _ _
   | node, q, s :: ss => by
@@ -347,7 +346,7 @@ theorem allQ_climb : ∀ (node : Digest256) (q : ℕ) (ss : List Digest256),
     split <;>
       exact allQueriesSatisfy_bind (allQ_queryH₀ (pair_length _ _)) fun _ ↦ allQ_climb _ _ ss
 
-theorem allQ_openOne (root : Digest256) (height width q : ℕ) (o : Opening)
+theorem allQ_openOne (root : Lanes4) (height width q : ℕ) (o : Opening)
     (hw : width ≤ maxWidth) : AllQueriesSatisfy (openOneWithHash callKeccak256 root height width q o) Short := by
   unfold openOneWithHash
   split
@@ -359,7 +358,7 @@ theorem allQ_openOne (root : Digest256) (height width q : ℕ) (o : Opening)
     omega
   · exact allQueriesSatisfy_pure _ _
 
-theorem allQ_openAll (root : Digest256) (height width : ℕ) (hw : width ≤ maxWidth) :
+theorem allQ_openAll (root : Lanes4) (height width : ℕ) (hw : width ≤ maxWidth) :
     ∀ (ps : List ℕ) (os : List Opening),
       AllQueriesSatisfy (openAllWithHash callKeccak256 root height width ps os) Short
   | [], _ => allQueriesSatisfy_pure _ _
@@ -371,7 +370,7 @@ theorem allQ_openAll (root : Digest256) (height width : ℕ) (hw : width ≤ max
     · exact allQueriesSatisfy_bind (allQ_openAll root height width hw qs os) fun _ ↦ allQueriesSatisfy_pure _ _
     · exact allQueriesSatisfy_pure _ _
 
-theorem allQ_openPhase (root : Digest256) (height width : ℕ) (hw : width ≤ maxWidth) (ps : List ℕ)
+theorem allQ_openPhase (root : Lanes4) (height width : ℕ) (hw : width ≤ maxWidth) (ps : List ℕ)
     (phase : List Opening) :
     AllQueriesSatisfy (openPhaseWithHash callKeccak256 root height width ps phase) Short := by
   unfold openPhaseWithHash
@@ -434,7 +433,7 @@ theorem allQ_runProof (P : VerifierProgram Bool) (seed : State) (π : Proof) (hP
   refine allQueriesSatisfy_bind (allQ_run P _ hP fun r hr ↦ by simp at hr) fun o ↦ ?_
   split <;> exact allQueriesSatisfy_pure _ _
 
-theorem allQ_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
+theorem allQ_hsRun : ∀ (fs : List (List Lanes4 → Bytes)) (ds : List Lanes4),
     (∀ f ∈ fs, ∀ ds, (f ds).length ≤ 2 ^ 37 + 9) →
       AllQueriesSatisfy (Seed.hsRun callKeccak256 fs ds) Short
   | [], _, _ => allQueriesSatisfy_pure _ _
@@ -503,11 +502,11 @@ theorem allQ_arrayMapM {β γ : Type} (f : β → OracleComp KeccakCalls γ) (xs
   rw [Array.mapM_eq_mapM_toList, map_eq_bind_pure_comp]
   exact allQueriesSatisfy_bind (allQ_mapM f _ h) fun _ ↦ allQ_pure _
 
-theorem allQ_parentsM (level : Array Digest256) (n : ℕ) :
+theorem allQ_parentsM (level : Array Lanes4) (n : ℕ) :
     AllQueriesSatisfy (parentsWithHash callKeccak256 level n) Short :=
   allQ_arrayMapM _ _ fun _ _ ↦ allQ_queryH₀ (pair_length _ _)
 
-theorem allQ_levelsM : ∀ (k : ℕ) (level : Array Digest256),
+theorem allQ_levelsM : ∀ (k : ℕ) (level : Array Lanes4),
     AllQueriesSatisfy (levelsWithHash callKeccak256 k level) Short
   | 0, _ => allQ_pure _
   | k + 1, level => by
@@ -609,7 +608,7 @@ theorem treesOK_append_of_nil {cs : List Tree} {h : List Ev} (e : Ev) (he : comm
   exact hT
 
 theorem treesOK_commit {cs : List Tree} {h : List Ev} (hT : TreesOK cs h) (ht w : ℕ) (W : Word)
-    (lv : Array (Array Digest256)) : TreesOK (cs ++ [⟨ht, W, lv⟩]) (h ++ [Ev.commit ht w W]) := by
+    (lv : Array (Array Lanes4)) : TreesOK (cs ++ [⟨ht, W, lv⟩]) (h ++ [Ev.commit ht w W]) := by
   unfold TreesOK at hT ⊢
   rw [commits_append, List.map_append, List.map_append, hT]
   rfl

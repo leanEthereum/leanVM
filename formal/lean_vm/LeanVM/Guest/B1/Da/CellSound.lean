@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Da.Padding
 import LeanVM.Guest.B1.Da.CellLink
 
+open EthLib.Cryptography.Hash.Keccak (keccak256ToLanes)
+
 /-!
 # `da_verify_cell`, sound
 
@@ -50,7 +52,7 @@ theorem da_verify_cell_val {C : CallRel} {rd : Reader} {σ : Val} {args rets : L
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify_cell») False (fun rs => rs = rets)) :
     ∃ lv, args = [lv] ∧ (cellSymsOf σ).length = LeanDa.cellSymbols ∧
       ReadsAt rd lv (memRun rd lv 128) ∧ (memRun rd lv 128).length = LeanDa.cellSymbols ∧
-      rets = digestCells (keccak256 ((cellSymsOf σ).flatMap E.toBytes)) ++
+      rets = digestCells (keccak256ToLanes ⟨((cellSymsOf σ).flatMap E.toBytes).toArray⟩) ++
         [((List.range LeanDa.cellSymbols).map fun e ↦
           (memRun rd lv 128).getD e 0 * (cellSymsOf σ).getD e 0).sum] := by
   obtain ⟨ep, hpos, hsat, hret⟩ := check_fwd_at cell_linked cell_owners hb

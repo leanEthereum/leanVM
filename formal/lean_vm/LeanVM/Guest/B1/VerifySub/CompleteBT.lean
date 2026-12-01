@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.CSig
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `verify_sub` by its callees' trees
 
@@ -28,7 +30,7 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 @[expose] public section
 
-theorem vs_names {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+theorem vs_names {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
     (bs : List ℕ) (sqE : ℕ) :
     List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (S.kids bs sqE) (vsNames S.μs S.rate (S.d - 20)) :=
   .cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl) (.cons (fun _ ↦ rfl)
@@ -183,7 +185,7 @@ theorem kidsDepBPR_of {κ : ℕ} : ∀ (ks : List KidD) (Bs : List ℕ) (Ps : Li
 /-! ## `verify_sub` -/
 
 /-- The honest valuation, its own buffers held. -/
-def vsQn {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c) (sqE outE : ℕ)
+def vsQn {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c) (sqE outE : ℕ)
     (rd : Reader) (σ : Val) : Prop :=
   ∃ b outs, σ = vsσ rd (vsW S.gw (bases b (vsSizes)) outs) (vsArgs seed c sqE outE) ∧
     Main.MemL rd (bufL b (vsSizes) S.ownW)

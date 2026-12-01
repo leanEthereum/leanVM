@@ -14,6 +14,8 @@ import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 -- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
 section
 
@@ -389,8 +391,8 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest256` must never be unfolded by unification. -/
-attribute [local irreducible] instFintypeDigest
+/- The enumeration of `Lanes4` must never be unfolded by unification. -/
+attribute [local irreducible] EthLib.Cryptography.Hash.Keccak.instFinEnumLanes4
 
 variable (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput)
 

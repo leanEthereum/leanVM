@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Whir.CRunBack
 public import LeanVM.Guest.B1.VerifySub.RunId
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 keccak256ToLanes)
 
 /-!
 # The caps agree, level by level
@@ -66,7 +66,8 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
     | _, _ => []
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width), phase :: rest =>
-      match Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) with
+      match Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root
+          height width ps phase) with
       | some rows => (height, ps.zip phase) :: qstT (k rows) { s with openings := rest }
       | none => []
     | _, _ => []
@@ -74,7 +75,7 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
 /-- The deployed grind's steps from a carried sponge. -/
 theorem qs_grind_carried (bits : ℕ) (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Lanes4 × ℕ × ℕ)) :
     Guest.Limits.queryStepsOf (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (State.getD (s.nonceState n) 2) = true then
         Guest.Limits.queryStepsOf k
@@ -168,7 +169,8 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
       | nil => simp [Guest.Limits.queryStepsOf, qstT, hR]
       | cons phase rest =>
         simp only [Guest.Limits.queryStepsOf, qstT, hR, VerifySub.openPhase_keccak]
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => rfl
         | some rows =>
@@ -220,7 +222,8 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
       | nil => simp [runT, hR] at h
       | cons phase rest =>
         simp only [runT, hR] at h
-        cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+        cases hop : Id.run (Compile.openPhaseWithHash (m := Id)
+            (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height width ps
             phase) with
         | none => simp [hop] at h
         | some rows =>
@@ -322,7 +325,8 @@ theorem rq_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProgr
     (hq : AllQ ((VerifierProgram.queryOpenings i ps).bind f) st) :
     ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩) root height
+          width ps phase) = some rows ∧
       runT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r ∧
       Guest.Limits.OpeningsAgree height (ps.zip phase) ∧
       AllQ (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ := by
@@ -337,7 +341,8 @@ theorem rq_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProgr
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, runT, hR] at h
       unfold AllQ at hq
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, qstT, hR] at hq
-      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) (fun b ↦ keccak256ToLanes ⟨b.toArray⟩)
+          root height width ps
           phase) with
       | none => simp [hop] at h
       | some rows =>
@@ -418,7 +423,7 @@ theorem rq_sampleChallengesG {f : List E → VerifierProgram α} (m : ℕ) {st :
 
 /-- **At each level of the honest run, the openings agree** at the level's positions, at its
 root's height. -/
-def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest256 × ℕ × ℕ) →
+def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Lanes4 × ℕ × ℕ) →
     List LvD → Prop
   | index, [level], s, cap, R, [LvD.fin rw W] =>
     ∀ root height width, R[index]? = some (root, height, width) →
@@ -438,7 +443,7 @@ def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E →
 
 /-- The fold rounds of a level of the honest run, carried. -/
 theorem rounds_plain {n : ℕ} {s : WhirState} {cap rw rest : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
+    {R : List (Lanes4 × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
     (hc : ∃ sp, (⟨cap, []⟩ : Fs).Carries sp) (hrl : rw.length = 5 * n) (hok : RoundsOk n cap rw)
     (h : runT (foldRounds n s) ⟨⟨cap, []⟩, none, rw ++ rest, os, R⟩ = some (p, st1)) :
     p = roundsSpec n s cap rw ∧ st1 = ⟨⟨roundsCap n cap rw, []⟩, none, rest, os, R⟩ := by
@@ -449,7 +454,7 @@ theorem rounds_plain {n : ℕ} {s : WhirState} {cap rw rest : List E} {os : List
 /-- **The honest run's levels, their openings agreeing**, from a run whose steps all agree. -/
 theorem lvsAgree_of_run (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Lanes4 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD) (r : WhirEnd × TSt), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
       (∀ l ∈ levels, LvOk logN l) → LvsRunD logN lane index levels s cap R xs os w ds →
       runT (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some r →
@@ -576,8 +581,8 @@ theorem lvsAgree_of_run (logN lane : ℕ) :
 
 /-- **`CapsAgree` at the honest run**: every level's openings agree wherever they meet. -/
 theorem whirOpen_agree {μ r : ℕ} {target : E} {S : State} {xs : List E}
-    {os : List (List Opening)} {root : Digest256} {w w' : WhirEnd} {s' : Fs}
-    {roots' : List (Digest256 × ℕ × ℕ)} {cfg : List Whir.Level} {ds : List LvD} (hlad : LadderOk μ r)
+    {os : List (List Opening)} {root : Lanes4} {w w' : WhirEnd} {s' : Fs}
+    {roots' : List (Lanes4 × ℕ × ℕ)} {cfg : List Whir.Level} {ds : List LvD} (hlad : LadderOk μ r)
     (hcfg : Whir.ladder μ r = some cfg)
     (hD : LvsRunD μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ (capOf S)
       [(root, stackShape μ r)] xs os w ds)

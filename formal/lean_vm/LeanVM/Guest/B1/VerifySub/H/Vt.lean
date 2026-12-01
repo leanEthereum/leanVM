@@ -11,6 +11,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.H.Runs
 public import LeanVM.Guest.B1.VerifySub.H.VtRun
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # `verify_tables`' honest data
 
@@ -66,7 +68,7 @@ theorem tables_widths : tables.map (·.width) = Tables.vtW6 := by decide
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Lanes4} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **`verify_tables`' honest data is accepted**: `S.H` is `Ok`, the tables' words are its words,
 and the segment ends with nothing waiting. -/

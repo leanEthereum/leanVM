@@ -14,7 +14,7 @@ public import LeanVM.Protocol.PublicInput
 import LeanVM.Protocol.KeccakHash
 import Statement.LeanVm
 import LeanVM.Facts.Verifier
-import Statement.Keccak
+import Statement.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 import LeanVM.Semantics.Lemmas
@@ -58,9 +58,13 @@ theorem publicDigest_injective : Function.Injective publicInputDigest := by
   intro a b h
   have hl : ∀ i : Fin 4, a.lanes i = b.lanes i := by
     intro i
-    have hw : (publicInputDigest a)[i.val] = (publicInputDigest b)[i.val] := by rw [h]
-    rw [← K.ofLane_lane (a.lanes i), ← K.ofLane_lane (b.lanes i)]
-    fin_cases i <;> simp_all [publicInputDigest]
+    simp only [publicInputDigest, EthLib.Cryptography.Hash.Keccak.Lanes4.mk.injEq] at h
+    obtain ⟨h0, h1, h2, h3⟩ := h
+    fin_cases i
+    · exact K.lane_injective h0
+    · exact K.lane_injective h1
+    · exact K.lane_injective h2
+    · exact K.lane_injective h3
   cases a; cases b
   simp only [PublicInput.mk.injEq]
   exact funext hl

@@ -2,7 +2,7 @@ module
 
 public import Statement.Field
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes2 Lanes4 keccak256ToLanesWith toLEBytes)
 
 /-!
 # leanISA
@@ -446,13 +446,13 @@ def bytecodeWords (program : LeanIsaProgram) : List K :=
     (List.finRange (2 ^ program.logSize)).map fun i ↦ (instructionSlots (program.instructions i))[s]
 
 /-- The public input as the verifier reads it: its four lanes, the digest's four words. -/
-def publicInputDigest (input : PublicInput) : Digest256 :=
-  #v[(input.lanes 0).lane, (input.lanes 1).lane, (input.lanes 2).lane, (input.lanes 3).lane]
+def publicInputDigest (input : PublicInput) : Lanes4 :=
+  ⟨(input.lanes 0).lane, (input.lanes 1).lane, (input.lanes 2).lane, (input.lanes 3).lane⟩
 
 /-- The public input whose digest is `d` (`publicInputDigest`'s inverse): its four lanes as `K`
 words. -/
-def Semantics.PublicInput.ofDigest (d : Digest256) : PublicInput :=
-  ⟨![K.ofLane d[0], K.ofLane d[1], K.ofLane d[2], K.ofLane d[3]]⟩
+def Semantics.PublicInput.ofDigest (d : Lanes4) : PublicInput :=
+  ⟨![K.ofLane d.w0, K.ofLane d.w1, K.ofLane d.w2, K.ofLane d.w3]⟩
 
 end LeanVM
 

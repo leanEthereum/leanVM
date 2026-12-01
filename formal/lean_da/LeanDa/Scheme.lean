@@ -84,9 +84,8 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   `verifier/src/da.rs`, `verifier/src/transcript.rs`). The crate's computations,
   transcribed computably on lists, for `lean_vm` to state the aggregation node's DA claim with:
   `commitCodewords`, the tree of blob trees level by level, which is `commitCells` of the matrix
-  (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`); the challenge's sponge (`Sponge`,
-  `LeanDa.WithHash`); the table of the subspace polynomials at the basis (`subspaceRow`, the
-  NTT's `twiddle`), which `LeanDa.Subspace` proves is `W_i`.
+  (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`); the table of the subspace polynomials at
+  the basis (`subspaceRow`, the NTT's `twiddle`), which `LeanDa.Subspace` proves is `W_i`.
 
 The row count `r` is a parameter. The crate takes `1 ≤ r ≤ maxRows` (`BlobMatrix::build` rejects any other
 count with a `BlobCountError`, `commit.rs`, `lib.rs`);

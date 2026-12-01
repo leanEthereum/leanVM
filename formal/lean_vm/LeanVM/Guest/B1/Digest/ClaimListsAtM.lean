@@ -15,6 +15,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
 public import LeanVM.Guest.Data.NameStrings
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # A child's claim list, on either walk
 
@@ -81,7 +83,7 @@ theorem nodeHonest_cc_eq (n : ℕ) :
 /-! ## The nonempty list -/
 
 /-- The nonempty list's valuation at the hint `h`. -/
-noncomputable def ccEσH (eP rg L n : ℕ) (base : E) (D : Digest256) (h : E) : Val :=
+noncomputable def ccEσH (eP rg L n : ℕ) (base : E) (D : Lanes4) (h : E) : Val :=
   B1.Val.ofArgs [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n, word 1 0, gen ^ n + word 1 0,
     0, 0, 0, 0, 0, 0, (digestHalves D).1, (digestHalves D).2,
     gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17), h, word 2 0, h + word 2 0,
@@ -89,7 +91,7 @@ noncomputable def ccEσH (eP rg L n : ℕ) (base : E) (D : Digest256) (h : E) : 
     (digestHalves D).1, (digestHalves D).2, (digestHalves D).1, (digestHalves D).2]
 
 /-- `child_claim_list_digest`'s callees on a nonempty list, on either walk. -/
-def ccKidsM (Lin : Main.Layout) (eP rg L n : ℕ) (base : E) (D : Digest256) (mono : Bool) :
+def ccKidsM (Lin : Main.Layout) (eP rg L n : ℕ) (base : E) (D : Lanes4) (mono : Bool) :
     List Kid :=
   [⟨fn_idx% «list_split», true, [gen ^ n], [], Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]⟩,
     ⟨if mono then fn_idx% «child_claim_list_mono» else fn_idx% «child_claim_list_any», true, [gen ^ eP, gen ^ rg,

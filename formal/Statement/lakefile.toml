@@ -8,8 +8,9 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# EthLib, the Lean specification of Ethereum. The statement imports its leanXMSS specification
-# (`Statement/LeanXmss.lean`), and `lean_xmss` carries EthLib's security theorem to the statement.
+# EthLib, the Lean specification of Ethereum. The statement imports its Keccak-256, leanXMSS and
+# leanSPHINCS specifications and its random-permutation model (`Statement/RandomPermutation.lean`),
+# and the proof projects carry EthLib's security theorems to the statement.
 # EthLib requires the VCVio and PolyFun revisions required below.
 [[require]]
 name = "EthLib"

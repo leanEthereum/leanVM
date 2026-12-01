@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Core
-public import Statement.Keccak
+public import Statement.Field
 public import Std.Data.HashMap
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)

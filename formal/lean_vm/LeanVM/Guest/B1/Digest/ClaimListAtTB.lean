@@ -20,6 +20,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_digest»
 import LeanVM.Guest.Data.ValNames.«claim_list_chain»
 
+open EthLib.Cryptography.Hash.Keccak (RATE_256 State keccak256ToLanes)
+
 /-!
 # `claim_list_digest`, within bounds
 
@@ -98,7 +100,8 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
     (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_chain» Lin
       [gen ^ eP, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]
-      (Returns (digestCells (keccak256 (cellsBytes cells)))) (chHonest n) (chB fs SB SK n) := by
+      (Returns (digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩))) (chHonest n)
+        (chB fs SB SK n) := by
   intro fp
   set a := n / 136 with hadef
   set b := n % 136 / 17 with hbdef
@@ -110,7 +113,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
   set b0 := fp + fs fn_idx% «claim_list_chain» with hb0
   set chain : E := gen ^ b0 with hchain
   set Own : Main.Layout := [(b0, chainCells cells a b)] with hOwn
-  set D := keccak256 (cellsBytes cells) with hD
+  set D := keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ with hD
   have hWo : Within Own b0 (13 * (a + b + 1)) := by
     intro q hq; simp only [hOwn, List.mem_singleton] at hq; subst hq
     simp [length_chainCells]
@@ -155,7 +158,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
       have hr := hLe rd (memL_append.mp hm).1
       have hS := state_of_reads (hmOwn rd (memL_append.mp hm).2) (le_refl (a + b))
       rw [clU_last] at hS
-      have hpre : (cellsBytes (cells.take (68 * (8 * a + b)))).length = rate * (8 * (8 * a + b)) := by
+      have hpre : (cellsBytes (cells.take (68 * (8 * a + b)))).length = RATE_256 * (8 * (8 * a + b)) := by
         rw [length_cellsBytes, List.length_take, Nat.min_eq_left (by omega)]
         show 16 * (68 * (8 * a + b)) = 136 * (8 * (8 * a + b)); omega
       have := claimLast_complete hr17 hpre hS (cells := cells.drop (68 * (8 * a + b)))
@@ -184,7 +187,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
   obtain ⟨hm1, hLin'⟩ := memL_append.mp hm
   obtain ⟨hmO, hLk⟩ := memL_append.mp hm1
   have hch := hmOwn rd hmO
-  have hz0 : StateAt rd chain 0 zeroState := by
+  have hz0 : StateAt rd chain 0 State.zero := by
     have := state_of_reads hch (Nat.zero_le (a + b))
     rw [Nat.mul_zero, pow_zero, mul_one, show clU a 0 = 0 by simp [clU]] at this
     exact this
@@ -318,7 +321,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
           fn_idx% «claim_list_chain_loop1»))
     (hCL : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»)) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» Lin [gen ^ eP, gen ^ n]
-      (Returns (digestCells (keccak256 (cellsBytes cells))))
+      (Returns (digestCells (keccak256ToLanes ⟨(cellsBytes cells).toArray⟩)))
       (NodeHonest coreProgram fn_idx% «claim_list_digest» (clQ n) (clCalls n) (clBufs n) (clTs n))
       (clB fs SB SK n) := by
   intro fp
@@ -370,7 +373,8 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
       rfl
     have h := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
       (R := RegionL Lin) (D := RegionL []) (Dk := fun _ => False) (N := 0) (fp := fp)
-      (args := [gen ^ eP, gen ^ 0]) (rets := digestCells (keccak256 (cellsBytes [])))
+      (args := [gen ^ eP, gen ^ 0])
+        (rets := digestCells (keccak256ToLanes ⟨(cellsBytes []).toArray⟩))
       coreProgram_wf find_claim_list_digest (Or.inl cl_loop) (by rw [cl_param, e0, e1]) hw hret hev
       (by
         rw [hal, hes, allocDsts_append, show allocDsts (.inK (.n (val% «claim_list_digest» "s1#1")) :: (cl23Zero.flatMap
@@ -407,7 +411,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
     rw [hal] at h'
     simpa using h'
   · -- a nonempty list
-    set D := keccak256 (cellsBytes cells) with hD
+    set D := keccak256ToLanes ⟨(cellsBytes cells).toArray⟩ with hD
     let ks : List Kid :=
       [⟨fn_idx% «list_split», true, [gen ^ n], [], Returns [gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)]⟩,
         ⟨fn_idx% «claim_list_chain», true, [gen ^ eP, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)],

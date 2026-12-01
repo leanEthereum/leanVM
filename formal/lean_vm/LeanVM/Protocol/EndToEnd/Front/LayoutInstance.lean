@@ -13,7 +13,7 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.Verifier
 import LeanVM.Facts.Verifier
-import Statement.Keccak
+import Statement.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.LeanIsa

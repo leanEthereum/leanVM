@@ -1,5 +1,5 @@
 import Statement.LeanXmss
-import Statement.Keccak
+import Statement.Field
 import LeanVM.Cli.Common
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF)

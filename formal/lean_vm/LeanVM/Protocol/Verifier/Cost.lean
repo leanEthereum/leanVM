@@ -16,7 +16,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Verifier.KeccakPack
 import LeanVM.ToMathlib.List
 
-open EthLib.Cryptography.Hash.Keccak (State keccakF)
+open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4)
 
 /-!
 # The query cost of the leanVM verifier
@@ -550,7 +550,7 @@ theorem costs_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
     (by unfold tableCost; omega)
 
 /-- **The public-input phase**: one challenge; its claims are on the memory's columns. -/
-theorem costs_publicInputPhase (layout : Layout) (publicInput : Digest256) :
+theorem costs_publicInputPhase (layout : Layout) (publicInput : Lanes4) :
     VerifierProgram.Costs height (publicInputPhase layout publicInput) 4 fun cl ↦ ClaimsShort
         cl := by
   rw [publicInputPhase_eq]
@@ -943,7 +943,7 @@ theorem ladder_cost (μ logInvRate : ℕ) (levels : List Whir.Level)
 nothing. -/
 theorem costs_verifyExecution (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, VerifierProgram.Costs costHeight (ev w p v) 0 fun _ ↦ True)
-    (bytecode : List K) (publicInput : Digest256) :
+    (bytecode : List K) (publicInput : Lanes4) :
     VerifierProgram.Costs costHeight (verifyExecutionClaims ev bytecode publicInput) leanVmCost
       fun _ ↦ True := by
   unfold leanVmCost
@@ -979,7 +979,7 @@ theorem costs_computedBytecodeValue (w : List K) (p : List E) (v : E) :
 /-- **The cost of the leanVM verifier program**: every run of `leanVmVerifierProgram` costs at most
 `leanVmCost` quarters, every commitment having height at most `costHeight`, for every bytecode
 and public input. -/
-theorem costLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
+theorem costLE_leanVmProgram (bytecode : List K) (publicInput : Lanes4) :
     (leanVmVerifierProgram bytecode publicInput).CostLE costHeight leanVmCost := by
   rw [leanVmProgram_eq]
   exact VerifierProgram.Costs.seq
@@ -990,19 +990,19 @@ theorem costLE_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
 
 /-- **The leanVM seeding**: the IV, the hash of the version tag and the bytecode, then the
 permutation of the IV and the public input (`spongeSeedWith`). -/
-def leanVmSeed (bytecode : List K) (publicInput : Digest256) : Seed where
+def leanVmSeed (bytecode : List K) (publicInput : Lanes4) : Seed where
   hs := [fun _ ↦ versionTag ++ bytecode.flatMap K.toBytes]
   fin ds := seedInput (ds.getD 0 default) publicInput
 
 /-- The seeding computes `spongeSeedWith`, with any hash and permutation in any lawful monad. -/
-theorem seedRun_leanVmSeed {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
-    (F : State → m State) (bytecode : List K) (publicInput : Digest256) :
+theorem seedRun_leanVmSeed {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Lanes4)
+    (F : State → m State) (bytecode : List K) (publicInput : Lanes4) :
     (leanVmSeed bytecode publicInput).run H F = seedWithHash H F bytecode publicInput := by
   simp [Seed.run, Seed.hsRun, leanVmSeed, seedWithHash, fiatShamirIvWithHash]
 
 /-- The seeded verifier of the random-oracle theorem at the leanVM seed and program is the
 compiled leanVM verifier with the hash and the permutation queries. -/
-theorem verifierComp_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :
+theorem verifierComp_leanVm (bytecode : List K) (publicInput : Lanes4) (π : Proof) :
     verifierComp (leanVmSeed bytecode publicInput) (leanVmVerifierProgram bytecode publicInput) π =
       verifyWithHash callKeccak256 callKeccakF1600 bytecode publicInput π := by
   simp only [verifierComp, Rom.verify, verifyWithHash, seedRun_leanVmSeed]
@@ -1017,7 +1017,7 @@ theorem leanVmQueryBound_eq : leanVmQueryBound = 13708 := by decide
 /-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13708` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
 at the leanVM program and seed. -/
-theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :
+theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Lanes4) (π : Proof) :
     IsTotalQueryBound
       (verifierComp (leanVmSeed bytecode publicInput) (leanVmVerifierProgram bytecode
           publicInput) π)

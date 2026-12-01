@@ -15,6 +15,8 @@ public import Statement.LeanVmGuest
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.AcceptableChild
 
+open EthLib.Cryptography.Hash.Keccak (Lanes4)
+
 /-!
 # The limits of the guest's completeness
 
@@ -66,7 +68,7 @@ structure DeployedLimitsB (statement : NodeStatement) (witness : NodeWitness) : 
   atMostMaxRows : ∀ p ∈ witness.daMatrix, p.2.rows.length ≤ LeanDa.maxRows
 
 /-- The deployed limits of a node `NodeRelation` admits. -/
-theorem DeployedLimits.toB {bytecode : List K} {seed : Digest256} {statement : NodeStatement}
+theorem DeployedLimits.toB {bytecode : List K} {seed : Lanes4} {statement : NodeStatement}
     {witness : NodeWitness} (hl : DeployedLimits statement witness)
     (hN : NodeRelation bytecode seed statement witness) : DeployedLimitsB statement witness where
   toDeployedLimits := hl
@@ -113,7 +115,7 @@ theorem GuestLimits.childClaimListsBelow2Pow23 {statement : NodeStatement} {witn
 /-! ## The children's hypotheses -/
 
 /-- **Every child is one the guest accepts.** -/
-abbrev ChildrenOk (bytecode : List K) (seed : Digest256) (w : NodeWitness) : Prop :=
+abbrev ChildrenOk (bytecode : List K) (seed : Lanes4) (w : NodeWitness) : Prop :=
   ∀ c ∈ w.children, AcceptableChild bytecode seed c
 
 end
