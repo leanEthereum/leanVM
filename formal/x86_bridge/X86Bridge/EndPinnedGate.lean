@@ -10,10 +10,15 @@ public import X86.Pilot.EndGateAssume
 that are meant to hold outright: the node's stack (`hKn`, `hKf` at `Kn = 1800`), the room for the signers the node
 model reads (`Wit.nodeDeployedB`, discharged inside `fvEndStatementP`), and the end statement's assumptions with its
 arguments (`End.Args`) at every input of at most `End.maxInputBytes` bytes, so the deployed limit excludes no input
-within it. A hypothesis that is false of every instance, as `NodeDeployedB.bound` was, fails here.
+within it. A hypothesis that is false of every instance, as `NodeDeployedB.bound` was, fails here. It also checks
+the premise the child task's pieces add (`Wit.SibsW`, 32-byte siblings) against both sides: every proof a machine
+holds meets it (`Pin.sibsW_proofOf`, so `ChildRoom` asks for no machine that cannot exist), and every child the
+decoder reads meets it (`Decode.decodeW_lens`' `childP`, so `WitCPin.ret` is applied to every decoded child).
 
 Not instantiated, each a claim about the binary or the protocol rather than a closed fact: `hx` (`leanvm_fv_prove`'s
-contract), `hwitC` (the child task's model), `hP` (the prover's phases, `Pin.ProvePhases`).
+contract), `hroom`, `hret`, `hacc` (the child task's model against `childOf`: they quantify over every accepted child
+and need the replay's pins C0 to C13), `hP` (`Pin.ProveOpen`: the prover's open phases, which need P1, P4, P8 to P14,
+O1 and O3).
 -/
 
 @[expose] public section
@@ -26,10 +31,14 @@ open X86 X86.End X86.Pilot
 theorem fvEndStatementP_gate :
     (1800 ≤ 1800 ∧ FvPDefs.frame + 8 + 1800 ≤ kEnd) ∧
     Wit.NodeDeployedB (hHost := X86.NonVacuity.codeXHost) (GuestProgram.cvOf Decode.guestW) ∧
-    ∀ input : List UInt8, input.length ≤ maxInputBytes →
+    (∀ input : List UInt8, input.length ≤ maxInputBytes →
       ∃ (_ : XHost) (_ : AllocModel), Host.prog = X86.Code.prog ∧ Assumptions ∧ ∃ m : MachineData,
-        Args (fvTarget []) stackBytes m ∧ End.inputOf m = input := by
-  refine ⟨⟨le_refl _, by decide⟩, Wit.nodeDeployedB _, fun input hi => ?_⟩
+        Args (fvTarget []) stackBytes m ∧ End.inputOf m = input) ∧
+    (∀ (d : DataMem) (o : BitVec 64), Wit.SibsW (NodeAggCallees.proofOf d o)) ∧
+    ∀ (vars : Nat) (input : List UInt8) (i : X86Bridge.Decode.InputW),
+      X86Bridge.Decode.decodeW vars input = some i → ∀ c ∈ i.children, X86Bridge.Decode.ProofSibs c.2 := by
+  refine ⟨⟨le_refl _, by decide⟩, Wit.nodeDeployedB _, fun input hi => ?_, Pin.sibsW_proofOf,
+    fun _ _ _ h => (X86Bridge.Decode.decodeW_lens h).childP⟩
   obtain ⟨hX, hA, hp, ha, m, hm, hin, -⟩ := EndGateAssume.assumptions_args (fvTarget []) rfl rfl
     (by show ([] : List UInt8).length ≤ _; simp) input hi 0 (by simp)
   exact ⟨hX, hA, hp, ha, m, hm, hin⟩

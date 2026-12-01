@@ -1,6 +1,10 @@
 module
 
 public import X86.Pilot.StackOpenModel
+public import X86.Model.LeanVmCore.Layout
+public import X86.Model.Pcs.StackOpen
+public import X86.Model.Pcs.Whir
+public import X86.Model.Primitives.Multilinear
 
 /-!
 # `StableProver::prove`: the Rust as a Lean program of transcript moves
@@ -18,9 +22,11 @@ so that `stack_open::open`'s contract composes with it unchanged. A panic (a fai
 asks that the model's run end, excludes it.
 
 `prove`'s own control flow and arithmetic are written out; the objects it passes between its phase callees
-(`Execution`, `Layout`, `Witness`, `Committed`, `BusProof`, `Claims`) are abstract types of a `Callees` record, with
-the phase callees' meanings (each to be fixed by that callee's contract) and the fields of each object `prove` reads
-itself.
+(`Execution`, `Witness`, `Committed`, `BusProof`, `Claims`) are abstract types of a `Callees` record, with the phase
+callees' meanings (each to be fixed by that callee's contract) and the fields of each object `prove` reads itself.
+Two parts are the Rust models already: the layout (`Callees.La` is `Layout.LayoutV`, `Callees.layoutOf` is
+`Layout.layoutOf`) and `pcs::commit` (`Callees.commit`: `add_root` of `whir::commit`'s root `Whir.root`, then
+`StackOpen.ood` over `eq_sums`' model `Multilinear.eqSums`).
 -/
 
 namespace X86.Pilot.Prove2Model
@@ -58,8 +64,6 @@ structure Callees where
   In : Type
   /-- `cpu::execute::Execution`. -/
   Ex : Type
-  /-- `cpu::layout::Layout`. -/
-  La : Type
   /-- `witness::Witness`. -/
   Wt : Type
   /-- `pcs::Committed`. -/
@@ -80,18 +84,12 @@ structure Callees where
   cycles : Ex → Nat
   /-- `exec.mem_used`. -/
   memUsed : Ex → Nat
-  /-- `layout_of(log_bytecode, log_mem, rows)`. -/
-  layoutOf : Nat → Nat → List Nat → La
-  /-- `layout.shape.mu`. -/
-  mu : La → Nat
-  /-- `layout.rows`. -/
-  rows : La → List Nat
-  /-- `layout.placements[i].n_vars` (`None` for a virtual column). -/
-  places : La → List (Option Nat)
   /-- `build(program, &exec, layout)`. -/
-  build : In → Ex → La → Wt
-  /-- `pcs::commit(ps, &w.q, mu, log_inv_rate)`. -/
-  commit : Wt → Nat → Nat → Mv Cm
+  build : In → Ex → X86.Model.LeanVmCore.Layout.LayoutV → Wt
+  /-- `w.q`, the stacked witness's words. -/
+  q : Wt → List (BitVec 64)
+  /-- `Committed` of the witness, `log_n`, the rate and the out-of-domain point. -/
+  cmOf : Wt → Nat → Nat → List V → Cm
   /-- `w.columns(program.stacked_bytecode())`, then `leaf::prove_balance`. -/
   balance : In → Wt → Mv Bu
   /-- `powers(xi, n_xi_powers())`, `airs(...)`, then `constraints::prove(airs, &bus.point, ps)`. -/
@@ -107,6 +105,46 @@ structure Callees where
   keccak : Wt → Cl → Mv Openings
   /-- `pcs::open(ps, committed, w.q, &slots, &ring)`. -/
   openM : Cm → Wt → List Claim → RingOpen → Mv Unit
+
+namespace Callees
+
+open X86.Model.LeanVmCore.Layout (LayoutV)
+
+/-- `cpu::layout::Layout`, the fields `prove` reads. -/
+abbrev La (_ : Callees) : Type := LayoutV
+
+/-- `layout_of(log_bytecode, log_mem, rows)`. -/
+def layoutOf (_ : Callees) (lb lm : Nat) (rows : List Nat) : LayoutV :=
+  X86.Model.LeanVmCore.Layout.layoutOf lb lm rows
+
+/-- `layout.shape.mu`. -/
+def mu (_ : Callees) (la : LayoutV) : Nat := la.mu
+
+/-- `layout.rows`. -/
+def rows (_ : Callees) (la : LayoutV) : List Nat := la.rows
+
+/-- `layout.placements[i].n_vars` (`None` for a virtual column). -/
+def places (_ : Callees) (la : LayoutV) : List (Option Nat) := la.places
+
+/-- `whir::commit(&w.q, log_n, log_inv_rate).root()` (`Whir.root`). -/
+def root (C : Callees) (w : C.Wt) (mu r : Nat) : Hash := X86.Model.Pcs.Whir.root (C.q w) mu r
+
+/-- **`pcs::commit(ps, &w.q, mu, log_inv_rate)`**: `add_root` of `whir::commit`'s root, then the out-of-domain
+sample over `eq_sums`' model. -/
+def commit (C : Callees) (w : C.Wt) (mu r : Nat) : Mv C.Cm :=
+  (Mv.sendAll (hashToScalars (C.root w mu r))).bind fun _ =>
+    X86.Model.Pcs.StackOpen.ood X86.Model.Primitives.Multilinear.eqSums (C.cmOf w mu r) (C.q w) mu
+
+theorem mu_layoutOf (C : Callees) (lb lm : Nat) (rs : List Nat) :
+    C.mu (C.layoutOf lb lm rs) = (X86.Model.LeanVmCore.Layout.layoutOf lb lm rs).mu := rfl
+
+theorem rows_layoutOf (C : Callees) (lb lm : Nat) (rs : List Nat) :
+    C.rows (C.layoutOf lb lm rs) = (X86.Model.LeanVmCore.Layout.layoutOf lb lm rs).rows := rfl
+
+theorem places_layoutOf (C : Callees) (lb lm : Nat) (rs : List Nat) :
+    C.places (C.layoutOf lb lm rs) = (X86.Model.LeanVmCore.Layout.layoutOf lb lm rs).places := rfl
+
+end Callees
 
 /-! ## `prove`'s own arithmetic -/
 

@@ -13,7 +13,7 @@ siblings as bytes) read as `formal/`'s `Proof` is the last state's `PState.proof
 (`proofOf_stream`, `ProveObl.stream`'s content), the openings by the hints' relation to `σ.openings` (`HintsRel`,
 `proofOf_openings`). A hint reads as an opening with the siblings' digests their words (`hintOf_eq`,
 `digestOfBytes_hashBytes`): a sibling is `formal/`'s node where its words are the node's lanes (`RootOk`), the
-relation O1 proves phase by phase. `openings_of`: `ProvePhases.openings` from `HintsRel` on the runs' last states.
+relation O1 proves phase by phase. `openings_of`: O1 (`OpeningsObl`) from `HintsRel` on the runs' last states.
 -/
 
 @[expose] public section
@@ -101,7 +101,7 @@ theorem proofOf_openings {s : PS} {σ : PState} (h : HintsRel s σ) :
   rw [List.map_map]
   rfl
 
-/-- **`ProvePhases.openings` from the hints' relation** on the last states of the runs `prove_agree` relates. -/
+/-- **O1 (`OpeningsObl`) from the hints' relation** on the last states of the runs `prove_agree` relates. -/
 theorem openings_of {D : Deps} {G : Guest} (P : ProvePhases D G)
     (hH : ∀ hints pi rate s w t s9 σ9, Honest hints pi s w → guestExecution guestProgram s w = .ok t →
       X86.Model.LeanVmCore.Prover.prove D G hints pi rate = some (proofOf s9) →

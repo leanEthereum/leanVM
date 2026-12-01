@@ -17,9 +17,11 @@ each to be proved on its own:
   witness's layout (so the announcement is a phase, `announce_env`);
 * `commit`, `ood` (P6, P7), `bus` (P8), `table` (P9), `pub` (P10), `keccak` (P11), `ring` (P12), `opening` (P13,
   P14): each a `Match` of the model's moves with `formal/`'s phase, beside the honest script's, on a node's run
-  (`Env`); the callees `commit` and `open` split at the phase boundary (`commitSplit`, `openSplit`), and the phases'
-  results related by `cmR`, `buR`, `clR`, `piR`, `kR`, `ringR`, which the adjacent phases' proofs fix;
-* `openings` (O1), `shape` (O3): as in `ProveObl`.
+  (`Env`); `Callees.commit` splits at its definition (`add_root`, then `StackOpen.ood`), `open` at `openSplit`, and
+  the phases' results related by `cmR`, `buR`, `clR`, `piR`, `kR`, `ringR`, which the adjacent phases' proofs fix.
+
+O1 and O3 (`OpeningsObl`, `ShapeObl`) are separate: `PinProof.openings_of` proves O1 from the phases.
+`PinPhases.ProveOpen` is what is left open of all this once the proved phases are plugged in.
 
 `agree_run` composes the phases (`phase_match` each, then `runScript_honest`'s chain): the model's run and the honest
 script's end together, their states related. `proveObl_of`: `ProveObl` of any record whose `prove` is the model.
@@ -36,7 +38,7 @@ open LeanVM.FvEntry.Phases (PState phaseRun runFromState runFromState_step' runF
   prove_eq_runScript)
 open X86.Pilot.NodeAggModel (Fns Guest ProofV)
 open X86.Pilot.ADCallees (Strm)
-open X86.Pilot.StackOpenModel (Mv PS)
+open X86.Pilot.StackOpenModel (Mv PS hashToScalars)
 open X86.Pilot.Prove2Model (Callees Res Stats IsPow2 rowCounts committedSize restBuild restCommit restBus restXi
   restClaims restSlots restOpen intoPcs xiBase proveM)
 open X86.Model.LeanVmCore.Prover (Deps runM runM_bind piPair ivWords piWords proofOf)
@@ -102,10 +104,6 @@ structure ProvePhases (D : Deps) (G : Guest) : Type 1 where
   /-- `stack_open::open`'s state after the ring switch's moves, and its relation to ring switching's results. -/
   RT : Type
   ringR : Env D G → RT → E × (List E → E) → RingOut → Prop
-  /-- `pcs::commit` at the phase boundary: the commitment, then the out-of-domain sample. -/
-  commitM : D.C.Wt → Nat → Nat → Mv Unit
-  oodM : D.C.Wt → Nat → Nat → Mv D.C.Cm
-  commitSplit : ∀ w mu r, D.C.commit w mu r = (commitM w mu r).bind fun _ => oodM w mu r
   /-- `pcs::open` at the phase boundary: ring switching, then the stacked opening. -/
   ringM : D.C.Cm → D.C.Wt → List X86.Pilot.StackOpenModel.Claim → X86.Pilot.StackOpenModel.RingOpen → Mv RT
   openRest : D.C.Cm → D.C.Wt → List X86.Pilot.StackOpenModel.Claim → X86.Pilot.StackOpenModel.RingOpen → RT →
@@ -132,12 +130,15 @@ structure ProvePhases (D : Deps) (G : Guest) : Type 1 where
   /-- P5: the verifier reads the announcement and returns the witness's layout and the rate. -/
   annRet : ∀ E : Env D G,
     ReadsTo (readAnnouncedSizes (bytecodeWords guestProgram)) (E.W.announce E.rate) (E.W.layout, E.rate)
-  /-- P6: the stack's commitment. -/
-  commit : ∀ E : Env D G, Match (fun _ _ _ nt => 1 ≤ nt) 0 false (commitM E.wt (D.C.mu E.la) E.rate)
+  /-- P6: the stack's commitment (`Callees.commit`'s `add_root`). -/
+  commit : ∀ E : Env D G, Match (fun _ _ _ nt => 1 ≤ nt) 0 false
+    (Mv.sendAll (hashToScalars (D.C.root E.wt (D.C.mu E.la) E.rate)))
     (commitStack E.W.layout.stackLog E.rate) (Script.commitS (stackWordFast E.W.layout.stackLog E.rate E.W.stack))
-  /-- P7: the out-of-domain sample. -/
+  /-- P7: the out-of-domain sample (`Callees.commit`'s rest). -/
   ood : ∀ E : Env D G, Match (fun cm ood oodS nt => cmR E cm ood oodS ∧ 1 ≤ nt) 1 false
-    (oodM E.wt (D.C.mu E.la) E.rate) (readOod E.W.layout.stackLog) (oodFast E.W.layout.stackLog E.W.stack)
+    (X86.Model.Pcs.StackOpen.ood X86.Model.Primitives.Multilinear.eqSums (D.C.cmOf E.wt (D.C.mu E.la) E.rate)
+      (D.C.q E.wt) (D.C.mu E.la))
+    (readOod E.W.layout.stackLog) (oodFast E.W.layout.stackLog E.W.stack)
   /-- P8: the bus. -/
   bus : ∀ E : Env D G, Match (fun bu bus' bus nt => buR E bu bus' bus ∧ 1 ≤ nt) 1 false (D.C.balance E.x E.wt)
     (verifyBusBalance computedBytecodeValue E.W.layout)
@@ -178,14 +179,6 @@ structure ProvePhases (D : Deps) (G : Guest) : Type 1 where
         (verifierOpeningClaims E.W.layout bus' ev' pub' k'.1 ood rv))
       (openingFast E.W.layout.stackLog E.rate E.W.stack
         (scriptOpeningClaims E.W.layout bus ev pub kc oodS rs))
-  /-- O1: the Merkle openings, as `ProveObl.openings`. -/
-  openings : ∀ hints pi rate s w t pv p, Honest hints pi s w → guestExecution guestProgram s w = .ok t →
-    X86.Model.LeanVmCore.Prover.prove D G hints pi rate = some pv → guestProof s t rate = some p →
-    pv.phases.map (·.map X86Bridge.Wire.openingOf) = p.openings
-  /-- O3: the paths' shape, as `ProveObl.shape`. -/
-  shape : ∀ hints pi rate pv, X86.Model.LeanVmCore.Prover.prove D G hints pi rate = some pv →
-    (∀ ph ∈ pv.phases, ∀ q ∈ ph, (ph.head?.map fun r => r.sibs.length).getD 0 ≤ q.sibs.length) ∧
-      ∀ ph ∈ pv.phases, ∀ q ∈ ph, ∀ s ∈ q.sibs, s.length = 32
 
 /-! ## The composition -/
 
@@ -303,7 +296,7 @@ theorem agree_run {D : Deps} {G : Guest} (P : ProvePhases D G) (E : Env D G) {fu
   subst hq1
   refine agree_congrL (runM_some hx) (agree_congr (stepI fuel hy _ _ _) ?_)
   dsimp only
-  rw [P.commitSplit, X86.Pilot.WitPModel.bind_assoc]
+  rw [X86.Pilot.Prove2Model.Callees.commit, X86.Pilot.WitPModel.bind_assoc]
   -- the commitment
   rcases phase_match (P.commit E) hfuel hr1 (by rw [hg1]; rfl) (Nat.zero_le _) with
     ⟨hx, hy⟩ | ⟨u2, s2, a2, b2, σ₂, n2, hx, hy, hr2, hg2, hq2, ht2⟩
@@ -460,9 +453,21 @@ theorem prove_agree {D : Deps} {G : Guest} (P : ProvePhases D G) (hints : List S
     simp only [proveM, hr, not_false_eq_true, ↓reduceIte]
     rfl
 
-/-- **`ProveObl` from the phases**, for any record whose `prove` is the model. -/
-theorem proveObl_of {D : Deps} {G : Guest} (hP : Nonempty (ProvePhases D G)) {F : Fns}
-    (hF : F.prove = X86.Model.LeanVmCore.Prover.prove D) : ProveObl F G := by
+/-- **O1**: the Merkle openings, as `ProveObl.openings`. -/
+def OpeningsObl (D : Deps) (G : Guest) : Prop :=
+  ∀ hints pi rate s w t pv p, Honest hints pi s w → guestExecution guestProgram s w = .ok t →
+    X86.Model.LeanVmCore.Prover.prove D G hints pi rate = some pv → guestProof s t rate = some p →
+    pv.phases.map (·.map X86Bridge.Wire.openingOf) = p.openings
+
+/-- **O3**: the paths' shape, as `ProveObl.shape`. -/
+def ShapeObl (D : Deps) (G : Guest) : Prop :=
+  ∀ hints pi rate pv, X86.Model.LeanVmCore.Prover.prove D G hints pi rate = some pv →
+    (∀ ph ∈ pv.phases, ∀ q ∈ ph, (ph.head?.map fun r => r.sibs.length).getD 0 ≤ q.sibs.length) ∧
+      ∀ ph ∈ pv.phases, ∀ q ∈ ph, ∀ s ∈ q.sibs, s.length = 32
+
+/-- **`ProveObl` from the phases** and O1, O3, for any record whose `prove` is the model. -/
+theorem proveObl_of {D : Deps} {G : Guest} (hP : Nonempty (ProvePhases D G)) (hO : OpeningsObl D G)
+    (hS : ShapeObl D G) {F : Fns} (hF : F.prove = X86.Model.LeanVmCore.Prover.prove D) : ProveObl F G := by
   obtain ⟨P⟩ := hP
   refine ⟨fun hints pi rate s w hH err herr => ?_, fun hints pi rate s w t hH hx => ?_,
     fun hints pi rate s w t pv p hH hx hpv hp => ?_, fun hints pi rate s w t pv p hH hx hpv hp => ?_,
@@ -500,9 +505,9 @@ theorem proveObl_of {D : Deps} {G : Guest} (hP : Nonempty (ProvePhases D G)) {F 
       rw [List.map_map]
       rfl
   · rw [hF] at hpv
-    exact P.openings hints pi rate s w t pv p hH hx hpv hp
+    exact hO hints pi rate s w t pv p hH hx hpv hp
   · rw [hF] at hpv
-    exact P.shape hints pi rate pv hpv
+    exact hS hints pi rate pv hpv
 
 end X86Bridge.Pin
 

@@ -29,12 +29,13 @@ def childStmt (table : Array K) (ch : AggregateClaims × AggregateProof) : NodeS
     Batch.claimFromSums ch.2.bytecodePoint (Batch.bytecodeSums table ch.2.bytecodePoint)⟩
 
 /-- **The model's child task is `formal/`'s**, given the child's statement's digest as elements: on a child `aggregate`
-builds (`childOf`), the task returns the fresh point and the hints `childHints` (`ret`); on a child whose point has the
+builds (`childOf`) from a proof whose Merkle siblings are 32 bytes each (`SibsW`, as the decoder reads them), the
+task returns the fresh point and the hints `childHints` (`ret`); on a child whose point has the
 table's variables, it returns only where `childOf` accepts the child (`acc`). -/
 structure WitCPin (F : Fns) (bytecode : List K) (table : Array K) (seed : Digest) (nT : ℕ) (iv : List UInt8)
     (kb : ℕ) : Prop where
   ret : ∀ (cl : AggregateClaims) (q : X86.Pilot.FvPModel.ProofW) (pi : List X86.Model.V)
-    (x : Child × Array E × Array E),
+    (x : Child × Array E × Array E), SibsW (proofV q) →
     childOf bytecode table seed (cl, (EndDecode.proofOf q).toProof) = .ok x →
     eV pi = digestCells (statementDigest seed x.1.statement) →
     ∃ pt hs, F.witC nT iv kb pi (proofV q) = some (pt, hs) ∧ pt.map vE = x.1.freshClaim.bytecodePoint ∧
@@ -79,7 +80,8 @@ theorem witc_fields {F : Fns} {c : X86.Pilot.FvPModel.CompiledV} {i : X86.Pilot.
   have hpr : (nodeIn (X86.Pilot.FvPModel.progOf c) i).proofs.getD k ⟨[], []⟩ = proofV i.children[k].2 := by
     simp [nodeIn, List.getD_eq_getElem?_getD, hki]
   rw [hpr] at a
-  obtain ⟨pt, hs, hw, hp, hlp, hh⟩ := hW.ret _ _ _ _ hco (hpis k hk)
+  have hsb : SibsW (proofV i.children[k].2) := hpr ▸ R.sibs k
+  obtain ⟨pt, hs, hw, hp, hlp, hh⟩ := hW.ret _ _ _ _ hsb hco (hpis k hk)
   rw [hw] at a
   have e := Option.some.inj a
   rw [List.getD_eq_getElem _ _ (by omega), ← e]

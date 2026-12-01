@@ -9,9 +9,9 @@ public import LeanVM.Protocol.Extraction.Run
 /-!
 # P2: `ProvePhases.run`, and the sizes P5 and P7 read
 
-Where the layout callees are the model (`Layout.LayoutIs`) and the executor's sizes are `formal/`'s run's
-(`ExecSizes`, P1's obligation), `run_of` is `ProvePhases.run`: the model's checks pass and its `mu` exceeds `30`
-exactly where `witness?` fails, by the committed size (`mu_gt_iff`). On a node's run (`Env`): `logMem_env`
+The layout callees are the model (`Callees.layoutOf` is `Layout.layoutOf`). Where the executor's sizes are
+`formal/`'s run's (`ExecSizes`, P1's obligation), `run_of` is `ProvePhases.run`: the model's checks pass and its `mu`
+exceeds `30` exactly where `witness?` fails, by the committed size (`mu_gt_iff`). On a node's run (`Env`): `logMem_env`
 (`E.logMem = E.W.layout.logMemory`), `rows_env` (the layout's six row counts are `E.W.rows`), so `annV_env` is
 `ProvePhases.annV`; `mu_env` is `OodFacts.mu`.
 
@@ -29,7 +29,8 @@ open LeanVM.Guest LeanVM.Node
 open X86.Pilot.NodeAggModel (Guest)
 open X86.Pilot.Prove2Model (rowCounts IsPow2)
 open X86.Model.LeanVmCore.Prover (Deps piPair)
-open X86.Model.LeanVmCore.Layout (layoutOf LayoutIs)
+open X86.Model.LeanVmCore.Layout (layoutOf)
+open X86.Pilot.Prove2Model.Callees (mu_layoutOf rows_layoutOf)
 open X86Bridge.Wit (Honest)
 
 /-! ## `formal/`: the executor's step count -/
@@ -267,7 +268,7 @@ theorem ops_guest :
   rw [List.length_map, X86Bridge.GuestProgram.cvOf_ops_length, hn, guest_logSize]
 
 /-- **P2: `ProvePhases.run`.** -/
-theorem run_of {D : Deps} {G : Guest} (hL : LayoutIs D.C) (hX : ExecSizes D G)
+theorem run_of {D : Deps} {G : Guest} (hX : ExecSizes D G)
     (hG : G.ops.length = 2 ^ guestProgram.logSize) :
     ∀ hints pi rate s w t, Honest hints pi s w → guestExecution guestProgram s w = .ok t →
       1 ≤ rate ∧ rate ≤ 4 → ∃ e, D.C.exec (D.inV G hints) (piPair pi) = some e ∧ D.C.unread e = [] ∧
@@ -285,7 +286,7 @@ theorem run_of {D : Deps} {G : Guest} (hL : LayoutIs D.C) (hX : ExecSizes D G)
     (LeanVM.Protocol.Halting.boundaryOK_iff _ t).mpr hv.1
   have hlb : guestProgram.logSize ≤ 30 := by rw [guest_logSize]; decide
   refine ⟨e, hex, hun, hmem ▸ isPow2_two_pow _, hG ▸ isPow2_two_pow _, ?_⟩
-  rw [witness_none_iff hb hr guest_bytecode_len hlb hκ hle, hL.mu, hmem, Nat.log2_two_pow, hG,
+  rw [witness_none_iff hb hr guest_bytecode_len hlb hκ hle, mu_layoutOf, hmem, Nat.log2_two_pow, hG,
     Nat.log2_two_pow, hrows steps hr]
   unfold opRows at hle ⊢
   rw [mu_gt_iff hlb hκ.2 hle, committedSizeOf_sizeS]
@@ -313,31 +314,31 @@ theorem logMem_env {D : Deps} {G : Guest} (hX : ExecSizes D G) (E : Env D G) :
   rw [hmem, Nat.log2_two_pow, hlm]
 
 /-- **The layout's six row counts** are the witness's. -/
-theorem rows_env {D : Deps} {G : Guest} (hL : LayoutIs D.C) (hX : ExecSizes D G) (E : Env D G) :
+theorem rows_env {D : Deps} {G : Guest} (hX : ExecSizes D G) (E : Env D G) :
     (List.range 6).map (fun t => (D.C.rows E.la).getD t 0) = E.W.rows := by
   obtain ⟨steps, -, hrows, -, hw⟩ := env_sizes hX E
   unfold Env.la
-  rw [hL.rows, hw]
+  rw [rows_layoutOf, hw]
   show (List.range 6).map (fun t => ((List.range 6).map ((rowCounts (D.C.rowLens E.e)).getD · 0)).getD t 0) = _
   rw [hrows]
   rfl
 
 /-- **The layout's `mu`** is the witness's stack log-size (`OodFacts.mu`). -/
-theorem mu_env {D : Deps} {G : Guest} (hL : LayoutIs D.C) (hX : ExecSizes D G)
+theorem mu_env {D : Deps} {G : Guest} (hX : ExecSizes D G)
     (hG : G.ops.length = 2 ^ guestProgram.logSize) (E : Env D G) : D.C.mu E.la = E.W.layout.stackLog := by
   obtain ⟨steps, hmem, hrows, hb, -⟩ := env_sizes hX E
   have hlog : E.logMem = E.t.logMemorySize := by
     show Nat.log2 (D.C.memLen E.e) = _
     rw [hmem, Nat.log2_two_pow]
   unfold Env.la
-  rw [hL.mu, hG, Nat.log2_two_pow, hlog, hrows]
+  rw [mu_layoutOf, hG, Nat.log2_two_pow, hlog, hrows]
   exact (layoutOf_pin guest_bytecode_len hb).1
 
 /-- **P5: `ProvePhases.annV`**, from the executor's sizes and the model's layout. -/
-theorem annV_env {D : Deps} {G : Guest} (hL : LayoutIs D.C) (hX : ExecSizes D G) (E : Env D G) :
+theorem annV_env {D : Deps} {G : Guest} (hX : ExecSizes D G) (E : Env D G) :
     (X86.Pilot.Prove2Model.announce E.logMem (D.C.rows E.la) E.rate).map X86Bridge.BatchAD.vE =
       E.W.announce E.rate :=
-  annV_of E (logMem_env hX E) (rows_env hL hX E)
+  annV_of E (logMem_env hX E) (rows_env hX E)
 
 end X86Bridge.Pin
 

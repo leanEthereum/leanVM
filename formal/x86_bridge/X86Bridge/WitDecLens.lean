@@ -6,7 +6,8 @@ public import X86Bridge.EndDecode
 # The decoded input's byte lengths
 
 A decoded signer's key and message are 32 bytes and its signature `2404` (leanXMSS) or `7740` (leanSPHINCS) bytes, and
-a child's claims are 32-byte keys and messages (`decode_claims` cuts `count * 64` bytes into 64-byte pairs).
+a child's claims are 32-byte keys and messages (`decode_claims` cuts `count * 64` bytes into 64-byte pairs), and every
+Merkle sibling of a child's proof is 32 bytes (`items::<32>`, `ProofSibs`).
 -/
 
 @[expose] public section
@@ -106,12 +107,68 @@ theorem childW_lens {vars : ℕ} {r : List UInt8} {x : ClaimsW × ProofW} {r' : 
       rw [← h.1]
       exact claimsFromBytesW_lens h2
 
+/-- `items::<N>()`'s chunks are `N` bytes each. -/
+theorem itemsW_lens {N : ℕ} {r : List UInt8} {l : List (List UInt8)} {r' : List UInt8}
+    (h : (itemsW N).run r = some (l, r')) : ∀ c ∈ l, c.length = N := by
+  simp only [itemsW, StateT.run_bind, bindO_iff, StateT.run_pure, Option.pure_def, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨p1, _, p2, h2, h⟩ := h
+  rw [← h.1]
+  exact chunksW_length N p1.1 p2.1 (takeW_len h2)
+
+/-- **Every Merkle sibling of a proof is 32 bytes.** -/
+def ProofSibs (p : ProofW) : Prop := ∀ ph ∈ p.openings, ∀ q ∈ ph, ∀ s ∈ q.siblings, s.length = 32
+
+theorem pathW_sibs {r : List UInt8} {q : PathW} {r' : List UInt8} (h : pathW.run r = some (q, r')) :
+    ∀ s ∈ q.siblings, s.length = 32 := by
+  simp only [pathW, StateT.run_bind, bindO_iff, StateT.run_pure, Option.pure_def, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨_, -, _, -, p3, h3, h⟩ := h
+  rw [← h.1]
+  exact itemsW_lens h3
+
+theorem openingsW_sibs {r : List UInt8} {l : List (List PathW)} {r' : List UInt8}
+    (h : openingsW.run r = some (l, r')) : ∀ ph ∈ l, ∀ q ∈ ph, ∀ s ∈ q.siblings, s.length = 32 := by
+  simp only [openingsW, StateT.run_bind, bindO_iff] at h
+  obtain ⟨p1, -, h⟩ := h
+  refine loopW_forall (fun ph => ∀ q ∈ ph, ∀ s ∈ q.siblings, s.length = 32) _ (fun r0 x r0' hx => ?_)
+    _ [] _ l r' h (fun x hx => absurd hx List.not_mem_nil)
+  simp only [StateT.run_bind, bindO_iff] at hx
+  obtain ⟨p2, -, hx⟩ := hx
+  exact loopW_forall (fun q => ∀ s ∈ q.siblings, s.length = 32) pathW (fun _ _ _ hq => pathW_sibs hq) _ [] _ x r0'
+    hx (fun x hx => absurd hx List.not_mem_nil)
+
+theorem proofW_sibs {vars : ℕ} {r : List UInt8} {p : ProofW} {r' : List UInt8}
+    (h : (proofW vars).run r = some (p, r')) : ProofSibs p := by
+  simp only [proofW, StateT.run_bind, bindO_iff] at h
+  obtain ⟨_, -, _, -, p3, h3, h⟩ := h
+  split at h
+  · simp only [StateT.run_pure, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
+    rw [← h.1]
+    exact openingsW_sibs h3
+  · exact absurd h (by simp)
+
+theorem childW_sibs {vars : ℕ} {r : List UInt8} {x : ClaimsW × ProofW} {r' : List UInt8}
+    (h : (childW vars).run r = some (x, r')) : ProofSibs x.2 := by
+  simp only [childW, StateT.run_bind, bindO_iff] at h
+  obtain ⟨p1, h1, h⟩ := h
+  cases h2 : claimsFromBytesW p1.1 with
+  | none => simp [h2] at h
+  | some cl =>
+    cases h3 : (proofW vars).run p1.2 with
+    | none => simp [h2, h3] at h
+    | some p3 =>
+      simp [h2, h3] at h
+      rw [← h.1]
+      exact proofW_sibs h3
+
 /-- **The decoded input's lengths.** -/
 structure DecLens (i : InputW) : Prop where
   xmss : ∀ s ∈ i.xmss, SigLens 2404 s
   sphincs : ∀ s ∈ i.sphincs, SigLens 7740 s
   childX : ∀ c ∈ i.children, ∀ p ∈ c.1.xmss, ClLens p
   childS : ∀ c ∈ i.children, ∀ p ∈ c.1.sphincs, ClLens p
+  childP : ∀ c ∈ i.children, ProofSibs c.2
 
 theorem decodeW_lens {vars : ℕ} {input : List UInt8} {i : InputW} (h : decodeW vars input = some i) : DecLens i := by
   unfold decodeW at h
@@ -128,7 +185,7 @@ theorem decodeW_lens {vars : ℕ} {input : List UInt8} {i : InputW} (h : decodeW
         Prod.mk.injEq] at h0
       obtain ⟨a1, -, a2, h2, a3, h3, a4, h4, h⟩ := h0
       rw [← h.1]
-      refine ⟨signersW_lens _ h3, signersW_lens _ h4, fun c hc => ?_, fun c hc => ?_⟩
+      refine ⟨signersW_lens _ h3, signersW_lens _ h4, fun c hc => ?_, fun c hc => ?_, fun c hc => ?_⟩
       · simp only [childrenW, StateT.run_bind, bindO_iff] at h2
         obtain ⟨q1, -, h2⟩ := h2
         exact (loopW_forall (fun x => (∀ c ∈ x.1.xmss, ClLens c) ∧ ∀ c ∈ x.1.sphincs, ClLens c) (childW vars)
@@ -137,6 +194,10 @@ theorem decodeW_lens {vars : ℕ} {input : List UInt8} {i : InputW} (h : decodeW
         obtain ⟨q1, -, h2⟩ := h2
         exact (loopW_forall (fun x => (∀ c ∈ x.1.xmss, ClLens c) ∧ ∀ c ∈ x.1.sphincs, ClLens c) (childW vars)
           (fun _ _ _ => childW_lens) _ [] _ _ _ h2 (fun x hx => absurd hx List.not_mem_nil) c hc).2
+      · simp only [childrenW, StateT.run_bind, bindO_iff] at h2
+        obtain ⟨q1, -, h2⟩ := h2
+        exact loopW_forall (fun x => ProofSibs x.2) (childW vars) (fun _ _ _ => childW_sibs) _ [] _ _ _ h2
+          (fun x hx => absurd hx List.not_mem_nil) c hc
 
 end X86Bridge.Decode
 

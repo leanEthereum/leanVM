@@ -10,7 +10,7 @@ public import LeanVM.Protocol.Whir.Complete.Opening
 words `(w0, w1)`, `(w2, w3)` as two scalars (`hashToScalars`), beside `formal/`'s `commitStack` (the verifier reads
 commitment `0` at level 0's height `μ - 6 + R`) and `Script.commitS` of the stack's level-0 word.
 
-`commitMOf root` is that move for a model `root` of `whir::commit`'s root (the planned `Callees.root`). `commit_match`
+`commitMOf root` is that move for a model `root` of `whir::commit`'s root (`Callees.root`). `commit_match`
 proves `ProvePhases.commit` for it from the root's pin (`RootOk`: its words are the lanes of `formal/`'s tree root,
 P6a and P6b) and the announced bound on the stack (`annRet_stackLog`); the rate and the lower bound are the node's.
 -/
@@ -38,7 +38,7 @@ def stackHeight (mu rate : Nat) : Nat := mu - 6 + rate
 def stackRoot (mu rate : Nat) (stack : Array K) : Digest :=
   (Id.run (buildTreeM kf (stackHeight mu rate) (stackWordFast mu rate stack))).root
 
-/-- **`add_root` of `whir::commit`'s root**, `root` its model: `ProvePhases.commitM` once `Callees` holds `root`. -/
+/-- **`add_root` of `whir::commit`'s root**, `root` its model: `Callees.commit`'s first move. -/
 def commitMOf {C : Callees} (root : C.Wt → Nat → Nat → Hash) (w : C.Wt) (mu r : Nat) : Mv Unit :=
   Mv.sendAll (hashToScalars (root w mu r))
 
@@ -64,7 +64,7 @@ theorem vE_root1 {h : Hash} {d : Digest} (hr : RootOk h d) :
   rw [BatchAD.vE_pair, X86Bridge.Hash.eOf, hr 2 (by decide), hr 3 (by decide)]
   rfl
 
-/-- **P6c** (`ProvePhases.commit` at `commitM := commitMOf root`): the root's two scalars beside the commitment,
+/-- **P6c** (`ProvePhases.commit` at `root := Callees.root`): the root's two scalars beside the commitment,
 given the root's pin and `stackLog ≤ maxLogStack` (`annRet_stackLog (P.annRet E)`). -/
 theorem commit_match {D : Deps} {G : Guest} (root : D.C.Wt → Nat → Nat → Hash) (En : Env D G)
     (small : En.W.layout.stackLog ≤ Whir.maxLogStack)

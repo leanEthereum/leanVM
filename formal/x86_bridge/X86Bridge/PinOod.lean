@@ -9,10 +9,10 @@ public import X86.Model.Pcs.StackOpen
 `pcs::commit` after its root (`StackOpen.ood`): a grind of `OOD_GRINDING_BITS`, `low_point = sample_vec(log_n)`,
 `add_scalar(eq_sums(&low_point, &[stack])[0])`, the `Committed` of the point; `formal/`'s `readOod` beside `oodFast`.
 
-`ProvePhases.oodM` is abstract, as `Callees.commit` is. The concrete one (`oodMOf`) reads what `Callees` does not
-hold (`OodDeps`): `w.q`, `eq_sums`' model and `Committed`'s constructor. `ood_match` proves the field for it, at
-`cmR := cmRel`, from `eq_sums`' pin (`EqSumsOk`) and the node's facts `OodFacts` (P3: `mu` is the stack's variables;
-P4: `formal/`'s stack is `w.q` zero-padded).
+`oodMOf O` is that program over `OodDeps` (`w.q`, `eq_sums`' model, `Committed`'s constructor); `Callees.commit`'s
+rest is it at `oodDeps C` (`Callees.q`, `Multilinear.eqSums`, `Callees.cmOf`). `ood_match` proves
+`ProvePhases.ood` for it, at `cmR := cmRel`, from `eq_sums`' pin (`EqSumsOk`) and the node's facts `OodFacts` (P3:
+`mu` is the stack's variables; P4: `formal/`'s stack is `w.q` zero-padded).
 
 `cmRel`, what P12 and P13 read: the commitment is `cmOf` at a point `z` of the stack's variables, the script's sample is
 `z` and the stack's multilinear at `z`, the verifier's claim is `eq(z, .)` with that value.
@@ -30,7 +30,7 @@ open X86.Pilot.Prove2Model (Callees)
 open X86.Model.LeanVmCore.Prover (Deps)
 open X86Bridge.BatchAD (vE)
 
-/-! ## The concrete `oodM` -/
+/-! ## The out-of-domain sample -/
 
 /-- **What `commit`'s out-of-domain sample reads besides `Callees`**: `w.q`, `eq_sums`' model, and `Committed` of the
 witness, `log_n`, the rate and the point. -/
@@ -39,9 +39,12 @@ structure OodDeps (C : Callees) where
   eqSums : List X86.Model.V → List (List (BitVec 64)) → List X86.Model.V
   cmOf : C.Wt → Nat → Nat → List X86.Model.V → C.Cm
 
-/-- `ProvePhases.oodM` for `O`. -/
+/-- `commit`'s out-of-domain sample for `O`. -/
 def oodMOf {C : Callees} (O : OodDeps C) (w : C.Wt) (mu r : Nat) : Mv C.Cm :=
   X86.Model.Pcs.StackOpen.ood O.eqSums (O.cmOf w mu r) (O.q w) mu
+
+/-- What `Callees.commit` reads: `Callees.q`, `eq_sums`' model, `Callees.cmOf`. -/
+def oodDeps (C : Callees) : OodDeps C := ⟨C.q, X86.Model.Primitives.Multilinear.eqSums, C.cmOf⟩
 
 /-- A column's first `2^n` words as `K`, zero past its end. -/
 def padK (col : List (BitVec 64)) (n : Nat) : Array K := Array.ofFn (n := 2 ^ n) fun j => BF64.ofBitVec (col.getD j 0)
@@ -103,20 +106,21 @@ theorem stackLog_pos {D : Deps} {G : Guest} (En : Env D G) : 0 < En.W.layout.sta
 
 /-! ## The announcement bounds the stack -/
 
-theorem readsTo_bind {α γ : Type} {k : α → VerifierProgram γ} {a : γ} : ∀ (P : VerifierProgram α) (xs : List E),
+theorem readsTo_split {α γ : Type} {k : α → VerifierProgram γ} {a : γ} :
+    ∀ (P : VerifierProgram α) (xs : List E),
     ReadsTo (P >>= k) xs a → ∃ ys zs b, xs = ys ++ zs ∧ ReadsTo P ys b ∧ ReadsTo (k b) zs a
   | .ret b, xs, h => ⟨[], xs, b, rfl, rfl, h⟩
   | .fail, xs, h => by cases xs <;> exact absurd h id
   | .read _, [], h => absurd h id
   | .read k', x :: xs, h => by
-    obtain ⟨ys, zs, b, e, h1, h2⟩ := readsTo_bind (k' x) xs h
+    obtain ⟨ys, zs, b, e, h1, h2⟩ := readsTo_split (k' x) xs h
     exact ⟨x :: ys, zs, b, by rw [e]; rfl, h1, h2⟩
   | .sample _, xs, h => by cases xs <;> exact absurd h id
   | .grind _ _, xs, h => by cases xs <;> exact absurd h id
   | .commit _ _ _, xs, h => by cases xs <;> exact absurd h id
   | .query _ _ _, xs, h => by cases xs <;> exact absurd h id
 
-theorem readsTo_require {c : Prop} [Decidable c] {xs : List E} {b : Unit}
+theorem require_of_readsTo {c : Prop} [Decidable c] {xs : List E} {b : Unit}
     (h : ReadsTo (VerifierProgram.require c) xs b) : c := by
   unfold VerifierProgram.require at h
   split at h
@@ -132,15 +136,15 @@ theorem readsTo_ret {γ : Type} {x a : γ} {xs : List E} (h : ReadsTo (VerifierP
 theorem annRet_stackLog {bc : List K} {xs : List E} {L : Verifier.Layout} {r : Nat}
     (h : ReadsTo (readAnnouncedSizes bc) xs (L, r)) : L.stackLog ≤ Whir.maxLogStack := by
   unfold readAnnouncedSizes at h
-  obtain ⟨_, _, _, _, _, h1⟩ := readsTo_bind _ _ h
-  obtain ⟨_, _, _, _, _, h2⟩ := readsTo_bind _ _ h1
-  obtain ⟨_, _, _, _, _, h3⟩ := readsTo_bind _ _ h2
-  obtain ⟨_, _, lay, _, _, h4⟩ := readsTo_bind _ _ h3
-  obtain ⟨_, _, _, _, hr, h5⟩ := readsTo_bind _ _ h4
+  obtain ⟨_, _, _, _, _, h1⟩ := readsTo_split _ _ h
+  obtain ⟨_, _, _, _, _, h2⟩ := readsTo_split _ _ h1
+  obtain ⟨_, _, _, _, _, h3⟩ := readsTo_split _ _ h2
+  obtain ⟨_, _, lay, _, _, h4⟩ := readsTo_split _ _ h3
+  obtain ⟨_, _, _, _, hr, h5⟩ := readsTo_split _ _ h4
   have e := readsTo_ret h5
   rw [Prod.mk.injEq] at e
   rw [← e.1]
-  exact (readsTo_require hr).2
+  exact (require_of_readsTo hr).2
 
 /-! ## Samples -/
 
@@ -198,7 +202,7 @@ theorem readOod_eq (n : Nat) : readOod n = .grind 15 ((VerifierProgram.sampleCha
 theorem oodFast_eq (n : Nat) (stack : Array K) : oodFast n stack = .grind false ((Script.sampleN n).bind fun z =>
     .send (mleK stack z) (.ret (z, mleK stack z))) := rfl
 
-/-- **P7** (`ProvePhases.ood` at `oodM := oodMOf O`, `cmR := cmRel O`). -/
+/-- **P7** (`ProvePhases.ood` at `O := oodDeps D.C`, `cmR := cmRel O`). -/
 theorem ood_match {D : Deps} {G : Guest} (O : OodDeps D.C) (hes : EqSumsOk O.eqSums) (En : Env D G)
     (hf : OodFacts O En) :
     Match (fun cm ood oodS nt => cmRel O En cm ood oodS ∧ 1 ≤ nt) 1 false
