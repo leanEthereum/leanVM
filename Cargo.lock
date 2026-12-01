@@ -19,6 +19,7 @@ dependencies = [
  "stable_primitives",
  "tracing",
  "verifier",
+ "zkdsl",
  "zkdsl_compiler",
 ]
 
@@ -852,7 +853,6 @@ dependencies = [
  "stable_lean_vm_core",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -1047,7 +1047,6 @@ dependencies = [
  "stable_primitives",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -1317,6 +1316,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "zkdsl"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "stable_lean_vm_core",
+ "stable_primitives",
+ "verifier",
 ]
 
 [[package]]

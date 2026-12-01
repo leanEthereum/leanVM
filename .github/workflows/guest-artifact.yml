@@ -1,0 +1,35 @@
+name: Guest artifact
+
+# The guest the prover loads (`guests/lean_ethereum.compiled`) is not committed: `crates/aggregation/build.rs` compiles
+# it (`formal/lean_vm/scripts/guest-artifact`, a bash script). Every workflow that builds `aggregation` calls this one
+# first and hands the upload `guest-artifact` to its jobs (`LEANVM_GUEST_ARTIFACT`), which then compile no guest: the
+# Windows ones could not run the script.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Pin the ISA, overriding `target-cpu=native` from the cargo configs, so a cached build (its proc
+# macros included) runs on any runner.
+env:
+  RUSTFLAGS: -C target-cpu=haswell
+
+jobs:
+  guest-artifact:
+    name: The compiled guest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: formal/lean_vm/scripts
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Compile the guest (guest-artifact)
+        run: formal/lean_vm/scripts/guest-artifact
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests/lean_ethereum.compiled
+          retention-days: 3

@@ -1,4 +1,4 @@
-import LeanVM.Guest.Data.Source
+import LeanVM.Frontend.Load
 import LeanVM.Generated
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Renumber
@@ -10,7 +10,7 @@ import LeanVM.Guest.Memory.SizeTotal
 
 `lake exe guest-memory` writes the kernel checks of `Memory.memF` (`Memory/MemCheck.lean`) on the
 guest's core IR (`coreProgram`, computed here as `guest-core` computes it:
-`Expand.expandProgram Data.guest`, renumbered), under `LeanVM/Guest/Memory/GuestMem*`:
+`Expand.expandProgram` of `Frontend.loadGuest`, renumbered), under `LeanVM/Guest/Memory/GuestMem*`:
 
 * `GuestMem/Data.lean`: `Data.takesT`, the arity of every function a `callIf` names, by index,
   and `temps{j}`, the temporaries of each function too large for one check;
@@ -270,7 +270,7 @@ def listLean (d : System.FilePath) : IO (List System.FilePath) := do
 
 def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
-  let program ← match Expand.expandProgram Data.guest with
+  let program ← match Expand.expandProgram (← LeanVM.Frontend.loadGuest) with
     | .ok fns => pure (fns.map Fn.renumber)
     | .error e => throw (IO.userError s!"expansion: {e}")
   if args.contains "--stats" then

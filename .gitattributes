@@ -1,0 +1,6 @@
+# The compiled guest records a digest of the guest's source bytes, and `unified_guest()` refuses an artefact whose
+# digest differs: a CRLF checkout (Windows) would make every artefact built on Linux stale. Its `compiler` line is a
+# digest of the compiler's sources (`crates/aggregation/inputs.rs`), which `build.rs` checks likewise.
+guests/*.py text eol=lf
+crates/zkdsl_compiler/** text eol=lf
+formal/lean_vm/scripts/rust-compile/** text eol=lf

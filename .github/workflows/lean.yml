@@ -25,19 +25,31 @@ env:
   LEAN_ABORT_ON_PANIC: "1"
 
 jobs:
+  # The compiled guest (`guests/lean_ethereum.compiled`, not committed), which `guest-export` reads to write the
+  # statement's bytecode (guest-artifact.yml, as in rust.yml).
+  guest-artifact:
+    uses: ./.github/workflows/guest-artifact.yml
+
   # The statement: definitions and end statements only (`Statement/`), what every other job proves, and the
   # `@[csimp]` lemmas of `fast_fields/`, which it requires.
   statement:
+    needs: guest-artifact
     runs-on: ubuntu-latest
+    env:
+      LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: formal/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The guest's bytecode (`Statement/Data`) is not committed: `guest-export` writes it from this
-      # repository's sources, as `regen-guest.sh`'s first step does, before the checks below read it.
+      # The guest's bytecode (`Statement/Data`) is not committed: `guest-export` writes it from the compiled
+      # guest just downloaded, as `regen-guest.sh`'s first step does, before the checks below read it.
       - name: Write the guest's bytecode (guest-export)
         working-directory: formal/lean_vm
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .

@@ -4,7 +4,7 @@
 #
 #   scripts/regen-guest.sh                 # write
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
-#   scripts/regen-guest.sh --from STEP     # resume at STEP: export core changes vt cert bridge core-mode memory res whir count tables decoder
+#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core changes vt cert bridge core-mode memory res whir count tables decoder
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
@@ -34,7 +34,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-steps=(export core changes vt cert bridge core-mode memory res whir count tables decoder)
+steps=(export programs core changes vt cert bridge core-mode memory res whir count tables decoder)
 case " ${steps[*]} " in *" $from "*) ;; *) echo "unknown step $from: one of ${steps[*]}" >&2; exit 2 ;; esac
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
@@ -69,6 +69,7 @@ in_place() {
 
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
+parts_programs=(programs) targets_programs=()
 parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
@@ -87,7 +88,7 @@ parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.Glob LeanVM.Guest.DecoderT
   LeanVM.Guest.Sites.Inventory)
 
 part_export() {
-  step "export: bytecode, source, programs (guest-export, from leanVM's sources)"
+  step "export: the compiled guest (guest-artifact), its bytecode (guest-export), source and programs (guest-source)"
   # The core IR before the change, for the `changes` step.
   # None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ]; then
@@ -98,10 +99,21 @@ part_export() {
       if [ -d LeanVM/Guest/Pack ]; then cp -R LeanVM/Guest/Pack .lake/guest-before/Pack; fi
     fi
   fi
+  # The guest compiled at its fixed point (`guests/lean_ethereum.compiled`), which guest-export then reads as the
+  # statement's program.
+  scripts/guest-artifact ${check[@]+"${check[@]}"}
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
   DBG_DISASM="$tmp/disasm.txt" capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
   # The statement's code against the Rust compiler's own disassembly, independently of the exporter.
   python3 -I scripts/guest-export/roundtrip.py . "$tmp/disasm.txt"
+  # The guest's source AST and constants and the compiler's test programs, as the Lean parser reads them.
+  gen guest-source
+}
+
+# The compiled test programs the Rust tests, the benchmark and the verifiers' fixtures load.
+part_programs() {
+  step "programs: the test programs compiled (scripts/rust-compile)"
+  capped scripts/target/release/rust-compile programs ../../crates/zkdsl/tests/compiled ${check[@]+"${check[@]}"}
 }
 
 part_core_ir() {
@@ -330,7 +342,7 @@ done
 # file (`pre`); then guest-core (`exes`), then guest-cert and guest-memory (`exes2`), while guest-core runs; then
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
-after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
+after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2) after_programs=(export)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)

@@ -4,7 +4,7 @@ import LeanVM.Guest.Limits
 import LeanVM.Guest.Interp
 import LeanVM.Guest.Renumber
 import LeanVM.Guest.Expand
-import LeanVM.Guest.Data.Source
+import LeanVM.Frontend.Load
 import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Code
 import LeanVM.Guest.B1.Da.DualMath
@@ -186,7 +186,7 @@ def main (args : List String) : IO UInt32 := do
   if paths.isEmpty || flags.any (· ∉ ["--no-rel", "--no-run"]) then
     IO.eprintln "usage: guest-diff [--no-rel] [--no-run] <case>..."
     return 2
-  let program ← match Expand.expandProgram Data.guest with
+  let program ← match Expand.expandProgram (← LeanVM.Frontend.loadGuest) with
     | .ok fns => pure (fns.map Core.Fn.renumber)
     | .error e => throw (IO.userError s!"expansion: {e}")
   let mut failed := false

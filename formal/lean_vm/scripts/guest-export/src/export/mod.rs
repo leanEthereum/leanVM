@@ -13,10 +13,10 @@ use verifier::E;
 
 pub mod advice;
 pub mod bytecode;
+pub mod config;
 pub mod guest_diff;
 pub mod manifest;
 pub mod node_vectors;
-pub mod source;
 
 /// A generated file: its path relative to `lean_vm/` and its text.
 pub struct File {
@@ -24,7 +24,7 @@ pub struct File {
     pub text: String,
 }
 
-/// The compiled guest at its self-consistent size.
+/// The compiled guest at its self-consistent size: the artefact `scripts/guest-artifact` wrote (`guests/lean_ethereum.compiled`).
 pub fn guest() -> &'static isa::CompiledProgram {
     unified_guest()
 }
@@ -34,13 +34,10 @@ pub fn placeholders() -> BTreeMap<String, String> {
     placeholder_map(guest().prog.len().trailing_zeros() as usize)
 }
 
-/// The guest's source text, as the crate's `guest.rs` includes it.
-pub const GUEST_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/aggregation/guests/lean_ethereum.py"));
-
 /// Every file this crate writes.
 pub fn all_files() -> Vec<File> {
     let mut files = bytecode::files(guest());
-    files.extend(source::files());
+    files.push(config::text_file(guest().prog.len().trailing_zeros() as usize));
     files.push(advice::file());
     files.extend(advice::data_files());
     files.push(manifest::file());

@@ -1,7 +1,7 @@
 use super::cells::{count, pack_16_bytes};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
-use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
+use super::guest::{ARTIFACT, GUEST_SOURCE, load, unified_guest};
 use super::hints::{FORGE, Forgery, Hints};
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
@@ -109,26 +109,6 @@ fn the_wire_layout_is_pinned() {
     // A count beyond the input, or beyond any input, fails whatever it claims.
     assert_eq!(decode(&[&le(3)[..], &bytes[8..]].concat()), None);
     assert_eq!(decode(&le(u64::MAX)), None);
-}
-
-/// The guest compiles to one program, always.
-///
-/// `unified_guest` finds a fixed point by compiling repeatedly and comparing
-/// the result's log size, so a compiler that read a hash seed would not just
-/// produce two incompatible transcripts, it could fail to converge at all.
-/// The small programs in `zkdsl_compiler`'s `determinism` suite pin the
-/// digests; this pins the one program large enough to hit every path that
-/// walks a map. A fixed `kbc` is enough: reproducibility does not depend on
-/// the size being the fixed point.
-#[test]
-fn guest_compiles_reproducibly() {
-    let (one, two) = (compile_guest(20), compile_guest(20));
-    assert_eq!(
-        format!("{:?}", one.prog),
-        format!("{:?}", two.prog),
-        "two compilations of the guest produced different bytecode, \
-             so the compiler is reading a hash seed"
-    );
 }
 
 /// Changing the guest must bump [`PROTOCOL_VERSION`].
@@ -898,4 +878,16 @@ fn malformed_raw_signatures_are_errors() {
             Some(AggregateError::InvalidSignature)
         );
     }
+}
+
+/// An artefact compiled from other placeholders than its own size's, or whose IV is not its bytecode's, is refused.
+#[test]
+fn a_stale_or_altered_artefact_is_refused() {
+    let (compiler, rest) = ARTIFACT.split_once('\n').unwrap();
+    let (input, rest) = rest.split_once('\n').unwrap();
+    let stale = format!("{compiler}\ninput {}\n{rest}", "0".repeat(64));
+    assert!(load(&stale).unwrap_err().starts_with("stale"));
+    let (iv, rest) = rest.split_once('\n').unwrap();
+    let altered = format!("{compiler}\n{input}\n{iv}\n{}", rest.replacen("\nX ", "\nM ", 1));
+    assert!(load(&altered).unwrap_err().contains("`iv`"));
 }

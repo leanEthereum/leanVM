@@ -13,11 +13,11 @@ section
 # The guest's generated data against the Rust's manifest
 
 `scripts/guest-export` writes the compiled guest (its code `Statement/Data/Bytecode*.lean`, its
-function table `LeanVM/Guest/Data/Functions.lean`), its source
-AST (`Data/Source.lean`) and constants (`Data/Consts.lean`), the compiler's test programs (`Programs.lean`) and what the Rust reports
-of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code
-length, the function count, the instructions of each opcode, the source's functions and constant
-arrays, the source's placeholders' log size.
+function table `LeanVM/Guest/Data/Functions.lean`) and what the Rust reports of the deployed guest
+(`Manifest.lean`); `lake exe guest-source` its source AST (`Data/Source.lean`) and constants
+(`Data/Consts.lean`) and the compiler's test programs (`Programs.lean`), as the Lean parser reads them.
+Recomputed here from the Lean data: the log size, the code length, the function count, the instructions
+of each opcode, the source's placeholders' log size.
 That `guestProgram` is the bytecode the Rust proves, every instruction, is
 `lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fiatShamirIv`).
 -/
@@ -50,9 +50,7 @@ def opcodeCounts : List Nat :=
 /- The source's placeholders are those of the bytecode's size. -/
 #guard bytecodeLog = logSize
 
-/- The guest's source: its functions, constant arrays, and `main` among them. -/
-#guard guest.funcs.length = Manifest.sourceFunctionCount
-#guard guest.constArrays.length = Manifest.constArrayCount
+/- The guest's source has a `main`. -/
 #guard guest.funcs.any (·.name == "main")
 
 /- The compiler's seventeen test programs. -/

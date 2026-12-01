@@ -1,0 +1,27 @@
+size 16
+main_frame 12
+F main 0 13
+S 2 10 0
+S 3 0 0
+S 4 68 0
+S 5 0 0
+S 7 3 0
+D 6 0 7 0
+S 8 0 0
+S 9 1 0
+D 9 0 2 0
+S 10 2 0
+D 10 0 7 0
+S 11 32768 0
+J 9 11 9
+H 1 print 2 y
+H 3 print 4 the product
+H 4 alloc 6 2
+H 6 print 7 b[1]
+L 0 4
+L 2 5
+L 4 7
+L 6 8
+L 7 10
+L 9 11
+L 11 12

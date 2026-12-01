@@ -1,4 +1,4 @@
-import LeanVM.Guest.Data.Source
+import LeanVM.Frontend.Load
 import LeanVM.Generated
 import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Code
@@ -3489,7 +3489,7 @@ def main (args : List String) : IO UInt32 := do
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2
-  let P ← match Expand.expandProgram Data.guest with
+  let P ← match Expand.expandProgram (← LeanVM.Frontend.loadGuest) with
     | .ok P => pure (P.map Core.Fn.renumber)
     | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
   -- `--windows [j]`: the soundness certificates only, each failing function (or function `j`'s
