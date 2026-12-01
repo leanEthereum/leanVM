@@ -11,6 +11,7 @@ public import LeanVM.Guest.Compiled.Cpl.Static
 public import LeanVM.Guest.Compiled.Piece.Layout
 public import LeanVM.Guest.Deployed.Data
 public import LeanVM.Guest.Deployed.Places
+public import LeanVM.Guest.PlaceCode
 
 /-!
 # The guest's placed functions
@@ -26,8 +27,8 @@ jump tables the entries before it leave, as the pieces place it (`placedLocsAt`'
 `Complete.noSelfCallB`, `Complete.tmpsApartB`, `Complete.alL`); the counts: `Complete.pmaxP` is
 the table's `pmax` and `Complete.armsP` its `arms`, keyed (counting arms apart) for the table's
 `armFn`, the arms' selectors distinct; and the places: the table of place codes
-(`Deployed.Places.rows`, `PlaceCode`) is the code of each value's place (`placesOk`), every place
-representable as a code.
+(`Deployed.Places.rows`) is the code of each value's place (`PlaceCode.codeOf`, `placesOk`), every
+place representable as a code.
 `cplOkAt i` runs the placement; `CplOkAll` says the test passes for every entry, which the kernel
 decides for runs of entries (`Eval/`).
 -/
@@ -56,15 +57,7 @@ def armsOf (i : ℕ) : List (ℕ × List (List ℕ)) := listElementOrDefault Dep
 def keyedOf (i : ℕ) : Bool := i + 1 == Deployed.Data.armFn
 
 /-- Function `i + 1`'s place codes (`Deployed.Places.rows`). -/
-def placesRow (i : ℕ) : List ℕ := Deployed.Places.rows.getD (i + 1) []
-
-/-- **The code of a place**, a 16-bit lane (`placeWith`): `0` for no place, the cell `n` as `n`,
-the cell `n` shifted by `g^e` as `2^15 + 2^11 * e + n`; none for cell `0`, a cell from `2^15` on,
-or a shifted cell from `2^11` on or by `g^16` or more. -/
-def codeOf : Option Loc → Option ℕ
-  | none => some 0
-  | some (.cell n) => if 0 < n ∧ n < 2 ^ 15 then some n else none
-  | some (.shifted n e) => if n < 2 ^ 11 ∧ e < 16 then some (2 ^ 15 + 2 ^ 11 * e + n) else none
+noncomputable def placesRow (i : ℕ) : List ℕ := Deployed.Places.rows.getD (i + 1) []
 
 /-- Every key of the trie of a value map is a value `⟨[], 0, k⟩`. -/
 noncomputable def keysNumbered (t : Trie (List (V × Loc))) : Bool :=

@@ -80,7 +80,7 @@ def pVs (vs : List V) : String := pList (vs.map pV)
 
 /-! Printers of `guest-pieces` (cli/GuestPieces.lean). -/
 
-def pStrs (ss : List String) : String := pList (ss.map String.quote)
+def pIds (fs : List FnId) : String := pList (fs.map toString)
 
 def pPair (x : Nat × Nat) : String := s!"({x.1}, {x.2})"
 
@@ -91,10 +91,10 @@ def pLoopInfo (li : LoopInfo) : String :=
 def pKVal : KVal → String
   | .frameSize => "KVal.frameSize"
   | .const a b => s!"(KVal.const {a} {b})"
-  | .entry f => s!"(KVal.entry {f.quote})"
+  | .entry f => s!"(KVal.entry {f})"
   | .endSentinel => "KVal.endSentinel"
   | .local i => s!"(KVal.local {i})"
-  | .at f i => s!"(KVal.at {f.quote} {i})"
+  | .at f i => s!"(KVal.at {f} {i})"
 
 def pMode : DerefMode → String
   | .cell => ".cell" | .pc => ".pc" | .fp => ".fp"
@@ -138,9 +138,9 @@ def pCount : LoopCount → String
 
 def pLHint : LHint → String
   | .nextFrameAddress => "LHint.nextFrameAddress"
-  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c.quote} {pCount n} {t})"
-  | .allocFrame p c => s!"(LHint.allocFrame {p} {c.quote})"
-  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {pStrs cs})"
+  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c} {pCount n} {t})"
+  | .allocFrame p c => s!"(LHint.allocFrame {p} {c})"
+  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {pIds cs})"
   | .resolved h => s!"(LHint.resolved {pRHint h})"
 
 def pHints (hs : List LHint) : String := pList (hs.map pLHint)
@@ -170,13 +170,13 @@ partial def pPStmt : PStmt → String
       s!"(PStmt.chain {pHints hs} {join} {x} {entry} {one} {sfp} {pNats firsts} " ++
       s!"{pList (stages.map fun st => pList (st.map fun a => pList (a.map pPStmt)))})"
   | .call hs c =>
-      s!"(PStmt.call {pHints hs} ⟨{c.callee.quote}, {c.nfp}, {c.entry}, {c.oc}, {pNats c.args}, " ++
+      s!"(PStmt.call {pHints hs} ⟨{c.callee}, {c.nfp}, {c.entry}, {c.oc}, {pNats c.args}, " ++
       s!"{pNats c.rets}, {pOpt pCount c.loop}, {c.tail}⟩)"
   | .loopNext hs callee nfp entry oc one args consts =>
-      s!"(PStmt.loopNext {pHints hs} {callee.quote} {nfp} {entry} {oc} {one} {pNats args} " ++
+      s!"(PStmt.loopNext {pHints hs} {callee} {nfp} {entry} {oc} {one} {pNats args} " ++
       s!"{pTriples consts})"
   | .dispatch hs callees nfp jc x entry one first args rets =>
-      s!"(PStmt.dispatch {pHints hs} {pStrs callees} {nfp} {jc} {x} {entry} {one} {first} {pNats args} {pNats rets})"
+      s!"(PStmt.dispatch {pHints hs} {pIds callees} {nfp} {jc} {x} {entry} {one} {first} {pNats args} {pNats rets})"
   | .ret hs one => s!"(PStmt.ret {pHints hs} {one})"
   | .halt hs one dest => s!"(PStmt.halt {pHints hs} {one} {dest})"
 
@@ -235,7 +235,7 @@ weights, and the proof of `partsOk [8] j pf{j}` from them. -/
 def placesParts (j : Nat) (tf : TracedFn) : List (Nat × String) × String := Id.run do
   let tfs := tfOf j
   let body := tf.core.body
-  let N := (LeanVM.Cost.Decoder.guestPlacesList.getD (j + 1) []).length
+  let N := tf.core.numbering.2.size
   let mut items : Array (Nat × String) := #[(1, s!"\n/-- The places of entry {j} are values `⟨[], 0, k⟩`. -/\ntheorem plk{j} : keysNumbered pf{j}.locs.t = true := by\n  decide +kernel\n\n/-- Entry {j}'s row of place codes. -/\ntheorem pln{j} : (placesRow {j}).length = {N} := by\n  decide +kernel\n\n/-- Entry {j}'s parameters have place codes. -/\ntheorem plp{j} : {tfs}.core.params.all (valBelow {N}) = true := by\n  decide +kernel\n")]
   let nc := (N + maxCodes - 1) / maxCodes
   for q in List.range nc do
@@ -289,7 +289,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) : Except String (List (Stri
     s := s'
   let segs := segsOf ws.toList
   let TL := Stmt.tmpsList body
-  let c : CplEval.BigC := ⟨tf.core.name, pf.locs, TL, if j = 0 then 0 else pf.fn.frameSize,
+  let c : CplEval.BigC := ⟨tf.core.id, pf.locs, TL, if j = 0 then 0 else pf.fn.frameSize,
     tf.core.params.length⟩
   let allVals := (tf.core.params ++ tf.trace.toList.flatMap fun e => match e with
     | .alloc vs _ => vs
@@ -394,7 +394,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) : Except String (List (Stri
   let tlDef := segs.zipIdx.foldr (fun (_, k) acc => s!"tl{j}_{k} ++ ({acc})") "[]"
   states := states ++ s!"\n/-- The temporaries of entry {j}. -/\ndata_lit TL{j} : List V := {tlDef}\n"
   states := states ++ s!"\n/-- The placed function of entry {j}. -/\nnoncomputable abbrev pf{j} : Placed := (placedOf {tfs} cut{j}_end).1\n"
-  states := states ++ s!"\n/-- What the run checks of entry {j} read. -/\nnoncomputable abbrev big{j} : BigC :=\n  ⟨{tfs}.core.name, pf{j}.locs, TL{j}, fsWant {j}, {tfs}.core.params.length⟩\n"
+  states := states ++ s!"\n/-- What the run checks of entry {j} read. -/\nnoncomputable abbrev big{j} : BigC :=\n  ⟨{tfs}.core.id, pf{j}.locs, TL{j}, fsWant {j}, {tfs}.core.params.length⟩\n"
   let ops := (blockOps pf.fn.body 0).toArray
   let TA := Complete.tmpCellSet pf.locs TL
   let tcells := TL.filterMap (Complete.cellP pf.locs ·)
@@ -538,11 +538,11 @@ def runThm (cutEntries : List Nat) (pls : List Placed) (sizes : Array Nat) (name
       s!"\ntheorem cplOkC_{a}_{q} : partsOk {g} {a} {pf} = true := by\n  decide +kernel\n") ++
       doc ++ s!"theorem cplOk_{a}_{b} : (List.range' {a} 1).all cplOkAt = true :=\n  range_one (f := cplOkAt) (cplOkAt_of_five (placedAt_cut cut{a}_walk cut{a}_tailOk cut{a}_head)\n    cplOkC_{a}_0 cplOkC_{a}_1 cplOkC_{a}_2 cplOkC_{a}_3 cplOkC_{a}_4)\n"
   else if b = a + 1 && n > maxDecl then
-    let pf := (pls[a]?).getD ⟨⟨"", [], 0⟩, {}⟩
+    let pf := (pls[a]?).getD ⟨⟨0, "", [], 0⟩, {}⟩
     let locs := (trieEntries pf.locs.t).flatten.map fun (v, l) => s!"({pV v}, {pLoc l})"
     chunkedDefs s!"The placed body of entry {a}." s!"plb{a}" "PStmt" (pf.fn.body.map pPStmt) ++
       chunkedDefs s!"The places of entry {a}." s!"pll{a}" "(V × Loc)" locs ++
-      s!"\n/-- Entry {a} placed. -/\nstate_lit plc{a} : Placed :=\n  \{ fn := \{ name := {tfOf a}.core.name, body := plb{a}, frameSize := {pf.fn.frameSize} },\n    locs := KMap.insertAll \{} pll{a} }\n" ++
+      s!"\n/-- Entry {a} placed. -/\nstate_lit plc{a} : Placed :=\n  \{ fn := \{ id := {tfOf a}.core.id, name := {tfOf a}.name, body := plb{a}, frameSize := {pf.fn.frameSize} },\n    locs := KMap.insertAll \{} pll{a} }\n" ++
       s!"\n/-- The placement of entry {a}. -/\nkernel_rfl place{a} : placedAt {a} = some plc{a}\n" ++
       s!"\ntheorem cplOkL_{a}_0 : partsOk [0, 1, 2] {a} plc{a} = true := by\n  decide +kernel\n\ntheorem cplOkL_{a}_1 : partsOk [3, 4, 5, 6, 7, 8] {a} plc{a} = true := by\n  decide +kernel\n" ++
       doc ++ s!"theorem cplOk_{a}_{b} : (List.range' {a} 1).all cplOkAt = true :=\n  range_one (f := cplOkAt) (cplOkAt_of_with_two place{a} cplOkL_{a}_0 cplOkL_{a}_1)\n"
@@ -560,7 +560,7 @@ def main (args : List String) : IO UInt32 := do
   let P ← input
   let (pls, _) ← orThrow (placeProgram P)
   let sizes := (pls.map fun pf => blockSize pf.fn.body).toArray
-  let names := (P.map (·.core.name)).toArray
+  let names := (P.map (·.name)).toArray
   let cutEntries := entriesOf names cutNames
   let bigEntries := entriesOf names bigNames
   if cutEntries.length != cutNames.length || bigEntries.length != bigNames.length then

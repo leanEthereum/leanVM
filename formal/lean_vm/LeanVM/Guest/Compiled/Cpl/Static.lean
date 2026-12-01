@@ -19,9 +19,7 @@ public import LeanVM.Core.Memory.Alloc
 # A placed function's static facts
 
 `staticOk loops tf pf n` tests the placed function `pf` of the traced function `tf` against the
-frame size `n`: `pf`'s frame size is `n`; `tf` is a loop helper by its name (`isLoopName`, which
-the back end reads) exactly when it is one by its body (`Fn.loop`, which the allocator reads); a
-registered loop helper's self pointer cell `2 + nargs` is in its frame and no temporary's cell; the
+frame size `n`: `pf`'s frame size is `n`; a registered loop helper's self pointer cell `2 + nargs` is in its frame and no temporary's cell; the
 parameters' cells are in the frame; parameter `k` is at cell `2 + k`; the values of every `return`
 are at the return cells, `2 + nargs + k`; every range check temporary of the body is at a cell of
 `[2, n)`, the temporaries at distinct cells; every frame run `frameAddr p (r :: rs)` of the body is
@@ -118,8 +116,8 @@ def cellFun (locs : VMap Loc) : List V → NMap V → Bool
 
 /-- **The static test of a placed function** against the frame size `n`. -/
 def staticOk (loops : Loops) (tf : TracedFn) (pf : Placed) (n : ℕ) : Bool :=
-  pf.fn.frameSize == n && isLoopName tf.core.name == tf.core.loop &&
-  (!(loops[tf.core.name]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) n) &&
+  pf.fn.frameSize == n &&
+  (!(loops[tf.core.id]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) n) &&
   Nat.ble (2 + tf.core.params.length) n &&
   withLocs pf.locs fun m =>
     consecFrom m tf.core.params 2 &&
@@ -128,16 +126,15 @@ def staticOk (loops : Loops) (tf : TracedFn) (pf : Placed) (n : ℕ) : Bool :=
       natsDistinct ((Stmt.tmpsList tf.core.body).map fun t => (Complete.cellP m t).getD 0) &&
       cellFun m (runVals (Lift.blockAtoms tf.core.body)) {} &&
       (cellSet m (Stmt.tmpsList tf.core.body)).t.seq fun tt =>
-        (!(loops[tf.core.name]?).any (·.registered) ||
+        (!(loops[tf.core.id]?).any (·.registered) ||
           !NMap.contains ⟨tt⟩ (2 + tf.core.params.length)) &&
         (Lift.blockAtoms tf.core.body).all (runOk m ⟨tt⟩ n)
 
 /-- **What the static test says.** -/
 structure StaticFacts (loops : Loops) (tf : TracedFn) (pf : Placed) (n : ℕ) : Prop where
   frame : pf.fn.frameSize = n
-  loop : isLoopName tf.core.name = tf.core.loop
-  self : Complete.registered loops tf.core.name → 2 + tf.core.params.length < n
-  selfTmp : Complete.registered loops tf.core.name → ∀ t ∈ Stmt.tmpsList tf.core.body,
+  self : Complete.registered loops tf.core.id → 2 + tf.core.params.length < n
+  selfTmp : Complete.registered loops tf.core.id → ∀ t ∈ Stmt.tmpsList tf.core.body,
     Complete.cellP pf.locs t ≠ some (2 + tf.core.params.length)
   paramsIn : 2 + tf.core.params.length ≤ n
   params : ∀ k (hk : k < tf.core.params.length), Complete.cellP pf.locs tf.core.params[k] = some (2 + k)
@@ -277,15 +274,14 @@ theorem staticOk_spec {loops : Loops} {tf : TracedFn} {pf : Placed} {n : ℕ}
   unfold staticOk at h
   rw [withLocs_eq, Trie.seq_eq] at h
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨hfs, hlp⟩, hself⟩, hpin⟩, ⟨⟨⟨⟨⟨hpar, hret⟩, hin⟩, hnd⟩, hfun⟩, hselfT, hrun⟩⟩ := h
+  obtain ⟨⟨⟨hfs, hself⟩, hpin⟩, ⟨⟨⟨⟨⟨hpar, hret⟩, hin⟩, hnd⟩, hfun⟩, hselfT, hrun⟩⟩ := h
   have hfs : pf.fn.frameSize = n := beq_iff_eq.mp hfs
-  have hlp : isLoopName tf.core.name = tf.core.loop := beq_iff_eq.mp hlp
-  have hself : Complete.registered loops tf.core.name → 2 + tf.core.params.length < n := by
+  have hself : Complete.registered loops tf.core.id → 2 + tf.core.params.length < n := by
     intro hr
     unfold Complete.registered at hr
     rw [hr] at hself
     simpa using hself
-  have hselfT : Complete.registered loops tf.core.name → ∀ t ∈ Stmt.tmpsList tf.core.body,
+  have hselfT : Complete.registered loops tf.core.id → ∀ t ∈ Stmt.tmpsList tf.core.body,
       Complete.cellP pf.locs t ≠ some (2 + tf.core.params.length) := by
     intro hr t ht he
     unfold Complete.registered at hr
@@ -304,7 +300,7 @@ theorem staticOk_spec {loops : Loops} {tf : TracedFn} {pf : Placed} {n : ℕ}
       rw [hc] at this
       simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
       exact ⟨c, rfl, this⟩
-  refine ⟨hfs, hlp, hself, hselfT, Nat.ble_eq.mp hpin,
+  refine ⟨hfs, hself, hselfT, Nat.ble_eq.mp hpin,
     fun k hk => by simpa [Nat.add_comm] using consecFrom_spec hpar k hk,
     fun vs hvs k hk => consecFrom_spec (List.all_eq_true.mp hret vs hvs) k hk, hin', ?_, ?_,
     fun v hv v' hv' c hc hc' => ((cellFun_spec hfun (by simp) v hv c hc).2 v' hv' hc').symm⟩
@@ -347,7 +343,7 @@ theorem seq_ret {o k : Out} {es : List Ev} {vs : List V} (h : o.seq k = .ret es 
   | stuck => cases h
 
 theorem pick_not_ret {σ : Val} {x : V} {args rets : List V} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
+    ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
   | [], _, h => by simp [pick] at h
   | f :: fs, j, h => by
     unfold pick at h
