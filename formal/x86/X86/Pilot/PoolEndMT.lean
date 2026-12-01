@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.PoolEndEnv
+public import X86.Pilot.PoolSegEnd
 public import X86.Pilot.PoolGate
 public import X86.Pilot.MTLiftS
 public import X86.Cfg.ConcLiftRNoAlloc
@@ -21,12 +22,16 @@ and the window apart from the pool's bytes (`usesFn`).
 **The contract** (`DispatchSpecMT O e D`): from thread 0 at `dispatch`'s entry with `Pre`, `MTEntry` and `MTInv`, the
 disciplined SC machine from any ghost with the owners between dispatches (`IdleOwn`: `POOL` `shared`, `NUM_THREADS`
 `ro`, each worker's bytes its own, every other byte of data memory thread 0's) inevitably reaches `dispatch`'s return
-(`MTPost`: `DispatchPostA` for the pool model keeping the entry's data memory and `fs`) with such a ghost again, or
-Abort. The pool moves the inputs to `ro` at its lock's acquisition and every movable byte back at its release.
-`mtInv_idleOwn`: such a ghost exists wherever `MTInv` holds. The families here do not
-allocate, so the lift runs with no allocator entry and asks no zero-sized-block fact (`EntryRX`).
-`dispatchSpecMT_end`: the binary meets it at `endOracle`, given stage 3's `PoolSegs`; `dispatchMT_tso`: the same on
-x86-TSO from the machine with empty buffers (`tsoReduction3`).
+(`MTPost`: `DispatchPostA` for the pool model keeping the entry's data memory and `fs`, its bytes the entry's or new)
+with such a ghost again, or Abort. The pool moves the inputs to `ro` at its lock's acquisition and every movable byte
+back at its release. `mtInv_idleOwn`: such a ghost exists wherever `MTInv` holds. The families here do not allocate,
+so the lift runs with no allocator entry and asks no zero-sized-block fact (`EntryRX`). `dispatchSpecMT_end`: the
+binary meets it at `endOracle`, given the statics at their addresses and the program's labels below `2^32`
+(`X86.End.Args`); `dispatchMT_tso`: the same on x86-TSO from the machine with empty buffers (`tsoReduction3`).
+
+**Thread 0's view** (`MTPost.view`): on bytes `V` of the entry's data memory outside the pool's, holding the footprint,
+`DispatchKit.Post` relates thread 0's views of `V` at the entry and the return, for a family reading the same at the
+view as at the machine (`SameFam`).
 -/
 
 namespace X86.Pilot.PoolEnd
@@ -59,9 +64,9 @@ theorem MTInv.staticsCtx {e : Env} {fs : BitVec 64} {σ : CState} (h : MTInv e f
 def mappedAt (σ : CState) (p : BitVec 64) : Prop := (σ.mem.get? p).isSome
 
 /-- **At `dispatch`'s return** from the entry `σ`, `t` with thread 0's `%fs` base `fs`: `DispatchPostA` for the pool
-model keeping the entry's data memory and `fs`. -/
+model keeping the entry's data memory and `fs`, its bytes the entry's or new. -/
 def MTPost (e : Env) (D : Nat) (F : Family) (σ : CState) (t : Thread) (fs : BitVec 64) (σ' : CState) : Prop :=
-  DispatchPostA (poolMA e (mappedAt σ) fs) (toConc F (dstate σ t)) (D + F.S) σ e.i0 t σ'
+  DispatchPostA (poolMA e (mappedAt σ) fs (usesFn e σ)) (toConc F (dstate σ t)) (D + F.S) σ e.i0 t σ'
 
 /-- **The owners between dispatches exist** where `MTInv` holds. -/
 theorem mtInv_idleOwn {e : Env} {fs : BitVec 64} {σ : CState} (h : MTInv e fs σ) : ∃ g, IdleOwn e σ g := by
@@ -79,7 +84,7 @@ theorem joined_of_concA {F : Family} {m m' : MachineData} (h : JoinedA (toConc F
 theorem MTInv.post {e : Env} {fs : BitVec 64} {σ σ' : CState} (h : MTInv e fs σ) {D : Nat} {F : Family}
     {t : Thread} (hp : MTPost e D F σ t fs σ') : MTInv e fs σ' := by
   obtain ⟨_, _, _, _, _, _, _, hI, -⟩ := hp
-  exact ⟨hI.1, fun p hb ↦ hI.2.1 p (h.poolMapped p hb), h.poolNum, hI.2.2, h.statics,
+  exact ⟨hI.1, fun p hb ↦ hI.2.1 p (h.poolMapped p hb), h.poolNum, hI.2.2.1, h.statics,
     fun p hp ↦ hI.2.1 p (h.errMapped p hp)⟩
 
 end
@@ -132,6 +137,81 @@ theorem mtInv_entry {T : Target} {stk : Nat} {img : List UInt8} {errno : BitVec 
 
 end
 
+/-! ## Thread 0's view -/
+
+/-- **A family reads the same at `m'` as at `m`**: its inputs, outputs and results. -/
+structure SameFam (F : Family) (m m' : MachineData) : Prop where
+  ro : F.ro m' = F.ro m
+  out : F.out m' = F.out m
+  post : F.post m' = F.post m
+
+theorem get_restrict_of {m : DataMem} {V : BitVec 64 → Prop} {p : BitVec 64} (h : V p) :
+    (restrictTo m V).get? p = m.get? p := by
+  rw [ExtHashMap.get?_eq_getElem?, ExtHashMap.get?_eq_getElem?]
+  exact getElem?_restrictTo_of h
+
+theorem get_restrict_not {m : DataMem} {V : BitVec 64 → Prop} {p : BitVec 64} (h : ¬ V p) :
+    (restrictTo m V).get? p = none := by
+  rw [ExtHashMap.get?_eq_getElem?]
+  exact getElem?_restrictTo_of_not h
+
+section
+variable [XHost]
+
+/-- **`DispatchKit.Post` on thread 0's view** of the bytes `V` (data memory outside the pool's bytes at the entry,
+holding the footprint), the family reading the same at the view as at the machine. -/
+theorem MTPost.view {e : Env} {D : Nat} {F : Family} {σ σ' : CState} {t : Thread} {fs : BitVec 64}
+    (hp : MTPost e D F σ t fs σ') (hP : Pre D F (dstate σ t)) {V : BitVec 64 → Prop}
+    (hV : ∀ p, V p → (σ.mem.get? p).isSome ∧ ¬ usesFn e σ p)
+    (hfp : ∀ p, F.ro (dstate σ t) p ∨ F.out (dstate σ t) 0 (nOf (dstate σ t)) p → V p)
+    (hF : SameFam F (dstate σ t) (tdata t (restrictTo σ.mem V))) :
+    ∃ t', σ'.threads e.i0 = some t' ∧
+      Post D F (tdata t (restrictTo σ.mem V)) (tdata t' (restrictTo σ'.mem V)) := by
+  obtain ⟨t', ht', -, -, -, hcs, hdf, hI, hJ, -, hfr⟩ := hp
+  refine ⟨t', ht', ?_, fun p hp' ↦ ?_, hcs, fun p hp' ↦ ?_, hdf⟩
+  · obtain ⟨ts, hts, hr⟩ := joined_of_concA hJ
+    refine ⟨ts, hts, fun r hrm ↦ ?_⟩
+    obtain ⟨m1, m1', hin, hout, hm⟩ := hr r hrm
+    have hse := hts.1 r hrm
+    have hfpr : ∀ p, F.ro (dstate σ t) p ∨ F.out (dstate σ t) r.1 r.2 p → V p := fun p hp' ↦
+      hfp p (hp'.imp_right fun ho ↦ (hP.sub r.1 r.2 p hse.1 hse.2 ho).1)
+    refine ⟨m1, m1', ⟨hin.data, hin.start, hin.stop, hin.stack, hin.align, hin.df, fun p hp' ↦ ?_,
+      fun p hw hp' ↦ ?_⟩, ⟨by rw [hF.post]; exact hout.1, fun p hp' ↦ hout.2.1 p ?_, hout.2.2⟩, fun p hp' ↦ ?_⟩
+    · rw [hF.ro, hF.out] at hp'
+      rw [hin.shared p hp']
+      exact (get_restrict_of (hfpr p hp')).symm
+    · rw [hF.ro, hF.out] at hp'
+      exact hin.apart p hw hp'
+    · unfold TaskW at hp' ⊢
+      rw [hF.out] at hp'
+      exact hp'
+    · rw [hF.out] at hp'
+      rw [← hm p hp']
+      exact get_restrict_of (hfpr p (.inr hp'))
+  · rw [hF.out] at hp'
+    show (restrictTo σ'.mem V).get? p = (restrictTo σ.mem V).get? p
+    by_cases hv : V p
+    · rw [get_restrict_of hv, get_restrict_of hv]
+      obtain ⟨hm, hu⟩ := hV p hv
+      refine hfr p hm fun hc ↦ ?_
+      rcases hc with ho | hw | hu0 | hu1
+      · exact hp' (.inl ho)
+      · exact hp' (.inr hw)
+      · exact hu hu0
+      · rcases hI.2.2.2 p hu1 with h0 | h0
+        · exact hu h0
+        · exact h0 hm
+    · rw [get_restrict_not hv, get_restrict_not hv]
+  · show ((restrictTo σ'.mem V).get? p).isSome
+    have hp'' : ((restrictTo σ.mem V).get? p).isSome := hp'
+    by_cases hv : V p
+    · rw [get_restrict_of hv] at hp'' ⊢
+      exact hI.2.1 p hp''
+    · rw [get_restrict_not hv] at hp''
+      cases hp''
+
+end
+
 /-! ## The contract at a call -/
 
 section
@@ -164,7 +244,7 @@ def DispatchSpecMT (O : Oracle) (e : Env) (D : Nat) : Prop :=
 theorem dispatchPre_mt {e : Env} {D : Nat} {F : Family} {σ : CState} {t : Thread} {fs : BitVec 64}
     (ht : σ.threads e.i0 = some t) (hrun : t.status = .run) (hpc : t.pc = Labels.label dispatchLabel)
     (hP : Pre D F (dstate σ t)) (hE : MTEntry e D F σ t) (hI : MTInv e fs σ) :
-    DispatchPre (poolMA e (mappedAt σ) fs) (toConc F (dstate σ t)) (D + F.S) σ e.i0 t where
+    DispatchPre (poolMA e (mappedAt σ) fs (usesFn e σ)) (toConc F (dstate σ t)) (D + F.S) σ e.i0 t where
   thread := ht
   run := hrun
   pc := hpc
@@ -176,7 +256,7 @@ theorem dispatchPre_mt {e : Env} {D : Nat} {F : Family} {σ : CState} {t : Threa
   fn := rfl
   data := rfl
   dpre := rfl
-  inv := ⟨hI.idle, fun _ h ↦ h, hI.fsEq⟩
+  inv := ⟨hI.idle, fun _ h ↦ h, hI.fsEq, fun _ h ↦ .inl h⟩
   stack := hP.stack
   align := hP.align
   df := hP.df
@@ -185,11 +265,11 @@ theorem dispatchPre_mt {e : Env} {D : Nat} {F : Family} {σ : CState} {t : Threa
 variable [AllocModel]
 
 /-- **The binary meets `DispatchSpecMT` at `endOracle`**, `D` the stack the allocator's calls need above
-`dispatch`'s frames, given stage 3's segments. -/
-theorem dispatchSpecMT_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.statics.AtBinary) (hA : AssumptionsMT)
-    {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop} (hce : ConcEnv stk img errno)
-    (hseg : ∀ c : Ctx, c.toEnv = endEnv stk img errno AllocModel.stack → CtxOk c → PoolSegs c) {D : Nat}
-    (hD : AllocModel.stack + 152 ≤ D) :
+`dispatch`'s frames, given the statics at their addresses in the binary and the program's labels below `2^32`. -/
+theorem dispatchSpecMT_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.statics.AtBinary)
+    (hlow : ∀ (l : Label) (k : Nat), Host.prog[k]? = some (.label l) → (Labels.label l).toBitVec.toNat < 2 ^ 32)
+    (hA : AssumptionsMT) {stk : Nat} {img : List UInt8} {errno : BitVec 64 → BitVec 64 → Prop}
+    (hce : ConcEnv stk img errno) {D : Nat} (hD : AllocModel.stack + 152 ≤ D) :
     DispatchSpecMT (endOracle stk img errno AllocModel.stack) (endEnv stk img errno AllocModel.stack) D := by
   intro F σ t fs g ht hrun hpc hP hE hI hG
   have hpre := dispatchPre_mt ht hrun hpc hP hE hI
@@ -197,9 +277,10 @@ theorem dispatchSpecMT_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.stati
   have hAI : AllocInA (endOracle stk img errno AllocModel.stack) AllocModel.stack (fun _ ↦ none) errno :=
     fun _ h ↦ absurd h Bool.false_ne_true
   have hC := poolCode2R_end h hst hA hce hP hD hE.S hE.n hE.fn hE.mapped hE.ro0 rfl
-    (hI.staticsCtx ht fun p hp ↦ ⟨hE.numWin p hp, hE.numOut p hp⟩) hseg (mappedAt σ) fs (fun _ ↦ σ.live)
+    (hI.staticsCtx ht fun p hp ↦ ⟨hE.numWin p hp, hE.numOut p hp⟩) (poolSegs_end h hst hce hlow _) (mappedAt σ) fs
+    (usesFn (endEnv stk img errno AllocModel.stack) σ) (fun _ ↦ σ.live)
   exact eventually_weaken _ _ _ _ (fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1⟩) (dispatchLiftRZ (progStoresOk_bin h)
-    hX (keepsRunning_endOracle stk img errno AllocModel.stack) (invNorm_poolMA _ _ _) hAI
+    hX (keepsRunning_endOracle stk img errno AllocModel.stack) (invNorm_poolMA _ _ _ _) hAI
     ((MTLiftS.taskSpecsS_of_tasksWS hE.tasks).toSR hX hAI) (tileDisjoint_of_pre hP) (entryRX_entryGX _ _ _)
     (qNorm_idleOwn _) hC hpre (entryGX_of hG))
 

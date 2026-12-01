@@ -2,6 +2,7 @@ module
 
 public import X86.Cfg.PoolEndA
 public import X86.Cfg.PoolSegImage
+public import X86.Cfg.PoolEndDepth
 public import X86.Cfg.EndOracleFacts
 public import X86.Cfg.EndStatementMT
 public import X86.Pilot.PoolEntryCtx
@@ -21,7 +22,8 @@ binary.
 code and before the C library's traps; it is no pool pc (`taskEntry_pool`) and no pool trap (`taskEntry_ext`).
 
 **`poolCode2R_end`**: the pool's obligation `PoolCode2R` at `endOracle` for `DispatchKit`'s family `toConc F m`, the
-pool model keeping the bytes `A` data memory and the dispatcher's `%fs` base (`poolMA`), from `DispatchKit.Pre` at `m`,
+pool model keeping the bytes `A` data memory and the dispatcher's `%fs` base, its bytes among `U0` or outside `A`
+(`poolMA`), from `DispatchKit.Pre` at `m`,
 the family's bounds, the footprint data memory, the statics at the dispatch's entry (`StaticsCtx`) and stage 3's
 `PoolSegs`.
 -/
@@ -170,8 +172,8 @@ theorem poolCode2R_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.statics.A
     (hro0 : nOf m = 0 → ∀ p, F.out m 0 0 p → ¬ F.ro m p) {σ0 : CState} {t0 : Thread} (hm0 : dstate σ0 t0 = m)
     (hstat : StaticsCtx (endEnv stk img errno AllocModel.stack) (toConc F m) (D + F.S) σ0 t0)
     (hseg : ∀ c : Ctx, c.toEnv = endEnv stk img errno AllocModel.stack → CtxOk c → PoolSegs c)
-    (A : BitVec 64 → Prop) (fs : BitVec 64) (R0 : MachineData → BitVec 64 → Option Nat) :
-    PoolCode2R (poolMA (endEnv stk img errno AllocModel.stack) A fs) (endOracle stk img errno AllocModel.stack) errno
+    (A : BitVec 64 → Prop) (fs : BitVec 64) (U0 : BitVec 64 → Prop) (R0 : MachineData → BitVec 64 → Option Nat) :
+    PoolCode2R (poolMA (endEnv stk img errno AllocModel.stack) A fs U0) (endOracle stk img errno AllocModel.stack) errno
       (D + F.S) (toConc F m) (entryGX (endEnv stk img errno AllocModel.stack) (toConc F m) R0)
       (IdleOwn (endEnv stk img errno AllocModel.stack)) := by
   have hal : allocStackBytes + 88 ≤ poolStackBytes := by decide
@@ -187,8 +189,8 @@ theorem poolCode2R_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.statics.A
       ostkD := by show AllocModel.stack + 152 ≤ D + F.S; omega
       fam := PoolFamOk.famOk_toConc F m
       tiles := tileDisjoint_of_pre hP }
-  exact poolCode2R_ofA (O2 := allocO errno AllocModel.stack) A fs (envOk_end h hst hce _) (extTraps_end h _ _ _ _)
-    (progStoresOk_bin h) hf
+  exact poolCode2R_ofA (O2 := allocO errno AllocModel.stack) A fs U0 (envOk_end h hst hce _) (extTraps_end h _ _ _ _)
+    (progStoresOk_bin h) (wDepthFun_bin h rfl rfl) hf
     (fun σ t hpre ↦
       have hd : dstate σ t = m := hpre.dpre
       ⟨by rw [hd]; exact PoolEntryCtx.entryCtx_of_pre hP hmap hro0, hstat.congr (hd.trans hm0.symm)⟩) hseg

@@ -6,7 +6,7 @@ public import X86.Pilot.PoolEndEnv
 /-!
 # The pool's segments at the end statement's environment
 
-`poolSegs_end`: `PoolSegs c` for every context over `endEnv` (`dispatchSpecMT_end`'s `hseg`), from the ingested
+`poolSegs_end`: `PoolSegs c` for every context over `endEnv` (for `dispatchSpecMT_end`), from the ingested
 program, the statics at their addresses in the binary, `ConcEnv` (`IN_TASK` in the TLS block) and the program's labels
 below `2^32` (`X86.End.Args.labelsLow`).
 -/
