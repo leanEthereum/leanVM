@@ -2138,7 +2138,7 @@ class Cert:
         """The walk's statements of the statements `t`: at the arm (`selL`), or themselves."""
         if self.disp:
             return f'(HLoc.dispL ({t}))'
-        return f'(Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
+        return f'(Core.Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
 
     def slice(self, pc):
         """A piece's statements: from its chunk, the next ones up to the next piece's (the last, the rest), or from
@@ -2227,7 +2227,7 @@ class Cert:
         nm = 'okLoop' if self.loop else 'okArm' if self.arm else 'okBody'
         out = []
         steps = []
-        F = f'(F := Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else '(F := fun l ↦ l)'
+        F = f'(F := Core.Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else '(F := fun l ↦ l)'
         hF = f'(HLoc.selL_append {self.sel[0]} {self.sel[2]})' if self.sel else '(fun _ _ ↦ rfl)'
         if self.disp:
             F, hF = '(F := HLoc.dispL)', 'HLoc.dispL_append'

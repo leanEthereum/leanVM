@@ -23,7 +23,7 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
 `coreProgram`, `main`'s signature facts. `Gen/All.lean`: `CoreMode.famOk_all` and `moded_ref` (`EndExec.moded_of_ref`
 applied).
 """
-import os, sys, re, glob, collections
+import os, sys, re, glob, collections, functools
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
@@ -70,9 +70,19 @@ def sig_ref(k):
 
 
 def fid(k):
-    """The index `Fn.«k».core.id` holds (`FnId`)."""
+    """The index `Fn.«k».core.id` holds (`FnId`), as its pack's core module states it."""
+    return FIDS()[k]
+
+
+@functools.cache
+def FIDS():
+    """`fid` of every function, by key."""
     from compiled import BD
-    return BD.fn_id(k)
+    out = {}
+    for k, bs in BD.core_blocks().items():
+        m = next(m for _, _, text in bs for m in [re.search(r'\bid := (\d+)', text)] if m)
+        out[k] = int(m.group(1))
+    return out
 
 
 def sig_file(pack, ks, R):
@@ -287,7 +297,8 @@ def ok_text(k):
     f = f'Fn.«{k}»'
     return (f'theorem {f}.heap_ok : CoreMode.HeapCSpec {f}.pows (HeapModed.sigL (({f}.core.id, {f}.hcert.sig) :: '
             f'{f}.csigs)) {f}.core {f}.hcert :=\n  {{prf}}\n'
-            f'theorem {f}.noGhost_ok : CoreMode.noGhost {f}.core = true := by decide +kernel\n'
+            f'theorem {f}.noGhost_ok : CoreMode.noGhost {f}.core = true := by\n'
+            f'  rw [← LeanVM.Guest.CoreMode.HLoc.noGhostF_eq rfl]; decide +kernel\n'
             f'theorem {f}.called_ok : HeapModed.calledInB (({f}.core.id, {f}.hcert.sig) :: {f}.csigs) {f}.core.body = '
             f'true := by decide +kernel\n'
             f'theorem {f}.stores_ok : Compiler.storesNamedB (fun d p off ↦ ({f}.hcert.readWit d p off).isSome) {f}.core = '
@@ -384,7 +395,9 @@ def emit(R, check):
             oks.append(mod)
             wm = sorted({x for k in g for x in ([wins[k]] if isinstance(wins.get(k), str) else
                                                  list(wins.get(k, {}).values()))})
-            imps = (f'public import LeanVM.Guest.CoreMode.HeapAll\npublic import {NS}.«{pack}».DataC\n' +
+            imps = (f'public import LeanVM.Guest.CoreMode.HeapAll\npublic import LeanVM.Guest.CoreMode.HeapLocLoop\n'
+                    'public import LeanVM.Guest.CoreMode.HeapLocPre\n'
+                    f'public import {NS}.«{pack}».DataC\n' +
                     ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in g})) +
                     ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.Pows', home[k])
                                                                    for k in g})) +

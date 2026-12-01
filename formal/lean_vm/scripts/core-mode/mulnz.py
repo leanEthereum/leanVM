@@ -161,8 +161,8 @@ def nz_of(name):
         if re.search(r'^def nzs\b', open(p, encoding='utf-8').read(), re.M):
             out += [v for f, v in fnrules.lean_def(os.path.basename(os.path.dirname(p)), 'Data', 'nzs') if f == name]
     ml = os.path.join(fnrules.GUEST, 'B1', 'Digest', 'MonoDefs.lean')
-    m = re.search(r'^def mlNames : List String :=\s*\[([^\]]*)\]', open(ml, encoding='utf-8').read(), re.M)
-    if name in re.findall(r'"([^"]+)"', m.group(1)):
+    m = re.search(r'^def mlNames : List FnId :=\s*\[([^\]]*)\]', open(ml, encoding='utf-8').read(), re.M)
+    if name in re.findall(r'fn_idx% «([^»]+)»', m.group(1)):
         out.append(1)
     return out
 
