@@ -208,10 +208,11 @@ def I (c : Ctx) (x : DState) (m : (Nat × Nat × Nat) × Nat) (f : Nat → Optio
 /-! ## The idle pool -/
 
 /-- **The idle pool**, ghost-free: the words (unlocked, `published` `pub`, `sleeping` the sleepers, `running` 0, the
-panic slot null, `started` iff a worker exists, then `NUM_THREADS` the worker count plus one), the main thread
-running with `IN_TASK` clear, each worker current and idle on a run over its bytes (`wRegion`) to its site (a
-context `c` with this environment: idle sites read none of the job), no other thread; each worker's initial RSP
-aligned, its stack not wrapping. -/
+panic slot null), `NUM_THREADS` some count of at most `2^32`, `started` a flag (once set, the workers number
+`NUM_THREADS - 1`; before, none and `published` 0), the main thread running with `IN_TASK` clear, its `IN_TASK` and
+`errno` in no worker's bytes, each worker current and idle on a run over its bytes (`wRegion`) to its site (a context
+`c` with this environment: idle sites read none of the job), no other thread; each worker's initial RSP aligned, its
+stack not wrapping, its bytes data memory. -/
 structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Nat) (qw : Nat → Nat) : Prop where
   len : ws.length = wk.length
   nodup : (e.i0 :: ws.map WkD.tid).Nodup
@@ -220,11 +221,13 @@ structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Na
   sleeping : wordIs σ.mem 56 4 (wk.countP fun w ↦ w.ph.sleep)
   running : wordIs σ.mem 60 4 0
   panic : wordIs σ.mem 40 8 0
-  started : wordIs σ.mem 64 1 (if ws = [] then 0 else 1)
   counter : ∃ v, v < 2 ^ 64 ∧ wordIs σ.mem 32 8 v
-  num : ws ≠ [] → Mem.loadInt σ.mem numThreadsAddr 8 = some ((ws.length + 1 : Nat) : Int)
-  unpub : ws = [] → pub % 2 ^ 32 = 0
-  main : ∃ t, σ.threads e.i0 = some t ∧ t.status = .run ∧ σ.mem.get? (inTaskOf t.fs) = some 0
+  /-- `NUM_THREADS` `T`, `started` `st`: once started, `T - 1` workers; before, none and `published` 0. -/
+  num : ∃ (T : Nat) (st : Bool), T ≤ 2 ^ 32 ∧ Mem.loadInt σ.mem numThreadsAddr 8 = some (T : Int) ∧
+    wordIs σ.mem 64 1 (if st then 1 else 0) ∧ (st = true → ws.length + 1 = T) ∧
+    (st = false → ws = [] ∧ pub % 2 ^ 32 = 0)
+  main : ∃ t, σ.threads e.i0 = some t ∧ t.status = .run ∧ σ.mem.get? (inTaskOf t.fs) = some 0 ∧
+    ∀ d ∈ ws, ¬ wRegion e d (inTaskOf t.fs) ∧ ∀ p, e.errno t.fs p → ¬ wRegion e d p
   wks : ∀ (k : Nat) (d : WkD) (w : Wk), ws[k]? = some d → wk[k]? = some w → w.cur = true ∧ w.ph.idle = true ∧
     (∀ b, w.ph = .spin b → 1 ≤ b) ∧ ∃ t, σ.threads d.tid = some t ∧ t.status = wStatus w.ph ∧
       ∃ c : Ctx, c.toEnv = e ∧ ∃ r, r.s = t.view (restrictTo σ.mem (wRegion e d)) ∧
@@ -234,6 +237,7 @@ structure IdleP (e : Env) (σ : CState) (ws : List WkD) (wk : List Wk) (pub : Na
   wstk : ∀ d ∈ ws, d.sp.toNat % 16 = 8 ∧ e.stk ≤ d.sp.toNat ∧ d.sp.toNat + 8 ≤ 2 ^ 64 ∧
     ∀ p, InRange (d.sp - BitVec.ofNat 64 e.stk) (e.stk + 8) p →
       ¬ InRange (d.fs - BitVec.ofNat 64 e.img.length) e.img.length p
+  wmap : ∀ d ∈ ws, ∀ p, wRegion e d p → (σ.mem.get? p).isSome
 
 /-- **The pool's bytes, read from the machine**: the pool's words, the main thread's `IN_TASK` and `errno`, and each
 other thread's stack and TLS, its initial RSP its RSP plus the depth at its pc (`wFr`). -/
@@ -247,18 +251,20 @@ def poolM (e : Env) : PoolModel where
   Inv σ := ∃ ws wk pub qw, IdleP e σ ws wk pub qw
   uses := usesFn e
 
+/-- **The entry ghost's owners** for the workers `ws`: the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`,
+each worker's bytes its own, every other mapped byte the caller's, unmapped bytes `free`, no thread dirty. -/
+def EntryOwn (e : Env) (F : TaskFamily) (σ : CState) (t : Thread) (g : Ghost) (ws : List WkD) : Prop :=
+  (∀ p, (σ.mem.get? p).isSome → (poolB p → g.own p = .shared) ∧ (InRange numThreadsAddr 8 p → g.own p = .ro) ∧
+    (F.ro (dstate σ t) p → g.own p = .ro) ∧ (∀ d ∈ ws, wRegion e d p → g.own p = .thread d.tid) ∧
+    (¬ poolB p → ¬ InRange numThreadsAddr 8 p → ¬ F.ro (dstate σ t) p → (∀ d ∈ ws, ¬ wRegion e d p) →
+      g.own p = .thread e.i0)) ∧
+  (∀ p, σ.mem.get? p = none → g.own p = .free) ∧ ∀ j, g.dirty j = false
+
 /-- **The entry ghost** for the family `F` and the entry registry `R0`: an idle shape whose workers own exactly their
-mapped bytes, the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`, every other mapped byte the caller's,
-unmapped bytes `free`, no thread dirty; no zero-sized block, the registry `R0` at the footprint. -/
+mapped bytes (`EntryOwn`); no zero-sized block, the registry `R0` at the footprint. -/
 def entryG (e : Env) (F : TaskFamily) (R0 : MachineData → BitVec 64 → Option Nat) (σ : CState) (t : Thread)
     (g : Ghost) : Prop :=
-  ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧
-    (∀ p, (σ.mem.get? p).isSome → (poolB p → g.own p = .shared) ∧ (InRange numThreadsAddr 8 p → g.own p = .ro) ∧
-      (F.ro (dstate σ t) p → g.own p = .ro) ∧ (∀ d ∈ ws, wRegion e d p → g.own p = .thread d.tid) ∧
-      (¬ poolB p → ¬ InRange numThreadsAddr 8 p → ¬ F.ro (dstate σ t) p → (∀ d ∈ ws, ¬ wRegion e d p) →
-        g.own p = .thread e.i0)) ∧
-    (∀ p, σ.mem.get? p = none → g.own p = .free) ∧ (∀ j, g.dirty j = false) ∧
-    (∀ q, σ.live q ≠ some 0) ∧
+  ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧ EntryOwn e F σ t g ws ∧ (∀ q, σ.live q ≠ some 0) ∧
     ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
 
 end

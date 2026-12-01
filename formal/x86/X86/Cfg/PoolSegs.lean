@@ -63,7 +63,7 @@ structure PoolSegs (c : Ctx) : Prop where
     Mapped s.data.dmem (dFrame c - 8#64) 152 →
     lstep c.toEnv ⟨s, dGoal c .setStarted 86, dW c, fun _ ↦ True⟩ (Eventually (lstep c.toEnv) Run.at)
   /-- `site_dAttr`: after an attr call (53, 58, 68), to the next call or the loop's head. -/
-  dAttr : ∀ k q, (q = 52 ∧ 0 < k ∨ q = 57 ∧ 0 < k ∨ q = 67) → ∀ s, s.pc = dA c.toEnv (q + 1) →
+  dAttr : ∀ k q, k < c.T → (q = 52 ∧ 0 < k ∨ q = 57 ∧ 0 < k ∨ q = 67) → ∀ s, s.pc = dA c.toEnv (q + 1) →
     DBase c 0 1 s → dSpawn c (if q = 67 then k + 1 else k) s → (q = 67 → rq s .rbp = 0#64) →
     (q ≠ 67 → rq s .rax = 0#64) →
     Mapped s.data.dmem (dFrame c - 8#64) 152 →

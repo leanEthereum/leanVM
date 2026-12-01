@@ -56,6 +56,8 @@ structure EnvOk (e : Env) (O : Oracle) : Prop where
   exts : binPoolExt (lab "pthread_attr_init") = some .attrInit ∧
     binPoolExt (lab "pthread_attr_setstacksize") = some .attrSetStack ∧
     binPoolExt (lab "pthread_attr_destroy") = some .attrDestroy ∧ binPoolExt (lab "pthread_create") = some .create
+  /-- `dispatch`'s label is its first directive. -/
+  dEnt : Labels.label dispatchLabel = dA e 0
 
 /-- **A dispatch's context.** Where each is discharged: `fn` from the placement (the task is the program's code,
 outside the pool's); `nT`, `T32` from the bridge's input-length bound and `NUM_THREADS`; `D` from the caller's stack
@@ -69,7 +71,9 @@ bound,
 `PreMT`'s errno (data memory at the entry: `ConcEnv`/`ErrnoApart`, kept up to the dispatch by the single-thread run);
 `ostkW` from the oracle's `stack` (`AllocModel.stack`) against `pthread_attr_setstacksize`'s 2 MiB, `ostkD` from the
 caller's stack bound `D` (chosen at the dispatch's call site, as `D`'s other conditions); `extFn` from the placement
-(the task is the program's code, the pool's external entries are traps). -/
+(the task is the program's code, the pool's external entries are traps); `num` from `IdleP.num` (`c.T` is
+`NUM_THREADS`'s value), `numApart` from the end statement's statics (apart from the stack window and the buffers),
+`statics` from its `staticsApart` and `ErrnoApart`, `outRo` from the family. -/
 structure CtxOk (c : Ctx) : Prop where
   fn : ∀ pc, poolPc c.toEnv pc → pc ≠ c.F.fn
   nT : c.F.n + 4096 * c.T < 2 ^ 64
@@ -93,6 +97,12 @@ structure CtxOk (c : Ctx) : Prop where
   ostkW : c.ostack + 88 ≤ c.stk
   ostkD : c.ostack + 152 ≤ c.D
   extFn : ∀ pc, binPoolExt pc ≠ none → pc ≠ c.F.fn
+  num : Mem.loadInt c.m0.dmem numThreadsAddr 8 = some (c.T : Int)
+  numApart : ∀ p, InRange numThreadsAddr 8 p →
+    ¬ InRange (stackWin c.D c.m0) (c.D + 8) p ∧ ¬ c.F.out 0 c.F.n c.m0 p
+  statics : ∀ p, (p = inTaskOf c.m0.regs.fsBase.toBitVec ∨ c.errno c.m0.regs.fsBase.toBitVec p) →
+    ¬ poolB p ∧ ¬ InRange numThreadsAddr 8 p
+  outRo : ∀ p, c.F.out 0 c.F.n c.m0 p → ¬ c.F.ro c.m0 p
 
 /-! ## The pool's bytes -/
 
@@ -154,18 +164,18 @@ theorem idleP_norm {e : Env} {σ σ' : CState} (hm : σ'.mem = σ.mem)
     (ht : ∀ j, normT (σ'.threads j) = normT (σ.threads j)) {ws : List WkD} {wk : List Wk} {pub : Nat}
     {qw : Nat → Nat} (h : IdleP e σ ws wk pub qw) : IdleP e σ' ws wk pub qw := by
   refine
-    { len := h.len, nodup := h.nodup, unpub := h.unpub, wstk := h.wstk, lock := by rw [hm]; exact h.lock
+    { len := h.len, nodup := h.nodup, wstk := h.wstk, lock := by rw [hm]; exact h.lock
       pubW := by rw [hm]; exact h.pubW
       sleeping := by rw [hm]; exact h.sleeping
       running := by rw [hm]; exact h.running
       panic := by rw [hm]; exact h.panic
-      started := by rw [hm]; exact h.started
       counter := by rw [hm]; exact h.counter
       num := by rw [hm]; exact h.num
+      wmap := by rw [hm]; exact h.wmap
       main := ?_, wks := ?_, none := ?_ }
-  · obtain ⟨t, h1, h2, h3⟩ := h.main
+  · obtain ⟨t, h1, h2, h3, h5⟩ := h.main
     obtain ⟨t', h1', h2', -, h4', -⟩ := normT_inv (ht e.i0) h1
-    exact ⟨t', h1', h2'.trans h2, by rw [hm, h4']; exact h3⟩
+    exact ⟨t', h1', h2'.trans h2, by rw [hm, h4']; exact h3, by rw [h4']; exact h5⟩
   · intro k d w hd hw
     obtain ⟨h1, h2, h3, t, ht1, ht2, c, hc, r, hr⟩ := h.wks k d w hd hw
     obtain ⟨t', h1', h2', -, -, -, h6'⟩ := normT_inv (ht d.tid) ht1

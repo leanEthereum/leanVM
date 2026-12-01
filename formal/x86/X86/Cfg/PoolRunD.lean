@@ -71,18 +71,19 @@ theorem disp_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
   | lockAcq =>
     exact L (site_dLockAcq he hc hUP hinv h hd hr hat fun s hm h1 h2 h3 h4 ↦ hs.dLockAcq ps.started s h1 h2 h3 h4 hm)
   | spawn k =>
+    have hkT : k < c.T := by have := (hinv.spawn k hd).2; omega
     rw [hd] at hg
     rcases hg with ⟨hq, -⟩ | ⟨hq, -⟩ | ⟨rfl, hq, -⟩ | ⟨hk, hq, -⟩ | ⟨hk, hq, -⟩ | ⟨hk, hq, -⟩
     · exact L (site_dStarted he hc hinv h (.inl ⟨k, hd⟩) hq hr hat fun s hm h1 h2 h3 h4 h5 ↦
         hs.dStarted ps.d ps.started (.inl ⟨⟨k, hd⟩, (hinv.spawn k hd).1⟩) s h1 h2 h3 h4 h5 hm)
     · exact L (site_dAttr he hc hUD hinv h hd hq (.inr (.inr rfl)) hr hat
         (by by_cases hk : k = 0 <;> simp [stutD, hk])
-        fun s hm h1 h2 h3 h4 h5 ↦ hs.dAttr k 67 (.inr (.inr rfl)) s h1 h2 h3 h4 h5 hm)
+        fun s hm h1 h2 h3 h4 h5 ↦ hs.dAttr k 67 hkT (.inr (.inr rfl)) s h1 h2 h3 h4 h5 hm)
     · exact L (site_dSpawn0 hX hok hc hUD hinv h hd hr hat fun s hm hg' ↦ hs.dSpawn0 s (hq ▸ hg') hm)
     · exact L (site_dAttr he hc hUD hinv h hd hq (.inl rfl) hr hat (by simp [stutD])
-        fun s hm h1 h2 h3 h4 h5 ↦ hs.dAttr k 52 (.inl ⟨rfl, hk⟩) s h1 h2 h3 h4 h5 hm)
+        fun s hm h1 h2 h3 h4 h5 ↦ hs.dAttr k 52 hkT (.inl ⟨rfl, hk⟩) s h1 h2 h3 h4 h5 hm)
     · exact L (site_dAttr he hc hUD hinv h hd hq (.inr (.inl rfl)) hr hat (by simp [stutD])
-        fun s hm h1 h2 h3 h4 h5 ↦ hs.dAttr k 57 (.inr (.inl ⟨rfl, hk⟩)) s h1 h2 h3 h4 h5 hm)
+        fun s hm h1 h2 h3 h4 h5 ↦ hs.dAttr k 57 hkT (.inr (.inl ⟨rfl, hk⟩)) s h1 h2 h3 h4 h5 hm)
     · obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
       exact athreadStepR_imp (fun _ hy ↦ hy.imp_right fun hab ↦ ⟨hab, by rw [← hD0, hd]; simp [dM]⟩)
         (site_dCreate he hc hUC hinv h hd hq hr hat fun s hm h1 h2 h3 h4 ↦ hs.dCreate k' s h1 h2 h3 h4 hm)
