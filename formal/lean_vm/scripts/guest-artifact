@@ -1,32 +1,27 @@
 #!/usr/bin/env bash
 # Writes the guest the Rust prover loads, `guests/lean_ethereum.compiled`: the Lean back end's compilation
-# (`lake exe guest-artifact`, `cli/GuestArtifact.lean`) of the Lean guest (`LeanVM/Guest/Program/`) at the fixed point
-# on its own size.
+# (`lake exe guest-artifact`, `cli/GuestArtifact.lean`) of `guests/lean_ethereum.py` at the fixed point on its own size.
 #
 #   scripts/guest-artifact               # write
-#   scripts/guest-artifact --digest      # also write the guest's core digest, `guests/lean_ethereum.digest` (committed)
-#   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders, the artefact or (with
-#                                        # --digest) the digest is stale
+#   scripts/guest-artifact --check       # write nothing, fail if the exported placeholders or the artefact is stale
 #   scripts/guest-artifact --jobs N      # the Lean build's job cap (lake-build.py's --jobs)
 #   scripts/guest-artifact --mem GB      # the Lean build's memory budget (lake-build.py's --mem)
 #
 # The guest's placeholders depend on the bytecode's log size (`placeholder_map`, in Rust), so the size is iterated:
-# export the placeholders at the artefact's current size K (`guest-export --placeholders K`), elaborate and compile the
-# guest in Lean, and when the program does not have 2^K slots (exit 3, `log size N`), export at N and compile again.
-# Run from anywhere; it works in lean_vm. `scripts/regen-guest.sh` runs it with `--digest` before `guest-export`, which
-# then exports the artefact as the statement's program, and `crates/aggregation/build.rs` runs it without, when a file
-# the artefact is compiled from changed: the artefact is not committed, the digest is, so a build whose guest changed
-# without a regeneration refuses the artefact (`unified_guest`).
+# export the placeholders at the artefact's current size K (`guest-export --placeholders K`, as text), parse and compile
+# the guest in Lean, and when the program does not have 2^K slots (exit 3, `log size N`), export at N and compile
+# again: the guest and its placeholders are read when the compiler runs, so neither rebuilds it. Run from anywhere; it works in lean_vm. `scripts/regen-guest.sh` runs it before `guest-export`, which then exports the
+# artefact as the statement's program, and so does `crates/aggregation/build.rs` when a file the artefact is compiled
+# from changed: the artefact is not committed.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-check=() jobs=() digest=()
+check=() jobs=()
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
-    --digest) digest=(--digest ../../guests/lean_ethereum.digest) ;;
     --jobs) jobs+=(--jobs "$2"); shift ;;
     --mem) jobs+=(--mem "$2"); shift ;;
-    *) echo "usage: scripts/guest-artifact [--digest] [--check] [--jobs N] [--mem GB]" >&2; exit 2 ;;
+    *) echo "usage: scripts/guest-artifact [--check] [--jobs N] [--mem GB]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -50,7 +45,7 @@ for _ in 1 2 3 4 5 6 7 8; do
   capped scripts/guest-export/target/release/guest-export . --placeholders "$kbc" "${check[@]}"
   python3 -I ../lake-build.py . guest-artifact "${jobs[@]}"
   status=0
-  out=$(capped .lake/build/bin/guest-artifact "$artifact" "${digest[@]}" "${check[@]}") || status=$?
+  out=$(capped .lake/build/bin/guest-artifact "$artifact" "${check[@]}") || status=$?
   echo "$out"
   case $status in
     0) exit 0 ;;

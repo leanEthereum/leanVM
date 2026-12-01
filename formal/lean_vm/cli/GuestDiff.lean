@@ -3,8 +3,7 @@ import Statement.LeanVmGuestProver
 import LeanVM.Guest.Limits
 import LeanVM.Core.Interp
 import LeanVM.Core.Renumber
-import LeanVM.Guest.Program
-import LeanVM.Dsl.Program
+import LeanVM.Frontend.Load
 import LeanVM.Guest.Data.Functions
 import LeanVM.Core.Code
 import LeanVM.Guest.B1.Da.DualMath
@@ -26,7 +25,7 @@ each case it checks
 * (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Statement/LeanVmGuestProver.lean`)
   are the Rust streams, stream by stream and entry by entry;
 * (iii) that the public input is `statementDigest seed s`;
-* (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered elaboration
+* (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion
   of the guest, which `guest-core --check` keeps equal to the data) on `main`, with the honest
   streams and that public input, and consumes every stream.
 
@@ -186,9 +185,7 @@ def main (args : List String) : IO UInt32 := do
   if paths.isEmpty || flags.any (· ∉ ["--no-rel", "--no-run"]) then
     IO.eprintln "usage: guest-diff [--no-rel] [--no-run] <case>..."
     return 2
-  let program ← match LeanVM.Dsl.Program.core LeanVM.Guest.Program.program with
-    | .ok fns => pure (fns.map LeanVM.Core.Fn.renumber)
-    | .error e => throw (IO.userError s!"the guest does not elaborate: {e}")
+  let program := (← LeanVM.Frontend.loadGuest).map (·.1.core.renumber)
   let mut failed := false
   for path in paths do
     let start ← IO.monoMsNow

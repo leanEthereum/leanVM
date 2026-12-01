@@ -15,4 +15,8 @@ M 2 3 3
 J 3 0 1
 H 2 alloc 3 4
 H 8 wstack x 2 1
-L 0 0
+P 1 crates/zkdsl/tests/vm/zero_power_base.py
+L 0 7 1
+L 6 8 1
+L 8 3 1
+L 10 4 1

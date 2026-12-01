@@ -1,15 +1,22 @@
 size 16
-main_frame 10
-F main 0 11
+main_frame 12
+F main 0 13
 S 2 1048576 0
 S 3 128 0
 M 4 3 2
 S 5 1 0
 M 6 3 5
 M 4 3 7
-M 6 3 8
 D 5 0 7 0
-D 5 1 8 0
-S 9 32768 0
-J 5 9 5
-L 0 0
+M 6 3 8
+S 9 2 0
+M 5 9 10
+D 10 0 8 0
+S 11 32768 0
+J 5 11 5
+P 1 crates/zkdsl/tests/vm/field_div.py
+L 0 4 1
+L 3 5 1
+L 5 7 1
+L 7 8 1
+L 11 9 1

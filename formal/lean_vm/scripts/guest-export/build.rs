@@ -1,4 +1,4 @@
-//! The overlay: leanVM's `aggregation` crate, its sources copied into `OUT_DIR` (the guest's digest with them, its
+//! The overlay: leanVM's `aggregation` crate, its sources copied into `OUT_DIR` (the guest with them, its
 //! `include_str!` pointed at the copy) and compiled as this crate's module `aggregation`, with one line appended to its
 //! root that declares this crate's `src/export/` as its child module `lean_export`. Nothing under `crates/` is written.
 
@@ -96,12 +96,11 @@ fn main() {
     copy_dir(&leanvm.join("guests"), &out.join("guests"));
     // The tests' Lean-compiled snippets, beside `src/` as in the crate.
     copy_dir(&crate_dir.join("snippets"), &out.join("snippets"));
-    // The guest's committed core digest sits at the repository's root, two levels above the crate: the copy reads it
-    // beside itself.
+    // The guest's source sits at the repository's root, two levels above the crate: the copy reads it beside itself.
     let guest = out.join("src/guest.rs");
     let text = std::fs::read_to_string(&guest).unwrap();
     let from = r#"include_str!("../../../guests/"#;
-    assert_eq!(text.matches(from).count(), 1, "the guest's digest is included from the root");
+    assert_eq!(text.matches(from).count(), 1, "the guest's source is included from the root");
     std::fs::write(&guest, text.replace(from, r#"include_str!("../guests/"#)).unwrap();
     // The compiled artefact, which `aggregation`'s own `build.rs` names: the one `scripts/guest-artifact` wrote, or,
     // before there is one, an empty file, so that `guest-export --placeholders` (which reads no artefact) builds and

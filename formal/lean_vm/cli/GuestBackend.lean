@@ -1,23 +1,18 @@
-import LeanVM.Guest.Program
-import LeanVM.Dsl.Program
+import LeanVM.Frontend.Load
 import LeanVM.Guest.Data.Functions
 import LeanVM.Compiler.Invariants
 import LeanVM.Compiler.Lines
 import LeanVM.Compiler.Moded
 import LeanVM.Compiler.LoopCheck
 import LeanVM.Core.Interp
-import LeanVMTests.Programs.Basic
-import LeanVMTests.Programs.Vm
-import LeanVMTests.Programs.Chain
-import LeanVMTests.Programs.Snippets
-import LeanVMTests.Programs.Fixes
+import LeanVMTests.Programs.Sources
 
 /-!
 # `guest-backend`: the guest compiled by the Lean back end
 
 Run from `lean_vm`.
 
-* `lake exe guest-backend check` elaborates the guest (`Dsl.Program.assemble` of its program list), compiles it with `Compiler.compileTraced`
+* `lake exe guest-backend check` reads and expands the guest (`Frontend.loadGuest`), compiles it with `Compiler.compileTraced`
   and compares the result with the statement's program, `assemble Data.functions Data.logSize`
   (`LeanVM.Guest.Data.Functions`, the function table over `Statement/Data/`'s blocks): the compiled functions against
   `Data.functions`, value for value (`Assembled.toFunctions`), and every slot of the program, the
@@ -27,14 +22,13 @@ Run from `lean_vm`.
   statement's layout, so that each function is compared on its own: the count of identical
   functions and instructions when the programs differ, and the first `N` that differ.
 * `lake exe guest-backend export programs DIR [--check]` writes the compiler's test programs
-  (`LeanVMTests.Programs.Basic`), the verifiers' fixture program at each of its step counts
-  (`Programs.Chain`), the programs of the VM's and the prover's tests (`Programs.Vm`) and those of
-  main's front-end fixes (`Programs.Fixes`), each in
-  the line format of `crates/isa/src/text.rs`, source lines included (`Compiler.Lines`), as
-  `DIR/<name>.txt`, with its public input and witness streams as `DIR/<name>.inputs`: what the Rust
-  tests and the benchmark load (`crates/zkdsl/tests/compiled/`). `export snippets DIR [--check]`
-  writes the aggregation tests' snippets (`LeanVMTests.Programs.Snippets`: a `main` over the
-  guest's functions).
+  (`LeanVMTests.Programs.basic`), the verifiers' fixture program at each of its step counts
+  (`chain`), the programs of the VM's and the prover's tests (`vm`) and those of main's front-end
+  fixes (`fixes`), each in the line format of `crates/isa/src/text.rs`, source lines included
+  (`Compiler.Lines`), as `DIR/<name>.txt`, and the test programs' public input and witness streams
+  as `DIR/<name>.inputs`: what the Rust tests and the benchmark load (`crates/zkdsl/tests/compiled/`).
+  `export snippets DIR [--check]` writes the aggregation tests' snippets (`snippets`: a `main` over
+  the guest's functions).
   The guest itself is written by `lake exe guest-artifact` (`cli/GuestArtifact.lean`).
 * `lake exe guest-backend time` prints the time of each pass on the guest.
 * `lake exe guest-backend moded` runs the modedness check (`Compiler.modedB`) and the jump tables'
@@ -66,17 +60,9 @@ def reference : Reference :=
 
 /-! ## The comparison -/
 
-set_option compiler.extract_closed false in
-/-- The guest's elaborated functions with their source lines (`Dsl.Program.assemble`), elaborated
-when called, not when the program starts. -/
-def guestElab (_ : Unit) : Except String (List LeanVM.Dsl.Elab) :=
-  LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program
-
 /-- The guest's traced functions with their constant parameters, as `compileTraced` lowers them. -/
-def guestCore : IO (List TracedFn) :=
-  match guestElab () with
-  | .ok P => pure (withConstTable (P.map (·.1)))
-  | .error e => throw (IO.userError s!"the guest does not elaborate: {e}")
+def guestCore : IO (List TracedFn) := do
+  return withConstTable ((← LeanVM.Frontend.loadGuest).map (·.1))
 
 def orThrow {α : Type} : Except String α → IO α
   | .ok a => pure a
@@ -148,7 +134,7 @@ def firstDifference (ours : Assembled) : Option Nat :=
 
 def check : IO UInt32 := do
   let ref := reference
-  let P ← orThrow (guestElab ())
+  let P ← LeanVM.Frontend.loadGuest
   let sound ← selfChecks "guest" (P.map (·.1))
   if sound then IO.println "the back end's invariants hold"
   let ours ← orThrow (compileTraced (P.map (·.1)))
@@ -208,44 +194,41 @@ def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram
     (dir : String) (checkOnly : Bool) : IO UInt32 := do
   let mut failed := false
   for (t, inputs) in programs do
-    match t.elab with
+    let fns ← t.expand
+    unless ← selfChecks t.name (fns.map (·.1)) do failed := true
+    match Lines.compileLines fns with
     | .error e =>
         IO.eprintln s!"{t.name}: {e}"
         failed := true
-    | .ok fns =>
-        unless ← selfChecks t.name (fns.map (·.1)) do failed := true
-        match Lines.compileLines fns with
-        | .error e =>
-            IO.eprintln s!"{t.name}: {e}"
-            failed := true
-        | .ok (c, lines) =>
-            let files := (s!"{dir}/{t.name}.txt", render c ++ renderLines lines) ::
-              if inputs then [(s!"{dir}/{t.name}.inputs", LeanVMTests.Programs.inputsText t)] else []
-            for (path, text) in files do
-              if checkOnly then
-                let current ← if ← System.FilePath.pathExists path then IO.FS.readFile path else pure ""
-                if current != text then
-                  IO.eprintln s!"{path} is stale: run `lake exe guest-backend export {what} {dir}`"
-                  failed := true
-              else
-                IO.FS.createDirAll dir
-                IO.FS.writeFile path text
-            unless checkOnly do
-              IO.println s!"{t.name}: {c.code.size} instructions, size {c.size}, main frame {c.mainFrame}"
+    | .ok (c, lines) =>
+        let inputsFile ← if inputs then
+            pure [(s!"{dir}/{t.name}.inputs", LeanVMTests.Programs.inputsText (← t.inputs))]
+          else pure []
+        let files := (s!"{dir}/{t.name}.txt", render c ++ renderLines lines) :: inputsFile
+        for (path, text) in files do
+          if checkOnly then
+            let current ← if ← System.FilePath.pathExists path then IO.FS.readFile path else pure ""
+            if current != text then
+              IO.eprintln s!"{path} is stale: run `lake exe guest-backend export {what} {dir}`"
+              failed := true
+          else
+            IO.FS.createDirAll dir
+            IO.FS.writeFile path text
+        unless checkOnly do
+          IO.println s!"{t.name}: {c.code.size} instructions, size {c.size}, main frame {c.mainFrame}"
   return if failed then 1 else 0
 
 /-- The test programs, with the inputs they declare, the verifiers' fixture program at each of its step counts, and
-the programs of the VM's and the prover's tests, whose tests give their inputs. -/
-def testPrograms : List (LeanVMTests.Programs.TestProgram × Bool) :=
-  LeanVMTests.Programs.Basic.all.map (·, true) ++
-    (LeanVMTests.Programs.Chain.all ++ LeanVMTests.Programs.Vm.all ++
-      LeanVMTests.Programs.Fixes.all).map (·, false)
+the programs of the VM's and the prover's tests and of main's front-end fixes, whose tests give their inputs. -/
+def testPrograms : IO (List (LeanVMTests.Programs.TestProgram × Bool)) := do
+  let open_ := LeanVMTests.Programs.chain ++ (← LeanVMTests.Programs.vm) ++ (← LeanVMTests.Programs.fixes)
+  return (← LeanVMTests.Programs.basic).map (·, true) ++ open_.map (·, false)
 
 def time : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let P ← guestCore
   let t1 ← IO.monoMsNow
-  IO.println s!"elaborate: {t1 - t0} ms, {P.length} functions"
+  IO.println s!"expand: {t1 - t0} ms, {P.length} functions"
   let (pfns, tables) ← orThrow (placeProgram P)
   let t2 ← IO.monoMsNow
   IO.println s!"place: {t2 - t1} ms, {tables.len} jump table slots"
@@ -331,12 +314,12 @@ def main (args : List String) : IO UInt32 := do
   | "functions" :: rest => GuestBackend.functions rest
   | ["show", name] => GuestBackend.show name
   | ["core", name] => GuestBackend.core name
-  | ["export", "programs", dir] => GuestBackend.exportAll "programs" GuestBackend.testPrograms dir false
-  | ["export", "programs", dir, "--check"] => GuestBackend.exportAll "programs" GuestBackend.testPrograms dir true
+  | ["export", "programs", dir] => GuestBackend.exportAll "programs" (← GuestBackend.testPrograms) dir false
+  | ["export", "programs", dir, "--check"] => GuestBackend.exportAll "programs" (← GuestBackend.testPrograms) dir true
   | ["export", "snippets", dir] =>
-      GuestBackend.exportAll "snippets" (LeanVMTests.Programs.Snippets.all.map (·, false)) dir false
+      GuestBackend.exportAll "snippets" ((← LeanVMTests.Programs.snippets).map (·, false)) dir false
   | ["export", "snippets", dir, "--check"] =>
-      GuestBackend.exportAll "snippets" (LeanVMTests.Programs.Snippets.all.map (·, false)) dir true
+      GuestBackend.exportAll "snippets" ((← LeanVMTests.Programs.snippets).map (·, false)) dir true
   | ["time"] => GuestBackend.time
   | ["moded"] => GuestBackend.moded
   | ["loops"] => GuestBackend.loops

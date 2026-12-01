@@ -1,5 +1,6 @@
-//! The guest's configuration, `placeholder_map` at a log size of the bytecode, as the Lean data
-//! `LeanVM/Guest/Data/Placeholders.lean`, which the Lean guest's constants read.
+//! The guest's configuration, `placeholder_map` at a log size of the bytecode: as text,
+//! `LeanVM/Guest/Data/Placeholders.txt`, which the Lean tools read when they parse the guest, and as the Lean data
+//! `LeanVM/Guest/Data/Placeholders.lean`, which the tests read.
 
 use super::*;
 use std::fmt::Write as _;
@@ -42,7 +43,7 @@ fn render(kbc: usize) -> String {
          -/\n\nnamespace LeanVM.Guest.Placeholders\n\n@[expose] public section\n\n\
          /-- The log size of the bytecode the placeholders are computed for. -/\ndef bytecodeLog : Nat := {kbc}\n\n\
          /-- Keccak-256 of the placeholders, a line `NAME_PLACEHOLDER = value` each (`aggregation`'s \
-         `placeholder_lines`):\nwith the guest's core digest, the input digest the compiled guest carries. -/\n\
+         `placeholder_lines`):\nwith the guest's source digest, the input digest the compiled guest carries. -/\n\
          def digest : String := \"{digest}\"\n"
     )
     .unwrap();
@@ -63,4 +64,13 @@ pub fn files(kbc: usize) -> Vec<File> {
         path: "LeanVM/Guest/Data/Placeholders.lean".into(),
         text: render(kbc),
     }]
+}
+
+/// `Placeholders.txt`: the log size `kbc` on a line, then the placeholders at it, a line `NAME_PLACEHOLDER = value`
+/// each (`placeholder_lines`, whose Keccak-256 is the placeholders' digest).
+pub fn text_file(kbc: usize) -> File {
+    File {
+        path: "LeanVM/Guest/Data/Placeholders.txt".into(),
+        text: format!("{kbc}\n{}", placeholder_lines(&placeholder_map(kbc))),
+    }
 }

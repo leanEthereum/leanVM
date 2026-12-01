@@ -245,11 +245,11 @@ fn heap_buf_runtime_size_beyond_the_g_power_table() {
 /// matters day to day: a failed guest `assert` surfaces as a write-once conflict.
 #[test]
 fn a_failed_assert_names_its_source_line() {
-    // The program records the assertion at line 5 (`B.line 5`).
+    // 1 blank, 2 def, 3 let, 4 blank, 5 the assert that cannot hold.
     let err = execute(&compiled("failed_assert"), &[], [F128::ZERO; 2])
         .err()
         .expect("the assert cannot hold");
-    assert!(err.site.contains("line 5"), "{err}");
+    assert!(err.site.contains("failed_assert.py:5"), "{err}");
 }
 
 /// A constant array's element, as the whole heap index, is the field value it holds, so an array of g-powers indexes

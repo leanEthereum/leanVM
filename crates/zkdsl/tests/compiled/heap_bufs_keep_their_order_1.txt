@@ -35,4 +35,12 @@ H 9 alloc 3 11
 H 12 celladdr 6 7
 H 14 alloc 12 13
 H 17 alloc 10 5
-L 0 0
+P 1 crates/zkdsl/tests/fixes/heap_bufs_keep_their_order_1.py
+L 0 4 1
+L 7 5 1
+L 9 10 1
+L 10 11 1
+L 16 12 1
+L 22 14 1
+L 23 15 1
+L 24 19 1

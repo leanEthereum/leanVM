@@ -1,7 +1,7 @@
 #!/bin/sh
 # Complete a py-lean-pq source distribution built by `maturin sdist`:
 #
-# - guests/lean_ethereum.compiled and guests/lean_ethereum.digest: maturin packages each path
+# - guests/lean_ethereum.compiled and guests/lean_ethereum.py: maturin packages each path
 #   dependency's crate directory, but the `aggregation` crate also compiles in the guest from the
 #   repository root. The compiled guest is the Lean back end's output, which `aggregation`'s build
 #   script takes as is in a tree without `formal/`, so pip builds the sdist without Lean. It is the
@@ -36,7 +36,7 @@ test -f "$work/$name/crates/aggregation/src/guest.rs"
 test ! -e "$work/$name/formal"
 mkdir -p "$work/$name/guests"
 cp "$guest" "$work/$name/guests/lean_ethereum.compiled"
-cp "$repo_dir/guests/lean_ethereum.digest" "$work/$name/guests/"
+cp "$repo_dir/guests/lean_ethereum.py" "$work/$name/guests/"
 mkdir -p "$work/$name/.cargo"
 cp "$repo_dir/bindings/.cargo/config.toml" "$work/$name/.cargo/"
 for file in $(cd "$repo_dir" && find crates/experimental_tiers -name Cargo.toml); do

@@ -1,22 +1,24 @@
 size 32
-main_frame 8
-F main 0 11
-F f 11 10
-F sq 21 3
+main_frame 10
+F main 0 13
+F f 13 10
+F sq 23 3
 S 2 1 0
 D 2 0 3 0
-D 2 1 4 0
-S 6 2048 0
-D 5 2 3 0
-D 5 3 4 0
-D 5 1 0 2
-D 5 0 0 1
-J 2 6 5
-S 7 2147483648 0
-J 2 7 2
+S 4 2 0
+M 2 4 5
+D 5 0 6 0
+S 8 8192 0
+D 7 2 3 0
+D 7 3 6 0
+D 7 1 0 2
+D 7 0 0 1
+J 2 8 7
+S 9 2147483648 0
+J 2 9 2
 S 5 4 0
 S 9 1 0
-S 8 2097152 0
+S 8 8388608 0
 D 7 2 2 0
 D 7 1 0 2
 D 7 0 0 1
@@ -27,8 +29,15 @@ J 9 0 1
 M 2 2 3
 S 4 1 0
 J 4 0 1
-H 4 alloc 5 11
-H 12 digits 5 stack 4 2 1 2 0 -
-H 14 allocdyn 10 4
-H 14 alloc 7 5
-L 0 0
+H 6 alloc 7 11
+H 14 digits 5 stack 4 2 1 2 0 -
+H 16 allocdyn 10 4
+H 16 alloc 7 5
+P 1 crates/zkdsl/tests/fixes/heap_buf_around_a_call_4.py
+L 0 4 1
+L 11 5 1
+L 13 10 1
+L 14 11 1
+L 21 13 1
+L 22 14 1
+L 23 18 1

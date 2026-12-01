@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write `LeanVM/Guest/VsAt.lean`: where `verify_sub`'s obligations (`Guest/B1/VerifySub/Known.lean`) sit in its body,
 its statements' indices and values' numbers, read off the core IR (`scripts/coredata.py`) and the callees'
-parameters by name (`guest-core --names`, `scripts/val-names/names.tsv`). Run from `lean_vm` after `guest-core`
+parameters by name (`guest-core --names`). Run from `lean_vm` after `guest-core`
 (`scripts/regen-guest.sh` does):
 
     python3 -I scripts/vs-at [--check]

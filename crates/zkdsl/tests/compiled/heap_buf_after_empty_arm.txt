@@ -1,20 +1,28 @@
 size 16
-main_frame 13
+main_frame 15
 F __jump_tables 0 2
-F main 2 11
-S 11 128 0
-S 12 256 0
+F main 2 13
+S 13 512 0
+S 14 1024 0
 S 3 3 0
 S 4 1 0
-S 5 512 0
-D 2 11 6 0
-J 4 6 4
-J 4 5 4
-M 3 3 7
-S 9 5 0
-D 8 0 9 0
-S 10 32768 0
-J 4 10 4
+S 5 0 0
+S 6 9223372036854775808 0
+S 7 2048 0
+D 2 13 8 0
+J 4 8 4
+J 4 7 4
+M 3 3 9
+S 11 5 0
+D 10 0 11 0
+S 12 32768 0
+J 4 12 4
 H 2 wstack x 2 1
-H 9 alloc 8 2
+H 11 alloc 10 2
+P 1 crates/zkdsl/tests/fixes/heap_buf_after_empty_arm.py
 L 0 0
+L 2 5 1
+L 3 6 1
+L 10 15 1
+L 11 8 1
+L 13 9 1

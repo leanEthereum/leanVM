@@ -2,10 +2,9 @@
 //! (paths relative to `lean_vm/`), or with `--check` fail when any file differs from what is
 //! there. Stale `Bytecode*.lean` and `AdviceHints*.lean` modules are removed on write and reported on check.
 //!
-//! `guest-export <lean_vm dir> --placeholders K [--check]` writes only what the Lean back end compiles the guest from,
-//! the guest's configuration `Placeholders.lean` (`placeholder_map` at the log size `K`), reading nothing of the
-//! compiled guest: `scripts/guest-artifact` runs it on the way to the fixed point, before the artefact exists at that
-//! size.
+//! `guest-export <lean_vm dir> --placeholders K [--check]` writes only the placeholders the Lean tools parse the guest
+//! with, `Placeholders.txt` (`placeholder_map` at the log size `K`, as text), reading nothing of the compiled guest:
+//! `scripts/guest-artifact` runs it on the way to the fixed point, before the artefact exists at that size.
 
 use leanvm_guest_export::lean_export;
 use std::collections::BTreeSet;
@@ -30,7 +29,7 @@ fn main() {
 
     let mut stale = Vec::new();
     let files = if let Some(kbc) = placeholders {
-        lean_export::config::files(kbc)
+        vec![lean_export::config::text_file(kbc)]
     } else {
         let t = std::time::Instant::now();
         let guest = lean_export::guest();

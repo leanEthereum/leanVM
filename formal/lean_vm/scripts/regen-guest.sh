@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerates every file written from the guest, in dependency order, after a change to the guest
-# (`LeanVM/Guest/Program/`, its language `LeanVM/Dsl/`), to its placeholders or to its compiler:
+# (`guests/lean_ethereum.py`), to its placeholders or to its compiler:
 #
 #   scripts/regen-guest.sh                 # write
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
@@ -19,9 +19,9 @@
 # adapt. Not regenerated here: the verifier fixtures (`scripts/export-verifier-fixtures-rust.sh`,
 # before the differential tests) and the fold rounds' table (`scripts/whir-fold-table`, after a change to
 # WHIR's folding). The `programs` step writes the Lean back end's compilation of the test programs
-# (`tests/LeanVMTests/Programs/`): the compiler's, the verifiers' fixture program, the VM's and the prover's (a
-# template at each of its counts) and the aggregation tests' snippets, which the Rust tests, the Fibonacci
-# benchmark and the fixtures load. The `core-mode` step writes the core route's families and every function's heap
+# (`tests/LeanVMTests/Programs/Sources.lean`): the compiler's, the verifiers' fixture program, the VM's and the
+# prover's (a template at each of its counts), main's front-end fixes' and the aggregation tests' snippets, which
+# the Rust tests, the Fibonacci benchmark and the fixtures load. The `core-mode` step writes the core route's families and every function's heap
 # certificate checked (`scripts/core-mode/`, `LeanVM/Guest/CoreMode/Gen/`). The `backend`
 # step writes the Lean back end's guest data: the soundness obligations' tables and evaluation modules
 # (`guest-oblgen`); the `traced`, `pieces`, `cpleval` and `kernel` steps its kernel-checked compilation of
@@ -96,7 +96,7 @@ parts_cpleval=(cpleval) targets_cpleval=(guest-cpleval)
 parts_kernel=(kernel) targets_kernel=(guest-kernel)
 
 part_export() {
-  step "export: the compiled guest and its digest (guest-artifact), then bytecode and placeholders (guest-export, from leanVM's sources)"
+  step "export: the compiled guest (guest-artifact), then bytecode and placeholders (guest-export, from leanVM's sources)"
   # The core IR before the change, for the `changes` step.
   # None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ]; then
@@ -109,7 +109,7 @@ part_export() {
   fi
   # The Lean back end compiles the guest at its fixed point (`guests/lean_ethereum.compiled`), which guest-export then
   # reads as the statement's program.
-  scripts/guest-artifact --digest "${check[@]}" "${jobs[@]}"
+  scripts/guest-artifact "${check[@]}" "${jobs[@]}"
   # guest-export embeds the artefact (`include_str!`): built again, so that it reads the one just written.
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
   capped scripts/guest-export/target/release/guest-export . ${check[@]+"${check[@]}"}
@@ -133,8 +133,6 @@ part_core_names() {
   python3 -I scripts/core-names-modulus ${check[@]+"${check[@]}"}
 }
 
-# The names the proofs cite (`val% f "acc"`) are the zkDSL guest's: `guest-core --names` gives a function the ones
-# `scripts/val-names/names.tsv` keeps while its core IR is unchanged (`scripts/val-names/freeze.py`).
 part_core_valnames() {
   step "core: the value names the proofs cite (scripts/val-names/gen.py)"
   python3 -I scripts/val-names/gen.py ${check[@]+"${check[@]}"}

@@ -15,4 +15,8 @@ S 11 32768 0
 J 5 11 5
 H 0 wstack x 2 1
 H 8 alloc 9 2
-L 0 0
+P 1 crates/zkdsl/tests/fixes/heap_buf_after_empty_block.py
+L 0 4 1
+L 7 5 1
+L 8 7 1
+L 10 8 1

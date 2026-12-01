@@ -2,11 +2,14 @@ size 8
 main_frame 8
 F main 0 7
 D 2 0 3 0
-S 4 1 0
-S 5 2 0
-M 3 5 6
-D 4 0 6 0
+S 4 2 0
+M 3 4 5
+S 6 1 0
+D 6 0 5 0
 S 7 128 0
-J 4 7 4
+J 6 7 6
 H 0 alloc 2 2
-L 0 0
+P 1 crates/zkdsl/tests/vm/unwritten_heap_read.py
+L 0 3 1
+L 1 5 1
+L 5 6 1

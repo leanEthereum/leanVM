@@ -1,13 +1,19 @@
 size 16
-main_frame 8
-F main 0 9
-S 2 1 0
-S 3 9272771591053052074 0
-D 2 0 5 0
-M 2 4 3
+main_frame 10
+F main 0 11
+S 2 9272771591053052074 0
+S 3 1 0
+D 3 0 5 0
+M 3 4 2
 D 4 0 6 0
-D 2 0 2 0
-D 2 1 2 0
-S 7 32768 0
-J 2 7 2
-L 0 0
+D 3 0 3 0
+S 7 2 0
+M 3 7 8
+D 8 0 3 0
+S 9 32768 0
+J 3 9 3
+P 1 crates/zkdsl/tests/vm/range_check_complement_65536.py
+L 0 3 1
+L 5 5 1
+L 6 6 1
+L 9 7 1
