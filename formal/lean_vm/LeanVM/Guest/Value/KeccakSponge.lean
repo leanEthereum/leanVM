@@ -14,8 +14,9 @@ import LeanVM.ToMathlib.List
 import EthLib.Cryptography.Proofs.Hash.Keccak.Overwrite
 
 open EthLib.Cryptography.Hash.Keccak (State keccakF Lanes4 toLEBytes keccak256ToLanesWith RATE_256
-  pad paddingByte laneAt_lanesBytes absorbBlocks_add absorbBlocks_congr_read spongeAbsorb_eq
-  laneAt_congr byteAtOrZero_pad_of_lt byteAtOrZero_pad_of_le lanes_rate getElem_toLEBytes)
+  pad paddingByte absorbBlocks_add absorbBlocks_congr_read absorbBlocks_append
+  absorbBlocks_pad_append spongeAbsorb_eq laneAt_congr byteAtOrZero_pad_of_lt
+  byteAtOrZero_pad_of_le lanes_rate getElem_toLEBytes keccak256ToLanes)
 open EthLib.Cryptography.Hash.Keccak.Internal (laneAt absorbBlock absorbBlocks squeezeLanes256)
 
 /-!
@@ -267,10 +268,6 @@ theorem padCells_lanes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.l
     (hq : q < 17 * (len / RATE_256 + 1)) :
     laneAt ⟨(cellsBytes (padCells cells len)).toArray⟩ (8 * q) =
       laneAt (pad RATE_256 ⟨((cellsBytes cells).take len).toArray⟩) (8 * q) := by
-  have byteAt_list : ∀ (l : List UInt8) (i : ℕ), EthLib.Base.byteAtOrZero ⟨l.toArray⟩ i =
-      l.getD i 0 := fun l i ↦ by
-    rw [EthLib.Base.byteAtOrZero_eq_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
-      List.getD_eq_getElem?_getD]
   set ext := cells ++ List.replicate (padRead len - cells.length) 0 with hext
   have hextl : ext.length = max cells.length (padRead len) := by
     simp [hext]; omega
@@ -295,12 +292,13 @@ theorem padCells_lanes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.l
   refine laneAt_congr fun k hk ↦ ?_
   have h136 : RATE_256 = 136 := rfl
   have hq8 : 8 * q + k < RATE_256 * (len / RATE_256 + 1) := by simp only [h136] at *; omega
-  rw [byteAt_list, padCells, getD_xorByte_pad _ (Or.inr rfl)
+  rw [EthLib.Base.byteAtOrZero_mk, padCells, getD_xorByte_pad _ (Or.inr rfl)
       (by rw [length_xorByte, hextl]; omega),
     getD_xorByte_pad _ (Or.inl rfl) (by rw [hextl]; simp only [padRead, h136]; omega),
     hextb]
   by_cases hj : 8 * q + k < len
-  · rw [byteAtOrZero_pad_of_lt _ (by rw [hsize]; exact hj), byteAt_list, ite_eq_left hj,
+  · rw [byteAtOrZero_pad_of_lt _ (by rw [hsize]; exact hj), EthLib.Base.byteAtOrZero_mk,
+      ite_eq_left hj,
       ite_eq_right (show ¬ 8 * q + k = len by simp only [h136] at *; omega),
       ite_eq_right (show ¬ 8 * q + k = RATE_256 * (len / RATE_256 + 1) - 1 by simp only [h136] at *; omega)]
     simp [List.getD_eq_getElem?_getD, hj]
@@ -343,48 +341,19 @@ theorem keccak_final {cells : List E} {len : ℕ} {pre : List UInt8} {n : ℕ}
     O (len / RATE_256 + 1) = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S))
       RATE_256 (laneAt (pad RATE_256 ⟨(pre ++ (cellsBytes cells).take len).toArray⟩))
       (n + (len / RATE_256 + 1)) 0 State.zero)) false := by
-  have byteAt_list : ∀ (l : List UInt8) (i : ℕ), EthLib.Base.byteAtOrZero ⟨l.toArray⟩ i =
-      l.getD i 0 := fun l i ↦ by
-    rw [EthLib.Base.byteAtOrZero_eq_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
-      List.getD_eq_getElem?_getD]
-  have hdata : ((cellsBytes cells).take len).length = len := by simp; omega
-  have hsize : (ByteArray.mk (pre ++ (cellsBytes cells).take len).toArray).size =
-      RATE_256 * n + len := by
-    simp [ByteArray.size, hpre, hdata]
-  rw [keccak_chain h0 hrate hcap hK, absorbBlocks_add _ _ _ n (len / RATE_256 + 1), Nat.zero_add]
-  -- The prefix's blocks read the prefix's bytes.
-  have hpre' : absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
-      (laneAt (pad RATE_256 ⟨(pre ++ (cellsBytes cells).take len).toArray⟩)) n 0 State.zero =
-      absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero := by
-    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ laneAt_congr fun k hk ↦ ?_
-    obtain ⟨r, rfl⟩ := h8
-    simp only [RATE_256] at hp hpre hsize
-    rw [Nat.zero_add, byteAtOrZero_pad_of_lt _ (by rw [hsize]; omega), byteAt_list, byteAt_list,
-      getD_append_left' (by rw [hpre]; omega)]
   -- The message's blocks read the padded cells' lanes.
   have hmsg : ∀ T, absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
-      (laneAt (pad RATE_256 ⟨(pre ++ (cellsBytes cells).take len).toArray⟩)) (len / RATE_256 + 1)
-      (RATE_256 * n) T =
+      (laneAt ⟨(cellsBytes (padCells cells len)).toArray⟩) (len / RATE_256 + 1) 0 T =
       absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
-        (laneAt ⟨(cellsBytes (padCells cells len)).toArray⟩) (len / RATE_256 + 1) 0 T := by
-    intro T
-    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ ?_
-    obtain ⟨r, rfl⟩ := h8
-    rw [Nat.zero_add, padCells_lanes cells len hlen hz (by simp only [RATE_256] at hp ⊢; omega)]
-    refine laneAt_congr fun k hk ↦ ?_
-    have hsize' : (ByteArray.mk ((cellsBytes cells).take len).toArray).size = len := by
-      simp [ByteArray.size, hdata]
-    by_cases hj : 8 * r + k < len
-    · rw [byteAtOrZero_pad_of_lt _ (by rw [hsize]; omega),
-        byteAtOrZero_pad_of_lt _ (by rw [hsize']; exact hj), byteAt_list, byteAt_list,
-        getD_append_right' (by rw [hpre]; omega), hpre, Nat.add_assoc, Nat.add_sub_cancel_left]
-    · rw [byteAtOrZero_pad_of_le _ (by rw [hsize]; omega),
-        byteAtOrZero_pad_of_le _ (by rw [hsize']; omega), hsize, hsize',
-        show RATE_256 * n + 8 * r + k - (RATE_256 * n + len) = 8 * r + k - len by omega,
-        paddingByte, paddingByte,
-        show (RATE_256 * n + len) % RATE_256 = len % RATE_256 by simp [Nat.add_mod]]
-  rw [hpre']
-  exact congrArg (cellsOfState · false) (hmsg _).symm
+        (laneAt (pad RATE_256 ⟨((cellsBytes cells).take len).toArray⟩)) (len / RATE_256 + 1) 0 T :=
+    fun T ↦ absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ by
+      obtain ⟨r, rfl⟩ := h8
+      rw [Nat.zero_add, padCells_lanes cells len hlen hz (by simp only [RATE_256] at hp ⊢; omega)]
+  -- The prefix's whole blocks come first.
+  rw [keccak_chain h0 hrate hcap hK, hmsg, ← List.append_toArray,
+    ← EthLib.Base.byteArray_mk_append_mk, absorbBlocks_pad_append _ lanes_rate _ _ n _
+      (by simp [ByteArray.size, hpre])]
+  rfl
 
 /-- **The digest cells of a `final` chain** (`keccak_final`): cells `0` and `1` of the last
 output are the digest halves of Keccak-256 of `pre ++ message`. -/
@@ -400,15 +369,15 @@ theorem keccak_final_digest {cells : List E} {len : ℕ} {pre : List UInt8} {n :
     (hK : ∀ k < len / RATE_256 + 1,
       KeccakCellsRelation (I k) (inLayout k) (O (k + 1)) (outLayout (len / RATE_256 + 1) k) .all) :
     (O (len / RATE_256 + 1) 0, O (len / RATE_256 + 1) 1) =
-      digestHalves (Id.run (keccak256ToLanesWith (fun S ↦ pure (keccakF S))
-        ⟨(pre ++ (cellsBytes cells).take len).toArray⟩)) := by
+      digestHalves (keccak256ToLanes ⟨(pre ++ (cellsBytes cells).take len).toArray⟩) := by
   have hdata : ((cellsBytes cells).take len).length = len := by simp; omega
   have hsize : (ByteArray.mk (pre ++ (cellsBytes cells).take len).toArray).size =
       RATE_256 * n + len := by
     simp [ByteArray.size, hpre, hdata]
   have hblocks : (RATE_256 * n + len) / RATE_256 + 1 = n + (len / RATE_256 + 1) := by
     simp only [RATE_256]; omega
-  rw [keccak_final hpre hlen hz h0 hrate hcap hK, EthLib.Cryptography.Hash.Keccak.keccak256ToLanesWith,
+  rw [keccak_final hpre hlen hz h0 hrate hcap hK, EthLib.Cryptography.Hash.Keccak.keccak256ToLanes,
+    EthLib.Cryptography.Hash.Keccak.keccak256ToLanesWith,
     EthLib.Cryptography.Hash.Keccak.Internal.keccak256Read]
   change _ = digestHalves (squeezeLanes256 (Id.run (EthLib.Cryptography.Hash.Keccak.Internal.spongeAbsorb
     (fun S ↦ pure (keccakF S)) RATE_256 _ _)))
@@ -427,8 +396,7 @@ theorem keccak_one {cells : List E} {len : ℕ} {I O : Fin 13 → E}
     (hK : KeccakCellsRelation I false O false .all) :
     O = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
       (laneAt (pad RATE_256 ⟨((cellsBytes cells).take len).toArray⟩)) 1 0 State.zero)) false ∧
-      (O 0, O 1) = digestHalves (Id.run (keccak256ToLanesWith (fun S ↦ pure (keccakF S))
-        ⟨((cellsBytes cells).take len).toArray⟩)) := by
+      (O 0, O 1) = digestHalves (keccak256ToLanes ⟨((cellsBytes cells).take len).toArray⟩) := by
   have hB : len / RATE_256 + 1 = 1 := by rw [Nat.div_eq_of_lt hlt]
   let O' : ℕ → Fin 13 → E := fun k ↦ if k = 0 then cellsOfState State.zero false else O
   let I' : ℕ → Fin 13 → E := fun _ ↦ I
@@ -467,29 +435,10 @@ theorem keccak_whole {cells : List E} {pre : List UInt8} {n B : ℕ} {I O : ℕ 
     O B = cellsOfState (Id.run (absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256
       (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) (n + B) 0 State.zero)) false ∧
       (pre ++ cellsBytes cells).length = RATE_256 * (n + B) := by
-  have byteAt_list : ∀ (l : List UInt8) (i : ℕ), EthLib.Base.byteAtOrZero ⟨l.toArray⟩ i =
-      l.getD i 0 := fun l i ↦ by
-    rw [EthLib.Base.byteAtOrZero_eq_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
-      List.getD_eq_getElem?_getD]
   refine ⟨?_, by rw [List.length_append, hpre, length_cellsBytes, hB, Nat.mul_add]⟩
-  rw [keccak_chain h0 hrate hcap hK, absorbBlocks_add _ _ _ n B, Nat.zero_add]
-  have hpre' : absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
-      (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) n 0 State.zero =
-      absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨pre.toArray⟩) n 0 State.zero := by
-    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ laneAt_congr fun k hk ↦ ?_
-    obtain ⟨r, rfl⟩ := h8
-    simp only [RATE_256] at hp hpre
-    rw [byteAt_list, byteAt_list, getD_append_left' (by rw [hpre]; omega)]
-  have hmsg : ∀ T, absorbBlocks (m := Id) (fun S ↦ pure (keccakF S)) RATE_256
-      (laneAt ⟨(pre ++ cellsBytes cells).toArray⟩) B (RATE_256 * n) T =
-      absorbBlocks (fun S ↦ pure (keccakF S)) RATE_256 (laneAt ⟨(cellsBytes cells).toArray⟩) B 0
-        T := by
-    intro T
-    refine absorbBlocks_congr_read _ lanes_rate _ _ fun p hp h8 ↦ laneAt_congr fun k hk ↦ ?_
-    rw [Nat.zero_add, byteAt_list, byteAt_list, getD_append_right' (by rw [hpre]; omega), hpre,
-      Nat.add_assoc, Nat.add_sub_cancel_left]
-  rw [hpre']
-  exact congrArg (cellsOfState · false) (hmsg _).symm
+  rw [keccak_chain h0 hrate hcap hK, ← List.append_toArray, ← EthLib.Base.byteArray_mk_append_mk,
+    absorbBlocks_append _ lanes_rate _ _ n _ (by simp [ByteArray.size, hpre])]
+  rfl
 
 /-- **The Fiat-Shamir seed** (`keccak_cells([seed_0, seed_1, pi_0, pi_1], sp, final=0)` in
 `verify_sub`): one block of the digests' cells, zero-extended, absorbed into the zero state, is
