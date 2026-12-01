@@ -141,6 +141,13 @@ name = "scheme-vectors"
 root = "SchemeVectors"
 srcDir = "cli"
 
+# Writes the guest's source as data (`LeanVM/Guest/Data/{Source,Consts}.lean`) and the compiler's test programs
+# (`tests/LeanVMTests/Guest/Programs.lean`), read by the Lean parser; `--check` fails when one is stale.
+[[lean_exe]]
+name = "guest-source"
+root = "GuestSource"
+srcDir = "cli"
+
 # Writes the guest's core IR as data (`LeanVM/Guest/Data/Core*.lean`); `--check` fails when it
 # is stale, as CI runs it.
 [[lean_exe]]

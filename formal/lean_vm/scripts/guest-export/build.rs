@@ -169,27 +169,9 @@ fn main() {
     ));
     std::fs::write(&aggregation, text).unwrap();
 
-    // leanVM's `zkdsl_compiler` as this crate's module `compiler_overlay`, for the exporters that
-    // read the parsed guest (`Ast`'s functions are crate-private since leanVM #669): its sources
-    // copied, `lib.rs` as the module's `mod.rs`, and `crate::` paths pointed at the module.
-    let compiler = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("compiler_overlay");
-    let _ = std::fs::remove_dir_all(&compiler);
-    copy_dir(&leanvm.join("crates/zkdsl_compiler/src"), &compiler);
-    std::fs::rename(compiler.join("lib.rs"), compiler.join("mod.rs")).unwrap();
-    let mut files = Vec::new();
-    rust_files(&compiler, &mut files);
-    for f in files {
-        let text = std::fs::read_to_string(&f).unwrap();
-        std::fs::write(&f, text.replace("crate::", "crate::compiler_overlay::")).unwrap();
-    }
-
     // The leanVM checkout the data is exported from.
     println!("cargo:rustc-env=LEANVM_DIR={}", leanvm.display());
 
-    let overlay = format!(
-        "#[path = {:?}]\npub mod aggregation;\n\n#[path = {:?}]\npub mod compiler_overlay;\n",
-        aggregation.display().to_string(),
-        compiler.join("mod.rs").display().to_string()
-    );
+    let overlay = format!("#[path = {:?}]\npub mod aggregation;\n", aggregation.display().to_string());
     std::fs::write(out.join("overlay.rs"), overlay).unwrap();
 }

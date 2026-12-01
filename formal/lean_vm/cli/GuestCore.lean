@@ -1,4 +1,4 @@
-import LeanVM.Guest.Data.Source
+import LeanVM.Frontend.Load
 import LeanVM.Generated
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Interp
@@ -8,7 +8,7 @@ import LeanVM.Guest.PackHash
 /-!
 # `guest-core`: the guest's core IR as data
 
-`lake exe guest-core` expands the guest's source (`Expand.expandProgram Data.guest`: the calls by index, `FnId`, the
+`lake exe guest-core` expands the guest's source (`Expand.expandProgram` of `Frontend.loadGuest`: the calls by index, `FnId`, the
 compiler's order), renumbers
 each function's values (`Fn.renumber`: value `n` is `V.n n = ⟨[], 0, n⟩`, written `.n n`) and writes
 each function, keyed by its stable name (below), as `Fn.<key>.core`, its body `Fn.<key>.core.body`;
@@ -590,7 +590,8 @@ end GuestCore
 
 open GuestCore in
 def main (args : List String) : IO UInt32 := do
-  let PN ← match Expand.expandProgramN Data.guest with
+  let guest ← LeanVM.Frontend.loadGuest
+  let PN ← match Expand.expandProgramN guest with
     | .ok P => pure P
     | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
   let P ← match Expand.resolve PN with
@@ -607,7 +608,7 @@ def main (args : List String) : IO UInt32 := do
     -- each function's values by number (`v`) and its top-level statements by the first value each
     -- names first, the final `ret` as `ret` (`s`), for `scripts/val-names`
     let st := stableNames PN
-    let binds ← match Expand.expandProgramBinds Data.guest with
+    let binds ← match Expand.expandProgramBinds guest with
       | .ok b => pure b
       | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
     for (f, j) in P.zipIdx do

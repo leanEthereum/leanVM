@@ -169,8 +169,8 @@ def fail_if_stale(stale, check, root=None, limit=None):
 
 def unmarked(root='.'):
     """The generated Lean modules under `root` (lean_vm: `LeanVM/`, `tests/`; those git ignores) that are not marked
-    (`mark`), but the export's, which `guest-export` writes; a file outside the module system (no `module` line, as
-    `Guest/DecoderTables/Firewall.lean`) cannot be."""
+    (`mark`), but the export's, which `guest-export` and `guest-source` write; a file outside the module system (no
+    `module` line, as `Guest/DecoderTables/Firewall.lean`) cannot be."""
     import subprocess
     out = subprocess.run(['git', 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', 'LeanVM', 'tests'],
                          cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')
@@ -180,7 +180,8 @@ def unmarked(root='.'):
             continue
         text = read(os.path.join(root, rel)) or ''
         lines = text.split('\n')
-        if 'module' in lines and 'generated_module' not in lines and 'guest-export' not in text[:600]:
+        export = 'guest-export' in text[:600] or 'guest-source' in text[:600]
+        if 'module' in lines and 'generated_module' not in lines and not export:
             bad.append(rel)
     return sorted(bad)
 

@@ -87,7 +87,7 @@ parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.Glob LeanVM.Guest.DecoderT
   LeanVM.Guest.Sites.Inventory)
 
 part_export() {
-  step "export: the compiled guest (guest-artifact), then bytecode, source, programs (guest-export)"
+  step "export: the compiled guest (guest-artifact), its bytecode (guest-export), source and programs (guest-source)"
   # The core IR before the change, for the `changes` step.
   # None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ]; then
@@ -105,6 +105,8 @@ part_export() {
   DBG_DISASM="$tmp/disasm.txt" capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
   # The statement's code against the Rust compiler's own disassembly, independently of the exporter.
   python3 -I scripts/guest-export/roundtrip.py . "$tmp/disasm.txt"
+  # The guest's source AST and constants and the compiler's test programs, as the Lean parser reads them.
+  gen guest-source
 }
 
 part_core_ir() {
