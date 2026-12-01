@@ -120,7 +120,7 @@ def ldata(k, r, own):
             f'def csigs : List (FnId × CoreMode.HSig) :={sep}[{cst}]\n'), used
 
 
-def mz_parts(k, n, rs):
+def mz_parts(k, n, rs, res):
     """A function's back-solved products' check by its runs `rs` (`mulnz.runs`, `Res.mulNzC`): its `DataC` part (the
     values each run but the last states, `Fn.«k».mzN<i>`, `mzK<i>`, and the runs `Fn.«k».mz`), its runs' theorems
     (`Fn.«k».mzRun<i>`, one kernel evaluation each) in groups of at most `FAMR_ATOMS` atoms, and its `Fam.lean` part:
@@ -157,15 +157,19 @@ def mz_parts(k, n, rs):
     chain = f'(Res.mnChainB_nil {f}.mzRun{len(rs)})'
     for i in reversed(range(len(rs))):
         chain = f'(Res.mnChainB_cons {f}.mzRun{i}\n    {chain})'
-    fam = fam_text(k, n, f' by\n  rw [{f}.mz_eq]\n  exact Res.mulNzC_of_chain (List.cons_ne_nil _ _)\n    {chain}')
+    fam = fam_text(k, n, res, f' by\n  rw [{f}.mz_eq]\n  exact Res.mulNzC_of_chain (List.cons_ne_nil _ _)\n    {chain}')
     return data, groups, fam
 
 
-def fam_text(k, n, mul=' ' + DK):
+def fam_text(k, n, res, mul=' ' + DK):
     """`Fn.«k».famOk` by `EndExec.famB_of`, each of its checks one kernel evaluation (the conjunction in one evaluation
-    costs several times their sum on a large body), the back-solved products' check by `mul`."""
+    costs several times their sum on a large body), its residuals with the body's range checks and constants in tries,
+    each at its hint (`CoreMode.resOk_of_THK`, `reshint.py`), the back-solved products' check by `mul`."""
+    import reshint
     f = f'Fn.«{k}»'
-    return (f'theorem {f}.famRes : resOk ⟨{f}.core, hcertOf {n}, xcOf {n}, []⟩ = true := {DK}\n'
+    hs = reshint.hints_text(reshint.hint(k, r) for r in res)
+    return (f'theorem {f}.famRes : resOk ⟨{f}.core, hcertOf {n}, xcOf {n}, []⟩ = true :=\n'
+            f'  CoreMode.resOk_of_THK (S := {hex(reshint.rc_bits(k, res))}) (hs := {hs}) {DK}\n'
             f'theorem {f}.famXc : EndExec.xcB {n} {f}.core.params.length (xcOf {n}) = true := {DK}\n'
             f'theorem {f}.famPar : paramsN {f}.core.params 0 = true := {DK}\n'
             f'theorem {f}.famKind : EndExec.kindB (hcertOf {n}) {n} {f}.core = true := {DK}\n'
@@ -379,7 +383,7 @@ def emit(R, check):
     wfiles, wins = windows(R, po, cost, hl)
     files.update(wfiles)
     import mulnz
-    mzs = {k: mz_parts(k, names[k], rs) for k in sorted(R) for rs in [mulnz.runs(k)] if rs}
+    mzs = {k: mz_parts(k, names[k], rs, R[k]['cert'].res) for k in sorted(R) for rs in [mulnz.runs(k)] if rs}
     for pack, ks in sorted(packs.items()):
         files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R)
         out, used = [], set()
@@ -428,7 +432,7 @@ def emit(R, check):
                  '(`HeapModed.CertOk`).') + f'public import {NS}.Hc\n' + ''.join(f'public import {o}\n' for o in oks) +
             '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(cert) + 'end\n\nend LeanVM.Guest\n')
-        fam = ''.join(mzs[k][2] if k in mzs else fam_text(k, names[k]) for k in ks)
+        fam = ''.join(mzs[k][2] if k in mzs else fam_text(k, names[k], R[k]['cert'].res) for k in ks)
         rmods = []
         for k in ks:
             for th in (mzs[k][1] if k in mzs else []):
@@ -443,7 +447,8 @@ def emit(R, check):
                     '\nend\n\nend LeanVM.Guest\n')
         files[os.path.join(GEN, pack, 'Fam.lean')] = (
             head(f'{NS}.«{pack}».Fam', f'The family checks of `{ks[0]}` and {len(ks) - 1} more (`EndExec.famB`).') +
-            f'public import {NS}.Hc\npublic import LeanVM.Guest.EndExecCoreNode\n' +
+            f'public import {NS}.Hc\npublic import LeanVM.Guest.EndExecCoreNode\n'
+            'public import LeanVM.Guest.CoreMode.ResTab\n' +
             ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in ks})) +
             ''.join(f'public import {r}\n' for r in rmods) +
             '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
