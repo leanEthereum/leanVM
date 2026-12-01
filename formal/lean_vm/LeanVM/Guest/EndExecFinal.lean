@@ -24,7 +24,7 @@ public import LeanVM.Guest.EndExecCAlign
 public import LeanVM.Guest.Budget.MainExact
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResGaps
-public import LeanVM.Protocol.EndToEnd.Complete.Rpm
+import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
 @[expose] public section
 

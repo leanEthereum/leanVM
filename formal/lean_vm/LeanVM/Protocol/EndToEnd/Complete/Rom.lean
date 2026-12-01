@@ -3,7 +3,7 @@
 
   Completeness of the leanVM verifier in the random-oracle model: the honest prover of a valid
   execution within the budget, run against the random oracles, makes the verifier reject with
-  probability at most `completenessError fuel`, below `2^-257` at a fuel of `2^33` nonces per
+  probability at most `completenessError fuel`, below `2^-257` at a fuel of `2^35` nonces per
   proof of work.
 -/
 

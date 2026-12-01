@@ -9,7 +9,6 @@
 module
 
 import LeanVM.Protocol.LeanVM
-import LeanVM.Protocol.ErrorBounds
 import Common.Linear
 public import LeanVM.Protocol.Rpm.Cost
 public import LeanVM.Protocol.Rpm.Duplex

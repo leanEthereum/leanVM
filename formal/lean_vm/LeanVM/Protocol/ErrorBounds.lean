@@ -14,10 +14,6 @@ import Common.Linear
 
 `LeanVM.Protocol.Errors` defines the errors the proofs establish; the end statements bound them
 in bits (knowledge soundness's in `LeanVM.Protocol.LeanVMSoundAS`, `soundnessRpmAS_le_statement`).
-With `V = verifierQueries = 13708`:
-
-* `rpmError_completenessPermCalls_le`: at a fuel of `2^35` nonces per proof of work, the
-  completeness transfer's error is at most `2^-257`.
 -/
 
 namespace LeanVM
@@ -41,14 +37,6 @@ theorem rpmError_eq (q : ℕ) :
   rw [rpmError, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat]
 
 theorem verifierPermCalls_eq : verifierPermCalls = 13708 * 2 ^ 30 := rfl
-
-/-- The completeness transfer's error at a fuel of `2^35` nonces per proof of work. -/
-theorem rpmError_completenessPermCalls_le :
-    rpmError (completenessPermCalls (2 ^ 35)) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 := by
-  rw [rpmError_eq, inv_two_pow_eq_div 257 508 (by norm_num)]
-  refine ENNReal.div_le_div_right (Nat.cast_le.2 ?_) _
-  rw [completenessPermCalls, completenessQueries]
-  norm_num
 
 end
 

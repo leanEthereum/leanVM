@@ -16,7 +16,7 @@ With Keccak-256 and Keccak-f[1600] two independent random functions, the proofs 
 soundness by `soundnessErrorAS Q` (`LeanVM.Protocol.LeanVMSoundAS`) and completeness by `completenessError fuel`; building both
 functions from one random permutation costs `rpmError q` more, `q` the experiment's permutation
 calls (at most `verifierPermCalls` for the verifier, `completenessPermCalls fuel` for the honest
-prover and the verifier). The end statements bound the sums in bits:
+prover and the verifier). The end statements bound the sums:
 `LeanVM.soundnessRpmAS_le_statement` (`LeanVM.Protocol.LeanVMSoundAS`), `LeanVM.Rpm.completenessErrors_le`.
 -/
 
