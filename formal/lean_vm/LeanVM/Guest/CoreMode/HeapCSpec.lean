@@ -21,7 +21,7 @@ every event's needs are written before it and, every call having its callee's re
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

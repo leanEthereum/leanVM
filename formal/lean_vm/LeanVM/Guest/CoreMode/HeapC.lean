@@ -57,7 +57,7 @@ Written for the kernel as `heapOk`: tries keyed by `ℕ`, states and cells hande
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq)
 open LeanVM.Guest.Check (getF setF)
 

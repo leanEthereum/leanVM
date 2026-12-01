@@ -23,7 +23,7 @@ frame address). `Rd img fp o`: frame `fp`'s cell `o` in a memory; `ExpW`, `GlF`,
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Prover.Exec (refMem)
 
 @[expose] public section

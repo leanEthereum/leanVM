@@ -20,7 +20,7 @@ tables are arguments, built once by the caller), and `stateOfCellsD = stateOfCel
 namespace LeanVM.Extraction.AS.Direct
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Semantics.Keccak
-open LeanVM.Guest.Value.Keccak (laneCell laneLimb lane_stateOfCells)
+open LeanVM.Core.Value.Keccak (laneCell laneLimb lane_stateOfCells)
 open LeanVM.Protocol.KeccakGkr (piInv)
 
 @[expose] public section

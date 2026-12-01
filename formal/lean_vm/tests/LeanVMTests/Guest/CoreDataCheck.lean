@@ -51,7 +51,7 @@ partial def list {α : Type} (f : Expr → R α) (e : Expr) : R (List α) := do
   | (``List.nil, #[_]) => return []
   | (``List.cons, #[_, h, t]) => return (← f h) :: (← list f t)
   | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return (← list f a) ++ (← list f b)
-  | (``Core.flatR, #[_, cs]) => return (← list (list f) cs).flatten
+  | (``LeanVM.Core.flatR, #[_, cs]) => return (← list (list f) cs).flatten
   | _ => bad "a list" e
 
 def app (e : Expr) : R (Name × Array Expr) := do

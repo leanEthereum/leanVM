@@ -167,9 +167,9 @@ def pCount : LoopCount → String
 
 def pLHint : LHint → String
   | .nextFrameAddress => "LHint.nextFrameAddress"
-  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c.quote} {pCount n} {t})"
-  | .allocFrame p c => s!"(LHint.allocFrame {p} {c.quote})"
-  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {pStrs cs})"
+  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c} {pCount n} {t})"
+  | .allocFrame p c => s!"(LHint.allocFrame {p} {c})"
+  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {cs})"
   | .resolved h => s!"(LHint.resolved {pRHint h})"
 
 def pNats (ns : List Nat) : String := pList (ns.map toString)

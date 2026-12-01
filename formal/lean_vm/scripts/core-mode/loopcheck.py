@@ -100,7 +100,7 @@ def render():
         mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheck%d' % (k // PERMOD)
         t = [header(mod, 'Kernel checks of `Res.termChk` on ranges of the guest\'s functions.')]
         t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n\nnamespace LeanVM.Guest.Res\n\n'
-                 'open LeanVM.Guest.Core LeanVM.Guest.Memory\n\n@[expose] public section\n\n')
+                 'open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory\n\n@[expose] public section\n\n')
         for r in plain[k:k + PERMOD]: t.append(rangeThm(r[1], r[2]))
         t.append('end\n\nend LeanVM.Guest.Res\n')
         files[mod] = ''.join(t); mods.append(mod)
@@ -110,7 +110,7 @@ def render():
             mod = 'LeanVM.Guest.CoreMode.Gen.LoopCheckBig%d_%d' % (j, m // 8)
             t = [header(mod, 'Kernel checks of `Res.entL` on ranges of function %d\'s statements.' % j)]
             t.append('public import LeanVM.Guest.CoreMode.Fam.LoopIdx\npublic import LeanVM.Guest.Memory.GuestMem.Data\n\n'
-                     'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory\n\n'
+                     'namespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
                      '@[expose] public section\n\n')
             for a, n in rs[m:m + 8]:
                 t.append(('set_option maxRecDepth 100000 in\ntheorem term%d_%d : entL Data.core%d.loop [] '
