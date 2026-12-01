@@ -22,7 +22,9 @@ and descent extractor (`Pcs/Bridge/`: `stackedWhir_sound`, `stackedWhir_whirSoun
 `stackedWhir_complete`), and its extractor agrees with its list decoder on the opening's good runs at every threshold, list bound and extractor meeting pcs's contract (`stackedWhirAgrees_holds`) and it is ready for WHIR's compiler with that extractor (`stackedWhirReady_holds`); its opening cut before the final query is in `Pcs/Bridge/StackedWhirCut.lean`; ring switching is a sound and complete claim
 reduction (`Pcs.Ring.ringSwitchSound_holds`, `Pcs.Ring.ringSwitchComplete_holds`,
 `Pcs/Ring/Reduction.lean`).
-The build fails if its axiom footprint ever grows beyond Lean's three standard axioms. -/
+Stacked WHIR is the scheme, and ring switching a claim reduction, of the polynomial commitment
+step of the theorem chain (`formal/README.md`). The build fails if its axiom footprint ever grows
+beyond Lean's three standard axioms. -/
 
 open Pcs.Whir.Params Pcs.Whir.Sound in
 /-- **The end theorems of the polynomial commitment scheme**, `Pcs/Statement/Theorems.lean`. -/

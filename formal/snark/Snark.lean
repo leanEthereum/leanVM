@@ -21,7 +21,7 @@ public section
 /-! # The end theorems of the generic SNARK
 
 `Snark.theorems_hold` (at the end) proves `Snark.Statement.Theorems` (`Snark/Statement/Theorems.lean`)
-with no hypothesis:
+with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (`formal/README.md`):
 
 * `Snark.compiledComplete_holds` (`Snark/Compiler/Complete.lean`): a polynomial IOP on one stack
   compiles with any complete polynomial commitment scheme to a complete verifier;
