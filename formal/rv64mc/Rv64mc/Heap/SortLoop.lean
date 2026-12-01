@@ -34,6 +34,7 @@
   * `Canon.alloc_le_region`: first fit lands no higher than a free stretch of the request plus `minSize`
   * `sortLoop_hi`: the bound above
   * `sortLoop_vtop`: the bound for any `S`, `τ + k (2056 + S)` after `k` passes
+  * `sortLoop_some`: with `τ + 4S + 4200` bytes of heap no pass fails (the room is distinct from the bound)
 -/
 
 import Rv64mc.Heap.Bound
@@ -254,6 +255,47 @@ theorem sortLoop_hi {S align τ k : Nat} (hal : align ∣ 8) (hS : alignSize S =
     (by simp only [Hole.stop] at *; omega) rfl (by omega)
     (fun z h1 h2 _ => hc.free_of_hi_le (by omega) h2) (by omega) h
 
+/-- **The sort loop does not fail given room**: with `τ + 4S + 4200` bytes of heap, every pass's two allocations
+succeed (`Canon.alloc_ok`: before `starts` the top is at most `τ + 3S + 2072`, before the copy at most 2056 more)
+and its two frees never panic (`deallocate_canon`). -/
+theorem sortLoop_some {S align τ T : Nat} (hal : align ∣ 8) (hS : alignSize S = S) (hS2 : 2056 ≤ S)
+    (hroom : τ + 4 * S + 4200 ≤ T) :
+    ∀ (k : Nat) (l : HoleList) (x : Hole) (E : List Hole),
+      Canon l (x :: E) → (x.size = S ∨ x.stop ≤ τ) → (∀ e ∈ E, e.stop ≤ τ) → l.bottom ≤ τ → l.top = T →
+      x.stop ≤ τ + 3 * S + 2072 → Window l x τ → ∃ r, sortLoop S 2056 align k l x = some r
+  | 0, l, x, _, _, _, _, _, _, _, _ => ⟨_, rfl⟩
+  | k + 1, l, x, E, hc, hx, hE, hbot, hT, hxB, hw => by
+    have hhi : l.hi ≤ max τ x.stop := hc.hi_le (by omega) (by omega) fun b hb => by
+      rcases List.mem_cons.1 hb with rfl | hb
+      · exact le_max_right _ _
+      · exact le_trans (hE b hb) (le_max_left _ _)
+    have h2056 : alignSize 2056 = 2056 := by decide
+    obtain ⟨⟨q, t, l₁⟩, ha₁⟩ := hc.alloc_ok (size := 2056) hal (by
+      rw [h2056]; simp only [minSize]; have := le_max_iff.1 (le_refl (max τ x.stop)); omega)
+    obtain ⟨ht, -, -, -⟩ := hc.alloc_spec hal ha₁
+    rw [h2056] at ht; subst ht
+    have hc₁ := allocate_canon l l₁ _ 2056 align q 2056 hc (pow_of_dvd_eight hal) ha₁
+    have h₁ := hc.alloc_hi hal ha₁
+    obtain ⟨⟨p, s, l₂⟩, ha₂⟩ := hc₁.alloc_ok (size := S) hal (by
+      rw [hS]; obtain ⟨-, -, ht₁, -⟩ := hc.alloc_spec hal ha₁; rw [ht₁]; simp only [minSize]; omega)
+    obtain ⟨hs, -, -, -⟩ := hc₁.alloc_spec hal ha₂
+    have hs' : S = s := by rw [hs, hS]
+    subst hs'
+    have hc₂ := allocate_canon l₁ l₂ _ S align p S hc₁ (pow_of_dvd_eight hal) (by rw [← hS] at ha₂ ⊢; exact ha₂)
+    have hqm : (⟨q, 2056⟩ : Hole) ∈ (⟨p, S⟩ :: ⟨q, 2056⟩ :: x :: E : List Hole) := by simp
+    obtain ⟨l₃, hd₃, hc₃, -, -⟩ := deallocate_canon l₂ _ _ hc₂ hqm
+    change l₂.deallocate q 2056 = some l₃ at hd₃
+    have hxq : x ≠ ⟨q, 2056⟩ := fun h => by
+      have := (List.pairwise_cons.1 (List.pairwise_append.1 hc₁.disj).2.1).1 x (by simp)
+      rw [h] at this; simp only [Disj, Hole.stop] at this; omega
+    obtain ⟨l₄, hd₄, -, -, -⟩ := deallocate_canon l₃ _ x hc₃ (List.mem_erase_of_ne hxq |>.2 (by simp))
+    obtain ⟨-, -, -, hc₄, hy, hb₄, ht₄, hw₄⟩ :=
+      hc.sort_pass hal hS hS2 hx hE hbot (by omega) hxB hw ha₁ ha₂ hd₃ hd₄
+    obtain ⟨r, hr⟩ := sortLoop_some hal hS hS2 hroom k l₄ ⟨p, S⟩ E hc₄ (Or.inl rfl) hE
+      (by rw [hb₄]; exact hbot) (by rw [ht₄, hT]) hy hw₄
+    exact ⟨(r.1, r.2.1, max (max l₁.hi l₂.hi) r.2.2), by
+      simp only [sortLoop, ha₁, ha₂, hd₃, hd₄, hr, Option.bind_eq_bind, Option.bind_some, Option.pure_def]⟩
+
 /-- One pass of the sort loop, any `S`: the canonical form with the copy in place of the input, and the vtop rules. -/
 theorem Canon.sort_step {l l₁ l₂ l₃ l₄ : HoleList} {x : Hole} {E : List Hole} {S align q t p s : Nat}
     (hc : Canon l (x :: E)) (hal : align ∣ 8) (hS : alignSize S = S)
@@ -320,6 +362,9 @@ theorem sortLoop_vtop {S align : Nat} (hal : align ∣ 8) (hS : alignSize S = S)
 
 /-- info: 'Rv64mc.Heap.Llff.sortLoop_hi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms sortLoop_hi
+
+/-- info: 'Rv64mc.Heap.Llff.sortLoop_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms sortLoop_some
 
 /-- info: 'Rv64mc.Heap.Llff.sortLoop_vtop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms sortLoop_vtop
