@@ -264,6 +264,9 @@ end Calls
 /-- info: 'Rv64mc.ContractTH.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms ContractTH.call
 
+/-- info: 'Rv64mc.ContractH.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms ContractH.call
+
 /-- info: 'Rv64mc.ScopedTH.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms ScopedTH.call
 

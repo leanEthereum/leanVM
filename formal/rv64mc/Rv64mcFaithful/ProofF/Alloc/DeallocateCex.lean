@@ -125,6 +125,8 @@ theorem pre_C (need : Nat) (hn : 0xb0000000 + need ≤ 0xbffff000) :
       decide
   · exact ⟨by decide, by decide, by decide, by decide, nofun, fun _ h => nomatch h⟩
 
+-- The kernel evaluates a concrete run of about 100 instructions (`lrunReturns ... 100`) by `decide`; the default
+-- depth 512 is far too low for that recursion.
 set_option maxRecDepth 100000 in
 /-- **The run**: it returns, the merged node's `next` word `0x57fffff8`. -/
 theorem run_C : Isa.lrunReturns (I := rvIsa) (tmpl link).body 0x1000#64 0xbffff000#64 100 (some 0, regsC, memC)

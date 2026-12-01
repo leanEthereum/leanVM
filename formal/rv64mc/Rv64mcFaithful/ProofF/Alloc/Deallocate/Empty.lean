@@ -22,6 +22,7 @@ variable {env : EnvH} {l : HoleList} {regs : Reg → Word} {m : MachineState} {t
 variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ret : Word} {Q : State rvIsa → Prop} {rest : List Frame}
 
 set_option rv_sym.heap true in
+-- `emptyT` measured 173k heartbeats (pilot P0, `pilot-costs.md`): one executor run with the header stores.
 set_option maxHeartbeats 260000 in
 /-- **No hole**: the freed block becomes the only hole. -/
 theorem emptyT (hp : p[i]? = some (tmpl L))
