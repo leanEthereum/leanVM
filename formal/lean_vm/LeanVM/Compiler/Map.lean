@@ -44,6 +44,14 @@ def natSeq {β : Type} (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun
 
 theorem natSeq_eq {β : Type} (n : ℕ) (k : ℕ → β) : natSeq n k = k n := by cases n <;> rfl
 
+/-- `natSeq` in compiled code (`natSeq_csimp`): a compiled `Nat.rec` calls `k` at every number
+below `n`. -/
+def natSeqC {β : Type} (n : ℕ) (k : ℕ → β) : β := k n
+
+@[csimp] theorem natSeq_csimp : @natSeq = @natSeqC := by
+  funext β n k
+  exact natSeq_eq n k
+
 /-! ## Tries keyed by `ℕ` -/
 
 /-- A map from `ℕ`: key `0` at the root, `2m+1` at key `m` of the left child, `2m+2` at key `m`
