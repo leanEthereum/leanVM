@@ -26,7 +26,7 @@ import Rv64mc.Heap.BlockMembers.Run
 
 namespace Rv64mc.ProofF.BytecodeNew
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.Proof.Bytecode.StartsB Rv64mc.Proof.Bytecode.CountingSortW
 open Rv64mc.Spec.Transcript (ArrayAt)
 open Rv64mc.Proof.Bytecode.CountingSortPairsW (PairAt)

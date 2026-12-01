@@ -7,9 +7,9 @@
   code extracts.
 
   **The callees** (`memset`, `memcpy`, `halt`) are taken as hypotheses (`MemsetH`, `MemcpyH`, `HaltH`), never
-  axioms: the bytes written or copied, a frame (their stack and the destination's bytes), never stopping; `halt` never
-  returns and stops with `a0 = 2`. `allocate_first_fit` is `AffSpecT` and `deallocate` `DeallocSpecTC`
-  (`ProofF/Alloc`).
+  axioms: the bytes written or copied, a frame (their stack and the destination's bytes), never stopping; `halt`
+  (`CoreH/Contract.lean`'s `HaltH`, shared with `ring_switch`) never returns and stops with `a0 = 2`.
+  `allocate_first_fit` is `AffSpecT` and `deallocate` `DeallocSpecTC` (`ProofF/Alloc`).
 
   **A pass's blocks**: `starts` (`S`, 2056 bytes) and the copies (`P`, `16 m` bytes), 8-aligned inside the heap
   (`InHeap`). The loops write only `starts` and the new copy, so their frames are `FrameW (blkW a n)`.
@@ -19,7 +19,7 @@
 
   ## Main definitions
 
-  * `blkW`, `InHeap`, `MemsetH`, `MemcpyH`, `HaltH`, `keyF`
+  * `blkW`, `InHeap`, `MemsetH`, `MemcpyH`, `keyF`
 
   ## Main results
 
@@ -43,8 +43,9 @@ def blkW (a n : Nat) (x : Word) : Prop := a ≤ x.toNat ∧ x.toNat < a + n
 /-- **A block inside the heap**, 8-aligned. -/
 def InHeap (env : EnvH) (a n : Nat) : Prop := env.alloc.bottom ≤ a ∧ a + n ≤ env.alloc.top ∧ a % 8 = 0
 
-/-- **`memset(dst, c, n)`**: the `n` bytes from `dst` set to `c`'s low byte, `a0` kept; it writes its stack and
-those bytes' doublewords, and never stops. Its arguments: `dst` and the bytes inside the heap. -/
+/-- **`memset(dst, c, n)`**: on return the `n` bytes from `dst` are `c`'s low byte; it writes its stack and those
+bytes' doublewords, and never stops. The post says nothing of `a0`. Its arguments: `dst` and the bytes inside the
+heap. -/
 def MemsetH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsTH env p i need (fun regs _ => InHeap env (regs .x10).toNat (regs .x12).toNat)
     (fun regs _ _ m' => ∀ k, k < (regs .x12).toNat →
@@ -61,11 +62,6 @@ def MemcpyH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs m _ m' => ∀ k, k < (regs .x12).toNat →
       m'.getByte (regs .x10 + BitVec.ofNat 64 k) = m.getByte (regs .x11 + BitVec.ofNat 64 k))
     (fun regs _ a => StackW env (regs .x2) (blkW (regs .x10).toNat (regs .x12).toNat) a)
-
-/-- **`halt`**: it never returns, and ends the run with `a0 = 2`. -/
-def HaltH (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) : Prop :=
-  HoldsTH env p i 0 (fun _ _ => True) (fun _ _ _ _ => False) (fun _ _ _ => False)
-    (Stop := fun _ _ r' _ => r' .x10 = 2)
 
 /-- The key of item `i` of `ps` in pass `j`. -/
 def keyF (j : Nat) (ps : List (Word × BitVec 16)) : Nat → Nat := fk (Model.byteKey j) ps

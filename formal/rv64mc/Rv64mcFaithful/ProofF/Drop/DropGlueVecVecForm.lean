@@ -15,7 +15,7 @@
 
   ## Main results
 
-  * `holesAt_keep`, `allocAt_above`, `hs_init`, `site_step0`, `hdr_kept`
+  * `allocAt_above`, `hs_init`, `site_step0`, `hdr_kept`
   * `total`
 -/
 
@@ -23,7 +23,7 @@ import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Outer
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
 
@@ -75,18 +75,8 @@ theorem hdr_kept {m M : MachineState} {top : Word} {lv rem B : List Hole} (hlive
   · have hb' : b ∈ lv.diff rem := by rw [hd]; exact (hlive.mem_sdiff_iff).2 ⟨hb, hbB⟩
     exact hkp b (List.diff_subset _ _ hb') a ⟨h1, by simp only [Hole.stop] at h2 ⊢; omega⟩
 
-/-- `HolesAt` reads `firstNext` and each hole's two header words only (as `RingSwitch.holesAt_congr`). -/
-theorem holesAt_keep {mem mem' : Nat → Nat} {so no : Nat} :
-    ∀ {f : Nat} {hs : List Hole}, HolesAt mem so no f hs → mem' f = mem f →
-      (∀ h ∈ hs, mem' (h.addr + so) = mem (h.addr + so) ∧ mem' (h.addr + no) = mem (h.addr + no)) →
-      HolesAt mem' so no f hs
-  | _, [], h, hf, _ => by simp only [HolesAt] at h ⊢; rw [hf, h]
-  | _, g :: t, h, hf, hk => by
-    obtain ⟨ha, hs, ht⟩ := h
-    have hg := hk g (by simp)
-    exact ⟨by rw [hf, ha], by rw [hg.1, hs], holesAt_keep ht (by rw [hg.2]) fun x hx => hk x (by simp [hx])⟩
-
-/-- **The allocator in memory is kept by writes at or above `stackLimit`** (as `RingSwitch.allocAt_keep`). -/
+/-- **The allocator in memory is kept by writes at or above `stackLimit`** (`Heap/Step.lean`'s `allocAt_keep`, for
+a frame given as the words below `stackLimit` kept). -/
 theorem allocAt_above {m M : MachineState} {h : LHeap} {lv : List Hole} (hA : AllocAt env.alloc m h lv)
     (hf : ∀ a : Word, a.toNat < env.stackLimit.toNat → M.getMem a = m.getMem a) : AllocAt env.alloc M h lv := by
   obtain ⟨hg, h1, h2, h3, h4, h5, h6⟩ := hA
@@ -107,7 +97,7 @@ theorem allocAt_above {m M : MachineState} {h : LHeap} {lv : List Hole} (hA : Al
   · rw [fo _ (by simp)]; exact h3
   · rw [fo _ (by simp)]; exact h4
   · rw [fo _ (by simp)]; exact h5
-  · refine holesAt_keep h6 (fo _ (by simp)) fun g hgm => ?_
+  · refine holesAt_congr h6 (fo _ (by simp)) fun g hgm => ?_
     have hk := hg.2.2.1.hole g hgm
     have hb := hg.1
     have ht := hg.2.1
@@ -151,6 +141,7 @@ def Slots (top : Word) (regs : Reg → Word) (P : Nat) (M1 : MachineState) : Pro
     M1.getMem (top + 18446744073709551512#64) = regs .x27 ∧ M1.getMem (top + 18446744073709551496#64) = regs .x10 ∧
     (M1.getMem (top + 18446744073709551504#64)).toNat = P
 
+-- measured 228k (`#count_heartbeats`, `Elab.async false`): the four levels' parts composed with their frees
 set_option maxHeartbeats 350000 in
 set_option rv_sym.heap true in
 /-- **`drop_glue::<Vec<Vec<Form>>>` is total**, over any program holding its template, on the image's allocator,

@@ -22,6 +22,7 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {hs : List H
   {m : MachineState} {top Sw ret : Word} {Q : State rvIsa → Prop} {rest : List Frame}
 
 set_option rv_sym.heap true in
+-- measured 185k (`#count_heartbeats`, `Elab.async false`): one executor run, the split's stores and `HolesAt`
 set_option maxHeartbeats 280000 in
 /-- **A split**: the block the hole's front, a back hole in its place, the result its address. -/
 theorem splitT (hp : p[i]? = some (tmpl L)) (hC : Ctx env hs regs m top Sw)

@@ -1,16 +1,22 @@
 /-
   Rv64mc.Heap.Llff
 
-  An exact model of `linked_list_allocator` 0.10.6's `HoleList` and `Heap` (`src/hole.rs`, `src/lib.rs`), and of the
-  guest's global allocator over it (`campaign/faithful/guest-prototype/src/heap.rs`, feature `llff`). Pure: addresses
-  and sizes are `Nat`, the hole list is a `List Hole` in list order, and where the source writes a `Hole` header
-  (`size`, `next`) into the heap the model keeps the header as a list element (`HolesAt` relates the two). A failed
-  `assert!` of the source is `none`.
+  An exact model of `linked_list_allocator` 0.10.6's `HoleList` and `Heap` (`src/hole.rs`, `src/lib.rs`), with one
+  exception (below), and of the guest's global allocator over it (`campaign/faithful/guest-prototype/src/heap.rs`,
+  feature `llff`). Pure: addresses and sizes are `Nat`, the hole list is a `List Hole` in list order, and where the
+  source writes a `Hole` header (`size`, `next`) into the heap the model keeps the header as a list element
+  (`HolesAt` relates the two). A failed `assert!` of the source is `none`.
 
   Each definition names the source function it transcribes. The model leaves out what the guest never reaches:
   `HoleList::new`'s alignment of an unaligned bottom (the guest's heap is `0x20000000..0x78000000`), `extend` and
   `pending_extend` (never called), and the overflow of `align_up_size` and `Layout::from_size_align` (sizes stay far
   below `2^63`).
+
+  **The exception**: `HoleList.deallocate` of a block at `bottom + 8` in front of the first hole. There 0.10.6's
+  `try_insert_back` merges the node down to `bottom` but returns the cursor at the unmerged block, and the code merges
+  on from a node the model does not have (`Rv64mcFaithful/ProofF/Alloc/DeallocateCex.lean`). No block in use starts
+  there (`Canon.addr_ne`), so the model is exact on every state a canonical heap reaches; the corrected contract of
+  `deallocate` (`DeallocateDefs.DeallocSpecTC`) excludes that pointer.
 
   ## Main definitions
 

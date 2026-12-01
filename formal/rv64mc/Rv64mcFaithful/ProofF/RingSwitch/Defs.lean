@@ -22,7 +22,7 @@
   ## Main definitions
 
   * `trSize`, `TrLocal`, `TrPlaced`, `TrOut`, `VecBlk`, `RsPre`, `RsPost`, `RsOut`, `rsD`, `RsSpec`
-  * callee hypotheses: `GrindH`, `DuplexH`, `DeallocH`, `HaltH`
+  * callee hypotheses: `GrindH`, `DuplexH`, `DeallocH` (and `HaltH`, `CoreH/Contract.lean`'s)
 
   ## Main results
 
@@ -138,11 +138,6 @@ theorem deallocH_of_specTC {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} 
 /-- info: 'Rv64mc.ProofF.RingSwitch.deallocH_of_specTC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms deallocH_of_specTC
-
-/-- **`halt`**: it never returns, and ends the run with `a0 = 2`. -/
-def HaltH (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) : Prop :=
-  HoldsTH env p i 0 (fun _ _ => True) (fun _ _ _ _ => False) (fun _ _ _ => False)
-    (Stop := fun _ _ r' _ => r' .x10 = 2)
 
 /-! ## The contract -/
 

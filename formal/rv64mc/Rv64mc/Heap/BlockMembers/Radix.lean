@@ -5,13 +5,14 @@
   groups are exactly the block's distinct nonzero words. On the Model's mirrors (`Model.countingSortRust`,
   `Model.groupByWordRust`).
 
-  The placement lemmas (`cntK` to `place_spec`) are `Model/Bytecode.lean`'s, which are private there, restated here.
+  The placement lemmas (`cntK` to `place_spec`) are `Model/Bytecode.lean`'s, which are private there, restated here:
+  this is their one copy outside the Model (the Model, which phase P does not edit, keeps its private originals).
 
   ## Main results
 
   * `countingSort_sorted`: a counting sort by `key` of a list sorted by `g < M` is sorted by `key * M + g`
-  * `sortPasses_sorted`: after the eight passes the pairs are sorted by word
-  * `groupByWord_length`: `group_by_word`'s groups number the block's distinct nonzero words
+  * `sortPasses_sorted`, `sortPasses_sorted_word`: after the eight passes the pairs are sorted by word (which
+    `Heap/Classes.lean`'s `groupByWord_length` uses)
 -/
 
 import Rv64mc.Model.Bytecode

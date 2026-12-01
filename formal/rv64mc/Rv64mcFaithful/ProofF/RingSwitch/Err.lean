@@ -15,10 +15,11 @@ import Rv64mcFaithful.ProofF.RingSwitch.Entry
 
 namespace Rv64mc.ProofF.RingSwitch
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.RingSwitch.RingSwitch (Link tmpl)
 
-set_option maxHeartbeats 480000 in
+-- measured 267k (`#count_heartbeats`, `Elab.async false`): one executor run, the error path with a free
+set_option maxHeartbeats 400000 in
 set_option rv_sym.heap true in
 /-- **The error path**, from label 27 to the return. -/
 theorem err (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal env Tr) (hO : Offs env.alloc)
@@ -71,7 +72,7 @@ theorem err (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal en
       hF.trans hFS fun a ha => HeapW.out (.inl ha), ?_, ?_⟩, ?_⟩
     · rv_staticH <;> exact .inr (by
         first | omega | (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
-    · refine ⟨hl, live, allocAt_keep hA hFS hW.heapEnd_le hapA, PostRel.refl live own τ rsD, ?_, fun hne => ?_⟩
+    · refine ⟨hl, live, allocAt_keep hA hFS hapA, PostRel.refl live own τ rsD, ?_, fun hne => ?_⟩
       · refine tr_keep hTL hT hFS fun a ha => ⟨by unfold Apart at aST; simp only [trSize] at aST ⊢; omega,
           above_input (.inl (by omega))⟩
       · refine absurd ?_ hne
@@ -121,7 +122,7 @@ theorem err (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal en
   have hapA : ∀ a : Word, (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + 64 →
       ¬ (env.alloc.heap ≤ a.toNat ∧ a.toNat < env.alloc.heap + env.alloc.statSize) ∧
         ¬ (env.alloc.bottom ≤ a.toNat ∧ a.toNat < env.alloc.top) := fun a ha => by omega
-  have hA' := allocAt_keep hA hFS hW.heapEnd_le hapA
+  have hA' := allocAt_keep hA hFS hapA
   obtain ⟨hOs, hOn, hOfs, hOfn, hOb, hOt, hOp, hOu⟩ := hO
   have e8 : (L.d_ALLOCATOR.addr + 8#64).toNat = env.alloc.heap + 8 := by
     rw [BitVec.toNat_add, hD, BitVec.toNat_ofNat]; omega

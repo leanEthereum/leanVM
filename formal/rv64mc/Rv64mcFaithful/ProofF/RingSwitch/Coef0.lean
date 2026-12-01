@@ -20,7 +20,7 @@ import Rv64mcFaithful.ProofF.RingSwitch.Help
 
 namespace Rv64mc.ProofF.RingSwitch
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.RingSwitch.RingSwitch (Link tmpl)
 
 /-- The frame words the chunk stores, at `sp + 0x140` to `sp + 0x178`. -/

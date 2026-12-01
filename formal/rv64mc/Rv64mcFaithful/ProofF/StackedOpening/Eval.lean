@@ -24,16 +24,17 @@
 
   ## Main results
 
-  * `allocAt_keep` (as in `BytecodeNew/Heap.lean`), `keepE_eval`, `keepE_mul`
+  * `keepE_eval`, `keepE_mul` (the allocator kept by a frame: `Heap/Step.lean`'s `allocAt_keep`)
   * `ebody_ok`, `eloop_ok`, `eval_ok`
 -/
 
 import Rv64mcFaithful.ProofF.StackedOpening.Loop
 import Rv64mc.Core.AbortStop
+import Rv64mcFaithful.ProofF.Heap.Step
 
 namespace Rv64mc.ProofF.StackedOpening
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.VerifyStackedOpening (Link tmpl)
 
 /-- `evaluate`'s result slot: the 24 bytes at `a0`. -/
@@ -80,56 +81,6 @@ structure FxE (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needE 
   frame : sp.toNat + 0x380 ≤ 0xc0000000
   hEA : ∀ c m, EOk c m → EvalArg c (v9 + (m.getMem (c + 72#64) <<< 4)) (v18 - m.getMem (c + 72#64)) m
   hEOk : ∀ c m m' lv, EOk c m → KeepE lv sp m m' → EOk c m'
-
-/-! ## The allocator kept by a frame (as `BytecodeNew/Heap.lean`'s) -/
-
-theorem holesAt_congr' {mem mem' : Nat → Nat} {so no : Nat} :
-    ∀ {f : Nat} {hs : List Hole}, HolesAt mem so no f hs → mem' f = mem f →
-      (∀ h ∈ hs, mem' (h.addr + so) = mem (h.addr + so) ∧ mem' (h.addr + no) = mem (h.addr + no)) →
-      HolesAt mem' so no f hs
-  | _, [], h, hf, _ => by simp only [HolesAt] at h ⊢; rw [hf, h]
-  | _, g :: t, h, hf, hk => by
-    obtain ⟨ha, hs, ht⟩ := h
-    have hg := hk g (by simp)
-    refine ⟨by rw [hf, ha], by rw [hg.1, hs], holesAt_congr' ht (by rw [hg.2]) fun x hx => hk x (by simp [hx])⟩
-
-/-- **The allocator in memory is kept by a write set missing its static and the heap.** -/
-theorem allocAt_keep {env : EnvH} {W : Word → Prop} {m m' : MachineState} {h : LHeap} {live : List Hole}
-    (hA : AllocAt env.alloc m h live) (hf : FrameW W m m')
-    (hW : ∀ a : Word, W a → ¬ (env.alloc.heap ≤ a.toNat ∧ a.toNat < env.alloc.heap + env.alloc.statSize) ∧
-      ¬ (env.alloc.bottom ≤ a.toNat ∧ a.toNat < env.alloc.top)) :
-    AllocAt env.alloc m' h live := by
-  obtain ⟨hg, h1, h2, h3, h4, h5, h6⟩ := hA
-  have hF := env.alloc_fields
-  have hst := env.stat_le_stack
-  have hsl := env.stackLimit.isLt
-  have hl := env.layout
-  have hsl' := env.staticLo.isLt
-  have hin : ∀ x, x < 2 ^ 64 → (env.alloc.heap ≤ x ∧ x < env.alloc.heap + env.alloc.statSize) ∨
-      (env.alloc.bottom ≤ x ∧ x < env.alloc.top) → memNat m' x = memNat m x := fun x hx hr => by
-    unfold memNat
-    refine congrArg BitVec.toNat (hf _ fun hw => ?_)
-    have := hW _ hw
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx] at this
-    omega
-  obtain ⟨-, -, hfo, -, -, -, -, -, -⟩ := hF
-  have fo : ∀ o ∈ [env.alloc.firstSizeOff, env.alloc.firstNextOff, env.alloc.bottomOff, env.alloc.topOff,
-      env.alloc.pendingOff, env.alloc.usedOff], memNat m' (env.alloc.heap + o) = memNat m (env.alloc.heap + o) :=
-    fun o ho => hin _ (by have := hfo o ho; omega) (.inl (by have := hfo o ho; omega))
-  refine ⟨hg, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [fo _ (by simp)]; exact h1
-  · rw [fo _ (by simp)]; exact h2
-  · rw [fo _ (by simp)]; exact h3
-  · rw [fo _ (by simp)]; exact h4
-  · rw [fo _ (by simp)]; exact h5
-  · have hsz := env.alloc_fields.2.2.2.2.2.2.1
-    have hnz := env.alloc_fields.2.2.2.2.2.2.2.1
-    refine holesAt_congr' h6 (fo _ (by simp)) fun g hgm => ?_
-    have hk := hg.2.2.1.hole g hgm
-    have hb := hg.1
-    have ht := hg.2.1
-    simp only [Hole.stop, minSize] at hk
-    exact ⟨hin _ (by omega) (.inr (by omega)), hin _ (by omega) (.inr (by omega))⟩
 
 variable {env : EnvH}
 

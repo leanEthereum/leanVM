@@ -22,13 +22,12 @@
   * `arrayAt_keep`, `canon_apart`, `memNat_word`, `affW_sub`, `alloc_facts`, `head_ok`
 -/
 
-import Rv64mcFaithful.ProofF.BytecodeNew.Heap
-import Rv64mcFaithful.ProofF.BytecodeNew.Used
-import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
+import Rv64mcFaithful.ProofF.BytecodeNew.Place
+import Rv64mcFaithful.ProofF.Heap.Step
 
 namespace Rv64mc.ProofF.BytecodeNew
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.Proof.Bytecode.StartsB Rv64mc.Proof.Bytecode.CountingSortW
 open Rv64mc.Spec.Transcript (ArrayAt)
 open Rv64mc.Proof.Bytecode.CountingSortPairsW (PairAt)
@@ -128,13 +127,6 @@ theorem canon_apart {l : HoleList} {b : Hole} {live : List Hole} (hc : Canon l (
   · have h2 := (List.pairwise_cons.1 (List.pairwise_append.1 hd).2.1).1 e he
     simp only [Disj, Hole.Mem, Hole.stop] at h2 hex hx; omega
 
-/-- A word of memory read through `memNat`. -/
-theorem memNat_word {m : MachineState} {a : Word} {n : Nat} (h : a.toNat = n) : memNat m n = (m.getMem a).toNat := by
-  unfold memNat
-  congr 2
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_ofNat, ← h, Nat.mod_eq_of_lt a.isLt]
-
 /-- **`allocate_first_fit`'s write set at the head's call**: the result's three words, `first.next`, the holes. -/
 theorem affW_sub {hs : List Hole} {regs : Reg → Word} {m : MachineState} {sp a : Word} {heap : Nat}
     (h10 : regs .x10 = sp + 176#64) (h11 : regs .x11 = BitVec.ofNat 64 heap + 8#64)
@@ -162,6 +154,7 @@ theorem alloc_facts {l : HoleList} {live : List Hole} {q : Nat} {hs' : List Hole
   obtain ⟨-, h8, -, hb, ht⟩ := hc'.block ⟨q, 2056⟩ (by simp)
   exact ⟨ha, hc', hb, ht, Nat.mod_eq_zero_of_dvd h8⟩
 
+-- measured 161k (`#count_heartbeats`, `Elab.async false`): one executor run, `starts` allocated and zeroed
 set_option maxHeartbeats 240000 in
 set_option rv_sym.heap true in
 /-- **A pass's head** (labels 398 to 419): `starts` allocated (`allocate_first_fit`, the halt on `Err`, `used`

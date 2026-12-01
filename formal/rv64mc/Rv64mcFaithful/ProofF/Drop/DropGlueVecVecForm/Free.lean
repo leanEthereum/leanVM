@@ -10,32 +10,24 @@
 
   ## Main results
 
-  * `canon_nodup`: the blocks in use are distinct
-  * `holesAt_congr`: the hole list reads the same where one word off it changes
+  * `holesAt_one`: the hole list reads the same where one word off it changes
   * `free_step`
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecFormDefs
 import Rv64mc.CoreH.Tactic
+import Rv64mcFaithful.ProofF.Heap.Step
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps
 
 /-- The allocator's static, `used` its first word. -/
 abbrev allocA : Word := 0xa0002008#64
 
-/-- **The blocks in use are distinct**: they are pairwise disjoint and at least a header each. -/
-theorem canon_nodup {l : HoleList} {live : List Hole} (hc : Canon l live) : live.Nodup := by
-  have hd := (List.pairwise_append.1 hc.disj).2.1
-  refine hd.imp_of_mem fun {a b} ha _ hab he => ?_
-  subst he
-  have := (hc.block a ha).1
-  simp only [Disj, Hole.stop, minSize] at hab this; omega
-
 /-- `HolesAt` reads the same where only the word at `X`, which it does not read, changes. -/
-theorem holesAt_congr {mem mem' : Nat → Nat} {so no X : Nat} (hm : ∀ x, x < 2 ^ 64 → x ≠ X → mem' x = mem x) :
+theorem holesAt_one {mem mem' : Nat → Nat} {so no X : Nat} (hm : ∀ x, x < 2 ^ 64 → x ≠ X → mem' x = mem x) :
     ∀ {f : Nat} {hs : List Hole}, f < 2 ^ 64 → f ≠ X →
       (∀ g ∈ hs, g.addr + so < 2 ^ 64 ∧ g.addr + so ≠ X ∧ g.addr + no < 2 ^ 64 ∧ g.addr + no ≠ X) →
       HolesAt mem so no f hs → HolesAt mem' so no f hs
@@ -44,7 +36,7 @@ theorem holesAt_congr {mem mem' : Nat → Nat} {so no X : Nat} (hm : ∀ x, x < 
     obtain ⟨h1, h2, h3⟩ := h
     have := hg g (by simp)
     exact ⟨by rw [hm f hf hf']; exact h1, by rw [hm _ this.1 this.2.1]; exact h2,
-      holesAt_congr hm this.2.2.1 this.2.2.2 (fun g' hg' => hg g' (by simp [hg'])) h3⟩
+      holesAt_one hm this.2.2.1 this.2.2.2 (fun g' hg' => hg g' (by simp [hg'])) h3⟩
 
 /-- **Where `deallocate` writes**, freeing `b ∈ lv`: its stack, `first.next`, or heap bytes outside every block of
 `lv.erase b` (the holes before, `b`, the holes after). -/
@@ -147,7 +139,7 @@ theorem free_step {env : EnvH} (hae : env.alloc = AllocEnv.image) {M m1 : Machin
     omega
   · have hx10n : (regs .x10).toNat + 8 = 0xa0002008 + 16 := by rw [hx10]; rfl
     rw [hx10n] at hH
-    refine holesAt_congr (X := 0xa0002008) (f := 2684362760 + 16) (fun x hx hx' => hne x hx hx') (by omega)
+    refine holesAt_one (X := 0xa0002008) (f := 2684362760 + 16) (fun x hx hx' => hne x hx hx') (by omega)
       (by omega) (fun g hg => ?_) hH
     have := hgi.2.2.1.hole g hg
     have ht : l'.top = 0x78000000 := by have := hgi.2.1; simpa [AllocEnv.image] using this

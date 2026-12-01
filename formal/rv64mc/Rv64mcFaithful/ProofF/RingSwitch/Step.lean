@@ -13,7 +13,7 @@ import Rv64mcFaithful.ProofF.RingSwitch.Alloc0
 
 namespace Rv64mc.ProofF.RingSwitch
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 
 /-- **`Kept` and `HeapS` across a step**: a frame writing the stack below `top`, the transcript and the buffer
 `P`, with the transcript well formed after it. -/

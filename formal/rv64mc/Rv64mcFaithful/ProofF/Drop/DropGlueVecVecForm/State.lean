@@ -23,7 +23,7 @@ import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Free
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
 
 /-- The contract's write set, from the entry's stack top `top`. -/

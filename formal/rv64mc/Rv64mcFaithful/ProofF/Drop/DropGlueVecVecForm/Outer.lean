@@ -19,7 +19,7 @@ import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Mid
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.GenF.Core.Ptr.DropGlueVecVecForm (Link tmpl)
 

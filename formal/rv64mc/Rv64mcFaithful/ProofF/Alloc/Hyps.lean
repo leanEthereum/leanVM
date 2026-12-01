@@ -25,8 +25,8 @@
 
   * `AllocMem`, `Copied`, `growStep`, `GrowOvf`, `oldBlocks`, `growLive`, `HdrOk`
   * `DeallocSpecT`, `RustAllocSpecT`, `FinishGrowSpecT`, `GrowSpecT`, `GrowOneSpecT`, `DoReserveSpecT`
-  * the summaries' shapes: `RustAllocContractTH` (a `ContractTH`), `FinishGrowSummaryT`, `GrowSummaryT` (these two
-    are not `ContractTH`s: their precondition says the old buffer is owned, which `ContractTH`'s `Pre` cannot)
+  * the summaries' shapes: `RustAllocContractTH` (a `ContractTH`), `FinishGrowSummaryT`, `GrowSummaryT` (stated
+    before `ContractTH`'s `Pre` could read `own`; `Heap/Calls.lean` restates each as a `ContractTH`)
 
   ## Main results
 
@@ -229,7 +229,8 @@ def RustAllocSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :
 /-- **`__rust_alloc`'s summary** (`ContractTH`): peak and drift the aligned size; the returned block is the new
 one in use, and was not in use before (R2-1). -/
 def RustAllocContractTH (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ContractTH env p i need (fun regs _ => (regs .x11).toNat ∣ 8 ∧ (regs .x10).toNat + (regs .x11).toNat ≤ 2 ^ 63)
+  ContractTH env p i need
+    (fun _ _ _ regs _ => (regs .x11).toNat ∣ 8 ∧ (regs .x10).toNat + (regs .x11).toNat ≤ 2 ^ 63)
     (fun live _ _ regs _ r' _ live' =>
       live' = ⟨(r' .x10).toNat, alignSize (regs .x10).toNat⟩ :: live ∧
         (⟨(r' .x10).toNat, alignSize (regs .x10).toNat⟩ : Hole) ∉ live)
@@ -368,12 +369,14 @@ def GrowSpecT (env : EnvH) (al : Nat) (sz : (Reg → Word) → Nat) (nc : (Reg �
     (fun regs m => GrowPost env al (sz regs) (nc regs m) h regs m)
     (fun regs m => GrowW env (sz regs) live regs m) (fun regs m => GrowStop al (sz regs) (nc regs m) h regs m)
 
-/-- **`RawVec<T>::grow_one`**, `T` of `sz` bytes at alignment `al` (every instance in the image: `u16`, `K`, `E`,
-`FoldRound`, `ColumnClaim`, `GluedClaim`, `Vec<Form>`, `(Vec<usize>, E, E)`; all of `2 ≤ sz ≤ 1024`, so
-`MIN_NON_ZERO_CAP` is 4). The argument: `a0` the header. The code (with `grow_amortized` inlined): the new capacity
-`max (2 cap) 4`, then `finish_grow(sp, cap, ptr, new, al, sz)`; on `Ok` it stores the new capacity and pointer, on
-`Err` it calls `handle_error`, which on `CapacityOverflow` (the only `Err` `finish_grow` returns here) calls
-`capacity_overflow`, a `panic` ending in `halt(ABORT)`. -/
+/-- **`RawVec<T>::grow_one`**, `T` of `sz` bytes at alignment `al`. The image has eight templates, each named in the
+ELF by every `T` the linker folded into it (`nm -C out/genF.elf`), with `(al, sz)` the constants the code loads:
+`u16` (2, 2); `K`, `usize`, `u64` (8, 8); `E` (8, 16); `Vec<Form>` (8, 24); `FoldRound`, `(K, Vec<u16>)` (8, 32);
+`(Vec<usize>, E)` (8, 40); `ColumnClaim`, `(Vec<E>, Vec<E>)` (8, 48); `GluedClaim`, `(StackWeight, E)` (8, 80). All
+have `2 ≤ sz ≤ 1024`, so `MIN_NON_ZERO_CAP` is 4. The argument: `a0` the header. The code (with `grow_amortized`
+inlined): the new capacity `max (2 cap) 4`, then `finish_grow(sp, cap, ptr, new, al, sz)`; on `Ok` it stores the
+new capacity and pointer, on `Err` it calls `handle_error`, which on `CapacityOverflow` (the only `Err` `finish_grow`
+returns here) calls `capacity_overflow`, a `panic` ending in `halt(ABORT)`. -/
 def GrowOneSpecT (env : EnvH) (al sz : Nat) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   GrowSpecT env al (fun _ => sz) (fun regs m => max (2 * hdrCap regs m) 4) p i need
 
@@ -427,7 +430,8 @@ theorem growStep_some {ae : AllocEnv} {h : LHeap} {live own : List Hole} {τ cap
 /-- **A grow's summary**: from the ghost allocator in memory, the old buffer owned and the top at most `τ`, the grow
 returns with some allocator in memory whose live set is the old one with the new buffer for the old, a `PostRel` at
 the new buffer's aligned size, the header naming the new buffer and capacity, the old bytes copied; or it stops with
-`HeapStop` at peak `alignSize (sz * nc)`. Not a `ContractTH`: its precondition names `own` (the old buffer owned). -/
+`HeapStop` at peak `alignSize (sz * nc)`. `Heap/Calls.lean`'s `GrowSummaryT.contractTH` restates it as a
+`ContractTH`. -/
 def GrowSummaryT (env : EnvH) (al : Nat) (sz : (Reg → Word) → Nat) (nc : (Reg → Word) → MachineState → Nat)
     (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ live own τ, HoldsTH env p i need

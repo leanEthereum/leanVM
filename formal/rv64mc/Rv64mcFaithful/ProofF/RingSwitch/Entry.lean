@@ -18,7 +18,7 @@ import Rv64mcFaithful.ProofF.RingSwitch.Help
 
 namespace Rv64mc.ProofF.RingSwitch
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.RingSwitch.RingSwitch (Link tmpl)
 
 /-- The registers after the prologue and `grind_check`: the frame's `sp`, the arguments in `s2` to `s7`, the
@@ -28,6 +28,7 @@ def Regs37 (L : Link) (top : Word) (regs R : Reg → Word) : Prop :=
     R .x18 = regs .x10 ∧ R .x19 = regs .x19 ∧ R .x20 = regs .x11 ∧ R .x21 = regs .x13 ∧ R .x22 = regs .x14 ∧
     R .x23 = regs .x12 ∧ R .x24 = regs .x24 ∧ R .x25 = regs .x25 ∧ R .x26 = regs .x26 ∧ R .x27 = regs .x27
 
+-- measured 376k (`#count_heartbeats`, `Elab.async false`): one executor run, the prologue and `grind_check`
 set_option maxHeartbeats 560000 in
 set_option rv_sym.heap true in
 /-- **The prologue and `grind_check`**, to the `Ok` and `Err` continuations. -/
@@ -87,7 +88,7 @@ theorem entry (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal 
         · unfold TrOut at hw; omega
     have hH1 : HeapPre env.alloc live own τ m1 := by
       obtain ⟨h, hA, ho, hτ⟩ := hH
-      exact ⟨h, allocAt_keep hA hF hW.heapEnd_le fun a ha => stackW_apart hTA ha, ho, hτ⟩
+      exact ⟨h, allocAt_keep hA hF fun a ha => stackW_apart hTA ha, ho, hτ⟩
   · exact hok _ _ ⟨⟨rfl, rfl, hL.d_ALLOCATOR, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hK, hH1⟩
   · exact herr _ _ ⟨⟨rfl, rfl, hL.d_ALLOCATOR, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, hK, hH1⟩
 

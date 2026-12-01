@@ -16,11 +16,10 @@
 -/
 
 import Rv64mcFaithful.ProofF.RingSwitch.Entry
-import Rv64mcFaithful.ProofF.RingSwitch.AllocStep
 
 namespace Rv64mc.ProofF.RingSwitch
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.RingSwitch.RingSwitch (Link tmpl)
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffPre AffPost AffW)
 
@@ -43,6 +42,7 @@ theorem fresh_disj {l : HoleList} {S : Hole} {live : List Hole} (hc : Canon l (S
     ∀ b ∈ live, Disj S b :=
   (List.pairwise_cons.1 (List.pairwise_append.1 hc.disj).2.1).1
 
+-- measured 261k (`#count_heartbeats`, `Elab.async false`): one executor run, the allocation and both continuations
 set_option maxHeartbeats 400000 in
 set_option rv_sym.heap true in
 /-- **The challenges' buffer**, from label 37 to the first two `duplex` calls' labels. -/
@@ -161,7 +161,7 @@ theorem alloc0 (env : EnvH) (Tr : Word → MachineState → Prop) (hTL : TrLocal
       have h1' : (m1.getMem L.d_ALLOCATOR.addr).toNat = (M.getMem L.d_ALLOCATOR.addr).toNat := by
         rw [← memNat_word hD, ← memNat_word hD]; exact h1
       exact h1'.trans hu'
-    have hul := used_le hA.1
+    have hul := GhostOk.used_le hA.1
     have hv : (m1.getMem L.d_ALLOCATOR.addr + m1.getMem (regs .x2 + 18446744073709551504#64)).toNat =
         hl.used + alignSize 256 := by
       rw [BitVec.toNat_add, hu1, hp16, h256]

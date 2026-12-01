@@ -19,7 +19,7 @@ import Rv64mcFaithful.ProofF.BytecodeNew.Collect
 
 namespace Rv64mc.ProofF.BytecodeNew
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.Proof.Bytecode.StartsB (add_ofNat)
 open Rv64mc.GenF.Verifier.Bytecode.Bytecode.New (Link tmpl)
 

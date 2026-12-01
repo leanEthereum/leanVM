@@ -34,7 +34,7 @@ import Rv64mcFaithful.ProofF.BytecodeNew.Sort
 
 namespace Rv64mc.ProofF.BytecodeNew
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.Spec.Transcript (ArrayAt)
 open Rv64mc.Proof.Bytecode.StartsB (add_ofNat)
 open Rv64mc.Proof.Bytecode.CountingSortPairsW (PairAt)
@@ -473,7 +473,7 @@ theorem loop_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
       fun e => hnot (e ▸ hold)
     rw [List.erase_cons_tail (by simpa using hne), List.erase_cons_head] at hgo
     have e184 : (m1.getMem (sp + 184#64)).toNat = q := by
-      rw [← memNat_word (a := sp + 184#64) (n := (sp + 176#64).toNat + 8) (by omega)]; exact hq
+      rw [← memNat_word (a := sp + 184#64) (x := (sp + 176#64).toNat + 8) (by omega)]; exact hq
     have hs0' : m1.getMem (sp + 176#64) = BitVec.ofNat 64 (2 * cap) := by
       apply BitVec.eq_of_toNat_eq
       rw [← memNat_word (a := sp + 176#64) rfl, hn1, BitVec.toNat_ofNat]; omega
