@@ -25,7 +25,7 @@ BANNED = ['sorry', 'admit', 'native_decide', 'bv_decide', 'axiom', 'set_option',
           'modifyEnv', 'setEnv', 'evalExpr', 'evalDecl', 'unsafeBaseIO', 'unsafeIO', 'unsafeEIO', 'unsafeCast']
 ADDERS = ['addDecl', 'liftTermElabM']
 ADDER_FILES = {'x86/X86/Auto/Cmd.lean', 'x86/X86/Auto/Cuts.lean', 'x86/X86/Sym/WalkCmd.lean',
-               'x86/X86/Sym/Tactic.lean'}
+               'x86/X86/Sym/Tactic.lean', 'x86/X86/Auto/ViewContract.lean'}
 LINE_START = re.compile(r'\s*(#eval|#print|#check|#reduce|#synth|#exit|run_cmd|run_elab|run_meta|initialize)\b')
 WORD = re.compile(r'[A-Za-z_][A-Za-z_0-9.!?]*')
 

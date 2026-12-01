@@ -364,7 +364,9 @@ public import X86.Auto.View
 public import X86.Auto.ViewAt
 public import X86.Auto.ViewBytes
 public import X86.Auto.ViewBytesPfx
+public import X86.Auto.ViewC1
 public import X86.Auto.ViewCall
+public import X86.Auto.ViewContract
 public import X86.Auto.ViewETab
 public import X86.Auto.ViewETabFreeV
 public import X86.Auto.ViewETabKit
