@@ -1146,7 +1146,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
           · obtain ⟨hmS, hc⟩ := Bool.and_eq_true_iff.mp hc
             split at hc
             · rename_i c hmc
-              obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hc
+              obtain ⟨c', hc', hbeq⟩ := cellIn_mem hc
               rw [CCell.beq_eq hbeq] at hc'
               exact slot_hw hmc (hSG hmS) (hW1 _ (hrpre c hc'))
             · cases hc
@@ -1162,7 +1162,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
                 simp only [hpSlot, Bool.and_eq_true, decide_eq_true_eq] at hsl; exact hsl.1.1.1
               have hu' : s'.mem.used ≤ 2 ^ κ :=
                 hU s _ s1 s' hYs (by rw [hpc]; exact hK.ops i hi) he1 hm e'
-              obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp hcl
+              obtain ⟨c', hc', hbeq⟩ := cellIn_mem hcl
               rw [CCell.beq_eq hbeq] at hc'
               rw [hpOf_spec hqd]
               refine hp_hw (s := s') hκ hf'.agree hu' h2 (hSG (monoS_fr hsl)) (hW1 _ (hrpre _ hc')) fun w hw ↦ ?_
@@ -1185,7 +1185,7 @@ theorem call_stepC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {C : Ctx} (h
             · split at h
               · rename_i c l hmc hl
                 exact pts_slot hmc hl (hSG hmS) fun p hp ↦ by
-                  obtain ⟨c', hc', hbeq⟩ := List.any_eq_true.mp (List.all_eq_true.mp h p hp)
+                  obtain ⟨c', hc', hbeq⟩ := cellIn_mem (List.all_eq_true.mp h p hp)
                   rw [← CCell.beq_eq hbeq]
                   exact hW1 _ (hrpre c' hc')
               · cases h

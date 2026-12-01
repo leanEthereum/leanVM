@@ -9,7 +9,6 @@ import LeanVM.Guest.Memory.Fresh
 import LeanVM.Guest.Interp
 import LeanVM.Guest.WalkTags
 import LeanVM.Guest.PackHash
-import LeanVM.Guest.B2C.ShareL
 
 /-!
 # `guest-cert`: the certificates of the guest's compiled functions
@@ -23,12 +22,10 @@ pass one module's budget (`largeOf`) has a bundle of its own, `Pack/<name>/`, it
 hash's pack.
 `Data/Cert.lean` lists the certificates, `Data/Pows` the jump table and the powers of `g` the guest
 names; the completeness data (`Data/Plumb`, `CplArms`), lists of references to the packs' (each
-function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's sharing certificate
-(`ShareX`, in its pack's `Shared*`); and the modules the kernel decides the checks in (the packs'
-`Shared*` over each function's data (`B2CPack`), and `Checked/`, `B2C/Shared/`, which link them or
-check what is not in the packs). Then it runs `scripts/emit/packs.py`, which writes the verified emitter's
-modules from these files, and last the local sharing checks of the functions whose sharing facts are not the
-emitter's (`Emit.onShare`). `--check` writes nothing and fails when the files differ. Run it from `lean_vm`.
+function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; and the modules the kernel decides the
+checks in (`Checked/`, which link the packs or check what is not in them). Then it runs `scripts/emit/packs.py`,
+which writes the verified emitter's modules from these files; they decide every function's sharing facts too.
+`--check` writes nothing and fails when the files differ. Run it from `lean_vm`.
 
 Nothing here is trusted: the checker (`Check.chkL`) validates every certificate, so a wrong
 cell here makes a check fail, never a false theorem. The cells are inferred by walking the core
@@ -2380,458 +2377,6 @@ def plumbOf (f : CompiledFunction) (F : GFacts) (vcells : Std.HashSet ℕ) (pows
 
 end GuestCert
 
-/-! ## The sharing check's certificate
-
-`ShareX.tabs` computes a function's local sharing certificate (`B2C.ShareL.Tabs`): each value's
-home (its first occurrence, the values being numbered in that order), each shared value's
-justification at its home (a root, an `eq`, a fixed constant, an anchored constant, a key), its
-neighbours at its cell in home order, each cell's owner, the anchors the justifications cite, the
-arms' ends; and the pieces a large function's walk is checked in. The kernel's check
-(`B2C.ShareL.shareCheckL`) rechecks all of it, so nothing here is trusted. -/
-
-namespace GuestCert
-namespace ShareX
-
-/-- A statement's own values, in numbering order (`B2C.ShareL.ownVals`). -/
-def ownVals : Core.Stmt → List Core.V
-  | .atom a => a.vals
-  | .ite c _ _ => [c]
-  | .match_ x _ => [x]
-  | .call _ args rets => args ++ rets
-  | .callIf c _ args => c :: args
-  | .dispatch x _ args rets => x :: (args ++ rets)
-  | .ret vs => vs
-
-mutual
-/-- The positions a statement takes (`Local.size`). -/
-partial def size : Core.Stmt → ℕ
-  | .ite _ z n => sizeL z + sizeL n + 1
-  | .match_ _ arms => arms.foldl (fun k a => k + sizeL a) 0 + 1
-  | _ => 1
-
-partial def sizeL (ss : List Core.Stmt) : ℕ := ss.foldl (fun k s => k + size s) 0
-end
-
-mutual
-/-- What the walk of a statement costs: its subtree's occurrences and statements. -/
-partial def cost (s : Core.Stmt) : ℕ :=
-  (ownVals s).length + 1 + match s with
-    | .ite _ z n => costL z + costL n
-    | .match_ _ arms => arms.foldl (fun k a => k + costL a) 0
-    | _ => 0
-
-partial def costL (ss : List Core.Stmt) : ℕ := ss.foldl (fun k s => k + cost s) 0
-end
-
-mutual
-/-- The arms a statement's subtree starts. -/
-partial def armsN : Core.Stmt → ℕ
-  | .ite _ z n => 2 + armsL z + armsL n
-  | .match_ _ arms => arms.foldl (fun k a => k + 1 + armsL a) 0
-  | _ => 0
-
-partial def armsL (ss : List Core.Stmt) : ℕ := ss.foldl (fun k s => k + armsN s) 0
-end
-
-/-- An event of the walk, in pre-order: a statement at a position, in its context (block end,
-branch, arm start); entering or leaving an arm. -/
-inductive Ev where
-  | stmt (q : ℕ) (s : Core.Stmt) (e t a : ℕ)
-  | enter
-  | leave
-
-/-- The events of block `ss` from position `p` in context `(e, t, a)`, and the arms' ends in the
-order the arms start. -/
-partial def visit (ss : List Core.Stmt) (p e t a : ℕ) (acc : Array Ev × Array ℕ) : Array Ev × Array ℕ := Id.run do
-  let mut acc := acc
-  let mut p := p
-  for s in ss do
-    acc := (acc.1.push (.stmt p s e t a), acc.2)
-    match s with
-    | .ite _ z n =>
-      let e1 := p + 1 + sizeL z
-      acc := visit z (p + 1) e1 p (p + 1) (acc.1.push .enter, acc.2.push e1)
-      let e2 := e1 + sizeL n
-      acc := visit n e1 e2 p e1 ((acc.1.push .leave).push .enter, acc.2.push e2)
-      acc := (acc.1.push .leave, acc.2)
-    | .match_ _ arms =>
-      let mut a1 := p + 1
-      for b in arms do
-        let e1 := a1 + sizeL b
-        acc := visit b a1 e1 p a1 (acc.1.push .enter, acc.2.push e1)
-        acc := (acc.1.push .leave, acc.2)
-        a1 := e1
-    | _ => pure ()
-    p := p + size s
-  return acc
-
-def kRoot : ℕ := 0
-def kEq : ℕ := 1
-def kConstK : ℕ := 2
-def kConstA : ℕ := 3
-def kKey : ℕ := 4
-
-/-- The constant operand `i` of an atom is given (`B2C.ShareL.constAt`). -/
-def constAt (a : Core.Atom) (i : ℕ) : Option (ℕ × ℕ) :=
-  match a with
-  | .const _ x => if i == 0 then some (limbNat x 0, limbNat x 1) else none
-  | .assertNe _ _ _ => if i == 2 then some (1, 0) else none
-  | _ => none
-
-/-- The value operand `i` of a `copy` or `assert ==` equals (`B2C.ShareL.eqAt`). -/
-def eqAt (a : Core.Atom) (i : ℕ) : Option Core.V :=
-  match a with
-  | .copy d s => if i == 0 then some s else if i == 1 then some d else none
-  | .assertEq x y => if i == 0 then some y else if i == 1 then some x else none
-  | _ => none
-
-/-- The key operand `i` of an atom is the output of (`B2C.ShareL.keyAt`). -/
-def keyAt (a : Core.Atom) (i : ℕ) : Option (ℕ × List Core.V) :=
-  match a with
-  | .add d x y => if i == 0 then some (0, [x, y]) else if i == 1 then some (0, [d, y])
-      else if i == 2 then some (0, [d, x]) else none
-  | .mul _ x y => if i == 0 then some (1, [x, y]) else none
-  | .load _ p off => if i == 0 then some (off + 56, [p]) else none
-  | .keccak ins outs inOdd outOdd =>
-      if ins.length ≤ i && i - ins.length < outs.length then
-        some (B2C.keccakOp (i - ins.length) inOdd outOdd, ins) else none
-  | _ => none
-
-/-- A table of `w`-bit lanes in blocks of `2^b`, groups of `2^c` blocks (`B2C.ShareL.tget`). -/
-def tableText (vals : Array ℕ) (w b c : ℕ) : String := Id.run do
-  let B := 1 <<< b
-  let mut blocks : Array String := #[]
-  for k in [0:(vals.size + B - 1) / B] do
-    let mut n := 0
-    for i in [0:B] do
-      n := n ||| (vals.getD (k * B + i) 0 <<< (w * i))
-    blocks := blocks.push (if n == 0 then "0" else s!"nat_hex% \"{hexOf n}\"")
-  let G := 1 <<< c
-  return "[" ++ ", ".intercalate ((List.range ((blocks.size + G - 1) / G)).map fun g =>
-    "[" ++ ", ".intercalate (blocks.extract (g * G) (g * G + G)).toList ++ "]") ++ "]"
-
-/-- A home: position, operand, block end, branch, arm start; at a statement or not (the
-parameters). -/
-structure Home where
-  q : ℕ
-  i : ℕ
-  e : ℕ
-  t : ℕ
-  a : ℕ
-  atStmt : Bool
-  deriving Inhabited
-
-/-- An anchor: position, block end, cell, operand, operation, constant or not, input cells,
-constant limbs. -/
-structure Anchor where
-  p : ℕ
-  e : ℕ
-  cell : ℕ
-  j : ℕ
-  op : ℕ
-  isConst : Bool
-  ins : List ℕ
-  k : ℕ × ℕ
-  deriving Inhabited
-
-/-- A piece of a large function's walk (`B2C.ShareL.segL`, `segHead`, `segArms`): statements
-`[a, b)` of the body (`kind = 0`), the own step of `match` `m` of the body at position `t` (`1`),
-its arms `[a, b)` (`2`); from position, value, anchor and arm end `s0` to `s1`. -/
-structure Piece where
-  kind : ℕ
-  m : ℕ
-  t : ℕ
-  a : ℕ
-  b : ℕ
-  s0 : ℕ × ℕ × ℕ × ℕ
-  s1 : ℕ × ℕ × ℕ × ℕ
-  cost : ℕ
-  deriving Inhabited
-
-/-- A function's sharing certificate: its definitions (`shareTabs`), the walk's cost and the
-once-per-function part's, the values the parameters name first, the walk's end (statement,
-position, values, anchors, arm ends), the pieces of a large function's walk (none for a small
-one). -/
-structure Out where
-  text : String
-  cost : ℕ
-  statCost : ℕ
-  n0 : ℕ
-  fin : ℕ × ℕ × ℕ × ℕ × ℕ
-  pieces : List Piece
-
-/-- The most a piece of a walk costs (`cost`). -/
-def pieceCost : ℕ := 32000
-
-/-- The once-per-function part's cost beyond its values and fixed cells, in `cost`'s units. -/
-def staticBase : ℕ := 50
-
-/-- **A function's sharing certificate**: core IR `cf`, its values' cells `locs`, its fixed cells
-`stat`. -/
-def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × Cpl.PC)) : Except String Out := do
-  let cell (v : ℕ) : ℕ := locs.getD v 0
-  let mut cnt : Std.HashMap ℕ ℕ := {}
-  for c in locs do
-    if 2 ≤ c then cnt := cnt.insert c (cnt.getD c 0 + 1)
-  let statList := stat.filterMap fun (o, pc) => match pc with
-    | .k l => some (o, l)
-    | .fpg _ => none
-  let statk : Std.HashMap ℕ (ℕ × ℕ) := statList.foldl (fun m (o, l) => m.insert o l) {}
-  let statIdx : Std.HashMap ℕ ℕ := statList.zipIdx.foldl (fun m ((o, _), n) => m.insert o n) {}
-  let shared (v : ℕ) : Bool := let c := cell v; 2 ≤ c && (cnt.getD c 0 > 1 || statk.contains c)
-  let E := 1 + sizeL cf.body
-  let (evs, ends) := visit cf.body 1 E 0 0 (#[], #[])
-  -- homes, by the next number
-  let mut homes : Array Home := #[]
-  for (v, i) in cf.params.zipIdx do
-    if v.idx == homes.size then homes := homes.push ⟨0, i, E, 0, 0, false⟩
-    else if v.idx > homes.size then throw s!"{name}: parameter {v.idx} out of order"
-  for ev in evs do
-    if let .stmt q s e t a := ev then
-      for (v, i) in (ownVals s).zipIdx do
-        if v.idx == homes.size then homes := homes.push ⟨q, i, e, t, a, true⟩
-        else if v.idx > homes.size then throw s!"{name}: value {v.idx} out of order at {q}"
-  unless homes.size == locs.size do throw s!"{name}: {homes.size} values named, {locs.size} cells"
-  -- each shared cell's values in home order (the numbering's)
-  let mut byCell : Std.HashMap ℕ (Array ℕ) := {}
-  for v in [0:locs.size] do
-    if shared v then byCell := byCell.insert (cell v) ((byCell.getD (cell v) #[]).push v)
-  let mut sidx : Std.HashMap ℕ ℕ := {}
-  let mut prev : Std.HashMap ℕ ℕ := {}
-  let mut next : Std.HashMap ℕ ℕ := {}
-  let mut head : Std.HashMap ℕ ℕ := {}
-  for c in (byCell.toList.map (·.1)).mergeSort (· ≤ ·) do
-    let vs := byCell.getD c #[]
-    for k in [0:vs.size] do
-      let v := vs[k]!
-      sidx := sidx.insert v sidx.size
-      if k > 0 then prev := prev.insert v vs[k - 1]!
-      if k + 1 < vs.size then next := next.insert v vs[k + 1]!
-      head := head.insert v vs[0]!
-  -- justifications, with the anchors of the blocks around each home
-  let rootOk (v : ℕ) (h : Home) : Bool :=
-    !statk.contains (cell v) && match prev.get? v with
-      | none => true
-      | some p => h.t + 1 ≤ homes[head.getD v v]!.q && homes[p]!.q < h.a
-  let mut kind : Std.HashMap ℕ ℕ := {}
-  let mut aux : Std.HashMap ℕ ℕ := {}
-  let mut anchors : Array Anchor := #[]
-  let mut scope : Array (Array ℕ) := #[#[]]
-  for v in [0:locs.size] do
-    if shared v && !homes[v]!.atStmt then
-      unless rootOk v homes[v]! do throw s!"{name}: parameter {v} not first at its cell"
-      kind := kind.insert v kRoot
-  for ev in evs do
-    match ev with
-    | .enter => scope := scope.push #[]
-    | .leave => scope := scope.pop
-    | .stmt q s e _ _ =>
-      let vs := ownVals s
-      let atom := match s with
-        | .atom a => some a
-        | _ => none
-      let hs := vs.zipIdx.filter fun (v, i) =>
-        shared v.idx && homes[v.idx]!.atStmt && homes[v.idx]!.q == q && homes[v.idx]!.i == i
-      for (v, _) in hs do
-        if rootOk v.idx homes[v.idx]! then kind := kind.insert v.idx kRoot
-      for (v, i) in hs do
-        if kind.contains v.idx then continue
-        -- `kind` passed, not captured: a closure holding it would make each `insert` below copy it
-        let known (kind : Std.HashMap ℕ ℕ) (w : ℕ) : Bool :=
-          if !shared w then 2 ≤ cell w
-          else homes[w]!.q < q || (homes[w]!.q == q && (kind.get? w == some kRoot || homes[w]!.i < i))
-        let c := cell v.idx
-        let mut done := false
-        if let some a := atom then
-          if let some u := eqAt a i then
-            if shared u.idx && cell u.idx == c && known kind u.idx then
-              kind := kind.insert v.idx kEq
-              done := true
-          if let some y := constAt a i then
-            if !done && statk.get? c == some y then
-              kind := kind.insert v.idx kConstK
-              aux := aux.insert v.idx (statIdx.getD c 0)
-              done := true
-            if !done then
-              for fr in scope do
-                for k in fr do
-                  let A := anchors[k]!
-                  if !done && A.isConst && A.cell == c && A.k == y then
-                    kind := kind.insert v.idx kConstA
-                    aux := aux.insert v.idx k
-                    done := true
-          if let some (op, ins) := keyAt a i then
-            if !done && ins.all fun w => 2 ≤ cell w.idx && known kind w.idx then
-              let kc := B2C.keyCells op (ins.map fun w => cell w.idx)
-              for fr in scope do
-                for k in fr do
-                  let A := anchors[k]!
-                  if !done && !A.isConst && A.cell == c && A.op == op && A.ins == kc then
-                    kind := kind.insert v.idx kKey
-                    aux := aux.insert v.idx k
-                    done := true
-        unless done do throw s!"{name}: value {v.idx} at position {q} has no justification"
-      -- the anchors this statement makes
-      if let some a := atom then
-        for (w, j) in vs.zipIdx do
-          let c := cell w.idx
-          if c < 2 || !shared w.idx then continue
-          if let some y := constAt a j then
-            anchors := anchors.push ⟨q, e, c, j, 0, true, [], y⟩
-            scope := scope.modify (scope.size - 1) (·.push (anchors.size - 1))
-          if let some (op, ins) := keyAt a j then
-            if ins.all fun x => 2 ≤ cell x.idx then
-              anchors := anchors.push ⟨q, e, c, j, op, false, B2C.keyCells op (ins.map fun x => cell x.idx), (0, 0)⟩
-              scope := scope.modify (scope.size - 1) (·.push (anchors.size - 1))
-  -- the anchors cited, renumbered in order
-  let cites (v : ℕ) : Bool := kind.get? v == some kConstA || kind.get? v == some kKey
-  let used := ((aux.toList.filter fun (v, _) => cites v).map (·.2)).eraseDups.mergeSort (· ≤ ·)
-  let ren : Std.HashMap ℕ ℕ := used.zipIdx.foldl (fun m (k, n) => m.insert k n) {}
-  let usedA := used.toArray.map (anchors[·]!)
-  -- the lanes' fields fit their widths
-  let maxCell := locs.foldl max (stat.foldl (fun m (o, _) => max m o) 0)
-  let over (what : String) (x w : ℕ) : Except String Unit :=
-    if x < 2 ^ w then pure () else throw s!"{name}: {what} {x} past {w} bits in the sharing certificate"
-  over "position" E 18
-  over "value" (locs.size + 1) 18
-  over "cell" maxCell 16
-  over "operand" (homes.foldl (fun m h => max m h.i) 0) 8
-  over "aux" (max statList.length usedA.size) 20
-  for A in usedA do
-    unless (usedA.filter (·.p == A.p)).size ≤ B2C.ShareL.anchorFuel do
-      throw s!"{name}: more than {B2C.ShareL.anchorFuel} anchors at position {A.p}"
-    over "anchor operand" A.j 8
-    over "anchor operation" A.op 16
-    over "anchor inputs" (B2C.packCells A.ins) 224
-  -- the tables, each lane's fields at the bits `B2C.ShareL.Tabs` documents and its accessors read
-  -- (`vCell`, `vSh`, `vHp`, `vHj`, `vSe`; `sCell` … `sAux`; `aP` … `aK1`; `tO`, `tK0`, `tK1`)
-  let vl := (Array.range locs.size).map fun v => match sidx.get? v with
-    | none => cell v
-    | some si => let h := homes[v]!
-      cell v ||| ((si + 1) <<< 16) ||| (h.q <<< 34) ||| (h.i <<< 52) ||| (h.e <<< 60)
-  let mut sl : Array ℕ := Array.replicate sidx.size 0
-  for (v, si) in sidx.toList do
-    let h := homes[v]!
-    let x := if cites v then ren.getD (aux.getD v 0) 0 else aux.getD v 0
-    let lk (m : Std.HashMap ℕ ℕ) : ℕ := match m.get? v with
-      | some p => p + 1
-      | none => 0
-    sl := sl.set! si (cell v ||| (h.q <<< 16) ||| (h.i <<< 34) ||| (kind.getD v kRoot <<< 60) |||
-      (lk prev <<< 63) ||| (lk next <<< 81) ||| (homes[head.getD v v]!.q <<< 99) ||| (x <<< 117))
-  let mut ot : Array ℕ := Array.replicate (maxCell + 1) 0
-  for v in [0:locs.size] do
-    let c := cell v
-    if c < 2 then continue
-    ot := ot.set! c (if shared v then (if statk.contains c then 3 else 2) ||| ((head.getD v v + 1) <<< 2) else 4 * v + 1)
-  for (o, _) in statList do
-    if ot[o]! == 0 then ot := ot.set! o 3
-  let st := statList.toArray.map fun (o, (k0, k1)) => o ||| (k0 <<< 16) ||| (k1 <<< 80)
-  let an := usedA.map fun A =>
-    A.p ||| (A.e <<< 18) ||| (A.cell <<< 36) ||| (A.j <<< 52) ||| (A.op <<< 60) ||| (A.isConst.toNat <<< 76) |||
-      (if A.isConst then (A.k.1 <<< 304) ||| (A.k.2 <<< 368) else B2C.packCells A.ins <<< 80)
-  let text :=
-    s!"/-- `{name}`'s sharing certificate: by value (`B2C.ShareL.Tabs`). -/\n" ++
-    s!"noncomputable def shareVl : List (List ℕ) := {tableText vl 80 8 5}\n\n" ++
-    s!"/-- `{name}`'s sharing certificate: by shared value. -/\n" ++
-    s!"noncomputable def shareSl : List (List ℕ) := {tableText sl 144 6 5}\n\n" ++
-    s!"/-- `{name}`'s sharing certificate: by cell. -/\n" ++
-    s!"noncomputable def shareOt : List (List ℕ) := {tableText ot 24 8 5}\n\n" ++
-    s!"/-- `{name}`'s sharing certificate: the fixed constants. -/\n" ++
-    s!"noncomputable def shareSt : List (List ℕ) := {tableText st 160 6 5}\n\n" ++
-    s!"/-- `{name}`'s sharing certificate: the anchors. -/\n" ++
-    s!"noncomputable def shareAn : List (List ℕ) := {tableText an 432 4 5}\n\n" ++
-    s!"/-- `{name}`'s sharing certificate: the arms' ends. -/\n" ++
-    s!"noncomputable def shareEnds : List ℕ := data% {listText (ends.toList.map toString)}\n\n" ++
-    s!"/-- `{name}`'s sharing certificate. -/\n" ++
-    s!"noncomputable def shareTabs : B2C.ShareL.Tabs :=\n  ⟨shareVl, shareSl, shareOt, shareSt, shareAn, {st.size}, {an.size}, {locs.size}, {E}, shareEnds⟩\n\n"
-  -- the walk's state before position `p` with arm end `x`: the values and anchors homed before
-  let homeQ := homes.map (·.q)
-  let stAt (p x : ℕ) : ℕ × ℕ × ℕ × ℕ :=
-    (p, (homeQ.filter (· < p)).size, (usedA.filter (·.p < p)).size, x)
-  let total := costL cf.body
-  let body := cf.body.toArray
-  let mut pieces : Array Piece := #[]
-  if total > pieceCost then
-    let mut pos : Array ℕ := #[1]
-    let mut eix : Array ℕ := #[0]
-    for s in body do
-      pos := pos.push (pos.back! + size s)
-      eix := eix.push (eix.back! + armsN s)
-    let split (s : Core.Stmt) : Bool := match s with
-      | .match_ _ arms => cost s > pieceCost && arms.length > 1
-      | _ => false
-    let mut m := 0
-    while m < body.size do
-      if let .match_ _ arms := body[m]! then
-        if split body[m]! then
-          let t := pos[m]!
-          pieces := pieces.push ⟨1, m, t, 0, 0, stAt t eix[m]!, stAt (t + 1) eix[m]!, (ownVals body[m]!).length + 1⟩
-          let arms := arms.toArray
-          let mut a := 0
-          let mut pa := t + 1
-          let mut ea := eix[m]!
-          while a < arms.size do
-            let mut b := a
-            let mut c := 0
-            let mut pb := pa
-            let mut eb := ea
-            while b < arms.size && (b == a || c + costL arms[b]! ≤ pieceCost) do
-              c := c + costL arms[b]!
-              pb := pb + sizeL arms[b]!
-              eb := eb + 1 + armsL arms[b]!
-              b := b + 1
-            pieces := pieces.push ⟨2, m, t, a, b, stAt pa ea, stAt pb eb, c⟩
-            a := b
-            pa := pb
-            ea := eb
-          m := m + 1
-          continue
-      let mut b := m
-      let mut c := 0
-      while b < body.size && (b == m || (c + cost body[b]! ≤ pieceCost && !split body[b]!)) do
-        c := c + cost body[b]!
-        b := b + 1
-      pieces := pieces.push ⟨0, 0, 0, m, b, stAt pos[m]! eix[m]!, stAt pos[b]! eix[b]!, c⟩
-      m := b
-  return ⟨text, total, locs.size / 4 + stat.length + staticBase, (homeQ.filter (· < 1)).size,
-    (body.size, E, locs.size, usedA.size, ends.size), pieces.toList⟩
-
-/-- A piece's theorem, `shareS{k}`. -/
-def pieceText (fname core : String) (k : ℕ) (pc : Piece) : String :=
-  let (p, n, a, e) := pc.s0
-  let (p', n', a', e') := pc.s1
-  let cx := "⟨shareK.T.e, 0, 0⟩"
-  s!"/-- `{fname}`'s sharing walk, piece {k}. -/\ntheorem shareS{k} : " ++ (match pc.kind with
-    | 0 => s!"B2C.ShareL.segL shareK {core}.body {cx} {pc.a} {pc.b} {p} ({n}, {a}) {e} {p'} ({n'}, {a'}) {e'}"
-    | 1 => s!"B2C.ShareL.segHead shareK {core}.body {cx} {pc.m} {p} ({n}, {a}) ({n'}, {a'})"
-    | _ => s!"B2C.ShareL.segArms shareK {core}.body {pc.m} {pc.t} {pc.a} {pc.b} {p} ({n}, {a}) {e} {p'} ({n'}, {a'}) {e'}") ++
-    " = true := by\n  decide +kernel\n\n"
-
-/-- The proof of the body's walk from its pieces' theorems (`B2C.ShareL.segL_join`,
-`segArms_join`, `seg_match`). -/
-def joinText (pieces : List Piece) : String := Id.run do
-  let le := "(by decide)"
-  let ps := pieces.toArray
-  let mut top : Array String := #[]
-  let mut k := 0
-  while k < ps.size do
-    let pc := ps[k]!
-    if pc.kind == 1 then
-      let mut arms := ""
-      let mut l := k + 1
-      while l < ps.size && ps[l]!.kind == 2 && ps[l]!.m == pc.m do
-        arms := if arms.isEmpty then s!"shareS{l}" else s!"(B2C.ShareL.segArms_join {arms} shareS{l} {le} {le})"
-        l := l + 1
-      top := top.push s!"(B2C.ShareL.seg_match shareS{k} {arms} (by decide +kernel))"
-      k := l
-    else
-      top := top.push s!"shareS{k}"
-      k := k + 1
-  return top.toList.tail.foldl (fun acc t => s!"(B2C.ShareL.segL_join {acc} {t} {le} {le})") (top[0]?.getD "")
-
-end ShareX
-end GuestCert
-
 namespace GuestCert
 
 /-- The functions whose top-level `match`es have their arms counted separately (`Data.cplArms`). -/
@@ -3278,10 +2823,6 @@ def winFixed : ℕ := 100
 /-- A function with more windows has a bundle of its own. -/
 def perFile : ℕ := 8
 
-/-- The checks a pack's module of sharing checks (`Shared*`) holds at
-most, within its budget: most are light, so the count binds and the module is mostly its import. -/
-def packPerFile : ℕ := 24
-
 /-- The subtrees of the power tree a module checks. -/
 def powsPerFile : ℕ := 16
 
@@ -3341,8 +2882,8 @@ partial def okSplit (doc thm hyps P intro args : String) (leaf : ℕ → String)
     s!"theorem {thm} : ∀ j, 1 ≤ j → j < nFns → {hyps}{P} j := fun j h1 h2 {intro}↦\n  " ++
     s!"have h2 : j < {n + 1} := h2\n  " ++ tree 0 nb
 
-/-- The functions per module of the links to the program (`Checked/Fn*.lean`) and of what reads them by blocks
-(`B2C/Shared/Fn*`): a module's imports cost more than a function's part. -/
+/-- The functions per module of the links to the program (`Checked/Fn*.lean`): a module's imports cost more than a
+function's part. -/
 def fnBlock : ℕ := 200
 
 /-- The functions per module of the windows' static checks (`Checked/Static*.lean`): a few functions' checks take
@@ -3484,8 +3025,8 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       "end\nend LeanVM.Guest.Checked\n")
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
     ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (· < fns.size))
-  -- each function's view of the program linked to `glob` (`Check.Link`, `link{j}`, public: `B2C/Shared/Fn*` reads
-  -- them), in modules of `fnBlock` consecutive functions
+  -- each function's view of the program linked to `glob` (`Check.Link`, `link{j}`), in modules of `fnBlock`
+  -- consecutive functions
   let okFiles := blocks.zipIdx.map fun (js, b) =>
     -- what the links' statements name
     let linked := (js.flatMap fun j =>
@@ -3539,22 +3080,11 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
   return (powFiles ++ [powTree] ++ sigFiles ++ okFiles).map
     (fun (n, t) => (checkedDir / (n ++ ".lean"), t)) ++ packFiles ++ sigPacks
 
+/-- The local sharing checks the verified emitter replaced (`B2C/Shared/`): removed where an older run left them. -/
 def sharedDir : System.FilePath := "LeanVM/Guest/B2C/Shared"
 
 /-- The completeness glue the verified emitter replaced (`B2C/CplcFn/Fn{b}`): removed where an older run left it. -/
 def cplcFnDir : System.FilePath := "LeanVM/Guest/B2C/CplcFn"
-
-/-- The index of the sharing checks, `B2C/Shared.lean`: every function's `ShareChecked` from the glue
-modules `glue` (`B2C/Shared/Fn*`, `B2CPack`). -/
-def sharedIndex (glue : List String) : System.FilePath × String :=
-  (("LeanVM/Guest/B2C" : System.FilePath) / "Shared.lean", checkedHeader "B2C.Shared"
-    "The sharing checks of the functions whose sharing facts are not the verified emitter's (`Emit.onShare`)." "LeanVM.Guest" ++
-    String.join (glue.map fun m => s!"public import {m}\n"))
-
-/-- A module of the local sharing checks: a pack's `Shared*`, `B2C/Shared/`, `B2C/Shared.lean`. -/
-def shareFamily (p : System.FilePath) : Bool :=
-  ((p.fileName.getD "").startsWith "Shared" && p.toString.startsWith packRoot.toString) ||
-    p.toString.startsWith (sharedDir.toString ++ "/") || p.toString == sharedDir.toString ++ ".lean"
 
 namespace CplK
 
@@ -3695,123 +3225,13 @@ theorem chainOk_all : ∀ j, 1 ≤ j → j < nFns → ChainOk j := fun j _ hj �
 
 end CplK
 
-/-! ## The sharing checks in the packs
-
-Every function has its sharing certificate and check (`B2C.ShareL.shareCheckL`) in its pack
-(`Pack/<dir>/Shared{g}`), a large one's walk in pieces (`ShareX.Piece`), with `shareL` in its last
-module. The glue (`B2C/Shared/Fn{b}`) gives `ShareChecked j` from them by the links of
-`Checked/Fn{b}` and `Checked/Link{b}`. -/
-
-namespace B2CPack
-
-/-- The most cost (`ShareX.Out.cost`, `statCost`, `Piece.cost`) of the sharing checks one module
-decides. -/
-def maxShareL : ℕ := 96000
-
-/-- The pack modules and the glue of every function's sharing check (`shares`). -/
-def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array (ℕ × ShareX.Out))
-    (mainCells : ℕ) : List (System.FilePath × String) × List String := Id.run do
-  let fns := Data.functions.toArray
-  let mut out : Array (System.FilePath × String) := #[]
-  let ns (j : ℕ) (body : String) : String :=
-    s!"namespace {fnNs I[j]!.key}\n\nopen LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.B2C\n\n" ++
-      s!"@[expose] public section\n\n{body}end\nend {fnNs I[j]!.key}\n\n"
-  -- sharing: every function's certificate and check (`B2C.ShareL.shareCheckL`), in modules of at
-  -- most `maxShareL` cost; a large function's walk in pieces (`ShareX.Piece`), its certificate in
-  -- its first module, its check from the pieces' in its last
-  let shareOf : Std.HashMap ℕ ShareX.Out := shares.foldl (fun m (j, o) => m.insert j o) {}
-  let mut shareHome : Std.HashMap ℕ String := {}
-  for (dir, js) in packs do
-    let items : List (ℕ × ℕ × ℕ) := js.flatMap fun j => match shareOf.get? j with
-      | none => []
-      | some o => if o.pieces.isEmpty then [(j, 0, o.cost + o.statCost)]
-        else (j, 0, o.statCost) :: o.pieces.zipIdx.map fun (pc, k) => (j, k + 1, pc.cost)
-    if items.isEmpty then continue
-    let mut groups : Array (Array (ℕ × ℕ)) := #[#[]]
-    let mut size := 0
-    for (j, k, c) in items do
-      if (size + c > maxShareL || (groups.back!).size ≥ packPerFile) && size > 0 then
-        groups := groups.push #[]
-        size := 0
-      groups := groups.modify (groups.size - 1) (·.push (j, k))
-      size := size + c
-    let mods := groups.toList.zipIdx.map fun (g, n) => (s!"Shared{n}", g)
-    let modsOf (j : ℕ) : List String := (mods.filter fun (_, g) => g.any (·.1 == j)).map (·.1)
-    for (m, g) in mods do
-      let gjs := (g.toList.map (·.1)).eraseDups
-      -- a piece's module imports its function's certificate's, the last one every piece's
-      let home (j : ℕ) : List String := (mods.filter fun (_, g) => g.contains (j, 0)).map (·.1)
-      let earlier := (gjs.flatMap fun j =>
-        if (modsOf j).getLast? == some m then modsOf j else home j).eraseDups.filter (· != m)
-      let fnText (j : ℕ) : String := Id.run do
-        let some o := shareOf.get? j | return ""
-        let fname := fns[j]!.name
-        let core := coreRef I[j]!.key
-        let args := s!"{core} (cert.withPows Data.powTree) plumb fs {j == 1} {if j == 1 then mainCells else 0}"
-        let mut t := ""
-        let last := (modsOf j).getLast? == some m
-        if g.contains (j, 0) then
-          t := t ++ o.text
-          if o.pieces.isEmpty then
-            t := t ++ s!"set_option maxHeartbeats 0 in\n/-- `{fname}` passes the sharing check. -/\n" ++
-              s!"theorem shareL : B2C.ShareL.shareCheckL {args} shareTabs = true := by\n  decide +kernel\n\n"
-          else
-            let (b, e, n, a, ea) := o.fin
-            t := t ++ s!"/-- `{fname}`'s constants for the sharing walk. -/\n" ++
-              s!"noncomputable def shareK : B2C.ShareL.FnK := B2C.ShareL.fnK {args} shareTabs\n\n" ++
-              s!"set_option maxHeartbeats 0 in\n/-- `{fname}`: the sharing check's once-per-function part. -/\n" ++
-              s!"theorem shareOnce : B2C.ShareL.staticL {args} shareTabs = true := by\n  decide +kernel\n\n" ++
-              s!"/-- `{fname}`'s parameters. -/\n" ++
-              s!"theorem shareP : B2C.ShareL.paramsOk shareK {core}.params = some {o.n0} := by\n  decide +kernel\n\n" ++
-              s!"/-- `{fname}`'s sharing walk's end. -/\n" ++
-              s!"theorem shareE : B2C.ShareL.endOk shareK {core} {b} {e} {n} {a} {ea} = true := by\n  decide +kernel\n\n"
-        for (pc, k) in o.pieces.zipIdx do
-          if g.contains (j, k + 1) then
-            t := t ++ "set_option maxHeartbeats 0 in\n" ++ ShareX.pieceText fname core k pc
-        if last && !o.pieces.isEmpty then
-          t := t ++ s!"/-- `{fname}` passes the sharing check, from its pieces. -/\n" ++
-            s!"theorem shareL : B2C.ShareL.shareCheckL {args} shareTabs = true :=\n" ++
-            s!"  B2C.ShareL.shareCheckL_of shareOnce (B2C.ShareL.walkL_of' shareP\n    {ShareX.joinText o.pieces}\n    shareE)\n\n"
-        return t
-      out := out.push (packPath dir m, packHeader dir m
-          "The sharing certificates and the kernel's sharing checks of compiled functions, over their data." ++
-        "public import LeanVM.Guest.B2C.ShareLSeg\npublic import LeanVM.Guest.Data.Pows\n" ++
-        String.join ((gjs.map fun j => I[j]!.coreMod).eraseDups.map fun m => s!"public import {m}\n") ++
-        s!"public import {packMod dir "Bundle"}\n" ++
-        String.join (earlier.map fun m' => s!"public import {packMod dir m'}\n") ++
-        "meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.Packed.NatLit\n\n" ++ asyncOff ++
-        String.join (gjs.map fun j => ns j ("set_option maxRecDepth 100000\n\n" ++ fnText j)))
-      for j in gjs do
-        if (modsOf j).getLast? == some m then shareHome := shareHome.insert j (packMod dir m)
-  -- the glue, in blocks of `fnBlock` functions as `Checked/Fn{b}`
-  let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
-    ((List.range fnBlock).map (b * fnBlock + 1 + ·)).filter (fun j => j < fns.size && shareOf.contains j)).zipIdx
-  let glue (dir fam P what : String) (home : Std.HashMap ℕ String) (proof : ℕ → String) :
-      List (System.FilePath × String) × List String :=
-    let fs := blocks.filterMap fun (js, b) => if js.isEmpty then none else
-      some (("LeanVM/Guest/B2C" : System.FilePath) / dir / s!"Fn{b}.lean",
-        s!"/-\n  LeanVM.Guest.B2C.{dir}.Fn{b}\n\n  Generated by `lake exe guest-cert` (lean_vm/cli/GuestCert.lean); do not edit.\n" ++
-        s!"  {what}\n-/\n\nmodule\n\npublic import LeanVM.Guest.B2C.{fam}\n" ++
-        s!"import LeanVM.Guest.Checked.Fn{b}\nimport LeanVM.Guest.Checked.Link{b / (linkBlock / fnBlock)}\n" ++
-        String.join ((js.filterMap home.get?).eraseDups.map fun m => s!"import {m}\n") ++
-        s!"\nnamespace LeanVM.Guest.B2C.{dir}\n\nopen LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
-        String.join (js.map fun j => s!"theorem ok{j} : {P} {j} :=\n  {proof j}\n\n") ++
-        s!"end\nend LeanVM.Guest.B2C.{dir}\n")
-    (fs, fs.map fun (p, _) => s!"LeanVM.Guest.B2C.{dir}.{p.fileStem.getD ""}")
-  let (sg, smods) := glue "Shared" "ShareChecked" "ShareChecked" "Compiled functions pass the sharing check, from their packs' checks."
-    shareHome fun j => s!"shareChecked_of_link link{j} plumbEq{j} fsEq{j} rfl " ++
-      (if j == 1 then "(fun _ ↦ rfl)" else "(fun h ↦ nomatch h)") ++ s!" Fn.«{I[j]!.key}».shareL"
-  return (out.toList ++ sg, smods)
-
-end B2CPack
 
 
 
 set_option maxHeartbeats 400000 in
-/-- The files, and the local sharing checks' given the functions whose sharing facts are the emitter's. -/
+/-- The files. -/
 def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
-    (kOnly : Bool := false) :
-    Except String (List (System.FilePath × String) × (List ℕ → List (System.FilePath × String))) := do
+    (kOnly : Bool := false) : Except String (List (System.FilePath × String)) := do
   let fns := Data.functions.toArray
   let T := tables Data.functions
   let semMap := semTab P
@@ -3822,7 +3242,6 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   let selfByEntry : Std.HashMap ℕ (List ℕ) := (fns.toList.drop 1).foldl (fun m f =>
     m.insert f.entryPc ((factsOf T f false).env.map (·.1))) {}
   let expTable : Std.HashMap ℕ ℕ := logTable.fold (fun m k e => m.insert e k) {}
-  let mut shares : Array (ℕ × ShareX.Out) := #[]
   let mut armRows : Array (Array (ℕ × List (List ℕ))) := #[#[]]
   let mut splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))) := {}
   let mut chainedFns : Array (ℕ × String × ℕ) := #[]
@@ -3833,9 +3252,8 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     let attempt (coarse : Bool) := do
       let (c, sizes, fsz, locs, segs, (starts, los, _, insW, _), _, _) ←
         certOf coarse T fns semMap (i + 1) cf
-      let (pt, statL, _, _, acs, ent, _) ← if kOnly then pure default else
+      let (pt, _, _, _, acs, ent, _) ← if kOnly then pure default else
         plumbOfFn T fns selfByEntry expTable armed (i + 1) cf locs segs fsz
-      let sh ← if kOnly then pure none else some <$> ShareX.tabs (fnName cf.id) cf locs.toArray statL
       let nw := starts.size
       let sp := (List.range nw).filterMap fun w =>
         let a := starts[w]!
@@ -3843,7 +3261,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
         match splitOf maxGroup cf a b los[w]! ((insW[w]!).map (·.1)) with
         | [] => none
         | gs => some (w, gs)
-      pure (c, sizes, fsz, starts, pt, acs, sh, sp, ent)
+      pure (c, sizes, fsz, starts, pt, acs, sp, ent)
     if i + 1 == 1 || fnName cf.id == vsName then attempt true
       else match attempt false with
         | .ok r => pure r
@@ -3860,13 +3278,12 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     results := results.set! i (some t.get)
   for (cf, i) in P.zipIdx do
     let some res := results[i]! | throw s!"{fnName cf.id}: no result"
-    let (c, sizes, fsz, starts, pt, acs, sh, sp, ent) ← res
+    let (c, sizes, fsz, starts, pt, acs, sp, ent) ← res
     certs := certs.push c
     if !ent.isEmpty then chainedFns := chainedFns.push (i + 1, fnName cf.id, starts.size)
     for (w, gs) in sp do splits := splits.insert (i + 1, w) gs
     armRows := armRows.push acs
     plumbs := plumbs.push pt
-    if let some o := sh then shares := shares.push (i + 1, o)
     frames := frames.push fsz
     wins := wins ++ (sizes.zipIdx.map fun (sz, w) => (i + 1, w, sz)).toArray
   -- each function's parts (`FnInfo`): a large certificate's cells in modules of their own
@@ -3941,25 +3358,20 @@ noncomputable def certs : List Check.Cert :=
   let kFiles := (([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index)]).map fun (n, t) => (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked
-  if kOnly then return (kFiles, fun _ => [])
+  if kOnly then return kFiles
   let armsText ← CplK.armsFile P armRows.toList
-  -- the local sharing checks, of the functions whose sharing facts are not the emitter's (`onShare`)
-  let sharedOf (onShare : List ℕ) : List (System.FilePath × String) :=
-    let (packed, shareGlue) := B2CPack.files infos packs (shares.filter fun (j, _) => !onShare.contains j) frames[1]!
-    sharedIndex shareGlue :: packed
   return ((([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index), ("Plumb", plumbIndex)]).map fun (n, t) =>
     (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked ++
-    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key), sharedOf)
+    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key))
 
 /-! ## Packs by groups
 
 A pack's module of a small family costs Lake and `lean` a fixed price, its imports' closure listed and loaded, above
 its pack's part. The families `groupedFams` are written by groups of packs, as `scripts/genfiles.py`'s `group_packs`
 writes the core route's: pack `dir`'s part of family `fam` sits in `Pack/«G<i>»/<fam>.lean`, `i` its `packGroup`, so
-an edit to a function rebuilds its group's importers, which its group's modules of the core route rebuild already; so
-does a pack's sharing checks when they fit one module (`Shared0`, no `Shared1`), in `Pack/«G<i>»/Shared.lean`. The
+an edit to a function rebuilds its group's importers, which its group's modules of the core route rebuild already. The
 columnar atom checks' chunks (`Cols/K<c>`, a large function's `Cols/GK<j>_<c>`) go two to a module (`Cols/KM<c/2>`,
 `Cols/GKM<j>_<c/2>`): each its own declarations, the kernel's memory by declaration. -/
 
@@ -3989,11 +3401,10 @@ def splitModule (t : String) : List String × List String × List String :=
     let k := rest.takeWhile (importOf? · |>.isSome) |>.length
     (ls.take (i + 2), rest.take k, rest.drop k)
 
-/-- The group and family of the module holding pack `dir`'s module `fam`, if merged, among the files `paths`. -/
-def packTarget? (paths : List System.FilePath) (dir fam : String) : Option (String × String) :=
+/-- The group and family of the module holding pack `dir`'s module `fam`, if merged. -/
+def packTarget? (dir fam : String) : Option (String × String) :=
   if dir.startsWith "G" && (dir.drop 1).all Char.isDigit then none
   else if groupedFams.contains fam then some (packGroup dir, fam)
-  else if fam == "Shared0" && !paths.contains (packPath dir "Shared1") then some (packGroup dir, "Shared")
   else if dir == "Cols" && fam.startsWith "K" then ((fam.drop 1).toString.toNat?).map fun c => ("Cols", s!"KM{c / 2}")
   else if dir == "Cols" && fam.startsWith "GK" then
     match ((fam.drop 2).toString.splitOn "_").map String.toNat? with
@@ -4014,15 +3425,13 @@ def groupedMod? (m : String) : Option String :=
     | _ => none
   | _ => none
 
-/-- `fs` with the modules of the families `groupedFams`, and the packs' single sharing modules, merged by group: each
-group's module holds its packs' parts (their imports, but each other, then their bodies in order), and an import of a
-merged module names its group's. -/
+/-- `fs` with the modules of the families `groupedFams` merged by group: each group's module holds its packs' parts
+(their imports, but each other, then their bodies in order), and an import of a merged module names its group's. -/
 def mergePacks (fs : List (System.FilePath × String)) : Except String (List (System.FilePath × String)) := do
-  let paths := fs.map (·.1)
   let mut tgt : Std.HashMap String String := {}
   for (p, _) in fs do
     if let some (dir, fam) := packFileOf? p then
-      if let some (g, f) := packTarget? paths dir fam then tgt := tgt.insert (packMod dir fam) (packMod g f)
+      if let some (g, f) := packTarget? dir fam then tgt := tgt.insert (packMod dir fam) (packMod g f)
   let fix (own : Option String) (imps : List String) : Except String (List String) := do
     let mut out : Array String := #[]
     for l in imps do
@@ -4041,7 +3450,7 @@ def mergePacks (fs : List (System.FilePath × String)) : Except String (List (Sy
   for (p, t) in fs do
     let (head, imps, rest) := splitModule t
     if let some (dir, fam) := packFileOf? p then
-      if let some gf := packTarget? paths dir fam then
+      if let some gf := packTarget? dir fam then
         if !groups.contains gf then order := order.push gf
         groups := groups.alter gf fun v => some ((v.getD #[]).push (s!"{dir}/{fam}", imps, rest))
         continue
@@ -4068,10 +3477,12 @@ def existing : IO (List System.FilePath) := do
   let ss ← if ← sharedDir.isDir then sharedDir.readDir else pure #[]
   let ks ← if ← CplK.chainedDir.isDir then CplK.chainedDir.readDir else pure #[]
   let gs ← if ← cplcFnDir.isDir then cplcFnDir.readDir else pure #[]
-  -- the main walk's index, which this no longer writes, and the completeness glue's index
+  -- the main walk's index, which this no longer writes, and the completeness and sharing glues' indexes
   let walk : System.FilePath := ("LeanVM/Guest" : System.FilePath) / "Checked.lean"
   let glueIdx : System.FilePath := ("LeanVM/Guest/B2C" : System.FilePath) / "CplcFn.lean"
-  let old := (if ← walk.pathExists then [walk] else []) ++ (if ← glueIdx.pathExists then [glueIdx] else [])
+  let shareIdx : System.FilePath := ("LeanVM/Guest/B2C" : System.FilePath) / "Shared.lean"
+  let old := (if ← walk.pathExists then [walk] else []) ++ (if ← glueIdx.pathExists then [glueIdx] else []) ++
+    (if ← shareIdx.pathExists then [shareIdx] else [])
   -- the functions' modules this writes, beside their core IR (`guest-core`)
   let mut fs : Array System.FilePath := #[]
   for root in [fnRoot, packRoot] do
@@ -4162,56 +3573,43 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"{armedKeys} not all in {dataDir / "NameStrings.lean"}"
     return 1
   -- The files, written or checked (`--check`)
-  let (fs, sharedOf) ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly with
+  let (fs : List (System.FilePath × String)) ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly with
     | .ok r => pure r
     | .error e => do IO.eprintln s!"certificate failed: {e}"; return 1
+  let fs ← match mergePacks fs with
+    | .ok fs => pure fs
+    | .error e => do IO.eprintln s!"merging packs failed: {e}"; return 1
+  let fs := fs.map fun (p, t) => (p, LeanVM.Generated.mark t)
   unless check do
     IO.FS.createDirAll checkedDir
-    IO.FS.createDirAll sharedDir
     IO.FS.createDirAll CplK.chainedDir
-  -- files `fs`, packs merged, written or checked; the generated files on disk that `owns` and `fs` lacks removed
-  let write (fs : List (System.FilePath × String)) (owns : System.FilePath → Bool) : IO Bool := do
-    let fs ← match mergePacks fs with
-      | .ok fs => pure fs
-      | .error e => do IO.eprintln s!"merging packs failed: {e}"; return false
-    let fs := fs.map fun (p, t) => (p, LeanVM.Generated.mark t)
-    let paths := fs.map (·.1)
-    let stale := (← existing).filter fun p => owns p && !paths.contains p
-    let mut ok := true
-    for (path, text) in fs do
-      if check then
-        let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-        if old != text then
-          IO.eprintln s!"{path} is stale"
-          ok := false
-      else
-        if let some d := path.parent then IO.FS.createDirAll d
-        IO.FS.writeFile path text
-    for path in stale do
-      if check then
-        IO.eprintln s!"{path} is not generated"
-        ok := false
-      else
-        IO.FS.removeFile path
-    unless ok do IO.eprintln "regenerate with `lake exe guest-cert`"
-    unless check do IO.println s!"{fs.length} files"
-    return ok
-  unless ← write fs fun p => !shareFamily p &&
-      (!kOnly || p.toString.startsWith checkedDir.toString || p.toString.startsWith fnRoot.toString ||
-        ((p.fileName.getD "").startsWith "Cert")) do
+  let paths := fs.map (·.1)
+  let stale := (← existing).filter fun p => !paths.contains p &&
+    (!kOnly || p.toString.startsWith checkedDir.toString || p.toString.startsWith fnRoot.toString ||
+      ((p.fileName.getD "").startsWith "Cert"))
+  let mut bad := false
+  for (path, text) in fs do
+    if check then
+      let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
+      if old != text then
+        IO.eprintln s!"{path} is stale"
+        bad := true
+    else
+      if let some d := path.parent then IO.FS.createDirAll d
+      IO.FS.writeFile path text
+  for path in stale do
+    if check then
+      IO.eprintln s!"{path} is not generated"
+      bad := true
+    else
+      IO.FS.removeFile path
+  if bad then
+    IO.eprintln "regenerate with `lake exe guest-cert`"
     return 1
   unless check do
-    IO.println s!"{P.length} certificates"
+    IO.println s!"{P.length} certificates in {fs.length} files"
   if kOnly then return 0
   if let some f := firstDone then IO.FS.writeFile f ""
   -- the verified emitter's modules, from the files just written (`scripts/emit/packs.py`)
-  let packs ← (← IO.Process.spawn { cmd := "python3", args := #["-I", "scripts/emit/packs.py"] ++
+  (← IO.Process.spawn { cmd := "python3", args := #["-I", "scripts/emit/packs.py"] ++
     (if check then #["--check"] else #[]) }).wait
-  if packs != 0 then return packs
-  -- the local sharing checks, of the functions whose sharing facts the emitter's modules do not give
-  let all ← IO.FS.readFile ("LeanVM/Guest/Emit/All.lean" : System.FilePath)
-  let pre := "def onShare : List ℕ := ["
-  let some l := (all.splitOn "\n").find? (·.startsWith pre)
-    | do IO.eprintln "no `onShare` in LeanVM/Guest/Emit/All.lean"; return 1
-  let onShare := ((l.drop pre.length).takeWhile (· != ']')).toString.splitOn "," |>.filterMap (·.trimAscii.toString.toNat?)
-  return if ← write (sharedOf onShare) shareFamily then 0 else 1

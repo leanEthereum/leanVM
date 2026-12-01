@@ -71,13 +71,48 @@ theorem fallPops_stackHints (σ : Val) : ∀ {ss : List Stmt} {hs : List (String
 private def spStartHints (p k : Nat) : List (String × List V) :=
   (List.range (spN p)).map fun r => ("chain_starts", [V.n (spSel.getD p 0 + offAt (spTabOf p) r k)])
 
+/-- The starts an arm hints, the table's rows `rows` read past the arm: each row's head. -/
+private def startsAt (p : Nat) (rows : List (List Nat)) : List (String × List V) :=
+  rows.map fun row => ("chain_starts", [V.n (spSel.getD p 0 + row.headD 0)])
+
+/-- The arms, each hinting the starts at the heads of `rows`, the rows moving on an arm at a time
+(not read by index: the kernel walks each arm and each row once). -/
+private def armsOk (p : Nat) : List (List Nat) → List (List Stmt) → Bool
+  | _, [] => true
+  | rows, a :: as => stackHints a == some (startsAt p rows) && armsOk p (rows.map List.tail) as
+
+private theorem armsOk_get {p : Nat} : ∀ {rows : List (List Nat)} {arms : List (List Stmt)},
+    armsOk p rows arms = true → ∀ k (hk : k < arms.length),
+      stackHints arms[k] = some (startsAt p (rows.map (·.drop k)))
+  | _, [], _, _, hk => absurd hk (by simp)
+  | rows, a :: as, h, k, hk => by
+    simp only [armsOk, Bool.and_eq_true, beq_iff_eq] at h
+    cases k with
+    | zero => simpa using h.1
+    | succ k =>
+      rw [List.getElem_cons_succ, armsOk_get h.2 k (by simpa using hk), List.map_map]
+      congr 3
+      funext row
+      simp [List.drop_tail]
+
+private theorem spTabOf_length (p : Nat) : (spTabOf p).length = spN p := by
+  unfold spTabOf spN
+  by_cases h21 : p < 21
+  · simp only [h21, ↓reduceIte]; split <;> rfl
+  · simp only [h21, ↓reduceIte, show p ≠ 0 by omega]; rfl
+
+private theorem startsAt_eq (p k : Nat) : startsAt p ((spTabOf p).map (·.drop k)) = spStartHints p k := by
+  refine List.ext_getElem (by simp [startsAt, spStartHints, spTabOf_length]) fun r h1 _ ↦ ?_
+  have hr : r < (spTabOf p).length := by simpa [startsAt] using h1
+  simp [startsAt, spStartHints, offAt, List.getD_eq_getElem?_getD, List.headD_eq_head?_getD,
+    List.getElem?_eq_getElem hr]
+
 /-- Piece `p < 22`: atoms hinting group `p`'s digit word at `spSel p`, then the `match` on it, of
 `4 ^ spN p` arms, arm `k` atoms hinting `spStartHints p k`. -/
 private def spGroupShape (p : Nat) (ss : List Stmt) : Bool :=
   match ss.getLast? with
   | some (.match_ x arms) => x == V.n (spSel.getD p 0) && arms.length == 4 ^ spN p &&
-      stackHints ss.dropLast == some [("digits", [V.n (spSel.getD p 0)])] &&
-      (List.range arms.length).all fun k => stackHints (arms.getD k []) == some (spStartHints p k)
+      stackHints ss.dropLast == some [("digits", [V.n (spSel.getD p 0)])] && armsOk p (spTabOf p) arms
   | _ => false
 
 /-- The last piece: atoms hinting nothing, then the return. -/
@@ -112,11 +147,10 @@ private theorem spGroup_pops {d : Nat → Nat} {vals : Nat → E} {σ : Val} {p 
   unfold spGroupShape at h
   split at h
   · rename_i x arms hl
-    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at h
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨⟨⟨rfl, hn⟩, hpre⟩, harms⟩ := h
     have hk : spK d p < arms.length := hn ▸ spK_lt d p
-    have ha := fallPops_stackHints (rd := rd) σ (harms _ hk)
-    rw [List.getD_eq_getElem _ _ hk] at ha
+    have ha := fallPops_stackHints (rd := rd) σ ((armsOk_get harms _ hk).trans (by rw [startsAt_eq]))
     have h64 : spK d p < 2 ^ 64 - 1 := by
       have : 4 ^ spN p ≤ 64 := by unfold spN; split <;> norm_num
       have := spK_lt d p

@@ -245,8 +245,9 @@ noncomputable def c0Of (q : SQ) (cl : Core.V → ℕ) (cf : Core.Fn) : SC :=
 def allK (f : ℕ → Bool) (l : List ℕ) : Bool :=
   List.rec (motive := fun _ ↦ Bool) true (fun c _ r ↦ Bool.rec false r (f c)) l
 
-/-- **The function's lists**, as `ShareW.statics` checks them over the cells `l` (the choices', which
-`locOk` bounds). -/
+/-- **The function's lists**: the fixed cells, temporaries, runs, call sites and table targets as `listsOk` and
+`apartOkL` check them, no value's cell among `l` (the choices' cells, which `locOk` bounds) a call site's or a
+table target's, and in `main` every one below `mc`. -/
 noncomputable def staticsK (C : Cert) (P : B2C.Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (l : List ℕ) : Bool :=
   B2C.listsOk P fs && B2C.apartOkL C P main mc &&
     natSeq (B2C.bitsOf (B2C.siteCells P ++ P.arms.map fun a ↦ a.2.1)) (fun sa ↦
@@ -256,7 +257,8 @@ end ShareK
 
 open CplK in
 /-- **The emitter's check, completeness's and sharing's in one run**: `emitOkK2CL`'s walk with the
-sharing companion beside the completeness one, its verdict and the static lists; `main`, `mc` as `ShareW.statics` takes them, `lkc` the core loads to file. -/
+sharing companion beside the completeness one, its verdict and the static lists (`staticsK`); `main` whether it is `main`, `mc` `main`'s bound on its cells, `lkc`
+the core loads to file. -/
 noncomputable def emitOkK2CLS (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
     (selfs : List (FnId × List ℕ)) (T : Trie ℕ) (main : Bool) (mc lkc : ℕ) : Bool :=

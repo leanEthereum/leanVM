@@ -236,27 +236,17 @@ class Packs:
             self.sigmod[self.order[i - 1]] for k in ks for i in self.cidx.get(k, []))))
 
     def cpl_text(self, k):
-        """Function `k`'s `emit_cpl`: `emitOkK2`'s checks and completeness's, from one run."""
+        """Function `k`'s `emit_cpl`: `emitOkK2`'s checks, completeness's and sharing's, from one run."""
         return ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
                 'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
-                (self.share_text(k) if self.sh(k) else
-                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
-                 '/-- `%s`: its code is the emitted code, and completeness\'s checks of its choices pass. -/\n' % k +
-                 'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'
-                 '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT = true := by\n'
-                 '  rw [← Emit.emitOkK2CL.kc_eq]\n  decide +kernel\n\n' % (self.sigs(k), self.j[k])) +
+                self.share_text(k) +
                 '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
                 'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
                 '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true :=\n'
                 '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (self.sigs(k), self.j[k]))
 
-    # sharing on the emitter (`Emit.emitOkK2CLS`, `Emit/ShareKLink.lean`): a function whose completeness is the
-    # emitter's decides sharing in the same run as completeness, a windowed one in its windows (`win.py`); the others
-    # keep their local sharing checks (`Pack/*/Shared*`, guest-cert)
-    def sh(self, k):
-        """Function `k`'s sharing is the emitter's (`emit_cplLS`)."""
-        return self.kc(k)
-
+    # sharing on the emitter (`Emit.emitOkK2CLS`, `Emit/ShareKLink.lean`): every function decides sharing in the same
+    # run as completeness, a windowed one in its windows (`win.py`)
     def lkc(self, k):
         """The cells whose core loads the sharing companion files (`ShareK.SQ.lkc`): the output cells of the loads the
         emitter elides (site form 1) that a load it emits has with the same cells and offset, the only ones a filed
@@ -372,7 +362,7 @@ class Packs:
                         ('public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
                          if any(self.kc(k) for k in ks) else '') +
                         ('public import LeanVM.Guest.Emit.ShareK\npublic import LeanVM.Guest.Data.FrameSizes\n'
-                         if any(self.sh(k) for k in ks) else '') +
+                         if any(self.kc(k) for k in ks) else '') +
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
@@ -411,11 +401,11 @@ class Packs:
                          '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
                          '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n' % j +
                          '    (by rw [core%d]; exact Fn.«%s».emit_cuts)\n\n' % (j, k) +
-                         (self.cpl_glue(k) if self.kc(k) else '') + (self.share_glue(k) if self.sh(k) else ''))
+                         (self.cpl_glue(k) if self.kc(k) else '') + (self.share_glue(k) if self.kc(k) else ''))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
                     'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.CplGlue\n' +
-                    ('public import LeanVM.Guest.Emit.ShareKLink\n' if any(self.sh(k) for k in ks) else '') +
+                    ('public import LeanVM.Guest.Emit.ShareKLink\n' if any(self.kc(k) for k in ks) else '') +
                     ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
                     '\nset_option maxRecDepth 100000\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
@@ -467,24 +457,16 @@ class Packs:
 
         sb, st = split('runSoundOf', 'RunSound', sound, 'EmitSound → ', ' hS')
         cb, ct = split('cplOf', 'B2C.CplOk', complete, '', '')
-        shared = set(k for k in on if self.sh(k))
-
         def share(j):
-            return ('Glue.shareOk%d' % j if self.order[j - 1] in shared else
-                    '(B2C.shareOk_of_checked B2C.Shared.ok%d (B2C.tailArgs_of_lastOkC (cplOk_all %d (by decide) (by decide)).last))'
-                    % (j, j))
+            return 'Glue.shareOk%d' % j
         hb, ht = split('shareOf', 'B2C.ShareOk', share, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
-        return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function, '
+        return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks, the completeness and the sharing facts of every compiled function, '
                        'from the verified emitter\'s checks.') +
                 'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
-                ('import LeanVM.Guest.B2C.Shared\nimport LeanVM.Guest.B2C.ShareLink\nimport LeanVM.Guest.B2C.CplPath\n'
-                 if len(shared) < n else '') +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
-                '@[expose] public section\n\n'
-                '/-- The functions whose sharing facts are the verified emitter\'s, by index: %d. -/\n' % len(shared) +
-                'def onShare : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on if k in shared) + sb +
+                '@[expose] public section\n\n' + sb +
                 '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness. -/\n'
                 'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n' +
                 st + '\n\n'
@@ -496,8 +478,7 @@ class Packs:
                 '/-- **Every compiled function is complete** (`cplOk_of_emitOkK2C`). -/\n'
                 'theorem cplOk_all : ∀ j, 1 ≤ j → j < nFns → B2C.CplOk j := fun j h1 h2 ↦\n' +
                 ct + '\n\n' + hb +
-                '/-- **Every compiled function\'s sharing facts**: by the emitter\'s check where it decides them\n' +
-                '(`ShareK.shareOk_of_emitOkK2CLS`), by its local sharing check elsewhere (`B2C/Shared`). -/\n' +
+                '/-- **Every compiled function\'s sharing facts** (`ShareK.shareOk_of_emitOkK2CLS`). -/\n' +
                 'theorem shareOk_all : ∀ j, 1 ≤ j → j < nFns → B2C.ShareOk j := fun j h1 h2 ↦\n' +
                 ht + '\n\nend\nend LeanVM.Guest.Emit\n')
 

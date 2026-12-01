@@ -32,6 +32,9 @@ the root-most layer (`rtc_two` at an odd depth, `rtc_four` at an even one, on th
 slot and row, the point's copy (`l8_complete`) and the values' buffer.
 -/
 
+-- The linter whnfs the type of every binder, which unfolds the big statements here.
+set_option linter.constructorNameAsVariable false
+
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1

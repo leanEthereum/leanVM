@@ -37,6 +37,9 @@ frames (`groups_sound`), the digest is Keccak-256 of the `4n` cells' bytes
 
 open scoped LeanVM.Guest.Core
 
+-- The linter whnfs the type of every binder, which unfolds the big statements here.
+set_option linter.constructorNameAsVariable false
+
 namespace LeanVM.Guest.B1.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak

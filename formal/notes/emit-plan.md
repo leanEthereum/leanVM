@@ -29,7 +29,7 @@ Instructions are from `/data/lakecap/formal/lean_vm/.lake/lake-build.tsv` on h3 
 | Completeness | `Pack/*/Cplc*` (`Cplc`, `CplcOk*`, `CplcSk*`, `CplcSkFn`), `Pack/*/Layout` | `guest-cert` | `cplc…_ok` | `B2C/CplcFn/*`, then `CplcFn.cplOk_all` | 10.62 |
 | Completeness: the glue | `B2C/CplcFn/Fn*`, `B2C/Cplw*` | `guest-cert` | `CplcFn.cplOk_all` | `B2C.cplOk_all` (`B2C/CplAll.lean`), then `B2C/B2Final.lean`, `EndExecCore.lean`, `EndExecChain.lean`, `CoreMode/Fam/ResT.lean` | 0.16 |
 | `main_loop2`'s chained `match`es | `B2C/Chained/K_main_loop2_*` | `guest-cert` | the chained arms' checks | `B2C/Chain.lean` (`ChainOk`) | 1.19 |
-| Sharing | `Pack/*/Shared*`, `B2C/Shared/Fn*` | `guest-cert` | `ShareChecked j` | `B2C.shareOk_of_checked` (`ShareLink.lean`), then `B2C.shareOk_of` (`KFacts.lean`), then `B2C/FrameAll.lean`, `CoreMode/Fam/ResT.lean` | 4.48 |
+| Sharing (now the emitter's: `emit_cplLS`, `ShareK.shareOk_of_emitOkK2CLS`) | `Pack/*/Shared*`, `B2C/Shared/Fn*` (gone) | `guest-cert` | `ShareChecked j` | `B2C.shareOk_of_checked` (`ShareLink.lean`), then `B2C.shareOk_of` (`KFacts.lean`), then `B2C/FrameAll.lean`, `CoreMode/Fam/ResT.lean` | 4.48 |
 | Frame walk | `CoreMode/Pack/*/Frame*` | `scripts/core-mode/frame_gen.py` | `CoreOk.frame` (`envOk`, `armsOk`, `FrameAcc`) | `CoreMode.frameSpec_core` (`CoreSound.lean`), `frameSpec_loopC` | 6.04 |
 | Pairing | `CoreMode/Gen/*/Pair`, `CoreMode/Gen/main_loop2/main_loop2/W*`, `SW*` | `scripts/core-mode/pair.py` | `CoreOk.pair` (`pairOk`) | `pairOk_spec` gives `PairSpec`, then `frameSpec_core` | 4.59 |
 | The bridge's alignment, from the pairing | `CoreMode/AlignOk/*` | `pair.py` | `aligned_of_pairOk` gives `Bridge.AlignSpec` | `Bridge/ProgAlDefs.lean` | 0.39 |

@@ -6,6 +6,8 @@ By groups of packs (`genfiles.pack_module`):
 * `CoreMode/GlueA/`: for each function whose core the pack holds, `Fn.«k».advice`, its entry, length and
   hints by pc (`Data.adviceFn{j}`, the statement's advice), `idx`, its index `j`, and with table jumps `jt0`, its first
   jump-table slot (the pairing's states name their tables from it).
+  Each also `Fn.«k».advAt`, its entry of `Data.adviceFns`, found past its block's start (`GlueA/Drop.lean`,
+  `CoreMode.AdvDrop.d<b>`, the list from block `b` on), not by a walk from the list's head in each of its checks.
 * `CoreMode/GlueC/`: for each function of the pack with a link (`Checked.code{j}`),
   `Fn.«k».code_mem`, that its code is the program's, and with its alignment tables' entries too
   (`Bridge.ProgAl.tab{j}`) `Fn.«k».tie`, the tables at its index its data (`CoreMode.cfOk_of_tie`, `Gen/*/Route`), and
@@ -28,6 +30,23 @@ STMT = os.path.join(LV, '..', 'Statement', 'Data')
 
 
 header = genfiles.header('core-mode/glue.py')
+
+# `Data.adviceFns` in blocks of `ADV_S` (`GlueA/Drop.lean`): a function's entry found past its block's start, not by a
+# walk of the list from its head
+ADV_S = 32
+
+
+def drop_module(n):
+    """`CoreMode.AdvDrop.d<b>`: the advice list from block `b` on, its block's entries then the next block's drop."""
+    out = [header('LeanVM.Guest.CoreMode.GlueA.Drop', 'The advice list by blocks, each block\'s entries named.'),
+           'public import Statement.Data.AdviceHints\nimport all Statement.Data.AdviceHints\nmeta import LeanVM.Guest.KernelRfl\n',
+           '\nnamespace LeanVM.Guest.CoreMode.AdvDrop\n\npublic section\n\n']
+    for b in range((n + ADV_S - 1) // ADV_S):
+        ents = ''.join(f'Data.adviceFn{j} :: ' for j in range(ADV_S * b, min(n, ADV_S * (b + 1))))
+        out.append(f'theorem d{b} : Data.adviceFns.drop {ADV_S * b} =\n    {ents}Data.adviceFns.drop {ADV_S * (b + 1)} := by\n'
+                   '  kernel_rfl\n')
+    out.append('\nend\n\nend LeanVM.Guest.CoreMode.AdvDrop\n')
+    return ''.join(out)
 
 
 def main(check=False):
@@ -75,7 +94,7 @@ def main(check=False):
     for pack, ks in sorted(packs.items()):
         ks = sorted(ks)
         a = [header(f'LeanVM.Guest.CoreMode.GlueA.«{pack}»', 'The advice of the pack\'s functions, by stable key.'),
-             'public import Statement.Data.AdviceHints\n']
+             'public import Statement.Data.AdviceHints\npublic import LeanVM.Guest.CoreMode.GlueA.Drop\n']
         c = [header(f'LeanVM.Guest.CoreMode.GlueC.«{pack}»', 'The code of the pack\'s functions, the program\'s.'),
              f'public import LeanVM.Guest.SoundBase\npublic import LeanVM.Guest.CoreMode.GlueA.«{pack}»\n',
              ''.join(f'public import {m}\n' for m in sorted({link[adv[name[k]]] for k in ks if adv[name[k]] in link} |
@@ -89,7 +108,10 @@ def main(check=False):
                  '(`tie`), its frame size its own (`fsEq`). -/\n\nnamespace LeanVM.Guest\n\npublic section\n\n')
         for k in ks:
             j = adv[name[k]]
-            a.append(f'abbrev Fn.«{k}».advice := Data.adviceFn{j}\nabbrev Fn.«{k}».idx : ℕ := {j}\n')
+            a.append(f'abbrev Fn.«{k}».advice := Data.adviceFn{j}\nabbrev Fn.«{k}».idx : ℕ := {j}\n'
+                     f'theorem Fn.«{k}».advAt : Data.adviceFns[idx]? = some advice := by\n'
+                     f'  rw [show idx = {ADV_S * (j // ADV_S)} + {j % ADV_S} from rfl, ← List.getElem?_drop, '
+                     f'CoreMode.AdvDrop.d{j // ADV_S}]; rfl\n')
             if k in jt0:
                 a.append(f'abbrev Fn.«{k}».jt0 : ℕ := {jt0[k]}\n')
             if j in link:
@@ -109,6 +131,7 @@ def main(check=False):
                                 'The advice of the packs\' functions, by stable key.')
     want = genfiles.group_packs(want, os.path.join(GUEST, 'CoreMode', 'GlueC'), 'CoreMode.GlueC', header,
                                 'The code of the packs\' functions, the program\'s.')
+    want[os.path.join(GUEST, 'CoreMode', 'GlueA', 'Drop.lean')] = drop_module(max(adv.values()) + 1)
     have = glob.glob(os.path.join(GUEST, 'CoreMode', 'GlueA', '*.lean')) + \
         glob.glob(os.path.join(GUEST, 'CoreMode', 'GlueC', '*.lean'))
     stale = genfiles.sync(want, have, check)

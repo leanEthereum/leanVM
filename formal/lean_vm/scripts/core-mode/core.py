@@ -563,7 +563,7 @@ def code_checks(k):
 def common(k):
     """The fields every route's check shares: the advice's hints, the code fetched, its operands, the powers (by key: its
     index in the program only in the glue, `GlueA`, `GlueC`)."""
-    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) (by kernel_rfl) {DK} {LEN_LE} rfl, '
+    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) Fn.«{k}».advAt {DK} {LEN_LE} rfl, '
             f'fetch := Exec.guest_fetches Fn.«{k}».code_mem, '
             f'small := Mode.smallOps_of (CoreMode.offSmall_of_mem (f := code) Fn.«{k}».code_mem), '
             f'pows := Exec.PowTree.ok_of_okW Fn.«{k}».pows_ok, fpows := Exec.PowTree.ok_of_okW Fn.«{k}».fpows_ok')
@@ -938,7 +938,7 @@ def loop_long(k, j, frame):
     out = ''.join(thm(k, 'loop_' + n, st, LEN if n.endswith('len') else DK) for n, st in parts)
     out += thm(k, 'loop_hints', f'∀ i < {code}.length, Mode.hintsAt Data.adviceHints (funC.entry + i) = '
                f'Mode.hintsAt cfun.frame.hints (funC.entry + i)',
-               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) (by kernel_rfl) {DK} {LEN_LE} rfl')
+               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) Fn.«{k}».advAt {DK} {LEN_LE} rfl')
     out += thm(k, 'loop_fetch', f'Exec.Fetches guestProgram funC.entry {code}',
                f'Exec.guest_fetches Fn.«{k}».code_mem')
     out += thm(k, 'loop_small', f'∀ i (hi : i < {code}.length), CoreMode.SmallOps {code}[i]',

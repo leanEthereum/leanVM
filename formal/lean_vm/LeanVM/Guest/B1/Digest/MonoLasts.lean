@@ -9,6 +9,9 @@ module
 public import LeanVM.Guest.B1.Digest.MonoDefs
 import LeanVM.Guest.B1.Common.Find
 
+-- The linter whnfs the type of every binder, which unfolds the big statements here.
+set_option linter.constructorNameAsVariable false
+
 namespace LeanVM.Guest.B1.Digest
 
 open LeanVM.Guest.Core

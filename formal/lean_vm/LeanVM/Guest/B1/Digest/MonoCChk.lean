@@ -28,6 +28,9 @@ table pointer. Stores go through a coverage pointer or the record pointer from o
 the claims reading the record, dividing out the region and range-checking the walk's end.
 -/
 
+-- The linter whnfs the type of every binder, which unfolds the big statements here.
+set_option linter.constructorNameAsVariable false
+
 namespace LeanVM.Guest.B1.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd

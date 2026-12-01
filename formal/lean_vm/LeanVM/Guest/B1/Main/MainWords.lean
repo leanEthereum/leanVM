@@ -27,6 +27,9 @@ children's loop, linear in the children and their claims). `mainWords`: the budg
 `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
 -/
 
+-- The linter whnfs the type of every binder, which unfolds the big statements here.
+set_option linter.constructorNameAsVariable false
+
 namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory

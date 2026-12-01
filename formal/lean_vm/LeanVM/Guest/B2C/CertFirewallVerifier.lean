@@ -1,13 +1,12 @@
 import LeanVM.Guest.Emit.EmitK2
 import LeanVM.Guest.Emit.CplK
 import LeanVM.Guest.Emit.PackOk
-import LeanVM.Guest.B2C.ShareLSeg
-import LeanVM.Guest.B2C.ShareChecked
+import LeanVM.Guest.Emit.ShareK
 import LeanVM.Guest.CheckWinC
 import LeanVM.Guest.Memory.Family
 
 /-! **The guest's certificates do not read the verifier's statement.** The certificates of
-`Pack/*/Emit*`, `B2C/Shared`, `Checked` and the memory layer (`Memory/GuestCnt`), most of the
+`Pack/*/Emit*`, `Checked` and the memory layer (`Memory/GuestCnt`), most of the
 kernel evaluation, read the guest's code, the ISA and the field (`Statement.Field`, with `eOfNat`
 and `gen`; the field's bit facts in `Value/FieldBits.lean`), not the verifier
 (`Statement.LeanVmVerifier`, `Statement.Verifier`), so that an edit of the verifier's statement rebuilds none of them

@@ -8,7 +8,8 @@ module
 
 public import LeanVM.Guest.Emit.ShareKSound
 public import LeanVM.Guest.Emit.Cpl.Final
-public import LeanVM.Guest.B2C.ShareWLink
+public import LeanVM.Guest.B2C.ShareWSound
+public import LeanVM.Guest.B2C.ShareOk
 public import LeanVM.Guest.B2C.CplPath
 
 /-!
@@ -19,7 +20,7 @@ plumbing data, at choices whose cells are the certificate's and whose frame is `
 `ShareOk j`. The sharing companion is read back from the paired walk (`walkLH_map`); the emitter's
 final state has no failure (`finalOk`), so `path_of_walkK` gives the path from the start where the
 fixed cells hold their constants (`inv_base`), and `stat_of_walkK` each value's checks. The lists,
-the cells apart and the runs come from `ShareW.statics`, as in `B2C.shareOk_of_walk`.
+the cells apart and the runs come from `staticsK` (`apart_of_lists`).
 -/
 
 namespace LeanVM.Guest.Emit.ShareK
@@ -90,6 +91,65 @@ theorem inv_base {cf : Core.Fn} {A : Choices} {P : B2C.Plumb} {cl' : ℕ → ℕ
   av c e he := by rw [hav] at he; simp [getF_eq, Trie.get] at he
   lk d l hl' := by simp [base, getF_eq, Trie.get] at hl'
 
+/-- The cells apart, from the lists, no value in a call site's or a table target's cell, and in
+`main` every value's cell below `mc`. -/
+theorem apart_of_lists {j : ℕ} {main : Bool} {mc : ℕ} (hm : Nat.beq j 1 = main) (hmc : main = true → Data.mainCells = mc)
+    (h : apartOkL (certOf j) (plumbOf j) main mc = true)
+    (hsites : ∀ c ∈ B2C.siteCells (plumbOf j), c ∉ (certOf j).locs)
+    (harms : ∀ a ∈ (plumbOf j).arms, a.2.1 ∉ (certOf j).locs)
+    (hmain : main = true → ∀ c ∈ (certOf j).locs, c < mc) : Apart j := by
+  unfold apartOkL at h
+  simp only [natSeq_eq, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨ha, hb⟩, hc⟩, h4⟩, h5⟩, h6⟩, h8⟩, h7⟩ := h
+  have tc : ∀ p ∈ (plumbOf j).tmps, (tmpCells (plumbOf j)).testBit p.2 = true := fun p hp ↦
+    mem_bitsOf (List.mem_map_of_mem hp)
+  have rc : ∀ p ∈ (plumbOf j).runs, (bitsOf ((plumbOf j).runs.map Prod.snd)).testBit p.2 = true :=
+    fun p hp ↦ mem_bitsOf (List.mem_map_of_mem hp)
+  have stc : ∀ q ∈ (plumbOf j).stat, (bitsOf ((plumbOf j).stat.map Prod.fst)).testBit q.1 = true :=
+    fun q hq ↦ mem_bitsOf (List.mem_map_of_mem hq)
+  have scc : ∀ c ∈ B2C.siteCells (plumbOf j), (bitsOf (B2C.siteCells (plumbOf j))).testBit c = true :=
+    fun c hc ↦ mem_bitsOf hc
+  have acc : ∀ a ∈ (plumbOf j).arms, (bitsOf ((plumbOf j).arms.map fun a ↦ a.2.1)).testBit a.2.1 = true :=
+    fun a ha ↦ mem_bitsOf (List.mem_map_of_mem (f := fun a : ℕ × ℕ × ℕ ↦ a.2.1) ha)
+  refine ⟨fun q hq p hp he ↦ ?_, fun c hc ↦ ?_, fun a ha ↦ ?_, (bitsNodup_spec _ _ h4).1,
+    (bitsNodup_spec _ _ h5).1, (bitsNodup_spec _ _ h6).1, fun p hp ↦ ?_, fun hj ↦ ?_⟩
+  · have := apart_spec ha (stc q hq)
+    rw [← he, tc p hp] at this; cases this
+  · have hs := apart_spec hb (scc c hc)
+    simp only [testBit_lor', Bool.or_eq_false_iff] at hs
+    obtain ⟨⟨ht, hr⟩, hst⟩ := hs
+    refine ⟨fun p hp he ↦ ?_, fun p hp he ↦ ?_, fun q hq he ↦ ?_, hsites c hc⟩
+    · rw [← he, tc p hp] at ht; cases ht
+    · rw [← he, rc p hp] at hr; cases hr
+    · rw [← he, stc q hq] at hst; cases hst
+  · have hs := apart_spec hc (acc a ha)
+    simp only [testBit_lor', Bool.or_eq_false_iff] at hs
+    obtain ⟨⟨⟨ht, hr⟩, hst⟩, hsc⟩ := hs
+    refine ⟨fun p hp he ↦ ?_, fun p hp he ↦ ?_, fun q hq he ↦ ?_, harms a ha, fun hl ↦ ?_⟩
+    · rw [← he, tc p hp] at ht; cases ht
+    · rw [← he, rc p hp] at hr; cases hr
+    · rw [← he, stc q hq] at hst; cases hst
+    · rw [scc _ hl] at hsc; cases hsc
+  · simp only [List.all_eq_true, List.any_eq_true, Bool.and_eq_true, nbeq_iff, beq_iff_eq] at h8
+    obtain ⟨q, hq, h1, h2⟩ := h8 p hp
+    rw [← h1, ← h2]; exact hq
+  · subst hj
+    have hmain : main = true := by rw [← hm]; rfl
+    subst hmain
+    rw [← hmc rfl] at h7 hmain
+    simp only [Bool.cond_true, Nat.blt_eq] at h7
+    have hlt : ∀ c, (Nat.lor (Nat.lor (Nat.lor (tmpCells (plumbOf 1)) (bitsOf ((plumbOf 1).runs.map Prod.snd)))
+        (bitsOf ((plumbOf 1).stat.map Prod.fst))) (Nat.lor (bitsOf (B2C.siteCells (plumbOf 1)))
+          (bitsOf ((plumbOf 1).arms.map fun a ↦ a.2.1)))).testBit c = true → c < Data.mainCells :=
+      fun c hc ↦ lt_of_testBit_lt h7 hc
+    refine ⟨fun p hp ↦ hlt _ ?_, fun p hp ↦ hlt _ ?_, fun q hq ↦ hlt _ ?_,
+      fun c hc ↦ hmain rfl c hc, fun c hc ↦ hlt _ ?_, fun a ha ↦ hlt _ ?_⟩
+    · exact testBit_lor_l (testBit_lor_l (testBit_lor_l (tc p hp)))
+    · exact testBit_lor_l (testBit_lor_l (testBit_lor_r (rc p hp)))
+    · exact testBit_lor_l (testBit_lor_r (stc q hq))
+    · exact testBit_lor_r (testBit_lor_l (scc c hc))
+    · exact testBit_lor_r (testBit_lor_r (acc a ha))
+
 /-- **A function's sharing facts from its pack's check**, over a certificate `C` with the function's
 cells and entry environment. -/
 theorem shareOk_of_emitOkK2CLS {j : ℕ} {X : Ctx} {jt : Trie ℕ} {A : Choices} {code : List OffsetInstruction}
@@ -147,7 +207,7 @@ theorem shareOk_of_emitOkK2CLS {j : ℕ} {X : Ctx} {jt : Trie ℕ} {A : Choices}
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at this
       rw [bitN_eq, mem_bitsOf hc] at this
       cases this.1
-  have hap : Apart j := apart_of_walk hm hmc hapart (fun c hc ↦ hfree c (List.mem_append_left _ hc))
+  have hap : Apart j := apart_of_lists hm hmc hapart (fun c hc ↦ hfree c (List.mem_append_left _ hc))
     (fun a ha ↦ hfree _ (List.mem_append_right _ (List.mem_map_of_mem ha))) fun hmn c hc ↦ by
       have := List.all_eq_true.mp hall c hc
       rw [hmn] at this
