@@ -107,7 +107,9 @@ def insertWalk (top : Nat) (node : Hole) : Hole → List Hole → Option (List H
     else (insertWalk top node nx rest).map (c :: ·)
 
 /-- `deallocate` (`HoleList::deallocate` after `align_layout`): the block `(addr, size)` becomes a hole, inserted in
-address order and merged with its neighbours; `none` where an `assert!` fails. -/
+address order and merged with its neighbours; `none` where an `assert!` fails. Not exact for a block at
+`bottom + 8` in front of the first hole: there 0.10.6's `try_insert_back` merges the node down to `bottom` but returns
+the unmerged cursor, and merges on from it. No block in use starts there (`Canon.addr_ne`). -/
 def HoleList.deallocate (l : HoleList) (addr size : Nat) : Option HoleList :=
   let node : Hole := ⟨addr, size⟩
   match l.holes with

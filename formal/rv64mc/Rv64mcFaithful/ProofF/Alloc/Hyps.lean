@@ -160,7 +160,9 @@ def DeallocStop (l : HoleList) (regs : Reg → Word) (_m : MachineState) (r' : R
     Prop :=
   r' .x10 = 2 ∧ l.deallocate (regs .x11).toNat (alignSize (regs .x13).toNat) = none
 
-/-- **The total contract of `HoleList::deallocate`**, with `need` bytes of stack (its 80 and its panic path's). -/
+/-- **The total contract of `HoleList::deallocate`** as first stated, with `need` bytes of stack (its 80 and its panic
+path's). It is false (`DeallocateCex.deallocSpecT_false`): a block at `bottom + 8` makes the code and the model
+diverge. Use `DeallocateDefs.DeallocSpecTC`, which excludes that pointer. -/
 def DeallocSpecT (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ l, HoldsTH env p i need (DeallocPre env l) (DeallocPost l) (DeallocW env l) (DeallocStop l)
 
