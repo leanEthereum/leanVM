@@ -82,7 +82,7 @@ variable {rd : Reader} {fs : FnId → ℕ} {P : Core.Program}
 
 /-- **A loop's run, its frames counted**: a valid tree of a loop helper of its shape at counter `i`
 makes `m` iterations, `1 ≤ m`, `m` frames within its words, `i·g^m` its end. -/
-theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem chainF (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} {e : Option ℕ}, (Memory.Tree.node f σ bufs kids).total fs ≤ n →
     (Memory.Tree.node f σ bufs kids).Valid P rd args rets → P.find? f = some fn →
     loopShape fn e = some (loopBody fn) →
@@ -139,7 +139,7 @@ theorem chainF (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {
       · exact hkv.elim
 
 /-- **A loop's run reaches its end**: as `chainF`, `m` at most the tree's words. -/
-theorem chain (hfs : ∀ f, 1 ≤ fs f) (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem chain (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) (n : ℕ) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     {args rets : List E} {fn : Fn} {e : Option ℕ} (htot : (Memory.Tree.node f σ bufs kids).total fs ≤ n)
     (hv : (Memory.Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn)
     (hs : loopShape fn e = some (loopBody fn)) :
@@ -193,7 +193,8 @@ theorem calls_ok (hP : ProgOk P) {f : FnId} {σ : Val} {bufs : List ℕ} {kids :
       obtain ⟨rfl, rfl⟩ := List.cons.inj hps'
       exact ⟨i', prest, e0 + 1, rfl, by rw [hi, h0, ofK_gpow_add], by omega⟩
 
-theorem kid_total_lt (hfs : ∀ f, 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {k : Tree}
+theorem kid_total_lt (hfs : ∀ f fn, P.find? f = some fn → 1 ≤ fs f) {f : FnId} {σ : Val} {bufs : List ℕ}
+    {kids : List Tree} {k : Tree} {fn : Fn} (hf : P.find? f = some fn)
     (hk : k ∈ kids) : k.total fs + 1 ≤ (Memory.Tree.node f σ bufs kids).total fs := by
   rw [total_node, totalKids_eq_sum]
   have := List.le_sum_of_mem (List.mem_map_of_mem (f := Tree.total fs) hk)

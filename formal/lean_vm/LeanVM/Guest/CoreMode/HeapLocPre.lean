@@ -21,7 +21,7 @@ kernel walks them through each definition's `brecOn`: most of their cost. Here t
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public noncomputable section
