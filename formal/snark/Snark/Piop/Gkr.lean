@@ -8,8 +8,7 @@
 
 module
 
-public import Iop.Statement.Interface.ClaimReduction
-public import Snark.Gadgets.BusSpec
+public import Snark.Piop.Sumcheck
 public import Snark.Bridges.ToArkLib.GrandProduct
 
 /-!
@@ -95,65 +94,88 @@ def gkrLayers (n : ℕ) : ℕ → GkrState → VerifierProgram GkrState
       let s ← gkrStep n 2 (r = 0) s
       gkrLayers n r s
 
-/-! ## Scalar-only -/
+/-! ## Scalar-only, proofs of work bounded -/
 
-theorem scalarOnly_readScalars : ∀ k, ScalarOnly (VerifierProgram.readScalars k)
+/-- More numerators, no fewer bits. -/
+theorem grindingBits_mono {a b : ℕ} (h : a ≤ b) : grindingBits a ≤ grindingBits b := by
+  unfold grindingBits
+  split_ifs with ha hb hb
+  · exact le_rfl
+  · exact Nat.sub_le_sub_right (Nat.zero_le _) _
+  · omega
+  · have : Nat.log2 (a - 1) ≤ Nat.log2 (b - 1) := by
+      rw [Nat.log2_eq_log_two, Nat.log2_eq_log_two]
+      exact Nat.log_mono_right (by omega)
+    omega
+
+/-- A proof of work for a numerator up to `2 ^ 64` has at most `64` bits. -/
+theorem grindingBits_le_64 {N : ℕ} (hN : N ≤ 2 ^ 64) : grindingBits N ≤ 64 := by
+  unfold grindingBits
+  split_ifs with h
+  · omega
+  · have : Nat.log2 (N - 1) < 64 := (Nat.log2_lt (by omega)).2 (by omega)
+    omega
+
+namespace ScalarLe
+
+variable {B : ℕ}
+
+theorem sampleChallenges : ∀ k, ScalarLe B (VerifierProgram.sampleChallenges k)
   | 0 => .ret _
-  | k + 1 => ScalarOnly.bind (.read fun _ ↦ .ret _) fun _ ↦
-      ScalarOnly.bind (scalarOnly_readScalars k) fun _ ↦ .ret _
+  | k + 1 => (ScalarLe.sample fun c ↦ .ret c).bind fun _ ↦ (sampleChallenges k).bind fun _ ↦ .ret _
 
-theorem scalarOnly_sampleChallenges : ∀ k, ScalarOnly (VerifierProgram.sampleChallenges k)
-  | 0 => .ret _
-  | k + 1 => ScalarOnly.bind (.sample fun _ ↦ .ret _) fun _ ↦
-      ScalarOnly.bind (scalarOnly_sampleChallenges k) fun _ ↦ .ret _
-
-theorem scalarOnly_grindProofOfWork (b : ℕ) : ScalarOnly (VerifierProgram.grindProofOfWork b) := by
-  unfold VerifierProgram.grindProofOfWork
-  split_ifs
-  exacts [.ret _, .grind _ (.ret _)]
-
-theorem scalarOnly_require (c : Prop) [Decidable c] : ScalarOnly (VerifierProgram.require c) := by
+theorem require (c : Prop) [Decidable c] : ScalarLe B (VerifierProgram.require c) := by
   unfold VerifierProgram.require
   split_ifs
   exacts [.ret _, .fail]
 
-theorem scalarOnly_sumcheckRoundPoly (count : ℕ) (claim : E) :
-    ∀ eq, ScalarOnly (sumcheckRoundPoly count claim eq)
-  | none => ScalarOnly.bind (.read fun _ ↦ .ret _) fun _ ↦
-      ScalarOnly.bind (scalarOnly_readScalars _) fun _ ↦
-        ScalarOnly.bind (scalarOnly_grindProofOfWork _) fun _ ↦ .ret _
-  | some _ => ScalarOnly.bind (scalarOnly_readScalars _) fun _ ↦
-      ScalarOnly.bind (scalarOnly_grindProofOfWork _) fun _ ↦ .ret _
+/-- A round polynomial of `count` coefficients in either mode, its grind within `B` bits. -/
+theorem sumcheckRoundPoly {count : ℕ} (hc : grindingBits count ≤ B) (claim : E) :
+    ∀ eq, ScalarLe B (Iop.sumcheckRoundPoly count claim eq)
+  | none => (ScalarLe.read fun x ↦ .ret x).bind fun _ ↦ (readScalars _).bind fun _ ↦
+      (grindProofOfWork ((grindingBits_mono (Nat.sub_le _ _)).trans hc)).bind fun _ ↦ .ret _
+  | some _ => (readScalars _).bind fun _ ↦
+      (grindProofOfWork ((grindingBits_mono (show count - 1 + 1 ≤ max count 1 by omega)).trans
+        (by
+          rcases Nat.eq_zero_or_pos count with h | h
+          · subst h
+            exact (show grindingBits 1 = 0 by decide) ▸ Nat.zero_le _
+          · rwa [Nat.max_eq_left h]))).bind fun _ ↦ .ret _
 
-theorem scalarOnly_sumcheck (count : ℕ) : ∀ eqs (claim : E), ScalarOnly (sumcheck claim count eqs)
+/-- The sumcheck rounds of `count` coefficients in any modes, their grinds within `B` bits. -/
+theorem sumcheckModes {count : ℕ} (hc : grindingBits count ≤ B) :
+    ∀ eqs (claim : E), ScalarLe B (Iop.sumcheck claim count eqs)
   | [], _ => .ret _
-  | eq :: eqs, claim => ScalarOnly.bind (scalarOnly_sumcheckRoundPoly count claim eq) fun _ ↦
-      ScalarOnly.bind (.sample fun _ ↦ .ret _) fun _ ↦
-        ScalarOnly.bind (scalarOnly_sumcheck count eqs _) fun _ ↦ .ret _
+  | eq :: eqs, claim => (sumcheckRoundPoly hc claim eq).bind fun _ ↦
+      (ScalarLe.sample fun c ↦ .ret c).bind fun _ ↦ (sumcheckModes hc eqs _).bind fun _ ↦ .ret _
 
-theorem scalarOnly_readChildren (k : ℕ) : ∀ n, ScalarOnly (readChildren k n)
+theorem readChildren (k : ℕ) : ∀ n, ScalarLe B (Snark.Piop.readChildren k n)
   | 0 => .ret _
-  | n + 1 => ScalarOnly.bind (scalarOnly_readScalars k) fun _ ↦
-      ScalarOnly.bind (scalarOnly_readChildren k n) fun _ ↦ .ret _
+  | n + 1 => (readScalars k).bind fun _ ↦ (readChildren k n).bind fun _ ↦ .ret _
 
-theorem scalarOnly_gkrStep (n step : ℕ) (last : Bool) (s : GkrState) :
-    ScalarOnly (gkrStep n step last s) :=
-  ScalarOnly.bind (scalarOnly_grindProofOfWork _) fun _ ↦
-    ScalarOnly.bind (.sample fun _ ↦ .ret _) fun _ ↦
-      ScalarOnly.bind (scalarOnly_sumcheck _ _ _) fun _ ↦
-        ScalarOnly.bind (scalarOnly_readChildren _ _) fun _ ↦
-          ScalarOnly.bind (scalarOnly_require _) fun _ ↦
-            ScalarOnly.bind (scalarOnly_grindProofOfWork _) fun _ ↦
-              ScalarOnly.bind (scalarOnly_sampleChallenges _) fun _ ↦ .ret _
+/-- A step of radix at most four: every proof of work but the trees' batch is of zero bits. -/
+theorem gkrStep {n step : ℕ} (hn : grindingBits (n - 1) ≤ B) (hs : step ≤ 2) (last : Bool)
+    (s : GkrState) : ScalarLe B (Snark.Piop.gkrStep n step last s) :=
+  (grindProofOfWork hn).bind fun _ ↦ (ScalarLe.sample fun c ↦ .ret c).bind fun _ ↦
+    (sumcheckModes ((grindingBits_mono (show 2 ^ step + 1 ≤ 5 by
+      have : 2 ^ step ≤ 2 ^ 2 := Nat.pow_le_pow_right (by norm_num) hs
+      omega)).trans ((show grindingBits 5 = 0 by decide) ▸ Nat.zero_le _)) _ _).bind
+      fun ⟨_, _⟩ ↦ (readChildren _ _).bind fun _ ↦ (require _).bind fun _ ↦
+        (grindProofOfWork ((grindingBits_mono (show (if last then 2 * step else step) ≤ 4 by
+          split <;> omega)).trans ((show grindingBits 4 = 0 by decide) ▸ Nat.zero_le _))).bind
+          fun _ ↦ (sampleChallenges _).bind fun _ ↦ .ret _
 
-theorem scalarOnly_gkrLayers (n : ℕ) : ∀ r s, ScalarOnly (gkrLayers n r s)
+theorem gkrLayers {n : ℕ} (hn : grindingBits (n - 1) ≤ B) :
+    ∀ r s, ScalarLe B (Snark.Piop.gkrLayers n r s)
   | 0, _ => .ret _
-  | 1, s => ScalarOnly.bind (scalarOnly_gkrStep _ _ _ s) fun _ ↦ scalarOnly_gkrLayers n 0 _
+  | 1, s => (gkrStep hn (by norm_num) _ s).bind fun _ ↦ gkrLayers hn 0 _
   | r + 2, s => by
-    unfold gkrLayers
+    unfold Snark.Piop.gkrLayers
     split_ifs
-    · exact ScalarOnly.bind (scalarOnly_gkrStep _ _ _ s) fun _ ↦ scalarOnly_gkrLayers n (r + 1) _
-    · exact ScalarOnly.bind (scalarOnly_gkrStep _ _ _ s) fun _ ↦ scalarOnly_gkrLayers n r _
+    · exact (gkrStep hn (by norm_num) _ s).bind fun _ ↦ gkrLayers hn (r + 1) _
+    · exact (gkrStep hn le_rfl _ s).bind fun _ ↦ gkrLayers hn r _
+
+end ScalarLe
 
 /-! ## The reduction -/
 
@@ -163,7 +185,7 @@ def gkrReduction (W : Type) (n μ : ℕ) : ClaimReduction (W × (Fin n → E)) (
   prog x := do
     let s ← gkrLayers n μ ⟨List.ofFn x.2, []⟩
     return (x.1, s.point, s.values)
-  scalarOnly _ := ScalarOnly.bind (scalarOnly_gkrLayers n μ _) fun _ ↦ .ret _
+  scalarOnly _ := ((ScalarLe.gkrLayers le_rfl μ _).bind fun _ ↦ .ret _).scalarOnly
 
 /-! ## The relations -/
 

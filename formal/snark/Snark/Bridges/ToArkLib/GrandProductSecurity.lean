@@ -17,7 +17,7 @@ public import Snark.Bridges.ToCompPoly.Restriction
 
 The parts of a step of the grand-product argument, on the typed framework, with the witness
 `Unit` throughout (round-by-round soundness of the language `Gkr.relIn`: nothing is extracted),
-and the facts the verifier program's doom on the bus uses (`EndToEnd.Front.BusGkr`):
+and the facts the verifier program's doom on the bus uses (`Snark.Piop.GkrSound`):
 
 * the combiner (`lambdaSecurity`): batching by powers (`Typed.batchSecurity`): a statement
   outside the layer relation combines into the family's first claim at `nside − 1` combiners at

@@ -20,17 +20,19 @@ The verifier program's sumcheck (`Iop.sumcheck`, `crates/verifier/src/transcript
 * `SumRel Φ m`: the claim is the sum of `Φ o` over the cube (`cubeSum`);
 * `EvalRel Φ`: the final claim is `Φ o` at the point.
 
-`sumcheck_sound`: the reduction is sound from `SumRel` to `EvalRel` in every context, each challenge charged `roundError 1 d = d/|E|` (two distinct polynomials of degree at most `d` agree at `d` points at most, `card_agree_le`), with the follower's allowance `τ` charged on the last challenge, and lead `0` when there is a round (`sumcheckLead`, the first event is the prover's message). The doom is history-free: the running claim is not the sum over the remaining coordinates (`Off`). The rounds are those of `wireSumcheckSpec` (`Snark/Gadgets/BusSpec.lean`), on one oracle instead of a candidate set read off the first commitment, so with no context; the round polynomial's specification and the grinds are its (`readNSpec`, `grindKeepSpec`).
+`sumcheck_sound`: the reduction is sound from `SumRel` to `EvalRel` in every context, each challenge charged `roundError 1 d = d/|E|`, with the follower's allowance `τ` charged on the last challenge, and lead `0` when there is a round (`sumcheckLead`, the first event is the prover's message). The doom is history-free: the running claim is not the sum over the remaining coordinates (`Off`). The rounds are the one proof of the wire's sumcheck, `sumcheckSpecC` (`Snark/Gadgets/BusSpec.lean`), on the partial sums as a sumcheck family (`cubeFamily`, its honest polynomials the round polynomials' coefficients, consistent by `DegreeLE`) at the one candidate (`candsOne`), so with no context.
 
 `sumcheck_complete`: the honest prover of `Snark/Gadgets/SumcheckComplete.lean` (`hSumcheck`), the running claim being the sum over the remaining coordinates, makes the run return a true final claim from a true sum.
 -/
 
 namespace Snark.Piop
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop Iop.VerifierProgram Polynomial
-open Snark.EndToEnd.Front (roundError sumcheckLead sumcheckLead_le grindKeepSpec grindLead_le
-  readNSpec sumE_eq_sum)
-open Snark.EndToEnd.Complete (PolyLE hSumcheck follows_sumcheck RoundSplit)
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop Iop.VerifierProgram
+open Snark.EndToEnd.Front (roundError sumcheckLead sumcheckLead_le sumcheckSpecC candsOne
+  cDoom_one_iff candsStable_const candsBounded_one vecOf toList_vecOf toMessage wireDomain
+  evaluate_toMessage)
+open Snark.EndToEnd.Complete (PolyLE hSumcheck follows_sumcheck RoundSplit coeffsOf
+  length_coeffsOf polyEval_coeffsOf)
 open Iop.Whir.Complete (Follows interact_of_follows)
 open Iop.Prover (Script)
 open scoped ENNReal NNReal
@@ -156,36 +158,6 @@ theorem DegreeLE.round {m d : ℕ} {f : List E → E} (hf : DegreeLE m d f) {r :
     fun x ↦ ?_
   rw [List.set_append_right _ _ (le_refl _), Nat.sub_self, List.set_cons_zero]
 
-/-- **Two polynomial functions of degree at most `d` with different sums over `{0, 1}` agree at
-`d` points at most.** -/
-theorem card_agree_le {d : ℕ} {f g : E → E} (hf : PolyLE d f) (hg : PolyLE d g)
-    (hne : f 0 + f 1 ≠ g 0 + g 1) : (Finset.univ.filter fun c ↦ f c = g c).card ≤ d := by
-  obtain ⟨P, hP, hfP⟩ := hf
-  obtain ⟨Q, hQ, hgQ⟩ := hg
-  have h0 : P - Q ≠ 0 := fun h ↦ hne (by
-    rw [sub_eq_zero] at h
-    simp [hfP, hgQ, h])
-  refine (card_le_degree_of_subset_roots (p := P - Q) ?_).trans
-    ((natDegree_sub_le P Q).trans (max_le hP hQ))
-  intro x hx
-  rw [Finset.mem_val, Finset.mem_filter] at hx
-  rw [mem_roots h0, IsRoot, eval_sub, ← hfP, ← hgQ, hx.2, sub_self]
-
-/-- A coefficient list of length `d + 1` is a polynomial function of degree at most `d`. -/
-theorem polyLE_polyEval {d : ℕ} {msg : List E} (hlen : msg.length = d + 1) :
-    PolyLE d (polyEval msg) :=
-  ⟨∑ i ∈ Finset.range (d + 1), C (msg.getD i 0) * X ^ i,
-    natDegree_sum_le_of_forall_le _ _ fun i hi ↦
-      (natDegree_C_mul_X_pow_le _ _).trans (Nat.lt_succ_iff.1 (Finset.mem_range.1 hi)),
-    fun x ↦ by
-      rw [Snark.EndToEnd.Complete.polyEval_eq_sum, hlen]
-      simp [Polynomial.eval_finsetSum]⟩
-
-/-- `d/|E|` as the round error of one candidate. -/
-theorem roundError_one_eq (d : ℕ) : roundError 1 d = (d : ℝ≥0∞) / Fintype.card E := by
-  rw [roundError, Nat.cast_one, one_mul, Nat.card_eq_fintype_card,
-    ENNReal.coe_div (by simp [Fintype.card_ne_zero]), ENNReal.coe_natCast, ENNReal.coe_natCast]
-
 /-! ## The relations and the reduction -/
 
 variable {O : Type}
@@ -206,76 +178,65 @@ def sumcheckReduction (m d : ℕ) : ClaimReduction E (List E × E) where
 
 section Sound
 
-variable (Φ : O → List E → E) (o : O) {m d : ℕ}
+variable (Φ : O → List E → E) {m d : ℕ}
+
+/-- **The partial sums as a sumcheck family**: after the challenges `cv`, the claim is the sum of
+`Φ o` over the remaining coordinates, the honest polynomial its coefficients in the next
+coordinate, the rounds plain, no side condition. The oracle is read through the public data. -/
+noncomputable def cubeFamily (m d : ℕ) : SumcheckRound.Family E O NoOracle Unit d where
+  claim ctx j cv := cubeSum (fun b ↦ Φ ctx.1.1 (cv.toList ++ b)) (m - j)
+  poly ctx j cv := toMessage d (coeffsOf d fun x ↦
+    cubeSum (fun b ↦ Φ ctx.1.1 (cv.toList ++ x :: b)) (m - (j + 1)))
+  weight _ _ := wireDomain none
+  inv _ _ _ := True
+
+/-- The partial sums' honest polynomials pass the plain check and evaluate to the next claim. -/
+theorem cubeFamily_consistent (hf : ∀ o, DegreeLE m d (Φ o)) : (cubeFamily Φ m d).Consistent m where
+  check ctx j cv hj := by
+    have hp := (hf ctx.1.1).round (r := cv.toList) (n := m - (j + 1)) (by simp; omega)
+    simp only [cubeFamily, SumcheckRound.weightedSum, wireDomain, List.map_cons, List.map_nil,
+      List.sum_cons, List.sum_nil, add_zero, one_mul]
+    rw [evaluate_toMessage _ (length_coeffsOf _ _), evaluate_toMessage _ (length_coeffsOf _ _),
+      polyEval_coeffsOf hp, polyEval_coeffsOf hp, show m - j = m - (j + 1) + 1 by omega,
+      cubeSum_succ]
+  next ctx j cv x hj := by
+    have hp := (hf ctx.1.1).round (r := cv.toList) (n := m - (j + 1)) (by simp; omega)
+    simp only [cubeFamily]
+    rw [evaluate_toMessage _ (length_coeffsOf _ _), polyEval_coeffsOf hp, Vector.toList_push]
+    simp only [List.append_assoc, List.singleton_append]
 
 /-- **Doom after some rounds**: the running claim is not the sum over the `n` remaining
 coordinates after the challenges `r`. -/
-def Off (n : ℕ) (r : List E) (claim : E) : Prop := cubeSum (fun b ↦ Φ o (r ++ b)) n ≠ claim
-
-/-- What a plain round polynomial gives: `d + 1` coefficients whose values at `0` and `1` sum to
-the running claim, and `P` kept. -/
-def PlainPost (d : ℕ) (claim : E) (P : List Ev → Prop) (msg : List E) (h : List Ev) : Prop :=
-  msg.length = d + 1 ∧ polyEval msg 0 + polyEval msg 1 = claim ∧ P h
+def Off (o : O) (n : ℕ) (r : List E) (claim : E) : Prop :=
+  cubeSum (fun b ↦ Φ o (r ++ b)) n ≠ claim
 
 variable {εmax T : ℝ≥0∞}
 
-/-- **A plain round polynomial** keeps a property of the history that every extension keeps, and
-returns `d + 1` coefficients that pass the round's check. It starts with a read: lead `0`. -/
-noncomputable def plainRoundSpec (P : List Ev → Prop) (hP : ∀ h l, P h → P (h ++ l))
-    (hd : 1 ≤ d) (claim : E) (hT : T ≤ εmax) :
-    Spec (sumcheckRoundPoly (d + 1) claim none) P (PlainPost d claim P) εmax 0 T :=
-  (Spec.readE (Post := fun _ h ↦ P h) (fun h₀ _ hp ↦ hP h₀ _ hp)
-    ((grindLead_le _ T).trans hT)).bind' fun c ↦
-    (readNSpec P (fun h _ hp ↦ hP h _ hp) ((grindLead_le _ T).trans hT) (d + 1 - 2)).bind'
-      fun tail ↦
-      (grindKeepSpec (fun h ↦ tail.length = d + 1 - 2 ∧ P h) (fun _ l hp ↦ ⟨hp.1, hP _ l hp.2⟩)
-        (grindingBits (d + 1 - 1)) hT).bind' fun _ ↦
-      (Spec.ret (Post := PlainPost d claim P) (c :: (claim + sumE tail) :: tail)).mono
-        (fun _ hp ↦ ⟨by simp [hp.1]; omega, by
-          rw [Snark.EndToEnd.Front.polyEval_zero, Snark.EndToEnd.Front.polyEval_one]
-          simp only [List.sum_cons, sumE_eq_sum]
-          linear_combination (CharTwo.add_self_eq_zero c) + CharTwo.add_self_eq_zero tail.sum,
-          hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-
-open Classical in
-/-- **A round's challenge** escapes doom with probability at most `d/|E|`: the round polynomial
-received passes the check while the true one does not, and two polynomials of degree at most
-`d` agree at `d` points at most. -/
-noncomputable def challengeSpec (hf : DegreeLE m d (Φ o)) {r : List E} {n : ℕ}
-    (h : r.length + 1 + n = m) (claim : E) (msg : List E) :
-    Spec sampleChallenge (PlainPost d claim (fun _ ↦ Off Φ o (n + 1) r claim) msg)
-      (fun c _ ↦ Off Φ o n (r ++ [c]) (polyEval msg c)) εmax (roundError 1 d + T) T :=
-  Spec.sampleE (roundError 1 d) fun _ ⟨hlen, hchk, hoff⟩ ↦ by
-    have hcard := card_agree_le (hf.round h) (polyLE_polyEval hlen) (by
-      rw [hchk]
-      have := cubeSum_succ (fun b ↦ Φ o (r ++ b)) n
-      simpa [Off] using fun he ↦ hoff (this.trans he))
-    rw [roundError_one_eq, ENNReal.div_eq_inv_mul]
-    gcongr
-    refine le_trans (Nat.cast_le.2 (le_trans (Finset.card_le_card fun c hc ↦ ?_) hcard)) le_rfl
-    simp only [Off, Finset.mem_filter, Finset.mem_univ, true_and, not_not] at hc ⊢
-    simpa using hc
-
 /-- **The plain sumcheck rounds**, `n` of them after the challenges `r`: from doom on the running
 claim to a false final claim at the point; each challenge charged `d/|E|`, the follower's
-allowance on the last. -/
-noncomputable def roundsSpec (hd : 1 ≤ d) (hf : DegreeLE m d (Φ o))
-    (he : roundError 1 d + T ≤ εmax) :
-    (n : ℕ) → (r : List E) → (claim : E) → r.length + n = m →
-      Spec (Iop.sumcheck claim (d + 1) (List.replicate n none)) (fun _ ↦ Off Φ o n r claim)
-        (fun res _ ↦ Φ o (r ++ res.1) ≠ res.2) εmax (sumcheckLead (List.replicate n none) T) T
-  | 0, r, claim, _ =>
-    (Spec.ret (Post := fun res _ ↦ Φ o (r ++ res.1) ≠ res.2) ([], claim)).mono
-      (fun _ hp ↦ by simpa [Off, cubeSum_zero] using hp) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  | n + 1, r, claim, h =>
-    (plainRoundSpec (T := roundError 1 d + sumcheckLead (List.replicate n none) T)
-      (fun _ ↦ Off Φ o (n + 1) r claim) (fun _ _ hp ↦ hp) hd claim
-      (le_trans (by gcongr; exact sumcheckLead_le _ T) he)).bind' fun msg ↦
-      (challengeSpec Φ o hf (n := n) (by omega) claim msg).bind' fun c ↦
-        (roundsSpec hd hf he n (r ++ [c]) (polyEval msg c) (by simp; omega)).bind'
-          fun ⟨pt, fin⟩ ↦ (Spec.ret (Post := fun res _ ↦ Φ o (r ++ res.1) ≠ res.2)
-            (c :: pt, fin)).mono (fun _ hp ↦ by simpa using hp) (fun _ _ h ↦ h) le_rfl le_rfl
-              le_rfl
+allowance on the last. The rounds are `sumcheckSpecC` on the partial sums' family at the one
+candidate. -/
+noncomputable def roundsSpec (o : O) (hd : 1 ≤ d) (hf : ∀ o, DegreeLE m d (Φ o))
+    (he : roundError 1 d + T ≤ εmax) (n : ℕ) (r : List E) (claim : E) (h : r.length + n = m) :
+    Spec (Iop.sumcheck claim (d + 1) (List.replicate n none)) (fun _ ↦ Off Φ o n r claim)
+      (fun res _ ↦ Φ o (r ++ res.1) ≠ res.2) εmax (sumcheckLead (List.replicate n none) T) T :=
+  (sumcheckSpecC (cubeFamily Φ m d) candsOne (cubeFamily_consistent Φ hf)
+    (fun _ _ _ _ hinv ↦ absurd trivial hinv) (candsStable_const _) candsBounded_one hd he o
+    (List.replicate n none) r.length (vecOf r.length r) claim (by simp; omega)
+    (fun _ _ ↦ by simp [cubeFamily])).mono
+    (fun h' hp ↦ (cDoom_one_iff _ _ h').2 fun hin ↦ hp (by
+      have hc := hin.2
+      simp only [cubeFamily, SumcheckRound.ctxOf, toList_vecOf r rfl,
+        show m - r.length = n by omega] at hc
+      exact hc.symm))
+    (fun res h' hp hev ↦ by
+      have hc := ((cDoom_one_iff _ _ h').1 hp.2)
+      refine hc ⟨trivial, ?_⟩
+      simp only [cubeFamily, SumcheckRound.ctxOf, toList_vecOf r rfl, Nat.sub_self, cubeSum_zero,
+        List.append_nil]
+      rw [toList_vecOf _ (by simpa using hp.1)]
+      exact hev.symm)
+    le_rfl le_rfl le_rfl
 
 end Sound
 
@@ -309,7 +270,7 @@ theorem sumcheck_sound (Φ : O → List E → E) {m d : ℕ} (hd : 1 ≤ d) (hg 
     (sumcheckReduction m d).Sound (fun _ ↦ True) (SumRel Φ m) (EvalRel Φ)
       (sumcheckLead (List.replicate m none) τ) (roundError 1 d + τ) τ :=
   ClaimReduction.sound_of_spec
-    (fun claim o ↦ (roundsSpec Φ o hd (hf o) le_rfl m [] claim (by simp)).mono
+    (fun claim o ↦ (roundsSpec Φ o hd hf le_rfl m [] claim (by simp)).mono
       (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
     (fun claim ↦ (ScalarLe.sumcheck hg m claim).grind_le) (sumcheckReduction_tail τ)
 

@@ -9,9 +9,7 @@
 module
 
 public import Snark.Piop.Gkr
-public import Snark.Piop.GkrRounds
 public import Snark.Bridges.ToArkLib.GrandProductSecurity
-public import Iop.Interface.ClaimReduction.Basic
 import Snark.Gadgets.LayoutArith
 
 /-!
@@ -20,7 +18,7 @@ import Snark.Gadgets.LayoutArith
 The verifier program's step `gkrStep n step last s` is one layer step of the oracle protocol's
 `layerStep` (`Snark.Bridges.ToArkLib.GrandProduct`) over `n` trees at radix `2 ^ step`, its state
 `s` the protocol's layer statement (`layerStmtOf`). Its doom is stated on the protocol's relations
-along a history (`CDoom`, `Snark.Piop.GkrRounds`), over any family of oracles:
+along a history (`CDoom`, `Snark.Gadgets.BusSpec`), over any family of oracles:
 
 * before: doom on the layer relation (`Gkr.layerRel`);
 * the grind for the trees' batch keeps it;
@@ -79,13 +77,6 @@ theorem prod_eq_prod_vecOf {k : ℕ} (l : List E) (hlen : l.length = k) :
   intro i h1 h2
   simp
 
-/-- The vector of a list of the right length lists back to it. -/
-theorem toList_vecOf {k : ℕ} (l : List E) (hlen : l.length = k) : (vecOf k l).toList = l := by
-  subst hlen
-  apply List.ext_getElem (by simp)
-  intro i h1 h2
-  simp [vecOf]
-
 /-! ## The wire's state as the protocol's statement -/
 
 section State
@@ -130,43 +121,9 @@ end State
 
 /-! ## Errors -/
 
-/-- The error of a challenge restoring a relation at one value at most, over at most `L₀`
-candidates: `L₀ / |E|`. -/
-noncomputable def unitError (L₀ : ℕ) : ℝ≥0∞ := L₀ * (Fintype.card E : ℝ≥0∞)⁻¹
-
-/-- The lead of `k` combination challenges before a follower of lead `T`. -/
-noncomputable def interpLead (L₀ : ℕ) : ℕ → ℝ≥0∞ → ℝ≥0∞
-  | 0, T => T
-  | k + 1, T => unitError L₀ + interpLead L₀ k T
-
-theorem interpLead_eq (L₀ k : ℕ) (T : ℝ≥0∞) : interpLead L₀ k T = k * unitError L₀ + T := by
-  induction k with
-  | zero => simp [interpLead]
-  | succ k ih => rw [interpLead, ih]; push_cast; ring
-
-theorem le_interpLead (L₀ k : ℕ) (T : ℝ≥0∞) : T ≤ interpLead L₀ k T := by
-  rw [interpLead_eq]
-  exact le_add_self
-
-theorem interpLead_mono (L₀ : ℕ) {ρ : ℕ} (hρ : ρ ≤ 2) {x y : ℝ≥0∞} (hxy : x ≤ y) :
-    interpLead L₀ ρ x ≤ interpLead L₀ 2 y := by
-  rw [interpLead_eq, interpLead_eq]
-  gcongr
-
 /-- The error of a combiner of `n` trees over at most `L₀` candidates: `L₀ · (n − 1) / |E|`. -/
 noncomputable def lambdaError (n L₀ : ℕ) : ℝ≥0∞ :=
   L₀ * ((((n - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
-
-theorem roundError_mono (L₀ : ℕ) {a b : ℕ} (hab : a ≤ b) : roundError L₀ a ≤ roundError L₀ b := by
-  unfold roundError
-  gcongr
-
-/-- A specification from a precondition that cannot hold. -/
-def specOfFalse {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
-    {Post : α → List Ev → Prop} {εmax L T : ℝ≥0∞} (h : ∀ h, Pre h → False) :
-    Spec p Pre Post εmax L T :=
-  (Spec.dead (p := p) (Post := Post) (εmax := εmax) (L := L) (T := T)).mono (fun h' hp ↦ h h' hp)
-    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-! ## Reading the children -/
 
@@ -571,50 +528,7 @@ noncomputable def gkrLayersSpec {L₀ : ℕ} (hn : n ≠ 0) (hs : CandsStable ca
 
 end Walk
 
-/-! ## Proofs of work -/
-
-/-- A proof of work for a numerator up to `2 ^ 64` has at most `64` bits. -/
-theorem grindingBits_le_64 {N : ℕ} (hN : N ≤ 2 ^ 64) : grindingBits N ≤ 64 := by
-  unfold grindingBits
-  split_ifs with h
-  · omega
-  · have : Nat.log2 (N - 1) < 64 := (Nat.log2_lt (by omega)).2 (by omega)
-    omega
-
-theorem grindsLe_readChildren (B k : ℕ) : ∀ n, GrindsLe B (readChildren k n)
-  | 0 => GrindsLe.ret _
-  | n + 1 => GrindsLe.bind (GrindsLe.readScalars k) fun _ ↦
-      GrindsLe.bind (grindsLe_readChildren B k n) fun _ ↦ GrindsLe.ret _
-
-/-- Every proof of work of a step of radix at most four over at most `2 ^ 64` trees has at most
-`64` bits. -/
-theorem grindsLe_gkrStep {n step : ℕ} (hn : n ≤ 2 ^ 64) (hs : step ≤ 2) (last : Bool)
-    (s : GkrState) : GrindsLe 64 (gkrStep n step last s) :=
-  GrindsLe.bind (GrindsLe.grindProofOfWork (grindingBits_le_64 (by omega))) fun _ ↦
-    GrindsLe.bind (GrindsLe.sample fun _ ↦ GrindsLe.ret _) fun _ ↦
-      GrindsLe.bind (GrindsLe.sumcheck (grindingBits_le_64 (by
-        have : 2 ^ step ≤ 2 ^ 2 := Nat.pow_le_pow_right (by norm_num) hs
-        omega)) _ _) fun ⟨_, _⟩ ↦
-        GrindsLe.bind (grindsLe_readChildren _ _ _) fun _ ↦
-          GrindsLe.bind (GrindsLe.require _) fun _ ↦
-            GrindsLe.bind (GrindsLe.grindProofOfWork (grindingBits_le_64 (by split <;> omega)))
-              fun _ ↦ GrindsLe.bind (GrindsLe.sampleChallenges _) fun _ ↦ GrindsLe.ret _
-
-theorem grindsLe_gkrLayers {n : ℕ} (hn : n ≤ 2 ^ 64) : ∀ r s, GrindsLe 64 (gkrLayers n r s)
-  | 0, _ => GrindsLe.ret _
-  | 1, s => GrindsLe.bind (grindsLe_gkrStep hn (by norm_num) _ s) fun _ ↦ grindsLe_gkrLayers hn 0 _
-  | r + 2, s => by
-    unfold gkrLayers
-    split_ifs
-    · exact GrindsLe.bind (grindsLe_gkrStep hn (by norm_num) _ s) fun _ ↦
-        grindsLe_gkrLayers hn (r + 1) _
-    · exact GrindsLe.bind (grindsLe_gkrStep hn le_rfl _ s) fun _ ↦ grindsLe_gkrLayers hn r _
-
 /-! ## The claim reduction -/
-
-/-- The one point of the empty family of oracles (`Snark.NoOracle`): the claim reduction's oracle
-is read through the public data. -/
-def noOracle : ∀ i, NoOracle i := fun i ↦ i.elim0
 
 section Reduction
 
@@ -628,23 +542,6 @@ def leavesD : W × O → (∀ i, NoOracle i) → Fin n → CMlPolynomialEval E �
 /-- The riders, the oracle read through the public data. -/
 def ridersD : W × O → (∀ i, NoOracle i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ) :=
   fun x _ ↦ riders x.1 x.2
-
-/-- The one candidate. -/
-def candsOne : List Ev → Option (Set (∀ i, NoOracle i)) := fun _ ↦ some {noOracle}
-
-theorem candsBounded_one : CandsBounded candsOne 1 := fun _ C hC ↦ by
-  obtain rfl := (Option.some.inj hC).symm
-  exact ⟨Set.finite_singleton _, by rw [Set.ncard_singleton]⟩
-
-/-- Doom at the one candidate is the relation's failure. -/
-theorem cDoom_one_iff {S : Type} (R : Set ((S × ∀ i, NoOracle i) × Unit)) (x : S) (h : List Ev) :
-    CDoom candsOne R x h ↔ ((x, noOracle), ()) ∉ R := by
-  constructor
-  · rintro ⟨C, hC, hR⟩
-    obtain rfl := (Option.some.inj hC).symm
-    exact hR _ rfl
-  · intro hn
-    exact ⟨_, rfl, fun o ho ↦ by rw [Set.mem_singleton_iff.1 ho]; exact hn⟩
 
 /-- At the leaves, a rider on the point's low coordinates of a zero table vanishes: the output
 relation at depth `0` is the layer relation's. -/
@@ -686,14 +583,6 @@ theorem layerStmtOf_roots (data : W × O) (roots : Fin n → E) :
   funext t
   simp [layerStmtOf, valuesFn, Gkr.rootStmt, List.getD_eq_getElem?_getD]
 
-/-- **The rounds that may return are covered** by an allowance within both errors. -/
-theorem tailCovers_of_le {X Y : Type} (R : ClaimReduction X Y) {L ε τ : ℝ≥0∞} (hL : τ ≤ L)
-    (hε : τ ≤ ε) : R.TailCovers L ε τ := fun _ l _ _ ↦ by
-  refine le_trans (mul_le_of_le_one_left zero_le (grindDiscount_le_one l))
-    ((min_le_right _ _).trans ?_)
-  split_ifs
-  exacts [hL, hε]
-
 variable {ε τ : ℝ≥0∞}
 
 /-- **Soundness of the grand-product GKR** over `1 ≤ n ≤ 2^64` trees of depth `μ`: in every
@@ -708,8 +597,9 @@ theorem gkrReduction_sound (hn : n ≠ 0) (hn64 : n ≤ 2 ^ 64) (he : roundError
     (gkrReduction W n μ).Sound (fun _ ↦ True) (GkrIn leaves riders) (GkrOut leaves riders)
       (max (lambdaError n 1) τ) ε τ := by
   refine ClaimReduction.sound_of_spec (fun x o ↦ ?_)
-    (fun x ↦ GrindsLe.bind (grindsLe_gkrLayers hn64 μ _) fun _ ↦ GrindsLe.ret _)
-    (tailCovers_of_le _ (le_max_right _ _) ((le_interpLead _ _ _).trans hτ))
+    (fun x ↦ ((ScalarLe.gkrLayers (grindingBits_le_64 (by omega)) μ _).bind fun _ ↦
+      .ret _).grind_le)
+    (ClaimReduction.TailCovers.of_le (le_max_right _ _) ((le_interpLead _ _ _).trans hτ))
   refine ((gkrLayersSpec (leavesD leaves) (ridersD riders) candsOne (x.1, o) hn
     (candsStable_const _) candsBounded_one he hlam hτ μ 0 (by simp) ⟨List.ofFn x.2, []⟩).bind'
     fun s ↦ (Spec.ret (Post := fun y _ ↦ ¬ GkrOut leaves riders y o)

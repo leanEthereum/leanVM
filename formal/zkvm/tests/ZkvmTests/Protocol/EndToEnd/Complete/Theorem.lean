@@ -152,12 +152,14 @@ section
 /-!
 # The honest GKR prover: tests
 
-* **Statement lock** of `follows_verifyGkrGrandProducts`.
-* **The step's claims** (`#guard`, compiled) on small trees: the batched layer values at the
-  point are the step's starting claim (`stepClaim_nil`); every round's claims at `0, 1` split the
-  claim as the equality-mode round checks it (`stepClaim_split`); with every coordinate bound the
-  claim is the batched children's products (`stepClaim_self`); the root of the tree is the
-  leaves' product (`multilinearEval_up_root`).
+* **Statement locks** of `follows_verifyGkrGrandProducts` and of the walk being the generic one
+  (`verifyGkrGrandProducts_eq`).
+* **The step's claims** (`#guard`, compiled) on small trees, at the generic step over three trees
+  (`Snark.Piop.stepClaim`): the batched layer values at the point are the step's starting claim
+  (`stepClaim_nil`); every round's claims at `0, 1` split the claim as the equality-mode round
+  checks it (`stepClaim_split`); with every coordinate bound the claim is the batched children's
+  products (`stepClaim_self`); the root of the tree is the leaves' product
+  (`multilinearEval_up_root`).
 * **Negative**: a tampered child breaks the product check, and pull leaves with another product
   than the push leaves break the shared root.
 -/
@@ -166,6 +168,7 @@ namespace LeanVMTests.Protocol.EndToEnd.Complete.Gkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd.Complete Iop.Whir.Complete
+open Snark.Piop (up child stepClaim stepF)
 
 /-! ## Statement lock -/
 
@@ -175,6 +178,13 @@ example : ∀ (D : ℕ) (L₀ L₁ L₂ : List E), L₀.length = 2 ^ D → L₁.
         b.2.2 = [multilinearEval L₀ b.2.1, multilinearEval L₁ b.2.1, multilinearEval L₂ b.2.1])
       (hGkr D L₀ L₁ L₂) (verifyGkrGrandProducts D) cs :=
   follows_verifyGkrGrandProducts
+
+example : ∀ depth : ℕ, verifyGkrGrandProducts depth = (do
+    let shared ← VerifierProgram.readScalar
+    let count ← VerifierProgram.readScalar
+    let y ← (Snark.Piop.gkrReduction Unit 3 depth).prog ((), ![shared, shared, count])
+    return (count, y.2.1, y.2.2)) :=
+  verifyGkrGrandProducts_eq
 
 /-! ## Small trees -/
 
@@ -200,7 +210,7 @@ def C₂ : List E := tbl 2 8
   let p := [eK 3 4]
   let c := eK 6 7
   polyEval [multilinearEval (up 2 C₀) p, multilinearEval (up 2 C₁) p,
-    multilinearEval (up 2 C₂) p] c == stepClaim C₀ C₁ C₂ 2 p c []
+    multilinearEval (up 2 C₂) p] c == stepClaim ![C₀, C₁, C₂] 2 p c []
 
 -- Every round splits its claim as the equality-mode check reads it (a step of one level from a
 -- point of two coordinates).
@@ -210,8 +220,8 @@ def C₂ : List E := tbl 2 8
   let x := eK 12 13
   [[], [x]].all fun pre ↦
     let r := p.getD pre.length 0
-    (1 + r) * stepClaim C₀ C₁ C₂ 1 p c (pre ++ [0]) + r * stepClaim C₀ C₁ C₂ 1 p c (pre ++ [1]) ==
-      stepClaim C₀ C₁ C₂ 1 p c pre
+    (1 + r) * stepClaim ![C₀, C₁, C₂] 1 p c (pre ++ [0]) +
+      r * stepClaim ![C₀, C₁, C₂] 1 p c (pre ++ [1]) == stepClaim ![C₀, C₁, C₂] 1 p c pre
 
 -- With every coordinate bound, the claim is the batched products of the children the honest
 -- prover sends; a tampered child breaks the check.
@@ -219,8 +229,8 @@ def C₂ : List E := tbl 2 8
   let p := [eK 3 4, eK 9 10]
   let c := eK 6 7
   let x := [eK 12 13, eK 15 16]
-  stepClaim C₀ C₁ C₂ 1 p c x == stepF C₀ C₁ C₂ 1 c x &&
-    stepClaim C₀ C₁ C₂ 1 p c x !=
+  stepClaim ![C₀, C₁, C₂] 1 p c x == stepF ![C₀, C₁, C₂] 1 c x &&
+    stepClaim ![C₀, C₁, C₂] 1 p c x !=
       polyEval [((child C₀ 1 x).set 0 1).prod, (child C₁ 1 x).prod, (child C₂ 1 x).prod] c
 
 -- Negative: pull leaves with another product than the push leaves have another root, so the one

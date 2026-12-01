@@ -3,7 +3,7 @@
 
   Specifications of the verifier program's building blocks with doom on a relation: reading
   scalars, a sumcheck round in either mode, and a sequence of rounds, from the security of the
-  oracle protocol's sumcheck components.
+  oracle protocol's sumcheck components; the errors of the grand product's challenges.
 -/
 
 module
@@ -19,17 +19,27 @@ public import Snark.M3.Instance
 /-!
 # Building blocks with doom on a relation
 
-The doom of the front phases is `HDoom cands R x h`: the history's first commitment is a word
-`W`, and no oracle of `cands W` puts the statement `x` in the relation `R` (`RelDoom`). It is
-stable under later events (`HDoom.append`), so prover moves that leave the statement unchanged
-keep it. This module specifies, in the calculus of `Iop.Statement.Verifier.RoundByRound`:
+Doom is stated along the history, `CDoom cands R x h`: the history `h` fixes a set of candidate
+oracles (`cands h`), none of which puts the statement `x` in the relation `R` (`RelDoom`). The
+candidates once fixed stay fixed along extensions (`CandsStable`), and every candidate set is
+finite with at most `L₀` elements (`CandsBounded`). Two instances:
+
+* the front phases' `HDoom cands R x h`: the history's first commitment is a word `W`, and the
+  candidates are `cands W` (`hDoom_iff_cDoom`);
+* a claim reduction's one oracle: the one candidate of the empty family of oracles, the oracle read
+  through the public data (`candsOne`, `cDoom_one_iff`), with no commitment in the history.
+
+This module specifies, in the calculus of `Iop.Statement.Verifier.RoundByRound`:
 
 * `readNSpec`: reading `n` scalars keeps any property stable under reads;
-* `wireSumcheckSpec`: the verifier program's `sumcheck`
-  (`crates/verifier/src/transcript.rs`), round by round, from doom on stage `j`
-  of a sumcheck family to doom on its last stage, each challenge charged `L₀ · d / |E|`: the
-  wire's round polynomial (the coefficient the claim fixes left out) is decoded into the
-  protocol's message, which passes the protocol's check by construction.
+* `sumcheckSpecC`: the verifier program's `sumcheck` (`crates/verifier/src/transcript.rs`), round by
+  round, from doom on stage `j` of a sumcheck family to doom on its last stage, each challenge
+  charged `L₀ · d / |E|`: the wire's round polynomial (the coefficient the claim fixes left out) is
+  decoded into the protocol's message, which passes the protocol's check by construction. It is
+  the one proof of the sumcheck rounds: `wireSumcheckSpec` is it at the first word's candidates,
+  and `Snark.Piop.sumcheck_sound` at one oracle;
+* the errors of the grand product's challenges: `unitError` (a challenge restoring a relation at
+  one value at most) and `interpLead` (a group of such challenges before a follower).
 -/
 
 namespace Snark.EndToEnd.Front
@@ -54,6 +64,84 @@ theorem HDoom.append {S : Type} {ι : Type} {O : ι → Type} {cands : Word → 
     (l : List Ev) : HDoom cands R x (h ++ l) := by
   obtain ⟨W, hW, hR⟩ := hD
   exact ⟨W, firstWord_append hW l, hR⟩
+
+section Doom
+
+variable {S : Type} {ι : Type} {O : ι → Type}
+
+/-- **Doom along a history**: the history fixes a set of candidate oracles, none of which puts the
+statement `x` in the relation `R`. -/
+def CDoom (cands : List Ev → Option (Set (∀ i, O i))) (R : Set ((S × ∀ i, O i) × Unit)) (x : S)
+    (h : List Ev) : Prop :=
+  ∃ C, cands h = some C ∧ RelDoom C R x
+
+/-- The candidates, once fixed, stay fixed along extensions of the history. -/
+def CandsStable (cands : List Ev → Option (Set (∀ i, O i))) : Prop :=
+  ∀ h l C, cands h = some C → cands (h ++ l) = some C
+
+/-- Every candidate set is finite with at most `L₀` elements. -/
+def CandsBounded (cands : List Ev → Option (Set (∀ i, O i))) (L₀ : ℕ) : Prop :=
+  ∀ h C, cands h = some C → C.Finite ∧ C.ncard ≤ L₀
+
+variable {cands : List Ev → Option (Set (∀ i, O i))}
+
+/-- Doom along a history survives later events. -/
+theorem CDoom.append (hs : CandsStable cands) {R : Set ((S × ∀ i, O i) × Unit)} {x : S}
+    {h : List Ev} (hD : CDoom cands R x h) (l : List Ev) : CDoom cands R x (h ++ l) := by
+  obtain ⟨C, hC, hR⟩ := hD
+  exact ⟨C, hs h l C hC, hR⟩
+
+/-- The first word's candidates are stable. -/
+theorem candsStable_firstWord (c : Word → Set (∀ i, O i)) :
+    CandsStable fun h ↦ (firstWord h).map c := fun h l C hC ↦ by
+  obtain ⟨W, hW, rfl⟩ := Option.map_eq_some_iff.1 hC
+  simp [firstWord_append hW l]
+
+/-- The first word's candidates are bounded when every word's are. -/
+theorem candsBounded_firstWord {c : Word → Set (∀ i, O i)} {L₀ : ℕ} (hfin : ∀ W, (c W).Finite)
+    (hcard : ∀ W, (c W).ncard ≤ L₀) : CandsBounded (fun h ↦ (firstWord h).map c) L₀ :=
+  fun _ C hC ↦ by
+    obtain ⟨W, -, rfl⟩ := Option.map_eq_some_iff.1 hC
+    exact ⟨hfin W, hcard W⟩
+
+/-- **`HDoom` is doom along a history** at the first word's candidates. -/
+theorem hDoom_iff_cDoom (c : Word → Set (∀ i, O i)) (R : Set ((S × ∀ i, O i) × Unit)) (x : S)
+    (h : List Ev) : HDoom c R x h ↔ CDoom (fun h ↦ (firstWord h).map c) R x h := by
+  constructor
+  · rintro ⟨W, hW, hR⟩
+    exact ⟨c W, by simp [hW], hR⟩
+  · rintro ⟨C, hC, hR⟩
+    obtain ⟨W, hW, rfl⟩ := Option.map_eq_some_iff.1 hC
+    exact ⟨W, hW, hR⟩
+
+/-- One fixed candidate set is stable. -/
+theorem candsStable_const (C : Set (∀ i, O i)) : CandsStable fun _ ↦ some C :=
+  fun _ _ _ h ↦ h
+
+end Doom
+
+/-! ## One oracle -/
+
+/-- The one point of the empty family of oracles (`Snark.NoOracle`): a claim reduction's oracle
+is read through the public data. -/
+def noOracle : ∀ i, NoOracle i := fun i ↦ i.elim0
+
+/-- The one candidate. -/
+def candsOne : List Ev → Option (Set (∀ i, NoOracle i)) := fun _ ↦ some {noOracle}
+
+theorem candsBounded_one : CandsBounded candsOne 1 := fun _ C hC ↦ by
+  obtain rfl := (Option.some.inj hC).symm
+  exact ⟨Set.finite_singleton _, by rw [Set.ncard_singleton]⟩
+
+/-- Doom at the one candidate is the relation's failure. -/
+theorem cDoom_one_iff {S : Type} (R : Set ((S × ∀ i, NoOracle i) × Unit)) (x : S) (h : List Ev) :
+    CDoom candsOne R x h ↔ ((x, noOracle), ()) ∉ R := by
+  constructor
+  · rintro ⟨C, hC, hR⟩
+    obtain rfl := (Option.some.inj hC).symm
+    exact hR _ rfl
+  · intro hn
+    exact ⟨_, rfl, fun o ho ↦ by rw [Set.mem_singleton_iff.1 ho]; exact hn⟩
 
 variable {εmax T : ENNReal}
 
@@ -82,33 +170,12 @@ noncomputable def readNSuccSpec (P : List Ev → Prop) (hP : ∀ h x, P h → P 
       (Spec.ret (Post := fun xs h ↦ xs.length = n + 1 ∧ P h) (x :: xs)).mono
         (fun _ h ↦ ⟨by simp [h.1], h.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
-/-! ## A sumcheck round of the protocol, on doom -/
-
-section Round
-
-variable {I : M3Instance} {X : Type} {d : ℕ}
-  (Φ : SumcheckRound.Family E X (TheOracle I) Unit d) (j : ℕ)
-
-/-- **The round's message keeps doom**: the message is recorded, whatever it is. -/
-theorem sendPoly_keep {C : Set (∀ i, TheOracle I i)} {s : SumcheckRound.Stmt X E j}
-    (hpre : RelDoom C (SumcheckRound.rel Φ j) s) (q : SumcheckRound.Message E d) :
-    RelDoom C (SumcheckRound.relMid Φ j) (s, q) :=
-  say_keep (SumcheckRound.sendPolySecurity j Φ) hpre q rfl
-
-open Classical in
-/-- **The round's challenge escapes doom** with probability at most `L₀ · d / |E|`, when the
-recorded polynomial passes the check. -/
-theorem drawChallenge_escape {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) (hj : j < m)
-    {C : Set (∀ i, TheOracle I i)} (hfin : C.Finite) {L₀ : ℕ} (hcard : C.ncard ≤ L₀)
-    {p : SumcheckRound.MidStmt X E j d} (hpre : RelDoom C (SumcheckRound.relMid Φ j) p)
-    (hchk : SumcheckRound.check j Φ.weight p.1 p.2 = true) :
-    (Fintype.card E : ℝ≥0∞)⁻¹ * ((Finset.univ.filter fun c ↦ ¬ RelDoom C
-        (SumcheckRound.rel Φ (j + 1)) (SumcheckRound.next j p.1
-          (SumcheckRound.evaluate d p.2 c) c)).card : ℝ≥0∞) ≤
-      L₀ * (((d : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞) :=
-  draw_escape_le (SumcheckRound.drawChallengeSecurity j Φ H S hj) hfin hcard hpre hchk
-
-end Round
+/-- A specification from a precondition that cannot hold. -/
+def specOfFalse {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
+    {Post : α → List Ev → Prop} {L : ℝ≥0∞} (h : ∀ h, Pre h → False) :
+    Spec p Pre Post εmax L T :=
+  (Spec.dead (p := p) (Post := Post) (εmax := εmax) (L := L) (T := T)).mono (fun h' hp ↦ h h' hp)
+    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-! ## Wire messages -/
 
@@ -182,36 +249,23 @@ theorem weightedSum_eq {d : ℕ} (claim r : E) (tail : List E) (hlen : tail.leng
   simp only [List.sum_cons, sumE_eq_sum]
   linear_combination r * CharTwo.add_self_eq_zero tail.sum
 
-/-! ## The wire's round polynomial -/
-
-section Sumcheck
-
-variable {I : M3Instance} {X : Type} {d : ℕ} (Φ : SumcheckRound.Family E X (TheOracle I) Unit d)
-  (cands : Word → Set (∀ i, TheOracle I i))
+/-! ## Vectors of lists, grinds, errors -/
 
 /-- The vector of `m` coordinates a list gives, `0` past its end. -/
 def vecOf (m : ℕ) (l : List E) : Vector E m := Vector.ofFn fun i ↦ l.getD i 0
 
-/-- What a round's wire polynomial gives: `d + 1` coefficients that pass the protocol's check at
-the running claim, and doom after the protocol's message. -/
-def RoundPolyPost (j : ℕ) (s : SumcheckRound.Stmt X E j) (eq : Option E) (msg : List E)
-    (h : List Ev) : Prop :=
-  msg.length = d + 1 ∧ SumcheckRound.weightedSum d (wireDomain eq) (toMessage d msg) = s.2.2 ∧
-    HDoom cands (SumcheckRound.relMid Φ j) (s, toMessage d msg) h
+/-- A vector is the vector of its list. -/
+theorem vecOf_toList {m : ℕ} (v : Vector E m) : vecOf m v.toList = v := by
+  apply Vector.ext
+  intro i hi
+  simp [vecOf]
 
-/-- Doom on the relation is kept by reads. -/
-theorem hdoom_read {S : Type} {R : Set ((S × ∀ i, TheOracle I i) × Unit)} {y : S} (h : List Ev)
-    (x : E) (hD : HDoom cands R y h) : HDoom cands R y (h ++ [Ev.read x]) :=
-  hD.append _
-
-/-- The message's doom from the stage's. -/
-theorem hdoom_relMid {j : ℕ} {s : SumcheckRound.Stmt X E j} {h : List Ev}
-    (hD : HDoom cands (SumcheckRound.rel Φ j) s h) (q : SumcheckRound.Message E d) :
-    HDoom cands (SumcheckRound.relMid Φ j) (s, q) h := by
-  obtain ⟨W, hW, hR⟩ := hD
-  exact ⟨W, hW, sendPoly_keep Φ j hR q⟩
-
-variable {εmax T : ENNReal}
+/-- The vector of a list of the right length lists back to it. -/
+theorem toList_vecOf {k : ℕ} (l : List E) (hlen : l.length = k) : (vecOf k l).toList = l := by
+  subst hlen
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  simp [vecOf]
 
 /-- A grind keeps a stable property of the history: whatever it adds, `grindEvs b`. -/
 noncomputable def grindKeepSpec (P : List Ev → Prop) (hP : ∀ h l, P h → P (h ++ l)) (b : ℕ)
@@ -224,28 +278,91 @@ noncomputable def grindKeepSpec (P : List Ev → Prop) (hP : ∀ h l, P h → P 
 theorem grindLead_le (b : ℕ) (T : ENNReal) : (if b = 0 then T else 0) ≤ T := by
   split_ifs <;> simp
 
+/-- The error of a round's challenge over at most `L₀` candidates: `L₀ · d / |E|`. -/
+noncomputable def roundError (L₀ d : ℕ) : ℝ≥0∞ :=
+  L₀ * (((d : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
+
+theorem roundError_mono (L₀ : ℕ) {a b : ℕ} (hab : a ≤ b) : roundError L₀ a ≤ roundError L₀ b := by
+  unfold roundError
+  gcongr
+
+/-- The lead of the wire's sumcheck: the follower's with no round, `0` otherwise (it starts with a
+read). -/
+def sumcheckLead : List (Option E) → ℝ≥0∞ → ℝ≥0∞
+  | [], T => T
+  | _ :: _, _ => 0
+
+theorem sumcheckLead_le (eqs : List (Option E)) (T : ℝ≥0∞) : sumcheckLead eqs T ≤ T := by
+  cases eqs <;> simp [sumcheckLead]
+
+/-- The error of a challenge restoring a relation at one value at most, over at most `L₀`
+candidates: `L₀ / |E|`. -/
+noncomputable def unitError (L₀ : ℕ) : ℝ≥0∞ := L₀ * (Fintype.card E : ℝ≥0∞)⁻¹
+
+/-- The lead of `n` such challenges before a follower of lead `T`. -/
+noncomputable def interpLead (L₀ : ℕ) : ℕ → ℝ≥0∞ → ℝ≥0∞
+  | 0, T => T
+  | n + 1, T => unitError L₀ + interpLead L₀ n T
+
+theorem interpLead_eq (L₀ n : ℕ) (T : ℝ≥0∞) : interpLead L₀ n T = n * unitError L₀ + T := by
+  induction n with
+  | zero => simp [interpLead]
+  | succ n ih => rw [interpLead, ih]; push_cast; ring
+
+theorem le_interpLead (L₀ n : ℕ) (T : ℝ≥0∞) : T ≤ interpLead L₀ n T := by
+  rw [interpLead_eq]
+  exact le_add_self
+
+theorem interpLead_mono (L₀ : ℕ) {ρ : ℕ} (hρ : ρ ≤ 2) {x y : ℝ≥0∞} (hxy : x ≤ y) :
+    interpLead L₀ ρ x ≤ interpLead L₀ 2 y := by
+  rw [interpLead_eq, interpLead_eq]
+  gcongr
+
+/-! ## The wire's sumcheck on doom along a history -/
+
+section Sumcheck
+
+variable {ι : Type} {O : ι → Type} [∀ i, OracleInterface (O i)] {X : Type} {d : ℕ}
+  (Φ : SumcheckRound.Family E X O Unit d) (cands : List Ev → Option (Set (∀ i, O i)))
+
+omit [∀ i, OracleInterface (O i)] in
+/-- The message's doom from the stage's: any message is recorded. -/
+theorem cDoom_relMid {j : ℕ} {s : SumcheckRound.Stmt X E j} {h : List Ev}
+    (hD : CDoom cands (SumcheckRound.rel Φ j) s h) (q : SumcheckRound.Message E d) :
+    CDoom cands (SumcheckRound.relMid Φ j) (s, q) h := by
+  obtain ⟨C, hC, hR⟩ := hD
+  exact ⟨C, hC, say_keep (SumcheckRound.sendPolySecurity j Φ) hR q rfl⟩
+
+/-- What a round's wire polynomial gives: `d + 1` coefficients that pass the protocol's check at
+the running claim, and doom after the protocol's message. -/
+def RoundPolyPostC (j : ℕ) (s : SumcheckRound.Stmt X E j) (eq : Option E) (msg : List E)
+    (h : List Ev) : Prop :=
+  msg.length = d + 1 ∧ SumcheckRound.weightedSum d (wireDomain eq) (toMessage d msg) = s.2.2 ∧
+    CDoom cands (SumcheckRound.relMid Φ j) (s, toMessage d msg) h
+
 /-- **The wire's round polynomial** (`Transcript::sumcheck_round_poly`, `transcript.rs`):
 reading it keeps doom, and it returns the protocol's message, which passes the check and is
-doomed. The grind for the round's degree that follows it (`grindingBits`, zero bits at every
-round the verifier runs) keeps doom too. It starts with a read, so it ends the group of
-challenges before it: its lead is `0`. -/
-noncomputable def wireRoundPolySpec (hd : 1 ≤ d) (j : ℕ) (s : SumcheckRound.Stmt X E j)
-    (eq : Option E) (hT : T ≤ εmax) :
-    Spec (sumcheckRoundPoly (d + 1) s.2.2 eq) (HDoom cands (SumcheckRound.rel Φ j) s)
-      (RoundPolyPost Φ cands j s eq) εmax 0 T :=
+doomed. The grind for the round's degree that follows it keeps doom too. It starts with a read, so
+it ends the group of challenges before it: its lead is `0`. -/
+noncomputable def roundPolySpecC (hs : CandsStable cands) (hd : 1 ≤ d) (j : ℕ)
+    (s : SumcheckRound.Stmt X E j) (eq : Option E) (hT : T ≤ εmax) :
+    Spec (sumcheckRoundPoly (d + 1) s.2.2 eq) (CDoom cands (SumcheckRound.rel Φ j) s)
+      (RoundPolyPostC Φ cands j s eq) εmax 0 T :=
+  have hr : ∀ h x, CDoom cands (SumcheckRound.rel Φ j) s h →
+      CDoom cands (SumcheckRound.rel Φ j) s (h ++ [Ev.read x]) := fun _ _ hD ↦ hD.append hs _
   match eq with
   | none =>
-    (Spec.readE (Post := fun _ h ↦ HDoom cands (SumcheckRound.rel Φ j) s h)
-      (fun h₀ x hp ↦ hdoom_read cands h₀ x hp)
-      ((grindLead_le _ T).trans hT)).bind' fun c ↦
-      (readNSpec (HDoom cands (SumcheckRound.rel Φ j) s) (hdoom_read cands)
+    (Spec.readE (Post := fun _ h ↦ CDoom cands (SumcheckRound.rel Φ j) s h)
+      (fun h₀ x hp ↦ hr h₀ x hp) ((grindLead_le _ T).trans hT)).bind' fun c ↦
+      (readNSpec (CDoom cands (SumcheckRound.rel Φ j) s) hr
         ((grindLead_le _ T).trans hT) (d + 1 - 2)).bind' fun tail ↦
-        (grindKeepSpec (fun h ↦ tail.length = d + 1 - 2 ∧ HDoom cands (SumcheckRound.rel Φ j) s h)
-          (fun _ l hp ↦ ⟨hp.1, hp.2.append l⟩) (grindingBits (d + 1 - 1)) hT).bind' fun _ ↦
-        (Spec.ret (Post := RoundPolyPost Φ cands j s none)
+        (grindKeepSpec
+          (fun h ↦ tail.length = d + 1 - 2 ∧ CDoom cands (SumcheckRound.rel Φ j) s h)
+          (fun _ l hp ↦ ⟨hp.1, hp.2.append hs l⟩) (grindingBits (d + 1 - 1)) hT).bind' fun _ ↦
+        (Spec.ret (Post := RoundPolyPostC Φ cands j s none)
           (c :: (s.2.2 + sumE tail) :: tail)).mono
           (fun h hp ↦ ⟨by simp [hp.1]; omega, weightedSum_plain _ _ _ (by rw [hp.1]; omega),
-            hdoom_relMid Φ cands hp.2 _⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+            cDoom_relMid Φ cands hp.2 _⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | some r =>
     Spec.congr (show (do
         let tail ← VerifierProgram.readScalars (d - 1 + 1)
@@ -257,93 +374,105 @@ noncomputable def wireRoundPolySpec (hd : 1 ≤ d) (j : ℕ) (s : SumcheckRound.
           VerifierProgram.grindProofOfWork (grindingBits (d + 1 - 1 + 1))
           return (s.2.2 + r * sumE tail) :: tail)
         rw [show d - 1 + 1 = d + 1 - 1 by omega])
-      ((readNSuccSpec (HDoom cands (SumcheckRound.rel Φ j) s) (hdoom_read cands)
+      ((readNSuccSpec (CDoom cands (SumcheckRound.rel Φ j) s) hr
         ((grindLead_le _ T).trans hT) (d - 1)).bind' fun tail ↦
-        (grindKeepSpec (fun h ↦ tail.length = d - 1 + 1 ∧ HDoom cands (SumcheckRound.rel Φ j) s h)
-          (fun _ l hp ↦ ⟨hp.1, hp.2.append l⟩) (grindingBits (d + 1 - 1 + 1)) hT).bind' fun _ ↦
-        (Spec.ret (Post := RoundPolyPost Φ cands j s (some r))
+        (grindKeepSpec
+          (fun h ↦ tail.length = d - 1 + 1 ∧ CDoom cands (SumcheckRound.rel Φ j) s h)
+          (fun _ l hp ↦ ⟨hp.1, hp.2.append hs l⟩) (grindingBits (d + 1 - 1 + 1)) hT).bind' fun _ ↦
+        (Spec.ret (Post := RoundPolyPostC Φ cands j s (some r))
           ((s.2.2 + r * sumE tail) :: tail)).mono
           (fun h hp ↦ ⟨by simp [hp.1]; omega, weightedSum_eq _ _ _ (by rw [hp.1]; omega),
-            hdoom_relMid Φ cands hp.2 _⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
-
-/-- The error of a round's challenge over at most `L₀` candidates: `L₀ · d / |E|`. -/
-noncomputable def roundError (L₀ d : ℕ) : ℝ≥0∞ :=
-  L₀ * (((d : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
+            cDoom_relMid Φ cands hp.2 _⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
 
 open Classical in
-/-- **A round's challenge**, from a doomed message that passes the check, escapes doom on the next
-stage with probability at most `L₀ · d / |E|`. -/
-noncomputable def roundChallengeSpec {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L₀ : ℕ}
-    (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) (j : ℕ) (hj : j < m)
+/-- **A round's challenge**: from a doomed message that passes the check, it escapes doom on the
+next stage with probability at most `L₀ · d / |E|`. -/
+noncomputable def roundChallengeSpecC {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L₀ : ℕ}
+    (hs : CandsStable cands) (hb : CandsBounded cands L₀) (j : ℕ) (hj : j < m)
     (s : SumcheckRound.Stmt X E j) (eq : Option E) (hw : Φ.weight s.1 j = wireDomain eq)
     (msg : List E) :
-    Spec VerifierProgram.sampleChallenge (RoundPolyPost Φ cands j s eq msg)
-      (fun c h ↦ HDoom cands (SumcheckRound.rel Φ (j + 1)) (s.1, (s.2.1.push c, polyEval msg c)) h)
+    Spec VerifierProgram.sampleChallenge (RoundPolyPostC Φ cands j s eq msg)
+      (fun c h ↦ CDoom cands (SumcheckRound.rel Φ (j + 1)) (s.1, (s.2.1.push c, polyEval msg c)) h)
       εmax (roundError L₀ d + T) T :=
   Spec.sampleE (roundError L₀ d) fun h₀ hpre ↦ by
-    obtain ⟨hlen, hcheck, W, hW, hR⟩ := hpre
-    refine le_trans ?_ (drawChallenge_escape Φ j H S hj (hfin W) (hcard W) hR
-      (by rw [SumcheckRound.check, hw, hcheck]; exact decide_eq_true rfl))
+    obtain ⟨hlen, hcheck, C, hC, hR⟩ := hpre
+    obtain ⟨hfin, hcard⟩ := hb h₀ C hC
+    refine le_trans ?_ (draw_escape_le (SumcheckRound.drawChallengeSecurity j Φ H S hj) hfin hcard
+      hR (by rw [SumcheckRound.check, hw, hcheck]; exact decide_eq_true rfl))
     gcongr with c _
     intro hR'
-    refine ⟨W, firstWord_append hW _, ?_⟩
+    refine ⟨C, hs _ _ _ hC, ?_⟩
     have he := evaluate_toMessage msg hlen c
     simp only [SumcheckRound.next, he] at hR'
     exact hR'
 
-/-- The lead of the wire's sumcheck: the follower's with no round, `0` otherwise (it starts with a
-read). -/
-def sumcheckLead : List (Option E) → ℝ≥0∞ → ℝ≥0∞
-  | [], T => T
-  | _ :: _, _ => 0
-
-theorem sumcheckLead_le (eqs : List (Option E)) (T : ℝ≥0∞) : sumcheckLead eqs T ≤ T := by
-  cases eqs <;> simp [sumcheckLead]
-
-/-- A vector is the vector of its list. -/
-theorem vecOf_toList {m : ℕ} (v : Vector E m) : vecOf m v.toList = v := by
-  apply Vector.ext
-  intro i hi
-  simp [vecOf]
-
 /-- What the wire's sumcheck gives from stage `j`: doom on its last stage `m`, at the point the
 challenges complete and the final claim. -/
-def SumcheckPost (x : X) (m : ℕ) {j : ℕ} (cv : Vector E j) (r : List E × E) (h : List Ev) :
+def SumcheckPostC (x : X) (m : ℕ) {j : ℕ} (cv : Vector E j) (r : List E × E) (h : List Ev) :
     Prop :=
-  j + r.1.length = m ∧ HDoom cands (SumcheckRound.rel Φ m) (x, (vecOf m (cv.toList ++ r.1), r.2)) h
+  j + r.1.length = m ∧
+    CDoom cands (SumcheckRound.rel Φ m) (x, (vecOf m (cv.toList ++ r.1), r.2)) h
 
-/-- **The wire's sumcheck** (`sumcheck`, `transcript.rs`) from stage `j`, the rounds' modes
-given by `eqs`: from doom on stage `j` at the challenges `cv` so far and the running claim, to doom
-on the last stage `m`; each challenge charged `L₀ · d / |E|`, every group of challenges being one
+/-- **The wire's sumcheck** (`sumcheck`, `transcript.rs`) from stage `j`, the rounds' modes given
+by `eqs`: from doom on stage `j` at the challenges `cv` so far and the running claim, to doom on
+the last stage `m`; each challenge charged `L₀ · d / |E|`, every group of challenges being one
 challenge followed by a read. -/
-noncomputable def wireSumcheckSpec {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L₀ : ℕ}
-    (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) (hd : 1 ≤ d)
+noncomputable def sumcheckSpecC {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L₀ : ℕ}
+    (hs : CandsStable cands) (hb : CandsBounded cands L₀) (hd : 1 ≤ d)
     (he : roundError L₀ d + T ≤ εmax) (x : X) :
     (eqs : List (Option E)) → (j : ℕ) → (cv : Vector E j) → (claim : E) →
       j + eqs.length = m → (∀ k (hk : k < eqs.length), Φ.weight x (j + k) = wireDomain eqs[k]) →
-      Spec (sumcheck claim (d + 1) eqs) (HDoom cands (SumcheckRound.rel Φ j) (x, (cv, claim)))
-        (SumcheckPost Φ cands x m cv) εmax (sumcheckLead eqs T) T
+      Spec (sumcheck claim (d + 1) eqs) (CDoom cands (SumcheckRound.rel Φ j) (x, (cv, claim)))
+        (SumcheckPostC Φ cands x m cv) εmax (sumcheckLead eqs T) T
   | [], j, cv, claim, hj, _ =>
-    (Spec.ret (Post := SumcheckPost Φ cands x m cv) ([], claim)).mono (fun h hp ↦ by
+    (Spec.ret (Post := SumcheckPostC Φ cands x m cv) ([], claim)).mono (fun h hp ↦ by
       obtain rfl : m = j := by simpa using hj.symm
       exact ⟨rfl, by simpa [vecOf_toList] using hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   | eq :: eqs, j, cv, claim, hj, hw =>
-    (wireRoundPolySpec (T := roundError L₀ d + sumcheckLead eqs T) Φ cands hd j (x, (cv, claim)) eq
-      (le_trans (add_le_add_right (sumcheckLead_le eqs T) _) he)).bind' fun msg ↦
-      (roundChallengeSpec Φ cands H S hfin hcard j (by simp at hj; omega) (x, (cv, claim)) eq
+    (roundPolySpecC (T := roundError L₀ d + sumcheckLead eqs T) Φ cands hs hd j (x, (cv, claim))
+      eq (le_trans (add_le_add_right (sumcheckLead_le eqs T) _) he)).bind' fun msg ↦
+      (roundChallengeSpecC Φ cands H S hs hb j (by simp at hj; omega) (x, (cv, claim)) eq
         (hw 0 (by simp)) msg).bind' fun c ↦
-        (wireSumcheckSpec H S hfin hcard hd he x eqs (j + 1) (cv.push c) (polyEval msg c)
+        (sumcheckSpecC H S hs hb hd he x eqs (j + 1) (cv.push c) (polyEval msg c)
           (by simp at hj; omega)
           (fun k hk ↦ by
             have h := hw (k + 1) (by simp; omega)
             rwa [show j + (k + 1) = j + 1 + k by omega] at h)).bind'
-          fun ⟨pt, fin⟩ ↦ (Spec.ret (Post := SumcheckPost Φ cands x m cv) (c :: pt, fin)).mono
+          fun ⟨pt, fin⟩ ↦ (Spec.ret (Post := SumcheckPostC Φ cands x m cv) (c :: pt, fin)).mono
             (fun h hp ↦ ⟨by have := hp.1; dsimp only at this ⊢; simp only [List.length_cons]; omega,
               by simpa [Vector.toList_push] using hp.2⟩)
             (fun _ _ h ↦ h)
             le_rfl le_rfl le_rfl
 
 end Sumcheck
+
+/-! ## The front phases' sumcheck, on the first word's candidates -/
+
+section FirstWord
+
+variable {I : M3Instance} {X : Type} {d : ℕ} (Φ : SumcheckRound.Family E X (TheOracle I) Unit d)
+  (cands : Word → Set (∀ i, TheOracle I i))
+
+/-- What the wire's sumcheck gives from stage `j`, on the first word's candidates. -/
+def SumcheckPost (x : X) (m : ℕ) {j : ℕ} (cv : Vector E j) (r : List E × E) (h : List Ev) :
+    Prop :=
+  j + r.1.length = m ∧ HDoom cands (SumcheckRound.rel Φ m) (x, (vecOf m (cv.toList ++ r.1), r.2)) h
+
+/-- **The wire's sumcheck on the first word's candidates**: `sumcheckSpecC` at
+`fun h ↦ (firstWord h).map cands`. -/
+noncomputable def wireSumcheckSpec {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L₀ : ℕ}
+    (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) (hd : 1 ≤ d)
+    (he : roundError L₀ d + T ≤ εmax) (x : X) (eqs : List (Option E)) (j : ℕ) (cv : Vector E j)
+    (claim : E) (hj : j + eqs.length = m)
+    (hw : ∀ k (hk : k < eqs.length), Φ.weight x (j + k) = wireDomain eqs[k]) :
+    Spec (sumcheck claim (d + 1) eqs) (HDoom cands (SumcheckRound.rel Φ j) (x, (cv, claim)))
+      (SumcheckPost Φ cands x m cv) εmax (sumcheckLead eqs T) T :=
+  (sumcheckSpecC Φ (fun h ↦ (firstWord h).map cands) H S (candsStable_firstWord cands)
+    (candsBounded_firstWord hfin hcard) hd he x eqs j cv claim hj hw).mono
+    (fun h hp ↦ (hDoom_iff_cDoom _ _ _ h).1 hp)
+    (fun _ h hp ↦ ⟨hp.1, (hDoom_iff_cDoom _ _ _ h).2 hp.2⟩) le_rfl le_rfl le_rfl
+
+end FirstWord
 
 end
 end Snark.EndToEnd.Front

@@ -241,7 +241,8 @@ theorem prodWeight_eq (w : BusWit) (ch : List E)
       ((busStmt (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) input
         w).2.point)[a.val] =
       w.point.getD a 0 := by
-    simp [busStmt, Bus.busOut, Bus.point, Gkr.lowPoint, BusWit.layer, layerStmtOf, vecOf]
+    simp [busStmt, Bus.busOut, Bus.point, Gkr.lowPoint, BusWit.layer, Snark.Piop.layerStmtOf,
+      vecOf]
   have hτ : (tableLogs s).getD t 0 = (leanIsaWith prog s fl).τ (stEquiv prog s fl t).1 := by
     simp [tableLogs, List.getD_eq_getElem?_getD]
     fin_cases t <;> rfl

@@ -302,6 +302,7 @@ namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Iop.EndToEnd
 open Iop.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete Finset
+open Snark.Piop (multilinearEval_boolPoint child)
 
 @[expose] public section
 
@@ -626,17 +627,17 @@ theorem gkrRound_eval {C₀ C₁ C₂ : List E} {h : ℕ} {p : List E} {c : E} {
     (hI₀ : TabInv C₀ st.t₀ h pre (p.length - (pre.length + 1) + 1))
     (hI₁ : TabInv C₁ st.t₁ h pre (p.length - (pre.length + 1) + 1))
     (hI₂ : TabInv C₂ st.t₂ h pre (p.length - (pre.length + 1) + 1)) (x : E) :
-    polyEval (gkrRound h c st) x = stepClaim C₀ C₁ C₂ h p c (pre ++ [x]) := by
+    polyEval (gkrRound h c st) x = Snark.Piop.stepClaim ![C₀, C₁, C₂] h p c (pre ++ [x]) := by
   have htail : st.rest.tail = p.drop (pre.length + 1) := by
     rw [hrest, List.tail_drop]
   have hsz : (eqTable st.rest.tail).size = 2 ^ (p.length - (pre.length + 1)) := by
     rw [size_eqTable, htail, List.length_drop]
-  rw [polyEval_gkrRound, hsz, stepClaim]
+  rw [polyEval_gkrRound, hsz, Snark.Piop.stepClaim]
   simp only [List.length_append, List.length_singleton]
   refine sum_congr rfl fun b hb ↦ ?_
   have hb' := mem_range.mp hb
   rw [getD_eqTable _ _ (by rw [htail, List.length_drop]; exact hb'), htail, List.length_drop,
-    eqEval_comm, stepF, polyEval_three, prod_child_line hC₀ hI₀ hb' x,
+    eqEval_comm, stepF_three, polyEval_three, prod_child_line hC₀ hI₀ hb' x,
     prod_child_line hC₁ hI₁ hb' x, prod_child_line hC₂ hI₂ hb' x, polyEval_lineProd,
     polyEval_lineProd, polyEval_lineProd]
   ring
@@ -664,6 +665,8 @@ namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Complete Finset
+open Snark.Piop (up mulPairs length_mulPairs getD_mulPairs up_add up_succ length_up prod_up
+  multilinearEval_child child)
 
 @[expose] public section
 
@@ -711,16 +714,25 @@ def StepInv (C₀ C₁ C₂ : List E) (h : ℕ) (p pre : List E) (st : GkrFold) 
     TabInv C₀ st.t₀ h pre (p.length - pre.length) ∧ TabInv C₁ st.t₁ h pre (p.length - pre.length) ∧
     TabInv C₂ st.t₂ h pre (p.length - pre.length)
 
-/-- **One step makes the moves of `hStep`**, to the same state: its point has the layer's
-coordinates, its values the layers' extensions there. -/
+/-- Sending three lists, one after the other. -/
+theorem sendLists_ofFn_three_bind {β : Type} (f : Fin 3 → List E) (k : Unit → Script β) :
+    (Snark.Piop.sendLists (List.ofFn f)).bind k =
+      (Script.sendList (f 0)).bind fun _ ↦ (Script.sendList (f 1)).bind fun _ ↦
+        (Script.sendList (f 2)).bind fun _ ↦ k () := by
+  simp only [List.ofFn_succ, List.ofFn_zero, Snark.Piop.sendLists, Script.bind_assoc',
+    Script.ret_bind]
+  rfl
+
+/-- **One step makes the moves of the generic step** `Snark.Piop.hStep`, to the same state: its
+point has the layer's coordinates, its values the layers' extensions there. -/
 theorem corr_gkrStep {L₀ L₁ L₂ : List E} {D k h : ℕ} (h₀ : L₀.length = 2 ^ D)
     (h₁ : L₁.length = 2 ^ D) (h₂ : L₂.length = 2 ^ D) {T₀ T₁ T₂ : Array E}
     (hT₀ : T₀.toList = up k L₀) (hT₁ : T₁.toList = up k L₁) (hT₂ : T₂.toList = up k L₂)
     (s : GkrState) (hs : s.point.length + k + h = D) (hh : h ≤ 2) (last : Bool) :
-    Corr (fun a b ↦ a = b ∧ b.point.length + k = D ∧
+    Corr (fun a b ↦ a = GkrState.ofPiop b ∧ b.point.length + k = D ∧
         b.values = [multilinearEval (up k L₀) b.point, multilinearEval (up k L₁) b.point,
           multilinearEval (up k L₂) b.point])
-      (gkrStepA T₀ T₁ T₂ h last s) (hStep L₀ L₁ L₂ k h last s) := by
+      (gkrStepA T₀ T₁ T₂ h last s) (Snark.Piop.hStep ![L₀, L₁, L₂] k h last s.toPiop) := by
   have hC : ∀ L : List E, L.length = 2 ^ D → (up k L).length = 2 ^ (h + s.point.length) :=
     fun L hL ↦ length_up k (h + s.point.length) L (by rw [hL]; congr 1; omega)
   have hC' : ∀ L : List E, L.length = 2 ^ D → ∀ pre : List E, pre.length < s.point.length →
@@ -730,12 +742,16 @@ theorem corr_gkrStep {L₀ L₁ L₂ : List E} {D k h : ℕ} (h₀ : L₀.length
     have : 2 ^ h ≤ 2 ^ 2 := Nat.pow_le_pow_right (by norm_num) hh
     have : 2 ^ 2 + 1 ≤ 2 ^ 128 := by norm_num
     omega
-  unfold gkrStepA hStep
+  have hCf : (fun t ↦ up k (![L₀, L₁, L₂] t)) = ![up k L₀, up k L₁, up k L₂] := by
+    funext t
+    fin_cases t <;> rfl
+  unfold gkrStepA Snark.Piop.hStep
+  rw [hCf]
   refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
   have hround : ∀ pre st, StepInv (up k L₀) (up k L₁) (up k L₂) h s.point pre st →
       pre.length < s.point.length → (gkrRound h c st).length = 2 ^ h + 1 ∧
         ∀ x, polyEval (gkrRound h c st) x =
-          stepClaim (up k L₀) (up k L₁) (up k L₂) h s.point c (pre ++ [x]) := by
+          Snark.Piop.stepClaim ![up k L₀, up k L₁, up k L₂] h s.point c (pre ++ [x]) := by
     rintro pre st ⟨-, hrest, hI₀, hI₁, hI₂⟩ hlt
     have hr : s.point.length - pre.length = s.point.length - (pre.length + 1) + 1 := by omega
     rw [hr] at hI₀ hI₁ hI₂
@@ -764,12 +780,14 @@ theorem corr_gkrStep {L₀ L₁ L₂ : List E} {D k h : ℕ} (h₀ : L₀.length
   obtain ⟨hab, hlen, -, -, hI₀, hI₁, hI₂⟩ := hab
   simp only [List.nil_append, List.length_map] at hlen hI₀ hI₁ hI₂
   rw [hlen, Nat.sub_self] at hI₀ hI₁ hI₂
-  rw [toList_eq_child hI₀, toList_eq_child hI₁, toList_eq_child hI₂, hab]
+  rw [toList_eq_child hI₀, toList_eq_child hI₁, toList_eq_child hI₂, hab,
+    sendLists_ofFn_three_bind]
   refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦
     Corr.bind_same _ fun _ ↦ Corr.bind_allRet (fun y hy ↦ ?_) _ (allRet_sampleN h)
   have hx : b.1.length = s.point.length := by rw [← hab, hlen]
   refine ⟨rfl, by simp only [List.length_append, hy, hx]; omega, ?_⟩
-  simp only
+  show [multilinearEval (child (up k L₀) h b.1) y, multilinearEval (child (up k L₁) h b.1) y,
+    multilinearEval (child (up k L₂) h b.1) y] = _
   rw [multilinearEval_child (hC L₀ h₀) hx hy, multilinearEval_child (hC L₁ h₁) hx hy,
     multilinearEval_child (hC L₂ h₂) hx hy]
 
@@ -781,38 +799,38 @@ def LayerInv (L₀ L₁ L₂ : List E) (D n : ℕ) (s : GkrState) : Prop :=
   s.point.length + n = D ∧ (n < D → s.values = [multilinearEval (up n L₀) s.point,
     multilinearEval (up n L₁) s.point, multilinearEval (up n L₂) s.point])
 
-/-- **The walk makes the moves of `hLayers`.** -/
+/-- **The walk makes the moves of the generic walk** `Snark.Piop.hLayers`. -/
 theorem corr_gkrLayers {L₀ L₁ L₂ : List E} {D : ℕ} (h₀ : L₀.length = 2 ^ D)
     (h₁ : L₁.length = 2 ^ D) (h₂ : L₂.length = 2 ^ D) {A₀ A₁ A₂ : List (Array E)}
     (hA₀ : ∀ k ≤ D, (A₀.getD k #[]).toList = up k L₀)
     (hA₁ : ∀ k ≤ D, (A₁.getD k #[]).toList = up k L₁)
     (hA₂ : ∀ k ≤ D, (A₂.getD k #[]).toList = up k L₂) :
     ∀ (n : ℕ) (s : GkrState), LayerInv L₀ L₁ L₂ D n s →
-      Corr (fun a b ↦ a = b ∧ LayerInv L₀ L₁ L₂ D 0 b)
-        (gkrLayersA A₀ A₁ A₂ n s) (hLayers L₀ L₁ L₂ n s)
+      Corr (fun a b ↦ a = GkrState.ofPiop b ∧ LayerInv L₀ L₁ L₂ D 0 a)
+        (gkrLayersA A₀ A₁ A₂ n s) (Snark.Piop.hLayers ![L₀, L₁, L₂] n s.toPiop)
   | 0, s, hQ => ⟨rfl, hQ⟩
   | 1, s, hQ => by
     have hD := hQ.1
-    simp only [gkrLayersA, hLayers]
+    simp only [gkrLayersA, Snark.Piop.hLayers]
     refine Corr.bind (fun a b hab ↦ ?_) _ _
       (corr_gkrStep h₀ h₁ h₂ (hA₀ 0 (by omega)) (hA₁ 0 (by omega)) (hA₂ 0 (by omega)) s
         (by omega) (by norm_num) true)
     obtain ⟨rfl, hpl, hv⟩ := hab
-    exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ 0 a ⟨hpl, fun _ ↦ hv⟩
+    exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ 0 _ ⟨hpl, fun _ ↦ hv⟩
   | n + 2, s, hQ => by
     have hD := hQ.1
-    simp only [gkrLayersA, hLayers]
+    simp only [gkrLayersA, Snark.Piop.hLayers]
     split_ifs
     · refine Corr.bind (fun a b hab ↦ ?_) _ _
         (corr_gkrStep h₀ h₁ h₂ (hA₀ (n + 1) (by omega)) (hA₁ (n + 1) (by omega))
           (hA₂ (n + 1) (by omega)) s (by omega) (by norm_num) false)
       obtain ⟨rfl, hpl, hv⟩ := hab
-      exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ (n + 1) a ⟨hpl, fun _ ↦ hv⟩
+      exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ (n + 1) _ ⟨hpl, fun _ ↦ hv⟩
     · refine Corr.bind (fun a b hab ↦ ?_) _ _
         (corr_gkrStep h₀ h₁ h₂ (hA₀ n (by omega)) (hA₁ n (by omega)) (hA₂ n (by omega)) s
           (by omega) (by norm_num) (n = 0))
       obtain ⟨rfl, hpl, hv⟩ := hab
-      exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ n a ⟨hpl, fun _ ↦ hv⟩
+      exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ n _ ⟨hpl, fun _ ↦ hv⟩
 
 /-! ## The GKR -/
 
@@ -831,7 +849,7 @@ theorem corr_gkrA {L₀ L₁ L₂ : List E} {D : ℕ} (hD : 0 < D) (h₀ : L₀.
   refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind (fun a b hab ↦ ?_) _ _
     (corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ D _ ⟨by simp, fun h ↦ absurd h (lt_irrefl D)⟩)
   obtain ⟨rfl, hpl, hv⟩ := hab
-  exact ⟨rfl, by simpa using hpl, hv hD⟩
+  exact ⟨rfl, by simpa [GkrState.ofPiop] using hpl, hv hD⟩
 
 end
 end LeanVM.Prover
@@ -2568,31 +2586,39 @@ theorem noQuery_hSumcheck (count : ℕ) (claimOf : List E → E) :
 
 attribute [local irreducible] hSumcheck
 
-theorem noQuery_hStep (L₀ L₁ L₂ : List E) (k step : ℕ) (last : Bool) (s : GkrState) :
-    Script.NoQuery (hStep L₀ L₁ L₂ k step last s) := by
-  unfold hStep
-  repeat' (first | exact noQuery_hSumcheck _ _ _ _ | nqstep)
+theorem noQuery_sendLists : ∀ Ls : List (List E), Script.NoQuery (Snark.Piop.sendLists Ls)
+  | [] => trivial
+  | L :: Ls => by
+    simp only [Snark.Piop.sendLists]
+    exact nq_bind (noQuery_sendList L) fun _ ↦ nq_bind (noQuery_sendLists Ls) fun _ ↦ nq_ret _
 
-attribute [local irreducible] hStep
+attribute [local irreducible] Snark.Piop.sendLists
 
-theorem noQuery_hLayers (L₀ L₁ L₂ : List E) :
-    ∀ (n : ℕ) (s : GkrState), Script.NoQuery (hLayers L₀ L₁ L₂ n s)
+theorem noQuery_hStep {n : ℕ} (L : Fin n → List E) (k step : ℕ) (last : Bool)
+    (s : Snark.Piop.GkrState) : Script.NoQuery (Snark.Piop.hStep L k step last s) := by
+  unfold Snark.Piop.hStep
+  repeat' (first | exact noQuery_hSumcheck _ _ _ _ | exact noQuery_sendLists _ | nqstep)
+
+attribute [local irreducible] Snark.Piop.hStep
+
+theorem noQuery_hLayers {n : ℕ} (L : Fin n → List E) :
+    ∀ (r : ℕ) (s : Snark.Piop.GkrState), Script.NoQuery (Snark.Piop.hLayers L r s)
   | 0, _ => trivial
   | 1, s => by
-    simp only [hLayers]
-    exact nq_bind (noQuery_hStep _ _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ 0 _
-  | n + 2, s => by
-    simp only [hLayers]
+    simp only [Snark.Piop.hLayers]
+    exact nq_bind (noQuery_hStep _ _ _ _ _) fun _ ↦ noQuery_hLayers L 0 _
+  | r + 2, s => by
+    simp only [Snark.Piop.hLayers]
     split
-    · exact nq_bind (noQuery_hStep _ _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ (n + 1) _
-    · exact nq_bind (noQuery_hStep _ _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ n _
+    · exact nq_bind (noQuery_hStep _ _ _ _ _) fun _ ↦ noQuery_hLayers L (r + 1) _
+    · exact nq_bind (noQuery_hStep _ _ _ _ _) fun _ ↦ noQuery_hLayers L r _
 
 theorem noQuery_hGkr (D : ℕ) (L₀ L₁ L₂ : List E) : Script.NoQuery (hGkr D L₀ L₁ L₂) := by
   unfold hGkr
   exact nq_bind (nq_sendE _) fun _ ↦ nq_bind (nq_sendE _) fun _ ↦
-    nq_bind (noQuery_hLayers _ _ _ _ _) fun _ ↦ nq_ret _
+    nq_bind (noQuery_hLayers _ _ _) fun _ ↦ nq_ret _
 
-attribute [local irreducible] hGkr EndToEnd.Complete.hLayers
+attribute [local irreducible] hGkr Snark.Piop.hLayers
 
 theorem noQuery_hShare (prog : LeanIsaProgram) (w z : List E) :
     Script.NoQuery (hShare prog w z) := by

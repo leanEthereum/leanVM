@@ -11,7 +11,8 @@ import Zkvm.Verifier
 public import Zkvm.EndToEnd.Front.BusShare
 public import Zkvm.EndToEnd.Complete.BusLayout
 import Snark.M3.BusSecurity
-public import Zkvm.EndToEnd.Front.BusGkr
+public import Snark.Piop.GkrSound
+public import Zkvm.Verifier.Gkr
 public import Zkvm.EndToEnd.Front.CommitDoom
 
 -- LeanVM/Protocol/EndToEnd/Front/TableArk.lean
@@ -201,8 +202,9 @@ on the protocol's relations, in the calculus of verifier programs:
 * `gkrSpec`: `verify_gkr_grand_products` (`bus.rs`), from doom on the relation after
   the fingerprint challenges (`Bus.afterChallenge`) to "the count root is `0`, or doom on the
   argument's output relation": the roots' message is the protocol's (`Bus.rootsSecurity`), the
-  roots are the layer-`0` statement (`Gkr.relIn_iff_layerRel_zero`), and the walk, each step
-  drawing its own combiner, is `gkrLayersSpec`.
+  roots are the layer-`0` statement (`Gkr.relIn_iff_layerRel_zero`), and the walk is the generic
+  walk over three trees (`verifyGkrGrandProducts_walk`, `Snark.Piop.gkrLayersSpec` at the first
+  word's candidates, `hDoom_iff_cDoom`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -444,7 +446,7 @@ theorem roots_keep (hI : Bus.Conditions I) {C : Set (∀ i, TheOracle I i)}
 /-- The protocol's roots statement is the wire's GKR state at layer `0`. -/
 theorem rootStmt_eq (shared count : E) :
     Gkr.rootStmt 3 (data, ![shared, shared, count]) =
-      layerStmtOf data 0 ⟨[shared, shared, count], []⟩ := by
+      Snark.Piop.layerStmtOf 3 data 0 ⟨[shared, shared, count], []⟩ := by
   refine Prod.ext rfl (Prod.ext (Vector.ext fun i hi ↦ absurd hi (by omega)) ?_)
   funext t
   fin_cases t <;> rfl
@@ -454,7 +456,14 @@ argument's output relation at the point and values it returns. -/
 def GkrPost (r : E × List E × List E) (h : List Ev) : Prop :=
   r.1 = 0 ∨ (r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
     HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
-      (layerStmtOf data I.μBus ⟨r.2.2, r.2.1⟩) h)
+      (Snark.Piop.layerStmtOf 3 data I.μBus ⟨r.2.2, r.2.1⟩) h)
+
+/-- The error of the combiner of leanVM's three trees over at most `L₀` candidates,
+`L₀ · 2 / |E|`: `Snark.Piop.lambdaError 3` (`lambdaError_eq`). -/
+noncomputable def lambdaError (L₀ : ℕ) : ℝ≥0∞ :=
+  L₀ * ((((3 - 1 : ℕ) : ℝ≥0) / (Nat.card E : ℝ≥0) : ℝ≥0) : ℝ≥0∞)
+
+theorem lambdaError_eq (L₀ : ℕ) : lambdaError L₀ = Snark.Piop.lambdaError 3 L₀ := rfl
 
 variable {εmax : ℝ≥0∞}
 
@@ -467,6 +476,7 @@ noncomputable def gkrSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (c
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax) :
     Spec (verifyGkrGrandProducts I.μBus) (HDoom cands (Bus.afterChallenge I) data)
       (GkrPost I cands data) εmax 0 0 :=
+  Spec.congr (verifyGkrGrandProducts_walk I.μBus).symm <|
   (Spec.readE (Post := fun _ h ↦ HDoom cands (Bus.afterChallenge I) data h)
     (fun _ _ hp ↦ hp.append _) zero_le).bind' fun shared ↦
   (Spec.readE (Post := fun count h ↦ count = 0 ∨ HDoom cands
@@ -478,26 +488,31 @@ noncomputable def gkrSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (c
         exact .inr ⟨W, firstWord_append hW _, roots_keep I data hI hR shared count hz⟩)
     hlam).bind' fun count ↦
   if hz : count = 0 then
-    ((alwaysSpec0 (Post := fun _ _ ↦ True) (fun _ _ ↦ trivial)).bind' fun (s : GkrState) ↦
+    ((alwaysSpec0 (Post := fun _ _ ↦ True) (fun _ _ ↦ trivial)).bind'
+      fun (s : Snark.Piop.GkrState) ↦
       (Spec.ret (Post := GkrPost I cands data) (count, s.point, s.values)).mono
         (fun _ _ ↦ .inl hz) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
       (fun _ _ ↦ trivial) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
   else
-    ((gkrLayersSpec (Bus.leaves I) (Bus.riders I) cands data hfin hcard he hT I.μBus 0 (by simp)
-      ⟨[shared, shared, count], []⟩).bind' fun s ↦
+    ((Snark.Piop.gkrLayersSpec (τ := 0) (Bus.leaves I) (Bus.riders I)
+      (fun h ↦ (firstWord h).map cands) data (by decide) (candsStable_firstWord cands)
+      (candsBounded_firstWord hfin hcard) he hT ((interpLead_mono L₀ le_rfl zero_le).trans hT)
+      I.μBus 0 (by simp) ⟨[shared, shared, count], []⟩).bind' fun s ↦
     (Spec.ret (Post := GkrPost I cands data) (count, s.point, s.values)).mono
-      (fun _ hp ↦ by
-        unfold LayersPre at hp
+      (fun h hp ↦ by
+        unfold Snark.Piop.LayersPre at hp
         simp only [↓reduceIte] at hp
-        exact .inr hp) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
+        exact .inr ⟨hp.1, hp.2.1, (hDoom_iff_cDoom _ _ _ h).2 hp.2.2⟩)
+      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
       (fun h₀ hp ↦ by
         obtain ⟨W, hW, hR⟩ := hp.resolve_left hz
-        unfold LayersPre
+        unfold Snark.Piop.LayersPre
         simp only [hμ, ↓reduceIte]
-        refine ⟨rfl, rfl, W, hW, fun o ho hin ↦ hR o ho
-          ((Gkr.relIn_iff_layerRel_zero 3 I.μBus (Bus.leaves I) (Bus.riders I) _ o).mpr ?_)⟩
+        refine ⟨rfl, rfl, (hDoom_iff_cDoom _ _ _ h₀).1 ⟨W, hW, fun o ho hin ↦ hR o ho
+          ((Gkr.relIn_iff_layerRel_zero 3 I.μBus (Bus.leaves I) (Bus.riders I) _ o).mpr ?_)⟩⟩
         rw [rootStmt_eq I data shared count]
-        exact hin) (fun _ _ h ↦ h) le_rfl (by simp [nextError, hμ]) le_rfl
+        exact hin) (fun _ _ h ↦ h) le_rfl
+      (by simp [Snark.Piop.nextError, hμ, Snark.Piop.lambdaError, lambdaError]) le_rfl
 
 end Gkr
 
@@ -629,7 +644,7 @@ theorem values_keep {C : Set (∀ i, TheOracle I i)}
 
 /-- The grand product's last statement on what the bus phase read. -/
 def BusWit.layer (w : BusWit) : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus :=
-  layerStmtOf (input, (toAlpha w.alphas, w.beta)) I.μBus ⟨w.values, w.point⟩
+  Snark.Piop.layerStmtOf 3 (input, (toAlpha w.alphas, w.beta)) I.μBus ⟨w.values, w.point⟩
 
 /-- The boundary values as the protocol's message. -/
 def BusWit.vals (w : BusWit) : Vector E I.busClaims := vecOf I.busClaims (w.memory ++ [w.mf, w.bf])
@@ -649,7 +664,7 @@ theorem busAt_of {alphas : List E} {beta : E} {point values memory : List E} {mf
     (h4 : share = shareTotal (vecOf (2 ^ 4) alphas)
       (slotValues layout.bytecode (point.take layout.logBytecode)))
     (h5 : HDoom cands (Seam.bus I) (input, Bus.busOut hI
-      (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩)
+      (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩)
       (vecOf I.busClaims (memory ++ [mf, bf]))) h) :
     BusAt I hI cands input layout ⟨alphas, beta, point, values, memory, mf, bf, share,
       bytecodePoint⟩ h :=
@@ -676,7 +691,7 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
       εmax 0 T :=
   let P : List Ev → Prop := fun h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
     HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
-      (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩) h
+      (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩) h
   have hP : ∀ h x, P h → P (h ++ [Ev.read x]) := fun _ _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.append _⟩
   (Spec.require (Post := fun _ h ↦ P h) fun _ hp hc ↦ hp.resolve_left hc).bind' fun _ ↦
   (readNSuccSpec P hP zero_le 1).bind' fun memory ↦
@@ -685,7 +700,7 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
   let P' : E → List Ev → Prop := fun bf h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
     memory.length = 2 ∧
     HDoom cands (Seam.bus I) (input, Bus.busOut hI
-      (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩)
+      (Snark.Piop.layerStmtOf 3 (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩)
       (vecOf I.busClaims (memory ++ [mf, bf]))) h
   (Spec.readE (Post := P')
     (fun _ bf hp ↦ by

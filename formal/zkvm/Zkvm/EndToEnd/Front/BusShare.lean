@@ -8,7 +8,6 @@
 
 module
 
-import Zkvm.EndToEnd.Front.BusGkr
 import Snark.Gadgets.EqKernel
 import Snark.Gadgets.LayoutArith
 public import Snark.Bridges.ToArkLib.Sumcheck

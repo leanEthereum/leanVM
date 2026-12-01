@@ -50,8 +50,10 @@ open Iop.Whir.Complete Finset CompPoly CMlPolynomialEval
 
 /-! ## Cube points and extensions -/
 
-/-- The equality weight of two cube points is the indicator of their equality. -/
-theorem eqEval_boolPoint_boolPoint : ∀ (m i j : ℕ), i < 2 ^ m → j < 2 ^ m →
+/-- The equality weight of two cube points is the indicator of their equality. (Under the
+namespace leanVM's stack readings cite it by.) -/
+theorem _root_.LeanVM.Protocol.EndToEnd.Complete.eqEval_boolPoint_boolPoint :
+    ∀ (m i j : ℕ), i < 2 ^ m → j < 2 ^ m →
     eqEval (boolPoint m i) (boolPoint m j) = if i = j then 1 else 0
   | 0, i, j, hi, hj => by
     obtain rfl : i = 0 := by simpa using hi
@@ -60,7 +62,8 @@ theorem eqEval_boolPoint_boolPoint : ∀ (m i j : ℕ), i < 2 ^ m → j < 2 ^ m 
   | m + 1, i, j, hi, hj => by
     rw [pow_succ] at hi hj
     rw [boolPoint_succ, boolPoint_succ, eqEval_cons,
-      eqEval_boolPoint_boolPoint m (i / 2) (j / 2) (by omega) (by omega)]
+      LeanVM.Protocol.EndToEnd.Complete.eqEval_boolPoint_boolPoint m (i / 2) (j / 2) (by omega)
+        (by omega)]
     by_cases hij : i = j
     · subst hij
       rcases Nat.mod_two_eq_zero_or_one i with h | h <;>
@@ -78,7 +81,7 @@ theorem multilinearEval_boolPoint {m : ℕ} {t : List E} (ht : t.length = 2 ^ m)
     (hl : l < 2 ^ m) : multilinearEval t (boolPoint m l) = t.getD l 0 := by
   rw [multilinearEval_eq_sum m t _ ht (length_boolPoint m l)]
   rw [sum_congr rfl fun i hi ↦ by
-    rw [eqEval_boolPoint_boolPoint m i l (mem_range.mp hi) hl]]
+    rw [LeanVM.Protocol.EndToEnd.Complete.eqEval_boolPoint_boolPoint m i l (mem_range.mp hi) hl]]
   simp [mem_range.mpr hl]
 
 /-- **Partial evaluation by blocks.** Fixing the first `a` coordinates at `y`: the extension at
@@ -107,7 +110,8 @@ theorem multilinearEval_append {a d : ℕ} {t : List E} (ht : t.length = 2 ^ (a 
   refine sum_congr rfl fun i hi ↦ ?_
   rw [hentry _ (length_boolPoint a j) i hi]
   rw [sum_congr rfl fun j' hj' ↦ by
-    rw [eqEval_boolPoint_boolPoint a j' j (mem_range.mp hj') (mem_range.mp hj)]]
+    rw [LeanVM.Protocol.EndToEnd.Complete.eqEval_boolPoint_boolPoint a j' j (mem_range.mp hj')
+      (mem_range.mp hj)]]
   simp only [ite_mul, one_mul, zero_mul, sum_ite_eq', hj, ↓reduceIte]
   rw [eqEval_comm]
   ring
@@ -534,7 +538,8 @@ theorem gkrReduction_complete :
     have hpl' : b.point.length = μ := by simpa using hpl
     refine ⟨hpl', by simp [hv], fun t ↦ ?_, fun r hr ↦ ?_⟩
     · show evalMle (leaves x.1 o t) (Snark.EndToEnd.Front.vecOf μ b.point) = b.values.getD t 0
-      rw [hv, ← Snark.EndToEnd.Front.multilinearEval_eq_evalMle, toList_vecOf _ hpl']
+      rw [hv, ← Snark.EndToEnd.Front.multilinearEval_eq_evalMle,
+        Snark.EndToEnd.Front.toList_vecOf _ hpl']
       simp [List.getD_eq_getElem?_getD, up]
     · rw [evalMle_eq_sum]
       exact Finset.sum_eq_zero fun i _ ↦ by rw [hin.1 r hr i, zero_mul]
