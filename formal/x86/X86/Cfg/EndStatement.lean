@@ -22,7 +22,8 @@ process), and on return:
 * if the specification writes `out`, RAX is `out`'s length and the output buffer starts with `out`;
 * if it answers another error (`Decode`, `OutputTooSmall`, `Guest`), RAX is that error's code;
 * the callee-saved registers and DF are kept, and every byte that was data memory is unchanged outside the output
-  buffer, the stack below the entry RSP and the allocator's ghost registry.
+  buffer, the stack below the entry RSP and the allocator's ghost registry. Data memory excludes the C library's own
+  state, glibc's `errno` included (`X86/Spec/Alloc.lean`).
 
 `fvProve` is `guestProve` over Keccak-f[1600] with the nonces below `2^64 - 1` (those `grind_from` tries) per proof
 of work on the node `aggregate` builds (`formal/lean_vm/LeanVM/FvEntry/Node.lean`), so on the inputs it proves, the
@@ -79,7 +80,7 @@ open X86.Alloc X86.AllocModel
 `Err := LeanVM.FvEntry.FvError`, `code := LeanVM.FvEntry.FvError.code`, `proveErr := .prove`,
 `fvProve := LeanVM.FvEntry.fvProve`, and `guestBytes` the canonical guest's encoding (`Program::to_bytes` of
 `aggregation::unified_guest`, as a literal the guest export writes), and `image := X86.Code.image`, the program's data
-as `lake exe ingest` writes it. -/
+as `lake exe ingest` writes it, and `statics := X86.Code.statics`, its writable statics. -/
 structure Target where
   /-- Why the binary wrote no proof (`fv_entry::Error`). -/
   Err : Type
@@ -93,6 +94,8 @@ structure Target where
   guestBytes : List UInt8
   /-- The program's data items, each with its label (`X86.Code.image`). -/
   image : DataTree
+  /-- The program's writable statics, each with its label (`X86.Code.statics`). -/
+  statics : DataTree
 
 /-! ## The arguments (`leanvm_fv_prove(guest, guest_len, input, input_len, out, out_cap)`) -/
 
@@ -169,9 +172,9 @@ def inTaskAddr (m : MachineData) : BitVec 64 := m.regs.fsBase.toBitVec + (Labels
 /-- The thread count. -/
 def numThreads (m : MachineData) : Nat := (word m.dmem numThreadsAddr).toNat
 
-/-- `POOL`'s bytes that are zero while it is idle, unlocked and has spawned no worker: `panic` and the lock
-(`0x28..0x34`), `sleeping`, `running` and `started` (`0x38..0x41`). -/
-def poolIdleOff (i : Nat) : Prop := (0x28 ≤ i ∧ i < 0x34) ∨ (0x38 ≤ i ∧ i < 0x41)
+/-- `POOL`'s bytes that are zero while it is idle, unlocked, with no job published and no worker spawned: `panic`,
+the lock, `published`, `sleeping`, `running` and `started` (`0x28..0x41`). -/
+def poolIdleOff (i : Nat) : Prop := 0x28 ≤ i ∧ i < 0x41
 
 /-- The statics' regions in `m`: `POOL`, `NUM_THREADS`, the thread's `IN_TASK` byte. -/
 def staticsOf (m : MachineData) : List (BitVec 64 × Nat) := [(poolAddr, 72), (numThreadsAddr, 8), (inTaskAddr m, 1)]
@@ -194,7 +197,8 @@ input's at most `maxInputBytes` (the deployed limit); the registry's invariant (
 data memory, no entry inside another block); the null page (addresses below 4096) neither stack nor data memory; the
 pool's statics (`staticsOf`: `POOL`, `NUM_THREADS`, the thread's `IN_TASK` byte) data memory, not wrapping, pairwise
 apart and apart from the stack window, the registry, the three buffers and the image, the pool idle (`poolIdleOff`) and
-`IN_TASK` clear, and apart from every block the allocator has live (`staticsLive`). -/
+`IN_TASK` clear, and apart from every block the allocator has live (`staticsLive`); the writable statics at their
+addresses in the binary (`staticsAtBinary`, for `T.statics := X86.Code.statics`). -/
 structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   guest : BytesAt m.dmem (reg m .rdi) T.guestBytes
   guestLen : (reg m .rsi).toNat = T.guestBytes.length
@@ -217,6 +221,7 @@ structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   df : m.df = false
   image : Loaded T.image m.dmem
   atBinary : T.image.AtBinary
+  staticsAtBinary : T.statics.AtBinary
   stackImage : T.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (stackWin S m) (S + 8)
   gImage : T.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) base size
   outImage : T.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (outOf m) (capOf m)

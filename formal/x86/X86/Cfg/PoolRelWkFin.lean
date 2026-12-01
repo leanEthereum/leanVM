@@ -128,14 +128,16 @@ theorem ghost_give {c : Ctx} {ps ps' : PS} {a a' : Aux} {σ σ' : CState} {g : G
   refine
     { pool := fun p hp ↦ ?_
       num := fun p hp ↦ by rw [hkeep p (fun e ↦ by rw [h.num p hp] at e; cases e)]; exact h.num p hp
-      ro := fun p hp hm ↦ by rw [hkeep p (fun e ↦ by rw [h.ro p hp hm] at e; cases e)]; exact h.ro p hp hm
+      ro := h.roL (DPh.locked_of_post hpo) (DPh.locked_of_post hpo') fun p e ↦ by
+        rw [hkeep p (by rw [e]; exact fun e ↦ by cases e), e]
       out := fun p ho hs ↦ ⟨fun _ ↦ ?_, fun hn ↦ by rw [hpo'] at hn; cases hn⟩
       held := fun j' r p hr ho hs ↦ ?_
       wk := fun d hd p hp ↦ ?_
       disp := fun p hp ↦ by
         rw [hkeep p (fun e ↦ by rw [h.disp p hp] at e; cases e; exact hj0 rfl)]; exact h.disp p hp
       free := fun p hn ↦ ?_
-      dirty := fun j' hj' ↦ ?_ }
+      dirty := fun j' hj' ↦ ?_
+      cls := h.clsL (DPh.locked_of_post hpo') (fun p hp ↦ (hdom p).symm ▸ hp) fun _ ↦ moveG_nfree fun e ↦ by cases e }
   · by_cases hA' : A p
     · exact absurd (h.pool p hp) (by rw [hAj p hA']; exact fun e ↦ by cases e)
     · rw [moveG_own_not hA']; exact h.pool p hp

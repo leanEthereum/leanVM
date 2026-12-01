@@ -31,7 +31,7 @@ theorem fvEndStatementP_gate :
       ∃ (_ : XHost) (_ : AllocModel), Host.prog = X86.Code.prog ∧ Assumptions ∧ ∃ m : MachineData,
         Args (fvTarget []) stackBytes m ∧ End.inputOf m = input := by
   refine ⟨⟨le_refl _, by decide⟩, Wit.nodeDeployedB _, fun input hi => ?_⟩
-  obtain ⟨hX, hA, hp, ha, m, hm, hin, -⟩ := EndGateAssume.assumptions_args (fvTarget []) rfl
+  obtain ⟨hX, hA, hp, ha, m, hm, hin, -⟩ := EndGateAssume.assumptions_args (fvTarget []) rfl rfl
     (by show ([] : List UInt8).length ≤ _; simp) input hi 0 (by simp)
   exact ⟨hX, hA, hp, ha, m, hm, hin⟩
 

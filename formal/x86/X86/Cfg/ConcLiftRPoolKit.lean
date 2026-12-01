@@ -117,7 +117,7 @@ theorem RelR.poolR (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat}
       (gr'.own p = .free ∨ ∃ j q, pf j = some q ∧ gr'.own p = .thread j)))
     (hownr : ∀ j p, j ≠ k → gr.own p = .thread j → gr'.own p = .thread j)
     (hdirty : gr'.dirty = ga'.dirty) (hdirtya : ∀ j, j ≠ k → ga'.dirty j = x.1.2.dirty j)
-    (hro : RoOwn F m0 ga') (hin : ∀ p, F.ro m0 p → (m0.dmem.get? p).isSome → σa'.mem.get? p = x.1.1.mem.get? p)
+    (hro : RoOwnB F m0 x.2 ga') (hin : ∀ p, F.ro m0 p → (m0.dmem.get? p).isSome → σa'.mem.get? p = x.1.1.mem.get? p)
     (hufree : ∀ p k', σr'.mem.get? p = none → gr'.own p ≠ .thread k')
     (hfown : ∀ j q p k', pf j = some q → freshR q p → ga'.own p ≠ .thread k')
     (hentry : ∀ r, (F.ro m0 r ∨ F.out 0 F.n m0 r) → (m0.dmem.get? r).isSome → (σa'.mem.get? r).isSome) :

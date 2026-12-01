@@ -42,8 +42,8 @@ theorem athreadStepR_imp {O : Oracle} {errno : BitVec 64 → BitVec 64 → Prop}
     unfold TileEndR at h1 ⊢
     intros
     exact hPQ _ (by apply h1 <;> assumption)
-  · obtain ⟨he, a1, a2, a3, a4, a5, a6⟩ := h2 hb hpc
-    exact ⟨he, a1, a2, a3, a4, a5, hPQ _ a6⟩
+  · obtain ⟨he, hra, a1, a2, a3, a4, a5, a6⟩ := h2 hb hpc
+    exact ⟨he, hra, a1, a2, a3, a4, a5, hPQ _ a6⟩
   · obtain ⟨a1, a2⟩ := h3 hb hpc
     exact ⟨a1, dexec_imp (fun _ ⟨b1, b2⟩ ↦ ⟨b1, hPQ _ b2⟩) a2⟩
 

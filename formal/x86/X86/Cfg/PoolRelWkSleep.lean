@@ -76,7 +76,7 @@ theorem wk_sleeping {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
     (hev : Eventually (lstep c.toEnv) Run.at
       ⟨locOf x.1.1 x.1.2 d.tid { t with cpu := s1.data, pc := s1.pc },
         wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) {m2 : Nat} :
-    PoolStepA c.F c.m0 U x.1 (x.1.1.after d.tid t s1, moveG x.1.2 d.tid (fun _ ↦ False) .shared) ∧
+    PoolStepA c.F c.m0 U x.2 x.1 (x.1.1.after d.tid t s1, moveG x.1.2 d.tid (fun _ ↦ False) .shared) ∧
       ∃ m' f', I c ((x.1.1.after d.tid t s1, moveG x.1.2 d.tid (fun _ ↦ False) .shared), x.2) m' f' ∧
         ltM m' (μ c.F.n c.T ps, m2) := by
   have hdm : d ∈ a.ws := List.mem_of_getElem? hd
@@ -94,7 +94,7 @@ theorem wk_sleeping {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
   let a' : Aux := { a with qw := fun k' ↦ if k' = k then q' else a.qw k' }
   have hghost : GhostOk c { ps with ws := ps.ws.set k w' } a' (x.1.1.after d.tid t s1)
       (moveG x.1.2 d.tid (fun _ ↦ False) .shared) := by
-    refine ghost_same h.ghost hown hdom rfl rfl rfl fun j hj ↦ h.ghost.dirty j ?_
+    refine ghost_same h.ghost hown hdom rfl rfl rfl rfl fun j hj ↦ h.ghost.dirty j ?_
     by_cases e : j = d.tid
     · simp [moveG, e] at hj
     · simpa [moveG, e] using hj
@@ -105,7 +105,8 @@ theorem wk_sleeping {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
       rw [hp] at this
       cases this) (fun p ↦ by rw [hown])
   refine ⟨poolStepA_site (fun p hp ↦ hU p (hchg p (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) hghost.ro rfl hghost.free, ?_⟩
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) (h.roB hinv hghost id) rfl
+        hghost.free, ?_⟩
   refine I_act hinv (act_wk hw hn) (h.site (a' := a') (ps' := { ps with ws := ps.ws.set k w' })
     (σ' := x.1.1.after d.tid t s1) (g' := moveG x.1.2 d.tid (fun _ ↦ False) .shared)
     (t' := { t with cpu := s1.data, pc := s1.pc }) hc hinv ht hbj (.inr ⟨d, hdm, rfl, rfl⟩) rfl rfl rfl

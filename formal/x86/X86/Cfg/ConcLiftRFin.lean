@@ -94,6 +94,7 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext e
       by_cases hf : freshR q p
       · exact ⟨hf.1, hf.2, (hp.fresh p hf).2.1, hg1 p hf⟩
       · exact absurd (hg2 p hf) hne)
+    fun p h1 h2 ↦ hg1 p ⟨h1, h2⟩
   have hcj : ∀ j a r, j ≠ k → pf j = some a → a.2.2 r ≠ regStart F m0 R0 a.1 r →
       ¬ (q.2.2 r ≠ regStart F m0 R0 q.1 r) := by
     intro j a r hjk ha h1 h2
@@ -114,7 +115,7 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext e
       obtain rfl := Owner.thread.inj this
       rw [hk] at ha; cases ha; exact hn hh
   refine ⟨_, hP, ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_, fun p hno hne ↦ ?_, fun r ↦ ?_,
-    fun p ↦ ?_, hrel.dirty, fun p hro hm ↦ ?_, fun p hro hm ↦ ?_, fun j a ha ↦ ?_, hrel.ufree, hrel.nozero,
+    fun p ↦ ?_, hrel.dirty, fun p hro hm ↦ ?_, fun j' hj' p hro hm ↦ ?_, fun j a ha ↦ ?_, hrel.ufree, hrel.nozero,
     fun j a p k' ha hf ↦ ?_, fun r h1 h2 ↦ ?_, fun j a ha p hpd ↦ ?_,
     fun j a ha ↦ ?_, fun j a ha p he ↦ ?_⟩⟩
   · by_cases hjk : j = k
@@ -198,14 +199,19 @@ theorem finishR (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext e
       · have := (hp.fresh p h).2.1; rw [hrel.ro p hro hm] at this; rw [this] at hm; cases hm
     have hx : (x.1.1.mem.get? p).isSome := by rw [hrel.ro p hro hm]; exact hm
     have he : ¬ errno (runFs q) p := fun he ↦ by
-      have h1 := hrel.err_own hk he
-      rw [hrel.own_eq hx, hrel.roOwn p hro hm] at h1; cases h1
+      have h1 := (hrel.errB k q hk p he).2.2.2.1
+      rw [hp.view.shared p (.inl hro), ← Option.not_isSome_iff_eq_none] at h1
+      exact h1 hm
     show σ'.mem.get? p = _
     rw [hσ2 p hh he]; exact hrel.ro p hro hm
   · have hx : (x.1.1.mem.get? p).isSome := by rw [hrel.ro p hro hm]; exact hm
     have hf : ¬ freshR q p := fun h ↦ by rw [(hp.fresh p h).2.1] at hx; cases hx
-    show g'.own p = _
-    rw [hg2 p hf]; exact hrel.roOwn p hro hm
+    have hj : x.2 j' = true := by
+      by_cases hjk : j' = k
+      · subst hjk; simp [setB] at hj'
+      · simpa [setB, hjk] using hj'
+    show g'.own p = _ ∨ g'.own p = _
+    rw [hg2 p hf]; exact hrel.roOwn j' hj p hro hm
   · have hjk : j ≠ k := fun h ↦ by rw [h, upd_self] at ha; cases ha
     rw [upd_ne _ _ hjk] at ha; exact hrel.clean j a ha
   · have hjk : j ≠ k := fun h ↦ by rw [h, upd_self] at ha; cases ha

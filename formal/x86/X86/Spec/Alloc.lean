@@ -13,8 +13,10 @@ request failed (the binary's immediate-abort handling ends the process, `Contrac
 `MallocPost`, and so on are theorems. `free` of a live block returns only if the registry can drop the block
 (`Libc.freeOk`, a property of the model).
 
-The model: `DataMem` is the program's view of memory, as for CompCert's external calls. The allocator's own bookkeeping
-(chunk headers, arenas, free lists) is not in it. An allocation makes bytes data memory that were not; `free` makes a
+The model: `DataMem` is the program's view of memory, as for CompCert's external calls. The C library's own state is not
+in it: the allocator's bookkeeping (chunk headers, arenas, free lists) and the thread's `errno`, which glibc's allocator
+may set on success. The model faults on any access to a byte that is not data memory, so a proof of a contract
+certifies that the program never touches them. An allocation makes bytes data memory that were not; `free` makes a
 live block's bytes not data memory again, so a later allocation may reuse them. Which blocks are live, and their sizes,
 is ghost state: `AllocModel.live`, read from a ghost region (`AllocModel.base`, `size`) where no program data lives, so
 a program write elsewhere keeps it (`live_congr`); the null address is never live (`live_null`). Each call may also

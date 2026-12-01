@@ -221,11 +221,9 @@ theorem RelP.siteS {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : A
     · intro p hp
       rw [← hj.ro p hp]
       refine Classical.byContradiction fun hne ↦ ?_
-      have hm0 := hc.roMapped p hp
-      rcases hmem p (hne' p hne) with hb | ⟨ho, -⟩
+      rcases hmem p (hne' p hne) with hb | ⟨-, hW'⟩
       · exact (hc.poolApart p hb).1 (.inl hp)
-      · rw [h.ghost.ro p hp hm0] at ho
-        cases ho
+      · exact (h.wOut p (hWj' p hW')).1 hp
   · intro p hm ho hw hu
     rw [hws] at hu
     rw [← h.frame p hm ho hw hu]

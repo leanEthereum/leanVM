@@ -114,7 +114,8 @@ theorem site_dCreate {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
   · -- Abort
     refine ⟨_, ownFrame_clean x.1.1 x.1.2 c.i0 .shared, ?_, .inr ⟨c.i0, { t with status := .aborted },
       by simp [abortAt, setThread], rfl⟩⟩
-    exact poolStepA_site (fun p hp ↦ absurd rfl hp) (fun p hp hm ↦ by rw [moveG_none_own]; exact h.ghost.ro p hp hm)
+    exact poolStepA_site (fun p hp ↦ absurd rfl hp) (fun j hj p hp hm ↦ by
+      rw [moveG_none_own]; exact h.roB hinv h.ghost id j hj p hp hm)
       rfl fun p hp ↦ by rw [moveG_none_own]; exact h.ghost.free p hp
   -- a new worker: the ghost `create_ext` gives is `newG` for this thread
   have hof : ownFrame x.1.1 x.1.2 (newG c.stk c.img x.1.2 c.i0 kn u) c.i0 := by
@@ -193,7 +194,8 @@ theorem site_dCreate {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
       have := (h.dreg p hp).2
       rw [hNU p hn] at this
       cases this)
-  refine ⟨_, hof, poolStepA_site (fun p hp ↦ ?_) h'.ghost.ro hl h'.ghost.free, .inl (I_act (i := .disp) hinv
+  refine ⟨_, hof, poolStepA_site (fun p hp ↦ ?_) (h.roB hinv h'.ghost fun _ ↦ rfl) hl h'.ghost.free,
+    .inl (I_act (i := .disp) hinv
     (by show dNext _ _ _ _; simp only [dNext, hph]; exact ⟨u.spur, by simp⟩) h')⟩
   by_cases hn : newBytes c.stk c.img u p
   · refine hU p (.inr ?_)

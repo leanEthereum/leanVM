@@ -86,7 +86,7 @@ theorem wk_quiet2 {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     (.inr ⟨d, hdm, rfl, rfl⟩) rfl rfl rfl
     (fun p hp ↦ absurd (by rw [hσm]) hp) (fun p ↦ by rw [hσm]) (fun _ _ _ ↦ Iff.rfl) rfl (List.length_set ..) rfl
     rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ (by rw [hσm]; exact words_wk h.words hw hs howes rfl rfl)
-    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl h.ghost.dirty) (hold_wk2 h.hold hw hd hwk htk rfl rfl)
+    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl rfl h.ghost.dirty) (hold_wk2 h.hold hw hd hwk htk rfl rfl)
     ?_ h.ctrLt ?_ (r' := ⟨_, wGoal c d (seenOf a.pub w') w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs hev
     (fun he ↦ absurd he hne) ?_ (h.wOwnSet hd hw fun _ ↦ ⟨hwk, fun _ ↦ id⟩))
   · intro k' d' w'' hd' hdj hw''
@@ -138,7 +138,7 @@ theorem site_wPickup {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c
     · rfl
     · exact absurd (h.ghost.dirty _ hdt).1 (h.wk_ne hdm)
   refine w_load he.pw code38 (he.noExt _ hpool) ht hpc' hdirty
-    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) h.words.pub ⟨poolStepA_quiet rfl rfl h.ghost.ro
+    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) h.words.pub ⟨poolStepA_quiet rfl rfl (h.roB hinv h.ghost id)
       h.ghost.free, ?_⟩
   have hv : a.pub % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by decide)
   have hcur : w.cur = false := by

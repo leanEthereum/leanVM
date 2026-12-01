@@ -298,8 +298,7 @@ theorem RelP.spawn {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
                               exact hgh.pool p hp
         num := fun p hp ↦ by rw [hkeep p (hgh.mapped_of (by rw [hgh.num p hp]; exact fun e ↦ by cases e))];
                              exact hgh.num p hp
-        ro := fun p hp hm ↦ by
-          rw [hkeep p (h.mapped p hm)]; exact hgh.ro p hp hm
+        ro := fun p hp ↦ by rw [hkeep p (h.mapped p hp.2.1), hgh.ro p hp, hph]; rfl
         out := fun p ho _ ↦ ⟨fun e ↦ absurd e (by simp [DPh.post]), fun _ ↦ by
           have hm := h.mapped p (hc.outMapped p ho)
           rw [hkeep p hm]
@@ -327,7 +326,12 @@ theorem RelP.spawn {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
           by_cases e : j = c.i0
           · simp [newG, e] at hj
           · have : g.dirty j = true := by simpa [g', newG, e] using hj
-            exact absurd (hgh.dirty j this).2.1 hnp }
+            exact absurd (hgh.dirty j this).2.1 hnp
+        cls := fun p hp ↦ by
+          by_cases hn : newBytes c.stk c.img u p
+          · rw [hgN p hn]; exact ⟨fun e ↦ (by cases e), fun _ _ _ e ↦ by cases e⟩
+          · have hm : (x.1.1.mem.get? p).isSome := (hdom p hn) ▸ hp
+            rw [hgO p hn]; exact ⟨(hgh.cls p hm).1, fun _ _ _ e ↦ by cases e⟩ }
   · -- nothing held
     exact
       { sub := fun j r hr ↦ by rw [hnil j] at hr; cases hr
@@ -353,10 +357,7 @@ theorem RelP.spawn {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
         ro := fun p hp ↦ by
           have hm := h.mapped p (hc.roMapped p hp)
           rw [← h.join.ro p hp]
-          refine hsame p hm fun hw ↦ ?_
-          have := hdWo p hw
-          rw [h.ghost.ro p hp (hc.roMapped p hp)] at this
-          cases this
+          exact hsame p hm fun hw ↦ (h.wOut p (.inl hw)).1 hp
         live := fun q hq ↦ h.join.live q (by rw [← hlive]; exact hq) }
   · -- claims
     intro b hb

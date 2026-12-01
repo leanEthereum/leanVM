@@ -240,12 +240,14 @@ theorem site_wWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     have hif : (if ps.d = .blockedR then DPh.checkR else ps.d) = .checkR := by simp [hb]
     rw [hif] at hact
     rw [hσ]
-    exact ⟨poolStepA_site hU' h2.ghost.ro hwr.1 h2.ghost.free, I_act hinv hact h2⟩
+    exact ⟨poolStepA_site hU' (h.roB hinv h2.ghost fun hl ↦ by first | exact hl | rfl | simpa [hb] using hl) hwr.1
+        h2.ghost.free, I_act hinv hact h2⟩
   · have hσ := cstate_eq (σ := σ1) (σ' := σ') rfl (e.symm.trans (h1.noWait60 hb)) rfl
     have hif : (if ps.d = .blockedR then DPh.checkR else ps.d) = ps.d := by simp [hb]
     rw [hif] at hact
     rw [hσ]
-    exact ⟨poolStepA_site hU' h1.ghost.ro hwr.1 h1.ghost.free, I_act hinv hact h1⟩
+    exact ⟨poolStepA_site hU' (h.roB hinv h1.ghost fun hl ↦ by first | exact hl | rfl | simpa [hb] using hl) hwr.1
+        h1.ghost.free, I_act hinv hact h1⟩
 
 end
 

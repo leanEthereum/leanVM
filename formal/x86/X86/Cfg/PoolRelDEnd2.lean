@@ -69,6 +69,7 @@ theorem site_dEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) (hIT : ∀ fs p, c.errno
       c.F.out s e c.m0 p ∨ InRange (stackWin c.F.stack t.cpu) (c.F.stack + 8) p := fun p ↦ by
     unfold privOf; rw [hs, hes]
   intro m1 m1' c' hm1 hview hvm hpost hrsp' hdomm hdom2 _ hc' hfs σ' g' hthr hlive hmem1 hmem2 hmemE hdirty hown
+    hnew
   rw [hs, hes] at hview hpost
   have hrsp : rspOf t.cpu = rspOf c.m0 - 136#64 - BitVec.ofNat 64 8 := hB.rsp
   obtain ⟨hD0, -, -⟩ := hc.dstk
@@ -89,7 +90,7 @@ theorem site_dEnd {O : Oracle} {c : Ctx} (hc : CtxOk c) (hIT : ∀ fs p, c.errno
         · exact hout p ho hm
         · exact h.ghost.disp p (.inl ((hwinD p hw).mono (Nat.le_add_right _ _)))
       view := hview, post := hpost, domm := hdomm, dom2 := hdom2, live := hlive, mem1 := hmem1, mem2 := hmem2
-      dirty := hdirty, own := hown }
+      dirty := hdirty, own := hown, vm := hvm, newOwn := hnew }
   obtain ⟨hretEq, hB', hcs⟩ :=
     dEnd_base T hB hm1 hvm hrsp' hc' hfs (t' := { t with cpu := c', pc := retOf m1 }) rfl
   have hst : t.status = .run := by

@@ -69,7 +69,7 @@ theorem RelP.dstut {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
           data := fun e ↦ hw.data (e.imp id fun e ↦ (hwq 91 (by decide)).mp e)
           n := fun e ↦ hw.n (e.imp id fun e ↦ (hwq 92 (by decide)).mp e)
           thr := fun e ↦ hw.thr (e.imp id fun e ↦ (hwq 93 (by decide)).mp e) })
-    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl fun j hj ↦
+    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl rfl fun j hj ↦
       ⟨(h.ghost.dirty j hj).1, (h.ghost.dirty j hj).2.1, hq'⟩)
     ⟨h.hold.sub, h.hold.pre, h.hold.wk, h.hold.task, h.hold.dtask, h.hold.other⟩ h.claimB h.ctrLt
     h.ctr hs0 hev
@@ -94,11 +94,13 @@ theorem site_dEntry {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
   have hpc' : t.pc = Host.addrOf (c.kd + 14) := hpc
   refine ⟨hbj, hpc' ▸ hc.fn _ hpool, hpc' ▸ he.noExt _ hpool, ?_⟩
   refine dexec_load ht hpc' (at_ he.pd dcode14) (he.noExt _ hpool) (addrIs_rip0 _)
-    (fun q hq ↦ .inr (.inl (h.ghost.num q hq))) h.words.num ⟨poolStepA_quiet rfl rfl h.ghost.ro h.ghost.free, ?_⟩
+    (fun q hq ↦ .inr (.inl (h.ghost.num q hq))) h.words.num ⟨poolStepA_quiet rfl rfl (h.roB hinv h.ghost id)
+        h.ghost.free, ?_⟩
   refine I_act hinv (i := .disp) (ps' := { ps with d := if c.T ≤ 1 ∨ c.F.n ≤ 1 then .inlineTask else .lockAcq })
     (by show dNext _ _ _ _; unfold dNext; rw [hph])
     (h.dquiet hc hinv ht hbj (q' := if c.T ≤ 1 ∨ c.F.n ≤ 1 then (if c.F.n = 0 then 197 else 26) else 31)
-      (by rw [hph]; split <;> rfl) (by rw [hph]; decide) (by split <;> decide) (by rw [hph]; rfl) (by split <;> rfl)
+      (by rw [hph]; split <;> rfl) (by rw [hph]; split <;> rfl) (by rw [hph]; decide) (by split <;> decide)
+          (by rw [hph]; rfl) (by split <;> rfl)
       (fun b hb ↦ by split at hb <;> cases hb) (fun hp ↦ by split at hp <;> cases hp)
       (by rw [hst, dStatus_run (by decide), dStatus_run (by split <;> decide)]) rfl ?_)
   exact hseg _ (h.dMapE hc rfl _) rfl
@@ -143,7 +145,7 @@ theorem site_dStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     · exact absurd hq (h.ghost.dirty _ hdt).2.2
   refine dexec_loadZx ht hpc (at_ he.pd dcode34) (he.noExt _ hpool) (addrIs_pool 64)
     (fun q hq ↦ accOf_clean hpc (at_ he.pd dcode34) hdirty (h.ghost.pool q (poolB_of hq (by decide))))
-    h.words.started ⟨poolStepA_quiet rfl rfl h.ghost.ro h.ghost.free, ?_⟩
+    h.words.started ⟨poolStepA_quiet rfl rfl (h.roB hinv h.ghost id) h.ghost.free, ?_⟩
   have hspub : ps.started = true ↔ ps.d = .publish := by
     rcases hph with ⟨k, hk⟩ | hk
     · rw [(hinv.spawn k hk).1, hk]; simp

@@ -111,7 +111,7 @@ theorem wk_quiet3 {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     (.inr ⟨d, hdm, rfl, rfl⟩) rfl rfl rfl
     (fun p hp ↦ absurd (by rw [hσm]) hp) (fun p ↦ by rw [hσm]) (fun _ _ _ ↦ Iff.rfl) rfl (List.length_set ..) rfl
     rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ (by rw [hσm]; exact words_wk h.words hw hs howes rfl rfl)
-    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl h.ghost.dirty)
+    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl rfl h.ghost.dirty)
     (hold_wk3 h.hold hw hd hww htk0 htk rfl rfl) ?_ h.ctrLt hctr
     (r' := ⟨_, wGoal c d (seenOf a.pub w') w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs hev
     (fun he ↦ absurd he hne) ?_
@@ -181,7 +181,7 @@ theorem site_wCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     · exact code43
     · exact code55
   refine w_load he.pw hcode (he.noExt _ hpool) ht hpc hdirty
-    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) hctrw ⟨poolStepA_quiet rfl rfl h.ghost.ro
+    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) hctrw ⟨poolStepA_quiet rfl rfl (h.roB hinv h.ghost id)
       h.ghost.free, ?_⟩
   have hstarted := hinv.started (hinv.stPost (.inr hpo))
   have hwl : k < ps.ws.length := (List.getElem?_eq_some_iff.mp hw).1

@@ -164,6 +164,8 @@ theorem RelP.dEnd {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option
     rcases hcase with ⟨-, h1⟩ | ⟨-, h1⟩ <;> rw [h1] <;> exact fun e ↦ by cases e
   have hpo : d'.post = ps.d.post := by
     rcases hcase with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> (rw [h1, h2]; try rfl)
+  have hlock : d'.locked = ps.d.locked := by
+    rcases hcase with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> (rw [h1, h2]; try rfl)
   have hdc : dClaim ps.d = false := by rcases hcase with ⟨h1, -⟩ | ⟨h1, -⟩ <;> (rw [h1]; try rfl)
   have hdc' : dClaim d' = false := by rcases hcase with ⟨-, h1⟩ | ⟨-, h1⟩ <;> (rw [h1]; try rfl)
   have hdt' : ∀ s0 e0, d' ≠ .task s0 e0 := fun s0 e0 ↦ by
@@ -195,7 +197,7 @@ theorem RelP.dEnd {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option
   refine
     { words := ?_, len := h.len, nodup := h.nodup, disp := ?_, wk := ?_, none := ?_
       budget := ?_, busyD := fun hb ↦ by simp [setB] at hb, busyW := ?_
-      ghost := T.ghost hpo rfl rfl fun i hi ↦ absurd (h.ghost.dirty i hi).2.1 hnp, hold := ?_
+      ghost := T.ghost hpo hlock (.inr rfl) rfl rfl fun i hi ↦ absurd (h.ghost.dirty i hi).2.1 hnp, hold := ?_
       join := T.join rfl rfl, claimB := ?_, ctrLt := h.ctrLt, ctr := ?_, mapped := T.mapped, frame := T.frame
       apartW := T.apartW rfl rfl, newW := h.newW, wOut := h.wOut, outKeep := T.outKeep rfl, wStk := h.wStk
       wOwn := fun k d w hd hw hwk p ho ↦ h.wOwn k d w hd hw hwk p (T.ownK (h.wk_ne (List.mem_of_getElem? hd)) ho)

@@ -12,7 +12,7 @@ the dispatcher's thread `i`.
 * `d_load` (`started` 34, `sleeping` 98, `counter` 108 and 121, `running` 162 and 178), the dispatcher clean.
 * `d_store`, `d_storeImm`: the plain stores of `publish` (job 90..93, `counter` 94, `running` 96, `started` 86), the
   dispatcher dirty after.
-* `d_lockAcq` (31): `lock cmpxchg` of the lock, nothing moved.
+* `d_lockAcq` (31): `lock cmpxchg` of the lock, on a match the dispatcher's bytes `A` given to `ro`.
 * `d_publish` (97): `lock incl published`, the dispatcher's bytes `A` (the outputs) given to `shared`.
 * `d_claim` (142): `lock xadd` on `counter`, the bytes `A` taken from `shared`.
 * `d_panic` (182), `d_unlock` (184): `release`'s two `xchg`s, the bytes `A` (every output) taken from `shared` at the
@@ -91,16 +91,16 @@ theorem d_storeImm {idx : Nat} {w : Width} {v : Int64} {off : Int64}
     dexec O σ g i P :=
   dexec_storeImm ht hpc (at_ hp hc) hx (addrIs_pool off) hsh hal hm hP
 
-/-- **The lock's acquisition** (`lock cmpxchg %ecx, lock`): on a match ECX stored, else the word loaded into EAX;
-nothing moved, the dispatcher clean. -/
+/-- **The lock's acquisition** (`lock cmpxchg %ecx, lock`): on a match ECX stored and the dispatcher's bytes `A` given
+to `ro`, else the word loaded into EAX and nothing moved; the dispatcher clean. -/
 theorem d_lockAcq (hx : ¬ O.isExt (Host.addrOf (k + 31))) (ht : σ.threads i = some t)
     (hpc : t.pc = Host.addrOf (k + 31)) (hsh : ∀ q, InRange (poolA 48) 4 q → g.own q = .shared) {v : Int}
-    (hv : Mem.loadInt σ.mem (poolA 48) 4 = some v)
+    (hv : Mem.loadInt σ.mem (poolA 48) 4 = some v) {A : BitVec 64 → Prop} (hA : ∀ q, A q → g.own q = .thread i)
     (heq : t.cpu.regs.get (.low .rax .W32) = BitVec.ofInt 32 v → ∀ f : StatusFlags, f.zf = true →
       P (σ.after i t ⟨{ t.cpu with
         status := f
         dmem := Mem.storeInt σ.mem (poolA 48) 4 (t.cpu.regs.get (.low .rcx .W32)).toInt }, Host.addrOf (k + 31 + 1)⟩,
-        moveG g i (fun _ ↦ False) .shared))
+        moveG g i A .ro))
     (hne : t.cpu.regs.get (.low .rax .W32) ≠ BitVec.ofInt 32 v → ∀ f : StatusFlags, f.zf = false →
       P (σ.after i t ⟨({ t.cpu with
         status := f
@@ -108,7 +108,7 @@ theorem d_lockAcq (hx : ¬ O.isExt (Host.addrOf (k + 31))) (ht : σ.threads i = 
           (BitVec.ofInt _ v), Host.addrOf (k + 31 + 1)⟩, moveG g i (fun _ ↦ False) .shared)) :
     dexec O σ g i P :=
   dexec_cmpxchg ht hpc (at_ hp code31) hx (addrIs_pool 48) hsh hv
-    (fun e f hf ↦ ⟨_, lockedGhost_move (fun _ h ↦ h.elim) (.inr (.inl rfl)), heq e f hf⟩)
+    (fun e f hf ↦ ⟨_, lockedGhost_move (fun q h ↦ .inl (hA q h)) (.inr (.inr rfl)), heq e f hf⟩)
     (fun e f hf ↦ ⟨_, lockedGhost_move (fun _ h ↦ h.elim) (.inr (.inl rfl)), hne e f hf⟩)
 
 /-- **The publication** (`lock incl published`): the dispatcher's bytes `A` given to `shared`. -/

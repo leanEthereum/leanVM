@@ -151,7 +151,8 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
           | some v =>
             have := hdom p
             rw [hn, h'] at this
-            cases this) }
+            cases this)
+        cls := fun p hs ↦ hg.cls p (hdom p ▸ hs) }
   · have hj := h.join
     refine { hj with run := fun rr hrr ↦ ?_, ro := fun p hp ↦ ?_, live := fun q hq ↦ hj.live q (hlive ▸ hq) }
     · obtain ⟨h1, h2, h3⟩ := hj.run rr hrr
@@ -163,9 +164,9 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
     · rw [← hj.ro p hp]
       cases hm0 : c.m0.dmem.get? p with
       | some v =>
-        refine hsame' p ?_
-        rw [h.ghost.ro p hp (by rw [hm0]; rfl)]
-        exact fun e ↦ by cases e
+        refine Classical.byContradiction fun hne ↦ (h.wOut p (hWj' p (hmem p ?_).2)).1 hp
+        rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
+        exact hne
       | none =>
         have h0 : x.1.1.mem.get? p = Option.none := (hj.ro p hp).trans hm0
         have := hdom p
@@ -192,6 +193,71 @@ theorem RelP.local {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
       rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
       exact hne
     exact (h.wOut p (hWj' p (hmem p hne').2)).2 ho
+
+
+omit [Host] in
+theorem DPh.locked_of_post {d : DPh} (h : d.post = true) : d.locked = true := by
+  cases d <;> first | rfl | exact h
+
+/-- **A thread may read the inputs** while the lock is held, the dispatcher always. -/
+theorem GhostOk.roAcc {c : Ctx} {ps : PS} {a : Aux} {σ : CState} {g : Ghost} (h : GhostOk c ps a σ g) {j : Nat}
+    (hj : ps.d.locked = true ∨ j = c.i0) : RoAcc c.F c.m0 g j := fun p hr hm ↦ by
+  by_cases hn : InRange numThreadsAddr 8 p
+  · exact .inl (h.num p hn)
+  rw [h.ro p ⟨hr, hm, hn⟩]
+  rcases hj with hj | rfl
+  · simp [hj]
+  · split <;> simp
+
+/-- **Every thread inside a task may read the inputs**, each inside the lock or the dispatcher. -/
+theorem GhostOk.roB {c : Ctx} {ps : PS} {a : Aux} {σ : CState} {g : Ghost} (h : GhostOk c ps a σ g) {b : Nat → Bool}
+    (hb : ∀ j, b j = true → ps.d.locked = true ∨ j = c.i0) : RoOwnB c.F c.m0 b g := fun j hj ↦ h.roAcc (hb j hj)
+
+/-- **A thread inside a task** is the dispatcher or inside the lock. -/
+theorem RelP.busyL {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (h : RelP c x ps a f)
+    (hinv : Inv c.F.n c.T ps) (j : Nat) (hj : x.2 j = true) : ps.d.locked = true ∨ j = c.i0 := by
+  by_cases hj0 : j = c.i0
+  · exact .inr hj0
+  by_cases hw : ∃ d ∈ a.ws, d.tid = j
+  · obtain ⟨d, hd, rfl⟩ := hw
+    obtain ⟨k, hk, hdk⟩ := List.getElem_of_mem hd
+    have hk' : k < ps.ws.length := h.len ▸ hk
+    have hdk' : a.ws[k]? = some d := by rw [List.getElem?_eq_getElem hk, hdk]
+    obtain ⟨s, e, hph⟩ := h.busyW k d ps.ws[k] hdk' (List.getElem?_eq_getElem hk') hj
+    cases hpo : ps.d.post
+    · have := (idle_of_post_false (hpo ▸ hinv.wok _ (List.getElem_mem hk'))).2
+      rw [hph] at this
+      cases this
+    · exact .inl (DPh.locked_of_post hpo)
+  · exact absurd hj (by rw [(h.none j hj0 fun d hd e ↦ hw ⟨d, hd, e⟩).2.2]; decide)
+
+/-- **Every thread inside a task may read the inputs** after a step keeping the lock. -/
+theorem RelP.roB {c : Ctx} {x : DState} {ps ps' : PS} {a a' : Aux} {f : Nat → Option Run} (h : RelP c x ps a f)
+    (hinv : Inv c.F.n c.T ps) {σ' : CState} {g' : Ghost} (hg : GhostOk c ps' a' σ' g')
+    (hl : ps.d.locked = true → ps'.d.locked = true) : RoOwnB c.F c.m0 x.2 g' :=
+  hg.roB fun j hj ↦ (h.busyL hinv j hj).imp_left hl
+
+
+omit [Host] in
+theorem moveG_nfree {g : Ghost} {j : Nat} {A : BitVec 64 → Prop} {o : Owner} (ho : o ≠ .free) {p : BitVec 64}
+    (hn : g.own p ≠ .free) : (moveG g j A o).own p ≠ .free := by
+  by_cases hA : A p
+  · rw [moveG_own_of hA]; exact ho
+  · rw [moveG_own_not hA]; exact hn
+
+/-- **The inputs' owners inside the lock**, kept by a step that keeps them. -/
+theorem GhostOk.roL {c : Ctx} {ps ps' : PS} {a : Aux} {σ : CState} {g g' : Ghost} (h : GhostOk c ps a σ g)
+    (hl : ps.d.locked = true) (hl' : ps'.d.locked = true) (hk : ∀ p, g.own p = .ro → g'.own p = .ro) :
+    ∀ p, movIn c p → g'.own p = if ps'.d.locked then .ro else .thread c.i0 := fun p hp ↦ by
+  simp only [hl', ↓reduceIte]; exact hk p (by simpa [hl] using h.ro p hp)
+
+/-- **`cls` inside the lock**: no byte of data memory `free`. -/
+theorem GhostOk.clsL {c : Ctx} {ps ps' : PS} {a a' : Aux} {σ σ' : CState} {g g' : Ghost} (h : GhostOk c ps a σ g)
+    (hl' : ps'.d.locked = true) (hdom : ∀ p, (σ'.mem.get? p).isSome → (σ.mem.get? p).isSome)
+    (hg : ∀ p, g.own p ≠ .free → g'.own p ≠ .free) (p : BitVec 64) (hp : (σ'.mem.get? p).isSome) :
+    g'.own p ≠ .free ∧ (¬ poolB p → ¬ InRange numThreadsAddr 8 p → (∀ d ∈ a'.ws, ¬ wRegion c.toEnv d p) →
+      ps'.d.locked = false → g'.own p = .thread c.i0) :=
+  ⟨hg p (h.cls p (hdom p hp)).1, fun _ _ _ e ↦ by rw [hl'] at e; cases e⟩
 
 end
 

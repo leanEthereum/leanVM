@@ -31,6 +31,7 @@ noncomputable def fvTarget (guestBytes : List UInt8) : Target where
   fvProve := LeanVM.FvEntry.fvProve
   guestBytes := guestBytes
   image := X86.Code.image
+  statics := X86.Code.statics
 
 /-- **The end statement of the x86 proofs**: on any host that places the ingested program, `leanvm_fv_prove`'s entry
 meets `EndStatement` for `formal/`'s target (its external functions assumed libc's: the pool is the program's own

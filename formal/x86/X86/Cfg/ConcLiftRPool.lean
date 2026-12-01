@@ -93,7 +93,7 @@ related, the real ghost `realG`. -/
 theorem RelR.instrR (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} (hk : pf k = none) {ta : Thread}
     {d : DataMem} {U : BitVec 64 → Prop} (hU : ∀ p, F.ro m0 p → ¬ U p) {s' : MachineState}
     (hdom : ∀ p, p ∈ s'.data.dmem ↔ p ∈ restrictTo x.1.1.mem (accOf x.1.2 k ta)) {g' : Ghost}
-    (hPS : PoolStepA F m0 U x.1 (x.1.1.after k ta
+    (hPS : PoolStepA F m0 U x.2 x.1 (x.1.1.after k ta
       ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩, g'))
     (hoi : ∀ j p, j ≠ k → x.1.2.own p = .thread j → g'.own p = .thread j)
     (hda : ∀ j, j ≠ k → g'.dirty j = x.1.2.dirty j) :

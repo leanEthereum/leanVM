@@ -34,8 +34,8 @@ variable [Host]
 
 /-- **The dispatcher's load of a pool word** at directive `q`. -/
 theorem dsite_load {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
-    {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (h : RelP c x ps a f) {t : Thread}
-    (ht : x.1.1.threads c.i0 = some t) (hbj : x.2 c.i0 = false) {q : Nat} (hq : q < 211)
+    {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f)
+    {t : Thread} (ht : x.1.1.threads c.i0 = some t) (hbj : x.2 c.i0 = false) {q : Nat} (hq : q < 211)
     (hpc : t.pc = Host.addrOf (c.kd + q)) (hnp : ps.d ≠ .publish) {w : Width} {r : _root_.Reg w} {off : Int64}
     (hcode : code.drop q = .instr (.regular .W64 w (.mov (.reg r) (.regOrMem (.mem (ripAdd poolL off))))) ::
       code.drop (q + 1)) (hoff : off.toBitVec.toNat + w.bytes ≤ 65) {v : Nat}
@@ -53,7 +53,7 @@ theorem dsite_load {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) 
     · rfl
     · exact absurd (h.ghost.dirty _ hdt).2.1 hnp
   exact d_load he.pd hcode (he.noExt _ hpool) ht hpc hdirty
-    (fun q hq ↦ h.ghost.pool q (poolB_of hq hoff)) hv ⟨poolStepA_quiet rfl rfl h.ghost.ro h.ghost.free, hQ⟩
+    (fun q hq ↦ h.ghost.pool q (poolB_of hq hoff)) hv ⟨poolStepA_quiet rfl rfl (h.roB hinv h.ghost id) h.ghost.free, hQ⟩
 
 theorem dStatus_run {d : DPh} (h : d ≠ .blockedR) : dStatus d = .run := by
   unfold dStatus
@@ -78,11 +78,11 @@ theorem site_dWakeCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxO
     have := hc.T32
     unfold PS.sleeping
     omega
-  refine dsite_load he hc h ht hbj (q := 98) (by decide) hpc (by rw [hph]; decide) dcode98 (by decide)
+  refine dsite_load he hc hinv h ht hbj (q := 98) (by decide) hpc (by rw [hph]; decide) dcode98 (by decide)
     h.words.sleeping ?_
   refine I_act hinv (i := .disp) (ps' := { ps with d := if ps.sleeping = 0 then .observe else .wakeP })
     (by show dNext _ _ _ _; unfold dNext; rw [hph])
-    (h.dquiet hc hinv ht hbj (q' := if ps.sleeping = 0 then 108 else 106) ?_
+    (h.dquiet hc hinv ht hbj (q' := if ps.sleeping = 0 then 108 else 106) ?_ (by rw [hph]; split <;> rfl)
       (by rw [hph]; decide)
       (by split <;> decide) (by rw [hph]; rfl) (by split <;> rfl) (fun b hb ↦ by split at hb <;> cases hb) ?_
       (by rw [hst, dStatus_run (by decide), dStatus_run (by split <;> decide)]) rfl ?_)

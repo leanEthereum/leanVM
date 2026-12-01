@@ -55,6 +55,8 @@ structure TEnd (c : Ctx) (x : DState) (ps : PS) (a : Aux) (j s e : Nat) (cpu : M
   dirty : g'.dirty = x.1.2.dirty
   own : ∀ p, g'.own p ≠ x.1.2.own p → m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome ∧
     x.1.1.mem.get? p = Option.none ∧ g'.own p = .thread j
+  vm : ∀ p, privOf c.F c.m0 cpu p → (m1.dmem.get? p).isSome → m1.dmem.get? p = x.1.1.mem.get? p
+  newOwn : ∀ p, m1.dmem.get? p = Option.none → (m1'.dmem.get? p).isSome → g'.own p = .thread j
 
 /-- A held range lies within `0..n`. -/
 theorem RelP.holdIn {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps)
@@ -109,6 +111,18 @@ theorem gm (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (hm :
     g'.own p = x.1.2.own p :=
   Classical.byContradiction fun hne ↦ by have := (T.own p hne).2.2.1; rw [this] at hm; cases hm
 
+/-- A byte the end makes data memory is the thread's. -/
+theorem ownNew (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64}
+    (hx : x.1.1.mem.get? p = Option.none) (hs : (σ'.mem.get? p).isSome) : g'.own p = .thread j := by
+  by_cases hn : (privOf c.F c.m0 cpu p ∧ (m1.dmem.get? p).isSome) ∨
+      (m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome)
+  · rcases hn with ⟨hp, hm⟩ | ⟨h1, h2⟩
+    · have := T.vm p hp hm; rw [hx] at this; rw [this] at hm; cases hm
+    · exact T.newOwn p h1 h2
+  · by_cases he : c.errno cpu.regs.fsBase.toBitVec p
+    · have := (T.memE p he).mp hs; rw [hx] at this; cases this
+    · rw [T.mem2 p hn he, hx] at hs; cases hs
+
 theorem mapx (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {p : BitVec 64} (hm : (x.1.1.mem.get? p).isSome) :
     (σ'.mem.get? p).isSome := by
   by_cases he : c.errno cpu.regs.fsBase.toBitVec p
@@ -156,7 +170,8 @@ theorem words (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS} {a' : A
 
 /-- **The ghost** after the end, for a next state with the same phase's `post`, the same held ranges and workers. -/
 theorem ghost (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS} {a' : Aux}
-    (hpo : ps'.d.post = ps.d.post) (hhold : a'.hold = a.hold) (hws : a'.ws = a.ws)
+    (hpo : ps'.d.post = ps.d.post) (hlock : ps'.d.locked = ps.d.locked) (hj : ps.d.locked = true ∨ j = c.i0)
+    (hhold : a'.hold = a.hold) (hws : a'.ws = a.ws)
     (hdirty : ∀ i, x.1.2.dirty i = true → i = c.i0 ∧ ps'.d = .publish ∧ a'.qd ≠ 34) : GhostOk c ps' a' σ' g' := by
   obtain ⟨f, h⟩ := T.rel
   have hc := T.ctx
@@ -169,7 +184,7 @@ theorem ghost (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS} {a' : A
     { pool := fun p hb ↦ by rw [T.gm (h.mapped p (hc.poolApart p hb).2)]; exact hg.pool p hb
       num := fun p hn ↦ by
         rw [T.gm (hmapO p (by rw [hg.num p hn]; exact fun e ↦ by cases e))]; exact hg.num p hn
-      ro := fun p hp hm ↦ by rw [T.gm (h.mapped p hm)]; exact hg.ro p hp hm
+      ro := fun p hp ↦ by rw [T.gm (h.mapped p hp.2.1), hlock]; exact hg.ro p hp
       out := fun p ho _ ↦ by
         have hm := h.mapped p (hc.outMapped p ho)
         rw [T.gm hm, hpo, hhold]; exact hg.out p ho hm
@@ -186,7 +201,21 @@ theorem ghost (T : TEnd c x ps a j s e cpu win m1 m1' σ' g') {ps' : PS} {a' : A
         have := hg.disp p hp
         rw [T.gm (T.ownM this)]; exact this
       free := fun p hn ↦ ?_
-      dirty := fun i hi ↦ by rw [T.dirty] at hi; exact hdirty i hi }
+      dirty := fun i hi ↦ by rw [T.dirty] at hi; exact hdirty i hi
+      cls := fun p hs ↦ ?_ }
+  rotate_left
+  · cases hx : x.1.1.mem.get? p with
+    | some v =>
+      have hm : (x.1.1.mem.get? p).isSome := by rw [hx]; rfl
+      rw [T.gm hm, hlock, hws]
+      exact hg.cls p hm
+    | none =>
+      rw [T.ownNew hx hs]
+      refine ⟨fun e ↦ (by cases e), fun _ _ _ hl ↦ ?_⟩
+      rw [hlock] at hl
+      rcases hj with hj | rfl
+      · rw [hj] at hl; cases hl
+      · rfl
   have hx : x.1.1.mem.get? p = Option.none := by
     cases hx : x.1.1.mem.get? p with
     | none => rfl

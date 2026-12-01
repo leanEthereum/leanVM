@@ -61,6 +61,8 @@ theorem RelP.wEnd {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     (hdirty : g'.dirty = x.1.2.dirty)
     (hown : ∀ p, g'.own p ≠ x.1.2.own p → m1.dmem.get? p = Option.none ∧ (m1'.dmem.get? p).isSome ∧
       x.1.1.mem.get? p = Option.none ∧ g'.own p = .thread d.tid)
+    (hvm : ∀ p, privOf c.F c.m0 t.cpu p → (m1.dmem.get? p).isSome → m1.dmem.get? p = x.1.1.mem.get? p)
+    (hnew : ∀ p, m1.dmem.get? p = Option.none → (m1'.dmem.get? p).isSome → g'.own p = .thread d.tid)
     (hst' : t'.status = .run) (hfr : wFr c.toEnv d (locOf σ' g' d.tid t'))
     (hgoal : wGoal c d (seenOf a.pub w) .observe 55 (locOf σ' g' d.tid t')) :
     RelP c ((σ', g'), setB x.2 d.tid false) (wEndPS ps k w s e) (wEndAux a k s e m1 m1')
@@ -91,7 +93,7 @@ theorem RelP.wEnd {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
         · exact h.ghost.held _ (s, e) p hheld ho hm
         · exact h.ghost.wk d hdm p (hwin p hw')
       view := hview, post := hpost, domm := hdomm, dom2 := hdom2, live := hlive, mem1 := hmem1, mem2 := hmem2
-      dirty := hdirty, own := hown }
+      dirty := hdirty, own := hown, vm := hvm, newOwn := hnew }
   have hthrj : σ'.threads d.tid = some t' := by rw [hthr]; simp [setThread]
   have hthr' : ∀ k', k' ≠ d.tid → σ'.threads k' = x.1.1.threads k' := fun k' hk ↦ by
     rw [hthr]; simp [setThread, hk]
@@ -108,7 +110,8 @@ theorem RelP.wEnd {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f :
     rw [countP_set hw (p := fun w ↦ wClaim w.ph) (by simp [hph, wClaim])]
   refine
     { words := ?_, len := by simp [h.len], nodup := h.nodup, disp := ?_, wk := ?_, none := ?_
-      budget := ?_, busyD := ?_, busyW := ?_, ghost := T.ghost rfl rfl rfl h.ghost.dirty, hold := ?_
+      budget := ?_, busyD := ?_, busyW := ?_, ghost := T.ghost rfl rfl (.inl (DPh.locked_of_post hpo)) rfl rfl
+          h.ghost.dirty, hold := ?_
       join := T.join rfl rfl, claimB := ?_, ctrLt := h.ctrLt, ctr := ?_, mapped := T.mapped, frame := T.frame
       apartW := T.apartW rfl rfl, newW := h.newW, wOut := h.wOut, outKeep := T.outKeep rfl, wStk := h.wStk
       wOwn := fun k' d' w' hd' hw' hwk' p ho ↦ by

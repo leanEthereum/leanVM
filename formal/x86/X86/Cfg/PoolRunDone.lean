@@ -75,7 +75,8 @@ theorem done_post {c : Ctx} (hc : CtxOk c) {σ0 : CState} {t0 : Thread} (hm0 : c
     {f : Nat → Option Run} {r : Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) (hd : ps.d = .done)
     (hr : f c.i0 = some r) (hat : r.at)
     (hwo : ∀ d ∈ a.ws, ∀ p, x.1.2.own p = .thread d.tid → wRegion c.toEnv d p) :
-    DispatchPostA (poolM c.toEnv) c.F c.D σ0 c.i0 t0 x.1.1 ∧ ∀ j, x.2 j = false := by
+    (DispatchPostA (poolM c.toEnv) c.F c.D σ0 c.i0 t0 x.1.1 ∧ IdleP c.toEnv x.1.1 a.ws ps.ws a.pub a.qw) ∧
+      ∀ j, x.2 j = false := by
   have hidle := done_idle hinv h hd
   refine ⟨?_, hidle⟩
   obtain ⟨⟨σ', g⟩, busy⟩ := x
@@ -165,7 +166,7 @@ theorem done_post {c : Ctx} (hc : CtxOk c) {σ0 : CState} {t0 : Thread} (hm0 : c
           · rw [h.ghost.pool p hb] at ho; cases ho
           · rw [h.ghost.num p hn] at ho; cases ho
           · rw [h.ghost.wk d' hd'' p hp'] at ho; exact Owner.thread.inj ho }
-  refine ⟨t', ht', by rw [hst', hd]; rfl, ?_, ?_, ?_, ?_, ⟨_, _, _, _, hIdle⟩, ?_, ?_, ?_⟩
+  refine ⟨⟨t', ht', by rw [hst', hd]; rfl, ?_, ?_, ?_, ?_, ⟨_, _, _, _, hIdle⟩, ?_, ?_, ?_⟩, hIdle⟩
   · rw [← hm0]; exact hpc
   · rw [hm0] at hrsp; exact hrsp
   · intro rg hrg
@@ -197,6 +198,19 @@ theorem done_post {c : Ctx} (hc : CtxOk c) {σ0 : CState} {t0 : Thread} (hm0 : c
     · exact hn (.inr (.inr (.inl (.inr (.inl ⟨t0, hpre.thread, .inl (by rw [hit', hfs0])⟩)))))
     · exact hn (.inr (.inr (.inl (.inr (.inl ⟨t0, hpre.thread, .inr (by rw [← hfs0]; exact her)⟩)))))
     · exact hn (.inr (.inr (.inr (usesFn_of_idle hIdle hd' hw))))
+
+
+/-- **The owners at `done`** are those between dispatches, for the workers `a.ws`. -/
+theorem RelP.entryOwn_done {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run} (h : RelP c x ps a f)
+    (hd : ps.d = .done) : EntryOwn c.toEnv x.1.1 x.1.2 a.ws := by
+  have hg := h.ghost
+  refine ⟨fun p hp ↦ ⟨hg.pool p, hg.num p, fun d hd' hw ↦ hg.wk d hd' p hw,
+    fun hb hn hw ↦ (hg.cls p hp).2 hb hn hw (by rw [hd]; rfl)⟩, hg.free, fun j ↦ ?_⟩
+  cases e : x.1.2.dirty j
+  · rfl
+  · have := (hg.dirty j e).2.1
+    rw [hd] at this
+    cases this
 
 end
 

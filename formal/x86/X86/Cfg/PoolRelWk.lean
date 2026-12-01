@@ -80,8 +80,8 @@ theorem RelP.wOwnD {c : Ctx} {x : DState} {ps : PS} {a : Aux} {f : Nat → Optio
 omit [Host] in
 /-- **A step that writes no memory**: its frame. -/
 theorem poolStepA_quiet {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {σ σ' : CState} {g : Ghost}
-    (hm : σ'.mem = σ.mem) (hlive : σ'.live = σ.live) (hro : RoOwn F m0 g)
-    (hfree : ∀ p, σ.mem.get? p = none → g.own p = .free) : PoolStepA F m0 U (σ, g) (σ', g) :=
+    (hm : σ'.mem = σ.mem) (hlive : σ'.live = σ.live) {b : Nat → Bool} (hro : RoOwnB F m0 b g)
+    (hfree : ∀ p, σ.mem.get? p = none → g.own p = .free) : PoolStepA F m0 U b (σ, g) (σ', g) :=
   poolStepA_site (fun p hp ↦ absurd (by rw [hm]) hp) hro hlive (fun p hn ↦ hfree p (hm ▸ hn))
 
 /-- **A worker's quiet action**: from its site, the shared state kept, its control point `w'` outside its drain with
@@ -110,7 +110,7 @@ theorem wk_quiet {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : 
     (.inr ⟨d, hdm, rfl, rfl⟩) rfl rfl rfl
     (fun p hp ↦ absurd (by rw [hσm]) hp) (fun p ↦ by rw [hσm]) (fun _ _ _ ↦ Iff.rfl) rfl (List.length_set ..) rfl
     rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ (by rw [hσm]; exact words_wk h.words hw hs howes rfl rfl)
-    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl h.ghost.dirty) (hold_wk h.hold hw hd hwk hwk' rfl rfl)
+    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl rfl h.ghost.dirty) (hold_wk h.hold hw hd hwk hwk' rfl rfl)
     ?_ h.ctrLt ?_ (r' := ⟨_, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs hev
     (fun he ↦ absurd he hne) ?_ (h.wOwnSet hd hw fun _ ↦ ⟨hwk, fun _ ↦ id⟩))
   · intro k' d' w'' hd' hdj hw''
@@ -168,7 +168,7 @@ theorem site_wSpin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) 
     · rfl
     · exact absurd (h.ghost.dirty _ hdt).1 (h.wk_ne hdm)
   refine w_load he.pw code16 (he.noExt _ hpool) ht hpc' hdirty
-    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) h.words.pub ⟨poolStepA_quiet rfl rfl h.ghost.ro
+    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) h.words.pub ⟨poolStepA_quiet rfl rfl (h.roB hinv h.ghost id)
       h.ghost.free, ?_⟩
   have hv : a.pub % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by decide)
   have hb1 : 1 ≤ b := (hinv.wok w (List.mem_of_getElem? hw)).spin b hph
@@ -211,7 +211,7 @@ theorem site_wCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     · rfl
     · exact absurd (h.ghost.dirty _ hdt).1 (h.wk_ne hdm)
   refine w_load he.pw code35 (he.noExt _ hpool) ht hpc' hdirty
-    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) h.words.pub ⟨poolStepA_quiet rfl rfl h.ghost.ro
+    (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) h.words.pub ⟨poolStepA_quiet rfl rfl (h.roB hinv h.ghost id)
       h.ghost.free, ?_⟩
   have hv : a.pub % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by decide)
   refine wk_quiet hc hinv h hd hw ht hbj (w' := ⟨if w.cur then .inc else .pickup, w.cur⟩)

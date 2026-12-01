@@ -38,7 +38,7 @@ attribute [local instance] X86.NonVacuity.codeXHost X86.NonVacuity.pool
 theorem room_of (bs : List UInt8) (hn : bs.length ≤ 2 ^ 32) :
     ∃ p : MachineData × BitVec 64, X86.Code.ImageLoaded p.1 ∧ Mapped p.1.dmem p.2 bs.length ∧
       X86.Pilot.ADCallees.bytesAt p.1.dmem p.2 bs.length = bs := by
-  obtain ⟨ha, hin, -⟩ := X86.Pilot.EndGate.args_gate (fvTarget []) rfl
+  obtain ⟨ha, hin, -⟩ := X86.Pilot.EndGate.args_gate (fvTarget []) rfl rfl
     (by show ([] : List UInt8).length ≤ _; simp) bs hn 0 (by simp)
   have hl : (reg (X86.Pilot.EndGate.gateState (fvTarget []).guestBytes bs 0) .rcx).toNat = bs.length := by
     have := congrArg List.length hin

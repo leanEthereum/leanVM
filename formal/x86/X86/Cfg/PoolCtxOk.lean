@@ -10,8 +10,8 @@ public import X86.Cfg.PoolRunCode
 `DispatchPre` and the idle pool (`NUM_THREADS`'s value). `poolCode2R_of`: the pool's obligation with these hypotheses
 in place of `CtxOk`, `PoolSegs` from every context meeting `CtxOk` (stage 3).
 
-`idleP_start`: the idle pool at the start of a run (only the main thread, `POOL`'s idle bytes and `published` zero,
-`started` clear). `wk_win`: a worker's bytes miss the dispatcher's stack window.
+`idleP_start`: the idle pool at the start of a run (only the main thread, `POOL`'s idle bytes zero).
+`wk_win`: a worker's bytes miss the dispatcher's stack window.
 -/
 
 namespace X86.Conc.Rel
@@ -95,7 +95,7 @@ theorem poolCode2R_of {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat}
     (hok : ProgStoresOk) (hf : FamCtx e F D)
     (hent : ∀ σ t, DispatchPre (poolM e) F D σ e.i0 t → EntryCtx F D (dstate σ t) ∧ StaticsCtx e F D σ t)
     (hseg : ∀ c : Ctx, c.toEnv = e → CtxOk c → PoolSegs c) :
-    PoolCode2R (poolM e) (poolO e O2) e.errno D F (entryG e F R0) :=
+    PoolCode2R (poolM e) (poolO e O2) e.errno D F (entryG e F R0) (IdleOwn e) :=
   poolCode2R he hX hok (fun σ t ws _ _ _ _ hpre _ hTl hT32 ↦
     have hc := ctxOk_of hf hpre (hent σ t hpre).1 (hent σ t hpre).2 ws hTl hT32
     ⟨hc, hseg _ rfl hc⟩)
@@ -117,12 +117,11 @@ theorem wordIs_zero {m : DataMem} {off : Int64} {n : Nat} (hn : n = 1 ∨ n = 4 
   rcases hn with rfl | rfl | rfl <;> decide
 
 /-- **The idle pool at the start of a run**: the main thread alone and running with `IN_TASK` clear, `POOL`'s idle
-bytes (`panic`, the lock, `sleeping`, `running`, `started`) and `published` zero, `counter` readable, `NUM_THREADS` a
-count of at most `2^32`. `hpub` is the end statement's missing fact (`published` is not among `poolIdleOff`). -/
+bytes (`panic`, the lock, `published`, `sleeping`, `running`, `started`) zero, `counter` readable, `NUM_THREADS` a
+count of at most `2^32`. -/
 theorem idleP_start {e : Env} {σ : CState} {t : Thread} (ht : σ.threads e.i0 = some t) (hrun : t.status = .run)
     (hit : σ.mem.get? (inTaskOf t.fs) = some 0) (hnone : ∀ j, j ≠ e.i0 → σ.threads j = none)
     (hidle : ∀ i, poolIdleOff i → σ.mem.get? (poolAddr + BitVec.ofNat 64 i) = some 0)
-    (hpub : ∀ i < 4, σ.mem.get? (poolAddr + BitVec.ofNat 64 (0x34 + i)) = some 0)
     (hctr : ∃ v, v < 2 ^ 64 ∧ wordIs σ.mem 32 8 v) {T : Nat} (hT : T ≤ 2 ^ 32)
     (hnum : Mem.loadInt σ.mem numThreadsAddr 8 = some (T : Int)) (qw : Nat → Nat) :
     IdleP e σ [] [] 0 qw := by
@@ -140,18 +139,18 @@ theorem idleP_start {e : Env} {σ : CState} {t : Thread} (ht : σ.threads e.i0 =
     { len := rfl
       nodup := List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩
       lock := wordIs_zero (off := Int64.ofNat 48) (.inr (.inl rfl))
-        (hz 48 4 (by decide) fun i hi ↦ .inl (by omega))
-      pubW := wordIs_zero (off := Int64.ofNat 52) (.inr (.inl rfl)) fun i hi ↦ by
-        rw [hpa 52 i (by decide)]; exact hpub i hi
+        (hz 48 4 (by decide) fun i hi ↦ by unfold poolIdleOff; omega)
+      pubW := wordIs_zero (off := Int64.ofNat 52) (.inr (.inl rfl))
+        (hz 52 4 (by decide) fun i hi ↦ by unfold poolIdleOff; omega)
       sleeping := wordIs_zero (off := Int64.ofNat 56) (.inr (.inl rfl))
-        (hz 56 4 (by decide) fun i hi ↦ .inr (by omega))
+        (hz 56 4 (by decide) fun i hi ↦ by unfold poolIdleOff; omega)
       running := wordIs_zero (off := Int64.ofNat 60) (.inr (.inl rfl))
-        (hz 60 4 (by decide) fun i hi ↦ .inr (by omega))
+        (hz 60 4 (by decide) fun i hi ↦ by unfold poolIdleOff; omega)
       panic := wordIs_zero (off := Int64.ofNat 40) (.inr (.inr rfl))
-        (hz 40 8 (by decide) fun i hi ↦ .inl (by omega))
+        (hz 40 8 (by decide) fun i hi ↦ by unfold poolIdleOff; omega)
       counter := hctr
       num := ⟨T, false, hT, hnum, wordIs_zero (off := Int64.ofNat 64) (.inl rfl)
-        (hz 64 1 (by decide) fun i hi ↦ .inr (by omega)), fun h ↦ (by cases h), fun _ ↦ ⟨rfl, rfl⟩⟩
+        (hz 64 1 (by decide) fun i hi ↦ by unfold poolIdleOff; omega), fun h ↦ (by cases h), fun _ ↦ ⟨rfl, rfl⟩⟩
       main := ⟨t, ht, hrun, hit, fun _ h ↦ by cases h⟩
       wks := fun k d w hk ↦ by simp at hk
       none := fun j hj _ ↦ hnone j hj

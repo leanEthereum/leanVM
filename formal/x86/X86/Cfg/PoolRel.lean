@@ -14,10 +14,12 @@ each thread's position, the ranges each thread holds, the run of each range done
 * **Words** (`Words`): the pool's words are the protocol's (`counter`, the lock, `sleeping`, `running`, `started`,
   `published`, the job when current), except inside `publish`, where the dispatcher's position says which of its
   stores (the job, `counter = 0`, `running = T - 1`) are done; the panic slot null; `NUM_THREADS` is `T`.
-* **Ghost** (`GhostOk`): the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`, the outputs the dispatcher's
-  outside `publish`..`release` and else `shared` or held by the thread that claimed their range (`hold`); each
-  worker's stack and TLS its own, the dispatcher's window, `IN_TASK` and `errno` its own; unmapped bytes `free`; only
-  the dispatcher dirty, inside `publish` past the load of `started`.
+* **Ghost** (`GhostOk`): the pool's bytes `shared`, `NUM_THREADS` `ro`, the inputs (`movIn`) `ro` while the
+  dispatcher holds the lock and else its own, the outputs the dispatcher's outside `publish`..`release` and else
+  `shared` or held by the thread that claimed their range (`hold`); each worker's stack and TLS its own, the
+  dispatcher's window, `IN_TASK` and `errno` its own; unmapped bytes `free`, no byte of data memory `free`, and outside
+  the lock every other one the dispatcher's (`cls`); only the dispatcher dirty, inside `publish` past the load of
+  `started`.
 * **Threads**: the dispatcher and the workers in spawn order, no other; each running, or blocked in the futex wait
   its control point is; the budget the sum of their spurious wake-ups; per thread a pending run (`RunOk`: its local
   state, the site of its control point and position, a derivation reaching it) unless it is inside a task (busy).
@@ -29,8 +31,9 @@ each thread's position, the ranges each thread holds, the run of each range done
   workers own bytes (`ownT`).
 * **Counts**: a claimed batch is at most 4096, and `counter` plus 4096 per pending claim stays within `n + 4096 T`.
 
-`PoolModel` (`poolM`): the idle pool (`IdleP`, ghost-free: each worker current, idle, at a site or on a run over its
-own bytes), its bytes (`usesOf`). The entry ghost (`entryG`). The measure (`stut`, `ltM`) and the invariant
+`IdleOwn`: the idle pool with the owners between dispatches (`EntryOwn`), the ghost a dispatch starts from and returns
+with. `PoolModel` (`poolM`): the idle pool (`IdleP`, ghost-free: each worker current, idle, at a site or on a run
+over its own bytes), its bytes (`usesOf`). The entry ghost (`entryG`). The measure (`stut`, `ltM`) and the invariant
 `eventually_runs` takes (`I`).
 -/
 
@@ -108,11 +111,16 @@ structure Words (c : Ctx) (ps : PS) (a : Aux) (m : DataMem) : Prop where
   num : Mem.loadInt m numThreadsAddr 8 = some (c.T : Int)
   unpub : ps.started = false → a.pub % 2 ^ 32 = 0
 
+/-- **The inputs that change owner**: inputs that were data memory at the entry, outside `NUM_THREADS`. -/
+def movIn (c : Ctx) (p : BitVec 64) : Prop :=
+  c.F.ro c.m0 p ∧ (c.m0.dmem.get? p).isSome ∧ ¬ InRange numThreadsAddr 8 p
+
 /-- **The ownership ghost.** -/
 structure GhostOk (c : Ctx) (ps : PS) (a : Aux) (σ : CState) (g : Ghost) : Prop where
   pool : ∀ p, poolB p → g.own p = .shared
   num : ∀ p, InRange numThreadsAddr 8 p → g.own p = .ro
-  ro : RoOwn c.F c.m0 g
+  /-- The inputs `ro` while the dispatcher holds the lock, else its own. -/
+  ro : ∀ p, movIn c p → g.own p = if ps.d.locked then .ro else .thread c.i0
   out : ∀ p, c.F.out 0 c.F.n c.m0 p → (σ.mem.get? p).isSome →
     (ps.d.post = true → g.own p = .shared ∨ ∃ j r, r ∈ a.hold j ∧ c.F.out r.1 r.2 c.m0 p ∧ g.own p = .thread j) ∧
     (ps.d.post = false → g.own p = .thread c.i0)
@@ -121,6 +129,10 @@ structure GhostOk (c : Ctx) (ps : PS) (a : Aux) (σ : CState) (g : Ghost) : Prop
   disp : ∀ p, dRegion c p → g.own p = .thread c.i0
   free : ∀ p, σ.mem.get? p = none → g.own p = .free
   dirty : ∀ j, g.dirty j = true → j = c.i0 ∧ ps.d = .publish ∧ a.qd ≠ 34
+  /-- No byte of data memory `free`; outside the lock, every one off the pool's words, `NUM_THREADS` and the workers'
+  bytes the dispatcher's. -/
+  cls : ∀ p, (σ.mem.get? p).isSome → g.own p ≠ .free ∧ (¬ poolB p → ¬ InRange numThreadsAddr 8 p →
+    (∀ d ∈ a.ws, ¬ wRegion c.toEnv d p) → ps.d.locked = false → g.own p = .thread c.i0)
 
 /-- **The ranges the threads hold**: claimed and not yet given back; a pending task's among its thread's. -/
 structure HoldOk (c : Ctx) (ps : PS) (a : Aux) : Prop where
@@ -262,20 +274,23 @@ def poolM (e : Env) : PoolModel where
   Inv σ := ∃ ws wk pub qw, IdleP e σ ws wk pub qw
   uses := usesFn e
 
-/-- **The entry ghost's owners** for the workers `ws`: the pool's bytes `shared`, `NUM_THREADS` and the inputs `ro`,
-each worker's bytes its own, every other mapped byte the caller's, unmapped bytes `free`, no thread dirty. -/
-def EntryOwn (e : Env) (F : TaskFamily) (σ : CState) (t : Thread) (g : Ghost) (ws : List WkD) : Prop :=
+/-- **The owners between dispatches** for the workers `ws`: the pool's bytes `shared`, `NUM_THREADS` `ro`, each
+worker's bytes its own, every other mapped byte the main thread's, unmapped bytes `free`, no thread dirty. -/
+def EntryOwn (e : Env) (σ : CState) (g : Ghost) (ws : List WkD) : Prop :=
   (∀ p, (σ.mem.get? p).isSome → (poolB p → g.own p = .shared) ∧ (InRange numThreadsAddr 8 p → g.own p = .ro) ∧
-    (F.ro (dstate σ t) p → g.own p = .ro) ∧ (∀ d ∈ ws, wRegion e d p → g.own p = .thread d.tid) ∧
-    (¬ poolB p → ¬ InRange numThreadsAddr 8 p → ¬ F.ro (dstate σ t) p → (∀ d ∈ ws, ¬ wRegion e d p) →
-      g.own p = .thread e.i0)) ∧
+    (∀ d ∈ ws, wRegion e d p → g.own p = .thread d.tid) ∧
+    (¬ poolB p → ¬ InRange numThreadsAddr 8 p → (∀ d ∈ ws, ¬ wRegion e d p) → g.own p = .thread e.i0)) ∧
   (∀ p, σ.mem.get? p = none → g.own p = .free) ∧ ∀ j, g.dirty j = false
+
+/-- **The pool between dispatches with its owners**: idle, and the owners between dispatches. -/
+def IdleOwn (e : Env) (σ : CState) (g : Ghost) : Prop :=
+  ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧ EntryOwn e σ g ws
 
 /-- **The entry ghost** for the family `F` and the entry registry `R0`: an idle shape whose workers own exactly their
 mapped bytes (`EntryOwn`); no zero-sized block, the registry `R0` at the footprint. -/
 def entryG (e : Env) (F : TaskFamily) (R0 : MachineData → BitVec 64 → Option Nat) (σ : CState) (t : Thread)
     (g : Ghost) : Prop :=
-  ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧ EntryOwn e F σ t g ws ∧ (∀ q, σ.live q ≠ some 0) ∧
+  ∃ ws wk pub qw, IdleP e σ ws wk pub qw ∧ EntryOwn e σ g ws ∧ (∀ q, σ.live q ≠ some 0) ∧
     ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
 
 end

@@ -61,7 +61,8 @@ theorem RelR.rx_fresh (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {j : N
 theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.dpre m0)
     (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat} {ta : Thread}
     (hk : pf k = none) (hta : x.1.1.threads k = some ta) (hrun : ta.status = .run) (hpc : ta.pc = F.fn)
-    {P : DState → Prop} (hes : ErrnoStart errno F m0 x k ta) (hst : TileStartD F m0 x k ta P) :
+    {P : DState → Prop} (hes : ErrnoStart errno F m0 x k ta) (hra : RoAcc F m0 x.1.2 k)
+    (hst : TileStartD F m0 x k ta P) :
     ∃ x' y, P x' ∧ RelR stack ext errno F m0 R0 x' σr gr (upd pf k (some y)) (max N (k + 1)) ∧ x'.1 = x.1 := by
   obtain ⟨hlt, hle, hview, hown, hdirty, hP⟩ := hst
   have hn := hrel.thr k hk
@@ -97,8 +98,9 @@ theorem startR (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) (hd : F.
     rw [h1] at h2; cases h2
   have hheld : ∀ p, heldR F m0 y p → privR F m0 y p := fun p h ↦ h.resolve_right (hnf p)
   refine ⟨(x.1, setB x.2 k true), y, hP, ⟨fun j hj ↦ ?_, fun j ↦ ?_, fun j hj ↦ ?_, fun j a ha ↦ ?_,
-    fun p hno hne ↦ ?_, fun r ↦ ?_, fun p ↦ ?_, hrel.dirty, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_, hrel.ufree,
-    hrel.nozero, fun j a p k' ha hf ↦ ?_, hrel.entry, fun j a ha p hp ↦ ?_,
+    fun p hno hne ↦ ?_, fun r ↦ ?_, fun p ↦ ?_, hrel.dirty, hrel.ro,
+    fun j hj ↦ if hjk : j = k then by subst hjk; exact hra else hrel.roOwn j (by simpa [setB, hjk] using hj),
+    fun j a ha ↦ ?_, hrel.ufree, hrel.nozero, fun j a p k' ha hf ↦ ?_, hrel.entry, fun j a ha p hp ↦ ?_,
     fun j a ha ↦ ?_, fun j a ha p he ↦ ?_⟩, rfl⟩
   · have hjk : j ≠ k := by omega
     rw [upd_ne _ _ hjk]; exact hrel.bound j (by omega)

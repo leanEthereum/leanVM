@@ -61,7 +61,7 @@ theorem poolExtR0 {O : Oracle} (hrel : RelR stack ext errno F m0 R0 x σr gr pf 
     (hloc : ∀ σ2, Unseen3 x.1.2 k x.1.1 σ2 → LocalCall3 O a σ2 x.1.2 k)
     (hex : ∀ σ', O.call a k x.1.1 σ' →
       (∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → x.1.2.own p = .thread k ∨ x.1.1.mem[p]? = none) ∧
-      ∃ g', ownFrame x.1.1 x.1.2 g' k ∧ PoolStepA F m0 U x.1 (σ', g') ∧ P ((σ', g'), x.2)) :
+      ∃ g', ownFrame x.1.1 x.1.2 g' k ∧ PoolStepA F m0 U x.2 x.1 (σ', g') ∧ P ((σ', g'), x.2)) :
     ((∃ σr', O.call a k σr σr') ∧ ∀ σr', O.call a k σr σr' →
       (∀ p, σr'.mem[p]? ≠ σr.mem[p]? → gr.own p = .thread k ∨ σr.mem[p]? = none) ∧
       ∃ g', ownFrame σr gr g' k ∧ Q (σr', g')) ∧ LocalCall3 O a σr gr k := by

@@ -60,7 +60,8 @@ theorem site_dLocal {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx
     {U : BitVec 64 → Prop} (hU : ∀ p, dW c p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux}
     {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {r : Run} (hr : f c.i0 = some r)
     (hat : r.at) {ps' : PS} {q' : Nat} (hact : Act c.F.n c.T ps .disp ps') (hpre : ps.d.post = false)
-    (hpre' : ps'.d.post = false) (hnp : ps.d ≠ .publish) (hws : ps'.ws = ps.ws) (hdone : ps'.done = ps.done)
+    (hpre' : ps'.d.post = false) (hlock : ps'.d.locked = ps.d.locked) (hnp : ps.d ≠ .publish) (hws : ps'.ws = ps.ws)
+        (hdone : ps'.done = ps.done)
     (hbud : ps'.budget = ps.budget) (hctr : ps'.counter = ps.counter) (hst : dStatus ps'.d = dStatus ps.d)
     (hwords : ∀ m, Words c ps a m → Words c ps' { a with qd := q' } m)
     (hl : ∀ s, dMap c s → dGoal c ps.d a.qd s →
@@ -117,7 +118,7 @@ theorem site_dLocal {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx
       s0.pc⟩)
     (g' := x.1.2) (ps' := ps') (a' := { a with qd := q' }) rfl rfl rfl (fun p hp ↦ .inr (hmem p hp)) hdom'
     (fun _ _ _ ↦ Iff.rfl) rfl hws hdone rfl hbud rfl rfl (words_congr (hwords _ h.words) hpoolE hnumE)
-    (ghost_same h.ghost rfl hdom' (hpre'.trans hpre.symm) rfl rfl fun j hj ↦
+    (ghost_same h.ghost rfl hdom' (hpre'.trans hpre.symm) hlock rfl rfl fun j hj ↦
       absurd (h.ghost.dirty j hj).2.1 hnp)
     { sub := fun j r hr ↦ by rw [hnil j] at hr; cases hr
       pre := fun _ j ↦ hnil j
@@ -134,7 +135,7 @@ theorem site_dLocal {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx
       · rw [hws] at hb; exact h.claimB b (.inr hb))
     (by rw [hctr]; exact h.ctrLt) (fun hp ↦ by rw [hpre'] at hp; cases hp) (by rw [hst]; exact hst0)
     (by rw [locOf_after hdom]; exact hm)
-  refine ⟨⟨fun p hp ↦ ?_, h.ghost.ro, rfl, fun p k hp hk ↦ ⟨?_, hk⟩⟩, I_act hinv hact hrel⟩
+  refine ⟨⟨fun p hp ↦ ?_, (h.roB hinv h.ghost id), rfl, fun p k hp hk ↦ ⟨?_, hk⟩⟩, I_act hinv hact hrel⟩
   · refine Classical.byContradiction fun hne ↦ hp ?_
     exact hU p (hval p hne).2
   · have := hdom' p
@@ -158,7 +159,7 @@ theorem site_dInline0 {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTra
   have hD := hc.D
   refine site_dLocal hX hok hc hU hinv h hr hat (ps' := { ps with d := .done }) (q' := q')
     (by show dNext _ _ _ _; unfold dNext; rw [hd]; simp only [hn0, ite_true])
-    (by rw [hd]; rfl) rfl hnp rfl rfl rfl rfl (by rw [hd]; rfl)
+    (by rw [hd]; rfl) rfl (by rw [hd]; rfl) hnp rfl rfl rfl rfl (by rw [hd]; rfl)
     (fun m hw ↦ words_quiet (ps' := { ps with d := .done }) hw hnp hnp' rfl rfl rfl rfl rfl q') fun s hm hg ↦ ?_
   rw [hd] at hg
   obtain ⟨hB, hg⟩ := hg

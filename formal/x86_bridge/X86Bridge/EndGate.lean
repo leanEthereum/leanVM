@@ -27,7 +27,7 @@ theorem fvProve_nil (cap : ℕ) : LeanVM.FvEntry.fvProve [] cap = .error .decode
 theorem fvPre_satisfiable (guestBytes : List UInt8) (hg : guestBytes.length ≤ 2 ^ 32) :
     ∃ (_ : XHost) (_ : AllocModel), Host.prog = X86.Code.prog ∧ Alloc.Libc ∧ ∃ m : MachineData,
       PreS (fvTarget guestBytes) stackBytes m :=
-  X86.Pilot.EndGate.pre_satisfiable (fvTarget guestBytes) rfl hg [] (by simp) 0 (by simp) fun h =>
+  X86.Pilot.EndGate.pre_satisfiable (fvTarget guestBytes) rfl rfl hg [] (by simp) 0 (by simp) fun h =>
     LeanVM.FvEntry.FvError.noConfusion (Except.error.inj ((fvProve_nil 0).symm.trans h))
 
 end X86Bridge

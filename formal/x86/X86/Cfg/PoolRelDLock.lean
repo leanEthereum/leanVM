@@ -1,6 +1,6 @@
 module
 
-public import X86.Cfg.PoolRelDEntry
+public import X86.Cfg.PoolRelDBase
 
 /-!
 # The dispatchers' lock
@@ -58,6 +58,40 @@ theorem words_lock {c : Ctx} {ps ps' : PS} {a a' : Aux} {m : DataMem} {g : Ghost
       num := num_store (by decide) hpool hnum (by decide) h.num
       unpub := fun e ↦ by rw [hpub]; exact h.unpub (hst ▸ e) }
 
+/-- **The ghost after the lock's acquisition**: the inputs `movIn`, the dispatcher's outside the lock, become `ro`. -/
+theorem ghost_lockAcq {c : Ctx} (hc : CtxOk c) {ps ps' : PS} {a a' : Aux} {σ σ' : CState} {g : Ghost}
+    (h : GhostOk c ps a σ g) (hl : ps.d.locked = false) (hl' : ps'.d.locked = true) (hpo : ps.d.post = false)
+    (hpo' : ps'.d.post = false) (hdom : ∀ p, (σ'.mem.get? p).isSome = (σ.mem.get? p).isSome) (hhold : a'.hold = a.hold)
+    (hws : a'.ws = a.ws) (hne : ∀ d ∈ a.ws, d.tid ≠ c.i0) (hdr : ∀ p, dRegion c p → ¬ c.F.ro c.m0 p)
+    (hmap : ∀ p, movIn c p → (σ.mem.get? p).isSome) (hnil : ∀ j, a.hold j = [])
+    (hdirty : ∀ j, g.dirty j = true → j = c.i0) : GhostOk c ps' a' σ' (moveG g c.i0 (movIn c) .ro) := by
+  have hi0 : ∀ p, movIn c p → g.own p = .thread c.i0 := fun p hp ↦ by rw [h.ro p hp, hl]; rfl
+  have hk : ∀ p, ¬ movIn c p → (moveG g c.i0 (movIn c) .ro).own p = g.own p := fun p hp ↦ moveG_own_not hp
+  have hnm : ∀ p, g.own p ≠ .thread c.i0 → ¬ movIn c p := fun p hn hp ↦ hn (hi0 p hp)
+  have hs : ∀ p, (σ'.mem.get? p).isSome → (σ.mem.get? p).isSome := fun p hp ↦ hdom p ▸ hp
+  refine
+    { pool := fun p hb ↦ by
+        rw [hk p (hnm p (by rw [h.pool p hb]; exact fun e ↦ by cases e))]; exact h.pool p hb
+      num := fun p hn ↦ by rw [hk p fun hp ↦ hp.2.2 hn]; exact h.num p hn
+      ro := fun p hp ↦ by rw [moveG_own_of hp, hl']; rfl
+      out := fun p ho hs' ↦ ⟨fun e ↦ (by rw [hpo'] at e; cases e),
+        fun _ ↦ (hk p fun hp ↦ hc.outRo p ho hp.1).trans ((h.out p ho (hs p hs')).2 hpo)⟩
+      held := fun j r p hr ↦ by rw [hhold, hnil j] at hr; cases hr
+      wk := fun d hd p hw ↦ by
+        rw [hws] at hd
+        have e := h.wk d hd p hw
+        rw [hk p (hnm p (by rw [e]; exact fun e' ↦ hne d hd (Owner.thread.inj e')))]; exact e
+      disp := fun p hp ↦ by rw [hk p fun hm ↦ hdr p hp hm.1]; exact h.disp p hp
+      free := fun p hn ↦ ?_
+      dirty := fun j hj ↦ ?_
+      cls := h.clsL hl' hs fun p hn ↦ moveG_nfree (fun e ↦ by cases e) hn }
+  · have hn0 : σ.mem.get? p = none := Option.not_isSome_iff_eq_none.mp (by rw [← hdom p, hn]; simp)
+    rw [hk p fun hm ↦ by have := hmap p hm; rw [hn0] at this; cases this]
+    exact h.free p hn0
+  · by_cases e : j = c.i0
+    · simp [moveG, e] at hj
+    · exact absurd (hdirty j (by simpa [moveG, e] using hj)) e
+
 /-- **The lock's acquisition** (directive 31). -/
 theorem site_dLockAcq {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
     (hU : ∀ p, poolB p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
@@ -89,8 +123,9 @@ theorem site_dLockAcq {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
     have : t.cpu.regs.get64 .rcx = 1#64 := hrcx
     rw [this]
     rfl
+  have hi0 : ∀ q, movIn c q → x.1.2.own q = .thread c.i0 := fun q hq ↦ by rw [h.ghost.ro q hq, hph]; rfl
   refine d_lockAcq he.pd (he.noExt _ hpool) ht hpc' (fun q hq ↦ h.ghost.pool q (poolB_of hq (by decide))) hlw
-    (fun _ fl hzf ↦ ?_) (fun hne ↦ absurd hrax' hne)
+    (A := movIn c) hi0 (fun _ fl hzf ↦ ?_) (fun hne ↦ absurd hrax' hne)
   have hσm : ∀ p, ¬ poolB p → (Mem.storeInt x.1.1.mem (poolA 48) 4
       (t.cpu.regs.get (.low .rcx .W32)).toInt).get? p = x.1.1.mem.get? p :=
     fun p hp ↦ get_store_pool (by decide) (by decide) hp
@@ -99,43 +134,45 @@ theorem site_dLockAcq {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
   have hchg : ∀ p, (Mem.storeInt x.1.1.mem (poolA 48) 4
       (t.cpu.regs.get (.low .rcx .W32)).toInt)[p]? ≠ x.1.1.mem[p]? → poolB p :=
     fun p hp ↦ poolB_store (o := 48) (n := 4) (by decide) (by decide) hp
-  have hown := moveG_none_own x.1.2 c.i0 .shared
   have hnp : ps.d ≠ .publish := by rw [hph]; decide
-  have hgh : GhostOk c { ps with lock := 1, d := if ps.started then .publish else .spawn (c.T - 1) }
-      { a with qd := 34 } (x.1.1.after c.i0 t ⟨{ t.cpu with
+  have hdr : ∀ p, dRegion c p → ¬ c.F.ro c.m0 p := fun p hp hr ↦ by
+    rcases hp with hw | hit | her
+    · exact hc.winApart p hw (.inl hr)
+    · exact (h.wOut p (.inl (.inr (.inl hit)))).1 hr
+    · exact (h.wOut p (.inl (.inr (.inr her)))).1 hr
+  have hgh := ghost_lockAcq (ps' := { ps with lock := 1, d := if ps.started then .publish else .spawn (c.T - 1) })
+    (a' := { a with qd := 34 }) (σ' := x.1.1.after c.i0 t ⟨{ t.cpu with
         status := fl
         dmem := Mem.storeInt x.1.1.mem (poolA 48) 4 (t.cpu.regs.get (.low .rcx .W32)).toInt },
-        Host.addrOf (c.kd + 31 + 1)⟩) (moveG x.1.2 c.i0 (fun _ ↦ False) .shared) :=
-    ghost_same h.ghost hown hdom (by rw [hph]; split <;> rfl) rfl rfl fun j hj ↦ by
-      by_cases e : j = c.i0
-      · simp [moveG, e] at hj
-      · have : x.1.2.dirty j = true := by simpa [moveG, e] using hj
-        exact absurd (h.ghost.dirty j this).2.1 hnp
+        Host.addrOf (c.kd + 31 + 1)⟩) hc h.ghost (by rw [hph]; rfl) (by split <;> rfl) (by rw [hph]; rfl)
+    (by split <;> rfl) hdom rfl rfl (fun d hd ↦ h.wk_ne hd) hdr (fun p hp ↦ h.mapped p hp.2.1)
+    (fun j ↦ h.hold.pre (by rw [hph]; rfl) j) fun j hj ↦ (h.ghost.dirty j hj).1
   refine ⟨poolStepA_site (fun p hp ↦ hU p (hchg p (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) hgh.ro rfl hgh.free, ?_⟩
-  have hloc : locOf (x.1.1.after c.i0 t ⟨{ t.cpu with
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp)))
+    (h.roB hinv hgh fun _ ↦ by split <;> rfl) rfl hgh.free, ?_⟩
+  have hB' := hB.keep (s' := locOf (x.1.1.after c.i0 t ⟨{ t.cpu with
         status := fl
         dmem := Mem.storeInt x.1.1.mem (poolA 48) 4 (t.cpu.regs.get (.low .rcx .W32)).toInt },
-        Host.addrOf (c.kd + 31 + 1)⟩) (moveG x.1.2 c.i0 (fun _ ↦ False) .shared) c.i0
+        Host.addrOf (c.kd + 31 + 1)⟩) (moveG x.1.2 c.i0 (movIn c) .ro) c.i0
       { t with
         cpu := { t.cpu with
           status := fl
           dmem := Mem.storeInt x.1.1.mem (poolA 48) 4 (t.cpu.regs.get (.low .rcx .W32)).toInt }
-        pc := Host.addrOf (c.kd + 31 + 1) } =
-      locOf x.1.1 x.1.2 c.i0 { t with
-        cpu := { t.cpu with
-          status := fl
-          dmem := Mem.storeInt x.1.1.mem (poolA 48) 4 (t.cpu.regs.get (.low .rcx .W32)).toInt }
-        pc := Host.addrOf (c.kd + 31 + 1) } :=
-    locOf_congr _ (fun p hp ↦ by
-      have : ¬ poolB p := fun hb ↦ by rw [h.ghost.pool p hb] at hp; cases hp
-      rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]
-      exact hσm p this) (fun p ↦ by rw [hown])
+        pc := Host.addrOf (c.kd + 31 + 1) }) hc rfl rfl rfl fun p hp ↦ by
+    have hd : dRegion c p := by
+      rcases hp with hp | hp
+      · exact .inl hp
+      · exact .inr (.inl hp)
+    have ho : x.1.2.own p = .thread c.i0 := h.ghost.disp p hd
+    refine locOf_get_eq ho (by rw [moveG_own_not fun hm ↦ hdr p hd hm.1]; exact ho) ?_
+    exact hσm p fun hb ↦ by rw [h.ghost.pool p hb] at ho; cases ho
   refine I_act hinv (i := .disp)
     (ps' := { ps with lock := 1, d := if ps.started then .publish else .spawn (c.T - 1) })
     (by show dNext _ _ _ _; unfold dNext; rw [hph]; exact ⟨hl0, rfl⟩)
-    (h.dstep hc hinv ht hbj (a' := { a with qd := 34 }) (g' := moveG x.1.2 c.i0 (fun _ ↦ False) .shared) rfl rfl rfl
-      (fun p hp ↦ .inl (hchg p hp)) hdom (fun p _ _ ↦ by rw [hown]) rfl rfl rfl rfl rfl rfl rfl ?_ hgh
+    (h.dstep hc hinv ht hbj (a' := { a with qd := 34 }) (g' := moveG x.1.2 c.i0 (movIn c) .ro) rfl rfl rfl
+      (fun p hp ↦ .inl (hchg p hp)) hdom
+      (fun p k hk ↦ moveG_thread (fun q hq e ↦ hk (by rw [hi0 q hq] at e; exact (Owner.thread.inj e).symm))
+        (fun e ↦ by cases e) p) rfl rfl rfl rfl rfl rfl rfl ?_ hgh
       ⟨fun j r hr ↦ (by
         have h1 := h.hold.sub j r hr
         unfold Pool.pend at h1 ⊢
@@ -156,8 +193,8 @@ theorem site_dLockAcq {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
       omega
     · rw [hrcx']
       rfl
-  · rw [hloc]
-    exact hseg _ (h.dMapL hc _) rfl ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ hJ hzf
+  · exact hseg _ (h.dMapD hc (fun p _ ↦ hdom p)
+      (fun p hp ho ↦ by rw [moveG_own_not fun hm ↦ hdr p hp hm.1]; exact ho) _) rfl hB' hJ hzf
 
 end
 

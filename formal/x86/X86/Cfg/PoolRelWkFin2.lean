@@ -74,7 +74,8 @@ theorem ghost_shareB {c : Ctx} {ps : PS} {a : Aux} {σ : CState} {g : Ghost} {j 
   exact
     { pool := fun p hp ↦ by rw [hN p (hno p _ (h.pool p hp) (fun e ↦ by cases e))]; exact h.pool p hp
       num := fun p hp ↦ by rw [hN p (hno p _ (h.num p hp) (fun e ↦ by cases e))]; exact h.num p hp
-      ro := fun p hp hm ↦ by rw [hN p (hno p _ (h.ro p hp hm) (fun e ↦ by cases e))]; exact h.ro p hp hm
+      ro := fun p hp ↦ by
+        rw [hN p (hno p _ (h.ro p hp) (by split <;> intro e <;> cases e <;> exact hj0 rfl))]; exact h.ro p hp
       out := fun p ho hs ↦ by
         by_cases hb : B p
         · exact ⟨fun _ ↦ .inl (hB2 p hb), fun hn ↦ by rw [hpo] at hn; cases hn⟩
@@ -97,7 +98,11 @@ theorem ghost_shareB {c : Ctx} {ps : PS} {a : Aux} {σ : CState} {g : Ghost} {j 
       disp := fun p hp ↦ by
         rw [hN p (hno p _ (h.disp p hp) fun e ↦ hj0 (by cases e; rfl))]; exact h.disp p hp
       free := fun p hn ↦ by rw [hN p (hno p _ (h.free p hn) (fun e ↦ by cases e))]; exact h.free p hn
-      dirty := h.dirty }
+      dirty := h.dirty
+      cls := h.clsL (DPh.locked_of_post hpo) (fun _ h ↦ h) fun p hn ↦ by
+        by_cases hb : B p
+        · rw [hB2 p hb]; exact fun e ↦ by cases e
+        · rw [hN p hb]; exact hn }
 
 /-- **The worker's `fin`** (directive 94). -/
 theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U : BitVec 64 → Prop}
@@ -188,7 +193,8 @@ theorem site_wFin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   have hITo : x.1.2.own (inTaskOf d.fs) = .thread d.tid := h.ghost.wk d hdm _ hITw
   have hITp : ¬ poolB (inTaskOf d.fs) := fun hb ↦ by rw [h.ghost.pool _ hb] at hITo; cases hITo
   refine ⟨poolStepA_site (fun p hp ↦ hU p (hchg p (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) hghost.ro rfl hghost.free, ?_⟩
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) (h.roB hinv hghost id) rfl
+        hghost.free, ?_⟩
   refine I_act hinv (act_wk hw (s' := ps) (by unfold wNext; rw [hph]; exact ⟨rfl, rfl⟩))
     (h.site (a' := a') (g' := moveG x.1.2 d.tid (fun p ↦ A p ∨ B p) .shared) (σ' := x.1.1.after d.tid t ⟨{ t.cpu with
         status := fl

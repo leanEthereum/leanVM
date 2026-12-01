@@ -27,10 +27,11 @@ variable [Host] {stack : Nat} {ext : Int64 → Option AllocFn}
 
 /-- A byte in a busy thread's run that is another thread's under the real ghost is not in its view. -/
 theorem RelR.run_not_own (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N)
-    {j : Nat} {q : PendRun} {ta tr : Thread} (hp : PendA stack ext F m0 R0 x.1.1 σr gr j q ta tr) {k : Nat}
+    {j : Nat} {q : PendRun} {ta tr : Thread} (hj : pf j = some q) (hp : PendA stack ext F m0 R0 x.1.1 σr gr j q ta tr)
+    {k : Nat}
     (hjk : j ≠ k) {p : BitVec 64} (hm : (q.2.1.data.dmem.get? p).isSome) : gr.own p ≠ .thread k := by
   intro ho
-  have ha := (hrel.view hTD hd hp p hm).2
+  have ha := (hrel.view hTD hd hj hp p hm).2
   unfold accOf at ha
   rw [ho] at ha
   rcases ha with h | h | ⟨h, -⟩
@@ -58,7 +59,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext errno) (hTD : TileDisjoi
   obtain ⟨hext, hiff⟩ := hAI tr.pc (by rw [ha]; rfl)
   have hregs : q.2.1.data.regs = tr.cpu.regs := by have e := congrArg MachineData.regs hp.rcpu; exact e.symm
   have hreg : ∀ r, reg q.2.1.data r = reg tr.cpu r := fun r ↦ by simp only [reg, hregs]
-  have hvw := hrel.view hTD hd hp
+  have hvw := hrel.view hTD hd hk hp
   -- the freed block is fresh
   have hblk : ∀ n p, σr.live (reg tr.cpu .rdi) = some n → InRange (reg tr.cpu .rdi) n p →
       (f = .free ∨ f = .realloc) → freshR q p := by
@@ -457,7 +458,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext errno) (hTD : TileDisjoi
     · subst hjk; rw [upd_self] at ha'; cases ha'; exact ⟨ta, t', hpk⟩
     · rw [upd_ne _ _ hjk] at ha'
       obtain ⟨ta', tr'', hp'⟩ := hrel.pend j a ha'
-      have hvw' := hrel.view hTD hd hp'
+      have hvw' := hrel.view hTD hd ha' hp'
       refine ⟨ta', tr'', { hp' with
         htr := by rw [hthr' j hjk]; exact hp'.htr
         priv := fun p hpd ↦ ⟨?_, (hp'.priv p hpd).2.1, ?_⟩
@@ -477,7 +478,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext errno) (hTD : TileDisjoi
         rcases hchg r (fun e ↦ hne (by rw [e]; exact hl)) with h0 | ⟨rfl, hfk⟩
         · have := (hvw' r hm).1; rw [G, h0] at this
           rw [← this] at hm; cases hm
-        · exact hrel.run_not_own hTD hd hp' hjk hm (hp.fresh _ hfk).2.2
+        · exact hrel.run_not_own hTD hd ha' hp' hjk hm (hp.fresh _ hfk).2.2
   · have hnk : ¬ heldR F m0 q' p := hno k q' (upd_self _ _ _)
     have hnj : ∀ j a, j ≠ k → pf j = some a → ¬ heldR F m0 a p := fun j a hjk ha h ↦
       hno j a (by rw [upd_ne _ _ hjk]; exact ha) h

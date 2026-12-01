@@ -7,9 +7,7 @@ public import X86.Cfg.PoolCtxOk
 # The idle pool at the multithreaded statement's entry
 
 `idleP_preMT`: at the entry of the multithreaded end statement (`PreMT`, the main thread alone), the pool is idle
-(`IdleP`, no worker), given `published` zero (`hpub`: the trusted precondition's `poolIdleOff` leaves `published`
-out). `gate_pub`: the gate's machine (`MTGate.gateMachine`) has `published` zero, so the hypothesis is satisfiable
-together with every hypothesis of the statement (`MTGate.mt_hyps`'s witness).
+(`IdleP`, no worker).
 -/
 
 namespace X86.Pilot.PoolGate
@@ -49,11 +47,10 @@ theorem loadInt_nat {d : DataMem} {a : BitVec 64} {n : Nat} (hn : n ≤ 8)
 
 variable [AllocModel]
 
-/-- **The idle pool at the multithreaded statement's entry**, the main thread `t` alone, `published` zero. -/
+/-- **The idle pool at the multithreaded statement's entry**, the main thread `t` alone. -/
 theorem idleP_preMT {T : Target} {errno : BitVec 64 → BitVec 64 → Prop} {σ : CState} {t : Thread} {e : Env}
     (hpre : PreMT T errno σ t) (ht : σ.threads e.i0 = some t) (hrun : t.status = .run)
-    (hnone : ∀ j, j ≠ e.i0 → σ.threads j = none)
-    (hpub : ∀ i < 4, σ.mem.get? (poolAddr + BitVec.ofNat 64 (0x34 + i)) = some 0) (qw : Nat → Nat) :
+    (hnone : ∀ j, j ≠ e.i0 → σ.threads j = none) (qw : Nat → Nat) :
     IdleP e σ [] [] 0 qw := by
   have ha := hpre.pre.1
   have hpm : Mapped σ.mem poolAddr 72 := (ha.statics _ _ (by simp [staticsOf])).1
@@ -67,34 +64,9 @@ theorem idleP_preMT {T : Target} {errno : BitVec 64 → BitVec 64 → Prop} {σ 
     have e1 : (tdata t σ.mem).dmem = σ.mem := rfl
     rw [e1, hTl, Option.getD_some, BitVec.toNat_ofInt, Int.emod_eq_of_lt (by omega) (by omega)] at h
     simpa using h
-  exact idleP_start ht hrun ha.inTask hnone ha.poolIdle hpub ⟨v, hv, hvl⟩ hT hTl qw
+  exact idleP_start ht hrun ha.inTask hnone ha.poolIdle ⟨v, hv, hvl⟩ hT hTl qw
 
 end
-
-/-- **The gate's machine has `published` zero**: `POOL`'s 72 bytes are zero in the gate's state. -/
-theorem gate_pub (gb input : List UInt8) (cap : Nat) (entry : Int64) (b : Nat) :
-    letI := codeXHost; letI := pool;
-    ∀ i < 4, (gateMachine gb input cap entry b).mem.get? (poolAddr + BitVec.ofNat 64 (0x34 + i)) = some 0 := by
-  letI := codeXHost
-  letI := pool
-  intro i hi
-  obtain ⟨p1, p2, n1, n2, ap⟩ := statics_low
-  unfold Apart at ap
-  have hd := data_low
-  have ht := tlsA_eq
-  have a0 : errA ≠ poolAddr + BitVec.ofNat 64 (0x34 + i) := by unfold errA; bv_omega
-  have a1 : numThreadsAddr ≠ poolAddr + BitVec.ofNat 64 (0x34 + i) := by bv_omega
-  show (gateMem2 gb input cap).get? _ = _
-  unfold gateMem2
-  rw [EndGate.get?_insert_ne a0, EndGate.get?_insert_ne a1]
-  have b1 : ¬ InRange (BitVec.ofNat 64 tlsA) 1 (poolAddr + BitVec.ofNat 64 (0x34 + i)) := by
-    unfold InRange; bv_omega
-  have b2 : ¬ InRange numThreadsAddr 8 (poolAddr + BitVec.ofNat 64 (0x34 + i)) := by unfold InRange; bv_omega
-  have b3 : InRange poolAddr 72 (poolAddr + BitVec.ofNat 64 (0x34 + i)) := by unfold InRange; bv_omega
-  show (statW _).get? _ = _
-  unfold statW
-  rw [fill_get _ _ _ 1 (by decide), ite_eq_right b1, fill_get _ _ _ 8 (by decide), ite_eq_right b2,
-    fill_get _ _ _ 72 (by decide), ite_eq_left b3]
 
 end
 

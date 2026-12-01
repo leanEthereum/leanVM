@@ -1,6 +1,6 @@
 module
 
-public import X86.Cfg.PoolRelDLock
+public import X86.Cfg.PoolRelDEntry
 
 /-!
 # The dispatcher's frame across a step that moves bytes

@@ -96,7 +96,7 @@ theorem step_local {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ctx}
       cpu := { s0.data with dmem := liftView x.1.1.mem (ownOf x.1.2 j) s0.data.dmem }, pc := s0.pc })
     (σ' := x.1.1.after j t ⟨{ s0.data with dmem := liftView x.1.1.mem (ownOf x.1.2 j) s0.data.dmem }, s0.pc⟩)
     rfl rfl rfl rfl hmem hdom' hr (r' := ⟨s0, r.goal, r.W, r.fr⟩) (locOf_after hdom).symm rfl rfl rfl hfr0 (hMev _ hm)
-  refine ⟨⟨fun p hp ↦ ?_, h.ghost.ro, rfl, fun p k hp hk ↦ ⟨?_, hk⟩⟩,
+  refine ⟨⟨fun p hp ↦ ?_, (h.roB hinv h.ghost id), rfl, fun p k hp hk ↦ ⟨?_, hk⟩⟩,
     _, _, ⟨ps, a, hinv, hrel, rfl⟩, .inr ⟨rfl, j, r, _, hr, hn, hm, rfl⟩⟩
   · refine Classical.byContradiction fun hne ↦ hp ?_
     have := hval p hne

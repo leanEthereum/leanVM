@@ -150,7 +150,8 @@ theorem d_ret {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {x : 
 outside `publish`, as far past it as before), its position `q'`, the budget `bud`, its new run given. -/
 theorem RelP.dcall {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {t t' : Thread} (ht : x.1.1.threads c.i0 = some t)
-    (hbj : x.2 c.i0 = false) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hnp : ps.d ≠ .publish)
+    (hbj : x.2 c.i0 = false) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hlock : d'.locked = ps.d.locked)
+    (hnp : ps.d ≠ .publish)
     (hnp' : d' ≠ .publish) (hdtk : ps.d.task? = Option.none) (htk : d'.task? = Option.none)
     (hclB : ∀ b, d' = .claim b → b ≤ 4096)
     (hctr : d'.post = true → ps.counter + 4096 * claimers { ps with d := d' } ≤ c.F.n + 4096 * c.T)
@@ -185,7 +186,7 @@ theorem RelP.dcall {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
       running := by simp only [hnq', ite_false]; exact hr0
       fn := fun e ↦ hw.fn (hj _ e), data := fun e ↦ hw.data (hj _ e), n := fun e ↦ hw.n (hj _ e)
       thr := fun e ↦ hw.thr (hj _ e) }
-    (ghost_clean h.ghost hdom hpost rfl rfl fun j _ hj' ↦ absurd (h.ghost.dirty j hj').2.1 hnp)
+    (ghost_clean h.ghost hdom hpost hlock rfl rfl fun j _ hj' ↦ absurd (h.ghost.dirty j hj').2.1 hnp)
     { sub := fun j r hr ↦ by rw [hpend]; exact hhd.sub j r hr
       pre := fun hp ↦ hhd.pre (hpost ▸ hp)
       wk := hhd.wk, task := hhd.task
@@ -205,7 +206,8 @@ continued by `hseg` from the return address to `d'`'s site. -/
 theorem d_callRel {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux}
     {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {t t0 t' : Thread}
     (ht : x.1.1.threads c.i0 = some t) (hbj : x.2 c.i0 = false) (hB : DBase c 8 1 (locOf x.1.1 x.1.2 c.i0 t))
-    (hcpu : t0.cpu = t.cpu) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hnp : ps.d ≠ .publish)
+    (hcpu : t0.cpu = t.cpu) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hlock : d'.locked = ps.d.locked)
+    (hnp : ps.d ≠ .publish)
     (hnp' : d' ≠ .publish) (hdtk : ps.d.task? = Option.none) (htk : d'.task? = Option.none)
     (hclB : ∀ b, d' = .claim b → b ≤ 4096)
     (hctr : d'.post = true → ps.counter + 4096 * claimers { ps with d := d' } ≤ c.F.n + 4096 * c.T)
@@ -222,7 +224,8 @@ theorem d_callRel {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
     ∃ f', RelP c ((σ', moveG x.1.2 c.i0 (fun _ ↦ False) .shared), x.2) { ps with d := d', budget := bud }
       { a with qd := q' } f' := by
   obtain ⟨hpc, hB', hk⟩ := d_ret he hc h hB hcpu hr (moveG_none_own x.1.2 c.i0 .shared) fun p hp ↦ (hmem p hp).2
-  exact h.dcall hc hinv ht hbj hpost hnp hnp' hdtk htk hclB hctr hbud hthr hlive (fun p hp ↦ (hmem p hp).1) hdom hst'
+  exact h.dcall hc hinv ht hbj hpost hlock hnp hnp' hdtk htk hclB hctr hbud hthr hlive (fun p hp ↦ (hmem p hp).1) hdom
+      hst'
     (hseg _ rfl (h.dMapD hc (fun p _ ↦ hdom p) (fun p _ ho ↦ by rw [moveG_none_own]; exact ho) _) hpc hB' hk)
 
 /-- **The dispatcher's call scratch** meets none of its kept bytes. -/
@@ -244,7 +247,8 @@ theorem d_callI {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U 
     (hU : ∀ p, dW c p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p) {x : DState} {ps : PS} {a : Aux}
     {f : Nat → Option Run} (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {t t0 t' : Thread}
     (ht : x.1.1.threads c.i0 = some t) (hbj : x.2 c.i0 = false) (hB : DBase c 8 1 (locOf x.1.1 x.1.2 c.i0 t))
-    (hcpu : t0.cpu = t.cpu) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hnp : ps.d ≠ .publish)
+    (hcpu : t0.cpu = t.cpu) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hlock : d'.locked = ps.d.locked)
+    (hnp : ps.d ≠ .publish)
     (hnp' : d' ≠ .publish) (hdtk : ps.d.task? = Option.none) (htk : d'.task? = Option.none)
     (hclB : ∀ b, d' = .claim b → b ≤ 4096)
     (hctr : d'.post = true → ps.counter + 4096 * claimers { ps with d := d' } ≤ c.F.n + 4096 * c.T)
@@ -260,13 +264,16 @@ theorem d_callI {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U 
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c d' q', dW c, fun _ ↦ True⟩) {m2 : Nat}
     (hmeas : Act c.F.n c.T ps .disp { ps with d := d', budget := bud } ∨
       ({ ps with d := d', budget := bud } = ps ∧ stut c ps { a with qd := q' } x.2 < m2)) :
-    PoolStepA c.F c.m0 U x.1 (σ', moveG x.1.2 c.i0 (fun _ ↦ False) .shared) ∧
+    PoolStepA c.F c.m0 U x.2 x.1 (σ', moveG x.1.2 c.i0 (fun _ ↦ False) .shared) ∧
       ∃ m' f', I c ((σ', moveG x.1.2 c.i0 (fun _ ↦ False) .shared), x.2) m' f' ∧
         ltM m' (μ c.F.n c.T ps, m2) := by
-  obtain ⟨f', h'⟩ := d_callRel he hc hinv h ht hbj hB hcpu hpost hnp hnp' hdtk htk hclB hctr hbud hr hst' hthr hlive
+  obtain ⟨f', h'⟩ := d_callRel he hc hinv h ht hbj hB hcpu hpost hlock hnp hnp' hdtk htk hclB hctr hbud hr hst' hthr
+      hlive
     hmem hdom hseg
   refine ⟨poolStepA_site (fun p hp ↦ hU p (hmem p (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp)).1) h'.ghost.ro hlive h'.ghost.free,
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp)).1) (h.roB hinv h'.ghost fun hl ↦
+        hlock.trans hl) hlive
+    h'.ghost.free,
     ?_⟩
   rcases hmeas with hact | ⟨he', hs⟩
   · exact I_act hinv hact h'

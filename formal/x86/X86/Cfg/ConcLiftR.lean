@@ -28,12 +28,15 @@ thread's `errno`: the bytes lie outside its view (`ErrnoStart`, which the pool p
 machine's may differ from the two-phase machine's while the task runs, and the two-phase machine takes them at the
 task's end (`TileEndR`, whose result may hold any values there).
 
-On the pool's side (`PoolCode2R`): a pool step (`PoolStepA`) writes neither inputs nor outputs, keeps the registry and
-gives a thread no byte that is not data memory after it; a pool call is local on every state a task's allocations
-leave unseen (`LocalCallR`: other threads' bytes and bytes that are not data memory may differ, registry included, and
-the outcomes correspond both ways), or, with no task in progress (the real state is then the two-phase one), local
-at every state the caller does not see (`Unseen3`; `pthread_create`, whose fresh bytes must be fresh on both sides);
-a task's end (`TileEndR`) takes the task's fresh bytes into memory and the ghost.
+On the pool's side (`PoolCode2R`, the ghost at the return in `Q`, which the real ghost inherits under `QNorm`): a pool
+step (`PoolStepA`) writes neither inputs nor outputs, keeps every thread inside a task able to read the inputs
+(`RoOwnB`: `ro` or its own, so the dispatcher may own them while no other thread is inside a task; a task starts only
+with `RoAcc`), keeps the registry and gives a thread no byte that is not data memory after it; a pool call is local
+on every state a task's allocations leave unseen (`LocalCallR`: other threads' bytes and bytes that are not data
+memory may differ, registry included, and the outcomes correspond both ways), or, with no task in progress (the real
+state is then the two-phase one), local at every state the caller does not see (`Unseen3`; `pthread_create`, whose
+fresh bytes must be fresh on both sides); a task's end (`TileEndR`) takes the task's fresh bytes into memory and the
+ghost, each the task's thread's.
 The two-phase machine's ghost does not follow a task's allocations while it runs (the real one does): they are bytes
 the two-phase machine does not have. The entry ghost owns no unmapped byte by a thread, the registry has no
 zero-sized block and holds `R0` at the inputs and outputs (`EntryR`).
@@ -150,17 +153,28 @@ def LocalCallR (O : Oracle) (a : Int64) (σ : CState) (g : Ghost) (i : Nat) : Pr
     (∀ σ2', O.call a i σ2 σ2' → ∃ σ', O.call a i σ σ' ∧ SameMoveA σ σ' σ2 σ2') ∧
     ∀ σ', O.call a i σ σ' → ∃ σ2', O.call a i σ2 σ2' ∧ SameMoveA σ σ' σ2 σ2'
 
-/-- **A pool step's frame**: writes in `U` and no output, the inputs `ro`, the registry kept, no thread given a byte
-that is not data memory after the step. -/
-def PoolStepA (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (x y : CState × Ghost) : Prop :=
-  SameOutside x.1.mem y.1.mem (fun p ↦ U p ∧ ¬ F.out 0 F.n m0 p) ∧ RoOwn F m0 y.2 ∧ y.1.live = x.1.live ∧
+omit [Host] in
+/-- **Thread `i` may read the inputs**: each input that was data memory at the dispatch entry `m0` is `ro` or `i`'s. -/
+def RoAcc (F : TaskFamily) (m0 : MachineData) (g : Ghost) (i : Nat) : Prop :=
+  ∀ p, F.ro m0 p → (m0.dmem.get? p).isSome → g.own p = .ro ∨ g.own p = .thread i
+
+omit [Host] in
+/-- **Every thread inside a task may read the inputs** (`b` the threads inside a task). -/
+def RoOwnB (F : TaskFamily) (m0 : MachineData) (b : Nat → Bool) (g : Ghost) : Prop :=
+  ∀ j, b j = true → RoAcc F m0 g j
+
+/-- **A pool step's frame**, `b` the threads inside a task: writes in `U` and no output, every thread inside a task
+may read the inputs, the registry kept, no thread given a byte that is not data memory after the step. -/
+def PoolStepA (F : TaskFamily) (m0 : MachineData) (U : BitVec 64 → Prop) (b : Nat → Bool) (x y : CState × Ghost) :
+    Prop :=
+  SameOutside x.1.mem y.1.mem (fun p ↦ U p ∧ ¬ F.out 0 F.n m0 p) ∧ RoOwnB F m0 b y.2 ∧ y.1.live = x.1.live ∧
     ∀ p k, y.1.mem.get? p = none → y.2.own p = .thread k → x.1.mem.get? p = none ∧ x.2.own p = .thread k
 
 /-- **A task's end by the busy thread `i` at `t`, its allocations taken in**: as `TileEnd` (the entry `m1` the
 two-phase memory on its private bytes of data memory, the result's FS base the entry's), but the result may hold
 bytes that were not data memory at the task's entry, which are not data memory of the machine; they become data
 memory with the result's values, and the ghost gives them to the thread. The registry changes only at addresses that
-are not data memory, the ghost only at the result's new bytes, to the thread. -/
+are not data memory, the ghost only at the result's new bytes, each the thread's. -/
 def TileEndR (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily) (m0 : MachineData) (x : DState) (i : Nat)
     (t : Thread) (P : DState → Prop) : Prop :=
   ∀ m1 m1' c', { t.cpu with dmem := m1.dmem } = m1 → TaskView F (sOf t.cpu) (eOf t.cpu) m0 m1 →
@@ -179,6 +193,7 @@ def TileEndR (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily) (m0 : M
       (∀ p, errno t.fs p → ((σ'.mem.get? p).isSome ↔ (x.1.1.mem.get? p).isSome)) →
       g'.dirty = x.1.2.dirty → (∀ p, g'.own p ≠ x.1.2.own p → m1.dmem.get? p = none ∧ (m1'.dmem.get? p).isSome ∧
         x.1.1.mem.get? p = none ∧ g'.own p = .thread i) →
+      (∀ p, m1.dmem.get? p = none → (m1'.dmem.get? p).isSome → g'.own p = .thread i) →
       P ((σ', g'), setB x.2 i false)
 
 /-- **A task's start and `errno`**: the starting thread's `errno` bytes its own, data memory, outside its view. -/
@@ -192,24 +207,33 @@ def athreadStepR (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (F : Ta
     (U : BitVec 64 → Prop) (x : DState) (i : Nat) (P : DState → Prop) : Prop :=
   ∀ t, x.1.1.threads i = some t → t.status = .run →
     (x.2 i = true → TileEndR errno F m0 x i t P) ∧
-    (x.2 i = false → t.pc = F.fn → ErrnoStart errno F m0 x i t ∧ TileStartD F m0 x i t P) ∧
+    (x.2 i = false → t.pc = F.fn → ErrnoStart errno F m0 x i t ∧ RoAcc F m0 x.1.2 i ∧ TileStartD F m0 x i t P) ∧
     (x.2 i = false → t.pc ≠ F.fn →
       (O.isExt t.pc → LocalCallR O t.pc x.1.1 x.1.2 i ∨
         ((∀ j, x.2 j = false) ∧ ∀ σ2, Unseen3 x.1.2 i x.1.1 σ2 → LocalCall3 O t.pc σ2 x.1.2 i)) ∧
-      dexec O x.1.1 x.1.2 i fun y ↦ PoolStepA F m0 U x.1 y ∧ P (y, x.2))
+      dexec O x.1.1 x.1.2 i fun y ↦ PoolStepA F m0 U x.2 x.1 y ∧ P (y, x.2))
 
 /-- The two-phase machine's step, tasks allocating with their registry. -/
 def astepR (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (F : TaskFamily) (m0 : MachineData)
     (U : BitVec 64 → Prop) (x : DState) (P : DState → Prop) : Prop :=
   (∃ i, Enabled x.1.1 i) ∧ ∀ i, Enabled x.1.1 i → athreadStepR O errno F m0 U x i P
 
-/-- **The pool's code, tasks allocating with their registry**: `dispatch`'s return with no task in progress, or Abort
-(a failed `pthread_create`). -/
+/-- **The pool's code, tasks allocating with their registry**: `dispatch`'s return with the ghost in `Q` and no task in
+progress, or Abort (a failed `pthread_create`). -/
 def PoolCode2R (P : PoolModel) (O : Oracle) (errno : BitVec 64 → BitVec 64 → Prop) (D : Nat) (F : TaskFamily)
-    (G : CState → Thread → Ghost → Prop) : Prop :=
-  ∀ σ i t g, DispatchPre P F D σ i t → G σ t g → RoOwn F (dstate σ t) g ∧
+    (G : CState → Thread → Ghost → Prop) (Q : CState → Ghost → Prop) : Prop :=
+  ∀ σ i t g, DispatchPre P F D σ i t → G σ t g →
     Eventually (astepR O errno F (dstate σ t) (poolU P F D σ t))
-      (fun x ↦ (DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) ∨ Aborted x.1.1) ((σ, g), fun _ ↦ false)
+      (fun x ↦ (DispatchPostA P F D σ i t x.1.1 ∧ Q x.1.1 x.1.2 ∧ ∀ j, x.2 j = false) ∨ Aborted x.1.1)
+      ((σ, g), fun _ ↦ false)
+
+omit [Host] in
+/-- **An end-ghost predicate the real machine inherits**: it holds of a state with the same memory and registry, the
+same threads up to their memory field, the same dirty flags, and the same owners except bytes that are not data memory
+and become `free`. -/
+def QNorm (Q : CState → Ghost → Prop) : Prop :=
+  ∀ σ σ' g g', σ'.mem = σ.mem → σ'.live = σ.live → (∀ j, normT (σ'.threads j) = normT (σ.threads j)) →
+    g'.dirty = g.dirty → (∀ p, g'.own p = g.own p ∨ (σ.mem.get? p = none ∧ g'.own p = .free)) → Q σ g → Q σ' g'
 
 omit [Host] in
 /-- **At the dispatch entry**: no byte that is not data memory owned by a thread, no zero-sized block, the registry
@@ -246,7 +270,7 @@ def DispatchLiftR (P : PoolModel) (O : Oracle) (errno : BitVec 64 → BitVec 64 
     (ext : Int64 → Option AllocFn) : Prop :=
   ∀ (F : TaskFamily) (G : CState → Thread → Ghost → Prop) (R0 : MachineData → Reg), ProgStoresOk → ExtTraps O →
     KeepsRunning O → InvNorm P → AllocInA O stack ext errno → TaskSpecsSR stack ext R0 F → TileDisjoint F →
-    EntryR F R0 G → PoolCode2R P O errno D F G → ConcDispatchR P O D F G
+    EntryR F R0 G → ∀ Q, PoolCode2R P O errno D F G Q → ConcDispatchR P O D F G
 
 end
 

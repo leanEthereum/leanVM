@@ -159,7 +159,7 @@ structure PoolSegs (c : Ctx) : Prop where
   wDec : ∀ (d : WkD) pub (w : Wk), ∀ s, wFr c.toEnv d s → s.pc = wA c.toEnv 34 → WBase d (seenOf pub w) 0 s →
     Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf pub w) .check 35, wW c.toEnv d, wFr c.toEnv d⟩
   /-- `site_wCtr`: after a load of `counter` (44, 56), to the claim or `fin`. -/
-  wCtr : ∀ (d : WkD) pub (w : Wk) q ctr, (q = 43 ∨ q = 55) → ctr < 2 ^ 64 → ∀ s, wFr c.toEnv d s →
+  wCtr : 0 < c.T → ∀ (d : WkD) pub (w : Wk) q ctr, (q = 43 ∨ q = 55) → ctr < 2 ^ 64 → ∀ s, wFr c.toEnv d s →
     s.pc = wA c.toEnv (q + 1) → WBase d (seenOf pub w) 0 s → wDrain c (q = 55) s →
     rq s .rax = BitVec.ofNat 64 ctr →
     Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf pub w)

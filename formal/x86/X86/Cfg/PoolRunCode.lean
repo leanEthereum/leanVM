@@ -43,14 +43,12 @@ theorem poolCode2R {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat} {R0 : Mach
     (hctx : ∀ σ t ws wk pub qw (T : Nat), DispatchPre (poolM e) F D σ e.i0 t → IdleP e σ ws wk pub qw →
       Mem.loadInt σ.mem numThreadsAddr 8 = some (T : Int) → T ≤ 2 ^ 32 →
       CtxOk (ctxOf e F D σ t ws T) ∧ PoolSegs (ctxOf e F D σ t ws T)) :
-    PoolCode2R (poolM e) (poolO e O2) e.errno D F (entryG e F R0) := by
+    PoolCode2R (poolM e) (poolO e O2) e.errno D F (entryG e F R0) (IdleOwn e) := by
   intro σ i t g hpre hG
   obtain ⟨ws, wk, pub, qw, hI, hown, -, -⟩ := hG
   obtain rfl := dispatchPre_main he hpre
   obtain ⟨T, -, hT32, hTl, -⟩ := hI.num
   obtain ⟨hc, hs⟩ := hctx σ t ws wk pub qw T hpre hI hTl hT32
-  have hro : RoOwn F (dstate σ t) g := fun p hp hm ↦ (hown.1 p hm).2.2.1 hp
-  refine ⟨hro, ?_⟩
   let c := ctxOf e F D σ t ws T
   have hUp : ∀ p, (poolB p ∨ c.m0.dmem.get? p = Option.none) →
       poolU (poolM e) F D σ t p ∧ ¬ c.F.out 0 c.F.n c.m0 p := by
@@ -67,7 +65,23 @@ theorem poolCode2R {e : Env} {O2 : Oracle} {F : TaskFamily} {D : Nat} {R0 : Mach
   refine pool_runs (c := c) hs he hc hX hok hUp
     (fun x ps a f h ↦ local_writes hc rfl hpre hI h) (fun x hab ↦ .inr hab) ?_ _ m f hIA
   intro x ps a f r hinv h hd hr hat
-  exact .inl (done_post hc rfl rfl hpre hI hinv h hd hr hat (h.wOwn_done hinv hd))
+  obtain ⟨⟨hpost, hIdle⟩, hidle⟩ := done_post hc rfl rfl hpre hI hinv h hd hr hat (h.wOwn_done hinv hd)
+  exact .inl ⟨hpost, ⟨_, _, _, _, hIdle, h.entryOwn_done hd⟩, hidle⟩
+
+
+/-- **The owners between dispatches pass to the real machine** (`QNorm`). -/
+theorem qNorm_idleOwn (e : Env) : QNorm (IdleOwn e) := by
+  intro σ σ' g g' hm _ ht hdi ho ⟨ws, wk, pub, qw, hI, hown⟩
+  have hk : ∀ p, (σ.mem.get? p).isSome → g'.own p = g.own p := fun p hp ↦
+    (ho p).resolve_right fun ⟨hn, _⟩ ↦ by rw [hn] at hp; cases hp
+  refine ⟨ws, wk, pub, qw, idleP_norm hm ht hI, fun p hp ↦ ?_, fun p hn ↦ ?_, fun j ↦ by rw [hdi]; exact hown.2.2 j⟩
+  · rw [hm] at hp
+    rw [hk p hp]
+    exact hown.1 p hp
+  · rw [hm] at hn
+    rcases ho p with e | ⟨-, e⟩
+    · rw [e]; exact hown.2.1 p hn
+    · exact e
 
 end
 

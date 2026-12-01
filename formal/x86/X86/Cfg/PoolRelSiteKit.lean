@@ -73,11 +73,12 @@ theorem words_wk {c : Ctx} {ps : PS} {a a' : Aux} {m : DataMem} (h : Words c ps 
 /-- **The owners unchanged**, the memory's domain kept, the dispatcher's phase as far as the ghost reads it. -/
 theorem ghost_same {c : Ctx} {ps ps' : PS} {a a' : Aux} {σ σ' : CState} {g g' : Ghost} (h : GhostOk c ps a σ g)
     (hown : g'.own = g.own) (hdom : ∀ p, (σ'.mem.get? p).isSome = (σ.mem.get? p).isSome)
-    (hpost : ps'.d.post = ps.d.post) (hhold : a'.hold = a.hold) (hws : a'.ws = a.ws)
-    (hdirty : ∀ j, g'.dirty j = true → j = c.i0 ∧ ps'.d = .publish ∧ a'.qd ≠ 34) : GhostOk c ps' a' σ' g' where
+    (hpost : ps'.d.post = ps.d.post) (hlock : ps'.d.locked = ps.d.locked) (hhold : a'.hold = a.hold)
+    (hws : a'.ws = a.ws) (hdirty : ∀ j, g'.dirty j = true → j = c.i0 ∧ ps'.d = .publish ∧ a'.qd ≠ 34) :
+    GhostOk c ps' a' σ' g' where
   pool := hown ▸ h.pool
   num := hown ▸ h.num
-  ro := fun p hp hm ↦ by rw [hown]; exact h.ro p hp hm
+  ro := fun p hp ↦ by rw [hown, hlock]; exact h.ro p hp
   out := fun p ho hs ↦ by rw [hpost, hhold, hown]; exact h.out p ho (hdom p ▸ hs)
   held := fun j r p hr ho hs ↦ by rw [hown]; exact h.held j r p (hhold ▸ hr) ho (hdom p ▸ hs)
   wk := by rw [hws, hown]; exact h.wk
@@ -89,6 +90,7 @@ theorem ghost_same {c : Ctx} {ps ps' : PS} {a a' : Aux} {σ σ' : CState} {g g' 
     | none => rfl
     | some v => rw [h'] at this; cases this)
   dirty := hdirty
+  cls := fun p hp ↦ by rw [hown, hws, hlock]; exact h.cls p (hdom p ▸ hp)
 
 omit [Host] in
 /-- **The held ranges** after a worker's action outside its drain. -/
@@ -136,9 +138,9 @@ theorem hold_wk {c : Ctx} {ps : PS} {a a' : Aux} (h : HoldOk c ps a) {k : Nat} {
 omit [Host] in
 /-- **A site step's frame.** -/
 theorem poolStepA_site {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {σ σ' : CState} {g g' : Ghost}
-    (hU : ∀ p, σ'.mem.get? p ≠ σ.mem.get? p → U p ∧ ¬ F.out 0 F.n m0 p) (hro : RoOwn F m0 g')
+    {b : Nat → Bool} (hU : ∀ p, σ'.mem.get? p ≠ σ.mem.get? p → U p ∧ ¬ F.out 0 F.n m0 p) (hro : RoOwnB F m0 b g')
     (hlive : σ'.live = σ.live) (hfree : ∀ p, σ'.mem.get? p = none → g'.own p = .free) :
-    PoolStepA F m0 U (σ, g) (σ', g') :=
+    PoolStepA F m0 U b (σ, g) (σ', g') :=
   ⟨fun p hp ↦ Classical.byContradiction fun hne ↦ hp (hU p hne), hro, hlive,
     fun p k hn ho ↦ by rw [hfree p hn] at ho; cases ho⟩
 
@@ -146,7 +148,7 @@ theorem poolStepA_site {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Pr
 theorem athread_site {O : Oracle} {errno : BitVec 64 → BitVec 64 → Prop} {F : TaskFamily} {m0 : MachineData}
     {U : BitVec 64 → Prop} {x : DState} {j : Nat} {P : DState → Prop}
     (h : ∀ t, x.1.1.threads j = some t → t.status = .run → x.2 j = false ∧ t.pc ≠ F.fn ∧ ¬ O.isExt t.pc ∧
-      dexec O x.1.1 x.1.2 j fun y ↦ PoolStepA F m0 U x.1 y ∧ P (y, x.2)) :
+      dexec O x.1.1 x.1.2 j fun y ↦ PoolStepA F m0 U x.2 x.1 y ∧ P (y, x.2)) :
     athreadStepR O errno F m0 U x j P := by
   intro t ht hr
   obtain ⟨hb, hfn, hx, hd⟩ := h t ht hr

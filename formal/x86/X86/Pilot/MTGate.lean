@@ -223,8 +223,9 @@ end
 the program, the assumptions, the oracle's parameters, and a machine with thread 0 alone at `entry` meeting the
 precondition with a thread count of 2 and a nonempty `errno`, on every such input where the specification does not
 answer `Error::Prove`. -/
-theorem mt_hyps (T : Target) (hT : T.image = image) (hg : T.guestBytes.length ≤ 2 ^ 32)
-    (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat) (hc : cap ≤ 2 ^ 32)
+theorem mt_hyps (T : Target) (hT : T.image = image) (hTs : T.statics = statics)
+    (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat)
+    (hc : cap ≤ 2 ^ 32)
     (hne : T.fvProve input cap ≠ .error T.proveErr) (entry : Int64) (b : Nat) :
     ∃ (_ : Host) (_ : AllocModel), Host.prog = prog ∧ AssumptionsMT ∧
       ∃ (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop), ConcEnv stk img errno ∧
@@ -233,7 +234,7 @@ theorem mt_hyps (T : Target) (hT : T.image = image) (hg : T.guestBytes.length �
           ∃ p, errno t.fs p := by
   letI := codeXHost
   letI := pool
-  obtain ⟨ha, hin, hcap⟩ := EndGate.args_gate T hT hg input hi cap hc
+  obtain ⟨ha, hin, hcap⟩ := EndGate.args_gate T hT hTs hg input hi cap hc
   have hf := gate_facts T.guestBytes input cap hg hi
   have ht := tlsA_eq
   obtain ⟨ha2, hin2⟩ := args_congr (d' := gateMem2 T.guestBytes input cap) ha

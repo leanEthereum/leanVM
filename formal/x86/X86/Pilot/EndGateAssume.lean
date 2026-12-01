@@ -56,26 +56,28 @@ theorem assumptions_hold : letI := codeXHost; letI := pool; Assumptions := by
   letI := pool
   exact ⟨codeLibc, Nat.zero_le _, pool_low, pool_hi, Nat.one_pos, base_lo⟩
 
-/-- **The assumptions and `Args` together**: for any target whose image is the program's, guest and input of at most
-`2^32` bytes and capacity up to `2^32`. -/
-theorem assumptions_args (T : Target) (hT : T.image = image) (hg : T.guestBytes.length ≤ 2 ^ 32)
-    (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat) (hc : cap ≤ 2 ^ 32) :
+/-- **The assumptions and `Args` together**: for any target whose image and statics are the program's, guest and
+input of at most `2^32` bytes and capacity up to `2^32`. -/
+theorem assumptions_args (T : Target) (hT : T.image = image) (hTs : T.statics = statics)
+    (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat)
+    (hc : cap ≤ 2 ^ 32) :
     ∃ (_ : XHost) (_ : AllocModel), Host.prog = prog ∧ Assumptions ∧ ∃ m : MachineData,
       Args T stackBytes m ∧ inputOf m = input ∧ capOf m = cap := by
   letI := codeXHost
   letI := pool
-  obtain ⟨ha, hin, hcap⟩ := EndGate.args_gate T hT hg input hi cap hc
+  obtain ⟨ha, hin, hcap⟩ := EndGate.args_gate T hT hTs hg input hi cap hc
   exact ⟨codeXHost, pool, rfl, assumptions_hold, _, ha, hin, hcap⟩
 
 /-- **The assumptions and `Pre` together**, on every such input where the specification does not answer
 `Error::Prove`. -/
-theorem assumptions_pre (T : Target) (hT : T.image = image) (hg : T.guestBytes.length ≤ 2 ^ 32)
-    (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat) (hc : cap ≤ 2 ^ 32)
+theorem assumptions_pre (T : Target) (hT : T.image = image) (hTs : T.statics = statics)
+    (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat)
+    (hc : cap ≤ 2 ^ 32)
     (hne : T.fvProve input cap ≠ .error T.proveErr) :
     ∃ (_ : XHost) (_ : AllocModel), Host.prog = prog ∧ Assumptions ∧ ∃ m : MachineData, PreS T stackBytes m := by
   letI := codeXHost
   letI := pool
-  obtain ⟨ha, hin, hcap⟩ := EndGate.args_gate T hT hg input hi cap hc
+  obtain ⟨ha, hin, hcap⟩ := EndGate.args_gate T hT hTs hg input hi cap hc
   exact ⟨codeXHost, pool, rfl, assumptions_hold, _, ⟨ha, by rw [hin, hcap]; exact hne⟩, EndGate.gate_single _ _ _⟩
 
 end

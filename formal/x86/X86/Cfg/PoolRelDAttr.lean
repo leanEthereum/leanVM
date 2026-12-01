@@ -142,7 +142,7 @@ theorem site_dAttr {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
   obtain ⟨hlive, hdom, t', hthr, hr', hrax⟩ := attr_out hf hfn ht hcall
   refine ⟨fun p hp ↦ hmine p (hm p hp), ?_⟩
   have hnp : ps.d ≠ .publish := by rw [hph]; exact fun e ↦ by cases e
-  exact d_callI (d' := ps.d) (q' := q') (bud := ps.budget) he hc hU hinv h ht hbj hB rfl rfl hnp hnp
+  exact d_callI (d' := ps.d) (q' := q') (bud := ps.budget) he hc hU hinv h ht hbj hB rfl rfl rfl hnp hnp
     (by rw [hph]; rfl) (by rw [hph]; rfl) (fun b hb ↦ by rw [hph] at hb; cases hb)
     (fun hp ↦ by rw [hph] at hp; cases hp) (by rw [hr'.2.2.2.2.2.2]) hr'
     (by rw [hr'.2.2.1, hph]; rfl) hthr hlive hmK hdom

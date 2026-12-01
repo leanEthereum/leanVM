@@ -19,12 +19,12 @@ theorem wcode67 : code.drop 67 = divD .W64 .rbp :: code.drop 68 := by rfl
 
 theorem wcode88 : code.drop 88 = divD .W32 .rbp :: code.drop 89 := by rfl
 
-theorem div64_ok : (match divState .W64 .rbp (init []) with
+theorem wdiv64_ok : (match divState .W64 .rbp (init []) with
     | some S' => keepsR S' [.rsp, .rbx, .r15, .r12, .r13, .r14, .rbp, .rcx] && S'.mem == [] &&
         S'.reg .rax == some (.bin .udiv .W64 (.reg .rax) (.reg .rbp))
     | none => false) = true := by decide +kernel
 
-theorem div32_ok : (match divState .W32 .rbp (init []) with
+theorem wdiv32_ok : (match divState .W32 .rbp (init []) with
     | some S' => keepsR S' [.rsp, .rbx, .r15, .r12, .r13, .r14, .rbp, .rcx] && S'.mem == [] &&
         S'.reg .rax == some (.bin .udiv .W32 (.reg .rax) (.reg .rbp))
     | none => false) = true := by decide +kernel
@@ -40,12 +40,12 @@ theorem wDiv64 {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) {d : WkD} {seen 
       (wGoal c d seen (.claim (batch rem (4 * c.T))) 76) s := by
   have hT : 4 * c.T < 2 ^ 64 := by have := hc.T32; omega
   obtain ⟨S', hS'⟩ : ∃ S', divState .W64 .rbp (init []) = some S' := by
-    have h := div64_ok
+    have h := wdiv64_ok
     revert h
     cases divState .W64 .rbp (init []) with
     | none => simp
     | some S' => exact fun _ ↦ ⟨S', rfl⟩
-  have hok := div64_ok
+  have hok := wdiv64_ok
   rw [hS'] at hok
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨hk, hm0⟩, hrax⟩ := hok
@@ -101,12 +101,12 @@ theorem wDiv32 {c : Ctx} (hc : CtxOk c) (hp : Placed code c.kw) {d : WkD} {seen 
     Eventually (lstepP c.toEnv (wW c.toEnv d) (wFr c.toEnv d))
       (wGoal c d seen (.claim (batch rem (4 * c.T))) 76) s := by
   obtain ⟨S', hS'⟩ : ∃ S', divState .W32 .rbp (init []) = some S' := by
-    have h := div32_ok
+    have h := wdiv32_ok
     revert h
     cases divState .W32 .rbp (init []) with
     | none => simp
     | some S' => exact fun _ ↦ ⟨S', rfl⟩
-  have hok := div32_ok
+  have hok := wdiv32_ok
   rw [hS'] at hok
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨hk, hm0⟩, hrax⟩ := hok

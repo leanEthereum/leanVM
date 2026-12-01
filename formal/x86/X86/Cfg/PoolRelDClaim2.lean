@@ -129,7 +129,9 @@ theorem site_dClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
       (by unfold dcNext; dsimp only; split <;> exact fun e ↦ by cases e) rfl rfl rfl rfl rfl rfl h.ghost.pool
       h.ghost.num hx
   refine ⟨poolStepA_site (fun p hp ↦ hU p (hchg p (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) hghost.ro rfl hghost.free, ?_⟩
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) (h.roB hinv
+        hghost fun _ ↦ DPh.locked_of_post hpo') rfl
+    hghost.free, ?_⟩
   refine I_act hinv (i := .disp) (ps' := dcNext c.F.n ps b)
     (by show dNext _ _ _ _; unfold dNext; rw [hph]; rfl)
     (h.dstep hc hinv ht hbj (a' := a') (g' := moveG x.1.2 c.i0 A (.thread c.i0)) rfl rfl rfl

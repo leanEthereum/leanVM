@@ -84,14 +84,21 @@ theorem ghost_take {c : Ctx} (hc : CtxOk c) {ps ps' : PS} {a a' : Aux} {σ σ' :
   refine
     { pool := fun p hp ↦ ?_
       num := fun p hp ↦ by rw [hkeep p (fun e ↦ by rw [h.num p hp] at e; cases e)]; exact h.num p hp
-      ro := fun p hp hm ↦ by rw [hkeep p (fun e ↦ by rw [h.ro p hp hm] at e; cases e)]; exact h.ro p hp hm
+      ro := fun p hp ↦ by
+        rw [hkeep p (by rw [h.ro p hp, DPh.locked_of_post hpo]; exact fun e ↦ by cases e), h.ro p hp,
+          DPh.locked_of_post hpo, DPh.locked_of_post hpo']
       out := fun p ho hs ↦ ⟨fun _ ↦ ?_, fun hn ↦ by rw [hpo'] at hn; cases hn⟩
       held := fun j' r p hr ho hs ↦ ?_
       wk := fun d hd p hp ↦ by
         rw [hkeep p (fun e ↦ by rw [h.wk d (hws ▸ hd) p hp] at e; cases e)]; exact h.wk d (hws ▸ hd) p hp
       disp := fun p hp ↦ by rw [hkeep p (fun e ↦ by rw [h.disp p hp] at e; cases e)]; exact h.disp p hp
       free := fun p hn ↦ ?_
-      dirty := fun j' hj' ↦ ?_ }
+      dirty := fun j' hj' ↦ ?_
+      cls := fun p hs ↦ ⟨by
+          by_cases hA : A p
+          · rw [moveG_own_of hA]; exact fun e ↦ by cases e
+          · rw [moveG_own_not hA]; exact (h.cls p ((hdom p).symm ▸ hs)).1,
+        fun _ _ _ e ↦ by rw [DPh.locked_of_post hpo'] at e; cases e⟩ }
   · exact (moveG_own_not fun hA ↦ (hc.poolApart p hp).1 (.inr (hA0 p hA))).trans (h.pool p hp)
   · have hs0 := (hdom p).symm ▸ hs
     by_cases hA : A p

@@ -172,7 +172,8 @@ theorem poolCode2R_end (h : Host.prog = X86.Code.prog) (hst : X86.Code.statics.A
     (hseg : ∀ c : Ctx, c.toEnv = endEnv stk img errno AllocModel.stack → CtxOk c → PoolSegs c)
     (A : BitVec 64 → Prop) (fs : BitVec 64) (R0 : MachineData → BitVec 64 → Option Nat) :
     PoolCode2R (poolMA (endEnv stk img errno AllocModel.stack) A fs) (endOracle stk img errno AllocModel.stack) errno
-      (D + F.S) (toConc F m) (entryGX (endEnv stk img errno AllocModel.stack) (toConc F m) R0) := by
+      (D + F.S) (toConc F m) (entryGX (endEnv stk img errno AllocModel.stack) (toConc F m) R0)
+      (IdleOwn (endEnv stk img errno AllocModel.stack)) := by
   have hal : allocStackBytes + 88 ≤ poolStackBytes := by decide
   have hstk := hce.stk
   have hast := hA.allocStack

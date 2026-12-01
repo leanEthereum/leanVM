@@ -160,14 +160,16 @@ theorem site_dSetStarted {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : Ctx
       exact get_store_pool (by decide) (by decide) this) (fun _ ↦ Iff.rfl)
   have h' := h.dstore (ps' := { ps with started := true, d := .publish }) hc hinv ht hbj (by decide) (by decide)
     (s1 := ⟨{ t.cpu with dmem := Mem.storeInt x.1.1.mem (poolA 64) 1 (((1 : Int64).toBitVec.truncate 8).toInt) },
-      Host.addrOf (c.kd + 86 + 1)⟩) rfl rfl (q' := 90) (by decide) (by rw [hph]; rfl) rfl rfl rfl rfl hwords
+      Host.addrOf (c.kd + 86 + 1)⟩) rfl rfl (q' := 90) (by decide) (by rw [hph]; rfl)
+          (by rw [hph]; rfl) rfl rfl rfl rfl hwords
     (by rw [hst]; rfl)
     (by
       rw [hloc _ rfl]
       exact hseg _ (h.dMapL hc _) rfl ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩
         ⟨hS.1, hS.2.1, hS.2.2.1, hS.2.2.2.1, hS.2.2.2.2.1, hS.2.2.2.2.2.1, hS.2.2.2.2.2.2⟩)
   refine ⟨poolStepA_site (fun p hp ↦ hU p (poolB_store (o := 64) (n := 1) (by decide) (by decide) (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) h'.ghost.ro rfl h'.ghost.free,
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) (h.roB hinv
+        h'.ghost fun _ ↦ rfl) rfl h'.ghost.free,
     I_act hinv (i := .disp) (by show dNext _ _ _ _; unfold dNext; rw [hph]) h'⟩
 
 end

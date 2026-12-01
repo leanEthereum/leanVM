@@ -31,7 +31,8 @@ theorem tsoDispatchR_transpose (h : Host.prog = X86.Code.prog) {P : X86.Conc.Poo
     (hok : X86.Conc.ProgStoresOk) (hX : X86.Conc.ExtTraps O) (hKR : X86.Conc.KeepsRunning O)
     (hN : X86.Conc.InvNorm P) (hAI : X86.Conc.AllocInA O stack ext errno)
     (hc : callOf m = Host.addrOf X86.Code.F.New_call_fc11af1c.offset) (hA : At m)
-    (hE : X86.Conc.EntryR (toConc famB m) R0 G) (hC : X86.Conc.PoolCode2R P O errno D' (toConc famB m) G)
+    (hE : X86.Conc.EntryR (toConc famB m) R0 G) {Q : X86.Conc.CState → X86.Conc.Ghost → Prop}
+    (hC : X86.Conc.PoolCode2R P O errno D' (toConc famB m) G Q)
     (hm : Pre D famB m) {σ : X86.Conc.CState} {i : Nat} {t : X86.Conc.Thread} {g : X86.Conc.Ghost}
     (hpre : X86.Conc.DispatchPre P (toConc famB m) D' σ i t) (hg : G σ t g) :
     X86.Conc.TEventually O (X86.Conc.TsoGoal3 O (fun σ' ↦ X86.Conc.DispatchPostA P (toConc famB m) D' σ i t σ' ∨

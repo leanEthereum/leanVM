@@ -105,7 +105,7 @@ structure RelR (stack : Nat) (ext : Int64 → Option AllocFn) (errno : BitVec 64
     (gr.own p = .free ∨ ∃ j q, pf j = some q ∧ gr.own p = .thread j))
   dirty : gr.dirty = x.1.2.dirty
   ro : ∀ p, F.ro m0 p → (m0.dmem.get? p).isSome → x.1.1.mem.get? p = m0.dmem.get? p
-  roOwn : RoOwn F m0 x.1.2
+  roOwn : RoOwnB F m0 x.2 x.1.2
   clean : ∀ j q, pf j = some q → x.1.2.dirty j = false
   ufree : ∀ p k, σr.mem.get? p = none → gr.own p ≠ .thread k
   /-- No zero-sized block, when tasks may allocate. -/
@@ -286,7 +286,7 @@ theorem RelR.unseen (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat
 
 /-- A task in progress' run is the real memory on its domain, and in its thread's real view. -/
 theorem RelR.view (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat}
-    {q : PendRun} {ta tr : Thread} (hp : PendA stack ext F m0 R0 x.1.1 σr gr k q ta tr) :
+    {q : PendRun} {ta tr : Thread} (hk : pf k = some q) (hp : PendA stack ext F m0 R0 x.1.1 σr gr k q ta tr) :
     ∀ p, (q.2.1.data.dmem.get? p).isSome → σr.mem.get? p = q.2.1.data.dmem.get? p ∧ accOf gr k tr p := by
   intro p hs
   cases hm : q.1.dmem.get? p with
@@ -301,14 +301,20 @@ theorem RelR.view (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR stack ext
     · obtain ⟨hro, hv⟩ := view_ro hp.view hm' hpr
       have hm0 : (m0.dmem.get? p).isSome := by rw [← hv]; exact hm'
       have hx : (x.1.1.mem.get? p).isSome := by rw [hrel.ro p hro hm0]; exact hm0
-      refine ⟨?_, .inr (.inl (by rw [hrel.own_eq hx]; exact hrel.roOwn p hro hm0))⟩
+      have hacc := hrel.roOwn k (by rw [hrel.busy, hk]; rfl) p hro hm0
+      rw [← hrel.own_eq hx] at hacc
+      refine ⟨?_, hacc.elim (fun h ↦ .inr (.inl h)) .inl⟩
       rw [hp.keep p hpr hm', hv, hrel.out p (fun j q' hq' hpd ↦ ?_) (fun j q' hq' he ↦ ?_), hrel.ro p hro hm0]
       · obtain ⟨_, _, hp'⟩ := hrel.pend j q' hq'
         rcases hpd with hpd | hpd
         · exact privOf_not_ro hTD hd hp'.view hp'.lt hp'.le hpd.1 hro
         · rw [(hp'.fresh p hpd).2.1] at hx; cases hx
       · have h1 := hrel.err_own hq' he
-        rw [hrel.own_eq hx, hrel.roOwn p hro hm0] at h1; cases h1
+        rcases hacc with h2 | h2 <;> rw [h2] at h1 <;> cases h1
+        rw [hk] at hq'
+        cases hq'
+        rw [(hrel.errB _ _ hk p he).2.2.2.1] at hm'
+        exact absurd hm' (by simp)
 
 end
 

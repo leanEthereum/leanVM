@@ -149,7 +149,8 @@ theorem site_wClaim {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     · exact countP_set hw (p := fun w ↦ w.ph.sleep) (by rw [hph]; dsimp only; split <;> rfl)
     · exact countP_set hw (p := Wk.owes) (by simp only [Wk.owes, hph, hcur]; split <;> rfl)
   refine ⟨poolStepA_site (fun p hp ↦ hU p (hchg p (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) hghost.ro rfl hghost.free, ?_⟩
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) (h.roB hinv hghost id) rfl
+        hghost.free, ?_⟩
   refine I_act hinv
     (act_wk hw (s' := { ps with counter := ps.counter + b }) (by unfold wNext; rw [hph]; exact ⟨rfl, rfl⟩))
     (h.site (a' := a') (g' := moveG x.1.2 d.tid A (.thread d.tid)) (σ' := x.1.1.after d.tid t ⟨({ t.cpu with

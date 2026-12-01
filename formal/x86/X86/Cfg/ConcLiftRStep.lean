@@ -58,7 +58,7 @@ theorem stutterR {O : Oracle} (hK : KrakenFrame) (hD : KrakenSameDom) (hS : Krak
     show (⟨{ tr'.cpu with dmem := q.2.1.data.dmem }, tr'.pc⟩ : MachineState) = q.2.1
     rw [hp.rcpu, hp.rpc]
   have h2 := (hS tr' q.2.1.data.dmem _ (by rw [hq2]; exact X86.Sym.step1_fs Host.exe h1)).1
-  have hvw := hrel.view hTD hd hp
+  have hvw := hrel.view hTD hd hk hp
   have hsub : ∀ p, (q.2.1.data.dmem.get? p).isSome →
       (restrictTo σr.mem (accOf gr k tr')).get? p = q.2.1.data.dmem.get? p := fun p hp' ↦ by
     obtain ⟨e1, e2⟩ := hvw p hp'

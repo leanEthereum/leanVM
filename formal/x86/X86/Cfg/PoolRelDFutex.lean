@@ -87,7 +87,8 @@ theorem site_dWait {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
       (hst' : t'.status = dStatus d')
       (hseg' : ∀ s, dMap c s → s.pc = dA c.toEnv 177 → DBase c 0 1 s →
         Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c d' q', dW c, fun _ ↦ True⟩) ↦
-    d_callI (m2 := m2) he hc hU hinv h ht hbj hB hcpu (by rw [hph]; rcases hd' with rfl | rfl <;> rfl) hnp
+    d_callI (m2 := m2) he hc hU hinv h ht hbj hB hcpu (by rw [hph]; rcases hd' with rfl | rfl <;> rfl)
+      (by rw [hph]; rcases hd' with rfl | rfl <;> rfl) hnp
       (by rcases hd' with rfl | rfl <;> exact fun e ↦ by cases e) (by rw [hph]; rfl)
       (by rcases hd' with rfl | rfl <;> rfl) (fun b hb ↦ by rcases hd' with rfl | rfl <;> cases hb)
       (fun _ ↦ by
@@ -138,7 +139,7 @@ theorem site_dWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
   refine ⟨fun p hp ↦ hown p (by rcases hm p hp with hp | hp; exact .inl (scr_win hp); exact .inr hp), ?_⟩
   let σ1 : CState := { σ' with threads := setThread x.1.1.threads c.i0 t' }
   obtain ⟨f1, h1⟩ := d_callRel (σ' := σ1) (d' := .observe) (q' := 108) (bud := ps.budget) he hc hinv h ht hbj hB rfl
-    (by rw [hph]; rfl) hnp (fun e ↦ by cases e) (by rw [hph]; rfl) rfl (fun b hb ↦ by cases hb)
+    (by rw [hph]; rfl) (by rw [hph]; rfl) hnp (fun e ↦ by cases e) (by rw [hph]; rfl) rfl (fun b hb ↦ by cases hb)
     (fun _ ↦ by rw [claimers_d _ _ (by rw [hph]; rfl)]; exact h.ctr (by rw [hph]; rfl))
     (by rw [hr'.2.2.2.2.2.2]) hr' hrun rfl hwr.1 hmK (writesIn_dom hwr)
     (fun s _ hm hpc' hB' hk ↦ hseg s hm (hpc'.trans hret) hB' (dJob_keep hk hJ))
@@ -150,7 +151,7 @@ theorem site_dWake {O O2 : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
   rw [hσ]
   have hU' : ∀ p, σ'.mem.get? p ≠ x.1.1.mem.get? p → U p ∧ ¬ c.F.out 0 c.F.n c.m0 p := fun p hp ↦
     hU p (hmK p (by rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp)).1
-  exact ⟨poolStepA_site hU' h2.ghost.ro hwr.1 h2.ghost.free,
+  exact ⟨poolStepA_site hU' (h.roB hinv h2.ghost fun _ ↦ rfl) hwr.1 h2.ghost.free,
     I_act (i := .disp) hinv (by show dNext _ _ _ _; simp only [dNext, hph]) h2⟩
 
 end

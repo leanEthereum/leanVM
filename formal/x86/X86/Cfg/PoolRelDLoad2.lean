@@ -62,11 +62,11 @@ theorem site_dSpin {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) 
     have := h.words.running
     simp only [hnp, false_and, ite_false] at this
     exact this
-  refine dsite_load he hc h ht hbj (q := 162) (by decide) hpc hnp dcode162 (by decide) hrw ?_
+  refine dsite_load he hc hinv h ht hbj (q := 162) (by decide) hpc hnp dcode162 (by decide) hrw ?_
   refine I_act hinv (i := .disp) (ps' := { ps with d := if ps.running = 0 ∨ b ≤ 1 then .checkR else .spinR (b - 1) })
     (by show dNext _ _ _ _; unfold dNext; rw [hph])
     (h.dquiet hc hinv ht hbj (q' := if ps.running = 0 ∨ b ≤ 1 then 178 else 162) (by rw [hph]; split <;> rfl)
-      hnp (by split <;> exact fun e ↦ by cases e) (by rw [hph]; rfl) (by split <;> rfl)
+      (by rw [hph]; split <;> rfl) hnp (by split <;> exact fun e ↦ by cases e) (by rw [hph]; rfl) (by split <;> rfl)
       (fun b hb ↦ by split at hb <;> cases hb)
       ?_ (by rw [hst, dStatus_run (fun e ↦ by cases e), dStatus_run (by split <;> exact fun e ↦ by cases e)]) rfl ?_)
   · intro _
@@ -96,11 +96,11 @@ theorem site_dCheck {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c)
     have := h.words.running
     simp only [hnp, false_and, ite_false] at this
     exact this
-  refine dsite_load he hc h ht hbj (q := 178) (by decide) hpc hnp dcode178 (by decide) hrw ?_
+  refine dsite_load he hc hinv h ht hbj (q := 178) (by decide) hpc hnp dcode178 (by decide) hrw ?_
   refine I_act hinv (i := .disp) (ps' := { ps with d := if ps.running = 0 then .release else .waitR ps.running })
     (by show dNext _ _ _ _; unfold dNext; rw [hph])
     (h.dquiet hc hinv ht hbj (q' := if ps.running = 0 then 182 else 176) (by rw [hph]; split <;> rfl)
-      hnp (by split <;> exact fun e ↦ by cases e) (by rw [hph]; rfl) (by split <;> rfl)
+      (by rw [hph]; split <;> rfl) hnp (by split <;> exact fun e ↦ by cases e) (by rw [hph]; rfl) (by split <;> rfl)
       (fun b hb ↦ by split at hb <;> cases hb)
       ?_ (by rw [hst, dStatus_run (fun e ↦ by cases e), dStatus_run (by split <;> exact fun e ↦ by cases e)]) rfl ?_)
   · intro _
@@ -147,7 +147,8 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   have hstarted := hinv.started (hinv.stPost (.inr hpo))
   have hclT : claimers ps ≤ c.T := by have := claimers_le ps; omega
   have hcl0 : dClaim ps.d = false := by rw [hph]; rfl
-  refine dsite_load he hc h ht hbj (q := q) (by rcases hq' with rfl | rfl <;> decide) hpc hnp hcode (by decide) hcw ?_
+  refine dsite_load he hc hinv h ht hbj (q := q) (by rcases hq' with rfl | rfl <;> decide) hpc hnp hcode (by decide)
+      hcw ?_
   have hev : ∀ (d' : DPh) (q' : Nat), (∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c (q = 121) s →
       (q = 121 → rq s .r12 = 1#64) → rq s .rax = BitVec.ofNat 64 ps.counter →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c d' q', dW c, fun _ ↦ True⟩) →
@@ -166,7 +167,7 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   by_cases hle : c.F.n ≤ ps.counter
   · refine I_act hinv (i := .disp) (ps' := { ps with d := .spinR spinLimit })
       (by show dNext _ _ _ _; unfold dNext; rw [hph]; exact .inl ⟨hle, rfl⟩)
-      (h.dquiet hc hinv ht hbj (q' := 162) (by rw [hph]; rfl) hnp (by decide) (by rw [hph]; rfl) rfl
+      (h.dquiet hc hinv ht hbj (q' := 162) (by rw [hph]; rfl) (by rw [hph]; rfl) hnp (by decide) (by rw [hph]; rfl) rfl
         (fun b hb ↦ by cases hb) ?_ (by rw [hst, dStatus_run (fun e ↦ by cases e), dStatus_run (fun e ↦ by cases e)])
         rfl (hev _ _ fun s h0 h1 h2 h3 h4 h5 ↦ by simpa only [hle, ite_true] using hseg s h0 h1 h2 h3 h4 h5))
     intro _
@@ -175,7 +176,8 @@ theorem site_dCtr {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {
   · have hlt : ps.counter < c.F.n := by omega
     refine I_act hinv (i := .disp) (ps' := { ps with d := .claim (batch (c.F.n - ps.counter) (4 * c.T)) })
       (by show dNext _ _ _ _; unfold dNext; rw [hph]; exact .inr ⟨hlt, _, batch_pos (by omega), rfl⟩)
-      (h.dquiet hc hinv ht hbj (q' := 142) (by rw [hph]; rfl) hnp (fun e ↦ by cases e) (by rw [hph]; rfl) rfl
+      (h.dquiet hc hinv ht hbj (q' := 142) (by rw [hph]; rfl) (by rw [hph]; rfl) hnp (fun e ↦ by cases e)
+          (by rw [hph]; rfl) rfl
         (fun b hb ↦ by cases hb; exact batch_le _ _) ?_
         (by rw [hst, dStatus_run (fun e ↦ by cases e), dStatus_run (fun e ↦ by cases e)])
         rfl (hev _ _ fun s h0 h1 h2 h3 h4 h5 ↦ by simpa only [hle, ite_false] using hseg s h0 h1 h2 h3 h4 h5))

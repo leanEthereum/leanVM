@@ -90,7 +90,7 @@ attribute [local instance] X86.NonVacuity.codeXHost X86.NonVacuity.pool
 
 /-- The image at its addresses in the binary (`AtBinary`), from the gate's state. -/
 theorem atBinary_image : X86.Code.image.AtBinary :=
-  (EndGate.args_gate (fvTarget []) rfl (by show ([] : List UInt8).length ≤ _; simp) [] (by simp) 0
+  (EndGate.args_gate (fvTarget []) rfl rfl (by show ([] : List UInt8).length ≤ _; simp) [] (by simp) 0
     (by simp)).1.atBinary
 
 /-- **`ImageEnds` holds**: every item is a data piece within `[0x200CE0, 2^22)` (`EndGate.piece_bounds`) at its

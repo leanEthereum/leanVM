@@ -57,6 +57,23 @@ theorem RelP.wNW {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : 
   simp only [BitVec.toNat_ofNat]
   omega
 
+omit [Host] in
+/-- **A worker exists only with a thread count**: it was spawned, so `T` counts it. -/
+theorem _root_.X86.Conc.Pool.Inv.tpos {n T : Nat} {ps : PS} (h : Inv n T ps) {w : Wk} (hw : w ∈ ps.ws) : 0 < T := by
+  cases hst : ps.started
+  · cases hl : ps.d.locked
+    · rw [h.fresh hst hl] at hw
+      cases hw
+    · cases hd : ps.d
+      all_goals first
+        | (have := (h.spawn _ hd).2; omega)
+        | (have := (h.setSt hd).2; omega)
+        | (have := h.stPost (.inl hd); rw [hst] at this; cases this)
+        | (have := h.stPost (.inr (by rw [hd]; rfl)); rw [hst] at this; cases this)
+        | (rw [hd] at hl; simp [DPh.locked, DPh.post] at hl)
+  · have := h.started hst
+    omega
+
 /-- **A worker at its site.** -/
 theorem wk_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     (he : EnvOk c.toEnv ((poolOracleR c.stk c.img c.errno c.ostack binPoolExt).join O2)) (hc : CtxOk c)
@@ -103,9 +120,9 @@ theorem wk_at {O2 : Oracle} {c : Ctx} (hs : PoolSegs c)
     rw [hph] at hg
     obtain ⟨-, ⟨hq, -⟩ | ⟨hq, -⟩ | ⟨hq, -⟩ | ⟨hq, -⟩ | ⟨hq, -⟩ | ⟨hq, -⟩⟩ := hg
     · exact site_wCtr he hc hinv h hd hw hph hq (.inr rfl) hr hat
-        (hs.wCtr d a.pub w 55 ps.counter (.inr rfl) h.ctrLt)
+        (hs.wCtr (hinv.tpos hmem) d a.pub w 55 ps.counter (.inr rfl) h.ctrLt)
     · exact site_wCtr he hc hinv h hd hw hph hq (.inl rfl) hr hat
-        (hs.wCtr d a.pub w 43 ps.counter (.inl rfl) h.ctrLt)
+        (hs.wCtr (hinv.tpos hmem) d a.pub w 43 ps.counter (.inl rfl) h.ctrLt)
     · exact site_wObs42 he hc hinv h hd hw hph hq hr hat
     · exact site_wObs41 he hc hinv h hd hw hph hq hr hat
     · exact site_wObs40 he hc hinv h hd hw hph hq hr hat

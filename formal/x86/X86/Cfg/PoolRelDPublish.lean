@@ -133,9 +133,8 @@ theorem RelP.dpublish {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} 
           rw [moveG_own_not fun hA ↦ (hc.poolApart p hp).1 (.inr hA.1)]; exact hg.pool p hp
         num := fun p hp ↦ by
           rw [moveG_own_not (hnA p (by rw [hg.num p hp]; exact fun e ↦ by cases e))]; exact hg.num p hp
-        ro := fun p hp hm ↦ by
-          rw [moveG_own_not (hnA p (by rw [hg.ro p hp hm]; exact fun e ↦ by cases e))]
-          exact hg.ro p hp hm
+        ro := hg.roL (by rw [hph]; rfl) rfl fun p e ↦ by
+          rw [moveG_own_not (hnA p (by rw [e]; exact fun e ↦ by cases e)), e]
         out := fun p ho hs ↦ ⟨fun _ ↦ .inl (moveG_own_of ⟨ho, by rw [← hdom p]; exact hs⟩), fun e ↦ by cases e⟩
         held := fun j r p hr ↦ by rw [hnil j] at hr; cases hr
         wk := fun d hd p hp ↦ by
@@ -157,7 +156,8 @@ theorem RelP.dpublish {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} 
             | some v => rw [h'] at this; cases this
           rw [moveG_own_not fun hA ↦ by have := hA.2; rw [hn0] at this; cases this]
           exact hg.free p hn0
-        dirty := fun j hj ↦ ?_ }
+        dirty := fun j hj ↦ ?_
+        cls := hg.clsL rfl (fun p hp ↦ by rw [← hdom p]; exact hp) fun _ hn ↦ moveG_nfree (fun e ↦ by cases e) hn }
     by_cases e : j = c.i0
     · simp [moveG, e] at hj
     · have : x.1.2.dirty j = true := by simpa [moveG, e] using hj
@@ -241,7 +241,8 @@ theorem site_dPublish {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk 
       Host.addrOf (c.kd + 97 + 1)⟩) rfl
     (.done _ ⟨rfl, hloc _ rfl rfl rfl, hJ.1, hJ.2.1, hJ.2.2.1, hJ.2.2.2⟩)
   refine ⟨poolStepA_site (fun p hp ↦ hU p (poolB_store (o := 52) (n := 4) (by decide) (by decide) (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) h'.ghost.ro rfl h'.ghost.free,
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) (h.roB hinv h'.ghost fun _ ↦ rfl) rfl
+    h'.ghost.free,
     I_act hinv (i := .disp) (by show dNext _ _ _ _; unfold dNext; rw [hph]) h'⟩
 
 end

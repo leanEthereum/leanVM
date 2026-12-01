@@ -382,12 +382,12 @@ theorem localCallR_attr {stk : Nat} {img : List UInt8} {errno : BitVec 64 → Bi
 /-- **A pool instruction that changes no memory**: its frame, the ghost moved only away from inputs and unmapped
 bytes. -/
 theorem poolStepA_regs {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {σ : CState} {g g' : Ghost}
-    {i : Nat} {t : Thread} {c : MachineData} {pc : Int64} (hro : RoOwn F m0 g)
+    {i : Nat} {t : Thread} {c : MachineData} {pc : Int64} {b : Nat → Bool} (hro : RoOwnB F m0 b g)
     (hg : ∀ p, g'.own p ≠ g.own p → ¬ F.ro m0 p ∧ (σ.mem.get? p).isSome) :
-    PoolStepA F m0 U (σ, g) (σ.after i t ⟨{ c with dmem := σ.mem }, pc⟩, g') := by
-  refine ⟨fun _ _ ↦ rfl, fun p hp hm ↦ ?_, rfl, fun p k hn ho ↦ ⟨hn, ?_⟩⟩
+    PoolStepA F m0 U b (σ, g) (σ.after i t ⟨{ c with dmem := σ.mem }, pc⟩, g') := by
+  refine ⟨fun _ _ ↦ rfl, fun j hj p hp hm ↦ ?_, rfl, fun p k hn ho ↦ ⟨hn, ?_⟩⟩
   · by_cases e : g'.own p = g.own p
-    · rw [e]; exact hro p hp hm
+    · rw [e]; exact hro j hj p hp hm
     · exact absurd hp (hg p e).1
   · by_cases e : g'.own p = g.own p
     · rw [← e]; exact ho
@@ -400,15 +400,15 @@ theorem poolStepA_regs {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Pr
 unmapped bytes. -/
 theorem poolStepA_store {F : TaskFamily} {m0 : MachineData} {U : BitVec 64 → Prop} {σ : CState} {g g' : Ghost}
     {i : Nat} {t : Thread} {c : MachineData} {pc : Int64} {A : BitVec 64} {n : Nat} {v : Int} (hn : n ≤ 8)
-    (hU : ∀ p, InRange A n p → U p ∧ ¬ F.out 0 F.n m0 p) (hro : RoOwn F m0 g)
+    (hU : ∀ p, InRange A n p → U p ∧ ¬ F.out 0 F.n m0 p) {b : Nat → Bool} (hro : RoOwnB F m0 b g)
     (hg : ∀ p, g'.own p ≠ g.own p → ¬ F.ro m0 p ∧ (σ.mem.get? p).isSome) :
-    PoolStepA F m0 U (σ, g) (σ.after i t ⟨{ c with dmem := Mem.storeInt σ.mem A n v }, pc⟩, g') := by
+    PoolStepA F m0 U b (σ, g) (σ.after i t ⟨{ c with dmem := Mem.storeInt σ.mem A n v }, pc⟩, g') := by
   have hs : ∀ p, ¬ InRange A n p → (Mem.storeInt σ.mem A n v).get? p = σ.mem.get? p := fun p hp ↦ by
     rw [Sym.get?_storeInt _ _ _ _ _ hn]
     simp only [show ¬ (p - A).toNat < n from hp, ↓reduceIte]
-  refine ⟨fun p hp ↦ hs p fun h ↦ hp (hU p h), fun p hp hm0 ↦ ?_, rfl, fun p k hnone ho ↦ ?_⟩
+  refine ⟨fun p hp ↦ hs p fun h ↦ hp (hU p h), fun j hj p hp hm0 ↦ ?_, rfl, fun p k hnone ho ↦ ?_⟩
   · by_cases e : g'.own p = g.own p
-    · rw [e]; exact hro p hp hm0
+    · rw [e]; exact hro j hj p hp hm0
     · exact absurd hp (hg p e).1
   · have hx : σ.mem.get? p = none := by
       by_cases hr : InRange A n p

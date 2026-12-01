@@ -79,7 +79,7 @@ theorem site_wLocal {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTraps
   have hcl0 : wClaim w.ph = false := wClaim_of_work hwk
   have howes : w'.owes = w.owes := by simp [Wk.owes, hcur, hwk, hwk']
   let a' : Aux := { a with qw := fun k' ↦ if k' = k then q' else a.qw k' }
-  refine ⟨⟨fun p hp ↦ ?_, h.ghost.ro, rfl, fun p k hp hk ↦ ⟨?_, hk⟩⟩,
+  refine ⟨⟨fun p hp ↦ ?_, (h.roB hinv h.ghost id), rfl, fun p k hp hk ↦ ⟨?_, hk⟩⟩,
     I_act hinv (act_wk hw hn) (h.site (a' := a') (ps' := { ps with ws := ps.ws.set k w' })
     (σ' := x.1.1.after d.tid t ⟨{ s0.data with dmem := liftView x.1.1.mem (ownOf x.1.2 d.tid) s0.data.dmem },
       s0.pc⟩) (g' := x.1.2)
@@ -89,7 +89,7 @@ theorem site_wLocal {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hX : ExtTraps
     (.inr ⟨d, hdm, rfl, rfl⟩) rfl rfl rfl (fun p hp ↦ .inr (hmem p hp)) hdom' (fun _ _ _ ↦ Iff.rfl) rfl
     (List.length_set ..) rfl rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_
     (words_congr (words_wk h.words hw hs howes rfl rfl) hpoolE hnumE)
-    (ghost_same h.ghost rfl hdom' rfl rfl rfl h.ghost.dirty) (hold_wk h.hold hw hd hwk hwk' rfl rfl)
+    (ghost_same h.ghost rfl hdom' rfl rfl rfl rfl h.ghost.dirty) (hold_wk h.hold hw hd hwk hwk' rfl rfl)
     ?_ h.ctrLt ?_ (r' := ⟨s0, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩)
     (locOf_after hdom).symm hfr0 hm (fun he ↦ absurd he hne) ?_ (h.wOwnSet hd hw fun _ ↦ ⟨hwk, fun _ ↦ id⟩))⟩
   · refine Classical.byContradiction fun hne ↦ hp ?_
@@ -156,7 +156,7 @@ theorem site_dSpawn0 {O : Oracle} (hX : ExtTraps O) (hok : ProgStoresOk) {c : Ct
   have hnp' : DPh.setStarted ≠ .publish := fun e ↦ by cases e
   refine site_dLocal hX hok hc hU hinv h hr hat (ps' := { ps with d := .setStarted }) (q' := 86)
     (by show dNext _ _ _ _; unfold dNext; rw [hd]; exact ⟨0, rfl⟩)
-    (by rw [hd]; rfl) rfl hnp rfl rfl rfl rfl (by rw [hd]; rfl)
+    (by rw [hd]; rfl) rfl (by rw [hd]; rfl) hnp rfl rfl rfl rfl (by rw [hd]; rfl)
     (fun m hw ↦ words_quiet (ps' := { ps with d := .setStarted }) hw hnp hnp' rfl rfl rfl rfl rfl 86)
     fun s hm hg ↦ hl s hm (by rw [hd] at hg; exact hg)
 

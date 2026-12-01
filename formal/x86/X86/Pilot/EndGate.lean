@@ -10,8 +10,8 @@ public import X86.Cfg.EndStatement
 
 The gate against an end statement that holds for want of a state (`X86.End.EndStatement`): in `NonVacuity`'s host of
 the program (every data item at its address in the binary, libc's contracts at the traps, `codeLibc`), for any target
-whose image is the program's, any guest and input of at most `2^32` bytes and any capacity up to `2^32`, a state
-satisfies `X86.End.Args` with `stackBytes` of stack, with the image loaded, that input and that capacity
+whose image and statics are the program's, any guest and input of at most `2^32` bytes and any capacity up to `2^32`, a
+state satisfies `X86.End.Args` with `stackBytes` of stack, with the image loaded, that input and that capacity
 (`args_satisfiable`); so `X86.End.PreS` is satisfiable on every such input the specification does not answer
 `Error::Prove` (`pre_satisfiable`).
 
@@ -431,8 +431,9 @@ theorem gate_single (gb input : List UInt8) (cap : Nat) : numThreads (gateState 
   rw [hw]
   decide
 
-theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8)
-    (hi : input.length ≤ 2 ^ 32) (cap : Nat) (hc : cap ≤ 2 ^ 32) :
+theorem args_gate (T : Target) (hT : T.image = image) (hTs : T.statics = statics)
+    (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat)
+    (hc : cap ≤ 2 ^ 32) :
     Args T stackBytes (gateState T.guestBytes input cap) ∧ inputOf (gateState T.guestBytes input cap) = input ∧
       capOf (gateState T.guestBytes input cap) = cap := by
   have e64 : (2 : Nat) ^ 64 = 18446744073709551616 := rfl
@@ -487,7 +488,7 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
     unfold NoWrap; rw [e64]; exact h
   have ap : ∀ {x y : BitVec 64} {n k : Nat}, x.toNat + n ≤ y.toNat ∨ y.toNat + k ≤ x.toNat → Apart x n y k :=
     fun h => h
-  refine ⟨⟨?_, hrsi, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_,
+  refine ⟨⟨?_, hrsi, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_,
     labels_low, by simp only [Nat.reducePow]; omega, by rw [hrcx]; simp only [Nat.reducePow]; omega,
     by rw [hrcx]; simp only [maxInputBytes, Nat.reducePow]; omega,
     by rw [hr9]; simp only [Nat.reducePow]; omega, ?_, by rw [hwin, tS]; omega,
@@ -515,6 +516,7 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
   · rw [hrsp]
   · rw [hT]; exact loaded_statW _
   · rw [hT]; exact host0_atBinary
+  · rw [hTs]; exact host0_staticsAtBinary
   · rw [hT, hwin, hS]; exact image_apart _ _ (.inl (by rw [tS]; omega))
   · rw [hT, hbase, hsize]; exact image_apart _ _ (.inr (by rw [tB]; omega))
   · rw [hT, hr8, hr9]; exact image_apart _ _ (.inl (by rw [tO]; omega))
@@ -580,25 +582,27 @@ end
 /-! ## The gate -/
 
 /-- **`Args` is satisfiable with the image loaded**: in a host of the program with libc's allocator, for any target
-whose image is the program's, guest and input of at most `2^32` bytes and capacity up to `2^32`. -/
-theorem args_satisfiable (T : Target) (hT : T.image = image) (hg : T.guestBytes.length ≤ 2 ^ 32)
-    (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat) (hc : cap ≤ 2 ^ 32) :
+whose image and statics are the program's, guest and input of at most `2^32` bytes and capacity up to `2^32`. -/
+theorem args_satisfiable (T : Target) (hT : T.image = image) (hTs : T.statics = statics)
+    (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat)
+    (hc : cap ≤ 2 ^ 32) :
     ∃ (_ : XHost) (_ : AllocModel), Host.prog = prog ∧ Alloc.Libc ∧ ∃ m : MachineData,
       Args T stackBytes m ∧ ImageLoaded m ∧ inputOf m = input ∧ capOf m = cap := by
   letI := codeXHost
   letI := pool
-  obtain ⟨ha, hin, hcap⟩ := args_gate T hT hg input hi cap hc
+  obtain ⟨ha, hin, hcap⟩ := args_gate T hT hTs hg input hi cap hc
   exact ⟨codeXHost, pool, rfl, codeLibc, _, ha, by show Loaded image _; rw [← hT]; exact ha.image, hin, hcap⟩
 
 /-- **`Pre` is satisfiable** on every input of at most `2^32` bytes and capacity up to `2^32` where the specification
 does not answer `Error::Prove`. -/
-theorem pre_satisfiable (T : Target) (hT : T.image = image) (hg : T.guestBytes.length ≤ 2 ^ 32)
-    (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat) (hc : cap ≤ 2 ^ 32)
+theorem pre_satisfiable (T : Target) (hT : T.image = image) (hTs : T.statics = statics)
+    (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8) (hi : input.length ≤ 2 ^ 32) (cap : Nat)
+    (hc : cap ≤ 2 ^ 32)
     (hne : T.fvProve input cap ≠ .error T.proveErr) :
     ∃ (_ : XHost) (_ : AllocModel), Host.prog = prog ∧ Alloc.Libc ∧ ∃ m : MachineData, PreS T stackBytes m := by
   letI := codeXHost
   letI := pool
-  obtain ⟨ha, hin, hcap⟩ := args_gate T hT hg input hi cap hc
+  obtain ⟨ha, hin, hcap⟩ := args_gate T hT hTs hg input hi cap hc
   exact ⟨codeXHost, pool, rfl, codeLibc, _, ⟨ha, by rw [hin, hcap]; exact hne⟩, gate_single _ _ _⟩
 
 end

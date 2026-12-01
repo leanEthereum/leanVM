@@ -56,28 +56,39 @@ theorem wGoal_env {c c' : Ctx} (he : c.toEnv = c'.toEnv) {ph : WPh} (hi : ph.idl
   cases ph <;> first | rfl | simp [WPh.idle] at hi
 
 /-- **The entry ghost gives each worker exactly its mapped bytes.** -/
-theorem entry_own {e : Env} {F : TaskFamily} {σ : CState} {t : Thread} {g : Ghost} {ws : List WkD}
-    (hown : EntryOwn e F σ t g ws) (hnd : (e.i0 :: ws.map WkD.tid).Nodup) {d : WkD} (hd : d ∈ ws) {p : BitVec 64}
+theorem entry_own {e : Env} {σ : CState} {g : Ghost} {ws : List WkD}
+    (hown : EntryOwn e σ g ws) (hnd : (e.i0 :: ws.map WkD.tid).Nodup) {d : WkD} (hd : d ∈ ws) {p : BitVec 64}
     (hp : (σ.mem.get? p).isSome) : g.own p = .thread d.tid ↔ wRegion e d p := by
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hown.1 p hp
+  obtain ⟨h1, h2, h4, h5⟩ := hown.1 p hp
   refine ⟨fun ho ↦ Classical.byContradiction fun hw ↦ ?_, h4 d hd⟩
   by_cases hb : poolB p
   · rw [h1 hb] at ho; cases ho
   by_cases hn : InRange numThreadsAddr 8 p
   · rw [h2 hn] at ho; cases ho
-  by_cases hr : F.ro (dstate σ t) p
-  · rw [h3 hr] at ho; cases ho
   by_cases hx : ∃ d' ∈ ws, wRegion e d' p
   · obtain ⟨d', hd', hw'⟩ := hx
     rw [h4 d' hd' hw'] at ho
     have := wk_inj (nodup_tail hnd) hd' hd (Owner.thread.inj ho)
     exact hw (this ▸ hw')
-  · rw [h5 hb hn hr fun d' hd' hw' ↦ hx ⟨d', hd', hw'⟩] at ho
+  · rw [h5 hb hn fun d' hd' hw' ↦ hx ⟨d', hd', hw'⟩] at ho
     exact tid_ne hnd hd (Owner.thread.inj ho).symm
 
+/-- **No byte of data memory is `free`** under the owners between dispatches. -/
+theorem EntryOwn.nfree {e : Env} {σ : CState} {g : Ghost} {ws : List WkD} (hown : EntryOwn e σ g ws) {p : BitVec 64}
+    (hp : (σ.mem.get? p).isSome) : g.own p ≠ .free := by
+  obtain ⟨h1, h2, h4, h5⟩ := hown.1 p hp
+  by_cases hb : poolB p
+  · rw [h1 hb]; exact fun e ↦ by cases e
+  by_cases hn : InRange numThreadsAddr 8 p
+  · rw [h2 hn]; exact fun e ↦ by cases e
+  by_cases hx : ∃ d ∈ ws, wRegion e d p
+  · obtain ⟨d, hd, hw⟩ := hx
+    rw [h4 d hd hw]; exact fun e ↦ by cases e
+  · rw [h5 hb hn fun d hd hw ↦ hx ⟨d, hd, hw⟩]; exact fun e ↦ by cases e
+
 /-- **A worker's local state at the entry** is its view over its bytes. -/
-theorem entry_loc {e : Env} {F : TaskFamily} {σ : CState} {t : Thread} {g : Ghost} {ws : List WkD}
-    (hown : EntryOwn e F σ t g ws) (hnd : (e.i0 :: ws.map WkD.tid).Nodup) {d : WkD} (hd : d ∈ ws) (t' : Thread) :
+theorem entry_loc {e : Env} {σ : CState} {g : Ghost} {ws : List WkD}
+    (hown : EntryOwn e σ g ws) (hnd : (e.i0 :: ws.map WkD.tid).Nodup) {d : WkD} (hd : d ∈ ws) (t' : Thread) :
     locOf σ g d.tid t' = t'.view (restrictTo σ.mem (wRegion e d)) := by
   unfold locOf
   congr 1
@@ -227,7 +238,7 @@ ghost's owners, the dispatcher at its entry with the registry `c.L0` and `c.m0` 
 theorem entry_I {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs : PoolSegs c) {σ : CState}
     {t : Thread} {g : Ghost} {wk : List Wk} {pub : Nat} {qw : Nat → Nat} (hm0 : c.m0 = dstate σ t)
     (hL : c.L0 = σ.live) (hpre : DispatchPre (poolM c.toEnv) c.F c.D σ c.i0 t)
-    (hI : IdleP c.toEnv σ c.ws0 wk pub qw) (hown : EntryOwn c.toEnv c.F σ t g c.ws0) :
+    (hI : IdleP c.toEnv σ c.ws0 wk pub qw) (hown : EntryOwn c.toEnv σ g c.ws0) :
     ∃ m f, I c ((σ, g), fun _ ↦ false) m f := by
   obtain ⟨v, hv, hctr⟩ := hI.counter
   have hnd := hI.nodup
@@ -235,7 +246,6 @@ theorem entry_I {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs
   have hmem : c.m0.dmem = σ.mem := by rw [hm0]; rfl
   have hap : ∀ p, c.F.ro c.m0 p ∨ c.F.out 0 c.F.n c.m0 p ∨ InRange (stackWin c.D c.m0) (c.D + 8) p →
       ¬ usesFn c.toEnv σ p := by rw [hm0]; exact hpre.apart
-  have hro : ∀ p, c.F.ro (dstate σ t) p → c.F.ro c.m0 p := fun p h ↦ by rw [hm0]; exact h
   have hnum : Mem.loadInt σ.mem numThreadsAddr 8 = some (c.T : Int) := by rw [← hmem]; exact hc.num
   obtain ⟨t0, ht0, -, hit0, hitw⟩ := hI.main
   rw [hpre.thread] at ht0
@@ -244,23 +254,22 @@ theorem entry_I {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs
   have hUer : ∀ p, c.errno t.fs p → usesFn c.toEnv σ p := fun p h ↦ .inr (.inl ⟨t, hpre.thread, .inr h⟩)
   have hwex : ∀ p, ¬ usesFn c.toEnv σ p → ∀ d ∈ c.ws0, ¬ wRegion c.toEnv d p :=
     fun p hu d hd hw ↦ hu (usesFn_of_idle hI hd hw)
-  have hi0 : ∀ p, (σ.mem.get? p).isSome → ¬ poolB p → ¬ InRange numThreadsAddr 8 p → ¬ c.F.ro c.m0 p →
-      (∀ d ∈ c.ws0, ¬ wRegion c.toEnv d p) → g.own p = .thread c.i0 := fun p hp h1 h2 h3 h4 ↦
-    (hown.1 p hp).2.2.2.2 h1 h2 (fun h ↦ h3 (hro p h)) h4
+  have hi0 : ∀ p, (σ.mem.get? p).isSome → ¬ poolB p → ¬ InRange numThreadsAddr 8 p →
+      (∀ d ∈ c.ws0, ¬ wRegion c.toEnv d p) → g.own p = .thread c.i0 := fun p hp h1 h2 h4 ↦
+    (hown.1 p hp).2.2.2 h1 h2 h4
   have hwinO : ∀ p, InRange (stackWin c.D c.m0) (c.D + 8) p → g.own p = .thread c.i0 := fun p hp ↦
     hi0 p (by rw [← hmem]; exact mapped_inR hc.dstk.2.2 hp) (fun hb ↦ hap p (.inr (.inr hp)) (.inl hb))
-      (fun hn ↦ (hc.numApart p hn).1 hp) (fun hr ↦ hc.winApart p hp (.inl hr)) (hwex p (hap p (.inr (.inr hp))))
+      (fun hn ↦ (hc.numApart p hn).1 hp) (hwex p (hap p (.inr (.inr hp))))
   have hitO : g.own (inTaskOf t.fs) = .thread c.i0 := by
     have hst := hc.statics (inTaskOf t.fs) (.inl (by rw [hfs]))
-    exact hi0 _ (by rw [hit0]; rfl) hst.1 hst.2 (fun hr ↦ hap _ (.inl hr) hUit) fun d hd ↦ (hitw d hd).1
+    exact hi0 _ (by rw [hit0]; rfl) hst.1 hst.2 fun d hd ↦ (hitw d hd).1
   have herO : ∀ p, c.errno t.fs p → g.own p = .thread c.i0 := fun p hp ↦ by
     have hp' : c.errno c.m0.regs.fsBase.toBitVec p := by rw [hfs]; exact hp
     have hst := hc.statics p (.inr hp')
-    exact hi0 p (by rw [← hmem]; exact hc.errMapped p hp') hst.1 hst.2 (fun hr ↦ hap p (.inl hr) (hUer p hp))
-      fun d hd ↦ (hitw d hd).2 p hp
+    exact hi0 p (by rw [← hmem]; exact hc.errMapped p hp') hst.1 hst.2 fun d hd ↦ (hitw d hd).2 p hp
   have houtO : ∀ p, c.F.out 0 c.F.n c.m0 p → g.own p = .thread c.i0 := fun p hp ↦
     hi0 p (by rw [← hmem]; exact hc.outMapped p hp) (fun hb ↦ (hc.poolApart p hb).1 (.inr hp))
-      (fun hn ↦ (hc.numApart p hn).2 hp) (hc.outRo p hp) (hwex p (hap p (.inr (.inl hp))))
+      (fun hn ↦ (hc.numApart p hn).2 hp) (hwex p (hap p (.inr (.inl hp))))
   -- the dispatcher's run
   have hEv : Eventually (lstep c.toEnv) Run.at ⟨locOf σ g c.i0 t, dGoal c .entry 14, dW c, fun _ ↦ True⟩ := by
     refine hs.dStart _ ?_ ?_ hpre.df ?_ hpre.n ?_ hpre.data ?_
@@ -334,17 +343,19 @@ theorem entry_I {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs
       ghost :=
         { pool := fun p hp ↦ (hown.1 p (by rw [← hmem]; exact (hc.poolApart p hp).2)).1 hp
           num := fun p hp ↦ (hown.1 p (isSome_of_loadIntR hnum hp)).2.1 hp
-          ro := fun p hp hm ↦ (hown.1 p (by rw [← hmem]; exact hm)).2.2.1 (by rw [← hm0]; exact hp)
+          ro := fun p hp ↦ hi0 p (by rw [← hmem]; exact hp.2.1) (fun hb ↦ hap p (.inl hp.1) (.inl hb)) hp.2.2
+            (hwex p (hap p (.inl hp.1)))
           out := fun p hp _ ↦ ⟨fun h ↦ by simp [entryPS, DPh.post] at h, fun _ ↦ houtO p hp⟩
           held := fun _ _ _ hr ↦ (List.not_mem_nil hr).elim
-          wk := fun d hd p hp ↦ (hown.1 p (hI.wmap d hd p hp)).2.2.2.1 d hd hp
+          wk := fun d hd p hp ↦ (hown.1 p (hI.wmap d hd p hp)).2.2.1 d hd hp
           disp := fun p hp ↦ by
             rcases hp with hw | hit | her
             · exact hwinO p hw
             · rw [hit, hfs]; exact hitO
             · exact herO p (by rw [← hfs]; exact her)
           free := hown.2.1
-          dirty := fun j h ↦ by rw [hown.2.2 j] at h; cases h }
+          dirty := fun j h ↦ by rw [hown.2.2 j] at h; cases h
+          cls := fun p hp ↦ ⟨hown.nfree hp, fun h1 h2 h4 _ ↦ hi0 p hp h1 h2 h4⟩ }
       hold :=
         { sub := fun _ _ hr ↦ (List.not_mem_nil hr).elim
           pre := fun _ _ ↦ rfl
@@ -390,18 +401,16 @@ theorem entry_I {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs
           cases ho
       ownT := fun p j ho ↦ by
         by_cases hm : (σ.mem.get? p).isSome
-        · obtain ⟨h1, h2, h3, h4, h5⟩ := hown.1 p hm
+        · obtain ⟨h1, h2, h4, h5⟩ := hown.1 p hm
           by_cases hb : poolB p
           · rw [h1 hb] at ho; cases ho
           by_cases hn : InRange numThreadsAddr 8 p
           · rw [h2 hn] at ho; cases ho
-          by_cases hr : c.F.ro (dstate σ t) p
-          · rw [h3 hr] at ho; cases ho
           by_cases hx : ∃ d ∈ c.ws0, wRegion c.toEnv d p
           · obtain ⟨d, hd, hw⟩ := hx
             rw [h4 d hd hw] at ho
             exact .inr ⟨d, hd, Owner.thread.inj ho⟩
-          · rw [h5 hb hn hr fun d hd hw ↦ hx ⟨d, hd, hw⟩] at ho
+          · rw [h5 hb hn fun d hd hw ↦ hx ⟨d, hd, hw⟩] at ho
             exact .inl (Owner.thread.inj ho).symm
         · rw [hown.2.1 p (Option.not_isSome_iff_eq_none.mp hm)] at ho
           cases ho }
@@ -410,7 +419,7 @@ theorem entry_I {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs
 theorem entry_IA {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) (hs : PoolSegs c) {σ : CState}
     {t : Thread} {g : Ghost} {wk : List Wk} {pub : Nat} {qw : Nat → Nat} (hm0 : c.m0 = dstate σ t)
     (hL : c.L0 = σ.live) (hpre : DispatchPre (poolM c.toEnv) c.F c.D σ c.i0 t)
-    (hI : IdleP c.toEnv σ c.ws0 wk pub qw) (hown : EntryOwn c.toEnv c.F σ t g c.ws0) :
+    (hI : IdleP c.toEnv σ c.ws0 wk pub qw) (hown : EntryOwn c.toEnv σ g c.ws0) :
     ∃ m f, IA c ((σ, g), fun _ ↦ false) m f := by
   obtain ⟨m, f, h⟩ := entry_I he hc hs hm0 hL hpre hI hown
   exact ⟨m, f, .inl h⟩

@@ -87,7 +87,7 @@ theorem site_dTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c) {U : BitVec 64 →
     | none => have := h.ghost.free p hm; rw [hwinOwn p hp] at this; cases this
   have hview : ∀ p, viewOf c.F c.m0 t.cpu p →
       (restrictTo x.1.1.mem (viewOf c.F c.m0 t.cpu)).get? p = x.1.1.mem.get? p := fun p hp ↦ rget_of hp
-  refine ⟨fun p hp ↦ ?_, ?_⟩
+  refine ⟨fun p hp ↦ ?_, h.ghost.roAcc (.inr rfl), ?_⟩
   · have hfs : t.cpu.regs.fsBase = c.m0.regs.fsBase := hB.fs
     have hp' : c.errno c.m0.regs.fsBase.toBitVec p := by unfold Thread.fs at hp; rw [hfs] at hp; exact hp
     have hown := h.ghost.disp p (.inr (.inr hp'))

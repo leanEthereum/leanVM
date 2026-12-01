@@ -109,7 +109,8 @@ theorem tsoDispatch_end (hprog : Host.prog = X86.Code.prog) (hd : AllocPoolApart
     {errno : BitVec 64 → BitVec 64 → Prop} {P : PoolModel} {D stack : Nat} {F : TaskFamily}
     {G : CState → Thread → Ghost → Prop} {R0 : MachineData → Reg} (hok : ProgStoresOk) (hN : InvNorm P)
     (hT : TaskSpecsSR stack binAllocExt R0 F) (hTD : TileDisjoint F) (hE : EntryR F R0 G)
-    (hC : PoolCode2R P (endOracle stk img errno stack) errno D F G) {σ : CState} {i : Nat} {t : Thread}
+    {Q : CState → Ghost → Prop} (hC : PoolCode2R P (endOracle stk img errno stack) errno D F G Q) {σ : CState}
+    {i : Nat} {t : Thread}
     {g : Ghost} (hpre : DispatchPre P F D σ i t) (hg : G σ t g) :
     TEventually (endOracle stk img errno stack)
       (TsoGoal3 (endOracle stk img errno stack) (fun σ' ↦ DispatchPostA P F D σ i t σ' ∨ Aborted σ')) σ.toT :=

@@ -46,7 +46,7 @@ theorem poolLockedR (hrel : RelR stack ext errno F m0 R0 x σr gr pf N) {k : Nat
       (∀ p, s'.data.dmem[p]? ≠ (restrictTo x.1.1.mem (accOf x.1.2 k ta))[p]? →
         x.1.2.own p = .thread k ∨ x.1.2.own p = .shared) ∧
       ∃ g', LockedGhost x.1.2 g' k ∧
-        PoolStepA F m0 U x.1 (x.1.1.after k ta
+        PoolStepA F m0 U x.2 x.1 (x.1.1.after k ta
           ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩, g') ∧
         P ((x.1.1.after k ta ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩,
           g'), x.2)) :
@@ -101,7 +101,7 @@ theorem poolUnlockedR (hS : KrakenStores) (hrel : RelR stack ext errno F m0 R0 x
     (hQ : ∀ x', P x' → ∀ σr' gr', RelR stack ext errno F m0 R0 x' σr' gr' pf N → Q (σr', gr'))
     (h : step1 Host.exe (ta.view (restrictTo x.1.1.mem (accOf x.1.2 k ta))) fun s' ↦
       UnlockedOk x.1.2 k ta (entryOf ta (restrictTo x.1.1.mem (accOf x.1.2 k ta)) s'.data.dmem) ∧
-        PoolStepA F m0 U x.1 (x.1.1.after k ta
+        PoolStepA F m0 U x.2 x.1 (x.1.1.after k ta
           ⟨{ s'.data with dmem := liftView x.1.1.mem (accOf x.1.2 k ta) s'.data.dmem }, s'.pc⟩,
           { x.1.2 with dirty := (dexec.setDirty x.1.2 k ta
             (entryOf ta (restrictTo x.1.1.mem (accOf x.1.2 k ta)) s'.data.dmem)) }) ∧
@@ -180,7 +180,7 @@ theorem poolExtR {O : Oracle} (hKR : KeepsRunning O) (hrel : RelR stack ext errn
     (hloc : LocalCallR O a x.1.1 x.1.2 k)
     (hex : ∀ σ', O.call a k x.1.1 σ' →
       (∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → x.1.2.own p = .thread k ∨ x.1.1.mem[p]? = none) ∧
-      ∃ g', ownFrame x.1.1 x.1.2 g' k ∧ PoolStepA F m0 U x.1 (σ', g') ∧ P ((σ', g'), x.2)) :
+      ∃ g', ownFrame x.1.1 x.1.2 g' k ∧ PoolStepA F m0 U x.2 x.1 (σ', g') ∧ P ((σ', g'), x.2)) :
     ((∃ σr', O.call a k σr σr') ∧ ∀ σr', O.call a k σr σr' →
       (∀ p, σr'.mem[p]? ≠ σr.mem[p]? → gr.own p = .thread k ∨ σr.mem[p]? = none) ∧
       ∃ g', ownFrame σr gr g' k ∧ Q (σr', g')) ∧ LocalCall3 O a σr gr k := by

@@ -57,7 +57,7 @@ theorem athread_ext {O1 O2 : Oracle} {errno : BitVec 64 → BitVec 64 → Prop} 
     (hfn : t.pc ≠ F.fn) (hx : O1.isExt t.pc) (hloc : LocalCallR O1 t.pc x.1.1 x.1.2 j)
     (hex : ∃ σ', O1.call t.pc j x.1.1 σ')
     (hw : ∀ σ', O1.call t.pc j x.1.1 σ' → (∀ p, σ'.mem[p]? ≠ x.1.1.mem[p]? → x.1.2.own p = .thread j) ∧
-      PoolStepA F m0 U x.1 (σ', moveG x.1.2 j (fun _ ↦ False) .shared) ∧
+      PoolStepA F m0 U x.2 x.1 (σ', moveG x.1.2 j (fun _ ↦ False) .shared) ∧
       P ((σ', moveG x.1.2 j (fun _ ↦ False) .shared), x.2)) :
     athreadStepR (O1.join O2) errno F m0 U x j P := by
   have e : ∀ σa σb, (O1.join O2).call t.pc j σa σb ↔ O1.call t.pc j σa σb := fun _ _ ↦
@@ -206,10 +206,10 @@ theorem wk_ret {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {x :
 /-- The ghost after a clean call: owners kept, the caller clean. -/
 theorem ghost_clean {c : Ctx} {ps ps' : PS} {a a' : Aux} {σ σ' : CState} {g : Ghost} {j : Nat}
     (h : GhostOk c ps a σ g) (hdom : ∀ p, (σ'.mem.get? p).isSome = (σ.mem.get? p).isSome)
-    (hpost : ps'.d.post = ps.d.post) (hhold : a'.hold = a.hold) (hws : a'.ws = a.ws)
-    (hdirty : ∀ k, k ≠ j → g.dirty k = true → k = c.i0 ∧ ps'.d = .publish ∧ a'.qd ≠ 34) :
+    (hpost : ps'.d.post = ps.d.post) (hlock : ps'.d.locked = ps.d.locked) (hhold : a'.hold = a.hold)
+    (hws : a'.ws = a.ws) (hdirty : ∀ k, k ≠ j → g.dirty k = true → k = c.i0 ∧ ps'.d = .publish ∧ a'.qd ≠ 34) :
     GhostOk c ps' a' σ' (moveG g j (fun _ ↦ False) .shared) :=
-  ghost_same h (moveG_none_own g j .shared) hdom hpost hhold hws fun k hk ↦ by
+  ghost_same h (moveG_none_own g j .shared) hdom hpost hlock hhold hws fun k hk ↦ by
     by_cases e : k = j
     · simp [moveG, e] at hk
     · exact hdirty k e (by simpa [moveG, e] using hk)
@@ -254,7 +254,7 @@ theorem RelP.callW {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f 
     (fun p hp ↦ .inr ⟨hmine p hp, hmem p hp⟩) hdom (fun p _ _ ↦ by rw [hown]) rfl (List.length_set ..) rfl rfl
     hbud (fun _ ↦ ⟨rfl, rfl⟩) ?_
     ((words_own h.ghost.pool h.ghost.num (words_wk (a' := a') h.words hw hs howes rfl rfl) hmine).bud bud)
-    (ghost_clean (a' := a') h.ghost hdom rfl rfl rfl fun j _ hj ↦ h.ghost.dirty j hj)
+    (ghost_clean (a' := a') h.ghost hdom rfl rfl rfl rfl fun j _ hj ↦ h.ghost.dirty j hj)
     ((hold_wk (a' := a') h.hold hw hd hwk hwk' rfl rfl).bud bud) ?_ h.ctrLt ?_
     (r' := ⟨_, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs hev
     (fun he ↦ absurd he hne) ?_
@@ -356,14 +356,15 @@ theorem wk_callI {O : Oracle} {c : Ctx} (he : EnvOk c.toEnv O) (hc : CtxOk c) {U
     (hseg : ∀ s, wFr c.toEnv d s → s.pc = wA c.toEnv q → WBase d (seenOf a.pub w) 0 s →
       Eventually (lstep c.toEnv) Run.at ⟨s, wGoal c d (seenOf a.pub w) w'.ph q', wW c.toEnv d, wFr c.toEnv d⟩)
     {m2 : Nat} :
-    PoolStepA c.F c.m0 U x.1 (σ', moveG x.1.2 d.tid (fun _ ↦ False) .shared) ∧
+    PoolStepA c.F c.m0 U x.2 x.1 (σ', moveG x.1.2 d.tid (fun _ ↦ False) .shared) ∧
       ∃ m' f', I c ((σ', moveG x.1.2 d.tid (fun _ ↦ False) .shared), x.2) m' f' ∧
         ltM m' (μ c.F.n c.T ps, m2) := by
   have hdm : d ∈ a.ws := List.mem_of_getElem? hd
   obtain ⟨hreg, f', h'⟩ := wk_callRel he hc hinv h hd hw ht hbj hB hcpu hwk hwk' hs hcur hbud hr hst' hthr hlive hm
     hdom hq hret hseg
   refine ⟨poolStepA_site (fun p hp ↦ hU p (.inr ⟨d, hdm, hreg p (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp)⟩)) h'.ghost.ro hlive h'.ghost.free,
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp)⟩)) (h.roB hinv h'.ghost id) hlive
+        h'.ghost.free,
     I_act hinv hact h'⟩
 
 end

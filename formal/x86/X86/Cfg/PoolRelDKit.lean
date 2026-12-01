@@ -45,7 +45,8 @@ theorem RelP.dstep {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a a' : A
 without a task, outside `publish`, as far past `publish` as it). -/
 theorem RelP.dquiet {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f : Nat → Option Run}
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {t : Thread} (ht : x.1.1.threads c.i0 = some t)
-    (hbj : x.2 c.i0 = false) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hnp : ps.d ≠ .publish)
+    (hbj : x.2 c.i0 = false) {d' : DPh} {q' : Nat} (hpost : d'.post = ps.d.post) (hlock : d'.locked = ps.d.locked)
+    (hnp : ps.d ≠ .publish)
     (hnp' : d' ≠ .publish) (hdtk : ps.d.task? = Option.none) (htk : d'.task? = Option.none)
     (hclB : ∀ b, d' = .claim b → b ≤ 4096)
     (hctr : d'.post = true → ps.counter + 4096 * claimers { ps with d := d' } ≤ c.F.n + 4096 * c.T)
@@ -79,7 +80,7 @@ theorem RelP.dquiet {c : Ctx} (hc : CtxOk c) {x : DState} {ps : PS} {a : Aux} {f
           running := by simp only [hnq', ite_false]; exact hr0
           fn := fun e ↦ hw.fn (hj _ e), data := fun e ↦ hw.data (hj _ e), n := fun e ↦ hw.n (hj _ e)
           thr := fun e ↦ hw.thr (hj _ e) })
-    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) hpost rfl rfl fun j hj' ↦
+    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) hpost hlock rfl rfl fun j hj' ↦
       absurd (h.ghost.dirty j hj').2.1 hnp)
     { sub := fun j r hr ↦ by rw [hpend]; exact hhd.sub j r hr
       pre := fun hp ↦ hhd.pre (hpost ▸ hp)

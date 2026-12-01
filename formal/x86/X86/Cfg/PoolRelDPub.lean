@@ -97,7 +97,8 @@ theorem RelP.dstore {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a : Aux
     (hinv : Inv c.F.n c.T ps) (h : RelP c x ps a f) {t : Thread} (ht : x.1.1.threads c.i0 = some t)
     (hbj : x.2 c.i0 = false) {o : Int64} {n : Nat} {xv : Int} (hn : n ≤ 8) (ho : o.toBitVec.toNat + n ≤ 65)
     {s1 : MachineState} (hm : s1.data.dmem = Mem.storeInt x.1.1.mem (poolA o) n xv) {q' : Nat}
-    (hd' : ps'.d = .publish) (hq' : q' ≠ 34) (hpre : ps.d.post = false) (hws : ps'.ws = ps.ws)
+    (hd' : ps'.d = .publish) (hq' : q' ≠ 34) (hpre : ps.d.post = false) (hlk : ps.d.locked = true)
+    (hws : ps'.ws = ps.ws)
     (hdone : ps'.done = ps.done) (hbud : ps'.budget = ps.budget) (hctr : ps'.counter = ps.counter)
     (words : Words c ps' { a with qd := q' } (Mem.storeInt x.1.1.mem (poolA o) n xv))
     (hst : t.status = dStatus ps'.d)
@@ -116,7 +117,7 @@ theorem RelP.dstore {c : Ctx} (hc : CtxOk c) {x : DState} {ps ps' : PS} {a : Aux
   refine h.dstep hc hinv ht hbj (t' := { t with cpu := s1.data, pc := s1.pc }) rfl rfl rfl
     (fun p hp ↦ .inl (poolB_store hn ho (by rw [← hσm]; exact hp))) hdom (fun _ _ _ ↦ Iff.rfl) rfl hws hdone rfl
     hbud rfl rfl (by rw [hσm]; exact words)
-    (ghost_same h.ghost rfl hdom hpo' rfl rfl fun j hj ↦ ⟨?_, hd', hq'⟩)
+    (ghost_same h.ghost rfl hdom hpo' (by rw [hd', hlk]; rfl) rfl rfl fun j hj ↦ ⟨?_, hd', hq'⟩)
     { sub := fun j r hr ↦ by rw [hnil j] at hr; cases hr
       pre := fun _ j ↦ hnil j
       wk := fun _ d _ _ _ hne ↦ absurd (hnil d.tid) hne
@@ -219,7 +220,7 @@ theorem dpub_cont {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
     (hseg : ∀ s, dMap c s → s.pc = dA c.toEnv (q + 1) → DBase c 0 1 s → dJob c false s →
       Eventually (lstep c.toEnv) Run.at ⟨s, dGoal c .publish q', dW c, fun _ ↦ True⟩)
     {xv : Int} (hx : wordIs (Mem.storeInt x.1.1.mem (poolA o) n xv) o n v) :
-    PoolStepA c.F c.m0 U x.1 (x.1.1.after c.i0 t ⟨{ t.cpu with dmem := Mem.storeInt x.1.1.mem (poolA o) n xv },
+    PoolStepA c.F c.m0 U x.2 x.1 (x.1.1.after c.i0 t ⟨{ t.cpu with dmem := Mem.storeInt x.1.1.mem (poolA o) n xv },
       Host.addrOf (c.kd + q + 1)⟩, gD x.1.2 c.i0) ∧
     ∃ m' f', I c ((x.1.1.after c.i0 t ⟨{ t.cpu with dmem := Mem.storeInt x.1.1.mem (poolA o) n xv },
       Host.addrOf (c.kd + q + 1)⟩, gD x.1.2 c.i0), x.2) m' f' ∧ ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
@@ -237,14 +238,15 @@ theorem dpub_cont {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop}
       rw [hs1]
       exact get_store_pool hn8 ho this) (fun _ ↦ Iff.rfl)
   have h' := h.dstore hc hinv ht hbj hn8 ho (s1 := ⟨{ t.cpu with dmem := Mem.storeInt x.1.1.mem (poolA o) n xv },
-      Host.addrOf (c.kd + q + 1)⟩) rfl hph hq34 (by rw [hph]; rfl) rfl rfl rfl rfl
+      Host.addrOf (c.kd + q + 1)⟩) rfl hph hq34 (by rw [hph]; rfl) (by rw [hph]; rfl) rfl rfl rfl rfl
     (words_pub h.words hph h.ghost.pool h.ghost.num hq hqa hx) hst
     (by
       rw [hloc _ rfl, hph]
       exact hseg _ (h.dMapL hc _) rfl
         ⟨hB.rsp, hB.saved, hB.ret, hB.fs, hB.df, hB.inTask⟩ ⟨hJ.1, hJ.2.1, hJ.2.2.1, hJ.2.2.2⟩)
   refine ⟨poolStepA_site (fun p hp ↦ hU p (poolB_store hn8 ho (by
-    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) h'.ghost.ro rfl h'.ghost.free,
+    rw [← ExtHashMap.get?_eq_getElem?, ← ExtHashMap.get?_eq_getElem?]; exact hp))) (h.roB hinv h'.ghost id) rfl
+        h'.ghost.free,
     I_stut hinv h' ?_⟩
   unfold stut
   have hb : x.2 c.i0 = false := hbj

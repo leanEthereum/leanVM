@@ -88,7 +88,7 @@ theorem site_wTaskStart {O : Oracle} {c : Ctx} (hc : CtxOk c)
     | none => have := h.ghost.free p hm; rw [hwinOwn p hp] at this; cases this
   have hview : ∀ p, viewOf c.F c.m0 t.cpu p →
       (restrictTo x.1.1.mem (viewOf c.F c.m0 t.cpu)).get? p = x.1.1.mem.get? p := fun p hp ↦ rget_of hp
-  refine ⟨fun p hp ↦ ?_, ?_⟩
+  refine ⟨fun p hp ↦ ?_, h.ghost.roAcc (.inl (DPh.locked_of_post hpo)), ?_⟩
   · have hfs : t.fs = d.fs := hB.fs
     rw [hfs] at hp
     have hT := herr _ p hp

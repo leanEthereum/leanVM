@@ -86,9 +86,9 @@ theorem runOk_status {e : Env} {σ : CState} {g : Ghost} {busy : Nat → Bool} {
 /-- The ghost's clauses read the dispatcher's control point and the memory only. -/
 theorem GhostOk.congr {c : Ctx} {ps ps' : PS} {a : Aux} {σ σ' : CState} {g : Ghost} (h : GhostOk c ps a σ g)
     (hd : ps'.d = ps.d) (hm : σ'.mem = σ.mem) : GhostOk c ps' a σ' g := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  exact ⟨h1, h2, h3, by rw [hd, hm]; exact h4, by rw [hm]; exact h5, h6, h7, by rw [hm]; exact h8,
-    by rw [hd]; exact h9⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  exact ⟨h1, h2, by rw [hd]; exact h3, by rw [hd, hm]; exact h4, by rw [hm]; exact h5, h6, h7, by rw [hm]; exact h8,
+    by rw [hd]; exact h9, by rw [hd, hm]; exact h10⟩
 
 omit [Host] in
 /-- The join reads the ranges done, the memory and the registry only. -/
@@ -321,7 +321,7 @@ theorem RelP.wakeRun {c : Ctx} (hc : CtxOk c) {σ : CState} {g : Ghost} {b : Nat
       len := h.len, nodup := h.nodup, disp := ?_, wk := ?_, none := ?_
       budget := by rw [spurSum_wake]; exact h.budget
       busyD := fun e ↦ absurd (hb.symm.trans e) (by decide), busyW := h.busyW
-      ghost := ghost_same h.ghost rfl (fun _ ↦ rfl) (by rw [hd]; rfl) rfl rfl
+      ghost := ghost_same h.ghost rfl (fun _ ↦ rfl) (by rw [hd]; rfl) (by rw [hd]; rfl) rfl rfl
         fun j hj' ↦ absurd (h.ghost.dirty j hj').2.1 hnp
       hold := { sub := fun j r hr ↦ by rw [hpend]; exact hhd.sub j r hr
                 pre := fun hp ↦ absurd hp (by simp [DPh.post])

@@ -73,18 +73,20 @@ theorem wk_stutter {c : Ctx} (hc : CtxOk c) {U : BitVec 64 → Prop} {x : DState
     (hfrs : wFr c.toEnv d (locOf (x.1.1.after d.tid t s1) x.1.2 d.tid { t with cpu := s1.data, pc := s1.pc }))
     (hat : wGoal c d (seenOf a.pub w) w.ph q'
       (locOf (x.1.1.after d.tid t s1) x.1.2 d.tid { t with cpu := s1.data, pc := s1.pc })) :
-    PoolStepA c.F c.m0 U x.1 (x.1.1.after d.tid t s1, x.1.2) ∧
+    PoolStepA c.F c.m0 U x.2 x.1 (x.1.1.after d.tid t s1, x.1.2) ∧
       ∃ m' f', I c ((x.1.1.after d.tid t s1, x.1.2), x.2) m' f' ∧
         ltM m' (μ c.F.n c.T ps, stut c ps a x.2) := by
   have hdm : d ∈ a.ws := List.mem_of_getElem? hd
   have hne := h.wk_ne hdm
   have hσm : (x.1.1.after d.tid t s1).mem = x.1.1.mem := hm
   let a' : Aux := { a with qw := fun k' ↦ if k' = k then q' else a.qw k' }
-  refine ⟨poolStepA_quiet hm rfl h.ghost.ro h.ghost.free, I_stut hinv (h.site (a' := a') (ps' := ps)
+  refine ⟨poolStepA_quiet (σ' := x.1.1.after d.tid t s1) hm rfl (h.roB hinv h.ghost id) h.ghost.free,
+    I_stut hinv (h.site (a' := a') (ps' := ps)
     (σ' := x.1.1.after d.tid t s1) (g' := x.1.2) (t' := { t with cpu := s1.data, pc := s1.pc }) hc hinv ht hbj
     (.inr ⟨d, hdm, rfl, rfl⟩) rfl rfl rfl (fun p hp ↦ absurd (by rw [hσm]) hp) (fun p ↦ by rw [hσm])
     (fun _ _ _ ↦ Iff.rfl) rfl rfl rfl rfl rfl (fun _ ↦ ⟨rfl, rfl⟩) ?_ (by rw [hσm]; exact words_qw h.words _)
-    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl h.ghost.dirty) (hold_qw h.hold _) h.claimB h.ctrLt h.ctr
+    (ghost_same h.ghost rfl (fun p ↦ by rw [hσm]) rfl rfl rfl rfl h.ghost.dirty) (hold_qw h.hold _) h.claimB h.ctrLt
+        h.ctr
     (r' := ⟨_, wGoal c d (seenOf a.pub w) w.ph q', wW c.toEnv d, wFr c.toEnv d⟩) rfl hfrs (.done _ hat)
     (fun he ↦ absurd he hne) ?_
     (fun k' d' w'' hd' hdj hw'' hwk p ho ↦ h.wOwn k' d' w'' hd' hw'' hwk p (by rw [hdj]; exact ho))) ?_⟩
