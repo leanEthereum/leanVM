@@ -139,3 +139,47 @@ fn lcir_rejects_bad_magic_and_trailing_bytes() {
         CleanError::UnexpectedEof
     );
 }
+
+#[test]
+fn lean_clean_exports_prove_and_verify() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let exe = manifest_dir.join("clean/.lake/build/bin/clean_circuit");
+    if !exe.exists() {
+        return;
+    }
+    let tmp = std::env::temp_dir().join(format!("lean_circuit_clean_{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+
+    for target in ["toy", "xmss-chain"] {
+        let lcir_path = tmp.join(format!("{target}.lcir"));
+        let lcwt_path = tmp.join(format!("{target}.lcwt"));
+        let status = std::process::Command::new(&exe)
+            .args(["export", target])
+            .arg(&lcir_path)
+            .arg(&lcwt_path)
+            .status()
+            .expect("run clean_circuit");
+        assert!(status.success(), "clean_circuit export {target} failed");
+
+        let lcir = std::fs::read(&lcir_path).unwrap();
+        let lcwt = std::fs::read(&lcwt_path).unwrap();
+        let circuit = decode_circuit(&lcir).expect("decode Clean circuit");
+        let (witness, pi) = decode_witness(&circuit, &lcwt).expect("decode Clean witness");
+
+        check(&circuit, &witness, &pi).expect("Clean witness checks");
+        let (proof, _) = prove(&circuit, &witness, &pi, 1).expect("Clean circuit proves");
+        verify_circuit(&circuit, &pi, &proof).expect("Clean circuit verifies");
+
+        // Negative: tampered public input fails verification.
+        let mut bad_pi = pi;
+        bad_pi[0] ^= 1;
+        assert!(verify_circuit(&circuit, &bad_pi, &proof).is_err());
+
+        // Negative: tampered committed cell fails witness check.
+        let mut bad_witness = witness.clone();
+        bad_witness.tables[0].columns[1][0] ^= 1;
+        assert!(check(&circuit, &bad_witness, &pi).is_err());
+    }
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}

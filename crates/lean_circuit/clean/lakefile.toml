@@ -1,0 +1,30 @@
+name = "lean-circuit-clean"
+version = "0.1.0"
+defaultTargets = ["LeanCircuit", "clean_circuit"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+[[lean_lib]]
+name = "LeanCircuit"
+
+[[lean_exe]]
+name = "clean_circuit"
+root = "Main"
