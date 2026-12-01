@@ -7,8 +7,9 @@
 #   scripts/replay.sh            the end statements' modules, their own declarations (minutes):
 #                                X86.Cfg.EndStatement, X86.Pilot.EndAssume and EndGate*, X86.Cfg.EndConc,
 #                                EndStatementMT and X86.Pilot.MTGate, the multithreaded reduction (X86.Pilot.T0End with
-#                                endMT_of) and its gate (X86.Pilot.EndMTGate*), and the bridge's end modules (EndSpec,
-#                                EndGuest, EndGuestPins, EndGuestPinned with fvEndStatementP, EndPinnedGate)
+#                                endMT_of) and its gate (X86.Pilot.EndMTGate*), and the bridge's end modules (the
+#                                prover's pins PinMoves, PinAnnounce, PinProve; EndSpec, EndGuest, EndGuestPins,
+#                                EndGuestPinned with fvEndStatementP, EndPinnedGate)
 #   scripts/replay.sh --fresh    the same modules with their whole import closures (`leanchecker --fresh`), Mathlib
 #                                and lean_vm included; EndPinnedGate's closure holds the bridge's end theorems
 #                                (EndSpec, EndGuest, EndGuestPins and EndGuestPinned's fvEndStatementP); about an hour
@@ -38,7 +39,8 @@ done
 if [ "${1:-}" != --all ]; then
   if [ -d ../x86_bridge/.lake/build/lib/lean/X86Bridge ]; then
     bm=X86Bridge.EndPinnedGate
-    [ ${#flags[@]} = 0 ] && bm="X86Bridge.EndSpec X86Bridge.EndGuest X86Bridge.EndGuestPins X86Bridge.EndGuestPinned $bm"
+    [ ${#flags[@]} = 0 ] && bm="X86Bridge.PinMoves X86Bridge.PinAnnounce X86Bridge.PinProve X86Bridge.EndSpec
+      X86Bridge.EndGuest X86Bridge.EndGuestPins X86Bridge.EndGuestPinned $bm"
     for m in $bm; do
       (cd ../x86_bridge && lake env leanchecker ${flags[@]+"${flags[@]}"} "$m" > /dev/null) ||
         { echo "replay: FAILED $m"; fail=1; }

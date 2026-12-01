@@ -258,7 +258,8 @@ theorem batchPin_model {cnt : Nat → V} (hcnt : CntOk cnt) (table : Array K) (c
     rfl
 
 /-- **`BatchPin` of the node's models**, where the record's count is `g^n`. -/
-theorem batchPin_ofModels {G : Fns} (hcnt : CntOk G.count) : BatchPin (X86.Model.Aggregation.Node.ofModels G) :=
+theorem batchPin_ofModels {D : X86.Model.LeanVmCore.Prover.Deps} {G : Fns} (hcnt : CntOk G.count) :
+    BatchPin (X86.Model.Aggregation.Node.ofModels D G) :=
   batchPin_model hcnt
 
 end X86Bridge.Pin

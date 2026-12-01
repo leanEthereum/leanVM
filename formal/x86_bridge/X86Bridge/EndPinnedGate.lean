@@ -13,7 +13,7 @@ arguments (`End.Args`) at every input of at most `End.maxInputBytes` bytes, so t
 within it. A hypothesis that is false of every instance, as `NodeDeployedB.bound` was, fails here.
 
 Not instantiated, each a claim about the binary or the protocol rather than a closed fact: `hx` (`leanvm_fv_prove`'s
-contract), `hwitC` (the child task's model), `PO` (the prover's phases).
+contract), `hwitC` (the child task's model), `hP` (the prover's phases, `Pin.ProvePhases`).
 -/
 
 @[expose] public section

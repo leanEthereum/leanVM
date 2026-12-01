@@ -1,0 +1,286 @@
+module
+
+public import X86Bridge.TranscriptOps
+public import X86Bridge.BatchADField
+public import X86.Model.LeanVmCore.Prover
+
+/-!
+# A program of the Rust's moves is a phase of `formal/`'s honest prover
+
+The Rust models (`Prove2Model`, `StackOpenModel`, `WitPModel`) are programs of transcript moves (`Mv`) run against the
+prover state (`PS`) by `LeanVmCore.Prover.runM`; `formal/`'s honest prover runs a phase as the verifier's program
+beside a script (`Phases.phaseRun`) on its state (`PState`). `Match Q nt held M P S` says the moves of `M` are those of
+`P` beside `S`, value for value (`vE`): a send beside a read and a script send of its value, a sample beside samples
+(for every challenge), a grind of `0 < bits < 64` beside a proof of work of `bits` bits (no challenge usable outside
+`K`), a grind of zero bits or a hint beside nothing, two sends of a Merkle root's halves beside a commitment, a hint
+beside an opening of a committed tree (`i < nt`, every rows). `held` says a grind's challenge waits for the next
+sample, `nt` how many trees are committed; at the end `Q` relates the three results and the trees.
+
+`phase_match`, the reusable core of every per-phase pin: from related states (`Rel`: `PRel` of the lanes, the held
+challenge and the stream), `runM M` and the phase's run agree (`PhaseRel`): both find no nonce, or both end, the
+states related and the results in `Q`. The Merkle hints `M` pushes and the openings the phase appends are not related
+here (the openings' pins).
+-/
+
+@[expose] public section
+
+namespace X86Bridge.Pin
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Prover
+open LeanVM.FvEntry.Phases (PState PhaseEnd phaseRun observe grind commit openAt)
+open X86Bridge.Hash (kf fsOfT eOf FsRel)
+open X86Bridge.Transcript (PRel eOfL grindState)
+open X86Bridge.BatchAD (vE)
+open X86.Model (V pair)
+open X86.Pilot.ProverTr (T stT)
+open X86.Pilot.StackOpenModel (Mv PS sampleT)
+open X86.Model.LeanVmCore.Prover (runM nonce)
+
+/-- The proof-of-work search's bound: the nonces below `u64::MAX`. -/
+abbrev fuelP : Nat := 2 ^ 64 - 1
+
+/-- **The Rust's prover state holds `σ`**: its lanes, count and held challenge `σ`'s sponge, its stream `σ`'s, at most
+four scalars waiting. -/
+def Rel (s : PS) (σ : PState) : Prop := PRel (fsOfT s.t s.ground) s.stream σ ∧ s.t.n ≤ 4
+
+/-- **The moves of `M` are those of `P` beside `S`**, `held` a challenge waiting, `nt` trees committed. -/
+inductive Match {α γ β : Type} (Q : α → γ → β → Nat → Prop) : Nat → Bool → Mv α → VerifierProgram γ → Script β →
+    Prop where
+  | ret {nt : Nat} {a : α} {a' : γ} {b : β} (h : Q a a' b nt) : Match Q nt false (.ret a) (.ret a') (.ret b)
+  | send {nt : Nat} {x : V} {e : E} {k : Mv α} {P : E → VerifierProgram γ} {S : Script β} (he : vE x = e)
+      (h : Match Q nt false k (P e) S) : Match Q nt false (.send x k) (.read P) (.send e S)
+  | sample {nt : Nat} {held : Bool} {k : V → Mv α} {P : E → VerifierProgram γ} {S : E → Script β}
+      (h : ∀ c, Match Q nt false (k c) (P (vE c)) (S (vE c))) : Match Q nt held (.sample k) (.sample P) (.sample S)
+  | grind {nt bits : Nat} {k : Mv α} {P : VerifierProgram γ} {S : Script β} (h0 : 0 < bits) (h64 : bits < 64)
+      (h : Match Q nt true k P S) : Match Q nt false (.grind bits k) (.grind bits P) (.grind false S)
+  | grind0 {nt : Nat} {held : Bool} {k : Mv α} {P : VerifierProgram γ} {S : Script β}
+      (h : Match Q nt held k P S) : Match Q nt held (.grind 0 k) P S
+  | hint {nt : Nat} {held : Bool} {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} {P : VerifierProgram γ}
+      {S : Script β} (h : Match Q nt held k P S) : Match Q nt held (.hint ps k) P S
+  | commit {nt : Nat} {x1 x2 : V} {k : Mv α} {ht w : Nat} {P : VerifierProgram γ} {word : Word} {S : Script β}
+      (h1 : vE x1 = (digestHalves (Id.run (buildTreeM kf ht word)).root).1)
+      (h2 : vE x2 = (digestHalves (Id.run (buildTreeM kf ht word)).root).2) (h : Match Q (nt + 1) false k P S) :
+      Match Q nt false (.send x1 (.send x2 k)) (.commit ht w P) (.commit word S)
+  | query {nt : Nat} {held : Bool} {ps : List X86.Pilot.StackOpenModel.Path} {k : Mv α} {i : Nat} {qs : List Nat}
+      {P : List (List K) → VerifierProgram γ} {S : List (List K) → Script β} (hi : i < nt)
+      (h : ∀ rows, Match Q nt held k (P rows) (S rows)) : Match Q nt held (.hint ps k) (.query i qs P) (.query S)
+
+/-- **The two runs agree**: neither ends (no nonce), or both end, the states related, nothing held, and the results
+and the trees in `Q`. -/
+def PhaseRel {α γ β : Type} (Q : α → γ → β → Nat → Prop) (x : Option (α × PS)) (y : Option (PhaseEnd γ β)) :
+    Prop :=
+  (x = none ∧ y = none) ∨ ∃ a s' a' b σ' nt, x = some (a, s') ∧ y = some (.done a' (some (.ret b)) σ') ∧
+    Rel s' σ' ∧ s'.ground = none ∧ Q a a' b nt ∧ nt ≤ σ'.trees.length
+
+/-! ## The steps -/
+
+theorem vE_lohi (x : V) : eOfL [X86.Pilot.FieldPowers.lo x, X86.Pilot.FieldPowers.hi x] = vE x := rfl
+
+/-- A send keeps `Rel`, `observe` of its value. -/
+theorem rel_send {s : PS} {σ : PState} (h : Rel s σ) (x : V) :
+    Rel (s.send x) (Id.run (observe kf σ (vE x))) := by
+  have r := X86Bridge.Transcript.observe_rel h.1 h.2 [X86.Pilot.FieldPowers.lo x, X86.Pilot.FieldPowers.hi x]
+  exact ⟨r, X86.Pilot.ProverTr.absorb_n h.2⟩
+
+/-- The rate zeroed after the permutation is `sampleT`'s state. -/
+theorem stT_sampleT (t : T) :
+    stT (sampleT t).1 = X86.Pilot.SampleVecModel.zeroRate (keccakF1600 (stT t)) := by
+  unfold stT sampleT X86.Pilot.SampleVecModel.zeroRate
+  refine congrArg Vector.ofFn (funext fun j => ?_)
+  by_cases hj : j.val < 16
+  · simp only [hj, ↓reduceIte]
+    rfl
+  · simp only [hj, ↓reduceIte, UInt64.ofBitVec_toBitVec]
+    rfl
+
+/-- A sample with nothing held: the state after and the challenge. -/
+theorem sample_new {s : PS} {σ : PState} (h : Rel s σ) (hg : s.ground = none) :
+    Rel { s with t := (sampleT s.t).1 } (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).2 ∧
+      vE (sampleT s.t).2 = (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).1 := by
+  have r := X86Bridge.Transcript.sample_rel h.1
+  rw [hg] at r
+  have hf : (X86.Pilot.SampleVecModel.sample (fsOfT s.t none)).1 = fsOfT (sampleT s.t).1 none := by
+    refine X86.Pilot.SampleVecModel.Fs.ext ?_ rfl rfl
+    exact (stT_sampleT s.t).symm
+  rw [hf] at r
+  refine ⟨⟨?_, Nat.zero_le _⟩, ?_⟩
+  · show PRel (fsOfT (sampleT s.t).1 s.ground) s.stream _
+    rw [hg]
+    exact r.1
+  · have e1 : (sampleT s.t).2 = pair (X86.Model.Keccak.lane (keccakF1600 (stT s.t)) 1).toBitVec
+        (X86.Model.Keccak.lane (keccakF1600 (stT s.t)) 0).toBitVec := rfl
+    have e2 : (X86.Pilot.SampleVecModel.sample (fsOfT s.t none)).2 =
+        ((X86.Model.Keccak.lane (keccakF1600 (stT s.t)) 0).toBitVec,
+          (X86.Model.Keccak.lane (keccakF1600 (stT s.t)) 1).toBitVec) := rfl
+    rw [← r.2, e1, X86Bridge.BatchAD.vE_pair, e2]
+
+/-- A sample with a challenge held: the state after and the challenge. -/
+theorem sample_held {s : PS} {σ : PState} (h : Rel s σ) {c0 c1 : BitVec 64} (hg : s.ground = some (c0, c1)) :
+    Rel { s with ground := none } (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).2 ∧
+      vE (pair c1 c0) = (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).1 := by
+  have r := X86Bridge.Transcript.sample_rel h.1
+  rw [hg] at r
+  refine ⟨⟨r.1, h.2⟩, ?_⟩
+  rw [← r.2]
+  exact X86Bridge.BatchAD.vE_pair _ _
+
+/-- No nonce for the Rust (none below `u64::MAX`), none for `formal/`. -/
+theorem grind_none {s : PS} {σ : PState} (h : Rel s σ) (hg : s.ground = none) {bits fuel : Nat}
+    (hfuel : fuel = fuelP) (hno : nonce s.t bits = none) : Id.run (grind kf bits false fuel σ) = none := by
+  have hfs : PRel (fsOfT s.t none) s.stream σ := hg ▸ h.1
+  rw [X86Bridge.Transcript.grind_run, X86Bridge.Transcript.findNonce_eq hfs.fs hfs.pend h.2]
+  cases e : X86Bridge.Transcript.firstIn (fun j => X86Bridge.Transcript.passesB s.t bits j &&
+      nonceUsable false (challengeOf (X86.Pilot.GrindN.permN s.t j))) 0 fuel with
+  | none => rfl
+  | some n =>
+    exfalso
+    obtain ⟨-, h2, h3, h4⟩ := X86Bridge.Transcript.firstIn_some_spec _ _ 0 fuel rfl e
+    have hf' : fuel = 2 ^ 64 - 1 := hfuel
+    refine X86.Model.LeanVmCore.Prover.nonce_none hno ⟨n, ⟨Nat.zero_le _, by omega, ?_, fun j _ hj => ?_⟩,
+      by omega⟩
+    · have := h3
+      simp only [nonceUsable, Bool.not_false, Bool.true_or, Bool.and_true] at this
+      exact (X86Bridge.Transcript.passesB_iff _ _ _).1 this
+    · have := h4 j (Nat.zero_le _) hj
+      simp only [nonceUsable, Bool.not_false, Bool.true_or, Bool.and_true] at this
+      intro hp
+      rw [← X86Bridge.Transcript.passesB_iff] at hp
+      rw [hp] at this
+      cases this
+
+/-- An opening of a committed tree, beside an opening. -/
+theorem phaseRun_query {γ β : Type} (fuel : Nat) {i : Nat} {qs : List Nat} {P : List (List K) → VerifierProgram γ}
+    {S : List (List K) → Script β} {σ : PState} {r : List (List K) × PState} (h : openAt i qs σ = some r) :
+    Id.run (phaseRun kf fuel (.query i qs P) (some (.query S)) σ) =
+      Id.run (phaseRun kf fuel (P r.1) (some (S r.1)) r.2) := by
+  simp only [phaseRun, LeanVM.FvEntry.Phases.retOf, h]
+  rfl
+
+/-! ## The core -/
+
+/-- **A matching program runs as its phase**: from related states (the held challenge as `held` says, the trees at
+least `nt`), `runM M` and `phaseRun` of `P` beside `S` (the nonces below `u64::MAX`) agree (`PhaseRel`). -/
+theorem phase_match {α γ β : Type} {Q : α → γ → β → Nat → Prop} {nt : Nat} {held : Bool} {M : Mv α}
+    {P : VerifierProgram γ} {S : Script β} (hm : Match Q nt held M P S) {fuel : Nat} (hfuel : fuel = fuelP) :
+    ∀ {s : PS} {σ : PState}, Rel s σ → s.ground.isSome = held → nt ≤ σ.trees.length →
+      PhaseRel Q (runM M s) (Id.run (phaseRun kf fuel P (some S) σ)) := by
+  induction hm with
+  | ret hq =>
+    intro s σ hr hg ht
+    have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
+    exact Or.inr ⟨_, s, _, _, σ, _, rfl, rfl, hr, hg', hq, ht⟩
+  | @send nt x e k P S he _ ih =>
+    intro s σ hr hg ht
+    have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
+    have hx : runM (.send x k) s = runM k (s.send x) := by simp only [runM, hg', ↓reduceIte]
+    have hy : Id.run (phaseRun kf fuel (.read P) (some (.send e S)) σ) =
+        Id.run (phaseRun kf fuel (P e) (some S) (Id.run (observe kf σ e))) := rfl
+    have hr' := rel_send hr x
+    rw [he] at hr'
+    rw [hx, hy]
+    exact ih hr' hg ht
+  | @sample nt held k P S _ ih =>
+    intro s σ hr hg ht
+    have hy : Id.run (phaseRun kf fuel (.sample P) (some (.sample S)) σ) =
+        Id.run (phaseRun kf fuel (P (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).1)
+          (some (S (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).1))
+          (Id.run (LeanVM.FvEntry.Phases.sample kf σ)).2) := rfl
+    rw [hy]
+    cases hgr : s.ground with
+    | none =>
+      have hx : runM (.sample k) s = runM (k (sampleT s.t).2) { s with t := (sampleT s.t).1 } := by
+        simp only [runM, hgr]
+      obtain ⟨r1, r2⟩ := sample_new hr hgr
+      rw [hx, ← r2]
+      exact ih _ r1 (by simp [hgr]) ht
+    | some c =>
+      obtain ⟨c0, c1⟩ := c
+      have hx : runM (.sample k) s = runM (k (pair c1 c0)) { s with ground := none } := by
+        simp only [runM, hgr]
+      obtain ⟨r1, r2⟩ := sample_held hr hgr
+      rw [hx, ← r2]
+      exact ih _ r1 rfl ht
+  | @grind nt bits k P S h0 h64 _ ih =>
+    intro s σ hr hg ht
+    have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
+    have hy : Id.run (phaseRun kf fuel (.grind bits P) (some (.grind false S)) σ) =
+        match Id.run (grind kf bits false fuel σ) with
+        | none => none
+        | some r => Id.run (phaseRun kf fuel P (some S) r.2) := rfl
+    have hb : bits ≠ 0 := by omega
+    cases hn : nonce s.t bits with
+    | none =>
+      have hx : runM (.grind bits k) s = none := by
+        simp only [runM, hb, h64, hg', hn, and_self, ↓reduceIte]
+      rw [hy, hx, grind_none hr hg' hfuel hn]
+      exact Or.inl ⟨rfl, rfl⟩
+    | some n =>
+      have hx : runM (.grind bits k) s = runM k (s.grind n) := by
+        simp only [runM, hb, h64, hg', hn, and_self, ↓reduceIte]
+      obtain ⟨hN, hn1⟩ := X86.Model.LeanVmCore.Prover.nonce_isNonce hn
+      have hfs : PRel (fsOfT s.t none) s.stream σ := hg' ▸ hr.1
+      have hf' : fuel = 2 ^ 64 - 1 := hfuel
+      have hlt : n < fuel := by omega
+      have e2 := (X86Bridge.Transcript.grind_rel hfs hr.2 hN hlt).2
+      have hy2 : Id.run (phaseRun kf fuel (.grind bits P) (some (.grind false S)) σ) =
+          Id.run (phaseRun kf fuel P (some S) (grindState σ n)) :=
+        X86Bridge.Transcript.phaseRun_grind hfs hr.2 hN hlt P S
+      have hr' : Rel (s.grind n) (grindState σ n) := ⟨e2, Nat.zero_le _⟩
+      have hg2 : (s.grind n).ground.isSome = true := rfl
+      have ht2 : nt ≤ (grindState σ n).trees.length := by
+        unfold grindState
+        exact ht
+      rw [hx, hy2]
+      exact ih hr' hg2 ht2
+  | @grind0 nt held k P S _ ih =>
+    intro s σ hr hg ht
+    have hx : runM (.grind 0 k) s = runM k s := by simp only [runM, ↓reduceIte]
+    rw [hx]
+    exact ih hr hg ht
+  | @hint nt held ps k P S _ ih =>
+    intro s σ hr hg ht
+    have hx : runM (.hint ps k) s = runM k { s with merkle := s.merkle ++ [ps] } := rfl
+    rw [hx]
+    exact ih hr hg ht
+  | @commit nt x1 x2 k ht' w P word S h1 h2 _ ih =>
+    intro s σ hr hg ht
+    have hg' : s.ground = none := Option.not_isSome_iff_eq_none.1 (by simp [hg])
+    have hx : runM (.send x1 (.send x2 k)) s = runM k ((s.send x1).send x2) := by
+      have hg1 : (s.send x1).ground = none := hg'
+      simp only [runM, hg', hg1, ↓reduceIte]
+    have hy : Id.run (phaseRun kf fuel (.commit ht' w P) (some (.commit word S)) σ) =
+        Id.run (phaseRun kf fuel P (some S) (Id.run (commit kf ht' word σ))) := rfl
+    obtain ⟨c1, c2, -⟩ := X86Bridge.Transcript.commit_rel hr.1 hr.2 ht' word
+      [X86.Pilot.FieldPowers.lo x1, X86.Pilot.FieldPowers.hi x1]
+      [X86.Pilot.FieldPowers.lo x2, X86.Pilot.FieldPowers.hi x2] (by rw [vE_lohi]; exact h1)
+      (by rw [vE_lohi]; exact h2)
+    have hr' : Rel ((s.send x1).send x2) (Id.run (commit kf ht' word σ)) := by
+      refine ⟨?_, X86.Pilot.ProverTr.absorb_n (X86.Pilot.ProverTr.absorb_n hr.2)⟩
+      have e : ((s.send x1).send x2).stream = s.stream ++ [[X86.Pilot.FieldPowers.lo x1,
+          X86.Pilot.FieldPowers.hi x1], [X86.Pilot.FieldPowers.lo x2, X86.Pilot.FieldPowers.hi x2]] := by
+        show (s.stream ++ _) ++ _ = _
+        rw [List.append_assoc]
+        rfl
+      rw [e]
+      exact c1
+    rw [hx, hy]
+    refine ih hr' hg ?_
+    rw [c2, List.length_append, List.length_singleton]
+    omega
+  | @query nt held ps k i qs P S hi _ ih =>
+    intro s σ hr hg ht
+    have hx : runM (.hint ps k) s = runM k { s with merkle := s.merkle ++ [ps] } := rfl
+    obtain ⟨tree, htr⟩ : ∃ tree, σ.trees[i]? = some tree :=
+      ⟨σ.trees[i]'(by omega), List.getElem?_eq_getElem (by omega)⟩
+    have ho : openAt i qs σ = some (qs.map fun q => tree.word (q % 2 ^ tree.height),
+        { σ with openings := σ.openings ++ [qs.map tree.opening] }) := by
+      unfold openAt
+      rw [htr]
+      rfl
+    have hy := phaseRun_query fuel (P := P) (S := S) ho
+    rw [hx, hy]
+    exact ih _ ⟨⟨hr.1.fs, hr.1.pend, hr.1.stream⟩, hr.2⟩ hg ht
+
+end X86Bridge.Pin
+
+end
