@@ -21,8 +21,8 @@ public import LeanVM.Facts.BytecodeShape
 
 The decoder `decodeWith W` reads, off a memory `L`:
 
-* the IV and the statement from `main`'s frame (`fp = 1`, the words of `main`'s certificate's
-  cells `σ = Check.valG L 1 (certOf 1)`: `B1.Main.decIv σ`, `B1.Main.decStmt σ L.read`);
+* the IV and the statement from `main`'s frame (`fp = 1`, the words of `main`'s places there,
+  `σ = Located.mainVal L`: `B1.Main.decIv σ`, `B1.Main.decStmt σ L.read`);
 * the witness `W σ L.read (Located.frameV L)`: `main`'s witness as a function of its valuation, the
   memory and the frame map of the memory, which gives each call the valuation of its frame, the
   first frame of the memory at which the callee's code holds on the call's words
@@ -88,7 +88,7 @@ open scoped ENNReal
 memory's frame map. -/
 noncomputable def decodeWith (W : Val → Reader → FrameMap → NodeWitness) : MemoryDecoder :=
   fun {_} L ↦
-  let σ := valG L 1 (certOf 1)
+  let σ := Located.mainVal L
   ⟨B1.Main.decIv σ, B1.Main.decStmt σ L.read, W σ L.read (Located.frameV L)⟩
 
 /-- **What the guest's soundness rests on**, for `main`'s witness function `W`: `main`'s soundness
@@ -148,10 +148,10 @@ theorem soundHyps_of_sub {piOf : Reader → Val → FrameMap → Protocol.Compil
     SoundHyps fun σ rd V ↦ B1.Main.decWitV σ rd V piOf :=
   B1.Main.main_sound_V_of_sub hv
 
-/-- **Soundness of the deployed guest, its witness named**, from B2 and `verify_sub`'s statement. -/
-theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
+/-- **Soundness of the deployed guest, its witness named**, from `verify_sub`'s statement. -/
+theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
     (hv : B1.Main.SubSoundW bytecode piOf) : MemoryGuestKnowledge (decodeV piOf) :=
-  guest_knowledge_of (soundHyps_of_sub hb2 hv)
+  guest_knowledge_of (soundHyps_of_sub hv)
 
 /-- **What a consumer learns**, from `verify_sub`'s statement. -/
 theorem decode_binds_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
@@ -161,7 +161,7 @@ theorem decode_binds_V {piOf : Reader → Val → FrameMap → Protocol.Compile.
     ((decodeV piOf t.memory).iv = iv ∧ (decodeV piOf t.memory).statement = s₀) ∨
       ∃ p ∈ collisionCandidates (decodeV piOf t.memory).iv
         (decodeV piOf t.memory).statement iv s₀, Collides p.1 p.2 :=
-  decode_binds_of (soundHyps_of_sub hb2 hv) hvt hs₀ hpub
+  decode_binds_of (soundHyps_of_sub hv) hvt hs₀ hpub
 
 end
 end LeanVM.Guest.End
