@@ -4,11 +4,12 @@
 # added by meta code without it, fails here though `#print axioms` lists nothing. Run after the build, in formal/x86
 # (the bridge's modules from ../x86_bridge, which must be built). Without `leanchecker` it says so and exits 0.
 #
-#   scripts/replay.sh            the end statements' modules with their whole import closures (`leanchecker --fresh`):
+#   scripts/replay.sh            the end statements' modules, their own declarations (minutes):
 #                                X86.Cfg.EndStatement, X86.Pilot.EndAssume and EndGate*, X86.Cfg.EndConc,
-#                                EndStatementMT and X86.Pilot.MTGate, and the bridge's X86Bridge.EndPinnedGate, whose
-#                                closure holds the bridge's end theorems (EndSpec, EndGuest, EndGuestPins and
-#                                EndGuestPinned's fvEndStatementP)
+#                                EndStatementMT and X86.Pilot.MTGate, and the bridge's X86Bridge.EndPinnedGate
+#   scripts/replay.sh --fresh    the same modules with their whole import closures (`leanchecker --fresh`), Mathlib
+#                                and lean_vm included; EndPinnedGate's closure holds the bridge's end theorems
+#                                (EndSpec, EndGuest, EndGuestPins and EndGuestPinned's fvEndStatementP); about an hour
 #   scripts/replay.sh --all      every module under X86 (outside the generated X86/Code), its own declarations, one
 #                                process each
 set -euo pipefail
@@ -18,7 +19,8 @@ if ! lake env which leanchecker > /dev/null 2>&1; then
   echo "replay: leanchecker not in the toolchain, skipped"
   exit 0
 fi
-flags=(--fresh)
+flags=()
+[ "${1:-}" = --fresh ] && flags=(--fresh)
 if [ "${1:-}" = --all ]; then
   flags=()
   mods=$(find X86 -name '*.lean' -not -path 'X86/Code/*' -not -name Code.lean | sed 's/\.lean$//; s|/|.|g' | sort)
