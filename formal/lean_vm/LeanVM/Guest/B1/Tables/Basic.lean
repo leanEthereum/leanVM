@@ -95,14 +95,14 @@ list by comparing `n` with its length, a number, instead of dropping its element
 drops within a list by the recursor (`dropR`). -/
 noncomputable def dropFlatL {α : Type} : List ℕ → List (List α) → ℕ → List α
   | len :: lens, l :: ls, n =>
-    bif Nat.blt n len then B2C.dropR l n ++ ls.flatten else dropFlatL lens ls (n - len)
+    bif Nat.blt n len then KernelList.dropR l n ++ ls.flatten else dropFlatL lens ls (n - len)
   | _, _, _ => []
 
 theorem dropFlatL_eq {α : Type} :
     ∀ (ls : List (List α)) (n : ℕ), dropFlatL (ls.map List.length) ls n = ls.flatten.drop n
   | [], _ => by simp [dropFlatL]
   | l :: ls, n => by
-    simp only [List.map_cons, dropFlatL, B2C.dropR_eq, List.flatten_cons, List.drop_append]
+    simp only [List.map_cons, dropFlatL, KernelList.dropR_eq, List.flatten_cons, List.drop_append]
     by_cases h : n < l.length
     · simp [Nat.blt_eq.mpr h, Nat.sub_eq_zero_of_le h.le]
     · rw [Nat.not_lt] at h

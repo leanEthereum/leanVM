@@ -93,11 +93,11 @@ def ccPos (p0 j : ℕ) : ℕ := if j = 0 then p0 else p0 + 11 + 13 * (j - 1)
 /-- Claim `j`'s atoms: a window of thirteen from its hint (the kernel checks a record against its
 window, not the whole body, reached by `dropR`). -/
 noncomputable def ccWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
-  (B2C.dropR atoms (ccPos p0 j)).take 13
+  (KernelList.dropR atoms (ccPos p0 j)).take 13
 
 theorem ccWin_eq (atoms : List Atom) (p0 j : ℕ) :
     ccWin atoms p0 j = (atoms.drop (ccPos p0 j)).take 13 := by
-  rw [ccWin, B2C.dropR_eq]
+  rw [ccWin, KernelList.dropR_eq]
 
 /-- The records of `n` claims, claim `j`'s atoms from `ccPos p0 j`. -/
 noncomputable def recordsOk (atoms : List Atom) (P : ClaimVs) (o0 p0 n : ℕ) : Bool :=

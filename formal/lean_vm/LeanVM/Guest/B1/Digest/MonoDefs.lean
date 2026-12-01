@@ -64,11 +64,11 @@ def monoClaimOk (atoms : List Atom) (j gap pc pe : ℕ) (mark : V) : Bool :=
 
 /-- Claim `j`'s eleven atoms, the first claim's at `p0`, reached by `dropR`. -/
 noncomputable def monoWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
-  (B2C.dropR atoms (p0 + 11 * j)).take 11
+  (KernelList.dropR atoms (p0 + 11 * j)).take 11
 
 theorem monoWin_eq (atoms : List Atom) (p0 j : ℕ) :
     monoWin atoms p0 j = (atoms.drop (p0 + 11 * j)).take 11 := by
-  rw [monoWin, B2C.dropR_eq]
+  rw [monoWin, KernelList.dropR_eq]
 
 /-- Claims `lo ≤ j < lo + w` of `n` (those from `n` on pass). -/
 noncomputable def monoRecs (atoms : List Atom) (p0 g0 cov0 ent0 : ℕ) (mark : V) (n lo w : ℕ) : Bool :=
