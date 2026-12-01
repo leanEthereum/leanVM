@@ -70,6 +70,27 @@ theorem honRest_of_L {j L : ℕ} {D : FnV} {fn : Fn} (hD : FnV.of j = D)
   rw [honRest, cellJ_of_lanes h]
   exact hr
 
+/-- Lanes of `w` bits hold numbers below `2 ^ w`. -/
+theorem lanes_lt {w : ℕ} : ∀ {cs : List ℕ} {L : ℕ}, lanesEq w cs L = true → cs.all (fun c ↦ Nat.blt c (2 ^ w)) = true
+  | [], _, _ => rfl
+  | c :: cs, L, h => by
+    change (Nat.beq (Nat.mod L (Nat.pow 2 w)) c && lanesEq w cs (Nat.div L (Nat.pow 2 w))) = true at h
+    rw [Bool.and_eq_true] at h
+    rw [List.all_cons, lanes_lt h.2, Bool.and_true, Nat.blt_eq, ← Nat.eq_of_beq_eq_true h.1]
+    exact Nat.mod_lt _ (Nat.two_pow_pos w)
+
+/-- `honRestAt` but for its cells' bound, which lanes holding them give (`honRest_of_LR`). -/
+@[expose] def honRestR (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
+  paramsN fn.params 0 && ((List.range fn.params.length).all fun k ↦ Nat.beq (c (V.n k)) (2 + k) && decide (2 + k < D.fs)) &&
+    Nat.blt 0 j
+
+/-- **The rest of a long body's frame check from the lanes**, its cells' bound by them (`lanes_lt`). -/
+theorem honRest_of_LR {j L : ℕ} {D : FnV} {fn : Fn} (hD : FnV.of j = D)
+    (h : lanesEq Bridge.cellBits D.locs L = true) (hr : honRestR (laneCell L) D j fn = true) : honRest j fn = true := by
+  refine honRest_of_L hD h ?_
+  rw [honRestAt, lanes_lt h, Bool.true_and]
+  exact hr
+
 /-- **`honB` from the lanes**: its cells read from `L`, which hold them, at its view `D`. -/
 theorem honB_of_honL {j L : ℕ} {D : FnV} {fn : Fn} (hD : FnV.of j = D) (h : honL L D j fn = true) :
     honB j fn = true := by

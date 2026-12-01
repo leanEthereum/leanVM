@@ -143,17 +143,18 @@ _DATAC = {}
 
 
 def datac_of(k, po):
-    """The text of `k`'s namespace in its pack's `DataC` (`GenDataC/`), or ''."""
-    f = genfiles.pack_path(os.path.join(GUEST, 'CoreMode', 'GenDataC'), po[k][0])
-    if f not in _DATAC:
-        # the lists `callc.py` writes `data% [...]` (`Guest/DataLit.lean`) read as the literals
-        _DATAC[f] = open(f, encoding='utf-8').read().replace('data% ', '') if os.path.exists(f) else ''
-    s = _DATAC[f]
-    i = s.find('namespace LeanVM.Guest.Fn.«%s»\n' % k)
-    if i < 0:
-        return ''
-    j = s.find('\nend LeanVM.Guest.Fn.«%s»' % k, i)
-    return s[i:j if j > 0 else len(s)]
+    """The text of `k`'s namespace in its pack's `DataC` (`GenDataC/`, a loop helper's `GenDataLC/`), or ''."""
+    for sub in ('GenDataC', 'GenDataLC'):
+        f = genfiles.pack_path(os.path.join(GUEST, 'CoreMode', sub), po[k][0])
+        if f not in _DATAC:
+            # the lists `callc.py` writes `data% [...]` (`Guest/DataLit.lean`) read as the literals
+            _DATAC[f] = open(f, encoding='utf-8').read().replace('data% ', '') if os.path.exists(f) else ''
+        s = _DATAC[f]
+        i = s.find('namespace LeanVM.Guest.Fn.«%s»\n' % k)
+        if i >= 0:
+            j = s.find('\nend LeanVM.Guest.Fn.«%s»' % k, i)
+            return s[i:j if j > 0 else len(s)]
+    return ''
 
 
 def res_chunks(k, po):
@@ -383,6 +384,22 @@ def sel_bits(body):
     import heapc
     xs = {t[1] for t in heapc.stmts(body) if t[0] in ('match', 'dispatch')}
     return packed.bits(xs)
+
+
+def rc_bounds(k, items):
+    """The bounds' values of the first range checks of the cheap residuals among `items` (`cheap_res`), whose constants
+    `CoreMode.constTS` stores."""
+    import callcres
+    first = {}
+    for a in callcres.top_atoms(heap.CORE[k][1]):
+        if a[0] == 'rangeCheck' and a[1] not in first:
+            first[a[1]] = a
+    out = set()
+    for r in items:
+        m = re.fullmatch(r'\.lt \(\.val (\d+)\) \(\.num (\d+)\)', r)
+        if m and int(m.group(1)) in first and isinstance(first[int(m.group(1))][5], int):
+            out.add(first[int(m.group(1))][5])
+    return out
 
 
 def res_cuts(k, items):
@@ -1215,13 +1232,15 @@ def main(check=False):
                 fk = f'Fn.«{k}»'
                 items = res_items(k, po)
                 assert len(items) == res_count(k, po), k
-                tries = f'(CoreMode.rcT {fk}.cfun.fn.body) (CoreMode.constT {fk}.cfun.fn.body)'
+                # the range checks' trie, and the constants' at the bounds the cheap residuals read only
+                tries = (f'(CoreMode.rcTK {fk}.cfun.fn.body) '
+                         f'(CoreMode.constTS {sum(1 << b for b in rc_bounds(k, items))} {fk}.cfun.fn.body)')
                 args = f'{fk}.cfun.fn {fk}.cfun.xc {fk}.cfun.H.sig.gw'
                 fam = f'(CoreMode.resFamT {tries} {args})'
                 hints = (f'(CoreMode.resFamTH {tries} {args})', 'CoreMode.resFamTH_sound', [res_hint(k, t) for t in items])
                 hons.append(slices(f'res{i}_ok', f'res{i}_s', f'CoreMode.resOk {fk}.cfun', fam, f'{fk}.cfun.H.res',
-                                   len(items), RES_B, 'CoreMode.resOk', res_cuts(k, items), 'CoreMode.all_of_T', hints))
-                rsplit |= {'LeanVM.Guest.CoreMode.ResSplit', 'LeanVM.Guest.CoreMode.ResTab'}
+                                   len(items), RES_B, 'CoreMode.resOk', res_cuts(k, items), 'CoreMode.all_of_TK', hints))
+                rsplit |= {'LeanVM.Guest.CoreMode.ResSplit', 'LeanVM.Guest.CoreMode.ResTabK'}
                 rw.append(f'res{i}_ok')
                 hb = f'(by rw [{", ".join(rw)}]; decide +kernel)'
             if k in LONG:
@@ -1258,7 +1277,7 @@ def main(check=False):
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
                               f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by rw [CoreMode.selGoK_eq_F]; decide +kernel), Bool.true_or]',
-                       'rest': f'CoreMode.honRest_of_L {lanes} (by decide +kernel)'}
+                       'rest': f'CoreMode.honRest_of_LR {lanes} (by decide +kernel)'}
                 for nm, st, doc in parts:
                     hons.append(f'theorem hon{i}_{nm} : {st} = true := {prf.get(nm, "by decide +kernel")}\n')
                 rsplit |= {'LeanVM.Guest.CoreMode.ResTab', 'LeanVM.Guest.CoreMode.CellLanes'}

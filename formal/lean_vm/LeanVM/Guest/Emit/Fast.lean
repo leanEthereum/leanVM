@@ -151,7 +151,7 @@ theorem selsLK_eq : @selsLK = @CplK.selsL := funext fun b ↦ funext (selsLK_eq'
 
 end
 
-kernel_copy emitOkK2CL emitOkK2CLS emitOkK2L walkP walkPH CplK.hooks within LeanVM.Guest.Emit LeanVM.Guest.Check.setF
+kernel_copy emitOkK2CL emitOkK2CLS emitOkK2L walkP walkPH CplK.hooks ShareK.hooks within LeanVM.Guest.Emit LeanVM.Guest.Check.setF
   keep LocT.locOk
   unfold List.isEmpty Option.getD Exec.Trie.seq
   matches_kept sIte sIteH sMatch sMatchH sCall sCallIf sDispatch sRet pop plumb1 matchHead aCons aConsH semCallOk

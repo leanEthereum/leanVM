@@ -33,9 +33,9 @@ def fns : List FnId :=
     fn_idx% «open_stacked__L9»]
 
 /-- **`e(x) < n`, `x` a value its body pins below `n`** (`valExpB`: `level_rate`'s values, copied from a constant in
-every arm of their top-level `match`). -/
+every arm of their top-level `match`, `armExpB`, tried before the scan of the whole spine). -/
 noncomputable def expFam (fn : Fn) : CRes → Bool
-  | .lt (.val x) (.num n) => Nat.blt n capE && valExpB fn.body (.n x) 0 n
+  | .lt (.val x) (.num n) => Nat.blt n capE && (armExpB (.n x) 0 n fn.body || valExpB fn.body (.n x) 0 n)
   | _ => false
 
 /-- A cell `[B]·[J]·g^o` among the cells `[B]·g^(o + t)`, `t < m`, `J` a top-level selector of `m ≤ 64` arms. -/

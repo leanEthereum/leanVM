@@ -1596,7 +1596,7 @@ def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction)
     locDefs := locDefs ++ String.join ((chunks.zipIdx.reverse).map fun (l, c) =>
       let tl := if c + 1 < nc then s!"cert{j}_w{w}_{c + 1}" else "[]"
       s!"/-- `{f.name}`: window {w}'s cells, of values {los[w]! + c * locChunk} on. -/\n" ++
-      s!"def cert{j}_w{w}_{c} : List ℕ := data% " ++
+      s!"noncomputable def cert{j}_w{w}_{c} : List ℕ := data% " ++
         (if nc == 1 then litOf l else "(" ++ " :: ".intercalate (l.map toString) ++ s!" :: {tl})") ++
         "\n\n") ++ winMark
     cellT := cellT.push (if chunks.isEmpty then "[]" else s!"cert{j}_w{w}_0")

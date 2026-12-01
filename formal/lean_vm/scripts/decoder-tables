@@ -112,7 +112,7 @@ def main():
     parts = chunks(wins, PART)
     wins_parts = "".join(
         f"/-- Functions {i * PART} to {i * PART + len(p) - 1}'s frame cells' lists. -/\n"
-        f"def guestLocsWins{i} : List (List (List ℕ)) := [\n    " + ",\n    ".join(p) + "]\n\n"
+        f"noncomputable def guestLocsWins{i} : List (List (List ℕ)) := [\n    " + ",\n    ".join(p) + "]\n\n"
         for i, p in enumerate(parts))
     text = f'''/-
   LeanVM.Guest.DecoderTables.GuestTables
@@ -143,17 +143,16 @@ open LeanVM.Guest
 {nat_array("guestEntries", "Each function's entry pc (`(fnOf j).entryPc`).", entries)}
 {nat_array("guestArgCounts", "Each function's number of arguments (`(coreOf j).params.length`).", args)}
 {nat_array("guestRetCounts", "Each function's number of return words (`(certOf j).nret`).", rets)}
-{wins_parts}/-- Each function's certificate's cells' lists (`(certOf j).cells`): the parts' (a list literal
-of {N} rows exceeds the code generator's recursion depth). -/
-def guestLocsWins : List (List (List ℕ)) :=
+{wins_parts}/-- Each function's certificate's cells' lists (`(certOf j).cells`): the parts'. -/
+noncomputable def guestLocsWins : List (List (List ℕ)) :=
     {" ++ ".join(f"guestLocsWins{i}" for i in range(len(parts)))}
 
 /-- Each function's frame cells (`(certOf j).locs`), as lists. -/
-def guestLocsList : List (List ℕ) := guestLocsWins.map List.flatten
+noncomputable def guestLocsList : List (List ℕ) := guestLocsWins.map List.flatten
 
 /-- Each function's frame cells, as arrays: the specification of the decoder's packed table
 (`Guest/DecoderTables/Lanes.lean`, `locAt`). -/
-def guestLocs : Array (Array ℕ) := (guestLocsList.map List.toArray).toArray
+noncomputable def guestLocs : Array (Array ℕ) := (guestLocsList.map List.toArray).toArray
 
 end
 

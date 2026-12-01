@@ -251,11 +251,11 @@ class Packs:
                 '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (self.sigs(k), self.j[k]))
 
     # sharing on the emitter (`Emit.emitOkK2CLS`, `Emit/ShareKLink.lean`): a function whose completeness is the
-    # emitter's and that is not windowed decides sharing in the same run as completeness; the others keep their
-    # local sharing checks (`Pack/*/Shared*`, guest-cert)
+    # emitter's decides sharing in the same run as completeness, a windowed one in its windows (`win.py`); the others
+    # keep their local sharing checks (`Pack/*/Shared*`, guest-cert)
     def sh(self, k):
         """Function `k`'s sharing is the emitter's (`emit_cplLS`)."""
-        return self.kc(k) and not self.windowed(k)
+        return self.kc(k)
 
     def lkc(self, k):
         """The cells whose core loads the sharing companion files (`ShareK.SQ.lkc`): the output cells of the loads the

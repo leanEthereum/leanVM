@@ -40,20 +40,20 @@ def maxLength (rows : List (List ℕ)) : ℕ := (rows.map List.length).foldr max
 def packLanes (rows : List (List ℕ)) : List ℕ := packLanesN (maxLength rows) rows
 
 /-- **The packed table**: the slots, then each group's rows packed. -/
-def guestLanesList : List (List ℕ) :=
+noncomputable def guestLanesList : List (List ℕ) :=
   guestSlotsList :: guestLaneGroups.map fun g ↦ packLanes (g.map fun j ↦ guestLocsList.getD j [])
 
 /-- The packed table, as arrays: the decoder's literal (reducible: the compiler's literal rule
 reads its list). -/
-abbrev guestLocsLit : Array (Array ℕ) := (guestLanesList.map List.toArray).toArray
+noncomputable abbrev guestLocsLit : Array (Array ℕ) := (guestLanesList.map List.toArray).toArray
 
 /-- The packed table (the decoder compiles its uses as calls of one function
 holding the literal). -/
-def guestLanes : Array (Array ℕ) := guestLocsLit
+noncomputable def guestLanes : Array (Array ℕ) := guestLocsLit
 
 /-- **Function `j`'s frame cell `i`**: its slot `s` (row `0`), lane `s % 4` of row `s / 4`'s entry
 `i`. -/
-def locAt (j i : ℕ) : ℕ :=
+noncomputable def locAt (j i : ℕ) : ℕ :=
   let t := guestLanes
   let s := (t.getD 0 #[]).getD j 0
   ((t.getD (s / 4) #[]).getD i 0 >>> (16 * (s % 4))) % 65536
