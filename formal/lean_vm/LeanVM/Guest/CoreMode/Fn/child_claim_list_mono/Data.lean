@@ -23,7 +23,7 @@ open LeanVM.Guest LeanVM.Core
 
 /-- **Its frame loops** (`CoreMode.cmK`): their claims a frame, `CLAIM_BIG` and `CLAIM_GROUP`; claim `jj`'s entry
 `[s4#1]·Π_{i ≤ jj}[gap@1 + 10i]^4`, each iteration's gap ten values on; its frame's cells `2` (the entries) and `5`
-(`limit`) their first two ghost slots (`CoreMode.cmGl`). -/
+(`limit`) their two ghost slots (`CoreMode.ghostDs`). -/
 def cmLoops : List (FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) :=
   [(fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG,
       val% «child_claim_list_mono_loop0» «child_claim_list_mono_loop1» "s4#1",

@@ -107,7 +107,7 @@ theorem ginv4_pow {x : E} (h : x * gen ^ 4 = 1) : x = gen ^ (gOrd - 4) := by
 
 /-- **`verify_keccak` at an honest instance**: `τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`, and
 step `s`'s layer returns its cursor `p + 1 + (s + 1)·(84 + 2(τ - 3))` words into its stream, with room (`VkQ`). -/
-theorem vk_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vk_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hn : fn.id = fn_idx% «verify_keccak») :
     ∃ τ p, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkNeed τ ≤ 8192 ∧ (∀ v e, vkE τ v = some e → vw σ v = gen ^ e) ∧
@@ -267,7 +267,7 @@ theorem vkAt_sound (hE : ∀ v e, vkE τ v = some e → vw σ v = gen ^ e) : ∀
   | .nz _, h | .sub _ _, h | .subP _ _, h => by simp [vkAt] at h
 
 /-- A residual `vkAt` decides at every `τ ∈ [9, 28]` holds at an honest instance of `verify_keccak`. -/
-theorem vkAll_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vkAll_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes}
     (h : (fn.id == fn_idx% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) x) = true) : x.Holds σ := by
@@ -279,7 +279,7 @@ theorem vkAll_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
 
 /-- **`verify_keccak`'s family holds** at an honest instance (`vkQC`): its reads past its layers' returned cursors
 inside its stream (`vk_inst`), and the residuals true at every `τ ∈ [9, 28]` (`vkAt_sound`). -/
-theorem vkQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vkQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, vkQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ vkQC_inst hr hI ht hf r' h

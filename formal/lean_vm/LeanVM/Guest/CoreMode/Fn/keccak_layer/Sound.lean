@@ -27,7 +27,7 @@ public section
 
 /-- **`keccak_layer__L{first}` at an honest instance** (`LayQ`, `layer_cur`): its pack rounds' words, its last record's
 cursor `p + 48 + 2y` words into its stream, with room for `84 + 2y` words. -/
-theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {v : ℕ} (hv : CoreMode.layCur fn = some v) :
     ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / B1.VerifySub.krStep) ∧
@@ -55,7 +55,7 @@ theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
 /-- **`keccak_layer`'s family holds** at an honest instance (`layQC`): `LayQ` puts its cursor `p` words into its stream
 with room for `84 + 2y` words and its pack rounds' words below `32`, its last record's cursor `48 + 2y` words past it
 (`layer_cur`). -/
-theorem layQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem layQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.layQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ layQC_inst hr hI ht hf r' h
@@ -106,7 +106,7 @@ open LeanVM.Prover.Exec
 public section
 
 /-- **The keccak layer's loops' cursors** in the stream: `LoopQ` and the iteration's record and load. -/
-theorem st_keccak {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem st_keccak {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {first : ℕ} (hfi : first < 2) (rem : Bool) (hn : f = stLoop first rem) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «keccak_layer» "stream") < maxCells ∧

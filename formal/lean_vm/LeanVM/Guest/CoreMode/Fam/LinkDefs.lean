@@ -39,7 +39,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
 structure Link where
   /-- The callees: function, the indices of the entries and bound parameters. -/
   fams : List (FnId × ℕ × ℕ)
-  /-- The caller's compiled index. -/
+  /-- The caller. -/
   o : FnId
   /-- The caller's entries and bound parameters, the bound's quotient by `c`, and `c = g`. -/
   uE : V
@@ -55,12 +55,12 @@ def isMulAt (d a b : V) : Atom → Bool
 /-- **The caller's check**: a function other than a loop helper whose parameters `0` and `3` (its frame's cells `2`, `5`)
 are the entries and the bound, the bound `w·c` with `c = g`, passing the entries and `w` at every call of a callee. -/
 noncomputable def originB (L : Link) : Bool :=
-  !(coreOf L.o).loop && decide (L.uE ∈ (coreOf L.o).params) &&
-  decide (L.uL ∈ (coreOf L.o).params) && cellJ L.o L.uE == 2 && cellJ L.o L.uL == 5 &&
-  Nat.blt 5 (fsN L.o) && scanAt (isMulAt L.uL L.w L.c) (coreOf L.o).body &&
-  scanAt (B1.Digest.isConstAt L.c 2 0) (coreOf L.o).body &&
-  sitesB (fun f args rets => L.fams.all fun F => F.1 != f ||
-    (args[F.2.1]? == some L.uE && args[F.2.2]? == some L.w && siteB L.o args rets)) (coreOf L.o).body
+  match coreProgram.find? L.o with
+  | some fn => !fn.loop && fn.params[0]? == some L.uE && fn.params[3]? == some L.uL &&
+      scanAt (isMulAt L.uL L.w L.c) fn.body && scanAt (B1.Digest.isConstAt L.c 2 0) fn.body &&
+      sitesB (fun f args _ => L.fams.all fun F => F.1 != f ||
+        (args[F.2.1]? == some L.uE && args[F.2.2]? == some L.w)) fn.body
+  | none => false
 
 /-- **A callee's check.** -/
 noncomputable def calleeB (F : FnId × ℕ × ℕ) : Bool :=

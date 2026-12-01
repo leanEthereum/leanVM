@@ -24,8 +24,9 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_pad»
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Core.StmtsAppend
-public import LeanVM.Guest.Data.Consts
-public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.CoreMode.Fam.CFun
+public import LeanVM.Guest.CoreMode.CoreResG
 
 namespace LeanVM.Guest.EndExec
 
@@ -55,7 +56,7 @@ theorem dv_shape : B1.stmtsEqb (fn% «da_verify»).body (B1.Da.dvP ⧺ [.ret [.n
 
 /-- **`da_verify`'s blob count and gap at an instance**: `g^n` and `g^(DA_MAX_ROWS - n)`, `1 ≤ n ≤ DA_MAX_ROWS`, by
 `da_padding`'s meaning. -/
-theorem daV_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem daV_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «da_verify» σ bufs kids) :
     ∃ n, 1 ≤ n ∧ n ≤ guest_const% DA_MAX_ROWS ∧
       σ (.n (val% «da_verify» "n_blob_g")) = Protocol.Verifier.gen ^ n ∧

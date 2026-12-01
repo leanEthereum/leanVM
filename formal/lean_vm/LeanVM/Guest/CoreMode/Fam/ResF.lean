@@ -125,8 +125,6 @@ theorem rcBound_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : C
 
 section
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## Products -/
@@ -139,23 +137,17 @@ end
 
 section
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## A read guarded by the side section -/
 
 section
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## A run inside the run up to a factor times a constant -/
 
 section
-
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 

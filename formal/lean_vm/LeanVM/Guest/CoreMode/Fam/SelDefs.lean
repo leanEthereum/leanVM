@@ -28,7 +28,7 @@ returns passes every top-level statement once those before it have no `ret`.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section
@@ -75,14 +75,6 @@ noncomputable def topUses (v : V) : List Stmt → Bool
   | s :: ss => (match s with
       | .atom a => decide (v ∈ atomUses a)
       | _ => false) || (Memory.Stmt.noRet s && topUses v ss)
-
-/-- **A nonzero divisor at a parameter or a named value**: residual `nz o` is the cell, inside the
-frame, of a parameter `v` of function `j`, its loop counter or listed with the function's name in
-`nzs`, or of a value listed so that a top-level atom names (`topUses`). -/
-noncomputable def nzB (nzs : List (FnId × V)) (j o : ℕ) : Bool :=
-  decide (2 ≤ o) && decide (o < fsN j) && ((coreOf j).params.any (fun v ↦
-    cellJ j v == o && (ctrOf j == some v || decide (((coreOf j).id, v) ∈ nzs))) ||
-    nzs.any fun p ↦ p.1 == (coreOf j).id && cellJ j p.2 == o && topUses p.2 (coreOf j).body)
 
 /-- **Exponent facts at listed parameters**: function, parameter, offset (`none`: its word; `some k`: the word read at
 `[parameter]·g^k`), bound; each function's own (`FnReg.expFacts`, `CoreMode/Fn/<f>/Data.lean`). -/

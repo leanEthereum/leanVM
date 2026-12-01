@@ -221,13 +221,9 @@ variable {r : Ref}
 
 section
 
-variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 section
-
-variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 

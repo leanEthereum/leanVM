@@ -23,7 +23,7 @@ public section
 
 /-- **`certify_placement`'s cell `[137]·g^k`, `k < 9`, is one of `[137]·[v]` over its ranks' groups** (`cpPerm`): the
 ranks' groups are onto (`cp_onto`). -/
-theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.cpPerm fn x = true) : x.Holds σ := by
   match x, h with

@@ -144,7 +144,7 @@ theorem atoms_on_path' {σ : Core.Val} : ∀ (bs : List Atom) {ps : List Stmt} {
 
 section
 
-variable {A : FnId → Bridge.FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
+variable {r : Ref}
 
 /-- The parts of `mlOk` the reads use. -/
 theorem mlOk_parts {k : ℕ} (hk0 : k ≠ 0) {F : Fn} (h : mlOk k F = true) :

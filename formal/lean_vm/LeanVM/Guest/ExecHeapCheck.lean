@@ -24,7 +24,7 @@ the words it writes (`heapRunLe`) at most `len`, and its pointer pinned by the s
 
 namespace LeanVM.Guest
 
-open LeanVM.Core LeanVM.Compiler LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Compiler LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

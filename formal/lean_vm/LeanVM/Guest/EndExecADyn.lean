@@ -10,10 +10,8 @@ module
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResT
 public import LeanVM.Guest.Memory.Scope
-public import LeanVM.Guest.Checked.PowTree
 public import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.B1.Whir.Finish
-public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Dynamic sizes are powers of `g`
@@ -613,7 +611,7 @@ theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
   exact ⟨e, by omega, by rw [hx, Value.gen_pow_eq_ofK]⟩
 
 /-- The values `kvNz` lists of an honest instance are `NZ`, given its carried parameters. -/
-theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
   have hname : fn.id = f := fn_name_of_find hf

@@ -142,11 +142,12 @@ section
 
 variable {r : Ref}
 
-/-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned on its
-returning path (`valExpB_sound`) or a parameter of the caller's, bounded by the caller's `ExpCQ`, the callee's parameter
-that argument's word. -/
-theorem expCQ_step {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (ExpCQ L) := by
+/-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned or range
+checked on its returning path (`valExpB_sound`, `rcExpB_sound`) or a parameter of the caller's, bounded by the caller's
+`ExpCQ`, the callee's parameter that argument's word. -/
+theorem expCQ_step (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
+    (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (ExpCQ L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQ
     cc hcc σ bufs kids hJt fn hf v hv
   have hct : c.taken = true := by
@@ -174,7 +175,10 @@ theorem expCQ_step {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ cor
     rw [ha] at hs2 hpv
     simp only [Option.map_some, Option.some.injEq] at hpv
     rcases Bool.or_eq_true_iff.mp hs2 with hs2 | hs2
-    · obtain ⟨e, h1, h2, h3⟩ := valExpB_sound hw hh hs2
+    · obtain ⟨e, h1, h2, h3⟩ : ∃ e, cc.2.2.1 ≤ e ∧ e < cc.2.2.2 ∧ σI a = ofK (addressOfIndex e) := by
+        rcases Bool.or_eq_true_iff.mp hs2 with hs2 | hs2
+        · exact valExpB_sound hw hh hs2
+        · exact rcExpB_sound (by have := hr.log28; omega) r.img hw hh hs2
       exact ⟨e, h1, h2, by rw [hpv, h3]⟩
     · -- the caller's own parameter, its bound carried to it
       obtain ⟨c', hc', hb⟩ := List.any_eq_true.mp hs2
@@ -188,8 +192,8 @@ theorem expCQ_step {L : List (FnId × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ cor
 `main`. -/
 theorem expCQ_all (hr : r.Ok) {L : List (FnId × ℕ × ℕ × ℕ)}
     (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) (hmain : ∀ c ∈ L, c.1 ≠ fn_idx% «main») :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ L J := by
-  refine insts_all hr (expCQ_step hall) fun J hm ↦ ?_
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ExpCQ L J := by
+  refine insts_all hr (expCQ_step hr hall) fun J hm ↦ ?_
   intro cc hcc σ bufs kids hJt
   exact absurd (hm _ _ _ _ hJt) (hmain cc hcc)
 

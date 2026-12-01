@@ -65,8 +65,6 @@ theorem vk_rets {rd : Reader} {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel 
   congr 2
   ring
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
-
 end
 
 end LeanVM.Guest.EndExec

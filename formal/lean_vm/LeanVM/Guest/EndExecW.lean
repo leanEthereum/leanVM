@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreMode.Fam.ResT
 public import LeanVM.Guest.CoreMode.Gen.CarryOk
 public import LeanVM.Guest.B1.Bits.Log2
 public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Compiler.Complete.CoreRuns
 
 /-!
 # Facts carried at listed parameters
@@ -123,17 +123,8 @@ section
 
 variable {r : Ref}
 
-theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
-    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Covers.valid hH.toHonest hXh.covers
-  rcases insts_good r.T _ r.hdr hv I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
-  · rw [ht] at hval; exact ⟨args, rets, hval⟩
-  · rw [ht] at hph; cases hph
-
 /-- A loop helper's counter at an honest instance is a power of `g`. -/
-theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hn : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) :
     ∃ p0 prest e', fn.params = p0 :: prest ∧ σ p0 = ofK (addressOfIndex e') := by
@@ -152,7 +143,7 @@ theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   exact ⟨p0, prest, e1, hps, hσ0⟩
 
 /-- **An atom on an honest instance's path pins in `K`.** -/
-theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids)
     {es : List Ev} (hev : I.t.events coreProgram = es) (hh : ∀ e ∈ es, e.Holds r.img.read σ)
     {a : Atom} (ha : Ev.atom a ∈ es) {v : V} (hp : pinK v a = true) : IsInK (σ v) := by
@@ -191,7 +182,7 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   | _ => simp [pinK] at hp
 
 /-- **A pinned value holds its fact** at an honest instance with its carried facts. -/
-theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds r.img.read σ) (hQ : CarryQ r I) {kd : Kd} {a : V} (hp : pin fn kd a = true) :
@@ -333,7 +324,7 @@ end
 /-- **A heap witness pointer its spine does not pin** writes from offset `0`, at least one word, and
 is in `K` by the carried values (`Res.witAtomC`), at an honest instance. -/
 theorem witPtr_unpinned {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hfn : coreProgram.find? f = some fn) {S} {p : V} {off len : ℕ}
     (hatom : Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram)
     (hpk : Res.ptrOk (Res.spine fn.body) p = false) : off = 0 ∧ 0 < len ∧ IsInK (σ p) := by

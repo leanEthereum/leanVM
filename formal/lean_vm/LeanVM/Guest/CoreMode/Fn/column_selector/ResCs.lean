@@ -112,8 +112,6 @@ theorem csW_sub {κ : ℕ} : 3 - (csW κ 0 - 1) = 4 - csW κ 0 := by
 
 section
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
-
 end
 
 end

@@ -35,11 +35,13 @@ def expVals : List (FnId × ℕ × ℕ) := [(fn_idx% «verify_tables», val% «v
 def stLoops : List (FnId × ℕ × ℕ × ℕ) :=
   [(fn_idx% «verify_tables_loop0», 2 + val% «verify_tables» "stream", val% «verify_tables_loop0» "s1#0", 3)]
 
-/-- **Its divisors, nonzero** (`CoreMode.coreNzs`): its values `key@2` and `key@11`, and the tables' `kb[2 + t]`. -/
+/-- **Its divisors, nonzero** (`CoreMode.coreNzs`): its values `key@2` and `key@11`, the tables' `kb[1 + t]`, and
+`g_zc_n`. -/
 def nzs : List (FnId × V) := [(fn_idx% «verify_tables», .n (val% «verify_tables» "key@2")), (fn_idx% «verify_tables», .n (val% «verify_tables» "key@11")),
   (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[2]")), (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[3]")),
   (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[4]")), (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[5]")),
-  (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[6]")), (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[7]"))]
+  (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[6]")), (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[7]")),
+  (fn_idx% «verify_tables», .n (val% «verify_tables» "kb[1]")), (fn_idx% «verify_tables», .n (val% «verify_tables» "g_zc_n"))]
 
 /-- **Its callers and its rounds loop's** (`Res.callersG`): `verify_sub`, and itself. -/
 def stCallers : List (FnId × FnId) :=

@@ -21,7 +21,7 @@ public section
 variable {r : Ref}
 
 /-- **A loop's counter lies below its bound** at an honest instance: `g^j`, `j < n`, the bound `g^n`. -/
-theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node f σ bufs kids)
     {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) (he : Res.endOfFn fn = some none)
     {rest : List V} (hps : fn.params = .n 0 :: .n 1 :: rest) {n : ℕ} (h1 : σ (.n 1) = gen ^ n) (hn : n < 34) :
@@ -81,9 +81,10 @@ theorem loop_tail {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? 
   subst hci
   exact ⟨p0, prest, i0, hps, rfl, hi0, by simp⟩
 
-/-- **A loop helper's tail call keeps its header** (`B2C.H`), as `loop_tail`. -/
-theorem loop_tail_hdr {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
-    (hl : fnI.loop = true) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {I : Inst} {σI : Val} {bufsI : List ℕ}
+/-- **A loop helper's tail call keeps its header** (`r.H`), as `loop_tail`. -/
+theorem loop_tail_hdr (hr : r.Ok) {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
+    (hl : fnI.loop = true) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σI : Val} {bufsI : List ℕ}
     {kidsI : List Tree} (hIt : I.t = .node fI σI bufsI kidsI) {es : List Ev} {vs : List V}
     (hw : walk σI fnI.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σI) {i : ℕ} {c : Call}
     (hci : (calls es)[i]? = some c) (hcf : c.f = fI) :

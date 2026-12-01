@@ -27,7 +27,7 @@ public section
 /-- **`gkr_layer`'s family holds** at an honest instance (`glQC`): `GlQ` puts its slot's cursor `q` words into its
 stream with room for the layer's `4L + 12`; the head rounds read past the slot's cursor (value `s4#0`), the tail past
 `8p + 32m` words on (`B1.Tables.gl_curs`). -/
-theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.glQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ glQC_inst hr hI ht hf r' h

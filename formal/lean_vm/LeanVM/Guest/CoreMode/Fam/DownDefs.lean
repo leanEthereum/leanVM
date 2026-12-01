@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.TabDefs
+public import LeanVM.Guest.CoreMode.Fam.Spine
 public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
 public import LeanVM.Guest.CoreMode.Fam.LinkDefs
@@ -26,7 +27,6 @@ each family's site check (`siteD`), the callee's index read once.
 namespace LeanVM.Guest.Res
 
 open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.Bridge (spine)
 open LeanVM.Guest.Exec (natSeq)
 
 @[expose] public section
@@ -77,7 +77,7 @@ noncomputable def siteNzH (T : NTab ℕ) (kv : List V) (sp : List Ev) (c : ℕ) 
 noncomputable def siteExpH (T : NTab (ℕ × ℕ × ℕ)) (fn : Fn) (sp : List Ev) (c : ℕ) (args : List V) : Bool :=
   (T.at c).all fun e ↦ match args[e.1]? with
     | some a => CoreMode.constExpS a e.2.1 e.2.2 sp || CoreMode.armExpB a e.2.1 e.2.2 fn.body ||
-        (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
+        CoreMode.rcExpB fn.body a e.2.1 e.2.2 || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
           Nat.ble e'.2.2 e.2.2
     | none => false
 
@@ -112,7 +112,7 @@ structure DownT where
   any : NTab Unit
   anyO : ℕ
 
-/-- **A function's hints**: the sub-spines of the carried facts' searches (over `Bridge.spine`), of the nonzero facts'
+/-- **A function's hints**: the sub-spines of the carried facts' searches (over `Res.spine`), of the nonzero facts'
 and of the exponent bounds' (over `Memory.spineE`), each a bitset. -/
 structure DownHints where
   g : ℕ

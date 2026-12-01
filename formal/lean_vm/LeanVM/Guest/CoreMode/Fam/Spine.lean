@@ -142,11 +142,11 @@ theorem walk_ite_cons (c : V) (z n ps : List Stmt) :
   rw [walk, walk1, out_seq_pre, walk_append]
   split_ifs <;> rfl
 
-theorem walk_call_cons (f : String) (args rets : List V) (ps : List Stmt) :
+theorem walk_call_cons (f : FnId) (args rets : List V) (ps : List Stmt) :
     walk σ (.call f args rets :: ps) = (walk σ ps).pre [.call f args rets] := by
   rw [walk, walk1, Out.seq]
 
-theorem walk_callIf_cons (c : V) (f : String) (args : List V) (ps : List Stmt) :
+theorem walk_callIf_cons (c : V) (f : FnId) (args : List V) (ps : List Stmt) :
     walk σ (.callIf c f args :: ps) =
       (walk σ ps).pre [.inK c, if σ c = 0 then .skip f args else .call f args []] := by
   rw [walk, walk1, Out.seq]
@@ -158,7 +158,7 @@ theorem walk_match_cons (x : V) (arms : List (List Stmt)) (ps : List Stmt) :
     walk σ (.match_ x arms :: ps) = (walkArms σ x 0 arms).seq (walk σ ps) := by
   rw [walk, walk1]
 
-theorem walk_dispatch_cons (x : V) (fs : List String) (args rets : List V) (ps : List Stmt) :
+theorem walk_dispatch_cons (x : V) (fs : List FnId) (args rets : List V) (ps : List Stmt) :
     walk σ (.dispatch x fs args rets :: ps) = (pick σ x args rets 0 fs).seq (walk σ ps) := by
   rw [walk, walk1]
 
@@ -169,7 +169,7 @@ section
 variable {σ : Val}
 
 theorem pick_ne_ret {x : V} {args rets : List V} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
+    ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
   | [], _ => by simp [pick]
   | f :: fs, j => by
     unfold pick

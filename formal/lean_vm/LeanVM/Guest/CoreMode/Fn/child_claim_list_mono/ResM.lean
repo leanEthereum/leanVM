@@ -41,10 +41,9 @@ the header and the records and steps the counter, below the end where the call i
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
-open LeanVM.Guest.B1.Digest (mlNames ml_idx ml_all mlOk mono136_idx mono17_idx)
+open LeanVM.Guest.B1.Digest (mlNames ml_idx ml_all mlOk find_of_idx mono136_idx mono17_idx)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -74,7 +73,6 @@ noncomputable def monoDigestB : Bool :=
 
 /-- **The gap walk's checks.** -/
 structure MonoOk : Prop where
-  idx : idxOf fn_idx% «child_claim_list_mono» = some fn_idx% «child_claim_list_mono»
   origin : Res.monoOriginB = true
   loop0 : Res.monoLoopB fn_idx% «child_claim_list_mono_loop0» = true
   loop1 : Res.monoLoopB fn_idx% «child_claim_list_mono_loop1» = true
@@ -101,7 +99,7 @@ theorem inst_total (hr : r.Ok) :
   omega
 
 /-- An honest node is valid on the reference. -/
-theorem inst_valid (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_valid (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
   have hv := hr.valid
@@ -143,13 +141,11 @@ theorem digest_zero_calls {σ : Core.Val} {es : List Ev} {vs : List V}
   · simp [walk1, Out.evs, calls, Ev.call?] at h
   · simp [Out.evs, calls] at h
 
-/-- A call site of the walk's callees: its arguments, a site of the caller's plumbing. -/
-theorem monoSite_of {o : ℕ} {f : FnId} {args rets : List V} (h : Res.monoSiteB o f args rets = true) :
+/-- A call site of the walk's callees: its arguments. -/
+theorem monoSite_of {f : FnId} {args rets : List V} (h : Res.monoSiteB f args rets = true) :
     (f = fn_idx% «child_claim_list_mono_loop0» → args = [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")]) ∧
     (f = fn_idx% «child_claim_list_mono_loop1» → args = [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")]) ∧
-    (f ∈ mlNames → args = [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")]) ∧
-    (f ∈ [fn_idx% «child_claim_list_mono_loop0», fn_idx% «child_claim_list_mono_loop1»] ++ mlNames →
-      Res.siteB o args rets = true) := by
+    (f ∈ mlNames → args = [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")]) := by
   simp only [Res.monoSiteB, Bool.and_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq, Bool.not_eq_true',
     beq_iff_eq] at h
   obtain ⟨⟨h0, h1⟩, h2⟩ := h
@@ -184,7 +180,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hfnI : fnI ∈ coreProgram := List.mem_of_find?_eq_some hfI
   have hnI : fnI.id = fI := fn_name_of_find hfI
-  have hJtot : (Memory.Tree.node f σ bufs kids).total B2C.fs ≤ 2 ^ 28 := by
+  have hJtot : (Memory.Tree.node f σ bufs kids).total r.fs ≤ 2 ^ 28 := by
     have := inst_total hr J hJS; rwa [hJt] at this
   have hcall : Res.monoCallers.all (fun p => p.1 != c.f || fnI.id == p.2 || (fnI.id == c.f && fnI.loop)) =
       true := Res.calls_sites (hO.callers fnI hfnI) hw c hc
@@ -202,7 +198,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
   -- called by `child_claim_list_mono`: the replay, the header, the cells
   have hP : fI = fn_idx% «child_claim_list_mono» →
       f ∈ [fn_idx% «child_claim_list_mono_loop0», fn_idx% «child_claim_list_mono_loop1»] ++ mlNames →
-      ∃ a b L, Res.monoSiteB fn_idx% «child_claim_list_mono» c.f c.args c.rets = true ∧
+      ∃ a b L, Res.monoSiteB c.f c.args c.rets = true ∧
       MonoHdr (refMem r.img) J I.fp L ∧ refMem r.img (I.fp + 3) = σI (.n 1) ∧
       refMem r.img (I.fp + 2) = σI (.n 0) ∧
       σI (.n 4) = gen ^ a ∧ σI (.n 5) = gen ^ b ∧ a < 2 ^ 32 ∧ b < 2 ^ 32 ∧

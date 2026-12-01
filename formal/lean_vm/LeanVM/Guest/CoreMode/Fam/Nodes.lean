@@ -22,7 +22,7 @@ tree of a run, its root's context the one `main`'s instance has.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ def KidCtx {C : Type} (P : Core.Program) (rd : Reader) (H : Inst → ℕ → E �
 
 section
 
-variable {P : Core.Program} {rd : Reader} {fs : String → ℕ} {lp : String → Bool} {H : Inst → ℕ → E × E}
+variable {P : Core.Program} {rd : Reader} {fs : FnId → ℕ} {lp : FnId → Bool} {H : Inst → ℕ → E × E}
   {C : Type} {kid : C → Tree → ℕ → C} {p : C → Tree → Prop} {S : List Inst} {G : Inst → C}
 
 mutual
@@ -108,7 +108,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 
 public section
 
@@ -118,7 +118,7 @@ theorem allAt_honest {r : Ref} (hr : r.Ok) {C : Type} {kid : C → Tree → ℕ 
     {G : Inst → C} {c0 : C}
     (hs : Res.KidCtx coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) G kid)
     (hp : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, p (G J) J.t) (hph : ∀ c f σ, p c (.phantom f σ))
-    (hroot : ∀ J, (∀ f σ bufs kids, J.t = .node f σ bufs kids → f = "main") → G J = c0) :
+    (hroot : ∀ J, (∀ f σ bufs kids, J.t = .node f σ bufs kids → f = fn_idx% «main») → G J = c0) :
     r.T.AllAt kid p c0 :=
   Res.allAt_down hs hp hph r.T _ r.hdr c0 hr.valid (fun _ h ↦ h) fun J _ he ↦
     hroot J fun _ _ _ _ hJt ↦ root_main hr he hJt

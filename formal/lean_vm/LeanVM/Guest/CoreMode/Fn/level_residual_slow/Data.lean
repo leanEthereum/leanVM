@@ -9,8 +9,8 @@ module
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Core.Renumber
-public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«level_residual_slow»
 
 namespace LeanVM.Guest.CoreMode.Own.level_residual_slow
 

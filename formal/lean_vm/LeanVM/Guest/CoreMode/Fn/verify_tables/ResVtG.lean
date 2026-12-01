@@ -228,8 +228,8 @@ end
 variable {r : Ref}
 
 /-- **`verify_tables`' body and precondition** at an honest instance. -/
-theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
-    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
+theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Core.Val}
+    {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (fn_idx% «verify_tables») σ bufs kids) :
     VtH r.img.read σ ∧ ∃ pi lm weights point values,
       TablesPre pi lm weights point values r.img.read ((List.range 21).map fun k ↦ σ (.n k)) := by
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hJ hJt
@@ -238,8 +238,8 @@ theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.f
   exact ⟨hH, vtPQ_all hr J hJ σ bufs kids hJt⟩
 
 /-- **`verify_tables`' groups at an honest instance.** -/
-theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
+theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node (fn_idx% «verify_tables») σ bufs kids) :
     (∀ g < 9, ∃ r < 9, σ (.n (vtRv 112 r)) = gen ^ g) ∧
       (∀ g < 6, ∃ r < 6, σ (.n (vtRv 409 r)) = gen ^ (18 + g)) ∧ σ (.n (val% «verify_tables» "key@2")) ≠ 0 ∧ σ (.n (val% «verify_tables» "key@11")) ≠ 0 ∧
       (∀ r < 9, ∃ e < 9, σ (.n (vtRv 112 r)) = gen ^ e) ∧
@@ -274,8 +274,6 @@ theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n 
 /-! ## The families at the honest frames -/
 
 section
-
-variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

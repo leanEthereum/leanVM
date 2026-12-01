@@ -24,7 +24,6 @@ walk every site's and atom's (`allB_sites`, `allB_block`): `downH_carryG`, `down
 namespace LeanVM.Guest.Res
 
 open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.Bridge (spine blockAll ptrOk allocOf loadPtr loadPtr0 heapPtr0)
 open LeanVM.Guest.Exec (natSeq_eq)
 
 public section
@@ -247,22 +246,24 @@ theorem siteNz_of {T : NTab ℕ} (hT : tabIn carriedNz T id = true) {kv kv' : Li
 theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabOk L T id = true) {sp : List Ev}
     (hs : ∀ e ∈ sp, e ∈ spineE fn.body) (h : siteExpH T fn sp f args = true) :
     (L.all fun c ↦ c.1 != f || match args[c.2.1]? with
-      | some a => CoreMode.valExpB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
+      | some a => (CoreMode.valExpB fn.body a c.2.2.1 c.2.2.2 || CoreMode.rcExpB fn.body a c.2.2.1 c.2.2.2) ||
+        CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
       | none => false) = true := by
   refine tab_all (tabOk.all hT) (φ := id)
     (P := fun c ↦ match args[c.1]? with
-      | some a => CoreMode.valExpB fn.body a c.2.1 c.2.2 || CoreMode.paramExpB L fn a c.2.1 c.2.2
+      | some a => (CoreMode.valExpB fn.body a c.2.1 c.2.2 || CoreMode.rcExpB fn.body a c.2.1 c.2.2) ||
+        CoreMode.paramExpB L fn a c.2.1 c.2.2
       | none => false)
     (fun c hc ↦ ?_) h
   revert hc
   obtain ⟨i, lo, hi⟩ := c
   show (match args[i]? with
       | some a => CoreMode.constExpS a lo hi sp || CoreMode.armExpB a lo hi fn.body ||
-          (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble lo e'.2.1 &&
+          CoreMode.rcExpB fn.body a lo hi || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble lo e'.2.1 &&
             Nat.ble e'.2.2 hi
       | none => false) = true →
     (match args[i]? with
-      | some a => CoreMode.valExpB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
+      | some a => (CoreMode.valExpB fn.body a lo hi || CoreMode.rcExpB fn.body a lo hi) || CoreMode.paramExpB L fn a lo hi
       | none => false) = true
   cases args[i]? with
   | none => exact id
@@ -271,8 +272,9 @@ theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ 
     unfold CoreMode.valExpB
     unfold CoreMode.constExpS at h ⊢
     simp only [Bool.or_eq_true] at h ⊢
-    rcases h with (h | h) | h
-    · exact .inl (.inl (any_sub hs h))
+    rcases h with ((h | h) | h) | h
+    · exact .inl (.inl (.inl (any_sub hs h)))
+    · exact .inl (.inl (.inr h))
     · exact .inl (.inr h)
     · -- a parameter of `fn` whose own bound the table carries
       obtain ⟨e', he', hb⟩ := List.any_eq_true.mp h

@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fam.TabDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.Memory.ScopeDefs
-public import LeanVM.Guest.Bridge.PairDefs
+public import LeanVM.Guest.CoreMode.Fam.Spine
 public import LeanVM.Guest.Memory.Family
 
 /-!
@@ -27,7 +27,7 @@ namespace LeanVM.Guest.Res
 
 open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
-open LeanVM.Guest.Bridge (blockAll armsAll)
+open LeanVM.Guest.Res (blockAll armsAll)
 
 public section
 

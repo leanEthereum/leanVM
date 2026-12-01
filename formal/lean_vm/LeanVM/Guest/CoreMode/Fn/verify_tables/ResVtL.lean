@@ -101,11 +101,8 @@ theorem l10_next {x N rounds tabs rkb cprod cur : E} {rets : List E} {j : ℕ}
 
 /-! ## `verify_tables`' calls -/
 
-theorem vt_idx : idxOf fn_idx% «verify_tables» = some (fn_idx% «verify_tables») := by decide +kernel
-
-theorem vt_facts : (coreOf (fn_idx% «verify_tables»)).loop = false ∧
-    V.n (val% «verify_tables» "stream") ∈ (coreOf (fn_idx% «verify_tables»)).params ∧ cellJ (fn_idx% «verify_tables») (.n (val% «verify_tables» "stream")) = 22 ∧
-    22 < fsN (fn_idx% «verify_tables») := by
+theorem vt_facts : (fn% «verify_tables»).loop = false ∧ 20 < (fn% «verify_tables»).params.length ∧
+    (fn% «verify_tables»).params[20]? = some (.n (val% «verify_tables» "stream")) := by
   decide +kernel
 
 /-- **`verify_tables` calls its loops only at their sites.** -/

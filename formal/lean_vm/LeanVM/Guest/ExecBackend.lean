@@ -98,7 +98,7 @@ def BackendOk {κ₀ : ℕ} (W : World κ₀) (a : Assembled) : Prop :=
 `GuestLimits`, its children accepted and within the deployed budget, a run of `main` meeting the
 executor's hypotheses on the statement's streams, within the budget's words, its counts within the
 budget's instructions at every choice of the temporaries. -/
-def RunOk {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) : Prop :=
+def RunOk {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
     deployedB.size (work s w) ≤ 2 ^ 30 →
     ∃ (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
@@ -109,7 +109,7 @@ def RunOk {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) : Prop :=
 
 /-! ## The executor on the guest -/
 
-variable {κ₀ : ℕ} {W : World κ₀} {a : Assembled} {keyed : String → Bool}
+variable {κ₀ : ℕ} {W : World κ₀} {a : Assembled} {keyed : FnId → Bool}
 
 /-- **The executor runs the guest on the statement's advice**: on every node with
 `NodeRelation`, within `GuestLimits`, its children accepted and within the deployed budget, a

@@ -206,7 +206,7 @@ theorem gl_caller {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
     fI ∈ L ∨ (fI = g ∧ fnI.loop = true) := by
   have h := List.all_eq_true.mp (Res.calls_sites (Res.glCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
     _ (lookup_mem' hL)
-  have hnI : fnI.id = fI := Da.fn_name_of_find hfI
+  have hnI : fnI.id = fI := fn_name_of_find hfI
   simp only [hcf, hnI, bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     List.contains_iff_mem] at h
   exact h

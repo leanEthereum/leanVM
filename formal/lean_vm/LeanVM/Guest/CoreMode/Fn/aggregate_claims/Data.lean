@@ -20,8 +20,8 @@ open LeanVM.Guest LeanVM.Core
 
 /-- **Its carried exponent bound**: `n_children_g = g^e`, `e < 17`, every call site passing a value its caller range
 checks so (`main`). -/
-def expCarry : List (String × ℕ × ℕ × ℕ) :=
-  [(name% «aggregate_claims», param% aggregate_claims "n_children_g", 0, 17)]
+def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
+  [(fn_idx% «aggregate_claims», param% aggregate_claims "n_children_g", 0, 17)]
 
 end
 

@@ -20,7 +20,11 @@ open LeanVM.Guest LeanVM.Core
 
 /-- Its specializations whose counts are carried. -/
 def fns : List FnId :=
-  [fn_idx% «opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0»,
+  [fn_idx% «opening_queries__L0_L4_L16_L6_L0_L0_L0_L0_L0»,
+    fn_idx% «opening_queries__L0_L4_L16_L12_L0_L0_L0_L0_L0»,
+    fn_idx% «opening_queries__L0_L4_L16_L18_L0_L0_L0_L0_L0»,
+    fn_idx% «opening_queries__L0_L4_L16_L24_L0_L0_L0_L0_L0»,
+    fn_idx% «opening_queries__L1_L6_L32_L12_L0_L0_L0_L0_L0»,
     fn_idx% «opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0»,
     fn_idx% «opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0»]
 

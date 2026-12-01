@@ -26,11 +26,11 @@ public section
 
 /-- **`column_selector`'s lowest digit at an honest instance** (`cs`): the read lies in its strided
 table. -/
-theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 31) (hname : fn.id = B1.Tables.lName B1.columnSelectorS κ) :
     (csSub κ).Holds σ := by
-  have hκ28 : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ28 : r.κ ≤ 28 := hr.log28
   have hfn : f = B1.Tables.lName B1.columnSelectorS κ := by rw [← find_name' hf, hname]
   obtain ⟨fn', hfc, hps, hbody⟩ := B1.Tables.csFound hκ
   rw [← hfn] at hfc
