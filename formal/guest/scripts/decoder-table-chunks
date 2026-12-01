@@ -134,7 +134,7 @@ open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let forbidden := [`Guest.Functions, `Guest.Located,
     `Snark.Bridges, `Zkvm.Bridges, `Zkvm.EndToEnd, `Snark.Gadgets, `Snark.Extraction, `Zkvm.Extraction,
-    `Snark.FiatShamir, `Zkvm.FiatShamir, `Zkvm.PcsBridge, `Snark.M3, `Snark.Piop.Field, `Snark.Piop.Fingerprint,
+    `Snark.Rom, `Snark.Rpm, `Snark.Sponge, `Zkvm.FiatShamir, `Zkvm.PcsBridge, `Snark.M3, `Snark.Piop.Field, `Snark.Piop.Fingerprint,
     `Zkvm.Piop.FixedColumns, `Zkvm.Piop.Keccak, `Zkvm.Piop.LeanIsa, `Zkvm.Verifier,
     `Iop.Bridges, `Iop.Proximity, `Iop.Stack, `Iop.Verifier, `Iop.RoundByRound.Script,
     `Iop.RoundByRound.Prob, `Iop.RoundByRound.Returns]

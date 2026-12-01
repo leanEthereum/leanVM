@@ -2,7 +2,7 @@ module
 
 public import Zkvm.Extraction.AgreementSet.Fast.Replay
 public import Zkvm.Extraction.Fast.Transcript
-import Snark.FiatShamir.Rpm.Paths
+import Snark.Rpm.Paths
 public import Isa.Semantics.Lemmas
 public import Zkvm.FiatShamir.WithHash
 

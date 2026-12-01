@@ -8,7 +8,7 @@
 module
 
 public import Guest.Batch.Bytecode
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.Prover
 
 /-!
 # The batching, run

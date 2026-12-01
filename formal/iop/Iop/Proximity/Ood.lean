@@ -34,7 +34,7 @@ Points are counted in `Vector F κ` with the finite-type instance of VCVio
 (`instFintypeVector`); `card_vector_eq_pow` gives its size `|F|^κ`.
 -/
 
-namespace Iop.Whir
+namespace Iop
 
 open Finset CompPoly CMlPolynomialEval
 
@@ -141,4 +141,4 @@ theorem card_ood_collision_image_le {X : Type*} {κ : ℕ} (L : Finset X)
 end Count
 
 end
-end Iop.Whir
+end Iop

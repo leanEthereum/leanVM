@@ -1,11 +1,11 @@
 module
 
 public import Zkvm.Extraction.Fast.Lookup
-public import Snark.FiatShamir.Rpm.ExtractF
-import Snark.FiatShamir.Rpm.Paths
+public import Snark.Rpm.ExtractF
+import Snark.Rpm.Paths
 import Zkvm.Wire.ReadWrite
 public import Zkvm.Extraction.Fast.Replay
-import Snark.FiatShamir.KeccakHash
+import Snark.Sponge.KeccakHash
 public import Zkvm.Extraction.Fast.Transcript
 import Zkvm.Extraction.Fast.RunVec
 import Zkvm.Extraction.Fast.AfterRoot
@@ -386,7 +386,8 @@ namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
-open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
+open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
@@ -500,7 +501,8 @@ namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
-open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
+open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
@@ -615,7 +617,8 @@ namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
-open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 

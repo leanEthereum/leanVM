@@ -14,7 +14,7 @@ import Iop.Verifier.Tables
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 import Mathlib.Algebra.Polynomial.BigOperators
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.Prover
 
 /-!
 # Honest sumcheck rounds on the wire
@@ -48,7 +48,8 @@ namespace Snark.EndToEnd.Complete
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop
-open Iop.Whir.Complete Polynomial
+open Polynomial
+open Iop.Prover (Commits Follows)
 
 @[expose] public section
 

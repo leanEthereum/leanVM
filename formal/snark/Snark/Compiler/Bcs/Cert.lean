@@ -8,7 +8,7 @@
 module
 
 public import Snark.Statement.Compiler.Bcs
-public import Snark.FiatShamir.Compile.SpecRules.Cert
+public import Snark.Rom.SpecRules.Cert
 public import Iop.RoundByRound.Flip
 
 /-!

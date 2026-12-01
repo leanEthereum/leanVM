@@ -26,7 +26,7 @@ structure Theorems : Prop where
   stackedOpeningComplete : Pcs.StackedOpeningComplete
   /-- Stacked WHIR meets `iop`'s polynomial commitment interface: for some level-0 threshold, list
   bound and opening extractor it is sound (`PolyCommitment.Sound`) and a scheme in WHIR's sense
-  with its list decoder (`PolyCommitment.PaperSound`) (`StackedWhir.lean`). -/
+  with its list decoder (`PolyCommitment.WhirSound`) (`StackedWhir.lean`). -/
   stackedWhirSound : Pcs.StackedWhirSound
   /-- Stacked WHIR is complete (`PolyCommitment.Complete`) at every level-0 threshold, list bound
   and opening extractor (`StackedWhir.lean`). -/
@@ -44,7 +44,7 @@ structure Theorems : Prop where
   /-- Stacked WHIR is ready for WHIR's compiler with its extractor, at every threshold, list bound
   and extractor meeting pcs's contract: the scheme the SNARK of a polynomial IOP in WHIR's terms
   consumes (`StackedWhirAgrees.lean`). -/
-  stackedWhirPaperReady : Pcs.StackedWhirPaperReady
+  stackedWhirReady : Pcs.StackedWhirReady
 
 end Pcs.Statement
 

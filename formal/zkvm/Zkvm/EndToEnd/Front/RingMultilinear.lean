@@ -25,7 +25,7 @@ weight (`isMultilinearFn_ringWeight`), whatever the point, the coefficients and 
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Iop.EndToEnd Pcs
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs
 open scoped ENNReal NNReal
 
 @[expose] public section

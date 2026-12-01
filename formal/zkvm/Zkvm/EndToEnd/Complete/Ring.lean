@@ -13,7 +13,7 @@ public import Zkvm.EndToEnd.Front.RingFidelity
 import Pcs.RingVerifier
 public import Iop.RoundByRound.Script
 public import Zkvm.Piop.Keccak.Candidate
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.Prover
 public import Pcs.Whir.NovelBasis
 public import Zkvm.FiatShamir.RunWithHash
 
@@ -41,14 +41,15 @@ follows the program, and the claim it returns holds of the stack with a multilin
 mismatch.
 -/
 
-open Iop Iop.EndToEnd Pcs
+open Iop Pcs
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open Iop.Prover (Script)
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
-open LeanVM.Protocol.LeanIsa Iop.Whir.Complete LeanVM.Protocol.KeccakGkr
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.KeccakGkr
+open Iop.Prover (Commits Follows)
 
 @[expose] public section
 

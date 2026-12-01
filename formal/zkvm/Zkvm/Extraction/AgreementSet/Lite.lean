@@ -30,7 +30,8 @@ namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop LeanVM.Protocol.Compile Snark Snark.Extraction
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash Pcs.Whir.Sound
-open LeanVM.Protocol.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open _root_.Pcs (laneBits)
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
 

@@ -1,7 +1,7 @@
 module
 
 public import Zkvm.EndToEnd.Sound.CutXrun
-public import Snark.FiatShamir.Compile.Rom.Replay
+public import Snark.Rom.Replay
 public import Zkvm.Verifier.Deferred
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
@@ -16,7 +16,8 @@ import Zkvm.Verifier.Phases
 public import Zkvm.EndToEnd.Sound.Assemble
 
 -- LeanVM/Protocol/EndToEnd/Sound/Skeleton.lean
-open Iop.EndToEnd.Sound Pcs.EndToEnd.Sound
+open Pcs.Whir.Sound
+open Iop.VerifierProgram (after_bind_ret after_ret_eq)
 
 section
 

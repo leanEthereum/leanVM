@@ -3,10 +3,10 @@ module
 public import Zkvm.EndToEnd.Sound.Assemble
 public import Pcs.Whir.Sound.CutShape
 public import Zkvm.EndToEnd.Sound.Extractor
-public import Snark.FiatShamir.Compile.Rom.Replay
+public import Snark.Rom.Replay
 public import Zkvm.Verifier.Deferred
 import Zkvm.Verifier.Cost
-public import Snark.FiatShamir.Compile.Cost
+public import Snark.Rom.Cost
 import Zkvm.EndToEnd.Sound.Runs
 
 -- LeanVM/Protocol/EndToEnd/Sound/CutRun.lean

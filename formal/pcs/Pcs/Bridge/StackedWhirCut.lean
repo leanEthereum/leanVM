@@ -37,7 +37,7 @@ These are the facts of the cut a verifier program ending in stacked WHIR's openi
   (`level0Facts`).
 -/
 
-namespace Pcs.EndToEnd.Sound
+namespace Pcs.Whir.Sound
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol Iop
   Pcs.Verifier Pcs.Whir.Sound
@@ -303,13 +303,12 @@ theorem finalQuery_of_returns {μ R : ℕ} (hadm : Whir.Admissible μ R)
   exact ⟨_, _, k, hd.trans hk, hopen, fun L ↦ finalQuery_bound _ _ h110 h128 L⟩
 
 end
-end Pcs.EndToEnd.Sound
+end Pcs.Whir.Sound
 
 namespace Pcs
 
 open Pcs.Parameters Iop
-  Pcs.Whir.Sound Pcs.Whir.Params Pcs.EndToEnd
-  Pcs.EndToEnd.Sound
+  Pcs.Whir.Sound Pcs.Whir.Params
 open scoped ENNReal
 
 @[expose] public section

@@ -1,7 +1,7 @@
 module
 
 public import Zkvm.Extraction.Extractor
-import Snark.FiatShamir.Rpm.Paths
+import Snark.Rpm.Paths
 import Common.Sponge
 public import Common.Defs
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
@@ -23,7 +23,7 @@ strips the padding once (`Common.stripPad`: the trailing zeros and the padding's
 the result and compares: about `3·|bs|`.
 
 * **`keccakUnpaddedFast_eq`**: `keccakUnpaddedFast bs = keccakUnpadded bs`, on every input, from
-  the statement's decoder (`Rpm.unpad_eq_some_iff`, `Snark/FiatShamir/Rpm/Paths.lean`).
+  the statement's decoder (`Rpm.unpad_eq_some_iff`, `Snark/Rpm/Paths.lean`).
 -/
 
 namespace LeanVM.Extraction.Fast

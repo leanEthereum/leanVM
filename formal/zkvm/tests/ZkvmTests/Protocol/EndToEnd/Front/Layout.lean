@@ -31,7 +31,8 @@ namespace LeanVMTests.Protocol.EndToEnd.Front.Layout
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd Iop.EndToEnd Pcs.EndToEnd LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
+open Pcs (blockOf)
 
 /-- Four `XOR` instructions. -/
 def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩

@@ -49,9 +49,10 @@ extensions.
 * `commitOodSpec`: `oodSpec` on the candidates of the first commitment (`firstCands`).
 -/
 
-namespace Snark.EndToEnd.Front
+namespace Snark
 
-open LeanVM.Parameters Iop Iop.VerifierProgram Iop.EndToEnd Iop.EndToEnd.Front
+open LeanVM.Parameters Iop Iop.VerifierProgram
+open Iop.PolyCommitment (oodError)
 open CompPoly CMlPolynomialEval
 open scoped ENNReal
 
@@ -100,9 +101,9 @@ theorem oodSample_eq (bits μ : ℕ) :
 theorem oodSample_ne_ret (bits μ : ℕ) (c : StackClaim) : Snark.oodSample bits μ ≠ .ret c := by
   intro h
   rw [oodSample_eq] at h
-  obtain ⟨_, -, h⟩ := Sound.bind_eq_ret_iff h
-  obtain ⟨_, -, h⟩ := Sound.bind_eq_ret_iff h
-  obtain ⟨_, hy, -⟩ := Sound.bind_eq_ret_iff h
+  obtain ⟨_, -, h⟩ := VerifierProgram.bind_eq_ret_iff h
+  obtain ⟨_, -, h⟩ := VerifierProgram.bind_eq_ret_iff h
+  obtain ⟨_, hy, -⟩ := VerifierProgram.bind_eq_ret_iff h
   simp [VerifierProgram.readScalar] at hy
 
 variable {μ : ℕ}
@@ -186,7 +187,7 @@ theorem card_not_oodSep_le {S : Set (Column μ)} (hS : S.Finite) {L : ℕ} (hL :
       L.choose 2 * (μ * Fintype.card E ^ (μ - 1)) := by
   set T := hS.toFinset
   have hT : T.card ≤ L := by rw [← Set.ncard_eq_toFinset_card S hS]; exact hL
-  have hc := Whir.card_ood_collision_image_le T tableE (tableE_injective.injOn)
+  have hc := Iop.card_ood_collision_image_le T tableE (tableE_injective.injOn)
   calc (Finset.univ.filter fun f : Fin μ → E ↦ ¬ OodSep S (List.ofFn f)).card
       = (Finset.univ.filter fun z : Vector E μ ↦
           ∃ U ∈ T, ∃ U' ∈ T, U ≠ U' ∧ evalMle (tableE U) z = evalMle (tableE U') z).card := by
@@ -266,8 +267,8 @@ theorem escRet_oodSep_le {S : Set (Column μ)} (hS : S.Finite) {L : ℕ} (hL : S
     (hJ : ∀ z : List E, z.length = μ → OodSep S z → J z (commits h₀)) :
     escRet (fun z h ↦ J z (commits h)) h₀ [] (sampleChallenges μ) ≤ oodError L μ := by
   unfold escRet
-  rw [Whir.Sound.retExp_commits (fun z cs ↦ if J z cs then 0 else 1), List.append_nil,
-    Whir.Sound.retExp_sampleN]
+  rw [Iop.retExp_commits (fun z cs ↦ if J z cs then 0 else 1), List.append_nil,
+    Iop.retExp_sampleN]
   have hsum : ∑ f : Fin μ → E, (if J (List.ofFn f) (commits h₀) then 0 else 1 : ℝ≥0∞) ≤
       ((L.choose 2 * (μ * Fintype.card E ^ (μ - 1)) : ℕ) : ℝ≥0∞) := by
     calc ∑ f : Fin μ → E, (if J (List.ofFn f) (commits h₀) then 0 else 1 : ℝ≥0∞)
@@ -414,4 +415,4 @@ noncomputable def commitOodSpec {εmax T : ENNReal} {μ L : ℕ} (bits : ℕ)
     (fun cs _ ↦ (firstCands_bound hL cs).2) he hε hT
 
 end
-end Snark.EndToEnd.Front
+end Snark

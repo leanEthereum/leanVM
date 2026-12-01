@@ -33,7 +33,7 @@ open Snark.EndToEnd.Front (roundError sumcheckLead sumcheckLead_le sumcheckSpecC
   evaluate_toMessage)
 open Snark.EndToEnd.Complete (PolyLE hSumcheck follows_sumcheck RoundSplit coeffsOf
   length_coeffsOf polyEval_coeffsOf)
-open Iop.Whir.Complete (Follows interact_of_follows)
+open Iop.Prover (Follows interact_of_follows)
 open Iop.Prover (Script)
 open scoped ENNReal NNReal
 

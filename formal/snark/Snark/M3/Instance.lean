@@ -10,7 +10,7 @@ import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Iop.RoundByRound.Prog
-import Snark.FiatShamir.KeccakHash
+import Snark.Sponge.KeccakHash
 import Common.FieldBits
 public import Snark.Piop.Field
 public import Common.KeccakLanes

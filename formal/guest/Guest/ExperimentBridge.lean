@@ -12,7 +12,7 @@ import Zkvm.Prover.Refine
 The statement's batching run is over a permutation alone; with the hash Keccak-256 over it it is
 the form with a hash (`runBatching_eq_withHash`). The statement's experiments are games in the
 model's oracles; the proofs' run the two calls against the model
-(`Snark.FiatShamir.ExperimentBridge`):
+(`Snark.Sponge.ExperimentBridge`):
 
 * `honestProofWithDeployedKeccak_eq_withHash`: the honest prover's proof with the deployed
   Keccak-f[1600] is the two-call prover's with the deployed Keccak;

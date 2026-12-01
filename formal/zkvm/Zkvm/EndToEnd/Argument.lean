@@ -7,12 +7,12 @@
 
 module
 
-public import Snark.Compiler.FiatShamir.Defs
+public import Snark.Compiler.Bcs.Defs
 public import Zkvm.Statement.LeanVm
 public import Zkvm.Verifier.Cost
 public import Zkvm.EndToEnd.Front.LayoutInstance
 public import Zkvm.EndToEnd.Complete.Public
-public import Snark.FiatShamir.Compile.Rom.Encoding
+public import Snark.Rom.Encoding
 public import Zkvm.FiatShamir.Rpm.Cost
 public import Zkvm.Extraction.Defs
 

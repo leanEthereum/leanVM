@@ -8,7 +8,7 @@
 module
 
 public import Zkvm.Verifier.Claims
-public import Pcs.FiatShamir.Compile.SpecRules.CommitStack
+public import Pcs.Rom.SpecRules.CommitStack
 public import Snark.Compiler.Sound
 public import Pcs.Bridge.StackedWhir
 public import Zkvm.PcsBridge.ReadOod
@@ -20,7 +20,7 @@ import Zkvm.EndToEnd.Front.RingMultilinear
 public import Zkvm.EndToEnd.Front.LayoutBridgeB
 public import Pcs.Whir.Sound.Sumcheck
 public import Pcs.Whir.Sound.Spec
-public import Snark.FiatShamir.Compile.SpecRules.Cert
+public import Snark.Rom.SpecRules.Cert
 import Zkvm.Extraction.Extractor
 public import Zkvm.Extraction.Defs
 public import Zkvm.FiatShamir.WithHash
@@ -38,8 +38,10 @@ What the specification of `verifyExecutionClaims ev bytecode publicInput` (`Zkvm
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop _root_.Pcs Iop.EndToEnd Iop.EndToEnd.Sound Pcs.EndToEnd Pcs.EndToEnd.Sound Snark Snark.EndToEnd.Sound
-open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.EndToEnd.Front Snark.EndToEnd.Front
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop _root_.Pcs Snark
+open _root_.Pcs (Candidates eBatchOf)
+open Pcs.Whir.Sound (G64 Moves discount_le grindingBits_le_sixtyFour moves_sumcheck)
+open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop
 open scoped ENNReal
 
 @[expose] public section

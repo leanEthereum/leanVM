@@ -15,7 +15,7 @@ import Common.Linear
 /-!
 # leanVM, the knowledge-soundness error for the agreement-set extractor
 
-`soundnessErrorAS Q`: leanVM's two-oracle error `fsRomError` (`Compiler/FiatShamir/Defs.lean`) for
+`soundnessErrorAS Q`: leanVM's two-oracle error `fsRomError` (`Compiler/Bcs/Defs.lean`) for
 an adversary of `Q` queries: `(Q + V) · (2^-125 + 5 (Q + V) / 2^256)` for the rounds, `2^-127` for a
 fresh hit of the final query's proof of work, and `V · rootCap · 2^-256` for a fresh root, `V` the
 verifier's queries. `soundnessRpmAS_le_statement`: with the transfer to the random-permutation

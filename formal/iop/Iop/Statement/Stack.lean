@@ -57,7 +57,7 @@ def IsMultiaffine (n : ℕ) (Φ : List E → E) : Prop :=
 
 end Iop
 
-namespace Iop.EndToEnd
+namespace Iop
 
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
@@ -77,14 +77,14 @@ def IsMultilinearFn (μ : ℕ) (w : List E → E) : Prop :=
   ∀ point : List E, point.length = μ →
     w point = ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) point
 
-end Iop.EndToEnd
+end Iop
 
-namespace Iop.EndToEnd.Front
+namespace Iop
 
 
 /-- The first word of a list of commitments. -/
 def firstWordC (cs : List (ℕ × ℕ × Word)) : Option Word := cs.head?.map (·.2.2)
 
-end Iop.EndToEnd.Front
+end Iop
 
 end

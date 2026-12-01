@@ -26,7 +26,7 @@ A polynomial IOP on one committed stack makes its claims on columns; the stack i
 
 namespace Snark.Piop
 
-open LeanVM.Parameters Iop Iop.EndToEnd CompPoly CMlPolynomialEval
+open LeanVM.Parameters Iop CompPoly CMlPolynomialEval
 open Snark.EndToEnd.Front (stackClaim_holds_eqEval_iff)
 open Iop.Prover (Script)
 open scoped ENNReal
@@ -157,12 +157,12 @@ theorem holds_lift_iff (L : Layout μ ι κ) (cl : ColClaim ι κ) (q : Column �
 theorem isMultiaffine_lift (L : Layout μ ι κ) (cl : ColClaim ι κ) :
     IsMultiaffine μ (cl.lift L).1 := by
   cases cl with
-  | point => exact Snark.EndToEnd.Sound.isMultiaffine_eqEval_any _ μ
+  | point => exact Snark.isMultiaffine_eqEval_any _ μ
   | weight =>
     intro l hl k hk X
     simp only [lift, Finset.mul_sum, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun u _ ↦ ?_
-    rw [Snark.EndToEnd.Sound.isMultiaffine_eqEval_any _ μ l hl k hk X]
+    rw [Snark.isMultiaffine_eqEval_any _ μ l hl k hk X]
     ring
 
 end ColClaim

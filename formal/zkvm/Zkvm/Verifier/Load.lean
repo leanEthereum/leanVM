@@ -7,8 +7,8 @@
 module
 
 public import Zkvm.Verifier
-import Snark.FiatShamir.Compile.Rom.Encoding
-import Snark.FiatShamir.KeccakHash
+import Snark.Rom.Encoding
+import Snark.Sponge.KeccakHash
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme
 

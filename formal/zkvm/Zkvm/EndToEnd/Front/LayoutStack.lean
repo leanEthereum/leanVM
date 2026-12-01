@@ -28,7 +28,8 @@ Facts about the transcriptions of `crates/verifier/src/multilinear.rs` at leanVM
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop List Iop.EndToEnd Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop List Snark.EndToEnd.Front
+open Snark (getElem_boolPoint length_boolPoint)
 
 @[expose] public section
 

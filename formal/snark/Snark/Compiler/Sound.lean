@@ -39,9 +39,10 @@ The multiaffine weights (`isMultiaffine_eqEval_any`, `isMultiaffine_of_multiline
 with leanVM's soundness assembly.
 -/
 
-open Iop Iop.EndToEnd Iop.EndToEnd.Sound
+open Iop
+open Iop.VerifierProgram (bind_eq_ret_iff eq_of_after_ret retSplit_eq_none_of_after)
 
-namespace Snark.EndToEnd.Sound
+namespace Snark
 
 open LeanVM.Parameters
 open scoped ENNReal
@@ -55,7 +56,7 @@ theorem isMultiaffine_of_multilinear {μ : ℕ} {w : List E → E} (hw : IsMulti
     IsMultiaffine μ w := by
   have hS : IsMultiaffine μ fun p ↦ ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) p :=
     IsMultiaffine.sum _ _ fun x _ ↦ by
-      have h := Whir.Sound.isMultiaffine_eqEval (boolPoint μ x)
+      have h := Iop.isMultiaffine_eqEval (boolPoint μ x)
       rw [show (boolPoint μ x).length = μ by simp [boolPoint]] at h
       exact h.const_mul _
   intro l hl k hk X
@@ -86,7 +87,7 @@ theorem isMultiaffine_eqEval_any (z : List E) (n : ℕ) :
     rw [hcut, hcut (l.set k 0), hcut (l.set k 1)]
     rcases lt_or_ge k z.length with hkz | hkz
     · simp only [List.take_set]
-      exact Whir.Sound.isMultiaffine_eqEval z _ (by simp [hl, hz]) k hkz X
+      exact Iop.isMultiaffine_eqEval z _ (by simp [hl, hz]) k hkz X
     · have hset : ∀ Y, (l.set k Y).take z.length = l.take z.length := fun Y ↦
         List.take_set_of_le hkz
       rw [hset, hset, hset]
@@ -94,7 +95,7 @@ theorem isMultiaffine_eqEval_any (z : List E) (n : ℕ) :
   · have hcut : ∀ m : List E, m.length = n → eqEval z m = eqEval (z.take n) m := fun m hm ↦ by
       unfold eqEval; rw [zipWith_take_left, hm]
     rw [hcut _ (by simp [hl]), hcut _ (by simp [hl]), hcut _ (by simp [hl])]
-    have := Whir.Sound.isMultiaffine_eqEval (z.take n)
+    have := Iop.isMultiaffine_eqEval (z.take n)
     rw [List.length_take_of_le hz.le] at this
     exact this l hl k hk X
 
@@ -113,12 +114,13 @@ theorem ret_prefix_unique {α : Type} {p : VerifierProgram α} {l l' hist : List
     rw [ht, List.append_nil]
 
 end
-end Snark.EndToEnd.Sound
+end Snark
 
 namespace Snark
 
 open LeanVM.Parameters
-open Iop.EndToEnd.Front Snark.EndToEnd.Front
+open Iop
+open Iop.PolyCommitment (oodError)
 open scoped ENNReal
 
 @[expose] public section
@@ -358,7 +360,7 @@ noncomputable def afterOodSpec (ood : StackClaim) :
   (Spec.exPre (ι := Word × List E × E) (Pre := fun i h ↦ ood = oodClaim i.2.1 i.2.2 ∧
       OodSep (C.cands μ R i.1) i.2.1 ∧ RootIs C μ R i.1 h) fun i ↦
     if hc : ood = oodClaim i.2.1 i.2.2 ∧ OodSep (C.cands μ R i.1) i.2.1 then
-      ((Spec.frame (Classical.choice (hP (invalidLeft C μ R Valid i.1 i.2.1 i.2.2)
+      ((Spec.frameInv (Classical.choice (hP (invalidLeft C μ R Valid i.1 i.2.1 i.2.2)
           (invalidLeft_finite hC hadm Valid i.1 i.2.1 i.2.2)
           (invalidLeft_ncard_le hC hadm Valid i.1 i.2.1 i.2.2) (fun _ hq ↦ hq.2) _ le_rfl))
         (RootIs C μ R i.1) fun h₀ l hl hJ ↦
@@ -381,7 +383,7 @@ noncomputable def afterOodSpec (ood : StackClaim) :
           · rcases List.mem_append.1 hc' with hc' | hc'
             · exact hma c hc'
             · rw [List.mem_singleton.1 hc', hc.1]
-              exact EndToEnd.Sound.isMultiaffine_eqEval_any _ μ
+              exact Snark.isMultiaffine_eqEval_any _ μ
           · obtain rfl : W' = i.1 := Option.some.inj (hW'.symm.trans hW)
             rw [hc.1]
             refine exists_violated_of_ood (hc.2.mono Set.inter_subset_left) cs

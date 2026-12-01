@@ -23,7 +23,7 @@ The oracle is one stack `q : Column μ`, the values of a multilinear on the cube
 
 namespace Iop
 
-open LeanVM.Parameters Iop.EndToEnd
+open LeanVM.Parameters
 open Iop.Prover (Script)
 
 /-- **A scalar-only program**: every node is a return, a rejection, a prover's scalar, a challenge

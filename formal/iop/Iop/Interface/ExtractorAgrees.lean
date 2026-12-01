@@ -9,7 +9,7 @@ module
 
 public import Iop.Statement.Interface.ExtractorAgrees
 public import Iop.RoundByRound.SpecRules.Bind
-public import Iop.Interface.PaperSound
+public import Iop.Interface.WhirSound
 
 /-!
 # The extractor of a sound scheme agrees with the list decoder
@@ -19,15 +19,14 @@ for the bad stacks those violating the claim `c` starts from the pooled relation
 alone gives, `c` being among the claims; where it returns in doom, the scheme's extractor returns
 a candidate of the root's word satisfying `c`, which `dec` lists, so it is `q`.
 
-`PolyCommitment.paperReady_of_sound`: such a scheme, whose opening samples before it accepts and
+`PolyCommitment.whirReady_of_sound`: such a scheme, whose opening samples before it accepts and
 grinds at most `64` bits, is ready for WHIR's compiler with its extractor
-(`PolyCommitment.paperSound_of_sound` and the scheme's out-of-domain facts).
+(`PolyCommitment.whirSound_of_sound` and the scheme's out-of-domain facts).
 -/
 
 namespace Iop
 
-open LeanVM.Parameters Iop.EndToEnd
-open Iop.EndToEnd.Front (firstWordC)
+open LeanVM.Parameters
 
 @[expose] public section
 
@@ -56,14 +55,14 @@ theorem PolyCommitment.extractorAgrees_of_sound {C : PolyCommitment} (hC : C.Sou
 
 /-- **A sound scheme is ready for WHIR's compiler with its extractor**, with any list decoder of
 its words, where its opening samples before it accepts and grinds at most `64` bits. -/
-theorem PolyCommitment.paperReady_of_sound {C : PolyCommitment} (hC : C.Sound)
+theorem PolyCommitment.whirReady_of_sound {C : PolyCommitment} (hC : C.Sound)
     {dec : ListDecoder} (hd : C.ListDecodes dec)
     (hs : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (claims : List StackClaim) (l : List Ev),
       (C.opening μ R claims).after l = some (.ret ()) → ∃ c, Ev.sample c ∈ l)
     (hg : ∀ {μ R : ℕ}, C.Admissible μ R → ∀ (claims : List StackClaim) l b k,
       (C.opening μ R claims).after l = some (.grind b k) → b ≤ 64) :
-    C.PaperReady dec where
-  paperSound := PolyCommitment.paperSound_of_sound hC hd hs hg
+    C.WhirReady dec where
+  whirSound := PolyCommitment.whirSound_of_sound hC hd hs hg
   agrees := PolyCommitment.extractorAgrees_of_sound hC hd
   ood_lt_one := hC.ood_lt_one
   ood_row := hC.ood_row

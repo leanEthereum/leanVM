@@ -2,7 +2,7 @@
   Zkvm.EndToEnd.Sound.Extractor
 
   The halting run of a witness's memory image, for the agreement-set extractor; the extracted
-  runs it is proved against are `Snark/Compiler/FiatShamir/Rom/Runs.lean`'s.
+  runs it is proved against are `Snark/Compiler/Bcs/Runs/Runs.lean`'s.
 -/
 
 module
@@ -17,8 +17,8 @@ public import Zkvm.Extraction.Defs
 public import Zkvm.FiatShamir.WithHash
 import Zkvm.FiatShamir.WithHashBridge
 public import Zkvm.EndToEnd.Front.LayoutInstance
-public import Snark.FiatShamir.Compile.Rom.History
-public import Snark.Compiler.FiatShamir.Rom.Runs
+public import Snark.Rom.History
+public import Snark.Compiler.Bcs.Runs.Runs
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
@@ -30,7 +30,7 @@ public import Mathlib.Tactic
 * `haltingRun_imageOf`: the specification's memory image is the witness's (`imageOf`).
 * `haltingRun_valid`: a witness representing a valid execution has its image's halting run.
 
-The extracted runs of the compiled verifier are `Snark/Compiler/FiatShamir/Rom/Runs.lean`'s.
+The extracted runs of the compiled verifier are `Snark/Compiler/Bcs/Runs/Runs.lean`'s.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound

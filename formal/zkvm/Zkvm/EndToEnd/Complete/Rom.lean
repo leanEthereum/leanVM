@@ -9,12 +9,12 @@
 
 module
 
-public import Snark.FiatShamir.Compile.Rom.Honest
+public import Snark.Rom.Honest
 public import Zkvm.EndToEnd.Complete.Small
 import Zkvm.EndToEnd.Complete.Theorem
 public import Zkvm.EndToEnd.Errors
 public import Zkvm.EndToEnd.Sound.Moves
-public import Snark.FiatShamir.Compile.Rom.Complete
+public import Snark.Rom.Complete
 public import Zkvm.Verifier.Cost
 public import Zkvm.FiatShamir.WithHash
 import Zkvm.Piop.LeanIsa.Complete
@@ -44,7 +44,7 @@ bus's at the widest (`busGrindLE_twentySeven`), WHIR's at most `17`, and the Kec
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile Iop Snark Pcs.EndToEnd
+open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile Iop Snark
 open Snark.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
@@ -103,12 +103,12 @@ theorem busGrindLE_twentySeven {prog : LeanIsaProgram} {logMemory : ℕ} {rows :
     rw [stackLog_verifierLayout] at hmax
     have hD := (busDepth_le_leanIsaμ prog s).trans hmax
     simp only [Whir.maxLogStack] at hD
-    exact Sound.grindingBits_le_of (Nat.pow_le_pow_right (by norm_num) (by omega))
+    exact Pcs.Whir.Sound.grindingBits_le_of (Nat.pow_le_pow_right (by norm_num) (by omega))
 
 /-- **Every proof of work of the leanVM verifier, on the program's bytecode, has at most `27`
 bits.** -/
 theorem moves_leanVm_twentySeven (prog : LeanIsaProgram) (publicInput : Digest256) :
-    Sound.Moves (· ≤ 27) True (fun _ ↦ True) (fun _ ↦ False)
+    Pcs.Whir.Sound.Moves (· ≤ 27) True (fun _ ↦ True) (fun _ ↦ False)
       (leanVmVerifierProgram (bytecodeWords prog) publicInput) :=
   Sound.moves_leanVmProgram_le (by decide) _ _ fun _ _ _ ↦ busGrindLE_twentySeven
 

@@ -38,7 +38,7 @@ words is pcs's (`Pcs.RingClaimHolds`, `Pcs/Ring/Reduction.lean`):
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs.Ring LeanVM.Protocol.KeccakGkr Iop.EndToEnd Pcs Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Pcs.Verifier Pcs.Ring LeanVM.Protocol.KeccakGkr Pcs Snark.EndToEnd.Front
 open LeanVM.Semantics LeanVM.Protocol.LeanIsa
 
 @[expose] public section
@@ -84,7 +84,7 @@ structure RingLayoutHyp (layout : Verifier.Layout) (h off : ℕ) : Prop where
 theorem eqEval_boolPoint_eqAt : ∀ (p : List E) (y : ℕ), eqEval p (boolPoint p.length y) = eqAt p y
   | [], _ => by simp [eqEval, boolPoint]
   | r :: p, y => by
-    rw [List.length_cons, Whir.Complete.boolPoint_succ, Whir.Complete.eqEval_cons,
+    rw [List.length_cons, Iop.boolPoint_succ, Iop.eqEval_cons,
       eqEval_boolPoint_eqAt p, eqAt_cons]
     congr 1
     rw [Nat.testBit_zero]
@@ -114,7 +114,7 @@ theorem eqAbove_mul_boolPoint {v off μ x : ℕ} (hfit : off + 2 ^ v ≤ 2 ^ μ)
   have hoff : off / 2 ^ v < 2 ^ (μ - v) :=
     Nat.div_lt_of_lt_mul (by rw [← hpow]; have := Nat.two_pow_pos v; omega)
   have hxv : x / 2 ^ v < 2 ^ (μ - v) := Nat.div_lt_of_lt_mul (by rw [← hpow]; exact hx)
-  simp only [Placement.eqAbove, length_boolPoint, selectorPoint_eq_boolPoint,
+  simp only [Placement.eqAbove, Snark.length_boolPoint, selectorPoint_eq_boolPoint,
     Nat.shiftRight_eq_div_pow, drop_boolPoint]
   rw [Complete.eqEval_boolPoint_boolPoint _ _ _ hoff hxv, take_boolPoint μ v x hv, boolPoint_mod]
   by_cases h : x / 2 ^ v = off / 2 ^ v

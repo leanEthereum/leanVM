@@ -28,7 +28,7 @@ proof of work `5`, a commitment `2`, and an opening of `k` positions `4 · k · 
 run of `p` costs at most `n` quarters, and every value `p` returns satisfies `Q`;
 `VerifierProgram.CostLE height p n` is the cost without a postcondition. A program of cost `n`,
 seeded by one hash and one permutation, makes at most `2 + n / 4` calls
-(`Snark/FiatShamir/Compile/Cost.lean`).
+(`Snark/Rom/Cost.lean`).
 -/
 
 @[expose] public section

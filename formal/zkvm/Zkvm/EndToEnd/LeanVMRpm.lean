@@ -11,13 +11,13 @@ module
 import Zkvm.EndToEnd.LeanVM
 import Zkvm.EndToEnd.ErrorBounds
 import Common.Linear
-public import Snark.FiatShamir.Rpm.Transfer
-public import Snark.FiatShamir.Rpm.Duplex
-import Snark.FiatShamir.Rpm.RomRelabel
-import Snark.FiatShamir.Rpm.RpmRelabel
+public import Snark.Rpm.Transfer
+public import Snark.Rpm.Duplex
+import Snark.Rpm.RomRelabel
+import Snark.Rpm.RpmRelabel
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.FiatShamir.ExperimentBridge
-public import Snark.FiatShamir.Rpm.Game
+public import Snark.Rpm.Game
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Zkvm.FiatShamir.Rpm.Cost
 public import Zkvm.Verifier.Load
@@ -36,7 +36,7 @@ The statements are in `Zkvm/Statement/LeanVm.lean`: Keccak-256 the sponge over o
 permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary querying `π` and
 `π⁻¹` and flipping coins.
 
-**Knowledge soundness** is an instance of the BCS transformation's for the SNARK of a polynomial IOP (`knowledgeSoundnessAS`, `Zkvm/EndToEnd/Instance.lean`), whose transfer to this model is `Snark/Compiler/FiatShamir/Rpm.lean`; its bound is within the end statement's (`soundnessRpmAS_le_statement`, `Zkvm.EndToEnd.LeanVMSoundAS`).
+**Knowledge soundness** is an instance of the BCS transformation's for the SNARK of a polynomial IOP (`knowledgeSoundnessAS`, `Zkvm/EndToEnd/Instance.lean`), whose transfer to this model is `Snark/Compiler/Bcs/Rpm.lean`; its bound is within the end statement's (`soundnessRpmAS_le_statement`, `Zkvm.EndToEnd.LeanVMSoundAS`).
 
 **Completeness** is the BCS transformation's for every script that always wins (`completeness_holds`, `Zkvm/EndToEnd/Instance.lean`, and `Prover.honestComp_complete` for the specification's honest prover), at most `completenessError fuel + completenessPermCalls fuel² / 2^508`, below `2^-256` at a fuel of `2^35` (`completenessRpm_le`).
 

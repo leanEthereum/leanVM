@@ -1,13 +1,13 @@
 module
 
-public import Snark.FiatShamir.RunWithHash
+public import Snark.Sponge.RunWithHash
 public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # leanVM's verifier with the hash
 
 leanVM's seeding (`fiatShamirIvWithHash`, `seedWithHash`) and verifiers (`verifyWithHash`,
-`verifyDeferredWithHash`) over the generic interpreter of `Snark/FiatShamir/RunWithHash.lean`.
+`verifyDeferredWithHash`) over the generic interpreter of `Snark/Sponge/RunWithHash.lean`.
 -/
 
 @[expose] public section

@@ -46,14 +46,15 @@ over the free coordinates, the first challenge binding the highest one.
 * `follows_tablePhase`: the honest prover follows `tablePhase`, every claim it returns true.
 -/
 
-open Iop Iop.EndToEnd Snark Snark.EndToEnd Snark.EndToEnd.Complete
+open Iop Snark Snark.EndToEnd Snark.EndToEnd.Complete
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop
+open Iop.Prover (Commits Follows)
 open Finset
 
 @[expose] public section
@@ -308,7 +309,7 @@ theorem sum_cube_weight (e : List E) {h n : ℕ} (hn : h ≤ n) (he : h ≤ e.le
     Fin.sum_univ_eq_sum_range (fun y ↦ eqEval (e.take h) (boolPoint h y) * G (boolPoint h y))]
   have htake : ∀ y z, y < 2 ^ h → (boolPoint (h + k) (y + 2 ^ h * z)).take h = boolPoint h y :=
     fun y z hy ↦ by
-      rw [boolPoint_add h k y z hy, List.take_left' (Whir.Complete.length_boolPoint h y)]
+      rw [boolPoint_add h k y z hy, List.take_left' (Iop.length_boolPoint h y)]
   calc ∑ z ∈ range (2 ^ k), ∑ y ∈ range (2 ^ h),
         (∏ v ∈ range (h + k), weightFactor e h v ((boolPoint (h + k) (y + 2 ^ h * z)).getD v 0)) *
           G (boolPoint (h + k) (y + 2 ^ h * z))
@@ -341,7 +342,7 @@ def rowEvals (t : Fin 6) (y : Fin (2 ^ s.τ t)) : List E :=
 theorem evalsAt_boolPoint (t : Fin 6) (y : Fin (2 ^ s.τ t)) :
     evalsAt prog s q t (boolPoint (s.τ t) y) = rowEvals prog s q t y := by
   unfold evalsAt rowEvals
-  rw [List.take_of_length_le (le_of_eq (Whir.Complete.length_boolPoint (s.τ t) y))]
+  rw [List.take_of_length_le (le_of_eq (Iop.length_boolPoint (s.τ t) y))]
   refine List.map_congr_left fun i _ ↦ ?_
   rw [multilinearEval_boolPoint_getD _ _ _ (length_tableColList prog s q t i) y.isLt,
     List.getD_eq_getElem _ _ (by rw [length_tableColList]; exact y.isLt)]
@@ -397,7 +398,7 @@ theorem sum_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List 
     have hw : ∀ x, (tableWeights (tableLogs s) bus.point (boolPoint (nRounds s) x)).getD t 0 =
         ∏ v ∈ range (nRounds s), weightFactor bus.point (s.τ t) v
           ((boolPoint (nRounds s) x).getD v 0) := fun x ↦ by
-      rw [getD_tableWeights _ _ _ _ (by simp [tableLogs]), Whir.Complete.length_boolPoint,
+      rw [getD_tableWeights _ _ _ _ (by simp [tableLogs]), Iop.length_boolPoint,
         getD_tableLogs]
     simp only [hw]
     rw [sum_cube_weight bus.point (τ_le_nRounds s t) (hb.point_length t)
@@ -601,7 +602,7 @@ theorem polyLE_claimOf {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : Li
     simp; omega
   refine (coordPoly_summand prog s q hb cp fp _ hr _ hm).congr fun x ↦ ?_
   have := set_append_cons x (boolPoint (nRounds s - ext.length - 1) y) ext.reverse 0
-  rw [Whir.Complete.length_boolPoint] at this
+  rw [Iop.length_boolPoint] at this
   rw [this]
 
 /-- The honest running claims split as a plain round checks them. -/

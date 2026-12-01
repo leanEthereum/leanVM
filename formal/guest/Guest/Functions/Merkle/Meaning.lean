@@ -25,7 +25,7 @@ root being what `openOne` compares (`Functions/Merkle/Climb.lean`).
 
 * `HashesPair l0 l1 r0 r1 p0 p1` (`Functions/Common/HashPair.lean`): the parent's cells are the digest of
   the four child cells' 64 bytes (`keccak(…)` of two two-cell digests, `keccak_one`), which for
-  digests' cells is `hashPair` (`Snark/FiatShamir/KeccakHash.lean`).
+  digests' cells is `hashPair` (`Snark/Sponge/KeccakHash.lean`).
 * `MeaningVerifyMerkleCap D`: what `verify_merkle_cap__L{D}` checks, `2 ≤ D ≤ 8`.
 -/
 

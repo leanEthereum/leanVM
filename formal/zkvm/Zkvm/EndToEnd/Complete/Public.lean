@@ -11,14 +11,14 @@ module
 public import Zkvm.EndToEnd.Complete.Claims
 public import Iop.RoundByRound.Script
 public import Snark.M3.PublicInput
-import Snark.FiatShamir.KeccakHash
+import Snark.Sponge.KeccakHash
 import Zkvm.Statement.LeanVm
 import Zkvm.Facts.Verifier
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Isa.Semantics.Lemmas
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.Prover
 public import Pcs.Whir.NovelBasis
 public import Zkvm.FiatShamir.RunWithHash
 
@@ -49,7 +49,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open Iop.Prover (Commits Follows)
 open LeanVM.Protocol.KeccakHash Snark.PublicInput CompPoly CMlPolynomialEval
 
 @[expose] public section

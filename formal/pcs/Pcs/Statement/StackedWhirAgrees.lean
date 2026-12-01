@@ -26,11 +26,11 @@ def StackedWhirAgrees : Prop :=
   ∀ (thr listMax : ℕ → ℕ → ℕ) (ext : OpeningExtractor), StackedOpeningSoundWith thr listMax ext →
     (stackedWhir thr listMax ext).ExtractorAgrees (stackedDecoder thr)
 
-/-- **Stacked WHIR is ready for WHIR's compiler with its extractor** (`PolyCommitment.PaperReady`)
+/-- **Stacked WHIR is ready for WHIR's compiler with its extractor** (`PolyCommitment.WhirReady`)
 and its list decoder, at every threshold, list bound and extractor meeting pcs's contract. -/
-def StackedWhirPaperReady : Prop :=
+def StackedWhirReady : Prop :=
   ∀ (thr listMax : ℕ → ℕ → ℕ) (ext : OpeningExtractor), StackedOpeningSoundWith thr listMax ext →
-    (stackedWhir thr listMax ext).PaperReady (stackedDecoder thr)
+    (stackedWhir thr listMax ext).WhirReady (stackedDecoder thr)
 
 end Pcs
 

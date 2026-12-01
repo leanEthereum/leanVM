@@ -45,14 +45,15 @@ level's word, the out-of-domain values, the final level's folded lane and the ta
   interactive run it gives against every challenge function.
 -/
 
-open Iop Iop.Whir.Complete
+open Iop
+open Iop.Prover (Commits Follows runFrom_of_follows')
 
 namespace Pcs.Whir.Complete
 
 open Iop.Prover (Script)
 open Pcs.Prover (levelsA)
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Pcs.Verifier Iop.EndToEnd Pcs.EndToEnd Finset
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Pcs.Verifier Iop Finset
 
 @[expose] public section
 

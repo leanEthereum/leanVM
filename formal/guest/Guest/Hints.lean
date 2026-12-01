@@ -19,7 +19,7 @@ public import Zkvm.Facts.Verifier
 public import Zkvm.Verifier
 public import Guest.Word
 public import Guest.AcceptableChild
-public import Snark.FiatShamir.KeccakHash
+public import Snark.Sponge.KeccakHash
 public import Guest.GuestConst
 public import Guest.Coverage
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.

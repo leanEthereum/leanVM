@@ -18,7 +18,7 @@ public import Mathlib.Tactic
 import Iop.ToMathlib.List
 
 -- LeanVM/Protocol/Whir/Sound/Code.lean
-open Iop Iop.Whir.Sound
+open Iop
 
 section
 

@@ -16,7 +16,7 @@ public import Zkvm.EndToEnd.Complete.Facts
 public import Zkvm.EndToEnd.Complete.KeccakPhase
 import Pcs.Whir.Complete.OpeningProof
 public import Pcs.Whir.Complete.Opening
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.Prover
 public import Zkvm.FiatShamir.RunWithHash
 
 /-!
@@ -51,14 +51,15 @@ the opening no phase commits, so the opening runs from the commitments `[stackCo
 needs.
 -/
 
-open Iop Iop.EndToEnd Pcs Snark
+open Iop Pcs Snark
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete Pcs.Whir.Complete
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop Pcs.Whir.Complete
+open Iop.Prover (Follows ofScript_agrees runFrom_of_follows')
 
 @[expose] public section
 

@@ -16,7 +16,7 @@ namespace PcsTests.Whir.Complete.Opening
 
 open Iop.Prover (Script)
 
-open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier Iop.EndToEnd Iop.Whir.Complete Pcs.Whir.Complete
+open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier Pcs.Whir.Complete
 
 /-! ## Statement locks -/
 

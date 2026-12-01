@@ -41,9 +41,9 @@ The honest WHIR prover holds two value tables on the cube `{0,1}^m` (index `i` i
 All of it is characteristic two: `E` has `1 + 1 = 0`.
 -/
 
-namespace Iop.Whir.Complete
+namespace Iop
 
-open LeanVM.Parameters Iop.EndToEnd Finset
+open LeanVM.Parameters Finset
 
 @[expose] public section
 
@@ -538,4 +538,4 @@ theorem isMultilinearFn_rotate {k n : ℕ} {w : List E → E} (hw : IsMultilinea
     (by rw [length_boolPoint, hp])]
 
 end
-end Iop.Whir.Complete
+end Iop

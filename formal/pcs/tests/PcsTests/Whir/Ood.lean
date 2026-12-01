@@ -237,7 +237,8 @@ hypothesis of `card_evalMle_eq_le` is load-bearing.
 
 namespace PcsTests.Whir
 
-open Iop.Whir Finset CompPoly CMlPolynomialEval
+open Finset CompPoly CMlPolynomialEval
+open Iop (card_evalMle_eq_le card_ood_collision_le card_vector_eq_pow)
 
 private instance : Fact (Nat.Prime 5) := ⟨Nat.prime_five⟩
 

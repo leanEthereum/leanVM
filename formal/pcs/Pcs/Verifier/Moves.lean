@@ -9,7 +9,7 @@
 
 module
 
-public import Pcs.FiatShamir.Compile.SpecRules.Grind
+public import Pcs.Rom.SpecRules.Grind
 import Pcs.Verifier.Phases
 import Iop.ToMathlib.List
 public import Iop.RoundByRound.Prog
@@ -30,7 +30,7 @@ public import Pcs.Statement.Scheme
 The instances here are the sumcheck's, ring switching's and the stacked WHIR opening's: the sumcheck rounds' grinds are followed by the round's challenge, ring switching's by its map, WHIR's fold grinds by `(α, β)`, its query grinds by the first query sample (every deployed level queries, `ladder_queries_pos`; a non-final level's `λ` follows its positions), and a later level's OOD grind by its point (a non-final level leaves it a variable, `ladder_oodVarsPos`). They hold at every bound `B ≥ grindCap` (`moves_*_le`); the `G64` forms are those at `B = 64`.
 -/
 
-namespace Pcs.EndToEnd.Sound
+namespace Pcs.Whir.Sound
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Iop Pcs.Verifier Iop.VerifierProgram
 
@@ -578,4 +578,4 @@ theorem moves_sampleQueriesAux (depth fuel remaining : ℕ) :
 end Phases
 
 end
-end Pcs.EndToEnd.Sound
+end Pcs.Whir.Sound

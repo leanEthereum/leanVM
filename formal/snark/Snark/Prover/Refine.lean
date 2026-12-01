@@ -11,15 +11,15 @@ module
 
 public import Snark.Statement.Prover.Run
 public import Iop.RoundByRound.Script
-public import Snark.FiatShamir.Compile.Rom.Complete
-public import Snark.FiatShamir.WithHash
+public import Snark.Rom.Complete
+public import Snark.Sponge.WithHash
 
 /-!
 # The runner is the specification's prover
 
 `runFrom H F fuel P S sp cs` (`Snark/Statement/Prover/Run.lean`) carries the script's current node
 `S : Option (Script β)`; the specification's honest prover `proveFromM H F (Strategy.ofScript Hs 0)
-fuel P sp h cs` (`Snark/FiatShamir/Compile/Rom/Prover.lean`) carries the history `h` and replays
+fuel P sp h cs` (`Snark/Rom/Prover.lean`) carries the history `h` and replays
 `Hs` along it (`Script.walk`). Both build each commitment's tree once (`buildTreeM`), read the
 openings off it, and search nonces with `findNonceM`: they make the same calls in the same order.
 Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are equal
@@ -35,7 +35,7 @@ Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are
 namespace Snark.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.Prover
-open Snark.Rom Iop.Whir.Complete LeanVM.Protocol.KeccakHash
+open Snark.Rom LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 

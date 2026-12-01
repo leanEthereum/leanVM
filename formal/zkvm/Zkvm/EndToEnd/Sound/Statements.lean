@@ -9,8 +9,8 @@ module
 
 public import Zkvm.EndToEnd.Sound.Theorem
 public import Zkvm.FiatShamir.WithHash
-public import Snark.FiatShamir.Compile.Rom.Sound
-public import Snark.Compiler.FiatShamir.Rom.Runs
+public import Snark.Rom.Sound
+public import Snark.Compiler.Bcs.Runs.Runs
 import Zkvm.EndToEnd.Execution
 
 /-!

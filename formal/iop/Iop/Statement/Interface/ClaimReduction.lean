@@ -26,7 +26,7 @@ A **claim reduction** (`ClaimReduction X Y`) is a scalar-only public-coin verifi
 
 namespace Iop
 
-open LeanVM.Parameters Iop.EndToEnd
+open LeanVM.Parameters
 open Iop.Prover (Script)
 
 /-- A sequence of scalar-only programs is scalar-only. -/

@@ -13,7 +13,7 @@ public import Iop.Statement.Verifier.Program
 public import Snark.Extraction.Committed
 public import Snark.Statement.Compiler.Transcript
 public import Snark.Extraction.Merkle
-import Snark.FiatShamir.WithHash
+import Snark.Sponge.WithHash
 
 /-!
 # The keys of the extractor's evaluations

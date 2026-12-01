@@ -23,10 +23,11 @@ import Pcs.Whir.Complete.Opening
 public import Zkvm.Verifier.Cost
 public import Zkvm.FiatShamir.WithHash
 import Zkvm.Extraction.Defs
-import Snark.FiatShamir.Compile.Prover
+import Snark.Sponge.Prover
 
 -- LeanVM/Protocol/EndToEnd/Sound/BusDepth.lean
-open Iop Iop.EndToEnd.Sound Pcs Pcs.EndToEnd Pcs.EndToEnd.Sound Snark Snark.EndToEnd.Sound
+open Iop Pcs Snark
+open Pcs.Whir.Sound (discount_le div_card_lt_one)
 
 section
 

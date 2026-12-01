@@ -105,7 +105,7 @@ theorem target_leanIsa (w : BusWit) (hp : w.point.length = (leanIsaWith prog s f
   rw [powerBatch, claimed, Fin.sum_univ_add]
   simp only [Fin.append_left, zero_mul, Finset.sum_const_zero, zero_add, Fin.append_right,
     Fin.val_natAdd]
-  rw [sumcheckB_leanIsa prog s (fl := fl), Whir.Complete.dot_eq_sum _ _ (by rw [fpsOf_eq]; rfl), fpsOf_eq,
+  rw [sumcheckB_leanIsa prog s (fl := fl), Iop.dot_eq_sum _ _ (by rw [fpsOf_eq]; rfl), fpsOf_eq,
     ← Fin.sum_univ_eq_sum_range]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [busStmt, busOut_totals prog s input w hp ha hm hsh i, mul_comm]
@@ -145,7 +145,7 @@ def refForms (ξ : E) (fs : List Form) (ev : List E) : E :=
 theorem dot_fpsOf (ξ : E) (fs : List Form) (hfs : fs.length = 3) (col : ℕ → E) :
     dot (fpsOf ξ) (fs.map (·.evaluate col)) =
       ∑ k ∈ range 3, ξ ^ (2 + k) * (fs.getD k {}).evaluate col := by
-  rw [Whir.Complete.dot_eq_sum _ _ (by rw [fpsOf_eq, List.length_map, hfs]; rfl), fpsOf_eq]
+  rw [Iop.dot_eq_sum _ _ (by rw [fpsOf_eq, List.length_map, hfs]; rfl), fpsOf_eq]
   simp only [List.length_cons, List.length_nil]
   refine Finset.sum_congr rfl fun k hk ↦ ?_
   have hk' := Finset.mem_range.mp hk
@@ -206,7 +206,7 @@ theorem refTableTerms_eq (w : BusWit) (ξ : E) (pt : List E) (evs : List (List E
   have n4 : (tables.getD ((4 : Fin 6) : ℕ) default).nConstraints = 2 := rfl
   have hpt : bus.point = w.point := rfl
   simp only [refTableTerms, refRow, e0, e1, e2, e3, e4, e5, n0, n1, n2, n3, n4, hpt,
-    Whir.Complete.dot_nil_right, add_zero, zero_add, List.drop_zero, Fin.sum_univ_six, refCons,
+    Iop.dot_nil_right, add_zero, zero_add, List.drop_zero, Fin.sum_univ_six, refCons,
     refForms]
   have hd : ∀ (t : Fin 6) (col : ℕ → E),
       dot (fpsOf ξ) ((bus.forms.getD t []).map (·.evaluate col)) =
@@ -220,7 +220,7 @@ theorem refTableTerms_eq (w : BusWit) (ξ : E) (pt : List E) (evs : List (List E
 /-- The equality factor in characteristic two. -/
 theorem eq_factor (a b : E) : (1 - a) * (1 - b) + a * b = 1 + b + a := by
   rw [CharTwo.sub_eq_add, CharTwo.sub_eq_add]
-  linear_combination (a * b) * Whir.Complete.two_eq_zero_E
+  linear_combination (a * b) * Iop.two_eq_zero_E
 
 /-- **The weights**: the protocol's weight of opcode table `t` at the reversed challenges is the
 verifier's. -/
@@ -374,7 +374,7 @@ theorem consPart_eq (ξ : E) (t : Fin 6)
         (evalRow · e) = jumpConstraints ev := (jumpConstraints_evalE e ev hev).symm
     rw [hc, hmap, show ((leanIsaWith prog s fl).constraints (stEquiv prog s fl 4).1).length = 2
       from hlen, refCons, ite_eq_left_of_eq_true _ _ (eq_true rfl), jumpConstraints_getD]
-    simp [Finset.sum_range_succ, Whir.Complete.dot_cons]
+    simp [Finset.sum_range_succ, Iop.dot_cons]
   · rw [show ((leanIsaWith prog s fl).constraints (stEquiv prog s fl t).1).length = 0 from
       hlen.trans (ite_eq_right_of_eq_false _ _ (eq_false ht)), refCons,
       ite_eq_right_of_eq_false _ _ (eq_false ht), Finset.sum_range_zero]

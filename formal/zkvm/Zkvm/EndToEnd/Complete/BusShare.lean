@@ -43,7 +43,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa Iop.Whir.Complete LeanVM.Protocol.EndToEnd.Front Finset
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Finset
+open Iop.Prover (Commits Follows)
 open LeanVM.Protocol.KeccakGkr (multilinearEval_eq)
 
 @[expose] public section

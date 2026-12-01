@@ -1321,7 +1321,7 @@ theorem accumulateSide_snd_eq (forms : List (List Form)) (side : ℕ) (fw : List
   have h1 : dot (Complete.sideSels fw blocks p 0 fw.length) (fps.map (β + ·)) =
       ∑ i ∈ range fw.length, Complete.blockSel (Complete.sideSizes fw blocks) p.length i p *
         (fps.map (β + ·)).getD i 0 := by
-    rw [Whir.Complete.dot_eq_sum _ _ (by simp [Complete.sideSels, hfps])]
+    rw [Iop.dot_eq_sum _ _ (by simp [Complete.sideSels, hfps])]
     simp only [Complete.sideSels, List.length_map, List.length_range]
     refine Finset.sum_congr rfl fun i hi ↦ ?_
     rw [List.getD_map_range _ (Finset.mem_range.mp hi), zero_add]
@@ -1329,7 +1329,7 @@ theorem accumulateSide_snd_eq (forms : List (List Form)) (side : ℕ) (fw : List
       Complete.sideSels fw blocks p fw.length blocks.length) =
       ∑ i ∈ range (fw.length + blocks.length),
         Complete.blockSel (Complete.sideSizes fw blocks) p.length i p := by
-    rw [Whir.Complete.sumE_eq, List.sum_append, Complete.sideSels, Complete.sideSels,
+    rw [Iop.sumE_eq, List.sum_append, Complete.sideSels, Complete.sideSels,
       ← Finset.sum_range_eq_sum_map_range, ← Finset.sum_range_eq_sum_map_range, Finset.sum_range_add]
     simp only [zero_add]
   have h3 : Complete.padSum w β p

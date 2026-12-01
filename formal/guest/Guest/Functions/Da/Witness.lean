@@ -11,7 +11,7 @@ module
 
 public import Guest.Functions.Da.VerifyMath
 public import Guest.Functions.Da.PaddingComplete
-public import Snark.FiatShamir.KeccakHash
+public import Snark.Sponge.KeccakHash
 import Iop.ToMathlib.Finset
 
 /-!

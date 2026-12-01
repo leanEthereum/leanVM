@@ -1,6 +1,6 @@
 module
 
-public import Snark.FiatShamir.WithHash
+public import Snark.Sponge.WithHash
 import Zkvm.Extraction.Extractor
 public import Zkvm.FiatShamir.RunWithHash
 public import Zkvm.Statement.LeanVm
@@ -13,7 +13,7 @@ public import CompPoly.Univariate.Basic
 leanVM's honest prover (`Prover.proveWithHash`, `proverWithHash`) and verifier (`verifierWithHash`)
 with Keccak-256 and Keccak-f[1600] passed as functions, and the completeness experiment
 (`verifierCompletenessExperimentWithHash`), over the generic runner of
-`Snark/FiatShamir/WithHash.lean`.
+`Snark/Sponge/WithHash.lean`.
 -/
 
 open Snark Snark.Prover

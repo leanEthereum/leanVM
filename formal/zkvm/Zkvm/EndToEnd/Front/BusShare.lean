@@ -40,7 +40,7 @@ returns.
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd Snark Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Snark Snark.EndToEnd.Front
 open Snark.M3.Generic (OracleInstance)
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
@@ -276,7 +276,7 @@ theorem dot_eq_sum_left : ∀ (l r : List E),
   | [], _ => by simp
   | a :: l, [] => by simp
   | a :: l, b :: r => by
-    rw [Whir.Complete.dot_cons, dot_eq_sum_left l r, List.length_cons, Finset.sum_range_succ']
+    rw [Iop.dot_cons, dot_eq_sum_left l r, List.length_cons, Finset.sum_range_succ']
     simp only [List.getD_cons_succ, List.getD_cons_zero]
     ring
 

@@ -155,13 +155,13 @@ theorem escRet_ring_le {point : List E} (hRC : RingClaimBad z sv RC point) (hS :
     escRet (RingPost S G RC) h₀ [] ((sampleChallenges 16).bind fun ch ↦ ret (ringResult point sv ch))
       ≤ L₀ * (2 / Fintype.card E) := by
   unfold escRet
-  rw [Whir.Sound.retExp_bind]
+  rw [Iop.retExp_bind]
   have hret : (fun (ch : List E) (h : List Ev) ↦ retExp (fun a h ↦ if RingPost S G RC a h then
       (0 : ℝ≥0∞) else 1) h [] (ret (ringResult point sv ch))) =
       fun ch _ ↦ if RingPost S G RC (ringResult point sv ch) [] then 0 else 1 := by
     funext ch h
     simp [retExp, RingPost]
-  rw [hret, Whir.Sound.retExp_sampleN]
+  rw [hret, Iop.retExp_sampleN]
   set T := hS.toFinset
   -- The bad event is covered by the candidates' bad events.
   have hcover : ∀ f : Fin 16 → E,
@@ -220,10 +220,10 @@ end LeanVM.Protocol.EndToEnd.Front
 
 namespace Pcs.Ring
 
-open LeanVM.Parameters Pcs.Parameters Iop Iop.EndToEnd Iop.VerifierProgram Pcs
+open LeanVM.Parameters Pcs.Parameters Iop Iop.VerifierProgram
 open LeanVM.Protocol.EndToEnd.Front (ring_frob_add ring_frob_sum ringWeight_eq_sum ringResult
   RingClaimBad ringSpec)
-open Iop.Whir.Complete
+open Iop.Prover (Commits Follows interact_of_follows)
 open scoped ENNReal
 
 @[expose] public section

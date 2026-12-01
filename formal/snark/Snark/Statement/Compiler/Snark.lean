@@ -33,7 +33,7 @@ against one lazily sampled permutation (`Argument.knowledgeExperiment`). Knowled
 (`Argument.KnowledgeSound`) is for a straight-line extractor, which reads the statement, the
 proof and the adversary's transcript, nothing else.
 
-**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a reduction (`Reduction`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/PaperSnark.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
+**The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a reduction (`Reduction`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/SnarkIop.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
 
 **The extractor of a cut** (`cutExtractor`) reads the transcript (`Compiler/Transcript.lean`): the Keccak-256 evaluations its forward chains hold and the answers of its first forward queries; it seeds the sponge on them, replays a cut of the program (`replayU`), inverts every root the cut read through the evaluations (`committedWordC`) and runs an extractor on the cut's data and the words.
 
@@ -192,7 +192,7 @@ structure Resources (p : VerifierProgram Bool) (height n bits : ℕ) : Prop wher
   grindBits : ∀ h b k, p.after h = some (.grind b k) → b ≤ bits
 
 /-- The verifier's calls, at most, for a program of cost `n`: the seed's hash and permutation, and
-`n / 4` (`Snark/FiatShamir/Compile/Cost.lean`). -/
+`n / 4` (`Snark/Rom/Cost.lean`). -/
 def fsVerifierCalls (n : ℕ) : ℕ := 2 + n / 4
 
 /-- **The knowledge-soundness error** of the transform, for a round-by-round error `ε`, a final

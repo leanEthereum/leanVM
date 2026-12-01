@@ -23,7 +23,7 @@ public import Iop.Statement.Interface.ClaimReduction
 namespace Iop.ClaimReduction
 
 open LeanVM.Parameters Iop.VerifierProgram
-open Iop.EndToEnd.Sound (after_ret_eq after_bind_ret)
+open Iop.VerifierProgram (after_ret_eq after_bind_ret)
 open scoped ENNReal
 
 @[expose] public section
@@ -162,7 +162,7 @@ theorem Sound.frame (hR : R.Sound Ctx In Out L ε τ) (Z : ClaimRel O W) :
         (y, xw.2)).mono (fun _ hp ↦ ⟨hp.1, fun hi ↦ hp.2 ⟨hi, hZ⟩⟩)
       (fun _ _ ⟨_, _, _, _, hn⟩ ho ↦ hn ho.1) le_rfl le_rfl le_rfl
   · -- The returned second statement is the input's.
-    refine (EndToEnd.Sound.Spec.retInv (specOfTail ht xw) (fun yw ↦ yw.2 = xw.2)
+    refine (Iop.Spec.retInv (specOfTail ht xw) (fun yw ↦ yw.2 = xw.2)
       fun _ b h ↦ ?_).mono (fun _ _ ↦ trivial) (fun _ _ ⟨_, he⟩ ho ↦ hZ (he ▸ ho.2)) le_rfl
       le_rfl le_rfl
     obtain ⟨_, _, _, -, -, hb⟩ := after_bind_ret h

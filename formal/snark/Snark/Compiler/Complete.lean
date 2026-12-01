@@ -31,7 +31,6 @@ which hold of the stack, with the OOD claim, which holds of it by definition.
 namespace Snark
 
 open LeanVM.Parameters Iop LeanVM.Protocol.Verifier
-open Snark.EndToEnd.Front (stackAt oodClaim)
 open Iop.Prover
 
 @[expose] public section
@@ -86,7 +85,7 @@ theorem compiledComplete_holds : CompiledComplete := by
     rcases List.mem_append.1 hc' with hc' | hc'
     · exact (hgood c hc').1
     · rw [List.mem_singleton.1 hc']
-      have := Whir.Complete.isMultilinearFn_eqEval z
+      have := Iop.isMultilinearFn_eqEval z
       rw [hz] at this
       exact this
   · rw [hc₃, hc₂]

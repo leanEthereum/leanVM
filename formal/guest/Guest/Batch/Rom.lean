@@ -42,7 +42,8 @@ namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark
 open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound LeanVM.Node OracleComp OracleSpec
+open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node OracleComp OracleSpec
+open Pcs.Whir.Sound (Moves)
 open scoped ENNReal
 
 @[expose] public section

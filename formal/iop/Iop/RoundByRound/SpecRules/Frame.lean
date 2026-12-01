@@ -13,7 +13,7 @@ public import Iop.RoundByRound.SpecRules.Leaves
 /-!
 # Frame rules
 
-* `Spec.frame`: an invariant `J` of the history that the sub-program's runs keep (for instance
+* `Spec.frameInv`: an invariant `J` of the history that the sub-program's runs keep (for instance
   "the commitments so far are exactly the stack's", along a phase without commitments) is
   carried from the precondition to the postcondition. The doom is `J h₀ ∧ D`; the potential is
   `1` where `J h₀` fails.
@@ -23,7 +23,7 @@ public import Iop.RoundByRound.SpecRules.Leaves
   has not returned before, and a return of a sequence splits at a return of its first part.
 -/
 
-namespace Iop.EndToEnd.Sound
+namespace Iop
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -37,7 +37,7 @@ variable {α β : Type} {p : VerifierProgram α} {Pre : List Ev → Prop} {Post 
 open Classical in
 /-- **The frame rule**: an invariant `J` of the history that every run of `p` keeps is carried
 from the precondition to the postcondition. -/
-noncomputable def Spec.frame (S : Spec p Pre Post εmax L T) (J : List Ev → Prop)
+noncomputable def Spec.frameInv (S : Spec p Pre Post εmax L T) (J : List Ev → Prop)
     (hJ : ∀ h₀ l, p.Reach h₀ l → J h₀ → J (h₀ ++ l)) :
     Spec p (fun h ↦ Pre h ∧ J h) (fun a h ↦ Post a h ∧ J h) εmax L T where
   D h₀ l := J h₀ ∧ S.D h₀ l
@@ -100,6 +100,17 @@ theorem Spec.congr_D {p' : VerifierProgram α} (h : p = p') (S : Spec p Pre Post
     (S.congr h).D = S.D := by
   subst h; rfl
 
+end
+end Iop
+
+namespace Iop.VerifierProgram
+
+open LeanVM.Parameters LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+variable {α β : Type}
+
 /-! ## Returns -/
 
 /-- Where a program is defined at a node that is not a return, it has not returned before. -/
@@ -146,4 +157,4 @@ theorem after_ret_eq {α : Type} {a b : α} {l : List Ev}
   · simp [VerifierProgram.after] at h
 
 end
-end Iop.EndToEnd.Sound
+end Iop.VerifierProgram

@@ -16,7 +16,7 @@ open Lean Elab Command in
     `Guest.Bridge.RefTrace,
     `Guest.Bridge.RefHonest, `Guest.Bridge.TrackHonest, `Guest.Mode,
     `Guest.Functions, `Snark.Piop, `Zkvm.Piop, `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Iop.Statement.Prover,
-    `Iop.Statement.Verifier.Script, `Snark.FiatShamir, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
+    `Iop.Statement.Verifier.Script, `Snark.Rom, `Snark.Rpm, `Snark.Sponge, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
     `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier, `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic,
     `Guest.Bytecode, `Snark.Prover, `Zkvm.Prover, `Isa.Execute, `Guest.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop,
     `Zkvm.Statement.LeanVm,

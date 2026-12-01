@@ -31,7 +31,8 @@ open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
 open LeanVM.Protocol.Compile Snark LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
-open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Iop.Whir.Complete
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open Iop.Prover (Commits Follows)
 open LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
 

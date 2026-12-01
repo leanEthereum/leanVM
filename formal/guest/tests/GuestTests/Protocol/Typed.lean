@@ -3,7 +3,7 @@ import Snark.Piop.Field
 import Mathlib.Data.ZMod.Defs
 import Zkvm.Bridges.ToClean.ComponentPolynomial
 import Zkvm.Piop.Arithmetization.Statement
-import Snark.FiatShamir.KeccakHash
+import Snark.Sponge.KeccakHash
 import Common.Statement.Fast.Keccak
 import Guest.Statement.LeanVmGuest
 import Guest.AcceptableChild

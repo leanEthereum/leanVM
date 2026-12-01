@@ -23,7 +23,7 @@ section
 namespace LeanVMTests.Protocol.EndToEnd.Front.BusPadding
 
 open LeanVM.Parameters LeanVM.Protocol Snark LeanVM.Protocol.Verifier Iop
-open LeanVM.Protocol.EndToEnd Iop.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
 
 #guard (List.range 8).all fun x ↦ (List.range 9).all fun n ↦
   decide (paddingWeight (boolPoint 3 x) n = if n ≤ x then 1 else 0)

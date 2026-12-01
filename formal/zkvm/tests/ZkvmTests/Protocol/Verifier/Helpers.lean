@@ -12,7 +12,7 @@ section
 /-!
 # The query cost of verifier programs
 
-Regression and negative tests for `Snark.FiatShamir.Compile.Cost` and
+Regression and negative tests for `Snark.Rom.Cost` and
 `Zkvm.Verifier.Cost`.
 
 * The calculus, in quarters of a query: a small program with a commitment and an opening has

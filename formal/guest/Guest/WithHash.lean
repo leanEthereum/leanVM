@@ -4,7 +4,7 @@
   The guest's definitions with Keccak-256 a call or a function of its own, beside the permutation:
   the batching's run with a hash `H`, the deployed hashes as LeanDA's bytes and the schemes' bits,
   an honest proof with the deployed calls, and the batching's statement in the experiment with the
-  two calls (`Snark.FiatShamir.WithHash`). The statement's are over the permutation alone
+  two calls (`Snark.Sponge.WithHash`). The statement's are over the permutation alone
   (`Guest/Statement/LeanVmGuest.lean`); `Guest.WithHashBridge` proves them these.
 -/
 

@@ -3,7 +3,7 @@ module
 public import Snark.Prover.Refine
 public import Snark.Statement.Prover.Run
 public import Iop.RoundByRound.Script
-public import Snark.FiatShamir.Compile.Rom.Complete
+public import Snark.Rom.Complete
 public import Zkvm.Verifier.Cost
 public import Zkvm.FiatShamir.WithHash
 

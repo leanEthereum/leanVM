@@ -3,7 +3,7 @@ module
 public import Common.Statement.Field
 public import Common.Statement.Keccak
 public import Iop.Statement.Verifier.Program
-public import Snark.FiatShamir.RunWithHash
+public import Snark.Sponge.RunWithHash
 
 /-!
 # The committed word and the answered keys

@@ -50,12 +50,12 @@ a table of `2^n` entries is its value at the point. -/
 theorem sum_cube_mul_eqEval {n : ℕ} {t : List E} (ht : t.length = 2 ^ n) {p : List E}
     (hp : p.length = n) :
     ∑ y ∈ Finset.range (2 ^ n),
-        multilinearEval t (EndToEnd.boolPoint n y) * eqEval p (EndToEnd.boolPoint n y) =
+        multilinearEval t (Iop.boolPoint n y) * eqEval p (Iop.boolPoint n y) =
       multilinearEval t p := by
-  rw [Whir.Complete.multilinearEval_eq_sum n t p ht hp]
+  rw [Iop.multilinearEval_eq_sum n t p ht hp]
   refine Finset.sum_congr rfl fun y hy ↦ ?_
   rw [EndToEnd.Complete.multilinearEval_boolPoint_getD n t y ht (Finset.mem_range.mp hy),
-    Whir.Complete.eqEval_comm]
+    Iop.eqEval_comm]
 
 /-- The bytecode's batched weight is multilinear. -/
 theorem multilinear_bytecodeWeight {n : ℕ} {cs : List ChildClaims} (hp : ∀ c ∈ cs,
@@ -87,7 +87,7 @@ theorem bytecode_cubeSum {n : ℕ} {bytecode : List K} (hb : bytecode.length = 2
       have ih' := ih (fun c' hc' ↦ hp c' (List.mem_cons_of_mem _ hc')) lB
       have hc := hp c List.mem_cons_self
       simp only [bytecodePoly, batchedBytecodeWeight, bytecodeTrue, List.zipWith_cons_cons,
-        Whir.Complete.sumE_eq, List.sum_cons] at ih' ⊢
+        Iop.sumE_eq, List.sum_cons] at ih' ⊢
       rw [← ih', ← sum_cube_mul_eqEval hL hc.1, ← sum_cube_mul_eqEval hL hc.2, Finset.mul_sum,
         Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
       refine Finset.sum_congr rfl fun y _ ↦ ?_

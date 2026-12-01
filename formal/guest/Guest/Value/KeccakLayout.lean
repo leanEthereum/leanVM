@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.FiatShamir.KeccakAbsorb
+public import Snark.Sponge.KeccakAbsorb
 public import Isa.Statement.LeanIsa
 public import Isa.Semantics.KeccakLanes
 import Guest.Value.KeccakEval

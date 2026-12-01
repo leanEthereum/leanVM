@@ -3,8 +3,8 @@ module
 public import Zkvm.Verifier.Cost
 public import Zkvm.Verifier.Deferred
 public import Zkvm.Wire.Spec
-public import Snark.FiatShamir.Compile.Prover
-public import Snark.FiatShamir.Compile.Rom.Prover
+public import Snark.Sponge.Prover
+public import Snark.Rom.Prover
 public import Zkvm.Prover.Assemble
 
 -- LeanVM/Wire/HonestShape.lean

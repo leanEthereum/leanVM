@@ -1,6 +1,6 @@
 module
 
-public import Snark.FiatShamir.WithHashBridge
+public import Snark.Sponge.WithHashBridge
 public import Zkvm.FiatShamir.WithHash
 
 /-!
@@ -8,7 +8,7 @@ public import Zkvm.FiatShamir.WithHash
 
 leanVM's verifier, deferring verifier, seeding and prover are their forms with the hash
 (`Zkvm/FiatShamir/WithHash.lean`, `Zkvm/FiatShamir/RunWithHash.lean`), by the generic bridges of
-`Snark/FiatShamir/WithHashBridge.lean`.
+`Snark/Sponge/WithHashBridge.lean`.
 -/
 
 open Iop Snark Snark.Prover

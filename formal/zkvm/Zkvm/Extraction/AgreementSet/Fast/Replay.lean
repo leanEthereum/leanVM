@@ -2,7 +2,7 @@ module
 
 public import Zkvm.Extraction.AgreementSet.Fast.Block
 import Common.Lanes
-import Snark.FiatShamir.KeccakHash
+import Snark.Sponge.KeccakHash
 public import Isa.Semantics.Lemmas
 public import Zkvm.FiatShamir.WithHash
 

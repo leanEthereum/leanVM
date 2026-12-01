@@ -38,8 +38,8 @@ leaves of these blocks are, row by row, `β` plus the fingerprint of the row's t
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa Iop.EndToEnd
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front Iop.Whir.Complete
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Iop LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
 open LeanVM.Arithmetization Finset CompPoly CMlPolynomialEval
 
 @[expose] public section
@@ -117,8 +117,8 @@ theorem multilinearEval_map_mul (c : E) : ∀ (p t : List E),
   | [], [] => by simp [multilinearEval]
   | [], a :: t => by simp [multilinearEval]
   | r :: p, t => by
-    rw [Whir.Complete.multilinearEval_cons, foldPairs_map_mul, multilinearEval_map_mul c p,
-      Whir.Complete.multilinearEval_cons]
+    rw [Iop.multilinearEval_cons, foldPairs_map_mul, multilinearEval_map_mul c p,
+      Iop.multilinearEval_cons]
 
 /-- The powers of `a`, `2^n` of them. -/
 def powList (a : E) (n : ℕ) : List E := (List.range (2 ^ n)).map (a ^ ·)
@@ -126,7 +126,7 @@ def powList (a : E) (n : ℕ) : List E := (List.range (2 ^ n)).map (a ^ ·)
 theorem foldPairs_powList (r a : E) (n : ℕ) :
     foldPairs r (powList a (n + 1)) = (powList (a ^ 2) n).map ((1 + r * (1 + a)) * ·) := by
   apply List.ext_getElem
-  · simp [powList, Whir.Complete.length_foldPairs, pow_succ]
+  · simp [powList, Iop.length_foldPairs, pow_succ]
   · intro j h1 h2
     simp only [List.length_map, powList, List.length_range] at h2
     have h := getD_foldPairs r (powList a (n + 1)) j (by simp [powList, pow_succ]; omega)
@@ -144,7 +144,7 @@ theorem indexMleFrom_eq : ∀ (p : List E) (a acc : E),
     indexMleFrom a p acc = acc * multilinearEval (powList a p.length) p
   | [], a, acc => by simp [indexMleFrom, powList, multilinearEval]
   | r :: p, a, acc => by
-    rw [indexMleFrom, indexMleFrom_eq p, List.length_cons, Whir.Complete.multilinearEval_cons,
+    rw [indexMleFrom, indexMleFrom_eq p, List.length_cons, Iop.multilinearEval_cons,
       foldPairs_powList, multilinearEval_map_mul]
     ring
 

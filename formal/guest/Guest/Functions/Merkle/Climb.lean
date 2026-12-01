@@ -8,14 +8,14 @@ module
 
 public import Guest.Functions.Merkle.Meaning
 public import Guest.Functions.Opening.Meaning
-public import Snark.FiatShamir.KeccakHash
+public import Snark.Sponge.KeccakHash
 public import Zkvm.FiatShamir.WithHash
 
 /-!
 # Climbing at the deployed hash
 
 * `cellsBytes_digestScalars`: a digest's two cells are its 32 bytes; `hashesPair_digests`:
-  `HashesPair` is `hashPair` (`Snark/FiatShamir/KeccakHash.lean`) of the digests the cells encode.
+  `HashesPair` is `hashPair` (`Snark/Sponge/KeccakHash.lean`) of the digests the cells encode.
 * `climbD_cons`, `climbD_append`: `climb` at the deployed hash, one level and a path in
   two parts.
 * `capAnc D p j`: the ancestor `j` levels above the cap's leaf `p`, its node index in the cap.

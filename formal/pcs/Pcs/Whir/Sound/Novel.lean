@@ -12,7 +12,7 @@ import Iop.ToMathlib.List
 import Pcs.ToMathlib.Nat
 
 -- LeanVM/Protocol/Whir/Sound/Escape.lean
-open Iop Iop.Whir
+open Iop
 
 section
 

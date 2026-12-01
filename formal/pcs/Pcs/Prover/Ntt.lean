@@ -33,7 +33,7 @@ import Pcs.ToMathlib.Array
 namespace Pcs.Prover.Enc
 
 open LeanVM.Parameters Pcs.Whir Pcs.Whir.Complete Iop
-open Pcs.EndToEnd Finset
+open Finset
 
 @[expose] public section
 

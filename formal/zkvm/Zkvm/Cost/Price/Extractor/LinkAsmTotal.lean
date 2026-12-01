@@ -209,18 +209,18 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
   have hl64 := Pcs.Whir.Params.lvC_lt64 hadm 0
   obtain ⟨h16, h30, hr1, hr4⟩ := hadm
   have hI := P.index qs (capOf roots) hN hL
-  have hlb : EndToEnd.laneBits = 6 := rfl
+  have hlb : Pcs.laneBits = 6 := rfl
   unfold Pcs.Parameters.Whir.minLogStack at h16
   unfold Pcs.Parameters.Whir.maxLogStack at h30
   generalize hs : (Whir.Sound.lvC lay.stackLog ρ 0).1 + (Whir.Sound.lvC lay.stackLog ρ 0).2.1 = s
     at hl64
   have hps : 2 ^ s < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hl64
-  have hpm : 2 ^ (lay.stackLog - EndToEnd.laneBits) < 2 ^ 64 :=
+  have hpm : 2 ^ (lay.stackLog - Pcs.laneBits) < 2 ^ 64 :=
     Nat.pow_lt_pow_right (by omega) (by omega)
-  have o1 := op_lt_le_word (a := lay.stackLog) (b := EndToEnd.laneBits) (by omega)
-  have o2 := op_le_word (o := .truncatedSubtract) (a := lay.stackLog) (b := EndToEnd.laneBits)
+  have o1 := op_lt_le_word (a := lay.stackLog) (b := Pcs.laneBits) (by omega)
+  have o2 := op_le_word (o := .truncatedSubtract) (a := lay.stackLog) (b := Pcs.laneBits)
     (by omega) (by omega)
-  have o3 := op_shl_one_le_word (k := lay.stackLog - EndToEnd.laneBits) (by omega)
+  have o3 := op_shl_one_le_word (k := lay.stackLog - Pcs.laneBits) (by omega)
   have o4 := op_le_word (o := .add) (a := (Whir.Sound.lvC lay.stackLog ρ 0).1)
     (b := (Whir.Sound.lvC lay.stackLog ρ 0).2.1) (by omega) (by omega)
   have o5 := op_shl_one_le_word hl64
@@ -239,7 +239,7 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
   · have hS := P.stack lay.stackLog ρ v ⟨h16, h30, hr1, hr4⟩
     have hR := hRun (Whir.Sound.stackA lay.stackLog v)
     have := descTraceF_fst_le hT
-    have o7 := op_le_word (o := .equal) (a := k) (b := EndToEnd.laneBits) (by omega) (by omega)
+    have o7 := op_le_word (o := .equal) (a := k) (b := Pcs.laneBits) (by omega) (by omega)
     simp only []
     split_ifs <;> price_omega
 

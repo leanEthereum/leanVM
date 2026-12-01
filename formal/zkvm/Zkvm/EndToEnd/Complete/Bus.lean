@@ -57,7 +57,7 @@ layout, ending in `BusGood`, for a push tree of depth below `64`. No `require` o
 fails on the honest prover.
 -/
 
-open Iop Iop.EndToEnd Snark Snark.EndToEnd
+open Iop Snark Snark.EndToEnd
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
@@ -65,7 +65,8 @@ open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open Iop.Whir.Complete Finset
+open Iop Finset
+open Iop.Prover (Commits Follows)
 
 @[expose] public section
 

@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.FiatShamir.Rpm.Error
+public import Snark.Rpm.Error
 public import Mathlib.Basic.ENNReal.Inv
 
 /-!

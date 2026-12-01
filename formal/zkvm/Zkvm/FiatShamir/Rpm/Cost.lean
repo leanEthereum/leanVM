@@ -1,6 +1,6 @@
 module
 
-public import Snark.FiatShamir.Rpm.Cost
+public import Snark.Rpm.Cost
 import Zkvm.Verifier.Claims
 import Zkvm.EndToEnd.LeanVM
 import Zkvm.Statement.LeanVm
@@ -26,7 +26,7 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 /-!
 # leanVM's query and permutation-call bounds
 
-The generic bounds of `Snark/FiatShamir/Rpm/Cost.lean` at leanVM's verifier: its commitments'
+The generic bounds of `Snark/Rpm/Cost.lean` at leanVM's verifier: its commitments'
 widths (`widthsLE_leanVmProgram`) and its seeding's version tag (`versionTag_length`).
 -/
 
@@ -38,7 +38,8 @@ open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Pr
 
 open Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakHash
 
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound
+open Pcs.Whir.Sound (Moves moves_foldRounds moves_ringSwitch moves_sampleQueriesAux moves_sumcheck)
 
 open Snark.Prover (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash searchM findNonceM)
 

@@ -1,7 +1,7 @@
 /-
   Zkvm.EndToEnd.Instance
 
-  leanVM as an instance of the SNARK of a polynomial IOP (`Snark/Statement/Compiler/PaperSnark.lean`):
+  leanVM as an instance of the SNARK of a polynomial IOP (`Snark/Statement/Compiler/SnarkIop.lean`):
   leanVM's polynomial IOP with stacked WHIR, its program the leanVM verifier program, its cut
   before the final query leanVM's cut verifier, its extractor the agreement-set extractor; its
   knowledge soundness and completeness from the BCS transformation's.
@@ -11,8 +11,8 @@ module
 
 public import Zkvm.EndToEnd.Argument
 public import Snark.Compiler.Program
-public import Snark.Compiler.Bcs.PaperSnark
-public import Snark.Compiler.FiatShamir.Complete
+public import Snark.Compiler.Bcs.SnarkIop
+public import Snark.Compiler.Bcs.Complete
 public import Pcs.Bridge.StackedWhirCut
 public import Pcs.Bridge.StackedWhirAgrees
 public import Pcs.Whir.Sound.DescentT
@@ -45,7 +45,7 @@ With stacked WHIR over the near-tuple decoder `D` (`leanVmPcs D`), the IOP `lean
 * `knowledgeSoundness_of_argument`: the argument's experiment is leanVM's argument's (`knowledgeExperiment_eq`), so knowledge soundness of the argument within the statement's bound up to `2^128` queries is `KnowledgeSoundness`;
 * `fsKnowledgeError_leanVm`: the generic error at leanVM's parameters is the agreement-set extractor's random-oracle error and the transfer's.
 
-`knowledgeSoundnessAS`: the SNARK's argument is knowledge sound for the extractor of its cut (`paperSnarkArgument_holds`, stacked WHIR ready for WHIR's compiler with its extractor by `stackedWhirPaperReady_holds`), which gives `KnowledgeSoundness` of the agreement-set extractor over every near-tuple decoder. `completeness_holds`: every honest prover is complete, by the BCS transformation's completeness for every script that always wins (`bcsComplete_holds`) at leanVM's IOP.
+`knowledgeSoundnessAS`: the SNARK's argument is knowledge sound for the extractor of its cut (`snarkArgumentKnowledgeSound_holds`, stacked WHIR ready for WHIR's compiler with its extractor by `stackedWhirReady_holds`), which gives `KnowledgeSoundness` of the agreement-set extractor over every near-tuple decoder. `completeness_holds`: every honest prover is complete, by the BCS transformation's completeness for every script that always wins (`bcsComplete_holds`) at leanVM's IOP.
 -/
 
 @[expose] public section
@@ -56,8 +56,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol S
 open LeanVM.Protocol.Compile Iop _root_.Pcs LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front Pcs.Whir.Sound LeanVM.Protocol.Whir.Params Pcs.Whir.Params
 open LeanVM.Protocol.KeccakHash
-open Pcs.EndToEnd (laneBits)
-open Pcs.EndToEnd.Sound (tupleStack)
+open Pcs (laneBits)
+open Pcs.Whir.Sound (tupleStack)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -229,12 +229,12 @@ theorem leanVmCut_finalQuery (D : NearDecoder) {x : ProgramAndInput} {l : List E
     (hl : (leanVmCutProgram D x).after l = some (.ret r)) :
     FinalQuery ((2 : ℝ≥0∞)⁻¹ ^ 127) r.2 := by
   rw [leanVmCutProgram_eq] at hl
-  obtain ⟨a, l₀, m, rfl, ha, hm⟩ := Iop.EndToEnd.Sound.after_bind_ret hl
-  obtain ⟨cs, l₁, m', rfl, -, hm'⟩ := Iop.EndToEnd.Sound.after_bind_ret hm
-  obtain ⟨d, l₂, l₃, rfl, hd, hr⟩ := Iop.EndToEnd.Sound.after_bind_ret hm'
-  obtain ⟨-, rfl⟩ := Iop.EndToEnd.Sound.after_ret_eq hr
-  exact Pcs.EndToEnd.Sound.finalQuery_of_returns ((leanVmPiop_sound D).admissible ha)
-    (Pcs.EndToEnd.Sound.returns_of_after hd)
+  obtain ⟨a, l₀, m, rfl, ha, hm⟩ := Iop.VerifierProgram.after_bind_ret hl
+  obtain ⟨cs, l₁, m', rfl, -, hm'⟩ := Iop.VerifierProgram.after_bind_ret hm
+  obtain ⟨d, l₂, l₃, rfl, hd, hr⟩ := Iop.VerifierProgram.after_bind_ret hm'
+  obtain ⟨-, rfl⟩ := Iop.VerifierProgram.after_ret_eq hr
+  exact Pcs.Whir.Sound.finalQuery_of_returns ((leanVmPiop_sound D).admissible ha)
+    (Pcs.Whir.Sound.returns_of_after hd)
 
 /-- **On a run where the scheme's extractor finds a witness, the cut's extractor returns one**:
 the run's split is the cut's (`ret_prefix_unique`), and the scheme's extractor there is the cut's
@@ -246,18 +246,18 @@ theorem leanVmCut_extract_good (D : NearDecoder) {x : ProgramAndInput} {l₁ l�
     (hG : leanVmPiop.SchemeWitness (leanVmPcs D) x (l₁ ++ l₂)) :
     ∃ w, leanVmCutExtract D x r.1 (commits l₁) = some w ∧ leanVmPiop.Relation x w := by
   rw [leanVmCutProgram_eq] at hl₁
-  obtain ⟨a, la, m, rfl, ha, hm⟩ := Iop.EndToEnd.Sound.after_bind_ret hl₁
-  obtain ⟨cs, lo, m', rfl, hcs, hm'⟩ := Iop.EndToEnd.Sound.after_bind_ret hm
-  obtain ⟨d, lk, l₃, rfl, hd, hr⟩ := Iop.EndToEnd.Sound.after_bind_ret hm'
-  obtain ⟨rfl, rfl⟩ := Iop.EndToEnd.Sound.after_ret_eq hr
-  obtain ⟨⟨⟩, lq, l₄, rfl, hq, hr'⟩ := Iop.EndToEnd.Sound.after_bind_ret hl₂
-  obtain ⟨rfl, -⟩ := Iop.EndToEnd.Sound.after_ret_eq hr'
+  obtain ⟨a, la, m, rfl, ha, hm⟩ := Iop.VerifierProgram.after_bind_ret hl₁
+  obtain ⟨cs, lo, m', rfl, hcs, hm'⟩ := Iop.VerifierProgram.after_bind_ret hm
+  obtain ⟨d, lk, l₃, rfl, hd, hr⟩ := Iop.VerifierProgram.after_bind_ret hm'
+  obtain ⟨rfl, rfl⟩ := Iop.VerifierProgram.after_ret_eq hr
+  obtain ⟨⟨⟩, lq, l₄, rfl, hq, hr'⟩ := Iop.VerifierProgram.after_bind_ret hl₂
+  obtain ⟨rfl, -⟩ := Iop.VerifierProgram.after_ret_eq hr'
   obtain ⟨a', cs', l₀, l', l, hh, ha', hcs', q, w, hext, hw, hR⟩ := hG
   simp only [List.append_nil, List.append_assoc] at hh
-  obtain rfl := Snark.EndToEnd.Sound.ret_prefix_unique ⟨_, hh⟩ (List.prefix_append _ _) ha ha'
+  obtain rfl := Snark.ret_prefix_unique ⟨_, hh⟩ (List.prefix_append _ _) ha ha'
   obtain rfl := VerifierProgram.ret.inj (Option.some.inj (ha.symm.trans ha'))
   have hh' := List.append_cancel_left hh
-  obtain rfl := Snark.EndToEnd.Sound.ret_prefix_unique ⟨_, hh'⟩ (List.prefix_append _ _) hcs hcs'
+  obtain rfl := Snark.ret_prefix_unique ⟨_, hh'⟩ (List.prefix_append _ _) hcs hcs'
   obtain rfl := VerifierProgram.ret.inj (Option.some.inj (hcs.symm.trans hcs'))
   obtain rfl := List.append_cancel_left hh'
   have hK' : (leanVmPcs D).ext (leanVmPiop.stackLog x a) (leanVmPiop.rate x a) cs (la ++ lo)
@@ -448,12 +448,12 @@ theorem fsKnowledgeError_leanVm (Q : ℕ) :
 
 /-- **leanVM's knowledge soundness** for the agreement-set extractor over every near-tuple
 decoder: the SNARK's argument is knowledge sound for the extractor of its cut
-(`paperSnarkArgument_holds`), within the statement's bound. -/
+(`snarkArgumentKnowledgeSound_holds`), within the statement's bound. -/
 theorem knowledgeSoundnessAS (D : NearDecoder) : KnowledgeSoundness (transcriptExtractorAS D) :=
   knowledgeSoundness_of_argument (leanVmPiop_program D)
-    (Snark.paperSnarkArgument_holds leanVmPiop (leanVmPcs D) (Pcs.stackedDecoder thr0Of)
+    (Snark.snarkArgumentKnowledgeSound_holds leanVmPiop (leanVmPcs D) (Pcs.stackedDecoder thr0Of)
       (leanVmCutProgram D) (leanVmCutExtract D) εmsg ((2 : ℝ≥0∞)⁻¹ ^ 127) costHeight leanVmCost
-      (Pcs.stackedWhirPaperReady_holds _ _ _ (stackedOpeningSoundWith_descent D)) le_rfl
+      (Pcs.stackedWhirReady_holds _ _ _ (stackedOpeningSoundWith_descent D)) le_rfl
       (leanVmPiop_sound D) (fun x ↦ readsOnly_readAnnouncedSizes (bytecodeWords x.1))
       leanVmSeeding_valid (leanVmPiop_resources D) (leanVmProgram_eq_cut D)
       (leanVmCut_finalQuery D) (leanVmCut_extract_good D))

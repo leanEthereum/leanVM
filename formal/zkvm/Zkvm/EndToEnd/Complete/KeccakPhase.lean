@@ -50,7 +50,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
+open Iop.Prover (Commits Follows)
 open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section

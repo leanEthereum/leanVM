@@ -226,7 +226,7 @@ theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
   have hk : 2 ^ k ≤ 2 ^ 40 := Nat.pow_le_pow_right (by omega) (by omega)
   have e : 2 ^ (k + 6) = 64 * 2 ^ k := by rw [Nat.pow_add]; ring
   rw [LeanVM.Ram.Extractor.stackAC.price_eq, stackLanesM, length_ofFnFrom, length_ofFnFrom]
-  simp only [Pcs.EndToEnd.laneBits, Nat.add_sub_cancel]
+  simp only [Pcs.laneBits, Nat.add_sub_cancel]
   grw [Sharp.ofFnFrom_le_const (n := 2 ^ 6) (c := stackLaneM k) (by omega) _ _ (fun u ↦ by
       rw [LeanVM.Ram.Extractor.stackAC.lam0.price_eq, length_ofFnFrom]
       simp only [List.length_map, Array.length_toList, Array.size_ofFn]

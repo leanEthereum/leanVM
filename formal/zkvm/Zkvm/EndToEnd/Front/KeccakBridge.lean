@@ -15,7 +15,7 @@ import Zkvm.EndToEnd.Front.BusTable
 public import Zkvm.EndToEnd.Front.LayoutBridgeB
 public import Zkvm.EndToEnd.Front.KeccakLayout
 public import Zkvm.EndToEnd.Sound.Returns
-public import Pcs.FiatShamir.Compile.SpecRules.CommitStack
+public import Pcs.Rom.SpecRules.CommitStack
 public import Zkvm.Piop.Keccak.Gkr
 import Zkvm.Piop.LeanIsa.Read
 public import Zkvm.FiatShamir.RunWithHash
@@ -46,7 +46,7 @@ ring switching starts from (`KeccakOut`).
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Iop.EndToEnd Snark Snark.EndToEnd.Front
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark Snark.EndToEnd.Front
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa CompPoly CMlPolynomialEval
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind RetOK.bind_true)
 open Snark.TableSumcheck (Data tableOut)
@@ -624,7 +624,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, 
   if hi : inst.length = s.τ 5 - 4 + 4 then
     if ho : output.length = 25 then
       Spec.congr (by rw [hτ]; rfl) <|
-      ((Sound.Spec.retInv ((KeccakGkr.gkrSpec hst hcard R qk (s.τ 5 - 4) hi ho hT h46 h3).mono
+      ((Iop.Spec.retInv ((KeccakGkr.gkrSpec hst hcard R qk (s.τ 5 - 4) hi ho hT h46 h3).mono
           (Pre' := fun h ↦ LanesOk claims ∧ KeccakPre prog s C claims h)
           (fun h hp ↦ by rw [hP]; exact gkrPre_of_keccakPre prog s C hp.2 hp.1)
           (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl)

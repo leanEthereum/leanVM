@@ -10,8 +10,8 @@ module
 public import Snark.Statement.Prover.Run
 public import Iop.RoundByRound.Script
 public import Snark.Gadgets.SumcheckComplete
-public import Snark.FiatShamir.WithHash
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.WithHash
+public import Snark.Sponge.Prover
 public import Snark.Piop.Field
 
 /-!

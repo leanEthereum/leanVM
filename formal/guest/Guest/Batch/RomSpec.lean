@@ -9,7 +9,7 @@
 module
 
 public import Guest.Batch.Prog
-public import Snark.FiatShamir.Compile.SpecRules.Cert
+public import Snark.Rom.SpecRules.Cert
 public import Iop.RoundByRound.SpecRules.Leaves
 public import Iop.Bridges.ToCompPoly.PowerBatching
 public import Guest.AcceptableChild
@@ -147,7 +147,7 @@ theorem flat2_lambdaPowers (lam : E) : ∀ n, flat2 (lambdaPowers lam n) =
 theorem dot_powers_eq {G : List E} {n : ℕ} (hG : G.length = 2 * n) (lam : E) :
     dot (flat2 (lambdaPowers lam n)) G =
       Iop.powerBatch (fun j : Fin (2 * n) ↦ G.getD j 0) lam := by
-  rw [flat2_lambdaPowers, Whir.Complete.dot_eq_sum _ _ (by simp [hG]), Iop.powerBatch,
+  rw [flat2_lambdaPowers, Iop.dot_eq_sum _ _ (by simp [hG]), Iop.powerBatch,
     Fin.sum_univ_eq_sum_range (fun j ↦ G.getD j 0 * lam ^ j), List.length_map, List.length_range]
   refine Finset.sum_congr rfl fun j hj ↦ ?_
   rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map, List.getElem_range,
@@ -211,7 +211,7 @@ theorem round_bad {n : ℕ} {f : List E → E} (hf : QuadraticIn n f) {claim : E
     have h1 := hz 1
     simp only [sumcheckRoundPolynomial, sub_eq_zero] at h0 h1
     rw [cubeSum_split hl, ← h0, ← h1]
-    linear_combination (-(claim + g.2 + 2 * g.1)) * Whir.Complete.two_eq_zero_E
+    linear_combination (-(claim + g.2 + 2 * g.1)) * Iop.two_eq_zero_E
   simpa [sub_eq_zero] using quadratic_roots hq hne
 
 /-- **The rounds** from `claim`, after the challenges `pre`: a claim that is not the cube sum

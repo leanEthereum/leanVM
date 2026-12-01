@@ -15,7 +15,7 @@ import Pcs.Whir.SubspaceAt
 
 namespace Pcs.Whir.Complete
 
-open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover Pcs.Prover Pcs.Prover.Enc Finset Iop.Whir.Complete
+open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol Iop Pcs.Verifier LeanVM.Protocol.Compile Iop.Prover Pcs.Prover Pcs.Prover.Enc Finset
 
 @[expose] public section
 

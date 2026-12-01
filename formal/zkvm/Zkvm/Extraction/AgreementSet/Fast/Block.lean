@@ -3,8 +3,8 @@ module
 public import Zkvm.Extraction.AgreementSet.Fast.Keys
 public import Zkvm.Extraction.Fast.Replay
 import Common.Lanes
-import Snark.FiatShamir.KeccakHash
-import Snark.FiatShamir.Rpm.Paths
+import Snark.Sponge.KeccakHash
+import Snark.Rpm.Paths
 public import Isa.Semantics.Lemmas
 public import Zkvm.FiatShamir.WithHash
 

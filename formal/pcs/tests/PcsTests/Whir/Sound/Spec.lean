@@ -103,9 +103,9 @@ private def lams : List E := [E.ofLimbs (K.ofBits 2) 0, E.ofLimbs (K.ofBits 3) (
 noncomputable example {μ R : ℕ} {codes : ℕ → LevelCode} {εmax : ENNReal} {t : E} {w : List E → E}
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder μ R = some (level :: rest))
-    (hℓ : level.fold = Pcs.EndToEnd.laneBits)
-    (hμ : Pcs.EndToEnd.laneBits ≤ μ)
-    (hκ₀ : (codes 0).κ = μ - Pcs.EndToEnd.laneBits) (hR₀ : (codes 0).R = R)
+    (hℓ : level.fold = Pcs.laneBits)
+    (hμ : Pcs.laneBits ≤ μ)
+    (hκ₀ : (codes 0).κ = μ - Pcs.laneBits) (hR₀ : (codes 0).R = R)
     (hthr : (codes 0).deg < (codes 0).thr 0) (hw : IsMultiaffine μ w)
     (B : ∀ j, RoundBounds (codes j) εmax) (hA : LadderOK codes εmax 0 (level :: rest))
     (Bad : Iop.Column μ → Prop) :

@@ -53,7 +53,7 @@ history whose only commitment is `q`'s honest root, whatever the challenges.
 
 @[expose] public section
 
-namespace Iop.EndToEnd.Front
+namespace Iop.PolyCommitment
 
 open LeanVM.Parameters
 
@@ -61,12 +61,12 @@ open LeanVM.Parameters
 the multilinear extensions of `L` distinct stacks (Schwartz-Zippel, pair by pair). -/
 noncomputable def oodError (L μ : ℕ) : ENNReal := ((L.choose 2 * μ : ℕ) : ENNReal) / Fintype.card E
 
-end Iop.EndToEnd.Front
+end Iop.PolyCommitment
 
 namespace Iop
 
-open LeanVM.Parameters Iop.EndToEnd
-open Iop.EndToEnd.Front (firstWordC oodError)
+open LeanVM.Parameters
+open Iop.PolyCommitment (oodError)
 open Iop.Prover (Script)
 
 /-- **The root alone**: the commitments are one word, of height `ht` and width `w`, well

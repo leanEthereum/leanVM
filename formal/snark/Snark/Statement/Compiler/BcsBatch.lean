@@ -10,7 +10,7 @@
 module
 
 public import Snark.Statement.Compiler.Bcs
-public import Snark.Statement.Compiler.PaperSnark
+public import Snark.Statement.Compiler.SnarkIop
 
 /-!
 # Batch knowledge soundness
@@ -22,7 +22,7 @@ public import Snark.Statement.Compiler.PaperSnark
 The bound does not depend on the number `k` of pairs: the verifiers' calls are inside `Q`. An adversary of `Q₀` calls of its own with at most `k` pairs runs at most `Q₀ + k·V·2^30` calls with the verifications (`V = fsVerifierCalls n`; every verifier query a hash of at most `2^30` permutation calls), the count the bound is taken at.
 
 * `BcsBatchKnowledgeSound`: under `BcsKnowledgeSound`'s hypotheses, the BCS transformation is batch knowledge sound for the paper's extractor with the bound `fsKnowledgeError εmax δ n`.
-* `PaperSnarkBatchArgument`: under `PaperSnarkArgument`'s hypotheses, the SNARK's argument is batch knowledge sound for the extractor of its cut with the bound `fsKnowledgeError ε δ n`.
+* `SnarkArgumentBatchKnowledgeSound`: under `SnarkArgumentKnowledgeSound`'s hypotheses, the SNARK's argument is batch knowledge sound for the extractor of its cut with the bound `fsKnowledgeError ε δ n`.
 -/
 
 @[expose] public section
@@ -85,12 +85,12 @@ def BcsBatchKnowledgeSound : Prop :=
 /-- **The SNARK's argument is batch knowledge sound** for an extractor of its cut that returns a
 witness where the scheme's extractor does, at the single proof's bound: see the module
 docstring. -/
-def PaperSnarkBatchArgument : Prop :=
+def SnarkArgumentBatchKnowledgeSound : Prop :=
   ∀ (S : SnarkPiop) (C : PolyCommitment) (dec : ListDecoder) {D : Type}
     (cut : S.Statement → VerifierProgram (D × VerifierProgram Unit))
     (extract : (x : S.Statement) → D → List (ℕ × ℕ × Word) → Option (S.Witness x))
     (ε δ : ENNReal) (height n : ℕ),
-    C.PaperReady dec → C.err ≤ ε → S.Sound C ε → (∀ x, ReadsOnly (S.announce x)) →
+    C.WhirReady dec → C.err ≤ ε → S.Sound C ε → (∀ x, ReadsOnly (S.announce x)) →
     S.seeding.Valid → (∀ x, Resources (S.program C x) height n 64) →
     (∀ x, S.program C x = (cut x).bind fun r ↦ r.2.bind fun _ ↦ .ret true) →
     (∀ {x : S.Statement} {l : List Ev} {r : D × VerifierProgram Unit},

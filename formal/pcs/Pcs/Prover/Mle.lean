@@ -23,8 +23,7 @@ public import Iop.Verifier.Tables
 
 namespace Pcs.Prover
 
-open LeanVM.Parameters Iop Iop.Whir.Complete
-open Iop.EndToEnd
+open LeanVM.Parameters Iop
 
 @[expose] public section
 

@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.Statement.Compiler.PaperSnark
+public import Snark.Statement.Compiler.SnarkIop
 public import Iop.RoundByRound.Flip
 public import Iop.RoundByRound.SpecRules.Bind
 public import Iop.RoundByRound.SpecRules.Frame
@@ -25,7 +25,7 @@ For specifications: `reach_of_bind_after` (a run of `p.bind f` at a node of `p` 
 
 namespace Snark
 
-open LeanVM.Parameters Iop Iop.VerifierProgram Iop.EndToEnd.Sound
+open LeanVM.Parameters Iop Iop.VerifierProgram
 open scoped ENNReal
 
 @[expose] public section

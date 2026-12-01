@@ -10,7 +10,7 @@
 module
 
 public import Guest.Batch.Rom
-public import Snark.FiatShamir.Rpm.Generic
+public import Snark.Rpm.Generic
 public import Common.Linear
 public import Zkvm.FiatShamir.WithHash
 public import Guest.ExperimentBridge
@@ -22,7 +22,7 @@ import Guest.Start
 import VCVio.OracleComp.EvalDist.Sum
 public import Guest.Facts.BytecodeShape
 public import Zkvm.FiatShamir.Rpm.Cost
-public import Snark.FiatShamir.Rpm.Duplex
+public import Snark.Rpm.Duplex
 public import Zkvm.Verifier.Load
 public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
@@ -58,7 +58,8 @@ namespace LeanVM.Guest.Batch
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash Snark
 open LeanVM.Protocol.Compile Iop Snark.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound LeanVM.Node LeanVM.Rpm Snark.Rpm OracleComp OracleSpec
+open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node LeanVM.Rpm Snark.Rpm OracleComp OracleSpec
+open Pcs.Whir.Sound (Moves)
 open scoped ENNReal
 
 /-! ## The program commits nothing -/

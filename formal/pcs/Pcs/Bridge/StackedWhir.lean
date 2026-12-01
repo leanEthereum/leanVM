@@ -28,9 +28,10 @@ public import Pcs.Statement.Scheme
   honest word well shaped (`wellShaped_stackWord`).
 -/
 
-namespace Pcs.EndToEnd.Sound
+namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Iop.EndToEnd.Front LeanVM
+open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier LeanVM
+open Iop.PolyCommitment (oodError)
 open scoped ENNReal
 
 @[expose] public section
@@ -72,13 +73,13 @@ theorem firstWordC_of_shape {μ R : ℕ} {cs : List (ℕ × ℕ × Word)}
   exact ⟨W, by rw [firstWordC, List.head?_eq_getElem?, hW]; rfl⟩
 
 end
-end Pcs.EndToEnd.Sound
+end Pcs.Whir.Sound
 
 namespace Pcs
 
-open Pcs.Parameters Iop Pcs.Verifier Pcs.EndToEnd
-open Iop.EndToEnd.Front (oodError)
-open Pcs.EndToEnd.Sound (eBatchOf discount_le div_card_lt_one eBatchOf_mono)
+open Pcs.Parameters Iop Pcs.Verifier
+open Iop.PolyCommitment (oodError)
+open Pcs.Whir.Sound (discount_le div_card_lt_one eBatchOf_mono)
 open Pcs.Prover (stackWordFast openingByWeights)
 
 @[expose] public section

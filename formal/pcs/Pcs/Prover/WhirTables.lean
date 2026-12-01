@@ -28,7 +28,7 @@ extension and the equality table are `Pcs.Prover.Mle`'s), the out-of-domain clai
 
 namespace Pcs.Prover.Enc
 
-open LeanVM.Parameters Pcs.Whir Iop.Whir.Complete Pcs.Whir.Complete Iop
+open LeanVM.Parameters Pcs.Whir Iop Pcs.Whir.Complete
 open Finset
 
 @[expose] public section

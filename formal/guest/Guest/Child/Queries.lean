@@ -8,7 +8,7 @@
 module
 
 public import Guest.Child.Range
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.Prover
 public import Zkvm.FiatShamir.WithHashBridge
 public import Zkvm.FiatShamir.WithHash
 public import Guest.AcceptableChild

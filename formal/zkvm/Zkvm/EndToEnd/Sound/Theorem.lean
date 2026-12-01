@@ -23,9 +23,11 @@ import Pcs.Whir.Complete.Opening
 public import Zkvm.Verifier.Cost
 public import Zkvm.FiatShamir.WithHash
 import Zkvm.Extraction.Defs
-import Snark.FiatShamir.Compile.Prover
+import Snark.Sponge.Prover
 
-open Iop Iop.EndToEnd.Sound Pcs Pcs.EndToEnd Pcs.EndToEnd.Sound Snark Snark.EndToEnd.Sound
+open Iop Pcs Snark
+open Iop.VerifierProgram (after_bind_ret after_ret_eq bind_eq_ret_iff retSplit_eq_none_of_after)
+open Pcs.Whir.Sound (commitStack_after_ret firstWordC_of_shape)
 
 
 -- Zkvm/EndToEnd/Sound/Assemble.lean: the specification of the whole program
@@ -65,7 +67,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open Iop.EndToEnd Iop.EndToEnd.Front Snark.EndToEnd.Front
+open Iop Snark
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open scoped ENNReal
 
@@ -286,7 +288,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile Snark.Rom LeanVM.Protocol.Verifier Pcs.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark.EndToEnd.Front
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Snark
 open LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal

@@ -38,6 +38,7 @@ sorted sizes, the shape of `Bus.blocks`; `offsetNat_sortedL`). They are one layo
 namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier Iop CompPoly CMlPolynomialEval Snark.EndToEnd.Front
+open Snark (eqEval_boolPoint eqEval_eq_list_prod)
 
 @[expose] public section
 

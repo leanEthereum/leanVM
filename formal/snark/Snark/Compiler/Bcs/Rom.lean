@@ -9,11 +9,11 @@
 module
 
 public import Snark.Extraction.Committed
-public import Snark.Compiler.FiatShamir.Rom.Hit
-public import Snark.FiatShamir.Compile.Rom.Sound
+public import Snark.Compiler.Bcs.Runs.Hit
+public import Snark.Rom.Sound
 import Snark.Extraction.Extract
-public import Snark.FiatShamir.Compile.SpecRules.Cert
-public import Snark.FiatShamir.Compile.Cost
+public import Snark.Rom.SpecRules.Cert
+public import Snark.Rom.Cost
 
 /-!
 # Knowledge soundness in the two-oracle model, from a certificate

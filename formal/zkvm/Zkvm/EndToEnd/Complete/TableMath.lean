@@ -40,7 +40,7 @@ forms. Its honest prover needs:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Iop.Whir.Complete Iop.EndToEnd Snark.EndToEnd.Complete
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Snark.EndToEnd.Complete
 open LeanVM.Protocol.EndToEnd Finset
 
 @[expose] public section

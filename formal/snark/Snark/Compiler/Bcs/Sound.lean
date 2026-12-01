@@ -10,8 +10,8 @@ module
 
 public import Snark.Compiler.Bcs.Cert
 public import Snark.Compiler.Bcs.Rom
-public import Snark.Compiler.FiatShamir.Rpm
-public import Snark.Compiler.FiatShamir.Complete
+public import Snark.Compiler.Bcs.Rpm
+public import Snark.Compiler.Bcs.Complete
 
 /-!
 # The BCS transformation's theorems
@@ -28,7 +28,7 @@ public import Snark.Compiler.FiatShamir.Complete
   `fillWords_blank`), with the good runs those with a witness at some prefix, which the
   specification `witnessSpec` keeps as doom from the first witness on; `E` reading nothing past
   the cut, the witness is at a prefix of the cut's run.
-* `bcsComplete_holds` is in `Compiler/FiatShamir/Complete.lean`.
+* `bcsComplete_holds` is in `Compiler/Bcs/Complete.lean`.
 -/
 
 namespace Snark

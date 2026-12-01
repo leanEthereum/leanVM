@@ -24,7 +24,8 @@ verifier's arithmetic.
 namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile Iop Snark LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Pcs.Whir.Sound
-  LeanVM.Protocol.KeccakHash Iop.EndToEnd.Sound
+  LeanVM.Protocol.KeccakHash
+open Iop.VerifierProgram (after_bind_ret after_ret_eq)
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section

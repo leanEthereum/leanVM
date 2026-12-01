@@ -31,7 +31,7 @@ verifier (`Pcs.Verifier.verifyWhir`, transcribing `verify_whir`):
   `depth` bits are independent and uniform (`card_chunks`).
 -/
 
-namespace Iop.Whir.Sound
+namespace Iop
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop.VerifierProgram Finset
 
@@ -195,4 +195,4 @@ theorem retExp_sampleN (G : List E → ENNReal) :
     exact Fintype.sum_congr _ _ fun cf ↦ by simp [Fin.consEquiv, List.ofFn_succ]
 
 end
-end Iop.Whir.Sound
+end Iop

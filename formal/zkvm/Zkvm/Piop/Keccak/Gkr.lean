@@ -5,7 +5,7 @@ public import Zkvm.Piop.Keccak.Candidate
 public import Zkvm.Piop.Keccak.Layer
 import Zkvm.Piop.Keccak.Words
 import Iop.ToMathlib.Finset
-import Pcs.FiatShamir.Compile.SpecRules.Grind
+import Pcs.Rom.SpecRules.Grind
 public import Isa.Semantics.Lemmas
 public import Pcs.Statement.Scheme
 public import Zkvm.EndToEnd.Claims

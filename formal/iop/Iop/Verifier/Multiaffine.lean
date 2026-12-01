@@ -70,7 +70,7 @@ theorem sum {ι : Type*} (s : Finset ι) (Φs : ι → List E → E)
 end
 end Iop.IsMultiaffine
 
-namespace Iop.Whir.Sound
+namespace Iop
 
 open LeanVM.Parameters Finset
 
@@ -133,4 +133,4 @@ theorem isMultiaffine_eqEval (z : List E) : IsMultiaffine z.length (eqEval z) :=
   exact hp l hl k hk X
 
 end
-end Iop.Whir.Sound
+end Iop

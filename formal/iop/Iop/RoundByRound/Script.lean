@@ -127,14 +127,14 @@ end
 
 end Iop.Prover.Script
 
-namespace Iop.Whir.Complete
+namespace Iop.Prover
 
-open LeanVM.Parameters Iop.Prover
+open LeanVM.Parameters
 
 @[expose] public section
 
 /-- The strategy that replays the script `H` along the events after the first `n`. -/
-def Strategy.ofScript {α : Type} (H : Script α) (n : ℕ) : Strategy where
+def _root_.Iop.Strategy.ofScript {α : Type} (H : Script α) (n : ℕ) : Strategy where
   msg h := H.msgAt (h.drop n)
   word h := H.wordAt (h.drop n)
   outsideK h := H.outsideKAt (h.drop n)
@@ -558,4 +558,4 @@ theorem wins_of_alwaysAccepts {β : Type} {P : VerifierProgram Bool} {H : Script
   runFrom_of_interact chal H P H [] true rfl (hH chal)
 
 end
-end Iop.Whir.Complete
+end Iop.Prover

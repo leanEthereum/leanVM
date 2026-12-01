@@ -12,7 +12,7 @@ public import Zkvm.Cost.End.ExtractorFacts
 public import Zkvm.Verifier.Defers
 public import Zkvm.Wire.OneEncoding
 public import Zkvm.Wire.Honest
-public import Pcs.Bridge.StackedWhirPaper
+public import Pcs.Bridge.StackedWhirRbr
 public import Zkvm.EndToEnd.SecurityLevel
 public import Zkvm.EndToEnd.BatchSoundness
 
@@ -42,7 +42,7 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   (`Zkvm/Prover/Complete.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
   its script making the specification's honest moves at the execution's witness.
 
-leanVM is `LeanVM.leanVmArgument` (`Zkvm/Statement/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), and its verifier after its announced sizes is the compilation of its reduction with stacked WHIR (`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Pcs/Bridge/StackedWhir.lean`; in WHIR's terms `Pcs/Bridge/StackedWhirPaper.lean`). The chain (`Zkvm/EndToEnd/Instance.lean`): leanVM's polynomial IOP with stacked WHIR is an IOP (`LeanVM.leanVmIop`); the BCS transformation of it is leanVM's argument; it is knowledge sound for the extractor of leanVM's cut before the final query (`Snark.paperSnarkArgument_holds`) and complete for every script that always wins (`Snark.bcsComplete_holds`), the generic SNARK's theorems (`snark/Snark.lean`, `Snark.theorems_hold`).
+leanVM is `LeanVM.leanVmArgument` (`Zkvm/Statement/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), and its verifier after its announced sizes is the compilation of its reduction with stacked WHIR (`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Pcs/Bridge/StackedWhir.lean`; in WHIR's terms `Pcs/Bridge/StackedWhirRbr.lean`). The chain (`Zkvm/EndToEnd/Instance.lean`): leanVM's polynomial IOP with stacked WHIR is an IOP (`LeanVM.leanVmIop`); the BCS transformation of it is leanVM's argument; it is knowledge sound for the extractor of leanVM's cut before the final query (`Snark.snarkArgumentKnowledgeSound_holds`) and complete for every script that always wins (`Snark.bcsComplete_holds`), the generic SNARK's theorems (`snark/Snark.lean`, `Snark.theorems_hold`).
 
 **The extractor.** `Zkvm.Statement.Theorems` takes the extractor as a program of the cost machine
 (`Zkvm/Statement/CostMachine.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the

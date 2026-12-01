@@ -12,7 +12,7 @@ public import Zkvm.EndToEnd.Front.LayoutSizes
 import Pcs.Whir.Complete.Opening
 public import Iop.RoundByRound.Script
 public import ArkLib.Data.CodingTheory.ReedSolomon
-public import Snark.FiatShamir.Compile.Prover
+public import Snark.Sponge.Prover
 public import Zkvm.FiatShamir.RunWithHash
 
 /-!
@@ -31,14 +31,15 @@ the WHIR rate, each the scalar `E::new(n, 0)`), then the stack's level-0 word.
   the verifier's layout.
 -/
 
-open Iop Iop.EndToEnd
+open Iop
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
 open Iop.Prover (Script)
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop
+open Iop.Prover (Commits Follows)
 
 @[expose] public section
 

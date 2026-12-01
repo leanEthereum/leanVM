@@ -31,7 +31,8 @@ namespace LeanVM.Protocol.KeccakGkr
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
-open Snark.EndToEnd.Complete Iop.Whir.Complete Finset
+open Snark.EndToEnd.Complete Finset
+open Iop.Prover (Commits Follows)
 
 @[expose] public section
 
@@ -213,7 +214,8 @@ namespace LeanVM.Protocol.KeccakGkr
 open Iop.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-open Snark.EndToEnd.Complete Iop.Whir.Complete Finset
+open Snark.EndToEnd.Complete Finset
+open Iop.Prover (Commits Follows)
 
 @[expose] public section
 

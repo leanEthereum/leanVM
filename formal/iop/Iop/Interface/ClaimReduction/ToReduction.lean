@@ -62,7 +62,7 @@ end Iop.VerifierProgram
 
 namespace Iop.ClaimReduction
 
-open LeanVM.Parameters Iop.VerifierProgram Iop.EndToEnd
+open LeanVM.Parameters Iop.VerifierProgram
 open Iop.Prover (Script)
 open scoped ENNReal
 
@@ -81,9 +81,9 @@ theorem Sound.toReduction {Valid : Column μ → Prop}
   have hQ : ∀ l cs, (R.prog ()).after l = some (.ret cs) →
       cs.length < J ∧ ∀ c ∈ cs, IsMultiaffine μ c.1 := fun _ _ h ↦ hshape _ (Returns.of_after h)
   rcases (Set.ncard_le_one_iff_eq hS).1 hS1 with rfl | ⟨q, rfl⟩
-  · exact ⟨(EndToEnd.Sound.Spec.retInv (specOfTail hR.tail ()) _ hQ).mono (fun _ _ ↦ trivial)
+  · exact ⟨(Iop.Spec.retInv (specOfTail hR.tail ()) _ hQ).mono (fun _ _ ↦ trivial)
       (fun _ _ h ↦ ⟨h.2.1, h.2.2, fun _ hq ↦ absurd hq (Set.notMem_empty _)⟩) le_rfl le_rfl hT⟩
-  · refine ⟨(EndToEnd.Sound.Spec.retInv (hR.toSpec () q) _ hQ).mono
+  · refine ⟨(Iop.Spec.retInv (hR.toSpec () q) _ hQ).mono
       (fun _ hp ↦ ⟨hp, hinv q (Set.mem_singleton q)⟩)
       (fun cs _ h ↦ ⟨h.2.1, h.2.2, fun q' hq' ↦ ?_⟩) le_rfl le_rfl hT⟩
     obtain ⟨_, _, _, _, hn⟩ := h.1

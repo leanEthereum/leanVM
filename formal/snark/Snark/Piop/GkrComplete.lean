@@ -41,10 +41,11 @@ products close the step; the new values are the children's extensions at the fre
 
 namespace Snark.Piop
 
-open Iop.EndToEnd Snark.EndToEnd.Complete
+open Iop Snark.EndToEnd.Complete
 open Iop.Prover (Script)
 open LeanVM.Parameters LeanVM.Protocol.Compile Iop
-open Iop.Whir.Complete Finset CompPoly CMlPolynomialEval
+open Finset CompPoly CMlPolynomialEval
+open Iop.Prover (Commits Follows interact_of_follows)
 
 @[expose] public section
 

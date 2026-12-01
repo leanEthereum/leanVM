@@ -12,7 +12,7 @@ public import Guest.Functions.VerifySub.Template
 public import Guest.Functions.KeccakGkr.Lib
 public import Guest.Value.KeccakSponge
 public import Guest.Word
-public import Snark.FiatShamir.KeccakHash
+public import Snark.Sponge.KeccakHash
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»
 

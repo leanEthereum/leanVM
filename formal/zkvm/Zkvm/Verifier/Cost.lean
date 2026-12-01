@@ -10,7 +10,7 @@ module
 
 import Pcs.Verifier.WhirTarget
 public import Zkvm.Verifier.Claims
-public import Snark.FiatShamir.Compile.Cost
+public import Snark.Rom.Cost
 import Zkvm.Verifier
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.Verifier.KeccakPack
@@ -22,7 +22,7 @@ public import Pcs.Statement.Scheme
 # The query cost of the leanVM verifier
 
 `leanVmVerifierProgram bytecode publicInput` (`Zkvm.Verifier`) is costed in the calculus
-of `Snark.FiatShamir.Compile.Cost`, phase by phase, in quarters of a query: a scalar read costs `1`
+of `Snark.Rom.Cost`, phase by phase, in quarters of a query: a scalar read costs `1`
 (the sponge permutes once per four absorptions), a challenge `4` (one permutation), a proof of
 work `5` (charged even where it grinds nothing), a commitment `2`, and an opening of `k` positions
 `4 · k · (1 + height)` (one hash per leaf and per level). A run's shape depends on the sizes the

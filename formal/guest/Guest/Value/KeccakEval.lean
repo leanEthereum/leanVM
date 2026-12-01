@@ -9,7 +9,7 @@ module
 
 public import Common.Statement.Fast.Keccak
 public import Mathlib.Data.List.Basic
-public import Snark.FiatShamir.KeccakAbsorb
+public import Snark.Sponge.KeccakAbsorb
 
 /-!
 # Keccak by kernel evaluation

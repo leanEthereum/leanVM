@@ -8,7 +8,7 @@
 module
 
 public import Zkvm.EndToEnd.LeanVMSoundAS
-public import Snark.FiatShamir.Rpm.ExtractF
+public import Snark.Rpm.ExtractF
 import Common.Linear
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Analysis.Complex.ExponentialBounds

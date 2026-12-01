@@ -147,7 +147,8 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open Iop.Whir.Complete LeanVM.Protocol.KeccakHash
+open Iop LeanVM.Protocol.KeccakHash
+open Iop.Prover (Follows)
 open Air.Flat (EnsembleWitness)
 
 @[expose] public section

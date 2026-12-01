@@ -254,8 +254,8 @@ iop() {
   cache_get iop
   build iop 'Iop'
   axioms iop Iop Iop.rbrSound_of_spec \
-    Iop.PolyCommitment.paperSound_of_sound Iop.PolyCommitment.extractorAgrees_of_sound \
-    Iop.PolyCommitment.paperReady_of_sound
+    Iop.PolyCommitment.whirSound_of_sound Iop.PolyCommitment.extractorAgrees_of_sound \
+    Iop.PolyCommitment.whirReady_of_sound
 }
 
 # The polynomial commitment scheme: its end theorems (`Pcs.lean`). Built by guest's build of leanVM's
@@ -282,7 +282,7 @@ snark() {
   build snark 'Snark'
   axioms snark Snark Snark.theorems_hold \
     Snark.compiledComplete_holds \
-    Snark.paperCompiledKnowledgeSound_holds Snark.extractorsAgree_holds \
+    Snark.whirCompiledKnowledgeSound_holds Snark.extractorsAgree_holds \
     Snark.Piop.stackBy_sound Snark.Piop.stackBy_complete Snark.Piop.stacking_sound \
     Snark.Piop.stacking_complete Snark.Piop.stackBeside_sound Snark.Piop.stackBeside_complete \
     Snark.Piop.sumcheck_sound Snark.Piop.sumcheck_complete \
@@ -290,8 +290,8 @@ snark() {
     Snark.M3.Generic.stacked_sound \
     Snark.compiledIopKnowledgeSound_holds Snark.compiledIopComplete_holds \
     Snark.bcsKnowledgeSound_holds Snark.extractorTransfer_holds Snark.bcsComplete_holds \
-    Snark.paperSnarkKnowledgeSound_holds Snark.paperSnarkAgrees_holds Snark.paperSnarkArgument_holds \
-    Snark.bcsBatchKnowledgeSound_holds Snark.paperSnarkBatchArgument_holds \
+    Snark.snarkIopKnowledgeSound_holds Snark.snarkIopAgrees_holds Snark.snarkArgumentKnowledgeSound_holds \
+    Snark.bcsBatchKnowledgeSound_holds Snark.snarkArgumentBatchKnowledgeSound_holds \
     Snark.Argument.batchKnowledgeSound_of_knowledgeSound Snark.Argument.BatchKnowledgeSound.le_of_pairs
 }
 

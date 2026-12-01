@@ -40,8 +40,8 @@ block tables:
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Iop.EndToEnd
-open LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.EndToEnd.Front Finset
 
 @[expose] public section
 
@@ -63,7 +63,7 @@ theorem multilinearEval_replicate (c : E) : ∀ p : List E,
     multilinearEval (List.replicate (2 ^ p.length) c) p = c
   | [] => rfl
   | r :: p => by
-    rw [Whir.Complete.multilinearEval_cons, List.length_cons, pow_succ, mul_comm,
+    rw [Iop.multilinearEval_cons, List.length_cons, pow_succ, mul_comm,
       foldPairs_replicate, multilinearEval_replicate c p]
 
 /-- The equality weights of a point sum to one over the cube. -/

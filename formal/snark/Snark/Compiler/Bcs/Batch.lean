@@ -11,8 +11,8 @@ module
 
 public import Snark.Statement.Compiler.BcsBatch
 public import Snark.Compiler.Bcs.Sound
-public import Snark.Compiler.Bcs.PaperSnark
-public import Snark.Compiler.FiatShamir.Rpm
+public import Snark.Compiler.Bcs.SnarkIop
+public import Snark.Compiler.Bcs.Rpm
 public import Common.CostCombinators
 
 /-!
@@ -32,8 +32,8 @@ The batch adversary pays for its verifications, so the bound is at their calls t
 and at most `k` pairs (`Argument.queryCostAtMost_verifier`), and
 `Argument.BatchKnowledgeSound.le_of_pairs` is the bound at that count.
 
-`bcsBatchKnowledgeSound_holds` and `paperSnarkBatchArgument_holds` are the instances at
-`bcsKnowledgeSound_holds` and `paperSnarkArgument_holds`.
+`bcsBatchKnowledgeSound_holds` and `snarkArgumentBatchKnowledgeSound_holds` are the instances at
+`bcsKnowledgeSound_holds` and `snarkArgumentKnowledgeSound_holds`.
 -/
 
 namespace Snark
@@ -407,11 +407,11 @@ theorem bcsBatchKnowledgeSound_holds : BcsBatchKnowledgeSound := by
   exact (I.argument σ).batchKnowledgeSound_of_knowledgeSound
     (bcsKnowledgeSound_holds I σ K ε εmax δ E height n hσ hKS hε hK hres)
 
-/-- **The SNARK's argument is batch knowledge sound**: `PaperSnarkBatchArgument`. -/
-theorem paperSnarkBatchArgument_holds : PaperSnarkBatchArgument := by
+/-- **The SNARK's argument is batch knowledge sound**: `SnarkArgumentBatchKnowledgeSound`. -/
+theorem snarkArgumentBatchKnowledgeSound_holds : SnarkArgumentBatchKnowledgeSound := by
   intro S C dec D cut extract ε δ height n hC hε hS hro hσ hres hprog hfq hext
   exact (S.argument C).batchKnowledgeSound_of_knowledgeSound
-    (paperSnarkArgument_holds S C dec cut extract ε δ height n hC hε hS hro hσ hres hprog hfq hext)
+    (snarkArgumentKnowledgeSound_holds S C dec cut extract ε δ height n hC hε hS hro hσ hres hprog hfq hext)
 
 end
 

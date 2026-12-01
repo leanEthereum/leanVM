@@ -22,7 +22,7 @@ public import Snark.Compiler.Sound
 namespace Snark
 
 open LeanVM.Parameters Iop
-open Iop.EndToEnd.Sound Snark.EndToEnd.Sound
+open Iop.VerifierProgram (after_bind_ret)
 open scoped ENNReal
 
 variable {α β : Type}

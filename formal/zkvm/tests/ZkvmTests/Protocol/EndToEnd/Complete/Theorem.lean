@@ -30,7 +30,8 @@ open Iop.Prover (Script)
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Snark LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete
-open Iop.Whir.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.KeccakHash
+open Iop.Prover (Commits Follows)
 
 /-! ## Statement locks -/
 
@@ -167,7 +168,8 @@ section
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Gkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd.Complete Iop.Whir.Complete
+open LeanVM.Protocol.EndToEnd.Complete
+open Iop.Prover (Commits Follows)
 open Snark.Piop (up child stepClaim stepF)
 
 /-! ## Statement lock -/
@@ -260,8 +262,9 @@ namespace LeanVMTests.Protocol.EndToEnd.Complete.Theorem
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop Snark
 open LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
-open LeanVM.Protocol.EndToEnd Iop.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-open Iop.Whir.Complete LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
+open LeanVM.Protocol.KeccakHash
+open Iop.Prover (Commits Follows)
 open Air.Flat (EnsembleWitness)
 
 -- Matching a statement against a theorem must not unfold the simulation into the scripts.

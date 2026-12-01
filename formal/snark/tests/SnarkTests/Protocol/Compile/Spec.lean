@@ -1,9 +1,9 @@
-import Snark.FiatShamir.Compile.Prover
-import Snark.FiatShamir.WithHash
-import Snark.FiatShamir.Compile.Rom.Sound
-import Snark.FiatShamir.Compile.Cost
+import Snark.Sponge.Prover
+import Snark.Sponge.WithHash
+import Snark.Rom.Sound
+import Snark.Rom.Cost
 import Iop.RoundByRound.SpecRules.Leaves
-import Snark.FiatShamir.Compile.SpecRules.Cert
+import Snark.Rom.SpecRules.Cert
 
 -- tests/LeanVMTests/Protocol/Compile/Prover.lean
 section

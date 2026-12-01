@@ -8,7 +8,7 @@ public import Iop.Statement.Sumcheck
 public import Pcs.Statement.Whir
 import Pcs.Whir.Sound.Descent
 import Pcs.Whir.Sound.FoldRoundCwyz
-public import Pcs.FiatShamir.Compile.SpecRules.Grind
+public import Pcs.Rom.SpecRules.Grind
 public import Pcs.Whir.Sound.Spec
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.ResultantDegree
@@ -152,7 +152,7 @@ Level `i` of a shape's fold certificate `(κ, R, k, Aend, rounds)` is the code `
 namespace Pcs.Whir.Params
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol.Compile Pcs.Verifier
-  Pcs.Whir.Sound Pcs.EndToEnd
+  Pcs.Whir.Sound
 
 @[expose] public section
 

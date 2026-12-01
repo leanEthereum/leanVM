@@ -101,8 +101,8 @@ theorem sub_pairs {α : Type} (cs : List α) (l : List (E × E)) (hl : l.length 
   | cons c cs ih =>
     obtain _ | ⟨x, l⟩ := l
     · simp at hl
-    · simp only [List.zipWith_cons_cons, Whir.Complete.sumE_eq, List.sum_cons,
-        List.flatMap_cons, List.cons_append, List.nil_append, Whir.Complete.dot_cons] at ih ⊢
+    · simp only [List.zipWith_cons_cons, Iop.sumE_eq, List.sum_cons,
+        List.flatMap_cons, List.cons_append, List.nil_append, Iop.dot_cons] at ih ⊢
       rw [← ih l (by simpa using hl)]
       ring
 

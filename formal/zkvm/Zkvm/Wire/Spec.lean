@@ -18,7 +18,7 @@ public import Zkvm.Wire.Encoding
 
 The decoding `Proof.fromBytes π` (`Zkvm.Wire.Encoding`) hashes with
 `keccak256With π`; `fromBytesWithHash H` is the same with any hash `H : Bytes → m Digest256`
-(`fromBytes_eq_withHash`), the form the proofs reason in (as `Snark.FiatShamir.WithHash` is for the
+(`fromBytes_eq_withHash`), the form the proofs reason in (as `Snark.Sponge.WithHash` is for the
 verifier). The encoding `Proof.toBytes` (`Zkvm.Wire.Encoding`) hashes nothing.
 
 The round trip holds for a proof whose every phase is what one Merkle tree over a hash `h` opens

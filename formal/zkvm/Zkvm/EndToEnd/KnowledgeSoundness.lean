@@ -30,7 +30,7 @@ with the end statement's bound: whatever it returns, the agreement-set extractor
 decoder returns (`extractL_eq`, `extractP_eq`, `extractC_eq`, `extractA_eq`, `extractM_of_ASF`,
 `extractASF_of_extractASC`, `transcriptExtractorASC_eq`), which is knowledge sound: the SNARK's
 argument is knowledge sound for the extractor of leanVM's cut (`knowledgeSoundnessAS`,
-`Snark.paperSnarkArgument_holds`).
+`Snark.snarkArgumentKnowledgeSound_holds`).
 -/
 
 open Snark

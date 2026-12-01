@@ -23,7 +23,9 @@ section
 namespace LeanVMTests.Protocol.EndToEnd.Sound.Moves
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Protocol LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier Pcs.Verifier
-open LeanVM.Protocol.EndToEnd.Sound Pcs.EndToEnd.Sound
+open LeanVM.Protocol.EndToEnd.Sound
+open Pcs.Whir.Sound (G64 Moves MovesOK moves_ringSwitch)
+open Pcs (eBatchOf)
 
 /-! ## Statement locks -/
 
@@ -198,7 +200,7 @@ example (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput) (s : Si
     (leanVmLsi (verifierLayout prog s) (publicInputDigest input)).toReduction.Sound
       Pcs.Verifier.maxStackedClaims (μs prog s) (validOf prog input s) ((2 : ℝ≥0∞)⁻¹ ^ 125)
       ((2 : ℝ≥0∞)⁻¹ ^ 125)
-      (Pcs.EndToEnd.Sound.eBatchOf Pcs.Verifier.maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :=
+      (Pcs.eBatchOf Pcs.Verifier.maxStackedClaims (O.listMax₀ (μs prog s) ρ)) :=
   leanVmLsi_reduction_sound prog input s O hs hadm
 
 example (layout : Layout) (pd : Digest256) :

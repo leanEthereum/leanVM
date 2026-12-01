@@ -28,7 +28,7 @@ public import Pcs.Whir.NovelBasis
 import Pcs.Verifier.WhirTarget
 
 -- LeanVM/Protocol/Whir/Sound/Candidates.lean
-open Iop Iop.Whir.Sound LeanVM.Protocol
+open Iop LeanVM.Protocol
 
 section
 
@@ -54,7 +54,6 @@ The candidates are `Pcs.Statement.Scheme`: the stack's block `u` (cells
 namespace Pcs.Whir.Sound
 
 open LeanVM.Parameters
-  Pcs.EndToEnd
 
 @[expose] public section
 
@@ -147,7 +146,7 @@ theorem blockOf_stackOf (hμ : laneBits ≤ μ)
     calc bitsToNat x + 2 ^ (μ - laneBits) * u < 2 ^ (μ - laneBits) * (u + 1) := by nlinarith
       _ ≤ 2 ^ (μ - laneBits) * 2 ^ laneBits := Nat.mul_le_mul_left _ hu
       _ = 2 ^ μ := by rw [← pow_add, Nat.sub_add_cancel hμ]
-  simp only [EndToEnd.blockOf, stackOf, Vector.getD, Vector.toArray_ofFn, Array.getD_eq_getD_getElem?,
+  simp only [Pcs.blockOf, stackOf, Vector.getD, Vector.toArray_ofFn, Array.getD_eq_getD_getElem?,
     Array.getElem?_ofFn, hlt, dite_true, Option.getD_some]
   congr 2
   · apply Fin.ext
@@ -176,7 +175,7 @@ theorem eq_of_blockOf_eq (hμ : laneBits ≤ μ) {q q' : Column μ}
     rw [← bitsEquiv_val, Equiv.apply_symm_apply]
   have := congrFun (h ⟨i / 2 ^ (μ - laneBits), hu⟩) ((bitsEquiv (μ - laneBits)).symm
       ⟨i % 2 ^ (μ - laneBits), Nat.mod_lt _ (Nat.two_pow_pos _)⟩)
-  simp only [EndToEnd.blockOf, hx, Nat.mod_add_div] at this
+  simp only [Pcs.blockOf, hx, Nat.mod_add_div] at this
   have := ofK_injective this
   simpa [Vector.getD, hi] using this
 
@@ -2330,7 +2329,7 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop.EndToEnd Pcs.EndToEnd Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Finset Polynomial
 
 @[expose] public section
 
@@ -2384,7 +2383,7 @@ theorem claimSum_encStack {μ : ℕ} (hμ : laneBits ≤ μ) (w : List E → E) 
   have hrot : rotL laneBits (bitsL u ++ bitsL x) = bitsL x ++ bitsL u := by
     simp [rotL, List.drop_left' (length_bitsL u), List.take_left' (length_bitsL u)]
   rw [hrot, ← bitsL_append, ← boolPoint_bitsToNat, bitsToNat_append]
-  simp [EndToEnd.blockOf, bitsEquiv_val]
+  simp [Pcs.blockOf, bitsEquiv_val]
 
 /-! ## Tuples and candidates -/
 
@@ -2631,7 +2630,7 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
 
 namespace Pcs.Whir.Sound
 
-open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop.EndToEnd Pcs.EndToEnd Finset
+open LeanVM.Parameters Pcs.Parameters Pcs.Verifier Iop Finset
 
 @[expose] public section
 

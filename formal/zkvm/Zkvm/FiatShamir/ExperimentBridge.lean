@@ -1,8 +1,8 @@
 module
 
-public import Snark.FiatShamir.ExperimentBridge
+public import Snark.Sponge.ExperimentBridge
 public import Zkvm.FiatShamir.WithHashBridge
-public import Snark.FiatShamir.Compile.Rom.Bridge
+public import Snark.Rom.Bridge
 import Zkvm.Prover.Refine
 import Common.PiOnly
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis

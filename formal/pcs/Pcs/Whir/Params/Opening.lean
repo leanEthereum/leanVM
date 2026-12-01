@@ -15,7 +15,7 @@ import Common.FieldBits
 import Iop.RoundByRound.Prog
 import Iop.RoundByRound.SpecRules.Basic
 import Iop.RoundByRound.SpecRules.Bind
-import Pcs.FiatShamir.Compile.SpecRules.CommitStack
+import Pcs.Rom.SpecRules.CommitStack
 import Iop.Statement.Multilinear
 import Pcs.Statement.Parameters
 import Iop.Statement.Prover.Script
@@ -35,7 +35,7 @@ import Pcs.Whir.Sound.DescentT
 (`candidates_facts`, `ood_row`, `lambda_row`) and the extractor `descentExt D` over any near-tuple
 decoder `D`. The extractor runs the ghost opening `verifyStackedOpeningG` on the opening's
 transcript for its trace, descends from the final polynomial through the committed words
-(`descendTrace`), and returns the stack of level 0's tuple (`EndToEnd.Sound.tupleStack`). The
+(`descendTrace`), and returns the stack of level 0's tuple (`Pcs.Whir.Sound.tupleStack`). The
 specification is `deployedStackedSpec`, read on the opening (`verifyStackedOpeningG_unit`); where
 it accepts in doom, its trace is good, so the descent ends on a candidate at the threshold that is
 not bad (`descend_cand`). `stackedOpeningSound_holds` is the statement.
@@ -45,7 +45,7 @@ not bad (`descend_cand`). `stackedOpeningSound_holds` is the statement.
 
 /-! ## Level 0's stack -/
 
-namespace Pcs.EndToEnd.Sound
+namespace Pcs.Whir.Sound
 
 open LeanVM.Parameters Pcs.Whir Pcs.Whir.Sound Polynomial Iop
 
@@ -66,16 +66,16 @@ theorem tupleStack_eq {μ : ℕ} (hμ : laneBits ≤ μ) {U : (Fin laneBits → 
   have hx := congrFun (h ((bitsEquiv laneBits).symm u)) x
   rw [Equiv.apply_symm_apply] at hx
   rw [hx]
-  simp [EndToEnd.blockOf, limb_ofK]
+  simp [Pcs.blockOf, limb_ofK]
 
 end
-end Pcs.EndToEnd.Sound
+end Pcs.Whir.Sound
 
 namespace Pcs.Whir.Params
 
 open LeanVM.Parameters Pcs.Parameters Iop Pcs.Verifier
-  Pcs.Whir.Sound Pcs.EndToEnd Iop.EndToEnd.Front
-open Pcs.EndToEnd.Sound (tupleStack tupleStack_eq)
+  Pcs.Whir.Sound
+open Pcs.Whir.Sound (tupleStack tupleStack_eq)
 open Polynomial
 
 @[expose] public section
@@ -93,7 +93,7 @@ theorem shape_word {μ R : ℕ} {cs : List (ℕ × ℕ × Word)} (h : ShapeOK₀
 theorem shape_commitStack {μ R : ℕ} (h : Whir.Admissible μ R) {e : Ev}
     (hw : ∀ ht w W, e = Ev.commit ht w W → WellShaped w W)
     (ha : (commitStack μ R).after [e] = some (.ret ())) : ShapeOK₀ μ R (commits [e]) := by
-  obtain ⟨level, rest, W, hc, he⟩ := Sound.commitStack_after_ret ha
+  obtain ⟨level, rest, W, hc, he⟩ := Pcs.Whir.Sound.commitStack_after_ret ha
   obtain ⟨level', rest', F⟩ := level0Facts (shapeOK_of_admissible h)
   have heq := F.hc
   rw [hc, Option.some.injEq, List.cons.injEq] at heq
@@ -212,7 +212,7 @@ noncomputable def stackedOpeningSpec (D : NearDecoder) {μ R : ℕ} (h : Whir.Ad
     Spec (verifyStackedOpening μ R claims)
       (fun h ↦ h = h₀ ∧ Pcs.Pooled μ R (thr0Of μ R) claims Bad (commits h))
       (fun _ h ↦ Pcs.ExtractsGood (descentExt D) μ R (thr0Of μ R) claims Bad h₀ h) εmsg
-      (EndToEnd.Sound.eBatchOf claims.length (listMax₀ μ R)) 0 :=
+      (Pcs.eBatchOf claims.length (listMax₀ μ R)) 0 :=
   ((Spec.atStart h₀ ((deployedStackedSpec h claims hcl Bad).mono
       (Pre' := fun h ↦ h = h₀ ∧ Pcs.Pooled μ R (thr0Of μ R) claims Bad (commits h))
       (fun _ hp ↦ stackedPre_of_pooled hp.2) (fun _ _ hg ↦ hg) le_rfl le_rfl le_rfl)).bind

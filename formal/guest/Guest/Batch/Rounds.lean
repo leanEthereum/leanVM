@@ -79,7 +79,7 @@ theorem rounds_sound {n : ℕ} {f : List E → E} {rounds : List (E × E)} {clai
         simp only [roundGap, sumcheckRoundPolynomial, sub_eq_zero] at h0 h1
         rw [cubeSum_split (by simp; omega), ← h0, ← h1]
         linear_combination (-((rsSt rounds claim sp j).1 + (rounds.getD j (0, 0)).2 +
-          2 * (rounds.getD j (0, 0)).1)) * Whir.Complete.two_eq_zero_E
+          2 * (rounds.getD j (0, 0)).1)) * Iop.two_eq_zero_E
       have hg : roundGap n f rounds claim sp j (rs.getD j 0) ≠ 0 := fun h ↦ hno j hj' ⟨hne, h⟩
       rw [roundGap, sub_ne_zero, hrj j hj'] at hg
       rw [List.take_add_one, List.getElem?_eq_getElem (by omega), Option.toList_some,

@@ -26,7 +26,7 @@ claim last (`openingClaims`). Its honest prover (`compiledProver`) commits the s
 answers the OOD point with the stack's extension (`stackAt`), runs the reduction's script beside
 the verifier (`Script.alongside`) and opens the claims (`C.honestOpening`).
 
-**Knowledge soundness of the compiled IOP** is stated in WHIR's round-by-round terms (`PaperCompiledKnowledgeSound`, `Compiler/Paper.lean`), and for the IOP compiled after an announcement (`Compiler/PaperSnark.lean`). Its composed extractor (`compiledExtractor`) runs the scheme's extractor on the claims and the split of the run where the opening starts.
+**Knowledge soundness of the compiled IOP** is stated in WHIR's round-by-round terms (`WhirCompiledKnowledgeSound`, `Compiler/Whir.lean`), and for the IOP compiled after an announcement (`Compiler/SnarkIop.lean`). Its composed extractor (`compiledExtractor`) runs the scheme's extractor on the claims and the split of the run where the opening starts.
 
 **Completeness of the compiled IOP** (`CompiledComplete`): for every complete scheme
 (`PolyCommitment.Complete`), the compiled honest prover makes the compiled verifier accept for
@@ -39,11 +39,11 @@ first commitment (`OnlyRoot`), and each later oracle would need its own binding 
 polynomials committed at once are packed into one stack.
 -/
 
-open Iop Iop.EndToEnd
+open Iop
 
 @[expose] public section
 
-namespace Snark.EndToEnd.Front
+namespace Snark
 
 open LeanVM.Parameters
 
@@ -54,13 +54,12 @@ def stackAt {μ : ℕ} (q : Column μ) (z : List E) : E :=
 /-- The claim of the root's OOD sample: weight `eq(z, ·)`, value `y`. -/
 def oodClaim (z : List E) (y : E) : StackClaim := (fun x ↦ eqEval z x, y)
 
-end Snark.EndToEnd.Front
+end Snark
 
 namespace Snark
 
 open LeanVM.Parameters
-open Iop.EndToEnd.Front (firstWordC)
-open Snark.EndToEnd.Front (stackAt oodClaim)
+open Iop (firstWordC)
 open Iop.Prover (Script)
 
 /-! ## The compiled IOP -/

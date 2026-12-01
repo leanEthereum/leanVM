@@ -2,7 +2,7 @@ module
 
 public import Zkvm.EndToEnd.LeanVMRpm
 public import Zkvm.Prover.Assemble
-public import Snark.Compiler.FiatShamir.Complete
+public import Snark.Compiler.Bcs.Complete
 public import Zkvm.EndToEnd.Argument
 public import Zkvm.Statement.ExecutableProver
 public import Zkvm.Verifier.Load
@@ -197,7 +197,7 @@ theorem executableScript_isHonest : IsHonest executableScript := by
   obtain ⟨W, hW, hspec⟩ := witness?_spec hv hcap
   obtain ⟨⟨-, hw, hs, hadm, -⟩, -⟩ := childFor_trace hv hcap hρ
   have hq := m3Honest_stackOf hw hs
-  obtain ⟨b, hb, -, -, hbt⟩ := Whir.Complete.interact_of_follows chal _ _ []
+  obtain ⟨b, hb, -, -, hbt⟩ := Iop.Prover.interact_of_follows chal _ _ []
     (follows_leanVmProgram hadm hρ hq.1 _ (leanVmPhases_honest hadm hq))
   simp only [executableScript, hW]
   change VerifierProgram.interact chal

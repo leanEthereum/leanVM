@@ -300,8 +300,8 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd Iop.EndToEnd
-open Iop.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete Finset
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop LeanVM.Protocol.EndToEnd
+open Iop.Prover LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete Finset
 open Snark.Piop (multilinearEval_boolPoint child)
 
 @[expose] public section
@@ -872,7 +872,7 @@ namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open Iop.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
+open Iop.Prover LeanVM.Protocol.EndToEnd.Complete
 open Iop (Column)
 
 @[expose] public section
@@ -1170,8 +1170,8 @@ section
 
 namespace LeanVM.Prover
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Iop.Whir.Complete Finset
-open Iop.EndToEnd (boolPoint)
+open LeanVM.Parameters LeanVM.Protocol.Verifier Iop Iop.Prover Finset
+open Iop (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete (consPart formPart FormsDeg2
   multilinearEval_boolPoint_getD)
 
@@ -1468,7 +1468,7 @@ namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Finset
-open Iop.EndToEnd (boolPoint)
+open Iop (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete
 
 @[expose] public section
@@ -1503,7 +1503,7 @@ theorem weight_split (bus : BusResult) (t : Fin 6) (pre : List E) (hk : pre.leng
   rw [getD_tableWeights _ _ _ _ (by simp [tableLogs]), getD_tableLogs, preWeight]
   have hnk : nRounds s - pre.length = nRounds s - pre.length - 1 + 1 := by omega
   generalize hm : nRounds s - pre.length - 1 = m at hnk ⊢
-  have hb : (boolPoint m x).length = m := Iop.Whir.Complete.length_boolPoint m x
+  have hb : (boolPoint m x).length = m := Iop.length_boolPoint m x
   have hlen : (boolPoint m x ++ X :: pre.reverse).length = m + (pre.length + 1) := by
     simp only [List.length_append, hb, List.length_cons, List.length_reverse]
   rw [hlen, prod_range_add, prod_range_succ']
@@ -1551,7 +1551,7 @@ theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp 
     have hev : ∀ x, evalsAt prog s q t (boolPoint m x ++ X :: pre.reverse) =
         evalsAt prog s q t (boolPoint m x) := fun x ↦ by
       unfold evalsAt
-      rw [List.take_append_of_le_length (by rw [Iop.Whir.Complete.length_boolPoint]; exact hτ)]
+      rw [List.take_append_of_le_length (by rw [Iop.length_boolPoint]; exact hτ)]
     simp only [hwf, hev]
     have hsum : ∑ x ∈ range (2 ^ m), (∏ v ∈ range m, weightFactor bus.point (s.τ t) v
         ((boolPoint m x).getD v 0)) * rowPart cp fp bus t (evalsAt prog s q t (boolPoint m x)) =
@@ -1574,7 +1574,7 @@ theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp 
       simp [weightFactor, hmτ]
     have heq : ∀ x, ∏ v ∈ range m, weightFactor bus.point (s.τ t) v ((boolPoint m x).getD v 0) =
         eqEval (bus.point.take m) (boolPoint m x) := fun x ↦ by
-      rw [eqEval_eq_prod_range _ _ m hlen (Iop.Whir.Complete.length_boolPoint m x)]
+      rw [eqEval_eq_prod_range _ _ m hlen (Iop.length_boolPoint m x)]
       refine prod_congr rfl fun v hv ↦ ?_
       have hv' := mem_range.mp hv
       simp only [weightFactor, show v < s.τ t by omega, ↓reduceIte, getD_take_of_lt _ hv']
@@ -1607,8 +1607,8 @@ section
 namespace LeanVM.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Whir.Complete Finset
-open Iop.EndToEnd (boolPoint)
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front Iop.Prover Finset
+open Iop (boolPoint)
 open Snark.EndToEnd.Complete (coeffsOf hSumcheck)
 open LeanVM.Protocol.EndToEnd.Complete
 
@@ -1670,7 +1670,7 @@ theorem take_point (pre : List E) (m τ n x : ℕ) (X : E) (hm : m < τ) (hτ : 
     (hk : pre.length = n - m - 1) (hn : m < n) :
     (boolPoint m x ++ X :: pre.reverse).take τ =
       boolPoint m x ++ [X] ++ (pre.drop (n - τ)).reverse := by
-  have hb := Iop.Whir.Complete.length_boolPoint m x
+  have hb := Iop.length_boolPoint m x
   rw [List.take_append, List.take_of_length_le (by omega), hb,
     show τ - m = (τ - m - 1) + 1 by omega, List.take_succ_cons, List.take_reverse,
     show pre.length - (τ - m - 1) = n - τ by omega, List.append_assoc, List.singleton_append]
@@ -1739,7 +1739,7 @@ theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : Lis
     · rw [getD_evalsAt prog s q t _ i hi,
         take_point pre m (s.τ t) (nRounds s) x X hmτ hτn (by omega) (by omega),
         ← (hcol ⟨i, hi⟩).2 (boolPoint m x ++ [X])
-          (by simp only [List.length_append, Iop.Whir.Complete.length_boolPoint,
+          (by simp only [List.length_append, Iop.length_boolPoint,
             List.length_singleton]; omega)]
       have hsz : ((st.cols.getD t #[]).getD i #[]).size = 2 ^ (m + 1) := by
         rw [(hcol ⟨i, hi⟩).1]; congr 1; omega
@@ -2046,8 +2046,8 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace LeanVM.Prover.Enc
 
-open LeanVM.Parameters Iop.Whir Iop.Whir.Complete Pcs.Whir.Complete LeanVM.Protocol Iop Pcs
-open LeanVM.Protocol.EndToEnd Iop.EndToEnd Snark.EndToEnd LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakGkr Finset
+open LeanVM.Parameters Iop.Prover Iop Pcs.Whir.Complete LeanVM.Protocol Pcs
+open LeanVM.Protocol.EndToEnd Snark.EndToEnd LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
@@ -2279,7 +2279,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
       refine ⟨by rw [h1, hs], fun y hy ↦ ?_⟩
       have hy' : y < (eqTable z).size := by rw [size_eqTable, hz]; exact hy
       rw [h2 y (by rw [hs]; exact hy), ite_T ⟨Nat.zero_le _, by omega⟩, Nat.sub_zero,
-        getD_eqTable_eqKernel, Complete.getD_eqKernel _ _ (by rw [hz]; exact hy), hz]
+        getD_eqTable_eqKernel, Iop.getD_eqKernel _ _ (by rw [hz]; exact hy), hz]
       simp only [ClaimDesc.denote]
       rw [eqEval_comm]
     · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.ood z value).denote.1 s acc
@@ -2489,7 +2489,7 @@ namespace LeanVM.Prover
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol Iop
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Pcs.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete Snark.EndToEnd.Complete
-open Iop.Whir.Complete Pcs.Whir.Complete
+open Iop.Prover Pcs.Whir.Complete
 open Air.Flat (EnsembleWitness)
 open OracleComp
 
@@ -2805,10 +2805,10 @@ theorem layoutOk_verifierLayout {prog : LeanIsaProgram} {s : Sizes} (h : LayoutO
 /-- The stack's extension off its array is the out-of-domain claim's value. -/
 theorem mleK_stack {μ : ℕ} (q : Column μ) (z : List E) (hz : z.length = μ) :
     mleK q.values.toArray z = oodValue q z := by
-  rw [mleK_eq, Whir.Complete.multilinearEval_eq_sum μ _ z (by simp) hz, Finset.sum_range, oodValue]
+  rw [mleK_eq, Iop.multilinearEval_eq_sum μ _ z (by simp) hz, Finset.sum_range, oodValue]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   have hs : (x : ℕ) < q.values.toArray.size := by simp
-  rw [mul_comm, Whir.Complete.eqEval_comm, List.getD_eq_getElem _ _ (by simp), List.getElem_map,
+  rw [mul_comm, Iop.eqEval_comm, List.getD_eq_getElem _ _ (by simp), List.getElem_map,
     Array.getElem_toList]
   simp only [Vector.getD, Array.getD, hs, ↓reduceDIte]
   rfl

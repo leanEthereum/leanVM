@@ -18,7 +18,7 @@ On points of `μ` coordinates, a product of one affine function per coordinate (
 
 namespace LeanVM.Protocol.EndToEnd.Front
 
-open LeanVM.Parameters Iop Iop.EndToEnd Pcs
+open LeanVM.Parameters Iop Pcs
 
 @[expose] public section
 

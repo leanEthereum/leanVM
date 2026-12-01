@@ -17,7 +17,7 @@ function of the history so far. `Strategy.runFrom` is the interactive run agains
 as a function of the history, every opening answered from the committed words (`answer`);
 `Strategy.ShapedFrom` says the words it commits are well shaped, `Strategy.AcceptsFrom` that it
 wins for every choice of the remaining challenges. The compiled honest prover that follows a
-strategy through the Fiat-Shamir sponge is `Snark/FiatShamir/Compile/Prover.lean`'s.
+strategy through the Fiat-Shamir sponge is `Snark/Sponge/Prover.lean`'s.
 -/
 
 namespace Iop
