@@ -121,6 +121,11 @@ theorem all_of_TK {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {l : List
     (h : l.all (resFamT (rcTK fn.body) (constTS S fn.body) fn xc gw) = true) : l.all (resFamG fn xc gw) = true :=
   all_of_T' (tabOk_rcTK _) (tabOk_constTS _ _) h
 
+/-- `all_of_TK` with `resFamTH`'s hints from `hs`. -/
+theorem all_of_THK {fn : Fn} {xc : List ℕ} {gw : List (CCell × ℕ)} {l : List CRes} {S : ℕ} {hs : List ℕ}
+    (h : allH (resFamTH (rcTK fn.body) (constTS S fn.body) fn xc gw) hs l = true) : l.all (resFamG fn xc gw) = true :=
+  all_of_TK (all_of_allH (q := resFamTH (rcTK fn.body) (constTS S fn.body) fn xc gw) resFamTH_sound hs l h)
+
 end
 
 end LeanVM.Guest.CoreMode

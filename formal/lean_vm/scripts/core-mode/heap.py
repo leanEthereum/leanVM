@@ -380,7 +380,8 @@ def emit(out_dir, res, check=False):
     for (pack, coremod), ks in sorted(packs.items()):
         ok = HEADER(f'LeanVM.Guest.CoreMode.GenOk.«{pack}»',
                     f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
-        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapPost\npublic import LeanVM.Guest.DataLit\n'
+        ok += (f'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapPost\n'
+               f'public import LeanVM.Guest.DataLit\n'
                f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{coremod}\n'
                '\nsection\n\nset_option maxRecDepth 100000\n')
         data = ''

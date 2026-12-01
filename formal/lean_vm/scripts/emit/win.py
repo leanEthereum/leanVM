@@ -1,17 +1,17 @@
 """The verified emitter's check of a long function in windows (`Emit/Win.lean`), for `packs.py`.
 
-A function of more than `packs.MAX_FN` instructions is checked as `emitOkK2` is, but by windows of its body's top-level
-statements: each window is an equation (`Emit.WinEq`, by `kernel_rfl`) from a named state, its own sites before the
-closed rest of the sites, to the next named state with its output and table obligations, which a second check compares
-with its slice of the code and the jump table (`Emit.WinsR`, `Emit.emitOkK2_of_winsR`). The states are read off the
-Python emitter (`emit.py`) at the windows' boundaries. Nothing here is trusted: a wrong state fails the kernel's check
-of its window.
+A function of more than `packs.MAX_FN` instructions is checked as `emitOkK2CLS` is, but by windows of its body's
+top-level statements: each window is an equation (`Emit.WinEqCS`, by `kernel_rfl`) from a named state, its own sites
+before the closed rest of the sites, to the next named state with its output and table obligations, which a second
+check compares with its slice of the code and the jump table (`Emit.emitOkK2CLS_of_winsRCS`). The states are read off
+the Python emitter (`emit.py`) at the windows' boundaries. Nothing here is trusted: a wrong state fails the kernel's
+check of its window.
 
 Modules, for the one long function of a pack:
 * `Pack/<pack>/EmitD.lean`: its choices, context and states;
 * `Pack/<pack>/EmitW<i>.lean`: its windows, about `PER_MODULE` instructions a module;
-* `Pack/<pack>/EmitWin.lean`: its `emit_k2` from the windows, then `emit_ok` and `emit_cuts` as `packs.py` writes them
-  for any function."""
+* `Pack/<pack>/EmitWin.lean`: its `emit_cplLS` from the windows, then `emit_ok` and `emit_cuts` as `packs.py` writes
+  them for any function."""
 import sys
 
 import cplk as K
@@ -205,8 +205,8 @@ def texts(P, k, header, guest, sig_imports, site):
     pack = P.pack[k]
     base = 'LeanVM.Guest.Pack.«%s».' % pack
     ws = snapshots(P.prog, k)
-    # completeness rides the windows (`WinEqC`) when the function passes its checks
-    kc = P.kc(k)
+    # completeness and sharing ride the windows (`WinEqCS`); `main` is never windowed (`emitOkK2CLS`'s `false 0` below)
+    assert k != 'main', 'win.py: main is windowed'
     ns = 'namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k
     end = 'end\nend LeanVM.Guest.Fn.«%s»\n' % k
     out = {}
@@ -219,60 +219,59 @@ def texts(P, k, header, guest, sig_imports, site):
         'noncomputable def emitSites : List Emit.Site :=\n  List.flatten %s\n\n' % (
             '[' + ', '.join('emitSitesC%d' % i for i in range(len(ws) - 1)) + ', []]')
     data = re.sub(r'/-- `[^`]*`: the emitter\'s choices at its statements, in pre-order\. -/\n'
-                  r'noncomputable def emitSites : List Emit\.Site := data% \[\n.*?\]\n\n', lambda _: chunks + allc, data,
-                  count=1, flags=re.S)
+                  r'noncomputable def emitSites : List Emit\.Site := data% \[\n.*?\]\n\n', lambda _: chunks + allc,
+                  data, count=1, flags=re.S)
     assert 'emitSitesC0' in data
     d = ''.join('/-- `%s`: the emitter\'s state at statement %d, offset %d, but its sites, output and table '
                 'obligations. -/\nnoncomputable def emitL%d : Emit.St :=\n  %s\n\n' % (k, a, c, i, L)
                 for i, (a, c, L, _, _, _) in enumerate(ws) if L is not None)
-    d += ''.join('/-- `%s`: window %d\'s output, last first. -/\nnoncomputable def emitW%d : List Emit.EInstr := data%% [\n  %s]\n\n'
+    d += ''.join('/-- `%s`: window %d\'s output, last first. -/\n'
+                 'noncomputable def emitW%d : List Emit.EInstr := data%% [\n  %s]\n\n'
                  % (k, i, i, ',\n  '.join(instr(x) for x in w[4])) +
                  '/-- `%s`: window %d\'s table obligations, last first. -/\n' % (k, i) +
                  'noncomputable def emitT%d : List (ℕ × Emit.Imm) := data%% [\n  %s]\n\n'
                  % (i, ',\n  '.join('(%d, %s)' % (s, imm(m)) for s, m in w[5]))
                  for i, w in enumerate(ws[:-1]))
-    if kc:
-        ks = counts(P.prog, k, [w[0] for w in ws], P.arms.get(P.j[k]))
-        d += ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
-              'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % P.selfs(k) +
-              "/-- `%s`: its completeness data, `qOf`'s with the selectors and the tail call's next frame's cells given" % k +
-              ' (`emitQ_eq`), which each window would compute again. -/\n' +
-              'noncomputable def emitQ : Emit.CplK.Q :=\n'
-              '  { Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) with\n'
-              '    sels := nat_hex%% "%x", nx := %s }\n\n'
-              % (P.j[k], sels(P.prog.D['core'][k][1]), lst(map(str, next_cells(P.prog, k)))))
-        d += ''.join('/-- `%s`: the completeness counts at window %d. -/\n' % (k, i) +
-                     'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i]))) for i in range(len(ws)))
-        d += ('/-- `%s`: the named values at the entry. -/\n' % k +
-              'noncomputable def emitN0 : ℕ := Emit.CplK.addN emitQ 0 core.params\n\n')
-        d += ''.join('/-- `%s`: the named values at window %d. -/\n' % (k, i) +
-                     'noncomputable def emitN%d : ℕ := Emit.CplK.nmTop emitQ (Emit.seg core.body %d %d) emitN%d\n\n'
-                     % (i, ws[i - 1][0], ws[i][0], i - 1) for i in range(1, len(ws)))
-        # sharing's companion at each window (`WinEqCS`): the entry's from `ShareK.c0Of`, the others read off
-        # `sharek.py`
-        lkc = P.lkc(k)
-        D = P.prog.D
-        params, body = D['core'][k]
-        cs = S.companions(body, params, D['comp'][k]['locs'], G.choices(P.prog, k)[0], P.prog._plumbs[k]['stat'], lkc)
-        hexn = lambda n: 'nat_hex%% "%x"' % n
-        d += ('/-- `%s`: what sharing\'s companion reads of it. -/\n' % k +
-              'noncomputable def emitSQ : Emit.ShareK.SQ :=\n  Emit.ShareK.sqOf core emitChoices plumb '
-              '(fun i ↦ Check.cellOf emitLocT ⟨[], 0, i⟩) %d\n\n' % lkc +
-              '/-- `%s`: sharing\'s companion at the entry. -/\n' % k +
-              'noncomputable def emitS0 : Emit.ShareK.SC := Emit.ShareK.c0Of emitSQ (Check.cellOf emitLocT) core\n\n')
-        d += ''.join('/-- `%s`: sharing\'s companion at window %d. -/\n' % (k, i) +
-                     'noncomputable def emitS%d : Emit.ShareK.SC :=\n  ⟨%s,\n    %s,\n    data%% %s, true, false⟩\n\n'
-                     % (i, hexn(cs[ws[i][0]][0]), hexn(cs[ws[i][0]][1]),
-                        trie(cs[ws[i][0]][2], lambda l: lst('(%d, %d)' % e for e in l)))
-                     for i in range(1, len(ws)))
+    ks = counts(P.prog, k, [w[0] for w in ws], P.arms.get(P.j[k]))
+    d += ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
+          'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % P.selfs(k) +
+          "/-- `%s`: its completeness data, `qOf`'s with the selectors and the tail call's next frame's cells "
+          'given (`emitQ_eq`), which each window would compute again. -/\n' % k +
+          'noncomputable def emitQ : Emit.CplK.Q :=\n'
+          '  { Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) with\n'
+          '    sels := nat_hex%% "%x", nx := %s }\n\n'
+          % (P.j[k], sels(P.prog.D['core'][k][1]), lst(map(str, next_cells(P.prog, k)))))
+    d += ''.join('/-- `%s`: the completeness counts at window %d. -/\n' % (k, i) +
+                 'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i]))) for i in range(len(ws)))
+    d += ('/-- `%s`: the named values at the entry. -/\n' % k +
+          'noncomputable def emitN0 : ℕ := Emit.CplK.addN emitQ 0 core.params\n\n')
+    d += ''.join('/-- `%s`: the named values at window %d. -/\n' % (k, i) +
+                 'noncomputable def emitN%d : ℕ := Emit.CplK.nmTop emitQ (Emit.seg core.body %d %d) emitN%d\n\n'
+                 % (i, ws[i - 1][0], ws[i][0], i - 1) for i in range(1, len(ws)))
+    # sharing's companion at each window (`WinEqCS`): the entry's from `ShareK.c0Of`, the others read off `sharek.py`
+    lkc = P.lkc(k)
+    D = P.prog.D
+    params, body = D['core'][k]
+    cs = S.companions(body, params, D['comp'][k]['locs'], G.choices(P.prog, k)[0], P.prog._plumbs[k]['stat'], lkc)
+    hexn = lambda n: 'nat_hex%% "%x"' % n
+    d += ('/-- `%s`: what sharing\'s companion reads of it. -/\n' % k +
+          'noncomputable def emitSQ : Emit.ShareK.SQ :=\n  Emit.ShareK.sqOf core emitChoices plumb '
+          '(fun i ↦ Check.cellOf emitLocT ⟨[], 0, i⟩) %d\n\n' % lkc +
+          '/-- `%s`: sharing\'s companion at the entry. -/\n' % k +
+          'noncomputable def emitS0 : Emit.ShareK.SC := Emit.ShareK.c0Of emitSQ (Check.cellOf emitLocT) core\n\n')
+    d += ''.join('/-- `%s`: sharing\'s companion at window %d. -/\n' % (k, i) +
+                 'noncomputable def emitS%d : Emit.ShareK.SC :=\n  ⟨%s,\n    %s,\n    data%% %s, true, false⟩\n\n'
+                 % (i, hexn(cs[ws[i][0]][0]), hexn(cs[ws[i][0]][1]),
+                    trie(cs[ws[i][0]][2], lambda l: lst('(%d, %d)' % e for e in l)))
+                 for i in range(1, len(ws)))
     out[os.path.join(guest, 'Pack', pack, 'EmitD.lean')] = (
         header(base + 'EmitD', 'The verified emitter\'s choices, context and windows of `%s`.' % k) +
-        'public import LeanVM.Guest.Emit.%s\npublic import LeanVM.Guest.Emit.Fast\npublic import LeanVM.Guest.Data.Pows\n'
-        % ('WinC' if kc else 'Win') +
-        ('public import LeanVM.Guest.Data.CplArms\n' if kc else '') +
-        ('public import LeanVM.Guest.Emit.WinS\n' if kc else '') +
+        'public import LeanVM.Guest.Emit.%s\npublic import LeanVM.Guest.Emit.Fast\npublic import '
+        'LeanVM.Guest.Data.Pows\n'
+        % 'WinC' +
+        'public import LeanVM.Guest.Data.CplArms\npublic import LeanVM.Guest.Emit.WinS\n' +
         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + 'public import %s\n' % P.core[k] +
-        'meta import LeanVM.Guest.DataLit\n' + ('meta import LeanVM.Guest.Packed.NatLit\n' if kc else '') +
+        'meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.Packed.NatLit\n' +
         '\nset_option maxRecDepth 100000\n\n' + ns + data + d + end)
     # the windows, in modules of about `PER_MODULE` instructions
     cl = 'Check.cellOf emitLocT'
@@ -294,15 +293,14 @@ def texts(P, k, header, guest, sig_imports, site):
         mods.append(cur)
     for m, idx in enumerate(mods):
         thms = ''.join(
-            '/-- `%s`: its window %d, statements %d to %d, offsets %d to %d. -/\n' % (k, i, ws[i][0], ws[i + 1][0], ws[i][1], ws[i + 1][1]) +
-            (('theorem emit_w%d : Emit.WinEqCS emitCtx (%s) emitChoices.fs core.params.length emitQ emitSQ\n'
-              '    (Emit.seg core.body %d %d) %s emitK%d emitN%d emitS%d emitSitesC%d\n    (List.flatten %s) emitL%d emitK%d '
-              'emitN%d emitS%d emitW%d emitT%d := by\n  unfold Emit.WinEqCS\n'
-              '  rw [← Emit.walkPH.kc_eq, ← Emit.CplK.hooks.kc_eq, ← Emit.ShareK.hooks.kc_eq]\n  kernel_rfl\n\n'
-              % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, i, i, i, rest(i), i + 1, i + 1, i + 1, i + 1, i, i)) if kc else
-             ('theorem emit_w%d : Emit.WinEq emitCtx (%s) emitChoices.fs core.params.length\n'
-              '    (Emit.seg core.body %d %d) %s emitSitesC%d\n    (List.flatten %s) emitL%d emitW%d emitT%d := by\n'
-              '  unfold Emit.WinEq\n  rw [← Emit.walkP.kc_eq]\n  kernel_rfl\n\n' % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, rest(i), i + 1, i, i))) +
+            '/-- `%s`: its window %d, statements %d to %d, offsets %d to %d. -/\n'
+            % (k, i, ws[i][0], ws[i + 1][0], ws[i][1], ws[i + 1][1]) +
+            ('theorem emit_w%d : Emit.WinEqCS emitCtx (%s) emitChoices.fs core.params.length emitQ emitSQ\n'
+             '    (Emit.seg core.body %d %d) %s emitK%d emitN%d emitS%d emitSitesC%d\n    (List.flatten %s) emitL%d '
+             'emitK%d '
+             'emitN%d emitS%d emitW%d emitT%d := by\n  unfold Emit.WinEqCS\n'
+             '  rw [← Emit.walkPH.kc_eq, ← Emit.CplK.hooks.kc_eq, ← Emit.ShareK.hooks.kc_eq]\n  kernel_rfl\n\n'
+             % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, i, i, i, rest(i), i + 1, i + 1, i + 1, i + 1, i, i)) +
             '/-- `%s`: window %d\'s output is the code, its table obligations hold. -/\n' % (k, i) +
             'theorem emit_c%d : (Emit.lockstepK emitCtx (Bridge.slice code.chunks %s %s) (Emit.revK emitW%d []) &&\n'
             '    Emit.tblOkK emitCtx Data.jtTrie emitT%d && Bridge.sliceOk code.chunks %s %s) = true := by\n'
@@ -322,50 +320,30 @@ def texts(P, k, header, guest, sig_imports, site):
         'emitT%d' % i if i < len(ws) - 1 else '[]')) for i, (a, c, *_) in enumerate(ws) if i > 0]
     loc_ok = ('/-- `%s`: the values\' cells\' trie holds its choices\' cells. -/\n' % k +
               'theorem emitLocT_ok : Emit.locOk emitLocT emitChoices.locs = true := by\n  decide +kernel\n\n')
-    if kc:
-        wl = lst('((%s, emitK%d, emitN%d), emitS%d)' % (e, i, i, i) for i, e in ents)
-        win = (loc_ok +
-               "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
-               'theorem emitQ_eq : emitQ =\n'
-               '    Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) := by\n'
-               '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq]\n  kernel_rfl\n\n' % P.j[k] +
-               '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass, from its '
-               'windows. -/\n' % k +
-               'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
-               '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT\n'
-               '    false 0 %d = true :=\n' % (P.sigs(k), P.j[k], P.lkc(k)) +
-               '  Emit.emitOkK2CLS_of_winsRCS (C := code.chunks) (T := emitLocT) (ch0 := emitSitesC0) (W0 := emitW0)\n'
-               '    (T0 := emitT0) (ws := %s)\n' % wl +
-               '    emitQ_eq rfl emitLocT_ok (List.isEmpty_iff.mp (by decide +kernel)) rfl\n    %s\n' % chain(0) +
-               '    rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl\n\n' +
-               '/-- `%s`: completeness\'s checks, from `emit_cplLS`. -/\n' % k +
-               'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'
-               '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT =\n'
-               '      true :=\n' % (P.sigs(k), P.j[k]) +
-               '  Emit.ShareK.emitOkK2CL_of_CLS emit_cplLS\n\n' +
-               '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
-               'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
-               '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true :=\n'
-               '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (P.sigs(k), P.j[k]) +
-               '/-- `%s`: the pack\'s check, from completeness\'s run. -/\n' % k +
-               'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code true\n'
-               '    (cert.withPows Data.powTree) %s = true := (Emit.emitOkK2C_spec emit_cpl).1\n\n' % P.sigs(k) +
-               P.ok_text(k))
-    else:
-        wl = lst(e for _, e in ents)
-        win = (loc_ok +
-           '/-- `%s`: the pack\'s check, from its windows. -/\n' % k +
-           'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code false\n'
-           '    (cert.withPows Data.powTree) %s = true :=\n' % P.sigs(k) +
-           '  Emit.emitOkK2_of_L rfl (Emit.emitOkK2_of_winsR (C := code.chunks) (T := emitLocT) (ch0 := emitSitesC0)\n'
-           '    (W0 := emitW0) (T0 := emitT0) (ws := %s)\n' % wl +
-           '    rfl emitLocT_ok (List.isEmpty_iff.mp (by decide +kernel)) rfl\n    %s\n' % chain(0) +
-           '    rfl (by decide +kernel) (by decide +kernel) (by decide +kernel))\n\n' +
+    wl = lst('((%s, emitK%d, emitN%d), emitS%d)' % (e, i, i, i) for i, e in ents)
+    win = (loc_ok +
+           "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
+           'theorem emitQ_eq : emitQ =\n'
+           '    Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) := by\n'
+           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq]\n  kernel_rfl\n\n' % P.j[k] +
+           '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass, from its '
+           'windows. -/\n' % k +
+           'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
+           '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT\n'
+           '    false 0 %d = true :=\n' % (P.sigs(k), P.j[k], lkc) +
+           '  Emit.emitOkK2CLS_of_winsRCS (C := code.chunks) (T := emitLocT) (ch0 := emitSitesC0) (W0 := emitW0)\n'
+           '    (T0 := emitT0) (ws := %s)\n' % wl +
+           '    emitQ_eq rfl emitLocT_ok (List.isEmpty_iff.mp (by decide +kernel)) rfl\n    %s\n' % chain(0) +
+           '    rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl\n\n' +
+           P.cpl_tail(k) +
            P.ok_text(k))
     mod = base + 'EmitWin'
     out[os.path.join(guest, 'Pack', pack, 'EmitWin.lean')] = (
         header(mod, 'The verified emitter\'s check of `%s`, from its windows.' % k) +
-        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\n' +
-        ('public import LeanVM.Guest.Data.CplArms\n' if kc else '') + sig_imports([k]) + ''.join('public import %sEmitW%d\n' % (base, m) for m in range(len(mods))) +
-        'meta import LeanVM.Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' + ns + win + end)
+        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.CheckStatic\npublic import '
+        'LeanVM.Guest.CheckView\n' +
+        'public import LeanVM.Guest.Data.CplArms\n' + sig_imports([k]) +
+        ''.join('public import %sEmitW%d\n' % (base, m) for m in range(len(mods))) +
+        'meta import LeanVM.Guest.KernelRfl\n\nset_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
+        ns + win + end)
     return out, mod

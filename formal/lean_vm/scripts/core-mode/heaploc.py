@@ -2554,8 +2554,13 @@ def ldef(name, typ, text):
     return W.ldef(name, typ, text)
 
 
+# the walks that kept their unused rows because the walk without them failed (`walk`)
+FALLBACKS = []
+
+
 def walk(H, sigOf, params, body):
-    """The walk, then again without the values' rows no item cites (`Gen.kept`), if that walk goes through."""
+    """The walk, then again without the values' rows no item cites (`Gen.kept`), if that walk goes through; else the
+    first walk, noted in `FALLBACKS`."""
     g = Gen(H, sigOf, params, body)
     g.run(body)
     keep = g.kept()
@@ -2564,7 +2569,8 @@ def walk(H, sigOf, params, body):
     g2 = Gen(H, sigOf, params, body, keep)
     try:
         g2.run(body)
-    except (Unsup, C.Fail):
+    except (Unsup, C.Fail) as e:
+        FALLBACKS.append(type(e).__name__)
         return g
     return g2
 
@@ -2650,6 +2656,9 @@ def main():
         gs = {genfiles.pack_group(po[k][0]) for k in only if k in po}
         only = {k for k, (pack, _) in po.items() if genfiles.pack_group(pack) in gs}
     fns, why = collect(only)
+    if FALLBACKS:
+        print(f'heaploc: {len(FALLBACKS)} walks kept their unused rows ({", ".join(sorted(set(FALLBACKS)))})',
+              file=sys.stderr)
     files = files_of(fns)
     existing = [] if only else [os.path.join(dp, f) for dp, _, fs in os.walk(OUT) for f in fs]
     stale = genfiles.sync(files, existing, check)

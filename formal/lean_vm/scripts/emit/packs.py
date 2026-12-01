@@ -220,12 +220,14 @@ class Packs:
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, fs, %d⟩\n\n' % fp0 +
                 '/-- `%s`: its values\' cells as a trie (`Emit.locOk`). -/\n' % k +
-                'noncomputable def emitLocT : Exec.Trie ℕ := data%% %s\n\n' % trie(dict(enumerate(D['comp'][k]['locs']))) +
+                'noncomputable def emitLocT : Exec.Trie ℕ := data%% %s\n\n'
+                % trie(dict(enumerate(D['comp'][k]['locs']))) +
                 '/-- `%s`: its context. -/\n' % k +
-                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, cert.sem, cert.mem,\n'
+                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, '
+                'cert.sem, cert.mem,\n'
                 '    cert.cuts.filter Emit.cutKnows, data%% %s, cert.post, data%% %s, data%% %s, data%% %s⟩\n\n' % (
-                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst(str(G.BD.fn_id(f)) for f in X.loops),
-                    csem, cbnd(X.cpre), cbnd(X.cpost), cmem))
+                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base,
+                    lst(str(G.BD.fn_id(f)) for f in X.loops), csem, cbnd(X.cpre), cbnd(X.cpost), cmem))
 
     def sigs(self, k):
         """Function `k`'s certificate's callees' signatures, as the packs name them."""
@@ -234,16 +236,6 @@ class Packs:
     def sig_imports(self, ks):
         return ''.join('public import %s\n' % m for m in sorted(set(
             self.sigmod[self.order[i - 1]] for k in ks for i in self.cidx.get(k, []))))
-
-    def cpl_text(self, k):
-        """Function `k`'s `emit_cpl`: `emitOkK2`'s checks, completeness's and sharing's, from one run."""
-        return ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
-                'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
-                self.share_text(k) +
-                '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
-                'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
-                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true :=\n'
-                '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (self.sigs(k), self.j[k]))
 
     # sharing on the emitter (`Emit.emitOkK2CLS`, `Emit/ShareKLink.lean`): every function decides sharing in the same
     # run as completeness, a windowed one in its windows (`win.py`)
@@ -273,19 +265,34 @@ class Packs:
         return sum(1 << c for c in set(d for d, _, _ in elided & emitted))
 
     def share_text(self, k):
-        """Function `k`'s `emit_cplLS`: completeness's and sharing's checks in one run, and `emit_cplL` from it."""
+        """Function `k`'s `emit_cplLS`: completeness's and sharing's checks in one run."""
         main = k == 'main'
         return (('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass. -/\n' % k +
                 'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
-                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT\n'
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs '
+                'emitLocT\n'
                 '    %s %s %d = true := by\n'
-                '  rw [← Emit.emitOkK2CLS.kc_eq]\n  decide +kernel\n\n' % (self.sigs(k), self.j[k], 'true' if main else 'false',
-                                          'Data.mainCells' if main else '0', self.lkc(k)) +
-                '/-- `%s`: completeness\'s checks, from `emit_cplLS`. -/\n' % k +
+                '  rw [← Emit.emitOkK2CLS.kc_eq]\n  decide +kernel\n\n'
+                % (self.sigs(k), self.j[k], 'true' if main else 'false', 'Data.mainCells' if main else '0',
+                   self.lkc(k)))
+
+    def cpl_tail(self, k):
+        """Function `k`'s `emit_cplL`, `emit_cpl` and `emit_k2` from its `emit_cplLS`."""
+        sigs, j = self.sigs(k), self.j[k]
+        return ('/-- `%s`: completeness\'s checks, from `emit_cplLS`. -/\n' % k +
                 'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'
-                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT = true :=\n'
-                '  Emit.ShareK.emitOkK2CL_of_CLS emit_cplLS\n\n' % (self.sigs(k), self.j[k]))
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs '
+                'emitLocT = true :=\n'
+                '  Emit.ShareK.emitOkK2CL_of_CLS emit_cplLS\n\n' % (sigs, j) +
+                '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
+                'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = '
+                'true :=\n'
+                '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (sigs, j) +
+                '/-- `%s`: the pack\'s check, from completeness\'s run. -/\n' % k +
+                'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code true\n'
+                '    (cert.withPows Data.powTree) %s = true := (Emit.emitOkK2C_spec emit_cpl).1\n\n' % sigs)
 
     def share_glue(self, k):
         """Function `k`'s sharing facts from its pack's `emit_cplLS` (`ShareK.shareOk_of_emitOkK2CLS`)."""
@@ -299,22 +306,10 @@ class Packs:
                 '    (by rw [core%d, plumbEq%d]; exact Fn.«%s».emit_cplLS)\n\n' % (j, j, k))
 
     def fn_text(self, k):
-        kc = self.kc(k)
         return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
-                (self.cpl_text(k) if kc else '') +
-                ('/-- `%s`: the pack\'s check, from completeness\'s run. -/\n' % k +
-                 'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code true\n'
-                 '    (cert.withPows Data.powTree) %s = true := (Emit.emitOkK2C_spec emit_cpl).1\n\n' % self.sigs(k)
-                 if kc else
-                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
-                 '/-- `%s`: the pack\'s check, in one run of the walk. -/\n' % k +
-                 'theorem emit_k2L : Emit.emitOkK2L emitCtx Data.jtTrie core emitChoices code.code false\n'
-                 '    (cert.withPows Data.powTree) %s emitLocT = true := by\n  rw [← Emit.emitOkK2L.kc_eq]\n  decide +kernel\n\n'
-                 % self.sigs(k) +
-                 '/-- `%s`: `emit_k2L` on the cells\' trie `mkT` builds. -/\n' % k +
-                 'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code false\n'
-                 '    (cert.withPows Data.powTree) %s = true := Emit.emitOkK2_of_L rfl emit_k2L\n\n' % self.sigs(k)) +
-                self.ok_text(k) + 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
+                '/-- `%s`: its callees\' self cells, by name. -/\n' % k +
+                'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
+                self.share_text(k) + self.cpl_tail(k) + self.ok_text(k) + 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
 
     def ok_text(self, k):
         """Function `k`'s `emit_ok` and `emit_cuts`, from its `emit_k2`."""
@@ -335,6 +330,10 @@ class Packs:
         D = self.prog.D
         on = [k for k in self.order if self.on(k)]
         onset = set(on)
+        # every function is checked on the verified emitter, completeness and sharing included
+        off = [k for k in self.order if k not in onset or not self.kc(k)]
+        if off:
+            raise SystemExit('packs.py: off the verified emitter (soundness or completeness): %s' % ', '.join(off))
         out = {}
         mod_of = {}
         bypack = {}
@@ -358,11 +357,11 @@ class Packs:
             for m, ks in enumerate(groups):
                 mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.Fast\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n' +
-                        ('public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
-                         if any(self.kc(k) for k in ks) else '') +
-                        ('public import LeanVM.Guest.Emit.ShareK\npublic import LeanVM.Guest.Data.FrameSizes\n'
-                         if any(self.kc(k) for k in ks) else '') +
+                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.Fast\n'
+                        'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\n'
+                        'public import LeanVM.Guest.Data.Pows\n' +
+                        'public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
+                        'public import LeanVM.Guest.Emit.ShareK\npublic import LeanVM.Guest.Data.FrameSizes\n' +
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
@@ -394,18 +393,19 @@ class Packs:
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
                          '  emitAt_of (ss := %s)\n' % sigs +
                          '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s %s (by rw [cert%d]; try rfl)\n'
-                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; try rfl))\n'
+                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; '
+                         'try rfl))\n'
                          '      (by rw [cert%d]; try rfl))\n'
                          % (j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)', j, j, j, j, j) +
                          '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
                          '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
                          '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n' % j +
                          '    (by rw [core%d]; exact Fn.«%s».emit_cuts)\n\n' % (j, k) +
-                         (self.cpl_glue(k) if self.kc(k) else '') + (self.share_glue(k) if self.kc(k) else ''))
+                         self.cpl_glue(k) + self.share_glue(k))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
                     'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.CplGlue\n' +
-                    ('public import LeanVM.Guest.Emit.ShareKLink\n' if any(self.kc(k) for k in ks) else '') +
+                    'public import LeanVM.Guest.Emit.ShareKLink\n' +
                     ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
                     '\nset_option maxRecDepth 100000\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
@@ -441,11 +441,6 @@ class Packs:
                              for b in range(nb))
             return blocks, '  have h2 : j < %d := h2\n  %s' % (n + 1, top(0, nb))
 
-        cpl = set(k for k in on if self.kc(k))
-        off = [k for k in self.order if k not in cpl]
-        if off:
-            raise SystemExit('packs.py: off the verified emitter (soundness or completeness): %s' % ', '.join(off))
-
         def sound(j):
             return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
 
@@ -461,8 +456,9 @@ class Packs:
             return 'Glue.shareOk%d' % j
         hb, ht = split('shareOf', 'B2C.ShareOk', share, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
-        return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks, the completeness and the sharing facts of every compiled function, '
-                       'from the verified emitter\'s checks.') +
+        return (header('LeanVM.Guest.Emit.All',
+                       '`RunSound`, the windows\' static checks, the completeness and the sharing facts of '
+                       'every compiled function, from the verified emitter\'s checks.') +
                 'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'

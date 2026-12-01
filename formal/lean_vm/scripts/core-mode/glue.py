@@ -39,11 +39,13 @@ ADV_S = 32
 def drop_module(n):
     """`CoreMode.AdvDrop.d<b>`: the advice list from block `b` on, its block's entries then the next block's drop."""
     out = [header('LeanVM.Guest.CoreMode.GlueA.Drop', 'The advice list by blocks, each block\'s entries named.'),
-           'public import Statement.Data.AdviceHints\nimport all Statement.Data.AdviceHints\nmeta import LeanVM.Guest.KernelRfl\n',
+           'public import Statement.Data.AdviceHints\nimport all Statement.Data.AdviceHints\nmeta import '
+           'LeanVM.Guest.KernelRfl\n',
            '\nnamespace LeanVM.Guest.CoreMode.AdvDrop\n\npublic section\n\n']
     for b in range((n + ADV_S - 1) // ADV_S):
         ents = ''.join(f'Data.adviceFn{j} :: ' for j in range(ADV_S * b, min(n, ADV_S * (b + 1))))
-        out.append(f'theorem d{b} : Data.adviceFns.drop {ADV_S * b} =\n    {ents}Data.adviceFns.drop {ADV_S * (b + 1)} := by\n'
+        out.append(f'theorem d{b} : Data.adviceFns.drop {ADV_S * b} =\n'
+                   f'    {ents}Data.adviceFns.drop {ADV_S * (b + 1)} := by\n'
                    '  kernel_rfl\n')
     out.append('\nend\n\nend LeanVM.Guest.CoreMode.AdvDrop\n')
     return ''.join(out)

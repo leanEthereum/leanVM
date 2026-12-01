@@ -488,11 +488,6 @@ def cpl_arms():
             for i, r in enumerate(rows) if r != '[]'}
 
 
-def arms_of():
-    """The functions with separately counted arms (`Data.cplArms`), by index."""
-    return set(cpl_arms())
-
-
 def main(argv):
     only = argv[argv.index('--only') + 1:] if '--only' in argv else None
     prog = G.Prog(G.load())
