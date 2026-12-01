@@ -50,8 +50,8 @@ evaluations (`committedWordC`), runs the scheme's extractor on the cut's data an
 
 **Knowledge soundness** (`GenericKnowledgeSound`). For a sound scheme with a final query of error
 `δ` (`OpeningCut.Sound`) and a SNARK-ready IOP whose reductions are round-by-round knowledge sound
-with error `ε ≥ C.err` (`SnarkPiop.Sound`), a seeding with IV preimages of at most `2^37 + 9`
-bytes, and programs of cost `n` quarters of a call (`Resources`), an adversary of `Q` queries to
+with error `ε ≥ C.err` (`SnarkPiop.Sound`), a valid seeding (`Seeding.Valid`: the IV's preimage and the public digest name the statement, and the preimage has at most `2^37 + 9`
+bytes), and programs of cost `n` quarters of a call (`Resources`), an adversary of `Q` queries to
 `π` and `π⁻¹` makes the verifier accept while the extractor returns no witness of the relation
 with probability at most (`fsKnowledgeError ε δ n Q`)
 `(Q + V)·(ε + 5(Q + V)/2^256) + δ + V·(n/2)/2^256 + (Q + V·2^30)²/2^508`, with
@@ -66,7 +66,7 @@ with probability at most (`fsKnowledgeError ε δ n Q`)
   functions, for the adversary's `Q` calls and the verifier's at most `V·2^30` permutation calls
   (every hash input of at most `2^37 + 9` bytes, every commitment at most `128` words wide).
 
-**Completeness** (`GenericComplete`). For every argument whose program reads first, of cost `n`,
+**Completeness** (`GenericComplete`). For every argument with a valid seeding whose program reads first, of cost `n`,
 grinding at most `bits ≤ 64` bits, every script that wins the interactive run of the program for
 every choice of the challenges (`VerifierProgram.AlwaysAccepts`), compiled with a fuel of at most
 `2^64` nonces per proof of work, is rejected with probability at most
@@ -90,17 +90,21 @@ open Common (RandomPermutationOracles OracleQueryLog queryPermutation)
 /-! ## The argument -/
 
 /-- **The seeding of the sponge from a statement**: the IV is Keccak-256 of `ivPreimage x`, the
-seed the permutation of the IV and `publicDigest x` (`seedInput`). The pair names the statement,
-and the preimage has at most `2^37 + 9` bytes (`2^30` blocks). -/
+seed the permutation of the IV and `publicDigest x` (`seedInput`). -/
 structure Seeding (X : Type) where
   /-- The bytes hashed to the IV. -/
   ivPreimage : X → Bytes
   /-- The digest absorbed beside the IV. -/
   publicDigest : X → Digest256
+
+/-- **A valid seeding**: the preimage and the digest name the statement, and the preimage has at
+most `2^37 + 9` bytes (`2^30` blocks). The generic theorems assume it. -/
+structure Seeding.Valid {X : Type} (σ : Seeding X) : Prop where
   /-- The preimage and the digest name the statement. -/
-  injective : ∀ x x', ivPreimage x = ivPreimage x' → publicDigest x = publicDigest x' → x = x'
+  injective : ∀ x x', σ.ivPreimage x = σ.ivPreimage x' → σ.publicDigest x = σ.publicDigest x' →
+    x = x'
   /-- The preimage has at most `2^37 + 9` bytes. -/
-  short : ∀ x, (ivPreimage x).length ≤ 2 ^ 37 + 9
+  short : ∀ x, (σ.ivPreimage x).length ≤ 2 ^ 37 + 9
 
 /-- The seed of `x` over the permutation `π`. -/
 def Seeding.seedWith {X : Type} (σ : Seeding X) {m : Type → Type} [Monad m]
@@ -350,21 +354,22 @@ end SnarkPiop
 
 /-- **The Fiat-Shamir SNARK of a polynomial IOP is knowledge sound** in the random-permutation
 model, for its straight-line extractor: for a sound scheme `C` whose opening's cut leaves a final
-query of error `δ`, an IOP SNARK-ready for `C` with error `ε ≥ C.err`, and programs of cost `n`
-grinding at most `64` bits, an adversary of `Q` queries breaks it with probability at most
-`fsKnowledgeError ε δ n Q`. -/
+query of error `δ`, an IOP SNARK-ready for `C` with error `ε ≥ C.err` and a valid seeding, and
+programs of cost `n` grinding at most `64` bits, an adversary of `Q` queries breaks it with
+probability at most `fsKnowledgeError ε δ n Q`. -/
 def GenericKnowledgeSound : Prop :=
   ∀ (C : PolyCommitment) (K : OpeningCut C) (S : SnarkPiop) (ε δ : ENNReal) (height n : ℕ),
-    C.Sound → K.Sound δ → C.err ≤ ε → S.Sound C ε →
+    C.Sound → K.Sound δ → C.err ≤ ε → S.Sound C ε → S.seeding.Valid →
     (∀ x, Resources (S.program C x) height n 64) →
     (S.argument C).KnowledgeSound S.Relation (S.extractor K) (fsKnowledgeError ε δ n)
 
-/-- **Fiat-Shamir compilation keeps perfect interactive completeness**: for every argument whose
-program reads first, of cost `n` and grinding at most `bits ≤ 64` bits, every script that always
-wins the program's interactive run, compiled with at most `2^64` nonces per proof of work, is
-rejected with probability at most `fsCompletenessError height n bits fuel`. -/
+/-- **Fiat-Shamir compilation keeps perfect interactive completeness**: for every argument with a
+valid seeding whose program reads first, of cost `n` and grinding at most `bits ≤ 64` bits, every
+script that always wins the program's interactive run, compiled with at most `2^64` nonces per
+proof of work, is rejected with probability at most `fsCompletenessError height n bits fuel`. -/
 def GenericComplete : Prop :=
-  ∀ (A : Argument) (height n bits : ℕ), bits ≤ 64 → ∀ x, (∃ k, A.program x = .read k) →
+  ∀ (A : Argument) (height n bits : ℕ), bits ≤ 64 → A.seeding.Valid → ∀ x,
+    (∃ k, A.program x = .read k) →
     Resources (A.program x) height n bits → ∀ script : Script Unit,
     (A.program x).AlwaysAccepts script → ∀ fuel ≤ 2 ^ 64,
     Pr{let v ← A.completenessExperiment script x fuel}[v = false] ≤

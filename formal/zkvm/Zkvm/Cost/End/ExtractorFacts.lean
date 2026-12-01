@@ -134,7 +134,9 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
     (h : Accepts prog input π) :
     ∃ L lm rows, buildLayoutLite (bytecodeWords prog) lm rows = some L ∧
       CostMachine.announcedStackLog prog π = L.stackLog := by
-  unfold Accepts leanVmVerifier verifyWith runProof at h
+  change true ∈ support (verifyWith Common.queryPermutation (bytecodeWords prog)
+    (publicInputDigest input) π) at h
+  unfold verifyWith runProof at h
   rw [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
   rw [mem_support_bind_iff] at h
@@ -163,7 +165,7 @@ theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ
 
 /-- An extracted execution's memory is below the announced stack. -/
 theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
-    {π : Proof} {t : Execution prog} (ht : transcriptExtractor prog input T π = some t) :
+    {π : Proof} {t : Execution prog} (ht : transcriptExtractor (prog, input) T π = some t) :
     t.logMemorySize < CostMachine.announcedStackLog prog π := by
   change extractL prog input (permutationQueries T) π = some t at ht
   rw [← Direct.extractF_eq] at ht
@@ -187,15 +189,15 @@ theorem extractorProgram_spec (prog : LeanIsaProgram) (input : PublicInput) (T :
     (π : Proof) :
     RunsBodyS extractorProgram 0 Dict.empty
       [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
-      (encodeValue (extractorOutput (transcriptExtractor prog input T π)))
+      (encodeValue (extractorOutput (transcriptExtractor (prog, input) T π)))
       (extractorFlatD Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).1
       (extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray) := by
   have e : (extractorFlatD Dict.empty
       (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
-        extractorOutput (transcriptExtractor prog input T π) := by
+        extractorOutput (transcriptExtractor (prog, input) T π) := by
     rw [extractorFlatD_encode]
-    cases transcriptExtractor prog input T π <;> rfl
+    cases transcriptExtractor (prog, input) T π <;> rfl
   rw [← e]
   exact extractorProgram_runs _
 

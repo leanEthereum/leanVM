@@ -38,7 +38,8 @@ def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :
 
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of
-`LeanVm.lean`, the adversary, querying `π` and `π⁻¹`, outputs a proof. The event: the verifier
+leanVM's argument (`Snark.Argument.knowledgeExperiment` of `leanVmArgument`, `LeanVm.lean`), the
+adversary, querying `π` and `π⁻¹`, outputs a statement and a proof. The event: the verifier
 accepts it as a proof of the guest program on the digest, under the deployed seed, of a statement
 `statement` whose deferred claim holds of the guest program's bytecode
 (`BytecodeClaim.HoldsWithShape`, as the deployed outer verifier checks by recomputing it), and yet
@@ -51,18 +52,18 @@ decoding that explains `statement` (`ExplainsStatement`). It composes `Knowledge
 collisions are of the deployed Keccak-256. -/
 def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) : Prop :=
-  ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
+  ∀ (adversary : Snark.Adversary leanVmArgument.Statement) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
-    Pr{let outcome ← knowledgeSoundnessExperiment adversary}[∃ statement : NodeStatement,
-      outcome.accepted ∧ outcome.program = Guest.guestProgram ∧
-      publicInputDigest outcome.input =
+    Pr{let outcome ← leanVmArgument.knowledgeExperiment adversary}[∃ statement : NodeStatement,
+      outcome.accepted ∧ outcome.statement.1 = Guest.guestProgram ∧
+      publicInputDigest outcome.statement.2 =
         statementDigest (deployedSeed Guest.guestProgram) statement ∧
       statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ execution, ∃ decoding : Decoding,
-        extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
+        extractor outcome.statement outcome.transcript outcome.proof = some execution ∧
         CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
+          (CostMachine.encodeGuestWitnessDecoderInput outcome.statement.1 execution) =
             some (CostMachine.encode decoding) ∧
         ExplainsStatement statement decoding] ≤
       knowledgeSoundnessBound Q

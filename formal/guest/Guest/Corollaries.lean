@@ -26,7 +26,7 @@ theorem Guest.corollaries_of_theorems
   aggregateSound := by
     intro A Q hA
     refine le_trans (prEvent_mono _ _ _ ?_) (hzkvm.leanVmKnowledgeSoundness A Q hA)
-    rintro ⟨prog, input, π, b, T⟩ ⟨s, hb, hprog, hpub, hs, hno⟩
+    rintro ⟨⟨prog, input⟩, π, b, T⟩ ⟨s, hb, hprog, hpub, hs, hno⟩
     dsimp only at hprog
     subst hprog
     refine ⟨hb, ?_⟩

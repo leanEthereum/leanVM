@@ -244,7 +244,8 @@ theorem proof_shape_of_accepts {program : LeanIsaProgram} {input : PublicInput} 
     proof.stream.length ≤ 54825 ∧ proof.openings.length ≤ 8 ∧
       ∀ phase ∈ proof.openings, phase.length ≤ 256 ∧
         ∀ o ∈ phase, o.leaf.length ≤ 64 ∧ o.path.length ≤ 32 := by
-  unfold leanVmVerifier verifyWith at h
+  change true ∈ support (verifyWith π (bytecodeWords program) (publicInputDigest input) proof) at h
+  unfold verifyWith at h
   rw [mem_support_bind_iff] at h
   obtain ⟨seed, -, h⟩ := h
   obtain ⟨s', hr, hs, ho⟩ := consumed_of_runProof π h
@@ -377,17 +378,19 @@ theorem extractorInput_length_le_of_accepts {program : LeanIsaProgram} {input : 
 
 /-- **The extractor's input is short on every accepted outcome** of the knowledge-soundness
 experiment. -/
-theorem extractorInput_length_le_of_mem_support {adversary : RandomPermutationAdversary}
-    {outcome : ExperimentOutcome}
-    (ho : outcome ∈ support (knowledgeSoundnessExperiment adversary))
+theorem extractorInput_length_le_of_mem_support
+    {adversary : Snark.Adversary leanVmArgument.Statement}
+    {outcome : Snark.Outcome leanVmArgument.Statement}
+    (ho : outcome ∈ support (leanVmArgument.knowledgeExperiment adversary))
     (hacc : outcome.accepted = true) :
-    (CostMachine.encodeLeanVmKnowledgeExtractorInput outcome.program outcome.input outcome.transcript
-        outcome.proof).length ≤ inputBound (permutationQueries outcome.transcript).length := by
+    (CostMachine.encodeLeanVmKnowledgeExtractorInput outcome.statement.1 outcome.statement.2
+        outcome.transcript outcome.proof).length ≤
+      inputBound (permutationQueries outcome.transcript).length := by
   refine extractorInput_length_le Common.queryPermutation _ ?_
-  unfold knowledgeSoundnessExperiment Common.runWithRandomPermutation at ho
+  unfold Snark.Argument.knowledgeExperiment Common.runWithRandomPermutation at ho
   have ho := OracleComp.support_simulateQ_run'_subset _ _ _ ho
   rw [mem_support_bind_iff] at ho
-  obtain ⟨⟨⟨⟨program, input⟩, proof⟩, transcript⟩, -, ho⟩ := ho
+  obtain ⟨⟨⟨x, proof⟩, transcript⟩, -, ho⟩ := ho
   rw [mem_support_bind_iff] at ho
   obtain ⟨accepted, hv, ho⟩ := ho
   rw [mem_support_pure_iff] at ho

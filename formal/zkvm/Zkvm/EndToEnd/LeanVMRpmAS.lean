@@ -48,7 +48,7 @@ noncomputable def transcriptExtractorASWithHash (D : NearDecoder) (prog : LeanIs
 /-- **The agreement-set extractor in the random-permutation model**, on the adversary's
 transcript, its coins left out. -/
 noncomputable def transcriptExtractorAS (D : NearDecoder) : StraightLineExtractor :=
-  fun prog input T proof ↦ transcriptExtractorASWithHash D prog input (permutationQueries T) proof
+  fun x T proof ↦ transcriptExtractorASWithHash D x.1 x.2 (permutationQueries T) proof
 
 /-- **Past `2^128` queries the bound of `KnowledgeSoundness` exceeds one**: its first term alone is
 above `2^128 · 2^-125 = 8`. -/

@@ -28,11 +28,11 @@ namespace Snark
 
 /-- **The Fiat-Shamir SNARK of a polynomial IOP is knowledge sound**: `GenericKnowledgeSound`. -/
 theorem genericKnowledgeSound_holds : GenericKnowledgeSound := by
-  intro C K S ε δ height n hC hK hε hS hres
+  intro C K S ε δ height n hC hK hε hS hσ hres
   rw [S.extractor_eq_cutExtractor K hC hK hε hS]
-  exact (S.argument C).knowledgeSound_of_rom (S.cutContract K hC hK hε hS).cut
+  exact (S.argument C).knowledgeSound_of_rom hσ (S.cutContract K hC hK hε hS).cut
     (S.cutContract K hC hK hε hS).extract hres (fsRomError ε δ n) fun B Q hB ↦
-      (S.argument C).romKnowledgeSound (S.cutContract K hC hK hε hS) hres B Q hB
+      (S.argument C).romKnowledgeSound hσ (S.cutContract K hC hK hε hS) hres B Q hB
 
 end Snark
 

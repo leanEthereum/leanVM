@@ -46,15 +46,16 @@ def transcriptExtractor : StraightLineExtractor := Extraction.AgreementSet.trans
 
 /-- An extractor that returns whatever a knowledge-sound extractor returns is knowledge sound. -/
 theorem KnowledgeSoundness.of_imp {E₁ E₂ : StraightLineExtractor}
-    (h : ∀ prog input T proof t, E₁ prog input T proof = some t → E₂ prog input T proof = some t)
+    (h : ∀ x T proof t, E₁ x T proof = some t → E₂ x T proof = some t)
     (h₁ : KnowledgeSoundness E₁) : KnowledgeSoundness E₂ := fun A Q hQ ↦
-  (prEvent_mono _ _ _ fun _ ho ↦ ⟨ho.1, fun ⟨t, ht, hv⟩ ↦ ho.2 ⟨t, h _ _ _ _ _ ht, hv⟩⟩).trans
+  (prEvent_mono _ _ _ fun _ ho ↦ ⟨ho.1, fun ⟨t, ht, hv⟩ ↦ ho.2 ⟨t, h _ _ _ _ ht, hv⟩⟩).trans
     (h₁ A Q hQ)
 
 /-- **Knowledge soundness holds** (in the random-permutation model), for `transcriptExtractor`. -/
 theorem knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor :=
-  KnowledgeSoundness.of_imp (fun prog input T π t h ↦ by
-    have h1 : transcriptExtractorASC Pcs.Whir.Sound.newtonValsDecoder prog input T π = some t := by
+  KnowledgeSoundness.of_imp (fun ⟨prog, input⟩ T π t h ↦ by
+    have h1 : transcriptExtractorASC Pcs.Whir.Sound.newtonValsDecoder (prog, input) T π =
+        some t := by
       rw [transcriptExtractorASC_eq]; exact h
     have h2 := Protocol.EndToEnd.Sound.extractASF_of_extractASC Pcs.Whir.Sound.newtonValsDecoder h1
     have h3 := Extraction.AgreementSet.extractM_of_ASF Pcs.Whir.Sound.newtonValsDecoder (T := T) h2

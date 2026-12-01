@@ -25,7 +25,7 @@ public import Snark.FiatShamir.WithHashBridge
 * `duplexP_seedRun_toSeed`, `duplexVm_verifierComp`: the seed's permutation input is zero past the
   IV and the digest, so the seed and the verifier follow the duplex discipline.
 * `widthsLE_of_after`, `allQ_seedRun_toSeed`: a program whose commitments are at most `W` wide
-  after any history is so (`Rpm.WidthsLE`); the seed's queries are short (`Seeding.short`).
+  after any history is so (`Rpm.WidthsLE`); a valid seeding's queries are short (`Seeding.Valid`).
 -/
 
 @[expose] public section
@@ -104,13 +104,13 @@ theorem widthsLE_of_after {W : ℕ} {α : Type} {p : VerifierProgram α}
     simp only [VerifierProgram.after, and_self, ↓reduceIte, hh]
   | query i ps k ih => exact fun rows ↦ ih rows fun h ht w k' hh ↦ hp (Ev.query rows :: h) ht w k' hh
 
-/-- The seed's queries are short: the IV's preimage has at most `2^37 + 9` bytes. -/
-theorem allQ_seedRun_toSeed {X : Type} (σ : Seeding X) (x : X) :
+/-- A valid seeding's queries are short: the IV's preimage has at most `2^37 + 9` bytes. -/
+theorem allQ_seedRun_toSeed {X : Type} {σ : Seeding X} (hσ : σ.Valid) (x : X) :
     AllQueriesSatisfy ((σ.toSeed x).run callKeccak256 callKeccakF1600) Rpm.Short :=
   allQueriesSatisfy_bind (Rpm.allQ_hsRun _ _ fun f hf _ ↦ by
     simp only [Seeding.toSeed, List.mem_cons, List.not_mem_nil, or_false] at hf
     subst hf
-    exact σ.short x) fun _ ↦ Rpm.allQ_queryF _
+    exact hσ.short x) fun _ ↦ Rpm.allQ_queryF _
 
 end Snark
 

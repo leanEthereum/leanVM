@@ -458,7 +458,7 @@ def extractM (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **Wherever the skeleton's extractor returns an execution, the indexed one returns it.** -/
 theorem extractM_of_ASF {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
-    {π : Proof} {t : Execution prog} (h : transcriptExtractorASF W prog input T π = some t) :
+    {π : Proof} {t : Execution prog} (h : transcriptExtractorASF W (prog, input) T π = some t) :
     extractM W prog input (permutationQueries T) π = some t := by
   unfold transcriptExtractorASF extractASF at h
   simp only at h

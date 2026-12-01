@@ -1,6 +1,6 @@
 module
 
-public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.Verifier.Lib
 
 /-!
 # The leanISA guest program: the batching of the children's claims

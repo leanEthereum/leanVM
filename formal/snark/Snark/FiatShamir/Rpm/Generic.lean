@@ -22,7 +22,7 @@ import Snark.FiatShamir.Rpm.RpmRelabel
 `runAdversaryThen A V` (`Protocol/WithHash.lean`), here `detRunLogged A V` for a deterministic
 adversary (`Game.lean`, where `rpmRunLogged_le_det` bounds an adversary with coins by one): an
 adversary `A` against the lazily sampled permutation (its queries recorded, as in
-`knowledgeSoundnessExperiment`), then a computation `V` on its output over the calls
+`Snark.Argument.knowledgeExperiment`), then a computation `V` on its output over the calls
 `KeccakCalls`, with Keccak-256 the sponge over the same permutation and Keccak-f[1600] the
 permutation; its outputs and the transcript. It is the real world of a transfer game
 (`detRunLogged_evalDistEq`), and `Common.keccak256_transfer2` moves it to the random-oracle game

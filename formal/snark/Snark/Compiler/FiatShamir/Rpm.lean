@@ -83,17 +83,18 @@ theorem Argument.duplexVm_verifierCalls (A : Argument) (z : A.Statement × Proof
   unfold Argument.verifierCalls
   exact duplexVm_verifierComp _ _ _ _
 
-/-- **The verifier's permutation calls**: at most `fsVerifierCalls n` queries, each of at most
-`2^30` permutation calls. -/
-theorem Argument.isWeightBound_verifierCalls (A : Argument) {height n bits : ℕ}
-    (hres : ∀ x, Resources (A.program x) height n bits) (z : A.Statement × Proof) :
+/-- **The verifier's permutation calls**, for a valid seeding: at most `fsVerifierCalls n` queries,
+each of at most `2^30` permutation calls. -/
+theorem Argument.isWeightBound_verifierCalls (A : Argument) (hσ : A.seeding.Valid)
+    {height n bits : ℕ} (hres : ∀ x, Resources (A.program x) height n bits)
+    (z : A.Statement × Proof) :
     Common.QueryCostAtMost (A.verifierCalls z) Rpm.hashBlocks (fsVerifierCalls n * 2 ^ 30) := by
   have hN := isTotalQueryBound_verifierComp (hres z.1).cost (A.seeding.toSeed z.1) z.2
   have e : (A.seeding.toSeed z.1).hs.length + 1 + n / 4 = fsVerifierCalls n := by
     simp only [Seeding.toSeed, List.length_singleton, fsVerifierCalls]
   rw [e] at hN
   exact Rpm.isWeightBound_of_isTotalQueryBound Rpm.hashBlocks (2 ^ 30) hN
-    ((allQueriesSatisfy_bind (allQ_seedRun_toSeed A.seeding z.1) fun seed ↦
+    ((allQueriesSatisfy_bind (allQ_seedRun_toSeed hσ z.1) fun seed ↦
       Rpm.allQ_runProof _ seed z.2 (widthsLE_of_after (hres z.1).widths)).mono
         fun _ h ↦ Rpm.hashBlocks_le_of_short h)
 
@@ -204,8 +205,8 @@ random oracles makes the verifier accept while the extractor on its cache return
 the relation with probability at most `bound Q`, then in the random-permutation model the
 extractor on the adversary's transcript fails with probability at most
 `bound Q + (Q + fsVerifierCalls n · 2^30)² / 2^508`, the programs of cost `n` with commitments
-at most `128` words wide. -/
-theorem knowledgeSound_of_rom (A : Argument) {W : A.Statement → Type}
+at most `128` words wide, for a valid seeding. -/
+theorem knowledgeSound_of_rom (A : Argument) (hσ : A.seeding.Valid) {W : A.Statement → Type}
     {Relation : (x : A.Statement) → W x → Prop} {D : Type}
     (cut : A.Statement → VerifierProgram (D × VerifierProgram Unit))
     (extract : (x : A.Statement) → D → List (ℕ × ℕ × Word) → Option (W x)) {height n : ℕ}
@@ -229,7 +230,7 @@ theorem knowledgeSound_of_rom (A : Argument) {W : A.Statement → Type}
     (fun _ z ↦ Rpm.postG A.verifierCalls z)
     (fun _ z ↦ Rpm.duplex_postG _ A.duplexVm_verifierCalls z)
     (Q + fsVerifierCalls n * 2 ^ 30)
-    (Rpm.isWeightBound_gameG hAd (A.isWeightBound_verifierCalls hres))
+    (Rpm.isWeightBound_gameG hAd (A.isWeightBound_verifierCalls hσ hres))
     (CutBreaks A.seeding cut extract Relation)
   refine h2.trans (add_le_add ((A.romGame_le cut extract Ad).trans ?_) le_rfl)
   obtain ⟨B, hB, hle'⟩ := Rpm.exists_det A.romVerifierPhase _ (Rpm.romAdv Ad) Q

@@ -605,11 +605,11 @@ numbers, with the axioms each depends on.
 
 open LeanVM.Semantics LeanVM Snark
 
-example {A : RandomPermutationAdversary} {Q : ℕ}
+example {A : Snark.Adversary leanVmArgument.Statement} {Q : ℕ}
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted = true ∧
-      ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ValidExecution z.program z.input t ∧ LeanVM.WithinLimits t] ≤
+    Pr{let z ← leanVmArgument.knowledgeExperiment A}[z.accepted = true ∧
+      ¬ ∃ t, transcriptExtractor z.statement z.transcript z.proof = some t ∧
+        ValidExecution z.statement.1 z.statement.2 t ∧ LeanVM.WithinLimits t] ≤
       (Q + 2 ^ 14 : ENNReal) * (2 : ENNReal)⁻¹ ^ 125 +
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
   knowledgeSoundness_holds A Q hA

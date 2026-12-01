@@ -31,11 +31,7 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   (`Zkvm/Prover/Complete.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
   its script making the specification's honest moves at the execution's witness.
 
-leanVM's verifier after its announced sizes is the compilation of its reduction with stacked WHIR
-(`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Pcs/Bridge/StackedWhir.lean`; in
-WHIR's terms `Pcs/Bridge/StackedWhirPaper.lean`), and its knowledge soundness and completeness
-are instances of the generic SNARK's (`snark/Snark.lean`, `Snark.theorems_hold`:
-`Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`).
+leanVM is `LeanVM.leanVmArgument` (`Zkvm/Statement/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), and its verifier after its announced sizes is the compilation of its reduction with stacked WHIR (`Zkvm/EndToEnd/Sound/Assemble.lean`, `veBody_eq_compile`, `Pcs/Bridge/StackedWhir.lean`; in WHIR's terms `Pcs/Bridge/StackedWhirPaper.lean`), so both follow from the generic SNARK's theorems (`snark/Snark.lean`, `Snark.theorems_hold`: `Zkvm/EndToEnd/Instance.lean`, `Zkvm/Prover/Complete.lean`).
 
 **The extractor.** `Zkvm.Statement.Theorems` takes the extractor as a program of the cost machine
 (`Zkvm/Statement/CostMachine.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the

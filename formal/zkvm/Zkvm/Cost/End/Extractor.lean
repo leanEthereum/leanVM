@@ -108,7 +108,7 @@ structure StackFacts : Prop where
   logSize_le : ∀ prog input π, Accepts prog input π →
     prog.logSize ≤ CostMachine.announcedStackLog prog π
   logMemory_le : ∀ prog input T π t, Accepts prog input π →
-    transcriptExtractor prog input T π = some t →
+    transcriptExtractor (prog, input) T π = some t →
     t.logMemorySize ≤ CostMachine.announcedStackLog prog π
 
 /-- **What the compiled extractor `P` must provide**: the compilation covers it, its size within
@@ -122,7 +122,7 @@ structure ExtractorFacts (P : MachineProgram) where
   price : (prog : LeanIsaProgram) → PublicInput → OracleQueryLog → Proof → ℕ
   spec : ∀ prog input T π, ∃ d, RunsBodyS P 0 Dict.empty
     [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
-    (encodeValue (extractorOutput (transcriptExtractor prog input T π))) d
+    (encodeValue (extractorOutput (transcriptExtractor (prog, input) T π))) d
     (price prog input T π)
   price_le : ∀ prog input T π, Accepts prog input π → (permutationQueries T).length ≤ 2 ^ 128 →
     price prog input T π ≤
@@ -141,7 +141,7 @@ theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : 
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog prog π)
           (permutationQueries T).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π) =
-      some (extractorOutput (transcriptExtractor prog input T π)) := by
+      some (extractorOutput (transcriptExtractor (prog, input) T π)) := by
   obtain ⟨d, hrun⟩ := F.spec prog input T π
   have hμ := hS.stackLog_le prog input π hacc
   have hM := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (hS.logSize_le prog input π hacc)
@@ -150,9 +150,9 @@ theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : 
     have := extractorInput_length_le_at queryPermutation T hacc
     unfold inputBoundAt at *
     omega
-  have ho : (extractorOutput (transcriptExtractor prog input T π)).length ≤
+  have ho : (extractorOutput (transcriptExtractor (prog, input) T π)).length ≤
       2 * 2 ^ CostMachine.announcedStackLog prog π + 2 := by
-    cases ht : transcriptExtractor prog input T π with
+    cases ht : transcriptExtractor (prog, input) T π with
     | none => simp [extractorOutput]
     | some t =>
       have := Nat.pow_le_pow_right (show 0 < 2 by norm_num)
@@ -169,7 +169,7 @@ most `2^128` permutation queries whose proof the verifier can accept. -/
 theorem extractorComputedBy_eq (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
-    extractorComputedBy (compile P) prog input T π = transcriptExtractor prog input T π := by
+    extractorComputedBy (compile P) (prog, input) T π = transcriptExtractor (prog, input) T π := by
   change (CostMachine.outputWithin (compile P) _ _ _).bind (CostMachine.decodeExecution prog) = _
   rw [outputWithin_extractor F hS hN hacc]
   exact decodeExecution_extractorOutput _
@@ -178,7 +178,7 @@ theorem extractorComputedBy_eq (F : ExtractorFacts P) (hS : StackFacts) {prog : 
 (`knowledgeSoundness_holds`) on every accepted input of at most `2^128` queries. -/
 theorem knowledgeSoundness_of_facts (F : ExtractorFacts P) (hS : StackFacts) :
     KnowledgeSoundness (extractorComputedBy (compile P)) :=
-  knowledgeSoundness_of_agree (fun _ _ _ _ hN hacc ↦ extractorComputedBy_eq F hS hN hacc)
+  knowledgeSoundness_of_agree (fun _ _ _ hN hacc ↦ extractorComputedBy_eq F hS hN hacc)
     knowledgeSoundness_holds
 
 end

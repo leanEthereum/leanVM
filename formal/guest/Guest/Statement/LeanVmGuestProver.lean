@@ -542,6 +542,18 @@ def guestProve {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState
   | .ok t => prove π guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ fuel
   | .error _ => pure none
 
+open OracleComp OracleSpec in
+/-- **The completeness experiment of a prover** in the random-permutation model: the prover's
+proof, then leanVM's verifier on it for `program` on `input`, both over `π`, against the lazily
+sampled permutation; no proof is a failure. `Snark.Argument.completenessExperiment` is this
+experiment for a compiled script; `guestProve` is a prover that is not one. -/
+noncomputable def completenessExperiment (program : LeanIsaProgram) (input : PublicInput)
+    (prover : OracleComp Common.RandomPermutationOracles (Option Proof)) : ProbComp Bool :=
+  Common.runWithRandomPermutation do
+    match ← prover with
+    | none => pure false
+    | some proof => leanVmVerifier Common.queryPermutation program input proof
+
 end LeanVM.Guest
 
 end

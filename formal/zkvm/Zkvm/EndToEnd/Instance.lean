@@ -40,9 +40,9 @@ With stacked WHIR over the near-tuple decoder `D` (`leanVmPcs D`, its cut `leanV
 * `leanVmPiop_extractor`: its extractor is the agreement-set extractor on the transcript
   (`transcriptExtractorAS`): the cut then a return of the verdict and data is leanVM's cut verifier
   (`leanVmProgramCut_eq`), whose replay is the cut's (`replayU_bind_ret`);
-* `knowledgeSoundness_of_argument`: the argument's experiment is the statement's
-  (`knowledgeSoundnessExperiment_eq`), so knowledge soundness of the argument within the
-  statement's bound up to `2^128` queries is `KnowledgeSoundness`;
+* `knowledgeSoundness_of_argument`: the argument's experiment is leanVM's argument's
+  (`knowledgeExperiment_eq`), so knowledge soundness of the argument within the statement's bound
+  up to `2^128` queries is `KnowledgeSoundness`;
 * `fsKnowledgeError_leanVm`: the generic error at leanVM's parameters is the agreement-set
   extractor's random-oracle error and the transfer's.
 
@@ -247,11 +247,10 @@ theorem cutExtractOn_eq_extractAS (D : NearDecoder) (prog : LeanIsaProgram) (inp
   exact leanVmCut_extract_bind D (prog, input) r.1.1.1 r.1.1.2 _
 
 /-- **The SNARK's extractor is the agreement-set extractor on the transcript.** -/
-theorem leanVmPiop_extractor (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
-    (T : Common.OracleQueryLog) (proof : Proof) :
-    leanVmPiop.extractor (leanVmCut D) (prog, input) T proof =
-      transcriptExtractorAS D prog input T proof :=
-  cutExtractOn_eq_extractAS D prog input _ _ _ proof
+theorem leanVmPiop_extractor (D : NearDecoder) (x : ProgramAndInput) (T : Common.OracleQueryLog)
+    (proof : Proof) :
+    leanVmPiop.extractor (leanVmCut D) x T proof = transcriptExtractorAS D x T proof :=
+  cutExtractOn_eq_extractAS D x.1 x.2 _ _ _ proof
 
 /-! ## The experiment -/
 
@@ -277,29 +276,15 @@ theorem argument_verifier {C : Iop.PolyCommitment}
     (leanVmPiop.argument C).verifier π x proof = leanVmVerifier π x.1 x.2 proof :=
   leanVmPiop_verifier hprog π x proof
 
-/-- An outcome of the argument's experiment as one of the statement's. -/
-def toExperimentOutcome (C : Iop.PolyCommitment)
-    (o : Snark.Outcome (leanVmPiop.argument C).Statement) : ExperimentOutcome :=
-  ⟨o.statement.1, o.statement.2, o.proof, o.accepted, o.transcript⟩
-
-/-- The lazy permutation's run of a mapped game is the mapped run. -/
-theorem runWithRandomPermutation_map {α β : Type} (f : α → β)
-    (G : OracleComp Common.RandomPermutationOracles α) :
-    f <$> Common.runWithRandomPermutation G = Common.runWithRandomPermutation (f <$> G) := by
-  simp only [Common.runWithRandomPermutation, simulateQ_map, StateT.run'_eq, StateT.run_map,
-    Functor.map_map]
-
-/-- **The statement's experiment is the argument's**, wherever the program is leanVM's. -/
-theorem knowledgeSoundnessExperiment_eq {C : Iop.PolyCommitment}
+/-- **leanVM's argument's experiment is the SNARK's**, wherever the program is leanVM's. -/
+theorem knowledgeExperiment_eq {C : Iop.PolyCommitment}
     (hprog : ∀ x, leanVmPiop.program C x =
       leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2))
-    (adversary : RandomPermutationAdversary) :
-    knowledgeSoundnessExperiment adversary =
-      toExperimentOutcome C <$> (leanVmPiop.argument C).knowledgeExperiment adversary := by
-  unfold knowledgeSoundnessExperiment Snark.Argument.knowledgeExperiment
-  rw [runWithRandomPermutation_map]
-  refine congrArg _ ?_
-  simp only [map_bind, map_pure, argument_verifier hprog, toExperimentOutcome]
+    (adversary : Snark.Adversary leanVmArgument.Statement) :
+    leanVmArgument.knowledgeExperiment adversary =
+      (leanVmPiop.argument C).knowledgeExperiment adversary := by
+  unfold Snark.Argument.knowledgeExperiment
+  simp only [argument_verifier hprog]
   rfl
 
 /-- **Knowledge soundness of the argument gives the statement's**: for an extractor whose
@@ -308,16 +293,15 @@ the statement's bound exceeds one). -/
 theorem knowledgeSoundness_of_argument {C : Iop.PolyCommitment}
     (hprog : ∀ x, leanVmPiop.program C x =
       leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest x.2))
-    {E : Snark.StraightLineExtractor ProgramAndInput fun x ↦ Execution x.1}
-    {E' : LeanVM.StraightLineExtractor} {bound : ℕ → ℝ≥0∞}
+    {E E' : StraightLineExtractor} {bound : ℕ → ℝ≥0∞}
     (h : (leanVmPiop.argument C).KnowledgeSound leanVmPiop.Relation E bound)
-    (hE : ∀ x T proof t, E x T proof = some t → E' x.1 x.2 T proof = some t)
+    (hE : ∀ x T proof t, E x T proof = some t → E' x T proof = some t)
     (hb : ∀ Q, Q ≤ 2 ^ 128 → bound Q ≤ (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
       5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256) :
     KnowledgeSoundness E' := by
   intro adversary Q hQ
   rcases le_or_gt Q (2 ^ 128) with hcap | hcap
-  · rw [knowledgeSoundnessExperiment_eq hprog, prEvent_map]
+  · rw [knowledgeExperiment_eq hprog]
     refine (prEvent_mono _ _ _ fun o ho ↦ ?_).trans ((h adversary Q hQ).trans (hb Q hcap))
     obtain ⟨hacc, hno⟩ := ho
     exact ⟨hacc, fun ⟨w, hw, hR⟩ ↦ hno ⟨w, hE _ _ _ _ hw, hR⟩⟩
@@ -347,7 +331,7 @@ theorem knowledgeSoundnessAS_of_generic (h : Snark.GenericKnowledgeSound) (D : N
     KnowledgeSoundness (transcriptExtractorAS D) :=
   knowledgeSoundness_of_argument (leanVmPiop_program D)
     (h (leanVmPcs D) (leanVmCut D) leanVmPiop εmsg ((2 : ℝ≥0∞)⁻¹ ^ 127) costHeight leanVmCost
-      (leanVmPcs_sound D) Pcs.stackedWhirCut_sound le_rfl (leanVmPiop_sound D)
+      (leanVmPcs_sound D) Pcs.stackedWhirCut_sound le_rfl (leanVmPiop_sound D) leanVmSeeding_valid
       (leanVmPiop_resources D))
     (fun x T proof t ht ↦ by rw [← leanVmPiop_extractor]; exact ht)
     fun Q hQ ↦ by rw [fsKnowledgeError_leanVm]; exact soundnessRpmAS_le_statement hQ

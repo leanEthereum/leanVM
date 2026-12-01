@@ -27,17 +27,17 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest.B
 /-- `AggregateSound` capped at `Q ≤ 2^128`. -/
 def AggregateSoundCapped (guestWitnessDecoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) : Prop :=
-  ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
+  ∀ (adversary : Snark.Adversary leanVmArgument.Statement) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
-    Pr{let outcome ← knowledgeSoundnessExperiment adversary}[∃ statement : NodeStatement,
-      outcome.accepted ∧ outcome.program = LeanVM.Guest.guestProgram ∧
-      publicInputDigest outcome.input = statementDigest (deployedSeed LeanVM.Guest.guestProgram) statement ∧
+    Pr{let outcome ← leanVmArgument.knowledgeExperiment adversary}[∃ statement : NodeStatement,
+      outcome.accepted ∧ outcome.statement.1 = LeanVM.Guest.guestProgram ∧
+      publicInputDigest outcome.statement.2 = statementDigest (deployedSeed LeanVM.Guest.guestProgram) statement ∧
       statement.deferredClaim.HoldsWithShape (bytecodeWords LeanVM.Guest.guestProgram) ∧
       ¬ ∃ execution, ∃ decoding : Decoding,
-        extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
+        extractor outcome.statement outcome.transcript outcome.proof = some execution ∧
         CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
+          (CostMachine.encodeGuestWitnessDecoderInput outcome.statement.1 execution) =
             some (CostMachine.encode decoding) ∧
         ExplainsStatement statement decoding] ≤
       knowledgeSoundnessBound Q

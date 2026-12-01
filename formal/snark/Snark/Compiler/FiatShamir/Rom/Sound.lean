@@ -119,23 +119,24 @@ theorem Argument.romExperiment_eq_logged2 (A : Argument)
   rw [← map_run_simulateQ_loggedRO, bind_map_left]
   simp [map_eq_bind_pure_comp]
 
-/-- The verifier of every statement is the argument's verifier. -/
-theorem Argument.verifierFam_eq (A : Argument) :
-    verifierFam A.seeding.toSeeds (A.seeding.anyProgram A.program) = A.verifierCalls := by
+/-- The verifier of every statement is the argument's verifier, for a valid seeding. -/
+theorem Argument.verifierFam_eq (A : Argument) (hσ : A.seeding.Valid) :
+    verifierFam (A.seeding.toSeeds hσ) (A.seeding.anyProgram A.program) = A.verifierCalls := by
   funext z
-  rw [Seeding.verifierFam_anyProgram]
+  rw [Seeding.verifierFam_anyProgram _ _ hσ]
   rfl
 
-/-- **Knowledge soundness in the two-oracle model**, for an argument with a cut contract: an
-adversary of at most `Q` queries makes the verifier accept while the extractor of the cut on its
-answers returns no witness of the relation with probability at most `fsRomError ε δ n Q`. -/
-theorem Argument.romKnowledgeSound (A : Argument) {W : A.Statement → Type}
+/-- **Knowledge soundness in the two-oracle model**, for an argument with a valid seeding and a
+cut contract: an adversary of at most `Q` queries makes the verifier accept while the extractor
+of the cut on its answers returns no witness of the relation with probability at most
+`fsRomError ε δ n Q`. -/
+theorem Argument.romKnowledgeSound (A : Argument) (hσ : A.seeding.Valid) {W : A.Statement → Type}
     {Relation : (x : A.Statement) → W x → Prop} {ε δ : ℝ≥0∞} (K : CutContract A Relation ε δ)
     {height n : ℕ} (hres : ∀ x, Resources (A.program x) height n 64)
     (B : OracleComp KeccakCalls (A.Statement × Proof)) (Q : ℕ) (hB : IsTotalQueryBound B Q) :
     Pr{let z ← A.romExperiment B}[z.1.2 = true ∧ ¬ ∃ w, cutExtractRom A.seeding K.cut K.extract
       z.1.1.1 z.2.2 z.1.1.2 = some w ∧ Relation z.1.1.1 w] ≤ fsRomError ε δ n Q := by
-  set σ := A.seeding with hσ
+  set σ := A.seeding
   let C : ∀ x, CertG (A.program x) (K.Good x) := fun x ↦ (K.spec x).toCertG
   have hC : ∀ x h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (C x).ε h ≤ ε := by
     intro x h
@@ -146,27 +147,29 @@ theorem Argument.romKnowledgeSound (A : Argument) {W : A.Statement → Type}
       simp [Spec.certε, hr]
   have hVA : ∀ z, IsTotalQueryBound (A.verifierCalls z) (fsVerifierCalls n) := fun z ↦
     isTotalQueryBound_verifierComp (hres z.1).cost (σ.toSeed z.1) z.2
-  have hV : ∀ z, IsTotalQueryBound (verifierFam σ.toSeeds (σ.anyProgram A.program) z)
+  have hF : verifierFam (σ.toSeeds hσ) (σ.anyProgram A.program) = A.verifierCalls :=
+    A.verifierFam_eq hσ
+  have hV : ∀ z, IsTotalQueryBound (verifierFam (σ.toSeeds hσ) (σ.anyProgram A.program) z)
       (fsVerifierCalls n) := by
-    rw [hσ, A.verifierFam_eq]
+    rw [hF]
     exact hVA
   -- Doom or failure, read off the final log.
-  have h1 := romSound_logG (σ.anyProgram A.program) (σ.anyCert A.program C) σ.toSeeds
-    (fun x ↦ σ.rootOk_stmtHistory A.program x) ε (σ.anyCert_bound A.program C hC) B Q hB
+  have h1 := romSound_logG (σ.anyProgram A.program) (σ.anyCert A.program C hσ) (σ.toSeeds hσ)
+    (fun x ↦ σ.rootOk_stmtHistory A.program hσ x) ε (σ.anyCert_bound A.program C hσ hC) B Q hB
     (fsVerifierCalls n) hV
-    (fun z ℓ ↦ Fail σ.toSeeds ℓ ∨
+    (fun z ℓ ↦ Fail (σ.toSeeds hσ) ℓ ∨
       Rom.verify (lookH ℓ) (lookF ℓ) (σ.toSeed z.1) (A.program z.1) z.2 ≠ some true ∨
       ¬ K.Good z.1 (extractedHistory (lookH ℓ) (lookF ℓ) (σ.toSeed z.1) (A.program z.1) z.2))
     (fun z ℓ hf hv hb ↦ by
-      simp only [Seeding.toSeeds, Seeding.nodeAt_stmtHistory] at hv
+      simp only [Seeding.toSeeds, σ.nodeAt_stmtHistory A.program hσ] at hv
       rcases hb with hb | hb | hb
       · exact absurd hb hf
       · exact absurd hv hb
       · obtain ⟨hafter, hwell⟩ := after_extractedHistory _ _ hv
         obtain ⟨h₀, hh₀, hb₀, hD⟩ := K.doomed hafter hwell
-        exact ⟨σ.doomed_of A.program C (c := cacheOf ℓ) hv hh₀ hb₀ hD,
-          σ.not_anyG_of A.program (c := cacheOf ℓ) hv hb⟩)
-  rw [logExperiment_eq_logged2, prEvent_map, hσ, A.verifierFam_eq] at h1
+        exact ⟨σ.doomed_of A.program C hσ (c := cacheOf ℓ) hv hh₀ hb₀ hD,
+          σ.not_anyG_of A.program hσ (c := cacheOf ℓ) hv hb⟩)
+  rw [logExperiment_eq_logged2, prEvent_map, hF] at h1
   -- A fresh hit of the final query, and a fresh root.
   have h2 := prEvent_logged2_hit_le A.seeding K.cut δ B A.verifierCalls (fsVerifierCalls n) hVA
   have h3 := prEvent_logged2_roots_le A.seeding K.cut (n / 2) B A.verifierCalls
@@ -179,7 +182,7 @@ theorem Argument.romKnowledgeSound (A : Argument) {W : A.Statement → Type}
     by_contra hne
     simp only [not_or] at hne
     obtain ⟨⟨hn1, hn2, hn2'⟩, hn3, hn3'⟩ := hne
-    have hf : ¬ Fail A.seeding.toSeeds w.2.2 := fun h ↦ hn1 ⟨hacc, Or.inl h⟩
+    have hf : ¬ Fail (A.seeding.toSeeds hσ) w.2.2 := fun h ↦ hn1 ⟨hacc, Or.inl h⟩
     have hv : Rom.verify (lookH w.2.2) (lookF w.2.2) (A.seeding.toSeed w.1.1.1)
         (A.program w.1.1.1) w.1.1.2 = some true := by
       by_contra h

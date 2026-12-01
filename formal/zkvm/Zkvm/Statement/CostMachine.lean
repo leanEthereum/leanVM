@@ -97,20 +97,21 @@ open Common
 extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
 def leanVmKnowledgeExtractorSizeBound : ℕ := 285600
 
-/-- **The extractor a program computes**: the program, of size at most
-`leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof
-(`encodeLeanVmKnowledgeExtractorInput`) within the budget at the transcript's number of permutation
-queries and the stack size the proof announces (`leanVmKnowledgeExtractorBudget`,
-`announcedStackLog`), its output parsed as an execution (`decodeExecution`);
-`none` if the program is larger, or the run fails, exceeds its budget, or outputs a list
-`decodeExecution` rejects, which an accepted proof makes a break of `KnowledgeSoundness`. -/
+/-- **The extractor a program computes**: on a statement `x` (a program `x.1` and a public input
+`x.2`), the program, of size at most `leanVmKnowledgeExtractorSizeBound`, run on the encoded
+statement, transcript and proof (`encodeLeanVmKnowledgeExtractorInput`) within the budget at the
+transcript's number of permutation queries and the stack size the proof announces
+(`leanVmKnowledgeExtractorBudget`, `announcedStackLog`), its output parsed as an execution
+(`decodeExecution`); `none` if the program is larger, or the run fails, exceeds its budget, or
+outputs a list `decodeExecution` rejects, which an accepted proof makes a break of
+`KnowledgeSoundness`. -/
 def extractorComputedBy (knowledgeExtractorProgram : CostMachine.Program) : StraightLineExtractor :=
-  fun program input transcript proof ↦
+  fun x transcript proof ↦
     (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
-        (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog program proof)
+        (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog x.1 proof)
           (Snark.permutationQueries transcript).length)
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
-          (CostMachine.decodeExecution program)
+        (CostMachine.encodeLeanVmKnowledgeExtractorInput x.1 x.2 transcript proof)).bind
+          (CostMachine.decodeExecution x.1)
 
 end
 

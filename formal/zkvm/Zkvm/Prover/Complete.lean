@@ -4,6 +4,7 @@ public import Zkvm.EndToEnd.LeanVMRpm
 public import Zkvm.Prover.Assemble
 public import Snark.Compiler.FiatShamir.Complete
 public import Zkvm.EndToEnd.Argument
+public import Zkvm.Statement.ExecutableProver
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors
@@ -20,7 +21,8 @@ section
 /-!
 # Completeness for every honest prover
 
-leanVM is a Fiat-Shamir argument (`leanVmArgument`, `Zkvm/EndToEnd/Argument.lean`) whose program
+leanVM is a Fiat-Shamir argument (`leanVmArgument`, `Zkvm/Statement/LeanVm.lean`) whose seeding
+is valid (`leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`), whose program
 reads first (`leanVmProgram_read`) and, on every statement, costs at most `leanVmCost` quarters of
 a call at commitment height `costHeight = 28`, commits at most `128` words wide and grinds at most
 `27` bits, each proof of work followed by a challenge (`resources_leanVmProgram`). An honest
@@ -179,6 +181,8 @@ theorem executableScript_isHonest : IsHonest executableScript := by
   obtain ⟨b, hb, -, -, hbt⟩ := Whir.Complete.interact_of_follows chal _ _ []
     (follows_leanVmProgram hadm hρ hq.1 _ (leanVmPhases_honest hadm hq))
   simp only [executableScript, hW]
+  change VerifierProgram.interact chal
+    (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) _ [] = _
   rw [interact_corr chal _ _ _ [] (corr_honestScript hv hcap hρ hspec), hb, hbt]
 
 /-- **The executable prover is its script compiled**: on a valid execution within the cap, at a
@@ -187,6 +191,7 @@ theorem proveRunsExecutableScript_holds : ProveRunsExecutableScript := by
   intro m _ F prog input t ρ fuel hv hcap hρ
   obtain ⟨W, hW, -⟩ := witness?_spec hv hcap
   simp only [prove, runProver, executableScript, hW, hρ, and_self, ↓reduceIte]
+  rfl
 
 end Prove
 
@@ -197,15 +202,15 @@ namespace LeanVM
 open LeanVM.Prover LeanVM.Protocol.Verifier
 
 /-- **Completeness holds** (in the random-permutation model), for every honest prover: its
-experiment is leanVM's argument's (`leanVmArgument_completenessExperiment`), whose program reads
-first and has the resources `(28, leanVmCost, 27)` (`resources_leanVmProgram`), so the transform's
-completeness (`genericComplete_holds`) bounds it by `fsCompletenessError 28 leanVmCost 27 (2^35)`
-(`fsCompletenessError_leanVm`, `Rpm.completenessRpm_le`). -/
+experiment is leanVM's argument's, whose seeding is valid (`leanVmSeeding_valid`) and whose
+program reads first and has the resources `(28, leanVmCost, 27)` (`resources_leanVmProgram`), so
+the transform's completeness (`genericComplete_holds`) bounds it by
+`fsCompletenessError 28 leanVmCost 27 (2^35)` (`fsCompletenessError_leanVm`,
+`Rpm.completenessRpm_le`). -/
 theorem completeness_holds : Completeness := by
   intro P hP prog input t ρ hv hl hcap hρ
-  rw [← leanVmArgument_completenessExperiment]
   refine (genericComplete_holds leanVmArgument costHeight leanVmCost 27 (by norm_num)
-    (prog, input) (leanVmProgram_read _ _) (resources_leanVmProgram prog _) _
+    leanVmSeeding_valid (prog, input) (leanVmProgram_read _ _) (resources_leanVmProgram prog _) _
     (hP prog input t ρ hv hl hcap hρ) (2 ^ 35) (by norm_num)).trans ?_
   rw [fsCompletenessError_leanVm]
   exact Rpm.completenessRpm_le

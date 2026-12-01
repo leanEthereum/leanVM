@@ -307,7 +307,7 @@ theorem extractL_eq (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The agreement-set extractor on the lite layout**, on the adversary's transcript. -/
 def transcriptExtractorL : StraightLineExtractor :=
-  fun prog input T π ↦ extractL prog input (permutationQueries T) π
+  fun x T π ↦ extractL x.1 x.2 (permutationQueries T) π
 
 end
 end LeanVM.Extraction.AgreementSet

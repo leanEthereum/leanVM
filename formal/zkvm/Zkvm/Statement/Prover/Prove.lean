@@ -14,8 +14,8 @@ public import Zkvm.Statement.Prover.Whir
 `LeanVM.Prover.prove F prog input t ρ fuel`: leanVM's honest prover over the permutation `F` in any
 monad, Keccak-256 the sponge over `F`. With Keccak-f[1600] in `Id` it is the executable
 (`lake exe leanvm-prove`); on a valid execution it is its script `executableScript` compiled
-(`LeanVM.ProveRunsExecutableScript`, `LeanVm.lean`), the honest prover the completeness statements
-instantiate.
+(`LeanVM.ProveRunsExecutableScript`, `ExecutableProver.lean`), the honest prover the completeness
+statements instantiate.
 
 It computes the witness from the trace (`witness?`: one run of the program) and runs the honest
 script, one executable prover per phase of `verifyExecution`, against the verifier's own program

@@ -21,9 +21,10 @@ statement's node.
 
 * **The root of a statement** (`Seeding.stmtHistory`): the reads of its scalars, the length of
   its IV's preimage, the preimage's bytes one per scalar, then its public digest's four lanes
-  (`Seeding.stmtScalars`). The preimage has at most `2^37 + 9 < 2^64` bytes (`Seeding.short`), so
-  every scalar holds its number, the first names the length of the root, and roots are prefix-free
-  (`Seeding.eq_of_prefix`): the preimage and the digest name the statement (`Seeding.injective`).
+  (`Seeding.stmtScalars`). For a valid seeding (`Seeding.Valid`) the preimage has at most
+  `2^37 + 9 < 2^64` bytes, so every scalar holds its number, the first names the length of the
+  root, and roots are prefix-free (`Seeding.eq_of_prefix`): the preimage and the digest name the
+  statement.
 * **The program of every statement** (`Seeding.anyProgram`): read the scalars, then run the
   program of the statement they name, `fail` if none (`Seeding.after_stmtHistory`).
 * **The seedings** (`Seeding.toSeeds`): the statement's seeding and root. The one hash answer,
@@ -107,8 +108,8 @@ theorem digestOfScalars_digestScalars (d : Digest256) : digestOfScalars (digestS
 
 variable {X : Type} (σ : Seeding X)
 
-theorem Seeding.length_lt (x : X) : (σ.ivPreimage x).length < 2 ^ 64 :=
-  lt_of_le_of_lt (σ.short x) (by norm_num)
+theorem Seeding.length_lt (hσ : σ.Valid) (x : X) : (σ.ivPreimage x).length < 2 ^ 64 :=
+  lt_of_le_of_lt (hσ.short x) (by norm_num)
 
 /-- **The scalars of a statement**: its IV's preimage's length, the preimage's bytes, and the
 public digest's lanes. -/
@@ -133,30 +134,30 @@ noncomputable def Seeding.anyProgram (program : X → VerifierProgram Bool) : Ve
 
 variable (program : X → VerifierProgram Bool)
 
-theorem Seeding.programOf_self (x : X) :
+theorem Seeding.programOf_self (hσ : σ.Valid) (x : X) :
     σ.programOf program (σ.ivPreimage x) (σ.publicDigest x) = program x := by
   unfold Seeding.programOf
   split
   · rename_i h
-    exact congrArg program (σ.injective _ _ h.choose_spec.1 h.choose_spec.2)
+    exact congrArg program (hσ.injective _ _ h.choose_spec.1 h.choose_spec.2)
   · rename_i h
     exact absurd ⟨x, rfl, rfl⟩ h
 
 /-- **The root of a statement leads to the statement's program.** -/
-theorem Seeding.after_stmtHistory (x : X) :
+theorem Seeding.after_stmtHistory (hσ : σ.Valid) (x : X) :
     (σ.anyProgram program).after (σ.stmtHistory x) = some (program x) := by
   simp only [Seeding.stmtHistory, Seeding.stmtScalars, List.map_cons, List.map_append,
-    Seeding.anyProgram, VerifierProgram.after, eNat_natE (σ.length_lt x)]
+    Seeding.anyProgram, VerifierProgram.after, eNat_natE (σ.length_lt hσ x)]
   have hb : (σ.ivPreimage x).length = (bytesScalars (σ.ivPreimage x)).length := by
     simp [bytesScalars]
   rw [hb, after_readEs, ← List.append_nil ((digestScalars (σ.publicDigest x)).map Ev.read),
     ← length_digestScalars (σ.publicDigest x), after_readEs, bytesOfScalars_bytesScalars,
-    digestOfScalars_digestScalars, σ.programOf_self program x]
+    digestOfScalars_digestScalars, σ.programOf_self program hσ x]
   cases program x <;> rfl
 
-theorem Seeding.nodeAt_stmtHistory (x : X) :
+theorem Seeding.nodeAt_stmtHistory (hσ : σ.Valid) (x : X) :
     nodeAt (σ.anyProgram program) (σ.stmtHistory x) = program x := by
-  simp [nodeAt, σ.after_stmtHistory program x]
+  simp [nodeAt, σ.after_stmtHistory program hσ x]
 
 theorem Seeding.commits_stmtHistory (x : X) : commits (σ.stmtHistory x) = [] :=
   commits_map_read _
@@ -165,8 +166,9 @@ theorem Seeding.stmtHistory_ne_nil (x : X) : σ.stmtHistory x ≠ [] := by
   simp [Seeding.stmtHistory, Seeding.stmtScalars]
 
 /-- A statement's root is a root of `anyProgram`. -/
-theorem Seeding.rootOk_stmtHistory (x : X) : RootOk (σ.anyProgram program) (σ.stmtHistory x) := by
-  have ha := σ.after_stmtHistory program x
+theorem Seeding.rootOk_stmtHistory (hσ : σ.Valid) (x : X) :
+    RootOk (σ.anyProgram program) (σ.stmtHistory x) := by
+  have ha := σ.after_stmtHistory program hσ x
   exact ⟨reachable_of_after_reads _ ha, boundary_map_read (by simp [Seeding.stmtScalars]),
     grindBits_map_read _, commits_map_read _, by simp [ha]⟩
 
@@ -175,8 +177,8 @@ theorem Seeding.length_stmtHistory (x : X) :
   simp [Seeding.stmtHistory, Seeding.stmtScalars, bytesScalars, length_digestScalars]
 
 /-- **Roots are prefix-free**: two roots on one history are one statement's. -/
-theorem Seeding.eq_of_prefix {x x' : X} {h : List Ev} (hx : σ.stmtHistory x <+: h)
-    (hx' : σ.stmtHistory x' <+: h) : x = x' := by
+theorem Seeding.eq_of_prefix (hσ : σ.Valid) {x x' : X} {h : List Ev}
+    (hx : σ.stmtHistory x <+: h) (hx' : σ.stmtHistory x' <+: h) : x = x' := by
   -- The first read gives the preimage's length, so the roots have one length.
   have hhead : ∀ {y y' : X}, σ.stmtHistory y <+: σ.stmtHistory y' →
       (σ.ivPreimage y).length = (σ.ivPreimage y').length := by
@@ -185,7 +187,7 @@ theorem Seeding.eq_of_prefix {x x' : X} {h : List Ev} (hx : σ.stmtHistory x <+:
     simp only [Seeding.stmtHistory, Seeding.stmtScalars, List.map_cons, List.getElem_cons_zero,
       Ev.read.injEq] at h0
     have := congrArg eNat h0
-    rwa [eNat_natE (σ.length_lt y), eNat_natE (σ.length_lt y')] at this
+    rwa [eNat_natE (σ.length_lt hσ y), eNat_natE (σ.length_lt hσ y')] at this
   have heq : σ.stmtHistory x = σ.stmtHistory x' := by
     rcases List.prefix_or_prefix_of_prefix hx hx' with hp | hp
     · exact hp.eq_of_length (by rw [σ.length_stmtHistory, σ.length_stmtHistory, hhead hp])
@@ -201,7 +203,7 @@ theorem Seeding.eq_of_prefix {x x' : X} {h : List Ev} (hx : σ.stmtHistory x <+:
   have hd' := congrArg digestOfScalars hd
   rw [bytesOfScalars_bytesScalars, bytesOfScalars_bytesScalars] at hb'
   rw [digestOfScalars_digestScalars, digestOfScalars_digestScalars] at hd'
-  exact σ.injective x x' hb' hd'
+  exact hσ.injective x x' hb' hd'
 
 /-! ## The seedings -/
 
@@ -214,10 +216,10 @@ theorem seedDigest_seedInput (iv pd : Digest256) : seedDigest (seedInput iv pd) 
   simp only [seedDigest]
   interval_cases i <;> simp [seedInput, lane_ofFn]
 
-/-- **The seedings of the statements**: the statement's seeding (the IV, the hash of its
-preimage, then the permutation of the IV and the public digest) and root. The IV is the
-permutation input's first four lanes. -/
-def Seeding.toSeeds : Rom.Seeds X where
+/-- **The seedings of the statements** of a valid seeding: the statement's seeding (the IV, the
+hash of its preimage, then the permutation of the IV and the public digest) and root. The IV is
+the permutation input's first four lanes. -/
+def Seeding.toSeeds (hσ : σ.Valid) : Rom.Seeds X where
   seed := σ.toSeed
   root := σ.stmtHistory
   offs := []
@@ -246,13 +248,13 @@ def Seeding.toSeeds : Rom.Seeds X where
     have e0 : ds[0] = ds'[0] := by
       simpa [List.getD_eq_getElem?_getD, hl, hl'] using hiv
     rw [e0] at hH0
-    exact σ.injective x x' (hH _ _ _ hH0 hH0') hpd
+    exact hσ.injective x x' (hH _ _ _ hH0 hH0') hpd
 
 /-- The verifier of the statement and proof `z` is the statement's seeded verifier. -/
-theorem Seeding.verifierFam_anyProgram (z : X × Proof) :
-    verifierFam σ.toSeeds (σ.anyProgram program) z =
+theorem Seeding.verifierFam_anyProgram (hσ : σ.Valid) (z : X × Proof) :
+    verifierFam (σ.toSeeds hσ) (σ.anyProgram program) z =
       verifierComp (σ.toSeed z.1) (program z.1) z.2 := by
-  simp only [verifierFam, Seeding.toSeeds, Seeding.nodeAt_stmtHistory]
+  simp only [verifierFam, Seeding.toSeeds, σ.nodeAt_stmtHistory program hσ]
 
 /-! ## The certificate -/
 
@@ -273,21 +275,21 @@ noncomputable def Seeding.anyε (h : List Ev) : ℝ≥0∞ :=
 def Seeding.anyG (G : X → List Ev → Prop) (h : List Ev) : Prop :=
   ∃ x h', h = σ.stmtHistory x ++ h' ∧ G x h'
 
-theorem Seeding.anyD_iff (x : X) (h' : List Ev) :
+theorem Seeding.anyD_iff (hσ : σ.Valid) (x : X) (h' : List Ev) :
     σ.anyD program C (σ.stmtHistory x ++ h') ↔ (C x).D h' := by
   constructor
   · rintro ⟨x', hx', hD⟩
-    obtain rfl := σ.eq_of_prefix hx' (List.prefix_append _ _)
+    obtain rfl := σ.eq_of_prefix hσ hx' (List.prefix_append _ _)
     simpa using hD
   · intro hD
     exact ⟨x, List.prefix_append _ _, by simpa using hD⟩
 
-theorem Seeding.anyε_eq (x : X) (h' : List Ev) :
+theorem Seeding.anyε_eq (hσ : σ.Valid) (x : X) (h' : List Ev) :
     σ.anyε program C (σ.stmtHistory x ++ h') = (C x).ε h' := by
   unfold Seeding.anyε
   split
   · rename_i hx
-    rw [σ.eq_of_prefix hx.choose_spec (List.prefix_append _ _)]
+    rw [σ.eq_of_prefix hσ hx.choose_spec (List.prefix_append _ _)]
     simp
   · rename_i hx
     exact absurd ⟨x, List.prefix_append _ _⟩ hx
@@ -298,43 +300,43 @@ theorem Seeding.anyD_split {h : List Ev} (hD : σ.anyD program C h) :
   obtain ⟨x, ⟨h', rfl⟩, hD⟩ := hD
   exact ⟨x, h', rfl, by simpa using hD⟩
 
-/-- **The certificate of every statement.** -/
-noncomputable def Seeding.anyCert : CertG (σ.anyProgram program) (σ.anyG G) where
+/-- **The certificate of every statement**, for a valid seeding. -/
+noncomputable def Seeding.anyCert (hσ : σ.Valid) : CertG (σ.anyProgram program) (σ.anyG G) where
   D := σ.anyD program C
   ε := σ.anyε program C
   read := by
     intro h k e hr ha hD
     obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
-    have hax := σ.after_stmtHistory program x
-    rw [List.append_assoc, σ.anyD_iff]
+    have hax := σ.after_stmtHistory program hσ x
+    rw [List.append_assoc, σ.anyD_iff program C hσ]
     exact (C x).read e (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hDx
   grind := by
     intro h b k hr ha hD
     obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
-    have hax := σ.after_stmtHistory program x
-    rw [List.append_assoc, σ.anyD_iff]
+    have hax := σ.after_stmtHistory program hσ x
+    rw [List.append_assoc, σ.anyD_iff program C hσ]
     exact (C x).grind (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hDx
   commit := by
     intro h ht w k word hr ha hw hD
     obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
-    have hax := σ.after_stmtHistory program x
-    rw [List.append_assoc, σ.anyD_iff]
+    have hax := σ.after_stmtHistory program hσ x
+    rw [List.append_assoc, σ.anyD_iff program C hσ]
     exact (C x).commit word (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hw hDx
   group := by
     intro h p hr hb ha hp hD
     obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
-    have hax := σ.after_stmtHistory program x
-    rw [esc_drop (h₀ := σ.stmtHistory x) (σ.commits_stmtHistory x) (σ.anyD_iff program C x),
-      σ.anyε_eq]
+    have hax := σ.after_stmtHistory program hσ x
+    rw [esc_drop (h₀ := σ.stmtHistory x) (σ.commits_stmtHistory x) (σ.anyD_iff program C hσ x),
+      σ.anyε_eq program C hσ]
     exact (C x).group (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (boundary_drop hb) (by rwa [after_drop hax] at ha) hp hDx
   final := by
     intro h hr ha hD
     obtain ⟨x, h', rfl, hDx⟩ := σ.anyD_split program C hD
-    have hax := σ.after_stmtHistory program x
+    have hax := σ.after_stmtHistory program hσ x
     exact ⟨x, h', rfl, (C x).final (reachable_drop hax (σ.commits_stmtHistory x) hr h' rfl)
       (by rwa [after_drop hax] at ha) hDx⟩
 
@@ -347,15 +349,15 @@ theorem Seeding.grindBits_stmt (x : X) (h' : List Ev) :
 
 /-- **The certificate's bound**: if every statement's escape bounds, discounted by the proof of
 work before their group, are at most `ε`, so are the certificate's. -/
-theorem Seeding.anyCert_bound {ε : ℝ≥0∞}
+theorem Seeding.anyCert_bound (hσ : σ.Valid) {ε : ℝ≥0∞}
     (hC : ∀ x h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (C x).ε h ≤ ε) (h : List Ev) :
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (σ.anyCert program C).ε h ≤ ε := by
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (σ.anyCert program C hσ).ε h ≤ ε := by
   by_cases hx : ∃ x, σ.stmtHistory x <+: h
   · obtain ⟨x, h', rfl⟩ : ∃ x h', h = σ.stmtHistory x ++ h' := by
       obtain ⟨x, h', he⟩ := hx
       exact ⟨x, h', he.symm⟩
     show _ * σ.anyε program C _ ≤ _
-    rw [σ.anyε_eq, σ.grindBits_stmt]
+    rw [σ.anyε_eq program C hσ, σ.grindBits_stmt]
     exact hC x h'
   · show _ * σ.anyε program C _ ≤ _
     simp only [Seeding.anyε, hx, ↓reduceDIte, mul_zero, zero_le]
@@ -364,29 +366,29 @@ theorem Seeding.anyCert_bound {ε : ℝ≥0∞}
 
 /-- **A statement's doom is doom for every statement**: a doomed boundary prefix of the
 statement's extracted history is one past its root. -/
-theorem Seeding.doomed_of {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
+theorem Seeding.doomed_of (hσ : σ.Valid) {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
     (hv : Rom.verify (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x) (program x) π =
       some true)
     {h₀ : List Ev}
     (hh₀ : h₀ <+: extractedHistory (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x)
       (program x) π)
     (hb : Boundary h₀) (hD : (C x).D h₀) :
-    Snark.Rom.Doomed (σ.anyCert program C) σ.toSeeds (x, π) c := by
+    Snark.Rom.Doomed (σ.anyCert program C hσ) (σ.toSeeds hσ) (x, π) c := by
   refine ⟨σ.stmtHistory x ++ h₀, ?_,
     by show (σ.stmtHistory x).length ≤ _; rw [List.length_append]; omega, ?_,
-    (σ.anyD_iff program C x h₀).mpr hD⟩
+    (σ.anyD_iff program C hσ x h₀).mpr hD⟩
   · change σ.stmtHistory x ++ h₀ <+: extractedFrom (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t))
       (σ.toSeed x) (nodeAt (σ.anyProgram program) (σ.stmtHistory x)) (σ.stmtHistory x) π
-    rw [σ.nodeAt_stmtHistory, extractedFrom_eq _ _ _ _ _ _ hv]
+    rw [σ.nodeAt_stmtHistory program hσ, extractedFrom_eq _ _ _ _ _ _ hv]
     exact (List.prefix_append_right_inj _).mpr hh₀
   · rcases List.eq_nil_or_concat h₀ with rfl | ⟨h'', e, rfl⟩
-    · rw [List.append_nil]; exact (σ.rootOk_stmtHistory program x).2.1
+    · rw [List.append_nil]; exact (σ.rootOk_stmtHistory program hσ x).2.1
     · rw [List.concat_eq_append] at hb ⊢
       rw [← List.append_assoc]
       exact boundary_append_of hb
 
 /-- **A statement's run that is not good is not good for every statement.** -/
-theorem Seeding.not_anyG_of {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
+theorem Seeding.not_anyG_of (hσ : σ.Valid) {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
     (hv : Rom.verify (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x) (program x) π =
       some true)
     (hg : ¬ G x (extractedHistory (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x)
@@ -394,8 +396,8 @@ theorem Seeding.not_anyG_of {x : X} {π : Proof} {c : KeccakCalls.QueryCache}
     ¬ σ.anyG G (extractedFrom (fun y ↦ c (.inl y)) (fun t ↦ c (.inr t)) (σ.toSeed x)
       (nodeAt (σ.anyProgram program) (σ.stmtHistory x)) (σ.stmtHistory x) π) := by
   rintro ⟨x', h', he, hG⟩
-  rw [σ.nodeAt_stmtHistory, extractedFrom_eq _ _ _ _ _ _ hv] at he
-  obtain rfl := σ.eq_of_prefix ⟨_, he.symm⟩ (List.prefix_append _ _)
+  rw [σ.nodeAt_stmtHistory program hσ, extractedFrom_eq _ _ _ _ _ _ hv] at he
+  obtain rfl := σ.eq_of_prefix hσ ⟨_, he.symm⟩ (List.prefix_append _ _)
   rw [List.append_cancel_left he] at hg
   exact hg hG
 

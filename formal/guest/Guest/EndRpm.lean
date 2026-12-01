@@ -66,12 +66,12 @@ open OracleComp OracleSpec in
 `decode` instead of output by a decoder program; `Guest/Cost/End/Decoder.lean` relates the two. -/
 def MemoryAggregateSound (decode : MemoryDecoder)
     (extractor : StraightLineExtractor) : Prop :=
-  ∀ (A : RandomPermutationAdversary) (Q : ℕ),
+  ∀ (A : Snark.Adversary leanVmArgument.Statement) (Q : ℕ),
     Common.QueryCostAtMost A Common.permutationCallCost Q →
-    Pr{let z ← knowledgeSoundnessExperiment A}[∃ s : NodeStatement, z.accepted ∧ z.program = Guest.guestProgram ∧
-      publicInputDigest z.input = statementDigest (deployedSeed Guest.guestProgram) s ∧
+    Pr{let z ← leanVmArgument.knowledgeExperiment A}[∃ s : NodeStatement, z.accepted ∧ z.statement.1 = Guest.guestProgram ∧
+      publicInputDigest z.statement.2 = statementDigest (deployedSeed Guest.guestProgram) s ∧
       s.deferredClaim.HasBytecodeShape (bytecodeWords Guest.guestProgram) ∧
-      ¬ ∃ t, extractor z.program z.input z.transcript z.proof = some t ∧
+      ¬ ∃ t, extractor z.statement z.transcript z.proof = some t ∧
         ExplainsStatement s (decode t.memory)] ≤
       knowledgeSoundnessBound Q
 
@@ -91,14 +91,14 @@ variable {W : Val → Reader → FrameMap → NodeWitness}
 the guest from which no execution is extracted, or the extracted one does not decode by `dec`
 (`ExplainsPublicInput`), with probability at most the bound of `KnowledgeSoundness`. -/
 theorem aggregate_knowledge_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge dec)
-    (A : RandomPermutationAdversary) (Q : ℕ)
+    (A : Snark.Adversary leanVmArgument.Statement) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
-      ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ExplainsPublicInput z.input (dec t.memory)] ≤
+    Pr{let z ← leanVmArgument.knowledgeExperiment A}[z.accepted ∧ z.statement.1 = guestProgram ∧
+      ¬ ∃ t, transcriptExtractor z.statement z.transcript z.proof = some t ∧
+        ExplainsPublicInput z.statement.2 (dec t.memory)] ≤
       knowledgeSoundnessBound Q := by
   refine le_trans (prEvent_mono _ _ _ ?_) (knowledgeSoundness_holds A Q hA)
-  rintro ⟨prog, input, π, b, T⟩ ⟨hb, hprog, hno⟩
+  rintro ⟨⟨prog, input⟩, π, b, T⟩ ⟨hb, hprog, hno⟩
   dsimp only at hprog
   subst hprog
   refine ⟨hb, ?_⟩
@@ -106,11 +106,11 @@ theorem aggregate_knowledge_dec {dec : MemoryDecoder} (h : MemoryGuestKnowledge 
   exact hno ⟨t, hx, h input t hv hl⟩
 
 /-- **The aggregate's soundness, its witness named**, for `main`'s witness function `W`. -/
-theorem aggregate_knowledge_of (h : SoundHyps W) (A : RandomPermutationAdversary) (Q : ℕ)
+theorem aggregate_knowledge_of (h : SoundHyps W) (A : Snark.Adversary leanVmArgument.Statement) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
-      ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ExplainsPublicInput z.input (decodeWith W t.memory)] ≤
+    Pr{let z ← leanVmArgument.knowledgeExperiment A}[z.accepted ∧ z.statement.1 = guestProgram ∧
+      ¬ ∃ t, transcriptExtractor z.statement z.transcript z.proof = some t ∧
+        ExplainsPublicInput z.statement.2 (decodeWith W t.memory)] ≤
       knowledgeSoundnessBound Q :=
   aggregate_knowledge_dec (guest_knowledge_of h) A Q hA
 
@@ -149,11 +149,11 @@ theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Iop.Proo
 the random-permutation experiment, the verifier accepts a proof of the guest from which no
 execution is extracted, or the extracted one does not decode (`ExplainsPublicInput`), with probability at
 most `knowledgeSoundnessBound Q`. -/
-theorem aggregate_knowledge (A : RandomPermutationAdversary) (Q : ℕ)
+theorem aggregate_knowledge (A : Snark.Adversary leanVmArgument.Statement) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
-    Pr{let z ← knowledgeSoundnessExperiment A}[z.accepted ∧ z.program = guestProgram ∧
-      ¬ ∃ t, transcriptExtractor z.program z.input z.transcript z.proof = some t ∧
-        ExplainsPublicInput z.input (decode t.memory)] ≤
+    Pr{let z ← leanVmArgument.knowledgeExperiment A}[z.accepted ∧ z.statement.1 = guestProgram ∧
+      ¬ ∃ t, transcriptExtractor z.statement z.transcript z.proof = some t ∧
+        ExplainsPublicInput z.statement.2 (decode t.memory)] ≤
       knowledgeSoundnessBound Q :=
   aggregate_knowledge_dec guest_knowledge A Q hA
 

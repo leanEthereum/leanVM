@@ -107,6 +107,7 @@ theorem LeanVM.Semantics.ValidExecution.stepCount_lt {program : LeanIsaProgram}
 namespace LeanVM.Ram
 
 open Common (OracleQueryLog RandomPermutationOracles queryPermutation)
+open LeanVM.Semantics
 
 /-! ## The permutation queries of a transcript -/
 
@@ -126,23 +127,26 @@ theorem isQueryBoundP_of_queryCostAtMost {α : Type} {oa : OracleComp RandomPerm
         Nat.pos_iff_ne_zero])
     (fun t b ↦ by rcases t with t | t <;> simp [Common.permutationCallCost])).1 h
 
-/-- An outcome of the experiment: the adversary's logged run, then the verifier's verdict, which
-is a possible output of the verifier over any answers of `π`. -/
-theorem mem_support_knowledgeSoundnessExperiment {adversary : RandomPermutationAdversary}
-    {o : ExperimentOutcome} (ho : o ∈ support (knowledgeSoundnessExperiment adversary)) :
-    (((o.program, o.input), o.proof), o.transcript) ∈
+/-- An outcome of leanVM's experiment: the adversary's logged run, then the verifier's verdict,
+which is a possible output of the verifier over any answers of `π`. -/
+theorem mem_support_knowledgeExperiment {adversary : Snark.Adversary leanVmArgument.Statement}
+    {o : Snark.Outcome leanVmArgument.Statement}
+    (ho : o ∈ support (leanVmArgument.knowledgeExperiment adversary)) :
+    ((o.statement, o.proof), o.transcript) ∈
         support ((simulateQ Common.loggedOracles adversary).run []) ∧
-      o.accepted ∈ support (leanVmVerifier queryPermutation o.program o.input o.proof) := by
+      o.accepted ∈
+        support (leanVmVerifier queryPermutation o.statement.1 o.statement.2 o.proof) := by
   have ho := support_simulateQ_run'_subset _ _ _ ho
   simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at ho
-  obtain ⟨⟨⟨⟨prog, input⟩, π⟩, T⟩, hT, b, hb, rfl⟩ := ho
+  obtain ⟨⟨⟨x, π⟩, T⟩, hT, b, hb, rfl⟩ := ho
   exact ⟨hT, hb⟩
 
 /-- **An adversary of at most `Q` permutation calls leaves at most `Q` permutation queries in its
 transcript**, on every outcome of the experiment. -/
-theorem permutationQueries_length_le {adversary : RandomPermutationAdversary} {Q : ℕ}
-    (hA : Common.QueryCostAtMost adversary Common.permutationCallCost Q) {o : ExperimentOutcome}
-    (ho : o ∈ support (knowledgeSoundnessExperiment adversary)) :
+theorem permutationQueries_length_le {adversary : Snark.Adversary leanVmArgument.Statement}
+    {Q : ℕ} (hA : Common.QueryCostAtMost adversary Common.permutationCallCost Q)
+    {o : Snark.Outcome leanVmArgument.Statement}
+    (ho : o ∈ support (leanVmArgument.knowledgeExperiment adversary)) :
     (permutationQueries o.transcript).length ≤ Q := by
   have hstep (t : RandomPermutationOracles.Domain) (T : OracleQueryLog)
       (z : RandomPermutationOracles.Range t × OracleQueryLog)
@@ -158,17 +162,18 @@ theorem permutationQueries_length_le {adversary : RandomPermutationAdversary} {Q
     (fun T ↦ (permutationQueries T).length)
     (fun t ht T z hz ↦ by simp [hstep t T z hz, ht])
     (fun t ht T z hz ↦ by simp [hstep t T z hz, ht]) [] _
-    (mem_support_knowledgeSoundnessExperiment ho).1
+    (mem_support_knowledgeExperiment ho).1
   simpa [permutationQueries] using this
 
 /-! ## Knowledge soundness under a query cap -/
 
 /-- `KnowledgeSoundness` capped at `Q ≤ 2^128`. -/
 def KnowledgeSoundnessCapped (extractor : StraightLineExtractor) : Prop :=
-  ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
+  ∀ (adversary : Snark.Adversary leanVmArgument.Statement) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
-    Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
-        BreaksKnowledgeSoundness extractor outcome] ≤
+    Pr{let o ← leanVmArgument.knowledgeExperiment adversary}[o.accepted ∧ ¬ ∃ execution,
+        extractor o.statement o.transcript o.proof = some execution ∧
+          ValidExecution o.statement.1 o.statement.2 execution ∧ WithinLimits execution] ≤
       knowledgeSoundnessBound Q
 
 /-- Past `2^128` queries the bound of `KnowledgeSoundness` exceeds one. -/
@@ -189,28 +194,27 @@ theorem knowledgeSoundness_iff_capped (extractor : StraightLineExtractor) :
 every outcome the verifier accepts with at most `2^128` permutation queries breaks soundness on
 the same outcomes, so inherits its knowledge soundness. -/
 theorem knowledgeSoundness_of_agree_on_outcomes {e e' : StraightLineExtractor}
-    (h : ∀ adversary (o : ExperimentOutcome),
-      o ∈ support (knowledgeSoundnessExperiment adversary) → o.accepted = true →
+    (h : ∀ adversary (o : Snark.Outcome leanVmArgument.Statement),
+      o ∈ support (leanVmArgument.knowledgeExperiment adversary) → o.accepted = true →
       (permutationQueries o.transcript).length ≤ 2 ^ 128 →
-      e o.program o.input o.transcript o.proof = e' o.program o.input o.transcript o.proof) :
+      e o.statement o.transcript o.proof = e' o.statement o.transcript o.proof) :
     KnowledgeSoundness e' → KnowledgeSoundness e := by
   intro he'
   refine (knowledgeSoundness_iff_capped e).1 fun A Q hA hQ ↦ le_of_eq_of_le
     (prEvent_congr_of_support _ _ _ fun o ho ↦ ?_) (he' A Q hA)
   have hN := (permutationQueries_length_le hA ho).trans hQ
-  unfold BreaksKnowledgeSoundness
   exact and_congr_right fun hacc ↦ by rw [h A o ho hacc hN]
 
 /-- **Agreement on accepted proofs**: extractors that agree on every input of at most `2^128`
 permutation queries whose proof the verifier can accept (`true` is a possible verdict, over some
 answers of `π`) have the same knowledge soundness. -/
 theorem knowledgeSoundness_of_agree {e e' : StraightLineExtractor}
-    (h : ∀ prog input T π, (permutationQueries T).length ≤ 2 ^ 128 →
-      true ∈ support (leanVmVerifier queryPermutation prog input π) →
-      e prog input T π = e' prog input T π) :
+    (h : ∀ (x : ProgramAndInput) T π, (permutationQueries T).length ≤ 2 ^ 128 →
+      true ∈ support (leanVmVerifier queryPermutation x.1 x.2 π) →
+      e x T π = e' x T π) :
     KnowledgeSoundness e' → KnowledgeSoundness e :=
   knowledgeSoundness_of_agree_on_outcomes fun _ _ ho hacc hN ↦
-    h _ _ _ _ hN (hacc ▸ (mem_support_knowledgeSoundnessExperiment ho).2)
+    h _ _ _ hN (hacc ▸ (mem_support_knowledgeExperiment ho).2)
 
 end LeanVM.Ram
 

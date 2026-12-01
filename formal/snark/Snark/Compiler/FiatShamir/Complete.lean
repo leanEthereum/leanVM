@@ -39,7 +39,7 @@ resources `(height, n, bits)` (`Resources`), and a script `H` that always wins `
   discipline (`duplexVm_honestComp`, `duplexVm_verifierComp`: the seed's permutation input is zero
   past the IV and the digest) and make at most `fsCompletenessCalls height n fuel · 2^30`
   permutation calls (`isWeightBound_honestVerifier`): every query is a permutation or a hash of a
-  preimage of at most `2^37 + 9` bytes (`Seeding.short`) or of a commitment's row of at most `128`
+  preimage of at most `2^37 + 9` bytes (`Seeding.Valid`) or of a commitment's row of at most `128`
   words (`widthsLE_of_after`), at most `2^30` blocks.
 -/
 
@@ -150,7 +150,8 @@ theorem duplexVm_honestComp {X : Type} (σ : Seeding X) (x : X) (P : VerifierPro
 /-- **The specification's honest prover of a strategy committing well-shaped words, then the
 verifier, make at most `fsCompletenessCalls height n fuel · 2^30` permutation calls**, for a
 program of cost `n` whose commitments are at most `128` words wide. -/
-theorem isWeightBound_honestVerifier {X : Type} (σ : Seeding X) (x : X) {P : VerifierProgram Bool}
+theorem isWeightBound_honestVerifier {X : Type} {σ : Seeding X} (hσ : σ.Valid) (x : X)
+    {P : VerifierProgram Bool}
     {height n : ℕ} (hP : P.CostLE height n) (hW : Rpm.WidthsLE Rpm.maxWidth P) (S : Strategy)
     (hs : ∀ chal, shapedI P S chal) (fuel : ℕ) :
     Common.QueryCostAtMost (Rom.honestComp (σ.toSeed x) P S fuel >>= Rom.verifierComp (σ.toSeed x) P)
@@ -165,16 +166,16 @@ theorem isWeightBound_honestVerifier {X : Type} (σ : Seeding X) (x : X) {P : Ve
   refine Rpm.isWeightBound_of_isTotalQueryBound Rpm.hashBlocks (2 ^ 30) hN
     ((allQueriesSatisfy_bind ?_ fun proof ↦ ?_).mono fun _ h ↦ Rpm.hashBlocks_le_of_short h)
   · unfold Rom.honestComp
-    exact allQueriesSatisfy_bind (allQ_seedRun_toSeed σ x) fun seed ↦
+    exact allQueriesSatisfy_bind (allQ_seedRun_toSeed hσ x) fun seed ↦
       allQueriesSatisfy_bind (Rpm.allQ_proveM _ _ seed fuel hW hs) fun _ ↦ Rpm.allQ_pure _
-  · exact allQueriesSatisfy_bind (allQ_seedRun_toSeed σ x) fun seed ↦
+  · exact allQueriesSatisfy_bind (allQ_seedRun_toSeed hσ x) fun seed ↦
       Rpm.allQ_runProof _ seed proof hW
 
 /-! ## The theorem -/
 
 /-- **Fiat-Shamir compilation keeps perfect interactive completeness** (`GenericComplete`). -/
 theorem genericComplete_holds : GenericComplete := by
-  intro A height n bits hb x hread hres script hacc fuel hfuel
+  intro A height n bits hb hσ x hread hres script hacc fuel hfuel
   have hS := wins_of_alwaysAccepts hacc
   have hW : Rpm.WidthsLE Rpm.maxWidth (A.program x) := widthsLE_of_after hres.widths
   have hQ : ((A.seeding.toSeed x).hs.length + 1 + n * proverFactor height fuel +
@@ -191,7 +192,7 @@ theorem genericComplete_holds : GenericComplete := by
   rw [← EndToEnd.Complete.honestComp_eq_getD]
   exact Rpm.rpm_le_of_rom _ _ ((duplexVm_honestComp _ x _ _ fuel).bind fun proof ↦
     duplexVm_verifierComp _ x _ proof)
-    (isWeightBound_honestVerifier _ x hres.cost hW _ (fun chal ↦ (hS chal).2) fuel) hrom
+    (isWeightBound_honestVerifier hσ x hres.cost hW _ (fun chal ↦ (hS chal).2) fuel) hrom
 
 end Snark
 

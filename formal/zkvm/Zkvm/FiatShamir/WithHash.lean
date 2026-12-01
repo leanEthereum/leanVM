@@ -4,6 +4,7 @@ public import Snark.FiatShamir.WithHash
 import Zkvm.Extraction.Extractor
 public import Zkvm.FiatShamir.RunWithHash
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.Prover.Prove
 public import CompPoly.Univariate.Basic
 
 /-!
